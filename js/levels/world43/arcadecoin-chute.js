@@ -286,6 +286,7 @@ const ARCADECOIN_CHUTE = (function () {
         c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(w * 0.36, h * 0.26, w * 0.26, h * 0.08, -0.45, 0, Math.PI * 2); c.fill();
         c.font = 'bold 210px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillStyle = 'rgba(6,50,20,0.75)'; c.fillText('START', w / 2 + 10, h / 2 + 14);
+        c.strokeStyle = '#0a5a24'; c.lineWidth = 16; c.lineJoin = 'round'; c.strokeText('START', w / 2, h / 2);
         c.fillStyle = '#ffffff'; c.fillText('START', w / 2, h / 2);
         c.font = 'bold 56px monospace'; c.fillStyle = 'rgba(6,60,24,0.8)'; c.fillText('- PUSH -', w / 2, h / 2 + 170);
         for (let i = 0; i < 400; i++) { c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
@@ -294,7 +295,7 @@ const ARCADECOIN_CHUTE = (function () {
       const capSide = K3D.toon('#1ec850', { emissive: '#3aff7a', emissiveIntensity: 0.25 });
       // (the cap is a group so the press moves the whole of it; cap.position.y is its rest height + the press)
       const cap = new T.Group(); cap.userData.rest = 0; g.add(cap);
-      const disc = K3D.mesh(new T.CylinderGeometry(7.75, 7.75, 0.5, 72), [capSide, capM, capSide], { ink: INK, inkW: 1 }); disc.position.y = 0.48; cap.add(disc);
+      const disc = K3D.mesh(new T.CylinderGeometry(7.75, 7.75, 0.5, 72), [capSide, capM, capSide], { ink: INK, inkW: 1 }); disc.position.y = 0.48; disc.rotation.y = Math.PI / 2; cap.add(disc); // (turned so START reads the right way up as the coins come)
       const rim = K3D.mesh(new T.TorusGeometry(7.55, 0.2, 8, 72).rotateX(Math.PI / 2), capSide); rim.position.y = 0.74; cap.add(rim);
       // (the bulbs go round the bezel in the button's own tilt: placed through its matrix, the pool is in world space)
       g.updateMatrix();
@@ -661,7 +662,7 @@ const ARCADECOIN_CHUTE = (function () {
     }
     if (CH.pulse) CH.pulse.offset.y = -t * 0.6;
     // the START button glows brighter as the coins come; pressed by the landing
-    if (CH.start) { const d = Math.max(0, 1 - (A.start - st.s) / 60), on = st.phase === 'start' || st.phase === 'done'; CH.start.capM.emissiveIntensity = 0.3 + d * 0.3 + (on ? 0.35 + Math.sin(t * 8) * 0.12 : 0); CH.start.cap.position.y = on ? -0.32 : 0; }
+    if (CH.start) { const d = Math.max(0, 1 - (A.start - st.s) / 60), on = st.phase === 'start' || st.phase === 'done'; CH.start.capM.emissiveIntensity = 0.22 + d * 0.2 + (on ? 0.18 + Math.sin(t * 8) * 0.08 : 0); CH.start.cap.position.y = on ? -0.32 : 0; }
   }
 
   return { build, update, Geo, CW, quatAt, placeAt, runs };

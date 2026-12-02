@@ -53,15 +53,16 @@ const ARCADECOIN_SCENE = (function () {
     }
     // smooth it (a steady line to follow), never through the springboards' flights or the open fall
     const smooth = a => a.map((_, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(a.length - 1, i + 3); j++) { t += a[j]; n++; } return t / n; });
-    const M = K3D.flat(ARCADE.hot('#ffb21a', 1.0), { transparent: true, opacity: 0.9, depthWrite: false });
+    const M = K3D.flat(ARCADE.hot('#ffb21a', 1.0), { transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide });
+    M.polygonOffset = true; M.polygonOffsetFactor = -2; M.polygonOffsetUnits = -2;
     const bySec = {};
     for (const k of [0, 1]) {
       const xk = smooth(xs[k]);
       ss.forEach((s, i) => {
-        if (PR.inAir(s) || L.springs.some(q => s > q.sh && s < q.s1) || (s % 2) > 1.2) return; // (dashes)
+        if (PR.inAir(s) || L.springs.some(q => s > q.sh && s < q.s1) || Math.round(s) % 3 === 2) return; // (dashes: 2 m on, 1 m off)
         const sec = PR.sectionOf(s), b = bySec[sec] || (bySec[sec] = { pos: [], idx: [] });
-        const x = xk[i], s1 = s + 1.2, x1 = xk[Math.min(xk.length - 1, i + 1)];
-        const q = [R.bankLocal(s, x - 0.11, 0.06), R.bankLocal(s, x + 0.11, 0.06), R.bankLocal(s1, x1 - 0.11, 0.06), R.bankLocal(s1, x1 + 0.11, 0.06)];
+        const x = xk[i], s1 = s + 1.0, x1 = xk[Math.min(xk.length - 1, i + 1)];
+        const q = [R.bankLocal(s, x - 0.13, 0.14), R.bankLocal(s, x + 0.13, 0.14), R.bankLocal(s1, x1 - 0.13, 0.14), R.bankLocal(s1, x1 + 0.13, 0.14)];
         const n0 = b.pos.length / 3; q.forEach(v => b.pos.push(v[0], v[1], v[2])); b.idx.push(n0, n0 + 2, n0 + 1, n0 + 1, n0 + 2, n0 + 3);
       });
     }
@@ -162,6 +163,7 @@ const ARCADECOIN_SCENE = (function () {
     sc.crit.react({ hero: [cp.x, cp.y, cp.z], cheer: st.t - (sc.coins.lastSweep || -99), duck: st.t - lastHop, flee: sc.sw && sc.sw.flee });
     // the camera
     let sh;
+    if (ARCADECOIN_SCENE.camOverride !== sc.lastOverride) { sc.cam.snap(); sc.lastOverride = ARCADECOIN_SCENE.camOverride; } // (a tool's fixed camera: straight there)
     if (ARCADECOIN_SCENE.camOverride) sh = Object.assign({ up: [0, 1, 0] }, ARCADECOIN_SCENE.camOverride);
     else if (st.phase === 'intro' && sc.op) sh = ARCADECOIN_OPENING.shot(K, sc.op, st);
     else if (st.phase === 'start' || st.phase === 'done') {

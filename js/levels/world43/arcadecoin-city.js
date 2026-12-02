@@ -773,6 +773,7 @@ const ARCADECOIN_CITY = (function () {
   // more stories by the trace (after the first ones, before the streets): a school trip at the heroes' height, the
   // billboard painters, the fire crew at an overheating resistor
   function storiesMore(K, sc, CC) {
+    CC.spots = CC.spots || {}; // (each story's group, for the look shots)
     const U = CC.ups;
     // a clear spot beside the trace at s (side +1 right, -1 left), d metres out, footprint half-size r
     const spot = (s, side, d, r) => { for (let k = 0; k < 8; k++) for (const sd of [side, -side]) { const dd = d + k * 4, f = R.at(s), x = f.p[0] + f.br[0] * sd * dd, z = f.p[2] + f.br[2] * sd * dd; if (clear(x, z, r) && offRoad(x, z, r) && z < BZ1 - 10 - r) return { x, z, f, sd, dd }; } return null; };
@@ -784,7 +785,7 @@ const ARCADECOIN_CITY = (function () {
       if (sp) {
         const h = Math.max(6, sp.f.p[1] - BY - 3);
         const g = building(K, sc, CC, sp.x, sp.z, 12, 9, h, { label: 'EDU-4B', crowd: false, yaw: toward({ position: new T.Vector3(sp.x, 0, sp.z) }, s0) });
-        const roof = h + 0.9, kids = [];
+        const roof = h + 0.9, kids = []; CC.spots.school = g; g.userData.top = roof;
         for (let k = 0; k < 10; k++) { const a = LIFE.actor({ kind: pick(['blip', 'blip', 'floaty', 'crab']), col: pick(ARCADE.NEON), col2: '#ffffff', hat: pick(['cap', null, 'bow']), s: 1.3 }); a.position.set(-3.6 + (k % 5) * 1.8, roof, 1.2 + Math.floor(k / 5) * 2.0); g.add(a); kids.push(a); }
         const teacher = LIFE.actor({ kind: 'stack', col: '#ffb050', col2: '#ffffff', hat: 'bow', s: 2.0 }); teacher.position.set(4.6, roof, 1.4); g.add(teacher);
         const pole = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 2.6, 6).translate(0, 1.3, 0), toon('#c8ccd4')); pole.position.set(5.3, roof + 1.2, 1.4); g.add(pole);
@@ -807,7 +808,7 @@ const ARCADECOIN_CITY = (function () {
     {
       const s0 = A.gate2 - 16, sp = spot(s0, -1, 16, 6);
       if (sp) {
-        const h = Math.max(8, sp.f.p[1] - BY - 2), g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0); K.add(g); foot.push({ x: sp.x, z: sp.z, r: 6 });
+        const h = Math.max(8, sp.f.p[1] - BY - 2), g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0); K.add(g); foot.push({ x: sp.x, z: sp.z, r: 6 }); CC.spots.billboard = g; g.userData.top = h;
         for (const sx of [-4, 4]) { const leg = mk(K3D.geo('cc-bbleg', () => new T.BoxGeometry(0.6, 1, 0.6).translate(0, 0.5, 0)), toon('#5a5866'), 0.4); leg.position.set(sx, 0, -0.4); leg.scale.y = h; g.add(leg); }
         const tex = K3D.paint('cc-billboard', 512, 192, (c, w, h2) => {
           c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, w, h2);
@@ -841,7 +842,7 @@ const ARCADECOIN_CITY = (function () {
     {
       const s0 = A.bus2 - 12, sp = spot(s0, 1, 22, 9);
       if (sp) {
-        const g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0) + Math.PI / 2; K.add(g); foot.push({ x: sp.x, z: sp.z, r: 9 });
+        const g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0) + Math.PI / 2; K.add(g); foot.push({ x: sp.x, z: sp.z, r: 9 }); CC.spots.fire = g;
         const rs = ARCADE.resistor(K, { l: 12, r: 1.8 }); rs.position.set(0, 1.9, -2); g.add(rs);
         const eng = new T.Group(); eng.position.set(0, 0, 4.2); g.add(eng);
         const body = mk(K3D.roundBox(6, 2.2, 2.4, 0.4, 14), toon('#d83a2a', { emissive: '#8a1a10', emissiveIntensity: 0.15 }), 0.6); body.position.y = 1.4; eng.add(body);

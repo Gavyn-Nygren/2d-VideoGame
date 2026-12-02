@@ -447,7 +447,7 @@ const ARCADECOIN_GEARS = (function () {
     }
     // 10 ASLEEP IN THE COIN-RETURN CUP: a big chrome cup on a bracket by the trough, a creature curled up in it, Zs
     {
-      const s = A.lever2 - 4, sd = outSide(s), p = at(s, sd * (W(s) + 3.2), 0.6), g = new T.Group(); g.position.copy(p); g.rotation.y = yawAlong(s) + (sd > 0 ? Math.PI : 0); root.add(g);
+      const s = A.lever2 - 4, sd = outSide(s), p = at(s, sd * (W(s) + 3.2), 0.6), g = new T.Group(); g.position.copy(p); g.rotation.y = yawAlong(s) + (sd > 0 ? Math.PI : 0); root.add(g); GW.spots = GW.spots || {}; GW.spots.cup = g; // (for the look shots)
       const cup = mk(new T.CylinderGeometry(1.8, 1.4, 1.6, 28, 1, true), toon('#d8dce8', { map: ARCADE.brassTex('#d8dce8'), side: T.DoubleSide }), 0.7); cup.position.y = 0.8; g.add(cup);
       const bot = new T.Mesh(new T.CircleGeometry(1.4, 28).rotateX(-Math.PI / 2), toon('#9aa0ae')); bot.position.y = 0.02; g.add(bot);
       const lab = ARCADE.decal(GW.K, 'tag', 1.6, 0.5, { text: 'COIN RETURN', seed: 5 }); lab.position.set(0, 1.0, 1.66); g.add(lab);
@@ -463,7 +463,7 @@ const ARCADECOIN_GEARS = (function () {
         const g = gear(GW, root, c, { r, th: 1.4, yaw: yawAlong(s), sp: 0.05, spokes: 6 });
         // painted teeth: little yellow caps on part of the rim (they turn with it)
         for (let k = 0; k < 12; k++) { const a = k / 44 * 6.283, cap = new T.Mesh(K3D.geo('gw-paint', () => new T.BoxGeometry(0.5, 0.4, 1.5)), toon('#ffd23a')); cap.position.set(Math.cos(a) * (r - 0.05), Math.sin(a) * (r - 0.05), 0); cap.rotation.z = a; g.add(cap); }
-        const cr = new T.Group(); cr.position.copy(c).add(new T.Vector3(0, r + 1.6, 0)); root.add(cr);
+        const cr = new T.Group(); cr.position.copy(c).add(new T.Vector3(0, r + 1.6, 0)); root.add(cr); GW.spots = GW.spots || {}; GW.spots.painters = cr;
         const plank = mk(new T.BoxGeometry(3.4, 0.2, 1), toon('#8a6a3a'), 0.3); cr.add(plank);
         for (const sx of [-1, 1]) { const rope = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 20, 4).translate(0, 10, 0), toon('#d8d0b8')); rope.position.x = sx * 1.6; cr.add(rope); }
         const p1 = LIFE.actor({ kind: 'worker', col: '#ffd23a', col2: '#ffffff', hat: 'hard', s: 1.2 }), p2 = LIFE.actor({ kind: 'worker', col: '#4ae8ff', col2: '#ffffff', hat: 'hard', s: 1.2 });

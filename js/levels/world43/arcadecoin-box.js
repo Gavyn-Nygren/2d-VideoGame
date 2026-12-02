@@ -47,7 +47,7 @@ const ARCADECOIN_BOX = (function () {
   const X0 = -112, X1 = 182, Z0 = 40, Z1 = 470, FLOOR = -392, CEIL = -150;
   const KS = 0.9; // the pile's slope (rise over run)
   // THE SCREEN: the inside of the game's picture, high over the coin mountain, tilted down toward the button
-  const SCR = { c: new T.Vector3(66, -176, 300), w: 150, h: 108 };
+  const SCR = { c: new T.Vector3(66, -190, 300), w: 150, h: 108 }; // (low enough that its tilted top clears the ceiling)
   const MOUNT = new T.Vector3(112, FLOOR, 282);
 
   /* ---------- textures ---------- */
@@ -78,26 +78,46 @@ const ARCADECOIN_BOX = (function () {
     lines.forEach(([t, px], i) => { c.font = 'bold ' + px + 'px monospace'; c.fillText(t, w / 2, h * (lines.length === 1 ? 0.5 : 0.3 + i * 0.42)); });
   });
   // the next game's picture: COMET CARNIVAL, a made-up pinball table seen from above (all drawn here)
-  const tableTex = () => K3D.paint('bx-comet', 1024, 740, (c, w, h) => {
+  const tableTex = () => K3D.paint('bx-comet2', 1024, 740, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#120a3a'); g.addColorStop(1, '#2a0a4a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + Math.random() * 0.7) + ')'; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    // the table: a rounded playfield, lanes, bumpers, flippers
-    c.save(); c.translate(w / 2, h / 2 + 30);
-    c.fillStyle = '#1a3a8a'; c.strokeStyle = '#ffe24a'; c.lineWidth = 8; c.beginPath(); c.moveTo(-230, 300); c.lineTo(-260, -150); c.quadraticCurveTo(-260, -300, 0, -310); c.quadraticCurveTo(260, -300, 260, -150); c.lineTo(230, 300); c.closePath(); c.fill(); c.stroke();
+    for (const [x, y, r, col] of [[180, 260, 220, 'rgba(255,90,214,0.10)'], [860, 420, 260, 'rgba(74,232,255,0.09)'], [520, 640, 200, 'rgba(255,226,74,0.06)']]) { const ng = c.createRadialGradient(x, y, 0, x, y, r); ng.addColorStop(0, col); ng.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = ng; c.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 220; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + Math.random() * 0.7) + ')'; const z = Math.random() < 0.1 ? 3 : 2; c.fillRect(Math.random() * w, Math.random() * h, z, z); }
+    // the score strip and the title
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 30px monospace'; c.fillStyle = '#ff8a3a'; c.fillText('1UP  00', 140, 34); c.fillStyle = '#4ae8ff'; c.fillText('2UP  00', w - 140, 34); c.fillStyle = '#ffffff'; c.fillText('HI-SCORE  43000', w / 2, 34);
+    c.font = 'bold 78px monospace'; c.fillStyle = '#5a2a0a'; c.fillText('COMET CARNIVAL', w / 2 + 5, 104 + 5); c.fillStyle = '#ffe24a'; c.fillText('COMET CARNIVAL', w / 2, 104);
+    // the table: a rounded playfield with lanes, bumpers, a ramp, slingshots, flippers and the plunger lane
+    c.save(); c.translate(w / 2, h / 2 + 62); c.scale(0.86, 0.86);
+    const field = () => { c.beginPath(); c.moveTo(-230, 300); c.lineTo(-260, -150); c.quadraticCurveTo(-260, -300, 0, -310); c.quadraticCurveTo(260, -300, 260, -150); c.lineTo(230, 300); c.closePath(); };
+    const fg = c.createLinearGradient(0, -310, 0, 300); fg.addColorStop(0, '#2a4aa8'); fg.addColorStop(1, '#122a6a'); c.fillStyle = fg; field(); c.fill();
+    c.strokeStyle = '#ffe24a'; c.lineWidth = 8; field(); c.stroke();
+    for (let k = 0; k < 26; k++) { const a = k / 25, x = -250 + a * 500, y = -150 - Math.sin(a * Math.PI) * 140; c.fillStyle = k % 2 ? '#ffe24a' : '#ff5ad6'; c.beginPath(); c.arc(x * 0.93, y + 22, 5, 0, 7); c.fill(); }
+    // the ramp (a ribbon on the left) and the plunger lane on the right
+    c.strokeStyle = 'rgba(200,230,255,0.8)'; c.lineWidth = 16; c.beginPath(); c.moveTo(-200, 120); c.bezierCurveTo(-260, -60, -150, -220, -40, -200); c.stroke();
+    c.strokeStyle = 'rgba(40,60,120,0.9)'; c.lineWidth = 6; c.stroke();
+    c.strokeStyle = '#ffe24a'; c.lineWidth = 5; c.beginPath(); c.moveTo(215, 300); c.lineTo(235, -120); c.stroke();
+    c.fillStyle = '#e8ecf4'; c.beginPath(); c.arc(240, 250, 12, 0, 7); c.fill(); c.fillStyle = '#ff5a4a'; c.fillRect(232, 266, 16, 34);
     // the comet streaking across the top, its tail of sparks
-    const cg = c.createLinearGradient(-200, -200, 120, -250); cg.addColorStop(0, 'rgba(255,140,60,0)'); cg.addColorStop(1, 'rgba(255,230,120,0.95)'); c.strokeStyle = cg; c.lineWidth = 26; c.lineCap = 'round'; c.beginPath(); c.moveTo(-200, -170); c.quadraticCurveTo(-40, -250, 130, -250); c.stroke();
+    const cg = c.createLinearGradient(-200, -200, 120, -250); cg.addColorStop(0, 'rgba(255,140,60,0)'); cg.addColorStop(1, 'rgba(255,230,120,0.95)'); c.strokeStyle = cg; c.lineWidth = 26; c.lineCap = 'round'; c.beginPath(); c.moveTo(-200, -190); c.quadraticCurveTo(-40, -270, 140, -250); c.stroke();
+    for (let k = 0; k < 14; k++) { c.fillStyle = 'rgba(255,220,120,' + (0.2 + k / 20) + ')'; c.beginPath(); c.arc(-180 + k * 22, -200 - Math.sin(k * 0.4) * 40 + (k % 3) * 8, 3 + (k % 2), 0, 7); c.fill(); }
     c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(140, -250, 24, 0, 7); c.fill();
-    // bumpers
-    for (const [x, y, col] of [[-90, -80, '#ff5ad6'], [90, -80, '#4ae8ff'], [0, 0, '#5aff8a']]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, 42, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 6; c.stroke(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill(); }
-    // lanes and targets
+    // bumpers with their rings and caps
+    for (const [x, y, col] of [[-90, -80, '#ff5ad6'], [90, -80, '#4ae8ff'], [0, 0, '#5aff8a']]) {
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(x + 6, y + 8, 46, 0, 7); c.fill();
+      c.fillStyle = col; c.beginPath(); c.arc(x, y, 42, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 6; c.stroke();
+      c.fillStyle = '#e8ecf4'; c.beginPath(); c.arc(x, y, 16, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x - 4, y - 4, 6, 0, 7); c.fill();
+    }
+    // lanes, star roll-overs and the target bank
     c.strokeStyle = '#ffe24a'; c.lineWidth = 6; for (const x of [-160, -110, 110, 160]) { c.beginPath(); c.moveTo(x, -220); c.lineTo(x, -150); c.stroke(); }
-    for (let k = 0; k < 5; k++) { c.fillStyle = ['#ff5a4a', '#ffe24a', '#5aff8a', '#4ae8ff', '#ff5ad6'][k]; c.fillRect(-120 + k * 50, 90, 30, 14); }
-    // the flippers and the ball
+    for (const x of [-135, 135]) { c.fillStyle = '#ffffff'; c.font = 'bold 26px monospace'; c.fillText('★', x, -186); }
+    for (let k = 0; k < 5; k++) { c.fillStyle = ['#ff5a4a', '#ffe24a', '#5aff8a', '#4ae8ff', '#ff5ad6'][k]; c.fillRect(-120 + k * 50, 90, 30, 14); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(-120 + k * 50, 90, 30, 4); }
+    // slingshots, in- and out-lanes, the flippers and the ball
+    for (const sd of [-1, 1]) { c.fillStyle = sd < 0 ? '#ff8a3a' : '#4ae8ff'; c.beginPath(); c.moveTo(sd * 170, 120); c.lineTo(sd * 170, 200); c.lineTo(sd * 110, 215); c.closePath(); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = '#ffe24a'; c.lineWidth = 5; c.beginPath(); c.moveTo(sd * 200, 110); c.lineTo(sd * 200, 230); c.lineTo(sd * 100, 250); c.stroke(); }
     c.fillStyle = '#ffffff'; c.save(); c.translate(-90, 240); c.rotate(0.45); c.fillRect(0, -10, 90, 20); c.restore(); c.save(); c.translate(90, 240); c.rotate(Math.PI - 0.45); c.fillRect(0, -10, 90, 20); c.restore();
-    c.fillStyle = '#e8ecf4'; c.beginPath(); c.arc(30, 150, 13, 0, 7); c.fill();
+    c.fillStyle = '#e8ecf4'; c.beginPath(); c.arc(30, 150, 13, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.arc(26, 146, 4, 0, 7); c.fill();
     c.restore();
-    c.fillStyle = '#ffe24a'; c.font = 'bold 92px monospace'; c.textAlign = 'center'; c.fillText('COMET CARNIVAL', w / 2, 96);
-    c.fillStyle = '#ffffff'; c.font = 'bold 36px monospace'; c.fillText('PLAYER 1  ·  PLAYER 2  ·  READY!', w / 2, h - 36);
+    c.fillStyle = '#ffffff'; c.font = 'bold 34px monospace'; c.fillText('PLAYER 1  ·  PLAYER 2  ·  READY!', w / 2, h - 26);
   });
   // the idle screen: a deep blue glow with soft bands of colour drifting in it (the aurora's source)
   const idleTex = () => K3D.paint('bx-idle', 256, 192, (c, w, h) => {
@@ -112,9 +132,30 @@ const ARCADECOIN_BOX = (function () {
   // the highest a mound centred at (x, z) may peak so its slope stays under the chute everywhere (and under its banks)
   const peakAt = (x, z) => { let m = CEIL; for (const q of RS) { const d = Math.hypot(q.x - x, q.z - z); m = Math.min(m, q.y - 2.2 + KS * Math.max(0, d - q.w - 5)); } return m; };
   let MOUNDS = [];
+  // the stories' terraces: a flat shelf of coins a little below the chute for each story, so none is ever buried; the
+  // other mounds are kept below a terrace's top across it (the chute's own ridge and the mountain are kept as they are)
+  let PADS = [], CLAMPS = [];
+  const onPad = (x, z, m = 0) => PADS.some(q => Math.hypot(q.x - x, q.z - z) < q.r + m);
+  const SPOTS = () => ({ miners: [A.box + 34, -1, 12], sledders: [A.ridge1 + 6, 1, 16, 3.5], snowman: [A.ck8 + 8, -1, 13], pool: [A.rows4 + 26, 1, 13], lostfound: [A.roll2 - 8, -1, 12],
+    detector: [A.ck9 + 6, 1, 11], counting: [A.ridge2 + 20, -1, 13], campfire: [A.rows5 + 10, 1, 12] });
+  // (each terrace sits just below the chute, and the pile between it and the chute is kept lower still, so the riders
+  // see every story as they pass)
+  const makePads = () => {
+    PADS = []; CLAMPS = []; const sp = SPOTS();
+    for (const k in sp) {
+      const [s0, side, d, low = 0] = sp[k], f = R.at(s0), D = W(s0) + d, q = { k, x: f.p[0] + f.br[0] * side * D, z: f.p[2] + f.br[2] * side * D, y: f.p[1] - 1.5 - low, r: 9 };
+      PADS.push(q); CLAMPS.push(q);
+      for (const t of [0.3, 0.5, 0.7]) if ((1 - t) * D > W(s0) + 3) CLAMPS.push({ x: q.x + (f.p[0] - q.x) * t, z: q.z + (f.p[2] - q.z) * t, y: q.y + 0.4 + t, r: 5 });
+    }
+  };
   // the pile's height at (x, z): the highest mound there, or the floor
   const pileY = (x, z) => { let y = FLOOR; for (const m of MOUNDS) { const d = Math.hypot(m.x - x, m.z - z); if (d < m.r) y = Math.max(y, m.top - (m.top - FLOOR) * Math.pow(d / m.r, m.p)); } return y; };
   function mound(BX, root, x, z, top, o = {}) {
+    // (kept below every terrace it reaches)
+    if (!o.keep) for (const q of CLAMPS) {
+      const dmin = Math.max(0, Math.hypot(q.x - x, q.z - z) - q.r);
+      for (let it = 0; it < 200; it++) { const h2 = top - FLOOR, r2 = o.r || h2 / KS; if (h2 < 2 || top - h2 * Math.pow(Math.min(1, dmin / r2), o.p || 1.0) <= q.y + 0.2) break; top -= 1; }
+    }
     const hgt = top - FLOOR; if (hgt < 2) return null;
     const r = o.r || hgt / KS, p = o.p || 1.0, seg = 40, rings = 14, pts = [];
     for (let i = 0; i <= rings; i++) { const u = i / rings; pts.push(new T.Vector2(Math.max(0.01, r * u), hgt * (1 - Math.pow(u, p)))); }
@@ -122,7 +163,7 @@ const ARCADECOIN_BOX = (function () {
     const geo = new T.LatheGeometry(pts, seg);
     // lumpy: push the surface in and out a little, more on the lower slopes
     const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), rr = Math.hypot(px, pz), n = Math.sin(px * 0.21 + pz * 0.17) * 0.5 + Math.sin(px * 0.07 - pz * 0.11 + x) * 1.2; const k = rr > 0.5 ? 1 + n * 0.012 : 1; pos.setXYZ(i, px * k, py + n * 0.6 * Math.min(1, rr / 6), pz * k); uv.setXY(i, (px + x) / 14, (pz + z) / 14); }
+    for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), rr = Math.hypot(px, pz), n = (Math.sin(px * 0.21 + pz * 0.17) * 0.5 + Math.sin(px * 0.07 - pz * 0.11 + x) * 1.2) * (o.flatTop ? Math.min(1, Math.max(0, (rr - 9) / 6)) : 1); const k = rr > 0.5 ? 1 + n * 0.012 : 1; pos.setXYZ(i, px * k, py + n * 0.6 * Math.min(1, rr / 6), pz * k); uv.setXY(i, (px + x) / 14, (pz + z) / 14); }
     geo.computeVertexNormals();
     const m = mk(geo, BX.pileM, 0); m.position.set(x, FLOOR, z); root.add(m);
     const md = { x, z, top, r, p }; MOUNDS.push(md); return md;
@@ -192,7 +233,6 @@ const ARCADECOIN_BOX = (function () {
       [['#5affc0', 0, -10], ['#7a8aff', 1.7, 0], ['#c87aff', 3.1, 10]].forEach(([col, ph, dz]) => {
         const m = new T.Mesh(new T.PlaneGeometry(SCR.w * 1.1, 34, 96, 1), aM(col, ph)); m.position.copy(SCR.c).add(new T.Vector3(0, -SCR.h * 0.42 - 20, dz)); m.rotation.y = 0.3 * ph; m.userData.live = true; m.frustumCulled = false; m.renderOrder = 5; root.add(m); BX.aurora.push(m);
       });
-      sc.G.add(SCR.c.x, SCR.c.y - 20, SCR.c.z, 120, '#4a6aff', 0.05, 0);
     }
   }
 
@@ -203,11 +243,11 @@ const ARCADECOIN_BOX = (function () {
       for (const lat of [0, -16, 16]) {
         const f = R.at(s), x = f.p[0] + f.br[0] * lat * (1 + rnd() * 0.4), z = f.p[2] + f.br[2] * lat * (1 + rnd() * 0.4);
         if (lat && rnd() < 0.35) continue;
-        const top = peakAt(x, z); mound(BX, root, x, z, top - (lat ? rnd() * 3 : 0.4), { p: 0.9 + rnd() * 0.3 });
+        const top = peakAt(x, z); mound(BX, root, x, z, top - (lat ? rnd() * 3 : 0.4), { p: 0.9 + rnd() * 0.3, keep: !lat });
       }
     }
     // THE COIN MOUNTAIN under the screen (the landmark), and its foothills
-    mound(BX, root, MOUNT.x, MOUNT.z, Math.min(peakAt(MOUNT.x, MOUNT.z), -232), { p: 1.7, r: 104 });
+    mound(BX, root, MOUNT.x, MOUNT.z, Math.min(peakAt(MOUNT.x, MOUNT.z), -232), { p: 1.7, r: 104, keep: true });
     for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + 0.4, d = 60 + rnd() * 30, x = MOUNT.x + Math.cos(a) * d, z = MOUNT.z + Math.sin(a) * d; if (x < X0 + 20 || x > X1 - 20 || z < Z0 + 20 || z > Z1 - 20) continue; mound(BX, root, x, z, Math.min(peakAt(x, z), FLOOR + 30 + rnd() * 40), { p: 1.0 }); }
     // the rest of the floor: mounds of every size out to the walls
     for (let k = 0, n = 0; k < 400 && n < 46; k++) {
@@ -215,6 +255,8 @@ const ARCADECOIN_BOX = (function () {
       if (pileY(x, z) > top - 6) continue;
       mound(BX, root, x, z, top, { p: 0.8 + rnd() * 0.5 }); n++;
     }
+    // the stories' terraces (flat on top across a story, then down in a long slope)
+    for (const q of PADS) mound(BX, root, q.x, q.z, q.y, { r: 45, p: 3, keep: true, flatTop: true });
     // the floor of coins between
     const ft = pileTex().clone(); ft.needsUpdate = true; ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set((X1 - X0) / 14, (Z1 - Z0) / 14);
     const fl = new T.Mesh(new T.PlaneGeometry(X1 - X0, Z1 - Z0).rotateX(-Math.PI / 2), toon('#ffffff', { map: ft, emissive: '#3a2a08', emissiveIntensity: 0.35 })); fl.position.set((X0 + X1) / 2, FLOOR, (Z0 + Z1) / 2); root.add(fl);
@@ -224,7 +266,7 @@ const ARCADECOIN_BOX = (function () {
     for (let k = 0; k < nC * 2 && n < nC; k++) {
       const md = MOUNDS[Math.floor(rnd() * MOUNDS.length)], a = rnd() * 6.28, d = Math.sqrt(rnd()) * md.r * 0.95, x = md.x + Math.cos(a) * d, z = md.z + Math.sin(a) * d;
       if (x < X0 + 2 || x > X1 - 2 || z < Z0 + 2 || z > Z1 - 2) continue;
-      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 4.5)) continue; // (not on the chute)
+      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 4.5) || onPad(x, z, -1.5)) continue; // (not on the chute, nor in a story)
       const dR = Math.min(...RS.map(qq => Math.hypot(qq.x - x, qq.z - z) - qq.w)), y = pileY(x, z), r = 0.5 + rnd() * rnd() * (dR < 14 ? 0.6 : 1.6), edge = dR > 10 && rnd() < 0.18;
       e.set(edge ? Math.PI / 2 + (rnd() - 0.5) * 0.5 : (rnd() - 0.5) * 0.7, rnd() * 6.28, (rnd() - 0.5) * 0.6); q.setFromEuler(e);
       m4.compose(new T.Vector3(x, y + (edge ? r * 0.85 : 0.1), z), q, new T.Vector3(r, 1 + r * 0.3, r)); im.setMatrixAt(n, m4);
@@ -242,18 +284,18 @@ const ARCADECOIN_BOX = (function () {
     };
     for (let k = 0, n2 = 0; k < 200 && n2 < 14; k++) {
       const x = X0 + 30 + rnd() * (X1 - X0 - 60), z = Z0 + 30 + rnd() * (Z1 - Z0 - 60);
-      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 12)) continue;
+      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 12) || onPad(x, z, 12)) continue;
       giant(x, z, 4 + rnd() * 6, rnd() * 6.28, (rnd() - 0.5) * 0.5); n2++;
     }
     const rollM = toon('#ffffff', { map: K3D.paint('bx-wrap', 128, 64, (c2, w, h) => { c2.fillStyle = '#d8c8a0'; c2.fillRect(0, 0, w, h); c2.fillStyle = '#c83a2a'; c2.fillRect(0, 10, w, 8); c2.fillRect(0, h - 18, w, 8); c2.fillStyle = '#3a2a1a'; c2.font = 'bold 18px monospace'; c2.fillText('50 COINS', 18, 40); }) });
     for (let k = 0, n3 = 0; k < 300 && n3 < 18; k++) {
       const md = MOUNDS[Math.floor(rnd() * MOUNDS.length)], a = rnd() * 6.28, d = rnd() * md.r * 0.8, x = md.x + Math.cos(a) * d, z = md.z + Math.sin(a) * d;
-      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 7)) continue;
+      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 7) || onPad(x, z, 4)) continue;
       const rl = mk(K3D.geo('bx-roll', () => new T.CylinderGeometry(1.1, 1.1, 7, 18).rotateZ(Math.PI / 2)), rollM, 0.5); rl.position.set(x, pileY(x, z) + 1.0, z); rl.rotation.y = rnd() * 6.28; rl.rotation.x = (rnd() - 0.5) * 0.3; root.add(rl); n3++;
     }
     for (let k = 0, n4 = 0; k < 300 && n4 < 26; k++) {
       const x = X0 + 20 + rnd() * (X1 - X0 - 40), z = Z0 + 20 + rnd() * (Z1 - Z0 - 40);
-      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 9)) continue;
+      if (RS.some(qq => Math.hypot(qq.x - x, qq.z - z) < qq.w + 9) || onPad(x, z, 3)) continue;
       const y = pileY(x, z), hgt = 3 + Math.floor(rnd() * 12), r = 1.2 + rnd() * 0.9, col = pick(['#f0c860', '#d8dce4', '#c87a48']);
       const st2 = mk(new T.CylinderGeometry(r, r, hgt * 0.36, 20), toon(col, { map: K3D.paint('bx-stackedge', 32, 64, (c2, w, h) => { c2.fillStyle = '#ffffff'; c2.fillRect(0, 0, w, h); c2.fillStyle = 'rgba(0,0,0,0.3)'; for (let yy = 0; yy < h; yy += 4) c2.fillRect(0, yy, w, 1); }) }), 0.5); st2.position.set(x, y + hgt * 0.18, z); st2.rotation.z = (rnd() - 0.5) * 0.08; root.add(st2); n4++;
     }
@@ -300,6 +342,15 @@ const ARCADECOIN_BOX = (function () {
     {
       const s0 = A.ridge1 + 6, p = besideAt(s0, 1, 16), g = grp(p, faceRoute(p, s0) + Math.PI / 2); BX.spots.sledders = g; // (for the look shots)
       const run = 16, drop = 7, sleds = [];
+      // (the terrace is the foot of the run: the slope itself is a wedge of coins rising from it)
+      g.position.y += drop / 2;
+      // (a rounded hill of coins, not a block: it falls away smoothly at the sides and behind the top of the run)
+      { const x0 = -run / 2 - 8, x1 = run / 2 + 4, wg = new T.PlaneGeometry(x1 - x0, 18, 44, 24).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, 0), ps = wg.attributes.position, uv = wg.attributes.uv;
+        const sm = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); }, top = -run / 2 - 2, Ht = drop + 2 * drop / run - 0.05;
+        for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), H = x >= top ? Math.max(0, drop - (x + run / 2) * drop / run - 0.05) : Ht * sm(x0, top, x), pr = 1 - sm(3.2, 9, Math.abs(z));
+          ps.setY(i, -drop / 2 - 0.3 + (H + 0.25) * pr + Math.sin(x * 1.3 + z * 0.4) * Math.cos(z * 1.1) * 0.15 * pr * (1 - pr)); uv.setXY(i, x * 0.08, z * 0.08); }
+        wg.computeVertexNormals(); const wt = pileTex().clone(); wt.needsUpdate = true; wt.wrapS = wt.wrapT = T.RepeatWrapping;
+        const wedge = mk(wg, toon('#ffffff', { map: wt, emissive: '#3a2a08', emissiveIntensity: 0.35 }), 0.5); g.add(wedge); }
       for (let k = 0; k < 4; k++) { const sled = new T.Group(); g.add(sled); const coin = mk(K3D.geo('bx-sled', () => new T.CylinderGeometry(0.7, 0.7, 0.14, 18)), toon('#f0c860', { map: ARCADE.brassTex('#f0c860') }), 0.4); sled.add(coin); const rider = act({ kind: pick(['blip', 'stack', 'crab']), col: pick(ARCADE.NEON), col2: '#ffffff', hat: pick(['cap', null, 'bow']), s: 1.1 }, sled, 0, 0.08, 0); sleds.push({ sled, rider, ph: k / 4 }); }
       const pole = (x, y) => { const pl = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 4, 6).translate(0, 2, 0), toon('#c8ccd4')); pl.position.set(x, y, 2.2); g.add(pl); };
       pole(-run / 2, drop / 2); pole(run / 2, -drop / 2);
@@ -452,7 +503,7 @@ const ARCADECOIN_BOX = (function () {
   /* ---------- build ---------- */
   function build(K, sc) {
     rnd = ARCADE.rnd;
-    routeSamples(); MOUNDS = [];
+    routeSamples(); MOUNDS = []; makePads();
     const BX = { K, sc, t: 0, ups: [], startT: null, landT: null };
     const root = new T.Group(); K.add(root); BX.root = root;
     const pt = pileTex().clone(); pt.needsUpdate = true; pt.wrapS = pt.wrapT = T.RepeatWrapping;

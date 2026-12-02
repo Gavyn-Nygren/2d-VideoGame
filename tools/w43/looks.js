@@ -12,7 +12,11 @@ const PR = ctx.ARCADECOIN_ROUTE, R = PR.R, A = PR.at;
 const L = (s, x, y) => R.local(s, x, y);
 const cam = (e, a, fov = 45) => '--cam=' + [...e, ...a, fov].map(v => (+v).toFixed(2)).join(',');
 // a close-up of one of the coin box's stories, from its group (its +z faces the chute): eye and target in its own metres
-const spot = (name, eye, at, fov = 50) => '--eval=(()=>{const T=window.__pipbo.K3D.T, g=window.__pipbo.K3D.K.arcSc.bx.spots.' + name + '; g.updateMatrixWorld(true); const e=g.localToWorld(new T.Vector3(' + eye + ')), a=g.localToWorld(new T.Vector3(' + at + ')); ARCADECOIN_SCENE.camOverride={eye:e.toArray(),at:a.toArray(),fov:' + fov + '};})()';
+const spot = (name, eye, at, fov = 50, kit = 'bx') => '--eval=(async()=>{const P=window.__pipbo; while(!(P.K3D.K&&P.K3D.K.arcSc&&P.K3D.K.arcSc.' + kit + ')) await new Promise(r=>requestAnimationFrame(r)); const T=P.K3D.T, g=P.K3D.K.arcSc.' + kit + '.spots.' + name + '; g.updateMatrixWorld(true); const e=g.localToWorld(new T.Vector3(' + eye + ')), a=g.localToWorld(new T.Vector3(' + at + ')); ARCADECOIN_SCENE.camOverride={eye:e.toArray(),at:a.toArray(),fov:' + fov + '};})()';
+// a close-up from a place over the chute (route metres) toward one story's group (any kit), dy above its origin
+// the eye between the story and the route (where the riders see it from): dist out from the story toward the route at s, up above it
+const spotToward = (name, kit, s, dist, up, dy = 1, fov = 50) => '--eval=(async()=>{const P=window.__pipbo; while(!(P.K3D.K&&P.K3D.K.arcSc&&P.K3D.K.arcSc.' + kit + ')) await new Promise(r=>requestAnimationFrame(r)); const T=P.K3D.T, g=P.K3D.K.arcSc.' + kit + '.spots.' + name + ', p=new T.Vector3(); g.updateMatrixWorld(true); g.getWorldPosition(p); const q=ARCADECOIN_ROUTE.R.at(' + s + ').p, d=new T.Vector3(q[0]-p.x,0,q[2]-p.z).normalize(); ARCADECOIN_SCENE.camOverride={eye:[p.x+d.x*' + dist + ',p.y+' + up + ',p.z+d.z*' + dist + '],at:[p.x,p.y+' + dy + ',p.z],fov:' + fov + '};})()';
+const spotFrom = (name, kit, s, x, y, dy = 1, fov = 50) => '--eval=(async()=>{const P=window.__pipbo; while(!(P.K3D.K&&P.K3D.K.arcSc&&P.K3D.K.arcSc.' + kit + ')) await new Promise(r=>requestAnimationFrame(r)); const T=P.K3D.T, g=P.K3D.K.arcSc.' + kit + '.spots.' + name + ', p=new T.Vector3(); g.updateMatrixWorld(true); g.getWorldPosition(p); ARCADECOIN_SCENE.camOverride={eye:ARCADECOIN_ROUTE.R.local(' + s + ',' + x + ',' + y + '),at:[p.x,p.y+' + dy + ',p.z],fov:' + fov + '};})()';
 const out = process.argv[2] || 'build/look';
 fs.mkdirSync(out, { recursive: true });
 const pick = process.argv.slice(3);
@@ -66,14 +70,14 @@ const shots = [
   ['55-box-wide', ['--s=' + (A.ck9).toFixed(1), '--x=-2,2', '--nocue', cam([-80, -200, 120], [70, -300, 300], 60)]],
   ['56-finish-button', ['--s=' + (A.start).toFixed(1), '--x=-1,1', '--nocue', '--eval=(()=>{const st=window.__pipbo.G.mst; st.phase="start"; st.phaseT=1.4;})()']],
   ['57-finish-screen', ['--s=' + (A.start).toFixed(1), '--x=-1,1', '--nocue', '--eval=(()=>{const st=window.__pipbo.G.mst; st.phase="start"; st.phaseT=5.6;})()']],
-  ['58-detail-miners', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('miners', [4, 4.5, 13], [0, 2.2, 0], 50)]],
-  ['59-detail-snowman', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('snowman', [3, 4.5, 11], [0, 3.2, 0], 50)]],
-  ['62-detail-sledders', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('sledders', [0, 6, 20], [0, 1, 0], 55)]],
-  ['63-detail-coin-pool', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('pool', [3, 7, 15], [0, 1, 0], 55)]],
-  ['64-detail-lost-and-found', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('lostfound', [3, 4, 11], [0, 2.2, 0], 50)]],
-  ['65-detail-metal-detector', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('detector', [3, 4, 10], [0, 1.4, 0], 50)]],
-  ['66-detail-counting-house', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('counting', [3, 5, 13], [0, 2.2, 0], 50)]],
-  ['67-detail-campfire', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('campfire', [3, 4.5, 11], [0, 1.4, 0], 50)]],
+  ['58-detail-miners', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('miners', [3.5, 5, 9], [0, 1.6, 0], 55)]],
+  ['59-detail-snowman', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('snowman', [3, 5.5, 9], [0, 3, 0], 55)]],
+  ['62-detail-sledders', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('sledders', [13, 2.5, 10], [1, -1, 0], 55)]],
+  ['63-detail-coin-pool', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('pool', [3, 8, 11], [0, 0, 0], 55)]],
+  ['64-detail-lost-and-found', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('lostfound', [3, 4.5, 8], [0, 1.8, 0], 55)]],
+  ['65-detail-metal-detector', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('detector', [3, 4.5, 8], [0, 1, 0], 55)]],
+  ['66-detail-counting-house', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('counting', [3, 5, 9], [0, 1.8, 0], 55)]],
+  ['67-detail-campfire', ['--s=' + (A.box + 20).toFixed(1), '--x=-2,2', '--nocue', spot('campfire', [3, 4.5, 8], [0, 1, 0], 55)]],
   // the Sweeper
   ['43-sweeper-bay', [cam(L(PR.lists.sweeper.wake - 20, -2, 5), L(PR.lists.sweeper.wake - 4, 12, 6), 50), '--s=' + (PR.lists.sweeper.wake - 24).toFixed(1), '--x=-2,2', '--nocue']],
   ['44-sweeper-strike', ['--s=905', '--x=-2.2,2.2']],
@@ -81,7 +85,15 @@ const shots = [
   ['46-sweeper-last-stand', ['--s=1391', '--x=-1.6,1.6', '--nocue', '--eval=(()=>{const st=window.__pipbo.G.mst; st.lost=true; st.fly={i:1,t:1.0,dur:2.47,h:5,s0:1378.2,s1:1406}; st.c.forEach(c=>{c.air=1.4;c.airT=2.47;c.airH=5;c.y=4.6;});})()']],
   ['60-gold-guide-split', ['--s=' + (A.split3a - 10).toFixed(1), '--x=-2,2', '--nocue', '--eval=(()=>{const st=window.__pipbo.G.mst; st.goldSec=st.goldSec.map(()=>true);})()']],
   ['61-gold-guide-gate', ['--s=' + (A.gate2 - 16).toFixed(1), '--x=-2,2', '--nocue', '--eval=(()=>{const st=window.__pipbo.G.mst; st.goldSec=st.goldSec.map(()=>true);})()']],
-  ['42-detail-painters-and-cup', [cam(L(A.ck4 - 18, 0, 4), L(A.ck4 - 10, 9, 4), 50), '--s=' + (A.ck4 - 26).toFixed(1), '--x=-2,2', '--nocue']],
+  ['23-city-play-split', ['--s=' + (A.split3a + 6).toFixed(1), '--x=-2.6,2.6']],
+  ['24-city-play-fan', ['--s=' + (A.fan1 + 4).toFixed(1), '--x=-2.2,2.2']],
+  ['25-city-play-pillars', ['--s=' + (A.pillars - 8).toFixed(1), '--x=-2.2,2.2']],
+  ['26-city-play-wide-springboard', ['--s=' + (A.spring3 - 10).toFixed(1), '--x=-2,2']],
+  ['27-detail-school-trip', ['--s=' + (A.split4a - 30).toFixed(1), '--x=-2,2', '--nocue', spot('school', [3, 'g.userData.top+6', 20], [0, 'g.userData.top+1.5', 0], 50, 'city')]],
+  ['28-detail-billboard-painters', ['--s=' + (A.gate2 - 34).toFixed(1), '--x=-2,2', '--nocue', spot('billboard', [4, 'g.userData.top+2.5', 13], [0.6, 'g.userData.top+1.8', 0], 50, 'city')]],
+  ['29-detail-fire-crew', ['--s=' + (A.bus2 - 30).toFixed(1), '--x=-2,2', '--nocue', spot('fire', [26, 8, 4], [0, 3, 0], 50, 'city')]],
+  ['42-detail-painters', ['--s=' + (A.ck4 - 26).toFixed(1), '--x=-2,2', '--nocue', spotToward('painters', 'gw', (A.ck4 - 10).toFixed(1), 7, 2.2, 0.6, 50)]],
+  ['47-detail-coin-return-cup', ['--s=' + (A.lever2 - 16).toFixed(1), '--x=-2,2', '--nocue', spotFrom('cup', 'gw', (A.lever2 - 9).toFixed(1), 0, 3, 0.8, 45)]],
 ];
 for (const [name, args] of shots) {
   if (pick.length && !pick.some(p => name.includes(p))) continue;
