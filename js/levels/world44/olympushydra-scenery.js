@@ -205,14 +205,17 @@ const OLYHYDRA_SCENE = (function () {
 
   /* ======================= the water ======================= */
   function water(K) {
-    const u = SC.waterU = { uT: { value: 0 }, uDeep: { value: C3('#3c5a46') }, uShallow: { value: C3('#5e7a58') }, uSky: { value: C3('#a9bfc4') }, uWeed: { value: C3('#7f9a3c') },
-      uSunDir: { value: V(-0.55, 0.62, 0.55).normalize() }, uSunCol: { value: C3('#fff0c8') }, uRings: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, -99, 0)) }, uRain: { value: 0 } };
+    const u = SC.waterU = { uT: { value: 0 }, uDeep: { value: C3('#3d5644') }, uShallow: { value: C3('#617552') }, uSky: { value: C3('#b0c0ba') }, uWeed: { value: C3('#74903a') },
+      uSunDir: { value: V(-0.55, 0.62, 0.55).normalize() }, uSunCol: { value: C3('#fff0c8') }, uRings: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, -99, 0)) }, uRain: { value: 0 },
+      // the marsh floor under the water: where the reeds stand (r), duckweed rafts (g), mud banks breaking the surface (b); painted by the detail pass
+      uBed: { value: (() => { const t = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })() }, uBedBox: { value: new T.Vector4(0, 0, 1, 1) },
+      uPeat: { value: C3('#4e4a2e') }, uMud: { value: C3('#5c4a30') }, uDuck: { value: C3('#86a83a') }, uScum: { value: C3('#b0b088') } };
     const m = K3D.toon('#ffffff');
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWW; uniform float uT, uRain; uniform vec3 uDeep, uShallow, uSky, uWeed, uSunDir, uSunCol; uniform vec4 uRings[12];
+        varying vec3 vWW; uniform float uT, uRain; uniform vec3 uDeep, uShallow, uSky, uWeed, uSunDir, uSunCol, uPeat, uMud, uDuck, uScum; uniform vec4 uRings[12], uBedBox; uniform sampler2D uBed;
         float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
         float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += nz(p) * a; p = p * 2.03 + 1.7; a *= 0.5; } return s; }`)
@@ -236,11 +239,24 @@ const OLYHYDRA_SCENE = (function () {
           float shade = smoothstep(0.38, 0.62, bed) * (0.6 + 0.4 * fbm(wp2 * 0.7));
           wc = mix(wc, uSky, clamp(0.1 + fres * 0.6, 0.0, 0.5) * (1.0 - shade * 0.55));
           wc *= 1.0 - shade * 0.28;
-          wc = mix(wc, uWeed * (0.78 + 0.4 * fbm(wp2 * 1.3)), weed * 0.92);
+          wc = mix(wc, uWeed * (0.72 + 0.42 * hh(floor(wp2 * 12.0))) * (0.82 + 0.3 * fbm(wp2 * 1.3)), weed * 0.9);
+          // the reed beds stand in peaty shallows: brown-olive water, mud showing through where they're thickest,
+          // a pale scum line at their edge; duckweed rafts along the boardwalk and round the posts; mud banks
+          vec2 buv = (wp2 - uBedBox.xy) / uBedBox.zw;
+          vec4 bm = (buv.x > 0.0 && buv.x < 1.0 && buv.y > 0.0 && buv.y < 1.0) ? texture2D(uBed, buv) : vec4(0.0);
+          float bn1 = fbm(wp2 * 0.8 + 11.0), bn2 = fbm(wp2 * 3.3 + 5.0), bed2 = bm.r + (bn1 - 0.5) * 0.55;
+          float peat = smoothstep(0.14, 0.5, bed2), mudUp = smoothstep(0.56, 0.84, max(bm.r * 0.85 + (bn2 - 0.5) * 0.45, bm.b + (bn2 - 0.5) * 0.5));
+          wc = mix(wc, mix(uPeat, uPeat * 1.3, bn2) * (1.0 - shade * 0.12), peat * 0.86);
+          wc = mix(wc, uMud * (0.78 + 0.42 * bn2), mudUp * 0.92);
+          float scum = exp(-pow((bed2 - 0.17) * 13.0, 2.0)) * (0.5 + 0.5 * bn2);
+          wc = mix(wc, uScum, scum * 0.32);
+          float dk = hh(floor(wp2 * 11.0)), duck = smoothstep(0.28, 0.62, bm.g + (bn2 - 0.5) * 0.5) * (0.45 + 0.55 * step(0.35, dk));
+          wc = mix(wc, uDuck * (0.8 + 0.35 * dk), duck * 0.95);
+          float dull = max(max(mudUp, duck), peat * 0.6);
           wc += ring * 0.12;
           vec4 diffuseColor = vec4(wc, opacity);`)
         .replace('#include <opaque_fragment>', `
-          outgoingLight += uSunCol * pow(max(dot(reflect(-Vd, Nw), uSunDir), 0.0), 160.0) * 0.32 * (1.0 - weed);
+          outgoingLight += uSunCol * pow(max(dot(reflect(-Vd, Nw), uSunDir), 0.0), 160.0) * 0.32 * (1.0 - weed) * (1.0 - dull);
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'ohwater';
@@ -398,7 +414,8 @@ const OLYHYDRA_SCENE = (function () {
       const n = Math.floor(d.d / 0.3);
       for (let i = 0; i < n; i++) {
         const lz = -d.d / 2 + 0.15 + i * 0.3, c = Math.cos(d.rot), s = Math.sin(d.rot);
-        const b = mk(K3D.geo('ohs-deckBoard|' + d.w.toFixed(1), () => new T.BoxGeometry(d.w, 0.08, 0.28)), plank, { ink: '#3a2a18', inkW: 0.5 });
+        const tint = ['#ffffff', '#ece0cc', '#d8c8ac', '#c9c6a2', '#f4e4cc'][Math.floor(rnd() * 5)];
+        const b = mk(K3D.geo('ohs-deckBoard|' + d.w.toFixed(1), () => new T.BoxGeometry(d.w, 0.08, 0.28)), tint === '#ffffff' ? plank : M('plank|' + tint, () => K3D.toon(tint, { map: woodTex() })), { ink: '#3a2a18', inkW: 0.5 });
         b.position.set(d.x + lz * s, HM.PLANK - 0.04 + rr(-0.01, 0.005), d.z + lz * c); b.rotation.set(rr(-0.01, 0.01), d.rot + rr(-0.015, 0.015), 0); g.add(b);
       }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = mk(K3D.geo('ohs-stilt', () => new T.CylinderGeometry(0.08, 0.1, 1, 6)), toon('#5a4430')); p.scale.y = 1.4; p.position.set(d.x + sx * d.w * 0.45, -0.6, d.z + sz * d.d * 0.45); g.add(p); }
@@ -816,7 +833,7 @@ const OLYHYDRA_SCENE = (function () {
         K.add(im); total += ls.length;
       }
     }
-    SC.plantCount = total;
+    SC.plantCount = total; SC.plantSpots = spots;
   }
   function lilies(K) {
     const pads = [], flowers = [];

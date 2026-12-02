@@ -87,6 +87,8 @@ const OLYMPUS = (function () {
       c.fillStyle = 'rgba(60,50,30,0.35)'; c.fillRect(0, h - 26, w, 5);
     }
   }, { repeat: true });
+  // both stone textures carry a mark, so a level can find its marble and weather it (moss, a water line)
+  { const mt = O.marbleTex, st = O.shaftTex; O.marbleTex = (...a) => { const t = mt(...a); t.userData.stone = 1; return t; }; O.shaftTex = (...a) => { const t = st(...a); t.userData.stone = 1; return t; }; }
   // Greek key (meander) and wave (running dog) trims, a strip that repeats along u
   O.keyBand = (a = '#2a2220', b = '#c76a3c') => K3D.paint('oly-key|' + a + b, 256, 32, (c, w, h) => {
     c.fillStyle = b; c.fillRect(0, 0, w, h);

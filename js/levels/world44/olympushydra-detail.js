@@ -911,6 +911,145 @@ const OLYHYDRA_DETAIL = (function () {
     }
   }
 
+  /* ======================= the foreground: the marsh floor, weathered stone, the village deck ======================= */
+  // the water reads a painted map of the marsh floor: r where the reeds stand (peaty shallows, mud showing where they
+  // are thick), g where duckweed has drifted (along the boardwalk, round the posts and the stilts), b mud banks (round
+  // the arenas, the tussocks, under the village)
+  const BED = { x0: -78, z0: -182, w: 156, d: 212, px: 8 };
+  function bedMask(D) {
+    const W = Math.round(BED.w * BED.px), Hh = Math.round(BED.d * BED.px);
+    const sprite = ch => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); const col = a => `rgba(${ch === 0 ? 255 : 0},${ch === 1 ? 255 : 0},${ch === 2 ? 255 : 0},${a})`; g.addColorStop(0, col(1)); g.addColorStop(0.55, col(0.55)); g.addColorStop(1, col(0)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; };
+    const tex = K3D.paint('ohd-bed', W, Hh, c => {
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, Hh); c.globalCompositeOperation = 'lighter';
+      const S = [sprite(0), sprite(1), sprite(2)];
+      // (canvas rows run from the far end, z0 + d, down to z0: the texture is flipped on upload)
+      const put = (ch, x, z, r, a) => { const px = (x - BED.x0) * BED.px, py = (BED.z0 + BED.d - z) * BED.px, rp = r * BED.px; c.globalAlpha = Math.min(1, a); c.drawImage(S[ch], px - rp, py - rp, rp * 2, rp * 2); };
+      // the reeds
+      const sp = SC.plantSpots || {};
+      for (const k of ['reed', 'cattail', 'dry']) for (const [x, z] of sp[k] || []) put(0, x, z, 1.15, 0.3);
+      for (const k of ['sedge', 'iris']) for (const [x, z] of sp[k] || []) put(0, x, z, 0.75, 0.18);
+      for (const k of ['reed', 'cattail', 'dry', 'papyrus', 'loose']) for (const [x, , z] of PL[k] || []) put(0, x, z, 1.0, 0.26);
+      // tussocks sit in their own mud
+      D.tuss.forEach(ls => ls.forEach(([x, z, sc]) => { put(2, x, z, 0.9 * sc + 0.3, 0.45); put(0, x, z, 1.4 * sc + 0.4, 0.25); }));
+      // banks round the arenas: a wet shelf, mud breaking the surface near the rim, thinning out into the reeds
+      for (const A of [{ x: CL.x, z: CL.z, r: CL.r * HM.FLOOR_OUT + 0.1 }, { x: TP.x, z: TP.z, r: TP.r * HM.FLOOR_OUT + 0.2 }]) {
+        for (let i = 0; i < 520; i++) { const a = rnd() * 6.28, d = A.r + Math.pow(rnd(), 1.6) * 3.2, k = 1 - (d - A.r) / 3.4; put(2, A.x + Math.sin(a) * d, A.z + Math.cos(a) * d, rr(0.5, 1.2), 0.42 * k); put(0, A.x + Math.sin(a) * d, A.z + Math.cos(a) * d, rr(0.8, 1.6), 0.2 * k); }
+        for (let i = 0; i < 60; i++) { const a = rnd() * 6.28, d = A.r + rr(0.6, 3.5); put(1, A.x + Math.sin(a) * d, A.z + Math.cos(a) * d, rr(0.6, 1.4), 0.35); }
+      }
+      // under the village: mud round the stilts, duckweed in the corners
+      for (const sd of H.solidsAll.filter(q => q.id === 'deck' || q.id === 'deckW' || q.id === 'deckE' || q.id === 'landing' || q.id === 'spit')) {
+        const cs = Math.cos(sd.rot || 0), sn = Math.sin(sd.rot || 0);
+        for (let i = 0; i < 70; i++) { const lx = rr(-0.5, 0.5) * (sd.w + 2.4), lz = rr(-0.5, 0.5) * (sd.d + 2.4), x = sd.x + lx * cs + lz * sn, z = sd.z - lx * sn + lz * cs; put(2, x, z, rr(0.5, 1.1), 0.3); put(1, x, z, rr(0.4, 1.0), rnd() < 0.5 ? 0.4 : 0); }
+      }
+      for (const h of SC.huts || []) { for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, d = rr(0.8, 2.2); put(1, h.position.x + Math.sin(a) * d, h.position.z + Math.cos(a) * d, rr(0.4, 0.9), 0.4); put(2, h.position.x + Math.sin(a) * d, h.position.z + Math.cos(a) * d, rr(0.3, 0.6), 0.3); } }
+      // duckweed drifted against the boardwalk (in rafts, with gaps), and round its posts
+      for (let s = 0; s < HM.roadLen; s += 0.3) {
+        if (hs(Math.floor(s / 2.3) * 3.1) < 0.28) continue;
+        for (const o of [-1, 1]) { if (hs(Math.floor(s / 1.7) * 5.3 + o) < 0.2) continue; const [x, z] = HM.beside(s, o * (HM.ROAD_W / 2 + rr(0.1, 1.1))); put(1, x, z, rr(0.35, 0.9), 0.32); }
+      }
+      for (const p of SC.posts || []) { put(1, p.x, p.z, rr(0.35, 0.6), 0.5); put(0, p.x, p.z, 0.5, 0.15); }
+      // a few loose rafts out in the open water near the way
+      for (let i = 0; i < 160; i++) { const s = rr(0, HM.roadLen), [x, z] = HM.beside(s, (rnd() < 0.5 ? -1 : 1) * rr(3, 16)); put(1, x, z, rr(0.8, 2.2), 0.28); }
+    });
+    tex.colorSpace = T.NoColorSpace; tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping; tex.anisotropy = 4;
+    const u = SC.waterU; u.uBed.value = tex; u.uBedBox.value.set(BED.x0, BED.z0, BED.w, BED.d);
+  }
+
+  // old marble out here is not white: a dark water line with algae above it, grime run down by rain, moss on the tops
+  function weatherStone(K) {
+    const done = new Set(), extra = new Set([steleTex(0), steleTex(1), steleTex(2), altarTex()]);
+    K.scene.traverse(o => {
+      if (!o.isMesh || o.userData.ink) return;
+      for (const m of [].concat(o.material)) {
+        if (!m || done.has(m) || !m.isMeshToonMaterial || !m.map || !(m.map.userData.stone || extra.has(m.map))) continue;
+        done.add(m);
+        const pre = m.onBeforeCompile;
+        m.onBeforeCompile = (sh, r) => {
+          pre.call(m, sh, r);
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStW, vStN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+            vec4 stq = vec4(transformed, 1.0); vec3 stn = objectNormal;
+            #ifdef USE_INSTANCING
+              stq = instanceMatrix * stq; stn = mat3(instanceMatrix) * stn;
+            #endif
+            vStW = (modelMatrix * stq).xyz; vStN = normalize(mat3(modelMatrix) * stn);`);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+            varying vec3 vStW, vStN;
+            float stH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float stN1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(stH(i), stH(i + vec2(1, 0)), f.x), mix(stH(i + vec2(0, 1)), stH(i + vec2(1, 1)), f.x), f.y); }
+            float stF(vec2 p) { return stN1(p) * 0.55 + stN1(p * 2.1 + 3.7) * 0.3 + stN1(p * 4.3 + 9.1) * 0.15; }`)
+            .replace('#include <map_fragment>', `#include <map_fragment>
+            {
+              vec3 c = diffuseColor.rgb * vec3(0.86, 0.85, 0.8);
+              float n1 = stF(vStW.xz * 1.6 + vStW.y * 0.7), n2 = stF(vec2((vStW.x + vStW.z) * 5.0, vStW.y * 0.6));
+              c = mix(c, c * vec3(0.8, 0.78, 0.7), smoothstep(0.45, 0.8, n2) * 0.8);
+              float wy = vStW.y + 0.08;
+              c = mix(c, vec3(0.36, 0.4, 0.24) * (0.8 + 0.45 * n1), smoothstep(0.6 + n1 * 0.5, 0.0, wy) * 0.7);
+              c = mix(c, c * vec3(0.48, 0.5, 0.4), smoothstep(0.05, -0.06, wy));
+              float lowTop = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.9, 0.25, wy) * smoothstep(0.35, 0.7, stF(vStW.xz * 1.3 + 7.0));
+              c = mix(c, vec3(0.4, 0.32, 0.22) * (0.8 + 0.4 * n2), lowTop * 0.55);
+              float top = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.5, 0.7, stF(vStW.xz * 2.4 + 4.0));
+              c = mix(c, vec3(0.4, 0.5, 0.22) * (0.85 + 0.3 * n1), top * 0.85);
+              diffuseColor.rgb = c;
+            }`);
+        };
+        m.customProgramCacheKey = () => 'ohstone|' + (pre === T.Material.prototype.onBeforeCompile ? '' : pre.toString().length);
+        m.needsUpdate = true;
+      }
+    });
+    return done.size;
+  }
+
+  // the village deck: rope, fish baskets, a mat of drying herbs, eel traps, a net heap, a bucket, oars by the rail
+  function deckDress(g) {
+    const P = HM.PLANK, ropeM = toon('#c8a868'), wk = wickerM();
+    const coil = (x, z, r = 0.32, n = 4) => { const c = new T.Group(); c.position.set(x, P, z); c.rotation.y = rnd() * 6; g.add(c); for (let i = 0; i < n; i++) { const t = mk(K3D.geo('ohd-coil', () => new T.TorusGeometry(1, 0.11, 6, 22).rotateX(Math.PI / 2)), ropeM, { ink: '#4a3a1e', inkW: 0.4 }); t.scale.setScalar(r * (1 - i * 0.08)); t.position.y = 0.035 + i * 0.065; c.add(t); } const tail = mk(new T.TubeGeometry(new T.CatmullRomCurve3([V(r, 0.3, 0), V(r + 0.3, 0.1, 0.2), V(r + 0.7, 0.03, 0.1), V(r + 1.0, 0.03, 0.4)]), 12, 0.035, 5, false), ropeM, { ink: false }); c.add(tail); };
+    const basket = (x, z, fish = true) => { const b = new T.Group(); b.position.set(x, P, z); b.rotation.y = rnd() * 6; g.add(b); b.add(mk(K3D.geo('ohd-basket', () => new T.CylinderGeometry(0.3, 0.24, 0.34, 14, 1, true).translate(0, 0.17, 0)), wk, { ink: '#4a3a1e', inkW: 0.45 })); const bot = new T.Mesh(K3D.geo('ohd-basketB', () => new T.CircleGeometry(0.24, 12).rotateX(-Math.PI / 2)), toon('#8a6a40')); bot.position.y = 0.02; b.add(bot); const rim = mk(K3D.geo('ohd-basketR', () => new T.TorusGeometry(0.3, 0.025, 4, 16).rotateX(Math.PI / 2)), toon('#a8885a'), { ink: false }); rim.position.y = 0.34; b.add(rim);
+      if (fish) for (let i = 0; i < 7; i++) { const f = mk(K3D.geo('ohd-fishB', () => new T.SphereGeometry(0.07, 8, 6).scale(0.5, 0.45, 1.9)), toon(i % 3 ? '#a8b0a8' : '#c8c8b0'), { ink: INK, inkW: 0.35 }); f.position.set(rr(-0.15, 0.15), 0.28 + rr(0, 0.06), rr(-0.15, 0.15)); f.rotation.set(rr(-0.4, 0.4), rnd() * 6, rr(-0.5, 0.5)); b.add(f); }
+      else for (let i = 0; i < 9; i++) { const st = mk(K3D.geo('ohd-reedCut', () => new T.CylinderGeometry(0.012, 0.012, 1.3, 4).translate(0, 0.65, 0)), toon('#c8b070'), { ink: false }); st.position.set(rr(-0.12, 0.12), 0.05, rr(-0.12, 0.12)); st.rotation.set(rr(-0.25, 0.25), 0, rr(-0.25, 0.25)); b.add(st); } };
+    const mat = (x, z, rot) => { const m = new T.Group(); m.position.set(x, P + 0.01, z); m.rotation.y = rot; g.add(m); const sheet = mk(K3D.geo('ohd-mat', () => new T.BoxGeometry(1.3, 0.025, 0.85)), M('mat', () => K3D.toon('#d8c088', { map: H.weaveTex() })), { ink: '#5a4628', inkW: 0.4 }); m.add(sheet);
+      for (let i = 0; i < 12; i++) { const h = mk(K3D.geo('ohd-herb', () => new T.SphereGeometry(0.06, 6, 4).scale(1, 0.35, 2.2)), toon(pick(['#7a9a4a', '#8aa456', '#a8a05a', '#6a8a3e'])), { ink: false }); h.position.set(rr(-0.5, 0.5), 0.03, rr(-0.32, 0.32)); h.rotation.y = rnd() * 6; m.add(h); }
+      for (let i = 0; i < 4; i++) { const f = mk(K3D.geo('ohd-fishB', () => new T.SphereGeometry(0.07, 8, 6).scale(0.5, 0.45, 1.9)), toon('#b8b8a0'), { ink: INK, inkW: 0.35 }); f.position.set(-0.45 + i * 0.3, 0.04, 0.25); f.rotation.set(0, 0.2, Math.PI / 2); f.scale.setScalar(1.3); m.add(f); } };
+    const bucket = (x, z) => { const b = new T.Group(); b.position.set(x, P, z); g.add(b); b.add(mk(K3D.geo('ohd-bucket', () => new T.CylinderGeometry(0.17, 0.14, 0.3, 12, 1, true).translate(0, 0.15, 0)), M('bucketW', () => K3D.toon('#9a7a52', { map: H.woodTex(), side: T.DoubleSide })), { ink: '#3a2a18', inkW: 0.45 }));
+      for (const y of [0.06, 0.24]) { const hp = mk(K3D.geo('ohd-bhoop', () => new T.TorusGeometry(0.16, 0.012, 4, 14).rotateX(Math.PI / 2)), toon('#4a4440'), { ink: false }); hp.position.y = y; hp.scale.setScalar(y > 0.1 ? 1.03 : 0.93); b.add(hp); }
+      const w = new T.Mesh(K3D.geo('ohd-bucketWater', () => new T.CircleGeometry(0.16, 12).rotateX(-Math.PI / 2)), toon('#5e7a6a')); w.position.y = 0.24; b.add(w);
+      const hd = mk(new T.TorusGeometry(0.17, 0.01, 4, 12, Math.PI), toon('#4a4440'), { ink: false }); hd.position.y = 0.3; hd.rotation.set(0, 0, 0.5); b.add(hd); };
+    const oar = (x, z, rot, lean) => { const o = new T.Group(); o.position.set(x, P, z); o.rotation.set(lean, rot, 0); g.add(o); const sh = mk(K3D.geo('ohd-oarS', () => new T.CylinderGeometry(0.025, 0.03, 2.0, 6).translate(0, 1.0, 0)), toon('#8a6a44')); o.add(sh); const bl = mk(K3D.geo('ohd-oarB', () => new T.BoxGeometry(0.2, 0.55, 0.03).translate(0, 0.28, 0)), M('oarB', () => K3D.toon('#b8946a', { map: H.woodTex() }))); o.add(bl); };
+    coil(3.3, 3.0); coil(-6.9, 3.4, 0.26, 3); coil(6.5, -0.2, 0.3, 4);
+    basket(4.2, 4.4); basket(2.6, 5.7); basket(-2.5, 5.35, false); basket(5.3, 2.7);
+    mat(-3.3, 2.0, 0.15);
+    bucket(-4.4, 0.95); bucket(5.0, 0.4);
+    oar(1.3, 6.18, 0.05, -0.32); oar(1.62, 6.2, -0.1, -0.3); oar(-1.9, 6.18, 0.2, -0.36);
+    // eel traps stacked on the east deck
+    for (const [x, z, y, r] of [[6.7, 2.8, 0.22, 0.4], [6.3, 3.1, 0.22, 0.2], [6.5, 2.95, 0.6, 0.3]]) trap(g, x, P + y - 0.1, z, r, 0.55);
+    // a net heaped on the deck edge, a float or two in it
+    { const n = new T.Group(); n.position.set(-5.4, P, 0.9); g.add(n);
+      for (let i = 0; i < 6; i++) { const b = mk(O.leafBlob(i % 4), M('netHeap', () => K3D.toon('#8a7a5a', { map: K3D.paint('ohd-netTex', 128, 128, (c, w, h) => { c.fillStyle = '#9a8a66'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(50,40,24,0.75)'; c.lineWidth = 2; for (let k = -w; k < w * 2; k += 12) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k, h); c.lineTo(k + h, 0); c.stroke(); } }, { repeat: true }) })), { ink: '#4a3a24', inkW: 0.4 }); b.scale.set(rr(0.35, 0.5), rr(0.12, 0.2), rr(0.3, 0.45)); b.position.set(rr(-0.4, 0.4), 0.04, rr(-0.3, 0.3)); n.add(b); }
+      for (let i = 0; i < 3; i++) { const f = mk(K3D.geo('ohd-nfloat', () => new T.SphereGeometry(0.08, 8, 6)), toon(i % 2 ? '#e0c890' : '#c86a4a'), { ink: INK, inkW: 0.4 }); f.position.set(rr(-0.4, 0.4), 0.2, rr(-0.3, 0.3)); n.add(f); } }
+    // wet patches where the buckets slopped, and loose straw blown over the boards
+    { const wet = M('deckWet', () => { const m = K3D.toon('#3a2a18', { transparent: true, opacity: 0.32, depthWrite: false }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; });
+      for (const [x, z, s2] of [[-4.0, 1.4, 0.7], [4.6, 0.9, 0.55], [-1.6, 5.2, 0.45], [2.2, 4.4, 0.35], [6.0, 2.0, 0.5]]) { const w = new T.Mesh(K3D.geo('ohd-wet', () => { const c = new T.CircleGeometry(1, 14); const a2 = c.attributes.position; for (let i = 1; i < a2.count; i++) { const k = 0.75 + 0.25 * Math.sin(i * 2.7) + 0.12 * Math.sin(i * 5.1); a2.setXY(i, a2.getX(i) * k, a2.getY(i) * k); } return c.rotateX(-Math.PI / 2); }), wet); w.position.set(x, P + 0.004, z); w.scale.set(s2, 1, s2 * rr(0.6, 0.9)); w.rotation.y = rnd() * 6; w.renderOrder = 2; g.add(w); }
+      const straw = toon('#d8c080');
+      for (let i = 0; i < 70; i++) { const x = rr(-6.5, 7.5), z = rr(-0.2, 6.0); if ((Math.abs(x) < 1.4 && z < 4.6) || !H.walkable(x, z, -0.1)) continue; const st2 = new T.Mesh(K3D.geo('ohd-straw2', () => new T.CylinderGeometry(0.008, 0.008, 0.36, 3).rotateZ(Math.PI / 2)), straw); st2.position.set(x, P + 0.012, z); st2.rotation.y = rnd() * 6; st2.scale.x = rr(0.5, 1.4); g.add(st2); } }
+    // the boards themselves: wet dark ones at the water's edge, moss in the cracks along the sides
+    for (const sd of H.solidsAll.filter(q => q.id === 'deck' || q.id === 'deckW' || q.id === 'deckE')) {
+      const cs = Math.cos(sd.rot || 0), sn = Math.sin(sd.rot || 0);
+      for (let i = 0; i < 26; i++) { const side = rnd() < 0.5 ? -1 : 1, along = rnd() < 0.5, lx = along ? rr(-0.5, 0.5) * sd.w : side * (sd.w / 2 - rr(0.05, 0.25)), lz = along ? side * (sd.d / 2 - rr(0.05, 0.25)) : rr(-0.5, 0.5) * sd.d;
+        const x = sd.x + lx * cs + lz * sn, z = sd.z - lx * sn + lz * cs; if (Math.abs(x) < 1.6 && z < 1.2) continue;
+        const m = mk(O.leafBlob(Math.floor(rnd() * 4)), toon(mossCol()), { ink: '#2f3a1e', inkW: 0.3 }); m.scale.set(rr(0.1, 0.22), rr(0.03, 0.06), rr(0.1, 0.22)); m.position.set(x, P + 0.005, z); g.add(m); }
+    }
+  }
+
+  // dead reed stems and leaves floating by the way, a few bubbles of marsh gas
+  function floaters(K) {
+    const list = [];
+    for (let i = 0; i < 900; i++) { const s = rr(0, HM.roadLen), [x, z] = HM.beside(s, (rnd() < 0.5 ? -1 : 1) * rr(HM.ROAD_W / 2 + 0.15, 5)); if (H.walkable(x, z, 0.2) || H.inArena(x, z, 0.2)) continue; list.push([x, z]); }
+    const im = new T.InstancedMesh(K3D.geo('ohd-straw', () => new T.CylinderGeometry(0.012, 0.014, 1, 4).rotateZ(Math.PI / 2)), toon('#b8a068'), list.length);
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), col = new T.Color();
+    list.forEach(([x, z], i) => { q.setFromAxisAngle(V(0, 1, 0), rnd() * 6.28); m4.compose(V(x, WY + 0.012, z), q, V(rr(0.4, 1.3), 1, 1)); im.setMatrixAt(i, m4); col.setRGB(rr(0.75, 1.1), rr(0.75, 1.05), rr(0.7, 0.95)); im.setColorAt(i, col); });
+    im.receiveShadow = true; im.userData.live = true; K.add(im);
+    return list.length;
+  }
+
   /* ======================= build and update ======================= */
   function build(K, st, sc) {
     SC = sc; H = sc.H; taken = []; PROPS = [];
@@ -931,6 +1070,10 @@ const OLYHYDRA_DETAIL = (function () {
     D.plantCount = plantsOut(K);
     D.props = PROPS;
     D.opened = openReeds(sc);
+    deckDress(g);
+    D.floaters = floaters(K);
+    bedMask(D);
+    D.weathered = weatherStone(K);
     return D;
   }
   function update(D, st, dt, t, K) {
