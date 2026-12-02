@@ -98,42 +98,111 @@ const OLYHYDRA_BEAST = (function () {
   const PALE = { skin: '#7a9a7e', dark: '#4e6a52', belly: '#e8e2c2', fin: '#9a9070', finD: '#5e5640' };
 
   /* ---------- painted scales ---------- */
-  const scaleTex = (kind, pale) => K3D.paint('hy-scales|' + kind + (pale ? 'p' : ''), 512, 256, (c, w, h) => {
-    const C = pale ? PALE : COL[kind] || COL.biter;
-    c.fillStyle = C.skin; c.fillRect(0, 0, w, h);
-    // rows of overlapping rounded scales: dark edge, lighter middle, a bronze sheen on some
-    const sw = 24, sh = 18;
+  // x runs along a neck (it repeats 5 times from root to head), y runs round it: y near 0 and h is the belly, h/2 the
+  // spine. The same layout paints the colour and a matching relief (bump) map, so the scales stand up from the skin.
+  const rnd = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const mix = (a, b, k) => { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), A = p(a), B2 = p(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B2[i] - v) * k)).join(',') + ')'; };
+  function paintScales(c, w, h, C, kind, bump, head) {
+    const gold = kind === 'golden';
+    c.fillStyle = bump ? '#202020' : C.dark; c.fillRect(0, 0, w, h);
+    const sw = head ? 30 : 44, sh = head ? 23 : 34;
     for (let row = -1; row < h / sh + 1; row++) for (let col = -1; col < w / sw + 1; col++) {
-      const x = col * sw + (row % 2) * sw / 2, y = row * sh;
-      const sheen = ((row * 7 + col * 13) % 9 === 0);
-      c.fillStyle = C.dark; c.beginPath(); c.ellipse(x, y, sw * 0.62, sh * 0.82, 0, 0, Math.PI); c.fill();
-      c.fillStyle = sheen ? (kind === 'golden' ? '#ffe08a' : '#8a8a4a') : C.skin; c.beginPath(); c.ellipse(x, y - 1.5, sw * 0.5, sh * 0.62, 0, 0, Math.PI); c.fill();
-      c.fillStyle = 'rgba(255,255,230,0.08)'; c.beginPath(); c.ellipse(x - 3, y + 2, sw * 0.22, sh * 0.2, 0, 0, Math.PI * 2); c.fill();
+      const id = row * 131 + col * 17, x = col * sw + (row % 2) * sw / 2 + (rnd(id) - 0.5) * 3, y = row * sh;
+      const vy = y / h, spine = 1 - Math.abs(vy - 0.5) * 2; // 1 on the spine, 0 at the belly
+      const k = 0.78 + rnd(id + 1) * 0.3; // a little size wobble
+      if (bump) {
+        // each scale a dome with a keel ridge down its middle, low at its rim where the next one overlaps
+        const g = c.createRadialGradient(x, y - sh * 0.1, 2, x, y, sw * 0.55 * k); g.addColorStop(0, '#f0f0f0'); g.addColorStop(0.7, '#9a9a9a'); g.addColorStop(1, '#303030');
+        c.fillStyle = g; c.beginPath(); c.ellipse(x, y, sw * 0.58 * k, sh * 0.8 * k, 0, 0, Math.PI); c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 2); c.lineTo(x, y + sh * 0.62 * k); c.stroke();
+        continue;
+      }
+      // the colour: darker along the spine, bronze speckled scales here and there, an old pale scale now and then
+      const sheen = rnd(id + 2) < 0.1, pale = rnd(id + 3) < 0.03;
+      const base = sheen ? (gold ? '#ffe08a' : mix(C.skin, C.fin, 0.55)) : pale ? mix(C.skin, C.belly, 0.45) : mix(C.skin, C.dark, spine * 0.35 + rnd(id + 4) * 0.15);
+      c.fillStyle = mix(C.dark, '#000000', 0.25); c.beginPath(); c.ellipse(x, y + 1, sw * 0.6 * k, sh * 0.84 * k, 0, 0, Math.PI); c.fill();
+      c.fillStyle = base; c.beginPath(); c.ellipse(x, y - 1, sw * 0.52 * k, sh * 0.7 * k, 0, 0, Math.PI); c.fill();
+      // light on the top of the dome, a keel line, a darker lip at the free edge
+      c.fillStyle = 'rgba(255,252,220,0.14)'; c.beginPath(); c.ellipse(x - sw * 0.08, y + sh * 0.16, sw * 0.22 * k, sh * 0.22 * k, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(10,20,10,0.28)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x, y + sh * 0.58 * k); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y - 1, sw * 0.52 * k, sh * 0.7 * k, 0, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
     }
-    // the pale throat strip (v near 0 and 1 is the belly side)
-    const g = c.createLinearGradient(0, 0, 0, h * 0.2); g.addColorStop(0, C.belly); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.fillRect(0, 0, w, h * 0.2);
-    const g2 = c.createLinearGradient(0, h, 0, h * 0.8); g2.addColorStop(0, C.belly); g2.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g2; c.fillRect(0, h * 0.8, w, h * 0.2);
-    // belly plates across the pale strip
-    c.strokeStyle = 'rgba(90,80,50,0.45)'; c.lineWidth = 2;
-    for (let x = 0; x < w; x += 20) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 4, h * 0.12); c.stroke(); c.beginPath(); c.moveTo(x, h); c.lineTo(x + 4, h * 0.88); c.stroke(); }
-    // old scars and scratches (pale lines)
-    c.strokeStyle = 'rgba(220,215,180,0.4)'; c.lineWidth = 2;
-    for (let i = 0; i < 7; i++) { const x = (i * 97) % w, y = 50 + (i * 53) % (h - 100); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + (i % 3) * 10, y + 8 - (i % 2) * 16); c.stroke(); }
-  }, { repeat: true });
+    if (bump && head) return;
+    if (bump) {
+      // belly plates: wide transverse ridges
+      for (const [y0, y1] of [[0, h * 0.17], [h * 0.83, h]]) { c.fillStyle = '#707070'; c.fillRect(0, y0, w, y1 - y0); for (let x = 0; x < w; x += 26) { const g = c.createLinearGradient(x, 0, x + 26, 0); g.addColorStop(0, '#303030'); g.addColorStop(0.3, '#d0d0d0'); g.addColorStop(1, '#505050'); c.fillStyle = g; c.fillRect(x, y0, 26, y1 - y0); } }
+      return;
+    }
+    // mottling: dark saddle blotches over the spine and broken bands down the flanks (a pattern, not a flat green)
+    for (let i = 0; i < 14; i++) {
+      const x = (i + 0.5) * w / 14 + (rnd(i + 40) - 0.5) * 30, r = 26 + rnd(i + 41) * 22;
+      c.fillStyle = gold ? 'rgba(120,80,20,0.3)' : 'rgba(12,30,18,0.42)';
+      c.beginPath(); for (let a = 0; a <= 12; a++) { const t = a / 12 * Math.PI * 2, rr = r * (0.75 + rnd(i * 13 + a) * 0.45); c.lineTo(x + Math.cos(t) * rr * 0.8, h / 2 + Math.sin(t) * rr * 1.5); } c.fill();
+      if (i % 2) { c.fillStyle = gold ? 'rgba(120,80,20,0.18)' : 'rgba(12,30,18,0.22)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + 10, h / 2 + s * h * 0.24, 14, 30, s * 0.4, 0, Math.PI * 2); c.fill(); } }
+    }
+    // bronze flecks along the flanks
+    for (let i = 0; i < 90; i++) { c.fillStyle = gold ? 'rgba(255,240,170,0.6)' : 'rgba(200,160,80,0.45)'; c.beginPath(); c.arc(rnd(i + 200) * w, h * (0.25 + rnd(i + 300) * 0.5), 1.5 + rnd(i + 400) * 2.5, 0, Math.PI * 2); c.fill(); }
+    // the pale throat: plates with a shadow line between each, fading into the scales (not on a head: its jaw is pale)
+    if (!head) for (const [y0, y1, up] of [[0, h * 0.19, 1], [h * 0.81, h, 0]]) {
+      const g = c.createLinearGradient(0, up ? y0 : y1, 0, up ? y1 : y0); g.addColorStop(0, C.belly); g.addColorStop(0.75, C.belly); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, y0, w, y1 - y0);
+      for (let x = 0; x < w; x += 26) {
+        c.strokeStyle = 'rgba(90,80,50,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y0); c.lineTo(x + 3, y1); c.stroke();
+        c.strokeStyle = 'rgba(255,255,240,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 5, y0); c.lineTo(x + 8, y1); c.stroke();
+      }
+    }
+    // algae and old mud in the creases, scars and scratches (pale, healed)
+    for (let i = 0; i < 26; i++) { c.fillStyle = rnd(i + 500) < 0.5 ? 'rgba(120,150,60,0.22)' : 'rgba(70,52,30,0.25)'; c.beginPath(); c.ellipse(rnd(i + 510) * w, h * (0.15 + rnd(i + 520) * 0.7), 6 + rnd(i + 530) * 16, 3 + rnd(i + 540) * 6, rnd(i) * 3, 0, Math.PI * 2); c.fill(); }
+    c.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const x = rnd(i + 600) * w, y = h * (0.2 + rnd(i + 610) * 0.6), len = 30 + rnd(i + 620) * 50, a = (rnd(i + 630) - 0.5) * 1.2;
+      c.strokeStyle = 'rgba(60,40,30,0.35)'; c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); c.stroke();
+      c.strokeStyle = 'rgba(232,222,186,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); c.stroke();
+    }
+  }
+  const scaleTex = (kind, pale) => K3D.paint('hy-scales2|' + kind + (pale ? 'p' : ''), 1024, 512, (c, w, h) => paintScales(c, w, h, pale ? PALE : COL[kind] || COL.biter, kind, false), { repeat: true });
+  const scaleBump = () => { const t = K3D.paint('hy-scalesB', 1024, 512, (c, w, h) => paintScales(c, w, h, COL.biter, 'biter', true), { repeat: true }); t.colorSpace = T.NoColorSpace; return t; };
+  // scaled skin: colour, relief, and (on necks and the body) a per-vertex wet darkening near the water
+  const skinMat = (key, kind, pale, wet, fine, big) => M(key, () => {
+    let map = scaleTex(kind, pale), bump = scaleBump();
+    if (big) {
+      // the body's hide: the head's scale picture (no belly strip) repeated, so its scales stay hand-sized
+      map = K3D.paint('hy-scalesBody', 1024, 512, (c, w, h) => paintScales(c, w, h, COL.biter, 'biter', false, true), { repeat: true }); map.repeat.set(3, 3);
+      bump = K3D.paint('hy-scalesBBody', 1024, 512, (c, w, h) => paintScales(c, w, h, COL.biter, 'biter', true, true), { repeat: true }); bump.colorSpace = T.NoColorSpace; bump.repeat.set(3, 3);
+    }
+    if (fine) {
+      // a head: smaller scales and no pale belly strip (the jaw and throat carry that)
+      map = K3D.paint('hy-scalesH|' + kind + (pale ? 'p' : ''), 1024, 512, (c, w, h) => paintScales(c, w, h, pale ? PALE : COL[kind] || COL.biter, kind, false, true), { repeat: true });
+      bump = K3D.paint('hy-scalesBH', 1024, 512, (c, w, h) => paintScales(c, w, h, COL.biter, 'biter', true, true), { repeat: true }); bump.colorSpace = T.NoColorSpace;
+    }
+    const m = K3D.toon('#ffffff', { map });
+    m.bumpMap = bump; m.bumpScale = 1.6; if (wet) m.vertexColors = true;
+    return m;
+  });
 
   /* ---------- the neck: a tube rebuilt along a curve ---------- */
-  const NR = 30, NS = 14;
+  const NR = 44, NS = 20;
+  // the skin's wet colour along a neck: dark and weedy at the waterline, muddy spatters low down, clean up top
+  function wetCol(u, a, seed) {
+    const top = -Math.cos(a), wet = Math.max(0, 1 - u / 0.2), line = Math.exp(-Math.pow((u - 0.17) / 0.025, 2));
+    let r = 1 - wet * 0.38, g = 1 - wet * 0.3, b = 1 - wet * 0.42;
+    r -= line * 0.12; b -= line * 0.2; // a green-brown tide line
+    const sp = rnd(Math.floor(u * 60) * 7 + Math.floor(a * 3) + seed); if (u < 0.45 && sp < 0.18 * (1 - u * 2)) { r *= 0.8; g *= 0.74; b *= 0.62; } // mud flecks
+    const k = 1 + top * 0.06; // the spine catches a touch more light
+    return [r * k, g * k, b * k];
+  }
   function neckMesh(kind, pale) {
     const n = (NR + 1) * (NS + 1);
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
-    for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { uv[(i * (NS + 1) + j) * 2] = i / NR * 5; uv[(i * (NS + 1) + j) * 2 + 1] = j / NS; }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), idx = [];
+    for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) {
+      const q = i * (NS + 1) + j; uv[q * 2] = i / NR * 5; uv[q * 2 + 1] = j / NS;
+      const c = wetCol(i / NR, j / NS * Math.PI * 2, kind.length * 31); col[q * 3] = c[0]; col[q * 3 + 1] = c[1]; col[q * 3 + 2] = c[2];
+    }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + 1, c = a + NS + 1, d = c + 1; idx.push(a, b, c, b, d, c); } // (wound to face out)
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    geo.setAttribute('inkNormal', new T.BufferAttribute(nor, 3)); geo.setIndex(idx);
-    const mat = M('neck|' + kind + (pale ? 'p' : ''), () => K3D.toon('#ffffff', { map: scaleTex(kind, pale) }));
+    geo.setAttribute('inkNormal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.setIndex(idx);
+    const mat = skinMat('neck|' + kind + (pale ? 'p' : ''), kind, pale, true);
     const m = K3D.mesh(geo, mat, { ink: INK, inkW: 1.0 });
     m.frustumCulled = false; m.children[0].frustumCulled = false;
     return m;
@@ -153,11 +222,14 @@ const OLYHYDRA_BEAST = (function () {
       let r = r0 + (r1 - r0) * Math.pow(u, 0.8);
       r *= 1 + 0.05 * Math.sin(u * 30 + t * 2 + wob) * (1 - u); // breathing ripple
       if (u > 0.92) r *= 1 + (u - 0.92) * 2.2; // flares into the skull
+      r *= 1 + 0.03 * Math.sin(u * 70); // muscle bands under the scales
       for (let j = 0; j <= NS; j++) {
         const a = j / NS * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         tR.copy(tN).multiplyScalar(ca).addScaledVector(tB, sa);
         const k = (i * (NS + 1) + j) * 3;
-        pos[k] = c.x + tR.x * r; pos[k + 1] = c.y + tR.y * r; pos[k + 2] = c.z + tR.z * r;
+        // a raised keel along the spine (a = PI, away from the belly), and a slightly flattened belly
+        const rr = r * (1 + 0.16 * Math.pow(Math.max(0, -ca), 6) - 0.07 * Math.pow(Math.max(0, ca), 2));
+        pos[k] = c.x + tR.x * rr; pos[k + 1] = c.y + tR.y * rr; pos[k + 2] = c.z + tR.z * rr;
         nor[k] = tR.x; nor[k + 1] = tR.y; nor[k + 2] = tR.z;
       }
     }
@@ -168,14 +240,59 @@ const OLYHYDRA_BEAST = (function () {
   const curveAt = (u, out) => bez(u, out);
   const curveTan = (u, out) => bezT(u, out);
 
+  /* ---------- head parts ---------- */
+  // a tapered horn that curls back as it rises, with growth rings (tip at y = 1 bent toward -z)
+  const hornGeo = () => K3D.geo('hy-horn', () => {
+    const g = new T.CylinderGeometry(0, 1, 1, 10, 14, false).translate(0, 0.5, 0), a = g.attributes.position, R = 0.46;
+    for (let i = 0; i < a.count; i++) {
+      const y = a.getY(i), ring = 1 + 0.1 * Math.pow(Math.max(0, Math.sin(y * 38)), 2) * (1 - y);
+      const x = a.getX(i) * 0.075 * ring, z = a.getZ(i) * 0.075 * ring, th = y * 1.25;
+      a.setXYZ(i, x, R * Math.sin(th) + z * Math.sin(th), -R * (1 - Math.cos(th)) + z * Math.cos(th));
+    }
+    g.computeVertexNormals(); return g;
+  });
+  // a barbel: long, thin and curling (the same bend, finer)
+  const barbelGeo = () => K3D.geo('hy-barbel', () => {
+    const g = new T.CylinderGeometry(0.15, 1, 1, 6, 12, false).translate(0, 0.5, 0), a = g.attributes.position, R = 0.3;
+    for (let i = 0; i < a.count; i++) { const y = a.getY(i), x = a.getX(i) * 0.02, z = a.getZ(i) * 0.02, th = y * 1.6; a.setXYZ(i, x, (R * Math.sin(th) + z * Math.sin(th)) * 1.0, -R * (1 - Math.cos(th)) + z * Math.cos(th)); }
+    g.computeVertexNormals(); return g;
+  });
+  const hornTex = kind => K3D.paint('hy-horn|' + kind, 64, 128, (c, w, h) => {
+    const g = c.createLinearGradient(0, h, 0, 0); // v = 0 at the base of the cylinder (bottom of the canvas)
+    if (kind === 'golden') { g.addColorStop(0, '#f6e2a0'); g.addColorStop(1, '#a8822a'); } else { g.addColorStop(0, '#d8ccaa'); g.addColorStop(0.6, '#9a8a62'); g.addColorStop(1, '#2a2418'); }
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let y = h; y > 10; y -= 6 + (h - y) * 0.05) { c.fillStyle = 'rgba(40,30,15,0.35)'; c.fillRect(0, y, w, 2); }
+    for (let i = 0; i < 10; i++) { c.strokeStyle = 'rgba(60,45,20,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(i * 7, h); c.lineTo(i * 7 + 2, 0); c.stroke(); }
+  });
+  // the iris: streaks from the pupil out, a dark rim; transparent beyond it so the glowing eye shows round it
+  const irisTex = () => K3D.paint('hy-iris', 128, 128, (c, w, h) => {
+    c.translate(64, 64);
+    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2 + rnd(i) * 0.05; c.strokeStyle = i % 3 ? 'rgba(170,80,0,0.3)' : 'rgba(255,245,190,0.45)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(Math.cos(a) * 12, Math.sin(a) * 12); c.lineTo(Math.cos(a) * (40 + rnd(i + 9) * 12), Math.sin(a) * (40 + rnd(i + 9) * 12)); c.stroke(); }
+    const g = c.createRadialGradient(0, 0, 50, 0, 0, 63); g.addColorStop(0, 'rgba(60,24,0,0)'); g.addColorStop(0.6, 'rgba(60,24,0,0.6)'); g.addColorStop(1, 'rgba(20,10,0,0.9)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 63, 0, Math.PI * 2); c.fill();
+  });
+  // a fin's membrane: bony rays from the base to each point, lighter skin between, a dark ragged edge, old nicks
+  // (shape coordinates: x from -0.2 to 0.3, y from 0 to 0.5; the texture is mapped onto that box)
+  const finTex = (C, key, which) => {
+    const t = K3D.paint('hy-finT|' + key + '|' + which, 128, 128, (c, w, h) => {
+      const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, mix(C.fin, C.finD, 0.5)); g.addColorStop(0.5, C.fin); g.addColorStop(1, mix(C.fin, '#ffffff', 0.18));
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) { const x0 = w * (0.15 + i * 0.09), x1 = w * (0.02 + i * 0.12); c.strokeStyle = C.finD; c.lineWidth = 3.2 - i * 0.12; c.beginPath(); c.moveTo(x0, h); c.quadraticCurveTo(x0, h * 0.4, x1, 0); c.stroke(); c.strokeStyle = 'rgba(255,240,200,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 + 2, h); c.quadraticCurveTo(x0 + 2, h * 0.4, x1 + 2, 0); c.stroke(); }
+      for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(40,25,10,0.3)'; c.beginPath(); c.arc(rnd(i + 70) * w, rnd(i + 80) * h * 0.7, 1.5 + rnd(i + 90) * 3, 0, Math.PI * 2); c.fill(); }
+      const e = c.createLinearGradient(0, 0, 0, h * 0.35); e.addColorStop(0, 'rgba(30,18,6,0.65)'); e.addColorStop(1, 'rgba(30,18,6,0)'); c.fillStyle = e; c.fillRect(0, 0, w, h * 0.35);
+    });
+    if (which === 'crest') { t.repeat.set(2.5, 2); t.offset.set(0.25, 0); } else { t.repeat.set(2.5, 3.3); t.offset.set(0.5, 0); }
+    return t;
+  };
+
   /* ---------- a head ---------- */
   function headMesh(kind, look) {
     const C = look === 3 ? PALE : COL[kind] || COL.biter;
     const g = new T.Group(); g.rotation.order = 'YXZ';
-    const sk = M('skull|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon('#ffffff', { map: scaleTex(kind, look === 3) }));
+    const sk = skinMat('skull|' + kind + (look === 3 ? 'p' : ''), kind, look === 3, false, true);
     const dark = M('dark|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon(C.dark));
     const belly = M('belly|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon(C.belly));
-    const fin = M('fin|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon(C.fin, { side: T.DoubleSide }));
+    const fin = M('finT|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon('#ffffff', { side: T.DoubleSide, map: finTex(C, kind + (look === 3 ? 'p' : ''), 'crest') }));
     const wide = kind === 'sweeper' ? 1.25 : 1;
     // the skull: long, tapering to the snout
     const skull = mk(K3D.geo('hy-skull|' + wide, () => {
@@ -196,24 +313,61 @@ const OLYHYDRA_BEAST = (function () {
     for (const sx of [-1, 1]) {
       const br = mk(K3D.geo('hy-brow', () => { const s = new T.SphereGeometry(0.16, 12, 8); s.scale(0.7, 0.45, 1.3); return s; }), dark); br.position.set(sx * 0.27 * wide, 0.2, 0.38); br.rotation.set(0.15, sx * 0.25, sx * -0.3); g.add(br);
     }
-    // the eyes: amber, a slit pupil; the brightness is set by state (eyeM)
+    // the eyes: amber, a slit pupil; the brightness is set by state (eyeM). Each sits in a socket under a heavy lid,
+    // with a streaked iris, a dark rim and a wet glint
     const eyeM = K3D.toon('#ffc23a', { emissive: '#ffb020', emissiveIntensity: 0.25 });
     const milky = M('milky', () => K3D.toon('#d8dcd6'));
+    const irisM = M('iris', () => K3D.toon('#ffffff', { map: irisTex(), transparent: true, depthWrite: false }));
+    const lidM = M('lid|' + kind + (look === 3 ? 'p' : ''), () => K3D.toon(mix(C.dark, '#000000', 0.15)));
+    const glintM = M('glint', () => K3D.flat('#fffbe8'));
     const eyes = [];
     for (const sx of [-1, 1]) {
-      const e = mk(K3D.geo('hy-eye', () => new T.SphereGeometry(0.095, 14, 10)), (look === 2 && sx > 0) ? milky : eyeM, { ink: '#1a1208', inkW: 0.6 });
+      const e = mk(K3D.geo('hy-eye', () => new T.SphereGeometry(0.095, 16, 12)), (look === 2 && sx > 0) ? milky : eyeM, { ink: '#1a1208', inkW: 0.6 });
       e.position.set(sx * 0.33 * wide, 0.12, 0.4); g.add(e);
+      // the visible face of the eye looks out to the side and a little forward
+      const face = new T.Group(); face.lookAt(sx * 0.82, 0.12, 0.56); e.add(face);
+      if (!(look === 2 && sx > 0)) { const ir = new T.Mesh(K3D.geo('hy-iris', () => new T.CircleGeometry(0.078, 24)), irisM); ir.position.z = 0.0905; ir.renderOrder = 2; face.add(ir); }
       const pu = new T.Mesh(K3D.geo('hy-pupil', () => { const s = new T.SphereGeometry(0.04, 8, 6); s.scale(0.35, 1.5, 0.5); return s; }), M('pupil', () => K3D.flat('#120c06')));
-      pu.position.set(sx * 0.072, 0, 0.03); e.add(pu); if (look === 2 && sx > 0) pu.visible = false;
+      pu.position.z = 0.083; face.add(pu); if (look === 2 && sx > 0) pu.visible = false;
+      const gl = new T.Mesh(K3D.geo('hy-glint', () => new T.SphereGeometry(0.014, 6, 4)), glintM); gl.position.set(-0.03 * sx, 0.035, 0.088); face.add(gl);
+      // the upper lid: a hooded cap tilted down over the top of the eye (a narrowed, clever look)
+      const lid = mk(K3D.geo('hy-lid', () => new T.SphereGeometry(0.103, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.36)), lidM, { ink: INK, inkW: 0.6 });
+      lid.position.copy(e.position); lid.rotation.set(0.2, 0, sx * -0.32); g.add(lid);
+      const low = mk(K3D.geo('hy-lidL', () => new T.SphereGeometry(0.1, 14, 6, 0, Math.PI * 2, Math.PI * 0.78, Math.PI * 0.22)), lidM, { ink: INK, inkW: 0.5 });
+      low.position.copy(e.position); low.rotation.set(-0.1, 0, sx * 0.3); g.add(low);
       eyes.push(e);
     }
-    // nostrils, a ridge of small horns down the snout
-    for (const sx of [-1, 1]) { const n = new T.Mesh(K3D.geo('hy-nost', () => { const s = new T.SphereGeometry(0.03, 6, 4); s.scale(1, 0.6, 1); return s; }), M('nost', () => K3D.flat('#101a12'))); n.position.set(sx * 0.07, 0.07, 1.2); g.add(n); }
-    for (let i = 0; i < 4; i++) { const h = mk(K3D.geo('hy-nub', () => new T.ConeGeometry(0.04, 0.09, 5)), dark, { ink: INK, inkW: 0.5 }); h.position.set(0, 0.17 - i * 0.015, 0.62 + i * 0.13); h.rotation.x = -0.6; g.add(h); }
+    // nostrils: raised, flared rims with a dark hole; bony plates down the middle of the skull to the snout
+    const nostRim = M('nostRim|' + kind, () => K3D.toon(mix(C.dark, C.skin, 0.4)));
+    for (const sx of [-1, 1]) {
+      const rim = mk(K3D.geo('hy-nostRim', () => new T.TorusGeometry(0.036, 0.016, 6, 12)), nostRim, { ink: INK, inkW: 0.45 }); rim.position.set(sx * 0.075, 0.075, 1.18); rim.rotation.set(-1.0, sx * 0.4, 0); g.add(rim);
+      const n = new T.Mesh(K3D.geo('hy-nost', () => { const s = new T.SphereGeometry(0.03, 6, 4); s.scale(1, 0.6, 1); return s; }), M('nost', () => K3D.flat('#101a12'))); n.position.set(sx * 0.075, 0.072, 1.185); g.add(n);
+    }
+    const boneM = M('bone|' + kind, () => K3D.toon(kind === 'golden' ? '#e8c860' : '#6a6446'));
+    for (let i = 0; i < 7; i++) {
+      const pl = mk(K3D.geo('hy-scute', () => { const s = new T.SphereGeometry(1, 10, 6); s.scale(0.075, 0.035, 0.1); return s; }), i % 2 ? dark : boneM, { ink: INK, inkW: 0.5 });
+      const z = 0.3 + i * 0.12; pl.position.set(0, 0.235 - Math.max(0, z - 0.35) * 0.13 - (z > 0.9 ? (z - 0.9) * 0.2 : 0), z); pl.rotation.x = -0.18; pl.scale.setScalar(1.15 - i * 0.08); g.add(pl);
+    }
+    // swept-back horns behind the brows (growth rings, bone pale at the base, dark at the tip)
+    const hornM = M('horn|' + kind, () => K3D.toon('#ffffff', { map: hornTex(kind) }));
+    for (const sx of [-1, 1]) { const hn = mk(hornGeo(), hornM, { ink: INK, inkW: 0.7 }); hn.position.set(sx * 0.19 * wide, 0.2, 0.2); hn.rotation.set(-0.35, sx * 0.25, sx * -0.42); hn.scale.setScalar(look === 1 && sx > 0 ? 0.55 : 0.95); g.add(hn); }
+    // cheek spikes fanning back from the jaw hinge
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const sp = mk(hornGeo(), hornM, { ink: INK, inkW: 0.5 }); sp.position.set(sx * (0.33 - i * 0.02) * wide, -0.02 - i * 0.06, 0.12 - i * 0.07);
+      sp.rotation.set(-1.25 - i * 0.12, sx * 0.4, sx * -1.0); sp.scale.setScalar(0.42 - i * 0.08); g.add(sp);
+    }
     // the upper teeth (down), along the jaw line
     const toothM = M('tooth', () => K3D.toon('#efe8d0'));
     const toothG = K3D.geo('hy-tooth', () => new T.ConeGeometry(0.03, 0.12, 5).rotateX(Math.PI));
-    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { const z = 0.42 + i * 0.13, tt = new T.Mesh(toothG, toothM); tt.position.set(sx * (0.21 - i * 0.022) * wide, -0.08, z); tt.scale.setScalar(i === 1 ? 1.5 : 1 - i * 0.06); g.add(tt); }
+    const gumM = M('gum', () => K3D.toon('#6a2226'));
+    const gumG = K3D.geo('hy-gum', () => new T.CylinderGeometry(0.012, 0.018, 0.66, 6).rotateX(Math.PI / 2));
+    for (const sx of [-1, 1]) { const gm = new T.Mesh(gumG, gumM); gm.position.set(sx * 0.155 * wide, -0.068, 0.74); gm.rotation.y = sx * 0.17 * wide; g.add(gm); }
+    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) {
+      const z = 0.42 + i * 0.085, tt = new T.Mesh(toothG, toothM); tt.position.set(sx * (0.21 - i * 0.0145) * wide, -0.085, z);
+      tt.scale.setScalar(i === 2 ? 1.7 : (0.75 + rnd(i * 3 + (sx > 0 ? 1 : 0) + look * 7) * 0.4) * (1 - i * 0.03)); tt.rotation.z = sx * 0.12; g.add(tt);
+    }
+    // two front fangs
+    for (const sx of [-1, 1]) { const f = new T.Mesh(toothG, toothM); f.position.set(sx * 0.09, -0.09, 1.08); f.scale.set(1.2, 1.9, 1.2); f.rotation.x = 0.15; g.add(f); }
     // the mouth inside and the hinged lower jaw (pale throat under it)
     const mouth = new T.Mesh(K3D.geo('hy-mouth|' + wide, () => { const s = new T.SphereGeometry(1, 16, 10); s.scale(0.3 * wide, 0.08, 0.62); return s; }), M('mouth', () => K3D.toon('#5a1e22')));
     mouth.position.set(0, -0.1, 0.56); g.add(mouth);
@@ -225,7 +379,12 @@ const OLYHYDRA_BEAST = (function () {
     }), sk);
     jaw.add(jm);
     const throat = mk(K3D.geo('hy-throat|' + wide, () => { const s = new T.SphereGeometry(1, 16, 10); s.scale(0.26 * wide, 0.08, 0.5); return s; }), belly, { ink: false }); throat.position.set(0, -0.1, 0.38); jaw.add(throat);
-    for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) { const tt = new T.Mesh(toothG, toothM); tt.rotation.x = 0; tt.position.set(sx * (0.19 - i * 0.025) * wide, 0.03, 0.42 + i * 0.13); tt.scale.set(0.9, -0.9, 0.9); jaw.add(tt); }
+    for (const sx of [-1, 1]) for (let i = 0; i < 8; i++) { const tt = new T.Mesh(toothG, toothM); tt.position.set(sx * (0.19 - i * 0.017) * wide, 0.03, 0.42 + i * 0.085); const k = i === 6 ? 1.5 : 0.7 + rnd(i * 5 + (sx > 0 ? 2 : 0) + look) * 0.35; tt.scale.set(0.9 * k, -0.9 * k, 0.9 * k); tt.rotation.z = -sx * 0.1; jaw.add(tt); }
+    // barbels: two fleshy feelers hanging from the chin, and strands of weed caught on the jaw
+    const barbels = [];
+    for (const sx of [-1, 1]) { const bb = mk(barbelGeo(), M('barbel|' + kind, () => K3D.toon(mix(C.belly, C.dark, 0.45))), { ink: INK, inkW: 0.45 }); bb.position.set(sx * 0.14 * wide, -0.09, 0.86); bb.rotation.set(0.25, 0, Math.PI + sx * 0.3); jaw.add(bb); barbels.push(bb); }
+    const weedJ = M('weed', () => K3D.toon('#4f7a3a', { side: T.DoubleSide }));
+    for (let i = 0; i < (look === 3 ? 1 : 3); i++) { const w = new T.Mesh(K3D.geo('hy-weedJ', () => new T.PlaneGeometry(0.06, 0.42, 1, 4).translate(0, -0.21, 0)), weedJ); w.position.set((i - 1) * 0.12 * wide, -0.1, 0.3 + i * 0.14); w.rotation.set(0.2, i * 1.3, (i - 1) * 0.3); jaw.add(w); barbels.push(w); }
     // the forked tongue
     const tongue = new T.Group(); tongue.position.set(0, -0.02, 0.5); jaw.add(tongue);
     const tm = M('tongue', () => K3D.toon('#b0434a'));
@@ -246,7 +405,10 @@ const OLYHYDRA_BEAST = (function () {
     for (const sx of [-1, 1]) { const ef = mk(finShape, fin, { ink: '#2a2210', inkW: 0.6 }); ef.position.set(sx * 0.3 * wide, 0.05, 0.12); ef.rotation.set(-1.0, sx * 0.9, sx * 0.6); ef.scale.setScalar(0.75); g.add(ef); }
     // the old spear tip behind the jaw (look 4)
     if (look === 4) { const sp = new T.Group(); sp.position.set(0.3, -0.05, 0.2); sp.rotation.set(0.4, 0.6, -0.9); g.add(sp); sp.add(mk(new T.CylinderGeometry(0.018, 0.018, 0.5, 5), M('shaft', () => K3D.toon('#6a5030')))); const tip = mk(new T.ConeGeometry(0.04, 0.16, 4), M('spearTip', () => K3D.toon('#7a8a6a'))); tip.position.y = 0.32; sp.add(tip); }
-    g.userData = { eyes, eyeM, jaw, tongue, pouch, fins, kind, look };
+    // a healed scar across the snout (look 1 and the scarred look 4), a ring of moss on top of a pale old head
+    if (look === 1 || look === 4) { const sc = mk(K3D.geo('hy-scar', () => new T.CapsuleGeometry(0.012, 0.34, 3, 6).rotateZ(Math.PI / 2)), M('scar', () => K3D.toon('#d8cfae')), { ink: '#3a3020', inkW: 0.4 }); sc.position.set(0.12, 0.2, 0.72); sc.rotation.set(0.1, 0.5, -0.3); g.add(sc); }
+    if (look === 3) for (let i = 0; i < 4; i++) { const ms = mk(K3D.geo('hy-moss', () => { const s = new T.IcosahedronGeometry(1, 1); s.scale(0.09, 0.03, 0.08); return s; }), M('moss', () => K3D.toon('#7a9a3a')), { ink: '#2a3a14', inkW: 0.4 }); ms.position.set((i % 2 ? 1 : -1) * 0.1, 0.22, 0.25 + i * 0.12); g.add(ms); }
+    g.userData = { eyes, eyeM, jaw, tongue, pouch, fins, kind, look, barbels };
     g.traverse(o => { if (o.isMesh && !o.userData.ink) o.castShadow = true; });
     return g;
   }
@@ -254,26 +416,64 @@ const OLYHYDRA_BEAST = (function () {
   /* ---------- the body ---------- */
   function bodyMesh(r, top, kind) {
     const g = new T.Group();
-    const sk = M('neck|biter', () => K3D.toon('#ffffff', { map: scaleTex('biter') }));
-    const hump = mk(K3D.geo('hy-hump|' + r + '|' + top, () => {
-      const s = new T.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), a = s.attributes.position;
-      for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), ang = Math.atan2(x, z); const n = 1 + 0.06 * Math.sin(ang * 5) + 0.04 * Math.sin(ang * 11); a.setXYZ(i, x * r * n, y * top, z * r * 1.15 * n); }
+    const sk = skinMat('body|biter', 'biter', false, true, false, true);
+    const hump = mk(K3D.geo('hy-hump2|' + r + '|' + top, () => {
+      const s = new T.SphereGeometry(1, 64, 28, 0, Math.PI * 2, 0, Math.PI * 0.55), a = s.attributes.position, col = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i), y = a.getY(i), z = a.getZ(i), ang = Math.atan2(x, z);
+        // lumpy flanks, folds of hide round the base, a raised ridge down the middle of the back
+        const n = 1 + 0.06 * Math.sin(ang * 5) + 0.04 * Math.sin(ang * 11) + 0.025 * Math.sin(ang * 23 + y * 6) * (1 - y);
+        const ridge = 1 + 0.12 * Math.exp(-Math.pow(x / 0.12, 2)) * y;
+        a.setXYZ(i, x * r * n, y * top * ridge, z * r * 1.15 * n);
+        const c = wetCol(Math.min(1, y * 0.55), ang, 7); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+      }
+      s.setAttribute('color', new T.BufferAttribute(col, 3));
       s.computeVertexNormals(); return s;
     }), sk, { ink: INK, inkW: 1.2 });
     g.add(hump);
+    // a point on the hump: angle round it, how far out (0 top, 1 the rim), lifted off the skin by `off`
+    const onHump = (ang, q, off = 0) => { const y = top * Math.sqrt(Math.max(0, 1 - q * q)), x = Math.sin(ang) * q * r, z = Math.cos(ang) * q * r * 1.15; const nx = x / (r * r), ny = y / (top * top), nz = z / (r * r * 1.3225), nl = Math.hypot(nx, ny, nz) || 1; return { x: x + nx / nl * off, y: y + ny / nl * off, z: z + nz / nl * off, n: V(nx / nl, ny / nl, nz / nl) }; };
     // the ridged back: a row of curved plates like sunken boats
     const plateG = K3D.geo('hy-plate', () => { const s = new T.Shape(); s.moveTo(-0.6, 0); s.quadraticCurveTo(-0.5, 0.5, 0, 0.62); s.quadraticCurveTo(0.5, 0.5, 0.6, 0); s.closePath(); return new T.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }).translate(0, 0, -0.07).rotateY(Math.PI / 2); });
     const pm = M('plate', () => K3D.toon('#4a5a3a')), pmD = M('plateD', () => K3D.toon('#6a5a32'));
     for (let i = -3; i <= 3; i++) {
-      const z = i * r * 0.28, y = top * Math.sqrt(Math.max(0, 1 - Math.pow(z / (r * 1.15), 2))) * 0.98;
+      const z = i * r * 0.28, y = top * 1.1 * Math.sqrt(Math.max(0, 1 - Math.pow(z / (r * 1.15), 2))) * 0.98;
       const p = mk(plateG, i % 2 ? pm : pmD, { ink: INK, inkW: 0.8 }); p.position.set(0, y - 0.1, z); p.rotation.x = -z / (r * 1.15) * 0.9; p.scale.setScalar(1.1 - Math.abs(i) * 0.08); g.add(p);
+      // smaller plates flanking the big ones, two rows each side
+      for (const sx of [-1, 1]) for (const row of [1, 2]) {
+        const q = 0.24 * row, h2 = onHump(sx * (0.5 + row * 0.18) + (z / (r * 1.15)) * 0.3, q + Math.abs(i) * 0.07, -0.05);
+        if (i === 3 || i === -3) continue;
+        const sp = mk(plateG, (i + row) % 2 ? pmD : pm, { ink: INK, inkW: 0.6 }); sp.position.set(h2.x, h2.y, h2.z); sp.quaternion.setFromUnitVectors(V(0, 1, 0), h2.n); sp.rotateY(sx * 0.3); sp.scale.setScalar((0.55 - row * 0.12) * (1 - Math.abs(i) * 0.06)); g.add(sp);
+      }
     }
+    // moss and mud caked on the back, lily pads and a tuft of reeds riding on it, a heron's lost feather
+    const mossM = M('moss', () => K3D.toon('#7a9a3a')), mudM = M('bodyMud', () => K3D.toon('#5a4228')), padM = M('bodyPad', () => K3D.toon('#3f7a34', { side: T.DoubleSide }));
+    const mossG = K3D.geo('hy-mossB', () => { const s = new T.IcosahedronGeometry(1, 1), a = s.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) * 0.25); s.computeVertexNormals(); return s; });
+    for (let i = 0; i < 16; i++) { const h2 = onHump(i * 2.39 + 0.3, 0.25 + (i % 5) * 0.13, -0.04); const ms = mk(mossG, i % 4 === 0 ? mudM : mossM, { ink: '#2a3a14', inkW: 0.5 }); ms.position.set(h2.x, h2.y, h2.z); ms.quaternion.setFromUnitVectors(V(0, 1, 0), h2.n); ms.scale.setScalar(0.22 + (i % 3) * 0.12); g.add(ms); }
+    for (let i = 0; i < 5; i++) { const h2 = onHump(i * 1.9 + 1.1, 0.55 + (i % 2) * 0.2, 0.02); const pd = new T.Mesh(K3D.geo('hy-padB', () => new T.CircleGeometry(0.19, 12, 0.3, Math.PI * 2 - 0.5)), padM); pd.position.set(h2.x, h2.y, h2.z); pd.quaternion.setFromUnitVectors(V(0, 0, 1), h2.n); pd.rotateZ(i); g.add(pd); }
+    const reedM = M('bodyReed', () => K3D.toon('#6a8a3a', { side: T.DoubleSide }));
+    for (let k = 0; k < 2; k++) { const h2 = onHump(k ? 2.4 : -1.9, 0.5, 0); for (let i = 0; i < 7; i++) { const rd = new T.Mesh(K3D.geo('hy-reedB', () => new T.PlaneGeometry(0.05, 0.9).translate(0, 0.45, 0)), reedM); rd.position.set(h2.x + (rnd(i + k * 9) - 0.5) * 0.3, h2.y - 0.05, h2.z + (rnd(i + k * 9 + 4) - 0.5) * 0.3); rd.rotation.set((rnd(i + 20) - 0.5) * 0.5, rnd(i) * 3, (rnd(i + 30) - 0.5) * 0.6); rd.scale.y = 0.7 + rnd(i + 40) * 0.6; g.add(rd); } }
+    // the old fights: spears, arrows and a broken sword stuck in its back, a dented shield caught on a plate
+    const shaftM = M('shaft', () => K3D.toon('#6a5030')), bronzeM = M('bronzeOld', () => K3D.toon('#7a8a5a')), ribbonM = M('ribbon', () => K3D.toon('#a83a2a', { side: T.DoubleSide }));
+    const stuckIn = [[0.9, 0.45, 1.6, 0.5], [-0.7, 0.35, 1.2, -0.4], [2.6, 0.6, 0.9, 0.8], [-2.3, 0.55, 0.7, -0.6], [0.2, 0.62, 0.6, 0.2], [-1.4, 0.3, 1.4, 0.1]];
+    stuckIn.forEach(([ang, q, len, lean], i) => {
+      const h2 = onHump(ang, q, 0), sp = new T.Group(); sp.position.set(h2.x, h2.y, h2.z);
+      sp.quaternion.setFromUnitVectors(V(0, 1, 0), V(h2.n.x + lean * 0.6, h2.n.y, h2.n.z + 0.3).normalize()); g.add(sp);
+      const shaft = mk(K3D.geo('hy-shaft', () => new T.CylinderGeometry(0.022, 0.026, 1, 5).translate(0, 0.5, 0)), shaftM, { ink: INK, inkW: 0.5 }); shaft.scale.y = len; sp.add(shaft);
+      if (i % 3 === 2) { const fl = mk(K3D.geo('hy-fletch', () => new T.PlaneGeometry(0.12, 0.18)), M('fletch', () => K3D.toon('#d8d0b8', { side: T.DoubleSide })), { ink: INK, inkW: 0.4 }); fl.position.y = len - 0.1; sp.add(fl); const f2 = fl.clone(); f2.rotation.y = Math.PI / 2; sp.add(f2); }
+      else if (i % 3 === 0) { const rb = new T.Mesh(K3D.geo('hy-ribbon', () => new T.PlaneGeometry(0.06, 0.32).translate(0, -0.16, 0)), ribbonM); rb.position.y = len - 0.05; rb.rotation.z = 0.5; sp.add(rb); }
+    });
+    const shield = mk(K3D.geo('hy-shieldB', () => new T.CylinderGeometry(0.42, 0.42, 0.06, 18).rotateX(Math.PI / 2)), bronzeM, { ink: INK, inkW: 0.7 });
+    { const h2 = onHump(-0.4, 0.78, 0.04); shield.position.set(h2.x, h2.y, h2.z); shield.lookAt(h2.x + h2.n.x, h2.y + h2.n.y, h2.z + h2.n.z); shield.rotateZ(0.6); g.add(shield); const boss = mk(K3D.geo('hy-shieldBoss', () => new T.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2)), bronzeM, { ink: INK, inkW: 0.5 }); boss.position.z = 0.03; shield.add(boss); }
     // barnacles and weed on the lower body
     const barn = M('barn', () => K3D.toon('#d8d0b8')), weed = M('weed', () => K3D.toon('#4f7a3a', { side: T.DoubleSide }));
-    for (let i = 0; i < 26; i++) {
-      const a = i * 2.39, rr = r * (0.82 + (i % 3) * 0.06), y = 0.15 + (i % 4) * 0.12;
-      const b = mk(K3D.geo('hy-barn', () => new T.ConeGeometry(0.08, 0.1, 6, 1, true)), barn, { ink: '#5a5444', inkW: 0.5 }); b.position.set(Math.sin(a) * rr, y, Math.cos(a) * rr * 1.15); b.lookAt(b.position.clone().multiplyScalar(2)); b.rotateX(Math.PI / 2); g.add(b);
-      if (i % 3 === 0) { const w = new T.Mesh(K3D.geo('hy-weed', () => new T.PlaneGeometry(0.12, 0.7).translate(0, -0.35, 0)), weed); w.position.set(Math.sin(a) * r * 0.96, 0.5 + (i % 5) * 0.1, Math.cos(a) * r * 1.1); w.rotation.y = a; w.userData.weed = true; g.add(w); }
+    for (let i = 0; i < 30; i++) {
+      const a = i * 2.39;
+      for (let k = 0; k < 5; k++) {
+        const h2 = onHump(a + (k ? (rnd(i * 5 + k) - 0.5) * 0.16 : 0), 0.9 + (i % 3) * 0.025 + (k ? (rnd(i * 7 + k) - 0.5) * 0.06 : 0), 0);
+        const b = mk(K3D.geo('hy-barn', () => new T.ConeGeometry(0.08, 0.1, 7, 1, true)), barn, { ink: '#5a5444', inkW: 0.5 }); b.position.set(h2.x, h2.y, h2.z); b.quaternion.setFromUnitVectors(V(0, 1, 0), h2.n); b.scale.setScalar(k ? 0.5 + rnd(i + k * 3) * 0.5 : 1.4); g.add(b);
+      }
+      if (i % 2 === 0) { const w = new T.Mesh(K3D.geo('hy-weed', () => new T.PlaneGeometry(0.12, 0.7).translate(0, -0.35, 0)), weed); w.position.set(Math.sin(a) * r * 0.96, 0.5 + (i % 5) * 0.12, Math.cos(a) * r * 1.1); w.rotation.y = a; w.scale.y = 0.8 + rnd(i + 3) * 1.1; w.userData.weed = true; g.add(w); }
     }
     return g;
   }
@@ -338,9 +538,18 @@ const OLYHYDRA_BEAST = (function () {
       // barnacles and weed low on the neck, fins along the top (placed on the curve each frame)
       const extras = [];
       const barn = M('barn', () => K3D.toon('#d8d0b8')), weed = M('weed', () => K3D.toon('#4f7a3a', { side: T.DoubleSide }));
-      for (let i = 0; i < 7; i++) { const b = mk(K3D.geo('hy-barn', () => new T.ConeGeometry(0.08, 0.1, 6, 1, true)), barn, { ink: '#5a5444', inkW: 0.5 }); B.root.add(b); extras.push({ m: b, u: 0.06 + i * 0.035, a: i * 2.2 + 0.4, out: 1.0, kind: 'barn' }); }
-      for (let i = 0; i < 3; i++) { const w = new T.Mesh(K3D.geo('hy-weedN', () => new T.PlaneGeometry(0.1, 0.55).translate(0, -0.27, 0)), weed); B.root.add(w); extras.push({ m: w, u: 0.1 + i * 0.07, a: i * 2.6 + 1.2, out: 1.0, kind: 'weed' }); }
-      const finM = M('fin|' + hd.kind + (hd.look === 3 ? 'p' : ''), () => K3D.toon((hd.look === 3 ? PALE : COL[hd.kind] || COL.biter).fin, { side: T.DoubleSide }));
+      // barnacles in clusters near the waterline (a big one with small ones round it)
+      const barnG = K3D.geo('hy-barn', () => new T.ConeGeometry(0.08, 0.1, 7, 1, true));
+      for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { const b = mk(barnG, barn, { ink: '#5a5444', inkW: 0.5 }); B.root.add(b); extras.push({ m: b, u: 0.05 + i * 0.03 + k * 0.008, a: i * 2.2 + 0.4 + (k - 1.5) * 0.22, out: 1.0, kind: 'barn', size: k ? 0.55 + k * 0.1 : 1.15 }); }
+      // weed hanging off the lower neck, longer strands and short tufts
+      const weedG = K3D.geo('hy-weedN', () => new T.PlaneGeometry(0.1, 0.55, 1, 4).translate(0, -0.27, 0));
+      for (let i = 0; i < 6; i++) { const w = new T.Mesh(weedG, weed); B.root.add(w); extras.push({ m: w, u: 0.08 + i * 0.045, a: i * 2.6 + 1.2, out: 1.0, kind: 'weed', size: 0.7 + rnd(i + hd.n * 3) * 0.9 }); }
+      // the spine: a row of bony scutes from the body up to the crest, biggest in the middle of the neck
+      const scuteG = K3D.geo('hy-spine', () => { const g2 = new T.ConeGeometry(0.5, 1, 4, 1).scale(1, 1, 0.45); g2.rotateY(Math.PI / 4); return g2; });
+      const spineM = M('spine|' + hd.kind, () => K3D.toon(mix((COL[hd.kind] || COL.biter).dark, '#6a5a3a', 0.4)));
+      for (let i = 0; i < 16; i++) { const sc = mk(scuteG, spineM, { ink: INK, inkW: 0.5 }); B.root.add(sc); extras.push({ m: sc, u: 0.12 + i * 0.045, a: Math.PI, out: 1.08, kind: 'spine', size: 0.55 + Math.sin(i / 15 * Math.PI) * 0.6 }); }
+      const CC = hd.look === 3 ? PALE : COL[hd.kind] || COL.biter;
+      const finM = M('finN|' + hd.kind + (hd.look === 3 ? 'p' : ''), () => K3D.toon('#ffffff', { side: T.DoubleSide, map: finTex(CC, hd.kind + (hd.look === 3 ? 'p' : ''), 'neck') }));
       const nf = hd.kind === 'sweeper' ? 10 : 4;
       for (let i = 0; i < nf; i++) { const f = mk(K3D.geo('hy-nfin', () => { const s = new T.Shape(); s.moveTo(-0.2, 0); s.lineTo(-0.05, 0.3); s.lineTo(0.05, 0.18); s.lineTo(0.2, 0); s.closePath(); return new T.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }).rotateY(Math.PI / 2); }), finM, { ink: '#2a2210', inkW: 0.5 }); B.root.add(f); extras.push({ m: f, u: hd.kind === 'sweeper' ? 0.3 + i * 0.065 : 0.72 + i * 0.05, a: Math.PI, out: 0.85, kind: 'fin' }); }
       // the Shell head's bronze plates
@@ -407,6 +616,8 @@ const OLYHYDRA_BEAST = (function () {
       const u = v.head.userData;
       u.jaw.rotation.x = hd.jaw * 0.75 + (hd.state === 'idle' ? Math.sin(t * 1.3 + hd.ph) * 0.03 : 0);
       u.tongue.visible = hd.jaw > 0.3 || (hd.state === 'idle' && Math.sin(t * 2 + hd.ph) > 0.85);
+      // barbels and weed sway; they stream back in a strike
+      if (u.barbels) u.barbels.forEach((b, i) => { if (b.userData.rx0 == null) b.userData.rx0 = b.rotation.x; b.rotation.x = b.userData.rx0 + Math.sin(t * 1.7 + i * 1.3 + hd.ph) * 0.16 + (hd.state === 'strike' ? -0.5 : 0); });
       u.tongue.position.z = 0.5 + (u.tongue.visible ? 0.12 + Math.sin(t * 20) * 0.05 : 0);
       // the eyes: dim while resting, bright when looking or warning, orange when Pip called it
       const hotEye = hd.state === 'look' || hd.state === 'warn' || hd.state === 'lock' || hd.state === 'spitAim' || hd.state === 'strike';
@@ -436,7 +647,7 @@ const OLYHYDRA_BEAST = (function () {
         const b = B.bands[bandI++];
         b.visible = true; b.material = hd.plates ? B.bandOM : B.bandM;
         // the band sits on the neck where it passes over (cx, cz): find the closest curve point
-        let bu = 0.9, bd = 1e9; for (let i = 18; i <= NR; i++) { const p = pts[i], d = Math.hypot(p.x - cx, p.z - cz) + Math.abs(p.y - 1.0) * 0.5; if (d < bd) { bd = d; bu = i / NR; } }
+        let bu = 0.9, bd = 1e9; for (let i = Math.round(NR * 0.6); i <= NR; i++) { const p = pts[i], d = Math.hypot(p.x - cx, p.z - cz) + Math.abs(p.y - 1.0) * 0.5; if (d < bd) { bd = d; bu = i / NR; } }
         curveAt(bu, tA); curveTan(bu, qv);
         b.position.copy(tA); b.quaternion.setFromUnitVectors(V(0, 0, 1), qv);
         const rr0 = r0 + (r1 - r0) * Math.pow(bu, 0.8);
@@ -514,8 +725,13 @@ const OLYHYDRA_BEAST = (function () {
       if (e.kind === 'plate') { e.m.position.copy(tA); e.m.quaternion.setFromUnitVectors(V(0, 1, 0), qv); e.m.rotateY(Math.PI * 0.8); e.m.scale.set(rr0 * e.out, 1, rr0 * e.out); continue; }
       e.m.position.copy(tA).addScaledVector(tR, rr0 * e.out);
       if (e.kind === 'fin') { e.m.quaternion.setFromUnitVectors(V(0, 1, 0), tR); e.m.scale.setScalar(rr0 * 2.4); }
-      else if (e.kind === 'barn') { e.m.quaternion.setFromUnitVectors(V(0, 1, 0), tR); e.m.scale.setScalar(rr0 * 1.6); }
-      else { e.m.position.y += 0.05; e.m.lookAt(e.m.position.x + tR.x, e.m.position.y, e.m.position.z + tR.z); }
+      else if (e.kind === 'spine') {
+        // stands up off the keel, leaning back toward the body
+        e.m.quaternion.setFromUnitVectors(V(0, 1, 0), tA.copy(tR).addScaledVector(qv, -0.55).normalize());
+        e.m.position.addScaledVector(tR, rr0 * 0.06); e.m.scale.setScalar(rr0 * 0.55 * e.size);
+      }
+      else if (e.kind === 'barn') { e.m.quaternion.setFromUnitVectors(V(0, 1, 0), tR); e.m.scale.setScalar(rr0 * 1.6 * (e.size || 1)); }
+      else { e.m.position.y += 0.05; e.m.lookAt(e.m.position.x + tR.x, e.m.position.y, e.m.position.z + tR.z); e.m.scale.set(1, e.size || 1, 1); }
     }
   }
   // a chopped neck: the tube ends at the stump, which thrashes near the ground; a dark cap with an orange outline
