@@ -6066,8 +6066,19 @@ const WORLDS = [
     theme: { skyTop: '#6ec3f2', skyBot: '#fff3c4', hillFar: '#b9dc7a', hillNear: '#8cc65a', sun: 'rgba(255, 244, 190, 0.96)', sunGlow: 'rgba(255, 214, 130, 0.42)',
       stone: '#8a5a36', stoneLight: '#a06c44', stoneEdge: '#5e3c22', grass: '#7fd05a', grassDark: '#4a9a3c', plank: '#c8483c', plankDark: '#7e2a22', rope: '#f2d27a', ropeDark: '#8a6a2a' } },
 ];
-const worldLevels = w => LEVELS.map((l, i) => i).filter(i => LEVELS[i].world === w);
-const levelCode = i => (LEVELS[i].world + 1) + '-' + (worldLevels(LEVELS[i].world).indexOf(i) + 1);
+// A level may name its place in its world with `slot` (1-based): World 44's last level, 44-4 Hydra Marsh, was built
+// before 44-1 to 44-3, so it sets slot: 4, and levels built later slot in before it whatever order their scripts load
+// in. Levels without a slot keep the order they were pushed in and take the numbers the slotted ones leave free.
+function worldLevels(w) {
+  const ls = LEVELS.map((l, i) => i).filter(i => LEVELS[i].world === w);
+  if (!ls.some(i => LEVELS[i].slot)) return ls;
+  const taken = new Set(ls.map(i => LEVELS[i].slot).filter(Boolean)), key = new Map();
+  let n = 1;
+  for (const i of ls) { if (LEVELS[i].slot) key.set(i, LEVELS[i].slot); else { while (taken.has(n)) n++; key.set(i, n++); } }
+  return ls.sort((a, b) => key.get(a) - key.get(b) || a - b);
+}
+const levelSlot = i => { const ls = worldLevels(LEVELS[i].world); let n = 0; for (const j of ls) { n = LEVELS[j].slot || n + 1; if (j === i) return n; } return 1; };
+const levelCode = i => (LEVELS[i].world + 1) + '-' + levelSlot(i);
 const lastInWorld = i => { const ls = worldLevels(LEVELS[i].world); return ls[ls.length - 1] === i; };
 // worlds that have levels yet (an empty world is left out of every menu and summary)
 const liveWorlds = () => WORLDS.map((wd, w) => w).filter(w => worldLevels(w).length > 0);
