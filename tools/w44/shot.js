@@ -62,7 +62,7 @@ const opt = (k, d) => { const a = args.find(x => x === '--' + k || x.startsWith(
   const info = await page.evaluate(() => { const r = window.__pipbo.K3D.R; return r ? { calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries } : null; });
   const box = await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; });
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => { window.__pipbo.K3D.freeze = true; r(); })));
-  await page.screenshot({ path: out, clip: box, animations: 'allow', caret: 'initial', timeout: 180000 });
+  await page.screenshot({ path: out, clip: box, animations: 'allow', caret: 'initial', timeout: 420000 });
   console.log(out, JSON.stringify(r), JSON.stringify(info), errs.length ? '\nerrors: ' + [...new Set(errs)].slice(0, 10).join('\n') : '');
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
