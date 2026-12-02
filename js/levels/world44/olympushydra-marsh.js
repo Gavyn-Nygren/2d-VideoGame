@@ -96,6 +96,10 @@ const HYDRA_MARSH = (function () {
   const along = (x, z, dx, dz, len, w, y0, y1, extra) => Object.assign({ x, z, w, d: len, y0, y1, rot: Math.atan2(dx, dz) }, extra || {});
   // a round floor of 3 turned squares (a 12-sided disc)
   const disc = (cx, cz, r, y1, kind, extra) => [0, 30, 60].map(a => Object.assign({ x: cx, z: cz, w: r * 2, d: r * 2, y0: y1 - 1.2, y1, rot: a * Math.PI / 180, kind }, extra || {}));
+  // a round floor of radius r: 18 squares turned 5 degrees apart (MOVER3 solids are boxes). Their union stays between
+  // 0.979 r and 1.021 r, so it matches the round mud the scenery draws (three squares would reach out to 1.41 r).
+  HM.FLOOR_OUT = 1.021;
+  const roundFloor = (cx, cz, r, kind) => Array.from({ length: 18 }, (_, i) => ({ x: cx, z: cz, w: r / 1.385 * 2, d: r / 1.385 * 2, y0: -1.2, y1: 0, rot: i * 5 * Math.PI / 180, kind }));
   HM.solids = function () {
     const out = [];
     // open water everywhere (the floor a hero falls onto)
@@ -135,7 +139,10 @@ const HYDRA_MARSH = (function () {
     for (const f of HM.feat.braziers) out.push({ x: f.x, z: f.z, w: 0.62, d: 0.62, y0: -0.6, y1: 1.05, rot: 0, kind: 'brazier', id: f.id });
     for (const f of HM.feat.ropes) out.push({ x: f.x, z: f.z, w: 0.34, d: 0.34, y0: -0.6, y1: 1.6, rot: 0, kind: 'post', id: f.id });
     // the clearing: mud, three old marble slabs, the sheltered brazier's footing
-    out.push(...disc(CLEAR.x, CLEAR.z, CLEAR.r, 0, 'mud'));
+    out.push(...roundFloor(CLEAR.x, CLEAR.z, CLEAR.r, 'mud'));
+    // the landing where the road meets it, and the muddy spit out toward the rising stones
+    out.push({ x: 1.5, z: -74.7, w: 3.0, d: 3.0, y0: -0.6, y1: 0, rot: 0, kind: 'mud', id: 'landing' });
+    out.push({ x: 5.6, z: -92.0, w: 2.6, d: 2.6, y0: -0.6, y1: 0, rot: 0.6, kind: 'mud', id: 'spit' });
     out.push({ x: -4.2, z: -80.2, w: 2.8, d: 2.2, y0: -0.5, y1: STONE, rot: 0.15, kind: 'stone' });
     out.push({ x: 5.2, z: -86.4, w: 2.3, d: 2.6, y0: -0.5, y1: STONE, rot: -0.4, kind: 'stone' });
     out.push({ x: -0.8, z: -90.6, w: 2.2, d: 1.6, y0: -0.5, y1: STONE, rot: 0.05, kind: 'stone' });
@@ -143,7 +150,7 @@ const HYDRA_MARSH = (function () {
     HM.rise.forEach(([x, z], i) => out.push({ x, z, w: 2.5, d: 2.5, y0: -0.6, y1: STONE, rot: 0.3 + i * 0.4, kind: 'stone', id: 'rise' + i, ghost: true, rise: i }));
     // the temple: a mud floor, marble islands, the porch, the leaning ring of columns (some fallen), the beast's
     // body in the middle (a wall while it is up)
-    out.push(...disc(TEMPLE.x, TEMPLE.z, TEMPLE.r, 0, 'mud'));
+    out.push(...roundFloor(TEMPLE.x, TEMPLE.z, TEMPLE.r, 'mud'));
     out.push({ x: TEMPLE.x, z: TEMPLE.z + 14.2, w: 7.2, d: 3.4, y0: -0.6, y1: STONE, rot: 0, kind: 'stone', id: 'porch' });
     for (const s of HM.templeSlabs) out.push({ x: TEMPLE.x + s[0], z: TEMPLE.z + s[1], w: s[2], d: s[3], y0: -0.5, y1: STONE, rot: s[4], kind: 'stone' });
     for (const c of HM.columns) if (!c.gone) {

@@ -959,7 +959,7 @@ LEVELS.push(OLYHYDRA.def);
 
 // the 3D-only files: the Olympus kit (shared by every World 44 level; loaded once even if listed twice), the outfits,
 // the hydra, the marsh
-for (const f of ['js/levels/world44/olympus-kit.js', 'js/levels/world44/olympushydra-outfits.js', 'js/levels/world44/olympushydra-beast.js', 'js/levels/world44/olympushydra-scenery.js', 'js/levels/world44/olympushydra-life.js'])
+for (const f of ['js/levels/world44/olympus-kit.js', 'js/levels/world44/olympushydra-outfits.js', 'js/levels/world44/olympushydra-beast.js', 'js/levels/world44/olympushydra-scenery.js', 'js/levels/world44/olympushydra-life.js', 'js/levels/world44/olympushydra-detail.js'])
   if (!K3D.files.includes(f)) K3D.files.push(f);
 
 /* ---------- sounds (a marsh: mud, reeds and water; bronze; a vast wet beast) ---------- */

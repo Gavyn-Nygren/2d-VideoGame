@@ -96,10 +96,10 @@ const OLYHYDRA_SCENE = (function () {
     const b = { pos: [], nor: [], col: [], idx: [] };
     b.v = (x, y, z, nx, ny, nz, c) => { b.pos.push(x, y, z); b.nor.push(nx, ny, nz); b.col.push(c.r, c.g, c.b); return b.pos.length / 3 - 1; };
     // a tapered, bending blade from (x, 0, z), leaning (lx, lz), height h, width w
-    b.blade = (x, z, h, w, lx, lz, c0, c1, seg = 5) => {
+    b.blade = (x, z, h, w, lx, lz, c0, c1, seg = 5, y0 = 0) => {
       const ax = -lz, az = lx, al = Math.hypot(ax, az) || 1, sx = ax / al, sz = az / al, first = b.pos.length / 3;
       for (let i = 0; i <= seg; i++) {
-        const u = i / seg, bend = u * u, px = x + lx * bend * h, pz = z + lz * bend * h, py = h * (u - bend * 0.12 * Math.hypot(lx, lz)), ww = w * (1 - u * 0.92);
+        const u = i / seg, bend = u * u, px = x + lx * bend * Math.abs(h), pz = z + lz * bend * Math.abs(h), py = y0 + h * (u - bend * 0.12 * Math.hypot(lx, lz)), ww = w * (1 - u * 0.92);
         const c = c0.clone().lerp(c1, u);
         b.v(px - sx * ww, py, pz - sz * ww, lx * 0.4, 0.9, lz * 0.4, c); b.v(px + sx * ww, py, pz + sz * ww, lx * 0.4, 0.9, lz * 0.4, c);
       }
@@ -141,6 +141,40 @@ const OLYHYDRA_SCENE = (function () {
     } else if (kind === 'dry') {
       // broken old stems, pale and bent (the winter's reeds still standing)
       for (let i = 0; i < 6; i++) { const a = i * 1.1, l = 0.25 + (i % 3) * 0.2; b.blade(Math.sin(a) * 0.06, Math.cos(a) * 0.06, 1.2 + (i % 3) * 0.3, 0.022, Math.sin(a) * l, Math.cos(a) * l, dry, dryT, 3); }
+    } else if (kind === 'loose') {
+      // purple loosestrife: narrow leaves and three tall spikes of magenta flowers
+      for (let i = 0; i < 7; i++) { const a = i * 0.9, l = 0.18; b.blade(Math.sin(a) * 0.04, Math.cos(a) * 0.04, 0.55 + (i % 3) * 0.12, 0.03, Math.sin(a) * l, Math.cos(a) * l, gB, C3('#8fb05a'), 3); }
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.1, x = Math.sin(a) * 0.07, z = Math.cos(a) * 0.07, hh = 0.85 + k * 0.14;
+        b.cyl(x, 0, z, 0.01, hh, C3('#5f7f3e'), 4);
+        b.cyl(x, hh - 0.05, z, 0.05, 0.42, C3(k % 2 ? '#c4458a' : '#d466a0'), 6, 0.012);
+        b.cyl(x + 0.012, hh + 0.08, z, 0.042, 0.22, C3('#e48cbc'), 5, 0.014);
+        for (let j = 0; j < 3; j++) { const aa = a + j * 2; b.blade(x, z, 0.12, 0.018, Math.sin(aa) * 0.8, Math.cos(aa) * 0.8, gB, gT, 2, hh * (0.45 + j * 0.15)); }
+      }
+    } else if (kind === 'papyrus') {
+      // papyrus: tall three-sided stems, each crowned with a starburst of fine threads
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.26 + 0.3, x = Math.sin(a) * 0.09 * (k % 2 + 0.4), z = Math.cos(a) * 0.09 * (k % 2 + 0.4), hh = 1.7 + (k % 3) * 0.3, lx = Math.sin(a) * 0.06, lz = Math.cos(a) * 0.06;
+        b.cyl(x, 0, z, 0.022, hh, C3('#5c8a3a'), 3, 0.012);
+        const tx = x + lx * hh * 0.5, tz = z + lz * hh * 0.5;
+        for (let j = 0; j < 12; j++) { const aa = j / 12 * 6.28 + k, up = j % 2; b.blade(tx, tz, up ? 0.34 : -0.3, 0.014, Math.sin(aa) * (up ? 1.6 : 1.2), Math.cos(aa) * (up ? 1.6 : 1.2), C3('#7aa64a'), C3(up ? '#c8d47a' : '#a8b860'), 2, hh); }
+        b.cyl(tx, hh - 0.04, tz, 0.035, 0.06, C3('#8a7a44'), 5);
+      }
+      for (let i = 0; i < 4; i++) { const a = i * 1.6; b.blade(0, 0, 0.35, 0.03, Math.sin(a) * 0.4, Math.cos(a) * 0.4, C3('#7a6a3a'), C3('#a89858'), 3); }
+    } else if (kind === 'grass') {
+      // a tussock's fine grass: arching blades, green and straw
+      for (let i = 0; i < 16; i++) { const a = i * 0.39 + (i % 3) * 0.2, l = 0.45 + (i % 4) * 0.18; b.blade(Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.5 + (i % 5) * 0.08, 0.016, Math.sin(a) * l, Math.cos(a) * l, i % 3 ? C3('#5f8a3a') : dry, i % 3 ? C3('#b4c870') : dryT, 4); }
+    } else if (kind === 'horse') {
+      // horsetail: jointed stems with dark rings and whorls of needles
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.3, x = Math.sin(a) * 0.12 * (k % 3) / 2, z = Math.cos(a) * 0.12 * (k % 3) / 2, hh = 0.45 + (k % 3) * 0.1;
+        for (let s = 0; s < 3; s++) { b.cyl(x, s * hh / 3, z, 0.014, hh / 3 - 0.018, C3('#6f9a4a'), 3); b.cyl(x, (s + 1) * hh / 3 - 0.018, z, 0.017, 0.018, C3('#2e3a22'), 3); }
+        for (let s = 1; s < 3; s++) for (let j = 0; j < 4; j++) { const aa = j * 1.57 + s; b.blade(x, z, 0.09, 0.009, Math.sin(aa) * 2.2, Math.cos(aa) * 2.2, C3('#6f9a4a'), C3('#9ab86a'), 2, s * hh / 3); }
+      }
+    } else if (kind === 'marigold') {
+      // marsh marigold: low round leaves and gold cups
+      for (let i = 0; i < 8; i++) { const a = i * 0.8, l = 0.9; b.blade(Math.sin(a) * 0.03, Math.cos(a) * 0.03, 0.2, 0.075, Math.sin(a) * l, Math.cos(a) * l, C3('#3f6a2e'), C3('#5f8a3e'), 3); }
+      for (let k = 0; k < 4; k++) { const a = k * 1.7, x = Math.sin(a) * 0.1, z = Math.cos(a) * 0.1; b.cyl(x, 0, z, 0.008, 0.24, C3('#5f7f3e'), 3); b.cyl(x, 0.24, z, 0.018, 0.045, C3('#f2c22a'), 6, 0.055); b.cyl(x, 0.25, z, 0.012, 0.03, C3('#e08a1a'), 5); }
     }
     return (plantGeos[kind] = b.geo());
   }
@@ -149,7 +183,7 @@ const OLYHYDRA_SCENE = (function () {
     return M('plant|' + kind, () => {
       const m = K3D.toon('#ffffff', { side: T.DoubleSide });
       m.vertexColors = true;
-      O.sway(m, SC.wind, { h, amp: kind === 'reed' ? 0.22 : kind === 'sedge' ? 0.06 : 0.12, part: kind === 'sedge' ? 0.4 : 0.9 });
+      O.sway(m, SC.wind, { h, amp: kind === 'reed' || kind === 'papyrus' ? 0.22 : kind === 'sedge' || kind === 'grass' ? 0.06 : kind === 'marigold' || kind === 'horse' ? 0.04 : 0.12, part: kind === 'sedge' || kind === 'grass' ? 0.4 : 0.9 });
       const pre = m.onBeforeCompile;
       m.onBeforeCompile = (sh, r) => {
         pre(sh, r);
@@ -540,7 +574,8 @@ const OLYHYDRA_SCENE = (function () {
   function mudPatch(x, z, r, rot = 0, o = {}) {
     const geo = new T.CircleGeometry(r, 40, 0, Math.PI * 2);
     const a = geo.attributes.position;
-    for (let i = 1; i < a.count; i++) { const px = a.getX(i), py = a.getY(i), ang = Math.atan2(py, px), k = 1 + 0.1 * Math.sin(ang * 5 + x) + 0.06 * Math.sin(ang * 11 + z); a.setXY(i, px * k * (o.sx || 1), py * k * (o.sz || 1)); }
+    // (o.round: an arena floor, only ever a little bigger than the round walkable ground under it, never smaller)
+    for (let i = 1; i < a.count; i++) { const px = a.getX(i), py = a.getY(i), ang = Math.atan2(py, px), k = o.round ? 1 + 0.025 * (1 + Math.sin(ang * 5 + x)) + 0.012 * (1 + Math.sin(ang * 11 + z)) : 1 + 0.1 * Math.sin(ang * 5 + x) + 0.06 * Math.sin(ang * 11 + z); a.setXY(i, px * k * (o.sx || 1), py * k * (o.sz || 1)); }
     geo.rotateX(-Math.PI / 2);
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, a.getX(i) * 0.12, a.getZ(i) * 0.12);
     const m = new T.Mesh(geo, M('mudM', () => K3D.toon('#ffffff', { map: mudTex() })));
@@ -658,7 +693,9 @@ const OLYHYDRA_SCENE = (function () {
 
   /* ======================= the clearing, the rising stones, the temple ======================= */
   function clearing(K, g) {
-    g.add(mudPatch(CL.x, CL.z, CL.r + 0.3));
+    g.add(mudPatch(CL.x, CL.z, CL.r * HM.FLOOR_OUT + 0.12, 0, { round: true }));
+    // the landing where the road comes in, the spit toward the rising stones
+    for (const id of ['landing', 'spit']) { const s = solidsAll.find(q => q.id === id); g.add(mudPatch(s.x, s.z, 1.75, s.rot)); }
     for (const s of solidsAll.filter(q => q.kind === 'stone' && Math.hypot(q.x - CL.x, q.z - CL.z) < CL.r)) { const sl = O.slab({ w: s.w, d: s.d, h: 0.32 }); sl.position.set(s.x, HM.STONE, s.z); sl.rotation.y = s.rot; g.add(sl); }
     // the sheltered brazier: under a leaning marble slab propped on a broken column
     const bz = HM.feat.braziers.find(b => b.id === 'brazC');
@@ -680,7 +717,7 @@ const OLYHYDRA_SCENE = (function () {
   }
   function temple(K, g, live) {
     // the mud floor, mosaic showing through in places, the marble islands
-    g.add(mudPatch(TP.x, TP.z, TP.r + 0.6));
+    g.add(mudPatch(TP.x, TP.z, TP.r * HM.FLOOR_OUT + 0.12, 0, { round: true }));
     arenaDress(g, { key: 'temple', x: TP.x, z: TP.z, r: TP.r, bx: TP.x, bz: TP.z, br: HM.arenas.temple.body.r });
     for (const [dx, dz, r] of [[-2.5, 6.5, 1.4], [4.8, -1.2, 1.1], [-7.2, -1.8, 1.0], [2.0, -8.6, 1.2]]) {
       const mo = new T.Mesh(K3D.geo('ohs-mosaicPatch|' + r, () => { const c = new T.CircleGeometry(r, 18); const a = c.attributes.position; for (let i = 1; i < a.count; i++) { const k = 0.7 + rnd() * 0.4; a.setXY(i, a.getX(i) * k, a.getY(i) * k); } return c.rotateX(-Math.PI / 2); }), M('mosaicM', () => K3D.toon('#ffffff', { map: O.mosaicTex() })));
@@ -774,7 +811,8 @@ const OLYHYDRA_SCENE = (function () {
           m4.compose(V(x, kind === 'sedge' || kind === 'iris' ? WY : WY - 0.1, z), q, V(s, s * rr(0.85, 1.2), s)); im.setMatrixAt(i, m4);
           const k = rnd(); col.setRGB(0.85 + k * 0.25, 0.88 + rnd() * 0.2, 0.8 + rnd() * 0.15); im.setColorAt(i, col);
         });
-        im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.live = true;
+        im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.live = true; im.userData.plant = kind;
+        (SC.plantIMs || (SC.plantIMs = [])).push(im);
         K.add(im); total += ls.length;
       }
     }
@@ -828,18 +866,7 @@ const OLYHYDRA_SCENE = (function () {
       for (let k = 0; k < n; k++) { const c = O.cypress({ h: rr(5, 9) }); c.position.set(x + rr(-n * 0.6, n * 0.6), 0, z + rr(-n * 0.4, n * 0.4)); g.add(c); }
       for (let k = 0; k < 2; k++) { const o = O.olive({ h: rr(3, 4.5) }); o.position.set(x + rr(-n * 0.7, n * 0.7), 0, z + rr(-n * 0.5, n * 0.5)); g.add(o); }
     }
-    // far shores: long low hills in haze, toward the mountain (no fog: their own haze, so they keep their woods and fields)
-    const hillTex = K3D.paint('ohs-hillTex', 512, 128, (c, w, h) => {
-      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(${200 + rnd() * 40},${200 + rnd() * 40},${150 + rnd() * 40},0.35)`; c.fillRect(rnd() * w, rnd() * h, 20 + rnd() * 60, 6 + rnd() * 14); }
-      for (let i = 0; i < 900; i++) { const y = h * (0.15 + rnd() * 0.85), r = 1.5 + rnd() * 3; c.fillStyle = `rgba(${70 + rnd() * 30},${100 + rnd() * 30},${80 + rnd() * 20},${0.35 + rnd() * 0.35})`; c.beginPath(); c.arc(rnd() * w, y, r, 0, Math.PI * 2); c.fill(); }
-      for (let i = 0; i < 6; i++) { const x = rnd() * w, y = h * rr(0.3, 0.7); c.fillStyle = 'rgba(250,246,236,0.9)'; c.fillRect(x, y, 4, 3); c.fillStyle = 'rgba(190,120,90,0.8)'; c.fillRect(x - 1, y - 2, 6, 2); }
-    }, { repeat: true });
-    for (const [x, z, w, h, c] of [[-160, -420, 380, 22, '#9fb39a'], [180, -460, 420, 28, '#a3b6a2'], [0, -600, 700, 36, '#afbfb0'], [-300, -560, 400, 46, '#b3c1b6'], [320, -620, 460, 52, '#b7c4bb']]) {
-      const hm = new T.Mesh(K3D.geo('ohs-hill', () => { const s = new T.SphereGeometry(1, 48, 10, 0, Math.PI * 2, 0, Math.PI / 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) * (1 + 0.22 * Math.sin(a.getX(i) * 9) + 0.1 * Math.sin(a.getZ(i) * 23))); s.computeVertexNormals(); return s; }), M('hill|' + c, () => { const m = K3D.toon(c, { map: hillTex }); m.fog = false; return m; }));
-      hm.material.map.repeat.set(6, 1);
-      hm.scale.set(w / 2, h, w / 5); hm.position.set(x, WY - 1, z); hm.castShadow = false; hm.receiveShadow = false; hm.userData.live = true; g.add(hm);
-    }
+    // (the far shores, layered hills with their fields, groves and villages, are in olympushydra-detail.js)
   }
 
   /* ======================= the heroes ======================= */
@@ -967,7 +994,7 @@ const OLYHYDRA_SCENE = (function () {
     K.sun.color.set('#ffe6bc'); K.amb.color.set('#dfe6f6');
     K.sunDir.set(-0.62, 0.55, 0.56).normalize();
     K.sun.shadow.mapSize.set(4096, 4096);
-    K.scene.fog = new T.Fog('#e2e0cc', 60, 330);
+    K.scene.fog = new T.Fog('#e2e0cc', 60, 400);
     K.scene.background = new T.Color('#e8e4cc');
     K.bloom = { strength: 0.32, threshold: 1.25, radius: 0.8 };
     K.maxBlur = 1.2; K.focusRange = 30;
@@ -994,6 +1021,9 @@ const OLYHYDRA_SCENE = (function () {
     decals(K);
     SC.beast = OLYHYDRA_BEAST.build(K, st, SC.pfx);
     if (typeof OLYHYDRA_LIFE !== 'undefined') SC.life = OLYHYDRA_LIFE.build(K, st, SC);
+    // the finer detail: stumps, logs, tussocks, sunken ruins, weirs and nests in the water, the arenas' edges, the far hills
+    SC.H = { stat, live, walkable, inArena, mudPatch, woodTex, mudTex, thatchTex, weaveTex, plantGeo, plantMat, C3, solidsAll };
+    if (typeof OLYHYDRA_DETAIL !== 'undefined') SC.detail = OLYHYDRA_DETAIL.build(K, st, SC);
     // the far neck seen in the opening (rises out in the mist, turns, sinks)
     { const n = OLYHYDRA_BEAST.neckMesh('biter'), hd = OLYHYDRA_BEAST.headMesh('biter', 0); n.userData.live = true; hd.userData.live = true; K.add(n); K.add(hd); hd.scale.setScalar(1.6); SC.farNeck = { n, hd }; }
     SC.bake = K3D.bake(stat);
@@ -1153,6 +1183,7 @@ const OLYHYDRA_SCENE = (function () {
     // the far neck in the opening
     farNeck(st, t);
     if (SC.life) OLYHYDRA_LIFE.update(SC.life, st, dt, t);
+    if (SC.detail) OLYHYDRA_DETAIL.update(SC.detail, st, dt, t, K);
   };
   function farNeck(st, t) {
     const F = SC.farNeck, u = st.phase === 'open' ? st.phaseT : 99;
