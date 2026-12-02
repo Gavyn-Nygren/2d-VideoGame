@@ -3,6 +3,7 @@
 //   node tools/w44/shot.js <simulated secs> <out.png> [--who=pair|idle] [--from=<part>] [--open] [--wait=3]
 //        [--cam=eye.x,eye.y,eye.z,at.x,at.y,at.z[,fov]] [--size=1280x720] [--dpr=1] [--seed=1]
 //        [--eval="js run in the page (P, G, st = G.mst) before the shot"] [--page=index.html] [--settle=4]
+//        [--pre="js run during the sim at --preAt secs (P, G, st)"] [--preAt=0]
 // Plays <simulated secs> of the level with drawing off (the computer plays both, or nobody with --who=idle), then draws.
 // The opening is skipped unless --open (then <simulated secs> is how far into the opening). --cam holds the camera still.
 // The scene is updated (not drawn) for the last --settle seconds, so slow moves (the body rising) have caught up.
@@ -30,7 +31,7 @@ const opt = (k, d) => { const a = args.find(x => x === '--' + k || x.startsWith(
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
   const ok = await page.evaluate(() => window.__pipbo.K3D.need());
   if (!ok) console.log('3D failed: ' + await page.evaluate(() => window.__pipbo.K3D.why));
-  const r = await page.evaluate(async ({ secs, who, from, open, settle }) => {
+  const r = await page.evaluate(async ({ secs, who, from, open, settle, pre, preAt }) => {
     const P = window.__pipbo, G = P.G, K3D = P.K3D;
     const i = P.LEVELS.findIndex(l => l.mode === 'olympushydra');
     G.manual = true; K3D.noRender = true;
@@ -41,16 +42,17 @@ const opt = (k, d) => { const a = args.find(x => x === '--' + k || x.startsWith(
     G.introT = 0;
     const st = G.mst;
     if (!open) st.phaseT = 99;
-    const steps = Math.round(secs / P.DT), settleFrom = steps - Math.round(settle / P.DT);
+    const steps = Math.round(secs / P.DT), settleFrom = steps - Math.round(settle / P.DT), preN = Math.round(preAt / P.DT);
     for (let n = 0; n < steps && G.mode === 'play'; n++) {
       if (who === 'idle') for (const p of G.players) for (const key in p.input) p.input[key] = false;
+      if (pre && n === preN) (new Function('P', 'G', 'st', pre))(P, G, st);
       P.step(P.DT);
       if (n >= settleFrom && K3D.state === 'ready' && G.lmode && G.lmode.draw3d) { if (K3D._for !== G.level) K3D.enter(G.level); G.lmode.draw3d(K3D.K, P.DT); }
       if (n % 2000 === 0) await new Promise(r => setTimeout(r, 0));
     }
     K3D.noRender = false;
     return { mode: G.mode, part: st.part, phase: st.phase, arena: st.arena, t: +st.t.toFixed(1), sealed: st.sealed, heads: st.heads.map(h => h.kind[0] + ':' + h.state).join(' '), at: G.players.map(p => p.b3.x.toFixed(1) + ',' + p.b3.z.toFixed(1)).join(' ') };
-  }, { secs: +secs, who: opt('who', 'pair'), from: +opt('from', 0), open: !!opt('open', false), settle: +opt('settle', 4) });
+  }, { secs: +secs, who: opt('who', 'pair'), from: +opt('from', 0), open: !!opt('open', false), settle: +opt('settle', 4), pre: opt('pre', ''), preAt: +opt('preAt', 0) });
   // hold the game still (no more steps) while the picture settles
   await page.evaluate(() => { const G = window.__pipbo.G; G.cpuOn = [false, false]; G.manual = true; for (const p of G.players) for (const k in p.input) p.input[k] = false; });
   if (opt('eval', '')) await page.evaluate(src => { const P = window.__pipbo, G = P.G, st = G.mst; (new Function('P', 'G', 'st', src))(P, G, st); }, opt('eval', ''));

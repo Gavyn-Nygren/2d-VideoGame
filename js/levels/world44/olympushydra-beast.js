@@ -89,7 +89,7 @@ const OLYHYDRA_BEAST = (function () {
   const M = (k, f) => K3D.mat('hy|' + k, f);
   const hot = (c, k) => K3D.hot(c, k);
   const COL = {
-    biter: { skin: '#3f6e4a', dark: '#26452f', belly: '#d8d2a8', fin: '#c4843a', finD: '#6a4420' },
+    biter: { skin: '#3f6e4a', dark: '#26452f', belly: '#d8d2a8', fin: '#aa7a3e', finD: '#6a4420' },
     sweeper: { skin: '#3a6650', dark: '#22402e', belly: '#d4d0a8', fin: '#b89a44', finD: '#5e4e22' },
     spitter: { skin: '#4a6a3a', dark: '#2c4224', belly: '#c8d49a', fin: '#a8a83c', finD: '#56561e' },
     shell: { skin: '#3f6a4a', dark: '#26452f', belly: '#d8d2a8', fin: '#9a7a3a', finD: '#5a4420' },
@@ -179,7 +179,8 @@ const OLYHYDRA_BEAST = (function () {
     const wide = kind === 'sweeper' ? 1.25 : 1;
     // the skull: long, tapering to the snout
     const skull = mk(K3D.geo('hy-skull|' + wide, () => {
-      const s = new T.SphereGeometry(1, 28, 18), a = s.attributes.position;
+      // poles at the snout tip and the back of the skull (where the neck hides it), so the scales never pinch on top
+      const s = new T.SphereGeometry(1, 28, 18).rotateX(Math.PI / 2), a = s.attributes.position;
       for (let i = 0; i < a.count; i++) {
         let x = a.getX(i), y = a.getY(i), z = a.getZ(i);
         const f = Math.max(0, z);
@@ -193,15 +194,15 @@ const OLYHYDRA_BEAST = (function () {
     g.add(skull);
     // brow ridges over the eyes and a ridge down the snout
     for (const sx of [-1, 1]) {
-      const br = mk(K3D.geo('hy-brow', () => { const s = new T.SphereGeometry(0.16, 12, 8); s.scale(0.7, 0.45, 1.3); return s; }), dark); br.position.set(sx * 0.2 * wide, 0.2, 0.38); br.rotation.set(0.15, sx * 0.25, sx * -0.3); g.add(br);
+      const br = mk(K3D.geo('hy-brow', () => { const s = new T.SphereGeometry(0.16, 12, 8); s.scale(0.7, 0.45, 1.3); return s; }), dark); br.position.set(sx * 0.27 * wide, 0.2, 0.38); br.rotation.set(0.15, sx * 0.25, sx * -0.3); g.add(br);
     }
     // the eyes: amber, a slit pupil; the brightness is set by state (eyeM)
     const eyeM = K3D.toon('#ffc23a', { emissive: '#ffb020', emissiveIntensity: 0.25 });
     const milky = M('milky', () => K3D.toon('#d8dcd6'));
     const eyes = [];
     for (const sx of [-1, 1]) {
-      const e = mk(K3D.geo('hy-eye', () => new T.SphereGeometry(0.085, 14, 10)), (look === 2 && sx > 0) ? milky : eyeM, { ink: '#1a1208', inkW: 0.6 });
-      e.position.set(sx * 0.24 * wide, 0.13, 0.42); g.add(e);
+      const e = mk(K3D.geo('hy-eye', () => new T.SphereGeometry(0.095, 14, 10)), (look === 2 && sx > 0) ? milky : eyeM, { ink: '#1a1208', inkW: 0.6 });
+      e.position.set(sx * 0.33 * wide, 0.12, 0.4); g.add(e);
       const pu = new T.Mesh(K3D.geo('hy-pupil', () => { const s = new T.SphereGeometry(0.04, 8, 6); s.scale(0.35, 1.5, 0.5); return s; }), M('pupil', () => K3D.flat('#120c06')));
       pu.position.set(sx * 0.072, 0, 0.03); e.add(pu); if (look === 2 && sx > 0) pu.visible = false;
       eyes.push(e);
@@ -218,7 +219,7 @@ const OLYHYDRA_BEAST = (function () {
     mouth.position.set(0, -0.1, 0.56); g.add(mouth);
     const jaw = new T.Group(); jaw.position.set(0, -0.08, 0.08); g.add(jaw);
     const jm = mk(K3D.geo('hy-jaw|' + wide, () => {
-      const s = new T.SphereGeometry(1, 22, 12), a = s.attributes.position;
+      const s = new T.SphereGeometry(1, 22, 12).rotateX(Math.PI / 2), a = s.attributes.position;
       for (let i = 0; i < a.count; i++) { let x = a.getX(i), y = a.getY(i), z = a.getZ(i); const f = Math.max(0, z); x *= 0.34 * wide * (1 - 0.45 * f); y *= 0.12; if (y > 0) y *= 0.4; z *= 0.66; a.setXYZ(i, x, y - 0.04, z + 0.46); }
       s.computeVertexNormals(); return s;
     }), sk);

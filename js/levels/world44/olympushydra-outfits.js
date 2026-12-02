@@ -126,9 +126,8 @@ const OLYHYDRA_GEAR = (function () {
       // the belt with a buckle at the front
       c.fillStyle = BRZ; c.fillRect(0, y0, w, 9); c.fillStyle = BRZ_D; c.fillRect(0, y0 + 7, w, 2);
       c.fillStyle = BRZ_L; c.fillRect(w * 0.25 - 8, y0 - 1, 16, 11);
-      // the shield strap across the chest (leather), from the right shoulder to the left hip
-      c.strokeStyle = '#5a3a20'; c.lineWidth = 7; c.beginPath(); c.moveTo(w * 0.15, vy(h, 0.72)); c.lineTo(w * 0.34, y0); c.stroke();
-      c.strokeStyle = '#5a3a20'; c.beginPath(); c.moveTo(w * 0.85, vy(h, 0.72)); c.lineTo(w * 0.66, y0); c.stroke();
+      // the shield strap: short leather ends from the belt up toward the back (kept off the face)
+      c.strokeStyle = '#5a3a20'; c.lineWidth = 7; for (const [a, b] of [[0.97, 0.91], [0.53, 0.59]]) { c.beginPath(); c.moveTo(w * a, vy(h, 0.5)); c.lineTo(w * b, y0); c.stroke(); }
     }));
     // bronze shin guards: two curved plates low on the front
     for (const sx of [-1, 1]) {

@@ -553,8 +553,19 @@ const OLYMPUS = (function () {
   O.owl = function () {
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const grey = toonM('#9a9590'), greyD = toonM('#6f6a66'), pale = toonM('#e8e2d6'), amber = K3D.flat('#ffc23a'), dark = K3D.flat('#1d1a18');
+    // speckled back and barred wings (so it reads as an owl from above, in flight)
+    const speck = M('owlSpeck', () => K3D.toon('#ffffff', { map: K3D.paint('owl-speck', 128, 128, (c, w, h) => { c.fillStyle = '#9a9590'; c.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { c.fillStyle = rnd() < 0.6 ? 'rgba(60,54,50,0.55)' : 'rgba(236,230,220,0.8)'; c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 1 + rnd() * 1.5, 0, 0, Math.PI * 2); c.fill(); } }) }));
+    const wingTex = K3D.paint('owl-wingTex', 256, 128, (c, w, h) => {
+      c.fillStyle = '#7c7670'; c.fillRect(0, 0, w, h);
+      // coverts: rows of pale spots near the shoulder; flight feathers: long dark quills with pale bars toward the tip
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(232,226,214,0.85)'; c.beginPath(); c.ellipse(10 + i * 16 + r * 6, 20 + r * 18, 4, 2.5, 0.3, 0, Math.PI * 2); c.fill(); }
+      for (let i = 0; i < 9; i++) { const x = 120 + i * 15; c.fillStyle = '#5a5450'; c.fillRect(x, 50, 11, h - 50); c.fillStyle = 'rgba(220,214,200,0.75)'; for (let y = 60; y < h; y += 16) c.fillRect(x, y, 11, 5); }
+      c.fillStyle = 'rgba(40,34,30,0.5)'; c.fillRect(0, h - 6, w, 6);
+    });
+    wingTex.wrapS = wingTex.wrapT = T.ClampToEdgeWrapping; wingTex.repeat.set(1 / 0.44, 1 / 0.24); wingTex.offset.set(0, 0.17 / 0.24);
+    const wingM = M('owlWing', () => K3D.toon('#ffffff', { map: wingTex }));
     const INKO = '#2a2622';
-    const b = mk(K3D.geo('owl-body', () => { const s = new T.SphereGeometry(0.22, 18, 14); s.scale(1, 1.25, 0.95); return s; }), grey, { ink: INKO, inkW: 0.7 }); b.position.y = 0.27; body.add(b);
+    const b = mk(K3D.geo('owl-body', () => { const s = new T.SphereGeometry(0.22, 18, 14); s.scale(1, 1.25, 0.95); return s; }), speck, { ink: INKO, inkW: 0.7 }); b.position.y = 0.27; body.add(b);
     const belly = mk(K3D.geo('owl-belly', () => { const s = new T.SphereGeometry(0.17, 16, 12); s.scale(1, 1.2, 0.7); return s; }), pale, { ink: false }); belly.position.set(0, 0.24, 0.08); body.add(belly);
     // belly bars
     for (let i = 0; i < 4; i++) { const bar = new T.Mesh(K3D.geo('owl-bar', () => new T.TorusGeometry(0.1, 0.008, 4, 12, Math.PI * 0.6).rotateZ(Math.PI * 1.2)), greyD); bar.position.set(0, 0.32 - i * 0.05, 0.19); body.add(bar); }
@@ -584,7 +595,7 @@ const OLYMPUS = (function () {
     const wings = [];
     for (const sx of [-1, 1]) {
       const p = new T.Group(); p.position.set(sx * 0.18, 0.42, -0.02); body.add(p);
-      const w = mk(wingGeo, greyD, { ink: INKO, inkW: 0.6 }); w.scale.set(sx, 1, 1); p.add(w);
+      const w = mk(wingGeo, wingM, { ink: INKO, inkW: 0.6 }); w.scale.set(sx, 1, 1); p.add(w);
       wings.push({ p, sx });
     }
     const tail = mk(K3D.geo('owl-tail', () => new T.ConeGeometry(0.09, 0.18, 6).rotateX(-Math.PI / 2 - 0.6)), greyD); tail.position.set(0, 0.12, -0.17); body.add(tail);

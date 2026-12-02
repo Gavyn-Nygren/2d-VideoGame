@@ -97,9 +97,10 @@ const OLYHYDRA = (function () {
   CO.fresh = fresh; CO.startAt = startAt; CO.rnd = rnd;
 
   /* ---------- words by the heroes (the lesson lines) ---------- */
-  function word(st, k, text, what, dur) {
+  // a lesson word over hero k; it goes when its time is up, or as soon as until(st) says the job is done
+  function word(st, k, text, what, dur, until) {
     st.words = st.words.filter(w => w.k !== k);
-    st.words.push({ k, text, what, t: st.t, dur: dur || 4.5 });
+    st.words.push({ k, text, what, t: st.t, dur: dur || 4.5, until });
   }
   // a button picture beside a word only the first three times each action comes up
   function teach(st, key) { st.taught[key] = (st.taught[key] || 0) + 1; return st.taught[key] <= 3; }
@@ -523,7 +524,8 @@ const OLYHYDRA = (function () {
     setState(hd, 'dead'); hd.deadT = st.t; hd.cutAt = { x: hd.hx, y: hd.hy, z: hd.hz, face: hd.face };
     st.fx.push({ k: 'chop', id: hd.id, x: hd.hx, z: hd.hz, sx: x, sz: z, t: st.t });
     Sfx.play('olympushydraChop');
-    if (!st.taught.firstChop) { st.taught.firstChop = 1; if (hd.slow || st.teachScout) word(st, 0, 'Pip: burn it shut!', 'act', 5); }
+    st.words = st.words.filter(w => w.text !== 'Bo: chop!'); // done: the next word is Pip's
+    if (!st.taught.firstChop) { st.taught.firstChop = 1; if (hd.slow || st.teachScout) word(st, 0, 'Pip: burn it shut!', 'act', 5, () => sp.state !== 'fresh'); }
   }
   CO.chop = chop;
   function seal(st, sp) {
@@ -594,8 +596,8 @@ const OLYHYDRA = (function () {
     // lessons on the reed path (words by the hero whose job it is)
     const near = (f, r) => any(b => hyp(b.x - f.x, b.z - f.z) < r);
     const b1 = HM.feat.brambles[0], r1 = HM.feat.ropes[0], z1 = HM.feat.braziers.find(f => f.first);
-    if (!st.fired.lessonBramble && near(b1, 6)) { st.fired.lessonBramble = 1; word(st, 0, 'Pip: hold to burn the thorns', 'act', 6); }
-    if (!st.fired.lessonRope && st.burned[b1.id] && near(r1, 5)) { st.fired.lessonRope = 1; word(st, 1, 'Bo: cut the rope', 'act', 6); }
+    if (!st.fired.lessonBramble && near(b1, 6)) { st.fired.lessonBramble = 1; word(st, 0, 'Pip: hold to burn the thorns', 'act', 6, s2 => s2.burned[b1.id]); }
+    if (!st.fired.lessonRope && st.burned[b1.id] && near(r1, 5)) { st.fired.lessonRope = 1; word(st, 1, 'Bo: cut the rope', 'act', 6, s2 => s2.cut[r1.id]); }
     if (!st.fired.lessonBraz && near(z1, 5)) { st.fired.lessonBraz = 1; word(st, 0, 'Pip: walk into the brazier', null, 5); }
     // the scout head: the water bulges and one head rises over the clearing
     if (!st.fired.scout && any(b => hyp(b.x - C.x, b.z - C.z) < C.r - 1.2)) {
@@ -648,7 +650,7 @@ const OLYHYDRA = (function () {
   function step(st, dt) {
     const ps = G.players;
     st.t += dt; st.phaseT += dt; st.partT += dt;
-    st.words = st.words.filter(w => st.t - w.t < w.dur);
+    st.words = st.words.filter(w => st.t - w.t < w.dur && !(w.until && w.until(st) && (w.dur = Math.min(w.dur, st.t - w.t + 0.4), false)));
     if (st.phase === 'open') {
       for (const p of ps) { const pressed = p.pendingJump || p.pendingAct; p.pendingJump = false; p.pendingAct = false; if (pressed && st.seen && st.phaseT > 0.5 && !(cpuSolo() && cpuOn(p.id))) st.phaseT = S.OPEN_T; }
       if (st.phaseT >= S.OPEN_T) { st.phase = 'play'; st.phaseT = 0; store.set('olympushydra:seen', true); st.partStartT = st.t; st.partT = 0; }
@@ -773,7 +775,8 @@ OLYHYDRA.drawTop = function (st) {
     if (st.seen && st.phaseT > 0.5) text('Press jump to skip', W / 2, H - 30, 15, 'rgba(255,255,255,0.8)', 'center', 'body');
     return;
   }
-  // the lesson words beside each hero (only for a person)
+  // the lesson words beside each hero (only for a person); two that would overlap are stacked
+  const placed = [];
   for (const w of st.words) {
     if (!human(w.k)) continue;
     const b = ps[w.k].b3, s = scr(b.x, b.y + 1.9, b.z);
@@ -781,7 +784,11 @@ OLYHYDRA.drawTop = function (st) {
     const a = Math.min(1, (w.dur - (st.t - w.t)) * 2, (st.t - w.t) * 5);
     ctx.save(); ctx.globalAlpha = a;
     ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(w.text).width, bw = w.what ? 34 : 0, ww = tw + bw + 26, x = clamp(s.x, ww / 2 + 8, W - ww / 2 - 8), y = clamp(s.y - 18, 96, H - 80);
+    const tw = ctx.measureText(w.text).width, bw = w.what ? 34 : 0, ww = tw + bw + 26, x = clamp(s.x, ww / 2 + 8, W - ww / 2 - 8);
+    let y = clamp(s.y - 18, 96, H - 80);
+    const hits = yy => placed.some(q => Math.abs(q.x - x) < (q.w + ww) / 2 + 6 && Math.abs(q.y - yy) < 38);
+    for (let n = 0; n < 4 && hits(y); n++) y = y - 38 >= 96 ? y - 38 : y + 38 * (n + 1);
+    placed.push({ x, y, w: ww });
     ctx.fillStyle = 'rgba(23,25,29,0.84)'; rr(x - ww / 2, y - 16, ww, 32, 16); ctx.fill();
     ctx.strokeStyle = PCOL[w.k]; ctx.lineWidth = 2; ctx.stroke();
     text(w.text, x - ww / 2 + 13, y + 0.5, 16, '#fff', 'left', 'body');

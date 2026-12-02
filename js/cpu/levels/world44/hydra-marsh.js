@@ -131,8 +131,10 @@
       function score(h) { const [cx, cz] = OH().bandAt(h); return hyp(ob.x - cx, ob.z - cz) * 1.5 + hyp(b.x - cx, b.z - cz); }
       if (pick) {
         const [cx, cz] = OH().bandAt(pick), d = hyp(b.x - cx, b.z - cz);
-        if (pick.plates) { go(cx + (b.x - cx) * 0.2, cz + (b.z - cz) * 0.2, true); cpuSay(p, 'Burn the plates!'); return out; }
-        go(cx, cz, true);
+        // stand beside the neck (not under it), on the side away from where Pip waits, facing the band
+        const nx = pick.rx - cx, nz = pick.rz - cz, nl = hyp(nx, nz) || 1, bx = cx + nz / nl * 0.9, bz = cz - nx / nl * 0.9;
+        if (pick.plates) { go(bx, bz, true); cpuSay(p, 'Burn the plates!'); return out; }
+        go(bx, bz, true);
         if (d < R.chop - 0.25) {
           const sx = cx + (pick.rx - cx) * 0.1, sz = cz + (pick.rz - cz) * 0.1;
           const pipNear = hyp(ob.x - sx, ob.z - sz) < 3.2 && mst.torch && mst.hero[0].daze <= 0 && mst.hero[0].water <= 0;
@@ -240,9 +242,10 @@
       else roadStep(st, p, o, mst, out);
       // danger beats everything (a held burn is let go: a bite costs more than a restart)
       if (dg && dg.run) {
-        const [rx, rz] = dg.run, d = hyp(rx, rz) || 1;
+        let [rx, rz] = dg.run, d = hyp(rx, rz);
+        // dead centre of a shadow (it followed this hero): run toward the middle of the floor, a little sideways
+        if (d < 0.05) { if (A) { rx = A.floor.x - b.x + (me ? 1.5 : -1.5); rz = A.floor.z - b.z; } else { rx = 1; rz = 0; } d = hyp(rx, rz) || 1; }
         let tx = b.x + rx / d * 2, tz = b.z + rz / d * 2;
-        if (d < 0.05) { tx = b.x + 2; tz = b.z; }
         if (A) [tx, tz] = inFloor(A, tx, tz, 0.8);
         Object.assign(out, stick(p, tx, tz)); out.act = false;
       }

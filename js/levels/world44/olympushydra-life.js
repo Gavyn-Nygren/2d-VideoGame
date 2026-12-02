@@ -280,7 +280,7 @@ const OLYHYDRA_LIFE = (function () {
     const b = new T.Group(); b.position.set(x, WY + 0.02, z); b.rotation.y = rot; b.userData.live = true; L.root.add(b);
     const hull = mk(K3D.geo('ohl-boat', () => { const s = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); s.scale(0.45, 0.32, 1.5); return s; }), K3D.mat('ohl|boatM', () => K3D.toon('#b09a62', { side: T.DoubleSide })), { ink: '#4a3a1e', inkW: 0.7 });
     hull.position.y = 0.22; b.add(hull);
-    for (const zz of [-1.1, 0, 1.1]) { const band = mk(K3D.geo('ohl-boatBand', () => new T.TorusGeometry(0.4, 0.03, 4, 12, Math.PI).rotateZ(Math.PI)), tm('#6a5232'), { ink: false }); band.position.set(0, 0.22, zz); band.scale.set(1, 0.8, 1); b.add(band); }
+    for (const zz of [-1.1, 0, 1.1]) { const band = mk(K3D.geo('ohl-boatBand', () => new T.TorusGeometry(0.4, 0.03, 4, 12, Math.PI).rotateZ(Math.PI)), tm('#6a5232'), { ink: false }); const k = Math.sqrt(1 - (zz / 1.5) * (zz / 1.5)); band.position.set(0, 0.22, zz); band.scale.set(k * 1.14, k * 0.82, 1); b.add(band); } // ties hugging the hull
     for (const e of [-1, 1]) { const tip = mk(K3D.geo('ohl-boatTip', () => new T.ConeGeometry(0.1, 0.5, 6)), tm('#a08a52')); tip.position.set(0, 0.3, e * 1.45); tip.rotation.x = e * -1.1; b.add(tip); }
     b.userData.bob = rnd() * 6;
     return b;
@@ -395,7 +395,8 @@ const OLYHYDRA_LIFE = (function () {
         if (!clearOf(x, z, SC, -1.5)) continue;
         const b = reedBoat(L, x, z, a + Math.PI / 2); L.boats.push(b);
         const n = rnd() < 0.5 ? 2 : 1;
-        for (let i = 0; i < n; i++) { const f = folk({}); f.g.position.set(0, 0.12, n === 2 ? (i ? -0.45 : 0.45) : 0); f.inBoat = b; f.role = 'boat'; f.hide = { dy: -0.36, dz: 0 }; f.arena = c === CL ? 'clear' : 'temple'; b.add(f.g); L.folk.push(f); }
+        const face = Math.atan2(c.x - x, c.z - z) - b.rotation.y; // toward the fight, in the boat's own frame
+        for (let i = 0; i < n; i++) { const f = folk({}); f.g.position.set(0, 0.12, n === 2 ? (i ? -0.45 : 0.45) : 0); f.home = null; f.yaw = f.wantYaw = f.homeYaw = face; f.inBoat = b; f.role = 'boat'; f.hide = { dy: -0.36, dz: 0 }; f.arena = c === CL ? 'clear' : 'temple'; b.add(f.g); L.folk.push(f); }
       }
     }
 
@@ -555,6 +556,8 @@ const OLYHYDRA_LIFE = (function () {
       } else if (f.role === 'kidA' || f.role === 'kidB') {
         kids(L, f, t, dt);
       }
+      // a head sealed or the beast beaten: they forget to be afraid and come up cheering (unless a head is right there)
+      if (f.cheerT > 0 && !headNear && f.role !== 'peeper') fear = 0;
       f.fearS += (fear - f.fearS) * Math.min(1, dt * (fear > f.fearS ? 9 : 2.2));
       poseFolk(f, dt, t, L);
     }

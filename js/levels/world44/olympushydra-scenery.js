@@ -323,7 +323,7 @@ const OLYHYDRA_SCENE = (function () {
     const b = new T.Group(); b.position.set(x, WY + 0.02, z); b.rotation.y = rot; g.add(b);
     const hull = mk(K3D.geo('ohs-boat', () => { const s = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); s.scale(0.45, 0.32, 1.5); return s; }), M('boatM', () => K3D.toon('#b09a62', { side: T.DoubleSide, map: thatchTex() })), { ink: '#4a3a1e', inkW: 0.7 });
     hull.position.y = 0.22; b.add(hull);
-    for (const zz of [-1.1, 0, 1.1]) { const band = mk(K3D.geo('ohs-boatBand', () => new T.TorusGeometry(0.4, 0.03, 4, 12, Math.PI).rotateZ(Math.PI)), toon('#6a5232'), { ink: false }); band.position.set(0, 0.22, zz); band.scale.set(1, 0.8, 1); b.add(band); }
+    for (const zz of [-1.1, 0, 1.1]) { const band = mk(K3D.geo('ohs-boatBand', () => new T.TorusGeometry(0.4, 0.03, 4, 12, Math.PI).rotateZ(Math.PI)), toon('#6a5232'), { ink: false }); const k = Math.sqrt(1 - (zz / 1.5) * (zz / 1.5)); band.position.set(0, 0.22, zz); band.scale.set(k * 1.14, k * 0.82, 1); b.add(band); } // ties hugging the hull
     if (o.pole) { const p = mk(new T.CylinderGeometry(0.025, 0.025, 2.4, 5), toon('#7a6248')); p.position.set(0.2, 0.6, 0.2); p.rotation.set(0.9, 0, 0.3); b.add(p); }
     if (o.net) { const n = mk(K3D.geo('ohs-netpile', () => { const s = new T.SphereGeometry(0.3, 8, 5); s.scale(1, 0.4, 1.2); return s; }), toon('#8a8a70'), { ink: false }); n.position.set(0, 0.2, -0.6); b.add(n); }
     b.userData.live = true; b.userData.bob = rnd() * 6;
@@ -622,8 +622,9 @@ const OLYHYDRA_SCENE = (function () {
     // pot shards: curved bits of painted terracotta
     for (let i = 0; i < 12; i++) {
       const p = spot(0.3, 0.95, 0); if (!p) continue;
-      const sh = mk(K3D.geo('ohs-shard|' + (i % 3), () => new T.CylinderGeometry(0.28, 0.24, 0.22, 8, 1, true, 0, 0.9 + (i % 3) * 0.3)), toon(i % 2 ? '#b8643a' : '#a85a34', { side: T.DoubleSide }), { ink: INK, inkW: 0.4 });
-      sh.position.set(p[0], 0.08, p[1]); sh.rotation.set(Math.PI / 2 + rr(-0.3, 0.3), rnd() * 6, rr(-0.3, 0.3)); g.add(sh);
+      // a curved piece lying hump-up: an arc of a pot's wall, its axis flat on the ground
+      const len = 0.7 + (i % 3) * 0.25, sh = mk(K3D.geo('ohs-shard|' + (i % 3), () => new T.CylinderGeometry(0.2, 0.18, 0.18, 8, 1, true, -len / 2, len).rotateX(-Math.PI / 2)), toon(i % 2 ? '#a8603a' : '#8a4a2e', { side: T.DoubleSide }), { ink: INK, inkW: 0.4 });
+      sh.position.set(p[0], -0.15, p[1]); sh.rotation.set(rr(-0.15, 0.15), rnd() * 6, rr(-0.2, 0.2)); g.add(sh);
     }
     // sedge tufts round the rim and at the feet of the stones
     const bladeG = K3D.geo('ohs-blade', () => new T.ConeGeometry(0.03, 0.5, 3).translate(0, 0.25, 0));
@@ -870,6 +871,8 @@ const OLYHYDRA_SCENE = (function () {
       if (hs.daze > 0 && !hs.fling) mood = 'sit';
       // face what Pip is burning
       if (k === 0 && hs.holdTgt) { const o = hs.holdTgt.o, [tx, tz] = hs.holdTgt.k === 'plates' ? OLYHYDRA.bandAt(o) : [o.x, o.z]; heading = Math.atan2(tx - b.x, tz - b.z); }
+      // and Bo turns to the band Bo is chopping
+      if (k === 1 && hs.swing > 0) { let best = 2.5; for (const hd of st.heads) if (hd.state === 'stuck') { const [cx, cz] = OLYHYDRA.bandAt(hd), d = Math.hypot(cx - b.x, cz - b.z); if (d < best) { best = d; heading = Math.atan2(cx - b.x, cz - b.z); } } }
       if (open) heading = u > 8.5 ? Math.PI + (k ? -0.4 : 0.4) * Math.min(1, (u - 8.5)) * (u < 11 ? 1 : 0) : Math.PI;
       K3D.heroPose(h, { x: b.x, y, z: b.z, heading, speed: hs.daze > 0 ? 0 : Math.min(1, sp), vy: b.vy, land: b.land, hands: null, mood, stun: hs.daze > 0 }, dt);
       if (hs.fling) { h.rotation.x = Math.sin(t * 14) * 0.6; h.rotation.z = t * 12 % 6.28; } else { h.rotation.x = 0; h.rotation.z = 0; }
@@ -879,7 +882,7 @@ const OLYHYDRA_SCENE = (function () {
       if (k === 0) {
         const lit = open ? u > 10.4 : st.torch;
         if (hs.wave > 0 && !open) { const w = hs.wave / OLYHYDRA.S.WAVE; g.position.set(0.18, 0.55, 0.05); g.rotation.set(0, 0, Math.sin((1 - w) * Math.PI * 3) * 0.5); }
-        else if (hs.holdTgt && hs.hold > 0) { g.position.set(0.3, 0.32, 0.18); g.rotation.set(1.1, 0, -0.2); }
+        else if (hs.holdTgt && hs.hold > 0) { g.position.set(0.3, 0.32, 0.18); g.rotation.set(hs.holdTgt.k === 'stump' ? 0.55 : hs.holdTgt.k === 'plates' ? 0.8 : 1.1, 0, -0.2); } // up at a stump, level at a hedge
         else { g.position.set(0.42, 0.02 + Math.abs(Math.sin(h.userData.anim.phase)) * 0.03, 0.12); g.rotation.set(0.12 + Math.min(0.3, sp * 0.25), 0, -0.12); }
         g.set(lit, t, hs.holdTgt && hs.hold > 0 ? 1.35 : 1);
         g.updateMatrixWorld(true); hand = g.localToWorld(tmp.set(0, 0.45, 0)).clone();
