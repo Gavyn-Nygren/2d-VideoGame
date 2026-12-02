@@ -185,7 +185,7 @@ const HYDRA_MARSH = (function () {
   // camera zones: the camera sits `elev` degrees above the aim point, its gaze lifted to `look` degrees down,
   // so the far marsh and Olympus show along the top of the picture; distance is fitted between min and max
   HM.camAt = function (x, z, st) {
-    if (st && st.arena === 'temple' || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.r + 2) return { elev: 31, look: 20, min: 16, max: 32, ahead: [0, 0, -0.5], fov: 50 };
+    if (st && st.arena === 'temple' || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.r + 2) return { elev: 36, look: 25, min: 16, max: 32, ahead: [0, 0, -0.5], fov: 50 };
     if (st && st.arena === 'clear' || Math.hypot(x - CLEAR.x, z - CLEAR.z) < CLEAR.r + 3) return { elev: 30, look: 19, min: 14, max: 28, ahead: [0, 0, -0.5], fov: 50 };
     if (z < -88) return { elev: 24, look: 14, min: 12, max: 19, ahead: [0.6, 0, -1.2], fov: 46 };
     return { elev: 22, look: 13, min: 11, max: 17, ahead: [0, 0, -1], fov: 46 };

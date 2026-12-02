@@ -551,6 +551,110 @@ const OLYHYDRA_SCENE = (function () {
     return m;
   }
 
+  /* ======================= the arena floors ======================= */
+  // what the old fights left: wet and dry ground painted over the mud (puddles with sky in them, cracked dry crusts,
+  // the beast's chin-drag grooves, old strike dents), then pebbles, pot shards, sedge tufts round the rim and the
+  // stones, an old hero's shield, spear and helmet (a flower growing in it), mushrooms on the broken columns
+  function arenaDress(g, A) {
+    const { x: cx, z: cz, r, key } = A;
+    const stones = solidsAll.filter(q => (q.kind === 'stone' || q.kind === 'column') && Math.hypot(q.x - cx, q.z - cz) < r + 1);
+    const onStone = (x, z, m = 0.2) => stones.some(q => Math.abs(x - q.x) < q.w / 2 + m + 0.3 && Math.abs(z - q.z) < q.d / 2 + m + 0.3);
+    const inBody = (x, z) => A.br && Math.hypot(x - A.bx, z - A.bz) < A.br + 0.4;
+    const tex = K3D.paint('ohs-floor|' + key, 1024, 1024, (c, w) => {
+      const R = w / 2, k = R / r;
+      c.clearRect(0, 0, w, w); c.save(); c.translate(R, R);
+      c.beginPath(); c.arc(0, 0, R - 2, 0, Math.PI * 2); c.clip();
+      // a wet dark band at the rim, drying toward the middle
+      const g1 = c.createRadialGradient(0, 0, R * 0.55, 0, 0, R); g1.addColorStop(0, 'rgba(46,34,22,0)'); g1.addColorStop(0.8, 'rgba(46,34,22,0.3)'); g1.addColorStop(1, 'rgba(40,30,20,0.55)'); c.fillStyle = g1; c.fillRect(-R, -R, w, w);
+      // pale dry crusts, cracked into plates
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * 6.28, d = rnd() * R * 0.62, x = Math.cos(a) * d, y = Math.sin(a) * d, sz = R * rr(0.09, 0.17);
+        const gg = c.createRadialGradient(x, y, 0, x, y, sz); gg.addColorStop(0, 'rgba(176,152,108,0.5)'); gg.addColorStop(0.7, 'rgba(176,152,108,0.3)'); gg.addColorStop(1, 'rgba(176,152,108,0)'); c.fillStyle = gg; c.beginPath(); c.arc(x, y, sz, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(74,54,32,0.6)'; c.lineWidth = 1.6;
+        for (let j = 0; j < 16; j++) { let px = x + rr(-0.6, 0.6) * sz, py = y + rr(-0.6, 0.6) * sz; c.beginPath(); c.moveTo(px, py); for (let q = 0; q < 3; q++) { px += rr(-0.22, 0.22) * sz; py += rr(-0.22, 0.22) * sz; c.lineTo(px, py); } c.stroke(); }
+      }
+      // the beast's chin-drag grooves: three side by side, curving in from where it lies
+      const grooves = A.br ? [0.4, 2.5, 4.4].map(a => ({ a, d0: A.br + 0.3, d1: A.br + rr(3.5, 5.5), ox: A.bx - cx, oz: A.bz - cz })) : [{ a: Math.atan2(A.bx - cx, A.bz - cz), d0: r * 0.98, d1: r * 0.25, ox: 0, oz: 0 }];
+      for (const gr of grooves) {
+        for (const off of [-0.32, 0, 0.32]) {
+          c.beginPath();
+          for (let u = 0; u <= 1.0001; u += 0.05) {
+            const d = gr.d0 + (gr.d1 - gr.d0) * u, bend = Math.sin(u * 3) * 0.25, a = gr.a + bend * (A.br ? 0.3 : 0.12);
+            const px = (gr.ox + Math.sin(a) * d) * k + Math.cos(a) * off * k, py = (gr.oz + Math.cos(a) * d) * k - Math.sin(a) * off * k;
+            if (u === 0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.strokeStyle = 'rgba(40,28,16,0.55)'; c.lineWidth = 0.16 * k; c.stroke();
+          c.strokeStyle = 'rgba(168,140,98,0.35)'; c.lineWidth = 0.05 * k; c.stroke();
+        }
+      }
+      // old strike dents with a raised lip, half full of water
+      for (let i = 0; i < 5; i++) {
+        const a = rnd() * 6.28, d = rr(0.3, 0.8) * r, x = Math.sin(a) * d * k, y = Math.cos(a) * d * k, sz = rr(0.5, 0.8) * k;
+        c.fillStyle = 'rgba(150,124,86,0.45)'; c.beginPath(); c.ellipse(x, y, sz * 1.25, sz * 1.15, a, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(52,40,26,0.75)'; c.beginPath(); c.ellipse(x, y, sz, sz * 0.9, a, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(132,152,154,0.8)'; c.beginPath(); c.ellipse(x + sz * 0.1, y + sz * 0.1, sz * 0.62, sz * 0.5, a, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(226,236,238,0.55)'; c.beginPath(); c.ellipse(x - sz * 0.1, y - sz * 0.05, sz * 0.32, sz * 0.08, 0.4, 0, Math.PI * 2); c.fill();
+      }
+      // puddles with the sky in them
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * 6.28, d = rr(0.2, 0.92) * r, x = Math.sin(a) * d * k, y = Math.cos(a) * d * k, sz = rr(0.3, 0.75) * k, rot = rnd() * 3;
+        // an irregular puddle: a few overlapping lobes, a dark wet edge, sky in the middle, a glint
+        const lobes = Array.from({ length: 3 + (i % 3) }, () => [x + rr(-0.6, 0.6) * sz, y + rr(-0.4, 0.4) * sz, sz * rr(0.45, 0.8), sz * rr(0.3, 0.55), rot + rr(-0.5, 0.5)]);
+        c.fillStyle = 'rgba(52,40,26,0.55)'; for (const l of lobes) { c.beginPath(); c.ellipse(l[0], l[1], l[2] * 1.18, l[3] * 1.25, l[4], 0, Math.PI * 2); c.fill(); }
+        for (const l of lobes) { const gg = c.createRadialGradient(l[0], l[1], 0, l[0], l[1], l[2]); gg.addColorStop(0, 'rgba(178,196,198,0.9)'); gg.addColorStop(1, 'rgba(110,126,124,0.9)'); c.fillStyle = gg; c.beginPath(); c.ellipse(l[0], l[1], l[2], l[3], l[4], 0, Math.PI * 2); c.fill(); }
+        c.strokeStyle = 'rgba(236,244,244,0.55)'; c.lineWidth = 2; c.beginPath(); c.ellipse(lobes[0][0] - sz * 0.1, lobes[0][1] - sz * 0.08, lobes[0][2] * 0.5, lobes[0][3] * 0.25, rot, 3.6, 5.4); c.stroke();
+        for (let j = 0; j < 3; j++) { c.strokeStyle = 'rgba(90,120,60,0.6)'; c.lineWidth = 2; const l = lobes[j % lobes.length], aa = rnd() * 6.28; c.beginPath(); c.moveTo(l[0] + Math.cos(aa) * l[2] * 0.9, l[1] + Math.sin(aa) * l[3] * 0.9); c.lineTo(l[0] + Math.cos(aa) * l[2] * 0.9 + rr(-6, 6), l[1] + Math.sin(aa) * l[3] * 0.9 - 10); c.stroke(); }
+      }
+      // reed-folk and bird footprints near the rim, green slime at the waterline
+      for (let i = 0; i < 40; i++) { const a = rnd() * 6.28, d = rr(0.82, 0.98) * R; c.fillStyle = `rgba(${90 + rnd() * 40},${120 + rnd() * 30},60,0.35)`; c.beginPath(); c.ellipse(Math.sin(a) * d, Math.cos(a) * d, rr(10, 30), rr(5, 12), a, 0, Math.PI * 2); c.fill(); }
+      for (let t = 0; t < 3; t++) { const a0 = rnd() * 6.28; for (let i = 0; i < 9; i++) { const a = a0 + i * 0.05, d = R * (0.9 - i * 0.03); const x = Math.sin(a) * d, y = Math.cos(a) * d; c.strokeStyle = 'rgba(50,38,24,0.6)'; c.lineWidth = 2; for (const da of [-0.5, 0, 0.5]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a + Math.PI + da) * 12, y + Math.cos(a + Math.PI + da) * 12); c.stroke(); } } }
+      c.restore();
+    });
+    const fm = K3D.toon('#ffffff', { map: tex, transparent: true, depthWrite: false }); fm.polygonOffset = true; fm.polygonOffsetFactor = -1; fm.polygonOffsetUnits = -1;
+    const floor = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), fm); floor.position.set(cx, 0.003, cz); floor.renderOrder = 1; floor.receiveShadow = true; g.add(floor);
+    const spot = (dMin, dMax, m) => { for (let n = 0; n < 30; n++) { const a = rnd() * 6.28, d = rr(dMin, dMax) * r, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!onStone(x, z, m) && !inBody(x, z)) return [x, z, a]; } return null; };
+    // pebbles (flattened, in greys and browns), in little drifts
+    const pebG = K3D.geo('ohs-pebble', () => new T.IcosahedronGeometry(0.1, 0).scale(1, 0.55, 0.8));
+    for (let i = 0; i < 14; i++) {
+      const p = spot(0.25, 0.97, 0); if (!p) continue;
+      for (let j = 0; j < 5; j++) { const pb = mk(pebG, toon(['#8a8272', '#6a6254', '#a49a86', '#7a6a54'][(i + j) % 4]), { ink: INK, inkW: 0.4 }); pb.position.set(p[0] + rr(-0.5, 0.5), 0.02, p[1] + rr(-0.5, 0.5)); pb.scale.setScalar(rr(0.5, 1.6)); pb.rotation.y = rnd() * 6; g.add(pb); }
+    }
+    // pot shards: curved bits of painted terracotta
+    for (let i = 0; i < 12; i++) {
+      const p = spot(0.3, 0.95, 0); if (!p) continue;
+      const sh = mk(K3D.geo('ohs-shard|' + (i % 3), () => new T.CylinderGeometry(0.28, 0.24, 0.22, 8, 1, true, 0, 0.9 + (i % 3) * 0.3)), toon(i % 2 ? '#b8643a' : '#a85a34', { side: T.DoubleSide }), { ink: INK, inkW: 0.4 });
+      sh.position.set(p[0], 0.08, p[1]); sh.rotation.set(Math.PI / 2 + rr(-0.3, 0.3), rnd() * 6, rr(-0.3, 0.3)); g.add(sh);
+    }
+    // sedge tufts round the rim and at the feet of the stones
+    const bladeG = K3D.geo('ohs-blade', () => new T.ConeGeometry(0.03, 0.5, 3).translate(0, 0.25, 0));
+    const tuft = (x, z, sc) => { for (let b = 0; b < 7; b++) { const bl = new T.Mesh(bladeG, toon(['#6f9a44', '#86a64a', '#a8a85a', '#5a8a3c'][b % 4])); const a = b / 7 * 6.28 + rnd(); bl.position.set(x + Math.sin(a) * 0.06, 0, z + Math.cos(a) * 0.06); bl.rotation.set(Math.cos(a) * rr(0.2, 0.6), 0, -Math.sin(a) * rr(0.2, 0.6)); bl.scale.set(1, sc * rr(0.6, 1.3), 1); g.add(bl); } };
+    for (let i = 0; i < 46; i++) { const p = spot(0.86, 1.0, 0); if (p) tuft(p[0], p[1], rr(0.7, 1.2)); }
+    for (const q of stones) for (let j = 0; j < 3; j++) { const a = rnd() * 6.28, x = q.x + Math.sin(a) * (q.w / 2 + 0.15), z = q.z + Math.cos(a) * (q.d / 2 + 0.15); if (Math.hypot(x - cx, z - cz) < r - 0.3) tuft(x, z, rr(0.5, 0.9)); }
+    // an old hero's things: a bronze shield half sunk at the rim, a broken spear standing in the mud, a helmet upside
+    // down with a flower growing in it
+    const bronze = toon('#a8823e'), patina = toon('#5f9a86');
+    { const p = spot(0.72, 0.85, 0.3); if (p) { const sg = new T.Group(); sg.position.set(p[0], -0.12, p[1]); sg.rotation.set(1.15, p[2] + 0.4, 0.2); g.add(sg);
+      sg.add(mk(K3D.geo('ohs-shield', () => new T.CylinderGeometry(0.5, 0.5, 0.06, 22)), bronze, { ink: INK, inkW: 0.6 }));
+      const rim = mk(K3D.geo('ohs-shieldRim', () => new T.TorusGeometry(0.5, 0.04, 6, 24).rotateX(Math.PI / 2)), patina, { ink: false }); sg.add(rim);
+      const boss = mk(K3D.geo('ohs-shieldBoss', () => new T.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)), patina); boss.position.y = 0.03; sg.add(boss); } }
+    { const p = spot(0.55, 0.8, 0.4); if (p) { const sp = new T.Group(); sp.position.set(p[0], 0, p[1]); sp.rotation.set(0.35, p[2], 0.25); g.add(sp);
+      const shaft = mk(K3D.geo('ohs-spear', () => new T.CylinderGeometry(0.03, 0.03, 1.4, 6).translate(0, 0.5, 0)), toon('#6a5030')); sp.add(shaft);
+      const tip = mk(K3D.geo('ohs-spearTip', () => new T.ConeGeometry(0.06, 0.24, 4).translate(0, 0.12, 0)), patina); tip.position.y = 1.2; tip.rotation.z = 0.2; sp.add(tip);
+      const rib = new T.Mesh(K3D.geo('ohs-ribbon', () => new T.PlaneGeometry(0.06, 0.4).translate(0, -0.2, 0)), toon('#c44a3a', { side: T.DoubleSide })); rib.position.y = 1.1; rib.rotation.set(0, 0.4, 0.3); sp.add(rib); } }
+    { const p = spot(0.6, 0.9, 0.3); if (p) { const hg = new T.Group(); hg.position.set(p[0], 0.18, p[1]); hg.rotation.set(Math.PI - 0.25, p[2], 0.1); g.add(hg);
+      const helm = mk(K3D.geo('ohs-helm', () => new T.SphereGeometry(0.22, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1, 1.15, 1.1)), toon('#a8823e', { side: T.DoubleSide }), { ink: INK, inkW: 0.5 }); hg.add(helm);
+      const crest = mk(K3D.geo('ohs-helmCrest', () => new T.BoxGeometry(0.05, 0.12, 0.42).translate(0, 0.27, 0)), toon('#b8463a')); hg.add(crest);
+      // the flower in it (upright, in world space)
+      const st = new T.Mesh(K3D.geo('ohs-flStem', () => new T.CylinderGeometry(0.01, 0.012, 0.34, 4).translate(0, 0.17, 0)), toon('#4f8a3a')); st.position.set(p[0], 0.18, p[1]); g.add(st);
+      const fl = mk(K3D.geo('ohs-flHead', () => new T.SphereGeometry(0.06, 8, 6).scale(1, 0.5, 1)), toon('#f0c84a'), { ink: INK, inkW: 0.4 }); fl.position.set(p[0], 0.52, p[1]); g.add(fl);
+      for (let i = 0; i < 6; i++) { const pe = new T.Mesh(K3D.geo('ohs-flPetal', () => new T.CircleGeometry(0.05, 6).rotateX(-Math.PI / 2).translate(0.07, 0, 0)), toon('#f6f2e6', { side: T.DoubleSide })); pe.position.set(p[0], 0.515, p[1]); pe.rotation.y = i * 1.047; g.add(pe); } } }
+    // mushrooms on the old stone
+    for (const q of stones.filter(q => q.kind === 'column')) for (let j = 0; j < 3; j++) {
+      const a = rnd() * 6.28, m = mk(K3D.geo('ohs-mush', () => new T.SphereGeometry(0.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1)), toon(j % 2 ? '#e0c89a' : '#c49a5a'), { ink: INK, inkW: 0.4 });
+      m.position.set(q.x + Math.sin(a) * 0.5, 0.06 + j * 0.05, q.z + Math.cos(a) * 0.5); g.add(m);
+    }
+  }
+
   /* ======================= the clearing, the rising stones, the temple ======================= */
   function clearing(K, g) {
     g.add(mudPatch(CL.x, CL.z, CL.r + 0.3));
@@ -562,6 +666,7 @@ const OLYHYDRA_SCENE = (function () {
     // old broken columns and a toppled capital round the edge, a reed-folk shelter of reeds
     for (const [x, z, h, b] of [[7.5, -79.5, 3.2, 0.55], [-8.8, -88.5, 2.4, 0.7], [6.4, -91.2, 2.0, 0.4], [-2.5, -74.4, 1.8, 0.35]]) { const c = O.column({ h, r: 0.42, broken: b, moss: 1.2, paint: true }); c.position.set(x, -0.05, z); c.rotation.y = rr(0, 6); g.add(c); }
     const cap = O.column({ h: 0.3, r: 0.42 }); cap.position.set(3.4, 0.4, -77.4); cap.rotation.set(1.3, 0.4, 0); g.add(cap);
+    arenaDress(g, { key: 'clear', x: CL.x, z: CL.z, r: CL.r, bx: HM.arenas.clear.body.x, bz: HM.arenas.clear.body.z });
   }
   function risingStones(K, live) {
     SC.rise = [];
@@ -575,6 +680,7 @@ const OLYHYDRA_SCENE = (function () {
   function temple(K, g, live) {
     // the mud floor, mosaic showing through in places, the marble islands
     g.add(mudPatch(TP.x, TP.z, TP.r + 0.6));
+    arenaDress(g, { key: 'temple', x: TP.x, z: TP.z, r: TP.r, bx: TP.x, bz: TP.z, br: HM.arenas.temple.body.r });
     for (const [dx, dz, r] of [[-2.5, 6.5, 1.4], [4.8, -1.2, 1.1], [-7.2, -1.8, 1.0], [2.0, -8.6, 1.2]]) {
       const mo = new T.Mesh(K3D.geo('ohs-mosaicPatch|' + r, () => { const c = new T.CircleGeometry(r, 18); const a = c.attributes.position; for (let i = 1; i < a.count; i++) { const k = 0.7 + rnd() * 0.4; a.setXY(i, a.getX(i) * k, a.getY(i) * k); } return c.rotateX(-Math.PI / 2); }), M('mosaicM', () => K3D.toon('#ffffff', { map: O.mosaicTex() })));
       mo.position.set(TP.x + dx, 0.012, TP.z + dz); mo.rotation.y = rr(0, 6); mo.receiveShadow = true; g.add(mo);
@@ -611,7 +717,8 @@ const OLYHYDRA_SCENE = (function () {
         const col = O.column({ h: c.flen, r: 0.46, moss: 1.4 }); col.position.set(c.fx, 0.4, c.fz); col.rotation.set(Math.PI / 2, 0, 0); const holder = new T.Group(); holder.add(col); col.position.set(0, 0.4, -c.flen / 2); holder.position.set(c.fx, 0, c.fz); holder.rotation.y = c.frot + Math.PI; g.add(holder);
         continue;
       }
-      const h = c.breach ? 6.8 : [7.2, 6.6, 7.4, 4.4, 7.0, 0, 0, 0, 3.6, 7.2, 6.9, 0, 7.3, 5.2, 7.1, 7.0][c.i] || 7.0;
+      // the south half (between the camera and the fight) is snapped off low so it never hides a hero; the north half stands tall
+      const h = c.breach ? 6.8 : [7.2, 2.2, 1.4, 3.0, 4.4, 7.0, 0, 0, 7.0, 7.2, 6.9, 0, 7.3, 3.4, 1.8, 2.6][c.i] || 7.0;
       const broken = h < 6 ? 1 : 0;
       const col = O.column({ h: broken ? 7 : h, r: 0.5, broken: broken ? h / 7 : 0, moss: 1.0 + (c.i % 3) * 0.3, paint: c.i % 4 === 1 });
       col.position.set(c.x, -0.1, c.z); col.rotation.set(c.lean * (c.breach ? 3 : 1), c.a, c.lean * 0.7); g.add(col);
@@ -619,7 +726,7 @@ const OLYHYDRA_SCENE = (function () {
     }
     for (let i = 1; i < 16; i++) {
       const a = HM.columns[i], b = HM.columns[(i + 1) % 16];
-      if (!a.vis || !b.vis || a.vis.broken || b.vis.broken || a.breach || b.breach || i % 3 === 0) continue;
+      if (!a.vis || !b.vis || a.vis.broken || b.vis.broken || a.breach || b.breach || a.z > TP.z - 1 || b.z > TP.z - 1) continue;
       const lin = mk(new T.BoxGeometry(0.7, 0.5, Math.hypot(b.x - a.x, b.z - a.z) + 0.6), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() })));
       lin.position.set((a.x + b.x) / 2, Math.min(a.vis.h, b.vis.h) + 0.15, (a.z + b.z) / 2); lin.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); lin.rotation.z = rr(-0.03, 0.03); g.add(lin);
     }

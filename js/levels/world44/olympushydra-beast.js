@@ -20,13 +20,24 @@
 
 function OLYHYDRA_PFX(K) {
   const T = K3D.T, N = 260;
+  // steam and smoke are soft camera-facing puffs that fade in and out (each puff has its own alpha)
+  const softTex = K3D.paint('ohp-soft', 64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  const softMat = (col, op) => {
+    const m = new T.MeshBasicMaterial({ color: col, map: softTex, transparent: true, opacity: op, depthWrite: false, toneMapped: false });
+    m.customProgramCacheKey = () => 'ohp-softA';
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute float aAlpha;\nvarying float vAlpha;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;');
+      sh.fragmentShader = 'varying float vAlpha;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAlpha;');
+    };
+    return m;
+  };
   const kinds = {
     drop: { mat: K3D.toon('#dfeef0'), geo: new T.SphereGeometry(0.05, 6, 4), g: -14 },
     mud: { mat: K3D.toon('#5a4430'), geo: new T.IcosahedronGeometry(0.07, 0), g: -14 },
     spark: { mat: K3D.flat(K3D.hot('#ffb040', 1.1)), geo: new T.SphereGeometry(0.03, 5, 4), g: -2 },
     ember: { mat: K3D.flat(K3D.hot('#ff7a20', 1.05)), geo: new T.SphereGeometry(0.025, 5, 4), g: 0.6 },
-    steam: { mat: K3D.flat('#f4f2ee', { transparent: true, opacity: 0.38, depthWrite: false }), geo: new T.SphereGeometry(0.18, 8, 6), g: 1.2, grow: 2.4 },
-    smoke: { mat: K3D.flat('#8e8a84', { transparent: true, opacity: 0.4, depthWrite: false }), geo: new T.SphereGeometry(0.2, 8, 6), g: 0.9, grow: 2.0 },
+    steam: { mat: softMat('#f6f4f0', 0.5), geo: new T.PlaneGeometry(0.5, 0.5), g: 1.2, grow: 2.4, soft: true },
+    smoke: { mat: softMat('#9a958e', 0.5), geo: new T.PlaneGeometry(0.6, 0.6), g: 0.9, grow: 2.0, soft: true },
     bubble: { mat: K3D.flat('#eaf4f2', { transparent: true, opacity: 0.7, depthWrite: false }), geo: new T.SphereGeometry(0.06, 8, 6), g: 0.0 },
     ash: { mat: K3D.toon('#2a2622', { side: T.DoubleSide }), geo: new T.PlaneGeometry(0.08, 0.05), g: -0.6, spin: true },
     fluff: { mat: K3D.flat('#fbf8ee', { transparent: true, opacity: 0.85, depthWrite: false }), geo: new T.SphereGeometry(0.035, 5, 4), g: -0.05 },
@@ -36,6 +47,7 @@ function OLYHYDRA_PFX(K) {
   const P = { list: [] };
   const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3();
   for (const [k, d] of Object.entries(kinds)) {
+    if (d.soft) { d.alpha = new T.InstancedBufferAttribute(new Float32Array(N), 1); d.geo.setAttribute('aAlpha', d.alpha); }
     d.im = new T.InstancedMesh(d.geo, d.mat, N); d.im.count = 0; d.im.frustumCulled = false; d.im.castShadow = false; d.im.userData.live = true;
     d.im.renderOrder = d.mat.transparent ? 13 : 0;
     K.add(d.im); d.parts = [];
@@ -57,12 +69,13 @@ function OLYHYDRA_PFX(K) {
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         if (p.y < p.floor && d.g < -1) { p.y = p.floor; p.vy = 0; p.vx *= 0.3; p.vz *= 0.3; if (p.life - p.t > 0.4) p.t = p.life - 0.4; }
         const u = p.t / p.life, sc = p.size * (d.grow ? 1 + u * d.grow : (u > 0.7 ? (1 - u) / 0.3 : 1));
-        if (d.spin) { p.rx += dt * 5; p.ry += dt * 4; e.set(p.rx, p.ry, 0); q.setFromEuler(e); } else q.identity();
+        if (d.spin) { p.rx += dt * 5; p.ry += dt * 4; e.set(p.rx, p.ry, 0); q.setFromEuler(e); } else if (d.soft) q.copy(K.camera.quaternion); else q.identity();
+        if (d.soft) d.alpha.array[n] = Math.min(1, u / 0.12) * (1 - u) * (1 - u * 0.3);
         m4.compose(v.set(p.x, p.y, p.z), q, s.set(sc, sc, sc));
         d.im.setMatrixAt(n++, m4);
         d.parts[n - 1] = p;
       }
-      d.parts.length = n; d.im.count = n; d.im.instanceMatrix.needsUpdate = true;
+      d.parts.length = n; d.im.count = n; d.im.instanceMatrix.needsUpdate = true; if (d.alpha) d.alpha.needsUpdate = true;
     }
   };
   return P;
@@ -76,9 +89,9 @@ const OLYHYDRA_BEAST = (function () {
   const M = (k, f) => K3D.mat('hy|' + k, f);
   const hot = (c, k) => K3D.hot(c, k);
   const COL = {
-    biter: { skin: '#3f6e4a', dark: '#26452f', belly: '#d8d2a8', fin: '#7a6a3a', finD: '#4a3e22' },
-    sweeper: { skin: '#3a6650', dark: '#22402e', belly: '#d4d0a8', fin: '#5f8a6a', finD: '#30503a' },
-    spitter: { skin: '#4a6a3a', dark: '#2c4224', belly: '#c8d49a', fin: '#7a8a3a', finD: '#46501e' },
+    biter: { skin: '#3f6e4a', dark: '#26452f', belly: '#d8d2a8', fin: '#c4843a', finD: '#6a4420' },
+    sweeper: { skin: '#3a6650', dark: '#22402e', belly: '#d4d0a8', fin: '#b89a44', finD: '#5e4e22' },
+    spitter: { skin: '#4a6a3a', dark: '#2c4224', belly: '#c8d49a', fin: '#a8a83c', finD: '#56561e' },
     shell: { skin: '#3f6a4a', dark: '#26452f', belly: '#d8d2a8', fin: '#9a7a3a', finD: '#5a4420' },
     golden: { skin: '#c99a3a', dark: '#8a6420', belly: '#f2e2b0', fin: '#f0c860', finD: '#a8822a' },
   };
@@ -271,7 +284,7 @@ const OLYHYDRA_BEAST = (function () {
     for (const id of Object.keys(HM.arenas)) {
       const A = HM.arenas[id], b = A.body;
       const big = id === 'temple';
-      const body = bodyMesh(big ? 3.4 : 2.6, big ? 1.5 : 1.3);
+      const body = bodyMesh(big ? 3.0 : 2.6, big ? 1.35 : 1.3);
       body.position.set(b.x, b.y - 2.6, b.z); body.rotation.y = Math.atan2(A.floor.x - b.x, A.floor.z - b.z);
       B.root.add(body); B.bodies[id] = { g: body, rise: 0, A };
     }
@@ -381,12 +394,14 @@ const OLYHYDRA_BEAST = (function () {
       let pitch = 0.35;
       if (hd.state === 'warn' || hd.state === 'lock') pitch = Math.atan2(hd.hy - 0.2, Math.max(0.5, Math.hypot(hd.sx - hd.hx, hd.sz - hd.hz))) * 0.85;
       else if (hd.state === 'strike') pitch = 1.0;
-      else if (hd.state === 'stuck') pitch = 1.05 + Math.sin(t * 23 + hd.ph) * 0.03;
+      else if (hd.state === 'stuck') pitch = 0.75 + Math.sin(t * 23 + hd.ph) * 0.03;
       else if (hd.state === 'lay' || hd.state === 'sweep') pitch = 0.15;
       else if (hd.state === 'look' || hd.state === 'spitAim') pitch = 0.5;
       else if (hd.state === 'pull') pitch = 0.6 - Math.min(1, hd.t / 0.7) * 0.3;
       const face = hd.face + (hd.state === 'idle' ? Math.sin(t * 0.7 + hd.ph) * 0.2 : 0);
-      v.head.position.set(hd.hx, hd.hy, hd.hz);
+      // a stuck head is drawn with its snout in the mud and its skull up out of it, so it reads as stuck, not sunk
+      const hyD = hd.state === 'stuck' || hd.state === 'pull' ? Math.max(hd.hy, 0.9 * s) : hd.hy;
+      v.head.position.set(hd.hx, hyD, hd.hz);
       v.head.rotation.set(pitch, face, hd.state === 'sweep' ? 0.5 * Math.sign(hd.sweep ? hd.sweep.a1 - hd.sweep.a0 : 1) : Math.sin(t * 1.1 + hd.ph) * 0.06);
       const u = v.head.userData;
       u.jaw.rotation.x = hd.jaw * 0.75 + (hd.state === 'idle' ? Math.sin(t * 1.3 + hd.ph) * 0.03 : 0);
@@ -405,10 +420,10 @@ const OLYHYDRA_BEAST = (function () {
       // the neck: from its root up and over to the back of the skull
       fwd.set(0, 0, 1).applyEuler(v.head.rotation);
       P[0].set(root.x, root.y - 0.6, root.z);
-      const dx = hd.hx - root.x, dz = hd.hz - root.z, L = Math.hypot(dx, dz, hd.hy - root.y);
-      const lowHead = hd.hy < 2;
+      const dx = hd.hx - root.x, dz = hd.hz - root.z, L = Math.hypot(dx, dz, hyD - root.y);
+      const lowHead = hyD < 2;
       P[1].set(root.x + dx * 0.15, root.y + Math.max(2.2, L * 0.55) * (lowHead ? 1.1 : 0.9), root.z + dz * 0.15);
-      P[3].set(hd.hx, hd.hy, hd.hz).addScaledVector(fwd, 0.05 * s);
+      P[3].set(hd.hx, hyD, hd.hz).addScaledVector(fwd, 0.05 * s);
       P[2].copy(P[3]).addScaledVector(fwd, -Math.min(2.4, L * 0.35) * s).add(tA.set(0, lowHead ? 1.6 : 0.4, 0));
       ref.set(dx, 0, dz).normalize().multiplyScalar(0.8).add(tB2.set(0, -0.6, 0));
       const r0 = (hd.arena === 'clear' ? 0.36 : 0.4) * (hd.small ? 0.8 : 1), r1 = 0.21 * s;
