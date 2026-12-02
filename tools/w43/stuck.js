@@ -6,11 +6,15 @@
 //   node tools/w43/stuck.js [persona ...] [--seat=0|1]
 // personas: good  late (0.3 s behind)  kid (0.5 s behind, looks away for a second now and then)  slow (0.8 s)
 //           nojump  holdL (holds left all ride)  mash (random presses)  idle (presses nothing: the computer waits)
+// and scripted people who do the wrong thing on purpose (not the brain):
+//           holdR  jumpy (jumps non-stop)  nosteer (jumps well, never steers)  ram (always steers into the partner)
+//           far (always steers away from the partner)  sameside (takes the partner's side at every split)
+//           nospring (rides off the pad at every springboard)
 'use strict';
 const path = require('path'); const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const all = ['good', 'late', 'kid', 'slow', 'nojump', 'holdL', 'mash', 'idle'];
+const all = ['good', 'late', 'kid', 'slow', 'nojump', 'holdL', 'holdR', 'jumpy', 'nosteer', 'ram', 'far', 'sameside', 'nospring', 'mash', 'idle'];
 const who = args.filter(a => !a.startsWith('--')); const list = who.length ? who : all; const seat = +opt('seat', 0);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
@@ -30,8 +34,16 @@ const who = args.filter(a => !a.startsWith('--')); const list = who.length ? who
       const delay = { good: 0.12, late: 0.3, kid: 0.5, slow: 0.8 }[persona] || 0.12, queue = []; let clock = 0, away = 0, mashOut = {};
       P.CPU.filter = (p, out, dt) => {
         if (p.id !== seat) return out;
-        if (p.id === 0) clock += dt;
+        clock += dt;
         if (persona === 'holdL') return { left: true };
+        if (persona === 'holdR') return { right: true };
+        if (persona === 'jumpy') return Object.assign({}, out, { jump: 'tap' });
+        if (persona === 'nosteer') return { jump: out.jump };
+        const st = G.mst, me = st.c[seat], them = st.c[1 - seat], PR = ARCADECOIN_ROUTE, toward = x => (x > me.x + 0.15 ? { right: true } : x < me.x - 0.15 ? { left: true } : {});
+        if (persona === 'ram') return Object.assign({ jump: out.jump }, toward(them.x));
+        if (persona === 'far') return Object.assign({ jump: out.jump }, me.x >= them.x ? { right: true } : { left: true });
+        if (persona === 'sameside') { const sp = PR.lists.splits.find(q => PR.eta(st.s, q.s0) < 2.5 && st.s < q.s1); if (sp) return Object.assign({ jump: out.jump }, toward(them.x + (them.x < 0 ? -1.2 : 1.2))); return out; }
+        if (persona === 'nospring') { const sp = PR.lists.springs.find(q => PR.eta(st.s, q.s0) < 2.5 && st.s <= q.sh + 0.5); if (sp) return { right: true }; return out; }
         if (persona === 'mash') { if (rnd() < 0.08) mashOut = { left: rnd() < 0.4, right: rnd() < 0.4, jump: rnd() < 0.3 ? 'tap' : false }; return mashOut; }
         if (persona === 'nojump') { const o = Object.assign({}, out); delete o.jump; return o; }
         queue.push({ t: clock, out });

@@ -14,6 +14,8 @@
        PILLAR    the same side of a pillar as the partner, so the spark does not snap.
        ROW       a row of coins within 1.2 s: out toward its end of the row, only as far as the spark will stretch
                  (without snapping) from where the partner is.
+       TRAIL     loose coins within 0.9 s on its own side that neither the partner nor the spark will take: over them
+                 (never further than the spark stretches).
        LINK      otherwise a comfortable spark's length (2.6) to its own side of the partner.
      WHAT IT KEEPS CLEAR OF (the target is pushed out of these, whichever rule chose it): teeth that will be up as it
      passes, the Sweeper's brush (awake, lit), the wall of a gap it can steer round.
@@ -24,7 +26,7 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   cpuBrain('arcadecoin', {
     idleStop: 30,
-    reset(s) { s.said = {}; s.lastJump = -9; },
+    reset(s) { s.said = {}; s.lastJump = -9; s.trailT = -9; s.trailX = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || st.phase !== 'ride' || info.intro) return out;
@@ -87,10 +89,27 @@
       if (want == null) for (const r of L.rows) {
         const a = ahead(r.s);
         if (a > 1.2 || a < -0.05) continue;
-        const end = side < 0 ? r.x0 + 0.2 : r.x1 - 0.2;
+        // (a coin takes what is within its own reach, so it stops that far short of the row's end: both ends are then
+        // covered without the spark stretching thin)
+        const reach = S.R + S.PICK_R - 0.35, end = side < 0 ? r.x0 + reach : r.x1 - reach;
         want = theyRide ? clamp(end, theirX - th, theirX + th) : end; why = 'row';
         if (r.x1 - r.x0 > 6 && a > 0.7) say('row' + r.id, 'Spread out!');
         break;
+      }
+      // TRAIL: loose coins just ahead on my side that the spark will not take: over them, as far as the spark allows
+      if (want == null) {
+        const lo2 = Math.min(me.x, theirX), hi2 = Math.max(me.x, theirX), joined = theyRide && CO.arcOn(st);
+        for (let i = st.pi; i < L.pickups.length; i++) {
+          const pk = L.pickups[i], a = ahead(pk.s);
+          if (a > 0.9) break;
+          if (pk.row >= 0 || st.got[pk.i] || a < 0.05) continue;
+          if (joined && pk.x > lo2 && pk.x < hi2) continue;
+          if (theyRide && (Math.abs(pk.x - theirX) < S.R + S.PICK_R || (pk.x - theirX) * side < 0)) continue;
+          want = theyRide ? clamp(pk.x, theirX - th, theirX + th) : pk.x; why = 'trail'; s.trailX = pk.x; s.trailT = st.t;
+          break;
+        }
+        // (between the coins of a trail it holds the trail's line for a moment, so it never weaves back and forth)
+        if (want == null && st.t - s.trailT < 0.7) { want = theyRide ? clamp(s.trailX, theirX - th, theirX + th) : s.trailX; why = 'trail'; }
       }
       // LINK
       if (want == null) { want = theyRide ? theirX + side * 2.6 : side * 2.2; why = 'link'; }
@@ -118,8 +137,9 @@
       }
       // steer (lead the drift a little so it settles instead of wobbling)
       const err = want - (me.x + me.vx * 0.12);
-      const dead = blocks.length ? 0.12 : 0.22;
-      if (err > dead) out.right = true; else if (err < -dead) out.left = true;
+      const dead = why === 'trail' || st.t - s.trailT < 1.2 ? (blocks.length && Math.abs(want - me.x) > 0.34 ? 0.12 : 0.34) : blocks.length ? 0.12 : 0.22;
+      // (never a press away from where the target really is: the lead only eases off, it does not steer back)
+      if (err > dead && want > me.x + 0.3) out.right = true; else if (err < -dead && want < me.x - 0.3) out.left = true;
       // JUMPS
       const ground = me.air <= 0;
       if (ground && !PR.inAir(at) && st.t - s.lastJump > S.AIR + 0.1) {

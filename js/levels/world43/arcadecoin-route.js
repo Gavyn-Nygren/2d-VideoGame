@@ -311,17 +311,28 @@ const ARCADECOIN_ROUTE = (function () {
   // the Sweeper: wakes late in the gear works, chases through Circuit City, lost at the wide springboard
   L.sweeper = { wake: A.sweeper - 8, lost: A.hold3 };
   {
-    // its brush strikes: every few seconds, across part of the chute, always leaving room for two coins
-    const pat = [[-9, -0.4], [0.4, 9], [-9, 1.2], [-1.2, 9], [-9, -1.8], [1.8, 9]];
+    // its brush strikes: every few seconds, across part of the chute, always leaving room for two coins side by side
+    // with space to spare (the strip never reaches more than 0.3 past the middle)
+    const pat = [[-9, -0.4], [0.4, 9], [-9, 0.3], [-0.3, 9], [-9, -1.8], [1.8, 9]];
+    // (not inside a split, a squeeze, a springboard pad, nor on top of a gate or a pillar row; and not in the first
+    // 1.4 s after a split or a squeeze, where a coin could not yet have moved out of the lit strip)
+    const busyAt = s => L.splits.some(sp => s > sp.s0 - 6 && s < sp.s1 + 16) || L.squeeze.some(q => s > q.s0 - 6 && s < q.s1 + 16)
+      || L.gates.some(g => Math.abs(g.s - s) < 10) || L.pillars.some(p => Math.abs(p.s - s) < 8) || L.springs.some(p => s > p.s0 - 10 && s < p.s1 + 4)
+      || L.wires.some(w => Math.abs(w.s - s) < 7) || L.levers.some(w => Math.abs(w.s - s) < 7) || L.bugs.some(b => Math.abs(b.s - s) < 12) || L.checks.some(c => s > c - 4 && PR.eta(c, s) < 2.6)
+      // nor on a sweep row or just before one: the pair must be free to spread across the whole row (no row is impossible)
+      || L.rows.some(r => r.s - s > -5 && r.s - s < 12)
+      // nor on the drop onto the board, where the lip of the drop would hide the lit strip
+      || (s > A.brink2 - 4 && s < A.city);
+    // no strike lands on a trail of coins either: a strip is only used where nothing to collect lies under it
+    const covers = (s, x0, x1) => L.pickups.some(p => Math.abs(p.s - s) < 3.2 && p.x > x0 - 1.3 && p.x < x1 + 1.3);
     let k = 0;
-    for (let s = A.sweeper + 18; s < A.spring3 - 14; s += 26) {
-      // (not inside a split, a squeeze, a springboard pad, nor on top of a gate or a pillar row)
-      const busy = L.splits.some(sp => s > sp.s0 - 6 && s < sp.s1 + 4) || L.squeeze.some(q => s > q.s0 - 6 && s < q.s1 + 4)
-        || L.gates.some(g => Math.abs(g.s - s) < 10) || L.pillars.some(p => Math.abs(p.s - s) < 8) || L.springs.some(p => s > p.s0 - 10 && s < p.s1 + 4)
-        || L.wires.some(w => Math.abs(w.s - s) < 7) || L.levers.some(w => Math.abs(w.s - s) < 7) || L.bugs.some(b => Math.abs(b.s - s) < 6) || L.checks.some(c => s > c - 4 && PR.eta(c, s) < 2.6);
-      if (busy) continue;
-      const [x0, x1] = pat[k++ % pat.length];
-      L.brush.push({ s, x0, x1 });
+    for (let s0 = A.sweeper + 18; s0 < A.spring3 - 14; s0 += 26) {
+      // (a busy place: look a little further on or back for a free one, so the chase keeps its beat)
+      const s = [0, 4, -4].map(d => s0 + d).find(q => q < A.spring3 - 14 && !busyAt(q) && !L.brush.some(b => q - b.s < 16) && pat.some(([a, b]) => !covers(q, a, b)));
+      if (s == null) continue;
+      let pp = null; for (let j = 0; j < pat.length && !pp; j++) { const c = pat[(k + j) % pat.length]; if (!covers(s, c[0], c[1])) pp = c; }
+      k++;
+      L.brush.push({ s, x0: pp[0], x1: pp[1] });
     }
   }
   // the springboards' big gaps are holes like any other

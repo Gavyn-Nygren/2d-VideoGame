@@ -161,7 +161,14 @@ const ARCADECOIN = (function () {
   }
   function pop(st, c, by) {
     c.state = 'ride'; c.x = c.bx; c.vx = 0; c.safe = S.SAFE; c.air = 0.35; c.airT = 0.35; c.airH = 0.4; c.t = 0;
-    const sp = CO.splitAt(st.s); if (sp) c.side = c.x < 0 ? -1 : 1;
+    const sp = CO.splitAt(st.s);
+    if (sp) {
+      c.side = c.x < 0 ? -1 : 1;
+      // popped back in beside the partner in a split: nobody is left for the other side's buttons, so the rest of
+      // this split's gates open (a rescue never leads straight into a closed gate)
+      const o = st.c[1 - c.id], i = L.splits.indexOf(sp);
+      if (o.state === 'ride' && o.side === c.side) sp.pairs.forEach((pr, j) => { if (pr.gate.s > st.s && !st.btn[i][j]) { st.btn[i][j] = true; fx(st, 'button', { i, j }); } });
+    }
     if (by) { st.rescues++; fx(st, 'pop', { id: c.id, by }); } else fx(st, 'selfpop', { id: c.id });
     if (st.c[1 - c.id].state === 'ride') { st.arc.state = 'on'; st.arc.far = 0; }
     Sfx.play('arcadecoinPop');
@@ -318,12 +325,14 @@ const ARCADECOIN = (function () {
     // gates: open when the spark touches both posts in the zone before the gate (gold: they open for you)
     L.gates.forEach((g, i) => {
       if (st.gateOpen[i] || s < g.s - S.GATE_ZONE || s > g.s) return;
-      if (gold || (CO.arcOn(st) && lo <= -g.gx + 0.7 && hi >= g.gx - 0.7)) { st.gateOpen[i] = true; fx(st, 'gate', { i }); Sfx.play('arcadecoinGate'); }
+      // (one hero down: there is no spark to open it with, so it opens for the one still riding)
+      if (gold || st.c.some(c => c.state !== 'ride') || (CO.arcOn(st) && lo <= -g.gx + 0.7 && hi >= g.gx - 0.7)) { st.gateOpen[i] = true; fx(st, 'gate', { i }); Sfx.play('arcadecoinGate'); }
     });
     // split buttons: ridden over on their side
     L.splits.forEach((sp, i) => sp.pairs.forEach((pr, j) => {
       if (st.btn[i][j]) return;
-      if (st.prevS < pr.btn.s && s >= pr.btn.s && st.c.some(c => c.state === 'ride' && c.side === pr.btn.side)) { st.btn[i][j] = true; fx(st, 'button', { i, j }); Sfx.play('arcadecoinButton'); }
+      // (one hero down: the one still riding cannot be on both sides, so the button presses itself)
+      if (st.prevS < pr.btn.s && s >= pr.btn.s && (st.c.some(c => c.state === 'ride' && c.side === pr.btn.side) || st.c.some(c => c.state !== 'ride'))) { st.btn[i][j] = true; fx(st, 'button', { i, j }); Sfx.play('arcadecoinButton'); }
     }));
   }
   function bubbles(st, dt) {
@@ -542,7 +551,7 @@ const ARCADECOIN = (function () {
 
 /* ---------- MODES.arcadecoin ---------- */
 MODES.arcadecoin = {
-  medals: { bronze: 'Press START', goals: [{ key: 'coins', gold: 0.85, silver: 0.55, more: true, pct: true, word: 'the coins' }, { key: 'wipes', gold: 3, silver: 10, word: 'wipe-out' }] },
+  medals: { bronze: 'Press START', goals: [{ key: 'coins', gold: 0.85, silver: 0.55, more: true, pct: true, word: 'the coins' }, { key: 'wipes', gold: 3, silver: 15, word: 'wipe-out' }] },
   medalValues() { const st = G.mst; return { coins: Math.min(1, st.coins / ARCADECOIN.maxCoins), wipes: st.wipes }; },
   scene3dOpts: { bg: '#07060c', fov: 56, near: 0.15, far: 1400 },
   setup(st) { ARCADECOIN.fresh(st); let seen = false; try { seen = !!store.get('arcadecoin:seen'); } catch (e) { /* (no storage) */ } st.seen = seen; for (const p of G.players) p.alive = true; },
