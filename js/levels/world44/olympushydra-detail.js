@@ -697,15 +697,16 @@ const OLYHYDRA_DETAIL = (function () {
   function clearingDress(g) {
     const cx = CL.x, cz = CL.z, R = CL.r * HM.FLOOR_OUT + 0.3;
     const roadA = Math.atan2(1.5 - cx, -73.6 - cz), exitA = Math.atan2(6.4 - cx, -91.5 - cz);
-    // kerb stones half sunk round the rim, gaps where the road and the stones meet it
-    const kg = K3D.geo('ohd-kerb', () => { const b = new T.BoxGeometry(1, 0.42, 0.5, 2, 1, 1); const a = b.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) a.setY(i, a.getY(i) - Math.abs(a.getX(i)) * 0.1); b.computeVertexNormals(); return b; });
-    for (let a = 0; a < 6.28; a += rr(0.13, 0.24)) {
-      if (angGap(a, roadA) < 0.26 || angGap(a, exitA) < 0.3 || rnd() < 0.15) continue;
-      const d = R + rr(0.3, 0.5), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d;
-      if (H.walkable(x, z, 0.35)) continue;
-      const b = mk(kg, marbleM()); b.scale.set(rr(0.7, 1.15), rr(0.8, 1.2), 1); b.position.set(x, WY + rr(-0.05, 0.08), z); b.rotation.set(rr(-0.15, 0.15), a + rr(-0.15, 0.15), rr(-0.15, 0.15)); g.add(b);
-      if (rnd() < 0.35) mossBlob(g, x, WY + 0.25, z, 0.28, 0.3);
-    }
+    // the old shrine's kerb: a ring of bevelled curved stones just outside the mud, set unevenly, a few missing (a
+    // broken piece lying in the gap), open where the road and the spit come in
+    { const rk0 = CL.r * HM.FLOOR_OUT + 0.4, rk1 = rk0 + 0.5; let a = rr(0, 0.3); const end = a + 6.2832;
+      while (a < end - 0.04) {
+        const a1 = Math.min(a + rr(0.9, 1.35) / rk1, end - 0.015), mid = (a + a1) / 2, mx = cx + Math.sin(mid) * (rk0 + 0.25), mz = cz + Math.cos(mid) * (rk0 + 0.25);
+        const open = angGap(mid, roadA) < 0.2 || angGap(mid, exitA) < 0.24 || H.walkable(mx, mz, 0.3);
+        if (!open && rnd() > 0.09) { const top = rr(0.03, 0.13); const m = mk(arcStoneGeo(rk0 + rr(-0.04, 0.04), rk1 + rr(-0.05, 0.06), a + 0.014, a1 - 0.014, top + 0.5), marbleM(), { ink: INK, inkW: 0.45 }); m.position.set(cx, top, cz); g.add(m); if (rnd() < 0.3) mossBlob(g, mx, top + 0.02, mz, 0.22, 0.3); }
+        else if (!open) { const b = mk(K3D.geo('ohd-kerbBit', () => new T.BoxGeometry(0.55, 0.22, 0.38, 2, 1, 1)), marbleM(), { ink: INK, inkW: 0.45 }); b.position.set(mx, WY + 0.04, mz); b.rotation.set(rr(-0.3, 0.3), mid + rr(-0.6, 0.6), rr(-0.25, 0.25)); g.add(b); }
+        a = a1;
+      } }
     // the grass fringe at the waterline (softens the edge), marigolds and loosestrife among it
     for (let i = 0; i < 300; i++) {
       const a = rnd() * 6.28; if (angGap(a, roadA) < 0.18 || angGap(a, exitA) < 0.22) continue;
@@ -911,6 +912,61 @@ const OLYHYDRA_DETAIL = (function () {
     }
   }
 
+  /* ======================= the arenas, finished ======================= */
+  // a curved block of stone (a ring segment between radii r0 and r1, angles a0 to a1, round the origin), bevelled,
+  // top at y 0, h deep
+  function arcStoneGeo(r0, r1, a0, a1, h, bev = 0.035) {
+    const sh = new T.Shape(), n = Math.max(2, Math.ceil((a1 - a0) * r1 / 0.22));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; if (i) sh.lineTo(Math.sin(a) * r1, Math.cos(a) * r1); else sh.moveTo(Math.sin(a) * r1, Math.cos(a) * r1); }
+    for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; sh.lineTo(Math.sin(a) * r0, Math.cos(a) * r0); }
+    const geo = new T.ExtrudeGeometry(sh, { depth: Math.max(0.02, h - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 1 });
+    geo.rotateX(Math.PI / 2); geo.translate(0, -bev, 0);
+    return geo;
+  }
+  // a squared block with rounded, bevelled edges (plinths), top at y 0
+  function blockGeo(w, d, h, rc = 0.08, bev = 0.04) {
+    const sh = new T.Shape(), x = w / 2 - rc - bev, z = d / 2 - rc - bev;
+    sh.moveTo(-x, -z - rc); sh.lineTo(x, -z - rc); sh.quadraticCurveTo(x + rc, -z - rc, x + rc, -z); sh.lineTo(x + rc, z); sh.quadraticCurveTo(x + rc, z + rc, x, z + rc);
+    sh.lineTo(-x, z + rc); sh.quadraticCurveTo(-x - rc, z + rc, -x - rc, z); sh.lineTo(-x - rc, -z); sh.quadraticCurveTo(-x - rc, -z - rc, -x, -z - rc);
+    const geo = new T.ExtrudeGeometry(sh, { depth: Math.max(0.02, h - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 3 });
+    geo.rotateX(Math.PI / 2); geo.translate(0, -bev, 0);
+    return geo;
+  }
+  // a soft lip of wet mud round a stone set in the floor (so it sits in the ground, not on it)
+  const lipM = () => M('stoneLip', () => { const m = K3D.toon('#ffffff', { map: K3D.paint('ohd-lip', 256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { const t = i / 26, inset = 6 + t * 40; c.fillStyle = `rgba(52,38,22,${0.05 + t * 0.03})`; const r = 40 - t * 26; c.beginPath(); c.roundRect(inset, inset, w - inset * 2, h - inset * 2, r); c.fill(); }
+    for (let i = 0; i < 160; i++) { const a = rnd() * 6.28, d = 0.5 + rnd() * 0.42; c.fillStyle = rnd() < 0.5 ? 'rgba(46,34,20,0.5)' : 'rgba(150,130,96,0.4)'; c.beginPath(); c.arc(w / 2 + Math.cos(a) * d * w / 2, h / 2 + Math.sin(a) * d * h / 2, 1 + rnd() * 3, 0, Math.PI * 2); c.fill(); }
+  }), transparent: true, depthWrite: false }); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3; return m; });
+  function seatStone(g, x, z, w, d, rot) {
+    const lip = new T.Mesh(K3D.geo('ohd-lipQ', () => new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), lipM()); lip.scale.set(w + 0.7, 1, d + 0.7); lip.position.set(x, 0.006, z); lip.rotation.y = rot; lip.renderOrder = 2; lip.receiveShadow = true; g.add(lip);
+    // chips knocked off a corner or two, moss along an edge
+    for (let i = 0; i < 2; i++) { const cxs = rnd() < 0.5 ? -1 : 1, czs = rnd() < 0.5 ? -1 : 1, lx = cxs * (w / 2 + rr(0.08, 0.3)), lz = czs * (d / 2 + rr(0.02, 0.25)), c = Math.cos(rot), sn = Math.sin(rot);
+      const ch = mk(K3D.geo('ohd-chip', () => new T.DodecahedronGeometry(0.1, 0).scale(1.3, 0.6, 1)), marbleM(), { ink: INK, inkW: 0.35 }); ch.position.set(x + lx * c + lz * sn, 0.02, z - lx * sn + lz * c); ch.rotation.set(rnd(), rnd() * 6, rnd()); ch.scale.setScalar(rr(0.6, 1.3)); g.add(ch); }
+  }
+  function arenaPolish(g) {
+    // the stones set in both floors, and the temple porch, sit in a lip of mud
+    for (const s2 of H.solidsAll.filter(q => q.kind === 'stone' && (Math.hypot(q.x - CL.x, q.z - CL.z) < CL.r + 1 || Math.hypot(q.x - TP.x, q.z - TP.z) < TP.r + 3))) seatStone(g, s2.x, s2.z, s2.w, s2.d, s2.rot || 0);
+    // the temple's stylobate: a paved ring round the floor in two staggered courses, a few slabs gone (mud in the hole)
+    // or sunk, its outer face standing out of the water
+    const rO = TP.r * HM.FLOOR_OUT + 0.02, rM = rO - 0.64, rI = rO - 1.3;
+    for (const [r0, r1, off] of [[rM, rO, 0], [rI, rM, 0.55]]) {
+      let a = off * 1.25 / r1; const end = a + 6.2832;
+      while (a < end - 0.02) {
+        const a1 = Math.min(a + rr(1.0, 1.45) / r1, end - 0.012), k = rnd();
+        if (r1 === rO || k > 0.13) {
+          const top = k < 0.25 ? rr(-0.015, 0.012) : rr(0.022, 0.04), m = mk(arcStoneGeo(r0 + 0.012, r1 - 0.012, a + 0.01, a1 - 0.01, r1 === rO ? 0.62 : 0.3, 0.025), marbleM(), { ink: INK, inkW: 0.35 });
+          m.position.set(TP.x, top, TP.z); g.add(m);
+          if (rnd() < 0.3) { const mid = (a + a1) / 2, cr = []; let t = rr(0.2, 0.4); while (t < 0.9) { const aa = a + (a1 - a) * t, rr2 = r0 + (r1 - r0) * rr(0.1, 0.9); cr.push(V(TP.x + Math.sin(aa) * rr2, top + 0.004, TP.z + Math.cos(aa) * rr2)); t += rr(0.15, 0.3); } if (cr.length > 1) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cr), cr.length * 3, 0.01, 3, false), M('crack', () => K3D.flat('#3a3028')))); }
+        }
+        a = a1;
+      }
+    }
+    // a plinth under each column of the ring (the fallen ones' too), standing out of the water
+    for (const c of HM.columns) { if (c.gone) continue; const pl = mk(blockGeo(1.22, 1.22, 0.8), marbleM(), { ink: INK, inkW: 0.45 }); pl.position.set(c.x, 0.07, c.z); pl.rotation.y = c.a; g.add(pl);
+      const st2 = mk(blockGeo(1.0, 1.0, 0.16, 0.06, 0.03), marbleM(), { ink: INK, inkW: 0.4 }); st2.position.set(c.x, 0.17, c.z); st2.rotation.y = c.a; g.add(st2); }
+  }
+
   /* ======================= the foreground: the marsh floor, weathered stone, the village deck ======================= */
   // the water reads a painted map of the marsh floor: r where the reeds stand (peaty shallows, mud showing where they
   // are thick), g where duckweed has drifted (along the boardwalk, round the posts and the stilts), b mud banks (round
@@ -1071,6 +1127,7 @@ const OLYHYDRA_DETAIL = (function () {
     D.props = PROPS;
     D.opened = openReeds(sc);
     deckDress(g);
+    arenaPolish(g);
     D.floaters = floaters(K);
     bedMask(D);
     D.weathered = weatherStone(K);

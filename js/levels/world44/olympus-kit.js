@@ -88,7 +88,6 @@ const OLYMPUS = (function () {
     }
   }, { repeat: true });
   // both stone textures carry a mark, so a level can find its marble and weather it (moss, a water line)
-  { const mt = O.marbleTex, st = O.shaftTex; O.marbleTex = (...a) => { const t = mt(...a); t.userData.stone = 1; return t; }; O.shaftTex = (...a) => { const t = st(...a); t.userData.stone = 1; return t; }; }
   // Greek key (meander) and wave (running dog) trims, a strip that repeats along u
   O.keyBand = (a = '#2a2220', b = '#c76a3c') => K3D.paint('oly-key|' + a + b, 256, 32, (c, w, h) => {
     c.fillStyle = b; c.fillRect(0, 0, w, h);
@@ -400,6 +399,8 @@ const OLYMPUS = (function () {
       c.fillStyle = `rgba(0,0,0,${rnd() * 0.08})`; c.fillRect(x, y, t, t);
     }
   });
+  // the stone textures carry a mark, so a level can find its old stone and weather it (moss, a water line)
+  { const mt = O.marbleTex, st = O.shaftTex, mo = O.mosaicTex; O.marbleTex = (...a) => { const t = mt(...a); t.userData.stone = 1; return t; }; O.shaftTex = (...a) => { const t = st(...a); t.userData.stone = 1; return t; }; O.mosaicTex = (...a) => { const t = mo(...a); t.userData.stone = 1; return t; }; }
   O.slab = function (o = {}) {
     const w = o.w || 2, d = o.d || 2, h = o.h || 0.3;
     const map = o.mosaic ? O.mosaicTex() : O.marbleTex(o.tint || O.C.marble);

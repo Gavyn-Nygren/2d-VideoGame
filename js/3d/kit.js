@@ -23,13 +23,17 @@
    Bloom (World 42 on, off unless a scene asks): K.bloom = { strength, threshold, radius } makes anything brighter than
    `threshold` (a colour over 1, e.g. K3D.flat(K3D.hot('#ffd890', 3)) for a bulb) glow softly, in the same photo pass.
    K.bloom = null (the default) draws exactly as before.
-   Toggles (the look-proof page uses them): K3D.opt = { ink, shadows, seeThrough, dof, bloom }.
+   Contact shadows (World 44 on, off unless a scene asks): K.ao = { strength, radius } darkens creases and the ground
+   right round things standing on it (screen-space, from the depth picture), radius in world units.
+   Grading (World 44 on, off unless a scene asks): K.grade = { sat, contrast, lift, gain, shadow, high } (sat and
+   contrast numbers, the rest [r, g, b]) settles the whole picture into one palette, after everything else.
+   Toggles (the look-proof page uses them): K3D.opt = { ink, shadows, seeThrough, dof, bloom, ao, grade }.
 */
 'use strict';
 
 (function () {
   const T = K3D.T;
-  const opt = K3D.opt = { ink: true, shadows: true, seeThrough: true, dof: true, bloom: true };
+  const opt = K3D.opt = { ink: true, shadows: true, seeThrough: true, dof: true, bloom: true, ao: true, grade: true };
   let R = null, cur = null; // the renderer, the current scene
   const owned = new Set(); // geometries, materials, textures the current scene owns
   const own = x => { if (x) owned.add(x); return x; };
@@ -242,10 +246,32 @@
       if (this.mat) return;
       this.mat = new T.ShaderMaterial({
         uniforms: { tColor: { value: null }, tDepth: { value: null }, texel: { value: new T.Vector2() }, near: { value: 0.3 }, far: { value: 400 },
-          focus: { value: 20 }, range: { value: 5 }, maxR: { value: 6 }, vig: { value: 0.12 }, tBloom: { value: null }, bloomK: { value: 0 } },
+          focus: { value: 20 }, range: { value: 5 }, maxR: { value: 6 }, vig: { value: 0.12 }, tBloom: { value: null }, bloomK: { value: 0 },
+          aoK: { value: 0 }, aoR: { value: 1 }, proj: { value: new T.Vector2(1, 1) }, gradeK: { value: 0 }, gSat: { value: 1 }, gCon: { value: 0 },
+          gLift: { value: new T.Vector3() }, gGain: { value: new T.Vector3(1, 1, 1) }, gShadow: { value: new T.Vector3() }, gHigh: { value: new T.Vector3() } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: `varying vec2 vUv; uniform sampler2D tColor, tDepth, tBloom; uniform vec2 texel; uniform float near, far, focus, range, maxR, vig, bloomK;
+          uniform float aoK, aoR, gradeK, gSat, gCon; uniform vec2 proj; uniform vec3 gLift, gGain, gShadow, gHigh;
           float lin(float z) { float n = z * 2.0 - 1.0; return 2.0 * near * far / (far + near - n * (far - near)); }
+          vec3 vpos(vec2 uv) { float d = lin(texture2D(tDepth, uv).x); return vec3((uv * 2.0 - 1.0) * proj * d, -d); }
+          float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+          // contact shadows: how much of the half-space above this point (its normal from the depth picture) is filled
+          float occlusion(float d0) {
+            vec3 P = vec3((vUv * 2.0 - 1.0) * proj * d0, -d0);
+            vec3 pr = vpos(vUv + vec2(texel.x, 0.0)), pl = vpos(vUv - vec2(texel.x, 0.0)), pu = vpos(vUv + vec2(0.0, texel.y)), pd = vpos(vUv - vec2(0.0, texel.y));
+            vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl, dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
+            vec3 N = normalize(cross(dx, dy));
+            float rpx = min(aoR / (d0 * 2.0 * proj.y * texel.y), 120.0);
+            if (rpx < 1.5) return 0.0;
+            float occ = 0.0, a0 = ign(gl_FragCoord.xy) * 6.2832, j = ign(gl_FragCoord.yx + 17.0);
+            for (int i = 0; i < 16; i++) {
+              float fi = (float(i) + j) / 16.0, a = a0 + float(i) * 2.39996, r = mix(1.0, rpx, fi * fi);
+              vec3 S = vpos(vUv + vec2(cos(a), sin(a)) * r * texel) - P;
+              float l2 = dot(S, S), fall = max(0.0, 1.0 - l2 / (aoR * aoR));
+              occ += max(0.0, dot(N, S) * inversesqrt(l2 + 1e-5) - 0.12) * fall;
+            }
+            return clamp(occ / 16.0 * 2.4, 0.0, 1.0);
+          }
           float coc(float d) {
             float fa = clamp((d - focus - range) / (focus * 1.2), 0.0, 1.0);
             float ne = clamp((focus - range * 0.7 - d) / (focus * 0.5), 0.0, 1.0);
@@ -266,8 +292,20 @@
               }
               col = acc / wsum;
             }
+            if (aoK > 0.0 && d0 < far * 0.5) col *= 1.0 - occlusion(d0) * aoK;
             if (bloomK > 0.0) col += texture2D(tBloom, vUv).rgb * bloomK;
             vec2 q = vUv - 0.5; col *= 1.0 - vig * smoothstep(0.25, 0.75, length(q * vec2(1.0, 0.8)) * 1.25);
+            if (gradeK > 0.0) {
+              // in a display-like curve: saturation, an S-curve for contrast, lift and gain, cool shadows and warm lights
+              vec3 g = pow(max(col, 0.0), vec3(1.0 / 2.2));
+              float L = dot(g, vec3(0.2126, 0.7152, 0.0722));
+              g = mix(vec3(L), g, gSat);
+              g = mix(g, g * g * (3.0 - 2.0 * clamp(g, 0.0, 1.0)), gCon);
+              g = g * gGain + gLift * (1.0 - g);
+              float Lc = clamp(L, 0.0, 1.0);
+              g += gShadow * (1.0 - Lc) * (1.0 - Lc) + gHigh * Lc * Lc;
+              col = mix(col, pow(max(g, 0.0), vec3(2.2)), gradeK);
+            }
             gl_FragColor = vec4(col, 1.0);
             #include <colorspace_fragment>
           }`,
@@ -374,6 +412,11 @@
       const bl = cur.bloom && opt.bloom ? cur.bloom : null;
       u.bloomK.value = bl ? (bl.strength != null ? bl.strength : 0.8) : 0;
       u.tBloom.value = bl ? bloom.run(post.rt.texture, bl) : (bloom.init(), bloom.black);
+      const ao = cur.ao && opt.ao ? cur.ao : null, th = Math.tan(camera.fov * Math.PI / 360);
+      u.aoK.value = ao ? (ao.strength != null ? ao.strength : 0.6) : 0; u.aoR.value = ao ? (ao.radius || 0.8) : 1; u.proj.value.set(th * camera.aspect, th);
+      const gr = cur.grade && opt.grade ? cur.grade : null;
+      u.gradeK.value = gr ? 1 : 0;
+      if (gr) { u.gSat.value = gr.sat != null ? gr.sat : 1; u.gCon.value = gr.contrast || 0; u.gLift.value.fromArray(gr.lift || [0, 0, 0]); u.gGain.value.fromArray(gr.gain || [1, 1, 1]); u.gShadow.value.fromArray(gr.shadow || [0, 0, 0]); u.gHigh.value.fromArray(gr.high || [0, 0, 0]); }
       R.setRenderTarget(null); R.render(post.qScene, post.qCam);
     } else { R.setRenderTarget(null); R.render(scene, camera); }
   };

@@ -47,13 +47,24 @@ const OLYHYDRA_SCENE = (function () {
     }
     for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(90,120,50,0.35)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 6 + rnd() * 14, 0, Math.PI * 2); c.fill(); }
   }, { repeat: true });
+  // reed ends hanging from an eave: dense straws, ragged at the bottom (cut out with alphaTest)
+  const fringeTex = () => K3D.paint('ohs-fringe', 512, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) {
+      const x = rnd() * w, len = h * (0.55 + rnd() * 0.42), lw = 1.5 + rnd() * 2.5, k = rnd();
+      c.strokeStyle = k < 0.35 ? `rgb(${150 + rnd() * 30},${118 + rnd() * 20},${66 + rnd() * 20})` : k < 0.75 ? `rgb(${178 + rnd() * 30},${146 + rnd() * 24},${86 + rnd() * 20})` : `rgb(${120 + rnd() * 20},${96 + rnd() * 16},${56 + rnd() * 14})`;
+      c.lineWidth = lw; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + (rnd() - 0.5) * 8, len); c.stroke();
+    }
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(40,28,12,0.55)'); g.addColorStop(0.3, 'rgba(40,28,12,0)'); c.fillStyle = g; c.globalCompositeOperation = 'source-atop'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+  }, { repeat: true });
   const weaveTex = () => K3D.paint('ohs-weave', 256, 256, (c, w, h) => {
     c.fillStyle = '#9a7c4a'; c.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { const a = ((x + y) / 16) % 2; c.fillStyle = a ? '#c4a468' : '#ad8d55'; c.fillRect(x + 1, y + 1, a ? 14 : 6, a ? 6 : 14); c.fillStyle = 'rgba(60,40,20,0.3)'; c.fillRect(x, y + (a ? 7 : 0), 16, 1); }
     // water stain line at the bottom, a patch
     const g = c.createLinearGradient(0, h * 0.78, 0, h); g.addColorStop(0, 'rgba(60,70,40,0)'); g.addColorStop(1, 'rgba(60,70,40,0.55)'); c.fillStyle = g; c.fillRect(0, h * 0.78, w, h * 0.22);
   }, { repeat: true });
-  const mudTex = () => K3D.paint('ohs-mud', 512, 512, (c, w, h) => {
+  const mudTex = () => K3D.paint('ohs-mud', 1024, 1024, (c, w0, h0) => {
+    c.scale(w0 / 512, h0 / 512); const w = 512, h = 512;
     c.fillStyle = '#6e5738'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 160; i++) { const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 40; c.fillStyle = rnd() < 0.5 ? `rgba(70,52,32,${0.2 + rnd() * 0.3})` : `rgba(150,124,84,${0.12 + rnd() * 0.2})`; c.beginPath(); c.ellipse(x, y, r, r * rr(0.4, 1), rnd() * 3, 0, Math.PI * 2); c.fill(); }
     // wet puddles (sky in them), reed bits, pebbles, cracked dry patches
@@ -218,7 +229,10 @@ const OLYHYDRA_SCENE = (function () {
         varying vec3 vWW; uniform float uT, uRain; uniform vec3 uDeep, uShallow, uSky, uWeed, uSunDir, uSunCol, uPeat, uMud, uDuck, uScum; uniform vec4 uRings[12], uBedBox; uniform sampler2D uBed;
         float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
-        float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += nz(p) * a; p = p * 2.03 + 1.7; a *= 0.5; } return s; }`)
+        float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += nz(p) * a; p = p * 2.03 + 1.7; a *= 0.5; } return s; }
+        // little round leaves, one per cell at a random spot (fading to their average where they get too small to see)
+        float leaves(vec2 p, float k) { vec2 q = p * k, c = floor(q), f = fract(q); vec2 o = vec2(hh(c), hh(c + 7.1)) * 0.56 + 0.22; float r = 0.2 + 0.14 * hh(c + 3.3);
+          float d = smoothstep(r + 0.06, r - 0.04, length(f - o)); return mix(d, 0.32, clamp(fwidth(q.x) * 1.6, 0.0, 1.0)); }`)
         .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
           vec2 wp2 = vWW.xz;
           vec3 Vd = normalize(cameraPosition - vWW);
@@ -239,7 +253,7 @@ const OLYHYDRA_SCENE = (function () {
           float shade = smoothstep(0.38, 0.62, bed) * (0.6 + 0.4 * fbm(wp2 * 0.7));
           wc = mix(wc, uSky, clamp(0.1 + fres * 0.6, 0.0, 0.5) * (1.0 - shade * 0.55));
           wc *= 1.0 - shade * 0.28;
-          wc = mix(wc, uWeed * (0.72 + 0.42 * hh(floor(wp2 * 12.0))) * (0.82 + 0.3 * fbm(wp2 * 1.3)), weed * 0.9);
+          wc = mix(wc, uWeed * (0.74 + 0.4 * leaves(wp2, 9.0)) * (0.82 + 0.3 * fbm(wp2 * 1.3)), weed * 0.9);
           // the reed beds stand in peaty shallows: brown-olive water, mud showing through where they're thickest,
           // a pale scum line at their edge; duckweed rafts along the boardwalk and round the posts; mud banks
           vec2 buv = (wp2 - uBedBox.xy) / uBedBox.zw;
@@ -250,8 +264,8 @@ const OLYHYDRA_SCENE = (function () {
           wc = mix(wc, uMud * (0.78 + 0.42 * bn2), mudUp * 0.92);
           float scum = exp(-pow((bed2 - 0.17) * 13.0, 2.0)) * (0.5 + 0.5 * bn2);
           wc = mix(wc, uScum, scum * 0.32);
-          float dk = hh(floor(wp2 * 11.0)), duck = smoothstep(0.28, 0.62, bm.g + (bn2 - 0.5) * 0.5) * (0.45 + 0.55 * step(0.35, dk));
-          wc = mix(wc, uDuck * (0.8 + 0.35 * dk), duck * 0.95);
+          float dk = leaves(wp2 + 3.0, 13.0), duck = smoothstep(0.28, 0.62, bm.g + (bn2 - 0.5) * 0.5);
+          wc = mix(wc, uDuck * (0.66 + 0.5 * dk), duck * (0.72 + 0.26 * dk));
           float dull = max(max(mudUp, duck), peat * 0.6);
           wc += ring * 0.12;
           vec4 diffuseColor = vec4(wc, opacity);`)
@@ -359,7 +373,12 @@ const OLYHYDRA_SCENE = (function () {
       r.computeVertexNormals(); return r;
     }), M('thatch', () => K3D.toon('#ffffff', { map: thatchTex() })), { ink: '#4a3a1e', inkW: 0.8 });
     roof.position.y = fy + wallH + 0.62; h.add(roof);
+    eaves(h, (W + 1.0) * 0.72 * Math.SQRT1_2, (D + 1.0) * 0.72 * Math.SQRT1_2, fy + wallH + 0.62 - 0.675);
     const tie = mk(K3D.geo('ohs-tie', () => new T.CylinderGeometry(0.08, 0.12, 0.3, 6)), toon('#8a7040')); tie.position.y = fy + wallH + 1.3; h.add(tie);
+    // the crown: a bound bundle with its ends splayed, two bands of withy round it
+    { const cy = fy + wallH + 1.42;
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, e = mk(K3D.geo('ohs-crownEnd', () => new T.ConeGeometry(0.06, 0.42, 4).translate(0, 0.21, 0)), M('eaveBind', () => K3D.toon('#b09058', { map: thatchTex() })), { ink: '#4a3a1e', inkW: 0.4 }); e.position.set(Math.sin(a) * 0.05, cy, Math.cos(a) * 0.05); e.rotation.set(Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55); h.add(e); }
+      for (const y of [fy + wallH + 1.2, fy + wallH + 1.36]) { const band = mk(K3D.geo('ohs-withy', () => new T.TorusGeometry(0.115, 0.022, 4, 12).rotateX(Math.PI / 2)), toon('#5a4428'), { ink: false }); band.position.y = y; h.add(band); } }
     // a ladder down to the water or the deck
     if (o.ladder !== false) {
       const lad = new T.Group(); lad.position.set(o.ladderX || W * 0.2, 0, D / 2 + 0.55); lad.rotation.x = -0.35; h.add(lad);
@@ -368,6 +387,19 @@ const OLYHYDRA_SCENE = (function () {
     }
     h.userData.fy = fy; h.userData.W = W; h.userData.D = D;
     return h;
+  }
+  // a shaggy eave under a square reed roof (half sizes hx, hz, at height ey): a hanging fringe of reed ends all round,
+  // a thick bound edge above it, the dark underside
+  function eaves(h, hx, hz, ey) {
+    {
+      const fm = M('thatchFringe', () => K3D.toon('#ffffff', { map: fringeTex(), alphaTest: 0.45, side: T.DoubleSide }));
+      const under = new T.Mesh(K3D.geo('ohs-roofUnder|' + hx.toFixed(2) + '|' + hz.toFixed(2), () => new T.PlaneGeometry(hx * 2, hz * 2).rotateX(Math.PI / 2)), toon('#4a3a22')); under.position.y = ey + 0.02; h.add(under);
+      for (const [len, px, pz, ry] of [[hx * 2, 0, hz, 0], [hx * 2, 0, -hz, Math.PI], [hz * 2, hx, 0, Math.PI / 2], [hz * 2, -hx, 0, -Math.PI / 2]]) {
+        const f = new T.Mesh(K3D.geo('ohs-fringe|' + len.toFixed(2), () => { const pg = new T.PlaneGeometry(len + 0.24, 0.42, 8, 1).translate(0, -0.17, 0); const uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (len + 0.24) / 1.6); return pg; }), fm);
+        f.position.set(px, ey, pz); f.rotation.set(0, ry, 0); f.rotateX(-0.42); f.castShadow = true; h.add(f);
+        const edge = mk(K3D.geo('ohs-eave|' + len.toFixed(2), () => new T.CylinderGeometry(0.07, 0.07, len + 0.2, 6).rotateZ(Math.PI / 2)), M('eaveBind', () => K3D.toon('#b09058', { map: thatchTex() })), { ink: '#4a3a1e', inkW: 0.5 });
+        edge.position.set(px * 0.985, ey + 0.03, pz * 0.985); edge.rotation.y = ry; h.add(edge);
+      } }
   }
   function boat(g, x, z, rot, o = {}) {
     const b = new T.Group(); b.position.set(x, WY + 0.02, z); b.rotation.y = rot; g.add(b);
@@ -489,8 +521,8 @@ const OLYHYDRA_SCENE = (function () {
       const br = mk(new T.CylinderGeometry(0.012, 0.012, 0.3, 4), toon('#7a6248')); br.position.set(3.0, HM.PLANK + 0.2, -1.5); br.rotation.z = 0.5; g.add(br);
     }
     // the road down from Olympus: a dyke of packed earth with cobbles arriving from the right, the broken milestone
-    const dyke = mk(K3D.geo('ohs-dyke', () => { const s = new T.BoxGeometry(30, 0.6, 3.0, 20, 1, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) a.setY(i, a.getY(i) + Math.sin(a.getX(i) * 0.7) * 0.04); s.computeVertexNormals(); return s; }), M('dykeM', () => K3D.toon('#ffffff', { map: mudTex() })));
-    dyke.material.map.repeat.set(4, 1); dyke.position.set(22, -0.15, 6.8); dyke.rotation.y = -0.12; g.add(dyke);
+    const dyke = mk(K3D.geo('ohs-dyke', () => { const s = new T.BoxGeometry(30, 0.6, 3.0, 20, 1, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) a.setY(i, a.getY(i) + Math.sin(a.getX(i) * 0.7) * 0.04); s.computeVertexNormals(); const uv = s.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 4); return s; }), M('dykeM', () => K3D.toon('#ffffff', { map: mudTex() })));
+    dyke.position.set(22, -0.15, 6.8); dyke.rotation.y = -0.12; g.add(dyke);
     for (let i = 0; i < 40; i++) { const c = mk(K3D.geo('ohs-cobble', () => { const s = new T.SphereGeometry(0.16, 6, 4); s.scale(1, 0.4, 1); return s; }), toon(i % 3 ? '#b8ad96' : '#9a907a'), { ink: false }); c.position.set(8 + i * 0.7 + rr(-0.2, 0.2), 0.16, 6.6 + rr(-0.8, 0.8) - i * 0.08); g.add(c); }
     SC.milestone = V(7.4, 0, 5.0);
     { const ms = new T.Group(); ms.position.copy(SC.milestone); ms.rotation.y = -0.3; g.add(ms);
@@ -507,6 +539,7 @@ const OLYHYDRA_SCENE = (function () {
     const c = new T.Group(); c.position.set(x, HM.PLANK, z); c.rotation.y = r; g.add(c);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = mk(K3D.geo('ohs-canP', () => new T.CylinderGeometry(0.05, 0.06, 2.0, 5)), toon('#5a4430')); p.position.set(sx * 0.7, 1.0, sz * 0.7); c.add(p); }
     const roof = mk(K3D.geo('ohs-canR', () => new T.ConeGeometry(1.3, 0.7, 4).rotateY(Math.PI / 4)), M('thatch', () => K3D.toon('#ffffff', { map: thatchTex() })), { ink: '#4a3a1e', inkW: 0.8 }); roof.position.y = 2.3; c.add(roof);
+    eaves(c, 1.3 * Math.SQRT1_2, 1.3 * Math.SQRT1_2, 2.3 - 0.35);
     return c;
   }
 
@@ -594,7 +627,7 @@ const OLYHYDRA_SCENE = (function () {
     // (o.round: an arena floor, only ever a little bigger than the round walkable ground under it, never smaller)
     for (let i = 1; i < a.count; i++) { const px = a.getX(i), py = a.getY(i), ang = Math.atan2(py, px), k = o.round ? 1 + 0.025 * (1 + Math.sin(ang * 5 + x)) + 0.012 * (1 + Math.sin(ang * 11 + z)) : 1 + 0.1 * Math.sin(ang * 5 + x) + 0.06 * Math.sin(ang * 11 + z); a.setXY(i, px * k * (o.sx || 1), py * k * (o.sz || 1)); }
     geo.rotateX(-Math.PI / 2);
-    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, a.getX(i) * 0.12, a.getZ(i) * 0.12);
+    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, a.getX(i) * 0.075, a.getZ(i) * 0.075);
     const m = new T.Mesh(geo, M('mudM', () => K3D.toon('#ffffff', { map: mudTex() })));
     m.position.set(x, o.y || 0.0, z); m.rotation.y = rot; m.receiveShadow = true;
     // a wet sloping edge into the water
@@ -612,7 +645,8 @@ const OLYHYDRA_SCENE = (function () {
     const stones = solidsAll.filter(q => (q.kind === 'stone' || q.kind === 'column') && Math.hypot(q.x - cx, q.z - cz) < r + 1);
     const onStone = (x, z, m = 0.2) => stones.some(q => Math.abs(x - q.x) < q.w / 2 + m + 0.3 && Math.abs(z - q.z) < q.d / 2 + m + 0.3);
     const inBody = (x, z) => A.br && Math.hypot(x - A.bx, z - A.bz) < A.br + 0.4;
-    const tex = K3D.paint('ohs-floor|' + key, 1024, 1024, (c, w) => {
+    const tex = K3D.paint('ohs-floor|' + key, 2048, 2048, (c, w0) => {
+      c.scale(w0 / 1024, w0 / 1024); const w = 1024;
       const R = w / 2, k = R / r;
       c.clearRect(0, 0, w, w); c.save(); c.translate(R, R);
       c.beginPath(); c.arc(0, 0, R - 2, 0, Math.PI * 2); c.clip();
@@ -861,7 +895,7 @@ const OLYHYDRA_SCENE = (function () {
   }
   function mist(K) {
     SC.mists = [];
-    const mm = M('mistM', () => K3D.flat('#f4f2e8', { map: O.mistTex(), transparent: true, depthWrite: false, opacity: 0.8 }));
+    const mm = M('mistM', () => K3D.flat('#f4f2e8', { map: O.mistTex(), transparent: true, depthWrite: false, opacity: 0.5 }));
     for (let i = 0; i < 46; i++) {
       const x = rr(-60, 60), z = rr(-10, -190), s = rr(10, 24);
       if (HM.roadNear(x, z).d < 14 || Math.hypot(x - CL.x, z - CL.z) < CL.r + 10 || Math.hypot(x - TP.x, z - TP.z) < TP.r + 10 || z > -20) continue;
@@ -1015,6 +1049,10 @@ const OLYHYDRA_SCENE = (function () {
     K.scene.background = new T.Color('#e8e4cc');
     K.bloom = { strength: 0.32, threshold: 1.25, radius: 0.8 };
     K.maxBlur = 1.2; K.focusRange = 30;
+    // contact shadows where things stand in the mud and the water, and one grade over the whole picture (a touch more
+    // contrast and colour, cool in the shade, warm in the light)
+    K.ao = { strength: 1.0, radius: 1.15 };
+    K.grade = { sat: 1.06, contrast: 0.2, lift: [0.012, 0.014, 0.02], gain: [1.0, 0.99, 0.965], shadow: [-0.012, 0.0, 0.018], high: [0.02, 0.012, -0.012] };
     SC.sky = O.sky(K, { top: '#6aa8de', horizon: '#f6ead0', glow: '#ffe2a8', low: '#e2e0cc', sun: [-0.62, 0.3, -0.72], banks: 30, gap: [Math.atan2(-110, -1750), 0.42] });
     SC.olympus = O.mountain(K, { x: -110, z: -1750, h: 340, r: 900, shape: 0.9, beltY: [0.14, 0.26], belt: 10, templeK: 0.015, haze: '#d6dce6', hazeK: 0.38 });
     water(K);
