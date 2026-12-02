@@ -754,7 +754,7 @@ const OLYHYDRA_SCENE = (function () {
     const lean = O.slab({ w: 2.8, d: 1.6, h: 0.25 }); lean.position.set(bz.x - 0.3, 2.35, bz.z - 0.1); lean.rotation.set(0.05, 0.3, -0.38); g.add(lean);
     // old broken columns and a toppled capital round the edge, a reed-folk shelter of reeds
     for (const [x, z, h, b] of [[7.5, -79.5, 3.2, 0.55], [-8.8, -88.5, 2.4, 0.7], [6.4, -91.2, 2.0, 0.4], [-2.5, -74.4, 1.8, 0.35]]) { const c = O.column({ h, r: 0.42, broken: b, moss: 1.2, paint: true }); c.position.set(x, -0.05, z); c.rotation.y = rr(0, 6); g.add(c); }
-    const cap = O.column({ h: 0.3, r: 0.42 }); cap.position.set(3.4, 0.4, -77.4); cap.rotation.set(1.3, 0.4, 0); g.add(cap);
+    const cap = O.column({ h: 0.3, r: 0.42 }); cap.position.set(3.4, 0.28, -77.4); cap.rotation.set(1.45, 2.0, 0.15); g.add(cap);
     arenaDress(g, { key: 'clear', x: CL.x, z: CL.z, r: CL.r, bx: HM.arenas.clear.body.x, bz: HM.arenas.clear.body.z });
   }
   function risingStones(K, live) {

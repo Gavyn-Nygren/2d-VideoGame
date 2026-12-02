@@ -436,10 +436,12 @@ const OLYHYDRA_DETAIL = (function () {
     return hg;
   }
   function stele(g, x, z, k, rot) {
-    const s = new T.Group(); s.position.set(x, WY - 0.5, z); s.rotation.set(rr(-0.3, 0.15), rot, rr(-0.18, 0.18), 'YXZ'); g.add(s);
-    const mm = marbleM(), face = M('stele|' + k, () => K3D.toon('#ffffff', { map: steleTex(k) }));
-    s.add(mk(K3D.geo('ohd-stele', () => new T.BoxGeometry(0.9, 2.0, 0.22).translate(0, 1.0, 0)), [mm, mm, mm, mm, face, mm]));
-    s.add(mk(K3D.geo('ohd-steleTop', () => new T.CylinderGeometry(0.55, 0.55, 0.24, 3).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 2.15, 0)), mm));
+    const s = new T.Group(); s.position.set(x, WY - 0.62, z); s.rotation.set(rr(-0.24, 0.1), rot, rr(-0.14, 0.14), 'YXZ'); g.add(s);
+    const mm = marbleM(), face = M('stele|' + k, () => K3D.toon('#d2c9b6', { map: steleTex(k) }));
+    s.add(mk(K3D.geo('ohd-stele2', () => new T.BoxGeometry(0.9, 2.0, 0.32).translate(0, 1.0, 0)), [mm, mm, mm, mm, face, mm]));
+    s.add(mk(K3D.geo('ohd-steleTop2', () => new T.CylinderGeometry(0.55, 0.55, 0.34, 3).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 2.15, 0)), mm));
+    // the base it was set in, tipped with it, at the water line
+    { const b = mk(blockGeo(1.25, 0.62, 0.7), mm, { ink: INK, inkW: 0.45 }); b.position.set(0, 0.62, 0); s.add(b); }
     mossBlob(s, rr(-0.2, 0.2), 0.55, 0.1, 0.45, 0.5);
     return s;
   }
@@ -1035,8 +1037,11 @@ const OLYHYDRA_DETAIL = (function () {
             float stF(vec2 p) { return stN1(p) * 0.55 + stN1(p * 2.1 + 3.7) * 0.3 + stN1(p * 4.3 + 9.1) * 0.15; }`)
             .replace('#include <map_fragment>', `#include <map_fragment>
             {
-              vec3 c = diffuseColor.rgb * vec3(0.86, 0.85, 0.8);
+              vec3 c = diffuseColor.rgb * vec3(0.83, 0.82, 0.77);
               float n1 = stF(vStW.xz * 1.6 + vStW.y * 0.7), n2 = stF(vec2((vStW.x + vStW.z) * 5.0, vStW.y * 0.6));
+              // lichen and old stains in blotches on every face
+              float lb = smoothstep(0.55, 0.75, stF(vec2(vStW.x * 2.6 + vStW.y * 1.9, vStW.z * 2.6 - vStW.y * 1.3) + 2.0));
+              c = mix(c, c * vec3(0.78, 0.8, 0.7), lb * 0.6);
               c = mix(c, c * vec3(0.8, 0.78, 0.7), smoothstep(0.45, 0.8, n2) * 0.8);
               float wy = vStW.y + 0.08;
               c = mix(c, vec3(0.36, 0.4, 0.24) * (0.8 + 0.45 * n1), smoothstep(0.6 + n1 * 0.5, 0.0, wy) * 0.7);
