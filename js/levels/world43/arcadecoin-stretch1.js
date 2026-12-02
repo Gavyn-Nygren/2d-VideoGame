@@ -188,12 +188,11 @@ const ARCADECOIN_STRETCH1 = (function () {
       sc.G.add(170, -60, -105, 50, '#ff8a3a', 0.25, 0.1);
       const lbl = ARCADE.decal(K, 'warn', 12, 6, { text: 'MAINS', seed: 9 }); lbl.position.set(0, 14, 7.2); g.add(lbl);
     }
-    // far below: the gear works' warm shine, and the master gear turning slowly in the dark (the next stretch)
+    // far below: the gear works' warm shine (the gear works themselves, master gear and all, are arcadecoin-gears.js)
     {
-      const mg = ARCADE.gear(K, { r: 46, teeth: 96, th: 5, spokes: 7, col: '#b8863a' });
-      mg.position.set(-10, -150, -300); mg.rotation.y = 0.3; mg.userData.live = true; K.add(mg); S1.master = mg;
-      for (let i = 0; i < 40; i++) { const a = rnd() * 6.28, r = 20 + rnd() * 90; sc.G.add(-10 + Math.cos(a) * r, -130 - rnd() * 60, -280 + Math.sin(a) * r * 0.6, 8 + rnd() * 14, ARCADE.pick(['#ffb050', '#ff8a3a', '#ffd27a']), 0.22, 0.2); }
-      const g2 = ARCADE.gear(K, { r: 18, teeth: 40, th: 3, col: '#9a7034' }); g2.position.set(44, -125, -320); g2.rotation.y = -0.5; g2.userData.live = true; K.add(g2); S1.g2 = g2;
+      // (the dice still roll the same, so the rest of stretch 1 stays as it was; the glows themselves are gone: the
+      // gear works light themselves now, and these read as haze over them)
+      for (let i = 0; i < 40; i++) { rnd(); rnd(); rnd(); rnd(); ARCADE.pick([0]); }
     }
     // the screen, very far below: a cold blue-violet glow where the coin box lies under the picture tube
     sc.G.add(40, -340, 380, 260, '#5a6aff', 0.18, 0);
@@ -645,8 +644,6 @@ const ARCADECOIN_STRETCH1 = (function () {
     for (const fn of S1.ups) fn(t, st, dt);
     // the cage lamps sway a little, more when the coins rush under them
     for (const l of S1.lamps) { const d = Math.abs(l.g.position.distanceTo(K.camera.position)); l.g.rotation.z = Math.sin(t * 1.1 + l.ph) * 0.04 + (d < 10 ? Math.sin(t * 6) * 0.06 : 0); l.g.rotation.x = Math.sin(t * 0.8 + l.ph) * 0.03; }
-    if (S1.master) S1.master.rotation.z += dt * 0.08;
-    if (S1.g2) S1.g2.rotation.z -= dt * 0.2;
   }
 
   return { build, update };

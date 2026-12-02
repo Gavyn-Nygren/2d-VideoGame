@@ -276,10 +276,10 @@ const ARCADECOIN_ROUTE = (function () {
   row(A.box + 12, -5.4, 5.4, 9, 'coin');
   // giant coins rolling down the heap across the slope (moving teeth): steer round them
   for (let k = 0; k < 3; k++) {
-    const s = A.roll1 + k * 10;
+    const s = A.roll1 + k * 14; // (14 m apart: time for both coins to weave across between two rollers)
     L.teeth.push({ s, len: 2.4, x0: k % 2 ? 0.6 : -6.5, x1: k % 2 ? 6.5 : -0.6, per: 4.0, on: 2.0, ph: k * 0.9, roll: 1 });
   }
-  pairTrail(A.roll1 - 6, A.roll1 + 26, 3.6, 2.6);
+  pairTrail(A.roll1 - 6, A.roll1 + 32, 3.6, 2.6);
   wire(A.ridge1 + 1); // (a ridge of coins: jump)
   row(A.ridge1 + 9, -5.6, 5.6, 9, 'coin');
   ck(A.ck8);
@@ -287,16 +287,16 @@ const ARCADECOIN_ROUTE = (function () {
   row(A.rows4 + 8, -5.8, 5.8, 9);
   row(A.rows4 + 16, -5.8, 5.8, 9);
   for (let k = 0; k < 3; k++) {
-    const s = A.roll2 + k * 10;
+    const s = A.roll2 + k * 14;
     L.teeth.push({ s, len: 2.4, x0: k % 2 ? -6.5 : 0.6, x1: k % 2 ? -0.6 : 6.5, per: 4.0, on: 2.0, ph: 0.4 + k * 0.9, roll: 1 });
   }
-  pairTrail(A.roll2 - 4, A.roll2 + 26, 3.4, 2.6);
+  pairTrail(A.roll2 - 4, A.roll2 + 32, 3.4, 2.6);
   ck(A.ck9);
   wire(A.ridge2 + 8);
   row(A.rows5, -5.8, 5.8, 9);
   row(A.rows5 + 8, -5.8, 5.8, 9);
   for (let k = 0; k < 2; k++) {
-    const s = A.roll3 + 4 + k * 10;
+    const s = A.roll3 + k * 14;
     L.teeth.push({ s, len: 2.4, x0: k % 2 ? 0.6 : -6.5, x1: k % 2 ? 6.5 : -0.6, per: 4.0, on: 2.0, ph: 0.8 + k * 0.9, roll: 1 });
   }
   pairTrail(A.roll3, A.ck10 - 6, 3.5, 2.6);

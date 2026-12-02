@@ -36,7 +36,7 @@
    State lives in G.mst; the rules never read the renderer (K3D.noRender plays the same). Names are prefixed arcadecoin. */
 
 const ARCADECOIN = (function () {
-  const PR = ARCADECOIN_ROUTE, R = PR.R, L = PR.lists;
+  const PR = ARCADECOIN_ROUTE, R = PR.R, L = PR.lists, AT = PR.at;
   const S = {
     R: 1.1, VX: 8.2, RESP: 12, SLICK_RESP: 2.0, AIR_STEER: 0.8,
     AIR: 0.8, HOP_H: 1.25, HOP_SMALL: 0.45, FALL_LAND: 0.5,
@@ -368,6 +368,17 @@ const ARCADECOIN = (function () {
     });
   }
 
+  // the music follows the ride: hushed in the chute, clanking in the gear works, tense while the Sweeper is on them
+  // (from its waking to the first strikes in the city, and its last run to the wide springboard), glittering in
+  // Circuit City, grand in the coin box, a fanfare on START. (Music.cue only when the tune changes.)
+  function music(st) {
+    if (typeof Music === 'undefined' || !Music.cue) return;
+    const s = st.s, chase = awake(st) && (s < AT.city + 40 || s > AT.ck7 - 10);
+    const song = st.phase === 'start' || st.phase === 'done' ? 'arcadecabinetStart' : s < AT.brink ? 'arcadecabinetChute' : chase ? 'arcadecabinetChase'
+      : s < AT.city ? 'arcadecabinetGears' : s < AT.land3 - 20 ? 'arcadecabinetCity' : 'arcadecabinetBox';
+    if (song !== st.song) { st.song = song; Music.cue({ song }); }
+  }
+
   /* ---------- the step ---------- */
   function step(st, dt) {
     st.t += dt; st.phaseT += dt;
@@ -395,6 +406,7 @@ const ARCADECOIN = (function () {
       return;
     }
     if (st.phase === 'start' || st.phase === 'done') {
+      music(st);
       for (const p of ps) { if (p.pendingJump && st.phaseT > 1.5 && !st.finished) st.phaseT = S.START_T; p.pendingJump = false; }
       if (st.phaseT >= S.START_T && !st.finished) { st.finished = true; st.phase = 'done'; levelClear(); }
       return;
@@ -434,6 +446,12 @@ const ARCADECOIN = (function () {
     L.checks.forEach(ck => { if (ck > 0 && st.prevS < ck && st.s >= ck) { st.restart = ck; fx(st, 'check', { s: ck }); Sfx.play('arcadecoinCheckpoint'); } });
     // the Sweeper is lost at the wide springboard
     if (!st.lost && st.s >= L.sweeper.lost && st.fly) { st.lost = true; fx(st, 'lost', {}); Sfx.play('arcadecoinSweeperLost'); }
+    // the Sweeper's sounds: its eye snaps on as the heroes pass its bay; its brush slams down at each strike
+    if (st.prevS < L.sweeper.wake && st.s >= L.sweeper.wake) Sfx.play('arcadecoinSweeperEye');
+    if (awake(st)) for (const b of L.brush) if (st.prevS < b.s && PR.eta(st.prevS, b.s) > 0.6 && PR.eta(st.s, b.s) <= 0.6) Sfx.play('arcadecoinSweeperBrush');
+    // the landing in the coin box sets off the avalanche
+    if (st.prevS < AT.land3 && st.s >= AT.land3) Sfx.play('arcadecoinAvalanche');
+    music(st);
     // both down at once: back to the last ring
     if (st.phase === 'ride' && st.c.every(c => c.state !== 'ride')) { st.phase = 'restart'; st.phaseT = 0; fx(st, 'bothdown', {}); Sfx.play('arcadecoinRestart'); }
   }
@@ -609,7 +627,8 @@ ARCADECOIN.def.map[16] = '.'.repeat(10) + '1' + '.'.repeat(10) + '2' + '.'.repea
 
 // the 3D-only files: the World 43 arcade kit (shared by every World 43 level), the riders' outfits, the coins and the scenery
 K3D.files.push('js/levels/world43/arcade-kit.js', 'js/levels/world43/arcadecoin-life.js', 'js/levels/world43/arcadecoin-outfits.js', 'js/levels/world43/arcadecoin-coins.js',
-  'js/levels/world43/arcadecoin-chute.js', 'js/levels/world43/arcadecoin-stretch1.js', 'js/levels/world43/arcadecoin-opening.js', 'js/levels/world43/arcadecoin-city.js', 'js/levels/world43/arcadecoin-scenery.js');
+  'js/levels/world43/arcadecoin-chute.js', 'js/levels/world43/arcadecoin-stretch1.js', 'js/levels/world43/arcadecoin-opening.js', 'js/levels/world43/arcadecoin-city.js',
+  'js/levels/world43/arcadecoin-gears.js', 'js/levels/world43/arcadecoin-sweeper.js', 'js/levels/world43/arcadecoin-box.js', 'js/levels/world43/arcadecoin-scenery.js');
 
 /* ---------- sounds (brass, coins, relays and sparks inside an old arcade machine) ---------- */
 (function () {

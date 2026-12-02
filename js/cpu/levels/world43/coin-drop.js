@@ -96,7 +96,7 @@
       if (want == null) { want = theyRide ? theirX + side * 2.6 : side * 2.2; why = 'link'; }
       // KEEP CLEAR: teeth up as it passes, an awake brush, a steerable gap
       const blocks = [];
-      for (const tt of L.teeth) { const a = ahead(tt.s); if (a < 0.85 && a > -0.25 && [-0.18, 0, 0.18].some(d => CO.teethOn(tt, htAt(Math.max(0, a + d))))) blocks.push([tt.x0 - S.R * 0.8 - 0.6, tt.x1 + S.R * 0.8 + 0.6, a]); }
+      for (const tt of L.teeth) { const a = ahead(tt.s); if (a < 0.85 && tt.s - at > -(tt.len / 2 + S.R * 0.7 + 0.3) && [-0.18, 0, 0.18].some(d => CO.teethOn(tt, htAt(Math.max(0, a + d))))) blocks.push([tt.x0 - S.R * 0.8 - 0.6, tt.x1 + S.R * 0.8 + 0.6, a]); }
       if (CO.awake(st)) for (const b of L.brush) { const a = ahead(b.s); if (a < 1.3 && a > -0.3) blocks.push([b.x0 - S.R * 0.8 - 0.6, b.x1 + S.R * 0.8 + 0.6, a]); }
       for (const g of L.gaps) { const a = ahead(g.s0); if (a < 1.2 && ahead(g.s1) > 0 && (g.x0 > -w || g.x1 < w)) blocks.push([g.x0 - S.R * 0.2, g.x1 + S.R * 0.2, a]); }
       const [lo, hi] = (() => { const sp = CO.splitAt(at); if (sp) { const sd = me.side || side; return sd < 0 ? [-lim, -S.DIV - S.R - 0.1] : [S.DIV + S.R + 0.1, lim]; } return [-lim, lim]; })();
@@ -107,6 +107,13 @@
         if (want > a && want < b) {
           const l = a, r2 = b, gl = l >= lo, gr = r2 <= hi;
           want = gl && (!gr || Math.abs(want - l) < Math.abs(want - r2)) ? l : gr ? r2 : want;
+        }
+        // the partner has to clear it too, out past the edge on my side (a weave between rollers): I go a coin's width
+        // further, so the two do not jam against each other at the edge
+        if (theyRide && theirX > a && theirX < b) {
+          const gl = a >= lo, gr = b <= hi, their = gl && (!gr || Math.abs(theirX - a) < Math.abs(theirX - b)) ? a : gr ? b : null;
+          if (their === b && me.x >= theirX) want = Math.max(want, Math.min(hi, b + 2 * S.R + 0.3));
+          else if (their === a && me.x <= theirX) want = Math.min(want, Math.max(lo, a - 2 * S.R - 0.3));
         }
       }
       // steer (lead the drift a little so it settles instead of wobbling)
