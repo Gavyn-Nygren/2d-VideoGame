@@ -265,10 +265,11 @@ const ARCADELASER_FX = (function () {
       const k = age < 0.05 ? 1.6 - age * 6 : Math.max(0, 1 - (age - 0.05) / (LINGER - 0.05)) ** 1.5;
       const col = PCOL[b.who], w = 0.22 * (age < 0.05 ? 1.35 : 1) * (b.used.wide ? 0.85 : 1);
       for (const p of b.paths) for (const g of p.segs) {
-        B.add(g.x0, BEAM_Y, g.z0, g.x1, BEAM_Y, g.z1, w, col, 1.4 * k, false);
-        B.add(g.x0, 0.012, g.z0, g.x1, 0.012, g.z1, 0.38, col, 0.35 * k, true);
-        if (g.end !== 'edge' || true) Sp.add(g.x1, BEAM_Y, g.z1, g.end === 'mirror' ? 0.9 : 0.6, col, 1.6 * k, 3);
-        if (g.end === 'hero') Sp.add(g.x1, BEAM_Y, g.z1, 1.6, '#ffffff', 1.5 * k, 0);
+        // (a little under full strength: Gavyn found the level "slightly too glowy")
+        B.add(g.x0, BEAM_Y, g.z0, g.x1, BEAM_Y, g.z1, w, col, 1.15 * k, false);
+        B.add(g.x0, 0.012, g.z0, g.x1, 0.012, g.z1, 0.38, col, 0.28 * k, true);
+        if (g.end !== 'edge' || true) Sp.add(g.x1, BEAM_Y, g.z1, g.end === 'mirror' ? 0.9 : 0.6, col, 1.3 * k, 3);
+        if (g.end === 'hero') Sp.add(g.x1, BEAM_Y, g.z1, 1.6, '#ffffff', 1.2 * k, 0);
       }
     }
     // ----- the aiming lines and the tells -----

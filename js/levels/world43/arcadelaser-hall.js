@@ -26,13 +26,33 @@
 const ARCADELASER_HALL = (function () {
   const T = K3D.T, AR = ARCADELASER_ARENA, PT = ARCADELASER_PAINT;
   const H = {};
+  /* ---------- how much the level glows ----------
+     (Gavyn, Dec 2026: "slightly too glowy", as he said of 43-1. The bloom only catches the brightest things (the show sets
+     it), and every soft glow, bulb, neon tube, light wash and haze layer of the hall and the pieces is scaled here in one
+     place: halo for the soft glows, bulb for the bulbs, neon for how far a tube goes past white into the bloom, wash for
+     the additive washes, haze and lamp beams) */
+  H.GLOW = { halo: 0.6, bulb: 0.6, neon: 0.45, wash: 0.65 };
+  const NEON = H.neon = k => (k > 1 ? 1 + (k - 1) * H.GLOW.neon : k);
+  // a glow pool whose every glow (as added, or recoloured later) is k times as bright
+  function dimmed(G, k) {
+    const add = G.add, color = G.color;
+    G.add = function (x, y, z, size, c, kk = 1, flick = 0) { return add.call(this, x, y, z, size, c, kk * k, flick); };
+    if (color) G.color = function (i, c, kk = 1) { return color.call(this, i, c, kk * k); };
+    return G;
+  }
+  // the bulbs, once all are added: the World 42 bulbs have a brightness, the plain ones are dimmed in their colours
+  H.dimBulbs = (B, k) => {
+    if (B.u && B.u.uK) B.u.uK.value = k * 0.8;
+    else if (B.mesh && B.mesh.instanceColor) { const a = B.mesh.instanceColor.array; for (let i = 0; i < a.length; i++) a[i] *= k; B.mesh.instanceColor.needsUpdate = true; }
+  };
+  H.dimmed = dimmed;
   const INK = ARCADE.INK, R = () => ARCADE.rnd(), pick = a => ARCADE.pick(a);
-  const toon = (c, o) => ARCADE.toonM(c, o), flat = (c, k, o) => ARCADE.flatM(c, k, o);
+  const toon = (c, o) => ARCADE.toonM(c, o), flat = (c, k, o) => ARCADE.flatM(c, NEON(k), o);
   const mk = (geo, mat, o) => K3D.mesh(geo, mat, o);
   const box = (w, h, d) => new T.BoxGeometry(w, h, d);
   const dum = new T.Object3D();
   // a material of its own (for anything whose colour the update changes: the kit's materials are shared)
-  const own = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), toneMapped: false });
+  const own = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(NEON(k)), toneMapped: false });
   // the plan: gallery glass front GZ (|x| < GX), gallery back wall GB, back walls BACK_Z (GX < |x| < SIDE_X), side walls SIDE_X
   H.GZ = -7.0; H.GX = 8.4; H.GB = -10.4; H.BACK_Z = -8.6; H.SIDE_X = 16.5; H.CEIL = 11;
 
@@ -98,7 +118,7 @@ const ARCADELASER_HALL = (function () {
     const hall = { tick: [], crowd: null, stories: {}, murals: [], tubes: [], barrierNeon: [] };
     const root = new T.Group(); K.add(root);
     const still = new T.Group(); root.add(still); // baked at the end
-    const L = ARCADE.lights(K, 9000), Gw = ARCADE.glows(K, 2600);
+    const L = ARCADE.lights(K, 9000), Gw = dimmed(ARCADE.glows(K, 2600), H.GLOW.halo);
     hall.L = L; hall.G = Gw;
 
     /* ----- floors ----- */
@@ -266,7 +286,7 @@ const ARCADELASER_HALL = (function () {
     buildHaze(K, root, hall);
     buildStories(K, root, hall);
 
-    L.done(); Gw.done();
+    L.done(); Gw.done(); H.dimBulbs(L, H.GLOW.bulb);
     K3D.bake(still);
     hall.root = root;
     hall.update = (K2, st2, dt, mood) => update(hall, K2, st2, dt, mood);
@@ -484,7 +504,7 @@ const ARCADELASER_HALL = (function () {
       const head = new T.Group(); head.position.y = -0.2; g.add(head);
       const hb = mk(new T.CylinderGeometry(0.16, 0.2, 0.4, 12), toon('#1a1820'), { ink: INK, inkW: 0.5 }); hb.position.y = -0.1; head.add(hb);
       const col = ARCADE.NEON[i % 6];
-      const lens = new T.Mesh(new T.CircleGeometry(0.15, 14), new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(2.6), toneMapped: false })); lens.rotation.x = Math.PI / 2; lens.position.y = -0.31; head.add(lens);
+      const lens = new T.Mesh(new T.CircleGeometry(0.15, 14), new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(NEON(2.6)), toneMapped: false })); lens.rotation.x = Math.PI / 2; lens.position.y = -0.31; head.add(lens);
       const bm = new T.ShaderMaterial({ uniforms: { uC: { value: new T.Color(col).multiplyScalar(0.2) }, uK: { value: 1 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
         vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main() { vY = -position.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
         fragmentShader: 'uniform vec3 uC; uniform float uK; varying float vY; varying vec3 vN; varying vec3 vV; void main() { float e = pow(abs(dot(vN, vV)), 1.4); float f = (1.0 - vY * 0.85) * smoothstep(0.0, 0.05, vY); gl_FragColor = vec4(uC * uK * e * f, 1.0); }' });
@@ -684,7 +704,7 @@ const ARCADELASER_HALL = (function () {
       const a = t * 0.35 + h.ph, b = t * 0.27 + h.ph * 1.3;
       h.head.rotation.set(Math.sin(a) * 0.5, 0, Math.cos(b) * 0.42);
       h.bm.uniforms.uK.value = (1 - dark * 0.92) * (mood.round >= 5 ? 1.25 : 1);
-      h.bm.uniforms.uC.value.set(gold ? '#ffd23a' : h.col).multiplyScalar(0.13);
+      h.bm.uniforms.uC.value.set(gold ? '#ffd23a' : h.col).multiplyScalar(0.13 * H.GLOW.wash);
     }
     // the mirror ball turns; its dots sweep over the floor, the gallery and the walls
     hall.ball.rotation.y = t * 0.3;
@@ -701,15 +721,15 @@ const ARCADELASER_HALL = (function () {
       if (face === 0) dum.rotation.set(-Math.PI / 2, 0, -Math.atan2(vz, vx)); else if (face === 1) dum.rotation.set(0, vx > 0 ? -Math.PI / 2 : Math.PI / 2, 0); else dum.rotation.set(0, 0, 0);
       dum.scale.set(0.3 * st, 0.3, 1); dum.updateMatrix(); hall.spots.setMatrixAt(i, dum.matrix);
     });
-    hall.spots.instanceMatrix.needsUpdate = true; hall.spotM.color.setScalar(0.9 * (1 - dark * 0.5));
+    hall.spots.instanceMatrix.needsUpdate = true; hall.spotM.color.setScalar(0.9 * H.GLOW.wash * (1 - dark * 0.5));
     const mkk = 1.0 + dark * 0.35;
     for (const m of hall.murals) m.color.setScalar(mkk * 1.1);
-    for (const tb of hall.tubes) tb.color.set(gold ? '#ffd23a' : '#9a5aff').multiplyScalar(2.2 + Math.sin(t * 2) * 0.2);
-    hall.washM.color.set(gold ? '#ffb83a' : '#7a3aff').multiplyScalar((0.55 + Math.sin(t * 2) * 0.05) * (1 + dark * 0.3));
-    for (const n of hall.barrierNeon) n.color.set(gold ? '#ffd23a' : mood.round >= 4 ? '#5aff8a' : '#ff5ad6').multiplyScalar(2.4);
-    hall.floorGlow.color.setScalar(1 + dark * 0.4);
+    for (const tb of hall.tubes) tb.color.set(gold ? '#ffd23a' : '#9a5aff').multiplyScalar(NEON(2.2 + Math.sin(t * 2) * 0.2));
+    hall.washM.color.set(gold ? '#ffb83a' : '#7a3aff').multiplyScalar((0.55 + Math.sin(t * 2) * 0.05) * (1 + dark * 0.3) * H.GLOW.wash);
+    for (const n of hall.barrierNeon) n.color.set(gold ? '#ffd23a' : mood.round >= 4 ? '#5aff8a' : '#ff5ad6').multiplyScalar(NEON(2.4));
+    hall.floorGlow.color.setScalar((1 + dark * 0.4) * (H.GLOW.wash + (1 - H.GLOW.wash) * dark)); // (Blackout keeps its glow paint)
     hall.galLight.intensity = 14 * (1 - dark * 0.55);
-    for (const z of hall.haze) { z.tex.offset.x += z.sp[0] * dt * 10; z.tex.offset.y += z.sp[1] * dt * 10; z.m.color.copy(z.col).multiplyScalar(z.base * (1 + dark * 0.9 + (mood.round >= 5 ? 0.4 : 0))); }
+    for (const z of hall.haze) { z.tex.offset.x += z.sp[0] * dt * 10; z.tex.offset.y += z.sp[1] * dt * 10; z.m.color.copy(z.col).multiplyScalar(z.base * H.GLOW.wash * (1 + dark * 0.9 + (mood.round >= 5 ? 0.4 : 0))); }
     // the smoke machines puff on the beat (harder in Blackout)
     hall.puffT = (hall.puffT || 0) - dt;
     if (hall.puffT <= 0) {

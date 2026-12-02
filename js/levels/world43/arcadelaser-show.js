@@ -84,7 +84,10 @@ const ARCADELASER_SHOW = (function () {
   /* ---------- build ---------- */
   SH.build = function (K, st) {
     ARCADE.seed(4343);
-    ARCADE.dark(K, { fog: '#0c0812', fogD: 0.0095, amb: '#4a3a5a', ambK: 0.5, key: '#ffd9b0', keyK: 0.35, fill: '#6a5aff', under: '#ff5ad6', hemiK: 0.3, bloom: 1.05 });
+    ARCADE.dark(K, { fog: '#0c0812', fogD: 0.0095, amb: '#4a3a5a', ambK: 0.5, key: '#ffd9b0', keyK: 0.35, fill: '#6a5aff', under: '#ff5ad6', hemiK: 0.3, bloom: 0.55 });
+    // (Gavyn, Dec 2026: "slightly too glowy": the bloom only catches the brightest things, softer and tighter; the hall's
+    // and the pieces' glows, bulbs, neon and washes come down in one place, ARCADELASER_HALL.GLOW)
+    K.bloom.threshold = 1.2; K.bloom.radius = 0.9;
     K.focusRange = 60; K.maxBlur = 1.2;
     const sc = { K, t: 0 };
     sc.hall = ARCADELASER_HALL.build(K, st);
@@ -113,7 +116,7 @@ const ARCADELASER_SHOW = (function () {
     sc.dark = (sc.dark == null ? dark : sc.dark + (dark - sc.dark) * Math.min(1, dt * 1.5));
     const dk = sc.dark;
     K.amb.intensity = sc.base.amb * (1 - dk * 0.88); K.sun.intensity = sc.base.sun * (1 - dk * 0.95); K.hemi.intensity = sc.base.hemi * (1 - dk * 0.85);
-    K.bloom.strength = sc.base.bloom + dk * 0.3; K.scene.fog.density = sc.base.fogD * (1 + dk * 0.35);
+    K.bloom.strength = sc.base.bloom + dk * 0.2; K.scene.fog.density = sc.base.fogD * (1 + dk * 0.35);
     const gold = st.phase === 'gold' ? 1 : 0;
     // the action (for the crowd's eyes and the lean)
     const hs = st.heroes, ax = (hs[0].x + hs[1].x) / 2, az = (hs[0].z + hs[1].z) / 2;

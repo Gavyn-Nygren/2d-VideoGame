@@ -30,10 +30,12 @@ const ARCADELASER_PIECES = (function () {
   const T = K3D.T, AR = ARCADELASER_ARENA;
   const P = {};
   const INK = ARCADE.INK, R = () => ARCADE.rnd(), pick = a => ARCADE.pick(a);
-  const toon = (c, o) => ARCADE.toonM(c, o), flat = (c, k, o) => ARCADE.flatM(c, k, o);
+  // (how far a neon goes past white into the bloom: one setting for the whole level, ARCADELASER_HALL.GLOW)
+  const NEON = k => ARCADELASER_HALL.neon(k);
+  const toon = (c, o) => ARCADE.toonM(c, o), flat = (c, k, o) => ARCADE.flatM(c, NEON(k), o);
   const mk = (geo, mat, o) => K3D.mesh(geo, mat, Object.assign({ ink: INK, inkW: 0.9 }, o || {}));
   const box = (w, h, d) => new T.BoxGeometry(w, h, d);
-  const hot = (c, k) => new T.Color(c).multiplyScalar(k);
+  const hot = (c, k) => new T.Color(c).multiplyScalar(NEON(k));
   const ROOM = { mag: '#ff5ad6', green: '#5aff8a', cyan: '#4ae8ff', gold: '#fff0b0', violet: '#9a8aff' };
   P.ROOM = ROOM;
   const H_WALL = 1.6, H_PIL = 2.25, H_LOW = 0.52, H_RISE = 1.55, H_START = 1.25;
@@ -844,8 +846,8 @@ const ARCADELASER_PIECES = (function () {
         rr.panel.position.y = (r.h - 1) * H_RISE;
         for (const ps of rr.pistons) ps.scale.y = Math.max(0.02, r.h * H_RISE);
         const blink = r.warn ? (Math.floor(t * 6) % 2 ? 2.6 : 0.4) : (r.h > 0 ? 0.9 : 0.3);
-        for (const lm of rr.lamps) lm.color.set(ROOM.gold).multiplyScalar(blink);
-        rr.runM.color.set(ROOM.gold).multiplyScalar(r.warn ? 1.8 : 0.12);
+        for (const lm of rr.lamps) lm.color.set(ROOM.gold).multiplyScalar(NEON(blink));
+        rr.runM.color.set(ROOM.gold).multiplyScalar(r.warn ? NEON(1.8) : 0.12);
         rr.rt.offset.x -= dt * (r.warn ? 3 : 0.3);
       }
       if (u.turn && live) u.turn.head.rotation.y = (st.turnAng[p.id] != null ? st.turnAng[p.id] : p.rot), u.turn.gear.rotation.z = -u.turn.head.rotation.y * 3;
@@ -858,17 +860,17 @@ const ARCADELASER_PIECES = (function () {
         const b = u.button, on = st.heroes.some(h => h.onBtn === p.i && live);
         b.pressT = on ? 1 : Math.max(0, b.pressT - dt * 4);
         b.dome.position.y = 0.05 - b.pressT * 0.035;
-        b.domeM.color.set(ROOM.violet).multiplyScalar(1.2 + b.pressT * 1.6 + Math.sin(t * 3 + p.x) * 0.15);
-        b.ringM.color.set(ROOM.gold).multiplyScalar(1.4 + Math.sin(t * 4 + p.z) * 0.4 + b.pressT);
+        b.domeM.color.set(ROOM.violet).multiplyScalar(NEON(1.2 + b.pressT * 1.6 + Math.sin(t * 3 + p.x) * 0.15));
+        b.ringM.color.set(ROOM.gold).multiplyScalar(NEON(1.4 + Math.sin(t * 4 + p.z) * 0.4 + b.pressT));
       }
       if (u.prism) {
         u.prism.flash = Math.max(0, u.prism.flash - dt * 3);
-        u.prism.coreM.color.set('#d8c8ff').multiplyScalar(1.3 + Math.sin(t * 2.3) * 0.25 + u.prism.flash * 3);
+        u.prism.coreM.color.set('#d8c8ff').multiplyScalar(NEON(1.3 + Math.sin(t * 2.3) * 0.25 + u.prism.flash * 3));
         u.prism.rb.rotation.y = t * 0.15;
       }
       if (u.pad) {
         const pd = u.pad, here = live ? st.pads[p.id] : null;
-        if (here && pd.kind !== here.kind) { pd.kind = here.kind; pd.appearT = 0; pd.glowM.color.set(CAN_COL[here.kind]).multiplyScalar(2.2); pd.halo.material.color.set(CAN_COL[here.kind]).multiplyScalar(0.9); pd.beamM.color.set(CAN_COL[here.kind]).multiplyScalar(0.35); }
+        if (here && pd.kind !== here.kind) { pd.kind = here.kind; pd.appearT = 0; pd.glowM.color.set(CAN_COL[here.kind]).multiplyScalar(NEON(2.2)); pd.halo.material.color.set(CAN_COL[here.kind]).multiplyScalar(0.9); pd.beamM.color.set(CAN_COL[here.kind]).multiplyScalar(0.35); }
         if (!here) pd.kind = null;
         pd.appearT += dt;
         pd.can.visible = !!here; pd.halo.visible = !!here;
@@ -880,18 +882,18 @@ const ARCADELASER_PIECES = (function () {
       }
     }
     // the platform's rim chase
-    if (pc.plat.g.visible) { const pl = pc.plat.g.userData.plat; const n = pl.rim.length, hd = Math.floor(t * 12) % n; pl.rim.forEach((m, i) => m.color.set(ROOM.gold).multiplyScalar(((i - hd + n) % n) < 4 ? 2.6 : 0.5)); pc.plat.g.rotation.y = st.spinA || 0; }
+    if (pc.plat.g.visible) { const pl = pc.plat.g.userData.plat; const n = pl.rim.length, hd = Math.floor(t * 12) % n; pl.rim.forEach((m, i) => m.color.set(ROOM.gold).multiplyScalar(((i - hd + n) % n) < 4 ? NEON(2.6) : 0.5)); pc.plat.g.rotation.y = st.spinA || 0; }
     // the cables pulse when their button is pressed
     for (const e of st.fx) if (e.k === 'button' && e.n > (pc.fxSeen || 0)) for (const c of pc.cables) if (c.mir === e.mir) c.pulse = 1;
     for (const e of st.fx) if (e.k === 'fire' && e.prism && e.n > (pc.fxSeen || 0)) for (const q of pc.list) if (q.g.userData.prism && q.g.visible) q.g.userData.prism.flash = 1;
     pc.fxSeen = st.fxN;
     for (const c of pc.cables) { c.pulse = Math.max(0, c.pulse - dt * 1.5); c.tex.offset.x -= dt * (0.4 + c.pulse * 5); c.cm.color.set(ROOM.violet).multiplyScalar(0.5 + c.pulse * 2.5); }
     // blinkers and glow sticks
-    for (const b of pc.blinkers) b.m.material.color.set(b.col).multiplyScalar(b.slow ? (Math.sin(t * 2 + b.ph) > 0.6 ? 2.6 : 0.5) : (Math.sin(t * 5 + b.ph) > 0 ? 2.6 : 0.8));
+    for (const b of pc.blinkers) b.m.material.color.set(b.col).multiplyScalar(NEON(b.slow ? (Math.sin(t * 2 + b.ph) > 0.6 ? 2.6 : 0.5) : (Math.sin(t * 5 + b.ph) > 0 ? 2.6 : 0.8)));
     for (const s of pc.swing) s.rotation.z = Math.sin(t * 1.3) * 0.25;
     // mirrors flash where a beam bounced; the neon breathes gently otherwise (no strobe)
     const flash = view && view.mirrorFlash || 0;
-    for (const nm of pc.neons) nm.color.set(ROOM.gold).multiplyScalar(1.6 + flash * 0.8 + Math.sin(t * 1.5) * 0.12);
+    for (const nm of pc.neons) nm.color.set(ROOM.gold).multiplyScalar(NEON(1.25 + flash * 0.8 + Math.sin(t * 1.5) * 0.1));
     // the reflections: the cube camera refreshes a few times a second (mirrors hidden while it looks)
     if (pc.env && K3D.R && !K3D.noRender) {
       pc.env.n++;
