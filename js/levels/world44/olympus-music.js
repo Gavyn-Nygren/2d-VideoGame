@@ -26,34 +26,34 @@
     B: ['. . . . . . 9 .', '. . . . . . 6 .', '. . . . . . . .', '. . 2 . 4 . 7 .', '. . . . . . . .', '. . . . . . . .', '. . . . . . . .', '. . 4 . 2 . 0 .'] };
   const sec = (lead2, extra) => ({ A: Object.assign({ ch: TUNE.A.ch, lead: TUNE.A.lead }, lead2 ? { lead2: echo.A } : {}, extra || {}), B: Object.assign({ ch: TUNE.B.ch, lead: TUNE.B.lead }, lead2 ? { lead2: echo.B } : {}, extra || {}) });
   SONGS.olympus = {
-    bpm: 100, beats: 4, vol: 0.4, root: 62, scale: 'mixo', form: ['A', 'B', 'A', 'B'],
+    bpm: 100, beats: 4, vol: 0.36, root: 62, scale: 'mixo', form: ['A', 'B', 'A', 'B'],
     inst: { lead: 'pluck', lead2: 'flute', bass: 'upright', pad: 'softpad', arp: 'koto' },
     bass: '0 . . . 2 . . .', arp: '0 . 2 . 3 . 2 .',
     drums: { D: 'x . . . x . . .', e: '. . x . . . x x', z: '. o . o . o . o' },
     sec: sec(true),
   };
   SONGS.olympusMarsh = {
-    bpm: 70, beats: 4, vol: 0.42, root: 50, scale: 'dorian', form: ['A', 'B'],
+    bpm: 70, beats: 4, vol: 0.97, root: 50, scale: 'dorian', form: ['A', 'B'],
     inst: { lead: 'reed', bass: 'upright', pad: 'strings' },
     bass: '0 . . . . . . .',
     sec: sec(false),
   };
   SONGS.olympusHydra1 = {
-    bpm: 84, beats: 4, vol: 0.4, root: 50, scale: 'dorian', form: ['A', 'B'],
+    bpm: 84, beats: 4, vol: 0.63, root: 50, scale: 'dorian', form: ['A', 'B'],
     inst: { lead: 'reed', bass: 'tuba', pad: 'strings', comp: 'brass' },
     bass: '0 . 0 . . . 0 .', comp: 'x . . . . . . .',
     drums: { t: 'x . . . x . . .', D: '. . . . . . x .' },
     sec: sec(false),
   };
   SONGS.olympusHydra2 = {
-    bpm: 88, beats: 4, vol: 0.4, root: 50, scale: 'dorian', form: ['A', 'B'],
+    bpm: 88, beats: 4, vol: 0.46, root: 50, scale: 'dorian', form: ['A', 'B'],
     inst: { lead: 'reed', lead2: 'flute', bass: 'tuba', pad: 'strings', comp: 'brass' },
     bass: '0 . 0 . 2 . 0 .', comp: 'x . . . x . . .',
     drums: { t: 'x . . . x . . .', D: '. . x . . . x .', e: '. x . x . x . x' },
     sec: sec(true),
   };
   SONGS.olympusHydra3 = {
-    bpm: 92, beats: 4, vol: 0.4, root: 50, scale: 'dorian', form: ['A', 'B'],
+    bpm: 92, beats: 4, vol: 0.40, root: 50, scale: 'dorian', form: ['A', 'B'],
     inst: { lead: 'pluck', lead2: 'flute', bass: 'tuba', pad: 'strings', comp: 'brass', arp: 'koto' },
     oct: { lead: 1 },
     bass: '0 . 0 . 2 . 0 2', comp: 'x . . x . . x .', arp: '0 2 3 2 0 2 3 2',
@@ -61,14 +61,14 @@
     sec: sec(true),
   };
   SONGS.olympusStump = {
-    bpm: 72, beats: 4, vol: 0.38, root: 50, scale: 'dorian', form: ['A'],
+    bpm: 72, beats: 4, vol: 1.31, root: 50, scale: 'dorian', form: ['A'],
     inst: { lead: 'strings', bass: 'upright' },
     bass: '0 . . . . . . .',
     drums: { k: 'x . X . . . . .' },
     sec: { A: { ch: [0, 0], lead: ['4 - - - - - - -', '4 - - - - - - -'] } },
   };
   SONGS.olympusGold = {
-    bpm: 96, beats: 4, vol: 0.4, root: 62, scale: 'major', form: ['A', 'B'],
+    bpm: 96, beats: 4, vol: 0.45, root: 62, scale: 'major', form: ['A', 'B'],
     inst: { lead: 'pluck', lead2: 'flute', bass: 'upright', pad: 'strings', arp: 'harpsi' },
     bass: '0 . 2 . 0 . 2 .', arp: '0 1 2 3 2 1 0 1',
     drums: { D: 'x . . . x . . .', e: '. . x . . . x .', j: '. . . . x . . .' },
