@@ -25,6 +25,53 @@ const ARCADECOIN_SCENE = (function () {
     return G;
   }
 
+  /* ---------- the gold guide line ----------
+     The catch-up help (gold, announced on screen by the rules): after three restarts at one checkpoint, two dashed
+     gold lines appear on the chute through that section, one for each coin, along a line that keeps clear: a
+     spark's length apart, out to each post of a gate, each to its own side of a split, onto its own half of a
+     springboard, round teeth, gaps, pillars and the Sweeper's strips (the rules already make the brush miss). */
+  function guide(K, sc) {
+    const CO = ARCADECOIN, S = CO.S, out = [];
+    const W = PR.w, step = 1, xs = [[], []], ss = [];
+    for (let s = 2; s < PR.len - 2; s += step) {
+      ss.push(s);
+      for (const k of [0, 1]) {
+        const sd = k ? 1 : -1, w = W(s), lim = w - S.R - 0.2;
+        let x = sd * 2.0;
+        const sp = CO.splitAt(s); if (sp) x = sd * w * 0.5;
+        const g = L.gates.find(q => s > q.s - S.GATE_ZONE && s < q.s + 1); if (g) x = sd * (g.gx - 0.3);
+        const pad = L.springs.find(q => s > q.s0 - 8 && s <= q.sh + 0.5); if (pad) x = sd * 1.8;
+        // push it out of whatever lies across it here (to the nearer clear edge that stays on the chute)
+        const spans = [];
+        for (const q of L.gaps) if (s > q.s0 - 1 && s < q.s1 + 1) spans.push([q.x0, q.x1]);
+        for (const q of L.teeth) if (Math.abs(q.s - s) < (q.len || 2) / 2 + 1.5) spans.push([q.x0, q.x1]);
+        for (const q of L.brush) if (Math.abs(q.s - s) < 2.2) spans.push([q.x0, q.x1]);
+        for (const q of L.pillars) if (Math.abs(q.s - s) < 2) spans.push([q.x - q.r, q.x + q.r]);
+        for (let n = 0; n < 3; n++) for (const [a, b] of spans) if (x > a - S.R - 0.2 && x < b + S.R + 0.2) { const l = a - S.R - 0.3, r = b + S.R + 0.3; x = (Math.abs(x - l) < Math.abs(x - r) && l > -lim) || r > lim ? l : r; }
+        xs[k].push(Math.max(-lim, Math.min(lim, x)));
+      }
+    }
+    // smooth it (a steady line to follow), never through the springboards' flights or the open fall
+    const smooth = a => a.map((_, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(a.length - 1, i + 3); j++) { t += a[j]; n++; } return t / n; });
+    const M = K3D.flat(ARCADE.hot('#ffb21a', 1.0), { transparent: true, opacity: 0.9, depthWrite: false });
+    const bySec = {};
+    for (const k of [0, 1]) {
+      const xk = smooth(xs[k]);
+      ss.forEach((s, i) => {
+        if (PR.inAir(s) || L.springs.some(q => s > q.sh && s < q.s1) || (s % 2) > 1.2) return; // (dashes)
+        const sec = PR.sectionOf(s), b = bySec[sec] || (bySec[sec] = { pos: [], idx: [] });
+        const x = xk[i], s1 = s + 1.2, x1 = xk[Math.min(xk.length - 1, i + 1)];
+        const q = [R.bankLocal(s, x - 0.11, 0.06), R.bankLocal(s, x + 0.11, 0.06), R.bankLocal(s1, x1 - 0.11, 0.06), R.bankLocal(s1, x1 + 0.11, 0.06)];
+        const n0 = b.pos.length / 3; q.forEach(v => b.pos.push(v[0], v[1], v[2])); b.idx.push(n0, n0 + 2, n0 + 1, n0 + 1, n0 + 2, n0 + 3);
+      });
+    }
+    for (const sec in bySec) {
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(bySec[sec].pos, 3)); geo.setIndex(bySec[sec].idx);
+      const m = new T.Mesh(geo, M); m.visible = false; m.renderOrder = 3; m.userData.live = true; K.add(m); out[+sec] = m;
+    }
+    return out;
+  }
+
   /* ---------- build ---------- */
   function build(K, st) {
     ARCADE.seed(4301);
@@ -42,8 +89,12 @@ const ARCADECOIN_SCENE = (function () {
     sc.ch = ARCADECOIN_CHUTE.build(K, sc);
     if (typeof ARCADECOIN_STRETCH1 !== 'undefined') sc.s1 = ARCADECOIN_STRETCH1.build(K, sc);
     if (typeof ARCADECOIN_CITY !== 'undefined') sc.city = ARCADECOIN_CITY.build(K, sc);
+    if (typeof ARCADECOIN_GEARS !== 'undefined') sc.gw = ARCADECOIN_GEARS.build(K, sc);
+    if (typeof ARCADECOIN_SWEEPER !== 'undefined') sc.sw = ARCADECOIN_SWEEPER.build(K, sc);
+    if (typeof ARCADECOIN_BOX !== 'undefined') sc.bx = ARCADECOIN_BOX.build(K, sc);
     if (typeof ARCADECOIN_OPENING !== 'undefined') sc.op = ARCADECOIN_OPENING.build(K, sc);
     sc.coins = ARCADECOIN_COINS.build(K);
+    sc.guide = guide(K, sc);
     sc.B.done(); sc.G.done(); sc.crit.done();
     // (the World 42 bulbs, when that kit is loaded, have a brightness; the plain ones are dimmed in their colours)
     if (sc.B.u && sc.B.u.uK) sc.B.u.uK.value = BULB_K * 0.8;
@@ -71,6 +122,14 @@ const ARCADECOIN_SCENE = (function () {
     // a springboard flight: up and back to show the gap and the landing
     if (st.fly) { const u = Math.min(1, st.fly.t / st.fly.dur), k = Math.sin(u * Math.PI); o.height += k * (2.4 + L.springs[st.fly.i].big * 1.5); o.back += k * 2.5; o.ahead += k * 4; }
     if (st.hold) { o.height += 0.8; o.back += 0.6; }
+    // the Sweeper's last stand: on the wide springboard's flight the camera swings out to the side, so the robot can be
+    // seen stuck at the end of its line, eye blinking, as the heroes fly away from it
+    if (st.fly && Math.abs(L.springs[st.fly.i].sh - L.sweeper.lost) < 1 && st.fly.t / st.fly.dur < 0.8) {
+      const F = st.fly, sc = K3D.K && K3D.K.arcSc, e = vv(R.local(F.s0 + (F.s1 - F.s0) * 0.62, -15, 8.5));
+      const cp = vv(R.local(st.s, mid, 2.5)), rb = sc && sc.sw ? sc.sw.bot.position.clone().add(new T.Vector3(0, -3, 0)) : cp;
+      const a = cp.clone().lerp(rb, 0.38);
+      return { eye: e.toArray(), at: a.toArray(), up: [0, 1, 0], fov: 58 };
+    }
     const sh = RAIL3.shot(R, s, o);
     // (at the very start there is no rail behind the pair: carry the eye on back past the top of the chute)
     const under = o.back - s; if (under > 0) { const f0 = R.at(0); for (let k = 0; k < 3; k++) sh.eye[k] -= f0.t[k] * under; }
@@ -88,13 +147,19 @@ const ARCADECOIN_SCENE = (function () {
     ARCADECOIN_COINS.pose(K, sc.coins, st, dt);
     if (sc.s1) ARCADECOIN_STRETCH1.update(K, sc.s1, st, dt);
     if (sc.city) ARCADECOIN_CITY.update(K, sc.city, st, dt);
+    if (sc.gw) ARCADECOIN_GEARS.update(K, sc.gw, st, dt);
+    if (sc.sw) ARCADECOIN_SWEEPER.update(K, sc.sw, st, dt);
+    if (sc.bx) ARCADECOIN_BOX.update(K, sc.bx, st, dt);
+    // the gold guide line: shown through each section where the gold help is on
+    if (sc.guide) sc.guide.forEach((m, i) => { if (m) m.visible = !!st.goldSec[i] && st.phase === 'ride'; });
     // the air clears over Circuit City (so its skyline shows right out to the edge of the board)
-    { const A = ARCADECOIN_ROUTE.at, inCity = st.phase !== 'intro' && st.s > A.city - 50 && st.s < A.box + 10, f = K.scene.fog, jump = sc.fogS == null || Math.abs(st.s - sc.fogS) > 30; sc.fogS = st.s; if (f) f.density += ((inCity ? 0.0042 : 0.0072) - f.density) * (jump ? 1 : Math.min(1, dt * 1.2)); }
+    { const A = ARCADECOIN_ROUTE.at, inCity = st.phase !== 'intro' && st.s > A.city - 50, // (and on through the coin box: big open spaces)
+       f = K.scene.fog, jump = sc.fogS == null || Math.abs(st.s - sc.fogS) > 30; sc.fogS = st.s; if (f) f.density += ((inCity ? 0.0042 : 0.0072) - f.density) * (jump ? 1 : Math.min(1, dt * 1.2)); }
     if (sc.op) ARCADECOIN_OPENING.update(K, sc.op, st, dt);
     // the creatures watch the heroes go by, cheer a sweep, duck a jump
     const cp = sc.coins.coins[0].g.position.clone().lerp(sc.coins.coins[1].g.position, 0.5);
     const lastHop = Math.max(st.c[0].hopT, st.c[1].hopT);
-    sc.crit.react({ hero: [cp.x, cp.y, cp.z], cheer: st.t - (sc.coins.lastSweep || -99), duck: st.t - lastHop });
+    sc.crit.react({ hero: [cp.x, cp.y, cp.z], cheer: st.t - (sc.coins.lastSweep || -99), duck: st.t - lastHop, flee: sc.sw && sc.sw.flee });
     // the camera
     let sh;
     if (ARCADECOIN_SCENE.camOverride) sh = Object.assign({ up: [0, 1, 0] }, ARCADECOIN_SCENE.camOverride);
@@ -103,11 +168,15 @@ const ARCADECOIN_SCENE = (function () {
       // the finish: round the START button, the riders on top
       const u = Math.min(1, st.phaseT / 2.5), c = vv(R.bankLocal(A.start + 6, 0, 0)), a = 1.2 + st.phaseT * 0.25;
       sh = { eye: [c.x + Math.cos(a) * (16 - u * 4), c.y + 7 + u * 2, c.z + Math.sin(a) * (16 - u * 4)], at: [c.x, c.y + 1, c.z], up: [0, 1, 0], fov: 50 };
+      // then up to the screen as the next game switches on
+      if (sc.bx) sh = ARCADECOIN_BOX.finishShot(sc.bx, st, sh);
     } else sh = shotFor(st);
     if (st.phase === 'intro' && sc.op && sc.op.snapNext) { sc.cam.snap(); sc.op.snapNext = false; }
     if (sc.prevPhase === 'intro' && st.phase === 'ride') sc.cam.snap();
     if (sc.prevPhase === 'restart' && st.phase === 'ride') sc.cam.snap();
-    sc.prevPhase = st.phase;
+    // (a big jump along the route, or the first frame: no slow swoop across the board)
+    if (sc.prevPhase == null || (st.phase === 'ride' && sc.camS != null && Math.abs(st.s - sc.camS) > 30)) sc.cam.snap();
+    sc.camS = st.s; sc.prevPhase = st.phase;
     sc.cam.update(K, dt, null, sh);
     const foc = st.phase === 'intro' && sc.op ? sc.op.focus : cp;
     sc.lamps.update(foc, sc.t);

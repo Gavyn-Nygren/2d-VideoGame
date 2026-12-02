@@ -16,9 +16,11 @@
    Windows are lit here and there (about a quarter), each building in one warm or cool tint, so the city reads as
    solid buildings with lights in them rather than walls of light.
 
-   Stories (more after the look check): the rooftop party with a DJ, the window washer on the processor, the tram
-   with its passengers, the BYTE BURGER queue, the crane building a new chip, the searchlights, Nib hiding behind a
-   capacitor by the trace.
+   Stories: the rooftop party with a DJ, the window washer on the processor, the tram with its passengers, the BYTE
+   BURGER queue, the crane building a new chip, the searchlights, the school trip on a roof at the heroes' height
+   (they turn to watch and cheer), the billboard painters (WELCOME TO CIRCUIT CITY, half painted), the fire crew at an
+   overheating resistor, the match in the coil stadiums, the blimps, Nib hiding behind a capacitor by the trace. The
+   Sweeper's rail runs through it all on pylons (arcadecoin-sweeper.js).
 
    ARCADECOIN_CITY.build(K, sc) -> CC;  ARCADECOIN_CITY.update(K, CC, st, dt). Display only. All names made up. */
 'use strict';
@@ -239,6 +241,8 @@ const ARCADECOIN_CITY = (function () {
   // 'xfmr' (a transformer: laminated core, copper windings, warning tape), 'led' (a giant LED on its legs, a lighthouse),
   // 'pot' (a knob that slowly turns, creatures riding it). Returns the group.
   function building(K, sc, CC, x, z, w, d, h, o = {}) {
+    // (under the gear works the city stays low, so nothing pokes up among the gears: the board is far below there)
+    if (x > -135 && x < 125 && z < -88) h = Math.min(h, 14 + Math.abs(Math.round(x * 7 + z * 3)) % 9);
     const g = new T.Group(); g.position.set(x, BY, z); g.rotation.y = o.yaw || 0;
     const kind = o.kind || (o.label ? 'chip' : 'chip');
     let roofY = h + 0.6;
@@ -526,6 +530,7 @@ const ARCADECOIN_CITY = (function () {
     }
     // the stories go down first (their buildings stand where the story needs them; the streets stop at them)
     stories(K, sc, CC);
+    storiesMore(K, sc, CC);
     for (const l of lanes) for (const f of foot) if (Math.abs((l.x ? f.x : f.z) - l.at) < f.r + ROAD / 2) { const c = l.x ? f.z : f.x; l.cut.push([c - f.r - 1, c + f.r + 1]); }
     {
       const rm = M('roadM', () => toon('#ffffff', { map: roadTex() }));
@@ -765,6 +770,107 @@ const ARCADECOIN_CITY = (function () {
     }
   }
 
+  // more stories by the trace (after the first ones, before the streets): a school trip at the heroes' height, the
+  // billboard painters, the fire crew at an overheating resistor
+  function storiesMore(K, sc, CC) {
+    const U = CC.ups;
+    // a clear spot beside the trace at s (side +1 right, -1 left), d metres out, footprint half-size r
+    const spot = (s, side, d, r) => { for (let k = 0; k < 8; k++) for (const sd of [side, -side]) { const dd = d + k * 4, f = R.at(s), x = f.p[0] + f.br[0] * sd * dd, z = f.p[2] + f.br[2] * sd * dd; if (clear(x, z, r) && offRoad(x, z, r) && z < BZ1 - 10 - r) return { x, z, f, sd, dd }; } return null; };
+    const toward = (g, s) => { const f = R.at(s); return Math.atan2(f.p[0] - g.position.x, f.p[2] - g.position.z); };
+    // THE SCHOOL TRIP: a class on a viewing roof at the trace's own height, two rows holding hands, a teacher with a
+    // flag; they all turn to watch the heroes go by, and cheer
+    {
+      const s0 = A.split4a - 12, sp = spot(s0, 1, 17, 7);
+      if (sp) {
+        const h = Math.max(6, sp.f.p[1] - BY - 3);
+        const g = building(K, sc, CC, sp.x, sp.z, 12, 9, h, { label: 'EDU-4B', crowd: false, yaw: toward({ position: new T.Vector3(sp.x, 0, sp.z) }, s0) });
+        const roof = h + 0.9, kids = [];
+        for (let k = 0; k < 10; k++) { const a = LIFE.actor({ kind: pick(['blip', 'blip', 'floaty', 'crab']), col: pick(ARCADE.NEON), col2: '#ffffff', hat: pick(['cap', null, 'bow']), s: 1.3 }); a.position.set(-3.6 + (k % 5) * 1.8, roof, 1.2 + Math.floor(k / 5) * 2.0); g.add(a); kids.push(a); }
+        const teacher = LIFE.actor({ kind: 'stack', col: '#ffb050', col2: '#ffffff', hat: 'bow', s: 2.0 }); teacher.position.set(4.6, roof, 1.4); g.add(teacher);
+        const pole = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 2.6, 6).translate(0, 1.3, 0), toon('#c8ccd4')); pole.position.set(5.3, roof + 1.2, 1.4); g.add(pole);
+        const flag = new T.Mesh(new T.PlaneGeometry(1.2, 0.8).translate(0.6, 0, 0), toon('#ffe24a', { side: T.DoubleSide })); flag.position.set(5.35, roof + 3.4, 1.4); g.add(flag);
+        // a banner on the roof's edge and a rail
+        const ban = new T.Mesh(new T.PlaneGeometry(8, 1.1), toon('#ffffff', { map: K3D.paint('cc-class', 512, 72, (c, w, h2) => { c.fillStyle = '#f0e8d0'; c.fillRect(0, 0, w, h2); c.fillStyle = '#3a6ad8'; c.font = 'bold 44px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CLASS 4B  SCIENCE TRIP', w / 2, h2 / 2); }), side: T.DoubleSide })); ban.position.set(0, roof + 0.4, 4.6); g.add(ban);
+        const rail = mk(new T.BoxGeometry(12, 0.1, 0.1), toon('#c8ccd4'), 0.2); rail.position.set(0, roof + 1.0, 4.5); g.add(rail);
+        const bus = mk(K3D.roundBox(2.6, 2.4, 7, 0.5, 14), toon('#ffd23a', { emissive: '#ffb020', emissiveIntensity: 0.1 }), 0.6); bus.position.set(-9, 1.4, 0); g.add(bus);
+        const bw = new T.Mesh(new T.PlaneGeometry(5.6, 0.8), K3D.flat(hot('#fff6dc', 0.9))); bw.position.set(-7.68, 2.0, 0); bw.rotation.y = Math.PI / 2; g.add(bw);
+        g.updateMatrixWorld(true); sc.lamps.add(g.localToWorld(new T.Vector3(0, roof + 4, 2)), '#ffe8c8', 2.0, 18);
+        U.push((t, st) => {
+          const d = st.s - s0, look = d > -40 && d < 30, pt = look ? R.at(Math.max(0.5, st.s)).p : null;
+          kids.forEach((a, k) => { if (pt) { const wp = a.getWorldPosition(new T.Vector3()); a.rotation.y = Math.atan2(pt[0] - wp.x, pt[2] - wp.z) - g.rotation.y; } LIFE.pose(a, look ? (k % 3 ? 'cheer' : 'wave') : 'idle', t + k * 0.4); });
+          LIFE.pose(teacher, look ? 'wave' : 'idle', t); flag.rotation.y = Math.sin(t * 3) * 0.4;
+        });
+      }
+    }
+    // THE BILLBOARD PAINTERS: a big billboard beside the trace, half painted; two painters on a hanging plank, one
+    // with a roller on a pole, paint tins, a drip down the board
+    {
+      const s0 = A.gate2 - 16, sp = spot(s0, -1, 16, 6);
+      if (sp) {
+        const h = Math.max(8, sp.f.p[1] - BY - 2), g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0); K.add(g); foot.push({ x: sp.x, z: sp.z, r: 6 });
+        for (const sx of [-4, 4]) { const leg = mk(K3D.geo('cc-bbleg', () => new T.BoxGeometry(0.6, 1, 0.6).translate(0, 0.5, 0)), toon('#5a5866'), 0.4); leg.position.set(sx, 0, -0.4); leg.scale.y = h; g.add(leg); }
+        const tex = K3D.paint('cc-billboard', 512, 192, (c, w, h2) => {
+          c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, w, h2);
+          // the painted half (left), the pencilled outline still waiting (right)
+          c.save(); c.beginPath(); c.rect(0, 0, w * 0.58, h2); c.clip();
+          const gr = c.createLinearGradient(0, 0, 0, h2); gr.addColorStop(0, '#3a6ad8'); gr.addColorStop(1, '#1a3a8a'); c.fillStyle = gr; c.fillRect(0, 0, w, h2);
+          c.fillStyle = '#ffe24a'; c.font = 'bold 52px monospace'; c.textAlign = 'center'; c.fillText('WELCOME TO', w / 2, 70); c.font = 'bold 64px monospace'; c.fillText('CIRCUIT CITY', w / 2, 140); c.font = 'bold 22px monospace'; c.fillStyle = '#ffffff'; c.fillText('POP. 4,300  ·  HOME OF THE BYTE BURGER', w / 2, 176);
+          c.restore();
+          c.strokeStyle = 'rgba(80,80,90,0.5)'; c.lineWidth = 2; c.font = 'bold 52px monospace'; c.textAlign = 'center'; c.strokeText('WELCOME TO', w / 2, 70); c.font = 'bold 64px monospace'; c.strokeText('CIRCUIT CITY', w / 2, 140);
+          c.fillStyle = '#3a6ad8'; c.fillRect(w * 0.58 - 2, 0, 4, h2); c.fillRect(w * 0.58 + 4, 60, 3, 50); c.fillRect(w * 0.58 + 10, 120, 2, 40);
+        });
+        const board = mk(new T.BoxGeometry(12, 4.6, 0.4), [toon('#5a5866'), toon('#5a5866'), toon('#5a5866'), toon('#5a5866'), toon('#ffffff', { map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.18 }), toon('#5a5866')], 0.8); board.position.set(0, h + 2.3, 0); g.add(board);
+        // floodlights on the top, the plank on two ropes, the painters, the tins
+        for (const sx of [-4.5, 0, 4.5]) { const fl = mk(K3D.geo('cc-flood', () => new T.BoxGeometry(0.6, 0.3, 0.4)), toon('#2a2a32'), 0.3); fl.position.set(sx, h + 4.9, 0.6); g.add(fl); }
+        const plank = new T.Group(); plank.position.set(2.2, h + 0.6, 0.9); g.add(plank);
+        const pl = mk(new T.BoxGeometry(5, 0.2, 0.9), toon('#a07a48'), 0.3); plank.add(pl);
+        for (const sx of [-2.3, 2.3]) { const rope = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 4.4, 4).translate(0, 2.2, 0), toon('#d8d0b8')); rope.position.x = sx; plank.add(rope); }
+        const p1 = LIFE.actor({ kind: 'worker', col: '#ff5ad6', col2: '#ffffff', hat: 'cap', s: 1.5 }), p2 = LIFE.actor({ kind: 'worker', col: '#5aff8a', col2: '#ffffff', hat: 'hard', s: 1.5 });
+        p1.position.set(-1.2, 0.1, 0); p1.rotation.y = Math.PI; p2.position.set(1.2, 0.1, 0); p2.rotation.y = Math.PI; plank.add(p1); plank.add(p2);
+        const roller = new T.Group(); roller.position.set(1.5, 1.4, -0.2); plank.add(roller);
+        const rp = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 2.6, 5).translate(0, 1.3, 0), toon('#a07a48')); roller.add(rp);
+        const rh = mk(new T.CylinderGeometry(0.18, 0.18, 0.9, 10).rotateZ(Math.PI / 2), toon('#3a6ad8'), 0.3); rh.position.y = 2.6; roller.add(rh);
+        for (const x of [-2, 0.2]) { const tin = mk(K3D.geo('cc-tin', () => new T.CylinderGeometry(0.22, 0.22, 0.34, 10)), toon('#3a6ad8'), 0.3); tin.position.set(x, 0.27, 0.2); plank.add(tin); }
+        g.updateMatrixWorld(true); for (const sx of [-4.5, 0, 4.5]) { const p = g.localToWorld(new T.Vector3(sx, h + 4.7, 0.85)); sc.B.add(p.x, p.y, p.z, '#fff4dc', { size: 0.12, speed: 0 }); }
+        sc.lamps.add(g.localToWorld(new T.Vector3(0, h + 3, 4)), '#fff0dc', 1.8, 16);
+        U.push(t => { roller.rotation.x = -0.25 + Math.sin(t * 2.2) * 0.35; plank.position.y = h + 0.6 + Math.sin(t * 0.7) * 0.05; LIFE.pose(p1, 'spray', t); LIFE.pose(p2, 'work', t + 0.5); });
+      }
+    }
+    // THE FIRE CREW: a resistor hall overheating (wisps of smoke from its bands), a little red fire engine with its
+    // ladder up, two firefighters spraying an arc of water over it, a creature in pyjamas watching from a window
+    {
+      const s0 = A.bus2 - 12, sp = spot(s0, 1, 22, 9);
+      if (sp) {
+        const g = new T.Group(); g.position.set(sp.x, BY, sp.z); g.rotation.y = toward(g, s0) + Math.PI / 2; K.add(g); foot.push({ x: sp.x, z: sp.z, r: 9 });
+        const rs = ARCADE.resistor(K, { l: 12, r: 1.8 }); rs.position.set(0, 1.9, -2); g.add(rs);
+        const eng = new T.Group(); eng.position.set(0, 0, 4.2); g.add(eng);
+        const body = mk(K3D.roundBox(6, 2.2, 2.4, 0.4, 14), toon('#d83a2a', { emissive: '#8a1a10', emissiveIntensity: 0.15 }), 0.6); body.position.y = 1.4; eng.add(body);
+        const cab = mk(K3D.roundBox(2, 1.4, 2.3, 0.35, 12), toon('#d83a2a'), 0.5); cab.position.set(2.6, 2.9, 0); eng.add(cab);
+        const ws = new T.Mesh(new T.PlaneGeometry(1.8, 0.9), K3D.flat(hot('#cfe8ff', 0.7))); ws.position.set(3.62, 2.95, 0); ws.rotation.y = Math.PI / 2; eng.add(ws);
+        for (const sx of [-2, 2]) for (const sz of [-1.25, 1.25]) { const wh = mk(K3D.geo('cc-fwheel', () => new T.CylinderGeometry(0.55, 0.55, 0.4, 14).rotateX(Math.PI / 2)), toon('#1a1a22'), 0.3); wh.position.set(sx, 0.55, sz); eng.add(wh); }
+        const lad = new T.Group(); lad.position.set(-1, 2.6, 0); lad.rotation.z = 0.7; eng.add(lad);
+        for (const sz of [-0.4, 0.4]) { const r = mk(K3D.geo('cc-flad', () => new T.BoxGeometry(7, 0.12, 0.12).translate(3.5, 0, 0)), toon('#c8ccd4'), 0.2); r.position.z = sz; lad.add(r); }
+        for (let x = 0.3; x < 7; x += 0.5) { const r = new T.Mesh(K3D.geo('cc-frung', () => new T.BoxGeometry(0.06, 0.06, 0.8)), toon('#c8ccd4')); r.position.x = x; lad.add(r); }
+        eng.updateMatrixWorld(true);
+        const beacon = eng.localToWorld(new T.Vector3(2.6, 3.75, 0)); sc.B.add(beacon.x, beacon.y, beacon.z, '#4a8aff', { size: 0.2, speed: 4, blink: true }); sc.B.add(beacon.x, beacon.y, beacon.z + 0.01, '#ff3a2a', { size: 0.2, speed: 4, blink: true, phase: 0.5 });
+        const crew = []; for (let k = 0; k < 2; k++) { const a = LIFE.actor({ kind: 'worker', col: '#ffd23a', col2: '#d83a2a', hat: 'hard', s: 1.6 }); a.position.set(-1.5 + k * 2.4, 0.6, 2.0); a.rotation.y = Math.PI; g.add(a); crew.push(a); }
+        const hose = ARCADE.cable(K, [[-3, 1.4, 4.4], [-2.4, 0.3, 3.0], [-1.6, 1.0, 2.2]], { r: 0.12, col: '#c8b070', clips: 0 }); g.add(hose);
+        // the water: drops in an arc from the nozzle onto the hall (instanced), and smoke wisps rising from it
+        const nW = 60, wm = new T.InstancedMesh(K3D.geo('cc-drop', () => new T.SphereGeometry(0.1, 6, 4)), K3D.flat(hot('#9ad8ff', 0.8), { transparent: true, opacity: 0.8 }), nW); wm.userData.live = true; wm.frustumCulled = false; g.add(wm);
+        const nS = 26, smM = toon('#8a8894', { transparent: true, opacity: 0.45, depthWrite: false }), smk = new T.InstancedMesh(K3D.geo('cc-smoke', () => new T.IcosahedronGeometry(0.6, 1)), smM, nS); smk.userData.live = true; smk.frustumCulled = false; g.add(smk);
+        const watcher = LIFE.actor({ kind: 'blip', col: '#9a8aff', col2: '#ffffff', hat: 'bow', s: 1.4 }); watcher.position.set(-7, 0.6, 3); watcher.rotation.y = Math.PI / 2; g.add(watcher);
+        const m4 = new T.Matrix4(), q = new T.Quaternion(), v1 = new T.Vector3(1, 1, 1);
+        U.push(t => {
+          crew.forEach((a, k) => LIFE.pose(a, k ? 'spray' : 'work', t + k));
+          LIFE.pose(watcher, 'tremble', t);
+          for (let i = 0; i < nW; i++) { const u = ((t * 0.9 + i / nW) % 1); const x = -1.5 + u * 2.2, y = 2.0 + 4.2 * u * (1 - u) * 2.2, z = 1.8 - u * 3.6; m4.compose(new T.Vector3(x + Math.sin(i) * 0.1, y, z), q, v1); wm.setMatrixAt(i, m4); }
+          wm.instanceMatrix.needsUpdate = true;
+          for (let i = 0; i < nS; i++) { const u = ((t * 0.12 + i / nS) % 1), sc2 = 0.4 + u * 1.6; m4.compose(new T.Vector3(-4 + (i % 5) * 2 + Math.sin(t * 0.5 + i) * 0.6 * u, 3.4 + u * 9, -2 + Math.cos(i * 1.7) * 0.8 + u * 1.5), q, new T.Vector3(sc2, sc2, sc2)); smk.setMatrixAt(i, m4); }
+          smk.instanceMatrix.needsUpdate = true;
+        });
+      }
+    }
+  }
 
   // NIB in the city (after the capacitor towers are up)
   function nibStory(K, sc, CC) {

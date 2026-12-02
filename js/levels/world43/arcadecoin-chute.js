@@ -250,16 +250,55 @@ const ARCADECOIN_CHUTE = (function () {
       root.add(im);
     }
 
-    // --- the START button (the end of the ride): a huge round arcade button in a chrome bezel, lit from inside
+    // --- the START button (the end of the ride): a huge round arcade button, like the ones on the cabinet's own panel.
+    // A black panel plate (printed rings, PRESS arrows, 1P/2P, four chrome screws), a chrome bezel with a rolled lip,
+    // and the glossy green cap: a shine across its top, START printed on it, a ring of bulbs round the bezel
     {
       const g = new T.Group(); placeAt(g, A.start + 6, 0, -0.4); g.userData.live = true;
-      const bez = K3D.mesh(new T.CylinderGeometry(8.4, 8.8, 1.2, 64), K3D.toon('#c8ccd8', { emissive: '#8a90a0', emissiveIntensity: 0.2 }), { ink: INK, inkW: 1 }); g.add(bez);
-      const capM = K3D.toon('#3aff7a', { emissive: '#3aff7a', emissiveIntensity: 0.45 });
-      const cap = K3D.mesh(new T.SphereGeometry(7.6, 64, 16, 0, Math.PI * 2, 0, Math.PI * 0.18), capM, { ink: INK, inkW: 1 });
-      cap.scale.set(1, 0.9, 1); cap.position.y = -6.6; g.add(cap);
-      const word = new T.Mesh(new T.PlaneGeometry(9, 3), K3D.flat(hot('#ffffff', 1.4), { map: K3D.paint('ac-startword', 512, 170, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = 'bold 130px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#0a3a1a'; c.fillText('START', w / 2 + 6, h / 2 + 8); c.fillStyle = '#ffffff'; c.fillText('START', w / 2, h / 2); }), transparent: true, depthWrite: false }));
-      word.rotation.x = -Math.PI / 2; word.position.y = 0.95; g.add(word);
-      B.ring([0, 0, 0], 8.6, 64, ['#ffffff', '#ffe24a'], { size: 0.14, speed: 5, step: 0.4 });
+      const plateTex = K3D.paint('ac-startplate', 1024, 1024, (c, w, h) => {
+        c.fillStyle = '#16181f'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2600; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)'; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+        c.strokeStyle = 'rgba(255,226,74,0.55)'; c.lineWidth = 6; c.setLineDash([22, 14]);
+        c.beginPath(); c.arc(w / 2, h / 2, 455, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 3; c.beginPath(); c.arc(w / 2, h / 2, 482, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#ffe24a'; c.font = 'bold 44px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const txt = (t, a, r) => { c.save(); c.translate(w / 2, h / 2); c.rotate(a); c.fillText(t, 0, -r); c.restore(); };
+        txt('PRESS', 0, 488); txt('1 OR 2 PLAYERS', Math.PI, 488); txt('1P', -Math.PI / 2, 486); txt('2P', Math.PI / 2, 486);
+        for (let k = 0; k < 8; k++) { c.save(); c.translate(w / 2, h / 2); c.rotate(k * Math.PI / 4 + Math.PI / 8); c.fillStyle = k % 2 ? '#ff8a3a' : '#4ae8ff'; c.beginPath(); c.moveTo(0, -430); c.lineTo(-16, -455); c.lineTo(16, -455); c.closePath(); c.fill(); c.restore(); }
+        c.fillStyle = 'rgba(255,255,255,0.35)'; c.font = 'bold 22px monospace'; c.fillText('ARCADEMADE NO.43', w / 2, h - 30);
+        c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+      });
+      const plate = K3D.mesh(new T.BoxGeometry(22, 0.7, 22), [K3D.toon('#16181f'), K3D.toon('#16181f'), K3D.toon('#ffffff', { map: plateTex }), K3D.toon('#16181f'), K3D.toon('#16181f'), K3D.toon('#16181f')], { ink: INK, inkW: 1 });
+      plate.position.y = -0.55; g.add(plate);
+      const chrome = K3D.toon('#d8dce6', { emissive: '#8a90a0', emissiveIntensity: 0.18 });
+      for (const [x, z] of [[-9.8, -9.8], [9.8, -9.8], [-9.8, 9.8], [9.8, 9.8]]) {
+        const sc = K3D.mesh(new T.CylinderGeometry(0.42, 0.42, 0.16, 16), chrome, { ink: INK, inkW: 1 }); sc.position.set(x, -0.15, z); g.add(sc);
+        const slot = new T.Mesh(new T.BoxGeometry(0.6, 0.05, 0.09), K3D.toon('#3a3e48')); slot.position.set(x, -0.06, z); slot.rotation.y = (x * 3 + z) % 1.5; g.add(slot);
+      }
+      const bez = K3D.mesh(new T.CylinderGeometry(8.7, 9.3, 0.9, 72), chrome, { ink: INK, inkW: 1 }); bez.position.y = -0.05; g.add(bez);
+      const lip = K3D.mesh(new T.TorusGeometry(8.25, 0.42, 10, 72).rotateX(Math.PI / 2), chrome, { ink: INK, inkW: 1 }); lip.position.y = 0.42; g.add(lip);
+      const well = new T.Mesh(new T.CylinderGeometry(7.95, 7.95, 0.2, 72), K3D.toon('#0e2a16')); well.position.y = 0.3; g.add(well);
+      const capTex = K3D.paint('ac-startcap', 1024, 1024, (c, w, h) => {
+        const gr = c.createRadialGradient(w * 0.42, h * 0.4, 30, w / 2, h / 2, w / 2);
+        gr.addColorStop(0, '#b8ffcc'); gr.addColorStop(0.45, '#4af07a'); gr.addColorStop(0.85, '#18b04a'); gr.addColorStop(1, '#0c6a2a');
+        c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 40, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(w * 0.36, h * 0.26, w * 0.26, h * 0.08, -0.45, 0, Math.PI * 2); c.fill();
+        c.font = 'bold 210px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = 'rgba(6,50,20,0.75)'; c.fillText('START', w / 2 + 10, h / 2 + 14);
+        c.fillStyle = '#ffffff'; c.fillText('START', w / 2, h / 2);
+        c.font = 'bold 56px monospace'; c.fillStyle = 'rgba(6,60,24,0.8)'; c.fillText('- PUSH -', w / 2, h / 2 + 170);
+        for (let i = 0; i < 400; i++) { c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+      });
+      const capM = K3D.toon('#ffffff', { map: capTex, emissive: '#3aff7a', emissiveIntensity: 0.35 });
+      const capSide = K3D.toon('#1ec850', { emissive: '#3aff7a', emissiveIntensity: 0.25 });
+      // (the cap is a group so the press moves the whole of it; cap.position.y is its rest height + the press)
+      const cap = new T.Group(); cap.userData.rest = 0; g.add(cap);
+      const disc = K3D.mesh(new T.CylinderGeometry(7.75, 7.75, 0.5, 72), [capSide, capM, capSide], { ink: INK, inkW: 1 }); disc.position.y = 0.48; cap.add(disc);
+      const rim = K3D.mesh(new T.TorusGeometry(7.55, 0.2, 8, 72).rotateX(Math.PI / 2), capSide); rim.position.y = 0.74; cap.add(rim);
+      // (the bulbs go round the bezel in the button's own tilt: placed through its matrix, the pool is in world space)
+      g.updateMatrix();
+      for (let k = 0; k < 64; k++) { const an = k / 64 * Math.PI * 2, v = new T.Vector3(Math.cos(an) * 8.95, 0.42, Math.sin(an) * 8.95).applyMatrix4(g.matrix); B.add(v.x, v.y, v.z, k % 2 ? '#ffe24a' : '#ffffff', { size: 0.14, speed: 5, phase: k * 0.4 }); }
       CH.start = { g, cap, capM };
       root.add(g);
     }
@@ -622,7 +661,7 @@ const ARCADECOIN_CHUTE = (function () {
     }
     if (CH.pulse) CH.pulse.offset.y = -t * 0.6;
     // the START button glows brighter as the coins come; pressed by the landing
-    if (CH.start) { const d = Math.max(0, 1 - (A.start - st.s) / 60); CH.start.capM.emissiveIntensity = 0.45 + d * 0.8 + (st.phase === 'start' || st.phase === 'done' ? 0.8 + Math.sin(t * 10) * 0.3 : 0); CH.start.cap.position.y = -6.6 - (st.phase === 'start' || st.phase === 'done' ? 0.35 : 0); }
+    if (CH.start) { const d = Math.max(0, 1 - (A.start - st.s) / 60), on = st.phase === 'start' || st.phase === 'done'; CH.start.capM.emissiveIntensity = 0.3 + d * 0.3 + (on ? 0.35 + Math.sin(t * 8) * 0.12 : 0); CH.start.cap.position.y = on ? -0.32 : 0; }
   }
 
   return { build, update, Geo, CW, quatAt, placeAt, runs };
