@@ -194,12 +194,17 @@ const OLYMPUS = (function () {
       const c = new T.Mesh(K3D.geo('oly-cloudQ', () => new T.PlaneGeometry(1, 0.5)), m);
       c.scale.set(s, s, 1); c.position.set(Math.sin(a) * d, rr(10, 160) + s * 0.12, Math.cos(a) * d);
       c.renderOrder = -15; c.frustumCulled = false; clouds.add(c); list.push({ m: c, a, d, v: rr(0.0006, 0.0016) * (rnd() < 0.5 ? 1 : -1) });
+      if (o.gap) { const g0 = o.gap[0], hw = o.gap[1]; let da = a - g0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; if (Math.abs(da) < hw) list[list.length - 1].a = g0 + Math.sign(da || 1) * (hw + rr(0, 0.1)); }
     }
     K.tick(dt => {
       const cam = K.camera;
       dome.position.copy(cam.position);
       clouds.position.set(cam.position.x, 0, cam.position.z);
-      for (const c of list) { c.a += c.v * dt; c.m.position.x = Math.sin(c.a) * c.d; c.m.position.z = Math.cos(c.a) * c.d; c.m.rotation.y = Math.atan2(-c.m.position.x, -c.m.position.z); }
+      for (const c of list) {
+        c.a += c.v * dt; c.m.position.x = Math.sin(c.a) * c.d; c.m.position.z = Math.cos(c.a) * c.d; c.m.rotation.y = Math.atan2(-c.m.position.x, -c.m.position.z);
+        // (a cloud drifting into the gap in front of the mountain fades out)
+        if (o.gap) { let da = c.a - o.gap[0]; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; c.m.material.opacity = Math.max(0, Math.min(1, (Math.abs(da) - o.gap[1] * 0.7) / (o.gap[1] * 0.3))); c.m.visible = c.m.material.opacity > 0.01; }
+      }
     });
     return {
       dome, clouds, u,
@@ -215,10 +220,11 @@ const OLYMPUS = (function () {
     // a ridged peak on a polar grid: the summit, two shoulders, ridges running down, terraces where the temples sit
     const NR = 46, NA = 120, pos = [], col = [], idx = [];
     const haze = new T.Color(o.haze || '#cfd8e4'), snow = new T.Color('#f6f8fb'), snowSh = new T.Color('#c8d4ea'), rock = new T.Color('#9a8e8c'), rockD = new T.Color('#7c7482'), forest = new T.Color('#5d7a54'), meadow = new T.Color('#8fa35e');
+    const shp = o.shape || 1.35;
     const peaks = [{ x: 0, z: 0, h: 1, r: 0.55 }, { x: -0.36, z: 0.08, h: 0.72, r: 0.36 }, { x: 0.4, z: 0.05, h: 0.62, r: 0.34 }, { x: 0.12, z: -0.3, h: 0.7, r: 0.4 }];
     const hAt = (x, z) => {
       let hh = 0;
-      for (const p of peaks) { const d = Math.hypot(x - p.x, z - p.z) / p.r; if (d < 1) hh = Math.max(hh, p.h * Math.pow(1 - d, 1.35)); }
+      for (const p of peaks) { const d = Math.hypot(x - p.x, z - p.z) / p.r; if (d < 1) hh = Math.max(hh, p.h * Math.pow(1 - d, shp)); }
       const a = Math.atan2(x, z), r = Math.hypot(x, z);
       hh *= 1 + 0.1 * Math.sin(a * 7 + r * 9) + 0.05 * Math.sin(a * 17 - r * 21);
       // terraces (flat shelves) on the shoulders
@@ -246,7 +252,7 @@ const OLYMPUS = (function () {
     tmat.fog = rmat.fog = smat.fog = false;
     const spots = o.temples || [[0.02, 0.12, 1.6], [-0.3, 0.14, 1.1], [0.33, 0.12, 1.1], [-0.16, 0.24, 0.9], [0.2, 0.25, 0.9], [0.0, 0.33, 0.8], [-0.44, 0.2, 0.7], [0.08, 0.05, 1.3]];
     for (const [x, z, s] of spots) {
-      const t = new T.Group(), sc = s * R * 0.022, y = hAt(x, z) * H;
+      const t = new T.Group(), sc = s * R * (o.templeK || 0.022), y = hAt(x, z) * H;
       t.position.set(x * R, y, z * R * 0.8); t.scale.setScalar(sc);
       const base = new T.Mesh(K3D.geo('oly-tBase', () => new T.BoxGeometry(2.4, 0.3, 1.4)), tmat); base.position.y = 0.15; t.add(base);
       for (let i = 0; i < 6; i++) { const cl = new T.Mesh(K3D.geo('oly-tCol', () => new T.CylinderGeometry(0.09, 0.1, 1.1, 6)), tmat); cl.position.set(-1 + i * 0.4, 0.85, 0.55); t.add(cl); const c2 = cl.clone(); c2.position.z = -0.55; t.add(c2); }
@@ -265,10 +271,10 @@ const OLYMPUS = (function () {
     // belts of cloud round the shoulders (they drift)
     const belt = [], bg = new T.Group(); g.add(bg);
     for (let i = 0; i < (o.belt != null ? o.belt : 14); i++) {
-      const a = (i / 14) * Math.PI * 1.2 - Math.PI * 0.6 + rr(-0.1, 0.1), r = R * rr(0.38, 0.62), s = R * rr(0.25, 0.42);
+      const a = (i / 14) * Math.PI * 1.2 - Math.PI * 0.6 + rr(-0.1, 0.1), r = R * rr(0.38, 0.62), s = R * rr(0.22, 0.36);
       const cm = K3D.flat('#ffffff', { map: O.cloudTex(i % 6), transparent: true, depthWrite: false, opacity: 0.92 }); cm.fog = false;
       const c = new T.Mesh(K3D.geo('oly-cloudQ', () => new T.PlaneGeometry(1, 0.5)), cm);
-      c.scale.set(s, s, 1); c.position.set(Math.sin(a) * r, H * rr(0.28, 0.5), Math.cos(a) * r * 0.8 + R * 0.25); c.renderOrder = -12;
+      c.scale.set(s, s, 1); c.position.set(Math.sin(a) * r, H * rr(o.beltY ? o.beltY[0] : 0.28, o.beltY ? o.beltY[1] : 0.5), Math.cos(a) * r * 0.8 + R * 0.25); c.renderOrder = -12;
       bg.add(c); belt.push({ c, a, r, v: rr(0.002, 0.005) });
     }
     K.tick(dt => { for (const b of belt) { b.a += b.v * dt * 0.3; b.c.position.x = Math.sin(b.a) * b.r; } });

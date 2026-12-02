@@ -57,7 +57,9 @@ const OLYHYDRA_SCENE = (function () {
     c.fillStyle = '#6e5738'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 160; i++) { const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 40; c.fillStyle = rnd() < 0.5 ? `rgba(70,52,32,${0.2 + rnd() * 0.3})` : `rgba(150,124,84,${0.12 + rnd() * 0.2})`; c.beginPath(); c.ellipse(x, y, r, r * rr(0.4, 1), rnd() * 3, 0, Math.PI * 2); c.fill(); }
     // wet puddles (sky in them), reed bits, pebbles, cracked dry patches
-    for (let i = 0; i < 14; i++) { const x = rnd() * w, y = rnd() * h, r = 10 + rnd() * 26; c.fillStyle = 'rgba(64,58,46,0.85)'; c.beginPath(); c.ellipse(x, y, r, r * 0.6, rnd() * 3, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(190,200,200,0.35)'; c.beginPath(); c.ellipse(x - r * 0.2, y - r * 0.15, r * 0.5, r * 0.18, 0.2, 0, Math.PI * 2); c.fill(); }
+    for (let i = 0; i < 4; i++) { const x = rnd() * w, y = rnd() * h, r = 16 + rnd() * 30; c.fillStyle = 'rgba(78,68,52,0.6)'; c.beginPath(); c.ellipse(x, y, r, r * 0.6, rnd() * 3, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(190,200,200,0.3)'; c.beginPath(); c.ellipse(x - r * 0.2, y - r * 0.15, r * 0.5, r * 0.16, 0.2, 0, Math.PI * 2); c.fill(); }
+    // drying cracks, a few green weed patches, old reed litter in drifts
+    for (let i = 0; i < 10; i++) { c.fillStyle = `rgba(${80 + rnd() * 30},${110 + rnd() * 30},50,0.28)`; c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 12 + rnd() * 30, 6 + rnd() * 14, rnd() * 3, 0, Math.PI * 2); c.fill(); }
     for (let i = 0; i < 120; i++) { c.strokeStyle = `rgba(200,180,120,${0.3 + rnd() * 0.4})`; c.lineWidth = 1; c.beginPath(); const x = rnd() * w, y = rnd() * h, a = rnd() * 6; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); c.stroke(); }
     for (let i = 0; i < 80; i++) { c.fillStyle = rnd() < 0.5 ? '#8a8070' : '#5a5040'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 0, Math.PI * 2); c.fill(); }
     for (let k = 0; k < 4; k++) { const cx = rnd() * w, cy = rnd() * h; c.strokeStyle = 'rgba(60,44,26,0.5)'; c.lineWidth = 1.2; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(cx, cy); let x = cx, y = cy; for (let j = 0; j < 4; j++) { x += rr(-14, 14); y += rr(-14, 14); c.lineTo(x, y); } c.stroke(); } }
@@ -169,7 +171,7 @@ const OLYHYDRA_SCENE = (function () {
 
   /* ======================= the water ======================= */
   function water(K) {
-    const u = SC.waterU = { uT: { value: 0 }, uDeep: { value: C3('#3c5a46') }, uShallow: { value: C3('#5e7a58') }, uSky: { value: C3('#bcd6e2') }, uWeed: { value: C3('#7f9a3c') },
+    const u = SC.waterU = { uT: { value: 0 }, uDeep: { value: C3('#3c5a46') }, uShallow: { value: C3('#5e7a58') }, uSky: { value: C3('#a9bfc4') }, uWeed: { value: C3('#7f9a3c') },
       uSunDir: { value: V(-0.55, 0.62, 0.55).normalize() }, uSunCol: { value: C3('#fff0c8') }, uRings: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, -99, 0)) }, uRain: { value: 0 } };
     const m = K3D.toon('#ffffff');
     m.onBeforeCompile = sh => {
@@ -195,7 +197,11 @@ const OLYHYDRA_SCENE = (function () {
           vec3 Nw = normalize(vec3(gr.x, 1.0, gr.y));
           float fres = pow(1.0 - max(dot(Nw, Vd), 0.0), 2.5);
           vec3 wc = mix(uDeep, uShallow, fbm(wp2 * 0.05) * 0.8);
-          wc = mix(wc, uSky, clamp(0.12 + fres * 0.85, 0.0, 0.82));
+          // where the reed beds stand thick the water lies in their shade (the same field the reeds grow by)
+          float bed = 0.5 + 0.3 * sin(wp2.x * 0.21 + wp2.y * 0.13) * cos(wp2.y * 0.17 - wp2.x * 0.07) + 0.2 * sin(wp2.x * 0.53 + 1.3) * sin(wp2.y * 0.41);
+          float shade = smoothstep(0.38, 0.62, bed) * (0.6 + 0.4 * fbm(wp2 * 0.7));
+          wc = mix(wc, uSky, clamp(0.1 + fres * 0.6, 0.0, 0.5) * (1.0 - shade * 0.55));
+          wc *= 1.0 - shade * 0.28;
           wc = mix(wc, uWeed * (0.78 + 0.4 * fbm(wp2 * 1.3)), weed * 0.92);
           wc += ring * 0.12;
           vec4 diffuseColor = vec4(wc, opacity);`)
@@ -390,7 +396,7 @@ const OLYHYDRA_SCENE = (function () {
       const tb = new T.Group(); tb.position.set(-6.4, HM.PLANK, 2.6); tb.rotation.y = 0.2; g.add(tb);
       const top = mk(new T.BoxGeometry(1.3, 0.07, 0.8), plank); top.position.y = 0.55; tb.add(top);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = mk(new T.BoxGeometry(0.07, 0.55, 0.07), toon('#5a4430')); l.position.set(sx * 0.55, 0.27, sz * 0.32); tb.add(l); }
-      for (const [x, z] of [[-0.35, 0.1], [0.2, -0.15]]) { const bw = mk(K3D.geo('ohs-bowl', () => new T.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), toon('#c76a3c', { side: T.DoubleSide })); bw.position.set(x, 0.72, z); bw.rotation.x = Math.PI; tb.add(bw); const soup = new T.Mesh(K3D.geo('ohs-soup', () => new T.CircleGeometry(0.11, 12).rotateX(-Math.PI / 2)), toon('#a8803a')); soup.position.set(x, 0.66, z); tb.add(soup); }
+      for (const [x, z] of [[-0.35, 0.1], [0.2, -0.15]]) { const bw = mk(K3D.geo('ohs-bowl', () => new T.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), toon('#c76a3c', { side: T.DoubleSide })); bw.position.set(x, 0.72, z); tb.add(bw); const soup = new T.Mesh(K3D.geo('ohs-soup', () => new T.CircleGeometry(0.11, 12).rotateX(-Math.PI / 2)), toon('#a8803a')); soup.position.set(x, 0.66, z); tb.add(soup); }
       const bread = mk(K3D.geo('ohs-bread', () => { const s = new T.SphereGeometry(0.14, 10, 8); s.scale(1, 0.55, 0.8); return s; }), toon('#d8a058')); bread.position.set(0.4, 0.64, 0.15); tb.add(bread);
       const cup = mk(K3D.geo('ohs-cup', () => new T.CylinderGeometry(0.05, 0.04, 0.1, 10, 1, true)), toon('#2a2220', { side: T.DoubleSide })); cup.position.set(0.0, 0.64, 0.25); cup.rotation.z = Math.PI / 2; tb.add(cup);
       const spill = new T.Mesh(K3D.geo('ohs-spill', () => new T.CircleGeometry(0.14, 10).rotateX(-Math.PI / 2)), toon('#7a2a3a')); spill.position.set(0.12, 0.595, 0.25); spill.scale.set(1.4, 1, 0.8); tb.add(spill);
@@ -420,9 +426,9 @@ const OLYHYDRA_SCENE = (function () {
     { const sh = new T.Group(); sh.position.set(-4.2, HM.PLANK, 4.4); g.add(sh);
       const pil = mk(new T.BoxGeometry(0.45, 1.1, 0.45), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }))); pil.position.y = 0.55; sh.add(pil);
       const top = mk(new T.BoxGeometry(0.6, 0.1, 0.6), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }))); top.position.y = 1.15; sh.add(top);
-      const ow = O.owl(); ow.position.y = 1.2; ow.scale.setScalar(0.9); ow.rotation.y = 0.3; ow.traverse(o2 => { if (o2.isMesh && !o2.userData.ink) o2.material = M('owlStone', () => K3D.toon('#d8d0bc')); }); sh.add(ow);
+      const ow = O.owl(); ow.position.y = 1.2; ow.scale.setScalar(0.9); ow.rotation.y = 0.3; ow.pose('perch', 0, 0); ow.traverse(o2 => { if (o2.isMesh && !o2.userData.ink) o2.material = M('owlStone', () => K3D.toon('#d8d0bc')); }); sh.add(ow);
       for (let i = 0; i < 3; i++) { const fl = mk(K3D.geo('ohs-flower', () => new T.SphereGeometry(0.05, 6, 4)), toon(['#f2c83a', '#e8e0f0', '#d86a7a'][i])); fl.position.set(-0.25 + i * 0.22, 0.06, 0.32); sh.add(fl); }
-      const bowl = mk(K3D.geo('ohs-bowl', () => new T.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), toon('#c76a3c', { side: T.DoubleSide })); bowl.rotation.x = Math.PI; bowl.position.set(0.3, 0.12, 0.3); sh.add(bowl);
+      const bowl = mk(K3D.geo('ohs-bowl', () => new T.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), toon('#c76a3c', { side: T.DoubleSide })); bowl.position.set(0.3, 0.12, 0.3); sh.add(bowl);
     }
     // warning signs painted with a row of teeth (one being repainted with more), and with eyes
     const sign = (x, z, r, kind, h = 1.5) => { const s = new T.Group(); s.position.set(x, 0, z); s.rotation.y = r; g.add(s); const p = mk(new T.CylinderGeometry(0.05, 0.06, h + 1, 5), toon('#6a5238')); p.position.y = (h - 1) / 2; s.add(p); const b = mk(new T.BoxGeometry(1.0, 0.5, 0.05), M('sign|' + kind, () => K3D.toon('#ffffff', { map: signTex(kind) }))); b.position.set(0, h - 0.1, 0.05); b.rotation.z = rr(-0.08, 0.08); s.add(b); return s; };
@@ -481,7 +487,9 @@ const OLYHYDRA_SCENE = (function () {
       b.add(thorns);
       // a few blood-red berries and the band
       for (let i = 0; i < 10; i++) { const be = new T.Mesh(K3D.geo('ohs-berry', () => new T.SphereGeometry(0.035, 6, 4)), toon('#5a1830')); be.position.set(rr(-w / 2, w / 2), rr(0.3, 1.6), rr(-0.4, 0.4)); b.add(be); }
-      const band = new T.Mesh(K3D.geo('ohs-bband|' + w.toFixed(1), () => new T.BoxGeometry(w + 0.1, 0.16, 0.95)), bandM); band.position.y = 1.0; band.userData.noSee = true; b.add(band);
+      // the band: a bright ribbon tied round the thorns
+      const band = new T.Mesh(K3D.geo('ohs-bband', () => new T.TorusGeometry(1, 0.06, 6, 56).rotateX(Math.PI / 2)), bandM); band.scale.set(w / 2 + 0.12, 1.5, 0.56); band.position.y = 1.0; band.rotation.z = 0.05; band.userData.noSee = true; b.add(band);
+      for (const sx of [-1, 1]) { const tail = new T.Mesh(K3D.geo('ohs-bbandTail', () => new T.BoxGeometry(0.07, 0.42, 0.02).translate(0, -0.2, 0)), bandM); tail.position.set(sx * 0.16, 1.0, 0.56); tail.rotation.z = sx * 0.35; b.add(tail); }
       SC.feat[f.id] = { g: b, band, kind: 'bramble', f };
     }
     // ropes and their log bridges: the bridge stands hauled up at the far side of its channel; cutting drops it
@@ -576,9 +584,22 @@ const OLYHYDRA_SCENE = (function () {
     const porch = solidsAll.find(s => s.id === 'porch');
     const ps = O.slab({ w: porch.w, d: porch.d, h: 0.4, cracks: true }); ps.position.set(porch.x, HM.STONE, porch.z); g.add(ps);
     for (let i = 0; i < 2; i++) { const st = O.slab({ w: porch.w - 0.8 - i * 0.6, d: 0.5, h: 0.3, cracks: false }); st.position.set(porch.x, -0.06 - i * 0.12, porch.z + porch.d / 2 + 0.25 + i * 0.5); g.add(st); }
-    for (const sx of [-1, 1]) { const c = O.column({ h: 4.6, r: 0.38, capital: 'ionic', moss: 0.6, paint: true }); c.position.set(porch.x + sx * 3.0, HM.STONE, porch.z - 0.9); g.add(c); }
-    const arch = mk(new T.BoxGeometry(7.0, 0.42, 1.0), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }))); arch.position.set(porch.x, HM.STONE + 5.25, porch.z - 0.9); g.add(arch);
-    const ped = O.pediment({ w: 7.2, h: 1.6, d: 1.0 }); ped.position.set(porch.x, HM.STONE + 5.46, porch.z - 0.9); ped.rotation.z = 0.04; g.add(ped);
+    // its roof came down long ago: one column still stands, one is broken; the carved gable lies face-up in the mud
+    { const c = O.column({ h: 4.6, r: 0.38, capital: 'ionic', moss: 0.6, paint: true }); c.position.set(porch.x - 3.0, HM.STONE, porch.z - 0.9); g.add(c); }
+    { const c = O.column({ h: 4.6, r: 0.38, broken: 0.5, moss: 0.8, paint: true }); c.position.set(porch.x + 3.0, HM.STONE, porch.z - 0.9); g.add(c); }
+    { const ped = O.pediment({ w: 7.2, h: 1.6, d: 1.0 }); ped.position.set(porch.x + 6.4, -0.25, porch.z + 1.2); ped.rotation.set(-Math.PI / 2 + 0.22, 0.35, 0); g.add(ped); }
+    // the back of the old temple still stands beyond the ring: two tall columns, the lintel and the carved gable,
+    // facing the way the heroes come (a backdrop, outside the fight)
+    { const bx = TP.x - 0.5, bz = TP.z - TP.r - 4.2, mm = M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }));
+      const base = O.slab({ w: 10.5, d: 2.6, h: 0.6, cracks: true }); base.position.set(bx, -0.2, bz); g.add(base);
+      for (const sx of [-1, -0.33, 0.33, 1]) { const c = O.column({ h: 7.6, r: 0.5, capital: 'ionic', moss: 1.1, paint: sx > 0 }); c.position.set(bx + sx * 4.3, 0.1, bz); g.add(c); }
+      const arch = mk(new T.BoxGeometry(10.2, 0.6, 1.2), mm); arch.position.set(bx, 8.75, bz); g.add(arch);
+      const frieze = mk(new T.BoxGeometry(10.0, 0.5, 1.1), M('keyM', () => { const tx = O.keyBand('#2a2220', '#b9694a'); tx.repeat.set(9, 1); return K3D.toon('#ffffff', { map: tx }); })); frieze.position.set(bx, 9.3, bz); g.add(frieze);
+      const ped = O.pediment({ w: 10.6, h: 2.2, d: 1.2 }); ped.position.set(bx, 9.55, bz); ped.rotation.z = -0.03; g.add(ped);
+      // ivy down one side, a bird's nest on the lintel
+      for (let i = 0; i < 14; i++) { const l = mk(K3D.geo('ohs-ivyL', () => { const s2 = new T.SphereGeometry(0.16, 6, 4); s2.scale(1, 0.8, 0.3); return s2; }), toon(i % 2 ? '#4f7a3a' : '#6a9a48'), { ink: false }); l.position.set(bx + 4.3 + rr(-0.5, 0.5), 8.6 - i * 0.55 + rr(-0.2, 0.2), bz + 0.55); g.add(l); }
+      const nest = mk(K3D.geo('ohs-nest', () => new T.TorusGeometry(0.35, 0.14, 6, 12).rotateX(Math.PI / 2)), toon('#8a6a44')); nest.position.set(bx - 3.2, 9.15, bz + 0.2); g.add(nest);
+    }
     // offerings on the porch steps: pots, wreaths, a toy boat
     for (const [x, z, k] of [[-2.2, 1.2, 0], [2.6, 1.3, 1], [-2.9, 0.4, 2]]) { const p = O.amphora({ h: 0.5, kind: ['amphora', 'krater', 'hydria'][k], k }); p.position.set(porch.x + x, HM.STONE + 0.0, porch.z + z); g.add(p); }
     for (const [x, z] of [[-1.2, 1.4], [1.4, 1.45]]) { const wr = mk(K3D.geo('ohs-offWreath', () => new T.TorusGeometry(0.2, 0.05, 5, 14).rotateX(Math.PI / 2)), toon('#5f9a4a')); wr.position.set(porch.x + x, HM.STONE + 0.03, porch.z + z); g.add(wr); }
@@ -680,7 +701,7 @@ const OLYHYDRA_SCENE = (function () {
     const mm = M('mistM', () => K3D.flat('#f4f2e8', { map: O.mistTex(), transparent: true, depthWrite: false, opacity: 0.8 }));
     for (let i = 0; i < 46; i++) {
       const x = rr(-60, 60), z = rr(-10, -190), s = rr(10, 24);
-      if (Math.abs(x - HM.roadNear(x, z).x) < 4 && z > -76) continue;
+      if (HM.roadNear(x, z).d < 14 || Math.hypot(x - CL.x, z - CL.z) < CL.r + 10 || Math.hypot(x - TP.x, z - TP.z) < TP.r + 10 || z > -20) continue;
       const m = new T.Mesh(K3D.geo('ohs-mistQ', () => new T.PlaneGeometry(1, 0.5)), mm);
       m.scale.set(s, s * 0.6, 1); m.position.set(x, rr(0.2, 1.4), z); m.renderOrder = 8; m.userData.live = true;
       K.add(m); SC.mists.push({ m, x, z, v: rr(0.08, 0.25), ph: rnd() * 6 });
@@ -699,11 +720,17 @@ const OLYHYDRA_SCENE = (function () {
       for (let k = 0; k < n; k++) { const c = O.cypress({ h: rr(5, 9) }); c.position.set(x + rr(-n * 0.6, n * 0.6), 0, z + rr(-n * 0.4, n * 0.4)); g.add(c); }
       for (let k = 0; k < 2; k++) { const o = O.olive({ h: rr(3, 4.5) }); o.position.set(x + rr(-n * 0.7, n * 0.7), 0, z + rr(-n * 0.5, n * 0.5)); g.add(o); }
     }
-    // far shores: long low hills in haze, toward the mountain
-    const hillM = (c) => { const m = K3D.toon(c); return m; };
-    for (const [x, z, w, h, c] of [[-160, -420, 380, 26, '#8fa07a'], [180, -460, 420, 34, '#93a684'], [0, -600, 700, 48, '#a3b09a'], [-300, -560, 400, 60, '#a8b4a6'], [320, -620, 460, 70, '#aeb9ae']]) {
-      const hm = new T.Mesh(K3D.geo('ohs-hill', () => { const s = new T.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) * (1 + 0.2 * Math.sin(a.getX(i) * 9))); s.computeVertexNormals(); return s; }), hillM(c));
-      hm.scale.set(w / 2, h, w / 5); hm.position.set(x, WY - 1, z); hm.castShadow = false; hm.receiveShadow = false; g.add(hm);
+    // far shores: long low hills in haze, toward the mountain (no fog: their own haze, so they keep their woods and fields)
+    const hillTex = K3D.paint('ohs-hillTex', 512, 128, (c, w, h) => {
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(${200 + rnd() * 40},${200 + rnd() * 40},${150 + rnd() * 40},0.35)`; c.fillRect(rnd() * w, rnd() * h, 20 + rnd() * 60, 6 + rnd() * 14); }
+      for (let i = 0; i < 900; i++) { const y = h * (0.15 + rnd() * 0.85), r = 1.5 + rnd() * 3; c.fillStyle = `rgba(${70 + rnd() * 30},${100 + rnd() * 30},${80 + rnd() * 20},${0.35 + rnd() * 0.35})`; c.beginPath(); c.arc(rnd() * w, y, r, 0, Math.PI * 2); c.fill(); }
+      for (let i = 0; i < 6; i++) { const x = rnd() * w, y = h * rr(0.3, 0.7); c.fillStyle = 'rgba(250,246,236,0.9)'; c.fillRect(x, y, 4, 3); c.fillStyle = 'rgba(190,120,90,0.8)'; c.fillRect(x - 1, y - 2, 6, 2); }
+    }, { repeat: true });
+    for (const [x, z, w, h, c] of [[-160, -420, 380, 22, '#9fb39a'], [180, -460, 420, 28, '#a3b6a2'], [0, -600, 700, 36, '#afbfb0'], [-300, -560, 400, 46, '#b3c1b6'], [320, -620, 460, 52, '#b7c4bb']]) {
+      const hm = new T.Mesh(K3D.geo('ohs-hill', () => { const s = new T.SphereGeometry(1, 48, 10, 0, Math.PI * 2, 0, Math.PI / 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) * (1 + 0.22 * Math.sin(a.getX(i) * 9) + 0.1 * Math.sin(a.getZ(i) * 23))); s.computeVertexNormals(); return s; }), M('hill|' + c, () => { const m = K3D.toon(c, { map: hillTex }); m.fog = false; return m; }));
+      hm.material.map.repeat.set(6, 1);
+      hm.scale.set(w / 2, h, w / 5); hm.position.set(x, WY - 1, z); hm.castShadow = false; hm.receiveShadow = false; hm.userData.live = true; g.add(hm);
     }
   }
 
@@ -751,7 +778,7 @@ const OLYHYDRA_SCENE = (function () {
         g.updateMatrixWorld(true); hand = g.localToWorld(tmp.set(0, 0.45, 0)).clone();
         K3D.heroPose(h, { x: b.x, y, z: b.z, heading, speed: 0, vy: 0, hands: [null, hand], mood }, 0);
         // the cloak flaps as Pip runs
-        if (hh.flap) hh.flap.rotation.x = -0.15 - Math.min(0.8, sp * 0.7) + Math.sin(t * 9) * 0.06 * Math.min(1, sp + 0.2);
+        if (hh.flap) hh.flap.rotation.x = 0.1 + Math.min(0.8, sp * 0.7) + Math.sin(t * 9) * 0.06 * Math.min(1, sp + 0.2);
         // its light: a small warm pool
         g.userData.tip.getWorldPosition(tmp2);
         SC.torchLight.position.copy(tmp2).add(tmp.set(0, 0.25, 0));
@@ -834,8 +861,8 @@ const OLYHYDRA_SCENE = (function () {
     K.scene.background = new T.Color('#e8e4cc');
     K.bloom = { strength: 0.32, threshold: 1.25, radius: 0.8 };
     K.maxBlur = 1.2; K.focusRange = 30;
-    SC.sky = O.sky(K, { top: '#6aa8de', horizon: '#f6ead0', glow: '#ffe2a8', low: '#e2e0cc', sun: [-0.62, 0.3, -0.72], banks: 30 });
-    SC.olympus = O.mountain(K, { x: -110, z: -1500, h: 470, r: 700, haze: '#d6dce6', hazeK: 0.38 });
+    SC.sky = O.sky(K, { top: '#6aa8de', horizon: '#f6ead0', glow: '#ffe2a8', low: '#e2e0cc', sun: [-0.62, 0.3, -0.72], banks: 30, gap: [Math.atan2(-110, -1750), 0.42] });
+    SC.olympus = O.mountain(K, { x: -110, z: -1750, h: 340, r: 900, shape: 0.9, beltY: [0.14, 0.26], belt: 10, templeK: 0.015, haze: '#d6dce6', hazeK: 0.38 });
     water(K);
     const stat = new T.Group(); K.add(stat);
     const live = new T.Group(); live.userData.live = true; K.add(live);
@@ -886,7 +913,8 @@ const OLYHYDRA_SCENE = (function () {
     for (const sp of st.stumps) if (sp.state === 'fresh') pts.push(V(sp.x, 1.5, sp.z));
     for (const gl of st.globs) if (!gl.done) pts.push(V(gl.tx, 0, gl.tz));
     const aim = c.clone().add(V(...z.ahead));
-    if (st.arena) { const A = HM.arenas[st.arena].floor; aim.lerp(V(A.x, 0.5, A.z), 0.35); }
+    // in an arena the aim leans a little toward its middle (never far: the heroes must stay up off the bottom edge)
+    if (st.arena) { const A = HM.arenas[st.arena].floor, dx = A.x - c.x, dz = A.z - c.z, dl = Math.hypot(dx, dz), k = Math.min(2.5, dl * 0.3) / (dl || 1); aim.x += dx * k; aim.z += dz * k; }
     // the camera sits back at `elev` degrees above the aim, its gaze lifted to `look` degrees down
     const el = z.elev * Math.PI / 180, lk = z.look * Math.PI / 180;
     proj.fov = z.fov; proj.aspect = K.camera.aspect; proj.near = 0.25; proj.far = 2600; proj.updateProjectionMatrix();
@@ -894,11 +922,12 @@ const OLYHYDRA_SCENE = (function () {
       proj.position.set(aim.x, aim.y + Math.sin(el) * d, aim.z + Math.cos(el) * d);
       proj.lookAt(proj.position.x, proj.position.y - Math.sin(lk) * 10, proj.position.z - Math.cos(lk) * 10);
       proj.updateMatrixWorld(true);
-      for (const p of pts) { tmp.copy(p).project(proj); if (Math.abs(tmp.x) > 0.86 || tmp.y > 0.84 || tmp.y < -0.8 || tmp.z > 1) return false; }
+      for (let i = 0; i < pts.length; i++) { tmp.copy(pts[i]).project(proj); if (Math.abs(tmp.x) > 0.86 || tmp.y > 0.84 || tmp.y < (i < 2 ? -0.6 : -0.8) || tmp.z > 1) return false; }
       return true;
     };
     let lo = z.min, hi = z.max;
-    if (!fits(hi)) lo = hi; else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    if (!fits(hi)) { pts.length = 2; if (!fits(hi)) lo = hi; } // (cannot hold everything: the heroes come first)
+    if (lo < hi) for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
     const d = Math.max(lo, hi);
     const pos = V(aim.x, aim.y + Math.sin(el) * d, aim.z + Math.cos(el) * d);
     const at = pos.clone().add(V(0, -Math.sin(lk) * d, -Math.cos(lk) * d));
@@ -955,7 +984,7 @@ const OLYHYDRA_SCENE = (function () {
     // features
     for (const f of HM.feat.brambles) {
       const v = SC.feat[f.id], bt = st.burned[f.id];
-      if (bt == null) { v.g.visible = true; v.g.scale.set(1, 1, 1); v.band.material.color.setScalar(1).multiplyScalar(0.9 + Math.sin(t * 4) * 0.1); continue; }
+      if (bt == null) { v.g.visible = true; v.g.scale.set(1, 1, 1); v.band.material.color.set('#ff9a3a').multiplyScalar(0.9 + Math.sin(t * 4) * 0.1); continue; }
       const age = st.t - bt; v.band.visible = false;
       v.g.scale.set(1, Math.max(0.02, 1 - age / 1.2), 1); v.g.visible = age < 1.3;
       if (age < 1.1 && Math.random() < dt * 60) SC.pfx.emit(Math.random() < 0.6 ? 'spark' : 'ember', f.x + (Math.random() - 0.5) * 3, 0.3 + Math.random() * 1.5 * (1 - age), f.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5), 2, (Math.random() - 0.5), 0.9, 1.2);
@@ -975,12 +1004,12 @@ const OLYHYDRA_SCENE = (function () {
       const post = v.top;
       if (ct == null) {
         v.rope.visible = true; const mid = top.clone().add(post).multiplyScalar(0.5); v.rope.position.copy(mid); v.rope.scale.set(1, top.distanceTo(post), 1); v.rope.quaternion.setFromUnitVectors(V(0, 1, 0), tmp2.copy(top).sub(post).normalize());
-        v.pale.visible = true; const pp = post.clone().lerp(top, 0.14); v.pale.position.copy(pp); v.pale.quaternion.copy(v.rope.quaternion); v.pale.material.color.setScalar(0.9 + Math.sin(t * 4) * 0.1);
+        v.pale.visible = true; const pp = post.clone().lerp(top, 0.14); v.pale.position.copy(pp); v.pale.quaternion.copy(v.rope.quaternion); v.pale.material.color.set('#f2f8ff').multiplyScalar(0.9 + Math.sin(t * 4) * 0.1);
       } else { v.rope.visible = true; v.rope.position.set(post.x, post.y - 0.4, post.z); v.rope.scale.set(1, 0.8, 1); v.rope.quaternion.identity(); v.rope.rotation.z = Math.sin(t * 3) * 0.2; v.pale.visible = false; }
     }
     for (const f of HM.feat.vines) {
       const v = SC.feat[f.id], ct = st.cut[f.id];
-      if (ct == null) { v.band.visible = true; v.band.material.color.setScalar(0.9 + Math.sin(t * 4) * 0.1); v.strands.forEach((s, i) => { s.rotation.x = Math.sin(t * 1.3 + i) * 0.04; s.position.y = 2.72; s.visible = true; }); }
+      if (ct == null) { v.band.visible = true; v.band.material.color.set('#f2f8ff').multiplyScalar(0.9 + Math.sin(t * 4) * 0.1); v.strands.forEach((s, i) => { s.rotation.x = Math.sin(t * 1.3 + i) * 0.04; s.position.y = 2.72; s.visible = true; }); }
       else { const age = st.t - ct; v.band.visible = false; v.strands.forEach((s, i) => { s.position.y = 2.72 - Math.min(2.6, age * age * 6 + (i % 3) * 0.1 * age); s.rotation.x = Math.min(1.4, age * (1 + (i % 4) * 0.4)) * (i % 2 ? 1 : -1); s.visible = age < 3; }); }
     }
     // braziers: lit ones burn; the nearest three lend their light

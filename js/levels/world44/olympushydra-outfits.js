@@ -27,7 +27,12 @@ const OLYHYDRA_GEAR = (function () {
   // front, 0.75 the back; v 0 the feet, 1 the top). The body's own outline draws round it.
   const shell = (key, k, painter) => {
     const tex = K3D.paint('oh-shell|' + key, 512, 256, (c, w, h) => { c.clearRect(0, 0, w, h); painter(c, w, h); });
-    const m = K3D.mesh(K3D.geo('oh-shell|' + k, () => K3D.roundBox(BW * k, BH * (1 + (k - 1) * 0.5), BD * k, 0.6, 40)), K3D.mat('oh-shellM|' + key, () => K3D.toon('#ffffff', { map: tex, alphaTest: 0.5 })), { ink: false });
+    const m = K3D.mesh(K3D.geo('oh-shell|' + k, () => {
+      // (v runs straight up the height, so the painted bands land where they are drawn)
+      const H = BH * (1 + (k - 1) * 0.5), g = K3D.roundBox(BW * k, H, BD * k, 0.6, 40), p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setY(i, p.getY(i) / H);
+      return g;
+    }), K3D.mat('oh-shellM|' + key, () => K3D.toon('#ffffff', { map: tex, alphaTest: 0.5 })), { ink: false });
     m.position.y = -BH * 0.17 - BH * (k - 1) * 0.25;
     return m;
   };
@@ -72,8 +77,8 @@ const OLYHYDRA_GEAR = (function () {
     // a short olive cloak hanging from the shoulders down the back, pinned at the left; it flaps (userData.flap)
     const g = new T.Group();
     const geo = K3D.geo('oh-cloak', () => {
-      const c = new T.CylinderGeometry(BW * 0.56, BW * 0.66, BH * 0.62, 16, 6, true, Math.PI * 0.62, Math.PI * 0.76);
-      c.translate(0, -BH * 0.31, 0); return c;
+      const c = new T.CylinderGeometry(BW * 0.53, BW * 0.62, BH * 0.5, 16, 6, true, Math.PI * 0.6, Math.PI * 0.8);
+      c.translate(0, -BH * 0.25, 0); c.scale(1, 1, BD / BW * 1.12); return c;
     });
     const tex = K3D.paint('oh-cloakTex', 128, 128, (c, w, h) => { c.fillStyle = '#6f7d3a'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 10) { c.fillStyle = 'rgba(40,50,20,0.25)'; c.fillRect(x, 0, 3, h); } c.fillStyle = '#c9a54a'; c.fillRect(0, h - 10, w, 5); });
     const cl = mk(geo, K3D.mat('oh|cloak', () => K3D.toon('#ffffff', { map: tex, side: T.DoubleSide })), { ink: '#3a4020', inkW: 0.6 });

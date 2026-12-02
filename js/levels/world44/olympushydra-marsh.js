@@ -182,11 +182,13 @@ const HYDRA_MARSH = (function () {
     { id: 'heart', name: 'The Heart of the Marsh', start: [[13.2, -109.6], [14.8, -109.6]], target: 120 },
   ];
   // the camera for a spot (by the pair's middle): pitch, distance range, and how far ahead along the way to look
+  // camera zones: the camera sits `elev` degrees above the aim point, its gaze lifted to `look` degrees down,
+  // so the far marsh and Olympus show along the top of the picture; distance is fitted between min and max
   HM.camAt = function (x, z, st) {
-    if (st && st.arena === 'temple' || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.r + 2) return { pitch: 44, min: 20, max: 30, ahead: [0, 0, -2.5], fov: 36 };
-    if (Math.hypot(x - CLEAR.x, z - CLEAR.z) < CLEAR.r + 3) return { pitch: 40, min: 17, max: 26, ahead: [-0.5, 0, -2.5], fov: 36 };
-    if (z < -88) return { pitch: 40, min: 15, max: 22, ahead: [1.2, 0, -4], fov: 36 };
-    return { pitch: 38, min: 13, max: 19, ahead: [0, 0, -4.5], fov: 36 };
+    if (st && st.arena === 'temple' || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.r + 2) return { elev: 31, look: 20, min: 16, max: 32, ahead: [0, 0, -0.5], fov: 50 };
+    if (st && st.arena === 'clear' || Math.hypot(x - CLEAR.x, z - CLEAR.z) < CLEAR.r + 3) return { elev: 30, look: 19, min: 14, max: 28, ahead: [0, 0, -0.5], fov: 50 };
+    if (z < -88) return { elev: 24, look: 14, min: 12, max: 19, ahead: [0.6, 0, -1.2], fov: 46 };
+    return { elev: 22, look: 13, min: 11, max: 17, ahead: [0, 0, -1], fov: 46 };
   };
   return HM;
 })();

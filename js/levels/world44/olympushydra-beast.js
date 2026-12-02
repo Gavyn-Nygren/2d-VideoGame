@@ -116,7 +116,7 @@ const OLYHYDRA_BEAST = (function () {
     const n = (NR + 1) * (NS + 1);
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
     for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { uv[(i * (NS + 1) + j) * 2] = i / NR * 5; uv[(i * (NS + 1) + j) * 2 + 1] = j / NS; }
-    for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + 1, c = a + NS + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + 1, c = a + NS + 1, d = c + 1; idx.push(a, b, c, b, d, c); } // (wound to face out)
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
     geo.setAttribute('inkNormal', new T.BufferAttribute(nor, 3)); geo.setIndex(idx);
@@ -271,7 +271,7 @@ const OLYHYDRA_BEAST = (function () {
     for (const id of Object.keys(HM.arenas)) {
       const A = HM.arenas[id], b = A.body;
       const big = id === 'temple';
-      const body = bodyMesh(big ? 3.4 : 2.6, big ? 2.6 : 1.6);
+      const body = bodyMesh(big ? 3.4 : 2.6, big ? 1.5 : 1.3);
       body.position.set(b.x, b.y - 2.6, b.z); body.rotation.y = Math.atan2(A.floor.x - b.x, A.floor.z - b.z);
       B.root.add(body); B.bodies[id] = { g: body, rise: 0, A };
     }
@@ -317,7 +317,7 @@ const OLYHYDRA_BEAST = (function () {
     let v = B.heads.get(hd.id);
     if (!v) {
       const head = headMesh(hd.kind, hd.look);
-      const small = hd.small ? 0.78 : hd.arena === 'clear' ? 1.0 : 1.1;
+      const small = hd.small ? 0.9 : hd.arena === 'clear' ? 1.25 : 1.35;
       head.scale.setScalar(small);
       const neck = neckMesh(hd.kind, hd.look === 3);
       B.root.add(head); B.root.add(neck);
@@ -411,7 +411,7 @@ const OLYHYDRA_BEAST = (function () {
       P[3].set(hd.hx, hd.hy, hd.hz).addScaledVector(fwd, 0.05 * s);
       P[2].copy(P[3]).addScaledVector(fwd, -Math.min(2.4, L * 0.35) * s).add(tA.set(0, lowHead ? 1.6 : 0.4, 0));
       ref.set(dx, 0, dz).normalize().multiplyScalar(0.8).add(tB2.set(0, -0.6, 0));
-      const r0 = (hd.arena === 'clear' ? 0.5 : 0.56) * (hd.small ? 0.8 : 1), r1 = 0.27 * s;
+      const r0 = (hd.arena === 'clear' ? 0.36 : 0.4) * (hd.small ? 0.8 : 1), r1 = 0.21 * s;
       shapeNeck(v.neck, r0, r1, ref, hd.ph, t);
       placeExtras(v, hd, r0, r1);
       // a stuck neck: the pale band (Bo) or the orange plates band (Pip), and the reach ring on the ground
@@ -524,7 +524,7 @@ const OLYHYDRA_BEAST = (function () {
     P[2].set(ex + (root.x - ex) * 0.25, ey + 1.6 - sink, ez + (root.z - ez) * 0.25);
     P[3].set(ex, ey, ez);
     ref.set(ex - root.x, 0, ez - root.z).normalize().multiplyScalar(0.8).add(tB2.set(0, -0.6, 0));
-    const r0 = (hd.arena === 'clear' ? 0.5 : 0.56) * (hd.small ? 0.8 : 1), r1 = 0.3 * v.small;
+    const r0 = (hd.arena === 'clear' ? 0.36 : 0.4) * (hd.small ? 0.8 : 1), r1 = 0.23 * v.small;
     shapeNeck(v.neck, r0, r1, ref, hd.ph, t);
     for (const e of v.extras) e.m.visible = false;
     curveTan(1, qv);
