@@ -85,7 +85,7 @@
     // a cold brazier on the way: Pip lights it
     if (me === 0) for (const f of HM.feat.braziers) if (!f.cover && !f.temple && !mst.braz[f.id].lit && mst.torch && Math.abs(f.s - on) < 3.5) { const [qx, qz] = HM.beside(f.s, -1.7); Object.assign(out, stick(p, qx, qz)); return out; }
     // the torch is out on the road: back to the nearest lit brazier
-    if (me === 0 && !mst.torch) { const f = nearestLit(mst, b); if (f) { Object.assign(out, stick(p, f.x, f.z)); cpuSay(p, 'My torch is out!'); return out; } }
+    if (me === 0 && !mst.torch) { const f = nearestLit(mst, b); if (f) { Object.assign(out, f.s != null ? backTo(p, on, f) : stick(p, f.x, f.z)); cpuSay(p, 'My torch is out!'); return out; } }
     // the job at the block
     if (nb && nb.s - on < 2.4) {
       if (nb.k === 'bramble' && me === 0) { const [tx, tz] = HM.beside(nb.s - 1.1, 0); Object.assign(out, stick(p, tx, tz, true)); out.act = hyp(b.x - tx, b.z - tz) < 0.8; return out; }
@@ -98,16 +98,39 @@
       if ((nb.k === 'vine' || nb.k === 'chan') && me === 0) cpuSay(p, nb.k === 'vine' ? 'Cut the vines!' : 'Cut the rope!');
     }
     // the partner far behind: wait (a person may dawdle; never run off alone)
-    if (os >= 0 && on - os > 5 && on > 3) goal = Math.min(goal, on);
-    const t = HM.roadAt(Math.min(goal, HM.roadLen + 4)), past = goal > HM.roadLen;
+    // (never at the lip of a gap or the turtle: wait a step back from it, and no jump while waiting)
+    let waiting = false;
+    if (os >= 0 && on - os > 5 && on > 3 && !cutAt(on)) {
+      waiting = true; goal = Math.min(goal, on);
+      for (const c of HM.cuts) if (c.kind !== 'channel' && c.s0 > on - 0.2 && c.s0 < on + 1.2) goal = Math.min(goal, c.s0 - 0.9);
+    }
+    // off to the side (a brazier's bank): back onto the middle of the road first, then on along it
+    const t = HM.roadAt(Math.min(goal, near.d > 0.9 ? on + 0.8 : goal, HM.roadLen + 4)), past = goal > HM.roadLen;
     const tx = past ? HM.CLEAR.x : t.x, tz = past ? HM.CLEAR.z + 3 : t.z;
     Object.assign(out, stick(p, tx, tz, goal <= on + 0.2));
     // jumps: roots, gaps, and onto and off the turtle
+    if (waiting) return out;
     const ahead = s => s > on && s < on + 0.75;
     for (const f of HM.feat.roots) if (ahead(f.s - 0.35)) out.jump = true;
     for (const c of HM.cuts) {
       if (c.kind === 'gap' && ahead(c.s0 - 0.25)) out.jump = true;
       if (c.kind === 'turtle') { const m = (c.s0 + c.s1) / 2; if (ahead(c.s0 - 0.3) || (on > m - 0.5 && on < m + 0.6 && on + 0.5 > m + 0.5)) out.jump = true; }
+    }
+    if (cutAt(on) && cutAt(on).kind === 'gap') out.jump = true;
+    // held at the lip of a gap or the turtle by a teeter while the way goes on: jump it
+    if (b.teeter > 0 && b.ground && goal > on + 0.3 && HM.cuts.some(c => c.kind !== 'channel' && c.s0 - on > -0.3 && c.s0 - on < 1.2)) out.jump = true;
+    return out;
+  }
+  // along the road to a brazier beside it (either way), jumping roots and gaps on the way, then a step from its bowl
+  function backTo(p, on, f) {
+    const r = HM.roadAt(f.s), vx = f.x - r.x, vz = f.z - r.z, vl = hyp(vx, vz) || 1, k = Math.max(0, vl - 1.0) / vl;
+    if (Math.abs(f.s - on) < 1.2) return stick(p, r.x + vx * k, r.z + vz * k, true);
+    const dir = Math.sign(f.s - on), t = HM.roadAt(on + dir * Math.min(2.4, Math.abs(f.s - on))), out = stick(p, t.x, t.z);
+    const inWay = s2 => (s2 - on) * dir > 0 && (s2 - on) * dir < 0.75;
+    for (const q of HM.feat.roots) if (inWay(q.s - dir * 0.35)) out.jump = true;
+    for (const c of HM.cuts) {
+      if (c.kind === 'gap' && inWay(dir > 0 ? c.s0 - 0.25 : c.s1 + 0.25)) out.jump = true;
+      if (c.kind === 'turtle') { const m = (c.s0 + c.s1) / 2; if (inWay(dir > 0 ? c.s0 - 0.3 : c.s1 + 0.3) || ((on - m) * dir > 0 && (on - m) * dir < 0.6)) out.jump = true; }
     }
     if (cutAt(on) && cutAt(on).kind === 'gap') out.jump = true;
     return out;
@@ -120,11 +143,24 @@
   }
 
   /* ---------- the fight (an arena) ---------- */
+  // where Bo stands to chop: beside the neck on the side away from Pip, else the other side, else a step toward the
+  // head; always a spot on the floor still in reach of the band (a neck stuck near the body has its band close to the
+  // body, where the floor's own edge would otherwise push Bo out of reach)
+  function chopSpot(A, h, cx, cz, b, ob) {
+    const nx = h.rx - cx, nz = h.rz - cz, nl = hyp(nx, nz) || 1, ux = nx / nl, uz = nz / nl, R = HM.REACH.chop - 0.4;
+    const sides = [[uz, -ux], [-uz, ux]].sort((a, c) => hyp(ob.x - (cx + c[0]), ob.z - (cz + c[1])) - hyp(ob.x - (cx + a[0]), ob.z - (cz + a[1])));
+    const dirs = [...sides, [sides[0][0] - ux, sides[0][1] - uz], [sides[1][0] - ux, sides[1][1] - uz], [-ux, -uz]];
+    for (const [dx, dz] of dirs) {
+      const l = hyp(dx, dz) || 1, [tx, tz] = inFloor(A, cx + dx / l * 0.9, cz + dz / l * 0.9, 0.45);
+      if (hyp(tx - cx, tz - cz) < R) return [tx, tz];
+    }
+    return inFloor(A, cx - ux * 0.9, cz - uz * 0.9, 0.4);
+  }
   function fightStep(st, p, o, mst, A, out, info) {
     const b = p.b3, me = p.id, ob = o.b3, S = OH().S, R = HM.REACH;
     const stuck = mst.heads.filter(h => h.state === 'stuck');
     const fresh = mst.stumps.filter(s => s.state === 'fresh').sort((a, c) => (c.active - a.active));
-    const go = (x, z, slow) => { const [tx, tz] = inFloor(A, x, z); Object.assign(out, stick(p, tx, tz, slow)); return [tx, tz]; };
+    const go = (x, z, slow, pad) => { const [tx, tz] = inFloor(A, x, z, pad); Object.assign(out, stick(p, tx, tz, slow)); return [tx, tz]; };
     if (me === 1) {
       // BO: a stuck neck (the one the person stands by, or the nearest)
       const pick = stuck.slice().sort((a, c) => score(a) - score(c))[0];
@@ -132,9 +168,9 @@
       if (pick) {
         const [cx, cz] = OH().bandAt(pick), d = hyp(b.x - cx, b.z - cz);
         // stand beside the neck (not under it), on the side away from where Pip waits, facing the band
-        const nx = pick.rx - cx, nz = pick.rz - cz, nl = hyp(nx, nz) || 1, bx = cx + nz / nl * 0.9, bz = cz - nx / nl * 0.9;
-        if (pick.plates) { go(bx, bz, true); cpuSay(p, 'Burn the plates!'); return out; }
-        go(bx, bz, true);
+        const [bx, bz] = chopSpot(A, pick, cx, cz, b, ob);
+        if (pick.plates) { go(bx, bz, true, 0.45); cpuSay(p, 'Burn the plates!'); return out; }
+        go(bx, bz, true, 0.45);
         if (d < R.chop - 0.25) {
           const sx = cx + (pick.rx - cx) * 0.1, sz = cz + (pick.rz - cz) * 0.1;
           const pipNear = hyp(ob.x - sx, ob.z - sz) < 3.2 && mst.torch && mst.hero[0].daze <= 0 && mst.hero[0].water <= 0;
@@ -200,8 +236,9 @@
   /* ---------- between the arenas: the stones to the temple, the temple's braziers ---------- */
   function pathStep(st, p, o, mst, out) {
     const b = p.b3, me = p.id, T = HM.TEMPLE;
-    if (mst.part === 0 && mst.ev.rise != null) {
-      // over the risen stones to the porch
+    // over the risen stones to the porch (also once the temple part has begun, while this hero is still out on them:
+    // the partner may have stepped in first, and the braziers lie across the water from the stones)
+    if (mst.ev.rise != null && (mst.part === 0 || hyp(b.x - T.x, b.z - T.z) > T.r + 0.5)) {
       const pts = [[6.4, -91], ...HM.rise, [14, -112]];
       let i = st.stone || 0;
       while (i < pts.length - 1 && hyp(b.x - pts[i][0], b.z - pts[i][1]) < 1.1) i++;

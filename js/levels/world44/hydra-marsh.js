@@ -11,7 +11,8 @@
    Bo's swing also cuts ropes and vines (pale bands) and slime globs in the air. Pip's hold also burns brambles (orange
    bands) and a shell head's plates; anywhere else Pip's press waves the torch overhead and CALLS the nearest free head,
    whose next strike is aimed at Pip (its eyes turn orange). Walking into a cold brazier with a lit torch lights it;
-   walking into a lit one with a dead torch relights the torch. A slime glob or open water puts the torch out.
+   walking into a lit one with a dead torch relights the torch. A slime glob, or being knocked into open water, puts
+   the torch out (a slip into the water on your own does not: Pip holds it up).
    A hero who is bitten, swept or splashed is flung a short way and DAZED for S.DAZE s. There is no health and no way to
    lose. Falling into open water puts a hero back on the last safe ground.
    Every head follows the same routine (see headStep): looks, warns (a shadow follows the hero, slower than a run),
@@ -21,6 +22,8 @@
    Gold help (announced): live heads at 5 or 6 for 45 s, three stumps in a row grown back, or a part going on twice its
    target time: the stump time becomes S.STUMP_HELP, heads stay stuck longer, the hydra strikes more slowly and a gold
    ring shows Pip where to stand. Off again when the live heads are back to 3 or fewer.
+   Steady feet (announced): after S.GUARD_FALLS slips into the water of their own, the edges hold that hero at the lip
+   for the rest of the level (MOVER3 guard); a jump still goes.
    Parts (HYDRA_MARSH.parts) are places, never cards: the reed path and the scout head's clearing, the sunken temple,
    (the causeway and the heart of the marsh: after the look gate). State lives in G.mst; the rules never read the
    renderer (K3D.noRender plays the same). Names are prefixed olympushydra. */
@@ -28,7 +31,7 @@
 const OLYHYDRA = (function () {
   const HM = HYDRA_MARSH;
   const S = {
-    WALK: 0.66, MUD: 0.56, WATER_T: 0.7, DAZE: 2.0, UP_SAFE: 1.0, FLING: 5.2, FLING_UP: 5.5,
+    WALK: 0.66, MUD: 0.56, WATER_T: 0.7, GUARD_FALLS: 2, DAZE: 2.0, UP_SAFE: 1.0, FLING: 5.2, FLING_UP: 5.5,
     LOOK: 0.6, WARN: 1.2, WARN_SCOUT: 2.0, LOCK: 0.3, STRIKE: 0.2, STUCK: 3.5, STUCK_SCOUT: 6, STUCK_SHELL: 5, STUCK_HELP: 5,
     BOUNCE: 0.7, PULL: 0.7, STUMP: 5, STUMP_HELP: 8, SEAR: 0.8, BURN: 0.8, PLATES: 0.8, GROW: 2.0, SEAL_SINK: 3.0,
     SHADOW_V: 2.3, SHADOW_V_HELP: 1.7, HIT_R: 0.95, STAGGER: 0.8, MAX_WARN: 2, MAX_HEADS: 6,
@@ -57,7 +60,7 @@ const OLYHYDRA = (function () {
   function fresh(st, from) {
     Object.assign(st, {
       t: 0, phase: 'play', phaseT: 0, part: 0, partT: 0, partStartT: 0, arena: null, rng: 9157, fx: [], fxSeq: 0, fired: {}, words: [], taught: {},
-      hero: [0, 1].map(k => ({ daze: 0, safe: 0, swing: 0, swingHit: null, hold: 0, holdTgt: null, wave: 0, slow: 0, water: 0, lastSafe: null, safeT: 0, fling: false, mud: 0, bites: 0, idle: 0 })),
+      hero: [0, 1].map(k => ({ daze: 0, safe: 0, swing: 0, swingHit: null, hold: 0, holdTgt: null, wave: 0, slow: 0, water: 0, lastSafe: null, safeT: 0, fling: false, mud: 0, bites: 0, idle: 0, falls: 0 })),
       torch: true, braz: {}, burned: {}, cut: {}, heads: [], stumps: [], sweeps: [], globs: [], nextAtk: 0, lastTgt: 1, headN: 0,
       sealed: 0, grown: 0, grownRun: 0, bitten: 0, globsCut: 0, called: 0, grownByPart: [0, 0, 0, 0], help: false, helpT: -99, helpN: 0, liveHighT: 0,
       ev: {}, finished: false, endT: 0, stoneRise: 0, templeLit: 0,
@@ -121,7 +124,7 @@ const OLYHYDRA = (function () {
     st.fx.push({ k: 'bite', who: k, why, x: b.x, z: b.z, t: st.t });
     Sfx.play(why === 'sweep' ? 'olympushydraSweep' : 'olympushydraStrike');
     if (typeof rumble === 'function') rumble(k, 0.5, 0.7, 240);
-    // a hero flung into the water loses the torch's flame (Pip) like any other splash
+    // a hero flung into the water: Pip's flame goes out when they land in it (heroStep)
     return true;
   }
   CO.fling = fling;
@@ -158,7 +161,7 @@ const OLYHYDRA = (function () {
         const kind = b.ground && b.on ? b.on.kind : 'plank';
         let speed = kind === 'mud' ? S.MUD : S.WALK;
         if (h.slow > 0) speed *= S.GLOB_SLOW_K;
-        MOVER3.step(p, st.w, dt, { speed, dir: busy ? { x: 0, z: 0, s: 0 } : d, jump: !busy, teeter: true });
+        MOVER3.step(p, st.w, dt, { speed, dir: busy ? { x: 0, z: 0, s: 0 } : d, jump: !busy, teeter: true, guard: h.falls >= S.GUARD_FALLS });
         if (b.ground && b.on && b.on.kind === 'mud' && Math.hypot(b.vx, b.vz) > 0.5) h.mud = Math.min(1, h.mud + dt * 0.004);
       }
       // ground: the last safe spot (to come back to from the water), and the water itself
@@ -167,9 +170,14 @@ const OLYHYDRA = (function () {
         if (h.safeT > 0.25) { h.safeT = 0; h.lastSafe = [b.x, b.y + 0.05, b.z]; }
       }
       if (b.ground && b.on && b.on.kind === 'water') {
+        // knocked in by the hydra: the flame goes out. A missed jump or a step off the edge: Pip holds the torch up
+        // out of the water and keeps it (so a slip on the road never means a long walk back to a brazier)
+        const knocked = h.fling;
         h.water = S.WATER_T; h.daze = 0; h.fling = false; h.hold = 0; h.holdTgt = null;
-        st.fx.push({ k: 'splash', who: k, x: b.x, z: b.z, t: st.t }); Sfx.play('olympushydraSplash');
-        if (k === 0) torchOut(st, 'water');
+        st.fx.push({ k: 'splash', who: k, x: b.x, z: b.z, t: st.t, held: k === 0 && !knocked && st.torch }); Sfx.play('olympushydraSplash');
+        if (k === 0 && knocked) torchOut(st, 'water');
+        // catch-up help: after S.GUARD_FALLS slips of their own, edges hold that hero at the lip (a jump still goes)
+        if (!knocked && ++h.falls === S.GUARD_FALLS) word(st, k, 'Steady feet: the edges hold you now', null, 3.5);
       }
     }
     MOVER3.separate(ps[0].b3, ps[1].b3);
