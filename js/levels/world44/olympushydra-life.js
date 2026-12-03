@@ -187,12 +187,13 @@ const OLYHYDRA_LIFE = (function () {
     // the neck: two links and the head (S-curve standing; out and down to strike; tucked in flight)
     const n1 = new T.Group(); n1.position.set(0, 0.1, 0.22); body.add(n1);
     // a smooth link: round joints at both ends (no elbow), grey down the back, a line of dark streaks down the front
-    const neckG = K3D.geo('ohl-hNeck2', () => merge([pt(CYL(0.034, 0.045, 0.3, 14), '#e4e4dc', [0, 0.15, 0]),
-      pt(SPH(0.05, 14, 10), '#e4e4dc', [0, 0, 0]), pt(SPH(0.037, 14, 10), '#e4e4dc', [0, 0.3, 0]),
-      ...[0.06, 0.12, 0.18, 0.24].map(y => pt(SPH(0.012, 6, 4), '#2e3440', [0, y, 0.041 - y * 0.03], [0, 0, 0], [0.7, 2.2, 0.5]))]));
-    n1.add(mk(neckG, vcM(), { ink: false }));
+    // (the two links taper into each other: each joint ball is exactly as wide as the necks meeting there, so the bend has no bulge)
+    const neckG = (r0, r1) => K3D.geo('ohl-hNeck3|' + r0 + '|' + r1, () => merge([pt(CYL(r1, r0, 0.3, 14), '#e4e4dc', [0, 0.15, 0]),
+      pt(SPH(r0, 14, 10), '#e4e4dc', [0, 0, 0]), pt(SPH(r1, 14, 10), '#e4e4dc', [0, 0.3, 0]),
+      ...[0.06, 0.12, 0.18, 0.24].map(y => pt(SPH(0.011, 6, 4), '#2e3440', [0, y, r0 + (r1 - r0) * y / 0.3 - 0.002], [0, 0, 0], [0.7, 2.2, 0.5]))]));
+    n1.add(mk(neckG(0.046, 0.036), vcM(), { ink: false }));
     const n2 = new T.Group(); n2.position.y = 0.3; n1.add(n2);
-    n2.add(mk(neckG, vcM(), { ink: false }));
+    n2.add(mk(neckG(0.036, 0.028), vcM(), { ink: false }));
     const hd = new T.Group(); hd.position.y = 0.3; n2.add(hd);
     hd.add(mk(K3D.geo('ohl-hHead', () => merge([
       pt(SPH(0.065, 12, 8), pale, [0, 0, 0], [0, 0, 0], [0.8, 0.85, 1.3]),

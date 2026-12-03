@@ -70,7 +70,19 @@ const OLYHYDRA_SCENE = (function () {
     // wet puddles (sky in them), reed bits, pebbles, cracked dry patches
     for (let i = 0; i < 4; i++) { const x = rnd() * w, y = rnd() * h, r = 16 + rnd() * 30; c.fillStyle = 'rgba(78,68,52,0.6)'; c.beginPath(); c.ellipse(x, y, r, r * 0.6, rnd() * 3, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(190,200,200,0.3)'; c.beginPath(); c.ellipse(x - r * 0.2, y - r * 0.15, r * 0.5, r * 0.16, 0.2, 0, Math.PI * 2); c.fill(); }
     // drying cracks, a few green weed patches, old reed litter in drifts
-    for (let i = 0; i < 10; i++) { c.fillStyle = `rgba(${80 + rnd() * 30},${110 + rnd() * 30},50,0.28)`; c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 12 + rnd() * 30, 6 + rnd() * 14, rnd() * 3, 0, Math.PI * 2); c.fill(); }
+    // weed patches as clumps of little leaves thinning out at the edge, not flat discs (same rnd draws as before; the clumps use their own stream)
+    { let sd = 4413; const lr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 10; i++) {
+        const gr = 80 + rnd() * 30, gg = 110 + rnd() * 30, x = rnd() * w, y = rnd() * h, rx = 12 + rnd() * 30, ry = 6 + rnd() * 14, ro = rnd() * 3, cs = Math.cos(ro), sn = Math.sin(ro);
+        c.fillStyle = `rgba(${gr | 0},${gg | 0},50,0.1)`; c.beginPath(); c.ellipse(x, y, rx * 0.7, ry * 0.7, ro, 0, Math.PI * 2); c.fill();
+        for (let j = 0, n = Math.round(rx * ry * 0.9); j < n; j++) {
+          const a = lr() * 6.28, d = Math.sqrt(lr()) * 1.15, u = Math.cos(a) * d * rx, v = Math.sin(a) * d * ry;
+          if (lr() > 1.25 - d) continue;
+          const t = lr(), r = Math.round(gr * (0.75 + t * 0.4)), gn = Math.round(gg * (0.8 + t * 0.35));
+          c.fillStyle = `rgba(${r},${gn},${Math.round(44 + t * 20)},${(0.45 + lr() * 0.35).toFixed(2)})`;
+          c.beginPath(); c.ellipse(x + u * cs - v * sn, y + u * sn + v * cs, 0.8 + lr() * 1.6, 0.6 + lr() * 1.0, lr() * 3, 0, Math.PI * 2); c.fill();
+        }
+      } }
     for (let i = 0; i < 120; i++) { c.strokeStyle = `rgba(200,180,120,${0.3 + rnd() * 0.4})`; c.lineWidth = 1; c.beginPath(); const x = rnd() * w, y = rnd() * h, a = rnd() * 6; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); c.stroke(); }
     for (let i = 0; i < 80; i++) { c.fillStyle = rnd() < 0.5 ? '#8a8070' : '#5a5040'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 0, Math.PI * 2); c.fill(); }
     for (let k = 0; k < 4; k++) { const cx = rnd() * w, cy = rnd() * h; c.strokeStyle = 'rgba(60,44,26,0.5)'; c.lineWidth = 1.2; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(cx, cy); let x = cx, y = cy; for (let j = 0; j < 4; j++) { x += rr(-14, 14); y += rr(-14, 14); c.lineTo(x, y); } c.stroke(); } }
