@@ -83,7 +83,12 @@ const OLYMPUS = (function () {
     if (m > 0) {
       const top = h * (1 - 0.18 * m - 0.1);
       const g = c.createLinearGradient(0, top, 0, h); g.addColorStop(0, 'rgba(90,120,50,0)'); g.addColorStop(0.4, 'rgba(90,120,50,0.55)'); g.addColorStop(1, 'rgba(60,80,40,0.9)'); c.fillStyle = g; c.fillRect(0, top, w, h - top);
-      for (let i = 0; i < 90 * m; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(110,140,60,0.7)' : 'rgba(70,100,45,0.7)'; c.beginPath(); c.arc(rnd() * w, top + rnd() * (h - top) * 0.6 - 20, 2 + rnd() * 7, 0, Math.PI * 2); c.fill(); }
+      // moss in soft ragged clumps (a few overlapping smudges each), never round dots
+      for (let i = 0; i < 90 * m; i++) {
+        const dark = rnd() < 0.5, x = rnd() * w, y = top + rnd() * (h - top) * 0.6 - 20, r = 2 + rnd() * 7;
+        c.fillStyle = dark ? 'rgba(70,100,45,0.36)' : 'rgba(110,140,60,0.36)';
+        for (let j = 0; j < 4; j++) { const a = i * 2.3 + j * 1.7; c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.5, r * (0.5 + ((i * 7 + j * 3) % 5) * 0.12), r * (0.32 + ((i + j * 5) % 4) * 0.1), a, 0, Math.PI * 2); c.fill(); }
+      }
       c.fillStyle = 'rgba(60,50,30,0.35)'; c.fillRect(0, h - 26, w, 5);
     }
   }, { repeat: true });
@@ -414,11 +419,11 @@ const OLYMPUS = (function () {
     const g = new T.Group(); g.add(m);
     // a crack across the top
     if (o.cracks !== false) {
-      const cm = M('crack', () => K3D.flat('#3a3028'));
+      const cm = M('crack2', () => K3D.toon('#5e5444'));
       for (let k = 0; k < 2; k++) {
         const pts = []; let x = rr(-w / 2, w / 2) * 0.6, z = -d / 2;
         while (z < d / 2) { pts.push(new T.Vector3(x, 0.005, z)); z += rr(0.15, 0.35); x += rr(-0.12, 0.12); }
-        if (pts.length > 1) { const line = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length * 3, 0.012, 3, false), cm); g.add(line); }
+        if (pts.length > 1) { const line = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length * 3, 0.009, 3, false), cm); g.add(line); }
       }
     }
     return g;

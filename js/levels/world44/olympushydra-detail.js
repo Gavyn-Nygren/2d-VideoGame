@@ -72,7 +72,7 @@ const OLYHYDRA_DETAIL = (function () {
       c.beginPath(); c.moveTo(x, y0); c.bezierCurveTo(x + rr(-4, 4), y0 + L * 0.3, x + rr(-4, 4), y0 + L * 0.6, x + rr(-3, 3), y0 + L); c.stroke();
     }
     for (let i = 0; i < 40; i++) { c.strokeStyle = `rgba(255,250,235,${0.08 + rnd() * 0.12})`; c.lineWidth = 1; const x = rnd() * w, y = rnd() * h; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rr(-2, 2), y + 10 + rnd() * 30); c.stroke(); }
-    for (let i = 0; i < 18; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(170,186,120,0.55)' : 'rgba(214,212,184,0.5)'; c.beginPath(); c.arc(rnd() * w, rnd() * h * 0.75, 2 + rnd() * 6, 0, 6.28); c.fill(); }
+    for (let i = 0; i < 18; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(150,164,112,0.3)' : 'rgba(200,198,172,0.24)'; const x = rnd() * w, y = rnd() * h * 0.75, q = rnd(); c.beginPath(); c.ellipse(x, y, 1.5 + q * 3, 3 + q * 5, 0, 0, 6.28); c.fill(); }
     // the wet band low down, green slime at the bottom
     const g = c.createLinearGradient(0, h * 0.72, 0, h); g.addColorStop(0, 'rgba(40,46,30,0)'); g.addColorStop(0.5, 'rgba(40,46,30,0.5)'); g.addColorStop(1, 'rgba(60,90,40,0.75)'); c.fillStyle = g; c.fillRect(0, h * 0.72, w, h * 0.28);
   }, { repeat: true });
@@ -307,8 +307,8 @@ const OLYHYDRA_DETAIL = (function () {
     if (rnd() < 0.65) { const n = 2 + Math.floor(rnd() * 4), fa = rnd() * 6.28, fc = pick(['#ead8aa', '#dca050', '#c8b48a', '#f0e6cc', '#d8b070']); for (let i = 0; i < n; i++) { const a = fa + rr(-0.5, 0.5); bracket(s, Math.sin(a) * r * 0.92, rr(0.25, Math.max(0.3, h - 0.25)), Math.cos(a) * r * 0.92, a, rr(0.08, 0.16) * (1 + r), fc); } }
     if (o.knees !== false) for (let i = 0, n = Math.floor(rnd() * 6); i < n; i++) {
       const a = rnd() * 6.28, d = r + rr(0.4, 1.4), kh = rr(0.15, 0.5);
-      const kn = mk(K3D.geo('ohd-knee', () => { const c = new T.ConeGeometry(1, 1, 7, 3); const p = c.attributes.position; for (let j = 0; j < p.count; j++) p.setX(j, p.getX(j) + Math.sin(p.getY(j) * 4) * 0.08); c.computeVertexNormals(); return c.translate(0, 0.5, 0); }), bk);
-      kn.scale.set(kh * 0.35, kh + 0.2, kh * 0.35); kn.position.set(Math.sin(a) * d, -0.2, Math.cos(a) * d); s.add(kn);
+      const kn = mk(K3D.geo('ohd-knee2', () => { const c = new T.LatheGeometry([[0.0, -0.1], [1.0, 0], [0.86, 0.3], [0.62, 0.6], [0.46, 0.8], [0.3, 0.93], [0.12, 1.0], [0, 1.01]].map(([x, y]) => new T.Vector2(x, y)), 9); const p = c.attributes.position; for (let j = 0; j < p.count; j++) { const y = p.getY(j); p.setX(j, p.getX(j) * (1 + Math.sin(Math.atan2(p.getZ(j), p.getX(j)) * 3 + y * 5) * 0.12) + Math.sin(y * 4) * 0.06); } c.computeVertexNormals(); return c; }), toon(grey ? '#9a917e' : '#8e7658'));
+      kn.scale.set(kh * 0.42, kh + 0.2, kh * 0.42); kn.position.set(Math.sin(a) * d, -0.2, Math.cos(a) * d); s.add(kn);
     }
     return s;
   }
@@ -368,6 +368,8 @@ const OLYHYDRA_DETAIL = (function () {
     const holder = new T.Group(); holder.position.set(x, o.y != null ? o.y : WY + r * rr(0.1, 0.5), z); holder.rotation.set(0, rot, rr(-0.12, 0.12)); g.add(holder);
     const d = O.drum({ r, h, moss: 1.3 }); d.rotation.x = Math.PI / 2; d.position.z = -h / 2; holder.add(d);
     d.add(new T.Mesh(K3D.geo('ohd-dcapB|' + r.toFixed(2), () => new T.CircleGeometry(r * 0.97, 24).rotateX(Math.PI / 2)), marbleM()));
+    // the worn rims at both ends, so even side-on a drum reads round
+    for (const z of [-h / 2, h / 2]) { const rim = mk(K3D.geo('ohd-drumRim|' + r.toFixed(2), () => new T.TorusGeometry(r * 0.97, r * 0.075, 6, 28)), marbleM(), { ink: INK, inkW: 0.45 }); rim.position.z = z; holder.add(rim); }
     if (rnd() < 0.6) mossBlob(holder, rr(-0.1, 0.1), r * 0.88, rr(-h / 3, h / 3), rr(0.2, 0.35), 0.25);
     return holder;
   }
@@ -376,10 +378,17 @@ const OLYHYDRA_DETAIL = (function () {
     const r = qR(), h = qH(); let u = 0;
     for (let i = 0; i < n; i++) {
       const lz = rr(-0.14, 0.14), px = x + Math.sin(rot) * u + Math.cos(rot) * lz, pz = z + Math.cos(rot) * u - Math.sin(rot) * lz;
-      drumLying(g, px, pz, rot + rr(-0.14, 0.14), { r, h, y: WY + r * (0.5 - i * 0.09) });
+      drumLying(g, px, pz, rot + rr(-0.14, 0.14), { r, h, y: WY + r * (0.2 - i * 0.12) });
       u += h + rr(0.04, 0.32);
     }
-    if (rnd() < 0.7) { const c = O.column({ h: 0.3, r, capital: rnd() < 0.5 ? 'ionic' : 'doric' }); c.position.set(x + Math.sin(rot) * (u + 0.7), WY - 0.15, z + Math.cos(rot) * (u + 0.7)); c.rotation.set(rr(0.9, 1.4), rnd() * 6, rr(-0.3, 0.3)); g.add(c); }
+    if (rnd() < 0.7) {
+      // the capital rolled off the end, or off the start if the end is the road (it never lies on the way)
+      const c = O.column({ h: 0.3, r, capital: rnd() < 0.5 ? 'ionic' : 'doric' }), clear = (px, pz) => HM.roadNear(px, pz).d > 2.8 && !inKeep(px, pz);
+      let cx = x + Math.sin(rot) * (u + 0.7), cz = z + Math.cos(rot) * (u + 0.7), cy = WY - 0.15;
+      if (!clear(cx, cz)) { cx = x - Math.sin(rot) * 1.0; cz = z - Math.cos(rot) * 1.0; if (!clear(cx, cz)) cy = -3; }
+      // (upside down, its square top sunk in the mud and the round cushion showing: on its side it read as a card)
+      c.position.set(cx, cy < -1 ? cy : WY + 0.85, cz); c.rotation.set(Math.PI + (rr(0.9, 1.4) - 1.15) * 0.5, rnd() * 6, rr(-0.3, 0.3) * 0.4); g.add(c);
+    }
     return u;
   }
   function colStanding(g, x, z, o = {}) { const c = O.column({ h: 7, r: o.r || pick([0.42, 0.45, 0.5]), broken: o.broken || rr(0.22, 0.5), moss: 1.3, paint: rnd() < 0.3 }); c.position.set(x, o.y != null ? o.y : -1.0, z); c.rotation.set(rr(-0.12, 0.12), rnd() * 6, rr(-0.12, 0.12)); g.add(c); if (rnd() < 0.5) for (let i = 0; i < 4; i++) { const a = rnd() * 6.28; bracket(c, Math.sin(a) * 0.44, rr(1.1, 2.0), Math.cos(a) * 0.44, a, 0.09, '#e8d6a8'); } return c; }
@@ -389,7 +398,7 @@ const OLYHYDRA_DETAIL = (function () {
     mossBlob(holder, rr(-0.5, 0.5), 0.5, 0, 0.4, 0.25);
     return holder;
   }
-  function capital(g, x, z) { const c = O.column({ h: 0.3, r: pick([0.42, 0.5]), capital: rnd() < 0.5 ? 'ionic' : 'doric' }); c.position.set(x, WY - 0.12, z); c.rotation.set(rr(1.0, 1.4), rnd() * 6, rr(-0.3, 0.3)); g.add(c); return c; }
+  function capital(g, x, z) { const c = O.column({ h: 0.3, r: pick([0.42, 0.5]), capital: rnd() < 0.5 ? 'ionic' : 'doric' }); c.position.set(x, WY + 0.85, z); c.rotation.set(Math.PI + (rr(1.0, 1.4) - 1.2) * 0.5, rnd() * 6, rr(-0.3, 0.3) * 0.4); g.add(c); return c; }
   // a great marble head, half sunk and tipped back: straight nose, heavy brows, blank eyes, curls and a wreath, moss
   function marbleHead(g, x, z, s, o = {}) {
     const mm = M('headM', () => K3D.toon('#ffffff', { map: O.marbleTex('#e8dfcb') }));
@@ -437,7 +446,7 @@ const OLYHYDRA_DETAIL = (function () {
   }
   function stele(g, x, z, k, rot) {
     const s = new T.Group(); s.position.set(x, WY - 0.62, z); s.rotation.set(rr(-0.24, 0.1), rot, rr(-0.14, 0.14), 'YXZ'); g.add(s);
-    const mm = marbleM(), face = M('stele|' + k, () => K3D.toon('#d2c9b6', { map: steleTex(k) }));
+    const mm = marbleM(), face = M('stele|' + k, () => K3D.toon('#aea38b', { map: steleTex(k) }));
     s.add(mk(K3D.geo('ohd-stele2', () => new T.BoxGeometry(0.9, 2.0, 0.32).translate(0, 1.0, 0)), [mm, mm, mm, mm, face, mm]));
     s.add(mk(K3D.geo('ohd-steleTop2', () => new T.CylinderGeometry(0.55, 0.55, 0.34, 3).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 2.15, 0)), mm));
     // the base it was set in, tipped with it, at the water line
@@ -959,7 +968,7 @@ const OLYHYDRA_DETAIL = (function () {
         if (r1 === rO || k > 0.13) {
           const top = k < 0.25 ? rr(-0.015, 0.012) : rr(0.022, 0.04), m = mk(arcStoneGeo(r0 + 0.012, r1 - 0.012, a + 0.01, a1 - 0.01, r1 === rO ? 0.62 : 0.3, 0.025), marbleM(), { ink: INK, inkW: 0.35 });
           m.position.set(TP.x, top, TP.z); g.add(m);
-          if (rnd() < 0.3) { const mid = (a + a1) / 2, cr = []; let t = rr(0.2, 0.4); while (t < 0.9) { const aa = a + (a1 - a) * t, rr2 = r0 + (r1 - r0) * rr(0.1, 0.9); cr.push(V(TP.x + Math.sin(aa) * rr2, top + 0.004, TP.z + Math.cos(aa) * rr2)); t += rr(0.15, 0.3); } if (cr.length > 1) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cr), cr.length * 3, 0.01, 3, false), M('crack', () => K3D.flat('#3a3028')))); }
+          if (rnd() < 0.3) { const mid = (a + a1) / 2, cr = []; let t = rr(0.2, 0.4); while (t < 0.9) { const aa = a + (a1 - a) * t, rr2 = r0 + (r1 - r0) * rr(0.1, 0.9); cr.push(V(TP.x + Math.sin(aa) * rr2, top + 0.004, TP.z + Math.cos(aa) * rr2)); t += rr(0.15, 0.3); } if (cr.length > 1) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cr), cr.length * 3, 0.01, 3, false), M('paveCrack', () => K3D.toon('#5e5444')))); }
         }
         a = a1;
       }
@@ -1037,8 +1046,10 @@ const OLYHYDRA_DETAIL = (function () {
             float stF(vec2 p) { return stN1(p) * 0.55 + stN1(p * 2.1 + 3.7) * 0.3 + stN1(p * 4.3 + 9.1) * 0.15; }`)
             .replace('#include <map_fragment>', `#include <map_fragment>
             {
-              vec3 c = diffuseColor.rgb * vec3(0.83, 0.82, 0.77);
+              vec3 c = diffuseColor.rgb * vec3(0.77, 0.755, 0.7);
               float n1 = stF(vStW.xz * 1.6 + vStW.y * 0.7), n2 = stF(vec2((vStW.x + vStW.z) * 5.0, vStW.y * 0.6));
+              // big soft patches of older and newer stone, so no block reads as one clean colour
+              c *= 0.84 + 0.24 * stF(vStW.xz * 0.32 + vec2(vStW.y * 0.25, 1.7));
               // lichen and old stains in blotches on every face
               float lb = smoothstep(0.55, 0.75, stF(vec2(vStW.x * 2.6 + vStW.y * 1.9, vStW.z * 2.6 - vStW.y * 1.3) + 2.0));
               c = mix(c, c * vec3(0.78, 0.8, 0.7), lb * 0.6);
@@ -1046,10 +1057,16 @@ const OLYHYDRA_DETAIL = (function () {
               float wy = vStW.y + 0.08;
               c = mix(c, vec3(0.36, 0.4, 0.24) * (0.8 + 0.45 * n1), smoothstep(0.6 + n1 * 0.5, 0.0, wy) * 0.7);
               c = mix(c, c * vec3(0.48, 0.5, 0.4), smoothstep(0.05, -0.06, wy));
-              float lowTop = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.9, 0.25, wy) * smoothstep(0.35, 0.7, stF(vStW.xz * 1.3 + 7.0));
-              c = mix(c, vec3(0.4, 0.32, 0.22) * (0.8 + 0.4 * n2), lowTop * 0.55);
+              // grime climbing the sides from the mud, the undersides in shade
+              float side = 1.0 - smoothstep(0.5, 0.85, abs(vStN.y));
+              c = mix(c, c * vec3(0.7, 0.67, 0.58), side * smoothstep(1.4 + n1 * 0.6, 0.1, wy) * 0.65);
+              // everything lying low in the marsh is dirtier all over than stone still standing
+              c *= mix(0.8, 1.0, smoothstep(0.3, 1.6, wy));
+              c *= mix(1.0, 0.74, smoothstep(-0.2, -0.8, vStN.y));
+              float lowTop = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.9, 0.25, wy) * smoothstep(0.3, 0.62, stF(vStW.xz * 1.3 + 7.0));
+              c = mix(c, vec3(0.4, 0.32, 0.22) * (0.8 + 0.4 * n2), lowTop * 0.68);
               float top = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.5, 0.7, stF(vStW.xz * 2.4 + 4.0));
-              c = mix(c, vec3(0.4, 0.5, 0.22) * (0.85 + 0.3 * n1), top * 0.85);
+              c = mix(c, vec3(0.34, 0.43, 0.19) * (0.85 + 0.3 * n1), top * 0.85);
               diffuseColor.rgb = c;
             }`);
         };

@@ -102,6 +102,30 @@ const OLYHYDRA_SCENE = (function () {
     }
   });
 
+  /* ======================= the bridge logs' bark and cut ends ======================= */
+  function logBarkM(i) {
+    return M('logBark|' + (i % 2), () => K3D.toon(i % 2 ? '#e0d0b8' : '#c8b498', { map: K3D.paint('ohs-logBark', 64, 256, (c, w, h) => {
+      let sd = 4407; const lr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      c.fillStyle = '#7a6046'; c.fillRect(0, 0, w, h);
+      // long plates of bark between dark fissures that run the length of the log
+      for (let i = 0; i < 26; i++) { const x = lr() * w, y0 = lr() * h, L = 40 + lr() * 140; c.strokeStyle = `rgba(42,30,20,${0.45 + lr() * 0.4})`; c.lineWidth = 1 + lr() * 2.2; c.beginPath(); c.moveTo(x, y0); c.bezierCurveTo(x + (lr() - 0.5) * 6, y0 + L * 0.33, x + (lr() - 0.5) * 6, y0 + L * 0.66, x + (lr() - 0.5) * 5, y0 + L); c.stroke(); for (const k of [-w, w]) { c.beginPath(); c.moveTo(x + k, y0); c.lineTo(x + k, y0 + L); c.stroke(); } }
+      for (let i = 0; i < 30; i++) { c.strokeStyle = `rgba(190,160,120,${0.12 + lr() * 0.15})`; c.lineWidth = 1; const x = lr() * w, y = lr() * h; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (lr() - 0.5) * 2, y + 8 + lr() * 24); c.stroke(); }
+      // knots, and moss and wet along one side
+      for (let i = 0; i < 4; i++) { const x = lr() * w, y = lr() * h; c.fillStyle = 'rgba(40,28,18,0.7)'; c.beginPath(); c.ellipse(x, y, 3 + lr() * 2, 5 + lr() * 4, 0, 0, 6.28); c.fill(); c.strokeStyle = 'rgba(150,120,80,0.5)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(x, y, 6, 9, 0, 0, 6.28); c.stroke(); }
+      const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(70,96,40,0.45)'); g.addColorStop(0.25, 'rgba(70,96,40,0)'); g.addColorStop(0.8, 'rgba(70,96,40,0)'); g.addColorStop(1, 'rgba(70,96,40,0.4)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }, { repeat: true }) }));
+  }
+  function logEndM() {
+    return M('logEnd', () => K3D.toon('#ffffff', { map: K3D.paint('ohs-logEnd', 128, 128, (c, w, h) => {
+      let sd = 4409; const lr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      c.fillStyle = '#4a3624'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#c8a474'; c.beginPath(); c.arc(64, 64, 56, 0, 6.28); c.fill();
+      for (let r = 6; r < 56; r += 3 + lr() * 3) { c.strokeStyle = `rgba(120,86,52,${0.35 + lr() * 0.35})`; c.lineWidth = 1 + lr(); c.beginPath(); c.ellipse(64 + (lr() - 0.5) * 2, 64 + (lr() - 0.5) * 2, r, r * 0.97, 0, 0, 6.28); c.stroke(); }
+      c.strokeStyle = 'rgba(70,48,30,0.7)'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = lr() * 6.28; c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); c.stroke(); }
+      const g = c.createRadialGradient(64, 64, 30, 64, 64, 58); g.addColorStop(0, 'rgba(60,44,28,0)'); g.addColorStop(1, 'rgba(60,44,28,0.55)'); c.fillStyle = g; c.beginPath(); c.arc(64, 64, 57, 0, 6.28); c.fill();
+    }) }));
+  }
+
   /* ======================= a plant builder (merged clumps with vertex colours) ======================= */
   function PB() {
     const b = { pos: [], nor: [], col: [], idx: [] };
@@ -139,7 +163,9 @@ const OLYHYDRA_SCENE = (function () {
       // phragmites: tall thin leaves up a stem and a feathery plume
       for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.2, l = 0.12 + i * 0.03; b.blade(Math.sin(a) * 0.06, Math.cos(a) * 0.06, 2.4 + (i % 3) * 0.35, 0.035, Math.sin(a) * l, Math.cos(a) * l, gB, gT); }
       b.cyl(0.02, 0, 0.0, 0.016, 2.8, C3('#6f8a4a'), 4, 0.01);
-      b.cyl(0.05, 2.55, 0.02, 0.05, 0.5, C3('#9a7c74'), 6, 0.015);
+      // the plume: a nodding spray of fine soft threads off a short stalk, brown-mauve darkening to the tips' sheen
+      b.cyl(0.05, 2.5, 0.02, 0.009, 0.46, C3('#8a7a58'), 3, 0.004);
+      for (let j = 0; j < 8; j++) { const aa = j * 2.4, l = 0.3 + (j % 3) * 0.12; b.blade(0.05 + Math.sin(aa) * 0.012, 0.02 + Math.cos(aa) * 0.012, 0.36 - (j % 3) * 0.06, 0.03, Math.sin(aa) * l * 0.6 + 0.55, Math.cos(aa) * l * 0.6, C3('#6e5a52'), C3('#c6b09c'), 2, 2.6 + j * 0.04); }
       b.cyl(-0.08, 2.2, 0.05, 0.012, 2.3 - 2.2, C3('#6f8a4a'), 4, 0.01);
     } else if (kind === 'cattail') {
       for (let i = 0; i < 6; i++) { const a = i * 1.05, l = 0.08 + (i % 2) * 0.1; b.blade(Math.sin(a) * 0.05, Math.cos(a) * 0.05, 1.5 + (i % 3) * 0.25, 0.04, Math.sin(a) * l, Math.cos(a) * l, gB, C3('#8ab05a')); }
@@ -158,8 +184,12 @@ const OLYHYDRA_SCENE = (function () {
       for (let k = 0; k < 3; k++) {
         const a = k * 2.1, x = Math.sin(a) * 0.07, z = Math.cos(a) * 0.07, hh = 0.85 + k * 0.14;
         b.cyl(x, 0, z, 0.01, hh, C3('#5f7f3e'), 4);
-        b.cyl(x, hh - 0.05, z, 0.05, 0.42, C3(k % 2 ? '#c4458a' : '#d466a0'), 6, 0.012);
-        b.cyl(x + 0.012, hh + 0.08, z, 0.042, 0.22, C3('#e48cbc'), 5, 0.014);
+        // the spike: a slim core crowded with little flowers in whorls, buds at the tip
+        b.cyl(x, hh - 0.05, z, 0.022, 0.46, C3('#8a3a62'), 5, 0.005);
+        for (let j = 0; j < 13; j++) {
+          const u = j / 13, yy = hh - 0.04 + u * 0.42, rad = 0.02 * (1 - u * 0.6), aa = a + j * 2.4;
+          for (let q = 0; q < 3; q++) { const a3 = aa + q * 2.09, c0 = C3(u > 0.75 ? '#b84a84' : (j + q) % 2 ? '#c4458a' : '#d466a0'); b.blade(x + Math.sin(a3) * rad, z + Math.cos(a3) * rad, 0.05 * (1 - u * 0.45), 0.03 * (1 - u * 0.5), Math.sin(a3) * 1.3, Math.cos(a3) * 1.3, c0, C3(u > 0.75 ? '#d47aa8' : '#f0a4cc'), 1, yy); }
+        }
         for (let j = 0; j < 3; j++) { const aa = a + j * 2; b.blade(x, z, 0.12, 0.018, Math.sin(aa) * 0.8, Math.cos(aa) * 0.8, gB, gT, 2, hh * (0.45 + j * 0.15)); }
       }
     } else if (kind === 'papyrus') {
@@ -521,14 +551,27 @@ const OLYHYDRA_SCENE = (function () {
       const br = mk(new T.CylinderGeometry(0.012, 0.012, 0.3, 4), toon('#7a6248')); br.position.set(3.0, HM.PLANK + 0.2, -1.5); br.rotation.z = 0.5; g.add(br);
     }
     // the road down from Olympus: a dyke of packed earth with cobbles arriving from the right, the broken milestone
-    const dyke = mk(K3D.geo('ohs-dyke', () => { const s = new T.BoxGeometry(30, 0.6, 3.0, 20, 1, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) a.setY(i, a.getY(i) + Math.sin(a.getX(i) * 0.7) * 0.04); s.computeVertexNormals(); const uv = s.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 4); return s; }), M('dykeM', () => K3D.toon('#ffffff', { map: mudTex() })));
+    // (a bank with sloping, wavering sides that run down under the water, and ends that slope away too)
+    const dyke = mk(K3D.geo('ohs-dyke2', () => {
+      const sm = (e0, e1, v) => { const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+      const s = new T.PlaneGeometry(32, 3.8, 64, 10).rotateX(-Math.PI / 2), a = s.attributes.position, uv = s.attributes.uv;
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i), z = a.getZ(i), edge = 1.1 + Math.sin(x * 1.3) * 0.12 + Math.sin(x * 0.47 + 1) * 0.1 + Math.sin(x * 3.1) * 0.04;
+        const across = 1 - sm(edge, 1.9, Math.abs(z)), along = sm(-16, -14.2, x) * sm(16, 14.2, x);
+        const top = 0.3 + Math.sin(x * 0.7) * 0.04 + Math.sin(x * 2.3 + z * 3) * 0.015;
+        a.setY(i, -0.38 + (top + 0.38) * across * along); uv.setX(i, uv.getX(i) * 4);
+      }
+      s.computeVertexNormals(); return s;
+    }), M('dykeM', () => K3D.toon('#ffffff', { map: mudTex() })));
     dyke.position.set(22, -0.15, 6.8); dyke.rotation.y = -0.12; g.add(dyke);
     for (let i = 0; i < 40; i++) { const c = mk(K3D.geo('ohs-cobble', () => { const s = new T.SphereGeometry(0.16, 6, 4); s.scale(1, 0.4, 1); return s; }), toon(i % 3 ? '#b8ad96' : '#9a907a'), { ink: false }); c.position.set(8 + i * 0.7 + rr(-0.2, 0.2), 0.16, 6.6 + rr(-0.8, 0.8) - i * 0.08); g.add(c); }
     SC.milestone = V(7.4, 0, 5.0);
     { const ms = new T.Group(); ms.position.copy(SC.milestone); ms.rotation.y = -0.3; g.add(ms);
       const st = mk(K3D.geo('ohs-mile', () => { const s = new T.CylinderGeometry(0.3, 0.34, 1.1, 10, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0.3) a.setY(i, 0.45 + Math.sin(a.getX(i) * 10) * 0.12); s.computeVertexNormals(); return s; }), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }))); st.position.y = 0.5; ms.add(st);
       const top = mk(K3D.geo('ohs-mileTop', () => new T.CylinderGeometry(0.3, 0.3, 0.5, 10)), M('marbleM', () => K3D.toon('#ffffff', { map: O.marbleTex() }))); top.position.set(0.5, 0.18, 0.3); top.rotation.set(1.4, 0.4, 0.2); ms.add(top);
-      const plate = new T.Mesh(new T.PlaneGeometry(0.36, 0.3), M('mileText', () => K3D.toon('#ffffff', { map: K3D.paint('ohs-mileTex', 128, 96, (c, w, h) => { c.fillStyle = '#e8dfc8'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a4a3a'; c.font = 'bold 30px serif'; c.textAlign = 'center'; c.fillText('ΛΕΡΝΑ', w / 2, 40); c.fillText('↓ Ι', w / 2, 78); }) }))); plate.position.set(0, 0.55, 0.33); ms.add(plate);
+      // the name cut into the stone (a dark cut with a pale lip), on the curve of its face
+      const plate = new T.Mesh(K3D.geo('ohs-mileArc', () => new T.CylinderGeometry(0.326, 0.326, 0.3, 14, 1, true, -0.64, 1.28)), M('mileCut', () => { const m = K3D.toon('#ffffff', { alphaTest: 0.3, map: K3D.paint('ohs-mileCut', 128, 96, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = 'bold 30px serif'; c.textAlign = 'center'; for (const [dx, col] of [[1.6, 'rgba(236,228,208,0.85)'], [0, 'rgba(64,54,42,0.95)']]) { c.fillStyle = col; c.fillText('ΛΕΡΝΑ', w / 2 + dx, 40 + dx); c.fillText('↓ Ι', w / 2 + dx, 78 + dx); } }) }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; }));
+      plate.position.set(0, 0.55, 0); ms.add(plate);
       SC.milestoneTop = V(SC.milestone.x, 1.0, SC.milestone.z);
     }
     // the village's covered brazier (the hut's last brazier): a little roof on four posts
@@ -581,8 +624,13 @@ const OLYHYDRA_SCENE = (function () {
       const c = HM.cuts.find(q => q.id === f.cut), r0 = HM.roadAt(c.s1), len = c.s1 - c.s0 + 0.9;
       const hinge = new T.Group(); hinge.position.set(r0.x, 0.0, r0.z); hinge.rotation.y = Math.atan2(-r0.dx, -r0.dz); live.add(hinge); hinge.userData.live = true;
       const raft = new T.Group(); hinge.add(raft);
-      for (let i = 0; i < 5; i++) { const lg = mk(K3D.geo('ohs-blog|' + len.toFixed(1), () => new T.CylinderGeometry(0.19, 0.21, len, 9).rotateX(Math.PI / 2).translate(0, 0, len / 2)), toon(i % 2 ? '#7a6044' : '#6a5238')); lg.position.set(-0.84 + i * 0.42, 0.0, 0); raft.add(lg); }
-      for (const z of [0.5, len - 0.6]) { const bind = mk(new T.BoxGeometry(2.1, 0.08, 0.12), toon('#c8a868')); bind.position.set(0, 0.17, z); raft.add(bind); }
+      // five barked logs, their cut ends showing the rings, lashed together with rope wrapped round each one
+      for (let i = 0; i < 5; i++) {
+        const lg = mk(K3D.geo('ohs-blog|' + len.toFixed(1), () => { const c = new T.CylinderGeometry(0.19, 0.21, len, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, len / 2); const uv = c.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setY(j, uv.getY(j) * len / 1.6); return c; }), logBarkM(i)); lg.position.set(-0.84 + i * 0.42, 0.0, 0); lg.rotation.z = i * 1.7; raft.add(lg);
+        for (const [z, r, fz] of [[len + 0.004, 0.19, 0], [-0.004, 0.21, Math.PI]]) { const e = new T.Mesh(K3D.geo('ohs-logEnd', () => new T.CircleGeometry(1, 14)), logEndM()); e.scale.setScalar(r); e.position.set(-0.84 + i * 0.42, 0, z); e.rotation.y = fz; e.rotation.z = i * 0.9; raft.add(e); }
+        for (const z of [0.5, len - 0.6]) for (const dz of [-0.05, 0.05]) { const w = mk(K3D.geo('ohs-lashW', () => new T.TorusGeometry(0.212, 0.022, 5, 18)), toon('#b89a5e'), { ink: '#5a4a2a', inkW: 0.3 }); w.position.set(-0.84 + i * 0.42, 0, z + dz); raft.add(w); }
+      }
+      for (const z of [0.5, len - 0.6]) { const bind = mk(K3D.geo('ohs-lashRope', () => new T.CylinderGeometry(0.026, 0.026, 2.0, 6).rotateZ(Math.PI / 2)), toon('#c8a868'), { ink: '#5a4a2a', inkW: 0.35 }); bind.position.set(0, 0.2, z); raft.add(bind); }
       // the post with the rope: wound round the top, the pale band (Bo cuts here)
       const post = new T.Group(); post.position.set(f.x, 0, f.z); g.add(post);
       const pm = mk(new T.CylinderGeometry(0.13, 0.16, 2.6, 8), toon('#5a4430')); pm.position.y = 0.5; post.add(pm);
@@ -823,10 +871,25 @@ const OLYHYDRA_SCENE = (function () {
     const gd = O.statue({ h: 5.2, pose: 'lying' }); gd.position.set(TP.x - 19, -0.75, TP.z + 3); gd.rotation.y = 1.9; g.add(gd);
     SC.goddessHand = gd;
     // ivy and moss draped on the columns
-    for (let i = 0; i < 40; i++) { const c = HM.columns[(i * 7) % 16]; if (c.gone || c.fallen) continue; const ivy = new T.Mesh(K3D.geo('ohs-ivy', () => new T.CircleGeometry(0.12, 5)), toon(i % 2 ? '#4f8a3a' : '#3f7a34', { side: T.DoubleSide })); const a = rr(0, 6.28); ivy.position.set(c.x + Math.sin(a) * 0.52, rr(0.2, 3.2), c.z + Math.cos(a) * 0.52); ivy.rotation.y = a; g.add(ivy); }
+    // (sprigs of ivy: a creeping stem with three-lobed leaves either side, flat to the stone)
+    const ivyLeaf = K3D.geo('ohs-ivyLeaf', () => { const sh = new T.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.09, 0.0, 0.11, 0.06); sh.lineTo(0.06, 0.07); sh.quadraticCurveTo(0.06, 0.14, 0, 0.19); sh.quadraticCurveTo(-0.06, 0.14, -0.06, 0.07); sh.lineTo(-0.11, 0.06); sh.quadraticCurveTo(-0.09, 0.0, 0, 0); return new T.ShapeGeometry(sh, 3); });
+    for (let i = 0; i < 40; i++) { const c = HM.columns[(i * 7) % 16]; if (c.gone || c.fallen) continue; const a = rr(0, 6.28), y0 = rr(0.2, 3.2);
+      const sp = new T.Group(); sp.position.set(c.x + Math.sin(a) * 0.515, y0, c.z + Math.cos(a) * 0.515); sp.rotation.y = a; g.add(sp);
+      const stem = new T.Mesh(K3D.geo('ohs-ivyStem', () => new T.CylinderGeometry(0.008, 0.01, 0.75, 4).translate(0, 0.3, 0)), toon('#5a4a30')); stem.rotation.z = (i % 3 - 1) * 0.25; sp.add(stem);
+      for (let k = 0; k < 5; k++) { const lf = new T.Mesh(ivyLeaf, toon((i + k) % 3 ? '#3f7a34' : '#5a8e3e', { side: T.DoubleSide })); const sx = k % 2 ? 1 : -1; lf.position.set(sx * 0.03 + stem.rotation.z * -k * 0.15, k * 0.15 - 0.04, 0.012 + (k % 2) * 0.008); lf.rotation.z = sx * -0.6 + (k * 0.37 % 0.3); lf.scale.setScalar(0.75 + ((i + k * 3) % 4) * 0.12); sp.add(lf); }
+    }
   }
 
   /* ======================= plants, lilies, mist, the far layer ======================= */
+  // inside a hut's floor or under its eaves (the reed roofs overhang about 0.5)
+  function inHut(x, z, m = 0.7) {
+    for (const h of SC.huts || []) {
+      const dx = x - h.position.x, dz = z - h.position.z, c = Math.cos(h.rotation.y), s = Math.sin(h.rotation.y);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < h.userData.W / 2 + m && Math.abs(lz) < h.userData.D / 2 + m) return true;
+    }
+    return false;
+  }
   function plants(K) {
     const kinds = { reed: { h: 2.8, n: 0 }, cattail: { h: 1.9, n: 0 }, sedge: { h: 0.8, n: 0 }, iris: { h: 0.9, n: 0 }, dry: { h: 1.4, n: 0 } };
     const spots = { reed: [], cattail: [], sedge: [], iris: [], dry: [] };
@@ -837,6 +900,7 @@ const OLYHYDRA_SCENE = (function () {
       const d = dens(x, z), rd = HM.roadNear(x, z).d;
       const nearRoad = rd < 6, k = rnd();
       if (d < 0.35 && rd > 3) return; // open water
+      if (inHut(x, z)) return; // never up through a hut's floor
       const kind = rd < 1.9 ? (k < 0.55 ? 'sedge' : k < 0.8 ? 'iris' : 'cattail') : nearRoad ? (k < 0.4 ? 'cattail' : k < 0.75 ? 'reed' : k < 0.88 ? 'sedge' : k < 0.95 ? 'iris' : 'dry') : (k < 0.6 ? 'reed' : k < 0.85 ? 'cattail' : 'dry');
       spots[kind].push([x, z]);
     };
@@ -1218,7 +1282,7 @@ const OLYHYDRA_SCENE = (function () {
     }
     const cx = SC.cam.at.x, cz = SC.cam.at.z;
     lit.sort((a, b) => Math.hypot(a.f.x - cx, a.f.z - cz) - Math.hypot(b.f.x - cx, b.f.z - cz));
-    SC.brazLights.forEach((l, i) => { const v = lit[i]; if (!v) { l.intensity = 0; return; } l.position.set(v.f.x, v.g.position.y + 1.7, v.f.z); l.intensity = 2.6 + Math.sin(t * 11 + i) * 0.3 + v.flare * 3; });
+    SC.brazLights.forEach((l, i) => { const v = lit[i]; if (!v) { l.intensity = 0; return; } const low = v.f.id === 'brazC' ? 0.55 : 1; l.position.set(v.f.x, v.g.position.y + (low < 1 ? 1.2 : 1.7), v.f.z); l.intensity = (2.6 + Math.sin(t * 11 + i) * 0.3 + v.flare * 3) * low; }); // (the one under the leaning slab sits lower and softer, or the slab's underside glows like a lamp)
     // rising stones
     for (const r of SC.rise) {
       const want = (st.stoneRise || 0) * HM.rise.length - r.i;
