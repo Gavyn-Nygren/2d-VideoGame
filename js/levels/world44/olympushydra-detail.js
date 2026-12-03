@@ -42,12 +42,17 @@ const OLYHYDRA_DETAIL = (function () {
   const KEEP = [{ x0: 21, z0: -137, dx: 0.56, dz: -0.83, len: 190, w: 11 }];
   const inKeep = (x, z, m = 0) => KEEP.some(k => { const px = x - k.x0, pz = z - k.z0, s = px * k.dx + pz * k.dz, d = Math.abs(px * k.dz - pz * k.dx); return s > -6 && s < k.len && d < k.w + m; });
 
-  let SC = null, H = null, taken = [], PL = null, PROPS = [];
+  let SC = null, H = null, taken = [], PL = null, PROPS = [], OPENED = new Set();
   const note = (name, x, z) => PROPS.push([name, +x.toFixed(1), +z.toFixed(1)]);
   // tall reeds are thinned round the notable props so the camera can see them (short plants stay)
   const OPEN_R = { head: 2.8, hand: 1.9, drumRow: 3.2, ruin: 4.2, weir: 3.6, boat: 2.6, skull: 1.1, marker: 0.8, heap: 2.4, votive: 2.0, shrine: 2.0, deadTree: 3.0, stair: 2.8, feet: 2.2, altar: 2.2, olive: 3.6 };
   function openReeds(sc) {
     const open = PROPS.filter(p => OPEN_R[p[0]]).map(([n, x, z]) => [x, z, OPEN_R[n]]);
+    // the village keeps the water round its huts and decks cut clear (a ring of open water, the reeds thickening
+    // again beyond it), so the huts stand in the marsh rather than in a reed bed
+    for (const h of sc.huts || []) open.push([h.position.x, h.position.z, Math.max(h.userData.W, h.userData.D) / 2 + 3.2]);
+    const decks = H.solidsAll.filter(q => q.id === 'deck' || q.id === 'deckW' || q.id === 'deckE');
+    const nearDeck = (x, z, i) => decks.some(q => { const c = Math.cos(q.rot || 0), sn = Math.sin(q.rot || 0), dx = x - q.x, dz = z - q.z, lx = Math.abs(dx * c - dz * sn) - q.w / 2, lz = Math.abs(dx * sn + dz * c) - q.d / 2, e = Math.max(lx, lz); return e < 1.6 && (e < 0.9 || hs(i * 3.71 + z) < 0.55); });
     const m4 = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), zero = new T.Vector3(0, 0, 0);
     let n = 0;
     for (const im of sc.plantIMs || []) {
@@ -55,7 +60,9 @@ const OLYHYDRA_DETAIL = (function () {
       let hit = false;
       for (let i = 0; i < im.count; i++) {
         im.getMatrixAt(i, m4); m4.decompose(p, q, s);
-        for (const [x, z, r] of open) { const d = Math.hypot(p.x - x, p.z - z); if (d < r && (d < r * 0.7 || hs(i * 7.13 + x) < 0.6)) { m4.compose(p, q, zero); im.setMatrixAt(i, m4); hit = true; n++; break; } }
+        let cut = nearDeck(p.x, p.z, i);
+        if (!cut) for (const [x, z, r] of open) { const d = Math.hypot(p.x - x, p.z - z); if (d < r && (d < r * 0.7 || hs(i * 7.13 + x) < 0.6)) { cut = true; break; } }
+        if (cut) { m4.compose(p, q, zero); im.setMatrixAt(i, m4); hit = true; n++; OPENED.add(p.x.toFixed(2) + ',' + p.z.toFixed(2)); }
       }
       if (hit) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
     }
@@ -948,6 +955,8 @@ const OLYHYDRA_DETAIL = (function () {
     c.clearRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) { const t = i / 26, inset = 6 + t * 40; c.fillStyle = `rgba(52,38,22,${0.05 + t * 0.03})`; const r = 40 - t * 26; c.beginPath(); c.roundRect(inset, inset, w - inset * 2, h - inset * 2, r); c.fill(); }
     for (let i = 0; i < 160; i++) { const a = rnd() * 6.28, d = 0.5 + rnd() * 0.42; c.fillStyle = rnd() < 0.5 ? 'rgba(46,34,20,0.5)' : 'rgba(150,130,96,0.4)'; c.beginPath(); c.arc(w / 2 + Math.cos(a) * d * w / 2, h / 2 + Math.sin(a) * d * h / 2, 1 + rnd() * 3, 0, Math.PI * 2); c.fill(); }
+    // (only a ring: the middle lies under the stone, and seen from high up a filled middle could show through its top)
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.roundRect(w * 0.15, h * 0.15, w * 0.7, h * 0.7, 18); c.fill(); c.globalCompositeOperation = 'source-over';
   }), transparent: true, depthWrite: false }); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3; return m; });
   function seatStone(g, x, z, w, d, rot) {
     const lip = new T.Mesh(K3D.geo('ohd-lipQ', () => new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), lipM()); lip.scale.set(w + 0.7, 1, d + 0.7); lip.position.set(x, 0.006, z); lip.rotation.y = rot; lip.renderOrder = 2; lip.receiveShadow = true; g.add(lip);
@@ -993,7 +1002,7 @@ const OLYHYDRA_DETAIL = (function () {
       const put = (ch, x, z, r, a) => { const px = (x - BED.x0) * BED.px, py = (BED.z0 + BED.d - z) * BED.px, rp = r * BED.px; c.globalAlpha = Math.min(1, a); c.drawImage(S[ch], px - rp, py - rp, rp * 2, rp * 2); };
       // the reeds
       const sp = SC.plantSpots || {};
-      for (const k of ['reed', 'cattail', 'dry']) for (const [x, z] of sp[k] || []) put(0, x, z, 1.15, 0.3);
+      for (const k of ['reed', 'cattail', 'dry']) for (const [x, z] of sp[k] || []) if (!OPENED.has(x.toFixed(2) + ',' + z.toFixed(2))) put(0, x, z, 1.15, 0.3);
       for (const k of ['sedge', 'iris']) for (const [x, z] of sp[k] || []) put(0, x, z, 0.75, 0.18);
       for (const k of ['reed', 'cattail', 'dry', 'papyrus', 'loose']) for (const [x, , z] of PL[k] || []) put(0, x, z, 1.0, 0.26);
       // tussocks sit in their own mud
@@ -1054,8 +1063,10 @@ const OLYHYDRA_DETAIL = (function () {
               float lb = smoothstep(0.55, 0.75, stF(vec2(vStW.x * 2.6 + vStW.y * 1.9, vStW.z * 2.6 - vStW.y * 1.3) + 2.0));
               c = mix(c, c * vec3(0.78, 0.8, 0.7), lb * 0.6);
               c = mix(c, c * vec3(0.8, 0.78, 0.7), smoothstep(0.45, 0.8, n2) * 0.8);
-              float wy = vStW.y + 0.08;
-              c = mix(c, vec3(0.36, 0.4, 0.24) * (0.8 + 0.45 * n1), smoothstep(0.6 + n1 * 0.5, 0.0, wy) * 0.7);
+              float wy = vStW.y + 0.08, up = smoothstep(0.5, 0.85, vStN.y);
+              // (the water line greens the sides of low stones; a top that lies flush in the floor stays stone, only
+              // stained, so a slab reads as old paving and not as a dark tile)
+              c = mix(c, vec3(0.36, 0.4, 0.24) * (0.8 + 0.45 * n1), smoothstep(0.6 + n1 * 0.5, 0.0, wy) * mix(0.7, 0.3, up));
               c = mix(c, c * vec3(0.48, 0.5, 0.4), smoothstep(0.05, -0.06, wy));
               // grime climbing the sides from the mud, the undersides in shade
               float side = 1.0 - smoothstep(0.5, 0.85, abs(vStN.y));
@@ -1063,8 +1074,8 @@ const OLYHYDRA_DETAIL = (function () {
               // everything lying low in the marsh is dirtier all over than stone still standing
               c *= mix(0.8, 1.0, smoothstep(0.3, 1.6, wy));
               c *= mix(1.0, 0.74, smoothstep(-0.2, -0.8, vStN.y));
-              float lowTop = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.9, 0.25, wy) * smoothstep(0.3, 0.62, stF(vStW.xz * 1.3 + 7.0));
-              c = mix(c, vec3(0.4, 0.32, 0.22) * (0.8 + 0.4 * n2), lowTop * 0.68);
+              float lowTop = up * smoothstep(0.9, 0.25, wy) * smoothstep(0.4, 0.68, stF(vStW.xz * 1.3 + 7.0));
+              c = mix(c, vec3(0.4, 0.32, 0.22) * (0.8 + 0.4 * n2), lowTop * 0.55);
               float top = smoothstep(0.5, 0.85, vStN.y) * smoothstep(0.5, 0.7, stF(vStW.xz * 2.4 + 4.0));
               c = mix(c, vec3(0.34, 0.43, 0.19) * (0.85 + 0.3 * n1), top * 0.85);
               diffuseColor.rgb = c;
@@ -1130,7 +1141,7 @@ const OLYHYDRA_DETAIL = (function () {
 
   /* ======================= build and update ======================= */
   function build(K, st, sc) {
-    SC = sc; H = sc.H; taken = []; PROPS = [];
+    SC = sc; H = sc.H; taken = []; PROPS = []; OPENED = new Set();
     PL = { reed: [], cattail: [], sedge: [], iris: [], dry: [], loose: [], papyrus: [], grass: [], horse: [], marigold: [] };
     O.seed(4471);
     const D = { gasT: 2 };
