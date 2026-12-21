@@ -22,40 +22,8 @@ LEVELS.push(
   //
   //
   //
-  // ----- BEGIN 26-2 Clown Car Getaway (mode 'clowncar', js/levels/world26/clown-car-getaway.js) -----
-  // 26-2 Clown Car Getaway (mode 'clowncar', team, scrolls right, Gavyn's pick): one tiny clown car through the
-  // fairground. The driver: ▶ gas, ◀ brake, ▲ (or the action) hops over pies and banana peels. The popper (out of the
-  // roof): ◀ ▶ lean, ▼ ducks under banners, the action honks animals off the road. Catch the clowns who leap for the car.
-  // Each stretch ends at a pit-stop tent, then they swap seats. The map is only the two spawns (tokens: see the level file).
-  { name: 'Clown Car Getaway', world: 25, kind: 'team', mode: 'clowncar', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    jobs: {
-      driver: { title: 'Driver', act: 'hop', legend: '<kbd>D</kbd> gas <kbd>A</kbd> brake <kbd>W</kbd> hop the pies' },
-      popper: { title: 'Popper', act: 'honk', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>S</kbd> hold to duck',
-        howTo: ['Honk the animals away. Lean under a leaping clown to catch it.'] },
-    },
-    jobOf: 'drive', jobSwap: 'You swap jobs every stretch.',
-    tip: 'The driver hops the pies, the popper honks the animals away, ducks the banners and catches the clowns!',
-    act: { label: 'honk', labels: ['hop', 'honk'] },
-    map: W26_STUB_MAP,
-    rooms: [
-      { title: 'The Midway', drive: 0, look: 'midway', pace: 170, act: { label: 'honk', labels: ['hop', 'honk'] },
-        tip: 'Pip drives (▶ gas, ▲ hop the pies). Bo pops out of the roof: honk at the ducks, catch the clowns!',
-        course: ['f220', 'S:{D}: ▶ to drive!', 'f360', 'C:2', 'f500', 'S:{R}: honk at the ducks!', 'f250', 'A:duck', 'f470', 'C:3', 'f430',
-          'S:Hop over the pies!', 'f220', 'P', 'f500', 'C:2', 'f470', 'A:poodle', 'f400', 'P', 'f360', 'C:3', 'f470', 'N', 'f430', 'C:2', 'f360', 'E'] },
-      { title: 'Carousel Corner', drive: 1, look: 'carousel', pace: 180, act: { label: 'honk', labels: ['honk', 'hop'] },
-        tip: 'Swap! Bo drives, Pip pops out. Duck under the circus banners!',
-        course: ['f360', 'S:Swap! {D} drives, {R} pops out', 'f290', 'C:2', 'f430', 'B', 'f360', 'C:3', 'f430', 'A:poodle', 'f360', 'P', 'f430',
-          'C:2', 'f360', 'B', 'f320', 'A:duck', 'f400', 'C:3', 'f360', 'N', 'f430', 'C:2', 'f360', 'B', 'f430', 'E'] },
-      { title: 'Funhouse Lane', drive: 0, look: 'funhouse', pace: 185, act: { label: 'honk', labels: ['hop', 'honk'] },
-        tip: 'Pip drives again! A seal with a ball, banana peels and lots of clowns.',
-        course: ['f360', 'C:3', 'f430', 'A:seal', 'f360', 'N', 'f360', 'C:2', 'f400', 'B', 'f360', 'C:3', 'f360', 'P', 'f250', 'N', 'f430',
-          'A:duck', 'f360', 'C:2', 'f400', 'B', 'f320', 'C:3', 'f430', 'A:poodle', 'f360', 'P', 'f430', 'E'] },
-      { title: 'The Big Top', drive: 1, look: 'bigtop', pace: 190, act: { label: 'honk', labels: ['honk', 'hop'] },
-        tip: 'Bo drives to the big top! The elephant needs two honks.',
-        course: ['f360', 'C:2', 'f430', 'A:elephant', 'f430', 'S:Two honks for the elephant!', 'f50', 'P', 'f360', 'C:3', 'f400', 'B', 'f360',
-          'A:seal', 'f360', 'C:3', 'f400', 'N', 'f290', 'P', 'f430', 'C:2', 'f360', 'B', 'f360', 'A:poodle', 'f360', 'C:3', 'f430', 'E'] },
-    ],
-  },
+  // ----- BEGIN 26-2 Clown Car Getaway (js/levels/world26/clown-car-getaway.js) -----
+  CC_DEF,
   // ----- END 26-2 Clown Car Getaway -----
   //
   //
