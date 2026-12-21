@@ -1,6 +1,13 @@
 /* Pip & Bo - Level previews for World 6 (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
+// a still picture behind a preview, painted once with the game's own painters: pvScene(v, 'key', c => ...). Worlds 6 to 8 use it.
+const pvScenes = new Map();
+function pvScene(v, key, paint) {
+  let cv = pvScenes.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = v.W * 3; cv.height = v.H * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pvScenes.set(key, cv); }
+  v.ctx.drawImage(cv, 0, 0, v.W, v.H);
+}
+
 /* World 6 props, drawn like the levels' own (js/levels/world6/), scaled to the preview. Every helper starts with pw6. */
 // a level's own colours over the world theme (its def's theme in js/levels/level-list.js)
 const pw6Theme = v => { if (v.level && v.level.theme) v.c = Object.assign({}, v.c, v.level.theme); };

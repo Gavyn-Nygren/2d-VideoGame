@@ -1,263 +1,117 @@
-/* Pip & Bo - Computer partner: seesaw climb. */
+/* Pip & Bo - Computer partner: 7-2 Seesaw Climb (js/levels/world7/seesaw-climb.js). It takes the seat a person leaves
+   free: if they stand on the low end it does the jumping, if they climb to the ledge it sits down. */
 'use strict';
 
 (() => {
-  /* Every floor is a few "launches" in a row: one player sits on the low end of a seesaw, the other jumps from a high
-     ledge onto the raised end, and the sitter flies to a lever (or a bell, or over the moat). Levers bring lifts down,
-     and the lifts take the other player up to the door. Each floor below lists its launches; the brain looks at what
-     is done (levers pulled, bells rung, the drawbridge) and where both players are, and picks its job:
-       sit     walk onto the seesaw and stand on its low end (the end its rests on; a beam tipped the wrong way is hopped
-               back), then wait for the drop
-       drop    climb to the ledge, wait there until the partner sits, then jump onto the raised end (steering in the air)
-       fly     launched: a quick extra jump for a SUPER launch when the flight would fall short, then steer to the lever
-               (bell, perch); a catapult throw keeps its push while rising
-       lift    walk onto a lift that is down (or coming down), wait on it until it is up
-       door    go to the door and wait
-     Who sits and who drops is free. The partner's choice decides: a partner on the seesaw makes the computer drop, a
-     partner on the ledge makes it sit. A partner who stands still gets a moment, then the computer picks by where the
-     partner is (near the seesaw: the computer drops) and says what it waits for. Two computers split the jobs by
-     distance (Pip on a tie). */
-  const SW = () => SEESAW;
-  const TEST = { force: [null, null] }; // bot tests: force a player's job ('sit' / 'drop')
-  const cx = cpuCx, feet = cpuFeet;
-
-  // the low end's position for sitting (side: -1 left, +1 right)
-  const lowX = (s, side, off) => s.cx + side * (off || 45);
-  const surfAt = (s, x) => seesawSurf(s, x);
-  function onBeam(st, q, s) { return st.pl[q.id].on === s; }
-  // q stands on the low end of s, where a drop on the other end launches them
-  function seated(st, q, s) {
-    if (!q.alive || !onBeam(st, q, s) || !q.grounded) return false;
-    const d = cx(q) - s.cx;
-    return Math.sign(d) === s.target && Math.abs(d) >= SW().zone + 2 && Math.abs(d) <= SW().half + 4;
+  const N = q => cpuCx(q) / T, feet = q => cpuFeet(q), S = SEESAW, tap = p => !CPU.last[p.id].jump;
+  const go = (st, p, x, row, tol = 5) => cpuNav(st, p, clamp(x, N(p) - 13, N(p) + 13) * T, (row + 1) * T, { tol });
+  const onB = (b, q, s) => q.alive && b.on[q.id] && (seesawCx(q) - b.x) * s > b.half * 0.25;
+  const air = (p, x, tol = 5) => { const o = {}; cpuSteer(o, p, x, tol); return o; };
+  const over = (b, q) => !q.grounded && Math.abs(cpuCx(q) - b.x) < b.half + 8 && feet(q) < b.fl + 4 && feet(q) > b.fl - 460;
+  // stand on this end of a seesaw; jump along with the launch for a SUPER
+  function sit(st, p, b, s, row, dt, line) {
+    const x = b.x + s * (b.half - 22), out = {};
+    if (b.slam && b.slam.s === -s && b.on[p.id] && b.slam.H > 100) { out.jump = tap(p); return out; }
+    if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, x, 6); if (line && b.on[p.id] && cpuFor(st, 'sit', true, dt) > 1.6) cpuSay(p, line, 2.4); return out; }
+    cpuFor(st, 'sit', false, dt);
+    return go(st, p, x / T, row, 6);
   }
-  // q is down in the seesaw's pit (on the beam or below the floor beside it)
-  function inPit(s, q) { return q.alive && Math.abs(cx(q) - s.cx) <= SW().half + 4 && feet(q) > s.py - SW().rise - 4; }
-  const settled = s => Math.abs(s.tilt - s.target) < 0.01;
-  const near = (q, x, f, dx, df) => Math.abs(cx(q) - x) <= dx && Math.abs(feet(q) - f) <= df;
-  // q stands on (or at) the drop ledge; standing on the partner's head up there counts too
-  const onLedge = (q, L) => q.alive && q.grounded && Math.abs(cx(q) - L.x) <= 75 && feet(q) <= L.feet + 10 && feet(q) >= L.feet - 40;
-  function say(S, p, text, every) {
-    if ((S.sayT || 0) > G.time) return;
-    S.sayT = G.time + (every || 6);
-    cpuSay(p, text, 2.4);
-  }
-
-  /* ---------- moving about ---------- */
-  function go(S, p, x, f, tol) { return cpuNav(S, p, x, f, { tol: tol || 6 }) || {}; }
-  // walk to a point on a beam (cpuNav can't see beams: once on it, steer straight)
-  function toBeamX(S, st, p, s, x) {
-    if (onBeam(st, p, s)) { const out = {}; cpuSeek(out, p, x, 4); return out; }
-    if (inPit(s, p) && p.grounded) { const out = {}; cpuSeek(out, p, x, 4); return out; }
-    return go(S, p, x, surfAt(s, x) + 2, 8);
-  }
-  // ride a lift up: get on it at the bottom (or wait there for it), stand still on the way up
-  function rideLift(S, st, p, l) {
-    const out = {}, P = st.pl[p.id], mid = (l.x0 + l.x1) / 2;
-    if (P.on === l) { if (l.state !== 'top') { cpuSeek(out, p, clamp(cx(p), l.x0 + 14, l.x1 - 14), 2); return out; } return null; }
-    if (l.state === 'locked') return out;
-    return go(S, p, mid, l.yBot, 8);
-  }
-  function toDoor(S, st, p) {
-    const d = G.level.door, x = d.x + d.w / 2, f = d.y + d.h;
-    if (Math.abs(feet(p) - f) < 4 && p.grounded) { const out = {}; cpuSeek(out, p, x, 5); return out; }
-    return go(S, p, x, f, 5);
-  }
-
-  /* ---------- the launch jobs ---------- */
-  // who sits and who drops for this launch (null: wait a moment to see what the partner does)
-  function chooseRole(S, st, p, o, J, dt, info) {
-    const s = J.s, key = J.key;
-    if (S.roleKey !== key) { S.roleKey = key; S.role = null; S.roleWait = 0; S.oPitT = 0; }
-    const O = st.pl[o.id];
-    if (O.flying) return S.role || 'sit';
-    const oSeat = seated(st, o, s), oLedge = onLedge(o, J.ledge);
-    S.oPitT = inPit(s, o) && !oSeat ? (S.oPitT || 0) + dt : 0;
-    const force = J.free !== false && TEST.force[p.id];
-    if (force) return (S.role = force);
-    // a partner already on one job: take the other (a person always gets their pick; two computers keep theirs)
-    if (oSeat && (!info.partnerCpu || !seated(st, p, s))) return (S.role = 'drop');
-    if (oLedge && (!info.partnerCpu || !onLedge(p, J.ledge))) return (S.role = 'sit');
-    if (S.oPitT > 1.5 && !onBeam(st, p, s)) return (S.role = 'drop');
-    if (S.role) return S.role;
-    const seat = { x: J.seatX, f: surfAt(s, J.seatX) }, cost = (q, x, f) => Math.abs(cx(q) - x) + Math.abs(feet(q) - f) * 1.5;
-    if (info.partnerCpu) {
-      const mine = cost(p, seat.x, seat.f) - cost(p, J.ledge.x, J.ledge.feet), theirs = cost(o, seat.x, seat.f) - cost(o, J.ledge.x, J.ledge.feet);
-      return (S.role = mine < theirs - 1 || (Math.abs(mine - theirs) <= 1 && p.id === 0) ? 'sit' : 'drop');
-    }
-    // a person: give them a moment, then take the job they are not near
-    S.roleWait += dt;
-    if (S.roleWait < 1.2) return null;
-    return (S.role = cost(o, seat.x, seat.f) < cost(o, J.ledge.x, J.ledge.feet) ? 'drop' : 'sit');
-  }
-  function sit(S, st, p, o, J, info) {
-    const s = J.s, side = Math.sign(J.seatX - s.cx);
-    // the beam is tipped the wrong way and nobody is flying: hop on its raised end to tip it back
-    if (s.target !== side && !st.pl[o.id].flying && !st.pl[p.id].flying) {
-      if (onBeam(st, p, s) && p.grounded && Math.sign(cx(p) - s.cx) === side && Math.abs(cx(p) - s.cx) >= 22 && settled(s)) {
-        const out = {}; out.jump = !CPU.last[p.id].jump; return out;
-      }
-      return toBeamX(S, st, p, s, J.seatX);
-    }
-    const out = toBeamX(S, st, p, s, J.seatX);
-    if (seated(st, p, s) && Math.abs(cx(p) - J.seatX) < 10) {
-      out.left = out.right = false; out.jump = false;
-      if (!info.partnerCpu && info.partnerIdle > 4 && !st.pl[o.id].flying) say(S, p, 'Jump on the end!', 8);
-    }
+  // off a ledge onto the high end
+  function drop(st, p, b, s, edge, hop) {
+    const out = {}, x = b.x + s * (b.half - 24), d = Math.sign(x - edge); if (d > 0) out.right = cpuCx(p) < x - 4; else out.left = cpuCx(p) > x + 4;
+    if (!p.grounded) { if (hop) out.jump = p.vy < 0; } else if (hop && (edge - cpuCx(p)) * d < 24) out.jump = tap(p);
     return out;
   }
-  function drop(S, st, p, o, J, info) {
-    const s = J.s, up = -s.target, tx = s.cx + up * (J.landOff || 42);
-    if (S.dropping) {
-      if (!p.grounded) { const out = {}; cpuSeek(out, p, tx, 3); out.jump = p.vy < 0; return out; }
-      S.dropping = false;
-    }
-    const L = J.ledge, there = p.grounded && near(p, L.x, L.feet, 7, 3);
-    if (!there) return go(S, p, L.x, L.feet, 5);
-    const out = {};
-    cpuSeek(out, p, L.x, 4);
-    const ready = seated(st, o, s) && settled(s) && !st.pl[o.id].flying && Math.abs(p.vx) < 30;
-    if (!ready) {
-      if (!info.partnerCpu && info.partnerIdle > 4) say(S, p, 'Sit on the low end!', 8);
-      S.readyT = 0;
-      return out;
-    }
-    // a short look before jumping (a person checks the sitter is there)
-    S.readyT = (S.readyT || 0) + DT;
-    if (S.readyT < 0.12 + 0.25 * (1 - info.skill)) return out;
-    if (CPU.last[p.id].jump) { out.jump = false; return out; }
-    out.jump = true; out.left = tx < cx(p); out.right = tx > cx(p);
-    S.dropping = true; S.readyT = 0;
-    return out;
-  }
-  // in the air after a launch: the extra jump for a SUPER launch when it is needed, then steer to the target
-  function fly(S, st, p, o, J, info) {
-    const out = {}, P = st.pl[p.id], f = P.flight;
-    if (P.pump && G.time <= P.pump.until && p.vy < 0) {
-      // only when it is short, and only when the extra height gets there (a bounce chain that can't reach dies out)
-      const apex = P.pump.endTop - P.pump.H, need = J.needApex(st, p), after = P.pump.endTop - Math.min(P.pump.H + SW().pump, seesawHmax());
-      if (apex > need && after <= need + 20) {
-        if (S.pumpFor !== P.pump) { S.pumpFor = P.pump; S.pumpAt = G.time + (info.skill >= 0.9 ? 0.03 : info.skill >= 0.6 ? 0.06 : 0.1); S.pumpGo = Math.random() < 0.7 + 0.3 * info.skill; }
-        if (S.pumpGo && G.time >= S.pumpAt && !CPU.last[p.id].jump) out.jump = true;
-      }
-    }
-    if (f && f.thrown && p.vy < 0) { out.right = f.s.kick > 0; out.left = f.s.kick < 0; return out; }
-    const tx = J.flyX(st, p);
-    if (tx != null) cpuSeek(out, p, tx, 4);
-    return out;
-  }
-  function launch(S, st, p, o, dt, info, J) {
-    const P = st.pl[p.id], oFly = !!st.pl[o.id].flying;
-    // a person's flight that came back down into the pit: after two, say where to steer
-    if (S.missKey !== J.key) { S.missKey = J.key; S.miss = 0; }
-    if (S.oFly && !oFly && J.miss && !info.partnerCpu && inPit(J.s, o) && ++S.miss >= 2) say(S, p, J.miss, 8);
-    S.oFly = oFly;
-    if (P.flying && P.flight) return fly(S, st, p, o, J, info);
-    if (S.dropping && !p.grounded) return drop(S, st, p, o, J, info);
-    S.dropping = false;
-    const role = chooseRole(S, st, p, o, J, dt, info);
-    if (!role) return {};
-    return role === 'sit' ? sit(S, st, p, o, J, info) : drop(S, st, p, o, J, info);
-  }
+  const level = q => { const x = N(q), f = feet(q) / T; return x > 63.8 || f < 13 && x > 38 ? 6 : x < 21.1 && f > 80.3 ? 0 : f > 71.4 ? 1 : f > 60.4 ? (x < 49 ? 2 : 2.5) : f > 53.4 ? 3 : f > 47.4 && x > 42 ? 3 : f > 40.3 ? (x > 42 ? 3 : 4) : 5; };
 
-  /* ---------- the floors ---------- */
-  const sawAt = (st, c, r) => st.saws.find(s => s.c === c && s.r === r);
-  const leverAt = (st, c, r) => st.levers.find(l => l.c === c && l.r === r);
-  const liftAt = (st, key) => st.lifts.find(l => l.key === key);
-  // the lever's point (for walking to it after landing on its ledge)
-  function toLever(S, st, p, lv) { const out = {}; cpuSeek(out, p, lv.x, 4); return out; }
-  const FLOORS = [
-    // 1 Castle Gate: launch to the lever over the door ledge; the lift brings the dropper up
-    (S, st, p, o, dt, info) => {
-      const s = sawAt(st, 12, 16), lv = leverAt(st, 8, 5), l = liftAt(st, '1,6');
-      const up = q => feet(q) <= 186 && cx(q) < 290;
-      if (!lv.pulled) {
-        if (up(p) && p.grounded) return toLever(S, st, p, lv);
-        return launch(S, st, p, o, dt, info, { key: 'g1', miss: 'Steer to the lever!', s, seatX: lowX(s, -1), ledge: { x: 467, feet: 270 }, flyX: () => lv.x, needApex: () => 172 });
-      }
-      if (up(p)) return toDoor(S, st, p);
-      return rideLift(S, st, p, l) || toDoor(S, st, p);
-    },
-    // 2 Leapfrog Hall: launch A to the middle lever (its lift goes to the second seesaw), then launch B to the top lever
-    (S, st, p, o, dt, info) => {
-      const A = sawAt(st, 19, 16), B = sawAt(st, 9, 11), lvA = leverAt(st, 13, 5), lvB = leverAt(st, 5, 4), lA = liftAt(st, '13,10'), lB = liftAt(st, '1,5');
-      const perch = q => feet(q) <= 246 && cx(q) > 370 && cx(q) < 470;   // the planks over the middle lift
-      const low = q => feet(q) > 400;                                    // the hall floor (and seesaw A's pit)
-      const top = q => feet(q) <= 156 && cx(q) < 200;
-      if (!lvA.pulled) {
-        if (perch(p) && p.grounded) return toLever(S, st, p, lvA);
-        return launch(S, st, p, o, dt, info, { key: 'g2a', miss: 'Steer to the lever!', s: A, seatX: lowX(A, -1), ledge: { x: 675, feet: 270 }, flyX: () => lvA.x, needApex: () => 172 });
-      }
-      if (!lvB.pulled) {
-        if (top(p) && p.grounded) return toLever(S, st, p, lvB);
-        const J = { key: 'g2b', miss: 'Steer to the lever!', free: false, s: B, seatX: lowX(B, -1), ledge: { x: 400, feet: 180 }, flyX: (st2, q) => (feet(q) < 296 ? lvB.x : null), needApex: () => 140 };
-        if (st.pl[p.id].flying && st.pl[p.id].flight && st.pl[p.id].flight.s === B) return fly(S, st, p, o, J, info);
-        // both jobs start up the middle lift: from the hall floor, ride it first
-        if (low(p) && !S.dropping) {
-          const r = rideLift(S, st, p, lA);
-          if (r) return r;
-        }
-        if (st.pl[p.id].on === lA && lA.state !== 'top') return {};
-        return launch(S, st, p, o, dt, info, J);
-      }
-      if (top(p)) return toDoor(S, st, p);
-      if (low(p)) { const r = rideLift(S, st, p, lA); if (r) return r; }
-      return rideLift(S, st, p, lB) || toDoor(S, st, p);
-    },
-    // 3 Bell Tower: ring both bells (the sitter flies straight up; the bounce back launches the dropper to the other bell)
-    (S, st, p, o, dt, info) => {
-      const s = sawAt(st, 16, 16), un = st.bells.filter(b => !b.rung);
-      if (!un.length) return toDoor(S, st, p);
-      const seatX = un.some(b => b.x < s.cx) ? lowX(s, -1, 40) : s.cx - SW().zone - 4;
-      const J = { key: 'g3', s, seatX, ledge: { x: 585, feet: 270 }, landOff: 45,
-        // rising: under the nearest unrung bell; falling: back onto the end we flew from (that launches the partner)
-        flyX: (st2, q) => {
-          const P = st2.pl[q.id], f = P.flight, list = st2.bells.filter(b => !b.rung);
-          if (q.vy < 0 && list.length) { const b = list.reduce((a, c) => (Math.abs(c.x - cx(q)) < Math.abs(a.x - cx(q)) ? c : a)); return b.x; }
-          const side = f && f.side ? f.side : Math.sign(cx(q) - s.cx) || -1;
-          return s.cx + side * 45;
-        },
-        needApex: (st2, q) => { const list = st2.bells.filter(b => !b.rung); return list.length ? Math.max(...list.map(b => b.y)) + SW().bellH / 2 + PH - 8 : -1e9; } };
-      const P = st.pl[p.id];
-      if (P.flying && P.flight) { if (!P.flight.side) P.flight.side = Math.sign(cx(p) - s.cx) || -1; return fly(S, st, p, o, J, info); }
-      // in a bounce chain (the partner is flying), stay on the low end and get ready to be launched
-      if (st.pl[o.id].flying && onBeam(st, p, s)) { const out = {}; cpuSeek(out, p, clamp(cx(p), s.cx - 70, s.cx + 70), 6); return out; }
-      return launch(S, st, p, o, dt, info, J);
-    },
-    // 4 Battlements: the catapult throws the sitter over the moat to the bridge lever; then launch B to the top lever
-    (S, st, p, o, dt, info) => {
-      const A = sawAt(st, 9, 12), Bs = sawAt(st, 21, 10), lvL = leverAt(st, 28, 3), lv = leverAt(st, 16, 8), l = liftAt(st, '26,4');
-      const tower = q => cx(q) >= 470 && feet(q) <= 346;
-      const top = q => feet(q) <= 126 && cx(q) > 770;
-      if (st.bridge.state !== 'down') {
-        // thrown over (or fallen off the perch): up onto the tower top, then along to the lever
-        if (tower(p) && !lv.pulled) return p.grounded && feet(p) <= 272 && Math.abs(cx(p) - lv.x) < 100 ? toLever(S, st, p, lv) : go(S, p, 525, 270, 8);
-        if (tower(p)) return {};
-        return launch(S, st, p, o, dt, info, { key: 'g4a', miss: 'Steer to the lever!', s: A, seatX: lowX(A, 1), ledge: { x: 100, feet: 210 }, landOff: 45, flyX: () => lv.x, needApex: () => -1e9 });
-      }
-      if (!lvL.pulled) {
-        if (top(p) && p.grounded) return toLever(S, st, p, lvL);
-        const J = { key: 'g4b', miss: 'Steer to the lever!', s: Bs, seatX: lowX(Bs, 1), ledge: { x: 552, feet: 210 }, flyX: () => lvL.x, needApex: () => 112 };
-        if (st.pl[p.id].flying && st.pl[p.id].flight) return fly(S, st, p, o, J, info);
-        if (!tower(p)) return go(S, p, 530, 270, 8);   // over the bridge first
-        if (!tower(o) && !info.partnerCpu) {
-          // wait on the tower for the partner (the jobs start from here)
-          return go(S, p, 520, 270, 8);
-        }
-        return launch(S, st, p, o, dt, info, J);
-      }
-      if (top(p)) return toDoor(S, st, p);
-      return rideLift(S, st, p, l) || toDoor(S, st, p);
-    },
-  ];
+  function court(st, p, o, dt, info, lo) {
+    const M = G.mst, b = M.b1, f = M.fly[p.id];
+    if (f && !p.grounded) return air(p, 23.4 * T, 8);
+    if (lo > 0) return sit(st, p, b, 1, 89, dt, 'Pull the lever up there!');
+    const oHigh = N(o) < 12 && feet(o) < 89 * T - 4, low = onB(b, o, 1) || (N(o) > 16.5 && !oHigh);
+    if (info.partnerCpu ? p.id === 0 : !low) return sit(st, p, b, 1, 89, dt, 'Climb up and jump on the high end!');
+    if (!p.grounded && st.go && feet(p) < b.fl - 6) return drop(st, p, b, -1, 11 * T);
+    st.go = false;
+    if (Math.abs(feet(p) - 85 * T) < 3 && N(p) > 9) { if (onB(b, o, 1) && b.t > 0.9) { st.go = true; return drop(st, p, b, -1, 11 * T); } return go(st, p, 10.3, 84, 5); }
+    return go(st, p, 10.3, 84, 5);
+  }
+  function clock(st, p, o, dt, info, me, them) {
+    const M = G.mst, b = M.b2, out = {}, x = cpuCx(p), m = M.pend, bc = m.x + 48;
+    if (M.fly[p.id] && !p.grounded) return air(p, (x < 40 * T || feet(p) > 71 * T ? 40.6 : 41) * T, 6);
+    if (me === 1) return sit(st, p, b, 1, 79, dt);
+    if (p.onMover === m) { if (m.x + 96 > 1586 && M.pa > 0) { out.right = true; if (x > m.x + 70) out.jump = tap(p); } else cpuSteer(out, p, bc + 18, 5); return out; }
+    if (!p.grounded) { out.jump = p.vy < 0; if (x > 1500 && feet(p) < 71 * T) { out.right = true; return out; } if (x < 1560) cpuSteer(out, p, bc, 5); else out.right = true; return out; }
+    // on the ledge: wait for the bob to come all the way over
+    if (me === 2) { if (x < 1270) return go(st, p, 43, 70, 5); if (m.x < 1332 && M.pa < 0) { out.right = true; out.jump = x > 1290 ? tap(p) : false; } else cpuSteer(out, p, 1300, 4); return out; }
+    return pans(st, p, false);
+  }
+  // up with the pans: off at the floor of the clock (or at the ledge above it)
+  function pans(st, p, high) {
+    const out = {}, x = cpuCx(p), m = p.onMover && p.onMover.kind === 'pan' ? p.onMover : null, y = high ? 53 * T : 60 * T;
+    if (m) { if (m.y < y + 12) { out.left = true; if (x < m.x + 22 && m.y > y - 40) out.jump = tap(p); } else cpuSteer(out, p, m.x + 40, 5); return out; }
+    if (!p.grounded) { out.jump = p.vy < 0; if (x < 1748 && feet(p) < y + 6) { if (high) cpuSteer(out, p, 54.6 * T, 6); else out.left = true; } else if (x > 1600) cpuSteer(out, p, 1782, 5); return out; }
+    if (feet(p) > 70 * T) { cpuSteer(out, p, 1782, 5); return out; }
+    out.right = true; return out; // (from the clock's floor back into the shaft)
+  }
+  function face(st, p, o, dt, info, them) {
+    const M = G.mst, b = M.b3, f = M.fly[p.id], x = cpuCx(p), out = {}, ledge = q => Math.abs(feet(q) - 53 * T) < 3 && q.x > 52 * T && q.x < 57.4 * T;
+    if (f && !p.grounded) return air(p, 38.6 * T, 8);
+    if (them > 3) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Pull the lever!'); }
+    const oSit = onB(b, o, -1), oUp = ledge(o) || (o.onMover && o.onMover.kind === 'pan') || (N(o) > 52.6 && feet(o) < 59.9 * T);
+    const jumper = info.partnerCpu ? p.id === 1 : st.jmp ? !oUp || ledge(p) : oSit; st.jmp = jumper;
+    if (!jumper) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Ride up and jump on the high end!'); }
+    if (ledge(p) && (st.jmp || p.x > 0)) { if (oSit && b.t < -0.9) { st.go = true; return drop(st, p, b, 1, 53 * T); } cpuSteer(out, p, 53.9 * T, 5); return out; }
+    if (!p.grounded && st.go && x > 1430) return drop(st, p, b, 1, 53 * T);
+    st.go = false;
+    if (x > 57 * T - 20 || p.onMover && p.onMover.kind === 'pan' || !p.grounded) return pans(st, p, true);
+    return go(st, p, 56.7, 59, 5);
+  }
+  function hall(st, p, o, dt, info, them) {
+    const M = G.mst, b = M.b4, x = cpuCx(p), out = {}, col = s => b.x + s * (b.half - 22), all = M.bells.every(q => q.rung);
+    if (M.gb.state === 'fall' || M.gb.state === 'done') return M.glass || p.y < 14 * T ? air(p, (45.4 + p.id * 1.2) * T, 8) : {};
+    if (all) { const s = info.partnerCpu ? -1 : b.on[o.id] ? Math.sign(seesawCx(o) - b.x) || -1 : -1; if (M.gb.state === 'sway') cpuSay(p, 'Both on this end, quick!', 2.5); if (M.fly[p.id]) { cpuSteer(out, p, col(s), 6); return out; } if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, col(s) + (p.id ? 14 : -14), 5); return out; } return go(st, p, col(s) / T, 39, 6); }
+    // in the air, or standing where the partner will come down on the other end: keep to your own end
+    if (M.fly[p.id] && !p.grounded) { const s = st.side || Math.sign(x - b.x); return air(p, col(s), 5); }
+    if (b.on[p.id]) st.side = Math.sign(x - b.x) || 1;
+    const flying = !!M.fly[o.id] || (o.alive && !o.grounded && Math.abs(seesawCx(o) - b.x) < b.half + 60 && feet(o) < b.fl - 40);
+    if (b.slam && b.on[p.id]) { out.jump = tap(p); return out; }
+    const right = info.partnerCpu ? p.id === 0 : cpuFor(st, 'rt', onB(b, o, 1) || (N(o) > 49 && !M.fly[o.id]), dt) > 0.15 ? false : N(o) < 40.2 || st.right !== false; st.right = right;
+    if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, col(1), 5); if (cpuFor(st, 'sit', true, dt) > 2) cpuSay(p, 'Jump on the high end!', 2.4); return out; } cpuFor(st, 'sit', false, dt); return go(st, p, col(1) / T, 39, 6); }
+    if (b.on[p.id] && flying) { cpuSteer(out, p, col(st.side), 5); return out; }
+    if (!p.grounded && x > 39.6 * T) return drop(st, p, b, -1, 40 * T, true);
+    if (Math.abs(feet(p) - 36 * T) < 3) { if (onB(b, o, 1) && b.t > 0.9) return drop(st, p, b, -1, 40 * T, true); return go(st, p, 38.4, 35, 6); }
+    return go(st, p, 38.4, 35, 6);
+  }
+  function roofs(st, p, o, dt) {
+    const M = G.mst, b = M.b5, out = {}, x = cpuCx(p), H = S.hay;
+    if (M.done || p.onMover === M.hay) return {};
+    if (x > 139 * T) {
+      if (!p.grounded) { cpuSteer(out, p, H.x + 100 + (p.id ? 26 : -26), 8); if (feet(p) > 85 * T) out.jump = p.vy < 0; return out; }
+      cpuSteer(out, p, H.x + 100, 8); if (x > H.x - 60 && x < H.x + H.w + 60) out.jump = tap(p); return out;
+    }
+    if (M.kick[p.id]) return {};
+    if (!M.chase && x < 47 * T) { out.right = p.grounded; return out; }
+    if (x > 2700 && x < 3080 && !M.stackDown && feet(p) > 11 * T) { // the gargoyle's seesaw
+      if (b.on[p.id]) { cpuSteer(out, p, b.x - 44 - p.id * 16, 4); return out; }
+      if (p.grounded || x < b.x - 90) { if (x < b.x - 62) out.right = true; else if (x > b.x - 30) out.left = true; return out; }
+    }
+    out.right = true; if (!p.grounded) out.jump = p.vy < 0;
+    return out;
+  }
 
   cpuBrain('seesaw', {
-    test: TEST,
-    think(S, p, o, dt, info) {
-      const st = info.mst;
-      if (!st || !st.saws || !st.pl || !p.alive) { if (p && !p.alive) S.dropping = false; return {}; }
-      const f = FLOORS[info.room];
-      return f ? f(S, st, p, o, dt, info) || {} : {};
+    think(st, p, o, dt, info) {
+      if (!p.alive) return {};
+      const M = G.mst, me = level(p), them = o.alive ? level(o) : st.them === undefined ? me : st.them; st.them = them;
+      if (me >= 6 || M.gb.state === 'done' && p.y < 14 * T) return roofs(st, p, o, dt);
+      if (me === 0) return court(st, p, o, dt, info, them);
+      if (them === 0) { if (!M.wts[0].lever.on) return go(st, p, 23.2, 79, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 24.2, 79, 6); }
+      if (me < 3) return clock(st, p, o, dt, info, me, them);
+      if (me === 3) return face(st, p, o, dt, info, them);
+      if (me === 4 && them < 4) { if (!p.grounded) return air(p, 38.6 * T, 8); if (!M.wts[1].lever.on) return go(st, p, 37, 46, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 35.6, 46, 6); }
+      if (me === 5 && them < 5) return go(st, p, 33.8, 39, 6);
+      if (me === 4) return go(st, p, feet(p) > 46 * T ? 32.6 : feet(p) > 43 * T ? 29.6 : 34, feet(p) > 46 * T ? 43 : feet(p) > 43 * T ? 41 : 39, 6);
+      return hall(st, p, o, dt, info, them);
     },
   });
 })();

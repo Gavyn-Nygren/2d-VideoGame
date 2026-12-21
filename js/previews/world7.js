@@ -174,104 +174,36 @@ definePreview('Cannon Crew', {
   },
 });
 
-// a castle bell hanging from the ceiling at x down to y (its rim); ring 0..1 turns it gold, swing tilts it
-function pw7Bell(v, x, y, ring, swing) {
-  const ctx = v.ctx, top = y - 24;
-  v.line(x, -2, x, top, v.c.ropeDark, 3.5);
-  ctx.save(); ctx.translate(x, top); ctx.rotate(swing);
-  if (ring > 0) { ctx.globalAlpha = 0.35 * ring; v.fillCircle(0, 12, 22, v.c.gold); ctx.globalAlpha = 1; }
-  for (const [body, dark, a] of [['#b98a2a', '#6d4f18', 1], [v.c.gold, v.c.goldDark, ring]]) {
-    if (a <= 0) continue;
-    ctx.save(); ctx.globalAlpha *= a;
-    v.fillCircle(0, 1, 3.6, dark);
-    ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(-6.5, 2); ctx.quadraticCurveTo(-11, 4, -11, 13); ctx.lineTo(-13.5, 21); ctx.quadraticCurveTo(0, 25.5, 13.5, 21); ctx.lineTo(11, 13); ctx.quadraticCurveTo(11, 4, 6.5, 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-5.5, 3.5); ctx.quadraticCurveTo(-9.5, 5, -9.5, 13); ctx.lineTo(-11.5, 20); ctx.quadraticCurveTo(0, 23.5, 11.5, 20); ctx.lineTo(9.5, 13); ctx.quadraticCurveTo(9.5, 5, 5.5, 3.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-6, 7, 2.5, 11);
-    ctx.restore();
-  }
-  v.fillCircle(Math.sin(swing * 3) * 3, 22.5, 3, '#3a2c10');
-  ctx.restore();
-}
-// a hanging banner with Pip's sprout (id 0) or Bo's ears (id 1), like the game's castle rooms
-function pw7Banner(v, x, y, len, id) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark, w = 26;
-  ctx.fillStyle = '#5a4630'; ctx.fillRect(x - w / 2 - 5, y, w + 10, 4);
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(x - w / 2, y + 4); ctx.lineTo(x + w / 2, y + 4); ctx.lineTo(x + w / 2, y + len); ctx.lineTo(x, y + len - 9); ctx.lineTo(x - w / 2, y + len); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w / 2 + 3, y + 4); ctx.lineTo(x + w / 2 - 3, y + 4); ctx.lineTo(x + w / 2 - 3, y + len - 5); ctx.lineTo(x, y + len - 13); ctx.lineTo(x - w / 2 + 3, y + len - 5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = v.c.gold; ctx.fillRect(x - w / 2 + 3, y + 9, w - 6, 3);
-  const ey = y + len * 0.5;
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  if (id === 0) { ctx.beginPath(); ctx.ellipse(x + 3, ey - 3, 6, 3, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x - 1, ey - 2, 2, 9); }
-  else { v.circle(x, ey + 2, 6); ctx.fill(); v.circle(x - 6, ey - 4, 3.2); ctx.fill(); v.circle(x + 6, ey - 4, 3.2); ctx.fill(); }
-}
 
-// 7-2: Pip drops onto the high end and Bo flies up to ring a bell; then Bo drops and Pip flies up to the other one
+// 7-2: they bounce each other up to the bells; the great bell comes down, and both shoot out through the roof
 definePreview('Seesaw Climb', {
-  blurb: 'Jump on the high end of the seesaw to fling your partner up the tower!',
-  loop: 6, still: 1.75,
+  blurb: 'Bounce each other up a clock tower, ring the bells and run before it all comes down.',
+  loop: 7, still: 1.95,
   draw(v, t) {
-    const ctx = v.ctx, k = t / 6, gy = 166, cx = 160, py = 146, half = 72, rise = 18, ledge = 62;
-    v.c.grass = '#9790ad'; v.c.grassDark = '#57516d';   // the castle rooms' stone floor caps
-    // the castle hall: brick wall, a tall window, Pip's and Bo's banners
-    ctx.fillStyle = '#9d97b6'; ctx.fillRect(0, 0, v.W, v.H);
-    ctx.fillStyle = 'rgba(60,52,90,0.16)';
-    for (let y = 0; y < gy; y += 16) { ctx.fillRect(0, y, v.W, 2); for (let x = (y / 16) % 2 ? 0 : 16; x < v.W; x += 32) ctx.fillRect(x, y, 2, 16); }
-    const wx = 136, wy = 20, ww = 48, wh = 74;
-    const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, v.c.skyTop); g.addColorStop(1, v.c.skyBot);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx, wy + wh); ctx.lineTo(wx, wy + ww / 2); ctx.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww, wy + wh); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#5e5878'; ctx.lineWidth = 5; ctx.stroke();
-    v.line(wx + ww / 2, wy + 2, wx + ww / 2, wy + wh, 'rgba(46,40,70,0.7)', 2); v.line(wx, wy + wh * 0.55, wx + ww, wy + wh * 0.55, 'rgba(46,40,70,0.7)', 2);
-    ctx.fillStyle = '#5e5878'; ctx.fillRect(wx - 7, wy + wh, ww + 14, 5);
-    pw7Banner(v, 104, 0, 52, 0); pw7Banner(v, 216, 0, 52, 1);
-    // the two towers and the pit floor
-    v.block(-2, ledge, 64, v.H - ledge + 2); v.block(258, ledge, 64, v.H - ledge + 2); v.ground(gy, 60, 200);
-    // the seesaw: it tips each time somebody lands on the high end
-    const flip1 = v.ease.out(v.seg(k, 0.22, 0.25)), flip2 = v.ease.out(v.seg(k, 0.62, 0.65));
-    const tilt = -1 + 2 * flip1 - 2 * flip2;
-    const surf = x => py - 2 + ((x - cx) / half) * rise * tilt;
-    ctx.fillStyle = '#34304a'; ctx.beginPath(); ctx.moveTo(cx - 15, gy + 1); ctx.lineTo(cx, py - 2); ctx.lineTo(cx + 15, gy + 1); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6e6a86'; ctx.beginPath(); ctx.moveTo(cx - 11, gy); ctx.lineTo(cx, py + 3); ctx.lineTo(cx + 11, gy); ctx.closePath(); ctx.fill();
-    const ang = Math.atan2(rise * tilt, half), len = half / Math.cos(ang);
-    ctx.save(); ctx.translate(cx, py); ctx.rotate(ang);
-    for (const e of [-1, 1]) { const hx = e * (len - 22); ctx.fillStyle = '#34304a'; ctx.fillRect(hx - 2, -12, 4, 12); ctx.fillRect(hx - 6, -14, 12, 4); }
-    ctx.fillStyle = v.c.plankDark; v.rr(-len - 1, -1.5, 2 * len + 2, 11, 4); ctx.fill();
-    ctx.fillStyle = v.c.plank; ctx.fillRect(-len + 1, 0, 2 * len - 2, 7);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-len + 6, 0.5, 2 * len - 12, 2);
-    ctx.fillStyle = '#46425a'; ctx.fillRect(-len - 1, -2, 7, 12); ctx.fillRect(len - 6, -2, 7, 12);
-    v.fillCircle(0, 4, 3.2, '#34304a'); v.fillCircle(0, 4, 1.4, '#b8b5c9');
-    ctx.restore();
-    // who is where: Bo sits on the left end, Pip waits on the right tower; then the other way round
-    const lx = cx - 50, rx = cx + 50, drop1 = v.seg(k, 0.12, 0.22), fly1 = v.seg(k, 0.23, 0.4), drop2 = v.seg(k, 0.52, 0.62), fly2 = v.seg(k, 0.63, 0.8);
-    let pipX = 286, pipY = ledge, boX = lx, boY = surf(lx);
-    if (k > 0.12) { pipX = v.lerp(286, rx, drop1); pipY = v.lerp(ledge, surf(rx), drop1) + v.hop(drop1, 14); }
-    if (k > 0.22) { pipX = rx; pipY = surf(rx); }
-    if (k > 0.23) { boX = v.lerp(lx, 34, fly1); boY = v.lerp(surf(lx), ledge, fly1) + v.hop(fly1, 60); }
-    if (k > 0.52) { boX = v.lerp(34, lx, drop2); boY = v.lerp(ledge, surf(lx), drop2) + v.hop(drop2, 14); }
-    if (k > 0.62) { boX = lx; boY = surf(lx); }
-    if (k > 0.63) { pipX = v.lerp(rx, 286, fly2); pipY = v.lerp(surf(rx), ledge, fly2) + v.hop(fly2, 60); }
-    // the bells ring as each flyer passes them, and fade back for the next go
-    const fade = 1 - v.seg(k, 0.9, 1), ringL = v.seg(k, 0.34, 0.37) * fade, ringR = v.seg(k, 0.74, 0.77) * fade;
-    const sw = (a, b) => (k > a && k < b ? Math.sin((k - a) * 70) * 0.4 * (1 - v.seg(k, a, b)) : 0);
-    pw7Bell(v, 62, 38, ringL, sw(0.35, 0.55)); pw7Bell(v, 258, 38, ringR, sw(0.75, 0.95));
-    // speed lines under whoever is flying up
-    for (const [on, x, y] of [[fly1 > 0 && fly1 < 0.45, boX, boY], [fly2 > 0 && fly2 < 0.45, pipX, pipY]]) {
-      if (!on) continue;
-      for (const dx of [-7, 0, 7]) v.line(x + dx, y + 6, x + dx, y + 22 - Math.abs(dx), 'rgba(255,255,255,0.8)', 2.5);
-    }
-    const happy = k > 0.8 && k < 0.96, bounce = q => (happy ? v.hop(v.phase(t, 0.5, q), 7) : 0);
-    const flyB = fly1 > 0 && fly1 < 1, flyP = fly2 > 0 && fly2 < 1;
-    v.hero(1, boX, boY + bounce(0), { face: k > 0.4 && k < 0.62 ? 1 : k > 0.23 && k < 0.4 ? -1 : 1, rot: tilt * 0.24 * (k < 0.23 || k > 0.62 ? 1 : 0), shadow: !flyB && !(drop2 > 0 && drop2 < 1),
-      sq: k > 0.62 && k < 0.66 ? 0.3 : 0, mood: happy ? 'joy' : flyB ? 'wow' : drop2 > 0 && drop2 < 1 ? 'grit' : 'happy' });
-    v.hero(0, pipX, pipY + bounce(0.25), { face: k > 0.22 && k < 0.63 ? -1 : k > 0.63 && k < 0.8 ? 1 : -1, rot: tilt * 0.24 * (k > 0.22 && k < 0.63 ? 1 : 0), shadow: !flyP && !(drop1 > 0 && drop1 < 1),
-      sq: k > 0.22 && k < 0.26 ? 0.3 : 0, mood: happy ? 'joy' : flyP ? 'wow' : drop1 > 0 && drop1 < 1 ? 'grit' : 'happy' });
-    if (k > 0.22 && k < 0.32) v.label('BOING!', rx, 86, 16, v.c.gold);
-    if (k > 0.62 && k < 0.72) v.label('BOING!', lx, 86, 16, v.c.gold);
-    if (k > 0.35 && k < 0.46) v.label('DING!', 94, 50, 13, '#fff');
-    if (k > 0.75 && k < 0.86) v.label('DING!', 226, 50, 13, '#fff');
-    if (k > 0.02 && k < 0.12) v.bubble('Jump!', boX, boY - 30);
-    if (k > 0.42 && k < 0.52) v.bubble('Now you!', pipX, pipY - 30);
-    v.star(cx, 112 - v.seg(k, 0.8, 1) * 6, 9 * v.ease.back(v.seg(k, 0.8, 0.85)) * (1 - v.seg(k, 0.94, 0.98)));
-    v.confetti(cx, 120, v.seg(k, 0.8, 0.98));
+    const ctx = v.ctx, k = t / 7, gy = 160, cx = 160, half = 62, rise = 15;
+    pvScene(v, 'saw72', c => {
+      Brush.stones(c, 0, 0, v.W, v.H, '#5f566e', 5, { row: 17, moss: 0.3 }); const g = c.createRadialGradient(160, 40, 20, 160, 60, 210); g.addColorStop(0, 'rgba(255,190,130,0.28)'); g.addColorStop(1, 'rgba(24,10,38,0.5)'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      for (const x of [38, 282]) { c.save(); c.translate(x, 104); CASTLE.window(c, 26, 56); c.restore(); }
+      for (const [x, who, col] of [[84, 0, '#c8453c'], [236, 1, '#3f6fc4']]) { c.save(); c.translate(x, 0); CASTLE.banner(c, 26, 66, col, who); c.restore(); }
+      for (const x of [8, 312]) Brush.beam(c, x, 0, x, gy, 9, '#6b4a3c', x); Brush.beam(c, 0, 8, v.W, 8, 9, '#6b4a3c', 4);
+      Brush.stones(c, -4, gy, v.W + 8, 30, '#a297ab', 8, { row: 13, moss: 0.8 }); c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(0, gy, v.W, 1.6);
+    });
+    // who lands when: Pip (right end), Bo (left end), Pip, then the bell
+    const land = [0.12, 0.3, 0.5], bell = 0.7, tl = k < land[0] ? -1 : k < land[1] ? v.lerp(-1, 1, v.seg(k, land[0], 0.135)) : k < land[2] ? v.lerp(1, -1, v.seg(k, land[1], 0.315)) : k < 0.6 ? v.lerp(-1, 1, v.seg(k, land[2], 0.515)) : k < bell ? v.lerp(1, -1, v.seg(k, 0.6, 0.66)) : v.lerp(-1, 1, v.seg(k, bell, 0.715));
+    const lx = cx - 46, rx = cx + 46, surf = x => gy - 18 + tl * rise * (x - cx) / half, hang = (a, b, h) => v.hop(v.seg(k, a, b), h);
+    // bells: they swing when somebody comes by
+    const fade = 1 - v.seg(k, 0.95, 1); [[lx, 62, 0.4, 1], [rx, 48, 0.21, 0.92], [rx, 24, 0.6, 1.1]].forEach(([x, y, at, s], i) => { const on = k > at, a = on ? Math.sin((k - at) * 60) * Math.exp((at - k) * 9) * 0.5 : 0; v.line(x, 0, x, y - 9, '#3a2a30', 1.6); ctx.save(); ctx.translate(x, y - 10); ctx.rotate(a); ctx.scale(0.42 * s, 0.42 * s); CASTLE.bell(ctx, 46, on && fade > 0.2 ? '#ffc53d' : '#8d8799'); ctx.restore(); if (on && k < at + 0.1) v.label(i & 1 ? 'Dong!' : 'Ding!', x + (i ? 34 : -32), y - 4, 12, '#ffe08a'); });
+    // the great bell
+    const fall = v.seg(k, 0.62, bell), by = k < 0.56 ? 20 : v.lerp(20, gy - 28, fall * fall), sway = k > 0.5 && k < 0.62 ? Math.sin((k - 0.5) * 90) * 0.12 : 0; ctx.save(); ctx.translate(v.lerp(cx, rx + 4, fall), by - 22); ctx.rotate(sway); ctx.scale(0.8, 0.8); CASTLE.bell(ctx, 62, '#e8b04a'); ctx.restore();
+    ctx.save(); ctx.translate(cx, gy); ctx.scale(0.66, 0.66); SEESAWart.stand(27)(ctx); ctx.translate(0, -27); ctx.rotate(Math.atan2(tl * rise, half)); SEESAWart.plank(half / 0.66)(ctx); ctx.restore();
+    const up = v.seg(k, 0.71, 0.86), out = up * 210;
+    const boF = k > 0.13 && k < land[1], pipF = k > 0.31 && k < land[2], boX = lx, boY = boF ? surf(lx) + hang(0.13, land[1], 96) : k > 0.51 && k < bell - 0.02 ? surf(lx) + hang(0.51, 0.66, 78) : surf(lx) - (k > 0.71 ? out : 0);
+    let pipX = rx, pipY = k < land[0] ? surf(rx) + hang(-0.02, land[0], 70) : pipF ? surf(rx) + hang(0.31, land[2], 122) : surf(rx); if (k > 0.515) { pipX = v.lerp(rx, lx + 21, v.ease.inOut(v.seg(k, 0.53, 0.64))); pipY = surf(pipX) - (k > 0.71 ? out * 0.96 : 0); if (k < 0.66) pipY += v.hop(v.phase(t, 0.4), 5); }
+    for (const [on, x, y] of [[k > 0.13 && k < 0.2, boX, boY], [k > 0.31 && k < 0.39, pipX, pipY], [k > 0.715 && k < 0.86, lx + 10, boY]]) if (on) for (const d of [-9, 0, 9]) v.line(x + d, y + 6, x + d, y + 26 - Math.abs(d), 'rgba(255,240,205,0.85)', 2.4);
+    if (k < 0.86) { v.hero(1, boX, boY, { face: 1, mood: k > 0.55 ? 'wow' : boF ? 'joy' : 'happy', shadow: false }); v.hero(0, pipX, pipY, { face: -1, mood: k > 0.55 ? 'wow' : pipF ? 'joy' : 'grit', shadow: false }); }
+    if (k > land[0] && k < 0.2) v.label('BOING!', cx, 106, 17, v.c.gold); if (k > land[1] && k < 0.38) v.label('Higher!', cx, 106, 17, v.c.gold); if (k > 0.52 && k < 0.62) v.label('Same end, quick!', cx, 96, 13, '#fff'); if (k > bell && k < 0.8) v.label('GONG!', cx + 10, 92, 24, v.c.gold);
+    if (k > bell) v.confetti(lx + 10, 40, v.seg(k, bell, 0.98)); if (k > 0.93) { ctx.fillStyle = `rgba(20,12,26,${v.seg(k, 0.93, 0.99)})`; ctx.fillRect(0, 0, v.W, v.H); }
+    if (k < 0.04) { ctx.fillStyle = `rgba(20,12,26,${1 - v.seg(k, 0, 0.04)})`; ctx.fillRect(0, 0, v.W, v.H); }
   },
 });
 
