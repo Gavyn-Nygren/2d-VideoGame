@@ -81,7 +81,7 @@ const Lumen = {
   look(o) { this._run = Object.assign(this._runFor === G.level && this._run || {}, o); this._runFor = G.level; },
   now() {
     const def = G.level && G.level.def, w = def ? def.world : 0;
-    const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], C.look, G.mode !== 'title' && this._runFor === G.level ? this._run : null);
+    const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], C.look, G.mode === 'title' ? TitleScene.light : this._runFor === G.level ? this._run : null);
     if (!L.hazeCol) L.hazeCol = C.skyBot;
     // no sun in the sky (a room, a cave): no shafts, light from above
     if (L.sunOff === undefined && /,\s*0\)\s*$/.test(C.sun || '')) L.sunOff = true;
