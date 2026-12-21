@@ -71,7 +71,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
     Object.assign(p, makePlayer(k), { x: L.spawns[k].x, y: L.spawns[k].y });
     p.prevJump = true;
   });
-  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0;
+  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0; G.slow = 1;
   G.mst = {}; G.match = null; G.matchHudBox = null; G.lmode = L.def.mode ? MODES[L.def.mode] || null : null;
   if (L.def.mode && !G.lmode) console.warn('Level "' + L.def.name + '": no MODES.' + L.def.mode);
   if (L.def.pong) setupPong();
@@ -102,6 +102,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
   setLegend(mode === 'play' ? LEVELS[i].legend : null);
   Movers.reset(); Pickups.reset(); Pools.reset(); Props.reset(); HUD.reset();
   if (G.match) G.match.phase = G.introT > 0 ? 'intro' : 'ready'; // what round 1 starts with (setup may read it)
+  Lens.free = false; Lens.cut();
   hook('setup', G.mst, L);
   if (G.match) startMatchRound(true);
   Cam.reset();

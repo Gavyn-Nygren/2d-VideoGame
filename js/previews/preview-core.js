@@ -54,12 +54,12 @@ function pvGame(v, fn, theme) {
 }
 // a level's backdrop, painted small and kept (the eight used last). On the menus it is painted a step at a time (PV.busy:
 // not all there yet), everywhere else at once
-const pvScenes = new Map();
-function pvScene(v, name) {
+const pvBacks = new Map();
+function pvBack(v, name) {
   const k = name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
-  let q = pvScenes.get(k); if (q) pvScenes.delete(k);
-  else { while (pvScenes.size >= 8) pvScenes.delete(pvScenes.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
-  pvScenes.set(k, q);
+  let q = pvBacks.get(k); if (q) pvBacks.delete(k);
+  else { while (pvBacks.size >= 8) pvBacks.delete(pvBacks.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
+  pvBacks.set(k, q);
   if (!q.done) pvGame(v, () => {
     if (!q.steps) q.steps = Backdrop.build(q, SCENES[name], 0.62);
     do q.done = q.steps.next().done; while (!q.done && !(PV.paced && performance.now() > PV.until));
@@ -127,7 +127,7 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     v.cloud(((t * 4 + span * 0.55) % span) - 40, 52, 0.7);
   };
   v.scene = (name, x = 0, o = {}) => {
-    const q = pvScene(v, name), k = v.W / W, dy = o.y || 0;
+    const q = pvBack(v, name), k = v.W / W, dy = o.y || 0;
     if (q.sky && o.sky !== false) ctx.drawImage(q.sky, 0, 0, v.W, H * k);
     if (o.sky !== false) for (const d of q.clouds) { const span = W + 400, u = ((d.x + v.t * d.v * 2 - x / k * d.par) % span + span) % span - 200; ctx.drawImage(d.cv, (u - d.w / 2) * k, (d.y - d.h * 0.94) * k + dy * 0.5, d.w * k, d.h * k); }
     for (const l of q.layers) { const w = l.w * k, up = (l.L.tall || 0) * k; for (let u = -(((x * l.L.par) % w) + w) % w; u < v.W; u += w) if (u + w > 0) ctx.drawImage(l.cv, u, dy - up, w + 0.4, H * k + up); }
