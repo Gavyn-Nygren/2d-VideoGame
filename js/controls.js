@@ -262,11 +262,11 @@ function drawBtn(id, what, x, y, o = {}) {
     rr(x0, y - s / 2, bw, s, isActW(what) ? s / 2 : s * 0.28); ctx.fill();
   } else {
     // a keycap (keyboard), or the stick's direction (controller)
-    ctx.fillStyle = '#15132b'; rr(x0, y - s / 2 + 2, bw, s, s * 0.26); ctx.fill();
-    ctx.fillStyle = '#26244a'; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.fill();
-    ctx.strokeStyle = d.kind === 'pad' ? 'rgba(255,255,255,0.45)' : '#6a66a8'; ctx.lineWidth = 1.5; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.stroke();
+    ctx.fillStyle = '#8f897c'; rr(x0, y - s / 2 + 2, bw, s, s * 0.26); ctx.fill();
+    ctx.fillStyle = '#f4efe4'; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.fill();
+    ctx.fillStyle = '#ffffff'; rr(x0 + 1.5, y - s / 2 + 1, bw - 3, s * 0.42, s * 0.2); ctx.fill();
   }
-  text(lab, x0 + bw / 2, y + (isBtn || d.kind === 'touch' ? 0.5 : 0), Math.round(s * 0.6), '#fff', 'center', 'body');
+  text(lab, x0 + bw / 2, y + (isBtn || d.kind === 'touch' ? 0.5 : 0), Math.round(s * 0.6), isBtn || d.kind === 'touch' ? '#fff' : '#23262d', 'center', 'body');
   if (o.label) text(o.label, x0 + bw + s * 0.3, y + 0.5, Math.round(s * 0.62), o.color || C.paper, 'left', 'body');
   ctx.restore();
   return total;

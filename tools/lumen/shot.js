@@ -30,7 +30,7 @@ const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); 
     for (const s of secs.split(',').map(Number)) {
       const info = await page.evaluate(({ n, ev }) => {
         const P = window.__pipbo, G = P.G; let k = 0;
-        for (; k < n && G.mode === 'play'; k++) { P.step(P.DT); G.clock += P.DT; if (k > n - 40 && k % 2) for (const p of G.players) p.alive && P.heroAnim && P.heroAnim(p); }
+        for (; k < n && G.mode === 'play'; k++) { P.step(P.DT); G.clock += P.DT; if (k > n - 40 && k % 2) for (const p of G.players) p.alive && P.heroAnim && P.heroAnim(p); if (k > n - 160 && k % 2) P.updateParticles && P.updateParticles(P.DT * 2); }
         if (ev) (0, eval)(ev);
         for (let r = 0; r < 4; r++) P.render(1 / 60);
         return { mode: G.mode, room: G.room, t: +(G.time || 0).toFixed(1) };

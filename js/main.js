@@ -17,13 +17,13 @@ function parseLevel(def) {
   // (any width and height, with the moving camera: js/camera.js)
   const cols = L.cols = def.wide || def.big ? grid[0].length : COLS, rows = L.rows = def.big ? grid.length : ROWS;
   L.blockCol = grid.map(r => r.map(() => null));
-  for (const [ch, cfg] of Object.entries(def.switches || {})) L.sw[ch] = { plate: cfg.plate, type: cfg.type, on: false, anim: 0, tiles: [] };
+  for (const [ch, cfg] of Object.entries(def.switches || {})) L.sw[ch] = { plate: cfg.plate, type: cfg.type, on: false, anim: 0, tiles: [], hold: cfg.hold || 0, keep: 0 };
   for (let y = 0; y < rows; y++) {
     if (!grid[y] || grid[y].length !== cols) console.warn('Level "' + def.name + '" row ' + y + ' is not ' + cols + ' wide');
     for (let x = 0; x < cols; x++) {
       const ch = grid[y][x];
       if (ch === '1' || ch === '2') { L.spawns[ch === '1' ? 0 : 1] = { x: x * T + (T - PW) / 2, y: (y + 1) * T - PH }; grid[y][x] = '.'; }
-      else if (ch === 'a' || ch === 'b' || ch === 'c') { L.plates.push({ x, y, letter: ch, down: false }); grid[y][x] = '.'; }
+      else if (ch === 'a' || ch === 'b' || ch === 'c' || (def.big && 'defghij'.includes(ch))) { L.plates.push({ x, y, letter: ch, down: false }); grid[y][x] = '.'; }
       else if (ch === 'E') { L.door = { x: x * T, y: (y - 1) * T, w: 2 * T, h: 2 * T }; grid[y][x] = '.'; }
       else if (ch === 'k') { L.key = { x: x * T + T / 2, y: y * T + T / 2, got: false }; grid[y][x] = '.'; }
       else if (ch === 'F') { L.flags.push({ x: x * T, y: y * T, on: false }); grid[y][x] = '.'; }
@@ -100,6 +100,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
   if (L.def.view3d && mode === 'play') K3D.need();
   document.documentElement.classList.toggle('touch-stick', !!(L.def.touch === 'stick' && mode === 'play'));
   setLegend(mode === 'play' ? LEVELS[i].legend : null);
+  Movers.reset(); Pickups.reset(); Pools.reset(); Props.reset(); HUD.reset();
   if (G.match) G.match.phase = G.introT > 0 ? 'intro' : 'ready'; // what round 1 starts with (setup may read it)
   hook('setup', G.mst, L);
   if (G.match) startMatchRound(true);
@@ -140,7 +141,10 @@ function step(dt) {
     if (pl.down && !was) Sfx.play('press');
   }
   for (const s of Object.values(L.sw)) {
-    const want = L.plates.some(pl => pl.letter === s.plate && pl.down);
+    // (a switch with `hold: secs` stays on that long after its button is let go; hold: Infinity stays on for good)
+    const now = L.plates.some(pl => pl.letter === s.plate && pl.down);
+    s.keep = now ? s.hold : Math.max(0, s.keep - dt);
+    const want = now || s.keep > 0;
     if (want !== s.on) {
       const blocked = s.tiles.some(t => ps.some(p => p.alive && rectHit(p, t.x * T, t.y * T, T, T)));
       if (!blocked) { s.on = want; Sfx.play(want ? 'open' : 'close'); }
@@ -195,6 +199,7 @@ function step(dt) {
   }
   if (L.def.tether) tether(dt);
   for (const p of ps) postStep(p);
+  if (Movers.list.length) Movers.mark();
   if (G.mode !== 'play') return;
   if (LM && isLive()) { hook('step', dt); if (G.mode !== 'play') return; }
   if (L.def.act) ageActs(dt);
@@ -283,6 +288,7 @@ function nextRoom() {
   // level's room hook (as loadLevel does): they used to keep room 1's words all level
   setActUI(!!L.def.act); legendRender();
   G.safe = [null, null];
+  Movers.reset(); Pools.reset(); Props.reset(); HUD.reset();
   hook('room', G.room, L);
   Cam.reset();
   cpuRoom();
@@ -495,7 +501,7 @@ window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, st
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();

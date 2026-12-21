@@ -1,0 +1,89 @@
+/* Pip & Bo - HUD kit: words and marks that belong to the moment instead of the sky (Dec 2026). Call these from a mode's
+   draw or hud hook, every frame while they should show; each pops in and out by itself.
+
+     HUD.prompt(id, what, text)          a button over that hero's head, in the player's own keys or pad: 'act', 'jump',
+                                         'down', 'left', 'right' (or a list, ['left', 'right']), and one or two words
+     HUD.point(x, y, { col, id, text })  a bouncing arrow over a spot in the level; an arrow at the screen's edge while the
+                                         spot is out of the picture. Use it for "go here", one at a time
+     HUD.chapter(title, sub)             a title that sweeps across the top as a new part begins (once per call)
+     HUD.say(text, secs)                 one line at the bottom, for a rule that changed. Rare
+     HUD.count(slot, draw, value, total) a small counter at the top right under the clock: draw(c, x, y) paints its icon;
+                                         it jumps when the value changes. slot 0, 1, 2 from the top
+     HUD.meter(x, y, w, k, col)          a small bar (0..1) in the level's own space, over a thing being cranked or charged
+   Keep them few: a level that shows what to do with its shapes, light and signs needs hardly any. */
+'use strict';
+
+const HUD = {
+  pr: new Map(), title: null, line: null, cnt: [], pts: [],
+  reset() { this.pr.clear(); this.title = null; this.line = null; this.cnt = []; this.pts = []; },
+  prompt(id, what, str = '', o = {}) {
+    if (cpuSolo() && cpuOn(id)) return; // (the computer doesn't need telling)
+    const k = id + '|' + what + '|' + str, q = this.pr.get(k) || { id, what: [].concat(what), str, t: 0 };
+    q.o = o; q.seen = G.clock; this.pr.set(k, q);
+  },
+  point(x, y, o = {}) { this.pts.push([x, y, o]); },
+  chapter(title, sub = '') { this.title = { title, sub, t: 0 }; Sfx.play('room'); },
+  say(str, secs = 3.5) { this.line = { str, t: 0, secs }; },
+  count(slot, draw, v, total) { const q = this.cnt[slot] || (this.cnt[slot] = { v, pop: 0 }); if (v !== q.v) { q.pop = 1; q.v = v; } Object.assign(q, { draw, total, seen: G.clock }); },
+  meter(x, y, w, k, col = C.gold) { ctx.fillStyle = 'rgba(16,18,24,0.72)'; rr(x - w / 2 - 2, y - 5, w + 4, 10, 5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x - w / 2, y - 3, w, 6, 3); ctx.fill(); if (k > 0.02) { ctx.fillStyle = col; rr(x - w / 2, y - 3, Math.max(6, w * clamp(k, 0, 1)), 6, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - w / 2 + 3, y - 2, Math.max(0, w * clamp(k, 0, 1) - 6), 1.4); } },
+
+  // render() calls this after the level's own hud
+  draw(dt) {
+    const big = hudBig() ? 1.3 : 1, bounce = reduceMotion ? 0 : Math.sin(G.clock * 6) * 3;
+    // counters
+    this.cnt.forEach((q, i) => {
+      if (!q || q.seen !== G.clock) return;
+      q.pop = Math.max(0, q.pop - dt * 3.4);
+      const s = String(q.v) + (q.total ? ' / ' + q.total : ''); ctx.font = `${16 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
+      const w = ctx.measureText(s).width + 48 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - 14, y, w, h, 'right'), z = 1 + 0.5 * Math.sin(q.pop * Math.PI);
+      ctx.save(); ctx.translate(x + 18 * big, y + h / 2); ctx.scale(z * big, z * big); q.draw(ctx, 0, 0); ctx.restore();
+      text(s, W - 14 - 14 * big, y + h / 2 + 0.5, 16 * big, q.pop > 0 ? C.gold : C.paper, 'right');
+    });
+    // arrows over places
+    for (const [x, y, o] of this.pts) {
+      const X = Cam.sx(x), Y = Cam.sy(y), col = o.col || (o.id !== undefined ? PCOL[o.id] : C.gold), inn = X > 24 && X < W - 24 && Y > 60 && Y < H - 10;
+      ctx.save();
+      if (inn) { ctx.translate(X, Y - 12 + bounce); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-11, -14); ctx.lineTo(-4.5, -14); ctx.lineTo(-4.5, -25); ctx.lineTo(4.5, -25); ctx.lineTo(4.5, -14); ctx.lineTo(11, -14); ctx.closePath(); }
+      else { const mx = clamp(X, 34, W - 34), my = clamp(Y, 80, H - 40); ctx.translate(mx, my); ctx.rotate(Math.atan2(Y - my, X - mx)); ctx.beginPath(); ctx.moveTo(17 + bounce, 0); ctx.lineTo(bounce, -12); ctx.lineTo(bounce, -5); ctx.lineTo(-13 + bounce, -5); ctx.lineTo(-13 + bounce, 5); ctx.lineTo(bounce, 5); ctx.lineTo(bounce, 12); ctx.closePath(); }
+      ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,22,28,0.85)'; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); ctx.restore();
+      if (o.text && inn) { ctx.save(); ctx.font = '13px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const w = ctx.measureText(o.text).width + 20; pill(X, Y - 62 + bounce, w, 22, 'center'); text(o.text, X, Y - 50.5 + bounce, 13, C.paper, 'center'); ctx.restore(); }
+    }
+    this.pts.length = 0;
+    // button prompts: a little glass tag over the hero, its tail pointing at them
+    const stack = [0, 0];
+    for (const [k, q] of this.pr) {
+      const on = G.clock - q.seen < 0.05; q.t = clamp(q.t + (on ? dt : -dt) * 7, 0, 1);
+      if (q.t <= 0 && !on) { this.pr.delete(k); continue; }
+      const p = G.players[q.id]; if (!p.alive && !q.o.at) continue;
+      const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
+      const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
+      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], h + 8, H - 12), e = q.t, z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
+      stack[q.id] += h + 5;
+      ctx.save(); ctx.globalAlpha = e; ctx.translate(X, Y); ctx.scale(z, z);
+      ctx.fillStyle = 'rgba(24,26,32,0.9)'; ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+      pill(0, -h, w, h, 'center'); ctx.strokeStyle = PCOL[q.id]; ctx.lineWidth = 2; rr(-w / 2, -h, w, h, h / 2); ctx.stroke();
+      const press = reduceMotion ? 0 : Math.max(0, Math.sin(G.clock * 5)) * 1.8; let x = -w / 2 + 9;
+      for (const wt of q.what) x += drawBtn(q.id, wt, x, -h / 2 + press - 0.6, { size: S, align: 'left' }) + 3;
+      if (q.str) text(q.str, x + 3, -h / 2 + 0.5, 15 * big, C.paper, 'left');
+      ctx.restore();
+    }
+    // the part's title
+    const c = this.title;
+    if (c && G.introT <= 0) {
+      c.t += dt; const u = c.t, T1 = 3.1;
+      if (u > T1) this.title = null;
+      else {
+        const a = Math.min(1, u * 3, (T1 - u) * 2.4), e = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, 128);
+        const g = ctx.createLinearGradient(-330, 0, 330, 0); g.addColorStop(0, 'rgba(14,16,22,0)'); g.addColorStop(0.5, 'rgba(14,16,22,0.62)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-330, -34, 660, c.sub ? 78 : 62);
+        bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
+        ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
+        if (c.sub) text(c.sub, 0, 41, 14, '#f0e6cf', 'center', 'body');
+        ctx.restore();
+      }
+    }
+    const l = this.line;
+    if (l) { l.t += dt; if (l.t > l.secs) this.line = null; else { ctx.save(); ctx.globalAlpha = Math.min(1, l.t * 4, (l.secs - l.t) * 3); ctx.font = `${17 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`; const w = ctx.measureText(l.str).width + 44; pill(W / 2, H - 52 * big, w, 36 * big, 'center'); text(l.str, W / 2, H - 34 * big, 17 * big, C.paper, 'center'); ctx.restore(); } }
+  },
+  btnW(id, wt, s) { const d = playerDevice(id), lab = btnLabel(id, wt === 'hop' && d.kind !== 'kb' ? 'jump' : wt); ctx.save(); ctx.font = `700 ${Math.round(s * 0.6)}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = Math.max(s, Math.ceil(ctx.measureText(lab).width) + s * 0.5); ctx.restore(); return w; },
+};

@@ -77,6 +77,7 @@ function moveY(p, dy, ignorePartner) {
       const ch = tile(tx, ty);
       if (solidFor(ch, p) || (ch === '=' && prevBottom <= top + 0.5 && p.dropT <= 0)) { p.y = top - p.h; p.vy = 0; break; }
     }
+    if (Movers.list.length) { const m = Movers.land(p, prevBottom, p.y + p.h); if (m) { p.y = m.y - p.h; p.vy = 0; } }
     if (!ignorePartner && solidPartners()) {
       const o = other(p);
       if (o.alive && overlap(p, o) && prevBottom <= o.y + 1) {
@@ -107,7 +108,7 @@ function moveY(p, dy, ignorePartner) {
 }
 
 function probe(p) {
-  const r = { tile: false, partner: false, oneway: false };
+  const r = { tile: false, partner: false, oneway: false, mover: null };
   const by = p.y + p.h;
   const ty = Math.floor((by + 1) / T), top = ty * T;
   // same column inset as moveY, so anything you can land on also counts as ground
@@ -118,6 +119,7 @@ function probe(p) {
     // (not while rising: jumping up through a plank is not standing on it, and used to allow a second jump there)
     else if (ch === '=' && p.dropT <= 0 && by <= top + 0.5 && p.vy >= 0) { r.tile = true; r.oneway = true; }
   }
+  if (Movers.list.length) { r.mover = Movers.at(p); if (r.mover) r.tile = true; }
   const o = other(p);
   // (someone coming down hard onto a head isn't standing on it yet: that's a stomp or a landing)
   if (o.alive && solidPartners() && Math.abs(by - o.y) <= 1.5 && p.x < o.x + o.w - 0.001 && p.x + p.w > o.x + 0.001
@@ -421,7 +423,7 @@ function jump(p, v) {
   p.vy = -v; p.jumpBuf = 0; p.coyote = 0; p.jumping = true; p.grounded = false; p.offT = 0.05;
   p.sx = 0.78; p.sy = 1.28;
   Sfx.play('jump', p.id);
-  puff(p.x + p.w / 2, p.y + p.h, 4, 'rgba(255,255,255,0.8)');
+  FX.dust(p.x + p.w / 2, p.y + p.h, 0, 3);
 }
 
 function control(p, dt) {
@@ -476,11 +478,12 @@ function postStep(p) {
   if (!p.alive) return;
   const was = p.grounded;
   const pr = probe(p);
-  p.tileGround = pr.tile; p.onPartner = pr.partner; p.onOneWay = pr.oneway;
+  p.tileGround = pr.tile; p.onPartner = pr.partner; p.onOneWay = pr.oneway || !!(pr.mover && pr.mover.thin); p.onMover = pr.mover;
   p.grounded = pr.tile || pr.partner;
   if (p.grounded && !was && p.lastVy > 260) {
     p.sx = 1.25; p.sy = 0.78;
-    puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)');
+    FX.dust(p.x + p.w / 2, p.y + p.h, 0, p.lastVy > 620 ? 10 : 5);
+    if (p.lastVy > 760) Cam.kick(0, 4);
     Sfx.play('land');
   }
   p.lastVy = p.grounded ? 0 : p.vy;
@@ -546,8 +549,7 @@ function stomp(p, o) {
   p.vy = -520; p.jumping = true;
   p.vx = clamp(p.vx + dir * 90, -PHYS.maxRun, PHYS.maxRun);
   Sfx.play('stomp');
-  puff(o.x + o.w / 2, o.y, 6, 'rgba(255,255,255,0.9)');
-  if (!reduceMotion) G.shake = 0.12;
+  FX.hit(o.x + o.w / 2, o.y, { k: 0.8, col: '#fff2c0' });
   const c = G.crown;
   if (c && c.holder === o.id && c.invuln <= 0) {
     c.holder = p.id; c.invuln = 1.0;

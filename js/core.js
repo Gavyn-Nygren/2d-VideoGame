@@ -23,7 +23,7 @@ const C = {
   rope: '#f1d7a6', ropeDark: '#6b4630', doorIn: '#2b2850', glow: '#ffd77a',
   sun: 'rgba(255, 238, 176, 0.95)', sunGlow: 'rgba(255, 238, 176, 0.35)',
 };
-const LETTER_COL = { a: '#ffc53d', b: '#ff8fc7', c: '#b28dff' };
+const LETTER_COL = { a: '#ffc53d', b: '#ff8fc7', c: '#b28dff', d: '#6fd8c4', e: '#ff9a4d', f: '#8fd957', g: '#6fb4ff', h: '#ffc53d', i: '#ff8fc7', j: '#6fd8c4' };
 const NAMES = ['Pip', 'Bo'];
 const PCOL = [C.pip, C.bo], PDARK = [C.pipDark, C.boDark];
 const BASE_C = { ...C };

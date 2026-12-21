@@ -29,7 +29,13 @@ function heroAnim(p) {
   a.t = now;
   if (!dt) return a;
   const sp = Math.abs(p.vx), k = r => 1 - Math.exp(-dt * r);
+  const was = Math.floor(a.ph / Math.PI);
   a.ph += p.vx * dt * 0.165;
+  // running feet kick up a little ground (only the players themselves, not a copy drawn in a car or a portrait)
+  if (p === G.players[p.id] && p.tileGround && !p.pose && G.mode === 'play') {
+    if (sp > 150 && Math.floor(a.ph / Math.PI) !== was) FX.dust(p.x + p.w / 2 - Math.sign(p.vx) * 6, p.y + p.h, -Math.sign(p.vx), 1);
+    if (a.skid > 0.4 && Math.random() < dt * 30) FX.dust(p.x + p.w / 2 + Math.sign(p.vx) * 8, p.y + p.h, Math.sign(p.vx), 2);
+  }
   a.lean += (clamp(p.vx / 220, -1.2, 1.2) * (p.grounded ? 0.12 : 0.17) - a.lean) * k(12);
   // the sprout and the ears trail behind the movement, on a little spring
   a.swv += ((-clamp(p.vx, -400, 400) * 0.0016 - a.sway) * 130 - a.swv * 9) * dt; a.sway = clamp(a.sway + a.swv * dt, -0.9, 0.9);

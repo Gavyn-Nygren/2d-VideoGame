@@ -19,7 +19,7 @@
      whenever avoid changes its answer (so the map is rebuilt), solid(ch, p): replaces solidFor for the map,
      maxDx / maxUp / maxDown: how far one move may go in tiles (6, 4, 10), tol: px,
      run / jump: this player's top speed and jump speed as a share of normal (1, 1; 2-4's crown holder is slower).
-     pads: Map(ty * COLS + tx -> launch speed) of bounce pads (stepping into that cell throws you straight up; the map
+     pads: Map(ty * navW() + tx -> launch speed) of bounce pads (stepping into that cell throws you straight up; the map
        gets 'pad' moves from it, steered in the air, and no others). portals: Map(cell -> twin's cell) of portals
        (a body whose middle enters the cell comes out standing in the twin's cell and must step out of it before it
        works again: every move into the cell ends in the twin, and no move may pass through one). 4-4 uses both.
@@ -40,9 +40,10 @@ function navSpike(x, y, w, h) {
 }
 const navCellX = tx => tx * T + T / 2;       // the centre x a player stands at in this cell
 const navFeet = ty => (ty + 1) * T;          // feet height in this cell
-const navRows = opts => opts.rows || ROWS;   // how many rows the grid has (a tall climb has more than the screen)
+const navW = () => G.level.cols || COLS;      // how many columns (cells are keyed ty * navW() + tx)
+const navRows = opts => opts.rows || G.level.rows || ROWS;   // how many rows the grid has (a tall climb has more than the screen)
 function navOpen(opts, p, tx, ty) {
-  if (tx < 0 || tx >= COLS || ty < 0 || ty >= navRows(opts)) return false;
+  if (tx < 0 || tx >= navW() || ty < 0 || ty >= navRows(opts)) return false;
   const ch = tile(tx, ty);
   return !navSolid(opts, ch, p) && ch !== '^' && !(opts.avoid && opts.avoid(tx, ty));
 }
@@ -109,8 +110,8 @@ function navTry(opts, p, a, b, kind) {
   if (kind === 'run') { if (!dir) return 0; s.vx = dir * PHYS.maxRun * (opts.run || 1); }
   let t = 0, air = false;
   if (kind === 'jump' || kind === 'high' || kind === 'run') { s.vy = -PHYS.jumpV * (opts.jump || 1); s.jumping = true; s.g = false; air = true; }
-  if (kind === 'pad') { s.vy = -opts.pads.get(a.ty * COLS + a.tx); s.g = false; air = true; }
-  const ports = opts.portals, home = a.ty * COLS + a.tx, end = b.ty * COLS + b.tx;
+  if (kind === 'pad') { s.vy = -opts.pads.get(a.ty * navW() + a.tx); s.g = false; air = true; }
+  const ports = opts.portals, home = a.ty * navW() + a.tx, end = b.ty * navW() + b.tx;
   if (kind === 'drop') { if (tile(a.tx, a.ty + 1) !== '=') return 0; s.dropT = 0.2; s.g = false; }
   const dt = 1 / 60;
   for (; t < NAV.maxT; t += dt) {
@@ -121,7 +122,7 @@ function navTry(opts, p, a, b, kind) {
     if (navSpike(s.x, s.y, PW, PH)) return 0;
     const cx = Math.floor((s.x + PW / 2) / T), cy = Math.floor((s.y + PH - 1) / T);
     if (opts.avoid && opts.avoid(cx, cy)) return 0;
-    if (ports) { const m = Math.floor((s.y + PH / 2) / T) * COLS + cx; if (m !== home && m !== end && ports.has(m)) return 0; } // (through a portal)
+    if (ports) { const m = Math.floor((s.y + PH / 2) / T) * navW() + cx; if (m !== home && m !== end && ports.has(m)) return 0; } // (through a portal)
     if (air && s.g) {
       if (cx !== b.tx || cy !== b.ty) return 0;
       // settle: it must be able to come to rest there (not slide off)
@@ -132,16 +133,25 @@ function navTry(opts, p, a, b, kind) {
   return 0;
 }
 
+// A big level (def.big) is mapped a window at a time, round the player: 40 columns and 24 rows, moved in steps of 8 and 6
+// so the map isn't rebuilt with every tile walked. Its goals should be waypoints at most ~16 columns away.
+function navWindow(p, opts) {
+  if (!G.level.def.big || opts.c0 != null) return opts;
+  const cx = Math.floor((p.x + p.w / 2) / T / 8) * 8, cy = Math.floor((p.y + p.h / 2) / T / 6) * 6, rows = navRows(opts);
+  return Object.assign({}, opts, { c0: Math.max(0, cx - 16), c1: Math.min(navW() - 1, cx + 23), r0: Math.max(0, cy - 9), r1: Math.min(rows - 1, cy + 14) });
+}
 function navGridKey(p, opts) {
   const L = G.level;
   let h = 0;
   const y0 = opts.r0 != null ? Math.max(0, opts.r0 - 5) : 0, y1 = opts.r1 != null ? Math.min(navRows(opts) - 1, opts.r1 + 1) : ROWS - 1;
-  for (let y = y0; y <= y1; y++) { const r = L.grid[y]; for (let x = 0; x < COLS; x++) h = (h * 31 + r[x].charCodeAt(0)) | 0; }
+  const x0 = opts.c0 != null ? Math.max(0, opts.c0 - 1) : 0, x1 = opts.c1 != null ? Math.min(navW() - 1, opts.c1 + 1) : navW() - 1;
+  for (let y = y0; y <= y1; y++) { const r = L.grid[y]; for (let x = x0; x <= x1; x++) h = (h * 31 + r[x].charCodeAt(0)) | 0; }
   let sw = '';
   for (const k in L.sw) sw += L.sw[k].on ? '1' : '0';
-  return p.id + ':' + h + ':' + sw + ':' + (G.activeSet ? G.activeSet.size : 0) + ':' + (opts.key || '') + ':' + (opts.run || 1) + ':' + (opts.jump || 1) + ':' + (G.levelIndex) + ':' + (G.room || 0) + (opts.r0 != null ? ':' + opts.r0 + '-' + opts.r1 : '');
+  return p.id + ':' + h + ':' + sw + ':' + (G.activeSet ? G.activeSet.size : 0) + ':' + (opts.key || '') + ':' + (opts.run || 1) + ':' + (opts.jump || 1) + ':' + (G.levelIndex) + ':' + (G.room || 0) + (opts.r0 != null ? ':' + opts.r0 + '-' + opts.r1 : '') + (opts.c0 != null ? ':' + opts.c0 : '');
 }
 function navGraph(p, opts) {
+  opts = navWindow(p, opts);
   const key = navGridKey(p, opts), c = NAV.cache[p.id];
   if (c && c.key === key) return c;
   // the map before this one, kept so flipping back and forth (2-4: the crown changes hands) needs no rebuild
@@ -151,12 +161,12 @@ function navGraph(p, opts) {
   const maxDx = opts.maxDx || 6, maxUp = opts.maxUp || 4, maxDown = opts.maxDown || 10;
   const cells = [], at = new Map();
   const ra = opts.r0 != null ? Math.max(0, opts.r0) : 0, rb = opts.r1 != null ? Math.min(navRows(opts) - 1, opts.r1) : ROWS - 1;
-  for (let ty = ra; ty <= rb; ty++) for (let tx = 0; tx < COLS; tx++) if (navStand(opts, p, tx, ty)) { const n = { tx, ty, i: cells.length, edges: [] }; cells.push(n); at.set(ty * COLS + tx, n); }
+  for (let ty = ra; ty <= rb; ty++) for (let tx = opts.c0 != null ? opts.c0 : 0, tz = opts.c1 != null ? opts.c1 : navW() - 1; tx <= tz; tx++) if (navStand(opts, p, tx, ty)) { const n = { tx, ty, i: cells.length, edges: [] }; cells.push(n); at.set(ty * navW() + tx, n); }
   const walkT = T / (PHYS.maxRun * (opts.run || 1));
   const pads = opts.pads, ports = opts.portals;
   for (const a of cells) {
     // a bounce pad throws you up: its only moves are where you can steer to from the throw
-    if (pads && pads.has(a.ty * COLS + a.tx)) {
+    if (pads && pads.has(a.ty * navW() + a.tx)) {
       for (const b of cells) {
         const dx = b.tx - a.tx, dy = b.ty - a.ty;
         if (b === a || Math.abs(dx) > 9 || dy < -10 || dy > maxDown) continue;
@@ -166,8 +176,8 @@ function navGraph(p, opts) {
       continue;
     }
     for (const d of [-1, 1]) {
-      const b = at.get(a.ty * COLS + a.tx + d);
-      if (b && a.tx + d >= 0 && a.tx + d < COLS) a.edges.push({ to: b.i, kind: 'walk', t: walkT });
+      const b = at.get(a.ty * navW() + a.tx + d);
+      if (b && a.tx + d >= 0 && a.tx + d < navW()) a.edges.push({ to: b.i, kind: 'walk', t: walkT });
     }
     for (const b of cells) {
       if (b === a) continue;
@@ -178,7 +188,7 @@ function navGraph(p, opts) {
       for (const kind of kinds) {
         if (kind === 'drop' && (dx !== 0 && Math.abs(dx) > 3)) continue;
         if (kind === 'off' && (!dx || navStand(opts, p, a.tx + Math.sign(dx), a.ty))) continue;
-        if (kind === 'run') { const back = at.get(a.ty * COLS + a.tx - Math.sign(dx)); if (!back || !dx || (ports && ports.has(back.ty * COLS + back.tx)) || (pads && pads.has(back.ty * COLS + back.tx))) continue; }
+        if (kind === 'run') { const back = at.get(a.ty * navW() + a.tx - Math.sign(dx)); if (!back || !dx || (ports && ports.has(back.ty * navW() + back.tx)) || (pads && pads.has(back.ty * navW() + back.tx))) continue; }
         const t = navTry(opts, p, a, b, kind);
         if (t) { a.edges.push({ to: b.i, kind, t: t + (kind === 'run' ? 0.35 : kind === 'off' || kind === 'drop' ? 0 : 0.15) }); break; }
       }
@@ -187,7 +197,7 @@ function navGraph(p, opts) {
   // a move into a portal's cell ends in its twin's cell (via: the portal's cell, where to steer)
   if (ports) for (const a of cells) {
     for (const e of a.edges) {
-      const c = cells[e.to], tw = ports.get(c.ty * COLS + c.tx), q = tw != null && at.get(tw);
+      const c = cells[e.to], tw = ports.get(c.ty * navW() + c.tx), q = tw != null && at.get(tw);
       if (q) { e.via = e.to; e.to = q.i; e.t += 0.05; }
     }
     a.edges = a.edges.filter(e => e.to !== a.i);
@@ -220,7 +230,7 @@ function navGoal(g, x, feetY) {
   let best = null, bd = Infinity;
   const gx = x / T - 0.5, gy = feetY / T - 1;
   for (const c of g.cells) {
-    if ((g.pads && g.pads.has(c.ty * COLS + c.tx)) || (g.ports && g.ports.has(c.ty * COLS + c.tx))) continue; // (nobody stays there)
+    if ((g.pads && g.pads.has(c.ty * navW() + c.tx)) || (g.ports && g.ports.has(c.ty * navW() + c.tx))) continue; // (nobody stays there)
     const d = Math.abs(c.tx - gx) + Math.abs(c.ty - gy) * 2; if (d < bd) { bd = d; best = c; }
   }
   return best;
@@ -228,7 +238,7 @@ function navGoal(g, x, feetY) {
 function navFrom(g, p) {
   const c = cpuNavCell(p);
   if (!c) return null;
-  const n = g.at.get(c.ty * COLS + c.tx);
+  const n = g.at.get(c.ty * navW() + c.tx);
   if (n) return n;
   // standing somewhere off the map (a partner's head, a ledge corner): the nearest cell at about this height
   let best = null, bd = Infinity;
@@ -257,7 +267,7 @@ function cpuNav(st, p, x, feetY, opts = {}) {
     // (or jumped or dropped onto one: thrown up faster than any jump)
     if (N.cur && N.cur.kind !== 'pad' && g.pads && N.plan && (N.cur.kind === 'walk' || p.vy < -PHYS.jumpV * 1.1)) {
       const c = g.cells[N.cur.to];
-      if (c && g.pads.has(c.ty * COLS + c.tx)) { const nx = N.plan.path.find(s => s.from === N.cur.to); if (nx) N.cur = nx; }
+      if (c && g.pads.has(c.ty * navW() + c.tx)) { const nx = N.plan.path.find(s => s.from === N.cur.to); if (nx) N.cur = nx; }
     }
     const e = N.cur, b = e && g.cells[e.via != null ? e.via : e.to];
     if (b && e.kind !== 'walk') {
@@ -293,7 +303,7 @@ function cpuNav(st, p, x, feetY, opts = {}) {
     if (k < 0) { N.plan = navPath(g, here.i, goal.i); N.goalKey = gk; N.replanT = 0.8; k = N.plan ? 0 : -1; }
     if (k < 0) { N.status = 'noPath'; return navGreedy(N, p, x, out, tol); }
     N.cur = N.plan.path[k]; N.phase = '';
-    if (N.cur.kind === 'run') { const a = g.cells[N.cur.from], bk = g.at.get(a.ty * COLS + a.tx - Math.sign(g.cells[N.cur.via != null ? N.cur.via : N.cur.to].tx - a.tx)); N.backI = bk ? bk.i : -1; }
+    if (N.cur.kind === 'run') { const a = g.cells[N.cur.from], bk = g.at.get(a.ty * navW() + a.tx - Math.sign(g.cells[N.cur.via != null ? N.cur.via : N.cur.to].tx - a.tx)); N.backI = bk ? bk.i : -1; }
   }
   N.status = 'moving';
   const e = N.cur, a = g.cells[e.from], b = g.cells[e.via != null ? e.via : e.to], dir = Math.sign(b.tx - a.tx), cx = cpuCx(p), ax = navCellX(a.tx);

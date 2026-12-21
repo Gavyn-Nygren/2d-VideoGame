@@ -2,33 +2,7 @@
    Each level file draws its own level. */
 'use strict';
 
-/* ---------- particles ---------- */
-function puff(x, y, n, col) {
-  for (let i = 0; i < n; i++) G.particles.push({ x, y, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 60, life: 0.35, max: 0.35, col, size: 3 + Math.random() * 3, grav: 200, kind: 'dot' });
-}
-function burst(x, y, col, n) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 220;
-    G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 0.6, max: 0.6, col, size: 3 + Math.random() * 4, grav: 500, kind: 'dot' });
-  }
-}
-function confetti(x, y) {
-  const cols = [C.pip, C.bo, C.gold, C.grass, '#ff8fc7'];
-  const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 180 + Math.random() * 320;
-  G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.6, max: 1.6, col: cols[(Math.random() * cols.length) | 0], size: 4 + Math.random() * 4, grav: 420, kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14 });
-}
-function updateParticles(dt) {
-  const arr = G.particles;
-  for (let i = arr.length - 1; i >= 0; i--) {
-    const q = arr[i];
-    q.life -= dt;
-    if (q.life <= 0) { arr.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.kind === 'conf') { q.rot += q.vr * dt; q.vx *= 0.99; }
-  }
-  if (arr.length > 600) arr.splice(0, arr.length - 600);
-}
-
+// (particles and effects: js/fx.js)
 /* ---------- drawing ---------- */
 function rr(x, y, w, h, r) {
   ctx.beginPath();
@@ -1453,9 +1427,13 @@ function drawPlayer(p) {
 
 function pill(x, y, w, h, align) {
   const px = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-  if (!artPlain()) { ctx.fillStyle = 'rgba(0,0,0,0.16)'; rr(px, y + 2, w, h, h / 2); ctx.fill(); }
-  ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill();
-  if (!artPlain()) { ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1; rr(px + 0.5, y + 0.5, w - 1, h - 1, (h - 1) / 2); ctx.stroke(); }
+  if (artPlain()) { ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill(); return px; }
+  // dark glass: a soft drop shadow, a body that is lighter at the top, a bright hairline along its upper edge
+  ctx.fillStyle = 'rgba(8,9,14,0.2)'; rr(px - 1, y + 1, w + 2, h + 2.5, h / 2 + 1); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(52,56,66,0.78)'); g.addColorStop(0.5, 'rgba(28,31,37,0.8)'); g.addColorStop(1, 'rgba(17,19,24,0.84)');
+  ctx.fillStyle = g; rr(px, y, w, h, h / 2); ctx.fill();
+  const e = ctx.createLinearGradient(0, y, 0, y + h); e.addColorStop(0, 'rgba(255,255,255,0.4)'); e.addColorStop(0.35, 'rgba(255,255,255,0.1)'); e.addColorStop(1, 'rgba(255,255,255,0.05)');
+  ctx.strokeStyle = e; ctx.lineWidth = 1; rr(px + 0.5, y + 0.5, w - 1, h - 1, (h - 1) / 2); ctx.stroke();
   return px;
 }
 function text(str, x, y, size, col, align = 'left', font = 'display') {
@@ -1666,7 +1644,8 @@ function drawHUD() {
   const label = `${levelCode(i)} · ${L.def.name}`;
   const lw = ctx.measureText(label).width + 28;
   // (a level that draws its own level and room pills, World 40's hand-drawn HUD, sets def.ownPills)
-  if (!L.def.ownPills) { pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); }
+  // (it steps back a few seconds in: you know where you are)
+  if (!L.def.ownPills) { ctx.save(); ctx.globalAlpha = artPlain() ? 1 : 1 - 0.62 * clamp((G.time - 7) / 1.5, 0, 1); pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); ctx.restore(); }
   if (L.def.rooms && !L.def.golf && !L.def.ownPills) {
     const rl = `${L.def.roomWord || 'Room'} ${L.def.roomIndex + 1} of ${L.def.roomCount}: ${L.def.title}`;
     ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
@@ -1966,6 +1945,30 @@ function drawIntroJobs(a, def) {
   if (!(G.mst && G.mst.arriveT > 0)) drawNameTags(a, card);
 }
 
+// a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
+// standing on posts with { post: true } (then y is the ground)
+function drawSigns(L) {
+  for (const sg of L.def.signs || []) {
+    if (artPlain()) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(28,26,54,0.5)'; ctx.fillText(sg.text, sg.x, sg.y); continue; }
+    const lines = String(sg.text).split('\n'), fs = sg.size || 15;
+    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
+    const w = Math.ceil(Math.max(...lines.map(s => ctx.measureText(s).width)) / 8) * 8 + 30, h = lines.length * (fs + 4) + 15, wood = C.signWood || '#a8703f';
+    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : ''), w + 12, h + (sg.post ? 34 : 12), w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0 }, w), 2);
+    ctx.save(); ctx.translate(sg.x, sg.post ? sg.y - 24 - h / 2 : sg.y);
+    if (!sg.post) {
+      // the ropes go up to whatever is over the board
+      let ty = Math.floor((sg.y - h / 2) / T); const tx = Math.floor(sg.x / T); while (ty > 0 && tile(tx, ty) !== '#') ty--;
+      const top = (ty + (tile(tx, ty) === '#' ? 1 : 0)) * T - sg.y, a = reduceMotion ? 0 : Math.sin(G.clock * 0.9 + sg.x) * 0.012;
+      ctx.translate(0, top); ctx.rotate(a); ctx.translate(0, -top);
+      for (const sd of [-1, 1]) { ctx.strokeStyle = '#5b3f2c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sd * w * 0.36, top - 2); ctx.lineTo(sd * w * 0.36, -h / 2 + 4); ctx.stroke(); ctx.strokeStyle = '#d9b98a'; ctx.lineWidth = 1.3; ctx.stroke(); }
+    }
+    blitSprite(sp, 0, 0);
+    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach((s, i) => { const y = (i - (lines.length - 1) / 2) * (fs + 4) - 0.5; ctx.fillStyle = 'rgba(40,20,10,0.55)'; ctx.fillText(s, 0, y + 1.6); ctx.fillStyle = '#fff3d6'; ctx.fillText(s, 0, y); });
+    ctx.restore();
+  }
+}
+
 function render(dt) {
   if (K3D.proofOn) { K3D.proofFrame(dt); return; } // the 3D look-proof page (?k3dproof)
   const L = G.level;
@@ -1988,12 +1991,7 @@ function render(dt) {
   Lumen.mark(true);
   ctx.save(); Cam.apply();
   if (G.golf && L.def.cave) drawGolfCaves(camX);
-  for (const sg of L.def.signs || []) {
-    ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (!artPlain()) { ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(sg.text, sg.x, sg.y); }
-    ctx.fillStyle = artPlain() ? 'rgba(28,26,54,0.5)' : 'rgba(28,26,54,0.62)'; ctx.fillText(sg.text, sg.x, sg.y);
-  }
+  drawSigns(L);
   const tx0 = Math.max(0, Math.floor(V.x / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((V.x + V.w) / T));
   const ty0 = Math.max(0, Math.floor(V.y / T)), ty1 = Math.min((L.rows || ROWS) - 1, Math.floor((V.y + V.h) / T));
   const chunked = Terra.draw() || drawStoneChunks(tx0, tx1);
@@ -2033,10 +2031,11 @@ function render(dt) {
   drawMotes(); if (!Lumen.finish(dt)) drawFinish();
   // a level's own printPage() over the whole scene, under the HUD (World 32's printed comic page; not 'finish', which 11-3 already uses)
   if (G.mode !== 'title') drawHook('printPage');
-  if (G.mode !== 'title') { drawHUD(); drawMatchOverlay(); drawIntro(); }
+  if (G.mode !== 'title') { drawHUD(); HUD.draw(dt || 0); drawMatchOverlay(); drawIntro(); }
   ctx.restore();
 }
-function drawParticles() {
+// Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
+function drawParticlesPlain() {
   for (const q of G.particles) {
     ctx.globalAlpha = clamp(q.life / q.max, 0, 1);
     ctx.fillStyle = q.col;
