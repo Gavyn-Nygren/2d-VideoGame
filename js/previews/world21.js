@@ -3,87 +3,48 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // the levels' own art, painted once at double size and then copied
+  const pw21cbPics = {};
+  const pw21cbPic = (key, w, h, ox, oy, paint) => {
+    if (!pw21cbPics[key]) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); paint(c); pw21cbPics[key] = { cv, w, h, ox, oy }; }
+    return pw21cbPics[key];
+  };
+  const pw21cbPut = (c, q, x, y, k = 1) => c.drawImage(q.cv, x - q.ox * k, y - q.oy * k, q.w * k, q.h * k);
+
   // ----- BEGIN 21-1 Hot Air Balloon Climb preview -----
-  // Pip burns, Bo steers: the balloon lifts off the meadow, Bo lines it up under the island gap, it rises through past
-  // a grumpy cloud and grabs a star, then floats gently down onto the dock: confetti.
-  const pw21balloonDock = { x: 236, h: 272, w: 84 };
-  // the basket's altitude and x at time t
-  const pw21balloonAt = (v, t) => {
-    const up = v.ease.inOut(v.seg(t, 0.3, 3.5)), down = v.ease.inOut(v.seg(t, 4.25, 4.9));
-    const h = 300 * up - 28 * down;
-    const x = 92 + 88 * v.ease.inOut(v.seg(t, 0.4, 1.4)) + 56 * v.ease.inOut(v.seg(t, 3.35, 4.25));
-    return { h, x: x + (t < 4.9 ? Math.sin(t * 2.2) * 1.5 : 0) };
-  };
-  const pw21balloonIsle = (v, x0, x1, y) => {
-    const c = v.ctx;
-    c.fillStyle = '#b8a6dc'; c.beginPath(); c.moveTo(x0, y + 4); c.lineTo(x1, y + 4);
-    c.quadraticCurveTo(x1 - 8, y + 18, (x0 + x1) / 2, y + 22); c.quadraticCurveTo(x0 + 8, y + 18, x0, y + 4); c.fill();
-    c.fillStyle = v.c.grass; v.rr(x0, y - 2, x1 - x0, 8, 4); c.fill();
-    c.fillStyle = v.c.grassDark; c.fillRect(x0 + 3, y + 4, x1 - x0 - 6, 2);
-  };
-  const pw21balloonDraw = (v, x, y, t, burn, mood) => {
-    const c = v.ctx, ey = y - 50, r = 27;
-    // ropes, riders, basket
-    c.strokeStyle = '#7a5a3a'; c.lineWidth = 1;
-    for (const dx of [-10, 10]) { c.beginPath(); c.moveTo(x + dx, y - 14); c.lineTo(x + dx * 1.3, ey + r - 4); c.stroke(); }
-    v.hero(0, x - 5, y - 9, { s: 0.55, face: 1, mood, shadow: false });
-    v.hero(1, x + 6, y - 9, { s: 0.55, face: 1, mood, shadow: false });
-    c.fillStyle = '#c99a5a'; v.rr(x - 12, y - 14, 24, 14, 3); c.fill();
-    c.strokeStyle = '#9a6e3a'; c.lineWidth = 1;
-    for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo(x - 12, y - 14 + k * 4.6); c.lineTo(x + 12, y - 14 + k * 4.6); c.stroke(); }
-    // the flame
-    if (burn > 0) {
-      const f = 7 + burn * 8 + Math.sin(t * 40) * 2;
-      c.fillStyle = '#ffb04a'; c.beginPath(); c.ellipse(x, ey + r - f / 2 + 2, 3.6, f / 2, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#fff2a0'; c.beginPath(); c.ellipse(x, ey + r - f / 3 + 2, 1.8, f / 3, 0, 0, Math.PI * 2); c.fill();
-    }
-    // the striped envelope
-    c.save(); c.beginPath(); c.moveTo(x - 8, ey + r + 2); c.bezierCurveTo(x - r - 6, ey + 6, x - r, ey - r, x, ey - r);
-    c.bezierCurveTo(x + r, ey - r, x + r + 6, ey + 6, x + 8, ey + r + 2); c.closePath(); c.clip();
-    for (let k = -3; k <= 3; k++) { c.fillStyle = k % 2 ? v.c.pip : v.c.bo; c.fillRect(x + k * 9 - 4.5, ey - r - 2, 9, r * 2 + 6); }
-    c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(x - 9, ey - 10, 6, 11, -0.3, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.fillStyle = v.c.gold; c.fillRect(x - r + 3, ey + 4, (r - 3) * 2, 3);
-  };
+  // The whole climb in six seconds: off the fair, up past the villages, a bolt tears the cloth in the storm, a patch,
+  // and out into the sunrise.
   definePreview('Hot Air Balloon Climb', {
-    blurb: 'One burns, one steers. Thread the island gaps and land on the dock!',
-    loop: 6.4, still: 1.7,
+    blurb: 'Your weight steers, the burner lifts. Patch the cloth, dodge the lightning and fly right through the storm to the sunrise.',
+    loop: 6.4, still: 1.35,
     draw(v, t) {
-      const c = v.ctx, b = pw21balloonAt(v, t), d = pw21balloonDock;
-      const cam = v.clamp(b.h - 40, 0, d.h - 42), Y = h => 170 - (h - cam), landed = t > 4.9;
-      v.sky(); v.sun(); v.clouds(t);
-      // the meadow
-      const gy = Y(0);
-      if (gy < 200) { v.hills(gy - 4, 0); v.ground(gy); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(92, gy, 18, 3, 0, 0, Math.PI * 2); c.fill(); }
-      // the island row with a gap, marked with a gold arrow
-      const iy = Y(140);
-      pw21balloonIsle(v, -10, 152, iy); pw21balloonIsle(v, 210, 330, iy);
-      if (t < 2.4) { c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(181, iy + 12 + Math.sin(t * 6) * 2); c.lineTo(175, iy + 20); c.lineTo(187, iy + 20); c.closePath(); c.fill(); }
-      // a grumpy storm cloud off to the side
-      const sx = 66 + Math.sin(t * 1.4) * 8, sy = Y(225);
-      for (const [dx, dy, r] of [[-14, 2, 11], [0, -4, 14], [15, 2, 11]]) v.fillCircle(sx + dx, sy + dy, r, '#7c7896');
-      v.line(sx - 7, sy - 4, sx - 2, sy - 2, '#3a3450', 1.5); v.line(sx + 7, sy - 4, sx + 2, sy - 2, '#3a3450', 1.5);
-      v.line(sx - 4, sy + 5, sx + 4, sy + 5, '#3a3450', 1.5);
-      if (Math.sin(t * 5) > 0.6) v.line(sx + 2, sy + 12, sx - 3, sy + 20, '#ffe066', 2);
-      // a star on the way up
-      const stY = Y(205), got = b.h > 190;
-      if (!got) v.star(181, stY, 6, v.c.gold, Math.sin(t * 3) * 0.2);
-      else v.sparkle(181, stY, v.seg(t, 2.0, 2.8));
-      // the dock
-      const dy = Y(d.h);
-      if (dy < 200) {
-        pw21balloonIsle(v, d.x - d.w / 2 - 12, d.x + d.w / 2 + 12, dy + 4);
-        c.fillStyle = v.c.plank; c.fillRect(d.x - d.w / 2, dy - 4, d.w, 6); c.fillStyle = v.c.plankDark; c.fillRect(d.x - d.w / 2, dy + 1, d.w, 1.5);
-        c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(d.x, dy - 4, 16, 2.5, 0, 0, Math.PI * 2); c.stroke();
-        v.line(d.x + d.w / 2 - 4, dy - 4, d.x + d.w / 2 - 4, dy - 26, '#6a5a7a', 1.5);
-        c.fillStyle = '#ff8a5a'; c.beginPath(); c.moveTo(d.x + d.w / 2 - 4, dy - 26); c.lineTo(d.x + d.w / 2 + 10 + Math.sin(t * 5) * 1.5, dy - 23); c.lineTo(d.x + d.w / 2 - 4, dy - 20); c.closePath(); c.fill();
-      }
-      // the balloon (burning while it climbs, little puffs on the way down)
-      const burn = t < 4.2 ? (0.3 < t ? 0.6 + 0.4 * Math.max(0, Math.sin(t * 9)) : 0) : (!landed && Math.sin(t * 14) > 0.7 ? 0.3 : 0);
-      pw21balloonDraw(v, b.x, Y(b.h) - (landed ? 4 : 0), t, burn, landed ? 'joy' : 'happy');
-      if (landed) { v.confetti(b.x, Y(b.h) - 60, v.seg(t, 4.9, 6.3)); v.pill('Docked!', 110, 40, { size: 12, col: v.c.gold }); }
-      else if (t > 0.3 && t < 1.7) v.pill('Steer to the gap!', 236, 30, { size: 11 });
-      else if (t > 3.9) v.pill('Gently...', 110, 40, { size: 11 });
+      const c = v.ctx, e = v.ease.inOut, up = t < 4.9 ? 40 * v.seg(t, 0.3, 0.9) + 205 * Math.max(0, t - 0.6) : 40 + 205 * 4.3 + 10 * e(v.seg(t, 4.9, 5.4)), Y = h => 172 - (h - up);
+      const storm = v.seg(t, 1.9, 2.5) * (1 - v.seg(t, 3.6, 4.0)), late = v.seg(t, 3.6, 4.6);
+      const g = c.createLinearGradient(0, 0, 0, 200), sk = (a, b2, d) => tMix(tMix(a, b2, late), d, storm); g.addColorStop(0, sk('#3d8fe6', '#4a5cc0', '#161c3e')); g.addColorStop(0.6, sk('#a5dcf8', '#f0a0a0', '#36437a')); g.addColorStop(1, sk('#ffe9c8', '#ffdf98', '#5a689c')); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      if (late > 0) { const q = c.createRadialGradient(262, 132, 4, 262, 132, 74); q.addColorStop(0, `rgba(255,236,170,${late})`); q.addColorStop(0.25, `rgba(255,214,120,${late * 0.7})`); q.addColorStop(1, 'rgba(255,214,120,0)'); c.fillStyle = q; c.fillRect(180, 50, 150, 150); }
+      if (storm < 0.5) { c.globalAlpha = 1 - storm * 2; v.clouds(t); c.globalAlpha = 1; }
+      const pic = (key, w, h, ox, oy, paint, x, y, k) => { if (y > -h * k - 10 && y < 210 + h * k) pw21cbPut(c, pw21cbPic(key, w, h, ox, oy, paint), x, y, k); };
+      const cloud = (k, x, y, s, pal) => pic('blC' + k + pal.mid, 330, 210, 165, 105, q => Brush.cloud(q, 0, 0, 220, pal, k), x, y, s), GREY = { lite: '#a9b6e2', mid: '#5f6c9c', dark: '#2b3564' };
+      if (storm > 0) { c.globalAlpha = storm; for (let i = 0; i < 9; i++) cloud(i % 3, (i * 137) % 330, ((i * 71 + up * 0.5) % 260) - 30, 0.8, GREY); c.globalAlpha = 1; }
+      // the fair, the isles, the harbour
+      const gy = Y(-8); if (gy < 230) { v.hills(gy + 1, 0); v.ground(gy + 3); for (const x of [38, 262, 296]) pic('blStall' + x % 3, 100, 90, 50, 74, q => BLart.stall(q, x), x, gy + 4, 0.62); }
+      const isle = (key, x, h, len, pal, k = 0.5) => pic(key, len + 40, 190, 20, 26, q => SkyArt.isle(q, len, { seed: len, pal, depth: 130 }), x, Y(h), k);
+      isle('i1', -12, 236, 190, 'meadow'); isle('i2', 236, 300, 230, 'meadow'); isle('i3', -30, 600, 240, 'storm');
+      const hy = Y(935); if (hy > -20 && t > 3) { pic('blPier', 180, 200, 0, 30, q => BLart.pier(q, 170), -4, hy, 0.62); pic('blPier', 180, 200, 0, 30, q => BLart.pier(q, 170), 216, hy, 0.62); pic('blHouse', 140, 370, 70, 350, BLart.lighthouse, 34, hy, 0.4); }
+      // the balloon
+      const x = 160 + Math.sin(t * 1.5) * 9 * (1 - v.seg(t, 4.4, 5)), y = 168 - (t < 0.9 ? 0 : 6 * Math.sin(t * 2)) + (t > 4.9 ? 0 : 0), k = 0.62, hit = v.seg(t, 2.75, 2.85), sewn = t > 3.45, tilt = Math.cos(t * 1.5) * 0.05 + (hit > 0 && t < 3.2 ? Math.sin(t * 30) * 0.03 : 0), burn = t > 0.2 && t < 4.8 ? 0.7 + 0.3 * Math.sin(t * 11) : 0;
+      c.save(); c.translate(x, y); c.scale(0.87, 0.87); c.rotate(tilt);
+      c.strokeStyle = '#7a5a44'; c.lineWidth = 1.2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 120 * k, -2); c.quadraticCurveTo(s * 116 * k, -98 * k, s * 74 * k, -164 * k); c.moveTo(s * 54 * k, -2); c.lineTo(s * 13 * k, -70 * k); c.stroke(); }
+      pw21cbPut(c, pw21cbPic('blBag', 204, 250, 102, 114, q => BLart.bag(q)), 0, -190 * k, k);
+      if (hit > 0) { c.save(); c.translate(34, -128); c.rotate(0.3); if (sewn) { c.fillStyle = '#8fd06a'; v.rr(-9, -7, 18, 14, 2); c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 1.2; c.setLineDash([3, 2]); v.rr(-7, -5, 14, 10, 2); c.stroke(); c.setLineDash([]); } else { c.fillStyle = '#3a1428'; c.beginPath(); c.moveTo(-3, -13); c.lineTo(6, -4); c.lineTo(9, 6); c.lineTo(1, 13); c.lineTo(-7, 2); c.closePath(); c.fill(); } c.restore(); }
+      if (burn) { const f = 12 + burn * 20; for (const [q, col] of [[1, 'rgba(255,130,40,0.9)'], [0.6, '#ffd45c'], [0.32, '#fff8dc']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-7 * q, -40); c.quadraticCurveTo(-8 * q, -40 - f * q * 0.5, 0, -40 - f * q); c.quadraticCurveTo(8 * q, -40 - f * q * 0.5, 7 * q, -40); c.fill(); } }
+      pw21cbPut(c, pw21cbPic('blDeck', 280, 130, 140, 76, q => BLart.deck(q)), 0, 0, k);
+      const bo = v.lerp(-46, 52, e(v.seg(t, 2.85, 3.15))), joy = t > 4.9; v.hero(1, bo, -1, { face: t > 2.8 ? 1 : -1, mood: joy ? 'joy' : hit > 0 && !sewn ? 'worried' : 'happy', s: 0.72 }); v.hero(0, 0, -1 + (joy ? v.hop(v.phase(t, 0.5, 0), 7) : 0), { face: 1, mood: joy ? 'joy' : 'happy', s: 0.72 });
+      pw21cbPut(c, pw21cbPic('blRail', 270, 50, 135, 36, q => BLart.rail(q)), 0, 0, k); c.restore();
+      if (t > 2.68 && t < 2.9) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); c.moveTo(x + 60, -5); c.lineTo(x + 44, 14); c.lineTo(x + 56, 20); c.lineTo(x + 36, 42); c.stroke(); c.fillStyle = 'rgba(220,230,255,0.35)'; c.fillRect(-10, -10, 340, 220); }
+      if (storm > 0) for (let i = 0; i < 26; i++) { const rx = (i * 53) % 330, ry = (i * 67 + t * 420) % 210; v.line(rx, ry, rx - 2, ry + 11, `rgba(200,214,250,${0.4 * storm})`, 1); }
+      if (t > 3.6 && t < 4.2) for (let i = 0; i < 6; i++) cloud(i % 3, 20 + i * 58, 210 - (3.6 - t) * -330 + (i % 2) * 20, 0.9, { lite: '#dfe6ff', mid: '#93a2e0', dark: '#4a589c' });
+      if (joy) v.confetti(x, 60, v.seg(t, 4.95, 6.3), 26);
     },
   });
   // ----- END 21-1 Hot Air Balloon Climb preview -----
@@ -185,12 +146,6 @@ if (typeof definePreview === 'function') {
 
   // ----- BEGIN 21-3 Cloud Bridge Builder preview -----
   // Pip and Bo run off one isle after the other, each on the clouds the other one puffs, up to the castle isle.
-  const pw21cbPics = {};
-  const pw21cbPic = (key, w, h, ox, oy, paint) => { // painted once at double size, then copied
-    if (!pw21cbPics[key]) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); paint(c); pw21cbPics[key] = { cv, w, h, ox, oy }; }
-    return pw21cbPics[key];
-  };
-  const pw21cbPut = (c, q, x, y, k = 1) => c.drawImage(q.cv, x - q.ox * k, y - q.oy * k, q.w * k, q.h * k);
   definePreview('Cloud Bridge Builder', {
     blurb: 'Your clouds only hold your friend, and theirs hold you. Bounce up a storm tower, ride a sky whale, outrun a melting road.',
     loop: 6.4, still: 2.5,

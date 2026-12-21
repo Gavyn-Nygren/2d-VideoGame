@@ -1678,7 +1678,7 @@ function drawHUD() {
     if (vs.time <= 10) text(String(Math.ceil(vs.time)), W / 2, 27.5, 20, C.gold, 'center');
     else text('First to ' + vs.target + 's', W / 2, 27.5, 13, C.paper, 'center', 'body');
   } else if (!L.def.ownHUD && L.def.kind !== 'versus') {
-    const s = `${fmtTime(G.time)}   Falls ${G.falls}`;
+    const s = L.def.noFalls ? fmtTime(G.time) : `${fmtTime(G.time)}   Falls ${G.falls}`;
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
     const sw = ctx.measureText(s).width + 28;
     pill(W - HUD.right, 12, sw, 28, 'right');
