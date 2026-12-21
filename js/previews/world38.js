@@ -96,30 +96,28 @@ definePreview('Skyscraper Window Climb', {
 
 // ===== BEGIN 38-2 Laser Vault Heist =====
 definePreview('Laser Vault Heist', {
-  blurb: 'One bends the beams with a brass mirror, the other slides under them to the diamond.',
-  loop: 4.5, still: 2.6,
+  blurb: 'One bends the lasers with a mirror, the other slides, sneaks and grabs. Then the vault looks back at you.',
+  loop: 4.8, still: 1.9,
   draw(v, t) {
-    const c = v.ctx, fy = 150;
-    c.fillStyle = '#10161c'; c.fillRect(0, 0, v.W, v.H);
-    c.fillStyle = '#1a222a'; for (let x = 0; x < v.W; x += 40) c.fillRect(x, 20, 36, 120);
-    c.fillStyle = '#e8e8e8'; for (let x = 0; x < v.W; x += 20) { c.fillStyle = (x / 20) % 2 ? '#1a1c20' : '#d8d8d8'; c.fillRect(x, fy, 20, 30); }
-    // the green lens up on the wall
-    c.fillStyle = '#5dff9a'; v.circle(64, 34, 6); c.fill(); c.fillStyle = 'rgba(93,255,154,0.25)'; v.circle(64, 34, 12); c.fill();
-    // the beam from the left wall, bent up into the lens by Bo's mirror
-    const flash = Math.sin(t * 10) > 0;
-    pw38Beam(v, 0, 104, 64, 104); pw38Beam(v, 64, 104, 64, 40, '93,255,154');
-    v.hero(1, 56, fy, { s: 1.2, face: 1, mood: 'grit' });
-    c.save(); c.translate(64, 104); c.rotate(-Math.PI / 4); c.fillStyle = flash ? '#fff1c0' : '#d8a640'; c.fillRect(-7, -1.5, 14, 3); c.restore();
-    c.strokeStyle = '#8a6420'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(60, 120); c.lineTo(64, 106); c.stroke();
-    // waist-high beams and Pip sliding under them
-    for (const x of [140, 190]) pw38Beam(v, x - 30, 128, x + 30, 128);
-    pw38Beam(v, 120, 60, 260, 60);
-    const k = v.seg(v.phase(t, 4.5), 0.1, 0.85), px = 100 + 150 * v.ease.inOut(k);
-    v.hero(0, px, fy, { s: 1.2, face: 1, sq: k > 0.15 && k < 0.85 ? 0.55 : 0, rot: k > 0.15 && k < 0.85 ? -0.25 : 0, mood: 'wow' });
-    // the diamond on its pillar
-    c.fillStyle = '#4e5960'; c.fillRect(276, 112, 22, 38);
-    c.fillStyle = '#7ee0ff'; c.beginPath(); c.moveTo(279, 104); c.lineTo(283, 98); c.lineTo(291, 98); c.lineTo(295, 104); c.lineTo(287, 112); c.fill();
-    v.sparkle(287, 100, v.phase(t, 1.2));
+    const c = v.ctx, P = SPY.halls.props, k = 0.55, X = x => (x - 1310) * k, Y = y => y * k - 92, fy = 150, u = v.phase(t, 4.8) * 4.8, fire = u > 1.25 && u < 2.7, wind = u < 1.25 ? u / 1.25 : 0, open = v.seg(u, 2.0, 2.9) * (1 - v.seg(u, 4.4, 4.8)), ex = X(1596) + Math.sin(t * 1.3) * 5, ey = Y(236), lx = X(1440), ly = Y(204);
+    const put = (key, x, y, bx, fn, o = {}) => { c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); c.scale((o.sx || 1) * (o.k || k), (o.sy || 1) * (o.k || k)); pw38Pic(v, 'pv2' + key, bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1], q => { q.translate(-bx[0], -bx[1]); fn(q); }); c.restore(); };
+    pw38Pic(v, 'pv2hall', 0, 0, v.W, v.H, q => { q.translate(0, -92); q.scale(k, k); q.translate(-1310, 0); SPY.halls.diamond(q, 1310, 1895, 6200); });
+    // the vault opens like a flower
+    const fx = X(1600), fyy = Y(300); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * 0.2, g = c.createRadialGradient(fx, fyy, 4, fx, fyy, 130); g.addColorStop(0, 'rgba(255,214,120,' + 0.5 * open + ')'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(fx, fyy); c.lineTo(fx + Math.cos(a - 0.13) * 130, fyy + Math.sin(a - 0.13) * 130); c.lineTo(fx + Math.cos(a + 0.13) * 130, fyy + Math.sin(a + 0.13) * 130); c.fill(); } c.restore();
+    if (open > 0) put('dia', fx, fyy + Math.sin(t * 3), [-27, -18, 27, 29], P.diamond, { k: 0.8 });
+    for (let i = 0; i < 8; i++) { const e = v.ease.inOut(open), a = i * Math.PI / 4 + e * 0.35; put('petal', fx + Math.cos(a) * e * 60, fyy + Math.sin(a) * e * 60, [-1, -48, 124, 48], P.petal, { rot: a, sx: 1 - e * 0.58 }); }
+    // the lens, the cat, the lever
+    const lit = fire && u > 1.4; put(lit ? 'lens1' : 'lens0', lx, ly, [-92, -92, 92, 92], P.lens(lit, 21)); put('cush', X(1815), fy, [-46, -34, 46, 8], P.cushion); c.save(); c.translate(X(1815), fy - 14); c.scale(k, k); SPY.halls.cat(c, 0, 0, t, 0, 0); c.restore(); put('alarm', X(1868), fy, [-15, -56, 15, 3], P.alarm(false));
+    put('lever', X(1735), fy, [-19, -16, 19, 2], P.lever); c.save(); c.translate(X(1735), fy - 5); c.rotate(0.7); c.fillStyle = '#b9c7ce'; c.fillRect(-1.2, -18, 2.4, 18); c.fillStyle = '#5dff9a'; v.circle(0, -19, 3.6); c.fill(); c.restore();
+    // the Eye
+    const px = X(1440), my = fy - 41, beam = (x0, y0, x1, y1, col, w) => { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = col; for (const [q, al] of [[9, 0.14], [5, 0.3]]) { c.globalAlpha = al; c.lineWidth = q * w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.lineWidth = 2.6 * w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = '#fff4ea'; c.lineWidth = w; c.stroke(); c.restore(); };
+    c.fillStyle = '#e3b03c'; c.fillRect(ex - 13, Y(156), 26, 9); c.strokeStyle = '#8697a2'; c.lineWidth = 5; c.beginPath(); c.moveTo(ex, Y(170)); c.lineTo(ex, ey - 20); c.stroke();
+    const jx = wind * Math.sin(t * 70) * 1.2, an = Math.atan2(my - ey, px - ex); put('eye', ex + jx, ey, [-50, -50, 50, 50], P.eye(open > 0.3 ? 2 : 0)); c.save(); v.circle(ex + jx, ey, 13.4); c.clip(); put('iris', ex + jx + Math.cos(an) * 4, ey + Math.sin(an) * 4, [-23, -23, 23, 23], P.iris); c.fillStyle = '#93a4af'; c.fillRect(ex - 18, ey - 18, 36, 7 + wind * 3); c.restore();
+    if (wind > 0.1) { c.strokeStyle = 'rgba(255,140,120,' + wind + ')'; c.lineWidth = 0.9; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(ex, ey); c.lineTo(px, my); c.stroke(); c.setLineDash([]); }
+    if (fire) { beam(ex, ey, px, my, '#ff3f3a', 1.5); beam(px, my, lx, ly, '#5dff9a', 1.5); }
+    // Pip with the mirror up, Bo at the lever
+    v.hero(0, px, fy, { s: 0.86, face: 1, mood: 'grit', sq: fire ? 0.08 : 0 }); c.strokeStyle = '#ffd87a'; c.lineWidth = 2; c.beginPath(); c.moveTo(px + 1, fy - 22); c.lineTo(px, my + 2); c.stroke(); put('glass', px, my, [-20, -8, 20, 8], P.glass(), { k: 0.72, rot: -0.1 });
+    v.hero(1, X(1735) - 12, fy, { s: 0.86, face: 1, rot: -0.12, mood: 'grit' }); if (fire) for (let i = 0; i < 3; i++) v.sparkle(px + (i - 1) * 8, my - 3, v.phase(t, 0.4, i * 0.3));
   },
 });
 // ===== END 38-2 Laser Vault Heist =====
