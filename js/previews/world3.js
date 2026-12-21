@@ -16,8 +16,8 @@ function pw3Ball(v, id, x, y, o = {}) {
     ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(4, -r - 5, 4.5, 2.2, -0.5, 0, Math.PI * 2); ctx.fill();
   }
   v.fillCircle(0, 0, r, o.fill || '#fbfaf5');
-  ctx.save(); ctx.rotate(o.spin || 0); ctx.fillStyle = o.dots || 'rgba(28,26,54,0.13)';
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; v.circle(Math.cos(a) * 6, Math.sin(a) * 6, 1.4); ctx.fill(); }
+  ctx.save(); ctx.rotate(o.spin || 0); if (o.suit) LK_SUITS[o.suit].body(ctx, r); ctx.fillStyle = o.dots || 'rgba(28,26,54,0.13)';
+  if (!o.suit) for (let i = 0; i < 6; i++) { const a = i * 1.05; v.circle(Math.cos(a) * 6, Math.sin(a) * 6, 1.4); ctx.fill(); }
   ctx.restore();
   ctx.strokeStyle = col; ctx.lineWidth = 2.8; v.circle(0, 0, r); ctx.stroke();
   const lx = o.lx == null ? 1.2 : o.lx, ly = o.ly || 0;
@@ -92,17 +92,6 @@ function pw3Curl(v, id, t, x0, bx, gy, t0) {
   const hk = v.seg(t, t0, t0 + 0.4), sk = v.seg(t, t0 + 0.4, t0 + 0.55);
   if (sk < 1) v.hero(id, v.lerp(x0, bx, v.ease.inOut(hk)), gy + v.hop(hk, 14), { face: -1, s: 1 - sk * 0.5, sq: sk * 0.6, mood: sk > 0 ? 'blink' : 'happy', shadow: sk < 0.5 });
   v.puff(bx, gy - 4, v.seg(t, t0 + 0.5, t0 + 0.85));
-}
-// pink bounce pad on the ground at (x, base); sq 0..1 squashes it
-function pw3Pad(v, x, base, sq) {
-  const ctx = v.ctx, top = base - 11 + sq * 5;
-  ctx.fillStyle = '#4a4766'; v.rr(x - 10, base - 4, 20, 4, 2); ctx.fill();
-  ctx.strokeStyle = '#d9dbe8'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = 0; i <= 4; i++) ctx.lineTo(x - 5 + (i % 2) * 10, base - 4 - (base - 4 - top) * i / 4);
-  ctx.stroke();
-  ctx.fillStyle = '#ff5fa2'; ctx.strokeStyle = '#6e1d48'; ctx.lineWidth = 1.5;
-  v.rr(x - 12, top - 5, 24, 6, 3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(x, top - 15); ctx.lineTo(x + 5, top - 8); ctx.lineTo(x - 5, top - 8); ctx.closePath(); ctx.fill();
 }
 // windmill sails (cream with orange tips) round a brown hub; a = angle of the first sail
 function pw3Mill(v, x, y, a, arms, len, hw, lit) {
@@ -254,47 +243,70 @@ definePreview('Tee for Two', {
   },
 });
 
-// 3-2: Bo putts Pip through the tunnel onto the pink pads: boing, boing, BOING up onto the high green
+// the fair behind: the level's own sky (0 noon, 2 dusk), its big wheel, tents, stalls and guests; hy: where the sky ends
+function pw3Fair(v, k, hy, gy, cam, t, joy) {
+  const c = v.ctx, dusk = k === 2, at = (x, p) => 160 + (x - cam) * p, wrap = (x, w) => ((x % w) + w) % w;
+  pw3Pic(v, artSprite('pw3bh' + k, 320, 180, 0, 0, q => Brush.sky(q, 320, 180, BH_SKY[k], { seed: 6 + k, streaks: 3 }), 2), 0, 0);
+  const cp = dusk ? { lite: '#f7b49a', mid: '#a56c94', dark: '#5a477e' } : { lite: '#ffffff', mid: '#e4eef8', dark: '#a3bcdc' };
+  for (let i = 0; i < 4; i++) pw3Pic(v, artSprite('pw3bc' + (i & 1) + k, 130, 60, 65, 42, q => Brush.cloud(q, 0, 0, 92 + (i & 1) * 12, cp, 5 + (i & 1) * 4), 2), wrap(i * 113 + t * 4 - cam * 0.03, 440) - 60, 24 + (i * 23 % 40), 0.5 + (i % 3) * 0.16);
+  const f = Brush.ridge(9, 1500, -8, 11, 6), o = cam * 0.05; c.fillStyle = dusk ? '#5c5480' : '#8fb7ae'; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= 322; x += 6) c.lineTo(x, hy + f(wrap(x + o, 1500))); c.lineTo(322, 180); c.fill();
+  const g = c.createLinearGradient(0, hy, 0, gy); g.addColorStop(0, dusk ? '#8a7a78' : '#9cc98a'); g.addColorStop(1, dusk ? '#5d6a56' : '#5fae48'); c.fillStyle = g; c.fillRect(0, hy, 320, 180 - hy); c.fillStyle = dusk ? '#a88480' : '#e8d09c'; c.fillRect(0, v.lerp(hy, gy, 0.5), 320, (gy - hy) * 0.22);
+  { const x = wrap(230 - cam * 0.09, 460) - 70, y = hy + 6; pw3Pic(v, bhLegArt(), x, y, 0.62); pw3Pic(v, bhWheelArt(), x, y - 76, 0.62, t * 0.3); for (let i = 0; i < 12; i++) { const a = t * 0.3 + i * 0.5236; pw3Pic(v, bhCabArt(i % 6), x + Math.cos(a) * 64, y - 76 + Math.sin(a) * 64, 0.62); } if (dusk) for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283; v.fillCircle(x + Math.cos(a) * 64, y - 76 + Math.sin(a) * 64, 1.3, Math.sin(t * 6 - i * 0.6) > 0 ? '#ffe28a' : '#c98a6a'); } }
+  for (let i = -1; i < 4; i++) { const n = wrap(i + Math.floor(cam * 0.12 / 170), 3), x = i * 170 - wrap(cam * 0.12, 170) + 60; pw3Pic(v, artSprite('pw3bt' + n, 420, 330, 210, 320, q => Brush.tent(q, 0, 0, 300, [{ a: '#e8483a', b: '#fff3dc' }, { a: '#38a3d6', b: '#fff3dc' }, { a: '#4fbf6a', b: '#fff0c0' }][n]), 1), x, hy + 12, 0.2); }
+  for (let i = -1; i < 4; i++) { const n = wrap(i + Math.floor(cam * 0.2 / 128), 4), x = i * 128 - wrap(cam * 0.2, 128) + 40, y = v.lerp(hy, gy, 0.44), A = LK_ART.bhStall, B = A.b; pw3Pic(v, artSprite('lkbhStall_' + n, B[0] + B[2], B[1] + B[3], B[0], B[1], q => A.paint(q, n), 1.3), x, y, 0.34); if (dusk) { c.fillStyle = 'rgba(255,214,130,0.6)'; c.fillRect(x - 22.8, y - 37, 45.6, 16.6); } }
+  for (let i = 0; i < 13; i++) { const h = v.rand(i + 7), x = wrap(i * 47 + h * 30 + t * (i & 1 ? 9 : -11) * (0.6 + h) - cam * 0.26, 380) - 30, y = v.lerp(hy, gy, 0.58 + 0.1 * (i % 3) / 2) - Math.abs(Math.sin(t * (joy ? 11 : 6) + i)) * (joy ? 7 : 1.4); pw3Pic(v, bhFolk(i, joy), x, y, 0.33); }
+}
+// guests on the course itself
+function pw3Guests(v, x, y, n, seed, t, joy) { for (let i = 0; i < n; i++) pw3Pic(v, bhFolk(seed + i * 3, joy), x + i * 13, y - Math.abs(Math.sin(t * (joy ? 9 + i : 2.4) + i * 1.7)) * (joy ? 9 : 1), 0.62); }
+function pw3Beach(v, x, y, o, back = []) { // Pip in the beach-ball suit, with a streak
+  const c = v.ctx; back.forEach(([X, Y], i) => { c.fillStyle = 'rgba(255,255,255,' + 0.34 * (1 - i / back.length) + ')'; v.circle(X, Y, 8 * (1 - i / back.length)); c.fill(); });
+  c.save(); c.translate(x, y); c.scale(0.86, 0.86); pw3Ball(v, 0, 0, 0, Object.assign({ suit: 'beach' }, o)); c.restore();
+}
+// 3-2: Bo tees off, Pip dives onto a cushion just as Bo pumps it, and sails over the wall to the green; then, at dusk, from
+// cannon to cannon and into the top cup under the fireworks
 definePreview('Bounce House', {
-  blurb: 'Roll the ball onto the pink pads and boing up to the hole!',
-  loop: 6, still: 2.85,
+  blurb: 'Pip is the ball. Dive onto the cushions while Bo pumps them up!',
+  loop: 8, still: 1.98,
   draw(v, t) {
-    const gy = 156, green = 80, cupX = 276, pads = [118, 150, 182], hits = [2.0, 2.35, 2.75];
-    v.sky(); v.sun(); v.clouds(24); v.hills(gy - 40);
-    v.ground(gy, 0, 214);
-    v.block(0, -4, 104, 112, false);
-    v.block(214, green, 106, 110);
-    const ballX0 = 62, ballY0 = gy - 10;
-    pads.forEach((x, i) => pw3Pad(v, x, gy, t > hits[i] ? 1 - v.seg(t, hits[i] + 0.05, hits[i] + 0.3) : 0));
-    pw3Cup(v, cupX, green, pw3Sunk(v, t, 6, 3.82), t / 2);
-    {
-      const sw = pw3Swing(v, t, 0.75, 1.5, 0.55);
-      pw3Golfer(v, 1, 34, gy, t, 6, 3.82, t > 0.75 && t < 1.5 ? 'grit' : t > 1.5 ? 'wow' : 'happy', sw, ballX0, ballY0, 8);
-      if (t > 0.75 && t < 1.52) pw3Meter(v, 8, gy - 44, sw.p);
+    const c = v.ctx, two = t >= 4, name = 'Bounce House';
+    if (!two) {
+      const z = 0.46, hit = 0.65, top = 1.3, dn = 1.72, up = 2.35, land = 2.95, q = BH_PADS[2], py = 1196;
+      const P = u => {
+        if (u < hit) return [265, 1236]; if (u < top) { const k = v.seg(u, hit, top); return [v.lerp(265, 800, k), v.lerp(1236, 1010, v.ease.out(k))]; }
+        if (u < dn) { const k = v.seg(u, top, dn); return [v.lerp(800, 862, k), v.lerp(1010, py, k * k)]; }
+        if (u < up) { const k = v.seg(u, dn, up); return [v.lerp(862, 1090, k), v.lerp(py, 800, v.ease.out(k))]; }
+        if (u < land) { const k = v.seg(u, up, land); return [v.lerp(1090, 1390, k), v.lerp(800, 1236, k * k)]; }
+        const k = v.seg(u, land, 3.4); return [v.lerp(1390, 1540, v.ease.out(k)), 1236 - v.hop(v.seg(u, land, 3.12), 24)];
+      };
+      const [bx, by] = P(t), done = t > 3.38, e = v.ease.inOut, cam = v.lerp(130, 1010, e(v.seg(t, 0.7, 3))), cy = 912 - 170 * e(v.seg(t, 1.75, 2.35)) + 170 * e(v.seg(t, 2.4, 2.95)), X = x => (x - cam) * z, Y = y => (y - cy) * z;
+      pw3Fair(v, 0, Y(1030), Y(1245), cam, t, done);
+      pw3Land(v, name, 0, 860, 1800, 480, cam, cy, z);
+      const full = v.seg(t, dn - 0.06, dn + 0.05) * (1 - v.seg(t, dn + 0.3, dn + 0.7)), wob = t > dn ? 0.3 * Math.exp(-(t - dn) * 5) * Math.cos((t - dn) * 26) : 0;
+      pw3Guests(v, X(640), Y(1250), 3, 1, t, t > dn && t < dn + 1); pw3Guests(v, X(1600), Y(1250), 4, 4, t, done);
+      for (const p of BH_PADS.slice(0, 4)) { c.save(); c.translate(X(p.x), Y(p.y)); c.scale(z, z); c.translate(-p.x, -p.y); bhPadArt(c, p, full, p === q ? wob : 0); c.restore(); }
+      const sw = pw3Swing(v, t, 0.08, hit, 0.9); if (X(265) > -70) { v.hero(1, X(226), Y(1250), { s: 0.95, face: 1, mood: t < hit ? 'grit' : 'wow' }); if (t < hit + 0.7) pw3Club(v, X(226), Y(1250), 1, X(268), Y(1240), sw.off); }
+      for (let i = 0; i < 7; i++) { const u = v.lerp(dn + 0.12, land - 0.12, i / 6), s = P(u); if (t < u) v.star(X(s[0]), Y(s[1]), 5.6, v.c.gold, Math.sin(t * 3 + i) * 0.14); else v.sparkle(X(s[0]), Y(s[1]), v.seg(t, u, u + 0.3), '#fff4c0', 12); }
+      pw3Flag(v, X(1544), Y(1250), t, done, '1');
+      if (t > top && t < dn) { c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.6; for (const d of [-7, 0, 7]) { c.beginPath(); c.moveTo(X(bx) + d, Y(by) - 14); c.lineTo(X(bx) + d, Y(by) - 30 - 14 * v.seg(t, top, dn)); c.stroke(); } }
+      if (!done) { if (t < hit && t > 0.1) pw3Ring(v, X(265), Y(1236), sw.p); const back = []; if (t > hit + 0.08) for (let i = 1; i < 8; i++) { const w = P(Math.max(hit, t - i * 0.026)); back.push([X(w[0]), Y(w[1])]); } pw3Beach(v, X(bx), Y(by), { spin: t < hit ? 0 : t * 7, lx: 1.4, ly: t > top && t < dn ? 1.6 : t > dn && t < up ? -1.4 : 0 }, back); }
+      else { const j = v.seg(t, 3.4, 3.7); v.hero(0, X(1500), Y(1250) + v.hop(j, 24) + (j >= 1 ? v.hop(v.phase(t, 0.42), 6) : 0), { s: 0.95, face: 1, mood: 'joy' }); v.confetti(X(1544), Y(1230), v.seg(t, 3.38, 4), 20); }
+      if (t > dn && t < dn + 0.6) v.text('BOING!', X(870), Y(1130) - 16 * v.seg(t, dn, dn + 0.6), 15, '#fff');
+    } else {
+      const u = t - 4, z = 0.34, Q = BH_GUNS, F = [0.62, 1.42, 2.2], A = [-0.82, -0.62, -0.5], L = 0.42, end = [8680, 860], mz = i => [Q[i].x + Math.cos(A[i]) * 46, Q[i].y + Math.sin(A[i]) * 46];
+      const ang = i => { const f = F[i], g = i ? F[i - 1] + L : -0.4; return u < f ? A[i] + 0.75 * Math.sin((u - f) * 4.2) * (u > g ? 1 : 0.8) : A[i]; }, P = w => {
+        for (let i = 0; i < 3; i++) { if (w < F[i]) { const a = w === u ? ang(i) : A[i]; return [Q[i].x + Math.cos(a) * 46, Q[i].y + Math.sin(a) * 46, i]; } const T = i < 2 ? L : 0.7; if (w < F[i] + T) { const k = v.seg(w, F[i], F[i] + T), a = mz(i), b = i < 2 ? [Q[i + 1].x, Q[i + 1].y] : end; return [v.lerp(a[0], b[0], k), v.lerp(a[1], b[1], k) - 4 * k * (1 - k) * (i < 2 ? 70 : 90), -1]; } } return [end[0], end[1], -1]; };
+      const [bx, by, on] = P(u), done = u > 2.9, e = v.ease.inOut, cam = v.lerp(6760, 7960, e(v.seg(u, 0.3, 2.8))), cy = v.lerp(790, 500, e(v.seg(u, 0.5, 2.1))) + 90 * e(v.seg(u, 2.3, 2.9)), X = x => (x - cam) * z, Y = y => (y - cy) * z;
+      pw3Fair(v, 2, Math.min(118, Y(1090)), Math.min(178, Y(1255)), cam, t, done);
+      if (done) [[78, 40, '#ffd25a', 0], [170, 26, '#ff8a6a', 0.18], [262, 48, '#9fe6b0', 0.36]].forEach(([x, y, col, d], k) => { const w = u - 2.92 - d; if (w < 0) return; const r = 52 * (1 - Math.exp(-3.4 * w)); c.lineCap = 'round'; c.lineWidth = 2; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + k, R = r * (i % 3 ? 1 : 0.6), R0 = R - 11 * Math.exp(-w * 1.4), g = 12 * w * w; c.strokeStyle = i % 3 ? col : '#fff6d8'; c.globalAlpha = Math.max(0, 1 - w * 0.75); c.beginPath(); c.moveTo(x + Math.cos(a) * R0, y + Math.sin(a) * R0 + g); c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R + g); c.stroke(); } c.globalAlpha = 1; });
+      pw3Land(v, name, 6700, 660, 2300, 700, cam, cy, z);
+      pw3Guests(v, X(8480), Y(874), 3, 2, t, done); pw3Flag(v, X(8690), Y(874), t, done, '4');
+      const inGun = on >= 0; if (inGun) pw3Beach(v, X(bx), Y(by), { spin: 0, lx: 1.6, ly: -0.8 });
+      Q.forEach((q, i) => { const a = ang(i), kick = u > F[i] ? 12 * Math.exp(-(u - F[i]) * 8) : 0; pw3Pic(v, bhPole(q), X(q.x), Y(q.foot), z); if (on === i) pw3Beach(v, X(bx), Y(by), { spin: 0, lx: 1.6, ly: -0.8 }); pw3Pic(v, bhGunArt(q), X(q.x - Math.cos(a) * kick), Y(q.y - Math.sin(a) * kick), z * 1.15, a); pw3Pic(v, bhHubArt(), X(q.x), Y(q.y + 6), z); v.puff(X(mz(i)[0]), Y(mz(i)[1]), v.seg(u, F[i], F[i] + 0.4), 16, '#fff0dc'); });
+      if (!inGun && !done) { const back = []; for (let i = 1; i < 9; i++) { const w = P(u - i * 0.02); if (w[2] < 0) back.push([X(w[0]), Y(w[1])]); } pw3Beach(v, X(bx), Y(by), { spin: u * 9, lx: 1.6, ly: -0.4 }, back); }
+      if (done) v.hero(0, X(8610), Y(874) + v.hop(v.phase(t, 0.42), 9), { s: 0.95, face: 1, mood: 'joy' });
+      for (let i = 0; i < 3; i++) if (u > F[i] && u < F[i] + 0.45) v.text('POP!', X(mz(i)[0]) + 6, Y(mz(i)[1]) - 20 - 14 * v.seg(u, F[i], F[i] + 0.45), 13, '#fff');
     }
-    pw3Fade(v, t, 6, 0.5, tt => {
-      const done = tt > 3.82;
-      // the ball's trip: roll, three bounces, a roll on the green, into the cup
-      let bx = ballX0, by = ballY0, spin = 0, lift = 0;
-      if (tt > 1.55) {
-        if (tt < hits[0]) { const k = v.seg(tt, 1.55, hits[0]); bx = v.lerp(ballX0, pads[0], k); by = ballY0 - 10 * v.ease.in(v.seg(k, 0.75, 1)); spin = k * 6; }
-        else if (tt < hits[1]) { const k = v.seg(tt, hits[0], hits[1]); bx = v.lerp(pads[0], pads[1], k); by = gy - 20 + v.hop(k, 40); spin = 6 + k * 3; lift = 1; }
-        else if (tt < hits[2]) { const k = v.seg(tt, hits[1], hits[2]); bx = v.lerp(pads[1], pads[2], k); by = gy - 20 + v.hop(k, 50); spin = 9 + k * 3; lift = 1; }
-        else if (tt < 3.4) { const k = v.seg(tt, hits[2], 3.4); bx = v.lerp(pads[2], 244, k); by = v.lerp(gy - 20, green - 10, k) - 240 * k * (1 - k); spin = 12 + k * 6; lift = 1; }
-        else { const k = v.ease.out(v.seg(tt, 3.4, 3.7)); bx = v.lerp(244, cupX, k); by = green - 10 + v.seg(tt, 3.7, 3.82) * 14; spin = 18 + k * 3; }
-      }
-      // Pip curls up on the tee, then rides the pads
-      if (tt < 0.6) pw3Curl(v, 0, tt, 90, ballX0, gy, 0.05);
-      if (tt > 0.55 && !done) pw3Ball(v, 0, bx, by, { spin, lx: 1.6, ly: lift ? -1.4 : 0 });
-      hits.forEach((h, i) => pw3Pop2(v, 'BOING!', pads[i], gy + 12, v.seg(tt, h, h + 0.45), 13, '#ff8fc7', 0));
-      if (done) {
-        const pk = v.seg(tt, 3.95, 4.25);
-        pw3Pop(v, 0, cupX - 2, green + (pk >= 1 ? v.hop(v.phase(tt - 4.25, 0.55), 7) : 0), pk, { face: -1, mood: 'joy' });
-        v.sparkle(cupX, green - 8, v.seg(tt, 3.82, 4.2), '#fff', 10);
-        v.confetti(cupX, green - 20, v.seg(tt, 3.85, 5.4));
-        pw3Pop2(v, 'IN!', cupX - 46, green - 34, v.seg(tt, 3.9, 5.4), 20, v.c.gold);
-      }
-    });
+    pw3Veil(v, 1 - v.seg(t, 0, 0.18) + (two ? 1 - v.seg(t, 4, 4.18) : v.seg(t, 3.84, 4)) + v.seg(t, 7.82, 8));
   },
 });
 
