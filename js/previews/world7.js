@@ -303,131 +303,37 @@ definePreview('Laser Vault', {
   },
 });
 
-// a bumper car seen from above, like the game's (js/levels/world7/bumper-cars.js): heading a, o: flags, boost, dizzy, happy, s, alpha
+// a bumper car like the game's (js/levels/world7/bumper-cars-art.js): a stack of slices heading a, its hero upright in it
 function pw7Car(v, x, y, a, id, o = {}) {
-  const ctx = v.ctx, R = 19, s = o.s || 1, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark;
-  ctx.save(); ctx.globalAlpha *= o.alpha == null ? 1 : o.alpha;
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 5, (R + 2) * s, (R + 1) * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s);
-  if (o.boost) {   // speed lines and a flame out of the back
-    for (const oy of [-10, 0, 10]) v.line(-R - 6, oy, -R - 18 - Math.abs(oy) * 0.4, oy, 'rgba(255,255,255,0.8)', 2);
-    ctx.fillStyle = v.c.gold; ctx.beginPath(); ctx.moveTo(-R - 1, -6); ctx.lineTo(-R - 14, 0); ctx.lineTo(-R - 1, 6); ctx.fill();
-    ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.moveTo(-R - 1, -3); ctx.lineTo(-R - 8, 0); ctx.lineTo(-R - 1, 3); ctx.fill();
-  }
-  v.fillCircle(0, 0, R + 1, '#2c2a40');
-  ctx.strokeStyle = '#f6efdf'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, R - 2, -0.75, 0.75); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2.2; v.circle(0, 0, R - 4); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(-4, -6, 6, 3, -0.3, 0, Math.PI * 2); ctx.fill();
-  v.fillCircle(R - 6, -5.5, 2.3, '#fff6c8'); v.fillCircle(R - 6, 5.5, 2.3, '#fff6c8');
-  v.fillCircle(-R + 5, 0, 4, '#1c1a36'); v.fillCircle(-R + 5, 0, 3, o.boost ? v.c.gold : '#5fe08a');
-  // the driver from above: Bo's ears or Pip's sprout, eyes toward the nose
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 1.8;
-  if (id === 1) { v.circle(-3, -7, 3.2); ctx.fill(); ctx.stroke(); v.circle(-3, 7, 3.2); ctx.fill(); ctx.stroke(); }
-  v.circle(-1, 0, 7.5); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.5;
-  for (const ey of [-3.4, 3.4]) {
-    if (o.dizzy) { ctx.beginPath(); ctx.moveTo(1.5, ey - 1.8); ctx.lineTo(5, ey + 1.8); ctx.moveTo(5, ey - 1.8); ctx.lineTo(1.5, ey + 1.8); ctx.stroke(); }
-    else if (o.happy) { ctx.beginPath(); ctx.arc(4, ey, 2, Math.PI / 2 + 0.4, Math.PI * 1.5 - 0.4, true); ctx.stroke(); }
-    else { v.fillCircle(3.6, ey, 2.4, '#fff'); v.fillCircle(4.6, ey, 1.2, v.c.ink); }
-  }
-  if (id === 0) { ctx.fillStyle = '#5cc27f'; ctx.strokeStyle = '#3d8f5a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(-5.5, -2, 4.5, 2.2, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  ctx.restore();
-  // the flag pole (lives), upright at the back of the car
-  const bx = x - Math.cos(a) * (R - 6) * s, by = y - Math.sin(a) * (R - 6) * s;
-  v.line(bx, by, bx, by - 26 * s, '#d8d3e8', 2); v.fillCircle(bx, by - 26 * s, 2, v.c.gold);
-  const nf = o.flags == null ? 2 : o.flags;
-  for (let q = 0; q < Math.ceil(nf); q++) {
-    const fs = s * Math.min(1, nf - q), fy = by - 24 * s + q * 6.5 * s, flap = Math.sin(v.t * 9 + q) * 0.6;
-    ctx.fillStyle = col; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(bx, fy); ctx.lineTo(bx + 12 * fs, fy + 2.5 * fs + flap * fs / s); ctx.lineTo(bx, fy + 5.5 * fs); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
+  const c = v.ctx, hx = Math.cos(a), hy = Math.sin(a), k = (o.s || 1) * 0.86, st = (part, z0, z1) => { for (let z = z0; z <= z1; z++) { c.save(); c.translate(0, -z * 0.92); c.rotate(a); c.drawImage(bumperSlice(id, part, z, false), -30, -30, 60, 60); c.restore(); } };
+  c.save(); c.globalAlpha *= o.alpha == null ? 1 : o.alpha; c.fillStyle = 'rgba(20,12,40,0.3)'; if (!o.sink) { c.beginPath(); c.ellipse(x - 2, y + 4, 22 * k, 19 * k, 0, 0, 6.3); c.fill(); }
+  c.translate(x, y - (o.lift || 0)); if (o.sink) { c.beginPath(); c.rect(-60, -90, 120, 96 - o.sink * 6); c.clip(); c.translate(0, o.sink * 34); } c.scale(k, k); if (o.wob) c.rotate(o.wob);
+  if (o.boost) { c.save(); c.translate(0, -7); c.rotate(a); for (const [col, w, l] of [['rgba(255,120,40,0.9)', 9, 34], ['#ffd23f', 6, 25], ['#fffbe0', 3, 15]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-17, -w); c.lineTo(-20 - l - Math.sin(v.t * 50) * 4, 0); c.lineTo(-17, w); c.fill(); } c.restore(); }
+  const px = -hx * 15, py = -hy * 15 - 11, nf = o.flags == null ? 3 : o.flags; v.line(px, py, px, py - 50, '#5a5468', 3.4); v.line(px, py, px, py - 50, '#d8d3e8', 1.8); v.fillCircle(px, py - 51, 3, '#ffd873');
+  for (let q = 0; q < nf; q++) { const fy = py - 49 + q * 10, w = Math.sin(v.t * 9 + q) * 1.4; c.fillStyle = BUMPER_LIV[id].body; c.strokeStyle = 'rgba(30,16,40,0.8)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, fy); c.quadraticCurveTo(px + 8, fy - 2 + w, px + 16, fy + 3); c.quadraticCurveTo(px + 8, fy + 4, px, fy + 8); c.fill(); c.stroke(); }
+  st(0, 0, 13); if (hy < -0.15) st(1, 8, 27); c.save(); c.beginPath(); c.rect(-40, -90, 80, 84 - hy * 4); c.clip(); v.hero(id, -hx * 4, -hy * 4 - 6, { s: 0.86, shadow: false, face: hx < 0 ? -1 : 1, mood: o.mood, arms: o.joy ? 'up' : undefined }); c.restore(); c.save(); c.beginPath(); c.rect(-40, -hy * 4 - 9.5, 80, 60); c.clip(); st(0, 11, 13); c.restore(); if (hy >= -0.15) st(1, 8, 27);
+  if (o.dizzy) for (let i = 0; i < 4; i++) { const q = v.t * 8 + i * 1.57; v.star(Math.cos(q) * 20, -46 + Math.sin(q) * 6, 5); }
+  c.restore();
 }
 
-// 7-4: a face-off on the castle island: a bonk, a boost, and the other car slides into the moat. Pip wins, then Bo
+// 7-4: Pip charges, a big glove swings by, and Bo is rammed off the castle island; three balloons bring Bo back
 definePreview('Bumper Cars', {
-  blurb: 'Drive your bumper car into the other one and bump it into the moat!',
-  loop: 8, still: 3.3,
+  blurb: 'Bump the other car into the water! Five islands, a glove that swats, ramps to fly over, and one hungry dragon.',
+  loop: 8, still: 3.42,
   draw(v, t) {
-    const ctx = v.ctx, w = t < 4 ? 0 : 1, u = (t % 4) / 4, L = 1 - w, y = 92;
-    const mx = x => (w ? v.W - x : x), ma = a => (w ? Math.PI - a : a);
-    // the moat, the castle wall at the top, the island of flagstones
-    ctx.fillStyle = '#4aa3d8'; ctx.fillRect(0, 0, v.W, v.H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-    for (let q = 0; q < 8; q++) {
-      const rx = (q * 97 + t * 10) % 340 - 10, ry = 22 + ((q * 53) % 140);
-      if (rx > 34 && rx < 286 && ry > 26 && ry < 158) continue;
-      ctx.beginPath(); ctx.moveTo(rx - 8, ry); ctx.quadraticCurveTo(rx, ry - 3, rx + 8, ry); ctx.stroke();
-    }
-    ctx.fillStyle = '#8d86a8'; ctx.fillRect(0, 0, v.W, 14);
-    ctx.fillStyle = '#aaa4c3'; for (let x = 4; x < v.W; x += 20) { v.rr(x, 1, 12, 6, 2); ctx.fill(); }
-    ctx.fillStyle = '#5f587e'; ctx.fillRect(0, 12, v.W, 3);
-    const x0 = 40, y0 = 32, sz = 20;
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 12; c++) {
-      if ((c === 0 || c === 11) && (r === 0 || r === 5)) continue;
-      const x = x0 + c * sz, yy = y0 + r * sz;
-      ctx.fillStyle = 'rgba(16,52,96,0.28)'; ctx.fillRect(x + 3, yy + 4, sz, sz);
-    }
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 12; c++) {
-      if ((c === 0 || c === 11) && (r === 0 || r === 5)) continue;
-      const x = x0 + c * sz, yy = y0 + r * sz, edge = r === 5 || ((c === 0 || c === 11) && r === 4);
-      ctx.fillStyle = (c + r) % 2 ? '#e8d9b5' : '#f3e7c8'; ctx.fillRect(x, yy, sz, sz);
-      ctx.strokeStyle = 'rgba(120,96,60,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, yy + 0.5, sz - 1, sz - 1);
-      if (edge) { ctx.fillStyle = '#c9b48a'; ctx.fillRect(x, yy + sz - 4, sz, 4); }
-    }
-    ctx.strokeStyle = 'rgba(160,120,70,0.35)'; ctx.lineWidth = 2.5; v.circle(160, y, 30); ctx.stroke();
-    for (const id of [0, 1]) { ctx.strokeStyle = id ? v.c.bo : v.c.pip; ctx.globalAlpha = 0.45; v.circle(id ? 220 : 100, y, 19); ctx.stroke(); ctx.globalAlpha = 1; }
-    // the stands with a cheering crowd
-    ctx.fillStyle = '#d39a5e'; ctx.fillRect(0, 164, v.W, 16); ctx.fillStyle = '#8a5833'; ctx.fillRect(0, 164, v.W, 3);
-    const cheer = u > 0.8 && u < 0.97;
-    const crowd = ['#ffd166', '#ff8fc7', '#b28dff', '#8fe3b0', '#ffffff'];
-    for (let q = 0; q < 16; q++) v.fillCircle(10 + q * 20, 176 + (cheer ? v.hop(v.phase(t, 0.4, q * 0.13), 4) : 0), 5, crowd[q % 5]);
-    // the round (drawn for Pip winning; mirrored, with the cars swapped, for Bo winning)
-    const go = v.ease.in(v.seg(u, 0.12, 0.3)), back = v.ease.out(v.seg(u, 0.3, 0.4)), ram = v.ease.in(v.seg(u, 0.5, 0.58));
-    const slide = v.ease.out(v.seg(u, 0.58, 0.72)), teeter = v.seg(u, 0.72, 0.8), fall = v.seg(u, 0.8, 0.9);
-    let wx = 100 + 41 * go - 17 * back + 36 * ram + 16 * slide, lx = 220 - 41 * go + 17 * back + 72 * slide + 8 * teeter + 20 * fall;
-    let la = Math.PI + v.ease.inOut(v.seg(u, 0.4, 0.5)) * 0.5 + slide * 6 + Math.sin(teeter * 30) * 0.15 * (teeter < 1 ? 1 : 0);
-    const home = v.ease.inOut(v.seg(u, 0.86, 1)), drop = v.seg(u, 0.84, 1);
-    if (u > 0.86) wx = v.lerp(wx, 100, home);
-    const sink = fall > 0, inAir = u > 0.84;
-    // the loser's car sinks, then comes back down on a balloon at home
-    if (sink && fall < 1) pw7Car(v, mx(lx), y, ma(la), L, { s: 1 - 0.5 * fall, alpha: 1 - 0.85 * fall, flags: 1, dizzy: true });
-    if (inAir) {
-      const lift = (1 - v.ease.out(drop)) * 70, ly = y - lift, sw = Math.sin(t * 3) * 3;
-      ctx.save(); ctx.globalAlpha = v.seg(u, 0.84, 0.9) * (1 - v.seg(u, 0.97, 1));
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx(220), ly - 10); ctx.quadraticCurveTo(mx(220) + sw, ly - 24, mx(220) + sw * 0.6, ly - 34); ctx.stroke();
-      ctx.fillStyle = L ? v.c.bo : v.c.pip; ctx.strokeStyle = L ? v.c.boDark : v.c.pipDark; ctx.beginPath(); ctx.ellipse(mx(220) + sw * 0.6, ly - 46, 11, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      // it lands with the one flag it has left; the second grows back as the next round starts
-      const regrow = v.ease.out(v.seg(u, 0.92, 0.99));
-      pw7Car(v, mx(220), ly, ma(Math.PI), L, { s: 1 + lift / 200, alpha: v.seg(u, 0.84, 0.9), flags: 1 + regrow });
-      v.sparkle(mx(220) + (w ? -7 : 19), ly - 18, v.seg(u, 0.92, 1), v.c.gold, 9);
-    } else if (!sink) pw7Car(v, mx(lx), y, ma(la), L, { dizzy: u > 0.58, flags: 2 });
-    const happy = u > 0.8 && u < 0.98;
-    pw7Car(v, mx(wx), y, ma(0), w, { boost: u > 0.48 && u < 0.6, happy, flags: 2 });
-    // splash, the lost flag, and the words
-    const sk = v.seg(u, 0.8, 0.95);
-    if (sk > 0 && sk < 1) {
-      for (let q = 0; q < 6; q++) {
-        const a = q / 6 * Math.PI * 2, hgt = Math.sin(Math.min(1, sk * 1.6) * Math.PI) * (16 + (q % 3) * 6);
-        ctx.globalAlpha = 1 - sk; ctx.fillStyle = q % 2 ? '#ffffff' : '#bfe8ff';
-        ctx.beginPath(); ctx.ellipse(mx(296) + Math.cos(a) * (8 + sk * 8), y + Math.sin(a) * 4 - hgt, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx(296), y + 4, 12 + 16 * sk, 4 + 4 * sk, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
-      const fx = mx(296 + 10 - sk * 50), fy = y - 30 - sk * 40 + Math.sin(sk * 12) * 4;
-      ctx.save(); ctx.globalAlpha = 1 - sk; ctx.translate(fx, fy); ctx.rotate(Math.sin(sk * 9) * 0.8);
-      ctx.fillStyle = L ? v.c.bo : v.c.pip; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(12, 0); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-    if (u > 0.01 && u < 0.12) v.label('GO!', 160, 50, 18, v.c.gold);
-    if (u > 0.3 && u < 0.4) { v.label('BONK!', 160, 62, 14, '#fff'); v.star(150, 76, 4); v.star(171, 72, 3.5); }
-    if (u > 0.48 && u < 0.6) v.label('BOOST!', mx(wx), 58, 13, v.c.gold);
-    if (u > 0.72 && u < 0.8) { const b = Math.abs(Math.sin(t * 12)) * 3; v.fillCircle(mx(lx), y - 40 - b, 9, 'rgba(28,26,54,0.75)'); v.text('!', mx(lx), y - 39 - b, 15, v.c.gold); }
-    if (u > 0.8 && u < 0.92) v.label('SPLASH!', mx(262), 46, 14, '#bfe8ff');
-    if (happy) {
-      v.star(mx(wx), y - 48 - v.seg(u, 0.8, 0.98) * 5, 9 * v.ease.back(v.seg(u, 0.8, 0.86)) * (1 - v.seg(u, 0.93, 0.98)));
-      v.confetti(mx(wx), y - 30, v.seg(u, 0.8, 0.98));
-    }
+    const c = v.ctx, k = t / 8, S = 0.47, ox = 950 - 160 / S, oy = 388 - 90 / S, X = x => (x + 140 - ox) * S, Y = y => (y - oy) * S;
+    pvScene(v, 'bumper74', q => { // the castle court, its moat and the island
+      q.fillStyle = '#2f8cc4'; q.fillRect(0, 0, v.W, v.H); q.save(); q.scale(S, S); q.translate(-ox, -oy); const cv = BUMP.cells('water'); q.globalAlpha = 0.28; for (let y = 60; y < 760; y += 140) for (let x = 200; x < 1300; x += 200) q.drawImage(cv, x, y, 200, 140); q.globalAlpha = 1;
+      BUMP.set.yard(q); const P = new Path2D(); [[-435, -81], [-321, -195], [321, -195], [435, -81], [435, 81], [321, 195], [-321, 195], [-435, 81]].forEach(([x, y]) => P.lineTo(720 + x, 420 + y)); P.closePath(); q.save(); q.translate(0, 13); q.strokeStyle = 'rgba(255,255,255,0.45)'; q.lineWidth = 16; q.stroke(P); q.restore(); for (let d = 16; d > 0; d--) { q.save(); q.translate(0, d); q.fillStyle = tMix('#a5865a', '#6d5238', d / 16); q.fill(P); q.restore(); } q.save(); q.clip(P); BUMP.top.yard(q); q.strokeStyle = '#fff3d2'; q.lineWidth = 6; q.stroke(P); q.restore();
+      for (const [x, y, kind, side] of BUMP.fans.yard) { q.save(); q.translate(x, y); q.scale(side ? -0.92 : 0.92, 0.92); YARD.critter(q, kind, { scarf: side ? '#4f86e8' : '#ff7a3c', mood: 'joy', arms: [[-19, -33], [21, -33]] }); q.restore(); }
+      q.translate(720, 420); const w = bumperSprite.well(), wk = _spriteScale * w.k; q.drawImage(w, -w.px / wk, -w.py / wk, w.width / wk, w.height / wk); q.restore(); q.restore();
+    });
+    const go = v.ease.in(v.seg(k, 0.08, 0.26)), bk = v.ease.out(v.seg(k, 0.26, 0.33)), ram = v.ease.in(v.seg(k, 0.36, 0.42)), fly = v.ease.out(v.seg(k, 0.42, 0.52)), sink = v.seg(k, 0.52, 0.6), drop = v.seg(k, 0.68, 0.86), y0 = 470, home = v.ease.inOut(v.seg(k, 0.84, 1));
+    const lx = 860 - 105 * go + 40 * bk + 285 * fly, wx = (560 + 118 * go - 44 * bk + 146 * ram + 30 * fly) * (1 - home) + 560 * home, hop = k > 0.54 && k < 0.82 ? v.hop(v.phase(t, 0.5), 8) : 0;
+    const bo = () => { if (sink >= 1 && drop <= 0) return; if (drop > 0) { const lift = (1 - v.ease.out(drop)) * 120, x = X(860), y = Y(y0); if (drop < 1) for (const [bx, by, col] of [[-10, -62, '#8fbcff'], [10, -66, '#e2ecfa'], [0, -78, '#4a86ea']]) { v.line(x, y - lift - 20, x + bx, y - lift + by + 8, 'rgba(255,255,255,0.8)', 1); v.fillCircle(x + bx, y - lift + by, 8, col); } pw7Car(v, x, y, Math.PI, 1, { lift, flags: 2 + (k > 0.96 ? 1 : 0), s: 0.8 }); return; } pw7Car(v, X(lx), Y(y0), Math.PI + fly * 5, 1, { dizzy: fly > 0, sink, flags: 3, s: 0.8, mood: 'wow' }); };
+    const pip = () => pw7Car(v, X(wx), Y(y0) - 0, home > 0 && home < 1 ? Math.PI * 0 : 0, 0, { boost: k > 0.35 && k < 0.46, lift: hop, joy: hop > 0, s: 0.8 });
+    bo(); pip();
+    if (k > 0.26 && k < 0.33) { const q = v.seg(k, 0.26, 0.33); v.star((X(wx) + X(lx)) / 2, Y(y0) - 8, 9 * (1 - q)); } if (k > 0.42 && k < 0.53) { const q = v.seg(k, 0.42, 0.53); v.star(X(900), Y(y0) - 10, 16 * (1 - q)); v.label('WHAM!', X(890), Y(y0) - 58 - q * 8, 17, '#ffffff'); }
+    const s = v.seg(k, 0.52, 0.66); if (s > 0 && s < 1) { for (let i = 0; i < 16; i++) { const an = -2.6 + i * 0.13, d = 18 + (i * 7 % 5) * 8; v.fillCircle(X(1080) + Math.cos(an) * d * 1.4 * s, Y(y0) + Math.sin(an) * d * 2 * s + 60 * s * s, 3 * (1 - s) + 0.8, i & 1 ? '#ffffff' : '#a8ecff'); } v.label('SPLASH!', X(1050), Y(y0) - 34 - s * 8, 16, '#dff6ff'); } if (hop > 0 || (k > 0.54 && k < 0.7)) v.confetti(X(wx), Y(y0) - 50, v.seg(k, 0.54, 0.82));
   },
 });
