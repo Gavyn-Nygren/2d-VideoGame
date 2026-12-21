@@ -1,1182 +1,366 @@
-/* Pip & Bo - Level 12-1 Curling (team). */
+/* Pip & Bo - 12-1 Curling (rebuilt Dec 2026, team): one giant stone, one frozen river, all the way down to the lake.
+   Both skate freely round the stone. A broom held on the ice in front of it (action) makes it slide faster and pulls it
+   to where you sweep: straight ahead keeps it straight, off to a side curls it that way. Arms get tired, so take turns.
+   Penguins on the ice hop aboard as it slides past; snowmen are pins with a penguin inside. Rocks, icicles and holes
+   shake some off. Village, snowy woods, grumpy robot stones, thin ice that breaks up behind, a crystal cave, then both
+   jump on for the frozen falls and one huge leap to the lake, where it has to stop in the rings.
+   The start needs both to push. Own step on js/levels/world11/games-kit.js. The river runs to the right: x along it, y
+   across it (seen at a slant, so distances across count 1.55 times). Brain: js/cpu/levels/world12/curling.js */
 'use strict';
 
-/* ===== 12-1 Curling (mode 'curling', World 12 "Winter Games", teamwork) ======================================
-   Top-down view of a long curling sheet: the hack (where the thrower kneels) on the left, the house (target rings)
-   on the right. One player is the THROWER: ▲▼ aim, ◀▶ pick the curl, hold the action to charge a rising-and-falling
-   power meter, let go to slide the stone (a release in the meter's bottom "too gentle" zone is refused). The other is
-   the SWEEPER: starts out of broom reach, skates to the moving stone and holds the action beside it to sweep, and has
-   to keep skating along (a direction along the stone's way) or fall behind ("Keep skating!", grabbing again needs a
-   fresh press). Sweeping makes the stone go farther and curl less. Without sweeping even the
-   hardest throw stops short of the house (CURLING.vMax² / 2·mu < distance to the house), so both jobs are needed.
-   4 ends (rooms), 4 stones each, roles swap every end (Pip throws ends 1 and 3, Bo ends 2 and 4).
-     End 1 Draw to the Button: plain ice.     End 2 Snowman Guards: a snowman and a penguin block the straight way in.
-     End 3 Robot Takeout: grumpy robot stones sit in the house; knock them out (+2 each).
-     End 4 Snowy Patches: snow stops an unswept stone; sweep through it (or sweep it clear first).
-   Rings score 3 / 2 / 1 by where the middle of a stone stops. An end needs at least one stone in the house; otherwise
-   it is replayed with gold "Lucky slick ice" (sweeping works extra well, the broom grabs the stone from farther away,
-   the aim guide becomes the gold path of a well-swept stone, a gold X shows where it stops if sweeping stops; End 2
-   also moves the penguin aside, then the snowman from the 2nd replay; an unswept stone still stops short).
-   Stars per end (1 for any stone in the house, 2 and 3 by points), 12 in all. Medal: MODES.curling.medals.
-   def.ownStep: the mode runs the whole tick. The players stay visible: the mode moves them (p.x / p.y).
-   Only MODES.curling and Sfx.extra.curling* are visible outside this block; MODES.curling.api has helpers (the
-   physics simulator) for the computer brain and bot tests. */
-{
-  const CURLING = {
-    r: 13,                                     // stone radius (px)
-    sheet: { x0: 24, x1: 936, y0: 162, y1: 438 }, lineY: 300,
-    hackX: 56, relX: 100,                      // the thrower's hack and where the stone waits
-    button: { x: 790, y: 300 }, rings: [22, 44, 66], ringPts: [3, 2, 1],
-    hog: 560, back: 856,                       // a thrown stone must stop past the hog line; past the back line is out
-    // stone physics: deceleration (px/s²) on plain ice, swept ice, lucky swept ice and unswept snow
-    vMin: 200, vMax: 420, mu: 160, muSweep: 58, muLucky: 36, muSnow: 900, stopV: 4,
-    curlK: 55, curlSweep: 0.35, curlLucky: 0.2, e: 0.88, guardE: 0.5,
-    aimMax: 0.14, aimRate: 0.16, meterT: 1.2, minHold: 0.1, minPower: 0.3,   // a release below minPower is refused (a tap never wastes a stone)
-    // the sweeper
-    skateAcc: 1150, skateMax: 300, sweepMax: 270, drag: 0.9, magnetR: 50, magnetLucky: 80, attachK: 14,
-    lagT: 0.6,                                 // an attached sweeper who stops skating along falls behind after this long
-    brushR: 17, snowClear: 5, tapCD: 1.2,
-    // flow
-    stones: 4, settleT: 1.0, tallyT: 3.4, failT: 3.4, glideT: 0.7, introLock: 0.6, slideMax: 16,
-    robotBonus: 2, startSpot: { x: 300, y: 426 },   // out of broom reach of the stone's path: the sweeper has to skate to it
-  };
-  const K = CURLING;
-  const CU_ICE = '#eaf6ff', CU_ICE2 = '#d6ecfa', CU_BLUE = '#4f8fe0', CU_RED = '#ff5f6d', CU_GOLD = '#ffc53d';
-  const CU_SAY_BUTTON = ['BUTTON!', 'Bullseye!', 'Right on!'];
+const CU = { Y: 1050, R: 46, sq: 1.55, end: 23100, parts: [
+  { x: 0, title: 'The Push-Off', sub: 'Both grab the stone and run' }, { x: 1000, title: '', sub: '' }, { x: 4300, title: 'Snowy Woods', sub: 'Sweep the snow away' }, { x: 8700, title: 'Robot Yard', sub: 'Shove them, or bowl them over' },
+  { x: 11900, title: 'Thin Ice', sub: 'It breaks behind you. Sweep!' }, { x: 15300, title: 'Crystal Cave', sub: 'Mind the shadows' }, { x: 18600, title: 'The Frozen Falls', sub: 'Hop on and lean together' }, { x: 21400, title: 'The Big House', sub: 'Stop it on the button' } ] };
+const cuPart = x => { let i = 0; while (i + 1 < CU.parts.length && x >= CU.parts[i + 1].x) i++; return i; };
+const cuMid = x => { const f = clamp((x - 700) / 1500, 0, 1) * clamp((21300 - x) / 900, 0, 1); return CU.Y + f * (86 * Math.sin(x / 1250) + 44 * Math.sin(x / 560 + 1)); };
+const cuHalf = x => { const mix = (a, b, x0, w) => a + (b - a) * clamp((x - x0) / w, 0, 1); let h = 138 + 18 * Math.sin(x / 820); h = mix(h, 118, 15100, 500); h = mix(h, 150, 18400, 500); return mix(h, 205, 21100, 700); };
+const cuDist = (ax, ay, bx, by) => Math.hypot(ax - bx, (ay - by) * CU.sq);
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Curling'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
+  Object.assign(LV, {
+    big: true, cam: { zoom: 1.2, min: 0.6, leash: false }, map: GAMES.field(840, 70), recordName: 'Curling 2', ownHUD: false, act: { label: 'sweep' },
+    theme: { look: { day: 0.92, dayCol: '#dfe2ff', rays: 0.12, mist: 0.12, bloom: 0.36, vignette: 0.34 } },
+    tip: 'Sweep the ice in front of the giant stone. It speeds up and turns to where you sweep!', howTo: ['Penguins hop aboard. Bring as many as you can to the lake.', 'Sweeping tires your arms: take turns, or steer together.'],
+    legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate <kbd>F</kbd> hold to sweep', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> skate <kbd>/</kbd> hold to sweep' },
+  });
+})();
+Object.assign(Sfx.extra, {
+  cuSweep() { this.noise(0.09, { f: 2400, to: 3800, vol: 0.028 }); }, cuPeng(p) { const k = Math.pow(2, Math.min(12, p || 0) / 12); this.tone(700 * k, 0.07, 'square', 0.03, 980 * k); this.tone(1050 * k, 0.12, 'triangle', 0.05, null, 0.06); },
+  cuHit(k) { this.tone(150, 0.16, 'square', 0.07 * (k || 1), 70); this.noise(0.18, { f: 900, to: 200, vol: 0.13 * (k || 1) }); }, cuPin() { this.tone(520, 0.08, 'triangle', 0.07, 300); this.noise(0.14, { f: 2600, to: 700, vol: 0.1 }); },
+  cuSplash() { this.noise(0.8, { f: 1300, to: 200, vol: 0.15 }); this.tone(80, 0.35, 'sine', 0.1, 40); }, cuCrack() { this.noise(0.12, { f: 5200, to: 900, vol: 0.1 }); this.tone(1400, 0.05, 'square', 0.02, 300); this.noise(0.2, { f: 700, to: 120, vol: 0.08 }); },
+  cuStrike() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.05, null, i * 0.06)); }, cuRobot() { this.tone(180, 0.09, 'square', 0.04, 240); this.tone(140, 0.12, 'square', 0.04, 110, 0.1); }, cuIce() { this.tone(2100, 0.22, 'sine', 0.04, 900); this.noise(0.25, { f: 4800, to: 1500, vol: 0.09 }); },
+});
 
-  // ---------- small helpers ----------
-  const inHouse = s => Math.hypot(s.x - K.button.x, s.y - K.button.y) <= K.rings[2];
-  function ringPts(s) {
-    const d = Math.hypot(s.x - K.button.x, s.y - K.button.y);
-    for (let i = 0; i < 3; i++) if (d <= K.rings[i]) return K.ringPts[i];
-    return 0;
-  }
-  // is this player's jump (A / B) coming from their own controller? A controller's A is the action here (seated thrower
-  // style); on a keyboard or touch, jump (W, ↑, ▲) is "up".
-  function cuPadJump(id) {
-    try { const pd = padFor(padSlots(), id), s = pd && Pads.prev[pd.ix]; return !!(s && s.jump); } catch (e) { return false; }
-  }
-  function cuInput(p) {
-    const i = p.input, pj = !!i.jump && cuPadJump(p.id);
-    return { up: !!i.up || (!!i.jump && !pj), down: !!i.down, left: !!i.left, right: !!i.right, act: !!i.act || pj };
-  }
-  const cuCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
+const cuBuild = () => {
+  const it = [], R = Brush.rng(77), at = (x, u) => cuMid(x) + u * (cuHalf(x) - 34), add = o => it.push(o), pen = (x, u) => add({ k: 'pen', x, y: at(x, u), col: R.int(0, 5) }), rock = (x, u, s = 1) => add({ k: 'rock', x, y: at(x, u), r: 30 * s, art: R.int(0, 2) }), hole = (x, u, r) => add({ k: 'hole', x, y: at(x, u), r }), ice = (x, u) => add({ k: 'ice', x, y: at(x, u), t: -1 }), bot = (x, u) => add({ k: 'bot', x, y: at(x, u), vx: 0, vy: 0, dz: 0 }), star = (x, u) => add({ k: 'star', x, y: at(x, u) }), ball = (x, o) => add({ k: 'ball', x, y: at(x, -1), o });
+  const pins = (x, u, rows) => { const id = x; for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) { const px = x + r * 46; add({ k: 'pin', x: px, y: at(x, u) + (i - r / 2) * 36, set: id, n: rows * (rows + 1) / 2, hat: R.int(0, 3) }); } };
+  const snow = (x, u, rx, ry) => { const c = [], X = 9, Y = 5; for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const a = (i + 0.5) / X * 2 - 1, b = (j + 0.5) / Y * 2 - 1; if (a * a + b * b < 1.08) c.push({ x: x + a * rx, y: at(x, u) + b * ry, s: R(0.8, 1.2), k: 1 }); } add({ k: 'snow', x: x - rx - 30, x1: x + rx + 30, y: at(x, u), c }); };
+  const trail = (x, us, gap = 150) => us.forEach((u, i) => pen(x + i * gap, u));
+  // the village
+  trail(1500, [0, 0.35, 0.6]); rock(2020, 0.1); trail(2250, [-0.6, -0.5, -0.1]); pins(2850, 0.25, 3); rock(3200, -0.65); star(3280, 0.7); trail(3400, [-0.1, -0.5, -0.6]); rock(3950, 0.35, 1.2); pen(4000, -0.5);
+  // the woods
+  snow(4700, 0, 190, 90); pen(4980, 0.4); snow(5250, -0.45, 150, 70); trail(5150, [0.6, 0.55]); rock(5560, 0.5); pen(5620, -0.3); snow(5900, 0.1, 230, 96); trail(5850, [0.1, -0.2]); rock(6250, -0.6, 1.15); pins(6450, 0.1, 4); star(6600, -0.75); snow(6950, 0.3, 160, 80); pen(7150, -0.35);
+  // the slope above the woods lets its snowballs go
+  ball(7450, 0.2); pen(7500, -0.5); ball(7750, 1.4); trail(7700, [0.3, 0.5]); ball(8050, 2.3); rock(8120, -0.6); pen(8180, 0.1); ball(8330, 0.7); ball(8420, 2.0); star(8450, 0.6); pins(8560, -0.1, 3);
+  // the robots
+  bot(9150, 0.3); trail(9100, [-0.4, -0.55]); bot(9550, -0.2); bot(9700, 0.5); pen(9850, 0); pins(10100, -0.2, 3); bot(10450, 0.1); trail(10500, [0.65, 0.6]); bot(10750, -0.5); bot(10820, 0.2); pen(11000, -0.1); rock(11200, 0.6); bot(11350, -0.1); pins(11550, 0.1, 4);
+  // thin ice
+  hole(12400, 0.55, 58); pen(12400, -0.45); hole(12780, -0.45, 62); trail(12750, [0.45, 0.5]); hole(13200, 0.1, 60); pen(13250, -0.72); hole(13580, 0.6, 58); hole(13650, -0.62, 50); pen(13640, 0); hole(14050, -0.15, 66); trail(14020, [0.68, 0.6]); hole(14450, 0.5, 60); pen(14520, -0.4); hole(14820, -0.5, 60); pen(14880, 0.4);
+  // the cave
+  ice(15750, -0.2); trail(15650, [0.5, 0.3]); ice(16000, 0.4); rock(16250, -0.55); ice(16300, 0.1); pen(16380, 0.6); ice(16550, -0.4); ice(16660, 0.4); trail(16700, [0, -0.3]); rock(17020, 0.45, 1.1); ice(17100, -0.3); pins(17300, -0.05, 4);
+  rock(16950, -0.4); ice(17100, 0.4); trail(17150, [0.1, 0.4, 0.55]); ice(17350, -0.1); ice(17480, -0.55); rock(17750, 0.2, 1.1); trail(17700, [-0.5, -0.6]); ice(17950, 0.1); star(17900, 0.7);
+  // the falls
+  trail(19150, [0.3, 0.55], 170); rock(19550, -0.3, 1.2); trail(19600, [0.5, 0.1, -0.4], 180); rock(20100, 0.35, 1.2); trail(20180, [-0.6, -0.3], 170); rock(20480, -0.65); rock(20580, 0.6, 1.1); trail(20600, [0, 0], 170);
+  return it.sort((a, b) => a.x - b.x);
+};
+// a snowball that rolls across the river again and again: where it is at time T (null between two of them)
+const cuBall = (q, T) => { const c = 3.3, u = ((T + q.o) % c + c) % c, n = Math.floor((T + q.o) / c); if (u > 2.1 || (q.pop && Math.floor((q.pop + q.o) / c) === n)) return null; const m = cuMid(q.x), h = cuHalf(q.x) + 46; return { y: m - h + u / 2.1 * h * 2, u: u / 2.1 }; };
+const CU_JUMP = 20950, CU_LAND = 21850, CU_HOUSE = 22720;
 
-  // ---------- the world: stones, guards, snow (shared by the live game and the simulator) ----------
-  function cuMakeStone(x, y, owner) {
-    return { x, y, vx: 0, vy: 0, r: K.r, owner, moving: false, spin: 0, rot: Math.random() * 6, shot: false, swept: false, out: false,
-      leaving: 0, lx: 0, ly: 0, stopT: 0, pop: 0 };
-  }
-  const SNOW_C = 10;   // snow cell size (px)
-  function cuSnowAt(wd, x, y) {
-    const sn = wd.snow; if (!sn) return 0;
-    const cx = Math.floor((x - K.sheet.x0) / SNOW_C), cy = Math.floor((y - K.sheet.y0) / SNOW_C);
-    if (cx < 0 || cy < 0 || cx >= sn.w || cy >= sn.h) return 0;
-    return sn.a[cy * sn.w + cx];
-  }
-  function cuClearSnow(wd, x, y, rad, amt) {
-    const sn = wd.snow; if (!sn) return 0;
-    let got = 0;
-    const c0 = Math.floor((x - rad - K.sheet.x0) / SNOW_C), c1 = Math.floor((x + rad - K.sheet.x0) / SNOW_C);
-    const r0 = Math.floor((y - rad - K.sheet.y0) / SNOW_C), r1 = Math.floor((y + rad - K.sheet.y0) / SNOW_C);
-    for (let cy = Math.max(0, r0); cy <= Math.min(sn.h - 1, r1); cy++) for (let cx = Math.max(0, c0); cx <= Math.min(sn.w - 1, c1); cx++) {
-      const mx = K.sheet.x0 + (cx + 0.5) * SNOW_C, my = K.sheet.y0 + (cy + 0.5) * SNOW_C;
-      if (Math.hypot(mx - x, my - y) > rad + 4) continue;
-      const k = cy * sn.w + cx, a = sn.a[k];
-      if (a > 0) { sn.a[k] = Math.max(0, a - amt); got += a - sn.a[k]; }
-    }
-    return got;
-  }
-  function cuMakeSnow(rects) {
-    if (!rects || !rects.length) return null;
-    const w = Math.ceil((K.sheet.x1 - K.sheet.x0) / SNOW_C), h = Math.ceil((K.sheet.y1 - K.sheet.y0) / SNOW_C);
-    const a = new Float32Array(w * h);
-    for (const [x0, y0, x1, y1] of rects) for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) {
-      const mx = K.sheet.x0 + (cx + 0.5) * SNOW_C, my = K.sheet.y0 + (cy + 0.5) * SNOW_C;
-      // soft, blobby edges (fixed per cell, so every play looks the same)
-      const edge = Math.min(mx - x0, x1 - mx, my - y0, y1 - my) + ((hash(cx, cy) % 9) - 4);
-      if (edge > 0) a[cy * w + cx] = Math.max(a[cy * w + cx], edge > 8 ? 1 : 0.6);
-    }
-    return { w, h, a };
-  }
+MODES.curling = {
+  medals: { bronze: 'Reach the lake', goals: [{ key: 'peng', gold: 60, silver: 37, more: true, word: 'penguin' }] },
+  medalValues() { return { peng: G.mst.n }; },
+  stats() { const st = G.mst; return [{ label: 'Penguins home', value: String(st.n) }, { label: 'Strikes', value: String(st.strikes) }, { label: 'Stop', value: st.stop || '–' }, { label: 'Swept', values: st.h.map(h => Math.round(h.sw) + ' s') }]; },
+  setup(st) {
+    GAMES.hide(); Object.assign(st, { T: 0, t: 0, ph: 'push', part: -1, items: cuBuild(), n: 0, strikes: 0, set: {}, stop: '', trail: [], decal: [], fly: [], crack: -1, safe: 700, hold: 0, end: 0, party: 0, pushK: 0 });
+    st.s = { x: 520, y: cuMid(520), vx: 0, vy: 0, z: 0, vz: 0, rot: 0, wob: 0, gone: 0 }; st.h = [0, 1].map(id => ({ id, x: 440, y: st.s.y + (id ? 34 : -34), vx: 0, vy: 0, face: 1, sweep: 0, arm: 1, tired: 0, down: 0, z: 0, ph: 0, sw: 0, on: false, lean: 0 })); this.cam(st, Infinity);
+  },
+  bonkStone(st, lose, word, x, y) { const s = st.s; s.wob = 0.6; let n = Math.min(st.n, lose); for (let i = 0; i < n; i++) this.off(st); FX.hit(x, y - 10, { k: 0.9, col: '#ffffff' }); FX.word(word, x, y - 74, '#ffffff', 26); Sfx.play('cuHit'); fxShake(0.35); rumble(0, 0.3, 0.6, 180); rumble(1, 0.3, 0.6, 180); },
+  // a penguin is shaken off: it slides ahead on its belly and can be picked up again
+  off(st) { if (st.n <= 0) return; st.n--; const s = st.s; st.items.push({ k: 'pen', x: s.x, y: s.y, vx: 210 + Math.random() * 200, vy: (Math.random() - 0.5) * 240, slide: 1.1, cool: 0.8, col: (Math.random() * 6) | 0 }); },
+  aboard(st, x, y, col) { st.fly.push({ x, y, t: 0, i: st.n, col }); st.n++; st.run = st.T - (st.lastP || 0) < 1.6 ? (st.run || 0) + 1 : 0; st.lastP = st.T; Sfx.play('cuPeng', st.run); FX.word('+1', x, y - 34, '#ffe08a', 20); },
 
-  // One physics tick for every stone. wd = { stones, guards, snow, lucky }; events(type, a, b) reports what happened
-  // (live game: sounds, messages, stats; simulator: nothing). Stones flagged .swept this tick are being swept.
-  function cuPhysics(wd, dt, events) {
-    const ev = events || (() => {});
-    for (const s of wd.stones) {
-      if (s.out || !s.moving) continue;
-      const sp = Math.hypot(s.vx, s.vy);
-      if (sp < K.stopV) { s.vx = 0; s.vy = 0; s.moving = false; ev('stop', s); continue; }
-      const dx = s.vx / sp, dy = s.vy / sp;
-      let mu = s.swept ? (wd.lucky ? K.muLucky : K.muSweep) : K.mu;
-      if (!s.swept && wd.snow) mu += K.muSnow * cuSnowAt(wd, s.x, s.y);
-      const ns = Math.max(0, sp - mu * dt);
-      // the curl: sideways, stronger as the stone slows, much weaker while swept
-      const cf = clamp(1.6 - sp / 250, 0.4, 1.6) * (s.swept ? (wd.lucky ? K.curlLucky : K.curlSweep) : 1);
-      const lat = s.spin * K.curlK * cf * dt;
-      s.vx = dx * ns - dy * lat; s.vy = dy * ns + dx * lat;
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      s.rot += s.spin * dt * (0.6 + sp / 200);
-      // a swept stone leaves a clean track through the snow
-      if (s.swept && wd.snow) cuClearSnow(wd, s.x, s.y, s.r, 1);
-    }
-    // stone on stone (equal mass, a little bouncy)
-    const live = wd.stones.filter(s => !s.out && !s.leaving);
-    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-      const a = live[i], b = live[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), md = a.r + b.r;
-      if (d >= md || d < 0.001) continue;
-      const nx = dx / d, ny = dy / d, rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-      const push = (md - d) / 2;
-      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-      if (rel <= 0) continue;
-      const jn = rel * (1 + K.e) / 2;
-      a.vx -= jn * nx; a.vy -= jn * ny; b.vx += jn * nx; b.vy += jn * ny;
-      a.moving = b.moving = true; a.spin *= 0.3; b.spin = 0;
-      ev('hit', a, b, rel);
-    }
-    // stone on guard (snowmen and penguins stay put)
-    for (const g of wd.guards || []) for (const s of live) {
-      const dx = s.x - g.x, dy = s.y - g.y, d = Math.hypot(dx, dy), md = s.r + g.r;
-      if (d >= md || d < 0.001) continue;
-      const nx = dx / d, ny = dy / d, rel = s.vx * nx + s.vy * ny;
-      s.x = g.x + nx * md; s.y = g.y + ny * md;
-      if (rel < 0) { s.vx -= (1 + K.guardE) * rel * nx; s.vy -= (1 + K.guardE) * rel * ny; s.spin *= 0.3; ev('guard', s, g, -rel); }
-    }
-    // out of play: past the back line, or touching a side board
-    for (const s of live) {
-      if (s.x - s.r > K.back) { s.out = true; s.moving = false; ev('out', s, 'long'); }
-      else if (s.y - s.r < K.sheet.y0 || s.y + s.r > K.sheet.y1) { s.out = true; s.moving = false; ev('out', s, 'side'); }
-    }
-  }
-  // the stone's front (where a broom must be) and the spot beside it where an attached sweeper skates
-  function cuFront(s) {
-    const sp = Math.hypot(s.vx, s.vy) || 1, dx = s.vx / sp, dy = s.vy / sp;
-    return { dx, dy, bx: s.x + dx * (s.r + 13), by: s.y + dy * (s.r + 13) };
-  }
+  step(dt) {
+    const st = G.mst, s = st.s; st.T += dt; st.t += dt; const k = cuPart(s.x); if (k !== st.part) { st.part = k; const q = CU.parts[k]; if (q.title) HUD.chapter(q.title, q.sub); if (k >= 2) st.safe = CU.parts[k].x + 60; if (k === 4) { st.crack = s.x - 620; Sfx.play('cuCrack'); } if (k === 5) st.crack = -1; }
+    this[st.ph](st, dt); if (G.mode !== 'play') return;
+    for (const q of st.items) if (q.slide > 0) { q.slide -= dt; q.cool -= dt; q.x += q.vx * dt; q.y = clamp(q.y + q.vy * dt, cuMid(q.x) - cuHalf(q.x) + 20, cuMid(q.x) + cuHalf(q.x) - 20); q.vx *= Math.exp(-dt * 0.8); q.vy *= Math.exp(-dt * 2); } else if (q.cool > 0) q.cool -= dt;
+    const l = st.trail[st.trail.length - 1]; if (!s.gone && (!l || s.x - l[0] > 13)) { st.trail.push([s.x, s.y, s.z]); if (st.trail.length > 60) st.trail.shift(); } for (const f of st.fly) f.t += dt; st.fly = st.fly.filter(f => f.t < 0.5); for (const d of st.decal) d.t += dt; st.decal = st.decal.filter(d => d.t < 5); s.wob = Math.max(0, s.wob - dt);
+    st.h.forEach((h, i) => { const p = G.players[i]; p.pendingJump = p.pendingAct = false; p.vx = p.vy = 0; p.grounded = true; p.face = h.face; GAMES.at(i, h.x, h.y - h.z); }); this.cam(st, 4.5);
+  },
+  // both behind the stone, both holding: it only moves with four hands on it
+  push(st, dt) {
+    const s = st.s, on = st.h.map((h, i) => G.players[i].input.act || G.players[i].input.right); st.pushing = on; const both = on[0] && on[1]; st.pushK = approach(st.pushK, both ? 1 : 0, dt * (both ? 0.55 : 1.5)); s.vx = approach(s.vx, both ? 330 * st.pushK + 30 : 0, dt * (both ? 200 : 260)); s.x += s.vx * dt; s.y = cuMid(s.x); s.rot += s.vx * dt * 0.001;
+    st.h.forEach((h, i) => { h.x = s.x - 70; h.y = s.y + (i ? 30 : -30); h.vx = s.vx; h.ph += s.vx * dt * 0.04; h.push = on[i]; }); if (on[0] !== on[1] && st.T % 0.5 < dt) FX.word('Heave!', st.h[on[0] ? 0 : 1].x, s.y - 60, PCOL[on[0] ? 0 : 1], 18);
+    if (s.x > 1000) { st.ph = 'slide'; s.vx = 330; st.h.forEach((h, i) => { h.push = false; h.vx = 380; }); FX.word('Let go!', s.x, s.y - 90, '#ffe08a', 30); Sfx.play('whoosh'); FX.ring(s.x, s.y, 110, '#ffffff', 6, 0.4); }
+  },
 
-  /* The simulator (for the computer brain, bot tests and the aim guide): plays one throw from the hack to a stop on a
-     copy of the world. shot = { aim, spin, power }; sweep(stone, t) -> true to sweep this tick (default: never).
-     Returns { stone: the thrown stone's copy (x, y, out), stones: all copies, t }. */
-  function cuSimulate(st, shot, sweep, opts) {
-    const o = opts || {}, dt = o.dt || 1 / 120;
-    const wd = { stones: st.stones.filter(s => !s.out && !s.leaving).map(s => Object.assign({}, s)), guards: st.guards,
-      snow: st.snow ? { w: st.snow.w, h: st.snow.h, a: Float32Array.from(st.snow.a) } : null, lucky: !!st.lucky };
-    const s = cuMakeStone(K.relX, K.lineY, 'sim');
-    const v = cuSpeed(shot.power);
-    s.vx = Math.cos(shot.aim) * v; s.vy = Math.sin(shot.aim) * v; s.spin = shot.spin; s.moving = true; s.shot = true;
-    wd.stones.push(s);
-    let t = 0;
-    while (t < (o.maxT || K.slideMax) && wd.stones.some(x => x.moving && !x.out)) {
-      s.swept = !!(sweep && s.moving && !s.out && sweep(s, t, wd));
-      if (s.swept && wd.snow) { const f = cuFront(s); cuClearSnow(wd, f.bx, f.by, K.brushR, K.snowClear * dt); }
-      cuPhysics(wd, dt, null);
-      t += dt;
-    }
-    return { stone: s, stones: wd.stones, t };
-  }
-  // where this moving stone would stop if nobody swept from now on: a short simulation of it alone, with the guards
-  // and the snow (the gold X on a lucky end)
-  function cuCoastSim(st, s0) {
-    const dt = 1 / 60, s = Object.assign({}, s0, { swept: false });
-    const wd = { stones: [s], guards: st.guards, snow: st.snow ? { w: st.snow.w, h: st.snow.h, a: Float32Array.from(st.snow.a) } : null, lucky: !!st.lucky };
-    for (let t = 0; t < 10 && s.moving && !s.out; t += dt) cuPhysics(wd, dt, null);
-    return { x: s.x, y: s.y, out: s.out };
-  }
-  const cuSpeed = power => K.vMin + (K.vMax - K.vMin) * clamp(power, 0, 1);
-  // where a stone moving now would stop if nobody sweeps from here on (no curl, no collisions: a quick estimate)
-  function cuCoastX(s) { const sp = Math.hypot(s.vx, s.vy); return s.x + (s.vx / (sp || 1)) * sp * sp / (2 * K.mu); }
-
-  // ---------- setup per end ----------
-  function cuEnd(st, k, replay) {
-    const def = G.level.def;
-    st.k = k; st.def = def;
-    st.thrower = def.thrower; st.sweeper = 1 - def.thrower;
-    st.stones = (def.robots || []).map(([x, y]) => Object.assign(cuMakeStone(x, y, 'robot'), { face: 0 }));
-    st.lucky = !!replay || (st.fails[k] || 0) > 0;
-    // on a lucky replay a guard room moves guards aside (def.luckyGuards, and def.luckyGuards2 from the 2nd replay on:
-    // help that grows, announced on the cards)
-    const gl = cuGuardSet(def, st.lucky ? st.fails[k] || 1 : 0);
-    st.guards = gl.map(([x, y, kind]) => ({ x, y, kind, r: kind === 'snowman' ? 18 : 15, wob: 0, fade: 0 }));
-    st.snow = cuMakeSnow(def.snow);
-    st.snowTotal = st.snow ? st.snow.a.reduce((a, b) => a + b, 0) : 0;
-    st.thrown = 0; st.cur = null; st.robotsOut = 0; st.coast = null;
-    st.aim = 0; st.spin = 0; st.charging = false; st.chargeT = 0; st.power = 0;
-    st.phase = 'aim'; st.t = 0; st.aimT = 0; st.shortRow = 0; st.lastShot = null;
-    st.idle = [0, 0]; st.prevAct = [true, true]; st.prevLR = [true, true];
-    st.lunge = 0;
-    const sw = st.sw = { x: K.startSpot.x, y: K.startSpot.y, vx: 0, vy: 0, face: 1, fdx: 1, fdy: 0, att: null, side: 1, sweeping: false,
-      brush: false, brushT: 0, bx: 0, by: 0, glide: null, tapCD: 0, sweptShot: 0, lag: 0, needUp: false };
-    cuBrushPos(sw);
-    st.fx = []; st.msg = null;
-    cuPlacePlayers(st);
-    cuActLabels(st);
-  }
-  function cuGuardSet(def, fails) {
-    if (fails >= 2 && def.luckyGuards2) return def.luckyGuards2;
-    if (fails >= 1 && def.luckyGuards) return def.luckyGuards;
-    return def.guards || [];
-  }
-  // the gold help's words for a replay after this many failed tries (short: card line, long: the intro pill)
-  function cuHelpText(def, fails, long) {
-    if (fails >= 2 && def.luckyGuards2) return long ? 'Gold help: Lucky slick ice! The snowman and penguin scooted aside.' : 'Gold path, super sweeping, and the snowman scoots aside!';
-    if (def.luckyGuards) return long ? 'Gold help: Lucky slick ice! Follow the gold path. The penguin moved aside.' : 'Gold path, super sweeping, and the penguin waddles aside.';
-    return long ? 'Gold help: Lucky slick ice! Follow the gold path and the gold X.' : 'Gold path, super sweeping, and a gold X where it stops.';
-  }
-  function cuPlacePlayers(st) {
-    const th = G.players[st.thrower], sp = G.players[st.sweeper];
-    for (const p of G.players) { p.alive = true; p.respawnT = 0; p.vx = 0; p.vy = 0; p.stun = 0; p.pendingJump = false; }
-    // the thrower kneels at the hack, behind the stone
-    th.x = K.hackX - PW / 2 + st.lunge * 34; th.y = K.lineY + 10 - PH; th.face = 1;
-    sp.x = st.sw.x - PW / 2; sp.y = st.sw.y - PH; sp.face = st.sw.face;
-  }
-  function cuBrushPos(sw) {
-    if (sw.att) return;
-    sw.bx = sw.x + sw.fdx * 24; sw.by = sw.y - 4 + sw.fdy * 18;
-  }
-
-  // ---------- the touch buttons and the top-bar legend name each player's own action this end ----------
-  let cuLabelEls = null;
-  function cuActLabels(st) {
-    try {
-      if (!cuLabelEls || !cuLabelEls.every(o => document.contains(o.el))) cuLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-        const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-        const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-        return { el, id };
-      });
-      let changed = false;
-      for (const o of cuLabelEls) {
-        const want = o.id < 0 ? 'throw/sweep' : o.id === st.thrower ? 'throw' : 'sweep';
-        if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
+  slide(st, dt) {
+    const s = st.s, k = st.part, last = k === 7; let pull = 0, sweep = 0;
+    st.h.forEach((h, i) => {
+      this.skate(st, h, G.players[i], dt); if (!h.sweep) return; const dx = h.x + 26 - s.x, dy = h.y - s.y; if (dx > 10 && dx < 230 && Math.abs(dy) < 120) { sweep++; pull += clamp(dy / 44, -1, 1); }
+    }); st.sweep = sweep;
+    const base = last ? 0 : 112, drag = last ? 0.36 : 0.5; s.vx += ((base - s.vx) * drag + sweep * (last ? 80 : 58)) * dt; s.vy += pull * 330 * dt; s.vy *= Math.exp(-dt * 1.5); s.vy = clamp(s.vy, -210, 210); if (last && s.vx < 14) s.vx = Math.max(0, s.vx - 22 * dt);
+    s.x += s.vx * dt; s.y += s.vy * dt; s.rot += (s.vx * 0.0016 + s.vy * 0.004) * dt; if (sweep && st.T % 0.04 < dt) st.decal.push({ x: s.x, y: s.y, t: 0 });
+    // the snowy banks
+    const m = cuMid(s.x), hw = cuHalf(s.x) - 32; if (Math.abs(s.y - m) > hw) { const d = Math.sign(s.y - m); if (s.vy * d > 40) { s.wob = 0.3; FX.smoke(s.x, s.y + d * 26, 10, 'rgba(255,255,255,0.85)', 11); Sfx.play('cuHit', 0.5); s.vx *= 0.86; } s.y = m + d * hw; s.vy = -d * Math.max(50, Math.abs(s.vy) * 0.55); }
+    this.things(st, dt); this.chase(st, dt);
+    if (k === 6 && s.x > 18860) { st.ph = 'ride'; st.t = 0; HUD.say('Hold on! Lean up and down together', 2.4); Sfx.play('whoosh'); st.h.forEach(h => { h.sweep = 0; h.from = [h.x, h.y]; h.hop = 0; }); return; }
+    if (last) this.finish(st, dt);
+  },
+  skate(st, h, p, dt) {
+    const s = st.s, i = p.input; h.down = Math.max(0, h.down - dt); h.z = Math.max(0, h.z); if (h.on) { h.on -= dt; h.x = s.x; h.y = s.y + 1; h.z = 44 + Math.abs(Math.sin(h.on * 9)) * 10; h.vx = s.vx; if (h.on <= 0) { h.on = false; h.z = 0; h.x = s.x + 70; h.vx = s.vx + 170; h.vy = h.id ? 180 : -180; } return; }
+    const want = i.act && !h.down && h.tired <= 0; h.sweep = want ? 1 : 0; h.tired = Math.max(0, h.tired - dt); h.arm = clamp(h.arm + (want ? -dt / 3.6 : dt / 1.5), 0, 1); if (h.arm <= 0 && h.tired <= 0) { h.tired = 1.1; FX.word('Phew!', h.x, h.y - 54, '#ffffff', 18); } if (want) { h.sw += dt; h.ph += dt * 26; if (Math.random() < dt * 22) { FX.smoke(h.x + 30, h.y + 3, 1, 'rgba(235,248,255,0.75)', 6); if (st.T % 0.1 < dt) Sfx.play('cuSweep'); } }
+    const ax = h.down ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0), ay = h.down ? 0 : (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0), top = want ? 0.86 : 1; h.vx += (ax * 1150 * top - (h.vx - s.vx * 0.8 * (ax ? 0.6 : 1)) * 2.7) * dt; h.vy += (ay * 900 * top - h.vy * 3.6) * dt; h.x += h.vx * dt; h.y += h.vy * dt; if (ax || Math.abs(h.vx) > 90) h.face = want ? 1 : ax || 1; if (!want) h.ph += Math.hypot(h.vx, h.vy) * dt * 0.03;
+    const x0 = s.x - 300, x1 = s.x + 520; if (h.x < x0) { h.x = x0; h.vx = Math.max(h.vx, s.vx); } if (h.x > x1) { h.x = x1; h.vx = Math.min(h.vx, s.vx); } const m = cuMid(h.x), hw = cuHalf(h.x) - 12; if (Math.abs(h.y - m) > hw) { h.y = m + Math.sign(h.y - m) * hw; h.vy *= -0.3; }
+    // the stone catches somebody: up they go, a short ride on top. From behind, a shove helps it along
+    if (!s.gone && s.z < 4) { const dx = h.x - s.x, dy = (h.y - s.y) * CU.sq, d = Math.hypot(dx, dy); if (d < CU.R + 14) { if (dx > 16 && s.vx > h.vx + 26) { h.on = 0.8; h.sweep = 0; FX.word('Whoa!', h.x, h.y - 60, PCOL[h.id], 22); Sfx.play('cuPeng', 5); } else { const n = Math.max(1, d), push = CU.R + 14 - d; h.x += dx / n * push; h.y += dy / n * push / CU.sq; if (dx < 0 && ax > 0) { s.vx += 130 * dt; h.push = true; } } } else h.push = false; }
+  },
+  things(st, dt) {
+    const s = st.s, near = (q, r) => cuDist(s.x, s.y, q.x, q.y) < r;
+    for (let n = 0; n < st.items.length; n++) {
+      const q = st.items[n]; if (q.dead || q.x < s.x - 700) continue; if (q.x > s.x + 900 && !q.slide) continue;
+      if (q.k === 'pen') { if (!(q.cool > 0) && near(q, CU.R + 36)) { q.dead = true; this.aboard(st, q.x, q.y, q.col); } }
+      else if (q.k === 'pin') { if (near(q, CU.R + 16)) this.pin(st, q, s.vx, s.vy); }
+      else if (q.k === 'rock') { if (near(q, CU.R + q.r * 0.8) && !(q.cd > st.T)) { q.cd = st.T + 0.7; const d = s.y < q.y ? -1 : 1; s.vx *= 0.45; s.vy = d * 230; s.y += d * 6; this.bonkStone(st, 2, 'Bonk!', q.x, q.y); } }
+      else if (q.k === 'hole') { if (cuDist(s.x, s.y, q.x, q.y) < q.r * 0.92 && !s.gone) { this.sink(st, q.x, q.y); return; } }
+      else if (q.k === 'bot') this.robot(st, q, dt);
+      else if (q.k === 'ice') { if (q.t < 0 && q.x - s.x < 430) q.t = 0; if (q.t >= 0 && q.t < 9) { const was = q.t; q.t += dt; if (was < 1.25 && q.t >= 1.25) { Sfx.play('cuIce'); FX.shards(q.x, q.y - 8, 16, ['#dff6ff', '#8fd8ff', '#ffffff'], 300); FX.ring(q.x, q.y, 80, '#dff6ff', 5, 0.35); if (near(q, CU.R + 30)) { s.vx *= 0.6; this.bonkStone(st, 2, 'Crash!', q.x, q.y); } for (const h of st.h) if (!h.on && cuDist(h.x, h.y, q.x, q.y) < 46) this.floor(st, h); } } }
+      else if (q.k === 'ball') { const b = cuBall(q, st.T); if (!b) { q.cd = 0; continue; } if (!(q.cd > 0) && cuDist(s.x, s.y, q.x, b.y) < CU.R + 30) { q.cd = 1; s.vy = 200; s.vx *= 0.7; this.bonkStone(st, 2, 'Whump!', q.x, b.y); FX.smoke(q.x, b.y - 10, 22, 'rgba(255,255,255,0.95)', 15); q.pop = st.T; } for (const h of st.h) if (!h.on && !h.down && !(q.cd > 0) && cuDist(h.x, h.y, q.x, b.y) < 40) { this.floor(st, h); h.vy = 190; } }
+      else if (q.k === 'star') { for (const h of st.h) if (!q.dead && cuDist(h.x, h.y, q.x, q.y) < 40) { q.dead = true; h.arm = 1; h.tired = 0; FX.glint(q.x, q.y - 16); FX.word('Fresh arms!', q.x, q.y - 40, PCOL[h.id], 20); Sfx.play('coin'); } }
+      else if (q.k === 'snow') {
+        for (const c of q.c) if (c.k) { for (const h of st.h) if (h.sweep && cuDist(h.x + 32, h.y, c.x, c.y) < 56) { c.k = 0; FX.smoke(c.x, c.y - 6, 3, 'rgba(255,255,255,0.9)', 9); } if (c.k && cuDist(s.x + 20, s.y, c.x, c.y) < CU.R) { c.k = 0; s.vx *= 0.93; FX.smoke(c.x, c.y - 8, 2, 'rgba(255,255,255,0.9)', 11); if (st.T % 0.1 < dt) Sfx.play('cuSweep'); } }
       }
-      if (changed && typeof fitActLabels === 'function') fitActLabels();
-    } catch (e) { /* labels stay as the framework set them */ }
-  }
+      for (const h of st.h) if (!h.on && !h.down) { if ((q.k === 'rock' || (q.k === 'pin' && !q.dead)) && cuDist(h.x, h.y, q.x, q.y) < (q.r || 16) + 10) { const a = Math.atan2(h.y - q.y, h.x - q.x); if (q.k === 'pin' && Math.hypot(h.vx - 0, h.vy) > 230) this.pin(st, q, h.vx, h.vy); else { h.vx = Math.cos(a) * 190; h.vy = Math.sin(a) * 160; } } else if (q.k === 'hole' && cuDist(h.x, h.y, q.x, q.y) < q.r * 0.8) { FX.splash(h.x, h.y, 2, '#c9f2ff'); FX.word('Brrr!', h.x, h.y - 50, '#bfeaff', 24); Sfx.play('splash'); h.x = q.x + q.r + 40; h.vx = s.vx + 100; h.down = 0.7; } }
+    }
+    if (st.items.length > 260) st.items = st.items.filter(q => !q.dead && q.x > s.x - 900);
+  },
+  pin(st, q, vx, vy) {
+    q.dead = true; const a = st.set[q.set] = (st.set[q.set] || 0) + 1; FX.shards(q.x, q.y - 18, 12, ['#ffffff', '#dfeaff', '#ff8a3a'], 280); FX.smoke(q.x, q.y - 14, 6, 'rgba(255,255,255,0.95)', 12); Sfx.play('cuPin'); st.fly.push({ hat: q.hat, x: q.x, y: q.y - 34, t: 0, vx: vx * 0.7, vy: vy }); st.items.push({ k: 'pen', x: q.x, y: q.y, vx: Math.max(60, vx * 0.75), vy: vy * 0.5 + (Math.random() - 0.5) * 160, slide: 0.5, cool: 0.18, col: q.hat });
+    if (a === q.n) { st.strikes++; FX.word('STRIKE!', q.x, q.y - 90, '#ffe08a', 40); FX.ring(q.x, q.y, 170, '#ffe9a8', 9, 0.5); Sfx.play('cuStrike'); Lumen.flash('#ffe9a8', 0.2); Cam.punch(0.05); st.party = 1; for (let i = 0; i < 24; i++) confetti(q.x, q.y - 40); }
+  },
+  floor(st, h) { h.down = 0.8; h.sweep = 0; h.vx *= 0.4; FX.word('Ouch!', h.x, h.y - 50, '#fff', 20); FX.hit(h.x, h.y - 12, { k: 0.6, col: PCOL[h.id] }); Sfx.play('cuHit', 0.6); rumble(h.id, 0.4, 0.6, 180); },
+  robot(st, q, dt) {
+    const s = st.s; q.dz = Math.max(0, q.dz - dt); q.hit = Math.max(0, (q.hit || 0) - dt); if (q.x - s.x > 560 || q.x < s.x - 200) return; if (!q.up) { q.up = true; Sfx.play('cuRobot'); }
+    if (!q.dz) { const ty = s.y + s.vy * 0.3, ax = s.x + 150 - q.x; q.vx += (s.vx * 0.55 + clamp(ax, -120, 60) - q.vx) * 1.6 * dt; q.vy += (clamp((ty - q.y) * 2.4, -120, 120) - q.vy) * 3 * dt; } else { q.vx *= Math.exp(-dt * 1.2); q.vy *= Math.exp(-dt * 1.2); }
+    q.x += q.vx * dt; q.y += q.vy * dt; const m = cuMid(q.x), hw = cuHalf(q.x) - 22; if (Math.abs(q.y - m) > hw) { const d = Math.sign(q.y - m); q.y = m + d * hw; if (q.dz > 0 && Math.abs(q.vy) > 90) { q.dead = true; FX.boom(q.x, q.y - 12, 0.5); FX.shards(q.x, q.y - 14, 14, ['#c8d0e4', '#e2574c', '#ffd447'], 300); FX.word('Scrap!', q.x, q.y - 50, '#ffe08a', 24); Sfx.play('cuStrike'); st.items.push({ k: 'pen', x: q.x, y: q.y, vx: 120, vy: -d * 100, slide: 0.6, cool: 0.2, col: 3 }); return; } q.vy *= -0.5; }
+    if (!q.hit && cuDist(s.x, s.y, q.x, q.y) < CU.R + 27) { q.hit = 0.6; const d = s.y < q.y ? -1 : 1; if (s.vx > 235 || q.dz > 0) { q.dz = 1.6; q.vx = s.vx * 1.15; q.vy = -d * 250; s.vx *= 0.92; FX.hit(q.x, q.y - 12, { k: 0.8, col: '#ffd76a' }); FX.word('Clonk!', q.x, q.y - 54, '#ffe08a', 24); Sfx.play('cuPin'); } else { s.vx *= 0.62; s.vy = d * 170; q.vx = 170; q.vy = -d * 60; this.bonkStone(st, 1, 'Grr!', q.x, q.y); Sfx.play('cuRobot'); } }
+    for (const h of st.h) if (!h.on && !h.down && !q.hit && cuDist(h.x, h.y, q.x, q.y) < 44) { q.hit = 0.5; q.dz = 1.8; const a = Math.atan2((q.y - h.y) * 1.2, q.x - h.x), v = Math.max(250, Math.hypot(h.vx, h.vy)); q.vx = Math.cos(a) * v * 0.8 + s.vx * 0.4; q.vy = Math.sin(a) * v * 1.1; h.vx -= Math.cos(a) * 130; h.vy -= Math.sin(a) * 110; FX.hit(q.x, q.y - 12, { k: 0.6, col: PCOL[h.id] }); FX.word('Shove!', q.x, q.y - 50, PCOL[h.id], 20); Sfx.play('cuHit', 0.7); rumble(h.id, 0.3, 0.4, 120); }
+  },
+  sink(st, x, y) { const s = st.s; s.gone = 1.25; s.gx = x; s.gy = y; s.vx = s.vy = 0; FX.splash(x, y, 5, '#c9f2ff'); FX.ring(x, y, 130, '#c9f2ff', 7, 0.5); FX.word('SPLOOSH!', x, y - 70, '#ffffff', 36); Sfx.play('cuSplash'); fxShake(0.6); let n = Math.min(3, st.n); for (let i = 0; i < n; i++) this.off(st); st.ph = 'under'; },
+  // an orca heaves it out again, a little further on
+  under(st, dt) { const s = st.s; s.gone -= dt; st.h.forEach((h, i) => this.skate(st, h, G.players[i], dt)); if (s.gone <= 0) { s.gone = 0; let X = s.gx + 130; for (const q of st.items) if (q.k === 'hole' && Math.abs(q.x - X) < q.r + 60) X = Math.max(X, q.x + q.r + 60); s.x = X; s.y = cuMid(X); s.vx = 210; s.vy = 0; s.z = 1; s.vz = 260; st.ph = 'slide'; FX.splash(s.gx, s.gy, 4, '#c9f2ff'); Sfx.play('cuSplash'); st.crack = st.crack > 0 ? X - 640 : -1; for (const h of st.h) if (h.x < X - 200) h.x = X - 120; } },
+  chase(st, dt) {
+    const s = st.s; if (s.z > 0 || s.vz) { s.vz -= 900 * dt; s.z = Math.max(0, s.z + s.vz * dt); if (s.z <= 0) { s.vz = 0; s.wob = 0.4; FX.smoke(s.x, s.y + 10, 12, 'rgba(255,255,255,0.9)', 12); Sfx.play('cuHit', 0.8); fxShake(0.2); } }
+    if (st.crack < 0) return; const gap = s.x - st.crack; st.crack += clamp(gap * 0.5, 150, 262) * dt; if (st.T % 0.22 < dt) { Sfx.play('cuCrack'); FX.shards(st.crack, cuMid(st.crack) + (Math.random() - 0.5) * 180, 5, ['#eaf8ff', '#a8dcff'], 220); fxShake(0.08); }
+    for (const h of st.h) if (h.x < st.crack + 6 && !h.on) { h.x = st.crack + 14; h.vx = 420; if (!h.down) { FX.splash(h.x, h.y, 1, '#c9f2ff'); h.z = 0; } } if (gap < 20) { this.sink(st, s.x, s.y); }
+  },
 
-  // ---------- messages ----------
-  function cuMsg(st, text, col, life) { st.msg = { text, col: col || C.paper, t: life || 1.8, max: life || 1.8 }; }
-  function cuFx(st, x, y, text, col, size) { st.fx.push({ x, y, text, col: col || C.paper, size: size || 22, t: 1.3 }); }
-
-  // ---------- the live tick ----------
-  function cuStep(st, dt) {
-    st.t += dt;
-    for (const f of st.fx) { f.t -= dt; f.y -= 22 * dt; }
-    st.fx = st.fx.filter(f => f.t > 0);
-    if (st.msg) { st.msg.t -= dt; if (st.msg.t <= 0) st.msg = null; }
-    st.cheer = Math.max(0, (st.cheer || 0) - dt);
-    for (const g of st.guards) {
-      g.wob = Math.max(0, g.wob - dt);
-      // a guard turns see-through while a stone (or the aim guide) is behind it, so the open way looks open
-      const tall = g.kind === 'snowman' ? 62 : 44;
-      const behind = p => Math.abs(p[0] - g.x) < 24 && p[1] < g.y - 4 && p[1] > g.y - tall;
-      const hid = st.stones.some(s => !s.out && behind([s.x, s.y])) || (st.phase === 'aim' && st.guide && st.guide.pts.some(behind));
-      g.fade = clamp(g.fade + (hid ? dt : -dt) * 5, 0, 1);
-    }
-    for (const s of st.stones) s.pop = Math.max(0, s.pop - dt);
-    st.lunge = st.phase === 'slide' ? Math.max(0, 1 - Math.abs(st.t - 0.18) / 0.5) : Math.max(0, st.lunge - dt * 2);
-    const locked = G.introT > K.introLock;
-    const ins = G.players.map(cuInput);
-    // idle time counts only while the aim phase waits on the thrower (not during the slide or the cards)
-    const waiting = st.phase === 'aim' && G.introT <= 0 && !st.sw.glide;
-    for (const k of [0, 1]) {
-      const a = ins[k], any = a.up || a.down || a.left || a.right || a.act;
-      st.idle[k] = any || !waiting ? 0 : st.idle[k] + dt;
-    }
-    cuSweeper(st, ins[st.sweeper], dt, locked);
-    if (st.phase === 'aim') cuThrower(st, ins[st.thrower], dt, locked);
-    else st.prevAct[st.thrower] = ins[st.thrower].act;
-    if (st.phase === 'slide') {
-      // the robots that were bumped out of the house roll off the sheet by themselves (grumbling)
-      for (const s of st.stones) if (s.leaving) {
-        s.leaving += dt; s.x += s.lx * dt; s.y += s.ly * dt;
-        if (s.leaving > 1.4) { s.out = true; s.leaving = 0; }
-      }
-      cuPhysics(st, dt, (type, a, b, v) => cuEvent(st, type, a, b, v));
-      if (st.lucky && st.cur && st.cur.moving && !st.cur.out) {
-        st.coastT -= dt;
-        if (st.coastT <= 0) { st.coastT = 0.1; st.coast = cuCoastSim(st, st.cur); }
-      } else st.coast = null;
-      for (const s of st.stones) if (s.owner === 'robot' && !s.out && !s.moving && !s.leaving && !inHouse(s) && s.wasIn) cuRobotLeave(st, s);
-      const busy = st.stones.some(s => !s.out && (s.moving || s.leaving));
-      if (!busy || st.t > K.slideMax) {
-        for (const s of st.stones) { s.moving = false; s.vx = s.vy = 0; if (s.leaving) { s.out = true; s.leaving = 0; } }
-        cuShotDone(st);
-      }
-    } else if (st.phase === 'settle') {
-      if (st.t >= K.settleT) cuNextStone(st);
-    } else if (st.phase === 'tally') {
-      if (st.t >= K.tallyT) {
-        if (st.k < (G.level.def.roomCount || 1) - 1) nextRoom();
-        else { G.level.goal = { x: K.button.x, y: K.button.y - 40 }; levelClear(); }
-      }
-    } else if (st.phase === 'fail') {
-      if (st.t >= K.failT) {
-        cuEnd(st, st.k, true);
-        G.introT = 3.4;   // the end's card again, with the gold help on it
-        Sfx.play('curlingLucky');
-      }
-    }
-    cuPlacePlayers(st);
-  }
-
-  function cuThrower(st, a, dt, locked) {
-    const id = st.thrower, fresh = a.act && !st.prevAct[id];
-    st.prevAct[id] = a.act;
-    if (locked) { st.prevLR[id] = a.left || a.right; return; }
-    st.aimT += dt;
-    if (a.up) st.aim = Math.max(-K.aimMax, st.aim - K.aimRate * dt);
-    if (a.down) st.aim = Math.min(K.aimMax, st.aim + K.aimRate * dt);
-    const lr = a.left || a.right;
-    if (lr && !st.prevLR[id]) {
-      const was = st.spin;
-      st.spin = clamp(st.spin + (a.left ? -1 : 1), -1, 1);
-      if (st.spin !== was) Sfx.play('curlingClick', id);
-    }
-    st.prevLR[id] = lr;
-    if (!st.charging && fresh) { st.charging = true; st.chargeT = 0; Sfx.play('curlingCharge', id); }
-    if (st.charging) {
-      st.chargeT += dt;
-      const ph = (st.chargeT / K.meterT) % 2;
-      st.power = ph < 1 ? ph : 2 - ph;
-      if (!a.act) {
-        st.charging = false;
-        if (st.chargeT < K.minHold) { cuFx(st, K.relX + 40, K.lineY - 60, 'Hold to charge!', C.paper, 18); return; }
-        // too gentle to ever reach the house: the stone stays at the hack
-        if (st.power < K.minPower) { cuFx(st, K.relX + 60, K.lineY - 60, 'Too gentle! Hold longer', C.paper, 18); Sfx.play('curlingClick', id); st.power = 0; return; }
-        cuThrow(st);
-      }
-    }
-  }
-  function cuThrow(st) {
-    const s = cuMakeStone(K.relX, K.lineY, st.thrower), v = cuSpeed(st.power);
-    s.vx = Math.cos(st.aim) * v; s.vy = Math.sin(st.aim) * v; s.spin = st.spin; s.moving = true; s.shot = true;
-    st.stones.push(s); st.cur = s; st.thrown++;
-    st.phase = 'slide'; st.t = 0; st.sw.sweptShot = 0; st.sw.lag = 0; st.shotHits = 0; st.shotGuard = null; st.coast = null; st.coastT = 0;
-    st.stats.throws[st.thrower]++;
-    for (const r of st.stones) if (r.owner === 'robot') r.wasIn = inHouse(r);
-    Sfx.play('curlingThrow', st.thrower); rumble(st.thrower, 0.1, 0.3, 90);
-  }
-
-  function cuSweeper(st, a, dt, locked) {
-    const sw = st.sw, id = st.sweeper, p = G.players[id];
-    sw.tapCD = Math.max(0, sw.tapCD - dt);
-    if (sw.glide) {
-      // between stones the sweeper whooshes back to the start spot
-      const g = sw.glide; g.t += dt;
-      const f = clamp(g.t / K.glideT, 0, 1), e = f * f * (3 - 2 * f);
-      sw.x = g.x0 + (K.startSpot.x - g.x0) * e; sw.y = g.y0 + (K.startSpot.y - g.y0) * e;
-      sw.vx = sw.vy = 0; sw.face = K.startSpot.x < g.x0 ? -1 : 1; sw.fdx = 1; sw.fdy = 0;
-      if (f >= 1) { sw.glide = null; sw.face = 1; }
-      sw.att = null; sw.sweeping = false; sw.brush = false; cuBrushPos(sw);
-      return;
-    }
-    const act = a.act && !locked && st.phase !== 'tally' && st.phase !== 'fail';
-    if (!a.act) sw.needUp = false;
-    // which moving stone the broom can grab (the nearest moving stone whose side spot is close)
-    const magR = st.lucky ? K.magnetLucky : K.magnetR;
-    if (!act && sw.att) {
-      // letting go: the sweeper glides off to the side of the stone's path, so a release never bumps it
-      const s = sw.att;
-      if (s.moving && !s.out) { const f = cuFront(s); sw.vx = s.vx * 0.8 - f.dy * 70 * sw.side; sw.vy = s.vy * 0.8 + f.dx * 70 * sw.side; sw.tapCD = Math.max(sw.tapCD, 0.8); }
-      sw.att = null;
-    }
-    if (act && !sw.needUp && st.phase === 'slide' && !(sw.att && sw.att.moving && !sw.att.out)) {
-      sw.att = null; let best = magR;
-      for (const s of st.stones) {
-        if (!s.moving || s.out || s.leaving) continue;
-        const f = cuFront(s);
-        const side = ((sw.x - s.x) * -f.dy + (sw.y - s.y) * f.dx) >= 0 ? 1 : -1;
-        const ax = s.x + f.dx * 20 - f.dy * 26 * side, ay = s.y + f.dy * 20 + f.dx * 26 * side;
-        const d = Math.hypot(ax - sw.x, ay - sw.y);
-        if (d < best) { best = d; sw.att = s; sw.side = side; }
-      }
-      if (sw.att) Sfx.play('curlingGrab', id);
-    }
-    for (const s of st.stones) s.swept = false;
-    sw.sweeping = false;
-    if (sw.att && (!sw.att.moving || sw.att.out)) sw.att = null;
-    if (sw.att) {
-      // keeping up takes skating: hold a direction along the stone's way (→ on a straight shot), or fall behind
-      const jx = (a.right ? 1 : 0) - (a.left ? 1 : 0), jy = (a.down ? 1 : 0) - (a.up ? 1 : 0), jn = Math.hypot(jx, jy);
-      const f0 = cuFront(sw.att);
-      if (jn > 0 && (jx * f0.dx + jy * f0.dy) / jn > 0.2) sw.lag = 0; else sw.lag += dt;
-      if (sw.lag > K.lagT) {
-        const s = sw.att;
-        sw.vx = s.vx * 0.5 - f0.dy * 60 * sw.side; sw.vy = s.vy * 0.5 + f0.dx * 60 * sw.side; sw.tapCD = Math.max(sw.tapCD, 0.8);
-        sw.att = null; sw.lag = 0; sw.needUp = true;   // grabbing again takes a fresh press
-        cuFx(st, sw.x, sw.y - 50, cuCpu(id) ? 'Whoops!' : 'Keep skating!', PCOL[id], 16);
-      }
-    }
-    if (sw.att) {
-      // sweeping: skate along beside the stone with the broom just in front of it
-      const s = sw.att, f = cuFront(s);
-      // keep the stone side the sweeper is on, unless it would push them into the boards
-      let side = sw.side;
-      const sy = s.y + f.dx * 26 * side;
-      if (sy > K.sheet.y1 - 8 || sy < K.sheet.y0 + 20) side = -side;
-      sw.side = side;
-      const ax = s.x + f.dx * 20 - f.dy * 26 * side, ay = s.y + f.dy * 20 + f.dx * 26 * side;
-      const k = 1 - Math.exp(-K.attachK * dt);
-      sw.x += (ax - sw.x) * k + s.vx * dt; sw.y += (ay - sw.y) * k + s.vy * dt;
-      sw.vx = s.vx; sw.vy = s.vy; sw.face = s.vx >= 0 ? 1 : -1; sw.fdx = f.dx; sw.fdy = f.dy;
-      sw.bx = f.bx; sw.by = f.by;
-      if (Math.hypot(ax - sw.x, ay - sw.y) < 34) {
-        s.swept = true; sw.sweeping = true; sw.sweptShot += dt;
-        st.stats.sweepT[id] += dt;
-        if (st.snow) cuClearSnow(st, f.bx, f.by, K.brushR, K.snowClear * dt);
-      }
+  // down the frozen falls: both on top, both lean
+  ride(st, dt) {
+    const s = st.s; let lean = 0; st.h.forEach((h, i) => { const q = G.players[i].input; h.hop = Math.min(1, (h.hop || 0) + dt * 2.6); h.want = (q.down ? 1 : 0) - (q.up || q.jump ? 1 : 0); h.lean += (h.want - h.lean) * Math.min(1, dt * 9); lean += h.lean; h.sweep = 0; h.arm = 1; const px = s.x + (i ? 20 : -20), py = s.y; if (h.hop < 1) { h.x = h.from[0] + s.vx * 0 + (px - h.from[0]) * h.hop; h.y = h.from[1] + (py - h.from[1]) * h.hop; h.z = 48 * h.hop + Math.sin(h.hop * 3.14) * 60; } else { h.x = px; h.y = py; h.z = 48 + s.z; } h.on = false; });
+    if (!s.air) {
+      s.vx = Math.min(560, s.vx + 190 * dt); s.vy += lean * 470 * dt; s.vy *= Math.exp(-dt * 1.7); const m = cuMid(s.x), hw = cuHalf(s.x) - 30; if (Math.abs(s.y - m) > hw) { const d = Math.sign(s.y - m); s.y = m + d * hw; if (s.vy * d > 60) { FX.smoke(s.x, s.y + d * 20, 14, 'rgba(255,255,255,0.9)', 13); Sfx.play('cuHit', 0.5); fxShake(0.2); s.wob = 0.3; } s.vy *= -0.55; } if (Math.random() < dt * 40) FX.smoke(s.x - 40, s.y + 8, 1, 'rgba(240,250,255,0.8)', 10); this.things(st, dt);
+      if (s.x > CU_JUMP) { s.air = true; s.t0 = st.T; s.y0 = s.y; s.x0 = s.x; Sfx.play('whoosh'); FX.word('WHEEEE!', s.x, s.y - 130, '#ffe08a', 44); Cam.punch(0.06); st.party = 1; if (!G.manual) G.slow = 0.62; }
     } else {
-      // skating: slippery and a bit floaty
-      let ix = (a.right ? 1 : 0) - (a.left ? 1 : 0), iy = (a.down ? 1 : 0) - (a.up ? 1 : 0);
-      if (locked || st.phase === 'tally' || st.phase === 'fail') { ix = 0; iy = 0; }
-      const n = Math.hypot(ix, iy);
-      if (n > 0) {
-        ix /= n; iy /= n;
-        sw.vx += ix * K.skateAcc * dt; sw.vy += iy * K.skateAcc * dt;
-        // turning bites a little, so steering feels possible on ice
-        const sp = Math.hypot(sw.vx, sw.vy);
-        if (sp > 1) { const along = sw.vx * ix + sw.vy * iy; sw.vx += (ix * along - sw.vx) * 2.2 * dt; sw.vy += (iy * along - sw.vy) * 2.2 * dt; }
-        sw.fdx = ix; sw.fdy = iy; if (ix) sw.face = ix > 0 ? 1 : -1;
-      } else { const d = Math.exp(-K.drag * dt); sw.vx *= d; sw.vy *= d; }
-      const mx = act ? K.sweepMax : K.skateMax, sp = Math.hypot(sw.vx, sw.vy);
-      if (sp > mx) { sw.vx *= mx / sp; sw.vy *= mx / sp; }
-      sw.x += sw.vx * dt; sw.y += sw.vy * dt;
-      cuBrushPos(sw);
-      // brushing the ice anywhere clears snow (sweep a path before the throw)
-      if (act && st.snow) {
-        const got = cuClearSnow(st, sw.bx, sw.by, K.brushR, K.snowClear * dt);
-        if (got > 0 && Math.random() < 0.5) puff(sw.bx, sw.by, 1, '#ffffff');
-      }
-      // a moving stone the sweeper skates over gets a gentle nudge (never a hurt)
-      for (const s of st.stones) {
-        if (!s.moving || s.out || s.leaving || sw.tapCD > 0) continue;
-        if (Math.hypot(s.x - sw.x, s.y - sw.y) < s.r + 5) {
-          s.vx *= 0.9; s.vy = s.vy * 0.9 + (sw.y < s.y ? 18 : -18); sw.tapCD = K.tapCD;
-          st.stats.taps++; cuFx(st, s.x, s.y - 30, 'Oops, tapped it!', C.paper, 16); Sfx.play('curlingTap', id);
-        }
-      }
+      s.vx = 500; const u = (s.x - s.x0) / (CU_LAND - s.x0); s.z = Math.max(0, 4 * 330 * u * (1 - u)); s.y += (cuMid(CU_LAND) - s.y) * Math.min(1, dt * 1.4); s.rot += dt * 2.2; if (u > 0.6) G.slow = 1; if (st.T % 0.05 < dt) FX.sparks(s.x - 40, s.y - s.z, 2, ['#8fffd8', '#ffd76a', '#ff9ae0'][(Math.random() * 3) | 0], 3.14, 0.6, 200);
+      if (u >= 1) { G.slow = 1; s.air = false; s.z = 0; s.vx = 200; s.vy = 0; st.ph = 'slide'; st.part = 7; const q = CU.parts[7]; HUD.chapter(q.title, q.sub); FX.boom(s.x, s.y, 0.4); FX.smoke(s.x, s.y, 26, 'rgba(255,255,255,0.95)', 18); fxShake(0.8); Sfx.play('cuHit', 1.3); s.wob = 0.8; st.h.forEach((h, i) => { h.z = 0; h.hop = 0; h.x = s.x + 60; h.y = s.y + (i ? 60 : -60); h.vx = 420; h.vy = i ? 140 : -140; }); return; }
     }
-    sw.brush = act; if (act) sw.brushT += dt;
-    // the boards
-    const bx0 = K.sheet.x0 + 12, bx1 = K.sheet.x1 - 12, by0 = K.sheet.y0 + 16, by1 = K.sheet.y1 - 6;
-    if (sw.x < bx0) { sw.x = bx0; sw.vx = Math.abs(sw.vx) * 0.4; }
-    if (sw.x > bx1) { sw.x = bx1; sw.vx = -Math.abs(sw.vx) * 0.4; }
-    if (sw.y < by0) { sw.y = by0; sw.vy = Math.abs(sw.vy) * 0.4; }
-    if (sw.y > by1) { sw.y = by1; sw.vy = -Math.abs(sw.vy) * 0.4; }
-    // the hack is the thrower's spot
-    // (pushed out of its nearest side: coming in from above or below used to snap the sweeper up to 84 px to the right)
-    if (sw.x < 120 && Math.abs(sw.y - K.lineY) < 30) {
-      const ox = 120 - sw.x, oy = 30 - Math.abs(sw.y - K.lineY), up = sw.y < K.lineY;
-      if (oy < ox) { sw.y = K.lineY + (up ? -30 : 30); sw.vy = (up ? -1 : 1) * Math.abs(sw.vy) * 0.4; }
-      else { sw.x = 120; sw.vx = Math.abs(sw.vx) * 0.4; }
-    }
-    if (sw.sweeping && Math.random() < 0.35) puff(sw.bx, sw.by, 1, 'rgba(255,255,255,0.9)');
-    if (sw.brush && Math.floor(sw.brushT / 0.16) !== Math.floor((sw.brushT - dt) / 0.16)) Sfx.play('curlingSweep', id);
-    p.face = sw.face;
-  }
+    s.x += s.vx * dt; if (!s.air) s.y += s.vy * dt;
+  },
+  // the last draw: let it stop in the rings
+  finish(st, dt) {
+    const s = st.s; if (st.end) return; if (s.x > CU_HOUSE + 330) s.vx *= Math.exp(-dt * 3); if (s.vx > 5) return; s.vx = s.vy = 0; const d = cuDist(s.x, s.y, CU_HOUSE, CU.Y), r = d < 34 ? 0 : d < 92 ? 1 : d < 160 ? 2 : d < 232 ? 3 : 4, w = ['ON THE BUTTON!', 'In the red!', 'In the white!', 'In the blue!', 'Just outside!'][r], b = [8, 5, 3, 2, 0][r]; st.stop = ['On the button', 'Red ring', 'White ring', 'Blue ring', 'Outside'][r]; st.end = 0.001; st.ph = 'party'; st.t = 0; FX.word(w, s.x, s.y - 120, '#ffe08a', 44); Sfx.play('cuStrike'); if (r < 4) { Lumen.flash('#ffe9a8', 0.3); FX.ring(s.x, s.y, 220, '#ffe9a8', 10, 0.6); } for (let i = 0; i < b; i++) { const a = i * 0.785 + 0.4; st.items.push({ k: 'pen', x: s.x + Math.cos(a) * 230, y: s.y + Math.sin(a) * 104, vx: -Math.cos(a) * 260, vy: -Math.sin(a) * 150, slide: 1.4, cool: 0.45 + i * 0.1, col: i % 6 }); }
+  },
+  party(st, dt) { const s = st.s; this.things(st, dt); st.end += dt; st.party = 1; st.h.forEach((h, i) => { h.sweep = 0; h.x += (s.x + (i ? 110 : -110) - h.x) * Math.min(1, dt * 3); h.y += (s.y + 26 - h.y) * Math.min(1, dt * 3); h.vx = h.vy = 0; h.face = i ? -1 : 1; h.ph += dt * 6; }); if (st.end % 0.25 < dt) confetti(s.x - 200 + Math.random() * 400, s.y - 240); if (st.end > 3.6) levelClear(); },
 
-  function cuEvent(st, type, a, b, v) {
-    if (type === 'hit') {
-      st.shotHits++;
-      Sfx.play('curlingClack'); G.shake = Math.min(0.15, 0.02 + v / 3000);
-      burst((a.x + b.x) / 2, (a.y + b.y) / 2, '#ffffff', 6);
-      for (const s of [a, b]) if (s.owner === 'robot') { s.face = 1.2; Sfx.play('curlingRobot'); }
-    } else if (type === 'guard') {
-      b.wob = 0.6; Sfx.play('curlingPoof'); puff(a.x, a.y, 8, '#ffffff');
-      if (a === st.cur && !st.shotGuard) st.shotGuard = b.kind;
-      cuFx(st, b.x, b.y - 54, b.kind === 'snowman' ? 'Poof!' : 'Squawk!', C.paper, 18);
-    } else if (type === 'out') {
-      puff(a.x, a.y, 8, '#ffffff');
-      if (a.owner === 'robot') cuRobotOut(st, a);
-      else if (a.shot && a === st.cur) st.lastOut = b;
-      else Sfx.play('curlingOut');
-    }
-  }
-  function cuRobotLeave(st, s) {
-    // bumped out of the house and stopped: it beeps and trundles off the nearest side
-    const dir = s.y < K.lineY ? -1 : 1;
-    s.leaving = 0.001; s.lx = 0; s.ly = dir * 150; s.face = 1.4;
-    cuRobotOut(st, s);
-  }
-  function cuRobotOut(st, s) {
-    if (s.counted) return;
-    s.counted = true; st.robotsOut++; st.stats.robots++;
-    cuFx(st, s.x, s.y - 36, 'Bzzt! +' + K.robotBonus, CU_GOLD, 22);
-    Sfx.play('curlingBonk'); st.cheer = 1.4;
-  }
+  cam(st, k) { const s = st.s, ride = st.ph === 'ride', last = st.part === 7; let z = ride ? (s.air ? 0.82 : 0.94) : last ? 0.95 : 1.06, x = s.x + (ride ? 240 : st.ph === 'push' ? 170 : last ? 130 : 205), y = cuMid(s.x + 120) - (ride && s.air ? 70 + s.z * 0.5 : 88); if (s.gone) x = s.gx + 205; if (last) y = CU.Y - 72; if (st.ph === 'party') { x = s.x; y = s.y - 96; z = 1.1; } GAMES.look(x, y, z, k); },
+};
 
-  function cuShotDone(st) {
-    const s = st.cur;
-    st.phase = 'settle'; st.t = 0;
-    // a thrown stone has to cross the hog line
-    if (s && !s.out && s.x < K.hog) { s.out = true; puff(s.x, s.y, 10, '#ffffff'); st.lastOut = 'short'; }
-    const res = !s ? 'none' : s.out ? (st.lastOut || 'side') : inHouse(s) ? 'house' : 'guard';
-    st.lastShot = { res, pts: s && !s.out ? ringPts(s) : 0, swept: st.sw.sweptShot };
-    st.lastOut = null;
-    const sweeperName = NAMES[st.sweeper], cpuS = cuCpu(st.sweeper);
-    // a stone that bounced off a guard and missed: the advice is about the guard, not the sweeping
-    if (res !== 'house' && st.shotGuard) {
-      if (res === 'short') { st.shortRow = 0; st.stats.short++; }
-      cuMsg(st, st.shotGuard === 'snowman' ? 'Bonk! Snowman in the way. Aim beside it!' : 'Squawk! Curl around the penguin!', C.paper, 2.6);
-      Sfx.play('curlingOut');
-      return;
-    }
-    if (res === 'house') {
-      const pts = ringPts(s); s.pop = 1.2; st.cheer = 1.6; st.shortRow = 0;
-      if (pts === 3) { st.stats.buttons++; cuMsg(st, CU_SAY_BUTTON[st.stats.buttons % 3] + ' +3', CU_GOLD); Sfx.play('curlingButton'); }
-      else { cuMsg(st, 'In the house! +' + pts, C.paper); Sfx.play('curlingHouse'); }
-    } else if (res === 'short') {
-      st.shortRow++; st.stats.short++;
-      cuMsg(st, cpuS ? 'Too short!' : st.sw.sweptShot < 0.3 ? 'Too short! ' + sweeperName + ': sweep in front!' : 'Too short! Sweep longer!', C.paper, 2.4);
-      Sfx.play('curlingOut');
-    } else if (res === 'long') { st.stats.long++; cuMsg(st, cpuS || st.sw.sweptShot < 0.3 ? 'Too long!' : 'Too long! Stop sweeping sooner', C.paper, 2.2); Sfx.play('curlingOut'); }
-    else if (res === 'side') { cuMsg(st, 'Off the side!', C.paper); Sfx.play('curlingOut'); }
-    else if (res === 'guard') { cuMsg(st, 'Short of the house', C.paper); st.shortRow = 0; }
-  }
+// ===== the look =====
+// one per part: sky, far mountains, snow (lit, shaded), ice (lit, deep)
+const CU_PAL = [
+  { sky: [[0, '#2c2768'], [0.3, '#7a4f9c'], [0.55, '#e57f98'], [0.72, '#ffbd8a'], [1, '#ffe0b0']], far: '#8a6fae', cap: '#ffd9d0', sn: '#f1e9f8', sh: '#a7a2d8', ic: '#c6e2f6', de: '#86b2e0' },
+  { sky: [[0, '#1d1d58'], [0.35, '#5a3f8c'], [0.62, '#c46a94'], [1, '#ffb48c']], far: '#6a5a9c', cap: '#f6c8d0', sn: '#e4e0f6', sh: '#9296d0', ic: '#b8d8f4', de: '#78a6da' },
+  { sky: [[0, '#0b1038'], [0.45, '#22336e'], [1, '#6478b4']], far: '#34467e', cap: '#c4d4f4', sn: '#cfdaf6', sh: '#7a8ecb', ic: '#a4caee', de: '#6496cc' },
+  { sky: [[0, '#120f30'], [0.4, '#3a2850'], [0.75, '#8c4a4c'], [1, '#e08a58']], far: '#4a3a5c', cap: '#d8b8b8', sn: '#d8d4e6', sh: '#8a86b4', ic: '#aac4dc', de: '#7090b4' },
+  { sky: [[0, '#050d30'], [0.5, '#10386a'], [1, '#3f94a4']], far: '#1f5478', cap: '#bfeaf4', sn: '#c8e8f6', sh: '#5f9cc4', ic: '#a8e4ee', de: '#4a9cc4' },
+  { sky: [[0, '#070a26'], [1, '#16244e']], far: '#16244e', cap: '#4fc8e8', sn: '#5a74ac', sh: '#26336c', ic: '#8fd4f4', de: '#3a78bc' },
+  { sky: [[0, '#050a2c'], [0.5, '#17326e'], [1, '#5a8ccc']], far: '#2a4c86', cap: '#d4e8fa', sn: '#d6e6fa', sh: '#7ca2d8', ic: '#bce6fb', de: '#6cb0e2' },
+  { sky: [[0, '#0a0c36'], [0.5, '#2c2f74'], [1, '#8a78b4']], far: '#454a8a', cap: '#dcd8f6', sn: '#e2e6fb', sh: '#949fd8', ic: '#aed0f2', de: '#5c90d2' },
+];
+const cuPic = (key, w, h, paint, k) => GAMES.art('cu' + key, w, h, paint, k || 1.6);
+// what a colour of the palette is at x: it fades over 300 px where one place turns into the next
+const cuCol = (name, x) => { const k = cuPart(x), e = CU.parts[k + 1] ? clamp((x - CU.parts[k + 1].x + 300) / 300, 0, 1) : 0, a = CU_PAL[k][name]; return e > 0 ? Brush.mix(a, CU_PAL[k + 1][name], e) : a; };
+const cuGrad = (name, x0, x1, f) => { const g = ctx.createLinearGradient(x0, 0, x1, 0); for (let i = 0; i <= 8; i++) { const c = cuCol(name, x0 + (x1 - x0) * i / 8); g.addColorStop(i / 8, f ? f(c) : c); } return g; };
+const cuBack = x => cuMid(x) - cuHalf(x) - 58 - 9 * Math.sin(x / 170) - 6 * Math.sin(x / 67 + 1);
 
-  function cuNextStone(st) {
-    if (st.thrown >= K.stones) { cuEndDone(st); return; }
-    st.phase = 'aim'; st.t = 0; st.aimT = 0; st.cur = null; st.charging = false; st.power = 0;
-    const sw = st.sw;
-    if (Math.hypot(sw.x - K.startSpot.x, sw.y - K.startSpot.y) > 60) sw.glide = { t: 0, x0: sw.x, y0: sw.y };
-    sw.att = null; sw.vx = sw.vy = 0;
-    st.stones = st.stones.filter(s => !s.out);
-    if (st.thrown === K.stones - 1) cuMsg(st, st.k === (G.level.def.roomCount || 1) - 1 ? 'Final stone!' : 'Last stone of the end!', CU_GOLD, 1.6);
-  }
+const CUart = {
+  stone(c) { // the giant stone: granite, a polished band, a red cap. Middle of its foot at 80, 84
+    c.translate(80, 84); const R = Brush.rng(5), rx = 47, ry = 30, h = 27; c.lineJoin = 'round'; const side = () => { c.beginPath(); c.moveTo(-rx, -h * 0.55); c.quadraticCurveTo(-rx - 2, 0, -rx * 0.8, ry * 0.42); c.quadraticCurveTo(0, ry * 1.32, rx * 0.8, ry * 0.42); c.quadraticCurveTo(rx + 2, 0, rx, -h * 0.55); c.closePath(); };
+    const g = c.createLinearGradient(-rx, 0, rx, 0); g.addColorStop(0, '#4c5676'); g.addColorStop(0.45, '#8f9cbc'); g.addColorStop(0.78, '#c6d0e6'); g.addColorStop(1, '#8a96b8'); side(); c.fillStyle = g; c.fill(); c.save(); side(); c.clip(); for (let i = 0; i < 170; i++) { c.fillStyle = R.pick(['rgba(255,255,255,0.4)', 'rgba(30,36,66,0.4)', 'rgba(210,150,150,0.35)']); c.beginPath(); c.ellipse(R(-rx, rx), R(-h, ry), R(0.8, 2.3), R(0.6, 1.5), 0, 0, 6.3); c.fill(); } c.fillStyle = 'rgba(20,26,60,0.3)'; c.beginPath(); c.moveTo(-rx - 4, 6); c.quadraticCurveTo(0, ry + 12, rx + 4, 6); c.lineTo(rx + 4, ry + 14); c.lineTo(-rx - 4, ry + 14); c.fill(); c.strokeStyle = 'rgba(232,242,255,0.75)'; c.lineWidth = 6; c.beginPath(); c.moveTo(-rx - 2, -7); c.quadraticCurveTo(0, ry * 1.02, rx + 2, -7); c.stroke(); c.restore(); side(); c.strokeStyle = '#2a3154'; c.lineWidth = 2.2; c.stroke();
+    const t = c.createRadialGradient(12, -h - 8, 4, 0, -h, rx); t.addColorStop(0, '#eef3ff'); t.addColorStop(0.7, '#b4c0dc'); t.addColorStop(1, '#8794b6'); c.fillStyle = t; c.beginPath(); c.ellipse(0, -h * 0.78, rx * 0.985, ry * 0.95, 0, 0, 6.3); c.fill(); c.stroke(); for (let i = 0; i < 70; i++) { const a = R(0, 6.3), q = Math.sqrt(R()) * 0.94; c.fillStyle = R.pick(['rgba(255,255,255,0.5)', 'rgba(40,46,80,0.3)']); c.beginPath(); c.ellipse(Math.cos(a) * rx * q, -h * 0.78 + Math.sin(a) * ry * 0.95 * q, 1.4, 0.9, 0, 0, 6.3); c.fill(); }
+    const r = c.createLinearGradient(-30, 0, 34, 0); r.addColorStop(0, '#a82a34'); r.addColorStop(0.7, '#ee5a4c'); r.addColorStop(1, '#ff8a6a'); c.fillStyle = r; c.beginPath(); c.ellipse(0, -h * 0.8, rx * 0.66, ry * 0.63, 0, 0, 6.3); c.fill(); c.strokeStyle = '#fff4e0'; c.lineWidth = 2.6; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -h * 0.78, rx * 0.95, ry * 0.9, 0, 3.5, 5.9); c.stroke();
+  },
+  bot(c, w, h) { // a robot stone: squat, with a wind-up key and a grumpy face, feet at 40, 58
+    c.translate(40, 58); c.lineJoin = 'round'; c.strokeStyle = '#20243c'; c.lineWidth = 2; c.fillStyle = '#2b3050'; for (const d of [-15, 0, 15]) { c.beginPath(); c.ellipse(d, -1, 6.4, 4.4, 0, 0, 6.3); c.fill(); c.stroke(); } const g = c.createLinearGradient(-28, 0, 28, 0); g.addColorStop(0, '#5f6a90'); g.addColorStop(0.6, '#a9b6d6'); g.addColorStop(1, '#e2eaf8'); c.fillStyle = g; c.beginPath(); c.moveTo(-28, -14); c.quadraticCurveTo(-29, -4, -20, 0); c.quadraticCurveTo(0, 7, 20, 0); c.quadraticCurveTo(29, -4, 28, -14); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#d8d23a'; c.beginPath(); c.ellipse(0, -15, 28, 13, 0, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#23263e'; for (let i = 0; i < 9; i++) { const a = i * 0.7; c.beginPath(); c.moveTo(Math.cos(a) * 28, -15 + Math.sin(a) * 13); c.lineTo(Math.cos(a + 0.34) * 28, -15 + Math.sin(a + 0.34) * 13); c.lineTo(Math.cos(a + 0.3) * 21, -15 + Math.sin(a + 0.3) * 9.4); c.lineTo(Math.cos(a - 0.04) * 21, -15 + Math.sin(a - 0.04) * 9.4); c.fill(); }
+    const b = c.createLinearGradient(0, -44, 0, -12); b.addColorStop(0, '#f27a5c'); b.addColorStop(1, '#a8323c'); c.fillStyle = b; c.beginPath(); c.moveTo(-19, -15); c.bezierCurveTo(-21, -46, 21, -46, 19, -15); c.quadraticCurveTo(0, -8, -19, -15); c.fill(); c.stroke(); c.fillStyle = '#1a1c30'; rrOn(c, -16, -31, 25, 13, 5); c.fill(); for (const d of [-9, 2]) { c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(d - 4.4, d < 0 ? -28.6 : -25.6); c.lineTo(d + 4.4, d < 0 ? -25.6 : -28.6); c.lineTo(d + 3.6, -20.6); c.lineTo(d - 3.6, -20.6); c.closePath(); c.fill(); } c.strokeStyle = '#ffd9c8'; c.lineWidth = 2; c.beginPath(); c.arc(4, -28, 15, 5, 6); c.stroke(); c.strokeStyle = '#20243c'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(8, -38); c.quadraticCurveTo(12, -46, 10, -50); c.stroke(); c.fillStyle = '#ffd23f'; circleOn(c, 10, -52, 3.4); c.fill(); c.stroke();
+  },
+  mug(c) { c.translate(22, 40); c.fillStyle = 'rgba(30,50,110,0.25)'; c.beginPath(); c.ellipse(1, 0, 15, 4.5, 0, 0, 6.3); c.fill(); c.strokeStyle = '#7a2a2a'; c.lineWidth = 6; c.beginPath(); c.arc(11, -11, 6, -1.4, 1.5); c.stroke(); c.strokeStyle = '#ff9a7a'; c.lineWidth = 3; c.stroke(); const g = c.createLinearGradient(-12, 0, 12, 0); g.addColorStop(0, '#c23c3a'); g.addColorStop(0.7, '#f2684e'); g.addColorStop(1, '#ffa07a'); c.fillStyle = g; c.strokeStyle = '#7a2a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, -21); c.lineTo(-10, -2); c.quadraticCurveTo(0, 3, 10, -2); c.lineTo(12, -21); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) GAMES.star5(c, -6 + i * 6, -10, 3, '#fff4dc'); c.fillStyle = '#5a3424'; c.beginPath(); c.ellipse(0, -21, 12, 4.6, 0, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff8ee'; for (const [x, y] of [[-4, -22], [3, -23.4], [5, -20.6]]) { rrOn(c, x - 2.6, y - 2, 5.2, 4, 1.6); c.fill(); } },
+  icicle(c) { const g = c.createLinearGradient(0, 0, 60, 0); g.addColorStop(0, '#5aa8dc'); g.addColorStop(0.55, '#d4f4ff'); g.addColorStop(1, '#8fd4f4'); c.fillStyle = g; c.strokeStyle = '#2f6aa4'; c.lineWidth = 2; c.beginPath(); c.moveTo(6, 0); c.lineTo(54, 0); c.lineTo(46, 60); c.lineTo(38, 74); c.lineTo(31, 148); c.lineTo(23, 82); c.lineTo(15, 66); c.closePath(); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.moveTo(34, 4); c.lineTo(42, 4); c.lineTo(36, 62); c.lineTo(32, 120); c.closePath(); c.fill(); },
+  // the props along the banks, one painter per kind. (0, 0) = the middle of the foot
+  crane(c) { Brush.beam(c, -8, 0, -8, -150, 9, '#8a5a4a', 1); Brush.beam(c, 12, 0, 12, -150, 9, '#8a5a4a', 2); for (let i = 0; i < 6; i++) Brush.beam(c, -8, -i * 25, 12, -i * 25 - 25, 4, '#6a4a50', i); Brush.beam(c, -30, -150, 96, -168, 10, '#d08a3a', 3); c.strokeStyle = '#2a2438'; c.lineWidth = 2; c.beginPath(); c.moveTo(80, -164); c.lineTo(80, -96); c.stroke(); c.fillStyle = '#7a86a8'; c.beginPath(); c.ellipse(80, -84, 17, 11, 0, 0, 6.3); c.fill(); c.fillStyle = '#e2574c'; c.beginPath(); c.ellipse(80, -91, 11, 5, 0, 0, 6.3); c.fill(); c.fillStyle = '#eef0fa'; c.beginPath(); c.ellipse(20, -172, 46, 5, -0.14, 0, 6.3); c.fill(); },
+  works(c, i) { // a workshop hall with a chimney and a row of hot windows
+    const w = 190, col = ['#8a5a5a', '#6f6684'][i & 1]; Brush.stones(c, -w / 2, -86, w, 88, col, i + 2, { row: 11 }); c.fillStyle = '#3a3248'; for (let k = 0; k < 4; k++) { const x = -w / 2 + k * w / 4; c.beginPath(); c.moveTo(x, -86); c.lineTo(x + w / 4, -86); c.lineTo(x + w / 4, -118); c.closePath(); c.fill(); c.fillStyle = '#f2f0fa'; c.beginPath(); c.moveTo(x - 1, -86); c.lineTo(x + w / 4, -119); c.lineTo(x + w / 4, -126); c.lineTo(x - 1, -94); c.closePath(); c.fill(); c.fillStyle = '#3a3248'; } Brush.stones(c, w * 0.22, -178, 25, 74, '#9a5f54', i + 5, { row: 9 }); c.fillStyle = '#4a3a4a'; c.fillRect(w * 0.22 - 3, -182, 31, 7); c.fillStyle = '#f2f0fa'; rrOn(c, w * 0.22 - 3, -187, 31, 6, 3); c.fill();
+    for (let k = 0; k < 5; k++) { const x = -w / 2 + 14 + k * 35; if (k === 2) { c.fillStyle = '#2a2234'; rrOn(c, x - 5, -58, 36, 60, 5); c.fill(); const g = c.createLinearGradient(0, -54, 0, 0); g.addColorStop(0, '#ff9a3a'); g.addColorStop(1, '#ffe08a'); c.fillStyle = g; rrOn(c, x - 1, -53, 28, 55, 3); c.fill(); c.fillStyle = '#3a2a3a'; c.beginPath(); c.ellipse(x + 13, -6, 10, 7, 0, 0, 6.3); c.fill(); c.fillRect(x + 11, -20, 4, 14); } else { c.fillStyle = '#2a2234'; rrOn(c, x - 2, -64, 27, 34, 12); c.fill(); c.fillStyle = (k + i) % 3 ? '#ffb45a' : '#4a4866'; rrOn(c, x + 1, -61, 21, 28, 10); c.fill(); c.fillStyle = '#2a2234'; c.fillRect(x + 10, -61, 2, 28); c.fillRect(x + 1, -48, 21, 2); } }
+    c.fillStyle = '#c8a040'; for (const [gx, gy, r] of [[-60, -96, 13], [48, -97, 10]]) { c.save(); c.translate(gx, gy); for (let k = 0; k < 8; k++) { c.rotate(0.785); c.fillRect(-2.6, -r - 3, 5.2, 6); } circleOn(c, 0, 0, r); c.fill(); c.fillStyle = '#6a4a2a'; circleOn(c, 0, 0, r * 0.4); c.fill(); c.fillStyle = '#c8a040'; c.restore(); } c.fillStyle = '#f2f0fa'; c.beginPath(); c.ellipse(0, 1, w * 0.56, 6, 0, 0, 6.3); c.fill();
+  },
+  ship(c) { // a sailing ship frozen in, leaning a little
+    c.rotate(-0.08); const g = c.createLinearGradient(0, -50, 0, 6); g.addColorStop(0, '#7a5546'); g.addColorStop(1, '#3a2a3c'); for (const [x, h] of [[-52, 150], [6, 178], [62, 138]]) { Brush.beam(c, x, -36, x, -h, 6, '#6a4a40', x); for (const k of [0.45, 0.68, 0.88]) { const y = -h * k, w = 34 * (1.25 - k * 0.6); Brush.beam(c, x - w, y, x + w, y, 4, '#7a5a48', k * 9); c.fillStyle = '#e8eef8'; c.beginPath(); c.moveTo(x - w, y + 1); c.lineTo(x + w, y + 1); c.quadraticCurveTo(x + w * 0.5, y + 13, x, y + 6); c.quadraticCurveTo(x - w * 0.5, y + 13, x - w, y + 1); c.fill(); for (let i = 0; i < 6; i++) { c.fillStyle = '#d4f2ff'; c.beginPath(); c.moveTo(x - w + i * w / 3, y + 5); c.lineTo(x - w + i * w / 3 + 3, y + 5); c.lineTo(x - w + i * w / 3 + 1.5, y + 16); c.fill(); } } } c.strokeStyle = 'rgba(30,24,44,0.6)'; c.lineWidth = 1.2; for (const [a, b, d, e] of [[-52, -150, -112, -44], [-52, -150, 6, -44], [6, -178, 62, -44], [6, -178, -52, -44], [62, -138, 124, -52]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+    c.fillStyle = g; c.beginPath(); c.moveTo(-116, -52); c.lineTo(-104, -34); c.lineTo(84, -34); c.quadraticCurveTo(112, -40, 134, -58); c.quadraticCurveTo(120, -10, 92, 6); c.lineTo(-94, 6); c.quadraticCurveTo(-112, -14, -116, -52); c.fill(); c.fillStyle = '#d8a84a'; c.fillRect(-103, -30, 190, 4); for (let i = 0; i < 8; i++) { c.fillStyle = i % 3 ? '#ffc870' : '#2a2034'; circleOn(c, -84 + i * 22, -16, 4); c.fill(); } c.fillStyle = '#f2fbff'; c.beginPath(); c.moveTo(-108, -38); c.quadraticCurveTo(0, -46, 100, -40); c.lineTo(98, -33); c.quadraticCurveTo(0, -36, -104, -32); c.fill(); for (let i = 0; i < 6; i++) WINTER.berg(c, -110 + i * 46, 14, 52, 22 + (i * 7) % 13, i + 4);
+  },
+  stall(c, i) { const col = ['#e2574c', '#3f9a78', '#4f86d8', '#e8a03a'][i & 3]; Brush.boards(c, -34, -34, 68, 35, '#9a6040', i, { row: 7 }); c.fillStyle = '#ffdc9a'; c.fillRect(-32, -66, 64, 32); for (let k = 0; k < 5; k++) { c.fillStyle = ['#ff8f6a', '#ffd76a', '#8fd8a8', '#fff', '#ff9ac0'][k]; circleOn(c, -24 + k * 12, -39, 5); c.fill(); } for (const x of [-34, 31]) Brush.beam(c, x + 1, 0, x + 1, -70, 4, '#6b4436', x); for (let k = 0; k < 8; k++) { c.fillStyle = k & 1 ? '#fff6e8' : col; c.beginPath(); c.moveTo(-42 + k * 10.5, -84); c.lineTo(-31.5 + k * 10.5, -84); c.lineTo(-31.5 + k * 10.5, -66); c.quadraticCurveTo(-36.7 + k * 10.5, -59, -42 + k * 10.5, -66); c.fill(); } c.fillStyle = '#f6f9ff'; c.beginPath(); c.moveTo(-45, -83); c.quadraticCurveTo(-40, -94, 0, -94); c.quadraticCurveTo(40, -94, 45, -83); c.quadraticCurveTo(20, -79, 0, -82); c.quadraticCurveTo(-20, -79, -45, -83); c.fill(); WINTER.lights(c, -42, -62, 42, -62, 3, 9); },
+  deer(c, i) { const col = i & 1 ? '#a8744c' : '#c08a5a'; c.strokeStyle = Brush.dark(col, 0.35); c.lineCap = 'round'; c.lineWidth = 4; c.beginPath(); for (const x of [-13, -8, 9, 14]) { c.moveTo(x, -20); c.lineTo(x + 1, -1); } c.stroke(); c.fillStyle = col; c.beginPath(); c.ellipse(0, -25, 19, 10, -0.06, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(10, -28); c.lineTo(18, -47); c.lineTo(25, -44); c.lineTo(20, -22); c.fill(); c.beginPath(); c.ellipse(25, -47, 8.6, 5.2, 0.25, 0, 6.3); c.fill(); c.fillStyle = '#fff2e0'; c.beginPath(); c.ellipse(-18, -27, 4, 5, 0.3, 0, 6.3); c.fill(); for (let k = 0; k < 5; k++) { circleOn(c, -9 + k * 5, -29 + (k & 1) * 4, 1.4); c.fill(); } c.strokeStyle = '#7a5a44'; c.lineWidth = 2.4; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(20 + d * 2, -51); c.quadraticCurveTo(18 + d * 9, -58, 18 + d * 8, -68); c.moveTo(19 + d * 7, -59); c.lineTo(20 + d * 13, -65); c.stroke(); } c.fillStyle = '#20182c'; circleOn(c, 26, -49, 1.5); c.fill(); circleOn(c, 33, -46, 1.8); c.fill(); c.strokeStyle = '#e2574c'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(14, -36); c.lineTo(22, -33); c.stroke(); },
+  house(c, w, h) { // the rings under the ice
+    c.translate(w / 2, h / 2); for (const [r, col, li] of [[232, '#3f7fd0', '#7ab4ee'], [160, '#f6faff', '#ffffff'], [92, '#dc4a44', '#ff8a70'], [34, '#fdfdff', '#ffffff']]) { const g = c.createRadialGradient(40, -30, 4, 0, 0, r); g.addColorStop(0, li); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, r, r / CU.sq, 0, 0, 6.3); c.fill(); } c.strokeStyle = 'rgba(30,50,110,0.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-w / 2, 0); c.lineTo(w / 2, 0); c.moveTo(0, -h / 2); c.lineTo(0, h / 2); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 3; for (const r of [230, 158, 90]) { c.beginPath(); c.ellipse(0, 0, r, r / CU.sq, 0, 3.4, 5.6); c.stroke(); }
+  },
+};
+// what stands on the banks of each part: [how often, kind, size from, to, how far back]
+const CU_BANK = [
+  [['chalet', 3], ['pine', 3], ['lantern', 2], ['stall', 2], ['folk', 5]], [['chalet', 3], ['pine', 3], ['lantern', 2], ['stall', 1.4], ['folk', 5]], [['pine', 9], ['lantern', 1.2], ['deer', 1.4], ['folk', 1.4], ['rock', 1]], [['works', 2.6], ['crane', 1.6], ['lantern', 2], ['crate', 2], ['pine', 1], ['folk', 1]],
+  [['berg', 5], ['ship', 0.7], ['pine', 1], ['folk', 2.2], ['lantern', 0.8]], [['crystal', 5], ['stala', 5]], [['falls', 4], ['pine', 4], ['berg', 3]], [['folk', 9], ['lantern', 2], ['pine', 2]],
+];
 
-  // live score of the end so far: rings for your stones plus robot bonuses
-  function cuEndScore(st) {
-    let pts = 0, n = 0;
-    for (const s of st.stones) if (!s.out && s.owner !== 'robot' && !s.moving) { const v = ringPts(s); if (v) { pts += v; n++; } }
-    return { pts: pts + st.robotsOut * K.robotBonus, inHouse: n };
-  }
-  function cuStarsFor(st, sc) {
-    if (!sc.inHouse) return 0;
-    const th = st.def.stars || [5, 8];
-    return 1 + (sc.pts >= th[0] ? 1 : 0) + (sc.pts >= th[1] ? 1 : 0);
-  }
-  function cuEndDone(st) {
-    const sc = cuEndScore(st);
-    st.t = 0;
-    if (!sc.inHouse) {
-      st.phase = 'fail'; st.fails[st.k] = (st.fails[st.k] || 0) + 1; st.stats.replays++;
-      Sfx.play('curlingFail');
-      return;
-    }
-    const stars = cuStarsFor(st, sc);
-    st.endStars[st.k] = stars; st.endPts[st.k] = sc.pts; st.total += sc.pts;
-    st.phase = 'tally'; st.tallyStars = 0; st.cheer = 2;
-    Sfx.play('curlingEnd');
-  }
+Object.assign(MODES.curling, {
+  backdrop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = cuPart(x), n = CU.parts[k + 1], f = n ? clamp((x - n.x + 420) / 420, 0, 1) : 0;
+    if (st.look !== k) { st.look = k; Lumen.look([{ day: 0.98 }, { day: 0.96 }, { day: 0.8, dayCol: '#cfdcff' }, { day: 0.86, dayCol: '#ffe4d8' }, { day: 0.86, dayCol: '#d8f4ff' }, { day: 0.66, dayCol: '#c8dcff' }, { day: 0.88, dayCol: '#dce8ff' }, { day: 0.88, dayCol: '#e6e6ff' }][k]); }
+    ctx.save(); this.tilt(true); this.scene(k, t); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
+  },
+  // on the falls the whole picture leans downhill, about the stone
+  tilt(screen) { const st = G.mst, a = st.ph === 'ride' ? 0.085 * Math.min(1, st.t) * (st.s.air ? clamp(1 - (st.T - st.t0) * 1.4, -0.25, 1) : 1) : 0; st.tl = (st.tl || 0) + (a - (st.tl || 0)) * 0.08; if (Math.abs(st.tl) < 0.002) return; const X = screen ? Cam.sx(st.s.x) : st.s.x, Y = screen ? Cam.sy(st.s.y - st.s.z) : st.s.y - st.s.z; ctx.translate(X, Y); ctx.rotate(st.tl); if (screen) ctx.scale(1.12, 1.12); ctx.translate(-X, -Y); },
+  scene(k, t, a = 1) {
+    const P = CU_PAL[k], cy = CU.Y - 90, Y = -150, own = ctx.globalAlpha;
+    if (k === 5) { GAMES.strip('cuCave', { par: 0.35, w: 1500, h: 420, y: -120, vy: 0.3, cy, seed: 31, below: '#16244e' }, (c, w, h, R, p) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#070a24'); g.addColorStop(1, '#22397a'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = R(0, w), y = R(0, h), r = R(40, 130), s = R.int(1, 999); p(x, r, X => { c.globalAlpha = 0.5; Brush.rock(c, X, y + r * 0.5, r, { mid: '#22336c', lite: '#3f5aa4', dark: '#101a44' }, s); c.globalAlpha = 1; }); } for (let i = 0; i < 26; i++) { const x = R(0, w), y = R(h * 0.4, h), s = R(26, 66), q = R.pick(['#4fd8f4', '#5fa8ff', '#6fffd0', '#ff8fd0']); p(x, 60, X => { c.fillStyle = Brush.a(q, 0.14); circleOn(c, X, y - s * 0.4, s * 1.2); c.fill(); WINTER.crystal(c, X, y, s, q, i); }); } }); return; }
+    GAMES.sky('cu' + k, P.sky, k < 2 ? { sun: [735, 118, 26, '#ffd9a0'], streaks: 10, stars: k * 50, seed: 4 } : { stars: k === 3 ? 60 : 170, moon: k === 3 ? null : [k === 7 ? 180 : 770, 58, 24, '#eaf2ff'], streaks: 5, seed: k + 2 });
+    if (k >= 4 && a > 0.4) WINTER.aurora(t, k === 6 ? 118 : 130, 128, { a: 0.5, x: Cam.cx * 0.05, cols: k === 4 ? ['#5dffb8', '#58d8ff'] : k === 6 ? ['#5dffb8', '#58d8ff', '#ff8fd0'] : ['#7fe0ff', '#ff9ad8', '#5dffb8'] });
+    ctx.globalAlpha = own; if (k === 7) GAMES.fireworks(G.mst.party ? t * 1.2 : t * 0.7, G.mst.ph === 'party' ? 5 : 2, [80, 26, W - 160, 70]);
+    GAMES.strip('cuM' + k, { par: 0.06, w: 1400, h: 300, y: Y + 10, vy: 0.08, cy, seed: 3, below: P.sh }, (c, w, h) => { Brush.range(c, w, h, { base: 262, amp: k === 4 ? 70 : 130, n: 5, col: P.far, lite: Brush.lite(P.far, 0.28), dark: Brush.dark(P.far, 0.25), snow: P.cap, seed: 6 + k }); });
+    if (k < 2) GAMES.strip('cuT' + k, { par: 0.15, w: 1500, h: 300, y: Y + 14, vy: 0.16, cy, seed: 8, below: P.sh }, (c, w, h, R, p) => { const f = Brush.ridge(5, w, 246, 34, 3); Brush.hill(c, w, h, f, { top: Brush.mix(P.sn, P.sh, 0.35), bot: P.sh, rim: P.cap, tex: 'snow', seed: 4 }); for (let i = 0; i < 46; i++) { const x = R(0, w), s = R(24, 52), q = i; p(x, 30, X => WINTER.pine(c, X, f(x) + 10, s, q, { leaf: Brush.mix('#3f6a80', P.far, 0.35) })); } for (let i = 0; i < 11; i++) { const x = (i + R(0.2, 0.8)) * w / 11, q = i; p(x, 40, X => WINTER.chalet(c, X, f(x) + 14, 38, q, { lights: false })); } const x = w * 0.44; p(x, 40, X => { c.fillStyle = '#c8b8c8'; c.fillRect(X - 10, f(x) - 62, 20, 72); c.fillStyle = '#6a4a6a'; c.beginPath(); c.moveTo(X - 14, f(x) - 60); c.lineTo(X, f(x) - 104); c.lineTo(X + 14, f(x) - 60); c.fill(); c.fillStyle = '#ffe09a'; circleOn(c, X, f(x) - 46, 5); c.fill(); }); });
+    else if (k === 3) GAMES.strip('cuF', { par: 0.17, w: 1500, h: 320, y: Y - 10, vy: 0.17, cy, seed: 12, below: P.sh }, (c, w, h, R, p) => { for (let i = 0; i < 15; i++) { const x = (i + R(0.1, 0.9)) * w / 15, bw = R(60, 130), bh = R(46, 100), q = i, tall = R(60, 130); p(x, 90, X => { const col = Brush.mix('#3a2c46', '#6a4450', (q % 5) / 5); c.fillStyle = col; c.fillRect(X - bw / 2, 262 - bh, bw, bh + 60); for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(X - bw / 2 + j * bw / 3, 262 - bh); c.lineTo(X - bw / 2 + (j + 1) * bw / 3, 262 - bh - 16); c.lineTo(X - bw / 2 + (j + 1) * bw / 3, 262 - bh); c.fill(); } if (q % 2) { c.fillRect(X + bw * 0.18, 262 - bh - tall, 15, tall); c.fillStyle = '#f0a868'; c.fillRect(X + bw * 0.18, 262 - bh - tall, 15, 4); for (let j = 0; j < 6; j++) { c.fillStyle = `rgba(214,170,170,${0.3 - j * 0.04})`; circleOn(c, X + bw * 0.18 + 10 + j * 15, 262 - bh - tall - 10 - j * 9, 9 + j * 5); c.fill(); } } for (let j = 0; j < 8; j++) { c.fillStyle = (j * 7 + q) % 4 ? 'rgba(20,14,34,0.5)' : '#ffb45a'; c.fillRect(X - bw / 2 + 8 + j * (bw - 16) / 8, 262 - bh + 14 + (j & 1) * 16, 6, 10); } }); } });
+    else if (k === 4) GAMES.strip('cuI', { par: 0.15, w: 1500, h: 300, y: Y + 6, vy: 0.16, cy, seed: 14, below: P.sh }, (c, w, h, R, p) => { c.fillStyle = Brush.mix(P.sn, P.sh, 0.7); c.fillRect(0, 244, w, 60); for (let i = 0; i < 20; i++) { const x = R(0, w), bw = R(60, 180), bh = R(22, 84), q = i; p(x, 100, X => WINTER.berg(c, X, 254, bw, bh, q, { lite: '#d8f4fa', mid: '#74b8d0', dark: '#2f6c98' })); } });
+    else if (k === 6) GAMES.strip('cuW', { par: 0.2, w: 1500, h: 340, y: Y - 26, vy: 0.2, cy, seed: 16, below: P.sh }, (c, w, h, R, p) => { const f = Brush.ridge(9, w, 160, 90, 4); Brush.hill(c, w, h, f, { top: '#5a7cb4', bot: '#3a5a98', rim: P.cap, tex: 'snow', seed: 4 }); for (let i = 0; i < 9; i++) { const x = (i + 0.5) * w / 9, q = i; p(x, 60, X => WINTER.falls(c, X, h - 20, R(46, 96), h - f(x) - 28, q)); } });
+    if (k === 2 || k >= 6) GAMES.strip('cuP' + k, { par: 0.32, w: 1500, h: 300, y: Y + 26, vy: 0.34, cy, seed: 18, below: P.sh }, (c, w, h, R, p) => { const f = Brush.ridge(7, w, 250, 26, 3); for (let i = 0; i < (k === 6 ? 26 : 60); i++) { const x = R(0, w), s = R(80, 170), q = i; p(x, 60, X => WINTER.pine(c, X, f(x) + 14, s, q, { leaf: ['#22466a', '#1c3a60', '#2c5674'][q % 3], snow: '#a8bce8' })); } Brush.hill(c, w, h, x => f(x) + 6, { top: P.sh, bot: P.sh, rim: P.sn, tex: 'snow', seed: 4 }); });
+    if (k === 7) GAMES.crowd('cuStand', ((-(Cam.cx - CU_HOUSE) * 0.9) + W / 2 - 900), 24 - (Cam.cy - CU.Y + 66) * 0.5, 1800, 190, t, G.mst.ph === 'party' ? 1 : 0.15, (c, up) => { GAMES.stand(c, 0, 24, 1800, { rows: 6, rh: 27, s: 1.02, up, seed: 5, step: '#6a72b0', dim: 0.12 }); for (let i = 0; i < 12; i++) { c.fillStyle = '#3a3f70'; c.fillRect(i * 164 - 2, 0, 4, 40); WINTER.lights(c, i * 164, 4, (i + 1) * 164, 4, 9, 11); } });
+  },
 
-  // ---------- drawing ----------
-  function cuStar(x, y, r) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
-    ctx.closePath();
-  }
-  function cuFlake(x, y, r, col, lw) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw || 1.6; ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3, cx = Math.cos(a), sy = Math.sin(a);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + cx * r, y + sy * r); ctx.stroke();
-      const mx = x + cx * r * 0.6, my = y + sy * r * 0.6, b = r * 0.3;
-      ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a + 0.7) * b, my + Math.sin(a + 0.7) * b);
-      ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a - 0.7) * b, my + Math.sin(a - 0.7) * b); ctx.stroke();
+  // the banks and the frozen river between them. x0..x1: what the camera sees
+  land(st, x0, x1) {
+    const D = 24, a = Math.floor(x0 / D) * D, xs = []; for (let x = a; x <= x1 + D; x += D) xs.push(x); const up = x => cuMid(x) - cuHalf(x), lo = x => cuMid(x) + cuHalf(x), path = (f, first) => { xs.forEach((x, i) => (first && !i ? ctx.moveTo(x, f(x)) : ctx.lineTo(x, f(x)))); }, back = f => { for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], f(xs[i])); }, low = Cam.y + H / Cam.z + 80;
+    const gap = st.s.x > CU_JUMP - 1200 && x1 > CU_JUMP; ctx.save(); if (gap) { ctx.beginPath(); ctx.rect(x0 - 40, -4000, CU_JUMP + 26 - x0 + 40, 9000); ctx.rect(CU_LAND - 210, -4000, 9000, 9000); ctx.clip(); }
+    // the far bank
+    ctx.beginPath(); path(cuBack, true); back(x => up(x) + 6); ctx.closePath(); ctx.fillStyle = cuGrad('sn', x0, x1); ctx.fill(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const sh = cuGrad('sh', x0, x1, c => rgbaOf(hexOf(c), 0.34)); for (const [d, w, u] of [[12, 14, 0.05], [31, 9, 0.031], [46, 12, 0.043]]) { ctx.beginPath(); path(x => cuBack(x) + d + Math.sin(x * u) * 5, true); ctx.strokeStyle = sh; ctx.lineWidth = w; ctx.stroke(); } ctx.beginPath(); path(cuBack, true); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.stroke();
+    // the ice
+    ctx.save(); ctx.beginPath(); path(x => up(x) - 2, true); back(x => lo(x) + 4); ctx.closePath(); ctx.fillStyle = cuGrad('ic', x0, x1); ctx.fill(); ctx.clip(); ctx.beginPath(); path(x => lo(x) + 20, true); back(x => cuMid(x) - 60); ctx.closePath(); const dg = ctx.createLinearGradient(0, cuMid(st.s.x) - 40, 0, cuMid(st.s.x) + 190), dc = hexOf(cuCol('de', Cam.cx)); dg.addColorStop(0, rgbaOf(dc, 0)); dg.addColorStop(1, rgbaOf(dc, 0.72)); ctx.fillStyle = dg; ctx.fill();
+    const tex = GAMES.pic('cuIce', 960, 460, 1.3, c => { const R = Brush.rng(9); const p = (x, half, fn) => Brush.wrap(960, x, half, fn); WINTER.ice(c, 960, 460, R, p, { cracks: 13 }); }); for (let x = Math.floor(x0 / 960) * 960; x < x1; x += 960) ctx.drawImage(tex, x, CU.Y - 230 + cuMid(st.s.x) * 0, 960.7, 460);
+    // painted lines: the start, the middle, the rings
+    if (x0 < 1100) { ctx.fillStyle = 'rgba(220,74,68,0.75)'; ctx.fillRect(1000, up(1000), 14, 400); ctx.fillStyle = 'rgba(63,127,208,0.6)'; for (let x = 160; x < 1000; x += 120) ctx.fillRect(x, cuMid(x) - 3, 70, 6); }
+    if (x1 > CU_HOUSE - 300) { const sp = GAMES.pic('cuHouse', 480, 312, 1.4, (c, w, h) => CUart.house(c, w, h)); ctx.globalAlpha = 0.88; ctx.drawImage(sp, CU_HOUSE - 240, CU.Y - 156, 480, 312); ctx.globalAlpha = 1; }
+    if (x1 > CU_HOUSE - 400) for (let i = 0; i < 5; i++) { const q = i * 1.2566 + (reduceMotion ? 0 : G.clock * 0.5), X = CU_HOUSE + Math.cos(q) * 330, Y = CU.Y + Math.sin(q) * 118, col = ['#ff9a6a', '#ffd76a', '#7fe0b8', '#7fc8ff', '#ff9ad0'][i]; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34; ctx.drawImage(softPuff(col), X - 130, Y - 62, 260, 124); ctx.restore(); Lumen.lamp(X, Y, 170, col, 0.4); }
+    if (st.trail.length > 1) { ctx.strokeStyle = 'rgba(255,255,255,0.26)'; ctx.lineWidth = 44; ctx.beginPath(); for (const q of st.trail) if (q[0] > x0 - 100) ctx.lineTo(q[0], q[1] + 4); ctx.stroke(); }
+    for (const q of st.decal) { ctx.globalAlpha = 0.3 * (1 - q.t / 5); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(q.x + 40, q.y, 34, 17, 0, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1;
+    for (const q of st.items) if (q.k === 'hole' && q.x > x0 - 100 && q.x < x1 + 100) this.hole(q.x, q.y, q.r); if (st.crack > 0) this.broken(st, x0, x1);
+    // the bank's shadow on the ice, and its light side
+    ctx.beginPath(); path(x => up(x) + 9, true); ctx.strokeStyle = 'rgba(30,50,120,0.2)'; ctx.lineWidth = 24; ctx.stroke(); ctx.beginPath(); path(x => lo(x) - 4, true); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 9; ctx.stroke(); ctx.restore();
+    // the cut edge of the far bank, the lip of the near one
+    ctx.beginPath(); path(x => up(x) - 15 + Math.sin(x * 0.06) * 2, true); back(x => up(x) + 2 + Math.sin(x * 0.11) * 2); ctx.closePath(); ctx.fillStyle = cuGrad('sh', x0, x1, c => Brush.dark(c, 0.12)); ctx.fill(); ctx.beginPath(); path(x => up(x) - 15 + Math.sin(x * 0.06) * 2, true); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); path(x => lo(x) - 3 + Math.sin(x * 0.05) * 3, true); ctx.lineTo(xs[xs.length - 1], low); ctx.lineTo(xs[0], low); ctx.closePath(); ctx.fillStyle = cuGrad('sn', x0, x1); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3.4; ctx.beginPath(); path(x => lo(x) - 3 + Math.sin(x * 0.05) * 3, true); ctx.stroke(); ctx.beginPath(); path(x => lo(x) + 24 + Math.sin(x * 0.03) * 5, true); ctx.strokeStyle = sh; ctx.lineWidth = 13; ctx.stroke(); ctx.restore();
+    if (gap) this.cliff(st, x0, x1);
+  },
+  cliff(st, x0, x1) { // the end of the falls: a wall of ice down to the lake far below, and the shore on the other side
+    const a = CU_JUMP + 26, b = CU_LAND - 210, y0 = cuBack(a) - 10, y1 = Cam.y + H / Cam.z + 60; ctx.save(); ctx.beginPath(); ctx.rect(a - 6, y0, b - a + 12, y1 - y0); ctx.clip(); const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#3a5a9a'); g.addColorStop(0.5, '#1c3470'); g.addColorStop(1, '#0c1a48'); ctx.fillStyle = g; ctx.fillRect(a - 6, y0, b - a + 12, y1 - y0); const sp = GAMES.pic('cuDeep', 760, 620, 1.2, (c, w, h) => { const R = Brush.rng(4), q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#6f8fd0'); q.addColorStop(0.3, '#3d5fa8'); q.addColorStop(1, '#13245c'); c.fillStyle = q; c.fillRect(0, 0, w, h); const lake = c.createLinearGradient(0, 90, 0, 220); lake.addColorStop(0, '#cfe6fb'); lake.addColorStop(1, '#6f9fd8'); c.fillStyle = lake; c.beginPath(); c.ellipse(w * 0.52, 150, w * 0.42, 52, 0.04, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3; c.stroke(); for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(255,236,190,0.5)'; c.fillRect(w * 0.36 + R(0, 210), 128 + i * 6, R(14, 50), 2); }
+      const L = []; for (let i = 0; i < 230; i++) { const y = R(104, h + 40); L.push([y, R(0, w), i]); } for (let i = 0; i < 13; i++) L.push([R(200, h - 30), R(50, w - 50), -1 - i]); L.sort((x, y) => x[0] - y[0]); for (const [y, x, i] of L) { const k = y / h, s = 20 + k * 62; if (((x - w * 0.52) / (w * 0.43)) ** 2 + ((y - 150) / 56) ** 2 < 1) continue; if (i < 0) { c.fillStyle = 'rgba(255,200,120,0.28)'; circleOn(c, x, y - s * 0.4, s * 0.9); c.fill(); WINTER.chalet(c, x, y, s * 1.05, -i, { lights: false }); } else WINTER.pine(c, x, y, s, i, { leaf: Brush.mix('#6f94c8', '#1e4060', k), snow: Brush.mix('#c4d8f8', '#e4eeff', k) }); }
+      for (let i = 0; i < 5; i++) { const y = 90 + i * 118, m = c.createLinearGradient(0, y - 46, 0, y + 46); m.addColorStop(0, 'rgba(170,200,245,0)'); m.addColorStop(0.5, `rgba(170,200,245,${0.42 - i * 0.07})`); m.addColorStop(1, 'rgba(170,200,245,0)'); c.fillStyle = m; c.fillRect(0, y - 46, w, 92); } }); const dx = (Cam.cx - (a + b) / 2) * 0.22; ctx.drawImage(sp, (a + b) / 2 - 380 + dx, y0 + 0, 760, 620); ctx.restore();
+    for (const [x, d] of [[a, 1], [b, -1]]) { const m = cuMid(x), h = cuHalf(x); ctx.fillStyle = '#5a92cc'; ctx.beginPath(); ctx.moveTo(x, m - h - 60); for (let i = 0; i <= 14; i++) ctx.lineTo(x + d * (16 + (i & 1) * 20 + (i * 7) % 11), m - h - 60 + i * (h * 2 + 160) / 14); ctx.lineTo(x, m + h + 100); ctx.fill(); ctx.fillStyle = '#d8f4ff'; ctx.beginPath(); ctx.moveTo(x, m - h - 60); for (let i = 0; i <= 14; i++) ctx.lineTo(x + d * (6 + (i & 1) * 9), m - h - 60 + i * (h * 2 + 160) / 14); ctx.lineTo(x, m + h + 100); ctx.fill(); }
+  },
+  hole(x, y, r) { const e = r / CU.sq, t = reduceMotion ? 0 : G.clock; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 6.283, q = r * (1.1 + 0.07 * Math.sin(i * 2.7 + x)); ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q / CU.sq); } ctx.fill(); ctx.fillStyle = '#5fb8dc'; ctx.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 6.283, q = r * (0.98 + 0.07 * Math.sin(i * 2.7 + x)); ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q / CU.sq); } ctx.fill(); const g = ctx.createRadialGradient(x, y + e * 0.3, 2, x, y, r); g.addColorStop(0, '#0a2250'); g.addColorStop(1, '#1a5488'); ctx.fillStyle = g; ctx.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 6.283, q = r * (0.9 + 0.06 * Math.sin(i * 2.7 + x)); ctx.lineTo(x + Math.cos(a) * q, y + 5 + Math.sin(a) * q / CU.sq * 0.93); } ctx.fill(); ctx.strokeStyle = 'rgba(170,230,250,0.5)'; ctx.lineWidth = 1.8; for (let i = 0; i < 3; i++) { const u = ((t * 0.4 + i / 3 + x * 0.01) % 1); ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(x, y + 5, r * 0.75 * u, e * 0.7 * u, 0, 0, 6.3); ctx.stroke(); } ctx.globalAlpha = 1; },
+  broken(st, x0, x1) { // everything the crack has reached: black water and rocking floes
+    const X = st.crack, a = Math.max(x0 - 30, CU.parts[4].x - 340), t = reduceMotion ? 0 : G.clock; if (X < a) return; const g = ctx.createLinearGradient(0, CU.Y - 300, 0, CU.Y + 300); g.addColorStop(0, '#1c5a8a'); g.addColorStop(1, '#0a2450'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a, CU.Y - 400); for (let i = 0; i <= 26; i++) ctx.lineTo(X + ((i * 37) % 23) * (i & 1 ? 1.2 : -1), CU.Y - 330 + i * 26); ctx.lineTo(a, CU.Y + 400); ctx.fill();
+    for (let i = Math.floor(a / 62); i * 62 < X - 20; i++) for (let j = 0; j < 4; j++) { const h = hash(i * 5 + j, 13), x = i * 62 + h % 34, y = cuMid(x) - cuHalf(x) + (j + 0.3 + (h >>> 9) % 40 / 100) * cuHalf(x) / 2, r = 15 + (h >>> 5) % 15, q = Math.sin(t * 1.7 + h) * 3; if (x > X - 16) continue; ctx.save(); ctx.translate(x, y + q); ctx.rotate(Math.sin(t * 1.1 + h) * 0.1); ctx.fillStyle = '#3f84b4'; ctx.beginPath(); for (let k = 0; k < 6; k++) ctx.lineTo(Math.cos(k * 1.047 + h) * r * (0.8 + (h >>> k) % 5 / 12), 6 + Math.sin(k * 1.047 + h) * r * 0.55); ctx.fill(); ctx.fillStyle = '#d6f4fc'; ctx.beginPath(); for (let k = 0; k < 6; k++) ctx.lineTo(Math.cos(k * 1.047 + h) * r * (0.8 + (h >>> k) % 5 / 12), Math.sin(k * 1.047 + h) * r * 0.55); ctx.fill(); ctx.restore(); }
+    ctx.strokeStyle = '#f4fdff'; ctx.lineWidth = 4; ctx.beginPath(); for (let i = 0; i <= 26; i++) ctx.lineTo(X + ((i * 37) % 23) * (i & 1 ? 1.2 : -1), CU.Y - 330 + i * 26); ctx.stroke(); ctx.lineWidth = 1.6; for (let i = 3; i < 24; i += 2) { let px = X + ((i * 37) % 23), py = CU.Y - 330 + i * 26; ctx.beginPath(); ctx.moveTo(px, py); for (let k = 0; k < 4; k++) { px += 14 + (i * k * 13) % 17; py += ((i * 7 + k * 11) % 13) - 6; ctx.lineTo(px, py); } ctx.stroke(); }
+  },
+
+  // everything on the banks between x0 and x1, as things to be drawn back to front: [y, draw]
+  bank(st, x0, x1, out) {
+    const D = 46, t = reduceMotion ? 0 : G.clock; for (let i = Math.floor((x0 - 160) / D); i * D < x1 + 160; i++) {
+      const h = hash(i, 71), x = i * D + h % 30; if (x < -100 || (x > CU_JUMP - 60 && x < CU_LAND - 120) || x > CU.end + 1400) continue; const k = cuPart(Math.max(0, x)), L = CU_BANK[k]; let sum = 0; for (const q of L) sum += q[1]; let u = ((h >>> 6) % 1000) / 1000 * sum, kind = L[0][0]; for (const q of L) { if ((u -= q[1]) <= 0) { kind = q[0]; break; } } const v = (h >>> 16) % 7, up = cuMid(x) - cuHalf(x), big = kind === 'chalet' || kind === 'works' || kind === 'ship' || kind === 'falls' || kind === 'crane'; if (big && i % (kind === 'chalet' ? 2 : kind === 'ship' ? 9 : 3)) kind = k === 5 ? 'stala' : k === 3 ? 'crate' : 'pine';
+      const y = up - 18 - (big ? 26 : kind === 'folk' ? 1 : 6 + ((h >>> 11) % 30)); out.push([y, () => this.prop(kind, x, y, v, h, t, st)]);
+      // the near bank: low things only, so nothing hides the ice
+      if (i % 2 === 0) { const y2 = cuMid(x) + cuHalf(x) + 17 + (h >>> 8) % 12, n = (h >>> 13) % 8; if (k === 5) out.push([y2, () => (n < 4 ? this.prop('crystal', x, y2 + 6, v, h, t, st, 0.6) : this.prop('rock', x, y2 + 4, v, h, t, st))]); else if (n < 3) out.push([y2, () => WINTER.penguin(x, y2 + 6, 1.25, { col: v, pose: 'back', sy: 1 + 0.05 * Math.sin(t * 7 + i) })]); else if (n < 5) out.push([y2, () => this.prop('bush', x, y2 + 6, v, h, t, st)]); else if (n === 5) out.push([y2, () => this.prop('rock', x, y2 + 4, v, h, t, st)]); }
     }
-  }
-  function cuPenguin(x, y, s, hop, flap) {
-    ctx.save(); ctx.translate(x, y - hop); ctx.scale(s, s);
-    ctx.fillStyle = '#26324a'; ctx.beginPath(); ctx.ellipse(0, -14, 10, 14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, -11, 6.5, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#26324a';
-    ctx.save(); ctx.translate(-9, -16); ctx.rotate(0.5 + flap); ctx.beginPath(); ctx.ellipse(0, 4, 3, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.translate(9, -16); ctx.rotate(-0.5 - flap); ctx.beginPath(); ctx.ellipse(0, 4, 3, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#fff'; circle(-3, -21, 2.4); ctx.fill(); circle(3, -21, 2.4); ctx.fill();
-    ctx.fillStyle = C.ink; circle(-3, -20.6, 1.2); ctx.fill(); circle(3, -20.6, 1.2); ctx.fill();
-    ctx.fillStyle = '#ffa53d'; ctx.beginPath(); ctx.moveTo(-3, -17); ctx.lineTo(3, -17); ctx.lineTo(0, -13.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffa53d'; ctx.beginPath(); ctx.ellipse(-4, 0, 3.5, 1.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(4, 0, 3.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  },
+  prop(kind, x, y, v, h, t, st, s = 1) {
+    if (kind === 'chalet') { const w = 118 + (v % 3) * 14; GAMES.put(cuPic('Cha' + v, 200, 190, c => WINTER.chalet(c, 100, 182, w, v)), x - 100, y - 182); Lumen.lamp(x, y - 34, 120, '#ffc070', 0.5); if (!reduceMotion) { ctx.fillStyle = 'rgba(255,240,240,0.25)'; for (let i = 0; i < 4; i++) { const u = ((t * 0.3 + i / 4 + v * 0.1) % 1); ctx.globalAlpha = 1 - u; circle(x + w * 0.25 + u * 26, y - w * 0.86 - u * 46, 4 + u * 9); ctx.fill(); } ctx.globalAlpha = 1; } }
+    else if (kind === 'pine') { const S = 74 + (h >>> 4) % 62, q = cuPic('Pin' + v, 90, 150, c => WINTER.pine(c, 45, 144, 136, v), 1.8); const k = S / 136, sw = reduceMotion ? 0 : Math.sin(t * 1.1 + x) * 0.012; ctx.save(); ctx.translate(x, y); ctx.rotate(sw); GAMES.put(q, -45 * k, -144 * k, 90 * k, 150 * k); ctx.restore(); if (cuPart(x) < 3 && v === 2) Lumen.lamp(x, y - S * 0.5, 60, '#ffd98a', 0.25); }
+    else if (kind === 'lantern') { GAMES.put(cuPic('Lan', 40, 110, c => WINTER.lantern(c, 20, 104, 88), 2), x - 20, y - 104); Lumen.lamp(x, y - 74, 190, '#ffcf80', 0.85); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.16; ctx.drawImage(softPuff('#ffcf80'), x - 16, cuMid(x) - cuHalf(x) + 4, 32, 120); ctx.restore(); }
+    else if (kind === 'stall') { GAMES.put(cuPic('Sta' + (v & 3), 110, 110, c => { c.translate(55, 104); CUart.stall(c, v); }, 2), x - 55, y - 104); Lumen.lamp(x, y - 48, 110, '#ffcf80', 0.6); }
+    else if (kind === 'works') { GAMES.put(cuPic('Wor' + (v & 1), 220, 200, c => { c.translate(110, 194); CUart.works(c, v & 1); }), x - 110, y - 194); Lumen.lamp(x, y - 26, 170, '#ff9a4a', 0.9); }
+    else if (kind === 'crane') { GAMES.put(cuPic('Cra', 160, 190, c => { c.translate(40, 184); CUart.crane(c); }), x - 40, y - 184); }
+    else if (kind === 'crate') { GAMES.put(cuPic('Crt' + (v & 1), 84, 60, c => { if (v & 1) { Brush.barrel(c, 22, 54, 34); Brush.barrel(c, 56, 54, 30); } else { Brush.crate(c, 24, 54, 34, {}, 3); Brush.crate(c, 58, 54, 27, {}, 5); } c.fillStyle = '#f4f2fc'; c.beginPath(); c.ellipse(24, 21 + (v & 1), 16, 4, 0, 0, 6.3); c.ellipse(57, 26, 13, 4, 0, 0, 6.3); c.fill(); }), x - 42, y - 54); }
+    else if (kind === 'ship') { GAMES.put(cuPic('Shp', 280, 230, c => { c.translate(136, 206); CUart.ship(c); }), x - 136, y - 206); Lumen.lamp(x, y - 20, 130, '#ffc870', 0.5); }
+    else if (kind === 'deer') { const f = v & 1 ? 1 : -1; ctx.save(); ctx.translate(x, y); ctx.scale(f, 1); GAMES.put(cuPic('Dee' + (v & 1), 80, 80, c => { c.translate(36, 74); CUart.deer(c, v); }, 2), -36, -74 + (reduceMotion ? 0 : Math.max(0, Math.sin(t * 1.6 + x)) * 2)); ctx.restore(); }
+    else if (kind === 'berg') { const w = 70 + (h >>> 5) % 70, q = cuPic('Ber' + v, 130, 90, c => WINTER.berg(c, 65, 86, 124, 78, v + 2)); GAMES.put(q, x - w / 2, y - w * 0.62, w, w * 0.69); }
+    else if (kind === 'falls') { GAMES.put(cuPic('Fal' + (v & 3), 140, 190, c => { Brush.rock(c, 26, 188, 60, { mid: '#5a78ac', lite: '#a8c4ea', dark: '#33507e' }, v); Brush.rock(c, 114, 188, 64, { mid: '#5a78ac', lite: '#a8c4ea', dark: '#33507e' }, v + 3); WINTER.falls(c, 70, 184, 92, 168, v); }), x - 70, y - 180); }
+    else if (kind === 'crystal') { const col = ['#4fd8f4', '#5fa8ff', '#6fffd0', '#ff8fd0'][v & 3], S = (46 + (h >>> 5) % 40) * s; const q = cuPic('Cry' + v, 110, 100, c => WINTER.crystal(c, 55, 94, 84, col, v), 1.8), k = S / 84; GAMES.put(q, x - 55 * k, y - 94 * k, 110 * k, 100 * k); Lumen.lamp(x, y - S * 0.5, 130 * s + 20, col, 0.75); }
+    else if (kind === 'stala') { const q = cuPic('Stl' + v, 70, 130, c => { const g = c.createLinearGradient(0, 0, 70, 0); g.addColorStop(0, '#1c2a60'); g.addColorStop(0.7, '#4a68ac'); g.addColorStop(1, '#7a9cd8'); c.fillStyle = g; const R = Brush.rng(v + 2), H1 = R(70, 120); c.beginPath(); c.moveTo(4, 128); c.quadraticCurveTo(28, 110, 34 + R(-5, 5), 128 - H1); c.quadraticCurveTo(44, 110, 66, 128); c.closePath(); c.fill(); c.strokeStyle = 'rgba(190,220,255,0.6)'; c.lineWidth = 2; for (let j = 0; j < 4; j++) { c.beginPath(); c.arc(36, 128 - H1 * j / 4.6 - 8, 15 - j * 3.2, 0.3, 1.5); c.stroke(); } }); GAMES.put(q, x - 35, y - 124); }
+    else if (kind === 'rock') { const dk = cuPart(x) === 5; GAMES.put(cuPic('Rok' + (v & 3) + dk, 90, 70, c => { Brush.rock(c, 45, 62, 58, dk ? { mid: '#3a5296', lite: '#7a9ce0', dark: '#1c2c64' } : { mid: '#7a86ac', lite: '#c0cce6', dark: '#4a5680' }, v & 3); if (!dk) { c.fillStyle = '#f6f9ff'; c.beginPath(); c.ellipse(46, 33, 17, 5, 0, 0, 6.3); c.ellipse(38, 37, 11, 4, -0.3, 0, 6.3); c.fill(); } }), x - 36, y - 48, 72, 56); }
+    else if (kind === 'bush') GAMES.put(cuPic('Bus' + (v & 3), 60, 44, c => { Brush.bush(c, 30, 40, 40, { leaf: ['#3f7f7a', '#4a8a78'][v & 1], berry: '#ff6a5a' }, v); c.fillStyle = 'rgba(246,249,255,0.95)'; for (let j = 0; j < 5; j++) { c.beginPath(); c.ellipse(12 + j * 9, 14 + Math.abs(j - 2) * 4, 7, 3.6, 0, 0, 6.3); c.fill(); } }), x - 30, y - 38);
+    else { // folk: penguins and friends on the bank, on their feet as the stone comes by
+      const near = Math.abs(x - st.s.x) < 330 || st.party, hop = near && !reduceMotion ? Math.abs(Math.sin(t * 7 + v + x)) * 7 : 0; if (v < 5) { WINTER.penguin(x, y - hop, 1.12, { col: v, pose: near ? 'flap' : 'stand', face: st.s.x < x ? -1 : 1 }); if (v < 3) WINTER.penguin(x + 21, y - 2 - (near ? Math.abs(Math.cos(t * 6 + x)) * 6 : 0), 0.95, { col: v + 2, pose: near && v ? 'flap' : 'stand', face: st.s.x < x ? -1 : 1 }); } else { const q = cuPic('Fan' + (h % 9) + near, 50, 56, c => GAMES.fan(c, 25, 48, 1.35, Brush.rng(h % 9 + 3), near), 2); GAMES.put(q, x - 25, y - 48 - hop); }
+    }
+  },
+
+  draw() {
+    const st = G.mst, s = st.s, t = reduceMotion ? 0 : G.clock, z = Cam.z; ctx.save(); this.tilt(); const x0 = Cam.x - 60 - Math.abs(st.tl || 0) * 400, x1 = Cam.x + W / z + 60 + Math.abs(st.tl || 0) * 400; this.land(st, x0, x1); Lumen.mark(); const L = [];
+    if (G.mode === 'play' && (st.ph === 'slide' || (st.ph === 'ride' && !s.air))) this.path(st); this.bank(st, x0, x1, L);
+    for (const q of st.items) { if (q.dead || q.x < x0 - 60 || q.x > x1 + 60 || q.k === 'hole') continue; if (q.k === 'snow') { for (const c of q.c) if (c.k) { const sp = cuPic('Sno' + ((c.x | 0) % 3), 80, 50, (d) => { const g = d.createLinearGradient(0, 4, 0, 46); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#b4c2ec'); d.fillStyle = g; const o = (c.x | 0) % 3; for (const [a, b, r] of [[24, 30, 15], [42, 25, 18 + o], [58, 31, 13 + o]]) { d.beginPath(); d.ellipse(a, b, r, r * 0.72, 0, 0, 6.3); d.fill(); } }); L.push([c.y - 14, () => GAMES.put(sp, c.x - 32 * c.s, c.y - 22 * c.s, 64 * c.s, 40 * c.s)]); } continue; } L.push([q.k === 'ice' && q.t < 1.25 ? q.y + 200 : q.k === 'ball' ? (cuBall(q, st.T) || { y: q.y - 30 }).y : q.y, () => this.item(q, st, t)]); }
+    if (!s.gone) L.push([st.ph === 'ride' ? s.y : s.y + 14, () => this.stone(st, t)]); this.train(st, t, L); st.h.forEach(h => L.push([h.on !== false || st.ph === 'ride' ? s.y + 15 : h.y, () => this.hero(st, h, t)]));
+    L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1](); for (const f of st.fly) if (f.hat !== undefined) { ctx.save(); ctx.translate(f.x + f.vx * f.t, f.y + (f.vy || 0) * f.t * 0.4 - 260 * f.t + 620 * f.t * f.t); ctx.rotate(f.t * 11); ctx.fillStyle = ['#2a2d48', '#4fa8e0', '#8a93b8', '#e2574c'][f.hat]; rr(-8, -5, 16, 9, 2); ctx.fill(); rr(-11, 3, 22, 3, 1.5); ctx.fill(); ctx.restore(); }
+    if (s.gone) { const u = 1.25 - s.gone, k = clamp((u - 0.55) / 0.7, 0, 1); if (k > 0) { ctx.save(); ctx.beginPath(); ctx.rect(s.gx - 200, s.gy - 300, 400, 300 + 8); ctx.clip(); ctx.translate(s.gx, s.gy + 90 - k * 118); this.orca(); ctx.restore(); } }
     ctx.restore();
-  }
-  function cuSeal(x, y, s, hop, clap) {
-    ctx.save(); ctx.translate(x, y - hop); ctx.scale(s, s);
-    ctx.fillStyle = '#8c9bb0'; ctx.beginPath(); ctx.ellipse(0, -10, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -21, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#b8c4d4'; ctx.beginPath(); ctx.ellipse(0, -8, 7, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6f7d92';
-    ctx.save(); ctx.translate(-9, -10); ctx.rotate(-0.9 + clap); ctx.beginPath(); ctx.ellipse(0, -5, 3, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.translate(9, -10); ctx.rotate(0.9 - clap); ctx.beginPath(); ctx.ellipse(0, -5, 3, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = C.ink; circle(-3, -23, 1.6); ctx.fill(); circle(3, -23, 1.6); ctx.fill();
-    ctx.fillStyle = '#3c4256'; circle(0, -19.5, 1.8); ctx.fill();
-    ctx.restore();
-  }
-  function cuSnowman(g) {
-    const w = Math.sin(g.wob * 30) * g.wob * 0.25;
-    ctx.save(); ctx.translate(g.x, g.y); ctx.globalAlpha = 1 - 0.55 * (g.fade || 0);
-    ctx.fillStyle = 'rgba(60,90,130,0.18)'; ctx.beginPath(); ctx.ellipse(0, 4, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.rotate(w);
-    // painted once: three snowballs with a blue shaded side, sparkles and a lit rim, twig arms, coal eyes and buttons
-    // with a glint, a carrot with ridges, a knitted scarf and a top hat with a band
-    blitSprite(rkPic('cuSnowman', 60, 80, 30, 66, c => {
-      c.lineCap = 'round';
-      c.strokeStyle = '#6b4a2e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -29); c.lineTo(-24, -38); c.moveTo(-19, -35); c.lineTo(-22, -42); c.moveTo(10, -29); c.lineTo(23, -36); c.moveTo(18, -33); c.lineTo(24, -30); c.stroke();
-      for (const [by, r] of [[-6, 16], [-27, 11.5], [-43, 8.5]]) {
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, by, r, 0, Math.PI * 2); c.fill();
-        c.save(); c.beginPath(); c.arc(0, by, r, 0, Math.PI * 2); c.clip();
-        c.fillStyle = '#d7e8f7'; c.beginPath(); c.arc(r * 0.35, by + r * 0.35, r, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(-r * 0.12, by - r * 0.12, r * 0.86, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(170,205,235,0.5)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(-r * 0.6 + hash(k, r | 0) % (r * 1.2), by - r * 0.5 + hash(k + 9, r | 0) % (r * 1.1), 0.9, 0, Math.PI * 2); c.fill(); }
-        c.restore();
-        c.strokeStyle = '#a9c8e6'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, by, r, 0, Math.PI * 2); c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, by, r - 2, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
-      }
-      const coal = (x, y, r) => { c.fillStyle = '#26243f'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(x - r * 0.5, y - r * 0.6, r * 0.6, r * 0.6); };
-      coal(-3, -45, 1.5); coal(3, -45, 1.5); coal(0, -30, 1.6); coal(0, -24, 1.6); coal(0, -10, 1.8);
-      c.fillStyle = '#ff8a3d'; c.beginPath(); c.moveTo(0, -43); c.lineTo(10, -41); c.lineTo(0, -39.5); c.closePath(); c.fill();
-      c.strokeStyle = '#c55a1a'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(4, -42.3); c.lineTo(4, -40.2); c.moveTo(7, -41.6); c.lineTo(7, -40.6); c.stroke();
-      // scarf
-      c.fillStyle = '#d9425a'; c.fillRect(-9, -36, 18, 4); c.fillRect(4, -34, 4, 10);
-      c.fillStyle = '#ffffff'; c.fillRect(-9, -35, 18, 1); c.fillRect(4, -29, 4, 1.2);
-      c.fillStyle = 'rgba(80,10,30,0.35)'; c.fillRect(-9, -33, 18, 1); c.fillRect(7, -34, 1, 10);
-      c.fillStyle = '#d9425a'; for (let k = 0; k < 3; k++) c.fillRect(4.2 + k * 1.4, -24, 0.8, 2);
-      // hat
-      c.fillStyle = '#3a3f66'; c.fillRect(-7, -58, 14, 9); c.fillRect(-10, -50, 20, 3);
-      c.fillStyle = '#5b95ff'; c.fillRect(-7, -52.5, 14, 2.5);
-      c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-7, -58, 2.5, 9); c.fillRect(-10, -50, 20, 0.8);
-      c.strokeStyle = '#232644'; c.lineWidth = 1; c.strokeRect(-7, -58, 14, 9); c.strokeRect(-10, -50, 20, 3);
-    }), 0, 0);
-    ctx.restore();
-  }
-  // a stone's body, painted once per owner: polished granite (specks, a lit rim, a darker lower-right), a coloured cap
-  // ring with its own shading; the handle is drawn live on top (it turns with the spin)
-  function cuPaintStone(c, r, owner) {
-    const col = owner === 0 || owner === 1 ? PCOL[owner] : '#bbbbbb', dk = owner === 0 || owner === 1 ? PDARK[owner] : '#888888';
-    c.fillStyle = '#7d8598'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
-    c.save(); c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.clip();
-    c.fillStyle = '#9aa1b2'; c.beginPath(); c.arc(-1.5, -1.5, r - 1.5, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#b9c0cf'; c.beginPath(); c.arc(-4, -4, r * 0.55, 0, Math.PI * 2); c.fill();
-    for (let k = 0; k < 40; k++) { const a = hash(k, 31) / 4294967296 * Math.PI * 2, d = (hash(k, 32) % 100) / 100 * r; c.fillStyle = k % 3 ? 'rgba(40,44,66,0.35)' : 'rgba(255,255,255,0.55)'; c.fillRect(Math.cos(a) * d, Math.sin(a) * d, 1, 1); }
-    c.restore();
-    c.strokeStyle = 'rgba(255,255,255,0.65)'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r - 1.2, Math.PI * 1.0, Math.PI * 1.55); c.stroke();
-    c.strokeStyle = '#535a6e'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
-    // the cap
-    const cr = r * 0.62;
-    c.fillStyle = col; c.beginPath(); c.arc(0, 0, cr, 0, Math.PI * 2); c.fill();
-    c.save(); c.beginPath(); c.arc(0, 0, cr, 0, Math.PI * 2); c.clip();
-    c.fillStyle = dk; c.globalAlpha = 0.35; c.beginPath(); c.arc(2, 2, cr, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
-    c.fillStyle = col; c.beginPath(); c.arc(-0.6, -0.6, cr - 1.6, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-2.5, -3, cr * 0.5, cr * 0.25, -0.6, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.strokeStyle = dk; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, cr, 0, Math.PI * 2); c.stroke();
-  }
-  function cuStone(s, alpha) {
-    const fade = s.leaving ? clamp(1 - s.leaving / 1.4, 0, 1) : 1;
-    ctx.save(); ctx.globalAlpha = (alpha == null ? 1 : alpha) * fade; ctx.translate(s.x, s.y);
-    const pop = s.pop > 0 ? 1 + 0.18 * Math.sin((1.2 - s.pop) * 12) * s.pop : 1;
-    ctx.scale(pop, pop);
-    ctx.fillStyle = 'rgba(40,70,110,0.22)'; circle(1.5, 2.5, s.r + 1); ctx.fill();
-    if (s.owner === 'robot') {
-      // a riveted red shell with a lit dome, a darker lower edge and a seam
-      blitSprite(rkPic('cuRobot|' + s.r, s.r * 2 + 6, s.r * 2 + 6, s.r + 3, s.r + 3, c => {
-        const r = s.r;
-        c.fillStyle = '#c23a48'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#e04a55'; c.beginPath(); c.arc(-1, -1.2, r - 1.6, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ff7b84'; c.beginPath(); c.arc(-3, -4, r * 0.45, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.ellipse(-4, -6, r * 0.25, r * 0.12, -0.6, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = 'rgba(120,20,40,0.45)'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, 0, r * 0.82, 0.2, Math.PI - 0.2); c.stroke();
-        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.2; rkRivet(c, Math.cos(a) * (r - 2.3), Math.sin(a) * (r - 2.3), 0.8, '#d9dbe8'); }
-        c.strokeStyle = '#8f2032'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
-      }), 0, 0);
-      // antenna
-      ctx.strokeStyle = '#5b5f7a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -s.r + 2); ctx.lineTo(0, -s.r - 6); ctx.stroke();
-      ctx.strokeStyle = '#a9adc4'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-0.5, -s.r + 2); ctx.lineTo(-0.5, -s.r - 5); ctx.stroke();
-      ctx.fillStyle = (G.clock * 3) % 1 < 0.5 ? '#ffe066' : '#ff9f43'; circle(0, -s.r - 7, 2.6); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(-0.8, -s.r - 7.8, 0.9); ctx.fill();
-      // grumpy face (dizzy after a bump)
-      const dizzy = (s.face || 0) > 0.2 || s.leaving;
-      ctx.fillStyle = '#fff'; rr(-8, -4, 16, 7, 3); ctx.fill();
-      ctx.strokeStyle = '#8f2032'; ctx.lineWidth = 1; rr(-8, -4, 16, 7, 3); ctx.stroke();
-      ctx.fillStyle = C.ink;
-      if (dizzy) { ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x  x', 0, -0.5); }
-      else { circle(-4, 0, 1.6); ctx.fill(); circle(4, 0, 1.6); ctx.fill(); }
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(-8, -7); ctx.lineTo(-2, -5); ctx.moveTo(8, -7); ctx.lineTo(2, -5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-4, 7.5); ctx.quadraticCurveTo(0, dizzy ? 9 : 5, 4, 7.5); ctx.stroke();
-    } else {
-      const ow = s.owner === 0 || s.owner === 1 ? s.owner : 'x';
-      blitSprite(rkPic('cuStone|' + s.r + '|' + ow, s.r * 2 + 4, s.r * 2 + 4, s.r + 2, s.r + 2, c => cuPaintStone(c, s.r, s.owner)), 0, 0);
-      // the handle shows the spin: a white grip with a shaded side, a lit top and a dark pivot
-      ctx.rotate(s.rot);
-      ctx.fillStyle = 'rgba(28,26,54,0.25)'; rr(-1.5, -s.r * 0.75 + 1, 5, s.r * 1.1, 2.5); ctx.fill();
-      ctx.fillStyle = '#ffffff'; rr(-2.5, -s.r * 0.75, 5, s.r * 1.1, 2.5); ctx.fill();
-      ctx.fillStyle = '#d6dbe6'; ctx.fillRect(0.8, -s.r * 0.75 + 2, 1.7, s.r * 1.1 - 4);
-      ctx.strokeStyle = '#8a90a8'; ctx.lineWidth = 0.8; rr(-2.5, -s.r * 0.75, 5, s.r * 1.1, 2.5); ctx.stroke();
-      ctx.fillStyle = 'rgba(28,26,54,0.45)'; circle(0, 0, 2.2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(-0.6, -0.6, 0.7); ctx.fill();
-    }
-    ctx.restore();
-  }
-  // the sheet's wooden boards: planks with grain and joints, a lit top and left, a shaded foot and right, nail
-  // heads at the joints; painted once
-  function cuPaintBoards(c) {
-    const S = K.sheet, x0 = S.x0 - 10, y0 = S.y0 - 4, w = S.x1 - S.x0 + 20, h = S.y1 - S.y0 + 10, col = '#c99760';
-    c.fillStyle = col; c.fillRect(x0, y0, w, h);
-    const joints = []; for (let x = S.x0 + 60; x < S.x1; x += 120) joints.push(x - x0);
-    rkBoard(c, x0, y0, w, 6, '#cf9c64', 701, { nails: false, r: 1, lw: 1, joints });
-    rkBoard(c, x0, S.y1, w, 6, '#c3915a', 702, { nails: false, r: 1, lw: 1, joints });
-    rkBoard(c, x0, y0, 10, h, '#c99760', 703, { vert: true, nails: false, r: 1, lw: 1 });
-    rkBoard(c, S.x1, y0, 10, h, '#c08d55', 704, { vert: true, nails: false, r: 1, lw: 1 });
-    for (const jx of joints) for (const ny of [y0 + 3, S.y1 + 3]) { rkNail(c, x0 + jx - 3, ny, 0.9, '#b8bdcc'); rkNail(c, x0 + jx + 3, ny, 0.9, '#b8bdcc'); }
-    for (const ny of [y0 + 30, S.y1 - 30]) { rkNail(c, x0 + 5, ny, 1, '#b8bdcc'); rkNail(c, S.x1 + 5, ny, 1, '#b8bdcc'); }
-    // a navy pad strip on the inside edge (where stones bump)
-    c.fillStyle = '#2f4f7f'; c.fillRect(S.x0 - 2, S.y0 + 2, 2, S.y1 - S.y0 - 2); c.fillRect(S.x1, S.y0 + 2, 2, S.y1 - S.y0 - 2);
-    c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x0, y0, w, 1); c.fillRect(x0, y0, 1, h);
-    c.strokeStyle = shade(col, 0.6); c.lineWidth = 1.2; c.strokeRect(x0 + 0.6, y0 + 0.6, w - 1.2, h - 1.2);
-  }
-  function cuPaintIce(c, lucky) {
-    const S = K.sheet;
-    const ice = c.createLinearGradient(0, S.y0, 0, S.y1);
-    ice.addColorStop(0, CU_ICE); ice.addColorStop(0.5, '#f6fbff'); ice.addColorStop(1, CU_ICE2);
-    c.fillStyle = ice; c.fillRect(S.x0, S.y0, S.x1 - S.x0, S.y1 - S.y0);
-    // soft reflections of the arena lights, and the ice darkening where it meets the boards
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath();
-    for (const [x, w] of [[180, 44], [250, 14], [560, 60], [640, 16]]) { c.moveTo(x, S.y0); c.lineTo(x + w, S.y0); c.lineTo(x + w - 90, S.y1); c.lineTo(x - 90, S.y1); c.closePath(); }
-    c.fill();
-    c.fillStyle = 'rgba(80,120,170,0.16)'; c.fillRect(S.x0, S.y0, S.x1 - S.x0, 6); c.fillRect(S.x0, S.y0, 5, S.y1 - S.y0);
-    c.fillStyle = 'rgba(80,120,170,0.08)'; c.fillRect(S.x0, S.y0 + 6, S.x1 - S.x0, 6);
-    c.fillStyle = lucky ? 'rgba(255,215,90,0.35)' : 'rgba(150,190,225,0.35)';
-    for (let k = 0; k < 160; k++) { const x = S.x0 + (hash(k, 11) % (S.x1 - S.x0)), y = S.y0 + (hash(k, 13) % (S.y1 - S.y0)); c.beginPath(); c.arc(x, y, lucky ? 1.6 : 1.1, 0, Math.PI * 2); c.fill(); }
-    c.strokeStyle = 'rgba(160,200,230,0.5)'; c.lineWidth = 1;
-    for (let k = 0; k < 18; k++) { const x = S.x0 + (hash(k, 21) % (S.x1 - S.x0 - 60)), y = S.y0 + 10 + (hash(k, 23) % (S.y1 - S.y0 - 20)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + (k % 3) * 12, y + (k % 2 ? 4 : -3)); c.stroke(); }
-    // fine pebble (thousands of tiny frozen droplets), skate and stone tracks down the middle, a few frost flecks
-    for (let k = 0; k < 900; k++) { const h = hash(k, 17), x = S.x0 + 2 + h % (S.x1 - S.x0 - 4), y = S.y0 + 2 + (h >>> 10) % (S.y1 - S.y0 - 4); c.fillStyle = (h >>> 20) % 3 ? 'rgba(170,200,230,0.28)' : 'rgba(255,255,255,0.8)'; c.fillRect(x, y, 1, 1); }
-    c.strokeStyle = 'rgba(140,180,215,0.22)'; c.lineWidth = 0.8;
-    for (let k = 0; k < 7; k++) { const y = K.lineY - 40 + hash(k, 27) % 80; c.beginPath(); c.moveTo(K.relX + 20 + hash(k, 28) % 60, y); c.bezierCurveTo(400, y + (hash(k, 29) % 30) - 15, 600, y + (hash(k, 30) % 40) - 20, K.button.x - 20 + hash(k, 31) % 40, K.lineY + (hash(k, 32) % 60) - 30); c.stroke(); }
-    c.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 40; k++) { const h = hash(k, 33); c.beginPath(); c.arc(S.x0 + 6 + h % 20, S.y0 + 6 + (h >>> 8) % (S.y1 - S.y0 - 12), 1 + (h >>> 16) % 2, 0, Math.PI * 2); c.fill(); }
-  }
-  function cuDrawArena(st) {
-    const S = K.sheet, big = hudBig();
-    // sky and far mountains
-    const sky = ctx.createLinearGradient(0, 0, 0, 120);
-    sky.addColorStop(0, C.skyTop); sky.addColorStop(1, C.skyBot);
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 130);
-    ctx.fillStyle = C.hillFar; ctx.beginPath(); ctx.moveTo(0, 70);
-    for (let x = 0; x <= W; x += 60) ctx.lineTo(x, 40 + ((hash(x, 1) % 34)) + (x % 120 ? 18 : 0));
-    ctx.lineTo(W, 130); ctx.lineTo(0, 130); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    for (let x = 0; x <= W; x += 120) { const y = 40 + (hash(x, 1) % 34); ctx.beginPath(); ctx.moveTo(x - 12, y + 9); ctx.lineTo(x, y); ctx.lineTo(x + 12, y + 9); ctx.closePath(); ctx.fill(); }
-    // the stands with the crowd (penguins and seals)
-    ctx.fillStyle = '#5d7fa8'; ctx.fillRect(0, 74, W, 82);
-    for (let r = 0; r < 3; r++) {
-      ctx.fillStyle = r % 2 ? '#6c8fba' : '#7a9cc6'; ctx.fillRect(0, 84 + r * 22, W, 12);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, 84 + r * 22, W, 1.5);
-      ctx.fillStyle = 'rgba(30,50,90,0.25)'; ctx.fillRect(0, 96 + r * 22, W, 2);
-    }
-    // the stand's roof edge and its supports
-    ctx.fillStyle = '#4a6a94'; ctx.fillRect(0, 72, W, 5); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(0, 72, W, 1.5);
-    ctx.fillStyle = 'rgba(40,60,100,0.35)'; for (let x = 120; x < W; x += 240) ctx.fillRect(x - 3, 77, 6, 63);
-    const ch = st.cheer || 0;
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 24; i++) {
-      const x = 22 + i * 40 + (r % 2) * 20, y = 98 + r * 22, h = hash(i, r), bob = ch > 0 ? Math.abs(Math.sin(G.clock * 10 + i + r)) * 6 * Math.min(1, ch) : Math.abs(Math.sin(G.clock * 1.5 + h)) * 1.2;
-      if (h % 3 === 0) cuSeal(x, y, 0.62, bob, ch > 0 ? Math.sin(G.clock * 16 + i) * 0.5 : 0);
-      else cuPenguin(x, y, 0.62, bob, ch > 0 ? Math.sin(G.clock * 18 + i) * 0.6 : 0);
-    }
-    // the banner on the boards: a row of snowflakes (Winter Games, no real logos or rings)
-    ctx.fillStyle = '#2f4f7f'; ctx.fillRect(0, 140, W, 22);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, 140, W, 2); ctx.fillStyle = 'rgba(10,20,50,0.35)'; ctx.fillRect(0, 160, W, 2);
-    const flakeCols = ['#9fd8ff', '#ffffff', '#c9b8ff', '#7fe0d8', '#d6e2f0'];
-    const bx = W / 2;
-    ctx.font = '15px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff'; ctx.fillText('WINTER  GAMES', bx - 160, 151.5); ctx.fillText('CURLING', bx + 170, 151.5);
-    for (let i = 0; i < 5; i++) cuFlake(bx - 50 + i * 25, 151, 7, flakeCols[i], 1.6);
-    for (const x of [70, 200, 760, 890]) cuFlake(x, 151, 6, 'rgba(255,255,255,0.75)', 1.4);
-    // snow bank at the bottom: one cached picture (rounded drifts with blue shade on their undersides, a lit crest,
-    // wind ripples, sparkles, a few footprints and pebbles poking through)
-    rkPut('cuBank', 0, S.y1, W, H - S.y1, 0, 0, g => {
-      const by = 0, hh = H - S.y1;
-      g.fillStyle = '#e8f3fc'; g.fillRect(0, by, W, hh);
-      const drift = (x, y, r, col, shadeCol) => {
-        g.fillStyle = shadeCol; g.beginPath(); g.arc(x + r * 0.12, y + r * 0.1, r, 0, Math.PI * 2); g.fill();
-        g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      };
-      for (let x = -20; x < W + 40; x += 46) drift(x, 34 + (hash(x, 9) % 12), 28, '#ddeefa', '#bcd6ee');
-      for (let x = 0; x < W + 40; x += 38) drift(x, 48 + (hash(x, 4) % 14), 24, '#ffffff', '#dfecf8');
-      // blue shade low on each front drift and a lit crest high on it
-      for (let x = 0; x < W + 40; x += 38) {
-        const y = 48 + (hash(x, 4) % 14);
-        g.save(); g.beginPath(); g.arc(x, y, 24, 0, Math.PI * 2); g.clip();
-        g.fillStyle = 'rgba(150,185,225,0.2)'; g.beginPath(); g.ellipse(x + 10, y + 16, 24, 14, 0, 0, Math.PI * 2); g.fill();
-        g.restore();
-        g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(x - 8, y - 10, 8, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 22.5, Math.PI * 1.1, Math.PI * 1.55); g.stroke();
-        
-      }
-      // wind ripples in the snow
-      g.strokeStyle = 'rgba(150,185,225,0.35)'; g.lineWidth = 1.1; g.beginPath();
-      for (let k = 0; k < 26; k++) { const h = hash(k, 71), x = h % W, y = 30 + (h >>> 10) % 30, w = 12 + (h >>> 20) % 16; g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 3, x + w, y); }
-      g.stroke();
-      // footprints wandering along, and a pebble or two poking through
-      for (let k = 0; k < 14; k++) { const x = 30 + k * 66 + (hash(k, 72) % 20), y = 24 + (k % 2) * 6 + (hash(k, 73) % 6); g.fillStyle = 'rgba(140,175,215,0.4)'; g.beginPath(); g.ellipse(x, y, 3, 1.6, 0.2, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(x - 2, y - 1.8, 4, 0.8); }
-      for (const [x, y] of [[330, 36], [612, 30], [905, 40]]) { rkPebble(g, x, y, 3.2, 2.2, '#8a96aa', 0.2); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x - 0.5, y - 1.8, 3, 1, 0, Math.PI, 0); g.fill(); }
-      // shadow of the sheet's boards on the bank, then sparkles
-      const sh = g.createLinearGradient(0, 0, 0, 26); sh.addColorStop(0, 'rgba(90,130,180,0.3)'); sh.addColorStop(1, 'rgba(90,130,180,0)');
-      g.fillStyle = sh; g.fillRect(0, 0, W, 26);
-      g.fillStyle = 'rgba(200,225,245,0.9)'; for (let k = 0; k < 40; k++) { const h = hash(k, 61); g.beginPath(); g.arc(h % W, 30 + (h >> 10) % 40, 1.2, 0, Math.PI * 2); g.fill(); }
-      g.fillStyle = '#ffffff';
-      for (let k = 0; k < 18; k++) { const h = hash(k, 62), x = h % W, y = 20 + (h >>> 10) % 60; g.fillRect(x - 2, y - 0.4, 4, 0.8); g.fillRect(x - 0.4, y - 2, 0.8, 4); }
-    });
-    // cheering penguins and seals on the snow bank (away from the middle, where touch players look)
-    const fans = [[70, 510, 0], [120, 520, 1], [250, 512, 0], [395, 522, 0], [560, 516, 1], [700, 520, 0], [840, 512, 1], [900, 522, 0]];
-    fans.forEach(([x, y, k], i) => {
-      const bob = ch > 0 ? Math.abs(Math.sin(G.clock * 9 + i * 1.3)) * 10 * Math.min(1, ch) : 0;
-      if (k) cuSeal(x, y, 1, bob, ch > 0 ? Math.sin(G.clock * 15 + i) * 0.6 : 0); else cuPenguin(x, y, 1, bob, ch > 0 ? Math.sin(G.clock * 17 + i) * 0.7 : 0);
-    });
-    // little flags in the snow
-    for (const [x, col] of [[180, '#9fd8ff'], [470, '#c9b8ff'], [770, '#7fe0d8']]) {
-      ctx.strokeStyle = '#6b7a99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 500); ctx.lineTo(x, 466); ctx.stroke();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, 466); ctx.lineTo(x + 18, 472 + Math.sin(G.clock * 3 + x) * 2); ctx.lineTo(x, 478); ctx.closePath(); ctx.fill();
-    }
-    // the sheet: boards, ice, lines and the house
-    ctx.fillStyle = 'rgba(40,60,100,0.25)'; ctx.fillRect(S.x0 - 6, S.y1 + 6, S.x1 - S.x0 + 16, 6);
-    // boards and ice (with its pebble, scratches and light reflections) are one picture per look
-    rkPut('cuSheet|' + (st.lucky ? 1 : 0), S.x0 - 12, S.y0 - 6, S.x1 - S.x0 + 26, S.y1 - S.y0 + 20, 0, 0, c => { c.translate(-(S.x0 - 12), -(S.y0 - 6)); cuPaintBoards(c); cuPaintIce(c, st.lucky); });
-    // house rings
-    const B = K.button;
-    ctx.fillStyle = CU_BLUE; circle(B.x, B.y, K.rings[2]); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(B.x, B.y, K.rings[1]); ctx.fill();
-    ctx.fillStyle = CU_RED; circle(B.x, B.y, K.rings[0]); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(B.x, B.y, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(30,60,120,0.35)'; ctx.lineWidth = 1.2; for (const r of [K.rings[2], K.rings[1], K.rings[0], 7]) { circle(B.x, B.y, r); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(B.x - K.rings[2] * 0.3, B.y - K.rings[2] * 0.45, K.rings[2] * 0.45, K.rings[2] * 0.14, -0.4, 0, Math.PI * 2); ctx.fill();
-    // ring values (small, so kids can read what each ring is worth)
-    ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillText('1', B.x + 45, B.y - 38);
-    ctx.fillStyle = 'rgba(79,143,224,0.9)'; ctx.fillText('2', B.x + 33, B.y - 22);
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillText('3', B.x + 13, B.y - 10);
-    // lines: centre, tee, hog (red), back, and the hack
-    ctx.strokeStyle = 'rgba(40,70,110,0.45)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(K.hackX + 14, K.lineY); ctx.lineTo(K.back + 30, K.lineY); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(B.x, S.y0); ctx.lineTo(B.x, S.y1); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(K.back, S.y0); ctx.lineTo(K.back, S.y1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(230,80,100,0.75)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(K.hog, S.y0); ctx.lineTo(K.hog, S.y1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(40,70,110,0.3)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(150, S.y0); ctx.lineTo(150, S.y1); ctx.stroke();
-    // the hack: two rubber foot blocks with treads, a lit edge and a shadow
-    rkPut('cuHack', K.hackX - 14, K.lineY, 16, 36, 2, 18, c => {
-      for (const y of [-16, 4]) {
-        c.fillStyle = 'rgba(40,60,100,0.25)'; rkRR(c, 1, y + 1.5, 10, 12, 3); c.fill();
-        rkMetal(c, 0, y, 10, 12, 3, '#3a384f', y, { rivets: false, lw: 1.2 });
-        c.fillStyle = '#1c1a2c'; for (let k = 0; k < 4; k++) c.fillRect(2, y + 2.5 + k * 2.4, 6, 1);
-      }
-    });
-    // the hog line's label (once per end, at the start)
-    if (!big) {
-      ctx.font = '700 10px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle = 'rgba(200,60,80,0.7)';
-      ctx.save(); ctx.translate(K.hog - 8, S.y1 - 34); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('HOG LINE', 0, 0); ctx.restore();
-    }
-    // snow patches
-    if (st.snow) {
-      const sn = st.snow;
-      for (let cy = 0; cy < sn.h; cy++) for (let cx = 0; cx < sn.w; cx++) {
-        const a = sn.a[cy * sn.w + cx]; if (a <= 0.02) continue;
-        const x = S.x0 + (cx + 0.5) * SNOW_C, y = S.y0 + (cy + 0.5) * SNOW_C, h = hash(cx, cy);
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.55 + 0.45 * a).toFixed(2) + ')';
-        circle(x + (h % 5) - 2, y + ((h >> 3) % 5) - 2, 4 + 4 * a); ctx.fill();
-        if (a > 0.5 && h % 4 === 0) { ctx.fillStyle = 'rgba(170,205,235,0.6)'; circle(x + 2, y + 3, 2.2); ctx.fill(); }
-      }
-    }
-  }
+  },
+  orca() { const sp = cuPic('Orc', 150, 130, c => { c.translate(75, 120); const g = c.createLinearGradient(-40, 0, 40, 0); g.addColorStop(0, '#0d1430'); g.addColorStop(1, '#33416e'); c.fillStyle = g; c.beginPath(); c.moveTo(-42, 10); c.bezierCurveTo(-46, -60, -26, -100, 6, -106); c.bezierCurveTo(34, -98, 46, -56, 42, 10); c.fill(); c.fillStyle = '#f6fbff'; c.beginPath(); c.moveTo(-8, 10); c.bezierCurveTo(-4, -30, 12, -70, 24, -88); c.bezierCurveTo(40, -60, 42, -30, 40, 10); c.fill(); c.beginPath(); c.ellipse(-8, -74, 6, 12, 0.5, 0, 6.3); c.fill(); c.fillStyle = '#0a0e22'; circleOn(c, 3, -66, 3.4); c.fill(); c.fillStyle = '#fff'; circleOn(c, 4, -67.4, 1.2); c.fill(); c.strokeStyle = '#33416e'; c.lineWidth = 3; c.beginPath(); c.moveTo(24, -86); c.quadraticCurveTo(30, -62, 18, -52); c.stroke(); }); GAMES.put(sp, -75, -110); },
+  // where it is heading, as soft arrows on the ice: red when something is in the way
+  path(st) {
+    const s = st.s; let x = s.x, y = s.y, vx = s.vx, vy = s.vy, bad = false; const last = st.part === 7, D = 1 / 40, ride = st.ph === 'ride', near = st.items.filter(q => !q.dead && (q.k === 'rock' || q.k === 'hole') && q.x > s.x && q.x < s.x + 800); let n = 0;
+    for (let i = 1; i < (ride ? 48 : 76); i++) { const k = ride ? 1 : 0; if (!ride) vx += ((last ? 0 : 112) - vx) * (last ? 0.36 : 0.5) * D; vy *= Math.exp(-D * (ride ? 1.7 : 1.5)); x += vx * D; y += vy * D; const m = cuMid(x), hw = cuHalf(x) - 32; if (Math.abs(y - m) > hw) { y = m + Math.sign(y - m) * hw; vy *= -0.55; } for (const q of near) if (cuDist(x, y, q.x, q.y) < (q.k === 'hole' ? q.r * 0.95 : CU.R + q.r * 0.8)) bad = true; if (i % 9 === 4 && x - s.x > 54 + k) { n++; const a = Math.atan2(vy, Math.max(60, vx)), p = 0.8 + 0.2 * Math.sin(G.clock * 7 - n * 1.1); ctx.save(); ctx.translate(x, y); ctx.rotate(a * 0.8); ctx.scale(1, 0.62); ctx.globalAlpha = (0.72 - n * 0.055) * p; ctx.strokeStyle = bad ? '#ff5a4a' : '#ffffff'; ctx.lineWidth = 6.5; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-8, -12); ctx.lineTo(5, 0); ctx.lineTo(-8, 12); ctx.stroke(); ctx.restore(); } if (bad && i % 9 === 4) break; } ctx.globalAlpha = 1;
+  },
+  stone(st, t) {
+    const s = st.s, x = s.x, y = s.y - s.z, wob = s.wob > 0 ? Math.sin(s.wob * 34) * s.wob * 0.12 : 0; ctx.fillStyle = `rgba(24,40,100,${s.air ? 0 : 0.32})`; ctx.beginPath(); ctx.ellipse(x - 3, s.y + 9, 50 * (1 - Math.min(0.4, s.z / 900)), 30 * (1 - Math.min(0.4, s.z / 900)), 0, 0, 6.3); ctx.fill(); const n = Math.min(15, st.n - st.fly.filter(f => f.hat === undefined).length), list = [];
+    for (let i = 0; i < n; i++) { const inner = i >= 9, a = (inner ? (i - 9) * 1.047 : i * 0.698) + s.rot * 0.25, q = inner ? 0.42 : 0.82; list.push([Math.sin(a), Math.cos(a) * 46 * q, Math.sin(a) * 28 * q, i]); } list.sort((a, b) => a[0] - b[0]);
+    const pens = front => { if (st.ph === 'ride' && front) return; for (const [d, px, py, i] of list) if ((d >= 0) === front || st.ph === 'ride') WINTER.penguin(x + px - clamp(s.vy, -200, 200) * 0.02, y - 21 + py - Math.abs(Math.sin(t * 5 + i * 1.7)) * (st.party ? 6 : 2), 0.95, { col: i % 6, pose: st.ph === 'ride' || st.party || s.wob > 0 ? 'flap' : i % 3 ? 'stand' : 'flap', face: i % 2 ? 1 : -1, rot: wob * 2 }); };
+    const sp = cuPic('Stone', 160, 130, c => CUart.stone(c), 2.2); ctx.save(); ctx.translate(x, y); ctx.rotate(wob); GAMES.put(sp, -80, -84); ctx.restore(); Lumen.lamp(x, y - 30, 150, '#ffe6c0', 0.35); pens(false);
+    if (st.ph !== 'ride') { const a = s.rot, hx = Math.cos(a) * 20, hy = Math.sin(a) * 12, by = y - 23; ctx.lineCap = 'round'; for (const [col, w] of [['#5a1c28', 11], ['#ffc53d', 7], ['#fff0b8', 2]]) { const o = w === 2 ? -1.8 : 0; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - hx, by - hy); ctx.lineTo(x - hx, by - hy - 15 + o); ctx.lineTo(x + hx, by + hy - 15 + o); ctx.lineTo(x + hx * 1.0, by + hy); ctx.stroke(); } }
+    pens(true); for (const f of st.fly) if (f.hat === undefined) { const u = f.t / 0.5; WINTER.penguin(f.x + (x - f.x) * u, f.y + (y - 24 - f.y) * u - Math.sin(u * 3.14) * 46, 1, { col: f.col, pose: 'flap', rot: u * 6.28 * (f.col & 1 ? 1 : -1) }); }
+  },
+  // whoever finds no room on top slides along behind, two by two
+  train(st, t, L) { const s = st.s, extra = st.n - 15; if (extra <= 0 || s.gone) return; for (let i = 0; i < Math.min(30, extra); i++) { const d = 62 + (i >> 1) * 21; let x = s.x - d, y = cuMid(x), z = 0; for (let k = st.trail.length - 1; k > 0; k--) if (st.trail[k][0] <= x) { const a = st.trail[k], b = st.trail[k + 1] || [s.x, s.y, s.z]; const u = (x - a[0]) / Math.max(1, b[0] - a[0]); y = a[1] + (b[1] - a[1]) * u; z = a[2] + (b[2] - a[2]) * u; break; } const yy = y + (i & 1 ? 10 : -8) + Math.sin(t * 3 + i) * 1.5; if (x < Cam.x - 40) continue; L.push([yy + 4, () => WINTER.penguin(x + (i & 1) * 6, yy + 4 - z, 1, { col: (i * 5 + 1) % 6, pose: 'slide', rot: Math.sin(t * 6 + i) * 0.05 })]); } },
+  item(q, st, t) {
+    const s = st.s; if (q.k === 'pen') { const near = Math.abs(q.x - s.x) < 260; if (q.slide > 0) WINTER.penguin(q.x, q.y + 6, 1.15, { col: q.col, pose: 'slide', rot: Math.atan2(q.vy, Math.abs(q.vx)) * 0.4, face: q.vx < 0 ? -1 : 1 }); else { ctx.fillStyle = 'rgba(24,40,100,0.25)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 6, 13, 5, 0, 0, 6.3); ctx.fill(); const hop = Math.abs(Math.sin(t * (near ? 8 : 4) + q.x)) * (near ? 9 : 4); ctx.save(); ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 5 + q.x); ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(q.x, q.y + 6, 21, 11, 0, 0, 6.3); ctx.stroke(); ctx.restore(); WINTER.penguin(q.x, q.y + 6 - hop, 1.2, { col: q.col, pose: hop > 3 ? 'flap' : 'stand', face: s.x < q.x ? -1 : 1 }); } }
+    else if (q.k === 'pin') { const w = Math.abs(q.x - s.x) < 220 ? Math.sin(t * 22 + q.x) * 0.05 : 0; ctx.save(); ctx.translate(q.x, q.y + 8); ctx.rotate(w); GAMES.put(cuPic('Pin_' + q.hat, 60, 66, c => WINTER.snowman(c, 30, 60, 46, q.hat), 2), -30, -60); ctx.restore(); }
+    else if (q.k === 'rock') { const k = q.r / 30, dk = cuPart(q.x) === 5; GAMES.put(cuPic('Rk' + q.art + dk, 110, 90, c => { c.fillStyle = 'rgba(24,40,100,0.3)'; c.beginPath(); c.ellipse(52, 72, 40, 13, 0, 0, 6.3); c.fill(); Brush.rock(c, 55, 78, 76, dk ? { mid: '#4a66ae', lite: '#94b4ee', dark: '#22357a' } : { mid: '#7d88ae', lite: '#c6d2ec', dark: '#48547e' }, q.art + 4); c.fillStyle = '#f8fbff'; c.beginPath(); c.moveTo(28, 38); c.quadraticCurveTo(40, 18, 58, 20); c.quadraticCurveTo(80, 24, 84, 42); c.quadraticCurveTo(76, 38, 70, 44); c.quadraticCurveTo(60, 38, 52, 45); c.quadraticCurveTo(42, 37, 28, 38); c.fill(); }, 2), q.x - 55 * k, q.y - 62 * k, 110 * k, 90 * k); }
+    else if (q.k === 'bot') { const d = q.dz > 0, b = d ? Math.sin(t * 20 + q.x) * 0.22 : Math.sin(t * 9 + q.x) * 0.03; ctx.fillStyle = 'rgba(24,30,70,0.32)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 6, 32, 15, 0, 0, 6.3); ctx.fill(); ctx.save(); ctx.translate(q.x, q.y + 8); ctx.rotate(b); GAMES.put(cuPic('Bot', 80, 66, c => CUart.bot(c), 2.2), -40, -58); ctx.restore(); if (d) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.09; ctx.save(); ctx.translate(q.x + Math.cos(a) * 22, q.y - 46 + Math.sin(a) * 7); GAMES.star5(ctx, 0, 0, 5, '#ffe08a'); ctx.restore(); } else Lumen.lamp(q.x, q.y - 16, 70, '#ff5a3a', 0.6); }
+    else if (q.k === 'ice') { if (q.t < 0) return; if (q.t < 1.25) { const u = q.t / 1.25, r = 20 + 34 * u; ctx.fillStyle = `rgba(10,20,70,${0.2 + u * 0.35})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r / CU.sq, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = `rgba(255,110,90,${0.4 + 0.5 * Math.abs(Math.sin(t * 9))})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(q.x, q.y, 54, 54 / CU.sq, 0, 0, 6.3); ctx.stroke(); const f = clamp((q.t - 0.85) / 0.4, 0, 1); GAMES.put(cuPic('Ici', 60, 150, c => CUart.icicle(c), 1.8), q.x - 30, q.y - 140 - (1 - f * f) * 330 + (f ? 0 : Math.sin(t * 40) * 2)); } else if (q.t < 2.6) { ctx.globalAlpha = Math.min(1, (2.6 - q.t) * 2); ctx.save(); ctx.beginPath(); ctx.rect(q.x - 40, q.y - 160, 80, 166); ctx.clip(); GAMES.put(cuPic('Ici', 60, 150, c => CUart.icicle(c), 1.8), q.x - 30, q.y - 104); ctx.restore(); ctx.globalAlpha = 1; } }
+    else if (q.k === 'ball') { const b = cuBall(q, st.T), m = cuMid(q.x), h = cuHalf(q.x); ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 30; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x, m - h + 4); ctx.lineTo(q.x, b ? Math.min(b.y, m + h - 8) : m + h - 8); ctx.stroke(); if (!b) return; ctx.fillStyle = 'rgba(24,40,100,0.3)'; ctx.beginPath(); ctx.ellipse(q.x, b.y + 5, 30, 12, 0, 0, 6.3); ctx.fill(); ctx.save(); ctx.translate(q.x, b.y - 24 - Math.abs(Math.sin(b.u * 14)) * 7); GAMES.put(cuPic('Bal', 72, 72, c => { const g = c.createRadialGradient(44, 24, 3, 36, 36, 36); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#e6edff'); g.addColorStop(1, '#93a6de'); c.fillStyle = g; circleOn(c, 36, 36, 33); c.fill(); }, 2), -36, -36); const a = b.u * 11; for (let i = 0; i < 7; i++) { const v = (a + i * 0.9) % 6.283, w = Math.cos(v), x = Math.sin(i * 2.4) * 22; if (w < 0.1) continue; ctx.fillStyle = `rgba(120,145,215,${w * 0.42})`; ctx.beginPath(); ctx.ellipse(x, Math.sin(v) * 27, 7, 4.6 * w, 0, 0, 6.3); ctx.fill(); } ctx.restore(); }
+    else if (q.k === 'star') { const b = Math.sin(t * 3 + q.x) * 3; ctx.drawImage(softPuff('#ffd08a'), q.x - 34, q.y - 46, 68, 68); GAMES.put(cuPic('Mug', 44, 48, c => CUart.mug(c), 2.4), q.x - 22, q.y - 36 + b * 0.4); ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (let i = -1; i < 2; i++) { ctx.beginPath(); for (let k = 0; k < 6; k++) ctx.lineTo(q.x + i * 6 + Math.sin(t * 4 + k * 0.9 + i) * 2.4, q.y - 26 - k * 4 + b * 0.4); ctx.stroke(); } Lumen.lamp(q.x, q.y - 14, 90, '#ffc070', 0.6); }
+  },
+  hero(st, h, t) {
+    const S = 1.3, id = h.id, p = G.players[id], ride = st.ph === 'ride', x = h.x, y = h.y - h.z, live = G.mode === 'play', won = st.ph === 'party'; if (st.s.gone && h.on !== false) return; if (!h.z) { ctx.fillStyle = 'rgba(24,40,100,0.26)'; ctx.beginPath(); ctx.ellipse(x, h.y + 2, 17, 7, 0, 0, 6.3); ctx.fill(); }
+    const up = Math.abs(h.vx) + Math.abs(h.vy), o = { s: S, face: h.face, vx: live && !ride ? h.vx * 0.5 : 0, shade: false, rot: ride ? clamp(h.lean, -1, 1) * 0.16 : clamp(h.vx * 0.0003, -0.12, 0.12), mood: h.down ? 'sad' : h.on !== false || (ride && st.s.air) ? 'wow' : won ? 'happy' : h.tired > 0 ? 'sleepy' : h.sweep ? 'fierce' : null, stun: h.down > 0.4 };
+    if (st.ph === 'push') { o.pose = 'push'; o.mood = h.push ? 'fierce' : null; o.vx = h.push ? 120 + st.s.vx * 0.4 : 0; GAMES.hero(id, x, h.y, o); this.broom(x - 10, h.y - 10, x - 32, h.y - 48, id); return; }
+    if (ride || h.on !== false) { o.air = false; o.vx = 0; o.hands = ride ? (id ? [[-15, -26 + Math.sin(t * 13) * 2], [13, -30 + Math.sin(t * 11) * 3]] : [[-13, -30 + Math.sin(t * 12) * 3], [15, -26 + Math.sin(t * 10) * 2]]) : [[-14, -30], [14, -30]]; o.face = 1; GAMES.hero(id, x, y, o); return; }
+    if (won) { o.pose = 'cheer'; GAMES.hero(id, x, y - Math.abs(Math.sin(t * 6 + id)) * 12, o); return; }
+    if (h.sweep) { const k = Math.sin(h.ph) * 8, hx = x + 36 + k, hy = h.y + 4 - k * 0.25; o.hands = [[7, -9], [14, -15]]; o.gaze = [0.8, 0.5]; o.rot = 0.13; GAMES.hero(id, x, y, o); this.broom(hx, hy, x + 4, h.y - 34, id, true); } else { this.broom(x - h.face * 8, h.y - 6, x - h.face * 26, h.y - 50, id); GAMES.hero(id, x, y, o); }
+    if (up > 60 && live && Math.random() < 0.16) FX.smoke(x - Math.sign(h.vx) * 9, h.y + 2, 1, 'rgba(255,255,255,0.7)', 4); if (live && (h.arm < 0.98 || h.tired > 0)) HUD.meter(x, h.y - 56, 36, h.arm, h.tired > 0 ? '#ff6a5a' : PCOL[id]);
+  },
+  broom(x0, y0, x1, y1, id, on) { const a = Math.atan2(y1 - y0, x1 - x0); ctx.lineCap = 'round'; ctx.strokeStyle = '#4a2c30'; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = '#e0a868'; ctx.lineWidth = 3; ctx.stroke(); ctx.save(); ctx.translate(x0, y0); if (!on) ctx.rotate(a + 1.57); ctx.fillStyle = '#26304e'; rr(-13, -6, 26, 7, 3); ctx.fill(); ctx.fillStyle = PCOL[id]; rr(-12, -6, 24, 3.6, 1.8); ctx.fill(); ctx.fillStyle = '#fff2d0'; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(14, 7); ctx.lineTo(-14, 7); ctx.fill(); ctx.strokeStyle = 'rgba(130,90,60,0.6)'; ctx.lineWidth = 1; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(i, 1); ctx.lineTo(i * 1.15, 7); ctx.stroke(); } ctx.restore(); },
 
-  // the thrower's aim arrow, curl arrow and power meter
-  function cuDrawAim(st) {
-    if (st.phase !== 'aim' || G.introT > K.introLock) return;
-    const x = K.relX, y = K.lineY, a = st.aim;
-    // the guide: dashed, bending the way the stone curls (a gentle, swept-ish path)
-    // plain ends: a fixed-length guide that reaches past the hog line to the guards. Lucky ends (gold help): the whole
-    // path of a well-swept stone, bounces off guards included (worked out at most 10 times a second)
-    const g0 = st.guide, same = g0 && g0.aim === st.aim && g0.spin === st.spin && g0.lucky === st.lucky && g0.n === st.thrown;
-    let pts = g0 && (same || (st.lucky && G.clock - g0.at < 0.1)) ? g0.pts : null;
-    if (!pts) {
-      pts = [];
-      if (st.lucky) {
-        let n = 0;
-        cuSimulate(st, { aim: a, spin: st.spin, power: 0.8 }, s => { if (n++ % 6 === 0) pts.push([s.x, s.y]); return cuCoastX(s) < K.button.x; });
-        if (pts.length < 3) pts = [[x + 10, y], [x + 20, y], [x + 30, y]];
-      } else {
-        let px = x, py = y, vx = Math.cos(a), vy = Math.sin(a);
-        const n = 60;
-        for (let i = 0; i < n; i++) {
-          const f = i / n;
-          vy += st.spin * 0.0035 * (0.4 + f * 1.6);
-          const m = Math.hypot(vx, vy); vx /= m; vy /= m;
-          px += vx * 10; py += vy * 10; pts.push([px, py]);
-        }
-      }
-      st.guide = { aim: st.aim, spin: st.spin, lucky: st.lucky, n: st.thrown, at: G.clock, pts };
-    }
-    ctx.save();
-    ctx.setLineDash([7, 8]); ctx.lineDashOffset = -G.clock * 20;
-    ctx.strokeStyle = st.lucky ? 'rgba(255,197,61,0.9)' : 'rgba(28,26,54,0.45)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x, y); for (const [px, py] of pts) ctx.lineTo(px, py); ctx.stroke();
-    ctx.setLineDash([]);
-    const [ex, ey] = pts[pts.length - 1], [qx, qy] = pts[pts.length - 2];
-    const ang = Math.atan2(ey - qy, ex - qx);
-    ctx.fillStyle = st.lucky ? CU_GOLD : 'rgba(28,26,54,0.55)';
-    ctx.translate(ex, ey); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-6, -7); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    // the curl choice: a bent arrow over the stone
-    const sc = hudBig() ? 1.3 : 1;
-    ctx.save(); ctx.translate(x + 6, y + 32 * sc); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(28,26,54,0.78)'; rr(-30, -11, 60, 22, 11); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.fillStyle = C.gold; ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    if (st.spin === 0) { ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(9, -5); ctx.lineTo(9, 5); }
-    else { const d = st.spin; ctx.moveTo(-14, -d * 4); ctx.quadraticCurveTo(8, -d * 6, 10, d * 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(11, d * 9); ctx.lineTo(5, d * 2); ctx.lineTo(14, d * 1); }
-    ctx.closePath(); ctx.fill();
-    ctx.restore();
-    // the power meter (left of the hack): rises and falls while the action is held
-    const mx = K.sheet.x0 + 4, my0 = K.lineY - 12, mh = 124, mw = 12;
-    ctx.fillStyle = 'rgba(28,26,54,0.78)'; rr(mx - 3, my0 - 3, mw + 6, mh + 6, 7); ctx.fill();
-    const grd = ctx.createLinearGradient(0, my0 + mh, 0, my0);
-    grd.addColorStop(0, '#7fe0d8'); grd.addColorStop(0.6, '#ffd166'); grd.addColorStop(1, '#ff6b6b');
-    ctx.fillStyle = grd; rr(mx, my0 + mh * (1 - st.power), mw, Math.max(4, mh * st.power), 5); ctx.fill();
-    // the "too gentle" zone at the bottom (a release there is refused)
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(mx, my0 + mh * (1 - K.minPower), mw, mh * K.minPower);
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx - 2, my0 + mh * (1 - K.minPower)); ctx.lineTo(mx + mw + 2, my0 + mh * (1 - K.minPower)); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; rr(mx, my0, mw, mh, 5); ctx.stroke();
-  }
-
-  function cuDrawWorld(st) {
-    cuDrawArena(st);
-    // guards and stones, back to front
-    const things = st.guards.map(g => ({ y: g.y, f: () => (g.kind === 'snowman' ? cuSnowman(g) : cuGuardPenguin(g)) }))
-      .concat(st.stones.filter(s => !s.out).map(s => ({ y: s.y, f: () => cuStone(s) })));
-    if (st.phase === 'aim') things.push({ y: K.lineY, f: () => cuStone({ x: K.relX + st.lunge * 34, y: K.lineY, r: K.r, owner: st.thrower, rot: st.aim + Math.PI / 2 + st.spin * 0.6, pop: 0 }) });
-    things.sort((a, b) => a.y - b.y);
-    for (const t of things) t.f();
-    // ring values on stones in the house
-    for (const s of st.stones) {
-      if (s.out || s.moving || s.owner === 'robot' || s.leaving) continue;
-      const v = ringPts(s); if (!v) continue;
-      ctx.fillStyle = v === 3 ? CU_GOLD : 'rgba(28,26,54,0.8)'; circle(s.x + 11, s.y - 11, 7); ctx.fill();
-      text(String(v), s.x + 11, s.y - 10.5, 10, v === 3 ? C.ink : '#fff', 'center', 'body');
-    }
-    cuDrawAim(st);
-    // gold help on a lucky end: a gold X where the stone would stop if the sweeping stopped now
-    const c = st.cur;
-    if (st.lucky && st.phase === 'slide' && c && c.moving && !c.out) {
-      const e = st.coast;
-      if (e && !e.out) {
-        const x = e.x, y = e.y;
-        ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = CU_GOLD; ctx.lineWidth = 4; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke();
-        ctx.restore();
-      }
-    }
-  }
-  function cuGuardPenguin(g) {
-    const w = Math.sin(g.wob * 30) * g.wob * 0.3;
-    ctx.save(); ctx.translate(g.x, g.y); ctx.globalAlpha = 1 - 0.55 * (g.fade || 0);
-    ctx.fillStyle = 'rgba(60,90,130,0.18)'; ctx.beginPath(); ctx.ellipse(0, 3, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.rotate(w);
-    cuPenguin(0, 6, 1.45, 0, Math.sin(G.clock * 3) * 0.15);
-    ctx.restore();
-  }
-
-  // the sweeper's broom (over the players)
-  function cuDrawTop(st) {
-    const sw = st.sw, p = G.players[st.sweeper];
-    const hx = p.x + PW / 2 + sw.face * 6, hy = p.y + PH * 0.55;
-    const wig = sw.brush ? Math.sin(sw.brushT * 28) * 5 : 0;
-    const bx = sw.bx + (-sw.fdy) * wig, by = sw.by + sw.fdx * wig;
-    ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(sw.fdy, sw.fdx) + Math.PI / 2);
-    ctx.fillStyle = PCOL[st.sweeper]; rr(-9, -3.5, 18, 7, 3); ctx.fill();
-    ctx.fillStyle = sw.sweeping ? '#fff' : '#f1e3c2'; rr(-8, 2, 16, 4, 2); ctx.fill();
-    ctx.restore();
-    if (sw.sweeping) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(bx + (Math.random() - 0.5) * 8, by + (Math.random() - 0.5) * 8, 2); ctx.fill(); }
-    // a gold glow on the broom on a lucky end
-    if (st.lucky) { ctx.strokeStyle = 'rgba(255,197,61,0.7)'; ctx.lineWidth = 2; circle(bx, by, 12 + Math.sin(G.clock * 6) * 2); ctx.stroke(); }
-    // role badges: "Throw!" and "Sweep!" for a moment at the start of every stone, and while someone is idle
-    // (not under the intro card, which shows the framework's own name tags)
-    if (st.phase === 'aim' && G.introT <= 0 && st.aimT < 2.6) {
-      const a = Math.min(clamp(st.aimT / 0.2, 0, 1), clamp((2.6 - st.aimT) / 0.4, 0, 1));
-      cuBadge(G.players[st.thrower], st.thrower, 'Throw!', a);
-      if (!sw.glide) cuBadge(p, st.sweeper, 'Sweep!', a);
-    }
-    for (const f of st.fx) { ctx.save(); ctx.globalAlpha = clamp(f.t / 0.3, 0, 1); bigText(f.text, f.x, f.y, f.size * (hudBig() ? 1.25 : 1), f.col); ctx.restore(); }
-  }
-  function cuBadge(p, id, word, a) {
-    if (a <= 0) return;
-    const sc = hudBig() ? 1.3 : 1, x = p.x + PW / 2, y = p.y - 16 * sc;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc);
-    const label = NAMES[id] + ': ' + word;
-    ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(label).width + 16;
-    ctx.fillStyle = PCOL[id]; rr(-w / 2, -10, w, 18, 9); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.lineTo(0, 12); ctx.fill();
-    text(label, 0, -0.5, 12, '#fff', 'center', 'body');
-    ctx.restore();
-  }
-
-  // ---------- key names for hints (each player's own device) ----------
-  function cuKeys(id, role) {
-    if (cuCpu(id)) return role === 'throw' ? 'aims and throws' : 'skates and sweeps';
-    // each player's own device (like actKey in ui.js): their controller if they have one, else touch or keyboard
-    let pad = false; try { pad = !!padFor(padSlots(), id); } catch (e) { /* no controllers */ }
-    const touch = !pad && document.documentElement.classList.contains('has-touch') && Pads.lastNonPad === 'touch';
-    if (role === 'throw') {
-      if (pad) return 'stick ▲▼ aim, ◀▶ curl, hold ' + glyph('act') + ' to throw';
-      if (touch) return '▲▼ aim, ◀▶ curl, hold the round button';
-      return id === 0 ? 'W S aim, A D curl, hold F to throw' : '↑ ↓ aim, ← → curl, hold / to throw';
-    }
-    if (pad) return 'skate to the stone, hold ' + glyph('act') + ' and keep skating';
-    if (touch) return 'skate to the stone, hold the round button and ▶';
-    return id === 0 ? 'skate to the stone, hold F and keep skating' : 'skate to the stone, hold / and keep skating';
-  }
-
-  function cuHud(st) {
-    const big = hudBig(), sc = big ? 1.3 : 1, D = G.level.def;
-    // top right: this end's stones, points and stars
-    const sc2 = cuEndScore(st), endStars = st.phase === 'tally' ? st.endStars[st.k] : cuStarsFor(st, sc2);
-    const ptsTxt = sc2.pts + ' pts';
-    ctx.font = (17 * sc) + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const tw = ctx.measureText(ptsTxt).width;
-    const pw = 16 * sc + K.stones * 13 * sc + 8 * sc + tw + 12 * sc + 3 * 17 * sc + 10 * sc;
-    const ph = 28 * sc, px = pill(W - 14, 12, pw, ph, 'right'), cy = 12 + ph / 2;
-    for (let i = 0; i < K.stones; i++) {
-      const left = i >= st.thrown || (st.phase === 'aim' && i === st.thrown);
-      const x = px + 16 * sc + i * 13 * sc;
-      ctx.fillStyle = left ? PCOL[st.thrower] : 'rgba(246,239,223,0.22)'; circle(x, cy, 4.8 * sc); ctx.fill();
-    }
-    const tx = px + 16 * sc + K.stones * 13 * sc + 4 * sc;
-    text(ptsTxt, tx, cy + 1, 17 * sc, C.paper, 'left');
-    for (let k = 0; k < 3; k++) {
-      ctx.fillStyle = k < endStars ? CU_GOLD : 'rgba(246,239,223,0.25)';
-      cuStar(tx + tw + 14 * sc + k * 17 * sc, cy, 7 * sc); ctx.fill();
-    }
-    // under it: stars so far
-    const so = st.endStars.reduce((a, b) => a + b, 0);
-    if (st.k > 0 || st.phase === 'tally') {
-      const s2 = 'Stars ' + so + ' / ' + (4 * 3);
-      ctx.font = '700 ' + (12 * sc) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w2 = ctx.measureText(s2).width + 20 * sc;
-      pill(W - 14, 12 + ph + 4, w2, 20 * sc, 'right');
-      text(s2, W - 14 - w2 / 2, 12 + ph + 4 + 10 * sc + 0.5, 12 * sc, C.gold, 'center', 'body');
-    }
-    // top centre: who does what now (each player's own keys)
-    let hint = null, hc = C.paper;
-    if (G.introT <= 0 && st.phase === 'aim') {
-      if (st.sw.glide || st.aimT < 4 || st.idle[st.thrower] > 6 || st.thrown === 0) { hint = NAMES[st.thrower] + ': ' + cuKeys(st.thrower, 'throw'); hc = PCOL[st.thrower]; }
-      else { hint = NAMES[st.sweeper] + ': ' + cuKeys(st.sweeper, 'sweep'); hc = PCOL[st.sweeper]; }
-    } else if (st.phase === 'slide' && !st.sw.sweeping && st.cur && st.cur.moving) {
-      hint = cuCpu(st.sweeper) ? NAMES[st.sweeper] + ' sweeps the stone' : NAMES[st.sweeper] + ': ' + cuKeys(st.sweeper, 'sweep'); hc = PCOL[st.sweeper];
-    } else if (st.phase === 'slide' && st.sw.sweeping) { hint = cuCpu(st.sweeper) ? NAMES[st.sweeper] + ' is sweeping!' : 'Sweeping! Let go to slow it down'; hc = PCOL[st.sweeper]; }
-    if (hint) {
-      ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const roomR = 14 + ctx.measureText('Room ' + ((D.roomIndex || 0) + 1) + ' of ' + (D.roomCount || 1) + ': ' + (D.title || '')).width + 44;
-      ctx.font = '700 ' + (13 * sc) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const sw = ctx.measureText(hint).width + 32;
-      const top = big ? 12 + ph + 30 : 48;
-      const hx = big ? clamp(W / 2, 14 + sw / 2, W - 14 - sw / 2) : clamp(W / 2, roomR + 8 + sw / 2, W - 14 - sw / 2);
-      pill(hx, top, sw, 24 * sc, 'center');
-      // someone is waiting on the person who has to act: the pill glows gold
-      const waitOn = st.phase === 'aim' && st.idle[st.thrower] > 8 && !cuCpu(st.thrower);
-      if (waitOn) { ctx.strokeStyle = 'rgba(255,197,61,' + (0.5 + 0.4 * Math.sin(G.clock * 6)).toFixed(2) + ')'; ctx.lineWidth = 2.5; rr(hx - sw / 2, top, sw, 24 * sc, 12 * sc); ctx.stroke(); }
-      ctx.fillStyle = hc; circle(hx - sw / 2 + 12, top + 12 * sc, 4); ctx.fill();
-      text(hint, hx + 4, top + 12.5 * sc, 13 * sc, C.paper, 'center', 'body');
-    }
-    // big message, in the stands above the sheet
-    if (st.msg) {
-      const m = st.msg, a = clamp(m.t / 0.3, 0, 1), pop = 1 + 0.15 * Math.max(0, 1 - (m.max - m.t) / 0.2);
-      ctx.save(); ctx.globalAlpha = a;
-      bigText(m.text, W / 2, big ? 128 : 116, 26 * (big ? 1.25 : 1), m.col, pop);
-      ctx.restore();
-    }
-    // the end's tally card, or the replay card
-    if (st.phase === 'tally' || st.phase === 'fail') {
-      const a = clamp(st.t / 0.25, 0, 1), last = st.k >= (D.roomCount || 1) - 1, fail = st.phase === 'fail';
-      ctx.save(); ctx.globalAlpha = a;
-      if (big) { ctx.translate(W / 2, 290); ctx.scale(1.3, 1.3); ctx.translate(-W / 2, -290); }
-      ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(W / 2 - 230, 205, 460, 160, 20); ctx.fill();
-      if (fail) {
-        text('No stones in the house!', W / 2, 236, 26, C.paper, 'center');
-        text('Let’s play End ' + (st.k + 1) + ' again.', W / 2, 268, 16, '#d9d3ef', 'center', 'body');
-        ctx.fillStyle = 'rgba(255,197,61,0.16)'; rr(W / 2 - 200, 290, 400, 54, 14); ctx.fill();
-        text('Lucky slick ice!', W / 2, 306, 18, CU_GOLD, 'center');
-        text(cuHelpText(D, st.fails[st.k] || 1, false), W / 2, 328, 13, CU_GOLD, 'center', 'body');
-      } else {
-        text('End ' + (st.k + 1) + ' done!', W / 2, 236, 26, C.paper, 'center');
-        text(st.endPts[st.k] + ' points' + (st.robotsOut ? ' (robots out: +' + st.robotsOut * K.robotBonus + ')' : ''), W / 2, 266, 16, '#d9d3ef', 'center', 'body');
-        const n = Math.min(st.endStars[st.k], Math.floor(st.t / 0.35));
-        if (n > (st.tallyStars || 0)) { st.tallyStars = n; Sfx.play('curlingStar'); }
-        for (let k = 0; k < 3; k++) {
-          const on = k < st.tallyStars, x = W / 2 - 50 + k * 50;
-          ctx.fillStyle = on ? CU_GOLD : 'rgba(246,239,223,0.2)'; cuStar(x, 304, on ? 17 : 15); ctx.fill();
-        }
-        text(last ? 'Total: ' + st.total + ' points!' : 'Next: ' + D.rooms[st.k + 1].title + ' · swap jobs!', W / 2, 342, 14, '#d9d3ef', 'center', 'body');
-      }
-      ctx.restore();
-    }
-    // the end's gold help, under the intro card
-    if (G.introT > 0 && st.lucky && st.phase === 'aim') {
-      ctx.save(); ctx.globalAlpha = clamp(G.introT / 0.5, 0, 1);
-      const s = cuHelpText(D, st.fails[st.k] || 1, true);
-      ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(s).width + 30;
-      const gy = cpuSolo() ? 322 : 300;   // under the intro card (taller in 1-player mode)
-      pill(W / 2, gy, w, 28, 'center');
-      text(s, W / 2, gy + 14.5, 14, CU_GOLD, 'center', 'body');
-      ctx.restore();
-    }
-  }
-
-  MODES.curling = {
-    // medal goals (js/medals.js): the stars, 12 in all
-    medals: { bronze: 'Play all four ends', goals: [{ key: 'stars', gold: 10, silver: 7, more: true, word: 'star' }] },
-    medalValues() { const st = G.mst; return { stars: (st.endStars || []).reduce((a, b) => a + b, 0) }; },
-    CFG: CURLING, rand: Math.random,
-    setup(st, L) {
-      Object.assign(st, { total: 0, endStars: [0, 0, 0, 0], endPts: [0, 0, 0, 0], fails: {}, cheer: 0, fx: [], msg: null,
-        stats: { sweepT: [0, 0], throws: [0, 0], buttons: 0, robots: 0, taps: 0, short: 0, long: 0, replays: 0 } });
-      L.grid = L.grid.map(r => r.map(() => '.'));
-      cuEnd(st, 0, false);
-    },
-    room(k, L) { L.grid = L.grid.map(r => r.map(() => '.')); cuEnd(G.mst, k, false); },
-    step(dt) { if (G.mst.sw) cuStep(G.mst, dt); },
-    draw() { if (G.mst.sw) cuDrawWorld(G.mst); },
-    drawTop() { if (G.mst.sw) cuDrawTop(G.mst); },
-    hud() { if (G.mst.sw) cuHud(G.mst); },
-    stats() {
-      const st = G.mst, s = st.stats, stars = st.endStars.reduce((a, b) => a + b, 0);
-      return [
-        { label: 'Stars', value: stars + ' of 12' },
-        { label: 'Points', value: String(st.total) },
-        { label: 'Buttons', value: String(s.buttons) },
-        { label: 'Sweeping', values: s.sweepT.map(t => t.toFixed(0) + 's') },
-        (stars >= 10 ? 'Curling champions!' : stars >= 7 ? 'Super sweeping!' : 'Great teamwork on the ice!'),
-      ];
-    },
-    // for the computer brain and bot tests
-    api: { simulate: cuSimulate, coast: cuCoastSim, speed: cuSpeed, coastX: cuCoastX, ringPts, inHouse, front: cuFront, endScore: cuEndScore, keys: cuKeys, input: cuInput },
-  };
-  Sfx.extra.curlingThrow = function (p) { this.tone(180 * p, 0.25, 'triangle', 0.06, 120 * p); this.tone(520 * p, 0.08, 'sine', 0.03, 300 * p); };
-  Sfx.extra.curlingCharge = function (p) { this.tone(330 * p, 0.08, 'triangle', 0.03, 440 * p); };
-  Sfx.extra.curlingClick = function (p) { this.tone(880 * p, 0.04, 'square', 0.025); };
-  Sfx.extra.curlingSweep = function (p) { this.tone(2600 * p, 0.05, 'sawtooth', 0.008, 1800 * p); };
-  Sfx.extra.curlingGrab = function (p) { this.tone(660 * p, 0.06, 'triangle', 0.035, 880 * p); };
-  Sfx.extra.curlingClack = function () { this.tone(1400, 0.04, 'square', 0.05, 900); this.tone(300, 0.1, 'triangle', 0.07, 180); };
-  Sfx.extra.curlingPoof = function () { this.tone(500, 0.15, 'sine', 0.04, 200); };
-  Sfx.extra.curlingTap = function (p) { this.tone(420 * p, 0.06, 'triangle', 0.04, 300 * p); };
-  Sfx.extra.curlingOut = function () { this.tone(440, 0.14, 'triangle', 0.04, 330); this.tone(330, 0.18, 'triangle', 0.035, 220, 0.12); };
-  Sfx.extra.curlingHouse = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-  Sfx.extra.curlingButton = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'square', 0.04, null, i * 0.07)); this.tone(2093, 0.2, 'triangle', 0.04, null, 0.3); };
-  Sfx.extra.curlingRobot = function () { this.tone(220, 0.06, 'square', 0.03, 160); this.tone(180, 0.08, 'square', 0.03, 120, 0.07); };
-  Sfx.extra.curlingBonk = function () { this.tone(1200, 0.05, 'square', 0.035, 600); this.tone(900, 0.06, 'square', 0.03, 400, 0.06); this.tone(1320, 0.12, 'triangle', 0.04, null, 0.14); };
-  Sfx.extra.curlingStar = function () { this.tone(1175, 0.09, 'triangle', 0.05); this.tone(1568, 0.14, 'triangle', 0.05, null, 0.06); };
-  Sfx.extra.curlingEnd = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.08)); };
-  Sfx.extra.curlingFail = function () { [440, 392, 349].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.045, null, i * 0.12)); };
-  Sfx.extra.curlingLucky = function () { [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.035, null, i * 0.05)); };
-}
-/* ===== end of 12-1 Curling ===== */
+  drawTop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, k = cuPart(Cam.cx); if (k !== 5) WINTER.snow(t, k === 2 ? 130 : k === 6 ? 150 : 80, 0.8, k === 6 ? 330 : 36);
+    // the cave's roof hangs into the picture
+    const a = CU.parts[5].x - 60, b = CU.parts[6].x + 40, X0 = (a - Cam.x) * Cam.z, X1 = (b - Cam.x) * Cam.z; if (X0 < W && X1 > 0) { const sp = GAMES.pic('cuRoof', 960, 130, 1, c => { const R = Brush.rng(3); for (let i = 0; i < 34; i++) { const x = R(0, 960), w = R(30, 90), h = R(30, 118); Brush.wrap(960, x, w, X => { const g = c.createLinearGradient(X - w / 2, 0, X + w / 2, 0); g.addColorStop(0, '#0a1034'); g.addColorStop(0.7, '#22346e'); g.addColorStop(1, '#3f5a9c'); c.fillStyle = g; c.beginPath(); c.moveTo(X - w / 2, -2); c.quadraticCurveTo(X - w * 0.1, h * 0.4, X, h); c.quadraticCurveTo(X + w * 0.12, h * 0.4, X + w / 2, -2); c.fill(); }); } }); ctx.save(); ctx.beginPath(); ctx.rect(Math.max(0, X0), 0, Math.min(W, X1) - Math.max(0, X0), H); ctx.clip(); const o = ((-Cam.cx * 1.25) % 960 + 960) % 960; for (let x = o - 960; x < W; x += 960) ctx.drawImage(sp, x, -34, 961, 130); ctx.restore(); for (const [x, d] of [[X0, 1], [X1, -1]]) if (x > -160 && x < W + 160) { const sp2 = GAMES.pic('cuGate', 150, 200, 1, c => { for (let i = 0; i < 5; i++) Brush.rock(c, 30 + i * 22, 130 - i * 22, 90, { mid: '#33498a', lite: '#7a9ade', dark: '#141f50' }, i + 2); }); ctx.drawImage(sp2, x - 75, -50, 150, 200); } }
+  },
+  hud() {
+    const st = G.mst, s = st.s; if (G.mode !== 'play') return; HUD.count(0, (c, x, y) => { ctx.save(); ctx.translate(x, y + 10); ctx.scale(0.74, 0.74); GAMES.put(GAMES.art('wPenflap1', 46, 44, d => { d.translate(23, 38); WINTER._peng(d, 1, 'flap'); }, 2.4), -23, -38); ctx.restore(); }, st.n); if (st.strikes) HUD.count(1, (c, x, y) => { ctx.save(); ctx.translate(x, y + 10); GAMES.put(cuPic('Pin_0', 60, 66, d => WINTER.snowman(d, 30, 60, 46, 0), 2), -13, -26, 26, 28); ctx.restore(); }, st.strikes);
+    st.h.forEach((h, i) => { const at = { at: [h.x, h.y - 66] }; if (st.ph === 'push') { if (!st.pushing || !st.pushing[i]) HUD.prompt(i, 'act', 'Hold: push!', at); } else if (st.ph === 'slide' && h.on === false && !h.down) { if (h.sw < 1.2 && s.x < 4000) { const dx = h.x + 26 - s.x, good = dx > 10 && dx < 200 && Math.abs(h.y - s.y) < 90; if (good) HUD.prompt(i, 'act', 'Hold: sweep!', at); else HUD.prompt(i, 'right', 'Get in front!', at); } } else if (st.ph === 'ride' && st.t < 3.4) HUD.prompt(i, ['jump', 'down'], 'Lean!', { at: [h.x + (i ? 46 : -46), h.y - h.z - 60] }); });
+  },
+});

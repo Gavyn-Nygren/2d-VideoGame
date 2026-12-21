@@ -51,93 +51,28 @@ function pw12Medal(v, x, y, s = 1) {
 }
 
 /* ---------- 12-1 Curling ---------- */
-// top-down sheet: Pip slides the stone, Bo skates beside it sweeping, and it stops right on the button
+// a picture painted once with the level's own painters and copied after that (k: how sharp)
+const pw12Pics = {};
+function pw12Pic(key, w, h, paint, k = 2.5) { let cv = pw12Pics[key]; if (!cv) { cv = pw12Pics[key] = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); paint(c, w, h); } return cv; }
+const pw12Peng = (c, x, y, s, col, pose, rot = 0) => { const sp = pw12Pic('pen' + col + pose, 46, 44, d => { d.translate(23, 38); WINTER._peng(d, col, pose); }); c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp, -23 * s, -38 * s, 46 * s, 44 * s); c.restore(); };
+// the river scrolls by: the stone picks up penguins, bowls over the snowmen and drags a train of them along
 definePreview('Curling', {
-  blurb: 'One slides the stone, the other sweeps the ice so it glides to the middle!',
-  loop: 6, still: 2.5,
-  draw(v, t) { pw12Loop(v, t / 6, (k, part) => this.scene(v, k, k * 6, part)); },
-  scene(v, k, t, part) {
-    const ctx = v.ctx, y0 = 52, y1 = 156, cy = 106, hx = 262, hog = 186, sr = 9;
-    if (part & 1) { // the background: stands, sheet, snow bank
-      // the stands: rows of penguin fans, then the snowflake banner on the boards
-      ctx.fillStyle = '#5d7fa8'; ctx.fillRect(0, 0, v.W, 40);
-      for (let r = 0; r < 2; r++) { ctx.fillStyle = r ? '#6c8fba' : '#7a9cc6'; ctx.fillRect(0, 6 + r * 17, v.W, 8); }
-      const cheer = v.seg(k, 0.66, 0.7) * (1 - v.seg(k, 0.86, 0.9));
-      // (the crowd is drawn in one path per colour: twenty little penguins, flapping when they cheer)
-      const fans = [];
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) fans.push([14 + i * 32 + r * 16, 18 + r * 17 - cheer * Math.abs(Math.sin(t * 10 + i + r)) * 4, cheer * Math.sin(t * 16 + i) * 0.6]);
-      const crowd = (col, f) => { ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, fl] of fans) f(x, y, fl); ctx.fill(); };
-      const P2 = Math.PI * 2;
-      crowd('#26324a', (x, y, fl) => {
-        ctx.moveTo(x + 5, y - 7); ctx.ellipse(x, y - 7, 5, 7, 0, 0, P2);
-        for (const sd of [-1, 1]) { const a = sd * (0.5 + fl), wx = x + sd * 4.5 - Math.sin(a) * 2, wy = y - 8 + Math.cos(a) * 2; ctx.moveTo(wx + 1.5, wy); ctx.ellipse(wx, wy, 1.5, 4, a, 0, P2); }
-      });
-      crowd('#fff', (x, y) => { ctx.moveTo(x + 3.2, y - 5.5); ctx.ellipse(x, y - 5.5, 3.2, 5, 0, 0, P2); ctx.moveTo(x - 0.3, y - 10.5); ctx.arc(x - 1.5, y - 10.5, 1.2, 0, P2); ctx.moveTo(x + 2.7, y - 10.5); ctx.arc(x + 1.5, y - 10.5, 1.2, 0, P2); });
-      crowd(v.c.ink, (x, y) => { ctx.moveTo(x - 0.9, y - 10.3); ctx.arc(x - 1.5, y - 10.3, 0.6, 0, P2); ctx.moveTo(x + 2.1, y - 10.3); ctx.arc(x + 1.5, y - 10.3, 0.6, 0, P2); });
-      crowd('#ffa53d', (x, y) => { ctx.moveTo(x - 1.5, y - 8.5); ctx.lineTo(x + 1.5, y - 8.5); ctx.lineTo(x, y - 6.8); ctx.closePath(); });
-      ctx.fillStyle = '#2f4f7f'; ctx.fillRect(0, 38, v.W, 12);
-      const fc = ['#9fd8ff', '#fff', '#c9b8ff', '#7fe0d8', '#d6e2f0'];
-      for (let i = 0; i < 9; i++) pw12Flake(v, 20 + i * 35, 44, 4, fc[i % 5], 1.3);
-      // the sheet: wood border, ice, the house, the lines
-      ctx.fillStyle = '#c99760'; ctx.fillRect(0, y0 - 3, v.W, y1 - y0 + 6);
-      const ice = ctx.createLinearGradient(0, y0, 0, y1);
-      ice.addColorStop(0, '#eaf6ff'); ice.addColorStop(0.5, '#f6fbff'); ice.addColorStop(1, '#d6ecfa');
-      ctx.fillStyle = ice; ctx.fillRect(0, y0, v.W, y1 - y0);
-      ctx.fillStyle = 'rgba(150,190,225,0.35)';
-      ctx.beginPath(); for (let q = 0; q < 40; q++) { const x = v.rand(q * 3 + 1) * v.W, y = y0 + 4 + v.rand(q * 5 + 2) * (y1 - y0 - 8); ctx.moveTo(x + 0.9, y); ctx.arc(x, y, 0.9, 0, Math.PI * 2); } ctx.fill();
-      v.fillCircle(hx, cy, 36, '#4f8fe0'); v.fillCircle(hx, cy, 24, '#fff'); v.fillCircle(hx, cy, 12, '#ff5f6d'); v.fillCircle(hx, cy, 4, '#fff');
-      ctx.strokeStyle = 'rgba(40,70,110,0.4)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(v.W, cy); ctx.moveTo(hx, y0); ctx.lineTo(hx, y1); ctx.moveTo(304, y0); ctx.lineTo(304, y1); ctx.stroke();
-      v.line(hog, y0, hog, y1, 'rgba(230,80,100,0.75)', 3);
-      ctx.fillStyle = '#2c2a40'; v.rr(14, cy - 13, 7, 8, 2); ctx.fill(); v.rr(14, cy + 5, 7, 8, 2); ctx.fill();
-      // snow bank below
-      ctx.fillStyle = '#f4fbff'; ctx.fillRect(0, y1 + 3, v.W, v.H);
-      ctx.fillStyle = '#ddeefa'; ctx.beginPath(); for (let x = 0; x < v.W + 20; x += 24) { ctx.moveTo(x + 10, y1 + 18); ctx.arc(x, y1 + 18, 10, 0, Math.PI * 2); } ctx.fill();
-    }
-    if (!(part & 2)) return;
-    // the stone: released at 0.14, slows down along a gentle curl and stops on the button at 0.66
-    const rel = 0.14, stop = 0.66, u = v.ease.out(v.seg(k, rel, stop));
-    const sx = v.lerp(50, hx, u), sy = cy - 16 * u * (1 - u) * 2.2;
-    const sliding = k > rel && k < stop;
-    // Pip: crouched at the hack, lunges forward on the throw, then cheers
-    const lunge = v.ease.out(v.seg(k, rel - 0.04, rel + 0.08));
-    const pipX = 22 + lunge * 16, pipY = cy + 8;
-    // Bo: waits near the boards, skates to the stone, then sweeps right beside it
-    const grab = v.ease.inOut(v.seg(k, rel + 0.02, rel + 0.14));
-    let boX = v.lerp(84, sx + 2, grab), boY = v.lerp(y1 - 4, sy - 12, grab);
-    if (k > rel + 0.14) { boX = sx + 2; boY = sy - 12; }
-    // after the stop Bo glides back off the house so the rings show
-    const back = v.ease.inOut(v.seg(k, stop + 0.01, stop + 0.08));
-    if (back > 0) boX = v.lerp(hx + 2, hx - 50, back);
-    const sweeping = k > rel + 0.12 && k < stop;
-    const happy = k > stop + 0.02;
-    const skate = sliding ? v.hop(v.phase(t, 0.32), 2) : 0;
-    v.hero(0, pipX, pipY + (happy ? v.hop(v.phase(t, 0.45, 0.22), 6) : 0), { face: 1, sq: k < rel ? 0.25 : lunge > 0 && lunge < 1 ? 0.15 : 0, mood: happy ? 'joy' : k < rel ? 'grit' : 'happy' });
-    v.hero(1, boX, boY + (happy ? v.hop(v.phase(t, 0.45), 6) : skate), { face: 1, mood: happy ? 'joy' : sweeping ? 'grit' : 'happy' });
-    // the stone (orange middle: Pip threw it), handle turning as it spins
-    ctx.fillStyle = 'rgba(40,70,110,0.22)'; v.circle(sx + 1.5, sy + 2, sr + 1); ctx.fill();
-    const g = ctx.createRadialGradient(sx - 3, sy - 3, 1, sx, sy, sr);
-    g.addColorStop(0, '#b9c0cf'); g.addColorStop(1, '#7d8598');
-    ctx.fillStyle = g; v.circle(sx, sy, sr); ctx.fill();
-    ctx.strokeStyle = '#535a6e'; ctx.lineWidth = 1.4; ctx.stroke();
-    v.fillCircle(sx, sy, sr * 0.62, v.c.pip); ctx.strokeStyle = v.c.pipDark; ctx.lineWidth = 1.2; v.circle(sx, sy, sr * 0.62); ctx.stroke();
-    ctx.save(); ctx.translate(sx, sy); ctx.rotate(u * 5); ctx.fillStyle = '#fff'; v.rr(-2, -sr * 0.75, 4, sr * 1.1, 2); ctx.fill(); ctx.restore();
-    // Bo's broom: in front of the stone, scrubbing side to side while sweeping
-    const wig = sweeping ? Math.sin(t * 30) * 4 : 0;
-    const brX = grab < 1 || back > 0 ? boX + 16 : sx + 15, brY = grab < 1 || back > 0 ? boY + 6 : sy + wig;
-    v.line(boX + 6, boY - 10, brX, brY, '#8a5833', 2.5);
-    ctx.save(); ctx.translate(brX, brY); ctx.fillStyle = v.c.bo; v.rr(-2.5, -6, 5, 12, 2); ctx.fill(); ctx.fillStyle = '#fff'; v.rr(1, -5, 3, 10, 1.5); ctx.fill(); ctx.restore();
-    if (sweeping) for (let q = 0; q < 3; q++) { const f = v.phase(t, 0.3, q / 3); v.fillCircle(brX + 4 + f * 10, brY + (v.rand(q + Math.floor(t / 0.3) * 3) - 0.5) * 12, 1.8 * (1 - f) + 0.4, 'rgba(255,255,255,0.9)'); }
-    // words: Pip's throw, Bo's sweeping, the bullseye
-    if (k > rel - 0.06 && k < rel + 0.1) v.bubble('GO!', pipX + 2, pipY - 30, { size: 11 });
-    if (sweeping && k > rel + 0.16) v.label('SWEEP!', sx + 10, 140, 14, '#bfe8ff');
-    if (happy) {
-      const pop = v.ease.back(v.seg(k, stop + 0.02, stop + 0.07));
-      v.fillCircle(sx + 11, sy - 11, 7 * pop, v.c.gold); v.text('3', sx + 11, sy - 10.5, 10 * pop, v.c.ink, 'center', true);
-      v.label('BULLSEYE!', 196, 140, 16 * pop, v.c.gold);
-      v.star(hx - 30, 66, 7 * pop); v.star(hx + 30, 66, 7 * pop);
-      v.confetti(hx, cy - 10, v.seg(k, stop + 0.02, 0.95));
-    }
+  blurb: 'Sweep the ice in front of a giant stone, steer it down a frozen river and fill it with penguins.',
+  loop: 6, still: 2.2,
+  draw(v, t) {
+    const c = v.ctx, L = 480, S = t / 6 * L, back = pw12Pic('curlBack', L, 96, (d, w) => { for (const [x, s, i] of [[20, 58, 1], [150, 70, 2], [178, 52, 3], [300, 64, 4], [420, 72, 5], [446, 50, 6]]) for (const q of [0, w]) WINTER.pine(d, x + q, 90, s, i); WINTER.chalet(d, 84, 92, 74, 1); WINTER.chalet(d, 238, 92, 66, 3); WINTER.chalet(d, 366, 92, 72, 2); for (const x of [130, 276, 326]) WINTER.lantern(d, x, 94, 52); });
+    const g = c.createLinearGradient(0, 0, 0, 80); [[0, '#2c2768'], [0.45, '#7a4f9c'], [0.8, '#e57f98'], [1, '#ffbd8a']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); for (let i = 0; i < 22; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 40) * 40, 0.8, 'rgba(255,255,255,0.8)');
+    c.fillStyle = '#8a6fae'; for (let i = -1; i < 5; i++) { const x = i * 100 - (S * 0.208) % 100; c.beginPath(); c.moveTo(x - 20, 84); c.lineTo(x + 40, 26 + (((i + 40) * 7) % 3) * 0); c.lineTo(x + 120, 84); c.fill(); c.fillStyle = '#ffd9d0'; c.beginPath(); c.moveTo(x + 40, 26); c.lineTo(x + 26, 40); c.lineTo(x + 38, 37); c.lineTo(x + 48, 43); c.lineTo(x + 58, 39); c.fill(); c.fillStyle = '#8a6fae'; }
+    c.fillStyle = '#e9e0f6'; c.fillRect(0, 74, v.W, 30); c.fillStyle = '#ffffff'; c.fillRect(0, 74, v.W, 2); for (let x = -S; x < v.W; x += L) c.drawImage(back, x, 0, L, 96); const ice = c.createLinearGradient(0, 100, 0, 180); ice.addColorStop(0, '#cfe8f8'); ice.addColorStop(1, '#7fb0e2'); c.fillStyle = '#a7a2d8'; c.fillRect(0, 98, v.W, 6); c.fillStyle = ice; c.fillRect(0, 103, v.W, 78); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1; for (let i = 0; i < 16; i++) { const x = ((v.rand(i) * L - S) % L + L) % L - 40, y = 108 + v.rand(i + 9) * 66; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 16, y - 3, x + 34, y + 1); c.stroke(); }
+    c.fillStyle = '#f1e9f8'; c.fillRect(0, 178, v.W, 30); c.fillStyle = '#ffffff'; c.fillRect(0, 177, v.W, 2.4); for (let i = 0; i < 9; i++) { const x = ((i * 53 - S) % L + L) % L - 20; pw12Peng(c, x, 197 - Math.abs(Math.sin(t * 7 + i)) * 2, 0.72, i % 6, 'back'); } for (let i = 0; i < 8; i++) { const x = ((i * 61 + 20 - S) % L + L) % L - 20; pw12Peng(c, x, 100 - Math.abs(Math.sin(t * 6 + i)) * 4, 0.6, (i + 2) % 6, 'flap'); }
+    const path = T => 142 + Math.sin(T / 6 * 6.283) * 15, sx = 122, sy = path(t), dy = path(t + 0.35) - sy; for (let i = 0; i < 7; i++) { c.strokeStyle = `rgba(255,255,255,${0.85 - i * 0.11})`; c.lineWidth = 2.6; c.lineCap = 'round'; const x = sx + 62 + i * 17 - (t * 40) % 17, y = path(t + (x - sx) / 80); if (x < sx + 58) continue; c.beginPath(); c.moveTo(x - 3, y - 4); c.lineTo(x + 2, y); c.lineTo(x - 3, y + 4); c.stroke(); }
+    // penguins and snowmen on the way
+    const at = [[0.9, 0], [1.7, 1], [2.5, 3], [4, 0], [5.2, 4]]; for (const [T, col] of at) { const x = sx + (((T - t + 9) % 6) - 3) * 80, y = path(T) + 4; if (x > sx + 34 && x < v.W + 20) pw12Peng(c, x, y - Math.abs(Math.sin(t * 8 + T)) * 5, 0.78, col, 'flap'); else if (x <= sx + 34 && x > sx - 34) { const u = (sx + 34 - x) / 68; c.globalAlpha = 1 - u; pw12Peng(c, x + (sx - x) * u, y - 16 - Math.sin(u * 3.14) * 26, 0.7, col, 'flap', u * 6); c.globalAlpha = 1; } }
+    const sm = pw12Pic('sm', 40, 46, d => WINTER.snowman(d, 20, 42, 34, 0)); for (let i = 0; i < 6; i++) { const r = i < 1 ? 0 : i < 3 ? 1 : 2, T = 3.35 + r * 0.16, x = sx + (((T - t + 9) % 6) - 3) * 80, y = path(3.4) + ((i - [0, 1, 1, 3, 3, 3][i]) - r / 2) * 15 + 4; if (x > sx + 34) { if (x < v.W + 20) c.drawImage(sm, x - 20, y - 42, 40, 46); } else { const u = (sx + 34 - x) / 90; if (u < 1) { for (let q = 0; q < 5; q++) { c.globalAlpha = 1 - u; v.fillCircle(x + 20 + Math.cos(q * 1.3 + i) * u * 40 + u * 70, y - 14 + Math.sin(q * 1.3 + i) * u * 26 - u * 20, 5 * (1 - u) + 1, '#ffffff'); } c.globalAlpha = 1; } } }
+    // the train, the stone, its riders
+    for (let i = 9; i >= 0; i--) { const x = sx - 40 - (i >> 1) * 13, y = path(t - (sx - x) / 80) + (i & 1 ? 9 : 0); pw12Peng(c, x + (i & 1) * 4, y + 3, 0.62, (i * 5 + 1) % 6, 'slide'); }
+    c.fillStyle = 'rgba(24,40,100,0.3)'; c.beginPath(); c.ellipse(sx - 1, sy + 6, 33, 19, 0, 0, 6.3); c.fill(); c.drawImage(pw12Pic('stone', 160, 130, d => CUart.stone(d)), sx - 50, sy - 53, 100, 81); for (let i = 0; i < 9; i++) { const a = i * 0.698 + 3.5 + t * 0.2, q = [Math.cos(a) * 23, Math.sin(a) * 12]; pw12Peng(c, sx + q[0], sy - 12 + q[1] - Math.abs(Math.sin(t * 6 + i)) * 2, 0.62, i % 6, i % 2 ? 'stand' : 'flap'); }
+    for (const id of [0, 1]) { const x = sx + 42 + id * 15, y = sy + (id ? 13 : -7) + dy * 1.6, w = Math.sin(t * 24 + id * 2) * 4; v.hero(id, x, y + 4, { face: 1, s: 0.8, mood: 'grit' }); v.line(x + 3, y - 15, x + 19 + w, y + 3, '#c98b4e', 2.4); c.fillStyle = id ? v.c.bo : v.c.pip; v.rr(x + 13 + w, y + 1, 13, 4, 1.6); c.fill(); for (let q = 0; q < 3; q++) { const f = v.phase(t, 0.35, q / 3 + id * 0.2); v.fillCircle(x + 22 + w + f * 10, y + 2 - f * 6, 2.6 * (1 - f), 'rgba(255,255,255,0.9)'); } }
   },
 });
 
