@@ -18,28 +18,54 @@
                             them along the very bottom and top so they never hide play
    Which scene a level gets: def.theme.scene, else SCENE_OF[world], else 'hills', which paints the world's own colours
    (skyTop, skyBot, hillFar, hillNear) as rolling, wooded land. theme.scene: 'old' keeps the backdrop from before.
-   A level whose mode has a backdrop() hook paints its own: it may call Backdrop.draw('name') inside it. */
+   A level whose mode has a backdrop() hook paints its own: it may call Backdrop.draw('name') inside it.
+   A level that goes from scene to scene lists them in order in def.scenes: ['a', 'b', 'c'], and the next one is then
+   painted ahead of time. */
 'use strict';
 
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), _t: 0,
+  cache: new Map(), keepN: 4, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   key(name) { return name + '|' + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
   pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); paint(c); return cv; },
+  // the painted scene, ready to draw (the four used last are kept)
   get(name) {
-    const k = this.key(name); let b = this.cache.get(k);
-    if (b) return b;
-    if (this.cache.size >= 3) this.cache.delete(this.cache.keys().next().value);
-    const S = SCENES[name], sc = Math.max(1, Math.min(2.5, canvas.width / W));
-    b = { S, sc, sky: this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), layers: [], front: [], clouds: [] };
-    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21); for (let i = 0; i < (q.n || 6); i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62; b.clouds.push({ x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)) }); } }
-    const mk = (L, i) => { const w = Math.round(W * (L.w || 1.5)), res = L.blur > 1.5 ? sc * 0.5 : sc; const up = L.tall || 0; let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); L.paint(c, w, H, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); if (L.blur) cv = Brush.blur(cv, L.blur * res); return { L, w, cv }; };
-    b.layers = (S.layers || []).map(mk); b.front = (S.front || []).map((L, i) => mk(L, i + 40));
-    this.cache.set(k, b);
-    return b;
+    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name);
+    if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
+    const n = J && J.k === k ? J : this.begin(name, k);
+    while (!n.steps.next().done);
+    return this.finish(n);
+  },
+  begin(name, k) { const S = SCENES[name], b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, steps: this.build(b, S, b.sc) }; },
+  finish(n) {
+    if (this.job === n) this.job = null;
+    while (this.cache.size >= this.keepN) this.cache.delete(this.cache.keys().next().value);
+    this.cache.set(n.k, n.b); return n.b;
+  },
+  *build(b, S, sc) {
+    b.sky = this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11)));
+    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21); yield; for (let i = 0; i < (q.n || 6); i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62; b.clouds.push({ x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)) }); } }
+    const mk = (L, i) => {
+      const w = Math.round(W * (L.w || 1.5)), up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
+      let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); L.paint(c, w, H, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); });
+      if (L.blur) cv = Brush.blur(cv, L.blur * res);
+      return { L, w, cv };
+    };
+    for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { yield; out.push(mk(list[i], i + n)); }
+  },
+  // A level that goes from scene to scene lists them in the order they come (def.scenes: ['reef', 'kelp', 'trench']): while
+  // one is up, the one after it and the one before it are painted, a layer every few frames, so walking into it never hitches
+  warm() {
+    const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title') return;
+    if (this.job) { if (++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
+    for (const d of [1, -1]) for (const name of up) {
+      const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
+      if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
+      this._warmed[k] = performance.now(); this.job = this.begin(n, k); return;
+    }
   },
   // where a layer sits: it slides with the camera, sinks as the camera climbs, and grows a little when it comes close
   spot(par, wide) {
@@ -62,7 +88,9 @@ const Backdrop = {
     const at = k => (x, y) => { const q = b.layers[k], { s, ox, oy } = this.spot(q.L.par, q.w); let X = W / 2 + (((x + ox) % q.w + q.w) % q.w - W / 2) * s; if (X > W + 160) X -= q.w * s; return { x: X, y: H + (y - H) * s + oy, s, on: X > -160 && X < W + 160 }; };
     b.layers.forEach((q, k) => { this.strip(q); if (S.live) { ctx.save(); S.live(t, k, at(k)); ctx.restore(); } });
   },
+  // (render() calls this once a frame, over the level)
   drawFront() {
+    this.warm();
     const n = this.pick(); if (!n || !Cam.on || G.mode === 'title' || (G.lmode && G.lmode.backdrop)) return;
     const b = this.get(n); for (const q of b.front) this.strip(q);
   },

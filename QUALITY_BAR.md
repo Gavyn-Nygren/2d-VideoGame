@@ -59,6 +59,9 @@ All of these have a full description at the top of their file. Read those header
 | `js/terrain.js` | the ground as painted land (`theme.terrain`), back walls (`def.back`) |
 | `js/brush.js` | painters: skies, clouds, hills, trees, rocks, houses, stones, boards, beams ... |
 | `js/backdrop.js` | layered scenery that slides (`Backdrop.scene`), things close to the lens |
+| `js/slope.js` | `Slope.make({ f, look, ... })`: painted land along any curve, for hills instead of tiles (chases, buggies, rolling things) |
+| `js/crag.js` | `Crag.make`: free-form land you bump into (hills, sea beds, cliffs, caves), painted, for levels that own their tick |
+| `js/lens.js` | the same zoom, shake and painted pictures for scrolling levels with their own camera (`st.camX`) |
 | `js/lumen.js` | light: `lamp`, `warp`, `flash`, `look`; each world's mood in `LUMEN_LOOKS`, a level's in `theme.look` |
 | `js/fx.js` | `FX.hit`, `boom`, `dust`, `sparks`, `shards`, `splash`, `word`, `trail`; `hitStop`, `G.slow` |
 | `js/hud.js` | `HUD.prompt`, `point`, `chapter`, `count`, `meter`, `say` |
@@ -72,6 +75,11 @@ Good to know:
 - Switches take `hold: secs` and `all: true` (every button of that letter at once). Big maps may use button letters a to j.
 - `def.respawn: 'safe'` brings a fallen hero back to their last firm ground.
 - Paint heavy things once (`Props.add`, `artSprite`), move and light them live. Don't build big paintings every frame.
+- A level that goes from backdrop to backdrop lists them in order in `def.scenes: ['a', 'b', 'c']`: the next one is then painted
+  ahead of time, so walking into it never makes the picture stand still. The ground (`js/terrain.js`) does this by itself.
+- Pictures that are kept should be as sharp as the closest zoom so far: `Cam.art()`, not `Cam.cfg.zoom` (which a mode may move
+  all the time, and everything would be painted again every frame).
+- Two files must not declare the same top-level name (the second one won't load): `node tools/globals-check.js` finds them.
 - A level that changed a lot gets `recordName: '<name> 2'`, so old best times don't stand forever.
 - Every new thing needs the computer player: a brain that finishes the level as either hero, with a person, and with a clumsy one.
   On big maps `cpuNav` goals must be at most about 14 columns away: copy `go()` from 1-1's brain.

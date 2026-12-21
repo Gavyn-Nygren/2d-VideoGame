@@ -212,6 +212,7 @@ const BROOMart = {
   Object.assign(LV, Land.make(380, 46, m => { m.put(8, 26, '1'); m.put(8, 28, '2'); }), {
     big: true, ownStep: true, match: { bestOf: 5 }, act: { label: 'cast', padGlyph: 'a' },
     cam: { zoom: 1.04, min: 0.66, look: 150, pad: [230, 150], y: 0.4, leash: false },
+    scenes: BROOM_COURSES.slice(1).map(c => c.scene),
     theme: { scene: 'spooktown', terrain: 'forest', skyTop: '#101a3c', skyBot: '#ffc05e', sun: 'rgba(0,0,0,0)', look: BROOM_COURSES[1].look },
     switches: {}, signs: [], tip: 'Dive for speed, fly through the rings, grab a potion and cast it. First into the giant pumpkin wins!',
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> fly up, down <kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>F</kbd> cast the spell', bo: '<kbd>↑</kbd><kbd>↓</kbd> fly up, down <kbd>←</kbd><kbd>→</kbd> slower, faster <kbd>/</kbd> cast the spell', pad: 'stick: fly, <span data-glyph="a"></span> or' },

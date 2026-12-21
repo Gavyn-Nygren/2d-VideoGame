@@ -1365,7 +1365,7 @@ function drawBungee() {
   ctx.setLineDash([]);
 }
 function drawPlayer(p) {
-  if (!p.alive) return;
+  if (!p.alive || p.hide) return;
   if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
@@ -1646,7 +1646,7 @@ function drawHUD() {
   // (a level that draws its own level and room pills, World 40's hand-drawn HUD, sets def.ownPills)
   // (it steps back a few seconds in: you know where you are)
   if (!L.def.ownPills) { ctx.save(); ctx.globalAlpha = artPlain() ? 1 : 1 - 0.62 * clamp((G.time - 7) / 1.5, 0, 1); pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); ctx.restore(); }
-  if (L.def.rooms && !L.def.golf && !L.def.ownPills) {
+  if (L.def.rooms && !L.def.golf && !L.def.ownPills && !L.def.flowRooms) {
     const rl = `${L.def.roomWord || 'Room'} ${L.def.roomIndex + 1} of ${L.def.roomCount}: ${L.def.title}`;
     ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
     pill(14, 46, ctx.measureText(rl).width + 44, 26);
@@ -1678,7 +1678,7 @@ function drawHUD() {
     if (vs.time <= 10) text(String(Math.ceil(vs.time)), W / 2, 27.5, 20, C.gold, 'center');
     else text('First to ' + vs.target + 's', W / 2, 27.5, 13, C.paper, 'center', 'body');
   } else if (!L.def.ownHUD && L.def.kind !== 'versus') {
-    const s = fmtTime(G.time) + (L.def.noFalls ? '' : `   Falls ${G.falls}`);
+    const s = L.def.noFalls ? fmtTime(G.time) : `${fmtTime(G.time)}   Falls ${G.falls}`;
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
     const sw = ctx.measureText(s).width + 28;
     pill(W - HUD.right, 12, sw, 28, 'right');
@@ -1995,7 +1995,8 @@ function render(dt) {
   drawSigns(L);
   const tx0 = Math.max(0, Math.floor(V.x / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((V.x + V.w) / T));
   const ty0 = Math.max(0, Math.floor(V.y / T)), ty1 = Math.min((L.rows || ROWS) - 1, Math.floor((V.y + V.h) / T));
-  const chunked = Terra.draw() || drawStoneChunks(tx0, tx1);
+  // (def.noTiles: a level that paints its whole world itself; its map is only a stub, so no ground is drawn round it)
+  const chunked = L.def.noTiles || Terra.draw() || drawStoneChunks(tx0, tx1);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
@@ -2021,7 +2022,7 @@ function render(dt) {
   if (G.mode !== 'title') for (const p of G.players) drawPlayer(p);
   if (G.golf && G.mode !== 'title') { drawGolfClub(); drawGolfBall(); }
   drawCrown();
-  if (chunked) Terra.live();
+  if (chunked && !L.def.noTiles) Terra.live();
   drawHook('drawTop');
   cpuDraw();
   drawParticles();
