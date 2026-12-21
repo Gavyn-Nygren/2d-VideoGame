@@ -89,68 +89,14 @@ LEVELS.push(
   //
   //
   // ----- BEGIN 24-3 Slinky Stairs (mode 'slinky', js/levels/world24/slinky-stairs.js) -----
-  // 24-3 Slinky Stairs (mode 'slinky', team, Gavyn's pick: "ride slinkies down a tall shelf. One sets the flip timing,
-  // the other steers to land on the next step and not off the edge"). Side-on, scrolls DOWN. Both ride a rainbow
-  // slinky: the flipper holds the action to stretch (the flop meter swings) and lets go in the green band to flop to
-  // the next step; the steerer points it ◀ ▶ (a flop always goes the way it points), leans it in the air for stars, and
-  // presses ▼ as it lands ("Perfect!", and no wobble on tiny or edge landings, no sliding on shiny lids). A miss is a
-  // soft "Whoa!" back up to the last step. Swap jobs every flight; Pip flips first. The map is only the two spawns; the
-  // mode builds each flight from its course (tokens: see the top of the level file). y is world px, down positive.
-  { name: 'Slinky Stairs', world: 23, kind: 'team', mode: 'slinky', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Flight',
-    jobs: {
-      flipper: { title: 'Flipper', act: 'flop', legend: '<kbd>F</kbd> hold, let go to flop',
-        howTo: ['Let go in the green part of the meter.'] },
-      steerer: { title: 'Steerer', act: 'stick', legend: '<kbd>A</kbd><kbd>D</kbd> point, lean in the air <kbd>S</kbd> stick the landing',
-        howTo: ['Press down just as the slinky lands for a Perfect.'] },
-    },
-    jobOf: 'flip', jobSwap: 'You swap jobs every flight.',
-    tip: 'The flipper flops the slinky down the stairs, the steerer points it and sticks each landing!',
-    act: { label: 'flop', labels: ['flop', 'stick'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Bookshelf Steps', flip: 0, look: 'books', act: { label: 'flop', labels: ['flop', 'stick'] },
-        tip: 'Pip flips: hold the action, let go in the green! Bo steers: point ◀ ▶, lean in the air, ▼ as you land.',
-        signs: [[230, 70, '{F}: hold the action, let go in the green!', 'F', '{F} (computer) lets go in the green'],
-          [740, 180, '{R}: point ◀ ▶ the way to go', 'R', '{R} (computer) points the way'],
-          [700, 560, 'Springy step: a big boing!'], [790, 860, '{R}: ▼ as you land on the tiny dice', 'R', '{R} (computer) sticks the tiny dice']],
-        course: ['start 470 160', 'book 220 140', 'book -300 130', 'book -210 120', 'spring 210 150', 'book 380 110 170 bonus=1 bx=-40',
-          'tiny -230 140', 'book -270 120', 'book 240 140', 'book 260 120 bonus=1 bx=40', 'book -290 140', 'tiny -250 120', 'book 260 140',
-          'book 250 130', 'tiny -260 140', 'book -230 130', 'goal 330 150 440'],
-      },
-      {
-        title: 'Toy Block Tower', flip: 1, look: 'blocks', act: { label: 'stick', labels: ['stick', 'flop'] },
-        tip: 'Swap! Bo flips, Pip steers. Shiny lids slide (hold ▼), the toy truck moves, wait for the marble to roll by!',
-        signs: [[620, 70, 'Swap! {F} flips, {R} steers'], [230, 470, 'Shiny lid! Hold ▼ or slide', 'R', 'Shiny lid! {R} (computer) holds ▼'],
-          [800, 760, 'A toy truck: the green moves with it'], [760, 1080, 'Two ways: pick one with ◀ ▶', 'R', 'Two ways: {R} (computer) picks one']],
-        course: ['start 300 160', 'block 260 140', 'block 250 130', 'slip -320 130 190', 'block -280 140', 'car 260 150 130 ax=90 per=5',
-          'block 280 130', 'marble -320 140 190 per=3.2',
-          ['split', ['block -280 130 way=stars stars=3', 'tiny 200 140 stars=3 bonus=1 bx=40'], ['block 330 140 way=safe stars=1']],
-          'block -220 290', 'block -330 140', 'car 280 140 140 ax=70 per=4.4', 'slip 260 140 170',
-          'block -300 140', 'tiny -240 130', 'goal 330 160 400'],
-      },
-      {
-        title: 'Pillow Pile', flip: 0, look: 'pillows', act: { label: 'flop', labels: ['flop', 'stick'] },
-        tip: 'Pip flips again! Squishy pillows sink, so flop on quickly. The little lift goes up and down.',
-        signs: [[240, 80, 'Squishy pillows sink: keep flopping!'], [800, 560, 'A lift! Let go when the green lines up', 'F', 'A lift! {F} (computer) waits for the green']],
-        course: ['start 640 160', 'pillow -260 140', 'pillow -200 130', 'spring 230 150', 'pillow 400 100 180 bonus=1 bx=-45',
-          'lift -300 150 130 ay=50 per=4', 'pillow -290 140', 'tiny 250 140',
-          ['split', ['pillow -270 140 way=stars stars=3', 'book 220 140 stars=3 bonus=1 bx=-40'], ['pillow 300 150 way=safe stars=1']],
-          'pillow -170 300', 'lift -320 150 130 ay=60 per=4.6', 'spring 240 140', 'book 300 110',
-          'pillow -280 140', 'tiny -260 130', 'goal 320 160 400'],
-      },
-      {
-        title: 'Down to the Rug', flip: 1, look: 'rug', finale: true, act: { label: 'stick', labels: ['stick', 'flop'] },
-        tip: 'Bo flips, Pip steers, all the way down to the rug and into the toy box!',
-        signs: [[680, 80, 'Last flight: down to the toy box!']],
-        course: ['start 300 160', 'book 270 140', 'slip 250 130 180', 'block -300 150', 'marble -290 130 190 per=2.8',
-          'car 250 140 140 ax=100 per=4.6', 'tiny 270 130', 'pillow -300 140', 'spring 280 180', 'block -420 150 stars=3 bonus=1 bx=50',
-          ['split', ['book -200 150 way=safe stars=1'], ['tiny 300 140 way=stars stars=3 bonus=1 bx=-40']],
-          'lift -200 240 130 ay=40 per=4.2', 'block -250 140', 'slip 300 140 170',
-          'marble 280 140 186 per=3', 'tiny -250 130', 'goal -200 170 380'],
-      },
-    ],
-  },
+  // Pip and Bo are the two ends of one slinky, walking down a whole house. The mode builds it all (SLK.course).
+  Object.assign({ name: 'Slinky Stairs', world: 23, kind: 'team', mode: 'slinky', recordName: 'Slinky Stairs 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
+    cam: { zoom: 1.2, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
+    act: { label: 'flip' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer in the air', bo: '<kbd>←</kbd><kbd>→</kbd> steer in the air', pad: 'stick ◀ ▶ steer in the air,' },
+    tip: 'You are the two ends of one slinky! Whoever is behind flips over. Flip just as your partner lands for a perfect one.',
+  }, Land.make(SLK.COLS, SLK.ROWS, m => { m.put(11, 22, '1'); m.put(8, 22, '2'); })),
   // ----- END 24-3 Slinky Stairs -----
   //
   //

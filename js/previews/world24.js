@@ -1,7 +1,7 @@
 /* Pip & Bo - Level previews for World 24 Toy Box Town (see js/previews/preview-core.js for how to write one).
    Every top-level name starts with pw24. The whole file is skipped when the preview engine isn't loaded yet.
    Each level's preview sits between its own BEGIN/END lines (helpers pw24w = train, pw24j = jack-in-the-box,
-   pw24s = slinky, pw24p = pillow fort). */
+   pw24p = pillow fort). */
 'use strict';
 
 if (typeof definePreview === 'function') {
@@ -125,101 +125,24 @@ if (typeof definePreview === 'function') {
   // ----- END 24-2 Jack-in-the-Box Launch preview -----
 
   // ----- BEGIN 24-3 Slinky Stairs preview -----
-  // A rainbow slinky on a book step high on the shelf: Pip holds the back end and stretches it (the flop meter swings
-  // into the green), lets go, and it flops end over end down to the next step with Bo riding the front end past a star
-  // ("Perfect!" as Bo sticks the landing); Pip's end flips over after. One more flop down onto the pillow pile, then
-  // confetti and "Swap!".
-  const pw24sRain = ['#ff5f6d', '#ff9f43', '#ffd23f', '#6fd88a', '#4fb5ff', '#b48cff'];
-  const pw24sSteps = [{ x: 64, y: 58, w: 74, c: ['#ff5f6d', '#4fb5ff'] }, { x: 206, y: 104, w: 74, c: ['#6fd88a', '#ffc43d'] }, { x: 96, y: 150, w: 130, c: null }];
-  // one ring of the slinky, across the curve at angle a
-  const pw24sRing = (v, x, y, a, i, s) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(a);
-    c.strokeStyle = v.c.ink; c.lineWidth = 3.4 * s; c.beginPath(); c.ellipse(0, 0, 7.5 * s, 2.5 * s, 0, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = pw24sRain[i % 6]; c.lineWidth = 2 * s; c.beginPath(); c.ellipse(0, 0, 7.5 * s, 2.5 * s, 0, 0, Math.PI * 2); c.stroke();
-    c.restore();
-  };
-  // the slinky standing (bx, by, height, lean) or arching from the back end (bx, by) to the front end (fx, fy)
-  const pw24sSlinky = (v, bx, by, fx, fy, h, lean) => {
-    if (fx == null) { for (let i = 0; i < 10; i++) { const u = i / 9; pw24sRing(v, bx + lean * 8 * u * u, by - 2 - (h - 3) * u, lean * 0.3 * u, i, 1); } return; }
-    const d = Math.hypot(fx - bx, fy - by), mx = (bx + fx) / 2, my = Math.min(by, fy) - v.clamp(d * 0.4, 12, 50), n = Math.round(v.clamp(d / 6, 10, 22));
-    for (let i = 0; i < n; i++) {
-      const u = i / (n - 1), a = 1 - u, x = a * a * bx + 2 * a * u * mx + u * u * fx, y = a * a * (by - 2) + 2 * a * u * my + u * u * (fy - 2);
-      pw24sRing(v, x, y, Math.atan2(2 * a * (my - by) + 2 * u * (fy - my), 2 * a * (mx - bx) + 2 * u * (fx - mx)) + Math.PI / 2, i, 1);
-    }
-  };
-  const pw24sArc = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * 34 - u * (1 - u) * 10 });
+  // Pip and Bo, the two ends of one slinky, flip over each other down endless stairs; halfway a vacuum cleaner joins in
   definePreview('Slinky Stairs', {
-    blurb: 'One times the flop, the other steers the slinky down the steps. Stick it!',
-    loop: 6.4, still: 1.35,
+    blurb: 'You are the two ends of one slinky! Flip over each other down the whole house, from the attic to the pool.',
+    loop: 6, still: 1.18,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      // the shelf: wood back panel with far books, tall sides
-      c.fillStyle = '#f2d3a6'; c.fillRect(0, 0, 320, 180);
-      for (let k = 0; k < 2; k++) {
-        const y = 70 + k * 80;
-        c.fillStyle = 'rgba(142,90,46,0.22)'; c.fillRect(0, y, 320, 5);
-        for (let i = 0; i < 18; i++) { const bh = 18 + (i * 7 + k * 5) % 14; c.fillStyle = pw24sRain[(i + k) % 6]; c.globalAlpha = 0.2; v.rr(8 + i * 17, y - bh, 12, bh, 2); c.fill(); c.globalAlpha = 1; }
-      }
-      c.fillStyle = '#b8783f'; c.fillRect(0, 0, 10, 180); c.fillRect(310, 0, 10, 180);
-      // the steps: two book stacks and the pillow pile at the bottom
-      const S = pw24sSteps;
-      for (const s of S.slice(0, 2)) for (let k = 0; k < 2; k++) {
-        c.fillStyle = s.c[k]; c.strokeStyle = v.c.ink; c.lineWidth = 1.4; v.rr(s.x - s.w / 2 + k * 3, s.y + k * 8, s.w - k * 6, 8, 2); c.fill(); c.stroke();
-        c.fillStyle = '#fffaf0'; c.fillRect(s.x + s.w / 2 - 8 - k * 3, s.y + k * 8 + 2, 5, 4);
-      }
-      for (let k = 0; k < 3; k++) { c.fillStyle = ['#ff8fc8', '#b48cff', '#4fb5ff'][k]; c.strokeStyle = v.c.ink; c.lineWidth = 1.4; c.beginPath(); c.ellipse(S[2].x - 40 + k * 40, S[2].y + 10, 26, 12, 0, 0, Math.PI * 2); c.fill(); c.stroke(); }
-      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(S[2].x, S[2].y + 3, 56, 7, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      // the timeline: hold 0-1.0, flop 1.0-1.6, follow 1.6-2.0, hold 2.2-3.1, flop 3.1-3.8, follow 3.8-4.2, swap 4.3+
-      const flop = (t0, a, b) => {
-        const u = v.seg(t, t0, t0 + 0.6), f = v.seg(t, t0 + 0.6, t0 + 1.0);
-        return { u, f, front: u < 1 ? pw24sArc({ x: a.x + 4, y: a.y }, { x: b.x, y: b.y }, e.inOut(u)) : { x: b.x, y: b.y },
-          back: f > 0 ? { x: v.lerp(a.x, b.x, e.inOut(f)), y: v.lerp(a.y, b.y, e.inOut(f)) - Math.sin(f * Math.PI) * 24 } : { x: a.x, y: a.y } };
-      };
-      const p1 = { x: S[0].x + 8, y: S[0].y }, p2 = { x: S[1].x - 6, y: S[1].y }, p3 = { x: S[2].x + 10, y: S[2].y };
-      let stage, hold = 0, dir = 1, front, back, at = p1;
-      if (t < 1.0) { stage = 'hold'; hold = e.inOut(v.seg(t, 0.1, 0.98)) * 0.52; at = p1; dir = 1; }
-      else if (t < 2.0) { stage = 'fly'; ({ front, back } = flop(1.0, p1, p2)); dir = 1; }
-      else if (t < 3.1) { stage = 'hold'; at = p2; dir = -1; hold = e.inOut(v.seg(t, 2.2, 3.08)) * 0.4; }
-      else if (t < 4.2) { stage = 'fly'; ({ front, back } = flop(3.1, p2, p3)); dir = -1; }
-      else { stage = 'win'; at = p3; }
-      hold = v.clamp(hold, 0, 1);
-      // the star on the first hop
-      const star = { x: 140, y: 52 };
-      if (t < 1.32 || t > 6.2) v.star(star.x, star.y + Math.sin(t * 3) * 2, 6.5, v.c.gold);
-      v.sparkle(star.x, star.y, v.seg(t, 1.32, 1.8), '#ffffff', 9);
-      if (stage === 'hold' || stage === 'win') {
-        const h = 22 + hold * 12, lean = stage === 'win' ? Math.sin(t * 8) * 0.4 : -dir * hold * 0.8 + dir * 0.2;
-        pw24sSlinky(v, at.x, at.y, null, null, h, lean);
-        if (stage === 'win') {
-          v.hero(0, at.x - 26, at.y - Math.abs(Math.sin(t * 7)) * 6, { s: 0.85, mood: 'joy' });
-          v.hero(1, at.x + 26, at.y - Math.abs(Math.sin(t * 7 + 1)) * 6, { s: 0.85, mood: 'joy', face: -1 });
-          v.confetti(at.x, at.y - 30, v.seg(t, 4.3, 6.0), 22);
-          v.label('Swap!', 160, 96, 18, v.c.gold);
-        } else {
-          v.hero(0, at.x - dir * 17, at.y, { s: 0.8, face: dir, sq: hold * 0.25, mood: hold > 0.3 ? 'grit' : 'happy' });
-          v.hero(1, at.x + lean * 8, at.y - h, { s: 0.8, face: dir, shadow: false, mood: 'happy' });
-          // the arrow Bo points with
-          c.fillStyle = v.c.bo; c.strokeStyle = v.c.ink; c.lineWidth = 1.2;
-          const ax = at.x + dir * 30, ay = at.y - h - 6;
-          c.beginPath(); c.moveTo(ax + dir * 10, ay); c.lineTo(ax, ay - 6); c.lineTo(ax, ay - 3); c.lineTo(ax - dir * 8, ay - 3); c.lineTo(ax - dir * 8, ay + 3); c.lineTo(ax, ay + 3); c.lineTo(ax, ay + 6); c.closePath(); c.fill(); c.stroke();
-        }
-      } else {
-        pw24sSlinky(v, back.x, back.y, front.x, front.y, 0, 0);
-        v.hero(0, back.x - (front.x === back.x ? 0 : dir * 14), back.y - (back.x !== (dir > 0 ? p1.x : p2.x) ? 6 : 0), { s: 0.8, face: dir, mood: 'wow', shadow: false });
-        v.hero(1, front.x, front.y - 3, { s: 0.8, face: dir, mood: 'joy', shadow: false, rot: dir * 0.15 * Math.sin(t * 6) });
-        const landT = stage === 'fly' && t < 2.0 ? 1.6 : 3.7;
-        if (t > landT && t < landT + 0.7) v.label('Perfect!', front.x, front.y - 40 - (t - landT) * 12, 15, v.c.gold);
-      }
-      // the flop meter while holding
-      if (stage === 'hold' && (t < 1.0 || t > 2.2)) {
-        const mx = 110, my = 166, mw = 100;
-        c.fillStyle = 'rgba(28,26,54,0.85)'; v.rr(mx - 4, my - 6, mw + 8, 13, 6); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.18)'; v.rr(mx, my - 3, mw, 7, 3); c.fill();
-        c.fillStyle = '#5fe08a'; c.fillRect(mx + mw * (t < 1 ? 0.42 : 0.3), my - 3, mw * 0.2, 7);
-        c.fillStyle = '#ffffff'; c.fillRect(mx + mw * hold - 1, my - 6, 3, 13);
-        if (t > 0.3) v.bubble((t < 1 ? t > 0.82 : t > 2.9) ? 'Let go!' : 'Hold...', 250, t < 1 ? 44 : 74);
-      }
+      const c = v.ctx, pic = pw24pic, SX = 62, SY = 25, n = t / 0.75, i = Math.floor(n), u = v.clamp((n - i) / 0.82, 0, 1), sc = i + v.ease.inOut(n - i), cx = sc * SX, cy = sc * SY; let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#cfeedd'); g.addColorStop(1, '#f4fae8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+      const bx = cx * 0.645; c.fillStyle = 'rgba(255,255,255,0.4)'; for (let a = 0; a < 9; a++) c.fillRect(((a * 40 - bx) % 320 + 320) % 320 - 16 + 0, 0, 18, 180);
+      for (const [k, x, y] of [[0, 230, 20], [1, 60, 26], [2, 420, 40]]) { const X = ((x - bx) % 480 + 480) % 480 - 90; if (X > 330) continue; if (k === 0) pic(c, 'win', 380, 320, 190, 60, X, y, 0.36, q => TOYroom.win(q, 0, 0, 220, 200, 'day')); else pic(c, 'por' + k, 140, 160, 70, 80, X, y + 34, 0.5, q => TOYroom.pic(q, -44, -50, 88, 100, k + 1, 0)); }
+      // the stairs: step k stands at (84 + k * SX - cx, 104 + k * SY - cy)
+      for (let k = i + 6; k >= i - 3; k--) { const x = 84 + k * SX - cx, y = 100 + k * SY - cy; if (x < -SX - 8 || x > 330) continue; pic(c, 'stp' + (k & 1), 140, 330, 8, 10, x - SX / 2, y, 0.55, q => SLKDraw.col(q, { kind: 'carpet', n: k & 1 ? 2 : 1 }, SX / 0.55)); }
+      // the vacuum cleaner bounces down behind them
+      const vk = v.ease.inOut(v.seg(t, 2.6, 3.4)) * (1 - v.ease.inOut(v.seg(t, 5.1, 5.9))); if (vk > 0) { const x = -70 + vk * 92, y = 46 + (x + 60) * 0.36 - Math.abs(Math.sin(t * 9)) * 6; pic(c, 'vbag', 170, 170, 85, 150, x - 15, y - 26, 0.42, q => SLKDraw.vacBag(q)); pic(c, 'vac', 260, 150, 110, 130, x, y, 0.42, q => SLKDraw.vacBody(q)); for (const d of [-52, 34]) { v.fillCircle(x + d * 0.42, y - 6, 7.6, '#1a1024'); v.fillCircle(x + d * 0.42, y - 6, 5, '#5a5070'); } for (const d of [2, 17]) { v.fillCircle(x + d, y - 28, 6.4, '#3a0a20'); v.fillCircle(x + d, y - 28, 5.2, '#fffbe0'); v.fillCircle(x + d + 2, y - 27.4, 2.3, '#2a1030'); } }
+      // the two ends: the one behind flips over the one in front
+      const at = k => [84 + k * SX - cx, 100 + k * SY - cy], A = at(i), B = at(i + 1), D = at(i + 2), F = [v.lerp(A[0], D[0], u), v.lerp(A[1], D[1], u) - Math.sin(u * 3.1416) * 62 - 6 * Math.sin(u * 3.1416)], rot = u * 6.2832, fly = i & 1, E = []; E[fly] = [F[0], F[1] - 9, u < 1 ? rot : 0]; E[1 - fly] = [B[0], B[1] - 9, 0];
+      const P = E.map(e => { const s = Math.sin(e[2]), q = -Math.cos(e[2]); return [e[0] + s * 11, e[1] + q * 11, s, q]; }); for (const k of [1 - fly, fly]) { const e = E[k]; c.save(); c.translate(e[0], e[1]); c.rotate(e[2]); v.hero(k, 0, 9, { s: 0.7, face: 1, mood: k === fly && u < 1 ? 'wow' : 'happy', shadow: false }); c.restore(); }
+      const f0 = c.lineCap; c.lineCap = 'round'; const at2 = q => { const a = P[0], b = P[1], K = 26 + Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.42, w = 1 - q, X = [a[0], a[0] + a[2] * K, b[0] + b[2] * K, b[0]], Y = [a[1], a[1] + a[3] * K, b[1] + b[3] * K, b[1]], h = Z => w * w * w * Z[0] + 3 * w * w * q * Z[1] + 3 * w * q * q * Z[2] + q * q * q * Z[3], d = Z => w * w * (Z[1] - Z[0]) + 2 * w * q * (Z[2] - Z[1]) + q * q * (Z[3] - Z[2]); return [h(X), h(Y), Math.atan2(d(Y), d(X)) + 1.5708]; };
+      for (const f of [0, 1]) for (let k = 0; k < 26; k++) { const z = k / 25, q = at2(z - Math.sin(z * 6.283) * 0.07); for (const [w, m] of f ? [[3, 'rgba(40,16,50,0.85)'], [1.9, SLKDraw.hue[Math.round(z * 37)]]] : [[1.8, '#5a2a68']]) { c.strokeStyle = m; c.lineWidth = w; c.beginPath(); c.ellipse(q[0], q[1], 9, 3.3, q[2], f ? -0.1 : 3.04, f ? 3.24 : 6.38); c.stroke(); } } c.lineCap = f0;
+      for (let k = i - 1; k < i + 6; k++) if (k % 2 === 0 && k > n - 0.6) { const [x, y] = at(k + 0.5); if (x < 330) v.star(x, y - 74 + Math.sin(t * 3 + k) * 2, 6.5, '#ffd23f', Math.sin(t * 2 + k) * 0.2); } if (u >= 1 || (i > 0 && u < 0.25)) v.label('Perfect!', (u >= 1 ? D : B)[0], (u >= 1 ? D : B)[1] - 40, 11, '#ffffff');
     },
   });
   // ----- END 24-3 Slinky Stairs preview -----
