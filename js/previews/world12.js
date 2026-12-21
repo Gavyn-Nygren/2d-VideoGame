@@ -292,106 +292,23 @@ function pw12Fan(v, x, y, spin, pow, t) {
 }
 // side view: Pip skis down and jumps, Bo runs along the catwalk switching on the fans under Pip, and Pip flies past K
 definePreview('Ski Jump', {
-  blurb: 'One jumps, the other turns on the fans to blow the jumper farther!',
-  loop: 7, still: 2.5,
-  draw(v, t) { pw12Loop(v, t / 7, (k, part) => this.scene(v, k * 7, part)); },
-  hillY: x => 90 + 66 * (1 - Math.pow(1 - Math.min(1, Math.max(0, (x - 102) / 218)), 1.8)),
-  scene(v, t, part) {
-    const ctx = v.ctx, E = { x: 102, y: 86 }, hillY = this.hillY, catY = x => hillY(x) + 30;
-    const fans = [132, 164, 196], greenX = 216, kX = 234, landX = 244, c0 = 112, c1 = 222;
-    // the in-run: a curve from the start bar to the take-off lip
-    const inr = u => { const a = 1 - u; return { x: a * a * 22 + 2 * a * u * 58 + u * u * E.x, y: a * a * 30 + 2 * a * u * 94 + u * u * E.y }; };
-    if (part & 1) { // the background: sky, hill, in-run, catwalk
-      // sky, far peaks, the snowy mountain and the landing hill
-      v.sky(); v.sun(286, 28, 12);
-      const drift = Math.sin(t / 7 * Math.PI * 2) * 12;
-      v.cloud(150 + drift, 30, 0.9); v.cloud(232 - drift, 52, 0.7);
-      for (let i = 0; i < 5; i++) {
-        const x = 40 + i * 70, h = 30 + v.rand(i + 3) * 24;
-        ctx.fillStyle = i % 2 ? v.c.hillFar : v.c.hillNear; ctx.beginPath(); ctx.moveTo(x - 50, 120); ctx.lineTo(x, 120 - h - 30); ctx.lineTo(x + 50, 120); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 13, 120 - h - 22); ctx.lineTo(x, 120 - h - 30); ctx.lineTo(x + 13, 120 - h - 22); ctx.closePath(); ctx.fill();
-      }
-      const g = ctx.createLinearGradient(0, 86, 0, v.H);
-      g.addColorStop(0, '#fff'); g.addColorStop(1, '#c4def3');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-2, v.H); ctx.lineTo(-2, 120); ctx.quadraticCurveTo(56, E.y + 12, E.x, E.y + 8);
-      for (let x = E.x; x <= v.W + 8; x += 8) ctx.lineTo(x, hillY(x));
-      ctx.lineTo(v.W + 6, v.H); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#8fb6dc'; ctx.lineWidth = 2.5; ctx.beginPath();
-      for (let x = E.x; x <= v.W + 8; x += 8) ctx.lineTo(x, hillY(x));
-      ctx.stroke();
-      // the green line and the K line on the landing hill
-      const band = (x0, x1, col) => { ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); for (let x = x0; x <= x1; x += 4) ctx.lineTo(x, hillY(x) + 2); ctx.stroke(); };
-      band(greenX, kX, 'rgba(63,207,114,0.6)'); band(kX, 262, 'rgba(255,197,61,0.7)');
-      for (const [x, col, word] of [[greenX, '#3fcf72', ''], [kX, v.c.gold, 'K']]) {
-        const y = hillY(x); ctx.fillStyle = col; ctx.fillRect(x - 1, y - 18, 2, 18); v.rr(x - 7, y - 28, 14, 12, 4); ctx.fill();
-        if (word) v.text(word, x, y - 21.5, 10, v.c.ink);
-      }
-      // the in-run tower and track, with gold stripes at the take-off
-      ctx.strokeStyle = '#8a97b8'; ctx.lineWidth = 2.5;
-      for (const u of [0.15, 0.4, 0.65]) { const p = inr(u); ctx.beginPath(); ctx.moveTo(p.x, p.y + 4); ctx.lineTo(p.x, 124 - (p.x / E.x) * 30); ctx.stroke(); }
-      for (const [off, col, lw] of [[3, '#6d7fa8', 6], [1, '#f4fbff', 3]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-        for (let u = 0; u <= 1.001; u += 0.05) { const p = inr(u); ctx.lineTo(p.x, p.y + off); }
-        ctx.stroke();
-      }
-      for (let q = 0; q < 3; q++) { const p = inr(0.86 + q * 0.05); ctx.fillStyle = q % 2 ? '#fff' : v.c.gold; ctx.fillRect(p.x - 2, p.y + 1, 4, 3); }
-      ctx.fillStyle = '#c0584a'; v.rr(4, 14, 16, 16, 3); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(1, 16); ctx.lineTo(12, 7); ctx.lineTo(23, 16); ctx.closePath(); ctx.fill();
-      // the catwalk with the crew hut at its left end
-      const hy = catY(c0);
-      ctx.fillStyle = '#c0584a'; v.rr(c0 - 25, hy - 26, 28, 26, 4); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(c0 - 29, hy - 24); ctx.lineTo(c0 - 11, hy - 37); ctx.lineTo(c0 + 7, hy - 24); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffe8a6'; ctx.fillRect(c0 - 21, hy - 20, 6, 6);
-      ctx.fillStyle = v.c.plankDark; for (let x = c0 + 6; x < c1; x += 24) ctx.fillRect(x - 1.5, catY(x), 3, 12);
-      for (const [col, lw, dy] of [[v.c.plankDark, 5, 1.5], [v.c.plank, 3, 0]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let x = c0; x <= c1; x += 5) ctx.lineTo(x, catY(x) + dy); ctx.stroke();
-      }
-    }
-    if (!(part & 2)) return;
-    // Pip: start bar, in-run (tucked), take-off at 1.6, flight past the fans, a telemark past the K line, a slide to a stop
-    const t0 = 0.5, tOff = 1.6, tLand = 3.4, tStop = 4.0;
-    let px, py, skiA, lean, fly = false, sq = 0, mood = 'happy';
-    if (t < tOff) {
-      const u = 0.12 + 0.88 * v.ease.in(v.seg(t, t0, tOff)), p = inr(u), q = inr(Math.min(1, u + 0.02)), p0 = inr(Math.max(0, u - 0.02));
-      px = p.x; py = p.y; skiA = Math.atan2(q.y - p0.y, q.x - p0.x); lean = 0.25; sq = t > t0 ? 0.3 : 0; mood = t > t0 ? 'grit' : 'happy';
-    } else if (t < tLand) {
-      const u = v.seg(t, tOff, tLand); px = v.lerp(E.x, landX, u);
-      // a gentle arc, lifted a little by each fan as Pip passes over it
-      let lift = 0;
-      for (const fx of fans) lift += 7 * Math.max(0, 1 - Math.abs(px - fx - 8) / 22);
-      py = v.lerp(E.y, hillY(landX), Math.pow(u, 1.7)) - 20 * Math.sin(Math.PI * u) - lift * Math.sin(Math.PI * u);
-      skiA = 0.12 + u * 0.3; lean = 0.75 - u * 0.2; fly = true; mood = 'wow';
-    } else {
-      const u = v.ease.out(v.seg(t, tLand, tStop)); px = v.lerp(landX, 258, u); py = hillY(px);
-      skiA = Math.atan2(hillY(px + 2) - hillY(px - 2), 4); lean = 0; sq = t < tLand + 0.25 ? 0.3 : 0; mood = 'joy';
-    }
-    // Bo: runs out of the hut and switches on each fan as Pip flies over it
-    const spot = fans.map(fx => fx - 11);
-    const bx = t < 1.55 ? v.lerp(c0 - 11, spot[0], v.ease.inOut(v.seg(t, 0.8, 1.55)))
-      : t < 2.0 ? spot[0] : t < 2.22 ? v.lerp(spot[0], spot[1], v.ease.inOut(v.seg(t, 2.0, 2.22)))
-        : t < 2.45 ? spot[1] : t < 2.67 ? v.lerp(spot[1], spot[2], v.ease.inOut(v.seg(t, 2.45, 2.67))) : spot[2];
-    const on = [[1.8, 2.3], [2.25, 2.75], [2.7, 3.2]].map(([a, b]) => v.clamp(Math.min((t - a) / 0.12, (b - t) / 0.2), 0, 1));
-    fans.forEach((fx, i) => pw12Fan(v, fx, catY(fx), t * (2 + 16 * on[i]) + i, on[i], t));
-    const pressing = on.some(o => o > 0.5), running = (t > 0.8 && t < 1.55) || (t > 2.0 && t < 2.22) || (t > 2.45 && t < 2.67);
-    const happy = t > tLand + 0.1;
-    v.hero(1, bx, catY(bx) + (happy ? v.hop(v.phase(t, 0.5), 7) : running ? v.hop(v.phase(t, 0.3), 3) : 0), { face: 1, sq: pressing ? 0.15 : 0, mood: happy ? 'joy' : pressing ? 'grit' : 'happy' });
-    // the penguin judges and their score cards
-    for (let i = 0; i < 2; i++) {
-      const jx = 289 + i * 20, card = v.ease.back(v.seg(t, 4.1 + i * 0.25, 4.35 + i * 0.25));
-      pw12Penguin(v, jx, hillY(jx) + 4, 0.7, card * 0.4, i ? '#5b95ff' : '#ff5f6d');
-      if (card > 0.02) { ctx.fillStyle = '#fff'; v.rr(jx - 9, hillY(jx) - 40 - card * 4, 18, 14, 3); ctx.fill(); v.text('10', jx, hillY(jx) - 32.5 - card * 4, 10 * card, v.c.ink); }
-    }
-    pw12Skier(v, 0, px, py, skiA, lean, { fly, sq, mood });
-    // words
-    if (t > 0.15 && t < 0.75) v.label('GO!', 78, 26, 16, '#fff');
-    if (t > 1.45 && t < 1.95) v.label('JUMP!', E.x + 4, 58, 15, v.c.gold);
-    if (t > 2.0 && t < 3.2) v.label('WHOOSH!', 172, 34, 16, '#bfe8ff');
-    if (t > tLand) {
-      const pop = v.ease.back(v.seg(t, tLand, tLand + 0.25));
-      v.pill('128 m', 222, 92, { size: 11 * pop + 0.01, bg: v.c.gold, col: v.c.ink });
-      v.star(258, hillY(258) - 48, 8 * v.ease.back(v.seg(t, tStop, tStop + 0.25)));
-      v.confetti(258, 110, v.seg(t, tStop, 6.4));
-    }
+  blurb: 'One skis off the ramps and glides, the other drives a fan cart underneath and blows them up through the rings.',
+  loop: 6, still: 2.4,
+  draw(v, t) {
+    const c = v.ctx, S = t / 6 * 720, back = pw12Pic('skiBack', 360, 190, (d, w) => { for (let i = 0; i < 15; i++) for (const q of [-w, 0, w]) WINTER.pine(d, (i * 53) % w + q, 148 + (i * 7) % 18, 44 + (i * 17) % 40, i, { leaf: '#24486c', snow: '#a8bce8' }); }), near = pw12Pic('skiNear', 720, 190, (d, w) => { for (const [x, s, i] of [[30, 62, 1], [150, 84, 2], [190, 58, 3], [330, 74, 4], [450, 90, 5], [500, 60, 6], [640, 78, 0]]) for (const q of [0, w]) WINTER.pine(d, x + q, 162, s, i); WINTER.chalet(d, 90, 163, 78, 1); WINTER.chalet(d, 392, 163, 84, 2); WINTER.chalet(d, 570, 163, 76, 3); for (const x of [250, 292, 690]) WINTER.lantern(d, x, 163, 54); });
+    const g = c.createLinearGradient(0, 0, 0, v.H); [[0, '#0b1240'], [0.5, '#2c3a8a'], [0.8, '#7d6cc0'], [1, '#e896ae']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); for (let i = 0; i < 40; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 60) * 100, 0.9, 'rgba(255,255,255,0.8)'); v.fillCircle(262, 30, 12, '#eef3ff'); v.fillCircle(265, 32, 10.5, '#d6def4');
+    c.save(); c.globalCompositeOperation = 'lighter'; for (const [col, y, k] of [['93,255,184', 58, 1], ['88,216,255', 70, 2]]) for (let x = 0; x < v.W; x += 6) { const h = 34 + 18 * Math.sin(x * 0.03 + k * 2 + t * 1.047), yy = y + 12 * Math.sin(x * 0.02 + k + t * 1.047), q = c.createLinearGradient(0, yy - h, 0, yy); q.addColorStop(0, `rgba(${col},0)`); q.addColorStop(1, `rgba(${col},0.26)`); c.fillStyle = q; c.fillRect(x, yy - h, 6, h); } c.restore();
+    for (let i = -1; i < 4; i++) { const x = i * 144 - (S * 0.2) % 144; c.fillStyle = '#4a54a0'; c.beginPath(); c.moveTo(x - 30, 150); c.lineTo(x + 56, 54); c.lineTo(x + 160, 150); c.fill(); c.fillStyle = '#d8dcfa'; c.beginPath(); c.moveTo(x + 56, 54); c.lineTo(x + 36, 77); c.lineTo(x + 50, 72); c.lineTo(x + 62, 82); c.lineTo(x + 82, 78); c.fill(); }
+    for (let x = -(S * 0.5) % 360; x < v.W; x += 360) c.drawImage(back, x, 0, 360, 190); for (let x = -S; x < v.W; x += 720) c.drawImage(near, x, 0, 720, 190); const sn = c.createLinearGradient(0, 158, 0, v.H); sn.addColorStop(0, '#f2f4ff'); sn.addColorStop(1, '#93a0dc'); c.fillStyle = sn; c.fillRect(0, 159, v.W, 40); c.fillStyle = '#ffffff'; c.fillRect(0, 158, v.W, 2.4);
+    // Pip rides the wind: up on the fan, down in the gaps
+    const py = T => 74 - 30 * Math.sin(T / 6 * 12.566 - 0.6), blow = Math.cos(t / 6 * 12.566 - 0.6) > -0.25 ? 1 : 0, X = 128, y = py(t), rings = [0.75, 1.75, 2.75, 3.75, 4.75, 5.75], hoop = half => { for (const r of rings) { const u = ((r - t + 9) % 6) - 3, x = X + u * 120, yy = py(r); if (x < -20 || x > v.W + 20) continue; const got = u < 0; if (got && u < -0.3) continue; const k = got ? 1 - u * 1.6 : 1; c.globalAlpha = got ? 1 + u / 0.3 : 1; for (const [w, col] of [[6, '#8a5410'], [4, '#ffcb3d'], [1.2, '#fff4c0']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.ellipse(x, yy, 6 * k, 23 * k, 0, half < 0 ? 1.571 : -1.571, half < 0 ? 4.712 : 1.571); c.stroke(); } c.globalAlpha = 1; } };
+    for (let i = 0; i < 9; i++) { const r = i * 0.6667 + 0.4, u = ((r - t + 9) % 6) - 3, x = X + u * 120, yy = py(r); if (u > 0.02 && x < v.W + 10 && !rings.some(q => Math.abs(q - r) < 0.2)) { v.fillCircle(x, yy, 8, 'rgba(255,214,110,0.3)'); GAMES.star5(c, x, yy, 6.4, '#ffd447'); } }
+    hoop(-1); if (blow) { c.save(); c.globalCompositeOperation = 'lighter'; const q = c.createLinearGradient(0, 132, 0, 10); q.addColorStop(0, 'rgba(190,232,255,0.5)'); q.addColorStop(1, 'rgba(190,232,255,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(X - 20, 132); c.lineTo(X - 50, 6); c.lineTo(X + 50, 6); c.lineTo(X + 20, 132); c.fill(); for (let i = 0; i < 5; i++) { const u = v.phase(t, 0.6, i / 5); c.strokeStyle = `rgba(235,248,255,${0.8 * (1 - u)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(X, 130 - u * 118, 18 + u * 26, 3 + u * 5, 0, 0.3 + i, 4 + i); c.stroke(); } c.restore(); }
+    // the fan cart, with Bo at the wheel
+    const cart = pw12Pic('skiCart', 140, 80, d => { d.translate(62, 74); SJart.cart(d); }); for (let i = 0; i < 6; i++) { const u = v.phase(t, 0.5, i / 6); v.fillCircle(X - 14 - u * 46, 158 - u * 10, 5 * (1 - u) + 1.5, 'rgba(255,255,255,0.85)'); } c.drawImage(cart, X - 28, 108, 92, 52.6); v.hero(1, X + 33, 139, { face: 1, s: 0.95, mood: blow ? 'grit' : 'happy' }); c.fillStyle = '#1b2348'; c.beginPath(); c.ellipse(X, 131, 26, 7, 0, 0, 6.3); c.fill(); c.fillStyle = '#b8c8ee'; for (let i = 0; i < 4; i++) { const a = t * (blow ? 26 : 9) + i * 1.571; c.beginPath(); c.moveTo(X, 131); c.lineTo(X + Math.cos(a) * 22, 131 + Math.sin(a) * 5.8); c.lineTo(X + Math.cos(a + 0.6) * 21, 131 + Math.sin(a + 0.6) * 5.6); c.fill(); } c.strokeStyle = '#1b2348'; c.lineWidth = 5; c.beginPath(); c.ellipse(X, 131, 26, 7, 0, 0, 6.3); c.stroke(); c.strokeStyle = '#dfe8ff'; c.lineWidth = 2.8; c.stroke();
+    // Pip
+    const a = clamp((py(t + 0.08) - y) * 0.09, -0.45, 0.45); c.save(); c.translate(X, y); c.rotate(a); c.strokeStyle = '#ffd447'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4, -4); for (let i = 1; i < 6; i++) c.lineTo(-4 - i * 6, -4 + Math.sin(t * 16.755 - i) * i * 0.7); c.stroke(); for (const [q, col] of [[-0.12, '#c43a2e'], [0.08, '#ff7f48']]) { c.save(); c.translate(0, 14); c.rotate(q); c.strokeStyle = '#4a1c1c'; c.lineWidth = 5; c.beginPath(); c.moveTo(-28, 0); c.lineTo(26, 0); c.quadraticCurveTo(32, 0, 35, -6); c.stroke(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.restore(); } c.rotate(0.35); v.hero(0, 3, 13, { face: 1, s: 0.95, mood: 'joy' }); c.restore(); hoop(1);
+    for (let i = 0; i < 30; i++) { const x = ((v.rand(i) * 360 - S * 0.5) % 360 + 360) % 360 - 20, yy = (v.rand(i + 30) * 200 + t / 6 * 200 * (1 + i % 2)) % 200; v.fillCircle(x, yy, 1.2, 'rgba(255,255,255,0.8)'); }
   },
 });
 
