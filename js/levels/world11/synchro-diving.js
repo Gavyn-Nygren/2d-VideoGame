@@ -331,10 +331,8 @@ const DV_LOOKS = [
   { day: 0.88, dayCol: '#d2dcff', sun: [560, 130], sunCol: '#f2ecff', rays: 0.16, mist: 0.1, mistCol: '#8fa8e8', shadowTint: '#141642' },
 ];
 Object.assign(MODES.dive, {
-  // where something hangs on the screen when it slides par times as fast as the divers do
-  far(x, y, par) { const z = Cam.z; return [W / 2 + (x - Cam.x - W / z / 2) * z * par, H / 2 + (y - Cam.y - H / z / 2) * z * par, z]; },
   puffs(st, n, y0, y1, par, w0, a, pal, seed) { // clouds between two heights
-    const span = (y1 - y0) / n; for (let i = 0; i < n; i++) { const h = hash(i, seed), y = y0 + (i + (h % 97) / 97) * span, x = 600 + ((h >>> 7) % 1000 - 500) / 500 * 760 / par * 0.9, w = w0 * (0.7 + ((h >>> 17) % 100) / 140), [X, Y, z] = this.far(x + (reduceMotion ? 0 : st.T * 7 * par), y, par), s = w * z * par, k = (h >>> 3) % 3; if (Y < -s * 0.4 || Y > H + s * 0.4 || X < -s || X > W + s) continue; const cv = GAMES.pic('dvPuff' + pal.id + k, 420, 220, 0.8, c => Brush.cloud(c, 210, 140, 360, pal, 11 + k * 5)); ctx.globalAlpha = a; ctx.drawImage(cv, X - s * 0.58, Y - s * 0.32, s * 1.17, s * 0.61); ctx.globalAlpha = 1; }
+    const span = (y1 - y0) / n; for (let i = 0; i < n; i++) { const h = hash(i, seed), y = y0 + (i + (h % 97) / 97) * span, x = 600 + ((h >>> 7) % 1000 - 500) / 500 * 760 / par * 0.9, w = w0 * (0.7 + ((h >>> 17) % 100) / 140), [X, Y, z] = GAMES.far(x + (reduceMotion ? 0 : st.T * 7 * par), y, par), s = w * z * par, k = (h >>> 3) % 3; if (Y < -s * 0.4 || Y > H + s * 0.4 || X < -s || X > W + s) continue; ctx.globalAlpha = a; GAMES.puff(pal, k, X, Y, s); ctx.globalAlpha = 1; }
   },
   backdrop() {
     const st = G.mst, k = st.k; if (G.mode !== 'play' && st.T === 0) this.cam(st, Infinity); if (st.look !== k) { st.look = k; Lumen.look(DV_LOOKS[k]); } const t = reduceMotion ? 0 : st.T, base = st.water - 60;

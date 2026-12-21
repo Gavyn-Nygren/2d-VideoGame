@@ -311,121 +311,17 @@ definePreview('Hurdle Dash', {
 });
 
 /* ---------- 11-4 Javelin Throw ---------- */
-// both run up and throw at once: Pip's javelin lands at 66 m, Bo's perfect throw rides the tailwind to 82 m and wins
+// thrown, they hang on and fly: Bo dives for speed, Pip climbs through the gold ring, both race for the target
 definePreview('Javelin Throw', {
-  blurb: 'Run, throw at full power and watch the wind. The longest throw wins!',
-  loop: 6.4, still: 4.05,
-  draw(v, t) { pw11Loop(v, t / 6.4, k => this.scene(v, k, k * 6.4)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, FX = 92, PX = 2.15, lanes = [{ gy: 132, d: 66 }, { gy: 170, d: 82 }];
-    // sky, the stand with its roof flags blowing right (a tailwind), the torch and the crowd
-    v.sky(); v.sun(292, 22, 10); v.clouds(t);
-    ctx.fillStyle = '#5c6ea8'; ctx.fillRect(0, 50, v.W, 44);
-    ctx.fillStyle = '#3f4f86'; ctx.fillRect(0, 90, v.W, 4);
-    ctx.fillStyle = '#e9eef8'; ctx.fillRect(0, 44, v.W, 7); ctx.fillStyle = '#b7c0d6'; ctx.fillRect(0, 50, v.W, 2);
-    const cheer = k > 0.6 && k < 0.95 ? 1 : 0.2;
-    pw11Crowd(v, 5, v.W, 62, 3, 12, t, cheer, 53);
-    const flags = [['#ff6f91', '#ffe066'], ['#3ec7a8', '#ffffff'], ['#8a7cf0', '#ffd34d'], ['#ff9a52', '#2fb3a6']];
-    for (let i = 0; i < 5; i++) {
-      const x = 20 + i * 70, f = flags[i % 4];
-      if (i === 2) continue;
-      v.line(x, 44, x, 24, '#8a90a6', 1.5);
-      for (const [c, y0, yy] of [[f[0], 24, 30], [f[1], 30, 36]]) {
-        ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y0);
-        ctx.quadraticCurveTo(x + 8, y0 + Math.sin(t * 7 + i) * 2, x + 16, y0 + 1 + Math.sin(t * 7 + i + 1) * 2);
-        ctx.lineTo(x + 16, yy + 1 + Math.sin(t * 7 + i + 1) * 2); ctx.quadraticCurveTo(x + 8, yy + Math.sin(t * 7 + i) * 2, x, yy); ctx.closePath(); ctx.fill();
-      }
-    }
-    // the torch on the roof, its flame leaning with the wind
-    ctx.fillStyle = '#8a90a6'; ctx.fillRect(157, 30, 6, 14);
-    ctx.fillStyle = '#d9dde8'; ctx.beginPath(); ctx.moveTo(150, 24); ctx.lineTo(170, 24); ctx.lineTo(165, 32); ctx.lineTo(155, 32); ctx.closePath(); ctx.fill();
-    const fl = t * 8;
-    ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(151, 24); ctx.quadraticCurveTo(152, 12, 168 + Math.sin(fl) * 2, 6); ctx.quadraticCurveTo(168, 16, 169, 24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(155, 24); ctx.quadraticCurveTo(157, 16, 165 + Math.sin(fl * 1.3), 12); ctx.quadraticCurveTo(165, 18, 165, 24); ctx.closePath(); ctx.fill();
-    // the field: grass, distance lines and boards, runways, the foul line
-    const g = ctx.createLinearGradient(0, 94, 0, v.H);
-    g.addColorStop(0, '#79c95e'); g.addColorStop(1, '#8edb6d');
-    ctx.fillStyle = g; ctx.fillRect(0, 94, v.W, v.H - 94);
-    for (const m of [20, 40, 60, 80]) {
-      const x = FX + m * PX;
-      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x - 1, 106, 2, v.H - 106);
-      ctx.fillStyle = '#ffffff'; v.rr(x - 16, 95, 32, 13, 4); ctx.fill();
-      v.text(m + ' m', x, 102, 10, v.c.ink, 'center', true);
-    }
-    for (const { gy } of lanes) {
-      ctx.fillStyle = '#a9472d'; ctx.fillRect(0, gy - 7, FX, 15);
-      ctx.fillStyle = '#d0603f'; ctx.fillRect(0, gy - 8, FX, 13);
-      ctx.fillStyle = '#e27a57'; ctx.fillRect(0, gy - 8, FX, 2.5);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, gy - 9, FX, 1.5); ctx.fillRect(0, gy + 6, FX, 1.5);
-    }
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(FX - 2, 106, 4, v.H - 106);
-    for (const { gy } of lanes) { ctx.fillStyle = '#ff5a5a'; ctx.fillRect(FX - 2, gy - 9, 4, 16); }
-    // a javelin centred on (x, y), pointing along ang, with a grip in the thrower's colour
-    const jav = (x, y, ang, id) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      const hl = 19;
-      v.line(-hl, 0, hl - 5, 0, '#4d5470', 3.6); v.line(-hl, 0, hl - 5, 0, '#f3f5fa', 2);
-      ctx.fillStyle = '#7d869c'; ctx.beginPath(); ctx.moveTo(hl + 3, 0); ctx.lineTo(hl - 6, -2.2); ctx.lineTo(hl - 6, 2.2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = id ? v.c.bo : v.c.pip; ctx.fillRect(-4, -2, 8, 4);
-      ctx.restore();
-    };
-    const REL = 0.3, best = k > 0.6;
-    for (const id of [0, 1]) {
-      const { gy, d } = lanes[id], land = FX + d * PX, flyEnd = REL + (id ? 0.25 : 0.22);
-      // the run-up, the throw, then waiting to see how far it went
-      const run = v.ease.inOut(v.seg(k, 0.04, REL)), x = v.lerp(30, FX - 12, run);
-      const running = k > 0.04 && k < REL, throwK = v.seg(k, REL - 0.03, REL + 0.04);
-      let y = gy + (running ? v.hop(v.phase(t, 0.26, id * 0.5), 4) : 0), mood = running ? 'grit' : 'happy', rot = running ? 0.12 : 0;
-      if (throwK > 0 && throwK < 1) rot = -0.25 + 0.6 * throwK;
-      let sq = 0;
-      if (best) { mood = id === 1 ? 'joy' : 'wow'; rot = 0; if (id === 1) { const hk = v.phase(t, 0.5); y = gy + v.hop(hk, 3); sq = hk < 0.15 || hk > 0.9 ? 0.22 : -0.08; } }
-      // the power meter behind the athlete fills as they run; Bo's reaches the top
-      if (k < REL + 0.12) {
-        const mk = Math.min(1, run * (id ? 1.02 : 0.72)), mx = x - 24, my = gy - 34;
-        ctx.fillStyle = 'rgba(28,26,54,0.88)'; v.rr(mx - 2, my - 2, 9, 32, 3); ctx.fill();
-        ctx.fillStyle = mk < 0.5 ? '#5bd36a' : mk < 0.85 ? '#ffd34d' : '#ff7b4a'; ctx.fillRect(mx, my + 28 * (1 - mk), 5, 28 * mk);
-        if (id === 1 && k > REL - 0.02 && k < REL + 0.1) v.label('Perfect!', x + 40, gy - 14, 12, v.c.gold);
-      }
-      v.hero(id, x, y, { face: 1, rot, mood, sq });   // (Bo hops only a little: Pip's lane is right above)
-      // the javelin: held over the head, then a long arc down the field, then stuck in the grass with a little wobble
-      const fk = v.seg(k, REL, flyEnd);
-      if (k < REL) jav(x - 2, y - 30 - Math.sin(rot) * 6, -0.22, id);
-      else if (fk < 1) {
-        const x0 = FX - 6, y0 = gy - 30, peak = id ? 74 : 66;
-        const px = f => v.lerp(x0, land, f), py = f => v.lerp(y0, gy - 8, f) - 4 * peak * f * (1 - f);
-        // a whoosh streak behind it (white and the thrower's colour, like the game) and its shadow on the grass
-        ctx.save(); ctx.lineCap = 'round';
-        const a0 = ctx.globalAlpha;
-        for (let i = 1; i <= 6; i++) {
-          const f0 = Math.max(0, fk - i * 0.045), f1 = Math.max(0, fk - (i - 1) * 0.045);
-          ctx.globalAlpha = a0 * 0.75 * (1 - i / 7); ctx.strokeStyle = i % 2 ? '#ffffff' : id ? v.c.bo : v.c.pip; ctx.lineWidth = 4.5 - i * 0.5;
-          ctx.beginPath(); ctx.moveTo(px(f0), py(f0)); ctx.lineTo(px(f1), py(f1)); ctx.stroke();
-        }
-        ctx.restore();
-        ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(px(fk), gy + 1, 12, 2, 0, 0, Math.PI * 2); ctx.fill();
-        const dx = land - x0, dy = (gy - 8 - y0) - 4 * peak * (1 - 2 * fk);
-        jav(px(fk), py(fk), Math.atan2(dy, dx), id);
-      } else {
-        const wob = Math.sin((k - flyEnd) * 6.4 * 30) * 0.18 * Math.max(0, 1 - (k - flyEnd) / 0.06), a = 0.75 + wob;
-        jav(land - Math.cos(a) * 15, gy - Math.sin(a) * 15, a, id);
-        v.puff(land, gy, v.seg(k, flyEnd, flyEnd + 0.1), 'rgba(201,180,138,0.9)');
-        // the distance flag next to it
-        const fpop = v.ease.back(v.seg(k, flyEnd + 0.02, flyEnd + 0.07));
-        if (fpop > 0) {
-          const lab = d + ' m', px = land + 5, ph = id ? 30 : 22;
-          v.line(px, gy, px, gy - ph, '#ffffff', 1.5);
-          ctx.save(); ctx.translate(px, gy - ph); ctx.scale(fpop, fpop);
-          ctx.fillStyle = id ? v.c.bo : v.c.pip; v.rr(0, 0, 31, 15, 3); ctx.fill();
-          v.text(lab, 15.5, 8, 11, '#ffffff', 'center', true);
-          ctx.restore();
-          if (id === 1 && best) v.star(px + 16, gy - 40, 8 + Math.sin(t * 6), v.c.gold, t);
-        }
-      }
-    }
-    if (k > 0.02 && k < 0.12) v.label('GO!', 52, 92, 20, v.c.gold);
-    if (best) {
-      v.label('WIN!', 124, lanes[1].gy - 18, 16, v.c.gold);
-      v.confetti(80, lanes[1].gy - 30, v.seg(k, 0.6, 0.95), 18);
-    }
+  blurb: 'Throw your javelin, hang on, and fly it further than the other one: rings, warm air and sky-high dives.',
+  loop: 6, still: 2.6,
+  draw(v, t) {
+    const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H); [[0, '#5b4a9c'], [0.35, '#d06a8e'], [0.65, '#ff9a6a'], [1, '#ffe0a0']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); v.fillCircle(228, 96, 26, 'rgba(255,236,170,0.35)'); v.fillCircle(228, 96, 18, '#fff0b8');
+    const S = t * 150, hill = (par, y, a, col, n) => { c.fillStyle = col; for (let i = -1; i < 6; i++) { const w = 70 + v.rand(i + n) * 60, x = i * 90 - (S * par) % 90, k = i + Math.floor(S * par / 90), h = a * (0.5 + v.rand(k * 7 + n) * 0.8); c.beginPath(); c.moveTo(x - 8, v.H); c.lineTo(x + 6, y - h); c.lineTo(x + w - 6, y - h - 3); c.lineTo(x + w + 10, v.H); c.fill(); } };
+    for (let i = 0; i < 4; i++) { const x = ((i * 110 - S * 0.08) % 440 + 440) % 440 - 60, y = 24 + (i % 2) * 22; for (const [dx, r] of [[-16, 8], [0, 13], [16, 9], [30, 6]]) v.fillCircle(x + dx, y, r, 'rgba(255,214,170,0.75)'); }
+    hill(0.12, 150, 46, '#c2668c', 3); hill(0.3, 166, 54, '#a04c70', 23); hill(0.6, 190, 50, '#7c3454', 43); c.fillStyle = '#d8784a'; c.fillRect(0, 166, v.W, 14); c.fillStyle = '#ffb070'; c.fillRect(0, 166, v.W, 2); for (let i = 0; i < 4; i++) { const x = ((i * 120 - S) % 480 + 480) % 480 - 40; v.fillCircle(x, 172, 2, '#8a3a40'); v.pill(((Math.floor((S + x) / 120) % 9) + 5) * 10 + ' m', x, 160, { size: 7, bg: '#fff6e2', col: '#3a2434' }); }
+    const X = [150 + Math.sin(t * 1.05) * 42, 150 - Math.sin(t * 1.05) * 46], Y = [92 - Math.sin(t * 2.1 + 0.6) * 34, 96 + Math.sin(t * 2.1 + 0.2) * 30], A = [-Math.cos(t * 2.1 + 0.6) * 0.5, Math.cos(t * 2.1 + 0.2) * 0.5], rings = [1.2, 2.7, 4.6];
+    const hoop = half => { for (const r of rings) { const x = 150 + (r - t) * 150, y = 92 - Math.sin(r * 2.1 + 0.6) * 34; if (x < -30 || x > v.W + 30) continue; for (const [w, k] of [[5, '#a86a10'], [3.2, '#ffcb3d'], [1, '#fff2b8']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, 7, 24, 0, half < 0 ? 1.5708 : -1.5708, half < 0 ? 4.712 : 1.5708); c.stroke(); } } };
+    hoop(-1); for (const id of [1, 0]) { const col = id ? v.c.bo : v.c.pip; for (let i = 1; i < 14; i++) { const q = t - i * 0.035, y = id ? 96 + Math.sin(q * 2.1 + 0.2) * 30 : 92 - Math.sin(q * 2.1 + 0.6) * 34; c.globalAlpha = 0.6 * (1 - i / 14); v.fillCircle(X[id] - 34 - i * 5, y, 2.4 - i * 0.14, col); } c.globalAlpha = 1; c.save(); c.translate(X[id], Y[id]); c.rotate(A[id]); v.line(-34, 0, 30, 0, '#4a2a34', 4.6); v.line(-34, 0, 30, 0, '#f0d09a', 3); for (const x of [-22, -8, 16]) v.line(x, 0, x + 5, 0, col, 3); c.fillStyle = '#e8eef8'; c.beginPath(); c.moveTo(30, -3); c.lineTo(42, 0); c.lineTo(30, 3); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-26, 0); c.lineTo(-40, -8); c.lineTo(-36, 0); c.lineTo(-40, 8); c.fill(); v.hero(id, -4, 1, { face: 1, s: 0.8, mood: A[id] > 0.2 ? 'grit' : 'joy' }); c.restore(); } hoop(1);
   },
 });

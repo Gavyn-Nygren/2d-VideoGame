@@ -11,8 +11,11 @@
      GAMES.at(id, x, y)                   where that hero is this step, for prompts, bubbles, confetti and the camera
      GAMES.strip(key, o, paint)           in backdrop(): a painted strip that repeats sideways and slides with the camera:
                                           o { par, w, h, y, z, vy, x }: how fast it slides (0..1), its size in px, where its
-                                          top sits on the screen when the camera is at o.cy; vy: how fast it slides up and down
+                                          top sits on the screen when the camera is at o.cy; vy: how fast it slides up and down;
+                                          below: a colour that fills the screen under it
      GAMES.vstrip(key, o, paint)          the same for a wall that repeats downwards (long falls): { par, x, w, h }
+     GAMES.band(key, y, w, h, x0, x1, paint)   the ground of a long level: one painting repeated between x0 and x1 (in draw())
+     GAMES.clouds(pal, n, y0, y1, par, w, a, t, o)   drifting clouds      GAMES.far(x, y, par)   a level spot on a slower layer
      GAMES.pic(key, w, h, res, paint)     any big painting, kept (the oldest is dropped after 40)
      GAMES.art(key, w, h, paint) and GAMES.put(sprite, x, y, w, h)   the same for small things that are drawn often
      GAMES.sky(key, stops, o)             a still sky (Brush.sky)
@@ -59,10 +62,22 @@ const GAMES = {
     const cv = this.pic(key, w, h, res, c => { const R = Brush.rng(o.seed || 7); paint(c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn)); });
     if (blur && !cv.soft) { const b = Brush.blur(cv, blur * cv.width / w); b.soft = true; b.W = w; b.H = h; this._pics.set(key + '|' + canvas.width, b); return this.strip(key, o, paint); }
     const q = this.spot(o.par, o.vy, o.cy), W2 = w * q.s, y = H / 2 + ((o.y || 0) + q.y - H / 2) * q.s; let x = W / 2 + (q.x + (o.x || 0)) * q.s; x = ((x % W2) + W2) % W2 - W2;
-    if (y > H || y + h * q.s < 0) return null;
+    if (y > H || (y + h * q.s < 0 && !o.below)) return null;
     for (; x < W; x += W2) if (x + W2 > 0) ctx.drawImage(cv, x, y, W2 + 0.7, h * q.s);
+    if (o.below && y + h * q.s < H) { ctx.fillStyle = o.below; ctx.fillRect(0, y + h * q.s - 1, W, H - y - h * q.s + 1); }
     return { y, s: q.s, at: (u, v) => { let X = W / 2 + (q.x + (o.x || 0) + u) * q.s; X = ((X % W2) + W2) % W2; if (X > W + 200) X -= W2; return [X, y + v * q.s]; } };
   },
+  // where a place in the level sits on the screen when it slides par times as fast: [x, y, zoom]
+  far(x, y, par) { const z = Cam.z; return [W / 2 + (x - Cam.x - W / z / 2) * z * par, H / 2 + (y - Cam.y - H / z / 2) * z * par, z]; },
+  // one cloud w px wide with its foot near (x, y), one of three shapes
+  puff(pal, k, x, y, w) { ctx.drawImage(this.pic('cloud' + pal.id + k, 420, 330, 0.8, c => Brush.cloud(c, 210, 235, 300, pal, 11 + k * 5)), x - w * 0.7, y - w * 0.7, w * 1.4, w * 1.1); },
+  // clouds that drift round and round: n of them between screen heights y0 and y1 (with the camera at o.cy), pal { id, lite, mid, dark }
+  clouds(pal, n, y0, y1, par, w0, a, t, o = {}) {
+    const vy = o.vy === undefined ? par : o.vy, dy = ((o.cy || 0) - Cam.cy) * vy;
+    for (let i = 0; i < n; i++) { const h = hash(i, o.seed || 3), w = w0 * (0.6 + ((h >>> 17) % 100) / 125), k = (h >>> 3) % 3, sp = W + w * 1.4, x = ((((h % 1000) / 1000 * sp + i * sp / n * 0.4 - Cam.cx * par - t * (o.v || 5) * (0.6 + (h >>> 9) % 10 / 12)) % sp) + sp) % sp - w * 0.7, y = y0 + ((h >>> 7) % 100) / 100 * (y1 - y0) + dy; if (y < -w * 0.4 || y > H + w * 0.4) continue; ctx.globalAlpha = a; this.puff(pal, k, x, y, w); ctx.globalAlpha = 1; }
+  },
+  // the ground (or any long band) of a level, painted once and repeated every w px between the level's x0 and x1. Draw it in draw()
+  band(key, y, w, h, x0, x1, paint, res = 1.2) { const a = Math.max(x0, Cam.x), b = Math.min(x1, Cam.x + W / Cam.z), cv = this.pic(key, w, h, res, c => { const R = Brush.rng(9); paint(c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn)); }); for (let x = x0 + Math.floor((a - x0) / w) * w; x < b; x += w) { const cut = Math.min(w, x1 - x); if (cut > 0) ctx.drawImage(cv, 0, 0, cv.width * cut / w, cv.height, x, y, cut + 0.7, h); } },
   vstrip(key, o, paint) {
     const w = o.w, h = o.h || 900, cv = this.pic(key, w, h, o.res || 1, c => { const R = Brush.rng(o.seed || 7); paint(c, w, h, R, (y, half, fn) => Brush.wrap(h, y, half, fn)); });
     const z = Cam.on ? Cam.z : 1, s = 1 + (z - 1) * Math.min(1, o.par) * 0.9, H2 = h * s, cam = (Cam.y + H / z / 2) * o.par * (o.par >= 1 ? z / s : 1); let y = H / 2 - cam * s; y = ((y % H2) + H2) % H2 - H2;
