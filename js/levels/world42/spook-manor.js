@@ -567,12 +567,39 @@ PARKMANOR.drawTop = function (st) {
   if (fade > 0) { ctx.save(); ctx.fillStyle = 'rgba(4,3,10,' + fade + ')'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   // hidden: a peek through the crack
   if (st.hidden) {
-    ctx.save(); ctx.fillStyle = 'rgba(6,5,12,0.62)';
-    ctx.fillRect(0, 0, W, H * 0.18); ctx.fillRect(0, H * 0.82, W, H * 0.18);
-    ctx.restore();
+    const hd = HS.hides.find(x => x.id === st.hidden), sway = Math.sin(G.clock * 1.1) * 3;
+    ctx.drawImage(peekFrame(hd ? hd.kind : 'curtain'), sway - 12, -8, W + 24, H + 16);
     if (st.hideT > 1.2 && st.butler.state === 'off') text('Push away to come out', W / 2, H * 0.82 + 30, 15, '#e8e2ff', 'center', 'body');
   }
 };
+
+// what the pair look out past while they hide, close to the lens: the wardrobe's doors open a crack and coats on their hangers,
+// velvet curtains, the lace hem of a tablecloth, the lid of the chest. Painted once each.
+const peekFrames = {};
+function peekFrame(kind) {
+  if (peekFrames[kind]) return peekFrames[kind];
+  const cv = document.createElement('canvas'), w = cv.width = W + 24, h = cv.height = H + 16, c = cv.getContext('2d'), B = Brush, R = B.rng(kind.length * 7), dim = (x0, y0, x1, y1, a, b) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  if (kind === 'wardrobe') {
+    for (const s of [0, 1]) {
+      c.save(); if (s) { c.translate(w, 0); c.scale(-1, 1); }
+      const e = w * (s ? 0.2 : 0.25); B.boards(c, 0, 0, e, h, '#4a2c30', 5 + s, { up: 1, row: 44 }); c.fillStyle = dim(0, 0, e, 0, 'rgba(6,4,14,0.92)', 'rgba(6,4,14,0.25)'); c.fillRect(0, 0, e, h);
+      for (const y of [0.1, 0.56]) { c.strokeStyle = 'rgba(12,6,16,0.75)'; c.lineWidth = 7; c.strokeRect(e * 0.2, h * y, e * 0.56, h * 0.36); c.strokeStyle = 'rgba(214,150,120,0.22)'; c.lineWidth = 2; c.strokeRect(e * 0.2 + 5, h * y + 5, e * 0.56 - 4, h * 0.36 - 4); }
+      c.fillStyle = dim(e - 10, 0, e, 0, 'rgba(255,190,130,0)', 'rgba(255,196,140,0.6)'); c.fillRect(e - 10, 0, 10, h); c.restore();
+    }
+    for (const [x, col, l] of [[0.3, '#3a2f5a', 0.34], [0.4, '#5a2438', 0.27], [0.67, '#26463f', 0.31], [0.76, '#4a3a2a', 0.38]]) { const X = x * w, t = h * l; c.fillStyle = dim(0, 0, 0, t, '#07060f', B.dark(col, 0.35)); c.beginPath(); c.moveTo(X - 14, 0); c.quadraticCurveTo(X - 62, 14, X - 58, t); for (let i = 0; i <= 8; i++) c.lineTo(X - 58 + i * 14.5, t + (i % 2) * 7); c.quadraticCurveTo(X + 60, 14, X + 14, 0); c.fill(); c.strokeStyle = 'rgba(8,5,16,0.55)'; c.lineWidth = 4; for (const d of [-24, 4, 30]) { c.beginPath(); c.moveTo(X + d * 0.5, 0); c.lineTo(X + d, t); c.stroke(); } }
+  } else if (kind === 'curtain') {
+    for (const s of [0, 1]) { c.save(); if (s) { c.translate(w, 0); c.scale(-1, 1); } const e = w * 0.27; for (let i = 0; i < 7; i++) { const x = i * e / 7, a = e / 7 + 2; const g = c.createLinearGradient(x, 0, x + a, 0); g.addColorStop(0, '#22060f'); g.addColorStop(0.55, B.mix('#5e1226', '#8a1e36', i / 7)); g.addColorStop(1, '#2c0814'); c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + a, 0); c.bezierCurveTo(x + a + 16, h * 0.3, x + a - 12, h * 0.7, x + a + 6, h); c.lineTo(x, h); c.fill(); } c.strokeStyle = 'rgba(232,176,86,0.7)'; c.lineWidth = 5; c.beginPath(); c.moveTo(e + 1, 0); c.bezierCurveTo(e + 17, h * 0.3, e - 11, h * 0.7, e + 7, h); c.stroke(); c.restore(); }
+  } else if (kind === 'table') {
+    c.fillStyle = dim(0, 0, 0, h * 0.34, '#0c0a18', '#7a7490'); c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h * 0.26); for (let x = w; x >= 0; x -= 32) c.quadraticCurveTo(x - 16, h * 0.36 + R(-4, 4), x - 32, h * 0.26); c.fill();
+    c.fillStyle = 'rgba(12,10,24,0.85)'; for (let x = 16; x < w; x += 32) { c.beginPath(); c.arc(x, h * 0.262, 5, 0, 6.3); c.fill(); for (const d of [-8, 8]) { c.beginPath(); c.arc(x + d, h * 0.235, 2.6, 0, 6.3); c.fill(); } } c.strokeStyle = 'rgba(10,8,20,0.4)'; c.lineWidth = 8; for (let x = 40; x < w; x += 90) { c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + 14, h * 0.14, x - 4, h * 0.25); c.stroke(); }
+    for (const x of [0.03, 0.9]) { B.boards(c, x * w, 0, w * 0.07, h, '#3a2430', 6, { up: 1, row: 30, nails: 0 }); c.fillStyle = 'rgba(6,4,14,0.55)'; c.fillRect(x * w, 0, w * 0.07, h); }
+  } else {
+    c.save(); c.beginPath(); c.rect(0, 0, w, h * 0.27); c.clip(); B.boards(c, 0, 0, w, h * 0.27, '#5a3a30', 4, { row: 40 }); c.fillStyle = dim(0, 0, 0, h * 0.27, 'rgba(6,4,14,0.92)', 'rgba(6,4,14,0.4)'); c.fillRect(0, 0, w, h * 0.27); c.restore(); B.boards(c, 0, h * 0.8, w, h * 0.2, '#5a3a30', 9, { row: 40 }); c.fillStyle = dim(0, h * 0.8, 0, h, 'rgba(6,4,14,0.35)', 'rgba(6,4,14,0.92)'); c.fillRect(0, h * 0.8, w, h * 0.2);
+    for (const y of [h * 0.27 - 9, h * 0.8]) { c.fillStyle = '#6d5a3a'; c.fillRect(0, y, w, 9); c.fillStyle = 'rgba(255,214,150,0.35)'; c.fillRect(0, y, w, 2); for (let x = 30; x < w; x += 60) { c.fillStyle = '#c79a52'; c.beginPath(); c.arc(x, y + 4.5, 3.4, 0, 6.3); c.fill(); } }
+  }
+  const g = c.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, h * 0.95); g.addColorStop(0, 'rgba(4,3,10,0)'); g.addColorStop(1, 'rgba(4,3,10,0.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  return (peekFrames[kind] = cv);
+}
 
 /* ---------- MODES.parkmanor ---------- */
 MODES.parkmanor = {

@@ -14,7 +14,7 @@
   const TREES = {
     oak: [3.6, 3.9, { leaf: '#5da548' }, 'oak'], apple: [3.6, 3.9, { leaf: '#6fae4a', fruit: '#e5443c' }, 'oak'], birch: [3.4, 3.9, { leaf: '#8cc152' }, 'birch'],
     poplar: [1.8, 4.6, { leaf: '#4f9a55' }, 'poplar'], pine: [2.6, 4.2, { leaf: '#3f8a5a' }, 'pine'], blossom: [3.6, 3.7, { leaf: '#f49ac0' }, 'blossom'],
-    willow: [3.8, 3.9, { leaf: '#7fb35a' }, 'willow'], autumn: [3.5, 3.8, { leaf: '#e58a34' }, 'oak'],
+    willow: [3.8, 3.9, { leaf: '#7fb35a' }, 'willow'], autumn: [3.5, 3.8, { leaf: '#e58a34' }, 'oak'], maple: [3.5, 3.9, { leaf: '#d1452c' }, 'oak'], gold: [3.3, 3.9, { leaf: '#f0b43a' }, 'birch'],
   };
   P.wood = function (kind, seed = 0) {
     const [W, H, pal, k] = TREES[kind], sd = seed % 3;
@@ -139,5 +139,6 @@
     return back;
   }
 
+  // (pages 2 to 4: popup-gorge.js, popup-town.js, popup-last.js)
   P.dress = [garden, () => {}, () => {}, () => {}];
 })();
