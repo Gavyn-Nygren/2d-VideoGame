@@ -8,6 +8,7 @@ effects, jobs in detail. **1-1 Hold the Door is the example** (`js/levels/world1
 `js/cpu/levels/world1/hold-the-door.js`). Play it or tour it first:
 
     node tools/lumen/shot.js 1-1 1 /tmp/look "--at=5,25;39,25;57,25;91,25;112,15;140,20;181,28;203,25;228,14"
+    node tools/lumen/film.js 1-1 7,20,46,62 /tmp/film          (pictures of a run the computer plays; --game=<main worktree> for a "before")
 
 It used to be one flat screen, over in 6 seconds. It is now a gatehouse, a creek with a drawbridge and leaping fish, a hot-air
 balloon your friend pumps up, a giant hay bale chasing both of you down two lanes, and a windmill you ride.
