@@ -202,7 +202,7 @@
       if (b.n < seq.length && b.t > 0.5 + b.n * gap) { st.stars.push({ zone: seq[b.n], t: S.fly * 0.95, T: S.fly * 0.95, st: 'in', from: [b.x, b.dz], n: b.n }); st.stats.thrown++; Sfx.play('ninjaWhoosh', 0.8); if (b.n % 2 === 0) drop(st, st.z + b.dz + 60, clamp(st.x + (b.n ? 60 : -30), -250, 250)); b.n++; }
       if (b.t > 0.5 + seq.length * gap + 1.5) { go('side'); b.side = (b.turns = (b.turns || 0) + 1) & 1 ? 1 : -1; b.beat = 0; Sfx.play('rikKraa'); }
     } else if (b.mode === 'side') { // alongside, with the fan
-      const T = 0.95 - lvl * 0.12, x = clamp(st.x + b.side * 235, -330, 330); at(x, 24, b.t < 0.9 ? 3.4 : 9); if (Math.abs(st.x + b.side * 235) > 330) st.x -= b.side * 200 * dt; const k = Math.floor((b.t - 0.9) / (T + 0.45)); if (b.t > 0.9 && k < 2 && k >= b.n) { b.n = k + 1; st.stars.push({ zone: b.side > 0 ? 'R' : 'L', t: T, T, st: 'in', kind: 'fan', n: k }); }
+      const T = 0.95 - lvl * 0.12, x = clamp(st.x + b.side * 235, -330, 330); at(x, 24, b.t < 0.9 ? 3.4 : 9); if (Math.abs(st.x + b.side * 235) > 330) st.x -= b.side * 200 * dt; const k = Math.floor((b.t - 0.9) / (T + 0.45)); if (b.t > 0.9 && k < 2 && k >= b.n) { b.n = k + 1; st.stats.thrown++; st.stars.push({ zone: b.side > 0 ? 'R' : 'L', t: T, T, st: 'in', kind: 'fan', n: k }); }
       const f = st.stars.find(s => s.kind === 'fan' && s.st === 'in'); b.arm = f ? (f.t < 0.05 ? 2 : 1) : b.n && b.t < 0.9 + (T + 0.45) * 2 ? 2 : 0; if (b.n >= 2 && !f) { if (b.beat >= (st.gold > 0 ? 1 : 2)) { go('reel'); Sfx.play('rikFull'); } else { go('off'); st.ease = Math.min(3, st.ease + 1); K.pop(st, W / 2, 200, 'Kra kra kraaa!', '#ff9a80', 30); } }
     } else if (b.mode === 'reel') { // beaten off balance: steer into him
       b.arm = 3; at(clamp(b.x + Math.sin(b.t * 9) * 5, -340, 340), 24, 5); const d = Math.abs(b.x - st.x); if (d < 176 && !b.hitT) { b.hp--; b.hitT = 1; st.stats.bumps++; const p = spot(st.z + 20, (b.x + st.x) / 2, 80); FX.hit(p.X, p.Y, { k: 1.6, col: '#ffe07a' }); FX.boom(p.X, p.Y, 0.5); Sfx.play('rikBump'); fxShake(0.4); K.pop(st, W / 2, 190, b.hp ? ['', 'One more!', 'BUMP! Two more!'][b.hp] : 'THROUGH THE RAIL!', '#ffe07a', 42); b.kick = b.side * 900; go(b.hp ? 'flung' : 'out'); st.vx = -b.side * 260; } else if (b.t > 2.6) { b.hitT = 0; go('off'); }
@@ -243,6 +243,7 @@
   const plan = (st, id) => st.pl[id.id >= 0 ? id.id : id] || { act: 'none' };
 
   /* ---------- drawing ---------- */
+  let demoing = false; const lamp = (...a) => { if (!demoing) Lumen.lamp(...a); };
   const alphaAt = d => clamp((d - 100) / 150, 0, 1);
   function skyPic(st, k, a, turn) { const V = STREET.V, x = -((turn * 260) % RIK.SW + RIK.SW) % RIK.SW, y = V.hor - RIK.HZ - (st.state === 'fly' ? 0 : 0); ctx.globalAlpha = a; ctx.fillStyle = PL[k].deep; ctx.fillRect(0, 0, W, H); const s = RIK.sky(k), off = x + (W - RIK.SW) / 2; for (const d of [-RIK.SW, 0, RIK.SW]) if (off + d < W && off + d + RIK.SW > 0) ctx.drawImage(s, off + d, y, RIK.SW + 1, RIK.SH); ctx.globalAlpha = 1; }
   // a flat shape lying on the street
@@ -251,18 +252,18 @@
     const t = st.clock, a = alphaAt(p.d); if (a <= 0) return; const s = p.s, put = (sp, x = 0, y = 0, k = 1, al = a) => STREET.put(sp, p.X + x * s, p.Y - y * s, s * k, p.clip, al), hop = q.hit ? st.clock - q.hit : -1;
     if (hop >= 0 && KIND[q.k] && !KIND[q.k].hole) { if (hop > 0.9) return; ctx.save(); ctx.translate(p.X + q.hv * hop * 500 * s, p.Y - (420 * hop - 700 * hop * hop) * s); ctx.rotate(q.hv * hop * 5); const sp = P[q.k] ? P[q.k](q.i || 0, 1) : null; ctx.translate(-0, 40 * s); if (sp && q.k !== 'geese' && q.k !== 'monks' && q.k !== 'bakers' && q.k !== 'dragon') STREET.put(sp, 0, 0, s, 1e9, a * (1 - hop)); ctx.restore(); if (sp && !'geese monks bakers dragon'.includes(q.k)) return; }
     switch (q.k) {
-      case 'stall': case 'cart': case 'barrels': case 'toro': case 'drum': case 'crates': case 'log': case 'gong': put(P[q.k](q.i || 0)); if (q.k === 'gong' && q.cut) { ctx.globalAlpha = 0.5; const r = 62 + Math.sin(t * 50) * 4; ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.arc(p.X, p.Y - 122 * s, r * s, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; } if (q.k === 'gong' && !q.cut) { if (p.d < 2600) Lumen.lamp(p.X, p.Y - 122 * s, 130 * s, '#ffd27a', 0.5); } break;
-      case 'toroS': put(P.toro()); if (p.d < 1500) Lumen.lamp(p.X, p.Y - 130 * s, 130 * s, '#ffd98a', 0.5); break;
-      case 'gold': { ctx.save(); ctx.translate(p.X, 0); ctx.scale(-q.side, 1); ctx.translate(-p.X, 0); put(P.gold(q.cut ? 1 : 0), 0, 0, 1 + (q.cut ? 0 : 0.02 * Math.sin(t * 6))); ctx.restore(); if (!q.cut) { Lumen.lamp(p.X - q.side * 56 * s, p.Y - 176 * s, 200 * s, '#ffd24a', 0.9); } break; }
+      case 'stall': case 'cart': case 'barrels': case 'toro': case 'drum': case 'crates': case 'log': case 'gong': put(P[q.k](q.i || 0)); if (q.k === 'gong' && q.cut) { ctx.globalAlpha = 0.5; const r = 62 + Math.sin(t * 50) * 4; ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.arc(p.X, p.Y - 122 * s, r * s, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; } if (q.k === 'gong' && !q.cut) { if (p.d < 2600) lamp(p.X, p.Y - 122 * s, 130 * s, '#ffd27a', 0.5); } break;
+      case 'toroS': put(P.toro()); if (p.d < 1500) lamp(p.X, p.Y - 130 * s, 130 * s, '#ffd98a', 0.5); break;
+      case 'gold': { ctx.save(); ctx.translate(p.X, 0); ctx.scale(-q.side, 1); ctx.translate(-p.X, 0); put(P.gold(q.cut ? 1 : 0), 0, 0, 1 + (q.cut ? 0 : 0.02 * Math.sin(t * 6))); ctx.restore(); if (!q.cut) { lamp(p.X - q.side * 56 * s, p.Y - 176 * s, 200 * s, '#ffd24a', 0.9); } break; }
       case 'brolly': ctx.save(); ctx.translate(p.X, p.Y - 56 * s); ctx.rotate(q.roll || 0); ctx.globalAlpha = a; STREET.put(P.brolly(q.i), 0, 56 * s, s); ctx.restore(); break;
       case 'keg': { const u = clamp((t - q.born) / 0.5, 0, 1); ctx.save(); ctx.globalAlpha = a; STREET.put(P.keg(), p.X, p.Y - (1 - u) * 90 * s, s, p.clip); ctx.restore(); break; }
       case 'geese': case 'bakers': case 'monks': crowd(st, q, p, a); break; case 'dragon': dragon(st, q, p, a); break;
       case 'bao': if (!q.got) { const y = q.y + Math.sin(t * 4 + q.z * 0.01) * 5; ctx.fillStyle = 'rgba(20,10,30,0.26)'; ctx.beginPath(); ctx.ellipse(p.X, p.Y, 16 * s, 4 * s, 0, 0, 6.3); ctx.fill(); put(P.bao(), 0, y); } break;
       case 'kanban': put(P.kanban(q.str)); break; case 'tree': put(P.tree(q.i), 0, 0, q.big, clamp((p.d - 60) / 110, 0, 1)); break; case 'flag': put(P.fan(q.i)); break; case 'azalea': put(P.azalea(q.i)); break;
-      case 'boat': { const y = -90 + Math.sin(t * 1.3 + q.id) * 5; put(P.boat(q.i), 0, y, 1.25); if (p.d < 2600) Lumen.lamp(p.X, p.Y - (y + 90) * s, 210 * s, '#ffb45a', 0.6); break; }
-      case 'string': put(P.string(q.i), 0, q.y); if (q.i < 2 && p.d < 1500) Lumen.lamp(p.X, p.Y - (q.y - 80) * s, 260 * s, q.i ? '#ffc07a' : '#ffb05a', 0.4); break;
+      case 'boat': { const y = -90 + Math.sin(t * 1.3 + q.id) * 5; put(P.boat(q.i), 0, y, 1.25); if (p.d < 2600) lamp(p.X, p.Y - (y + 90) * s, 210 * s, '#ffb45a', 0.6); break; }
+      case 'string': put(P.string(q.i), 0, q.y); if (q.i < 2 && p.d < 1500) lamp(p.X, p.Y - (q.y - 80) * s, 260 * s, q.i ? '#ffc07a' : '#ffb05a', 0.4); break;
       case 'torii': put(P.torii(), 0, 0, 1.6, clamp((p.d - 60) / 100, 0, 1)); break; case 'gate': put(P.gate(q.i), 0, 0, 1, clamp((p.d - 50) / 90, 0, 1)); break;
-      case 'lampS': { ctx.strokeStyle = '#2a1430'; ctx.lineWidth = 9 * s; ctx.beginPath(); ctx.moveTo(p.X, p.Y); ctx.lineTo(p.X, p.Y - 210 * s); ctx.lineTo(p.X - Math.sign(q.x) * 44 * s, p.Y - 210 * s); ctx.stroke(); STREET.put(P.lampion(), p.X - Math.sign(q.x) * 44 * s, p.Y - 210 * s, s, p.clip, a); if (p.d < 1900) Lumen.lamp(p.X - Math.sign(q.x) * 44 * s, p.Y - 160 * s, 170 * s, '#ffb45a', 0.75); break; }
+      case 'lampS': { ctx.strokeStyle = '#2a1430'; ctx.lineWidth = 9 * s; ctx.beginPath(); ctx.moveTo(p.X, p.Y); ctx.lineTo(p.X, p.Y - 210 * s); ctx.lineTo(p.X - Math.sign(q.x) * 44 * s, p.Y - 210 * s); ctx.stroke(); STREET.put(P.lampion(), p.X - Math.sign(q.x) * 44 * s, p.Y - 210 * s, s, p.clip, a); if (p.d < 1900) lamp(p.X - Math.sign(q.x) * 44 * s, p.Y - 160 * s, 170 * s, '#ffb45a', 0.75); break; }
       case 'bar': if (q.cut) { const u = t - q.cut; if (u < 0.8) for (const d of [-1, 1]) { ctx.save(); ctx.translate(p.X + d * (220 + u * 260) * s, p.Y - (196 - u * u * 700) * s); ctx.rotate(d * u * 2.4); ctx.globalAlpha = a; ctx.fillStyle = '#c8b84a'; rr(-220 * s, -14 * s, 440 * s, 28 * s, 12 * s); ctx.fill(); ctx.restore(); } } else put(P.bar()); break;
     }
   }
@@ -307,9 +308,9 @@
     const mood = bo.dizzy > 0 ? 'sad' : st.look > 0 || st.state === 'top' ? 'scared' : sw || wh ? 'fierce' : st.air ? 'wow' : 'fierce', up = bo.dir === 'T' && sw, u = clamp(c / 0.2, 0, 1), ang = sw ? (up ? -2.6 + u * 3 : -1.9 + u * 2.8) : -0.9 + Math.sin(t * 5) * 0.05;
     NJA.hero(1, 0, y, { s: 1.72, face: wh ? (Math.sin(t * 26) > 0 ? 1 : -1) : f, pose: bo.duck ? 'crouch' : 'none', squash: bo.duck ? 0.5 : 0, hands: bo.duck ? [[-8, -8], [9, -8]] : f > 0 ? [[-10, -12], [13, sw ? -16 : -13]] : [[-13, sw ? -16 : -13], [10, -12]], sword: ang, len: 26, mood, vx: 0, grounded: true, tails: 1, dizzy: bo.dizzy > 0, rot: st.tilt * 0.8 });
     if (sw) { ctx.save(); ctx.translate(0, y - 26); if (up) ctx.rotate(-1.57); else ctx.scale(f, 1); ctx.globalAlpha = 1 - u; ctx.fillStyle = 'rgba(255,250,214,0.9)'; ctx.beginPath(); ctx.arc(6, 0, 92, -1.05, 1.05); ctx.arc(-14, 0, 82, 0.8, -0.8, true); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1; }
-    ctx.restore(); ctx.globalAlpha = 1; if (st.brake && st.v > 200) { const q = spot(st.z - 26, st.x, 0); FX.sparks(q.X, q.Y, 1, '#ffd98a', -1.57, 0.9, 200); }
+    ctx.restore(); ctx.globalAlpha = 1; if (demoing) return; if (st.brake && st.v > 200) { const q = spot(st.z - 26, st.x, 0); FX.sparks(q.X, q.Y, 1, '#ffd98a', -1.57, 0.9, 200); }
     if (!st.air && st.v > 300 && Math.random() < 0.3) { const k = Math.random() < 0.5 ? -1 : 1, q = spot(st.z - 20, st.x + k * 64, 0); if (st.place === 1) FX.splash(q.X, q.Y, 0.2); else FX.smoke(q.X, q.Y, 1, ['rgba(232,196,150,0.5)', '', 'rgba(255,200,216,0.5)', 'rgba(200,220,240,0.3)', 'rgba(230,200,220,0.4)'][st.place], 8); }
-    if (st.gold > 0) Lumen.lamp(p.X, p.Y - 170 * s, 170, '#ffd24a', 0.5);
+    if (st.gold > 0) lamp(p.X, p.Y - 170 * s, 170, '#ffd24a', 0.5);
   }
   function bossDraw(st) { const b = st.boss; if (!b) return; const p = STREET.at(st.z + b.dz, b.x, b.y || 0); if (!p) return; const s = p.s; ctx.save(); ctx.translate(p.X, p.Y + Math.sin(st.clock * 40) * 1.4 * s); const a = clamp((p.d - 60) / 120, 0, 1); if (b.mode === 'out') ctx.rotate(b.spin); else if (b.spin) ctx.scale(Math.cos(b.spin), 1); if (b.mode === 'reel') ctx.rotate(Math.sin(b.t * 9) * 0.09); if (b.side < 0 && 'side reel'.includes(b.mode)) ctx.scale(1, 1); else if (b.side > 0 && 'side reel'.includes(b.mode)) ctx.scale(-1, 1); STREET.put(P.boss(b.arm), 0, 0, s * 0.92, 1e9, a); ctx.restore(); if (b.mode === 'reel') for (let i = 0; i < 4; i++) { const q = st.clock * 5 + i * 1.57; ctx.fillStyle = '#ffd447'; flagStarPath(p.X + Math.cos(q) * 70 * s, p.Y - (390 + Math.sin(q) * 16) * s, 14 * s); ctx.fill(); } if (b.hurt > 0) { ctx.globalAlpha = b.hurt * 0.5; ctx.fillStyle = '#ffffff'; circle(p.X, p.Y - 200 * s, 90 * s * b.hurt); ctx.fill(); ctx.globalAlpha = 1; } }
   // what the air is full of
@@ -334,11 +335,11 @@
   function draw(st) {
     if (st.state === 'fly' && st.fly.feast) { feast(st); return; } const k = Math.max(0, st.place), b = Math.min(1, st.boost * 1.5), fl = st.fly; st.pull = (st.pull || 0) + (b - (st.pull || 0)) * 0.08; const see = [140, 134, 150, 180, 150][k]; st.eye = st.eye === undefined ? see : st.eye + (see - st.eye) * 0.03; // (how low the camera hangs: the bridge shows the moon)
     const cz = fl ? END - 6 : st.z; STREET.view(st.road, cz, fl ? st.camX * 0.6 : st.camX, { back: 440 + st.pull * 46, f: 520 - st.pull * 62, camH: 330 - (st.eye - 128) * 0.9 + st.y * 0.42 + st.pull * 10, hor: st.eye - st.bump * 5 }); const V = STREET.V; { const z = st.z, d = z - (st.tz === undefined ? z : st.tz); if (Math.abs(d) < 400) st.turn = (st.turn || 0) + STREET.num(st.road.cv, z) * d; st.tz = z; }
-    const places = PL.map((q, i) => i).map(i => (i === k || i === placeAt(st.z + 4400) || i === placeAt(st.z - 500) ? { road: RIK.road(i), wall: RIK.wall(i), side: PL[i].side, fog: PL[k].fog } : null)), place = z => places[placeAt(z)] || places[k]; RIK.step2 = (RIK.step2 || 0) + 1; if (RIK.step2 % 14 === 0) RIK.step();
+    const places = PL.map((q, i) => i).map(i => (i === k || i === placeAt(st.z + 4400) || i === placeAt(st.z - 500) ? { road: RIK.road(i), wall: RIK.wall(i), side: PL[i].side, fog: PL[k].fog } : null)), place = z => places[placeAt(z)] || places[k]; if (!demoing && (RIK.step2 = (RIK.step2 || 0) + 1) % 14 === 0) RIK.step();
     if (fl) { leapDraw(st); air(st); return; }
     ctx.save(); ctx.translate(W / 2, H * 0.6); ctx.rotate(-st.tilt * 0.12); ctx.scale(1.035, 1.035); ctx.translate(-W / 2, -H * 0.6);
     const items = st.items;
-    STREET.draw({ items, place, thick: k === 1 ? 2500 : 3300, sky() { if (st.mix < 1 && st.was >= 0) skyPic(st, st.was, 1, -(st.turnWas || 0)); skyPic(st, k, st.was >= 0 ? st.mix : 1, -(st.turn || 0)); if (k === 4) works(st); Lumen.mark(); }, wet: () => wet(st), each: (q, p) => { each(st, q, p); },
+    STREET.draw({ items, place, thick: k === 1 ? 2500 : 3300, sky() { if (st.mix < 1 && st.was >= 0) skyPic(st, st.was, 1, -(st.turnWas || 0)); skyPic(st, k, st.was >= 0 ? st.mix : 1, -(st.turn || 0)); if (k === 4) works(st); if (!demoing) Lumen.mark(); }, wet: () => wet(st), each: (q, p) => { each(st, q, p); },
       rider: { z: st.z, draw() { for (const c of st.throwers) if (c.z > st.z) crow(st, c); if (st.boss && st.boss.dz >= 0) bossDraw(st); debris(st, false); drawStars(st); rickshaw(st); } } });
     if (st.boss && st.boss.dz < 0) bossDraw(st); debris(st, true); for (const c of st.throwers) if (c.z <= st.z) crow(st, c); air(st); ctx.restore();
     if (st.place === 1) { const u = st.clock % 5.3; if (u < 0.1 && !st.fl1) { st.fl1 = 1; Lumen.flash('#c8e0ff', 0.7); Sfx.play('rikThunder'); } if (u > 1) st.fl1 = 0; }
@@ -346,7 +347,7 @@
   const works = st => { const t = st.clock, V = STREET.V; for (let i = 0; i < 5; i++) { const per = 2.6 + i * 0.5, q = t + i * 0.9, u = (q % per) / 1.8, n = Math.floor(q / per), R = Brush.rng(n * 7 + i * 31 + 2); if (u < 1) NJA.firework(u, 80 + R(0, 1) * 800, 20 + R(0, 1) * (V.hor - 10), R(50, 105), R.pick(['#ff6a4a', '#ffc24a', '#6ad0ff', '#ff7fb8', '#8af08a', '#c89aff']), n + i); } };
   // off the end of the street and over the castle wall: they get small in front of the moon and come down on the cushions
   function leapDraw(st) {
-    const f = st.fly, t = st.clock, u = clamp(f.t / 3.05, 0, 1), e = 1 - Math.pow(1 - u, 1.6), hz = 250 - Math.sin(u * Math.PI) * 26; const sky = RIK.sky(4); ctx.drawImage(sky, -480 * 1.12, hz - RIK.HZ * 1.12, RIK.SW * 1.12, RIK.SH * 1.12); works(st); Lumen.mark(); STREET.put(P.court(), W / 2, hz + 66, 0.94 + u * 0.06);
+    const f = st.fly, t = st.clock, u = clamp(f.t / 3.05, 0, 1), e = 1 - Math.pow(1 - u, 1.6), hz = 250 - Math.sin(u * Math.PI) * 26; const sky = RIK.sky(4); ctx.drawImage(sky, -480 * 1.12, hz - RIK.HZ * 1.12, RIK.SW * 1.12, RIK.SH * 1.12); works(st); if (!demoing) Lumen.mark(); STREET.put(P.court(), W / 2, hz + 66, 0.94 + u * 0.06);
     const from = spot(st.z, st.x, st.y), x0 = from.X, tx = W / 2, ty = hz + 142, at = q => { const v = 1 - Math.pow(1 - q, 1.6); return [x0 + (tx - x0) * v, 440 + (ty - 440) * v - Math.sin(Math.min(1, q) * Math.PI) * 250 * (1 - q * 0.35), 1.12 * (1 - v) + 0.3 * v]; };
     if (f.t < 3.05) { // buns behind them, then the two on the cart
       const [x, y, s] = at(u); ctx.fillStyle = 'rgba(30,8,36,' + 0.35 * u + ')'; ctx.beginPath(); ctx.ellipse(tx, ty + 8, 70 * s + 10, 12 * s + 3, 0, 0, 6.3); ctx.fill(); for (let i = 0; i < 12; i++) { const q = u - i * 0.03 - 0.03; if (q < 0) continue; const [bx, by, bs] = at(q); STREET.put(P.bao(), bx + Math.sin(i * 2.4 + t * 2) * 46 * bs, by - 30 * bs + Math.cos(i * 1.9) * 26 * bs, bs * 0.9); }
@@ -355,9 +356,19 @@
     const w = clamp(f.t / 1.1, 0, 1); if (w < 1) STREET.put(P.wallTop(), W / 2, 372 + w * w * 330, 1 + w * 0.5);
   }
   function feast(st) {
-    const f = st.fly, t = f.t - 3.7, c = clamp(t / 0.35, 0, 1); ctx.fillStyle = '#1f0c2a'; ctx.fillRect(0, 0, W, H); const sky = RIK.sky(4); ctx.drawImage(sky, -480, -60, RIK.SW, RIK.SH); works(st); Lumen.mark(); STREET.put(P.hall(), W / 2, H, 1); for (let i = 0; i < 6; i++) { const x = 90 + i * 156; NJA.lamp(x, 66 + (i & 1) * 14, 64, i & 1 ? '#ffc24a' : '#ff7a4a', 1, Math.sin(t * 2 + i) * 0.06); Lumen.lamp(x, 100, 170, '#ffb45a', 0.7); }
+    const f = st.fly, t = f.t - 3.7, c = clamp(t / 0.35, 0, 1); ctx.fillStyle = '#1f0c2a'; ctx.fillRect(0, 0, W, H); const sky = RIK.sky(4); ctx.drawImage(sky, -480, -60, RIK.SW, RIK.SH); works(st); if (!demoing) Lumen.mark(); STREET.put(P.hall(), W / 2, H, 1); for (let i = 0; i < 6; i++) { const x = 90 + i * 156; NJA.lamp(x, 66 + (i & 1) * 14, 64, i & 1 ? '#ffc24a' : '#ff7a4a', 1, Math.sin(t * 2 + i) * 0.06); lamp(x, 100, 170, '#ffb45a', 0.7); }
     const by = i => Math.abs(Math.sin(t * 5.5 + i * 1.3)) * 9; [[110, 0], [214, 5], [740, 1], [850, 3]].forEach(([x, k], i) => STREET.put(P.folk(k, true), x, 404 - by(i), 1.18)); NJA.guard(318, 404 - by(6), { s: 1.55, face: 1, mood: 'happy', arms: 'up' }); NJA.guard(640, 404 - by(7), { s: 1.55, face: -1, mood: 'happy', arms: 'wide' }); STREET.put(P.boss(3), 905, 452, 0.52); for (const id of [0, 1]) NJA.hero(id, 434 + id * 92, 398 - Math.abs(Math.sin(t * 7 + id)) * 16, { s: 2.5, face: id ? -1 : 1, pose: 'cheer', mood: 'happy', grounded: true, tails: 0.4 });
     STREET.put(P.table(), W / 2, H + 6, 1); const n = Math.min(26, Math.round(st.got / 4)); for (let i = 0; i < n; i++) { const u = clamp((t - 0.25 - i * 0.045) / 0.4, 0, 1); if (u <= 0) continue; const x = 86 + (i * 0.618 % 1) * 788, y = 432 + (i * 7 % 3) * 11; STREET.put(P.bao(), x, y - (1 - u) * 330, 0.92 + 0.2 * Math.sin(u * Math.PI)); } NJA.cat(W / 2, 424, 1.25, { sit: true, face: 1 }); if (c < 1) { ctx.fillStyle = 'rgba(255,244,220,' + (1 - c) + ')'; ctx.fillRect(0, 0, W, H); } if (t > 0.4) bigText('Dinner is served!', W / 2, 176, 46, '#ffe07a', 1 + 0.3 * Math.max(0, 1 - (t - 0.4) / 0.2)); if (Math.random() < 0.3) FX.leaves(Math.random() * W, 20, 1, ['#ffd24a', '#ff8a6a', '#7fe0c0', '#ffb0d0']);
+  }
+
+  // the first streets in small, for the menus (js/previews/world29.js): t seconds into a ride that goes by itself
+  let show = null; const DV = 700, DZ = 900, DX = [[900, 0], [1450, 165], [2050, 165], [2600, -150], [3100, -150], [3700, 0], [9000, 0]];
+  function demo(t) {
+    if (!PL) { PL = RIK.PLACES; P = RIK.pic; } if (!show) { const R = build(); show = { road: R, items: R.items.filter(q => q.z < 11000), throwers: [], stars: [], debris: [], bo: { dir: 'R', face: 1, cutT: -9, dizzy: 0 }, pip: { bellT: -9 }, place: 0, was: -1, mix: 1, state: 'go', v: DV, baskets: 5, stop: 0, inv: 0, wind: 0, look: 0, whirl: 0, gold: 0, boost: 0 }; }
+    const st = show, z = DZ + DV * t; st.clock = t; st.z = z; st.wheel = z * 0.02; let k = 0; while (DX[k + 1][0] < z) k++; const u = (z - DX[k][0]) / (DX[k + 1][0] - DX[k][0]), dx = DX[k + 1][1] - DX[k][1]; st.x = DX[k][1] + dx * K.smooth(u); st.tilt = clamp(dx * 6 * u * (1 - u) / 2600, -0.16, 0.16) - STREET.num(st.road.cv, z) * 260; st.camX = st.x * 0.74;
+    const h = (z - 5080) / 440; st.air = h > 0 && h < 1; st.y = st.air ? 72 * 4 * h * (1 - h) : 0; st.bump = h > 1 ? Math.max(0, 0.6 - (h - 1) * 2) : 0; st.look = st.air ? 1 : 0; for (const q of st.items) if (q.k === 'bao') q.got = q.z < z - 10 && Math.abs(q.x - st.x) < 90 ? 1 : 0;
+    const T = 4000, c = (T - z) / DV, th = { zone: 'L', z: T + 430, x: -430, y: 330, n: 0, t: S.warn + S.fly - c }; if (c < 0.03) th.thrown = 1; if (c < -0.31) th.dizzy = th.t - (-0.31 - c); if (c < S.fly) th.thrown = 1; st.throwers = th.t > 0 && c > -1 ? [th] : []; st.stars = c < S.fly && c > 0.03 ? [{ zone: 'L', st: 'in', t: c, T: S.fly, c: th }] : c <= 0.03 && c > -0.31 ? [{ zone: 'L', st: 'back', t: 0.03 - c, c: th, hot: true }] : [];
+    st.bo.dir = c < 0.03 ? 'L' : 'R'; st.bo.face = c < 0.6 && c > -1.2 ? -1 : 1; st.bo.cutT = c < 0.03 ? t - (0.03 - c) : -9; demoing = true; STREET.rough = 2.5; try { draw(st); } finally { demoing = false; STREET.rough = 1; } const at = ZONE.L; return { c, hop: h, spot: spot(z, st.x + at[0], at[1]) };
   }
 
   /* ---------- HUD ---------- */
@@ -374,7 +385,7 @@
   }
 
   MODES.rickshaw = {
-    S, plan, KIND, START, END, test: { build, spot, placeAt },
+    S, plan, demo, KIND, START, END, test: { build, spot, placeAt },
     medals: { bronze: 'Ride the rickshaw down to the feast', goals: [
       { key: 'time', gold: S.tGold, silver: S.tSilver }, { key: 'bao', gold: S.baoGold, silver: S.baoSilver, more: true, pct: true, word: 'the dumplings' },
       { key: 'spills', gold: S.spGold, silver: S.spSilver, text: n => `At most ${n} baskets lost`, gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return `lose ${d} fewer basket${d === 1 ? '' : 's'}`; } } ] },
