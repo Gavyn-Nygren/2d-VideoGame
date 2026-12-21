@@ -124,97 +124,50 @@
 // ----- END 29-1 Rooftop Moonlight Run -----
 
 // ----- BEGIN 29-2 Shadow Sneak -----
-// Night at the fortress wall. A guard's lantern cone points at the barrel where Pip hides. Bo, up on the wall, tosses a
-// pebble behind the barrel: "tik!", the guard gets a "?" and walks right past the barrel to look. Pip pops out behind
-// him, creeps to the gate lever and pulls it: the gate goes up. Sneaky!
+// Two pairs of eyes in the bamboo. Pip's pebble goes "Tik!", the guard looks the wrong way, and Bo pops a basket on his
+// head. Cut to the alarm: everybody after them, and out over the moon under the giant kite with the golden scroll.
 {
-  const pw29ssGuard = (v, x, y, f, mark, walk) => {
-    const c = v.ctx, bob = walk ? Math.abs(Math.sin(walk)) * 1.5 : 0;
-    c.fillStyle = 'rgba(14,16,40,0.3)'; c.beginPath(); c.ellipse(x, y, 9, 2, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#2a2546'; const st = walk ? Math.sin(walk) * 3 : 0;
-    c.beginPath(); c.ellipse(x - 4 + st, y - 1, 3.5, 2, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(x + 4 - st, y - 1, 3.5, 2, 0, 0, Math.PI * 2); c.fill();
-    // a little lantern on a stick
-    c.strokeStyle = '#5a3824'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + f * 6, y - 9 - bob); c.lineTo(x + f * 15, y - 18 - bob); c.stroke();
-    v.fillCircle(x + f * 15, y - 14 - bob, 6, 'rgba(255,170,90,0.28)'); v.fillCircle(x + f * 15, y - 14 - bob, 3.2, '#ff7a4a');
-    c.fillStyle = '#7a6cae'; c.strokeStyle = '#2a2546'; c.lineWidth = 1.5; v.rr(x - 8, y - 22 - bob, 16, 21, 7); c.fill(); c.stroke();
-    c.fillStyle = '#c8474a'; c.fillRect(x - 8, y - 9 - bob, 16, 3);
-    c.fillStyle = '#f6e3c6'; v.rr(x - 5.5 + f * 1.5, y - 18 - bob, 11, 6, 3); c.fill();
-    v.fillCircle(x - 2 + f * 2.2, y - 15 - bob, 1.2, '#1c1a36'); v.fillCircle(x + 2.6 + f * 2.2, y - 15 - bob, 1.2, '#1c1a36');
-    if (mark) v.label(mark, x, y - 32 - bob, 13, mark === '?' ? '#ffffff' : '#ff8a7a');
+  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const FLR = 142, ground = (c, w) => { const g = c.createLinearGradient(0, FLR, 0, 180); g.addColorStop(0, '#2c5a4c'); g.addColorStop(1, '#0c1822'); c.fillStyle = g; c.fillRect(0, FLR, w, 60); c.fillStyle = '#7f9a98'; c.fillRect(0, FLR - 1, w, 8); c.fillStyle = 'rgba(220,244,232,0.4)'; for (let i = 0; i < w / 26; i++) { c.beginPath(); c.ellipse(i * 26 + 9, FLR + 3, 9, 2.2, 0, 0, 6.3); c.fill(); } c.save(); c.scale(0.5, 0.5); Brush.grass(c, 0, w * 2, () => FLR * 2 - 1, 12, ['#23614e', '#3a8a62', '#8fdc98'], 5); c.restore(); };
+  const back = v => pic('back', v.W, v.H, c => { c.save(); c.scale(v.W / W, v.W / W); c.translate(0, -30); const S = SCENES.njaGarden, R = () => Brush.rng(77); S.sky(c, W, H + 80, R()); for (const L of S.layers.slice(0, 2)) L.paint(c, W * 1.3, H + 60, R(), (x, half, fn) => fn(x)); c.restore(); ground(c, v.W); });
+  const stalks = v => pic('stalks', 90, 150, c => { c.save(); c.scale(0.55, 0.55); for (const [x, h, q] of [[34, 210, 1], [66, 236, 2], [104, 220, 3], [132, 200, 4]]) NJA.bamboo(c, x, 262, h, 13, q & 1 ? '#57ad7c' : '#3f9070', q * 9, (q - 2) * 6); for (let k = 0; k < 6; k++) Brush.fern(c, 16 + k * 24, 264, 34 + (k * 13) % 18, { leaf: k & 1 ? '#3f9068' : '#2f7a58' }, k); c.restore(); });
+  const put = (c, sp, x, y, s, f = 1, rot = 0) => { const q = _spriteScale * (sp.k || 1) / s; c.save(); c.translate(x, y); c.scale(f, 1); c.rotate(rot); c.drawImage(sp, -sp.px / q, -sp.py / q, sp.width / q, sp.height / q); c.restore(); };
+  const guard = (v, x, y, s, f, o = {}) => {
+    const c = v.ctx, w = o.walk || 0, b = Math.abs(Math.sin(w)) * 1.4; c.fillStyle = 'rgba(8,8,26,0.35)'; c.beginPath(); c.ellipse(x, y + 1, 13 * s / 0.6, 2.6, 0, 0, 6.3); c.fill(); c.lineCap = 'round'; c.strokeStyle = '#2a2650'; c.lineWidth = 5 * s / 0.6; for (const k of [-1, 1]) { c.beginPath(); c.moveTo(x + k * 4, y - 8); c.lineTo(x + k * 4 + Math.sin(w) * k * 5, y - 1); c.stroke(); }
+    put(c, NJA.guardPic(o.cap), x, y - b, s, f, o.rot || 0); if (o.basket) { put(c, NJA.basketPic(), x, y - b - 40 * s, s, 1, Math.sin(v.t * 6) * 0.1); return; }
+    for (const k of [-2, 8]) { c.fillStyle = '#2a1424'; c.beginPath(); c.arc(x + f * k * s, y - b - 51 * s, 2.1 * s, 0, 6.3); c.fill(); } if (o.lamp) { const lx = x + f * 38 * s, ly = y - b - 52 * s; c.strokeStyle = '#3a2018'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + f * 12 * s, y - 20 * s); c.lineTo(lx, ly - 6); c.stroke(); v.fillCircle(lx, ly, 11, 'rgba(255,214,120,0.28)'); v.fillCircle(lx, ly, 5.4, '#ffe6a0'); }
   };
-  const pw29ssCone = (v, x, y, f, len) => {
-    const c = v.ctx;
-    c.fillStyle = 'rgba(255,236,170,0.16)'; c.beginPath(); c.moveTo(x + f * 7, y - 15); c.lineTo(x + f * len, y - 34); c.lineTo(x + f * len, y + 4); c.lineTo(x + f * 12, y + 4); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,236,170,0.45)'; c.fillRect(Math.min(x + f * 8, x + f * len), y + 1, len - 8, 3);
-  };
-  const pw29ssBarrel = (v, x, y) => {
-    const c = v.ctx;
-    c.fillStyle = '#7a4e30'; c.strokeStyle = '#3a2416'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(x - 10, y - 24); c.quadraticCurveTo(x - 14, y - 12, x - 10, y); c.lineTo(x + 10, y); c.quadraticCurveTo(x + 14, y - 12, x + 10, y - 24); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#b9bedc'; c.fillRect(x - 12, y - 19, 24, 2); c.fillRect(x - 12, y - 7, 24, 2);
-    c.fillStyle = '#2a1a12'; c.beginPath(); c.ellipse(x, y - 24, 10, 2.5, 0, 0, Math.PI * 2); c.fill();
-  };
-  const pw29ssBand = (v, id, x, y, f, s) => {
-    const c = v.ctx;
-    c.strokeStyle = id ? '#d4e6ff' : '#ffd9c2'; c.lineWidth = 2.2 * s; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x - 8 * s, y); c.lineTo(x + 8 * s, y); c.moveTo(x - f * 8 * s, y); c.lineTo(x - f * 14 * s, y + 3 * s); c.stroke();
-  };
+  const eyes = (v, x, y) => { for (const k of [-4, 4]) { v.fillCircle(x + k, y, 3.4, '#ffffff'); v.fillCircle(x + k + 1.2, y, 1.6, '#1a1430'); } };
+  const burst = (v, x, y, k, col) => { const c = v.ctx; if (k <= 0 || k >= 1) return; c.save(); c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = 8 + v.ease.out(k) * 24; c.moveTo(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.stroke(); c.restore(); };
   definePreview('Shadow Sneak', {
-    blurb: 'One tosses pebbles so the guards look away; the other sneaks past in the shadows.',
-    loop: 6, still: 3.4,
+    blurb: 'Throw a pebble, pop a basket on his head, grab the golden scroll, then RUN!',
+    loop: 8, still: 2.5,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, gy = 150, top = 64;
-      // night sky, moon, far pagoda
-      c.fillStyle = '#141a3c'; c.fillRect(0, 0, 320, 24); c.fillStyle = '#2a2a5c'; c.fillRect(0, 24, 320, 22); c.fillStyle = '#3f3672'; c.fillRect(0, 46, 320, top - 46);
-      for (let i = 0; i < 14; i++) v.fillCircle(v.rand(i) * 320, v.rand(i + 40) * 50, 0.8, 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(t * 3 + i)) + ')');
-      v.fillCircle(262, 30, 24, 'rgba(200,210,255,0.16)'); v.fillCircle(262, 30, 16, '#faf4d6');
-      c.fillStyle = '#2c2a58'; c.fillRect(150, 34, 22, 30); for (const [w, y] of [[40, 34], [32, 24], [22, 15]]) { c.beginPath(); c.moveTo(161 - w / 2, y); c.lineTo(161 + w / 2, y); c.lineTo(161 + w / 2 - 6, y - 6); c.lineTo(161 - w / 2 + 6, y - 6); c.closePath(); c.fill(); }
-      // the wall, its tile cap, lanterns and the cobbles
-      c.fillStyle = '#3b3768'; c.fillRect(0, top, 320, gy - top);
-      c.fillStyle = '#2d2a54'; c.fillRect(0, gy - 20, 320, 20);
-      c.fillStyle = '#1f2244'; c.fillRect(0, top, 320, 7); c.fillStyle = '#46507f'; c.fillRect(0, top, 320, 5); c.fillStyle = '#8090c8'; c.fillRect(0, top, 320, 1.5);
-      c.fillStyle = '#c8474a'; c.fillRect(0, top + 7, 320, 1.5);
-      for (const lx of [40, 130, 220]) { v.fillCircle(lx, top + 22, 8, 'rgba(255,170,90,0.22)'); v.fillCircle(lx, top + 22, 4, '#ff7a4a'); }
-      c.fillStyle = '#3d3a64'; c.fillRect(0, gy, 320, 30); c.fillStyle = '#6a6590'; c.fillRect(0, gy, 320, 2.5);
-      // the gatehouse on the right: arch, lever and gate bars
-      const open = e.out(v.seg(t, 4.6, 5.1));
-      c.fillStyle = '#262349'; c.fillRect(262, top + 8, 58, gy - top - 8);
-      c.fillStyle = '#0d0c22'; v.rr(270, gy - 52, 50, 60, 12); c.fill();
-      c.save(); c.beginPath(); c.rect(296, gy - 52, 24, 52); c.clip();
-      c.strokeStyle = '#9aa0c8'; c.lineWidth = 2; c.beginPath();
-      for (const dx of [302, 309, 316]) { c.moveTo(dx, gy - 54 - open * 62); c.lineTo(dx, gy - open * 62); }
-      for (const dy of [14, 32]) { c.moveTo(298, gy - dy - open * 62); c.lineTo(320, gy - dy - open * 62); }
-      c.stroke(); c.restore();
-      const la = v.lerp(-0.6, 0.6, e.inOut(v.seg(t, 4.4, 4.7)));
-      c.fillStyle = '#6a6590'; c.fillRect(280, gy - 6, 10, 6);
-      v.line(285, gy - 5, 285 + Math.sin(la) * 15, gy - 5 - Math.cos(la) * 15, '#cfd3ee', 2.2); v.fillCircle(285 + Math.sin(la) * 15, gy - 5 - Math.cos(la) * 15, 3, '#ff6b5a');
-      // the guard: stares left at the barrel, hears the tik, turns and walks over to look
-      const heard = t > 1.45, gu = e.inOut(v.seg(t, 1.8, 3.1)), gx = v.lerp(222, 96, gu), gf = -1;
-      pw29ssCone(v, gx, gy, gf, 62);
-      pw29ssGuard(v, gx, gy, gf, heard && t < 4.3 ? '?' : '', gu > 0 && gu < 1 ? t * 10 : 0);
-      // the pebble from Bo's hand
-      const pu = v.seg(t, 0.8, 1.45), px = v.lerp(104, 70, pu), py = v.lerp(top - 14, gy - 2, pu) - Math.sin(pu * Math.PI) * 30;
-      if (pu > 0 && pu < 1) v.fillCircle(px, py, 2.4, '#d6d3e6');
-      if (pu >= 1) v.fillCircle(70, gy - 2, 2.2, '#b4b0c8');
-      const ring = v.seg(t, 1.45, 2.1);
-      if (ring > 0 && ring < 1) { c.strokeStyle = 'rgba(255,255,255,' + (1 - ring) + ')'; c.lineWidth = 2; v.circle(70, gy - 2, 6 + ring * 26); c.stroke(); v.label('tik!', 70, gy - 22 - ring * 6, 11, '#ffffff'); }
-      // Bo on the wall walk
-      const thr = t > 0.5 && t < 1.0;
-      v.hero(1, 112, top, { s: 0.62, face: -1, rot: thr ? -0.2 : 0, mood: t > 4.6 ? 'joy' : 'happy' });
-      pw29ssBand(v, 1, 112, top - 13.5, -1, 0.62);
-      if (t < 0.8) v.fillCircle(103, top - 12, 2.2, '#d6d3e6');
-      // Pip: peeking out of the barrel, then creeping past behind the guard to the lever
-      const cu = v.seg(t, 2.8, 4.4), pxx = v.lerp(150, 276, cu), out = cu > 0;
-      if (!out) { v.hero(0, 150, gy - 13 + Math.sin(t * 3) * 1, { s: 0.62, face: 1, mood: 'blink' }); pw29ssBand(v, 0, 150, gy - 26.5 + Math.sin(t * 3), 1, 0.62); }
-      pw29ssBarrel(v, 150, gy);
-      if (out) {
-        const hop = cu < 0.08 ? v.hop(cu / 0.08, 16) : 0, done = cu >= 1;
-        v.hero(0, pxx, gy + hop - (done ? Math.abs(Math.sin(t * 9)) * 4 : 0), { s: 0.62, face: 1, sq: done ? 0 : 0.18, mood: done ? 'joy' : 'grit' });
-        pw29ssBand(v, 0, pxx, gy + hop - (done ? 13.5 + Math.abs(Math.sin(t * 9)) * 4 : 11), 1, 0.62);
+      const c = v.ctx, e = v.ease, Y = FLR; v.t = t;
+      if (t < 4) {
+        c.drawImage(back(v), 0, 0, v.W, v.H); const tik = 1.35, bop = 2.45, look = t > tik + 0.15, on = t >= bop, gx = 206 + (t > tik + 0.35 ? Math.min(1, (t - tik - 0.35) / 0.75) * 34 : 0) + (on ? Math.sin((t - bop) * 3) * 10 : 0), f = look ? 1 : -1;
+        if (!on) { const lx = gx + f * 24, g = c.createLinearGradient(lx, 0, lx + f * 92, 0); g.addColorStop(0, 'rgba(255,232,160,0.6)'); g.addColorStop(1, 'rgba(255,232,160,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(lx, Y - 38); c.quadraticCurveTo(lx + f * 60, Y - 42, lx + f * 92, Y - 30); c.lineTo(lx + f * 92, Y + 5); c.lineTo(gx + f * 8, Y + 5); c.closePath(); c.fill(); }
+        const go = v.seg(t, 1.6, 2.4), thr = t > 0.62 && t < 1, px = 54, bx = v.lerp(84, 214, go), out = go > 0;
+        c.save(); c.globalAlpha = 0.55; if (!out) v.hero(1, bx, Y, { s: 0.8, face: 1, crouch: 0.4 }); c.globalAlpha = thr || t > 2.6 ? 1 : 0.55; v.hero(0, px, Y - (t > 2.7 ? Math.abs(Math.sin(t * 8)) * 8 : 0), { s: 0.8, face: 1, mood: t > 2.6 ? 'happy' : 'normal', armR: thr ? 2.4 : 0.3, crouch: thr ? 0 : 0.3 }); c.restore();
+        c.drawImage(stalks(v), 26, Y - 142, 90, 150); if (t < 2.6) eyes(v, px, Y - 17); if (!out) eyes(v, bx, Y - 16);
+        if (t > 0.72 && t < tik) { const u = (t - 0.72) / (tik - 0.72), x = v.lerp(px + 10, 268, u), y = v.lerp(Y - 26, Y - 2, u) - Math.sin(Math.PI * u) * 84; v.fillCircle(x, y, 3.4, '#1f2a3a'); v.fillCircle(x, y, 2.6, '#dfe8f0'); }
+        if (t >= tik && t < tik + 0.7) { const u = (t - tik) / 0.7; c.strokeStyle = 'rgba(255,255,255,' + (1 - u) + ')'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(268, Y + 1, 8 + u * 34, 2 + u * 8, 0, 0, 6.3); c.stroke(); v.label('Tik!', 268, Y - 16 - u * 8, 13, '#ffffff'); }
+        guard(v, gx, Y, 0.6, on ? Math.cos((t - bop) * 3) > 0 ? 1 : -1 : f, { lamp: !on, basket: on, walk: on ? t * 9 : t > tik + 0.35 && t < 2.45 ? t * 9 : 0 }); if (t > tik + 0.1 && t < 2.1) v.label('Hm?', gx, Y - 60, 13, '#ffe0a0');
+        if (out) { const y = on ? -Math.abs(Math.sin(t * 8)) * 8 : go < 1 ? 0 : -Math.sin(v.seg(t, 2.3, 2.5) * Math.PI) * 10, x = on ? 204 : bx; v.hero(1, x, Y + y, { s: 0.8, face: 1, walk: go < 1 ? t * 12 : 0, mood: on ? 'happy' : 'normal', armL: on ? 2.8 : 1.9, armR: on ? 2.8 : 2.2, crouch: go < 1 ? 0.25 : 0 }); if (!on) put(c, NJA.basketPic(), x + 14, Y - 22, 0.55, 1, 0.3); }
+        if (on && t < 3.3) { burst(v, gx, Y - 34, v.seg(t, bop, bop + 0.3), '#ffd98a'); v.label('BASKET!', gx - 6, Y - 66 - v.seg(t, bop, 3.3) * 8, 17, v.c.gold); }
+      } else if (t < 5.7) {
+        const T = t - 4, sc = T * 190; c.drawImage(back(v), 0, 0, v.W, v.H); c.fillStyle = 'rgba(120,16,20,0.24)'; c.fillRect(0, 0, v.W, v.H); for (let k = -1; k < 3; k++) { const x = ((k * 210 + sc) % 630 + 630) % 630 - 120; c.drawImage(stalks(v), x, Y - 142, 90, 150); } for (let k = 0; k < 14; k++) { const x = (k * 53 + sc) % 370 - 30; c.fillStyle = 'rgba(220,244,232,0.45)'; c.beginPath(); c.ellipse(x, Y + 3, 9, 2.2, 0, 0, 6.3); c.fill(); }
+        for (const [x, q] of [[282, 0], [252, 1], [306, 2], [226, 3]]) guard(v, x + Math.sin(T * 5 + q) * 4, Y - Math.abs(Math.sin(T * 11 + q)) * 4 + (q & 1) * 3, 0.6, -1, { lamp: q === 1, cap: q === 3 ? 1 : 0, walk: T * 17 + q, rot: 0.1 });
+        v.hero(0, 92, Y - Math.abs(Math.sin(T * 12)) * 5, { s: 0.82, face: -1, walk: T * 18, mood: 'scared', armL: 2.6, armR: 2.6 }); v.hero(1, 146, Y - Math.abs(Math.sin(T * 12 + 1)) * 5, { s: 0.82, face: -1, walk: T * 18 + 2, mood: 'scared', armL: 2.6, armR: 2.6 }); const sy = Y - 44 - Math.abs(Math.sin(T * 12)) * 4; c.save(); c.translate(119, sy); c.rotate(Math.sin(T * 9) * 0.08); v.rr(-30, -7, 60, 14, 5); c.fillStyle = '#ffc93a'; c.fill(); c.strokeStyle = '#6a3a08'; c.lineWidth = 1.5; c.stroke(); for (const k of [-1, 1]) { v.rr(k * 31 - 4, -9, 8, 18, 3); c.fillStyle = '#c8322f'; c.fill(); c.stroke(); } c.restore();
+        if (T < 1.3) v.label('MY SCROLL!', 240, 48 + Math.sin(T * 24) * 1.5, 18, '#ff9a80');
+      } else {
+        const T = t - 5.7, u = e.out(Math.min(1, T / 1.6)), g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#0d1c44'); g.addColorStop(1, '#2f8a94'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); for (let i = 0; i < 24; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 40) * 120, 0.9, 'rgba(255,255,255,0.7)');
+        v.fillCircle(176, 84, 74, 'rgba(255,244,208,0.25)'); v.fillCircle(176, 84, 62, '#fff6d8'); for (const [x, y, r] of [[150, 70, 12], [192, 98, 16], [168, 118, 8], [202, 58, 8]]) v.fillCircle(x, y, r, 'rgba(214,190,140,0.4)'); for (const [x, y, q, col] of [[52, 46, 0.3, '#ff9a80'], [276, 40, 0.7, '#ffd24a'], [64, 98, 1.1, '#8fe0b0'], [268, 92, 1.4, '#ffb0cc']]) if (T > q && T < q + 0.8) burst(v, x, y, (T - q) / 0.8, col);
+        c.fillStyle = '#123a4c'; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= v.W; x += 16) c.lineTo(x, 160 - 12 * Math.sin(x * 0.03) - 6 * Math.sin(x * 0.11)); c.lineTo(v.W, 180); c.fill();
+        const x = v.lerp(60, 176, u) + Math.sin(T * 2) * 5, y = v.lerp(150, 62, u) + Math.sin(T * 3) * 3, r = Math.sin(T * 2) * 0.1 - 0.06; for (const k of [-1, 1]) { c.strokeStyle = k > 0 ? '#ffd24a' : '#ff8a6a'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + k * 26, y + 14); c.quadraticCurveTo(x + k * 34 - 8, y + 40, x + k * 40 - 14 + Math.sin(T * 6 + k) * 5, y + 66); c.stroke(); } put(c, NJA.kitePic(60), x, y, 1, 1, r);
+        v.hero(0, x - 13, y + 48, { s: 0.7, face: 1, mood: 'happy', armL: 2.9, armR: 2.9, shadow: false }); v.hero(1, x + 13, y + 48, { s: 0.7, face: 1, mood: 'happy', armL: 2.9, armR: 2.9, shadow: false });
       }
-      // the payoff
-      if (t > 4.7) { v.sparkle(308, gy - 30, v.seg(t, 4.7, 5.5), v.c.gold, 12); v.label('Sneaky!', 150, 40, 15, v.c.gold); v.confetti(150, 56, v.seg(t, 4.8, 6)); }
-      else if (t > 2.5 && t < 3.4) v.label('Go!', 150, gy - 44, 12, '#ffffff');
+      const q = Math.max(1 - t / 0.2, (t - 7.8) / 0.2, 1 - Math.abs(t - 4) / 0.12, 1 - Math.abs(t - 5.7) / 0.12); if (q > 0) { c.fillStyle = 'rgba(8,14,30,' + Math.min(1, q) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }
