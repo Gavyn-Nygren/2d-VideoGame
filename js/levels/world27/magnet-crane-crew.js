@@ -21,7 +21,7 @@ const MC = {
   // live coils hang from the rail: x0, x1, how low their sparks reach
   coils: [[1380, 1530, 300], [5010, 5130, 300], [5800, 5930, 390], [6780, 6900, 210], [7230, 7350, 330], [7930, 8030, 290]],
   things: { car: [132, 58], van: [142, 74], bug: [112, 62], ball: [86, 92], battery: [72, 72], gas: [46, 58], bale: [66, 54] },
-  scale: [900, 1020], rings: [[3320, 392], [3710, 306], [4100, 422]], socket: 4440, pipe: 8965, maw: 8470,
+  scale: [900, 1020], fires: [2380, 2770, 3070, 3560, 3905, 4275, 4640], rings: [[3320, 392], [3710, 306], [4100, 422]], socket: 4440, pipe: 8965, maw: 8470,
   runs: [[5010, 5130, 0, 350], [5400, 5520, 1, 322], [5800, 5930, 0, 440], [6240, 6390, 1, 262], [6780, 6900, 0, 316], [7230, 7350, 0, 382], [7590, 7710, 1, 292], [7930, 8030, 0, 342]],
 };
 const MC_LAND = Land.make(MC.cols, 24, m => {
@@ -227,8 +227,10 @@ MODES.magcrane = {
   sp(k, w, h, ox, oy, f) { return artSprite('mc_' + k, w, h, ox, oy, f, Math.max(1.02, Cam.cfg.zoom)); },
   backdrop() { const m = G.mst.morn || 0; if (m < 1) Backdrop.draw('w27yard'); if (m > 0) { ctx.save(); ctx.globalAlpha = m; Backdrop.draw('w27morn'); ctx.restore(); } return true; },
   back() {
-    const st = G.mst, m = st.morn, d = st.dark, V = Cam.view(), t = G.clock; Lumen.look({ day: 0.72 - 0.26 * d + 0.24 * m + 0.5 * st.flash * (1 - m), dayCol: Brush.mix(Brush.mix('#b4c4f0', '#8fa6f4', d), '#fff0dc', m), rays: 0.1 + 0.3 * m, sunOff: m < 0.5, mist: (0.16 - 0.1 * d) * (1 - m), mistCol: '#6f86c8', vignette: 0.36 - 0.12 * m }); Props.draw('back');
-    if (d < 0.9 && m < 0.6) for (const x of [340, 1040, 1860, 2700, 3480, 3860, 4300, 4920, 5480, 6160, 6700, 7180, 7780, 8380, 9040]) if (Cam.see(x, 340, 260)) { const a = (1 - d) * (1 - m), y = MC.F - 270; const g = ctx.createLinearGradient(x, y, x, MC.F); g.addColorStop(0, `rgba(255,240,200,${0.2 * a})`); g.addColorStop(1, 'rgba(255,240,200,0.02)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x - 150, MC.F); ctx.lineTo(x + 150, MC.F); ctx.lineTo(x + 30, y); ctx.closePath(); ctx.fill(); Lumen.lamp(x, y + 60, 330, '#ffe6b4', 0.62 * a); }
+    const st = G.mst, m = st.morn, d = st.dark, V = Cam.view(), t = G.clock; Lumen.look({ day: 0.8 - 0.1 * d + 0.16 * m + 0.3 * st.flash * (1 - m), dayCol: Brush.mix(Brush.mix('#c0d2ff', '#a4c0ff', d), '#fff0dc', m), rays: 0.1 + 0.3 * m, sunOff: m < 0.5, sun: m < 0.5 ? [700, 60] : [610, 372], mist: (0.12 - 0.06 * d) * (1 - m), mistCol: '#6f96e0', rim: 0.95 - 0.35 * m, deep: 0.3, haze: 0.1, hazeCol: m < 0.5 ? '#4f7fd0' : '#ffd9b0', vignette: 0.32 - 0.1 * m }); Props.draw('back');
+    if (d < 0.9 && m < 0.6) for (const x of [340, 1040, 1860, 2700, 3480, 3860, 4300, 4920, 5480, 6160, 6700, 7180, 7780, 8380, 9040]) if (Cam.see(x, 340, 260)) { const a = (1 - d) * (1 - m), y = MC.F - 270; const g = ctx.createLinearGradient(x, y, x, MC.F); g.addColorStop(0, `rgba(255,214,140,${0.3 * a})`); g.addColorStop(1, 'rgba(255,206,130,0.05)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x - 150, MC.F); ctx.lineTo(x + 150, MC.F); ctx.lineTo(x + 30, y); ctx.closePath(); ctx.fill(); Lumen.lamp(x, y + 60, 330, '#ffdc9c', 0.66 * a); Lumen.lamp(x, MC.F - 40, 280, '#ffc070', 0.8 * a); }
+    // no power: fires in old oil drums light the yard
+    if (m < 0.6) for (const x of MC.fires) if (Cam.see(x, MC.F - 40, 240)) P27.drum(x, MC.F, t, 1 - m);
     // the live coils: two steel drums on the rail and a curtain of sparks under them
     for (const [x0, x1, y1] of MC.coils) if (Cam.see((x0 + x1) / 2, 200, 220) && m < 0.5) {
       for (const x of [x0, x1]) blitSprite(this.sp('coil', 44, 90, 22, 0, c => { P27.sheet(c, -8, 0, 16, 24, '#5d6884', 2); for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#a85a34' : '#d98a4a'; rrOn(c, -18, 22 + i * 8, 36, 7, 3); c.fill(); } c.fillStyle = '#c8d2e6'; circleOn(c, 0, 78, 9); c.fill(); }), x, 66);
@@ -245,7 +247,7 @@ MODES.magcrane = {
   // one thing at its place (cars, ball, battery, drums, bales)
   paintThing(q) {
     const w = q.w, h = q.h, m = 8, art = { car: c => P27.car(c, w, h, q.col, q.k, q.id + 1), van: c => P27.car(c, w, h, q.col, 1, 1), bug: c => P27.car(c, w, h, q.col, 2, 2), ball: c => P27.ball(c, w / 2), battery: c => P27.battery(c, w, h), gas: c => P27.gas(c, w, h), bale: c => P27.bale(c, w, h, q.col, 3) }[q.kind];
-    return this.sp(q.kind + (q.col || '') + q.k, w + m * 2, h + m * 2, m + w / 2, m + h / 2, c => { c.translate(-w / 2, -h / 2); art(c); });
+    return this.sp(q.kind + (q.col || '') + q.k, w + m * 2, h + m * 2, m + w / 2, m + h / 2, c => { c.save(); c.translate(-w / 2, -h / 2); art(c); c.restore(); P27.rim(c, '#d4e6ff'); });
   },
   chain(st) {
     const C = st.C, M = st.M, x0 = C.x, y0 = MC.RY - 6, x1 = M.x, y1 = M.y - 12, d = Math.hypot(x1 - x0, y1 - y0), slack = Math.max(0, C.L - Math.hypot(M.x - C.x, M.y - MC.RY)), n = Math.max(2, Math.round(d / 8.6)), sag = Math.sqrt(slack) * 5 + clamp(-M.vx * 0.012, -9, 9); ctx.lineCap = 'round';
@@ -264,7 +266,7 @@ MODES.magcrane = {
     Pickups.draw(); Pools.draw(); if (st.boss) this.drawCrusher(st, st.boss, t);
     this.chain(st);
     // the magnet
-    ctx.save(); ctx.translate(M.x, M.y); ctx.rotate(-M.a * 0.6); blitSprite(this.sp('magnet', 124, 64, 62, 30, c => { c.strokeStyle = '#8e9ab4'; c.lineWidth = 5; c.beginPath(); c.arc(0, -13, 9, 0, 6.3); c.stroke(); c.strokeStyle = '#4b566e'; c.lineWidth = 4; c.beginPath(); c.moveTo(-34, 2); c.lineTo(0, -8); c.lineTo(34, 2); c.stroke(); P27.sheet(c, -MC.MW / 2, 0, MC.MW, 17, '#e0a62c', 5); P27.stripes(c, -MC.MW / 2 + 5, 6, MC.MW - 10, 7, 8); P27.sheet(c, -44, 15, 88, 11, '#c8d0e0', 3); c.fillStyle = '#c42f3a'; rrOn(c, -44, 16, 26, 9, 2); c.fill(); rrOn(c, 18, 16, 26, 9, 2); c.fill(); }), 0, 0);
+    ctx.save(); ctx.translate(M.x, M.y); ctx.rotate(-M.a * 0.6); blitSprite(this.sp('magnet', 124, 64, 62, 30, c => { c.strokeStyle = '#8e9ab4'; c.lineWidth = 5; c.beginPath(); c.arc(0, -13, 9, 0, 6.3); c.stroke(); c.strokeStyle = '#4b566e'; c.lineWidth = 4; c.beginPath(); c.moveTo(-34, 2); c.lineTo(0, -8); c.lineTo(34, 2); c.stroke(); P27.sheet(c, -MC.MW / 2, 0, MC.MW, 17, '#e0a62c', 5); P27.stripes(c, -MC.MW / 2 + 5, 6, MC.MW - 10, 7, 8); P27.sheet(c, -44, 15, 88, 11, '#c8d0e0', 3); c.fillStyle = '#c42f3a'; rrOn(c, -44, 16, 26, 9, 2); c.fill(); rrOn(c, 18, 16, 26, 9, 2); c.fill(); P27.rim(c, '#fff2d0'); }), 0, 0);
     if (st.on || st.held) { const s = 0.6 + 0.4 * Math.sin(t * 24); ctx.fillStyle = `rgba(150,205,255,${0.3 * s})`; rr(-52, 22, 104, 11, 5); ctx.fill(); if (!st.held) for (let i = 0; i < 3; i++) { const h = hash(Math.floor(t * 16), i); P27.zap(ctx, -40 + i * 34, 27, -44 + h % 88, 50 + (h >>> 8) % 16, h, 1, 0.9); } } ctx.restore(); if (st.on) Lumen.lamp(M.x, M.y + 34, 110, '#9ccfff', 0.6);
     // the cab: back wall and rail wheels (its front is drawn over Pip)
     blitSprite(this.sp('cabB', 96, 104, 48, 76, c => { P27.sheet(c, -38, -76, 76, 22, '#c8782c', 4); for (const x of [-26, 26]) { P27.tyre(c, x, -66, 10); } c.fillStyle = '#1c2138'; rrOn(c, -36, -56, 72, 62, 8); c.fill(); c.fillStyle = '#2e3654'; rrOn(c, -31, -51, 62, 40, 5); c.fill(); c.fillStyle = '#d8393c'; rrOn(c, -13, -30, 26, 30, 6); c.fill(); }), C.x, MC.RY - 6);
@@ -313,7 +315,7 @@ MODES.magcrane = {
     if (st.zapT > 0) { const b = G.players[1]; for (let i = 0; i < 3; i++) { const h = hash(Math.floor(t * 18), i); P27.zap(ctx, b.x + h % 22, b.y, b.x + (h >>> 6) % 22, b.y + 26, h, 1, 0.9); } }
     // rain, and where it hits the ground
     const a = 1 - m; if (a > 0.02) { ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(190,210,245,${0.34 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 150; i++) { const h = hash(i, 3), sp = 900 + h % 500, y = ((h >>> 5) % 900 + t * sp) % (V.h + 120) - 60, x = (((h >>> 9) % 1700 - t * 190 - V.x + i * 11) % (V.w + 160) + V.w + 160) % (V.w + 160) - 80, l = 17 + h % 15; ctx.moveTo(V.x + x, V.y + y); ctx.lineTo(V.x + x - l * 0.2, V.y + y + l); } ctx.stroke(); ctx.strokeStyle = `rgba(210,226,255,${0.5 * a})`; ctx.lineWidth = 1.2; for (let i = 0; i < 34; i++) { const n = Math.floor(t * 3.2 + i * 0.31), u = t * 3.2 + i * 0.31 - n, x = V.x + hash(i, n) % Math.round(V.w); if (x > 1320 && x < 1590) continue; ctx.beginPath(); ctx.ellipse(x, F + 2, 2 + u * 9, 0.8 + u * 2, 0, 0, 6.3); ctx.stroke(); } }
-    if (st.flash > 0) { ctx.fillStyle = `rgba(225,236,255,${0.42 * st.flash})`; ctx.fillRect(V.x, V.y, V.w, V.h); } Props.draw('front');
+    if (st.flash > 0) { ctx.fillStyle = `rgba(200,222,255,${0.2 * st.flash})`; ctx.fillRect(V.x, V.y, V.w, V.h); } Props.draw('front');
   },
   hud() {
     const st = G.mst, n = st.told; HUD.count(0, c => PICKUP_ART.bolt(c, 0), Pickups.got, Pickups.total); if (st.part === 2) HUD.count(1, c => { c.fillStyle = '#c8ff86'; rrOn(c, -6, -7, 12, 16, 3); c.fill(); c.fillRect(-3, -10, 6, 4); }, st.ring, 3); else if (st.part === 4) HUD.count(1, c => { c.fillStyle = '#e2453c'; rrOn(c, -6, -8, 12, 17, 3); c.fill(); }, st.fed, 3); if (G.mode !== 'play' || st.win) return;
