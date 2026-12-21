@@ -483,7 +483,7 @@ function fit() {
   const sideRoom = wrapW - left - w, clear = top >= fh + 8 || sideRoom >= 104;
   fab.classList.toggle('tiny', !clear);
   // what stands at the top right of the picture keeps clear of the button when that sits on the picture (HUD.right, js/hud.js)
-  HUD.right = clear ? 14 : Math.round((fh + 8 - Math.max(0, sideRoom) + 7) * W / Math.max(1, w));
+  HUD.right = clear ? 14 : Math.max(14, Math.round((fh + 8 - Math.max(0, sideRoom) + 7) * W / Math.max(1, w)));
   fab.style.top = clamp(Math.round((top - fh) / 2), 4, 8) + 'px';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
