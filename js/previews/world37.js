@@ -207,49 +207,34 @@ const pw37Dirt = (v, y, scroll) => {
 // ----- END 37-2 Tandem Joust Run -----
 
 // ----- BEGIN 37-3 Siege Tower Push -----
-// Pip pushes the siege tower on its bar toward the baron's wall; Bo on the top deck holds up the wet-hide roof as a
-// volley of arrows thunks into it, then drops the bridge onto the wall.
+// The runaway tower takes the broken bridge at full speed, sails over the moat in the moonlight, and thumps down in the mud.
 {
+  const kept = {}, pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
   definePreview('Siege Tower Push', {
-    blurb: 'Push a siege tower to the baron\'s wall! One pushes and brakes; one climbs inside to hold the roof up, beat out fires and drop the bridge.',
-    loop: 6, still: 2.4,
+    blurb: 'Roll a siege tower to the castle through one wild night. One fights on its decks, one pushes, and downhill it goes by itself!',
+    loop: 4.4, still: 1.75,
     draw(v, t) {
-      const c = v.ctx, gx = Math.min(t, 4.2) * 12;
-      pw37Sky(v, { castle: false });
-      c.fillStyle = '#8a7a5a'; c.fillRect(0, 150, v.W, 30);
-      c.fillStyle = 'rgba(255,240,200,0.3)'; c.fillRect(0, 150, v.W, 1.5); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 162, v.W, 18);
-      for (let k = 0; k < 14; k++) { c.fillStyle = 'rgba(60,50,30,0.4)'; v.circle(v.rand(k + 30) * v.W, 154 + v.rand(k + 50) * 22, 1.3); c.fill(); }
-      // the baron's wall
-      c.fillStyle = '#9aa0aa'; c.fillRect(250, 40, 80, 120); c.fillStyle = '#7a808a'; for (let k = 0; k < 4; k++) c.fillRect(250 + k * 22, 30, 14, 12);
-      c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(250, 40, 3, 120); for (let k = 0; k < 4; k++) c.fillRect(250 + k * 22, 30, 14, 2);
-      c.strokeStyle = 'rgba(60,64,80,0.35)'; c.lineWidth = 1; c.beginPath();
-      for (let y = 52, r = 0; y < 160; y += 12, r++) { c.moveTo(250, y); c.lineTo(330, y); for (let x = 250 + (r % 2) * 10; x < 330; x += 20) { c.moveTo(x, y); c.lineTo(x, y - 12); } }
-      c.stroke(); c.fillStyle = 'rgba(90,130,60,0.6)'; for (let k = 0; k < 6; k++) { v.circle(254 + v.rand(k + 70) * 20, 120 + v.rand(k + 90) * 36, 3); c.fill(); }
-      c.fillStyle = '#d8323a'; c.fillRect(300, 10, 2, 22); c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(302, 10); c.lineTo(318, 15); c.lineTo(302, 20); c.fill();
+      const c = v.ctx, V = TOURNEY.siege, A = TOURNEY.art, D = [0, 86, 168, 250], k = 0.36, u = v.phase(t, 4.4) * 4.4, fly = v.seg(u, 1.1, 2.7), land = v.seg(u, 2.7, 3), roll = v.seg(u, 0, 1.1), out = v.seg(u, 3.2, 4.4);
+      const cam = v.ease.inOut(v.seg(u, 0.6, 3)) * 74 + out * 60, put = (key, x, y, b, fn, s = k, rot = 0) => { c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); pic(v, key, b[0], b[1], b[2] - b[0], b[3] - b[1], q => { q.translate(-b[0], -b[1]); fn(q); }); c.restore(); };
+      pic(v, 'sky', 0, 0, v.W, v.H, q => { q.scale(0.36, 0.36); q.translate(-60, -40); V.sky(q, 2); }); put('keep', 232 - cam * 0.12, 132, [-210, -300, 210, 12], q => A.keep(q, 0, 0, 1, { col: '#3a4468', seed: 9 }), 0.4);
+      put('mid', -cam * 0.4 - 1010, -36, [2700, 250, 4100, 640], q => V.mid(q, 2700, 4100), k);
+      // the moat, the broken bridge, the mud
+      c.save(); c.translate(-cam, 0); const lip = 112, by = 142; c.fillStyle = '#1b4a68'; c.fillRect(lip - 30, 160, 220, 24); for (let i = 0; i < 12; i++) { c.fillStyle = i % 3 ? 'rgba(200,230,250,0.4)' : 'rgba(255,200,130,0.5)'; c.fillRect(lip + 4 + (i * 37) % 120 + Math.sin(t * 2 + i) * 3, 163 + (i * 7) % 16, 9, 0.8); }
+      put('bankl', lip, 120, [-300, -80, 60, 330], q => { V.road(q, -300, 0, x => 0.334 * Math.max(0, -x) * 0.9, () => [2, 2, 0]); V.bank(q, 1); V.ramp(q); });
+      put('bankr', 236, by, [-60, -60, 620, 330], q => { q.save(); q.beginPath(); q.rect(0, -60, 620, 400); q.clip(); V.road(q, 0, 620, () => 0, () => [2, 2, 0]); V.mud(q, 0, 620, () => 0, -60, 760); q.restore(); V.bank(q, -1); });
       // the tower
-      const tx = 150 + gx, ty = 150;
-      for (const wx of [-22, 22]) { c.fillStyle = '#5e3a1c'; v.circle(tx + wx, ty - 6, 7); c.fill(); }
-      c.fillStyle = '#a0683a'; c.fillRect(tx - 32, ty - 120, 64, 112);
-      c.strokeStyle = '#5e3a1c'; c.lineWidth = 2; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(tx - 32, ty - 8 - k * 28); c.lineTo(tx + 32, ty - 8 - k * 28); c.stroke(); }
-      c.beginPath(); c.moveTo(tx - 32, ty - 8); c.lineTo(tx + 32, ty - 120); c.moveTo(tx + 32, ty - 8); c.lineTo(tx - 32, ty - 120); c.strokeStyle = 'rgba(94,58,28,0.4)'; c.stroke();
-      // the bar and the pusher
-      c.fillStyle = '#5e3a1c'; c.fillRect(tx - 54, ty - 28, 24, 4);
-      pw37Hero(v, 0, tx - 54, ty, 'engineer', { s: 0.55, face: 1, arms: 'push', prop: 'straps', mood: 'grit', soot: 0.3, rot: 0.15 });
-      // the roof: raised 0.8-3.4, arrows thunk 1.6-2.4
-      const roof = v.seg(t, 0.8, 1.1) * (1 - v.seg(t, 3.4, 3.6));
-      c.fillStyle = '#8a6a40'; c.save(); c.translate(tx, ty - 124 - roof * 12); c.fillRect(-36, -4, 72, 6); c.restore();
-      pw37Hero(v, 1, tx, ty - 120, 'engineer', { s: 0.55, face: 1, arms: roof > 0.5 ? 'up' : null, prop: 'hide', mood: roof > 0.5 ? 'wow' : 'happy', arrows: t > 2.4 ? 2 : 0 });
-      for (let k = 0; k < 5; k++) {
-        const at = 1.6 + k * 0.16, u = v.seg(t, at - 0.5, at);
-        if (u <= 0) continue;
-        const ax = v.lerp(270, tx - 24 + k * 12, u), ay = v.lerp(40, ty - 128 - roof * 12, u) - Math.sin(u * Math.PI) * 18;
-        if (u < 1 || t < 3.4) { c.save(); c.translate(ax, ay); c.rotate(u < 1 ? 2.6 - u * 1.2 : 1.6); c.fillStyle = '#5e3a1c'; c.fillRect(-8, -0.7, 12, 1.4); c.fillStyle = '#ffffff'; c.fillRect(-9, -1.5, 3, 3); c.restore(); }
-      }
-      if (t > 2.0 && t < 2.8) v.label('THUNK!', tx - 70, 40, 10, '#ffe7a8');
-      // the bridge drops onto the wall at 4.4
-      const br = v.ease.out(v.seg(t, 4.3, 4.8));
-      c.save(); c.translate(tx + 32, ty - 112); c.rotate(-Math.PI / 2 * (1 - br)); c.fillStyle = '#8a5a32'; c.fillRect(0, -3, 42, 6); c.restore();
-      if (br >= 1) v.label('Bridge down!', 200, 22, 11, '#ffd23a');
+      const x = u < 1.1 ? -40 + roll * 128 : 88 + fly * 192 + out * 26, ground = 120 + Math.max(0, lip - x) * 0.3, y = u < 1.1 ? ground - 2 : fly < 1 ? 118 + (by - 118) * fly - Math.sin(fly * Math.PI) * 24 : by, rot = u < 1.1 ? 0.2 - roll * 0.42 : fly < 1 ? -0.22 + fly * 0.4 : 0.18 * (1 - land) - 0.02;
+      // the stone that chases them
+      const gx = -130 + u * 78, gy = gx < lip ? 100 + Math.max(0, lip - gx) * 0.3 : 100 + Math.pow((gx - lip) * 0.13, 2) * 1.2; if (gy < 230) put('giant', gx, gy, [-88, -88, 88, 88], q => { V.things.stone(q, 80, 11); q.fillStyle = '#12141d'; for (const z of [-26, 24]) { q.beginPath(); q.ellipse(z, -14, 13, 17, 0, 0, 7); q.fill(); } q.beginPath(); q.moveTo(-34, 24); q.quadraticCurveTo(0, 12, 34, 24); q.quadraticCurveTo(0, 48, -34, 24); q.fill(); }, 0.32, u * 3.4);
+      c.save(); c.translate(x, y); c.rotate(rot); c.scale(0.82, 0.82); const T = V.tower, P = (key, X, Y, b, fn, r = 0) => put(key, X * k, Y * k, b, fn, k, r);
+      P('back', 0, 0, [-90, -312, 90, 4], q => { T.back(q, D); for (const z of [1, 2, 3]) { q.save(); q.translate(0, -D[z]); T.deck(q, 66); q.restore(); } for (const [X, h, Y] of [[-46, 52, 30], [46, 82, 86], [-46, 82, 86], [46, 82, 168], [-46, 82, 168]]) { q.save(); q.translate(X, -Y); T.ladder(q, h); q.restore(); } A.glow(q, -20, -130, 70, '#ffb45c', 0.8); A.glow(q, 26, -212, 60, '#ffb45c', 0.7); });
+      P('ram', 34, -106, [-62, -14, 74, 16], q => T.ram(q));
+      v.hero(0, 0, -D[3] * k, { s: 0.52, face: 1, mood: 'wow', arms: 'up', air: fly > 0 && fly < 1 }); P('front', 0, 0, [-90, -316, 90, 4], q => { T.front(q, D); for (let i = 0; i < 6; i++) { q.save(); q.translate(74, -62 - i * 44); T.hide(q, i); q.restore(); } }); for (const X of [-46, 46]) P('wheel', X, -22, [-26, -26, 26, 26], q => V.wheelPic(q, 0, 0, 23, '#7a5034'), u * 9);
+      P('bar', -84, 0, [-18, -66, 42, 2], q => T.bar(q)); P('roof', -64, -304, [-10, -46, 186, 40], q => T.roof(q), -1.72 + Math.sin(t * 6) * 0.03); c.save(); c.scale(k, k); A.flagCloth(-62, -360, 66, 40, '#c23a34', '#f0e2c0', t * 2, c, 'star'); c.fillStyle = '#5a3a26'; c.fillRect(-66, -366, 4, 62); c.restore();
+      v.hero(1, -116 * k, fly > 0 && fly < 1 ? -9 : 0, { s: 0.52, face: 1, mood: 'grit', rot: fly > 0 && fly < 1 ? -1 : 0.2 }); c.restore();
+      if (land > 0 && u < 3.7) { const q = v.seg(u, 2.7, 3.7); c.fillStyle = 'rgba(122,96,78,' + (1 - q).toFixed(2) + ')'; for (let i = 0; i < 16; i++) { const a = -0.3 - i * 0.17; v.circle(x + Math.cos(a) * q * 62, by - 2 + Math.sin(a) * q * 44 + q * q * 40, 3.4 * (1 - q * 0.6)); c.fill(); } }
+      if (fly > 0.02 && fly < 0.8) v.label('FLY!', x - 34, y - 84, 14, '#ffe9a0'); c.restore();
+      const m = v.seg(u, 4.2, 4.4) + (1 - v.seg(u, 0, 0.2)); if (m > 0) { c.fillStyle = 'rgba(8,12,28,' + Math.min(1, m).toFixed(2) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }

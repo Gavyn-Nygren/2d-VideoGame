@@ -2,69 +2,31 @@
 'use strict';
 
 (() => {
-  /* 37-3 Siege Tower Push (MODES.siegetower): G.mst.push is on the bar, the other is the tower hero. Both jobs read
-     MODES.siegetower.plan(st), the same plan the prompts and the HUD chips read; plan.he.nav / plan.pu.nav say which
-     way to walk and when to climb.
-     PUSHER: pushes when it's safe, ducks for an uncovered volley and for barrels, stops (and brakes on a slope) short
-     of boulder shadows with a margin, before porridge spouts, at a jammed wheel or an unplanked trench, heaves at a
-     rut, and lets go to fetch a ground shield only on flat ground with nothing coming.
-     TOWER HERO: roof first in a volley, then the fire closest to burning through (a bucket for a big one), then a
-     jammed wheel, trench planks, the ram for a barrel, the second bar in the mud, a chock on a slope, high shields;
-     otherwise it waits on the top deck for the next volley. A 0.1 s beat after letting the roof down before climbing.
-     With a person as pusher: if the person hasn't come to a two-person job (the mud bar, holding the tower at the
-     wall) in 6 s it says "Over here!" and waits.
+  /* 37-3 Siege Tower Push (MODES.siegetower): Pip fights in the tower, Bo pushes it, the whole level. Both read
+     MODES.siegetower.plan(st), the same plan the prompts read.
+     PIP: goes where plan.he says (nav: dir, up, down, at) and does the job there: hold the roof, tap a fire, bonk, ram, shoot.
+       A short beat between two taps, so it never hammers faster than a person.
+     BO: push, brake, duck, heave as plan.pu says.
      It can't finish alone: the level takes a break after 12 s with no person pressing anything. */
-  const M = () => MODES.siegetower;
-  const walk = (out, n) => {
-    if (!n) return;
-    if (n.dir > 0) out.right = true; else if (n.dir < 0) out.left = true;
-    if (n.up) out.jump = 'tap'; else if (n.down) out.down = 'tap';
-  };
+  const plan = st => MODES.siegetower.plan(st);
   cpuBrain('siegetower', {
-    reset(s) { s.wait = 0; s.tapT = 0; s.lastWhy = null; s.whyT = 0; },
+    reset(s) { s.tapT = 0; s.roofT = 0; s.see = 0; s.wait = 0; s.why = ''; },
     think(s, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.pu || info.intro || (st.state !== 'go' && st.state !== 'bridge') || st.waiting) return out;
-      const pl = M().plan(st);
-      // a 'down' tap: pressed this step if it was up last step
-      const fixDown = () => { if (out.down === 'tap') { out.down = !s.lastDown; } s.lastDown = !!out.down; };
-      if (p.id === st.push) {
-        const Pu = pl.pu, u = st.pu;
-        if (st.pu2) { walk(out, Pu.nav); fixDown(); return out; }
-        if (u.knock > 0) return out;
-        if (u.at) {
-          if (Pu.duck) out.down = true;
-          else if (Pu.letGo) out.jump = 'tap';
-          else if (Pu.brake) out.left = true;
-          else if (Pu.push) out.right = true;
-          if (Pu.heave && !Pu.duck) out.act = 'tap';
-        } else if (Pu.walkTo !== null) {
-          const dx = Pu.walkTo - u.x;
-          if (Math.abs(dx) > 4) out[dx > 0 ? 'right' : 'left'] = true;
-          if (Pu.duck) { out.down = true; out.left = out.right = false; }
-        }
-        if (!info.partnerCpu && Pu.why === 'wait') {
-          s.wait += dt; if (s.wait > 6) cpuSay(p, 'Over here! Help push through the mud!', 1.6);
-        } else s.wait = 0;
-        fixDown();
-        return out;
+      const out = {}, st = info.mst; if (!st || !st.items || info.intro || st.waiting) return out;
+      const P = plan(st), tap = (gap = 0.17) => { if (s.tapT <= 0) { out.act = 'tap'; s.tapT = gap; } }; s.tapT -= dt;
+      if (st.state === 'dash') { const q = p.id ? P.pu : P.he; if (q.right) out.right = true; if (q.jump) out.jump = 'tap'; return out; }
+      if (p.id === 0) {
+        const he = P.he, c = st.he; if (he.why !== s.why) { s.why = he.why; s.see = 0; } s.see += dt; if (c.knock > 0 || c.climb) return out;
+        if (st.state === 'roll') { if (he.hop) tap(0.3); if (he.duck) { out.down = true; return out; } if (he.dir) out[he.dir > 0 ? 'right' : 'left'] = true; return out; }
+        if (he.hold && !st.bridge.down) { if (he.nav && he.nav.at || st.state === 'bridge' && he.hold) { out.act = true; s.roofT = 0.18; return out; } }
+        if (s.roofT > 0) { s.roofT -= dt; return out; } // let the roof down before walking off
+        if (he.act && s.see > 0.1) { tap(he.why === 'shoot' ? 0.4 : 0.17); if (he.why !== 'ram') return out; }
+        const n = he.nav || {}; if (n.dir) out[n.dir > 0 ? 'right' : 'left'] = true; if (n.up) out.jump = 'tap'; if (n.down) out.down = !s.lastDown; s.lastDown = !!out.down; return out;
       }
-      // ---- the tower hero
-      const He = pl.he, h = st.he;
-      if (h.knock > 0 || h.climb) return out;
-      if (h.beat > 0) return out;
-      walk(out, He.nav);
-      if (He.nav && He.nav.at) {
-        if (He.hold) out.act = true;
-        else if (He.act) { s.tapT -= dt; if (s.tapT <= 0) { out.act = 'tap'; s.tapT = 0.18; } }
-        if (He.bar) out.right = true;
-      }
-      if (st.state === 'bridge' && He.why === 'bridge' && !info.partnerCpu && !st.pu2 && !G.players[st.push].input.right) {
-        s.wait += dt; if (s.wait > 6) cpuSay(p, 'Hold the tower against the wall! (push)', 1.6);
-      } else if (He.why !== 'mud') s.wait = 0;
-      if (!info.partnerCpu && He.why === 'mud' && !G.players[st.push].input.right) { s.wait += dt; if (s.wait > 6) cpuSay(p, 'Over here! Push with me!', 1.6); }
-      fixDown();
-      return out;
+      const pu = P.pu; if (st.state === 'roll') { if (pu.hop) tap(0.3); else if (pu.brake) out.left = true; return out; }
+      if (st.state === 'ditch') { if (pu.heave) tap(0.2); return out; }
+      if (st.state === 'bridge') { out.right = true; if (!info.partnerCpu && !P.he.hold) { s.wait += dt; if (s.wait > 6) { cpuSay(p, 'Up top! Drop the bridge!', 1.6); s.wait = 0; } } return out; }
+      if (pu.duck) { out.down = true; return out; } if (pu.brake) { out.left = true; return out; } if (pu.push) out.right = true; if (pu.heave) tap(0.3); return out;
     },
   });
 })();
