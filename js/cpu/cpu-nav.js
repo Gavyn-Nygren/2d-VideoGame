@@ -133,12 +133,15 @@ function navTry(opts, p, a, b, kind) {
   return 0;
 }
 
-// A big level (def.big) is mapped a window at a time, round the player: 40 columns and 24 rows, moved in steps of 8 and 6
-// so the map isn't rebuilt with every tile walked. Its goals should be waypoints at most ~16 columns away.
+// A big level (def.big) is mapped a window at a time, round the player: 44 columns and 26 rows. The window stays put until
+// the player (on the ground) comes near its edge, so a run-up or a jump never happens between two maps. Goals in such a
+// level should be waypoints at most ~14 columns away.
 function navWindow(p, opts) {
   if (!G.level.def.big || opts.c0 != null) return opts;
-  const cx = Math.floor((p.x + p.w / 2) / T / 8) * 8, cy = Math.floor((p.y + p.h / 2) / T / 6) * 6, rows = navRows(opts);
-  return Object.assign({}, opts, { c0: Math.max(0, cx - 16), c1: Math.min(navW() - 1, cx + 23), r0: Math.max(0, cy - 9), r1: Math.min(rows - 1, cy + 14) });
+  const cx = Math.floor((p.x + p.w / 2) / T), cy = Math.floor((p.y + p.h - 1) / T), C1 = navW() - 1, R1 = navRows(opts) - 1, ws = NAV.win || (NAV.win = [null, null]); let w = ws[p.id];
+  const near = w && ((w.c0 > 0 && cx - w.c0 < 15) || (w.c1 < C1 && w.c1 - cx < 15) || (w.r0 > 0 && cy - w.r0 < 6) || (w.r1 < R1 && w.r1 - cy < 6)), out = w && (cx < w.c0 || cx > w.c1 || cy < w.r0 - 6 || cy > w.r1);
+  if (!w || w.L !== G.level || out || (near && p.grounded)) w = ws[p.id] = { L: G.level, c0: Math.max(0, cx - 22), c1: Math.min(C1, cx + 21), r0: Math.max(0, cy - 13), r1: Math.min(R1, cy + 12) };
+  return Object.assign({}, opts, { c0: w.c0, c1: w.c1, r0: w.r0, r1: w.r1 });
 }
 function navGridKey(p, opts) {
   const L = G.level;

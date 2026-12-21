@@ -1681,9 +1681,9 @@ function drawHUD() {
     const s = `${fmtTime(G.time)}   Falls ${G.falls}`;
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
     const sw = ctx.measureText(s).width + 28;
-    pill(W - 14, 12, sw, 28, 'right');
+    pill(W - HUD.right, 12, sw, 28, 'right');
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-    text(s, W - 28, 26.5, 14, C.paper, 'right', 'body');
+    text(s, W - HUD.right - 14, 26.5, 14, C.paper, 'right', 'body');
   }
   if (L.key && L.door) {
     const got = L.key.got;
@@ -2002,7 +2002,7 @@ function render(dt) {
     else if (ch === '=') drawPlank(x, y, tx, ty);
     else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
     else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
-    else if (L.sw[ch]) drawSwitchTile(ch, x, y);
+    else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)
     else if (ch === 'P') { drawBrick(x, y, L.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
     else if (ch === 'w') drawWater(x, y, tx, ty);
     else if (ch === 's') drawSand(x, y, tx, ty);

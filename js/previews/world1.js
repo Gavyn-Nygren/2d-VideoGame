@@ -3,7 +3,7 @@
 
 // 1-1: Bo holds a button so Pip gets through the gate, then Pip holds the far button so Bo gets through too
 definePreview('Hold the Door', {
-  blurb: 'One of you holds the button so the other can get through the gate.',
+  blurb: 'Hold gates, a balloon and a windmill for each other, and outrun a giant hay bale.',
   loop: 6, still: 2.1,
   draw(v, t) {
     const gy = 150, k = t / 6, ctx = v.ctx, gx = 164, bA = 70, bB = 228, door = 292;

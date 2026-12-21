@@ -3,6 +3,7 @@
 //   node tools/lumen/shot.js <level code> <simulated secs>[,secs...] <out folder> [--zoom=x,y,w,h] [--dpr=1] [--room=n]
 //        [--flat] (light pass off, for a before / after)  [--root=<another checkout>]  [--eval="js in the page"]
 //        [--who=pair|idle]
+//        [--at=col,row;col,row...]  a tour of a big level instead: one picture with the heroes put down at each place
 // The computer plays both seats; drawing happens only for the pictures, so it is quick.
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
@@ -26,6 +27,20 @@ const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); 
       if (room) { for (let k = 1; k < room; k++) P.nextRoom(); }
       G.introT = 0;
     }, { code, room: +opt('room', 0), who: opt('who', 'pair') });
+    if (opt('at', '')) {
+      let n = 0;
+      for (const [c, r] of opt('at', '').split(';').map(a => a.split(',').map(Number))) {
+        const err = await page.evaluate(({ c, r, ev }) => {
+          const P = window.__pipbo, G = P.G; G.cpuOn = [false, false];
+          G.players.forEach((p, k) => Object.assign(p, { x: (c + k * 1.6) * 30, y: (r + 1) * 30 - 26, vx: 0, vy: 0, alive: true, face: 1 }));
+          for (let k = 0; k < 6; k++) P.step(P.DT); P.Cam.reset(); if (ev) (0, eval)(ev);
+          for (let k = 0; k < 70; k++) { P.step(P.DT); G.clock += P.DT; if (k % 2) for (const p of G.players) p.alive && P.heroAnim(p); }
+          P.HUD.title = null; for (let q = 0; q < 6; q++) P.render(1 / 60);
+        }, { c, r, ev: opt('eval', '') });
+        const f = path.join(out, `${code}-at${String(++n).padStart(2, '0')}.png`); await page.screenshot({ path: f }); console.log(f);
+      }
+      continue;
+    }
     let was = 0;
     for (const s of secs.split(',').map(Number)) {
       const info = await page.evaluate(({ n, ev }) => {

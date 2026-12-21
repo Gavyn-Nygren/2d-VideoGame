@@ -18,7 +18,7 @@
 
 const TERRAINS = {
   classic: { body: 'rock', col: null, col2: null, deep: null, top: 'grass', grass: null, grass2: null, flowers: ['#fff4c2', '#ffd1e6', '#ffffff'], under: 'roots' },
-  meadow: { body: 'earth', col: '#9a6540', col2: '#7d4d31', deep: '#3a2333', stone: '#a8917c', top: 'grass', grass: '#7cc94e', grass2: '#3f8f3c', flowers: ['#fff6cf', '#ffd447', '#ff9fb8', '#ffffff', '#b8a2ff'], under: 'roots' },
+  meadow: { body: 'earth', col: '#9a6540', col2: '#7d4d31', deep: '#4a2c38', stone: '#a8917c', top: 'grass', grass: '#7cc94e', grass2: '#3f8f3c', flowers: ['#fff6cf', '#ffd447', '#ff9fb8', '#ffffff', '#b8a2ff'], under: 'roots' },
   forest: { body: 'earth', col: '#7b5a3f', col2: '#5f422f', deep: '#241a2c', stone: '#8a8d84', top: 'grass', grass: '#5fae4c', grass2: '#2c6f41', flowers: ['#fff6cf', '#ffb35c', '#ffffff'], under: 'roots' },
   links: { body: 'earth', col: '#a87c50', col2: '#8a603e', deep: '#46302f', stone: '#c0a98c', top: 'grass', grass: '#8ad65c', grass2: '#4a9f45', mown: true, flowers: ['#ffffff', '#fff2a8'], under: 'roots' },
   cave: { body: 'rock', col: '#6d6a86', col2: '#514e6e', deep: '#17152c', stone: '#8c89a8', top: 'moss', grass: '#7fae62', grass2: '#456f4c', flowers: [], under: 'drips' },
@@ -157,7 +157,7 @@ const Terra = {
     c.globalCompositeOperation = 'source-atop';
     this.body(c, t, a, e, b, f, S);
     // darker inside, so a mass reads as deep and the edge you run on stands out
-    this.depthPic(X0, Y0, S, t.deep, 0.86, 0.55, 3.6)(c);
+    this.depthPic(X0, Y0, S, t.deep, 0.66, 0.55, 4.6)(c);
     this.edges(c, X0, Y0, t, sharp, S, r, wob, a, e, b, f);
     c.globalCompositeOperation = 'source-over';
     this.under(c, t, a, e, b, f, S);
@@ -322,7 +322,10 @@ const Terra = {
       c.fillStyle = t.col; c.fillRect(a * T, e * T, (b - a + 1) * T, (f - e + 1) * T);
       this.body(c, t, a, e, b, f, B); c.restore();
       // it falls into shadow just inside its rim
-      c.save(); this.outline(c, a, e, b, f, (x, y) => this.backAt(x, y) === k, 8, 1.5); c.strokeStyle = rgbaOf(hexOf(t0.deep), 0.5); c.lineWidth = 7; c.clip(); c.stroke(); c.restore();
+      const dk = hexOf(t0.deep); for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) if (this.backAt(x, y)) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!this.backAt(x + dx, y + dy)) {
+        const X = x * T, Y = y * T, D = 15, x2 = dx > 0 ? X + T - D : X, y2 = dy > 0 ? Y + T - D : Y, g = c.createLinearGradient(dx > 0 ? X + T : X, dy > 0 ? Y + T : Y, dx > 0 ? X + T - D : dx < 0 ? X + D : X, dy > 0 ? Y + T - D : dy < 0 ? Y + D : Y);
+        g.addColorStop(0, rgbaOf(dk, 0.7)); g.addColorStop(1, rgbaOf(dk, 0)); c.fillStyle = g; c.fillRect(x2, y2, dx ? D : T + 0.4, dy ? D : T + 0.4);
+      }
     }
     return true;
   },

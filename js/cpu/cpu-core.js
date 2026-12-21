@@ -327,7 +327,7 @@ function cpuDraw() {
     const big = typeof hudBig === 'function' && hudBig(); // (phones: bigger, like the HUD)
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     const tw = ctx.measureText(b.text).width, w = tw + (big ? 22 : 16), h = big ? 30 : 22;
-    V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
+    const V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
       y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
     rr(x, y, w, h, 10); ctx.fill(); ctx.stroke();

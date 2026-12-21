@@ -17,7 +17,7 @@ function parseLevel(def) {
   // (any width and height, with the moving camera: js/camera.js)
   const cols = L.cols = def.wide || def.big ? grid[0].length : COLS, rows = L.rows = def.big ? grid.length : ROWS;
   L.blockCol = grid.map(r => r.map(() => null));
-  for (const [ch, cfg] of Object.entries(def.switches || {})) L.sw[ch] = { plate: cfg.plate, type: cfg.type, on: false, anim: 0, tiles: [], hold: cfg.hold || 0, keep: 0 };
+  for (const [ch, cfg] of Object.entries(def.switches || {})) L.sw[ch] = { plate: cfg.plate, type: cfg.type, on: false, anim: 0, tiles: [], hold: cfg.hold || 0, keep: 0, all: !!cfg.all };
   for (let y = 0; y < rows; y++) {
     if (!grid[y] || grid[y].length !== cols) console.warn('Level "' + def.name + '" row ' + y + ' is not ' + cols + ' wide');
     for (let x = 0; x < cols; x++) {
@@ -142,7 +142,8 @@ function step(dt) {
   }
   for (const s of Object.values(L.sw)) {
     // (a switch with `hold: secs` stays on that long after its button is let go; hold: Infinity stays on for good)
-    const now = L.plates.some(pl => pl.letter === s.plate && pl.down);
+    // and one with `all: true` needs every button of its letter down at once
+    const mine = L.plates.filter(pl => pl.letter === s.plate), now = mine.length > 0 && (s.all ? mine.every(pl => pl.down) : mine.some(pl => pl.down));
     s.keep = now ? s.hold : Math.max(0, s.keep - dt);
     const want = now || s.keep > 0;
     if (want !== s.on) {
@@ -300,7 +301,7 @@ function clearSpot(x, y, dir) {
   const onPlate = x => L.plates.some(pl => x < pl.x * T + T - 3 + 4 && x + PW > pl.x * T + 3 - 4);
   const ok = x => {
     const c1 = Math.floor(x / T), c2 = Math.floor((x + PW - 0.01) / T), row = Math.floor((y + PH + 1) / T);
-    for (let c = c1; c <= c2; c++) if (tile(c, Math.floor(y / T)) === '#' || !'#=P'.includes(tile(c, row))) return false;
+    for (let c = c1; c <= c2; c++) if (tile(c, Math.floor(y / T)) === '#' || !'#=P%'.includes(tile(c, row))) return false;
     return true;
   };
   for (let k = 0; k <= 60; k++) for (const d of [dir, -dir]) {
@@ -478,6 +479,8 @@ function fit() {
   const fab = document.getElementById('menuBtn'), fh = touch || document.documentElement.classList.contains('has-touch') ? 44 : 34;
   const sideRoom = wrapW - left - w, clear = top >= fh + 8 || sideRoom >= 104;
   fab.classList.toggle('tiny', !clear);
+  // what stands at the top right of the picture keeps clear of the button when that sits on the picture (HUD.right, js/hud.js)
+  HUD.right = clear ? 14 : Math.round((fh + 8 - Math.max(0, sideRoom) + 7) * W / Math.max(1, w));
   fab.style.top = clamp(Math.round((top - fh) / 2), 4, 8) + 'px';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.round(w * dpr), ch = Math.round(h * dpr);

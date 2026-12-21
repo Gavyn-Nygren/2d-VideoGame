@@ -15,6 +15,8 @@
      Brush.grass(c, x0, x1, f, len, cols, seed)      a fringe of blades along y = f(x)
      Brush.flowers(c, x0, x1, f, cols, seed, every)
      Brush.fence / house / windmill / tower / tent / lamp / sign / banner / barrel / crate (c, x, y, s, pal, seed)
+     Brush.stones(c, x, y, w, h, col, seed, { round, moss, row })     masonry for a wall you can stand on or walk past
+     Brush.boards(c, x, y, w, h, col, seed, { up, row })              planking;  Brush.beam(c, x0, y0, x1, y1, thick, col)
      Brush.leaf(c, x, y, len, ang, col), Brush.frond(c, x, y, len, ang, pal, seed)   for leaves close to the lens
      Brush.blur(cv, r)                    the canvas, out of focus (no ctx.filter: Safari has none)
      Brush.wrap(w, x, half, fn)           for a strip that repeats every w px: calls fn(x), and fn(x -+ w) near its ends
@@ -214,6 +216,37 @@ const Brush = {
     if (ang !== null) this.sails(c, x, y - s * 0.62, s * 0.46, pal.sail || '#fff7e6', ang);
   },
   sails(c, x, y, r, col, ang) { c.save(); c.translate(x, y); c.rotate(ang); for (let i = 0; i < 4; i++) { c.rotate(1.5708); c.strokeStyle = '#6b4630'; c.lineWidth = r * 0.05; c.beginPath(); c.moveTo(0, 0); c.lineTo(r, 0); c.stroke(); c.fillStyle = this.a(col, 0.92); c.fillRect(r * 0.2, 0, r * 0.78, r * 0.22); c.strokeStyle = 'rgba(107,70,48,0.6)'; c.lineWidth = r * 0.02; c.beginPath(); for (let k = 0; k < 5; k++) { c.moveTo(r * (0.2 + k * 0.195), 0); c.lineTo(r * (0.2 + k * 0.195), r * 0.22); } c.moveTo(r * 0.2, r * 0.11); c.lineTo(r * 0.98, r * 0.11); c.stroke(); } c.fillStyle = '#6b4630'; circleOn(c, 0, 0, r * 0.07); c.fill(); c.restore(); },
+  // masonry in the box x, y, w, h: courses of worn blocks, lit from the upper right. o: { row, moss, round (shade it like a round tower) }
+  stones(c, x, y, w, h, col = '#a59d9a', seed = 1, o = {}) {
+    const R = this.rng(seed + 90), rh = o.row || 15; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = this.dark(col, 0.52); c.fillRect(x, y, w, h);
+    for (let j = 0, yy = y; yy < y + h; j++) {
+      const H2 = rh * R(0.86, 1.14); let xx = x - R(0, 20);
+      while (xx < x + w) {
+        const bw = rh * R(1.2, 2.3), k = R(), b = k < 0.1 ? this.dark(col, 0.2) : k > 0.88 ? this.lite(col, 0.2) : this.mix(col, k < 0.5 ? '#8f8578' : '#a9b0c4', R(0, 0.2)); const X = xx + 0.9, Y = yy + 0.9, A = bw - 1.8, B = H2 - 1.8;
+        c.fillStyle = b; rrOn(c, X, Y, A, B, 2.6); c.fill(); c.fillStyle = this.a(this.lite(b, 0.5), 0.55); rrOn(c, X + 1.4, Y + 0.5, A - 3, 1.7, 0.8); c.fill(); c.fillRect(X + A - 1.8, Y + 2, 1, B - 5); c.fillStyle = this.a(this.dark(b, 0.4), 0.5); rrOn(c, X + 1, Y + B - 2.4, A - 2, 2, 1); c.fill();
+        for (let i = 0; i < 3; i++) { c.fillStyle = this.a(R() < 0.5 ? '#ffffff' : '#2a1838', R(0.05, 0.15)); circleOn(c, X + R(2, A - 2), Y + R(2, B - 2), R(0.5, 1.5)); c.fill(); }
+        if (R() < 0.07) { c.strokeStyle = this.a('#2a1838', 0.4); c.lineWidth = 0.8; c.beginPath(); c.moveTo(X + A * 0.4, Y); c.lineTo(X + A * 0.52, Y + B * 0.4); c.lineTo(X + A * 0.44, Y + B * 0.8); c.stroke(); }
+        xx += bw;
+      }
+      yy += H2;
+    }
+    if (o.moss !== 0) for (let i = 0; i < w * h / 5200 * (o.moss || 1); i++) { const mx = x + R(0, w), my = y + h - R(0, h) * R(0.2, 1); for (let q = 0; q < 9; q++) { c.fillStyle = this.a(R.pick(['#6d9a4c', '#4e7d45', '#86b35a']), 0.4); circleOn(c, mx + R(-13, 13), my + R(-5, 5), R(1.4, 4)); c.fill(); } }
+    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, 'rgba(34,22,60,' + (o.round ? 0.52 : 0.26) + ')'); g.addColorStop(o.round ? 0.62 : 0.8, 'rgba(34,22,60,0)'); g.addColorStop(o.round ? 0.78 : 0.95, 'rgba(255,236,190,0.13)'); g.addColorStop(1, 'rgba(34,22,60,' + (o.round ? 0.24 : 0.05) + ')'); c.fillStyle = g; c.fillRect(x, y, w, h); c.restore();
+  },
+  // boards in the box x, y, w, h. o: { up: true (they stand upright), row: their width, nails }
+  boards(c, x, y, w, h, col = '#a8703f', seed = 1, o = {}) {
+    const R = this.rng(seed + 40), rh = o.row || 12, L = o.up ? w : h, M = o.up ? h : w, n = Math.max(1, Math.round(L / rh)), b = L / n; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); if (o.up) c.transform(0, 1, 1, 0, 0, 0);
+    c.fillStyle = this.dark(col, 0.6); c.fillRect(0, 0, M, L);
+    for (let i = 0; i < n; i++) {
+      const q = this.mix(col, R() < 0.5 ? '#5e3a26' : '#d9a566', R(0, 0.24)), y0 = i * b + 0.5, hh = b - 1.1; c.fillStyle = q; c.fillRect(0, y0, M, hh); c.fillStyle = this.a(this.lite(q, 0.5), 0.5); c.fillRect(0, o.up ? y0 + hh - 1.3 : y0, M, 1.3); c.fillStyle = this.a(this.dark(q, 0.45), 0.5); c.fillRect(0, o.up ? y0 : y0 + hh - 1.6, M, 1.6);
+      c.strokeStyle = this.a(this.dark(q, 0.4), 0.42); c.lineWidth = 0.7; for (let k = 0; k < 3; k++) { const yy = y0 + hh * R(0.2, 0.85), f = R(0, 6); c.beginPath(); for (let m = 0; m <= M; m += 8) c.lineTo(m, yy + Math.sin(m * 0.045 + f) * 0.9); c.stroke(); }
+      if (R() < 0.4) { const kx = R(6, Math.max(7, M - 6)); c.strokeStyle = this.a(this.dark(q, 0.5), 0.6); c.beginPath(); c.ellipse(kx, y0 + hh / 2, 3.4, 1.7, 0, 0, 6.3); c.stroke(); c.beginPath(); c.ellipse(kx, y0 + hh / 2, 1.5, 0.8, 0, 0, 6.3); c.stroke(); }
+      if (o.nails !== 0) for (const nx of [4, M - 4]) { c.fillStyle = '#3a2a2a'; circleOn(c, nx, y0 + hh / 2, 1.1); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; circleOn(c, nx + 0.3, y0 + hh / 2 - 0.4, 0.4); c.fill(); }
+    }
+    c.restore();
+  },
+  // a beam from (x0, y0) to (x1, y1), t thick
+  beam(c, x0, y0, x1, y1, t = 8, col = '#8a5a35', seed = 1) { const l = Math.hypot(x1 - x0, y1 - y0); c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); this.boards(c, 0, -t / 2, l, t, col, seed, { row: t, nails: 0 }); c.strokeStyle = this.a(this.dark(col, 0.65), 0.8); c.lineWidth = 1; c.strokeRect(0, -t / 2, l, t); c.restore(); },
   tower(c, x, y, s, pal = {}, seed = 1) {
     const w = s * 0.24, wall = pal.wall || '#a8a2b4', roof = pal.roof || '#5a6fb5', R = this.rng(seed + 9); const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, this.dark(wall, 0.38)); g.addColorStop(0.65, wall); g.addColorStop(1, this.lite(wall, 0.25)); c.fillStyle = g; c.fillRect(x - w / 2, y - s * 0.66, w, s * 0.66); c.fillRect(x - w * 0.62, y - s * 0.74, w * 1.24, s * 0.1);
     c.fillStyle = this.a(this.dark(wall, 0.4), 0.28); for (let i = 0; i < 16; i++) c.fillRect(x + R(-0.45, 0.3) * w, y - s * R(0.02, 0.62), w * 0.17, s * 0.016); for (let i = 0; i < 4; i++) { c.fillStyle = g; c.fillRect(x - w * 0.62 + i * w * 0.345, y - s * 0.785, w * 0.2, s * 0.05); }

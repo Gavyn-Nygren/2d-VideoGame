@@ -10,11 +10,12 @@
      HUD.count(slot, draw, value, total) a small counter at the top right under the clock: draw(c, x, y) paints its icon;
                                          it jumps when the value changes. slot 0, 1, 2 from the top
      HUD.meter(x, y, w, k, col)          a small bar (0..1) in the level's own space, over a thing being cranked or charged
+     HUD.right                           how far in from the right edge to keep (the Menu button may sit in that corner)
    Keep them few: a level that shows what to do with its shapes, light and signs needs hardly any. */
 'use strict';
 
 const HUD = {
-  pr: new Map(), title: null, line: null, cnt: [], pts: [],
+  pr: new Map(), title: null, line: null, cnt: [], pts: [], right: 14,
   reset() { this.pr.clear(); this.title = null; this.line = null; this.cnt = []; this.pts = []; },
   prompt(id, what, str = '', o = {}) {
     if (cpuSolo() && cpuOn(id)) return; // (the computer doesn't need telling)
@@ -35,9 +36,9 @@ const HUD = {
       if (!q || q.seen !== G.clock) return;
       q.pop = Math.max(0, q.pop - dt * 3.4);
       const s = String(q.v) + (q.total ? ' / ' + q.total : ''); ctx.font = `${16 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
-      const w = ctx.measureText(s).width + 48 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - 14, y, w, h, 'right'), z = 1 + 0.5 * Math.sin(q.pop * Math.PI);
+      const w = ctx.measureText(s).width + 48 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - this.right, y, w, h, 'right'), z = 1 + 0.5 * Math.sin(q.pop * Math.PI);
       ctx.save(); ctx.translate(x + 18 * big, y + h / 2); ctx.scale(z * big, z * big); q.draw(ctx, 0, 0); ctx.restore();
-      text(s, W - 14 - 14 * big, y + h / 2 + 0.5, 16 * big, q.pop > 0 ? C.gold : C.paper, 'right');
+      text(s, W - this.right - 14 * big, y + h / 2 + 0.5, 16 * big, q.pop > 0 ? C.gold : C.paper, 'right');
     });
     // arrows over places
     for (const [x, y, o] of this.pts) {
@@ -75,7 +76,7 @@ const HUD = {
       else {
         const a = Math.min(1, u * 3, (T1 - u) * 2.4), e = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);
         ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, 128);
-        const g = ctx.createLinearGradient(-330, 0, 330, 0); g.addColorStop(0, 'rgba(14,16,22,0)'); g.addColorStop(0.5, 'rgba(14,16,22,0.62)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-330, -34, 660, c.sub ? 78 : 62);
+        ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.66)'); g.addColorStop(0.55, 'rgba(14,16,22,0.4)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
         bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
         ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
         if (c.sub) text(c.sub, 0, 41, 14, '#f0e6cf', 'center', 'body');

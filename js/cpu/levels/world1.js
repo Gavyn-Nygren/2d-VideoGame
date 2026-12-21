@@ -1,4 +1,4 @@
-/* Pip & Bo - Computer partner: World 1 (Hold the Door, Boost Me Up, Your Color My Color, Rope Chain & Bungee). */
+/* Pip & Bo - Computer partner: World 1 (1-1 is in world1/hold-the-door.js; Boost Me Up, Your Color My Color, Rope Chain & Bungee). */
 'use strict';
 
 (() => {
@@ -76,51 +76,6 @@
   // who takes the "holder" or "carrier" job when nobody has yet: the computer offers, unless its partner is the
   // computer too (then Bo does)
   const iHold = (p, info) => (info.partnerCpu ? p.id === 1 : true);
-
-  /* ---------- 1-1 Hold the Door ----------
-     Three areas: left of the gate (column 12), the middle (up to the bridge's right end, column 25) and the right.
-     Whoever is ahead stands on the button on their side for the one behind; the one behind crosses when it's open.
-     When both are in the same area, the computer offers to hold the button (or crosses if its partner is already on it). */
-  cpuBrain('level:Hold the Door', {
-    think(st, p, o, dt, info) {
-      const L = info.L, out = {};
-      if (!p.alive) return out;
-      const zone = q => (cpuCx(q) < 12 * T ? 0 : cpuCx(q) < 25 * T ? 1 : 2);
-      const mine = zone(p), theirs = o.alive ? zone(o) : mine;
-      const hold = [plateOf(L, 'a', 8), plateOf(L, 'b', 16)], ahead = [plateOf(L, 'a', 14), plateOf(L, 'b', 27)];
-      const open = [L.sw.A.on, L.sw.X.on], wait = [tileX(10), tileX(17)], past = [tileX(15), tileX(26)];
-      const d = L.door;
-      if (mine === 2 && theirs === 2) return cpuNav(st, p, d.x + d.w / 2 + (p.id ? 8 : -8), d.y + d.h, { tol: 5 });
-      if (mine > theirs) {
-        // I'm ahead: hold the button on my side
-        if (!onPlate(p, ahead[theirs]) && near(p, tileX(ahead[theirs].x), 40)) cpuSay(p, 'I’ve got the button!', 1.5);
-        if (theirs === mine - 1) return holdPlate(st, p, ahead[theirs]);
-        return holdPlate(st, p, ahead[mine - 1]);
-      }
-      if (mine < theirs) {
-        // I'm behind: cross when it's open, otherwise wait by it
-        if (open[mine] && (mine === 1 || !o.alive || onPlate(o, ahead[0]) || open[0])) return cpuNav(st, p, past[mine], floorAt(15), { tol: 8 });
-        if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2);
-        return cpuNav(st, p, wait[mine], floorAt(15), { tol: 8 });
-      }
-      cpuFor(st, 'ask', false, dt);
-      // same area: one holds, one crosses
-      if (st.crossZone !== mine) { st.crossT = 0; st.crossZone = mine; }
-      const pl = hold[mine];
-      // the partner is on the button (or was a moment ago): cross. If they leave it for good, offer to hold again.
-      st.crossT = onPlate(o, pl) ? 1.5 : (st.crossT || 0) - dt;
-      if (st.crossT > 0 && !onPlate(p, pl)) {
-        if (open[mine]) return cpuNav(st, p, past[mine], floorAt(15), { tol: 8 });
-        return cpuNav(st, p, wait[mine], floorAt(15), { tol: 8 });
-      }
-      if (iHold(p, info)) {
-        if (onPlate(p, pl) && cpuFor(st, 'held', true, dt) > 0.8) cpuSay(p, 'Go! I’ll hold it.', 2);
-        return holdPlate(st, p, pl);
-      }
-      // (two computers: Pip crosses once Bo holds)
-      return cpuNav(st, p, open[mine] ? past[mine] : wait[mine], floorAt(15), { tol: 8 });
-    },
-  });
 
   /* ---------- 1-2 Boost Me Up ----------
      Key first (a boost up the left ledge), then a boost over the gate so the one on the far side can stand on its

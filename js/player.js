@@ -23,7 +23,7 @@ function tile(tx, ty) {
   return G.level.grid[ty][tx];
 }
 function solidFor(ch, p) {
-  if (ch === '#' || ch === 'P') return true;
+  if (ch === '#' || ch === 'P' || ch === '%') return true;   // ('%': solid, and the level paints it itself)
   if (ch === 'o') return p.id === 0;
   if (ch === 'u') return p.id === 1;
   // a switch tile first: World 1's 'X' bridges use the same letter as the golf bumper
@@ -498,7 +498,7 @@ function postStep(p) {
   else if (p.tileGround && G.safe) {
     const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T), r = Math.floor((p.y + p.h + 1) / T);
     let firm = true;
-    for (let c = c1; c <= c2; c++) if (!'#='.includes(tile(c, r))) firm = false;
+    for (let c = c1; c <= c2; c++) if (!'#=%'.includes(tile(c, r))) firm = false;
     if (firm && tile(c1 - 1, r - 1) !== '^' && tile(c2 + 1, r - 1) !== '^') G.safe[p.id] = { x: p.x, y: p.y };
   }
 }
