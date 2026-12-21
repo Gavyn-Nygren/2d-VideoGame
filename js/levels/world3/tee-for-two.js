@@ -92,6 +92,6 @@ Object.assign(Sfx.extra, {
     },
     job: ['golfer', 'ball'], legend: { pip: '<kbd>A</kbd><kbd>D</kbd> aim', bo: '<kbd>←</kbd><kbd>→</kbd> steer' },
     medals: { bronze: 'Reach the lighthouse flag', goals: [{ key: 'strokes', gold: 16, silver: 23, word: 'hit' }, { key: 'stars', gold: 36, silver: 20, more: true, word: 'star' }] },
-    theme: { grass: '#83c94c', grassDark: '#4f9a3f', skyTop: '#4fa8e8', skyBot: '#fdeccb' },
+    theme: { grass: '#83c94c', grassDark: '#4f9a3f', skyTop: '#4fa8e8', skyBot: '#fdeccb', life: '' },
   });
 }

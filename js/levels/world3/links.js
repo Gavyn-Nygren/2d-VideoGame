@@ -15,9 +15,11 @@
      C.ring(x, y)                        a hoop that fills the ball's puff
      C.wind({ x0, y0, x1, y1, ax, ay, gust })    C.jet(x, h)    C.tube({ x, y, r, dur, out: [x, y, vx, vy] })
      C.bodies.push({ near(w, b), touch(C, w, b, dt, ev) })      anything that moves: boats, sails, cushions
+   suit: what the ball wears (LK_SUITS); cam(st, x, y, z) -> [x, y, z, speed] or nothing: another camera in flight.
    The machine: mach { word, hold, tank }, its state in the world w: w.on, w.tap (seconds since the last press), w.tank,
    and w.v[] for the course's own numbers (sail angles ...), moved on by course.world(C, w, dt).
-   The ball's own move: trick { word }, done by course.air(C, w, b, dt, c, ev) every step -> how much gravity pulls.
+   The ball's own move: trick { word }, done by course.air(C, w, b, dt, c, ev) every step -> how much gravity pulls, or true
+   when the course moved the ball itself (it hangs on to something).
 
    The ball's physics are pure: lkBall(C, w, b, dt, c, ev) reads the world and the ball's wishes c and tells ev what
    happened. The dotted line, the computer players and the game all run this same code. */
@@ -290,7 +292,7 @@ function lkCam(st, dt) {
     const L = st.look, u = clamp((L.t - (L.first ? 0.7 : 0.9)) / (L.dur - 1.3), 0, 1), e = u * u * (3 - 2 * u); x = H.cup + (b.x + 150 - H.cup) * e; y = H.cy - 70 + (b.y - 60 - H.cy + 70) * e - Math.sin(Math.PI * u) * 60; z = 1.12 - 0.3 * Math.sin(Math.PI * u); r = L.first && L.t < 0.1 ? 1e3 : 7;
   } else if (st.phase === 'aim' || st.phase === 'swing') {
     const P = lkPredict(st), q = (P.now || P.far).r, d = lkDir(st), far = st.charging || st.phase === 'swing' ? clamp(Math.abs(q.x - b.x), 0, 1250) : Math.min(520, Math.abs(q.x - b.x)); const w = far + 330; z = clamp(W / w, st.putt ? 1.35 : 0.74, st.putt ? 1.75 : 1.32); x = b.x + d * (far / 2 + 30); y = b.y - 70 / z; r = st.charging ? 3.4 : 3;
-  } else if (st.phase === 'fly' || st.phase === 'miss') { const v = Math.hypot(b.vx, b.vy), near = Math.abs(b.x - H.cup) < 230 && Math.abs(b.y - H.cy) < 150 && v < 420; x = b.x + b.vx * 0.3; y = b.y + b.vy * 0.12 + 24; z = near ? 1.65 : clamp(1.18 - v * 0.00032, 0.84, 1.18); r = 6; st.near = near; }
+  } else if (st.phase === 'fly' || st.phase === 'miss') { const v = Math.hypot(b.vx, b.vy), near = Math.abs(b.x - H.cup) < 230 && Math.abs(b.y - H.cy) < 150 && v < 420; x = b.x + b.vx * 0.3; y = b.y + b.vy * 0.12 + 24; z = near ? 1.65 : clamp(1.18 - v * 0.00032, 0.84, 1.18); r = 6; st.near = near; if (C.cam) { const q = C.cam(st, x, y, z); if (q) { [x, y, z] = q; r = q[3] || r; } } }
   else if (st.phase === 'walk') { x = b.x + lkDir(st) * 120; y = b.y - 40; z = 1.2; r = 3; }
   else if (st.phase === 'ride' && st.cart) { x = st.cart.x + 130; y = st.cart.y - 60; z = 1.25; r = 5; } else { x = H.cup; y = H.cy - 52; z = 1.62; }
   const k = q => Math.min(1, dt * q); t.x += (x - t.x) * k(r); t.y += (y - t.y) * k(r); t.z += (z - t.z) * k(z < t.z ? 4.2 : 2.2); if (Cam.shot) return;

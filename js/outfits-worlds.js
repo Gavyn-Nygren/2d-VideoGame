@@ -26,6 +26,23 @@ defineOutfit('golf', {
   bo: [['flatcap', { col: '#c8a46a' }], ['vest', { col: '#3fbf6a', buttons: '#fff' }], ['bowtie', { col: '#2b2840' }]],
 });
 
+// wooden shoes, turned the way they face
+defineOutfitPart('clogs', { draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#ffcf3f', c), ink = o.ink || '#7a4c12', f = c.face >= 0 ? 1 : -1;
+  for (const x of [-5.6, 5.6]) { g.beginPath(); g.moveTo(x - f * 5, 0.4); g.quadraticCurveTo(x - f * 5.8, -5, x - f * 2, -5); g.lineTo(x + f * 1.6, -4.4); g.quadraticCurveTo(x + f * 5.6, -5.4, x + f * 6.8, -2.6); g.quadraticCurveTo(x + f * 6.6, 0.4, x + f * 4, 0.4); g.closePath(); ofFillStroke(g, col, ink, 1); g.fillStyle = 'rgba(255,255,255,0.45)'; ofCircle(g, x + f * 3.4, -3, 0.9); g.fill(); }
+} });
+// a low, hard straw hat with a ribbon that flutters behind (the cheese carriers')
+defineOutfitPart('strawhat', { layer: 'head', lift: 6, draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#e9c66a', c), band = k(o.band || '#2b2840', c), ink = o.ink || OF_INK, f = c.face >= 0 ? 1 : -1, w = Math.sin(c.t * 5) * 1.4 - c.vx * 0.006;
+  g.strokeStyle = band; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-f * 8, -26); g.quadraticCurveTo(-f * 14, -24 + w, -f * 17, -20 + w); g.stroke();
+  g.beginPath(); g.ellipse(0, -25.4, 14.5, 2.9, 0, 0, 6.3); ofFillStroke(g, col, ink, 1.2); g.beginPath(); g.moveTo(-8.4, -26); g.lineTo(-7.6, -32); g.quadraticCurveTo(0, -33.6, 7.6, -32); g.lineTo(8.4, -26); g.quadraticCurveTo(0, -24.6, -8.4, -26); g.closePath(); ofFillStroke(g, col, ink, 1.2);
+  g.fillStyle = band; g.beginPath(); g.moveTo(-8.2, -27.6); g.lineTo(-8.4, -25.8); g.quadraticCurveTo(0, -24.4, 8.4, -25.8); g.lineTo(8.2, -27.6); g.quadraticCurveTo(0, -26.2, -8.2, -27.6); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(2.4, -31.4, 3.4, 0.7, 0, 0, 6.3); g.fill();
+} });
+defineOutfit('millers', { // Windmill Way: the miller, and a carrier from the cheese market
+  pip: [['flatcap', { col: '#3a3440' }], ['vest', { col: '#3a3440', buttons: '#ffcf3f' }], ['neckerchief', { col: '#d8402f' }], ['clogs', { col: '#ffcf3f' }]],
+  bo: [['strawhat', { col: '#8fd07a', band: '#2f7a58' }], ['shirt', { col: '#ffffff', top: -9, collar: '#ffffff' }], ['neckerchief', { col: '#2f8a63' }], ['clogs', { col: '#f4e2b4', ink: '#7a5a2c' }]],
+});
+
 /* ---------- World 4 Rumble Park ---------- */
 defineOutfit('wrestlers', { // King of the Hill
   pip: [['headband', { col: '#ffd23f', tails: true }], ['shirt', { col: '#c8202a', top: -7, belt: '#ffd23f' }]],
@@ -345,7 +362,7 @@ defineOutfit('vikings', {
 /* ---------- which level wears what ---------- */
 Object.assign(OUTFIT_BY_LEVEL, {
   'Brick by Brick': 'builders', 'Sky Tower': 'builders', 'Crown Keep': 'royals',
-  'Tee for Two': 'golf', 'Bounce House': 'golf', 'Windmill Way': 'golf', 'Portal Park': 'golf',
+  'Tee for Two': 'golf', 'Bounce House': 'golf', 'Windmill Way': 'millers', 'Portal Park': 'golf',
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
