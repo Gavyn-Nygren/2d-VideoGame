@@ -1,237 +1,52 @@
-/* Pip & Bo - Computer partner brain for 17-3 Waterfall Climb. */
+/* Pip & Bo - Computer partner: 17-3 Waterfall Climb (js/levels/world17/waterfall-climb.js). It follows the course's route
+   from creeper to creeper: to the edge that is nearest to the next one, then it keeps pushing and leaps. It waits when the
+   rope runs out, holds tight against surges, coconuts and the tongue, hauls a partner who hangs still, and pumps the rope
+   over the two big gaps. */
 'use strict';
 
-/* How the computer plays Waterfall Climb
-   It reads the level's route (def.route, built into G.mst.route): one step per ledge saying how to move on from it, and
-   the mode's tracking of which step each player is on (G.mst.pl[id].step). It works in climb coordinates (p.y + camY).
-   - jump steps: walk to the take-off spot, wait for the stream to be dry with time to spare (stream steps), jump holding
-     jump, and in the air steer to the landing spot (but never in under the ledge it is jumping up to).
-   - log: wait at the pool's edge for the log, step on, ride in the middle, step off at the far side.
-   - geyser: stand on the vent and wait for the puff; at the top steer onto the ledge. frog: hop onto the frog from the
-     side away from the ledge, then steer onto the ledge. nest: walk to its own side of the nest.
-   - lift walls (the teamwork): at the foot of the wall it works out its job: the partner on the lift's deck -> it goes
-     to the lever and pulls it once they stand still; the partner at the lever -> it stands on the deck and waits;
-     otherwise with a person it takes the lever and asks them onto the lift ("Hop on the lift!"). Two computers split
-     the job by the wall's number (Pip pulls the lever at walls 1, 3, 5, 7), so they never wait for each other.
-     On top it drops the vine at the post and holds the action to heave while the partner climbs; at the foot with the
-     partner up it grabs the vine once it is down and climbs. A partner who is not at the wall yet is waited for.
-   It never reads anything a person couldn't see: positions, the stream's water, the log, the geyser's bubbles. */
-const WFALL_BOT = { look: 0.06 };
-
-function wfallBotCtx(st, p) {
-  const cam = st.camY;
-  return { cx: p.x + p.w / 2, feet: p.y + cam + p.h, top: p.y + cam, vx: p.vx, vy: p.vy, grounded: p.grounded, alive: p.alive };
-}
-// the route step (and its ledge) whose ledge holds the point (x, feet)
-function wfallBotLedgeAt(st, x, feet) {
-  for (const s of st.route) if (Math.abs(s.feet - feet) < 3 && x > s.x0 - 4 && x < s.x1 + 4) return s;
-  return null;
-}
-// steer in the air toward x, but don't move in under a ledge we are still below (a head bonk); brake to stop on x
-function wfallBotAir(out, st, p, me, tx, tFeet) {
-  out.left = out.right = false;
-  const dx = tx - me.cx, dir = Math.sign(dx);
-  if (Math.abs(dx) < 4) { if (Math.abs(me.vx) > 40) { out.left = me.vx > 0; out.right = me.vx < 0; } return; }
-  const led = wfallBotLedgeAt(st, tx, tFeet);
-  if (led && me.top > tFeet + T - 3) {
-    const nx = p.x + me.vx * WFALL_BOT.look + dir * 3;
-    if (nx < led.x1 - 8 && nx + p.w > led.x0 + 8) { if (Math.abs(me.vx) > 30) { out.left = me.vx > 0; out.right = me.vx < 0; } return; }
-  }
-  if (me.feet <= tFeet + 1 && Math.sign(me.vx) === dir && (me.vx * me.vx) / (2 * PHYS.accA) >= Math.abs(dx) - 2) { out.left = me.vx > 0; out.right = me.vx < 0; return; }
-  out.left = dir < 0; out.right = dir > 0;
-}
-function wfallBotSeek(out, p, x, dead = 3) { return cpuSeek(out, p, x, dead); }
-
 cpuBrain('waterfall', {
-  reset(S) { S.run = false; S.air = null; S.roleT = 0; S.waitT = 0; S.mount = 0; S.stuck = 0; S.lastBest = -1; S.yieldT = 0; },
-  think(S, p, o, dt, info) {
-    dt = dt || 1 / 120;
-    const st = info.mst, out = {};
-    S.hopT = (S.hopT || 0) + dt;
-    if (!st || !st.grid || st.phase !== 'play' || info.intro) return out;
-    const P = st.pl[p.id], O = st.pl[o.id];
-    if (!p.alive || P.splash) { S.air = null; return out; }
-    const me = wfallBotCtx(st, p), them = wfallBotCtx(st, o), human = !info.partnerCpu;
-    // on the vine: climb; on the lift: ride
-    if (P.vine >= 0) { out.up = true; S.air = null; return out; }
-    if (P.ride >= 0) { S.air = null; return out; }
-    // in the air: finish the move we started
-    if (!p.grounded) {
-      // bouncing on a frog with no plan (we fell onto it from a geyser or a slip): steer for the frog's ledge, or the
-      // frog would bounce us up and down for ever
-      const sf = st.route[P.step];
-      if (!S.air && sf && sf.go === 'frog') S.air = { kind: 'frog', phase: 1, fx: st.frogs[sf.frog].x, frogTop: st.frogs[sf.frog].top, to: { x: sf.to[0] * T, feet: st.feetOf(sf.to[1]) } };
-      if (S.air) {
-        const a = S.air;
-        if (a.kind === 'frog' && a.phase === 0) {
-          if (p.vy < -500 && me.feet < a.frogTop) a.phase = 1;
-          else { wfallBotAir(out, st, p, me, a.fx, a.frogTop); return out; }   // a short hop (jump let go) onto the frog
-        }
-        if (a.kind === 'geyser') { if (me.feet < a.to.feet - 8 || p.vy > 60) wfallBotAir(out, st, p, me, a.to.x, a.to.feet); return out; }
-        wfallBotAir(out, st, p, me, a.to.x, a.to.feet);
-        out.jump = p.vy < 0;
-      }
-      return out;
+  think(st, p, o, dt, info) {
+    const M = G.mst, X = MODES.waterfall.test, C0 = M.C, q = M.q && M.q[p.id], m = q && M.q[1 - p.id], out = {}; if (!q || M.won) return out; const H = X.H, h = H(q.y), slow = 0.1 + (1 - info.skill) * 0.16, R = C0.route;
+    const go = (x, y, dead = 7) => { if (x - q.x > dead) out.right = true; else if (q.x - x > dead) out.left = true; if (y < q.y - 5) out.up = out.jump = true; else if (y > q.y + 9) out.down = true; };
+    if (q.s === 'fly') return out;
+    // over the top: steer to the fruit, then bounce on the toad and hit the gong
+    if (M.blast) { const T1 = M.toad, g = M.gong.hit[p.id]; if (q.s === 'glide') { const n = C0.N.filter(a => !a.got && a.y > q.y + 20 && a.y < q.y + 170).sort((a, b) => a.y - b.y)[p.id ? 1 : 0]; const x = n ? n.x : T1.s === 'belly' ? T1.x : 700; if (Math.abs(x - q.x) > 10) out[x > q.x ? 'right' : 'left'] = true; return out; } if (g) { if (q.s === 'stand' && Math.abs(q.x - 980) > 20) out[q.x < 980 ? 'right' : 'left'] = true; return out; } const x = q.s === 'air' && q.vy < 200 && q.y < X.Y(7300) - 90 ? 800 : T1.x + (q.x < T1.x ? -20 : 20); if (T1.s !== 'belly') return out; if (Math.abs(x - q.x) > 8) out[x > q.x ? 'right' : 'left'] = true; if (q.s === 'stand' && Math.abs(q.x - T1.x) < 170 && Math.abs(q.x - T1.x) > 100) out.jump = out.up = !CPU.last[p.id].jump; return out; }
+    // where am I on the way: the place in the route, and the next thing
+    const at = pp => (!pp ? -1 : pp.k === 'log' ? R.indexOf('logs') : pp.k === 'pad' ? R.indexOf('wheel') : R.indexOf(pp)); if (q.p) st.i = at(q.p); else if (q.s === 'stand') { const n = R.findIndex(r => r.h1 && r.h1 > H(q.l.y) + 40); st.i = n - 1; if (q.l.camp === 3) st.i = R.indexOf(C0.p12); } if (st.i === undefined) st.i = -1; const lane = p.id ? 21 : -21;
+    const me = st.i, his = m.p ? at(m.p) : m.s === 'stand' ? (() => { const n = R.findIndex(r => r.h1 && r.h1 > H(m.l.y) + 40); return m.l.camp === 3 ? R.indexOf(C0.p12) : n - 1; })() : me, next = R[me + 1];
+    // hold tight
+    const S = M.surge, wet = X.wet(q.x, h); let hold = false; if (q.s === 'grip') {
+      if (wet && (S.s === 'warn' && S.t > 0.5 + slow * 2 || S.s === 'go' && S.t < 1.2 && !S.hit[p.id])) hold = true; const T1 = M.toad; if (T1.g === q && (T1.s === 'aim' && T1.t > 0.35 + slow * 2 || T1.s === 'lick' && !T1.hit || T1.s === 'held')) hold = true;
+      for (const k of C0.monkeys) if (k.c && !k.c.back && Math.hypot(k.c.x1 - q.x, k.c.y1 - q.y) < 60 && k.c.t > 0.18 + slow && k.c.t < k.c.T * 1.2) hold = true; if (q.p.k === 'dry' && q.p.t > 2.2) hold = false;
     }
-    S.air = null;
-    if (P.onHead) return wfallBotRider(S, st, p, o, me, them, out, human);
-    const s = st.route[P.step];
-    if (!s) return out;
-    // just climbed a wall the partner is still below: the vine
-    const prev = st.route.slice(0, P.step).reverse().find(r => r.go === 'wall');
-    // (also when the partner wandered off below the wall's foot or is floating back after a splash: drop the vine
-    // anyway and wait by the post, so the way up is open whenever they come back)
-    if (prev && P.step === prev.i + 1) {
-      const w = st.walls[prev.wall];
-      if (!w.done && (O.splash || !o.alive || O.step <= prev.i) && !O.onHead) return wfallBotTop(S, st, p, o, me, w, out, human, O.step === prev.i && !O.splash);
+    if (hold) { out.act = true; return out; }
+    if (m.s === 'hang' && X.on(q)) { const sw = next && next.swing && m.no === q.p; if (!sw || m.at > 7) { if (q.s === 'grip' || q.s === 'stand') out.act = !(m.vx * m.vx > 50000 && m.at < 2.5); } return out; }
+    if (q.s === 'hang') {
+      const t = m.p && at(m.p) >= 0 ? R[at(m.p) + 1] : null; if (t && t.swing && q.at < 14 && !(his > me + 0 && false)) { const cx = (t.x0 + t.x1) / 2, side = Math.sign(cx - m.x); if (at(m.p) > (st.i || 0) && q.no !== m.p) { out.up = out.jump = true; return out; } const v = q.vx; if (Math.abs(v) > 30) out[v > 0 ? 'right' : 'left'] = true; else out[(q.x - m.x) * side > 40 ? (side > 0 ? 'left' : 'right') : side > 0 ? 'right' : 'left'] = true; return out; }
+      out.up = out.jump = true; return out;
     }
-    if (s.go === 'wall') return wfallBotWall(S, st, p, o, me, them, s, st.walls[s.wall], out, human, info);
-    // the partner stands on our head away from a wall: we can't jump with them up there, so stand still and ask
-    if (O.onHead) { if (human && cpuFor(S, 'hopoff', true, dt) > 0.8) cpuSay(p, 'Hop off my head, please!'); return out; }
-    cpuFor(S, 'hopoff', false, 0);
-    return wfallBotMove(S, st, p, o, me, s, out, human, dt, them);
+    if (q.s === 'air') { const t = next; let x = q.x; if (t === 'logs') { const L = C0.logs.filter(l => !l.off && l !== q.no).sort((a, b) => Math.hypot(a.x0 + 66 - q.x, a.y0 - q.y) - Math.hypot(b.x0 + 66 - q.x, b.y0 - q.y))[0]; if (L) x = L.x0 + 66; } else if (t === 'wheel') x = 950; else if (t) x = clamp(q.x, t.x0 + 14, t.x1 - 14); if (q.no && q.no.k === 'log') { const L = C0.logs.filter(l => !l.off && l !== q.no && l.y0 < q.y + 30).sort((a, b) => b.y0 - a.y0)[0]; if (L) x = clamp(q.x, L.x0 + 16, L.x1 - 16); if (h > 3190) x = 1000; } if (q.no && q.no.k === 'pad') x = 690; if (Math.abs(x - q.x) > 6) out[x > q.x ? 'right' : 'left'] = true; const camp = C0.ledges.find(l => l.camp && l.camp < 5 && h > l.h - 60 && h < l.h + 130 && q.x > l.x0 - 130 && q.x < l.x1 + 130); if (camp && q.no && q.no.h1 && q.no.h1 > camp.h - 70 && q.no.h1 < camp.h + 60) { delete out.left; delete out.right; if (q.x < camp.x0 + 20) out.right = true; if (q.x > camp.x1 - 20) out.left = true; } return out; }
+    // never run away from the other one
+    const lead = me - his, gap = Math.hypot(q.x - m.x, q.y - m.y), wait = lead >= 0 && ((lead > 1 || gap > X.VFALL.L - 34 && (h > H(m.y) + 20 || lead > 0)) && M.toad.s === 'sleep' || gap > X.VFALL.L - 12 && h > H(m.y));
+    if (!next) { if (q.s === 'grip') go((q.p.x0 + q.p.x1) / 2, q.p.y0 - 50); return out; }
+    if (q.s === 'stand') {
+      if (q.l.camp && !q.l.lit && H(m.y) < q.l.h - 4 || wait) { const x = q.l.camp === 3 ? 1250 : clamp(q.l.x1 - 50 - p.id * 30, q.l.x0, q.l.x1); if (Math.abs(x - q.x) > 14) out[x > q.x ? 'right' : 'left'] = true; return out; }
+      const x = next === 'logs' || next === 'wheel' ? q.x : clamp(q.x, next.x0 + 20, next.x1 - 20), on = x > q.l.x0 && x < q.l.x1; if (Math.abs(x - q.x) > 6) out[x > q.x ? 'right' : 'left'] = true; const edge = on ? Math.abs(x - q.x) < 16 : x > q.x ? q.x > q.l.x1 - 14 : q.x < q.l.x0 + 14; if (edge) { out.up = out.jump = !CPU.last[p.id].jump; } return out;
+    }
+    if (q.s !== 'grip') return out; const P = q.p;
+    if (P.k === 'log') { // up the tumbling logs, then off to the right
+      if (h > 3200 && P.x > 760) { go(P.x1 + 40, q.y - 20); return out; } if (h > 3330) { go(P.x1 + 40, q.y - 20); return out; } const L = C0.logs.filter(l => !l.off && l !== P && l.y0 < P.y0 - 30).sort((a, b) => b.y0 - a.y0)[0]; if (gap > 190 && h > H(m.y) + 60 && h > 2700) return out; const x = L ? clamp(q.x, L.x0 + 16, L.x1 - 16) : 880; if (L && P.y0 - L.y1 > 92) { go(clamp(x, P.x0 + 14, P.x1 - 14), P.y0 + 14); return out; } go(x, P.y0 - 40, 9); return out;
+    }
+    if (P.k === 'pad') { const a = Math.atan2(X.Y(4080) - q.y, q.x - 822); if (a > 1.75 && a < 3.0) { go(P.x0 - 60, P.y0 - 60); if (q.y > P.y0 + 13) { delete out.left; } } else go((P.x0 + P.x1) / 2, P.y0 + 13); return out; }
+    if (wait) { if (gap > X.VFALL.L - 40 && h > H(m.y) + 60 && q.y < P.y1 - 20) out.down = true; return out; }
+    if (next === 'logs') { const L = C0.logs.filter(l => !l.off && Math.abs((l.y0 + l.y1) / 2 - (P.y0 - 52)) < 34).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0]; if (L) go(clamp(L.x, P.x0 + 14, P.x1 - 14), P.y0 - 40, 12); else go((P.x0 + P.x1) / 2 + (p.id ? 20 : -20), P.y0 + 13); return out; }
+    if (next === 'wheel') { const L = C0.pads.find(l => l.x1 > 900 && l.y0 > P.y0 - 40 && l.y0 < P.y1 + 10 && P.x0 - l.x1 < 90); const y = clamp(L ? L.y1 - 10 : P.y0 + 60, P.y0 + 30, P.y1 - 20); if (L && Math.abs(q.y - y) < 40 && (H(m.y) > P.h0 - 10)) { out.left = true; if (q.x < P.x0 + 12) out.up = false; } else go(P.x0 + 14, y); return out; }
+    const nx = (next.x0 + next.x1) / 2, right = nx > q.x;
+    if (next.swing) { // wait at the edge for the partner; Pip goes first, the other one holds
+      const ex = right ? P.x1 - 12 : P.x0 + 12, ey = clamp(next.y1 - 105, P.y0 + 14, P.y1 - 20); const near = m.p === P && Math.hypot(m.x - ex, m.y - ey) < 110, he = m.p === next; if (he) { out[right ? 'right' : 'left'] = true; return out; } if (Math.abs(q.x - ex) > 9 || Math.abs(q.y - ey) > 16) { go(ex, ey); return out; } if (near && (p.id === 0 || (st.sw = (st.sw || 0) + dt) > 3)) { out[right ? 'right' : 'left'] = true; out.up = out.jump = q.y > ey - 6; } return out;
+    }
+    const led = C0.ledges.find(l => l.camp && l.camp < 5 && l.h > P.h1 - 60 && l.h < P.h1 + 70 && l.x1 > P.x0 - 110 && l.x0 < P.x1 + 110); if (led) { const d = (led.x0 + led.x1) / 2 > (P.x0 + P.x1) / 2 ? 1 : -1; if (q.y > P.y0 + 40) go(d > 0 ? P.x1 - 12 : P.x0 + 12, P.y0); else { out.up = out.jump = true; out[d > 0 ? 'right' : 'left'] = true; } return out; }
+    if (next.y1 < P.y0 + 26 && next.x0 < P.x1 + 60 && next.x1 > P.x0 - 60) { const x = clamp(nx, P.x0 + 12, P.x1 - 12); if (q.y > P.y0 + 90) go((P.x0 + P.x1) / 2 + lane, P.y0); else if (q.y > P.y0 + 40) go(x, P.y0); else { out.up = out.jump = true; if (Math.abs(nx - q.x) > 20) out[right ? 'right' : 'left'] = true; } return out; }
+    const ey = clamp((Math.max(next.y0, P.y0) + Math.min(next.y1, P.y1)) / 2, Math.max(P.y0 + 16, next.y0 + 20), P.y1 - 14); if (q.y > ey + 70) go((P.x0 + P.x1) / 2 + lane, ey); else if (q.y > ey + 12) go(right ? P.x1 - 14 : P.x0 + 14, ey); else { out[right ? 'right' : 'left'] = true; out.up = out.jump = q.y > P.y0 + 20; } return out;
   },
-  bubblePos(p) { return { x: p.x + p.w / 2, y: p.y }; },
 });
-
-/* ---------- moving on along the route ---------- */
-function wfallBotMove(S, st, p, o, me, s, out, human, dt, them) {
-  const T2 = T, O = st.pl[o.id];
-  if (s.go === 'jump') {
-    // a run-up: back off a little, then run and jump as we cross the take-off spot
-    const fx = s.from * T2, tx = s.to[0] * T2, dir = Math.sign(tx - fx) || 1;
-    const back = clamp(fx - dir * 46, s.x0 + 20, s.x1 - 20);
-    let ok = true;
-    // the partner is on the take-off spot (or just jumped from it): let them go first, so we never land on their head
-    // on a small stepping stone (two computers: Pip goes first)
-    // (a person who just stands there for a while: go anyway, hopping off their head if we land on it)
-    const first = o.alive && !O.splash && O.step === s.i && !O.onHead && O.vine < 0 && (human || p.id === 1) &&
-      (!o.grounded || (Math.abs(them.cx - fx) < 30 && Math.abs(them.feet - me.feet) < 3));
-    if (first && cpuFor(S, 'first', true, dt) < 4) ok = false;
-    if (!first) cpuFor(S, 'first', false, 0);
-    if (s.stream != null) {
-      const sm = st.streams[s.stream];
-      // jump only into a dry stream with time to spare (a jump at the end of the dry spell is a soaking)
-      const dry = !sm.on && sm.dryLeft > 1.0;
-      ok = ok && dry;
-      if (!dry && human && Math.abs(o.x - p.x) < 200) cpuSay(p, 'Wait for the log...');
-    }
-    // a short hop straight up beside an overhanging ledge: no run-up (it would carry us in under it)
-    if (s.hop || Math.abs(tx - fx) < 60) {
-      S.run = false;
-      if (!wfallBotSeek(out, p, fx, 2) || Math.abs(me.vx) > 20 || !ok) return out;
-      out.jump = 'tap'; S.air = { kind: 'jump', to: { x: tx, feet: st.feetOf(s.to[1]) } };
-      return out;
-    }
-    if (S.run && ok) {
-      out.left = dir < 0; out.right = dir > 0;
-      if ((me.cx - fx) * dir >= -2) { out.jump = 'tap'; S.run = false; S.air = { kind: 'jump', to: { x: tx, feet: st.feetOf(s.to[1]) } }; }
-      return out;
-    }
-    S.run = false;
-    if ((me.cx - back) * dir > 3) { wfallBotSeek(out, p, back, 3); return out; }
-    if (!ok) { wfallBotSeek(out, p, back, 3); return out; }
-    S.run = true; out.left = dir < 0; out.right = dir > 0;
-    return out;
-  }
-  if (s.go === 'log') {
-    const ln = st.lanes[s.lane], P = st.pl[p.id];
-    if (P.onLog === ln.i) {
-      const far = ln.x + ln.w >= ln.x1 - 2;
-      if (far) wfallBotSeek(out, p, s.to[0] * T2, 6);
-      else wfallBotSeek(out, p, ln.x + ln.w / 2, 6);
-      return out;
-    }
-    // on the near bank: wait at the edge, step on when the log is here (and staying a moment)
-    const edge = ln.x0 - 14;
-    const here = ln.x <= ln.x0 + 2 && (ln.pause > 0.25 || ln.dir > 0);
-    if (here) { wfallBotSeek(out, p, ln.x + ln.w / 2, 6); return out; }
-    if (me.cx > ln.x0 - 4) { out.left = true; return out; }   // (never walk off into the pool)
-    wfallBotSeek(out, p, edge, 4);
-    return out;
-  }
-  if (s.go === 'geyser') {
-    const gy = st.geysers[s.gey], gx = (gy.x0 + gy.x1) / 2;
-    wfallBotSeek(out, p, gx, 4);
-    S.air = { kind: 'geyser', to: { x: s.to[0] * T2, feet: st.feetOf(s.to[1]) } };
-    if (gy.phase !== 'puff' && human && Math.abs(me.cx - gx) < 10) cpuSay(p, 'Wait for the puff!');
-    return out;
-  }
-  if (s.go === 'frog') {
-    const f = st.frogs[s.frog], tx = s.to[0] * T2, dir = Math.sign(tx - f.x) || 1, sx = f.x - dir * 36;
-    if (!wfallBotSeek(out, p, sx, 4)) return out;
-    out.jump = 'tap';
-    S.air = { kind: 'frog', phase: 0, fx: f.x, frogTop: f.top, to: { x: tx, feet: st.feetOf(s.to[1]) } };
-    return out;
-  }
-  if (s.go === 'nest') {
-    const n = st.nest;
-    wfallBotSeek(out, p, n.x + (p.id === 0 ? -26 : 26), 4);
-    return out;
-  }
-  return out;
-}
-
-/* ---------- on top of a wall, the partner still below ---------- */
-function wfallBotTop(S, st, p, o, me, w, out, human, atFoot) {
-  const O = st.pl[o.id];
-  if (!wfallBotSeek(out, p, w.postX + w.side * 4, 4)) return out;
-  if (!w.down) { out.act = 'tap'; if (human) cpuSay(p, 'Vine coming!'); return out; }
-  // heave while they climb
-  if (O.vine === w.i) { out.act = true; if (human) cpuSay(p, 'Climb up! I’ll heave!'); }
-  else if (human && atFoot) cpuSay(p, 'Grab the vine and climb!');
-  else if (human && cpuFor(S, 'waitTop', true, 1 / 120) > 4) cpuSay(p, 'I’ll wait up here!');
-  return out;
-}
-
-/* ---------- at the foot of a lift wall ---------- */
-function wfallBotWall(S, st, p, o, me, them, s, w, out, human, info) {
-  const P = st.pl[p.id], O = st.pl[o.id], side = w.side, L = w.lift, dt = 1 / 120;
-  const oUp = o.alive && !O.splash && O.step > P.step && O.vine < 0 && O.ride < 0;
-  // the partner is up there: wait for the vine, then grab it and climb
-  if (oUp) {
-    if (w.down && w.roll > 0.95) {
-      if (wfallBotSeek(out, p, w.vineX, 3)) out.up = true;
-      return out;
-    }
-    wfallBotSeek(out, p, w.vineX - side * 40, 6);
-    if (human && cpuFor(S, 'askvine', true, dt) > 1.5) cpuSay(p, 'Drop the vine at the post!');
-    return out;
-  }
-  cpuFor(S, 'askvine', false, 0);
-  if (O.vine >= 0 || O.ride >= 0 || L.phase !== 'down') { wfallBotSeek(out, p, L.leverX - side * 20, 6); return out; }
-  const deck = (L.x0 + L.x1) / 2;
-  // standing on the partner's head here: step off toward the deck
-  if (P.onHead) { out.left = deck < me.cx; out.right = deck > me.cx; return out; }
-  // who pulls the lever: whoever is in a spot already keeps it; else two computers split by the wall's number, and
-  // with a person the computer takes the lever
-  const oDeck = wfallOnDeck(st, o, w), oLever = wfallAtLever(st, o, w);
-  const puller = oDeck ? p.id : oLever ? o.id : human ? p.id : (w.i % 2 === 0 ? 0 : 1);
-  if (puller === p.id) {
-    if (!wfallBotSeek(out, p, L.leverX, 3)) return out;
-    const ready = oDeck && Math.abs(o.vx) < 10;
-    if (cpuFor(S, 'riderStill', ready, dt) > 0.25 + (1 - (info.skill == null ? 1 : info.skill)) * 0.4) { out.act = 'tap'; S._for_riderStill = 0; if (human) cpuSay(p, 'Going up!'); }
-    else if (!ready && human && cpuFor(S, 'askDeck', true, dt) > 2) cpuSay(p, 'Hop on the lift!');
-    return out;
-  }
-  cpuFor(S, 'askDeck', false, 0);
-  wfallBotSeek(out, p, deck, 3);
-  if (human && wfallOnDeck(st, p, w) && cpuFor(S, 'askPull', true, dt) > 2.5) cpuSay(p, 'Pull the lever!');
-  return out;
-}
-// standing on the partner's head (away from a wall): hop off
-function wfallBotRider(S, st, p, o, me, them, out, human) {
-  const O = st.pl[o.id], s = st.route[O.step];
-  if (s && s.go === 'wall') { const L = st.walls[s.wall].lift, d = (L.x0 + L.x1) / 2; out.left = d < me.cx; out.right = d > me.cx; return out; }
-  wfallBotHopOff(S, p, me, them, s && s.to ? -Math.sign(s.to[0] * T - them.cx) : 0, out);   // (hop off, away from where they jump)
-  return out;
-}
-// step off the partner's head sideways: the way asked (pref), else away from their middle; if a ledge above blocks
-// that way (a low ceiling over a stepping stone), turn round after a moment
-function wfallBotHopOff(S, p, me, them, pref, out) {
-  if (!S.hopDir || S.hopT > 1.5) S.hopDir = pref || Math.sign(me.cx - them.cx) || 1;
-  if (S.hopX == null || Math.abs(me.cx - S.hopX) > 1.5) { S.hopX = me.cx; S.hopStill = 0; } else S.hopStill = (S.hopStill || 0) + 1 / 120;
-  if (S.hopStill > 0.3) { S.hopDir = -S.hopDir; S.hopStill = 0; }
-  S.hopT = 0;
-  out.left = S.hopDir < 0; out.right = S.hopDir > 0;
-}

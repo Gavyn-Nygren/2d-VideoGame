@@ -170,124 +170,46 @@ if (typeof definePreview === 'function') {
   // ----- END 17-2 River Rapids Canoe preview -----
   //
   // ----- BEGIN 17-3 Waterfall Climb preview -----
-  // beside a jungle waterfall Pip steps onto the bamboo lift and Bo pulls its lever; the lift hauls Pip up the tall
-  // ledge, the view climbs with them, Pip drops a vine at the post and Bo climbs it; both cheer as Tico flies past.
-  const pw17wWall = { x: 196, top: 74 };            // the ledge (world px; ground at 160)
-  const pw17wLift = { x0: 166, x1: 196, lever: 140 };
-  // the lift deck's top (world px): up with Pip, a pause at the top, then back down
-  const pw17wDeck = (v, t) => 160 - (160 - pw17wWall.top) * (v.ease.inOut(v.seg(t, 1.05, 1.95)) - v.ease.inOut(v.seg(t, 2.35, 2.95)));
-  const pw17wPip = (v, t) => {
-    // Pip's feet (world px), its squash and mood along the loop
-    const G = 160;
-    if (t < 0.9) return { x: v.lerp(84, 181, v.ease.inOut(t / 0.9)), y: G, sq: 0, mood: 'happy', face: 1 };
-    if (t < 2.0) return { x: 181, y: pw17wDeck(v, t), sq: t < 1.05 ? 0.15 * Math.sin(v.seg(t, 0.9, 1.05) * Math.PI) : 0, mood: t < 1.05 ? 'happy' : 'wow', face: -1 };
-    if (t < 2.35) { const k = v.seg(t, 2.0, 2.35); return { x: v.lerp(181, 210, k), y: pw17wWall.top + v.hop(k, 10), sq: 0, mood: 'joy', face: 1 }; }
-    if (t < 4.5) return { x: 210, y: pw17wWall.top, sq: t > 3.0 ? 0.08 * Math.sin(t * 14) : 0, mood: t > 3.0 ? 'grit' : 'happy', face: -1 };
-    return { x: 210 + 6 * v.ease.inOut(v.seg(t, 4.5, 4.9)), y: pw17wWall.top + v.hop(v.phase(t - 4.9, 0.55), 10) * (t > 4.9 ? 1 : 0), sq: 0, mood: 'joy', face: -1 };
+  // Pip swings over the falls on the rope that Bo holds; then Old Croak comes up the flooding chimney; then his spout
+  // blows both of them out over the clouds. Pictures are the level's own, pieces of its map in level pixels at 0.4.
+  const pw17wS = 0.4, pw17wCut = { a: 4.2, b: 6.5 };
+  const pw17wSpr = (key, w, h, ox, oy, paint) => (ctx, x, y, s = pw17wS) => ctx.drawImage(pw17Pic('climb' + key, w, h, c => { c.translate(ox, oy); paint(c); }), x - ox * s, y - oy * s, w * s, h * s);
+  const pw17wVine = (n, w, h, dry) => pw17wSpr('vine' + n, w + 40, h + 44, 20, 16, VFALL_ART.vine(w, h, n * 3, dry));
+  const pw17wBack = (key, name) => pw17Pic('climb' + key, 320, 180, c => { c.scale(1 / 3, 1 / 3); const S = SCENES[name]; S.sky(c, 960, 540, Brush.rng(3)); S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); c.save(); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); c.restore(); }); });
+  // a piece of the cliff: 800 px of the level from x0 on, from height h1 down
+  const pw17wRock = (key, x0, h1, high) => pw17Pic('climb' + key, 320, high * pw17wS, c => { c.scale(pw17wS, pw17wS); for (let y = 0; y < high; y += 400) for (let x = 0; x < 800; x += 400) { c.save(); c.translate(x, y); VFALL_ART.rock(x0 + x, vfallY(h1) + y, 401)(c); c.restore(); } });
+  const pw17wWater = (v, t, x0, x1, y0, y1, up) => { const c = v.ctx, w = x1 - x0; c.save(); c.beginPath(); c.rect(x0, y0, w, y1 - y0); c.clip(); const g = c.createLinearGradient(x0, 0, x1, 0); for (const [u, col] of [[0, '#3f93a4'], [0.12, '#b2e2ea'], [0.3, '#6cbccb'], [0.5, '#e2f8f8'], [0.7, '#7cc6d2'], [0.88, '#b4e6ec'], [1, '#3a8a9c']]) g.addColorStop(u, col); c.fillStyle = g; c.fillRect(x0, y0, w, y1 - y0); c.lineCap = 'round'; for (let i = 0; i < w / 3; i++) { const h = hash(i, 7) >>> 0, sp = 200 + h % 160, l = 26 + (h >>> 5) % 50, H = y1 - y0 + l * 2; let y = (h % 997 + t * sp) % H; if (up) y = H - y; c.strokeStyle = 'rgba(255,255,255,' + (0.3 + (h % 5) * 0.12).toFixed(2) + ')'; c.lineWidth = 0.8 + (h >>> 3) % 3; c.beginPath(); c.moveTo(x0 + (h >>> 7) % w, y0 + y - l * 2); c.lineTo(x0 + (h >>> 7) % w, y0 + y - l); c.stroke(); } c.restore(); };
+  const pw17wRopeTo = (v, a, b, tight) => { const c = v.ctx, d = Math.hypot(a[0] - b[0], a[1] - b[1]), sag = tight ? 0 : Math.max(0, 92 - d) * 0.4; for (const [lw, col] of [[3.4, '#3a2620'], [2.1, tight ? '#ffb45a' : '#e0b46c']]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, b[0], b[1]); c.stroke(); } };
+  const pw17wFruit = (v, x, y, t, k = 'banana') => { v.ctx.save(); v.ctx.translate(x, y + Math.sin(t * 3 + x)); v.ctx.scale(0.62, 0.62); PICKUP_ART[k](v.ctx, t); v.ctx.restore(); };
+  const pw17wOver = (v, t) => { // over the falls. The view is 800 px wide from x 250, its top is height h1
+    const c = v.ctx, S = pw17wS, top = 2790, X = x => (x - 250) * S, Y = h => (top - h) * S + 8, k = v.seg, E = v.ease.inOut;
+    c.drawImage(pw17wBack('gorge', 'w17gorge'), 0, 0, 320, 180); pw17wWater(v, t, X(505), X(1000), 0, 180); pw17wSpr('nose', 200, 380, 100, 40, VFALL_ART.nose(164, 330))(c, X(774), Y(2702)); c.drawImage(pw17wRock('wallA', 250, top + 20, 520), 0, 0, 320, 208);
+    pw17wVine(1, 100, 230)(c, X(380), Y(2560)); pw17wVine(2, 104, 280)(c, X(722), Y(2690)); for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(255,255,255,0.8)'; v.circle(X(690 + i * 21), Y(2704) - Math.abs(Math.sin(t * 8 + i * 2)) * 4, 3 + i % 3); c.fill(); }
+    const L = 88, bo = [X(462), Y(2585 - 175 * (1 - E(k(t, 0, 0.9)) * 0.65))], P0 = [X(410), Y(2400 + 105 * E(k(t, 0, 0.9)))]; let pip, tight = 0, st = 'climb'; const end = [X(752), Y(2470)];
+    if (t < 1) pip = P0; else if (t < 3.1) { const u = t - 1, a = u < 0.35 ? v.lerp(-0.55, -0.35, u / 0.35) : -0.35 * Math.cos((u - 0.35) * 2.2) + 1.42 * E(k(u, 0.5, 2.1)) * (0.25 + 0.75 * k(u, 1, 2.1)); tight = 1; st = 'hang'; const w = [bo[0] + Math.sin(a) * L, bo[1] + Math.cos(a) * L], m = E(k(u, 0, 0.35)); pip = [v.lerp(P0[0], w[0], m), v.lerp(P0[1], w[1], m)]; const e = E(k(u, 1.85, 2.1)); pip = [v.lerp(pip[0], end[0], e), v.lerp(pip[1], end[1], e)]; } else pip = [end[0] + 6 * k(t, 3.1, 4), end[1] - 34 * E(k(t, 3.2, 4.1))];
+    for (const [i, x, h, f] of [[0, 560, 2392], [1, 610, 2385], [2, 660, 2402], [3, 585, 2340, 'mango']]) if (!(t > 1.9 + i * 0.22)) pw17wFruit(v, X(x), Y(h), t, f); else v.sparkle(X(x), Y(h), k(t, 1.9 + i * 0.22, 2.4 + i * 0.22), '#ffe27a', 5);
+    pw17wRopeTo(v, [bo[0], bo[1]], [pip[0], pip[1]], tight); v.hero(1, bo[0], bo[1] + 11, { s: 0.8, face: 1, mood: tight ? 'grit' : null, shadow: false, walk: t < 0.9 ? t * 2 : 0 }); v.hero(0, pip[0], pip[1] + 11, { s: 0.8, face: 1, rot: st === 'hang' ? v.clamp((bo[0] - pip[0]) * 0.008, -0.8, 0.8) : 0, mood: st === 'hang' ? 'wow' : t > 3.1 ? 'joy' : null, shadow: false });
+    if (tight) { c.strokeStyle = v.c.bo; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = 0.785 + i * 1.571; c.beginPath(); c.arc(bo[0], bo[1] + 1, 16 + Math.sin(t * 16), a - 0.3, a + 0.3); c.stroke(); } if (t > 1.2 && t < 2.8) v.bubble('Got you!', bo[0], bo[1] - 20); }
   };
-  const pw17wBo = (v, t) => {
-    const G = 160;
-    if (t < 0.8) return { x: v.lerp(56, 128, v.ease.inOut(t / 0.8)), y: G, sq: 0, mood: 'happy', face: 1 };
-    if (t < 2.0) return { x: 128, y: G, sq: t > 0.85 && t < 1.1 ? 0.25 * Math.sin(v.seg(t, 0.85, 1.1) * Math.PI) : 0, mood: t < 1.1 ? 'grit' : 'wow', face: 1 };
-    if (t < 3.0) return { x: v.lerp(128, 184, v.ease.inOut(v.seg(t, 2.0, 2.8))), y: G, sq: 0, mood: 'happy', face: 1 };
-    if (t < 4.2) { const k = v.ease.inOut(v.seg(t, 3.0, 4.2)); return { x: 184, y: v.lerp(G, pw17wWall.top + 4, k), sq: -0.08 + 0.08 * Math.sin(t * 16), mood: 'grit', face: 1, climb: true }; }
-    if (t < 4.5) { const k = v.seg(t, 4.2, 4.5); return { x: v.lerp(184, 252, k), y: pw17wWall.top + v.hop(k, 14), sq: 0, mood: 'joy', face: 1 }; }
-    return { x: 252, y: pw17wWall.top + v.hop(v.phase(t - 4.65, 0.55), 10) * (t > 4.65 ? 1 : 0), sq: 0, mood: 'joy', face: -1 };
+  const pw17wToad = (v, t) => { // up the chimney, the water and Old Croak right behind
+    const c = v.ctx, u = t - pw17wCut.a, S = pw17wS, up = u * 34, k = v.seg; c.drawImage(pw17wBack('cave', 'w17cave'), 0, 0, 320, 180); c.fillStyle = 'rgba(8,30,44,0.25)'; c.fillRect(0, 0, 320, 180); const im = pw17wRock('wallB', 160, 6300, 640); c.drawImage(im, 0, -76 + up, 320, 256);
+    pw17wVine(3, 110, 330)(c, 150, -20 + up); pw17wVine(4, 104, 210, 1)(c, 104, 88 + up);
+    const wy = 158 - 16 * v.ease.out(k(u, 0, 0.6)) + Math.sin(u * 3) * 2, lick = k(u, 0.9, 1.7), out = lick <= 0 || lick >= 1 ? 0 : lick < 0.25 ? lick / 0.25 : lick < 0.6 ? 1 : 1 - (lick - 0.6) / 0.4, px = 162, py = 66 - Math.sin(u * 5) * 2, bx = 184, by = 92 - Math.sin(u * 5 + 1) * 2 + (out > 0.9 ? 3 : 0);
+    c.save(); c.translate(150, wy + 2); c.scale(0.44, 0.44); vfallToadArt({ t, open: 0.15 + out * 0.8, look: [0.3, -1] }, c); c.restore(); if (out > 0) { const tx = v.lerp(150, bx, out), ty = v.lerp(wy - 16, by + 8, out); for (const [lw, col] of [[8, '#7a1f4a'], [5.4, '#ff7fa8']]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(150, wy - 14); c.quadraticCurveTo(140, (wy + ty) / 2, tx, ty); c.stroke(); } c.fillStyle = '#ff9fc0'; v.circle(tx, ty, 5); c.fill(); }
+    c.fillStyle = 'rgba(70,170,188,0.72)'; c.beginPath(); c.moveTo(0, 180); for (let x = 60; x <= 256; x += 6) c.lineTo(x, wy + 6 + Math.sin(x * 0.12 + t * 6) * 2); c.lineTo(256, 180); c.fill(); c.strokeStyle = '#eafffb'; c.lineWidth = 2; c.beginPath(); for (let x = 60; x <= 256; x += 6) c.lineTo(x, wy + 6 + Math.sin(x * 0.12 + t * 6) * 2); c.stroke();
+    pw17wRopeTo(v, [px, py], [bx, by], out > 0.9); const sc = { s: 0.8, shadow: false, walk: t * 2 }; v.hero(0, px, py + 11, Object.assign({ face: 1, mood: 'grit' }, sc)); v.hero(1, bx, by + 11, Object.assign({ face: -1, mood: out > 0 ? 'scared' : 'grit' }, sc)); if (u < 1) v.bubble('Climb!', px, py - 20);
   };
-  // the bamboo lift: a beam and pulley on the ledge, ropes down to a slatted deck, and its lever on the ground
-  const pw17wDrawLift = (v, t, Y) => {
-    const ctx = v.ctx, L = pw17wLift, top = Y(pw17wWall.top), dy = Y(pw17wDeck(v, t)), mid = (L.x0 + L.x1) / 2;
-    // beam and pulley
-    ctx.fillStyle = '#b8a04a'; ctx.fillRect(L.x0 - 4, top - 26, L.x1 - L.x0 + 14, 5);
-    ctx.fillStyle = '#8a7430'; ctx.fillRect(L.x1 + 2, top - 26, 4, 26);
-    v.fillCircle(mid, top - 20, 5, '#6b5424'); v.fillCircle(mid, top - 20, 2, '#d8c27a');
-    // ropes
-    ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 1.5; ctx.beginPath();
-    ctx.moveTo(mid - 3, top - 20); ctx.lineTo(L.x0 + 3, dy - 1); ctx.moveTo(mid + 3, top - 20); ctx.lineTo(L.x1 - 3, dy - 1); ctx.stroke();
-    // the deck: bamboo slats
-    for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#a9c85a' : '#c3dc6c'; v.rr(L.x0, dy + k * 2.4, L.x1 - L.x0, 3, 1.5); ctx.fill(); }
-    ctx.fillStyle = '#6e8a30'; ctx.fillRect(L.x0 + 9, dy, 1.2, 7); ctx.fillRect(L.x1 - 10, dy, 1.2, 7);
-    // the lever: pivots on a stump, tips toward the wall when pulled
-    const pull = v.ease.out(v.seg(t, 0.85, 1.0)) - v.ease.inOut(v.seg(t, 2.35, 2.75)), ang = -0.55 + 1.1 * pull, g = Y(160);
-    ctx.save(); ctx.translate(L.lever, g - 5); ctx.rotate(ang);
-    ctx.fillStyle = '#9db84a'; v.rr(-2, -24, 4, 24, 2); ctx.fill();
-    v.fillCircle(0, -25, 4, '#e8443a');
-    ctx.restore();
-    ctx.fillStyle = '#8a6a3c'; v.rr(L.lever - 7, g - 7, 14, 7, 3); ctx.fill();
-  };
-  const pw17wToucan = (v, x, y, flap) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = '#262340'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-2, -2); ctx.quadraticCurveTo(6, -14 * flap, 14, -6 * flap); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(-7, -2, 5, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.moveTo(-10, -5); ctx.quadraticCurveTo(-26, -6, -28, 0); ctx.quadraticCurveTo(-20, 1, -10, 1); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#e8443a'; ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-24, -3); ctx.lineTo(-23, 1); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#262340'; v.circle(-7, -3, 1.5); ctx.fill();
-    ctx.restore();
+  const pw17wSky = (v, t) => { // out of the spout, and down on two big leaves
+    const c = v.ctx, u = t - pw17wCut.b, k = v.seg, rise = v.ease.out(k(u, 0, 0.55)), fall = k(u, 0.6, 1.5); c.drawImage(pw17wBack('summit', 'w17summit'), 0, 0, 320, 180); const top = v.lerp(190, 66, rise) + fall * 170; if (top < 180) { pw17wWater(v, t, 138, 182, top, 180, 1); for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(255,255,255,0.9)'; v.circle(160 + Math.sin(i * 2.3 + t * 9) * 26, top + Math.cos(i * 3 + t * 8) * 6, 7 + i % 3 * 2); c.fill(); } }
+    for (const id of [0, 1]) { const s = id ? 1 : -1, x = 160 + s * (14 + fall * 74), y = v.lerp(170, 48, rise) + fall * 26 + Math.sin(t * 3 + id) * 3, r = s * fall * 0.12; if (u > 0.6) { c.save(); c.translate(x, y - 22); c.rotate(r); pw17wSpr('leaf', 130, 64, 65, 48, VFALL_ART.leafwing)(c, 0, 0, 0.55); c.restore(); } v.hero(id, x, y + 11, { s: 0.8, face: s, mood: 'joy', shadow: false, rot: u < 0.6 ? s * u * 9 : r }); }
+    if (u < 0.9) v.label('WHOOOSH!', 160, 160, 20, '#ffffff');
   };
   definePreview('Waterfall Climb', {
-    blurb: 'Ride the bamboo lift while your partner pulls the lever, then drop a vine for them!',
-    loop: 6,
-    still: 1.6,
+    blurb: 'Two climbers, one rope, and the biggest waterfall in the jungle. Swing each other across, and whatever you do, do not wake the toad.',
+    loop: 8, still: 2.75,
     draw(v, t) {
-      const ctx = v.ctx, W = v.W, H = v.H;
-      // the view climbs with the lift
-      const cam = 34 * v.ease.inOut(v.seg(t, 1.1, 2.2)) * (1 - v.ease.inOut(v.seg(t, 5.55, 6)));
-      const Y = y => y + cam;
-      // jungle sky and leafy sides
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#bfe9d2'); g.addColorStop(1, '#eaf7d6');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#5fae6e';
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      for (let y = 0; y <= H; y += 10) ctx.lineTo(34 + Math.sin((y - cam) / 23) * 9, y);
-      ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#4c9a5f';
-      for (let k = 0; k < 6; k++) { const ly = ((k * 41 + cam) % 220) - 20; ctx.beginPath(); ctx.ellipse(30, ly, 16, 6, 0.6, 0, Math.PI * 2); ctx.fill(); }
-      // the waterfall (streaks fall with t), with mist at the foot
-      ctx.fillStyle = 'rgba(150,215,240,0.75)'; ctx.fillRect(70, 0, 58, H);
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      for (let k = 0; k < 9; k++) { const sx = 74 + k * 6.2, sy = ((t * 150 + k * 37) % 220) - 30; ctx.fillRect(sx, sy, 2, 18 + (k % 3) * 6); }
-      for (let k = 0; k < 6; k++) v.fillCircle(78 + k * 9, Y(160) - 2 - Math.abs(Math.sin(t * 4 + k)) * 5, 6, 'rgba(255,255,255,0.7)');
-      // ground and the tall ledge (with a gem waiting on top)
-      v.block(40, Y(160), W - 40, 40, true);
-      v.block(pw17wWall.x, Y(pw17wWall.top), W - pw17wWall.x, 200, true);
-      const gemGot = t > 4.6;
-      if (!gemGot) { ctx.save(); ctx.translate(290, Y(pw17wWall.top) - 14 + Math.sin(t * 3) * 2); ctx.fillStyle = '#ff7fb0'; ctx.strokeStyle = '#c23f78'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(5, 0); ctx.lineTo(0, 6); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-      // a friendly frog by the pool
-      const blink = v.phase(t, 2.3) > 0.93;
-      v.fillCircle(56, Y(156), 7, '#7fcf5a'); v.fillCircle(52, Y(150), 3.2, '#7fcf5a'); v.fillCircle(60, Y(150), 3.2, '#7fcf5a');
-      if (!blink) { v.fillCircle(52, Y(150), 1.4, v.c.ink); v.fillCircle(60, Y(150), 1.4, v.c.ink); }
-      pw17wDrawLift(v, t, Y);
-      // the vine post and the vine (unrolls at 2.5-2.9, rolls up after Bo is up)
-      const px = pw17wWall.x + 4;
-      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(px - 2, Y(pw17wWall.top) - 14, 5, 14);
-      const len = (pw17wWall.top < 160 ? 160 - pw17wWall.top : 0) * (v.seg(t, 2.5, 2.9) - v.seg(t, 4.3, 4.7));
-      if (len > 1) {
-        ctx.strokeStyle = '#3f9b4d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px - 8, Y(pw17wWall.top) - 10);
-        for (let k = 0; k <= 10; k++) ctx.lineTo(px - 12 + Math.sin(k * 1.3 + t * 2) * 1.5, Y(pw17wWall.top) - 10 + len * k / 10);
-        ctx.stroke();
-        ctx.fillStyle = '#5cc27f';
-        for (let k = 1; k < 6; k++) if (k * len / 6 < len - 4) { ctx.beginPath(); ctx.ellipse(px - 8, Y(pw17wWall.top) - 10 + k * len / 6, 4, 2, 0.6, 0, Math.PI * 2); ctx.fill(); }
-      }
-      // the pair
-      const b = pw17wBo(v, t), p = pw17wPip(v, t);
-      v.hero(1, b.x, Y(b.y), { sq: b.sq, mood: b.mood, face: b.face, shadow: !b.climb });
-      v.hero(0, p.x, Y(p.y), { sq: p.sq, mood: p.mood, face: p.face });
-      // words
-      if (t > 0.35 && t < 0.95) v.bubble('Pull it!', 181, Y(122), { size: 11 });
-      if (t > 0.9 && t < 1.6) { ctx.save(); ctx.globalAlpha = 1 - v.seg(t, 1.35, 1.6); v.label('CLUNK!', 140, Y(118) - 10 * v.seg(t, 0.9, 1.6), 16, v.c.gold); ctx.restore(); }
-      if (t > 2.55 && t < 3.2) v.label('Vine!', 214, Y(pw17wWall.top) - 36, 15, '#9cf06a');
-      if (t > 3.2 && t < 4.2) v.label('Climb!', 228, Y(pw17wWall.top) - 36, 15, '#fff');
-      // the happy payoff: Tico flies past, sparkles
-      if (t > 4.5) {
-        const k = v.seg(t, 4.5, 6);
-        pw17wToucan(v, v.lerp(W + 30, -40, k), 34 + Math.sin(k * 9) * 6, Math.sin(t * 18) > 0 ? 1 : -0.4);
-        v.sparkle(236, Y(pw17wWall.top) - 36, v.phase(t, 0.7));
-        v.sparkle(212, Y(pw17wWall.top) - 44, v.phase(t + 0.35, 0.7));
-        if (t > 4.6 && t < 5.4) v.label('Up!', 268, Y(pw17wWall.top) - 40 - 10 * v.seg(t, 4.6, 5.4), 18, v.c.gold);
-      }
+      const { a, b } = pw17wCut; if (t < a) pw17wOver(v, t); else if (t < b) pw17wToad(v, t); else pw17wSky(v, t);
+      const f = Math.max(...[a, b].map(q => 1 - Math.min(1, Math.abs(t - q) / 0.14)), 1 - v.seg(t, 0, 0.15), v.seg(t, 7.8, 8)); if (f > 0) { v.ctx.fillStyle = 'rgba(234,250,250,' + f.toFixed(3) + ')'; v.ctx.fillRect(0, 0, v.W, v.H); }
     },
   });
   // ----- END 17-3 Waterfall Climb preview -----

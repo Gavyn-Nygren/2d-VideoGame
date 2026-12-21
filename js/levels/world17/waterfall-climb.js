@@ -1,1459 +1,475 @@
-/* Pip & Bo - Level 17-3 Waterfall Climb (team, World 17 Jungle Jamboree). */
+/* Pip & Bo - 17-3 Waterfall Climb (rebuilt Dec 2026, team): two climbers on one rope, up the biggest waterfall in the jungle.
+   They climb creepers on the cliff in all directions and leap from one to the next: keep pushing at the edge and they jump.
+   Miss, and you dangle from your partner, swing, or climb back up the rope. The action holds on tight: it stands against a
+   surge of water, bats a coconut back at the monkey, beats the toad's tongue and hauls a partner up. The way: the plunge
+   pool, the monkeys' balcony, across the falls on tumbling logs, the cave behind them with its water wheel, a race up a
+   flooding chimney with Old Croak the giant toad below, out of the spout into the sky, and down to the sun gong on top.
+   Own rules (ownStep): heights h are px over the pool, y = VFALL.H - h. A hero is a point (q.x, q.y = the middle) in a state
+   q.s: stand, grip, air, hang (on the rope), fly (carried or thrown), glide. The course is vfallCourse(); the computer
+   follows C.route. Every global is prefixed vfall / VFALL. */
 'use strict';
 
-/* ===== 17-3 Waterfall Climb (mode 'waterfall', team) — Gavyn's pick =====
-   "A scrolling climb up a waterfall, helping each other up the ledges." One tall climb (def.climb, 103 rows) beside a
-   big jungle waterfall. The camera scrolls up with the pair and always keeps the lower player on screen; the higher one
-   can't climb more than WFALL.maxSep above the partner ("Wait for me!").
-   - Lift walls (a vine post V on a ledge 5-6 tiles high): too high for a jump (about 3.6 tiles) or a jump off a standing
-     partner's head (4.5 tiles). At the foot is a BAMBOO LIFT (Gavyn, 2026-11-15: it replaced the braced-hands boost): a
-     bamboo deck by the wall face, hung from a pulley on the ledge, with a bamboo lever 58 px out from the wall. One stands
-     on the deck, the other presses the action at the lever: the deck hauls the rider up and they step onto the ledge
-     (nobody can ride it alone). Then the one on top presses the action at the post:
-     the vine unrolls down the wall. The one below grabs it (▲, or jump into it) and climbs holding ▲ or jump (keyboard
-     and touch have no ▲ of their own: W, ↑ and touch ▲ are jump); jump + ◀/▶ away from the wall hops off. Holding the action at
-     the post meanwhile heaves them up faster. A vine stays down once dropped (so a fallen friend can climb back alone).
-   - Someone standing on your head is carried when you walk, and you can't jump while carrying them ("Oof!"), so stacked
-     jumps are no shortcut. Partners walk through each other.
-   - Wet rocks (s) are slippery. Springy moss (m) throws a jump about 5.3 tiles. Friendly frogs (r)
-     bounce you about 6 tiles ("Ribbit!"). Mist geysers (g) bubble, then puff and lift you about 8.5 tiles. A stream (w)
-     pushes you down and kills jumps while it flows; a log jams its top now and then and the water stops for a while. A
-     drifting log (L) carries you over a pool.
-   - Falling into water (~), or falling more than WFALL.splashBelow tiles below the team checkpoint, is a "Splash!": a
-     bubble floats you back to the team checkpoint (C). A checkpoint counts for the team once BOTH players have reached
-     it, so falling never puts you above your partner's last checkpoint and never skips a wall.
-   - Help, always gold and announced: Big log
-     jam (after 3 washes in a stream), Gold raft (after 2 splashes in a log pool). Tico the toucan flies over with a hint
-     after a while with no progress.
-   - The climb ends when both stand by the toucan nest at the top: Tico shows the treasure. Medal by time and splashes
-     (MODES.waterfall.medals, js/medals.js), plus optional gems.
-   World coordinates: during the mode's step the players are in climb coordinates (y grows down the whole climb); outside
-   it p.y is on screen (p.y - camY), so the engine draws them, their name tags and the computer's bubbles in the right
-   place. Particles made during the step are moved onto the screen the same way.
-   Every top-level name starts with wfall / WFALL (Sfx.extra.waterfall* too); level state lives in G.mst. */
-const WFALL = {
-  liftW: 30, leverOff: 58, leverR: 18, liftV: 170, sinkV: 140, stepT: 0.35, frogV: 860, mossV: 800, mossSoft: 0.45,
-  climbV: 125, heave: 1.9, vineRoll: 0.7, postReach: 28, vineReach: 15,
-  slipFric: 420, slipAcc: 1000,
-  streamDown: 2600, streamKill: 5200, streamSlow: 0.55, warn: 0.9,
-  geyH: 8.6, geyLift: 430, geyIdle: 2.4, geyWarn: 0.8, geyPuff: 2.2,
-  logW: 3, raftW: 4, logPause: 1.0,
-  splashBelow: 2.5, float: 1.15,
-  maxSep: 13.5, camTopMargin: 96, camBotMargin: 40,
-  cpReach: 3.6, nestReach: 3.4,
-  jamWash: 3, raftSplash: 2, ticoAfter: 22,
-  introHold: 0.4, winHold: 3.4, newsLife: 3.8, chipT: 9, chipAgain: 16,
-};
-const WFALL_SOLID = '#smg';
-const wfallBig = () => (typeof hudBig === 'function' && hudBig());
-const wfallCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
+const VFALL = { H: 8900, W: 1500, L: 260, g: 1300, up: 134, side: 132, S: 1.22, foot: 17 };
+const vfallY = h => VFALL.H - h, vfallH = y => VFALL.H - y;
 
-/* ---------- each player's own keys (keyboard, controller or touch) for the hint chips ---------- */
-function wfallDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-const wfallSolo = () => typeof cpuSolo === 'function' && cpuSolo();
-function wfallKey(id, what) {
-  const d = wfallDev(id), solo = wfallSolo();
-  if (what === 'act') return d === 'pad' ? glyph('act') : d === 'touch' ? 'the use button' : solo ? 'F' : id === 0 ? 'F' : '/';
-  if (what === 'down') return d === 'pad' ? 'stick down' : d === 'touch' ? '▼' : solo ? 'S' : id === 0 ? 'S' : '↓';
-  if (what === 'up') return d === 'pad' ? 'stick up' : d === 'touch' ? '▲' : solo ? 'W' : id === 0 ? 'W' : '↑';
-  return '';
+/* ---------- the course ---------- */
+function vfallCourse() {
+  const P = [], V = (x0, x1, h0, h1, k = 'vine', o) => { const p = Object.assign({ i: P.length, k, x0, x1, y0: vfallY(h1), y1: vfallY(h0), h0, h1, t: 0, dx: 0, dy: 0 }, o); P.push(p); return p; };
+  // the plunge pool
+  V(340, 450, 90, 400); V(170, 290, 330, 640); V(330, 430, 600, 985);
+  // the monkeys' balcony
+  V(110, 220, 1000, 1290); V(280, 380, 1230, 1420, 'dry'); V(130, 240, 1390, 1640); V(300, 400, 1600, 1800, 'dry'); V(170, 280, 1840, 2080); V(330, 430, 2040, 2310);
+  // across the falls: a swing, then the logs
+  V(380, 480, 2330, 2560); V(722, 826, 2410, 2690, 'vine', { swing: 1 });
+  const logs = [680, 800, 880, 790, 690, 800, 885, 775].map((x, n) => V(x - 66, x + 66, 0, 40, 'log', { n, x }));
+  const p12 = V(960, 1065, 3230, 3480);
+  // behind the falls: the wheel, a second swing
+  V(1230, 1340, 3530, 3780); const p14 = V(1035, 1150, 3760, 4110);
+  const pads = [0, 1, 2, 3, 4, 5].map(n => V(0, 70, 0, 50, 'pad', { n }));
+  const p15 = V(630, 740, 4235, 4490); V(285, 385, 4350, 4690, 'vine', { swing: 1 });
+  // the chimney
+  V(650, 750, 4735, 4960); V(500, 600, 4930, 5110, 'dry'); V(365, 470, 5080, 5320); V(540, 640, 5290, 5460, 'dry'); V(660, 760, 5440, 5680); V(480, 580, 5660, 5850); V(350, 450, 5830, 6010, 'dry'); V(500, 600, 6000, 6230); V(660, 750, 6190, 6370, 'dry'); V(510, 630, 6380, 6640, 'vine', { crown: 1 });
+  const ledges = [[60, 500, 40], [70, 330, 960, 1], [80, 310, 2300, 2], [1060, 1410, 3500, 3], [345, 600, 4700, 4], [250, 1250, 7300, 5]].map(([x0, x1, h, camp], i) => ({ i, x0, x1, h, y: vfallY(h), camp: camp || 0, lit: camp ? 0 : 1 }));
+  // the computer's way: static creepers in order, the logs and the wheel in between
+  const route = []; for (const p of P) { if (p.k === 'log') { if (p.n === 0) route.push('logs'); } else if (p.k === 'pad') { if (p.n === 0) route.push('wheel'); } else route.push(p); }
+  const Z = [[0, 'The Plunge Pool', 'One rope, two climbers'], [1000, 'Monkey Balcony', 'They throw things'], [2300, 'Through the Falls', 'Hold on when it roars'], [3500, 'Behind the Falls', 'Something is snoring'], [4760, 'Old Croak Wakes Up', 'Climb! Climb! Climb!'], [6900, 'Above the Clouds', '']].map(([h, name, sub]) => ({ h, name, sub }));
+  const monkeys = [[462, 1590, -1], [44, 1950, 1], [470, 2160, -1]].map(([x, h, d], i) => ({ x, y: vfallY(h), d, i, s: 'idle', t: 1 + i * 0.4, c: null }));
+  // bananas: on the creepers, over the leaps, on the way down. mangos (5) in the big swings
+  const N = [], add = (x, h, k = 'banana') => N.push({ x, y: vfallY(h), k, i: N.length });
+  for (const p of P) { if (p.k === 'log' || p.k === 'pad') continue; const m = (p.x0 + p.x1) / 2, n = Math.floor((p.h1 - p.h0) / 70); for (let i = 0; i < n; i++) add(m + ((p.i + i) & 1 ? 24 : -24), p.h0 + 45 + i * 70); }
+  for (const [x, h] of [[310, 420], [312, 700], [260, 1290], [262, 1440], [268, 1650], [225, 1800], [306, 2100], [590, 2470], [620, 2440], [650, 2470], [780, 2850], [700, 3000], [860, 3140], [900, 3330], [1190, 3800], [960, 4100], [690, 4180], [560, 4400], [530, 4360], [500, 4400], [625, 4950], [485, 5130], [505, 5330], [650, 5480], [620, 5690], [465, 5870], [475, 6040], [630, 6240], [645, 6400]]) add(x, h);
+  for (const [x, h] of [[585, 2380], [520, 4280], [460, 3380], [1390, 3720], [735, 5250]]) add(x, h, 'mango');
+  for (let i = 0; i < 40; i++) { const u = i / 40; add(620 + Math.sin(u * 9.4) * 300 * Math.min(1, u * 3), 8180 - u * 760, i % 10 === 9 ? 'mango' : 'banana'); }
+  return { P, logs, pads, ledges, route, Z, monkeys, N, p12, p14, p15 };
 }
+// the cliff: how far the rock reaches in from the left and from the right at a height
+const vfallMix = (h, A) => { let i = 1; while (i < A.length - 1 && A[i][0] < h) i++; const [h0, a] = A[i - 1], [h1, b] = A[i], u = clamp((h - h0) / (h1 - h0), 0, 1); return a + (b - a) * u * u * (3 - 2 * u); };
+const VFALL_L = [[0, 505], [500, 470], [1000, 500], [1700, 452], [2300, 500], [2700, 470], [3380, 520], [3480, 492], [3600, 270], [4600, 262], [4760, 318], [6500, 322], [6700, 498], [7300, 505], [7302, 505]];
+const VFALL_R = [[0, 1080], [2300, 1050], [3000, 1010], [3440, 1015], [3480, 1040], [3600, 1452], [4540, 1440], [4740, 792], [6500, 786], [6700, 652], [7300, 650], [7302, 650]];
+const vfallL = h => vfallMix(h, VFALL_L) + Math.sin(h * 0.021) * 9 + Math.sin(h * 0.057 + 2) * 5, vfallR = h => vfallMix(h, VFALL_R) + Math.sin(h * 0.019 + 1) * 9 + Math.sin(h * 0.061) * 5;
+const vfallWet = (x, h) => x > 512 && x < 1000 && h > 40 && h < 3470;
 
-/* ---------- building the climb from def.climb ---------- */
-function wfallBuild(st, def) {
-  const rows = def.climb || [];
-  st.N = rows.length; st.WH = st.N * T;
-  st.grid = rows.map(r => r.split(''));
-  const g = st.grid, N = st.N;
-  const isS = (c, r) => c < 0 || c >= COLS || r >= N || (r >= 0 && WFALL_SOLID.includes(g[r][c]));
-  st.feetOf = h => (N - 1 - h) * T;
-  st.spawns = [{ x: 3 * T, y: 0 }, { x: 5 * T, y: 0 }];
-  const posts = [], cps = [], lanes = {};
-  st.gems = []; st.frogs = []; st.nest = null;
-  for (let r = 0; r < N; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c];
-    if (!'12VC*rNL'.includes(ch)) continue;
-    const x = c * T + T / 2, feet = (r + 1) * T;
-    if (ch === '1' || ch === '2') st.spawns[ch === '1' ? 0 : 1] = { x: x - PW / 2, y: feet - PH };
-    else if (ch === 'V') posts.push({ c, r });
-    else if (ch === 'C') cps.push({ x, feet });
-    else if (ch === '*') st.gems.push({ x, y: r * T + T / 2, got: false, ph: (hash(c, r) % 100) / 16, pop: 0 });
-    else if (ch === 'r') st.frogs.push({ x, feet, top: feet - 18, sq: 0, blink: 0, look: 1, ph: (hash(r, c) % 100) / 20 });
-    else if (ch === 'N') st.nest = { x, feet };
-    else if (ch === 'L') (lanes[r] = lanes[r] || []).push(c);
-    // (a marker inside a stream is still stream water)
-    g[r][c] = (c > 0 && g[r][c - 1] === 'w') || (c < COLS - 1 && g[r][c + 1] === 'w') ? 'w' : '.';
-  }
-  // lift walls, from the vine posts: the post stands on the ledge's top edge, the wall face drops beside it
-  st.walls = posts.map(({ c, r }) => {
-    const leftOpen = !isS(c - 1, r + 1), side = leftOpen ? 1 : -1;      // side: +1 the ledge is to the right of the face
-    const faceX = leftOpen ? c * T : (c + 1) * T, bc = leftOpen ? c - 1 : c + 1;
-    let br = r + 1; while (br < N && !isS(bc, br)) br++;
-    const topFeet = (r + 1) * T, baseFeet = br * T;
-    return { c, r, side, faceX, topFeet, baseFeet, tall: Math.round((baseFeet - topFeet) / T), postX: c * T + T / 2,
-      vineX: faceX - side * 10, boostX: faceX - side * (PW / 2 + 1), down: false, roll: 0, sway: 0,
-      done: false, up: [false, false], heave: 0, flash: 0,
-      // the bamboo lift: its deck beside the wall face, the lever further out
-      lift: { x0: side > 0 ? faceX - WFALL.liftW : faceX, x1: side > 0 ? faceX : faceX + WFALL.liftW, leverX: faceX - side * WFALL.leverOff,
-        h: 0, phase: 'down', rider: -1, puller: -1, t: 0, pullT: 0 } };
-  }).sort((a, b) => b.baseFeet - a.baseFeet).map((w, i) => Object.assign(w, { i }));
-  // checkpoints (the starts count as the first), bottom first
-  st.cps = [{ x: (st.spawns[0].x + st.spawns[1].x) / 2 + PW / 2, feet: st.spawns[0].y + PH, start: true }]
-    .concat(cps.sort((a, b) => b.feet - a.feet)).map((cp, i) => Object.assign(cp, { i, by: [!!cp.start, !!cp.start], lit: !!cp.start, wave: 0 }));
-  for (const cp of st.cps) cp.spots = cp.start ? st.spawns.map(s => ({ x: s.x, y: s.y })) : [-16, 16].map(d => wfallSpot(st, cp.x + d, cp.feet));
-  // streams: connected 'w' cells
-  st.streams = [];
-  const seen = new Uint8Array(N * COLS);
-  for (let r = 0; r < N; r++) for (let c = 0; c < COLS; c++) {
-    if (g[r][c] !== 'w' || seen[r * COLS + c]) continue;
-    let c0 = c, c1 = c, r0 = r, r1 = r; const q = [[c, r]]; seen[r * COLS + c] = 1;
-    while (q.length) {
-      const [qc, qr] = q.pop();
-      c0 = Math.min(c0, qc); c1 = Math.max(c1, qc); r0 = Math.min(r0, qr); r1 = Math.max(r1, qr);
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nc = qc + dc, nr = qr + dr;
-        if (nc >= 0 && nc < COLS && nr >= 0 && nr < N && g[nr][nc] === 'w' && !seen[nr * COLS + nc]) { seen[nr * COLS + nc] = 1; q.push([nc, nr]); }
-      }
-    }
-    st.streams.push({ x0: c0 * T, x1: (c1 + 1) * T, y0: r0 * T, y1: (r1 + 1) * T });
-  }
-  st.streams.sort((a, b) => b.y1 - a.y1);
-  st.streams.forEach((s, i) => {
-    const cfg = (def.streams || [])[i] || {};
-    Object.assign(s, { i, flow: cfg.flow || 3.2, off: cfg.off || 3.4, t: 0, on: true, k: 1, washes: 0, jam: false, logX: 0 });
-  });
-  // log lanes over pools
-  st.lanes = Object.keys(lanes).map(Number).sort((a, b) => b - a).map((r, i) => {
-    const cs = lanes[r], cfg = (def.lanes || [])[i] || {};
-    const x0 = Math.min(...cs) * T, x1 = (Math.max(...cs) + 1) * T;
-    return { i, x0, x1, top: (r + 1) * T, speed: cfg.speed || 55, w: WFALL.logW * T, x: x0, dir: 1, pause: WFALL.logPause, splashes: 0, gold: false, dx: 0, bob: 0 };
-  });
-  // geysers: groups of vents in a row
-  st.geysers = [];
-  for (let r = 0; r < N; r++) for (let c = 0; c < COLS; c++) {
-    if (g[r][c] !== 'g' || (c > 0 && g[r][c - 1] === 'g')) continue;
-    let c1 = c; while (c1 + 1 < COLS && g[r][c1 + 1] === 'g') c1++;
-    st.geysers.push({ x0: c * T, x1: (c1 + 1) * T, feet: r * T, top: r * T - WFALL.geyH * T, t: 0, phase: 'idle', k: 0 });
-  }
-  st.geysers.sort((a, b) => b.feet - a.feet).forEach((gy, i) => { gy.i = i; gy.t = i * 1.3; });
-  st.frogs.sort((a, b) => b.feet - a.feet);   // bottom first, like the route numbers them
-  // the route (hints and the computer): ledges in climb coordinates
-  st.route = (def.route || []).map((s, i) => Object.assign({}, s, { i, x0: s.at[0] * T - 12, x1: (s.at[1] + 1) * T + 12, feet: st.feetOf(s.at[2]) }));
-  st.sections = (def.sections || [{ name: '', h: 0 }]).map(s => ({ name: s.name, feet: st.feetOf(s.h) }));
-}
-// a standing spot near x on the ledge at feet: rock under both feet, no water
-function wfallSpot(st, x, feet) {
-  const r = Math.round(feet / T);
-  const ok = cx => {
-    const x0 = cx - PW / 2, c1 = Math.floor((x0 + 1) / T), c2 = Math.floor((x0 + PW - 1) / T);
-    for (let c = c1; c <= c2; c++) if (!wfallSolidAt(st, c, r) || wfallSolidAt(st, c, r - 1)) return false;
-    return true;
-  };
-  for (let k = 0; k <= 90; k += 2) for (const d of [1, -1]) if (ok(x + d * k)) return { x: x + d * k - PW / 2, y: feet - PH };
-  return { x: x - PW / 2, y: feet - PH };
-}
-function wfallCell(st, c, r) {
-  if (c < 0 || c >= COLS) return '#';
-  if (r < 0) return '.';
-  if (r >= st.N) return '#';
-  return st.grid[r][c];
-}
-const wfallSolidAt = (st, c, r) => WFALL_SOLID.includes(wfallCell(st, c, r));
-
-/* ---------- moving (climb coordinates) ---------- */
-function wfallMoveX(st, p, dx) {
-  if (!dx) return 0;
-  const x0 = p.x;
-  p.x += dx;
-  const r1 = Math.floor((p.y + 0.01) / T), r2 = Math.floor((p.y + p.h - 0.01) / T);
-  if (dx > 0) {
-    const c = Math.floor((p.x + p.w - 0.001) / T);
-    for (let r = r1; r <= r2; r++) if (wfallSolidAt(st, c, r)) { p.x = c * T - p.w; p.vx = Math.min(p.vx, 0); break; }
-  } else {
-    const c = Math.floor((p.x + 0.001) / T);
-    for (let r = r1; r <= r2; r++) if (wfallSolidAt(st, c, r)) { p.x = (c + 1) * T; p.vx = Math.max(p.vx, 0); break; }
-  }
-  return p.x - x0;
-}
-// moves p down or up; lands on rock, on the partner's head, on a log, or bounces off a frog
-function wfallMoveY(st, p, dy) {
-  if (!dy) return 0;
-  const P = st.pl[p.id], y0 = p.y, prevBottom = p.y + p.h;
-  p.y += dy;
-  const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T);
-  if (dy > 0) {
-    const r = Math.floor((p.y + p.h - 0.001) / T), top = r * T;
-    for (let c = c1; c <= c2; c++) if (wfallSolidAt(st, c, r)) { p.y = top - p.h; P.landV = p.vy; P.landOn = wfallCell(st, c, r); p.vy = 0; return p.y - y0; }
-    // the partner's head
-    const o = other(p), O = st.pl[o.id];
-    if (o.alive && o.grounded && O.vine < 0 && !O.splash && p.x < o.x + o.w - 4 && p.x + p.w > o.x + 4 && prevBottom <= o.y + 1 && p.y + p.h >= o.y) {   // (a partner in mid-jump is no ground: that gave a second full jump)
-      p.y = o.y - p.h; P.landV = p.vy; P.landOn = 'head'; p.vy = 0; return p.y - y0;
-    }
-    for (const ln of st.lanes) {
-      if (p.x < ln.x + ln.w - 3 && p.x + p.w > ln.x + 3 && prevBottom <= ln.top + 1 && p.y + p.h >= ln.top) {
-        p.y = ln.top - p.h; P.landV = p.vy; P.landOn = 'log'; p.vy = 0; return p.y - y0;
-      }
-    }
-    for (const f of st.frogs) {
-      if (Math.abs(p.x + p.w / 2 - f.x) < 18 && prevBottom <= f.top + 2 && p.y + p.h >= f.top) {
-        p.y = f.top - p.h; wfallFrogBounce(st, p, f); return p.y - y0;
-      }
-    }
-  } else {
-    const r = Math.floor((p.y + 0.001) / T);
-    for (let c = c1; c <= c2; c++) if (wfallSolidAt(st, c, r)) { p.y = (r + 1) * T; p.vy = Math.max(0, p.vy); p.jumping = false; break; }
-  }
-  return p.y - y0;
-}
-// what p stands on right now: 'rock' 's' 'm' 'g' (tiles), 'head', 'log', or ''
-function wfallGround(st, p) {
-  const by = p.y + p.h, r = Math.floor((by + 1) / T), top = r * T;
-  if (Math.abs(by - top) < 1.5) {
-    let best = '';
-    const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T);
-    for (let c = c1; c <= c2; c++) { const ch = wfallCell(st, c, r); if (WFALL_SOLID.includes(ch)) { if (ch === '#' || ch === 'g' || !best) best = ch; } }
-    if (best) return best;
-  }
-  const o = other(p), O = st.pl[o.id];
-  if (o.alive && o.grounded && O.vine < 0 && !O.splash && Math.abs(by - o.y) <= 1.5 && p.x < o.x + o.w - 4 && p.x + p.w > o.x + 4) return 'head';
-  for (const ln of st.lanes) if (Math.abs(by - ln.top) <= 1.5 && p.x < ln.x + ln.w - 3 && p.x + p.w > ln.x + 3) return 'log';
-  return '';
-}
-function wfallFrogBounce(st, p, f) {
-  const P = st.pl[p.id];
-  p.vy = -WFALL.frogV; p.jumping = false; p.grounded = false; p.coyote = 0; p.jumpBuf = 0;
-  p.sx = 0.75; p.sy = 1.3; f.sq = 1; P.landOn = 'frog';
-  st.stats.frogs++;
-  wfallPop(st, f.x, f.top - 20, 'Ribbit!', '#9cf06a', 17);
-  Sfx.play('waterfallRibbit', p.id); rumble(p.id, 0.2, 0.4, 80);
-}
-// a stream or a geyser column at a box?
-function wfallStreamAt(st, p) {
-  const cx = p.x + p.w / 2;
-  for (const s of st.streams) if (cx > s.x0 + 2 && cx < s.x1 - 2 && p.y + p.h > s.y0 && p.y < s.y1) return s;
-  return null;
-}
-function wfallGeyserAt(st, p) {
-  const cx = p.x + p.w / 2;
-  for (const gy of st.geysers) if (cx > gy.x0 - 14 && cx < gy.x1 + 14 && p.y + p.h <= gy.feet + 1 && p.y + p.h > gy.top - 30) return gy;
-  return null;
-}
-// is p standing at a vine post (on the wall's top)?
-function wfallPostAt(st, p) {
-  if (!p.grounded) return null;
-  for (const w of st.walls) if (Math.abs(p.y + p.h - w.topFeet) < 2 && Math.abs(p.x + p.w / 2 - w.postX) < WFALL.postReach) return w;
-  return null;
-}
-
-/* ---------- one player's tick ---------- */
-function wfallPlayer(st, p, dt) {
-  const P = st.pl[p.id], o = other(p), O = st.pl[o.id], inp = p.input;
-  if (P.splash) { wfallFloatStep(st, p, dt); return; }
-  if (!p.alive) return;
-  if (P.vine >= 0) { wfallClimb(st, p, dt); return; }
-  if (P.ride >= 0) return;   // (on a rising lift: wfallLifts moves them)
-  const was = p.grounded, ground = was ? wfallGround(st, p) : '';
-  const post = wfallPostAt(st, p);
-  P.post = post ? post.i : -1;
-  const carrying = O.onHead && o.alive;
-  // a jump that can't happen: carrying someone ("Oof!")
-  if (carrying && (p.pendingJump || p.jumpBuf > 0)) {
-    if (P.oofCD <= 0) { P.oofCD = 2.5; wfallPop(st, p.x + p.w / 2, p.y - 18, 'Oof! Too heavy to jump', PCOL[p.id], 14); }
-    p.pendingJump = false; p.jumpBuf = 0;
-  }
-  // physics tweaks for this player's control step
-  const S = { g: PHYS.g, jumpV: PHYS.jumpV, fricG: PHYS.fricG, accG: PHYS.accG, maxFall: PHYS.maxFall };
-  if (ground === 's') { PHYS.fricG = WFALL.slipFric; PHYS.accG = WFALL.slipAcc; }
-  if (ground === 'm') PHYS.jumpV = WFALL.mossV;
-  const vy0 = p.vy;
-  try { control(p, dt); } finally { Object.assign(PHYS, S); }
-  P.oofCD -= dt;
-  const jumped = was && p.vy < Math.min(vy0, 0) - 50;
-  if (jumped) {
-    if (ground === 'm') { p.vy = -WFALL.mossV; p.jumping = false; P.mossJump = true; wfallPop(st, p.x + p.w / 2, p.y + p.h + 4, 'Boing!', '#b6f07a', 15); Sfx.play('waterfallBoing', p.id); st.stats.moss++; }
-    else if (ground === 'head') P.headHop = true;
-  }
-  // the stream pushes down and slows you while it flows; a geyser puff lifts you
-  const sm = wfallStreamAt(st, p);
-  if (sm && sm.on) {
-    if (p.vy < 0) p.vy = Math.min(0, p.vy + WFALL.streamKill * dt); else p.vy = Math.min(p.vy + WFALL.streamDown * dt, 1100);
-    p.vx *= Math.max(0, 1 - 6 * dt);
-    p.jumping = false;
-    if (!p.grounded && P.washS !== sm.i) {
-      P.washS = sm.i; sm.washes++; st.stats.washes++;
-      wfallPop(st, p.x + p.w / 2, p.y - 10, 'Whoosh!', '#bfe9ff', 16); Sfx.play('waterfallWash', p.id);
-      if (!sm.jam && sm.washes >= WFALL.jamWash) wfallGold(st, 'jam', sm);
-    }
-  }
-  if (!sm || !sm.on || p.grounded) P.washS = -1;
-  P.inStream = !!sm;
-  const gy = wfallGeyserAt(st, p);
-  if (gy && gy.phase === 'puff') {
-    const feet = p.y + p.h, want = clamp((feet - gy.top) * 5, -160, WFALL.geyLift);
-    p.vy = approach(p.vy, -want, 3200 * dt);
-    p.jumping = false;
-    if (!P.lifted) { P.lifted = true; wfallPop(st, p.x + p.w / 2, feet + 6, 'Whoosh!', '#e8fbff', 16); Sfx.play('waterfallGeyser', p.id); st.stats.geysers++; }
-  } else P.lifted = false;
-  // move: the carrier first (step() orders them), riders come along
-  if (ground === 'head' && o.alive) { wfallMoveX(st, p, O.dx); }
-  const xBefore = p.x;
-  wfallMoveX(st, p, p.vx * dt);
-  P.dx = p.x - xBefore + (ground === 'head' ? O.dx : 0);
-  P.landOn = null;
-  const yBefore = p.y;
-  wfallMoveY(st, p, p.vy * dt);
-  // the partner's head moved up or down under a rider who stays on it
-  if (ground === 'head' && !jumped && o.alive && Math.abs(yBefore + p.h - o.y) > 0.01 && p.vy >= 0 && p.x < o.x + o.w - 4 && p.x + p.w > o.x + 4) {
-    p.y = o.y - p.h; p.vy = 0; P.landOn = 'head';
-  }
-  // soft landings and moss
-  const gNow = wfallGround(st, p);
-  p.grounded = !!gNow; p.tileGround = !!gNow && gNow !== 'head'; p.onPartner = gNow === 'head'; p.onOneWay = false;
-  P.onHead = gNow === 'head';
-  P.onLog = gNow === 'log' ? wfallLaneUnder(st, p) : -1;
-  if (p.grounded && !was) {
-    if (gNow === 'm' && (P.landV || 0) > 260) {
-      p.vy = -Math.min((P.landV || 0) * WFALL.mossSoft, 360); p.grounded = false; p.onPartner = false; P.onHead = false;
-      Sfx.play('waterfallBoing', p.id);
-    } else if ((P.landV || 0) > 260) { p.sx = 1.25; p.sy = 0.78; puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)'); Sfx.play('land'); }
-    P.mossJump = false; P.headHop = false;
-  }
-  P.landV = 0;
-}
-const wfallLaneUnder = (st, p) => { for (const ln of st.lanes) if (Math.abs(p.y + p.h - ln.top) <= 1.5 && p.x < ln.x + ln.w - 3 && p.x + p.w > ln.x + 3) return ln.i; return -1; };
-
-/* ---------- the bamboo lift, vines ---------- */
-// p's feet in climb coordinates (inside the mode's step p.y already is; outside it, p.y is on screen)
-const wfallFeet = (st, p) => p.y + p.h + (st.ticking ? 0 : st.camY);
-// p stands on the lift's deck at the foot of wall w (ready to be hauled up)
-function wfallOnDeck(st, p, w) {
-  const L = w.lift, cx = p.x + p.w / 2, P = st.pl[p.id];
-  return p.alive && !P.splash && P.vine < 0 && P.ride < 0 && p.grounded && Math.abs(wfallFeet(st, p) - w.baseFeet) < 2 && cx > L.x0 - 6 && cx < L.x1 + 6;
-}
-// p stands at wall w's lever
-function wfallAtLever(st, p, w) {
-  const P = st.pl[p.id];
-  return p.alive && !P.splash && P.vine < 0 && p.grounded && Math.abs(wfallFeet(st, p) - w.baseFeet) < 2 && Math.abs(p.x + p.w / 2 - w.lift.leverX) < WFALL.leverR;
-}
-function wfallLiftGo(st, p, w) {
-  const L = w.lift, o = other(p), O = st.pl[o.id];
-  if (L.phase !== 'down') return;
-  L.phase = 'up'; L.t = 0; L.pullT = 0.5; L.rider = -1; L.puller = p.id;
-  Sfx.play('waterfallLever', p.id);
-  if (wfallOnDeck(st, o, w)) {
-    L.rider = o.id; O.ride = w.i; o.vx = 0; o.vy = 0; O.onHead = false;
-    wfallPop(st, o.x + o.w / 2, o.y - 16, 'Going up!', PCOL[p.id], 16);
-    rumble(o.id, 0.2, 0.4, 90);
-  }
-}
-// the lifts: up with the rider, a step onto the ledge at the top, then back down
-function wfallLifts(st, dt) {
-  for (const w of st.walls) {
-    const L = w.lift;
-    L.pullT = Math.max(0, L.pullT - dt);
-    if (L.phase === 'down') continue;
-    const full = w.baseFeet - w.topFeet;
-    L.t += dt;
-    if (L.phase === 'up') {
-      L.h = Math.min(full, L.h + WFALL.liftV * dt);
-      if (L.h >= full) { L.phase = 'top'; L.t = 0; Sfx.play('waterfallThunk'); }
-    } else if (L.phase === 'top') {
-      if (L.rider < 0 && L.t >= 0.6) { L.phase = 'sink'; L.t = 0; }
-    } else if (L.phase === 'sink') {
-      L.h = Math.max(0, L.h - WFALL.sinkV * dt);
-      if (L.h <= 0) { L.phase = 'down'; L.t = 0; }
-    }
-    if (L.rider < 0) continue;
-    const q = G.players[L.rider], Q = st.pl[q.id], sx = (L.x0 + L.x1) / 2 - q.w / 2;
-    if (!q.alive || Q.splash) { L.rider = -1; Q.ride = -1; continue; }
-    q.vx = 0; q.vy = 0; q.grounded = true; q.jumping = false; q.face = w.side;
-    if (L.phase === 'up' || (L.phase === 'top' && L.t <= 0)) { q.x = sx; q.y = w.baseFeet - L.h - q.h; continue; }
-    const lx = w.side > 0 ? w.faceX + 4 : w.faceX - 4 - q.w, k = clamp(L.t / WFALL.stepT, 0, 1), e = k * k * (3 - 2 * k);
-    q.x = sx + (lx - sx) * e; q.y = w.topFeet - q.h - Math.sin(Math.PI * k) * 10;
-    if (k >= 1) {
-      q.x = lx; q.y = w.topFeet - q.h; q.sx = 0.8; q.sy = 1.2; Q.ride = -1; L.rider = -1;
-      st.stats.lifts[L.puller]++;
-      wfallPop(st, q.x + q.w / 2, q.y - 16, 'Up!', C.gold, 20); Sfx.play('waterfallUp', q.id);
-      L.phase = 'sink'; L.t = 0;
-    }
-  }
-}
-function wfallAct(st, p) {
-  const P = st.pl[p.id];
-  if (!p.pendingAct) return;
-  p.pendingAct = false;
-  if (!p.alive || P.splash || st.phase !== 'play') return;
-  const w = P.post >= 0 ? st.walls[P.post] : null;
-  if (!w) {
-    // at a lever: send the lift up
-    for (const lw of st.walls) if (wfallAtLever(st, p, lw)) { wfallLiftGo(st, p, lw); return; }
-    return;
-  }
-  if (w) {
-    if (!w.down) {
-      w.down = true; w.flash = 1;
-      st.stats.vines[p.id]++;
-      wfallPop(st, w.postX, w.topFeet - 52, 'Vine down!', '#9be86a', 18);
-      Sfx.play('waterfallVine', p.id);
-    } else wfallPop(st, w.postX, w.topFeet - 52, 'Heave!', PCOL[p.id], 15);
-  }
-}
-// grab a lowered vine: ▲, or jump into it
-function wfallGrab(st, p) {
-  const P = st.pl[p.id];
-  if (!p.alive || P.splash || P.vine >= 0 || P.ride >= 0) return;
-  if (!(p.input.up || (!p.grounded && p.input.jump) || p.pendingJump && !p.grounded)) return;
-  if (P.grabCD > 0) return;
-  const cx = p.x + p.w / 2, feet = p.y + p.h;
-  for (const w of st.walls) {
-    if (!w.down || w.roll < 0.95) continue;
-    if (Math.abs(cx - w.vineX) > WFALL.vineReach || feet > w.baseFeet + 1 || p.y > w.baseFeet - 4 || feet < w.topFeet + 8) continue;
-    P.vine = w.i; p.vx = 0; p.vy = 0; p.jumping = false; p.pendingJump = false; p.jumpBuf = 0; p.grounded = false;
-    p.x = w.vineX - p.w / 2;
-    Sfx.play('waterfallGrab', p.id);
-    return;
-  }
-}
-function wfallClimb(st, p, dt) {
-  const P = st.pl[p.id], w = st.walls[P.vine], inp = p.input, o = other(p), O = st.pl[o.id];
-  const heave = o.alive && !O.splash && O.post === w.i && o.input.act;
-  w.heave = approach(w.heave, heave ? 1 : 0, dt * 6);
-  const v = WFALL.climbV * (heave ? WFALL.heave : 1);
-  // ▲ climbs: the stick (controller), or the jump key / button held (keyboard W and ↑ and touch ▲ are jump keys)
-  const upHeld = inp.up || (inp.jump && !inp.down);
-  const dir = (upHeld ? -1 : 0) + (inp.down ? 1 : 0) + (heave && !inp.down ? -0.6 : 0);
-  p.x = w.vineX - p.w / 2; p.vx = 0;
-  P.climbDir = dir;
-  if (dir) { p.y += clamp(dir, -1.6, 1) * v * dt; P.climbT += dt; }
-  // hop off: jump while holding ◀ or ▶ away from the wall (a plain jump press just climbs)
-  const away = w.side > 0 ? inp.left : inp.right;
-  if (p.pendingJump && !away) p.pendingJump = false;
-  if (p.pendingJump) {
-    p.pendingJump = false; P.vine = -1; P.grabCD = 0.35;
-    p.vy = -380; p.vx = -w.side * 150; p.grounded = false; p.jumping = false;
-    Sfx.play('jump', p.id);
-    return;
-  }
-  const feet = p.y + p.h;
-  if (feet >= w.baseFeet) { p.y = w.baseFeet - p.h; p.x = w.boostX - p.w / 2; P.vine = -1; P.grabCD = 0.3; p.grounded = true; return; }   // (clear of the wall face: 1 px of overlap let jump taps climb the bare wall)
-  if (feet <= w.topFeet + 6) {
-    // over the top: step onto the ledge
-    P.vine = -1; P.grabCD = 0.4;
-    p.y = w.topFeet - p.h; p.vy = 0; p.grounded = true;
-    p.x = w.side > 0 ? w.faceX + 4 : w.faceX - 4 - p.w;
-    p.sx = 1.2; p.sy = 0.8;
-    wfallPop(st, p.x + p.w / 2, p.y - 16, 'Up!', C.gold, 18); Sfx.play('waterfallUp', p.id);
-    st.stats.climbs[p.id]++;
-  }
-}
-
-/* ---------- splashes and the team checkpoint ---------- */
-function wfallSplash(st, p, why) {
-  const P = st.pl[p.id];
-  if (!p.alive || P.splash) return;
-  const cp = st.cps[st.cp], spot = cp.spots[p.id], cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-  P.splash = { t: 0, x0: cx, y0: cy, x1: spot.x + PW / 2, y1: spot.y + PH / 2 };
-  P.vine = -1; P.ride = -1; P.onHead = false; P.onLog = -1;
-  for (const w of st.walls) if (w.lift.rider === p.id) w.lift.rider = -1;
-  p.alive = false;
-  st.stats.splash[p.id]++; st.roomSplash++;
-  wfallPop(st, cx, cy - 18, 'Splash!', '#bfe9ff', 22);
-  for (let i = 0; i < 18; i++) G.particles.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 260, life: 0.8, max: 0.8, col: i % 3 ? '#bfe9ff' : '#ffffff', size: 3 + Math.random() * 4, grav: 700, kind: 'dot' });
-  Sfx.play('waterfallSplash', p.id); rumble(p.id, 0.5, 0.5, 160);
-  if (why === 'pool') {
-    const ln = st.lanes.find(l => cx > l.x0 - 10 && cx < l.x1 + 10 && Math.abs(p.y + p.h - l.top) < 60);
-    if (ln) { ln.splashes++; if (!ln.gold && ln.splashes >= WFALL.raftSplash) wfallGold(st, 'raft', ln); }
-  }
-}
-// a mist bubble floats the splashed player back to the team checkpoint
-function wfallFloatStep(st, p, dt) {
-  const P = st.pl[p.id], s = P.splash;
-  s.t += dt;
-  p.pendingJump = false; p.pendingAct = false;
-  if (s.t < WFALL.float) return;
-  const cp = st.cps[st.cp], spot = cp.spots[p.id], input = p.input;
-  Object.assign(p, { x: spot.x, y: spot.y, vx: 0, vy: 0, alive: true, grounded: false, jumping: false, jumpBuf: 0, pendingJump: false, coyote: 0, stun: 0, sx: 0.6, sy: 1.4, carryVx: 0, offT: 0, knockT: 0, input });
-  p.pendingAct = false; p.downLatch = true;
-  P.splash = null; P.washS = -1; P.actLatch = true;
-  wfallPop(st, spot.x + PW / 2, spot.y - 14, 'Pop!', '#bfe9ff', 16);
-  for (let i = 0; i < 10; i++) G.particles.push({ x: spot.x + PW / 2, y: spot.y + PH / 2, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 0.5, max: 0.5, col: '#e8fbff', size: 3 + Math.random() * 3, grav: 0, kind: 'dot' });
-  Sfx.play('waterfallPop', p.id);
-}
-function wfallHazards(st, p) {
-  if (!p.alive) return;
-  const P = st.pl[p.id];
-  // water (~) round the feet
-  const c1 = Math.floor((p.x + 3) / T), c2 = Math.floor((p.x + p.w - 3) / T), r = Math.floor((p.y + p.h - 6) / T);
-  for (let c = c1; c <= c2; c++) if (wfallCell(st, c, r) === '~') { wfallSplash(st, p, 'pool'); return; }
-  // too far below the team checkpoint
-  if (P.vine < 0 && p.y + p.h > st.cps[st.cp].feet + WFALL.splashBelow * T && p.vy > 0) wfallSplash(st, p, 'fall');
-}
-function wfallCheckpoints(st) {
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded) continue;
-    const feet = p.y + p.h, cx = p.x + p.w / 2;
-    st.cps.forEach((cp, i) => {
-      if (i <= st.cp || cp.by[p.id]) return;
-      if (Math.abs(feet - cp.feet) < 3 && Math.abs(cx - cp.x) < WFALL.cpReach * T) { cp.by[p.id] = true; cp.wave = 1; Sfx.play('waterfallTouch', p.id); }
-    });
-  }
-  for (let i = st.cps.length - 1; i > st.cp; i--) {
-    const cp = st.cps[i];
-    if (!cp.by[0] || !cp.by[1]) continue;
-    st.cp = i; cp.lit = true; cp.wave = 1;
-    st.progressT = 0;
-    wfallPop(st, cp.x, cp.feet - 70, 'Checkpoint!', C.grass, 18);
-    Sfx.play('waterfallCp'); burst(cp.x, cp.feet - 50, C.grass, 14);
-    for (const w of st.walls) if (w.topFeet >= cp.feet - 2 && !w.done) w.done = true;
-    break;
-  }
-}
-// walls both players have stood on top of are done (and roll their vine back up a bit later? no: vines stay)
-function wfallWalls(st, dt) {
-  for (const w of st.walls) {
-    w.roll = approach(w.roll, w.down ? 1 : 0, dt / WFALL.vineRoll);
-    w.flash = Math.max(0, w.flash - dt * 2);
-    w.sway += dt;
-    for (const p of G.players) if (p.alive && p.grounded && Math.abs(p.y + p.h - w.topFeet) < 2 && (w.side > 0 ? p.x + p.w / 2 > w.faceX : p.x + p.w / 2 < w.faceX)) {
-      if (!w.up[p.id]) { w.up[p.id] = true; st.progressT = 0; }
-    }
-    if (!w.done && w.up[0] && w.up[1]) w.done = true;
-  }
-}
-
-/* ---------- streams, logs, geysers, frogs ---------- */
-function wfallWorld(st, dt) {
-  for (const s of st.streams) {
-    const off = s.off * (s.jam ? 1.6 : 1), cyc = s.flow + off;
-    s.t = (s.t + dt) % cyc;
-    s.on = s.t < s.flow;
-    // k: how much water (1 full, 0 none): it thins while the log rolls in and comes back in the warning before it flows
-    s.k = s.on ? Math.min(1, 0.25 + s.t / 0.3) : s.t < s.flow + 0.3 ? 1 - (s.t - s.flow) / 0.3 : s.t > cyc - WFALL.warn ? 0.18 * (1 - (cyc - s.t) / WFALL.warn) : 0;
-    s.left = s.on ? s.flow - s.t : 0;             // seconds of water left
-    s.dryLeft = s.on ? 0 : cyc - s.t;             // seconds of dry left
-  }
-  for (const ln of st.lanes) {
-    const w = (ln.gold ? WFALL.raftW : WFALL.logW) * T, sp = ln.speed * (ln.gold ? 0.7 : 1);
-    ln.w = w; ln.bob += dt;
-    let dx = 0;
-    if (ln.pause > 0) ln.pause -= dt;
-    else {
-      dx = ln.dir * sp * dt;
-      const nx = clamp(ln.x + dx, ln.x0, ln.x1 - w);
-      dx = nx - ln.x; ln.x = nx;
-      if (ln.x <= ln.x0 + 0.01 || ln.x >= ln.x1 - w - 0.01) { ln.dir *= -1; ln.pause = WFALL.logPause * (ln.gold ? 1.6 : 1); }
-    }
-    ln.dx = dx;
-    // riders come along
-    if (dx) for (const p of G.players) if (p.alive && st.pl[p.id].onLog === ln.i && p.grounded) {
-      const q = other(p), onHead = q.alive && q.grounded && st.pl[q.id].onLog !== ln.i && wfallGround(st, q) === 'head';
-      wfallMoveX(st, p, dx);
-      if (onHead) wfallMoveX(st, q, dx);   // (a rider on this one's head comes too)
-    }
-  }
-  for (const gy of st.geysers) {
-    const idle = WFALL.geyIdle * (st.goldMist ? 0.7 : 1), puffT = WFALL.geyPuff, cyc = idle + WFALL.geyWarn + puffT;
-    gy.t = (gy.t + dt) % cyc;
-    const was = gy.phase;
-    gy.phase = gy.t < idle ? 'idle' : gy.t < idle + WFALL.geyWarn ? 'warn' : 'puff';
-    gy.left = gy.phase === 'puff' ? cyc - gy.t : 0;
-    gy.untilPuff = gy.phase === 'puff' ? 0 : idle + WFALL.geyWarn - gy.t;
-    gy.k = approach(gy.k, gy.phase === 'puff' ? 1 : 0, dt * (gy.phase === 'puff' ? 6 : 2));
-    if (gy.phase === 'puff' && was !== 'puff' && wfallOnScreen(st, gy.feet)) Sfx.play('waterfallPuff');
-  }
-  for (const f of st.frogs) { f.sq = Math.max(0, f.sq - dt * 3); f.blink -= dt; if (f.blink < -3 - (f.ph % 2)) f.blink = 0.15; }
-}
-const wfallOnScreen = (st, y) => y > st.camY - 60 && y < st.camY + H + 60;
-
-/* ---------- help: gold, Tico the toucan, news ---------- */
-function wfallGold(st, kind, thing) {
-  if (kind === 'jam') { thing.jam = true; wfallNews(st, 'Big log jam! The water stays off longer', true); }
-  else if (kind === 'raft') { thing.gold = true; wfallNews(st, 'Gold raft! A bigger, slower log', true); }
-  st.goldUsed.push(kind);
-  Sfx.play('waterfallGold');
-  st.tico.say = { jam: 'I jammed the log!', raft: 'Big raft for you!' }[kind]; st.tico.sayT = 2.6;
-}
-function wfallNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || WFALL.newsLife }; }
-function wfallPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || C.gold, size: size || 18, t: 0 }); }
-
-/* ---------- the route: where each player is and what comes next (hints, Tico and the computer read it) ---------- */
-// the route step whose ledge p stands on (or -1)
-function wfallStepAt(st, p) {
-  const feet = p.y + p.h, cx = p.x + p.w / 2;
-  for (const s of st.route) if (Math.abs(feet - s.feet) < 3 && cx > s.x0 && cx < s.x1) return s.i;
-  return -1;
-}
-// each player's route step, kept while they are in the air or on the vine
-function wfallTrack(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive) continue;
-    if (P.vine >= 0 || P.ride >= 0) { const w = st.walls[P.vine >= 0 ? P.vine : P.ride]; const s = st.route.findIndex(r => r.go === 'wall' && r.wall === w.i); if (s >= 0) P.step = s; continue; }
-    if (!p.grounded || P.onHead) { if (P.onHead) { const o = other(p); const so = st.pl[o.id].step; if (so >= 0) P.step = so; } continue; }
-    const s = wfallStepAt(st, p);
-    if (s >= 0) { if (s > P.best) { P.best = s; st.progressT = 0; } P.step = s; }
-  }
-}
-// the job of player id at the route step: what the hint chip says
-function wfallJob(st, id) {
-  const p = G.players[id], o = G.players[1 - id], P = st.pl[id], O = st.pl[1 - id];
-  if (!p.alive) return null;
-  const s = st.route[P.step];
-  if (P.vine >= 0) return { k: 'climb' };
-  if (!s) return null;
-  const nm = NAMES[1 - id];
-  if (P.ride >= 0) return { k: 'riding' };
-  // stacked up away from a wall: the carrier can't jump, so the one on top steps off
-  if (s.go !== 'wall' && P.onHead) return { k: 'hopOff' };
-  if (s.go !== 'wall' && O.onHead && o.alive) return { k: 'carry' };
-  if (s.go === 'wall') {
-    const w = st.walls[s.wall];
-    const oStep = O.step, oUp = o.alive && oStep > P.step;
-    if (oUp) return w.down ? { k: 'grab', w } : { k: 'waitVine', w };
-    if (O.vine >= 0 || O.ride >= 0 || w.lift.phase !== 'down') return { k: 'none' };
-    if (oStep !== P.step) return { k: 'waitFriend', w };
-    // who pulls the lever: the computer by default in 1-player mode; with two people, Pip on even walls. Whoever is
-    // already in a spot keeps it.
-    if (wfallOnDeck(st, o, w)) return wfallAtLever(st, p, w) ? { k: 'pull', w } : { k: 'lever', w };
-    if (wfallAtLever(st, o, w)) return wfallOnDeck(st, p, w) ? { k: 'onDeck', w } : { k: 'deck', w };
-    const puller = wfallSolo() ? (cpuOn(id) ? id : 1 - id) : (w.i % 2 === 0 ? 0 : 1);
-    if (puller === id) return { k: 'lever', w };
-    return wfallOnDeck(st, p, w) ? { k: 'onDeck', w } : { k: 'deck', w };
-  }
-  // on top of a wall the partner hasn't climbed yet
-  const prevWall = st.route.slice(0, P.step).reverse().find(r => r.go === 'wall');
-  if (prevWall) {
-    const w = st.walls[prevWall.wall];
-    if (!w.done && O.step === prevWall.i && o.alive) return w.down ? (O.vine >= 0 ? { k: 'heave', w } : { k: 'waitClimb', w }) : { k: 'lower', w };
-  }
-  if (s.go === 'jump') return { k: s.stream != null ? 'stream' : s.say || 'jump', s };
-  return { k: s.go, s };
-}
-function wfallJobText(st, id, j) {
-  const nm = NAMES[1 - id], cpu = wfallCpu(1 - id), act = wfallKey(id, 'act'), dn = wfallKey(id, 'down'), up = wfallKey(id, 'up');
-  const d = wfallDev(id), hold = k => (d === 'pad' ? 'hold the ' + k : 'hold ' + k);
-  switch (j.k) {
-    case 'lever': return ['Go to the bamboo lever', nm + ' rides the lift up'];
-    case 'pull': return ['Pull the lever: press ' + act, nm + ' is on the lift'];
-    case 'deck': return ['Stand on the bamboo lift', cpu ? nm + ' pulls the lever' : nm + ' pulls the lever'];
-    case 'onDeck': return [cpu ? 'Hold on: ' + nm + ' pulls the lever' : 'Wait for ' + nm + ' to pull the lever', ''];
-    case 'riding': return ['Going up!', ''];
-    case 'waitFriend': return ['Wait here for ' + nm, ''];
-    case 'hopOff': return ['Hop off ' + nm + '’s head', nm + ' can’t jump with you up there'];
-    case 'carry': return [nm + ' is riding on your head', 'You can’t jump while carrying'];
-    case 'lower': return ['Drop the vine: press ' + act + ' at the post', nm + ' is waiting below'];
-    case 'waitClimb': return [nm + ' climbs the vine', 'Hold ' + act + ' at the post to heave'];
-    case 'heave': return ['Hold ' + act + ': heave ' + nm + ' up!', ''];
-    case 'waitVine': return [cpu ? nm + ' drops the vine' : 'Wait: ' + nm + ' drops the vine', ''];
-    case 'grab': return ['Grab the vine: press ' + up, 'Hold ' + up + ' to climb'];
-    case 'climb': return ['Hold ' + up + ' to climb', ''];
-    case 'stream': return ['Wait till the log stops the water', 'then hop up the stones'];
-    case 'log': return ['Ride the log across!', 'Hop on when it comes close'];
-    case 'geyser': return ['Stand on the geyser: whoosh!', 'Steer onto the ledge at the top'];
-    case 'frog': return ['Bounce on the frog!', 'Ribbit! Steer onto the ledge'];
-    case 'moss': return ['Jump on the springy moss!', 'It throws you extra high'];
-    case 'slip': return ['Wet rocks: slippery!', 'Small steps, then hop up'];
-    case 'nest': return ['Both to the toucan nest!', ''];
-    default: return null;
-  }
-}
-
-/* ---------- the camera ---------- */
-function wfallCamera(st, dt, snap) {
-  const ys = G.players.map(p => { const P = st.pl[p.id]; return P.splash ? { top: P.splash.y0 - 20, feet: P.splash.y0 + 20 } : { top: p.y, feet: p.y + p.h }; });
-  const lowFeet = Math.max(ys[0].feet, ys[1].feet), highTop = Math.min(ys[0].top, ys[1].top);
-  let ty = (lowFeet + highTop) / 2 - H * 0.5 - 20;
-  ty = Math.min(ty, highTop - WFALL.camTopMargin);              // the higher one below the HUD...
-  ty = Math.max(ty, lowFeet + WFALL.camBotMargin - H);         // ...but the lower one always on screen
-  ty = clamp(ty, 0, st.WH - H);
-  if (st.phase === 'won') ty = clamp(st.nest.feet - H * 0.62, 0, st.WH - H);
-  st.camY = snap ? ty : st.camY + (ty - st.camY) * Math.min(1, dt * 4.5);
-}
-
-/* ---------- "Wait for me!": nobody climbs further than maxSep above the partner ---------- */
-function wfallLeash(st, yb) {
-  const [a, b] = G.players;
-  if (!a.alive || !b.alive) return;
-  const fa = a.y + a.h, fb = b.y + b.h, up = fa < fb ? a : b, lo = up === a ? b : a, lim = WFALL.maxSep * T;
-  if ((lo.y + lo.h) - (up.y + up.h) <= lim) return;
-  const U = st.pl[up.id];
-  if (up.y < yb[up.id]) { up.y = Math.max(up.y, yb[up.id]); if (up.vy < 0) up.vy = 0; U.climbDir = 0; }
-  if (U.waitCD <= 0) {
-    U.waitCD = 3.5;
-    wfallPop(st, up.x + up.w / 2, up.y - 22, 'Wait for me!', PCOL[lo.id], 16);
-    if (typeof cpuSay === 'function' && cpuOn(lo.id)) cpuSay(lo, 'Wait for me!');
-  }
-}
-
-/* ---------- the tick (ownStep) ---------- */
-function wfallStep(st, dt) {
-  const ps = G.players;
-  // climb coordinates for the step
-  for (const p of ps) p.y += st.camY;
-  const n0 = G.particles.length;
-  st.ticking = true;
-  try { wfallTick(st, dt); } finally {
-    st.ticking = false;
-    for (const p of ps) p.y -= st.camY;
-    for (let i = n0; i < G.particles.length; i++) G.particles[i].y -= st.camY;
-  }
-}
-function wfallTick(st, dt) {
-  const ps = G.players;
-  st.tick++;
-  if (st.phase === 'won') {
-    st.winT += dt;
-    for (const p of ps) { p.pendingAct = false; p.pendingJump = false; }
-    if (st.winT < 2.2 && st.tick % 12 === 0) confetti(st.nest.x, st.nest.feet - 40);
-    wfallCamera(st, dt);
-    st.pops = st.pops.filter(q => (q.t += dt) < 1.4);
-    if (st.winT >= WFALL.winHold) levelClear();
-    return;
-  }
-  if (G.introT > WFALL.introHold) { for (const p of ps) { p.pendingAct = false; p.pendingJump = false; } wfallCamera(st, dt); return; }
-  st.time += dt; st.progressT += dt;
-  wfallWorld(st, dt);
-  for (const p of ps) { const P = st.pl[p.id]; P.grabCD -= dt; P.waitCD -= dt; P.pushT = Math.max(0, P.pushT - dt); }
-  for (const p of ps) wfallGrab(st, p);
-  wfallLifts(st, dt);
-  const yb = ps.map(p => p.y);
-  // the carrier moves first, then whoever stands on them
-  const order = st.pl[0].onHead ? [ps[1], ps[0]] : [ps[0], ps[1]];
-  for (const p of order) { st.pl[p.id].dx = 0; wfallPlayer(st, p, dt); }
-  wfallLeash(st, yb);
-  for (const p of ps) wfallAct(st, p);
-  // the action's word: the vine (then heave on it) at a vine post up top, else the lift lever
-  setActWords(ps.map(p => { const P = st.pl[p.id], w = P.post >= 0 ? st.walls[P.post] : null; return w ? (w.down ? 'heave' : 'vine') : 'lever'; }));
-  for (const p of ps) wfallHazards(st, p);
-  wfallWalls(st, dt);
-  wfallCheckpoints(st);
-  wfallTrack(st);
-  wfallItems(st);
-  wfallSection(st);
-  wfallHelp(st, dt);
-  wfallCamera(st, dt);
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.4);
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-  // the top: both by the nest
-  const n = st.nest;
-  if (n && ps.every(p => p.alive && p.grounded && Math.abs(p.y + p.h - n.feet) < 3 && Math.abs(p.x + p.w / 2 - n.x) < WFALL.nestReach * T)) wfallWin(st);
-}
-function wfallItems(st) {
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    for (const gm of st.gems) if (!gm.got && rectHit(p, gm.x - 12, gm.y - 12, 24, 24)) {
-      gm.got = true; gm.pop = 1; st.stats.gems++;
-      Sfx.play('waterfallGem'); burst(gm.x, gm.y, '#9ff3ff', 10);
-      wfallPop(st, gm.x, gm.y - 16, 'Gem!', '#9ff3ff', 15);
-    }
-  }
-  for (const gm of st.gems) gm.pop = Math.max(0, gm.pop - 1 / 60);
-  for (const cp of st.cps) cp.wave = Math.max(0, cp.wave - 1 / 90);
-}
-function wfallSection(st) {
-  const f = st.cps[st.cp].feet;
-  let k = 0;
-  st.sections.forEach((s, i) => { if (f <= s.feet + 2) k = i; });
-  if (k !== st.section) {
-    st.section = k;
-    wfallNews(st, 'Section ' + (k + 1) + ' of ' + st.sections.length + ': ' + st.sections[k].name + '!', false, 3.2);
-    Sfx.play('waterfallSection');
-  }
-}
-function wfallHelp(st, dt) {
-  const tc = st.tico;
-  tc.t += dt; if (tc.sayT > 0) tc.sayT -= dt;
-  // Tico flies over to whoever is behind, with a hint, after a while with no progress
-  let focus = null;
-  if (st.progressT > WFALL.ticoAfter) {
-    const lag = [0, 1].sort((a, b) => st.pl[a].best - st.pl[b].best)[0], p = G.players[lag];
-    const j = wfallJob(st, lag) || wfallJob(st, 1 - lag);
-    if (p.alive && j) focus = { x: p.x + p.w / 2 + (p.x > W / 2 ? -70 : 70), y: p.y - 70, id: lag, j };
-  }
-  tc.on = !!focus;
-  if (focus) {
-    tc.hint = wfallCpu(focus.id) ? '' : (wfallJobText(st, focus.id, focus.j) || [''])[0];
-    tc.face = focus.x > tc.x ? 1 : -1;
-    tc.x += (focus.x - tc.x) * Math.min(1, dt * 1.6); tc.y += (focus.y + Math.sin(tc.t * 3) * 6 - tc.y) * Math.min(1, dt * 1.6);
-    if (Math.floor(tc.t / 5) !== Math.floor((tc.t - dt) / 5)) Sfx.play('waterfallTico');
-  } else if (tc.sayT <= 0) { tc.x += (W + 80 - tc.x) * Math.min(1, dt); tc.y += (st.camY + 60 - tc.y) * Math.min(1, dt); }
-  else { tc.x += (W - 140 - tc.x) * Math.min(1, dt * 2); tc.y += (st.camY + 150 - tc.y) * Math.min(1, dt * 2); }
-}
-function wfallWin(st) {
-  st.phase = 'won'; st.winT = 0;
-  st.stats.time = G.time;
-  Sfx.play('waterfallWin'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  wfallPop(st, st.nest.x, st.nest.feet - 90, 'Treasure!', C.gold, 26);
-  for (let i = 0; i < 50; i++) confetti(st.nest.x, st.nest.feet - 40);
-  st.tico.say = 'You made it! Thank you!'; st.tico.sayT = 3.4;
-}
-
-/* ---------- drawing ---------- */
-const WFALL_ROCK = { top: '#7fd65a', topDark: '#3f9a3c' };
-function wfallDrawBack(st, t) {
-  const cy = st.camY, k = cy / Math.max(1, st.WH - H);   // 0 at the top of the climb, 1 at the bottom
-  // sky: warmer gold-green at the top of the climb, deeper green lower down
-  const gr = ctx.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, k < 0.3 ? '#a8e0b8' : C.skyTop); gr.addColorStop(1, k < 0.3 ? '#fff6c8' : '#cfe8b0');
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-  // the sun peeks over the top near the end
-  if (cy < 900) { ctx.globalAlpha = 1 - cy / 900; ctx.fillStyle = C.sunGlow; circle(780, 80 - cy * 0.2, 70); ctx.fill(); ctx.fillStyle = C.sun; circle(780, 80 - cy * 0.2, 44); ctx.fill(); ctx.globalAlpha = 1; }
-  // far jungle cliffs (slow parallax)
-  const par = cy * 0.25;
-  ctx.fillStyle = '#5fae6e';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let y = H; y >= -20; y -= 30) { const u = y + par; ctx.lineTo(170 + Math.sin(u / 90) * 30 + Math.sin(u / 37) * 10, y); }
-  ctx.lineTo(0, -20); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(W, H);
-  for (let y = H; y >= -20; y -= 30) { const u = y + par + 300; ctx.lineTo(W - 170 - Math.sin(u / 85) * 30 - Math.sin(u / 41) * 12, y); }
-  ctx.lineTo(W, -20); ctx.closePath(); ctx.fill();
-  // a lit rim along each far cliff, rock ledges and round tree crowns clinging to them
-  ctx.strokeStyle = 'rgba(220,255,200,0.35)'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); for (let y = H; y >= -20; y -= 30) { const u = y + par; ctx.lineTo(170 + Math.sin(u / 90) * 30 + Math.sin(u / 37) * 10 - 1.5, y); } ctx.stroke();
-  ctx.beginPath(); for (let y = H; y >= -20; y -= 30) { const u = y + par + 300; ctx.lineTo(W - 170 - Math.sin(u / 85) * 30 - Math.sin(u / 41) * 12 + 1.5, y); } ctx.stroke();
-  for (let i = -1; i < 8; i++) {
-    const row = Math.floor(par / 110) + i, y = row * 110 - par, h = hash(row, 17);
-    if (y < -60 || y > H + 60) continue;
-    for (const side of [0, 1]) {
-      const u = y + par + (side ? 300 : 0), ex = side ? W - 170 - Math.sin(u / 85) * 30 - Math.sin(u / 41) * 12 : 170 + Math.sin(u / 90) * 30 + Math.sin(u / 37) * 10;
-      const tx = side ? ex + 20 + (h % 50) : ex - 20 - (h % 50);
-      ctx.fillStyle = '#4f9e60'; circle(tx, y, 18 + (h % 8)); ctx.fill(); circle(tx + 16, y + 6, 13); ctx.fill(); circle(tx - 15, y + 7, 12); ctx.fill();
-      ctx.fillStyle = 'rgba(200,255,190,0.25)'; circle(tx - 5, y - 8, 7); ctx.fill();
-    }
-  }
-  // the big waterfall behind it all
-  const x0 = 330, x1 = 640;
-  const wg = ctx.createLinearGradient(x0, 0, x1, 0);
-  wg.addColorStop(0, 'rgba(160,220,240,0.55)'); wg.addColorStop(0.5, 'rgba(210,244,255,0.7)'); wg.addColorStop(1, 'rgba(160,220,240,0.55)');
-  ctx.fillStyle = wg; ctx.fillRect(x0, 0, x1 - x0, H);
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  const fall = reduceMotion ? 0 : t * 260;
-  for (let i = 0; i < 16; i++) {
-    const x = x0 + 12 + i * 19 + Math.sin(i * 2.3) * 4, len = 40 + (hash(i, 3) % 50), gap = 90 + (hash(i, 7) % 60);
-    for (let y = ((fall + hash(i, 1) % 200 - cy * 0.5) % (len + gap)) - len - gap; y < H; y += len + gap) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + len); ctx.stroke(); }
-  }
-  ctx.lineCap = 'butt';
-  // mist at the very bottom of the climb
-  const by = st.WH - cy;
-  if (by < H + 80) { const mg = ctx.createLinearGradient(0, by - 120, 0, by); mg.addColorStop(0, 'rgba(255,255,255,0)'); mg.addColorStop(1, 'rgba(255,255,255,0.6)'); ctx.fillStyle = mg; ctx.fillRect(0, by - 120, W, 120); }
-  // hanging jungle vines and leaves on the sides (parallax)
-  for (let i = 0; i < 7; i++) {
-    const vx = i < 4 ? 40 + i * 28 : W - 40 - (i - 4) * 30, len = 80 + (hash(i, 9) % 90);
-    const vy = ((i * 211 - cy * 0.6) % 700 + 700) % 700 - 120;
-    ctx.strokeStyle = '#3f8f55'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(vx, vy); ctx.quadraticCurveTo(vx + 8, vy + len / 2, vx, vy + len); ctx.stroke();
-    ctx.fillStyle = '#4fae5e'; for (let k2 = 0; k2 < 4; k2++) { ctx.beginPath(); ctx.ellipse(vx + (k2 % 2 ? 6 : -6), vy + 16 + k2 * len / 4, 7, 3.5, k2 % 2 ? 0.5 : -0.5, 0, Math.PI * 2); ctx.fill(); }
-  }
-}
-// (rich props pass, Nov 2026) the still rock is painted once per band of 6 rows into a cached picture (with all the
-// new detail); only the drips on wet rock and the pools are drawn live
-let wfallRichN = 0;
-const WFALL_BAND = 6;
-function wfallDrawTiles(st, t) {
-  const r0 = Math.max(0, Math.floor(st.camY / T) - 1), r1 = Math.min(st.N - 1, Math.floor((st.camY + H) / T) + 1);
-  const key = st.wfRich || (st.wfRich = 'wfb' + (++wfallRichN) + '|');
-  for (let b = Math.floor(r0 / WFALL_BAND); b * WFALL_BAND <= r1; b++) {
-    const ra = b * WFALL_BAND, rb = Math.min(st.N - 1, ra + WFALL_BAND - 1);
-    CK.pic(key + b, W, (rb - ra + 1) * T + 28, 0, 14, () => {
-      ctx.translate(0, -ra * T);
-      for (let r = ra; r <= rb; r++) for (let c = 0; c < COLS; c++) {
-        const ch = st.grid[r][c];
-        if (ch === '#' || ch === 's' || ch === 'g' || ch === 'm') { wfallDrawRock(st, ch, c, r, c * T, r * T, 0, true); wfallRockRich(st, ch, c, r, c * T, r * T); }
-      }
-    }, 0, ra * T);
-  }
-  for (let r = r0; r <= r1; r++) for (let c = 0; c < COLS; c++) {
-    const ch = st.grid[r][c], x = c * T, y = r * T;
-    if (ch === 's') { if (!reduceMotion) { const h = hash(c, r), d = ((t * 0.9 + h % 10 / 10) % 1); ctx.fillStyle = 'rgba(190,235,255,' + (0.7 * (1 - d)).toFixed(2) + ')'; circle(x + 8 + (h % 14), y + T + d * 14, 2); ctx.fill(); } }
-    else if (ch === '~') wfallDrawPool(st, c, r, x, y, t);
-  }
-}
-// the cliff's extra detail: layered strata with a lit lip, pits, pebbles set in the rock, roots and ferns hanging
-// from overhangs, blades and clover along grassy tops, a dark outline where rock meets air, and wet streaks on the
-// slippery stone
-function wfallRockRich(st, ch, c, r, x, y) {
-  const open = (dc, dr) => !wfallSolidAt(st, c + dc, r + dr), h = CK.r(c * 7, r + 3), h2 = CK.r(r * 3, c + 9);
-  const up = open(0, -1) && wfallCell(st, c, r - 1) !== '~', dn = open(0, 1), lf = c > 0 && open(-1, 0), rt = c < COLS - 1 && open(1, 0);
-  if (ch === 's') {
-    // wet stone: a bevel, wet streaks and a dark outline
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x + 1, y + 1, T - 2, 1.5); ctx.fillRect(x + 1, y + 1, 1.5, T - 2);
-    ctx.fillStyle = 'rgba(20,30,40,0.25)'; ctx.fillRect(x + 1, y + T - 2.5, T - 2, 1.5); ctx.fillRect(x + T - 2.5, y + 1, 1.5, T - 2);
-    ctx.fillStyle = 'rgba(190,235,255,0.25)'; for (let k = 0; k < 3; k++) ctx.fillRect(x + 5 + k * 9 + h * 3, y + 10, 1.5, 8 + (k * 5 + h * 10) % 10);
-    ctx.fillStyle = 'rgba(30,40,50,0.3)'; for (let k = 0; k < 3; k++) { circle(x + 6 + CK.r(k, c) * 18, y + 12 + CK.r(r, k) * 12, 1); ctx.fill(); }
-    // (art director pass) chisel marks, a darker wet lower half with a dark algae stain at the foot, glossy glints, a
-    // hairline crack and a chipped corner, so each block reads as a cut, soaked stone
-    ctx.fillStyle = 'rgba(20,40,60,0.16)'; ctx.fillRect(x + 2, y + T * 0.55, T - 4, T * 0.45 - 2.5);
-    ctx.fillStyle = 'rgba(30,70,60,0.28)'; ctx.beginPath(); ctx.moveTo(x + 2, y + T - 2.5);
-    for (let k = 0; k <= 6; k++) ctx.lineTo(x + 2 + k * (T - 4) / 6, y + T - 5 - CK.r(c + k, r) * 4);
-    ctx.lineTo(x + T - 2, y + T - 2.5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(30,45,55,0.28)'; ctx.lineWidth = 0.9; ctx.beginPath();
-    for (let k = 0; k < 4; k++) { const cy = y + 7 + k * 5 + CK.r(k + c, r) * 2, cx = x + 4 + CK.r(r, k + c) * (T - 14); ctx.moveTo(cx, cy); ctx.lineTo(cx + 4 + CK.r(k, c) * 4, cy - 0.6); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x + T * 0.3, y + T * 0.42, 4, Math.PI * 1.1, Math.PI * 1.55); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(x + T * 0.68, y + T * 0.32, 0.9); ctx.fill(); ctx.lineCap = 'butt';
-    if (h < 0.5) { ctx.strokeStyle = 'rgba(25,35,45,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + T - 2, y + 9 + h * 10); ctx.lineTo(x + T - 7, y + 13 + h * 10); ctx.lineTo(x + T - 9, y + 19 + h * 8); ctx.stroke(); }
-    if (h2 < 0.45) { const cx = h2 < 0.22 ? x + 1 : x + T - 1, sd = h2 < 0.22 ? 1 : -1; ctx.fillStyle = '#4a5860'; ctx.beginPath(); ctx.moveTo(cx, y + 1); ctx.lineTo(cx + sd * 5, y + 1); ctx.lineTo(cx, y + 5); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = '#4a5860'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 0.6, y + 0.6, T - 1.2, T - 1.2);
-    return;
-  }
-  // strata: a sedimentary layer line or two across the cliff face, lit just under it
-  for (let k = 0; k < 2; k++) {
-    const ly = y + 9 + k * 11 + Math.round(CK.r(Math.floor(c / 3), r * 2 + k) * 3);
-    if (up && ly < y + 10) continue;
-    ctx.fillStyle = 'rgba(20,24,10,0.18)'; ctx.fillRect(x, ly, T, 1.2);
-    ctx.fillStyle = 'rgba(255,250,220,0.09)'; ctx.fillRect(x, ly + 1.2, T, 1);
-  }
-  // pits
-  for (let k = 0; k < 3; k++) {
-    const px = x + 4 + CK.r(c + k, r * 5) * (T - 8), py = y + (up ? 11 : 4) + CK.r(r + k * 3, c) * (T - (up ? 15 : 8)), pr = 0.7 + CK.r(k, c + r) * 1.1;
-    ctx.fillStyle = 'rgba(20,24,10,0.3)'; circle(px, py, pr); ctx.fill();
-    ctx.fillStyle = 'rgba(255,250,220,0.14)'; ctx.fillRect(px - pr, py + pr - 0.3, pr * 2, 0.7);
-  }
-  // a pebble set in the rock
-  if (h < 0.3 && ch === '#') CK.pebble(x + 6 + h2 * 18, y + 16 + h * 20, 2.2 + h2 * 1.5, '#9a8f7a', c * 31 + r);
-  if (ch === 'g') {
-    // the geyser stone: cracks round the vent and mineral crust
-    ctx.strokeStyle = 'rgba(20,24,10,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 8, y + 7); ctx.lineTo(x + 5, y + 14); ctx.lineTo(x + 7, y + 20); ctx.moveTo(x + T - 8, y + 7); ctx.lineTo(x + T - 4, y + 13); ctx.stroke();
-    ctx.fillStyle = 'rgba(240,235,200,0.35)'; for (let k = 0; k < 4; k++) { circle(x + 6 + k * 6, y + 8 + (k % 2), 1.4); ctx.fill(); }
-  }
-  // the outline where rock meets the air
-  ctx.fillStyle = 'rgba(30,26,12,0.35)';
-  if (lf) ctx.fillRect(x, y, 1.2, T);
-  if (rt) ctx.fillRect(x + T - 1.2, y, 1.2, T);
-  if (dn) ctx.fillRect(x, y + T - 1.2, T, 1.2);
-  // roots and a fern under an overhang
-  if (dn && ch === '#') {
-    if (h > 0.74) {
-      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath();
-      const rx = x + 6 + h2 * 16, rl = 6 + h * 10; ctx.moveTo(rx, y + T - 1); ctx.quadraticCurveTo(rx + 3, y + T + rl * 0.5, rx - 1, y + T + rl); ctx.moveTo(rx + 1, y + T + rl * 0.4); ctx.lineTo(rx + 5, y + T + rl * 0.7); ctx.stroke(); ctx.lineCap = 'butt';
-    } else if (h > 0.58) {
-      const fx = x + 8 + h2 * 14;
-      ctx.strokeStyle = '#3f9a3c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(fx, y + T - 1); ctx.quadraticCurveTo(fx + 4, y + T + 6, fx + 2, y + T + 12); ctx.stroke();
-      ctx.fillStyle = '#5fbf4a'; for (let k = 0; k < 4; k++) { const fy = y + T + 2 + k * 2.6; ctx.beginPath(); ctx.ellipse(fx + 3 + k * 0.3, fy, 3.2 - k * 0.5, 1.2, 0.5, 0, Math.PI * 2); ctx.ellipse(fx - 1 + k * 0.6, fy + 0.5, 3 - k * 0.5, 1.1, -0.5, 0, Math.PI * 2); ctx.fill(); }
-    }
-  }
-  // blades, clover and a lit lip along a grassy top
-  if (up && ch === '#') {
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x, y, T, 1.2);
-    ctx.fillStyle = 'rgba(20,40,10,0.22)'; ctx.fillRect(x, y + 8, T, 1.5);
-    ctx.fillStyle = WFALL_ROCK.topDark; for (let k = 0; k < 3; k++) { const bx = x + 3 + k * 10 + CK.r(k, c) * 4; ctx.beginPath(); ctx.moveTo(bx - 2, y + 1); ctx.lineTo(bx + 0.5, y - 4 - CK.r(c, k + r) * 3); ctx.lineTo(bx + 2, y + 1); ctx.fill(); }
-    ctx.fillStyle = WFALL_ROCK.top; for (let k = 0; k < 3; k++) { const bx = x + 8 + k * 9 + CK.r(k + 5, c) * 3; ctx.beginPath(); ctx.moveTo(bx - 1.5, y + 1); ctx.lineTo(bx + 1, y - 3 - CK.r(c + 2, k) * 2); ctx.lineTo(bx + 2, y + 1); ctx.fill(); }
-    if (h2 > 0.8) { const cx = x + 6 + h * 18; ctx.fillStyle = '#4faa3c'; for (let k = 0; k < 3; k++) { const a = k * 2.09 - 1.57; circle(cx + Math.cos(a) * 2, y - 1 + Math.sin(a) * 2, 1.8); ctx.fill(); } }
-  }
-  if (up && ch === 'm') {
-    ctx.fillStyle = 'rgba(30,90,30,0.3)'; ctx.fillRect(x, y + 6, T, 2);
-    ctx.fillStyle = '#ffffff'; for (let k = 0; k < 2; k++) { const sx = x + 6 + k * 14 + h * 4; ctx.fillRect(sx, y - 9, 0.8, 4); circle(sx + 0.4, y - 9.5, 1.1); ctx.fill(); }
-  }
-}
-function wfallDrawRock(st, ch, c, r, x, y, t, still) {
-  const open = (dc, dr) => !wfallSolidAt(st, c + dc, r + dr);
-  const edge = c === 0 || c === COLS - 1;
-  ctx.fillStyle = ch === 's' ? '#6f7f8a' : edge ? C.stoneEdge : C.stone; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-  const h = hash(c, r);
-  if (ch !== 's') {
-    // rock gets darker deeper inside a cliff, and has rounded slabs with a lit top and a shaded foot, and the odd crack
-    let d = 0; for (let k2 = 1; k2 <= 3 && wfallSolidAt(st, c, r - k2); k2++) d++;
-    if (d) { ctx.fillStyle = 'rgba(20,24,10,' + (0.05 * d) + ')'; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1); }
-    const w2 = 10 + (h % 9), h2 = 6 + ((h >> 3) % 5), sx = x + 3 + ((h >> 5) % Math.max(1, T - w2 - 6)), sy = y + 11 + ((h >> 7) % Math.max(1, T - h2 - 14));
-    if (h % 2) { ctx.fillStyle = 'rgba(20,24,10,0.16)'; ctx.fillRect(sx, sy + 1.5, w2, h2); ctx.fillStyle = 'rgba(255,250,220,0.10)'; ctx.fillRect(sx, sy, w2, h2); }
-    if (h % 5 === 2) { ctx.strokeStyle = 'rgba(20,24,10,0.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 6 + (h % 10), y + 12); ctx.lineTo(x + 10 + (h % 10), y + 19); ctx.lineTo(x + 7 + (h % 10), y + 26); ctx.stroke(); }
-  }
-  if (ch === 's') {
-    // wet slippery rock: blue-grey with a shine and drips
-    ctx.fillStyle = 'rgba(190,235,255,0.35)'; rr(x + 3, y + 5, T - 10, 4, 2); ctx.fill();
-    if (!reduceMotion && !still) { const d = ((t * 0.9 + h % 10 / 10) % 1); ctx.fillStyle = 'rgba(190,235,255,' + (0.7 * (1 - d)).toFixed(2) + ')'; circle(x + 8 + (h % 14), y + T + d * 14, 2); ctx.fill(); }
-  } else if (h % 3 === 0) { ctx.fillStyle = C.stoneLight; rr(x + 4 + (h % 15), y + 10 + ((h >> 4) % 12), 7, 4, 2); ctx.fill(); }
-  ctx.fillStyle = C.stoneEdge;
-  if (open(-1, 0) && c > 0) { ctx.fillRect(x, y, 2, T); ctx.fillStyle = 'rgba(255,250,220,0.14)'; ctx.fillRect(x + 2, y, 2, T); ctx.fillStyle = C.stoneEdge; }
-  if (open(1, 0) && c < COLS - 1) { ctx.fillRect(x + T - 2, y, 2, T); ctx.fillStyle = 'rgba(20,24,10,0.16)'; ctx.fillRect(x + T - 6, y, 4, T); ctx.fillStyle = C.stoneEdge; }
-  if (open(0, 1)) { ctx.fillRect(x, y + T - 3, T, 3); ctx.fillStyle = 'rgba(20,24,10,0.12)'; ctx.fillRect(x, y + T - 7, T, 4); ctx.fillStyle = C.stoneEdge; }
-  if (open(0, -1) && wfallCell(st, c, r - 1) !== '~') {
-    if (ch === 'm') {
-      // springy moss: a fat bright cushion
-      ctx.fillStyle = '#4fbf3f'; rr(x - 1, y - 6, T + 2, 14, 7); ctx.fill();
-      ctx.fillStyle = '#9cf06a'; for (let i = 0; i < 4; i++) { circle(x + 4 + i * 7.5, y - 3 + (i % 2), 5); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(x + 9, y - 5, 1.6); ctx.fill(); circle(x + 21, y - 4, 1.3); ctx.fill();
-    } else if (ch === 's') {
-      ctx.fillStyle = '#8fb6c4'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = 'rgba(230,250,255,0.7)'; ctx.fillRect(x + 2, y + 1, T - 4, 1.5);
-    } else if (ch === 'g') {
-      ctx.fillStyle = '#8a7a6a'; ctx.fillRect(x, y, T, 7);
-      ctx.fillStyle = '#3a2f28'; rr(x + 6, y + 1, T - 12, 4, 2); ctx.fill();
-    } else {
-      ctx.fillStyle = WFALL_ROCK.topDark; ctx.fillRect(x, y, T, 8);
-      ctx.fillStyle = WFALL_ROCK.top; ctx.fillRect(x, y, T, 6);
-      for (let i = 0; i < 3; i++) { circle(x + 5 + i * 10, y + 6, 3); ctx.fill(); }
-      if (h % 5 === 0) { ctx.fillStyle = '#3f9a3c'; ctx.beginPath(); ctx.ellipse(x + 10, y - 3, 6, 3, -0.6, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 17, y - 4, 6, 3, 0.6, 0, Math.PI * 2); ctx.fill(); }
-      if (h % 7 === 1) { ctx.fillStyle = '#ff8fc7'; circle(x + 22, y - 2, 3); ctx.fill(); ctx.fillStyle = '#ffe36b'; circle(x + 22, y - 2, 1.2); ctx.fill(); }
-    }
-  }
-  // a little moss creeping down the sides of the cliffs
-  if (ch === '#' && open(0, 1) && h % 4 === 0) { ctx.fillStyle = 'rgba(63,154,60,0.8)'; for (let i = 0; i < 3; i++) { rr(x + 4 + i * 9, y + T - 2, 3, 6 + (h >> i) % 8, 1.5); ctx.fill(); } }
-}
-function wfallDrawPool(st, c, r, x, y, t) {
-  ctx.fillStyle = '#3f8fc0'; ctx.fillRect(x - 0.5, y + 4, T + 1, T - 4);
-  ctx.fillStyle = '#6fc3e8'; ctx.fillRect(x - 0.5, y + 4, T + 1, 7);
-  const w = reduceMotion ? 0 : Math.sin(t * 3 + c) * 1.5;
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; rr(x + 4 + w, y + 6, 10, 2.5, 1.2); ctx.fill();
-  if (c % 3 === 0) { ctx.fillStyle = '#4fae5e'; ctx.beginPath(); ctx.ellipse(x + 18, y + 7, 7, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-}
-function wfallDrawStream(st, s, t) {
-  const k = s.k, x0 = s.x0, x1 = s.x1, y0 = s.y0, y1 = s.y1;
-  // the rock lip the water pours from, and the log that jams it
-  if (k > 0.01) {
-    const w = (x1 - x0) * (0.25 + 0.75 * k), cx = (x0 + x1) / 2;
-    ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k;
-    const g = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
-    g.addColorStop(0, 'rgba(120,200,240,0.8)'); g.addColorStop(0.5, 'rgba(200,240,255,0.95)'); g.addColorStop(1, 'rgba(120,200,240,0.8)');
-    ctx.fillStyle = g; ctx.fillRect(cx - w / 2, y0, w, y1 - y0);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5;
-    const fall = reduceMotion ? 0 : t * 420;
-    for (let i = 0; i < 7; i++) {
-      const x = cx - w / 2 + 6 + i * (w - 12) / 6;
-      for (let y = y0 + ((fall + i * 37) % 70) - 70; y < y1; y += 70) { ctx.beginPath(); ctx.moveTo(x, Math.max(y0, y)); ctx.lineTo(x, Math.min(y1, y + 30)); ctx.stroke(); }
-    }
-    ctx.restore();
-    // foam where it lands
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.8 * k).toFixed(2) + ')';
-    for (let i = 0; i < 6; i++) { circle(x0 + 8 + i * (x1 - x0 - 16) / 5, y1 - 2 + (reduceMotion ? 0 : Math.sin(t * 9 + i) * 2), 6 + (i % 2) * 2); ctx.fill(); }
-  } else {
-    // dry: a few drips
-    ctx.fillStyle = 'rgba(190,235,255,0.6)';
-    for (let i = 0; i < 4; i++) { const d = reduceMotion ? 0.5 : (t * 0.8 + i * 0.27) % 1; circle(x0 + 12 + i * (x1 - x0 - 24) / 3, y0 + d * (y1 - y0), 2); ctx.fill(); }
-  }
-  // the log jam at the top: rolls in when the water stops
-  const jam = s.on ? Math.max(0, 1 - s.t / 0.3) : Math.min(1, (s.t - s.flow) / 0.3);
-  const lx = (x0 + x1) / 2 + (1 - jam) * (x1 - x0) * 0.9, ly = y0 + 4;
-  if (jam > 0.02) {
-    ctx.save(); ctx.translate(lx, ly); ctx.rotate(reduceMotion ? 0 : (1 - jam) * 2);
-    ctx.fillStyle = s.jam ? C.gold : '#8a5a32'; rr(-(x1 - x0) / 2 - 8, -9, x1 - x0 + 16, 18, 9); ctx.fill();
-    if (!s.jam) {
-      ctx.fillStyle = '#6a4424'; ctx.fillRect(-(x1 - x0) / 2, 3, x1 - x0, 4); ctx.fillStyle = 'rgba(255,225,180,0.3)'; ctx.fillRect(-(x1 - x0) / 2, -7, x1 - x0, 2.5);
-      ctx.strokeStyle = '#5e3a1e'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let k = -(x1 - x0) / 2 + 6; k < (x1 - x0) / 2 - 10; k += 14) { ctx.moveTo(k, -3); ctx.lineTo(k + 9, -3); ctx.moveTo(k + 5, 2); ctx.lineTo(k + 13, 2); } ctx.stroke();
-      ctx.strokeStyle = '#4a2e14'; ctx.lineWidth = 1.3; rr(-(x1 - x0) / 2 - 8, -9, x1 - x0 + 16, 18, 9); ctx.stroke();
-    }
-    ctx.fillStyle = s.jam ? '#ffe9a0' : '#c08a4e'; circle((x1 - x0) / 2 + 2, 0, 8); ctx.fill();
-    ctx.strokeStyle = s.jam ? C.goldDark : '#7a5228'; ctx.lineWidth = 1.5; circle((x1 - x0) / 2 + 2, 0, 4.5); ctx.stroke();
-    ctx.restore();
-  }
-  // warning: a trickle before the water comes back
-  if (!s.on && s.dryLeft < WFALL.warn) wfallDrawSign(x0 + (x1 - x0) / 2, y0 + 30, '!', '#bfe9ff', t);
-}
-function wfallDrawSign(x, y, s, col, t) {
-  const b = reduceMotion ? 0 : Math.sin(t * 10) * 2;
-  ctx.fillStyle = 'rgba(28,26,54,0.75)'; circle(x, y + b, 11); ctx.fill();
-  text(s, x, y + b + 1, 15, col, 'center');
-}
-function wfallDrawLog(st, ln, t) {
-  const bob = reduceMotion ? 0 : Math.sin(ln.bob * 2.4) * 1.5, x = ln.x, y = ln.top + bob, w = ln.w;
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(x + w / 2, ln.top + 14, w / 2, 4, 0, 0, Math.PI * 2); ctx.fill();
-  if (ln.gold) {
-    ctx.fillStyle = C.gold; rr(x, y, w, 15, 7); ctx.fill();
-    ctx.fillStyle = '#ffe9a0'; ctx.fillRect(x + 6, y + 3, w - 12, 3);
-    ctx.fillStyle = '#ffe9a0'; circle(x + w - 4, y + 7.5, 6.5); ctx.fill();
-    ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.2; circle(x + w - 4, y + 7.5, 3.5); ctx.stroke();
-  } else CK.pic('wflog' + Math.round(w), w + 6, 22, 2, 4, () => CK.log(0, 0, w, 15, { stub: false, seed: Math.round(w), right: true, moss: '#5fae4e', shadow: false }), x, y);
-  // a little sprout and ripples
-  ctx.fillStyle = '#4fae5e'; ctx.beginPath(); ctx.ellipse(x + 14, y - 3, 5, 2.5, -0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
-  for (const sx of [x - 6, x + w + 6]) { ctx.beginPath(); ctx.arc(sx, ln.top + 9, 4 + (reduceMotion ? 0 : (ln.bob * 3) % 4), Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-}
-function wfallDrawGeyser(st, gy, t) {
-  const cx = (gy.x0 + gy.x1) / 2, k = gy.k;
-  if (gy.phase === 'warn' && !reduceMotion) {
-    ctx.fillStyle = 'rgba(232,251,255,0.8)';
-    for (let i = 0; i < 4; i++) { const d = (t * 2 + i * 0.25) % 1; circle(cx - 18 + i * 12, gy.feet - 4 - d * 22, 3 + d * 3); ctx.fill(); }
-  }
-  if (k > 0.02) {
-    const top = gy.top - 20, g = ctx.createLinearGradient(0, gy.feet, 0, top);
-    g.addColorStop(0, 'rgba(240,252,255,' + (0.75 * k).toFixed(2) + ')'); g.addColorStop(1, 'rgba(240,252,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(gy.x0 - 6, gy.feet); ctx.lineTo(gy.x0 - 22, top); ctx.lineTo(gy.x1 + 22, top); ctx.lineTo(gy.x1 + 6, gy.feet); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.55 * k).toFixed(2) + ')';
-    for (let i = 0; i < 9; i++) { const d = reduceMotion ? i / 9 : (t * 1.4 + i / 9) % 1; circle(cx + Math.sin(i * 2.1 + t * 2) * (8 + d * 16), gy.feet - d * (gy.feet - top), 6 + d * 8); ctx.fill(); }
-  }
-  // a mossy ring round the vent
-  ctx.fillStyle = '#6a5a4a'; rr(gy.x0 - 4, gy.feet - 6, gy.x1 - gy.x0 + 8, 8, 4); ctx.fill();
-  ctx.fillStyle = '#2a221d'; rr(gy.x0 + 6, gy.feet - 5, gy.x1 - gy.x0 - 12, 4, 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(gy.x0 - 2, gy.feet - 6, gy.x1 - gy.x0 + 4, 1.2);
-  for (let k = 0; k < 4; k++) { const sx = k < 2 ? gy.x0 - 2 + k * 5 : gy.x1 - 8 + (k - 2) * 5; ctx.fillStyle = '#7d6d5c'; ctx.beginPath(); ctx.ellipse(sx + 2, gy.feet - 4, 2.6, 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(sx + 0.8, gy.feet - 5.5, 2, 0.8); }
-  if (st.goldMist) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(gy.x0 - 5, gy.feet - 7, gy.x1 - gy.x0 + 10, 10, 5); ctx.stroke(); }
-}
-function wfallDrawFrog(f, t) {
-  const sq = f.sq, x = f.x, by = f.feet, s = 1 + sq * 0.25;
-  ctx.save(); ctx.translate(x, by); ctx.scale(s, 1 / s);
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 16, 3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#3f9a3c'; ctx.beginPath(); ctx.ellipse(-10, -3, 7, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(10, -3, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5fcf4f'; ctx.beginPath(); ctx.ellipse(0, -9, 15, 10, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#c9f59a'; ctx.beginPath(); ctx.ellipse(0, -6, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
-  for (const ex of [-7, 7]) {
-    ctx.fillStyle = '#5fcf4f'; circle(ex, -18, 5.5); ctx.fill();
-    if (f.blink > 0) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 3, -18); ctx.lineTo(ex + 3, -18); ctx.stroke(); }
-    else { ctx.fillStyle = '#fff'; circle(ex, -18, 3.8); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + f.look, -17.5, 2); ctx.fill(); }
-  }
-  ctx.strokeStyle = '#2f7a2c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -10, 5, 0.3, Math.PI - 0.3); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,120,140,0.5)'; circle(-10, -10, 2); ctx.fill(); circle(10, -10, 2); ctx.fill();
-  ctx.restore();
-}
-function wfallDrawPost(st, w, t) {
-  const x = w.postX, y = w.topFeet, lit = w.flash;
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(x + 1, y, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7a5228'; rr(x - 4, y - 34, 8, 34, 3); ctx.fill();
-  ctx.fillStyle = 'rgba(255,225,180,0.3)'; ctx.fillRect(x - 3.5, y - 32, 1.5, 31); ctx.fillStyle = '#5a3a18'; ctx.fillRect(x + 2, y - 32, 1.8, 31);
-  ctx.strokeStyle = 'rgba(60,36,14,0.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 1, y - 30); ctx.lineTo(x - 0.5, y - 4); ctx.moveTo(x + 1, y - 26); ctx.lineTo(x + 1.2, y - 10); ctx.stroke();
-  ctx.fillStyle = '#c08a4e'; rr(x - 6, y - 38, 12, 8, 3); ctx.fill();
-  ctx.strokeStyle = '#8a5a2c'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 36.5, 3.5, 1.5, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#5a3a18'; ctx.lineWidth = 1.2; rr(x - 6, y - 38, 12, 8, 3); ctx.stroke();
-  // the coil of vine on the post (it gets smaller as the vine unrolls)
-  const coil = 1 - w.roll;
-  if (coil > 0.05) { ctx.strokeStyle = '#4fae3c'; ctx.lineWidth = 3.5; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(x, y - 20 + i * 5, 9 * coil + 2, 3, 0, 0, Math.PI * 2); ctx.stroke(); } }
-  if (lit > 0) { ctx.save(); ctx.globalAlpha = lit; ctx.strokeStyle = '#9be86a'; ctx.lineWidth = 3; circle(x, y - 26, 14 + (1 - lit) * 20); ctx.stroke(); ctx.restore(); }
-  // a glow when someone up here should drop it
-  if (!w.down && w.up.some(Boolean) && !w.done) { ctx.save(); ctx.globalAlpha = 0.35 + 0.25 * (reduceMotion ? 1 : Math.sin(t * 5)); ctx.fillStyle = C.gold; circle(x, y - 30, 14); ctx.fill(); ctx.restore(); }
-}
-function wfallDrawVine(st, w, t) {
-  if (w.roll <= 0.01) return;
-  const top = w.topFeet - 22, len = (w.baseFeet - w.topFeet + 22) * w.roll, x = w.vineX;
-  const sway = reduceMotion ? 0 : Math.sin(w.sway * 1.8) * 3 * (1 - w.heave * 0.5);
-  ctx.strokeStyle = '#3f8f2c'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(w.postX, top); ctx.quadraticCurveTo((w.postX + x) / 2, top - 6, x, top + 6);
-  ctx.quadraticCurveTo(x + sway, top + len / 2, x + sway * 0.5, top + len); ctx.stroke();
-  ctx.strokeStyle = '#6fd65a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 1, top + 6); ctx.quadraticCurveTo(x + sway + 1, top + len / 2, x + sway * 0.5 + 1, top + len); ctx.stroke();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = '#4fbf3f';
-  for (let yy = top + 20; yy < top + len - 4; yy += 22) { const s = yy % 44 < 22 ? 1 : -1; ctx.beginPath(); ctx.ellipse(x + s * 6 + sway * 0.6, yy, 6, 3, s * 0.5, 0, Math.PI * 2); ctx.fill(); }
-}
-// the bamboo lift: a pulley on a bamboo frame on the ledge, two vine ropes to a bamboo deck, and the lever at the foot
-function wfallDrawLift(st, w, t) {
-  const L = w.lift, cx = (L.x0 + L.x1) / 2, dy = w.baseFeet - L.h, top = w.topFeet, armY = top - 46;
-  const cane = '#c9b25a', caneD = '#7d6a2a', knot = '#8f7a34';
-  ctx.lineCap = 'round';
-  const px = w.faceX + w.side * 10;
-  ctx.strokeStyle = caneD; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, armY); ctx.lineTo(cx, armY); ctx.stroke();
-  ctx.strokeStyle = cane; ctx.lineWidth = 3.5; ctx.stroke();
-  ctx.fillStyle = knot; for (const yy of [top - 14, top - 30]) { ctx.fillRect(px - 3.5, yy, 7, 2); }
-  ctx.fillStyle = '#6b4a2a'; ctx.strokeStyle = '#3a2614'; ctx.lineWidth = 1.5; circle(cx, armY + 3, 4.5); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#3f8f2c'; ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(cx - 1, armY + 6); ctx.lineTo(L.x0 + 3, dy - 1); ctx.moveTo(cx + 1, armY + 6); ctx.lineTo(L.x1 - 3, dy - 1); ctx.stroke();
-  // the deck: three canes lashed together
-  for (let k = 0; k < 2; k++) { ctx.fillStyle = k ? cane : caneD; rr(L.x0 - 1, dy - 1 + k * 3, L.x1 - L.x0 + 2, 4, 2); ctx.fill(); }
-  ctx.strokeStyle = '#3f8f2c'; ctx.lineWidth = 1.5; for (const xx of [L.x0 + 5, L.x1 - 5]) { ctx.beginPath(); ctx.moveTo(xx, dy - 1); ctx.lineTo(xx, dy + 6); ctx.moveTo(xx + 2.5, dy - 1); ctx.lineTo(xx + 2.5, dy + 6); ctx.stroke(); }
-  ctx.fillStyle = knot; for (let xx = L.x0 + 14; xx < L.x1 - 10; xx += 16) ctx.fillRect(xx, dy - 1, 1.5, 7);
-  ctx.fillStyle = 'rgba(255,255,220,0.45)'; ctx.fillRect(L.x0 + 2, dy - 0.5, L.x1 - L.x0 - 4, 1);
-  const live = !w.done && !w.up[0] && !w.up[1] && L.phase === 'down';
-  if (live) { ctx.fillStyle = 'rgba(255,197,61,' + (0.18 + 0.12 * (reduceMotion ? 1 : Math.sin(t * 4))).toFixed(3) + ')'; rr(L.x0 - 2, w.baseFeet - 4, L.x1 - L.x0 + 4, 6, 3); ctx.fill(); }
-  // the lever: a stone block with a bamboo handle that swings toward the wall when pulled
-  const lx = L.leverX, lg = w.baseFeet, lean = (L.pullT > 0 ? 0.5 : -0.5) * w.side;
-  ctx.fillStyle = '#8c8f86'; ctx.strokeStyle = '#4a4c45'; ctx.lineWidth = 1.5; rr(lx - 8, lg - 8, 16, 8, 3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(lx - 6, lg - 7, 12, 1.2); ctx.fillStyle = 'rgba(40,40,30,0.3)'; ctx.fillRect(lx - 6, lg - 2.5, 12, 1.2);
-  ctx.fillStyle = '#6e7068'; ctx.beginPath(); ctx.moveTo(lx + 8, lg - 8); ctx.lineTo(lx + 4, lg - 8); ctx.lineTo(lx + 8, lg - 5); ctx.closePath(); ctx.fill();
-  const hx = lx + Math.sin(lean) * 24, hy = lg - 6 - Math.cos(lean) * 24;
-  ctx.strokeStyle = caneD; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(lx, lg - 6); ctx.lineTo(hx, hy); ctx.stroke();
-  ctx.strokeStyle = cane; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = live ? '#ff7a3c' : '#c0602e'; ctx.strokeStyle = '#3a2614'; ctx.lineWidth = 1.5; circle(hx, hy, 4.5); ctx.fill(); ctx.stroke();
-  ctx.lineCap = 'butt';
-}
-function wfallDrawCp(cp, t) {
-  if (cp.start) return;
-  const x = cp.x, y = cp.feet, wave = reduceMotion ? 0 : Math.sin(t * 5) * 2;
-  ctx.fillStyle = '#7a5228'; ctx.fillRect(x - 2, y - 50, 4, 50);
-  ctx.fillStyle = cp.lit ? '#7fd65a' : '#cfd8c0';
-  const top = cp.lit ? y - 50 : y - 30;
-  ctx.beginPath(); ctx.moveTo(x + 2, top); ctx.quadraticCurveTo(x + 16, top + 2 + wave, x + 26, top + 9); ctx.quadraticCurveTo(x + 14, top + 14 + wave, x + 2, top + 18); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = cp.lit ? '#3f9a3c' : '#9aa48c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 3, top + 9); ctx.lineTo(x + 22, top + 9); ctx.stroke();
-  // who has reached it
-  for (let i = 0; i < 2; i++) {
-    const cx = x - 8 + i * 16, cy = y - 58;
-    circle(cx, cy, 4.5);
-    if (cp.by[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); } else { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 1.5; ctx.stroke(); }
-  }
-  if (cp.wave > 0) { ctx.save(); ctx.globalAlpha = cp.wave; ctx.strokeStyle = '#9cf06a'; ctx.lineWidth = 3; circle(x + 10, y - 42, 12 + (1 - cp.wave) * 26); ctx.stroke(); ctx.restore(); }
-}
-function wfallGemShape(x, y, r) {
-  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.8, y - r * 0.2); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.8, y - r * 0.2); ctx.closePath();
-}
-function wfallDrawGems(st, t) {
-  for (const gm of st.gems) {
-    if (gm.got) { if (gm.pop > 0) { ctx.save(); ctx.globalAlpha = gm.pop; ctx.strokeStyle = '#9ff3ff'; ctx.lineWidth = 2; circle(gm.x, gm.y, 8 + (1 - gm.pop) * 20); ctx.stroke(); ctx.restore(); } continue; }
-    const bob = reduceMotion ? 0 : Math.sin(t * 2.5 + gm.ph) * 3, tw = reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 5 + gm.ph);
-    ctx.fillStyle = 'rgba(160,240,255,0.3)'; circle(gm.x, gm.y + bob, 13 * tw); ctx.fill();
-    ctx.fillStyle = gm.ph % 2 < 1 ? '#5fe0ff' : '#ff8fd8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-    wfallGemShape(gm.x, gm.y + bob, 9 * tw); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(gm.x - 3, gm.y + bob - 5); ctx.lineTo(gm.x, gm.y + bob - 7); ctx.lineTo(gm.x + 1, gm.y + bob - 2); ctx.closePath(); ctx.fill();
-  }
-}
-// Tico the toucan (also used for the nest): a black body, a big rainbow beak
-function wfallDrawToucan(x, y, face, t, s = 1, flap = true) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face * s, s);
-  const wing = flap && !reduceMotion ? Math.sin(t * 14) * 0.6 : 0.2;
-  ctx.fillStyle = '#26243a'; ctx.beginPath(); ctx.ellipse(-3, 2, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.rotate(-wing); ctx.fillStyle = '#3a3656'; ctx.beginPath(); ctx.ellipse(-8, -2, 10, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.ellipse(4, 2, 6, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.moveTo(7, -6); ctx.quadraticCurveTo(26, -8, 28, 0); ctx.quadraticCurveTo(18, 2, 7, 1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(7, -6); ctx.quadraticCurveTo(16, -8, 18, -3); ctx.lineTo(7, -1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ff5f6d'; circle(27, -1, 2); ctx.fill();
-  ctx.fillStyle = '#7fe36b'; circle(4, -6, 4); ctx.fill();
-  ctx.fillStyle = C.ink; circle(5, -6, 2); ctx.fill(); ctx.fillStyle = '#fff'; circle(5.6, -6.6, 0.7); ctx.fill();
-  ctx.fillStyle = '#ff9a3c'; ctx.fillRect(-2, 11, 2, 4); ctx.fillRect(3, 11, 2, 4);
-  ctx.restore();
-}
-function wfallDrawNest(st, t) {
-  const n = st.nest;
-  if (!n) return;
-  const x = n.x, y = n.feet, won = st.phase === 'won';
-  // a big woven nest with the treasure
-  ctx.fillStyle = '#a8743f'; ctx.beginPath(); ctx.ellipse(x, y - 12, 34, 13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 2;
-  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(x + i * 9 - 6, y - 4); ctx.lineTo(x + i * 9 + 6, y - 22); ctx.stroke(); }
-  const shine = reduceMotion ? 0.8 : 0.6 + 0.4 * Math.sin(t * 4);
-  ctx.fillStyle = 'rgba(255,215,90,' + (0.35 * shine).toFixed(2) + ')'; circle(x, y - 26, 26 + (won ? 10 : 0)); ctx.fill();
-  // golden mango treasure + gems
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.ellipse(x - 6, y - 24, 10, 12, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(x - 9, y - 28, 3, 5, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#4fae5e'; ctx.beginPath(); ctx.ellipse(x - 2, y - 36, 6, 3, 0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5fe0ff'; wfallGemShape(x + 10, y - 22, 6); ctx.fill(); ctx.fillStyle = '#ff8fd8'; wfallGemShape(x + 20, y - 18, 5); ctx.fill();
-  // Tico sits on the nest's rim until the end, then hops about
-  if (!won) wfallDrawToucan(x + 22, y - 30 + (reduceMotion ? 0 : Math.sin(t * 2) * 1.5), -1, t, 1, false);
-}
-// a splashed player floating back in a mist bubble
-function wfallDrawFloat(st, p, t) {
-  const s = st.pl[p.id].splash;
-  if (!s) return;
-  const k = clamp((s.t - 0.25) / (WFALL.float - 0.25), 0, 1), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-  const x = s.x0 + (s.x1 - s.x0) * e, y = s.y0 + (s.y1 - s.y0) * e + (reduceMotion ? 0 : Math.sin(s.t * 8) * 3);
-  const grow = Math.min(1, s.t / 0.25);
-  ctx.save(); ctx.globalAlpha = 0.9;
-  drawPlayer(Object.assign({}, p, { alive: true, x: x - p.w / 2, y: y - p.h / 2 + 4, vx: 0, vy: 0, sx: 0.9, sy: 0.9, stun: 0 }));
-  ctx.restore();
-  ctx.fillStyle = 'rgba(200,240,255,0.3)'; circle(x, y, 22 * grow); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; circle(x, y, 22 * grow); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(x - 8, y - 10, 5, 2.5, -0.6, 0, Math.PI * 2); ctx.fill();
-}
-// arms on a vine
-function wfallDrawExtras(st, p, t) {
-  const P = st.pl[p.id], x = p.x + p.w / 2, dark = PDARK[p.id];
-  if (P.vine >= 0) {
-    const reach = (Math.floor(P.climbT * 6) % 2) * 6;
-    ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - 6, p.y + 10); ctx.lineTo(x - 1, p.y - 2 - reach); ctx.moveTo(x + 6, p.y + 10); ctx.lineTo(x + 1, p.y + 4 + reach - 6); ctx.stroke();
-    ctx.lineCap = 'butt';
-  }
-}
-function wfallDraw() {
-  const st = G.mst;
-  if (!st.grid) return;
-  const t = G.clock;
-  wfallDrawBack(st, t);
-  ctx.save(); ctx.translate(0, -st.camY);
-  for (const s of st.streams) if (wfallOnScreen(st, s.y0) || wfallOnScreen(st, s.y1) || (s.y0 < st.camY && s.y1 > st.camY + H)) wfallDrawStream(st, s, t);
-  wfallDrawTiles(st, t);
-  for (const gy of st.geysers) if (wfallOnScreen(st, gy.feet) || wfallOnScreen(st, gy.top)) wfallDrawGeyser(st, gy, t);
-  for (const ln of st.lanes) if (wfallOnScreen(st, ln.top)) wfallDrawLog(st, ln, t);
-  for (const cp of st.cps) if (wfallOnScreen(st, cp.feet)) wfallDrawCp(cp, t);
-  for (const w of st.walls) if (wfallOnScreen(st, w.topFeet) || wfallOnScreen(st, w.baseFeet)) { wfallDrawLift(st, w, t); wfallDrawVine(st, w, t); wfallDrawPost(st, w, t); }
-  for (const f of st.frogs) if (wfallOnScreen(st, f.feet)) wfallDrawFrog(f, t);
-  wfallDrawGems(st, t);
-  wfallDrawNest(st, t);
-  ctx.restore();
-}
-// (the engine draws the players between draw() and drawTop(), on screen)
-function wfallDrawTop() {
-  const st = G.mst;
-  if (!st.grid) return;
-  const t = G.clock, big = wfallBig();
-  for (const p of G.players) if (p.alive) wfallDrawExtras(st, p, t);
-  ctx.save(); ctx.translate(0, -st.camY);
-  for (const p of G.players) {
-    if (st.pl[p.id].splash) { const q = Object.assign({}, p, { y: p.y + st.camY }); wfallDrawFloat(st, q, t); }
-  }
-  ctx.restore();
-  // someone off the top of the screen: an arrow at the edge
-  for (const p of G.players) if (p.alive && p.y + p.h < 70) {
-    const x = clamp(p.x + p.w / 2, 30, W - 30);
-    ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x, 78); ctx.lineTo(x - 10, 94); ctx.lineTo(x + 10, 94); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  const boxes = [];
-  // Tico
-  const tc = st.tico, tsy = tc.y - st.camY;
-  if (tc.x < W + 40 && tsy > -40 && tsy < H + 40) {
-    wfallDrawToucan(tc.x, tsy, tc.face, t, big ? 1.35 : 1.1, true);
-    boxes.push({ x0: tc.x - 24, y0: tsy - 20, x1: tc.x + 30, y1: tsy + 18 });
-    const say = tc.sayT > 0 ? tc.say : tc.on ? tc.hint : '';
-    if (say) boxes.push(wfallBubble(say, tc.x, tsy - 24, big));
-  }
-  // hint chips over each person
-  if (st.phase === 'play' && G.introT <= WFALL.introHold) {
-    for (const p of G.players) {
-      if (!p.alive || wfallCpu(p.id)) continue;
-      const P = st.pl[p.id], j = wfallJob(st, p.id);
-      const key = j ? j.k + ':' + P.step : '';
-      if (key !== P.chipKey) { P.chipKey = key; P.chipT = 0; }
-      P.chipT += 1 / 60;
-      const lines = j && wfallJobText(st, p.id, j);
-      if (!lines || !lines[0]) continue;
-      const showT = P.chipT < WFALL.chipT || P.chipT > WFALL.chipAgain || (st.cp === 0 && st.pl[p.id].best <= 0);
-      if (!showT && j.k !== 'pull' && j.k !== 'lower' && j.k !== 'grab') continue;
-      ctx.save(); if (P.chipT > WFALL.chipAgain) ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 5);
-      boxes.push(wfallChip(NAMES[p.id] + ': ' + lines[0], lines[1], p.x + p.w / 2, p.y - 24, PCOL[p.id], boxes));
-      ctx.restore();
-    }
-  }
-  // pops
-  ctx.save(); ctx.translate(0, -st.camY);
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6), y = q.y - q.t * 26;
-    if (y - st.camY < 80 || y - st.camY > H - 10) continue;
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.4 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-  }
-  ctx.restore();
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3);
-    bigText('Top of the falls!', W / 2, 200, 46, C.gold, 0.6 + 0.4 * k);
-    if (st.winT > 0.6) { pill(W / 2, 228, big ? 300 : 250, 32, 'center'); text('Tico found the treasure!', W / 2, 244, big ? 22 : 18, C.paper, 'center'); }
-    const tx = st.nest.x - 10 + Math.sin(st.winT * 3) * 30, ty = st.nest.feet - st.camY - 70 - Math.abs(Math.sin(st.winT * 5)) * 30;
-    wfallDrawToucan(tx, ty, Math.cos(st.winT * 3) > 0 ? 1 : -1, t, big ? 1.5 : 1.3, true);
-  }
-}
-function wfallBubble(s, x, y, big) {
-  const fs = big ? 17 : 13;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(s).width + 18, h = fs + 10, bx = clamp(x - w / 2, 6, W - w - 6), by = clamp(y - h, 80, H - h - 6);
-  ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(bx, by, w, h, 9); ctx.fill(); ctx.stroke();
-  text(s, bx + w / 2, by + h / 2 + 0.5, fs, '#3a3070', 'center', 'body');
-  return { x0: bx, y0: by, x1: bx + w, y1: by + h };
-}
-// a dark chip with a coloured title and an optional second line (hints)
-function wfallChip(t1, t2, x, y, col, avoid) {
-  const z = wfallBig() ? 1.45 : 1, f1 = Math.round(13 * z), f2 = Math.round(12 * z);
-  ctx.font = '700 ' + f1 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let w = ctx.measureText(t1).width;
-  if (t2) { ctx.font = '700 ' + f2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; w = Math.max(w, ctx.measureText(t2).width); }
-  w = Math.min(W - 16, w + 22 * z); const h = (t2 ? 38 : 22) * z;
-  const x0 = clamp(x - w / 2, 8, W - 8 - w);
-  let y0 = clamp(y - h, 80, H - 8 - h);
-  for (const b of avoid || []) if (x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && y0 < b.y1 + 4 && y0 + h > b.y0 - 4) y0 = b.y0 - h - 6 >= 80 ? b.y0 - h - 6 : b.y1 + 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x0, y0, w, h, 10 * z); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(x0, y0, w, h, 10 * z); ctx.stroke();
-  text(t1, x0 + w / 2, y0 + 11 * z, f1, col, 'center', 'body');
-  if (t2) text(t2, x0 + w / 2, y0 + 28 * z, f2, C.paper, 'center', 'body');
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-function wfallHud() {
-  const st = G.mst;
-  if (!st.stats) return;
-  const big = wfallBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const sp = st.stats.splash[0] + st.stats.splash[1];
-  const parts = [[fmtTime(G.time), C.paper], ['◆ ' + st.stats.gems + '/' + st.gems.length, '#9ff3ff'], ['Splashes ' + sp, sp ? '#bfe9ff' : C.paper]];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(q => ctx.measureText(q[0]).width), gap = fs;
-  const w = ws.reduce((a, b) => a + b, 0) + gap * 2 + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  parts.forEach((q, i) => { text(q[0], x, cy, fs, q[1], 'left', 'body'); x += ws[i] + gap; });
-  // the section, under the level name
-  const sec = st.sections[st.section], sl = big ? 'Section ' + (st.section + 1) + '/' + st.sections.length + ': ' + sec.name : 'Section ' + (st.section + 1) + ' of ' + st.sections.length + ': ' + sec.name;
-  const sfs = big ? 18 : 13, sh = big ? 32 : 26;
-  ctx.font = '700 ' + sfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  pill(14, big ? 54 : 46, ctx.measureText(sl).width + 28, sh);
-  text(sl, 28, (big ? 54 : 46) + sh / 2 + 0.5, sfs, C.gold, 'left', 'body');
-  // the climb meter on the right edge: checkpoints, and how high Pip and Bo are
-  const mx = W - 22, my0 = big ? 100 : 76, my1 = H - 40, yOf = feet => my0 + (my1 - my0) * clamp(feet / st.WH, 0, 1);
-  ctx.fillStyle = 'rgba(28,26,54,0.55)'; rr(mx - 6, my0 - 8, 12, my1 - my0 + 16, 6); ctx.fill();
-  for (const cp of st.cps) { ctx.fillStyle = cp.lit ? '#7fd65a' : 'rgba(255,255,255,0.4)'; ctx.fillRect(mx - 5, yOf(cp.feet) - 1, 10, 2); }
-  if (st.nest) { ctx.fillStyle = C.gold; circle(mx, yOf(st.nest.feet) - 4, 4); ctx.fill(); }
-  G.players.forEach((p, i) => {
-    const P = st.pl[i], feet = P.splash ? P.splash.y0 : p.y + st.camY + p.h;
-    ctx.fillStyle = PCOL[i]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; circle(mx + (i ? 3 : -3), yOf(feet), big ? 6 : 4.5); ctx.fill(); ctx.stroke();
-  });
-  // news (section names, gold help)
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 19 : 14, nh = big ? 34 : 26, ny = big ? 96 : 80;
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = Math.min(W - 40, ctx.measureText(n.s).width + 32);
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, ny, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, ny, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, ny + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-  // gold help chips under the time pill
-  const chips = [];
-  if (st.streams.some(s => s.jam)) chips.push('BIG LOG JAM');
-  if (st.lanes.some(l => l.gold)) chips.push('GOLD RAFT');
-  let cy2 = 12 + h + 6;
-  for (const s of chips) {
-    const fs2 = big ? 15 : 11;
-    ctx.font = '700 ' + fs2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w2 = ctx.measureText(s).width + 20;
-    pill(W - 40, cy2, w2, fs2 + 10, 'right');
-    text(s, W - 50, cy2 + (fs2 + 10) / 2 + 0.5, fs2, C.gold, 'right', 'body');
-    cy2 += fs2 + 14;
-  }
-}
-
-/* ---------- setup ---------- */
-function wfallSetup(st, L) {
-  wfallBuild(st, L.def);
-  st.pl = [0, 1].map(() => ({ ride: -1, onHead: false, vine: -1, climbDir: 0, climbT: 0, splash: null, post: -1, pushT: 0,
-    dx: 0, landV: 0, landOn: null, grabCD: 0, waitCD: 0, oofCD: 0, washS: -1, inStream: false, lifted: false, onLog: -1,
-    actLatch: false, step: 0, best: 0, chipKey: '', chipT: 0, mossJump: false, headHop: false }));
-  st.stats = { splash: [0, 0], lifts: [0, 0], vines: [0, 0], climbs: [0, 0], gems: 0, washes: 0, frogs: 0, moss: 0, geysers: 0, time: 0 };
-  st.cp = 0; st.section = 0; st.phase = 'play'; st.winT = 0; st.tick = 0; st.time = 0; st.progressT = 0; st.roomSplash = 0;
-  st.goldMist = false; st.goldUsed = [];
-  st.pops = []; st.news = null;
-  st.tico = { x: W + 60, y: 0, on: false, t: 0, say: '', sayT: 0, hint: '', face: -1 };
-  G.players.forEach((p, k) => { const s = st.spawns[k]; Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, grounded: true, face: 1, downLatch: true }); });
-  st.camY = 0;
-  wfallCamera(st, 0, true);
-  st.tico.y = st.camY + 60;
-  for (const p of G.players) p.y -= st.camY;    // (on screen between steps)
-}
-
-MODES.waterfall = {
-  // medal (js/medals.js): two computers 72 s with no splashes; one clumsy computer 95-255 s; a scripted kid with the
-  // computer 130-290 s and 1-20 splashes, most of them cheap ones in the pools by the stream and the log
-  medals: { bronze: 'Reach the toucan nest', goals: [{ key: 'time', gold: 240, silver: 450 }, { key: 'splashes', gold: 5, silver: 14, word: 'splash' }] },
-  medalValues() { const s = G.mst.stats; return s ? { time: s.time || G.time, splashes: s.splash[0] + s.splash[1] } : {}; },
-  setup(st, L) { wfallSetup(st, L); },
-  step(dt) { const st = G.mst; if (st.grid) wfallStep(st, dt); },
-  draw() { wfallDraw(); },
-  drawTop() { wfallDrawTop(); },
-  hud() { wfallHud(); },
-  stats() {
-    const st = G.mst, s = st.stats, sp = s.splash[0] + s.splash[1];
-    const words = sp === 0 ? 'Not one splash! Super climbers!' : sp <= 5 ? 'Great teamwork up the falls!' : 'Lots of splashes, and you made it together!';
-    const gold = st.goldUsed.length ? ' · Gold help: ' + st.goldUsed.map(k => ({ jam: 'Big log jam', raft: 'Gold raft' }[k])).join(', ') : '';
-    return [
-      { label: 'Splashes', values: s.splash.slice() },
-      { label: 'Lifts given', values: s.lifts.slice() },
-      { label: 'Gems', value: s.gems + ' of ' + st.gems.length },
-      words,
-      'Vines dropped: Pip ' + s.vines[0] + ', Bo ' + s.vines[1] + ' · Frog bounces ' + s.frogs + ' · Geyser rides ' + s.geysers + gold,
-    ];
+/* ---------- sound ---------- */
+Object.assign(Sfx, {
+  vfallGrip(p) { this.noise(0.07, { f: 900 * p, to: 400, vol: 0.05 }); this.tone(190 * p, 0.06, 'triangle', 0.03, 150 * p); }, vfallLeap(p) { this.tone(280 * p, 0.16, 'sine', 0.045, 520 * p); }, vfallYank() { this.tone(150, 0.22, 'sawtooth', 0.05, 90); this.noise(0.12, { f: 1400, to: 500, vol: 0.07 }); },
+  vfallHold() { this.tone(210, 0.09, 'square', 0.03, 260); this.noise(0.06, { f: 700, to: 500, vol: 0.05 }); }, vfallRumble() { this.noise(1.4, { f: 120, to: 420, vol: 0.2 }); this.tone(52, 1.2, 'sine', 0.14, 70); }, vfallSurge() { this.noise(1.1, { f: 1600, to: 260, vol: 0.24 }); },
+  vfallMonkey() { for (let i = 0; i < 3; i++) this.tone(620 + i * 90, 0.09, 'square', 0.025, 860 + i * 60, i * 0.1); }, vfallCoco() { this.tone(420, 0.09, 'square', 0.06, 180); this.noise(0.05, { f: 2200, to: 900, vol: 0.08 }); }, vfallTear() { this.noise(0.3, { f: 2600, to: 500, vol: 0.1 }); },
+  vfallSnore() { this.tone(58, 0.8, 'sawtooth', 0.035, 84); this.tone(90, 0.7, 'sawtooth', 0.025, 50, 0.9); }, vfallCroak() { for (let i = 0; i < 2; i++) { this.tone(92, 0.26, 'sawtooth', 0.09, 66, i * 0.3); this.tone(140, 0.24, 'square', 0.035, 96, i * 0.3); } }, vfallLick() { this.tone(180, 0.16, 'sine', 0.1, 760); this.noise(0.1, { f: 1200, to: 3000, vol: 0.06 }); },
+  vfallBoing() { this.tone(170, 0.34, 'sine', 0.11, 520); this.tone(340, 0.3, 'triangle', 0.04, 900, 0.04); }, vfallGulp() { this.tone(240, 0.18, 'sine', 0.12, 80); }, vfallSpit() { this.noise(0.2, { f: 700, to: 2400, vol: 0.12 }); this.tone(130, 0.2, 'sine', 0.1, 420); },
+  vfallBlast() { this.noise(2.2, { f: 300, to: 2600, vol: 0.26 }); this.tone(60, 1.6, 'sine', 0.2, 190); }, vfallGong(k) { for (const [f, v] of [[110, 0.16], [221, 0.1], [333, 0.06], [496, 0.05]]) this.tone(f * (k ? 1.5 : 1), 2.2, 'sine', v, f * (k ? 1.49 : 0.99)); }, vfallCrash() { this.noise(0.9, { f: 900, to: 80, vol: 0.24 }); this.tone(70, 0.5, 'sine', 0.2, 36); }, vfallFruit(k) { this.tone(620 * k, 0.08, 'triangle', 0.05, 930 * k); },
+});
+SONGS.bigfalls = {
+  bpm: 138, vol: 0.27, root: 52, scale: 'major', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  inst: { lead: 'flute', bass: 'bass', arp: 'marimba', pad: 'softpad', comp: 'pizz' }, oct: { lead: 1 },
+  bass: '0 . 0 4 . 0 5 4', comp: '. . x . . x . x', arp: '0 2 4 7 4 2 5 4 0 2 4 7 9 7 4 2',
+  drums: { D: 'x..x..x.x.x...x.', e: '..x...x...x.x.x.', z: 'x.xxx.x.x.xxx.x.' },
+  sec: {
+    A: { ch: [0, 4, 5, 3], lead: ['0 2 4 - 7 - 4 -', '6 - 4 1 4 - - .', '5 7 9 - 7 5 4 -', '3 - 5 7 5 - - .'] },
+    A2: { ch: [0, 4, 3, [4, 0]], lead: ['7 - 9 11 9 7 4 -', '8 - 6 4 6 - 8 -', '10 9 7 5 7 - 5 3', '4 6 8 11 7 - - .'] },
+    B: { ch: [5, 3, 0, 4], lead: ['9 - 12 - 11 9 7 -', '10 - 7 5 7 - 10 -', '11 9 7 4 7 9 11 -', '13 - 11 8 6 - - .'], drums: { k: 'x...x...x...x...', D: 'x..x..x.x..x..x.', e: '..xx..x...xx..x.', z: 'xxxxxxxxxxxxxxxx' } },
+    C: { ch: [1, 3, 5, 4], lead: ['. 1 3 5 8 - 5 -', '. 3 5 7 10 - 7 -', '. 5 7 9 12 - 9 -', '11 - 8 - 6 - 4 -'], drums: { t: 'x..x..x.x.x.x.x.', k: 'x.......x.......' } },
   },
 };
 
-/* ---------- sounds ---------- */
-Sfx.extra.waterfallLever = function (p) { this.tone(200 * p, 0.08, 'square', 0.035, 130 * p); this.tone(340 * p, 0.12, 'triangle', 0.04, 560 * p, 0.06); };
-Sfx.extra.waterfallThunk = function () { this.tone(150, 0.12, 'triangle', 0.06, 95); this.noise(0.05, { f: 900, vol: 0.02 }); };
-Sfx.extra.waterfallUp = function (p) { [523 * p, 784 * p].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.waterfallVine = function (p) { this.tone(900 * p, 0.3, 'sine', 0.04, 300 * p); this.tone(300 * p, 0.12, 'triangle', 0.04, null, 0.25); };
-Sfx.extra.waterfallGrab = function (p) { this.tone(400 * p, 0.06, 'triangle', 0.04, 500 * p); };
-Sfx.extra.waterfallSplash = function (p) { this.tone(500 * p, 0.3, 'sine', 0.05, 140 * p); this.tone(1400, 0.08, 'triangle', 0.015, 600, 0.02); this.tone(900, 0.1, 'sine', 0.02, 300, 0.12); };
-Sfx.extra.waterfallPop = function (p) { this.tone(600 * p, 0.08, 'sine', 0.05, 1200 * p); };
-Sfx.extra.waterfallRibbit = function (p) { this.tone(180, 0.07, 'square', 0.035, 140); this.tone(220, 0.08, 'square', 0.035, 160, 0.09); this.tone(500 * p, 0.2, 'sine', 0.04, 1000 * p, 0.02); };
-Sfx.extra.waterfallBoing = function (p) { this.tone(240 * p, 0.2, 'sine', 0.06, 620 * p); };
-Sfx.extra.waterfallWash = function (p) { this.tone(700 * p, 0.25, 'triangle', 0.03, 250 * p); };
-Sfx.extra.waterfallGeyser = function (p) { this.tone(160 * p, 0.35, 'sine', 0.05, 480 * p); };
-Sfx.extra.waterfallPuff = function () { this.tone(120, 0.3, 'triangle', 0.025, 260); };
-Sfx.extra.waterfallGem = function () { this.tone(1320, 0.08, 'triangle', 0.045, 1760); this.tone(1980, 0.1, 'sine', 0.03, null, 0.06); };
-Sfx.extra.waterfallTouch = function (p) { this.tone(660 * p, 0.08, 'sine', 0.04); };
-Sfx.extra.waterfallCp = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.06, null, i * 0.08)); };
-Sfx.extra.waterfallGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.waterfallSection = function () { [392, 523, 659].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.1)); };
-Sfx.extra.waterfallTico = function () { this.tone(1500, 0.05, 'square', 0.012); this.tone(1900, 0.07, 'square', 0.01, null, 0.07); };
-Sfx.extra.waterfallWin = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.06, null, i * 0.1)); };
-MODES.waterfall.test = { WFALL, wfallJob, wfallJobText, wfallStepAt, wfallPostAt, wfallOnDeck, wfallAtLever, wfallGround, wfallStreamAt, wfallGeyserAt };
+/* ---------- the climb ---------- */
+const vfallP = k => (k ? 1.12 : 1), vfallOn = q => q.s === 'stand' || q.s === 'grip';
+function vfallSpill(st, n, x, y) { const k = Math.min(n, st.fruit); st.fruit -= k; for (let i = 0; i < k; i++) st.bits.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -160 - Math.random() * 160, t: 0 }); }
+function vfallFree(q, vx, vy, t = 0.7) { q.no = q.p; q.noT = t; q.p = null; q.l = null; q.s = 'air'; q.vx = vx; q.vy = vy; q.at = 0; q.edge = 0; }
+function vfallKnock(st, q, vx, vy, word) {
+  if (q.safe > 0 || !vfallOn(q) && q.s !== 'hang') return false; const at = [q.x, q.y]; vfallFree(q, vx, vy, 0.9); q.stun = 0.45; q.safe = 1.4; st.falls++; Sfx.play('vfallCoco'); FX.hit(at[0], at[1], { k: 0.6 }); if (word) FX.word(word, at[0], at[1] - 46, '#ffffff', 22); vfallSpill(st, 2, at[0], at[1]); rumble(q.k, 0.6, 0.5, 160); return true;
+}
+function vfallCatch(st, q, only) { // the first creeper within reach (only: over a big gap, nothing but the far side and the partner's own)
+  for (const p of st.C.P) { if (p.off || q.no === p && q.noT > 0 || only && !only.includes(p)) continue; if (q.x > p.x0 - 9 && q.x < p.x1 + 9 && q.y > p.y0 - 7 && q.y < p.y1 + 9) return p; } return null;
+}
+function vfallGrip(st, q, p) { q.s = 'grip'; q.p = p; q.l = null; q.vx = q.vy = 0; q.edge = 0; q.sq = 1; q.x = clamp(q.x, p.x0 + 9, p.x1 - 9); q.y = clamp(q.y, p.y0 + 11, p.y1 - 9); if (p.k === 'dry' && !p.t) p.t = 0.001; Sfx.play('vfallGrip', vfallP(q.k)); FX.leaves(q.x, q.y, p.k === 'dry' ? 4 : 2, p.k === 'dry' ? ['#d9b45a', '#a8843c'] : undefined); }
+function vfallTick(st, dt) {
+  const C = st.C, Q = st.q, ps = G.players; st.t += dt; const t = st.t, low = Math.min(vfallH(Q[0].y), vfallH(Q[1].y)), high = Math.max(vfallH(Q[0].y), vfallH(Q[1].y));
+  // chapters and camps
+  let z = 0; C.Z.forEach((zz, i) => { if (high >= zz.h + 20) z = i; }); if (z > st.z) { st.z = z; HUD.chapter(C.Z[z].name, C.Z[z].sub); }
+  for (const l of C.ledges) if (!l.lit && Q.every(q => vfallH(q.y) > l.h - 4 && q.s !== 'fly') && Q.some(q => q.l === l)) { l.lit = 1; st.camp = l; Sfx.play('flag'); FX.ring((l.x0 + l.x1) / 2, l.y - 40, 90, '#ffe27a', 6, 0.4); }
+  // the start: a tree comes down the falls
+  if (!st.tree && t > 0.8) { st.tree = { y: vfallY(900), v: 200, x: 690, a: 0.2 }; Sfx.play('vfallRumble'); } if (st.tree && !st.tree.done) { const q = st.tree; q.v += 900 * dt; q.y += q.v * dt; q.a += dt * 1.6; if (q.y > vfallY(20)) { q.done = 1; Sfx.play('vfallCrash'); fxShake(0.4); FX.splash(q.x, vfallY(24), 5, '#e8fbff'); FX.splash(q.x - 70, vfallY(20), 3, '#e8fbff'); FX.word('KER-SPLASH!', q.x - 90, vfallY(190), '#ffffff', 30); } }
+  // things that move
+  const wheelA = t * 0.52; for (const p of C.P) {
+    if (p.k === 'log') { const c = ((t * 68 + p.n * 120) % 960), h = 3470 - c, x = p.x + Math.sin(t * 1.3 + p.n) * 5, y = vfallY(h); p.dx = p.off ? 0 : x - 66 - p.x0; p.dy = p.off ? 0 : y - 22 - p.y0; p.off = h > 3452 || h < 2725; p.h = h; p.x0 = x - 66; p.x1 = x + 66; p.y0 = y - 22; p.y1 = y + 22; }
+    else if (p.k === 'pad') { const a = wheelA + p.n * Math.PI / 3, x = 822 + Math.cos(a) * 132, y = vfallY(4080) - Math.sin(a) * 132; p.dx = p.x0 ? x - 36 - p.x0 : 0; p.dy = p.x0 ? y - 26 - p.y0 : 0; p.x0 = x - 36; p.x1 = x + 36; p.y0 = y - 26; p.y1 = y + 26; }
+    else if (p.k === 'dry') { if (p.t > 0) { p.t += dt; if (p.t > 2.9 && !p.off) { p.off = 1; p.t0 = t; Sfx.play('vfallTear'); FX.leaves((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, 14, ['#d9b45a', '#a8843c', '#8f6a2c']); } if (p.off && p.t > 6.2) { p.off = 0; p.t = 0; } } }
+  }
+  const alive = st.won ? 0 : 1; vfallSurge(st, dt); vfallMonkeys(st, dt); if (st.z >= 4 || st.toad.s !== 'sleep') vfallToad(st, dt); else if ((st.snore = (st.snore || 0) - dt) < 0 && st.z === 3) { st.snore = 2.6; Sfx.play('vfallSnore'); }
+  // the heroes
+  for (const q of Q) {
+    const p = ps[q.k], o = Q[1 - q.k], inp = p.input, hop = p.pendingJump; p.pendingJump = false; p.pendingAct = false; q.stun = Math.max(0, q.stun - dt); q.safe = Math.max(0, q.safe - dt); q.noT = Math.max(0, q.noT - dt); q.sq = Math.max(0, q.sq - dt * 4); q.taut = Math.max(0, q.taut - dt * 3);
+    const free = q.stun <= 0 && alive, dx = free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, up = free && (inp.up || inp.jump), dn = free && inp.down; if (dx) q.face = dx;
+    const was = q.brace; q.brace = free && inp.act && q.s === 'grip' || free && inp.act && q.s === 'stand' && o.s === 'hang'; if (q.brace && !was) { q.bt = 0; Sfx.play('vfallHold'); q.sq = 1; } if (q.brace) q.bt += dt; q.at += dt;
+    const load = o.s === 'hang', far = (nx, ny) => { if (st.blast || !vfallOn(o)) return false; const d0 = Math.hypot(q.x - o.x, q.y - o.y), d1 = Math.hypot(nx - o.x, ny - o.y); if (d1 > VFALL.L - 4 && d1 > d0) { q.taut = 1; return true; } return false; };
+    if (q.s === 'grip') {
+      const P = q.p; if (P.off) { vfallFree(q, 0, 40, 0.3); FX.word('Snap!', q.x, q.y - 40, '#ffffff', 20); } else {
+        q.x += P.dx; q.y += P.dy; if ((P.dx || P.dy) && vfallOn(o) && Math.hypot(q.x - o.x, q.y - o.y) > VFALL.L + 14) vfallFree(q, 0, 0, 0.5);
+        else if (!q.brace) {
+          const wet = vfallWet(q.x, vfallH(q.y)) ? 0.86 : 1, sp = (load ? 0.42 : 1) * wet, dg = dx && (up || dn) ? 0.8 : 1, vx = dx * VFALL.side * sp * dg, vy = (up ? -VFALL.up : dn ? 220 : 0) * sp * dg, nx = clamp(q.x + vx * dt, P.x0 + 9, P.x1 - 9), ny = clamp(q.y + vy * dt, P.y0 + 11, P.y1 - 9); q.vx = vx; q.vy = vy; const cx = nx, cy = ny;
+          if (!far(cx, cy)) { q.x = cx; q.y = cy; } else { if (vy && !far(q.x, cy)) q.y = cy; else if (vx && !far(cx, q.y)) q.x = cx; q.vx = q.vy = 0; }
+          // at the edge and still pushing: leap
+          const atX = dx && (dx > 0 ? q.x >= P.x1 - 9.5 : q.x <= P.x0 + 9.5), atT = up && q.y <= P.y0 + 11.5, atB = dn && q.y >= P.y1 - 9.5; q.edge = atX || atT || atB ? q.edge + dt : 0;
+          if (q.edge > (atB && !atX ? 0.3 : 0.09) && !load) { if (atB && !atX) vfallFree(q, 0, 60, 0.5); else { vfallFree(q, atT && !atX ? dx * 190 : dx * 268, atT ? -475 : up ? -430 : -330, 0.45); q.sq = 1; Sfx.play('vfallLeap', vfallP(q.k)); FX.leaves(q.x, q.y + 14, 2); } }
+          else if (hop && !inp.up && (dx || up)) { vfallFree(q, dx * 268, -430, 0.45); Sfx.play('vfallLeap', vfallP(q.k)); }
+        } else q.vx = q.vy = 0;
+      }
+    } else if (q.s === 'stand') {
+      const l = q.l; q.vx += clamp(dx * 214 - q.vx, -1700 * dt, 1700 * dt); const nx = q.x + q.vx * dt; if (!far(nx, q.y)) q.x = nx; else q.vx = 0; q.y = l.y - VFALL.foot; if (load && o.hang > 60 && dx) q.x -= q.vx * dt * 0.5;
+      if ((hop || up && q.at > 0.25) && !q.brace) { q.s = 'air'; q.vy = -580; q.l = null; q.at = 0; q.sq = 0.6; Sfx.play('vfallLeap', vfallP(q.k)); } else if (q.x < l.x0 - 4 || q.x > l.x1 + 4) { q.s = 'air'; q.l = null; q.vy = 0; q.at = 0; } else if (dn && hop) { q.s = 'air'; q.l = null; q.vy = 60; q.y += 6; }
+    } else if (q.s === 'air' || q.s === 'glide') {
+      if (q.s === 'glide') { q.vx += clamp(dx * 280 - q.vx, -900 * dt, 900 * dt); q.vy += clamp((dn ? 250 : up ? 92 : 138) - q.vy, -900 * dt, 900 * dt); if (q.x < 330) q.vx = Math.max(q.vx, 60); if (q.x > 1170) q.vx = Math.min(q.vx, -60); }
+      else { q.vx += clamp(dx * 268 - q.vx, -760 * dt, 760 * dt) * (q.stun > 0 ? 0.2 : 1); q.vy = Math.min(q.vy + VFALL.g * dt, 680); }
+      const y0 = q.y; q.x += q.vx * dt; q.y += q.vy * dt; const g = q.s === 'air' && q.at > 0.1 && q.stun <= 0 && vfallCatch(st, q); if (g) vfallGrip(st, q, g);
+      else { if (q.vy > 0) for (const l of C.ledges) if (q.x > l.x0 - 6 && q.x < l.x1 + 6 && y0 + VFALL.foot <= l.y + 1 && q.y + VFALL.foot >= l.y) { q.y = l.y - VFALL.foot; q.s = 'stand'; q.l = l; q.no = null; q.at = 0; q.sq = clamp(q.vy / 600, 0.3, 1); q.vy = 0; if (l.camp === 5 && !st.land[q.k]) st.land[q.k] = 1; FX.dust(q.x, l.y, 0, 5, 'rgba(255,255,255,0.6)'); break; }
+        if (q.s === 'air' && !st.blast && vfallOn(o)) { const d = Math.hypot(q.x - o.x, q.y - o.y); if (d > VFALL.L) { const v = Math.hypot(q.vx, q.vy); q.s = 'hang'; q.hang = VFALL.L; q.at = 0; Sfx.play('vfallYank'); if (o.brace) { st.saves++; FX.word('Got you!', o.x, o.y - 42, PCOL[o.k], 22); } else { if (v > 330 && o.s === 'grip') { o.y = Math.min(o.p.y1 - 9, o.y + 20); FX.leaves(o.x, o.y, 6); } o.sq = 1; } } }
+      }
+    } else if (q.s === 'hang') {
+      if (st.blast || !vfallOn(o)) { q.s = 'air'; q.at = 0.2; } else {
+        const pull = (up ? 100 : 0) + (o.brace ? 135 : 0) - (dn && !o.brace ? 150 : 0); q.hang = clamp(q.hang - pull * dt, 44, VFALL.L); let rx = q.x - o.x, ry = q.y - o.y, r = Math.hypot(rx, ry) || 1; const tx = ry / r, ty = -rx / r;
+        q.vy += VFALL.g * 0.9 * dt; if (dx && ry > 0) { const a = dx * 470 * Math.max(0, ry / r); q.vx += tx * a * dt * Math.sign(tx || 1); q.vy += ty * a * dt * Math.sign(tx || 1); } const dmp = Math.exp(-dt * (dx ? 0.12 : 0.7)); q.vx *= dmp; q.vy *= dmp; const sp = Math.hypot(q.vx, q.vy); if (sp > 660) { q.vx *= 660 / sp; q.vy *= 660 / sp; }
+        const y0 = q.y; q.x += q.vx * dt; q.y += q.vy * dt; rx = q.x - o.x; ry = q.y - o.y; r = Math.hypot(rx, ry) || 1; if (r > q.hang) { q.x = o.x + rx / r * q.hang; q.y = o.y + ry / r * q.hang; const vr = (q.vx * rx + q.vy * ry) / r; if (vr > 0) { q.vx -= rx / r * vr; q.vy -= ry / r * vr; } }
+        const sw = o.p && C.route[C.route.indexOf(o.p) + 1], g = q.at > 0.12 && q.stun <= 0 && vfallCatch(st, q, sw && sw.swing ? [sw, o.p] : null); if (g && (g !== o.p || up || o.brace && !dx)) vfallGrip(st, q, g);
+        else if (q.hang <= 52 && (up || o.brace)) { if (o.s === 'grip') { q.x = o.x + (q.x < o.x ? -16 : 16); q.y = o.y + 24; q.no = null; vfallGrip(st, q, o.p); } else { q.s = 'air'; q.vy = -560; q.vx = 0; q.at = 0; q.no = null; } }
+        else if (q.vy > 0 && !(sw && sw.swing)) for (const l of C.ledges) if (q.x > l.x0 - 4 && q.x < l.x1 + 4 && y0 + VFALL.foot <= l.y + 1 && q.y + VFALL.foot >= l.y) { q.y = l.y - VFALL.foot; q.s = 'stand'; q.l = l; q.no = null; q.at = 0; q.vy = 0; break; }
+      }
+    } else if (q.s === 'fly') vfallFly(st, q, dt);
+    // both on the loose: the rope still ties them
+    if (!st.blast && q.k === 1 && q.s === 'air' && o.s === 'air') { const rx = q.x - o.x, ry = q.y - o.y, r = Math.hypot(rx, ry); if (r > VFALL.L) { const e = (r - VFALL.L) / 2 / r; q.x -= rx * e; q.y -= ry * e; o.x += rx * e; o.y += ry * e; } }
+    const h = vfallH(q.y); if (h > 3520 && h < 6700 && q.s !== 'fly') { const a = vfallL(h) + 16, b = vfallR(h) - 16; if (q.x < a) { q.x = a; q.vx = Math.abs(q.vx) * 0.3; } if (q.x > b) { q.x = b; q.vx = -Math.abs(q.vx) * 0.3; } } else { if (q.x < 20) { q.x = 20; q.vx = Math.max(0, q.vx); } if (q.x > 1480) { q.x = 1480; q.vx = Math.min(0, q.vx); } }
+    p.x = q.x - 11; p.y = q.y - 9; p.vx = q.vx; p.vy = q.vy;
+  }
+  // both let go: Tico the toucan brings them back to the last creeper they both held
+  for (const q of Q) if (q.p && q.p.k === 'vine') q.last = Math.max(q.last, C.route.indexOf(q.p)); const loose = !st.blast && Q.every(q => !vfallOn(q) && q.s !== 'fly' && q.s !== 'glide'); st.loose = loose ? st.loose + dt : 0;
+  if (loose) { const B = C.route[Math.min(Q[0].last, Q[1].last)], H1 = Math.min(vfallH(Q[0].y), vfallH(Q[1].y)); if (H1 < 14 || st.loose > 1.15) { st.falls++; vfallSpill(st, 4, Q[0].x, Q[0].y); if (H1 < 40) { Sfx.play('vfallCrash'); FX.splash(Q[0].x, vfallY(20), 2, '#e8fbff'); } Sfx.play('vfallMonkey'); st.tico = 1; Q.forEach(q => vfallThrow(q, B ? (B.x0 + B.x1) / 2 + (q.k ? 20 : -20) : 190 + q.k * 70, B ? Math.min(B.y1 - 30, B.y0 + 90) + q.k * 30 : vfallY(40) - VFALL.foot, 0.9, 'carry')); } }
+  if (st.tico && Q.every(q => q.s !== 'fly')) st.tico = 0;
+  if (!st.blast && Q.every(q => vfallH(q.y) > 6450)) vfallBlast(st);
+  if (st.blast) vfallTop(st, dt);
+  // fruit
+  st.runT -= dt; for (const n of C.N) { if (n.got) continue; for (const q of Q) if (Math.abs(n.x - q.x) < 34 && Math.abs(n.y - q.y) < 34) { n.got = 1; const v = n.k === 'mango' ? 5 : 1; st.fruit += v; st.run = st.runT > 0 ? Math.min(9, st.run + 1) : 0; st.runT = 0.9; Sfx.play('vfallFruit', 1 + st.run * 0.06); FX.glint(n.x, n.y); if (v > 1) FX.word('+5', n.x, n.y - 24, '#ffd447', 22); break; } }
+  for (const b of st.bits) { b.t += dt; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } st.bits = st.bits.filter(b => b.t < 1.4);
+  vfallCam(st);
+}
+function vfallThrow(q, x, y, T1, how, then) { Object.assign(q, { s: 'fly', p: null, l: null, f: { x0: q.x, y0: q.y, x1: x, y1: y, t: 0, T: T1, how, then }, vx: 0, vy: 0, stun: 0, brace: false }); }
+function vfallFly(st, q, dt) {
+  const f = q.f; f.t += dt; const u = clamp(f.t / f.T, 0, 1);
+  if (f.how === 'gulp') { q.x = st.toad.x + (q.k ? 16 : -16); q.y = st.toad.y - 60; if (u >= 1) f.then(); return; }
+  const e = f.how === 'carry' ? u * u * (3 - 2 * u) : u, x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * 3.14) * (f.how === 'carry' ? 60 : 130); q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; q.x = x; q.y = y;
+  if (u >= 1) { q.vx = q.vy = 0; q.safe = 1.2; q.at = 0; q.no = null; const P = vfallCatch(st, q); if (P) vfallGrip(st, q, P); else { q.s = 'air'; } }
+}
+/* the falls take a breath, then a wall of water comes down: hold on */
+function vfallSurge(st, dt) {
+  const s = st.surge, Q = st.q, inn = Q.some(q => { const h = vfallH(q.y); return h > 2390 && h < 3465 && q.x > 505 && q.x < 1070; }) && !st.blast; s.t += dt;
+  if (s.s === 'idle') { if (!inn) s.t = Math.min(s.t, 3.4); else if (s.t > 6.4) { s.s = 'warn'; s.t = 0; Sfx.play('vfallRumble'); if (!s.n) HUD.say('Hold on tight!', 2.2); s.n = (s.n || 0) + 1; } }
+  else if (s.s === 'warn') { if (Math.random() < dt * 20) fxAdd({ kind: 'drop', x: 520 + Math.random() * 470, y: Cam.view().y, vx: 0, vy: 500, life: 1, col: '#ffffff', size: 3, grav: 700 }); fxShake(0.05); if (s.t > 1.45) { s.s = 'go'; s.t = 0; s.y = Math.max(vfallY(3480), Cam.view().y - 60); s.hit = [0, 0]; Sfx.play('vfallSurge'); } }
+  else { const y0 = s.y; s.y += 1500 * dt; fxShake(0.12); for (const q of Q) if (!s.hit[q.k] && q.y > y0 - 30 && q.y <= s.y) { const h = vfallH(q.y); if (h > 3470 || q.x < 505 || q.x > 1000) continue; s.hit[q.k] = 1; FX.splash(q.x, q.y - 16, 1.6, '#f2fdff'); if (vfallOn(q)) { if (q.brace) { st.held++; FX.word('Held!', q.x, q.y - 44, '#ffd447', 24); Sfx.play('vfallHold'); q.safe = 1; } else if (q.s === 'grip') vfallKnock(st, q, (Math.random() - 0.5) * 60, 260, 'Whoosh!'); } else if (q.s !== 'fly') q.vy += 180; } if (s.t > 1.3) { s.s = 'idle'; s.t = 0; } }
+}
+function vfallMonkeys(st, dt) {
+  for (const m of st.C.monkeys) {
+    m.t -= dt; if (m.s === 'dizzy') continue; const near = st.q.filter(q => vfallOn(q) && Math.abs(q.y - m.y) < 270 && Math.abs(q.x - m.x) < 420);
+    if (m.s === 'idle' && m.t < 0 && near.length) { m.s = 'aim'; m.t = 0.75; m.g = near[(m.n = (m.n || 0) + 1) % near.length]; Sfx.play('vfallMonkey'); }
+    else if (m.s === 'aim') { if (m.t < 0) { m.s = 'idle'; m.t = 2.1; const q = m.g; m.c = { x0: m.x + m.d * 18, y0: m.y - 26, x1: q.x + q.vx * 0.25, y1: q.y + q.vy * 0.25, t: 0, T: 0.8 }; } }
+    const c = m.c; if (c) {
+      c.t += dt; const u = c.t / c.T; c.x = c.x0 + (c.x1 - c.x0) * u; c.y = c.y0 + (c.y1 - c.y0) * u - Math.sin(Math.min(1, u) * 3.14) * 70 + (u > 1 ? (u - 1) * (u - 1) * 420 : 0); c.r = c.t * 9;
+      if (c.back) { if (u >= 1) { m.c = null; m.s = 'dizzy'; Sfx.play('vfallCoco'); FX.hit(m.x, m.y - 24, { k: 0.8 }); FX.word('BONK!', m.x, m.y - 70, '#ffd447', 28); st.fruit += 5; st.bonk++; for (let i = 0; i < 5; i++) st.bits.push({ x: m.x, y: m.y - 20, vx: (Math.random() - 0.5) * 260, vy: -260 - Math.random() * 120, t: 0 }); } continue; }
+      for (const q of st.q) if (u > 0.3 && u < 1.25 && Math.hypot(q.x - c.x, q.y - c.y) < 27) { if (vfallOn(q) && q.brace) { m.c = { x0: c.x, y0: c.y, x1: m.x, y1: m.y - 26, t: 0, T: 0.5, back: 1 }; Sfx.play('vfallCoco'); FX.hit(c.x, c.y, { k: 0.5 }); st.held++; } else if (q.safe <= 0 && vfallOn(q)) { vfallKnock(st, q, Math.sign(c.x1 - c.x0) * 130, -120, 'Bonk!'); m.c = null; } break; }
+      if (m.c === c && u > 2) m.c = null;
+    }
+  }
+}
+/* Old Croak: he wakes, the water rises with him, and he is hungry. Hold on and his tongue snaps back in his face */
+function vfallToad(st, dt) {
+  const T1 = st.toad, Q = st.q, C = st.C, lowH = Math.min(...Q.map(q => vfallH(q.y))); T1.t += dt; T1.open = Math.max(0, T1.open - dt * 3);
+  if (T1.s === 'sleep') { if (st.camp.camp === 4 && (lowH > 4752 || Math.max(...Q.map(q => vfallH(q.y))) > 4830)) { T1.s = 'wake'; T1.t = 0; Sfx.play('vfallCroak'); Sfx.play('vfallRumble'); fxShake(0.35); T1.open = 1; T1.x = 560; st.water = 4330; Cam.punch(0.05); } else return; }
+  if (T1.s === 'gone' || T1.s === 'belly') return;
+  if (T1.s !== 'fly') { const v = T1.s === 'wake' ? 150 : clamp(62 + (lowH - st.water - 200) * 0.9, 44, 240); if (!st.blast) st.water = Math.min(st.water + v * dt, 6480); T1.h = st.water + 8 + Math.sin(st.t * 2) * 6; T1.y = vfallY(T1.h); const mid = clamp((Q[0].x + Q[1].x) / 2, 500, 620); T1.x += (mid - T1.x) * dt * 1.2; }
+  if (st.blast) return;
+  if (T1.s === 'wake' && T1.t > 2.4) { T1.s = 'wait'; T1.t = 0; }
+  const m = [T1.x, T1.y - 92]; if (T1.s === 'wait' && T1.t > 1.5) { const can = Q.filter(q => vfallOn(q)); if (can.length) { T1.g = can.length > 1 ? can[(T1.n = (T1.n || 0) + 1) % 2] : can[0]; T1.s = 'aim'; T1.t = 0; T1.ax = T1.g.x; T1.ay = T1.g.y; } }
+  else if (T1.s === 'aim') { if (T1.t < 0.9) { T1.ax = T1.g.x; T1.ay = T1.g.y; } T1.open = Math.min(1, T1.t * 1.4); if (T1.t > 1.12) { T1.s = 'lick'; T1.t = 0; Sfx.play('vfallLick'); } }
+  else if (T1.s === 'lick') {
+    T1.open = 1; T1.u = clamp(T1.t / 0.13, 0, 1); if (T1.u >= 1 && !T1.hit) { T1.hit = 1; const q = T1.g; if (Math.hypot(q.x - T1.ax, q.y - T1.ay) < 40 && vfallOn(q)) { if (q.brace) { T1.s = 'held'; T1.t = 0; st.held++; q.safe = 1.4; Sfx.play('vfallYank'); } else { const [dx, dy] = [m[0] - q.x, m[1] - q.y], d = Math.hypot(dx, dy); vfallKnock(st, q, dx / d * 170, 240, 'Slurp!'); } } else { FX.ring(T1.ax, T1.ay, 26, '#ff9fc0', 4, 0.25); st.held++; } }
+    if (T1.t > 0.42) { T1.s = 'wait'; T1.t = 0; T1.hit = 0; }
+  } else if (T1.s === 'held') { T1.open = 1; T1.ax = T1.g.x; T1.ay = T1.g.y; if (T1.t > 0.5 || !vfallOn(T1.g)) { T1.s = 'ouch'; T1.t = 0; T1.hit = 0; Sfx.play('vfallBoing'); FX.word('BOING!', T1.x, T1.y - 170, '#ffd447', 30); FX.hit(T1.x, T1.y - 100, { k: 0.8 }); st.water -= 60; st.fruit += 3; for (let i = 0; i < 3; i++) st.bits.push({ x: T1.x, y: T1.y - 110, vx: (Math.random() - 0.5) * 260, vy: -300, t: 0 }); } }
+  else if (T1.s === 'ouch' && T1.t > 1.5) { T1.s = 'wait'; T1.t = 0; }
+  // caught by the water: gulp, and spat back up
+  for (const q of Q) if (q.s !== 'fly' && vfallH(q.y) < st.water + 10) { st.falls++; vfallSpill(st, 3, q.x, q.y); FX.splash(q.x, q.y, 2, '#cfeff0'); Sfx.play('vfallGulp'); FX.word('Gulp!', T1.x, T1.y - 190, '#ffffff', 26); T1.open = 0; vfallThrow(q, 0, 0, 0.65, 'gulp', () => { const o = Q[1 - q.k], S0 = C.P.filter(p => (p.k === 'vine' || p.k === 'dry') && !p.off && vfallH(p.y0) > st.water + 230 && p.h0 > 4700).sort((a, b) => (vfallOn(o) ? Math.abs(a.y0 - o.y) - Math.abs(b.y0 - o.y) : b.y0 - a.y0))[0]; q.x = T1.x; q.y = T1.y - 90; T1.open = 1; Sfx.play('vfallSpit'); FX.splash(T1.x, T1.y - 100, 1.4, '#d9f7ff'); FX.word('PTOO!', T1.x, T1.y - 180, '#ffd447', 26); const y = Math.min(S0.y1 - 30, Math.max(S0.y0 + 40, vfallOn(o) ? o.y : S0.y1 - 60)); vfallThrow(q, (S0.x0 + S0.x1) / 2, y, 0.55, 'spit'); }); }
+}
+/* the water finds the way out */
+function vfallBlast(st) { st.blast = 0.001; st.surge.s = 'idle'; Sfx.play('vfallBlast'); fxShake(0.7); Cam.punch(0.08); FX.word('WHOOOOSH!', 575, vfallY(6700), '#ffffff', 34); st.z = 5; for (const q of st.q) { q.p = q.l = null; q.brace = false; q.s = 'fly'; q.f = { how: 'none', t: 0, T: 99, x0: q.x }; q.bx = q.x; q.by = q.y; } st.toad.s = 'fly'; st.toad.t = 0; }
+function vfallTop(st, dt) {
+  const Q = st.q, T1 = st.toad; st.blast += dt; const b = st.blast, T2 = 2.3, top = 8290, x0 = 575, e = u => 1 - Math.pow(1 - u, 2.1);
+  if (b < 0.5) st.water = Math.min(6560, st.water + 600 * dt);
+  for (const q of Q) if (q.s === 'fly' && q.f.how === 'none') { const u = clamp((b - 0.15 - q.k * 0.06) / T2, 0, 1), y1 = vfallY(top - q.k * 40), inp = G.players[q.k].input; q.f.x0 += ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 110 * dt; const gx = x0 + (q.k ? 34 : -34) + Math.sin(b * 5 + q.k * 2) * 10, x = q.bx + (gx - q.bx) * clamp(u * 7, 0, 1) + (u > 0.35 ? (q.f.x0 - q.bx) * 0.7 : 0), y = q.by + (y1 - q.by) * e(u); q.vy = (y - q.y) / dt; q.x = x; q.y = y; q.rot = u < 0.9 ? b * 7 * (q.k ? -1 : 1) : 0; if (u >= 1) { q.s = 'glide'; q.at = 0; q.rot = 0; q.vx = (q.k ? 1 : -1) * 60; q.vy = 0; Sfx.play('vfallLeap', vfallP(q.k)); FX.leaves(q.x, q.y - 40, 8); if (!st.flapSaid) { st.flapSaid = 1; HUD.chapter('Above the Clouds', 'Steer the leaf to the fruit'); } } }
+  // the toad comes up too, and lands first
+  if (T1.s === 'fly') { T1.t += dt; const u = clamp((b - 0.05) / (T2 + 1.5), 0, 1), X1 = 560; T1.open = 1; if (u < 0.55) { const w = e(u / 0.55); T1.h = 6480 + (8030 - 6480) * w; T1.x += (x0 - T1.x) * dt * 5; } else { const w = (u - 0.55) / 0.45; T1.h = 8030 - (8030 - 7300) * w * w; T1.x += (X1 - T1.x) * dt * 3; } T1.y = vfallY(T1.h); T1.rot = u * 9.42; if (u >= 1) { T1.s = 'belly'; T1.t = 0; T1.x = X1; T1.rot = 0; T1.sq = 1; Sfx.play('vfallCrash'); Sfx.play('vfallBoing'); fxShake(0.4); FX.dust(X1, vfallY(7300), 0, 16, 'rgba(255,240,220,0.8)'); } }
+  if (T1.s === 'belly') { T1.t += dt; T1.sq = Math.max(0, (T1.sq || 0) - dt * 2.4); const top1 = vfallY(7300) - 88; for (const q of Q) if ((q.s === 'air' || q.s === 'glide' || q.s === 'stand') && Math.abs(q.x - T1.x) < 92 && q.y + VFALL.foot > top1 && q.y < vfallY(7300) && (q.vy >= 0)) { q.s = 'air'; q.l = null; q.at = 0; q.vy = -900; q.y = top1 - VFALL.foot - 1; T1.sq = 1; Sfx.play('vfallBoing'); FX.ring(q.x, top1, 60, '#fff0a0', 5, 0.3); } else if (q.s === 'glide' && vfallH(q.y) < 7345) q.s = 'air'; }
+  // the sun gong
+  const g = st.gong; g.sw = Math.max(0, g.sw - dt); for (const q of Q) if (!g.hit[q.k] && q.s === 'air' && st.toad.s === 'belly' && Math.hypot(q.x - 800, q.y - vfallY(7300 + 250)) < 76) { g.hit[q.k] = 1; g.sw = 1.6; Sfx.play('vfallGong', g.hit[0] && g.hit[1] ? 1 : 0); fxShake(0.25); FX.hit(800, vfallY(7550), { k: 1.1 }); FX.ring(800, vfallY(7550), 150, PCOL[q.k], 10, 0.5); FX.word('GONNNG!', 800, vfallY(7660), PCOL[q.k], 30); q.vx = -q.vx * 0.4; if (g.hit[0] && g.hit[1]) { st.won = 0.001; Sfx.play('win'); } }
+  if (st.won) { st.won += dt; if ((st.fw -= dt) < 0) { st.fw = 0.3; const x = 780 + (Math.random() - 0.5) * 760, y = vfallY(7560) - Math.random() * 190, c = ['#ffd447', '#ff8f6a', '#7fe0c8', '#ff9fd0'][Math.floor(Math.random() * 4)]; FX.ring(x, y, 80, c, 5, 0.5); FX.sparks(x, y, 20, c, null, 0, 320); FX.leaves(x, y, 6, ['#ff9fd0', '#ffd447', '#ffffff']); Sfx.play('pop'); } for (const q of Q) if (q.s === 'stand' && st.won > 0.9 && st.won < 2.6 && q.at > 0.12 + q.k * 0.1) { q.s = 'air'; q.vy = -430; q.at = 0; } if (st.won > 3.1 && !st.over) { st.over = 1; levelClear(); } }
+}
+const vfallTopH = st => Math.max(vfallH(st.q[0].y), vfallH(st.q[1].y));
+function vfallCam(st, snap) {
+  const Q = st.q, z = st.z, ax = (Q[0].x + Q[1].x) / 2, ay = (Q[0].y + Q[1].y) / 2, dy = Math.abs(Q[0].y - Q[1].y), T1 = st.toad; let w = [900, 880, 980, 960, 930, 1080][z] + Math.max(0, dy - 200) * 0.8, cx = ax, cy = ay - 58;
+  if (z === 0) { cx = ax + 130; if (vfallTopH(st) < 330) cy = Math.max(cy, vfallY(230)); } if (z === 1) cx = ax + 60; if (z === 2) { cx = ax * 0.5 + 745 * 0.5; cy = ay - 70; } if (z === 3) cx = ax * 0.7 + 850 * 0.3; if (z === 4) { cx = 556; cy = ay + (T1.s === 'wake' ? 90 : 54); } if (z === 5) { w = st.land[0] && st.land[1] || st.won ? 960 : 1180; if (Q.some(q => q.s === 'fly')) { w = 1100; cy = ay - 60; } else cy = Math.min(ay + 40, vfallY(7300) - 200); cx = st.land[0] && st.land[1] ? 720 : ax; }
+  const k = snap ? 1 : 0.03; st.cw = snap ? w : st.cw + (w - st.cw) * 0.02; st.cx = snap ? cx : st.cx + (cx - st.cx) * k; const ky = snap ? 1 : z === 5 && Q.some(q => q.s === 'fly') ? 0.09 : 0.045; st.cy = snap ? cy : st.cy + (cy - st.cy) * ky; const h = st.cw * H / W; let x = clamp(st.cx - st.cw / 2, 0, VFALL.W - st.cw), y = Math.min(st.cy - h / 2, VFALL.H + 60 - h);
+  Cam.show(x, y, st.cw, h, 0.4); if (snap || 1) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place(); }
+}
+
+/* ---------- pictures ---------- */
+// the rock's colours by height: [height, stone, moss, rim]
+const VFALL_PAL = [[0, '#8a8c5c', '#79bb4a', '#e6f0a8'], [1100, '#b98d56', '#96c04a', '#ffeeb0'], [2300, '#97987a', '#68ba74', '#e8f6d0'], [3450, '#5c8282', '#4aa58c', '#d6fff4'], [3800, '#2c4c5a', '#2f8a82', '#8ff0e0'], [6400, '#33465c', '#3a8580', '#a0e6ff'], [6750, '#8a6052', '#9aa848', '#ffd9a0'], [7300, '#b07a50', '#c2b04a', '#ffeab8']];
+function vfallPal(h, k) { let i = 1; while (i < VFALL_PAL.length - 1 && VFALL_PAL[i][0] < h) i++; const a = VFALL_PAL[i - 1], b = VFALL_PAL[i]; return Brush.mix(a[k], b[k], clamp((h - a[0]) / (b[0] - a[0]), 0, 1)); }
+const VFALL_LOOKS = {
+  out: { dayCol: '#fffaf0', sun: [760, 90], sunCol: '#fff4c8', rays: 0.42, mist: 0.05, mistCol: '#dff6f4', shadowTint: '#1a4a4a', vignette: 0.16, deep: 0.04, shadow: 0.3 },
+  cave: { day: 0.76, dayCol: '#c4f0ee', rays: 0, mist: 0.16, mistCol: '#4fb8b0', shadowTint: '#04202a', vignette: 0.36, bloom: 0.34, deep: 0.14 },
+  flood: { day: 0.76, dayCol: '#c8e2ff', rays: 0, mist: 0.2, mistCol: '#58b0c8', shadowTint: '#081a34', vignette: 0.38, bloom: 0.34, deep: 0.14 },
+  top: { dayCol: '#ffeedd', sun: [250, 170], sunCol: '#ffd9a0', rays: 0.5, mist: 0.03, mistCol: '#ffd0b0', shadowTint: '#4a2a50', vignette: 0.14, deep: 0.05 },
+};
+const VFALL_ART = {
+  // one piece of the cliff, N px square, its top left corner at X0, Y0 of the level
+  rock(X0, Y0, N) {
+    return c => {
+      const hm = vfallH(Y0 + N / 2), base = vfallPal(hm, 1), rnd = (a, b, s) => ((hash(a * 7 + s, b * 13 + s * 3) >>> 0) % 1000) / 1000, edge = d => { const L = []; for (let y = Y0 - 40; y <= Y0 + N + 40; y += 8) { const h = vfallH(y); L.push([d < 0 ? vfallL(h) : vfallR(h), y]); } return L; };
+      c.translate(-X0, -Y0); c.lineJoin = 'round';
+      for (const d of [-1, 1]) {
+        const E = edge(d), far = d < 0 ? -80 : VFALL.W + 80, lo = Math.min(...E.map(q => q[0])), hi = Math.max(...E.map(q => q[0])); if (d < 0 ? X0 > hi + 30 : X0 + N < lo - 30) continue;
+        const top = vfallY(7300), path = () => { c.beginPath(); c.moveTo(far, Math.max(top, Y0 - 40)); for (const [x, y] of E) if (y >= top) c.lineTo(x, y); c.lineTo(far, Y0 + N + 40); c.closePath(); };
+        c.save(); path(); const g = c.createLinearGradient(0, Y0, 0, Y0 + N); g.addColorStop(0, vfallPal(vfallH(Y0), 1)); g.addColorStop(1, vfallPal(vfallH(Y0 + N), 1)); c.fillStyle = g; c.fill(); c.clip();
+        // big blocks, each lit from the upper left
+        const cw = 96, ch = 62, P = (i, j) => [i * cw + (j & 1) * cw * 0.5 + (rnd(i, j, 1) - 0.5) * 46, j * ch + (rnd(i, j, 2) - 0.5) * 30], i0 = Math.floor(X0 / cw) - 2, i1 = Math.ceil((X0 + N) / cw) + 1, j0 = Math.floor(Y0 / ch) - 1, j1 = Math.ceil((Y0 + N) / ch) + 1;
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const A = P(i, j), B = P(i + 1, j), C2 = P(i + 1 - (j & 1 ? 0 : 1) + (j & 1), j + 1), D = P(i - (j & 1 ? 0 : 1) + (j & 1), j + 1), q = rnd(i, j, 3), col = vfallPal(vfallH(A[1]), 1), k = 0.55 + rnd(i, j, 4) * 0.45;
+          const mx = (A[0] + B[0]) / 2, my = (A[1] + D[1]) / 2, gg = c.createLinearGradient(mx, my - 34, mx + 14, my + 36); gg.addColorStop(0, Brush.lite(col, 0.06 + q * 0.2)); gg.addColorStop(1, Brush.dark(col, 0.14 + q * 0.16)); const poly = s => { c.beginPath(); c.moveTo(A[0] + s, A[1] + s); c.quadraticCurveTo(mx, A[1] - 6 + s, B[0] - s, B[1] + s); c.quadraticCurveTo(B[0] + 5 - s, my, C2[0] - s, C2[1] - s); c.quadraticCurveTo(mx, D[1] + 5 - s, D[0] + s, D[1] - s); c.quadraticCurveTo(A[0] - 5 + s, my, A[0] + s, A[1] + s); };
+          poly(0); c.fillStyle = Brush.dark(col, 0.52); c.fill(); poly(2.6); c.fillStyle = gg; c.fill();
+          c.strokeStyle = Brush.a(Brush.lite(col, 0.55), 0.5 * k); c.lineWidth = 2.2; c.beginPath(); c.moveTo(D[0] + 4, D[1] - 8); c.quadraticCurveTo(A[0], my, A[0] + 5, A[1] + 5); c.quadraticCurveTo(mx, A[1] - 2, B[0] - 8, B[1] + 5); c.stroke();
+          // cracks and chips
+          c.strokeStyle = Brush.a(Brush.dark(col, 0.6), 0.4); c.lineWidth = 1.5; for (let n = 0; n < 2; n++) { const x = A[0] + 14 + rnd(i, j, 5 + n) * 66, y = A[1] + 12 + rnd(i, j, 7 + n) * 26; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 8 * (rnd(i, j, 9 + n) - 0.5), y + 9); c.lineTo(x + 16 * (rnd(i, j, 11 + n) - 0.3), y + 20); c.stroke(); }
+          c.fillStyle = Brush.a(Brush.lite(col, 0.4), 0.3); for (let n = 0; n < 5; n++) c.fillRect(A[0] + 8 + rnd(i, j, 20 + n) * 76, A[1] + 8 + rnd(i, j, 30 + n) * 44, 2 + n % 3, 2);
+        }
+        // slow light and dark over the whole wall, then what grows on its shelves
+        for (let j = Math.floor(Y0 / 230) - 1; j <= Math.ceil((Y0 + N) / 230); j++) for (let i = Math.floor(X0 / 260) - 1; i <= Math.ceil((X0 + N) / 260); i++) { const q = rnd(i, j, 41), x = i * 260 + rnd(i, j, 42) * 200, y = j * 230 + rnd(i, j, 43) * 180, r = 110 + q * 120, gg = c.createRadialGradient(x, y, 5, x, y, r), dk = q < 0.55; gg.addColorStop(0, dk ? 'rgba(10,24,30,0.34)' : 'rgba(255,244,200,0.2)'); gg.addColorStop(1, dk ? 'rgba(10,24,30,0)' : 'rgba(255,244,200,0)'); c.fillStyle = gg; c.fillRect(x - r, y - r, r * 2, r * 2); }
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const q = rnd(i, j, 50), A = P(i, j), B = P(i + 1, j), h = vfallH(A[1]), ms = vfallPal(h, 2), dim = h > 3700 && h < 6600; if (q > (dim ? 0.3 : 0.4)) continue; const len = 0.45 + rnd(i, j, 55) * 0.6, off = rnd(i, j, 56) * 0.3;
+          for (let n = 0; n < 11; n++) { const u = n / 10, v = off + u * len, x = A[0] + (B[0] - A[0]) * v, y = A[1] + (B[1] - A[1]) * v + (rnd(i + n, j, 51) - 0.5) * 7, r = (3 + rnd(i, j + n, 52) * 10) * (0.3 + 0.9 * Math.sin(u * 3.14)); if (r > 6 && n % 3 === 1) for (let k = -1; k < 2; k++) Brush.leaf(c, x, y + r * 0.5, 9 + r * 0.9, 1.57 + k * 0.5, k ? Brush.dark(ms, 0.2) : ms); c.fillStyle = Brush.dark(ms, 0.4); Brush.clump(c, x, y + 4, r * 1.1, 7); c.fill(); c.fillStyle = ms; Brush.clump(c, x, y, r, 7); c.fill(); c.fillStyle = Brush.a(Brush.lite(ms, 0.45), 0.7); Brush.clump(c, x - 1, y - 2, r * 0.5, 6); c.fill(); }
+          if (q < 0.16) Brush.fern(c, A[0] + 40, A[1] + 2, 34 + q * 120, { leaf: Brush.dark(ms, 0.1) }, i * 3 + j); else if (q < 0.27 && !dim) { for (let n = 0; n < 5; n++) { const x = A[0] + 18 + n * 14, y = A[1] - 7 - (n & 1) * 5; c.fillStyle = ['#ff7f9c', '#ffd447', '#ffffff', '#ff9a5a', '#c89aff'][(i + j) % 5 >>> 0] || '#ffffff'; for (let a = 0; a < 5; a++) { circleOn(c, x + Math.cos(a * 1.257) * 3.4, y + Math.sin(a * 1.257) * 3.4, 2.6); c.fill(); } c.fillStyle = '#fff3b0'; circleOn(c, x, y, 2); c.fill(); } }
+          else if (q < 0.4) JK.vine(c, A[0] + 30, A[1], A[0] + 34 + rnd(i, j, 53) * 10, A[1] + 50 + rnd(i, j, 54) * 110, 0, (i * 5 + j) & 63, Brush.dark(ms, 0.12)); else if (dim) { const x = A[0] + 40, y = A[1]; Brush.mushroom(c, x, y, 26, { cap: '#4fd8c8' }, i + j); }
+        }
+        // old carvings here and there
+        for (const [x, hh, w, sd] of [[250, 770, 130, 1], [1290, 2700, 170, 2], [95, 2080, 100, 3], [1310, 3180, 120, 4], [1330, 6950, 150, 5], [160, 6980, 140, 0]]) { const y = vfallY(hh); if (Math.abs(x - X0 - N / 2) < N && Math.abs(y - Y0 - N / 2) < N) { c.save(); c.translate(x, y); c.globalAlpha = 0.93; JK.idolHead(c, w, vfallPal(hh, 1), { seed: sd, jade: '#58b89a' }); c.restore(); } }
+        // it turns away into shade at its edge
+        for (const [w, a] of [[74, 0.16], [46, 0.16], [22, 0.2]]) { c.strokeStyle = `rgba(8,22,30,${a})`; c.lineWidth = w; c.beginPath(); for (const [x, y] of E) c.lineTo(x, y); c.stroke(); }
+        c.strokeStyle = vfallPal(hm, 3); c.globalAlpha = 0.85; c.lineWidth = 7; c.beginPath(); for (const [x, y] of E) if (y >= top) c.lineTo(x, y); c.stroke(); c.globalAlpha = 1; c.restore();
+        // leaves over the edge
+        for (let j = Math.floor(Y0 / 22) - 2; j <= (Y0 + N) / 22 + 2; j++) { const y = j * 22 + rnd(j, d, 60) * 10, h = vfallH(y), q = rnd(j, d + 3, 61); if (h > 7290) continue; const x = d < 0 ? vfallL(h) : vfallR(h), ms = vfallPal(h, 2), dim = h > 3700 && h < 6600; if (q < (dim ? 0.24 : 0.5)) { c.fillStyle = Brush.dark(ms, 0.38); Brush.clump(c, x, y + 4, 12 + q * 12, 8); c.fill(); c.fillStyle = ms; Brush.clump(c, x - d, y, 10 + q * 11, 8); c.fill(); c.fillStyle = Brush.a(Brush.lite(ms, 0.4), 0.6); Brush.clump(c, x - d * 3, y - 4, 6 + q * 4, 7); c.fill(); if (q < 0.12) Brush.fern(c, x, y, 40, { leaf: ms }, j & 63); if (q > 0.38) JK.vine(c, x - d * -4, y, x - d * -8, y + 60 + q * 60, 0, j & 63, Brush.dark(ms, 0.08)); } }
+        // the summit's meadow
+        if (Y0 < top + 40 && Y0 + N > top - 60) { const a = d < 0 ? -80 : vfallR(7300), e = d < 0 ? vfallL(7300) : far; Brush.grass(c, a, e, () => top + 6, 17, ['#6f8a3c', '#9ab848', '#d6cf62'], 5); Brush.flowers(c, a, e, () => top + 3, ['#ff8f6a', '#ffd447', '#ffffff', '#ff9fd0'], 7, 24); }
+      }
+    };
+  },
+  // a mat of creepers, w by h, from 0, 0. dry: old and brown
+  vine(w, h, seed, dry) {
+    return c => {
+      const R = Brush.rng(seed + 5), a = dry ? ['#6b4a22', '#a87c38', '#d9b45a'] : ['#2c5a2c', '#4f8f3c', '#8fd058'], lf = dry ? ['#b8902f', '#d9b648', '#8f6a2c', '#e6cf7a'] : ['#3f9a3c', '#62b944', '#2f7f3c', '#9bdc58'], n = Math.max(3, Math.round(w / 26)), xs = [];
+      c.lineCap = 'round'; for (const [k, a2] of [[26, 0.05], [20, 0.06], [14, 0.07], [8, 0.08], [2, 0.08], [-6, 0.08]]) { c.fillStyle = `rgba(6,24,18,${a2})`; rrOn(c, 4 - k, 8 - k, w - 4 + k * 2, h - 18 + k * 2, 22 + k * 0.5); c.fill(); }
+      for (let i = 0; i < n; i++) xs.push([8 + i * (w - 16) / (n - 1), R(0, 6)]); const X = (q, y) => q[0] + Math.sin(y * 0.028 + q[1]) * 6;
+      for (let y = 20; y < h - 10; y += R(24, 36)) for (let i = 0; i < n - 1; i++) { const y1 = y + R(-9, 9), y2 = y + R(-9, 9); for (const [lw, col] of [[7, a[0]], [4, a[1]]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(X(xs[i], y1), y1); c.quadraticCurveTo((xs[i][0] + xs[i + 1][0]) / 2, (y1 + y2) / 2 + 9, X(xs[i + 1], y2), y2); c.stroke(); } }
+      for (const q of xs) for (const [lw, col, dx] of [[11, a[0], 0], [7, a[1], -0.6], [2.2, a[2], -2]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); const e = h - R(0, 24); for (let y = -8; y <= e; y += 8) c.lineTo(X(q, y) + dx, y); c.stroke(); }
+      for (let i = 0; i < h * w / (dry ? 420 : 210); i++) { const x = R(-2, w + 2), y = R(-4, h), k = Math.abs(x / w - 0.5) * 2; if (R() > 0.35 + k * 0.7) continue; Brush.leaf(c, x, y, R(11, 19), R(0.6, 2.6), R.pick(lf), 'rgba(255,255,230,0.35)'); }
+      if (!dry) for (let i = 0; i < h / 80; i++) { const x = R(6, w - 6), y = R(8, h - 8); c.fillStyle = R.pick(['#ffffff', '#ffb0d0', '#ffe27a']); for (let k = 0; k < 5; k++) { circleOn(c, x + Math.cos(k * 1.257) * 4, y + Math.sin(k * 1.257) * 4, 3.2); c.fill(); } c.fillStyle = '#ffb02e'; circleOn(c, x, y, 2.2); c.fill(); }
+    };
+  },
+  // a mossy trunk that comes down the falls; 0, 0 = its middle, 132 long
+  log(c) { const g = c.createLinearGradient(0, -22, 0, 22); g.addColorStop(0, '#b8834e'); g.addColorStop(0.5, '#8a5a34'); g.addColorStop(1, '#4a2f22'); c.fillStyle = '#2f1d18'; rrOn(c, -70, -23, 140, 46, 20); c.fill(); c.fillStyle = g; rrOn(c, -67, -20, 134, 40, 18); c.fill(); c.strokeStyle = 'rgba(50,28,20,0.5)'; c.lineWidth = 2; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(-54 + i * 11, -13 + (i * 7) % 24); c.lineTo(-30 + i * 11, -12 + (i * 7) % 24); c.stroke(); } c.fillStyle = '#e0b67c'; c.beginPath(); c.ellipse(60, 0, 9, 19, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a87444'; for (const k of [0.7, 0.4]) { c.beginPath(); c.ellipse(60, 0, 9 * k, 19 * k, 0, 0, 6.3); c.stroke(); } const R = Brush.rng(3); for (let i = 0; i < 22; i++) { c.fillStyle = R.pick(['#5fae44', '#86cf50', '#3f8f3f']); Brush.clump(c, R(-62, 46), -19 + R(-3, 5), R(5, 10), 7); c.fill(); } for (const x of [-44, -12, 22]) { for (const [lw, col] of [[9, '#2c5a2c'], [5.4, '#5fa544']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.ellipse(x, 0, 6, 23, 0, 0, 6.3); c.stroke(); } Brush.leaf(c, x + 3, -20, 15, -0.7, '#8fd058'); Brush.leaf(c, x - 3, 16, 14, 2, '#62b944'); } },
+  pad(c) { Brush.boards(c, -36, -22, 72, 44, '#a87444', 3, { row: 15, nails: 1 }); c.strokeStyle = '#4a2f22'; c.lineWidth = 3; rrOn(c, -36, -22, 72, 44, 5); c.stroke(); for (const x of [-24, 0, 24]) { for (const [lw, col] of [[8, '#2c5a2c'], [5, '#5fa544']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x, -24); c.quadraticCurveTo(x + 4, 0, x, 24); c.stroke(); } Brush.leaf(c, x, -14, 14, 0.6, '#8fd058'); Brush.leaf(c, x, 8, 13, 2.4, '#62b944'); } },
+  wheel(c) { c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; for (const [lw, col] of [[17, '#3a2620'], [12, '#8a5c38'], [3, '#c99a62']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(0, lw < 5 ? -3 : 0); c.lineTo(Math.cos(a) * 128, Math.sin(a) * 128); c.stroke(); } } for (const r of [128, 74]) for (const [lw, col] of [[18, '#3a2620'], [12.5, '#96653e'], [3, '#d6a86c']]) { c.strokeStyle = col; c.lineWidth = lw; circleOn(c, 0, 0, r + (lw < 5 ? 3 : 0)); c.stroke(); } const R = Brush.rng(4); for (let i = 0; i < 26; i++) { const a = R(0, 6.28); c.fillStyle = R.pick(['#3f8f4c', '#5fae54', '#2f7a50']); Brush.clump(c, Math.cos(a) * 130, Math.sin(a) * 130, R(5, 10), 7); c.fill(); } c.fillStyle = '#3a2620'; circleOn(c, 0, 0, 26); c.fill(); c.fillStyle = '#c9a24c'; circleOn(c, 0, 0, 20); c.fill(); c.fillStyle = '#8a6a2c'; JK.glyph(c, 0, 0, 0, 14, '#6b4a1c'); },
+  // a ledge w wide, its top at 0
+  ledge(w, h, camp) {
+    return c => {
+      const st = vfallPal(h, 1), ms = vfallPal(h, 2), R = Brush.rng(w + 3), B = []; for (let x = 0; x <= w; x += 26) B.push([x, 44 + Math.sin(x / w * 3.14) * 42 + R(-9, 9)]); const path = () => { c.beginPath(); c.moveTo(-6, 2); c.lineTo(w + 6, 2); for (let i = B.length - 1; i >= 0; i--) c.lineTo(B[i][0], B[i][1]); c.closePath(); };
+      path(); c.fillStyle = Brush.dark(st, 0.6); c.lineWidth = 7; c.strokeStyle = Brush.dark(st, 0.66); c.stroke(); c.fill(); c.save(); path(); c.clip(); Brush.stones(c, -8, 0, w + 16, 110, Brush.lite(st, 0.12), w, { row: 27, moss: 0.5 }); const g = c.createLinearGradient(0, 10, 0, 96); g.addColorStop(0, 'rgba(8,20,26,0)'); g.addColorStop(1, 'rgba(8,20,26,0.62)'); c.fillStyle = g; c.fillRect(-10, 0, w + 20, 120); c.restore();
+      for (let x = -4; x < w + 4; x += 11) { c.fillStyle = Brush.dark(ms, 0.36); Brush.clump(c, x, 8 + R(0, 7), R(9, 14), 8); c.fill(); } for (let x = -4; x < w + 4; x += 9) { c.fillStyle = R() < 0.4 ? Brush.lite(ms, 0.14) : ms; Brush.clump(c, x, 5 + R(-1, 4), R(7, 11), 8); c.fill(); } Brush.grass(c, -4, w + 4, () => 4, 11, [Brush.dark(ms, 0.24), ms, Brush.lite(ms, 0.35)], 3);
+      for (let i = 0; i < w / 60; i++) { const x = R(8, w - 8); JK.vine(c, x, 14, x + R(-6, 6), 60 + R(10, 70), 0, i, Brush.dark(ms, 0.1)); } for (let i = 0; i < w / 90; i++) Brush.fern(c, R(4, w - 4), 4, R(26, 40), { leaf: Brush.lite(ms, 0.06) }, i);
+      if (camp) { for (const x of [24, w - 24]) Brush.beam(c, x, 6, x, -30, 8, '#b98a4c', x); Brush.beam(c, 14, -24, w * 0.3, -21, 6, '#c99a5a', 4); }
+    };
+  },
+  // a totem that lights when the pair gets to a camp
+  totem(c) { for (const [y, w, col, g] of [[0, 34, '#8a5a3c', 3], [-34, 38, '#a86a40', 0], [-70, 34, '#8f6040', 5]]) { c.fillStyle = Brush.dark(col, 0.6); rrOn(c, -w / 2 - 2, y - 36, w + 4, 38, 7); c.fill(); const q = c.createLinearGradient(-w / 2, 0, w / 2, 0); q.addColorStop(0, Brush.dark(col, 0.25)); q.addColorStop(0.65, Brush.lite(col, 0.18)); q.addColorStop(1, col); c.fillStyle = q; rrOn(c, -w / 2, y - 34, w, 34, 6); c.fill(); JK.glyph(c, g, 0, y - 17, 11, '#ffe2a0'); } c.fillStyle = '#4fb79a'; c.beginPath(); c.moveTo(-26, -106); c.lineTo(0, -128); c.lineTo(26, -106); c.closePath(); c.fill(); },
+  // rocks the water breaks on; 0, 0 = the top middle
+  nose(w, h) {
+    return c => {
+      const R = Brush.rng(Math.round(w * 3 + h)), n = 7, L = [], Q = []; for (let i = 0; i <= n; i++) { const u = i / n, k = w * 0.5 * (1.04 - 0.72 * u * u) * R(0.88, 1.08); L.push([-k + R(-4, 4) + u * w * 0.06, 6 + u * h]); Q.push([k + R(-4, 4) + u * w * 0.06, 6 + u * h]); }
+      const path = () => { c.beginPath(); c.moveTo(L[0][0] + 12, -8); c.lineTo(0, -15); c.lineTo(Q[0][0] - 14, -7); for (const q of Q) c.lineTo(q[0], q[1]); for (const q of L.slice().reverse()) c.lineTo(q[0], q[1]); c.closePath(); }; c.lineJoin = 'round'; path(); c.lineWidth = 7; c.strokeStyle = '#1f3f46'; c.stroke(); c.save(); path(); c.clip(); c.fillStyle = '#4f7476'; c.fillRect(-w, -30, w * 2, h + 60);
+      // facets: three columns of slanting faces, light on the left
+      const M = L.map((q, i) => [q[0] + (Q[i][0] - q[0]) * R(0.26, 0.4), q[1] + R(-9, 9)]), N = L.map((q, i) => [q[0] + (Q[i][0] - q[0]) * R(0.62, 0.78), q[1] + R(-9, 9)]), F = (A, B, i, col) => { c.beginPath(); c.moveTo(...A[i]); c.lineTo(...B[i]); c.lineTo(...B[i + 1]); c.lineTo(...A[i + 1]); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(20,50,58,0.55)'; c.lineWidth = 2; c.stroke(); };
+      for (let i = 0; i < n; i++) { const k = i / n; F(L, M, i, Brush.dark(R.pick(['#a8c4bc', '#9ab8b2', '#b4ccbe']), k * 0.4)); F(M, N, i, Brush.dark(R.pick(['#7f9f9a', '#74958f', '#88a69c']), k * 0.45)); F(N, Q, i, Brush.dark(R.pick(['#55787a', '#4b6e72', '#5c7f7e']), k * 0.5)); c.strokeStyle = 'rgba(240,255,250,0.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(L[i][0] + 3, L[i][1] + 3); c.lineTo(M[i][0], M[i][1] + 3); c.stroke(); }
+      for (let i = 0; i < w * h / 900; i++) { c.fillStyle = R.pick(['rgba(110,180,100,0.8)', 'rgba(80,150,96,0.8)', 'rgba(160,210,120,0.7)']); Brush.clump(c, R(-w / 2, w / 2), R(0, h) * R(0, 1), R(2, 6), 6); c.fill(); } c.restore();
+      for (let i = 0; i < 16; i++) { c.fillStyle = ['#4f9f58', '#7cc95a', '#3a8050'][i % 3]; Brush.clump(c, -w * 0.44 + i * w * 0.059, -3 - Math.sin(i / 15 * 3.14) * 9, 7 + (i * 7) % 6, 7); c.fill(); }
+    };
+  },
+  leafwing(c) { c.fillStyle = '#2c5a2c'; c.beginPath(); c.moveTo(-58, 8); c.quadraticCurveTo(-40, -36, 0, -40); c.quadraticCurveTo(40, -36, 58, 8); c.quadraticCurveTo(28, -8, 0, -4); c.quadraticCurveTo(-28, -8, -58, 8); c.fill(); const g = c.createLinearGradient(0, -40, 0, 8); g.addColorStop(0, '#b6ea62'); g.addColorStop(1, '#4fa044'); c.fillStyle = g; c.beginPath(); c.moveTo(-54, 5); c.quadraticCurveTo(-38, -33, 0, -37); c.quadraticCurveTo(38, -33, 54, 5); c.quadraticCurveTo(28, -11, 0, -7); c.quadraticCurveTo(-28, -11, -54, 5); c.fill(); c.strokeStyle = 'rgba(240,255,190,0.7)'; c.lineWidth = 2; for (const x of [-42, -24, 0, 24, 42]) { c.beginPath(); c.moveTo(0, -37); c.quadraticCurveTo(x * 0.7, -30, x, -6 + Math.abs(x) * 0.16); c.stroke(); } },
+  // the sun gong: its frame, then the disc
+  frame(c) { for (const x of [-92, 92]) { JK.column(c, x, -330, 4, 38, '#c98f5a', x + 200, { glow: '#ffe9a0', vine: 0.5 }); } c.fillStyle = '#5a3428'; rrOn(c, -128, -362, 256, 36, 8); c.fill(); c.fillStyle = '#d6995c'; rrOn(c, -124, -358, 248, 26, 6); c.fill(); for (let i = 0; i < 6; i++) JK.glyph(c, i, -95 + i * 38, -345, 9, '#7a4630'); for (const s of [-1, 1]) { c.strokeStyle = '#6b4a2c'; c.lineWidth = 4; c.beginPath(); c.moveTo(s * 34, -330); c.lineTo(s * 30, -296); c.stroke(); } },
+  gong(c) { c.fillStyle = '#6b3f1c'; circleOn(c, 0, 0, 62); c.fill(); const g = c.createRadialGradient(-16, -18, 4, 0, 0, 60); g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#f2b83c'); g.addColorStop(1, '#b8741f'); c.fillStyle = g; circleOn(c, 0, 0, 58); c.fill(); c.strokeStyle = '#8a5418'; c.lineWidth = 3; circleOn(c, 0, 0, 46); c.stroke(); c.fillStyle = '#8a5418'; for (let i = 0; i < 16; i++) { const a = i * 0.3927; c.beginPath(); c.moveTo(Math.cos(a - 0.1) * 30, Math.sin(a - 0.1) * 30); c.lineTo(Math.cos(a) * 42, Math.sin(a) * 42); c.lineTo(Math.cos(a + 0.1) * 30, Math.sin(a + 0.1) * 30); c.fill(); } circleOn(c, 0, 0, 25); c.fill(); c.fillStyle = '#ffd860'; circleOn(c, 0, 0, 22); c.fill(); c.fillStyle = '#8a5418'; for (const s of [-1, 1]) { circleOn(c, s * 8, -4, 3); c.fill(); } c.strokeStyle = '#8a5418'; c.lineWidth = 2.6; c.beginPath(); c.arc(0, 3, 9, 0.3, 2.84); c.stroke(); },
+};
+// Old Croak: 0, 0 = the water line under his middle, about 330 wide. o: open 0..1, t, look [x, y], shut (asleep), belly (on his back)
+function vfallToadArt(o, c = ctx) { // c: where to draw it (the preview has its own canvas)
+  const t = o.t, br = Math.sin(t * (o.shut ? 1.6 : 3)) * 3, op = o.open, W2 = 150;
+  const body = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(-W2 * k, 34); c.bezierCurveTo(-W2 * 1.24 * k, -36, -118 * k, -104 - br - op * 12, -62 * k, -112 - br - op * 26); c.quadraticCurveTo(0, -122 * k - br - op * 32, 62 * k, -112 - br - op * 26); c.bezierCurveTo(118 * k, -104 - br - op * 12, W2 * 1.24 * k, -36, W2 * k, 34); c.closePath(); c.fill(); };
+  // feet, then the body
+  for (const s of [-1, 1]) { c.fillStyle = '#1f4a3c'; c.beginPath(); c.ellipse(s * 128, 26, 52, 26, s * 0.2, 0, 6.3); c.fill(); c.fillStyle = '#4f9a5a'; c.beginPath(); c.ellipse(s * 127, 22, 47, 21, s * 0.2, 0, 6.3); c.fill(); }
+  body(1.03, '#17362f'); const g = c.createLinearGradient(-60, -130, 40, 40); g.addColorStop(0, '#a4d45c'); g.addColorStop(0.45, '#5aa65c'); g.addColorStop(1, '#2f6f5c'); body(1, g);
+  c.fillStyle = 'rgba(28,70,56,0.42)'; for (const [x, y, r] of [[-108, -30, 15], [-92, -62, 11], [104, -34, 16], [88, -68, 10], [-120, 2, 11], [122, 4, 12], [-30, -104, 9], [34, -106, 8]]) { circleOn(c, x, y - br, r); c.fill(); } c.fillStyle = 'rgba(214,246,140,0.6)'; for (const [x, y, r] of [[-111, -34, 6], [-95, -65, 4.5], [101, -39, 6.5], [85, -71, 4], [-33, -107, 4], [31, -109, 3.6]]) { circleOn(c, x, y - br, r); c.fill(); }
+  // throat and mouth
+  c.fillStyle = '#f2e6a8'; c.beginPath(); c.moveTo(-122, -16 + op * 20); c.quadraticCurveTo(0, 12 + op * 46, 122, -16 + op * 20); c.quadraticCurveTo(120, 34, 100, 36); c.lineTo(-100, 36); c.quadraticCurveTo(-120, 34, -122, -16 + op * 20); c.fill(); c.fillStyle = 'rgba(190,160,80,0.3)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, 14 + i * 9 + op * 18, 92 - i * 16, 3, 0, 0, 6.3); c.fill(); }
+  if (op > 0.04) { c.fillStyle = '#3f1430'; c.beginPath(); c.moveTo(-126, -34); c.quadraticCurveTo(0, -64 - op * 34, 126, -34); c.quadraticCurveTo(110, -10 + op * 46, 0, -6 + op * 56); c.quadraticCurveTo(-110, -10 + op * 46, -126, -34); c.fill(); c.fillStyle = '#ff7fa8'; c.beginPath(); c.ellipse(0, -8 + op * 34, 66, 7 + op * 13, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,220,235,0.6)'; c.beginPath(); c.ellipse(-16, -13 + op * 32, 28, 3 + op * 3, 0, 0, 6.3); c.fill(); }
+  c.strokeStyle = '#17362f'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-128, -36); c.quadraticCurveTo(0, op > 0.04 ? -66 - op * 34 : -8, 128, -36); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 130, -42, 9, 0, 6.3); c.fillStyle = '#3f8a56'; c.fill(); }
+  c.fillStyle = '#17362f'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 15, -74 - br - op * 28, 4, 3, 0, 0, 6.3); c.fill(); }
+  // eyes on top
+  for (const s of [-1, 1]) { const x = s * 66, y = -122 - br - op * 24; c.fillStyle = '#17362f'; circleOn(c, x, y, 34); c.fill(); c.fillStyle = '#6cb85c'; circleOn(c, x, y, 30.5); c.fill(); if (o.shut) { c.fillStyle = '#4f9a50'; circleOn(c, x, y, 26); c.fill(); c.strokeStyle = '#17362f'; c.lineWidth = 4; c.beginPath(); c.arc(x, y - 6, 19, 0.35, 2.8); c.stroke(); } else { c.fillStyle = '#fff6c0'; circleOn(c, x, y, 23); c.fill(); c.fillStyle = '#f2b52e'; circleOn(c, x, y, 18); c.fill(); if (o.dizzy) { c.strokeStyle = '#17202a'; c.lineWidth = 3.4; c.beginPath(); for (let a = 0; a < 12; a += 0.5) c.lineTo(x + Math.cos(a + t * 6 * s) * a * 1.3, y + Math.sin(a + t * 6 * s) * a * 1.3); c.stroke(); } else { const [lx, ly] = o.look || [0, -1]; c.fillStyle = '#17202a'; c.beginPath(); c.ellipse(x + lx * 7, y + ly * 6, 13, 7.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, x + lx * 7 - 5, y + ly * 6 - 4, 3); c.fill(); } c.fillStyle = '#5aa65c'; c.beginPath(); c.arc(x, y, 25, 3.5 + s * 0.18, 5.92 + s * 0.18); c.closePath(); c.fill(); } }
+  // a crown of moss and a water lily
+  c.fillStyle = '#3f8f3f'; for (const [x, r] of [[-30, 12], [-14, 15], [6, 16], [24, 12]]) { Brush.clump(c, x, -120 - br - op * 31, r, 8); c.fill(); } c.save(); c.translate(4, -136 - br - op * 31); for (const [n, r, col] of [[7, 19, '#ff9fc8'], [6, 14, '#ffd0e4'], [5, 8, '#ffffff']]) { c.fillStyle = col; for (let i = 0; i < n; i++) { const a = -3.0 + i * 2.86 / (n - 1); c.beginPath(); c.ellipse(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6, r * 0.62, r * 0.26, a, 0, 6.3); c.fill(); } } c.fillStyle = '#ffd447'; circleOn(c, 0, -3, 4.5); c.fill(); c.restore();
+}
+const vfallTiles = new Map();
+function vfallCliff(V) { // the painted cliff in pieces, kept; one more is made ahead each frame
+  const N = 420, sc = Math.min(2.4, Math.max(1, canvas.width / W) * 1.12), key = sc.toFixed(2), get = (i, j) => { const k = key + '|' + i + '|' + j; let cv = vfallTiles.get(k); if (cv) { vfallTiles.delete(k); vfallTiles.set(k, cv); return cv; } cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(N * sc) + 1; const c = cv.getContext('2d'); c.scale(sc, sc); VFALL_ART.rock(i * N, j * N, N + 1 / sc)(c); vfallTiles.set(k, cv); if (vfallTiles.size > 34) vfallTiles.delete(vfallTiles.keys().next().value); return cv; };
+  const need = (i, j) => { const x = i * N, y = j * N; let on = false; for (let k = 0; k <= 6; k++) { const h = vfallH(y + k * N / 6); if (h > 7360) continue; if (x < vfallL(h) + 30 || x + N > vfallR(h) - 30) on = true; } return on; }, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+  const a = Math.floor(V.x / N), b = Math.floor((V.x + V.w) / N), e = Math.floor(V.y / N), f = Math.floor((V.y + V.h) / N); for (let j = e; j <= f; j++) for (let i = a; i <= b; i++) if (need(i, j)) ctx.drawImage(get(i, j), i * N, j * N, N + 1 / sc, N + 1 / sc);
+  for (let i = a; i <= b; i++) if (need(i, e - 1) && !vfallTiles.has(key + '|' + i + '|' + (e - 1))) { get(i, e - 1); break; } ctx.imageSmoothingEnabled = sm;
+}
+// falling water between x0 and x1: painted streaks that slide down at three speeds. a: how solid
+function vfallWater(x0, x1, y0, y1, t, V, a = 1, seed = 1) {
+  const w = x1 - x0, Y0 = Math.max(y0, V.y - 10), Y1 = Math.min(y1, V.y + V.h + 10); if (Y1 <= Y0) return; const TH = 520;
+  for (const [n, sp, al] of [[0, 420, 0.95], [1, 660, 0.9], [2, 960, 0.85]]) { const s = artSprite('v17wt' + seed + n + Math.round(w), w, TH, 0, 0, c => { const R = Brush.rng(seed * 10 + n), cols = [['#bfe8ee', '#e4f8fa', '#9fd6e0'], ['#ffffff', '#d4f2f6'], ['#ffffff', '#ffffff', '#c4ecf2']][n]; c.lineCap = 'round'; for (let i = 0; i < w / [5, 9, 15][n]; i++) { const x = R(2, w - 2), y = R(0, TH), l = R(90, 330), lw = R(2, [15, 9, 6][n]), aa = R(0.2, [0.6, 0.6, 0.85][n]); for (const dy of [-TH, 0, TH]) { const g = c.createLinearGradient(0, y + dy, 0, y + dy + l), q = R.pick ? cols[i % cols.length] : cols[0]; g.addColorStop(0, Brush.a(q, 0)); g.addColorStop(0.3, Brush.a(q, aa)); g.addColorStop(1, Brush.a(q, 0)); c.strokeStyle = g; c.lineWidth = lw; c.beginPath(); c.moveTo(x, y + dy); c.lineTo(x + Math.sin(i) * 3, y + dy + l); c.stroke(); } } }), off = (t * sp) % TH; ctx.globalAlpha = al * a; ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, Y0, w + 8, Y1 - Y0); ctx.clip(); for (let y = Math.floor((Y0 - y0 - off) / TH) * TH + off + y0; y < Y1; y += TH) blitSprite(s, x0, y); ctx.restore(); }
+  ctx.globalAlpha = 1;
+}
+function vfallDraw(st) {
+  const C = st.C, t = st.t, V = Cam.view(), see = (x, y, r = 120) => x > V.x - r && x < V.x + V.w + r && y > V.y - r && y < V.y + V.h + r, hM = vfallH(V.y + V.h / 2), Q = st.q, T1 = st.toad, sp = (n, w, h, ox, oy, f) => artSprite('v17f' + n, w, h, ox, oy, f, 1.1); JK.light(st, hM < 3380 ? VFALL_LOOKS.out : hM < 4800 ? VFALL_LOOKS.cave : hM < 6700 ? VFALL_LOOKS.flood : VFALL_LOOKS.top);
+  const lip = vfallY(3486), pool = vfallY(16), fx0 = 520, fx1 = 992, circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); }; Lumen.mark();
+  // the great fall, from the cave's mouth down to the pool
+  if (V.y + V.h > lip - 30) {
+    const g = ctx.createLinearGradient(fx0, 0, fx1, 0); for (const [u, col] of [[0, '#3f93a4'], [0.07, '#7cc6d2'], [0.16, '#c2ecf0'], [0.24, '#8fd0da'], [0.33, '#5fb2c2'], [0.42, '#b4e6ec'], [0.55, '#e2f8f8'], [0.64, '#a6dde4'], [0.72, '#66b8c6'], [0.82, '#b2e4ea'], [0.93, '#74c0cd'], [1, '#3a8a9c']]) g.addColorStop(u, col); ctx.fillStyle = g; const Y0 = Math.max(lip, V.y - 20), Y1 = Math.min(pool, V.y + V.h + 20); ctx.beginPath(); for (let y = Y0; y <= Y1 + 20; y += 20) ctx.lineTo(fx0 + Math.sin(y * 0.03 - t * 9) * 4 - 4, Math.min(y, Y1)); for (let y = Y1 + 20; y >= Y0; y -= 20) ctx.lineTo(fx1 + Math.sin(y * 0.03 - t * 9 + 2) * 4 + 4, Math.min(y, Y1)); ctx.closePath(); ctx.fill(); vfallWater(fx0, fx1, lip, pool, t, V);
+    for (const [i, x, h, w, l] of [[0, 610, 560, 96, 120], [1, 900, 800, 120, 150], [2, 566, 1190, 74, 100], [3, 866, 1430, 130, 170], [4, 640, 1830, 104, 130], [5, 936, 2100, 84, 110], [6, 604, 2150, 80, 100], [7, 940, 2660, 80, 110], [8, 590, 3010, 84, 110], [9, 700, 1080, 60, 80], [10, 760, 2040, 60, 70]]) { const y = vfallY(h); if (!see(x, y, l + 260)) continue; vfallWater(x - w * 0.62, x - w * 0.34, y - 4, y + l + 200, t * 1.15, V, 1, 11); vfallWater(x + w * 0.34, x + w * 0.62, y - 4, y + l + 200, t * 1.15, V, 1, 12); blitSprite(sp('rk' + i, w + 40, l + 70, w / 2 + 20, 36, VFALL_ART.nose(w, l)), x, y); for (let k = 0; k < 9; k++) { const a = t * 8 + k * 1.9; ctx.fillStyle = `rgba(255,255,255,${0.7 + 0.2 * Math.sin(a)})`; circ(x - w * 0.56 + k * w * 0.14, y - 8 - Math.abs(Math.sin(a)) * 11 + Math.abs(k - 4) * 3, 7 + (k % 3) * 3.4); } }
+    for (let i = 0; i < 22; i++) { const u = (t * (0.8 + (i % 5) * 0.09) + i * 0.137) % 1, y = V.y - 30 + u * (V.h + 60), s = i & 1; if (y < lip) continue; ctx.fillStyle = `rgba(255,255,255,${0.5 + (i % 3) * 0.15})`; circ((s ? fx1 : fx0) + Math.sin(i * 3 + t * 4) * 9, y, 7 + (i % 4) * 4); }
+  }
+  // the cave's river runs to the lip
+  if (V.y < lip + 40 && V.y + V.h > lip - 60) { ctx.fillStyle = '#3f98a4'; ctx.beginPath(); ctx.moveTo(470, lip + 24); for (let x = 470; x <= 1050; x += 20) ctx.lineTo(x, lip - 12 + Math.sin(x * 0.04 + t * 3) * 3); ctx.lineTo(1050, lip + 24); ctx.fill(); ctx.strokeStyle = '#e6fdfb'; ctx.lineWidth = 5; ctx.beginPath(); for (let x = 512; x <= 1000; x += 14) ctx.lineTo(x, lip + 6 + Math.sin(x * 0.07 - t * 8) * 4); ctx.stroke(); }
+  vfallCliff(V);
+  // side springs down the rock
+  for (const [x, h0, h1, w] of [[60, 1660, 1020, 26], [1210, 2560, 1500, 34], [1420, 3300, 2300, 22], [420, 6300, 5000, 18], [1180, 7290, 6700, 40], [90, 7290, 6500, 30]]) if (V.x < x + w && V.x + V.w > x && V.y < vfallY(h1) && V.y + V.h > vfallY(h0)) { ctx.fillStyle = 'rgba(190,232,238,0.45)'; ctx.fillRect(x, vfallY(h0), w, vfallY(h1) - vfallY(h0)); vfallWater(x, x + w, vfallY(h0), vfallY(h1), t, V, 0.9, 5); for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; circ(x + w / 2 + Math.sin(i * 2 + t * 5) * w * 0.7, vfallY(h1) + Math.sin(t * 7 + i) * 3, 6 + i % 3 * 3); } }
+  // the toad in his pool
+  const toad = () => { const look = T1.g && T1.s !== 'sleep' ? [clamp((T1.g.x - T1.x) / 120, -1, 1), clamp((T1.g.y - T1.y) / 200, -1, 0.4)] : [Math.sin(t), -0.6]; ctx.save(); if (T1.s === 'belly') { ctx.translate(T1.x, vfallY(7300)); const k = T1.sq || 0, s = Math.sin(k * 9) * k * 0.2; ctx.scale(0.9 + s, 0.9 - s - k * 0.12); vfallToadBelly(t, st.won); } else { ctx.translate(T1.x, T1.y); if (T1.s === 'fly') { ctx.translate(0, -60); ctx.rotate(T1.rot || 0); ctx.translate(0, 60); } ctx.scale(T1.s === 'sleep' ? 0.92 : 1, T1.s === 'sleep' ? 0.92 : 1); vfallToadArt({ t, open: T1.s === 'sleep' ? 0.02 + 0.06 * Math.max(0, Math.sin(t * 1.6)) : T1.open, shut: T1.s === 'sleep', look, dizzy: T1.s === 'ouch' }); } ctx.restore(); };
+  if (T1.s === 'sleep' && see(640, vfallY(3500), 260)) { T1.x = 640; T1.y = vfallY(3492); toad(); for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * 3.14); text('Z', 710 + u * 50 + Math.sin(u * 9) * 8, T1.y - 130 - u * 110, 20 + u * 16, '#e6fff4', 'center'); } ctx.globalAlpha = 1; }
+  if (T1.s === 'fly' || T1.s === 'belly') toad();
+  // the wheel, ledges and camps
+  if (see(822, vfallY(4080), 240)) { const wy = vfallY(4080); ctx.strokeStyle = '#2a1c1a'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(822, wy); ctx.lineTo(822, vfallY(3480)); ctx.stroke(); ctx.strokeStyle = '#7a5234'; ctx.lineWidth = 18; ctx.stroke(); const wf = 905; ctx.fillStyle = 'rgba(170,230,236,0.5)'; ctx.fillRect(wf - 22, vfallY(4735), 44, 560); vfallWater(wf - 22, wf + 22, vfallY(4735), vfallY(4190), t, V, 0.9, 6); ctx.save(); ctx.translate(822, wy); ctx.rotate(-t * 0.52); blitSprite(sp('wheel', 300, 300, 150, 150, VFALL_ART.wheel), 0, 0); ctx.restore(); if (Math.random() < 0.4) FX.splash(wf, vfallY(4190), 0.2, '#e8fbff'); }
+  for (const l of C.ledges) { const w = l.x1 - l.x0; if (!see((l.x0 + l.x1) / 2, l.y, w / 2 + 140)) continue; blitSprite(sp('ledge' + l.i, w + 60, 240, 30, 70, VFALL_ART.ledge(w, l.h, l.camp && l.camp < 5)), l.x0, l.y); if (l.camp && l.camp < 5) { const x = l.camp === 4 ? l.x0 + 34 : l.camp === 3 ? l.x0 + 60 : l.camp === 1 ? l.x0 + 215 : l.x0 + 40, y = l.y + 3; blitSprite(sp('totem', 70, 150, 35, 138, VFALL_ART.totem), x, y); if (l.lit) { JK.torch(x, y - 146, 1.05); } } }
+  // creepers, and the rocks in the falls they hang on
+  if (see(774, vfallY(2600), 260)) blitSprite(sp('nose', 200, 380, 100, 40, VFALL_ART.nose(164, 330)), 774, vfallY(2702));
+  for (const p of C.P) {
+    const w = p.x1 - p.x0, h = p.y1 - p.y0, x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2; if (!see(x, y, h / 2 + 90) || p.off && p.k !== 'dry' && (p.k !== 'log' || p.h > 3452 && p.h > 3500 || p.h < 2725 && (p.x > 690 && p.x < 860 || p.h < 2520))) continue; if (p.k === 'log' && p.h < 2725 && p.h > 2722 && p.x > 690 && p.x < 860) FX.shards(x, y, 3, ['#8a5a34', '#b8834e', '#5fae44'], 300);
+    if (p.k === 'log') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 2 + p.n) * 0.05); blitSprite(sp('log', 170, 80, 85, 40, VFALL_ART.log), 0, 0); ctx.restore(); if (!p.off) for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; circ(x - 62 + i * 25, y - 26 - Math.abs(Math.sin(t * 9 + i * 2)) * 9, 6 + (i % 3) * 3); } }
+    else if (p.k === 'pad') blitSprite(sp('pad', 90, 70, 45, 35, VFALL_ART.pad), x, y);
+    else { const dry = p.k === 'dry', sh = dry && p.t > 0 && !p.off ? Math.sin(t * 60) * Math.min(3, p.t) : 0; ctx.save(); if (p.off) { const u = t - p.t0; if (p.t > 5.6) { ctx.globalAlpha = (p.t - 5.6) / 0.6; } else if (u > 1.2) { ctx.restore(); continue; } else { ctx.globalAlpha = 1 - u / 1.2; ctx.translate(0, 500 * u * u); } } blitSprite(sp((dry ? 'dry' : 'vine') + p.i, w + 40, h + 44, 20, 16, VFALL_ART.vine(w, h, p.i * 3, dry)), p.x0 + sh, p.y0); ctx.restore(); }
+  }
+  for (const m of C.monkeys) if (see(m.x, m.y)) { const s = m.d < 0 ? 1 : -1; for (const [lw, col] of [[15, '#4a3024'], [10, '#8a5c38']]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(m.x + s * 74, m.y + 22); ctx.quadraticCurveTo(m.x + s * 20, m.y - 2, m.x - s * 34, m.y + 5); ctx.stroke(); } for (let i = 0; i < 5; i++) { ctx.fillStyle = i & 1 ? '#4f9f45' : '#7cc94e'; Brush.clump(ctx, m.x + s * (62 - i * 6), m.y + 12 - (i % 3) * 9, 12, 8); ctx.fill(); } if (m.s === 'dizzy') { ctx.save(); ctx.translate(m.x, m.y + 4); ctx.rotate(Math.sin(t * 3) * 0.16); JK.monkey(0, 0, 1.5, t, { flip: m.d < 0 }); ctx.restore(); for (let i = 0; i < 3; i++) vfallStar(m.x + Math.cos(t * 5 + i * 2.1) * 22, m.y - 66 + Math.sin(t * 5 + i * 2.1) * 6, 5); } else { JK.monkey(m.x, m.y, 1.5, t, { flip: m.d < 0, arm: m.s === 'aim' ? 1 : 0.2 }); if (m.s === 'aim') { ctx.fillStyle = '#6b4226'; circ(m.x + m.d * 24, m.y - 40, 11); ctx.strokeStyle = 'rgba(255,80,70,0.9)'; ctx.lineWidth = 3; const q = m.g, r = 20 + Math.max(0, m.t) * 40; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.3); ctx.stroke(); } } }
+  // fruit
+  for (const n of C.N) if (!n.got && see(n.x, n.y, 30)) { ctx.save(); ctx.translate(n.x, n.y + Math.sin(t * 3 + n.i) * 3); const s = n.k === 'mango' ? 1.7 : 1.35; ctx.scale(s, s); PICKUP_ART[n.k](ctx, t + n.i); ctx.restore(); }
+  // the gong on the summit
+  if (hM > 6700) { const X = 800, Y = vfallY(7300), g = st.gong; blitSprite(sp('frame', 290, 390, 145, 375, VFALL_ART.frame), X, Y + 4); ctx.save(); ctx.translate(X, Y - 250); ctx.scale(1 + Math.sin(g.sw * 22) * g.sw * 0.09, 1 + Math.sin(g.sw * 26) * g.sw * 0.05); blitSprite(sp('gong', 140, 140, 70, 70, VFALL_ART.gong), 0, 0); ctx.restore(); for (const k of [0, 1]) { ctx.fillStyle = g.hit[k] ? PCOL[k] : 'rgba(60,30,30,0.5)'; circ(X - 14 + k * 28, Y - 170, 9); if (g.hit[k]) Lumen.lamp(X - 14 + k * 28, Y - 170, 60, PCOL[k], 0.6); } Lumen.lamp(X, Y - 250, 170, '#ffd87a', 0.5 + g.sw * 0.4); }
+  // the rope, the heroes, the spout
+  if (st.blast && st.blast < 4.4) { const y1 = Math.min(Q[0].y, Q[1].y) + 40, y0 = vfallY(6560), k = clamp(st.blast < 2.4 ? 1 : 1 - (st.blast - 2.4) / 2, 0, 1), w = 60 * k; ctx.fillStyle = 'rgba(190,238,244,0.85)'; const top = y1 + (1 - k) * 900; if (top < y0) { ctx.beginPath(); for (let y = y0; y > top; y -= 24) ctx.lineTo(575 - w * (0.8 + 0.2 * Math.sin(y * 0.03 + t * 20)), y); ctx.lineTo(575, top - 30); for (let y = top; y < y0; y += 24) ctx.lineTo(575 + w * (0.8 + 0.2 * Math.sin(y * 0.03 + t * 20 + 2)), y); ctx.fill(); ctx.save(); ctx.translate(0, 2 * (y0 + top) / 2); ctx.scale(1, -1); vfallWater(575 - w * 0.8, 575 + w * 0.8, top, y0, t, { x: V.x, y: y0 + top - V.y - V.h, w: V.w, h: V.h }, 1, 7); ctx.restore(); for (let i = 0; i < 12; i++) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; const a = t * 6 + i; circ(575 + Math.sin(a * 1.7) * w * 1.3, top + Math.abs(Math.cos(a)) * 40, 12 + (i % 4) * 6); } } }
+  vfallRope(st, t);
+  for (const q of Q) vfallHero(st, q, t);
+  // the water that climbs the chimney, with him in it
+  if (T1.s !== 'sleep' && st.water && hM < 7000 && T1.s !== 'belly') { const y = vfallY(st.water); if (T1.s !== 'fly') { vfallTongue(st, t, 0); toad(); vfallTongue(st, t, 1); } const g = ctx.createLinearGradient(0, y, 0, y + 420); g.addColorStop(0, 'rgba(90,196,204,0.8)'); g.addColorStop(1, 'rgba(18,62,92,0.96)'); ctx.fillStyle = g; ctx.beginPath(); const L = vfallL(st.water) + 4, R = vfallR(st.water) - 4; ctx.moveTo(L - 30, V.y + V.h + 40); for (let x = L - 30; x <= R + 30; x += 16) ctx.lineTo(x, y + 10 + Math.sin(x * 0.05 + t * 6) * 4); ctx.lineTo(R + 30, V.y + V.h + 40); ctx.fill(); ctx.strokeStyle = '#eafffb'; ctx.lineWidth = 5; ctx.beginPath(); for (let x = L - 10; x <= R + 10; x += 12) ctx.lineTo(x, y + 10 + Math.sin(x * 0.05 + t * 6) * 4); ctx.stroke(); for (let i = 0; i < 16; i++) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(L + (R - L) * (i + 0.5) / 16 + Math.sin(t * 3 + i) * 8, y + 12 + Math.sin(t * 5 + i * 2) * 4, 7 + (i % 3) * 4); } Lumen.lamp((L + R) / 2, y + 30, 320, '#7fe8f0', 0.55); }
+  // light underground
+  if (hM > 3400 && hM < 6750) { for (const q of Q) Lumen.lamp(q.x, q.y - 6, 190, '#ffe2a8', 0.85); for (let i = 0; i < 26; i++) { const h = hash(i, 5) >>> 0, x = 340 + h % 1060, hh = 3560 + (h >>> 9) % 3000; if ((hh > 4740 && x > 770) || !see(x, vfallY(hh), 60)) continue; const y = vfallY(hh), k = 0.5 + 0.5 * Math.sin(t * 1.4 + i); ctx.fillStyle = `rgba(150,255,220,${0.35 + 0.5 * k})`; circ(x, y, 2.4 + k); if (i % 2 === 0) Lumen.lamp(x, y, 90, '#7fffd8', 0.4 * k + 0.15); } }
+  // coconuts and what was dropped
+  for (const m of C.monkeys) if (m.c && m.c.x) { ctx.save(); ctx.translate(m.c.x, m.c.y); ctx.rotate(m.c.r); blitSprite(sp('coco', 34, 34, 17, 17, c => { c.fillStyle = '#3a2218'; circleOn(c, 0, 0, 14); c.fill(); c.fillStyle = '#8a5a34'; circleOn(c, -1, -1, 12); c.fill(); c.strokeStyle = 'rgba(230,180,120,0.6)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(0, 0, 4 + i * 1.4, i, i + 1.4); c.stroke(); } c.fillStyle = '#2a1610'; for (const [x, y] of [[-4, -3], [3, -4], [0, 2]]) { circleOn(c, x, y, 1.9); c.fill(); } }), 0, 0); ctx.restore(); }
+  for (const b of st.bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.t * 9); ctx.globalAlpha = Math.min(1, (1.4 - b.t) * 3); PICKUP_ART.banana(ctx, 0); ctx.restore(); }
+  if (st.tico) { const x = (Q[0].x + Q[1].x) / 2, y = Math.min(Q[0].y, Q[1].y) - 74; vfallTico(x, y, t, Q[0].vx < 0 ? -1 : 1); }
+}
+// what stands in front: the thin veil of water, the pool, the surge
+function vfallFront(st) {
+  const t = st.t, V = Cam.view(), lip = vfallY(3486), pool = vfallY(16), s = st.surge, circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); };
+  if (V.y + V.h > lip) { vfallWater(560, 950, lip, pool, t * 1.1, V, 0.2, 8); for (const q of st.q) if (vfallWet(q.x, vfallH(q.y)) && q.s !== 'fly') { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(q.x, q.y - 28); ctx.quadraticCurveTo(q.x + d * 22, q.y - 32 - Math.sin(t * 20) * 3, q.x + d * 32, q.y - 4); ctx.stroke(); } if (Math.random() < 0.3) fxAdd({ kind: 'drop', x: q.x, y: q.y - 24, vx: (Math.random() - 0.5) * 260, vy: -90, life: 0.4, col: '#ffffff', size: 2.4, grav: 800 }); } }
+  if (s.s === 'warn') { const k = s.t / 1.45, y = Math.max(lip, V.y); ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.4 * k})`; for (let i = 0; i < 15; i++) circ(536 + i * 31 + Math.sin(t * 40 + i) * 3, y + 4 + Math.sin(t * 30 + i * 2) * 8 * k, 16 + 26 * k); }
+  if (s.s === 'go') { const y = Math.min(s.y, V.y + V.h + 200), g = ctx.createLinearGradient(0, y - 760, 0, y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(240,253,255,${0.55 * clamp(1.5 - s.t, 0, 1)})`); g.addColorStop(1, 'rgba(255,255,255,0.92)'); ctx.fillStyle = g; const y0 = Math.max(lip, y - 760); if (y > y0) ctx.fillRect(520, y0, 472, y - y0); if (s.y < V.y + V.h + 120) for (let i = 0; i < 15; i++) { ctx.fillStyle = i & 1 ? '#ffffff' : '#e2f8fb'; circ(530 + i * 32, y + Math.sin(i * 2.1 + t * 30) * 16, 34 + (i % 3) * 9); } }
+  // the plunge pool and its spray
+  if (V.y + V.h > vfallY(420)) {
+    const y = pool, g = ctx.createLinearGradient(0, y, 0, y + 150); g.addColorStop(0, '#5fc0c4'); g.addColorStop(1, '#1c5a70'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(V.x - 20, V.y + V.h + 30); for (let x = V.x - 20; x < V.x + V.w + 40; x += 20) ctx.lineTo(x, y + Math.sin(x * 0.03 + t * 2.4) * 4); ctx.lineTo(V.x + V.w + 40, V.y + V.h + 30); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); for (let x = V.x - 20; x < V.x + V.w + 40; x += 20) ctx.lineTo(x, y + i * 15 + Math.sin(x * 0.03 + t * (2.4 - i * 0.3) + i) * 4); ctx.globalAlpha = 0.7 - i * 0.17; ctx.stroke(); } ctx.globalAlpha = 1;
+    const m = artSprite('v17fmist', 260, 260, 130, 130, c => { const q = c.createRadialGradient(0, 0, 8, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,0.85)'); q.addColorStop(0.5, 'rgba(240,252,252,0.4)'); q.addColorStop(1, 'rgba(240,252,252,0)'); c.fillStyle = q; c.fillRect(-130, -130, 260, 260); }); for (let i = 0; i < 16; i++) { const u = (t * (0.22 + (i % 4) * 0.04) + i * 0.171) % 1, x = 540 + (i * 71) % 460; ctx.globalAlpha = Math.sin(u * 3.14) * 0.34; const k = 0.7 + u * 1.3; ctx.save(); ctx.translate(x + (x - 756) * u * 0.7, y - 10 - u * 150); ctx.scale(k, k); blitSprite(m, 0, 0); ctx.restore(); } ctx.globalAlpha = 1;
+    for (const [r, col] of [[250, 'rgba(255,120,120,0.3)'], [242, 'rgba(255,190,110,0.3)'], [234, 'rgba(255,240,130,0.3)'], [226, 'rgba(140,235,150,0.3)'], [218, 'rgba(130,200,255,0.3)'], [210, 'rgba(190,150,255,0.26)']]) { ctx.strokeStyle = col; ctx.lineWidth = 8.4; ctx.beginPath(); ctx.arc(560, y + 20, r, 3.3, 6.1); ctx.stroke(); }
+    // fish jump, lilies turn
+    for (let i = 0; i < 3; i++) { const u = (t * 0.32 + i * 0.36) % 1; if (u < 0.4) { const k = u / 0.4, x = 1080 + i * 120 - k * 90, yy = y - Math.sin(k * 3.14) * (80 + i * 26); ctx.save(); ctx.translate(x, yy); ctx.rotate(2.4 - k * 2.2 + 1.5); ctx.fillStyle = ['#ff8f5a', '#ffd447', '#7fd8ff'][i]; ctx.beginPath(); ctx.ellipse(0, 0, 15, 7, 0, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-24, -8); ctx.lineTo(-24, 8); ctx.fill(); ctx.restore(); } }
+    for (let i = 0; i < 4; i++) { const x = 1040 + i * 105, yy = y + 9 + (i % 2) * 22 + Math.sin(t * 2 + i) * 2; ctx.fillStyle = '#2f7f4a'; ctx.beginPath(); ctx.ellipse(x, yy + 3, 44, 12, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#6cc25a'; ctx.beginPath(); ctx.ellipse(x, yy, 43, 11, 0, 0.3, 6.1); ctx.lineTo(x, yy); ctx.fill(); }
+  }
+}
+function vfallStar(x, y, r) { ctx.fillStyle = '#ffe27a'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.57, k = i & 1 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } ctx.fill(); }
+// he landed on his back: a big soft belly to bounce on. 0, 0 = the ground under him
+function vfallToadBelly(t, happy) {
+  const c = ctx, b = Math.sin(t * 4) * 3; for (const s of [-1, 1]) for (const [x, y, a] of [[118, -66, -0.9], [92, -96, -0.5]]) { c.save(); c.translate(s * x, y); c.rotate(s * a * -1 + Math.sin(t * 6 + x) * 0.14); c.fillStyle = '#17362f'; rrOn(c, -13, -52, 26, 60, 12); c.fill(); c.fillStyle = '#5aa65c'; rrOn(c, -10, -49, 20, 55, 9); c.fill(); for (const k of [-1, 0, 1]) { c.beginPath(); c.ellipse(k * 11, -56, 8, 12, k * 0.5, 0, 6.3); c.fill(); } c.restore(); }
+  c.fillStyle = '#17362f'; c.beginPath(); c.ellipse(0, -44, 152, 52 + b, 0, 0, 6.3); c.fill(); c.fillStyle = '#4f9a58'; c.beginPath(); c.ellipse(0, -44, 147, 47 + b, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -100, 0, -20); g.addColorStop(0, '#fff6c4'); g.addColorStop(1, '#dcc47c'); c.fillStyle = g; c.beginPath(); c.ellipse(0, -60 - b, 112, 36, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(180,140,70,0.4)'; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, -56 - b, 92 - i * 26, 26 - i * 7, 0, 0.2, 2.94); c.stroke(); }
+  c.save(); c.translate(-150, -34); c.rotate(-0.2); c.fillStyle = '#17362f'; c.beginPath(); c.ellipse(0, 0, 42, 32, 0, 0, 6.3); c.fill(); c.fillStyle = '#6cb85c'; c.beginPath(); c.ellipse(0, 0, 38, 28, 0, 0, 6.3); c.fill(); for (const y of [-19, 17]) { c.fillStyle = '#fff6c0'; circleOn(c, -10, y, 12); c.fill(); c.strokeStyle = '#17202a'; c.lineWidth = 2.6; c.beginPath(); if (happy) c.arc(-10, y + 3, 7, 3.4, 6.0); else for (let a = 0; a < 10; a += 0.5) c.lineTo(-10 + Math.cos(a + t * 5) * a * 0.9, y + Math.sin(a + t * 5) * a * 0.9); c.stroke(); } c.strokeStyle = '#17362f'; c.lineWidth = 4; c.beginPath(); c.arc(-24, 0, 12, 1.9, 4.4); c.stroke(); c.restore();
+}
+function vfallTongue(st, t, tip) {
+  const T1 = st.toad, on = T1.s === 'lick' || T1.s === 'held'; if (T1.s === 'aim' && !tip) { const k = T1.t / 1.12, r = 46 - k * 22, x = T1.ax, y = T1.ay; ctx.strokeStyle = `rgba(255,120,170,${0.5 + 0.5 * Math.sin(t * (12 + k * 20))})`; ctx.lineWidth = 5; ctx.setLineDash([14, 9]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); return; }
+  if (!on || !tip) return; const u = T1.s === 'held' ? 1 : T1.t < 0.13 ? T1.t / 0.13 : clamp(1 - (T1.t - 0.2) / 0.2, 0, 1), x0 = T1.x, y0 = T1.y - 66, x = x0 + (T1.ax - x0) * u, y = y0 + (T1.ay - y0) * u, w = T1.s === 'held' ? Math.sin(t * 50) * 5 : 0;
+  for (const [lw, col] of [[26, '#8a2f5a'], [19, '#ff7fae'], [6, '#ffc4da']]) { ctx.strokeStyle = col; ctx.lineWidth = lw * (T1.s === 'held' ? 0.72 : 1); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x) / 2 + w, (y0 + y) / 2, x, y); ctx.stroke(); } ctx.fillStyle = '#8a2f5a'; circle(x, y, 19); ctx.fill(); ctx.fillStyle = '#ff8fb8'; circle(x, y, 15.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(x - 5, y - 5, 4); ctx.fill();
+}
+function vfallTico(x, y, t, d) {
+  const f = Math.sin(t * 22); ctx.save(); ctx.translate(x, y); ctx.scale(d * 1.5, 1.5); ctx.fillStyle = '#1c2230'; for (const s of [1]) { ctx.beginPath(); ctx.moveTo(-6, -4); ctx.quadraticCurveTo(-22, -10 - f * 26, -44, -6 - f * 30); ctx.quadraticCurveTo(-20, 6 - f * 8, 6, 4); ctx.fill(); } ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, -0.2, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(-34, 10); ctx.lineTo(-30, 0); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(11, -1, 9, 9, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#1c2230'; ctx.beginPath(); ctx.arc(12, -7, 9, 2.8, 6.6); ctx.fill(); ctx.fillStyle = '#2a7fd0'; circle(14, -7, 4.4); ctx.fill(); ctx.fillStyle = '#10141c'; circle(15, -7, 2.4); ctx.fill(); const g = ctx.createLinearGradient(18, -10, 48, 4); g.addColorStop(0, '#ffb02e'); g.addColorStop(0.7, '#ff7a2e'); g.addColorStop(1, '#2a1a1a'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(18, -12); ctx.quadraticCurveTo(44, -16, 48, 5); ctx.quadraticCurveTo(34, -1, 18, 1); ctx.fill(); ctx.restore();
+}
+function vfallRope(st, t) {
+  const [a, b] = st.q, x0 = a.x, y0 = a.y + 7, x1 = b.x, y1 = b.y + 7, d = Math.hypot(x1 - x0, y1 - y0), sag = Math.max(0, VFALL.L - d) * 0.42, tight = a.s === 'hang' || b.s === 'hang' || a.taut > 0 || b.taut > 0, mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + (tight ? 0 : sag); if (st.blast) return; // the blast shook it off
+  for (const [lw, col, dash] of [[7, '#3a2620'], [4.6, tight ? '#ffb45a' : '#e0b46c'], [4.6, 'rgba(120,70,36,0.75)', [3, 6]]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = dash ? 'butt' : 'round'; if (dash) ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx + (tight ? Math.sin(t * 60) * 1.4 : 0), my, x1, y1); ctx.stroke(); ctx.setLineDash([]); }
+}
+function vfallHero(st, q, t) {
+  const p = G.players[q.k], o = st.q[1 - q.k], S = VFALL.S, sp = (n, w, h, ox, oy, f) => artSprite('v17f' + n, w, h, ox, oy, f, 1.1); if (q.s === 'fly' && q.f.how === 'gulp') return; if (q.safe > 0 && q.stun <= 0 && q.safe < 1.3 && !st.won && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.7;
+  const thr = q.s === 'fly', wet = vfallWet(q.x, vfallH(q.y)); let pose = null, mood = null, rot = q.rot || 0; if (q.s === 'grip') pose = q.brace ? 'hang' : 'climb'; else if (q.s === 'hang') { pose = 'hang'; rot = clamp(Math.atan2(q.x - o.x, q.y - o.y) * -1, -1.3, 1.3); } else if (q.s === 'glide') { pose = 'hang'; rot = clamp(q.vx * 0.0009, -0.3, 0.3); } else if (thr) pose = q.f.how === 'carry' ? 'hang' : 'cheer'; if (st.won) pose = q.s === 'air' || Math.sin(t * 6 + q.k) > 0 ? 'cheer' : null;
+  if (q.stun > 0) mood = 'dizzy'; else if (q.brace) mood = 'fierce'; else if (st.won || q.s === 'glide' || thr) mood = 'happy'; else if (st.surge.s === 'warn' && wet || st.toad.s === 'aim' && st.toad.g === q || q.s === 'hang' && q.at < 0.5) mood = 'scared'; else if (o.s === 'hang') mood = 'fierce';
+  if (q.s === 'glide') { ctx.save(); ctx.translate(q.x, q.y - 44); ctx.rotate(rot + Math.sin(t * 3 + q.k) * 0.08); blitSprite(sp('leafw', 130, 64, 65, 48, VFALL_ART.leafwing), 0, 0); ctx.strokeStyle = '#3a6a2c'; ctx.lineWidth = 2.6; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 40, 0); ctx.lineTo(s * 8, 26); ctx.stroke(); } ctx.restore(); }
+  const strain = q.brace ? Math.sin(t * 40) * 0.8 : 0; ctx.save(); ctx.translate(q.x + strain, q.y + VFALL.foot); if (rot) { ctx.translate(0, -VFALL.foot); ctx.rotate(rot); ctx.translate(0, VFALL.foot); }
+  const moving = Math.abs(q.vx) + Math.abs(q.vy) > 20, c = Object.assign({}, p, { alive: true, x: -11, y: -26, vx: q.s === 'stand' || q.s === 'air' ? q.vx : 0, vy: q.s === 'grip' ? (moving ? -120 : 0) : q.vy, face: q.face, pose, mood, grounded: q.s === 'stand', tileGround: q.s === 'stand', stun: 0, noShade: q.s !== 'stand', gaze: q.s === 'grip' && !q.brace ? [q.vx ? Math.sign(q.vx) : 0, -0.7] : undefined, sx: 1 + q.sq * 0.12, sy: 1 - q.sq * 0.14 }); ctx.scale(S, S); drawPlayer(c);
+  // a climbing belt, and a lamp in the cave
+  ctx.fillStyle = '#7a3f22'; rr(-11.5, -11, 23, 4, 1.6); ctx.fill(); ctx.fillStyle = '#ffd860'; rr(-3, -11.8, 6, 5.6, 1.6); ctx.fill(); ctx.fillStyle = '#7a3f22'; rr(-1.4, -10.4, 2.8, 2.8, 1); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+  if (q.brace) { ctx.strokeStyle = rgbaOf(PCOL[q.k], 0.75); ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { const a = 0.785 + i * 1.571, r = 31 + Math.sin(t * 16) * 2; ctx.beginPath(); ctx.arc(q.x, q.y, r, a - 0.3, a + 0.3); ctx.stroke(); } }
+}
+function vfallHud(st) {
+  const Q = st.q; HUD.count(0, c => PICKUP_ART.banana(c, 0), st.fruit, 0); if (G.mode !== 'play' || st.won) return; const at = q => ({ at: [q.x, q.y - 30] }), T1 = st.toad;
+  if (st.t < 9 && st.z === 0) for (const q of Q) if (q.s === 'stand' && vfallH(q.y) < 90) HUD.prompt(q.k, 'jump', 'Climb', at(q)); if (st.t > 1 && st.t < 16) { const q = Q[0].y < Q[1].y ? Q[0] : Q[1]; if (q.p && q.p.i === 0 && q.y < q.p.y0 + 90) HUD.prompt(q.k, 'left', 'Leap over', at(q)); }
+  for (const q of Q) {
+    const o = Q[1 - q.k]; if (st.surge.s === 'warn' && q.s === 'grip' && !q.brace && vfallWet(q.x, vfallH(q.y))) HUD.prompt(q.k, 'act', 'Hold on!', at(q)); else if (T1.s === 'aim' && T1.g === q && !q.brace && st.held < 12) HUD.prompt(q.k, 'act', 'Hold on!', at(q)); else if (q.s === 'hang' && q.at > 0.8 && st.hangs < 6) HUD.prompt(q.k, 'jump', 'Up the rope', at(q)); else if (vfallOn(q) && o.s === 'hang' && !q.brace && o.at > 0.8 && !(o.vx * o.vx > 60000)) HUD.prompt(q.k, 'act', 'Pull', at(q));
+    else { const m = st.C.monkeys.find(m2 => m2.c && !m2.c.back && m2.g === q && m2.c.t > 0.1); if (m && !q.brace && q.s === 'grip' && st.bonk < 2) HUD.prompt(q.k, 'act', 'Bat it back', at(q)); }
+    const sw = st.C.P.find(p => p.swing && !p.done2 && q.p && st.C.route[st.C.route.indexOf(p) - 1] === q.p); if (sw && o.p === q.p && q.at > 0.3 && st.z !== 4) HUD.point((sw.x0 + sw.x1) / 2, sw.y1 - 40, { text: 'Swing across' });
+  }
+  if (st.blast && T1.s === 'belly' && !st.won) HUD.point(T1.x, vfallY(7300) - 110, { text: 'Bounce!' });
+}
+
+MODES.waterfall = {
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> climb <kbd>F</kbd> hold tight', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> climb <kbd>/</kbd> hold tight' },
+  medals: { bronze: 'Climb to the top of the falls', goals: [{ key: 'fruit', gold: 120, silver: 80, more: true, word: 'fruit' }, { key: 'time', gold: 190, silver: 310 }, { key: 'falls', gold: 6, silver: 16, word: 'tumbles' }] },
+  medalValues() { const s = G.mst; return { fruit: s.fruit, falls: s.falls }; },
+  stats() { const s = G.mst; return [['Fruit picked', String(s.fruit)], ['Held on tight', String(s.held)], ['Monkeys bonked', s.bonk + ' of 3'], ['Tumbles', String(s.falls)]]; },
+  setup(st, L) {
+    for (const row of L.grid) row.fill('.'); const C0 = vfallCourse(), y = C0.ledges[0].y - VFALL.foot; Object.assign(st, { C: C0, t: 0, z: 0, q: [0, 1].map(k => ({ k, x: 210 + k * 60, y, vx: 0, vy: 0, s: 'stand', l: C0.ledges[0], p: null, face: 1, at: 1, edge: 0, no: null, noT: 0, stun: 0, safe: 0, hang: 0, last: -1, sq: 0, taut: 0, brace: false, bt: 0 })), camp: C0.ledges[0], surge: { s: 'idle', t: 2 }, toad: { s: 'sleep', x: 640, y: vfallY(3492), h: 3492, t: 0, open: 0 }, water: 0, fruit: 0, falls: 0, held: 0, saves: 0, bonk: 0, hangs: 0, bits: [], loose: 0, run: 0, runT: 0, blast: 0, land: [0, 0], gong: { hit: [0, 0], sw: 0 }, won: 0, fw: 0, tree: null });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); vfallCam(st, true);
+  },
+  step(dt) { vfallTick(G.mst, dt); },
+  test: { VFALL, Y: vfallY, H: vfallH, on: vfallOn, wet: vfallWet },
+  backdrop() {
+    if (artPlain()) return false; const st = G.mst, V = Cam.view(); if (!st.C) return false; const hM = vfallH(V.y + V.h / 2), fl = k => V.y + V.h - 130 + k * 620, s = hM < 3560 ? 'w17gorge' : hM < 6900 ? 'w17cave' : 'w17summit';
+    JK.treetops(() => { if (s === 'w17gorge') JK.scene(s, fl(clamp(hM / 3500, 0, 1))); if (hM > 3100 && hM < 6950) JK.scene('w17cave', V.y + V.h - 120 + ((hM - 3400) / 3300) * 260, vfallL(hM) - 160, vfallY(6660), vfallR(hM) + 500, vfallY(3486)); if (hM > 6350) JK.scene('w17summit', V.y + V.h - 120 + clamp((hM - 7300) / 1000, -0.4, 1) * 560, -1e4, -1e5, 1e5, vfallY(6660)); }); return true;
+  },
+  draw() { vfallDraw(G.mst); }, drawTop() { vfallFront(G.mst); }, hud() { vfallHud(G.mst); },
+};
+{
+  const LV = LEVELS.find(l => l.name === 'Waterfall Climb'), rows = Math.ceil((VFALL.H + 240) / T), cols = VFALL.W / T;
+  Object.assign(LV, {
+    kind: 'team', mode: 'waterfall', ownStep: true, big: true, recordName: 'Waterfall Climb 2', noFalls: true, music: 'bigfalls',
+    cam: { zoom: 1.12, min: 0.6, look: 0, pad: [100, 100], leash: false }, scenes: ['w17gorge', 'w17cave', 'w17summit'], theme: { scene: 'w17gorge', stoneLook: 'none', life: '', motes: '' }, act: { label: 'hold tight' },
+    legend: MODES.waterfall.legend, tip: 'One rope, two climbers. Keep pushing at the edge of a creeper to leap. Hold on tight when it roars!',
+    switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === rows - 12 ? '.......1.2'.padEnd(cols, '.') : '.'.repeat(cols))),
+  });
+}
