@@ -72,7 +72,7 @@ const SSP_LAND = Land.make(192, 74, m => {
 const SSP_DEF = Object.assign({
   name: 'Sliding Stone Puzzle', world: 27, kind: 'team', mode: 'stonepuzzle', big: true, respawn: 'safe', recordName: 'Sliding Stone Puzzle 2', passPartners: false, ownArt: 'WV',
   cam: { zoom: 1.45, min: 0.74, look: 90, pad: [170, 110], y: 0.66 },
-  theme: { terrain: 'w28tomb', scene: 'w28hall', sun: 'rgba(255, 244, 200, 0)' },
+  theme: { terrain: 'w28tomb', scene: 'w28hall', sun: 'rgba(255, 244, 200, 0)' }, scenes: ['w28dusk', 'w28hall', 'w28dawn'],
   tip: 'Push the stones to match the pictures. Big ones need you both!',
   act: { label: 'pull' },
   switches: { W: { plate: 'y', type: 'gate' }, V: { plate: 'z', type: 'gate' } },

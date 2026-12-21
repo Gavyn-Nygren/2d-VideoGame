@@ -31,7 +31,7 @@ const MC_LAND = Land.make(MC.cols, 24, m => {
 const MC_DEF = Object.assign({
   name: 'Magnet Crane Crew', world: 26, kind: 'team', mode: 'magcrane', big: true, passPartners: true, noFalls: false, recordName: 'Magnet Crane Crew 2',
   cam: { zoom: 0.92, min: 0.66, look: 50, pad: [240, 34], y: 0.5, leash: false },
-  theme: { terrain: 'w27mud', scene: 'w27yard', sun: 'rgba(200, 220, 255, 0)' },
+  theme: { terrain: 'w27mud', scene: 'w27yard', sun: 'rgba(200, 220, 255, 0)' }, scenes: ['w27yard', 'w27morn'],
   act: { label: 'magnet' },
   jobs: {
     crane: { title: 'Crane', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> chain up, down', howTo: ['The magnet swings: slow down in time, or use the swing.'] },

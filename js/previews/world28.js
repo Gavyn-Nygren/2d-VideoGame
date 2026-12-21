@@ -1,7 +1,7 @@
 /* Pip & Bo - Level previews for World 28 Pyramid Sands (see js/previews/preview-core.js for how to write one).
    Every top-level name starts with pw28. The whole file is skipped when the preview engine isn't loaded yet.
    Each level's preview sits between its own BEGIN/END lines (helpers pw28b = boulder run, pw28t = tomb torch,
-   pw28s = sliding stones, pw28c = camel race). */
+   pw28s = sliding stones). */
 'use strict';
 
 if (typeof definePreview === 'function') {
@@ -141,50 +141,32 @@ if (typeof definePreview === 'function') {
   // ----- END 28-3 Sliding Stone Puzzle preview -----
 
   // ----- BEGIN 28-4 Camel Race preview -----
-  // Two camels race over rolling dunes past pyramids. Pip jumps from a dune top and lands on the far side: "Perfect
-  // landing!" and a burst of speed; Bo bonks a cactus and falls behind.
-  const pw28cH = (x, ph) => Math.sin(x * 0.03 + ph) * 8 + Math.sin(x * 0.011 + ph * 2) * 5;
-  const pw28cCamel = (v, x, y, col, leg) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y);
-    c.strokeStyle = '#7a5230'; c.lineWidth = 3; c.lineCap = 'round';
-    for (const [lx, a] of [[-12, leg], [-6, -leg], [8, -leg], [13, leg]]) { c.beginPath(); c.moveTo(lx, -14); c.lineTo(lx + Math.sin(a) * 6, 0); c.stroke(); }
-    c.fillStyle = '#c8945a'; c.beginPath(); c.ellipse(0, -20, 18, 9, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(-5, -28, 7, 6, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(7, -28, 7, 6, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.moveTo(14, -22); c.quadraticCurveTo(24, -26, 24, -36); c.lineTo(29, -36); c.quadraticCurveTo(28, -24, 18, -16); c.fill();
-    c.beginPath(); c.ellipse(28, -37, 6, 3.5, 0.2, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#2a1a0c'; c.beginPath(); c.arc(29, -38, 1, 0, Math.PI * 2); c.fill();
-    c.fillStyle = col; c.fillRect(-4, -30, 9, 9);
-    c.restore();
-  };
+  // Two camels over the dunes at dusk: Pip dives down one side and flies off the next, spits a date at Bo's camel, and
+  // rides past while it can't see a thing.
   definePreview('Camel Race', {
-    blurb: 'Race camels over the dunes. Jump from the top, land on the far side!',
-    loop: 5, still: 2.2,
+    blurb: 'Dive down the dunes, fly off the tops and spit dates. First camel to the finish gate!',
+    loop: 6, still: 3.1,
     draw(v, t) {
-      const c = v.ctx;
-      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#5aa8e8'); g.addColorStop(1, '#ffe2a8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      v.fillCircle(270, 34, 16, '#fff6d0');
-      const scroll = t * 70;
-      for (const [px, s] of [[60, 1], [190, 1.4], [300, 0.9]]) { const x = ((px - scroll * 0.15) % 380 + 380) % 380 - 30; c.fillStyle = '#e8c486'; c.beginPath(); c.moveTo(x - 40 * s, 92); c.lineTo(x, 92 - 44 * s); c.lineTo(x + 40 * s, 92); c.fill(); c.fillStyle = '#d4ac6c'; c.beginPath(); c.moveTo(x, 92 - 44 * s); c.lineTo(x + 40 * s, 92); c.lineTo(x + 6 * s, 92); c.fill(); }
-      // two dune lanes (far for Bo, near for Pip), scrolling left
-      const lane = (base, col, ph) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= 320; x += 6) c.lineTo(x, base + pw28cH(x + scroll, ph)); c.lineTo(320, 180); c.fill(); };
-      lane(110, '#e3b672', 0); lane(146, '#f0c886', 1.7);
-      // the cactus in Bo's lane
-      const cx = 300 - ((t * 70) % 420), cy = 110 + pw28cH(cx + scroll, 0);
-      c.fillStyle = '#4c9a50'; v.rr(cx - 3, cy - 20, 6, 20, 3); c.fill(); v.rr(cx - 9, cy - 14, 4, 8, 2); c.fill(); v.rr(cx + 5, cy - 16, 4, 8, 2); c.fill();
-      // Pip: a jump between 1.0 and 1.7 s, then a speed burst
-      const jk = v.seg(t, 1.0, 1.7), boost = t > 1.7 ? Math.min(1, (t - 1.7) * 2) * (1 - v.seg(t, 3.6, 5)) : 0;
-      const pX = 130 + boost * 50, pY = 146 + pw28cH(pX + scroll, 1.7) + (jk > 0 && jk < 1 ? -Math.sin(jk * Math.PI) * 34 : 0);
-      const bX = 150 - v.seg(t, 2.0, 4.0) * 40 + (t > 4 ? 0 : 0), bY = 110 + pw28cH(bX + scroll, 0);
-      const leg = Math.sin(t * 14) * 0.6;
-      pw28cCamel(v, bX, bY, '#4fb5ff', leg);
-      v.hero(1, bX, bY - 30, { s: 0.48, mood: t > 2.0 && t < 2.6 ? 'dizzy' : 'happy' });
-      pw28cCamel(v, pX, pY, '#ff6b5e', jk > 0 && jk < 1 ? 0.5 : leg);
-      v.hero(0, pX, pY - 30, { s: 0.55, mood: jk > 0 ? 'joy' : 'happy' });
-      for (let i = 0; i < 3; i++) v.puff(pX - 26 - i * 10, pY - 2, v.phase(t + i * 0.2, 0.6));
-      if (boost > 0.2) for (let i = 0; i < 3; i++) v.line(pX - 40 - i * 6, pY - 34 + i * 8, pX - 60 - i * 6, pY - 34 + i * 8, 'rgba(255,214,90,0.9)', 2);
-      if (t > 1.7 && t < 3.0) v.label('Perfect landing!', 236, 26, 14, v.c.gold);
-      if (t > 2.0 && t < 2.8) v.bubble('Prickly!', bX - 40, bY - 56);
+      const c = v.ctx, e = v.ease, K = 0.47, P = 240, S = t * 120, gy = X => 140 + 17 * Math.cos(X / P * 6.2832), m = X => -17 * 6.2832 / P * Math.sin(X / P * 6.2832), wrap = (x, w) => ((x % w) + w) % w;
+      const g = c.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, '#4a3f8a'); g.addColorStop(0.42, '#b0609a'); g.addColorStop(0.7, '#f28a72'); g.addColorStop(1, '#ffc67e'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+      v.fillCircle(236, 86, 19, '#ffe2a0'); v.glow(236, 86, 66, '#ffc070', 0.4);
+      for (const [x, y, k] of [[30, 28, 1], [150, 18, 0.8], [272, 36, 1.1]]) { const X = wrap(x - t * 80 / 6 * 4, 320 + 0) - 0; for (const q of [X, X - 320]) { c.fillStyle = 'rgba(255,206,170,0.75)'; c.beginPath(); c.ellipse(q, y, 24 * k, 6 * k, 0, 0, 6.3); c.ellipse(q - 8 * k, y - 5 * k, 11 * k, 8 * k, 0, 0, 6.3); c.ellipse(q + 7 * k, y - 4 * k, 9 * k, 6 * k, 0, 0, 6.3); c.fill(); } }
+      // far: pyramids and a palm grove going by slowly
+      for (let i = -1; i < 3; i++) { const x = i * P - wrap(S / 3, P); for (const [dx, w, h] of [[60, 64, 78], [142, 40, 48]]) { c.fillStyle = '#e8a06c'; c.beginPath(); c.moveTo(x + dx - w, 140); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx + w, 140); c.fill(); c.fillStyle = '#b8685c'; c.beginPath(); c.moveTo(x + dx - w, 140); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx - w * 0.2, 140); c.fill(); c.fillStyle = '#ffe9b0'; c.beginPath(); c.moveTo(x + dx - w * 0.14, 140 - h * 0.86); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx + w * 0.14, 140 - h * 0.86); c.fill(); } }
+      for (let i = -1; i < 3; i++) { const x = i * P - wrap(S, P) + 30, y = gy(30) + 3; v.pic('cmPalms', [-150, -270, 150, 20], q => { for (const [dx, s, n] of [[-70, 170, 1], [10, 236, 2], [76, 140, 3]]) Brush.tree(q, dx, 12, s, { leaf: '#7f8a52', trunk: '#9a6b45' }, n, 'palm'); }, x, y, 0.3); if (i & 1) v.pic('cmStat', [-110, -220, 110, 20], q => P28.guardian(q, 0, 16, 200, { col: '#dcae72' }, 3), x + 160, gy(190) + 3, 0.3); }
+      // the dunes
+      const sand = c.createLinearGradient(0, 118, 0, 180); sand.addColorStop(0, '#ffcf8c'); sand.addColorStop(0.35, '#e89a5c'); sand.addColorStop(1, '#8a4048'); c.fillStyle = sand; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= 320; x += 4) c.lineTo(x, gy(S + x)); c.lineTo(320, 180); c.fill();
+      for (let x = 0; x < 320; x += 4) { const q = m(S + x); if (q < 0) { c.fillStyle = `rgba(122,52,66,${-q * 0.75})`; c.fillRect(x, gy(S + x + 2), 4.3, 60); } } c.strokeStyle = '#fff0c4'; c.lineWidth = 1.6; c.beginPath(); for (let x = 0; x <= 320; x += 4) c.lineTo(x, gy(S + x) + 0.6); c.stroke();
+      for (const d of [14, 26, 40]) { c.strokeStyle = 'rgba(120,50,50,0.2)'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= 320; x += 8) c.lineTo(x, 140 + (gy(S + x) - 140) * 0.7 + d); c.stroke(); }
+      // the riders: over every second dune through the air
+      const ride = (X, fly) => { const n = Math.floor((X - P / 2) / P), u = (X - P / 2) / P - n, top = gy(P / 2), L = 0.78; if (fly(n) && u < L) { const a = u / L, Y1 = gy(P / 2 + L * P); return { y: v.lerp(top, Y1, a) - Math.sin(a * 3.1416) * 44, r: v.lerp(-0.45, 0.5, a), air: 1, u, n }; } return { y: gy(X), r: Math.atan(m(X)), air: 0, u, n }; };
+      const gain = e.inOut(v.seg(t, 3.0, 4.2)) * (1 - e.inOut(v.seg(t, 4.9, 6))), goo = t > 2.95 && t < 4.7, pX = 96 + gain * 112, bX = 198 - gain * 96, R = [ride(S + pX, n => ((n % 3) + 3) % 3 !== 2), ride(S + bX, n => ((n % 3) + 3) % 3 === 0)];
+      for (const k of [1, 0]) { const q = R[k], x = k ? bX : pX, y = q.y + (k ? -1 : 6), dive = !q.air && m(S + x) > 0.12; c.fillStyle = 'rgba(80,30,50,0.28)'; c.beginPath(); c.ellipse(x - 4, gy(S + x) + (k ? 0 : 6), q.air ? 15 : 22, 3.4, Math.atan(m(S + x)), 0, 6.3); c.fill();
+        c.save(); c.translate(x, y); c.rotate(q.r * 0.85); c.save(); c.scale(K, K); CMA.camel(c, k, { run: 1.05, air: q.air, dive, swim: false, neck: Math.sin(t * 7 + k) * 0.08, stun: false, goo: k && goo ? 1.4 : 0, spit: !k && t > 2.45 && t < 2.8, kick: false, eat: 0, squash: 0, leg: t * 6.2832 * 2 + k }); c.restore(); v.hero(k, -2, -36 + (dive ? 6 : 0), { s: 0.62, mood: k && goo ? 'wow' : !k && (q.air || gain > 0.2) ? 'joy' : 'happy' }); c.restore();
+        if (!q.air && q.u > 0.78 && q.u < 0.98) for (let i = 0; i < 4; i++) { const a = (q.u - 0.78) * 5; c.fillStyle = `rgba(255,226,170,${0.6 * (1 - a)})`; v.circle(x - 10 - i * 8 * a, y - 2 - i * 3 * a, 2 + a * 4); c.fill(); } }
+      if (t > 2.6 && t < 2.95) { const u = v.seg(t, 2.6, 2.95), x0 = pX + 32, y0 = R[0].y - 38, x = v.lerp(x0, bX + 26, u), y = v.lerp(y0, R[1].y - 36, u) - Math.sin(u * 3.14) * 12; c.fillStyle = '#5a7022'; v.circle(x, y, 5); c.fill(); c.fillStyle = '#c8e070'; v.circle(x + 1, y - 1, 3.4); c.fill(); }
+      if (t > 2.95 && t < 3.9) v.label('Ptui!', bX + 26, R[1].y - 62, 15, '#d8f0a0');
+      const land = R[0].u - 0.78; if (!R[0].air && land > 0 && land < 0.2 && t > 0.3) v.label('Perfect!', pX - 34, R[0].y - 52, 14, v.c.gold);
     },
   });
   // ----- END 28-4 Camel Race preview -----
