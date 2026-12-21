@@ -1,48 +1,6 @@
 /* Pip & Bo - Level previews for World 2 (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
-// the falling-block colours (js/levels/block-building.js TETRO)
-const pw2Col = { I: '#5fd0e6', O: '#ffd25e', T: '#b48cff', S: '#79d98b', Z: '#ff7a8a', L: '#ffa95c', J: '#7fa6ff' };
-// one brick like the game's drawBrick, sz px square
-function pw2Brick(v, x, y, col, sz = 20) {
-  const ctx = v.ctx, e = sz * 0.15;
-  ctx.fillStyle = col; ctx.fillRect(x, y, sz, sz);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, sz, e); ctx.fillRect(x, y, e, sz);
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.fillRect(x, y + sz - e, sz, e); ctx.fillRect(x + sz - e, y, e, sz);
-  ctx.strokeStyle = 'rgba(28,26,54,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, sz - 1, sz - 1);
-}
-// a piece: cells [[cx, cy], ...] in sz-px tiles from (x, y); owner outlines it in the builder's colour while it falls,
-// ghostY draws the dashed spot it will land on (red when it would land on the climber)
-function pw2Piece(v, cells, x, y, col, o = {}) {
-  const ctx = v.ctx, sz = o.sz || 20;
-  if (o.ghostY != null && o.ghostY - y > 4) {
-    ctx.save(); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.6;
-    ctx.strokeStyle = o.danger ? 'rgba(235,60,80,0.95)' : 'rgba(28,26,54,0.55)';
-    for (const [cx, cy] of cells) {
-      if (o.danger) { ctx.fillStyle = 'rgba(255,90,110,0.28)'; ctx.fillRect(x + cx * sz + 2, o.ghostY + cy * sz + 2, sz - 4, sz - 4); }
-      ctx.strokeRect(x + cx * sz + 2, o.ghostY + cy * sz + 2, sz - 4, sz - 4);
-    }
-    ctx.restore();
-  }
-  ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  for (const [cx, cy] of cells) pw2Brick(v, x + cx * sz, y + cy * sz, col, sz);
-  if (o.owner) { ctx.strokeStyle = o.owner; ctx.lineWidth = 2.2; for (const [cx, cy] of cells) ctx.strokeRect(x + cx * sz + 1.2, y + cy * sz + 1.2, sz - 2.4, sz - 2.4); }
-  ctx.restore();
-}
-// the builder has no body in the game, so here Pip floats on a little cloud and drops the pieces
-function pw2Builder(v, id, x, y, mood) {
-  v.cloud(x - 12, y + 4, 1);
-  v.hero(id, x, y + 2, { s: 0.9, face: 1, mood, shadow: false });
-  v.cloud(x - 15, y + 7, 0.75);
-}
-// the gold finish flag (drawBuild), feet at (x, y); on 0..1 makes it glow
-function pw2Flag(v, x, y, on, t) {
-  const ctx = v.ctx;
-  if (on > 0) v.fillCircle(x, y - 34, 16 + on * 4 + Math.sin(t * 4) * 2, 'rgba(255,215,90,' + (0.25 + on * 0.2) + ')');
-  ctx.fillStyle = v.c.ink; ctx.fillRect(x - 1.5, y - 42, 3, 42);
-  ctx.fillStyle = v.c.gold; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 42); ctx.lineTo(x + 22, y - 34 + Math.sin(t * 6) * 2); ctx.lineTo(x + 1.5, y - 26); ctx.closePath(); ctx.fill();
-}
-
 // 2-1: Chomper the digger comes rolling, Bo's crane drops a brick into every gap and Pip hops over on it
 definePreview('Brick by Brick', {
   blurb: 'One of you drives the crane and drops bricks. The other runs across them, with a hungry digger behind.',
@@ -71,46 +29,22 @@ definePreview('Brick by Brick', {
   },
 });
 
-// 2-2: up a narrow shaft. A piece is about to land on Bo (red warning), Bo hops clear, then climbs to the ledge
+// 2-2: storey after storey drops onto the tower, Pip and Bo pop out on top, and Bertie watches with his new hat on
 definePreview('Sky Tower', {
-  blurb: 'Stack blocks up the tower. Watch out, don’t drop one on your partner!',
-  loop: 6.5, still: 2.25,
+  blurb: 'Jump up, grab your cords and drop floor after floor, from the street up to the stars.',
+  loop: 6.4, still: 2.9,
   draw(v, t) {
-    const gy = 165, k = t / 6.5, sz = 20, ledge = 85, x0 = 130;
-    v.sky(); v.sun(56, 40); v.clouds(t); v.hills(gy - 30); v.ground(gy);
-    v.block(x0 - 22, -4, 22, gy + 4, false);
-    v.block(x0 + 4 * sz, ledge, 120, gy - ledge + 4);
-    const reset = k >= 0.95, fade = k < 0.9 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.9, 0.95);
-    const won = k > 0.8 && !reset;
-    pw2Flag(v, 282, ledge, won ? v.seg(k, 0.8, 0.86) : 0, t);
-    // A: a square on the left; B: a tall J aimed right where Bo stands
-    const O = [[0, 0], [1, 0], [0, 1], [1, 1]], J = [[0, 2], [1, 2], [1, 1], [1, 0]];
-    const aX = v.lerp(160, x0, v.ease.inOut(v.seg(k, 0.03, 0.1))), aY = v.lerp(52, gy - 2 * sz, v.ease.in(v.seg(k, 0.1, 0.22)));
-    const bY = v.lerp(46, gy - 3 * sz, v.ease.in(v.seg(k, 0.3, 0.5))), showB = k > 0.23;
-    let boX = 182, boY = gy, air = false;
-    const h1 = v.seg(k, 0.36, 0.44), h2 = v.seg(k, 0.58, 0.66), h3 = v.seg(k, 0.68, 0.75);
-    if (k > 0.36) { boX = v.lerp(182, 148, h1); boY = v.lerp(gy, gy - 2 * sz, h1) + v.hop(h1, 18); air = h1 < 1; }
-    if (k > 0.58) { boX = v.lerp(148, 199, h2); boY = v.lerp(gy - 2 * sz, gy - 3 * sz, h2) + v.hop(h2, 22); air = h2 < 1; }
-    if (k > 0.68) { boX = v.lerp(199, 236, h3); boY = v.lerp(gy - 3 * sz, ledge, h3) + v.hop(h3, 16); air = h3 < 1; }
-    if (k > 0.75) { boX = v.lerp(236, 262, v.ease.inOut(v.seg(k, 0.75, 0.8))); boY = ledge; }
-    if (reset) { boX = 182; boY = gy; }
-    const danger = showB && k < 0.4; // Bo is still under B's landing spot
-    v.ctx.save(); v.ctx.globalAlpha *= 1 - v.seg(k, 0.9, 0.95);
-    pw2Piece(v, O, aX, aY, pw2Col.O, { owner: k < 0.22 ? v.c.pip : null, ghostY: gy - 2 * sz });
-    if (showB) pw2Piece(v, J, x0 + 2 * sz, bY, pw2Col.J, { owner: k < 0.5 ? v.c.pip : null, ghostY: gy - 3 * sz, danger, alpha: v.seg(k, 0.23, 0.27) });
-    v.ctx.restore();
-    if (reset) pw2Piece(v, O, 160, 52, pw2Col.O, { owner: v.c.pip, ghostY: gy - 2 * sz, alpha: v.seg(k, 0.95, 1) });
-    v.puff(aX + 20, gy, v.seg(k, 0.22, 0.34)); v.puff(x0 + 2 * sz + 20, gy, v.seg(k, 0.5, 0.62));
-    v.hero(1, boX, boY, { face: k > 0.36 && k < 0.5 ? -1 : 1, alpha: fade, shadow: !air, mood: won ? 'joy' : danger ? 'wow' : air ? 'grit' : 'happy' });
-    // the warning over Bo's head while the drop would land on them
-    if (danger && k > 0.27) {
-      const hy = boY - 40 + Math.sin(t * 10) * 2;
-      v.fillCircle(boX, hy, 9, '#eb3c50'); v.text('!', boX, hy + 1, 15, '#fff');
-    }
-    if (k > 0.5 && k < 0.6) v.bubble('Phew!', boX, boY - 30);
-    const cloudX = reset ? 160 : k < 0.23 ? aX + 20 : v.lerp(x0 + 2 * sz + 20, 160, v.ease.inOut(v.seg(k, 0.6, 0.95)));
-    pw2Builder(v, 0, cloudX, 40, won ? 'joy' : danger ? 'wow' : 'happy');
-    v.confetti(282, ledge - 30, v.seg(k, 0.8, 1));
+    const c = v.ctx, W2 = v.W, H = v.H, beat = 1.6, ids = ['ice', 'aquarium', 'disco', 'gym'], n = Math.floor(t / beat), u = v.phase(t, beat), k = 0.52, fh = 78 * k, mid = W2 * 0.46, base = H * 0.66;
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#20235a'); g.addColorStop(0.4, '#6a4a9e'); g.addColorStop(0.75, '#f08a92'); g.addColorStop(1, '#ffc99a'); c.fillStyle = g; c.fillRect(0, 0, W2, H); for (let i = 0; i < 34; i++) { const a = 0.5 + 0.5 * Math.sin(t * 6.283 / 6.4 * (1 + i % 3) + i); v.fillCircle((i * 97.3) % W2, (i * 41.7) % (H * 0.5), 0.6 + (i % 3) * 0.4, `rgba(255,255,255,${0.25 + a * 0.6})`); } v.clouds(t * 0.4);
+    pwArt(v, 'moon', 80, 80, 40, 40, q => { q.fillStyle = '#f6ecd2'; circleOn(q, 0, 0, 34); q.fill(); q.fillStyle = 'rgba(176,156,150,0.45)'; for (const [x, y, r] of [[-12, -8, 7], [10, 6, 9], [4, -18, 4], [-8, 16, 5]]) { circleOn(q, x, y, r); q.fill(); } }, W2 * 0.86, 34, 0.62);
+    // the drop: the new storey swings in, falls, and everything sinks by one floor
+    const sway = Math.sin(t * 6.283 / 3.2) * 2, fall = v.ease.in(v.seg(u, 0.5, 0.64)), sink = v.ease.inOut(v.seg(u, 0.78, 1)), up = base - 104, bx = i => mid + sway * (1 - i * 0.2), floor = (i, x, y, sq = 0) => pwArt(v, 'fl' + ids[((i % 4) + 4) % 4], 256, 92, 128, 4, q => { q.translate(-120, 0); SKart.storey(q, ids[((i % 4) + 4) % 4], true); }, x, y, k, 0, 1 - sq);
+    // Bertie, holding on behind the tower
+    const by = base + 22 + Math.sin(t * 6.283 / 3.2) * 3; pwArt(v, 'apeb', 340, 440, 170, 60, q => SKart.body(q), mid + 98, by + 58, k); pwArt(v, 'apeh', 324, 300, 162, 140, q => { SKart.head(q); const z = SKart.kit(q); for (const s of [-1, 1]) { z.a(s * 40, -22, 18, 3.5, 5.9, 7, '#33201c'); z.r(s * 40 - 27, -74, 54, 14, '#4a2a1e', 7); } q.fillStyle = '#5a1f22'; q.beginPath(); q.moveTo(-46, 56); q.quadraticCurveTo(0, 66, 46, 56); q.quadraticCurveTo(36, 104, 0, 106); q.quadraticCurveTo(-36, 104, -46, 56); q.fill(); z.r(-34, 60, 68, 9, '#fff8e8', 3); z.e(0, 97, 18, 8, '#ff8f8f'); }, mid + 92, by, k * 0.86, 0.06); pwArt(v, 'hats', 256, 92, 128, 4, q => { q.translate(-120, 0); SKart.storey(q, 'hats', true); }, mid + 95, by - 77, k * 0.86, 0.08);
+    for (let i = -3; i <= 0; i++) floor(n + i, bx(-i), base - i * fh + sink * fh); if (u > 0.64) floor(n + 1, bx(0), base - fh + sink * fh, Math.max(0, 0.12 - (u - 0.64)) * 0.6);
+    const lx = mid + Math.sin(v.seg(u, 0, 0.5) * 4.71) * 60 * (1 - v.seg(u, 0.1, 0.5)), ly = v.lerp(up - 40 * (1 - v.ease.out(v.seg(u, 0, 0.2))), base - fh, fall), hang = u > 0.3 && u < 0.64; if (u <= 0.64) { c.strokeStyle = '#33364a'; c.lineWidth = 2; if (u < 0.5) { c.beginPath(); c.moveTo(lx, -4); c.lineTo(lx - 50, ly); c.moveTo(lx, -4); c.lineTo(lx + 50, ly); c.stroke(); } }
+    const hero = (id, s) => { const cx = lx + s * 47, cy = ly + fh + 26; if (u <= 0.5) { c.strokeStyle = id ? '#5b95ff' : '#ff7a45'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, ly + fh); c.lineTo(cx, cy); c.moveTo(cx - 6, cy); c.lineTo(cx + 6, cy); c.stroke(); } if (u < 0.3) { const j = v.seg(u, 0.18, 0.3); v.hero(id, v.lerp(bx(0) + s * 47, cx, j), v.lerp(base, cy + 25, v.ease.out(j)), { s: 0.85, face: -s, mood: 'happy', shadow: false }); } else if (hang && u < 0.52) v.hero(id, cx, cy + 25, { s: 0.85, face: -s, mood: 'wow', shadow: false }); else if (u > 0.64) { const q = v.seg(u, 0.64, 0.86); v.hero(id, bx(0) + s * 47, base - fh + sink * fh - Math.sin(q * 3.14) * 26, { s: 0.85, face: -s, mood: 'happy', shadow: false }); } }; hero(0, -1); hero(1, 1); if (u <= 0.64) floor(n + 1, lx, ly);
+    if (u > 0.64 && u < 0.98) { c.save(); c.globalAlpha = 1 - v.seg(u, 0.86, 0.98); c.font = '700 19px "Lilita One", system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = '#1c1a36'; c.fillStyle = '#ffe08a'; const y = base - fh - 34 - v.seg(u, 0.64, 0.98) * 12; c.strokeText('Perfect!', mid, y); c.fillText('Perfect!', mid, y); c.restore(); }
   },
 });
 
