@@ -1276,39 +1276,7 @@ const LEVELS = [
       },
     ],
   },
-  {
-    name: 'Tug of War', world: 5, kind: 'versus', mode: 'tug',
-    match: { bestOf: 5, roundTime: 60 },
-    act: { label: 'pull' },
-    // jump lets go of the rope here and down does nothing, so the top bar says so (the act line adds "F pull")
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> let go, for a crate', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> let go, for a crate',
-      pad: 'stick or d-pad move, <span data-glyph="a"></span> lets go,' },
-    stomp: false,                          // the players never meet (a middle line keeps them apart)
-    tip: 'Pull when your note hits the drum! Perfects in a row pull harder, and the beat speeds up. Jump off for goodies!',
-    howTo: ['Jump to let go of the rope and catch a crate. Press pull at your rope end to grab it again.'],
-    switches: {}, signs: [],
-    // the field is raised 2 rows (floor surface y 420) so the animal fans fit on a bench below it; crates fall from y 100
-    map: [
-      '................................', // 0   open sky (crates spawn at y 100)
-      '................................', // 1
-      '................................', // 2
-      '................................', // 3
-      '................................', // 4
-      '................................', // 5
-      '................................', // 6
-      '................................', // 7
-      '................................', // 8
-      '#..............................#', // 9   short garden walls keep free players in (a jump reaches y 311 with the feet)
-      '#..............................#', // 10
-      '#..............................#', // 11
-      '#..............................#', // 12
-      '#........1............2........#', // 13  spawns: Pip x 274, Bo x 664 (the mode snaps them to the rope)
-      '################################', // 14  floor surface y 420: the mud puddle, the frog and the rope are drawn by the mode
-      '################################', // 15  the fans' bench and the tug meter sit on this band
-      '################################', // 16
-      '################################', // 17
-    ],
-  },
+  { name: 'Tug of War', world: 5, kind: 'versus', mode: 'tug', act: { label: 'pull' }, stomp: false, switches: {} },
   { name: 'Train Tracks', world: 5, kind: 'team', mode: 'train', ownStep: true, ownHUD: true, noFalls: true,
     act: { label: 'flip' },
     tip: 'One of you lays track, the other flips levers. Get every passenger to their stop!',

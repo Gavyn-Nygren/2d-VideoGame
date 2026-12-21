@@ -209,161 +209,47 @@ definePreview('Monster Feeding', {
 });
 
 /* ---- 6-2 Tug of War ---- */
-// the frog with the drum (drawFrog), sitting at (x, y); hit 0..1 after a BOOM squashes the drum
-function pw6Frog(v, x, y, hit, s = 0.75) {
-  const ctx = v.ctx, sq = hit < 0.15 ? 1 - hit / 0.15 : 0;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.strokeStyle = '#3f8a3c'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-13, -16); ctx.lineTo(-15, -38 + sq * 5); ctx.moveTo(13, -16); ctx.lineTo(15, -38 + sq * 5); ctx.stroke();
-  ctx.fillStyle = '#5fb45a'; ctx.strokeStyle = '#2f6e33'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(0, -10 + sq * 2, 18, 15 - sq * 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#9be08e'; ctx.beginPath(); ctx.ellipse(0, -5 + sq * 2, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
-  const ey = -26 + sq * 3;
-  for (const ex of [-8, 8]) {
-    ctx.fillStyle = '#5fb45a'; ctx.strokeStyle = '#2f6e33'; ctx.lineWidth = 2; v.circle(ex, ey, 6); ctx.fill(); ctx.stroke();
-    if (hit < 0.1) v.line(ex - 3, ey, ex + 3, ey, v.c.ink, 2);
-    else { v.fillCircle(ex, ey, 4, '#fff'); v.fillCircle(ex, ey + 0.5, 2, v.c.ink); }
-  }
-  ctx.strokeStyle = '#2f6e33'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -14 + sq * 2, 6, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
-  const dy = -60 + sq * 6;
-  ctx.fillStyle = '#d24b4b'; ctx.strokeStyle = '#7c2424'; ctx.lineWidth = 2; v.rr(-14, dy, 28, 17, 5); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#f6efdf'; ctx.lineWidth = 1.5; ctx.beginPath();
-  ctx.moveTo(-10, dy + 6); ctx.lineTo(-4, dy + 15); ctx.lineTo(2, dy + 6); ctx.lineTo(8, dy + 15); ctx.stroke();
-  ctx.fillStyle = '#f6efdf'; ctx.beginPath(); ctx.ellipse(0, dy + 1, 14, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#7c2424'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.restore();
-  return y + (dy + 1) * s; // the drum's top
-}
-// the mud puddle (drawMud): a sunken lens across x +- rx with its top at y; front = only the part below the grass line
-function pw6Mud(v, x, y, rx, t, front) {
-  const ctx = v.ctx, dep = 11;
-  ctx.save();
-  if (front) { ctx.beginPath(); ctx.rect(x - rx - 2, y + 3, 2 * rx + 4, dep + 6); ctx.clip(); }
-  const g = ctx.createLinearGradient(0, y - 2, 0, y + dep);
-  g.addColorStop(0, '#9a6636'); g.addColorStop(0.3, '#7a4f2a'); g.addColorStop(1, '#4a2b14');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - rx, y);
-  for (let xx = x - rx + 6; xx < x + rx - 2; xx += 6) ctx.lineTo(xx, y + Math.sin(xx * 0.11 + t * 1.6) * 0.9);
-  ctx.lineTo(x + rx, y); ctx.ellipse(x, y, rx, dep, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
-  if (!front) {
-    ctx.fillStyle = '#7a4f2a';
-    for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + d * (rx - 3), y + 1, 7, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,240,215,0.38)'; ctx.beginPath(); ctx.ellipse(x - rx * 0.55, y + 2.5, rx * 0.2, 1.5, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-// a fan on the bench (drawFan) with a scarf in its player's colour, feet at (x, y)
-function pw6Fan(v, x, y, kind, side, cheer, s) {
-  const ctx = v.ctx, col = { bunny: '#f1ece6', duck: '#ffd84a', cat: '#9aa1b4', pig: '#f7a8b8' }[kind];
-  const dk = { bunny: '#9b8f86', duck: '#c99a12', cat: '#5c637a', pig: '#c46a80' }[kind];
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.strokeStyle = dk; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
-  if (cheer) { ctx.moveTo(-10, -12); ctx.lineTo(-17, -30); ctx.moveTo(10, -12); ctx.lineTo(17, -30); }
-  else { ctx.moveTo(-10, -10); ctx.lineTo(-14, -2); ctx.moveTo(10, -10); ctx.lineTo(14, -2); }
-  ctx.stroke();
-  ctx.fillStyle = col; ctx.lineWidth = 2; v.rr(-12, -18, 24, 20, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = side ? v.c.bo : v.c.pip; v.rr(-12, -19, 24, 6, 3); ctx.fill();
-  const hy = -31;
-  ctx.fillStyle = col;
-  if (kind === 'bunny') for (const ex of [-5, 5]) { v.rr(ex - 3.5, hy - 25, 7, 18, 3.5); ctx.fill(); ctx.stroke(); }
-  if (kind === 'cat' || kind === 'pig') for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 11, hy - 5); ctx.lineTo(d * 10, hy - 16); ctx.lineTo(d * 3, hy - 10); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  v.circle(0, hy, 12); ctx.fill(); ctx.stroke();
-  if (cheer) { ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2; for (const ex of [-4.5, 4.5]) { ctx.beginPath(); ctx.arc(ex, hy - 1, 2.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } }
-  else { v.fillCircle(-4.5, hy - 2, 1.8, v.c.ink); v.fillCircle(4.5, hy - 2, 1.8, v.c.ink); }
-  if (kind === 'duck') { ctx.fillStyle = '#ff9a3d'; v.rr(-6, hy + 2, 12, cheer ? 7 : 5, 3); ctx.fill(); }
-  else if (kind === 'pig') { ctx.fillStyle = '#f58ea4'; v.rr(-5, hy + 2, 10, 7, 3.5); ctx.fill(); }
-  else v.fillCircle(0, hy + 3, 1.6, v.c.ink);
-  ctx.restore();
-}
-
-// 6-2: both mash to pull; Pip pulls on the frog's BOOM for big heaves and Bo slides into the mud
+// the frog lands on the drum for every BOOM; Pip pulls in time, sends a whip down the rope, and Bo's whole crew flies into the mud
 definePreview('Tug of War', {
-  blurb: 'Pull on the drum\'s BOOM! Perfects in a row tug the other one into the mud.',
-  loop: 6.5, still: 3.75,
-  scene(v, t, part = 3) {
-    const ctx = v.ctx, k = t / 6.5, gy = 136, mid = v.W / 2, mud = 44, half = 62, body = 15, tw = pw6Cyc(t, 6.5, 1.6);
-    // the beat: a BOOM every 0.15 of the loop; Pip heaves on the 3rd and 4th
-    const beats = [0.12, 0.27, 0.42, 0.57], hitK = beats.reduce((m, b) => (k >= b ? k - b : m), 1), hit = hitK * 6.5;
-    const heave1 = v.ease.out(v.seg(k, 0.42, 0.47)), heave2 = v.ease.out(v.seg(k, 0.57, 0.64));
-    const mash = k < 0.57 ? Math.sin(t * 9) * 3 + Math.sin(t * 3.1) * 4 * (1 - v.seg(k, 0.35, 0.42)) : 0;
-    const ro = mash - 22 * (heave1 + heave2); // Bo ends with toes in the mud, clear of the frog
-    const won = k > 0.6, inMud = v.seg(k, 0.6, 0.66);
-    if (part & 1) {
-      v.sky(); v.sun(); pw6Clouds(v, t, 6.5); v.hills(gy - 30); v.ground(gy);
-      // the bench of fans below the field
-      ctx.fillStyle = v.c.plank; v.rr(6, 166, 92, 6, 3); ctx.fill(); v.rr(222, 166, 92, 6, 3); ctx.fill();
-      [[26, 'bunny', 0], [74, 'duck', 0], [246, 'cat', 1], [294, 'pig', 1]].forEach(([x, kind, side], i) => {
-        const ch = won && side === 0 && k < 0.92;
-        pw6Fan(v, x, 167 - (ch ? Math.abs(Math.sin(t * 9 + i)) * 5 : 0), kind, side, ch, 0.5);
-      });
-      // mud, stakes with their pennants, the frog
-      pw6Mud(v, mid, gy - 3, mud, tw, false);
-      for (const d of [-1, 1]) {
-        const sx = mid + d * mud;
-        ctx.fillStyle = v.c.plankDark; v.rr(sx - 2, gy - 22, 4, 24, 2); ctx.fill();
-        ctx.fillStyle = d < 0 ? v.c.pip : v.c.bo; ctx.beginPath(); ctx.moveTo(sx, gy - 22); ctx.lineTo(sx + d * 11, gy - 18 + Math.sin(pw6Cyc(t, 6.5, 5) * 5 + d)); ctx.lineTo(sx, gy - 14); ctx.closePath(); ctx.fill();
-      }
-      const drumY = pw6Frog(v, mid, gy, hit);
-      pw6Mud(v, mid, gy - 3, mud, tw, true);
-      if (hit < 0.35 && k < 0.66) {
-        const a = 1 - hit / 0.35;
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * a) + ')'; ctx.lineWidth = 2.5; v.circle(mid, drumY, 6 + hit / 0.35 * 18); ctx.stroke();
-        ctx.save(); ctx.globalAlpha *= a; v.label('BOOM', mid, drumY - 14 - hit * 20, 12, '#fff1c9'); ctx.restore();
-      }
-    }
-    if (!(part & 2)) return;
-    // the players: Pip on the left, Bo on the right, leaning back; Bo slides into the mud at the end
-    const hy = gy - 7, hx = [mid + ro - half, mid + ro + half];
-    const pipX = hx[0] - body, boX = hx[1] + body;
-    const sink = 7 * inMud, pipHop = won && k < 0.9 ? v.hop(v.phase(t, 0.5), 10) : 0;
-    v.hero(0, pipX, gy + (won ? pipHop : 0), { face: 1, rot: won ? 0 : -0.22 - 0.1 * heave2, mood: won && k < 0.92 ? 'joy' : 'grit' });
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.W, gy - 3 + 1); ctx.clip();
-    v.hero(1, boX, gy + sink, { face: -1, rot: won ? 0.15 * (1 - inMud) : 0.22 - 0.25 * heave1, shadow: !won, mood: won ? 'dizzy' : heave1 > 0 ? 'wow' : 'grit' });
-    if (won) { // mud on Bo's tummy and a splat on the cheek
-      ctx.fillStyle = 'rgba(110,72,38,0.85)'; v.rr(boX - 10, gy + sink - 11 + 1, 20, 11, 5); ctx.fill();
-      v.fillCircle(boX - 6, gy + sink - 13, 2.4, 'rgba(110,72,38,0.8)'); v.fillCircle(boX + 5, gy + sink - 14, 1.8, 'rgba(110,72,38,0.8)');
-    }
-    ctx.restore();
-    // the rope with its tails, the red ribbon, the mitts
-    const ends = won ? [[hx[0], hy], [boX - 4, gy - 4]] : [[hx[0], hy], [hx[1], hy]];
-    const rope = (lw, col) => {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
-      ctx.moveTo(hx[0], hy); ctx.quadraticCurveTo(hx[0] - 20, hy + 2, hx[0] - 34, gy - 2); ctx.lineTo(hx[0] - 44, gy - 2);
-      ctx.moveTo(ends[0][0], ends[0][1]); ctx.quadraticCurveTo((ends[0][0] + ends[1][0]) / 2, hy + (won ? 8 : 3), ends[1][0], ends[1][1]);
-      if (!won) { ctx.moveTo(hx[1], hy); ctx.quadraticCurveTo(hx[1] + 20, hy + 2, hx[1] + 34, gy - 2); ctx.lineTo(hx[1] + 44, gy - 2); }
-      ctx.stroke();
-    };
-    rope(5.5, v.c.ropeDark); rope(3, v.c.rope);
-    const rbx = mid + ro, rby = hy + 2;
-    ctx.save(); ctx.translate(rbx, rby); ctx.rotate(Math.sin(t * 6) * 0.15);
-    ctx.fillStyle = '#e8443a'; ctx.strokeStyle = '#8c1f1a'; ctx.lineWidth = 1.2;
-    for (const d of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d * 5, 11); ctx.lineTo(d * 1, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d * 7, -4); ctx.lineTo(d * 7, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    v.circle(0, 0, 2.5); ctx.fill(); ctx.stroke(); ctx.restore();
-    for (let id = 0; id < 2; id++) {
-      if (won && id === 1) continue;
-      const jig = !won ? Math.max(0, Math.sin(t * 22 + id * 1.6)) * 3 : 0;
-      ctx.fillStyle = v.c.paper; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2; v.circle(hx[id] + (id ? jig : -jig), hy, 4.5); ctx.fill(); ctx.stroke();
-      // the approach ring: it shrinks onto the hands and touches them on the BOOM
-      const next = beats.find(b => b > k && b - k < 0.1);
-      if (next != null && !won) { const f = (next - k) / 0.1; ctx.strokeStyle = id ? v.c.bo : v.c.pip; ctx.lineWidth = 2.5; v.circle(hx[id], hy, 8 + 18 * f); ctx.stroke(); }
-    }
-    // words, splash, the win
-    if (k > 0.42 && k < 0.52) v.label('HEAVE!', pipX + 6, gy - 46 - heave1 * 6, 15, v.c.gold);
-    if (k > 0.57 && k < 0.66) v.label('HEAVE!', pipX + 6, gy - 46 - heave2 * 6, 15, v.c.gold);
-    if (k > 0.62 && k < 0.8) {
-      const sk = v.seg(k, 0.62, 0.8);
-      for (let q = 0; q < 6; q++) { const a = -Math.PI * (0.15 + 0.7 * q / 5); v.fillCircle(boX + Math.cos(a) * 26 * sk, gy - 4 + Math.sin(a) * 22 * sk + 30 * sk * sk, 2.6 * (1 - sk) + 0.5, '#7a4f2a'); }
-      v.label('SPLAT!', boX + 22, gy - 44, 14, '#c98a52');
-    }
-    if (won && k < 0.92) {
-      const sk = v.ease.back(v.seg(k, 0.64, 0.72));
-      v.star(pipX, gy - 54 + pipHop, 11 * sk);
-      v.confetti(pipX + 10, gy - 40, v.seg(k, 0.64, 0.9));
-    }
+  blurb: 'Pull on the drum\'s BOOM! Three perfect pulls send a whip down the rope.',
+  loop: 7, still: 4.35,
+  draw(v, t) {
+    const ctx = v.ctx, k = t / 7, gy = 132, mid = 160, half = 44, kinds = [['bunny', 'duck'], ['pig', 'cat']];
+    pvScene(v, 'tug62', c => {
+      c.save(); c.scale(1 / 3, 1 / 3); SCENES.tugfair.sky(c, 960, 540, Brush.rng(11)); Brush.cloud(c, 170, 130, 230, {}, 4); Brush.cloud(c, 800, 170, 260, {}, 9); c.restore();
+      c.save(); c.translate(mid, gy); c.scale(0.44, 0.44); TUGart.set(c, 'fair');
+      for (const [x, y, kind, side] of TUGart.seats('fair')) { c.save(); c.translate(x, y); c.scale(0.72, 0.72); c.translate(0, 0); if (side) c.scale(-1, 1); YARD.critter(c, kind, { scarf: side ? '#4f86e8' : '#ff7a3c', mood: 'happy' }); c.restore(); }
+      TUGart.wall(c, 'fair'); TUGart.ground(c, 'fair');
+      c.fillStyle = '#4a2b14'; c.beginPath(); c.moveTo(-70, -2); c.lineTo(70, -2); c.bezierCurveTo(66, 34, 50, 40, 32, 40); c.lineTo(-32, 40); c.bezierCurveTo(-50, 40, -66, 34, -70, -2); c.fill(); c.restore();
+    });
+    const beats = [0.1, 0.24, 0.38, 0.5, 0.62], last = beats.reduce((m, b) => (k >= b ? b : m), -1), hit = (k - last) * 7, nxt = beats.find(b => b > k), prev = last < 0 ? -0.04 : last;
+    const ease = b => v.ease.out(v.seg(k, b, b + 0.045)), whip = v.seg(k, 0.38, 0.47), won = k > 0.62, back = v.seg(k, 0.94, 1), fly = v.seg(k, 0.62, 0.72);
+    const ro = (6 * ease(0.1) * (1 - ease(0.24)) - 7 * ease(0.24) - 6 * ease(0.38) - 9 * v.ease.out(v.seg(k, 0.45, 0.5)) - 14 * ease(0.62)) * (1 - back) + Math.sin(t * Math.PI * 4) * 0.8, e = hit < 0.5 && last > 0 ? 1 - hit / 0.5 : 0;
+    // the drum and the frog
+    const sq = hit < 0.16 ? 1 - hit / 0.16 : 0, u = nxt ? v.seg(k, prev, nxt) : v.phase(t, 0.7), hop = 4 * (nxt ? 23 : 8) * u * (1 - u), at = (x, y, s, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); fn(); ctx.restore(); };
+    at(mid, gy - 3, 0.46, () => { ctx.scale(1 + sq * 0.05, 1 - sq * 0.09); TUGart.drum(ctx); });
+    at(mid, gy - 24 + sq * 1.4 - hop, 0.5, () => YARD.critter(ctx, 'frog', { mood: sq > 0 || won ? 'joy' : 'happy', arms: hop > 7 ? [[-20, -28], [22, -29]] : [[-17, -10], [18, -10]], scarf: '#ffd34a' }));
+    if (hit < 0.35 && last > 0) { ctx.save(); ctx.globalAlpha *= 1 - hit / 0.35; ctx.strokeStyle = '#fff1c9'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mid, gy - 22, 20 + hit * 85, 4.5 + hit * 20, 0, 0, 6.3); ctx.stroke(); v.label('BOOM', mid, gy - 8, 12, '#fff1c9'); ctx.restore(); }
+    // the mud in front
+    const mud = 31, wave = x => gy + 1 + Math.sin(x * 0.2 + t * Math.PI * 2) * 0.5; const g = ctx.createLinearGradient(0, gy, 0, gy + 17); g.addColorStop(0, '#a8713e'); g.addColorStop(0.35, '#6b4322'); g.addColorStop(1, '#3d2210');
+    const pit = () => { ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(mid - mud, gy); for (let x = -mud + 3; x < mud; x += 4) ctx.lineTo(mid + x, wave(x)); ctx.lineTo(mid + mud, gy); ctx.bezierCurveTo(mid + mud - 2, gy + 15, mid + mud - 9, gy + 17.5, mid + 14, gy + 17.5); ctx.lineTo(mid - 14, gy + 17.5); ctx.bezierCurveTo(mid - mud + 9, gy + 17.5, mid - mud + 2, gy + 15, mid - mud, gy); ctx.fill(); ctx.strokeStyle = 'rgba(255,226,180,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = -mud + 2; x < mud; x += 4) ctx.lineTo(mid + x, wave(x)); ctx.stroke(); };
+    // the teams
+    const hand = d => mid + ro + d * half, trip = k > 0.46 && !won, boX = d => hand(1) + 8 + d;
+    kinds[0].forEach((kind, i) => at(hand(-1) - 26 - i * 21, gy - (won && back === 0 ? Math.abs(Math.sin((t + i * 0.2) * 7)) * 7 : 0), 0.45, () => YARD.critter(ctx, kind, { scarf: '#ff7a3c', lean: won ? 0 : -(0.14 + 0.3 * e), mood: won ? 'joy' : e > 0.3 ? 'strain' : 'happy', arms: won ? [[-19, -33], [21, -33]] : [[13, -13], [20, -13]] })));
+    kinds[1].forEach((kind, i) => {
+      const f = v.seg(k, 0.65 + i * 0.045, 0.76 + i * 0.045), x0 = mid + 28 + 26 + i * 21, tx = mid + (i ? 12 : -14), bk = back > 0; if (f > 0 && f < 1) at(v.lerp(x0, tx, f), gy - Math.sin(f * Math.PI) * 34 + f * 6 - 7, 0.45, () => { ctx.rotate(-f * 6.3); ctx.translate(0, 15); ctx.scale(-1, 1); YARD.critter(ctx, kind, { scarf: '#4f86e8', mood: 'scared', arms: [[-19, -33], [21, -33]] }); });
+      else at(f >= 1 && !bk ? tx : hand(1) + 26 + i * 21, f >= 1 && !bk ? gy + 7 : gy, 0.45, () => { ctx.scale(-1, 1); YARD.critter(ctx, kind, { scarf: '#4f86e8', lean: f >= 1 ? 0 : trip ? 0.4 : -(0.14 + 0.2 * e), mood: f >= 1 && !bk ? 'dizzy' : trip ? 'scared' : e > 0.3 ? 'strain' : 'happy', mud: f >= 1 && !bk ? 1 : 0, arms: f >= 1 && !bk ? [[-17, -10], [17, -9]] : [[13, -13], [20, -13]] }); });
+    });
+    v.hero(0, hand(-1) - 8, gy + (won && back === 0 ? v.hop(v.phase(t, 0.45), 11) : 0), { s: 0.95, face: 1, rot: won ? 0 : -0.16 - 0.24 * e, mood: won ? 'joy' : 'grit' });
+    const bf = won ? fly : 0; v.hero(1, won && !back ? v.lerp(mid + 30, mid + 1, bf) : boX(0), won && !back ? gy + 8 * bf - Math.sin(bf * Math.PI) * 14 : gy, { s: 0.95, face: -1, rot: won ? -0.9 * Math.sin(bf * Math.PI) : trip ? -0.55 : 0.16 + 0.2 * e, shadow: !won, mood: won ? 'dizzy' : trip ? 'wow' : 'grit' });
+    pit();
+    for (const [a, x] of [[0.7, 1], [0.76, -14], [0.805, 12]]) { const q = v.seg(k, a, a + 0.09); if (q > 0 && q < 1) for (let i = 0; i < 9; i++) { const an = -2.7 + i * 0.28; v.fillCircle(mid + x + Math.cos(an) * 26 * q, gy - 2 + Math.sin(an) * 34 * q + 30 * q * q, 2.6 * (1 - q) + 0.5, i & 1 ? '#8a5a30' : '#6b4322'); } }
+    // the rope, with the whip's wave running along it
+    const y0 = gy - 6, rx = x => { const d = x - v.lerp(hand(-1), hand(1) + 30, whip); return whip > 0 && whip < 1 ? -15 * Math.exp(-d * d / 90) : 0; }, x0 = hand(-1) - 52, x1 = won && !back ? mid + 34 : hand(1) + 52, run = () => { ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, won && !back && x > mid - mud ? gy - 1 : y0 + rx(x)); ctx.stroke(); };
+    ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#4c2f20'; ctx.lineWidth = 4.2; run(); ctx.strokeStyle = '#d8a865'; ctx.lineWidth = 2.6; run();
+    const bx = won && !back ? hand(-1) + 26 : mid + ro; ctx.fillStyle = '#8c1f1a'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(bx, y0); ctx.lineTo(bx + d * 8, y0 - 5); ctx.lineTo(bx + d * 8, y0 + 4.5); ctx.fill(); ctx.fillStyle = '#ff6a58'; ctx.beginPath(); ctx.moveTo(bx, y0); ctx.lineTo(bx + d * 6.8, y0 - 3.6); ctx.lineTo(bx + d * 6.8, y0 + 3.2); ctx.lineTo(bx, y0); ctx.lineTo(bx + d * 4, y0 + 11); ctx.lineTo(bx + d, y0 + 9); ctx.fill(); ctx.fillStyle = '#8c1f1a'; }
+    if (hit < 0.6 && last === 0.24) v.label('Perfect!', hand(-1) - 8, gy - 38, 12, '#ffe08a'); if (whip > 0 && k < 0.5) v.label('WHIP!', hand(-1) + 4, gy - 40, 15, '#ffe08a'); if (k > 0.7 && k < 0.82) v.label('SPLASH!', mid, gy - 62, 18, '#fff1c9'); if (k > 0.7) v.confetti(hand(-1), gy - 50, v.seg(k, 0.7, 0.92));
   },
-  draw(v, t) { pw6Loop(v, t, 6.5, 0.45, (tt, part) => this.scene(v, tt, part)); },
 });
 
 /* ---- 6-3 Train Tracks (top-down, 20 px cells) ---- */
