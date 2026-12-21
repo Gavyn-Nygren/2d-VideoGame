@@ -47,14 +47,31 @@ const LUMEN_BASE = {
   vignette: 0.26, grain: 0.022,
 };
 // each world's own light (index = world number - 1); a level's def.theme.look goes on top
-const LUMEN_LOOKS = {};
+const LUMEN_LOOKS = {
+  1: { lightTint: '#ffeedd' }, 2: { rays: 0.4, sat: 1.2 }, 6: { shadow: 0.5, bloom: 0.4, vignette: 0.32 }, 7: { rays: 0.1, bloom: 0.42, vignette: 0.36 }, 8: { haze: 0.1, contrast: 1.12 },
+  9: { day: 0.92, dayCol: '#e6ebff', rays: 0.1, vignette: 0.36 }, 10: { rays: 0.42, bloom: 0.36, sat: 1.2 },
+  11: { dayCol: '#f4f8ff', sunCol: '#ffe9d0', shadowTint: '#22386a', mist: 0.14, mistCol: '#ffffff' },
+  12: { day: 0.9, dayCol: '#dcd8ff', sunCol: '#cfd8ff', rays: 0.16, mist: 0.34, mistCol: '#8f96cf', bloom: 0.44, vignette: 0.4 },
+  13: { haze: 0.1, rays: 0.4, shadowTint: '#2c2a3c' }, 14: { rays: 0, haze: 0, shadow: 0.3, vignette: 0.38, shadowTint: '#141a40', bloom: 0.4 },
+  15: { sat: 1.2, bloom: 0.36, lightTint: '#ffeaf4', shadowTint: '#4a1f52' }, 16: { rays: 0.5, sunCol: '#f6ffc0', mist: 0.14, mistCol: '#d8f0c0', shadowTint: '#12382f' },
+  17: { rays: 0.4, shadowTint: '#123a5a' }, 18: { sunCol: '#ffd9a0', lightTint: '#ffe6c0', shadowTint: '#4a2030', haze: 0.1, contrast: 1.12 },
+  19: { dayCol: '#ffe2d6', sunCol: '#ff9a5c', rays: 0.16, bloom: 0.42, shadowTint: '#3a1028', vignette: 0.38 }, 20: { haze: 0.09, rays: 0.42, mist: 0.16 },
+  21: { dayCol: '#c8ecff', sun: [480, -40], sunCol: '#bff4ff', rays: 0.5, caustics: 0.2, haze: 0.12, hazeCol: '#2a7fb8', shadowTint: '#08304a' }, 22: { lightTint: '#fff0cc' },
+  23: { sat: 1.18, shadow: 0.5, rays: 0.2 }, 24: { dayCol: '#d0e0e4', rays: 0.08, mist: 0.36, mistCol: '#7f9c90', bloom: 0.4, vignette: 0.42, shadowTint: '#102030' },
+  25: { dayCol: '#ffeadc', bloom: 0.4, vignette: 0.36 }, 26: { dayCol: '#e6eeff', rays: 0.1, bloom: 0.4, shadowTint: '#101c38' }, 27: { sunCol: '#ffd89a', lightTint: '#ffe8bc', shadowTint: '#4a2428', haze: 0.1 },
+  28: { dayCol: '#dce2ff', sunCol: '#dfe6ff', rays: 0.14, mist: 0.2, mistCol: '#8a9ad0', bloom: 0.42, vignette: 0.36 }, 29: { bloom: 0.4 }, 30: { rays: 0.5, soft: 0.7, shadowTint: '#17351f' },
+  32: { dayCol: '#dde8ec', rays: 0.04, mist: 0.26, mistCol: '#9db0b8', shadowTint: '#1a2834', sat: 1.08 }, 33: { dayCol: '#eaf2ff', mist: 0.16, shadowTint: '#16304e' }, 34: { dayCol: '#e8deff', bloom: 0.42, rays: 0.18 },
+  36: { rays: 0.36 }, 37: { dayCol: '#d4def6', rays: 0.06, bloom: 0.42, vignette: 0.42, shadowTint: '#0e1834' }, 38: { dayCol: '#dcd6ff', rays: 0, bloom: 0.44, mist: 0.16, mistCol: '#6a5ec0', vignette: 0.42 },
+};
 
 const Lumen = {
-  want: 'auto',      // Settings > Lighting: auto | on | off
+  want: (() => { try { return store.get('light') || 'auto'; } catch (e) { return 'auto'; } })(),      // Settings > Lighting: auto | on | off
   gl: null, cv: null, dead: false, soft: false,
   marked: false, lamps: [], warps: [], _flash: 0, _flashCol: [1, 1, 1], _run: null, _runFor: null,
   force: (() => { try { const m = /[?&]lumen=([01])/.exec(location.search); return m ? +m[1] : null; } catch (e) { return null; } })(),
 
+  // is the light pass switched on and able to run here (whatever level is up)?
+  lit() { return !this.dead && this.want !== 'off' && (!!this.gl || this.start()) && (this.want === 'on' || !this.soft); },
   on() {
     if (this.dead || artPlain() || K3D.on() || K3D.noRender) return false;
     if (this.force === 0 || (this.force == null && this.want === 'off')) return false;

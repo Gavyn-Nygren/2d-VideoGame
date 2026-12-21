@@ -411,7 +411,6 @@ function drawMotes() {
 // One cached picture at the screen's own size, copied on whole pixels without smoothing, and only its four edge
 // bands: the middle of the screen is untouched (clear in the picture), so it isn't copied at all.
 let _finish = { key: '' };
-const FINISH_HOLE = { x0: 150, y0: 60, x1: 810, y1: 436 };   // inside the vignette's clear radius (380 round 480, 248)
 function drawFinish() {
   if (artPlain() || G.mode === 'title') return;
   const m = ctx.getTransform(), sc = canvas.width / W, sunOn = !/,\s*0\)\s*$/.test(C.sun);
@@ -424,17 +423,11 @@ function drawFinish() {
     c.fillStyle = v; c.fillRect(0, 0, W, H);
     if (sunOn) {   // the sun's side keeps a touch of its colour instead of going dark
       const g = c.createRadialGradient(900, 20, 20, 900, 20, 330); g.addColorStop(0, rgbaOf(C.sunGlow, 0.16)); g.addColorStop(1, rgbaOf(C.sunGlow, 0));
-      c.fillStyle = g; c.fillRect(FINISH_HOLE.x1, 0, W - FINISH_HOLE.x1, 360); c.fillRect(560, 0, FINISH_HOLE.x1 - 560, FINISH_HOLE.y0);
+      c.fillStyle = g; c.fillRect(560, 0, W - 560, 360);
     }
     _finish = { key, cv };
   }
-  const cv = _finish.cv, sy = canvas.height / H;
-  const x0 = Math.round(FINISH_HOLE.x0 * sc), x1 = Math.round(FINISH_HOLE.x1 * sc), y0 = Math.round(FINISH_HOLE.y0 * sy), y1 = Math.round(FINISH_HOLE.y1 * sy), cw = cv.width, chh = cv.height;
   const sm = ctx.imageSmoothingEnabled;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cv, 0, 0, cw, y0, 0, 0, cw, y0);
-  ctx.drawImage(cv, 0, y1, cw, chh - y1, 0, y1, cw, chh - y1);
-  ctx.drawImage(cv, 0, y0, x0, y1 - y0, 0, y0, x0, y1 - y0);
-  ctx.drawImage(cv, x1, y0, cw - x1, y1 - y0, x1, y0, cw - x1, y1 - y0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(_finish.cv, 0, 0);
   ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
 }

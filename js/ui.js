@@ -415,6 +415,7 @@ function sysCfgHTML(compact) {
   if (compact) return `<div class="cpu-cfg sys-cfg"><div class="seg-row" role="group" aria-label="Sound and screen">${step('music', 'Music')}${step('sfx', 'Sounds')}${fs}</div></div>`;
   return `<div class="cpu-cfg sys-cfg">${vol('music', 'Music')}${vol('sfx', 'Sounds')}<div class="seg-row" role="group" aria-label="Sound and screen">
       <button type="button" class="seg" data-act="syscfg" data-k="sound" aria-pressed="${!Sfx.muted}">${Sfx.muted ? 'Sound off' : 'Sound on'}</button>
+      <button type="button" class="seg" data-act="syscfg" data-k="light" aria-pressed="${Lumen.lit()}">${Lumen.lit() ? 'Lighting on' : 'Lighting off'}</button>
       ${fs}
     </div></div>`;
 }
@@ -427,9 +428,9 @@ function sysCfgSync() {
       else b.setAttribute('aria-pressed', String(Sfx.vol[k] === +b.dataset.v));
       return;
     }
-    const snd = k === 'sound', on = snd ? !Sfx.muted : full;
+    const snd = k === 'sound', light = k === 'light', on = snd ? !Sfx.muted : light ? Lumen.lit() : full;
     b.setAttribute('aria-pressed', String(on));
-    b.textContent = (snd ? 'Sound ' : 'Full screen ') + (on ? 'on' : 'off');
+    b.textContent = (snd ? 'Sound ' : light ? 'Lighting ' : 'Full screen ') + (on ? 'on' : 'off');
   });
 }
 function setFullscreen(on) {
@@ -459,7 +460,7 @@ overlay.addEventListener('click', e => {
   Sfx.init();
   const k = b.dataset.k;
   if (k === 'music' || k === 'sfx') setVolume(k, b.dataset.v === 'step' ? (Sfx.muted ? 1 : (Sfx.vol[k] + 1) % 4) : +b.dataset.v);
-  else if (k === 'sound') toggleMute(); else setFullscreen(!document.fullscreenElement);
+  else if (k === 'sound') toggleMute(); else if (k === 'light') { Lumen.want = Lumen.lit() ? 'off' : 'on'; store.set('light', Lumen.want); sysCfgSync(); } else setFullscreen(!document.fullscreenElement);
 });
 if (store.get('muted') === true) toggleMute();
 document.getElementById('menuBtn').addEventListener('click', e => {
