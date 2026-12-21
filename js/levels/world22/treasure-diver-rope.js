@@ -62,7 +62,7 @@ ROPD.makeLand = () => {
   const LV = LEVELS.find(l => l.name === 'Treasure Diver Rope');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(ROPD.W / T, Math.ceil(ROPD.H / T), m => { m.put(20, 7, '1'); m.put(26, 7, '2'); }), {
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Treasure Diver Rope 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Treasure Diver Rope 2', scenes: ['sea-hole', 'sea-ruin', 'sea-hoard', 'sea-chimney'],
     cam: { zoom: 1.12, min: 0.6, look: 40, pad: [130, 130], y: 0.5, leash: false },
     jobs: {
       diver: { title: 'Diver', act: 'grab', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim', howTo: ['Hold on to rings and treasure. Nothing to grab? It is a headbutt.'] },
@@ -274,7 +274,7 @@ Object.assign(ROPD, {
 MODES.diverope = {
   medals: { bronze: 'Bring up the chest', goals: [{ key: 'time', gold: 170, silver: 280 }, { key: 'coins', gold: 0.7, silver: 0.35, more: true, pct: true, word: 'the gold' }] },
   medalValues() { const st = G.mst; return { coins: Math.min(1, st.got / st.total) }; },
-  setup(st) { Object.assign(st, ROPD.fresh()); ROPD.seat(st); if (!G.manual) Backdrop.get('sea-hole'); },
+  setup(st) { Object.assign(st, ROPD.fresh()); ROPD.seat(st); },
   step(dt) { ROPD.step(G.mst, dt); },
   stats() { const st = G.mst; return `${Math.min(st.got, st.total)} of ${st.total} gold, ${st.idolN} of 3 idols`; },
   backdrop() { ROPDraw.backdrop(G.mst); return true; },

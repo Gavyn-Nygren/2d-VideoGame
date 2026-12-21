@@ -59,7 +59,7 @@ SUBD.makeLand = () => {
   const LV = LEVELS.find(l => l.name === 'Submarine Duo');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(Math.ceil(SUBD.W / T), Math.ceil(SUBD.H / T), m => { m.put(19, 5, '1'); m.put(18, 5, '2'); }), {
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
     cam: { zoom: 1.24, min: 0.6, look: 110, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
       pilot: { title: 'Pilot', act: 'turbo', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer the sub', howTo: ['A turbo burst smashes through cracked walls.'] },
@@ -357,7 +357,7 @@ Object.assign(SUBD, {
 MODES.subduo = {
   medals: { bronze: 'Raise the galleon', goals: [{ key: 'time', gold: 200, silver: 330 }, { key: 'pearls', gold: 0.7, silver: 0.35, more: true, pct: true, word: 'the pearls' }] },
   medalValues() { const st = G.mst; return { pearls: Math.min(1, st.got / st.total) }; },
-  setup(st) { Object.assign(st, SUBD.fresh()); SUBD.arm(st, 1, [0, 0]); SUBD.seat(st); for (const n of ['sea-reef', 'sea-kelp']) if (!G.manual) Backdrop.get(n); },
+  setup(st) { Object.assign(st, SUBD.fresh()); SUBD.arm(st, 1, [0, 0]); SUBD.seat(st); },
   step(dt) { SUBD.step(G.mst, dt); },
   stats() { const st = G.mst; return `${st.got} of ${st.total} pearls, ${st.bumps} ${st.bumps === 1 ? 'bump' : 'bumps'}`; },
   backdrop() { SUBDraw.backdrop(G.mst); return true; },
