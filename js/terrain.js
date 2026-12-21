@@ -34,6 +34,9 @@ const TERRAINS = {
 };
 // which terrain a world's tile levels get (index = world number - 1); the rest keep their own colours in the new style
 const TERRAIN_OF = { 0: 'meadow', 2: 'links' };
+// bodies painted by a world's own file: TERRAIN_BODIES.name = (c, t, each, box) => ...; each(nx, ny, fn(x, y, hash, tx, ty)) walks the
+// piece in steps of nx x ny tiles, box = [x0, y0, x1, y1] in px. Paint the same thing for the same spot, whatever the piece
+const TERRAIN_BODIES = {};
 const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'forest', i: 'ice', m: 'metal' };
 
 const Terra = {
@@ -151,7 +154,7 @@ const Terra = {
     let any = false;
     for (let y = e; y <= f && !any; y++) for (let x = a; x <= b; x++) if (S(x, y)) { any = true; break; }
     if (!any) return false;
-    const r = t.body === 'metal' || t.body === 'wood' ? 3 : 8, wob = t.body === 'metal' || t.body === 'wood' || t.top === 'slab' ? 0 : 1.5;
+    const r = t.round !== undefined ? t.round : t.body === 'metal' || t.body === 'wood' ? 3 : 8, wob = t.body === 'metal' || t.body === 'wood' || t.top === 'slab' || TERRAIN_BODIES[t.body] ? 0 : 1.5;
     c.lineCap = 'round'; c.lineJoin = 'round';
     this.outline(c, a, e, b, f, S, r, wob); c.fillStyle = t.col; c.fill();
     c.globalCompositeOperation = 'source-atop';
@@ -179,7 +182,8 @@ const Terra = {
     const each = (nx, ny, fn) => { for (let y = Math.floor(e / ny) * ny - ny; y <= f + ny; y += ny) for (let x = Math.floor(a / nx) * nx - nx; x <= b + nx; x += nx) fn(x * T, y * T, hash(x * 13 + 7, y * 17 + 3), x, y); };
     // big soft patches of lighter and darker ground, whatever it is made of
     each(3, 2, (x, y, h) => { c.fillStyle = h & 1 ? rgbaOf(lt, 0.2) : rgbaOf(hexOf(dk), 0.3); c.beginPath(); c.ellipse(x + h % 90, y + (h >>> 7) % 60, 40 + (h >>> 5) % 50, 14 + (h >>> 9) % 18, ((h >>> 12) % 10 - 5) * 0.05, 0, Math.PI * 2); c.fill(); });
-    if (kind === 'earth' || kind === 'sand') {
+    if (TERRAIN_BODIES[kind]) TERRAIN_BODIES[kind](c, t, each, [x0, y0, x1, y1]);
+    else if (kind === 'earth' || kind === 'sand') {
       // layers laid down one on the other
       for (let k = Math.floor(y0 / 34); k <= Math.ceil(y1 / 34); k++) {
         const h = hash(k, 977), y = k * 34 + h % 16, w = 3 + (h >>> 5) % 8, up = X => Math.sin(X * 0.011 + k * 1.7) * 9 + Math.sin(X * 0.037 + k) * 3.2;

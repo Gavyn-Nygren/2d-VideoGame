@@ -20,6 +20,15 @@ if (typeof definePreview === 'function') {
     for (let r = 0; r * 14 < h; r++) for (let k = (r % 2) * 14 - 28; k < w; k += 28) if ((r * 7 + k) % 5 === 0) { c.fillStyle = dark ? 'rgba(255,220,170,0.07)' : 'rgba(255,245,215,0.18)'; c.fillRect(x + Math.max(0, k) + 1, y + r * 14 + 1, 26, 12); }
   };
 
+  // the levels' own paintings, drawn once and shown small: paint(c) in the game's pixels, k = how big, x/y = its origin
+  const pw28Pics = new Map();
+  const pw28Pic = (v, key, box, paint, x, y, k, o = {}) => {
+    let q = pw28Pics.get(key); if (!q) { q = document.createElement('canvas'); const s = Math.min(2, k * 4); q.width = Math.ceil((box[2] - box[0]) * s); q.height = Math.ceil((box[3] - box[1]) * s); const c = q.getContext('2d'); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); pw28Pics.set(key, q); }
+    const c = v.ctx; c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); c.globalAlpha *= o.a === undefined ? 1 : o.a; c.scale(k * (o.flip ? -1 : 1), k); c.drawImage(q, box[0], box[1], box[2] - box[0], box[3] - box[1]); c.restore();
+  };
+  // a soft round light
+  const pw28Glow = (v, x, y, r, col, a = 1) => { const c = v.ctx, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(1, rgbaOf(col, 0)); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); };
+
   // ----- BEGIN 28-1 Rolling Boulder Run preview -----
   // A tomb corridor. The giant boulder rumbles in from the left (dust, shaking screen). Bo yanks a lever and the stone
   // door ahead slides up; Pip smashes a rubble pile; both dash through and the boulder thunders behind. "RUN!"
@@ -112,47 +121,30 @@ if (typeof definePreview === 'function') {
   // ----- END 28-2 Tomb Torch Explorers preview -----
 
   // ----- BEGIN 28-3 Sliding Stone Puzzle preview -----
-  // Seen from above: a stone floor with sockets that match a picture tablet. Pip and Bo line up behind the big sun
-  // stone and push it together onto its socket, the stones sink, and the secret door slides open.
+  // The giant pharaoh's chamber: the pair pushes the big sun stone over its place in the floor, it sinks, and the stone
+  // face opens its eyes, looks at them and smiles.
   definePreview('Sliding Stone Puzzle', {
-    blurb: 'Push the stones to match the picture. Heavy stones need both of you!',
-    loop: 5, still: 3.3,
+    blurb: 'Push the carved stones home, bend the sunlight, outclimb the sand and wake the pharaoh.',
+    loop: 6, still: 4.3,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, S = 24, ox = 64, oy = 20;
-      pw28Blocks(v, 0, 0, 320, 180, true);
-      c.fillStyle = 'rgba(20,10,4,0.3)'; c.fillRect(0, 0, 320, 180);
-      c.fillStyle = 'rgba(20,10,4,0.45)'; c.fillRect(ox - 3, oy - 3, 8 * S + 6, 6 * S + 7);
-      // the floor grid (8 x 6)
-      for (let gy = 0; gy < 6; gy++) for (let gx = 0; gx < 8; gx++) { c.fillStyle = (gx + gy) % 2 ? '#d6ad70' : '#cfa466'; c.fillRect(ox + gx * S, oy + gy * S, S, S); }
-      c.strokeStyle = 'rgba(110,70,30,0.35)'; c.lineWidth = 1; for (let k = 0; k <= 8; k++) { c.beginPath(); c.moveTo(ox + k * S, oy); c.lineTo(ox + k * S, oy + 6 * S); c.stroke(); }
-      // the door at the top (opens at the end)
-      const open = e.inOut(v.seg(t, 3.2, 3.9));
-      c.fillStyle = '#2a1a0c'; c.fillRect(ox + 3 * S, oy - 14, S * 2, 14);
-      c.fillStyle = '#8a6440'; c.fillRect(ox + 3 * S - open * S, oy - 14, S, 14); c.fillRect(ox + 4 * S + open * S, oy - 14, S, 14);
-      // sockets: eye, sun (big), bird
-      const sock = (gx, gy, ch) => { c.strokeStyle = 'rgba(90,55,25,0.8)'; c.setLineDash([3, 2]); c.strokeRect(ox + gx * S + 3, oy + gy * S + 3, S - 6, S - 6); c.setLineDash([]); v.text(ch, ox + gx * S + S / 2, oy + gy * S + S / 2 + 1, 11, 'rgba(90,55,25,0.6)'); };
-      sock(3, 0, '◉'); sock(4, 0, '☀'); sock(5, 0, '▲');
-      // the other two stones are already home
-      const sink = e.inOut(v.seg(t, 2.9, 3.3));
-      const stone = (x, y, ch, big) => {
-        c.globalAlpha = 1 - sink * 0.55;
-        c.fillStyle = big ? '#a88456' : '#c09868'; v.rr(x + 2, y + 2, S - 4, S - 4, 3); c.fill(); c.strokeStyle = '#5a3a1e'; c.lineWidth = big ? 2.4 : 1.5; c.stroke();
-        v.text(ch, x + S / 2, y + S / 2 + 1, 12, '#3a2412'); c.globalAlpha = 1;
-      };
-      stone(ox + 3 * S, oy, '◉'); stone(ox + 5 * S, oy, '▲');
-      // the sun stone moves up from row 3 to row 0, pushed by Bo (front) and Pip (behind)
-      const k = e.inOut(v.seg(t, 0.9, 2.8)), sy = oy + (3 - 3 * k) * S, sx = ox + 4 * S;
-      stone(sx, sy, '☀', true);
-      const bump = t > 0.9 && t < 2.8 ? Math.abs(Math.sin(t * 10)) * 1.5 : 0;
-      const walkIn = e.out(v.seg(t, 0, 0.8));
-      v.hero(1, sx + S / 2, sy + S * 2 - 2 + bump + (1 - walkIn) * 30, { s: 0.6, face: 1, mood: k > 0 && k < 1 ? 'grit' : 'happy' });
-      v.hero(0, sx + S / 2, sy + S * 3 - 2 + bump + (1 - walkIn) * 40, { s: 0.6, face: 1, mood: k > 0 && k < 1 ? 'grit' : 'happy' });
-      if (t > 0.5 && t < 1.4) v.bubble('Line up behind me!', 236, 120);
-      if (t > 1.2 && t < 2.6) v.label('Push!', sx + S / 2 + 46, sy + 30, 13, v.c.gold);
-      // the picture tablet
-      c.fillStyle = '#e8cf98'; v.rr(268, 22, 46, 26, 4); c.fill(); c.strokeStyle = '#5a3a1e'; c.lineWidth = 1.5; c.stroke();
-      v.text('◉☀▲', 291, 36, 10, '#3a2412');
-      if (open > 0.5) { v.sparkle(ox + 4 * S, oy - 6, v.seg(t, 3.5, 4.5)); v.label('The secret door!', 160, 172, 13, v.c.gold); }
+      const c = v.ctx, e = v.ease, gy = 146, K = 0.42, S = 90 * K, sx = v.lerp(64, 116, e.inOut(v.seg(t, 0.5, 2.5))), sink = e.in(v.seg(t, 2.6, 3.1)), eye = e.out(v.seg(t, 3.3, 3.9)), smile = e.inOut(v.seg(t, 3.9, 4.5));
+      pw28Pic(v, 'wall', [0, 0, 800, 460], q => { Brush.stones(q, 0, 0, 800, 460, '#6f4630', 5, { moss: 0, row: 34 }); const g = q.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, 'rgba(24,8,24,0.75)'); g.addColorStop(1, 'rgba(24,8,24,0.1)'); q.fillStyle = g; q.fillRect(0, 0, 800, 460); }, 0, -40, K);
+      pw28Pic(v, 'colA', [-60, -360, 60, 8], q => P28.column(q, 0, 0, 340, 50, 3), 34, gy, K); pw28Pic(v, 'colB', [-60, -360, 60, 8], q => P28.column(q, 0, 0, 340, 50, 6), 300, gy, K);
+      const fx = 218, fk = 0.36, fy = gy; pw28Pic(v, 'face', [-200, -490, 200, 8], SSPart.face, fx, fy, fk);
+      for (const s of [-1, 1]) { const X = fx + s * 50 * fk, Y = fy - 240 * fk; c.fillStyle = '#4a2a20'; c.beginPath(); c.ellipse(X, Y, 11.5, 6.8, 0, 0, 6.3); c.fill(); if (eye > 0) { c.fillStyle = '#fff6dc'; c.beginPath(); c.ellipse(X, Y, 11.5, 6.8 * eye, 0, 0, 6.3); c.fill(); c.save(); c.clip(); c.fillStyle = s < 0 ? '#f0912c' : '#3f8fd8'; v.circle(X - 4, Y + 2, 5); c.fill(); c.fillStyle = '#1a1020'; v.circle(X - 4, Y + 2, 2.5); c.fill(); c.restore(); pw28Glow(v, X, Y, 34, '#ffc45a', 0.4 * eye); } }
+      c.strokeStyle = '#4a2418'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(fx - 13, fy - 44 - smile * 2); c.quadraticCurveTo(fx, fy - 45 + smile * 10, fx + 13, fy - 44 - smile * 2); c.stroke();
+      // the floor with the stone's place
+      pw28Pic(v, 'floor', [0, 0, 800, 90], q => { Brush.stones(q, 0, 0, 800, 90, '#c08a58', 9, { moss: 0, row: 30 }); q.fillStyle = '#ffe9b8'; q.fillRect(0, 0, 800, 5); }, 0, gy, K);
+      const hx = 116; if (!sink) pw28Pic(v, 'slot', [-8, -6, 100, 104], q => SSPart.slot(q, 3, 'sun'), hx, gy, K);
+      c.save(); if (sink > 0) { c.beginPath(); c.rect(0, 0, 320, gy + S); c.clip(); }
+      pw28Pic(v, sink > 0.9 ? 'stL' : 'st', [-2, -2, 94, 94], q => SSPart.stone(q, 3, 'sun', sink > 0.9), sx, gy - S + sink * S, K); c.restore(); if (sink > 0.9) pw28Glow(v, hx + S / 2, gy + S / 2, 40, '#ffb040', 0.35 + 0.1 * Math.sin(t * 6));
+      for (const x of [62, 138]) { c.fillStyle = '#5a3418'; c.fillRect(x - 1.5, 74, 3, 12); c.fillStyle = '#ff9a3a'; c.beginPath(); c.ellipse(x, 68, 4 + Math.sin(t * 13 + x) * 0.6, 8 + Math.sin(t * 17 + x), 0, 0, 6.3); c.fill(); c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(x, 70, 2, 4.6, 0, 0, 6.3); c.fill(); pw28Glow(v, x, 70, 62, '#ff9a3a', 0.42 + 0.05 * Math.sin(t * 11 + x)); }
+      const go = t > 0.5 && t < 2.5, cheer = t > 3.9, back = e.inOut(v.seg(t, 2.6, 3)) * -6, up = i => (cheer ? v.hop(v.phase(t, 0.7, i * 0.2), 10) : 0);
+      const bx = (q, d) => v.lerp(q - 40, q, e.out(v.seg(t, 0, 0.45))) + d;
+      v.hero(1, bx(sx - 9, back), gy + up(1), { s: 0.85, face: 1, mood: cheer ? 'joy' : go ? 'grit' : t > 3.1 ? 'wow' : 'happy' }); v.hero(0, bx(sx - 28, back), gy + up(0), { s: 0.85, face: 1, mood: cheer ? 'joy' : go ? 'grit' : t > 3.1 ? 'wow' : 'happy' });
+      if (go) for (let i = 0; i < 3; i++) { const u = v.phase(t, 0.5, i * 0.17); c.fillStyle = `rgba(240,206,150,${0.5 * (1 - u)})`; v.circle(sx - u * 12, gy - 2 - u * 5, 2 + u * 3); c.fill(); }
+      if (t > 1 && t < 2.3) v.bubble('Together!', sx - 8, gy - 34);
+      if (sink > 0.9) v.sparkle(hx + S / 2, gy - 6, v.seg(t, 3.1, 4.2));
     },
   });
   // ----- END 28-3 Sliding Stone Puzzle preview -----
