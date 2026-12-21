@@ -32,28 +32,6 @@ definePreview('Hold the Door', {
   },
 });
 
-// a padlock on a door with its feet at (x, y), fading out as it opens (k 0..1)
-function pw1Lock(v, x, y, k = 0) {
-  if (k >= 1) return;
-  const ctx = v.ctx, cy = y - 14 - k * 10;
-  ctx.save(); ctx.globalAlpha *= 1 - k;
-  ctx.strokeStyle = v.c.gold; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, cy - 4, 4.5, Math.PI, 0); ctx.stroke();
-  ctx.fillStyle = v.c.gold; v.rr(x - 7, cy - 4, 14, 11, 3); ctx.fill();
-  v.fillCircle(x, cy + 1, 2, v.c.doorIn);
-  ctx.restore();
-}
-// the game's big key (js/render.js drawKey), centred on (x, y)
-function pw1Key(v, x, y, s = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  v.fillCircle(2, 0, 12, 'rgba(255,215,90,0.3)');
-  ctx.fillStyle = v.c.gold; ctx.strokeStyle = v.c.goldDark; ctx.lineWidth = 2;
-  v.circle(-4, 0, 5); ctx.fill(); ctx.stroke();
-  ctx.fillRect(0, -1.8, 11, 3.6); ctx.fillRect(7, 1, 2.6, 4.5); ctx.fillRect(10.4, 1, 2, 3.4);
-  v.fillCircle(-4, 0, 1.7, v.c.goldDark);
-  ctx.restore();
-}
-
 // one of a level's own paintings, painted once and copied (key, box w x h, origin ox, oy), at x, y
 function pwArt(v, key, w, h, ox, oy, paint, x, y, k = 1, rot = 0, sy = 1) {
   const sp = artSprite('pv' + key, w, h, ox, oy, paint), c = v.ctx, q = sp.width / (Math.ceil(ox * sp.width / w) / ox * w) || 1, f = w / sp.width * q;
@@ -103,86 +81,23 @@ definePreview('Your Color, My Color', {
   },
 });
 
-// 1-4: three cords in turn. Rope: Bo falls off and climbs back up. Chain: Pip holds it stiff and Bo swings
-// right over for a key. Bungee: Pip drops in for the second key and bounces back up. Both keys: hooray!
+// 1-4: tied together, racing an avalanche down the mountain while Gus the goat surfs it
 definePreview('Rope, Chain & Bungee', {
-  blurb: 'You’re tied together! Climb a rope, swing on a chain, bounce on a bungee.',
-  loop: 7.5, still: 1.3,
+  blurb: 'Tied together over a whole mountain: hold, swing and fling your friend, then outrun an avalanche.',
+  loop: 6, still: 1.4,
   draw(v, t) {
-    const ctx = v.ctx, gy = 96, edge = 158, per = 2.5, ph = Math.min(2, Math.floor(t / per)), p = (t - ph * per) / per;
-    v.sky(); v.sun(104, 34, 13); v.clouds(t); v.hills(gy + 34);
-    v.spikes(edge, 181, 270 - edge);
-    v.block(-2, gy, edge + 2, v.H - gy + 2); v.block(270, gy, 52, v.H - gy + 2);
-    const walk = (a, b) => (p > a && p < b ? v.hop(v.phase(t, 0.34), 3) : 0);
-    const key1 = { x: 204, y: 64 }, key2 = { x: 212, y: 150 };
-    // each hero: feet (x, y), plus rot (turns around the body's middle), face, mood
-    const pip = { x: 92, y: gy, face: 1, mood: 'happy', rot: 0, sq: 0, air: false };
-    const bo = { x: 126, y: gy, face: 1, mood: 'happy', rot: 0, sq: 0, air: false };
-    let got1 = ph === 1 ? p > 0.49 : ph === 2 && p < 0.94, got2 = ph === 2 && p > 0.37 && p < 0.94, joy = false;
-    const att = h => [h.x, h.y - 12]; // where the cord ties on
-    if (ph === 0) {
-      // ROPE: Bo walks off, dangles below the edge, climbs back up the rope
-      const brace = v.ease.out(v.seg(p, 0.25, 0.35)) - v.ease.inOut(v.seg(p, 0.82, 0.96));
-      pip.x = 92 + 16 * brace; if (brace > 0.5) { pip.mood = 'grit'; pip.sq = 0.1; }
-      bo.x = v.lerp(126, 152, v.ease.inOut(v.seg(p, 0.1, 0.25))); bo.y += walk(0.1, 0.25);
-      if (p > 0.25) { const s = v.seg(p, 0.25, 0.35); bo.x = v.lerp(152, 172, v.ease.out(s)); bo.y = v.lerp(gy, 150, v.ease.in(s)); bo.air = true; bo.mood = 'wow'; }
-      if (p > 0.35) { const s = v.seg(p, 0.35, 0.5); bo.x = 172 + Math.sin(s * 9) * 3 * (1 - s); }
-      if (p > 0.5) { const s = v.seg(p, 0.5, 0.72); bo.x = 172 - 4 * s; bo.y = v.lerp(150, 104, s) + Math.sin(s * 30) * 1.5; bo.face = -1; bo.mood = 'grit'; }
-      if (p > 0.72) { const s = v.seg(p, 0.72, 0.82); bo.x = v.lerp(168, 140, s); bo.y = v.lerp(104, gy, s) + v.hop(s, 12); bo.face = -1; }
-      if (p > 0.82) { bo.x = v.lerp(140, 126, v.ease.inOut(v.seg(p, 0.82, 0.96))); bo.y = gy + walk(0.82, 0.96); bo.air = false; bo.mood = 'happy'; bo.face = 1; }
-      const [ax, ay] = att(pip), [bx, by] = att(bo), hang = bo.y > gy + 6 && bo.x > edge - 4;
-      pw1Cord(v, 'rope', ax, ay, bx, by, { sag: Math.max(0, 40 - Math.abs(bx - ax)) * 0.5, corner: hang ? { x: edge + 1, y: gy - 1 } : null, gold: p > 0.5 && p < 0.72 });
-      if (p > 0.38 && p < 0.62) v.bubble('Climb!', bo.x, bo.y - 32);
-    } else if (ph === 1) {
-      // CHAIN: Pip stands at the edge and holds it stiff; Bo swings right round, past the key, and lands behind
-      const L = 58, piv = () => [pip.x + 4, pip.y - 11];
-      pip.x = v.lerp(92, 142, v.ease.inOut(v.seg(p, 0.1, 0.24))); pip.y += walk(0.1, 0.24);
-      bo.x = v.lerp(126, 172, v.ease.inOut(v.seg(p, 0.03, 0.16))); bo.y += walk(0.03, 0.15);
-      const [px, py] = piv();
-      const pend = th => [px + L * Math.sin(th), py + L * Math.cos(th)];
-      const th0 = 0.45, th1 = Math.PI * 1.5;
-      if (p > 0.16) {
-        let cx, cy;
-        if (p < 0.3) { const s = v.ease.in(v.seg(p, 0.16, 0.3)), [ex, ey] = pend(th0); cx = v.lerp(172, ex, s); cy = v.lerp(gy - 12, ey, s); }
-        else { const th = v.lerp(th0, th1, v.ease.inOut(v.seg(p, 0.3, 0.76))); [cx, cy] = pend(th); bo.rot = -th * 4 / 3; }
-        bo.x = cx; bo.y = cy + 12; bo.air = p < 0.76; bo.mood = p < 0.76 ? 'wow' : 'joy';
-        pip.mood = p < 0.76 ? 'grit' : 'happy'; pip.sq = p < 0.76 ? 0.1 : 0;
-      }
-      if (p > 0.76) { bo.x = 92; bo.y = gy; bo.rot = 0; bo.air = false; }
-      const [bx, by] = [bo.x, bo.y - 12], taut = p > 0.2 && p < 0.76;
-      pw1Cord(v, 'chain', px, py, bx, by, { sag: taut ? 0 : Math.max(0, 50 - Math.abs(bx - px)) * 0.4 });
-      if (p > 0.3 && p < 0.5) v.bubble('Hold on!', pip.x, gy - 32);
-    } else {
-      // BUNGEE: Pip drops in, grabs the key at the bottom and bounces right back up over Bo
-      pip.x = 146; bo.x = 92;
-      if (p > 0.05) { const s = v.seg(p, 0.05, 0.12); pip.x = v.lerp(146, 162, s); pip.y = gy + v.hop(s, 12); pip.air = true; }
-      if (p > 0.12) { const s = v.seg(p, 0.12, 0.34); pip.x = v.lerp(162, key2.x, v.ease.out(s)); pip.y = v.lerp(gy, 162, v.ease.in(s)); pip.mood = 'wow'; }
-      if (p > 0.34) { const s = v.seg(p, 0.34, 0.44); pip.sq = 0.35 * Math.sin(s * Math.PI); pip.y = 162 + 4 * Math.sin(s * Math.PI); pip.mood = 'grit'; }
-      if (p > 0.44) { const s = v.seg(p, 0.44, 0.8); pip.x = v.lerp(key2.x, 92, s); pip.y = v.lerp(162, gy, s) + v.hop(s, 92); pip.rot = s * Math.PI * 2; pip.sq = 0; pip.mood = 'joy'; }
-      if (p > 0.8) { pip.x = 92; pip.y = gy; pip.rot = 0; pip.air = false; joy = p < 0.97; }
-      bo.x = v.lerp(92, 126, v.ease.inOut(v.seg(p, 0.5, 0.74))); bo.y = gy + walk(0.5, 0.74);
-      bo.mood = p > 0.2 && p < 0.44 ? 'grit' : 'happy'; bo.sq = p > 0.25 && p < 0.44 ? 0.1 : 0;
-      const [ax, ay] = att(bo), [bx, by] = att(pip), d = Math.hypot(bx - ax, by - ay);
-      pw1Cord(v, 'bungee', ax, ay, bx, by, { stretch: v.clamp((d - 60) / 70, 0, 1), sag: Math.max(0, 60 - d) * 0.45 });
-      if (p > 0.42 && p < 0.6) v.label('BOING!', 218, 116, 16, '#ff8cc0');
-      if (joy) { pip.mood = 'joy'; bo.mood = 'joy'; }
-    }
-    // keys to collect (bobbing until grabbed)
-    if (ph === 1 && !got1) pw1Key(v, key1.x, key1.y + Math.sin(t * 3) * 2);
-    if (ph === 1) v.sparkle(key1.x, key1.y, v.seg(p, 0.49, 0.62), v.c.gold, 11);
-    if (ph === 2 && p < 0.37) pw1Key(v, key2.x, key2.y + Math.sin(t * 3) * 2);
-    if (ph === 2) v.sparkle(key2.x, key2.y, v.seg(p, 0.37, 0.5), v.c.gold, 11);
-    for (const h of [pip, bo]) v.hero(h === pip ? 0 : 1, h.x, h.y, { face: h.face, mood: h.mood, rot: h.rot, sq: h.sq, shadow: !h.air });
-    // a new cord: a twinkle in the middle, and its name in the corner
-    v.sparkle((pip.x + bo.x) / 2, gy - 16, v.seg(p, 0, 0.16), '#fff', 9);
-    const names = ['ROPE', 'CHAIN', 'BUNGEE'], bgs = ['#8a5833', '#5d6485', '#d6418a'];
-    v.pill(names[ph], 10, 16, { size: 12, align: 'left', body: false, bg: bgs[ph] });
-    // the two keys found so far
-    ctx.fillStyle = 'rgba(28,26,54,0.55)'; v.rr(250, 6, 62, 22, 11); ctx.fill();
-    const fade = ph === 2 ? 1 - v.seg(p, 0.94, 1) : 1;
-    [got1, got2].forEach((g, i) => {
-      ctx.save(); ctx.globalAlpha *= g ? fade : 0.35; pw1Key(v, 268 + i * 26, 17, 0.75); ctx.restore();
-    });
-    if (joy) { v.confetti(110, 60, v.seg(p, 0.8, 1)); v.star(281, 40, 7 * v.ease.back(v.seg(p, 0.8, 0.86))); }
+    const c = v.ctx, W1 = v.W, H1 = v.H, run = 150, X = t * run, N = 6 * run, g = c.createLinearGradient(0, 0, 0, H1); g.addColorStop(0, '#2f7fd6'); g.addColorStop(0.6, '#a5d8f4'); g.addColorStop(1, '#eef6fb'); c.fillStyle = g; c.fillRect(0, 0, W1, H1); v.sun(W1 - 44, 36, 12); v.clouds(t);
+    const Q = { col: '#6f92c8', dark: '#5072ae', lite: '#9ab8e0', snow: '#ffffff', shade: '#a9c6ec', haze: '#cfe4f2' }; for (let i = -1; i < 4; i++) pwArt(v, 'peak' + (i & 1), 300, 200, 150, 190, a => AlpsKit.peak(a, 0, 0, 260, i & 1 ? 130 : 170, i & 1 ? 12 : 16, Q), i * 150 - (X / 3 % 300) + 60, 158, 0.9);
+    // the run: ledges going down for ever, with a gap to jump every 1.5 seconds
+    const seg = 225, gap = 46, y0 = 138, at = x => ((x % seg) + seg) % seg;
+    for (let k = Math.floor((X - 60) / seg); k * seg < X + W1; k++) { const x = k * seg - X; pwArt(v, 'ledge', seg - gap + 40, 130, 20, 24, a => { a.fillStyle = '#5f7bb0'; a.beginPath(); a.moveTo(0, 2); a.lineTo(seg - gap, 2); a.lineTo(seg - gap - 8, 110); a.lineTo(8, 110); a.fill(); Brush.stones(a, 4, 8, seg - gap - 8, 100, '#8aa2cc', 4, { row: 22, moss: 0 }); a.fillStyle = '#ffffff'; rrOn(a, -6, -6, seg - gap + 12, 16, 8); a.fill(); a.fillStyle = '#cfdff2'; for (let q = 0; q < 14; q++) { circleOn(a, q * 13 + 3, 9, 5 + q % 3); a.fill(); } a.fillStyle = '#ffffff'; for (let q = 0; q < 14; q++) { circleOn(a, q * 13 + 4, 6, 6); a.fill(); } }, x, y0); const m = ((k % 4) + 4) % 4; pwArt(v, 'pine' + (m & 1), 90, 130, 45, 122, a => Brush.tree(a, 0, 0, m & 1 ? 84 : 112, { leaf: '#3a7a72', trunk: '#5b4440', snow: '#ffffff' }, 3 + m % 2, 'pine'), x + 124, y0 + 1, 0.9); if (m & 1) pwArt(v, 'snowman' + (m > 1 ? 1 : 0), 70, 100, 35, 92, a => BCart.snowman(a, m > 1 ? 1 : 0), x + 62, y0, 0.62); }
+    // the two of them, tied, hopping each gap one after the other
+    const feet = x => { const u = at(X + x), a = seg - gap - 26, b = seg + 18, w = u > a ? (u - a) / (b - a) : u < 18 ? (u + seg - a) / (b - a) : 0; return w > 0 ? y0 - Math.sin(w * 3.14) * 46 : y0 + v.hop(v.phase(t + x, 0.3), 3); }, pip = { x: 176, y: feet(176) }, bo = { x: 236, y: feet(236) };
+    for (const [w, col, dash] of [[5.4, '#6b4226', []], [3.4, '#f0c78c', []], [3.4, '#d8623a', [3, 4]]]) { c.save(); c.setLineDash(dash); c.lineCap = dash.length ? 'butt' : 'round'; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pip.x + 8, pip.y - 10); c.quadraticCurveTo((pip.x + bo.x) / 2, (pip.y + bo.y) / 2 + 2, bo.x - 8, bo.y - 10); c.stroke(); c.restore(); }
+    v.hero(0, pip.x, pip.y, { face: 1, shadow: false, mood: 'wow', rot: 0.08 }); v.hero(1, bo.x, bo.y, { face: 1, shadow: false, mood: 'grit', rot: 0.08 });
+    // the snow behind them, with a passenger
+    const wob = Math.sin(t * 6.283 / 3) * 10, puff = (x, y, r, k) => pwArt(v, 'puff' + k, 230, 190, 115, 100, a => BCart.puff(a, k), x + wob + Math.sin(t * 6.283 * (1 + k) / 1.5 + x) * 3, y + Math.cos(t * 6.283 * (1 + k) / 1.5 + y) * 3, r, 0); puff(16, 44, 0.62, 0); puff(62, 72, 0.52, 1); puff(6, 96, 0.72, 2); puff(80, 112, 0.5, 0); puff(36, 142, 0.66, 1); puff(96, 146, 0.4, 2); puff(10, 188, 0.7, 0); puff(66, 180, 0.56, 1);
+    c.save(); c.translate(74 + wob, 76 + Math.sin(t * 6.283) * 4); c.rotate(0.06 + Math.sin(t * 6.283 / 1.5) * 0.08); c.scale(0.72, 0.72); BCart.ski(c); BCart.gus(c, { st: 'watch', t, sq: 0 }); c.restore();
+    for (let i = 0; i < 26; i++) { const u = (i * 0.137 + t / 6 * (6 + i % 4)) % 1, y = (i * 53 % H1 + t / 6 * H1 * (2 + i % 3)) % H1; v.fillCircle(W1 * (1.05 - u * 1.1), y, 1.2 + i % 3 * 0.6, 'rgba(255,255,255,0.85)'); }
   },
 });

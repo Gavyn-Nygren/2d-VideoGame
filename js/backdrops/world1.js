@@ -135,3 +135,64 @@ Backdrop.scene('ruins', {
   },
   front: [{ par: 1.5, w: 2.8, blur: 2.6, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 6; k++) Brush.frond(c, X, h + 24, R(90, 150), -1.57 + (k - 2.5) * 0.34, '#1d4246', i * 7 + k); }); } } }],
 });
+
+/* ---------- 'alps': the big mountain of 1-4. Snow peaks over forest and alpine meadows. As the camera climbs, the valley
+   sinks away under a sea of cloud, and G.mst.gold (0..1) turns the whole range gold for the way home ---------- */
+const AlpsKit = {
+  // one great peak: rock with a sunny and a shady side, ribs of rock between fields of snow
+  peak(c, x, base, w, hh, seed, q) {
+    const R = Brush.rng(seed), top = base - hh, side = (d, n) => { const p = []; for (let i = 0; i <= n; i++) { const u = i / n; p.push([x + d * w * (0.5 * Math.pow(u, 1.25)) + (i && i < n ? R(-1, 1) * w * 0.022 : 0), top + hh * u + (i && i < n ? R(-1, 1) * hh * 0.022 : 0)]); } return p; };
+    const l = side(-1, 9), r = side(1, 9), mid = []; for (let i = 0; i <= 9; i++) mid.push([x + (i ? (i & 1 ? 1 : -1) * w * R(0.02, 0.07) * (0.4 + i / 9) - w * 0.012 * i : 0), top + hh * i / 9]);
+    const poly = (P, f) => { c.fillStyle = f; c.beginPath(); P.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.fill(); }, grad = (a, b) => { const g = c.createLinearGradient(0, top, 0, base); g.addColorStop(0, a); g.addColorStop(0.75, b); g.addColorStop(1, q.haze); return g; };
+    poly([...l, ...r.slice().reverse()], grad(q.dark, q.col)); poly([...mid, ...r.slice().reverse()], grad(q.lite, q.col));
+    c.save(); c.beginPath(); [...l, ...r.slice().reverse()].forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.clip();
+    // snow: it lies thick at the top and runs down in tongues between the ribs
+    for (const [d, col] of [[-1, q.shade], [1, q.snow]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x, top - 4); mid.slice(0, 5).forEach(([a, b]) => c.lineTo(a, b)); const n = 6, y0 = top + hh * 0.42; for (let i = 0; i <= n; i++) { const u = i / n, X = mid[4][0] + (d * w * 0.34 - (mid[4][0] - x)) * u, k = hh * R(0.05, 0.2); c.lineTo(X - d * w * 0.02, y0 + k + hh * 0.1 * u); c.lineTo(X + d * w * 0.016, y0 - hh * R(0.05, 0.12) + hh * 0.1 * u); } c.lineTo(x + d * w * 0.6, y0); c.lineTo(x + d * w * 0.1, top - 6); c.closePath(); c.fill(); }
+    // ribs of bare rock, and long streaks of snow further down
+    for (let i = 0; i < 26; i++) { const u = R(0.12, 0.62), d = R(-1, 1), X = x + d * w * 0.5 * Math.pow(u, 1.25) * 0.86, y = top + hh * u, s = hh * R(0.03, 0.1); c.fillStyle = Brush.a(d > 0 ? q.col : q.dark, R(0.4, 0.85)); c.beginPath(); c.moveTo(X, y - s); c.lineTo(X + s * 0.5 * (d > 0 ? 1 : -0.4), y + s * 0.4); c.lineTo(X + s * 0.18, y + s); c.lineTo(X - s * 0.3, y + s * 0.2); c.fill(); }
+    for (let i = 0; i < 24; i++) { const u = R(0.5, 0.86), d = R(-1, 1), X = x + d * w * 0.5 * Math.pow(u, 1.25) * 0.9, y = top + hh * u, s = hh * R(0.04, 0.13); c.fillStyle = Brush.a(d > 0 ? q.snow : q.shade, R(0.3, 0.8) * (1.1 - u)); c.beginPath(); c.moveTo(X, y - s); c.quadraticCurveTo(X + d * s * 0.3, y, X + d * s * 0.7, y + s); c.quadraticCurveTo(X + d * s * 0.1, y + s * 0.3, X, y - s); c.fill(); }
+    const g = c.createLinearGradient(0, base - hh * 0.4, 0, base); g.addColorStop(0, Brush.a(q.haze, 0)); g.addColorStop(1, q.haze); c.fillStyle = g; c.fillRect(x - w, base - hh * 0.4, w * 2, hh * 0.4 + 2); c.restore();
+  },
+};
+Backdrop.scene('alps', {
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#1f6fcc'], [0.3, '#4fa3e6'], [0.58, '#a5d8f4'], [0.8, '#e6f3f4'], [1, '#fdf0d4']], { sun: [812, 92, 30, '#ffeeb0'], seed: 4 }); },
+  clouds: { n: 8, y: [60, 260], w: [100, 340], pal: { lite: '#ffffff', mid: '#e8f0fb', dark: '#a8c2e6' }, speed: 6, par: 0.04 },
+  liveSky(t) {
+    const k = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (k <= 0) return; ctx.globalAlpha = k; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4a78c8'); g.addColorStop(0.34, '#e6a888'); g.addColorStop(0.62, '#ffce82'); g.addColorStop(1, '#fff0c0'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const s = ctx.createRadialGradient(690, 250, 24, 690, 250, 330); s.addColorStop(0, 'rgba(255,248,210,0.95)'); s.addColorStop(0.2, 'rgba(255,226,150,0.5)'); s.addColorStop(1, 'rgba(255,210,130,0)'); ctx.fillStyle = s; ctx.fillRect(340, 0, 620, H); ctx.fillStyle = '#fffbe2'; circle(690, 250, 38); ctx.fill();
+    for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + t * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230; blitSprite(artSprite('goldcloud' + i, w * 1.3, w * 0.7, w * 0.65, w * 0.62, c => Brush.cloud(c, 0, 0, w, { lite: '#fff2d2', mid: '#ffcf9c', dark: '#d08a92' }, i + 3)), x, 96 + (i * 97) % 170); } ctx.globalAlpha = 1;
+  },
+  layers: [
+    { par: 0.035, w: 1.5, blur: 0.5, tall: 30, paint(c, w, h, R, p) {
+      const F = { col: '#8fb0de', dark: '#7596ca', lite: '#b4cdec', snow: '#f4f9ff', shade: '#bcd3f0', haze: '#d3e6f4' }, N = { col: '#6f92c8', dark: '#5072ae', lite: '#9ab8e0', snow: '#ffffff', shade: '#a9c6ec', haze: '#cfe4f2' };
+      for (const [u, ww, hh, s] of [[0.12, 420, 230, 3], [0.36, 380, 200, 5], [0.62, 440, 240, 7], [0.86, 400, 216, 9]]) p(u * w, ww, X => AlpsKit.peak(c, X, 400, ww, hh, s, F));
+      for (const [u, ww, hh, s] of [[0.24, 470, 300, 12], [0.5, 340, 190, 14], [0.74, 520, 330, 16], [0.99, 420, 230, 18]]) p(u * w, ww, X => AlpsKit.peak(c, X, 430, ww, hh, s, N));
+      const g = c.createLinearGradient(0, 330, 0, 440); g.addColorStop(0, 'rgba(214,232,244,0)'); g.addColorStop(1, '#d6e8f4'); c.fillStyle = g; c.fillRect(0, 330, w, h - 330);
+    } },
+    { par: 0.1, w: 1.7, blur: 0.4, tall: 40, paint(c, w, h, R, p) {
+      const Q = { col: '#6d8fae', dark: '#4d6d94', lite: '#93b0c4', snow: '#f7fbff', shade: '#abc6e4', haze: '#93bcb4' }; for (const [u, ww, hh, s] of [[0.08, 420, 190, 23], [0.33, 520, 250, 25], [0.6, 380, 170, 27], [0.83, 500, 230, 29]]) p(u * w, ww, X => AlpsKit.peak(c, X, 430, ww, hh, s, Q));
+      const f = Brush.ridge(16, w, 366, 34, 4); for (let i = 0; i < 150; i++) { const x = R(0, w); p(x, 30, X => Brush.tree(c, X, f(x) + 12, R(30, 58), { leaf: R.pick(['#5a9a92', '#4f8d8a', '#66a598']), trunk: '#4f7378' }, i, 'pine')); }
+      Brush.hill(c, w, h, f, { top: '#74b196', bot: '#7fbf98', rim: '#c4e8c0', seed: 3 }); const k = c.createLinearGradient(0, 400, 0, 540); k.addColorStop(0, 'rgba(206,232,226,0)'); k.addColorStop(1, 'rgba(206,232,226,0.85)'); c.fillStyle = k; c.fillRect(0, 400, w, 150);
+    } },
+    { par: 0.21, w: 1.9, blur: 0, tall: 60, paint(c, w, h, R, p) {
+      const Q = { col: '#66788e', dark: '#495a78', lite: '#94a3ae', snow: '#eef6fb', shade: '#a6bddb', haze: '#6fae7c' }; for (const [u, ww, hh, s] of [[0.2, 380, 210, 33], [0.72, 460, 250, 35]]) p(u * w, ww, X => AlpsKit.peak(c, X, 440, ww, hh, s, Q));
+      const f = Brush.ridge(36, w, 404, 34, 3); for (let i = 0; i < 90; i++) { const x = R(0, w); p(x, 40, X => Brush.tree(c, X, f(x) + 10, R(44, 86), { leaf: R.pick(['#3f8a64', '#4c9a68', '#357a62']), trunk: '#4a5a50' }, i, 'pine')); }
+      Brush.hill(c, w, h, f, { top: '#8acb62', bot: '#58a85a', rim: '#e2f79e', tex: 'field', seed: 7 });
+      for (const [u, s, k, r] of [[0.1, 46, 3, '#c4573f'], [0.42, 54, 5, '#8a4538'], [0.475, 40, 8, '#c4573f'], [0.9, 50, 9, '#6f7fa8']]) p(u * w, 60, X => { c.save(); c.translate(X, f(u * w) + 5); BCart.chalet(c, s * 1.5, k, { roof: r }); c.restore(); });
+      for (const [a, b] of [[0.26, 0.38], [0.52, 0.62]]) Brush.fence(c, a * w, b * w, x => f(x) + 16, 12, '#d9c29a', 2);
+      for (let i = 0; i < 24; i++) { const x = R(0, w), y = f(x) + R(28, 90); p(x, 40, X => Brush.tree(c, X, y, R(40, 70), { leaf: R.pick(['#3f8a5c', '#4c9a60']), trunk: '#4a5a50' }, i + 200, 'pine')); }
+    } },
+    { par: 0.4, w: 2.1, tall: 60, paint(c, w, h, R, p) {
+      const f = Brush.ridge(46, w, 462, 30, 3); for (let i = 0; i < 20; i++) { const x = (i + R(0.1, 0.8)) / 20 * w; p(x, 100, X => Brush.tree(c, X, f(x) + 8, R(130, 230), { leaf: R.pick(['#2b7452', '#33805a', '#246a50']), trunk: '#4b3a34' }, i + 20, 'pine')); }
+      for (let i = 0; i < 9; i++) { const x = R(0, w); p(x, 60, X => Brush.rock(c, X, f(x) + 10, R(30, 60), { mid: '#8f98a8', moss: '#7fb868' }, i + 3)); }
+      Brush.hill(c, w, h, f, { top: '#5fae4c', bot: '#2f7f4a', rim: '#d5f58c', tex: 'grass', seed: 8 }); Brush.grass(c, 0, w, x => f(x) + 3, 10, ['#3f8f45', '#5cac4a', '#8ccf62'], 4); Brush.flowers(c, 0, w, x => f(x) + 6 + (x * 7 % 23), ['#ffffff', '#ffd447', '#ff9fb8', '#8fb0ff'], 6, 40);
+    } },
+  ],
+  live(t, k, at) {
+    if (k === 1) BackLife.birds(t, 6, 130, 12);
+    if (k === 2) { const w = W * 1.9, f = Brush.ridge(36, w, 404, 34, 3); for (let i = 0; i < 6; i++) { const x = w * (0.28 + i * 0.018), q = at(x, f(x) + 26 + (i % 3) * 8); if (q.on) BackLife.sheep(t, q.x, q.y, 0.85 * q.s, i); } const q = at(w * 0.42 + 13, f(w * 0.42) - 40); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s); }
+    // up high the valley lies under a sea of cloud
+    const up = Cam.on ? Cam.mapH() - H / Cam.z - Cam.y : 0, hi = clamp((up - 780) / 420, 0, 1); if (hi > 0 && k >= 1) for (let i = 0; i < 8; i++) { const wd = 300 + (i * 71) % 200, sp = [0, 0.05, 0.11, 0.2][k], x = ((i * 190 + k * 97 + t * (4 + k * 3) - (G.camX || 0) * sp) % (W + 700) + W + 700) % (W + 700) - 350, y = [0, 452, 510, 575][k] + (i * 37 % 40) - hi * 26; ctx.globalAlpha = hi * [0, 0.85, 0.92, 1][k]; blitSprite(artSprite('cloudsea' + i, wd * 1.3, wd * 0.62, wd * 0.65, wd * 0.56, c => Brush.cloud(c, 0, 0, wd, { lite: '#ffffff', mid: '#e9f1fb', dark: '#b4cbea' }, i + 13)), x, y); } ctx.globalAlpha = 1;
+    const g = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (g > 0 && k === 3) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = g * 0.75; const q = ctx.createLinearGradient(0, 100, 0, H); q.addColorStop(0, 'rgba(255,190,110,0)'); q.addColorStop(0.4, '#ffb060'); q.addColorStop(1, '#ffd07a'); ctx.fillStyle = q; ctx.fillRect(0, 100, W, H - 100); ctx.restore(); }
+  },
+});

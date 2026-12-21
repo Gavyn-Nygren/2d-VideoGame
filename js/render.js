@@ -2016,7 +2016,7 @@ function render(dt) {
   for (const f of L.flags) drawFlag(f);
   if (L.door) drawDoor(L.door);
   if (L.key) drawKey(L.key);
-  if (L.def.tether) { const c = cordType(); if (c === 'chain') drawChain(); else if (c === 'bungee') drawBungee(); else drawRope(); }
+  if (L.def.tether) { const c = cordType(); if (G.lmode && G.lmode.cord) drawHook('cord'); else if (c === 'chain') drawChain(); else if (c === 'bungee') drawBungee(); else drawRope(); }
   drawHook('draw');
   if (G.mode !== 'title') for (const p of G.players) drawPlayer(p);
   if (G.golf && G.mode !== 'title') { drawGolfClub(); drawGolfBall(); }
