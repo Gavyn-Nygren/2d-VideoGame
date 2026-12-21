@@ -63,42 +63,33 @@ if (typeof definePreview === 'function') {
   // ----- END 26-1 Trapeze Catch preview -----
 
   // ----- BEGIN 26-2 Clown Car Getaway preview -----
-  // The tiny yellow clown car putters along the midway. Bo pops out of the roof and honks a duck off the road, then a
-  // clown leaps from a trampoline into Bo's hands. Pip drives and hops over a custard pie.
-  const pw26cCar = (v, x, y, popUp, honk) => {
-    const c = v.ctx;
-    v.hero(1, x - 6, y - 26 - popUp * 10, { s: 0.6 });
-    c.fillStyle = '#ffd23d'; c.strokeStyle = '#a87a10'; c.lineWidth = 1.5;
-    v.rr(x - 32, y - 30, 64, 22, 8); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(190,230,255,0.9)'; v.rr(x + 6, y - 27, 14, 11, 3); c.fill();
-    v.hero(0, x + 13, y - 12, { s: 0.38 });
-    c.fillStyle = '#ffd36b'; c.beginPath(); c.moveTo(x + 8, y - 30); c.lineTo(x + 20, y - 38 - (honk ? 3 : 0)); c.lineTo(x + 20, y - 26); c.fill();
-    for (const wx of [x - 20, x + 20]) { v.fillCircle(wx, y - 6, 8, '#2a2a3a'); v.fillCircle(wx, y - 6, 3, '#ffffff'); }
-  };
-  const pw26cClown = (v, x, y, s) => { v.fillCircle(x, y, 6 * s, '#ff5f6d'); v.fillCircle(x, y - 8 * s, 5 * s, '#fff6ee'); v.fillCircle(x, y - 8 * s, 1.6 * s, '#ff3a3a'); v.fillCircle(x - 5 * s, y - 11 * s, 3 * s, '#ff9a3d'); v.fillCircle(x + 5 * s, y - 11 * s, 3 * s, '#ff9a3d'); };
+  // Through the fair, where a clown leaps onto Bo's tower; through the old town with the baker behind them, whose pie hits
+  // the lens; and a jump past the full moon.
   definePreview('Clown Car Getaway', {
-    blurb: 'One drives the clown car, the other honks and grabs the leaping clowns.',
-    loop: 5.6, still: 3.3,
+    blurb: 'A wobbling tower of clowns, a mad baker and one very small car.',
+    loop: 8.4, still: 7.1,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, road = 150;
-      const g = c.createLinearGradient(0, 0, 0, road); g.addColorStop(0, '#ff9a7a'); g.addColorStop(1, '#ffe0a8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      const scroll = t * 40;
-      for (let i = -1; i < 4; i++) { const x = i * 120 - (scroll % 120); pw26Tent(v, x + 60, road - 10, 90, 80, i % 2 ? '#5b95ff' : '#e8443a', '#fff4e6'); }
-      c.fillStyle = '#e8c88e'; c.fillRect(0, road, 320, 30);
-      // the duck runs off after the honk
-      const honk = t > 0.8 && t < 1.2, duckGone = v.seg(t, 1.0, 1.8);
-      if (duckGone < 1) { c.globalAlpha = 1 - duckGone; v.fillCircle(220 - t * 10, road - 6 - duckGone * 40, 7, '#ffe14a'); v.fillCircle(215 - t * 10, road - 14 - duckGone * 40, 4, '#ffe14a'); c.globalAlpha = 1; }
-      if (honk) v.label('HONK!', 150, 80, 14, '#ffffff');
-      // the pie and the hop
-      const pieX = 330 - t * 60, hop = v.hop(v.seg(t, 4.3, 4.9), 18);
-      if (pieX > -20) { c.fillStyle = '#fff6e0'; c.beginPath(); c.ellipse(pieX, road - 3, 9, 4, 0, 0, Math.PI * 2); c.fill(); }
-      // the clown leap: from a trampoline into Bo's hands
-      const u = v.seg(t, 2.0, 3.2), carX = 120;
-      v.rr(250 - t * 20, road - 14, 34, 5, 2); c.fillStyle = '#3a3a5a'; c.fill();
-      if (t < 2.0) pw26cClown(v, 266 - t * 20, road - 20 - Math.abs(Math.sin(t * 6)) * 6, 1);
-      else if (u < 1) pw26cClown(v, v.lerp(226, carX - 6, u), v.lerp(road - 20, road - 52, u) - Math.sin(u * Math.PI) * 40, 1);
-      pw26cCar(v, carX, road + hop, t > 1.9 && t < 3.4 ? 1 : 0.6, honk);
-      if (t > 3.2 && t < 4.4) { v.label('Honk honk!', carX, 70, 13, v.c.gold); v.sparkle(carX - 6, road - 50, v.seg(t, 3.2, 4), '#ffffff', 10); }
+      const c = v.ctx, e = v.ease, K = 0.42, part = t < 2.9 ? 0 : t < 5.7 ? 1 : 2, u = part === 0 ? t : part === 1 ? t - 2.9 : t - 5.7, road = 146;
+      v.scene(['w26fair', 'w26town', 'w26night'][part], u * 95 + part * 300, { y: 4 });
+      if (part === 2) { const r = 58 + u * 3, x = 188, y = 78; v.glow(x, y, r * 1.7, '#dfe6ff', 0.4); v.pic('ccmoon', [-104, -104, 104, 104], q => { q.fillStyle = '#fdf6dc'; circleOn(q, 0, 0, 100); q.fill(); q.fillStyle = 'rgba(186,182,190,0.35)'; for (const [X, Y, s] of [[-34, -26, 32], [12, 18, 36], [-44, 34, 20], [40, -36, 24]]) { Brush.clump(q, X, Y, s, 11); q.fill(); } }, x, y, r / 100); }
+      const ride = (x, y, rot, n, lean, pop) => {
+        const at = i => { let X = x - 12 * K, Y = y - 64 * K; for (let k = 0; k < i; k++) { const a = rot * 0.4 + lean * (0.4 + k * 0.12); X += Math.sin(a) * 22 * K; Y -= Math.cos(a) * 22 * K; } return [X, Y, rot * 0.4 + lean * (0.4 + i * 0.12)]; };
+        v.pic('ccb', [-96, -86, 96, 24], q => P26.car(q, 'back'), x, y, K, { rot }); v.hero(0, x + 17 * K + 26 * K * Math.sin(rot), y - 28 * K, { s: K * 1.05, pose: 'sit', shadow: false, rot, mood: part === 2 ? 'wow' : 'happy' });
+        const top = at(n); v.hero(1, top[0], top[1] - (pop || 0), { s: K * 1.05, pose: part === 2 || pop ? 'cheer' : 'stand', shadow: false, rot: top[2], air: !!pop, mood: part === 2 ? 'joy' : 'happy' }); for (let i = n - 1; i >= 0; i--) { const q = at(i); v.pic('ccl' + i, [-28, -54, 28, 12], w => P26.clown(w, i, 'up'), q[0], q[1], K, { rot: q[2] }); }
+        v.pic('ccf', [-96, -86, 96, 24], q => P26.car(q, 'front'), x, y, K, { rot }); for (const wx of [-38, 40]) v.pic('ccw', [-20, -20, 20, 20], q => P26.wheel(q), x + (wx * Math.cos(rot) + 17 * Math.sin(rot)) * K, y + (wx * Math.sin(rot) - 17 * Math.cos(rot)) * K, K, { rot: t * 14 });
+      };
+      if (part < 2) { c.fillStyle = part ? '#6b6070' : '#a8774a'; c.fillRect(0, road, 320, 40); if (part) for (let i = -1; i < 28; i++) for (let r = 0; r < 2; r++) { const x = i * 13 - (u * 190) % 13 + r * 6; c.fillStyle = r ? '#8f8498' : '#aa9eaa'; v.rr(x, road - 1 + r * 6, 12, 5.4, 2.4); c.fill(); } else { c.fillStyle = '#8cba52'; c.fillRect(0, road - 7, 320, 6); c.fillStyle = '#e6c188'; c.fillRect(0, road - 1, 320, 5); } }
+      if (part === 0) {
+        const s = u * 190, jx = 330 - s; for (const [k, x] of [['popcorn', 190], ['floss', 560]]) v.pic('ccs' + k, [-120, -206, 120, 14], q => P26.stall(q, k, 2), x - s * 0.9, road - 6, 0.46);
+        const L = v.seg(u, 0.9, 1.7), n = L >= 1 ? 4 : 3, cx = 118; ride(cx, road, Math.sin(u * 3) * 0.03, n, L < 1 ? 0.1 * Math.sin(L * 3.14) : 0, 0); v.pic('cct', [-50, -50, 50, 8], q => { q.fillStyle = '#5a3040'; for (const X of [-38, -14, 14, 38]) q.fillRect(X - 3, -28, 6, 28); for (let i = 0; i < 12; i++) { q.fillStyle = i & 1 ? '#fff0d4' : '#e0453c'; q.beginPath(); q.ellipse(0, -31, 46, 11, 0, i * 0.5236, i * 0.5236 + 0.5236); q.lineTo(0, -31); q.fill(); } q.fillStyle = '#2f3a6a'; q.beginPath(); q.ellipse(0, -31, 37, 8, 0, 0, 6.3); q.fill(); }, jx, road, K);
+        if (L > 0 && L < 1) { const x0 = 330 - 0.9 * 190, tx = cx - 4, ty = road - 64 * K - 3 * 22 * K - 14; v.pic('cclp', [-28, -54, 28, 12], q => P26.clown(q, 3, 'leap'), v.lerp(x0, tx, L), v.lerp(road - 16, ty, L) - Math.sin(L * 3.14) * 46, K, { rot: Math.sin(L * 6) * 0.5 }); } if (L >= 1 && u < 2.4) { v.label('Hup!', cx + 4, 46 - e.out(v.seg(u, 1.7, 2.1)) * 8, 14, '#fff0c4'); v.sparkle(cx, 70, v.seg(u, 1.7, 2.3)); }
+      } else if (part === 1) {
+        const thr = v.seg(u, 0.7, 1.2), vx = 28 + Math.sin(u * 2) * 5; v.game(() => { c.save(); c.translate(vx + 74 * 0.36, road - 126 * 0.36); c.scale(0.36, 0.36); P26.baker(c, t, { mad: true, arm: v.seg(u, 0.6, 0.75) * (1 - v.seg(u, 1, 1.3)), hold: u < 0.6 }); c.restore(); }); v.pic('ccvan', [-150, -236, 150, 14], q => P26.van(q), vx, road, 0.36); for (const wx of [-92, 88]) v.pic('ccvw', [-28, -28, 28, 28], q => P26.wheel(q, 25), vx + wx * 0.36, road - 24 * 0.36, 0.36, { rot: t * 12 });
+        ride(188, road, 0, 5, Math.sin(u * 2.6) * 0.12, 0); const px = v.lerp(vx + 34, 168, thr), py = v.lerp(road - 74, 74, thr) - Math.sin(thr * 3.14) * 22; if (thr > 0 && thr < 1) v.pic('ccpie', [-22, -26, 22, 14], q => P26.pie(q, 0, 0), px, py, 0.5 + thr * thr * 2.6, { rot: Math.sin(thr * 7) * 0.4 });
+        const w = v.seg(u, 1.95, 2.45); if (thr >= 1 && w < 1) { c.globalAlpha = 1 - v.seg(w, 0.4, 0.7); v.pic('ccsplat', [-130, -130, 130, 130], q => P26.cream(q, 0, 0, 86, 3, false), 168 + v.seg(w, 0.4, 1) * 60, 74 + (u - 1.2) * 6, 0.62 * Math.min(1, 0.5 + (u - 1.2) * 6)); c.globalAlpha = 1; if (u < 1.8) v.label('Splat!', 168, 78, 17, '#d8453c'); } if (w > 0 && w < 1) { c.save(); c.translate(160, 226); c.rotate(-1.15 + 2.3 * e.inOut(w)); c.fillStyle = '#2a2034'; c.fillRect(-3, -216, 6, 170); c.fillStyle = '#e0453c'; c.fillRect(-5, -220, 9, 130); c.restore(); }
+      } else {
+        const k = v.seg(u, 0, 2.7), x = v.lerp(70, 250, k), y = 162 - Math.sin(k * 3.0) * 56, rot = -0.3 + k * 0.6; c.strokeStyle = 'rgba(255,246,214,0.6)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(x - 38 - (i * 17) % 23, y - 6 - i * 9); c.lineTo(x - 66 - (i * 17) % 23, y - 2 - i * 9); c.stroke(); } ride(x, y, rot, 5, 0.05, 0); if (u > 0.5 && u < 2.2) v.label('Wheee!', 74, 40, 17, '#fff0c4');
+      }
     },
   });
   // ----- END 26-2 Clown Car Getaway preview -----
