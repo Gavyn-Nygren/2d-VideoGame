@@ -104,6 +104,7 @@ const PALANDS = (function () {
     const boxesOf = [];
     for (const Lt of R.letters) for (const b of Lt.boxes) boxesOf.push(b);
     for (const w of extraWords) for (const b of wordBoxes(w)) boxesOf.push(b);
+    PAWASH.city(c, X, Z, PPU);   // (the painted streets, under the print's ink)
     // the highlighter someone dragged across a line, and a pink one half over another
     const hl = (z, x0, x1, col, dz = 3.4) => {
       c.save(); c.globalCompositeOperation = 'multiply';

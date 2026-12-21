@@ -18,6 +18,9 @@
                                  paper lanterns between two posts
      PARK.flags(K, a, b, o)      bunting between two points (flaps in the wind, in the shader)
      PARK.balloons(K, x, y, z)   a bunch of balloons tugging at their strings
+     PARK.meadow(K, spots)      long grass and wild flowers standing on the lawns at spots [x, y, z]
+     PARK.leafy(balls, n, seed)  a leafy skin over balls (trees, hedge animals); PARK.leafM(colours) its painting
+     PARK.signBoard(tex, size, shape)  a warning board of painted metal, plain and braced on the back
      PARK.bench / bin / sign / hedgeAnimal / tree / fence / robot (a wind-up mascot sweeper that trundles about)
      PARK.ride(K, kind, o)       the rides as animated set pieces: 'wheel' (ferris wheel), 'carousel', 'swings',
                                  'drop' (drop tower), 'teacups', 'flume' (log flume with splashes); each lit with bulbs
@@ -513,6 +516,28 @@ const PARK = (function () {
     return g;
   };
 
+  /* ---------- a warning board: a real sheet of enamelled metal ----------
+     P.signBoard(tex, size, shape): the painting lit from behind on the front so it keeps its colours at night
+     (never washed out), cut to its own shape ('square', 'diamond', 'round'), in a dark frame, and on the back plain
+     metal with two braces and bolts, since the cameras look back over the track too. */
+  P.signBoard = (tex, sz, shape = 'square', o = {}) => {
+    const g = new T.Group(), sides = shape === 'diamond' ? 4 : shape === 'round' ? 32 : 0, R0 = sz / 2;
+    const dark = toonM('#1d1a30'), tin = toonM('#6d7189');
+    const plate = (r, d) => sides
+      ? new T.CylinderGeometry(r, r, d, sides, 1).rotateX(Math.PI / 2)
+      : new T.BoxGeometry(r * 2, r * 2, d);
+    g.add(mesh(plate(R0 * 1.06, 0.07), dark, { ink: P.INK, inkW: 0.9 }));
+    const paint = M('board|' + tex.uuid, () => { const m = K3D.flat(new T.Color('#ffffff').multiplyScalar(0.92), { map: tex, side: T.DoubleSide }); m.alphaTest = 0.5; return m; });
+    const face = new T.Mesh(new T.PlaneGeometry(sz, sz), paint); face.position.z = 0.045; if (o.flip) face.scale.x = -1; g.add(face);
+    const back = new T.Mesh(plate(R0 * 0.94, 0.02), tin); back.position.z = -0.042; g.add(back);
+    const bw = sides === 4 ? sz * 0.62 : sz * 0.82;
+    for (const y of [-1, 1]) {
+      const br = mesh(new T.BoxGeometry(bw, sz * 0.07, 0.05), dark, { ink: false }); br.position.set(0, y * sz * 0.17, -0.07); g.add(br);
+      for (const x of [-1, 0, 1]) { const b = new T.Mesh(K3D.geo('pk-bolt', () => new T.SphereGeometry(0.035, 8, 6)), toonM('#b9bccb')); b.position.set(x * bw * 0.38, y * sz * 0.17, -0.1); g.add(b); }
+    }
+    return g;
+  };
+
   /* ---------- stalls, tents, booths, carts ---------- */
   const STALL_COLS = [['#d84a4a', '#f4ecd8'], ['#3f8f6a', '#f4ecd8'], ['#e9b23c', '#7a2f5a'], ['#5d4bb0', '#f2d06a'], ['#2f7fa8', '#f4ecd8'], ['#c4386e', '#f6d46a']];
   P.stall = function (K, B, o = {}) {
@@ -711,23 +736,106 @@ const PARK = (function () {
     g.position.set(x, 0, z); g.rotation.y = yaw; K.add(g); return g;
   };
   P.hedgeAnimal = function (K, x, z, kind = 'rabbit', yaw = 0) {
-    const g = new T.Group(), _nm = (g.name = 'hedge'), m = toonM('#2f6b45'), mk = (geo, px, py, pz, s) => { const o = mesh(geo, m, { ink: '#14301f' }); o.position.set(px, py, pz); if (s) o.scale.set(...s); g.add(o); };
-    const box = mesh(new T.BoxGeometry(2.4, 1, 1.4), toonM('#5a4a3a')); box.position.y = 0.5; g.add(box);
-    const ball = K3D.geo('pk-hedgeBall', () => { const s = new T.IcosahedronGeometry(1, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) { const k = 1 + Math.sin(a.getX(i) * 9) * 0.05 + Math.cos(a.getY(i) * 11) * 0.05; a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k); } s.computeVertexNormals(); return s; });
-    if (kind === 'rabbit') { mk(ball, 0, 1.9, 0, [1, 0.9, 0.8]); mk(ball, 0.2, 3, 0.3, [0.6, 0.6, 0.6]); mk(ball, 0.05, 3.9, 0.2, [0.18, 0.6, 0.15]); mk(ball, 0.45, 3.9, 0.3, [0.18, 0.6, 0.15]); }
-    else if (kind === 'elephant') { mk(ball, 0, 2.1, 0, [1.3, 1, 0.9]); mk(ball, 1.1, 2.6, 0, [0.7, 0.7, 0.7]); mk(ball, 1.8, 1.8, 0, [0.22, 0.7, 0.22]); mk(ball, 0.9, 2.8, 0.6, [0.4, 0.5, 0.15]); }
-    else { mk(ball, 0, 1.9, 0, [1.1, 0.8, 0.7]); mk(ball, 0.9, 2.7, 0, [0.5, 0.5, 0.5]); mk(ball, -0.9, 2.3, 0, [0.3, 0.3, 0.6]); }
+    const g = new T.Group(); g.name = 'hedge';
+    const box = mesh(new T.BoxGeometry(2.4, 0.9, 1.4), toonM('#ffffff', { map: P.wood('#7a5a44') })); box.position.y = 0.45; g.add(box);
+    for (const y of [0.12, 0.8]) { const rim = mesh(new T.BoxGeometry(2.52, 0.12, 1.52), toonM('#8f6a4c'), { inkW: 0.6 }); rim.position.y = y; g.add(rim); }
+    const earth = new T.Mesh(new T.BoxGeometry(2.3, 0.1, 1.3), toonM('#2c2026')); earth.position.y = 0.88; g.add(earth);
+    const [balls, eyes] = kind === 'rabbit' ? [[[0, 1.85, 0, 1, 0.95, 0.8], [0.25, 3.0, 0.2, 0.62, 0.62, 0.6], [0.05, 3.95, 0.12, 0.2, 0.68, 0.17], [0.5, 3.92, 0.25, 0.2, 0.66, 0.17], [-0.95, 1.75, 0, 0.3, 0.3, 0.3], [0.75, 1.3, 0.35, 0.4, 0.3, 0.3]], [0.62, 3.12, 0.36]]
+      : kind === 'elephant' ? [[[0, 2.1, 0, 1.3, 1, 0.9], [1.15, 2.6, 0, 0.7, 0.7, 0.68], [1.8, 1.85, 0, 0.24, 0.72, 0.24], [2.0, 1.25, 0, 0.3, 0.2, 0.2], [0.9, 2.8, 0.72, 0.45, 0.55, 0.16], [0.9, 2.8, -0.72, 0.45, 0.55, 0.16], [-0.75, 1.2, 0.3, 0.34, 0.5, 0.34], [0.7, 1.2, 0.3, 0.34, 0.5, 0.34]], [1.66, 2.8, 0.36]]
+      : [[[0, 1.9, 0, 1.1, 0.8, 0.7], [0.75, 2.5, 0, 0.35, 0.6, 0.35], [0.95, 3.1, 0, 0.48, 0.44, 0.44], [-1.0, 2.4, 0, 0.4, 0.28, 0.6], [-1.25, 2.9, 0, 0.28, 0.4, 0.45], [0.95, 3.6, 0, 0.14, 0.24, 0.24]], [1.24, 3.18, 0.3]];
+    g.add(mesh(K3D.geo('pk-hedgeL|' + kind, () => P.leafy(balls, 330, 57 + kind.length, 0.48)), P.leafM(LEAVES[1]), { ink: false }));
+    for (const sz of [-1, 1]) { const e = mesh(K3D.geo('pk-hedgeEye', () => new T.SphereGeometry(0.08, 10, 8)), toonM('#1a1626'), { ink: false }); e.position.set(eyes[0], eyes[1], eyes[2] * sz); g.add(e); }
     g.position.set(x, 0, z); g.rotation.y = yaw; K.add(g); return g;
   };
-  // a park tree (four leaf balls in one of a few greens); with B, some wear fairy lights wound round the crown
-  const LEAVES = ['#2a6a4a', '#2f5e3a', '#3a6e3e', '#245a52', '#4a6a34'];
+  /* ---------- trees with real leaves ----------
+     A crown is a few dark inner clumps wrapped in sprays of painted leaves (small cards cut out along the leaves), all
+     in one mesh and one painting per colour, so a whole park of them is batched like everything else. The sprays are
+     lit as one round crown, darker underneath and catching the light on top. Four shapes (round oak, wide lime, tall
+     poplar, low blossom), a barked trunk that forks up into the leaves. */
+  const LEAVES = [['#2f7d52', '#5aa66a'], ['#3a7a42', '#74ac58'], ['#4a8444', '#94b85a'], ['#23706a', '#4fa694'], ['#6a7c34', '#b0a84e']], BLOSSOM = ['#c25a92', '#ffb4d4'];
+  const mixC = (p, q, k) => '#' + new T.Color(p).lerp(new T.Color(q), k).getHexString();
+  // (its own dice, so the drawing of a leaf never moves where the next tree stands)
+  const dice = n => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  const leafTex = ([lo, hi]) => K3D.paint('pk-leaf|' + lo, 512, 512, (c, w) => {
+    const r = dice(977), S = w / 4, petal = lo === BLOSSOM[0];
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
+      const base = mixC(mixC(lo, '#0b1c2c', 0.52 - row * 0.17), hi, row * 0.26), x0 = col * S, y0 = row * S;
+      c.save(); c.beginPath(); c.rect(x0, y0, S, S); c.clip(); c.translate(x0 + S / 2, y0 + S / 2);
+      const leaf = (x, y, a, l, cl) => {
+        c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = cl; c.strokeStyle = mixC(cl, '#071420', 0.6); c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(0, l * 0.5); c.bezierCurveTo(l * 0.46, l * 0.2, l * 0.34, -l * 0.3, 0, -l * 0.55); c.bezierCurveTo(-l * 0.34, -l * 0.3, -l * 0.46, l * 0.2, 0, l * 0.5); c.stroke(); c.fill();
+        c.strokeStyle = mixC(cl, '#fff6c8', 0.3); c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, l * 0.4); c.lineTo(0, -l * 0.36); c.stroke(); c.restore();
+      };
+      const flower = (x, y, l, cl) => { c.fillStyle = cl; c.strokeStyle = mixC(cl, '#3a0f3a', 0.45); c.lineWidth = 1.5; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + x; c.beginPath(); c.arc(x + Math.cos(a) * l * 0.26, y + Math.sin(a) * l * 0.26, l * 0.22, 0, 6.3); c.stroke(); c.fill(); } c.fillStyle = '#fff0b0'; c.beginPath(); c.arc(x, y, l * 0.1, 0, 6.3); c.fill(); };
+      if (col === 3) { c.fillStyle = mixC(base, '#06121e', 0.45); c.fillRect(-S / 2, -S / 2, S, S); for (let i = 0; i < 46; i++) leaf((r() - 0.5) * S, (r() - 0.5) * S, r() * 6.3, 20 + r() * 12, mixC(base, '#06121e', 0.2 + r() * 0.35)); }
+      else for (let ring = 2; ring >= 0; ring--) { const n = [3, 7, 11][ring], d = [4, 21, 40][ring]; for (let i = 0; i < n; i++) { const a = (i + r() * 0.7) / n * 6.283, dd = d + r() * 7, cl = mixC(base, r() < 0.5 ? hi : '#0b1c2c', r() * 0.2 + (2 - ring) * 0.04), x = Math.cos(a) * dd, y = Math.sin(a) * dd; if (petal && r() < 0.72) flower(x, y, 25, cl); else leaf(x, y, a + 1.57 + (r() - 0.5) * 0.9, 27 + r() * 8, petal ? mixC('#3a7a4a', '#0b1c2c', 0.4 - row * 0.1) : cl); } }
+      c.restore();
+    }
+  });
+  const CROWNS = [
+    { n: 74, balls: [[0, 4.4, 0, 1.55], [1.15, 3.7, 0.3, 1.15], [-1.1, 3.8, -0.4, 1.2], [0.2, 3.6, -1.15, 1.05], [-0.25, 3.75, 1.15, 1.1], [0.35, 5.4, 0.1, 1.0]] },
+    { n: 78, balls: [[0.9, 4.1, 0.2, 1.4], [-0.95, 4.3, 0.1, 1.4], [0, 4.0, 1.0, 1.15], [0.1, 4.15, -1.0, 1.2], [0.15, 5.1, 0, 1.2]] },
+    { n: 72, balls: [[0, 3.1, 0, 1.1], [0.15, 4.2, 0.1, 1.2], [-0.1, 5.3, -0.05, 1.05], [0.05, 6.3, 0, 0.8], [0, 7.1, 0, 0.5]] },
+    { n: 76, balls: [[1.25, 3.4, 0.1, 1.05], [-1.2, 3.55, 0.35, 1.05], [0.1, 3.5, -1.15, 1.0], [0, 3.6, 1.2, 0.95], [0, 4.25, 0, 1.35]] },
+  ];
+  // a leafy skin over a set of balls: [x, y, z, r] each, or [x, y, z, rx, ry, rz]; n sprays, each about `card` wide
+  P.leafy = (balls, n, seed, card = 1.15) => {
+    const r = dice(seed), pos = [], nor = [], uv = [], idx = [], V = (x, y, z) => new T.Vector3(x, y, z);
+    const lo = Math.min(...balls.map(b => b[1] - (b[4] || b[3]))), hi = Math.max(...balls.map(b => b[1] + (b[4] || b[3])));
+    const mid = V(0, 0, 0); for (const b of balls) mid.add(V(b[0], b[1], b[2])); mid.divideScalar(balls.length);
+    const cell = (cx, cy, u, v) => uv.push((cx + 0.02 + u * 0.96) / 4, 1 - (cy + 0.02 + (1 - v) * 0.96) / 4);
+    const rad = b => V(b[3], b[4] || b[3], b[5] || b[3]);
+    for (const b of balls) { // the dark inside
+      const g = new T.IcosahedronGeometry(1, 1), P0 = g.attributes.position, R1 = rad(b), i0 = pos.length / 3;
+      for (let i = 0; i < P0.count; i++) { const v = V(P0.getX(i), P0.getY(i), P0.getZ(i)), t = v.clone().normalize(); pos.push(b[0] + v.x * R1.x * 0.86, b[1] + v.y * R1.y * 0.86, b[2] + v.z * R1.z * 0.86); nor.push(t.x, t.y, t.z); cell(3, t.y < -0.2 ? 0 : 1, (Math.atan2(t.z, t.x) / 6.2832 + 0.5) % 1, t.y * 0.5 + 0.5); idx.push(i0 + i); }
+      g.dispose();
+    }
+    const area = balls.map(b => { const q = rad(b); return q.x * q.y + q.z * q.y + q.x * q.z; }), sum = area.reduce((p, q) => p + q, 0);
+    balls.forEach((b, bi) => {
+      const m = Math.max(4, Math.round(n * area[bi] / sum)), R1 = rad(b);
+      for (let i = 0; i < m; i++) {
+        const y = 1 - (i + 0.5) / m * 1.86, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + r() * 0.7, d = V(Math.cos(a) * q, y, Math.sin(a) * q);
+        const p = V(b[0] + d.x * R1.x, b[1] + d.y * R1.y, b[2] + d.z * R1.z);
+        if (balls.some((o, oi) => { if (oi === bi) return false; const q2 = rad(o); return Math.hypot((p.x - o[0]) / q2.x, (p.y - o[1]) / q2.y, (p.z - o[2]) / q2.z) < 0.8; })) continue;
+        const face = d.clone().add(V((r() - 0.5) * 0.9, (r() - 0.2) * 0.7, (r() - 0.5) * 0.9)).normalize();
+        const ux = V(0, 1, 0).cross(face); if (ux.lengthSq() < 0.01) ux.set(1, 0, 0); ux.normalize(); const uy = face.clone().cross(ux), sp = r() * 6.283, cs = Math.cos(sp), sn = Math.sin(sp);
+        const e1 = ux.clone().multiplyScalar(cs).addScaledVector(uy, sn), e2 = uy.clone().multiplyScalar(cs).addScaledVector(ux, -sn), h = card * (0.8 + r() * 0.45) / 2;
+        const shade = p.clone().sub(mid).normalize().add(d).normalize(), tone = Math.max(0, Math.min(3, Math.floor((p.y - lo) / (hi - lo) * 3 + d.y * 0.7 + r() * 0.9))), kind = Math.floor(r() * 3), i0 = pos.length / 3;
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = p.clone().addScaledVector(e1, su * h).addScaledVector(e2, sv * h).addScaledVector(d, -0.12 * (su * su + sv * sv) * h); pos.push(v.x, v.y, v.z); nor.push(shade.x, shade.y, shade.z); cell(kind, tone, su * 0.5 + 0.5, sv * 0.5 + 0.5); }
+        idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+      }
+    });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    return g;
+  };
+  P.leafM = cols => M('leaf|' + cols[0], () => K3D.toon('#ffffff', { map: leafTex(cols), side: T.DoubleSide, alphaTest: 0.42, emissive: cols[0], emissiveIntensity: 0.05 }));
+  const barkTex = () => K3D.paint('pk-bark', 128, 256, (c, w, h) => {
+    const r = dice(61); c.fillStyle = '#4c3730'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, l = 20 + r() * 60; c.strokeStyle = r() < 0.6 ? `rgba(22,13,20,${0.25 + r() * 0.3})` : `rgba(150,116,90,${0.15 + r() * 0.2})`; c.lineWidth = 1.5 + r() * 3; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + r() * 8 - 4, y + l * 0.3, x + r() * 8 - 4, y + l * 0.7, x + r() * 6 - 3, y + l); c.stroke(); }
+    for (let i = 0; i < 5; i++) { const x = r() * w, y = r() * h; c.strokeStyle = 'rgba(20,12,18,0.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 5, 9, 0, 0, 6.3); c.stroke(); c.beginPath(); c.ellipse(x, y, 2, 4, 0, 0, 6.3); c.stroke(); }
+  }, { repeat: true });
+  // a trunk with a flared foot that forks into three boughs
+  const trunkGeo = () => K3D.geo('pk-trunk2', () => {
+    const pos = [], uv = [], idx = [];
+    const limb = (pts, seg) => { const i0 = pos.length / 3; pts.forEach(([x, y, z, r], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * 6.2832, k = j === 0 && r > 0.3 ? 1 + 0.28 * Math.max(0, Math.cos(a * 4)) : 1; pos.push(x + Math.cos(a) * r * k, y, z + Math.sin(a) * r * k); uv.push(i / seg, y / 3); } }); for (let j = 0; j < pts.length - 1; j++) for (let i = 0; i < seg; i++) { const p = i0 + j * (seg + 1) + i, q = p + seg + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); } };
+    limb([[0, 0, 0, 0.44], [0, 0.35, 0, 0.29], [0.03, 1.4, 0, 0.22], [0, 2.5, 0.02, 0.2], [0, 3.8, 0, 0.1]], 10);
+    limb([[0, 2.05, 0, 0.14], [0.45, 2.7, 0.15, 0.11], [1.0, 3.4, 0.25, 0.06]], 7);
+    limb([[0, 2.2, 0, 0.13], [-0.45, 2.8, 0.1, 0.1], [-0.95, 3.5, -0.2, 0.06]], 7);
+    limb([[0, 2.35, 0, 0.12], [0.05, 2.9, -0.45, 0.09], [0.1, 3.5, -0.95, 0.05]], 7);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  });
+  // a park tree; with B, some wear fairy lights wound round the crown
   P.tree = function (K, x, z, s = 1, B) {
-    const g = new T.Group();
-    const tr = mesh(K3D.geo('pk-trunk', () => new T.CylinderGeometry(0.2, 0.32, 3, 8)), toonM('#3a2a2a')); tr.position.y = 1.5; g.add(tr);
-    const leaf = toonM(LEAVES[Math.floor(rnd() * LEAVES.length)]);
-    for (let i = 0; i < 4; i++) { const b = mesh(K3D.geo('pk-crown', () => new T.IcosahedronGeometry(1.4, 1)), leaf, { ink: '#0e2420' }); b.position.set((i % 2 - 0.5) * 1.1, 3.4 + i * 0.5, (i > 1 ? 0.6 : -0.5)); g.add(b); }
-    g.position.set(x, 0, z); g.scale.setScalar(s); g.name = 'tree'; K.add(g);
-    if (B && rnd() < 0.35) { const c = ['#ffe0a0', '#ff9ad6', '#9ae0ff'][Math.floor(rnd() * 3)]; for (let i = 0; i < 26; i++) { const a = i * 0.9, y = 2.6 + i * 0.11, r = 1.9 - i * 0.03; B.add(x + Math.cos(a) * r * s, y * s, z + Math.sin(a) * r * s, i % 3 ? c : '#ffffff', { size: 0.07, speed: 2, phase: i * 0.4 }); } }
+    const g = new T.Group(), pick = Math.floor(rnd() * LEAVES.length);
+    const own = dice(1 + Math.floor(Math.abs(x * 7919 + z * 104729)) % 2000000); own();
+    const k = own(), kind = k < 0.38 ? 0 : k < 0.68 ? 1 : k < 0.86 ? 2 : 3, C = CROWNS[kind];
+    const tr = mesh(trunkGeo(), M('bark', () => K3D.toon('#ffffff', { map: barkTex() })), { inkW: 0.7 }); g.add(tr);
+    const cr = mesh(K3D.geo('pk-crown|' + kind, () => P.leafy(C.balls, C.n * 2, 31 + kind * 17)), P.leafM(kind === 3 ? BLOSSOM : LEAVES[pick]), { ink: false }); g.add(cr);
+    g.position.set(x, 0, z); g.scale.set(s, s * (0.94 + own() * 0.14), s); g.rotation.y = own() * 6.283; g.name = 'tree'; K.add(g);
+    if (B && rnd() < 0.35) {
+      const c = ['#ffe0a0', '#ff9ad6', '#9ae0ff'][Math.floor(rnd() * 3)], ys = g.scale.y, top = kind === 2 ? 7.4 : kind === 0 ? 6.2 : kind === 1 ? 6.0 : 5.3;
+      for (let i = 0; i < 26; i++) { const a = i * 0.9, u = i / 25, y = 2.7 + (top - 2.7) * u, r = kind === 2 ? 1.45 * (1 - u * 0.65) : (2.35 - (kind === 0 ? 0.1 : 0)) * Math.sqrt(Math.max(0.06, 1 - Math.pow(u * 0.98, 2.2))); B.add(x + Math.cos(a) * r * s, y * ys, z + Math.sin(a) * r * s, i % 3 ? c : '#ffffff', { size: 0.07, speed: 2, phase: i * 0.4 }); }
+    }
     return g;
   };
   // a tree bed for a tree standing in paving: a low stone ring round a disc of grass with a few flowers' worth of soil
@@ -1109,8 +1217,15 @@ const PARK = (function () {
      flowers along its edge; F.done() after the last. Flower heads are a little bright, so they glow faintly in the dark. */
   P.flowers = function (K, max = 6000) {
     const cols = ['#ff6a8a', '#ffd24a', '#ff9ad6', '#fff2e0', '#b48aff', '#ff8a4a', '#7ad0ff'];
-    const im = new T.InstancedMesh(K3D.geo('pk-flower', () => new T.IcosahedronGeometry(0.14, 0)), new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18 }), max);
-    const stems = new T.InstancedMesh(K3D.geo('pk-tuft', () => new T.ConeGeometry(0.16, 0.42, 5).translate(0, 0.21, 0)), toonM('#2a5a3a'), max);
+    // (a real little flower: five petals cupped round a raised middle; and a clump of leaves under it)
+    const tris = (key, f) => K3D.geo(key, () => { const p = []; f((...q) => p.push(...q)); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; });
+    const im = new T.InstancedMesh(tris('pk-flower', tri => {
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, at = (r, w, y) => [Math.cos(a + w) * r, y, Math.sin(a + w) * r]; tri(...at(0.02, 0, 0), ...at(0.17, 0.42, 0.05), ...at(0.17, -0.42, 0.05)); tri(...at(0.17, 0.42, 0.05), ...at(0.215, 0, 0.075), ...at(0.17, -0.42, 0.05)); }
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, b = a + 1.2566; tri(0, 0.09, 0, Math.cos(b) * 0.06, 0.02, Math.sin(b) * 0.06, Math.cos(a) * 0.06, 0.02, Math.sin(a) * 0.06); }
+    }), new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.16, side: T.DoubleSide }), max);
+    const stems = new T.InstancedMesh(tris('pk-tuft', tri => {
+      for (let k = 0; k < 7; k++) { const a = k * 0.8976, r = 0.13 + (k % 3) * 0.05, h = 0.42 - (k % 3) * 0.1, c = Math.cos(a), s = Math.sin(a); tri(-s * 0.05, 0, c * 0.05, s * 0.05, 0, -c * 0.05, c * r, h, s * r); }
+    }), toonM('#2f6a44', { side: T.DoubleSide }), max);
     im.castShadow = false; stems.castShadow = false;
     const m4 = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), col = new T.Color();
     let n = 0;
@@ -1137,6 +1252,59 @@ const PARK = (function () {
       done() { im.count = stems.count = n; im.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; K.add(im); K.add(stems); },
     };
     return F;
+  };
+
+  /* ---------- meadow: the grass itself ----------
+     P.meadow(K, spots): long grass standing on the lawns, at spots [x, y, z]: blades, seed heads, daisies, clover and
+     bluebells, painted once and set out as crossed cards. Its own dice, so it never moves anything else. */
+  P.meadow = function (K, spots) {
+    const r = dice(4817), kinds = ['blades', 'blades', 'seeds', 'daisy', 'bells', 'clover'], sets = {};
+    const tex = kind => K3D.paint('pk-meadow|' + kind, 192, 128, (c, w, h) => {
+      const q = dice(300 + kind.length * 71), n = kind === 'clover' ? 16 : 38;
+      for (let i = 0; i < n; i++) {
+        const x = 18 + q() * (w - 36), l = (0.45 + q() * 0.5) * (kind === 'clover' ? 0.5 : 1) * (h - 12) * (1 - Math.abs(x / w - 0.5) * 0.8), lean = (x / w - 0.5) * 34 + (q() - 0.5) * 22, k = q();
+        c.fillStyle = mixC('#1c4a3a', '#5fa05c', k); c.strokeStyle = '#0d2420'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(x - 3.4, h); c.quadraticCurveTo(x - 2 + lean * 0.3, h - l * 0.6, x + lean, h - l); c.quadraticCurveTo(x + 3 + lean * 0.3, h - l * 0.55, x + 3.4, h); c.closePath(); c.stroke(); c.fill();
+      }
+      const heads = (m, f) => { for (let i = 0; i < m; i++) { const x = 26 + (i + 0.2 + q() * 0.6) / m * (w - 52), y = h * (0.12 + q() * 0.36); c.strokeStyle = '#3f7a4e'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + (q() - 0.5) * 14, h); c.quadraticCurveTo(x, h * 0.7, x, y); c.stroke(); f(x, y); } };
+      if (kind === 'seeds') heads(9, (x, y) => { c.fillStyle = '#c9b27a'; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + (k % 2 ? 3 : -3), y + k * 4.5, 2.4, 4.4, k % 2 ? 0.5 : -0.5, 0, 6.3); c.fill(); } });
+      if (kind === 'daisy') heads(6, (x, y) => { c.fillStyle = '#f6f2ff'; c.strokeStyle = '#5a5480'; c.lineWidth = 0.8; for (let k = 0; k < 9; k++) { const a = k * 0.698; c.beginPath(); c.ellipse(x + Math.cos(a) * 6.5, y + 8 + Math.sin(a) * 6, 4.6, 2.6, a, 0, 6.3); c.fill(); c.stroke(); } c.fillStyle = '#ffc94a'; c.beginPath(); c.arc(x, y + 8, 3.8, 0, 6.3); c.fill(); });
+      if (kind === 'bells') heads(7, (x, y) => { for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? '#8f8cff' : '#6f7cf0'; c.beginPath(); const bx = x + (k % 2 ? 5 : -5), by = y + 4 + k * 8; c.moveTo(bx - 1, by - 5); c.quadraticCurveTo(bx - 6, by + 2, bx - 6, by + 5); c.lineTo(bx + 6, by + 5); c.quadraticCurveTo(bx + 6, by + 2, bx + 1, by - 5); c.fill(); } });
+      if (kind === 'clover') for (let i = 0; i < 26; i++) { const x = 16 + q() * (w - 32), y = h - 12 - q() * 38; c.fillStyle = mixC('#2f7a50', '#6cb46a', q()); for (let k = 0; k < 3; k++) { const a = k * 2.094 - 1.57; c.beginPath(); c.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4.8, 0, 6.3); c.fill(); } }
+    });
+    const geo = K3D.geo('pk-meadowCard', () => { const p = [], n = [], u = [], ix = []; for (let k = 0; k < 3; k++) { const a = k * 1.0472, c = Math.cos(a) * 0.62, s = Math.sin(a) * 0.62, i0 = k * 4; p.push(-c, -0.02, -s, c, -0.02, s, c, 0.72, s, -c, 0.72, -s); for (let i = 0; i < 4; i++) n.push(0, 1, 0); u.push(0, 0, 1, 0, 1, 1, 0, 1); ix.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3, i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; });
+    // (drifts: one kind keeps to its own patch, so the lawn reads as patches of wild flowers and not as confetti)
+    for (const s of spots) { const k = Math.sin(s[0] * 0.21) + Math.sin(s[2] * 0.17 + 2) + r() * 1.3, kind = k > 1.75 ? 'daisy' : k > 1.2 ? 'seeds' : k < -0.95 ? 'bells' : k < -0.4 ? 'clover' : 'blades'; (sets[kind] = sets[kind] || []).push(s); }
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), sc = new T.Vector3();
+    for (const kind of new Set(kinds)) {
+      const list = sets[kind]; if (!list) continue;
+      const im = new T.InstancedMesh(geo, M('meadow|' + kind, () => K3D.toon('#ffffff', { map: tex(kind), alphaTest: 0.4 })), list.length);
+      list.forEach((s, i) => { const k = 0.7 + r() * 0.75; m4.compose(v.set(s[0], s[1], s[2]), q.setFromAxisAngle(up, r() * 3.14), sc.set(k, k * (0.75 + r() * 0.5), k)); im.setMatrixAt(i, m4); });
+      im.castShadow = false; im.receiveShadow = true; im.name = 'meadow'; K.add(im);
+    }
+  };
+
+  // grass beside a way: at(s) gives its middle and the direction across it [x, z, nx, nz]; from `inner` out to `outer`
+  // metres either side, thick near the way and thinner further off, wherever ok(x, z) says lawn and nothing stands
+  P.meadowAlong = function (K, at, len, o = {}) {
+    const r = dice(9241), cell = 2, taken = new Map(), box = new T.Box3(), sz = new T.Vector3(), spots = [], y = o.y || (() => 0);
+    for (const g of K.root.children) {
+      if (g.isInstancedMesh || g.isPoints || g.isSprite || g.name === 'tree') continue;
+      box.setFromObject(g); if (box.isEmpty()) continue; box.getSize(sz); if (sz.x > 40 || sz.z > 40 || box.min.y > 1.2) continue;
+      for (let a = Math.floor(box.min.x / cell); a <= Math.floor(box.max.x / cell); a++) for (let b = Math.floor(box.min.z / cell); b <= Math.floor(box.max.z / cell); b++) { const k = a + ',' + b; if (!taken.has(k)) taken.set(k, []); taken.get(k).push([box.min.x, box.max.x, box.min.z, box.max.z]); }
+    }
+    const clear = (x, z) => !(taken.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)) || []).some(b => x > b[0] - 0.2 && x < b[1] + 0.2 && z > b[2] - 0.2 && z < b[3] + 0.2);
+    const inner = o.inner || 2.5, outer = o.outer || 26, per = o.per || 5;
+    for (let s = 0; s < len; s += 1) {
+      const [x, z, nx, nz] = at(s); if (x == null) continue;
+      for (let i = 0; i < per; i++) {
+        const d = (inner + Math.pow(r(), 1.8) * (outer - inner)) * (r() < 0.5 ? -1 : 1), px = x + nx * d + (r() - 0.5) * 2, pz = z + nz * d + (r() - 0.5) * 2;
+        // (in clumps, with short grass between them)
+        if (Math.sin(px * 0.55 + Math.sin(pz * 0.31) * 2) + Math.sin(pz * 0.6 + Math.sin(px * 0.27) * 2) < -0.5) continue;
+        if (o.ok(px, pz) && clear(px, pz)) spots.push([px, y(px, pz), pz]);
+      }
+    }
+    P.meadow(K, spots); return spots.length;
   };
 
   return P;

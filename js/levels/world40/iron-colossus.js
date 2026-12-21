@@ -613,6 +613,9 @@ function ironStep(st, dt) {
   SKETCH.t = G.clock;
   if (st.cut && st.cut.kind === 'end') { ironEndStep(st, dt); return; }
   ironInWorld(st, () => ironTick(st, dt));
+  // the next part. Not inside ironInWorld: a new part places the heroes itself, and moving them by its camera once more
+  // put them under the floor of Part 3 (they fell for ever)
+  if (st.cut && st.cut.go && G.mst === st) nextRoom();
 }
 // The part is won. o.say: a line; o.core: a power core comes out (its socket fills).
 function ironPhaseDone(st, o = {}) {
@@ -632,7 +635,7 @@ function ironCutStep(st, dt) {
   c.t += dt;
   if (!c.said) { c.said = true; if (c.say) ironSay(st, c.say, 2.4); }
   if (c.t > 1.8 && !c.flap) { c.flap = true; Sfx.play('ironPaperFlap'); }
-  if (c.t >= IRON.leaveT) nextRoom();
+  if (c.t >= IRON.leaveT) c.go = true;   // (ironStep turns the page, once the heroes are back in the picture's own measure)
 }
 // The ending (after the Thumb War): the winner's hand lifts both heroes and Tick up over Sunny Meadow at sunrise.
 // The thumbs part draws it (IRON_END.draw) when it is loaded; the core keeps the clock and the lines.
