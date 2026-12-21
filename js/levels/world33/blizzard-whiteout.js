@@ -408,7 +408,7 @@ MODES.whiteout = {
 
 /* ---------- what it looks like ---------- */
 Object.assign(MODES.whiteout, {
-  sp(k, w, h, ox, oy, f) { return artSprite('bz2' + k, w, h, ox, oy, f, Math.max(1.01, Cam.cfg.zoom)); },
+  sp(k, w, h, ox, oy, f) { return artSprite('bz2' + k, w, h, ox, oy, f, Math.max(1.01, Cam.art())); },
   put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
 
   backdrop() {

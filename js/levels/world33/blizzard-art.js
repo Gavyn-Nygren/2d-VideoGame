@@ -289,7 +289,7 @@ BLIZ.pick = (c, x, y, rot, k = 1) => {
 // the yeti, its feet at x, gy. o: arm [near, far] in turns from hanging (radians), or hand [[x, y], [x, y]] round its feet;
 // look -1..1, head (tilt in degrees), jaw 0..1, lift (px), eyes 'open' 'shut' 'happy', s its size
 BLIZ.yeti = (x, gy, o = {}) => {
-  const A = BLIZ.art, s = o.s || 1, k = Math.max(1.01, Cam.on ? Cam.cfg.zoom : 1), sp = (n, w, h, ox, oy) => artSprite('bzy' + n, w, h, ox, oy, A[n], k), t = reduceMotion ? 0 : G.clock, br = Math.sin(t * 2.1) * 2.2, arm = o.arm || [0.35, -0.35];
+  const A = BLIZ.art, s = o.s || 1, k = Math.max(1.01, Cam.on ? Cam.art() : 1), sp = (n, w, h, ox, oy) => artSprite('bzy' + n, w, h, ox, oy, A[n], k), t = reduceMotion ? 0 : G.clock, br = Math.sin(t * 2.1) * 2.2, arm = o.arm || [0.35, -0.35];
   ctx.save(); ctx.translate(x, gy - (o.lift || 0)); ctx.scale(s, s); if (o.rot) ctx.rotate(o.rot);
   const limb = (sx, sy, i) => {
     let hx, hy; if (o.hand && o.hand[i]) [hx, hy] = o.hand[i]; else { hx = sx - Math.sin(arm[i]) * 140; hy = sy + Math.cos(arm[i]) * 140; }

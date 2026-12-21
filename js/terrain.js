@@ -37,7 +37,7 @@ const TERRAIN_OF = { 0: 'meadow', 2: 'links' };
 const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'forest', i: 'ice', m: 'metal' };
 
 const Terra = {
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 26, _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 46, _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -55,7 +55,7 @@ const Terra = {
     if (artPlain() || stoneLook()) return false;
     const m = ctx.getTransform(), L = G.level;
     if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return false;
-    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.cfg.zoom * 0.94) : 1)));
+    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1)));
     const x0 = Math.floor(V.x / T / this.CW), x1 = Math.floor((V.x + V.w) / T / this.CW), y0 = Math.floor(V.y / T / this.CH), y1 = Math.floor((V.y + V.h) / T / this.CH);
     const mx = Math.ceil((L.cols || COLS) / this.CW) - 1, my = Math.ceil((L.rows || ROWS) / this.CH) - 1;
     const t = back ? null : this.look(), look = back ? '' : this.id(t);
@@ -87,6 +87,7 @@ const Terra = {
     cv.width = Math.ceil((this.CW * T + 2 * P) * sharp); cv.height = Math.ceil((this.CH * T + 2 * P) * sharp);
     const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, (P - X0 * T) * sharp, (P - Y0 * T) * sharp);
     ch.empty = !(back ? this.paintBack(c, X0, Y0, sharp) : this.paint(c, X0, Y0, t, sharp));
+    if (ch.empty) cv.width = cv.height = 1; // (open sky: nothing to keep)
     Object.assign(ch, { sig, look, sharp, x: X0 * T - P, y: Y0 * T - P, fresh: true });
     this.map.set(id, ch);
     return ch;

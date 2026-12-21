@@ -141,58 +141,34 @@ const pw33Cow = (v, x, y, s, rot) => {
 // ----- END 33-1 Tornado Alley Run -----
 
 // ----- BEGIN 33-2 Flash Flood Climb -----
-// A canyon fills with brown water. Pip steps into the ore bucket and Bo cranks the winch: the bucket hauls Pip up to the
-// next ledge, then Pip holds the rope at the ring while Bo climbs it, just ahead of the rising flood.
+// The Dry Wash: the two of them run up the canyon with a wall of water behind them that carries their own van along; Bo
+// kicks the road block to pieces. The scenery repeats every 900 px, which is one loop.
 {
   definePreview('Flash Flood Climb', {
-    blurb: 'The canyon is flooding! Crank the ore bucket up, drop the rope and climb before the water gets you.',
-    loop: 6, still: 1.4,
+    blurb: 'A wall of water is coming down the canyon! Hook, kick, climb and ride it all the way up to the dam.',
+    loop: 6, still: 1.7,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw33Sky(v, t, { mood: 'flood', flash: 6, boltX: 200 });
-      // canyon walls
-      c.fillStyle = '#8a5e40'; c.fillRect(0, 0, 40, v.H); c.fillRect(v.W - 40, 0, 40, v.H);
-      c.fillStyle = '#7a5238'; for (let y = 10; y < v.H; y += 22) { c.fillRect(36, y, 8, 4); c.fillRect(v.W - 44, y + 11, 8, 4); }
-      // ledges: the low one (y 150) and the upper one (y 92) ending at x 190
-      c.fillStyle = '#a87a52'; c.fillRect(40, 150, v.W - 80, 10); c.fillStyle = '#5a8a3a'; c.fillRect(40, 148, v.W - 80, 3);
-      c.fillStyle = '#a87a52'; c.fillRect(40, 92, 150, 10); c.fillStyle = '#5a8a3a'; c.fillRect(40, 90, 150, 3);
-      v.circle(186, 88, 3); c.strokeStyle = '#c8ccd4'; c.lineWidth = 1.5; c.stroke();
-      // the winch: a timber gantry over the bucket, its cable down to a crank drum on the low ledge
-      const bkX = 205, crX = 252, bkY = 148 - 58 * (e.inOut(v.seg(t, 0.85, 1.85)) - e.inOut(v.seg(t, 2.25, 2.85)));
-      c.fillStyle = '#6e4a2c'; c.fillRect(224, 52, 5, 96); c.fillRect(196, 50, 33, 5);
-      v.fillCircle(bkX, 58, 4, '#4a4f5a'); v.fillCircle(bkX, 58, 1.5, '#c8ccd4');
-      v.line(bkX, 58, bkX, bkY - 13, '#3a3f4a', 1.4);
-      v.line(bkX + 3, 57, crX, 136, '#3a3f4a', 1.4);
-      c.fillStyle = '#6e4a2c'; c.fillRect(crX - 2, 136, 4, 12);
-      v.fillCircle(crX, 136, 6, '#5a5f6a'); v.fillCircle(crX, 136, 2, '#c8ccd4');
-      const turn = t * 11 * (t > 0.8 && t < 1.85 ? 1 : 0) + (t >= 1.85 ? 1.85 * 11 : 0);
-      v.line(crX, 136, crX + Math.cos(turn) * 9, 136 + Math.sin(turn) * 9, '#8a5a2a', 2.2); v.fillCircle(crX + Math.cos(turn) * 9, 136 + Math.sin(turn) * 9, 2, '#e8443a');
-      // the bucket's back and handle
-      c.fillStyle = '#5a5f6a'; c.fillRect(bkX - 11, bkY - 11, 22, 3);
-      c.strokeStyle = '#3a3f4a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bkX - 11, bkY - 10); c.lineTo(bkX, bkY - 14); c.lineTo(bkX + 11, bkY - 10); c.stroke();
-      // Pip: walks in 0-0.7, rides 0.85-1.85, steps off onto the ledge 1.9-2.2
-      let px, py;
-      if (t < 0.7) { const k = v.seg(t, 0, 0.7); px = v.lerp(150, bkX, e.inOut(k)); py = 148 + v.hop(v.seg(t, 0.5, 0.7), 8); }
-      else if (t < 1.9) { px = bkX; py = bkY; }
-      else { const k = v.seg(t, 1.9, 2.2); px = v.lerp(bkX, 182, k); py = 90 + v.hop(k, 8); }
-      // the rope drops 2.3-2.6 and Bo climbs it 2.8-4.2
-      const drop = v.seg(t, 2.3, 2.6), climb = e.inOut(v.seg(t, 2.8, 4.2));
-      if (drop > 0) { const len = drop * 58; v.line(186, 90, 196, 92, '#c89a10', 3); v.line(196, 92, 196 + Math.sin(t * 3) * 2, 92 + len, '#ffd23a', 2.5); }
-      const cranking = t > 0.8 && t < 1.85;
-      const bx = t < 2.2 ? crX - 12 : t < 2.8 ? v.lerp(crX - 12, 198, e.inOut(v.seg(t, 2.2, 2.75))) : 198, by = t < 2.8 ? 148 : v.lerp(148, 90, climb);
-      pw33Chaser(v, 1, bx, t >= 4.2 ? 90 : by, { s: 0.6, face: t < 2.2 ? 1 : -1, sq: cranking ? 0.1 * Math.sin(t * 22) : 0, mood: cranking || (t > 2.8 && t < 4.2) ? 'grit' : t > 4.4 ? 'joy' : 'happy' });
-      pw33Chaser(v, 0, px, py, { s: 0.6, face: t < 1.9 ? 1 : -1, mood: t > 0.85 && t < 1.9 ? 'wow' : t > 2.6 && t < 4.2 ? 'grit' : 'happy' });
-      // the tub's front, over Pip's legs
-      c.fillStyle = '#7a808c'; c.beginPath(); c.moveTo(bkX - 12, bkY - 9); c.lineTo(bkX + 12, bkY - 9); c.lineTo(bkX + 9, bkY + 2); c.lineTo(bkX - 9, bkY + 2); c.closePath(); c.fill();
-      c.fillStyle = '#5a5f6a'; c.fillRect(bkX - 12, bkY - 9, 24, 2.5); c.fillRect(bkX - 10, bkY - 3, 20, 1.5);
-      if (t > 0.25 && t < 0.85) v.bubble('Crank me up!', 196, 112, { size: 10 });
-      if (t > 0.9 && t < 1.6) v.label('CLANK!', crX - 4, 116 - 8 * v.seg(t, 0.9, 1.6), 12, v.c.gold);
-      // the water rises the whole time
-      const wy = v.lerp(178, 140, v.seg(t, 0, 5.2));
-      c.fillStyle = '#8a6a44'; c.beginPath(); c.moveTo(0, wy); for (let x = 0; x <= v.W; x += 10) c.lineTo(x, wy + Math.sin(x * 0.08 + t * 4) * 2.5); c.lineTo(v.W, v.H); c.lineTo(0, v.H); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(239,230,208,0.8)'; for (let x = 6; x < v.W; x += 24) { if (Math.sin(x + t * 3) > 0.2) { c.beginPath(); c.ellipse(x, wy, 6, 1.6, 0, 0, pw33TAU); c.fill(); } }
-      if (t > 4.4) { v.label('Up and away!', 160, 36, 13, '#ffffff'); v.confetti(120, 70, t - 4.4); }
-      pw33Rain(v, t, 34, 4, 'rgba(210,200,180,0.5)');
+      const c = v.ctx, X = t * 150, L = 900, G0 = 146, sp = (k, w, h, ox, oy, f) => artSprite('pw33f' + k, w, h, ox, oy, f), A = FLOOD.art, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#1d3152'); g.addColorStop(0.45, '#6f8296'); g.addColorStop(0.72, '#f0b27c'); g.addColorStop(1, '#e88d5c'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      // storm clouds, a bolt, red buttes
+      for (let l = 0; l < 2; l++) for (let i = 0; i < 9; i++) { const x = ((i * 52 - t * (10 + l * 15) * 1.0) % 468 + 468) % 468 - 70, y = 8 + l * 15 + v.rand(i + l * 9) * 10; v.fillCircle(x, y, 24 + v.rand(i + 3) * 10, l ? '#34496a' : '#53698a'); }
+      const k = v.phase(t, 6); if (k > 0.55 && k < 0.6) { c.strokeStyle = '#f4f7ff'; c.lineWidth = 2; c.beginPath(); let x = 236, y = 26; c.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (v.rand(s + 7) - 0.5) * 24; y += 14; c.lineTo(x, y); } c.stroke(); }
+      for (let l = 0; l < 2; l++) for (let i = -1; i < 5; i++) { const w = 100, p = 0.0556 * (1 + l), x = i * w - (X * p * 2) % w + 20, h = 44 + v.rand(((i + Math.floor(X * p * 2 / w)) % (l ? 2 : 1)) + l * 7 + 3) * 26 + l * 8, q = 34 - l * 7; c.fillStyle = l ? '#8f4640' : '#a8707a'; c.beginPath(); c.moveTo(x - q - 9, G0); c.lineTo(x - q, G0 - h); c.lineTo(x + q, G0 - h - 2); c.lineTo(x + q + 10, G0); c.fill(); c.fillStyle = l ? '#d9805a' : '#d99a86'; c.fillRect(x - q, G0 - h - 2, q * 2, 3); c.fillStyle = 'rgba(60,24,40,0.25)'; for (let j = 1; j < 4; j++) c.fillRect(x - q - j * 2, G0 - h + j * h * 0.22, q * 2 + j * 4, 3); }
+      const at = (x, f) => { for (const o of [-L, 0, L]) { const s = x + o - X; if (s > -90 && s < v.W + 90) f(s); } }, cac = (x, s, n) => at(x, q => pw33Art(v, sp('cac' + n, 130, 140, 65, 130, cc => A.cactus(cc, 110, n)), q, G0 + 1, s));
+      cac(60, 0.62, 3); cac(210, 0.8, 4); cac(395, 0.55, 5); cac(560, 0.85, 7); cac(760, 0.66, 9); for (const [x, n] of [[20, 2], [140, 3], [300, 4], [470, 5], [640, 6], [840, 7]]) at(x, q => pw33Art(v, sp('aga' + (n & 1), 60, 50, 30, 42, cc => (n & 1 ? A.agave : A.shrub)(cc, 24, n)), q, G0 + 1, 0.8)); at(120, q => pw33Art(v, sp('sig', 64, 92, 32, 86, cc => A.sign(cc, 'WASH')), q, G0 + 1, 0.55)); at(690, q => pw33Art(v, sp('sig2', 64, 92, 32, 86, cc => A.sign(cc, 'WET?')), q, G0 + 1, 0.55));
+      // the wash
+      c.fillStyle = '#a8542f'; c.fillRect(0, G0, v.W, v.H); c.fillStyle = '#eeb27a'; c.fillRect(0, G0 - 1, v.W, 5); c.fillStyle = '#7f3a28'; for (let i = Math.floor(X / 30); i * 30 < X + v.W + 30; i++) { const h = (i % 30 + 30) % 30; v.rr(i * 30 - X, G0 + 10 + v.rand(h) * 14, 18, 5, 2); c.fill(); }
+      // the gate Bo kicks to pieces, the bumps they hop over
+      const hero = 176, gate = 500, d = gate - X - hero; if (d > 22) at(gate, q => pw33Art(v, sp('gate', 120, 180, 60, 172, cc => A.gate(cc, 30, 120)), q, G0 + 1, 0.42)); else if (d > -90) { const u = (22 - d) / 112; for (let i = 0; i < 9; i++) { c.fillStyle = i & 1 ? '#e2574c' : '#fff6e4'; c.save(); c.translate(hero + 22 + (i % 3) * 20 * u + 30 * u, G0 - 40 + i * 4 - Math.sin(u * 3.1) * (14 + i * 4) + u * u * 34); c.rotate(u * 7 + i); c.fillRect(-7, -2.5, 14, 5); c.restore(); } }
+      for (const x of [330, 740]) at(x, q => { c.fillStyle = '#c4683c'; v.rr(q - 22, G0 - 13, 44, 16, 3); c.fill(); c.fillStyle = '#eeb27a'; c.fillRect(q - 23, G0 - 14, 46, 4); });
+      const hop = x => v.hop(v.seg(X + x, 330 - 52, 330 + 40), 24) + v.hop(v.seg(X + x, 740 - 52, 740 + 40), 24), run = x => Math.abs(Math.sin((X + x) * 0.09)) * -2.2, kick = d > 4 && d < 44;
+      for (const [id, x, y] of [[0, 146, G0 + hop(146) + run(146)], [1, hero, G0 + hop(hero) + run(hero)]]) { v.hero(id, x, y, { s: 0.7, face: 1, mood: id && kick ? 'grit' : 'wow', rot: 0.1 }); }
+      if (kick) { v.line(hero + 4, G0 - 8, hero + 20, G0 - 11, '#3f8f4c', 4); v.fillCircle(hero + 21, G0 - 11, 3.4, '#5b3a24'); } v.line(152, G0 - 9 + hop(146), 160, G0 - 14 + hop(146), '#f2d79a', 2);
+      // the flood: its body, the van on top, the breaking front
+      const sway = Math.sin(t * Math.PI) * 6, fx = 74 + sway, wv = x => G0 - 62 - Math.exp(-(fx - x) / 60) * 20 + Math.sin(x * 0.07 + t * Math.PI * 4) * 2; const w = c.createLinearGradient(0, 60, 0, G0 + 4); w.addColorStop(0, '#8fc0ba'); w.addColorStop(0.35, '#4d868d'); w.addColorStop(1, '#1c4058');
+      pw33Art(v, sp('goat', 80, 80, 36, 74, A.goat), 8, wv(8) + 6 + Math.sin(t * Math.PI * 2) * 3, 0.5); pw33Art(v, sp('van', 200, 140, 100, 126, A.van), 40, wv(40) + 9 + Math.sin(t * Math.PI * 2 + 1) * 3, 0.46, -0.1 + Math.sin(t * Math.PI * 2) * 0.08);
+      c.fillStyle = w; c.beginPath(); c.moveTo(0, G0 + 2); for (let x = 0; x <= fx; x += 6) c.lineTo(x, wv(x)); c.quadraticCurveTo(fx + 24, G0 - 78, fx + 20, G0 - 52); c.quadraticCurveTo(fx + 2, G0 - 58, fx - 2, G0 - 30); c.quadraticCurveTo(fx - 2, G0 - 8, fx + 14, G0 + 2); c.fill(); c.strokeStyle = 'rgba(220,244,236,0.5)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(fx - 8 - i * 10, G0); c.quadraticCurveTo(fx - 16 - i * 9, G0 - 34, fx - 10 - i * 8, G0 - 66); c.stroke(); } c.strokeStyle = '#f6f1e2'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= fx; x += 6) c.lineTo(x, wv(x)); c.stroke();
+      for (let i = 0; i < 9; i++) { const u = (i / 9 + t * 0.5) % 1, a = -1.9 + u * 2.6; pw33Art(v, FLOOD.puff(i & 3), fx + 4 + Math.cos(a) * 18 - (i % 3) * 5, G0 - 66 + Math.sin(a) * 14, 0.12 + 0.12 * Math.sin(u * 3.14), t * 2 + i); } for (let i = 0; i < 9; i++) { const u = (i / 9 + t) % 1; pw33Art(v, FLOOD.puff(i & 3), fx - 14 + u * 36, G0 - 3 - Math.sin(u * 3.14) * 12, 0.08 + 0.12 * Math.sin(u * 3.14), t * 3 + i); } for (let i = 0; i < 12; i++) { const u = (t * 1.5 + v.rand(i)) % 1; v.fillCircle(fx + 18 + u * 46, G0 - 40 - v.rand(i + 4) * 34 - Math.sin(u * 3.1) * 16 + u * u * 40, 1 + v.rand(i + 8) * 1.6, '#ffffff'); }
+      pw33Rain(v, t, 34, 4, 'rgba(226,238,246,0.5)');
     },
   });
 }
