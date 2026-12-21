@@ -123,7 +123,7 @@ const Props = {
   reset() { this.list = []; },
   add(layer, x, y, box, key, paint, o) { const q = Object.assign({ layer, x, y, box, key, paint }, o); this.list.push(q); return q; },
   draw(layer) {
-    const V = Cam.view(), k = Cam.on ? Math.max(1.01, Cam.cfg.zoom) : 1;
+    const V = Cam.view(), k = Cam.on ? Math.max(1.01, Cam.art()) : 1;
     for (const q of this.list) {
       if (q.layer !== layer || q.hide) continue; const [l, u, r, b] = q.box; if (q.x + r < V.x || q.x + l > V.x + V.w || q.y + b < V.y || q.y + u > V.y + V.h) continue;
       if (q.live) { ctx.save(); ctx.translate(q.x, q.y); q.paint(ctx, G.clock, q); ctx.restore(); continue; }

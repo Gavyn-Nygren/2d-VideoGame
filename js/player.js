@@ -9,7 +9,7 @@ function makePlayer(id) {
     coyote: 0, jumpBuf: 0, jumping: false, pendingJump: false, prevJump: true,
     dropT: 0, face: id === 0 ? 1 : -1, alive: true, respawnT: 0,
     sx: 1, sy: 1, stun: 0, stompSafe: 0, ropeCD: 0, lastVy: 0, blinkT: 2 + id * 1.3, blink: 0,
-    carryVx: 0, offT: 0, kickReady: true, kickQueued: false,
+    carryVx: 0, offT: 0, kickReady: true, kickQueued: false, hide: false, // (hide: a level draws this hero itself)
     pendingAct: false, prevAct: true, actAge: 0, knockT: 0, // action button (def.act levels) and knock() slides
     input: { left: false, right: false, jump: false, down: false, up: false, act: false },
   };
