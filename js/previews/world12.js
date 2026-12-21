@@ -313,134 +313,33 @@ definePreview('Ski Jump', {
 });
 
 /* ---------- 12-4 Ice Hockey ---------- */
-// a goalie robot like the game's (hockeyDrawBot), feet at (x, y), guarding net id (0 = Pip's, 1 = Bo's)
-function pw12Bot(v, id, x, y, happy) {
-  const ctx = v.ctx, dir = id ? -1 : 1;
-  ctx.save(); ctx.translate(x, y); ctx.scale(0.62, 0.62);
-  ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.beginPath(); ctx.ellipse(0, 2, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e2475a'; ctx.strokeStyle = '#8a1f38'; ctx.lineWidth = 2; v.circle(dir * 8, 0, 7.5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#dfe6f1'; ctx.strokeStyle = '#8e9bb4'; ctx.lineWidth = 2.5; v.rr(-12, -32, 24, 30, 9); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = id ? v.c.bo : v.c.pip; ctx.fillRect(-11, -12, 22, 5);
-  ctx.fillStyle = '#2a3354'; v.rr(-9, -28, 18, 11, 5); ctx.fill();
-  ctx.strokeStyle = '#7fe0ff'; ctx.fillStyle = '#7fe0ff'; ctx.lineWidth = 2;
-  for (const ex of [-4, 4]) {
-    if (happy) { ctx.beginPath(); ctx.moveTo(ex - 2.5, -21); ctx.lineTo(ex, -24); ctx.lineTo(ex + 2.5, -21); ctx.stroke(); } else { v.circle(ex, -22.5, 2); ctx.fill(); }
-  }
-  v.line(0, -32, 0, -39, '#8e9bb4', 2); v.fillCircle(0, -41, 3, '#ff5f6e');
-  ctx.restore();
-}
-// a skater: the team ring, skates, Pip or Bo, and the stick (blade at (bx, by))
-function pw12Skater(v, id, x, y, face, bx, by, o = {}) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.globalAlpha *= 0.55; ctx.strokeStyle = id ? v.c.bo : v.c.pip; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(x, y + 1, 15, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-  if (o.charge > 0) { ctx.strokeStyle = o.charge >= 1 ? v.c.gold : '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y + 1, 19, 8, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * o.charge); ctx.stroke(); }
-  for (const s of [-1, 1]) v.line(x + s * 5 - 4, y + 1, x + s * 5 + 4, y + 1, '#9aa7bd', 2);
-  v.hero(id, x, y - (o.hop || 0), { face, mood: o.mood, sq: o.sq || 0, shadow: false });
-  const hx = x + face * 5, hy = y - 11 - (o.hop || 0);
-  v.line(hx, hy, bx, by, '#7d5530', 4); v.line(hx, hy, bx, by, '#c9955a', 2.2);
-  const a = Math.atan2(by - hy, bx - hx), px = -Math.sin(a), py = Math.cos(a), sd = face;
-  v.line(bx - px * 2 * sd, by - py * 2 * sd, bx + px * 5 * sd, by + py * 5 * sd, '#fff', 3.5);
-}
-// top-down rink: Pip carries the puck, Bo pokes it away, skates back and slaps the winning goal past Pip's robot
 definePreview('Ice Hockey', {
-  blurb: 'Skate, steal the puck and shoot it past the robot goalie. First to 3 wins!',
-  loop: 7, still: 3.62,
-  draw(v, t) { pw12Loop(v, t / 7, (k, part) => this.scene(v, k * 7, part)); },
+  blurb: 'One on one over five wild rinks: a village pond, thin ice, a neon rooftop, a tilting iceberg and the grand final.',
+  loop: 6, still: 2.62,
+  draw(v, t) { pw12Loop(v, t / 6, (k, part) => this.scene(v, k * 6, part)); },
+  // the right half of the pond at half size: flat rink spot (x, y) -> the picture
+  at: (x, y) => [(x - 330) * 0.5, (hkFlat(y) - 104) * 0.5],
   scene(v, t, part) {
-    const ctx = v.ctx, x0 = 12, x1 = 308, y0 = 40, y1 = 172, cx = 160, cy = 106, cr = 28, gl = [36, 284], mouth = 17;
-    const goal = t > 3.68, cheer = goal && t < 6.2;
-    const rink = ins => v.rr(x0 + ins, y0 + ins, x1 - x0 - ins * 2, y1 - y0 - ins * 2, cr - ins);
-    if (part & 1) { // the background: arena, rink, nets
-      // the arena: pennants, the crowd, the boards and the ice with its lines
-      ctx.fillStyle = '#22325a'; ctx.fillRect(0, 0, v.W, v.H);
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 22; i++) {
-        const x = 8 + i * 15 + r * 7, hop = cheer ? Math.abs(Math.sin(t * 9 + i * 1.7 + r)) * 3 : 0;
-        v.fillCircle(x, 22 + r * 10 - hop, 4, ['#ffd166', '#ff8fc7', '#b28dff', '#8fe3b0', '#fff', '#ff9a6b', '#7fc4ff'][(i * 3 + r) % 7]);
-      }
-      for (let i = 0; i < 11; i++) { const x = 15 + i * 29; ctx.fillStyle = i % 2 ? v.c.pip : v.c.bo; ctx.beginPath(); ctx.moveTo(x - 6, 0); ctx.lineTo(x + 6, 0); ctx.lineTo(x, 10); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = '#fff'; rink(-4); ctx.fill();
-      ctx.fillStyle = '#ffc53d'; rink(-1.5); ctx.fill();
-      const ig = ctx.createLinearGradient(0, y0, 0, y1); ig.addColorStop(0, '#eef7ff'); ig.addColorStop(1, '#d6e9f8');
-      ctx.fillStyle = ig; rink(0); ctx.fill();
-      ctx.fillStyle = '#e2475a'; ctx.fillRect(cx - 1.5, y0, 3, y1 - y0); ctx.fillRect(gl[0] - 0.75, y0 + 4, 1.5, y1 - y0 - 8); ctx.fillRect(gl[1] - 0.75, y0 + 4, 1.5, y1 - y0 - 8);
-      ctx.fillStyle = '#4a86e0'; ctx.fillRect(cx - 52, y0, 4, y1 - y0); ctx.fillRect(cx + 48, y0, 4, y1 - y0);
-      ctx.strokeStyle = '#4a86e0'; ctx.lineWidth = 2; v.circle(cx, cy, 22); ctx.stroke();
-      for (let k = 0; k < 2; k++) {
-        const dir = k ? -1 : 1, a0 = -Math.PI / 2;
-        ctx.fillStyle = 'rgba(110,170,240,0.35)'; ctx.beginPath(); ctx.moveTo(gl[k], cy); ctx.arc(gl[k], cy, 21, a0, a0 + Math.PI * dir, dir < 0); ctx.closePath(); ctx.fill();
-      }
-      // the nets (Pip's net shakes when the goal goes in) and the goal lights
-      const shake = goal && t < 4.2 ? Math.sin(t * 60) * 1.5 * (1 - v.seg(t, 3.68, 4.2)) : 0;
-      for (let k = 0; k < 2; k++) {
-        const dir = k ? -1 : 1, back = gl[k] - dir * 9, sx = k ? 0 : shake;
-        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(Math.min(gl[k], back) + sx, cy - mouth, 9, mouth * 2);
-        ctx.strokeStyle = '#e2475a'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(gl[k] + sx, cy - mouth); ctx.lineTo(back + sx, cy - mouth + 2); ctx.lineTo(back + sx, cy + mouth - 2); ctx.lineTo(gl[k] + sx, cy + mouth); ctx.stroke();
-        const lit = !k && goal && t < 5 && Math.floor(t * 8) % 2 === 0;
-        v.fillCircle(k ? x1 + 1 : x0 - 1, cy, 4, lit ? '#ff3b4e' : '#7a2a3a');
-        if (lit) v.fillCircle(x0 - 1, cy, 10, 'rgba(255,80,100,0.35)');
-      }
+    const c = v.ctx, R = HOCKEY_RINK, E = v.ease.inOut, goal = t > 3.02, cheer = goal && t < 5.6, view = d => { d.scale(0.5, 0.5); d.translate(-330, -104); };
+    if (part & 1) {
+      c.drawImage(pw12Pic('hkBack', 320, 190, d => { const cr = R.cr; R.cr = HOCKEY_ARENAS[0].cr; const g = d.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, '#7a559f'); g.addColorStop(1, '#f2a08e'); d.fillStyle = g; d.fillRect(0, 0, 320, 190); d.save(); view(d); HKart.land0(d); HKart.wall(d, 0, false); HKart.ice(d, 0); d.translate(R.gl[1], R.cy); HKart.net(d, 1, 0); d.restore(); R.cr = cr; }), 0, 0, 320, 190);
+      [[352, 157], [410, 156], [560, 156], [668, 156], [720, 158], [846, 158], [946, 166]].forEach(([x, y], i) => pw12Peng(c, (x - 330) * 0.5, (y - 104) * 0.5 - (cheer ? Math.abs(Math.sin(t * 8 + i * 1.7)) * 5 : 0), 0.62, i % 6, cheer ? 'flap' : 'stand'));
     }
     if (!(part & 2)) return;
-    // the story: faceoff, Pip skates off with the puck, Bo pokes it away (1.65), skates back, charges and shoots (3.5)
-    const E = v.ease.inOut;
-    let pip = { x: 130, y: cy, face: 1, mood: 'grit' }, bo = { x: 190, y: cy, face: -1, mood: 'grit' };
-    if (t > 0.5) { const u = E(v.seg(t, 0.5, 1.6)); pip.x = v.lerp(130, 200, u); pip.y = cy + Math.sin(u * Math.PI) * 30 + u * 26; }
-    if (t > 0.6) { const u = E(v.seg(t, 0.6, 1.5)); bo.x = v.lerp(190, 234, u); bo.y = v.lerp(cy, 100, u); }
-    const steal = 1.65;
-    if (t > steal) {
-      const u = E(v.seg(t, steal + 0.1, 3.0));
-      bo.x = v.lerp(234, 100, u); bo.y = v.lerp(100, 98, u) - Math.sin(u * Math.PI) * 14; bo.face = t > steal + 0.12 ? -1 : 1;
-      const w = E(v.seg(t, steal + 0.35, 3.4));
-      pip.x = v.lerp(200, 150, w); pip.y = v.lerp(132, 118, w); pip.face = t > steal + 0.3 ? -1 : 1; pip.mood = t < steal + 0.35 ? 'wow' : 'grit';
-    }
-    const shot = 3.5, ch = v.seg(t, 3.0, 3.45);
-    if (goal) { bo.mood = 'joy'; pip.mood = t < 4.4 ? 'wow' : 'happy'; }
-    const boHop = goal && t < 6.2 ? v.hop(v.phase(t, 0.45), 9) : 0;
-    // the puck: at centre, on Pip's stick, poked loose to Bo, on Bo's stick, then a slapshot into Pip's net
-    let px = cx, py = cy + 1;
-    if (t > 0.62 && t < steal) { px = pip.x + 17; py = pip.y + 1; }
-    if (t >= steal && t < steal + 0.15) { const u = v.seg(t, steal, steal + 0.15); px = v.lerp(217, bo.x - 16, u); py = v.lerp(133, bo.y + 1, u); }
-    if (t >= steal + 0.15 && t < shot) { px = bo.x - 16; py = bo.y + 1; }
-    if (t >= shot) { const u = v.seg(t, shot, 3.68); px = v.lerp(bo.x - 16, gl[0] - 4, u); py = v.lerp(bo.y + 1, cy + 6, u); }
-    // Bo's stick: a poke lunge at the steal, wound up behind while charging the slapshot
-    let bbx = bo.x + bo.face * 16, bby = bo.y + 1;
-    if (t > steal - 0.12 && t < steal + 0.08) { const l = Math.sin(Math.PI * v.seg(t, steal - 0.12, steal + 0.08)); bbx = bo.x - 8 - l * 9; bby = bo.y + 4 + l * 29; }
-    if (ch > 0 && t < shot) { bbx = bo.x + 14 * ch; bby = bo.y - 6 - 18 * ch; }
-    // the robots: Pip's slides the wrong way a moment too late
-    const botY0 = cy + v.lerp(0, -9, E(v.seg(t, 3.45, 3.75))), botY1 = cy + Math.sin(t * 1.3) * 5;
-    pw12Bot(v, 0, gl[0] + 6, botY0 + 8, false);
-    pw12Bot(v, 1, gl[1] - 6, botY1 + 8, false);
-    // puck (behind whoever is lower on the ice)
-    const puck = () => {
-      if (t > shot && t < 3.68) for (let q = 1; q < 4; q++) { ctx.save(); ctx.globalAlpha *= 0.3 - q * 0.07; v.fillCircle(px + q * 8, py - q * 0.8, 4, '#9fb3cc'); ctx.restore(); }
-      ctx.fillStyle = '#1f2233'; ctx.beginPath(); ctx.ellipse(px, py + 1, 4.5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#4a4f6e'; ctx.beginPath(); ctx.ellipse(px, py - 0.3, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
-    };
-    const pipStick = t < steal ? [pip.x + pip.face * 16, pip.y + 1] : [pip.x + pip.face * 15, pip.y + 1];
-    const draws = [
-      [pip.y, () => pw12Skater(v, 0, pip.x, pip.y, pip.face, pipStick[0], pipStick[1], { mood: pip.mood })],
-      [bo.y, () => pw12Skater(v, 1, bo.x, bo.y, bo.face, bbx, bby, { mood: bo.mood, hop: boHop, charge: t < shot ? ch : 0 })],
-      [py - 0.5, puck],
-    ].sort((a, b) => a[0] - b[0]);
-    for (const d of draws) d[1]();
-    // the aim dots of the slapshot
-    if (ch > 0 && t < shot) for (let q = 1; q <= 4; q++) v.fillCircle(px - q * (8 + 6 * ch), py + q * 1.2, 2, ch >= 1 ? v.c.gold : v.c.bo);
-    // scoreboard: first to 3
-    ctx.fillStyle = 'rgba(28,26,54,0.85)'; v.rr(cx - 34, 4, 68, 22, 11); ctx.fill();
-    v.text('2', cx - 18, 15.5, 15, v.c.pip); v.text(':', cx, 14.5, 14, '#fff');
-    const bs = goal ? 3 : 2, pop = goal ? v.ease.back(v.seg(t, 3.68, 3.95)) : 1;
-    v.text(String(bs), cx + 18, 15.5, 15 * (goal ? 0.6 + 0.4 * pop : 1), v.c.bo);
-    // words
-    if (t > 0.1 && t < 0.6) v.label('GO!', cx, 74, 18, '#fff');
-    if (t > steal && t < steal + 0.7) v.label('STEAL!', 252, 136, 15, '#bfe8ff');
-    if (goal) {
-      const g = v.ease.back(v.seg(t, 3.68, 3.95));
-      v.label('GOAL!', 92, 150, 22 * g, v.c.gold);
-      v.star(bo.x, bo.y - 44, 8 * v.ease.back(v.seg(t, 4.1, 4.4)));
-      if (t > 4.3) v.label('BO WINS!', 214, 70, 15, v.c.bo);
-      v.confetti(bo.x, bo.y - 30, v.seg(t, 3.75, 6.2), 20);
-    }
+    // Pip brings the puck in with Bo on their heels, winds up and shoots; the goalie spins, the puck is in
+    const u = E(v.seg(t, 0.2, 2.2)), px = v.lerp(390, 640, u), py = 330 + Math.sin(u * 5) * 46, w = E(v.seg(t, 0.4, 2.7)), bx = v.lerp(340, 585, w), by = v.lerp(420, 396, w), wind = v.seg(t, 2.1, 2.6) * (t < 2.72 ? 1 : 0), shot = v.seg(t, 2.72, 3.02), wide = !goal && t > 2.7, L = [];
+    let qx = px + 25, qy = py + 6; if (t > 2.72) { qx = v.lerp(665, 866, shot); qy = v.lerp(py + 6, 300, shot); }
+    const [QX, QY] = this.at(qx, qy), puck = pw12Pic('hkPuck', 32, 28, d => HKart.puck(d), 4);
+    const man = (id, x, y, mood, hop, sx, sy) => { const [X, Y] = this.at(x, y), stick = () => { c.lineCap = 'round'; c.strokeStyle = '#2a1c2e'; c.lineWidth = 3.8; c.beginPath(); c.moveTo(X + 1, Y - 13 - hop); c.lineTo(sx, sy); c.lineTo(sx + 6, sy + 0.6); c.stroke(); c.strokeStyle = '#d09058'; c.lineWidth = 2.3; c.stroke(); }; c.fillStyle = 'rgba(20,40,110,0.28)'; c.beginPath(); c.ellipse(X + 2, Y + 1, 13, 5, 0, 0, 6.3); c.fill(); c.strokeStyle = id ? v.c.bo : v.c.pip; c.lineWidth = 1.8; c.beginPath(); c.ellipse(X, Y, 14.5, 8, 0, 0, 6.3); c.stroke(); v.hero(id, X, Y - hop, { face: 1, s: 0.86, mood }); stick(); };
+    const [PX, PY] = this.at(px, py), [BX, BY] = this.at(bx, by), hop = cheer ? Math.abs(Math.sin(t * 8)) * 8 : 0, back = E(wind);
+    L.push([py, () => man(0, px, py, cheer ? 'joy' : wind > 0.2 ? 'fierce' : 'grit', hop, cheer ? PX + 14 : PX + 13 - back * 32, cheer ? PY - 42 - hop : PY + 1 - back * 24)]); L.push([by, () => man(1, bx, by, goal ? 'wow' : 'grit', 0, BX + 14, BY + 1)]);
+    const [GX, GY] = this.at(R.gl[1] - 16, goal ? 318 : 312 + Math.sin(t * 2) * 14), spin = v.seg(t, 2.98, 4.4); L.push([312, () => { const sp = pw12Pic('hkGoal' + (wide || goal ? 1 : 0), 110, 100, d => { d.translate(55, 84); HKart.goalie(d, 'snowman', wide || goal, v.c.bo, false); }, 3); c.save(); c.translate(GX, GY); c.scale(-0.56 * (spin > 0 && spin < 1 ? Math.cos(spin * 25.13) : 1), 0.56); c.drawImage(sp, -55, -84, 110, 100); c.restore(); if (spin > 0 && spin < 1) for (let i = 0; i < 4; i++) { const a = t * 7 + i * 1.571; GAMES.star5(c, GX + Math.cos(a) * 13, GY - 42 + Math.sin(a) * 4, 3.4, '#ffd447'); } }]);
+    L.push([qy + (goal ? 60 : 4), () => { if (t > 2.72 && t < 3.06) { const [x0, y0] = this.at(665, py + 6); for (let i = 0; i < 9; i++) { const k = i / 9; v.fillCircle(v.lerp(Math.max(x0, QX - 44), QX, k), v.lerp(v.lerp(QY, y0, Math.min(1, 44 / Math.max(1, QX - x0))), QY, k), 2 + k * 6, i % 2 ? 'rgba(255,200,60,0.7)' : 'rgba(255,110,40,0.65)'); } } c.drawImage(puck, QX - 8, QY - 8, 16, 14); }]);
+    if (wind > 0.3) L.push([py - 1, () => v.fillCircle(PX + 13 - back * 32, PY + 1 - back * 24, 5 + 3 * Math.sin(t * 40), 'rgba(255,170,60,0.55)')]); L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
+    c.save(); const sh = goal && t < 3.6 ? Math.sin(t * 60) * 1.6 * (1 - v.seg(t, 3.02, 3.6)) : 0; view(c); c.translate(R.gl[1] + sh * 2, R.cy); HKart.net(c, 1, 1); c.restore();
+    c.drawImage(pw12Pic('hkNear', 320, 190, d => { const cr = R.cr; R.cr = HOCKEY_ARENAS[0].cr; d.save(); view(d); HKart.wall(d, 0, true); d.restore(); R.cr = cr; }), 0, 0, 320, 190);
+    const [LX, LY] = this.at(R.gl[1], R.cy); if (goal && t < 5 && Math.floor(t * 8) % 2 === 0) { v.fillCircle(LX - 5, LY - 38, 13, 'rgba(255,80,80,0.35)'); v.fillCircle(LX - 5, LY - 38, 4, '#ff5a4a'); }
+    if (goal && t < 5.4) { const k = Math.min(1, (t - 3.02) * 6), z = 0.6 + 0.4 * k + 0.12 * Math.sin(k * 3.14); c.save(); c.translate(216, 40); c.rotate(-0.06); c.scale(z, z); c.font = '30px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#1d2340'; c.strokeText('GOAL!', 0, 0); c.fillStyle = v.c.pip; c.fillText('GOAL!', 0, 0); c.restore(); }
+    if (goal) for (let i = 0; i < 26; i++) { const k = v.seg(t, 3.02, 5.2), x = LX - 16 + (v.rand(i) - 0.6) * 150 * k, y = LY - 30 - Math.sin(k * 2.4) * 60 * v.rand(i + 40) + k * k * 90; if (k < 1) { c.fillStyle = ['#ff7a5c', '#ffd447', '#5aa0f0', '#7fe0a8'][i % 4]; c.save(); c.translate(x, y); c.rotate(t * 5 + i); c.fillRect(-2, -1.2, 4, 2.4); c.restore(); } }
   },
 });
