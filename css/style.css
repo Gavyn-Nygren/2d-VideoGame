@@ -74,6 +74,9 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
 .overlay { position: absolute; inset: 0; z-index: 5; display: flex; padding: 16px; overflow: auto; overscroll-behavior: contain; }
 .overlay[hidden] { display: none; }
+/* the title and the menus after it stand in front of the view over the worlds (js/title-scene.js): it shows */
+html:has(.title-screen) .stage.dim::after { opacity: 0; }
+html:has(.home-card) .stage.dim::after { background: rgba(var(--shade-rgb), 0.42); }
 .rotate-tip { display: none; margin: 0 0 10px; font-size: 14px; color: var(--muted); text-align: center; }
 .touch-only, .pad-only { display: none; }
 .use-pad .pad-only { display: revert; }
@@ -366,8 +369,7 @@ details.all-levels > summary:focus-visible { outline: 3px solid var(--gold); out
 .overlay:has(> .title-screen) { padding: 0; }
 .title-screen {
   position: relative; flex: 1; align-self: stretch; min-height: 100%; box-sizing: border-box; overflow: hidden; isolation: isolate;
-  display: flex; flex-direction: column; border-radius: 14px; background: var(--cabinet);
-  box-shadow: 0 0 0 2px var(--line), 0 18px 50px rgba(0, 0, 0, 0.45);
+  display: flex; flex-direction: column; border-radius: 14px;
   animation: ts-in 0.45s ease-out both;
 }
 .title-screen .ts-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
@@ -412,9 +414,10 @@ details.all-levels > summary:focus-visible { outline: 3px solid var(--gold); out
 .ts-tag {
   margin: 0; display: flex; white-space: nowrap; align-items: center; gap: 12px; color: var(--paper);
   font: 700 clamp(11px, 1.9vh, 14px) var(--font-body); letter-spacing: 0.24em; text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.8); animation: ts-fade 0.6s ease-out 0.7s both;
+  text-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.9); animation: ts-fade 0.6s ease-out 0.7s both;
+  padding: 7px 16px; border-radius: 999px; background: rgba(var(--cabinet-rgb), 0.62);
 }
-.ts-tag::before, .ts-tag::after { content: ""; width: clamp(24px, 6vw, 64px); height: 2px; border-radius: 2px; background: var(--gold); opacity: 0.9; }
+.ts-tag::before, .ts-tag::after { content: ""; width: clamp(14px, 3vw, 34px); height: 2px; border-radius: 2px; background: var(--gold); opacity: 0.9; }
 /* little twinkling stars around the logo */
 .spark { position: absolute; width: 22px; height: 22px; background: #fff6d6; pointer-events: none;
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
@@ -488,6 +491,11 @@ details.all-levels > summary:focus-visible { outline: 3px solid var(--gold); out
 }
 @media (max-width: 560px) and (min-height: 521px) {
   .logo { font-size: clamp(56px, 17vw, 96px); }
+}
+/* a phone held upright: logo and menu move up, so Pip and Bo stand clear below them */
+@media (orientation: portrait) {
+  .ts-main { justify-content: flex-start; padding-top: 2.5vh; gap: 6px; }
+  .ts-brand { gap: 0; }
 }
 /* the Settings screen (js/settings.js): sound and screen, then each player's keys and controller buttons */
 .settings-card { width: min(860px, 100%); display: grid; gap: 14px; }
