@@ -1,1298 +1,421 @@
-/* Pip & Bo - Level 13-4 Broomstick Race (versus, World 13 Spooky Hollow). */
+/* Pip & Bo - 13-4 Broomstick Race (rebuilt Dec 2026; versus, best of 5): five different broom races through one night.
+   The brooms fly on by themselves. Climb and dive; a dive gives speed, a climb costs some. Fast or slow with left / right.
+     Rings give a burst. A near miss ("Close!") gives a small one. Behind the other broom there is a slipstream.
+     Potions hold one spell; the action casts it: comet (a huge burst), pumpkin (turns the other into a slow, heavy pumpkin),
+     ghost (fly through everything), swap (change places; only for the one behind).
+   Rounds: 1 Lantern Village (windmills, a bell in its tower), 2 Whispering Wood (hollow logs, owls, webs), 3 Castle Ruins
+   (windows, bells, a gate that goes up and down), 4 Thunderhead (lightning, winds up and down), 5 The Witching Hour (the
+   great clock and everything else, home to the giant pumpkin). A sudden death is the last stretch of the fifth.
+   BROOM holds the rules and the courses (heights are given above the ground at 0), BROOMart the paintings, MODES.broom the
+   race. Backdrops, houses, pumpkins, ghosts: js/levels/world13/spooky-kit.js (SPOOK). Brain: js/cpu/levels/world13/. */
 'use strict';
 
-/* ===== 13-4 Broomstick Race (mode 'broom', versus, best of 5): witch brooms over a sleepy spooky town =====
-   Side-on. def.ownStep: this mode runs the whole live tick, the scrolling camera and the picture; the platformer bodies are
-   hidden (Pip and Bo sit on their brooms). Brooms always fly forward by themselves (a kid can just steer):
-     ▲ / ▼ (W S, ↑ ↓, stick, touch ▲ ▼) climb and dive; ▶ flies fast, ◀ flies slow. The faster you fly, the slower you climb.
-     Glowing rings: fly through the middle for a speed burst (the rim only clinks). Speed stars: grab one (you hold one at a
-     time) and press zoom (the action, or A on a controller) for a big boost; zooming brooms bowl through bats unharmed.
-     Friendly bats flutter in patterns: bump one and you spin ("Squeak!") and lose speed, nobody is hurt. Rooftops bounce you
-     back up ("Boing!"). The brooms bump each other a little.
-   First through the giant jack-o'-lantern gate wins the round. Crossings 0.02 s apart or closer are a dead heat (replayed).
-   Shared camera: it follows the pair, never lets the leader off the right side, and the left edge carries a trailer along.
-   Catch-up help, always gold and announced: Tailwind (the trailer flies a bit faster while far behind) and, for a player
-   2+ rounds behind, a Gold star ready at the start of every round (its zoom is bigger and longer: +400 for 1.6 s).
-   Round 1 is a plain course; rounds 2-5 are a fresh shuffle of Windy Night, Foggy Hollow, Ring Trains and Bat Swarm; a
-   sudden-death replay (2 ties in a row) is a short Photo Finish sprint. Every course is built at the start of its round.
-   Every top-level name is prefixed broom / BROOM, every sound is Sfx.extra.broom*. Rule randomness only from
-   MODES.broom.rand (the course); looks use their own broomVR. */
 const BROOM = {
-  len: 9600, photoLen: 4600, startX: 150, startY: [190, 318],
-  top: 100, floorY: 470, street: 505, R: 14,              // flight band top, lowest a rider can go, the street, rider radius
-  // forward speed (px/s): cruise with no key, ▶ fast, ◀ slow
-  cruise: 250, fast: 330, slow: 175, accX: 280, decX: 380,
-  // climb / dive: the top climb speed falls as forward speed rises (vyMax0 at 180 px/s, -vyK per px/s faster)
-  vyMax0: 340, vyK: 0.5, vyMin: 150, vyAcc: 1500, vyDec: 1800,
-  // rings
-  ringIn: 30, ringOut: 46, ringAdd: 115, burstMax: 260, burstK: 1.15, clinkSlow: 25, trainAdd: 110,
-  // speed stars + zoom
-  starR: 26, zoomAdd: 300, zoomT: 1.15, zoomRamp: 0.3, goldZoomAdd: 400, goldZoomT: 1.6, // a Gold star (catch-up) zooms bigger and longer
-  // bats
-  batR: 12, batSlow: 0.5, batMin: 120, spinT: 0.75, batCool: 1.2, batHitT: 1.1, batKnock: 170,
-  // rooftops, the other broom
-  roofBounce: 230, roofSlow: 0.85, roofCD: 0.45, bumpR: 30, bumpVy: 150, bumpCD: 0.35,
-  // catch-up (gold): Tailwind for the trailer, a Gold star for a player 2+ rounds behind
-  tailGap: 260, tailK: 0.22, tailMax: 55, tailShow: 10, goldMin: 2,
-  // camera
-  camAvg: 380, camLead: 600, camLeadMax: 150, edgeL: 50,
-  // finish: wait this long after the first crossing for a photo finish; crossings this close are a dead heat
-  finWait: 0.03, photo: 0.02, capT: 75,
+  G: 1170, r: 13, x0: 260, top: 330,                                     // the ground, a rider's size, the start, how far above the path the air is thin
+  cruise: 305, fast: 352, slow: 185, vy0: 350, vyK: 0.33,                // speeds; how fast it climbs falls with speed
+  ringIn: 33, ringOut: 50, ring: 88, maxBurst: 250, close: 26, tow: 1060,
+  comet: 1.25, cometV: 340, ghost: 3, pump: 2.3, spin: 0.55, photo: 0.02,
+  // how far a point is from a shape's edge (less than 0: inside), and the way out: [d, nx, ny]
+  far(p, x, y) {
+    if (p.k === 'c') { const dx = x - p.x, dy = y - p.y, l = Math.hypot(dx, dy) || 1; return [l - p.r, dx / l, dy / l]; }
+    if (p.k === 'l') { const ex = p.x1 - p.x0, ey = p.y1 - p.y0, u = clamp(((x - p.x0) * ex + (y - p.y0) * ey) / (ex * ex + ey * ey || 1), 0, 1), dx = x - p.x0 - ex * u, dy = y - p.y0 - ey * u, l = Math.hypot(dx, dy) || 1; return [l - p.r, dx / l, dy / l]; }
+    let best = 1e9, bx = 0, by = 0, inside = false; const P = p.p, n = P.length;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [ax, ay] = P[j], [cx, cy] = P[i], ex = cx - ax, ey = cy - ay, u = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1), 0, 1), dx = x - ax - ex * u, dy = y - ay - ey * u, l = Math.hypot(dx, dy);
+      if (l < best) { best = l; bx = dx; by = dy; } if ((cy > y) !== (ay > y) && x < (ax - cx) * (y - cy) / (ay - cy) + cx) inside = !inside;
+    }
+    const l = best || 1; return inside ? [-best, -bx / l, -by / l] : [best, bx / l, by / l];
+  },
+  // the nearest thing you can bump into at time t near x, y: { d, nx, ny, it }
+  near(c, x, y, t, hard) {
+    let b = null; for (const it of c.items) { if (it.x0 > x + 90) break; if (it.x1 < x - 90 || it.soft || (hard && it.soft)) continue; for (const p of it.shapes(t)) { const q = BROOM.far(p, x, y); if (!b || q[0] < b.d) b = { d: q[0], nx: q[1], ny: q[2], it }; } }
+    return b;
+  },
+  hold: { comet: ['Comet', '#ffd35e'], pumpkin: ['Pumpkin', '#ff9a3c'], ghost: ['Ghost', '#bfe6ff'], swap: ['Swap', '#8ff0b4'] },
 };
-const BROOM_TWISTS = {
-  plain: { name: 'Moonlit Dash', hint: 'Fly through the rings, grab a star, race to the pumpkin!' },
-  wind: { name: 'Windy Night', hint: 'Gusts push you up and down! Steer against the arrows.' },
-  fog: { name: 'Foggy Hollow', hint: 'Fog rolls in! Watch for the bats’ glowing eyes.' },
-  train: { name: 'Ring Trains', hint: 'Rings bob up and down. Fly through a whole train!' },
-  swarm: { name: 'Bat Swarm', hint: 'A big bat flock! Find the gap, or zoom right through.' },
-  photo: { name: 'Photo Finish', hint: 'Two ties! A short sprint decides it.' },
+
+/* ---------- the courses ---------- */
+// a course is a list of things sorted by x: { x0, x1, shapes(t) -> [shape...], back(t), draw(t), top(t), soft }
+function broomCourse(n) {
+  const G = BROOM.G, C0 = BROOM_COURSES[n], c = { n, name: C0.name, hint: C0.hint, scene: C0.scene, len: C0.len, items: [], rings: [], pots: [], vents: [], bolts: [], lamps: [], deco: [], R: Brush.rng(n * 9 + 5) };
+  const H = C0.path, step = 600; c.h = x => { const u = clamp(x / step, 0, H.length - 1.001), i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f); return H[i] + (H[i + 1] - H[i]) * s; }; c.path = x => G - c.h(x);
+  const rid = Brush.ridge(n * 7 + 3, 4200, 0, 26, 5); c.f = x => G + rid(((x % 4200) + 4200) % 4200) * (C0.hills === undefined ? 1 : C0.hills);
+  const art = BROOMart, add = o => { c.items.push(o); return o; }, box = (x0, y0, x1, y1) => ({ k: 'p', p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }), fix = L => () => L;
+  const K = {
+    c,
+    ring: (x, h) => c.rings.push({ x, y: h === undefined ? c.path(x) : G - h, got: [0, 0], hit: 0 }),
+    rings: (x, n2, dx, amp = 0, w = 1) => { for (let i = 0; i < n2; i++) K.ring(x + i * dx, c.h(x + i * dx) + Math.sin(i * w * 1.57) * amp); },
+    pots: (x, ...hs) => hs.forEach(h => c.pots.push({ x, y: G - h, off: [0, 0], i: c.pots.length })),
+    vent: (x, w, v) => c.vents.push({ x0: x, x1: x + w, v }),
+    house(x, w, h, seed, o = {}) { const y = c.f(x) + 6, e = y - h * 0.54, l = (o.lean === undefined ? ((seed * 37) % 20 - 10) / 100 : o.lean) * w; const P = { k: 'p', p: [[x - w * 0.46, y + 40], [x - w * 0.5, e], [x - w * 0.6, e + h * 0.02], [x - w * 0.27 + l * 0.4, e - h * 0.11], [x + l, y - h], [x + w * 0.29 + l * 0.4, e - h * 0.11], [x + w * 0.6, e + h * 0.02], [x + w * 0.5, e], [x + w * 0.46, y + 40]] }; const cols = C0.town, it = add({ x0: x - w * 0.62, x1: x + w * 0.62, shapes: fix([P]), draw() { blitSprite(artSprite('brH' + n + '|' + seed + w + h, w * 1.6, h * 1.25, w * 0.8, h * 1.15, q => SPOOK.house(q, 0, 0, w, h, { seed, lean: l / w, wall: cols[0][seed % cols[0].length], roof: cols[1][seed % cols[1].length], jack: seed % 2, vane: seed % 3 === 0, chimney: 0, rim: C0.rim }), 1.24), x, y); } }); c.lamps.push([x, y - h * 0.3, w * 1.1, '#ffb85a', 0.5]); return it; },
+    // a wall of stone with openings: gaps [[low, high], ...]; o.gate: a gate that slides up and down in opening 0
+    wall(x, w, top, gaps, o = {}) { const y = c.f(x) + 30, seg = []; let b = G - y; for (const [a, d] of gaps) { seg.push([b, a]); b = d; } seg.push([b, top]); const S = seg.map(([a, d]) => box(x - w / 2, G - d, x + w / 2, G - a)); const it = add({ x0: x - w / 2 - 8, x1: x + w / 2 + 8, shapes: fix(S), back() { gaps.forEach(([a, d]) => blitSprite(artSprite('brW0|' + n + w + '|' + (d - a), w + 60, d - a + 40, w / 2 + 30, d - a + 20, q => art.opening(q, w, d - a, C0), 1.2), x, G - a)); }, draw() { seg.forEach(([a, d], i) => blitSprite(artSprite('brW|' + n + w + '|' + Math.round(d - a) + '|' + (i === seg.length - 1), w + 40, d - a + 60, w / 2 + 20, d - a + 50, q => art.wall(q, w, d - a, i === seg.length - 1, i, C0), 1.2), x, G - a)); } }); if (o.gate) K.gate(x, gaps[0], o.gate); return it; },
+    gate(x, [a, d], ph) { const h = d - a, at = t => { const u = 0.5 - 0.5 * Math.cos((t + ph) * 1.15); return clamp((u - 0.12) / 0.6, 0, 1); }; add({ x0: x - 14, x1: x + 14, moves: true, shapes(t) { const k = at(t), y0 = G - d, y1 = y0 + h * (0.08 + 0.84 * (1 - k)); return [box(x - 7, y0, x + 7, y1)]; }, draw(t) { const k = at(t), y1 = G - d + h * (0.08 + 0.84 * (1 - k)); ctx.save(); ctx.beginPath(); ctx.rect(x - 40, G - d, 80, h); ctx.clip(); blitSprite(artSprite('brGate' + Math.round(h), 40, h + 20, 20, h + 10, q => art.gate(q, h), 1.2), x, y1); ctx.restore(); } }); },
+    // a tower with a bell swinging in its open top
+    belfry(x, w, h0, h1, top, L, amp, om, ph = 0) {
+      const y = c.f(x) + 20; add({ x0: x - w * 0.62, x1: x + w * 0.62, shapes: fix([box(x - w / 2, G - h0, x + w / 2, y + 20), { k: 'p', p: [[x - w * 0.6, G - h1], [x, G - top], [x + w * 0.6, G - h1]] }]), back() { blitSprite(artSprite('brB0|' + n + w + (h1 - h0), w * 1.4, h1 - h0 + 30, w * 0.7, h1 - h0 + 15, q => art.belfryBack(q, w, h1 - h0, C0), 1.2), x, G - h0); }, draw() { blitSprite(artSprite('brB1|' + n + w + Math.round(h0 - G + y), w * 1.4, h0 - G + y + 60, w * 0.7, h0 - G + y + 30, q => art.belfryLow(q, w, h0 - G + y, C0), 1.2), x, y); blitSprite(artSprite('brB2|' + n + w + (top - h1), w * 1.5, top - h1 + 70, w * 0.75, top - h1 + 50, q => art.belfryTop(q, w, top - h1, C0), 1.2), x, G - h1); } });
+      K.bell(x, h1 - 6, L, amp, om, ph, 30);
+    },
+    bell(x, h, L, amp, om, ph, s) { const a = t => Math.sin(t * om + ph) * amp; add({ x0: x - L - s, x1: x + L + s, moves: true, bell: true, shapes(t) { const q = a(t); return [{ k: 'c', x: x + Math.sin(q) * (L + s * 0.5), y: G - h + Math.cos(q) * (L + s * 0.5), r: s * 0.6 }]; }, draw(t) { const q = a(t); ctx.save(); ctx.translate(x, G - h); ctx.rotate(-q); ctx.strokeStyle = '#1a1420'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, L); ctx.stroke(); ctx.strokeStyle = '#7d6a5c'; ctx.lineWidth = 3; ctx.stroke(); blitSprite(artSprite('brBell' + s, s * 1.8, s * 1.7, s * 0.9, s * 0.3, z => SPOOK.bell(z, 0, 0, s * 1.15), 1.3), 0, L); ctx.restore(); } }); },
+    // turning arms: a windmill's sails, the hands of the clock
+    arms(x, h, L, num, om, ph, kind) { const y = G - h; add({ x0: x - L - 8, x1: x + L + 8, moves: true, shapes(t) { const o = [{ k: 'c', x, y, r: 20 }]; for (let i = 0; i < num; i++) { const a = t * om + ph + i / num * 6.2832, l = kind === 'clock' ? (i ? L * 0.7 : L) : L; o.push({ k: 'l', x0: x + Math.cos(a) * 20, y0: y + Math.sin(a) * 20, x1: x + Math.cos(a) * l, y1: y + Math.sin(a) * l, r: kind === 'clock' ? 9 : 13 }); } return o; }, draw(t) { for (let i = 0; i < num; i++) { const l = kind === 'clock' ? (i ? L * 0.7 : L) : L; ctx.save(); ctx.translate(x, y); ctx.rotate(t * om + ph + i / num * 6.2832); blitSprite(artSprite('brArm' + kind + Math.round(l), l + 24, 70, 12, 35, q => art[kind === 'clock' ? 'hand' : 'sail'](q, l), 1.2), 0, 0); ctx.restore(); } blitSprite(artSprite('brHub' + kind, 60, 60, 30, 30, q => SPOOK.gear(q, 0, 0, 22, 10, kind === 'clock' ? '#d9a83c' : '#9a6a44'), 1.3), x, y); } }); },
+    mill(x, h, om, seed, L = 150) { const y = c.f(x) + 10, hh = h - G + y; add({ x0: x - 52, x1: x + 52, shapes: fix([{ k: 'p', p: [[x - 48, y + 20], [x - 30, G - h + 6], [x, G - h - 26], [x + 30, G - h + 6], [x + 48, y + 20]] }]), draw() { blitSprite(artSprite('brMill' + n + Math.round(hh), 150, hh + 60, 75, hh + 44, q => art.mill(q, hh, seed, C0), 1.2), x, y); } }); K.arms(x, h + 4, L, 4, om, seed, 'sail'); c.lamps.push([x, G - h * 0.6, 130, '#ffb85a', 0.5]); },
+    clock(x, h) { const y = c.f(x) + 10; c.deco.push({ x0: x - 260, x1: x + 260, draw() { blitSprite(artSprite('brClock' + Math.round(h), 520, h - G + y + 330, 260, h - G + y + 310, q => art.clock(q, h - G + y), 1), x, y); } }); K.arms(x, h, 178, 2, 0.62, -1.1, 'clock'); c.lamps.push([x, G - h, 300, '#ffd98a', 0.7]); },
+    // a trunk standing up from the ground to height h, or hanging down from the leaves to it
+    stump(x, w, h, seed) { const y = c.f(x) + 20, l = h - G + y; add({ x0: x - w * 0.7, x1: x + w * 0.7, shapes: fix([{ k: 'p', p: [[x - w * 0.62, y], [x - w * 0.42, G - h + 14], [x - w * 0.2, G - h], [x + w * 0.25, G - h + 4], [x + w * 0.42, G - h + 18], [x + w * 0.62, y]] }]), draw() { blitSprite(artSprite('brS' + n + seed + w + Math.round(l), w * 2.6, l + 50, w * 1.3, l + 30, q => art.trunk(q, w, l, seed, C0), 1.2), x, y); } }); },
+    bough(x, w, h, seed) { const y0 = c.path(x) - 520, l = G - h - y0; add({ x0: x - w * 0.7, x1: x + w * 0.7, shapes: fix([{ k: 'p', p: [[x - w * 0.5, y0], [x + w * 0.5, y0], [x + w * 0.3, G - h - 10], [x, G - h], [x - w * 0.34, G - h - 14]] }]), draw() { ctx.save(); ctx.translate(x, y0 - 10); ctx.scale(1, -1); blitSprite(artSprite('brD' + n + seed + w + Math.round(l), w * 2.6, l + 60, w * 1.3, l + 40, q => art.trunk(q, w, l + 10, seed, C0, true), 1.2), 0, 0); ctx.restore(); } }); },
+    log(x, L, h) { const y = G - h, w = 60; add({ x0: x, x1: x + L, shapes: fix([{ k: 'l', x0: x + 14, y0: y - w - 12, x1: x + L - 14, y1: y - w - 12, r: 14 }, { k: 'l', x0: x + 14, y0: y + w + 12, x1: x + L - 14, y1: y + w + 12, r: 14 }]), back() { blitSprite(artSprite('brL0' + L, L + 40, 230, 20, 115, q => art.logIn(q, L, w), 1.2), x, y); }, draw() { blitSprite(artSprite('brL1' + L, L + 40, 260, 20, 130, q => art.logOut(q, L, w), 1.2), x, y); } }); for (let i = 0; i < 3; i++) c.lamps.push([x + L * (0.2 + i * 0.3), y + w - 6, 120, i & 1 ? '#7ff0d0' : '#a8ff9a', 0.8]); },
+    web(x, h, r) { add({ x0: x - r, x1: x + r, soft: 'web', x, y: G - h, r, torn: 0, shapes: fix([{ k: 'c', x, y: G - h, r }]), draw() { ctx.save(); ctx.globalAlpha = clamp(1 - this.torn * 2, 0, 1); ctx.translate(x, G - h); ctx.scale(1 + this.torn, 1 + this.torn); blitSprite(artSprite('brWeb' + r, r * 2.4, r * 2.4, r * 1.2, r * 1.2, q => { SPOOK.web(q, 0, 0, r * 1.12, 0, 6.283, 13); }, 1.3), 0, 0); ctx.restore(); } }); },
+    // a string of lanterns between two posts: it tugs at you, that is all
+    string(x0, x1, h, sag = 60) { const y = G - h, at = u => [x0 + (x1 - x0) * u, y + sag * 4 * u * (1 - u)]; c.deco.push({ x0, x1, draw(t) { for (const X of [x0, x1]) { const g = c.f(X); ctx.strokeStyle = '#1a1420'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(X, g + 6); ctx.lineTo(X, y - 14); ctx.stroke(); ctx.strokeStyle = '#6a4a40'; ctx.lineWidth = 5; ctx.stroke(); } ctx.strokeStyle = '#1a1420'; ctx.lineWidth = 2.4; ctx.beginPath(); for (let i = 0; i <= 20; i++) ctx.lineTo(...at(i / 20)); ctx.stroke(); const m = Math.round((x1 - x0) / 74); for (let i = 1; i < m; i++) { const [X, Y] = at(i / m); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(t * 1.7 + i) * 0.12); if (i % 3) blitSprite(artSprite('brLan' + i % 3, 34, 50, 17, 4, q => SPOOK.lantern(q, 0, 40, 1, i % 3 === 1 ? '#ffcf6a' : '#ff9a5a'), 1.3), 0, 0); else blitSprite(artSprite('brJk' + i % 5, 40, 44, 20, 4, q => SPOOK.pumpkin(q, 0, 22, 13, { face: i % 5, seed: i }), 1.3), 0, 0); ctx.restore(); Lumen.lamp(X, Y + 20, 90, '#ffc060', 0.55); } } }); },
+    // things that fly about: 'bat', 'owl', 'ghost', 'jack' (a pumpkin tossed up from below)
+    flier(kind, x, h, ax, ay, om, ph, s) { const px = t => x + Math.sin(t * om * (kind === 'bat' ? 1 : 0.5) + ph) * ax, py = t => kind === 'jack' ? G - h + ay - Math.abs(Math.sin((t * om + ph) * 0.5)) * ay * 2 : G - h + Math.sin(t * om + ph * 1.7) * ay; add({ x0: x - ax - s, x1: x + ax + s, moves: true, kind, shapes(t) { return [{ k: 'c', x: px(t), y: py(t), r: s * 0.62 }]; }, hitT: 0, draw(t) { const X = px(t), Y = py(t) - (this.hitT > 0 ? Math.sin(this.hitT * 3) * 60 : 0); if (kind === 'bat') SPOOK.bat(ctx, X, Y, s, t + ph, C0.bat || '#4a3a5c'); else if (kind === 'ghost') { SPOOK.ghost(ctx, X, Y, s * 1.35, t + ph, { mood: 'boo', look: -1 }); Lumen.lamp(X, Y, 110, '#bfe0ff', 0.5); } else if (kind === 'owl') art.owl(X, Y, s, t + ph); else { ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(t * 2 + ph) * 0.4); blitSprite(artSprite('brFj' + s + Math.round(ph) % 5, s * 3, s * 3, s * 1.5, s * 1.6, q => SPOOK.pumpkin(q, 0, 0, s, { face: Math.round(ph) % 5, seed: s }), 1.3), 0, 0); ctx.restore(); Lumen.lamp(X, Y, 120, '#ffb04a', 0.7); } } }); },
+    bats(x, h, m, dx = 74) { for (let i = 0; i < m; i++) K.flier('bat', x + i * dx, h + (i % 3 - 1) * 46, 26, 40, 2.1 + i % 3 * 0.3, i * 1.9, 21); },
+    cloud(x, h, w, seed) { add({ x0: x - w * 0.55, x1: x + w * 0.55, soft: 'cloud', shapes: fix([{ k: 'l', x0: x - w * 0.3, y0: G - h, x1: x + w * 0.3, y1: G - h, r: w * 0.16 }]), top(t) { ctx.globalAlpha = 0.94; blitSprite(artSprite('brC' + seed % 3 + w, w * 1.3, w * 0.9, w * 0.65, w * 0.62, q => { q.scale(1, 1.25); Brush.cloud(q, 0, w * 0.17, w, { lite: '#a79aa6', mid: '#5a5362', dark: '#262330' }, 4 + seed % 3); }, 1), x + Math.sin(t * 0.4 + seed) * 10, G - h); ctx.globalAlpha = 1; } }); },
+    bolt: (x, h0, h1, ph, per = 3.1) => c.bolts.push({ x, y0: G - h1, y1: G - h0, ph, per, seed: x }),
+    tree(x, s, seed) { c.deco.push({ x0: x - s * 0.7, x1: x + s * 0.7, draw() { blitSprite(artSprite('brT' + n + seed + s, s * 1.5, s * 1.2, s * 0.75, s * 1.14, q => SPOOK.tree(q, 0, 0, s, seed, { col: C0.tree[0], rim: C0.tree[1], leaf: C0.tree[2], face: seed % 4 === 0 ? 2 : 0 }), 1.2), x, c.f(x) + 6); } }); },
+  };
+  C0.build(K); c.items.sort((a, b) => a.x0 - b.x0); c.rings.sort((a, b) => a.x - b.x); c.pots.sort((a, b) => a.x - b.x); return c;
+}
+const BROOM_COURSES = [null,
+  { name: 'Lantern Village', hint: 'Rings and dives make speed. Potions hold a spell', scene: 'spooktown', len: 9000, rim: 'rgba(255,190,110,0.9)', bat: '#3f2a4c',
+    town: [['#b98a6a', '#a2706a', '#c9a27a', '#8f6f84'], ['#5a3558', '#3f3a66', '#6a3344', '#4a2f5c']], stone: '#8a7488', tree: ['#4a3040', '#d98a5c', '#e87a3a'],
+    land: { base: 'forest', col: '#6a4454', col2: '#4f3346', deep: '#1f1428', grass: '#a8743e', grass2: '#6b4238', flowers: ['#ffb45a', '#ff8a5a'] }, look: { day: 0.94, dayCol: '#ffe2cc', sunCol: '#ffc890', sun: [740, 120], rays: 0.16, haze: 0.06, hazeCol: '#e8805a', shadowTint: '#2a1838', rim: 0.7, vignette: 0.3 },
+    path: [330, 350, 400, 380, 300, 260, 420, 540, 440, 300, 380, 520, 430, 330, 360, 420, 300, 238, 238], build(K) {
+      K.tree(420, 250, 4); K.house(780, 150, 250, 1); K.rings(700, 3, 190, 18); K.house(1130, 130, 320, 2); K.house(1390, 190, 240, 5); K.pots(1500, 330, 440); K.house(1760, 150, 330, 7); K.ring(1880, 420); K.tree(2010, 210, 3);
+      K.belfry(2380, 120, 250, 430, 640, 60, 0.95, 1.9); K.ring(2380, 330); K.house(2700, 170, 220, 9); K.house(2920, 130, 250, 3); K.rings(2660, 2, 200, 0); K.mill(3520, 340, 0.62, 2); K.ring(3400, 520); K.ring(3640, 250); K.pots(3860, 340, 450, 560);
+      K.house(3900, 150, 290, 11); K.house(4120, 160, 350, 4); K.string(4330, 4960, 470); K.rings(4430, 3, 180, 0); K.house(4680, 180, 230, 6); K.bats(5160, 330, 5); K.house(5320, 140, 210, 8); K.tree(5640, 230, 6);
+      K.belfry(5900, 130, 300, 490, 720, 66, 1, -1.7, 1); K.ring(5900, 390); K.house(6220, 170, 340, 10); K.pots(6420, 440, 560); K.mill(6880, 400, -0.8, 1, 164); K.ring(6760, 610); K.ring(6990, 270); K.house(7280, 160, 300, 12); K.house(7480, 130, 230, 13); K.rings(7240, 3, 180, 34);
+      K.string(7700, 8300, 520, 50); K.jacks = 0; K.house(7900, 150, 250, 14); K.house(8120, 190, 300, 15); K.pots(8250, 330, 420); K.bats(8420, 400, 4); } },
+  { name: 'Whispering Wood', hint: 'Through the logs, round the owls. Webs hold you back', scene: 'spookwood', len: 9000, rim: 'rgba(170,240,180,0.8)', bat: '#1d3c44', hills: 1.3,
+    town: [['#4f7a70'], ['#23504e']], stone: '#5f8a80', tree: ['#17343a', '#7fd0a8', 0], bark: ['#22494a', '#9fe0b0', '#4fa070'],
+    land: { base: 'forest', col: '#24564e', col2: '#1a413f', deep: '#07191d', grass: '#5fbf74', grass2: '#23694f', flowers: ['#8ffff0', '#c8ff9a'] }, look: { day: 0.84, dayCol: '#d2ffe6', sunCol: '#d8ffb8', sun: [700, 150], rays: 0.4, haze: 0.1, hazeCol: '#57b48e', shadowTint: '#06222a', rim: 0.8, mist: 0.35, mistCol: '#8fe0b8', mistY: 400, vignette: 0.46 },
+    path: [330, 340, 380, 420, 300, 300, 420, 500, 380, 280, 300, 440, 540, 420, 320, 380, 300, 238, 238], build(K) {
+      K.ring(700); K.stump(960, 70, 280, 1); K.bough(1180, 60, 470, 2); K.ring(1080, 380); K.stump(1420, 80, 340, 3); K.pots(1440, 470); K.bough(1680, 66, 440, 4); K.ring(1700, 350); K.flier('owl', 1960, 400, 30, 70, 1.5, 0, 26); K.web(2190, 400, 52); K.stump(2200, 64, 270, 5);
+      K.log(2480, 460, 300); K.rings(2600, 3, 120, 0); K.bough(3120, 70, 400, 6); K.stump(3330, 76, 250, 7); K.pots(3360, 330, 440); K.stump(3620, 90, 390, 8); K.bough(3640, 64, 590, 9); K.ring(3630, 490); K.flier('owl', 3930, 500, 40, 80, 1.7, 1, 26); K.web(4180, 560, 48); K.stump(4210, 72, 420, 10); K.web(4400, 420, 50);
+      K.bough(4660, 80, 420, 11); K.ring(4660, 320); K.log(4980, 560, 270); K.rings(5100, 4, 120, 0); K.pots(5760, 270, 380); K.bough(5900, 60, 390, 12); K.stump(6120, 74, 290, 13); K.ring(6130, 400); K.bough(6370, 70, 560, 14); K.stump(6560, 90, 400, 15); K.flier('owl', 6820, 540, 50, 90, 1.8, 2, 28); K.ring(6980, 560); K.stump(7180, 80, 460, 16); K.bough(7200, 66, 660, 17); K.web(7420, 520, 54); K.pots(7560, 380, 500);
+      K.bough(7760, 76, 440, 18); K.ring(7780, 340); K.stump(8020, 70, 250, 19); K.flier('owl', 8240, 400, 40, 90, 1.9, 0.6, 26); K.rings(8380, 2, 170, 20); } },
+  { name: 'Castle Ruins', hint: 'Pick a window, and watch the gates and the bells', scene: 'spookcastle', len: 9200, rim: 'rgba(200,232,255,0.9)', bat: '#2a3a60', hills: 0.6,
+    town: [['#6f88ac'], ['#33507e']], stone: '#6d84a8', tree: ['#20304e', '#9cc4e4', 0],
+    land: { base: 'forest', col: '#3f5378', col2: '#2f4064', deep: '#0c1430', grass: '#6f9ac0', grass2: '#34557f', flowers: ['#e8f4ff', '#a8d0ff'] }, look: { day: 0.86, dayCol: '#dcebff', sunCol: '#e8f6ff', sun: [240, 120], rays: 0.3, haze: 0.08, hazeCol: '#7fb0d8', shadowTint: '#0c1638', rim: 0.8, mist: 0.2, mistCol: '#c8e0f8', mistY: 420, vignette: 0.42 },
+    path: [330, 340, 360, 420, 480, 380, 300, 360, 500, 560, 420, 320, 400, 520, 440, 380, 300, 238, 238], build(K) {
+      K.ring(680); K.wall(1000, 60, 520, [[270, 430]]); K.ring(1000, 350); K.pots(1250, 340, 450); K.wall(1560, 64, 640, [[180, 300], [410, 520]]); K.ring(1560, 240); K.ring(1560, 465); K.bell(1960, 640, 120, 1, 1.7, 0, 34); K.ring(2080, 440);
+      K.wall(2420, 70, 660, [[380, 560]], { gate: 0 }); K.ring(2300, 470); K.flier('ghost', 2760, 430, 40, 80, 1.5, 0, 26); K.pots(2920, 330, 440); K.wall(3260, 60, 560, [[210, 380]]); K.wall(3480, 60, 640, [[270, 430]]); K.rings(3260, 2, 220, 0); K.bell(3840, 560, 110, 1.05, -1.9, 1, 34); K.bell(4060, 580, 110, 1.05, 1.9, 0, 34); K.pots(4200, 300);
+      K.wall(4560, 70, 760, [[300, 420], [540, 680]], { gate: 1.4 }); K.ring(4560, 610); K.flier('ghost', 4880, 560, 50, 90, 1.7, 1, 26); K.wall(5220, 60, 780, [[500, 670]]); K.ring(5220, 585); K.pots(5460, 440, 560); K.wall(5780, 74, 700, [[330, 510]], { gate: 2.4 }); K.ring(5660, 420); K.belfry(6260, 140, 210, 420, 690, 70, 1, 1.8); K.ring(6260, 310);
+      K.flier('ghost', 6580, 380, 60, 70, 1.6, 2, 26); K.pots(6720, 340, 460); K.wall(7060, 60, 620, [[230, 350], [430, 560]]); K.ring(7060, 495); K.bell(7360, 680, 130, 1, 2, 0.6, 36); K.wall(7680, 70, 760, [[430, 610]], { gate: 0.6 }); K.ring(7560, 520); K.pots(7880, 420, 520); K.wall(8160, 60, 620, [[300, 460]]); K.wall(8330, 60, 660, [[330, 490]]); K.rings(8160, 2, 170, 0); K.bats(8520, 400, 3); } },
+  { name: 'Thunderhead', hint: 'A crackle means lightning. Ride the winds', scene: 'spookstorm', len: 9200, rim: 'rgba(214,224,255,0.9)', bat: '#232c48', hills: 0, storm: true,
+    town: [['#5a6688'], ['#2a3452']], stone: '#66718f', tree: ['#1c2640', '#8fa4d0', 0],
+    land: null, look: { day: 0.86, dayCol: '#fff0e0', sunCol: '#ffcf7a', sun: [480, 520], rays: 0, haze: 0.06, hazeCol: '#d08a58', shadowTint: '#120e1c', rim: 0.9, vignette: 0.46 },
+    path: [330, 360, 460, 560, 420, 340, 480, 640, 700, 560, 420, 360, 500, 620, 500, 420, 300, 238, 238], build(K) {
+      K.ring(700); K.cloud(960, 250, 260, 1); K.cloud(1200, 560, 300, 2); K.rings(1100, 3, 150, 0); K.bolt(1620, 120, 640, 0); K.pots(1800, 470, 590); K.vent(1980, 260, -170); K.ring(2230, 640); K.cloud(2100, 330, 280, 3); K.bolt(2480, 200, 760, 1.2); K.bolt(2660, 200, 700, 1.9); K.ring(2760, 390);
+      K.vent(2940, 280, 170); K.cloud(3060, 620, 320, 4); K.rings(3150, 2, 170, 0); K.bats(3420, 420, 5); K.pots(3860, 420, 540); K.bolt(4040, 200, 800, 0.4, 2.7); K.vent(4180, 300, -200); K.cloud(4300, 420, 280, 5); K.rings(4460, 3, 160, 24); K.bolt(4960, 380, 960, 0, 2.7); K.bolt(5120, 380, 960, 0.9, 2.7); K.bolt(5280, 380, 960, 1.8, 2.7); K.pots(5420, 560, 680);
+      K.vent(5560, 320, 200); K.cloud(5700, 700, 340, 6); K.ring(5820, 460); K.flier('bat', 6060, 420, 40, 90, 1.8, 0, 26); K.flier('bat', 6180, 380, 40, 90, 1.8, 2, 26); K.rings(6320, 2, 180, 0); K.cloud(6660, 300, 300, 7); K.bolt(6820, 200, 760, 0.6); K.vent(7000, 280, -180); K.pots(7240, 500, 620); K.ring(7420, 640); K.bolt(7600, 300, 860, 1.4, 2.6); K.bolt(7780, 300, 860, 0.2, 2.6);
+      K.vent(7950, 280, 180); K.cloud(8080, 600, 300, 8); K.rings(8280, 3, 150, 0); K.bats(8480, 330, 3); } },
+  { name: 'The Witching Hour', hint: 'Midnight! Past the great clock and home to the giant pumpkin', scene: 'spookmoon', len: 9800, rim: 'rgba(255,226,160,0.95)', bat: '#1a2744',
+    town: [['#6f87a4', '#8a7f8e', '#5f7f98', '#94866f'], ['#223a60', '#3a2f58', '#1f4a5c', '#2a3358']], stone: '#6a7e9c', tree: ['#182a44', '#f0c480', '#d9773f'],
+    land: { base: 'forest', col: '#3a4866', col2: '#2a3754', deep: '#0b1228', grass: '#c08a4a', grass2: '#4f4a58', flowers: ['#ffd98a', '#ffb45a'] }, look: { day: 0.86, dayCol: '#ffeed0', sunCol: '#ffe6a8', sun: [560, 235], rays: 0.34, haze: 0.07, hazeCol: '#c8a878', shadowTint: '#0c1636', rim: 0.9, vignette: 0.4 },
+    path: [620, 640, 560, 400, 300, 380, 520, 560, 420, 340, 460, 560, 420, 300, 360, 460, 420, 300, 238, 238], build(K) {
+      K.rings(680, 4, 170, 0); K.bats(1160, 640, 4); K.house(1500, 160, 330, 1); K.pots(1700, 440, 550); K.house(1800, 190, 260, 5); K.vent(1980, 220, 160); K.belfry(2380, 130, 210, 400, 640, 66, 1, 1.9); K.ring(2380, 300); K.flier('jack', 2720, 300, 0, 130, 2, 0, 24); K.house(2900, 150, 200, 7); K.flier('jack', 3060, 330, 0, 130, 2, 2, 24); K.ring(2890, 420);
+      K.clock(3700, 480); K.pots(3420, 420, 560); K.ring(3700, 760); K.ring(3860, 300); K.wall(4260, 66, 700, [[270, 400], [500, 640]], { gate: 0.5 }); K.ring(4260, 570); K.bats(4520, 440, 4); K.house(4960, 170, 280, 9); K.mill(5380, 330, 0.85, 3, 156); K.ring(5260, 520); K.ring(5500, 240); K.pots(5700, 380, 500); K.flier('ghost', 5900, 480, 50, 90, 1.7, 0, 26);
+      K.belfry(6300, 130, 330, 520, 760, 64, 1.05, -2.1, 0.5); K.ring(6300, 420); K.string(6560, 7060, 560); K.house(6700, 160, 330, 11); K.house(6920, 140, 260, 12); K.rings(6800, 2, 180, 0); K.pots(7240, 420, 530); K.flier('jack', 7460, 330, 0, 140, 2.1, 0, 26); K.flier('jack', 7620, 330, 0, 140, 2.1, 1.6, 26); K.flier('jack', 7780, 330, 0, 140, 2.1, 3.2, 26); K.ring(7960, 300);
+      K.mill(8240, 360, -0.95, 1, 160); K.ring(8120, 560); K.pots(8480, 340, 450); K.bats(8640, 420, 4); K.house(8900, 170, 280, 15); K.rings(8960, 4, 150, 0); } },
+];
+
+/* ---------- paintings: each stands on 0,0 (its foot in the middle) unless it says otherwise ---------- */
+const BROOMart = {
+  shade(c, x0, x1, y0, h, k = 1) { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, 'rgba(16,10,34,' + 0.55 * k + ')'); g.addColorStop(0.42, 'rgba(16,10,34,0)'); g.addColorStop(0.72, 'rgba(255,240,210,0)'); g.addColorStop(1, 'rgba(255,240,210,' + 0.26 * k + ')'); c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, h); },
+  wall(c, w, h, top, i, C0) {
+    const s = C0.stone; c.fillStyle = Brush.dark(s, 0.72); c.fillRect(-w / 2 - 2, -h - 2, w + 4, h + 4); Brush.stones(c, -w / 2, -h, w, h, s, i * 7 + w, { row: 18 }); this.shade(c, -w / 2, w / 2, -h, h);
+    const g = c.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(10,8,26,0)'); g.addColorStop(1, 'rgba(10,8,26,0.34)'); c.fillStyle = g; c.fillRect(-w / 2, -h, w, h);
+    const cap = y => { c.fillStyle = Brush.dark(s, 0.75); rrOn(c, -w / 2 - 8, y - 8, w + 16, 16, 4); c.fill(); Brush.stones(c, -w / 2 - 6, y - 6, w + 12, 12, Brush.lite(s, 0.16), w + i, { row: 12 }); };
+    cap(-h + 4); if (i) cap(-4); if (top) for (let k = 0; k < 3; k++) { const X = -w / 2 - 5 + k * (w + 10 - 17) / 2; c.fillStyle = Brush.dark(s, 0.75); c.fillRect(X - 2, -h - 22, 21, 24); Brush.stones(c, X, -h - 20, 17, 20, Brush.lite(s, 0.1), k + i, { row: 10 }); }
+    const R = Brush.rng(w + i * 3 + h); c.fillStyle = Brush.a('#7fa05a', 0.75); for (let k = 0; k < h / 26; k++) { const y = -R(0, h), side = R.sign(); c.beginPath(); c.ellipse(side * w * 0.44, y, R(4, 10), R(3, 7), 0, 0, 6.3); c.fill(); }
+    for (let y = -h + 60; y < -70; y += 190) SPOOK.window(c, 0, y, 13, 30, hash(y | 0, i) % 3 > 0, { arch: 1, sill: Brush.dark(s, 0.3) });
+  },
+  // what shows behind an opening: its far edge, in shadow, with a torch
+  opening(c, w, h, C0) { const s = C0.stone; c.save(); c.translate(-13, 0); c.fillStyle = Brush.dark(s, 0.6); for (const X of [-w / 2, w / 2 - 9]) { Brush.stones(c, X, -h, 9, h, Brush.dark(s, 0.35), 3, { row: 16 }); } const g = c.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(255,196,104,0.32)'); g.addColorStop(1, 'rgba(255,196,104,0.06)'); c.fillStyle = g; c.fillRect(-w / 2, -h, w, h); c.restore(); },
+  gate(c, h) { for (const [w, col] of [[7, '#120f1c'], [4.4, '#5d6478'], [1.3, '#b4c0dc']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); for (const x of [-8, 8]) { c.moveTo(x, -h - 6); c.lineTo(x, -8); } for (let y = -h; y < -10; y += 26) { c.moveTo(-12, y); c.lineTo(12, y); } c.stroke(); } for (const x of [-8, 8]) { c.fillStyle = '#120f1c'; c.beginPath(); c.moveTo(x - 7, -10); c.lineTo(x, 5); c.lineTo(x + 7, -10); c.fill(); c.fillStyle = '#c8d2e8'; c.beginPath(); c.moveTo(x - 4, -10); c.lineTo(x, 1); c.lineTo(x + 4, -10); c.fill(); } },
+  belfryBack(c, w, h, C0) { const s = Brush.dark(C0.stone, 0.42); for (const X of [-w / 2 + 2, w / 2 - 16]) Brush.stones(c, X, -h - 4, 14, h + 8, s, 5, { row: 16 }); c.strokeStyle = Brush.dark(s, 0.4); c.lineWidth = 3; c.beginPath(); c.moveTo(-w / 2 + 14, -26); c.lineTo(w / 2 - 14, -26); c.moveTo(-w / 2 + 14, -10); c.lineTo(w / 2 - 14, -10); c.stroke(); },
+  belfryLow(c, w, h, C0) { this.wall(c, w, h, false, 2, C0); c.fillStyle = Brush.dark(C0.stone, 0.75); rrOn(c, -w * 0.62, -h - 10, w * 1.24, 18, 4); c.fill(); Brush.stones(c, -w * 0.6, -h - 8, w * 1.2, 14, Brush.lite(C0.stone, 0.22), 8, { row: 14 }); if (h > 160) { const y = -h + 74; c.fillStyle = '#1c1420'; circleOn(c, 0, y, w * 0.27); c.fill(); const g = c.createRadialGradient(0, y, 2, 0, y, w * 0.24); g.addColorStop(0, '#fff6d0'); g.addColorStop(1, '#ffcf72'); c.fillStyle = g; circleOn(c, 0, y, w * 0.24); c.fill(); c.strokeStyle = '#3a2430'; c.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; c.lineWidth = i % 3 ? 1.4 : 2.8; c.beginPath(); c.moveTo(Math.cos(a) * w * 0.19, y + Math.sin(a) * w * 0.19); c.lineTo(Math.cos(a) * w * 0.22, y + Math.sin(a) * w * 0.22); c.stroke(); } c.lineWidth = 3; c.beginPath(); c.moveTo(0, y); c.lineTo(w * 0.05, y - w * 0.15); c.moveTo(0, y); c.lineTo(-w * 0.1, y - w * 0.04); c.stroke(); } },
+  belfryTop(c, w, h, C0) {
+    const roof = C0.town[1][0], R = Brush.rng(w + h); for (const X of [-w * 0.5, w * 0.5]) { c.strokeStyle = '#17121f'; c.lineWidth = 1; }
+    const P = () => { c.beginPath(); c.moveTo(-w * 0.66, 6); c.quadraticCurveTo(-w * 0.2, -h * 0.24, 0, -h); c.quadraticCurveTo(w * 0.2, -h * 0.24, w * 0.66, 6); c.quadraticCurveTo(0, -8, -w * 0.66, 6); c.closePath(); };
+    P(); const g = c.createLinearGradient(-w * 0.6, 0, w * 0.6, 0); g.addColorStop(0, Brush.dark(roof, 0.4)); g.addColorStop(0.6, roof); g.addColorStop(1, Brush.mix(roof, '#ffc890', 0.3)); c.fillStyle = g; c.fill(); c.save(); c.clip(); for (let r = 0; r < h / 13; r++) for (let X = -w * 0.7 + (r & 1 ? 6 : 0); X < w * 0.7; X += 12) { c.fillStyle = Brush.a(R.pick([Brush.lite(roof, 0.18), Brush.dark(roof, 0.28), roof]), 0.8); c.beginPath(); c.moveTo(X, -r * 13 - 13); c.lineTo(X + 11, -r * 13 - 13); c.lineTo(X + 10.6, -r * 13); c.quadraticCurveTo(X + 5.5, -r * 13 + 5, X + 0.4, -r * 13); c.fill(); c.strokeStyle = 'rgba(14,9,28,0.45)'; c.lineWidth = 1; c.stroke(); } c.restore(); P(); c.strokeStyle = '#151021'; c.lineWidth = 2.6; c.stroke(); c.strokeStyle = C0.rim; c.lineWidth = 2; c.beginPath(); c.moveTo(1, -h + 3); c.quadraticCurveTo(w * 0.2, -h * 0.24, w * 0.64, 4); c.stroke();
+    c.strokeStyle = '#151021'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -h + 3); c.lineTo(0, -h - 26); c.moveTo(-10, -h - 16); c.lineTo(12, -h - 16); c.stroke(); circleOn(c, 0, -h - 28, 4); c.fillStyle = '#ffcf6a'; c.fill();
+  },
+  mill(c, h, seed, C0) {
+    const w = C0.town[0][seed % C0.town[0].length], P = k => { c.beginPath(); c.moveTo(-50 - k, 6); c.lineTo(-31 - k, -h); c.lineTo(31 + k, -h); c.lineTo(50 + k, 6); c.closePath(); };
+    P(2); c.fillStyle = '#181220'; c.fill(); P(0); c.save(); c.clip(); Brush.boards(c, -54, -h, 108, h + 10, w, seed, { row: 15 }); Brush.stones(c, -54, -h * 0.22, 108, h * 0.24 + 8, C0.stone, seed, { row: 15 }); this.shade(c, -50, 50, -h, h + 10, 1.1); c.restore();
+    SPOOK.window(c, 0, -h * 0.72, 17, 24, true); SPOOK.window(c, -4, -h * 0.46, 17, 24, seed % 2 === 0); c.fillStyle = '#1c1420'; rrOn(c, -17, -h * 0.2 - 4, 34, h * 0.2 + 8, 12); c.fill(); c.fillStyle = '#7a4a34'; rrOn(c, -13.5, -h * 0.2, 27, h * 0.2 + 5, 10); c.fill(); SPOOK.pumpkin(c, 32, -8, 13, { face: seed % 5, seed });
+    c.save(); c.translate(0, -h + 4); this.capRoof(c, C0.town[1][1 % C0.town[1].length], C0.rim); c.restore();
+  },
+  capRoof(c, roof, rim) { c.beginPath(); c.moveTo(-42, 4); c.quadraticCurveTo(-34, -40, 0, -42); c.quadraticCurveTo(34, -40, 42, 4); c.quadraticCurveTo(0, -6, -42, 4); c.closePath(); const g = c.createLinearGradient(-40, 0, 40, 0); g.addColorStop(0, Brush.dark(roof, 0.35)); g.addColorStop(1, Brush.mix(roof, '#ffc890', 0.25)); c.fillStyle = g; c.fill(); c.strokeStyle = '#151021'; c.lineWidth = 2.4; c.stroke(); c.strokeStyle = 'rgba(14,9,28,0.4)'; c.lineWidth = 1.2; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(-40 + i * 3, 3 - i * 10); c.quadraticCurveTo(0, -5 - i * 10, 40 - i * 3, 3 - i * 10); c.stroke(); } c.strokeStyle = rim; c.lineWidth = 1.8; c.beginPath(); c.moveTo(4, -41); c.quadraticCurveTo(33, -39, 40, 2); c.stroke(); },
+  // a sail lying along +x from the hub at 0,0
+  sail(c, L) {
+    c.lineCap = 'round'; for (const [w, col] of [[8, '#17111c'], [5, '#8a5d3c'], [1.4, '#d8a870']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); c.lineTo(L, 0); c.stroke(); }
+    c.beginPath(); c.moveTo(34, 3); c.lineTo(L, 3); c.lineTo(L, 27); c.quadraticCurveTo(L * 0.6, 21, 34, 25); c.closePath(); const g = c.createLinearGradient(0, 3, 0, 27); g.addColorStop(0, '#efe0c0'); g.addColorStop(1, '#b99a78'); c.fillStyle = g; c.fill(); c.strokeStyle = '#2a1a20'; c.lineWidth = 1.8; c.stroke();
+    c.strokeStyle = '#8a5d3c'; c.lineWidth = 2.6; for (let x = 34; x <= L; x += (L - 34) / 6) { c.beginPath(); c.moveTo(x, -2); c.lineTo(x, 26); c.stroke(); } c.strokeStyle = 'rgba(90,56,40,0.55)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(40, 14); c.lineTo(L, 14); c.stroke(); c.fillStyle = '#6a7f5a'; c.fillRect(L * 0.55, 7, 15, 12); c.strokeStyle = '#33402a'; c.lineWidth = 1; c.strokeRect(L * 0.55, 7, 15, 12);
+  },
+  hand(c, L) { const P = () => { c.beginPath(); c.moveTo(-8, -5); c.lineTo(L * 0.62, -4); c.bezierCurveTo(L * 0.66, -26, L * 0.84, -18, L * 0.84, -5); c.lineTo(L, 0); c.lineTo(L * 0.84, 5); c.bezierCurveTo(L * 0.84, 18, L * 0.66, 26, L * 0.62, 4); c.lineTo(-8, 5); c.closePath(); }; P(); c.lineJoin = 'round'; c.strokeStyle = '#1c1220'; c.lineWidth = 5; c.stroke(); const g = c.createLinearGradient(0, -12, 0, 12); g.addColorStop(0, '#ffe9a8'); g.addColorStop(0.5, '#d9a43c'); g.addColorStop(1, '#8a5a1e'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(255,248,214,0.7)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -2.4); c.lineTo(L * 0.62, -1.6); c.stroke(); },
+  // the great clock: a tower you fly in front of; its hands are the danger
+  clock(c, h, C0 = BROOM_COURSES[5]) {
+    const s = C0.stone, w = 340; c.fillStyle = Brush.dark(s, 0.78); c.fillRect(-w / 2 - 3, -h - 190, w + 6, h + 200); Brush.stones(c, -w / 2, -h - 188, w, h + 196, Brush.dark(s, 0.24), 12, { row: 24 }); this.shade(c, -w / 2, w / 2, -h - 190, h + 200, 1.2);
+    for (const X of [-w / 2, w / 2 - 30]) { Brush.stones(c, X, -h - 188, 30, h + 196, Brush.lite(s, 0.08), 7, { row: 26 }); } c.fillStyle = Brush.dark(s, 0.78); rrOn(c, -w / 2 - 22, -h - 210, w + 44, 28, 5); c.fill(); Brush.stones(c, -w / 2 - 19, -h - 207, w + 38, 22, Brush.lite(s, 0.2), 4, { row: 22 });
+    c.save(); c.translate(0, -h - 206); c.scale(2.6, 2.1); this.belfryTop(c, w * 0.42, 48, C0); c.restore();
+    c.save(); c.translate(0, -h); for (const [r, col] of [[200, '#1a1322'], [194, '#8a5f28'], [186, '#e0b050'], [178, '#5c3b1c']]) { c.fillStyle = col; circleOn(c, 0, 0, r); c.fill(); } const g = c.createRadialGradient(0, 0, 10, 0, 0, 174); g.addColorStop(0, '#fffbe6'); g.addColorStop(0.55, '#ffe9b0'); g.addColorStop(1, '#e8a94e'); c.fillStyle = g; circleOn(c, 0, 0, 172); c.fill();
+    const R = Brush.rng(5); for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(130,80,40,' + R(0.03, 0.09) + ')'; const a = R(0, 6.28), d = R(0, 165); c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d, R(5, 26), R(2, 8), a, 0, 6.3); c.fill(); }
+    c.globalAlpha = 0.3; SPOOK.gear(c, -50, 40, 58, 14, '#b98a4a'); SPOOK.gear(c, 48, -30, 42, 12, '#b98a4a'); SPOOK.gear(c, 60, 62, 30, 10, '#b98a4a'); c.globalAlpha = 1; c.strokeStyle = '#3a2430'; c.lineCap = 'butt'; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, l = i % 5 ? 8 : 18; c.lineWidth = i % 5 ? 2 : 6; c.beginPath(); c.moveTo(Math.cos(a) * 166, Math.sin(a) * 166); c.lineTo(Math.cos(a) * (166 - l), Math.sin(a) * (166 - l)); c.stroke(); }
+    c.fillStyle = '#3a2430'; c.font = 'bold 30px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; ['XII', 'III', 'VI', 'IX'].forEach((q, i) => { const a = -1.5708 + i * 1.5708; c.fillText(q, Math.cos(a) * 126, Math.sin(a) * 126); }); c.restore();
+  },
+  // a trunk l px high (hang: the thin, broken end of one that comes down from above)
+  trunk(c, w, l, seed, C0, hang) {
+    const R = Brush.rng(seed * 13 + 1), [col, rim, moss] = C0.bark || ['#5a4038', '#d8a878', '#7fa05a'], P = k => { c.beginPath(); c.moveTo(-w * 0.66 - k, 12); c.bezierCurveTo(-w * 0.42 - k, -l * 0.12, -w * 0.44 - k, -l * 0.6, -w * 0.4 - k, -l + 16); c.lineTo(-w * 0.26, -l - k); c.lineTo(-w * 0.08, -l + 15); c.lineTo(w * 0.1, -l - 7 - k); c.lineTo(w * 0.24, -l + 11); c.lineTo(w * 0.38 + k, -l + 3 - k); c.bezierCurveTo(w * 0.44 + k, -l * 0.6, w * 0.42 + k, -l * 0.12, w * 0.66 + k, 12); c.closePath(); };
+    for (const [s, u] of [[-1, R(0.45, 0.6)], [1, R(0.62, 0.78)]]) { const y = -l * u; for (const [q, cc] of [[w * 0.2 + 4, '#0a1418'], [w * 0.2, col]]) { c.strokeStyle = cc; c.lineWidth = q; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * w * 0.3, y); c.quadraticCurveTo(s * w * 0.62, y - 4, s * w * 0.72, y - (hang ? -26 : 26)); c.stroke(); } }
+    P(2.4); c.fillStyle = Brush.dark(col, 0.72); c.fill(); P(0); const g = c.createLinearGradient(-w * 0.5, 0, w * 0.5, 0); g.addColorStop(0, Brush.dark(col, 0.45)); g.addColorStop(0.5, col); g.addColorStop(1, Brush.mix(col, rim, 0.4)); c.fillStyle = g; c.fill(); c.save(); c.clip();
+    for (let i = 0; i < w * 0.5; i++) { const X = R(-0.55, 0.55) * w, y0 = -R(0, l), L = R(30, 120); c.strokeStyle = Brush.a(R() < 0.6 ? Brush.dark(col, 0.6) : rim, R(0.18, 0.5)); c.lineWidth = R(1, 3); c.beginPath(); c.moveTo(X, y0); c.bezierCurveTo(X + R(-6, 6), y0 - L * 0.3, X + R(-6, 6), y0 - L * 0.6, X + R(-5, 5), y0 - L); c.stroke(); }
+    for (let i = 0; i < l / 13; i++) { c.fillStyle = Brush.a(R.pick([moss, Brush.lite(moss, 0.24), Brush.dark(moss, 0.24)]), 0.85); c.beginPath(); c.ellipse(R(-0.5, 0.2) * w, -R(0, l), R(5, 13), R(3, 6), R(-0.4, 0.4), 0, 6.3); c.fill(); } c.restore();
+    c.strokeStyle = Brush.a(rim, 0.85); c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.37, -l + 5); c.bezierCurveTo(w * 0.43, -l * 0.6, w * 0.41, -l * 0.12, w * 0.62, 10); c.stroke();
+    c.fillStyle = Brush.mix(col, '#ffe2b0', 0.5); c.beginPath(); c.moveTo(-w * 0.34, -l + 16); c.lineTo(-w * 0.25, -l + 4); c.lineTo(-w * 0.08, -l + 18); c.lineTo(w * 0.1, -l - 2); c.lineTo(w * 0.24, -l + 14); c.lineTo(w * 0.34, -l + 7); c.lineTo(w * 0.3, -l + 24); c.lineTo(-w * 0.3, -l + 27); c.fill();
+    if (!hang && l > 150) { const y = -l + 74, k = w / 60; c.fillStyle = '#081014'; for (const e of [-1, 1]) { c.beginPath(); c.ellipse(e * 11 * k, y, 7 * k, 9 * k, e * 0.25, 0, 6.3); c.fill(); } c.beginPath(); c.ellipse(0, y + 27 * k, 9 * k, 13 * k, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffe07a'; for (const e of [-1, 1]) { circleOn(c, e * 11 * k, y + 1, 3.4 * k); c.fill(); } }
+    for (let i = 0; i < 3; i++) { const y = -l * R(0.2, 0.6), s = R.sign(), X = s * w * 0.42; c.fillStyle = '#0a1418'; c.beginPath(); c.ellipse(X, y, 13, 6, 0, s > 0 ? -1.6 : 1.5, s > 0 ? 1.6 : 4.8); c.fill(); c.fillStyle = '#ffb870'; c.beginPath(); c.ellipse(X, y - 1, 11, 4.4, 0, s > 0 ? -1.6 : 1.5, s > 0 ? 1.6 : 4.8); c.fill(); }
+  },
+  // a hollow log, its left end at 0,0 (the middle of the hole): the inside, and the near rims
+  logIn(c, L, w) { const g = c.createLinearGradient(0, -w, 0, w); g.addColorStop(0, '#071215'); g.addColorStop(0.55, '#16302e'); g.addColorStop(1, '#0c1d1f'); c.fillStyle = g; c.fillRect(8, -w - 4, L - 16, w * 2 + 8); const R = Brush.rng(L); for (let i = 0; i < 60; i++) { c.strokeStyle = Brush.a(R() < 0.5 ? '#3f6f62' : '#050c0e', 0.4); c.lineWidth = R(1, 3); const y = R(-w, w), x = R(10, L - 120); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 40, y + R(-5, 5), x + R(50, 110), y); c.stroke(); } for (let i = 0; i < 9; i++) { const x = R(0.06, 0.94) * L; Brush.mushroom(c, x, w + 2, R(15, 30), { cap: i & 1 ? '#5ff0d0' : '#a8ff8a' }, i); } },
+  logOut(c, L, w) {
+    const R = Brush.rng(L + 3), bar = (y, s) => { const P = k => { c.beginPath(); c.moveTo(4 - k, y - 15 - k); c.quadraticCurveTo(L / 2, y - 15 - k + s * 5, L - 4 + k, y - 15 - k); c.quadraticCurveTo(L + 7 + k, y, L - 4 + k, y + 15 + k); c.quadraticCurveTo(L / 2, y + 15 + k + s * 5, 4 - k, y + 15 + k); c.quadraticCurveTo(-7 - k, y, 4 - k, y - 15 - k); c.closePath(); }; P(2.2); c.fillStyle = '#071215'; c.fill(); P(0); const g = c.createLinearGradient(0, y - 16, 0, y + 16); g.addColorStop(0, s < 0 ? '#5f9f84' : '#2c5a52'); g.addColorStop(0.5, '#2f5f56'); g.addColorStop(1, '#173634'); c.fillStyle = g; c.fill(); c.save(); c.clip(); for (let i = 0; i < L / 7; i++) { const x = R(0, L), Y = y + R(-14, 14); c.strokeStyle = Brush.a(R() < 0.5 ? '#0c2022' : '#9fe0b0', R(0.2, 0.45)); c.lineWidth = R(1, 2.4); c.beginPath(); c.moveTo(x, Y); c.quadraticCurveTo(x + 20, Y + R(-3, 3), x + R(24, 70), Y); c.stroke(); } c.restore(); };
+    bar(-w - 12, -1); bar(w + 12, 1); for (const x of [6, L - 6]) { c.strokeStyle = '#071215'; c.lineWidth = 9; c.beginPath(); c.ellipse(x, 0, 13, w + 14, 0, 0, 6.3); c.stroke(); c.strokeStyle = '#4f8f78'; c.lineWidth = 5.4; c.stroke(); c.strokeStyle = 'rgba(200,255,214,0.55)'; c.lineWidth = 1.5; c.stroke(); }
+    for (let i = 0; i < L / 16; i++) Brush.leaf(c, R(0, L), -w - 26 + R(-3, 6), R(9, 17), R(3.4, 6), R.pick(['#4fa070', '#6fc088', '#3a8060'])); Brush.fern(c, L * 0.3, -w - 24, 34, { leaf: '#4fa070' }, 2); Brush.fern(c, L * 0.74, -w - 24, 28, { leaf: '#3a8a66' }, 5); for (let i = 0; i < 7; i++) { const x = R(0.05, 0.95) * L; c.strokeStyle = '#3a8060'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, w + 24); c.quadraticCurveTo(x + R(-9, 9), w + 40, x + R(-6, 6), w + R(44, 64)); c.stroke(); }
+  },
+  owl(x, y, s, t) {
+    const f = Math.sin(t * 6), c = ctx; c.save(); c.translate(x, y - f * 5); c.lineJoin = 'round'; for (const e of [-1, 1]) { c.fillStyle = e > 0 ? '#c49a70' : '#8f6a4c'; c.strokeStyle = '#231619'; c.lineWidth = 2; c.beginPath(); c.moveTo(e * s * 0.4, -s * 0.3); c.quadraticCurveTo(e * s * 1.2, -s * 0.9 - f * s * 0.6, e * s * 1.9, -s * 0.1 - f * s * 0.8); c.lineTo(e * s * 1.5, s * 0.05 - f * s * 0.5); c.lineTo(e * s * 1.42, s * 0.26 - f * s * 0.42); c.lineTo(e * s * 1.08, s * 0.18 - f * s * 0.24); c.lineTo(e * s * 0.94, s * 0.4 - f * s * 0.14); c.lineTo(e * s * 0.4, s * 0.3); c.closePath(); c.fill(); c.stroke(); }
+    c.fillStyle = '#a87e58'; c.strokeStyle = '#231619'; c.lineWidth = 2; c.beginPath(); c.moveTo(-s * 0.62, -s * 0.94); c.quadraticCurveTo(0, -s * 0.66, s * 0.62, -s * 0.94); c.quadraticCurveTo(s * 0.86, s * 0.1, s * 0.4, s * 0.76); c.quadraticCurveTo(0, s * 1, -s * 0.4, s * 0.76); c.quadraticCurveTo(-s * 0.86, s * 0.1, -s * 0.62, -s * 0.94); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ecd2a8'; c.beginPath(); c.ellipse(0, s * 0.34, s * 0.38, s * 0.44, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a87e58'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-s * 0.2 + (i % 3) * s * 0.2, s * (0.2 + Math.floor(i / 3) * 0.24), s * 0.08, 0.2, 2.9); c.stroke(); }
+    const bl = Math.sin(t * 0.9) > 0.97 ? 0.1 : 1; for (const e of [-1, 1]) { c.fillStyle = '#f6e6c4'; circle(e * s * 0.29, -s * 0.38, s * 0.31); c.fill(); c.fillStyle = '#ffb52e'; c.beginPath(); c.ellipse(e * s * 0.27, -s * 0.38, s * 0.22, s * 0.22 * bl, 0, 0, 6.3); c.fill(); c.fillStyle = '#1a1016'; c.beginPath(); c.ellipse(e * s * 0.25 - s * 0.04, -s * 0.37, s * 0.11, s * 0.12 * bl, 0, 0, 6.3); c.fill(); c.fillStyle = '#fff'; circle(e * s * 0.25, -s * 0.43, s * 0.04); c.fill(); } c.fillStyle = '#f08a2e'; c.beginPath(); c.moveTo(-s * 0.09, -s * 0.24); c.lineTo(s * 0.09, -s * 0.24); c.lineTo(0, -s * 0.02); c.fill(); c.restore();
+  },
+  // a thundercloud: 3 the grumpy one up there, 7 the pad below that the lightning strikes
+  thunder(c, s) { c.save(); c.scale(1, 1.3); Brush.cloud(c, 0, 26, 150, { lite: s === 3 ? '#8d8494' : '#6e6674', mid: s === 3 ? '#4a4454' : '#38333f', dark: '#16141e' }, s === 3 ? 6 : 4); c.restore(); },
+  potion(c, col) { c.lineJoin = 'round'; c.fillStyle = '#1a1226'; c.beginPath(); c.moveTo(-6, -19); c.lineTo(6, -19); c.lineTo(6, -9); c.bezierCurveTo(20, -1, 17, 19, 0, 19); c.bezierCurveTo(-17, 19, -20, -1, -6, -9); c.closePath(); c.fill(); c.save(); c.translate(0, 0.4); c.scale(0.84, 0.86); c.beginPath(); c.moveTo(-5, -17); c.lineTo(5, -17); c.lineTo(5, -9); c.bezierCurveTo(19, -1, 17, 18, 0, 18); c.bezierCurveTo(-17, 18, -19, -1, -5, -9); c.closePath(); c.fillStyle = 'rgba(224,240,255,0.55)'; c.fill(); c.clip(); const g = c.createLinearGradient(0, -4, 0, 18); g.addColorStop(0, Brush.lite(col, 0.45)); g.addColorStop(1, Brush.dark(col, 0.1)); c.fillStyle = g; c.fillRect(-20, -1, 40, 22); c.fillStyle = 'rgba(255,255,255,0.75)'; for (const [x, y, r] of [[-4, 6, 2.4], [4, 11, 1.8], [2, 3, 1.4]]) { circleOn(c, x, y, r); c.fill(); } c.restore(); c.fillStyle = '#b8804a'; rrOn(c, -5.4, -25, 10.8, 8, 2.4); c.fill(); c.strokeStyle = '#1a1226'; c.lineWidth = 1.6; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.arc(0, 5, 11, 2.7, 3.7); c.stroke(); },
+  // half of a ring seen from the side (part -1 the far half, 1 the near one)
+  ring(c, part, col) { c.lineCap = 'round'; for (const [w, k] of [[13, Brush.a(col, 0.22)], [7.4, '#2a1622'], [4.8, col], [1.8, '#fff6d6']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.ellipse(0, 0, 14, 45, 0, part < 0 ? 1.5708 : -1.5708, part < 0 ? 4.7124 : 1.5708); c.stroke(); } if (part > 0) for (const s of [-1, 1]) SPOOK.pumpkin(c, 0, s * 46, 8.4, { face: 0 }); },
+  // the finish: a pumpkin as big as a house, its mouth wide open at 0,0
+  home(c, part) {
+    const r = 260; if (part < 0) { c.fillStyle = '#ffcf5e'; c.beginPath(); c.ellipse(0, 14, 170, 112, 0, 0, 6.3); c.fill(); const g = c.createRadialGradient(0, 20, 8, 0, 20, 170); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffc64e'); g.addColorStop(1, '#c9561e'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 14, 170, 112, 0, 0, 6.3); c.fill(); return; }
+    c.save(); const m = new Path2D(); m.rect(-700, -700, 1400, 1400); const n = 9, X = u => -168 + 336 * u; m.moveTo(X(0), -34); for (let i = 1; i <= n * 2; i++) { const u = i / n / 2; m.lineTo(X(u), -34 - Math.sin(u * 3.1416) * 62 + (i % 2 ? 24 : 0)); } for (let i = n * 2; i >= 0; i--) { const u = i / n / 2; m.lineTo(X(u), -20 + Math.sin(u * 3.1416) * 134 - (i % 2 ? 24 : 0)); } m.closePath(); c.clip(m, 'evenodd');
+    SPOOK.pumpkin(c, 0, -30, r, { face: -1, seed: 3 }); c.restore(); c.strokeStyle = '#5c2410'; c.lineWidth = 7; c.lineJoin = 'round'; c.beginPath(); c.moveTo(X(0), -34); for (let i = 1; i <= n * 2; i++) { const u = i / n / 2; c.lineTo(X(u), -34 - Math.sin(u * 3.1416) * 62 + (i % 2 ? 24 : 0)); } for (let i = n * 2; i >= 0; i--) { const u = i / n / 2; c.lineTo(X(u), -20 + Math.sin(u * 3.1416) * 134 - (i % 2 ? 24 : 0)); } c.closePath(); c.stroke(); c.strokeStyle = '#ffe08a'; c.lineWidth = 2.4; c.stroke();
+    for (const e of [-1, 1]) { c.beginPath(); c.moveTo(e * 34, -118); c.lineTo(e * 86, -206); c.lineTo(e * 142, -112); c.quadraticCurveTo(e * 88, -96, e * 34, -118); c.closePath(); const g = c.createRadialGradient(e * 86, -130, 4, e * 86, -140, 70); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.6, '#ffd05a'); g.addColorStop(1, '#ff9a2e'); c.fillStyle = '#5c2410'; c.lineWidth = 9; c.strokeStyle = '#5c2410'; c.stroke(); c.fillStyle = g; c.fill(); }
+  },
 };
-const BROOM_MIX = ['wind', 'fog', 'train', 'swarm'];
-const BROOM_COLS = {
-  wall: ['#5a4a7a', '#4d6878', '#6a4a62', '#47587a', '#735570', '#5c6a5a'], roof: ['#2e2244', '#3b2a3e', '#283048', '#3a2850'],
-  win: '#ffd77a', winDk: '#3a3050', ring: '#ffb347', ringHi: '#fff0c0', train: '#ff9de2', trainHi: '#ffe6f6',
-  bat: '#6b4c9a', batDk: '#4a3270', batWing: '#5b3f8c', pumpkin: '#ff8a2a', pumpkinDk: '#c95a12', stem: '#5a8a3a',
-  hat: '#3a2a66', hatDk: '#241a44', stick: '#8a5833', straw: '#e8c36a', strawDk: '#b08a3a',
-};
-// looks-only randomness (sparkles, smoke): never MODES.broom.rand, so the rules' random sequence doesn't depend on the looks
-let broomVS = 20261031;
-const broomVR = () => { broomVS = (Math.imul(broomVS, 1664525) + 1013904223) >>> 0; return broomVS / 4294967296; };
-const broomHash = (a, b) => (((Math.imul(a + 7, 73856093) ^ Math.imul(b + 3, 19349663)) >>> 0) % 1000) / 1000;
-// is this player's jump (A / B) coming from their own controller right now? There A zooms (the stick climbs);
-// on a keyboard W / ↑ and on touch ▲ climb.
-function broomPadJump(id) {
-  try { const pd = padFor(padSlots(), id), s = pd && Pads.prev[pd.ix]; return !!(s && s.jump); } catch (e) { return false; }
-}
-// 1-player mode: the computer flies this broom (no key reminders for it)
-const broomCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 
-/* ---------- the course ---------- */
-// the town's surface (roofs, chimneys, tree tops) at world x: the lowest y a rider's middle can reach is this minus R
-function broomGroundY(c, x) {
-  let y = BROOM.street;
-  if (!c) return y;
-  const hs = c.houses;
-  // houses are sorted by x and never overlap: binary search the one under x
-  let lo = 0, hi = hs.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1, h = hs[mid];
-    if (x < h.x - 10) hi = mid - 1; else if (x > h.x + h.w + 10) lo = mid + 1;
-    else {
-      const cx = h.x + h.w / 2, half = h.w / 2 + 10, k = Math.abs(x - cx) / half;
-      y = Math.min(y, h.flat ? h.wallTop - 4 : h.peak + (h.wallTop - 6 - h.peak) * k);
-      if (h.chim && x > h.chim.x - 2 && x < h.chim.x + h.chim.w + 2) y = Math.min(y, h.chim.top);
-      break;
-    }
-  }
-  for (const t of c.trees) {
-    const dx = x - t.x;
-    if (Math.abs(dx) < t.r) y = Math.min(y, t.y - Math.sqrt(t.r * t.r - dx * dx) * 0.9);
-  }
-  return y;
-}
-// the lowest a rider can fly near x (the roof under it and just ahead), with the floor cap
-function broomFloorAt(c, x) {
-  return Math.min(BROOM.floorY, broomGroundY(c, x - 8), broomGroundY(c, x), broomGroundY(c, x + 12)) - BROOM.R;
-}
-function broomRingY(r, t) { return r.train ? r.y + r.train.amp * Math.sin(t * r.train.w + r.train.ph) : r.y; }
-// where a bat is at time t (its path is fixed for the round, so a person and the computer can both read it)
-function broomBatPos(b, t) {
-  let x = b.x, y = b.y;
-  if (b.kind === 'bob') { y += b.amp * Math.sin(t * b.w + b.ph); x += 8 * Math.sin(t * b.w * 0.5 + b.ph); }
-  else if (b.kind === 'loop') { x += b.amp * Math.cos(t * b.w + b.ph); y += b.amp * Math.sin(t * b.w + b.ph); }
-  else if (b.kind === 'hover') { y += 10 * Math.sin(t * 3 + b.ph); x += 6 * Math.cos(t * 2 + b.ph); }
-  else if (b.kind === 'wall') { y += b.wall.amp * Math.sin(t * b.wall.w + b.wall.ph); x += 3 * Math.sin(t * 5 + b.ph); }
-  return { x, y };
-}
-// a bat that was bumped flutters up out of the way for a moment (it can't be bumped again until it is back)
-function broomBatDraw(b, t) {
-  const q = broomBatPos(b, t);
-  if (b.hitT > 0) { const k = b.hitT / BROOM.batHitT; q.y -= Math.sin(k * Math.PI) * 70; q.x += Math.sin(k * Math.PI) * 30; }
-  return q;
-}
-function broomGustAt(c, x) {
-  if (!c || !c.gusts.length) return 0;
-  for (const g of c.gusts) if (x >= g.x0 && x <= g.x1) {
-    const e = Math.min(1, (x - g.x0) / 80, (g.x1 - x) / 80);
-    return g.v * e;
-  }
-  return 0;
-}
-// build one round's course with the rules' random numbers: the town, rings, ring trains, stars, bats, gusts and fog
-function broomBuild(twist, R) {
-  const P = BROOM, len = twist === 'photo' ? P.photoLen : P.len;
-  const c = { twist, len, houses: [], trees: [], rings: [], trains: [], stars: [], bats: [], walls: [], gusts: [], fogs: [], props: [] };
-  // the town: houses in a row (sorted, no overlaps), with trees and owls in some of the gaps
-  let x = -700;
-  while (x < len + 2600) {
-    const w = 110 + Math.floor(R() * 90), h = 46 + Math.floor(R() * 52), wallTop = P.street - h;
-    const flat = R() < 0.14, peak = flat ? wallTop : wallTop - 34 - Math.floor(R() * 34);
-    const hs = { x, w, wallTop, peak, flat, col: Math.floor(R() * 6), roofCol: Math.floor(R() * 4), seed: Math.floor(R() * 1000) };
-    // no chimneys or tall roofs right at the start or the gate
-    const quiet = x < P.startX + 260 || Math.abs(x + w / 2 - len) < 260;
-    if (quiet) { hs.peak = Math.max(hs.peak, wallTop - 30); }
-    if (!flat && !quiet && R() < 0.55) {
-      const cw = 18 + Math.floor(R() * 6), side = R() < 0.5 ? 0.22 : 0.62;
-      const cxp = x + w * side, k = Math.abs(cxp + cw / 2 - (x + w / 2)) / (w / 2 + 10);
-      const roofAt = hs.peak + (wallTop - 6 - hs.peak) * k;
-      hs.chim = { x: cxp, w: cw, top: Math.round(roofAt - 26 - R() * 22) };
-    }
-    hs.lantern = R() < 0.45 ? (R() < 0.5 ? -1 : 1) : 0; // a jack-o'-lantern on the windowsill or doorstep
-    hs.cat = !flat && R() < 0.12;
-    c.houses.push(hs);
-    x += w;
-    const gap = 26 + Math.floor(R() * 60);
-    if (gap > 54 && R() < 0.6 && !(Math.abs(x + gap / 2 - len) < 200)) {
-      const tr = 34 + Math.floor(R() * 14);
-      c.trees.push({ x: x + gap / 2, y: P.street - 70 - Math.floor(R() * 26), r: tr, owl: R() < 0.55, col: Math.floor(R() * 3), seed: Math.floor(R() * 1000) });
-    }
-    x += gap;
-  }
-  const floor = xx => broomFloorAt(c, xx);
-  const safeY = (xx, y, room = 50) => clamp(y, P.top + 34, Math.min(floor(xx - 30), floor(xx), floor(xx + 30)) - room);
-  // the racing line: a smooth wander through the sky (control points every 700 px)
-  const ctrl = [];
-  for (let k = 0; k * 700 <= len + 1400; k++) ctrl.push(k === 0 ? 255 : 150 + R() * 220);
-  const line = xx => { const u = Math.max(0, xx) / 700, i = Math.floor(u), f = u - i, a = ctrl[Math.min(i, ctrl.length - 1)], b = ctrl[Math.min(i + 1, ctrl.length - 1)]; return a + (b - a) * (1 - Math.cos(f * Math.PI)) / 2; };
-  c.line = ctrl;
-  // twist zones first (rings and bats keep out of a bat wall's lane)
-  if (twist === 'swarm') for (const f of [0.3, 0.55, 0.8]) {
-    const wx = Math.round(len * f + (R() - 0.5) * 200), gapY = 195 + R() * 105, wall = { x: wx, amp: 50 + R() * 20, w: 1.1 + R() * 0.5, ph: R() * 6.28, gap: 128 };
-    c.walls.push(wall);
-    // bats from far above the band to the street, 46 px apart, with one 128 px gap (the whole wall bobs)
-    for (let y = gapY - wall.gap / 2 - 23; y > -140; y -= 46) c.bats.push({ x: wx, y, kind: 'wall', wall, ph: R() * 6.28, hitT: 0, cool: [0, 0] });
-    for (let y = gapY + wall.gap / 2 + 23; y < 640; y += 46) c.bats.push({ x: wx, y, kind: 'wall', wall, ph: R() * 6.28, hitT: 0, cool: [0, 0] });
-  }
-  if (twist === 'wind') {
-    let gx = 1300 + R() * 300, up = R() < 0.5;
-    while (gx < len - 900) { const gw = 480 + R() * 220; c.gusts.push({ x0: gx, x1: gx + gw, v: (up ? -1 : 1) * (115 + R() * 45) }); gx += gw + 520 + R() * 380; up = !up; }
-  }
-  if (twist === 'fog') { const a = 1200 + R() * 400; c.fogs.push({ x0: a, x1: a + 1300 }); const b = len * 0.62 + R() * 300; c.fogs.push({ x0: b, x1: Math.min(len - 350, b + 1350) }); }
-  const nearWall = xx => c.walls.some(wl => Math.abs(wl.x - xx) < 230);
-  // rings along the line: mostly singles 360-420 px apart, a few slaloms (tight high-low rings), and in Ring Trains,
-  // trains of 4 bobbing rings
-  let rx = 700, slalomLeft = 0, n = 0;
-  while (rx < len - 380) {
-    if (nearWall(rx)) { rx += 120; continue; }
-    if (twist === 'train' && n % 4 === 2 && rx < len - 900) {
-      const tr = { amp: 50 + R() * 30, w: 2.2 + R() * 0.8, ph: R() * 6.28, n: 4, got: [0, 0], miss: [false, false] };
-      const base = Math.max(P.top + 26 + tr.amp, safeY(rx + 130, line(rx + 130), 50 + tr.amp));
-      for (let k = 0; k < 4; k++) c.rings.push({ x: rx + k * 86, y: base, train: tr, got: [false, false], k });
-      c.trains.push(tr);
-      rx += 86 * 3 + 400; n++; continue;
-    }
-    let y = line(rx) + (R() - 0.5) * 50;
-    if (slalomLeft > 0) { y = line(rx) + (slalomLeft % 2 ? -1 : 1) * 70; slalomLeft--; }
-    else if (n > 1 && R() < 0.16) slalomLeft = 2;
-    c.rings.push({ x: Math.round(rx), y: Math.round(safeY(rx, y, 52)), got: [false, false] });
-    rx += slalomLeft > 0 ? 235 + R() * 30 : 360 + R() * 70; n++;
-  }
-  // speed stars: off the racing line (a ring or a star, your pick), one every ~1900 px
-  const nStars = twist === 'photo' ? 2 : 4;
-  for (let k = 0; k < nStars; k++) {
-    let sx = (len - 900) * (k + 0.75) / nStars + (R() - 0.5) * 240;
-    if (nearWall(sx)) sx += 260;
-    const off = (R() < 0.5 ? -1 : 1) * (85 + R() * 30);
-    c.stars.push({ x: Math.round(sx), y: Math.round(safeY(sx, line(sx) + off, 46)), taken: -1, t: 0, ph: R() * 6.28 });
-  }
-  // friendly bats between the rings: bobbers that cross the line, loopers and hoverers
-  const nBats = { plain: 14, wind: 11, fog: 15, train: 11, swarm: 7, photo: 7 }[twist] || 12;
-  const ringXs = c.rings.map(r => r.x);
-  for (let k = 0; k < nBats; k++) {
-    let bx = 1000 + (len - 1500) * (k + R() * 0.6) / nBats;
-    // halfway between two rings (never inside a ring's doorway)
-    const after = ringXs.find(v => v > bx), before = ringXs.slice().reverse().find(v => v <= bx);
-    if (after != null && before != null && after - before > 150) bx = (after + before) / 2 + (R() - 0.5) * 40;
-    if (nearWall(bx)) continue;
-    const kind = R() < 0.5 ? 'bob' : R() < 0.55 ? 'loop' : 'hover';
-    const y0 = line(bx) + (kind === 'hover' ? (R() < 0.5 ? -1 : 1) * (28 + R() * 30) : (R() - 0.5) * 50);
-    const amp = kind === 'bob' ? 55 + R() * 45 : kind === 'loop' ? 30 + R() * 16 : 0;
-    c.bats.push({ x: Math.round(bx), y: Math.round(safeY(bx, y0, 30 + amp)), kind, amp, w: kind === 'bob' ? 1.7 + R() * 1.1 : 2.2 + R() * 0.8, ph: R() * 6.28, hitT: 0, cool: [0, 0] });
-  }
-  c.bats.sort((a, b) => a.x - b.x);
-  c.rings.sort((a, b) => a.x - b.x);
-  // decorations (looks only): ghosts cheering at the gate, a goofy skeleton on a roof waving the flag
-  c.props.push({ kind: 'skel', x: len + 250 }, { kind: 'ghost', x: len - 250, y: 150, ph: 0 }, { kind: 'ghost', x: len + 240, y: 135, ph: 2 }, { kind: 'ghost', x: len - 430, y: 118, ph: 4 });
-  return c;
-}
+/* ---------- the level ---------- */
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Broomstick Race');
+  for (const k of ['map', 'signs', 'switches', 'legend', 'tip']) delete LV[k];
+  Object.assign(LV, Land.make(380, 46, m => { m.put(8, 26, '1'); m.put(8, 28, '2'); }), {
+    big: true, ownStep: true, match: { bestOf: 5 }, act: { label: 'cast', padGlyph: 'a' },
+    cam: { zoom: 1.04, min: 0.66, look: 150, pad: [230, 150], y: 0.4, leash: false },
+    theme: { scene: 'spooktown', terrain: 'forest', skyTop: '#101a3c', skyBot: '#ffc05e', sun: 'rgba(0,0,0,0)', look: BROOM_COURSES[1].look },
+    switches: {}, signs: [], tip: 'Dive for speed, fly through the rings, grab a potion and cast it. First into the giant pumpkin wins!',
+    legend: { pip: '<kbd>W</kbd><kbd>S</kbd> fly up, down <kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>F</kbd> cast the spell', bo: '<kbd>↑</kbd><kbd>↓</kbd> fly up, down <kbd>←</kbd><kbd>→</kbd> slower, faster <kbd>/</kbd> cast the spell', pad: 'stick: fly, <span data-glyph="a"></span> or' },
+  });
+})();
 
-/* ---------- the riders ---------- */
-function broomMakeRider(k) {
-  const P = BROOM;
-  return { id: k, x: P.startX, y: P.startY[k], px: P.startX, vy: 0, base: P.cruise, burst: 0, zoomT: 0, zoomAdd: BROOM.zoomAdd, star: 0, spin: 0, wob: 0,
-    tail: 0, roofCD: 0, bumpCD: 0, finT: null, v: P.cruise,
-    // looks only (never read by the rules)
-    tilt: 0, popT: 9, pop: '', popCol: '#fff', trailT: 0, loopT: -1, flap: 0, holdT: 0, tailSaid: false, spinA: 0 };
-}
-const broomSpeed = r => r.base + r.burst + (r.zoomT > 0 ? r.zoomAdd * Math.min(1, r.zoomT / BROOM.zoomRamp) : 0) + r.tail;
-function broomVyMax(v) { const P = BROOM; return clamp(P.vyMax0 - P.vyK * (v - 180), P.vyMin, P.vyMax0); }
-function broomPop(r, text, col) { r.pop = text; r.popCol = col || '#ffffff'; r.popT = 0; }
-
-// one rider's flight for one tick. inp: { climb, dive, fast, slow } or null (no input: the broom just cruises)
-function broomFly(st, r, inp, dt, live) {
-  const P = BROOM, c = st.c;
-  r.px = r.x;
-  r.roofCD = Math.max(0, r.roofCD - dt); r.bumpCD = Math.max(0, r.bumpCD - dt);
-  r.spin = Math.max(0, r.spin - dt); r.wob = Math.max(0, r.wob - dt);
-  if (r.zoomT > 0) r.zoomT = Math.max(0, r.zoomT - dt);
-  const spinning = r.spin > 0;
-  const tv = !inp || spinning ? P.cruise : inp.fast ? P.fast : inp.slow ? P.slow : P.cruise;
-  if (!spinning) r.base = approach(r.base, tv, (r.base < tv ? P.accX : P.decX) * dt);
-  r.burst *= Math.exp(-P.burstK * dt); if (r.burst < 1) r.burst = 0;
-  const v = broomSpeed(r); r.v = v;
-  const vyMax = broomVyMax(v);
-  const dir = !inp || spinning ? 0 : (inp.climb ? -1 : 0) + (inp.dive ? 1 : 0);
-  if (dir) r.vy = approach(r.vy, dir * vyMax * (r.wob > 0 ? 0.6 : 1), P.vyAcc * dt);
-  else r.vy = approach(r.vy, 0, (spinning ? P.vyDec * 0.5 : P.vyDec) * dt);
-  const wind = broomGustAt(c, r.x);
-  r.x += v * dt; r.y += (r.vy + wind) * dt;
-  if (r.y < P.top) { r.y = P.top; r.vy = Math.max(0, r.vy); }
-  const fl = broomFloorAt(c, r.x);
-  if (r.y > fl) {
-    r.y = Math.max(fl, r.y - 900 * dt);   // (slides up a wall or chimney face over a few frames: it used to pop up 50 px in one step)
-    if (fl >= P.floorY - P.R - 1) r.vy = Math.min(r.vy, 0); // just the bottom of the sky (over the street): no bounce
-    else if (r.vy >= 0 || wind > 0) {
-      r.vy = -P.roofBounce;
-      if (r.roofCD <= 0) {
-        r.base = Math.max(P.slow * 0.8, r.base * P.roofSlow); r.roofCD = P.roofCD;
-        if (live) { broomPop(r, 'Boing!', '#ffe6a8'); st.stat.boings[r.id]++; }
-        Sfx.play('broomBoing', r.id); broomPuff(st, r.x, r.y + 14, 5, 'rgba(230,220,250,0.9)');
-      }
-    }
-  }
-  // looks
-  r.tilt += (clamp(-(r.vy + wind) / 700, -0.35, 0.35) - r.tilt) * Math.min(1, dt * 10);
-  r.flap += dt * (6 + v / 60);
-  if (spinning) r.spinA += dt * 17; else r.spinA = 0;
-}
-
-function broomZoom(st, r) {
-  if (!r.star) { if (r.noStarT <= 0 || r.noStarT === undefined) { Sfx.play('broomNope', r.id); r.noStarT = 0.4; } return; }
-  const gold = r.star === 2;
-  r.star = 0; r.zoomT = gold ? BROOM.goldZoomT : BROOM.zoomT; r.zoomAdd = gold ? BROOM.goldZoomAdd : BROOM.zoomAdd; r.zoomGold = gold; r.spin = 0; r.holdT = 0;
-  st.stat.zooms[r.id]++;
-  broomPop(r, gold ? 'GOLD ZOOM!' : 'ZOOM!', C.gold);
-  Sfx.play('broomZoom', r.id); rumble(r.id, 0.25, 0.5, 140);
-  for (let k = 0; k < 16; k++) { const a = broomVR() * Math.PI * 2, s = 60 + broomVR() * 160; broomFx(st, r.x - 20, r.y, Math.cos(a) * s - 120, Math.sin(a) * s, 0.5, k % 2 ? C.gold : '#fff6c8', 3.5, 0); }
-  st.vis.shock.push({ x: r.x, y: r.y, t: 0 });
-}
-
-// rings: a rider crossing a ring's x this tick goes through it cleanly, clinks the rim, or misses it
-function broomRings(st, r, live) {
-  const P = BROOM, c = st.c;
-  for (const g of c.rings) {
-    if (g.x <= r.px || g.x > r.x || g.got[r.id]) continue;
-    const gy = broomRingY(g, st.t), d = Math.abs(r.y - gy);
-    if (d < P.ringIn) {
-      g.got[r.id] = true; g.flash = 0.35; g.flashId = r.id;
-      r.burst = Math.min(P.burstMax, r.burst + P.ringAdd);
-      if (live) st.stat.rings[r.id]++;
-      Sfx.play('broomRing', r.id);
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; broomFx(st, g.x, gy, Math.cos(a) * 30 - 60, Math.sin(a) * 110, 0.45, k % 2 ? PCOL[r.id] : (g.train ? BROOM_COLS.trainHi : BROOM_COLS.ringHi), 3, 0); }
-      if (g.train) {
-        g.train.got[r.id]++;
-        if (g.train.got[r.id] === g.train.n && !g.train.miss[r.id]) {
-          r.burst = Math.min(P.burstMax + P.trainAdd, r.burst + P.trainAdd);
-          if (live) st.stat.trains[r.id]++;
-          broomPop(r, 'Ring train!', BROOM_COLS.train); Sfx.play('broomTrain', r.id);
-        }
-      }
-    } else if (d < P.ringOut) {
-      g.got[r.id] = true; g.wob = 0.4;
-      if (g.train) g.train.miss[r.id] = true;
-      r.base = Math.max(P.slow, r.base - P.clinkSlow);
-      broomPop(r, 'Clink!', '#ffd7a0'); Sfx.play('broomClink', r.id);
-    } else if (g.train) g.train.miss[r.id] = true;
-  }
-}
-// stars: touch one to pick it up (one at a time; a full hand leaves it for the other broom)
-function broomStars(st, r, live) {
-  const P = BROOM, c = st.c;
-  for (const s of c.stars) {
-    if (s.taken >= 0 || Math.abs(s.x - r.x) > P.starR + 8) continue;
-    const sy = s.y + Math.sin(st.t * 2.4 + s.ph) * 6;
-    if (Math.hypot(s.x - r.x, sy - r.y) > P.starR) continue;
-    if (r.star) { if (!s.full || s.full < st.t) { s.full = st.t + 1; broomPop(r, 'Hands full!', '#d9d3ef'); } continue; }
-    s.taken = r.id; s.t = 0; r.star = 1; r.holdT = 0;
-    if (live) st.stat.stars[r.id]++;
-    broomPop(r, 'Star!', C.gold); Sfx.play('broomStar', r.id);
-    for (let k = 0; k < 12; k++) { const a = broomVR() * 6.28, sp = 50 + broomVR() * 120; broomFx(st, s.x, sy, Math.cos(a) * sp, Math.sin(a) * sp, 0.55, k % 3 ? C.gold : '#ffffff', 3, 0); }
-  }
-}
-// bats: bump one and you spin and slow down ("Squeak!"); a zooming broom just bowls it aside
-function broomBats(st, r, live) {
-  const P = BROOM, c = st.c, rr2 = (P.batR + P.R) * (P.batR + P.R);
-  for (const b of c.bats) {
-    if (b.x < r.x - 140 || b.x > r.x + 140) continue;
-    if (b.hitT > 0 || b.cool[r.id] > st.t) continue;
-    const q = broomBatPos(b, st.t), dx = q.x - r.x, dy = q.y - r.y;
-    if (dx * dx + dy * dy > rr2) continue;
-    b.hitT = P.batHitT; b.cool[r.id] = st.t + P.batCool; b.spinDir = dx >= 0 ? 1 : -1;
-    if (r.zoomT > 0) {
-      broomPop(r, 'Whee!', '#ffe6f6'); Sfx.play('broomWhee', r.id);
-      if (live) st.stat.bowled[r.id]++;
-      continue;
-    }
-    if (r.spin > 0) continue;
-    r.spin = P.spinT; r.base = Math.max(P.batMin, r.base * P.batSlow); r.burst = 0;
-    r.vy = (dy > 0 ? -1 : 1) * P.batKnock;
-    if (live) st.stat.squeaks[r.id]++;
-    broomPop(r, 'Squeak!', '#e0c8ff'); Sfx.play('broomSqueak', r.id); rumble(r.id, 0.3, 0.5, 120);
-    for (let k = 0; k < 6; k++) broomFx(st, q.x, q.y, (broomVR() - 0.5) * 120, -40 - broomVR() * 90, 0.6, '#cdb4ff', 2.5, 120, 'heart');
-  }
-}
-// the two brooms bump a little: pushed apart up and down; a zooming broom shoves the other harder
-function broomBump(st, live) {
-  const P = BROOM, [A, B] = st.riders;
-  if (A.finT != null && B.finT != null) return;
-  const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
-  if (d >= P.bumpR) return;
-  let ny = d > 1e-3 ? dy / d : (G.tickN & 1 ? 1 : -1), nx = d > 1e-3 ? dx / d : 0;
-  if (Math.abs(ny) < 0.35) ny = ny < 0 ? -0.35 : ny > 0 ? 0.35 : (G.tickN & 1 ? 0.35 : -0.35); // mostly up and down
-  const over = P.bumpR - d;
-  A.y -= ny * over / 2; B.y += ny * over / 2;
-  A.x -= nx * over * 0.15; B.x += nx * over * 0.15;
-  for (const r of [A, B]) r.y = clamp(r.y, P.top, broomFloorAt(st.c, r.x));
-  if (A.bumpCD > 0 || B.bumpCD > 0) return;
-  A.bumpCD = B.bumpCD = P.bumpCD;
-  A.vy = -Math.sign(ny) * P.bumpVy; B.vy = Math.sign(ny) * P.bumpVy;
-  const za = A.zoomT > 0, zb = B.zoomT > 0;
-  // the broom behind (or the one not zooming) loses a little speed
-  const back = za !== zb ? (za ? B : A) : (A.x < B.x ? A : B);
-  back.base = Math.max(P.slow, back.base - (za !== zb ? 70 : 30)); back.wob = za !== zb ? 0.45 : 0.25;
-  if (live) st.stat.bumps++;
-  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
-  st.vis.words.push({ x: mx, y: my - 26, text: za !== zb ? 'BONK!' : 'Bump!', t: 0, col: '#ffffff' });
-  Sfx.play('broomBonk'); rumble(0, 0.2, 0.3, 70); rumble(1, 0.2, 0.3, 70);
-  for (let k = 0; k < 6; k++) { const a = broomVR() * 6.28; broomFx(st, mx, my, Math.cos(a) * 120, Math.sin(a) * 120, 0.3, k % 2 ? '#fff6c8' : C.gold, 2.5, 0); }
-}
-// catch-up: whoever is far behind gets a gold Tailwind (more the farther behind, up to tailMax)
-function broomCatchup(st, dt, live) {
-  const P = BROOM, [A, B] = st.riders;
-  for (const r of st.riders) {
-    const o = r === A ? B : A, gap = o.x - r.x;
-    const want = live && r.finT == null && o.finT == null && !st.sd ? clamp((gap - P.tailGap) * P.tailK, 0, P.tailMax) : 0;
-    r.tail = approach(r.tail, want, 120 * dt);
-    if (live && r.tail > P.tailShow && !r.tailSaid) { r.tailSaid = true; broomPop(r, 'Tailwind!', C.gold); Sfx.play('broomTail', r.id); st.stat.tails[r.id]++; }
-    if (r.tail <= 0) r.tailSaid = false;
-  }
-}
-// the shared camera: follows the pair, keeps the leader off the right edge, and the left edge carries the trailer along
-function broomCamera(st, dt, snap) {
-  const P = BROOM, [A, B] = st.riders, cam = st.cam;
-  const lead = Math.max(A.x, B.x), avg = (A.x + B.x) / 2;
-  const want = Math.max(avg - P.camAvg, lead - P.camLead, 0);
-  cam.x = snap ? want : cam.x + (want - cam.x) * Math.min(1, dt * 5);
-  cam.x = Math.max(cam.x, lead - (W - P.camLeadMax));
-  cam.v = (cam.x - (cam.px == null ? cam.x : cam.px)) / Math.max(dt, 1e-6); cam.px = cam.x;
-  for (const r of st.riders) if (r.x < cam.x + P.edgeL) { r.x = cam.x + P.edgeL; r.carried = 0.2; }
-  for (const r of st.riders) r.carried = Math.max(0, (r.carried || 0) - dt);
-}
-
-/* ---------- looks: effects that never touch the rules ---------- */
-function broomFx(st, x, y, vx, vy, life, col, size, grav, kind) {
-  const v = st.vis; if (!v) return;
-  v.fx.push({ x, y, vx, vy, life, max: life, col, size, grav, kind: kind || 'dot' });
-  if (v.fx.length > 420) v.fx.splice(0, v.fx.length - 420);
-}
-function broomPuff(st, x, y, n, col) { for (let k = 0; k < n; k++) broomFx(st, x, y, (broomVR() - 0.5) * 110, -broomVR() * 70, 0.4, col, 3 + broomVR() * 3, 160); }
-function broomVisNew() { return { fx: [], words: [], shock: [], smoke: [], leaves: [], leafT: 0 }; }
-function broomVisTick(st, dt) {
-  const v = st.vis; if (!v) return;
-  for (const q of v.fx) { q.life -= dt; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
-  v.fx = v.fx.filter(q => q.life > 0);
-  const age = (arr, life) => { for (const e of arr) e.t += dt; return arr.filter(e => e.t < life); };
-  v.words = age(v.words, 0.8); v.shock = age(v.shock, 0.45); v.smoke = age(v.smoke, 2.4);
-  if (!st.riders || !st.c) return;
-  for (const r of st.riders) {
-    r.popT += dt;
-    if (r.loopT >= 0) r.loopT += dt;
-    // sparkle trail from the bristles (gold while zooming or with a tailwind)
-    r.trailT -= dt;
-    if (r.trailT <= 0) {
-      r.trailT = r.zoomT > 0 ? 0.012 : 0.04;
-      const gold = r.zoomT > 0 || r.tail > BROOM.tailShow;
-      broomFx(st, r.x - 46 + (broomVR() - 0.5) * 6, r.y + 6 + (broomVR() - 0.5) * 10, -40 - broomVR() * 40, (broomVR() - 0.5) * 30, gold ? 0.55 : 0.4,
-        gold ? (broomVR() < 0.5 ? C.gold : '#fff6c8') : (broomVR() < 0.5 ? PCOL[r.id] : '#ffffff'), gold ? 2.8 : 2.2, 0, 'spark');
-    }
-  }
-  // chimney smoke in view
-  const cam = st.cam;
-  if (broomVR() < dt * 3) {
-    const hs = st.c.houses.filter(h => h.chim && h.x > cam.x - 40 && h.x < cam.x + W + 40);
-    if (hs.length) { const h = hs[Math.floor(broomVR() * hs.length)]; v.smoke.push({ x: h.chim.x + h.chim.w / 2, y: h.chim.top - 4, t: 0, s: 0.7 + broomVR() * 0.6 }); }
-  }
-  // blowing leaves in the gusts
-  if (st.c.gusts.length) {
-    v.leafT -= dt;
-    if (v.leafT <= 0) {
-      v.leafT = 0.05;
-      for (const g of st.c.gusts) if (g.x1 > cam.x && g.x0 < cam.x + W) {
-        const lx = clamp(cam.x + broomVR() * W, g.x0 + 10, g.x1 - 10);
-        v.leaves.push({ x: lx, y: g.v < 0 ? BROOM.floorY + 10 : BROOM.top - 20, vy: g.v * (1.4 + broomVR() * 0.6), vx: (broomVR() - 0.5) * 40, t: 0, rot: broomVR() * 6, col: ['#ff8a2a', '#d9822b', '#c4572e', '#ffc53d'][Math.floor(broomVR() * 4)] });
-      }
-    }
-    for (const l of v.leaves) { l.t += dt; l.x += l.vx * dt; l.y += l.vy * dt; l.rot += dt * 5; }
-    v.leaves = v.leaves.filter(l => l.t < 3 && l.y > 40 && l.y < 520);
-  }
-}
-
-/* ---------- the tick ---------- */
-function broomInput(p) {
-  const i = p.input;
-  return { climb: !!(i.up || (i.jump && !broomPadJump(p.id))), dive: !!i.down, fast: !!i.right && !i.left, slow: !!i.left && !i.right };
-}
-// live = the round is live; false during the round-end banner (the brooms fly on by themselves, no rules)
-function broomTick(dt, live) {
-  const st = G.mst, P = BROOM;
-  st.t += dt;
-  for (const b of st.c.bats) if (b.hitT > 0) b.hitT = Math.max(0, b.hitT - dt);
-  for (const g of st.c.rings) { if (g.flash > 0) g.flash -= dt; if (g.wob > 0) g.wob -= dt; }
-  for (const s of st.c.stars) s.t += dt;
-  // fresh presses: zoom (the action, or A on a controller)
-  for (const r of st.riders) {
-    const p = G.players[r.id];
-    r.noStarT = (r.noStarT || 0) - dt;
-    if (live) {
-      const press = p.pendingAct || (p.pendingJump && broomPadJump(r.id));
-      if (press) broomZoom(st, r);
-      if (r.star) r.holdT += dt;
-    }
-    p.pendingAct = false; p.pendingJump = false;
-  }
-  // in versus, who moves first alternates every tick so neither player wins every bump
-  const order = G.tickN & 1 ? [st.riders[1], st.riders[0]] : st.riders;
-  for (const r of order) {
-    const inp = live && r.finT == null ? broomInput(G.players[r.id]) : null;
-    broomFly(st, r, inp, dt, live);
-    broomRings(st, r, live);
-    broomStars(st, r, live);
-    broomBats(st, r, live);
-  }
-  broomBump(st, live);
-  broomCatchup(st, dt, live);
-  broomCamera(st, dt);
-  // the finish line
-  for (const r of st.riders) {
-    if (r.finT == null && r.x >= st.c.len) {
-      const v = Math.max(1, r.v);
-      r.finT = st.t - (r.x - st.c.len) / v;
-      if (live || (G.match && G.match.phase === 'end')) {
-        const rt = r.finT - st.t0;
-        if (st.stat.best[r.id] == null || rt < st.stat.best[r.id]) st.stat.best[r.id] = rt;
-      }
-      st.gateFlash = 0.6;
-      if (!st.fin && live) st.fin = { first: r.id, wait: P.finWait };
-      Sfx.play('broomGate', r.id);
-      for (let k = 0; k < 18; k++) { const a = broomVR() * 6.28, sp = 80 + broomVR() * 200; broomFx(st, st.c.len, r.y, Math.cos(a) * sp, Math.sin(a) * sp, 0.7, ['#ff8a2a', C.gold, PCOL[r.id], '#ffffff'][k % 4], 3.5, 200); }
-    }
-  }
-  st.gateFlash = Math.max(0, (st.gateFlash || 0) - dt);
-  broomVisTick(st, dt);
-  if (!live) { broomCelebrate(st, dt); return; }
-  if (st.fin) {
-    st.fin.wait -= dt;
-    const [A, B] = st.riders;
-    if (st.fin.wait <= 0 || (A.finT != null && B.finT != null)) {
-      if (A.finT != null && B.finT != null && Math.abs(A.finT - B.finT) <= P.photo) { matchRoundEnd(-1, 'Photo finish: a dead heat!'); return; }
-      const w = A.finT != null && (B.finT == null || A.finT < B.finT) ? 0 : 1, l = st.riders[1 - w];
-      // the margin: how long the other broom still needs, at its speed, to reach the gate
-      const margin = l.finT != null ? l.finT - st.riders[w].finT : (st.c.len - l.x) / Math.max(60, l.v) + (st.t - st.riders[w].finT);
-      if (st.stat.closest == null || margin < st.stat.closest.m) st.stat.closest = { m: margin, w };
-      const why = margin < 0.25 ? 'Pumpkin first, by a whisker!' : 'Pumpkin first, by ' + margin.toFixed(1) + ' s!';
-      if (matchRoundEnd(w, why)) st.cele = { id: w, t: 0 };
-      return;
-    }
-  }
-  // a safety bell: a round that somehow runs this long goes to whoever is farther along
-  if (st.t - st.t0 > P.capT) {
-    const [A, B] = st.riders;
-    matchRoundEnd(Math.abs(A.x - B.x) < 2 ? -1 : A.x > B.x ? 0 : 1, 'Farther along at moonset!');
-  }
-}
-// round won: the winner loops the loop, ghosts cheer
-function broomCelebrate(st, dt) {
-  const ce = st.cele; if (!ce) return;
-  ce.t += dt;
-  const w = st.riders[ce.id];
-  if (ce.t >= 0.25 && w.loopT < 0) { w.loopT = 0; Sfx.play('broomCheer'); }
-}
+// on a controller the stick climbs, so its A button casts (on keys and touch, up is up)
+function broomPadJump(id) { try { const pd = padFor(padSlots(), id), s = pd && Pads.prev[pd.ix]; return !!(s && s.jump); } catch (e) { return false; } }
 
 MODES.broom = {
-  rand: Math.random,
-  setup(st, L) {
-    for (const row of L.grid) row.fill('.');
-    st.stat = { rings: [0, 0], stars: [0, 0], zooms: [0, 0], squeaks: [0, 0], bowled: [0, 0], trains: [0, 0], boings: [0, 0], tails: [0, 0], best: [null, null], closest: null, bumps: 0 };
-    const mix = BROOM_MIX.slice();
-    for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
-    st.order = ['plain', ...mix];
-    st.forceTwist = this.testTwist || null;
-    st.vis = broomVisNew();
-  },
+  setup(st) { Object.assign(st, { stat: { rings: [0, 0], close: [0, 0], casts: [0, 0], bonks: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, words: [], zap: 0 }); SPOOK.flash = 0; },
+  rider: (i, c) => ({ id: i, x: BROOM.x0, y: c.path(BROOM.x0) + (i ? 46 : -46), v: 0, vy: 0, base: BROOM.cruise, burst: 0, spin: 0, inv: 0, spell: null, held: 0, comet: 0, ghost: 0, pump: 0, draft: 0, drafted: false, stuck: 0, tow: 0, chain: 0, near: new Map(), kx: 0, tilt: 0, fin: null, web: 0, cloud: 0, puffT: 0, cheer: 0, look: 0 }),
   resetRound(n, info) {
-    const st = G.mst, m = G.match;
-    st.sd = !!info.suddenDeath;
-    st.twist = info.suddenDeath ? 'photo' : (st.forceTwist || st.order[Math.min(n, st.order.length) - 1]);
-    st.c = broomBuild(st.twist, () => this.rand());
-    st.riders = [0, 1].map(k => broomMakeRider(k));
-    st.t = 0; st.t0 = 0; st.fin = null; st.cele = null; st.gateFlash = 0; st.goldSaid = false;
-    st.vis = broomVisNew();
-    st.cam = { x: 0, px: null, v: 0 };
-    // a player 2+ rounds behind starts with a gold star (not in a sudden-death sprint)
-    const lead = m.wins[0] - m.wins[1];
-    for (const k of [0, 1]) { const behind = k === 0 ? -lead : lead; st.riders[k].goldStart = !info.suddenDeath && behind >= BROOM.goldMin; if (st.riders[k].goldStart) st.riders[k].star = 2; }
-    // the brooms are the players: hide the platformer bodies every round (matchResetPlayers revives them)
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
+    const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = broomCourse(k); st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 6400 : 0; st.R = [0, 1].map(i => this.rider(i, c)); st.R.forEach((r, i) => { r.x += from; r.y = c.path(r.x) + (i ? 46 : -46); });
+    Object.assign(st, { t: 0, t0: 0, bolts: [], swap: null, words: [], over: false, slow: 0, zap: 0, cele: 0 }); G.slow = 1; SPOOK.flash = 0; C.scene = c.scene; Lumen.look({ mist: 0, ...BROOM_COURSES[k].look });
+    const L = BROOM_COURSES[k].land; st.land = L ? Slope.make({ f: c.f, look: L, id: 'broom' + k, depth: 300, deco: (q, x, y, h) => this.deco(q, x, y, h, k) }) : null;
+    HUD.chapter(st.sd ? 'Photo Finish' : c.name, st.sd ? 'One last stretch decides it' : c.hint); this.put(st); Cam.reset();
   },
-  go() {
-    const st = G.mst; st.t0 = st.t;
-    for (const r of st.riders) for (let k = 0; k < 8; k++) broomFx(st, r.x - 40, r.y + 6, -80 - broomVR() * 120, (broomVR() - 0.5) * 80, 0.5, k % 2 ? PCOL[r.id] : '#ffffff', 3, 0, 'spark');
-    Sfx.play('broomWhoosh');
-  },
-  step(dt) { broomTick(dt, true); },
-  idle(dt) {
-    const st = G.mst, m = G.match; if (!st.riders) return;
-    if (m.phase === 'end' && m.end && m.end.winner >= 0 && !st.cele) st.cele = { id: m.end.winner, t: 0 };
-    if (m.phase === 'end') { broomTick(dt, false); return; }
-    // before GO: hovering at the start, bats flutter, rings bob
-    st.t += dt;
-    for (const r of st.riders) { r.flap += dt * 6; broomClearPress(G.players[r.id]); }
-    broomVisTick(st, dt);
-    broomCamera(st, dt, true);
-    if (m.phase === 'count' && !st.goldSaid && m.t >= 0.05) {
-      st.goldSaid = true;
-      for (const r of st.riders) if (r.goldStart) { Sfx.play('broomGold', r.id); for (let k = 0; k < 10; k++) { const a = broomVR() * 6.28; broomFx(st, r.x, r.y - 34, Math.cos(a) * 90, Math.sin(a) * 90, 0.5, C.gold, 3, 0); } }
-    }
-  },
-  tiebreak() {
-    const s = G.mst.stat.rings; if (s[0] === s[1]) return -1;
-    return { winner: s[0] > s[1] ? 0 : 1, reason: 'Most clean rings this match!' };
-  },
-  draw() { broomDrawWorld(); },
-  drawTop() { broomDrawTop(); },
-  hud() { broomHud(); },
-  stats() {
-    const s = G.mst.stat, f = t => (t == null ? '–' : t.toFixed(1)), g = t => (t == null ? '–' : String(Math.round(t)));
-    const out = [
-      { label: 'Clean rings', values: s.rings.slice() },
-      { label: 'Stars zoomed', values: s.zooms.slice() },
-      { label: 'Bat squeaks', values: s.squeaks.slice() },
-      // whole seconds here ("22.1 – 20.5" wraps onto two lines in a desktop tile); the line below gives the tenths
-      { label: 'Best secs', values: [g(s.best[0]), g(s.best[1])] },
-    ];
-    const fast = s.best[0] == null && s.best[1] == null ? null : s.best[1] == null || (s.best[0] != null && s.best[0] <= s.best[1]) ? 0 : 1;
-    const fastTxt = fast == null ? '' : ' Fastest: ' + NAMES[fast] + ', ' + f(s.best[fast]) + ' s.';
-    if (s.closest) out.push((s.closest.m < 0.25 ? 'Closest finish: ' + NAMES[s.closest.w] + ' by a whisker!' : 'Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.') + fastTxt);
-    else if (fastTxt) out.push(fastTxt.trim());
-    const tr = s.trains[0] + s.trains[1], bw = s.bowled[0] + s.bowled[1];
-    if (tr > 0) out.push('Whole ring trains: ' + tr + '!');
-    else if (bw > 0) out.push('Bats bowled over by a zoom: ' + bw + ' (they loved it).');
-    return out;
-  },
-  // test access for the bot harness (no window globals)
-  test: { BROOM, BROOM_TWISTS, build: broomBuild, groundY: broomGroundY, floorAt: broomFloorAt, ringY: broomRingY, batPos: broomBatPos, gustAt: broomGustAt },
-};
-// nothing pressed before GO carries into the race
-function broomClearPress(p) { p.pendingAct = false; p.pendingJump = false; }
+  deco(c, x, y, h, k) { const A = BROOM_COURSES[k]; if (h % 9 === 0) SPOOK.pumpkin(c, x, y - 5, 7 + h % 5, { face: h % 5, seed: h % 11 }); else if (h % 9 === 1) SPOOK.stone(c, x, y + 1, 22 + h % 12, h % 4, { col: A.stone }); else if (h % 9 === 2) Brush.fern(c, x, y + 1, 15 + h % 9, { leaf: A.land.grass }, h % 7); else if (k === 2 && h % 9 === 3) Brush.mushroom(c, x, y + 1, 15 + h % 10, { cap: '#6ff0d0' }, h % 5); },
+  put(st) { st.R.forEach((r, i) => { const p = G.players[i]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 }); }); },
+  go() { const st = G.mst; st.t0 = st.t; Sfx.play('broomWhoosh'); st.R.forEach(r => { r.burst = 70; for (let i = 0; i < 10; i++) FX.smoke(r.x - 40, r.y + 6, 1, 'rgba(255,255,255,0.7)', 8); }); },
 
-/* ---------- drawing ---------- */
-function broomStarShape(x, y, r, col, rot = 0) {
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + rot + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
-  ctx.closePath(); ctx.fill();
-}
-function broomDrawSky(st) {
-  const cam = st.cam;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#1d1640'); g.addColorStop(0.45, '#3b2766'); g.addColorStop(0.8, '#8a4a78'); g.addColorStop(1, '#e8845a');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // twinkly stars
-  for (let i = 0; i < 70; i++) {
-    const sx = ((i * 137.5 - cam.x * 0.02) % W + W) % W, sy = 8 + (i * 61) % 300, tw = 0.45 + 0.55 * Math.abs(Math.sin(G.clock * (0.8 + (i % 5) * 0.3) + i));
-    ctx.globalAlpha = tw * (sy < 220 ? 1 : 0.5); ctx.fillStyle = i % 7 ? '#fff6dc' : '#ffd77a';
-    if (i % 9 === 0) broomStarShape(sx, sy, 3.2, ctx.fillStyle, 0); else { circle(sx, sy, i % 3 ? 1.1 : 1.6); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  // the big orange harvest moon, with a sleepy smile
-  const mx = 690 - ((cam.x * 0.025) % 1400), my = 150;
-  if (mx > -140) {
-    const gl = ctx.createRadialGradient(mx, my, 70, mx, my, 190);
-    gl.addColorStop(0, 'rgba(255,170,90,0.42)'); gl.addColorStop(1, 'rgba(255,170,90,0)');
-    ctx.fillStyle = gl; circle(mx, my, 190); ctx.fill();
-    ctx.fillStyle = '#ffb45e'; circle(mx, my, 86); ctx.fill();
-    ctx.fillStyle = '#ffc57a'; circle(mx - 18, my - 20, 64); ctx.fill();
-    ctx.fillStyle = 'rgba(214,120,58,0.35)';
-    for (const [cx, cy, cr] of [[-40, 30, 13], [30, 42, 9], [44, -30, 11], [-10, -52, 7], [52, 12, 6]]) { circle(mx + cx, my + cy, cr); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(150,70,40,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(mx - 24, my - 4, 9, 0.25, Math.PI - 0.25); ctx.stroke();
-    ctx.beginPath(); ctx.arc(mx + 22, my - 4, 9, 0.25, Math.PI - 0.25); ctx.stroke();
-    ctx.beginPath(); ctx.arc(mx, my + 18, 16, 0.4, Math.PI - 0.4); ctx.stroke();
-    ctx.lineCap = 'butt';
-    ctx.fillStyle = 'rgba(255,120,120,0.25)'; circle(mx - 40, my + 14, 9); ctx.fill(); circle(mx + 40, my + 14, 9); ctx.fill();
-  }
-  // wispy clouds drifting
-  ctx.fillStyle = 'rgba(200,170,230,0.16)';
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 260 - cam.x * 0.06 - G.clock * 6) % (W + 300) + W + 300) % (W + 300) - 150, cy = 70 + (i * 47) % 190;
-    ctx.beginPath(); ctx.ellipse(cx, cy, 90, 13, 0, 0, Math.PI * 2); ctx.ellipse(cx + 40, cy - 8, 55, 11, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // far hills with a crooked little manor and tiny bats
-  const off = cam.x * 0.12;
-  ctx.fillStyle = '#4a3070'; ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 16) ctx.lineTo(x, 360 + Math.sin((x + off) * 0.006 + 1.2) * 28 + Math.sin((x + off) * 0.017) * 10);
-  ctx.lineTo(W, H); ctx.fill();
-  const MW = 1500, mxp = ((900 - off) % MW + MW) % MW - 200;
-  ctx.fillStyle = '#3a2560';
-  ctx.fillRect(mxp, 300, 60, 60); ctx.fillRect(mxp + 46, 280, 22, 80);
-  ctx.beginPath(); ctx.moveTo(mxp - 6, 302); ctx.lineTo(mxp + 30, 272); ctx.lineTo(mxp + 66, 302); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(mxp + 42, 282); ctx.lineTo(mxp + 57, 254); ctx.lineTo(mxp + 72, 282); ctx.fill();
-  ctx.fillStyle = 'rgba(255,215,122,0.8)'; ctx.fillRect(mxp + 12, 316, 8, 10); ctx.fillRect(mxp + 34, 316, 8, 10); ctx.fillRect(mxp + 53, 292, 6, 8);
-  for (let i = 0; i < 3; i++) {
-    const bx = ((i * 330 - cam.x * 0.1 + G.clock * (14 + i * 5)) % (W + 100) + W + 100) % (W + 100) - 50, by = 120 + i * 50 + Math.sin(G.clock * 2 + i) * 10, f = Math.sin(G.clock * 12 + i * 2) * 4;
-    ctx.strokeStyle = 'rgba(40,24,70,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx - 7, by - f); ctx.quadraticCurveTo(bx - 3, by + 2, bx, by); ctx.quadraticCurveTo(bx + 3, by + 2, bx + 7, by - f); ctx.stroke();
-  }
-  // a row of far houses with lit windows
-  const off2 = cam.x * 0.32, RW = 120;
-  ctx.fillStyle = '#2f2050';
-  for (let i = -1; i < W / RW + 2; i++) {
-    const k = Math.floor(off2 / RW) + i, x = k * RW - off2, h = 50 + broomHash(k, 3) * 50, w = 70 + broomHash(k, 4) * 40;
-    ctx.fillStyle = '#2f2050'; ctx.fillRect(x, 470 - h, w, h + 40);
-    ctx.beginPath(); ctx.moveTo(x - 6, 472 - h); ctx.lineTo(x + w / 2, 440 - h - broomHash(k, 5) * 20); ctx.lineTo(x + w + 6, 472 - h); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,190,150,0.16)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 6, 472 - h); ctx.lineTo(x + w / 2, 440 - h - broomHash(k, 5) * 20); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,215,122,0.55)';
-    for (let j = 0; j < 3; j++) if (broomHash(k, j + 9) > 0.45) ctx.fillRect(x + 10 + j * (w - 26) / 2, 486 - h, 6, 8);
-  }
-}
-// a house's still picture (walls, windows, door, roof, chimney) painted on g in world coordinates; the cat (its tail
-// swishes) and the lantern (it flickers) are drawn live over it by broomDrawHouse
-function broomPaintHouse(g, h) {
-  const K = BROOM_COLS, x = h.x, w = h.w, y0 = h.wallTop, base = BROOM.street;
-  // walls
-  g.fillStyle = K.wall[h.col]; g.fillRect(x, y0, w, base - y0 + 40);
-  // clapboard siding, a stone footing and the soft shadow under the eaves
-  g.fillStyle = 'rgba(20,10,40,0.16)'; for (let yy = y0 + 9; yy < base; yy += 9) g.fillRect(x, yy, w, 1.4);
-  g.fillStyle = 'rgba(255,255,255,0.04)'; for (let yy = y0 + 10.4; yy < base; yy += 9) g.fillRect(x, yy, w, 1);
-  g.fillStyle = 'rgba(20,10,40,0.3)'; g.fillRect(x, y0, w, 6);
-  // a little moss and weather streaks under the eaves
-  g.fillStyle = 'rgba(20,10,40,0.12)'; for (let k = 0; k < 3; k++) { const sx = x + 10 + broomHash(h.seed, k + 40) * (w - 20); g.fillRect(sx, y0 + 6, 2, 10 + broomHash(h.seed, k + 50) * 18); }
-  g.fillStyle = '#3a2a4a'; g.fillRect(x - 2, base - 8, w + 4, 8);
-  g.fillStyle = 'rgba(255,255,255,0.08)'; for (let bx = x + (h.seed % 9); bx < x + w - 6; bx += 16) g.fillRect(bx, base - 7, 10, 2);
-  g.fillStyle = 'rgba(10,5,20,0.45)'; for (let bx = x + (h.seed % 9) - 3; bx < x + w; bx += 16) g.fillRect(bx, base - 8, 1.2, 8);
-  g.fillRect(x - 2, base - 4.4, w + 4, 0.8);
-  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x - 2, base - 8, w + 4, 1);
-  g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x, y0, 6, base - y0);
-  g.fillStyle = 'rgba(20,10,40,0.25)'; g.fillRect(x + w - 8, y0, 8, base - y0);
-  // corner boards with a lit edge and nail heads
-  const wallC = K.wall[h.col];
-  g.fillStyle = tint(wallC, 0.12); g.fillRect(x, y0 + 4, 4, base - y0 - 12); g.fillStyle = shade(wallC, 0.35); g.fillRect(x + w - 4, y0 + 4, 4, base - y0 - 12);
-  g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x, y0 + 4, 1, base - y0 - 12);
-  g.fillStyle = 'rgba(10,5,20,0.4)'; for (let yy = y0 + 14; yy < base - 10; yy += 18) { g.fillRect(x + 1.5, yy, 1, 1); g.fillRect(x + w - 2.5, yy, 1, 1); }
-  // windows (lit, with a cross frame) and a door
-  const nw = Math.max(1, Math.floor((w - 30) / 44));
-  for (let i = 0; i < nw; i++) {
-    const wx = x + 18 + i * (w - 36) / Math.max(1, nw) + ((w - 36) / Math.max(1, nw) - 20) / 2, wy = y0 + 14, lit = broomHash(h.seed, i) > 0.25;
-    if (w > 70 && broomHash(h.seed, i + 60) > 0.4) {   // shutters
-      const sc = shade(K.wall[h.col], 0.45);
-      for (const sx of [wx - 11, wx + 23]) { g.fillStyle = sc; g.fillRect(sx, wy - 2, 8, 26); g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(sx, wy - 2, 8, 1); g.fillStyle = 'rgba(10,5,20,0.35)'; for (let yy = wy + 2; yy < wy + 22; yy += 4) g.fillRect(sx + 1, yy, 6, 1); }
+  /* ---------- flying ---------- */
+  word(r, str, col, size = 19) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; r.w = fxAdd({ kind: 'word', str, x: r.x + 20, y: r.y - 34, vx: r.v * 0.75, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
+  step(dt) { this.tick(G.mst, dt, true); },
+  tick(st, dt, live) {
+    const c = st.c, R = st.R; st.t += dt; SPOOK.flash = Math.max(0, SPOOK.flash - dt * 3); for (const it of c.items) { if (it.hitT > 0) it.hitT -= dt; if (it.torn) it.torn += dt; } for (const g of c.rings) g.hit = Math.max(0, g.hit - dt * 2); for (const q of c.pots) for (const i of [0, 1]) q.off[i] = Math.max(0, q.off[i] - dt);
+    for (const r of G.tickN & 1 ? [R[1], R[0]] : R) {
+      const p = G.players[r.id], i = p.input, up = i.up || (i.jump && !broomPadJump(r.id)), on = live && r.fin === null && r.spin <= 0; if (live && (p.pendingAct || (p.pendingJump && broomPadJump(r.id)))) this.cast(st, r); p.pendingAct = p.pendingJump = false;
+      this.fly(st, r, on ? (i.down ? 1 : 0) - (up ? 1 : 0) : 0, on ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, dt, live); if (r.fin === null) { this.pick(st, r, live); if (live) this.danger(st, r); }
     }
-    g.fillStyle = 'rgba(20,10,40,0.45)'; rrOn(g, wx - 3, wy - 3, 26, 28, 4); g.fill();
-    g.fillStyle = 'rgba(255,230,200,0.22)'; g.fillRect(wx - 4, wy + 23, 28, 3);
-    g.fillStyle = lit ? K.win : K.winDk; rrOn(g, wx, wy, 20, 22, 3); g.fill();
-    if (lit) { g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(wx + 2.5, wy + 2.5, 5, 6); }
-    if (lit) { g.fillStyle = 'rgba(255,215,122,0.18)'; circleOn(g, wx + 10, wy + 11, 20); g.fill(); }
-    g.strokeStyle = 'rgba(30,20,50,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(wx + 10, wy); g.lineTo(wx + 10, wy + 22); g.moveTo(wx, wy + 11); g.lineTo(wx + 20, wy + 11); g.stroke();
-    g.fillStyle = '#3a2a4a'; g.fillRect(wx - 5, wy + 23, 30, 3); g.fillStyle = 'rgba(255,230,200,0.3)'; g.fillRect(wx - 5, wy + 23, 30, 1);
-    if (lit && broomHash(h.seed, i + 5) > 0.8) { // a little ghost peeking out of a window
-      g.fillStyle = '#f6f0ff'; g.beginPath(); g.arc(wx + 6, wy + 14, 5, Math.PI, 0); g.lineTo(wx + 11, wy + 21); g.lineTo(wx + 1, wy + 21); g.fill();
-      g.fillStyle = C.ink; circleOn(g, wx + 4.5, wy + 14, 1); g.fill(); circleOn(g, wx + 7.5, wy + 14, 1); g.fill();
-    }
-  }
-  if (base - y0 > 60) { g.fillStyle = 'rgba(20,10,40,0.4)'; rrOn(g, x + w * 0.5 - 12, base - 33, 24, 33, 9); g.fill(); g.fillStyle = '#2a1c30'; rrOn(g, x + w * 0.5 - 9, base - 30, 18, 30, 7); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w * 0.5, base - 28); g.lineTo(x + w * 0.5, base); g.stroke();
-    g.strokeStyle = 'rgba(10,5,20,0.5)'; g.strokeRect(x + w * 0.5 - 6.5, base - 22, 5, 8); g.strokeRect(x + w * 0.5 + 1.5, base - 22, 5, 8); g.strokeRect(x + w * 0.5 - 6.5, base - 11, 5, 8); g.strokeRect(x + w * 0.5 + 1.5, base - 11, 5, 8);
-    g.strokeStyle = 'rgba(255,220,180,0.18)'; g.beginPath(); g.arc(x + w * 0.5, base - 23, 9, Math.PI * 1.1, Math.PI * 1.6); g.stroke();
-    g.fillStyle = '#4a3a5a'; g.fillRect(x + w * 0.5 - 14, base - 3, 28, 3); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + w * 0.5 - 14, base - 3, 28, 0.8);
-    g.fillStyle = '#a8802a'; circleOn(g, x + w * 0.5 + 4.4, base - 14.6, 1.9); g.fill(); g.fillStyle = C.gold; circleOn(g, x + w * 0.5 + 4, base - 15, 1.6); g.fill(); }
-  // roof
-  g.fillStyle = K.roof[h.roofCol];
-  if (h.flat) {
-    g.fillRect(x - 6, y0 - 8, w + 12, 10); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x - 6, y0 - 8, w + 12, 3);
-    g.fillStyle = 'rgba(10,5,20,0.4)'; for (let bx = x - 6 + 14; bx < x + w + 6; bx += 16) g.fillRect(bx, y0 - 8, 1.2, 10);
-    g.fillRect(x - 6, y0 + 1, w + 12, 1);
-    g.fillStyle = 'rgba(255,200,140,0.22)'; g.fillRect(x - 6, y0 - 8, w + 12, 1);
-  }
-  else {
-    g.beginPath(); g.moveTo(x - 10, y0 + 2); g.lineTo(x + w / 2, h.peak); g.lineTo(x + w + 10, y0 + 2); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(20,10,40,0.22)'; g.beginPath(); g.moveTo(x + w / 2, h.peak); g.lineTo(x + w + 10, y0 + 2); g.lineTo(x + w / 2, y0 + 2); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(20,10,40,0.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 10, y0 + 2); g.lineTo(x + w + 10, y0 + 2); g.stroke();
-    g.save(); g.beginPath(); g.moveTo(x - 10, y0 + 2); g.lineTo(x + w / 2, h.peak); g.lineTo(x + w + 10, y0 + 2); g.closePath(); g.clip();
-    const rows = Math.max(3, Math.round((y0 - h.peak) / 8)), rh = (y0 + 2 - h.peak) / rows, sw = 9;
-    g.fillStyle = 'rgba(255,255,255,0.05)'; g.beginPath();
-    for (let k = 0; k < rows; k++) if (k % 2) { const yy = h.peak + k * rh; g.rect(x - 10, yy, w + 20, rh); }
-    g.fill();
-    // the scallops: each shingle's round foot, a dark line under it and a lit lip
-    g.strokeStyle = 'rgba(10,5,25,0.45)'; g.lineWidth = 1.1; g.beginPath();
-    for (let k = 1; k <= rows; k++) { const yy = h.peak + k * rh, off = (k % 2) * sw / 2; for (let sx = x - 10 - off; sx < x + w + 10; sx += sw) { g.moveTo(sx, yy - 2); g.quadraticCurveTo(sx + sw / 2, yy + 1.5, sx + sw, yy - 2); } }
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.1)'; g.lineWidth = 0.9; g.beginPath();
-    for (let k = 1; k <= rows; k++) { const yy = h.peak + k * rh, off = (k % 2) * sw / 2; for (let sx = x - 10 - off; sx < x + w + 10; sx += sw) { g.moveTo(sx + 2, yy - rh + 1.5); g.lineTo(sx + sw - 2, yy - rh + 1.5); } }
-    g.stroke();
-    // a few odd shingles: a darker one, a slipped one
-    g.fillStyle = 'rgba(10,5,25,0.25)';
-    for (let k = 0; k < 4; k++) { const rr2 = 1 + Math.floor(broomHash(h.seed, k + 70) * (rows - 1)), yy = h.peak + rr2 * rh, sx = x + broomHash(h.seed, k + 80) * w; g.fillRect(sx, yy - rh + 1, sw - 1, rh - 2); }
-    g.restore();
-    // fascia board along the eaves and a ridge cap
-    g.fillStyle = shade(K.roof[h.roofCol], 0.4); g.fillRect(x - 10, y0 + 1, w + 20, 3);
-    g.fillStyle = 'rgba(255,200,140,0.18)'; g.fillRect(x - 10, y0 + 1, w + 20, 0.8);
-    g.fillStyle = shade(K.roof[h.roofCol], 0.3); circleOn(g, x + w / 2, h.peak + 1, 2.6); g.fill();
-    g.strokeStyle = 'rgba(255,200,140,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 10, y0 + 2); g.lineTo(x + w / 2, h.peak); g.stroke(); // moonlit edge
-    if (h.peak < y0 - 50) {   // attic window, framed with a cross bar
-      g.fillStyle = shade(K.roof[h.roofCol], 0.5); circleOn(g, x + w / 2, h.peak + 26, 8.5); g.fill();
-      g.fillStyle = h.seed % 2 ? K.win : 'rgba(255,215,122,0.75)'; circleOn(g, x + w / 2, h.peak + 26, 6); g.fill();
-      g.strokeStyle = 'rgba(30,20,50,0.7)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x + w / 2 - 6, h.peak + 26); g.lineTo(x + w / 2 + 6, h.peak + 26); g.moveTo(x + w / 2, h.peak + 20); g.lineTo(x + w / 2, h.peak + 32); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.4)'; circleOn(g, x + w / 2 - 2.5, h.peak + 23.5, 1.4); g.fill();
-    }
-  }
-  if (h.chim) {
-    const c = h.chim;
-    g.fillStyle = '#7a4a5a'; g.fillRect(c.x, c.top, c.w, y0 - c.top);
-    g.fillStyle = 'rgba(20,10,30,0.3)'; g.fillRect(c.x + c.w - 4, c.top, 4, y0 - c.top);
-    g.fillStyle = 'rgba(255,200,160,0.18)'; g.fillRect(c.x, c.top, 2, y0 - c.top);
-    g.fillStyle = '#5a3444'; g.fillRect(c.x - 3, c.top - 2, c.w + 6, 7);
-    g.strokeStyle = 'rgba(30,10,20,0.35)'; g.lineWidth = 1;
-    for (let yy = c.top + 12; yy < y0; yy += 9) { g.beginPath(); g.moveTo(c.x, yy); g.lineTo(c.x + c.w, yy); g.stroke(); }
-    g.beginPath();
-    for (let yy = c.top + 3, k = 0; yy < y0; yy += 9, k++) for (let bx = c.x + (k % 2 ? 4 : 9); bx < c.x + c.w - 1; bx += 10) { g.moveTo(bx + 0.5, Math.max(c.top + 5, yy)); g.lineTo(bx + 0.5, Math.min(y0, yy + 9)); }
-    g.stroke();
-    g.fillStyle = 'rgba(255,200,160,0.1)'; for (let yy = c.top + 13; yy < y0; yy += 9) g.fillRect(c.x, yy, c.w, 1);
-    g.fillStyle = 'rgba(30,10,20,0.18)'; for (let k = 0; k < 3; k++) { const bx = c.x + broomHash(h.seed, k + 90) * (c.w - 8), by = c.top + 14 + broomHash(h.seed, k + 95) * Math.max(1, y0 - c.top - 24); g.fillRect(bx, by, 8, 7); }
-    g.fillStyle = '#5a3444'; g.fillRect(c.x - 3, c.top - 2, c.w + 6, 7);
-    g.fillStyle = 'rgba(255,200,160,0.3)'; g.fillRect(c.x - 3, c.top - 2, c.w + 6, 1.2);
-    g.fillStyle = 'rgba(20,5,15,0.4)'; g.fillRect(c.x - 3, c.top + 4, c.w + 6, 1);
-    g.fillStyle = '#1a0f1a'; g.fillRect(c.x + 2, c.top - 2, c.w - 4, 2);
-  }
-}
-// still pictures of houses and tree crowns, made with the rk kit's picture maker (copied on whole pixels without
-// smoothing) and kept only while near the screen: a course has about 60 houses, too many to keep them all
-const BROOM_PICS = new Map();
-function broomPic(key, w, h, ox, oy, paint) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W));
-  let sp = BROOM_PICS.get(key);
-  if (sp && sp.sc === sc) { BROOM_PICS.delete(key); BROOM_PICS.set(key, sp); return sp; }
-  sp = rkPic(key, w, h, ox, oy, paint); _sprites.delete('rk|' + key); sp.sc = sc;
-  BROOM_PICS.delete(key); BROOM_PICS.set(key, sp);
-  while (BROOM_PICS.size > 24) BROOM_PICS.delete(BROOM_PICS.keys().next().value);
-  return sp;
-}
-function broomDrawHouse(h) {
-  const x = h.x, w = h.w, y0 = h.wallTop, base = BROOM.street;
-  // the picture's box: the roof overhangs 10 px each side; the top is the roof peak, flat roof or chimney cap
-  const top = Math.floor(Math.min(h.flat ? y0 - 8 : h.peak, h.chim ? h.chim.top - 2 : 1e9)) - 6, x0 = Math.floor(x) - 16;
-  const key = 'broomHouse|' + [x, w, y0, h.peak, h.flat ? 1 : 0, h.col, h.roofCol, h.seed, h.chim ? h.chim.x + ',' + h.chim.w + ',' + h.chim.top : '-'].join('|');
-  blitSprite(broomPic(key, Math.ceil(x + w) + 16 - x0, base + 46 - top, 0, 0, g => { g.translate(-x0, -top); broomPaintHouse(g, h); }), x0, top);
-  if (h.cat) { // a black cat on the roof, tail curling
-    const cx = x + w * 0.72, cy = h.peak + (y0 - h.peak) * 0.44 * 2 * 0.5 + 2;
-    ctx.fillStyle = '#161026'; ctx.beginPath(); ctx.ellipse(cx, cy - 6, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); circle(cx + 6, cy - 14, 5); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(cx + 2, cy - 17); ctx.lineTo(cx + 3, cy - 23); ctx.lineTo(cx + 6, cy - 18); ctx.moveTo(cx + 7, cy - 18); ctx.lineTo(cx + 10, cy - 23); ctx.lineTo(cx + 11, cy - 16); ctx.fill();
-    ctx.strokeStyle = '#161026'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 7, cy - 4); ctx.quadraticCurveTo(cx - 16, cy - 8 + Math.sin(G.clock * 2) * 3, cx - 12, cy - 18); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = '#c8ff6a'; circle(cx + 4.5, cy - 15, 1.2); ctx.fill(); circle(cx + 8, cy - 15, 1.2); ctx.fill();
-  }
-  if (h.lantern) broomDrawPumpkin(h.lantern < 0 ? x + 16 : x + w - 18, base - 8, 9, true);
-}
-function broomDrawPumpkin(x, y, r, lit) {
-  const K = BROOM_COLS;
-  ctx.fillStyle = K.pumpkin; ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = K.pumpkinDk; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y, r * 0.45, r, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = K.stem; ctx.fillRect(x - 1.5, y - r - 4, 3, 5);
-  if (lit) {
-    const fl = 0.8 + 0.2 * Math.sin(G.clock * 9 + x);
-    ctx.fillStyle = 'rgba(255,215,122,' + (0.25 * fl) + ')'; circle(x, y, r * 2.2); ctx.fill();
-    ctx.fillStyle = '#ffe28a';
-    ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.15); ctx.lineTo(x - r * 0.3, y - r * 0.55); ctx.lineTo(x - r * 0.1, y - r * 0.15); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x + r * 0.1, y - r * 0.15); ctx.lineTo(x + r * 0.3, y - r * 0.55); ctx.lineTo(x + r * 0.6, y - r * 0.15); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - r * 0.6, y + r * 0.2); ctx.quadraticCurveTo(x, y + r * 0.8, x + r * 0.6, y + r * 0.2); ctx.quadraticCurveTo(x, y + r * 0.45, x - r * 0.6, y + r * 0.2); ctx.fill();
-  }
-}
-// a tree's still picture (trunk and crown) painted on g in world coordinates; the owl (it blinks) is drawn live
-function broomPaintTree(g, t) {
-  const cols = [['#8a3a2e', '#a84a32'], ['#9a5a24', '#b87030'], ['#5a3a6a', '#704a82']][t.col];
-  g.fillStyle = '#2e1f2e'; g.beginPath(); g.moveTo(t.x - 7, BROOM.street + 10); g.lineTo(t.x - 4, t.y); g.lineTo(t.x + 4, t.y); g.lineTo(t.x + 8, BROOM.street + 10); g.fill();
-  g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(t.x - 2, BROOM.street + 6); g.lineTo(t.x - 1, t.y + t.r * 0.6); g.moveTo(t.x + 3, BROOM.street + 2); g.lineTo(t.x + 2, t.y + t.r * 0.7); g.stroke();
-  g.fillStyle = 'rgba(255,220,200,0.12)'; g.fillRect(t.x - 5, t.y + t.r * 0.5, 1.5, BROOM.street - t.y - t.r * 0.5);
-  g.fillStyle = cols[0]; circleOn(g, t.x, t.y, t.r); g.fill();
-  // leaf clumps round the edge
-  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + (t.seed || 1) * 0.1, q = broomHash(t.seed || 1, k + 50); g.fillStyle = k % 3 ? cols[0] : cols[1]; circleOn(g, t.x + Math.cos(a) * t.r * 0.86, t.y + Math.sin(a) * t.r * 0.86, t.r * (0.22 + q * 0.12)); g.fill(); }
-  g.fillStyle = 'rgba(20,10,40,0.25)'; g.beginPath(); g.arc(t.x, t.y, t.r, 0.1, Math.PI - 0.1); g.fill();
-  g.fillStyle = cols[1]; circleOn(g, t.x - t.r * 0.3, t.y - t.r * 0.3, t.r * 0.62); g.fill(); circleOn(g, t.x + t.r * 0.4, t.y - t.r * 0.1, t.r * 0.45); g.fill();
-  g.fillStyle = 'rgba(255,220,180,0.14)'; circleOn(g, t.x - t.r * 0.42, t.y - t.r * 0.45, t.r * 0.3); g.fill();
-  g.strokeStyle = shade(cols[0], 0.4); g.lineWidth = 1; g.beginPath();
-  for (let k = 0; k < 6; k++) { const q = broomHash(t.seed || 1, k + 60), a = q * Math.PI * 2, rr2 = t.r * (0.3 + broomHash(t.seed || 1, k + 66) * 0.5), lx = t.x + Math.cos(a) * rr2, ly = t.y + Math.sin(a) * rr2; g.moveTo(lx - 2.5, ly + 1); g.quadraticCurveTo(lx, ly - 2, lx + 2.5, ly + 1); }
-  g.stroke();
-  g.fillStyle = cols[1]; for (let k = 0; k < 4; k++) { const q = broomHash(t.seed || 1, k + 20); circleOn(g, t.x - t.r * 0.8 + q * t.r * 1.6, t.y + t.r * 0.2 + broomHash(t.seed || 1, k + 30) * t.r * 0.5, 2.2); g.fill(); }
-}
-function broomDrawTree(t) {
-  const x0 = Math.floor(t.x - t.r * 1.2) - 4, y0 = Math.floor(t.y - t.r * 1.2) - 4;
-  const key = 'broomTree|' + [t.x, t.y, t.r, t.col, t.seed].join('|');
-  blitSprite(broomPic(key, Math.ceil(t.x + t.r * 1.2) + 4 - x0, BROOM.street + 14 - y0, 0, 0, g => { g.translate(-x0, -y0); broomPaintTree(g, t); }), x0, y0);
-  if (t.owl) { // a cute owl on a branch, blinking
-    const ox = t.x + (t.seed % 2 ? 10 : -12), oy = t.y + 4;
-    ctx.strokeStyle = '#2e1f2e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t.x, oy + 9); ctx.lineTo(ox + (t.seed % 2 ? 14 : -14), oy + 7); ctx.stroke();
-    ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.ellipse(ox, oy, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c8a880'; ctx.beginPath(); ctx.ellipse(ox, oy + 3, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.moveTo(ox - 7, oy - 6); ctx.lineTo(ox - 5, oy - 13); ctx.lineTo(ox - 2, oy - 8); ctx.moveTo(ox + 7, oy - 6); ctx.lineTo(ox + 5, oy - 13); ctx.lineTo(ox + 2, oy - 8); ctx.fill();
-    const blink = ((G.clock + t.seed * 0.01) % 3.3) < 0.14;
-    for (const ex of [-3.5, 3.5]) {
-      if (blink) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ox + ex - 2.5, oy - 3); ctx.lineTo(ox + ex + 2.5, oy - 3); ctx.stroke(); }
-      else { ctx.fillStyle = '#fff6c8'; circle(ox + ex, oy - 3, 3.3); ctx.fill(); ctx.fillStyle = C.ink; circle(ox + ex, oy - 3, 1.7); ctx.fill(); }
-    }
-    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(ox - 1.5, oy); ctx.lineTo(ox + 1.5, oy); ctx.lineTo(ox, oy + 3); ctx.fill();
-  }
-}
-function broomDrawWind(st) {
-  const c = st.c, cam = st.cam;
-  for (const g of c.gusts) {
-    if (g.x1 < cam.x || g.x0 > cam.x + W) continue;
-    const up = g.v < 0;
-    ctx.fillStyle = up ? 'rgba(160,230,255,0.07)' : 'rgba(255,190,240,0.07)'; ctx.fillRect(g.x0, BROOM.top - 20, g.x1 - g.x0, BROOM.floorY - BROOM.top + 40);
-    // streaks moving with the gust
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    for (let i = 0; i < Math.floor((g.x1 - g.x0) / 40); i++) {
-      const sx = g.x0 + 20 + i * 40 + Math.sin(i * 7.1) * 10, ph = ((G.clock * Math.abs(g.v) * 1.6 + i * 97) % 420);
-      const sy = up ? BROOM.floorY - ph : BROOM.top - 20 + ph;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + 6, sy + (up ? 18 : -18), sx, sy + (up ? 36 : -36)); ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
-    // big chevrons at the zone's edges
-    for (const ax of [g.x0 + 40, (g.x0 + g.x1) / 2, g.x1 - 40]) for (let j = 0; j < 2; j++) {
-      const ay = (up ? 300 : 200) + (up ? -1 : 1) * (((G.clock * 60) % 40) + j * 22);
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 - j * 0.12) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(ax - 14, ay + (up ? 8 : -8)); ctx.lineTo(ax, ay); ctx.lineTo(ax + 14, ay + (up ? 8 : -8)); ctx.stroke();
-    }
-  }
-  for (const l of st.vis.leaves) {
-    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot); ctx.fillStyle = l.col;
-    ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-}
-function broomDrawWorld() {
-  const st = G.mst; if (!st.c || !st.cam) return;
-  const cam = st.cam, c = st.c;
-  broomDrawSky(st);
-  ctx.save(); ctx.translate(-cam.x, 0);
-  // chimney smoke behind the houses
-  for (const s of st.vis.smoke) { const k = s.t / 2.4; ctx.fillStyle = 'rgba(200,185,225,' + (0.32 * (1 - k)) + ')'; circle(s.x + k * 30 + Math.sin(k * 6) * 5, s.y - k * 70, (5 + k * 14) * s.s); ctx.fill(); }
-  for (const t of c.trees) if (t.x + t.r > cam.x - 10 && t.x - t.r < cam.x + W + 10) broomDrawTree(t);
-  for (const h of c.houses) if (h.x + h.w > cam.x - 20 && h.x < cam.x + W + 20) broomDrawHouse(h);
-  // the street with a little fence
-  ctx.fillStyle = '#241838'; ctx.fillRect(cam.x - 10, BROOM.street, W + 20, H - BROOM.street);
-  ctx.fillStyle = '#33244a'; ctx.fillRect(cam.x - 10, BROOM.street, W + 20, 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let x = Math.floor(cam.x / 26) * 26 - 26; x < cam.x + W + 26; x += 26) for (let r = 0; r < 3; r++) { const yy = BROOM.street + 9 + r * 9; if (yy > H - 22) break; ctx.fillRect(x + (r % 2) * 13, yy, 20, 6); }
-  ctx.strokeStyle = '#463560'; ctx.lineWidth = 3;
-  const fx0 = Math.floor(cam.x / 22) * 22;
-  for (let x = fx0; x < cam.x + W + 22; x += 22) { ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x, H - 18); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(cam.x - 10, H - 12); ctx.lineTo(cam.x + W + 10, H - 12); ctx.stroke();
-  // (no pumpkins along the fence: that band is under the HUD, and one peeking past the course map looked like part of it)
-  // the start sign
-  if (BROOM.startX + 60 > cam.x - 80 && BROOM.startX < cam.x + W) {
-    const sx = BROOM.startX + 48, gy = broomGroundY(c, sx);
-    ctx.fillStyle = '#6b4630'; ctx.fillRect(sx - 2, gy - 50, 4, 50);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(sx - 2, gy - 50, 1, 50);
-    ctx.fillStyle = 'rgba(20,10,30,0.3)'; rr(sx - 28, gy - 64, 60, 22, 6); ctx.fill();
-    ctx.fillStyle = '#c98650'; rr(sx - 30, gy - 66, 60, 22, 6); ctx.fill();
-    ctx.strokeStyle = 'rgba(120,70,30,0.4)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(sx - 26, gy - 60); ctx.quadraticCurveTo(sx, gy - 58, sx + 26, gy - 61); ctx.moveTo(sx - 26, gy - 49); ctx.quadraticCurveTo(sx, gy - 51, sx + 26, gy - 48.5); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,240,210,0.3)'; ctx.fillRect(sx - 26, gy - 65, 52, 1.2);
-    ctx.fillStyle = 'rgba(60,30,10,0.25)'; ctx.fillRect(sx - 26, gy - 47, 52, 2);
-    ctx.strokeStyle = '#7a4a2a'; ctx.lineWidth = 2; rr(sx - 30, gy - 66, 60, 22, 6); ctx.stroke();
-    rkNail(ctx, sx - 25, gy - 55, 1.1); rkNail(ctx, sx + 25, gy - 55, 1.1);
-    text('START', sx, gy - 54.5, 13, '#3a2210', 'center');
-    ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(255,215,122,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, BROOM.top - 10); ctx.lineTo(sx, gy - 70); ctx.stroke(); ctx.setLineDash([]);
-  }
-  broomDrawWind(st);
-  ctx.restore();
-}
-// a glowing ring seen from the side; part 'back' (behind the riders) or 'front' (over them)
-function broomDrawRing(g, t, part) {
-  const K = BROOM_COLS, y = broomRingY(g, t), wob = g.wob > 0 ? Math.sin(g.wob * 40) * 3 : 0;
-  const col = g.train ? K.train : K.ring, hi = g.train ? K.trainHi : K.ringHi, rx = 11, ry = 40 + wob;
-  const a0 = part === 'back' ? -Math.PI / 2 : Math.PI / 2, a1 = part === 'back' ? Math.PI / 2 : Math.PI * 1.5;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = g.train ? 'rgba(255,157,226,0.25)' : 'rgba(255,179,71,0.25)'; ctx.lineWidth = 13;
-  ctx.beginPath(); ctx.ellipse(g.x, y, rx, ry, 0, a0, a1); ctx.stroke();
-  ctx.strokeStyle = 'rgba(60,20,50,0.55)'; ctx.lineWidth = 8.5;
-  ctx.beginPath(); ctx.ellipse(g.x, y, rx, ry, 0, a0, a1); ctx.stroke();
-  ctx.strokeStyle = g.flash > 0 ? PCOL[g.flashId] : col; ctx.lineWidth = 5.5;
-  ctx.beginPath(); ctx.ellipse(g.x, y, rx, ry, 0, a0, a1); ctx.stroke();
-  ctx.strokeStyle = hi; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(g.x, y, rx, ry, 0, a0, a1); ctx.stroke();
-  ctx.lineCap = 'butt';
-  if (part === 'front') {
-    // who already took it: a dot in their colour on top
-    for (const k of [0, 1]) if (g.got[k]) { ctx.fillStyle = PCOL[k]; circle(g.x + (k ? 5 : -5), y - ry - 7, 4); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); }
-    const sp = t * 2 + g.x;
-    ctx.fillStyle = '#fff6dc'; circle(g.x + Math.cos(sp) * rx, y + Math.sin(sp) * ry, 1.8); ctx.fill();
-  }
-}
-function broomDrawStarPickup(s, t) {
-  if (s.taken >= 0) return;
-  const y = s.y + Math.sin(t * 2.4 + s.ph) * 6, rot = Math.sin(t * 1.5 + s.ph) * 0.2;
-  ctx.fillStyle = 'rgba(255,215,90,0.22)'; circle(s.x, y, 26 + Math.sin(G.clock * 4 + s.ph) * 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,240,180,0.55)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) { const a = G.clock * 1.4 + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a) * 20, y + Math.sin(a) * 20); ctx.lineTo(s.x + Math.cos(a) * 27, y + Math.sin(a) * 27); ctx.stroke(); }
-  broomStarShape(s.x, y, 16, '#b9850f', rot); broomStarShape(s.x, y - 1, 15, C.gold, rot);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(s.x - 5, y - 6, 3); ctx.fill();
-  ctx.fillStyle = C.ink; circle(s.x - 4, y - 1, 1.6); ctx.fill(); circle(s.x + 4, y - 1, 1.6); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(s.x, y + 2, 3.5, 0.3, Math.PI - 0.3); ctx.stroke();
-}
-function broomDrawBat(b, t, eyesOnly) {
-  const K = BROOM_COLS, q = broomBatDraw(b, t), x = q.x, y = q.y, hit = b.hitT > 0;
-  const f = Math.sin(G.clock * (hit ? 26 : 15) + b.ph);
-  ctx.save(); ctx.translate(x, y);
-  if (hit) ctx.rotate((1 - b.hitT / BROOM.batHitT) * Math.PI * 2 * (b.spinDir || 1));
-  if (!eyesOnly) {
-    ctx.fillStyle = K.batWing;
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(s * 7, -3); ctx.lineTo(s * 25, -10 - f * 9); ctx.lineTo(s * 22, 1 - f * 4);
-      ctx.quadraticCurveTo(s * 18, -1 - f * 3, s * 15, 4 - f * 2); ctx.quadraticCurveTo(s * 11, 1, s * 7, 5); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle = K.bat; circle(0, 0, 10.5); ctx.fill();
-    ctx.fillStyle = '#8a6ab8'; ctx.beginPath(); ctx.ellipse(0, 4, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = K.bat; ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-6, -15); ctx.lineTo(-2, -8); ctx.moveTo(8, -5); ctx.lineTo(6, -15); ctx.lineTo(2, -8); ctx.fill();
-    ctx.fillStyle = 'rgba(255,140,190,0.6)'; circle(-6, 2, 2); ctx.fill(); circle(6, 2, 2); ctx.fill();
-  }
-  if (hit) { ctx.strokeStyle = eyesOnly ? '#fff6c8' : C.ink; ctx.lineWidth = 1.6; for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.moveTo(ex - 2, -4); ctx.lineTo(ex + 1, -2); ctx.lineTo(ex - 2, 0); ctx.stroke(); } }
-  else {
-    if (eyesOnly) { ctx.fillStyle = 'rgba(255,240,150,0.35)'; circle(0, -2, 9); ctx.fill(); }
-    for (const ex of [-3.5, 3.5]) { ctx.fillStyle = eyesOnly ? '#fff6a0' : '#ffffff'; circle(ex, -2, 3); ctx.fill(); ctx.fillStyle = C.ink; circle(ex - 0.8, -1.6, 1.5); ctx.fill(); }
-  }
-  if (!eyesOnly) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 3, 2.5, 0.3, Math.PI - 0.3); ctx.stroke(); }
-  ctx.restore();
-}
-function broomInFog(c, x) { for (const f of c.fogs) if (x > f.x0 + 30 && x < f.x1 - 30) return true; return false; }
-function broomDrawFog(st) {
-  const c = st.c, cam = st.cam;
-  // cartoon fog: three drifting cloud strips, each one path of puffs filled once (so it has one even colour and bumpy
-  // edges), thinner toward the two ends of the bank
-  for (const f of c.fogs) {
-    if (f.x1 < cam.x - 100 || f.x0 > cam.x + W + 100) continue;
-    for (let j = 0; j < 3; j++) {
-      const yc = 175 + j * 110 + Math.sin(G.clock * 0.5 + j * 2) * 8, drift = Math.sin(G.clock * 0.35 + j) * 24;
-      ctx.fillStyle = j === 1 ? 'rgba(170,145,215,0.5)' : 'rgba(150,125,195,0.42)';
-      ctx.beginPath();
-      for (let x = f.x0 + 30, i = 0; x < f.x1 - 20; x += 44, i++) {
-        if (x < cam.x - 140 || x > cam.x + W + 140) continue;
-        const k = Math.min(1, (x - f.x0) / 260, (f.x1 - x) / 260), r = (34 + broomHash(i, j) * 26) * (0.35 + 0.65 * k);
-        const px = x + drift, py = yc + Math.sin(i * 1.7 + j + G.clock * 0.6) * 12;
-        ctx.moveTo(px + r, py - 18); ctx.arc(px, py - 18, r, 0, Math.PI * 2);
-        ctx.moveTo(px + r * 0.9, py + 22); ctx.arc(px, py + 22, r * 0.9, 0, Math.PI * 2);
+    this.pair(st, dt, live); this.magic(st, dt); this.finish(st, dt, live); this.put(st);
+  },
+  fly(st, r, dy, dx, dt, live) {
+    const B = BROOM, c = st.c, o = st.R[1 - r.id]; r.x0 = r.x; for (const k of ['inv', 'comet', 'pump', 'web', 'tow', 'cheer']) r[k] = Math.max(0, r[k] - dt); if (r.spin > 0) { r.spin -= dt; if (r.spin <= 0) r.look = 0; } if (r.spell) r.held += dt; r.dy = dy;
+    if (r.ghost > 0) { r.ghost -= dt; if (r.ghost <= 0) { const q = B.near(c, r.x, r.y, st.t); if (q && q.d < B.r) r.ghost = 0.05; else Sfx.play('broomPop', r.id); } }
+    if (r.fin !== null) { const tx = c.len + (r.id ? 66 : -30), ty = c.path(c.len) + 62 + Math.sin(st.t * 3 + r.id * 2) * 7; r.x += (tx - r.x) * Math.min(1, dt * 3.4); r.y += (ty - r.y) * Math.min(1, dt * 3.4); r.v = r.vy = 0; r.tilt *= 0.95; return; }
+    // forward: lean, dive, bursts, the slipstream
+    const want = dx > 0 ? B.fast : dx < 0 ? B.slow : B.cruise, gap = o.x - r.x, beh = gap > 60 && gap < 430 && Math.abs(o.y - r.y) < 42 && r.fin === null && live;
+    r.base += clamp(want - r.base, -430 * dt, 330 * dt); r.burst *= Math.exp(-0.95 * dt); if (r.burst < 1) r.burst = 0; r.draft = clamp(r.draft + (beh ? 1.6 : -2.6) * dt, 0, 1); if (r.draft > 0.7 && !r.drafted) { r.drafted = true; this.word(r, 'Slipstream!', '#d8f4ff', 17); Sfx.play('broomTail', r.id); } if (r.draft <= 0) r.drafted = false;
+    let v = r.base + r.burst + r.draft * 78 + clamp(r.vy, -200, 330) * 0.24 + (r.comet > 0 ? B.cometV * Math.min(1, r.comet * 4) : 0) + (live ? clamp((gap - 480) * 0.09, 0, 46) : 0);
+    if (r.pump > 0) v *= 0.62; if (r.web > 0) v *= 0.5; if (r.cloud > 0) v *= 0.7; if (r.spin > 0) v *= 0.42; r.v = v; r.kx *= Math.exp(-7 * dt); r.cloud = Math.max(0, r.cloud - dt * 4);
+    const vm = clamp(B.vy0 - B.vyK * (Math.min(v, 520) - 200), 190, B.vy0) * (r.pump > 0 ? 0.62 : 1), ty = dy * vm + (r.pump > 0 ? 70 : 0); r.vy += clamp(ty - r.vy, -1700 * dt, 1700 * dt);
+    let wind = 0; for (const q of c.vents) if (r.x > q.x0 && r.x < q.x1) wind = q.v * Math.min(1, (r.x - q.x0) / 60, (q.x1 - r.x) / 60); r.wind = wind; r.x += (v + r.kx) * dt; r.y += (r.vy + wind) * dt;
+    // the air is thin up there; the ground bounces
+    const hi = c.path(r.x) - B.top, lo = c.f(r.x) - B.r - (c.n === 4 ? 40 : 4); if (r.y < hi) { r.y += (hi - r.y) * Math.min(1, dt * 9); r.vy = Math.max(r.vy, 0); }
+    if (r.y > lo) { r.y = lo; if (r.vy > 60) { r.vy = -210; r.base *= 0.9; Sfx.play('broomBoing', r.id); FX.dust(r.x, r.y + 14, -1, 5); } else r.vy = Math.min(r.vy, 0); }
+    // things to bump into
+    for (const it of c.items) if (it.soft && it.x0 < r.x && it.x1 > r.x && r.ghost <= 0) { const d = Math.min(...it.shapes(st.t).map(p => B.far(p, r.x, r.y)[0])); if (it.soft === 'web' && d < 2 && !it.torn && r.comet <= 0) { it.torn = 0.01; r.web = 0.7; r.burst = 0; this.word(r, 'Rrrip!', '#eaf2ff', 18); Sfx.play('broomWeb', r.id); FX.shards(r.x, r.y, 14, ['#ffffff', '#cfe0f4']); } else if (it.soft === 'cloud' && d < 4 && r.comet <= 0) r.cloud = 1; }
+    if (r.ghost <= 0) this.solid(st, r, dt, live);
+    r.tilt += (clamp((r.vy + wind) / 560, -0.5, 0.5) - r.tilt) * Math.min(1, dt * 9); if (r.spin > 0) r.look += dt * 15;
+    if ((r.puffT -= dt) <= 0) { r.puffT = r.comet > 0 ? 0.014 : 0.045; const g = r.comet > 0; fxAdd({ kind: g ? 'spark' : 'soft', x: r.x - 52, y: r.y + 8 + (Math.random() - 0.5) * 10, vx: -30, vy: (Math.random() - 0.5) * 40, life: g ? 0.5 : 0.42, col: g ? (Math.random() < 0.5 ? '#ffd35e' : '#fff4c8') : r.ghost > 0 ? 'rgba(200,230,255,0.5)' : r.draft > 0.5 ? 'rgba(200,240,255,0.7)' : rgbaOf(hexOf(PCOL[r.id]), 0.55), size: g ? 3.4 : 5, grow: g ? 0 : -6, grav: 0 }); }
+  },
+  solid(st, r, dt, live) {
+    const B = BROOM, c = st.c; let block = false;
+    for (const it of c.items) {
+      if (it.x0 > r.x + 60) break; if (it.soft) continue;
+      if (r.x > it.x1 + 16) { const d = r.near.get(it); if (d !== undefined) { r.near.delete(it); if (d < B.close && live && !r.spin) { r.burst = Math.min(B.maxBurst, r.burst + 38); st.stat.close[r.id]++; this.word(r, 'Close!', '#fff3b4', 18); Sfx.play('broomNear', r.id); FX.sparks(r.x, r.y, 7, '#fff3b4', Math.PI, 0.6, 200); } } continue; }
+      if (it.x1 < r.x - 60 || it.hitT > 0) continue;
+      for (const p of it.shapes(st.t)) {
+        const [d, nx, ny] = B.far(p, r.x, r.y); if (d - B.r < 40 && r.near.get(it) !== -1) r.near.set(it, Math.min(r.near.has(it) ? r.near.get(it) : 99, d - B.r));
+        if (d >= B.r) continue;
+        if (it.moves && r.comet > 0) { it.hitT = 1; this.word(r, 'Wham!', '#ffd35e', 22); Sfx.play('broomBonk', r.id); FX.hit(r.x + 14, r.y, { k: 0.8, dir: 0 }); continue; }
+        r.near.set(it, -1); r.x += nx * (B.r - d); r.y += ny * (B.r - d); const front = nx < -0.55; if (front) block = true;
+        if (r.inv > 0 || !live) continue; const flyer = it.kind; r.inv = 0.5;
+        if (front || it.moves) { r.spin = r.comet > 0 ? 0 : B.spin; r.burst = 0; r.base = Math.min(r.base, B.slow); r.kx = nx * (it.moves ? 170 : 130); r.vy = ny * 200 || (Math.random() < 0.5 ? -120 : 120); st.stat.bonks[r.id]++; r.chain = 0; if (flyer) it.hitT = 0.9; this.word(r, flyer === 'bat' ? 'Squeak!' : flyer === 'owl' ? 'Hoo!' : flyer === 'ghost' ? 'Boo!' : it.bell ? 'DONG!' : 'Bonk!', '#ffffff', it.bell ? 26 : 21); Sfx.play(it.bell ? 'broomBell' : flyer === 'bat' ? 'broomSqueak' : 'broomBonk', r.id); FX.hit(r.x - nx * 10, r.y - ny * 10, { k: 0.8, dir: Math.atan2(ny, nx) }); rumble(r.id, 0.4, 0.6, 140); }
+        else { r.vy = ny * 170; r.base *= 0.93; Sfx.play('broomClink', r.id); FX.sparks(r.x - nx * 10, r.y - ny * 10, 5, '#ffd9a0', Math.PI, 0.7, 160); }
       }
-      ctx.fill();
     }
-  }
-}
-// a rider on a broom, with a witch hat and a scarf; at (0, 0) = the rider's middle
-function broomDrawRider(st, r) {
-  const K = BROOM_COLS, col = PCOL[r.id], dk = PDARK[r.id];
-  let x = r.x, y = r.y, rot = r.tilt;
-  if (r.loopT >= 0 && r.loopT < 1.1) { const k = clamp(r.loopT / 1.1, 0, 1), a = k * Math.PI * 2; x += Math.sin(a) * 34; y += -(1 - Math.cos(a)) * 34; rot -= a; }
-  if (r.spin > 0) rot += r.spinA;
-  const bob = reduceMotion ? 0 : Math.sin(r.flap * 0.5 + r.id) * 2.5;
-  ctx.save(); ctx.translate(x, y + bob);
-  // tailwind (gold swirls) and zoom (gold aura + speed lines)
-  if (r.tail > BROOM.tailShow) {
-    ctx.strokeStyle = 'rgba(255,197,61,' + clamp(r.tail / BROOM.tailMax, 0.3, 0.85) + ')'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) { const ph = (G.clock * 3 + i * 0.33) % 1, sx = -40 - ph * 50, sy = -16 + i * 16; ctx.beginPath(); ctx.arc(sx, sy, 6, Math.PI * 0.2, Math.PI * 1.6); ctx.moveTo(sx + 2, sy - 6); ctx.lineTo(sx + 22, sy - 6); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  if (r.zoomT > 0) {
-    const gz = r.zoomGold ? 1.3 : 1; // a Gold zoom: a bigger aura and more speed lines
-    ctx.fillStyle = r.zoomGold ? 'rgba(255,214,90,0.36)' : 'rgba(255,197,61,0.28)'; ctx.beginPath(); ctx.ellipse(-6, 0, 40 * gz, 24 * gz, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,180,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (const oy of r.zoomGold ? [-26, -12, 2, 16] : [-18, -4, 10]) { const L = 30 + broomHash(Math.floor(G.clock * 40), oy + 30) * 30; ctx.beginPath(); ctx.moveTo(-58, oy); ctx.lineTo(-58 - L, oy); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  ctx.rotate(rot);
-  // the scarf, fluttering behind
-  const sw = Math.sin(r.flap) * 4;
-  ctx.fillStyle = dk; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.quadraticCurveTo(-20, -10 + sw, -34, -6 + sw * 1.4); ctx.lineTo(-32, 0 + sw * 1.4); ctx.quadraticCurveTo(-20, -3 + sw, -6, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-18, -8 + sw * 0.9); ctx.lineTo(-18, -2 + sw * 0.9); ctx.moveTo(-26, -7 + sw * 1.2); ctx.lineTo(-26, -1 + sw * 1.2); ctx.stroke();
-  // the broom: stick, then the bristles tied with a band in the rider's colour
-  ctx.strokeStyle = K.stick; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-32, 9); ctx.lineTo(28, 5); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,220,170,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-28, 7.5); ctx.lineTo(26, 3.6); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = K.straw; ctx.beginPath(); ctx.moveTo(-31, 5); ctx.lineTo(-56, -2 + sw * 0.3); ctx.lineTo(-58, 10); ctx.lineTo(-55, 21 - sw * 0.3); ctx.lineTo(-31, 13); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = K.strawDk; ctx.lineWidth = 1;
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(-32, 7 + i * 1.5); ctx.lineTo(-56, 1 + i * 4.5); ctx.stroke(); }
-  ctx.fillStyle = col; ctx.fillRect(-34, 4, 5, 10);
-  // the rider sits on the stick
-  ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2.2;
-  rr(-10, -15, 21, 22, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-7, -12, 7, 8, 4); ctx.fill();
-  ctx.fillStyle = col; circle(12, 4, 3.6); ctx.fill(); ctx.stroke(); // a hand on the stick
-  // face (looking ahead)
-  const dizzy = r.spin > 0;
-  for (const ex of [1.5, 7.5]) {
-    if (dizzy) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(ex - 2, -8); ctx.lineTo(ex + 2, -4); ctx.moveTo(ex + 2, -8); ctx.lineTo(ex - 2, -4); ctx.stroke(); }
-    else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, -6, 2.8, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + 1, -5.6, 1.5); ctx.fill(); }
-  }
-  ctx.fillStyle = 'rgba(255,120,140,0.5)'; circle(9, -1, 2.2); ctx.fill();
-  if (r.popT < 0.9 || (st.cele && st.cele.id === r.id)) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(5, -1, 2.6, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  // Bo's round ears peek out under the hat brim
-  if (r.id === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2; circle(-9, -15, 4.2); ctx.fill(); ctx.stroke(); circle(10, -15, 4.2); ctx.fill(); ctx.stroke(); }
-  // the witch hat: a wide brim and a floppy cone bent back by the wind
-  const flop = Math.sin(r.flap * 0.7) * 2 + clamp(r.v / 100, 2, 6);
-  ctx.fillStyle = K.hatDk; ctx.beginPath(); ctx.ellipse(1, -16, 16, 4.2, -0.05, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = K.hat; ctx.beginPath(); ctx.moveTo(-8, -17); ctx.quadraticCurveTo(-4, -30, -6 - flop, -40); ctx.quadraticCurveTo(-2 - flop * 0.6, -36, 4 - flop * 1.6, -38 + flop * 0.4);
-  ctx.quadraticCurveTo(4, -28, 10, -17); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = col; ctx.fillRect(-8.5, -21, 18.5, 4);
-  ctx.fillStyle = C.gold; ctx.fillRect(-1.5, -21.5, 5, 5); ctx.fillStyle = K.hat; ctx.fillRect(0, -20, 2, 2);
-  if (r.id === 0) { ctx.fillStyle = '#5cc27f'; ctx.strokeStyle = '#3d8f5a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(4 - flop * 1.6 + 4, -40 + flop * 0.4, 5, 2.4, -0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // Pip's sprout
-  ctx.restore();
-  // a held star floats over the rider (gold-ringed when it is a Gold star)
-  if (r.star) {
-    const sx = x + 26, sy = y - 34 + Math.sin(G.clock * 4 + r.id) * 3, pulse = r.holdT > 3 ? 1 + 0.15 * Math.sin(G.clock * 10) : 1;
-    if (r.star === 2) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; circle(sx, sy, 13 * pulse); ctx.stroke(); }
-    broomStarShape(sx, sy, 10 * pulse, '#b9850f', G.clock); broomStarShape(sx, sy, 8.5 * pulse, r.star === 2 ? '#fff3b0' : C.gold, G.clock);
-  }
-  if (r.spin > 0) for (let i = 0; i < 3; i++) { const a = G.clock * 9 + i * 2.1; broomStarShape(x + Math.cos(a) * 18, y - 28 + Math.sin(a) * 5, 4, C.gold); }
-}
-// the giant jack-o'-lantern gate: a huge grinning pumpkin on the rooftops with the checkered finish line in front of it.
-// part 'back' (the pumpkin and the line, behind everything that flies) or 'front' (the FINISH banner, over the riders)
-function broomDrawGate(st, part) {
-  const c = st.c, gx = c.len, K = BROOM_COLS, fl = st.gateFlash > 0 ? st.gateFlash / 0.6 : 0;
-  if (gx < st.cam.x - 320 || gx > st.cam.x + W + 320) return;
-  const cy = 322, RY = 186, top = BROOM.top - 4;
-  if (part === 'back') {
-    const gl = ctx.createRadialGradient(gx, cy, 60, gx, cy, 300);
-    gl.addColorStop(0, 'rgba(255,190,90,' + (0.35 + 0.35 * fl) + ')'); gl.addColorStop(1, 'rgba(255,150,60,0)');
-    ctx.fillStyle = gl; circle(gx, cy, 300); ctx.fill();
-    // the body: five fat ribs
-    for (const [ox, rx, col] of [[-118, 92, K.pumpkinDk], [118, 92, K.pumpkinDk], [-62, 104, '#f07a22'], [62, 104, '#f07a22'], [0, 108, K.pumpkin]]) {
-      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(gx + ox, cy, rx, RY * (1 - Math.abs(ox) / 1100), 0, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.ellipse(gx - 70, cy - 110, 22, 50, 0.35, 0, Math.PI * 2); ctx.fill();
-    // a curly stem and a leaf
-    ctx.fillStyle = K.stem; ctx.beginPath(); ctx.moveTo(gx - 12, cy - RY + 8); ctx.quadraticCurveTo(gx - 10, cy - RY - 22, gx + 6, cy - RY - 34); ctx.lineTo(gx + 16, cy - RY - 26); ctx.quadraticCurveTo(gx + 6, cy - RY - 14, gx + 12, cy - RY + 8); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6fb04a'; ctx.beginPath(); ctx.ellipse(gx + 40, cy - RY - 8, 26, 11, 0.35, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#4f8a34'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(gx + 18, cy - RY - 14); ctx.lineTo(gx + 62, cy - RY - 1); ctx.stroke();
-    ctx.strokeStyle = '#5a8a3a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx - 10, cy - RY - 4); ctx.bezierCurveTo(gx - 50, cy - RY - 30, gx - 60, cy - RY + 10, gx - 38, cy - RY - 6); ctx.stroke();
-    // a happy face: smiling eyes, a little nose and a big grin with two teeth, lit from inside (brighter when someone crosses)
-    const lit = fl > 0 ? '#fffbe0' : '#ffe28a', deep = fl > 0 ? '#ffd24a' : '#ffb347';
-    for (const s of [-1, 1]) {
-      const ex = gx + s * 72, ey = cy - 62;
-      ctx.fillStyle = deep; ctx.beginPath(); ctx.ellipse(ex, ey, 34, 30, 0, Math.PI, 0); ctx.ellipse(ex, ey + 4, 30, 14, 0, 0, Math.PI, true); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = lit; ctx.beginPath(); ctx.ellipse(ex, ey + 2, 24, 20, 0, Math.PI, 0); ctx.ellipse(ex, ey + 5, 22, 9, 0, 0, Math.PI, true); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle = deep; ctx.beginPath(); ctx.moveTo(gx - 14, cy - 8); ctx.lineTo(gx, cy - 30); ctx.lineTo(gx + 14, cy - 8); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = deep; ctx.beginPath(); ctx.moveTo(gx - 120, cy + 18); ctx.quadraticCurveTo(gx, cy + 150, gx + 120, cy + 18); ctx.quadraticCurveTo(gx, cy + 70, gx - 120, cy + 18); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = lit; ctx.beginPath(); ctx.moveTo(gx - 104, cy + 30); ctx.quadraticCurveTo(gx, cy + 132, gx + 104, cy + 30); ctx.quadraticCurveTo(gx, cy + 80, gx - 104, cy + 30); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = K.pumpkin; rr(gx - 34, cy + 66, 22, 20, 4); ctx.fill(); rr(gx + 12, cy + 66, 22, 20, 4); ctx.fill();
-    ctx.fillStyle = 'rgba(255,120,120,0.35)'; circle(gx - 132, cy - 4, 18); ctx.fill(); circle(gx + 132, cy - 4, 18); ctx.fill();
-    // the finish line: a checkered ribbon from the top of the sky down to the pumpkin's chin
-    ctx.fillStyle = 'rgba(28,26,54,0.35)'; ctx.fillRect(gx - 7, top, 14, cy + RY - 20 - top);
-    for (let yy = top, k = 0; yy < cy + RY - 20; yy += 10, k++) for (let j = 0; j < 2; j++) {
-      ctx.fillStyle = (k + j) % 2 ? 'rgba(255,255,255,0.92)' : 'rgba(28,26,54,0.9)'; ctx.fillRect(gx - 6 + j * 6, yy, 6, Math.min(10, cy + RY - 20 - yy));
-    }
-    return;
-  }
-  // the FINISH banner at the top of the line, swinging a little
-  const sw = Math.sin(G.clock * 2) * 0.04, sy = top - 2;
-  ctx.save(); ctx.translate(gx, sy); ctx.rotate(sw);
-  ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(-50, -2, 100, 26, 9); ctx.fill(); ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; rr(-50, -2, 100, 26, 9); ctx.stroke();
-  text('FINISH', 0, 11.5, 16, fl > 0 ? '#ffffff' : C.gold, 'center');
-  ctx.restore();
-}
-function broomDrawProps(st) {
-  const c = st.c, cam = st.cam;
-  for (const pr of c.props) {
-    if (pr.x < cam.x - 80 || pr.x > cam.x + W + 80) continue;
-    if (pr.kind === 'ghost') {
-      const y = pr.y + Math.sin(G.clock * 2 + pr.ph) * 8, x = pr.x + Math.sin(G.clock * 1.3 + pr.ph) * 6, cheer = st.cele ? Math.abs(Math.sin(G.clock * 9)) * 6 : 0;
-      ctx.fillStyle = 'rgba(246,240,255,0.82)';
-      ctx.beginPath(); ctx.arc(x, y - cheer, 14, Math.PI, 0); ctx.lineTo(x + 14, y + 14 - cheer);
-      for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(x + 10.5 - i * 7, y + 19 - cheer, x + 7 - i * 7, y + 14 - cheer);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = C.ink; circle(x - 5, y - 3 - cheer, 2); ctx.fill(); circle(x + 5, y - 3 - cheer, 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(x, y + 4 - cheer, 3, st.cele ? 4 : 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,140,190,0.5)'; circle(x - 9, y + 2 - cheer, 2.2); ctx.fill(); circle(x + 9, y + 2 - cheer, 2.2); ctx.fill();
-      // a little pennant in the leader's colour... or both
-      ctx.strokeStyle = '#d8d3e8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 14, y + 2 - cheer); ctx.lineTo(x + 20, y - 18 - cheer); ctx.stroke();
-      ctx.fillStyle = st.cele ? PCOL[st.cele.id] : C.gold; ctx.beginPath(); ctx.moveTo(x + 20, y - 18 - cheer); ctx.lineTo(x + 33, y - 14 - cheer + Math.sin(G.clock * 8) * 2); ctx.lineTo(x + 20, y - 10 - cheer); ctx.fill();
-    } else if (pr.kind === 'skel') { // a goofy skeleton on the roof, waving a checkered flag
-      const gy = broomGroundY(c, pr.x), x = pr.x, y = gy - 2, wave = Math.sin(G.clock * (st.cele ? 10 : 4)) * 0.6;
-      ctx.strokeStyle = '#f4efe2'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x, y - 34); ctx.moveTo(x, y - 14); ctx.lineTo(x - 6, y); ctx.moveTo(x, y - 14); ctx.lineTo(x + 7, y); ctx.moveTo(x, y - 30); ctx.lineTo(x - 10, y - 20); ctx.stroke();
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x - 5, y - 30 + i * 5); ctx.lineTo(x + 5, y - 30 + i * 5); ctx.stroke(); }
-      const ax = x + Math.cos(-1.2 + wave) * 14, ay = y - 30 + Math.sin(-1.2 + wave) * 14;
-      ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.lineTo(ax, ay); ctx.stroke();
-      ctx.strokeStyle = '#d8d3e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay + 4); ctx.lineTo(ax, ay - 26); ctx.stroke(); ctx.lineCap = 'butt';
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#1c1a36' : '#ffffff'; ctx.fillRect(ax + i * 6, ay - 26 + j * 6 + Math.sin(G.clock * 8 + i) * 1.2, 6, 6); }
-      ctx.fillStyle = '#f4efe2'; circle(x, y - 42, 9); ctx.fill();
-      ctx.fillStyle = C.ink; circle(x - 3.5, y - 43, 2.4); ctx.fill(); circle(x + 3.5, y - 43, 2.4); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y - 40, 4.5, 0.3, Math.PI - 0.3); ctx.stroke();
-      for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 1.8, y - 37.6); ctx.lineTo(x + i * 1.8, y - 35.6); ctx.stroke(); }
-    }
-  }
-}
-function broomWordY(x, y, below) {
-  const b = G.matchHudBox; if (!b) return y;
-  return y < (hudBig() ? 104 : 86) && x > b.x0 - 60 && x < b.x1 + 60 ? Math.max(y, below) : y;
-}
-function broomDrawTop() {
-  const st = G.mst, m = G.match; if (!st.c || !st.riders) return;
-  const c = st.c, cam = st.cam, t = st.t;
-  ctx.save(); ctx.translate(-cam.x, 0);
-  const vis = (x, pad = 80) => x > cam.x - pad && x < cam.x + W + pad;
-  // dotted links between the rings of a train
-  for (const tr of c.trains) {
-    const rs = c.rings.filter(g => g.train === tr);
-    if (!rs.length || !vis(rs[0].x, 400)) continue;
-    ctx.setLineDash([4, 7]); ctx.strokeStyle = 'rgba(255,157,226,0.45)'; ctx.lineWidth = 2; ctx.beginPath();
-    rs.forEach((g, i) => { const y = broomRingY(g, t); if (i) ctx.lineTo(g.x, y); else ctx.moveTo(g.x, y); }); ctx.stroke(); ctx.setLineDash([]);
-  }
-  broomDrawGate(st, 'back');
-  for (const g of c.rings) if (vis(g.x)) broomDrawRing(g, t, 'back');
-  for (const s of c.stars) if (vis(s.x)) broomDrawStarPickup(s, t);
-  const fogOn = c.fogs.length > 0;
-  for (const b of c.bats) if (vis(b.x, 60) && !(fogOn && broomInFog(c, b.x))) broomDrawBat(b, t, false);
-  if (fogOn) {
-    for (const b of c.bats) if (vis(b.x, 60) && broomInFog(c, b.x)) broomDrawBat(b, t, false);
-    broomDrawFog(st);
-    // glowing eyes and ring glints show through the fog
-    for (const b of c.bats) if (vis(b.x, 60) && broomInFog(c, b.x)) broomDrawBat(b, t, true);
-    for (const g of c.rings) if (vis(g.x) && broomInFog(c, g.x)) { ctx.strokeStyle = 'rgba(255,215,140,0.55)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(g.x, broomRingY(g, t), 11, 40, 0, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  broomDrawProps(st);
-  // the riders (the one behind drawn first)
-  const order = st.riders.slice().sort((a, b) => a.x - b.x);
-  for (const r of order) broomDrawRider(st, r);
-  for (const g of c.rings) if (vis(g.x)) broomDrawRing(g, t, 'front');
-  broomDrawGate(st, 'front');
-  // sparkles and effects
-  for (const q of st.vis.fx) {
-    const a = clamp(q.life / q.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') broomStarShape(q.x, q.y, q.size * (0.6 + 0.6 * a), q.col, q.life * 4);
-    else if (q.kind === 'heart') { const s = q.size; ctx.beginPath(); ctx.moveTo(q.x, q.y + s); ctx.bezierCurveTo(q.x - s * 2, q.y - s * 0.5, q.x - s * 0.6, q.y - s * 2, q.x, q.y - s * 0.6); ctx.bezierCurveTo(q.x + s * 0.6, q.y - s * 2, q.x + s * 2, q.y - s * 0.5, q.x, q.y + s); ctx.fill(); }
-    else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  for (const s of st.vis.shock) { const k = s.t / 0.45; ctx.strokeStyle = 'rgba(255,197,61,' + (1 - k) + ')'; ctx.lineWidth = 4 * (1 - k) + 1; circle(s.x, s.y, 12 + 46 * k); ctx.stroke(); }
-  // floating words: each rider's latest, and bumps
-  for (const r of st.riders) if (r.popT < 0.9 && r.pop) {
-    const k = r.popT / 0.9, sx = r.x - cam.x;
-    ctx.globalAlpha = 1 - k * k; bigText(r.pop, r.x, broomWordY(sx, r.y - 44 - 26 * k, r.y + 44 + 20 * k), 18, r.popCol, 1 + 0.3 * Math.max(0, 1 - k * 5)); ctx.globalAlpha = 1;
-  }
-  for (const w of st.vis.words) { const k = w.t / 0.8; ctx.globalAlpha = 1 - k; bigText(w.text, w.x, broomWordY(w.x - cam.x, w.y - 18 * k, w.y + 50), 16, w.col); ctx.globalAlpha = 1; }
-  // name tags through "Round N" and 3-2-1 (the framework draws none for hidden players)
-  const tagA = G.introT > 0 ? 1 - clamp(G.introT / 0.5, 0, 1) : m && (m.phase === 'ready' || m.phase === 'count') ? 1 : 0;
-  if (tagA > 0) for (const r of st.riders) {
-    ctx.globalAlpha = tagA; const x = r.x, y = r.y - (r.star ? 76 : 56), cpu = broomCpu(r.id), hw = cpu ? 30 : 18;
-    ctx.fillStyle = PCOL[r.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 4, y + 7); ctx.lineTo(x + 4, y + 7); ctx.lineTo(x, y + 11); ctx.fill();
-    text(cpu ? NAMES[r.id] + ' · CPU' : NAMES[r.id], x, y - 1.5, 12, '#fff', 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  if (m && m.phase === 'count' && m.t < 1.1) for (const r of st.riders) if (r.goldStart) {
-    const k = m.t / 1.1; ctx.globalAlpha = 1 - k * k; bigText('Gold star!', r.x + 70, r.y - 30 - 20 * k, 17, C.gold); ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-}
-// each player's own keys for a reminder chip under their broom (none for the computer)
-function broomKeyLabel(id, what) {
-  let k = 'kb'; try { k = actKey(id); } catch (e) { k = 'kb'; }
-  if (what === 'zoom') return k === 'pad' ? glyph('a') + ' zoom!' : k === 'touch' ? 'Tap zoom!' : (id === 0 ? 'F' : '/') + ' zoom!';
-  return k === 'pad' ? 'stick ▲▼ fly · ▶ fast · ' + glyph('a') + ' zoom' : k === 'touch' ? '▲ ▼ fly · ▶ fast · zoom button' : id === 0 ? 'W S fly · D fast · F zoom' : '↑ ↓ fly · → fast · / zoom';
-}
-function broomChip(label, x, y, big, col) {
-  const fs = big ? 18 : 13, h = big ? 30 : 22;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(label).width + (big ? 26 : 20), cx = clamp(x, w / 2 + 6, W - w / 2 - 6);
-  ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(cx - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(cx - w / 2, y - h / 2, w, h, h / 2); ctx.stroke();
-  text(label, cx, y + 0.5, fs, C.gold, 'center', 'body');
-}
-function broomHud() {
-  const st = G.mst, m = G.match; if (!st.riders || !st.c) return;
-  const big = hudBig(), tw = BROOM_TWISTS[st.twist], cam = st.cam;
-  // bottom corners: each player's star slot
-  for (const r of st.riders) {
-    const left = r.id === 0, sz = big ? 1.45 : 1, pw = 98 * sz, ph = 34 * sz, y = H - 8 - ph, x = left ? 12 : W - 12 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x, y, pw, ph, 12); ctx.fill();
-    if (r.star === 2 || r.tail > BROOM.tailShow) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, pw, ph, 12); ctx.stroke(); }
-    text(NAMES[r.id], left ? x + 12 * sz : x + pw - 12 * sz, y + ph / 2 + 0.5, 17 * sz, PCOL[r.id], left ? 'left' : 'right');
-    const sx = left ? x + pw - 22 * sz : x + 22 * sz, sy = y + ph / 2;
-    if (r.star) broomStarShape(sx, sy, 11 * sz * (r.holdT > 3 ? 1 + 0.12 * Math.sin(G.clock * 10) : 1), r.star === 2 ? '#fff3b0' : C.gold, 0);
-    else if (r.zoomT > 0) broomStarShape(sx, sy, 11 * sz * (0.6 + 0.4 * Math.sin(G.clock * 30)), 'rgba(255,197,61,0.7)', G.clock * 6);
-    else { ctx.strokeStyle = 'rgba(246,239,223,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); circle(sx, sy, 10 * sz); ctx.stroke(); ctx.setLineDash([]); }
-  }
-  // bottom centre: the course map, start to pumpkin, with both brooms
-  {
-    // it sits low in the street band, below the doorstep pumpkins, and is nearly solid so the street doesn't show through
-    const mw = big ? 360 : 380, mh = big ? 28 : 22, x0 = W / 2 - mw / 2, y = H - (big ? 4 : 5) - mh;
-    ctx.fillStyle = 'rgba(28,26,54,0.92)'; rr(x0, y, mw, mh, mh / 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(246,239,223,0.18)'; ctx.lineWidth = 1.5; rr(x0, y, mw, mh, mh / 2); ctx.stroke();
-    const a = x0 + 18, b = x0 + mw - 28, cy = y + mh / 2, len = st.c.len, sx = BROOM.startX;
-    ctx.strokeStyle = 'rgba(246,239,223,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(a, cy); ctx.lineTo(b, cy); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(246,239,223,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a - 6, cy - mh * 0.28); ctx.lineTo(a - 6, cy + mh * 0.28); ctx.stroke(); // the start line
-    ctx.save(); ctx.translate(b + 10, cy); ctx.scale(big ? 1.2 : 0.9, big ? 1.2 : 0.9); broomDrawPumpkin(0, 1, 8, true); ctx.restore();
-    for (const r of st.riders) {
-      const k = clamp((r.x - sx) / (len - sx), 0, 1), px = a + (b - a) * k, py = cy + (r.id ? 3 : -3);
-      ctx.fillStyle = PCOL[r.id]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; circle(px, py, big ? 7 : 5.5); ctx.fill(); ctx.stroke();
-    }
-  }
-  // twist pill (not in the plain round), top left under the level pill
-  if (st.twist !== 'plain') {
-    const fs = big ? 20 : 13, h = big ? 36 : 26, y0 = 46;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(tw.name).width + (big ? 36 : 28); pill(14, y0, w, h); text(tw.name, 14 + (big ? 18 : 14), y0 + h / 2 + 0.5, fs, C.gold, 'left', 'body');
-  }
-  // one live chip, top right: a tailwind (gold), or what's coming up (gusts, fog, a bat wall)
-  if (m.phase === 'live') {
-    // top right: what's coming up (gusts, fog, a bat wall) first, then a tailwind (gold) under it
-    const chips = [], ahead = cam.x + W;
-    if (st.c.gusts.some(g => g.x0 > cam.x + W * 0.4 && g.x0 < ahead + 200)) chips.push({ text: 'Gusts ahead!', col: '#bfe8ff' });
-    else if (st.c.fogs.some(f => f.x0 > cam.x + W * 0.4 && f.x0 < ahead + 300)) chips.push({ text: 'Fog ahead!', col: '#d9c8ff' });
-    else if (st.c.walls.some(wl => wl.x > cam.x + W * 0.5 && wl.x < ahead + 300)) chips.push({ text: 'Bat swarm ahead!', col: '#e0c8ff' });
-    const tr = st.riders.find(r => r.tail > BROOM.tailShow);
-    if (tr) chips.push({ text: 'Tailwind for ' + NAMES[tr.id] + '!', col: C.gold });
-    let cy = null;
-    for (const chip of chips) {
-      const fs = big ? 20 : 13, h = big ? 36 : 28;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(chip.text).width + (big ? 36 : 28), x1 = W - 14, box = G.matchHudBox;
-      const y = cy != null ? cy : box && x1 - w < box.x1 + 8 ? box.y1 + 6 : 12;
-      pill(x1 - w, y, w, h); text(chip.text, x1 - (big ? 18 : 14), y + h / 2 + 0.5, fs, chip.col, 'right', 'body');
-      cy = y + h + 6;
-    }
-    // a star held a while: a reminder chip over that broom, in its player's own keys (never for the computer)
-    for (const r of st.riders) if (r.star && r.holdT > 3.5 && r.holdT < 9 && !broomCpu(r.id) && Math.sin(G.clock * 5) > -0.6) {
-      broomChip(broomKeyLabel(r.id, 'zoom'), r.x - cam.x, r.y - (big ? 92 : 80), big, PCOL[r.id]);
-    }
-  }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the twist card, every round (the plain one too)
-    const nf = big ? 30 : 26, hf = big ? 19 : 14, ch = big ? 78 : 60, cy = big ? 372 : 384;
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const hw = ctx.measureText(tw.hint).width, w = Math.max(big ? 380 : 300, hw + 48), a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1;
-    const cx = Math.max(W / 2 + 30, 270 + w / 2);
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(cx - w / 2, cy, w, ch, 16); ctx.fill();
-    text(tw.name, cx, cy + (big ? 25 : 21), nf, C.gold, 'center'); text(tw.hint, cx, cy + (big ? 57 : 46), hf, C.paper, 'center', 'body'); ctx.globalAlpha = 1;
-    // key reminders under each broom before rounds 1 and 2 (each player's own device)
-    if (m.round <= 2) { ctx.globalAlpha = a; for (const r of st.riders) if (!broomCpu(r.id)) broomChip(broomKeyLabel(r.id, 'all'), r.x - cam.x + 30, r.y + (big ? 42 : 36), big, PCOL[r.id]); ctx.globalAlpha = 1; }
-  }
-}
+    // stuck against something: a moment as a ghost, and on
+    r.stuck = block ? r.stuck + dt : Math.max(0, r.stuck - dt * 0.5); if (r.stuck > 0.75) { r.stuck = 0; r.ghost = 0.8; this.word(r, 'Poof!', '#d6ecff', 20); Sfx.play('broomGhost', r.id); FX.smoke(r.x, r.y, 10, 'rgba(214,236,255,0.8)', 12); }
+  },
+  pick(st, r, live) {
+    const B = BROOM, c = st.c;
+    for (const g of c.rings) { if (g.x <= r.x0) continue; if (g.x > r.x) break; if (g.got[r.id]) continue; const d = Math.abs(r.y - g.y); if (d < B.ringIn) { g.got[r.id] = 1; g.hit = 1; r.chain++; r.burst = Math.min(B.maxBurst, r.burst + B.ring + Math.min(4, r.chain - 1) * 9); if (live) st.stat.rings[r.id]++; Sfx.play('broomRing', r.id); if (r.chain > 2) this.word(r, r.chain + ' in a row!', '#ffe08a', 17); FX.ring(g.x, g.y, 58, '#ffe08a', 5, 0.35); FX.sparks(g.x, g.y, 12, r.id ? '#a6cbff' : '#ffbe8a', 0, 1.6, 240); } else if (d < B.ringOut) { g.got[r.id] = 1; r.chain = 0; r.base = Math.max(B.slow, r.base - 40); Sfx.play('broomClink', r.id); } else r.chain = 0; }
+    if (!live) return;
+    for (const q of c.pots) { if (q.x > r.x + 60) break; if (r.spell || q.off[r.id] > 0 || Math.hypot(q.x - r.x, q.y + Math.sin(st.t * 2.2 + q.i) * 7 - r.y) > 34) continue; q.off[0] = Math.max(q.off[0], r.id ? 1.1 : 99); q.off[1] = Math.max(q.off[1], r.id ? 99 : 1.1); r.spell = this.brew(st, r); r.held = 0; const [n, col] = B.hold[r.spell]; this.word(r, n + '!', col, 20); Sfx.play('broomStar', r.id); FX.sparks(q.x, q.y, 14, col, null, 1, 200); }
+  },
+  // which spell: the one behind gets the strong ones
+  brew(st, r) { const g = st.R[1 - r.id].x - r.x, L = g > 380 ? ['swap', 'comet', 'pumpkin', 'comet'] : g > 40 ? ['pumpkin', 'comet', 'ghost', 'pumpkin'] : ['ghost', 'pumpkin', 'comet', 'ghost']; return L[Math.floor(Math.random() * L.length)]; },
+  cast(st, r) {
+    if (!r.spell || r.fin !== null || r.spin > 0) { if (!r.spell) Sfx.play('broomNope', r.id); return; } const B = BROOM, o = st.R[1 - r.id], k = r.spell; if ((k === 'swap' && (o.x - r.x < 90 || st.swap || o.fin !== null)) || (k === 'pumpkin' && o.fin !== null)) { Sfx.play('broomNope', r.id); return; }
+    r.spell = null; st.stat.casts[r.id]++; const [, col] = B.hold[k]; FX.ring(r.x, r.y, 46, col, 6, 0.3); rumble(r.id, 0.3, 0.5, 140);
+    if (k === 'comet') { r.comet = B.comet; r.pump = 0; Sfx.play('broomZoom', r.id); this.word(r, 'WHOOSH!', col, 25); Cam.punch(0.05); FX.flash(r.x, r.y, 60, '#ffe9a0', 0.12); }
+    else if (k === 'ghost') { r.ghost = B.ghost; r.pump = 0; Sfx.play('broomGhost', r.id); FX.smoke(r.x, r.y, 12, 'rgba(214,236,255,0.8)', 12); }
+    else if (k === 'pumpkin') { st.bolts.push({ to: o.id, x: r.x + 24, y: r.y, t: 0 }); Sfx.play('broomCast', r.id); }
+    else { st.swap = { t: 0, a: r, b: o }; Sfx.play('broomSwap', r.id); }
+  },
+  magic(st, dt) {
+    for (const b of st.bolts) { const r = st.R[b.to], dx = r.x - b.x, dy = r.y - b.y, d = Math.hypot(dx, dy) || 1, v = 620 + b.t * 700; b.t += dt; b.x += dx / d * Math.min(d, v * dt) + 0; b.y += dy / d * Math.min(d, v * dt); if (Math.random() < dt * 70) fxAdd({ kind: 'spark', x: b.x, y: b.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.4, col: Math.random() < 0.5 ? '#9cff7a' : '#ff9a3c', size: 3, grav: 40 });
+      if (d < 16) { b.off = true; if (r.ghost > 0 || r.fin !== null) { this.word(r, 'Missed!', '#d6ecff', 18); continue; } r.pump = BROOM.pump; r.comet = 0; r.burst = 0; r.chain = 0; this.word(r, 'Pumpkin!', '#ff9a3c', 25); Sfx.play('broomPoof', r.id); FX.smoke(r.x, r.y, 16, 'rgba(255,190,110,0.85)', 14); FX.hit(r.x, r.y, { k: 0.9, col: '#ffb04a' }); rumble(r.id, 0.5, 0.7, 200); } }
+    st.bolts = st.bolts.filter(b => !b.off && b.t < 4);
+    const s = st.swap; if (s) { s.t += dt; if (s.t >= 0.55) { const { a, b } = s; st.swap = null; if (b.fin === null && a.fin === null) { [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; for (const r of [a, b]) { r.x0 = r.x; r.ghost = Math.max(r.ghost, 0.7); r.spin = 0; r.near.clear(); FX.ring(r.x, r.y, 70, '#8ff0b4', 7, 0.4); FX.smoke(r.x, r.y, 12, 'rgba(160,255,200,0.8)', 12); } this.word(a, 'Swapped!', '#8ff0b4', 24); Sfx.play('broomPop', a.id); hitStop(0.06); } } }
+  },
+  // lightning: 0.9 s of crackle, then the strike
+  danger(st, r) { for (const b of st.c.bolts) { const u = (st.t + b.ph) % b.per; if (u < 0.95 || u > 1.17 || Math.abs(r.x - b.x) > 27 || r.y < b.y0 - 10 || r.y > b.y1 || r.inv > 0 || r.ghost > 0) continue; r.inv = 1.2; r.spin = 0.7; r.burst = 0; r.base = BROOM.slow; r.spell = null; r.chain = 0; st.stat.bonks[r.id]++; this.word(r, 'ZAP!', '#fff6a0', 28); Sfx.play('broomZap', r.id); FX.hit(r.x, r.y, { k: 1.2, col: '#fff6c0' }); rumble(r.id, 0.7, 0.8, 220); } },
+  pair(st, dt, live) {
+    const [A, B2] = st.R; if (A.fin !== null || B2.fin !== null) return; const dx = B2.x - A.x, dy = B2.y - A.y, d = Math.hypot(dx, dy); if (d < 30 && A.ghost <= 0 && B2.ghost <= 0) { const n = Math.abs(dy) < 6 ? (G.tickN & 1 ? 1 : -1) : Math.sign(dy), push = (30 - d) / 2; A.y -= n * push; B2.y += n * push; if (live && !(st.bumpT > st.t)) { st.bumpT = st.t + 0.4; const hard = [A, B2].map(r => (r.comet > 0 ? 330 : 170) + Math.abs(r.vy) * 0.3); A.vy = -n * hard[1]; B2.vy = n * hard[0]; Sfx.play('broomBonk'); FX.sparks((A.x + B2.x) / 2, (A.y + B2.y) / 2, 8, '#fff3b4', null, 1, 180); } }
+    // the last one is never left out of the picture: a friendly ghost tows it along
+    const [f, l] = A.x > B2.x ? [A, B2] : [B2, A]; if (f.x - l.x > BROOM.tow) { const x = f.x - BROOM.tow; if (l.tow <= 0 && live) { this.word(l, 'Boo tow!', '#d6ecff', 18); l.ghost = Math.max(l.ghost, 0.5); } l.tow = 0.5; if (l.ghost < 0.2) l.ghost = 0.2; l.x += Math.min(x - l.x, 900 * dt); }
+  },
+  finish(st, dt, live) {
+    const c = st.c, R = st.R, lead = Math.max(R[0].x, R[1].x); for (const r of R) if (r.fin === null && r.x >= c.len) { r.fin = st.t - (r.x - c.len) / Math.max(1, r.v); r.ghost = r.pump = r.spin = 0; r.cheer = 9; const tm = r.fin - st.t0; if (!st.sd && (st.stat.best[r.id] === null || tm < st.stat.best[r.id])) st.stat.best[r.id] = tm; Sfx.play('broomGate', r.id); Cam.punch(0.08); fxShake(0.3); FX.flash(c.len, r.y, 150, '#fff2c0', 0.2); confetti(c.len, r.y); if (st.first === undefined || st.over !== r.id) st.over = st.over === false ? r.id : st.over; }
+    // a close finish goes by slowly
+    if (live && !G.manual && !reduceMotion) { const gap = Math.abs(R[0].x - R[1].x), near = c.len - lead < 330 && c.len - lead > 0 && gap < 130; G.slow = near ? 0.4 : 1; }
+    if (!live) { st.cele += dt; if (Math.random() < dt * 5) this.firework(c.len + (Math.random() - 0.5) * 760, c.path(c.len) - 250 - Math.random() * 190); return; }
+    const [a, b] = R; if (a.fin === null && b.fin === null) return; if (st.wait === undefined || st.wait === null) st.wait = 0.04; st.wait -= dt; if (st.wait > 0 && (a.fin === null || b.fin === null)) return; st.wait = null; G.slow = 1;
+    if (a.fin !== null && b.fin !== null && Math.abs(a.fin - b.fin) <= BROOM.photo) { matchRoundEnd(-1, 'A dead heat!'); return; } const w = a.fin !== null && (b.fin === null || a.fin < b.fin) ? 0 : 1, l = R[1 - w], m = l.fin !== null ? l.fin - R[w].fin : (c.len - l.x) / Math.max(200, l.v); if (!st.stat.closest || m < st.stat.closest.m) st.stat.closest = { w, m }; matchRoundEnd(w, m < 0.3 ? 'By a broom bristle!' : m < 1.2 ? 'By ' + m.toFixed(1) + ' seconds!' : 'Home first by ' + m.toFixed(1) + ' seconds!');
+  },
+  firework(x, y) { const col = ['#ffb04a', '#8ff0b4', '#a6cbff', '#ff8a8a', '#ffe08a'][Math.floor(Math.random() * 5)]; FX.flash(x, y, 50, col, 0.14); FX.sparks(x, y, 26, col, null, 1, 300); FX.sparks(x, y, 10, '#ffffff', null, 1, 170); Sfx.play('broomFire'); },
+  idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; if (m.phase === 'end') { this.tick(st, dt, false); return; } st.t += dt; for (const r of st.R) { r.vy = 0; r.y = st.c.path(r.x) + (r.id ? 46 : -46) + Math.sin(st.t * 3 + r.id * 2) * 5; } this.put(st); },
+  tiebreak() { const s = G.mst.stat.rings; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'Most rings this match!' }; },
+  stats() { const s = G.mst.stat, f = t => (t === null ? '–' : t.toFixed(1)); const o = [{ label: 'Rings', values: s.rings.slice() }, { label: 'Close calls', values: s.close.slice() }, { label: 'Spells cast', values: s.casts.slice() }, { label: 'Best round', values: [f(s.best[0]), f(s.best[1])] }]; if (s.closest) o.push('Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.'); return o; },
 
-Sfx.extra.broomRing = function (p) { this.tone(880 * p, 0.07, 'triangle', 0.045, 1320 * p); this.tone(1320 * p, 0.1, 'triangle', 0.035, 1760 * p, 0.05); };
-Sfx.extra.broomTrain = function (p) { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f * p, 0.1, 'triangle', 0.045, null, i * 0.06)); };
-Sfx.extra.broomClink = function (p) { this.tone(1500 * p, 0.05, 'square', 0.025, 1100 * p); };
-Sfx.extra.broomStar = function (p) { [1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.045)); };
-Sfx.extra.broomZoom = function (p) { this.tone(200 * p, 0.35, 'sawtooth', 0.05, 900 * p); this.tone(600 * p, 0.25, 'triangle', 0.04, 1600 * p, 0.05); };
-Sfx.extra.broomNope = function (p) { this.tone(260 * p, 0.08, 'triangle', 0.03, 200 * p); };
-Sfx.extra.broomSqueak = function (p) { this.tone(1700, 0.06, 'square', 0.03, 2300); this.tone(2100, 0.07, 'triangle', 0.03, 1500, 0.07); this.tone(300 * p, 0.2, 'triangle', 0.04, 140 * p, 0.03); };
-Sfx.extra.broomWhee = function () { this.tone(1500, 0.06, 'triangle', 0.03, 2400); };
-Sfx.extra.broomBoing = function (p) { this.tone(160 * p, 0.22, 'sine', 0.07, 480 * p); };
-Sfx.extra.broomBonk = function () { this.tone(260, 0.07, 'triangle', 0.06, 170); this.tone(620, 0.05, 'square', 0.02, 420); };
-Sfx.extra.broomTail = function (p) { this.tone(400 * p, 0.3, 'sine', 0.035, 700 * p); this.tone(800 * p, 0.25, 'triangle', 0.025, 1100 * p, 0.12); };
-Sfx.extra.broomGate = function (p) { this.tone(392 * p, 0.12, 'triangle', 0.06); this.tone(523 * p, 0.12, 'triangle', 0.05, null, 0.09); this.tone(784 * p, 0.2, 'triangle', 0.045, null, 0.18); };
-Sfx.extra.broomWhoosh = function () { this.tone(300, 0.3, 'sawtooth', 0.025, 800); };
-Sfx.extra.broomCheer = function () { this.tone(660, 0.08, 'triangle', 0.03, 880, 0.05); this.tone(784, 0.1, 'triangle', 0.03, 1046, 0.15); this.tone(988, 0.14, 'triangle', 0.025, 1318, 0.25); };
-Sfx.extra.broomGold = function (p) { this.tone(784 * p, 0.1, 'triangle', 0.05); this.tone(1046 * p, 0.12, 'triangle', 0.045, null, 0.08); this.tone(1318 * p, 0.16, 'triangle', 0.04, null, 0.16); };
-/* ===== end of 13-4 Broomstick Race ===== */
+  /* ---------- drawing ---------- */
+  sp: (k, w, h, ox, oy, f, q) => artSprite('br' + k, w, h, ox, oy, f, q || 1.24),
+  vis(L, V, fn) { for (const it of L) if (it.x1 > V.x - 60 && it.x0 < V.x + V.w + 60) fn(it); },
+  back() {
+    const st = G.mst, c = st.c, V = Cam.view(); if (!c) return; if (!st.land) this.cloudSea(st, V, 0); this.vis(c.deco, V, it => it.draw(st.t)); if (st.land) st.land.draw();
+    for (const q of c.vents) if (q.x1 > V.x && q.x0 < V.x + V.w) this.wind(st, q, V);
+    this.vis(c.items, V, it => it.back && it.back(st.t)); if (V.x + V.w > c.len - 400) { const y = c.path(c.len); blitSprite(this.sp('home0', 380, 280, 190, 140, q => BROOMart.home(q, -1), 1), c.len, y); Lumen.lamp(c.len, y, 520, '#ffb84a', 0.9); }
+  },
+  draw() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return; this.vis(c.items, V, it => it.draw && it.draw(t)); for (const [x, y, r, col, k] of c.lamps) if (x > V.x - r && x < V.x + V.w + r) Lumen.lamp(x, y, r, col, k);
+    for (const g of c.rings) if (g.x > V.x - 60 && g.x < V.x + V.w + 60) this.ring(st, g, -1); for (const q of c.pots) if (q.x > V.x - 60 && q.x < V.x + V.w + 60) this.potion(st, q);
+    if (V.x < BROOM.x0 + 300) this.startLine(st); if (st.swap) this.swapBeam(st);
+    for (const r of G.tickN && st.R[0].y > st.R[1].y ? [st.R[1], st.R[0]] : st.R) this.riderDraw(st, r); for (const p of G.players) p.alive = false;   // (they sit on their brooms: painted above)
+  },
+  drawTop() {
+    for (const p of G.players) p.alive = true; const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return; for (const g of c.rings) if (g.x > V.x - 60 && g.x < V.x + V.w + 60) this.ring(st, g, 1); this.vis(c.items, V, it => it.top && it.top(t));
+    for (const b of c.bolts) if (b.x > V.x - 160 && b.x < V.x + V.w + 160) this.bolt(st, b); if (V.x + V.w > c.len - 500) blitSprite(this.sp('home1', 720, 640, 360, 370, q => BROOMart.home(q, 1), 1), c.len, c.path(c.len)); if (!st.land) this.cloudSea(st, V, 1);
+    for (const b of st.bolts) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(t * 9); blitSprite(this.sp('hex', 44, 44, 22, 22, q => SPOOK.pumpkin(q, 0, 0, 12, { face: 2, green: 1 }), 1.3), 0, 0); ctx.restore(); Lumen.lamp(b.x, b.y, 150, '#9cff7a', 0.9); }
+    if (st.over !== false && st.over !== undefined && G.match && G.match.phase === 'live') return;
+  },
+  ring(st, g, part) { const k = 1 + g.hit * 0.25, all = g.got[0] && g.got[1], a = all ? 0.35 : 1; ctx.save(); ctx.globalAlpha = a; ctx.translate(g.x, g.y); ctx.scale(k, k); blitSprite(this.sp('ring' + part + st.k, 60, 130, 30, 65, q => BROOMart.ring(q, part, ['', '#ffb43c', '#8fffb0', '#9cd8ff', '#ffe678', '#ffc95a'][st.k]), 1.3), 0, 0); ctx.restore(); if (part > 0 && !all) Lumen.lamp(g.x, g.y, 120, st.k === 2 ? '#8fffb0' : st.k === 3 ? '#9cd8ff' : '#ffc060', 0.5); },
+  potion(st, q) { const off = q.off[0] > 0 && q.off[1] > 0, y = q.y + Math.sin(st.t * 2.2 + q.i) * 7; if (off) return; const col = ['#ff9a3c', '#7ff09c', '#b48cff', '#6fd0ff'][q.i % 4]; ctx.save(); ctx.globalAlpha = q.off[0] > 0 || q.off[1] > 0 ? 0.45 : 1; ctx.translate(q.x, y); ctx.rotate(Math.sin(st.t * 1.6 + q.i) * 0.16); blitSprite(this.sp('pot' + q.i % 4, 48, 60, 24, 32, c => BROOMart.potion(c, col), 1.4), 0, 0); ctx.restore(); Lumen.lamp(q.x, y, 120, col, 0.7); if (Math.random() < 0.05) fxAdd({ kind: 'bub', x: q.x + (Math.random() - 0.5) * 14, y: y - 20, vx: 0, vy: -26, life: 0.7, col, size: 2.6, grav: -20 }); },
+  spellIcon(k, x, y, s) { const [, col] = BROOM.hold[k], t = G.clock; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = 'rgba(16,18,26,0.78)'; circle(0, 0, 14); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke(); if (k === 'pumpkin') blitSprite(this.sp('icP', 26, 28, 13, 15, c => SPOOK.pumpkin(c, 0, 1, 8, { face: 2 }), 1.6), 0, 0); else if (k === 'ghost') SPOOK.ghost(ctx, 0, 1, 14, t, {}); else if (k === 'comet') { ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + t, q = i % 2 ? 3.6 : 8.6; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); } else { ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; for (const e of [0, 3.1416]) { ctx.beginPath(); ctx.arc(0, 0, 7, e + t * 2, e + t * 2 + 2.2); ctx.stroke(); } } ctx.restore(); },
+  riderDraw(st, r) {
+    const t = st.t, p = G.players[r.id], gone = r.fin !== null, win = r.cheer > 0 && !st.over === false && st.over === r.id; ctx.save(); ctx.globalAlpha = r.ghost > 0 ? 0.5 + Math.sin(t * 20) * 0.1 : r.inv > 0 && r.spin <= 0 && Math.sin(t * 40) > 0 ? 0.6 : 1; ctx.translate(r.x, r.y + Math.sin(t * 5 + r.id * 2) * 2);
+    // speed: the comet's fire, the slipstream's lines
+    if (r.comet > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(30, 0, -190, 0); g.addColorStop(0, 'rgba(255,240,180,0.85)'); g.addColorStop(0.3, 'rgba(255,170,60,0.55)'); g.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(34, 0); ctx.quadraticCurveTo(20, -32, -30, -24); ctx.lineTo(-190 - Math.random() * 30, 0); ctx.lineTo(-30, 26); ctx.quadraticCurveTo(20, 34, 34, 0); ctx.fill(); ctx.restore(); }
+    if (r.draft > 0.2) { ctx.strokeStyle = 'rgba(224,246,255,' + r.draft * 0.7 + ')'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; for (let i = 0; i < 5; i++) { const x = 60 - ((t * 420 + i * 37) % 170), y = -26 + i * 13; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 34, y); ctx.stroke(); } }
+    ctx.rotate(r.tilt + (r.spin > 0 ? r.look : 0));
+    if (r.pump > 0) { const w = Math.sin(t * 14) * 0.08; ctx.save(); ctx.rotate(w); ctx.save(); ctx.translate(-4, 10); blitSprite(this.sp('broom', 128, 40, 66, 20, c => SPOOK.broom(c, 92), 1.4), 0, 0); ctx.restore(); blitSprite(this.sp('beP' + r.id, 76, 84, 38, 46, c => SPOOK.pumpkin(c, 0, 0, 24, { face: 5, seed: 2 }), 1.4), 0, -4); ctx.translate(2, -26); blitSprite(this.sp('hat' + r.id, 60, 60, 30, 42, c => SPOOK.hat(c, 17, '#33264e', PCOL[r.id]), 1.5), 0, 0); ctx.restore(); ctx.restore(); this.tags(st, r); return; }
+    ctx.save(); ctx.translate(-4, 10); blitSprite(this.sp('broom', 128, 40, 66, 20, c => SPOOK.broom(c, 92), 1.4), 0, 0); ctx.restore();
+    // cape, hero, hat
+    const f = Math.sin(t * 11 + r.id) * 5, cp = r.id ? '#24458f' : '#8f2f24', cl = r.id ? '#4c7be0' : '#e8643c', L = clamp(r.v / 330, 0.2, 1.8) * 34; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-3, -8); ctx.quadraticCurveTo(-18, -16 + f * 0.6, -12 - L, -9 + f); ctx.lineTo(-8 - L, 6 + f * 1.3); ctx.quadraticCurveTo(-18, 5 + f * 0.4, -7, 9); ctx.closePath(); ctx.fillStyle = cp; ctx.fill(); ctx.strokeStyle = '#160f22'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = cl; ctx.beginPath(); ctx.moveTo(-4, -7); ctx.quadraticCurveTo(-18, -14 + f * 0.6, -11 - L, -7 + f); ctx.quadraticCurveTo(-18, -8 + f * 0.6, -5, -1); ctx.fill();
+    const q = Object.assign({}, p, { x: -PW / 2, y: -PH / 2 - 1, alive: true, face: 1, vx: 0, vy: 0, grounded: true, sx: 1, sy: 1, pose: gone ? 'cheer' : 'sit', _poseT: undefined, hands: gone ? null : r.dy < 0 ? [[13, -10], [8, -5]] : r.dy > 0 ? [[15, -4], [10, -2]] : [[14, -6], [9, -3]], mood: r.spin > 0 ? 'scared' : gone ? 'happy' : r.comet > 0 ? 'wow' : r.v > 420 ? 'happy' : r.inv > 0 ? 'scared' : 'fierce', gaze: [0.9, clamp(r.dy, -0.7, 0.7)], stun: 0 }); heroDraw(q);
+    ctx.save(); ctx.translate(0, -PH / 2 - 6); ctx.rotate(-0.06 + Math.sin(t * 6 + r.id) * 0.03 - clamp(r.v / 2600, 0, 0.2)); blitSprite(this.sp('hat' + r.id, 60, 60, 30, 42, c => SPOOK.hat(c, 17, '#33264e', PCOL[r.id]), 1.5), 0, 0); ctx.restore(); ctx.restore(); this.tags(st, r);
+  },
+  tags(st, r) {
+    const t = st.t; Lumen.lamp(r.x + 20, r.y, r.comet > 0 ? 330 : 210, r.comet > 0 ? '#ffc060' : r.id ? '#a8c8ff' : '#ffc898', r.comet > 0 ? 1.1 : 0.62); if (r.spin > 0) for (let i = 0; i < 3; i++) { const a = t * 9 + i * 2.1; ctx.fillStyle = '#ffe08a'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const b = k / 10 * 6.283, q = k % 2 ? 2 : 4.6; ctx.lineTo(r.x + Math.cos(a) * 24 + Math.cos(b) * q, r.y - 34 + Math.sin(a) * 6 + Math.sin(b) * q); } ctx.fill(); }
+    if (r.tow > 0) { const x = r.x + 74, y = r.y - 12; ctx.strokeStyle = 'rgba(230,240,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r.x + 38, r.y + 5); ctx.quadraticCurveTo(r.x + 56, r.y + 14, x - 8, y + 6); ctx.stroke(); SPOOK.ghost(ctx, x, y, 30, t, {}); }
+    if (r.spell) this.spellIcon(r.spell, r.x - 50, r.y - 36 + Math.sin(t * 3 + r.id) * 3, Math.min(1.12, r.held * 5) + (r.held > 3 ? Math.sin(t * 9) * 0.07 : 0));
+  },
+  swapBeam(st) { const { a, b, t } = st.swap, u = clamp(t / 0.55, 0, 1); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; for (const [w, al] of [[13, 0.2], [5, 0.6], [2, 1]]) { ctx.strokeStyle = 'rgba(143,240,180,' + al * u + ')'; ctx.lineWidth = w; for (const s of [-1, 1]) { ctx.beginPath(); for (let i = 0; i <= 24; i++) { const k = i / 24; ctx.lineTo(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + Math.sin(k * 19 + st.t * 18) * s * 18 * Math.sin(k * 3.14)); } ctx.stroke(); } } ctx.restore(); for (const r of [a, b]) Lumen.lamp(r.x, r.y, 200, '#8ff0b4', u); },
+  bolt(st, b) {
+    const u = (st.t + b.ph) % b.per, on = u > 0.95 && u < 1.17, warn = u < 0.95; const cl = (y, s) => { blitSprite(this.sp('bc' + s, 200, 120, 100, 78, q => BROOMart.thunder(q, s), 1.2), b.x, y); if (s === 3) { const g = clamp(u / 0.95, 0, 1) * (u < 1.17 ? 1 : 0), wink = Math.sin(st.t * 2.3 + b.seed) > 0.96; for (const e of [-1, 1]) { ctx.fillStyle = 'rgba(' + Math.round(200 + 55 * g) + ',' + Math.round(190 + 60 * g) + ',' + Math.round(200 - 60 * g) + ',1)'; ctx.beginPath(); ctx.ellipse(b.x + e * 17, y - 10, 7.4, wink ? 1.2 : 8.6, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#15131c'; circle(b.x + e * 15.6, y - 8, wink ? 0 : 3.4); ctx.fill(); ctx.strokeStyle = '#15131c'; ctx.lineWidth = 4.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x + e * 8, y - 17 + 5 * g); ctx.lineTo(b.x + e * 26, y - 23 - 3 * g); ctx.stroke(); } ctx.fillStyle = '#15131c'; ctx.beginPath(); ctx.ellipse(b.x, y + 9, 6 + 6 * g, 2.5 + 7 * g, 0, 0, 6.3); ctx.fill(); } };
+    if (on && !b.was) { b.was = true; SPOOK.flash = 1; if (Cam.see(b.x, (b.y0 + b.y1) / 2, 40)) { Sfx.play('broomThunder'); fxShake(0.14); } } if (!on) b.was = false;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (warn) { const k = u / 0.95; ctx.fillStyle = 'rgba(190,206,255,' + 0.26 * k * (0.7 + 0.3 * Math.sin(st.t * 44)) + ')'; ctx.fillRect(b.x - 27, b.y0, 54, b.y1 - b.y0); }
+    if (on || warn) { const n = 15, L = b.y1 - b.y0, R = Brush.rng(b.seed + Math.floor(st.t * (on ? 26 : 18))); for (const [w, col] of on ? [[22, 'rgba(120,150,255,0.35)'], [8, 'rgba(210,224,255,0.9)'], [3, '#ffffff']] : [[5, 'rgba(120,160,255,' + 0.3 * u + ')'], [2, 'rgba(226,236,255,' + (0.5 + 0.5 * u) + ')']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= n; i++) { if (!on && (i + Math.floor(st.t * 9)) % 5 > 1) { ctx.moveTo(b.x + R(-20, 20), b.y0 + L * i / n); continue; } ctx.lineTo(b.x + (i && i < n ? R(-17, 17) : 0), b.y0 + L * i / n); } ctx.stroke(); } if (on) for (let i = 1; i < 6; i++) Lumen.lamp(b.x, b.y0 + L * i / 6, 260, '#cfdcff', 1); }
+    ctx.restore(); cl(b.y0 - 8, 3); cl(b.y1 + 26, 7); if (warn) Lumen.lamp(b.x, b.y0, 190 * u + 40, '#cfdcff', u);
+  },
+  // a river of wind: streaks and leaves going up or down
+  wind(st, q, V) { const n = 26, H0 = V.h + 80, up = q.v < 0; ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < n; i++) { const sp = 300 + (i * 53 % 160), u = ((st.t * sp + i * 97) % H0) / H0, y = up ? V.y + V.h + 40 - u * H0 : V.y - 40 + u * H0, x = q.x0 + ((i * 71) % 100) / 100 * (q.x1 - q.x0) + Math.sin(y * 0.012 + i) * 12, a = 0.5 * Math.min(1, u * 4, (1 - u) * 4); ctx.strokeStyle = 'rgba(230,240,255,' + a + ')'; ctx.lineWidth = 1.4 + i % 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 7, y + (up ? 26 : -26), x, y + (up ? 54 : -54)); ctx.stroke(); if (i % 4 === 0) Brush.leaf(ctx, x + 14, y, 12, st.t * 5 + i, ['#e8803a', '#ffc05a', '#c95a3a'][i % 3]); } ctx.restore(); },
+  cloudSea(st, V, part) { const y = BROOM.G - 26 + (part ? 46 : 0), par = part ? 1 : 0.9; for (let i = Math.floor((V.x - 300) / 190); i * 190 < V.x + V.w + 300; i++) { const h = hash(i, part + 3), s = 300 + h % 130; blitSprite(this.sp('sea' + part + h % 4 + s, s * 1.3, s * 0.8, s * 0.65, s * 0.5, q => Brush.cloud(q, 0, s * 0.18, s, part ? { lite: '#6b5f6c', mid: '#332f3d', dark: '#15141e' } : { lite: '#a98a78', mid: '#5a4c56', dark: '#25222e' }, 4 + h % 3), 1), i * 190 + Math.sin(st.t * 0.3 + i) * 14, y + h % 26); } ctx.fillStyle = part ? '#1c1a26' : '#332d38'; ctx.fillRect(V.x, y + 90, V.w, 700); },
+  startLine(st) { const c = st.c, x = BROOM.x0 + 62; for (const s of [-1, 1]) { const y = c.path(x) + s * 118; ctx.save(); ctx.translate(x, y + Math.sin(st.t * 2 + s) * 4); SPOOK.ghost(ctx, 0, 0, 34, st.t + s, { mood: 'happy', look: -1 }); ctx.restore(); } ctx.save(); const y0 = c.path(x) - 92, y1 = c.path(x) + 88, w = Math.sin(st.t * 3) * 5; for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) { ctx.fillStyle = (i + k) % 2 ? '#ffffff' : '#20172c'; const a = i / 9, b = (i + 1) / 9, X = u => x + k * 11 - 11 + Math.sin(u * 5 + st.t * 4) * 4 + w * 0.3; ctx.beginPath(); ctx.moveTo(X(a), y0 + (y1 - y0) * a); ctx.lineTo(X(a) + 11, y0 + (y1 - y0) * a); ctx.lineTo(X(b) + 11, y0 + (y1 - y0) * b); ctx.lineTo(X(b), y0 + (y1 - y0) * b); ctx.fill(); } ctx.restore(); },
+  hud() {
+    const st = G.mst, c = st.c; if (!c || !st.R.length) return; const live = G.match && G.match.phase === 'live';
+    // how far home: two hats on a line under the score
+    const w = 300, x0 = W / 2 - w / 2, y = H - 24; ctx.fillStyle = 'rgba(16,18,26,0.62)'; rr(x0 - 16, y - 13, w + 46, 26, 13); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); blitSprite(this.sp('goal', 30, 32, 15, 17, q => SPOOK.pumpkin(q, 0, 1, 10, { face: 0 }), 1), x0 + w + 14, y); for (const r of st.R) { const u = clamp((r.x - BROOM.x0) / (c.len - BROOM.x0), 0, 1); ctx.fillStyle = '#14101e'; circle(x0 + w * u, y, 8); ctx.fill(); ctx.fillStyle = PCOL[r.id]; circle(x0 + w * u, y, 6.2); ctx.fill(); }
+    if (!live) return; for (const r of st.R) if (r.spell && r.held > 0.25 && !cpuSolo() || (r.spell && !cpuOn(r.id))) { if (r.held < 4 || r.held % 6 < 2) HUD.prompt(r.id, 'act', BROOM.hold[r.spell][0]); }
+    const f = Math.abs(st.R[0].x - st.R[1].x); if (f < 0) return;
+  },
+};
+
+/* ---------- sounds ---------- */
+Object.assign(Sfx.extra, {
+  broomRing(p) { this.tone(880 * p, 0.07, 'triangle', 0.045, 1320 * p); this.tone(1320 * p, 0.1, 'triangle', 0.035, 1760 * p, 0.05); },
+  broomClink(p) { this.tone(1500 * p, 0.05, 'square', 0.022, 1100 * p); this.noise(0.05, { f: 3000, vol: 0.017 }); },
+  broomStar(p) { [1046, 1318, 1568].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.045)); this.tone(420 * p, 0.12, 'sine', 0.05, 900 * p); },
+  broomZoom(p) { this.tone(160 * p, 0.5, 'sawtooth', 0.05, 900 * p); this.tone(500 * p, 0.35, 'triangle', 0.045, 1700 * p, 0.05); this.noise(0.5, { f: 1400, vol: 0.032 }); },
+  broomNope(p) { this.tone(260 * p, 0.08, 'triangle', 0.03, 200 * p); },
+  broomSqueak(p) { this.tone(1700, 0.06, 'square', 0.03, 2300); this.tone(2100, 0.07, 'triangle', 0.03, 1500, 0.07); this.tone(300 * p, 0.2, 'triangle', 0.04, 140 * p, 0.03); },
+  broomBoing(p) { this.tone(160 * p, 0.22, 'sine', 0.07, 480 * p); },
+  broomBonk() { this.tone(220, 0.09, 'triangle', 0.08, 110); this.tone(620, 0.05, 'square', 0.02, 420); this.noise(0.07, { f: 900, vol: 0.028 }); },
+  broomBell() { for (const [f, v] of [[196, 0.09], [392, 0.05], [588, 0.03], [823, 0.02]]) this.tone(f, 1.3, 'sine', v); this.tone(220, 0.08, 'triangle', 0.08, 110); },
+  broomTail(p) { this.tone(400 * p, 0.3, 'sine', 0.03, 700 * p); this.noise(0.35, { f: 1800, vol: 0.017 }); },
+  broomGate(p) { [392, 523, 659, 784].forEach((f, i) => this.tone(f * p, 0.2, 'triangle', 0.06, null, i * 0.08)); },
+  broomWhoosh() { this.noise(0.6, { f: 900, vol: 0.035 }); this.tone(200, 0.5, 'sawtooth', 0.025, 800); },
+  broomNear(p) { this.noise(0.14, { f: 2600, vol: 0.025 }); this.tone(1200 * p, 0.09, 'triangle', 0.03, 1800 * p); },
+  broomWeb() { this.noise(0.28, { f: 3400, vol: 0.032 }); this.tone(300, 0.2, 'sawtooth', 0.02, 120); },
+  broomGhost(p) { this.tone(500 * p, 0.6, 'sine', 0.05, 760 * p); this.tone(506 * p, 0.6, 'sine', 0.04, 700 * p, 0.04); },
+  broomPop(p) { this.tone(520 * p, 0.07, 'triangle', 0.05, 1100 * p); this.noise(0.05, { f: 1600, vol: 0.021 }); },
+  broomCast(p) { this.tone(300 * p, 0.3, 'square', 0.025, 900 * p); this.tone(900 * p, 0.3, 'triangle', 0.04, 400 * p, 0.05); },
+  broomPoof() { this.noise(0.3, { f: 700, vol: 0.042 }); [330, 262, 196].forEach((f, i) => this.tone(f, 0.13, 'triangle', 0.05, null, i * 0.07)); },
+  broomSwap(p) { this.tone(300 * p, 0.55, 'sine', 0.05, 1200 * p); this.tone(1200 * p, 0.55, 'sine', 0.04, 300 * p); },
+  broomZap() { this.noise(0.25, { f: 3800, vol: 0.056 }); this.tone(1400, 0.22, 'sawtooth', 0.05, 90); },
+  broomThunder() { this.noise(0.9, { f: 260, vol: 0.049 }); this.noise(0.12, { f: 3000, vol: 0.035 }); },
+  broomFire() { this.noise(0.22, { f: 1300, vol: 0.025 }); this.tone(700, 0.2, 'triangle', 0.02, 200); },
+});
+{
+  const drums = { k: 'x..x..x..x..', h: '..x..x..x..x', w: '...x.....x..' };
+  SONGS.broomrace = { bpm: 172, vol: 0.4, beats: 3, root: 57, scale: 'harmonic', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'fiddle', bass: 'upright', comp: 'harpsi', arp: 'pizz', pad: 'strings' }, oct: { arp: 1 }, bass: '0 . 2 3 . 2', comp: '. x x . x x', arp: '0 1 2 3 2 1', drums: { k: 'x.....x.....', h: '..x.x...x.x.', w: '......x.....' },
+    sec: { A: { ch: [0, 0, 3, 4], lead: ['0 2 4 7 4 2', '0 2 4 7 - 6', '5 3 5 7 5 3', '4 6 4 1 - .'] }, A2: { ch: [0, 5, 3, 4], lead: ['7 9 7 4 7 4', '5 7 9 7 5 .', '8 7 5 3 5 7', '6 4 6 7 - .'] }, B: { ch: [5, 3, 4, 4], lead: ['9 - 7 5 - 7', '10 - 9 7 5 .', '8 9 8 6 4 6', '11 - 8 6 4 6'], drums } } };
+  MUSIC_BY_LEVEL['Broomstick Race'] = 'broomrace';
+}
