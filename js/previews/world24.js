@@ -5,6 +5,9 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // a painting from the levels' own art files, kept as a picture
+  const pw24pics = new Map();
+  const pw24pic = (c, key, w, h, ox, oy, x, y, s, paint, rot) => { let cv = pw24pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw24pics.set(key, cv); } if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(cv, -ox * s, -oy * s, w * s, h * s); c.restore(); } else c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
   // ----- BEGIN 24-1 Wind-Up Train Ride preview -----
   // Pip rides the wind-up engine and winds the brass key on the beat (gold ring, "Click!"). Bo runs ahead to the lever:
   // the track splits into a low line that ends at a wall of toy blocks and a high line up a book ramp onto a deck. Bo
@@ -97,109 +100,26 @@ if (typeof definePreview === 'function') {
   // ----- END 24-1 Wind-Up Train Ride preview -----
 
   // ----- BEGIN 24-2 Jack-in-the-Box Launch preview -----
-  // Bo cranks the jack-in-the-box on the carpet (notes float up, the box shakes, Pip's sprout peeks out), the lid POPs
-  // and Pip flies up past a star onto the bookshelf. Pip drops a yo-yo, hauls the box up with Bo inside, and they swap:
-  // confetti. A teddy and books sit on the shelf.
-  const pw24jFloor = 150, pw24jShelf = 74, pw24jBox = 96;
-  const pw24jToys = ['#ff5f6d', '#ffc43d', '#4fb5ff', '#6fd88a', '#b48cff'];
-  // the box (bottom centre x, y): tilt, lid 0..1 open, spring 0..1 out, crank angle
-  const pw24jDrawBox = (v, x, y, lid, crank, shake) => {
-    const c = v.ctx, w = 30, h = 27;
-    c.save(); c.translate(x + shake, y);
-    c.fillStyle = '#ff5f6d'; c.strokeStyle = v.c.ink; c.lineWidth = 1.6;
-    v.rr(-w / 2, -h, w, h, 4); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.85)'; v.rr(-w / 2 + 4, -h + 4, w - 8, h - 8, 3); c.fill();
-    v.star(0, -h / 2, 7, '#ffc43d');
-    c.save(); c.translate(-w / 2, -h); c.rotate(-lid * 1.9);
-    c.fillStyle = '#4fb5ff'; v.rr(0, -5, w + 2, 5, 2); c.fill(); c.stroke();
-    c.restore();
-    // the crank
-    c.fillStyle = '#d9dbe8'; v.circle(w / 2 + 2, -h / 2, 3); c.fill(); c.stroke();
-    const kx = w / 2 + 6 + Math.cos(crank) * 7, ky = -h / 2 + Math.sin(crank) * 7;
-    v.line(w / 2 + 3, -h / 2, kx, ky, '#8e939e', 2.5);
-    v.fillCircle(kx, ky, 3, '#ff5f6d');
-    c.restore();
-  };
+  // the box winds up and pops Pip over the dominoes: a glove knocks the first one down, and a cat opens its eyes
   definePreview('Jack-in-the-Box Launch', {
-    blurb: 'One cranks the jack-in-the-box, the other pops up the bookshelf. Then swap!',
-    loop: 6.6, still: 2.75,
+    blurb: 'Bo pops the spring, Pip flies and punches: over the toy shelves, past the cat, up to the lost teddy.',
+    loop: 6, still: 2.32,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      // the bookshelf's back panel, wood grain
-      c.fillStyle = '#f0d2a8'; c.fillRect(0, 0, 320, 180);
-      c.strokeStyle = 'rgba(160,110,60,0.13)'; c.lineWidth = 1.5;
-      for (let i = 0; i < 7; i++) { const x = 20 + i * 46; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + 6, 90, x - 2, 180); c.stroke(); }
-      // the shelf with books and a teddy
-      c.fillStyle = 'rgba(60,30,10,0.18)'; c.fillRect(196, pw24jShelf + 9, 112, 5);
-      for (let i = 0; i < 7; i++) { const bh = 22 + (i * 7) % 12, bw = 7 + (i % 3); c.fillStyle = pw24jToys[i % 5]; c.strokeStyle = 'rgba(28,26,54,0.5)'; c.lineWidth = 1; v.rr(254 + i * 8, pw24jShelf - bh, bw, bh, 1); c.fill(); c.stroke(); }
-      c.fillStyle = '#c98a52'; v.rr(190, pw24jShelf, 124, 9, 2); c.fill();
-      c.fillStyle = '#dca06a'; c.fillRect(191, pw24jShelf, 122, 3);
-      // the carpet and a toy block
-      c.fillStyle = '#ffffff'; c.fillRect(0, pw24jFloor - 12, 320, 12);
-      c.fillStyle = '#7cc4e8'; c.fillRect(0, pw24jFloor, 320, 30);
-      c.fillStyle = '#9ad4f0'; c.fillRect(0, pw24jFloor + 8, 320, 5); c.fillRect(0, pw24jFloor + 20, 320, 5);
-      c.fillStyle = '#ffc43d'; c.strokeStyle = v.c.ink; c.lineWidth = 1.4; v.rr(262, pw24jFloor - 18, 18, 18, 3); c.fill(); c.stroke();
-      v.text('A', 271, pw24jFloor - 9, 11, '#ff5f6d');
-      // the timeline: crank 0-2.2, pop and fly 2.2-3.3, land, yo-yo 3.5-3.9, haul 3.9-5.0, swap 5.0+
-      const cranking = t < 2.2, flying = t >= 2.2 && t < 3.3, haulU = e.inOut(v.seg(t, 3.9, 5.0)), swap = t >= 5.0;
-      const notes = Math.min(5, Math.floor(t / 0.44));
-      const shake = cranking ? Math.sin(t * 50) * (t / 2.2) * 1.2 : 0;
-      // the box: on the carpet, then hauled up to the shelf edge and onto it
-      const bx = v.lerp(pw24jBox, 202, e.inOut(v.seg(t, 3.9, 4.3))) + (swap ? e.out(v.seg(t, 5.0, 5.3)) * 10 : 0);
-      const by = v.lerp(pw24jFloor, pw24jShelf, haulU);
-      // the yo-yo string from the hook (shelf edge) to the box
-      const hookX = 196;
-      if (t > 3.5 && !swap) {
-        const u = e.out(v.seg(t, 3.5, 3.9)), sx = v.lerp(hookX, bx, u * u), sy = v.lerp(pw24jShelf - 12, by - 30, u);
-        v.line(hookX, pw24jShelf - 12, sx, sy, '#ffffff', 1.4);
-        v.fillCircle(sx, sy, 3.5, '#ff5f6d');
-      }
-      c.fillStyle = v.c.gold; c.fillRect(204, pw24jShelf - 18, 3, 18); v.line(205, pw24jShelf - 17, hookX, pw24jShelf - 17, v.c.gold, 2.5);
-      // who is in the box: Pip (cranking, peeking), then Bo (hauled up)
-      const lid = cranking ? 0.05 + (t / 2.2) * 0.12 : flying ? 1 : t < 3.9 ? 0.8 : 0.45;
-      if (cranking) v.hero(0, bx + shake, by - 12 + (t / 2.2) * -5, { s: 0.85, shadow: false, mood: 'grit' });
-      if (t >= 3.9 && t < 5.4) v.hero(1, bx, by - 18, { s: 0.85, shadow: false, mood: 'joy', face: 1 });
-      // the spring after the pop
-      if (flying || (t >= 3.3 && t < 3.9)) {
-        const ext = flying ? Math.max(0, 1 - (t - 2.2) * 2) * 26 : 0;
-        c.strokeStyle = '#c9ced8'; c.lineWidth = 2.5; c.beginPath();
-        for (let i = 0; i <= 6; i++) c.lineTo(bx + (i % 2 ? -5 : 5), by - 24 - (ext + 4) * i / 6);
-        c.stroke();
-      }
-      pw24jDrawBox(v, bx, by, lid, t * (cranking ? 9 : 0), shake);
-      // Bo at the crank (until hooked), then out of the box after the swap
-      if (t < 3.9) {
-        const crankA = t * 9, hx = pw24jBox + 23 + Math.cos(crankA) * 7, hy = pw24jFloor - 14 + Math.sin(crankA) * 7;
-        v.hero(1, pw24jBox + 34, pw24jFloor, { s: 0.85, face: -1, mood: flying ? 'wow' : 'happy' });
-        if (cranking) v.line(pw24jBox + 30, pw24jFloor - 12, hx, hy, v.c.bo, 2.5);
-      } else if (swap && t >= 5.4) v.hero(1, bx, by - 2 - Math.abs(Math.sin(t * 7)) * 5, { s: 0.85, mood: 'joy' });
-      // notes float up while cranking
-      for (let k = 0; k < notes && cranking; k++) {
-        const u = v.clamp((t - k * 0.44) / 1.2, 0, 1);
-        if (u >= 1) continue;
-        c.globalAlpha = 1 - u; const nx = pw24jBox - 6 + k * 5 + Math.sin(u * 6 + k) * 4, ny = pw24jFloor - 34 - u * 40;
-        c.fillStyle = pw24jToys[k % 5]; c.beginPath(); c.ellipse(nx, ny, 3.2, 2.5, -0.4, 0, Math.PI * 2); c.fill();
-        v.line(nx + 2.6, ny, nx + 2.6, ny - 9, pw24jToys[k % 5], 1.5); c.globalAlpha = 1;
-      }
-      // Pip's flight: an arc from the box to the shelf, past a star
-      const star = { x: 166, y: 64 };
-      const got = t > 2.78 && t < 6.5;
-      if (!got) v.star(star.x, star.y + Math.sin(t * 3) * 2, 7, v.c.gold);
-      v.sparkle(star.x, star.y, v.seg(t, 2.78, 3.3), '#ffffff', 10);
-      if (flying) {
-        const u = v.seg(t, 2.2, 3.3), x = v.lerp(pw24jBox, 236, u), y = v.lerp(pw24jFloor - 24, pw24jShelf, u) - Math.sin(u * Math.PI) * 52 - u * 10;
-        v.hero(0, x, y, { s: 0.9, rot: u * Math.PI * 2 * 0.9, mood: 'joy', shadow: false });
-        if (u < 0.2) v.label('POP!', pw24jBox, pw24jFloor - 60, 16, v.c.gold);
-      } else if (t >= 3.3) {
-        // on the shelf: lands, walks to the hook, hauls, cheers
-        const walk = v.seg(t, 3.3, 3.5), x = swap ? v.lerp(230, 254, e.out(v.seg(t, 5.0, 5.4))) : v.lerp(240, 230, walk);
-        const heave = t > 3.9 && t < 5.0 ? Math.abs(Math.sin(t * 14)) * 0.15 : 0;
-        v.hero(0, x, pw24jShelf - (swap ? Math.abs(Math.sin(t * 7 + 1)) * 5 : 0), { s: 0.9, face: -1, sq: heave, mood: swap ? 'joy' : 'grit' });
-        if (t < 3.6) v.puff(236, pw24jShelf, v.seg(t, 3.3, 3.6));
-      }
-      if (t > 4.0 && t < 4.9) v.bubble('Haul!', 226, pw24jShelf - 40);
-      if (cranking && t > 0.5) v.bubble('Crank!', pw24jBox + 40, pw24jFloor - 50);
-      if (swap) { v.confetti(214, pw24jShelf - 10, v.seg(t, 5.0, 6.4), 18); v.label('Swap!', 160, 110, 18, v.c.gold); }
+      const c = v.ctx, pic = pw24pic, night = v.ease.inOut(v.seg(t, 3.7, 4.1)) * (1 - v.seg(t, 5.7, 6)); let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#a8d8f0'); g.addColorStop(1, '#fdf0d8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180); for (let i = 0; i < 10; i += 2) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(i * 32, 0, 32, 180); }
+      pic(c, 'win', 380, 320, 190, 60, 250, 24, 0.36, q => TOYroom.win(q, 0, 0, 220, 200, 'day')); pic(c, 'tedb', 130, 130, 65, 125, 36, 140, 0.8, q => TOY.teddy(q, 110, 3)); pic(c, 'glb', 130, 130, 65, 125, 302, 140, 0.62, q => TOY.globe(q, 110)); c.fillStyle = 'rgba(246,234,216,0.35)'; c.fillRect(0, 40, 320, 100);
+      if (night > 0) { c.fillStyle = `rgba(20,24,84,${0.72 * night})`; c.fillRect(0, 0, 320, 180); }
+      // the cat comes up behind the shelf
+      if (night > 0) { const y = 176 - 66 * v.ease.out(v.seg(t, 3.9, 4.5)); c.save(); c.translate(76, y); const k = 0.52; c.scale(k, k); const E = '#4a2c30', M = '#a8714c'; for (const f of [-1, 1]) { c.fillStyle = E; c.beginPath(); c.moveTo(f * 26, -70); c.lineTo(f * 88, -146); c.lineTo(f * 104, -40); c.fill(); c.fillStyle = M; c.beginPath(); c.moveTo(f * 36, -72); c.lineTo(f * 84, -130); c.lineTo(f * 97, -44); c.fill(); } c.fillStyle = E; c.beginPath(); c.ellipse(0, 0, 112, 90, 0, 0, 6.3); c.fill(); c.fillStyle = M; c.beginPath(); c.ellipse(0, 0, 106, 84, 0, 0, 6.3); c.fill(); c.fillStyle = '#e8dccc'; c.beginPath(); c.ellipse(0, 50, 50, 30, 0, 0, 6.3); c.fill(); for (const f of [-1, 1]) { const op = v.seg(t, 4.2, 4.5); c.fillStyle = E; c.beginPath(); c.ellipse(f * 46, -8, 30, 28 * op + 3, 0, 0, 6.3); c.fill(); c.fillStyle = '#c8ff5a'; c.beginPath(); c.ellipse(f * 46, -8, 26, 25 * op, 0, 0, 6.3); c.fill(); c.fillStyle = '#1a1030'; c.beginPath(); c.ellipse(f * 46 + 8, -6, 11, 17 * op, 0, 0, 6.3); c.fill(); } c.fillStyle = '#ff9aa8'; c.beginPath(); c.moveTo(-11, 28); c.lineTo(11, 28); c.lineTo(0, 40); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; for (const f of [-1, 1]) for (const d of [-10, 2, 14]) { c.beginPath(); c.moveTo(f * 56, 44 + d * 0.5); c.lineTo(f * 140, 40 + d * 1.8); c.stroke(); } c.restore(); }
+      // the shelf, the dominoes
+      pic(c, 'shelf', 660, 90, 4, 4, 0, 140, 0.5, q => { TOY.shelf(q, -4, 650, 28, 3); q.fillStyle = '#4a2438'; q.fillRect(0, 28, 650, 60); });
+      const hit = 2.3, dm = i => clamp((t - hit - 0.05 - i * 0.2) / 0.34, 0, 1); for (let i = 4; i >= 0; i--) { const a = dm(i), k = t > 5.6 ? 0 : a * a; pic(c, 'dom' + i, 50, 150, 38, 142, 196 + i * 28 + 6, 141, 0.56, q => { q.translate(-14, 0); TOY.domino(q, 28, 134, 1 + i * 2 % 6, 6 - i); }, k * 1.32); }
+      // the box, the spring, Pip in the air
+      const wind = v.seg(t, 0.5, 1.4) * (t < 1.45 ? 1 : 0), fl = v.seg(t, 1.45, 3.1), bx = 92 + v.ease.inOut(v.seg(t, 1.5, 3)) * 20 + (night > 0 ? v.seg(t, 4.4, 5.7) * 120 : 0), air = fl > 0 && fl < 1, by = 140 - (t > 4.6 && t < 5.2 ? Math.sin(v.seg(t, 4.6, 5.2) * 3.14) * 22 : 0);
+      const pl = by - 45 + wind * 5 - (air ? 22 * Math.exp(-fl * 5) * Math.abs(Math.cos(fl * 20)) : 0), px = air ? v.lerp(92, 158, v.ease.out(Math.min(1, fl * 1.9))) - (fl > 0.55 ? (fl - 0.55) * 102 : 0) : bx, py = air ? pl - 25 * Math.sin(Math.min(1, fl) * 3.1416) : pl; for (const [w, m] of [[5, '#2a2440'], [2.8, '#a8b8d4']]) { c.strokeStyle = m; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(bx + (i & 1 ? 9 : -9), by - 36 + (pl + 36 - by) * i / 8); c.stroke(); } c.fillStyle = '#3a1430'; c.fillRect(bx - 13, pl - 1, 26, 5); c.fillStyle = '#ffd23f'; c.fillRect(bx - 12, pl, 24, 3);
+      v.hero(1, bx - 28, by - 13, { s: 0.6, face: 1, mood: wind ? 'fierce' : 'happy', shadow: false }); c.fillStyle = '#2a1430'; c.fillRect(bx - 21, by - 38, 44, 32); g = c.createLinearGradient(0, by - 38, 0, by - 6); g.addColorStop(0, '#4fc0e8'); g.addColorStop(1, '#1f62a8'); c.fillStyle = g; c.fillRect(bx - 19.5, by - 36.5, 41, 29); c.fillStyle = '#ffd23f'; c.fillRect(bx - 19.5, by - 36.5, 41, 3.4); c.fillRect(bx - 19.5, by - 11, 41, 3.4); v.fillCircle(bx + 1, by - 21.5, 9, '#fff6e2'); v.star(bx + 1, by - 21.5, 6, '#ff6a54', 0); for (const x of [-13, 15]) { v.fillCircle(bx + x, by - 6, 7.4, '#2a1430'); v.fillCircle(bx + x, by - 6, 5.8, '#e8483a'); v.fillCircle(bx + x, by - 6, 2.2, '#ffd23f'); } const a = t < 1.45 ? wind * 14 : 0; c.strokeStyle = '#ffd23f'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(bx - 20, by - 21); c.lineTo(bx - 20 + Math.cos(a) * 5, by - 21 + Math.sin(a) * 5); c.stroke();
+      const pu = Math.sin(v.seg(t, hit - 0.12, hit + 0.24) * 3.1416); v.hero(0, px, py, { s: 0.62, face: 1, mood: pu > 0 ? 'fierce' : air ? 'wow' : 'happy', shadow: false, vy: air ? -200 : 0 }); const gx = px + 9 + pu * 24, gy = py - 8; if (pu > 0) { c.strokeStyle = '#c8d4e8'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 7; i++) c.lineTo(px + 5 + (gx - px - 8) * i / 6, gy + (i & 1 ? 2.6 : -2.6)); c.stroke(); } v.fillCircle(gx, gy, 5.6 + pu * 2.5, '#3a0a1a'); v.fillCircle(gx, gy, 4.4 + pu * 2.5, '#e8303a'); v.fillCircle(gx + 1.6, gy - 2, 1.3, '#ffc0b8');
+      if (t > 1.45 && t < 2) v.label('POP!', bx, 76 - v.seg(t, 1.45, 2) * 10, 17, '#ffd23f'); if (t > hit && t < hit + 0.5) { c.strokeStyle = '#fff6c8'; c.lineWidth = 2; v.circle(gx + 4, gy, 8 + v.seg(t, hit, hit + 0.5) * 16); c.globalAlpha = 1 - v.seg(t, hit, hit + 0.5); c.stroke(); c.globalAlpha = 1; }
+      for (const [x, y, s] of [[128, 62, 1.7], [152, 46, 2]]) if (t < s || t > 5.8) v.star(x, y + Math.sin(t * 3 + x) * 2, 6.5, '#ffd23f', Math.sin(t * 2) * 0.2);
     },
   });
   // ----- END 24-2 Jack-in-the-Box Launch preview -----

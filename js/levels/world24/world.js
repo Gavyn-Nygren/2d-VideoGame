@@ -70,67 +70,20 @@ LEVELS.push(
   //
   //
   // ----- BEGIN 24-2 Jack-in-the-Box Launch (mode 'jackbox', js/levels/world24/jack-in-the-box-launch.js) -----
-  // 24-2 Jack-in-the-Box Launch (mode 'jackbox', team, Gavyn's pick): side-on, scrolls UP a giant bookshelf. One cranks
-  // the jack-in-the-box (the action plays the next note of a music-box tune, on the beat for more power; ◀ ▶ tilt the
-  // box), the other rides the spring, pops out on the last note, steers ◀ ▶ (one ▲ air hop) to the next shelf and
-  // collects stars. Then the jumper drops a yo-yo, the cranker hooks the box and hops in, the jumper hauls it up, and
-  // they swap. 4 shelves of 2 launches; Pip jumps first. A miss is a soft "Boing!" onto a pillow and back into the box.
-  // The map is only the two spawns; the mode builds each shelf from its room def (see the top of the level file).
-  // y is world px, down positive: the carpet is y 0 and higher shelves are negative.
-  { name: 'Jack-in-the-Box Launch', world: 23, kind: 'team', mode: 'jackbox', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Shelf',
+  // One trip along the toy shelves: Bo drives the box and works its spring, Pip flies off it and punches. The mode builds
+  // everything (JACK.fresh); the map is only its size and the two spawns.
+  Object.assign({ name: 'Jack-in-the-Box Launch', world: 23, kind: 'team', mode: 'jackbox', recordName: 'Jack-in-the-Box Launch 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil'],
+    cam: { zoom: 1.14, min: 0.6, look: 120, pad: [150, 100], y: 0.6, leash: false },
     jobs: {
-      cranker: { title: 'Cranker', act: ['crank', 'hook'], legend: '<kbd>F</kbd> crank on the beat <kbd>A</kbd><kbd>D</kbd> tilt the box',
-        howTo: ['One crank per beat: mashing does nothing.', 'At the top, hook the yo-yo string and hop in.'] },
-      jumper: { title: 'Jumper', act: ['haul', 'yo-yo'], legend: '<kbd>S</kbd> hold to squish <kbd>A</kbd><kbd>D</kbd> steer <kbd>W</kbd> air hop',
-        howTo: ['On the shelf, drop the yo-yo and haul the box up.'] },
+      jack: { title: 'Jack', act: 'punch', legend: '<kbd>A</kbd><kbd>D</kbd> steer in the air <kbd>W</kbd> jump off',
+        howTo: ['The boxing glove knocks down blocks, books and dominoes.'] },
+      driver: { title: 'Driver', act: 'pop', legend: '<kbd>A</kbd><kbd>D</kbd> drive the box <kbd>W</kbd> hop',
+        howTo: ['Hold to wind the spring, let go to pop. More winding, more height.'] },
     },
-    jobSwap: 'You swap jobs every launch.',
-    tip: 'Crank on the beat to pop your partner up the bookshelf! Steer to the shelf, yo-yo the box up, then swap.',
-    act: { label: 'crank', labels: ['haul', 'crank'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Bottom Shelf', look: 'books', tune: [0, 4, 7, 9, 7, 4, 5, 12], act: { label: 'crank', labels: ['haul', 'crank'] },
-        tip: 'Bo cranks first and Pip pops up to the shelf! Steer, drop the yo-yo, haul the box up, then swap jobs.',
-        ledges: [[-100, 1060, 0, 'carpet'], [470, 900, -270], [60, 430, -560]],
-        launches: [{ from: 0, to: 1, box: 300, crane: 490, hang: 440, next: 560 }, { from: 1, to: 2, box: 560, crane: 412, hang: 462, next: 330 }],
-        stars: [[363, -250, 0], [394, -431, 0], [456, -500, 0], [515, -442, 0], [590, -300, 0],
-          [520, -510, 1], [465, -701, 1], [408, -770, 1], [347, -718, 1], [374, -586, 1]],
-        things: [['ribbon', 1, 500, -700, -480]],
-        deco: [['books', 640, 890, 1], ['teddy', 110, 2], ['books', 150, 250, 2]],
-      },
-      {
-        title: 'Toy Shelf', look: 'toys', tune: [7, 9, 7, 4, 2, 4, 7, 9, 11, 12], act: { label: 'crank', labels: ['haul', 'crank'] },
-        tip: 'Mind the zooming toy car and the desk fan! Crank on the beat for a big pop.',
-        ledges: [[60, 430, -560], [560, 920, -860], [40, 420, -1170]],
-        launches: [{ from: 0, to: 1, box: 330, crane: 580, hang: 536, next: 660 }, { from: 1, to: 2, box: 660, crane: 400, hang: 446, next: 300 }],
-        stars: [[389, -800, 0], [424, -991, 0], [482, -1060, 0], [542, -1008, 0], [608, -883, 0],
-          [600, -1100, 1], [521, -1284, 1], [430, -1360, 1], [341, -1314, 1], [389, -1197, 1]],
-        things: [['car', 0, -730, 380, 760, 230], ['fan', 1, 70, -1000, 1, -1090, -950, 40, 900]],
-        deco: [['books', 70, 240, 0], ['blocks', 800, 1], ['teddy', 100, 2], ['wallshelf', 30, 120, -1000]],
-      },
-      {
-        title: 'Night Light Shelf', look: 'night', tune: [12, 11, 7, 9, 7, 4, 5, 4, 2, 7], act: { label: 'crank', labels: ['haul', 'crank'] },
-        tip: 'Shh, the cat is sleeping! Dodge the swinging mobile and the swishy tail.',
-        ledges: [[40, 420, -1170], [520, 930, -1490], [50, 470, -1820]],
-        launches: [{ from: 0, to: 1, box: 300, crane: 540, hang: 496, next: 630 }, { from: 1, to: 2, box: 630, crane: 450, hang: 496, next: 330 }],
-        stars: [[359, -1410, 0], [391, -1594, 0], [449, -1668, 0], [506, -1629, 0], [566, -1514, 0],
-          [574, -1719, 1], [538, -1914, 1], [482, -1990, 1], [426, -1955, 1], [367, -1840, 1]],
-        things: [['mobile', 0, 470, -1660, 120, 0.55, 3.4], ['tail', 1, 700, -1690, -1, 120]],
-        deco: [['books', 60, 200, 0], ['nightlight', 860, 1], ['wallshelf', 690, 880, -1690], ['plant', 100, 2]],
-      },
-      {
-        title: 'Top of the Bookshelf', look: 'top', tune: [0, 7, 4, 12, 9, 7, 5, 9, 12, 14, 16, 19], act: { label: 'crank', labels: ['haul', 'crank'] },
-        tip: 'The last climb! Fan, ribbon, car and mobile: then the trophy star at the very top.',
-        ledges: [[50, 470, -1820], [560, 930, -2160], [120, 600, -2510, 'top']],
-        launches: [{ from: 0, to: 1, box: 330, crane: 580, hang: 536, next: 680 }, { from: 1, to: 2, box: 680, crane: 580, hang: 624, next: 470 }],
-        stars: [[385, -2049, 0], [464, -2237, 0], [550, -2315, 0], [639, -2285, 0], [584, -2181, 0],
-          [643, -2389, 1], [636, -2577, 1], [599, -2663, 1], [562, -2560, 1], [515, -2540, 1]],
-        things: [['fan', 0, 905, -2010, -1, -2090, -1960, 260, 910], ['ribbon', 0, 460, -2140, -1960], ['car', 1, -2350, 330, 820, 260], ['mobile', 1, 420, -2700, 130, 0.5, 3.0]],
-        deco: [['books', 770, 920, 1], ['trophy', 220, 2], ['wallshelf', 860, 940, -2010], ['books', 60, 230, 0]],
-      },
-    ],
-  },
+    act: { label: 'pop', labels: ['punch', 'pop'] },
+    tip: 'Bo drives and pops the spring, Pip flies and punches. There is a lost teddy on top of the wardrobe!',
+  }, Land.make(JACK.COLS, JACK.ROWS, m => { m.put(8, 106, '1'); m.put(7, 108, '2'); })),
   // ----- END 24-2 Jack-in-the-Box Launch -----
   //
   //
