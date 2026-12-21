@@ -1,34 +1,57 @@
 /* Pip & Bo - Level previews for World 1, Sunny Meadow (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
-// 1-1: Bo holds a button so Pip gets through the gate, then Pip holds the far button so Bo gets through too
+// 1-1, three moments of the walk, with the level's own paintings: Bo holds the gate, the balloon carries them up the
+// cliff, and the bale breaks loose behind them
 definePreview('Hold the Door', {
   blurb: 'Hold gates, a balloon and a windmill for each other, and outrun a giant hay bale.',
-  loop: 6, still: 2.1,
+  loop: 9, still: 7.2,
   draw(v, t) {
-    const gy = 150, k = t / 6, ctx = v.ctx, gx = 164, bA = 70, bB = 228, door = 292;
-    v.backdrop(gy);
-    // who stands on which button
-    const boRun = v.ease.inOut(v.seg(k, 0.5, 0.7)), pipRun = v.ease.inOut(v.seg(k, 0.2, 0.42));
-    const boX = k < 0.5 ? v.lerp(30, bA, v.ease.inOut(v.seg(k, 0, 0.12))) : v.lerp(bA, door + 8, boRun);
-    const pipX = k < 0.74 ? v.lerp(120, bB, pipRun) : v.lerp(bB, door - 12, v.ease.inOut(v.seg(k, 0.74, 0.84)));
-    const onA = k > 0.12 && k < 0.5, onB = k > 0.42 && k < 0.74;
-    const open = k < 0.12 ? 0 : k < 0.18 ? v.ease.out(v.seg(k, 0.12, 0.18)) : k < 0.74 ? 1 : 1 - v.seg(k, 0.74, 0.8);
-    v.button(bA, gy, '#ffc53d', onA ? 1 : 0);
-    v.button(bB, gy, '#ffc53d', onB ? 1 : 0);
-    // the gate: gold bars that slide up into the stone wall above while a button is held
-    ctx.save(); ctx.beginPath(); ctx.rect(gx - 14, 0, 28, gy); ctx.clip();
-    ctx.fillStyle = '#ffc53d';
-    for (let b = 0; b < 4; b++) { v.rr(gx - 11 + b * 6, gy - 54 - open * 46, 4, 54, 2); ctx.fill(); }
-    ctx.restore();
-    v.block(gx - 16, -4, 32, gy - 50, false);
-    v.door(door, gy, k > 0.8 ? 1 : 0);
-    const happy = k > 0.82;
-    v.hero(1, boX, gy + (boRun > 0 && boRun < 1 ? v.hop(v.phase(t, 0.36), 5) : 0), { face: 1, sq: onA ? 0.12 : 0, mood: happy ? 'joy' : boRun > 0 && boRun < 1 ? 'grit' : 'happy' });
-    v.hero(0, pipX, gy + (pipRun > 0 && pipRun < 1 ? v.hop(v.phase(t, 0.36), 5) : 0), { face: k > 0.42 && k < 0.74 ? -1 : 1, sq: onB ? 0.12 : 0, mood: happy ? 'joy' : pipRun > 0 && pipRun < 1 ? 'grit' : 'happy' });
-    if (k > 0.14 && k < 0.36) v.bubble('Go!', bA, gy - 32);
-    if (k > 0.47 && k < 0.66) v.bubble('Your turn!', bB, gy - 32);
-    v.confetti(door, gy - 30, v.seg(k, 0.82, 1));
+    const ctx = v.ctx, cut = [0, 3, 5.7, 9], fade = 0.24, i = t < cut[1] ? 0 : t < cut[2] ? 1 : 2;
+    const shot = [this.gate, this.balloon, this.run];
+    shot[i].call(this, v, t - cut[i]);
+    const left = cut[i + 1] - t; // the next moment wipes in from the right
+    if (left < fade) { const k = v.ease.in(1 - left / fade); ctx.save(); ctx.beginPath(); ctx.moveTo(v.W + 30 - k * (v.W + 60), 0); ctx.lineTo(v.W + 40, 0); ctx.lineTo(v.W + 40, v.H); ctx.lineTo(v.W - k * (v.W + 60), v.H); ctx.closePath(); ctx.clip(); shot[(i + 1) % 3].call(this, v, 0); ctx.restore(); }
+  },
+  gate(v, t) {
+    const gy = 146, k = 0.52, gx = 176, ctx = v.ctx, step = v.seg(t, 0.15, 0.6), up = v.ease.inOut(v.seg(t, 0.62, 1.15)), go = v.seg(t, 1.2, 2.5);
+    v.scene('meadow', 40 + t * 3); v.ground(gy);
+    v.pic('gatehouse', [-110, -520, 110, 12], c => HTDart.gatehouse(c), gx, gy + 1, k);
+    for (const s of [-1, 1]) { ctx.save(); ctx.translate(gx + s * 64 * k, gy - 498 * k); ctx.scale(k, k); v.game(() => HTDart.flag(ctx, v.t, { x: s, col: s < 0 ? C.pip : C.bo })); ctx.restore(); }
+    ctx.save(); ctx.beginPath(); ctx.rect(gx - 40, gy - 90 * k, 80, 90 * k + 2); ctx.clip(); v.pic('port', [-15, -118, 15, 2], c => HTDart.portcullis(c), gx, gy - up * 84 * k, k); ctx.restore();
+    const boX = v.lerp(44, 86, v.ease.out(step)); v.button(86, gy, '#ffc53d', step >= 1 ? 1 : 0);
+    v.hero(1, boX, gy - (step >= 1 ? 2 : 0), { s: 1.1, face: 1, mood: t > 1.2 ? 'joy' : 'happy', gaze: [1, -0.2] });
+    v.hero(0, v.lerp(124, 266, go), gy, { s: 1.1, face: 1, mood: go > 0.98 ? 'joy' : 'happy' });
+    if (t > 0.7 && t < 1.9) v.bubble('Go!', 90, gy - 40, { size: 12 });
+    v.sparkle(262, gy - 40, v.seg(t, 2.4, 2.9));
+  },
+  balloon(v, t) {
+    const ctx = v.ctx, k = 0.42, rise = v.ease.inOut(v.seg(t, -0.6, 2.9)), y = v.lerp(178, 98, rise), x = 138 + Math.sin(t * 0.9) * 3, puff = v.pingpong(v.phase(t, 0.9)), cy = v.lerp(26, 110, rise);
+    v.scene('meadow', 190 + t * 2, { y: v.lerp(-10, 26, rise) });
+    v.block(232, cy, 100, 260); v.pic('sign', [-60, -70, 60, 10], c => Brush.tree(c, 0, 4, 66, { leaf: '#5fae46' }, 3, 'oak'), 296, cy, 0.9);
+    v.pic('bag', [-140, -320, 140, 8], c => HTDart.balloon(c), x, y - 104 * k, k * (1 + puff * 0.02), { rot: Math.sin(t * 1.2) * 0.02 });
+    for (const s of [-1, 1]) for (const q of [49, 34]) v.line(x + s * q * k, y - 24 * k, x + s * 14 * k, y - 106 * k, '#6b4a36', 1);
+    v.glow(x, y - 100 * k, 26 + puff * 10, '#ffb057', 0.5); ctx.fillStyle = '#ffd873'; ctx.beginPath(); ctx.moveTo(x - 3, y - 92 * k); ctx.quadraticCurveTo(x, y - (118 + puff * 34) * k, x + 3, y - 92 * k); ctx.fill();
+    v.pic('basketB', [-56, -34, 56, 8], c => HTDart.basketBack(c), x, y, k * 1.15);
+    v.hero(0, x - 11, y + 1, { s: 0.92, face: 1, pose: t > 0.9 ? 'cheer' : '', mood: 'happy', shadow: false, air: false, vx: 0 }); v.hero(1, x + 11, y + 1, { s: 0.92, face: 1, mood: 'wow', shadow: false, air: false, vx: 0, gaze: [0.6, 0.9] });
+    v.pic('basket', [-60, -28, 60, 26], c => HTDart.basket(c), x, y, k * 1.15);
+  },
+  run(v, t) {
+    const ctx = v.ctx, sp = 150, off = t * sp, slope = 0.16, gy = u => 118 + (u - 60) * slope, bx = 62 + v.ease.out(v.seg(t, 0, 0.7)) * 22 - (1 - v.seg(t, 0, 0.5)) * 60, R = 95 * 0.56, hop = id => { const u = v.phase(t, 0.82, id * 0.36); return u < 0.42 ? v.hop(u / 0.42, 17) : 0; };
+    const jolt = Math.sin(t * 38) * 0.9;
+    ctx.save(); ctx.translate(0, jolt); v.scene('meadow', 330 + off * 0.8, { y: -8 });
+    // the farm gates they left behind burst as the bale rolls through
+v.pic('hill', [0, 0, 1760, 330], c => v.game(() => { Slope.paint(c, { f: () => 24, x0: -99, x1: 1999, from: -99, to: 1999, depth: 420, t: Terra.look('meadow'), id: 'pv' }, 0, 1760, 0, 330); }), -20 - off, gy(-20 - off) - 12, 0.5, { rot: Math.atan(slope) });
+    ctx.save(); ctx.fillStyle = 'rgba(30,20,50,0.25)'; ctx.translate(bx, gy(bx) + 1); ctx.rotate(Math.atan(slope)); ctx.beginPath(); ctx.ellipse(0, 0, 40, 5, 0, 0, 7); ctx.fill(); ctx.restore();
+    for (let i = 0; i < 9; i++) { const u = v.phase(t, 0.55, i * 0.061), a = -2.5 + v.rand(i) * 1.3; v.fillCircle(bx - 18 + Math.cos(a) * u * 46, gy(bx) - 4 + Math.sin(a) * u * 34 + u * u * 26, 7 * (1 - u) + 1, `rgba(214,178,120,${0.6 * (1 - u)})`); }
+    v.pic('bale', [-107, -107, 107, 107], c => HTDart.bale(c), bx, gy(bx) - R + 2, 0.56, { rot: off / R });
+    v.pic('baleL', [-101, -101, 101, 101], c => HTDart.baleLight(c), bx, gy(bx) - R + 2, 0.56);
+    const br = v.phase(t, 1.5, 0.7) * 1.5; if (br < 0.75) for (let i = 0; i < 6; i++) { const a = -0.2 - v.rand(i + 20) * 1.5, u = br, px = bx + 40 + Math.cos(a) * 130 * u - u * 60, py = gy(bx) - 34 + Math.sin(a) * 120 * u + 190 * u * u; v.pic('plank' + (i % 3), [-6, -34, 6, 34], c => Brush.boards(c, -5, -32, 10, 64, '#c98b4e', 3 + i, { up: true, row: 10, nails: 0 }), px, py, 0.36, { rot: u * (9 + i * 2), a: 1 - v.seg(u, 0.5, 0.75) }); }
+    for (let i = 0; i < 12; i++) { const u = v.phase(t, 0.7, i * 0.058), a = v.rand(i + 5) * 6.28; v.line(bx + Math.cos(a) * (R + u * 18), gy(bx) - R + Math.sin(a) * (R + u * 18), bx + Math.cos(a + 0.12) * (R + 6 + u * 20), gy(bx) - R + Math.sin(a + 0.12) * (R + 6 + u * 20), `rgba(247,215,116,${1 - u})`, 1.4); }
+    const lead = 186 + Math.sin(t * 1.7) * 8, tail = lead + 48 + Math.sin(t * 1.1 + 1) * 7;
+    v.hero(0, lead, gy(lead) + 1 + hop(0), { s: 1.15, face: 1, vx: 290, air: hop(0) < -1, vy: v.phase(t, 0.82) < 0.21 ? -220 : 260, mood: 'scared', gaze: [-0.9, -0.2] });
+    v.hero(1, tail, gy(tail) + 1 + hop(1), { s: 1.15, face: 1, vx: 290, air: hop(1) < -1, vy: v.phase(t, 0.82, 0.36) < 0.21 ? -220 : 260, mood: 'wow' });
+    ctx.restore(); if (t > 0.25 && t < 2.4) { ctx.save(); ctx.translate(236, 46); ctx.rotate(-0.07); const p = 1 + 0.08 * Math.sin(t * 16); ctx.scale(p, p); v.label('RUN!', 0, 0, 30, '#ffd447'); ctx.restore(); }
   },
 });
 
