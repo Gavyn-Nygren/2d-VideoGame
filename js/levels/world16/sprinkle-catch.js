@@ -720,6 +720,7 @@ MODES.sprinkle = {
     st.counted = false; // (each round's candy joins the match total once, at the round-end banner)
     st.sd = !!info.suddenDeath;
     st.twist = info.suddenDeath ? 'golden' : (st.forceTwist || st.order[Math.min(n, st.order.length) - 1]);
+    { const now = SPRINKLE_LOOKS[st.twist], nx = SPRINKLE_LOOKS[st.order[n]] || SPRINKLE_LOOKS.golden; L.def.scenes = [now.scene, nx.scene]; } // (the next round's backdrop is painted while this one plays)
     st.surf = sprinkleLayout(st.twist);
     st.pl = [sprinklePlNew(0), sprinklePlNew(1)];
     st.candy = []; st.gobs = []; st.warn = []; st.jelly = []; st.cid = 1;

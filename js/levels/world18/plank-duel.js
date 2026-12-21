@@ -36,7 +36,7 @@
    MODES.plankduel.rand (twist order, gusts); looks use their own plankduelVR. */
 const PLANKDUEL_D = Math.PI / 180;
 const PLANKDUEL = {
-  X0: 480, PY: 352, SEA: 412,                       // the plank's middle (barrel), its top surface, the water line
+  X0: 480, PY: 352, PSEA: 412,                       // the plank's middle (barrel), its top surface, the water line
   walk: 120, walkLo: 72, acc: 1500, accWet: 420, airDrift: 45,
   hopV: 430, grav: 1750, hopDodge: 12,               // a hop is about 0.49 s and 53 px; above hopDodge px a low swing misses
   wind: 0.42, windQuick: 0.32, feintMin: 0.26, rec: 0.22, recWhiff: 0.34, recLunge: 0.6,
@@ -351,7 +351,7 @@ function plankduelFallTick(st, D, dt, live) {
     f.splashed = true;
     const sx = plankduelEnd(st, D.k) + f.dir * 30;
     plankduelPop(D, 'SPLASH!', '#bfe8ff', true); Sfx.play('plankduelSplash', D.k); rumble(D.k, 0.4, 0.6, 200);
-    for (let i = 0; i < 26; i++) plankduelFx(st, sx + (plankduelVR() - 0.5) * 30, P.SEA, (plankduelVR() - 0.5) * 260, -120 - plankduelVR() * 300, 0.9, i % 3 ? '#bfe8ff' : '#ffffff', 3 + plankduelVR() * 4, 800, 'dot');
+    for (let i = 0; i < 26; i++) plankduelFx(st, sx + (plankduelVR() - 0.5) * 30, P.PSEA, (plankduelVR() - 0.5) * 260, -120 - plankduelVR() * 300, 0.9, i % 3 ? '#bfe8ff' : '#ffffff', 3 + plankduelVR() * 4, 800, 'dot');
     st.vis.ring.push({ x: sx, t: 0 });
     st.vis.fish = { x: sx + f.dir * 70, t: 0, dir: -f.dir };
     st.vis.crowd[1 - D.k] = 1.6;
@@ -441,12 +441,12 @@ function plankduelVisTick(st, dt) {
   v.t += dt;
   const fr = Math.exp(-1.5 * dt);
   let n = 0;
-  for (const q of v.fx) { q.life -= dt; q.vx *= fr; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += dt * 5; if (q.life > 0 && !(q.kind === 'dot' && q.y > P.SEA + 6 && q.vy > 0)) v.fx[n++] = q; }
+  for (const q of v.fx) { q.life -= dt; q.vx *= fr; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += dt * 5; if (q.life > 0 && !(q.kind === 'dot' && q.y > P.PSEA + 6 && q.vy > 0)) v.fx[n++] = q; }
   v.fx.length = n;
   v.ring = v.ring.filter(r => (r.t += dt) < 1.4);
   if (v.fish) { v.fish.t += dt; if (v.fish.t > 2.4) v.fish = null; }
   for (const f of v.swim) { f.x += f.v * dt; if (f.x < -40) f.x = 1000; if (f.x > 1000) f.x = -40; }
-  for (const b of v.bub) { b.y -= b.v * dt; if (b.y < P.SEA + 6) { b.y = 540; b.x = plankduelVR() * 960; } }
+  for (const b of v.bub) { b.y -= b.v * dt; if (b.y < P.PSEA + 6) { b.y = 540; b.x = plankduelVR() * 960; } }
   v.crowd = v.crowd.map(c => Math.max(0, c - dt));
   v.polly = Math.max(0, v.polly - dt);
   if (v.pollySay) { v.pollySay.t += dt; if (v.pollySay.t > 1.6) v.pollySay = null; }
@@ -619,9 +619,9 @@ function plankduelPalm(x, y, s, sway) {
 function plankduelSea(st) {
   const K = PLANKDUEL_COL, t = st.vis ? st.vis.t : 0, P = PLANKDUEL;
   // the far sea down to the lagoon
-  const g = ctx.createLinearGradient(0, 270, 0, P.SEA);
+  const g = ctx.createLinearGradient(0, 270, 0, P.PSEA);
   g.addColorStop(0, K.seaFar); g.addColorStop(1, K.seaMid);
-  ctx.fillStyle = g; ctx.fillRect(0, 270, W, P.SEA - 270 + 2);
+  ctx.fillStyle = g; ctx.fillRect(0, 270, W, P.PSEA - 270 + 2);
   // far islands
   // a hazy far ridge, then the near islands with a lit top and a shaded side
   ctx.fillStyle = 'rgba(150,215,215,0.55)'; ctx.beginPath(); ctx.ellipse(120, 274, 130, 9, 0, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.ellipse(780, 274, 100, 7, 0, Math.PI, 0); ctx.fill();
@@ -635,7 +635,7 @@ function plankduelSea(st) {
   plankduelPalm(300, 268, 0.5, 2); plankduelPalm(352, 270, 0.42, -2); plankduelPalm(640, 272, 0.36, 1);
   // sparkles on the water
   for (let i = 0; i < 26; i++) {
-    const x = (i * 157 + Math.sin(t * 0.5 + i) * 20) % W, y = 284 + (i * 37) % (P.SEA - 290), a = 0.35 + 0.35 * Math.sin(t * 3 + i * 1.7);
+    const x = (i * 157 + Math.sin(t * 0.5 + i) * 20) % W, y = 284 + (i * 37) % (P.PSEA - 290), a = 0.35 + 0.35 * Math.sin(t * 3 + i * 1.7);
     ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(x + 6 + (i % 3) * 3, y + 1, 6 + (i % 3) * 3, 1.1, 0, 0, Math.PI * 2); ctx.fill();
   }
 }
@@ -781,7 +781,7 @@ function plankduelPolly(st) {
 function plankduelPlank(st) {
   const P = PLANKDUEL, K = PLANKDUEL_COL, E = st.E || 300, x0 = P.X0 - E - 14, x1 = P.X0 + E + 14, th = 14;
   // the rock and the barrel under the middle
-  const by = P.PY + th, bh = P.SEA - 12 - by;
+  const by = P.PY + th, bh = P.PSEA - 12 - by;
   // the rock (cached): faceted, with a wet dark band at the waterline, barnacles, limpets and weed tufts
   dkPic('pdRock', 200, 56, 100, 44, c => {
     dkRock(c, 0, 10, 184, 36, K.rock, 418, { noShadow: true, moss: '#5fa868' });
@@ -799,7 +799,7 @@ function plankduelPlank(st) {
       for (let j = -2; j <= 2; j++) { c.moveTo(lx + j * 2, ly + 3); c.quadraticCurveTo(lx + j * 3, ly - 3, lx + j * 4.5, ly - 5 - Math.abs(j)); }
       c.stroke(); c.lineCap = 'butt';
     }
-  }, P.X0, P.SEA - 4);
+  }, P.X0, P.PSEA - 4);
   // the barrel under the middle, lying on its side (cached): bowed staves, iron hoops with rivets, the lid at one end
   dkPic('pdBarrel', 64, 44, 32, 22, c => {
     c.fillStyle = 'rgba(20,20,40,0.22)'; c.beginPath(); c.ellipse(2, bh / 2, 26, 3, 0, 0, Math.PI * 2); c.fill();
@@ -810,7 +810,7 @@ function plankduelPlank(st) {
   }, P.X0, by + bh / 2);
   // posts out in the water (not under the rocking plank): grained timber, a rope lashing, a weedy wet band and barnacles
   if (st.twist !== 'rock') for (const s of [-1, 1]) {
-    const px = P.X0 + s * Math.min(E - 70, 150), ph = P.SEA - P.PY;
+    const px = P.X0 + s * Math.min(E - 70, 150), ph = P.PSEA - P.PY;
     dkPic('pdPost|' + ph, 18, ph + 2, 9, 0, c => {
       dkPlank(c, -7, 0, 14, ph, K.woodDk, 33, { vert: true, r: 1.5, lit: 0.2 });
       c.fillStyle = 'rgba(20,30,40,0.35)'; c.fillRect(-7, ph - 16, 14, 16);
@@ -864,12 +864,12 @@ function plankduelPlank(st) {
 // the lagoon in front: waves, fish, bubbles, the sandy bottom, the duck float
 function plankduelLagoon(st) {
   const K = PLANKDUEL_COL, P = PLANKDUEL, v = st.vis, t = v ? v.t : 0;
-  const g = ctx.createLinearGradient(0, P.SEA, 0, H);
+  const g = ctx.createLinearGradient(0, P.PSEA, 0, H);
   g.addColorStop(0, K.seaMid); g.addColorStop(0.5, K.seaNear); g.addColorStop(1, K.deep);
-  ctx.fillStyle = g; ctx.fillRect(0, P.SEA, W, H - P.SEA);
+  ctx.fillStyle = g; ctx.fillRect(0, P.PSEA, W, H - P.PSEA);
   // light rays under the water
   ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  for (let i = 0; i < 6; i++) { const x = i * 180 + Math.sin(t * 0.4 + i) * 30; ctx.beginPath(); ctx.moveTo(x, P.SEA); ctx.lineTo(x + 60, P.SEA); ctx.lineTo(x + 20, H); ctx.lineTo(x - 50, H); ctx.closePath(); ctx.fill(); }
+  for (let i = 0; i < 6; i++) { const x = i * 180 + Math.sin(t * 0.4 + i) * 30; ctx.beginPath(); ctx.moveTo(x, P.PSEA); ctx.lineTo(x + 60, P.PSEA); ctx.lineTo(x + 20, H); ctx.lineTo(x - 50, H); ctx.closePath(); ctx.fill(); }
   // the sandy bottom with shells, starfish and seaweed
   // (cached) a rippled sandy bottom: a dark damp edge, ripple bands, grains, pebbles, shells and a sunk rock or two
   dkPic('pdFloor', W, 40, 0, 0, c => {
@@ -911,15 +911,15 @@ function plankduelLagoon(st) {
   if (v) for (const b of v.bub) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; circle(b.x + Math.sin(t * 3 + b.y * 0.05) * 3, b.y, b.s); ctx.stroke(); }
   // the surface: a wavy bright line
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath(); ctx.moveTo(0, P.SEA);
-  for (let x = 0; x <= W; x += 16) ctx.lineTo(x, P.SEA - 1 + Math.sin(x * 0.045 + t * 2.4) * 2.5);
-  ctx.lineTo(W, P.SEA + 4); for (let x = W; x >= 0; x -= 16) ctx.lineTo(x, P.SEA + 3 + Math.sin(x * 0.045 + t * 2.4) * 2.5);
+  ctx.beginPath(); ctx.moveTo(0, P.PSEA);
+  for (let x = 0; x <= W; x += 16) ctx.lineTo(x, P.PSEA - 1 + Math.sin(x * 0.045 + t * 2.4) * 2.5);
+  ctx.lineTo(W, P.PSEA + 4); for (let x = W; x >= 0; x -= 16) ctx.lineTo(x, P.PSEA + 3 + Math.sin(x * 0.045 + t * 2.4) * 2.5);
   ctx.closePath(); ctx.fill();
   // splash rings
-  if (v) for (const r of v.ring) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - r.t / 1.4)).toFixed(2) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(r.x, P.SEA + 2, 20 + r.t * 70, 5 + r.t * 10, 0, 0, Math.PI * 2); ctx.stroke(); }
+  if (v) for (const r of v.ring) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - r.t / 1.4)).toFixed(2) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(r.x, P.PSEA + 2, 20 + r.t * 70, 5 + r.t * 10, 0, 0, Math.PI * 2); ctx.stroke(); }
   // the duck float, bobbing (unless someone is sitting in it)
   const inFloat = st.d && st.d.some(D => D.fall && D.fall.splashed);
-  if (!inFloat) plankduelDuck(70 + Math.sin(t * 0.5) * 16, P.SEA + Math.sin(t * 2.2) * 2, 1);
+  if (!inFloat) plankduelDuck(70 + Math.sin(t * 0.5) * 16, P.PSEA + Math.sin(t * 2.2) * 2, 1);
 }
 function plankduelFish(x, y, s, face, col) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s);
@@ -1027,11 +1027,11 @@ function plankduelHeroPos(st, D) {
     const f = D.fall, end = plankduelEnd(st, D.k), ey = plankduelPlankY(st, end);
     if (!f.splashed) {
       const k = f.t / 0.32, x = f.x0 + f.dir * (10 + 36 * k);
-      return { x, y: ey + (P.SEA + 6 - ey) * k * k - 30 * k * (1 - k) * 4, rot: f.dir * k * 2.4 };
+      return { x, y: ey + (P.PSEA + 6 - ey) * k * k - 30 * k * (1 - k) * 4, rot: f.dir * k * 2.4 };
     }
     // bobbing in the duck float
     const k = clamp((f.t - 0.32) / 0.5, 0, 1);
-    return { x: end + f.dir * 34, y: P.SEA + 10 - k * 4 + Math.sin(st.vis.t * 3) * 2, rot: 0, float: k };
+    return { x: end + f.dir * 34, y: P.PSEA + 10 - k * 4 + Math.sin(st.vis.t * 3) * 2, rot: 0, float: k };
   }
   return { x: D.x, y: plankduelPlankY(st, D.x) - D.y, rot: (st.tilt || 0) * 0.6 };
 }
@@ -1107,7 +1107,7 @@ function plankduelDrawTop() {
   // a friendly fish jumps out by the splash
   const f = st.vis.fish;
   if (f && f.t < 1.4) {
-    const k = f.t / 1.4, x = f.x + f.dir * k * 70, y = PLANKDUEL.SEA - Math.sin(k * Math.PI) * 90;
+    const k = f.t / 1.4, x = f.x + f.dir * k * 70, y = PLANKDUEL.PSEA - Math.sin(k * Math.PI) * 90;
     ctx.save(); ctx.translate(x, y); ctx.rotate(-f.dir * (k - 0.5) * 2); plankduelFish(0, 0, 1.4, f.dir, '#ffb03a'); ctx.restore();
   }
   // little effects

@@ -40,7 +40,7 @@
        gulls: [[dx, h, rx, ry, speed]], crew, dock (the start pier), flagship }
    Every global is prefixed grapple / GRAPPLE (and Sfx.extra.grapple*); all state lives in G.mst. */
 const GRAPPLE = {
-  SEA: 432, free: 44, freeFlag: 62, shipL: 330, flagL: 430,
+  PSEA: 432, free: 44, freeFlag: 62, shipL: 330, flagL: 430,
   walk: 175, climb: 200, hopV: 330, grav: 1400,
   aimMin: -12, aimMax: 78, aimRate: 46, aimRate2: 90, powPeriod: 2.4, goldSlow: 1.3, superSlow: 1.6, powMin: 0.08, vMin: 230, vMax: 860, hookG: 900,
   ringR: 16, hookR: 6, goldRing: 1.9, superRing: 2.6, guideT: 0.26, guideGold: 0.55, goldMiss: 3, superMiss: 6,
@@ -83,7 +83,7 @@ function grappleShip(spec, x, k) {
   const L = dock ? 300 : flagship ? P.flagL : P.shipL, free = dock ? 38 : flagship ? P.freeFlag : P.free;
   const mast = x + (dock ? 210 : flagship ? 0.46 * L : 0.52 * L);
   const sh = {
-    k, spec, dock, flagship, x, L, mast, deck0: P.SEA - free, name: spec.name || '', pal: GRAPPLE_PAL[spec.pal] || GRAPPLE_PAL.red,
+    k, spec, dock, flagship, x, L, mast, deck0: P.PSEA - free, name: spec.name || '', pal: GRAPPLE_PAL[spec.pal] || GRAPPLE_PAL.red,
     nest: spec.nest || 200, ring: spec.ring || 110, boom: spec.boom || 0, crew: spec.crew == null ? 2 : spec.crew,
     bobA: dock ? 0 : flagship ? 3 : 4 + (k % 3), bobW: 1.6 + (k % 4) * 0.17, ph: k * 1.37,
   };
@@ -184,8 +184,8 @@ function grappleStartHop(st, i) {
     i, from: i, to: i + 1, T, Z: 1 - T, phase: 'aim', ang: 32, pow: 0, charging: false, chargeT: 0, aimHold: 0,
     hook: null, reelT: 0, missT: 0, tries: 0, misses: 0, gold: 0, boomTie: 0, rope: null, sag: P.zipSag, sagTo: P.zipSag,
     wind: spec.wind || 0, gust: spec.gust || 0, coins: [], obs: [], chairCoinsSpec: spec.chair || '', chairCoinsOn: false,
-    lines: (spec.lines || []).map(l => ({ x0: midX + l[0], y0: P.SEA - l[1], x1: midX + l[2], y1: P.SEA - l[3], wob: 0, socks: hash(l[0] + 7, l[2] + i) })),
-    gulls: (spec.gulls || []).map((g, j) => ({ x: midX + g[0], y: P.SEA - g[1], rx: g[2], ry: g[3], w: g[4] || 0.9, ph: j * 2.1 + i, hitT: 0 })),
+    lines: (spec.lines || []).map(l => ({ x0: midX + l[0], y0: P.PSEA - l[1], x1: midX + l[2], y1: P.PSEA - l[3], wob: 0, socks: hash(l[0] + 7, l[2] + i) })),
+    gulls: (spec.gulls || []).map((g, j) => ({ x: midX + g[0], y: P.PSEA - g[1], rx: g[2], ry: g[3], w: g[4] || 0.9, ph: j * 2.1 + i, hitT: 0 })),
     splashes: 0, handleGold: false, haulT: 0, capGold: false, lastHeave: -9, heaveA: 0, capRot: 0, pullsLeft: 0,
     chairS: 0, chairTS: 0, boarded: false, landed: false, doneT: 0, done: false, stuckT: 0, startT: G.time,
   };
@@ -383,7 +383,7 @@ function grappleHookMove(st, hop, hk, t, dt) {
   if (to.mizzen && Math.abs(hk.x - to.mizzen) < 5 && hk.y > dk - to.mizzenH && hk.y < dk) return 'mast';
   // decks and hulls
   for (const sh of [from, to]) if (hk.x > sh.x + 6 && hk.x < sh.x + sh.L - 6 && hk.y > grappleDeckY(sh, t) - 4 && sh !== from) return 'deck';
-  if (hk.y > P.SEA) return 'water';
+  if (hk.y > P.PSEA) return 'water';
   if (hk.x > to.mast + 520 || hk.t > P.flyMax) return 'far';
   return null;
 }
@@ -426,8 +426,8 @@ function grappleHookTick(st, hop, dt) {
   hop.phase = 'reel'; hop.reelT = 0; hop.missAt = { x: hk.x, y: hk.y, kind: hit };
   const words = { mast: 'Clunk! The mast!', deck: 'Clonk! The deck!', water: 'Splash!', far: 'Whoosh! Too far!', laundry: 'Flump! Socks!', gull: 'Squawk! A gull!' }[hit] || 'Clunk!';
   const near = hk.near < 46 ? ' So close!' : '';
-  grapplePop(st, clamp(hk.x, st.cam.x + 80, st.cam.x + W - 80), Math.min(hk.y, P.SEA) - 30, words + near, '#ffffff', 20);
-  if (hit === 'water') { for (let i = 0; i < 12; i++) grapplePart(st, hk.x, P.SEA, (Math.random() - 0.5) * 160, -80 - Math.random() * 180, 0.7, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 2, 600, 'drop'); Sfx.play('grappleSplash'); }
+  grapplePop(st, clamp(hk.x, st.cam.x + 80, st.cam.x + W - 80), Math.min(hk.y, P.PSEA) - 30, words + near, '#ffffff', 20);
+  if (hit === 'water') { for (let i = 0; i < 12; i++) grapplePart(st, hk.x, P.PSEA, (Math.random() - 0.5) * 160, -80 - Math.random() * 180, 0.7, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 2, 600, 'drop'); Sfx.play('grappleSplash'); }
   else if (hit === 'laundry') { hk.hitLine.wob = 1; Sfx.play('grappleFlump'); }
   else if (hit === 'gull') { hk.hitGull.hitT = 1.2; Sfx.play('grappleSquawk'); for (let i = 0; i < 6; i++) grapplePart(st, hk.x, hk.y, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, 0.9, '#ffffff', 3, 60, 'feather'); }
   else Sfx.play('grappleClunk');
@@ -646,12 +646,12 @@ function grappleFallTick(st, pl, dt) {
       return;
     }
   }
-  if (f.y >= P.SEA - 4) {
+  if (f.y >= P.PSEA - 4) {
     // splash! Dolly the dolphin brings you back to the start ship
-    pl.mode = 'swim'; pl.fall = null; pl.wx = f.x; pl.wy = P.SEA;
+    pl.mode = 'swim'; pl.fall = null; pl.wx = f.x; pl.wy = P.PSEA;
     st.stats.splashes++; hop.splashes++;
-    grapplePop(st, f.x, P.SEA - 50, 'Splash!', '#ffffff', 26);
-    for (let i = 0; i < 18; i++) grapplePart(st, f.x, P.SEA, (Math.random() - 0.5) * 200, -100 - Math.random() * 220, 0.8, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 3, 700, 'drop');
+    grapplePop(st, f.x, P.PSEA - 50, 'Splash!', '#ffffff', 26);
+    for (let i = 0; i < 18; i++) grapplePart(st, f.x, P.PSEA, (Math.random() - 0.5) * 200, -100 - Math.random() * 220, 0.8, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 3, 700, 'drop');
     Sfx.play('grappleBigSplash'); rumble(pl.id, 0.3, 0.5, 200);
     st.dolphin = { id: pl.id, t: 0, x0: f.x, x1: st.ships[hop.from].ladX - 40, ship: hop.from };
     if (hop.splashes >= P.splashHelp && !hop.handleGold) {
@@ -827,7 +827,7 @@ function grappleFx(st, dt) {
   if (dl) {
     dl.t += dt;
     const pl = st.pl[dl.id], u = grappleSmooth((dl.t - 0.5) / (P.dolphinT - 1.0));
-    pl.wx = grappleLerp(dl.x0, dl.x1, u); pl.wy = P.SEA - 6 - Math.sin(u * Math.PI) * 30;
+    pl.wx = grappleLerp(dl.x0, dl.x1, u); pl.wy = P.PSEA - 6 - Math.sin(u * Math.PI) * 30;
     if (dl.t >= P.dolphinT) {
       const sh = st.ships[dl.ship];
       pl.mode = 'walk'; pl.ship = sh.k; pl.onNest = false; pl.h = 0; pl.x = clamp(dl.x1, sh.deckX0, sh.deckX1); pl.sq = 1;
@@ -1027,9 +1027,9 @@ function grappleDrawSky(st) {
     drawCloud(cx, cy, s * 1.15);
   }
   const hy = 300;
-  const sg = ctx.createLinearGradient(0, hy, 0, GRAPPLE.SEA);
+  const sg = ctx.createLinearGradient(0, hy, 0, GRAPPLE.PSEA);
   sg.addColorStop(0, GRAPPLE_COL.far); sg.addColorStop(1, GRAPPLE_COL.seaTop);
-  ctx.fillStyle = sg; ctx.fillRect(0, hy, W, GRAPPLE.SEA - hy + 2);
+  ctx.fillStyle = sg; ctx.fillRect(0, hy, W, GRAPPLE.PSEA - hy + 2);
   for (let k = 0; k < 5; k++) {
     const ix = ((k * 520 - cam.x * 0.22) % 2600 + 2600) % 2600 - 300, w = 150 + hash(k, 2) % 120, hgt = 30 + hash(k, 4) % 30;
     ctx.fillStyle = GRAPPLE_COL.sand; ctx.beginPath(); ctx.ellipse(ix, hy + 2, w * 0.62, 9, 0, 0, Math.PI * 2); ctx.fill();
@@ -1073,13 +1073,13 @@ function grapplePalm(x, y, s, t) {
   ctx.lineCap = 'butt';
 }
 function grappleDrawBackSea(st) {
-  const cam = st.cam, S = GRAPPLE.SEA;
+  const cam = st.cam, S = GRAPPLE.PSEA;
   const g = ctx.createLinearGradient(0, S - 10, 0, H);
   g.addColorStop(0, GRAPPLE_COL.seaTop); g.addColorStop(1, GRAPPLE_COL.seaDeep);
   ctx.fillStyle = g; ctx.fillRect(cam.x - 10, S - 6, W + 20, H - S + 10);
 }
 function grappleDrawFrontSea(st) {
-  const cam = st.cam, S = GRAPPLE.SEA, t = G.clock;
+  const cam = st.cam, S = GRAPPLE.PSEA, t = G.clock;
   const wy = x => S + 6 + Math.sin(x * 0.03 + t * 2.2) * 3;
   ctx.fillStyle = 'rgba(47,179,201,0.8)';
   ctx.beginPath(); ctx.moveTo(cam.x - 20, H + 2);
@@ -1098,7 +1098,7 @@ function grappleDrawFrontSea(st) {
   ctx.lineCap = 'butt';
 }
 function grappleDrawBeach(st, dock) {
-  const S = GRAPPLE.SEA, x1 = dock.x + 20;
+  const S = GRAPPLE.PSEA, x1 = dock.x + 20;
   // the beach (cached): dry and wet sand, ripples, shells, pebbles, grass tufts and a driftwood log
   dkPic('gzBeach', 940, H - S + 50, 910, 50, c => {
     const edge = () => { c.beginPath(); c.moveTo(-900, H - S + 10); c.lineTo(-900, -30); c.quadraticCurveTo(-200, -40, 30, 14); c.lineTo(30, H - S + 10); c.closePath(); };
@@ -1135,7 +1135,7 @@ function grappleDrawBeach(st, dock) {
 }
 // a friendly pirate ship: hull, stern cabin, bowsprit, three masts (the middle one is the one you use), sails and flags
 function grappleDrawShip(st, sh) {
-  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, pal = sh.pal, S = GRAPPLE.SEA, nestY = dk - sh.nest;
+  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, pal = sh.pal, S = GRAPPLE.PSEA, nestY = dk - sh.nest;
   const hop = st.hop, windDir = hop && (hop.wind || hop.gust) ? Math.sign(grappleWind(hop, t) || 1) : 1;
   // the decorative masts and sails first (behind the main sail)
   for (const [mx, mh, sc] of [[sh.mizzen, sh.mizzenH, 0.62], [sh.fore, sh.foreH, 0.75]]) {
@@ -1443,7 +1443,7 @@ function grappleChest(st, sh, dk) {
 }
 // the dock: a wooden pier with a lookout tower (the first crow's nest), barrels and a crab
 function grappleDrawDock(st, sh) {
-  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, S = GRAPPLE.SEA, nestY = dk - sh.nest;
+  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, S = GRAPPLE.PSEA, nestY = dk - sh.nest;
   // the still dock (piles, the lookout tower, the deck, barrels, a crate, a rope coil, lobster pots) is one cached picture
   dkPic('gzDock|' + L + '|' + sh.nest + '|' + (S - dk) + '|' + (sh.mast - x), L + 40, sh.nest + S - dk + 130, 20, sh.nest + 80, c => grapplePaintDock(c, sh, S - dk), x, dk);
   grapplePennant(sh.mast, nestY - 70, 30, '#ef6a55', t, 1, true);
@@ -1569,13 +1569,13 @@ function grappleDrawHook(st, hop) {
     grappleHookShape(hk.x, hk.y, Math.atan2(hk.vy, hk.vx), 1);
   } else if (hop.phase === 'reel' && hop.missAt) {
     const k = grappleSmooth(hop.reelT / GRAPPLE.reelT), m = hop.missAt;
-    const sx = m.kind === 'water' ? m.x : m.x, sy = Math.min(m.y, GRAPPLE.SEA);
+    const sx = m.kind === 'water' ? m.x : m.x, sy = Math.min(m.y, GRAPPLE.PSEA);
     const x = grappleLerp(sx, hand.x, k), y = grappleLerp(sy, hand.y, k) - Math.sin(k * Math.PI) * 50;
     const pts = [];
     for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push({ x: grappleLerp(hand.x, x, u), y: grappleLerp(hand.y, y, u) + Math.sin(u * Math.PI) * 20 }); }
     trailRope(pts);
     grappleHookShape(x, y, -2.4 + k * 2, 1);
-    if (m.kind === 'water' && hop.reelT < 0.35) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(m.x, GRAPPLE.SEA, 10 + hop.reelT * 40); ctx.fill(); }
+    if (m.kind === 'water' && hop.reelT < 0.35) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(m.x, GRAPPLE.PSEA, 10 + hop.reelT * 40); ctx.fill(); }
   } else if (hop.phase === 'aim' && grappleOnSpot(from, st.pl[hop.T])) {
     // swinging the hook round over the head (faster while charging)
     const a = G.clock * (hop.charging ? 14 : 4), r = hop.charging ? 16 : 9;
@@ -1596,7 +1596,7 @@ function grappleDrawAim(st, hop) {
   const sim = grappleSimThrow(st, hop, from, hop.ang, pow, st.t, T, true);
   const col = hop.gold ? C.gold : '#ffffff';
   sim.pts.forEach((q, n) => {
-    if (n % 2 !== 1 || q.y > P.SEA) return;
+    if (n % 2 !== 1 || q.y > P.PSEA) return;
     const u = (n + 1) / 60, fade = hop.gold >= 2 ? 0.9 : clamp(1.2 - u / T, 0.15, 1);
     ctx.globalAlpha = fade; ctx.fillStyle = 'rgba(28,26,54,0.5)'; circle(q.x, q.y, 4.2); ctx.fill();
     ctx.fillStyle = col; circle(q.x, q.y, 3); ctx.fill();
@@ -1605,7 +1605,7 @@ function grappleDrawAim(st, hop) {
   // super gold shows where the whole throw ends: a gold star in the ring, or a little cross where it would miss
   if (hop.gold >= 2 && sim.hit) {
     if (sim.hit === 'ring') { ctx.fillStyle = C.gold; grappleStar(sim.x, sim.y, 11, 5, G.clock * 2); ctx.fill(); }
-    else if (sim.y < P.SEA + 4) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sim.x - 6, sim.y - 6); ctx.lineTo(sim.x + 6, sim.y + 6); ctx.moveTo(sim.x + 6, sim.y - 6); ctx.lineTo(sim.x - 6, sim.y + 6); ctx.stroke(); }
+    else if (sim.y < P.PSEA + 4) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sim.x - 6, sim.y - 6); ctx.lineTo(sim.x + 6, sim.y + 6); ctx.moveTo(sim.x + 6, sim.y - 6); ctx.lineTo(sim.x - 6, sim.y + 6); ctx.stroke(); }
   }
   // the power meter just behind the thrower (out of the guide's way): it rises and falls while the action is held;
   // with super gold the powers that catch the ring at this angle are marked in gold
@@ -1643,7 +1643,7 @@ function grappleDrawCoins(st, hop) {
 }
 // flag poles on little rowboats (lift your legs) and lanterns held up by friendly gulls (dip under)
 function grappleDrawObstacles(st, hop, front) {
-  const r = hop.rope || grappleRopeMake(grappleAnchor(st.ships[hop.from], st.t), grappleRing(st, st.ships[hop.to], st.t), GRAPPLE.zipSag), S = GRAPPLE.SEA;
+  const r = hop.rope || grappleRopeMake(grappleAnchor(st.ships[hop.from], st.t), grappleRing(st, st.ships[hop.to], st.t), GRAPPLE.zipSag), S = GRAPPLE.PSEA;
   const gone = hop.done ? clamp(hop.doneT / 0.8, 0, 1) : st.fin ? 1 : 0;
   if (gone >= 1) return;
   ctx.globalAlpha = 1 - gone;
@@ -1705,7 +1705,7 @@ function grappleDrawGulls(st, hop) {
   }
 }
 function grappleDrawLaundry(st, hop) {
-  const S = GRAPPLE.SEA;
+  const S = GRAPPLE.PSEA;
   for (const ln of hop.lines) {
     // two posts on floating barrels
     for (const [px, py] of [[ln.x0, ln.y0], [ln.x1, ln.y1]]) {
@@ -1860,7 +1860,7 @@ function grappleDrawDolphin(st) {
   if (dl.t < 0.6) text('Dolly to the rescue!', x, y - 50, 15, '#ffffff', 'center');
   // splashes behind
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  for (let i = 0; i < 3; i++) { circle(x - dir * (38 + i * 12), GRAPPLE.SEA + 2 - i, 5 - i); ctx.fill(); }
+  for (let i = 0; i < 3; i++) { circle(x - dir * (38 + i * 12), GRAPPLE.PSEA + 2 - i, 5 - i); ctx.fill(); }
 }
 // Captain Polly the parrot, in her little captain's hat
 function grappleDrawPolly(st) {

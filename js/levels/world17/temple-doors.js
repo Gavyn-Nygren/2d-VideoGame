@@ -50,7 +50,7 @@ const TD_LAND = Land.make(240, 48, m => {
   Object.assign(LV, TD_LAND, {
     mode: 'temple', big: true, respawn: 'safe', recordName: 'Temple Doors 2', ownArt: 'ABCSIKW', music: 'temple',
     cam: { zoom: 1.45, min: 0.78, look: 100, pad: [170, 110], y: 0.68 },
-    theme: { scene: 'w17jungle', terrain: 'w17temple' },
+    theme: { scene: 'w17jungle', terrain: 'w17temple' }, scenes: ['w17jungle', 'w17hall', 'w17roof'],
     tip: 'One of you holds the stone, the other goes. The temple is awake: keep moving, except when it looks at you!',
     switches: {
       A: { plate: 'a', type: 'gate', hold: 1.1 }, B: { plate: 'b', type: 'gate', hold: 1.6 }, C: { plate: 'c', type: 'gate', all: true, hold: 3.4 },

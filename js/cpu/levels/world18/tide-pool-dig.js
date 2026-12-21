@@ -34,7 +34,7 @@
     if (x > 41.8) return M.bas.vis > 7.6 * T ? { left: true, jump: !was(p).jump } : {}; if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
   }
   function flats(st, p, M) {
-    const x = N(p), W0 = M.wave, R = TP.rocks; if (x < 63 && feet(p) > 15 * T && (tile(61, 19) === '%' || tile(62, 19) === '%') && x < 62.4) return p.id ? mv(st, p, 59.6, 10) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
+    const x = N(p), W0 = M.wave, R = TIDE.rocks; if (x < 63 && feet(p) > 15 * T && (tile(61, 19) === '%' || tile(62, 19) === '%') && x < 62.4) return p.id ? mv(st, p, 59.6, 10) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
     const calm = W0.x !== null ? W0.x < p.x - 30 : (W0.next === undefined || W0.next > 2.1), next = R.find(r => r - 0.8 > x + 0.3), here = R.find(r => x > r - 2.2 && x < r);
     if (p.pendingAct) return {}; if (calm) return crab(st, p, mv(st, p, next ? next - 0.9 : 96)); if (here) return mv(st, p, here - 0.9, 8); if (R.some(r => x > r - 0.4 && x < r + 2.4 && feet(p) < 17.4 * T)) return {};
     const back = R.filter(r => r < x).pop(), t = W0.x !== null ? (W0.x - p.x) / 430 : Math.max(0, W0.next) + (92 * T - p.x) / 430; if (next && (next - x) * T / 200 < t) return mv(st, p, next - 0.9, 8); if (back) return mv(st, p, back + 1, 8); return mv(st, p, next ? next - 0.9 : 94);
@@ -62,7 +62,7 @@
     if (!b) return {}; const out = mv(st, p, clamp(b.c + 0.5, 134.8, 139.2), 5); out.jump = false; out.act = true; return out;
   }
   function king(st, p, o, M) {
-    const k = M.k, cx = cpuCx(p), x = N(p), d = Math.sign(cx - k.x) || 1; if (M.done) { const D = G.level.door; return x > TP.gate - 2 && !M.gateU ? {} : mv(st, p, (D.x + D.w / 2 + (p.id ? 9 : -9)) / T, 4); }
+    const k = M.k, cx = cpuCx(p), x = N(p), d = Math.sign(cx - k.x) || 1; if (M.done) { const D = G.level.door; return x > TIDE.gate - 2 && !M.gateU ? {} : mv(st, p, (D.x + D.w / 2 + (p.id ? 9 : -9)) / T, 4); }
     if (k.s === 'wait' || k.s === 'rise') return mv(st, p, p.id ? 159 : 164, 6);
     const away = (from, r) => { let to = cx > from ? 1 : -1; if (cx < 160 * T) to = 1; if (cx > 190 * T) to = -1; const out = { [to > 0 ? 'right' : 'left']: Math.abs(cx - from) < r }; if (Math.abs(cx - from) < r && p.grounded && r > 90) out.jump = !was(p).jump; return out; };
     if (k.s === 'raise' && Math.abs(cx - k.tx) < 78) return away(k.tx, 84); if ((k.s === 'burrow' && k.t > 0.5 || k.s === 'burst' && k.t < 0.2) && Math.abs(cx - k.x) < 150) return away(k.x, 170);
