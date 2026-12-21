@@ -32,7 +32,7 @@
     // Pip: shoot what is up there, then the rope
     const q = MODES.whiteout.aim(M, p); if (q && (q.ice || q.lump) && M.shotT <= 0 && p.grounded) { if (q.lump) cpuSay(p, 'Got it!', 1); return tap(q.x > cpuCx(p) ? { right: true } : { left: true }); }
     const want = M.ice.find(z => z.hp > 0 && z.kind === 'melt' && z.x === c); if (want) return go(st, p, c - 5, 6, foot - 1);
-    if (oUp) { cpuSteer(out, p, wx - 16, 6); if (wx - 16 - cpuCx(p) < 20) { out.jump = p.grounded ? !CPU.last[p.id].jump : true; } if (wx - cpuCx(p) > 60 && p.grounded) return go(st, p, c - 0.9, 6, foot - 1); return out; }
+    if (oUp) { cpuSteer(out, p, wx - 16, 6); if (wx - 16 - cpuCx(p) < 20) { out.jump = p.grounded ? !CPU.last[p.id].jump : true; } if (wx - cpuCx(p) > 60) return go(st, p, c - 0.9, 6, foot - 1); return out; }
     if (cpuFor(st, 'wait' + fi, true, dt) > 4) cpuSay(p, 'You climb, I’ll cover you!', 2.4);
     return go(st, p, c - (fi === 2 ? 4 : 3), 8, foot - 1);
   }

@@ -83,7 +83,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.whiteout = {
-  medals: { bronze: 'Light the storm beacon', goals: [{ key: 'time', gold: 230, silver: 370 }, { key: 'mallows', gold: 44, silver: 26, more: true, word: 'marshmallow' }, { key: 'falls', gold: 2, silver: 7, word: 'fall' }] },
+  medals: { bronze: 'Light the storm beacon', goals: [{ key: 'time', gold: 170, silver: 270 }, { key: 'mallows', gold: 46, silver: 28, more: true, word: 'marshmallow' }, { key: 'falls', gold: 2, silver: 7, word: 'fall' }] },
   medalValues() { return { mallows: Pickups.got }; },
   stats() { return [['Marshmallows', Pickups.got + ' of ' + Pickups.total]]; },
 
@@ -213,7 +213,7 @@ MODES.whiteout = {
     const o = other(p), inp = p.input, k = p.id, feet = p.y + p.h; st.up[k] = null; if (!p.alive || p.stun > 0) return;
     for (const [c, foot, top] of BZ.faces) {
       const wx = c * T, ty = top * T; if (feet < ty - 2 || feet > foot * T + 4) continue;
-      const gap = wx - (p.x + p.w), ropeOk = o.alive && o.y + o.h <= ty + 3 && o.x + o.w > wx - 4 && o.x < wx + 9 * T;
+      const gap = wx - (p.x + p.w), ropeOk = o.alive && o.y + o.h <= ty + 3 && o.x + o.w > wx - 4;
       const wall = gap < 5 && gap > -4, want = inp.jump || (inp.right && !p.grounded);
       if (k === 1 && wall && want) {
         // the pick bites: up in short hauls. A block of ice in the way stops him
@@ -241,7 +241,7 @@ MODES.whiteout = {
       for (const p of ps) if (p.alive && p.input.down && p.grounded && st.gust > 0.05) p.vx *= 0.8;
     } else st.gust = approach(st.gust, 0, dt * 2);
     // the lift: up when both are on it, down again when nobody is
-    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = m.on[0] && m.on[1], none = !m.on[0] && !m.on[1], low = ps.some(p => p.alive && p.y > up + 40 && p.x > (S + 26) * T); const v = both ? -120 : none && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
+    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = m.on[0] && m.on[1], none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
   },
 
   // ---------- 3 the narwhal
@@ -273,6 +273,7 @@ MODES.whiteout = {
   pillarDown(st, q) { q.fall = 0.01; Sfx.play('bzBreak'); Sfx.play('bzRumble'); fxShake(0.45); Cam.punch(0.05); FX.shards(q.x, 40 * T, 44, ['#dff3ff', '#8fcaf4', '#4f9fe0', '#ffffff'], 520); FX.dust(q.x, 42 * T, 0, 20, '#ffffff'); if (st.pill.every(z => z.hp <= 0)) { st.yeti.mode = 'end'; st.yeti.t = 0; st.yeti.balls = []; } else FX.word('One more!', q.x, 37 * T, '#dff3ff', 26); },
   yetiStep(st, dt) {
     const y = st.yeti, ps = G.players, gy = 42 * T, live = ps.filter(p => p.alive); y.t += dt; st.pill.forEach(q => { if (q.fall) q.fall += dt; q.hit = Math.max(0, (q.hit || 0) - dt); });
+    if (!st.sled.on) Cam.lead = ['idle', 'throw', 'stomp', 'dazzle', 'shield'].includes(y.mode) && live.some(p => p.x > 124 * T) ? { x: y.x + 50, y: gy - 250 } : null;
     const near = live.length ? live.reduce((a, b) => (a.x > b.x ? a : b)) : ps[0], look = v => { y.look += (v - y.look) * Math.min(1, dt * 6); }, arm = (a, b, k = 9) => { y.arm[0] += (a - y.arm[0]) * Math.min(1, dt * k); y.arm[1] += (b - y.arm[1]) * Math.min(1, dt * k); };
     // what it has thrown and what falls from the roof
     for (const b of y.balls) { b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 7; const hit = live.find(p => Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 30); if (hit || b.y > gy - 14 || b.x < 124 * T) { b.done = true; FX.shards(b.x, b.y, 14, ['#ffffff', '#cfe2f7'], 300); FX.dust(b.x, b.y, 0, 10, '#ffffff'); Sfx.play('stomp'); if (hit) this.bump(hit, b.vx < 0 ? -1 : 1, 330); } } y.balls = y.balls.filter(b => !b.done);
@@ -348,7 +349,7 @@ MODES.whiteout = {
       ps.forEach((p, k) => { Object.assign(p, { x: (BZ.gx + 1.4 + (k ? 1.8 : 0)) * T, y: gy2 - PH - 34, vx: 90, vy: -260, stun: 0, grounded: false, pose: null }); G.safe[k] = { x: p.x, y: gy2 - PH }; }); Object.assign(Cam.cfg, { zoom: 1.42, min: 0.8, look: 90, y: 0.7, leash: true }); Cam.lead = null; st.flares = [];
     }
   },
-  seat(st) { const q = st.sled, X = BZ.x0 + q.d, L = Math.min(BZ.len, q.d + 330); Cam.lead = { x: BZ.x0 + L, y: BZ.at(L) - 20 }; const c = Math.cos(q.a), s = Math.sin(q.a); G.players.forEach((p, k) => { const lx = k ? 17 : -17, ly = -24 + q.sq * 4; p.x = X + lx * c - ly * s - p.w / 2; p.y = q.y + lx * s + ly * c - p.h + (k ? 0 : -1); p.vx = q.on ? q.v : 0; p.vy = 0; p.stun = 0; p.grounded = true; p.face = 1; }); },
+  seat(st) { const q = st.sled, X = BZ.x0 + q.d, L = Math.min(BZ.len, q.d + 330); Cam.lead = { x: BZ.x0 + L, y: BZ.at(L) - 60 }; const c = Math.cos(q.a), s = Math.sin(q.a); G.players.forEach((p, k) => { const lx = k ? 17 : -17, ly = -24 + q.sq * 4; p.x = X + lx * c - ly * s - p.w / 2; p.y = q.y + lx * s + ly * c - p.h + (k ? 0 : -1); p.vx = q.on ? q.v : 0; p.vy = 0; p.stun = 0; p.grounded = true; p.face = 1; }); },
   crash(st, d) { const q = st.sled, X = BZ.x0 + d; q.v *= 0.42; q.lead -= 190; q.spin = 0.7; hitStop(0.09); fxShake(0.5); Sfx.play('bzBreak'); Sfx.play('bonk'); FX.boom(X, BZ.at(d) - 40, 0.8); FX.shards(X, BZ.at(d) - 50, 30, ['#dff3ff', '#8fcaf4', '#ffffff'], 480); FX.word('OUCH!', X, BZ.at(d) - 120, '#ffb0a0', 28); st.crashes = (st.crashes || 0) + 1; },
   lose(st, why) { const q = st.sled; q.stop = 0.75; q.dead = why === 'gap'; q.v = 0; G.falls++; G.slow = 1; q.slowT = 0; Sfx.play('die'); fxShake(0.4); FX.word(why === 'gap' ? 'Whoops!' : 'Swallowed!', BZ.x0 + q.d, q.y - 90, '#ffffff', 28); },
 
@@ -491,7 +492,7 @@ Object.assign(MODES.whiteout, {
       if (y.mode === 'throw' && y.t > 0.3 && !y.shot) { const a = y.arm[0]; this.put(this.ball(), y.x - 72 - Math.sin(a) * 158, gy - 190 + Math.cos(a) * 158, 0, clamp((y.t - 0.3) * 4, 0, 1), clamp((y.t - 0.3) * 4, 0, 1)); }
       if (y.mode !== 'sleep' && !y.buried) Lumen.lamp(y.x - 60, gy - 240, 200, '#bfe0ff', 0.35);
     }
-    if (y.buried) blitSprite(this.sp('heap', 360, 200, 180, 176, c => { const R = Brush.rng(12); for (let i = 0; i < 34; i++) { const u = i / 34, x = -160 + (i * 97 % 320), m = 150 * (1 - Math.abs(x) / 180), yy = -R(0, m), s = R(16, 40); A.poly(c, [x - s, yy + s * 0.6, x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s, yy + s * 0.7], ['#5fa8e6', '#8fcaf4', '#c6ecff', '#4f8fd0'][i % 4]); A.poly(c, [x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s * 0.1, yy], 'rgba(255,255,255,0.6)'); void u; } A.cap(c, -170, 170, 8, 46, 6); }), y.x, gy);
+    if (y.buried) blitSprite(this.sp('heap', 360, 200, 180, 176, c => { const R = Brush.rng(12); for (let i = 0; i < 34; i++) { const u = i / 34, x = -160 + (i * 97 % 320), m = 150 * (1 - Math.abs(x) / 180), yy = -R(0, m), s = Math.min(R(16, 40), 8 - yy * 1.5 + 6); A.poly(c, [x - s, yy + s * 0.6, x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s, yy + s * 0.7], ['#5fa8e6', '#8fcaf4', '#c6ecff', '#4f8fd0'][i % 4]); A.poly(c, [x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s * 0.1, yy], 'rgba(255,255,255,0.6)'); void u; } A.cap(c, -170, 170, 8, 46, 6); }), y.x, gy);
     for (const b of y.balls) this.put(this.ball(), b.x, b.y, b.a); for (const s of y.ices) { ctx.fillStyle = 'rgba(20,30,80,0.3)'; ctx.beginPath(); ctx.ellipse(s.x, gy - 1, 16 + Math.sin(t * 14) * 2, 3.6, 0, 0, 6.3); ctx.fill(); this.put(this.sp('dagger', 34, 90, 17, 30, c => { A.poly(c, [-12, -28, 12, -28, 7, 10, 0, 56, -7, 10], '#4f9fe0'); A.poly(c, [0, -28, 12, -28, 7, 10, 0, 56], '#c6ecff'); }), s.x + (s.t < 0.75 ? Math.sin(s.t * 60) * 2 : 0), s.y); }
   },
   ball() { return this.sp('ball', 60, 60, 30, 30, c => { BLIZ.art.blob(c, 0, 1, 25, 25, '#7f9fce'); BLIZ.art.blob(c, 2, -2, 23, 23, '#dce9fa'); BLIZ.art.blob(c, 6, -8, 13, 11, '#ffffff'); const R = Brush.rng(3); for (let i = 0; i < 12; i++) BLIZ.art.blob(c, R(-16, 16), R(-16, 16), R(2, 4), R(2, 3), i & 1 ? '#b9cfec' : '#ffffff'); }); },
@@ -575,7 +576,7 @@ Object.assign(MODES.whiteout, {
     const q = st.sled; if (!st.av.on || (q.done && q.lead > 2400)) return; const run = q.on || q.done, X = run ? Math.min(BZ.x0 + q.d - 34 - q.lead * 0.32, BZ.x0 + 17160) : st.av.x, foot = x => (x < BZ.x0 ? BZ.y0 : BZ.at(x - BZ.x0)), h = run ? 190 : 300;
     if (q.done && q.lead > 1500) return;
     BLIZ.avalanche(X, foot, h, t, !run ? null : () => { // surfing on a slab of ice
-      const x = X - 84 + Math.sin(t * 1.3) * 14, y = foot(x) - h * 0.94 + Math.sin(t * 4.2) * 9, r = 0.1 + Math.sin(t * 2.6) * 0.09; BLIZ.yeti(x, y, { s: 0.52, hand: [[-168, -196 + Math.sin(t * 5) * 22], [170, -208 + Math.cos(t * 5) * 22]], look: 1, jaw: 0.5 + 0.4 * Math.sin(t * 6), rot: r, head: Math.sin(t * 3) * 5 });
+      const V = Cam.view(), x = Math.max(X - 100, V.x + 96) + Math.sin(t * 1.3) * 10, y = Math.max(foot(x) - h * 0.8, V.y + 196) + Math.sin(t * 4.2) * 9, r = 0.16 + Math.sin(t * 2.6) * 0.09; BLIZ.yeti(x, y, { s: 0.52, hand: [[-168, -196 + Math.sin(t * 5) * 22], [170, -208 + Math.cos(t * 5) * 22]], look: 1, jaw: 0.5 + 0.4 * Math.sin(t * 6), rot: r, head: Math.sin(t * 3) * 5 });
       ctx.save(); ctx.translate(x, y + 4); ctx.rotate(r); ctx.fillStyle = '#4f9fe0'; ctx.beginPath(); ctx.moveTo(-92, -4); ctx.lineTo(70, -8); ctx.lineTo(98, -20); ctx.lineTo(78, 12); ctx.lineTo(-74, 15); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#d6f0ff'; ctx.beginPath(); ctx.moveTo(-92, -4); ctx.lineTo(70, -8); ctx.lineTo(98, -20); ctx.lineTo(74, 0); ctx.lineTo(-80, 5); ctx.closePath(); ctx.fill(); ctx.restore(); });
   },
 

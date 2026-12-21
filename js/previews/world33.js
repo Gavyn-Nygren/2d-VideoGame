@@ -66,6 +66,8 @@ const pw33Van = (v, x, y, s, t, o = {}) => {
   if (o.dents) for (let k = 0; k < o.dents; k++) { c.strokeStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.arc(-30 + k * 18, -24, 3, 0, Math.PI); c.stroke(); }
   c.restore();
 };
+// a picture from the level's own art file (made by artSprite), k times its size
+const pw33Art = (v, sp, x, y, k = 1, a = 0) => { const c = v.ctx, q = _spriteScale * (sp.k || 1); c.save(); c.translate(x, y); if (a) c.rotate(a); c.scale(k / q, k / q); c.drawImage(sp, -sp.px, -sp.py); c.restore(); };
 const pw33Rain = (v, t, n = 40, lean = 4, col = 'rgba(210,220,230,0.45)') => {
   const c = v.ctx;
   c.strokeStyle = col; c.lineWidth = 1;
@@ -197,49 +199,34 @@ const pw33Cow = (v, x, y, s, rot) => {
 // ----- END 33-2 Flash Flood Climb -----
 
 // ----- BEGIN 33-3 Blizzard Whiteout -----
-// A whiteout: only a circle of orange flare light. Pip and Bo walk roped together; lightning flashes and shows a
-// crevasse edge and an ice wall ahead; Bo swings the pick and smashes the wall; they walk on.
+// The sled run: the two of them race down the mountain in front of an avalanche with the yeti surfing on it; a hop over
+// a crevasse, a flare that melts the ice curtain, a pick through the barrier.
 {
+  const sp = (k, w, h, ox, oy, f) => artSprite('pw33' + k, w, h, ox, oy, f), A = () => BLIZ.art;
+  const yeti = () => sp('yeti', 320, 420, 160, 300, c => {
+    const a = A(); for (const [x, r] of [[66, 2.4], [-70, -2.5]]) { c.save(); c.translate(x, -190); c.rotate(-r); a.yUp(c); c.translate(0, 74); c.rotate(r * 0.2); a.yLow(c); c.restore(); }
+    a.yBody(c); c.save(); c.translate(-2, -206); a.yHead(c); for (const e of [-1, 1]) { const X = -12 + e * 19; c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(X, -60, 11, 12, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffd447'; c.beginPath(); c.arc(X + 3, -58, 7, 0, 6.3); c.fill(); c.fillStyle = '#1c2440'; c.beginPath(); c.arc(X + 4, -58, 4, 0, 6.3); c.fill(); c.strokeStyle = '#eef5ff'; c.lineWidth = 9; c.beginPath(); c.moveTo(X - 13, -73 - (e < 0 ? 5 : -2)); c.lineTo(X + 13, -73 - (e < 0 ? -2 : 5)); c.stroke(); }
+    c.fillStyle = '#22325c'; c.beginPath(); c.ellipse(-10, -20, 26, 19, 0, 0, 6.3); c.fill(); c.fillStyle = '#ff9db0'; c.beginPath(); c.ellipse(-10, -9, 14, 7, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffffff'; for (const x of [-26, 0]) { c.beginPath(); c.moveTo(x, -35); c.lineTo(x + 11, -35); c.lineTo(x + 5, -22); c.fill(); } c.restore();
+  });
   definePreview('Blizzard Whiteout', {
-    blurb: 'Lost in a blizzard! Roped together, one holds the only flare, the other breaks the ice with a pick.',
-    loop: 6, still: 3.4,
+    blurb: 'Roped together through a blizzard: light the way, break the ice, outrun an avalanche on a sled.',
+    loop: 6, still: 1.05,
     draw(v, t) {
-      const c = v.ctx;
-      pw33Sky(v, t, { mood: 'snow' });
-      const scroll = t < 2.2 ? t * 22 : t < 3.8 ? 48 : 48 + (t - 3.8) * 22;
-      // the ground and what is ahead (a crevasse far right, an ice wall)
-      c.fillStyle = '#eef3f8'; c.fillRect(0, 140, v.W, 40);
-      const cx = 300 - scroll * 0.4;
-      c.fillStyle = '#1e3a5a'; c.beginPath(); c.moveTo(cx, 140); c.lineTo(cx + 34, 140); c.lineTo(cx + 26, 180); c.lineTo(cx + 6, 180); c.closePath(); c.fill();
-      const wallX = 214 - scroll, smashed = t > 3.4;
-      // the two heroes, roped: Pip holds the flare (at 70), Bo walks ahead (at 140) and swings 2.4-3.4
-      const fx = 70, bx = smashed ? 140 + (t - 3.8 > 0 ? 0 : 0) : 140;
-      const sw = t > 2.4 && t < 3.4 ? Math.sin(v.phase(t - 2.4, 0.33) * Math.PI) : 0;
-      // the fog: everything but the light circle
-      const flick = 1 + Math.sin(t * 23) * 0.03, lx = fx + 6, ly = 112, r = 84 * flick;
-      const flash = v.phase(t, 6) > 0.27 && v.phase(t, 6) < 0.36 ? 1 - (v.phase(t, 6) - 0.27) / 0.09 : 0;
-      c.save();
-      const fog = c.createRadialGradient(lx, ly, r * 0.55, lx, ly, r);
-      fog.addColorStop(0, 'rgba(206,214,226,0)'); fog.addColorStop(1, 'rgba(190,200,214,' + (0.95 - flash * 0.55) + ')');
-      c.fillStyle = fog; c.fillRect(0, 0, v.W, v.H); c.restore();
-      const warm = c.createRadialGradient(lx, ly, 2, lx, ly, r); warm.addColorStop(0, 'rgba(255,150,70,0.35)'); warm.addColorStop(1, 'rgba(255,150,70,0)');
-      c.fillStyle = warm; c.fillRect(lx - r, ly - r, r * 2, r * 2);
-      c.globalAlpha = v.clamp(1.6 - (wallX - lx) / r, 0.3, 1) + flash * 0.4; c.globalAlpha = Math.min(1, c.globalAlpha);
-      if (!smashed) { const g = c.createLinearGradient(wallX - 9, 0, wallX + 9, 0); g.addColorStop(0, '#8ec8e6'); g.addColorStop(0.5, '#e0f4ff'); g.addColorStop(1, '#6aa8cc'); c.fillStyle = g; c.fillRect(wallX - 9, 92, 18, 48); if (t > 2.6) v.line(wallX - 6, 120, wallX + 4, 108, '#2a5a80', 1); if (t > 3) v.line(wallX - 2, 134, wallX + 6, 100, '#2a5a80', 1); }
-      else if (t < 4.3) for (let k = 0; k < 6; k++) { const u = v.seg(t, 3.4, 4.2); v.fillCircle(wallX + (k - 3) * 6 + u * (k - 3) * 10, 130 - u * 30 + u * u * 50, 2.5, '#cfeaf8'); }
-      c.globalAlpha = 1;
-      // the rope
-      c.strokeStyle = '#7a3a8a'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, 128); c.quadraticCurveTo((fx + bx) / 2, 142, bx, 128); c.stroke();
-      pw33Chaser(v, 0, fx, 140, { s: 0.6, face: 1, mood: flash > 0.3 ? 'wow' : 'happy' });
-      // the flare: a red stick with sparks
-      v.line(fx + 7, 124, fx + 6, 114, '#c8322a', 2.5);
-      for (let k = 0; k < 4; k++) { const u = (t * 4 + k / 4) % 1; v.fillCircle(fx + 6 + Math.sin(t * 9 + k) * 3 * u, 112 - u * 12, 1.8 * (1 - u) + 0.4, k % 2 ? '#ffb04a' : '#ffe08a'); }
-      pw33Chaser(v, 1, bx, 140, { s: 0.6, face: 1, alpha: 0.95, mood: sw > 0.5 ? 'grit' : 'happy' });
-      const a = -1.8 + sw * 2.2; v.line(bx + 6, 126, bx + 6 + Math.cos(a) * 14, 126 + Math.sin(a) * 14, '#7a5434', 2.5); v.fillCircle(bx + 6 + Math.cos(a) * 14, 126 + Math.sin(a) * 14, 2.4, '#c8ccd4');
-      if (t > 3.4 && t < 4) v.label('SMASH!', wallX, 86, 12, '#ffffff');
-      // blowing snow on top
-      for (let i = 0; i < 70; i++) { const x = ((v.rand(i) * (v.W + 60) - t * (120 + v.rand(i + 4) * 80)) % (v.W + 60) + v.W + 60) % (v.W + 60) - 30, y = (v.rand(i + 9) * v.H + t * 30 + Math.sin(t * 2 + i) * 6) % v.H; v.fillCircle(x, y, 0.8 + v.rand(i + 5) * 1.6, 'rgba(255,255,255,0.9)'); }
-      if (flash > 0.6) { c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, 0, v.W, v.H); }
+      const c = v.ctx, X = t * 150, at = x => 96 + (x - X) * 0.17 + Math.sin(x / 50) * 2, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#1d2f66'); g.addColorStop(0.55, '#4d6db4'); g.addColorStop(1, '#a9c0e6'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      // the mountains and firs behind
+      for (let l = 0; l < 2; l++) for (let k = -1; k < 5; k++) { const w = 100 + l * 10, x = k * w - (X * (0.08 + l * 0.1)) % w, h = 56 + v.rand(k + 9 + l * 7) * 22 - l * 12, y = 128 + l * 12; c.fillStyle = l ? '#5f7fc0' : '#46639f'; c.beginPath(); c.moveTo(x - 66, y); c.lineTo(x, y - h); c.lineTo(x + 66, y); c.fill(); c.fillStyle = l ? '#c8d8f2' : '#9db4dc'; c.beginPath(); c.moveTo(x - 22, y - h * 0.66); c.lineTo(x, y - h); c.lineTo(x + 22, y - h * 0.66); c.lineTo(x + 9, y - h * 0.58); c.lineTo(x, y - h * 0.7); c.lineTo(x - 9, y - h * 0.56); c.fill(); }
+      const fir = (x, y, s) => { for (let i = 0; i < 3; i++) { const w = (15 - i * 3.6) * s, Y = y - i * 9 * s; c.fillStyle = '#255068'; c.beginPath(); c.moveTo(x - w, Y); c.lineTo(x, Y - 16 * s); c.lineTo(x + w, Y); c.fill(); c.fillStyle = '#eaf3ff'; c.beginPath(); c.moveTo(x - w * 0.62, Y - 6 * s); c.lineTo(x, Y - 16 * s); c.lineTo(x + w * 0.62, Y - 6 * s); c.lineTo(x + w * 0.2, Y - 8 * s); c.lineTo(x - w * 0.2, Y - 5 * s); c.fill(); } };
+      for (let k = Math.floor((X - 30) / 74); k * 74 < X + 350; k++) { const x = k * 74 + v.rand(k) * 30; fir(x - X, at(x) + 3, 1 + v.rand(k + 5) * 0.8); }
+      // the slope, with a crevasse, an ice curtain and a barrier in it
+      const gap = [390, 438], cur = 610, bar = 800, in6 = x => x - X; c.fillStyle = '#1c3a7a'; c.fillRect(in6(gap[0]) - 2, at(gap[0]) + 8, gap[1] - gap[0] + 4, v.H); for (const [a, b] of [[X - 20, gap[0]], [gap[1], X + 360]]) { if (b < X - 20 || a > X + 360) continue; c.fillStyle = '#7f9fd4'; c.beginPath(); c.moveTo(in6(a), v.H); for (let x = a; x <= b; x += 8) c.lineTo(in6(x), at(x)); c.lineTo(in6(b), at(b)); c.lineTo(in6(b), v.H); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 7; c.beginPath(); for (let x = a; x <= b; x += 8) c.lineTo(in6(x), at(x) + 2); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.14)'; for (let k = Math.floor(a / 40); k * 40 < b; k++) if (k * 40 > a) c.fillRect(in6(k * 40), at(k * 40) + 18 + v.rand(k) * 40, 18, 5); }
+      if (cur - X > -30) { const x = in6(cur), y = at(cur); c.fillStyle = '#a8623c'; c.fillRect(x - 20, y - 56, 4, 58); c.fillRect(x + 16, y - 56, 4, 58); c.fillStyle = '#f4f9ff'; v.rr(x - 25, y - 62, 50, 8, 4); c.fill(); if (cur - X > 172) for (let k = 0; k < 6; k++) { c.fillStyle = k & 1 ? '#bfe6ff' : '#8fcaf4'; c.beginPath(); c.moveTo(x - 16 + k * 5.4, y - 54); c.lineTo(x - 10 + k * 5.4, y - 54); c.lineTo(x - 13 + k * 5.4, y - 8 - (k % 3) * 6); c.fill(); } else if (cur - X > 110) v.puff(x, y - 30, (172 - cur + X) / 62); }
+      if (bar - X > 124) { const x = in6(bar), y = at(bar); c.fillStyle = '#c0793f'; for (let k = 0; k < 3; k++) { v.rr(x - 15, y - 12 - k * 10, 32, 8, 2); c.fill(); } c.fillStyle = '#6fb4ea'; c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x - 5, y - 40); c.lineTo(x + 2, y - 6); c.lineTo(x + 10, y - 32); c.lineTo(x + 17, y); c.fill(); }
+      // the sled and its riders
+      const sx = 112, hop = v.hop(v.seg(X + sx, gap[0] - 20, gap[1] + 26), 34) + v.hop(v.seg(t, 5.45, 5.95), 10), sy = at(X + sx) + hop, tilt = 0.17 + (hop < -1 ? -0.24 + v.seg(X + sx, gap[0] - 20, gap[1] + 26) * 0.3 : 0), sw = v.seg(X + sx, bar - 60, bar - 10); c.save(); c.translate(sx, sy); c.rotate(tilt); pw33Art(v, sp('sled', 170, 90, 76, 64, cc => A().sled(cc)), 0, 0, 0.62); pw33Chaser(v, 0, -13, -12, { s: 0.62, mood: hop < -8 ? 'joy' : 'happy' }); pw33Chaser(v, 1, 10, -12, { s: 0.62, mood: sw > 0 && sw < 1 ? 'grit' : 'happy' }); BLIZ.pick(c, 21, -20, sw > 0 && sw < 1 ? -0.8 + sw * 2.6 : -0.4, 0.7); c.restore();
+      const fl = v.seg(X + sx, cur - 190, cur - 60); if (fl > 0 && fl < 1) { const x = v.lerp(sx, sx + 80, fl), y = sy - 26 - Math.sin(fl * 3.14) * 10; v.fillCircle(x, y, 7, 'rgba(255,170,80,0.45)'); v.fillCircle(x, y, 3.4, '#fff0b0'); } if (X + sx > bar - 14 && X + sx < bar + 60) for (let k = 0; k < 9; k++) { const u = (X + sx - bar + 14) / 74; c.fillStyle = k & 1 ? '#c0793f' : '#bfe6ff'; c.fillRect(sx + 20 + (k - 2) * 13 * u, sy - 20 - (k % 4) * 12 * Math.sin(u * 3) + u * u * 40, 5, 4); }
+      // the avalanche, the yeti on top
+      pw33Art(v, yeti(), 34, 92 + Math.sin(t * 5) * 3, 0.25, 0.16 + Math.sin(t * 3) * 0.08); for (let k = 0; k < 15; k++) { const u = (k / 15 + t * 0.5) % 1, a = -1.1 + u * 2.4, x = 14 + Math.cos(a) * 44 - (k % 3) * 16, y = 104 + Math.sin(a) * 44; pw33Art(v, BLIZ.billow(k % 4), x, y, 0.18 + (k % 4) * 0.04, Math.sin(t * 3 + k) * 0.4); } for (let k = 0; k < 7; k++) { const u = (t * 1.3 + k / 7) % 1; v.fillCircle(50 + u * 46, 118 - Math.sin(u * 3.1) * (16 + k * 3) + u * 8, 2.6 - u, '#ffffff'); }
+      for (let i = 0; i < 46; i++) { const x = ((v.rand(i) * 400 - t * (150 + v.rand(i + 4) * 90)) % 400 + 400) % 400 - 40, y = (v.rand(i + 9) * v.H + t * 40) % v.H; c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.8 + v.rand(i + 5); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 6, y - 1.6); c.stroke(); }
     },
   });
 }
