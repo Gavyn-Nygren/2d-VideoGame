@@ -14,6 +14,7 @@
      C.stars(x0, y0, x1, y1, n, bow)     a line of stars, bowed up by `bow` px;  C.star(x, y)
      C.ring(x, y)                        a hoop that fills the ball's puff
      C.wind({ x0, y0, x1, y1, ax, ay, gust })    C.jet(x, h)    C.tube({ x, y, r, dur, out: [x, y, vx, vy] })
+     C.hole's ride may have a point [x, y, 1]: the cart is there at once (through a door)
      C.bodies.push({ near(w, b), touch(C, w, b, dt, ev) })      anything that moves: boats, sails, cushions
    suit: what the ball wears (LK_SUITS); cam(st, x, y, z) -> [x, y, z, speed] or nothing: another camera in flight.
    The machine: mach { word, hold, tank }, its state in the world w: w.on, w.tap (seconds since the last press), w.tank,
@@ -108,7 +109,7 @@ function lkWorld(C, w, dt, press) {
 }
 
 /* ---------- the ball ---------- */
-const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, puff: false, nx: 0, ny: -1 });
+const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
 const LK_IDLE = { ax: 0, ay: 0, trick: false };
 let lkWork = 0;                       // sub-steps run so far (the computer players keep their thinking inside a budget)
 // the ball meets a line with a round edge; (u0x, u0y) and (u1x, u1y): how fast its two ends move
@@ -118,7 +119,7 @@ function lkCap(b, x0, y0, x1, y1, rad, S, name, ev, u0x = 0, u0y = 0, u1x = 0, u
   if (d < 1e-6) { const l = Math.sqrt(l2) || 1; nx = dy / l; ny = -dx / l; d = 0; } else { nx /= d; ny /= d; }
   b.x = qx + nx * R; b.y = qy + ny * R;
   const ux = u0x + (u1x - u0x) * t, uy = u0y + (u1y - u0y) * t, rx = b.vx - ux, ry = b.vy - uy, vn = rx * nx + ry * ny;
-  if (ny < -0.5) { b.ground = true; b.surf = S; b.sname = name; b.nx = nx; b.ny = ny; b.ux = ux; }
+  if (ny * b.up < -0.5) { b.ground = true; b.surf = S; b.sname = name; b.nx = nx; b.ny = ny; b.ux = ux; }
   if (vn >= 0) return true;
   const hard = vn < -80, e = hard ? S.e * (b.top < 0 ? 0.72 : 1) : 0, tx = -ny, ty = nx, fwd = tx * b.dir < 0 ? -1 : 1; let vt = rx * tx + ry * ty;
   if (hard) { // a bounce: grip, and the spin bites (topspin runs on, backspin holds it back)
@@ -229,11 +230,12 @@ function lkSunk(st, kind) {
 function lkNext(st) {
   const C = st.C, H = st.H, N = C.holes[st.hole + 1]; if (!N) { st.phase = 'end'; levelClear(); return; }
   const path = [[lkParked(H), H.cy], ...(H.ride || []), [N.tee - 30, N.ty]], cum = [0]; if (!H.ride) { path.length = 0; const x0 = lkParked(H), x1 = N.tee - 96; let y = H.cy; for (let x = x0; x <= x1; x += 20) { const q = C.topAt(x, y - 90); y = isFinite(q) ? q : y; path.push([x, y]); } cum.length = 1; }
-  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + (path[i][2] ? 1 : Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))); // ([x, y, 1]: through a door, there at once)
   const L = cum[cum.length - 1]; st.phase = 'ride'; st.pt = 0; st.cart = { path, cum, L, s: 0, v: 0, x: path[0][0], y: path[0][1], a: 0, bump: 0 }; Sfx.play('lkCart');
 }
 function lkCartStep(st, dt) {
-  const q = st.cart; q.v = Math.min(430, q.v + 620 * dt, 60 + Math.sqrt(Math.max(0, 2 * 700 * (q.L - q.s)))); q.s = Math.min(q.L, q.s + q.v * dt); let i = 0; while (i < q.cum.length - 2 && q.cum[i + 1] < q.s) i++;
+  const q = st.cart; q.v = Math.min(430, q.v + 620 * dt, 60 + Math.sqrt(Math.max(0, 2 * 700 * (q.L - q.s)))); q.s = Math.min(q.L, q.s + q.v * dt); let i = 0; while (i < q.cum.length - 2 && q.cum[i + 1] < q.s || q.path[i + 1][2] && i < q.cum.length - 2) i++;
+  if (i !== q.i) { for (let k = (q.i || 0) + 1; k <= i; k++) if (q.path[k][2]) { q.a = 0; if (st.C.onDoor) st.C.onDoor(st, q.path[k][0], q.path[k][1]); } q.i = i; }
   const u = clamp((q.s - q.cum[i]) / Math.max(1, q.cum[i + 1] - q.cum[i]), 0, 1), A = q.path[i], B = q.path[i + 1], a = Math.abs(B[1] - A[1]) > 2.4 * Math.abs(B[0] - A[0]) ? 0 : Math.atan2(B[1] - A[1], B[0] - A[0]); q.lift = Math.abs(B[1] - A[1]) > 2.4 * Math.abs(B[0] - A[0]); q.x = A[0] + (B[0] - A[0]) * u; q.y = A[1] + (B[1] - A[1]) * u; q.a += (a - q.a) * Math.min(1, dt * 10); q.wheel = q.s / 7;
   if (Math.random() < dt * q.v / 40) FX.dust(q.x - 26, q.y, -1, 1); if (q.s >= q.L - 1) { st.cart = null; lkStartHole(st, st.hole + 1); }
 }

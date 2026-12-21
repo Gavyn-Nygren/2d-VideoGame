@@ -47,6 +47,18 @@ defineOutfit('airfair', { // Bounce House: a trampoline acrobat, and the showman
   bo: [['tophat', { col: '#2f8a5a', band: '#ffe14a' }], ['vest', { col: '#2f8a5a', buttons: '#ffe14a' }], ['bowtie', { col: '#ffe14a' }]],
 });
 
+// a doorman's round cap with a gold band and a chin strap
+defineOutfitPart('pillbox', { layer: 'head', lift: 5, draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#2f8a72', c), band = k(o.band || '#ffcf3f', c), ink = o.ink || OF_INK, f = c.face >= 0 ? 1 : -1;
+  g.beginPath(); g.moveTo(-8.6, -25); g.lineTo(-7.8, -32.4); g.quadraticCurveTo(0, -34.6, 7.8, -32.4); g.lineTo(8.6, -25); g.quadraticCurveTo(0, -22.8, -8.6, -25); ofFillStroke(g, col, ink, 1.2);
+  g.fillStyle = band; g.beginPath(); g.moveTo(-8.5, -27.4); g.lineTo(-8.6, -25); g.quadraticCurveTo(0, -22.8, 8.6, -25); g.lineTo(8.5, -27.4); g.quadraticCurveTo(0, -25.2, -8.5, -27.4); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-f * 2, -31.8, 4.4, 1.1, 0, 0, 6.3); g.fill();
+  g.fillStyle = band; ofStar(g, f * 2.4, -29, 2.2); g.fill();
+} });
+defineOutfit('doormen', { // Portal Park: the doorman of all the doors, and a traveller made of glass
+  pip: [['goggles', { col: '#8a5a32', glass: '#ffe9a0' }], ['scarf', { col: '#ffd23f', stripe: '#ffffff' }]],
+  bo: [['pillbox', { col: '#2f8a72', band: '#ffcf3f' }], ['shirt', { col: '#2f8a72', top: -9, collar: '#ffcf3f' }], ['buttons', { col: '#ffcf3f' }]],
+});
+
 /* ---------- World 4 Rumble Park ---------- */
 defineOutfit('wrestlers', { // King of the Hill
   pip: [['headband', { col: '#ffd23f', tails: true }], ['shirt', { col: '#c8202a', top: -7, belt: '#ffd23f' }]],
@@ -366,7 +378,7 @@ defineOutfit('vikings', {
 /* ---------- which level wears what ---------- */
 Object.assign(OUTFIT_BY_LEVEL, {
   'Brick by Brick': 'builders', 'Sky Tower': 'builders', 'Crown Keep': 'royals',
-  'Tee for Two': 'golf', 'Bounce House': 'airfair', 'Windmill Way': 'millers', 'Portal Park': 'golf',
+  'Tee for Two': 'golf', 'Bounce House': 'airfair', 'Windmill Way': 'millers', 'Portal Park': 'doormen',
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
