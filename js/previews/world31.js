@@ -108,49 +108,46 @@ const pw31Lawn = (v, t, gy, o = {}) => {
 // ----- END 31-1 Lawnmower Escape -----
 
 // ----- BEGIN 31-2 Ant Hill Heist -----
-// Pip and Bo carry a cookie crumb through an ant tunnel. A soldier ant walks along the ceiling toward them; they
-// freeze under the crumb while its "?" fills and empties, it walks on past, and they sneak the crumb out into the light.
+// The crumb on its way out: a guard's lamp sweeps over (Hide!), they carry on, and then the flood comes and the crumb is
+// a sled with a wave behind it. Painted with the level's own art (ANTS); the still parts are pictures painted once.
 {
-  const pw31ahAnt = (v, x, y, f, t, mad) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.scale(f * 0.55, -0.55);
-    c.strokeStyle = '#5a120c'; c.lineWidth = 3; c.lineCap = 'round';
-    for (let k = 0; k < 3; k++) { const lx = -14 + k * 14, sw = Math.sin(t * 10 + k * 2) * 5; c.beginPath(); c.moveTo(lx, -18); c.lineTo(lx + sw - 6, -30); c.lineTo(lx + sw - 10, 0); c.stroke(); }
-    c.fillStyle = '#b8281e'; c.strokeStyle = '#5a120c'; c.lineWidth = 2;
-    for (const [ex, ey, rx, ry] of [[-30, -24, 20, 14], [-2, -22, 11, 8], [22, -26, 14, 12]]) { c.beginPath(); c.ellipse(ex, ey, rx, ry, 0, 0, pw31TAU); c.fill(); c.stroke(); }
-    v.fillCircle(27, -30, 4, mad ? '#ffec5a' : '#1a0a08');
-    c.strokeStyle = '#3a0a06'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(34, -24); c.quadraticCurveTo(46, -28, 50, -16); c.moveTo(34, -20); c.quadraticCurveTo(46, -14, 48, -12); c.stroke();
-    c.restore();
-  };
-  const pw31ahCrumb = (v, x, y) => {
-    const c = v.ctx;
-    c.fillStyle = '#d89a50'; c.strokeStyle = '#8a5a24'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(x - 30, y); c.lineTo(x - 28, y - 12); c.lineTo(x - 14, y - 16); c.lineTo(x, y - 13); c.lineTo(x + 14, y - 17); c.lineTo(x + 30, y - 11); c.lineTo(x + 30, y); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#4a2a14'; for (const [dx, dy] of [[-16, -6], [2, -9], [17, -5], [-4, -3]]) { c.beginPath(); c.ellipse(x + dx, y + dy, 3, 2.4, 0.5, 0, pw31TAU); c.fill(); }
-  };
+  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const hall = (v, key, cols, glow, floor) => pic(key, v.W + 200, v.H, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h), R = Brush.rng(key.length); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) { const x = 20 + i * 62 + R(-14, 14), y = R(56, 112), r = R(9, 17), q = c.createRadialGradient(x, y, 2, x, y, r * 2.6); q.addColorStop(0, glow + '88'); q.addColorStop(1, glow + '00'); c.fillStyle = q; c.fillRect(x - 60, y - 60, 120, 120); c.fillStyle = glow; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.lineTo(x + r, y + r * 0.8); c.lineTo(x - r, y + r * 0.8); c.fill(); }
+    c.fillStyle = 'rgba(20,8,14,0.35)'; for (let i = 0; i < 7; i++) { const x = 40 + i * 84; c.beginPath(); c.moveTo(x - 22, 0); c.quadraticCurveTo(x - 4, 80, x - 20, h); c.lineTo(x + 20, h); c.quadraticCurveTo(x + 4, 80, x + 24, 0); c.fill(); }
+    for (const [y0, side, amp] of [[20, 0, 7], [floor, h, 4]]) { c.beginPath(); c.moveTo(0, side); for (let x = 0; x <= w; x += 6) c.lineTo(x, y0 + Math.sin(x * 0.045 + side) * amp * (side ? 0 : 1)); c.lineTo(w, side); c.closePath(); const e = c.createLinearGradient(0, y0 - 8, 0, side || -10); e.addColorStop(0, side ? cols[1] : '#1c0e14'); e.addColorStop(0.25, '#2a171a'); e.addColorStop(1, '#160b10'); c.fillStyle = e; c.fill(); if (side) { c.strokeStyle = glow; c.globalAlpha = 0.55; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; } }
+    c.strokeStyle = '#8a6a52'; c.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = i * 21 + R(0, 12), l = R(8, 26); c.lineWidth = R(0.8, 2); c.beginPath(); c.moveTo(x, 16); c.quadraticCurveTo(x + 5, 16 + l * 0.6, x + R(-5, 5), 18 + l); c.stroke(); }
+  });
+  const crumb = (v, x, y, rot) => { const c = v.ctx; c.save(); c.translate(x, y); c.rotate(rot); c.scale(0.62, 0.62); c.drawImage(pic('crumb', 170, 92, q => { q.translate(85, 50); MODES.antheist.paintCrumb(q); }), -85, -50, 170, 92); c.restore(); };
+  const ant = (v, x, y, s, f, t, up) => { const c = v.ctx; c.save(); c.translate(x, y); c.scale(f * s, up ? -s : s); ANTS.legs(c, t); c.drawImage(pic('ant', 150, 100, q => { q.translate(78, 88); ANTS.body(q, 'soldier'); }), -78, -88, 150, 100); c.restore(); };
+  const baby = (v, x, y, t) => { const c = v.ctx; for (let i = 0; i < 4; i++) { c.fillStyle = '#ffd9dd'; c.strokeStyle = '#b06a78'; c.lineWidth = 0.8; c.beginPath(); c.arc(x + i * 5, y - Math.abs(Math.sin(t * 6 + i)) * 1.6, 4.4 + (i === 3 ? 1 : 0), 0, 6.3); c.fill(); c.stroke(); } v.fillCircle(x + 14, y - 2, 1.2, '#2a1018'); v.fillCircle(x + 18, y - 2, 1.2, '#2a1018'); };
   definePreview('Ant Hill Heist', {
-    blurb: 'Carry a giant cookie crumb out of the ant hill. Freeze when soldier ants pass!',
-    loop: 6.4, still: 2.6,
+    blurb: 'Carry a giant cookie crumb past the guards, wake the queen, then ride it out of the flood!',
+    loop: 8.4, still: 2.5,
     draw(v, t) {
-      const c = v.ctx, fl = 140, ce = 62;
-      c.fillStyle = '#3a2618'; c.fillRect(0, 0, v.W, v.H);
-      for (let i = 0; i < 24; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 30) * v.H, 3 + v.rand(i + 60) * 4, '#4a3222');
-      c.fillStyle = '#7a5434'; c.beginPath(); c.moveTo(0, fl + 4); c.lineTo(v.W, fl + 4); for (let x = v.W; x >= 0; x -= 20) c.lineTo(x, ce + Math.sin(x * 0.04) * 5); c.closePath(); c.fill();
-      // the way out
-      const g = c.createRadialGradient(330, 100, 4, 330, 100, 70); g.addColorStop(0, 'rgba(255,250,210,0.95)'); g.addColorStop(1, 'rgba(255,240,180,0)'); c.fillStyle = g; c.fillRect(250, 30, 90, 120);
-      // the crumb moves: 0-1.4 go, 1.4-3.6 frozen, 3.6-5.6 go
-      const go1 = v.seg(t, 0, 1.4), go2 = v.seg(t, 3.6, 5.6), cx = 60 + go1 * 60 + go2 * 130, frozen = t > 1.4 && t < 3.6;
-      // the ant walks left along the ceiling, over them
-      const ax = v.lerp(300, 20, v.seg(t, 0.4, 4.4)), sus = t > 1.5 && t < 3.6 ? Math.sin(v.seg(t, 1.5, 3.6) * Math.PI) * 0.75 : 0;
-      if (Math.abs(ax - cx) < 110) { c.fillStyle = 'rgba(220,255,120,0.13)'; c.fillRect(ax - 70, ce, 100, fl - ce); }
-      if (!frozen) for (const id of [0, 1]) v.hero(id, cx + (id ? 20 : -20), fl, { s: 0.55, face: 1, rot: Math.sin(t * 12 + id * 3) * 0.08 });
-      pw31ahCrumb(v, cx, frozen ? fl : fl - 18);
-      if (frozen) for (const id of [0, 1]) { c.fillStyle = id ? v.c.boDark : v.c.pipDark; v.rr(cx + (id ? 16 : -24) , fl - 3, 8, 3, 1); c.fill(); }
-      pw31ahAnt(v, ax, ce + 4, -1, t, sus > 0.5);
-      if (sus > 0.02) { v.fillCircle(ax - 6, ce + 44, 9, 'rgba(20,10,6,0.75)'); c.fillStyle = sus > 0.6 ? '#ff5a4a' : '#ffd84a'; c.beginPath(); c.moveTo(ax - 6, ce + 44); c.arc(ax - 6, ce + 44, 7, -Math.PI / 2, -Math.PI / 2 + pw31TAU * sus); c.closePath(); c.fill(); v.text('?', ax - 6, ce + 45, 10, '#fff'); }
-      if (t > 1.3 && t < 2.0) v.label('Freeze!', cx, fl - 42, 12, v.c.gold);
-      if (t > 3.7 && t < 4.4) v.label('Sneak on!', cx, fl - 46, 11, '#d9ffd0');
-      if (t > 5.6) { v.label('Got it!', cx, fl - 50, 13, v.c.gold); v.confetti(cx, fl - 40, t - 5.6); }
+      const c = v.ctx, fl = 142;
+      if (t < 4.6) { // the guard's lamp
+        c.drawImage(hall(v, 'warm', ['#2a160f', '#7a4420', '#3a1f14'], '#ffb24a', fl), -t * 14, 0, v.W + 200, v.H);
+        const cx = 84 + v.seg(t, 0, 1.3) * 56 + v.seg(t, 3.5, 4.6) * 90, hid = t > 1.4 && t < 3.45, ax = v.lerp(310, -20, v.seg(t, 0.2, 4.2)), lx = ax - 26;
+        const g = c.createLinearGradient(0, 40, 0, fl); g.addColorStop(0, 'rgba(255,226,140,0.7)'); g.addColorStop(1, 'rgba(255,226,140,0.16)'); c.fillStyle = g; c.beginPath(); c.moveTo(lx - 2, 44); c.lineTo(lx + 2, 44); c.lineTo(lx + 34, fl); c.lineTo(lx - 34, fl); c.fill(); c.fillStyle = 'rgba(255,236,170,0.4)'; c.beginPath(); c.ellipse(lx, fl + 1, 34, 5, 0, 0, 6.3); c.fill();
+        ant(v, ax, 25, 0.5, -1, t * 9, true);
+        if (hid) { crumb(v, cx, fl - 17, Math.sin(t * 40) * 0.01); for (const id of [0, 1]) v.hero(id, cx + (id ? 40 : -40), fl, { s: 0.52, face: id ? -1 : 1, crouch: 1, armL: 0.7, armR: 0.7 }); }
+        else { for (const id of [0, 1]) v.hero(id, cx + (id ? 24 : -24), fl - Math.abs(Math.sin(t * 11 + id * 2)) * 2, { s: 0.62, face: 1, armL: Math.PI, armR: Math.PI }); crumb(v, cx, fl - 45 - Math.abs(Math.sin(t * 11)) * 1.6, Math.sin(t * 11) * 0.03); }
+        const top = hid ? fl - 46 : fl - 75; baby(v, cx - 12, top, hid ? 0 : t);
+        if (hid && Math.abs(lx - cx) < 60) { v.fillCircle(ax + 8, 74, 9, 'rgba(24,22,30,0.88)'); v.label('?', ax + 8, 75, 13, '#ffd447'); }
+        if (t > 1.3 && t < 2.2) v.label('Hide!', cx, 60, 14, v.c.gold);
+      } else { // the flood
+        const q = t - 4.6; c.save(); c.translate(v.W / 2, v.H / 2); c.rotate(0.22); c.scale(1.24, 1.24); c.translate(-v.W / 2, -v.H / 2);
+        c.drawImage(hall(v, 'cold', ['#0b1420', '#2f5570', '#101d2c'], '#7fc8e8', fl), -((q * 150) % 190), 0, v.W + 200, v.H);
+        const wx = 84 + Math.sin(q * 3) * 8, hop = q > 1.5 && q < 2.3 ? Math.sin((q - 1.5) / 0.8 * Math.PI) * 30 : 0, rx = 380 - q * 118;
+        c.strokeStyle = '#7d5636'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.arc(rx, fl + 6, 16, Math.PI, 0); c.stroke(); c.strokeStyle = '#c09462'; c.lineWidth = 2; c.beginPath(); c.arc(rx, fl + 5, 18, Math.PI * 1.1, -0.5); c.stroke();
+        const g = c.createLinearGradient(0, 50, 0, fl); g.addColorStop(0, 'rgba(190,235,250,0.95)'); g.addColorStop(1, 'rgba(28,84,130,0.95)'); c.fillStyle = g; c.beginPath(); c.moveTo(-40, fl); c.lineTo(-40, 52); c.quadraticCurveTo(wx - 26, 54, wx - 8, 92); c.quadraticCurveTo(wx, 120, wx + 10, fl); c.fill();
+        for (let i = 0; i < 15; i++) { const k = i / 14; v.fillCircle(wx + 8 - k * k * 44 + Math.sin(q * 13 + i * 2) * 3, fl - 4 - k * 86, 7 + Math.sin(i * 3 + q * 9) * 3, i & 1 ? '#ffffff' : '#d3eefa'); }
+        const x = 168 + Math.sin(q * 2) * 6; crumb(v, x, fl - 18 - hop, -hop * 0.006); for (const id of [0, 1]) v.hero(id, x + (id ? 20 : -20), fl - 40 - hop, { s: 0.6, face: 1, armL: hop ? 2.7 : 1.3, armR: hop ? 2.7 : 1.3 }); baby(v, x - 9, fl - 44 - hop, q * 2); c.restore();
+        if (q < 1.1) v.label('FLOOD!', v.W / 2, 34, 19, '#c4f0ff'); if (q > 1.5 && q < 2.3) v.label('HUP!', v.W / 2 + 20, 40, 16, v.c.gold);
+      }
+      const f = Math.max(1 - Math.abs(t - 4.6) / 0.18, 1 - t / 0.2, (t - 8.2) / 0.2); if (f > 0) { c.fillStyle = 'rgba(12,8,12,' + Math.min(1, f) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }
