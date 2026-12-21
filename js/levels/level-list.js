@@ -1682,33 +1682,7 @@ const LEVELS = [
   /* ===== World 8 (Lucky Casino, team + versus): add the level defs here, in order 8-1 Plinko Drop, 8-2 Roulette Wheel, 8-3 Slot Machine Run, 8-4 Coin Pusher =====
      world: 7 — see API.md. */
   { name: 'Plinko Drop', world: 7, kind: 'team', mode: 'plinko' },   // (the rest is in js/levels/world8/plinko-drop.js)
-  { name: 'Roulette Wheel', world: 7, kind: 'versus', mode: 'roulette', ownStep: true,
-    match: { bestOf: 5 },
-    act: { label: 'bump' },
-    legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> run', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> run',
-      pad: 'stick: run, <span data-glyph="a"></span> or' },   // + the framework's act key: "A or X bump"
-    tip: 'Run to the color the ball lands on! Closest to the ball at LOCK wins a chip. First to 3 chips wins!',
-    switches: {}, signs: [],
-    map: [
-      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
-      'v..............................v',
-      'v..............................v',
-      'v........fffffddddfffff........v',
-      'v......fffddddddddddddfff......v',
-      'v....fffddddddddddddddddfff....v',
-      'v...fffddddddddddddddddddfff...v',
-      'v..fffddddddddddddddddddddfff..v',
-      'v..ffddddddddddddddddddddddff..v',
-      'v.fffdddd1dddddddddddd2ddddfff.v',
-      'v.fffdddddddddddyddddddddddfff.v',
-      'vppffddddddddddddddddddddddffqqv',
-      'vppffddddddddddddddddddddddffqqv',
-      'vppfffddddddddddddddddddddfffqqv',
-      'vpp.fffddddddddddddddddddfff.qqv',
-      'vpp..ffffddddddddddddddffff..qqv',
-      'v......fffffddddddddfffff......v',
-      'v.........ffffffffffff.........v',
-    ] },
+  { name: 'Roulette Wheel', world: 7, kind: 'versus', mode: 'roulette' },   // (the rest is in js/levels/world8/roulette-wheel.js)
   { name: 'Slot Machine Run', world: 7, kind: 'team', mode: 'slots', ownHUD: true,
     act: { label: 'stop' },
     jobs: {
