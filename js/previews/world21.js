@@ -184,99 +184,35 @@ if (typeof definePreview === 'function') {
   // ----- END 21-2 Kite Tandem preview -----
 
   // ----- BEGIN 21-3 Cloud Bridge Builder preview -----
-  // Pip walks to the island edge and plants "here!" flags, Bo squeezes the cloud machine and puffs a cloud onto each
-  // one; Pip walks over, Bo follows, the clouds wobble and pop behind them, and both cheer by the flag: confetti.
-  const pw21cbTop = 124, pw21cbGap0 = 110, pw21cbBW = 34;
-  // where Pip and Bo stand (x) at time t: [Pip, Bo]
-  const pw21cbPos = (v, t) => {
-    const e = v.ease.inOut, s = (a, b) => e(v.seg(t, a, b));
-    const pip = v.lerp(v.lerp(v.lerp(v.lerp(70, 100, s(0, 0.5)), 128, s(1.2, 1.55)), 160, s(2.2, 2.55)), 246, s(3.2, 3.9));
-    const bo = v.lerp(v.lerp(28, 62, s(0, 0.6)), 214, s(3.3, 4.3));
-    return [pip, bo];
+  // Pip and Bo run off one isle after the other, each on the clouds the other one puffs, up to the castle isle.
+  const pw21cbPics = {};
+  const pw21cbPic = (key, w, h, ox, oy, paint) => { // painted once at double size, then copied
+    if (!pw21cbPics[key]) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); paint(c); pw21cbPics[key] = { cv, w, h, ox, oy }; }
+    return pw21cbPics[key];
   };
-  // cloud k (0..2): appears at a(k), wobbles, pops at b(k)
-  const pw21cbBorn = k => 1.1 + k;
-  const pw21cbPop = k => 4.4 + k * 0.4;
-  const pw21cbIsle = (v, x0, x1, y) => {
-    const c = v.ctx, w = x1 - x0;
-    c.fillStyle = '#a29fd6'; c.beginPath(); c.moveTo(x0, y + 3); c.lineTo(x1, y + 3);
-    c.quadraticCurveTo(x1 - 3, y + 30, x0 + w * 0.55, y + 50); c.quadraticCurveTo(x0 + 3, y + 30, x0, y + 3); c.fill();
-    c.fillStyle = '#7c78bc'; c.beginPath(); c.moveTo(x0 + w * 0.5, y + 8); c.lineTo(x1 - 2, y + 8); c.quadraticCurveTo(x1 - 5, y + 30, x0 + w * 0.55, y + 50); c.fill();
-    c.fillStyle = '#4fb276'; v.rr(x0 - 2, y - 1, w + 4, 8, 4); c.fill();
-    c.fillStyle = '#8fe3a0'; v.rr(x0 - 2, y - 2, w + 4, 6, 3); c.fill();
-  };
-  const pw21cbCloud = (v, x, y, w, a, wob, thin) => {
-    const c = v.ctx;
-    c.save(); c.globalAlpha *= a; c.translate(x + wob, y);
-    c.fillStyle = '#d8dcf6'; v.rr(0, 2, w, 12 * thin, 6); c.fill();
-    c.fillStyle = '#ffffff'; v.rr(0, 0, w, 10 * thin, 5); c.fill();
-    for (let k = 0; k < 3; k++) { v.circle((k + 0.5) * w / 3, 2, 6 * (0.7 + 0.3 * thin)); c.fill(); }
-    if (thin > 0.7) { c.strokeStyle = 'rgba(90,80,140,0.5)'; c.lineWidth = 1; c.beginPath(); c.arc(w / 2, 5, 2, 0.2, Math.PI - 0.2); c.stroke(); }
-    c.restore();
-  };
+  const pw21cbPut = (c, q, x, y, k = 1) => c.drawImage(q.cv, x - q.ox * k, y - q.oy * k, q.w * k, q.h * k);
   definePreview('Cloud Bridge Builder', {
-    blurb: 'One plants flags over the gap, one puffs clouds onto them. Hurry, they melt!',
-    loop: 6.4, still: 1.9,
+    blurb: 'Your clouds only hold your friend, and theirs hold you. Bounce up a storm tower, ride a sky whale, outrun a melting road.',
+    loop: 6.4, still: 2.5,
     draw(v, t) {
-      const c = v.ctx, [px, bx] = pw21cbPos(v, t), Y = pw21cbTop, done = t > 3.95;
-      v.sky(); v.sun(); v.clouds(t);
-      // the soft cloud sea far below
-      c.fillStyle = 'rgba(255,255,255,0.8)';
-      for (let k = 0; k < 7; k++) { v.circle(k * 56 - 10, 184, 26 + (k % 2) * 6); c.fill(); }
-      pw21cbIsle(v, -10, pw21cbGap0, Y);
-      pw21cbIsle(v, pw21cbGap0 + 3 * pw21cbBW, 330, Y);
-      // the goal flag
-      const fx = 286;
-      v.line(fx, Y, fx, Y - 46, '#7a6a8a', 2);
-      c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(fx + 1, Y - 46);
-      for (let k = 0; k <= 5; k++) c.lineTo(fx + 1 + k * 4, Y - 46 + Math.sin(t * 6 + k) * 1.4);
-      for (let k = 5; k >= 0; k--) c.lineTo(fx + 1 + k * 4, Y - 33 + Math.sin(t * 6 + k) * 1.4);
-      c.closePath(); c.fill();
-      v.star(fx + 11, Y - 40, 3.4, '#ffffff');
-      // the clouds, the flags and the puffs
-      for (let k = 0; k < 3; k++) {
-        const x = pw21cbGap0 + k * pw21cbBW, born = pw21cbBorn(k), pop = pw21cbPop(k), flagT = born - 0.6;
-        if (t >= flagT && t < born) {
-          // the flag ping and its dashed spot
-          c.save(); c.setLineDash([3, 3]); c.strokeStyle = v.c.pip; c.lineWidth = 1.5; v.rr(x + 1, Y, pw21cbBW - 2, 11, 5); c.stroke(); c.restore();
-          const fy = Y - 6 + Math.sin(t * 6) * 2;
-          v.line(x + pw21cbBW / 2, fy, x + pw21cbBW / 2, fy - 16, '#6a5a7a', 1.5);
-          c.fillStyle = v.c.pip; c.beginPath(); c.moveTo(x + pw21cbBW / 2 + 1, fy - 16); c.lineTo(x + pw21cbBW / 2 + 11, fy - 12); c.lineTo(x + pw21cbBW / 2 + 1, fy - 8); c.fill();
-          // the puff flying from Bo's machine
-          const u = v.seg(t, born - 0.4, born);
-          if (u > 0) {
-            const sx = bx + 14, sy = Y - 14, tx = x + pw21cbBW / 2, ty = Y + 4;
-            const qx = v.lerp(sx, tx, u), qy = v.lerp(sy, ty, u) - Math.sin(u * Math.PI) * 18;
-            c.fillStyle = '#ffffff'; v.circle(qx - 4, qy + 1, 5); c.fill(); v.circle(qx, qy - 2, 6); c.fill(); v.circle(qx + 4, qy + 1, 4.5); c.fill();
-          }
-        }
-        if (t >= born && t < pop) {
-          const left = pop - t, wob = left < 0.7 ? Math.sin(t * 40 + k) * 1.5 : 0, thin = left < 0.35 ? Math.max(0.3, left / 0.35) : 1;
-          pw21cbCloud(v, x, Y, pw21cbBW, Math.min(1, (t - born) / 0.12), wob, thin);
-        }
-        if (t >= pop && t < pop + 0.4) v.puff(x + pw21cbBW / 2, Y + 4, v.seg(t, pop, pop + 0.4));
+      const c = v.ctx, Y = 120, e = v.ease.inOut, dusk = v.seg(t, 3.4, 5);
+      const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, tMix('#3d8fe6', '#4a2d86', dusk)); g.addColorStop(0.6, tMix('#a5dcf8', '#f0705e', dusk)); g.addColorStop(1, tMix('#ffe9c8', '#ffcf7c', dusk)); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      v.clouds(t);
+      // the whale swims by below
+      const w = pw21cbPic('whale', 720, 240, 350, 20, CBart.whale); c.globalAlpha = 0.85; pw21cbPut(c, w, 60 + t * 34, 152 + Math.sin(t * 1.4) * 3, 0.24); c.globalAlpha = 1;
+      const cam = 250 * e(v.seg(t, 1.2, 4.6)), X = x => x - cam;
+      const isle = (key, x, len, pal, seed) => pw21cbPut(c, pw21cbPic(key, len + 40, 150, 20, 26, k => { SkyArt.isle(k, len, { seed, pal, depth: 96 }); }), X(x), Y);
+      isle('a', -30, 130, 'meadow', 3); isle('b', 452, 160, 'dusk', 6);
+      pw21cbPut(c, pw21cbPic('castle', 660, 580, 325, 560, CBart.castle), X(545), Y, 0.24);
+      // clouds: k-th one comes at 0.7 + k * 0.62 s and melts 2.2 s later; Pip's are peach, Bo's are blue
+      for (let k = 0; k < 6; k++) for (const who of [0, 1]) {
+        const at = 0.55 + k * 0.56 + who * 0.2, u = v.seg(t, at, at + 0.14), left = v.seg(t, at + 1.5, at + 2.1); if (u <= 0 || left >= 1) continue;
+        c.save(); c.globalAlpha = 1 - left; c.translate(X(130 + k * 58), Y + 2 + who * 5); c.scale(0.58 * (0.6 + 0.4 * u), 0.58 * u * (1 - left * 0.4)); pw21cbPut(c, pw21cbPic('pad' + who, 124, 56, 62, 18, k => SkyArt.pad(k, 'soft', who)), 0, 0); c.restore();
       }
-      // Bo with the cloud machine (it squeezes as each puff goes)
-      let squeeze = 0;
-      for (let k = 0; k < 3; k++) { const u = v.seg(t, pw21cbBorn(k) - 0.45, pw21cbBorn(k) - 0.25); if (u > 0 && u < 1) squeeze = Math.sin(u * Math.PI); }
-      const bhop = done ? v.hop(v.phase(t, 0.6, 0.3), 9) : 0;
-      v.hero(1, bx, Y + bhop, { face: 1, mood: done ? 'joy' : 'happy', sq: squeeze * 0.15 });
-      c.save(); c.translate(bx + 6, Y - 15 + bhop);
-      c.fillStyle = '#f6efdf'; v.rr(-3, -1, 9, 8, 2); c.fill();
-      const bw = 7 - squeeze * 3;
-      c.fillStyle = '#ff9fc4'; c.beginPath(); c.moveTo(6, -2); for (let k = 0; k <= 3; k++) c.lineTo(6 + k * bw / 3, k % 2 ? 0 : -3); c.lineTo(6 + bw, 8); for (let k = 3; k >= 0; k--) c.lineTo(6 + k * bw / 3, k % 2 ? 6 : 9); c.fill();
-      c.fillStyle = '#e8c070'; c.beginPath(); c.moveTo(6 + bw, 1); c.lineTo(11 + bw, -1); c.lineTo(11 + bw, 7); c.lineTo(6 + bw, 5); c.fill();
-      c.restore();
-      // Pip with the little pointer flag
-      const phop = done ? v.hop(v.phase(t, 0.6), 11) : 0;
-      v.hero(0, px, Y + phop, { face: done ? -1 : 1, mood: done ? 'joy' : 'happy' });
-      v.line(px - 5, Y - 10 + phop, px - 9, Y - 30 + phop, '#6a5a7a', 1.5);
-      c.fillStyle = v.c.pip; c.beginPath(); c.moveTo(px - 9, Y - 30 + phop); c.lineTo(px + 1, Y - 27 + phop); c.lineTo(px - 8, Y - 22 + phop); c.fill();
-      if (!done && t > 0.4 && t < 3.1) v.bubble(t < 1.6 ? 'Here!' : t < 2.6 ? 'And here!' : 'One more!', px + 6, Y - 40, { size: 9 });
-      if (done) {
-        v.confetti(fx - 30, Y - 40, v.seg(t, 4.3, 5.8), 22);
-        v.pill('Over the gap together!', 160, 40, { size: 11, col: v.c.gold });
-      } else if (t > 3.3) v.pill('Hurry, Bo! It melts!', 160, 40, { size: 11 });
+      const run = who => v.lerp(who ? 26 : 60, who ? 512 : 548, v.seg(t, 0.35 + who * 0.15, 4.5 + who * 0.1)), done = t > 4.7;
+      for (const who of [1, 0]) { const x = run(who), hop = done ? v.hop(v.phase(t, 0.6, who * 0.3), 11) : t > 0.4 ? v.hop(v.phase(t, 0.56, who * 0.2), 10) : 0; v.hero(who, X(x), Y + (who && !done && x > 100 && x < 450 ? 5 : 0) + hop, { face: 1, mood: done ? 'joy' : 'happy', s: 0.95 }); }
+      if (t > 0.3 && t < 1.7) v.bubble('A cloud for you!', X(run(1)) + 16, Y - 38, { size: 9 });
+      if (done) v.confetti(X(500), Y - 46, v.seg(t, 4.7, 6.2), 24);
     },
   });
   // ----- END 21-3 Cloud Bridge Builder preview -----
