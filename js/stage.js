@@ -4,12 +4,12 @@
      const m = Movers.add({ x, y, w, h: 12, ...anything of yours })    in the mode's setup hook
      Movers.to(m, x, y)       move it there, in the mode's pre hook (every step). Whoever stands on it comes along
      m.on[0], m.on[1]         is Pip / Bo standing on it right now (as of the last step)      m.off = true  not there now
-     p.onMover                the mover a player stands on, or null     m.only = 0 | 1   it holds only Pip / only Bo
+     p.onMover                the mover a player stands on, or null
+     only: 0 | 1              holds only Pip (0) or only Bo (1); the other passes through it
    The mode draws them (draw hook).
 
    Pickups: Pickups.add(kind, x, y) in setup; Pickups.step() in the step hook -> the ones taken this step (with .by);
      Pickups.draw() in the draw hook; Pickups.got, Pickups.total. Kinds: PICKUP_ART below (apple, coin, gem, star ...);
-     add('gem', x, y, { only: 0 }) can be taken by Pip only (1: Bo only);
      add your own with PICKUP_ART.name = (c, t) => paint it round 0, 0, about 18 px big.
 
    Pools (water, lava, mud): Pools.add({ x, y, w, h, kind: 'water' }) in setup; Pools.step() in the step hook: whoever falls
@@ -31,7 +31,7 @@ const Movers = {
   list: [],
   reset() { this.list = []; for (const p of G.players) p.onMover = null; },
   add(o) { const m = Object.assign({ x: 0, y: 0, w: 60, h: 12, vx: 0, vy: 0, on: [false, false], off: false }, o); this.list.push(m); return m; },
-  under(p, m) { return !m.off && !(m.only >= 0 && m.only !== p.id) && p.x < m.x + m.w - 1 && p.x + p.w > m.x + 1; },
+  under(p, m) { return !m.off && (m.only === undefined || m.only === p.id) && p.x < m.x + m.w - 1 && p.x + p.w > m.x + 1; },
   // the mover p would land on when falling from feet height y0 to y1
   land(p, y0, y1) { let best = null; if (p.dropT > 0 && !this.list.length) return null; for (const m of this.list) if (this.under(p, m) && y0 <= m.y + 1.5 && y1 >= m.y && !(p.dropT > 0 && m.thin) && (!best || m.y < best.y)) best = m; return best; },
   at(p) { const by = p.y + p.h; for (const m of this.list) if (this.under(p, m) && Math.abs(by - m.y) <= 1.6 && p.vy >= -1 && !(p.dropT > 0 && m.thin)) return m; return null; },
@@ -62,7 +62,7 @@ const Pickups = {
   line(kind, n, x0, y0, x1, y1, up = 0) { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; this.add(kind, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * up); } },
   step() {
     const took = [];
-    for (const q of this.list) if (!q.by) { const p = G.players.find(p => p.alive && !(q.only >= 0 && q.only !== p.id) && Math.abs(p.x + p.w / 2 - q.x) < q.r + p.w / 2 && Math.abs(p.y + p.h / 2 - q.y) < q.r + p.h / 2); if (p) { q.by = p; this.got++; took.push(q); FX.glint(q.x, q.y); FX.sparks(q.x, q.y, 6, '#ffe08a', null, 0, 190); FX.word('+1', q.x, q.y - 14, C.gold, 14); this._c = this._t && G.time - this._t < 1.2 ? Math.min(8, this._c + 1) : 0; this._t = G.time; Sfx.play('coin'); } }
+    for (const q of this.list) if (!q.by) { const p = G.players.find(p => p.alive && Math.abs(p.x + p.w / 2 - q.x) < q.r + p.w / 2 && Math.abs(p.y + p.h / 2 - q.y) < q.r + p.h / 2); if (p) { q.by = p; this.got++; took.push(q); FX.glint(q.x, q.y); FX.sparks(q.x, q.y, 6, '#ffe08a', null, 0, 190); FX.word('+1', q.x, q.y - 14, C.gold, 14); this._c = this._t && G.time - this._t < 1.2 ? Math.min(8, this._c + 1) : 0; this._t = G.time; Sfx.play('coin'); } }
     return took;
   },
   draw() {
@@ -123,7 +123,7 @@ const Props = {
   reset() { this.list = []; },
   add(layer, x, y, box, key, paint, o) { const q = Object.assign({ layer, x, y, box, key, paint }, o); this.list.push(q); return q; },
   draw(layer) {
-    const V = Cam.view(), k = Cam.on ? Math.max(1.01, Cam.cfg.zoom) : 1;
+    const V = Cam.view(), k = Cam.on ? Math.max(1.01, Cam.art()) : 1;
     for (const q of this.list) {
       if (q.layer !== layer || q.hide) continue; const [l, u, r, b] = q.box; if (q.x + r < V.x || q.x + l > V.x + V.w || q.y + b < V.y || q.y + u > V.y + V.h) continue;
       if (q.live) { ctx.save(); ctx.translate(q.x, q.y); q.paint(ctx, G.clock, q); ctx.restore(); continue; }
