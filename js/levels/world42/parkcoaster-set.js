@@ -71,10 +71,9 @@ const PARKCOASTER_SET = (function () {
     g.position.set(p[0], p[1], p[2]); g.lookAt(p[0] - f.t[0], p[1], p[2] - f.t[2]); K.add(g);
     const sz = o.size || 1.3, ht = o.h || 2.2;
     post(g, 0, 0, ht, p[1], toonM('#2a2438'), 0.06);
-    const bd = mesh(new T.BoxGeometry(sz, sz, 0.08), K3D.toon('#ffffff', { map: tex, emissive: '#ffffff', emissiveIntensity: 0.2 }), { inkW: 0.9 });
-    bd.position.y = ht; if (o.flip) bd.scale.x = -1; g.add(bd);
+    const bd = PARK.signBoard(tex, sz, o.shape || 'square', { flip: o.flip }); bd.position.set(0, ht, 0.15); g.add(bd);
     g.updateMatrixWorld(true);
-    if (B) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; B.add(...world(g, Math.cos(a) * sz * 0.62, ht + Math.sin(a) * sz * 0.62, 0.06), o.bulb || '#c9a3ff', { size: 0.07, blink: true, phase: i }); }
+    if (B) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; B.add(...world(g, Math.cos(a) * sz * 0.62, ht + Math.sin(a) * sz * 0.62, 0.18), o.bulb || '#c9a3ff', { size: 0.07, blink: true, phase: i }); }
     return g;
   }
   const signTex = kind => K3D.paint('pcs-sign|' + kind, 256, 256, (c, w, h) => {
@@ -669,7 +668,7 @@ const PARKCOASTER_SET = (function () {
     sc.plush = []; sc.hoist = []; sc.scaf = [];
     for (const d of L.ducks) { if (d.kind === 'bunting') bunting(K, B, d); else if (d.kind === 'awning') awning(K, B, d); }
     for (const tp of L.tips) { if (tp.kind === 'plush') sc.plush.push(plush(K, B, tp)); else if (tp.kind === 'gondola') sc.hoist.push(gondola(K, B, tp)); else if (tp.kind === 'scaffold') sc.scaf.push(scaffold(K, B, tp)); }
-    for (const d of L.ducks) if (d.kind === 'spoke' || d.kind === 'hook') sign(K, B, d.lead, 1, signTex('duck'), { size: 1.2, bulb: '#ffd23a' });
+    for (const d of L.ducks) if (d.kind === 'spoke' || d.kind === 'hook') sign(K, B, d.lead, 1, signTex('duck'), { size: 1.2, bulb: '#ffd23a', shape: 'diamond' });
     sc.switches = []; sc.targets = []; sc.bells = [];
     for (const lv of L.levers) { if (lv.kind === 'switch' || lv.kind === 'rocket') sc.switches.push(switchLever(K, B, lv)); else if (lv.kind === 'target') sc.targets.push(target(K, B, lv)); else if (lv.kind === 'bell') sc.bells.push(bell(K, B, lv)); }
     ringToss(K, B); midwayLine(K, B, sc); fountain(K, B, sc); wheelBar(K, B); crossing(K, B, sc);

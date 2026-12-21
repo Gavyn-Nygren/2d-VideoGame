@@ -154,8 +154,9 @@ const PARKCOASTER_SCENE = (function () {
     else if (kind === 'spring') {
       c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(128, 8); c.lineTo(248, 128); c.lineTo(128, 248); c.lineTo(8, 128); c.closePath(); c.fill();
       c.strokeStyle = '#1a1626'; c.lineWidth = 10; c.stroke();
-      c.strokeStyle = '#1a1626'; c.lineWidth = 9; c.beginPath(); for (let i = 0; i <= 6; i++) { const y = 168 - i * 14; c.lineTo(i % 2 ? 150 : 106, y); } c.stroke();
-      c.fillStyle = '#1a1626'; c.fillRect(96, 172, 64, 12); c.beginPath(); c.moveTo(128, 46); c.lineTo(156, 80); c.lineTo(100, 80); c.closePath(); c.fill();
+      // (two bold arrows up over a break in the rails: the same arrows as the jump cue card)
+      c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 20; for (const y of [92, 130]) { c.beginPath(); c.moveTo(88, y + 14); c.lineTo(128, y - 24); c.lineTo(168, y + 14); c.stroke(); }
+      c.lineCap = 'butt'; c.lineWidth = 13; c.beginPath(); c.moveTo(66, 176); c.lineTo(106, 176); c.moveTo(150, 176); c.lineTo(190, 176); c.stroke();
     }
     else if (kind === 'camera') {
       c.fillStyle = '#ff5aa0'; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 10; c.stroke();
@@ -176,12 +177,11 @@ const PARKCOASTER_SCENE = (function () {
     const sz = (o.size || 1.5) * 1.5, ht = (o.h || 2.2) + 0.5;
     const post = K3D.mesh(K3D.geo('pc-signPost', () => new T.CylinderGeometry(0.06, 0.08, 1, 8).translate(0, 0.5, 0)), PARK.toonM('#2a2438'), { ink: INK, inkW: 0.6 });
     post.scale.y = ht + p[1] - 0.1; post.position.y = -p[1]; g.add(post);
-    const bd = K3D.mesh(new T.BoxGeometry(sz, sz, 0.08), K3D.toon('#ffffff', { map: signTex(kind), emissive: '#ffffff', emissiveMap: signTex(kind), emissiveIntensity: 0.32 }), { ink: INK, inkW: 0.9 });
-    bd.position.y = ht; g.add(bd);
-    // arrows point the bend's way: the board is mirrored for a left bend
-    if (o.flip) bd.scale.x = -1;
+    // (arrows point the bend's way: the painting is mirrored for a left bend)
+    const bd = PARK.signBoard(signTex(kind), sz, kind === 'spring' ? 'diamond' : kind === 'camera' ? 'round' : 'square', { flip: o.flip });
+    bd.position.set(0, ht, 0.17); g.add(bd);   // (in front of its post)
     K.add(g); g.updateMatrixWorld(true);
-    if (B) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = new T.Vector3(Math.cos(a) * sz * 0.62, ht + Math.sin(a) * sz * 0.62, 0.06).applyMatrix4(g.matrixWorld); B.add(q.x, q.y, q.z, o.bulb || '#ffffff', { size: 0.07, blink: true, phase: i }); } }
+    if (B) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = new T.Vector3(Math.cos(a) * sz * 0.62, ht + Math.sin(a) * sz * 0.62, 0.2).applyMatrix4(g.matrixWorld); B.add(q.x, q.y, q.z, o.bulb || '#ffffff', { size: 0.07, blink: true, phase: i }); } }
     return g;
   }
   // a low board right across the track (a rider who isn't ducking is bonked): two posts and the striped board
@@ -436,6 +436,7 @@ const PARKCOASTER_SCENE = (function () {
       }
     }
     FL.done();
+    PARK.meadowAlong(K, s => { const f = R.at(s), h = Math.hypot(f.t[0], f.t[2]) || 1; return [f.p[0], f.p[2], -f.t[2] / h, f.t[0] / h]; }, R.len, { inner: 1.6, per: 6, ok: (x, z) => G(x, z) === 'grass' && x > -165 && x < 365 && z > A.sea.z + 14 && z < 165 && ((x - A.lake.x) / (A.lake.rx + 1.5)) ** 2 + ((z - A.lake.z) / (A.lake.rz + 1.5)) ** 2 > 1 });
     // the overlap audit (tools/w42/shot.js --audit): pairs of things whose footprints overlap a lot, trees and hedges
     // not on grass, things on the track
     if (window.__w42audit) {
