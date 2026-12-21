@@ -15,141 +15,45 @@ function pw5Veil(v, a, col) {
 }
 
 /* ---------- 5-1 Two-Seat Car ---------- */
-// the toy car from above (js/levels/world5/two-seat-car.js carDrawCar), centre (x, y), heading a.
-// o: s, wheel (front wheel turn), brake, joy (0..1 head hop), alpha
-function pw5Car(v, x, y, a, o) {
-  const ctx = v.ctx, s = o.s || 1, ink = v.c.ink;
-  ctx.save(); ctx.globalAlpha *= o.alpha == null ? 1 : o.alpha;
-  ctx.save(); ctx.translate(x + 2, y + 4); ctx.rotate(a); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(28,26,54,0.24)'; v.rr(-25, -15, 50, 30, 11); ctx.fill();
-  ctx.restore();
-  ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s);
-  ctx.fillStyle = ink;
-  for (const [wx, wy, front] of [[15, -15, 1], [15, 15, 1], [-15, -15, 0], [-15, 15, 0]]) {
-    ctx.save(); ctx.translate(wx, wy); if (front) ctx.rotate(o.wheel || 0); v.rr(-5, -3, 10, 6, 2); ctx.fill(); ctx.restore();
-  }
-  ctx.fillStyle = '#ffd77a'; v.rr(-24, -15, 48, 30, 10); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; v.rr(-20, -12, 40, 6, 3); ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = 2.5; v.rr(-24, -15, 48, 30, 10); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; v.rr(13, -2.5, 9, 5, 2); ctx.fill();
-  ctx.fillStyle = '#bfe9ff'; v.rr(8.5, -11.5, 4.5, 23, 2); ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = 1.2; ctx.stroke();
-  v.fillCircle(21.5, -9.5, 2.6, '#fffbe0'); v.fillCircle(21.5, 9.5, 2.6, '#fffbe0');
-  ctx.fillStyle = o.brake ? '#ff3030' : '#a8333f'; v.rr(-24.5, -12, 3, 5, 1); ctx.fill(); v.rr(-24.5, 7, 3, 5, 1); ctx.fill();
-  if (o.brake) { v.fillCircle(-27, -9.5, 6, 'rgba(255,60,60,0.35)'); v.fillCircle(-27, 9.5, 6, 'rgba(255,60,60,0.35)'); }
-  // Pip's steering wheel, in front of Pip's seat (left of the heading)
-  ctx.strokeStyle = ink; ctx.lineWidth = 2; v.circle(4, -7.5, 4.6); ctx.stroke();
-  ctx.save(); ctx.translate(4, -7.5); ctx.rotate((o.wheel || 0) * 2); ctx.beginPath(); ctx.moveTo(0, -4.6); ctx.lineTo(0, 4.6); ctx.stroke(); ctx.restore();
-  for (const id of [0, 1]) {
-    const hs = 1 + 0.3 * (o.joy || 0) * Math.abs(Math.sin((o.joyT || 0) * 9 + id * 1.6));
-    ctx.save(); ctx.translate(-5, id ? 7.5 : -7.5); ctx.scale(hs, hs);
-    if (id === 0) { ctx.fillStyle = v.c.grassDark; ctx.beginPath(); ctx.ellipse(-7.5, -1.5, 4, 2, -0.5, 0, Math.PI * 2); ctx.fill(); }
-    else { v.fillCircle(-3, -6, 2.8, v.c.boDark); v.fillCircle(-3, 6, 2.8, v.c.boDark); }
-    ctx.fillStyle = id ? v.c.bo : v.c.pip; v.circle(0, 0, 7); ctx.fill();
-    ctx.strokeStyle = id ? v.c.boDark : v.c.pipDark; ctx.lineWidth = 1.2; ctx.stroke();
-    if (o.joy > 0.5) {
-      ctx.strokeStyle = ink; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-      for (const ey of [-2.6, 2.6]) { ctx.beginPath(); ctx.arc(4.6, ey, 1.8, Math.PI * 0.6, Math.PI * 1.4); ctx.stroke(); }
-    } else {
-      v.fillCircle(3.6, -2.6, 2.1, '#fff'); v.fillCircle(3.6, 2.6, 2.1, '#fff');
-      v.fillCircle(4.4, -2.6, 1.1, ink); v.fillCircle(4.4, 2.6, 1.1, ink);
-    }
-    ctx.restore();
-  }
-  ctx.restore();
+// a picture from the game's own painters, on the preview's canvas: (x, y) is where its foot stands
+function pw5Pic(v, sp, x, y, s = 1, rot = 0) {
+  const k = _spriteScale * (sp.k || 1), c = v.ctx; c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s, s); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(sp, -sp.px / k, -sp.py / k, sp.width / k, sp.height / k); c.restore();
 }
-// a duck seen from above, walking toward (fx, fy); r 8 = the mother (white), 6 = a duckling (yellow)
-function pw5Duck(v, x, y, r, fx, fy) {
-  const ctx = v.ctx;
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(x + 1, y + r * 0.7, r, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-  v.fillCircle(x, y, r, r > 7 ? '#ffffff' : '#ffe066');
-  ctx.strokeStyle = 'rgba(28,26,54,0.3)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = '#ffb02e'; ctx.beginPath();
-  ctx.moveTo(x + fx * (r + 4), y + fy * (r + 4)); ctx.lineTo(x + fx * (r - 1) - fy * 3, y + fy * (r - 1) + fx * 3); ctx.lineTo(x + fx * (r - 1) + fy * 3, y + fy * (r - 1) - fx * 3); ctx.fill();
-  v.fillCircle(x + fx * r * 0.4 - fy * r * 0.45, y + fy * r * 0.4 + fx * r * 0.45, 1.2, v.c.ink);
-  v.fillCircle(x + fx * r * 0.4 + fy * r * 0.45, y + fy * r * 0.4 - fx * r * 0.45, 1.2, v.c.ink);
+const pw5Prop = (v, key, n, x, y, s) => { const A = TP_ART[key], b = A.b; pw5Pic(v, artSprite('TP' + key + n, b[0] + b[2], b[1] + b[3], b[0], b[1], c => A.paint(c, n), 1.3), x, y, s); };
+// their car with both of them in it, driving right
+function pw5Car(v, x, y, o = {}) {
+  const s = o.s || 1, c = v.ctx; if (!o.air) { c.fillStyle = 'rgba(24,18,48,0.28)'; v.rr(x - 30 * s, y - 8 * s, 58 * s, 22 * s, 8 * s); c.fill(); }
+  c.save(); c.translate(x, y); c.rotate(o.rot || 0); pw5Pic(v, tripCarSprite('trip', o.d || 0, TRIP_CAR.trip.col), 0, 0, s); v.hero(0, -2 * s, -9 * s, { s: 0.7 * s, face: 1, mood: o.mood }); v.hero(1, -8 * s, 0, { s: 0.7 * s, face: 1, mood: o.mood });
+  c.fillStyle = '#ffcf4a'; v.rr(-24 * s, -2 * s, 36 * s, 11 * s, 3 * s); c.fill(); c.fillStyle = '#e0a52e'; c.fillRect(-23 * s, 5 * s, 34 * s, 4 * s); c.restore();
 }
-// who does what: Pip's wheel and Bo's pedals, like the level's role pill; hiP / hiB (0..1) ring the one at work
-function pw5Roles(v, x, y, hiP, hiB) {
-  const ctx = v.ctx;
-  ctx.fillStyle = 'rgba(28,26,54,0.8)'; v.rr(x, y, 104, 26, 13); ctx.fill();
-  for (const id of [0, 1]) {
-    const cx = x + 14 + id * 50, cy = y + 13, hi = id ? hiB : hiP;
-    if (hi > 0) { ctx.save(); ctx.globalAlpha *= hi; ctx.strokeStyle = v.c.gold; ctx.lineWidth = 3; v.circle(cx, cy, 12); ctx.stroke(); ctx.restore(); }
-    v.fillCircle(cx, cy, 9.5, id ? v.c.bo : v.c.pip);
-    if (id === 0) { // a wheel
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; v.circle(cx, cy, 5.5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx - 5.5, cy); ctx.lineTo(cx + 5.5, cy); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + 5.5); ctx.stroke();
-    } else { // go (up) and brake (down)
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.moveTo(cx, cy - 7); ctx.lineTo(cx + 5, cy - 1); ctx.lineTo(cx - 5, cy - 1); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(cx, cy + 7); ctx.lineTo(cx + 5, cy + 1); ctx.lineTo(cx - 5, cy + 1); ctx.closePath(); ctx.fill();
-    }
-    v.text(id ? 'Bo' : 'Pip', cx + 13, cy + 0.5, 12, id ? '#8fb6ff' : '#ff9a80', 'left', true);
-  }
+function pw5Road(v, key, land, tar, o = {}) {
+  pw5Pic(v, artSprite('pw5r' + key, 640, 190, 0, 0, c => {
+    c.fillStyle = land; c.fillRect(0, 0, 640, 190); for (let i = 0; i < 420; i++) { const x = v.rand(i) * 640, y = v.rand(i + 999) * 190; c.strokeStyle = i & 1 ? 'rgba(255,255,220,0.35)' : 'rgba(30,70,40,0.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 1.5, y - 4); c.moveTo(x + 2, y); c.lineTo(x + 4, y - 3.4); c.stroke(); if (i % 9 === 0) { c.fillStyle = ['#ffffff', '#ffe25a', '#ff9fc2'][i % 3]; c.beginPath(); c.arc(x, y, 1.5, 0, 7); c.fill(); } }
+    c.fillStyle = o.kerb || '#c3ad7c'; c.fillRect(0, 78, 640, 78); c.fillStyle = tar; c.fillRect(0, 86, 640, 62); for (let i = 0; i < 260; i++) { c.fillStyle = i & 1 ? 'rgba(255,255,255,0.13)' : 'rgba(20,14,40,0.16)'; c.fillRect(v.rand(i + 50) * 640, 87 + v.rand(i + 70) * 59, 1.4, 1.2); } c.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 16; i++) c.fillRect(i * 40, 115.6, 22, 2.8);
+  }, 1.4), -(o.x || 0) % 320, 0);
 }
-
-// Pip steers round the corner, Bo does gas and brake (and waits for the ducks), and they park in the box
+// a farm road with sheep in the way: a honk clears it; then the city at night and a jump over the open bridge
 definePreview('Two-Seat Car', {
-  blurb: 'One of you steers, the other does gas and brake. Park in the box!',
-  loop: 7, still: 4.75,
+  blurb: 'One of you steers, the other has the pedals. A long road trip, from morning to night!',
+  loop: 7.2, still: 1.5,
   draw(v, t) {
-    pw5Themed(v, { grass: '#8fe3b0', grassDark: '#55ad80' }, () => {
-      const ctx = v.ctx, k = t / 7, CS = 1.3;
-      // grass with a few flowers, a pond at the top, hedges along the edges
-      ctx.fillStyle = v.c.grass; ctx.fillRect(0, 0, v.W, v.H);
-      ctx.fillStyle = 'rgba(85,173,128,0.35)';
-      for (let i = 0; i < 26; i++) { v.circle(v.rand(i * 3 + 1) * v.W, v.rand(i * 3 + 2) * v.H, 1.6 + (i % 2)); ctx.fill(); }
-      for (const [fx, fy, col] of [[30, 112, '#ffc0de'], [150, 128, '#fff6d8'], [112, 166, '#ffc0de'], [304, 112, '#fff6d8']]) {
-        ctx.fillStyle = col;
-        for (let i = 0; i < 5; i++) { const a = i * 1.2566; v.circle(fx + Math.cos(a) * 2.8, fy + Math.sin(a) * 2.8, 2); ctx.fill(); }
-        v.fillCircle(fx, fy, 1.6, v.c.gold);
-      }
-      ctx.fillStyle = '#4aa6d6'; ctx.beginPath(); ctx.ellipse(198, 2, 50, 22, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#69c3f0'; ctx.beginPath(); ctx.ellipse(198, 0, 45, 18, 0, 0, Math.PI * 2); ctx.fill();
-      for (const [bx, by, r] of [[10, 4, 14], [36, -2, 13], [62, 6, 12], [292, 4, 13], [318, 10, 14], [8, 150, 13], [-2, 176, 14], [172, 186, 14], [196, 178, 11]]) {
-        v.fillCircle(bx, by, r + 2, '#3d8a5c'); v.fillCircle(bx, by, r, '#4fa36f'); v.fillCircle(bx - r * 0.35, by - r * 0.35, r * 0.4, 'rgba(255,255,255,0.13)');
-      }
-      // the road: right along the top, then down to the parking box
-      const top = 30, bot = 84, xl = 226, xr = 280, R = 20;
-      const road = inset => {
-        ctx.beginPath(); ctx.moveTo(-10, top + inset); ctx.lineTo(xr - R, top + inset);
-        ctx.arcTo(xr - inset, top + inset, xr - inset, top + R, R - inset); ctx.lineTo(xr - inset, v.H + 10);
-        ctx.lineTo(xl + inset, v.H + 10); ctx.lineTo(xl + inset, bot - inset); ctx.lineTo(-10, bot - inset); ctx.closePath();
-      };
-      road(0); ctx.fillStyle = '#5a5675'; ctx.fill();
-      road(3); ctx.fillStyle = '#6c6889'; ctx.fill();
-      road(6); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-      // the parking box: dashed outline and a P, gold once they park
-      const parked = v.seg(k, 0.8, 0.84) * (1 - v.seg(k, 0.94, 0.99));
-      const bx0 = xl + 5, by0 = 104, bw = xr - xl - 10, bh = 70;
-      ctx.fillStyle = 'rgba(255,197,61,' + (0.25 + 0.35 * parked).toFixed(3) + ')'; ctx.fillRect(bx0, by0, bw, bh);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.strokeRect(bx0, by0, bw, bh); ctx.setLineDash([]);
-      v.label('P', xl + 27, by0 + 50, 18, v.c.gold);
-      // the car's trip: s = distance along the road (straight 177, quarter turn 47, down 56)
-      const s = k < 0.27 ? 90 * v.ease.inOut(v.seg(k, 0.06, 0.27)) : 90 + 190 * v.ease.inOut(v.seg(k, 0.52, 0.8));
-      let cx, cy, ca;
-      if (s < 177) { cx = 46 + s; cy = 57; ca = 0; }
-      else if (s < 224) { const p = (s - 177) / 30; cx = 223 + 30 * Math.sin(p); cy = 87 - 30 * Math.cos(p); ca = p; }
-      else { cx = 253; cy = 87 + (s - 224); ca = Math.PI / 2; }
-      const turning = s > 150 && s < 230, wheel = 0.5 * v.seg(s, 150, 172) * (1 - v.seg(s, 212, 228));
-      const braking = (k > 0.19 && k < 0.5) || (k > 0.72 && k < 0.84);
-      const going = (k > 0.03 && k < 0.18) || (k > 0.5 && k < 0.66);
-      // the ducks cross while the car waits
-      const dk = v.seg(k, 0.16, 0.66), duckY = v.lerp(-20, 200, dk);
-      if (dk > 0 && dk < 1) for (let i = 2; i >= 0; i--) pw5Duck(v, 198 + Math.sin(t * 12 + i * 1.7) * 1.2, duckY - i * 15, i ? 6 : 8, 0, 1);
-      const fade = k < 0.03 ? v.seg(k, 0, 0.03) : 1 - v.seg(k, 0.94, 0.99);
-      const joy = v.seg(k, 0.82, 0.84) * (k < 0.94 ? 1 : 0);
-      pw5Car(v, cx, cy, ca, { s: CS, wheel, brake: braking, joy, joyT: t, alpha: fade });
-      if (k > 0.3 && k < 0.44) v.bubble('quack!', 206, duckY - 9);
-      if (k > 0.02 && k < 0.13) v.bubble('Go!', cx - 6, cy - 24);
-      pw5Roles(v, 10, 144, turning ? 0.6 + 0.4 * Math.sin(t * 12) : 0, going || braking ? 0.6 + 0.4 * Math.sin(t * 12) : 0);
-      if (joy > 0) {
-        v.label('PARKED!', 150, 116, 18, v.c.gold);
-        v.star(253, 98 - 6 * Math.sin(t * 5), 8 * joy);
-        v.confetti(253, 130, v.seg(k, 0.82, 0.98));
-      }
-    });
+    const c = v.ctx, two = t > 3.5, u = two ? t - 3.5 : t;
+    if (!two) {
+      const go = u < 1 ? u * 46 : u < 2 ? 46 + (u - 1) * 6 : 52 + (u - 2) * (u - 2) * 90, x = go * 1.4; pw5Road(v, 'day', '#9acc58', '#a39788', { x });
+      for (const [k, n, px, py, s] of [['barn', 0, 40, 66, 0.44], ['tree', 0, 128, 70, 0.5], ['cow', 0, 176, 62, 0.7], ['mill', 0, 246, 74, 0.6], ['tree', 7, 318, 68, 0.52], ['cow', 1, 380, 66, 0.7], ['sunfl', 0, 432, 74, 0.8], ['tree', 2, 486, 70, 0.5]]) { pw5Prop(v, k, n, px - x * 0.98, py, s); if (k === 'mill') pw5Pic(v, artSprite('tripSails', 130, 130, 65, 65, c => Brush.sails(c, 0, 0, 62, '#fff7e6', 0), 1.3), px - x * 0.98, py - 87 * s, s, t * 0.55); }
+      const run = u > 1.35 ? (u - 1.35) * 150 : 0; for (let i = 0; i < 6; i++) { const X = 236 + (i % 2) * 24 - x + 68, Y = 96 + i * 13 + u * 7 + run; if (Y < 230 && X > -30) pw5Pic(v, tripAnimal('sheep', 0, Math.sin(t * 14 + i) > 0 ? 1 : 0), X, Y - (run ? Math.abs(Math.sin(t * 14 + i)) * 7 : 0), 0.86); }
+      const cx = 96 + (u > 2 ? (u - 2) * 60 : 0); pw5Car(v, cx, 128 + Math.sin(t * 30) * 0.4, { s: 1.05, mood: u > 1.2 && u < 1.8 ? 'grit' : 'happy' });
+      if (u > 1.1 && u < 1.75) for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(255,246,200,' + (0.9 - i * 0.2) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(cx + 22, 118, 16 + i * 10 + (u - 1.1) * 26, -0.55, 0.55); c.stroke(); } if (u > 1.1 && u < 2) v.label('HONK!', cx + 6, 78, 17, v.c.gold);
+      pw5Prop(v, 'rail', 0, 60 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 114 - x, 176, 0.9); pw5Prop(v, 'bale', 1, 200 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 300 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 354 - x, 176, 0.9);
+    } else {
+      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#141c44'); g.addColorStop(1, '#223468'); c.fillStyle = g; c.fillRect(0, 0, 320, 180); for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.6 * Math.abs(Math.sin(t * 2 + i))) + ')'; c.fillRect(v.rand(i) * 320, v.rand(i + 40) * 60, 1.4, 1.4); }
+      for (const [n, px, s] of [[0, 34, 0.42], [9, 104, 0.36], [2, 262, 0.4], [6, 326, 0.42]]) pw5Prop(v, 'block', n, px, 122, s); c.fillStyle = 'rgba(16,22,58,0.35)'; c.fillRect(0, 0, 320, 122);
+      c.fillStyle = '#17508a'; c.fillRect(0, 122, 320, 60); for (let i = 0; i < 16; i++) { c.fillStyle = i % 3 ? 'rgba(160,210,255,0.35)' : 'rgba(255,214,130,0.6)'; c.fillRect((v.rand(i) * 340 + t * 8) % 330 - 8, 130 + v.rand(i + 9) * 46, 14, 1.6); }
+      const half = (x, d) => { c.save(); c.translate(x, 122); c.rotate(-0.42 * d); c.fillStyle = '#c9503f'; c.fillRect(d > 0 ? 0 : -72, 0, 72, 9); c.fillStyle = '#5b6178'; c.fillRect(d > 0 ? 0 : -72, -4, 72, 5); c.fillStyle = '#ffd447'; c.fillRect(d > 0 ? 64 : -72, -4, 8, 13); c.restore(); }; c.fillStyle = '#5b6178'; c.fillRect(0, 118, 48, 6); c.fillRect(272, 118, 48, 6); c.fillStyle = '#8f8aa0'; c.fillRect(0, 124, 48, 60); c.fillRect(272, 124, 48, 60); half(48, 1); half(272, -1);
+      const k = u / 3.7, a = v.seg(k, 0, 0.2), j = v.seg(k, 0.2, 0.62), l = v.seg(k, 0.62, 0.9), X = a < 1 ? v.lerp(-40, 50, a) + 0 : j < 1 ? v.lerp(50, 232, j) : v.lerp(232, 360, l), up = a < 1 ? 0 : j < 1 ? 26 * Math.min(1, j * 4) * (1 - 0 * j) + 58 * 4 * j * (1 - j) * 0.62 : 26 * (1 - v.clamp(l * 3, 0, 1)), rot = a < 1 ? 0 : j < 1 ? v.lerp(-0.42, 0.42, j) : 0.42 * (1 - v.clamp(l * 3, 0, 1));
+      for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? 'rgba(255,170,70,0.8)' : 'rgba(255,240,170,0.9)'; c.beginPath(); c.arc(X - 28 - i * 8, 108 - up + Math.sin(t * 30 + i) * 2, 6 - i * 0.8, 0, 7); if (k < 0.5) c.fill(); } pw5Car(v, X, 112 - up, { s: 0.95, rot, air: 1, mood: j > 0 && j < 1 ? 'wow' : 'joy' }); if (j > 0.05 && j < 0.95) v.label('TURBO!', 160, 30, 20, v.c.gold);
+    }
+    pw5Veil(v, 1 - v.seg(t, 0, 0.18) + v.seg(t, 3.34, 3.5) * (t < 3.5 ? 1 : 0) + (t >= 3.5 ? 1 - v.seg(t, 3.5, 3.68) : 0) + v.seg(t, 7.02, 7.2), '#1c1e26');
   },
 });
 
