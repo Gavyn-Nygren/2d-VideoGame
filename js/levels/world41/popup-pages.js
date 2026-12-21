@@ -139,7 +139,7 @@ const POPCARRY = (function () {
     return {
       name: 'The Hedge Garden', tip: 'Each grab one end. Walls stop the pencil, so swing it round the corners.',
       worm: 'My pencil! Oh, do be careful round the corners. It is a very long pencil.',
-      solids, route, cam: { heading: 0, pitch: 50 },
+      solids, route, cam: { heading: 0, pitch: 38, far: 2.6 },
       // the pencil lies in the plaza pointing up the way out (the point leads), a glowing prompt at each end
       start: { pencil: [PLAZA.x, PLAZA.z, -Math.PI / 2], players: [[PLAZA.x + 1.0, PLAZA.z + 2.9], [PLAZA.x + 1.0, PLAZA.z - 2.9]] },
       marks: [0, 40, 85],
