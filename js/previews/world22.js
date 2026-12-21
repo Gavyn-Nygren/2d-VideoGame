@@ -3,110 +3,36 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // a painting from the levels' own art files, kept as a picture (k: how sharp)
+  const pw22pics = new Map();
+  const pw22pic = (c, key, w, h, ox, oy, x, y, s, paint) => { let cv = pw22pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw22pics.set(key, cv); } c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
   // ----- BEGIN 22-1 Submarine Duo preview -----
-  // Pip steers the little yellow sub, Bo works the claw: a pearl, then the boulder in the pinch is lifted back into its
-  // sandy hole ("Plop!") and the sub glides on through the reef. Confetti.
-  const pw22sSand = 150, pw22sPinch = [196, 292];
-  const pw22sK = (v, t, a, b) => v.ease.inOut(v.seg(t, a, b));
-  // the sub's spot at time t
-  const pw22sSubX = (v, t) => {
-    let x = v.lerp(46, 100, pw22sK(v, t, 0, 0.9));
-    x = v.lerp(x, 150, pw22sK(v, t, 1.55, 2.0));
-    x = v.lerp(x, 96, pw22sK(v, t, 2.45, 3.2));
-    x = v.lerp(x, 252, pw22sK(v, t, 3.85, 5.1));
-    return x;
-  };
-  // where the boulder is: resting in the pinch, carried, then snug in its hole
-  const pw22sRock = (v, t, sx) => {
-    if (t < 2.4) return { x: 246, y: 126 };
-    if (t < 3.2) { const u = pw22sK(v, t, 2.45, 3.2); return { x: v.lerp(246, 141, u), y: v.lerp(126, 120, u) }; }
-    const u = pw22sK(v, t, 3.2, 3.55);
-    void sx;
-    return { x: 141, y: v.lerp(120, 158, u) };
-  };
-  const pw22sTip = (v, t, sh) => {
-    const rest = { x: sh.x + 28, y: sh.y + 18 };
-    if (t < 0.85) return rest;
-    if (t < 1.5) { const u = pw22sK(v, t, 0.85, 1.15) * (1 - pw22sK(v, t, 1.3, 1.5)); return { x: v.lerp(rest.x, 166, u), y: v.lerp(rest.y, 129, u) }; }
-    if (t < 2.4) { const u = pw22sK(v, t, 1.9, 2.25); return { x: v.lerp(rest.x, 246, u), y: v.lerp(rest.y, 104, u) }; }
-    if (t < 3.6) { const r = pw22sRock(v, t); return { x: r.x, y: r.y - 22 }; }
-    const u = pw22sK(v, t, 3.6, 3.9); return { x: v.lerp(141, rest.x, u), y: v.lerp(136, rest.y, u) };
-  };
-  const pw22sBoulder = (v, x, y) => {
-    const c = v.ctx;
-    c.fillStyle = '#8f96a8'; c.strokeStyle = '#5c6278'; c.lineWidth = 2;
-    c.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, r = 24 * (0.92 + ((i * 7) % 5) / 50); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke();
-    v.fillCircle(x - 8, y - 9, 5, 'rgba(255,255,255,0.25)'); v.fillCircle(x - 14, y - 14, 3, '#6fbf73'); v.fillCircle(x - 5, y - 20, 2.5, '#6fbf73');
-  };
-  const pw22sSub = (v, x, y, t, mood) => {
-    const c = v.ctx;
-    // propeller and fins
-    const pa = t * 14;
-    c.fillStyle = '#e8eef8'; for (let k = 0; k < 3; k++) { const h = Math.sin(pa + k * 2.1) * 8; c.beginPath(); c.ellipse(x - 34, y + h / 2, 2, Math.abs(h / 2) + 0.5, 0, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#2bb5a8'; c.beginPath(); c.moveTo(x - 22, y - 5); c.lineTo(x - 31, y - 15); c.lineTo(x - 27, y - 3); c.fill(); c.beginPath(); c.moveTo(x - 22, y + 8); c.lineTo(x - 31, y + 17); c.lineTo(x - 27, y + 6); c.fill();
-    // dome with the crew
-    c.fillStyle = 'rgba(200,240,255,0.55)'; c.beginPath(); c.arc(x, y - 5, 16, Math.PI, 0); c.fill();
-    v.hero(1, x - 7, y - 4, { s: 0.42, face: 1, mood, shadow: false });
-    v.hero(0, x + 7, y - 4, { s: 0.42, face: 1, mood, shadow: false });
-    c.strokeStyle = '#17786f'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y - 5, 16, Math.PI, 0); c.stroke();
-    // the hull
-    c.fillStyle = '#ffd23f'; c.strokeStyle = '#b8901a'; c.lineWidth = 1.8;
-    c.beginPath(); c.ellipse(x, y + 3, 29, 13.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#2bb5a8'; v.rr(x - 27, y + 4, 54, 4.5, 2); c.fill();
-    for (const px of [-15, 14]) { v.fillCircle(x + px, y + 1, 3.4, '#9fe8ff'); }
-    v.fillCircle(x + 28, y, 2.4, '#fff6c0');
-  };
-  const pw22sArm = (v, ax, ay, tx, ty, shut) => {
-    const c = v.ctx, L = 40, d = Math.min(Math.hypot(tx - ax, ty - ay), 2 * L - 1), base = Math.atan2(ty - ay, tx - ax);
-    const k = Math.acos(v.clamp(d / (2 * L), -1, 1)), ex = ax + Math.cos(base - k) * L, ey = ay + Math.sin(base - k) * L;
-    for (const [col, lw] of [['#17786f', 5.5], ['#2bd0c0', 3.2]]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ex, ey); c.lineTo(tx, ty); c.stroke(); }
-    v.fillCircle(ax, ay, 3.2, '#ffd23f'); v.fillCircle(ex, ey, 3, '#ffd23f');
-    const fa = Math.atan2(ty - ey, tx - ex), op = 1 - shut;
-    c.save(); c.translate(tx, ty); c.rotate(fa); c.strokeStyle = '#c8d4e4'; c.lineWidth = 2.6;
-    for (const sg of [-1, 1]) { const a = sg * (0.25 + op * 0.7); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 8, Math.sin(a) * 8); c.stroke(); }
-    c.restore();
-  };
+  // the giant squid is right behind the little sub; Bo's claw grabs a barrel and throws it: BOOM
   definePreview('Submarine Duo', {
-    blurb: 'One steers the sub, one works the claw. Lift the boulder out of the way!',
-    loop: 6.2, still: 2.9,
+    blurb: 'Pip steers, Bo works the claw: down to the dark, away from the giant squid.',
+    loop: 6, still: 1.4,
     draw(v, t) {
-      const c = v.ctx;
-      // the water, sunbeams and a far reef
-      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#6fe0ec'); g.addColorStop(1, '#2496c6');
-      c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      c.fillStyle = 'rgba(255,255,240,0.13)';
-      for (let k = 0; k < 4; k++) { const x = k * 90 - 20 + Math.sin(t + k) * 6; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 24, 0); c.lineTo(x + 80, 160); c.lineTo(x + 56, 160); c.fill(); }
-      c.fillStyle = '#47b9d2'; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= 320; x += 10) c.lineTo(x, 128 + Math.sin(x * 0.03) * 8); c.lineTo(320, 180); c.fill();
-      // the coral roof, with the pinch over the boulder
-      c.fillStyle = '#f08aa0'; c.strokeStyle = '#c25d7a'; c.lineWidth = 2.5;
-      c.beginPath(); c.moveTo(0, -2); c.lineTo(0, 26);
-      for (let x = 0; x <= 320; x += 4) { const u = x < pw22sPinch[0] - 20 ? 0 : x < pw22sPinch[0] ? (x - pw22sPinch[0] + 20) / 20 : x < pw22sPinch[1] ? 1 : x < pw22sPinch[1] + 20 ? 1 - (x - pw22sPinch[1]) / 20 : 0; c.lineTo(x, 26 + v.ease.inOut(v.clamp(u, 0, 1)) * 54); }
-      c.lineTo(320, -2); c.closePath(); c.fill(); c.stroke();
-      // the sand, with the hole the boulder fits in
-      c.fillStyle = '#f6e2a8'; c.fillRect(0, pw22sSand, 320, 30);
-      c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, pw22sSand, 320, 2);
-      const plopped = t > 3.55;
-      if (!plopped) { c.fillStyle = '#2b8fb8'; c.beginPath(); c.ellipse(141, pw22sSand, 26, 22, 0, 0, Math.PI); c.fill(); }
-      v.star(30, pw22sSand + 12, 5, '#ff8a6a', 0.3); v.star(300, pw22sSand + 16, 4, '#ff8a6a', 0.8);
-      // a pearl in an open oyster
-      if (t < 1.2) { c.fillStyle = '#9a8ab0'; c.beginPath(); c.ellipse(166, pw22sSand - 14, 9, 3.5, 0, 0, Math.PI); c.fill(); v.fillCircle(166, pw22sSand - 19, 4.5, '#ffffff'); }
-      v.sparkle(166, pw22sSand - 22, v.seg(t, 1.2, 1.8), '#ffffff', 9);
-      // little fish
-      for (let i = 0; i < 4; i++) { const fx = (300 - t * 26 + i * 18) % 340, fy = 52 + i * 6 + Math.sin(t * 2 + i) * 3; c.fillStyle = '#ffd36b'; c.beginPath(); c.ellipse(fx, fy, 4.5, 2.6, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(fx + 4, fy); c.lineTo(fx + 8, fy - 3); c.lineTo(fx + 8, fy + 3); c.fill(); }
-      const sx = pw22sSubX(v, t), sy = 92 + 16 * pw22sK(v, t, 3.7, 4.2) + Math.sin(t * 2.2) * 1.5, sh = { x: sx + 19, y: sy + 12 };
-      const rock = pw22sRock(v, t, sx), tip = pw22sTip(v, t, sh);
-      // the boulder (snug in its hole after the plop: the sand covers its bottom)
-      if (plopped) { c.save(); c.beginPath(); c.rect(100, 0, 90, pw22sSand + 1); c.clip(); pw22sBoulder(v, rock.x, rock.y); c.restore(); }
-      else pw22sBoulder(v, rock.x, rock.y);
-      const shut = (t > 1.15 && t < 1.45) || (t > 2.25 && t < 3.55) ? 1 : 0;
-      const done = t > 3.6;
-      pw22sSub(v, sx, sy, t, done ? 'joy' : 'happy');
-      pw22sArm(v, sh.x, sh.y, tip.x, tip.y, shut);
-      // bubbles from the propeller
-      for (let i = 0; i < 4; i++) { const k = v.phase(t, 0.8, i * 0.2); v.circle(sx - 38 - k * 10, sy - k * 22, 1.5 + k * 1.5); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1; c.stroke(); }
-      if (t > 3.55 && t < 4.6) v.label('Plop!', 141, 120 - v.seg(t, 3.55, 4.6) * 10, 16, v.c.gold);
-      if (t > 1.2 && t < 1.9) v.label('Pearl!', 166, 112, 12, '#ffffff');
-      if (t > 5.0) { v.confetti(sx, sy - 20, v.seg(t, 5.0, 6.1), 18); v.pill('Way clear!', 160, 160, { size: 11, col: v.c.gold }); }
+      const c = v.ctx, run = t * 90, boom = v.seg(t, 3.1, 3.7), dz = t > 3.1 && t < 5.2; let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#0f2a5a'); g.addColorStop(0.6, '#1b4c86'); g.addColorStop(1, '#122a58'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+      for (let i = 0; i < 5; i++) { const x = ((i * 90 - run * 0.3) % 450 + 450) % 450 - 60; c.fillStyle = 'rgba(60,110,170,0.35)'; c.beginPath(); c.moveTo(x - 34, 180); c.lineTo(x - 16, 40); c.lineTo(x + 12, 30); c.lineTo(x + 30, 180); c.fill(); }
+      for (let i = 0; i < 3; i++) { const x = ((i * 170 + 90 - run) % 510 + 510) % 510 - 90; g = c.createRadialGradient(x, 130, 2, x, 130, 60); g.addColorStop(0, 'rgba(255,150,60,0.6)'); g.addColorStop(1, 'rgba(255,110,40,0)'); c.fillStyle = g; c.fillRect(x - 60, 70, 120, 110); c.fillStyle = '#4a2438'; c.beginPath(); c.moveTo(x - 13, 170); c.lineTo(x - 7, 132); c.lineTo(x + 7, 132); c.lineTo(x + 13, 170); c.fill(); c.fillStyle = '#ffc060'; c.beginPath(); c.ellipse(x, 132, 7, 2.4, 0, 0, 6.3); c.fill(); }
+      for (const [f, col, rim, y0] of [[-1, '#1d2350', '#3f4f90', 24], [1, '#2a3064', '#93a4e0', 154]]) { c.beginPath(); c.moveTo(-6, f < 0 ? -5 : 185); for (let x = -6; x <= 330; x += 6) c.lineTo(x, y0 + Math.sin((x + run) * 0.021) * 8 + Math.sin((x + run) * 0.053) * 4); c.lineTo(330, f < 0 ? -5 : 185); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = rim; c.lineWidth = 2.6; c.stroke(); }
+      for (let i = 0; i < 6; i++) { const x = ((i * 74 - run) % 444 + 444) % 444 - 40; pw22pic(c, 'cr' + i % 3, 60, 60, 30, 52, x, 154 + Math.sin((x + run) * 0.021) * 8 + 4, 0.42, q => SEA.bit(q, 'crystal', 42, i + 3)); }
+      // the squid
+      const qx = 74 - (dz ? 16 * v.ease.out(v.seg(t, 3.1, 3.4)) * (1 - v.seg(t, 4.5, 5.6)) : 0) + Math.sin(t * 2.1) * 3 + (dz ? Math.sin(t * 40) * 1.6 : 0), qy = 86 + Math.sin(t * 2.1 + 1) * 4;
+      const limb = i => { const a = (i - 3) * 0.3; for (const [w, col] of [[11, '#3a1236'], [7.6, i & 1 ? '#c93c62' : '#e2526a'], [2, '#ff9a94']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); for (let k = 0; k <= 9; k++) { const u = k / 9; c.lineWidth = w; c.lineTo(qx + 4 + Math.cos(a * (1 - u * 0.5)) * 76 * u, qy + Math.sin(a) * (20 + 40 * Math.sin(u * 2.4)) + Math.sin(t * 6 - u * 4 + i * 1.7) * 12 * u - (w === 2 ? 2 : 0)); } c.stroke(); } };
+      for (const i of [0, 1, 2]) limb(i); pw22pic(c, 'mantle', 420, 320, 372, 160, qx - 26, qy, 0.42, q => SUBart.mantle(q)); g = c.createRadialGradient(qx, qy - 14, 3, qx - 4, qy, 40); g.addColorStop(0, '#ff9a94'); g.addColorStop(0.5, '#e2526a'); g.addColorStop(1, '#8f2450'); c.fillStyle = '#3a1236'; c.beginPath(); c.ellipse(qx - 6, qy, 28, 33, 0, 0, 6.3); c.fill(); c.fillStyle = g; c.beginPath(); c.ellipse(qx - 6, qy, 26.4, 31.4, 0, 0, 6.3); c.fill(); for (const i of [5, 6]) limb(i);
+      for (const [x, r] of [[-16, 12], [8, 10]]) { v.fillCircle(qx + x, qy - 12, r + 1.6, '#3a1236'); v.fillCircle(qx + x, qy - 12, r, '#ffe9a0'); v.fillCircle(qx + x + (dz ? 0 : 4), qy - 12, dz ? 2.4 : 4.4, '#1a1030'); if (!dz) { c.strokeStyle = '#3a1236'; c.lineWidth = 3; c.beginPath(); c.moveTo(qx + x - r, qy - 23 + (x > 0 ? 8 : 0)); c.lineTo(qx + x + r, qy - 23 + (x > 0 ? 0 : 8)); c.stroke(); } }
+      c.fillStyle = '#4a1230'; c.beginPath(); c.ellipse(qx, qy + 12, 10, dz ? 8 : 5 + Math.abs(Math.sin(t * 7)) * 5, 0, 0, 6.3); c.fill();
+      // the sub, its lamp and its claw
+      const sx = 216 + Math.sin(t * 1.4) * 9, sy = 78 + Math.sin(t * 1.9) * 7, S = 0.62; g = c.createLinearGradient(sx + 40, 0, sx + 130, 0); g.addColorStop(0, 'rgba(255,248,200,0.5)'); g.addColorStop(1, 'rgba(255,248,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(sx + 42, sy - 8); c.lineTo(sx + 130, sy - 40); c.lineTo(sx + 130, sy + 28); c.lineTo(sx + 42, sy - 2); c.fill();
+      c.fillStyle = '#ffe08a'; for (const k of [0, 2.1, 4.2]) { const h = Math.sin(t * 16 + k) * 13; c.beginPath(); c.ellipse(sx - 46, sy + 2 + h / 2, 2.6, Math.abs(h / 2) + 1, 0, 0, 6.3); c.fill(); }
+      c.fillStyle = 'rgba(215,248,255,0.6)'; c.beginPath(); c.moveTo(sx - 23, sy - 16); c.bezierCurveTo(sx - 23, sy - 48, sx + 23, sy - 48, sx + 23, sy - 16); c.fill(); v.hero(1, sx - 10, sy - 13, { s: 0.6, face: 1, mood: 'wow', shadow: false }); v.hero(0, sx + 9, sy - 13, { s: 0.6, face: 1, mood: 'grit', shadow: false }); pw22pic(c, 'hull', 160, 100, 80, 46, sx, sy, S, q => SUBart.hull(q)); c.strokeStyle = '#0f6670'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(sx - 23, sy - 17); c.bezierCurveTo(sx - 23, sy - 48, sx + 23, sy - 48, sx + 23, sy - 17); c.stroke();
+      const pick = v.ease.inOut(v.seg(t, 1.2, 1.9)), swing = v.ease.inOut(v.seg(t, 2.1, 2.6)), home = v.ease.inOut(v.seg(t, 2.8, 3.4)); let tx = sx + 56, ty = sy + 36; tx = v.lerp(tx, sx + 44, pick); ty = v.lerp(ty, sy + 60, pick); tx = v.lerp(tx, sx - 60, swing); ty = v.lerp(ty, sy + 26, swing); tx = v.lerp(tx, sx + 56, home); ty = v.lerp(ty, sy + 36, home);
+      const bar = (x, y, a) => { c.save(); c.translate(x, y); c.rotate(a); pw22pic(c, 'barrel', 56, 64, 28, 36, 0, 0, 0.6, q => SUBart.barrel(q)); c.restore(); }; if (t < 1.7) bar(v.lerp(sx + 230 - t * 90 + 0, sx + 44, v.seg(t, 1.2, 1.7)), v.lerp(142, sy + 62, v.seg(t, 1.2, 1.7)), 0.2); else if (t < 2.6) bar(tx, ty + 4, 0.2); else if (t < 3.1) { const u = v.seg(t, 2.6, 3.1); bar(v.lerp(sx - 60, qx + 14, u), v.lerp(sy + 28, qy, u) - Math.sin(u * 3.1) * 14, u * 9); }
+      const ex = (sx + tx) / 2 + 8, ey = Math.min(sy + 24, (sy + 18 + ty) / 2) + 4; for (const [w, col] of [[8, '#0a3f4a'], [5.4, '#1fa89c'], [1.6, '#8ff5e6']]) { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); c.moveTo(sx, sy + 18); c.lineTo(ex, ey); c.lineTo(tx, ty); c.stroke(); } v.fillCircle(ex, ey, 4.4, '#ffc933'); v.fillCircle(sx, sy + 18, 4.8, '#ffc933'); v.fillCircle(tx, ty, 5.4, '#2a3346'); v.fillCircle(tx, ty, 4, '#6fa0ff');
+      for (let i = 0; i < 5; i++) { const k = v.phase(t, 0.9, i * 0.18); v.circle(sx - 50 - k * 26, sy + 2 - k * 14 + i * 2, 1.4 + k * 2); c.strokeStyle = 'rgba(230,250,255,0.75)'; c.lineWidth = 1; c.stroke(); }
+      if (boom > 0 && boom < 1) { for (const [r, col] of [[46, '#ff8a3c'], [32, '#ffd070'], [17, '#fffbe0']]) { c.globalAlpha = 1 - boom; v.fillCircle(qx + 16, qy, r * v.ease.out(boom), col); } c.globalAlpha = 1; } if (t > 3.1 && t < 4.4) v.label('BOOM!', qx + 40, 40 - v.seg(t, 3.1, 4.4) * 8, 20, v.c.gold);
+      if (dz) for (let i = 0; i < 3; i++) v.star(qx - 6 + Math.cos(t * 5 + i * 2.1) * 26, qy - 38 + Math.sin(t * 5 + i * 2.1) * 5, 4.4, '#ffe27a', t * 3);
     },
   });
   // ----- END 22-1 Submarine Duo preview -----

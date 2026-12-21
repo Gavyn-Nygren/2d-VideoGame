@@ -52,6 +52,7 @@ const Terra = {
 
   // draw every piece in view; true when done (render()'s tile loop then skips '#')
   draw(back) {
+    if (G.level.def.noTiles) return true; // (def.noTiles: the map is only its size and the two starts; js/crag.js or the level paints the land)
     if (artPlain() || stoneLook()) return false;
     const m = ctx.getTransform(), L = G.level;
     if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return false;
@@ -332,6 +333,7 @@ const Terra = {
 
   // ----- live: tall tufts that sway, and part when a hero runs through them
   live() {
+    if (G.level.def.noTiles) return;
     if (artPlain() || stoneLook()) return;
     const t = this.look(); if (t.top !== 'grass' || t.mown) return;
     const V = Cam.view(), clock = reduceMotion ? 0 : G.clock, x0 = Math.floor(V.x / T), x1 = Math.ceil((V.x + V.w) / T), y0 = Math.max(1, Math.floor(V.y / T)), y1 = Math.min((G.level.rows || ROWS) - 1, Math.ceil((V.y + V.h) / T));
