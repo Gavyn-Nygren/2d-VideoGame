@@ -1,1514 +1,403 @@
-/* Pip & Bo - Level 17-1 Temple Doors (team, World 17 Jungle Jamboree). */
+/* Pip & Bo - 17-1 Temple Doors (rebuilt Dec 2026): one long run through a temple that is awake.
+   1 The Jaguar Gate    over the lily pond to a stone jaguar. One stands on its paw and the jaws open for the other, who
+                        does the same from the inside.
+   2 The Hall of Eyes   stone faces that open their eyes now and then: whoever moves is sneezed back down the hall. The
+                        doors slide shut slowly, so the two of you plan each dash around the eyes.
+   3 The Sinking Hall   slabs that go down under your feet and a swinging blade. The stone on each shore holds it all still
+                        for a friend; the brave just run.
+   4 The Flooding Well  the floor gives way. Up again through two hatches, one holds and one climbs, with the water behind.
+   5 The Stone Serpent  (the peak) the water throws them out on the roof, and the temple's guardian comes after them:
+                        doors to open together and slam behind them, a bridge to hold, a floor that crumbles.
+   6 The Sun Door       both on the sun stones until the last light reaches the serpent.
+   One map, one camera. Painters shared by World 17: js/levels/world17/jungle-kit.js. */
 'use strict';
 
-/* ===== 17-1 Temple Doors (mode 'temple', team) — Gavyn's pick =====
-   "One stands on pressure plates to open stone doors while the other runs through before they shut."
-   A sunny, overgrown jungle temple. Nothing hurts: water is a "Splash!" (back to your own torch), and a door that
-   comes down on someone stops and nudges them out ("Squeeze!").
-   - Stone doors: a plate held down opens its door fast. Let go and the door slides down SLOWLY; a column of glyph lights
-     over the doorway counts down how long it can still be passed (the last light goes out as the gap gets too low for
-     anyone), and the HUD shows a short door timer. Passing a closing door is a "Dash!".
-   - Plates can open one door and shut another (Room 2), need a partner plate at the same time (Room 3, the moon door),
-     or be pressed in order (Room 4, the Sun Door: the order is carved on the door, a wrong plate starts it again).
-   - The stone monkey idol (map Y) is a heavy block: walk into it to push it (slowly, a tile at a time) and press the
-     action ('pull') beside it to tug it a tile toward you. It presses a plate it sits on, and it never goes into a
-     doorway or onto water.
-   - Each player has their own torch checkpoint (map f, lit by walking past). Hold ▼ for 1 s to go back to it.
-   - Rooms: Mossy Gate (hold the plate, then the partner holds the far one), Two-Way Plates (leaf plate, then hop to
-     the flower plate while the partner dashes through both doors and over a little moat), Idol Hall (a two-plate moon
-     door, the idol, and a big slow star door opened from the far end of the hall), The Sun Door (one on each side; star
-     plates open the partner's star door; glyph plates in the carved order open the Sun Door).
-   - Help, always gold and announced: Gold sand (doors close 1.4x slower) after 2 missed dashes (bumping a door that
-     just shut, or waiting right by a door that closed again) or 60 s with nobody getting through a door; Super gold
-     sand (2.2x) after 4 misses or another 120 s;
-     Gold lily pads on the water after 3 splashes in a room; Gold glyphs on the Sun Door after 2 restarts (the next
-     plate glows and a wrong one no longer restarts). Mango the monkey cheers dashes and points the way after a stall.
-   - Brains and hints read templePlan(st): each player's job right now (hold a plate, wait by a door, cross, press a
-     glyph, go back...), worked out from where both stand, so roles swap naturally.
-   - Kind rules: a full-speed run skims Room 2's 1-tile moat (a stop or a walk still splashes); a glyph pressed
-     before the first one only says "Not first!" (nothing to start again); someone already standing on a plate when it
-     becomes the next one presses it; a player who fell where their job can't be reached is told to hold ▼ (the
-     computer does it).
-   Room def fields: see the comment above the level in js/levels/level-list.js.
-   Every top-level name starts with temple / TEMPLE (Sfx.extra.temple* too); level state lives in G.mst. */
-const TEMPLE = {
-  openV: 300,              // px/s a door slides up when its plate is held
-  gold: 1.4, gold2: 2.2,   // Gold sand / Super gold sand: doors take this much longer to shut
-  missGold: 2, missGold2: 4, stallGold: 60, lilyAfter: 3, glyphGold: 2,
-  pushHold: 0.45, slideT: 0.5, pullCD: 0.35,
-  dwell: 0.35,             // seconds standing on a glyph plate to press it
-  respawn: 1.0, backHold: 1.0, backShow: 0.18,
-  exitHold: 0.35, winHold: 1.8, newsLife: 3.8, mangoAfter: 24, chipT: 8, chipAgain: 18,
-  squeezeV: 170, squeezeT: 0.3,
+const TD = {
+  gy: 24 * T, ry: 16 * T,
+  idols: [{ x: 54.5, a: 48.6, b: 61.4 }, { x: 75.5, a: 69.4, b: 81.6 }, { x: 92.5, a: 86.6, b: 98.2 }],
+  slabs: [103.1, 107.7, 112.3, 123.2, 128, 132.8], blades: [109.4, 130], plates: [100, 119, 139],
+  trap: [147, 152], shaft: [145, 154], hatch: [[36, 'I'], [30, 'K']], planks: [39, 33, 27],
+  doors: { A: { x: 36, y: 24, t: 1.5 }, B: { x: 64, y: 24 }, C: { x: 84, y: 24 }, S: { x: 179, y: 16 } },
+  slam: 199, crumble: [204, 214], sunX: [222, 229], out: 234, rest: [160, 181.4, 201.2, 217.6],
 };
-// what each glyph looks like (doors, plates and the Sun Door carving)
-const TEMPLE_GLYPH = {
-  leaf: { col: '#6fd65a', dark: '#2f7a2c', word: 'leaf' }, flower: { col: '#ff8fc7', dark: '#a8346a', word: 'flower' },
-  moon: { col: '#b9a2ff', dark: '#5b44a8', word: 'moon' }, star: { col: '#ffd84a', dark: '#a97e10', word: 'star' },
-  sun: { col: '#ffb43a', dark: '#a8621a', word: 'sun' }, fish: { col: '#5bc8ff', dark: '#1f6f9c', word: 'fish' },
-  bird: { col: '#ff8a4a', dark: '#a8461a', word: 'bird' }, frog: { col: '#9be36a', dark: '#3f7a2a', word: 'frog' },
+const TD_LAND = Land.make(240, 48, m => {
+  // 1 the pond and the jaguar
+  m.ground(0, 8, 24); m.ground(9, 15, 30); m.ground(16, 239, 24); m.put(3, 23, '1'); m.put(5, 23, '2');
+  m.fill(20, 23, 5, 1); m.fill(21, 22, 3, 1); m.put(29, 23, 'a'); m.fill(34, 0, 5, 20, '%'); m.fill(36, 20, 1, 4, 'A'); m.put(42, 23, 'a'); m.put(45, 23, 'F');
+  // 2 the hall of eyes
+  m.fill(39, 0, 108, 14); m.wall(38, 14, 116, 10, 't');
+  for (const [x, w] of [[46, 4], [58, 4], [67, 4], [80, 2], [87, 3], [97, 3], [106, 7], [117, 5], [126, 8], [141, 3]]) m.open(x, 15, w, 7);
+  for (const [x, ch] of [[64, 'B'], [84, 'C']]) { m.fill(x - 1, 14, 3, 6); m.fill(x, 20, 1, 4, ch); }
+  m.put(60, 23, 'b'); m.put(67, 23, 'b'); m.put(72, 23, 'c'); m.fill(77, 21, 4, 1, '='); m.put(79, 20, 'c'); m.put(87, 23, 'j'); m.put(100, 23, 'F');
+  // 3 the sinking hall
+  m.clear(102, 24, 15, 7); m.clear(122, 24, 16, 7); m.wall(102, 24, 15, 7, 't'); m.wall(122, 24, 16, 7, 't'); for (const x of TD.plates) m.put(x, 23, 'd');
+  // 4 the well
+  m.clear(145, 25, 10, 17); m.wall(145, 24, 10, 18, 't'); m.fill(147, 24, 6, 1, '%');
+  for (const [y, ch] of TD.hatch) { m.fill(145, y, 10, 1); m.fill(148, y, 4, 1, ch); } for (const y of TD.planks) m.fill(148, y, 4, 1, '=');
+  m.put(145, 41, 'h'); m.put(154, 35, 'h'); m.put(145, 35, 'i'); m.put(154, 29, 'i');
+  // 5 the roof
+  m.fill(153, 16, 87, 8); m.ground(157, 239, 16); m.put(159, 15, 'F'); m.fill(164, 15, 2, 1); m.fill(168, 14, 2, 2);
+  m.put(177, 15, 'e'); m.fill(173, 13, 4, 1, '='); m.put(174, 12, 'e'); m.fill(178, 6, 3, 6); m.fill(179, 12, 1, 4, 'S');
+  m.clear(186, 16, 8, 6); m.fill(186, 21, 8, 1, '^'); m.fill(186, 16, 8, 1, 'W'); m.put(183, 15, 'f'); m.put(196, 15, 'f');
+  m.fill(198, 6, 3, 6); m.clear(204, 16, 11, 6); m.fill(204, 21, 11, 1, '^'); m.fill(204, 16, 11, 1, '%');
+  // 6 the sun door
+  m.put(218, 15, 'F'); m.put(222, 15, 'g'); m.put(229, 15, 'g'); m.fill(233, 4, 3, 8); m.fill(234, 12, 1, 4, '%'); m.wall(235, 6, 5, 10, 'g'); m.fill(239, 0, 1, 16); m.fill(236, 4, 4, 2); m.put(235, 15, 'E');
+});
+
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Temple Doors');
+  for (const k of ['map', 'signs', 'medals', 'rooms', 'noFalls', 'ownHUD', 'act', 'legend']) delete LV[k];
+  Object.assign(LV, TD_LAND, {
+    mode: 'temple', big: true, respawn: 'safe', recordName: 'Temple Doors 2', ownArt: 'ABCSIKW', music: 'temple',
+    cam: { zoom: 1.45, min: 0.78, look: 100, pad: [170, 110], y: 0.68 },
+    theme: { scene: 'w17jungle', terrain: 'w17temple' },
+    tip: 'One of you holds the stone, the other goes. The temple is awake: keep moving, except when it looks at you!',
+    switches: {
+      A: { plate: 'a', type: 'gate', hold: 1.1 }, B: { plate: 'b', type: 'gate', hold: 1.6 }, C: { plate: 'c', type: 'gate', all: true, hold: 3.4 },
+      I: { plate: 'h', type: 'gate', hold: 0.9 }, K: { plate: 'i', type: 'gate', hold: 0.9 }, S: { plate: 'e', type: 'gate', all: true, hold: Infinity }, W: { plate: 'f', type: 'bridge', hold: 0.8 },
+    },
+    signs: [
+      { x: 26.4 * T, y: TD.gy, text: 'Stand on the paw\nand it opens wide', post: true, size: 17 },
+      { x: 47 * T, y: TD.gy, text: 'Eyes open?\nFreeze!', post: true, size: 17 },
+      { x: 97.6 * T, y: TD.gy, text: 'Hold it still\nfor your friend', post: true, size: 17 },
+    ],
+  });
+})();
+
+Object.assign(Sfx.extra, {
+  tdStone(k) { this.noise(0.4, { f: 240 * (k || 1), to: 120, vol: 0.09 }); this.tone(62 * (k || 1), 0.35, 'triangle', 0.08, 44); },
+  tdThud() { this.noise(0.22, { f: 420, to: 90, vol: 0.13 }); this.tone(74, 0.24, 'sine', 0.13, 38); },
+  tdEyes() { this.tone(330, 0.22, 'sine', 0.05, 494); this.tone(494, 0.3, 'triangle', 0.04, 660); },
+  tdAchoo() { this.noise(0.5, { f: 900, to: 2600, vol: 0.12 }); this.tone(210, 0.3, 'sawtooth', 0.05, 90); },
+  tdBlade() { this.noise(0.3, { f: 900, to: 2200, vol: 0.05 }); },
+  tdRoar() { this.noise(1, { f: 420, to: 130, vol: 0.14 }); this.tone(92, 0.9, 'sawtooth', 0.09, 48); this.tone(138, 0.7, 'square', 0.03, 66); },
+  tdSlither() { this.noise(0.3, { f: 200, to: 130, vol: 0.07 }); this.tone(48, 0.25, 'sawtooth', 0.03, 40); },
+  tdRush() { this.noise(1.1, { f: 300, to: 1800, vol: 0.12 }); },
+  tdSun() { [0, 4, 7, 12, 16].forEach((n, i) => { this.tone(392 * Math.pow(2, n / 12), 0.7, 'triangle', 0.05, null, i * 0.07); }); },
+});
+
+/* ---------- paintings ---------- */
+const TDart = {
+  // the jaguar's head round the gate: origin in the middle of its mouth, on the ground. The mouth (150 wide, 122 high) stays open
+  jaguar(c) {
+    const S = '#a59c6c', D = Brush.dark(S, 0.4), L = Brush.lite(S, 0.24), J = '#4fb79a', K = '#23302a';
+    // the stepped temple it is built into
+    for (const [w, y, h] of [[430, -330, 70], [360, -400, 74], [286, -470, 74]]) { Brush.stones(c, -w / 2, y, w, h, Brush.dark(S, 0.06), w, { row: 17, moss: 1 }); c.fillStyle = D; c.fillRect(-w / 2 - 6, y - 8, w + 12, 9); c.fillStyle = L; c.fillRect(-w / 2 - 6, y - 10, w + 12, 4); for (let i = 0; i < w / 62; i++) JK.glyph(c, i % 6, -w / 2 + 34 + i * 62, y + h / 2 + 3, 15, Brush.a(J, 0.8)); }
+    for (const s of [-1, 1]) { Brush.stones(c, s * 178 - 38, -262, 76, 264, S, 7 + s, { row: 18, moss: 1.2 }); c.fillStyle = D; c.fillRect(s * 178 - 44, -270, 88, 10); c.fillStyle = L; c.fillRect(s * 178 - 44, -272, 88, 4); for (let i = 0; i < 3; i++) JK.glyph(c, (i * 2 + (s > 0 ? 1 : 0)) % 6, s * 178, -214 + i * 74, 20, Brush.a(J, 0.9)); }
+    // ears, skull, cheeks
+    const blob = (pts, a, b) => { c.beginPath(); pts.forEach((p, i) => (i ? c.quadraticCurveTo(...p) : c.moveTo(...p))); c.closePath(); c.fillStyle = K; c.fill(); c.strokeStyle = K; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(); const g = c.createLinearGradient(-120, -330, 120, -80); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fill(); };
+    for (const s of [-1, 1]) { blob([[s * 62, -300], [s * 78, -366, s * 126, -356], [s * 150, -322, s * 122, -270]], L, S); c.fillStyle = '#7a4a40'; c.beginPath(); c.moveTo(s * 84, -300); c.quadraticCurveTo(s * 96, -340, s * 122, -336); c.quadraticCurveTo(s * 132, -314, s * 114, -286); c.closePath(); c.fill(); }
+    blob([[-138, -132], [-154, -250, -104, -304], [0, -346, 104, -304], [154, -250, 138, -132], [128, -92, 92, -118], [84, -150, 0, -150], [-84, -150, -92, -118], [-128, -92, -138, -132]], L, S);
+    c.save(); c.clip(); const R = Brush.rng(5); for (let i = 0; i < 90; i++) { c.fillStyle = Brush.a(R() < 0.5 ? K : '#fff6cf', R(0.05, 0.13)); circleOn(c, R(-150, 150), R(-340, -90), R(2, 9)); c.fill(); }
+    // rosettes
+    for (const [x, y, r] of [[-104, -262, 15], [104, -262, 15], [-118, -214, 13], [118, -214, 13], [-44, -308, 12], [44, -308, 12], [0, -322, 9], [-126, -160, 11], [126, -160, 11], [-84, -288, 9], [84, -288, 9]]) { c.strokeStyle = 'rgba(58,40,34,0.75)'; c.lineWidth = r * 0.42; c.setLineDash([r * 1.1, r * 0.5]); circleOn(c, x, y, r); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(58,40,34,0.35)'; circleOn(c, x, y, r * 0.4); c.fill(); } c.restore();
+    // brows and eye holes (the level lights them)
+    for (const s of [-1, 1]) { c.fillStyle = K; c.beginPath(); c.moveTo(s * 22, -232); c.quadraticCurveTo(s * 60, -274, s * 100, -240); c.quadraticCurveTo(s * 66, -212, s * 22, -232); c.closePath(); c.fill(); c.strokeStyle = L; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 16, -240); c.quadraticCurveTo(s * 58, -286, s * 108, -248); c.stroke(); c.strokeStyle = J; c.lineWidth = 3; c.beginPath(); c.moveTo(s * 34, -214); c.quadraticCurveTo(s * 70, -200, s * 104, -222); c.stroke(); }
+    // nose and muzzle
+    c.fillStyle = K; c.beginPath(); c.moveTo(-34, -208); c.lineTo(34, -208); c.quadraticCurveTo(30, -178, 0, -170); c.quadraticCurveTo(-30, -178, -34, -208); c.fill(); c.fillStyle = '#8a4a42'; c.beginPath(); c.moveTo(-28, -204); c.lineTo(28, -204); c.quadraticCurveTo(24, -182, 0, -175); c.quadraticCurveTo(-24, -182, -28, -204); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-20, -202, 34, 4);
+    for (const s of [-1, 1]) { c.fillStyle = Brush.lite(S, 0.34); c.beginPath(); c.ellipse(s * 46, -160, 48, 30, s * 0.12, 0, 6.3); c.fill(); c.fillStyle = 'rgba(40,40,30,0.55)'; for (let i = 0; i < 6; i++) { circleOn(c, s * (24 + (i % 3) * 17), -168 + (i > 2 ? 15 : 0), 2.4); c.fill(); } }
+    // the mouth: gums, the upper teeth, the long fangs beside the way in, the lower jaw as a doorstep
+    c.fillStyle = '#7e3a3c'; c.beginPath(); c.moveTo(-92, -122); c.quadraticCurveTo(0, -152, 92, -122); c.lineTo(84, -112); c.quadraticCurveTo(0, -138, -84, -112); c.closePath(); c.fill();
+    const tooth = (x, y, w, h) => { c.fillStyle = K; c.beginPath(); c.moveTo(x - w / 2 - 2, y - 2); c.lineTo(x + w / 2 + 2, y - 2); c.quadraticCurveTo(x + w * 0.3, y + h * 0.7, x, y + h + 3); c.quadraticCurveTo(x - w * 0.3, y + h * 0.7, x - w / 2 - 2, y - 2); c.fill(); const g = c.createLinearGradient(x - w / 2, y, x + w / 2, y); g.addColorStop(0, '#cfc39a'); g.addColorStop(0.6, '#fff8e0'); g.addColorStop(1, '#d8cba2'); c.fillStyle = g; c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x + w / 2, y); c.quadraticCurveTo(x + w * 0.3, y + h * 0.7, x, y + h); c.quadraticCurveTo(x - w * 0.3, y + h * 0.7, x - w / 2, y); c.fill(); };
+    for (const s of [-1, 1]) tooth(s * 74, -122, 24, 58); for (let i = -2; i <= 2; i++) tooth(i * 22, -131 + Math.abs(i) * 3, 17, 15);
+    for (const s of [-1, 1]) { Brush.stones(c, s * 92 - 17, -62, 34, 64, S, 14 + s, { row: 15, moss: 1 }); c.fillStyle = '#efe6c0'; c.beginPath(); c.moveTo(s * 92 - 13, -62); c.quadraticCurveTo(s * 92, -112, s * 92 + s * 4, -100); c.quadraticCurveTo(s * 92 + 10, -80, s * 92 + 13, -62); c.closePath(); c.fill(); c.fillStyle = 'rgba(120,96,60,0.4)'; c.fillRect(s * 92 - 13, -68, 26, 6); }
+    // creepers all over
+    for (let i = 0; i < 9; i++) JK.vine(c, -200 + i * 50 + R(-10, 10), -322 + R(-120, 10), -206 + i * 50 + R(-14, 14), R(-240, -120) - (Math.abs(i - 4) < 3 ? 110 : 0), 0, i, '#4e9a45'); for (let i = 0; i < 90; i++) { const u = R(); Brush.leaf(c, R(-230, 230), -334 - u * 140, R(8, 15), R(0, 6.28), R.pick(['#4e8b3f', '#6aa94a', '#3b7440', '#86c05a'])); }
+  },
+  slab(c) {
+    // a sliding door, 34 wide, 126 high, its foot at 0
+    Brush.stones(c, -17, -126, 34, 126, '#9c946b', 11, { row: 21, moss: 0.3 }); c.fillStyle = 'rgba(20,32,28,0.55)'; c.fillRect(-17, -126, 3, 126); c.fillRect(14, -126, 3, 126); c.fillStyle = '#3a4a40'; rrOn(c, -14, -92, 28, 46, 5); c.fill(); c.fillStyle = '#c9c08c'; c.fillRect(-17, -128, 34, 5); c.fillStyle = '#5d5a42'; c.fillRect(-17, -7, 34, 7); c.fillStyle = 'rgba(255,255,220,0.35)'; c.fillRect(-13, -122, 2, 112);
+  },
+  sinker(c) { Brush.stones(c, 0, 0, 90, 22, '#a89f72', 21, { row: 11, moss: 0.6 }); c.fillStyle = '#d8cf9c'; rrOn(c, 0, -1, 90, 6, 3); c.fill(); c.fillStyle = '#86b84a'; for (let i = 0; i < 9; i++) { circleOn(c, 4 + i * 10.4, 1, 3 + i % 3); c.fill(); } JK.glyph(c, 5, 45, 13, 7, '#4fb79a'); c.fillStyle = 'rgba(20,32,28,0.4)'; c.fillRect(0, 19, 90, 3); },
+  blade(c) {
+    // the pendulum: pivot at 0, 0, its blade 262 below
+    Brush.beam(c, 0, 0, 0, 236, 9, '#7d5230', 4); c.fillStyle = '#c9a24c'; for (const y of [6, 70, 134, 198]) { rrOn(c, -7, y, 14, 7, 2); c.fill(); }
+    c.save(); c.translate(0, 250); c.fillStyle = '#2f3a40'; c.beginPath(); c.moveTo(-15, -26); c.lineTo(15, -26); c.quadraticCurveTo(44, -14, 46, 10); c.quadraticCurveTo(0, 48, -46, 10); c.quadraticCurveTo(-44, -14, -15, -26); c.fill(); const g = c.createLinearGradient(0, -24, 0, 36); g.addColorStop(0, '#8fa3a6'); g.addColorStop(0.6, '#cfdcdc'); g.addColorStop(1, '#f7ffff'); c.fillStyle = g; c.beginPath(); c.moveTo(-13, -23); c.lineTo(13, -23); c.quadraticCurveTo(39, -12, 42, 9); c.quadraticCurveTo(0, 42, -42, 9); c.quadraticCurveTo(-39, -12, -13, -23); c.fill(); c.fillStyle = 'rgba(40,60,66,0.4)'; c.beginPath(); c.moveTo(-38, 8); c.quadraticCurveTo(0, 26, 38, 8); c.quadraticCurveTo(0, 18, -38, 8); c.fill(); JK.glyph(c, 0, 0, -4, 13, '#b5762c'); c.restore();
+  },
+  lily(c) { c.fillStyle = 'rgba(16,50,40,0.35)'; c.beginPath(); c.ellipse(0, 5, 37, 6, 0, 0, 6.3); c.fill(); c.fillStyle = '#2f7d3f'; c.beginPath(); c.ellipse(0, 1.5, 37, 6.4, 0, 0, 6.3); c.fill(); c.fillStyle = '#5fb84a'; c.beginPath(); c.ellipse(0, -1, 36, 5.6, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a6e070'; c.lineWidth = 1.2; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(0, -1); c.lineTo(i * 11, -1 + (3.6 - Math.abs(i)) * (i & 1 ? 1 : -1)); c.stroke(); } c.fillStyle = '#ff9fd0'; for (let i = 0; i < 5; i++) { Brush.leaf(c, 24, -4, 9, -2.6 + i * 0.52, i & 1 ? '#ffc2e2' : '#ff8cc4'); } c.fillStyle = '#ffd447'; circleOn(c, 24, -5, 2); c.fill(); },
+  altar(c) { Brush.stones(c, -30, -44, 60, 46, '#a59c6c', 8, { row: 12, moss: 0.7 }); c.fillStyle = '#5d5a42'; c.fillRect(-36, -50, 72, 8); c.fillStyle = '#d8cf9c'; c.fillRect(-36, -53, 72, 4); JK.glyph(c, 0, 0, -22, 13, '#7fe0b4'); },
+  idol(c) { c.save(); c.scale(0.27, 0.27); JK.idolHead(c, 100, '#ffc53d', { jade: '#fff0a0', seed: 2 }); c.restore(); },
+  // the sun dial: 0, 0 is its middle; r 92
+  dial(c) {
+    c.fillStyle = '#3a2a30'; circleOn(c, 0, 0, 104); c.fill(); const g = c.createRadialGradient(-20, -30, 10, 0, 0, 104); g.addColorStop(0, '#f0cd86'); g.addColorStop(1, '#a8733c'); c.fillStyle = g; circleOn(c, 0, 0, 100); c.fill(); c.strokeStyle = '#5c3a2c'; for (const [r, w] of [[96, 3], [72, 5], [44, 4]]) { c.lineWidth = w; circleOn(c, 0, 0, r); c.stroke(); } c.strokeStyle = 'rgba(255,240,190,0.6)'; c.lineWidth = 2; for (const r of [93, 69, 41]) { circleOn(c, 0, 0, r); c.stroke(); }
+    for (let i = 0; i < 12; i++) { const a = i * 0.5236; JK.glyph(c, i % 6, Math.cos(a) * 84, Math.sin(a) * 84, 9, '#5c3a2c'); c.fillStyle = '#5c3a2c'; c.save(); c.rotate(a + 0.26); c.beginPath(); c.moveTo(50, -7); c.lineTo(66, 0); c.lineTo(50, 7); c.closePath(); c.fill(); c.restore(); }
+    JK.glyph(c, 0, 0, 0, 32, '#5c3a2c');
+  },
+  arch(c) {
+    // a broken arch of the roof gallery, 300 wide, 260 high
+    for (const s of [-1, 1]) JK.column(c, s * 118, -190, 2, 40, '#b98a5c', 4 + s, { glow: '#ffe9a0', at: 0.45, vine: 0.6 });
+    c.strokeStyle = '#7e5a44'; c.lineWidth = 34; c.beginPath(); c.moveTo(-118, -204); c.quadraticCurveTo(-60, -262, 14, -258); c.stroke(); c.strokeStyle = '#cfa06c'; c.lineWidth = 26; c.beginPath(); c.moveTo(-118, -206); c.quadraticCurveTo(-60, -264, 12, -260); c.stroke(); c.strokeStyle = 'rgba(90,56,48,0.6)'; c.lineWidth = 2; for (let i = 0; i < 7; i++) { const u = i / 6, x = (1 - u) * (1 - u) * -118 + 2 * u * (1 - u) * -60 + u * u * 12, y = (1 - u) * (1 - u) * -206 + 2 * u * (1 - u) * -264 + u * u * -260; c.beginPath(); c.moveTo(x - 4, y - 13); c.lineTo(x + 4, y + 13); c.stroke(); }
+    Brush.stones(c, 88, -222, 62, 30, '#b98a5c', 8, { row: 14 }); JK.vine(c, -96, -250, 6, -236, 60, 3, '#7d9a3f'); JK.vine(c, 2, -250, 6, -150, 0, 5, '#7d9a3f');
+  },
+  // the serpent's head, looking right; its neck joins at 0, 0. pal: stone or gold
+  head(P) { return c => {
+    const { m, l, d, k, j } = P;
+    for (let i = 0; i < 7; i++) { const a = -2.75 + i * 0.27; c.save(); c.translate(-14, -14); c.rotate(a); c.fillStyle = k; rrOn(c, 8, -10, 74 - Math.abs(i - 3) * 5, 20, 9); c.fill(); const g = c.createLinearGradient(10, 0, 76, 0); g.addColorStop(0, d); g.addColorStop(1, i & 1 ? j : l); c.fillStyle = g; rrOn(c, 10, -7.6, 69 - Math.abs(i - 3) * 5, 15.2, 7); c.fill(); c.fillStyle = Brush.a(k, 0.4); c.fillRect(14, -1, 50, 2); c.restore(); }
+    c.lineJoin = 'round'; c.beginPath(); c.moveTo(-34, 22); c.quadraticCurveTo(-46, -26, -8, -42); c.quadraticCurveTo(30, -54, 60, -34); c.quadraticCurveTo(104, -26, 116, -2); c.quadraticCurveTo(116, 14, 100, 14); c.lineTo(20, 16); c.quadraticCurveTo(0, 34, -34, 22); c.closePath(); c.fillStyle = k; c.fill(); c.strokeStyle = k; c.lineWidth = 6; c.stroke();
+    let g = c.createLinearGradient(0, -50, 0, 26); g.addColorStop(0, l); g.addColorStop(0.55, m); g.addColorStop(1, d); c.fillStyle = g; c.fill(); c.save(); c.clip();
+    c.strokeStyle = Brush.a(k, 0.4); c.lineWidth = 2; for (let y = -38; y < 30; y += 13) { c.beginPath(); c.moveTo(-50, y); c.lineTo(120, y + 5); c.stroke(); for (let x = -46 + (y & 1 ? 11 : 0); x < 118; x += 23) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 1, y + 13); c.stroke(); } } c.fillStyle = Brush.a(j, 0.8); c.beginPath(); c.moveTo(-40, -8); c.quadraticCurveTo(20, 6, 112, 2); c.lineTo(112, 9); c.quadraticCurveTo(20, 14, -40, 0); c.fill(); c.restore();
+    c.fillStyle = k; c.beginPath(); c.ellipse(34, -22, 17, 12, 0.1, 0, 6.3); c.fill(); c.strokeStyle = l; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(10, -30); c.quadraticCurveTo(34, -48, 62, -26); c.stroke(); c.fillStyle = k; c.beginPath(); c.ellipse(102, -12, 5, 3.6, 0.4, 0, 6.3); c.fill();
+    for (const [x, h] of [[92, 26], [72, 13], [56, 11], [40, 10]]) { c.fillStyle = '#fff6da'; c.beginPath(); c.moveTo(x - 6, 12); c.lineTo(x + 6, 12); c.quadraticCurveTo(x + 2, 12 + h * 0.6, x, 12 + h); c.quadraticCurveTo(x - 4, 12 + h * 0.6, x - 6, 12); c.fill(); }
+  }; },
+  jawPart(P) { return c => { const { m, l, d, k } = P; c.beginPath(); c.moveTo(-10, -4); c.lineTo(74, -8); c.quadraticCurveTo(92, -4, 84, 10); c.quadraticCurveTo(40, 26, -8, 16); c.closePath(); c.fillStyle = k; c.fill(); c.strokeStyle = k; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(); const g = c.createLinearGradient(0, -8, 0, 22); g.addColorStop(0, m); g.addColorStop(1, d); c.fillStyle = g; c.fill(); c.fillStyle = '#7e3a3c'; c.beginPath(); c.moveTo(-4, -4); c.lineTo(74, -8); c.lineTo(76, -3); c.lineTo(-4, 3); c.fill(); for (const x of [72, 58, 44, 30]) { c.fillStyle = '#fff6da'; c.beginPath(); c.moveTo(x - 5, -5); c.lineTo(x + 5, -6); c.lineTo(x, -5 - (x > 70 ? 17 : 9)); c.closePath(); c.fill(); } c.fillStyle = l; c.fillRect(4, 9, 60, 2.4); }; },
+  seg(P, i) { return c => {
+    // one ring of its body, r 34
+    const { m, l, d, k, j } = P; c.fillStyle = k; circleOn(c, 0, 0, 36); c.fill(); const g = c.createRadialGradient(8, -14, 4, 0, 0, 36); g.addColorStop(0, l); g.addColorStop(0.5, m); g.addColorStop(1, d); c.fillStyle = g; circleOn(c, 0, 0, 33); c.fill(); c.save(); c.clip(); c.strokeStyle = Brush.a(k, 0.45); c.lineWidth = 2.2; for (const x of [-20, 0, 20]) { c.beginPath(); c.moveTo(x, -36); c.quadraticCurveTo(x + 8, 0, x, 36); c.stroke(); } c.beginPath(); c.moveTo(-36, 10); c.lineTo(36, 10); c.stroke(); c.fillStyle = Brush.a(j, 0.85); c.fillRect(-36, -4, 72, 5); c.restore(); if (i === 0) JK.glyph(c, 5, 0, -16, 9, k); c.fillStyle = l; c.beginPath(); c.moveTo(-9, -31); c.lineTo(0, -46); c.lineTo(9, -31); c.closePath(); c.fill(); c.strokeStyle = k; c.lineWidth = 2; c.stroke();
+  }; },
 };
-const templeBig = () => (typeof hudBig === 'function' && hudBig());
-const templeCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
-const templeIx = (c, r) => r * COLS + c;
-const templeCx = p => p.x + p.w / 2;
+const TD_STONE = { m: '#8c9a78', l: '#cdd6a4', d: '#4a5c4e', k: '#1e2b28', j: '#46b79a' }, TD_GOLD = { m: '#f0b53c', l: '#fff0ac', d: '#b06a24', k: '#5a3018', j: '#ffdf74' };
 
-/* ---------- each player's own keys (keyboard, controller or touch) for the hint chips ---------- */
-function templeDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function templeBackKey(id) {
-  const d = templeDev(id);
-  if (d === 'pad') return 'hold the stick down';
-  if (d === 'touch') return 'hold ▼';
-  if (typeof cpuSolo === 'function' && cpuSolo()) return 'hold S or ↓';
-  return id === 0 ? 'hold S' : 'hold ↓';
-}
-function templeActKey(id) {
-  const d = templeDev(id);
-  if (d === 'pad') return glyph('act');
-  if (d === 'touch') return 'the round button';
-  if (typeof cpuSolo === 'function' && cpuSolo()) return 'F or /';
-  return id === 0 ? 'F' : '/';
-}
-
-/* ---------- the room: doors, plates, water, bananas, torches, the idol, the exit ---------- */
-function templeRoom(st, L) {
-  const def = L.def, g = L.grid, D = def.doors || {}, Pd = def.plates || {};
-  st.k = def.roomIndex || 0; st.def = def; st.logic = def.logic; st.style = def.style || 'gate'; st.lead = def.lead || 0;
-  // which chars are plates: the room's own list plus every plate a door names
-  const plateIds = new Set(Object.keys(Pd));
-  for (const id in D) { for (const grp of D[id].open || []) for (const q of grp) plateIds.add(q); for (const q of D[id].shut || []) plateIds.add(q); }
-  st.doors = []; st.doorBy = {}; st.plates = []; st.plateBy = {}; st.bananas = []; st.torches = []; st.idol = null;
-  st.water = new Uint8Array(COLS * ROWS); st.waterCols = [];
-  const cells = {};
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c];
-    if (D[ch]) (cells[ch] = cells[ch] || []).push({ c, r });
-    else if (plateIds.has(ch)) {
-      const pl = Object.assign({ id: ch, c, r, x: c * T + T / 2, feet: (r + 1) * T, down: false, by: [false, false], idolOn: false, anim: 0, flash: 0, dwell: [0, 0], used: [false, false], pressT: 0 }, Pd[ch] || {});
-      st.plates.push(pl); st.plateBy[ch] = pl; g[r][c] = '.';
-    } else if (ch === '~') { st.water[templeIx(c, r)] = 1; if (!st.waterCols.includes(c)) st.waterCols.push(c); }
-    else if (ch === 'z') { st.bananas.push({ x: c * T + T / 2, y: r * T + T / 2, got: false, ph: (hash(c, r) % 100) / 16, pop: 0 }); g[r][c] = '.'; }
-    else if (ch === 'f') { st.torches.push({ c, x: c * T + T / 2, feet: (r + 1) * T, on: [false, false] }); g[r][c] = '.'; }
-    else if (ch === 'Y') { st.idol = { tx: c, ty: r, fx: c, from: c, to: c, slideT: 0, pushT: [0, 0], pullCD: 0, pushes: 0, glow: 0, home: c }; g[r][c] = '#'; }
-  }
-  for (const id in cells) {
-    const cs = cells[id], c = cs[0].c, r0 = Math.min(...cs.map(q => q.r)), r1 = Math.max(...cs.map(q => q.r));
-    const h = (r1 - r0 + 1) * T, d = Object.assign({ id, c, r0, r1, x: c * T, top: r0 * T, h, cover: h, want: false, perm: false, lit: 0, sqT: 0, pass: [0, 0], closingT: 0, glow: 0, sinceShut: 9 }, D[id]);
-    d.cx = d.x + T / 2;
-    st.doors.push(d); st.doorBy[id] = d;
-  }
-  st.waterCols.sort((a, b) => a - b);
-  // a moat one tile wide (floor on both sides): a running player skims over it, like any small gap
-  st.moats = st.waterCols.filter(c => !st.water[templeIx(c - 1, 16)] && !st.water[templeIx(c + 1, 16)] && g[16][c - 1] === '#' && g[16][c + 1] === '#');
-  // what each plate does (for the little stone tablets beside them)
-  for (const pl of st.plates) {
-    pl.opens = st.doors.filter(d => (d.open || []).some(grp => grp.includes(pl.id))).map(d => ({ d, pair: (d.open || []).find(grp => grp.includes(pl.id)).length > 1 }));
-    pl.shuts = st.doors.filter(d => (d.shut || []).includes(pl.id));
-  }
-  // the room drawn without the idol (it moves, so it is drawn on its own)
-  st.base = g.map(row => row.slice());
-  if (st.idol) st.base[st.idol.ty][st.idol.tx] = '.';
-  st.exit = L.door; L.door = null; L.flags = [];
-  st.torches.sort((a, b) => a.x - b.x);
-  for (const tc of st.torches) tc.spots = [0, 1].map(id => templeSpot(st, tc.x + (id === 0 ? -14 : 14), tc.feet));
-  // per player
-  st.pl = [0, 1].map(id => ({ spot: { x: L.spawns[id].x, y: L.spawns[id].y }, torch: -1, downT: 0, sqT: 0, sqDir: 0, sqCD: 0, px: L.spawns[id].x, py: L.spawns[id].y, shoutCD: 0, missCD: 0, side: {}, deadT: 0 }));
-  for (const d of st.doors) d.side = G.players.map(p => (templeCx(p) < d.cx ? -1 : 1));
-  // the room's flow and help
-  st.roomT = 0; st.phase = 'play'; st.winT = 0; st.winTick = 0; st.exitT = 0; st.doorIn = [false, false];
-  st.miss = 0; st.splash = 0; st.goldDoors = false; st.goldLv = 0; st.stallT = 0; st.lily = false; st.goldGlyph = false;
-  st.pops = []; st.news = null; st.stepId = ''; st.stepT = 0; st.planTick = -1; st.plan = null;
-  st.holder = -1; st.relay = 'first'; st.readyT = 0; st.secondT = 0; st.race = null; st.raceGo = 0; st.side4 = null; st.owner = {};
-  st.cheerCD = 0;
-  st.mango = st.mango || { x: W / 2, y: 50, t: 0, say: '', sayT: 0, on: false, face: 1, dir: 0, cheer: 0, hint: '' };
-  const mh = def.mango || [W / 2, 50];
-  st.mango.home = { x: mh[0], y: mh[1] }; st.mango.x = mh[0]; st.mango.y = mh[1]; st.mango.on = false; st.mango.sayT = 0;
-  // Room 4: the glyph order carved on the Sun Door (each side's three glyphs, woven together)
-  st.seq = null; st.seqI = 0; st.sunOpen = false; st.sunT = 0;
-  if (st.logic === 'sun') templeSunSeq(st);
-  st.stats.roomT[st.k] = 0;
-  for (const p of G.players) { p.downLatch = true; }
-  templeActLabel(def.act && def.act.label);
-}
-// the touch buttons' word follows the room (Room 3 pulls the idol, the others shout "Go!")
-function templeActLabel(word) {
-  if (!word || typeof document === 'undefined') return;
-  let changed = false;
-  document.querySelectorAll('[data-actlabel]').forEach(el => { if (el.textContent !== word) { el.textContent = word; changed = true; } });
-  if (changed && typeof fitActLabels === 'function') fitActLabels();
-}
-// a standing spot near x on the floor at feet: no water, no plate under it, not inside a door
-function templeSpot(st, x, feet) {
-  const r = Math.round(feet / T) - 1;
-  const ok = cx => {
-    const x0 = cx - PW / 2, c1 = Math.floor((x0 + 1) / T), c2 = Math.floor((x0 + PW - 1) / T);
-    for (let c = c1; c <= c2; c++) {
-      if (tile(c, r + 1) !== '#' || tile(c, r) !== '.' || st.water[templeIx(c, r + 1)]) return false;
-      if (st.plates.some(pl => pl.c === c && pl.r === r)) return false;
-    }
-    return true;
-  };
-  for (let k = 0; k <= 90; k += 2) for (const d of [1, -1]) if (ok(x + d * k)) return { x: x + d * k - PW / 2, y: feet - PH };
-  return { x: x - PW / 2, y: feet - PH };
-}
-function templeSunSeq(st) {
-  const side = { L: [], R: [] };
-  for (const pl of st.plates) if (pl.seq) { pl.wing = pl.c < 12 ? 'L' : 'R'; pl.alcove = pl.r < 10; side[pl.wing].push(pl); }
-  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  shuffle(side.L); shuffle(side.R);
-  // both sides keep taking turns (never three in a row from one side)
-  const pats = ['LRLRLR', 'RLRLRL', 'LRRLLR', 'RLLRRL', 'LRLRRL', 'RLRLLR'];
-  const pat = pats[Math.floor(Math.random() * pats.length)];
-  st.seq = pat.split('').map(s => side[s].shift());
-}
-
-/* ---------- plates ---------- */
-function templeOnPlate(p, pl) {
-  return p.alive && p.grounded && Math.abs(p.y + p.h - pl.feet) < 2 && rectHit(p, pl.c * T + 4, pl.feet - 8, T - 8, 8);
-}
-function templePlates(st, dt) {
-  const idl = st.idol;
-  for (const pl of st.plates) {
-    const was = pl.down;
-    pl.by = G.players.map(p => templeOnPlate(p, pl));
-    pl.idolOn = !!idl && idl.slideT <= 0 && idl.tx === pl.c && idl.ty === pl.r;
-    pl.down = pl.by[0] || pl.by[1] || pl.idolOn;
-    if (pl.down && !was && !pl.seq) Sfx.play('templePlate');
-    pl.anim = approach(pl.anim, pl.down ? 1 : 0, dt * 9);
-    pl.flash = Math.max(0, pl.flash - dt * 1.6);
-    for (let i = 0; i < 2; i++) if (pl.by[i] && !pl.seq) st.stats.held[i] += dt;
-  }
-}
-const templeDown = (st, id) => !!(st.plateBy[id] && st.plateBy[id].down);
-
-/* ---------- doors ---------- */
-const templeGap = d => d.h - d.cover;                       // the open gap under a door
-const templePassable = (d, need = PH + 1) => d.h - d.cover >= need;
-const templeSlow = st => (st.goldLv >= 2 ? TEMPLE.gold2 : st.goldLv ? TEMPLE.gold : 1);   // Gold sand: slower doors
-const templeCloseV = (st, d) => d.h / (d.close * templeSlow(st));
-// seconds until a closing door can't be passed any more (Infinity while it's held open)
-function templeTimeLeft(st, d) {
-  if (d.want || d.perm) return Infinity;
-  return Math.max(0, (d.h - PH - 1 - d.cover) / templeCloseV(st, d));
-}
-function templeDoorWant(st, d) {
-  if (d.sun) return st.sunOpen;
-  if ((d.shut || []).some(q => templeDown(st, q))) return false;
-  return (d.open || []).some(grp => grp.every(q => templeDown(st, q)));
-}
-// before anyone moves: doors slide; a closing door stops at anyone under it and nudges them out
-function templeDoorsPre(st, dt) {
-  for (const d of st.doors) {
-    const was = d.want;
-    d.want = templeDoorWant(st, d);
-    if (d.want && !was) { Sfx.play('templeOpen'); d.sinceShut = 9; }
-    if (!d.want && was) Sfx.play('templeRumble');
-    d.glow = approach(d.glow, st.goldDoors ? 1 : 0, dt * 2);
-    // how long it has been open enough to pass, and which side everyone was on when it opened (for missed dashes)
-    if (templePassable(d)) { if (!d.openT) d.openSide = d.side.slice(); d.openT = (d.openT || 0) + dt; }
-    if (d.want) { d.cover = Math.max(0, d.cover - TEMPLE.openV * dt); d.closingT = 0; continue; }
-    if (d.cover >= d.h) { d.sinceShut += dt; continue; }
-    d.closingT += dt;
-    let nc = Math.min(d.h, d.cover + templeCloseV(st, d) * dt);
-    for (const p of G.players) {
-      if (!p.alive || p.x >= d.x + T - 2 || p.x + p.w <= d.x + 2 || p.y + p.h <= d.top) continue;
-      if (p.y < d.top + nc) {
-        nc = Math.max(d.cover, p.y - d.top);
-        if (p.grounded) templeSqueeze(st, p, d);   // (a jump into it just bumps your head: the slab waits over you)
-      }
-    }
-    if (nc >= d.h && d.cover < d.h) {
-      Sfx.play('templeThud'); d.sinceShut = 0; for (let i = 0; i < 6; i++) puff(d.x + 4 + i * 4, d.top + d.h, 1, 'rgba(230,220,190,0.8)');
-    }
-    d.cover = nc;
-    // it just got too low to pass: anyone who waited right by it and didn't go missed the dash
-    if (d.openT > 0 && !templePassable(d)) { if (!d.sun && d.openT > 0.3 && d.openSide) templeMissedWindow(st, d); d.openT = 0; }
-  }
-}
-// a door came down on p: nudge them out to the side they're more on (or the side with floor, next to water)
-function templeSqueeze(st, p, d) {
-  const P = st.pl[p.id];
-  if (P.sqT > 0) return;
-  let dir = templeCx(p) < d.cx ? -1 : 1;
-  const r = Math.floor((d.top + d.h) / T);
-  const safe = s => !st.water[templeIx(d.c + s, r)] && tile(d.c + s, r) === '#' && !solidFor(tile(d.c + s, r - 1), p);
-  if (!safe(dir) && safe(-dir)) dir = -dir;
-  P.sqT = TEMPLE.squeezeT; P.sqDir = dir;
-  if (P.sqCD <= 0) {
-    st.stats.squeezes++;
-    templePop(st, templeCx(p), p.y - 12, 'Squeeze!', '#fff1b8', 18);
-    Sfx.play('templeSqueeze', p.id); rumble(p.id, 0.3, 0.3, 100);
-    P.sqCD = 1.2;
-  }
-  p.sx = 1.25; p.sy = 0.78;
-}
-// after everyone moved: nobody stands inside a door slab
-function templeDoorsCollide(st) {
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    const P = st.pl[p.id];
-    for (const d of st.doors) {
-      if (d.cover <= 0.5) continue;
-      const x0 = d.x + 2, x1 = d.x + T - 2, y0 = d.top, y1 = d.top + d.cover;
-      if (!(p.x < x1 && p.x + p.w > x0 && p.y < y1 && p.y + p.h > y0)) continue;
-      if (P.py >= y1 - 2) { p.y = y1; if (p.vy < 0) p.vy = 0; p.jumping = false; continue; }   // a jump into its bottom edge
-      const left = P.px + p.w / 2 < d.cx;
-      const pushing = left ? p.input.right : p.input.left;
-      p.x = left ? x0 - p.w : x1; p.vx = left ? Math.min(p.vx, 0) : Math.max(p.vx, 0);
-      // bumping into a door that shut a moment ago, trying to get through: a missed dash
-      if (pushing && !d.want && d.sinceShut < 0.8 && P.missCD <= 0) templeMiss(st, p, d);
-    }
-  }
-}
-function templeMiss(st, p, d) {
-  const P = st.pl[p.id];
-  P.missCD = 3;
-  templePop(st, templeCx(p), p.y - 14, 'Too late! Bonk!', '#ffe0a8', 17);
-  Sfx.play('templeBonk', p.id);
-  templeMissCount(st);
-}
-// a door shut again while someone waited right by it on the same side (they didn't make the dash): a gentle miss
-function templeMissedWindow(st, d) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || !p.grounded || P.missCD > 0 || d.side[p.id] !== d.openSide[p.id]) continue;
-    if (Math.abs(templeCx(p) - d.cx) > 130 || Math.abs(p.y + p.h - (d.top + d.h)) > 40) continue;
-    if (st.plates.some(pl => pl.by[p.id])) continue;   // (the holder)
-    P.missCD = 3;
-    templePop(st, templeCx(p), p.y - 14, 'So close! Try again!', '#ffe0a8', 16);
-    templeMissCount(st);
-    return;
-  }
-}
-function templeMissCount(st) {
-  st.miss++;
-  if (st.goldLv < 1 && st.miss >= TEMPLE.missGold) templeGoldDoors(st, 'Gold sand! The doors in this room close slower', 1);
-  else if (st.goldLv < 2 && st.miss >= TEMPLE.missGold2) templeGoldDoors(st, 'Super gold sand! The doors close really slowly now', 2);
-}
-// passing a door: a held-open door is just a walk; a closing one is a Dash! (Phew! when it was really close)
-function templeDoorsPass(st) {
-  for (const d of st.doors) for (const p of G.players) {
-    if (!p.alive) continue;
-    const s = templeCx(p) < d.cx ? -1 : 1;
-    if (s !== d.side[p.id]) {
-      d.side[p.id] = s; st.stallT = 0;
-      if (!d.want && !d.perm && !d.sun && d.cover > 1) {
-        st.stats.dashes[p.id]++;
-        const close = templeGap(d) < 46;
-        templePop(st, templeCx(p) + s * 16, p.y - 16, close ? 'Phew! Dash!' : 'Dash!', PCOL[p.id], 20);
-        Sfx.play('templeDash', p.id);
-        if (st.cheerCD <= 0) { templeMangoSay(st, close ? 'Ooh-ooh! Just in time!' : 'Ooh-ooh! Nice dash!', 2.2); st.cheerCD = 6; }
-      }
-    }
-  }
-}
-
-// running over a 1-tile moat at full speed keeps you up (a slow walk or a stop still splashes)
-function templeSkim(st, p, dt) {
-  if (!p.alive || !st.moats.length || Math.abs(p.vx) < 150 || p.vy < 0) return;
-  const floor = 16 * T, feet = p.y + p.h;
-  if (feet < floor - 0.5 || feet > floor + 6) return;
-  if (st.moats.some(c => p.x < (c + 1) * T && p.x + p.w > c * T)) { p.y = floor - p.h; p.vy = -PHYS.g * dt; }
-}
-
-/* ---------- the stone monkey idol: a heavy block on the floor ---------- */
-function templeIdolFree(st, c, r) {
-  if (c < 0 || c >= COLS) return false;
-  if (tile(c, r) !== '.' || tile(c, r + 1) !== '#' || st.water[templeIx(c, r + 1)]) return false;
-  if (st.doors.some(d => Math.abs(d.c - c) <= 0)) return false;
-  return !G.players.some(p => p.alive && rectHit(p, c * T + 1, r * T + 1, T - 2, T - 2));
-}
-function templeIdolStep(st, dt) {
-  const I = st.idol;
-  if (!I) return;
-  I.pullCD = Math.max(0, I.pullCD - dt);
-  I.glow = approach(I.glow, st.plates.some(pl => pl.idolOn) ? 1 : 0, dt * 3);
-  const g = G.level.grid;
-  if (I.slideT > 0) {
-    I.slideT -= dt;
-    const k = 1 - Math.max(0, I.slideT) / TEMPLE.slideT;
-    I.fx = I.from + (I.to - I.from) * k;
-    // (a pull: the idol slides toward the puller, who is nudged back out of its way)
-    const x0 = I.fx * T, x1 = x0 + T;
-    for (const p of G.players) if (p.alive && p.y + p.h > I.ty * T + 2 && p.y < (I.ty + 1) * T && p.x < x1 && p.x + p.w > x0) {
-      const dx = templeCx(p) < x0 + T / 2 ? x0 - (p.x + p.w) : x1 - p.x;
-      // (the idol's own two cells are not walls for this nudge: the puller stands in the cell it slides into, and was
-      // snapped back through the idol and out of its far side)
-      const ca = g[I.ty][I.from], cb = g[I.ty][I.to];
-      g[I.ty][I.from] = '.'; g[I.ty][I.to] = '.';
-      moveX(p, dx, true);
-      g[I.ty][I.from] = ca; g[I.ty][I.to] = cb;
-    }
-    if (I.slideT <= 0) {
-      g[I.ty][I.from] = '.'; g[I.ty][I.to] = '#'; I.tx = I.to; I.fx = I.to; I.slideT = 0;
-      Sfx.play('templeIdolStop');
-      puff(I.tx * T + T / 2, (I.ty + 1) * T, 5, 'rgba(220,200,160,0.8)');
-    }
-    return;
-  }
-  for (const p of G.players) {
-    const P = I.pushT;
-    if (!p.alive || !p.grounded || Math.abs(p.y + p.h - (I.ty + 1) * T) > 2) { P[p.id] = 0; continue; }
-    const leftOf = Math.abs(p.x + p.w - I.tx * T) < 1.5 && p.input.right && !p.input.left;
-    const rightOf = Math.abs(p.x - (I.tx + 1) * T) < 1.5 && p.input.left && !p.input.right;
-    if (!leftOf && !rightOf) { P[p.id] = 0; continue; }
-    P[p.id] += dt;
-    p.sx = 1.08; p.sy = 0.94;
-    if (P[p.id] >= TEMPLE.pushHold) {
-      P[p.id] = 0;
-      const to = I.tx + (leftOf ? 1 : -1);
-      if (templeIdolFree(st, to, I.ty)) templeIdolSlide(st, I, to, p);
-      else if (!I.bumpT || I.bumpT < st.roomT) { I.bumpT = st.roomT + 1.5; templePop(st, I.tx * T + T / 2, I.ty * T - 10, 'Too heavy there!', '#e8dcc0', 14); }
-    }
-  }
-}
-function templeIdolSlide(st, I, to, by) {
-  const g = G.level.grid;
-  I.from = I.tx; I.to = to; I.slideT = TEMPLE.slideT;
-  // (both cells are stone while it slides; the old one frees when it arrives. On a pull the puller stands in the new
-  // cell, so that one only turns to stone on arrival: the slide's nudge moves them out of the way meanwhile)
-  if (!G.players.some(p => p.alive && rectHit(p, to * T, I.ty * T, T, T))) g[I.ty][to] = '#';
-  st.stats.pushes++;
-  Sfx.play('templeIdol');
-  rumble(by.id, 0.25, 0.4, 120);
-  if (!st.idolTold) { st.idolTold = true; templeMangoSay(st, 'Ooh! Heavy monkey!', 2); }
-}
-// the action: tug the idol a tile toward you; anywhere else, shout "Go!"
-function templeAct(st, p) {
-  if (!p.pendingAct) return;
-  p.pendingAct = false;
-  if (!p.alive || st.phase !== 'play') return;
-  const I = st.idol, P = st.pl[p.id];
-  if (I && I.slideT <= 0 && I.pullCD <= 0 && p.grounded && Math.abs(p.y + p.h - (I.ty + 1) * T) < 2) {
-    const leftOf = Math.abs(p.x + p.w - I.tx * T) < 4, rightOf = Math.abs(p.x - (I.tx + 1) * T) < 4;
-    if (leftOf || rightOf) {
-      const dir = leftOf ? -1 : 1, to = I.tx + dir;
-      I.pullCD = TEMPLE.pullCD;
-      // room for the idol where you stand, and for you a step further back
-      const behind = to + dir;
-      const ok = tile(to, I.ty) === '.' && tile(to, I.ty + 1) === '#' && !st.water[templeIx(to, I.ty + 1)] && !st.doors.some(d => d.c === to)
-        && !solidFor(tile(behind, I.ty), p) && !G.players.some(q => q !== p && q.alive && rectHit(q, to * T + 1, I.ty * T + 1, T - 2, T - 2));
-      if (ok) { templeIdolSlide(st, I, to, p); templePop(st, templeCx(p), p.y - 14, 'Heave!', PCOL[p.id], 16); }
-      else templePop(st, templeCx(p), p.y - 14, 'No room!', '#e8dcc0', 15);
-      return;
-    }
-  }
-  if (P.shoutCD > 0) return;
-  P.shoutCD = 1.0;
-  templePop(st, templeCx(p), p.y - 18, 'Go, ' + NAMES[1 - p.id] + '!', PCOL[p.id], 18);
-  Sfx.play('templeShout', p.id);
-  st.shout = { id: p.id, t: st.roomT };
-}
-
-/* ---------- water, torches, going back, bananas ---------- */
-function templeHazards(st, p) {
-  if (!p.alive) return;
-  const c = Math.floor(templeCx(p) / T), r = Math.floor((p.y + p.h - 4) / T);
-  if (p.y + p.h > 16 * T + 6 && (st.water[templeIx(c, Math.max(16, r))] || st.water[templeIx(c, 16)])) templeSplash(st, p);
-}
-function templeSplash(st, p) {
-  const P = st.pl[p.id], cx = templeCx(p);
-  p.alive = false; p.respawnT = TEMPLE.respawn; P.deadT = TEMPLE.respawn;
-  const sp = templeSpotNow(st, P);
-  G.spawnPts[p.id] = { x: sp.x, y: sp.y };
-  st.stats.whoops[p.id]++; st.splash++;
-  templePop(st, cx, 16 * T - 30, 'Splash!', '#9fe3ff', 22);
-  for (let i = 0; i < 18; i++) G.particles.push({ x: cx, y: 16 * T + 4, vx: (Math.random() - 0.5) * 220, vy: -120 - Math.random() * 260, life: 0.8, max: 0.8, col: i % 3 ? '#8fd8ff' : '#e8fbff', size: 3 + Math.random() * 3, grav: 900, kind: 'dot' });
-  Sfx.play('templeSplash', p.id); rumble(p.id, 0.5, 0.4, 160);
-  if (!st.lily && st.splash >= TEMPLE.lilyAfter) templeLily(st);
-}
-// (the engine brings a splashed player back at G.spawnPts after p.respawnT; this is the hold-▼ way back)
-// a player's spot, moved beside the idol if the idol has been pushed onto it
-function templeSpotNow(st, P) {
-  const s = P.spot, I = st.idol;
-  if (!I) return s;
-  const cells = I.slideT > 0 ? [I.from, I.to] : [I.tx];
-  if (!cells.some(c => rectHit({ x: s.x, y: s.y, w: PW, h: PH }, c * T, I.ty * T, T, T))) return s;
-  return templeSpot(st, s.x + PW / 2, s.y + PH);
-}
-function templeBack(st, p) {
-  const P = st.pl[p.id], s = templeSpotNow(st, P), input = p.input;
-  Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, alive: true, grounded: false, jumping: false, jumpBuf: 0, pendingJump: false, coyote: 0, stun: 0, dropT: 0, sx: 0.6, sy: 1.4, carryVx: 0, offT: 0, knockT: 0, input });
-  p.pendingAct = false; p.downLatch = true;
-  P.downT = 0; P.px = p.x; P.py = p.y; P.lost = false;
-  for (const d of st.doors) d.side[p.id] = templeCx(p) < d.cx ? -1 : 1;
-  st.stats.backs++;
-  templePop(st, templeCx(p), p.y - 14, 'Boing! Back!', '#ffe9a8', 17);
-  for (let i = 0; i < 12; i++) G.particles.push({ x: templeCx(p), y: p.y + p.h / 2, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 0.5, max: 0.5, col: '#ffe9a8', size: 3 + Math.random() * 3, grav: 0, kind: 'dot' });
-  Sfx.play('templeBack', p.id);
-}
-function templeBackStep(st, p, dt) {
-  const P = st.pl[p.id];
-  if (p.alive && p.input.down && !p.downLatch && st.phase === 'play') {
-    P.downT += dt;
-    if (P.downT >= TEMPLE.backHold) templeBack(st, p);
-  } else P.downT = 0;
-}
-function templeTorches(st) {
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded) continue;
-    const P = st.pl[p.id];
-    st.torches.forEach((tc, i) => {
-      if (tc.on[p.id] && P.torch === i) return;
-      if (Math.abs(templeCx(p) - tc.x) > 34 || Math.abs(p.y + p.h - tc.feet) > 3) return;
-      P.torch = i; P.spot = tc.spots[p.id];
-      if (!tc.on[p.id]) { tc.on[p.id] = true; Sfx.play('templeTorch', p.id); burst(tc.x, tc.feet - 40, PCOL[p.id], 8); }
-    });
-  }
-}
-function templeBananas(st) {
-  for (const b of st.bananas) {
-    if (b.got) { b.pop = Math.max(0, b.pop - 0.02); continue; }
-    for (const p of G.players) if (p.alive && rectHit(p, b.x - 12, b.y - 13, 24, 26)) {
-      b.got = true; b.pop = 1; st.stats.bananas++; st.stats.bananasBy[p.id]++;
-      Sfx.play('templeBanana'); burst(b.x, b.y, '#ffe066', 10);
-      templePop(st, b.x, b.y - 18, 'Golden banana!', C.gold, 15);
-      break;
-    }
-  }
-}
-
-/* ---------- the plan: what each player should do right now (hints, Mango and the computer all read it) ---------- */
-// a job: { k: 'hold' | 'wait' | 'cross' | 'via' | 'press' | 'back' | 'drop' | 'exit' | 'idle', x, feet, plate, door, say }
-function templeJob(k, x, feet, extra) { return Object.assign({ k, x, feet }, extra || {}); }
-const templeHold = (pl, say) => templeJob('hold', pl.x, pl.feet, { plate: pl, say });
-// where a player is (a splashed player counts where they will come back)
-function templePos(st, id) {
-  const p = G.players[id];
-  if (p.alive) return { x: templeCx(p), feet: p.y + p.h, grounded: p.grounded };
-  const s = st.pl[id].spot;
-  return { x: s.x + PW / 2, feet: s.y + PH, grounded: true };
-}
-function templeExitJob(st, id) {
-  const e = st.exit;
-  return templeJob('exit', e.x + e.w / 2 + (id === 0 ? -9 : 9), e.y + e.h, { say: 'Into the temple door, both of you!' });
-}
-function templePlan(st) {
-  if (st.plan && st.planTick === G.tickN) return st.plan;
-  st.planTick = G.tickN;
-  let plan;
-  if (st.logic === 'relay') plan = templePlanRelay(st);
-  else if (st.logic === 'idol') plan = templePlanIdol(st);
-  else if (st.logic === 'sun') plan = templePlanSun(st);
-  else plan = templePlanGate(st);
-  if (plan.id !== st.stepId) { st.stepId = plan.id; st.stepT = 0; }
-  st.plan = plan;
-  return plan;
-}
-// a sticky choice of who holds: whoever stands on one of the plates, else the one nearer the plates (with some
-// stickiness, so a step to the side doesn't swap jobs), else the room's lead
-function templePickHolder(st, plates, nearX) {
-  const on = [0, 1].filter(id => plates.some(pl => pl.by[id]));
-  if (on.length === 1) { st.holder = on[0]; return st.holder; }
-  const d = [0, 1].map(id => Math.abs(templePos(st, id).x - nearX));
-  if (st.holder < 0) st.holder = Math.abs(d[0] - d[1]) < 45 ? st.lead : d[0] < d[1] ? 0 : 1;
-  else if (d[1 - st.holder] + 90 < d[st.holder]) st.holder = 1 - st.holder;
-  return st.holder;
-}
-const templeWaitX = (d, side) => (side < 0 ? d.x - 24 : d.x + T + 24);
-
-// Room 1: one door, a plate on each side
-function templePlanGate(st) {
-  const A = st.doorBy.A, p3 = st.plateBy['3'], p4 = st.plateBy['4'], floor = A.top + A.h;
-  const z = [0, 1].map(id => (templePos(st, id).x < A.cx ? 0 : 1));
-  const past = templeJob('cross', A.x + T + 70, floor, { door: A, say: 'Run through the leaf door!' });
-  const wait = templeJob('wait', templeWaitX(A, -1), floor, { door: A, say: 'Wait by the leaf door, then run through!' });
-  if (z[0] === 1 && z[1] === 1) return { id: 'g-exit', jobs: [templeExitJob(st, 0), templeExitJob(st, 1)] };
-  if (z[0] !== z[1]) {
-    const h = z[0] === 1 ? 0 : 1, r = 1 - h, jobs = [];
-    jobs[h] = templeHold(p4, 'Stand on the plate to open the leaf door for ' + NAMES[r] + '!');
-    jobs[r] = templePassable(A, 34) && p4.by[h] ? Object.assign(past, { say: 'It’s open: run through!' }) : wait;
-    return { id: 'g-split' + h, jobs, focus: { id: h, x: p4.x, y: p4.feet - 60, text: NAMES[h] + ': stand on the plate!' } };
-  }
-  const h = templePickHolder(st, [p3], p3.x), r = 1 - h, jobs = [];
-  jobs[h] = templeHold(p3, 'Stand on the plate to open the leaf door for ' + NAMES[r] + '!');
-  jobs[r] = templePassable(A, 34) && p3.by[h] ? Object.assign(past, { say: 'It’s open: run through!' }) : wait;
-  return { id: 'g-both' + h, jobs, focus: { id: h, x: p3.x, y: p3.feet - 60, text: NAMES[h] + ': stand on the plate!' } };
-}
-
-// Room 2: two doors one behind the other with a moat between; each plate opens one and shuts the other
-function templePlanRelay(st) {
-  const A = st.doorBy.A, B = st.doorBy.B, floor = A.top + A.h, mid = (A.cx + B.cx) / 2;
-  const pos = [0, 1].map(id => templePos(st, id));
-  st.zone2 = st.zone2 || [0, 0];
-  for (const id of [0, 1]) { const x = pos[id].x; if (x < A.x) st.zone2[id] = 0; else if (x > B.x + T) st.zone2[id] = 1; }
-  const z = st.zone2;
-  if (z[0] === 1 && z[1] === 1) return { id: 'r-exit', jobs: [templeExitJob(st, 0), templeExitJob(st, 1)] };
-  const P = st.plateBy;
-  let h, first, second;
-  if (z[0] !== z[1]) { h = z[0] === 1 ? 0 : 1; first = P['6']; second = P['5']; }
-  else {
-    // both still on the left: whoever stands up on the ledge holds, else the one further from the door
-    const ledge = id => pos[id].grounded && Math.abs(pos[id].feet - (P['3'].feet)) < 3 && pos[id].x > 5 * T && pos[id].x < A.x;
-    const up = [0, 1].filter(ledge);
-    if (up.length === 1) st.holder = up[0];
-    else if (st.holder < 0) st.holder = st.lead;
-    else if (!up.length) { const d = [0, 1].map(id => Math.abs(pos[id].x - templeWaitX(A, -1))); if (d[st.holder] + 70 < d[1 - st.holder]) st.holder = 1 - st.holder; }
-    h = st.holder; first = P['3']; second = P['4'];
-  }
-  // a new holder (or the same one on the other side) starts the relay over
-  const hk = h + ':' + first.id;
-  if (st.relayH !== hk) { st.relayH = hk; st.relay = 'first'; st.secondT = 0; st.readyT = 0; }
-  const r = 1 - h, pr = G.players[r], rp = pos[r];
-  const ready = rp.grounded && Math.abs(rp.x - templeWaitX(A, -1)) < 40 && Math.abs(rp.feet - floor) < 3;
-  const inTunnel = rp.x >= A.x - 4 && rp.x <= B.x + T + 4;
-  st.readyT = ready ? st.readyT + DT : 0;
-  if (st.relay === 'first') {
-    if (first.by[h] && A.cover <= 4 && (st.readyT > 0.5 || (inTunnel && pr.alive))) { st.relay = 'second'; st.secondT = 0; }
-  } else {
-    st.secondT += DT;
-    const lost = !templePassable(A) && !inTunnel && rp.x < A.x && st.secondT > 0.5;
-    if (lost || (!second.by[h] && !first.by[h] && st.secondT > 4)) st.relay = 'first';
-    if (first.by[h] && !second.by[h] && st.secondT > 5) st.relay = 'first';   // (time for a slow hop)
-  }
-  const jobs = [];
-  const fw = TEMPLE_GLYPH[A.glyph].word, sw = TEMPLE_GLYPH[B.glyph].word;
-  if (st.relay === 'first') jobs[h] = templeHold(first, ready ? 'Now hop to the ' + sw + ' plate!' : 'Stand on the ' + fw + ' plate (it opens the ' + fw + ' door)');
-  else jobs[h] = templeHold(second, second.by[h] ? 'Stay on the ' + sw + ' plate until ' + NAMES[r] + ' is through!' : 'Now hop to the ' + sw + ' plate!');
-  if (st.relay === 'first' && ready && first.by[h] && A.cover <= 4) jobs[h] = templeJob('hold', second.x, second.feet, { plate: second, say: 'Now hop to the ' + sw + ' plate!' });
-  const go = (templePassable(A, 30) || inTunnel) && templePassable(B, 30) && st.relay === 'second';
-  if (go || (inTunnel && templePassable(B))) jobs[r] = templeJob('cross', B.x + T + 60, floor, { doors: [A, B], say: 'Dash! Hop the moat!' });
-  else jobs[r] = templeJob('wait', templeWaitX(A, -1), floor, { door: A, say: 'Wait by the leaf door. When both doors open: dash!' });
-  void mid;
-  return { id: 'r-' + h + z.join('') + st.relay, jobs, focus: { id: h, x: (st.relay === 'first' ? first : second).x, y: first.feet - 60, text: NAMES[h] + ': ' + (st.relay === 'first' ? fw : sw) + ' plate!' } };
-}
-
-// Room 3: the two-plate moon door, the idol, and the big slow star door opened from the far end of the hall
-function templePlanIdol(st) {
-  const C2 = st.doorBy.C, D = st.doorBy.D, P = st.plateBy, floor = C2.top + C2.h;
-  const pos = [0, 1].map(id => templePos(st, id));
-  const zone = x => (x < C2.cx ? 0 : x < D.cx ? 1 : 2), z = pos.map(q => zone(q.x));
-  const I = st.idol, idolOn = I ? (st.plates.find(pl => pl.idolOn) || null) : null;
-  const dPerm = !!idolOn && (idolOn.id === '5');
-  const pairIdol = !!idolOn && (idolOn.id === '3' || idolOn.id === '4');
-  const zone1X = C2.x + T + 70, zone2X = D.x + T + 40, jobs = [];
-  const exitJob = id => templeExitJob(st, id);
-  if (z[0] === 2 && z[1] === 2) return { id: 'i-exit', jobs: [exitJob(0), exitJob(1)] };
-  for (const X of [0, 1]) {
-    const Y = 1 - X;
-    if (z[X] === 2 && z[Y] === 1) {
-      jobs[X] = templeHold(P['7'], 'Stand on the star plate: it opens the star door for ' + NAMES[Y] + '!');
-      jobs[Y] = templePassable(D, 32) ? templeJob('cross', zone2X, floor, { door: D, say: 'Through the star door!' }) : templeJob('wait', templeWaitX(D, -1), floor, { door: D, say: 'Wait by the star door' });
-      return { id: 'i-21' + X, jobs, focus: { id: X, x: P['7'].x, y: floor - 60, text: NAMES[X] + ': star plate!' } };
-    }
-    if (z[X] === 2 && z[Y] === 0) {
-      if (pairIdol) {
-        const other = idolOn.id === '3' ? P['4'] : P['3'];
-        jobs[X] = templeHold(P['7'], 'Hold the star plate for ' + NAMES[Y] + '!');
-        jobs[Y] = templeJob('via', zone2X, floor, { plate: other, door: C2, say: 'Stand on the other moon plate, then run through both doors!' });
-      } else {
-        jobs[X] = templeJob('via', zone1X + 60, floor, { plate: P['7'], door: D, say: 'Go back through the star door to help ' + NAMES[Y] + '!' });
-        jobs[Y] = templeJob('wait', templeWaitX(C2, -1), floor, { door: C2, say: 'Wait by the moon door: ' + NAMES[X] + ' is coming to help' });
-      }
-      return { id: 'i-20' + X + (pairIdol ? 'p' : ''), jobs, focus: { id: Y, x: C2.x, y: floor - 70, text: 'Teamwork!' } };
-    }
-    if (z[X] === 1 && z[Y] === 0) {
-      jobs[X] = templeHold(P['6'], 'Stand on the moon plate: it opens the moon door for ' + NAMES[Y] + '!');
-      if (dPerm || templePassable(D, 60) && D.want) jobs[Y] = templeJob('cross', zone2X, floor, { doors: [C2, D], say: 'Run through the moon door and the star door!' });
-      else if (!templePassable(D, 60) || (!D.want && templeTimeLeft(st, D) < Math.abs(pos[Y].x - D.cx) / 190 + 0.4)) jobs[Y] = templeJob('via', zone2X, floor, { plate: P['5'], door: D, say: 'Tap the star plate (far left), then run all the way through!' });
-      else jobs[Y] = templeJob('cross', zone2X, floor, { doors: [C2, D], say: 'Run! Through the moon door and the star door!' });
-      return { id: 'i-10' + X + (dPerm ? 'p' : ''), jobs, focus: { id: Y, x: P['5'].x, y: floor - 60, text: NAMES[Y] + ': the star plate opens the big door!' } };
-    }
-  }
-  if (z[0] === 1 && z[1] === 1) {
-    if (dPerm || templePassable(D, 34)) return { id: 'i-11go', jobs: [0, 1].map(id => templeJob('cross', zone2X, floor, { door: D, say: 'Through the star door, quick!' })) };
-    const h = templePickHolder(st, [P['6']], P['6'].x), r = 1 - h;
-    jobs[h] = templeHold(P['6'], 'Stand on the moon plate so ' + NAMES[r] + ' can go back');
-    jobs[r] = templePassable(C2, 34) ? templeJob('cross', C2.x - 70, floor, { door: C2, say: 'Go back and tap the star plate (far left)!' }) : templeJob('wait', templeWaitX(C2, 1), floor, { door: C2, say: 'Wait for the moon door' });
-    return { id: 'i-11' + h, jobs, focus: { id: h, x: P['6'].x, y: floor - 60, text: NAMES[h] + ': moon plate!' } };
-  }
-  // both on the left
-  if (pairIdol && !dPerm) {
-    const other = idolOn.id === '3' ? P['4'] : P['3'];
-    const h = templePickHolder(st, [other], other.x), r = 1 - h;
-    jobs[h] = templeHold(other, 'Stand on the other moon plate: the idol holds one!');
-    jobs[r] = templePassable(C2, 34) && other.by[h] ? templeJob('cross', zone1X, floor, { door: C2, say: 'Run through the moon door!' }) : templeJob('wait', templeWaitX(C2, -1), floor, { door: C2, say: 'Wait by the moon door' });
-    return { id: 'i-00p' + h, jobs, focus: { id: h, x: other.x, y: floor - 60, text: NAMES[h] + ': the other moon plate!' } };
-  }
-  // a plate each, then both off together and through (the idol may already hold the star door open)
-  const a = st.race || (st.race = {});
-  const taken = id => (P['3'].by[id] ? '3' : P['4'].by[id] ? '4' : null);
-  const t0 = taken(0), t1 = taken(1);
-  if (t0 && t1 && t0 !== t1) { a[0] = t0; a[1] = t1; }
-  else if (t0) { a[0] = t0; a[1] = t0 === '3' ? '4' : '3'; }
-  else if (t1) { a[1] = t1; a[0] = t1 === '3' ? '4' : '3'; }
-  else if (!a[0]) { const near4 = Math.abs(pos[0].x - P['4'].x) < Math.abs(pos[1].x - P['4'].x) ? 0 : 1; a[near4] = '4'; a[1 - near4] = '3'; }
-  const both = P['3'].down && P['4'].down;
-  if (both && C2.cover <= 4) st.raceGo = 3.0;
-  const pa = idolOn && !dPerm ? null : null; void pa;
-  if (st.raceGo > 0 && templePassable(C2, 30)) {
-    for (const id of [0, 1]) jobs[id] = templeJob('cross', zone1X + (id ? 30 : 0), floor, { door: C2, say: 'Both off and run through together!' });
-    return { id: 'i-00go', jobs, focus: { id: 0, x: C2.cx, y: floor - 80, text: 'Run, run!' } };
-  }
-  for (const id of [0, 1]) jobs[id] = templeHold(P[a[id]], both ? 'Ready? Both run through together!' : 'Stand on a moon plate each!');
-  return { id: 'i-00' + a[0], jobs, focus: { id: st.lead, x: I ? (I.tx * T + T / 2) : P['3'].x, y: floor - 60, text: 'Push the idol onto a plate, or a plate each!' } };
-}
-
-// Room 4: one on each side; the glyphs in the carved order; star plates open the other side's star door
-function templeWing(st, id) {
-  const q = templePos(st, id);
-  if (q.feet <= 6 * T && q.x >= 12 * T && q.x < 20 * T) return 'top';
-  if (q.x < 12 * T) return 'L';
-  if (q.x >= 20 * T) return 'R';
-  return 'mid';
-}
-function templePlanSun(st) {
-  const jobs = [], P = st.plateBy;
-  const w = [templeWing(st, 0), templeWing(st, 1)];
-  // who takes which side: a side's first arrival keeps it; on the balcony, the lead goes left
-  for (const s of ['L', 'R']) if (st.owner[s] != null && w[st.owner[s]] !== s && w[1 - st.owner[s]] === s && w[st.owner[s]] !== 'top') st.owner[s] = null;
-  for (const id of [0, 1]) if ((w[id] === 'L' || w[id] === 'R') && st.owner[w[id]] == null && st.owner[w[id] === 'L' ? 'R' : 'L'] !== id) st.owner[w[id]] = id;
-  const sideOf = id => (st.owner.L === id ? 'L' : st.owner.R === id ? 'R' : st.owner.L != null ? 'R' : st.owner.R != null ? 'L' : id === st.lead ? 'L' : 'R');
-  const n = st.seq[st.seqI], helper = { L: P.n, R: P.p }, alcDoor = { L: st.doorBy.K, R: st.doorBy.N };
-  const idle = { L: 8 * T, R: 23 * T + T / 2 };
-  // inside a star alcove when its glyph isn't the next one: get out (the partner opens the star door to let you out)
-  const inside = id => { const s = sideOf(id), d = alcDoor[s], q = templePos(st, id); return w[id] === s && q.feet <= 10 * T + 1 && (s === 'L' ? q.x < d.x + T + 4 : q.x > d.x - 4); };
-  const stuck = [0, 1].map(id => inside(id) && !(n && n.wing === sideOf(id) && n.alcove));
-  if (st.sunOpen && !stuck[0] && !stuck[1]) return { id: 's-exit', jobs: [templeExitJob(st, 0), templeExitJob(st, 1)] };
-  for (const id of [0, 1]) {
-    const s = sideOf(id), o = 1 - id;
-    if (stuck[id]) {
-      const d = alcDoor[s], out = s === 'L' ? d.x + T + 18 : d.x - 18;
-      jobs[id] = templePassable(d, 32) && helper[s === 'L' ? 'R' : 'L'].by[o] ? templeJob('cross', out, d.top + d.h, { door: d, say: 'Out through the star door!' })
-        : templeJob('wait', s === 'L' ? d.x - 20 : d.x + T + 20, d.top + d.h, { door: d, say: 'Wait here: ' + NAMES[o] + ' opens the star door to let you out' });
-      continue;
-    }
-    if (stuck[o] && w[id] === s) { jobs[id] = templeHold(helper[s], 'Stand on the star plate: let ' + NAMES[o] + ' out of the star room!'); continue; }
-    if (st.sunOpen) { jobs[id] = templeExitJob(st, id); continue; }
-    if (w[id] === 'top') { jobs[id] = templeJob('drop', s === 'L' ? 11 * T + T / 2 : 20 * T + T / 2, 16 * T, { say: 'Drop down on the ' + (s === 'L' ? 'left' : 'right') + ' side!' }); continue; }
-    if (w[id] !== s) { jobs[id] = templeJob('back', 0, 0, { say: 'One on each side! ' + templeBackKey(id) + ' to go back up' }); continue; }
-    if (!n) { jobs[id] = templeJob('idle', idle[s], 16 * T); continue; }
-    const gw = TEMPLE_GLYPH[n.seq].word;
-    if (n.wing === s) {
-      if (n.alcove) {
-        const d = alcDoor[s], q = templePos(st, id), inside = q.feet <= 10 * T + 1 && (s === 'L' ? q.x < d.x : q.x > d.x + T);
-        if (inside || templePassable(d, 32) && helper[s === 'L' ? 'R' : 'L'].by[o]) jobs[id] = templeJob('press', n.x, n.feet, { plate: n, say: 'In you go: stand on the ' + gw + ' plate!' });
-        else jobs[id] = templeJob('wait', s === 'L' ? d.x + T + 18 : d.x - 18, d.top + d.h, { door: d, say: 'Wait by the star door: ' + NAMES[o] + ' opens it' });
-      } else jobs[id] = templeJob('press', n.x, n.feet, { plate: n, say: 'Stand on the ' + gw + ' plate!' });
-    } else if (n.alcove) {
-      const hp = helper[s];
-      jobs[id] = templeHold(hp, 'Stand on the star plate: it opens ' + NAMES[o] + '’s star door');
-    } else jobs[id] = templeJob('idle', idle[s], 16 * T, { say: NAMES[o] + '’s turn: the ' + gw + ' plate' });
-  }
-  const f = n ? { id: st.owner[n.wing] != null ? st.owner[n.wing] : 0, x: n.x, y: n.feet - 70, text: 'The ' + TEMPLE_GLYPH[n.seq].word + ' plate is next!' } : null;
-  return { id: 's-' + st.seqI + w.join('') + jobs.map(j => j.k).join(''), jobs, focus: f };
-}
-
-/* ---------- can a player still get to their job? (a fall into a pocket they can't climb out of) ---------- */
-// the walking map the computer uses too: a door too low to get under is stone
-function templeNavOpts(st) {
-  const shut = {};
-  let key = 'tp';
-  for (const d of st.doors) { const ok = templePassable(d); shut[d.id] = !ok; key += ok ? '1' : '0'; }
-  return { key, maxDown: 12, solid: (ch, p) => (shut[ch] === true) || solidFor(ch, p) };
-}
-// after a little stall, now and then (one player per check): a player who can't reach their plate or spot is told
-// (or, the computer, knows) to hold ▼ back to their torch. A person's check uses a map with every door open (built
-// once a room, so no hitch while doors move): only a pocket no door can fix counts. The computer's uses its own map.
-const TEMPLE_OPEN_NAV = { key: 'tpOpen', maxDown: 12 };
-function templeLostCheck(st, plan, dt) {
-  st.lostT = (st.lostT || 0) - dt;
-  if (st.lostT > 0) return;
-  st.lostT = 0.6;
-  const id = st.lostId = 1 - (st.lostId || 0);
-  const p = G.players[id], j = plan.jobs[id], P = st.pl[id];
-  // (it sticks while in the air, until a check on the ground or a new step says otherwise)
-  if (P.lostId !== plan.id || !p.alive || !j || !'hold press wait'.includes(j.k)) P.lost = false;
-  P.lostId = plan.id;
-  if (st.stallT < 8 || !p.alive || !p.grounded || !j || !'hold press wait'.includes(j.k) || typeof cpuNavReach !== 'function') return;
-  const x = j.plate ? j.plate.x : j.x, feet = j.plate ? j.plate.feet : j.feet;
-  const opts = typeof cpuOn === 'function' && cpuOn(id) ? templeNavOpts(st) : TEMPLE_OPEN_NAV;
-  try { P.lost = cpuNavReach(p, x, feet, opts) === Infinity; } catch (e) { P.lost = false; }
-}
-
-/* ---------- Room 4: glyph presses ---------- */
-function templeGlyphs(st, dt) {
-  if (!st.seq || st.sunOpen) return;
-  for (const pl of st.plates) {
-    if (!pl.seq) continue;
-    for (const id of [0, 1]) {
-      if (!pl.by[id]) { pl.dwell[id] = 0; pl.used[id] = false; continue; }
-      const want = st.seq[st.seqI];
-      // (pressed already: counts again only if it has since become the next one, for someone still standing on it)
-      if (pl.used[id] && !(pl === want && pl.used[id] !== st.seqI + 1)) continue;
-      pl.dwell[id] += dt;
-      if (pl.dwell[id] < TEMPLE.dwell) continue;
-      pl.used[id] = st.seqI + 1;
-      if (pl === want) {
-        st.seqI++; pl.flash = 1; st.stallT = 0;
-        Sfx.play('templeGlyph', st.seqI);
-        templePop(st, pl.x, pl.feet - 46, st.seqI >= st.seq.length ? 'The sun rises!' : 'Glyph ' + st.seqI + '!', TEMPLE_GLYPH[pl.seq].col, 18);
-        if (st.seqI >= st.seq.length) templeSunRise(st);
-      } else if (st.seq.indexOf(pl) < st.seqI) {
-        templePop(st, pl.x, pl.feet - 46, 'Done already!', '#e8dcc0', 14);
-      } else if (st.seqI === 0) {
-        templePop(st, pl.x, pl.feet - 46, 'Not first! Look at the Sun Door', '#e8dcc0', 14);
-        Sfx.play('templeNope', id);
-      } else if (st.goldGlyph) {
-        templePop(st, pl.x, pl.feet - 46, 'Not that one: follow the gold glow', C.gold, 14);
-        Sfx.play('templeNope', id);
-      } else {
-        st.stats.whoops[id]++; st.stats.resets++; st.resets = (st.resets || 0) + 1;
-        st.seqI = 0;
-        for (const q of st.plates) q.flash = 0;
-        templePop(st, pl.x, pl.feet - 46, 'Oops! Start again!', '#ffd0d0', 17);
-        Sfx.play('templeNope', id);
-        templeNews(st, 'Wrong glyph! The Sun Door starts again from the first one', false);
-        if (st.resets >= TEMPLE.glyphGold) templeGoldGlyphs(st);
-      }
-    }
-  }
-}
-function templeSunRise(st) {
-  st.sunOpen = true; st.sunT = 0;
-  for (const d of st.doors) if (d.sun) d.perm = true;
-  templeNews(st, 'The Sun Door is open! Into the temple, both of you!', false);
-  Sfx.play('templeSun'); rumble(0, 0.3, 0.5, 300); rumble(1, 0.3, 0.5, 300);
-  for (let i = 0; i < 40; i++) confetti(W / 2, 200);
-  templeMangoSay(st, 'Ooh-ooh-AAH! Sunshine!', 2.5);
-}
-
-/* ---------- help: gold sand, gold lily pads, gold glyphs, Mango ---------- */
-function templeGoldDoors(st, why, lv) {
-  st.goldDoors = true; st.goldLv = lv || 1;
-  templeUsed(st, st.goldLv >= 2 ? 'Super gold sand' : 'Gold sand');
-  templeNews(st, why, true); Sfx.play('templeGold');
-  templeMangoSay(st, st.goldLv >= 2 ? 'Super gold sand! Sloooow doors!' : 'Gold sand! Slower doors!', 2.5);
-}
-function templeUsed(st, s) { if (!st.stats.gold.includes(s)) st.stats.gold.push(s); }
-function templeLily(st) {
-  st.lily = true; templeUsed(st, 'Gold lily pads');
-  const g = G.level.grid;
-  for (let c = 0; c < COLS; c++) if (st.water[templeIx(c, 16)]) g[15][c] === '.' && (g[16][c] = '=');
-  templeNews(st, 'Gold lily pads! Hop on them over the water', true); Sfx.play('templeGold');
-}
-function templeGoldGlyphs(st) {
-  st.goldGlyph = true; templeUsed(st, 'Gold glyphs');
-  templeNews(st, 'Gold glyphs! The next plate glows, and a wrong one no longer starts again', true); Sfx.play('templeGold');
-}
-function templeNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || TEMPLE.newsLife }; }
-function templePop(st, x, y, s, col, size) {
-  size = size || 18;
-  // a new pop near one that just appeared goes above it, so two at once don't overlap
-  for (let k = 0; k < 4; k++) {
-    const q = st.pops.find(q => q.t < 0.9 && Math.abs(q.x - x) < 110 && Math.abs((q.y - q.t * 26) - y) < (q.size + size) * 0.6);
-    if (!q) break;
-    y = q.y - q.t * 26 - (q.size + size) * 0.65;
-  }
-  st.pops.push({ x, y, s, col: col || C.gold, size, t: 0 });
-}
-function templeMangoSay(st, s, secs) { const m = st.mango; m.say = s; m.sayT = secs || 2.2; m.cheer = 1; }
-function templeHelp(st, pl, dt) {
-  st.stepT += dt; st.stallT += dt; st.cheerCD -= dt;
-  // a long time with nobody getting through a door (or pressing the next glyph): slower doors
-  if (st.doors.some(d => !d.sun && !d.perm) && st.goldLv < 2 && st.stallT >= TEMPLE.stallGold * (st.goldLv + 1)) {
-    if (st.goldLv < 1) templeGoldDoors(st, 'Gold sand! The doors close slower now', 1);
-    else templeGoldDoors(st, 'Super gold sand! The doors close really slowly now', 2);
-  }
-  const m = st.mango;
-  let f = pl.focus;
-  // 1-player mode: Mango points out the person's own job, never the computer's
-  if (f && templeCpu(f.id)) {
-    const hid = 1 - f.id, j = pl.jobs[hid];
-    f = j && j.say && j.k !== 'back' ? { id: hid, x: j.plate ? j.plate.x : j.x, y: (j.plate ? j.plate.feet : j.feet) - 60, text: NAMES[hid] + ': ' + j.say } : null;
-  }
-  m.t += dt; if (m.sayT > 0) m.sayT -= dt; m.cheer = Math.max(0, m.cheer - dt);
-  m.on = st.phase === 'play' && st.stallT >= TEMPLE.mangoAfter && !!f && G.introT <= 0;
-  if (m.on) {
-    const tx = clamp(f.x, 50, W - 50), ty = clamp(f.y - 40 * (templeBig() ? 1.3 : 1), 96, H - 80);   // (high enough to leave the plate's tablet clear)
-    m.face = tx > m.x ? 1 : -1;
-    m.x += (tx - m.x) * Math.min(1, dt * 1.8); m.y += (ty + Math.sin(m.t * 2.5) * 5 - m.y) * Math.min(1, dt * 1.8);
-    m.hint = f.text;
-    if (Math.floor(m.t / 5) !== Math.floor((m.t - dt) / 5)) Sfx.play('templeMango');
-  } else { m.x += (m.home.x - m.x) * Math.min(1, dt * 1.5); m.y += (m.home.y - m.y) * Math.min(1, dt * 1.5); }
-}
-
-/* ---------- the exit ---------- */
-function templeExitStep(st, dt) {
-  const d = st.exit;
-  if (!d) return;
-  st.doorIn = G.players.map(p => p.alive && templeCx(p) > d.x + 2 && templeCx(p) < d.x + d.w - 2 && p.y + p.h / 2 > d.y && p.y + p.h / 2 < d.y + d.h);
-  if (st.doorIn[0] && st.doorIn[1]) { st.exitT += dt; if (st.exitT >= TEMPLE.exitHold) templeWin(st); }
-  else st.exitT = 0;
-}
-function templeWin(st) {
-  st.phase = 'won'; st.winT = 0;
-  st.stats.roomT[st.k] = st.roomT;
-  const d = st.exit;
-  Sfx.play('templeRoom'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) confetti(d.x + d.w / 2, d.y + 10);
-  templeMangoSay(st, 'Ooh-ooh! Yay!', 2);
-}
-
-/* ---------- the tick (hooks around the engine's own movement) ---------- */
-function templePre(st, dt) {
-  if (st.phase === 'won') {
-    st.winT += dt; st.winTick++;
-    for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; p.input.left = p.input.right = p.input.jump = false; }
-    if (st.winT < 1.0 && st.winTick % 14 === 0 && st.exit) confetti(st.exit.x + st.exit.w / 2, st.exit.y);
-    if (st.winT >= TEMPLE.winHold) { const L = G.level; if (L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear(); }
-    return;
-  }
-  templePlates(st, dt);
-  templeDoorsPre(st, dt);
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    P.px = p.x; P.py = p.y;
-    P.sqCD -= dt; P.missCD -= dt; P.shoutCD -= dt;
-    templeSkim(st, p, dt);
-    if (P.sqT > 0 && p.alive) { P.sqT -= dt; moveX(p, P.sqDir * TEMPLE.squeezeV * dt, true); if (p.input) { p.input.left = P.sqDir < 0; p.input.right = P.sqDir > 0; } }
-  }
-}
-function templeStep(st, dt) {
-  if (st.phase === 'won') return;
-  st.roomT += dt;
-  templeDoorsCollide(st);
-  templeDoorsPass(st);
-  templeIdolStep(st, dt);
-  for (const p of G.players) { templeAct(st, p); templeHazards(st, p); templeBackStep(st, p, dt); }
-  templeTorches(st);
-  templeBananas(st);
-  templeGlyphs(st, dt);
-  if (st.sunOpen) st.sunT += dt;
-  const pl = templePlan(st);
-  templeLostCheck(st, pl, dt);
-  templeHelp(st, pl, dt);
-  templeExitStep(st, dt);
-  for (const b of st.bananas) if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 2);
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.3);
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-}
-
-/* ---------- drawing ---------- */
-let templeBackCache = null;
-const TEMPLE_STYLE = {
-  gate: { wall: ['#3d5a3a', '#2c432b'], glow: 'rgba(255,240,170,0.10)' },
-  relay: { wall: ['#46563a', '#323f2a'], glow: 'rgba(255,230,160,0.10)' },
-  idol: { wall: ['#4f4a36', '#3a3626'], glow: 'rgba(255,220,150,0.12)' },
-  sun: { wall: ['#5a4a32', '#40341f'], glow: 'rgba(255,210,120,0.16)' },
-};
-function templePaintBack(c, st) {
-  const S = TEMPLE_STYLE[st.style] || TEMPLE_STYLE.gate, g = st.base;
-  // the jungle sky behind the temple (it shows at the very top)
-  const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, C.skyTop); sky.addColorStop(1, C.skyBot);
-  c.fillStyle = sky; c.fillRect(0, 0, W, H);
-  // the temple's inner wall: big carved blocks, warm and shady
-  const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, S.wall[0]); gr.addColorStop(1, S.wall[1]);
-  c.fillStyle = gr; c.fillRect(0, 0, W, H);
-  c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 2;
-  for (let y = 60; y < H - 60; y += 45) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); for (let x = (y / 45) % 2 ? 0 : 45; x < W; x += 90) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 45); c.stroke(); } }
-  // every wall block: a lit top lip, a shady foot, weathered patches, moss and the odd crack
-  for (let y = 60; y < H - 60; y += 45) for (let x = (y / 45) % 2 ? 0 : 45; x < W + 90; x += 90) {
-    const bx = x - 90, h = hash(bx, y);
-    c.fillStyle = 'rgba(255,240,200,0.07)'; c.fillRect(bx + 2, y + 2, 86, 2);
-    c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(bx + 2, y + 38, 86, 5);
-    if (h % 3 === 0) { c.fillStyle = 'rgba(0,0,0,0.07)'; c.beginPath(); c.ellipse(bx + 20 + h % 50, y + 22, 14 + h % 10, 7, 0, 0, Math.PI * 2); c.fill(); }
-    if (h % 11 === 1) { c.fillStyle = 'rgba(110,170,80,0.22)'; c.beginPath(); c.ellipse(bx + 26 + h % 30, y + 40, 18, 5, 0, Math.PI, 0); c.fill(); }
-    if (h % 7 === 3) { c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx + 30 + h % 30, y + 4); c.lineTo(bx + 36 + h % 30, y + 16); c.lineTo(bx + 31 + h % 30, y + 28); c.stroke(); c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 2; }
-  }
-  // sun shafts through gaps in the roof
-  for (const [x, w] of [[180, 60], [520, 80], [800, 50]]) {
-    const sg = c.createLinearGradient(x, 60, x + 120, H);
-    sg.addColorStop(0, 'rgba(255,248,200,0.22)'); sg.addColorStop(1, 'rgba(255,248,200,0)');
-    c.fillStyle = sg; c.beginPath(); c.moveTo(x, 60); c.lineTo(x + w, 60); c.lineTo(x + w + 140, H - 60); c.lineTo(x + 140, H - 60); c.closePath(); c.fill();
-  }
-  // faint carvings on the wall: big round sun-faces and monkey masks
-  c.strokeStyle = 'rgba(255,230,170,0.08)'; c.lineWidth = 3;
-  for (const [x, y] of [[120, 200], [430, 150], [720, 230]]) {
-    c.beginPath(); c.arc(x, y, 34, 0, Math.PI * 2); c.stroke();
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; c.beginPath(); c.moveTo(x + Math.cos(a) * 40, y + Math.sin(a) * 40); c.lineTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); c.stroke(); }
-    c.beginPath(); c.arc(x - 11, y - 6, 4, 0, Math.PI * 2); c.arc(x + 11, y - 6, 4, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.arc(x, y + 6, 12, 0.2, Math.PI - 0.2); c.stroke();
-  }
-  // stone: mossy temple blocks with a leafy top where they can be walked on
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (g[r][cc] !== '#') continue;
-    const x = cc * T, y = r * T, h = hash(cc, r);
-    c.fillStyle = C.stone; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-    { let d = 0; for (let k = 1; k <= 3 && r - k >= 0 && g[r - k][cc] === '#'; k++) d++; if (d) { c.fillStyle = 'rgba(10,10,0,' + (0.045 * d) + ')'; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1); } }
-    { const w2 = 10 + (h % 9), h2 = 6 + ((h >> 3) % 5), sx = x + 3 + ((h >> 5) % Math.max(1, T - w2 - 6)), sy = y + 11 + ((h >> 7) % Math.max(1, T - h2 - 14));
-      c.fillStyle = 'rgba(0,0,0,0.13)'; c.fillRect(sx, sy + 1.5, w2, h2); c.fillStyle = 'rgba(255,240,200,0.09)'; c.fillRect(sx, sy, w2, h2); }
-    c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x + 2, y + 2, T - 4, 3);
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x, y + T - 3, T, 3);
-    if ((cc + r) % 2) c.fillRect(x + T - 2, y, 2, T);
-    if (h % 5 === 0) { c.fillStyle = C.stoneLight; c.fillRect(x + 6 + h % 10, y + 10 + (h >> 4) % 10, 8, 4); }
-    if (h % 7 === 1) { c.fillStyle = 'rgba(120,190,90,0.35)'; c.beginPath(); c.arc(x + 8 + h % 14, y + T - 6, 6, 0, Math.PI * 2); c.fill(); }
-    const open = r > 0 && g[r - 1][cc] !== '#';
-    if (open) {
-      c.fillStyle = C.grassDark; c.fillRect(x, y, T, 8);
-      c.fillStyle = C.grass; c.fillRect(x, y, T, 5);
-      for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(x + 5 + i * 10, y + 4, 5, 3, (i - 1) * 0.5, 0, Math.PI * 2); c.fill(); }
-    }
-    // a vine hanging from a ceiling block now and then
-    if (r < ROWS - 1 && g[r + 1][cc] === '.' && h % 4 === 0 && r < 13) {
-      const len = 30 + h % 60;
-      c.strokeStyle = C.ropeDark; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 15, y + T); c.quadraticCurveTo(x + 22, y + T + len / 2, x + 14, y + T + len); c.stroke();
-      c.fillStyle = C.rope;
-      for (let k = 12; k < len; k += 14) { c.beginPath(); c.ellipse(x + 17 + (k % 28 ? 5 : -5), y + T + k, 5, 2.6, k % 28 ? 0.5 : -0.5, 0, Math.PI * 2); c.fill(); }
-    }
-  }
-  CK.on(c, () => templeBlockDetail(st));
-  // doorways: dark lintels and frames with carvings
-  for (const d of st.doors) {
-    c.fillStyle = 'rgba(20,16,8,0.45)'; c.fillRect(d.x - 3, d.top, T + 6, d.h);
-    const gl = TEMPLE_GLYPH[d.glyph] || TEMPLE_GLYPH.leaf;
-    c.fillStyle = '#7a6440'; c.fillRect(d.x - 5, d.top - 8, T + 10, 8);
-    c.fillStyle = gl.dark; c.fillRect(d.x - 5, d.top - 3, T + 10, 3);
-  }
-  // water channels
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) if (st.water[templeIx(cc, r)]) { c.fillStyle = '#1f5d6e'; c.fillRect(cc * T, r * T, T, T); }
-  templePaintDeco(c, st);
-}
-// (rich props pass, Nov 2026) the temple blocks' extra detail, painted once into the cached back: pitted stone,
-// chisel marks, chipped corners with a lit edge, the odd carved spiral or zigzag band, cracks with moss in them, a
-// moss fringe hanging under ceilings, leafy tufts and tiny flowers along the walkable tops, and a dark outline (a
-// deep shade of the stone, not black) where the stone meets the open room
-function templeBlockDetail(st) {
-  const g = st.base, solid = (cc, r) => cc >= 0 && cc < COLS && r >= 0 && r < ROWS && g[r][cc] === '#';
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (!solid(cc, r)) continue;
-    const x = cc * T, y = r * T, h = CK.r(cc * 3, r + 11), h2 = CK.r(r * 5, cc + 2);
-    const up = r > 0 && !solid(cc, r - 1), dn = r < ROWS - 1 && !solid(cc, r + 1), lf = cc > 0 && !solid(cc - 1, r), rt = cc < COLS - 1 && !solid(cc + 1, r);
-    // pits: a dark hole with a lit lower lip
-    for (let k = 0; k < 4; k++) {
-      const px = x + 4 + CK.r(cc + k, r) * (T - 8), py = y + (up ? 10 : 4) + CK.r(r + k, cc) * (T - (up ? 14 : 8)), pr = 0.8 + CK.r(k, cc + r) * 1.2;
-      ctx.fillStyle = 'rgba(30,24,8,0.3)'; circle(px, py, pr); ctx.fill();
-      ctx.fillStyle = 'rgba(255,240,200,0.14)'; ctx.fillRect(px - pr, py + pr - 0.4, pr * 2, 0.8);
-    }
-    // chisel marks
-    if (h < 0.5) { ctx.strokeStyle = 'rgba(30,24,8,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 3; k++) { const mx = x + 6 + k * 4 + h * 8, my = y + 14 + h2 * 8; ctx.moveTo(mx, my); ctx.lineTo(mx + 3, my + 4); } ctx.stroke(); }
-    const inner = !up && !dn && !lf && !rt;
-    if (inner && h > 0.94) {
-      // a carved spiral
-      ctx.strokeStyle = 'rgba(30,24,8,0.28)'; ctx.lineWidth = 1.6; ctx.beginPath();
-      for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 3.2, rd = 1.5 + i * 0.45; ctx.lineTo(x + T / 2 + Math.cos(a) * rd, y + T / 2 + Math.sin(a) * rd); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,240,200,0.14)'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 3.2, rd = 1.5 + i * 0.45; ctx.lineTo(x + T / 2 + Math.cos(a) * rd + 0.6, y + T / 2 + Math.sin(a) * rd + 1); }
-      ctx.stroke();
-    } else if (inner && h > 0.88) {
-      // a carved zigzag band
-      ctx.strokeStyle = 'rgba(30,24,8,0.26)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 3, y + T / 2);
-      for (let k = 1; k <= 6; k++) ctx.lineTo(x + 3 + k * (T - 6) / 6, y + T / 2 + (k % 2 ? -4 : 4));
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(30,24,8,0.18)'; ctx.fillRect(x + 2, y + T / 2 - 8, T - 4, 1); ctx.fillRect(x + 2, y + T / 2 + 7, T - 4, 1);
-    }
-    // a crack with moss in it
-    if (h2 > 0.9) {
-      ctx.strokeStyle = 'rgba(30,24,8,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + T * h, y + (up ? 9 : 2)); ctx.lineTo(x + T * h + 4, y + T * 0.45); ctx.lineTo(x + T * h - 1, y + T * 0.7); ctx.lineTo(x + T * h + 3, y + T - 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(110,170,80,0.45)'; circle(x + T * h + 4, y + T * 0.45, 2); ctx.fill(); circle(x + T * h - 1, y + T * 0.7, 1.5); ctx.fill();
-    }
-    // chipped corners on exposed edges, with a lit edge
-    const chip = (cx, cy, sx, sy) => { ctx.fillStyle = 'rgba(30,24,8,0.32)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * 5, cy); ctx.lineTo(cx, cy + sy * 4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,240,200,0.2)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx + sx * 5, cy + sy * 0.5); ctx.lineTo(cx + sx * 0.5, cy + sy * 4); ctx.stroke(); };
-    if (dn && lf && h < 0.6) chip(x, y + T, 1, -1);
-    if (dn && rt && h2 < 0.6) chip(x + T, y + T, -1, -1);
-    // the outline where the stone meets the room
-    ctx.fillStyle = 'rgba(40,32,12,0.42)';
-    if (lf) ctx.fillRect(x, y, 1.5, T);
-    if (rt) ctx.fillRect(x + T - 1.5, y, 1.5, T);
-    if (dn) ctx.fillRect(x, y + T - 1.5, T, 1.5);
-    if (lf) { ctx.fillStyle = 'rgba(255,240,200,0.1)'; ctx.fillRect(x + 1.5, y + (up ? 8 : 1), 1.5, T - (up ? 10 : 3)); }
-    // a moss fringe under a ceiling
-    if (dn && h > 0.35) {
-      ctx.fillStyle = 'rgba(96,160,72,0.75)';
-      for (let k = 0; k < 4; k++) { const mx = x + 3 + k * 7 + CK.r(k, cc) * 3, ml = 2 + CK.r(cc, k + r) * 5; ctx.beginPath(); ctx.ellipse(mx, y + T - 0.5, 2.6, ml, 0, 0, Math.PI); ctx.fill(); }
-      ctx.fillStyle = 'rgba(170,220,120,0.5)'; ctx.fillRect(x + 2, y + T - 1.5, T - 4, 1);
-    }
-    // leafy tufts, blades and a tiny flower on a walkable top
-    if (up) {
-      ctx.fillStyle = C.grassDark; for (let k = 0; k < 3; k++) { const bx = x + 4 + k * 10 + CK.r(k, cc) * 4; ctx.beginPath(); ctx.moveTo(bx - 2, y + 1); ctx.lineTo(bx, y - 5 - CK.r(cc, k) * 3); ctx.lineTo(bx + 2, y + 1); ctx.fill(); }
-      ctx.fillStyle = C.grass; for (let k = 0; k < 3; k++) { const bx = x + 8 + k * 9 + CK.r(k + 7, cc) * 3; ctx.beginPath(); ctx.moveTo(bx - 1.5, y + 1); ctx.lineTo(bx + 1, y - 3 - CK.r(cc, k + 4) * 3); ctx.lineTo(bx + 2, y + 1); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, y, T, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(x, y + 8, T, 1.5);
-      if (h > 0.82) { const fx = x + 6 + h2 * (T - 12); ctx.fillStyle = ['#ff9ac2', '#ffe066', '#ffffff'][(cc + r) % 3]; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; circle(fx + Math.cos(a) * 1.8, y - 3 + Math.sin(a) * 1.8, 1.3); ctx.fill(); } ctx.fillStyle = '#ffb02e'; circle(fx, y - 3, 1); ctx.fill(); }
-    }
-  }
-}
-function templePaintDeco(c, st) {
-  // leaves around the edges of the screen (the jungle growing in)
-  for (let i = 0; i < 26; i++) {
-    const x = (i * 97) % W, top = i % 2 === 0, y = top ? 58 + (i * 13) % 20 : H - 52 - (i * 11) % 14;
-    c.fillStyle = i % 3 ? C.grassDark : C.grass;
-    c.beginPath(); c.ellipse(x, y, 16, 6, (i % 5 - 2) * 0.4, 0, Math.PI * 2); c.fill();
-  }
-  if (st.style === 'sun') {
-    // the Sun Door's big carved frame over the chamber
-    c.fillStyle = '#7a6440'; c.fillRect(12 * T, 6 * T, 8 * T, 4);
-  }
-}
-function templeDrawBack(st) {
-  const L = G.level, cw = canvas.width, ch = canvas.height;
-  try {
-    if (!templeBackCache || templeBackCache.L !== L || templeBackCache.cv.width !== cw || templeBackCache.cv.height !== ch || templeBackCache.lily !== st.lily) {
-      const cv = (templeBackCache && templeBackCache.cv) || document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      const c = cv.getContext('2d');
-      c.setTransform(cw / W, 0, 0, ch / H, 0, 0); c.clearRect(0, 0, W, H);
-      templePaintBack(c, st);
-      templeBackCache = { cv, L, lily: st.lily };
-    }
-    ctx.drawImage(templeBackCache.cv, 0, 0, W, H);
-  } catch (e) { templeBackCache = null; templePaintBack(ctx, st); }
-}
-// a glyph icon (leaf, flower, moon, star, sun, fish, bird, frog) centred at (x, y), about 2s wide
-function templeGlyph(kind, x, y, s, col) {
-  ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, s * 0.22); ctx.lineCap = 'round';
-  switch (kind) {
-    case 'leaf': ctx.beginPath(); ctx.ellipse(0, 0, s * 0.55, s, 0.6, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.moveTo(-s * 0.5, s * 0.7); ctx.lineTo(s * 0.5, -s * 0.7); ctx.stroke(); break;
-    case 'flower': for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * s * 0.55, Math.sin(a) * s * 0.55, s * 0.42, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#fff3a8'; ctx.beginPath(); ctx.arc(0, 0, s * 0.3, 0, Math.PI * 2); ctx.fill(); break;
-    case 'moon': ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0.5, Math.PI * 2 - 0.5); ctx.arc(s * 0.4, 0, s * 0.62, Math.PI * 2 - 0.9, 0.9, true); ctx.closePath(); ctx.fill(); break;
-    case 'star': ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rd = k % 2 ? s * 0.42 : s; ctx.lineTo(Math.cos(a) * rd, Math.sin(a) * rd); } ctx.closePath(); ctx.fill(); break;
-    case 'sun': ctx.beginPath(); ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2); ctx.fill(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.68, Math.sin(a) * s * 0.68); ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); ctx.stroke(); } break;
-    case 'fish': ctx.beginPath(); ctx.ellipse(-s * 0.1, 0, s * 0.7, s * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(s * 0.5, 0); ctx.lineTo(s, -s * 0.45); ctx.lineTo(s, s * 0.45); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.arc(-s * 0.45, -s * 0.08, s * 0.1, 0, Math.PI * 2); ctx.fill(); break;
-    case 'bird': ctx.beginPath(); ctx.arc(0, s * 0.15, s * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(s * 0.3, -s * 0.4, s * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(s * 0.6, -s * 0.45); ctx.lineTo(s, -s * 0.3); ctx.lineTo(s * 0.6, -s * 0.2); ctx.fill(); break;
-    case 'frog': ctx.beginPath(); ctx.ellipse(0, s * 0.2, s * 0.85, s * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(-s * 0.4, -s * 0.35, s * 0.28, 0, Math.PI * 2); ctx.arc(s * 0.4, -s * 0.35, s * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1c1a36'; ctx.beginPath(); ctx.arc(-s * 0.4, -s * 0.38, s * 0.1, 0, Math.PI * 2); ctx.arc(s * 0.4, -s * 0.38, s * 0.1, 0, Math.PI * 2); ctx.fill(); break;
-    default: ctx.beginPath(); ctx.arc(0, 0, s * 0.6, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-// a stone door: the slab (with its glyph) comes down from the lintel; glyph lights above count the time left
-function templeDrawDoor(st, d, t) {
-  const gl = TEMPLE_GLYPH[d.glyph] || TEMPLE_GLYPH.leaf, x = d.x + 2, w = T - 4, y1 = d.top + d.cover;
-  if (d.cover > 0.5) {
-    ctx.save(); ctx.beginPath(); ctx.rect(d.x - 2, d.top, T + 4, d.cover); ctx.clip();
-    const sy = y1 - d.h;   // the slab slides as a whole; its bottom edge is at y1
-    ctx.fillStyle = '#9a8460'; ctx.fillRect(x, sy, w, d.h);
-    ctx.fillStyle = '#b39c74'; ctx.fillRect(x + 2, sy + 2, w - 4, 4);
-    ctx.fillStyle = 'rgba(255,240,200,0.2)'; ctx.fillRect(x, sy, 2, d.h); ctx.fillStyle = 'rgba(40,30,10,0.28)'; ctx.fillRect(x + w - 3, sy, 3, d.h);
-    ctx.strokeStyle = 'rgba(40,30,10,0.3)'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 4.5, sy + 9.5, w - 9, d.h - 15);
-    ctx.strokeStyle = 'rgba(255,240,200,0.15)'; ctx.strokeRect(x + 5.5, sy + 10.5, w - 9, d.h - 15);
-    ctx.fillStyle = 'rgba(40,30,10,0.3)'; for (let k = 0; k < 8; k++) ctx.fillRect(x + 3 + CK.r(k, d.x) * (w - 6), sy + 8 + CK.r(d.x, k) * (d.h - 14), 1.3, 1.3);
-    ctx.strokeStyle = '#5e4a2c'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 0.5, sy + 0.5, w - 1, d.h - 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.14)'; for (let k = 1; k < d.h / T; k++) ctx.fillRect(x, sy + k * T, w, 2);
-    ctx.fillStyle = 'rgba(110,170,80,0.5)'; ctx.beginPath(); ctx.arc(x + 4, sy + d.h - 6, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(40,30,10,0.35)'; ctx.beginPath(); ctx.arc(x + w / 2, sy + d.h / 2, 10, 0, Math.PI * 2); ctx.fill();
-    templeGlyph(d.glyph, x + w / 2, sy + d.h / 2, 7.5, gl.col);
-    if (d.glow > 0) { ctx.globalAlpha = d.glow * 0.6; ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.strokeRect(x + 1, sy + 1, w - 2, d.h - 2); ctx.globalAlpha = 1; }
-    ctx.restore();
-    ctx.fillStyle = '#6b5636'; ctx.fillRect(x - 1, y1 - 3, w + 2, 3);
-  }
-  // the light column over the doorway
-  if (d.lights > 0) {
-    const left = templeTimeLeft(st, d), full = d.close * templeSlow(st) * (d.h - PH - 1) / d.h;
-    const frac = d.want || d.perm ? 1 : clamp(left / full, 0, 1), lit = Math.ceil(frac * d.lights - 0.001);
-    const big = templeBig(), gap = big ? 13 : 11, r = big ? 4.8 : 3.8;
-    for (let i = 0; i < d.lights; i++) {
-      const ly = d.top - 16 - i * gap, on = i < lit, closing = !d.want && on && frac < 1;
-      ctx.fillStyle = 'rgba(30,22,10,0.55)'; circle(d.cx, ly, r + 2); ctx.fill();
-      if (on) {
-        const blink = closing && i === lit - 1 && !reduceMotion ? 0.55 + 0.45 * Math.sin(t * 16) : 1;
-        ctx.globalAlpha = blink * 0.35; ctx.fillStyle = gl.col; circle(d.cx, ly, r + 5); ctx.fill(); ctx.globalAlpha = blink;
-        ctx.fillStyle = st.goldDoors ? C.gold : gl.col; circle(d.cx, ly, r); ctx.fill(); ctx.globalAlpha = 1;
-      } else { ctx.fillStyle = '#5a4a30'; circle(d.cx, ly, r * 0.8); ctx.fill(); }
-    }
-  }
-}
-function templeDrawPlate(st, pl, t) {
-  const x = pl.c * T, base = pl.feet, sink = pl.anim * 3;
-  // a stone tablet beside the plate shows what it does
-  if (!pl.seq) {
-    const icons = pl.opens.map(o => ({ g: o.d.glyph, open: true, pair: o.pair })).concat(pl.shuts.map(d => ({ g: d.glyph, open: false })));
-    icons.forEach((ic, i) => {
-      const cx = x + T / 2 + (i - (icons.length - 1) / 2) * 22, cy = base - 40;
-      ctx.fillStyle = 'rgba(40,30,14,0.7)'; rr(cx - 10, cy - 10, 20, 20, 5); ctx.fill();
-      templeGlyph(ic.g, cx, cy, 6, (TEMPLE_GLYPH[ic.g] || TEMPLE_GLYPH.leaf).col);
-      ctx.lineWidth = 2;
-      if (ic.open) { ctx.strokeStyle = '#9dff8a'; ctx.beginPath(); ctx.moveTo(cx + 7, cy + 6); ctx.lineTo(cx + 7, cy - 2); ctx.moveTo(cx + 4, cy + 1); ctx.lineTo(cx + 7, cy - 3); ctx.lineTo(cx + 10, cy + 1); ctx.stroke(); }
-      else { ctx.strokeStyle = '#ff8a8a'; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 8); ctx.lineTo(cx + 8, cy + 8); ctx.stroke(); }
-      if (ic.pair) { ctx.fillStyle = '#fff3c4'; circle(cx - 6, cy + 13, 2); ctx.fill(); circle(cx + 6, cy + 13, 2); ctx.fill(); }
-    });
-  } else {
-    // a glyph plate: its glyph on a little stone post; the next one in the order glows gold (with gold glyphs)
-    const gl = TEMPLE_GLYPH[pl.seq], cx = x + T / 2, cy = base - 44, next = st.seq && st.seq[st.seqI] === pl && !st.sunOpen, done = st.seq && st.seq.indexOf(pl) < st.seqI;
-    if (next && st.goldGlyph) { ctx.globalAlpha = 0.45 + 0.3 * Math.sin(t * 6); ctx.fillStyle = C.gold; circle(cx, cy, 20); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.fillStyle = '#6b5636'; ctx.fillRect(cx - 3, cy + 10, 6, base - cy - 12);
-    ctx.fillStyle = done ? '#3a5a2a' : 'rgba(40,30,14,0.85)'; rr(cx - 13, cy - 13, 26, 26, 6); ctx.fill();
-    templeGlyph(pl.seq, cx, cy, 8.5, done ? '#c8ffb0' : gl.col);
-    if (pl.flash > 0) { ctx.globalAlpha = pl.flash; ctx.strokeStyle = gl.col; ctx.lineWidth = 3; circle(cx, cy, 16 + (1 - pl.flash) * 22); ctx.stroke(); ctx.globalAlpha = 1; }
-    for (const id of [0, 1]) if (pl.by[id] && !pl.used[id] && pl.dwell[id] > 0.02) {
-      ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(pl.dwell[id] / TEMPLE.dwell, 0, 1)); ctx.stroke();
-    }
-  }
-  ctx.fillStyle = '#3a2e1a'; rr(x + 2, base - 5, T - 4, 5, 2); ctx.fill();
-  ctx.fillStyle = '#8a7a52'; circle(x + 5, base - 2.5, 1.2); ctx.fill(); circle(x + T - 5, base - 2.5, 1.2); ctx.fill();
-  const top = base - 9 + sink;
-  ctx.fillStyle = pl.down ? '#ffe9a0' : '#d6b25e'; rr(x + 4, top, T - 8, base - 4 - top, 3); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 7, top + 1, T - 14, 1.5);
-  ctx.fillStyle = 'rgba(110,80,20,0.35)'; ctx.fillRect(x + 6, base - 6, T - 12, 1.2);
-  ctx.strokeStyle = 'rgba(110,80,20,0.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + T / 2, top + 3.5, 2, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#8a6a2a'; ctx.lineWidth = 1; rr(x + 4, top, T - 8, base - 4 - top, 3); ctx.stroke();
-  if (pl.down) { ctx.globalAlpha = 0.25; ctx.fillStyle = '#fff3b0'; ctx.fillRect(x + 2, base - 22, T - 4, 14); ctx.globalAlpha = 1; }
-}
-// the stone monkey idol (sitting, arms on knees, gold eyes that shine on a plate)
-function templeDrawIdol(st, t) {
-  const I = st.idol;
-  if (!I) return;
-  const x = I.fx * T, y = I.ty * T, wob = I.slideT > 0 && !reduceMotion ? Math.sin(t * 40) * 0.8 : 0;
-  ctx.save(); ctx.translate(x + T / 2 + wob, y + T);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 16, 3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#8c7a5a'; rr(-15, -12, 30, 12, 3); ctx.fill();                 // base
-  ctx.fillStyle = '#a8946c'; ctx.beginPath(); ctx.ellipse(0, -16, 12, 10, 0, 0, Math.PI * 2); ctx.fill();   // body
-  ctx.beginPath(); ctx.arc(-13, -26, 5, 0, Math.PI * 2); ctx.arc(13, -26, 5, 0, Math.PI * 2); ctx.fill(); // ears
-  ctx.beginPath(); ctx.arc(0, -27, 10, 0, Math.PI * 2); ctx.fill();               // head
-  ctx.fillStyle = '#c9b48a'; ctx.beginPath(); ctx.ellipse(0, -24, 7, 5.5, 0, 0, Math.PI * 2); ctx.fill();  // face
-  const eye = I.glow > 0 ? 'rgba(255,215,90,' + (0.6 + 0.4 * I.glow) + ')' : '#5a4a30';
-  ctx.fillStyle = eye; circle(-3.5, -27, 2); ctx.fill(); circle(3.5, -27, 2); ctx.fill();
-  ctx.strokeStyle = '#6b5636'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(0, -23, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(70,140,60,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-4, -2, 6, -8); ctx.stroke();
-  if (I.glow > 0) { ctx.globalAlpha = 0.3 * I.glow; ctx.fillStyle = C.gold; circle(0, -27, 14); ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.restore();
-  // pushing: a little effort ring on whoever pushes
-  for (const p of G.players) {
-    const k = I.pushT[p.id] / TEMPLE.pushHold;
-    if (k > 0.05 && p.alive) { ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(templeCx(p), p.y - 10, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); }
-  }
-}
-function templeDrawWater(st, t) {
-  for (const c of st.waterCols) {
-    const x = c * T, y = 16 * T;
-    ctx.fillStyle = 'rgba(70,170,200,0.85)'; ctx.fillRect(x, y + 6, T, H - y - 6);
-    ctx.fillStyle = 'rgba(200,245,255,0.9)';
-    ctx.beginPath(); ctx.moveTo(x, y + 9);
-    for (let i = 0; i <= 6; i++) ctx.lineTo(x + i * 5, y + 7 + (reduceMotion ? 0 : Math.sin(t * 3 + c * 1.7 + i * 0.9) * 1.6));
-    ctx.lineTo(x + T, y + 11); ctx.lineTo(x, y + 11); ctx.closePath(); ctx.fill();
-    if (st.lily) {
-      const ly = y + 2 + (reduceMotion ? 0 : Math.sin(t * 2 + c) * 1);
-      ctx.fillStyle = C.gold; ctx.beginPath(); ctx.ellipse(x + T / 2, ly + 4, 15, 5, 0, 0.3, Math.PI * 2 - 0.3); ctx.lineTo(x + T / 2, ly + 4); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ff8fc7'; circle(x + T / 2 + 6, ly + 2, 2.5); ctx.fill();
-    }
-  }
-}
-function templeDrawBanana(b, t) {
-  if (b.got) { if (b.pop > 0) { ctx.save(); ctx.globalAlpha = b.pop; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2; circle(b.x, b.y, 8 + (1 - b.pop) * 20); ctx.stroke(); ctx.restore(); } return; }
-  const y = b.y + (reduceMotion ? 0 : Math.sin(t * 2.4 + b.ph) * 2.5);
-  ctx.fillStyle = 'rgba(255,230,110,0.25)'; circle(b.x, y, 14); ctx.fill();
-  ctx.save(); ctx.translate(b.x, y); ctx.rotate(-0.4);
-  ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#a8790f'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(0, -8, 12, 0.35, Math.PI - 0.35); ctx.arc(0, -15, 15, Math.PI - 0.55, 0.55, true); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#6b4a20'; ctx.fillRect(9, -6, 3, 3);
-  ctx.restore();
-}
-function templeDrawTorch(tc, t) {
-  const x = tc.x, y = tc.feet;
-  ctx.fillStyle = '#6b5636'; ctx.fillRect(x - 3, y - 34, 6, 34); ctx.fillStyle = '#8c7a5a'; rr(x - 8, y - 40, 16, 8, 3); ctx.fill();
-  const lit = tc.on[0] || tc.on[1];
-  if (lit) {
-    const f = reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 13 + x);
-    ctx.fillStyle = 'rgba(255,200,90,0.3)'; circle(x, y - 48, 14 * f); ctx.fill();
-    ctx.fillStyle = '#ffb43a'; ctx.beginPath(); ctx.ellipse(x, y - 48, 6 * f, 10 * f, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.ellipse(x, y - 46, 3, 5 * f, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  for (let i = 0; i < 2; i++) { ctx.fillStyle = tc.on[i] ? PCOL[i] : '#5a4a30'; circle(x + (i ? 5 : -5), y - 30, 2.5); ctx.fill(); }
-}
-// the exit: a golden temple doorway with a sunny glow, and a light per player
-function templeDrawExit(st, t) {
-  const d = st.exit;
-  if (!d) return;
-  const locked = st.logic === 'sun' && !st.sunOpen;
-  ctx.fillStyle = '#7a6440'; rr(d.x - 6, d.y - 12, d.w + 12, d.h + 12, 6); ctx.fill();
-  ctx.fillStyle = C.gold; rr(d.x - 3, d.y - 9, d.w + 6, d.h + 9, 5); ctx.fill();
-  const g = ctx.createLinearGradient(0, d.y, 0, d.y + d.h); g.addColorStop(0, '#fff6cf'); g.addColorStop(1, C.glow);
-  ctx.fillStyle = locked ? '#3a2e1a' : g; rr(d.x + 3, d.y - 3, d.w - 6, d.h + 3, 4); ctx.fill();
-  templeGlyph('sun', d.x + d.w / 2, d.y - 16, 7, locked ? '#8c7a5a' : '#fff1a8');
-  for (let i = 0; i < 2; i++) {
-    const cx = d.x + d.w / 2 + (i === 0 ? -9 : 9), cy = d.y - 30;
-    circle(cx, cy, 5.5);
-    if (st.doorIn[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-}
-// Room 4: the Sun Door's carved order (on the wall over the chamber): done glyphs shine, the next one pulses
-function templeDrawSunCarving(st, t) {
-  if (!st.seq) return;
-  const n = st.seq.length, x0 = 13 * T + 4, w = 6 * T - 8, y0 = 6 * T + 6, cw = w / n;
-  ctx.fillStyle = 'rgba(40,30,14,0.75)'; rr(x0, y0, w, 52, 8); ctx.fill();
-  ctx.strokeStyle = '#c9a25a'; ctx.lineWidth = 2; rr(x0, y0, w, 52, 8); ctx.stroke();
-  for (let i = 0; i < n; i++) {
-    const pl = st.seq[i], cx = x0 + cw * (i + 0.5), cy = y0 + 22, done = i < st.seqI || st.sunOpen, next = i === st.seqI && !st.sunOpen;
-    if (next) { ctx.globalAlpha = reduceMotion ? 0.5 : 0.35 + 0.3 * Math.sin(t * 5); ctx.fillStyle = st.goldGlyph ? C.gold : '#fff1c0'; circle(cx, cy, 14); ctx.fill(); ctx.globalAlpha = 1; }
-    templeGlyph(pl.seq, cx, cy, 8.5, done ? TEMPLE_GLYPH[pl.seq].col : 'rgba(230,210,170,0.45)');
-    // a small arrow under each says which side it is on
-    ctx.fillStyle = done ? '#c8ffb0' : '#e8d8b0';
-    ctx.beginPath(); const ax = cx, ay = y0 + 42, s = pl.wing === 'L' ? -1 : 1; ctx.moveTo(ax + s * 6, ay); ctx.lineTo(ax - s * 2, ay - 4); ctx.lineTo(ax - s * 2, ay + 4); ctx.closePath(); ctx.fill();
-  }
-  // the sun over the chamber: rises when the order is done
-  const k = st.sunOpen ? Math.min(1, st.sunT / 1.2) : 0, sy = 11 * T - k * 40;
-  ctx.globalAlpha = 0.35 + 0.65 * k; templeGlyph('sun', W / 2, sy, 20 + k * 6, st.sunOpen ? '#ffd23f' : '#8c7a5a'); ctx.globalAlpha = 1;
-  if (k > 0) { ctx.globalAlpha = 0.25 * k; ctx.fillStyle = '#fff1a8'; circle(W / 2, sy, 60); ctx.fill(); ctx.globalAlpha = 1; }
-}
-// friendly critters that live in the temple (they only watch and cheer)
-function templeDrawCritters(st, t) {
-  const blink = (t % 3.3) < 0.12;
-  if (st.style === 'gate' || st.style === 'sun') {
-    // a toucan on a ledge
-    const x = st.style === 'gate' ? 830 : 90, y = st.style === 'gate' ? 106 : 152;
-    ctx.fillStyle = '#1c1a36'; ctx.beginPath(); ctx.ellipse(x, y, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.ellipse(x + 2, y - 2, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x + 5, y - 8); ctx.quadraticCurveTo(x + 22, y - 10, x + 20, y - 2); ctx.lineTo(x + 5, y - 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = blink ? '#1c1a36' : '#fff'; circle(x + 3, y - 8, 2); ctx.fill();
-  }
-  if (st.style === 'relay') {
-    // a frog on the moat's edge
-    const x = 420, y = 360, hop = reduceMotion ? 0 : Math.max(0, Math.sin(t * 1.3)) * 2;
-    ctx.fillStyle = '#6fd65a'; ctx.beginPath(); ctx.ellipse(x, y - 6 - hop, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x - 5, y - 13 - hop, 3.5, 0, Math.PI * 2); ctx.arc(x + 5, y - 13 - hop, 3.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = blink ? '#6fd65a' : '#1c1a36'; circle(x - 5, y - 13 - hop, 1.5); ctx.fill(); circle(x + 5, y - 13 - hop, 1.5); ctx.fill();
-  }
-  if (st.style === 'idol') {
-    // a sleepy tapir napping in the middle hall
-    const x = 650, y = 474;
-    ctx.fillStyle = '#5a5470'; ctx.beginPath(); ctx.ellipse(x, y - 12, 26, 13, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e8e4f0'; ctx.beginPath(); ctx.ellipse(x + 2, y - 13, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#5a5470'; ctx.beginPath(); ctx.ellipse(x + 26, y - 12, 10, 8, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x + 36, y - 9, 6, 3, 0.4, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1c1a36'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + 27, y - 14, 2.5, 0.2, Math.PI - 0.2); ctx.stroke();
-    if (!reduceMotion) for (let k = 0; k < 3; k++) { const ph = (t * 0.5 + k / 3) % 1; ctx.globalAlpha = 1 - ph; text('z', x + 30 + ph * 16 + k * 4, y - 30 - ph * 30, 10 + k * 3, '#e8e4f0', 'center'); }
-    ctx.globalAlpha = 1;
-  }
-  if (st.style === 'sun') {
-    // a helpful capybara on the balcony, and a parrot
-    const x = 420, y = 150;
-    ctx.fillStyle = '#a8784a'; ctx.beginPath(); ctx.ellipse(x, y - 11, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x - 14, y - 15, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1c1a36'; circle(x - 17, y - 17, 1.6); ctx.fill();
-    ctx.fillStyle = '#ffb3d9'; ctx.beginPath(); ctx.ellipse(x - 2, y - 24, 4, 2, 0, 0, Math.PI * 2); ctx.fill();   // (a flower on its head)
-    const px = 870, py = 152;
-    ctx.fillStyle = '#ff4a4a'; ctx.beginPath(); ctx.ellipse(px, py - 10, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#5bc8ff'; ctx.beginPath(); ctx.ellipse(px - 2, py - 6, 4, 8, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(px + 5, py - 16); ctx.lineTo(px + 10, py - 13); ctx.lineTo(px + 5, py - 11); ctx.fill();
-    ctx.fillStyle = blink ? '#ff4a4a' : '#fff'; circle(px + 2, py - 15, 1.8); ctx.fill();
-  }
-}
-// Mango the monkey: swings down to point the way after a stall, and cheers dashes
-function templeDrawMango(st, t) {
-  const m = st.mango, big = templeBig(), s = big ? 1.3 : 1, x = m.x, y = m.y, boxes = [];
-  // the vine he hangs from
-  ctx.strokeStyle = C.ropeDark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y - 22 * s); ctx.stroke();
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const bounce = m.cheer > 0 && !reduceMotion ? Math.sin(m.cheer * 18) * 3 : 0;
-  ctx.translate(0, bounce);
-  ctx.fillStyle = '#8a5a2e';
-  ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, -22); ctx.stroke();                 // arm up on the vine
-  ctx.beginPath(); ctx.moveTo(8, 10); ctx.quadraticCurveTo(22, 14, 18, 26); ctx.stroke(); // tail
-  ctx.beginPath(); ctx.ellipse(0, 4, 10, 12, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, -10, 10, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(-10, -11, 4.5, 0, Math.PI * 2); ctx.arc(10, -11, 4.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f2c99a'; ctx.beginPath(); ctx.ellipse(0, -8, 7, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 5, 6, 7, 0, 0, Math.PI * 2); ctx.fill();
-  const blink = (m.t % 3.7) < 0.13;
-  ctx.fillStyle = '#1c1a36';
-  if (blink) { ctx.fillRect(-5 + m.face, -11, 4, 1.4); ctx.fillRect(1 + m.face, -11, 4, 1.4); }
-  else { circle(-3 + m.face, -10.5, 1.8); ctx.fill(); circle(3 + m.face, -10.5, 1.8); ctx.fill(); }
-  ctx.strokeStyle = '#1c1a36'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(m.face * 0.5, -6, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.restore();
-  boxes.push({ x0: x - 22 * s, y0: y - 34 * s, x1: x + 26 * s, y1: y + 28 * s });
-  const say = m.sayT > 0 ? m.say : m.on ? m.hint : '';
-  if (say) {
-    const fs = big ? 17 : 13;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(say).width + 18, h = fs + 10, bx = clamp(x + 24 * s, 6, W - w - 6), by = clamp(y - 10 * s - h / 2, 78, H - h - 8);
-    const bx2 = bx + w > W - 6 ? clamp(x - 24 * s - w, 6, W - w - 6) : bx;
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = m.on && m.sayT <= 0 ? C.gold : '#8a5a2e'; ctx.lineWidth = 2; rr(bx2, by, w, h, 9); ctx.fill(); ctx.stroke();
-    text(say, bx2 + w / 2, by + h / 2 + 0.5, fs, '#3a3070', 'center', 'body');
-    boxes.push({ x0: bx2, y0: by, x1: bx2 + w, y1: by + h });
-  }
-  if (m.on && m.sayT <= 0) {
-    const ay = y + 34 * s + (reduceMotion ? 0 : Math.sin(t * 6) * 3);
-    ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x, ay + 10); ctx.lineTo(x - 8, ay); ctx.lineTo(x + 8, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  return boxes;
-}
-// a dark chip with a coloured title and an optional second line (job hints)
-function templeChip(t1, t2, x, y, col, avoid) {
-  const z = templeBig() ? 1.6 : 1, f1 = Math.round(13 * z), f2 = Math.round(12 * z);
-  ctx.font = '700 ' + f1 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let w = ctx.measureText(t1).width;
-  if (t2) { ctx.font = '700 ' + f2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; w = Math.max(w, ctx.measureText(t2).width); }
-  w = Math.min(W - 16, w + 22 * z); const h = (t2 ? 38 : 22) * z;
-  const x0 = clamp(x - w / 2, 8, W - 8 - w);
-  let y0 = clamp(y - h, 78, H - 8 - h);
-  for (const b of avoid || []) if (x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && y0 < b.y1 + 4 && y0 + h > b.y0 - 4) y0 = b.y0 - h - 6 >= 78 ? b.y0 - h - 6 : b.y1 + 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x0, y0, w, h, 10 * z); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(x0, y0, w, h, 10 * z); ctx.stroke();
-  text(t1, x0 + w / 2, y0 + 11 * z, f1, col, 'center', 'body');
-  if (t2) text(t2, x0 + w / 2, y0 + 28 * z, f2, C.paper, 'center', 'body');
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-function templeDraw() {
-  const st = G.mst;
-  if (!st.doors) return;
-  const t = G.clock;
-  templeDrawBack(st);
-  templeDrawCritters(st, t);
-  if (st.logic === 'sun') templeDrawSunCarving(st, t);
-  templeDrawWater(st, t);
-  for (const tc of st.torches) templeDrawTorch(tc, t);
-  templeDrawExit(st, t);
-  for (const pl of st.plates) templeDrawPlate(st, pl, t);
-  for (const d of st.doors) templeDrawDoor(st, d, t);
-  templeDrawIdol(st, t);
-  for (const b of st.bananas) templeDrawBanana(b, t);
-}
-function templeDrawTop() {
-  const st = G.mst;
-  if (!st.doors) return;
-  const t = G.clock, big = templeBig(), boxes = [];
-  // hold ▼ rings (going back to your torch)
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.downT <= TEMPLE.backShow) continue;
-    const f = clamp(P.downT / TEMPLE.backHold, 0, 1), rs = big ? 1.5 : 1, cx = templeCx(p), ry = p.y - 14 * rs;
-    ctx.lineWidth = 3 * rs; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; circle(cx, ry, 9 * rs); ctx.stroke();
-    ctx.strokeStyle = '#ffe9a8'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, ry, 9 * rs, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  for (const q of templeDrawMango(st, t)) boxes.push(q);
-  // job hints over each person (never for the computer): for a while when a step starts, and again when it drags on
-  const pl = templePlan(st);
-  const show = st.phase === 'play' && G.introT <= 0 && (st.stepT < TEMPLE.chipT || st.stepT > TEMPLE.chipAgain);
-  if (show) {
-    ctx.save(); if (st.stepT > TEMPLE.chipAgain && !reduceMotion) ctx.globalAlpha = 0.82 + 0.18 * Math.sin(t * 5);
-    for (const id of [0, 1]) {
-      const p = G.players[id], j = pl.jobs[id];
-      if (!p.alive || !j || !j.say || templeCpu(id)) continue;
-      let line = j.say;
-      // 1-player mode: say what the computer does instead of telling the person to do its part
-      const o = 1 - id;
-      if (templeCpu(o) && pl.jobs[o] && pl.jobs[o].k === 'hold' && j.k === 'wait') line = j.say + ' (' + NAMES[o] + ' holds the plate)';
-      const far = Math.abs(templeCx(p) - (st.pl[id].spot.x + PW / 2)) > 100 || Math.abs(p.y - st.pl[id].spot.y) > 40;
-      const extra = j.k === 'back' ? '' : st.pl[id].lost ? 'Can’t get there? ' + templeBackKey(id) + ' to go back to your torch' : st.stallT > 30 && far ? 'Stuck? ' + templeBackKey(id) + ' to go back to your torch' : '';
-      boxes.push(templeChip(NAMES[id] + ': ' + line, extra, templeCx(p), p.y - 22, PCOL[id], boxes));
-    }
-    ctx.restore();
-  }
-  // pops (Dash!, Squeeze!, Splash!)
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6);
-    let y = clamp(q.y - q.t * 26, 86, H - 20);
-    // (never on top of a hint chip or Mango: go just above it)
-    for (const b of boxes) if (x + w / 2 > b.x0 && x - w / 2 < b.x1 && y + size * 0.55 > b.y0 && y - size * 0.55 < b.y1) y = Math.max(86, b.y0 - size * 0.6 - 2);
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.3 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-  }
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3), last = G.level.def.roomIndex >= G.level.def.roomCount - 1;
-    bigText(last ? 'Temple cleared!' : 'Room clear!', W / 2, 230, 44, C.gold, 0.6 + 0.4 * k);
-  }
-}
-function templeHud() {
-  const st = G.mst;
-  if (!st.stats) return;
-  const big = templeBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const wh = st.stats.whoops[0] + st.stats.whoops[1];
-  const parts = [[fmtTime(G.time), C.paper], ['🍌 ' + st.stats.bananas + '/' + st.stats.bananasTotal, '#ffe066'], ['Whoopsies ' + wh, wh ? '#ffd0b0' : C.paper]];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(q => ctx.measureText(q[0]).width), gap = fs;
-  const w = ws.reduce((a, b) => a + b, 0) + gap * 2 + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  parts.forEach((q, i) => { text(q[0], x, cy, fs, q[1], 'left', 'body'); x += ws[i] + gap; });
-  // gold help chips under it
-  let gy = 12 + h + 6;
-  for (const [on, s] of [[st.goldDoors, st.goldLv >= 2 ? 'SUPER GOLD SAND' : 'GOLD SAND'], [st.lily, 'GOLD LILY PADS'], [st.goldGlyph, 'GOLD GLYPHS']]) {
-    if (!on) continue;
-    const fs2 = big ? 15 : 11;
-    ctx.font = '700 ' + fs2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w2 = ctx.measureText(s).width + 20;
-    pill(W - 14, gy, w2, fs2 + 10, 'right');
-    text(s, W - 24, gy + (fs2 + 10) / 2 + 0.5, fs2, C.gold, 'right', 'body');
-    gy += fs2 + 14;
-  }
-  // the door timer: a closing door that someone is near, with its time left as a shrinking bar
-  let best = null;
-  for (const d of st.doors) {
-    if (d.want || d.perm || d.sun || d.cover >= d.h || !templePassable(d)) continue;
-    const near = G.players.some(p => p.alive && Math.abs(templeCx(p) - d.cx) < 260);
-    if (!near) continue;
-    const left = templeTimeLeft(st, d);
-    if (!best || left < best.left) best = { d, left };
-  }
-  const ny = big ? 60 : 50;
-  if (best) {
-    const d = best.d, gl = TEMPLE_GLYPH[d.glyph], full = d.close * templeSlow(st) * (d.h - PH - 1) / d.h;
-    const fs3 = big ? 18 : 13, bw = big ? 300 : 220, bh = big ? 40 : 30, y = ny;
-    pill(W / 2, y, bw, bh, 'center');
-    templeGlyph(d.glyph, W / 2 - bw / 2 + 18, y + bh / 2, big ? 8 : 6.5, gl.col);
-    text(gl.word[0].toUpperCase() + gl.word.slice(1) + ' door ' + best.left.toFixed(1) + ' s', W / 2 - bw / 2 + 32, y + bh / 2 + 0.5, fs3, C.paper, 'left', 'body');
-    const bx = W / 2 + (big ? 30 : 22), barW = W / 2 + bw / 2 - 14 - bx;
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(bx, y + bh / 2 - 4, barW, 8, 4); ctx.fill();
-    ctx.fillStyle = st.goldDoors ? C.gold : gl.col; rr(bx, y + bh / 2 - 4, Math.max(8, barW * clamp(best.left / full, 0, 1)), 8, 4); ctx.fill();
-  }
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 19 : 14, nh = big ? 34 : 26, yy = best ? ny + (big ? 46 : 36) : ny;
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = Math.min(W - 20, ctx.measureText(n.s).width + 32);
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, yy, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, yy, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, yy + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-}
-
-// medal (MODES.temple.medals, js/medals.js): [seconds, whoopsies] for Gold and Silver
-const TEMPLE_MEDAL = { gold: [120, 3], silver: [240, 10] };   // (bots: a good pair ~1:00, slow 1-player people 1:25-2:10)
 MODES.temple = {
-  medals: { bronze: 'Get through the Sun Door', goals: [{ key: 'time', gold: TEMPLE_MEDAL.gold[0], silver: TEMPLE_MEDAL.silver[0] },
-    { key: 'whoopsies', gold: TEMPLE_MEDAL.gold[1], silver: TEMPLE_MEDAL.silver[1], word: 'whoopsie' }] },
-  medalValues() { const s = G.mst.stats; return s ? { whoopsies: s.whoops[0] + s.whoops[1] } : {}; },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump' },
+  medals: { bronze: 'Both reach the golden shrine', goals: [{ key: 'time', gold: 150, silver: 240 }, { key: 'bananas', gold: 34, silver: 22, more: true, word: 'golden banana' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medalValues() { return { bananas: Pickups.got }; },
+  stats() { return [['Golden bananas', Pickups.got + ' of ' + Pickups.total]]; },
+
   setup(st, L) {
-    const lv = LEVELS[G.levelIndex], total = (lv.rooms || []).reduce((n, r) => n + r.map.join('').split('z').length - 1, 0);
-    st.stats = { whoops: [0, 0], dashes: [0, 0], held: [0, 0], bananas: 0, bananasBy: [0, 0], bananasTotal: total, squeezes: 0, pushes: 0, resets: 0, backs: 0, roomT: [], gold: [] };
-    templeRoom(st, L);
+    const gy = TD.gy; Object.assign(st, { part: -1, look: 0, door: {}, gone: [], idol: TD.idols.map((q, i) => ({ ...q, t: i * 0.7, open: 0, seen: 0, gust: 0 })), froz: 0, phase: 0, trap: 'set', trapT: 0, best: 0, gey: 0, chase: 'sleep', k: 0, ct: 0, bash: 0, hits: 0, slam: 0, sun: 0, done: 0, gate: 0, mango: 0, crumb: [], bit: 0 });
+    for (const k of 'ABCSIK') st.door[k] = 0; st.bridge = 0;
+    st.lily = [10.2, 13.3].map((x, i) => Movers.add({ kind: 'lily', i, x: x * T, y: gy + 14, w: 66, h: 10, dip: 0, thin: true }));
+    st.slab = TD.slabs.map(x => Movers.add({ kind: 'slab', x: x * T, y: gy, w: 90, h: 22, t: 0, d: 0 }));
+    st.disc = Movers.add({ kind: 'disc', x: 147 * T, y: 44 * T, w: 6 * T, h: 18, off: true });
+    Pools.add({ x: 9 * T - 2, y: gy + 20, w: 7 * T + 4, h: 170 }); Pools.add({ x: 102 * T - 2, y: gy + 66, w: 15 * T + 4, h: 150 }); Pools.add({ x: 122 * T - 2, y: gy + 66, w: 16 * T + 4, h: 150 });
+    st.well = Pools.add({ x: 145 * T, y: 44 * T, w: 10 * T, h: 2 * T });
+    st.snake = { x: 151 * T, y: 26 * T, a: -1.2, jaw: 0, v: 0, trail: [] };
+    const B = (n, x0, y0, x1, y1, up = 0) => Pickups.line('banana', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
+    B(3, 10.8, 22.4, 14.6, 22.4, 26); B(3, 21.6, 21, 23.4, 21); B(2, 51, 22.8, 53, 22.8); B(2, 77.6, 19.6, 80, 19.6); B(3, 89, 22.8, 95.6, 22.8, 60); B(3, 104.6, 21.8, 113.8, 21.8); B(3, 124.7, 21.8, 134.3, 21.8); B(2, 147, 37.6, 152.8, 37.6); B(2, 147, 31.6, 152.8, 31.6); B(2, 147, 26, 152.8, 26); B(2, 164.7, 13.6, 169, 12.2); B(2, 174.6, 11.2, 176.4, 11.2); B(4, 187, 14.8, 193, 14.8); B(4, 205, 14.6, 213.6, 14.6, 14); B(3, 224, 14.8, 227, 14.8, 30);
+    this.dress(gy);
   },
-  room(k, L) { templeRoom(G.mst, L); },
-  pre(dt) { const st = G.mst; if (st.doors) templePre(st, dt); },
-  step(dt) { const st = G.mst; if (st.doors) templeStep(st, dt); },
-  draw() { templeDraw(); },
-  drawTop() { templeDrawTop(); },
-  hud() { templeHud(); },
-  onRespawn(p) {
-    const st = G.mst;
-    if (!st.pl) return;
-    const P = st.pl[p.id]; P.px = p.x; P.py = p.y; p.downLatch = true;
-    for (const d of st.doors) d.side[p.id] = templeCx(p) < d.cx ? -1 : 1;
-    templePop(st, templeCx(p), p.y - 14, 'Boing!', '#9fe3ff', 16);
+
+  dress(gy) {
+    const ry = TD.ry, P = (l, x, y, box, key, paint, o) => Props.add(l, x * T, y, box, 'td' + key, paint, o);
+    const G1 = { leaf: '#3f9a4a' }, G2 = { leaf: '#5fb24a' }, giant = (x, h, w, s, lf) => P('back', x, gy + 6, [-w * 5, -h - w * 3, w * 5, 14], 'giant' + s, c => JK.giant(c, 0, 0, h, w, { leaf: lf || '#3f8f4c', trunk: '#7a5a44' }, s), { sway: 0.4 });
+    const fe = (x, y, s, sd, l = 'mid') => P(l, x, y + 3, [-s * 1.3, -s * 1.3, s * 1.3, 8], 'fern' + s + sd, c => Brush.fern(c, 0, 0, s, { leaf: '#4fae52' }, sd)), bu = (x, y, s, sd, l = 'back', pal = G1) => P(l, x, y + 4, [-s * 1.4, -s * 1.5, s * 1.4, 8], 'bush' + s + sd, c => Brush.bush(c, 0, 0, s, pal, sd)), rk = (x, y, s, sd) => P('back', x, y + 3, [-s * 1.4, -s * 1.4, s * 1.4, 8], 'rock' + s + sd, c => Brush.rock(c, 0, 0, s, { moss: '#6fae5c' }, sd));
+    const col = (x, y, h, w, sd, o = {}, l = 'back', tint = '#8f9a78') => P(l, x, y + 2, [-w, -h - 12, w, 10], 'col' + h + w + sd + tint, c => JK.column(c, 0, -h, 0, w, tint, sd, o)), palm = (x, s, sd) => P('back', x, gy + 4, [-s * 0.7, -s * 1.15, s * 0.7, 10], 'palm' + s + sd, c => Brush.tree(c, 0, 0, s, { leaf: '#56b04c', trunk: '#7d6246' }, sd, 'palm'), { sway: 1.4 });
+    // 1 the forest
+    giant(1.4, 330, 44, 1); giant(18.4, 400, 50, 2, '#4a9c50'); palm(7.6, 190, 3); palm(25.6, 220, 6); bu(5.4, gy, 38, 1); bu(16.8, gy, 34, 3, 'back', G2); bu(27.6, gy, 40, 4); fe(8.2, gy, 34, 1); fe(16.4, gy, 40, 2); fe(25.4, gy, 34, 3); fe(31, gy, 40, 5); rk(19.4, gy, 28, 2); rk(30.8, gy, 34, 6); col(24.8, gy, 120, 34, 2, { moss: 1.2 }); col(20.2, gy, 74, 34, 5, { moss: 1.4, band: 0 });
+    P('back', 5, gy + 4, [-60, -90, 60, 10], 'headA', c => JK.idolHead(c, 60, '#93906c', { seed: 1 })); for (const x of [9.1, 15.8]) P('front', x, gy + 8, [-46, -70, 46, 10], 'reed' + x, c => Brush.reeds(c, 0, 0, 48, {}, 3), { sway: 3 });
+    P('mid', 36.5, gy, [-262, -500, 262, 8], 'jaguar', TDart.jaguar);
+    // 2, 3 the halls: columns, pots, roots through the roof
+    for (const [x, sd] of [[50.4, 3], [66.4, 4], [70.4, 6], [87.6, 7], [97.2, 2], [104.8, 5], [115, 8], [124, 3], [136.4, 9], [142.4, 4]]) col(x, gy + (x > 102 && x < 117 || x > 122 && x < 138 ? 200 : 0), 300 + (x > 102 && x < 117 || x > 122 && x < 138 ? 200 : 0), 42, sd, { vine: 0.4, glow: '#9df0c4', moss: 0.9 }, 'back', '#6f8f78');
+    TD.idols.forEach((q, i) => P('back', q.x, gy - 16, [-140, -262, 140, 24], 'idol' + i, c => { Brush.stones(c, -96, -4, 192, 22, '#6f8f78', 4 + i, { row: 11, moss: 1 }); JK.idolHead(c, 184, ['#93a07a', '#9c9468', '#86a08c'][i], { seed: i }); }));
+    for (const [x, s] of [[44, 1], [57.4, 2], [82, 3], [88.6, 4], [100.8, 5], [120.4, 6], [140, 7], [143.6, 2]]) P('mid', x, gy + 1, [-26, -44, 26, 8], 'pot' + s, c => TDart.pot ? TDart.pot(c, s) : 0);
+    for (let i = 0; i < 26; i++) { const x = 40.5 + i * 4.05, len = 26 + (i * 37) % 74; P('mid', x, 14 * T - 4, [-26, -6, 26, len + 14], 'hang' + i, c => JK.vine(c, 0, -4, (i % 3 - 1) * 8, len, 0, i, '#4c9a48'), { sway: 2 }); }
+    for (const x of [48.4, 62, 86.4, 101.4, 121.4, 138.6, 156.4]) fe(x, gy, 26 + (x * 7 | 0) % 10, (x | 0) % 5);
+    // 4 the well: its altar and the room over it
+    P('mid', 150, gy, [-40, -60, 40, 6], 'altar', TDart.altar); for (const [x, y] of [[145.6, 42], [154.2, 42], [145.5, 36], [154.4, 30]]) fe(x, y * T, 22, 4);
+    // 5, 6 the roof
+    for (const [x, s] of [[163, 1], [184, 2], [209, 3], [218.6, 4]]) P('back', x, ry + 2, [-150, -300, 150, 10], 'arch', TDart.arch);
+    for (const [x, h, sd] of [[172, 150, 3], [190, 96, 5], [196.6, 190, 7], [202.8, 120, 2], [231.4, 230, 6], [215.6, 80, 8]]) col(x, ry, h, 40, sd, { vine: 0.5, glow: '#ffe9a0', band: h > 100 ? 1 : 0 }, 'back', '#b98a5c');
+    for (const x of [158.2, 166.8, 181.8, 194.6, 203, 216.4, 220, 231]) fe(x, ry, 26 + x % 9, x % 5 | 0); for (const x of [161.4, 177.4, 185, 202, 217.4, 232]) bu(x, ry, 28, x % 6 | 0, 'back', { leaf: '#8a9a45' });
+    P('back', 225.5, ry - 150, [-110, -110, 110, 110], 'dial', TDart.dial); P('back', 225.5, ry, [-60, -60, 60, 8], 'dialfoot', c => { Brush.stones(c, -46, -52, 92, 54, '#b98a5c', 6, { row: 13, moss: 0.6 }); });
+    P('mid', 238.2, ry - 74, [-30, -40, 30, 20], 'gidol', TDart.idol); P('mid', 238.2, ry, [-40, -80, 40, 6], 'shrine', c => { Brush.stones(c, -20, -74, 40, 76, '#d9a94e', 4, { row: 13, moss: 0 }); c.fillStyle = '#fff0ac'; c.fillRect(-26, -78, 52, 6); });
   },
-  stats() {
-    const s = G.mst.stats, wh = s.whoops[0] + s.whoops[1];
-    const words = wh === 0 ? 'Not one whoopsie! Temple masters!' : wh <= 3 ? 'Super door dashing, explorers!' : 'Lots of splashes, and you made it together!';
-    return [
-      { label: 'Whoopsies', values: s.whoops.slice() },
-      { label: 'Golden bananas', value: s.bananas + ' of ' + s.bananasTotal },
-      { label: 'Dashes', values: s.dashes.slice() },
-      words,
-      'Plates held: Pip ' + Math.round(s.held[0]) + ' s, Bo ' + Math.round(s.held[1]) + ' s · Squeezes ' + s.squeezes + ' · Idol pushes ' + s.pushes + (s.gold.length ? ' · Help: ' + s.gold.join(', ') : ''),
-    ];
+
+  // ---------- 2 the eyes
+  eyes(st, dt) {
+    for (const q of st.idol) {
+      const near = G.players.some(p => p.alive && p.x > (q.a - 8) * T && p.x < (q.b + 4) * T && p.y > 13 * T && p.y < 25 * T); q.gust = Math.max(0, q.gust - dt * 1.6); q.seen -= dt;
+      if (near) q.t += dt; else if (q.t > 2.3 || q.t < 0) q.t = 0.3;
+      const was = q.on; if (q.t > 3.6) q.t = 0; q.warn = q.t > 1.75 && q.t < 2.3; q.on = q.t >= 2.3; q.open = approach(q.open, q.on ? 1 : q.warn ? 0.22 + 0.1 * Math.sin(q.t * 40) : 0, dt * 9); if (q.on && !was) Sfx.play('tdEyes');
+      if (!q.on || q.t < 2.46) continue;
+      for (const p of G.players) { const x = (p.x + p.w / 2) / T; if (!p.alive || p.stun > 0 || x < q.a || x > q.b || p.y < 14 * T || p.y > 25 * T) continue; if (Math.abs(p.vx) < 26 && p.grounded) continue;
+        p.vx = -430; p.carryVx = -200; p.vy = -250; p.stun = 0.75; p.knockT = 0.5; q.gust = 1; q.seen = 1.2; Sfx.play('tdAchoo'); FX.word('ACHOO!', q.x * T, TD.gy - 150, '#c9ffd8', 26); FX.leaves(q.x * T, TD.gy - 60, 18); FX.smoke(q.x * T, TD.gy - 60, 6, 'rgba(210,255,220,0.6)', 14); Cam.kick(-8, 0); st.sneezes = (st.sneezes || 0) + 1; }
+    }
+  },
+  // ---------- 3 slabs and blades
+  sinking(st, dt) {
+    const L = G.level, held = L.plates.some(p => p.letter === 'd' && p.down); if (held !== st.held) { if (dt && st.held !== undefined && G.players.some(p => p.x > 96 * T && p.x < 142 * T)) Sfx.play(held ? 'tdThud' : 'tdStone', 1.4); st.held = held; }
+    st.froz = approach(st.froz, held ? 1 : 0, dt * 3); if (!held) st.phase += dt * 1.9;
+    st.blade = TD.blades.map((x, i) => { const free = Math.sin(st.phase + i * 1.3) * 0.86, a = free + (1.22 * (free < 0 ? -1 : 1) - free) * st.froz; return { x: x * T, a, bx: x * T + Math.sin(a) * 256, by: 14 * T + Math.cos(a) * 256, v: Math.cos(st.phase + i * 1.3) }; });
+    if (!held) for (const b of st.blade) { if (Math.abs(b.a) < 0.05 && !b.w && !reduceMotion && Math.abs(G.players[0].x - b.x) < 400 && !(st.whT > 0)) { Sfx.play('tdBlade'); st.whT = 0.4; } for (const p of G.players) if (p.alive && !(p.stun > 0) && Math.hypot(p.x + p.w / 2 - b.bx, p.y + p.h / 2 - b.by) < 42) { p.vx = Math.sign(b.v) * 420; p.carryVx = p.vx; p.vy = -300; p.stun = 0.6; p.knockT = 0.5; Sfx.play('bonk'); FX.hit(p.x + 11, p.y + 13, { k: 0.8, dir: b.v > 0 ? 0 : 3.14 }); } }
+    st.whT = (st.whT || 0) - dt;
+    for (const m of st.slab) { const on = m.on[0] || m.on[1]; if (held) { m.d = approach(m.d, 0, dt * 70); m.t = 0; } else if (on) { m.t += dt; if (m.t > 0.5) m.d = Math.min(120, m.d + dt * (40 + m.t * 50)); else if (Math.random() < dt * 20) FX.dust(m.x + Math.random() * 90, TD.gy + 20, 0, 1); } else { m.t = Math.max(0, m.t - dt * 2); if (m.t <= 0) m.d = approach(m.d, 0, dt * 80); } Movers.to(m, m.x, TD.gy + m.d); }
+  },
+
+  // ---------- 4 the well
+  floor(st, open) { const g = G.level.grid; for (let x = TD.trap[0]; x <= TD.trap[1]; x++) g[24][x] = open ? '.' : '%'; for (const y of TD.planks) for (let x = 148; x < 152; x++) g[y][x] = open === 1 ? '.' : '='; },
+  wellStep(st, dt) {
+    const ps = G.players, L = G.level, W2 = st.well, feet = p => p.y + p.h, inn = p => p.x > 146 * T && p.x < 153 * T;
+    if (st.trap === 'set') { if (ps.every(p => p.alive && p.grounded && p.x > 147 * T && p.x + p.w <= 153 * T + 1 && p.y < 25 * T)) { st.trap = 'grab'; st.trapT = 0; Sfx.play('tdStone'); } return; }
+    if (st.trap === 'grab') { st.trapT += dt; if (st.trapT > 0.25 && st.trapT < 1) { fxShake(0.12); if (Math.random() < dt * 30) FX.dust((147 + Math.random() * 6) * T, TD.gy, 0, 2); } if (st.trapT > 0.95) { st.trap = 'fall'; st.trapT = 0; this.floor(st, 1); for (let i = 0; i < 6; i++) FX.shards((147.5 + i) * T, TD.gy + 14, 5, ['#a59c6c', '#d8cf9c', '#5d5a42'], 240); Sfx.play('tdThud'); fxShake(0.4); FX.word('Whoops!', 150 * T, TD.gy - 40, '#ffd447', 26); ps.forEach(p => { p.vx = 0; p.stun = 0.2; }); } return; }
+    if (st.trap === 'fall') { st.trapT += dt; L.sw.I.keep = L.sw.K.keep = 0.3; ps.forEach((p, i) => { if (p.alive && feet(p) > 25 * T && feet(p) < 41 * T) { p.x += clamp((148.7 + i * 1.8) * T - p.x, -120 * dt, 120 * dt); p.vy = Math.min(p.vy, 760); } }); if (st.trapT > 0.4 && ps.every(p => p.alive && feet(p) > 41.5 * T && p.grounded)) { st.trap = 'climb'; st.trapT = 0; this.floor(st, 2); L.sw.I.keep = L.sw.K.keep = 0; st.well.y = 44 * T; st.best = 0; Cam.kick(0, 10); HUD.chapter('The Flooding Well', 'Hold the hatch, climb, then the other way round'); } return; }
+    if (st.trap === 'climb') {
+      st.trapT += dt; const low = Math.max(...ps.map(p => (p.alive ? feet(p) : 0))), all = r => ps.every(p => p.alive && p.grounded && feet(p) <= r * T + 2); if (st.best < 1 && all(36)) st.best = 1; if (st.best < 2 && all(30)) st.best = 2;
+      const gap = W2.y - low, v = st.trapT < 1.2 ? 26 : clamp(13 + gap * 0.075, 12, 38); W2.y = Math.max(24 * T + 24, W2.y - v * dt); W2.h = 42 * T - W2.y; if (Math.random() < dt * 8) FX.bubbles((145.5 + Math.random() * 9) * T, W2.y + 20, 1); st.gurT = (st.gurT || 0) - dt; if (st.gurT <= 0) { st.gurT = 1.6; Sfx.play('tdSlither'); }
+      if (all(24)) { st.trap = 'disc'; st.trapT = 0; Sfx.play('tdRush'); } return;
+    }
+    if (st.trap === 'disc') {
+      st.trapT += dt; W2.y += (24 * T + 6 - W2.y) * Math.min(1, dt * 2.5); W2.h = 42 * T - W2.y; const m = st.disc; if (m.off) { m.y = 27 * T; if (!ps.some(p => p.alive && inn(p) && feet(p) > 24 * T + 3 && p.y < 28 * T)) m.off = false; }
+      const both = m.on[0] && m.on[1]; Movers.to(m, m.x, m.y + (24 * T + Math.sin(st.trapT * 3) * 2 - m.y) * Math.min(1, dt * 4)); st.wait = both ? (st.wait || 0) + dt : 0; if (Math.random() < dt * (both ? 40 : 8)) FX.bubbles((147.5 + Math.random() * 5) * T, 24 * T, 1); if (both) fxShake(0.05); if (st.wait > 0.7) { st.trap = 'geyser'; st.trapT = 0; st.gv = 0; Sfx.play('tdRush'); fxShake(0.45); Cam.kick(0, -12); FX.word('WHOOOSH!', 150 * T, 22 * T, '#c4f0ff', 28); } return;
+    }
+    if (st.trap === 'geyser') { st.trapT += dt; const m = st.disc; st.gv = Math.min(620, st.gv + 900 * dt); const top = 16 * T - 4, y = Math.max(top, m.y - st.gv * dt); if (y === top && !st.up) { st.up = true; ps.forEach((p, i) => { if (m.on[i]) { p.vy = -420; p.onMover = null; p.vx = 120; } }); FX.splash(150 * T, top, 2.4); Sfx.play('splash'); } Movers.to(m, m.x, y); if (Math.random() < dt * 60) FX.splash((147.3 + Math.random() * 5.4) * T, y + 16, 0.25); if (ps.every(p => p.alive && p.x > 153.2 * T && feet(p) <= 16 * T + 2)) { st.trap = 'out'; st.trapT = 0; m.off = true; } return; }
+    if (st.trap === 'out') { st.trapT += dt; st.disc.y += 500 * dt; }
+  },
+  drown(st, p) {
+    // the water got one of them: both back to the last hatch they made it through
+    Pools.splash(p.x + p.w / 2, st.well, 1.6); FX.word('Glug!', p.x, st.well.y - 20, '#c4f0ff', 24); const r = [42, 36, 30][st.best]; G.players.forEach(q => { G.safe[q.id] = null; G.spawnPts[q.id] = { x: (148.6 + q.id * 1.6) * T, y: r * T - PH }; if (st.best) G.spawnPts[q.id].x = (145.4 + q.id * 7.4) * T; }); kill(p); const o = other(p); if (o.alive) { kill(o); G.falls--; } st.well.y = r * T + 110; st.trapT = 0;
+  },
+
+  // ---------- 5 the serpent
+  coil(s, x, y) { s.x = x; s.y = y; s.trail = []; for (let i = 0; i < 120; i++) s.trail.push([x - i * 5, y + Math.sin(i * 0.12) * 14 + Math.min(90, i * 1.2)]); },
+  cells(ch, k) { const g = G.level.grid, x = k === 'S' ? 179 : TD.slam; for (let y = 12; y < 16; y++) g[y][x] = ch; },
+  restart(st) {
+    // back to the start of this stretch, with the serpent where it was then
+    const L = G.level, s = st.snake, g = L.grid; for (const q of st.crumb) g[16][q.x] = '%'; st.crumb = []; st.bash = 0; st.hits = 0; st.ct = 0; st.sun = Math.min(st.sun, 0); s.jaw = 0; s.v = 0;
+    if (st.k === 0) { this.coil(s, 151 * T, 25 * T); s.trail = []; st.chase = 'rise'; L.sw.S.keep = 0; } if (st.k === 1) { this.cells('S', 'S'); L.sw.S.keep = 0; this.coil(s, 172 * T, 13 * T); st.chase = 'bash'; st.ct = -0.6; } if (st.k === 2) { this.cells('%', 'Z'); st.slam = 1; this.coil(s, 192 * T, 13 * T); st.chase = 'bash'; st.ct = -0.6; } if (st.k === 3) { this.coil(s, 210 * T, 11 * T); st.chase = 'rear'; st.ct = -1; }
+  },
+  caught(st, p) {
+    if (st.chase === 'caught') return; st.chase = 'caught'; st.ct = 1; FX.hit(p.x + 11, p.y + 13, { k: 1.4, col: '#a6f0c8' }); FX.word('CHOMP!', p.x, p.y - 34, '#ffd447', 28); hitStop(0.09); Sfx.play('stomp'); st.snake.jaw = 0;
+    G.players.forEach(q => { G.safe[q.id] = null; G.spawnPts[q.id] = { x: (TD.rest[st.k] + q.id * 1.4) * T, y: TD.ry - PH }; }); kill(p); const o = other(p); if (o.alive) { kill(o); G.falls--; }
+  },
+  serpent(st, dt) {
+    const s = st.snake, ps = G.players, L = G.level, ry = TD.ry, live = ps.filter(p => p.alive), last = Math.min(...ps.map(p => (p.alive ? p.x : 1e9))), lead = Math.max(...live.map(p => p.x), 0), hit = r => live.find(p => Math.hypot(p.x + p.w / 2 - (s.x + 40), p.y + p.h / 2 - (s.y + 6)) < r), C2 = st.chase;
+    st.roarT = (st.roarT || 0) - dt; if (C2 === 'sleep') { if (st.trap === 'out') { st.chase = 'rise'; st.ct = 0; s.trail = []; Sfx.play('tdStone', 0.7); HUD.chapter('The Stone Serpent', 'RUN!'); Cam.show(144 * T, 6 * T, 24 * T, 13.5 * T, 1.7); } return; }
+    if (C2 === 'gold') return;
+    st.ct += dt; const go = (x, y, k) => { const nx = s.x + (x - s.x) * k, ny = s.y + (y - s.y) * k; s.x = nx; s.y = ny; };
+    // the body follows where the head has been
+    const t0 = s.trail[0]; if (!t0 || Math.hypot(s.x - t0[0], s.y - t0[1]) > 5) { s.trail.unshift([s.x, s.y]); if (s.trail.length > 170) s.trail.pop(); }
+    const bob = Math.sin(G.time * 7) * 9;
+    if (C2 === 'rise') { s.x = 151 * T + Math.sin(st.ct * 3) * 8; s.y = 26 * T - Math.min(1, st.ct / 1.1) * 14.2 * T; s.jaw = clamp((st.ct - 0.8) * 4, 0, 1); if (st.ct < 1 && Math.random() < dt * 40) FX.splash((148 + Math.random() * 5) * T, 24 * T, 0.5); if (st.ct > 0.9 && !(st.roared === st.k + 1)) { st.roared = st.k + 1; Sfx.play('tdRoar'); fxShake(0.5); FX.leaves(158 * T, 12 * T, 20, ['#d98a3a', '#ffb95a', '#8a9a45']); } if (st.ct > 1.75) { st.chase = 'hunt'; s.v = 90; st.roared = 0; } return; }
+    if (C2 === 'caught') { st.ct -= 2 * dt; go(s.x + 30, ry - 60, dt); if (st.ct <= 0) this.restart(st); return; }
+    if (C2 === 'rear') {
+      const u = clamp((st.ct + 1) / 1, 0, 1); go(214 * T, 8.6 * T + bob, dt * 2.6); s.jaw = 0.4 + 0.4 * Math.sin(st.ct * 5); if (st.ct > 1 && st.roared !== 9) { st.roared = 9; Sfx.play('tdRoar'); fxShake(0.35); }
+      // both on the sun stones: the dial turns, and the light comes nearer
+      const on = L.plates.filter(q => q.letter === 'g' && q.down).length; st.sunOn = on; if (on === 2) st.sun = Math.min(1, st.sun + dt / 2.4); else st.sun = Math.max(0, st.sun - dt * 0.12); if (on === 2) { st.humT = (st.humT || 0) - dt; if (st.humT <= 0) { st.humT = 0.35; Sfx.tone(330 + st.sun * 330, 0.3, 'triangle', 0.05); } }
+      if (st.sun >= 1) { this.turnGold(st); return; } if (st.ct > 8.5) { st.chase = 'strike'; st.ct = 0; Sfx.play('tdRoar'); } return;
+    }
+    if (C2 === 'strike') { const p = live.length ? live.reduce((a, b) => (a.x < b.x ? a : b)) : null; if (p) go(p.x, p.y, dt * 5); s.jaw = 1; const h = hit(60); if (h) this.caught(st, h); else if (st.ct > 3) { st.chase = 'rear'; st.ct = 1; } return; }
+    if (C2 === 'bash') {
+      // three knocks on the shut door, then through it
+      const dx = (st.k === 1 ? 179 : TD.slam) * T, per = 1.15, u = (st.ct % per) / per, n = Math.floor(st.ct / per); if (st.ct < 0) { s.jaw = 0.5; return; } const at = dx - 104; s.y += (13.4 * T + bob * 0.4 - s.y) * Math.min(1, dt * 6); s.x = at - Math.sin(Math.min(1, u / 0.72) * Math.PI) * 74 + (u > 0.72 ? (u - 0.72) / 0.28 * 6 : 0); s.jaw = u < 0.6 ? 0.7 : 0.05;
+      if (n > st.hits - 1 && u > 0.7 && st.hits < n + 1) { st.hits = n + 1; fxShake(0.3); Cam.kick(9, 0); Sfx.play('tdThud'); FX.dust(dx, 13 * T, 1, 8); FX.shards(dx + 10, 13 * T, 7, ['#a59c6c', '#d8cf9c', '#5d5a42'], 260); if (st.hits >= 3) { this.cells('.', st.k === 1 ? 'S' : 'Z'); FX.shards(dx + 14, 13 * T, 26, ['#a59c6c', '#d8cf9c', '#5d5a42', '#4fb79a'], 460); FX.smoke(dx + 14, 14 * T, 12, 'rgba(220,200,170,0.7)', 16); Sfx.play('tdRoar'); fxShake(0.45); FX.word('CRASH!', dx + 20, 11 * T, '#ffd447', 30); st.chase = 'hunt'; s.v = 130; } } return;
+    }
+    // on the hunt: never so far behind that it is dull, never so close that one slip is the end
+    if (C2 === 'hunt') {
+      const gap = last - s.x - 60, want = clamp(100 + gap * 0.2, 96, 176); s.v += clamp(want - s.v, -200 * dt, 120 * dt); s.x += s.v * dt; const ty = ry - 74 + bob * 1.2; s.y += (ty - s.y) * Math.min(1, dt * 3.4); s.jaw = 0.35 + 0.35 * Math.sin(G.time * 9) + (gap < 120 ? 0.3 : 0); st.slT = (st.slT || 0) - dt; if (st.slT <= 0) { st.slT = 0.42; Sfx.play('tdSlither'); fxShake(0.05); } if (Math.random() < dt * 26) FX.dust(s.x - 30, ry, -1, 2); if (st.roarT <= 0) { st.roarT = 4.4; Sfx.play('tdRoar'); }
+      for (let x = Math.floor((s.x - 20) / T); x <= (s.x + 90) / T; x++) for (const [bx, by] of [[164, 15], [165, 15], [168, 14], [168, 15], [169, 14], [169, 15]]) if (x === bx && L.grid[by][bx] === '#' && s.x + 60 > bx * T) { if (!(st.crT > 0)) { FX.dust(bx * T, by * T, 1, 3); st.crT = 0.3; } } st.crT = (st.crT || 0) - dt;
+      const h = hit(58) || live.find(p => p.x + p.w < s.x + 10 && p.x > 157 * T); if (h) { this.caught(st, h); return; }
+    }
+    // doors that slam behind the two of them
+    const past = x => ps.every(p => p.alive && p.x > x * T);
+    if (st.k === 0 && past(180.6)) { st.k = 1; L.sw.S.keep = 0; this.shut(st, 179); } if (st.k === 1 && past(200.6)) { st.k = 2; this.cells('%', 'Z'); st.slam = 0.01; this.shut(st, TD.slam); } if (st.k === 2 && past(215.8)) { st.k = 3; st.chase = 'rear'; st.ct = -1.4; st.roared = 0; HUD.chapter('The Sun Door', 'Both of you, on the sun stones!'); }
+  },
+  shut(st, x) { Sfx.play('tdThud'); fxShake(0.3); FX.dust((x + 0.5) * T, TD.ry, 0, 10); FX.word('SLAM!', (x + 1) * T, 11 * T, '#fff', 24); st.chase = 'bash'; st.ct = -Math.max(0.2, ((x * T - 104) - st.snake.x) / 420); st.hits = 0; const s = st.snake; st.pull = [s.x, s.y]; if (s.x > x * T - 104) s.x = x * T - 104; },
+  crumble(st, dt) {
+    const g = G.level.grid; if (st.k >= 2 && st.chase !== 'caught') for (const p of G.players) if (p.alive && p.grounded && Math.abs(p.y + p.h - TD.ry) < 3) for (const cx of [p.x + 3, p.x + p.w - 3]) { const x = Math.floor(cx / T); if (x >= TD.crumble[0] && x <= TD.crumble[1] && !st.crumb.some(q => q.x === x)) { st.crumb.push({ x, t: 0, y: 0, v: 0 }); Sfx.play('tdStone', 1.6); } }
+    for (const q of st.crumb) { q.t += dt; if (q.t < 0.42 && Math.random() < dt * 14) FX.dust((q.x + 0.5) * T, TD.ry + 26, 0, 1); if (q.t >= 0.42) { if (g[16][q.x] === '%') { g[16][q.x] = '.'; FX.shards((q.x + 0.5) * T, TD.ry + 14, 4, ['#b98a5c', '#7e5a44'], 160); } q.v += 1500 * dt; q.y += q.v * dt; } }
+  },
+  turnGold(st) {
+    const s = st.snake; st.chase = 'gold'; st.done = 0.001; s.jaw = 0.9; Sfx.play('tdSun'); Lumen.flash('#fff0b0', 0.4); FX.ring(s.x + 30, s.y, 190, '#fff0a0', 10, 0.7); FX.sparks(s.x, s.y, 50, '#ffe08a', null, 0, 520); for (let i = 0; i < 12; i++) { const q = s.trail[i * 9]; if (q) FX.glint(q[0], q[1], '#fff6c8'); } hitStop(0.1); fxShake(0.3); HUD.chapter('Asleep again!', 'The sun door is open'); Cam.show(208 * T, 4 * T, 31 * T, 15 * T, 2); G.slow = 0.45; st.slowT = 0.5;
+    const g = G.level.grid; for (let y = 12; y < 16; y++) g[y][TD.out] = '.';
+  },
+
+  pre(dt) {
+    const st = G.mst, L = G.level, gy = TD.gy; if (st.slowT > 0) { st.slowT -= dt; if (st.slowT <= 0) G.slow = 1; }
+    for (const m of st.lily) { const on = m.on[0] || m.on[1]; m.dip += ((on ? 7 : 0) - m.dip) * Math.min(1, dt * 7); Movers.to(m, m.x, gy + 13 + m.dip + Math.sin(G.time * 1.6 + m.i * 2) * 1.6); }
+    if (L.plates.some(p => p.letter === 'j' && p.down)) L.sw.C.keep = Math.max(L.sw.C.keep, 1.4);   // (the bird door opens from the far side too)
+    this.sinking(st, dt); this.wellStep(st, dt); this.serpent(st, dt); if (G.mode !== 'play') return;
+    for (const k of 'ABCSIK') { const s = L.sw[k], h = s.hold, u = s.on ? (s.keep >= h || !isFinite(h) ? 1 : 0.34 + 0.66 * clamp(s.keep / h, 0, 1)) : 0, was = st.door[k]; st.door[k] = approach(was, u, dt * (u > was ? 4 : u ? 3 : 9)); if (u === 0 && was > 0.3 && st.door[k] < was) { if (st['sh' + k] !== 1) { st['sh' + k] = 1; const d = TD.doors[k]; if (d && Cam.see(d.x * T, d.y * T, 60)) { Sfx.play('tdThud'); FX.dust((d.x + 0.5) * T, d.y * T, 0, 6); fxShake(0.08); } } } else if (u === 1) { if (st['sh' + k] !== 0) { st['sh' + k] = 0; Sfx.play('tdStone'); } } }
+    st.bridge = approach(st.bridge, L.sw.W.on ? 1 : 0, dt * 5); if (st.done) st.gate = Math.min(1, st.gate + dt * 0.9);
+  },
+  step(dt) {
+    const st = G.mst, ps = G.players; Pickups.step(); Pools.step({ onIn: (p, q) => { if (q === st.well) { if (st.trap === 'climb') this.drown(st, p); else if (st.trap !== 'set' && st.trap !== 'grab' && st.trap !== 'fall') p.vy = Math.min(p.vy, -260); return; } Pools.splash(p.x + p.w / 2, q, 1.2); kill(p); } });
+    this.eyes(st, dt); this.crumble(st, dt);
+    if (st.trap === 'grab' || st.trap === 'fall') st.mango = Math.min(1, st.mango + dt * 1.6);
+    const far = Math.max(...ps.map(p => (p.alive ? p.x : 0))) / T, at = [0, 44.4, 98.6, 141.5], names = [['The Jaguar Gate', 'One holds the stone, the other goes'], ['The Hall of Eyes', 'Freeze when they look'], ['The Sinking Hall', 'Hold it still, or run for it'], null];
+    for (let i = st.part + 1; i < at.length; i++) if (far > at[i]) { st.part = i; if (names[i]) HUD.chapter(...names[i]); }
+    ps.forEach(p => { const run = st.chase === 'hunt' || st.chase === 'bash' || st.chase === 'rise'; p.mood = !p.alive ? null : st.trap === 'fall' ? 'scared' : run ? 'wow' : st.done ? 'happy' : null; if (st.trap === 'fall' && p.alive) p.gaze = null; p.pose = st.trap === 'fall' && !p.grounded ? 'climb' : null; });
+  },
+  onKill(p) { const st = G.mst; if (p.y > 21 * T && ['hunt', 'bash', 'rear'].includes(st.chase) === false) return; },
+
+  // ---------- drawing
+  backdrop() {
+    if (artPlain()) return false; const wx = 36.5 * T, inY = 13.5 * T;
+    JK.scene('w17jungle', TD.gy, -1e5, -1e5, wx, 1e5); JK.scene('w17hall', TD.gy, wx, inY, 153 * T, 1e5); JK.scene('w17roof', TD.ry, wx, -1e5, 153 * T, inY); JK.scene('w17roof', TD.ry, 153 * T, -1e5, 1e5, 1e5); return true;
+  },
+  back() { Props.draw('back'); this.live(); },
+  live() {
+    // the idols' eyes and the light in them
+    const st = G.mst; for (const q of st.idol) { const x = q.x * T, y = TD.gy - 16, w = 184, h = w * 1.12; if (!Cam.see(x, y - 80, 260)) continue;
+      for (const s of [-1, 1]) { const ex = x + s * w * 0.21, ey = y - h * 0.535, o = q.open; if (o > 0.02) { ctx.save(); ctx.beginPath(); ctx.ellipse(ex, ey, 23, Math.max(1.5, 14 * o), 0, 0, 6.3); ctx.fillStyle = q.on ? '#eaffc8' : '#8fe0a8'; ctx.fill(); ctx.clip(); ctx.fillStyle = q.on ? '#2fae7a' : '#1f6a54'; const p = G.players.reduce((a, b) => (Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b)), dx = clamp((p.x - x) / 30, -9, 9); circle(ex + dx, ey + 2, 10); ctx.fill(); ctx.fillStyle = '#0d1f1a'; circle(ex + dx, ey + 2, 5); ctx.fill(); ctx.restore(); if (q.on) Lumen.lamp(ex, ey, 120, '#b8ffb0', 0.7 * o); } ctx.fillStyle = '#3f4a3a'; if (o < 0.9) { ctx.beginPath(); ctx.rect(ex - 25, ey - 15, 50, 15 * (1 - o)); ctx.fill(); ctx.fillStyle = '#7f8a66'; ctx.fillRect(ex - 25, ey - 15 + 15 * (1 - o) - 3, 50, 3); } }
+      if (q.on || q.open > 0.3) { const a = 0.15 * q.open; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, y - 120, 0, TD.gy); g.addColorStop(0, `rgba(200,255,170,${a})`); g.addColorStop(1, `rgba(200,255,170,${a * 0.5})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 40, y - 112); ctx.lineTo(x + 40, y - 112); ctx.lineTo(q.b * T, TD.gy); ctx.lineTo(q.a * T, TD.gy); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    }
+    for (const x of [40.6, 48.2, 62.4, 70, 82.6, 96.4, 101, 118.3, 139.8, 144.4]) JK.torch(x * T, 19.6 * T, 1.1); for (const [x, y] of [[145.7, 39.6], [154.3, 39.6], [145.7, 33.4], [154.3, 33.4], [145.7, 27], [154.3, 27]]) JK.torch(x * T, y * T, 0.85, { cols: ['#2f9fc0', '#7fe4f0', '#eaffff'], lamp: '#7fe0ff' });
+  },
+  draw() {
+    const st = G.mst, L = G.level, gy = TD.gy, ry = TD.ry, ps = G.players, sp = (k, w, h, ox, oy, f, z = Math.max(1.01, Cam.cfg.zoom)) => artSprite('td' + k, w, h, ox, oy, f, z), put = (s, x, y, a = 0, sx = 1, sy = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); };
+    this.sp = sp; this.put = put; this.lightUp(st);
+    for (const m of st.lily) put(sp('lily', 80, 34, 40, 20, TDart.lily), m.x + 33, m.y + 1);
+    // the lure on the altar, until Mango takes it
+    if (st.mango < 0.3) { const s = sp('gid', 54, 60, 27, 46, TDart.idol); put(s, 150 * T, gy - 52 + Math.sin(G.clock * 2) * 1.5); Lumen.lamp(150 * T, gy - 70, 110, '#ffd873', 0.8); }
+    // the serpent behind the walls it breaks
+    if (st.chase !== 'sleep') this.drawSnake(st);
+    // floors that move
+    for (const m of st.slab) { const sh = m.t > 0 && m.t < 0.5 && !st.held ? Math.sin(G.clock * 60) * 1.6 : 0; put(sp('slab', 96, 34, 3, 8, TDart.sinker), m.x + sh, m.y); if (st.froz > 0.1) { ctx.globalAlpha = st.froz * 0.8; ctx.strokeStyle = '#8ff0c8'; ctx.lineWidth = 2; rr(m.x, m.y, 90, 20, 4); ctx.stroke(); ctx.globalAlpha = 1; } }
+    const cell = (x, y, dy = 0) => { ctx.save(); ctx.translate(x * T, y * T + dy); const s = x > 156 ? sp('cellR' + x % 3, 34, 38, 2, 4, c => { Brush.stones(c, 0, 0, 30, 30, '#c49a56', 30 + x % 3, { row: 15, moss: 0 }); c.fillStyle = '#efcf8c'; c.fillRect(0, 0, 30, 4); c.fillStyle = 'rgba(60,30,30,0.6)'; c.beginPath(); c.moveTo(8, 4); c.lineTo(13, 13); c.lineTo(9, 20); c.lineTo(15, 30); c.lineTo(12, 30); c.lineTo(7, 20); c.lineTo(11, 13); c.closePath(); c.fill(); }) : sp('cellA' + x % 3, 34, 38, 2, 4, c => { Brush.stones(c, 0, 0, 30, 30, '#a59c6c', 40 + x % 3, { row: 15, moss: 0.3 }); c.fillStyle = '#d8cf9c'; c.fillRect(0, 0, 30, 4); JK.glyph(c, x % 6, 15, 17, 8, '#5d7a62'); }); blitSprite(s, 0, 0); ctx.restore(); };
+    if (st.trap === 'set' || st.trap === 'grab') for (let x = TD.trap[0]; x <= TD.trap[1]; x++) cell(x, 24, st.trap === 'grab' ? Math.sin(G.clock * 70 + x) * 1.6 : 0);
+    for (let x = TD.crumble[0]; x <= TD.crumble[1]; x++) { const q = st.crumb.find(q => q.x === x); if (!q) cell(x, 16); else if (q.y < 200) cell(x, 16, q.y + (q.t < 0.42 ? Math.sin(G.clock * 70 + x) * 2 : 0)); }
+    // the bridge folds up out of the wall
+    if (Cam.see(190 * T, ry, 260)) { const e = st.bridge, w = 8 * T * e; if (e > 0.02) { ctx.save(); ctx.beginPath(); ctx.rect(186 * T, ry - 30, 8 * T, 70); ctx.clip(); for (const s of [0, 1]) { const x0 = s ? 194 * T - w / 2 : 186 * T - 120 + w / 2; put(sp('bridge', 124, 26, 2, 4, c => { Brush.stones(c, 0, 0, 120, 18, '#c49a56', 12, { row: 9, moss: 0 }); c.fillStyle = '#f0cd86'; c.fillRect(0, -1, 120, 4); for (let i = 0; i < 4; i++) JK.glyph(c, i + 1, 15 + i * 30, 10, 5, '#5c3a2c'); }), x0, ry); } ctx.restore(); } else { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,230,160,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(186 * T + 2, ry + 2, 8 * T - 4, 14); ctx.setLineDash([]); } }
+    Props.draw('mid'); this.drawDoors(st, sp, put);
+    if (Cam.see(36.5 * T, gy - 230, 200)) { const o = 0.35 + 0.65 * st.door.A; for (const s of [-1, 1]) { ctx.fillStyle = `rgba(255,${200 + 40 * o | 0},120,${o})`; ctx.beginPath(); ctx.ellipse(36.5 * T + s * 61, gy - 238, 22, 4 + 9 * o, s * 0.1, 0, 6.3); ctx.fill(); ctx.fillStyle = '#23302a'; ctx.beginPath(); ctx.ellipse(36.5 * T + s * 61 + 3, gy - 238, 4, 3 + 8 * o, 0, 0, 6.3); ctx.fill(); Lumen.lamp(36.5 * T + s * 61, gy - 238, 80, '#ffcf6a', 0.5 * o); } }
+    for (const b of st.blade || []) if (Cam.see(b.bx, b.by, 340)) { put(sp('blade', 110, 310, 55, 6, TDart.blade), b.x, 14 * T, -b.a); ctx.fillStyle = '#5d5a42'; circle(b.x, 14 * T, 13); ctx.fill(); ctx.fillStyle = '#c9a24c'; circle(b.x, 14 * T, 8); ctx.fill(); if (!st.held && Math.abs(b.v) > 0.7 && !reduceMotion) { ctx.strokeStyle = 'rgba(230,250,250,0.25)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.arc(b.x, 14 * T, 262, 1.571 - b.a, 1.571 - b.a + 0.16 * Math.sign(b.v), b.v < 0); ctx.stroke(); } }
+    if (st.sun > 0 || st.chase === 'rear' || st.done) this.drawSun(st, ry);
+    Pickups.draw(); Pools.draw(); this.drawDisc(st, sp, put); this.drawMango(st);
+  },
+  drawDoors(st, sp, put) {
+    const L = G.level, slab = sp('door', 40, 136, 20, 130, TDart.slab); for (const [k, x, y] of [['A', 36, 24], ['B', 64, 24], ['C', 84, 24], ['S', 179, 16], ['Z', TD.slam, 16], ['Q', TD.out, 16]]) {
+      if (!Cam.see((x + 0.5) * T, (y - 2) * T, 160)) continue; if (k === 'S' && L.grid[13][179] === '.') continue; if (k === 'Z' && L.grid[13][TD.slam] === '.' && st.k > 1) continue; const u = k === 'Z' ? (st.k > 1 ? 0 : 0.9) : k === 'Q' ? st.gate : st.door[k], X = (x + 0.5) * T, Y = y * T;
+      ctx.save(); ctx.beginPath(); ctx.rect(X - 26, Y - 124, 52, 126); ctx.clip(); const sh = st.chase === 'bash' && ((k === 'S' && st.k === 1) || (k === 'Z' && st.k === 2)) ? st.hits : 0; put(slab, X + (sh ? Math.sin(G.clock * 50) * 0.8 : 0), Y - u * 118); ctx.translate(X, Y - u * 118);
+      const pl = L.sw[k] ? L.sw[k].plate : null, col = pl ? LETTER_COL[pl] : '#ffd873'; JK.glyph(ctx, { A: 0, B: 1, C: 2, S: 4, Z: 5, Q: 0 }[k], 0, -69, 11, col); if (sh) { ctx.strokeStyle = 'rgba(20,28,24,0.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; for (let i = 0; i < sh * 3; i++) { const h = hash(i, 5), a = h % 628 / 100; ctx.beginPath(); ctx.moveTo((h >> 6) % 12 - 6, -60 + (h >> 9) % 30 - 15); ctx.lineTo(Math.cos(a) * 16, -60 + Math.sin(a) * 40); ctx.stroke(); } } ctx.restore();
+      if (u > 0.02 && u < 0.99 && L.sw[k] && L.sw[k].on) for (let i = 0; i < 4; i++) { ctx.fillStyle = i / 4 < (u - 0.3) / 0.7 ? '#ffe08a' : 'rgba(30,40,36,0.8)'; circle(X - 15 + i * 10, Y - 132, 3.6); ctx.fill(); }
+    }
+    // hatches: two leaves that drop into the walls beside them
+    for (const [r, k] of TD.hatch) { if (!Cam.see(150 * T, r * T, 300)) continue; const u = st.door[k], s = sp('hatch', 64, 36, 2, 3, c => { Brush.stones(c, 0, 0, 60, 26, '#a59c6c', 9, { row: 13, moss: 0.2 }); c.fillStyle = '#d8cf9c'; c.fillRect(0, 0, 60, 4); JK.glyph(c, 3, 30, 15, 8, '#5d7a62'); }); ctx.save(); ctx.beginPath(); ctx.rect(148 * T, r * T - 6, 4 * T, 44); ctx.clip(); put(s, 148 * T - 60 * u, r * T); ctx.save(); ctx.translate(152 * T + 60 * u, r * T); ctx.scale(-1, 1); blitSprite(s, 0, 0); ctx.restore(); ctx.restore(); }
+  },
+  drawSnake(st) {
+    const s = st.snake, gold = st.chase === 'gold', P = gold ? TD_GOLD : TD_STONE, g = gold ? 'G' : '', sp = this.sp, put = this.put; const N2 = Math.min(17, Math.floor(s.trail.length / 7)); ctx.save(); if (st.chase === 'rise' || st.k === 0) { ctx.beginPath(); ctx.rect(145 * T, -400, 95 * T, 24 * T + 400 + 6); ctx.clip(); }
+    for (let i = N2; i >= 1; i--) { const q = s.trail[Math.min(s.trail.length - 1, i * 7)], w = gold ? 0 : Math.sin(G.clock * 6 - i * 0.7) * 5, k = 1.04 - i * 0.034; put(sp('seg' + g + (i % 3 ? 1 : 0), 80, 90, 40, 50, TDart.seg(P, i % 3)), q[0] - 14, q[1] + w + 6, 0, k, k); }
+    const a = clamp((s.y - (s.trail[12] ? s.trail[12][1] : s.y)) / 160, -0.7, 0.5), J = clamp(s.jaw, 0, 1.1); ctx.translate(s.x, s.y); ctx.rotate(a); ctx.save(); ctx.translate(10, 14); ctx.rotate(0.1 + J * 0.5); blitSprite(sp('jaw' + g, 112, 60, 18, 28, TDart.jawPart(P)), 0, 0); ctx.restore(); ctx.rotate(-J * 0.16); blitSprite(sp('head' + g, 230, 150, 106, 104, TDart.head(P)), 0, 0);
+    ctx.fillStyle = gold ? '#fff6d0' : '#d8ffb0'; ctx.beginPath(); ctx.ellipse(36, -21, 11, gold ? 2.5 : 8, 0.1, 0, 6.3); ctx.fill(); if (!gold) { ctx.fillStyle = '#16402f'; ctx.beginPath(); ctx.ellipse(39, -21, 2.8, 7.4, 0.1, 0, 6.3); ctx.fill(); } ctx.restore(); Lumen.lamp(s.x + 36, s.y - 20, gold ? 190 : 120, gold ? '#ffd873' : '#a6ffb8', gold ? 0.7 : 0.8);
+  },
+  drawSun(st, ry) {
+    const x = 225.5 * T, y = ry - 150, k = st.done ? 1 : st.sun, s = st.snake; ctx.save(); ctx.translate(x, y); ctx.rotate(k * 3.1416 + G.clock * 0.02); ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -64); ctx.stroke(); ctx.fillStyle = '#fff3c0'; circle(0, -70, 8); ctx.fill(); ctx.restore(); ctx.strokeStyle = C.gold; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, 58, -1.571, -1.571 + 6.283 * k); ctx.stroke(); Lumen.lamp(x, y, 150 + 80 * k, '#ffd873', 0.4 + 0.6 * k);
+    if (k > 0.05 || st.done) { const a = st.done ? Math.max(0.12, 0.6 - (st.gate || 0) * 0.5) : 0.1 + 0.26 * k; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(x, y, s.x, s.y); g.addColorStop(0, `rgba(255,236,160,${a})`); g.addColorStop(1, `rgba(255,220,120,${a * (st.done ? 1 : k)})`); ctx.fillStyle = g; const u = st.done ? 1 : k, ex = x + (s.x + 20 - x) * u, ey = y + (s.y - y) * u; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(ex, ey - 52 * u - 6); ctx.lineTo(ex, ey + 52 * u + 6); ctx.lineTo(x, y + 12); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  },
+  drawDisc(st, sp, put) {
+    const m = st.disc; if (st.trap === 'disc' || st.trap === 'geyser' || (st.trap === 'out' && m.y < 26 * T)) {
+      if (st.trap !== 'disc') { const y0 = m.y + 14, y1 = 24 * T + 8, g = ctx.createLinearGradient(147 * T, 0, 153 * T, 0); g.addColorStop(0, 'rgba(150,226,244,0.55)'); g.addColorStop(0.5, 'rgba(225,250,255,0.9)'); g.addColorStop(1, 'rgba(120,206,236,0.55)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(148 * T, y0); for (let i = 0; i <= 8; i++) { const u = i / 8; ctx.lineTo(148 * T - 6 * u + Math.sin(G.clock * 16 + i * 1.7) * 5, y0 + (y1 - y0) * u); } for (let i = 8; i >= 0; i--) { const u = i / 8; ctx.lineTo(152 * T + 6 * u + Math.sin(G.clock * 15 + i * 2.1) * 5, y0 + (y1 - y0) * u); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; for (let i = 0; i < 6; i++) { const x = (148.4 + i * 0.64) * T, u = (G.clock * 2.4 + i * 0.37) % 1; ctx.beginPath(); ctx.moveTo(x, y1 - (y1 - y0) * u); ctx.lineTo(x, y1 - (y1 - y0) * Math.min(1, u + 0.16)); ctx.stroke(); } }
+      put(sp('disc', 190, 34, 5, 6, c => { Brush.stones(c, 0, 0, 180, 20, '#a59c6c', 5, { row: 10, moss: 0.3 }); c.fillStyle = '#d8cf9c'; rrOn(c, 0, -1, 180, 6, 3); c.fill(); for (let i = 0; i < 6; i++) JK.glyph(c, i, 15 + i * 30, 12, 6, '#4fb79a'); }), m.x, m.y);
+    }
+  },
+  drawMango(st) {
+    // Mango the monkey: waves at the pond, cannot resist the golden face, and sits on the sleeping serpent at the end
+    const t = G.clock, gy = TD.gy; if (st.part < 1) JK.monkey(22.4 * T, 22 * T + 1, 1, t, { arm: 1 }); else if (st.part === 1) JK.monkey(101 * T, gy + 1, 1, t, { arm: 0.6, flip: true });
+    if (st.trap === 'set') JK.monkey(152.3 * T, gy + 1, 1, t, { arm: Math.max(0, Math.sin(t * 2)), flip: true }); else if (st.mango < 1) { const u = st.mango, x = u < 0.3 ? 152.3 - u / 0.3 * 2 : 150.3 + (u - 0.3) * 9, y = u < 0.3 ? -Math.sin(u / 0.6 * Math.PI) * 58 : -58 - (u - 0.3) * 620; JK.monkey(x * T, gy + y, 1, t, { arm: 1, flip: u < 0.3 }); if (u > 0.3) this.put(this.sp('gid', 54, 60, 27, 46, TDart.idol), x * T + 12, gy + y - 40); }
+    if (st.done) JK.monkey(st.snake.x + 26, st.snake.y - 42, 1, t, { arm: 1 });
+  },
+  drawTop() {
+    const st = G.mst; if (!this.sp) return; Props.draw('front');
+    // light falling into the well room, spray
+    if (Cam.see(150 * T, 18 * T, 300)) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; JK.shaft(151.5 * T, 4 * T, 70, 149 * T, 24 * T, 100, 0.2, '255,214,150'); ctx.restore(); } for (const x of [57, 78, 110, 128]) if (Cam.see(x * T, 18 * T, 240)) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; JK.shaft((x + 2.4) * T, 14 * T, 18, (x - 1.4) * T, 24 * T, 66, 0.12, '206,255,206'); ctx.restore(); }
+    const cx = Cam.x + W / Cam.z / 2; JK.near(cx < 38 * T ? 'w17jungle' : cx < 157 * T ? 'w17hall' : 'w17roof', cx < 157 * T ? TD.gy : TD.ry);
+  },
+  lightUp(st) {
+    const cx = Cam.x + W / Cam.z / 2, cy = Cam.y + H / Cam.z / 2; let q;
+    if (cx < 38 * T) q = { dayCol: '#fffbe8', sun: [742, 96], sunCol: '#f6ffc0', rays: 0.5, mist: 0.14, mistCol: '#d8f0c0', shadowTint: '#12382f' };
+    else if (cx < 156 * T && cy > 25.4 * T) q = { day: 0.66, dayCol: '#a8dcee', sun: [480, -60], sunCol: '#bff0ff', rays: 0.12, mist: 0.24, mistCol: '#5aa6c4', mistY: 330, shadowTint: '#08263a', caustics: 0.14, vignette: 0.44, bloom: 0.36 };
+    else if (cx < 156 * T) q = { day: 0.78, dayCol: '#d2f0dc', sun: [560, -40], sunCol: '#e2ffc8', rays: 0.24, mist: 0.24, mistCol: '#7fbfa4', shadowTint: '#0c2c2c', vignette: 0.38, bloom: 0.36 };
+    else if (!st.done) q = { day: 0.98, dayCol: '#ffe6cc', sun: [650, 200], sunCol: '#ffb870', rays: 0.5, mist: 0.16, mistCol: '#ffb98a', shadowTint: '#3a1c4a', lightTint: '#ffe0b8', vignette: 0.3 };
+    else q = { day: 0.98, dayCol: '#ffeccc', sun: [650, 200], sunCol: '#ffdf90', rays: 0.7, mist: 0.12, mistCol: '#ffdf9a', shadowTint: '#4a2c3a', lightTint: '#fff0c0', vignette: 0.22 };
+    JK.light(st, q);
+  },
+  hud() {
+    const st = G.mst, L = G.level, ps = G.players; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.banana(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
+    const near = (a, b) => ps.every(p => p.alive && p.x > a * T && p.x < b * T);
+    if (!st.pawed) { if (L.sw.A.on) st.pawed = true; else if (near(24, 36)) HUD.point(29.5 * T, 23 * T, { text: 'Stand here' }); }
+    if (st.trap === 'set' && ps.some(p => p.x > 141 * T)) HUD.point(150 * T, 21.2 * T, { text: 'Both of you?' });
+    if (st.trap === 'disc' && !(st.disc.on[0] && st.disc.on[1])) HUD.point(150 * T, 23.4 * T, { text: 'Both on' });
+    if (st.chase === 'rear') for (const pl of L.plates) if (pl.letter === 'g' && !pl.down) HUD.point((pl.x + 0.5) * T, 15 * T, {});
   },
 };
-
-/* ---------- sounds ---------- */
-Sfx.extra.templePlate = function () { this.tone(330, 0.07, 'triangle', 0.05, 260); this.tone(180, 0.1, 'sine', 0.05, null, 0.03); };
-Sfx.extra.templeOpen = function () { this.tone(110, 0.3, 'sawtooth', 0.025, 220); this.tone(660, 0.08, 'triangle', 0.025, 880, 0.2); };
-Sfx.extra.templeRumble = function () { this.tone(90, 0.5, 'sawtooth', 0.02, 70); };
-Sfx.extra.templeThud = function () { this.tone(120, 0.18, 'sine', 0.08, 60); this.tone(70, 0.2, 'triangle', 0.05, null, 0.02); };
-Sfx.extra.templeSqueeze = function (p) { this.tone(700 * p, 0.12, 'sine', 0.05, 1100 * p); this.tone(400 * p, 0.1, 'triangle', 0.03, null, 0.08); };
-Sfx.extra.templeDash = function (p) { [523 * p, 784 * p, 1047 * p].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.045, null, i * 0.05)); };
-Sfx.extra.templeBonk = function (p) { this.tone(220 * p, 0.14, 'square', 0.03, 150 * p); };
-Sfx.extra.templeSplash = function (p) { this.tone(900 * p, 0.25, 'sawtooth', 0.02, 160 * p); this.tone(300, 0.3, 'sine', 0.06, 80); };
-Sfx.extra.templeBack = function (p) { this.tone(400 * p, 0.14, 'sine', 0.05, 900 * p); this.tone(1200 * p, 0.08, 'triangle', 0.02, null, 0.1); };
-Sfx.extra.templeTorch = function (p) { [523 * p, 784 * p].forEach((f, i) => this.tone(f, 0.1, 'sine', 0.045, null, i * 0.07)); };
-Sfx.extra.templeBanana = function () { this.tone(1175, 0.08, 'triangle', 0.045, 1568); this.tone(1760, 0.1, 'sine', 0.03, null, 0.06); };
-Sfx.extra.templeIdol = function () { this.tone(80, 0.45, 'sawtooth', 0.03, 60); this.tone(140, 0.2, 'triangle', 0.03, 100, 0.1); };
-Sfx.extra.templeIdolStop = function () { this.tone(100, 0.12, 'sine', 0.06, 70); };
-Sfx.extra.templeShout = function (p) { this.tone(520 * p, 0.1, 'square', 0.03, 780 * p); this.tone(780 * p, 0.12, 'triangle', 0.03, null, 0.08); };
-Sfx.extra.templeGlyph = function (p, n) { const f = 440 * Math.pow(1.12, n || 1); this.tone(f, 0.16, 'triangle', 0.05); this.tone(f * 1.5, 0.14, 'sine', 0.03, null, 0.06); };
-Sfx.extra.templeNope = function (p) { this.tone(300 * p, 0.1, 'square', 0.03, 220 * p); this.tone(220 * p, 0.12, 'square', 0.03, null, 0.1); };
-Sfx.extra.templeSun = function () { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.05, null, i * 0.09)); };
-Sfx.extra.templeGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.templeRoom = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.09)); };
-Sfx.extra.templeMango = function () { this.tone(900, 0.06, 'square', 0.015, 1300); this.tone(1300, 0.08, 'square', 0.012, 900, 0.08); };
-MODES.temple.test = { TEMPLE, templePlan, templePassable, templeTimeLeft, templeOnPlate, templeWing, templeGap, templeIdolFree, TEMPLE_MEDAL };
+TDart.pot = (c, s) => { const h = [30, 38, 26, 34, 40, 30, 36, 28][s % 8], w = h * 0.42, col = ['#b0703f', '#9c5f4a', '#c28a4c'][s % 3]; c.fillStyle = 'rgba(16,24,22,0.35)'; c.beginPath(); c.ellipse(0, 1, w * 1.2, 4, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, Brush.dark(col, 0.45)); g.addColorStop(0.65, col); g.addColorStop(1, Brush.lite(col, 0.3)); c.fillStyle = g; c.beginPath(); c.moveTo(-w * 0.5, 0); c.quadraticCurveTo(-w * 1.3, -h * 0.5, -w * 0.5, -h * 0.86); c.lineTo(-w * 0.62, -h); c.lineTo(w * 0.62, -h); c.lineTo(w * 0.5, -h * 0.86); c.quadraticCurveTo(w * 1.3, -h * 0.5, w * 0.5, 0); c.closePath(); c.fill(); c.strokeStyle = '#f0d9a0'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(-w * 0.9 + i * w * 0.225, -h * 0.52 + (i & 1 ? 3 : -3)); c.stroke(); c.fillStyle = Brush.dark(col, 0.6); c.beginPath(); c.ellipse(0, -h, w * 0.5, 2.6, 0, 0, 6.3); c.fill(); };

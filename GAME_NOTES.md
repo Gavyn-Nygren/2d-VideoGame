@@ -262,39 +262,9 @@ Candy land and a candy factory, sweet and silly: a pink and peach sky with cotto
 
 ### World 17: Jungle Jamboree (mixed)
 A sunny, leafy jungle: a gold-green sky through the canopy, mossy brown earth, vines, an overgrown temple, a river and a big waterfall. Helpers are friendly animals (Mango the monkey, Cappy and Coco the capybaras, Hugo the hippo, toucans and frogs). Nothing is scary and nobody gets hurt ("Splash!", "Squeeze!", "Whoopsie!"). Three team levels, then a versus finale. Gavyn picked 3 of 6 team ideas (Nov 2026; he skipped Monkey Business, Rope Bridge Builder and Firefly Night Hunt) and asked for the vine swing himself: a swing-and-let-go-for-distance level inspired by a jungle swing minigame he likes, built in Pip & Bo's own style (no copied look, names or layout) with a scrolling camera. The world name is Claude's pick.
-- **17-1 Temple Doors** (team, mode `temple`, `ownHUD`, `noFalls`; js/levels/world17/temple-doors.js + js/cpu/levels/world17/temple-doors.js): standing on a pressure plate lifts a stone door, and stepping off lets it slide down SLOWLY. A column of glyph lights over the doorway and a HUD door timer ("Leaf door 1.0 s") count down the time left to get through. Getting through a closing door is a "Dash!".
-  - **Moving/controls:** normal platforming. Hold ▼ for 1 s to go back to your own torch (each player lights their own). The action (F or / on keyboard, X on a controller, the round touch button) is "pull" in Room 3 (it tugs the idol a tile toward you) and "shout" in the other rooms ("Go, Bo!"). The touch button's word changes with the room.
-  - **Rooms:**
-    - Mossy Gate: one holds the plate while the other runs through, then the far plate brings the first one across.
-    - Two-Way Plates: each plate opens one door and shuts the other. The holder hops from the leaf plate to the flower plate. The runner dashes through both doors (2.8 s to close) and over a 1-tile moat in a low tunnel. A full-speed run skims the moat; stopping or walking on it still splashes.
-    - Idol Hall: the moon door needs both moon plates at once, or the plate behind it. A pushable stone monkey idol can stand on a plate. The big, slow star door opens from the far-left plate or the far-right one, and the idol on the far star plate holds it open for good.
-    - The Sun Door: one player on each side. Star plates open the partner's star room. Six glyph plates must be pressed in the order carved on the door, woven between both sides, and the order is shuffled each play.
-  - **Soft fails:**
-    - "Splash!": water sends you back to your torch in 1 s.
-    - "Squeeze!": a closing door stops at anyone under it and nudges them out. A jump into it just bumps your head.
-    - "Too late! Bonk!": you ran into a door that just shut.
-    - "So close! Try again!": you waited right by a door that closed again.
-    - "Oops! Start again!": a wrong glyph. Before any glyph is pressed, a wrong one only says "Not first!". Someone already standing on a plate when it becomes the next one presses it.
-    - If you fall somewhere you can't reach your job from (the Room 2 exit pocket, for example), your chip says "Can't get there? hold ▼ to go back to your torch". The computer does this by itself.
-  - **Gold help (announced):**
-    - Gold sand: doors close 1.4× slower. It comes after 2 misses (bonks or missed windows) or 60 s with nobody getting through a door.
-    - Super gold sand: doors close 2.2× slower. It comes after 4 misses or another 120 s.
-    - Gold lily pads: after 3 splashes in a room.
-    - Gold glyphs: after 2 Sun Door restarts. The next plate glows and wrong ones stop restarting.
-    - Mango the monkey cheers dashes, and after 24 s with no progress he points at the next step from just above it. In 1-player mode he always points at the person's own job.
-    - Hint chips show each person's job. "Stuck?" shows only when you are away from your torch.
-  - **Scoring/medal:** time plus whoopsies (splashes and wrong glyphs). Gold is ≤ 2:00 with ≤ 3 whoopsies; Silver is ≤ 4:00 with ≤ 10. Results tiles: Whoopsies per player, Golden bananas (12), Dashes per player, plus a line with plates held, squeezes, idol pushes and the help used.
-  - **Brain:** plays the job that templePlan(st) gives it: hold, wait, cross, via, press, back, drop or exit. These are the same jobs the hint chips show, worked out from where both players stand, so roles swap on their own.
-    - Shut doors count as stone on its walking map. It hops the moat and leaves the far star plate only when the door's time left beats the run.
-    - In Room 2, with a person running, it waits a second ("Ready...") before hopping ("GO! Dash!").
-    - Once in the exit it stands still.
-    - In 1-player games it nudges the person with bubbles ("Stand on the plate, Pip!", "Go! I've got the plate!").
-    - It can't clear a room alone, because the exit needs both players.
-  - **Bot times:**
-    - Computer pair: about 56 s (also on easy and on hard).
-    - Noisy partner: 68-71 s.
-    - Scripted people with the computer: 56-60 s when they follow the hints, 85-129 s when they react 1.5-3.5 s late, 60-92 s for wanderers who press wrong glyphs.
-    - An idle partner, a solo player or a one-key holder never clears. A random masher with the computer sometimes clears Rooms 1 and 3 after 1-3 minutes, but never the whole level.
+- **17-1 Temple Doors** (team, mode `temple`; rebuilt Dec 2026, js/levels/world17/temple-doors.js + js/cpu/levels/world17/temple-doors.js): one 240 x 48 map with the moving camera, always "one holds a stone, the other goes". Shared World 17 painters, backdrops, light and song: js/levels/world17/jungle-kit.js (JK).
+  - **Parts:** The Jaguar Gate (lily pads, then plates each side of the jaws); The Hall of Eyes (idols look every 3.6 s: moving while seen = "ACHOO!", a shove and a short stun, no fall; the bird door needs both plates and opens from the far side with its own); The Sinking Hall (slabs sink after 0.5 s, one blade per pit; a plate on each shore freezes both); The Flooding Well (Mango takes the golden face, the floor drops, two hatches with a plate below and above, the water rises faster the further it is behind: drowning goes back to the last hatch); The Stone Serpent (rubber-band speed 96-176 px/s; doors that need both, slam behind them and hold for three knocks; caught = both restart that stretch, one fall); The Sun Door (both plates 2.4 s in all turn it to gold).
+  - **Bot times:** pair 77 s; noisy pairs 113-125 s. Gold <= 2:30, 34 bananas, 3 falls.
 - **17-2 River Rapids Canoe** (team, mode 'canoe', `ownStep`, `ownHUD`, `noFalls`, `roomWord: 'Stretch'`; `js/levels/world17/river-rapids-canoe.js`, brain `js/cpu/levels/world17/river-rapids-canoe.js`). Gavyn's pick: one paddles left and right, the other bails water and pushes rocks away with an oar. Both ride one canoe down a jungle river seen from above. The stretch's def says who paddles (`paddler`), and the jobs swap at the calm pool after every stretch. Courses are token lists (fN advance, b/p rocks, l logs, j jams, i islands, m fruit, R/RR rapids, F flags, S signs, W waterfall lip, P/E pools), compiled in canoeCompile. A sign written 'text||text' uses the second words when that job is the computer's in 1-player mode, so it never shows keys for the computer.
   - **Moving and controls:**
     - The paddler (at the back) strokes with ◀ ▶. Strokes on alternate sides 0.25-1.1 s apart are Swish strokes, the fastest and straightest. The beat bar is in their corner panel.
