@@ -8,7 +8,7 @@
      A.stone(c, x, y, w, h, col, seed, o)  big dressed masonry with chips, moss and stains
      A.wood(c, x, y, w, h, col, seed, up)  a squared timber with grain, knots and iron straps (up = standing)
      A.pine(c, x, y, h, col, rim, seed)  a pine in moonlight
-     A.crestShield(c, x, y, r, a, b, k)  a heater shield, k = the charge: 'sun' 'moon' 'star' 'boar' 'cross'
+     A.crestShield(c, x, y, r, a, b, k)  a heater shield, k = the charge: 'sun' 'moon' 'star' 'boar' 'cross' 'crown'
      A.trophy(c, x, y, s)                the tournament trophy
    Live (every frame; the last argument may be another canvas, for the previews):
      A.flame(x, y, s, t, seed, c)        a fire, its foot at x, y, about 40 * s px tall
@@ -47,6 +47,7 @@ TOURNEY.art = (() => {
     c.restore();
   };
   const CHARGE = {
+    crown(c, r) { c.beginPath(); c.moveTo(-r * 0.7, r * 0.5); c.lineTo(-r * 0.82, -r * 0.42); c.lineTo(-r * 0.36, r * 0.02); c.lineTo(0, -r * 0.66); c.lineTo(r * 0.36, r * 0.02); c.lineTo(r * 0.82, -r * 0.42); c.lineTo(r * 0.7, r * 0.5); c.closePath(); c.fill(); for (const [x, y] of [[-0.82, -0.52], [0, -0.78], [0.82, -0.52]]) { circleOn(c, x * r, y * r, r * 0.13); c.fill(); } },
     sun(c, r) { circleOn(c, 0, 0, r * 0.42); c.fill(); for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * TAU / 8); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.5); c.lineTo(0, -r * 0.86); c.lineTo(r * 0.12, -r * 0.5); c.fill(); c.restore(); } },
     moon(c, r) { c.beginPath(); c.arc(0, 0, r * 0.66, 0.7, TAU - 0.7); c.quadraticCurveTo(-r * 0.12, 0, r * 0.5, r * 0.43); c.fill(); },
     star(c, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.32 : r * 0.78; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); },

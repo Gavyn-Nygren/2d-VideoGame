@@ -116,56 +116,30 @@ const pw37Dirt = (v, y, scroll) => {
 };
 
 // ----- BEGIN 37-1 Runaway Royal Carriage -----
-// The King's carriage bolts down a country road. Pip in coach livery hauls the reins on the driver's box, Bo roped to
-// the roof ducks a low branch, then shoves a bandit off the back; the King waves from the window.
+// Sunset over the gorge: the golden coach gallops along the bridge, Bo's pillow sends a bandit flying, the bridge ends, and the whole train sails across.
 {
+  const kept = {}, pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
   definePreview('Runaway Royal Carriage', {
-    blurb: 'The King\'s carriage has bolted! One drives and leans against the tilt, one rides the roof ducking branches and shoving bandits off.',
-    loop: 6, still: 2.2,
+    blurb: 'The King\'s golden coach has bolted! One drives the wild horses, one fights bandits on the roof, from the market to a bridge that falls apart.',
+    loop: 4.6, still: 2.75,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 140;
-      pw37Sky(v, { scroll });
-      pw37Dirt(v, 140, scroll);
-      // trees going by
-      for (let k = 0; k < 4; k++) { const x = ((k * 110 - scroll * 0.6) % 440 + 440) % 440 - 40; c.fillStyle = '#5e3a1c'; c.fillRect(x - 3, 104, 6, 36); c.fillStyle = '#3e8a34'; v.circle(x, 98, 18); c.fill(); }
-      const tilt = Math.sin(t * 2.2) * 0.04, bx = 150, by = 132 + Math.sin(t * 9) * 1.5;
-      // horses
-      pw37Horse(v, 250, 156, { s: 0.7, cap: ['#7a3aa8', '#ffd23a'] });
-      pw37Horse(v, 236, 160, { s: 0.7, cap: ['#7a3aa8', '#ffd23a'], coat: '#f2e6c8', coatDark: '#c8b898', mane: '#d8c8a0' });
-      c.strokeStyle = '#5e3a1c'; c.lineWidth = 2; c.beginPath(); c.moveTo(196, by - 6); c.lineTo(232, 140); c.stroke();
-      // the carriage
-      c.save(); c.translate(bx, by); c.rotate(tilt);
-      for (const wx of [-38, 34]) { c.strokeStyle = '#5e3a1c'; c.lineWidth = 3; v.circle(wx, 12, 12); c.stroke(); for (let k = 0; k < 4; k++) { const a = -scroll * 0.08 + k * Math.PI / 4; c.beginPath(); c.moveTo(wx + Math.cos(a) * 12, 12 + Math.sin(a) * 12); c.lineTo(wx - Math.cos(a) * 12, 12 - Math.sin(a) * 12); c.stroke(); } }
-      c.fillStyle = '#7a3aa8'; v.rr(-54, -40, 100, 46, 8); c.fill();
-      c.fillStyle = '#ffd23a'; c.fillRect(-54, -4, 100, 4); c.fillRect(-54, -40, 100, 3);
-      c.fillStyle = '#dff2fb'; v.rr(-14, -32, 24, 20, 4); c.fill();
-      // the King at the window
-      c.fillStyle = '#ffd8b0'; v.circle(-2, -20, 7); c.fill(); c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(-8, -26); c.lineTo(-6, -33); c.lineTo(-2, -28); c.lineTo(2, -33); c.lineTo(4, -26); c.fill();
-      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(-2, -13, 5, 3, 0, 0, pw37TAU); c.fill();
-      // the driver's box
-      c.fillStyle = '#5e3a1c'; c.fillRect(44, -18, 14, 4);
-      c.restore();
-      // Pip drives (reins), Bo on the roof (rope)
-      const duck = v.seg(t, 1.6, 1.9) * (1 - v.seg(t, 2.6, 2.9));
-      pw37Hero(v, 0, bx + 52, by - 18, 'livery', { s: 0.6, face: 1, arms: 'reins', prop: 'gauntlets', mood: 'grit', v: 1 });
-      c.strokeStyle = '#5e3a1c'; c.lineWidth = 1; c.beginPath(); c.moveTo(bx + 60, by - 26); c.lineTo(236, 128); c.stroke();
-      // the branch (comes in from the right at 1.2, passes over the roof at 2.2)
-      const brx = v.lerp(360, -60, v.seg(t, 1.2, 3.2));
-      c.strokeStyle = '#5e3a1c'; c.lineWidth = 5; c.beginPath(); c.moveTo(brx + 60, 40); c.lineTo(brx - 10, 76); c.stroke(); c.fillStyle = '#3e8a34'; v.circle(brx - 10, 74, 8); c.fill();
-      // the bandit on the back, shoved off at 4
-      const shove = v.seg(t, 4.0, 4.8);
-      if (t > 3.2) {
-        const bdx = bx - 44 - shove * 60, bdy = by - 40 + v.hop(shove, 30) + shove * 60;
-        c.fillStyle = '#3a3a4a'; v.rr(bdx - 7, bdy - 20, 14, 20, 4); c.fill(); c.fillStyle = '#2e2e2e'; c.fillRect(bdx - 7, bdy - 16, 14, 4);
-        c.fillStyle = '#ffffff'; v.circle(bdx - 2, bdy - 14, 1.2); c.fill(); v.circle(bdx + 2, bdy - 14, 1.2); c.fill();
-        if (shove > 0 && shove < 1) v.label('SHOVE!', bx - 40, by - 82, 10, '#ffe7a8');
-      }
-      const onBack = t > 3.6 && t < 4.6;
-      pw37Hero(v, 1, bx + (onBack ? -30 : 4), by - 40, 'livery', { s: 0.6, face: onBack ? -1 : 1, sq: duck * 0.8, prop: 'rope', mood: duck > 0.5 ? 'wow' : 'grit', arms: onBack && t > 3.9 ? 'push' : null, v: 1 });
-      if (duck > 0.6) v.label('duck!', bx + 4, by - 72, 9, '#ffffff');
-      // a favour floating up
-      const fv = v.seg(t, 4.9, 5.8);
-      if (fv > 0 && fv < 1) { c.fillStyle = 'rgba(255,90,140,' + (1 - fv) + ')'; v.circle(bx + 4, by - 70 - fv * 30, 4); c.fill(); }
+      const c = v.ctx, M = TOURNEY.realm, Q = TOURNEY.ride, k = 0.41, u = v.phase(t, 4.6) * 4.6, put = (key, x, y, b, fn, rot = 0, s = k) => { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s, s); pic(v, key, b[0], b[1], b[2] - b[0], b[3] - b[1], q => { q.translate(-b[0], -b[1]); fn(q); }); c.restore(); };
+      const d = u * 330, A0 = 1010, B0 = 1330, by = 138, S = M.scenes[3]; // world px: d = how far the coach has come
+      pic(v, 'sky', 0, 0, v.W, v.H, q => { q.scale(0.34, 0.34); q.translate(40, -10); S.sky(q); }); for (let n = 0; n < 2; n++) put('far', n * 1600 * 0.3 - d * 0.02 - 60, -22, [0, 100, 1600, 700], q => S.far.paint(q, 0, 1600), 0, 0.3); put('mid', -d * 0.1 - 20, -48, [0, 60, 1560, 800], q => S.mid.paint(q, 0, 1560), 0, 0.36);
+      const sx = x => (x - d + 120) * k; // world to picture
+      for (let i = 0; i < 7; i++) { const x = i * 170 - 180 + 1; if (x + 170 > A0 + 10) break; const fell = Math.max(0, (d - 250 - x - 170) / 330), y = by + 200 * fell * fell; if (y > 230) continue; if (i % 2 === 0) put('pier', sx(x), by + 8, [-90, 10, 90, 430], q => M.props.pier(q)); put('span' + (i === 6 ? 'e' : ''), sx(x), y, [-26, -60, 196, 60], q => { for (const z of [0, 85]) { q.save(); q.translate(z, 0); M.props.rail(q); q.restore(); } M.road(q, 0, 170, () => 0, 3); }, fell * 0.6 * (i % 2 ? 1 : -1)); }
+      put('end', sx(A0), by, [-40, -30, 60, 40], q => M.props.end(q, 1)); put('bank', sx(B0), by, [0, -210, 1300, 330], q => { M.back(q, 0, 1300, () => 0, 4, 20); M.road(q, 0, 1300, () => 0, 4); });
+      const lift = x => { const q = (x - A0 + 30) / (B0 - A0 + 60); return q > 0 && q < 1 ? 4 * q * (1 - q) * 150 : 0; }, y = r => by - lift(d + r) * k, gal = t * 14, ang = (a, b) => Math.atan2(y(b) - y(a), (b - a) * k), px = r => sx(d + r);
+      // the bandit: he lands, the pillow lands on him
+      const hit = 1.25, nick = u < hit ? [Math.min(56, 56 + (0.5 - u) * 200), 146 + Math.max(0, 0.5 - u) * 420] : [56 + (u - hit) * 330, 146 + (u - hit) * 420 - (u - hit) * (u - hit) * 640], cy = (y(-66) + y(70)) / 2;
+      for (const [r, ph] of [[215, 2.1], [335, 0]]) for (const far of [1, 0]) Q.horse(px(r + far * 20), y(r + far * 20) - far * 3 + 1, { ph: gal + ph + far * 0.7, pose: lift(d + r) > 5 ? 'jump' : 'gallop', air: Math.min(1, lift(d + r) / 60), rot: ang(r - 14, r + 14) * 0.75, s: k, coat: [['#f0e8dc', '#8a4f2c'], ['#b8763e', '#3c2c2c']][r < 300 ? 1 : 0][far], mane: [['#c9b8a0', '#2a1712'], ['#f0e2c0', '#141014']][r < 300 ? 1 : 0][far], tack: '#a8262e', plume: '#e2a838', t }, c);
+      c.save(); c.translate(px(0), cy); c.rotate(ang(-66, 70)); c.scale(k, k); c.fillStyle = '#3a1830'; c.fillRect(-24, -134, 48, 52); Q.king(0, -84, { pose: 'window', mood: 'scared', t, s: 1.12 }, c); pic(v, 'shell', -112, -156, 258, 164, q => { q.translate(112, 156); Q.coach.shell(q); }); for (const [x, r] of [[-66, 34], [70, 28]]) { c.save(); c.translate(x, -r + 2); c.rotate(d / r); pic(v, 'w' + r, -r - 3, -r - 3, r * 2 + 6, r * 2 + 6, q => { q.translate(r + 3, r + 3); Q.coach.wheel(q, r); }); c.restore(); }
+      if (u < 2.5) Q.rogue(nick[0], -nick[1], { kind: 'nick', pose: u < 0.5 ? 'fly' : u < hit ? 'run' : 'fly', face: -1, t, s: 1.25, rot: u > hit ? (u - hit) * 8 : 0 }, c);
+      const sw = u > 1.05 && u < 1.5 ? v.seg(u, 1.05, 1.32) : -1, up = lift(d) > 20; v.hero(0, 114, -84, { s: 1.32, face: 1, mood: up ? 'wow' : 'grit', arms: up ? 'up' : 'fwd', shadow: false }); v.hero(1, 6, -146, { s: 1.32, face: 1, mood: up ? 'wow' : 'grit', arms: up ? 'up' : 'fwd', shadow: false, rot: sw >= 0 ? sw * 0.3 : 0 });
+      c.save(); const a = sw >= 0 ? -1.6 + sw * 2.6 : 0.3; c.translate(6 + (sw >= 0 ? Math.sin(a + 0.6) * 36 + 10 : 26), -146 - (sw >= 0 ? 32 + Math.cos(a + 0.6) * 28 : 24)); c.rotate(a); if (!up) pic(v, 'pil', -26, -20, 52, 40, q => { q.translate(26, 20); M.props.pillow(q); }); c.restore(); if (u > hit && u < hit + 0.5) { const q = (u - hit) / 0.5; for (let i = 0; i < 12; i++) { const w = i * 0.52; c.fillStyle = 'rgba(255,255,255,' + (1 - q).toFixed(2) + ')'; c.beginPath(); c.ellipse(60 + Math.cos(w) * q * 70, -176 + Math.sin(w) * q * 50, 6, 2.6, w, 0, 7); c.fill(); } } c.restore();
+      c.strokeStyle = '#5a2020'; c.lineWidth = 0.9; for (const r of [215, 335]) { c.beginPath(); c.moveTo(px(132), y(120) - 104 * k); c.quadraticCurveTo((px(132) + px(r + 74)) / 2, (y(120) + y(r)) / 2 - 86 * k, px(r + 74), y(r + 60) - 88 * k); c.stroke(); }
+      if (u > hit && u < hit + 0.6) v.label('POOF!', px(70), by - 190 * k - (u - hit) * 14, 12, '#ffffff'); if (u > 2.3 && u < 3.2) v.label('FLY!', 160, 30, 17, '#ffe9a0');
+      const m = v.seg(u, 4.38, 4.6) + (1 - v.seg(u, 0, 0.2)); if (m > 0) { c.fillStyle = 'rgba(40,14,36,' + Math.min(1, m).toFixed(2) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }
