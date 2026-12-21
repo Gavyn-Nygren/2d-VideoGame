@@ -193,3 +193,64 @@ SONGS.sweetshop = {
     B: { ch: [3, 0, 1, 4], lead: ['10 - 7 5 7 - 10 -', '9 - 7 4 7 - 9 -', '8 5 3 5 8 - 10 -', '11 - 8 - 6 - 4 -'], drums: { k: 'x...x...x...x...', c: '....x.......x...', z: 'xxxxxxxxxxxxxxxx' } },
   },
 };
+
+/* ---------- the chocolate river (16-3): a sweet grove, a cave of rock sugar, a cotton candy storm ---------- */
+Backdrop.scene('w16grove', {
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#2f9fd0'], [0.35, '#8fdcdc'], [0.68, '#e9f8d8'], [1, '#fff3cf']], { sun: [690, 96, 36, '#fff6c8'], seed: 4, streaks: 6 }); },
+  clouds: { n: 6, y: [60, 190], w: [130, 320], speed: 6, par: 0.04, pal: { lite: '#fffdf8', mid: '#ffe3ee', dark: '#c6dcea' } },
+  layers: [
+    { par: 0.06, w: 1.6, blur: 0.9, below: '#bfe6c4', paint(c, w, h, R, p) {
+      // sherbet hills with marshmallow snow, a far sugar castle
+      Brush.range(c, w, h, { base: 330, amp: 130, n: 7, col: '#9fd8cf', lite: '#d4f2e0', dark: '#7cc0bd', haze: '#e6f8dc', seed: 12 });
+      p(w * 0.3, 160, X => { for (const [dx, hh, ww, col] of [[-54, 120, 34, '#ffc4d6'], [54, 130, 34, '#ffc4d6'], [0, 180, 58, '#ffe0c8'], [-28, 90, 30, '#fff2e0'], [28, 96, 30, '#fff2e0']]) { const y = 372, g = c.createLinearGradient(X + dx - ww / 2, 0, X + dx + ww / 2, 0); g.addColorStop(0, Brush.dark(col, 0.22)); g.addColorStop(0.7, col); c.fillStyle = g; c.fillRect(X + dx - ww / 2, y - hh, ww, hh); c.fillStyle = '#f0788f'; c.beginPath(); c.moveTo(X + dx - ww * 0.66, y - hh); c.lineTo(X + dx, y - hh - ww * 1.1); c.lineTo(X + dx + ww * 0.66, y - hh); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.moveTo(X + dx, y - hh); c.lineTo(X + dx, y - hh - ww * 1.1); c.lineTo(X + dx + ww * 0.66, y - hh); c.fill(); SW.ball(c, X + dx, y - hh - ww * 1.1, 5, '#ffd23f'); c.fillStyle = '#8a5a6a'; rrOn(c, X + dx - 4, y - hh + 18, 8, 14, 4); c.fill(); } });
+      const f = Brush.ridge(9, w, 392, 22, 4); c.fillStyle = '#a9dfae'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.lineTo(w, h); c.fill(); for (let i = 0; i < 34; i++) { const x = R(0, w), s = R(10, 22), q = R.pick(['#ff9fb8', '#ffd98a', '#9fe0f0', '#d8b0f0']); p(x, 30, X => { c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X, f(x) + 6); c.lineTo(X, f(x) - s * 1.6); c.stroke(); SW.lolly(c, X, f(x) - s * 1.8, s * 0.8, q, '#fffaf2', 0); }); }
+    } },
+    { par: 0.17, w: 1.8, blur: 0.4, below: '#86cf94', paint(c, w, h, R, p) {
+      const f = Brush.ridge(21, w, 418, 26, 4), g = c.createLinearGradient(0, 380, 0, h); g.addColorStop(0, '#8fdc9a'); g.addColorStop(1, '#4fae84');
+      for (let i = 0; i < 16; i++) { const x = (i + R(0.2, 0.8)) / 16 * w, k = i % 4, s = R(0.8, 1.2); p(x, 90, X => { const y = f(x) + 8; if (k === 0) SW.lolly(c, X, y - 118 * s, 34 * s, R.pick(['#ff5f86', '#ff9f3f', '#3fc0c8', '#58c46a']), '#fffaf0', 90 * s); else if (k === 1) { c.save(); c.translate(X, y); SW.cane(c, 0, -120 * s, 0, 13 * s, '#ff4f6f'); c.strokeStyle = '#fff8f4'; c.lineWidth = 13 * s; c.beginPath(); c.arc(18 * s, -118 * s, 18 * s, 3.14, 6.28); c.stroke(); c.strokeStyle = '#ff4f6f'; c.setLineDash([8, 9]); c.beginPath(); c.arc(18 * s, -118 * s, 18 * s, 3.14, 6.28); c.stroke(); c.setLineDash([]); c.restore(); } else if (k === 2) { c.fillStyle = '#c99a78'; c.fillRect(X - 4, y - 60 * s, 8, 62 * s); for (const [dx, dy, r, q] of [[-20, -66, 25, 0], [20, -70, 27, 0], [0, -92, 30, 1], [-6, -62, 24, 1]]) { c.fillStyle = q ? '#ffc2dc' : '#f29cc4'; Brush.clump(c, X + dx * s, y + dy * s, r * s, 9); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.55)'; Brush.clump(c, X + 10 * s, y - 100 * s, 12 * s, 8); c.fill(); } else SW.cupcake(c, X, y, 62 * s, R.pick(['#ff9ccf', '#ffe08a', '#9fe6d0']), i); }); }
+      c.fillStyle = g; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.lineTo(w, h); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 4; c.beginPath(); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.stroke(); for (let i = 0; i < 150; i++) { const x = R(0, w), y = f(x) + R(8, 100); SW.sprinkle(c, x, y, R(5, 9), R(0, 3), R.pick(SW.SPR)); }
+    } },
+  ],
+  live(t, k) { if (k === 0) BackLife.birds(t, 6, 160, 15, 'rgba(60,110,120,0.5)'); },
+  front: [{ par: 1.45, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 4; i++) { const x = (i + R(0.2, 0.8)) / 4 * w; p(x, 120, X => { c.globalAlpha = 0.9; if (i & 1) SW.lolly(c, X, h - 96, 40, '#e0506f', '#ffeede', 110); else SW.cane(c, X, h - 150, h + 10, 24, '#d9455f'); c.globalAlpha = 1; }); } } }],
+});
+
+// a crystal of rock sugar: its foot at (x, y), h tall, leaning by a
+SW.crystal = (c, x, y, h, col, a = 0, w = h * 0.3) => {
+  c.save(); c.translate(x, y); c.rotate(a); const L = Brush.lite(col, 0.45), D = Brush.dark(col, 0.35); c.fillStyle = D; c.beginPath(); c.moveTo(-w / 2, 0); c.lineTo(-w / 2, -h * 0.76); c.lineTo(-w * 0.08, -h); c.lineTo(0, 0); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-w * 0.2, 0); c.lineTo(-w * 0.2, -h * 0.72); c.lineTo(-w * 0.08, -h); c.lineTo(w * 0.24, -h * 0.74); c.lineTo(w * 0.24, 0); c.fill();
+  c.fillStyle = L; c.beginPath(); c.moveTo(w * 0.24, 0); c.lineTo(w * 0.24, -h * 0.74); c.lineTo(-w * 0.08, -h); c.lineTo(w * 0.5, -h * 0.7); c.lineTo(w * 0.5, 0); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = Math.max(0.8, h * 0.012); c.beginPath(); c.moveTo(w * 0.24, 0); c.lineTo(w * 0.24, -h * 0.74); c.lineTo(-w * 0.08, -h); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-w * 0.1, -h * 0.66, w * 0.1, h * 0.4); c.restore();
+};
+SW.crystals = (c, x, y, s, col, seed = 1, dir = 1) => { const R = Brush.rng(seed + 31), n = 5; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2; c.save(); if (dir < 0) { c.translate(0, y * 2); c.scale(1, -1); } SW.crystal(c, x + u * s * 0.42, y + 3, s * (1 - Math.abs(u) * 0.45) * R(0.75, 1.05), i & 1 ? Brush.lite(col, 0.12) : col, u * 0.5); c.restore(); } };
+Backdrop.scene('w16cave', {
+  sky(c, w, h, R) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2436'); g.addColorStop(0.5, '#1f5160'); g.addColorStop(1, '#3f7f7c'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [x, y, r, q] of [[240, 260, 260, '120,240,220'], [720, 200, 230, '255,190,120'], [500, 420, 300, '130,220,255']]) { const s = c.createRadialGradient(x, y, 5, x, y, r); s.addColorStop(0, `rgba(${q},0.3)`); s.addColorStop(1, `rgba(${q},0)`); c.fillStyle = s; c.fillRect(0, 0, w, h); } },
+  layers: [
+    { par: 0.08, w: 1.5, blur: 1.1, below: '#1d4452', paint(c, w, h, R, p) {
+      const f = Brush.ridge(5, w, 120, 60, 5), g = Brush.ridge(15, w, 410, 36, 5); c.fillStyle = '#1c4354'; c.beginPath(); c.moveTo(0, 0); for (let x = 0; x <= w; x += 10) c.lineTo(x, f(x)); c.lineTo(w, 0); c.fill(); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 10) c.lineTo(x, g(x)); c.lineTo(w, h); c.fill();
+      for (let i = 0; i < 12; i++) { const x = (i + R(0.2, 0.8)) / 12 * w, q = ['#4fc0b8', '#ffb06a', '#6fb8f0', '#f08fb0'][i % 4]; p(x, 70, X => { SW.crystals(c, X, g(x) + 8, R(50, 110), Brush.mix(q, '#2a5a68', 0.35), i); SW.crystals(c, X + 60, f(x) - 6, R(40, 90), Brush.mix(q, '#2a5a68', 0.4), i + 20, -1); }); }
+    } },
+    { par: 0.2, w: 1.7, blur: 0.5, below: '#143240', paint(c, w, h, R, p) {
+      // columns of drip sugar and big glowing clusters
+      const f = Brush.ridge(7, w, 60, 40, 6), g = Brush.ridge(17, w, 446, 24, 6);
+      for (let i = 0; i < 5; i++) { const x = (i + R(0.3, 0.7)) / 5 * w, s = R(20, 34); p(x, 110, X => { const q = c.createLinearGradient(X - s * 2, 0, X + s * 2, 0); q.addColorStop(0, '#0f2c38'); q.addColorStop(0.7, '#2f6a74'); q.addColorStop(1, '#183c48'); c.fillStyle = q; c.beginPath(); c.moveTo(X - s * 3, 0); c.quadraticCurveTo(X - s, 90, X - s * 0.8, 250); c.quadraticCurveTo(X - s, 400, X - s * 3, h); c.lineTo(X + s * 3, h); c.quadraticCurveTo(X + s, 400, X + s * 0.8, 250); c.quadraticCurveTo(X + s, 90, X + s * 3, 0); c.fill(); for (let k = 0; k < 8; k++) { c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.ellipse(X + s * 0.2, 60 + k * 56, s * 1.1, 5, 0, 0, 6.3); c.fill(); } }); }
+      c.fillStyle = '#12303d'; c.beginPath(); c.moveTo(0, 0); for (let x = 0; x <= w; x += 10) c.lineTo(x, f(x)); c.lineTo(w, 0); c.fill(); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 10) c.lineTo(x, g(x)); c.lineTo(w, h); c.fill();
+      for (let i = 0; i < 9; i++) { const x = (i + R(0.2, 0.8)) / 9 * w, q = ['#5fe0d0', '#ffb45f', '#7fd0ff', '#ff8fae'][i % 4]; p(x, 90, X => { SW.crystals(c, X, g(x) + 6, R(70, 130), q, i + 40); if (i & 1) SW.crystals(c, X + 80, f(x) - 4, R(60, 100), q, i + 60, -1); }); }
+    } },
+  ],
+  live(t, k) { if (k === 1) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 26; i++) { const x = ((i * 137 + Math.sin(t * 0.4 + i) * 30 - (G.camX || 0) * 0.24) % 1000 + 1000) % 1000 - 20, y = 60 + (i * 97) % 420, a = Math.max(0, Math.sin(t * 1.3 + i * 2.3)); ctx.fillStyle = `rgba(${['190,255,240', '255,220,170', '190,225,255'][i % 3]},${0.7 * a})`; circle(x, y, 1.3 + (i % 3) * 0.5); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; } },
+});
+
+Backdrop.scene('w16storm', {
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#23305e'], [0.32, '#5a5a92'], [0.6, '#d98a86'], [0.82, '#ffc48a'], [1, '#ffe6b0']], { sun: [250, 320, 46, '#ffe2a0'], seed: 14, streaks: 16 }); },
+  clouds: { n: 9, y: [50, 230], w: [220, 460], speed: 34, par: 0.05, pal: { lite: '#f5b9c4', mid: '#a8789c', dark: '#4a4a7c' } },
+  layers: [
+    { par: 0.05, w: 1.5, blur: 1, below: '#c98a8a', paint(c, w, h, R, p) {
+      Brush.range(c, w, h, { base: 400, amp: 120, n: 6, col: '#8f7098', lite: '#d9a0a4', dark: '#6b5a88', haze: '#ffc79c', seed: 9 }); for (let i = 0; i < 5; i++) { const x = (i + 0.5) / 5 * w; p(x, 90, X => { // a cotton candy twister, far off
+        if (i % 2) return; const E = (u, sg) => X + Math.sin(u * 5 + i) * 22 * u + sg * (76 * Math.pow(1 - u, 1.6) + 9), Y = u => 150 + u * 262, g = c.createLinearGradient(X - 80, 0, X + 80, 0); g.addColorStop(0, 'rgba(150,100,150,0.75)'); g.addColorStop(0.65, 'rgba(255,190,205,0.85)'); g.addColorStop(1, 'rgba(190,130,170,0.7)'); c.fillStyle = g; c.beginPath(); for (let u = 0; u <= 1.001; u += 0.05) c.lineTo(E(u, -1), Y(u)); for (let u = 1; u >= -0.001; u -= 0.05) c.lineTo(E(u, 1), Y(u)); c.fill(); c.lineCap = 'round'; for (let k = 0; k < 15; k++) { const u = k / 15, a = E(u, -1), e = E(Math.min(1, u + 0.05), 1); c.strokeStyle = k & 1 ? 'rgba(255,232,236,0.6)' : 'rgba(130,84,140,0.4)'; c.lineWidth = 4 * (1.2 - u); c.beginPath(); c.moveTo(a, Y(u)); c.quadraticCurveTo((a + e) / 2, Y(u) + 26 * (1 - u) + 6, e, Y(u) + 4); c.stroke(); } for (const [dx, dy, q] of [[-50, 140, 40], [0, 132, 48], [52, 142, 38]]) { c.fillStyle = 'rgba(235,170,196,0.9)'; Brush.clump(c, X + dx, dy, q, 9); c.fill(); } }); }
+    } },
+    { par: 0.15, w: 1.8, blur: 0.5, below: '#7a5670', paint(c, w, h, R, p) {
+      const f = Brush.ridge(26, w, 430, 16, 4); for (let i = 0; i < 12; i++) { const x = (i + R(0.2, 0.8)) / 12 * w, s = R(0.8, 1.3); p(x, 100, X => { const y = f(x) + 8; c.strokeStyle = '#5a4058'; c.lineCap = 'round'; c.lineWidth = 9 * s; c.beginPath(); c.moveTo(X, y); c.quadraticCurveTo(X + 6 * s, y - 50 * s, X + 34 * s, y - 88 * s); c.stroke(); for (const [dx, dy, r, q] of [[20, -92, 26, 0], [52, -104, 30, 1], [80, -94, 22, 0], [50, -84, 24, 1]]) { c.fillStyle = q ? '#e08fa8' : '#b0708f'; Brush.clump(c, X + dx * s, y + dy * s, r * s, 9); c.fill(); } c.fillStyle = 'rgba(255,226,190,0.6)'; Brush.clump(c, X + 40 * s, y - 116 * s, 11 * s, 8); c.fill(); }); }
+      const g = c.createLinearGradient(0, 420, 0, h); g.addColorStop(0, '#a06a80'); g.addColorStop(1, '#5a4060'); c.fillStyle = g; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.lineTo(w, h); c.fill(); c.strokeStyle = 'rgba(255,220,190,0.5)'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.stroke();
+    } },
+  ],
+  live(t, k) { if (k !== 1) return; ctx.lineCap = 'round'; for (let i = 0; i < 46; i++) { const u = (t * (0.5 + (i % 5) * 0.09) + i * 0.0791) % 1, x = 1040 - u * 1160 + (i % 7) * 20, y = (i * 83) % 560 + u * 120 - 60; ctx.strokeStyle = ['rgba(255,255,255,0.6)', 'rgba(255,200,215,0.6)', 'rgba(255,235,190,0.6)'][i % 3]; ctx.lineWidth = 1.4 + (i % 3) * 0.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 11, y - 2.4); ctx.stroke(); } },
+});

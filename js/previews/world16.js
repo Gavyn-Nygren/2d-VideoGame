@@ -242,153 +242,43 @@ if (typeof definePreview === 'function') {
   // ----- END 16-2 Gumball Machine Puzzle preview -----
   //
   // ----- BEGIN 16-3 Chocolate River Raft preview -----
-  // Pip paddles the cookie raft down the chocolate river; Bo hooks a sweet, shoves a wafer log away, hooks a gummy
-  // bear, and they dock at the pier with a cheer.
-  const pw16rRX = 112, pw16rRY = 104;
-  // where a floating thing is on screen: it reaches x = at when t = tAt, drifting left at sp px/s
-  const pw16rX = (t, at, tAt, sp) => at + (tAt - t) * sp;
-  const pw16rBanks = (v, t) => {
-    const ctx = v.ctx, sc = Math.min(t, 5) * 80;
-    ctx.fillStyle = '#ffe0ef'; ctx.fillRect(0, 0, v.W, v.H);
-    // chocolate
-    ctx.fillStyle = '#713e22'; ctx.fillRect(0, 42, v.W, 116);
-    ctx.fillStyle = 'rgba(255,220,190,0.08)'; ctx.fillRect(0, 70, v.W, 22);
-    ctx.fillStyle = 'rgba(60,26,10,0.22)'; ctx.fillRect(0, 42, v.W, 10); ctx.fillRect(0, 148, v.W, 10);
-    // ripples drifting with the current
-    ctx.lineCap = 'round';
-    for (let k = 0; k < 14; k++) {
-      const x = ((v.rand(k) * 360 - t * 60 - sc * 0) % 360 + 360) % 360 - 20, y = 56 + v.rand(k + 30) * 92;
-      ctx.strokeStyle = 'rgba(255,214,180,0.3)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.quadraticCurveTo(x, y - 2, x + 7, y); ctx.stroke();
-    }
-    // wafer edges with a cream frill
-    for (const [y, s] of [[42, -1], [158, 1]]) {
-      ctx.fillStyle = '#c98a45'; ctx.fillRect(0, y + (s < 0 ? -7 : 0), v.W, 7);
-      ctx.fillStyle = '#e8b06a'; ctx.fillRect(0, y + (s < 0 ? -6 : 1), v.W, 5);
-      ctx.strokeStyle = 'rgba(150,96,40,0.5)'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = -((sc) % 8); x < v.W; x += 8) { ctx.moveTo(x, y + (s < 0 ? -7 : 0)); ctx.lineTo(x, y + (s < 0 ? 0 : 7)); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,248,236,0.95)'; ctx.lineWidth = 2.4; ctx.beginPath();
-      for (let x = 0; x <= v.W; x += 4) ctx.lineTo(x, y - s * 1.5 + Math.sin((x + sc) / 7) * 1);
-      ctx.stroke();
-    }
-    // candy trees on both banks
-    const cols = ['#ff5fa2', '#58c6ff', '#ffd23d', '#8be37a', '#c58cff'];
-    for (let k = 0; k < 9; k++) for (const top of [true, false]) {
-      const x = ((k * 70 + (top ? 20 : 55) - sc) % 630 + 630) % 630 - 30, y = top ? 30 : 176, col = cols[(k + (top ? 0 : 2)) % 5];
-      if (x < -20 || x > v.W + 20) continue;
-      if (k % 2) { v.line(x, y, x, y - 14, '#fff', 2); v.fillCircle(x, y - 18, 7, col); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y - 18, 3.5, 0, 4.5); ctx.stroke(); }
-      else { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.quadraticCurveTo(x - 7, y - 13, x, y - 13); ctx.quadraticCurveTo(x + 7, y - 13, x + 7, y); ctx.closePath(); ctx.fill(); v.fillCircle(x - 2, y - 9, 1.6, 'rgba(255,255,255,0.7)'); }
-    }
-  };
-  const pw16rPier = (v, x) => {
-    const ctx = v.ctx;
-    if (x > v.W + 60) return;
-    ctx.fillStyle = '#b07a3e'; ctx.fillRect(x - 34, 28, 68, 30);
-    ctx.fillStyle = '#d9a35c'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 32 + k * 17, 30, 15, 26);
-    ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 34, 56, 6, 10); ctx.fillRect(x + 28, 56, 6, 10);
-    v.line(x + 28, 30, x + 28, 10, '#fff', 2); ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.moveTo(x + 29, 10); ctx.lineTo(x + 42, 14); ctx.lineTo(x + 29, 18); ctx.closePath(); ctx.fill();
-  };
-  const pw16rWrap = (v, x, y, col, a) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-11, -5); ctx.lineTo(-11, 5); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(11, -5); ctx.lineTo(11, 5); ctx.closePath(); ctx.fill();
-    v.fillCircle(0, 0, 6, col); v.fillCircle(-2, -2, 2, 'rgba(255,255,255,0.75)');
-    ctx.restore();
-  };
-  const pw16rGummy = (v, x, y, a) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = 'rgba(139,227,122,0.92)';
-    v.circle(-4, -8, 3); ctx.fill(); v.circle(4, -8, 3); ctx.fill();
-    v.circle(0, -4, 6); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 4, 7, 7, 0, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(-2, -5, 1, '#245a20'); v.fillCircle(2, -5, 1, '#245a20'); v.fillCircle(-3, 1, 2, 'rgba(255,255,255,0.5)');
-    ctx.restore();
-  };
-  const pw16rLog = (v, x, y, a) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = '#c98a45'; v.rr(-22, -6, 44, 12, 4); ctx.fill();
-    ctx.fillStyle = '#e8b06a'; v.rr(-20, -4, 40, 8, 3); ctx.fill();
-    ctx.strokeStyle = 'rgba(150,96,40,0.6)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = -16; k <= 16; k += 6) { ctx.moveTo(k, -4); ctx.lineTo(k, 4); }
-    ctx.stroke();
-    ctx.restore();
-  };
-  const pw16rRaft = (v, x, y, n) => {
-    const ctx = v.ctx;
-    ctx.fillStyle = 'rgba(40,16,4,0.3)'; ctx.beginPath(); ctx.ellipse(x + 2, y + 5, 26, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d99a52'; ctx.beginPath(); ctx.ellipse(x, y, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ecb46c'; ctx.beginPath(); ctx.ellipse(x, y - 1.5, 23, 9.5, 0, 0, Math.PI * 2); ctx.fill();
-    for (let k = 0; k < 7; k++) v.fillCircle(x - 17 + v.rand(k + 5) * 34, y - 6 + v.rand(k + 15) * 10, 1.8, '#5a2c14');
-    // the candy basket at the back
-    ctx.fillStyle = '#ff8cc0'; v.rr(x - 6, y - 12, 12, 8, 2); ctx.fill();
-    const cols = ['#58c6ff', '#8be37a', '#ffd23d', '#ff5fa2'];
-    for (let k = 0; k < n; k++) v.fillCircle(x - 4 + (k % 3) * 4, y - 13 - Math.floor(k / 3) * 3, 2.2, cols[k % 4]);
-  };
+  // The wafer raft on the chocolate rapids: Bo hooks a treat bag down, then the gummy shark bites the back of the deck
+  // while both run to the front. u is the ride along the river, one screen of waves is 160 px.
+  const pw16rY = (x, u) => 128 + Math.sin((x + u) / 160 * 6.2832) * 5 + Math.sin((x + u) / 80 * 6.2832 + 1) * 2;
+  const pw16rSpr = (n, w, h, ox, oy, paint) => (ctx, x, y, s) => ctx.drawImage(pw16Pic('raft' + n, w, h, c => { c.translate(ox, oy); paint(c); }), x - ox * s, y - oy * s, w * s, h * s);
+  const pw16rShark = open => pw16rSpr('shark' + open, 320, 230, 165, 130, c => raftSharkArt(c, open, 0.4));
   definePreview('Chocolate River Raft', {
-    blurb: 'One paddles the cookie raft, one hooks candy and shoves logs. Swap at each dock!',
-    loop: 6,
-    still: 1.15,
+    blurb: 'Ride a wafer raft down the wild chocolate river. Pip paddles, Bo hooks the treats, and something with teeth wants a bite!',
+    loop: 8, still: 5.55,
     draw(v, t) {
-      const ctx = v.ctx, X = pw16rRX, docked = t >= 5;
-      pw16rBanks(v, t);
-      pw16rPier(v, Math.max(X, pw16rX(t, X, 5, 80)));
-      const bob = Math.sin(t * 3) * 1.2, Y = pw16rRY + bob;
-      // the hook: Bo's arm reaches the tip to where it's needed
-      const rest = { x: X + 34, y: Y - 12 };
-      const cand = { x: pw16rX(t, 166, 1.1, 60), y: 78 };
-      const gum = { x: pw16rX(t, 170, 4.0, 55), y: 132 };
-      const logX = t < 2.6 ? pw16rX(t, 172, 2.6, 110) : 172 - (t - 2.6) * 34, logY = t < 2.6 ? 112 : 112 + 30 * v.ease.out(v.seg(t, 2.6, 3.4));
-      let tip = rest, got1 = t >= 1.1, got2 = t >= 4.0;
-      const lerpP = (a, b, k) => ({ x: v.lerp(a.x, b.x, k), y: v.lerp(a.y, b.y, k) });
-      if (t >= 0.6 && t < 1.1) tip = lerpP(rest, cand, v.ease.inOut(v.seg(t, 0.6, 1.1)));
-      else if (t >= 1.1 && t < 1.5) tip = lerpP(cand, { x: X, y: Y - 12 }, v.ease.inOut(v.seg(t, 1.1, 1.5)));
-      else if (t >= 1.5 && t < 2.2) tip = lerpP({ x: X, y: Y - 12 }, rest, v.seg(t, 1.5, 1.8));
-      else if (t >= 2.2 && t < 2.75) { const at = { x: pw16rX(2.6, 172, 2.6, 110) - 18, y: 108 }; tip = lerpP(rest, at, v.ease.out(v.seg(t, 2.2, 2.55))); if (t > 2.55) tip = { x: at.x + 6 * Math.sin(v.seg(t, 2.55, 2.75) * Math.PI), y: at.y }; }
-      else if (t >= 2.75 && t < 3.5) tip = lerpP({ x: 154, y: 108 }, rest, v.seg(t, 2.75, 3.1));
-      else if (t >= 3.5 && t < 4.0) tip = lerpP(rest, gum, v.ease.inOut(v.seg(t, 3.5, 4.0)));
-      else if (t >= 4.0 && t < 4.4) tip = lerpP(gum, { x: X, y: Y - 12 }, v.ease.inOut(v.seg(t, 4.0, 4.4)));
-      else if (t >= 4.4) tip = lerpP({ x: X, y: Y - 12 }, rest, v.seg(t, 4.4, 4.7));
-      // floating things
-      if (!got1) pw16rWrap(v, cand.x, cand.y, '#58c6ff', Math.sin(t * 2) * 0.3);
-      else if (t < 1.5) pw16rWrap(v, tip.x, tip.y, '#58c6ff', 0);
-      if (!got2) pw16rGummy(v, gum.x, gum.y, Math.sin(t * 1.7) * 0.2);
-      else if (t < 4.4) pw16rGummy(v, tip.x, tip.y, 0);
-      if (logX < v.W + 30) pw16rLog(v, logX, logY, t < 2.6 ? 0.15 : 0.15 - 0.5 * v.ease.out(v.seg(t, 2.6, 3.4)));
-      if (t > 2.55 && t < 3.0) v.puff(logX - 10, logY, v.seg(t, 2.55, 3.0));
-      // the raft and crew
-      pw16rRaft(v, X, Y, (t >= 1.5 ? 1 : 0) + (t >= 4.4 ? 3 : 0));
-      const joy = docked ? v.hop(v.phase(t - 5, 0.5), 7) : 0;
-      // Pip's paddle, sweeping strokes (still once docked)
-      const ph = docked ? 0.2 : v.phase(t, 0.6), sw = Math.sin(ph * Math.PI * 2);
-      const px = X - 12, py = Y - 10 + joy;
-      ctx.strokeStyle = '#9a6a2e'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-      const bx = px - 14 - sw * 8, by = Y + 12;
-      ctx.beginPath(); ctx.moveTo(px + 4, py - 8); ctx.lineTo(bx, by); ctx.stroke();
-      ctx.fillStyle = '#e8b06a'; ctx.beginPath(); ctx.ellipse(bx, by, 3, 6, 0.4, 0, Math.PI * 2); ctx.fill();
-      if (!docked && ph > 0.25 && ph < 0.6) v.fillCircle(bx - 6, by + 2, 2, 'rgba(255,230,200,0.5)');
-      v.hero(0, px, Y + 2 + joy, { s: 0.68, face: 1, mood: docked ? 'joy' : 'grit', shadow: false });
-      // Bo and the candy-cane hook
-      const hx = X + 12, hy = Y - 12 + joy;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-      ctx.strokeStyle = '#ff5fa2'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tip.x, tip.y); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(tip.x + 3, tip.y - 1, 3.5, Math.PI, Math.PI * 2.2); ctx.stroke();
-      v.hero(1, hx, Y + 2 + joy, { s: 0.68, face: 1, mood: docked ? 'joy' : (t > 0.9 && t < 1.4) || (t > 3.8 && t < 4.3) ? 'wow' : 'happy', shadow: false });
-      // pops
-      if (t > 1.1 && t < 1.9) v.label('+1', X + 30, 64 - v.seg(t, 1.1, 1.9) * 12, 14, '#ffd23d');
-      if (t > 2.6 && t < 3.3) v.label('shove!', 186, 96 - v.seg(t, 2.6, 3.3) * 8, 13, '#fff');
-      if (t > 4.0 && t < 4.8) v.label('+3', X + 34, 120 - v.seg(t, 4.0, 4.8) * 12, 14, '#8be37a');
-      if (docked) {
-        const k = v.seg(t, 5, 6);
-        v.confetti(X, 60, k); v.sparkle(X - 30, 70, k); v.sparkle(X + 34, 66, v.seg(t, 5.2, 6));
-        v.heart(X, Y - 46 - k * 10, 6, '#ff5fa2');
-        v.pill('swap jobs!', X + 70, 82, { size: 12, align: 'center' });
-      }
-      v.pill('candy ' + ((t >= 1.5 ? 1 : 0) + (t >= 4.4 ? 3 : 0)), v.W - 10, 10, { size: 12, align: 'right' });
+      const ctx = v.ctx, u = t * 80, S = 0.44, bite = v.seg(t, 4.9, 6.5), up = bite <= 0 || bite >= 1 ? 0 : bite < 0.14 ? Math.sqrt(bite / 0.14) : bite < 0.62 ? 1 : 1 - (bite - 0.62) / 0.38;
+      ctx.drawImage(pw16Scene('w16storm'), 0, 0, 320, 180);
+      // the far bank slides by, then the river
+      ctx.fillStyle = '#8a5a86'; ctx.beginPath(); ctx.moveTo(0, 180); for (let x = 0; x <= 320; x += 8) ctx.lineTo(x, 112 + Math.sin((x + u * 0.5) / 160 * 6.2832) * 3); ctx.lineTo(320, 180); ctx.fill();
+      for (let i = 0; i < 5; i++) { const x = ((i * 90 - u * 0.5) % 450 + 450) % 450 - 60, k = i % 3; (k === 0 ? pw16rSpr('floss', 180, 200, 90, 190, RART.floss(0)) : k === 1 ? pw16rSpr('canes', 90, 160, 45, 150, RART.canes(0)) : pw16rSpr('lolly', 130, 230, 65, 220, RART.lollytree(1)))(ctx, x, 114, 0.4); }
+      const river = (dy, col, lip) => { ctx.beginPath(); for (let x = 0; x <= 320; x += 5) ctx.lineTo(x, pw16rY(x, u) + dy); if (lip) { ctx.strokeStyle = lip; ctx.lineWidth = 1.8; ctx.stroke(); } ctx.lineTo(320, 180); ctx.lineTo(0, 180); ctx.fillStyle = col; ctx.fill(); };
+      river(-2, '#7a4429', '#f2d3a4');
+      const bx = 150, by = pw16rY(bx, u) - 4, a = Math.atan2(pw16rY(bx + 40, u) - pw16rY(bx - 40, u), 80) * 0.8 + up * 0.33;
+      // the treat bag on its string, hooked at 2.6 s
+      const bagX = 420 - u + 60, got = t > 2.6; if (!got && bagX < 340) { ctx.strokeStyle = '#7a3a52'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bagX, 0); ctx.lineTo(bagX, 40); ctx.stroke(); pw16rSpr('bag', 80, 80, 40, 40, RART.bag)(ctx, bagX, 48, 0.42); }
+      // the shark: a fin behind the raft, then the bite
+      if (t > 3.4 && up <= 0 && t < 5) { const fx = v.lerp(-20, 52, v.ease.inOut(v.seg(t, 3.4, 4.7))); ctx.fillStyle = '#7a1030'; ctx.beginPath(); ctx.moveTo(fx - 10, 130); ctx.quadraticCurveTo(fx - 4, 112, fx - 6, 106); ctx.quadraticCurveTo(fx + 8, 112, fx + 11, 130); ctx.fill(); ctx.fillStyle = '#f23a55'; ctx.beginPath(); ctx.moveTo(fx - 8, 130); ctx.quadraticCurveTo(fx - 2, 114, fx - 4, 109); ctx.quadraticCurveTo(fx + 6, 114, fx + 9, 130); ctx.fill(); }
+      if (up > 0) { ctx.save(); ctx.translate(bx - 118 + up * 14, by + 58 - up * 78); ctx.rotate(-0.9 + up * 0.72); pw16rShark(bite < 0.12 ? 1 : 0)(ctx, 0, 0, S); ctx.restore(); }
+      // the raft and its riders: they run to the front as the deck glows
+      const run = v.ease.inOut(v.seg(t, 4.2, 4.85)) * (1 - v.ease.inOut(v.seg(t, 6.7, 7.5))), warn = t > 3.9 && t < 4.95, px = -26 + run * 52, box = 22 + run * 26, stroke = (t * 1.5) % 1;
+      ctx.save(); ctx.translate(bx, by - up * 6); ctx.rotate(a); pw16rSpr('mast', 40, 160, 20, 150, RART.mast)(ctx, -44, 0, S); ctx.fillStyle = '#ff5f86'; ctx.beginPath(); ctx.moveTo(-43, -54); ctx.quadraticCurveTo(-51, -54 + Math.sin(t * 8) * 2, -60, -49 + Math.sin(t * 8 - 1) * 2); ctx.quadraticCurveTo(-51, -45 + Math.sin(t * 8) * 2, -43, -43); ctx.fill();
+      pw16rSpr('jar', 70, 80, 35, 70, RART.jar)(ctx, 2, 0, S); for (let i = 0; i < 14 + (t > 3.1 ? 12 : 0); i++) { ctx.fillStyle = SW.GUM[(i * 3) % 7]; v.circle(-5 + (i % 5) * 3.4 + ((i / 5 | 0) & 1), -2.6 - (i / 5 | 0) * 3.2, 1.8); ctx.fill(); }
+      if (warn) { const g = ctx.createLinearGradient(0, -30, 0, 2); g.addColorStop(0, 'rgba(255,60,80,0)'); g.addColorStop(1, 'rgba(255,60,80,' + (0.45 + 0.3 * Math.sin(t * 14)).toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(-66, -30, 60, 32); }
+      pw16rSpr('deck', 330, 60, 165, 14, RART.raft)(ctx, 0, 0, S);
+      const scared = t > 3.9 && t < 5.2, away = run > 0.02 && run < 0.98; v.hero(0, px, 0, { s: 0.78, face: 1, mood: scared ? 'scared' : t > 5.6 && t < 7 ? 'joy' : null, walk: away ? t * 3 : 0 }); v.hero(1, box, 0, { s: 0.78, face: 1, mood: scared ? 'scared' : t > 2.6 && t < 3.6 || t > 5.6 && t < 7 ? 'joy' : null, walk: away ? t * 3 : 0 });
+      ctx.save(); ctx.translate(px + 8, -9); ctx.rotate(up > 0 ? 0.3 : -0.8 + stroke * 1.4); pw16rSpr('oar', 40, 130, 20, 60, RART.paddle)(ctx, 0, 0, 0.36); ctx.restore();
+      const out = v.seg(t, 2.1, 2.6) * (1 - v.seg(t, 2.7, 3.1)); if (out <= 0) { ctx.save(); ctx.translate(box + 9, -9); ctx.rotate(0.25); pw16rSpr('cane', 50, 60, 16, 32, RART.cane)(ctx, 0, 0, 0.36); ctx.restore(); } ctx.restore();
+      if (out > 0) { const hx = v.lerp(bx + box + 8, got ? bx + 60 : bagX, out), hy = v.lerp(by - 12, 46, out); ctx.strokeStyle = '#2a1424'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(bx + box + 8, by - 12); ctx.lineTo(hx, hy); ctx.stroke(); ctx.strokeStyle = '#ff8fb4'; ctx.lineWidth = 0.9; ctx.stroke(); pw16rSpr('cane', 50, 60, 16, 32, RART.cane)(ctx, hx, hy, 0.36); }
+      const pop = v.seg(t, 2.6, 3.3); if (pop > 0 && pop < 1) for (let i = 0; i < 10; i++) { const k = i / 10, x0 = 262 + (k - 0.5) * 30 - 62 * pop, q = (1 - pop) * 1; ctx.fillStyle = SW.GUM[i % 7]; v.circle(v.lerp(x0, bx + 4, pop * pop), v.lerp(48, by - 14, pop) - Math.sin(pop * 3.14) * (18 + (i % 3) * 9), 2.6); ctx.fill(); }
+      river(8, '#5c2f1d', '#a5683c'); ctx.fillStyle = 'rgba(255,226,180,0.5)'; for (let i = 0; i < 7; i++) { const x = ((i * 53 - u) % 371 + 371) % 371 - 25; v.rr(x, pw16rY(x, u) + 14 + (i % 3) * 9, 16 + (i % 2) * 8, 1.8, 0.9); ctx.fill(); }
+      if (up > 0 && bite < 0.35) for (let i = 0; i < 9; i++) { ctx.fillStyle = i & 1 ? '#8a5230' : '#e6b06a'; v.circle(74 + Math.cos(i * 1.9) * bite * 120, 112 - Math.abs(Math.sin(i * 1.9)) * 90 * bite + bite * bite * 260, 2.2); ctx.fill(); }
+      if (t > 5.0 && t < 6.4) v.label('Chomp!', 78, 40, 17, '#ffd22e'); else if (t > 2.6 && t < 3.5) v.label('+5 sweets', 212, 34, 13, '#ffd22e');
+      const fade = Math.max(v.seg(t, 7.7, 8), 0.7 * (1 - v.seg(t, 0, 0.2))); if (fade > 0) { ctx.fillStyle = 'rgba(242,170,170,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
     },
   });
   // ----- END 16-3 Chocolate River Raft preview -----
