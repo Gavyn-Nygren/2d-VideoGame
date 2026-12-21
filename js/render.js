@@ -160,6 +160,8 @@ function bgLayers() {
 }
 function drawBackground() {
   if (artPlain()) return drawBackgroundPlain();
+  const scene = Backdrop.pick();   // painted, layered scenery (js/backdrop.js)
+  if (scene) return Backdrop.draw(scene);
   const B = bgLayers(), sc = B.sc, exact = sc === canvas.width / W, sm = ctx.imageSmoothingEnabled;
   if (exact) ctx.imageSmoothingEnabled = false;
   ctx.drawImage(B.sky, 0, 0, W, H);
@@ -1755,14 +1757,14 @@ function drawMatchHUD() {
 function drawNameTags(alpha, card) {
   // half the tag's width: its words plus 8 px of air each side (12 px bold)
   const tagHw = p => { ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; return Math.max(18, Math.ceil(ctx.measureText(cpuSolo() && cpuOn(p.id) ? NAMES[p.id] + ' · CPU' : NAMES[p.id]).width / 2) + 8); };
-  const onCard = (p, y0, y1) => card && p.x - (G.camX || 0) + p.w / 2 + tagHw(p) > card[0] && p.x - (G.camX || 0) + p.w / 2 - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
+  const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
   const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
-  const moved = p => onCard(p, p.y - 27 - lift, p.y - 5 - lift) || onCard(p, p.y, p.y + p.h); // the tag, or the hero, is on the card
+  const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
   let row = 0; // moved tags share one row, under the lowest of those heroes
-  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, p.y + p.h + 18);
+  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
   for (const p of G.players) {
     if (!p.alive) continue;
-    const x = p.x + p.w / 2 - (G.camX || 0); let y = p.y - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
+    const x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
     const up = moved(p);
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;
@@ -1974,11 +1976,17 @@ function render(dt) {
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
   if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
   Lumen.begin();   // the light pass (js/lumen.js): what is drawn up to finish() below gets lit; the HUD stays crisp
-  drawBackground();
+  // the level's own coordinates start at Cam.apply() (js/camera.js): the moving camera, or just G.camX in a wide level, or
+  // nothing in a one-screen level. The HUD and cards below stay on the screen.
+  const camX = Math.round(G.camX || 0), V = Cam.view();
+  // a level may paint its own backdrop on the screen (hook backdrop, return true) instead of the shared sky and hills,
+  // and things that stand behind the play space in the level (hook back)
+  let ownBack = false;
+  if (G.mode !== 'title' && G.lmode && G.lmode.backdrop) { ctx.save(); ownBack = hook('backdrop') === true; ctx.restore(); }
+  if (!ownBack) drawBackground();
+  if (L.def.back || (G.lmode && G.lmode.back)) { ctx.save(); Cam.apply(); Terra.drawBack(); drawHook('back'); ctx.restore(); }
   Lumen.mark(true);
-  // the world scrolls by G.camX in a wide level (0 everywhere else); the HUD and cards below stay on the screen
-  const camX = Math.round(G.camX || 0);
-  ctx.save(); ctx.translate(-camX, 0);
+  ctx.save(); Cam.apply();
   if (G.golf && L.def.cave) drawGolfCaves(camX);
   for (const sg of L.def.signs || []) {
     ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif';
@@ -1986,9 +1994,10 @@ function render(dt) {
     if (!artPlain()) { ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(sg.text, sg.x, sg.y); }
     ctx.fillStyle = artPlain() ? 'rgba(28,26,54,0.5)' : 'rgba(28,26,54,0.62)'; ctx.fillText(sg.text, sg.x, sg.y);
   }
-  const tx0 = Math.max(0, Math.floor(camX / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((camX + W) / T));
-  const chunked = drawStoneChunks(tx0, tx1);
-  for (let ty = 0; ty < ROWS; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+  const tx0 = Math.max(0, Math.floor(V.x / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((V.x + V.w) / T));
+  const ty0 = Math.max(0, Math.floor(V.y / T)), ty1 = Math.min((L.rows || ROWS) - 1, Math.floor((V.y + V.h) / T));
+  const chunked = Terra.draw() || drawStoneChunks(tx0, tx1);
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
     else if (ch === '^') drawSpikes(x, y);
@@ -2013,10 +2022,13 @@ function render(dt) {
   if (G.mode !== 'title') for (const p of G.players) drawPlayer(p);
   if (G.golf && G.mode !== 'title') { drawGolfClub(); drawGolfBall(); }
   drawCrown();
+  if (chunked) Terra.live();
   drawHook('drawTop');
   cpuDraw();
   drawParticles();
   ctx.restore();
+  Backdrop.drawFront();
+  Cam.marks();
   // drifting motes and the soft light finish over the scene, under the HUD (js/scenery.js)
   drawMotes(); if (!Lumen.finish(dt)) drawFinish();
   // a level's own printPage() over the whole scene, under the HUD (World 32's printed comic page; not 'finish', which 11-3 already uses)

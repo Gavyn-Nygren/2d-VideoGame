@@ -490,7 +490,14 @@ function postStep(p) {
   for (let ty = ty1; ty <= ty2; ty++) for (let tx = tx1; tx <= tx2; tx++) {
     if (tile(tx, ty) === '^' && rectHit(p, tx * T + 4, ty * T + 17, T - 8, 13)) { kill(p); return; }
   }
-  if (p.y > H + 60) kill(p);
+  if (p.y > (G.level.rows || ROWS) * T + 60) kill(p);
+  // the last firm ground they stood on (def.respawn: 'safe' brings them back there; a level can also read G.safe)
+  else if (p.tileGround && G.safe) {
+    const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T), r = Math.floor((p.y + p.h + 1) / T);
+    let firm = true;
+    for (let c = c1; c <= c2; c++) if (!'#='.includes(tile(c, r))) firm = false;
+    if (firm && tile(c1 - 1, r - 1) !== '^' && tile(c2 + 1, r - 1) !== '^') G.safe[p.id] = { x: p.x, y: p.y };
+  }
 }
 
 function kill(p) {
@@ -502,7 +509,7 @@ function kill(p) {
   for (const q of victims) {
     if (!q.alive) continue;
     rumble(q.id, 0.8, 0.5, 220);
-    burst(q.x + q.w / 2, Math.min(q.y + q.h / 2, H - 10), PCOL[q.id], 18);
+    burst(q.x + q.w / 2, Math.min(q.y + q.h / 2, (G.level.rows || ROWS) * T - 10), PCOL[q.id], 18);
     q.alive = false; q.respawnT = 0.8;
     if (G.lmode && isLive()) hook('onKill', q);
   }
@@ -510,6 +517,7 @@ function kill(p) {
 
 function respawn(p) {
   if (isTower() && p.id === G.build.climber) G.spawnPts[p.id] = towerSpot(p);
+  if (G.level.def.respawn === 'safe' && G.safe && G.safe[p.id]) G.spawnPts[p.id] = Object.assign({}, G.safe[p.id]);
   const s = G.spawnPts[p.id];
   Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, alive: true, grounded: false, jumping: false, jumpBuf: 0, pendingJump: false, coyote: 0, stun: 0, stompSafe: 0, dropT: 0, sx: 0.6, sy: 1.4, lastVy: 0, carryVx: 0, offT: 0 });
   p.pendingAct = false; p.knockT = 0;

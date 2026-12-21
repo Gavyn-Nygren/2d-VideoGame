@@ -13,12 +13,12 @@ function parseLevel(def) {
   const grid = def.map.map(r => r.split(''));
   const L = { def, grid, spawns: [], plates: [], door: null, key: null, flags: [], crownSpawn: null, goal: null, sw: {},
     pads: [], spinners: [], portals: [], rings: [] };
-  // a level is one screen (COLS wide) unless it sets `wide`: then the map can be any width and the camera scrolls
-  // (G.camX, js/render.js; only World 3's Portal Park uses it so far)
-  const cols = L.cols = def.wide ? grid[0].length : COLS;
+  // a level is one screen (COLS wide) unless it sets `wide` (any width, G.camX scrolls: World 3's Portal Park) or `big`
+  // (any width and height, with the moving camera: js/camera.js)
+  const cols = L.cols = def.wide || def.big ? grid[0].length : COLS, rows = L.rows = def.big ? grid.length : ROWS;
   L.blockCol = grid.map(r => r.map(() => null));
   for (const [ch, cfg] of Object.entries(def.switches || {})) L.sw[ch] = { plate: cfg.plate, type: cfg.type, on: false, anim: 0, tiles: [] };
-  for (let y = 0; y < ROWS; y++) {
+  for (let y = 0; y < rows; y++) {
     if (!grid[y] || grid[y].length !== cols) console.warn('Level "' + def.name + '" row ' + y + ' is not ' + cols + ' wide');
     for (let x = 0; x < cols; x++) {
       const ch = grid[y][x];
@@ -71,7 +71,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
     Object.assign(p, makePlayer(k), { x: L.spawns[k].x, y: L.spawns[k].y });
     p.prevJump = true;
   });
-  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0;
+  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0;
   G.mst = {}; G.match = null; G.matchHudBox = null; G.lmode = L.def.mode ? MODES[L.def.mode] || null : null;
   if (L.def.mode && !G.lmode) console.warn('Level "' + L.def.name + '": no MODES.' + L.def.mode);
   if (L.def.pong) setupPong();
@@ -103,6 +103,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
   if (G.match) G.match.phase = G.introT > 0 ? 'intro' : 'ready'; // what round 1 starts with (setup may read it)
   hook('setup', G.mst, L);
   if (G.match) startMatchRound(true);
+  Cam.reset();
   cpuReset();
   if (mode === 'play') { if (opts.ready) showReadyCard(); else hideOverlay(); }
 }
@@ -112,6 +113,7 @@ function step(dt) {
   // a 3D level waits (time and all) until its pictures can be drawn; the bot tests (K3D.noRender) never wait
   if (L.def.view3d && K3D.state !== 'ready' && !K3D.noRender) return;
   G.time += dt; G.tickN = (G.tickN || 0) + 1; tapClock++;
+  Cam.step(dt);     // (js/camera.js; does nothing in a level without `cam`)
   cpuTick(dt); // the computer player's presses for this step (1-player mode)
   if (G.introT > 0) G.introT -= dt;
   if (G.build) { buildStep(dt); if (G.mode !== 'play') return; }
@@ -280,7 +282,9 @@ function nextRoom() {
   // (review, 2026-11-16) the new room's own action words and jobs on the touch buttons and the top bar, before the
   // level's room hook (as loadLevel does): they used to keep room 1's words all level
   setActUI(!!L.def.act); legendRender();
+  G.safe = [null, null];
   hook('room', G.room, L);
+  Cam.reset();
   cpuRoom();
 }
 
@@ -364,9 +368,10 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   G.clock += dt;
+  if (G.freeze > 0) G.freeze = Math.max(0, G.freeze - dt); // (hitStop(), js/fx.js: the game holds its breath, the picture doesn't)
   if (!G.manual) pollInput(dt);
   if (G.mode === 'play' && !G.manual) {
-    acc += dt;
+    acc += G.freeze > 0 ? 0 : dt * (G.slow || 1);
     let n = 0;
     while (acc >= DT && n < 8) { step(DT); acc -= DT; n++; if (G.mode !== 'play') break; }
     if (G.mode !== 'play') acc = 0;
@@ -490,7 +495,7 @@ window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, st
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();
