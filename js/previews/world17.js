@@ -293,118 +293,31 @@ if (typeof definePreview === 'function') {
   // ----- END 17-3 Waterfall Climb preview -----
   //
   // ----- BEGIN 17-4 Vine Swing preview -----
-  // Pip and Bo pump their vines higher, let go on the way up and fly; Bo opens a leaf and lands further.
-  const pw17vGY = 150, pw17vL = 60, pw17vW = Math.PI * 2 / 1.3;
-  // per hero: vine pivot, let-go time, flight time, landing x, distance, swing phase offset (so let-go is at +30 deg going forward)
-  const pw17vH = [
-    { px: 106, py: 12, tr: 2.0, ft: 1.3, lx: 240, m: 38 },
-    { px: 88, py: 12, tr: 2.65, ft: 1.55, lx: 272, m: 44 },
-  ];
-  for (const h of pw17vH) h.ph = 0.44 - pw17vW * h.tr;
-  const pw17vAmp = t => (22 + 56 * Math.min(1, t / 2)) * Math.PI / 180;   // a big swing, up near the branch
-  const pw17vWin = 4.4;
-  // several circles in one fill
-  const pw17vBlobs = (ctx, col, list) => { ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, r] of list) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); } ctx.fill(); };
-  const pw17vHills = [[], [], [], []];
-  for (let k = 0; k < 7; k++) pw17vHills[0].push([20 + k * 52, pw17vGY - 8, 30 + ((k * 37) % 10)]);
-  for (let k = 0; k < 6; k++) pw17vHills[1].push([44 + k * 58, pw17vGY - 2, 20 + ((k * 53) % 8)]);
-  for (let k = 0; k < 10; k++) pw17vHills[2].push([-6 + k * 15, -2 + ((k * 29) % 8), 15 + ((k * 17) % 6)]);
-  for (let k = 0; k < 7; k++) pw17vHills[3].push([4 + k * 18, 6 + ((k * 13) % 6), 9]);
-  const pw17vAng = (h, t) => pw17vAmp(t) * Math.sin(pw17vW * t + h.ph);
-  const pw17vHand = (h, a) => ({ x: h.px + Math.sin(a) * pw17vL, y: h.py + Math.cos(a) * pw17vL });
-  const pw17vVine = (v, x0, y0, x1, y1, sag) => {
-    const ctx = v.ctx, mx = (x0 + x1) / 2 + sag, my = (y0 + y1) / 2;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#2f5a2a'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
-    ctx.strokeStyle = '#6fae4a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
-    for (const k of [0.35, 0.7]) {
-      const lx = (1 - k) * (1 - k) * x0 + 2 * k * (1 - k) * mx + k * k * x1, ly = (1 - k) * (1 - k) * y0 + 2 * k * (1 - k) * my + k * k * y1;
-      ctx.fillStyle = '#5cae4c'; ctx.beginPath(); ctx.ellipse(lx + 3, ly, 3.4, 1.6, 0.5, 0, Math.PI * 2); ctx.fill();
-    }
-  };
-  const pw17vLeaf = (v, x, y, s) => {
-    const ctx = v.ctx;
-    ctx.fillStyle = '#4fa84a'; ctx.beginPath(); ctx.ellipse(x, y, 14 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
-    v.line(x - 13 * s, y, x + 13 * s, y, '#2f6a2c', 1.2); v.line(x, y, x, y + 9 * s, '#2f6a2c', 1.2);
-  };
-  const pw17vScene = (v, t) => {
-    const ctx = v.ctx;
-    const g = ctx.createLinearGradient(0, 0, 0, v.H);
-    g.addColorStop(0, '#8fd8c8'); g.addColorStop(1, '#d9f3c4');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, v.H);
-    v.sun(278, 34, 13);
-    // far jungle hills and trees
-    pw17vBlobs(ctx, '#9fd38a', pw17vHills[0]);
-    pw17vBlobs(ctx, '#7fbf6e', pw17vHills[1]);
-    // ground and distance posts
-    ctx.fillStyle = '#6cbf4f'; ctx.fillRect(0, pw17vGY, v.W, v.H - pw17vGY);
-    ctx.fillStyle = '#58a63f'; ctx.fillRect(0, pw17vGY, v.W, 4);
-    ctx.fillStyle = '#9a6a3a'; ctx.fillRect(0, pw17vGY + 9, v.W, v.H);
-    ctx.fillStyle = '#6cbf4f'; ctx.fillRect(0, pw17vGY + 4, v.W, 6);
-    for (let m = 10; m <= 50; m += 10) {
-      const x = 52 + m * 5;
-      ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 1, pw17vGY - 9, 2, 10);
-      v.text(m + 'm', x, pw17vGY + 15, 8, '#fff8e0', 'center', true);
-    }
-    // the big tree, its branch and the deck
-    ctx.fillStyle = '#7a5230'; v.rr(-8, -4, 30, pw17vGY + 6, 8); ctx.fill();
-    ctx.fillStyle = '#5e3e22'; ctx.fillRect(6, 30, 3, 90);
-    ctx.fillStyle = '#7a5230'; v.rr(10, 6, 112, 10, 5); ctx.fill();
-    pw17vBlobs(ctx, '#2f7a3a', pw17vHills[2]);
-    pw17vBlobs(ctx, '#3f9446', pw17vHills[3]);
-    ctx.fillStyle = '#b07a44'; ctx.fillRect(0, 118, 40, 6); ctx.fillStyle = '#8a5a30'; ctx.fillRect(4, 124, 3, 26); ctx.fillRect(33, 124, 3, 26);
+  // A race from vine to vine: both swing, let go and catch the next one; Bo flies off the gold vine first and wins.
+  const pw17vV = [[62, 14, 74], [232, 6, 82], [406, 10, 84]], pw17vG = 560, pw17vSw = 0.95, pw17vFl = 0.6;
+  const pw17vBack = (key, k) => pw17Pic('vine' + key, 640, 180, c => { c.scale(1 / 3, 1 / 3); const w = 1920, S = SCENES.w17canopy; if (k < 0) return S.sky(c, w, 540, Brush.rng(3)); S.layers[k].paint(c, w, 540, Brush.rng(101 + k * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); });
+  // where a racer is, u seconds into the race: on vine i at angle a, or flying
+  const pw17vAt = (u, id) => {
+    const step = pw17vSw + pw17vFl, i = Math.min(2, Math.floor(u / step)), k = u - i * step, [x, y, L] = pw17vV[i], A = 0.95;
+    if (k < pw17vSw) { const a = -A * Math.cos(Math.max(0, k) / pw17vSw * Math.PI); return { i, a, x: x + Math.sin(a) * L, y: y + Math.cos(a) * L, rot: -a }; }
+    const x0 = x + Math.sin(A) * L, y0 = y + Math.cos(A) * L; if (i === 2) { const q = (k - pw17vSw) / 0.85; return q < 1 ? { fly: 1, x: x0 + (pw17vG + 18 - x0) * q, y: y0 + (124 - y0) * q - 150 * q * (1 - q), rot: q * 6.283 } : { land: q - 1, x: Math.min(pw17vG + (id ? 62 : 30), pw17vG + 18 + (q - 1) * 70), y: 124, rot: 0 }; }
+    const n = pw17vV[i + 1], x1 = n[0] - Math.sin(A) * n[2], y1 = n[1] + Math.cos(A) * n[2], q = (k - pw17vSw) / pw17vFl; return { fly: 1, x: x0 + (x1 - x0) * q, y: y0 + (y1 - y0) * q - 100 * q * (1 - q), rot: 0.3 };
   };
   definePreview('Vine Swing', {
-    blurb: 'Pump your vine, let go on the way up and fly. Longest swing wins!',
-    loop: 6,
-    still: 4.9,
+    blurb: 'Race through the treetops from vine to vine. Let go on the way up, then fly over the gorge to the drum!',
+    loop: 7, still: 3.5,
     draw(v, t) {
-      const ctx = v.ctx;
-      pw17vScene(v, t);
-      const pos = [];
-      for (let id = 0; id < 2; id++) {
-        const h = pw17vH[id];
-        if (t < h.tr) {
-          const a = pw17vAng(h, t), hand = pw17vHand(h, a);
-          pw17vVine(v, h.px, h.py, hand.x, hand.y, -Math.cos(pw17vW * t + h.ph) * 10);   // (the vine whips: it bows out behind)
-          pos.push({ id, x: hand.x + Math.sin(a) * 12, y: hand.y + Math.cos(a) * 12 + 8.4, rot: -a, mood: t > h.tr - 0.5 ? 'grit' : 'happy', face: 1 });
-        } else {
-          // the empty vine swings back and settles
-          const ar = pw17vAng(h, h.tr), dt = t - h.tr, a = ar * Math.cos(pw17vW * dt) * Math.exp(-dt * 0.9), hand = pw17vHand(h, a);
-          pw17vVine(v, h.px, h.py, hand.x, hand.y, 0);
-          const a0 = pw17vAng(h, h.tr), r0 = pw17vHand(h, a0), x0 = r0.x + Math.sin(a0) * 12, y0 = r0.y + Math.cos(a0) * 12 + 8.4;
-          const k = Math.min(1, dt / h.ft);
-          if (k < 1) {
-            const glide = id === 1 && k > 0.42, kk = id === 1 ? (k < 0.42 ? k : 0.42 + (k - 0.42) * 0.92) : k;
-            const x = v.lerp(x0, h.lx, k), y = v.lerp(y0, pw17vGY, Math.pow(kk, 1.7)) + v.hop(kk, id === 1 ? 52 : 46) * (glide ? 0.96 : 1);
-            if (glide) pw17vLeaf(v, x, y - 30, Math.min(1, (k - 0.42) * 6));
-            pos.push({ id, x, y, rot: glide ? 0 : (k * 5.5) % (Math.PI * 2) * (k < 0.7 ? 1 : 0), mood: 'wow', face: 1, fly: true });
-            if (dt < 0.35) v.sparkle(x0, y0 - 10, dt / 0.35, '#fff6a0', 9);
-          } else {
-            const lt = dt - h.ft, win = id === 1 && t > pw17vWin;
-            v.puff(h.lx, pw17vGY, lt / 0.5);
-            const hop = win ? v.hop(v.phase(t - pw17vWin, 0.55), 10) : 0;
-            pos.push({ id, x: h.lx, y: pw17vGY + hop, rot: 0, mood: win ? 'joy' : 'happy', face: id === 0 ? 1 : -1, sq: lt < 0.15 ? 0.5 : 0 });
-            // flag with the distance
-            const fk = v.ease.back(v.seg(lt, 0.1, 0.45));
-            if (fk > 0) {
-              ctx.save(); ctx.translate(h.lx + (id ? 14 : -16), pw17vGY); ctx.scale(1, fk); v.flag(0, 0, id === 0 ? v.c.pip : v.c.bo, t); ctx.restore();
-              v.pill(h.m + ' m', h.lx + (id ? 16 : -20), pw17vGY - 40, { size: 9, bg: id === 0 ? v.c.pipDark : v.c.boDark });
-            }
-          }
-        }
-      }
-      for (const p of pos) v.hero(p.id, p.x, p.y, { s: 0.7, rot: p.rot, mood: p.mood, face: p.face, sq: p.sq || 0, shadow: !p.fly && p.rot === 0 });
-      if (t < 1.8) v.label('◀ ▶ pump!', 190, 40, 13, '#fff');
-      else if (t < 3) v.label('Let go!', 190, 40, 13, '#fff6a0');
-      if (t > pw17vWin) {
-        v.confetti(272, pw17vGY - 30, v.seg(t, pw17vWin, 5.8));
-        v.label('Bo wins!', 190, 46, 18, v.c.bo);
-        v.star(272, 82 + Math.sin(t * 5) * 2, 7, v.c.gold, t);
-      }
-      // soft fade at the seam
-      const fade = Math.max(v.seg(t, 5.7, 6), 0.6 * (1 - v.seg(t, 0, 0.2)));
-      if (fade > 0) { ctx.fillStyle = 'rgba(217,243,196,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
+      const ctx = v.ctx, P = VINE_LOOKS.day, us = [Math.max(0, t - 0.75), Math.max(0, t - 0.4)], at = us.map(pw17vAt), cam = v.clamp ? v.clamp(Math.max(at[0].x, at[1].x) - 150, 0, 330) : Math.min(330, Math.max(0, Math.max(at[0].x, at[1].x) - 150));
+      ctx.drawImage(pw17vBack('sky', -1), 0, 0, 960, 540, 0, 0, 320, 180); for (const [k, par] of [[0, 0.1], [1, 0.25], [2, 0.5]]) ctx.drawImage(pw17vBack(k, k), cam * par * 3, 0, 960, 540, 0, 0, 320, 180);
+      ctx.save(); ctx.translate(-cam, 0); ctx.fillStyle = P.water[1]; ctx.fillRect(cam, 166, 320, 14); ctx.fillStyle = P.water[0]; ctx.fillRect(cam, 166, 320, 2.4);
+      // the trees with their boughs, then the far side with the drum
+      for (const [x, f] of [[147, 0], [330, 1]]) { ctx.save(); ctx.translate(x, -20); ctx.scale(0.26, 0.26); ctx.drawImage(pw17Pic('vtrunk' + f, 180, 1150, c => { c.translate(90, 0); VART.trunk(P, f)(c); }), -90, 0, 180, 1150); ctx.restore(); ctx.lineCap = 'round'; for (const s of [-1, 1]) for (const [w, c, o] of [[9, Brush.dark(P.trunk, 0.5), 1], [7, P.trunk, 0], [2, Brush.lite(P.trunk, 0.25), -2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + s * 8, 36 + o); ctx.quadraticCurveTo(x + s * 40, 14 + o, x + s * 92, 7 + o); ctx.stroke(); } }
+      ctx.save(); ctx.translate(pw17vG, 124); ctx.scale(0.24, 0.24); ctx.drawImage(pw17Pic('vgoal', 880, 680, c => { c.translate(60, 310); VART.goal(P)(c); }), -60, -310, 880, 680); ctx.restore();
+      pw17vV.forEach(([x, y, L], i) => { const on = at.findIndex(q => q.i === i), a = on >= 0 ? at[on].a : 0.05 * Math.sin(t * 2 + i), gold = i === 2, mx = x + Math.sin(a * 0.8) * L * 0.5, my = y + Math.cos(a * 0.8) * L * 0.5; ctx.lineCap = 'round'; for (const [c, w] of gold ? [['#7a4a12', 4.4], ['#ffc53d', 2.8]] : [[P.vine[0], 3.4], [P.vine[1], 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, x + Math.sin(a) * (L + 12), y + Math.cos(a) * (L + 12)); ctx.stroke(); } for (let k = 1; k < 5; k++) { ctx.fillStyle = gold ? '#ffe27a' : P.leaf[2]; ctx.beginPath(); ctx.ellipse(x + Math.sin(a) * L * k / 5 + (k & 1 ? 3 : -3), y + Math.cos(a) * L * k / 5, 3, 1.6, k & 1 ? 0.6 : -0.6, 0, 6.3); ctx.fill(); } });
+      for (const [x, y] of [[132, 30], [148, 25], [164, 28], [304, 26], [320, 22], [336, 26]]) if (Math.max(at[0].x, at[1].x) < x) { ctx.save(); ctx.translate(x, y + 34 + Math.sin(t * 4 + x) * 1.5); ctx.scale(0.55, 0.55); PICKUP_ART.banana(ctx, 0); ctx.restore(); }
+      at.forEach((q, id) => { const win = q.land !== undefined && id === 1; v.hero(id, q.x, q.y + (q.land !== undefined ? 0 : 15) + (win && q.land > 0.7 ? v.hop(v.phase(t, 0.5), 9) : 0), { s: 0.8, rot: q.rot || 0, face: 1, mood: win ? 'joy' : q.fly ? 'wow' : 'grit', shadow: q.land !== undefined }); if (q.fly && !q.i) v.sparkle(q.x - 10, q.y, v.phase(t, 0.3), '#fff6a0', 5); });
+      ctx.restore(); const T1 = 0.4 + 3 * pw17vSw + 2 * pw17vFl + 0.85; if (t > T1 + 0.3) { v.confetti(300 + pw17vG - cam - 290, 90, v.seg(t, T1 + 0.3, 6.8)); v.label('Bo wins!', 160, 44, 18, v.c.bo); } else if (t < 1.6) v.label('Let go on the way up!', 160, 168, 12, '#fff6a0');
+      const fade = Math.max(v.seg(t, 6.7, 7), 0.6 * (1 - v.seg(t, 0, 0.2))); if (fade > 0) { ctx.fillStyle = 'rgba(217,243,196,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
     },
   });
   // ----- END 17-4 Vine Swing preview -----
