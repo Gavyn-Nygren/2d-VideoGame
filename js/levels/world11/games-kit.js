@@ -9,6 +9,7 @@
      GAMES.hero(id, x, y, o)              draw Pip or Bo with the feet at (x, y): o { s: size, rot, face, pose, mood, hands,
                                           gaze, vx, vy, air, stun, shade: false }. The body turns about its middle
      GAMES.at(id, x, y)                   where that hero is this step, for prompts, bubbles, confetti and the camera
+     GAMES.front()                        in drawTop(): from here on 0, 0 is the corner of the screen (snow, leaves, heads)
      GAMES.strip(key, o, paint)           in backdrop(): a painted strip that repeats sideways and slides with the camera:
                                           o { par, w, h, y, z, vy, x }: how fast it slides (0..1), its size in px, where its
                                           top sits on the screen when the camera is at o.cy; vy: how fast it slides up and down;
@@ -36,6 +37,8 @@ const GAMES = {
     q.x += (x - q.x) * a; q.y += (y - q.y) * a; q.z += (z - q.z) * a;
     Cam.cx = q.x; Cam.cy = q.y; Cam._z = q.z; Cam.place();
   },
+  // drawTop() draws in the level's own coordinates: from here on it draws on the screen (0, 0 to W, H)
+  front() { ctx.translate(Cam.x, Cam.y); ctx.scale(1 / Cam.z, 1 / Cam.z); },
   at(id, x, y) { const p = G.players[id]; p.x = x - PW / 2; p.y = y - PH; },
   hero(id, x, y, o = {}) {
     const p = G.players[id], q = this._h[id] = this._h[id] || {};

@@ -845,7 +845,7 @@ Object.assign(MODES.hockey, {
     if (sk.charge > 0.12 && st.live) { HUD.meter(x, y - 74, 46, c, c >= (hockeyP().fireK || 0.7) ? '#ff7a2a' : C.gold); if (c >= 0.72) Lumen.lamp(bx, by, 90, '#ff9a3a', 0.7); }
     if (gold && Math.random() < 0.05 && st.live) FX.glint(bx, by + 300, '#ffe9a0', 7);
   },
-  drawTop() { const st = G.mst; if (!st.sk) return; const k = st.ai; if (k === 0) WINTER.snow(G.clock, 46, 0.55, 20); else if (k === 1) WINTER.snow(G.clock, 60, 0.5, 30); else if (k === 2) WINTER.snow(G.clock, 80, 0.6, -30); else if (k === 3) WINTER.snow(G.clock, 24, 0.4, 70); },
+  drawTop() { const st = G.mst; if (!st.sk) return; GAMES.front(); const k = st.ai; if (k === 0) WINTER.snow(G.clock, 46, 0.55, 20); else if (k === 1) WINTER.snow(G.clock, 60, 0.5, 30); else if (k === 2) WINTER.snow(G.clock, 80, 0.6, -30); else if (k === 3) WINTER.snow(G.clock, 24, 0.4, 70); },
   hud() {
     const st = G.mst, m = G.match; if (!st.sk || !m) return; const big = hudBig(), P = hockeyP(), cy = big ? 58 : 47, ch = big ? 34 : 26, cw = big ? 90 : 70, r = big ? 8 : 6, gap = r * 2 + 4;
     for (const k of [0, 1]) { // goals: one puck each, on either side of the clock

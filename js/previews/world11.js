@@ -51,148 +51,20 @@ definePreview('Synchro Diving', {
 });
 
 /* ---------- 11-2 Tandem Velodrome ---------- */
-// seen from above: Pip pedals on Bongo's drum beat, Bo leans the tandem into the banked turns, they pass the Toucans and win
+// down a street at night: Pip steers, Bo pedals; past the Toucans, a turbo past the Foxes, a hop over a cone
 definePreview('Tandem Velodrome', {
-  blurb: 'One pedals to the drum beat, one leans in the turns. Ride as a team!',
-  loop: 6.4, still: 0.04,
-  draw(v, t) { pw11Loop(v, t / 6.4, k => this.scene(v, k, k * 6.4)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, XA = 100, XB = 220, CY = 92, R = 54, TW = 38, rIn = R - TW / 2, rOut = R + TW / 2, FX = 190;
-    const S1 = XB - XA, S2 = S1 + Math.PI * R, S3 = S2 + S1, LAP = S3 + Math.PI * R;
-    const stad = r => {
-      ctx.beginPath(); ctx.moveTo(XA, CY + r); ctx.lineTo(XB, CY + r); ctx.arc(XB, CY, r, Math.PI / 2, -Math.PI / 2, true);
-      ctx.lineTo(XA, CY - r); ctx.arc(XA, CY, r, -Math.PI / 2, -Math.PI * 1.5, true); ctx.closePath();
-    };
-    // a point on the track: s along the lap (from the left end of the home straight), r from a turn's centre
-    const at = (s, r) => {
-      s = ((s % LAP) + LAP) % LAP;
-      if (s < S1) return { x: XA + s, y: CY + r, a: 0 };
-      if (s < S2) { const th = Math.PI / 2 - (s - S1) / R; return { x: XB + r * Math.cos(th), y: CY + r * Math.sin(th), a: th - Math.PI / 2 }; }
-      if (s < S3) return { x: XB - (s - S2), y: CY - r, a: Math.PI };
-      const th = -Math.PI / 2 - (s - S3) / R; return { x: XA + r * Math.cos(th), y: CY + r * Math.sin(th), a: th - Math.PI / 2 };
-    };
-    // how far into a turn s is (0 on the straights, 1 well inside a turn)
-    const inTurn = s => {
-      s = ((s % LAP) + LAP) % LAP;
-      const d = Math.max(Math.min(s - S1, S2 - s), Math.min(s - S3, LAP - s));
-      return v.clamp((d + 10) / 40, 0, 1);
-    };
-    // the arena: stands all round, the crowd, the wall, the wooden boards, the blue apron, the lines and the infield
-    ctx.fillStyle = '#3b4f8a'; ctx.fillRect(0, 0, v.W, v.H);
-    for (let i = 6; i >= 0; i--) { stad(rOut + 12 + i * 12); ctx.fillStyle = i % 2 ? '#56689f' : '#6476ad'; ctx.fill(); }
-    const cols = ['#ff6b4a', '#5b95ff', '#ffc53d', '#19b3a6', '#9b6fd6', '#8fd14f', '#ff7fb0', '#f6efdf'];
-    const fin = k > 0.8 ? Math.abs(Math.sin(t * 9)) * 2.5 : 0;
-    for (let ring = 0; ring < 2; ring++) {
-      const r = rOut + 17 + ring * 12, n = Math.floor((2 * S1 + 2 * Math.PI * r) / 13);
-      for (let i = 0; i < n; i++) {
-        if (v.rand(i * 3 + ring * 71) < 0.15) continue;
-        const p = at((i + ring * 0.5) / n * LAP, r), y = p.y - fin * v.rand(i + ring);
-        if (p.x < -6 || p.x > v.W + 6 || p.y < -6 || p.y > v.H + 6) continue;
-        ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(p.x - 3.5, y - 1, 7, 5);
-        v.fillCircle(p.x, y - 3, 2.6, ['#f3c9a0', '#c98b5a', '#8a5833', '#ffe0c2'][(i + ring) % 4]);
-      }
-    }
-    stad(rOut + 7); ctx.fillStyle = '#d8d2c4'; ctx.fill();
-    stad(rOut + 3); ctx.fillStyle = '#2b3f63'; ctx.fill();
-    stad(rOut); ctx.fillStyle = '#e4b273'; ctx.fill();
-    ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(120,70,30,0.2)';
-    for (let r = rIn + 10; r < rOut - 2; r += 7) { stad(r); ctx.stroke(); }
-    stad(rOut - 5); ctx.strokeStyle = 'rgba(110,60,25,0.22)'; ctx.lineWidth = 8; ctx.stroke();
-    stad(rIn + 6); ctx.fillStyle = '#62b6ea'; ctx.fill();
-    stad(rIn + 7); ctx.strokeStyle = '#26243f'; ctx.lineWidth = 1.5; ctx.stroke();
-    stad(rIn + 13); ctx.strokeStyle = '#e8483d'; ctx.lineWidth = 1.3; ctx.stroke();
-    stad(rIn + 24); ctx.strokeStyle = '#3a7fd6'; ctx.lineWidth = 1.3; ctx.stroke();
-    stad(rOut - 1.5); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
-    stad(rIn); ctx.fillStyle = '#7cc66a'; ctx.fill(); ctx.strokeStyle = '#4c9a48'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(FX - 3, CY + rIn, 6, TW);
-    ctx.fillStyle = '#26243f'; ctx.fillRect(FX - 0.75, CY + rIn, 1.5, TW);
-    // Bongo the bear bangs the big drum on every beat, in the middle of the infield
-    const P = 0.4, hit = v.phase(t, P), boom = hit < 0.3 ? 1 - hit / 0.3 : 0, bx = 146, byy = 104;
-    ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.beginPath(); ctx.ellipse(160, byy + 13, 32, 5, 0, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(bx - 8, byy - 15 - boom * 2, 4.5, '#9b6a4a'); v.fillCircle(bx + 8, byy - 15 - boom * 2, 4.5, '#9b6a4a');
-    ctx.fillStyle = '#b07a55'; v.rr(bx - 12, byy - 14 - boom * 2, 24, 27, 10); ctx.fill();
-    ctx.fillStyle = '#e8c9a8'; ctx.beginPath(); ctx.ellipse(bx, byy - 4 - boom * 2, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-    for (const ex of [-4.5, 4.5]) v.fillCircle(bx + ex, byy - 9 - boom * 2, 1.7, v.c.ink);
-    v.fillCircle(bx, byy - 5.5 - boom * 2, 1.6, v.c.ink);
-    ctx.fillStyle = '#ff6b4a'; ctx.fillRect(bx - 12, byy + 5 - boom * 2, 24, 4);
-    ctx.fillStyle = '#e8483d'; v.rr(158, byy - 18, 30, 28, 5); ctx.fill();
-    ctx.fillStyle = boom > 0 ? `rgba(255,236,170,${(0.6 + 0.4 * boom).toFixed(3)})` : '#f6efdf';
-    ctx.beginPath(); ctx.ellipse(173, byy - 4, 13 + boom * 1.5, 11 + boom * 1.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffc53d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(173, byy - 4, 13, 11, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.save(); ctx.translate(bx + 9, byy); ctx.rotate(hit < 0.25 ? 0.15 : -0.8);
-    v.line(0, 0, 18, 0, '#8a5833', 2.6); v.fillCircle(20, 0, 4, '#f6efdf');
-    ctx.restore();
-    if (boom > 0) { ctx.strokeStyle = `rgba(255,246,200,${boom.toFixed(3)})`; ctx.lineWidth = 2.2; for (const r of [18, 25]) { ctx.beginPath(); ctx.arc(173, byy - 4, r + (1 - boom) * 7, -0.9, 0.9); ctx.stroke(); } }
-    // where the bikes are: ours does one lap a loop; the Toucans start ahead and we pass them on the far side
-    const sUs = FX - XA + LAP * (k - 0.78), pass = v.ease.inOut(v.seg(k, 0.06, 0.4));
-    const sThem = sUs + 60 - 120 * pass, wide = Math.sin(Math.PI * v.seg(k, 0.08, 0.38));
-    const usR = R + 9 * wide, themR = R - 9;
-    const leanK = inTurn(sUs), done = k > 0.78;
-    const bike = (s, r, sc, frame, riders) => {
-      const p = at(s, r);
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(sc, sc);
-      ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.beginPath(); ctx.ellipse(1.5, 3, 20, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#26243f'; v.rr(9, -1.6, 13, 3.2, 1.6); ctx.fill(); v.rr(-22, -1.6, 13, 3.2, 1.6); ctx.fill();
-      v.line(-15, 0, 15, 0, frame, 3);
-      v.line(12, -5.5, 12, 5.5, '#26243f', 2);
-      riders();
-      ctx.restore();
-      return p;
-    };
-    // the Toucans: two teal riders with orange beaks
-    bike(sThem, themR, 1.15, '#19b3a6', () => {
-      for (const rx of [-6, 6]) {
-        ctx.fillStyle = '#19b3a6'; ctx.beginPath(); ctx.ellipse(rx - 2, 0, 5.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#0b6b63'; ctx.lineWidth = 1; ctx.stroke();
-        v.fillCircle(rx + 1.5, 0, 4.3, '#2a2f4f');
-        ctx.fillStyle = '#ff9a2e'; ctx.beginPath(); ctx.moveTo(rx + 3, -1); ctx.lineTo(rx + 9.5, 0.5); ctx.lineTo(rx + 3, 2); ctx.closePath(); ctx.fill();
-      }
-    });
-    // us: Pip pedals in the back seat, Bo leans in the front; they slide toward the inside of the turn as Bo leans
-    const rider = (id, rx) => {
-      const col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark;
-      ctx.save(); ctx.translate(rx, -leanK * 3.2);
-      if (id === 1) { v.fillCircle(-1, -5.6, 2.6, dark); v.fillCircle(-1, 5.6, 2.6, dark); }
-      ctx.fillStyle = col; v.rr(-6.5, -6, 12, 12, 4.5); ctx.fill();
-      ctx.strokeStyle = dark; ctx.lineWidth = 1.3; ctx.stroke();
-      if (id === 0) { ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(-6, -2, 3.6, 1.8, -0.4, 0, Math.PI * 2); ctx.fill(); }
-      if (done) {
-        ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1; ctx.beginPath();
-        for (const ey of [-2.4, 2.4]) ctx.arc(2.6, ey, 1.6, Math.PI * 0.6, Math.PI * 1.4);
-        ctx.stroke();
-      } else for (const ey of [-2.4, 2.4]) { v.fillCircle(2.8, ey, 1.9, '#fff'); v.fillCircle(3.6, ey, 1, v.c.ink); }
-      ctx.restore();
-    };
-    const crank = t * Math.PI * 2 / (2 * P);
-    const us = bike(sUs, usR, 1.65, v.c.gold, () => {
-      for (const [rx, ph] of [[-7, 0], [6, 0.5]]) for (const side of [-1, 1]) v.fillCircle(rx + Math.cos(crank + ph + (side > 0 ? 0 : Math.PI)) * 3, side * 5, 1.6, v.c.ink);
-      rider(0, -7); rider(1, 6);
-    });
-    // a ring round our bike so it is easy to spot
-    ctx.strokeStyle = 'rgba(255,214,90,' + (0.55 + 0.25 * Math.sin(t * 6)).toFixed(3) + ')'; ctx.lineWidth = 2;
-    v.circle(us.x, us.y, 31); ctx.stroke();
-    // Pip's feet on the beat: ◀ ▶ ◀ ▶ pop up from the back seat
-    if (!done) {
-      const n = Math.floor(t / P), q = v.phase(t, P);
-      if (q < 0.7) {
-        // (on the outside of the track, beside the back seat)
-        const back = at(sUs - 11, usR), d = 24 + q * 8;
-        ctx.save(); ctx.globalAlpha *= 1 - q / 0.7;
-        v.pill(n % 2 ? '▶' : '◀', v.clamp(back.x - Math.sin(back.a) * d, 12, v.W - 12), v.clamp(back.y + Math.cos(back.a) * d, 11, v.H - 11), { size: 10, bg: v.c.pip });
-        ctx.restore();
-      }
-    }
-    // Bo calls the lean in the middle of each turn
-    if (leanK > 0.5 && Math.abs(us.y - CY) < 34 && !done) v.bubble('Lean in!', us.x, us.y - 22);
-    // over the line first: a medal and confetti
-    if (done) {
-      const m = v.ease.back(v.seg(k, 0.78, 0.84));
-      ctx.save(); ctx.translate(160, 54); ctx.scale(m, m);
-      v.label('1st!', 0, 0, 22, v.c.gold);
-      ctx.restore();
-      if (m > 0) { pw11Medal(v, 204, 62, 7 * m); pw11Medal(v, 116, 62, 7 * m); }
-      v.confetti(us.x, us.y - 10, v.seg(k, 0.79, 0.99), 18);
-    }
+  blurb: 'One bike, two seats: one steers, one pedals on the beat. Race out of the velodrome, through the city and back.',
+  loop: 6, still: 3.1,
+  draw(v, t) {
+    const c = v.ctx, L = 944, S = t / 6 * L, sky = c.createLinearGradient(0, 0, 0, 120); [[0, '#060a24'], [0.6, '#17225a'], [1, '#a85a78']].forEach(q => sky.addColorStop(...q)); c.fillStyle = sky; c.fillRect(0, 0, v.W, v.H); for (let i = 0; i < 30; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 40) * 60, 0.8, 'rgba(255,255,255,0.8)'); v.fillCircle(270, 26, 10, '#fff2d0');
+    const far = pw12Pic('tdFar', 472, 120, (d, w) => GAMES.city(d, w, 120, Brush.rng(4), (x, h, fn) => Brush.wrap(w, x, h, fn), { col: '#222759', n: 13, min: 40, max: 96, k: 0.24, haze: '#6a4a7e' }), 1.6), row = pw12Pic('tdRow', L, 260, d => { for (let i = 0; i < 8; i++) { if (i === 3 || i === 6) continue; d.save(); d.translate(i * 118, 0); d.scale(0.5, 0.5); tdmHouse(d, 236, 520, i, false); d.restore(); } }, 1.6), road = pw12Pic('tdRoad', 600, 270, d => { d.scale(0.5, 0.5); TDM_ROAD[1](d, 1200, 540, Brush.rng(12), (x, h, fn) => Brush.wrap(1200, x, h, fn)); }, 1.6);
+    for (let x = -(S * 0.5) % 472; x < v.W; x += 472) c.drawImage(far, x, -8, 472, 120); for (let x = -S; x < v.W; x += L) c.drawImage(row, x, -112, L, 260); for (let i = 0; i < 9; i++) { const x = ((i * 118 + 104 - S) % L + L) % L - 20; c.fillStyle = '#232a52'; c.fillRect(x, 34, 2.4, 70); v.fillCircle(x + 7, 34, 13, 'rgba(255,208,130,0.22)'); c.fillStyle = '#fff0c0'; c.beginPath(); c.ellipse(x + 7, 34, 5.6, 3, 0, 0, 6.3); c.fill(); }
+    const R = -(t / 6 * 1200) % 600; for (let x = R; x < v.W; x += 600) c.drawImage(road, x, 76, 600, 270); for (let i = 0; i < 18; i++) { const x = ((i * 52.5 - S) % L + L) % L - 16; if (x > v.W) continue; c.save(); c.translate(x, 101 - Math.abs(Math.sin(t * 6.283 + i)) * 2.4); GAMES.fan(c, 0, 0, 0.8, Brush.rng(i * 7 + 2), i % 2 === 0, 0.1); c.restore(); }
+    const bike = (x, y, team, pose) => { const s = 0.72, cr = t * 9.4248, col = team ? team.col : '#ff7f48'; c.fillStyle = 'rgba(8,8,34,0.4)'; c.beginPath(); c.ellipse(x, y + 2 + (pose.z || 0), 56, 5, 0, 0, 6.3); c.fill(); c.save(); c.translate(x, y); c.rotate(pose.a || 0); c.scale(s, s); for (const X of [-54, 54]) { c.save(); c.translate(X, -22); c.rotate(t * 12.566); c.drawImage(pw12Pic('tdWh', 48, 48, d => TDMart.wheel(d)), -24, -24, 48, 48); c.restore(); } c.drawImage(pw12Pic('tdFr' + col, 150, 84, d => { d.translate(74, 78); TDMart.frame(d, col); }), -74, -78, 150, 84);
+      for (const [id, sx, bb] of [[1, -32, -20], [0, 6, 18]]) { if (team) c.drawImage(pw12Pic('tdRi' + team.kind, 96, 76, d => { d.translate(42, 68); TDMart.rider(d, team); }), sx - 41, -119, 96, 76); else { c.restore(); const X = x + (sx + 3) * s, Y = y - 53 * s + Math.sin(cr * 2 + id); v.hero(id, X, Y, { face: 1, s: 0.86, mood: pose.boost ? 'grit' : 'happy' }); c.save(); c.translate(x, y); c.rotate(pose.a || 0); c.scale(s, s); } const fx = bb + Math.cos(cr) * 9, fy = -20 + Math.sin(cr) * 9; c.lineCap = 'round'; for (const [q, w] of [['#17162c', 9], [team ? Brush.dark(team.skin, 0.1) : v.c[id ? 'bo' : 'pip'], 6]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(sx + 5, -52); c.quadraticCurveTo((sx + fx) / 2 + 20, -44, fx, fy - 3); c.stroke(); } c.fillStyle = '#fff'; c.beginPath(); c.ellipse(fx + 3, fy - 1, 7, 3.6, 0, 0, 6.3); c.fill(); } c.restore(); };
+    const w = t / 6 * 6.283, boost = t > 2.4 && t < 4.2, hop = v.seg(t, 4.55, 5.15), z = hop > 0 && hop < 1 ? Math.sin(hop * 3.14) * 30 : 0, us = 116 + (boost ? 12 * Math.sin((t - 2.4) / 1.8 * 3.14) : 0), slide = (a, x0, x1, t0, t1) => x0 + (x1 - x0) * ((t - t0) / (t1 - t0)); for (let i = 0; i < 6; i++) { const x = ((i * 157 + 300 - S * 1.27) % 1000 + 1000) % 1000 - 20; if (x > us + 20 && x < v.W + 10) GAMES.star5(c, x, 122 + Math.sin(t * 6 + i) * 2, 6, '#ffd447'); }
+    if (t < 3.4) bike(slide(0, 240, -70, 0, 3.4), 126, TDM.teams[2], {}); if (t > 1.6 && t < 5.2) bike(slide(0, 390, -90, 1.6, 5.2), 128, TDM.teams[4], {});
+    if (boost) for (let i = 0; i < 6; i++) { const l = 30 + v.rand(Math.floor(t * 30) + i) * 40; c.fillStyle = i % 2 ? 'rgba(120,214,255,0.6)' : 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(us - 44, 122 + i * 3); c.lineTo(us - 50 - l, 131 + (i - 3) * 2); c.lineTo(us - 44, 126 + i * 3); c.fill(); } const cx = us + 40 - (t - 4.85) * 200; if (cx > -30 && cx < v.W + 30) { c.save(); c.translate(cx, 150); c.scale(0.7, 0.7); TDMart.cone(c); c.restore(); } bike(us, 150 - z + Math.sin(w * 2) * 2, null, { a: z ? -0.1 * Math.cos(hop * 3.14) : 0, z, boost });
   },
 });
 
