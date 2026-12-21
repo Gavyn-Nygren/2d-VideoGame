@@ -85,7 +85,7 @@ const CB_LOOKS = {
   dawn: { sky: ['#3585e0', '#86c9f4', '#ffeccb', '#ffd8a4'], sun: [716, 128, 34, '#ffdf8c'], haze: '#fbe6d6', fog: 0.34, shade: ['#ffe2b0', 0.04], stars: 0 },
   storm: { sky: ['#232c4e', '#404e7a', '#7584ae', '#9aa2c4'], sun: null, haze: '#66749c', fog: 0.55, shade: ['#26305a', 0.56], stars: 0 },
   frost: { sky: ['#2f63cc', '#79b2f2', '#cde9ff', '#f4fcff'], sun: [236, 116, 28, '#fff4d8'], haze: '#dff1ff', fog: 0.45, shade: ['#86b2f2', 0.24], stars: 0 },
-  gold: { sky: ['#2f74cc', '#82c1ee', '#ffe9b4', '#ffc584'], sun: [742, 206, 42, '#ffd077'], haze: '#ffd9b0', fog: 0.38, shade: ['#ffc885', 0.14], stars: 0 },
+  gold: { sky: ['#2f74cc', '#82c1ee', '#ffe9b4', '#ffc584'], sun: [742, 206, 42, '#ffd077'], haze: '#ffcf9e', fog: 0.3, shade: ['#f7a868', 0.2], stars: 0 },
   dusk: { sky: ['#33256f', '#a04a8e', '#ff8a5e', '#ffd07c'], sun: [286, 318, 60, '#ffae45'], haze: '#ff9a70', fog: 0.6, shade: ['#84367c', 0.36], stars: 0.35 },
 };
 const CB_LUMEN = {
