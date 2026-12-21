@@ -17,32 +17,7 @@ WORLDS[25] = { name: 'Circus Big Top', blurb: 'Fly on the trapeze, drive the clo
 const W26_STUB_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 26-1 Trapeze Catch (mode 'trapeze', js/levels/world26/trapeze-catch.js) -----
-  // 26-1 Trapeze Catch (mode 'trapeze', team, Gavyn's pick): one screen under the big top. The catcher hangs by the
-  // knees, pumps the swing (◀ ▶) and calls "Hep!" (the action) on the gold ring; the flyer jumps off the board, lets go
-  // of the bar at the top of the swing (the action), flips with ▲ held, opens up and steers ◀ ▶ into the catcher's
-  // reaching hands (hold the action). A miss is a "Boing!" into the net. 4 catches an act, swap jobs every act.
-  { name: 'Trapeze Catch', world: 25, kind: 'team', mode: 'trapeze', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Act',
-    jobs: {
-      flyer: { title: 'Flyer', act: 'let go', legend: '<kbd>W</kbd> hold to flip <kbd>A</kbd><kbd>D</kbd> steer a little',
-        howTo: ['Let go on the gold. Let go of flip to open up for the catch.'] },
-      catcher: { title: 'Catcher', act: 'hep', legend: '<kbd>A</kbd><kbd>D</kbd> pump the swing',
-        howTo: ['Call Hep! on the gold ring. Hold it to catch.'] },
-    },
-    jobOf: 'fly', jobSwap: 'You swap jobs every act.',
-    tip: 'The catcher swings and calls Hep!, the flyer lets go and flips. Open up for the catch!',
-    act: { label: 'hep', labels: ['let go', 'hep'] },
-    map: W26_STUB_MAP,
-    rooms: [
-      { title: 'Warm-Up', fly: 0, look: 'warm', act: { label: 'hep', labels: ['let go', 'hep'] },
-        tip: 'Bo swings and calls Hep! on the gold ring. Pip lets go when the bar glows gold. Bo: hold the action to reach!' },
-      { title: 'Spotlight Hoop', fly: 1, look: 'spot', hoops: [[460, 100]], act: { label: 'hep', labels: ['hep', 'let go'] },
-        tip: 'Swap! Pip catches, Bo flies. Fly through the gold hoop and flip for big cheers!' },
-      { title: 'Double Hoop', fly: 0, look: 'hoop', hoops: [[444, 101], [520, 143]], act: { label: 'hep', labels: ['let go', 'hep'] },
-        tip: 'Pip flies again! Two hoops in a row. Hold ▲ to flip, let go of it before the catch!' },
-      { title: 'Grand Finale', fly: 1, look: 'finale', hoops: [[452, 98], [530, 152]], act: { label: 'hep', labels: ['hep', 'let go'] },
-        tip: 'The grand finale! Bo flies, Pip catches. Go for a double flip!' },
-    ],
-  },
+  TZ_DEF,
   // ----- END 26-1 Trapeze Catch -----
   //
   //

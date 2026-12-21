@@ -35,32 +35,29 @@ if (typeof definePreview === 'function') {
   };
 
   // ----- BEGIN 26-1 Trapeze Catch preview -----
-  // Bo hangs by the knees on the catch trapeze and swings in; "Hep!"; Pip swings out, lets go at the top, does a flip
-  // and is caught by the hands. Confetti and the crowd cheers.
-  const pw26tP1 = { x: 90, y: 14 }, pw26tP2 = { x: 236, y: 14 };
+  // Bo hangs by the knees and reaches. Pip swings, lets go, flips through a burning hoop and is caught; the two swing on,
+  // and the crowd goes wild.
   definePreview('Trapeze Catch', {
-    blurb: 'Swing, call "Hep!", let go, flip and get caught. Then swap!',
-    loop: 5.2, still: 3.2,
+    blurb: 'Swing, let go, fly, get caught, and catch your friend in return.',
+    loop: 5.6, still: 2.75,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw26Stripes(v);
-      // net and crowd
-      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1; c.beginPath(); for (let x = 20; x <= 300; x += 8) c.lineTo(x, 150 + Math.sin(x / 9) * 1.5); c.stroke();
-      for (let x = 8; x < 320; x += 14) v.fillCircle(x, 172 - (t > 3.1 && t < 4.6 ? Math.abs(Math.sin(t * 12 + x)) * 4 : 0), 5, ['#ffb38a', '#c98a6a', '#f2c8a0'][x % 3]);
-      // the catcher's swing (always swinging)
-      const ca = -0.5 * Math.sin(t * 2.4 + 0.6), hx = pw26tP2.x + 78 * Math.sin(ca), hy = pw26tP2.y + 78 * Math.cos(ca);
-      c.strokeStyle = 'rgba(240,230,210,0.85)'; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(pw26tP2.x, pw26tP2.y); c.lineTo(pw26tP2.x + 44 * Math.sin(ca), pw26tP2.y + 44 * Math.cos(ca)); c.stroke();
-      v.hero(1, pw26tP2.x + 60 * Math.sin(ca), pw26tP2.y + 60 * Math.cos(ca) - 2, { s: 0.6, rot: Math.PI - ca, face: -1 });
-      // the flyer: swing out (0-1.6), fly with a flip (1.6-3.1), held (3.1+)
-      let fx, fy, rot = 0;
-      if (t < 1.6) { const a = -0.8 + 1.6 * e.inOut(t / 1.6); fx = pw26tP1.x + 70 * Math.sin(a); fy = pw26tP1.y + 70 * Math.cos(a); rot = -a; c.beginPath(); c.moveTo(pw26tP1.x, pw26tP1.y); c.lineTo(fx, fy); c.stroke(); }
-      else if (t < 3.1) { const u = (t - 1.6) / 1.5, sx = pw26tP1.x + 70 * Math.sin(0.8), sy = pw26tP1.y + 70 * Math.cos(0.8); fx = v.lerp(sx, hx, u); fy = v.lerp(sy, hy, u) - Math.sin(u * Math.PI) * 40; rot = u < 0.75 ? u / 0.75 * Math.PI * 2 : 0; c.beginPath(); c.moveTo(pw26tP1.x, pw26tP1.y); c.lineTo(pw26tP1.x + 70 * Math.sin(-0.6), pw26tP1.y + 70 * Math.cos(-0.6)); c.stroke(); }
-      else { fx = hx; fy = hy; }
-      c.save(); c.translate(fx, fy + 12); c.rotate(rot); v.hero(0, 0, 9, { s: 0.6, mood: t > 3.1 ? 'joy' : 'happy' }); c.restore();
-      if (t > 0.3 && t < 1.2) v.label('Hep!', hx, hy - 30, 13, v.c.gold);
-      if (t > 1.7 && t < 2.7) v.label('Flip!', fx, fy - 26, 11, '#ffffff');
-      if (t > 3.1) { v.label('Ta-da!', 160, 60, 16, v.c.gold); v.confetti(hx, hy - 10, v.seg(t, 3.1, 5)); }
+      const c = v.ctx, e = v.ease, L = 68, A = [74, -6], B = [226, -6], wild = t > 3.1 && t < 5.2 ? 1 : 0;
+      v.pic('tent', [0, 0, 960, 540], q => { SCENES.w26top.sky(q, 960, 540, Brush.rng(3)); q.fillStyle = '#381630'; q.fillRect(0, 400, 960, 140); P26.stands(q, -10, 970, 500, 4, 17, 47, 1.5); for (const x of [150, 480, 810]) P26.pole(q, x, 540, 560, 20); P26.bunting(q, -20, 96, 480, 96, 46, 14, 13); P26.bunting(q, 480, 96, 980, 96, 46, 14, 13); const g = q.createLinearGradient(0, 380, 0, 540); g.addColorStop(0, 'rgba(40,12,44,0.5)'); g.addColorStop(1, 'rgba(70,24,40,0.1)'); q.fillStyle = g; q.fillRect(0, 380, 960, 160); }, 0, 0, 1 / 3);
+      for (let i = 0; i < 9; i++) { const x = 18 + i * 36, y = 166 - wild * Math.abs(Math.sin(t * 9 + i * 2)) * 7, col = ['#e0574a', '#4a90d9', '#f2b63c', '#5fb36a'][i % 4]; v.fillCircle(x, y + 9, 6.5, col); c.strokeStyle = '#e9b98c'; c.lineWidth = 2; if (wild) { c.beginPath(); c.moveTo(x - 5, y + 5); c.lineTo(x - 8, y - 5); c.moveTo(x + 5, y + 5); c.lineTo(x + 8, y - 5); c.stroke(); } v.fillCircle(x, y, 4.4, ['#f2c79c', '#a86b45', '#d99f72'][i % 3]); }
+      // the net
+      c.strokeStyle = 'rgba(255,240,214,0.7)'; c.lineWidth = 0.8; c.beginPath(); for (let x = 6; x < 314; x += 7) { const y = 141 + Math.sin(x / 100) * 3; c.moveTo(x, y); c.lineTo(x + 7, y + 9); c.moveTo(x + 7, y); c.lineTo(x, y + 9); } c.stroke(); c.strokeStyle = '#d8393c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(4, 141); c.quadraticCurveTo(160, 146, 316, 141); c.stroke();
+      // who swings how
+      const a = t < 1.7 ? -0.75 * Math.cos(t / 1.7 * Math.PI) : 0.75 * Math.cos((t - 1.7) * 2.6) * Math.exp(-(t - 1.7) * 0.5), T2 = 3.05, b = t < T2 ? -0.34 + Math.sin(t * 2) * 0.05 : -0.34 * Math.cos((t - T2) * 2.7) + 0.24 * Math.sin((t - T2) * 2.7);
+      const end = (p, th, d) => [p[0] + (L + d) * Math.sin(th), p[1] + (L + d) * Math.cos(th)], bar = (p, th) => { const [x, y] = end(p, th, 0), nx = Math.cos(th) * 9, ny = -Math.sin(th) * 9; c.strokeStyle = '#f3dcae'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(p[0] - 7, p[1]); c.lineTo(x - nx, y - ny); c.moveTo(p[0] + 7, p[1]); c.lineTo(x + nx, y + ny); c.stroke(); c.strokeStyle = '#5a2430'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - nx, y - ny); c.lineTo(x + nx, y + ny); c.stroke(); c.strokeStyle = '#ffe27a'; c.lineWidth = 2.4; c.stroke(); };
+      // the hoop: its far half, the heroes, its near half
+      const hx = 150, hy = 47, fire = near => { c.strokeStyle = '#f2b63c'; c.lineWidth = 2.4; const a0 = near ? 1.571 : -1.571; c.beginPath(); c.ellipse(hx, hy, 9, 27, 0, a0, a0 + 3.142); c.stroke(); for (let i = 0; i <= 9; i++) { const q = a0 + i / 9 * 3.142, x = hx + Math.cos(q) * 9, y = hy + Math.sin(q) * 27, l = 8 + 3 * Math.sin(t * 14 + i * 2); for (const [k, col] of [[1, 'rgba(232,82,32,0.85)'], [0.6, 'rgba(255,176,60,0.95)'], [0.3, '#fff0b0']]) { c.fillStyle = col; c.beginPath(); c.moveTo(x - 3 * k, y + 1); c.quadraticCurveTo(x - 3.4 * k, y - l * k * 0.5, x + Math.sin(t * 11 + i), y - l * k); c.quadraticCurveTo(x + 3.4 * k, y - l * k * 0.5, x + 3 * k, y + 1); c.fill(); } } };
+      v.glow(hx, hy, 62, '#ff9a3c', 0.34); bar(A, a); bar(B, b); fire(false);
+      const [kx, ky] = end(B, b, 7), [gx, gy] = end(B, b, 30), spot = (x, y) => { c.fillStyle = 'rgba(255,246,220,0.16)'; v.circle(x, y, 25); c.fill(); }, S = 0.8;
+      let fx, fy, rot, mood = 'happy';
+      if (t < 1.7) { [fx, fy] = end(A, a, 11); rot = -a; } else if (t < T2) { const u = (t - 1.7) / (T2 - 1.7), [sx, sy] = end(A, 0.75, 11); fx = v.lerp(sx, gx, u); fy = v.lerp(sy, gy, u) - Math.sin(u * Math.PI) * 34; rot = -0.75 * (1 - u) + e.inOut(v.seg(u, 0.12, 0.82)) * 6.283; mood = 'joy'; } else { [fx, fy] = [gx, gy]; rot = -b; mood = 'joy'; }
+      spot(kx, ky); spot(fx, fy); const hero = (id, x, y, r, m) => { c.save(); c.translate(x, y); c.rotate(r); v.hero(id, 0, 11, { s: S, mood: m, face: id ? -1 : 1 }); c.restore(); };
+      hero(1, kx, ky, Math.PI - b, t < T2 ? 'happy' : 'joy'); hero(0, fx, fy, rot, mood); fire(true);
+      if (t > 0.7 && t < 1.8) v.bubble('Fly!', kx + 6, ky - 34); if (t > 2.15 && t < 2.9) v.label('Whoosh!', hx, 24, 13, '#ffd86e'); if (t > T2 && t < 4.9) v.label('Caught!', 226, 118 - e.out(v.seg(t, T2, T2 + 0.3)) * 6, 17, v.c.gold); if (t > T2) { v.sparkle(gx, gy - 8, v.seg(t, T2, T2 + 0.8)); v.confetti(160, 20, v.seg(t, T2, 5.5)); }
     },
   });
   // ----- END 26-1 Trapeze Catch preview -----

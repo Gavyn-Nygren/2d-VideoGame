@@ -25,6 +25,8 @@
    Effects and text: v.text(str, x, y, size, col, align), v.label(str, x, y, size, col) (outlined), v.pill(str, x, y, o),
    (v.pill's o: size, bg, col, align 'left'|'right'|'center', body false for the display font)
    v.star(x, y, r, col), v.heart(x, y, r, col), v.sparkle(x, y, k), v.confetti(x, y, k), v.puff(x, y, k),
+   v.pic(key, [l, t, r, b], paint, x, y, k, { a, flip, rot }) shows a painting of the level itself, small (k = 0.4): paint(c)
+   draws it once in the game's own pixels around its origin, which lands on (x, y). v.glow(x, y, r, col, a) a soft light.
    v.bubble(str, x, y, o), v.arrow(x1, y1, x2, y2, col), v.shadow(x, y, w), v.rr(x, y, w, h, r), v.circle(x, y, r).
 */
 'use strict';
@@ -37,6 +39,7 @@ const previewFor = i => (LEVELS[i] && PREVIEWS[LEVELS[i].name]) || null;
 const levelBlurb = i => { const p = previewFor(i); return (p && p.blurb) || LEVELS[i].blurb || LEVELS[i].tip || ''; };
 
 /* ---------- the drawing kit ---------- */
+const pvPics = new Map(); // v.pic's paintings
 function pvKit(ctx, w = PV_W, h = PV_H) {
   const TAU = Math.PI * 2;
   const v = { ctx, W: w, H: h, t: 0, c: { ...BASE_C }, world: 0, level: null };
@@ -56,6 +59,14 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
   };
   v.hop = (k, hgt) => (k <= 0 || k >= 1 ? 0 : -4 * hgt * k * (1 - k));
   v.rand = n => (hash(n | 0, 977) % 10000) / 10000;
+
+  /* the level's own paintings, kept per level and shown small */
+  v.pic = (key, box, paint, x, y, k, o = {}) => {
+    const id = (v.level ? v.level.name : '') + ':' + key; let q = pvPics.get(id);
+    if (!q) { q = document.createElement('canvas'); const s = Math.min(2, k * 4), c = q.getContext('2d'); q.width = Math.ceil((box[2] - box[0]) * s); q.height = Math.ceil((box[3] - box[1]) * s); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); pvPics.set(id, q); }
+    ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.scale(k * (o.flip ? -1 : 1), k); ctx.drawImage(q, box[0], box[1], box[2] - box[0], box[3] - box[1]); ctx.restore();
+  };
+  v.glow = (x, y, r, col, a = 1) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(1, rgbaOf(col, 0)); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
 
   /* shapes */
   v.rr = (x, y, ww, hh, r) => {
