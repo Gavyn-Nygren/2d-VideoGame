@@ -208,7 +208,7 @@ MODES.dolphinrace = {
   Object.assign(LV, Land.make(DOLF.COLS, DOLF.ROWS, m => { m.put(10, 27, '1'); m.put(8, 29, '2'); }), {
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, match: { bestOf: 5, roundTime: 65 }, act: { label: 'zoom' },
     cam: { zoom: 0.84, min: 0.55, look: 230, pad: [200, 165], y: 0.5, leash: false },
-    legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer, and spin in the air', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer, and spin in the air', pad: 'stick ▲ ▼ steer, and spin in the air,' },
+    legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer and flip', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer and flip', pad: 'stick ▲ ▼ steer and flip,' },
     tip: 'Dive, burst out of the water, flip, and land nose first. Rings and flips fill your zoom stars.',
   });
 })();
