@@ -38,104 +38,34 @@ if (typeof definePreview === 'function') {
   // ----- END 22-1 Submarine Duo preview -----
 
   // ----- BEGIN 22-2 Treasure Diver Rope preview -----
-  // Bo in the boat lets out the rope and pumps air; Pip in a brass helmet sinks past a gem (got it), hooks the chest on
-  // the sand, and Bo reels Pip back up. The chest opens in the boat: sparkles and confetti. A sleepy eel snoozes.
-  const pw22dSurf = 40, pw22dSand = 162;
-  // the diver's spot at time t (feet)
-  const pw22dDiver = (v, t) => {
-    const down = v.ease.inOut(v.seg(t, 0.3, 2.1)), up = v.ease.inOut(v.seg(t, 2.8, 4.5));
-    const y = v.lerp(v.lerp(64, pw22dSand - 2, down), 50, up), x = v.lerp(v.lerp(176, 196, down), 186, up);
-    return { x: x + Math.sin(t * 2.6) * (1 - up) * 2, y };
-  };
-  const pw22dChest = (v, x, y, open) => {
-    const c = v.ctx;
-    c.fillStyle = '#a0643a'; c.strokeStyle = v.c.ink; c.lineWidth = 1.6;
-    v.rr(x - 13, y - 13, 26, 13, 2); c.fill(); c.stroke();
-    c.save(); c.translate(x - 13, y - 13); c.rotate(-open * 1.8);
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(26, 0); c.quadraticCurveTo(26, -9, 13, -9); c.quadraticCurveTo(0, -9, 0, 0); c.closePath(); c.fill(); c.stroke();
-    c.restore();
-    if (open > 0) { v.fillCircle(x, y - 15, 11 * open, 'rgba(255,230,120,0.7)'); for (let i = 0; i < 4; i++) v.fillCircle(x - 7 + i * 5, y - 13, 2.4, ['#ff5fa2', '#5fd0ff', '#8fe36b', '#ffd34a'][i]); }
-    c.fillStyle = '#ffd34a'; c.fillRect(x - 9, y - 13, 3, 13); c.fillRect(x + 6, y - 13, 3, 13); v.rr(x - 3, y - 15, 6, 6, 1); c.fill();
-  };
-  const pw22dHelmet = (v, x, y, s, t) => {
-    const c = v.ctx, cy = y - 13 * s;
-    c.fillStyle = '#d99a3a'; c.strokeStyle = '#7a4e14'; c.lineWidth = 1.4;
-    v.circle(x, y - 14 * s, 11.5 * s); c.fill(); c.stroke();
-    v.hero(0, x, y, { s, face: 1, mood: t > 4.5 ? 'joy' : 'happy', shadow: false });
-    c.strokeStyle = '#e8b04a'; c.lineWidth = 4.5 * s; c.beginPath(); c.arc(x, y - 14 * s, 13 * s, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
-    c.fillStyle = '#c8862a'; v.rr(x - 3 * s, y - 31 * s, 6 * s, 5 * s, 1); c.fill();
-    c.strokeStyle = '#e8b04a'; c.lineWidth = 3.6 * s; v.circle(x + 2 * s, cy - 1 * s, 8.5 * s); c.stroke();
-    c.strokeStyle = '#7a4e14'; c.lineWidth = 1; v.circle(x + 2 * s, cy - 1 * s, 10.5 * s); c.stroke();
-    c.fillStyle = 'rgba(200,240,255,0.25)'; v.circle(x + 2 * s, cy - 1 * s, 6.5 * s); c.fill();
-    c.fillStyle = '#e8b04a'; v.rr(x - 10 * s, y - 7 * s, 20 * s, 4 * s, 2); c.fill();
-    c.fillStyle = '#5a5f78'; v.rr(x - 8 * s, y - 3 * s, 6 * s, 4 * s, 1); c.fill(); v.rr(x + 2 * s, y - 3 * s, 6 * s, 4 * s, 1); c.fill();
-  };
+  // Old Noodle's eyes light up in a hole; he shoots across the shaft; Bo yoinks the rope and Pip and the chest fly up into
+  // his nose: BONK
   definePreview('Treasure Diver Rope', {
-    blurb: 'One dives for treasure, one pumps the air and reels them up. Bring it home!',
-    loop: 6.4, still: 2.4,
+    blurb: 'Pip dives on the rope, Bo steers the bell. Mind the longest eel in the sea.',
+    loop: 6, still: 3.05,
     draw(v, t) {
-      const c = v.ctx;
-      // sky, sea, sunbeams
-      const sk = c.createLinearGradient(0, 0, 0, pw22dSurf); sk.addColorStop(0, '#7fd3ff'); sk.addColorStop(1, '#dff7ff');
-      c.fillStyle = sk; c.fillRect(0, 0, 320, pw22dSurf);
-      v.fillCircle(272, 16, 9, 'rgba(255,248,205,0.95)');
-      const g = c.createLinearGradient(0, pw22dSurf, 0, 180); g.addColorStop(0, '#68e2ec'); g.addColorStop(1, '#2384c4');
-      c.fillStyle = g; c.fillRect(0, pw22dSurf, 320, 180 - pw22dSurf);
-      c.fillStyle = 'rgba(255,255,255,0.12)';
-      for (let k = 0; k < 4; k++) { const x = 20 + k * 80 + Math.sin(t * 0.8 + k) * 5; c.beginPath(); c.moveTo(x, pw22dSurf); c.lineTo(x + 18, pw22dSurf); c.lineTo(x + 70, 180); c.lineTo(x + 50, 180); c.fill(); }
-      // rocks, sand, kelp, coral
-      c.fillStyle = '#e2b07c'; c.strokeStyle = 'rgba(28,26,54,0.35)'; c.lineWidth = 1.5;
-      v.rr(-20, 96, 74, 100, 12); c.fill(); c.stroke(); v.rr(262, 74, 80, 120, 12); c.fill(); c.stroke();
-      c.fillStyle = '#f2dca0'; c.fillRect(0, pw22dSand, 320, 20); c.fillStyle = '#fff0c4'; c.fillRect(0, pw22dSand, 320, 3);
-      c.strokeStyle = '#3f9a5a'; c.lineWidth = 4; c.lineCap = 'round';
-      for (const kx of [86, 120, 236]) { c.beginPath(); c.moveTo(kx, pw22dSand); for (let i = 1; i <= 5; i++) c.lineTo(kx + Math.sin(t * 1.4 + kx + i * 0.6) * 4 * i / 5, pw22dSand - i * 12); c.stroke(); }
-      for (const [cx, col] of [[20, '#ff7aa8'], [40, '#c38bff'], [290, '#ffb36b']]) { c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, cx < 100 ? 96 : 74); c.lineTo(cx - 4, (cx < 100 ? 96 : 74) - 9); c.moveTo(cx, cx < 100 ? 96 : 74); c.lineTo(cx + 4, (cx < 100 ? 96 : 74) - 10); c.stroke(); }
-      // the sleepy eel in its hole (wakes a little as the diver passes)
-      c.fillStyle = 'rgba(20,18,48,0.75)'; c.beginPath(); c.ellipse(264, 128, 6, 9, 0, 0, Math.PI * 2); c.fill();
-      const peek = 6 + v.ease.inOut(v.pingpong(v.seg(t, 3.0, 4.4))) * 6;
-      c.fillStyle = '#5cc77a'; c.strokeStyle = '#2f7f4a'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(264 - peek, 128, 8, 6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.strokeStyle = v.c.ink; c.lineWidth = 1.2; c.beginPath(); c.arc(260 - peek, 127, 1.8, 0.2, Math.PI - 0.2); c.stroke();
-      const zt = v.phase(t, 1.6);
-      c.globalAlpha = 1 - zt; v.label('z', 256 - peek - zt * 6, 116 - zt * 12, 8 + zt * 4, '#ffffff'); c.globalAlpha = 1;
-      // a gem on the way down (picked up at about 1.1 s)
-      const dv = pw22dDiver(v, t), got = t > 1.05 && t < 6.2;
-      if (!got) { c.fillStyle = '#ff5fa2'; c.strokeStyle = v.c.ink; c.lineWidth = 1.4; c.beginPath(); c.moveTo(186, 100); c.lineTo(192, 106); c.lineTo(186, 114); c.lineTo(180, 106); c.closePath(); c.fill(); c.stroke(); }
-      v.sparkle(186, 106, v.seg(t, 1.05, 1.6), '#ffffff', 8);
-      // the chest: on the sand, hooked and hanging, then open in the boat
-      const hooked = t > 2.4 && t < 4.6, inBoat = t >= 4.6;
-      if (!hooked && !inBoat) pw22dChest(v, 204, pw22dSand + 1, 0);
-      // the boat
-      const bob = Math.sin(t * 2.2) * 1.2, bx = 150, by = pw22dSurf + bob;
-      const reel = t > 2.7 && t < 4.5, outR = t > 0.3 && t < 1.2 || t > 1.5 && t < 2.1, pump = t > 1.15 && t < 1.55 || t > 2.1 && t < 2.6;
-      const ca = reel ? -t * 9 : outR ? t * 9 : 0, pd = pump ? Math.abs(Math.sin(t * 16)) * 4 : 0;
-      c.strokeStyle = '#5e3c1e'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx - 34, by - 8); c.lineTo(bx - 34, by - 40); c.stroke();
-      c.fillStyle = v.c.bo; c.beginPath(); c.moveTo(bx - 34, by - 40); c.lineTo(bx - 20, by - 36); c.lineTo(bx - 34, by - 32); c.fill();
-      c.fillStyle = '#c9955a'; v.rr(bx - 30, by - 20, 11, 12, 2); c.fill(); c.fillStyle = '#5e3c1e'; v.rr(bx - 31, by - 26 + pd, 13, 3, 1.5); c.fill();
-      v.hero(1, bx - 9, by - 7 - pd * 0.4, { s: 0.62, face: reel || outR ? 1 : -1, mood: inBoat ? 'joy' : 'happy', shadow: false });
-      v.fillCircle(bx + 22, by - 13, 5, '#efe0b0'); v.line(bx + 22, by - 13, bx + 22 + Math.cos(ca) * 7, by - 13 + Math.sin(ca) * 7, '#5e3c1e', 2);
-      // the hose down to the helmet
-      const hy = dv.y - 24;
-      c.strokeStyle = '#6b4a22'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(bx + 22, by - 10); c.quadraticCurveTo(bx + 24 + Math.sin(t * 2) * 4, (by + hy) / 2, dv.x, hy); c.stroke();
-      c.strokeStyle = '#efe0b0'; c.lineWidth = 2; c.stroke();
-      if (pump) { const u = v.phase(t, 0.4); v.fillCircle(v.lerp(bx + 22, dv.x, u), v.lerp(by - 10, hy, u), 2.2, '#ffffff'); }
-      c.fillStyle = '#b5743e'; c.strokeStyle = v.c.ink; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(bx - 46, by - 8); c.lineTo(bx + 46, by - 8); c.quadraticCurveTo(bx + 42, by + 7, bx + 28, by + 8); c.lineTo(bx - 28, by + 8); c.quadraticCurveTo(bx - 42, by + 7, bx - 46, by - 8); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#ffffff'; c.fillRect(bx - 44, by - 5, 88, 2.5);
-      c.fillStyle = 'rgba(255,255,255,0.6)'; for (let x = 0; x < 320; x += 16) c.fillRect(x, pw22dSurf + Math.sin(t * 2.4 + x * 0.05) * 1.5, 10, 2);
-      // the diver (and the hooked chest under them), then the chest open in the boat
-      if (hooked) pw22dChest(v, dv.x + 6, dv.y + 16, 0);
-      if (!inBoat) pw22dHelmet(v, dv.x, dv.y, 0.8, t);
-      else {
-        const u = v.ease.back(v.seg(t, 4.5, 4.9));
-        pw22dHelmet(v, bx + 4, by - 8 - u * 6, 0.62, t);
-        pw22dChest(v, bx + 30, by - 8, v.ease.out(v.seg(t, 4.8, 5.3)));
-      }
-      // bubbles from the helmet
-      for (let i = 0; i < 4; i++) { const u = v.phase(t, 1.4, i * 0.35); if (inBoat) break; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1; v.circle(dv.x + 6 + Math.sin(u * 9 + i) * 2, dv.y - 30 - u * 40, 1.6 + u * 1.5); c.stroke(); }
-      if (t > 2.3 && t < 2.9) v.bubble('Grab!', dv.x + 4, dv.y - 34);
-      if (t > 2.9 && t < 3.8) v.bubble('Reel up!', bx + 66, by - 4);
-      v.confetti(bx + 30, by - 20, v.seg(t, 4.9, 6.2), 20);
-      if (t > 5.0) v.label('Treasure!', 160, 78, 18, v.c.gold);
+      const c = v.ctx, rise = t * 60, hit = t > 3.1, dz = v.seg(t, 3.1, 5.2); let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#d888c8'); g.addColorStop(0.5, '#9a5cb8'); g.addColorStop(1, '#4a3484'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+      c.fillStyle = 'rgba(255,235,255,0.14)'; for (let k = 0; k < 4; k++) { const x = 70 + k * 56; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 20, 0); c.lineTo(x - 4, 180); c.lineTo(x - 40, 180); c.fill(); }
+      for (let i = 0; i < 7; i++) { const y = ((i * 44 + rise * 0.4) % 260) - 30, x = 78 + (i * 67) % 170; c.fillStyle = 'rgba(110,60,150,0.4)'; c.beginPath(); c.ellipse(x, y, 26, 18, 0.3, 0, 6.3); c.fill(); }
+      const wall = (y, s) => 46 + 9 * Math.sin((y - rise) * 0.034 + s * 2) + 5 * Math.sin((y - rise) * 0.09 + s);
+      const body = pts => { for (const [w, col, d] of [[27, '#3a1230', 0], [23, '#7a2648', 0], [18, '#e0683f', -1.5], [8, '#ffb35c', -4]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(p => c.lineTo(p[0], p[1] + d)); c.stroke(); } c.strokeStyle = '#ffe08a'; c.lineWidth = 4.6; c.lineCap = 'butt'; c.beginPath(); for (let i = 2; i < pts.length - 1; i += 4) { const a = pts[i - 1], b = pts[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d * 11, ny = (b[0] - a[0]) / d * 11; c.moveTo(pts[i][0] - nx, pts[i][1] - ny); c.lineTo(pts[i][0] + nx, pts[i][1] + ny); } c.stroke(); };
+      // the loop he left on the way up, sliding down and out
+      { const y0 = 150 + rise * 0.5 % 200, P = []; for (let i = 0; i <= 22; i++) { const u = i / 22; P.push([20 + u * 280, y0 + Math.sin(u * 3.14) * 26 - u * 24]); } if (t < 5.6) body(P); }
+      // the lunge
+      const ly = 112, go = v.seg(t, 2.55, 3.1), back = v.ease.inOut(v.seg(t, 4.5, 5.8)), hx = v.lerp(v.lerp(-60, 118, go), -80, back), hy = ly + (hit ? Math.sin(t * 9) * 5 + 10 * v.ease.out(v.seg(t, 3.1, 3.6)) : 0); if (t > 2.5) { const P = []; for (let i = 0; i <= 14; i++) { const u = i / 14; P.push([-30 + (hx + 24) * u, ly + (hy - ly) * u + Math.sin(u * 5 - t * 6) * 4 * u]); } body(P); }
+      // walls with coral on them
+      for (const s of [0, 1]) { const X = q => (s ? 320 - q : q); c.beginPath(); c.moveTo(X(-6), -6); for (let y = -6; y <= 186; y += 6) c.lineTo(X(wall(y, s)), y); c.lineTo(X(-6), 186); c.closePath(); g = c.createLinearGradient(X(0), 0, X(60), 0); g.addColorStop(0, '#3a2458'); g.addColorStop(1, '#8a5a9c'); c.fillStyle = g; c.fill(); c.strokeStyle = '#ffc0f0'; c.lineWidth = 2.2; c.stroke(); for (let i = 0; i < 4; i++) { const y = ((i * 62 + s * 30 + rise) % 248) - 30, k = ['anemone', 'stag', 'tube', 'fan'][(i + s) % 4]; c.save(); c.translate(X(wall(y, s) - 2), y); c.rotate(s ? -1.3 : 1.3); pw22pic(c, 'co' + k, 90, 90, 45, 80, 0, 0, 0.42, q => SEA.coral(q, k, 56, 4, { anemone: '#ff8fc0', stag: '#ffb35c', tube: '#7fe8ff', fan: '#c78fff' }[k])); c.restore(); } }
+      // his head (over the wall)
+      if (t > 2.55) { c.save(); c.translate(hx, hy); c.scale(0.5, 0.5); const jaw = hit ? 0.25 : 0.6; c.fillStyle = '#5a1c4a'; c.beginPath(); c.moveTo(-34, -26); c.quadraticCurveTo(-52, -66, -78, -58); c.quadraticCurveTo(-62, -34, -58, -14); c.fill(); c.save(); c.translate(-14, 12); c.rotate(jaw); c.fillStyle = '#3a1230'; c.beginPath(); c.moveTo(-26, -12); c.lineTo(66, -10); c.quadraticCurveTo(74, 6, 54, 13); c.quadraticCurveTo(10, 28, -28, 18); c.fill(); c.fillStyle = '#ffd6a0'; c.beginPath(); c.moveTo(-24, -8); c.lineTo(63, -6); c.quadraticCurveTo(68, 4, 52, 10); c.quadraticCurveTo(10, 23, -26, 14); c.fill(); c.fillStyle = '#fffdf0'; for (const q of [22, 38, 53]) { c.beginPath(); c.moveTo(q - 5, -7); c.lineTo(q + 1, -20); c.lineTo(q + 6, -7); c.fill(); } c.restore(); c.fillStyle = '#4a0f2a'; c.beginPath(); c.moveTo(-26, 2); c.lineTo(56, 6); c.lineTo(20, 26); c.fill(); c.fillStyle = '#3a1230'; c.beginPath(); c.moveTo(-52, 14); c.bezierCurveTo(-60, -40, 6, -46, 40, -26); c.bezierCurveTo(70, -20, 80, -2, 68, 8); c.quadraticCurveTo(20, 16, -52, 22); c.fill(); g = c.createLinearGradient(0, -38, 0, 14); g.addColorStop(0, '#ffb35c'); g.addColorStop(0.5, '#e0683f'); g.addColorStop(1, '#7a2648'); c.fillStyle = g; c.beginPath(); c.moveTo(-50, 11); c.bezierCurveTo(-55, -35, 6, -41, 38, -22); c.bezierCurveTo(66, -16, 75, -2, 65, 5); c.quadraticCurveTo(20, 12, -50, 18); c.fill(); c.fillStyle = '#fffdf0'; for (const q of [34, 48, 60]) { c.beginPath(); c.moveTo(q - 5, 6); c.lineTo(q + 1, 20); c.lineTo(q + 6, 5); c.fill(); } v.fillCircle(14, -17, 14.6, '#3a1230'); v.fillCircle(14, -17, 12.4, hit ? '#ffffff' : '#fff3a0'); if (hit) { c.strokeStyle = '#3a1230'; c.lineWidth = 2.6; c.beginPath(); for (let q = 0; q < 14; q += 0.5) c.lineTo(14 + Math.cos(q + t * 8) * q * 0.75, -17 + Math.sin(q + t * 8) * q * 0.75); c.stroke(); } else { v.fillCircle(18, -17, 5, '#1c1030'); c.strokeStyle = '#3a1230'; c.lineWidth = 7; c.beginPath(); c.moveTo(-3, -34); c.lineTo(29, -24); c.stroke(); } c.restore(); }
+      else if (t > 1.2) { const y = ly + Math.sin(t * 50); c.fillStyle = '#160a1c'; c.beginPath(); c.ellipse(wall(ly, 0) - 6, y, 11, 17, 0, 0, 6.3); c.fill(); for (const d of [-5.5, 5.5]) { v.fillCircle(wall(ly, 0) - 4, y + d, 3.6, '#fff3a0'); v.fillCircle(wall(ly, 0) - 3, y + d, 1.5, '#160a1c'); } const k = 1 + Math.sin(t * 22) * 0.12; v.fillCircle(wall(ly, 0) + 24, y, 9.4 * k, '#ffffff'); v.fillCircle(wall(ly, 0) + 24, y, 8 * k, '#e8483a'); v.label('!', wall(ly, 0) + 24, y + 5, 14, '#ffffff'); }
+      // the bell, the rope, Pip and the chest
+      const bx = 176 + Math.sin(t * 1.3) * 6, by = 44 + Math.sin(t * 1.9) * 3, yo = v.ease.out(v.seg(t, 2.95, 3.25)) * (1 - v.ease.inOut(v.seg(t, 3.9, 5))), px = v.lerp(bx + 2, bx - 26, yo) + Math.sin(t * 2.1) * 3, py = v.lerp(118, 94, yo); c.strokeStyle = '#2a3546'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(bx, by - 40); c.lineTo(bx, -5); c.stroke();
+      c.strokeStyle = '#3a1a1c'; c.lineWidth = 4.6; c.beginPath(); c.moveTo(bx, by + 24); c.quadraticCurveTo(bx + 9 * yo + 5, (by + py) / 2, px, py - 15); c.stroke(); c.strokeStyle = '#e8564a'; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#fff1e0'; c.setLineDash([4, 5]); c.stroke(); c.setLineDash([]);
+      pw22pic(c, 'bellin', 90, 90, 45, 45, bx, by, 0.52, q => ROPart.bellIn(q)); v.hero(1, bx, by + 14, { s: 0.66, face: -1, mood: hit ? 'joy' : t > 1.2 ? 'wow' : 'happy', shadow: false }); pw22pic(c, 'bell', 140, 160, 70, 92, bx, by, 0.52, q => ROPart.bell(q));
+      c.save(); c.translate(px, py + 4); c.rotate(Math.sin(t * 2.4) * 0.12 - yo * 0.6); pw22pic(c, 'rchest', 110, 84, 55, 72, 2, 33, 0.52, q => ROPart.chest(q, false)); c.restore(); v.hero(0, px, py + 9, { s: 0.66, face: -1, mood: hit ? 'grit' : t > 1.2 ? 'wow' : 'happy', shadow: false }); c.save(); c.translate(px, py); c.scale(-1, 1); pw22pic(c, 'rhelm', 50, 56, 25, 30, 0, 0, 0.66, q => ROPart.helmet(q)); c.restore();
+      if (t > 2.9 && t < 3.6) v.label('Yoink!', bx + 62, by + 6 - v.seg(t, 2.9, 3.6) * 6, 15, '#a8e8ff'); if (hit && t < 4.4) { const b = v.seg(t, 3.1, 3.5); if (b < 1) { c.globalAlpha = 1 - b; v.fillCircle(144, 104, 26 * b, '#ffd070'); v.fillCircle(144, 104, 14 * b, '#fffbe0'); c.globalAlpha = 1; } v.label('BONK!', 106, 78 - v.seg(t, 3.1, 4.4) * 6, 21, v.c.gold); }
+      if (hit && dz < 1) for (let i = 0; i < 3; i++) v.star(hx + 2 + Math.cos(t * 5 + i * 2.1) * 20, hy - 30 + Math.sin(t * 5 + i * 2.1) * 4, 4.4, '#ffe27a', t * 3);
+      for (let i = 0; i < 6; i++) { const k = v.phase(t, 1.6, i * 0.27); c.strokeStyle = 'rgba(255,240,255,0.7)'; c.lineWidth = 1; v.circle(90 + (i * 53) % 160, 180 - k * 190, 1.5 + (i % 3)); c.stroke(); }
     },
   });
   // ----- END 22-2 Treasure Diver Rope preview -----
