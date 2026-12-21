@@ -290,7 +290,7 @@
     ctx.restore();
   }
   function ride(id, t, o = {}) {
-    const P2 = TAG, h = (x, y, e) => heroDraw(Object.assign({ id, x: x - PW / 2, y: y - PH, w: PW, h: PH, vx: 0, vy: 0, face: o.face || 1, grounded: true, alive: true, sx: 1, sy: 1, stun: o.stun || 0, noShade: true, mood: o.mood, tilt: o.tilt || 0, stompSafe: 0, input: NOIN }, e));
+    const P2 = TAG, h = o.hero || ((x, y, e) => heroDraw(Object.assign({ id, x: x - PW / 2, y: y - PH, w: PW, h: PH, vx: 0, vy: 0, face: o.face || 1, grounded: true, alive: true, sx: 1, sy: 1, stun: o.stun || 0, noShade: true, mood: o.mood, tilt: o.tilt || 0, stompSafe: 0, input: NOIN }, e)));
     if (id === 0) {
       ctx.save(); ctx.rotate(0.04 * Math.sin(t * 5)); P2.P(ctx, [-25, 1, 19, -4, 27, 3, -17, 9], P2.lg(ctx, -25, 0, 27, 0, '#8a2c22', '#c8483a', '#e8745a'), '#3e0f0c', 1.6); P2.L(ctx, [-20, 1.8, 21, -2.4], '#f4ead2', 1.6); P2.L(ctx, [-15, 7, 24, 2.8], '#f4ead2', 1.6); P2.L(ctx, [-16, 2, 20, 2.4], '#f4ead2', 1.2); ctx.restore();
       h(0, 3, { hands: o.cheer ? null : [[-17, -13 + Math.sin(t * 6) * 3], [17, -15 - Math.sin(t * 6) * 3]], pose: o.cheer ? 'cheer' : undefined });

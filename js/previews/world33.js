@@ -209,42 +209,31 @@ const pw33Cow = (v, x, y, s, rot) => {
 // ----- END 33-3 Blizzard Whiteout -----
 
 // ----- BEGIN 33-4 Twister Tag -----
-// Two little tornadoes on a farm field, Pip's and Bo's, circling each other with hay and a cow orbiting them. Pip's
-// twister grows, lunges with a gust dash and spits a hay bale at Bo's.
+// Miller's farm under a golden storm. Bo in the bathtub is a small twister; Pip on the barn door grows from grade to grade
+// as the hay, the cows and at last the whole barn go up, then swallows Bo, who comes out of the top.
 {
+  const Z = 0.4, thing = [['hay', 250, 330, 0.5], ['cow', 330, 370, 0.8], ['pig', 300, 410, 1], ['cow', 410, 330, 1.25, 1], ['tractor', 470, 390, 1.6], ['barn', 520, 285, 2.15], ['silo', 660, 275, 2.35], ['hay', 700, 400, 9], ['cow', 90, 410, 9, 2], ['tree', 60, 270, 9, 0], ['windmill', 160, 262, 9], ['tree', 770, 270, 9, 3]];
   definePreview('Twister Tag', {
-    blurb: 'You ARE the tornado! Suck up hay, cows and tractors to grow, then swallow the other twister.',
-    loop: 5, still: 2.2,
+    blurb: 'You ARE the tornado! Pick up cows, tractors and whole barns to grow, then swallow the other twister.',
+    loop: 6, still: 3.1,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw33Sky(v, t, { mood: 'storm' });
-      // the field at a slant, with crop rows
-      c.fillStyle = '#6e8c46'; c.beginPath(); c.moveTo(20, 74); c.lineTo(300, 74); c.lineTo(340, 180); c.lineTo(-20, 180); c.closePath(); c.fill();
-      for (let k = 0; k < 9; k++) { const u = k / 8; v.line(v.lerp(24, 296, u), 76, v.lerp(-10, 330, u), 180, k % 2 ? 'rgba(90,120,52,0.6)' : 'rgba(130,160,80,0.5)', 3); }
-      c.strokeStyle = '#7a5434'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(20, 70); c.lineTo(300, 70); c.stroke();
-      c.fillStyle = '#4a7a9a'; c.beginPath(); c.ellipse(160, 136, 34, 12, 0, 0, pw33TAU); c.fill();
-      // the two twisters circle the pond; Pip's (orange ring) grows and lunges at 2.6-3.0
-      const a = t * 1.2, lunge = v.seg(t, 2.6, 3.0), back = v.seg(t, 3.0, 3.6);
-      const p0 = { x: 160 + Math.cos(a) * 90, y: 132 + Math.sin(a) * 30 }, p1 = { x: 160 + Math.cos(a + Math.PI) * 90, y: 132 + Math.sin(a + Math.PI) * 30 };
-      const lx = (p1.x - p0.x) * 0.35 * e.out(lunge) * (1 - back), ly = (p1.y - p0.y) * 0.35 * e.out(lunge) * (1 - back);
-      const big0 = 1 + v.seg(t, 0.5, 2.4) * 0.5;
-      const tw = (p, id, sz) => {
-        c.strokeStyle = id === 0 ? '#ff6a5a' : '#4a8aff'; c.lineWidth = 1.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(p.x, p.y, 24 * sz, 9 * sz, 0, 0, pw33TAU); c.stroke(); c.setLineDash([]);
-        // orbiting junk: behind, funnel, in front
-        const items = id === 0 ? ['hay', 'cow', 'hay'] : ['hay', 'hay'];
-        const orb = front => items.forEach((k, i) => { const q = t * 3 + i * 2.1, s2 = Math.sin(q); if ((s2 > 0) !== front) return; const x = p.x + Math.cos(q) * 16 * sz, y = p.y - (20 + i * 12) * sz + s2 * 4; c.globalAlpha = front ? 1 : 0.55; (k === 'cow' ? pw33Cow : pw33Hay)(v, x, y, 0.5 * sz, q * 2); c.globalAlpha = 1; });
-        orb(false);
-        pw33Funnel(v, p.x, p.y, 70 * sz, 44 * sz, t + id, { foot: 5 * sz, col: id === 0 ? '#8a8a6a' : '#8a7462', lean: id === 0 ? lx * 0.4 : 0 });
-        c.strokeStyle = id === 0 ? '#ff6a5a' : '#4a8aff'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.x, p.y - 38 * sz, 9 * sz, 3 * sz, 0, 0, Math.PI); c.stroke();
-        orb(true);
-      };
-      const P0 = { x: p0.x + lx, y: p0.y + ly };
-      const order = P0.y < p1.y ? [[P0, 0, big0], [p1, 1, 1]] : [[p1, 1, 1], [P0, 0, big0]];
-      for (const [p, id, sz] of order) tw(p, id, sz);
-      // the spat hay bale flies at Bo's twister
-      if (t > 2.7 && t < 3.3) { const u = v.seg(t, 2.7, 3.2); pw33Hay(v, v.lerp(P0.x, p1.x, u), v.lerp(P0.y - 20, p1.y - 24, u), 0.7, t * 12); }
-      if (t > 3.2 && t < 3.9) v.label('WHAM! -2', p1.x, p1.y - 76, 12, '#ffffff');
-      pw33Rain(v, t, 30, 5);
+      const c = v.ctx, e = v.ease, S = TAG.places[0].sky; v.game(() => {
+        c.save(); c.scale(Z, Z); const g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, '#46545a'); g.addColorStop(0.6, '#b89a68'); g.addColorStop(1, '#ffe0a0'); c.fillStyle = g; c.fillRect(0, 0, 800, 240);
+        c.restore(); v.pic('tt-land', [560, 285, 1370, 700], q => TAG.land(q, 0), -224, -27, Z);
+        c.save(); c.scale(Z, Z); const cl = softPuff('rgba(57,70,78,0.95)'); for (let i = 0; i < 9; i++) { const x = ((i * 120 + t * 30) % 1000) - 110; c.drawImage(cl, x - 130, -90 + 24 * Math.sin(i * 2.1), 260, 170); }
+        for (let i = 0; i < 16; i++) Brush.bush(c, i * 54 + 10, 243, 26 + 10 * Math.sin(i * 3), { leaf: '#6f7d44' }, i);
+        // where the two are: Pip sweeps in from the left and grows, Bo runs, turns, and is caught at 4 s
+        const px = v.lerp(150, 620, e.inOut(v.seg(t, 0.2, 3.9))), py = 372 + 26 * Math.sin(t * 2), m = 6 + 26 * v.seg(t, 0.4, 1.4) + 60 * v.seg(t, 1.5, 2.3) + 150 * v.seg(t, 2.2, 3), q = Math.sqrt(m) * (1 - v.seg(t, 5.6, 6) * 0.6), bx = 650 + 60 * Math.sin(t * 1.7) + 30 * v.seg(t, 3, 4), by = 390 + 14 * Math.cos(t * 2), ate = t > 4;
+        const tw = (id, x, y, k) => ({ x, y, h: 120 + k * 11, o: { foot: 22 + k * 5, top: 70 + k * 10, lean: id ? -10 : 18, snake: 9, seed: id * 2, pal: ['pip', 'bo'][id], spin: 0.85 } }), A = tw(0, px, py, q), B = tw(1, bx, by, 3.4 * (1 - v.seg(t, 3.8, 4)));
+        const list = []; for (const [k, x, y, at, w] of thing) { const u = v.seg(t, at, at + 0.7); if (u <= 0) { list.push([y, () => TAG.draw(k, x + (at < 9 && t > at - 0.4 ? Math.sin(t * 60) * 2 : 0), y, { v: w || 0, s: 0.92 })]); continue; } const f = FUNNEL.at(0.2 + ((x * 7) % 10) / 16, A.x, A.y, A.h, t, A.o), a = t * 4.4 + x, R = f.r + 14, X = v.lerp(x, f.x + Math.cos(a) * R, u), Y = v.lerp(y, f.y + Math.sin(a) * R * 0.3, u); list.push([Math.sin(a) > 0 ? A.y + 1 : A.y - 1, () => TAG.draw(k, X, Y + 14, { v: w || 0, s: v.lerp(0.92, TAG.K[k].need > 2 ? 0.45 : 0.66, u), rot: a * 0.8 })]); }
+        const funnel = (id, T, w) => { const at = FUNNEL.at(1, T.x, T.y, T.h, t, T.o); c.fillStyle = 'rgba(14,12,30,0.3)'; c.beginPath(); c.ellipse(T.x, T.y + 3, T.o.foot * 0.9, T.o.foot * 0.36, 0, 0, 6.283); c.fill(); const sk = { col: 'rgba(196,160,104,0.95)', n: 10 }; FUNNEL.skirt(T.x, T.y, T.o.foot * 0.9, t, sk); FUNNEL.bits(T.x, T.y, T.h, t, Object.assign({ front: false, n: 14 }, T.o)); FUNNEL.draw(T.x, T.y, T.h, t, Object.assign({ mouth: true }, T.o)); FUNNEL.skirt(T.x, T.y, T.o.foot * 0.9, t, Object.assign({ front: true }, sk)); FUNNEL.bits(T.x, T.y, T.h, t, Object.assign({ front: true, n: 14 }, T.o));
+          c.save(); c.translate(at.x, at.y + 5); c.scale(1.9, 1.9); TAG.ride(id, t, { cheer: w, hero: (x, y, p) => v.hero(id, x, y, { s: 1.11, face: id ? -1 : 1, mood: w ? 'joy' : id ? 'scared' : t > 2.9 ? 'fierce' : 'happy', pose: p.pose || '', hands: p.hands, vx: 0, air: false, shadow: false }) }); c.restore(); };
+        list.push([A.y, () => funnel(0, A, ate)]); if (!ate) list.push([B.y, () => funnel(1, B, false)]); list.sort((a, b) => a[0] - b[0]); for (const l of list) l[1]();
+        if (ate) { const u = v.seg(t, 4, 4.9), at = FUNNEL.at(0.1 + u * 0.9, A.x, A.y, A.h, t, A.o), a = t * 11, w = Math.max(0, t - 4.9), X = u < 1 ? at.x + Math.cos(a) * (at.r + 12) : at.x - 60 - w * 170, Y = u < 1 ? at.y + Math.sin(a) * 14 : at.y - 40 * Math.sin(Math.min(1, w * 2) * 1.57) + w * w * 120; c.save(); c.translate(X, Y); c.scale(1.7, 1.7); v.hero(1, 0, 0, { s: 1.11, rot: a, mood: 'dizzy', shadow: false, vx: 0, air: true }); c.restore(); }
+        c.restore();
+        const gr = m < 15 ? 0 : m < 42 ? 1 : m < 84 ? 2 : m < 140 ? 3 : 4; if (!ate) v.label('F' + gr, A.x * Z, (A.y + 34) * Z, 11, '#ff7a4a'); if (!ate) v.label('F1', B.x * Z, (B.y + 30) * Z, 10, '#6aa4ff');
+      });
+      if (t > 4 && t < 5.3) v.label('GULP!', 222, 52 - v.seg(t, 4, 5.3) * 12, 20, '#ff7a4a');
     },
   });
 }

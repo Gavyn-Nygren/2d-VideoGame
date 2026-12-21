@@ -208,6 +208,8 @@ TAG.sc = y => 0.82 + 0.28 * clamp((y - TAG.Y0) / (TAG.Y1 - TAG.Y0), 0, 1);
       over(st) { for (const f of st.fires || []) Lumen.lamp(f.x, f.y - 14, 170, '#ff8a3a', Math.min(1, f.t)); },
     },
   ];
+  // a place's land, all of it at once (the level's preview)
+  TAG.land = (c, i) => { const q = TAG.places[i].ground(c, Brush.rng(i * 7 + 3)); while (!q.next().done); };
   // a lightning bolt from the clouds to (x, y); k fades it
   TAG.bolt = (x, y, k) => {
     const s = Math.floor(x * 7 + y), r = i => Math.abs(Math.sin(i * 91.7 + s) * 4375.85) % 1 - 0.5, n = 13, top = Math.max(-20, Cam.y - 30), q = []; for (let i = 0; i <= n; i++) { const u = i / n; q.push(x + (i === n ? 0 : r(i) * 90 + (1 - u) * 60), top + (y - top) * u); }
