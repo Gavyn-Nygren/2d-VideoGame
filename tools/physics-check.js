@@ -98,12 +98,15 @@ const seeds = opt('seeds', '1').split(',').map(Number);
       let prev = null, prevKey = '', deep = [], deepKey = '';
       // per player: a run of steps falling, a run of steps shaking, and an 8 s window for "can't move"
       const tr = [0, 1].map(() => ({ fall: 0, jx: 0, jy: 0, ldx: 0, ldy: 0, w0: 0, wx: 0, wy: 0, wmove: 0, wl: 0, wr: 0, wj: 0, path: 0 }));
+      // the part of the level on the screen, and the level's whole size (a moving camera, or one still screen)
+      const pic = () => Cam.on ? Cam.view() : { x: 0, y: 0, w: W, h: H };
+      const land = () => Cam.on ? { w: Cam.mapW(), h: Cam.mapH() } : { w: W, h: H };
       const shared = () => { const d = G.level.def; return !d.ownStep && !G.golf && !G.pong; };
       // how deep a player's body is inside solid tiles (0 when clear)
       const embedded = p => {
         const x1 = p.x + 2, x2 = p.x + p.w - 2, y1 = p.y + 2, y2 = p.y + p.h - 2;
         for (let ty = Math.floor(y1 / T); ty <= Math.floor(y2 / T); ty++) for (let tx = Math.floor(x1 / T); tx <= Math.floor(x2 / T); tx++) {
-          if (ty < 0 || ty >= 18 || tx < 0 || tx >= 32) continue;
+          if (ty < 0 || ty >= (G.level.rows || 18) || tx < 0 || tx >= (G.level.cols || 32)) continue;
           if (solidFor(tile(tx, ty), p)) return { tx, ty, ch: tile(tx, ty) };
         }
         return null;
@@ -149,7 +152,8 @@ const seeds = opt('seeds', '1').split(',').map(Number);
               // rocket: faster than 3000 px/s for 4 steps in a row (a single-step jump is a warp, usually on purpose)
               if (Math.hypot(dx, dy) > 25) { if (++t.fast === 4) note('rocket', `${stamp(n)} ${['Pip', 'Bo'][p.id]} moving ${Math.hypot(dx, dy).toFixed(0)} px a step at ${p.x.toFixed(0)},${p.y.toFixed(0)}`); } else t.fast = 0;
               // offscreen: alive but out of the picture for 4 s
-              if (p.x < -40 || p.x > W + 40 - p.w || p.y > H + 30 || p.y < -260) { if (++t.off === 480) note('offscreen', `${stamp(n)} ${['Pip', 'Bo'][p.id]} out of view for 4 s at ${p.x.toFixed(0)},${p.y.toFixed(0)}`); } else t.off = 0;
+              const vw = pic();
+              if (p.x < vw.x - 40 || p.x > vw.x + vw.w + 40 - p.w || p.y > vw.y + vw.h + 30 || p.y < vw.y - 260) { if (++t.off === 480) note('offscreen', `${stamp(n)} ${['Pip', 'Bo'][p.id]} out of view for 4 s at ${p.x.toFixed(0)},${p.y.toFixed(0)}`); } else t.off = 0;
               // stuck: 8 s of pressing left, right and jump without moving at all, after having moved in this room
               t.path += Math.abs(dx) + Math.abs(dy);
               t.wmove = Math.max(t.wmove, Math.abs(p.x - t.wx), Math.abs(p.y - t.wy));
@@ -167,7 +171,7 @@ const seeds = opt('seeds', '1').split(',').map(Number);
               if (!sh && e) { if (++inWall[p.id] === 13) note('wall?', `${stamp(n)} ${['Pip', 'Bo'][p.id]} at ${p.x.toFixed(1)},${p.y.toFixed(1)} inside tile ${e.tx},${e.ty} '${e.ch}'`); continue; }
               if (!sh) { inWall[p.id] = 0; lost[p.id] = 0; continue; }
               if (e) { if (++inWall[p.id] === 13) note('wall', `${stamp(n)} ${['Pip', 'Bo'][p.id]} at ${p.x.toFixed(1)},${p.y.toFixed(1)} inside tile ${e.tx},${e.ty} '${e.ch}'`); } else inWall[p.id] = 0;
-              const out = p.x < -60 || p.x > W + 60 || p.y < -500 || p.y > H + 70;
+              const ld = land(), out = p.x < -60 || p.x > ld.w + 60 || p.y < -500 || p.y > ld.h + 70;
               if (out) { if (++lost[p.id] === 121) note('lost', `${stamp(n)} ${['Pip', 'Bo'][p.id]} at ${p.x.toFixed(1)},${p.y.toFixed(1)}`); } else lost[p.id] = 0;
               if (Math.abs(p.vx) > 1300 || Math.abs(p.vy) > 1600) note('speed', `${stamp(n)} ${['Pip', 'Bo'][p.id]} vx=${p.vx.toFixed(0)} vy=${p.vy.toFixed(0)}`);
             }
