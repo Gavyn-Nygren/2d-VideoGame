@@ -1,4 +1,4 @@
-/* Pip & Bo - Computer partner: World 1 (1-1 is in world1/hold-the-door.js; Boost Me Up, Your Color My Color, Rope Chain & Bungee). */
+/* Pip & Bo - Computer partner: World 1 (1-1 and 1-2 are in world1/; here: Your Color My Color, Rope Chain & Bungee). */
 'use strict';
 
 (() => {
@@ -76,75 +76,6 @@
   // who takes the "holder" or "carrier" job when nobody has yet: the computer offers, unless its partner is the
   // computer too (then Bo does)
   const iHold = (p, info) => (info.partnerCpu ? p.id === 1 : true);
-
-  /* ---------- 1-2 Boost Me Up ----------
-     Key first (a boost up the left ledge), then a boost over the gate so the one on the far side can stand on its
-     button, then a "ride a jump" up to the high button that builds the bridge for the other, then the door.
-     The computer carries (its partner rides) unless its partner is the computer too (then Pip rides). */
-  cpuBrain('level:Boost Me Up', {
-    think(st, p, o, dt, info) {
-      const L = info.L, out = {};
-      if (!p.alive) return out;
-      const cx = cpuCx(p), ft = cpuFeet(p);
-      const zone = q => {
-        const x = cpuCx(q), f = cpuFeet(q);
-        if (x >= 25 * T && f <= floorAt(9) + 2) return 3;         // the top right ledge
-        if (x >= 15 * T || (x >= 14 * T - 4 && f <= floorAt(11) + 2)) return 2; // right of the gate (or up on top of it)
-        if (x < 7 * T && f <= floorAt(11) + 2) return 1;           // the key ledge
-        return 0;                                                  // left of the gate
-      };
-      const mine = zone(p), theirs = o.alive ? zone(o) : mine;
-      const gateOpen = L.sw.A.on, bridgeOn = L.sw.X.on, keyGot = L.key.got;
-      const plA = plateOf(L, 'a'), plB = plateOf(L, 'b'), d = L.door;
-      const rider = info.partnerCpu ? p.id === 0 : !!st.iRide;
-      // a person who stands still beside the ledge for a while is offering to carry: the computer rides instead
-      if (!info.partnerCpu) {
-        if (info.partnerIdle > 3 && still(o) && !onHead(p, o) && !onHead(o, p)) st.iRide = true;
-        if (onHead(o, p)) st.iRide = false;
-      }
-      // the key: whoever is up on the key ledge walks to it, then hops back down
-      if (mine === 1) {
-        if (!keyGot) return cpuNav(st, p, L.key.x, floorAt(11), { tol: 4 });
-        return cpuNav(st, p, tileX(9), floorAt(15), { tol: 8 });
-      }
-      if (!keyGot) {
-        // both get back to the left of the gate, then boost up to the key
-        if (mine >= 2) return cpuNav(st, p, tileX(10), floorAt(15), { tol: 10 });
-        if (theirs === 1) { cpuSay(p, 'Grab the key!', 1.5); return cpuNav(st, p, tileX(9), floorAt(15), { tol: 10 }); }
-        if (theirs !== 0) return cpuNav(st, p, tileX(12), floorAt(15), { tol: 10 });
-        if (rider) return rideUp(st, p, o, tileX(5), floorAt(11), false, dt, tileX(7));
-        st.launch = false;
-        return carry(st, p, o, tileX(7), floorAt(15), false, dt, info);
-      }
-      if (mine === 3 && theirs === 3) return cpuNav(st, p, d.x + d.w / 2 + (p.id ? 8 : -8), d.y + d.h, { tol: 5 });
-      if (mine === 3) return holdPlate(st, p, plB);                 // hold the bridge for the partner below
-      if (theirs === 3) {
-        // the partner holds the bridge button: climb up over the bridge
-        if (bridgeOn) return cpuNav(st, p, tileX(28), floorAt(9), { tol: 8 });
-        if (cpuFor(st, 'ask', true, dt) > 2) cpuSay(p, 'Stand on the button!', 2);
-        return cpuNav(st, p, tileX(20), floorAt(15), { tol: 10 });
-      }
-      if (mine === 2 && theirs === 2) {
-        // ride a jump up to the high ledge
-        if (rider) return rideUp(st, p, o, tileX(26) + 6, floorAt(9), true, dt, tileX(24));
-        st.launch = false;
-        return carry(st, p, o, tileX(24), floorAt(15), true, dt, info);
-      }
-      if (mine === 2) {
-        // the partner is still left of the gate: stand on its button
-        return holdPlate(st, p, plA);
-      }
-      if (theirs === 2) {
-        if (gateOpen) return cpuNav(st, p, tileX(19), floorAt(15), { tol: 10 });
-        if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2);
-        return cpuNav(st, p, tileX(12), floorAt(15), { tol: 10 });
-      }
-      // both left of the gate with the key: boost one over the gate
-      if (rider) return rideUp(st, p, o, tileX(17), floorAt(15), false, dt, tileX(13));
-      st.launch = false;
-      return carry(st, p, o, tileX(13), floorAt(15), false, dt, info);
-    },
-  });
 
   /* ---------- 1-3 Your Color, My Color ----------
      Fixed jobs: Pip carries Bo over the orange blocks, Bo carries Pip over the blue ones, then Pip slips through the

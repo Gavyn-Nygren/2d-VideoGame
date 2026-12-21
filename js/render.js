@@ -2000,7 +2000,7 @@ function render(dt) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
     else if (ch === '^') drawSpikes(x, y);
-    else if (ch === '=') drawPlank(x, y, tx, ty);
+    else if (ch === '=') { if (!L.def.ownArt || !L.def.ownArt.includes('=')) drawPlank(x, y, tx, ty); }
     else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
     else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
     else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)

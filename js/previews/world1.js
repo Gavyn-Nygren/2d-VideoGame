@@ -54,48 +54,32 @@ function pw1Key(v, x, y, s = 1) {
   ctx.restore();
 }
 
-// 1-2: Bo gives Pip a boost up to the key, and the key opens the door for both
+// one of a level's own paintings, painted once and copied (key, box w x h, origin ox, oy), at x, y
+function pwArt(v, key, w, h, ox, oy, paint, x, y, k = 1, rot = 0, sy = 1) {
+  const sp = artSprite('pv' + key, w, h, ox, oy, paint), c = v.ctx, q = sp.width / (Math.ceil(ox * sp.width / w) / ox * w) || 1, f = w / sp.width * q;
+  c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(k, k * sy); c.drawImage(sp, -ox, -oy, sp.width * f, sp.height * f); c.restore();
+}
+
+// 1-2: up the giant tree, one on the other's head, the chick on top and the cat below
 definePreview('Boost Me Up', {
-  blurb: 'Stand on your partner’s head to reach high places.',
-  loop: 6, still: 1.74,
+  blurb: 'Climb a giant apple tree on each other’s heads, with a huge cat right behind you.',
+  loop: 6, still: 1.2,
   draw(v, t) {
-    const gy = 150, k = t / 6, ledge = 82, wall = 200, door = 50;
-    v.sky(); v.sun(96, 30); v.clouds(t); v.hills(gy - 30); v.ground(gy); // the sun sits left, clear of the key
-    v.block(wall, ledge, 130, gy - ledge + 4);
-    v.door(door, gy, v.seg(k, 0.72, 0.78) * (k < 0.95 ? 1 : 0));
-    // fade out at the door, fade back in at the start
-    const reset = k >= 0.95, alpha = k < 0.9 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.9, 0.95);
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.36), 4) : 0);
-    // Bo: walks to the wall, jumps with Pip on top, then steps aside and heads for the door
-    let boX = v.lerp(125, 184, v.ease.inOut(v.seg(k, 0, 0.12))), boY = gy, boFace = 1;
-    const boJump = v.seg(k, 0.23, 0.33);
-    boY += v.hop(boJump, 30) + walk(0, 0.12);
-    if (k > 0.45) { boX = v.lerp(184, 122, v.ease.inOut(v.seg(k, 0.45, 0.55))); boFace = -1; boY += walk(0.45, 0.55); }
-    if (k > 0.63) { boX = v.lerp(122, 26, v.ease.inOut(v.seg(k, 0.63, 0.76))); boY += walk(0.63, 0.76); }
-    // Pip: hops onto Bo's head, rides the jump, jumps again at the top onto the ledge, gets the key, hops down
-    let pipX = v.lerp(95, 150, v.ease.inOut(v.seg(k, 0, 0.12))), pipY = gy + walk(0, 0.12), pipFace = 1, rider = false;
-    if (k > 0.13) { const s = v.seg(k, 0.13, 0.21); pipX = v.lerp(150, 184, s); pipY = v.lerp(gy, gy - 25, s) + v.hop(s, 20); }
-    if (k > 0.21 && k <= 0.28) { pipX = boX; pipY = boY - 25; rider = true; }
-    if (k > 0.28) { const s = v.seg(k, 0.28, 0.37); pipX = v.lerp(184, 228, v.ease.out(s)); pipY = v.lerp(gy - 55, ledge, s) + v.hop(s, 26); }
-    if (k > 0.37) { pipX = v.lerp(228, 266, v.ease.inOut(v.seg(k, 0.37, 0.45))); pipY += walk(0.37, 0.45); }
-    if (k > 0.47) { pipX = v.lerp(266, 214, v.ease.inOut(v.seg(k, 0.47, 0.55))); pipFace = -1; pipY = ledge + walk(0.47, 0.55); }
-    if (k > 0.55) { const s = v.seg(k, 0.55, 0.63); pipX = v.lerp(214, 168, s); pipY = v.lerp(ledge, gy, s) + v.hop(s, 14); }
-    if (k > 0.63) { pipX = v.lerp(168, 76, v.ease.inOut(v.seg(k, 0.63, 0.76))); pipY = gy + walk(0.63, 0.76); }
-    if (reset) { boX = 125; boY = gy; pipX = 95; pipY = gy; boFace = 1; pipFace = 1; }
-    // the key: on the ledge, then over Pip's head, then into the lock
-    const got = k > 0.45 && !reset;
-    if (!got) pw1Key(v, 270, ledge - 20 + Math.sin(t * 3) * 2.5);
-    else if (k < 0.72) pw1Key(v, pipX, pipY - 40, 0.8);
-    v.sparkle(270, ledge - 22, v.seg(k, 0.45, 0.55), v.c.gold, 10);
-    pw1Lock(v, door, gy, reset ? 0 : v.seg(k, 0.72, 0.78));
-    v.sparkle(door, gy - 16, v.seg(k, 0.72, 0.84), v.c.gold, 12);
-    const happy = k > 0.76 && !reset, flying = k > 0.13 && k < 0.37;
-    v.hero(1, boX, boY, { face: boFace, alpha, sq: rider ? 0.15 : 0, shadow: boJump <= 0 || boJump >= 1, mood: happy ? 'joy' : boJump > 0 && boJump < 1 ? 'grit' : 'happy' });
-    v.hero(0, pipX, pipY, { face: pipFace, alpha, shadow: !flying, mood: happy ? 'joy' : flying ? 'grit' : got && k < 0.56 ? 'wow' : 'happy' });
-    if (k > 0.07 && k < 0.2) v.bubble('Hop on!', boX, gy - 32);
-    if (k > 0.26 && k < 0.38) v.label('BOOST!', 150, 58, 16, v.c.gold);
-    v.heart(door, gy - 46 - v.seg(k, 0.78, 0.95) * 8, 6 * v.seg(k, 0.76, 0.82) * (reset ? 0 : 1));
-    v.confetti(door, gy - 30, v.seg(k, 0.76, 0.95));
+    const c = v.ctx, beat = 3, u = v.phase(t, beat), step = 62, W1 = v.W, mid = W1 * 0.5;
+    const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#6f8fc9'); g.addColorStop(0.45, '#f3cfa6'); g.addColorStop(1, '#ff9d63'); c.fillStyle = g; c.fillRect(0, 0, W1, v.H); v.sun(W1 - 52, 74); v.clouds(t);
+    const sc = (Math.floor(t / beat) + v.ease.inOut(v.seg(u, 0.52, 0.86))) * step; // how far they have climbed
+    for (let q = -1; q < 3; q++) pwArt(v, 'trunk', 420, 254, 210, 0, a => BMUart.trunk(a, 60 * T, 250, true), mid, q * 124 + (sc % 124), 0.62);
+    for (const [x, y, k] of [[24, 30, 1], [W1 - 30, 150, 2], [14, 170, 3]]) pwArt(v, 'heap' + k, 420, 330, 210, 165, q => BMUart.leaves(q, 340, 250, k), x, ((y + sc) % 260) - 20, 0.36);
+    const row = i => 108 - i * step + sc, side = i => (i & 1 ? 1 : -1);
+    for (let i = Math.floor(t / beat) - 1; i < t / beat + 3; i++) pwArt(v, 'bough' + (i & 1), 290, 100, 35, 34, q => BMUart.bough(q, 220, side(i) < 0 ? 1 : -1, 5 + (i & 1)), mid + side(i) * 34 - 78, row(i), 0.7);
+    // one hops on the other's head, up, then the ladder of friends goes on
+    const i = Math.floor(t / beat), x0 = mid + side(i) * 40, x1 = mid + side(i + 1) * 40, y0 = row(i), y1 = row(i + 1), on = v.ease.out(v.seg(u, 0.1, 0.22)), up = v.seg(u, 0.34, 0.5), up2 = v.seg(u, 0.58, 0.8);
+    let px = v.lerp(x0 - 24, x0, on), py = y0 - 25 * on - Math.sin(on * 3.14) * 12; if (up > 0) { px = v.lerp(x0, x1 - 20, up); py = v.lerp(y0 - 25, y1, up) - Math.sin(up * 3.14) * 24; }
+    const bx = v.lerp(x0, x1 + 4, up2), by = v.lerp(y0, y1, up2) - Math.sin(up2 * 3.14) * 30;
+    const cy = v.H - 14 - Math.abs(Math.sin(t * 2)) * 5; for (const s of [-1, 1]) pwArt(v, 'paw', 72, 220, 36, 48, BMUart.catPaw, mid + s * 62, cy - 18 + Math.sin(t * 4 + s) * 12, 0.5, s * 0.14);
+    pwArt(v, 'cat', 280, 260, 140, 156, BMUart.catHead, mid, cy, 0.52); c.save(); c.translate(mid, cy); c.scale(0.52, 0.52); BMUart.catFace(c, { lx: side(i) * 0.4, ly: -0.8, open: 0.3 + 0.2 * Math.sin(t * 5), wide: 0.7, shut: 0, t }); c.restore();
+    v.hero(1, bx, by, { face: side(i + 1), shadow: false, mood: 'grit' }); v.hero(0, px, py, { face: side(i + 1), shadow: false, mood: 'wow' });
+    c.save(); c.translate(px, py - 27); c.scale(0.9, 0.9); BMUart.chick(c, t, up > 0 && up < 1 ? Math.sin(t * 30) * 0.7 : 0); c.restore();
   },
 });
 
