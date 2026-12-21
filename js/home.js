@@ -68,7 +68,7 @@ function showTitle() {
   G.mode = 'title';
   G.results = [];
   loadLevel(0, 'title');
-  Home.screen = 'title'; Home.from = 'title';
+  Home.screen = 'title'; Home.from = 'title'; TitleScene.go(0.3, 0);
   const nVs = LEVELS.filter(l => l.kind === 'versus').length;
   showOverlay(`
     <div class="title-screen" data-nav>
@@ -97,7 +97,7 @@ function showTitle() {
 }
 // "How to play": each player's keys, touch buttons and controller, plus what the game is (Esc / B / Back goes to the title)
 function showHowTo() {
-  Home.screen = 'howto';
+  Home.screen = 'howto'; TitleScene.go(0.3, 1);
   const kc = (p, w) => `<kbd>${esc(KEYCAPS[p][w])}</kbd>`;
   // each player's keys as rows: key | what it does (the same table as the ready and pause cards)
   const kbTable = p => `<div class="ctl-table">${[[kc(p, 'left') + kc(p, 'right'), 'move'], [kc(p, 'jump'), 'jump'], [kc(p, 'down'), 'drop down'], [kc(p, 'act'), 'action (some levels)']]
@@ -161,7 +161,7 @@ function showWorlds(focusW) {
   const ws = liveWorlds();
   if (!ws.includes(focusW)) focusW = ws.includes(Home.w) ? Home.w : ws[0];
   Home.screen = 'worlds'; Home.w = focusW; Home.page = worldPageOf(focusW);
-  if (G.mode === 'title') applyTheme(focusW);
+  viewWorld(focusW);
   showOverlay(`
     <div class="card home-card worlds-card" data-nav>
       <div class="home-head">
@@ -183,7 +183,7 @@ function showWorldPage(page, dir) {
   Home.page = page;
   const ws = liveWorlds(), first = ws[page * WORLDS_PER_PAGE];
   Home.w = first;
-  if (G.mode === 'title') applyTheme(first);
+  viewWorld(first);
   box.innerHTML = worldPageHTML(page, first);
   // keep focus on the same arrow so you can keep paging; at the last (or first) page, land on the first world
   const same = box.querySelector(`.pagearrow.${dir < 0 ? 'prev' : 'next'}`);
@@ -198,7 +198,7 @@ function showWorld(w) {
   const ws = liveWorlds();
   if (!ws.includes(w)) w = ws[0];
   Home.screen = 'world'; Home.w = w;
-  if (G.mode === 'title') applyTheme(w);
+  viewWorld(w);
   const k = ws.indexOf(w), prev = k > 0 ? ws[k - 1] : null, next = k < ws.length - 1 ? ws[k + 1] : null, wd = WORLDS[w], ls = worldLevels(w);
   const flip = (to, dir) => to == null ? `<span class="flip-gap"></span>`
     : `<button class="ghost flip" type="button" data-act="openworld" data-w="${to}" aria-label="World ${to + 1}: ${esc(WORLDS[to].name)}">${dir < 0 ? '<span aria-hidden="true">◀</span> ' : ''}World ${to + 1}${dir > 0 ? ' <span aria-hidden="true">▶</span>' : ''}</button>`;
@@ -252,11 +252,12 @@ overlay.addEventListener('click', e => {
     if (lv) store.set('lastWorld', lv.world);
   }
 });
-// on the world map, the game screen behind the menu takes the colours of the world under the cursor or focus
+// the view behind the menus travels along the land, from the first world at one end to the last at the other
+function viewWorld(w) { const ws = liveWorlds(); TitleScene.go(ws.indexOf(w) / Math.max(1, ws.length - 1), 1); }
 function homeTint(e) {
   if (G.mode !== 'title' || Home.screen !== 'worlds') return;
   const t = e.target.closest && e.target.closest('.wtile');
-  if (t && +t.dataset.w !== Home.w) { Home.w = +t.dataset.w; applyTheme(Home.w); }
+  if (t && +t.dataset.w !== Home.w) { Home.w = +t.dataset.w; viewWorld(Home.w); }
 }
 overlay.addEventListener('focusin', homeTint);
 overlay.addEventListener('pointerover', homeTint);
