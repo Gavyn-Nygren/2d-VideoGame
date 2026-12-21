@@ -790,7 +790,7 @@ const HEROCITY = (() => {
   K.counter = (st, tm, n) => {
     const big = hudBig(), fs = big ? 20 : 15, h = big ? 38 : 30;
     ctx.font = CK.body(fs);
-    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - 14 - w, cy = 10 + h / 2 + 1;
+    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - Math.max(14, HUD.right) - w, cy = 10 + h / 2 + 1;
     K.box(x0, 10, w, h, '#ffe14a', { sh: 4 });
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = st.waiting ? '#6a6070' : INK; ctx.fillText(tm, x0 + 15, cy);

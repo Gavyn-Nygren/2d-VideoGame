@@ -297,11 +297,11 @@
     function paintRiver(left) {
       return function (c, S, r, w, h) {
         const ox = left ? -PW : 0, X = x => (x - ox) * S, Z = z => (z + PD / 2) * S;
-        c.fillStyle = '#a9d6ea'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 520; i++) P.wash(c, r() * w, r() * h, S * (0.7 + r() * 2), r() < 0.5 ? '#7fbcdc' : '#c4e6f2', 0.25, r, { noEdge: r() < 0.7 });
+        c.fillStyle = '#2f93ab'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 520; i++) P.wash(c, r() * w, r() * h, S * (0.7 + r() * 2), r() < 0.5 ? '#1f7196' : '#56bccb', 0.3, r, { noEdge: r() < 0.7 });
         // the current: long soft strokes
         c.lineCap = 'round';
-        for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, l = S * (0.8 + r() * 2.4); c.strokeStyle = r() < 0.6 ? 'rgba(255,255,255,0.45)' : 'rgba(40,110,170,0.25)'; c.lineWidth = 1.5 + r() * 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 6 + r() * 12, x + l, y + (r() - 0.5) * 8); c.stroke(); }
+        for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, l = S * (0.8 + r() * 2.4); c.strokeStyle = r() < 0.6 ? 'rgba(214,247,250,0.4)' : 'rgba(16,72,112,0.35)'; c.lineWidth = 1.5 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 6 + r() * 12, x + l, y + (r() - 0.5) * 8); c.stroke(); }
         // rocks and reeds round each cliff's foot, and a darker shade where the cliffs throw shadow
         for (const s of banks) {
           const x0 = X(s.x - s.w / 2), z0 = Z(s.z - s.d / 2), ww = s.w * S, dd = s.d * S;
@@ -326,13 +326,13 @@
     // blue tissue over the river, crinkled and drifting
     // (its own soft tissue: wide ripples and a few folds, nothing sharp, so the water reads as water from up high)
     const rivTex = K3D.paint('riverTissue', 512, 512, (c, w, h) => {
-      c.fillStyle = 'rgba(190,226,244,1)'; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(92,190,206,1)'; c.fillRect(0, 0, w, h);
       const r = rnd(251);
-      for (let i = 0; i < 60; i++) P.wash(c, r() * w, r() * h, 30 + r() * 60, r() < 0.5 ? '#9fd0ea' : '#d6eef8', 0.3, r, { noEdge: true });
+      for (let i = 0; i < 60; i++) P.wash(c, r() * w, r() * h, 30 + r() * 60, r() < 0.5 ? '#3f9fbc' : '#8fdde0', 0.34, r, { noEdge: true });
       c.lineCap = 'round';
       for (let i = 0; i < 90; i++) {
         const x = r() * w, y = r() * h, l = 40 + r() * 90, a = r() < 0.5;
-        c.strokeStyle = a ? 'rgba(255,255,255,0.55)' : 'rgba(60,130,180,0.22)'; c.lineWidth = a ? 2.5 + r() * 2 : 2;
+        c.strokeStyle = a ? 'rgba(240,255,255,0.8)' : 'rgba(20,90,140,0.3)'; c.lineWidth = a ? 2.5 + r() * 2 : 2;
         c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + l * 0.3, y - 7, x + l * 0.6, y + 7, x + l, y); c.stroke();
         if (a) { c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 8, y + 6); c.bezierCurveTo(x + l * 0.35, y, x + l * 0.6, y + 12, x + l - 10, y + 6); c.stroke(); }
       }
@@ -341,26 +341,9 @@
       K3D.mat('riverTissueM', () => K3D.toon('#ffffff', { map: rivTex, transparent: true, opacity: 0.55, depthWrite: false })));
     tis.position.y = 0.05; tis.renderOrder = 2; tis.userData.live = true; live.add(tis);
     const tisMap = tis.material.map; if (tisMap) tisMap.repeat.set(5, 4);
-    K.tick(() => { if (tisMap) { tisMap.offset.x = G.clock * 0.02; tisMap.offset.y = Math.sin(G.clock * 0.3) * 0.01; } });
-    // card cliffs: layered paper strata with a grassy top
-    const cliff = K3D.paint('cliffSide', 256, 256, (c, w, h) => {
-      const r = rnd(231), cols = ['#c9a77a', '#b48c62', '#d8bd8e', '#a77e58', '#c39a6c'];
-      let y = 0; while (y < h) { const t = 14 + r() * 30; c.fillStyle = cols[(r() * cols.length) | 0]; c.fillRect(0, y, w, t + 1); c.strokeStyle = 'rgba(43,33,48,0.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + (r() - 0.5) * 3); c.stroke(); y += t; }
-      for (let i = 0; i < 40; i++) P.wash(c, r() * w, r() * h, 10 + r() * 20, r() < 0.5 ? '#8f6a46' : '#e2c89a', 0.2, r, { noEdge: true });
-      // grass fringe at the top (v = 1 is the top of the cliff)
-      c.fillStyle = '#6fa44e'; c.fillRect(0, 0, w, 18);
-      for (let x = 0; x < w; x += 6) { c.fillStyle = r() < 0.5 ? '#5d9440' : '#83b85e'; c.beginPath(); c.moveTo(x, 16); c.lineTo(x + 3, 18 + 10 + r() * 14); c.lineTo(x + 6, 16); c.fill(); }
-      c.strokeStyle = 'rgba(43,33,48,0.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 18); c.lineTo(w, 18); c.stroke();
-    }, { repeat: true });
-    cliff.flipY = true; // (v up the cliff: the grass at the top)
-    const meadow = K3D.paint('bankTop', 512, 512, (c, w, h) => {
-      const r = rnd(241); c.fillStyle = '#93c46c'; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 120; i++) P.wash(c, r() * w, r() * h, 20 + r() * 50, r() < 0.5 ? '#7fb35c' : '#a9d27e', 0.25, r, { noEdge: true });
-      for (let i = 0; i < 900; i++) { const x = r() * w, y = r() * h; c.strokeStyle = 'rgba(60,100,40,0.45)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 1, y - 7); c.stroke(); }
-      for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h, col = ['#ffffff', '#f2c14e', '#f08aa4'][(r() * 3) | 0]; c.fillStyle = col; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.26) * 3, y + Math.sin(k * 1.26) * 3, 2.4, 0, Math.PI * 2); c.fill(); } }
-    }, { repeat: true });
-    const cm = tmat('cliffM', cliff), tm = tmat('meadowM', meadow);
-    for (const s of banks) pops.add(solidBox(s, [cm, cm, tm, cm, cm, cm], { s: B, sTop: 6, inkW: 1.1 }));
+    K.tick(() => { if (tisMap) { tisMap.offset.x = Math.sin(G.clock * 0.21) * 0.03; tisMap.offset.y = G.clock * 0.05; } });
+    // the cliffs: rock faces and meadow tops painted for each bank (popup-gorge.js)
+    banks.forEach((s, i) => pops.add(P.gorge.bank(s, pg.route, i)));
     // the accordion bridges: a printed plank deck on zig-zag folded paper skirts
     const planks = K3D.paint('deckPlanks', 256, 256, (c, w, h) => {
       P.paper(c, w, h, '#e9d6a6', 251); const r = rnd(252);
@@ -399,11 +382,7 @@
     // the watermill on stilts in the river, its wheel turning
     const [mx, mz] = A.mill;
     const mill = new T.Group(); mill.position.set(mx, 0, mz); pops.add(mill);
-    const millWall = K3D.paint('millWall', 256, 256, (c, w, h) => { P.paper(c, w, h, '#f0e2c4', 261); const r = rnd(262); for (let y = 0; y < h; y += 22) for (let x = (y / 22 % 2) * -18; x < w; x += 36) { c.strokeStyle = 'rgba(43,33,48,0.3)'; c.lineWidth = 1.5; c.strokeRect(x, y, 36, 22); } c.fillStyle = '#5a7fa6'; c.fillRect(90, 80, 70, 60); c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(90, 80, 70, 60); c.beginPath(); c.moveTo(125, 80); c.lineTo(125, 140); c.moveTo(90, 110); c.lineTo(160, 110); c.stroke(); for (let i = 0; i < 20; i++) P.wash(c, r() * w, h * 0.7 + r() * h * 0.3, 14, '#7fa060', 0.25, r, { noEdge: true }); });
-    const mw = tmat('millW', millWall);
-    const house = K3D.mesh(boxGeo(2.6, 2.2, 2.2, 2.2), mw, { ink: INK }); house.position.set(0, B + 1.1 - 0.6, 0); mill.add(house);
-    const roofS = new T.Shape(); roofS.moveTo(-1.6, 0); roofS.lineTo(1.6, 0); roofS.lineTo(0, 1.4); roofS.closePath();
-    const roof = P.card(roofS, { col: '#b8544a', depth: 2.6, edge: '#f3dcc8' }); roof.position.set(0, B + 2.2 - 0.6, 0); mill.add(roof);
+    { const hs = P.house3({ w: 2.7, h: 1.9, d: 2.3, wall: '#f1dcb8', roof: '#b8483a', shut: '#3f7f78', seed: 9, lit: 0.5, ivy: ['#c8452e', '#e2762c', '#8a9a3e'] }); hs.position.y = B - 0.6; mill.add(hs); const [sx, sy, sz] = hs.userData.smoke; live.add(P.smoke(K, mx + sx, B - 0.6 + sy, mz + sz, { r: 0.8, up: 2.6, lean: 1.2, a: 0.34 })); }
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = K3D.mesh(boxGeo(0.2, B - 0.6, 0.2, 1), mat('pier', '#d9c49a'), { ink: INK, inkW: 0.7 }); leg.position.set(sx * 1.1, (B - 0.6) / 2, sz * 0.9); mill.add(leg); }
     const wheel = new T.Group(); wheel.position.set(mx + 1.75, 1.4, mz); wheel.userData.live = true; live.add(wheel);
     const rim = K3D.mesh(K3D.geo('millRim', () => new T.TorusGeometry(1.25, 0.08, 8, 28)), mat('millWood', '#a9784a'), { ink: INK, inkW: 0.7 }); rim.rotation.y = Math.PI / 2; wheel.add(rim);
@@ -420,31 +399,16 @@
       const sail = P.card(P.shapeFrom([[-0.55, 0.35], [0.55, 0.35], [0, 1.1]]), { tex: boatTex, depth: 0.02 }); b.add(sail);
       live.add(b); boats.push({ b, x: bx, z: bz, ph: bx * 0.7 });
     }
-    // trees, cottages, a signpost on the banks
-    const r = rnd(281);
-    const onBankFree = [];
-    const tryPlace = (s, rad, n, make) => { for (let k = 0, tries = 0; k < n && tries < 400; tries++) {
-      const x = s.x + (r() - 0.5) * (s.w - 1.4), z = s.z + (r() - 0.5) * (s.d - 1.4);
-      if (U.lineDist(x, z, pg.route) < 2.3 + rad || onBankFree.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + rad)) continue;
-      if (Math.abs(x) < 1 + rad || Math.abs(z) > PD / 2 - 1 - rad) continue;
-      onBankFree.push([x, z, rad]); const m = make(x, z); m.position.y += B; pops.add(m); k++;
-    } };
-    function cottage(x, z, rot, col) {
-      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
-      const wallT = K3D.paint('cottage|' + col, 256, 256, (c, w, h) => { P.paper(c, w, h, col, 291); c.fillStyle = '#6aa0c8'; c.fillRect(40, 70, 56, 50); c.fillRect(160, 70, 56, 50); c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(40, 70, 56, 50); c.strokeRect(160, 70, 56, 50); c.fillStyle = '#8a5a34'; c.fillRect(104, 140, 48, 116); c.strokeRect(104, 140, 48, 116); c.fillStyle = '#e0607a'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(44 + i * 10, 124, 5, 0, Math.PI * 2); c.arc(164 + i * 10, 124, 5, 0, Math.PI * 2); c.fill(); } });
-      const body = K3D.mesh(boxGeo(1.8, 1.3, 1.4, 1.4), tmat('cottW', wallT), { ink: INK }); body.position.y = 0.65; g.add(body);
-      const rs = new T.Shape(); rs.moveTo(-1.15, 0); rs.lineTo(1.15, 0); rs.lineTo(0, 0.9); rs.closePath();
-      const rf = P.card(rs, { col: '#6c8fb8', depth: 1.6, edge: '#e8eef6' }); rf.position.y = 1.3; rf.rotation.y = Math.PI / 2; g.add(rf);
-      const ch = K3D.mesh(boxGeo(0.25, 0.5, 0.25, 1), mat('chim', '#b8544a'), { ink: INK }); ch.position.set(0.4, 1.9, 0.3); g.add(ch);
-      return g;
-    }
-    for (const s of banks) {
-      const n = Math.round(s.w * s.d / 40);
-      tryPlace(s, 0.9, Math.max(1, Math.round(n * 0.6)), (x, z) => P.tree(x, z, 0.9 + r() * 0.4, Math.round(x * 3 - z)));
-      tryPlace(s, 1.3, s.w * s.d > 120 ? 1 : 0, (x, z) => cottage(x, z, (r() - 0.5) * 0.6, ['#f3d9b0', '#e8c8c8', '#d8e4c0'][(r() * 3) | 0]));
-      tryPlace(s, 0.5, Math.max(1, Math.round(n * 0.8)), (x, z) => P.roseBush(x, z, r(), 0.7 + r() * 0.2, ['#e0507a', '#f2c14e', '#ffffff'][(r() * 3) | 0], Math.round(x * 5 + z)));
-      tryPlace(s, 0.4, Math.max(1, Math.round(n * 0.5)), (x, z) => P.mushrooms(x, z, Math.round(x * 9 - z)));
-    }
+    // (popup-gorge.js: the far cliffs and their waterfalls, rocks in the river, woods, cottages, deer, a rainbow)
+    const taken = [[mx, mz, 3], [-30.8, -2.6, 1]].concat(A.boats.map(([x, z]) => [x, z, 1.8]));
+    P.dress[1](K, flat, pops, live, { banks, route: pg.route,
+      clear: (x, z, h, y = 0) => { const lift = y ? h - y : h; for (let d = 0.5; d < Math.max(0, lift) * 1.2; d += 0.6) if (U.lineDist(x, z - d, pg.route) < 1.5 + (lift > 2 && d > lift * 0.4 ? 0.9 : 0)) return false; return true; },
+      free: (x, z, rad, on) => {
+        if (U.lineDist(x, z, pg.route) < 1.35 + rad || Math.abs(x) < 0.7 + rad || Math.abs(x) > PW - 0.6 - rad * 0.6 || Math.abs(z) > PD / 2 - 0.6 - rad * 0.6) return false;
+        if (on ? Math.abs(x - on.x) > on.w / 2 - rad * 0.55 || Math.abs(z - on.z) > on.d / 2 - rad * 0.5 : inBank(x, z, rad + 0.5)) return false;
+        if (taken.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + rad)) return false;
+        taken.push([x, z, rad]); return true;
+      } });
     // a signpost at the start
     const sign = new T.Group(); sign.position.set(-30.8, B, -2.6);
     const post = K3D.mesh(boxGeo(0.14, 1.5, 0.14, 1), mat('pier', '#d9c49a'), { ink: INK, inkW: 0.7 }); post.position.y = 0.75; sign.add(post);
@@ -484,8 +448,8 @@
     function paintTown(left) {
       return function (c, S, r, w, h) {
         const ox = left ? -PW : 0, X = x => (x - ox) * S, Z = z => (z + PD / 2) * S;
-        // printed gardens and lanes round the town: pale greens and warm paper
-        for (let i = 0; i < 380; i++) P.wash(c, r() * w, r() * h, S * (0.6 + r() * 1.6), r() < 0.5 ? '#cfdcae' : '#e6dcb8', 0.25, r, { noEdge: r() < 0.6 });
+        // cobbled squares, lawns and puddles round the town (popup-town.js)
+        P.ground(c, S, r, w, h, X, Z);
         // the cobbled street
         const st = (pts, wd) => {
           c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#c9bca4'; c.lineWidth = wd * S; c.beginPath(); pts.forEach(([x, z], i) => i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
@@ -502,11 +466,10 @@
         // the railway: sleepers and rails along z = TR.z
         for (let x = -18; x < 7; x += 0.5) { c.fillStyle = '#8a6440'; c.fillRect(X(x), Z(TR.z - 0.6), S * 0.22, S * 1.2); }
         c.strokeStyle = '#6a6a78'; c.lineWidth = S * 0.08; for (const dz of [-0.4, 0.4]) { c.beginPath(); c.moveTo(X(-18), Z(TR.z + dz)); c.lineTo(X(7), Z(TR.z + dz)); c.stroke(); }
-        // the tower's square: flagstones in a ring
-        c.fillStyle = '#d6ccb6'; c.beginPath(); c.arc(X(TW.x), Z(TW.z), (TW.rOut + 1.2) * S, 0, Math.PI * 2); c.fill();
-        for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, rr2 = TW.rOut + 0.6; c.strokeStyle = 'rgba(43,33,48,0.25)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(TW.x + Math.cos(a) * (TW.rIn)), Z(TW.z + Math.sin(a) * TW.rIn)); c.lineTo(X(TW.x + Math.cos(a) * rr2), Z(TW.z + Math.sin(a) * rr2)); c.stroke(); }
-        // printed hedges, gardens and lanes between the houses
-        for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h; c.fillStyle = r() < 0.5 ? 'rgba(110,150,80,0.5)' : 'rgba(150,180,100,0.45)'; c.beginPath(); c.ellipse(x, y, S * (0.3 + r() * 0.4), S * (0.2 + r() * 0.2), r() * 3, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(43,33,48,0.3)'; c.lineWidth = 1.2; c.stroke(); }
+        // the tower's square: rings of cut stone, the hours of a clock set round the rim
+        const tx0 = X(TW.x), tz0 = Z(TW.z), rO = (TW.rOut + 1.9) * S; c.fillStyle = '#8c7a80'; c.beginPath(); c.arc(tx0, tz0, rO, 0, Math.PI * 2); c.fill();
+        for (let j = 0; j < 5; j++) { const r0 = rO * (0.42 + j * 0.115), r1 = rO * (0.42 + (j + 1) * 0.115) - 3, n = 26 + j * 8; for (let k = 0; k < n; k++) { const a0 = (k + (j % 2) / 2) / n * Math.PI * 2 + 0.006, a1 = a0 + Math.PI * 2 / n - 0.014; c.fillStyle = mixHex(['#d8c2a6', '#c4ab98', '#e4d2b4', '#b89c90', '#dcc8ac'][j], r() < 0.5 ? '#ffffff' : '#7a6070', r() * 0.2); c.beginPath(); c.arc(tx0, tz0, r1, a0, a1); c.arc(tx0, tz0, r0, a1, a0, true); c.closePath(); c.fill(); } }
+        for (let k = 0; k < 12; k++) { const a0 = k / 12 * Math.PI * 2; c.save(); c.translate(tx0 + Math.cos(a0) * rO * 0.94, tz0 + Math.sin(a0) * rO * 0.94); c.rotate(a0); c.fillStyle = '#e0a63e'; c.beginPath(); c.moveTo(-S * 0.42, 0); c.lineTo(0, -S * 0.2); c.lineTo(S * 0.34, 0); c.lineTo(0, S * 0.2); c.closePath(); c.fill(); c.strokeStyle = 'rgba(80,44,30,0.7)'; c.lineWidth = 2.4; c.stroke(); c.restore(); }
         if (left) { c.fillStyle = 'rgba(59,48,64,0.62)'; c.font = 'italic ' + Math.round(S * 0.85) + 'px Georgia, "DejaVu Serif", serif'; c.textAlign = 'left'; c.fillText('Chapter Three: Clockwork Town', X(-31.6), Z(-18.6)); }
         else { c.fillStyle = 'rgba(59,48,64,0.5)'; c.font = 'italic ' + Math.round(S * 0.55) + 'px Georgia, "DejaVu Serif", serif'; c.textAlign = 'right'; c.fillText('Tick, tock. Up the tower they went.', X(31.5), Z(19.4)); }
       };
@@ -534,13 +497,13 @@
         const nw = wide ? 3 : 2;
         for (let i = 0; i < nw; i++) {
           const x = w * (i + 0.5) / nw - 34, y = 40;
-          c.fillStyle = '#8fc0e0'; c.fillRect(x, y, 68, 70); c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(x, y, 68, 70); c.beginPath(); c.moveTo(x + 34, y); c.lineTo(x + 34, y + 70); c.moveTo(x, y + 35); c.lineTo(x + 68, y + 35); c.stroke();
+          c.fillStyle = r() < 0.6 ? '#ffe08a' : '#7a8fc0'; c.fillRect(x, y, 68, 70); c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(x, y, 68, 70); c.beginPath(); c.moveTo(x + 34, y); c.lineTo(x + 34, y + 70); c.moveTo(x, y + 35); c.lineTo(x + 68, y + 35); c.stroke();
           c.fillStyle = sp.trim; c.fillRect(x - 16, y, 14, 70); c.fillRect(x + 70, y, 14, 70); c.strokeRect(x - 16, y, 14, 70); c.strokeRect(x + 70, y, 14, 70);
           c.fillStyle = '#8a5a34'; c.fillRect(x - 4, y + 72, 76, 12); for (let k = 0; k < 7; k++) { c.fillStyle = ['#e0607a', '#f2c14e', '#ffffff'][k % 3]; c.beginPath(); c.arc(x + 4 + k * 10, y + 70, 6, 0, Math.PI * 2); c.fill(); }
         }
         // the shop window and door at street level
         c.fillStyle = sp.trim; c.fillRect(0, h * 0.6, w, h * 0.4);
-        c.fillStyle = '#b8dcef'; c.fillRect(24, h * 0.66, w * 0.55, h * 0.28); c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(24, h * 0.66, w * 0.55, h * 0.28);
+        { const q = c.createLinearGradient(0, h * 0.66, 0, h * 0.94); q.addColorStop(0, '#ffe08a'); q.addColorStop(1, '#e8a552'); c.fillStyle = q; } c.fillRect(24, h * 0.66, w * 0.55, h * 0.28); c.fillStyle = 'rgba(122,70,40,0.75)'; c.fillRect(24, h * 0.77, w * 0.55, 5); c.fillRect(24, h * 0.885, w * 0.55, 7); for (let k = 0; k < 11; k++) { c.fillStyle = ['#a8503c', '#5f7a5a', '#6a5a8a', '#c98a3a'][(k * 5 + sp.name.length) % 4]; const a = 32 + k * w * 0.048, b = 12 + (k * 7) % 14; c.fillRect(a, h * 0.77 - b, 9 + (k * 3) % 7, b); } c.strokeStyle = INK; c.lineWidth = 4; c.strokeRect(24, h * 0.66, w * 0.55, h * 0.28);
         // the goods in the window
         for (let k = 0; k < 5; k++) {
           const gx = 44 + k * w * 0.1, gy = h * 0.86;
@@ -583,14 +546,6 @@
       for (const ex of [-wdt / 2 + 0.03, wdt / 2 - 0.08]) { const gab = P.card(rs, { col: wall, depth: 0.05 }); gab.position.set(ex, hgt, zc); gab.rotation.y = Math.PI / 2; g.add(gab); }
       const ridge = K3D.mesh(boxGeo(wdt + 0.12, 0.1, 0.12, 1), em, { ink: INK, inkW: 0.6 }); ridge.position.set(0, hgt + rise + 0.04, zc); g.add(ridge);
     }
-    // a little house's wall: one printed window to a unit (the box's faces repeat it)
-    const houseTex = col => K3D.paint('houseWall|' + col, 128, 128, (c, w, h) => {
-      c.fillStyle = col; c.fillRect(0, 0, w, h);
-      const r = rnd(col.charCodeAt(1) * 7 + col.charCodeAt(3)); for (let i = 0; i < 6; i++) P.wash(c, r() * w, r() * h, 20 + r() * 30, dk(col, 0.15), 0.2, r, { noEdge: true });
-      c.fillStyle = r() < 0.5 ? '#b8dcef' : '#f6e6a8'; c.fillRect(38, 30, 52, 56); c.strokeStyle = INK; c.lineWidth = 5; c.strokeRect(38, 30, 52, 56);
-      c.lineWidth = 3; c.beginPath(); c.moveTo(64, 30); c.lineTo(64, 86); c.moveTo(38, 58); c.lineTo(90, 58); c.stroke();
-      c.fillStyle = '#fbf4e0'; c.fillRect(32, 86, 64, 8); c.strokeRect(32, 86, 64, 8);
-    }, { repeat: true });
     const awnTex = sp => K3D.paint('awn|' + sp.name, 128, 64, (c, w, h) => { for (let x = 0; x < w; x += 16) { c.fillStyle = (x / 16) % 2 ? sp.awn[1] : sp.awn[0]; c.fillRect(x, 0, 16, h); } c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, h - 8, w, 8); });
     // the gap the railway passes through, on the second street (x = -6): no shops between z -2.4 and 0.4
     const rail0 = TR.z - 1.4, rail1 = TR.z + 1.4;
@@ -626,7 +581,7 @@
         if (kind === 0) shp.push([0, hgt + 0.9], [-wdt / 2, hgt]);
         else if (kind === 1) shp.push([wdt / 2 - 0.4, hgt], [wdt / 2 - 0.4, hgt + 0.4], [-wdt / 2 + 0.4, hgt + 0.4], [-wdt / 2 + 0.4, hgt], [-wdt / 2, hgt]);
         else shp.push([wdt / 2 + 0.1, hgt + 0.2], [-wdt / 2 - 0.1, hgt + 0.2], [-wdt / 2, hgt]);
-        const front = P.card(P.shapeFrom(shp), { tex: shopTex(sp, wdt > 3), depth: 0.05 });
+        const front = P.card(P.shapeFrom(shp), { tex: shopTex(sp, wdt > 3), depth: 0.05 }); front.traverse(q => { for (const m of [].concat(q.material || [])) if (m.map && m.map === shopTex(sp, wdt > 3)) P.glow(m, 0.42); });
         // (the card's printed face spans its outline: the texture is laid over the box 0..wdt, 0..hgt)
         g.add(front);
         const body = K3D.mesh(boxGeo(wdt - 0.06, hgt, depth, 1.5), mat('shopBack|' + sp.name, lt(sp.wall, 0.1)), { ink: INK, inkW: 0.8 }); body.position.set(0, hgt / 2, -depth / 2 - 0.03); g.add(body);
@@ -687,14 +642,14 @@
     { const uv = tg.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 8, uv.getY(i) * towerH / 2.2); }
     tg.position.set(TW.x, 0, TW.z); pops.add(tg);
     const cornice = K3D.mesh(new T.CylinderGeometry(TW.rIn + 0.35, TW.rIn + 0.35, 0.35, 8).rotateY(Math.PI / 8), mat('cornice', '#cfc2a8'), { ink: INK }); cornice.position.set(TW.x, towerH, TW.z); pops.add(cornice);
-    const spire = K3D.mesh(new T.ConeGeometry(TW.rIn + 0.4, 3.4, 8).rotateY(Math.PI / 8), mat('spire', '#5a7aa8'), { ink: INK, inkW: 1.1 }); spire.position.set(TW.x, towerH + 1.85, TW.z); pops.add(spire);
+    const spire = K3D.mesh(new T.ConeGeometry(TW.rIn + 0.4, 3.4, 8).rotateY(Math.PI / 8), K3D.mat('spireM', () => { const t = P.tiles('#4f6fa8').clone(); t.repeat.set(16, 3.4); t.needsUpdate = true; return K3D.toon('#ffffff', { map: t }); }), { ink: INK, inkW: 1.1 }); spire.position.set(TW.x, towerH + 1.85, TW.z); pops.add(spire);
     const vane = K3D.mesh(K3D.geo('vane', () => new T.ConeGeometry(0.12, 0.7, 6)), mat('brass', '#d9a640'), { ink: '#5a3d14', inkW: 0.6 }); vane.position.set(TW.x, towerH + 3.9, TW.z); pops.add(vane);
     const clockT = K3D.paint('clockFace', 256, 256, (c, w, h) => { c.fillStyle = '#fbf4e0'; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.fill(); c.strokeStyle = INK; c.lineWidth = 8; c.stroke(); c.fillStyle = INK; c.font = 'bold 30px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let k = 1; k <= 12; k++) { const a = k / 12 * Math.PI * 2; c.fillText(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][k - 1], 128 + Math.sin(a) * 92, 128 - Math.cos(a) * 92); } });
     const hands = [];
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2 + Math.PI / 8 * 0, ap = TW.rIn * Math.cos(Math.PI / 8) + 0.03;
       const g = new T.Group(); g.position.set(TW.x + Math.sin(a) * ap, towerH - 1.4, TW.z + Math.cos(a) * ap); g.rotation.y = a; pops.add(g);
-      const face = new T.Mesh(K3D.geo('clockGeo', () => new T.CircleGeometry(1.0, 32)), K3D.mat('clockM', () => K3D.toon('#ffffff', { map: clockT }))); g.add(face);
+      const face = new T.Mesh(K3D.geo('clockGeo', () => new T.CircleGeometry(1.0, 32)), K3D.mat('clockM', () => K3D.toon('#ffffff', { map: clockT, emissive: '#ffcf80', emissiveIntensity: 0.5 }))); g.add(face);
       const hh = new T.Group(); hh.position.z = 0.04; hh.userData.live = true;
       const hour = K3D.mesh(boxGeo(0.08, 0.55, 0.03, 1).translate(0, 0.25, 0), mat('ink', INK), { ink: false }); const minute = K3D.mesh(boxGeo(0.05, 0.8, 0.03, 1).translate(0, 0.38, 0), mat('ink', INK), { ink: false });
       const hg = new T.Group(); hg.add(hour); const mg = new T.Group(); mg.add(minute); hh.add(hg); hh.add(mg);
@@ -722,31 +677,31 @@
     const bell = new T.Group(); bell.position.y = 2.3; bell.userData.live = true; live.add(bell); bell.position.add(bellG.position);
     const bm = K3D.mesh(K3D.geo('bellGeo', () => new T.CylinderGeometry(0.18, 0.5, 0.7, 20, 1, true).translate(0, -0.35, 0)), mat('brassD', '#d9a640', { side: T.DoubleSide }), { ink: '#5a3d14', inkW: 0.8 }); bell.add(bm);
     // lamp posts and flower tubs along the street
+    const lamps = [];
     for (let i = 0; i < STREET.length - 1; i++) {
       const [x0, z0] = STREET[i], [x1, z1] = STREET[i + 1], L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
       for (let a = 3; a < L - 2; a += 6.5) {
         const px = x0 + tx * a + tz * (HALF3 - 0.45), pz = z0 + tz * a - tx * (HALF3 - 0.45);
         if (pg.doors.some(d => Math.abs(d.x - px) < 1.2 && Math.abs(d.z - pz) < 3)) continue;
         if (Math.abs(pz - TR.z) < 1.8 && Math.abs(px + 6) < 3) continue;
-        const lp = new T.Group(); lp.position.set(px, 0, pz);
+        const lp = new T.Group(); lp.position.set(px, 0, pz); lamps.push([px, pz]);
         const pole = K3D.mesh(K3D.geo('lampPole', () => new T.CylinderGeometry(0.05, 0.07, 2.3, 8).translate(0, 1.15, 0)), mat('lampIron', '#3a3f4a'), { ink: '#14141c', inkW: 0.6 }); lp.add(pole);
-        const head = K3D.mesh(K3D.geo('lampHead', () => new T.CylinderGeometry(0.12, 0.2, 0.35, 6).translate(0, 2.45, 0)), mat('lampGlass', '#fbe6a0', { emissive: '#f2c14e', emissiveIntensity: 0.35 }), { ink: '#14141c', inkW: 0.6 }); lp.add(head);
+        const head = K3D.mesh(K3D.geo('lampHead', () => new T.CylinderGeometry(0.12, 0.2, 0.35, 6).translate(0, 2.45, 0)), K3D.mat('lampGlass', () => K3D.flat(K3D.hot ? K3D.hot('#ffd890', 1.5) : '#ffe9b0')), { ink: '#14141c', inkW: 0.6 }); lp.add(head);
         pops.add(lp);
       }
     }
-    // background houses beyond the shops (rows of little card houses)
-    const r = rnd(371), houseCols = ['#f3d9b0', '#e8c8c8', '#d8e4c0', '#d8d0e8', '#f0e0b8'];
-    for (let k = 0, tries = 0; k < 30 && tries < 900; tries++) {
-      const x = (r() * 2 - 1) * (PW - 2), z = (r() - 0.5) * (PD - 4);
-      if (U.lineDist(x, z, STREET.concat([[TW.x - 1.5, 6.6]])) < 5.2 || Math.hypot(x - TW.x, z - TW.z) < TW.rOut + 2.5 || Math.abs(x) < 1.5) continue;
-      if (Math.abs(z - TR.z) < 1.4 && x > -18 && x < 7) continue;
-      const col = houseCols[k % houseCols.length], wdt = 1.6 + r() * 1.2, hgt = 1.4 + r() * 1.2;
-      const hg = new T.Group(); hg.position.set(x, 0, z); hg.rotation.y = (r() - 0.5) * 0.3; pops.add(hg);
-      const hm = tmat('bgHouse', houseTex(col)), hb = K3D.mesh(boxGeo(wdt, hgt, 1.6, 1), [hm, hm, mat('bgHouseTop|' + col, col), hm, hm, hm], { ink: INK, inkW: 0.8 }); hb.position.y = hgt / 2; hg.add(hb);
-      addRoof(hg, wdt, 1.6, hgt, roofCols[k % roofCols.length], lt(col, 0.1), 0, 0.7);
-      if (r() < 0.6) { const ch = K3D.mesh(boxGeo(0.25, 0.6, 0.25, 1), mat('chim', '#b8544a'), { ink: INK }); ch.position.set(wdt * (r() - 0.5) * 0.6, hgt + 0.55, -0.35); hg.add(ch); }
-      k++;
-    }
+    // (popup-town.js: the town behind, houses and stalls, townsfolk, gears, strings of bulbs, lamp light)
+    const way = STREET.concat([[TW.x - 1.5, 6.6]]), taken = [];
+    const railClear = (x, z, rad) => Math.abs(z - TR.z) < 1.1 + rad && x > -18.5 - rad && x < 7.5 + rad;
+    P.dress[2](K, flat, pops, live, { street: way, tower: TW, train: TR, lamps,
+      clear: (x, z, h) => { for (let d = 0.4; d < h * 1.25; d += 0.6) { if (U.lineDist(x, z - d, way) < 2.4) return false; if (Math.hypot(x - TW.x, z - d - TW.z) < TW.rOut + 1 && h > 2) return false; } return true; },
+      free: (x, z, rad) => {
+        const dw = U.lineDist(x, z, way); if (dw < 2.35 + rad || Math.hypot(x - TW.x, z - TW.z) < TW.rOut + 1.1 + rad || Math.abs(x) < 0.7 + rad || Math.abs(x) > PW - 0.8 - rad || Math.abs(z) > PD / 2 - 0.8 - rad || railClear(x, z, rad)) return false;
+        // (behind the shop fronts stand the shops themselves, two units deep)
+        if (walls.some(wl => !wl.near && U.segDist(x, z, wl.a, wl.b) < 2.5 + rad * 0.7)) return false;
+        if (taken.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + rad)) return false;
+        taken.push([x, z, rad]); return true;
+      } });
     const art = {
       update(st, dt) {
         for (const q of doors) {
@@ -775,10 +730,9 @@
     function paintBlank(left) {
       return function (c, S, r, w, h) {
         const ox = left ? -PW : 0, X = x => (x - ox) * S, Z = z => (z + PD / 2) * S;
-        // the page is nearly blank: the faintest printed border, a few pencil doodles in the margins
-        c.strokeStyle = 'rgba(59,48,64,0.22)'; c.lineWidth = 2; const m = 0.75 * S; c.strokeRect(m, m, w - m * 2, h - m * 2);
-        c.strokeStyle = 'rgba(59,48,64,0.18)'; c.lineWidth = 1.5;
-        for (let i = 0; i < 14; i++) { const x = m + r() * (w - m * 2), y = r() < 0.5 ? m + r() * S * 1.5 : h - m - r() * S * 1.5; c.beginPath(); c.arc(x, y, S * (0.15 + r() * 0.3), 0, Math.PI * 2 * (0.5 + r() * 0.5)); c.stroke(); }
+        // the page is nearly blank: a faint printed border, ruled lines, the Bookworm's scribbles, the lamp's light on it
+        P.night(c, S, w, h, left);
+        c.strokeStyle = 'rgba(59,48,64,0.3)'; c.lineWidth = 2; const m = 0.75 * S; c.strokeRect(m, m, w - m * 2, h - m * 2);
         // the torn hole: a dark ragged opening, torn fibres and the next page's printed lines far below
         if (!left) {
           const x0 = X(HOLE.x0), z0 = Z(HOLE.z0), x1 = X(HOLE.x1), z1 = Z(HOLE.z1);
@@ -823,7 +777,7 @@
     const rampS = pg.solids.find(q => q.id === 'ramp'), ramp = rampCard(rampS, [sm, sm, stm, sm, sm, sm], 0.3); ramp.userData.live = true; live.add(ramp);
     const pops2 = [{ id: 'stairs', g: stairs, t: -1 }, { id: 'ramp', g: ramp, t: -1 }];
     // the Bookworm's desk on the high rise: a little card desk, a lamp, books, and the giant pencil pot
-    const deskG = new T.Group(); deskG.position.set(30.5, R3, -11); pops.add(deskG);
+    const deskG = new T.Group(); deskG.position.set(24.4, R3, -18.4); pops.add(deskG);
     const top = K3D.mesh(boxGeo(3, 0.15, 1.6, 1), mat('wormDesk', '#a9784a'), { ink: INK }); top.position.y = 1.1; deskG.add(top);
     for (const [sx, sz] of [[-1.3, -0.65], [1.3, -0.65], [-1.3, 0.65], [1.3, 0.65]]) { const leg = K3D.mesh(boxGeo(0.14, 1.05, 0.14, 1), mat('wormDesk', '#a9784a'), { ink: INK, inkW: 0.7 }); leg.position.set(sx, 0.52, sz); deskG.add(leg); }
     for (let k = 0; k < 4; k++) { const bk = K3D.mesh(boxGeo(0.22, 0.6 + k * 0.05, 0.8, 1), mat('wormBook' + k, ['#6a6ab8', '#b8544a', '#5a8a5a', '#e8b84a'][k]), { ink: INK, inkW: 0.7 }); bk.position.set(-1.1 + k * 0.24, 1.48 + k * 0.025, -0.2); deskG.add(bk); }
@@ -848,7 +802,9 @@
     const sw = new T.Vector3();
     for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const ig = new T.BufferGeometry(); ig.setAttribute('position', new T.BufferAttribute(pos, 3)); ig.setIndex(idx);
-    const inkM = K3D.toon('#20203a', { polygonOffset: -2 }); inkM.transparent = false;
+    const inkUv = new Float32Array(N * 4); for (let i = 0; i < N; i++) for (const k of [0, 1]) inkUv.set([k * 2, i * 0.4 / 3], (i * 2 + k) * 2); ig.setAttribute('uv', new T.BufferAttribute(inkUv, 2));
+    const inkT = K3D.paint('inkSwirl', 256, 256, (c, w, h) => { c.fillStyle = '#1b1a3c'; c.fillRect(0, 0, w, h); const q = rnd(441); for (let i = 0; i < 46; i++) { const x = q() * w, y = q() * h, l = 24 + q() * 60; for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { c.strokeStyle = q() < 0.4 ? 'rgba(126,130,220,0.34)' : 'rgba(8,8,26,0.5)'; c.lineWidth = 2 + (i % 5) * 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + dx, y + dy); c.bezierCurveTo(x + dx + l * 0.4, y + dy - 16, x + dx + l * 0.6, y + dy + 16, x + dx + l, y + dy); c.stroke(); } } }, { repeat: true });
+    const inkM = K3D.toon('#ffffff', { map: inkT, polygonOffset: -2 }); inkM.transparent = false;
     const inkMesh = new T.Mesh(ig, inkM); inkMesh.userData.live = true; inkMesh.receiveShadow = true; live.add(inkMesh);
     const floorH = (x, z) => { let best = 0; for (const s of pg.solids) { if (s.ghost && !['stairs', 'ramp'].includes(s.id) && s.kind !== 'plank') continue; const lx = x - s.x, lz = z - s.z; if (Math.abs(lx) < s.w / 2 && Math.abs(lz) < s.d / 2 && !s.ramp) best = Math.max(best, s.y1); else if (s.ramp && Math.abs(lx) < s.w / 2 && Math.abs(lz) < s.d / 2) best = Math.max(best, s.y0 + s.ramp.h0 + (s.ramp.h1 - s.ramp.h0) * (lx / s.w + 0.5)); } return best; };
     for (let i = 0; i < N; i++) {
@@ -860,9 +816,15 @@
     const front = new T.Mesh(new T.CircleGeometry(1, 28).rotateX(-Math.PI / 2), inkM); front.userData.live = true; live.add(front);
     const glossM = K3D.flat('#8a8ab8', { transparent: true, opacity: 0.35, depthWrite: false });
     const gloss = new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), glossM); gloss.userData.live = true; live.add(gloss);
+    // fat blobs of ink pushing along at the front, each with a shine
+    const blobG = new T.Group(); blobG.userData.live = true; live.add(blobG); const blobM = K3D.toon('#24234e'), shine = K3D.flat('#c9ccff');
+    for (let i = 0; i < 9; i++) { const b = K3D.mesh(K3D.geo('inkBlob', () => new T.SphereGeometry(1, 16, 12)), blobM, { ink: '#0a0a18', inkW: 0.8 }), sh = new T.Mesh(K3D.geo('inkShine', () => new T.SphereGeometry(0.2, 8, 6)), shine); sh.position.set(0.36, 0.74, 0.5); sh.scale.set(1.3, 0.6, 0.8); b.add(sh); blobG.add(b); }
+    // (popup-last.js: the sketches that come alive, the paint, the golden path, stars on threads)
+    const last = P.dress[3](K, flat, pops, live, { R: U.route(pg.route), floor: floorH });
     // the finish: the pencil drops into the pot
     const art = { worm, pot: potG,
       update(st, dt) {
+        last.update(st, dt);
         for (const q of pops2) {
           const on = st.byId && st.byId[q.id] && !st.byId[q.id][0].ghost;
           if (on && q.t < 0) q.t = 0; if (!on) q.t = -1; if (q.t >= 0) q.t += dt;
@@ -879,6 +841,7 @@
           const q = R.at(Math.max(0, st.ink.s)), on = st.ink.s > 0;
           front.visible = gloss.visible = on; front.position.set(q.x, floorH(q.x, q.z) + 0.031, q.z); front.scale.setScalar(I.width * (1 + Math.sin(G.clock * 3) * 0.04));
           gloss.position.set(q.x - 0.6, floorH(q.x, q.z) + 0.04, q.z - 0.6); gloss.scale.setScalar(I.width * 0.25);
+          blobG.visible = on; blobG.children.forEach((b, i) => { const a = (i / 8 - 0.5) * Math.PI * 1.05, r2 = I.width * (0.92 + Math.sin(G.clock * 2.4 + i * 1.9) * 0.07), dx = q.tx * Math.cos(a) - q.tz * Math.sin(a), dz = q.tz * Math.cos(a) + q.tx * Math.sin(a), sz = 0.42 + ((i * 5) % 4) * 0.13; b.position.set(q.x + dx * r2, floorH(q.x + dx * r2, q.z + dz * r2) + sz * 0.1, q.z + dz * r2); b.scale.set(sz, sz * (0.7 + Math.sin(G.clock * 4 + i * 2.3) * 0.14), sz); });
         }
         mark.material.opacity = 0.35 + Math.sin(G.clock * 3) * 0.25;
         worm.userData.cheer(st.fin >= 0 ? 1 : 0);
@@ -1032,7 +995,11 @@
     const rig = v.rig;
     rig.heading = K3D.heading || 0;
     if (st.camMode === 'tower') { rig.pitch = 34; rig.min = 15; rig.max = 22; rig.ahead.set(0, 0, 0); }
-    else { rig.pitch = (pg.cam && pg.cam.pitch) || 50; rig.min = 13; rig.max = 24; rig.ahead.set(q.tx * 1.6, 0, q.tz * 1.6 - ((pg.cam && pg.cam.far) || 0)); }
+    else {
+      let pit = (pg.cam && pg.cam.pitch) || 50; for (const [a, b, q2] of (pg.cam && pg.cam.low) || []) { const f = clamp(Math.min(st.s - a, b - st.s) / 5 + 0.5, 0, 1); pit += (q2 - pit) * f * f * (3 - 2 * f); }
+      v.pit = v.pit == null || !dt ? pit : v.pit + (pit - v.pit) * (1 - Math.exp(-1.6 * dt));
+      rig.pitch = v.pit; rig.min = 13; rig.max = 24; rig.ahead.set(q.tx * 1.6, 0, q.tz * 1.6 - ((pg.cam && pg.cam.far) || 0));
+    }
     if (st.fin >= 0 && v.d.art.pot) { const pot = v.d.art.pot.position; tg.push(V(pot.x, pot.y + 1, pot.z)); }
     rig.update(K, dt, tg);
     // the page turn: the right page lifts and turns over to the left

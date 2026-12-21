@@ -293,6 +293,8 @@ function nextRoom() {
   hook('room', G.room, L);
   Cam.reset();
   cpuRoom();
+  // (def.flowRooms: the rooms of one long adventure. No card between them, a chapter title sweeps by and it goes on)
+  if (L.def.flowRooms) { G.introT = 0; HUD.chapter(L.def.title, L.def.sub || ''); }
 }
 
 // Nudge a checkpoint spawn sideways so nobody respawns standing on a button.
@@ -480,7 +482,7 @@ function fit() {
   const sideRoom = wrapW - left - w, clear = top >= fh + 8 || sideRoom >= 104;
   fab.classList.toggle('tiny', !clear);
   // what stands at the top right of the picture keeps clear of the button when that sits on the picture (HUD.right, js/hud.js)
-  HUD.right = clear ? 14 : Math.round((fh + 8 - Math.max(0, sideRoom) + 7) * W / Math.max(1, w));
+  HUD.right = clear ? 14 : Math.max(14, Math.round((fh + 8 - Math.max(0, sideRoom) + 7) * W / Math.max(1, w)));
   fab.style.top = clamp(Math.round((top - fh) / 2), 4, 8) + 'px';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
@@ -504,7 +506,7 @@ window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, st
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, Lens, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();

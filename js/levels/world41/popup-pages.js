@@ -17,7 +17,8 @@
      lines     dotted lines: { id, pts: [[x, z], ...], y, done: { off: [ids], on: [ids] }, what } (what pops up)
      exit      { x, z, r }: the pencil's middle carried within r (both holding) turns the page
      water     [[x0, z0, x1, z1], ...]: landing here (on the river, the page far below) is a Splash
-     cam       { heading, pitch }
+     cam       { heading, pitch, far (how much further up the page it looks), low: [[s0, s1, pitch], ...] (stretches of the
+               route where the camera comes down, to show what stands at the back of the page) }
 */
 'use strict';
 
@@ -139,7 +140,7 @@ const POPCARRY = (function () {
     return {
       name: 'The Hedge Garden', tip: 'Each grab one end. Walls stop the pencil, so swing it round the corners.',
       worm: 'My pencil! Oh, do be careful round the corners. It is a very long pencil.',
-      solids, route, cam: { heading: 0, pitch: 38, far: 2.6 },
+      solids, route, cam: { heading: 0, pitch: 38, far: 2.6, low: [[40, 60, 27], [166, 200, 25]] },
       // the pencil lies in the plaza pointing up the way out (the point leads), a glowing prompt at each end
       start: { pencil: [PLAZA.x, PLAZA.z, -Math.PI / 2], players: [[PLAZA.x + 1.0, PLAZA.z + 2.9], [PLAZA.x + 1.0, PLAZA.z - 2.9]] },
       marks: [0, 40, 85],
@@ -179,7 +180,7 @@ const POPCARRY = (function () {
     return {
       name: 'The Folded Bridges', tip: 'Single file on the bridges. Whoever is outside a corner swings wide.',
       worm: 'Single file, please. One in front, one behind. And don\'t look down.',
-      solids, route, cam: { heading: 0, pitch: 52 }, floorY: B, single: true, wide: 2.4,
+      solids, route, cam: { heading: 0, pitch: 40, far: 2.4, low: [[34, 58, 29]] }, floorY: B, single: true, wide: 2.4,
       start: { pencil: [-28, 0.6, 0], players: [[-31.4, 1.3], [-24.6, 1.3]] },
       marks: [0, 18.5, 62],
       lines: [
@@ -252,7 +253,7 @@ const POPCARRY = (function () {
     return {
       name: 'Clockwork Town', tip: 'Wait for the doors and the train, then go together. Up the tower, stay along the ramp.',
       worm: 'The doors mind their own time. Wait for them, then go, go, go!',
-      solids, route, cam: { heading: 0, pitch: 50 },
+      solids, route, cam: { heading: 0, pitch: 38, far: 1.9, low: [[0, 26, 30]] },
       start: { pencil: [-27.4, -10, 0], players: [[-30.6, -9.2], [-24.2, -9.2]] },
       marks: [0, 20, 58],
       lines: [],
@@ -287,7 +288,7 @@ const POPCARRY = (function () {
     return {
       name: 'The Last Page', tip: 'Draw the way with the point, and keep moving. The ink is coming!',
       worm: 'Blank! I never finished this page. You will have to draw the way yourselves. And mind the ink!',
-      solids, route, cam: { heading: 0, pitch: 50 }, wide: 0,
+      solids, route, cam: { heading: 0, pitch: 38, far: 2.2, low: [[52, 82, 30]] }, wide: 0,
       start: { pencil: [-27.4, 12, 0], players: [[-30.6, 12.8], [-24.2, 12.8]] },
       marks: [0, 20, 55],
       lines: [
