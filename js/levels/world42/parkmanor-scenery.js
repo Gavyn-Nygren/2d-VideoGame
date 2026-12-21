@@ -1569,9 +1569,13 @@ const PARKMANOR_SCENE = (function () {
       const low = hd.kind === 'table' || hd.kind === 'chest', ey = hd.kind === 'chest' ? 0.97 : low ? 0.62 : 1.3, cx = hd.enter ? hd.enter[0] : hd.x, cz = hd.enter ? hd.enter[1] : hd.z;
       // (the chest: the eye sits in the crack under the lid at the chest's front edge. It used to sit inside the chest's
       // solid box, and the whole hide was a blank grey screen.)
-      const back = hd.kind === 'table' ? -0.9 : hd.kind === 'chest' ? 0.3 : 0.42;
+      // (a wardrobe or a curtained alcove: the eye is right at its opening; the doors or the velvet are painted in front of it)
+      const back = hd.kind === 'table' ? -0.9 : hd.kind === 'chest' ? 0.3 : hd.door ? Math.hypot(hd.door[0] - cx, hd.door[1] - cz) + 0.75 : 0.42;
       const eye = V(cx + Math.sin(hd.face) * back, ey, cz + Math.cos(hd.face) * back), out = V(cx + Math.sin(hd.face) * 4, low ? 0.9 : 1.25, cz + Math.cos(hd.face) * 4);
       if (bf.visible) out.lerp(V(Bt.x, low ? 1.1 : 1.7, Bt.z), 0.6);
+      // (the look follows him only as far as the opening lets it: turned further, the eye met the inside of the wall and
+      // the whole picture went black while he was still coming down the corridor)
+      { const a = Math.atan2(out.x - eye.x, out.z - eye.z), d = Math.atan2(Math.sin(a - hd.face), Math.cos(a - hd.face)), lim = low ? 0.75 : hd.door ? 0.7 : 0.42; if (Math.abs(d) > lim) { const f = hd.face + Math.sign(d) * lim; out.set(eye.x + Math.sin(f) * 4, out.y, eye.z + Math.cos(f) * 4); } }
       const cam = K.camera;
       if (!SC.hideCam) { SC.hideCam = { e: eye.clone(), a: out.clone() }; }
       SC.hideCam.e.lerp(eye, Math.min(1, dt * 5)); SC.hideCam.a.lerp(out, Math.min(1, dt * 3));
