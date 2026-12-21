@@ -1,6 +1,6 @@
 /* Pip & Bo - Level previews for World 27 Robot Factory (see js/previews/preview-core.js for how to write one).
    Every top-level name starts with pw27. Each level's preview sits between its own BEGIN/END lines
-   (helpers pw27m = mech, pw27a = assembly line, pw27c = crane, pw27r = rumble). */
+   (helpers pw27m = mech, pw27a = assembly line, pw27r = rumble). */
 'use strict';
 
 if (typeof definePreview === 'function') {
@@ -135,38 +135,42 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 27-3 Magnet Crane Crew preview -----
-  // Bo drives the crane along the rail; Pip stands on the magnet. They pick up a crate, carry it over the pit, drop it in
-  // ("Clonk!"), then Pip walks across to the exit.
+  // A stormy scrapyard: Pip drives the crane, Bo rides the magnet with a wrecking ball on it and smashes a wall of cars.
+  // Then the crusher comes: it opens its jaws, a gas drum swings in, and boom.
   definePreview('Magnet Crane Crew', {
-    blurb: 'One drives the magnet crane, the other rides it and grabs metal crates to build a path to the exit.',
-    loop: 6.4, still: 2.4,
+    blurb: 'One drives the crane, one rides the magnet. Swing it, smash it, and feed the crusher.',
+    loop: 7, still: 1.62,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw27Hall(v, t);
-      // the rail and the crane cab with Bo
-      c.fillStyle = '#4a5270'; c.fillRect(0, 22, 320, 6);
-      const mx = t < 0.8 ? 60 : t < 2.2 ? v.lerp(60, 165, e.inOut(v.seg(t, 0.8, 2.2))) : t < 4 ? 165 : v.lerp(165, 120, e.inOut(v.seg(t, 4, 4.8)));
-      const low = t < 0.5 ? 0 : t < 0.8 ? 1 : t < 2.2 ? 0 : t < 2.7 ? e.inOut(v.seg(t, 2.2, 2.7)) : t < 3.2 ? 1 - e.inOut(v.seg(t, 2.7, 3.2)) : 0;
-      const my = 70 + low * 40 + (t < 0.8 ? e.inOut(v.seg(t, 0.2, 0.5)) * 46 - e.inOut(v.seg(t, 0.5, 0.8)) * 46 : 0);
-      c.fillStyle = '#ffc53d'; v.rr(mx - 16, 14, 32, 18, 4); c.fill();
-      v.hero(1, mx, 30, { s: 0.55, face: 1, mood: 'grit' });
-      v.line(mx, 32, mx, my, '#c4cee6', 2);
-      c.fillStyle = '#e8574a'; v.rr(mx - 20, my, 40, 8, 3); c.fill();
-      // the ground, the pit and the crates
-      pw27Floor(v, 0, 150, 150); pw27Floor(v, 180, 150, 140);
-      c.fillStyle = '#2a2f4f'; c.fillRect(150, 150, 30, 30);
-      const carrying = t > 0.65 && t < 2.6, placed = t >= 2.6;
-      pw27Crate(v, 30, 128, 22, 'steel');
-      if (!carrying && !placed) pw27Crate(v, 49, 128, 22, 'steel');
-      if (carrying) { pw27Crate(v, mx - 11, my + 8, 22, 'steel'); c.fillStyle = 'rgba(255,240,140,0.5)'; c.fillRect(mx - 14, my + 7, 28, 2); }
-      if (placed) pw27Crate(v, 150, 150, 30, 'steel');
-      if (t > 2.5 && t < 3.1) v.label('Clonk!', 165, 120, 13, v.c.gold);
-      // Pip: rides the magnet until it's back, then walks over the crate to the exit
-      const walking = t > 4.8;
-      const px = walking ? v.lerp(120, 290, e.inOut(v.seg(t, 4.8, 6.2))) : mx, py = walking ? 150 : my;
-      v.hero(0, px, py, { s: 0.8, face: 1, mood: walking ? 'joy' : 'happy' });
-      // the exit door
-      v.door(290, 150, t > 5.6);
+      const c = v.ctx, e = v.ease, two = t > 3.1, u = two ? t - 3.1 : t, cam = two ? 0 : e.inOut(v.seg(t, 0.3, 1.5)) * 26;
+      v.pic('yard', [0, 0, 1080, 540], q => { SCENES.w27yard.sky(q, 1080, 540, Brush.rng(5)); for (const [x, w, h, n] of [[-40, 480, 150, 3], [360, 520, 190, 8], [800, 420, 140, 12]]) P27.heap(q, x, 470, w, h, n, { d: '#1b2342', m: '#2b3558', l: '#4a5a86', pop: ['#7a4a4a', '#4a7a80', '#8a7446'] }); const g = q.createLinearGradient(0, 260, 0, 480); g.addColorStop(0, 'rgba(40,60,110,0)'); g.addColorStop(1, 'rgba(24,34,72,0.55)'); q.fillStyle = g; q.fillRect(0, 260, 1080, 220); for (const x of [300, 860]) { q.save(); q.translate(x, 470); P27.mast(q, 190); q.restore(); } q.fillStyle = '#20263c'; q.fillRect(0, 462, 1080, 78); q.fillStyle = '#6d7896'; q.fillRect(0, 460, 1080, 7); }, -cam, 0, 1 / 3);
+      for (const x of [100, 286.7]) v.glow(x - cam, 90, 46, '#ffe9b8', 0.4);
+      v.pic('rail', [0, 0, 1000, 60], q => P27.rail(q, 1000), -6, 6, 1 / 3);
+      const boomAt = (x, y, k) => { if (k <= 0 || k >= 1) return; v.glow(x, y, 30 + 60 * k, '#ffb347', 0.8 * (1 - k)); for (let i = 0; i < 11; i++) { const h = i * 0.571 + 0.3, r = (18 + (i * 29) % 34) * e.out(k); c.fillStyle = ['#ffd86e', '#ff8a3c', '#c4cee6'][i % 3]; c.save(); c.globalAlpha = 1 - k; c.translate(x + Math.cos(h) * r * 1.3, y + Math.sin(h) * r + 26 * k * k); c.rotate(k * 7 + i); c.fillRect(-3, -2, 6, 4); c.restore(); } };
+      const chain = (x0, y0, x1, y1) => { c.strokeStyle = '#12162a'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = '#c4cee6'; c.lineWidth = 1.3; c.setLineDash([3, 2]); c.stroke(); c.setLineDash([]); };
+      const cab = (x, m) => { c.fillStyle = '#161a2c'; v.rr(x - 13, 18, 26, 21, 4); c.fill(); v.hero(0, x, 37, { s: 0.62, face: 1, mood: m }); c.strokeStyle = '#e0a62c'; c.lineWidth = 3; v.rr(x - 13, 18, 26, 21, 4); c.stroke(); c.fillStyle = '#e0a62c'; c.fillRect(x - 13, 33, 26, 6); };
+      const magnet = (x, y, a, load) => { c.save(); c.translate(x, y); c.rotate(a); if (load === 'ball') v.pic('ball', [-6, -6, 98, 104], q => P27.ball(q, 43), -14, 7, 1 / 3); if (load === 'gas') v.pic('gas', [-4, -4, 54, 66], q => P27.gas(q, 46, 58), -9, 7, 0.4); c.fillStyle = '#12162a'; v.rr(-18, 0, 36, 9, 3); c.fill(); c.fillStyle = '#f2b52c'; v.rr(-17, 0.6, 34, 4.4, 2); c.fill(); c.fillStyle = '#1b1c26'; for (let i = -14; i < 16; i += 8) { c.beginPath(); c.moveTo(i, 5); c.lineTo(i + 3.6, 5); c.lineTo(i + 6, 0.8); c.lineTo(i + 2.4, 0.8); c.fill(); } c.fillStyle = '#d8393c'; c.fillRect(-15, 5, 9, 4); c.fillRect(6, 5, 9, 4); c.fillStyle = '#e6ecfa'; c.fillRect(-6, 5, 12, 4); v.hero(1, 0, 0, { s: 0.8, face: 1, mood: load === 'ball' ? 'grit' : 'joy' }); c.restore(); };
+      if (!two) {
+        // the swing, and the wall of cars
+        const hit = 1.55, a = t < 0.7 ? 0.5 * e.inOut(v.seg(t, 0, 0.7)) : t < hit ? v.lerp(0.5, -0.62, e.in(v.seg(t, 0.7, hit))) : -0.62 * Math.cos((t - hit) * 2.4) * Math.exp(-(t - hit) * 0.7), cx = v.lerp(96, 152, e.inOut(v.seg(t, 0.5, 1.4))), x = cx - Math.sin(a) * 78, y = 30 + Math.cos(a) * 66, cols = ['#d8583c', '#3f8fb0', '#e0a62c', '#6fa04c', '#b85a8a'];
+        for (let i = 0; i < 5; i++) { const k = Math.max(0, t - hit - 0.02 * (4 - i)), h = 26, bx = 232 + (i % 2) * 3, by = 128 - i * 23, dx = k * (60 + i * 26), dy = -k * (50 + (i * 37) % 60) + 190 * k * k, gy = Math.min(by + dy, 132); c.save(); c.translate(bx + dx + 20, gy + 12); c.rotate(k * (i % 2 ? 2.6 : 3.4) * (by + dy < 132 ? 1 : 0.8)); v.pic('car' + i, [-4, -4, 140, 74], q => P27.car(q, 132, 66, cols[i], i % 3, i + 2), -22, -11, 1 / 3); c.restore(); }
+        chain(cx, 38, x, y); cab(cx, 'grit'); magnet(x, y, a, 'ball');
+        if (t > hit) boomAt(226, 92, v.seg(t, hit, hit + 0.6)); if (t > hit && t < hit + 0.95) { v.label('CRASH!', 236, 58 - e.out(v.seg(t, hit, hit + 0.3)) * 8, 22, v.c.gold); }
+      } else {
+        // the crusher rolls in, opens wide, and gets a gas drum
+        const X = v.lerp(-60, 118, e.out(v.seg(u, 0, 1.2))) + (u < 1.2 ? Math.sin(t * 40) * 0.8 : 0), fed = 2.05, op = u < fed ? 0.35 + 0.5 * e.inOut(v.seg(u, 0.7, 1.4)) : u < fed + 0.18 ? 0 : 0.5 + 0.2 * Math.sin(t * 30), boom = u > fed + 0.5;
+        const cx = v.lerp(262, 206, e.inOut(v.seg(u, 0.9, 1.8))), a = u < 1.8 ? 0.16 * Math.sin(u * 3) : v.lerp(0.1, -0.25, e.inOut(v.seg(u, 1.8, 2.3))), x = cx - Math.sin(-a) * -64, y = 92;
+        c.save(); c.translate(X, 152);
+        v.pic('hull', [-420, -400, 420, 410], q => { q.fillStyle = '#12141f'; rrOn(q, -420, -70, 400, 74, 34); q.fill(); for (let i = 0; i < 5; i++) { q.fillStyle = '#565f7c'; circleOn(q, -380 + i * 80, -32, 27); q.fill(); q.fillStyle = '#262b40'; circleOn(q, -380 + i * 80, -32, 16); q.fill(); } q.fillStyle = '#1a0c14'; q.fillRect(-190, -300, 180, 250); const g = q.createRadialGradient(-120, -170, 8, -120, -170, 140); g.addColorStop(0, '#ffd07a'); g.addColorStop(0.45, '#e2542a'); g.addColorStop(1, 'rgba(60,10,20,0)'); q.fillStyle = g; q.fillRect(-190, -300, 180, 250); P27.sheet(q, -420, -360, 240, 296, '#c04a32', 8); P27.rivets(q, -404, -340, -200, -340, 10); P27.rivets(q, -404, -84, -200, -84, 10); P27.stripes(q, -420, -112, 240, 18, 15); q.font = "44px 'Lilita One', sans-serif"; q.textAlign = 'center'; q.fillStyle = '#ffe2a8'; q.fillText('MUNCHER', -300, -210); }, 0, 0, 1 / 3);
+        const teeth = (q, y0, s) => { for (let i = 0; i < 6; i++) { q.fillStyle = '#dfe6f6'; q.beginPath(); q.moveTo(36 + i * 27, y0); q.lineTo(49 + i * 27, y0 + s * 44); q.lineTo(62 + i * 27, y0); q.fill(); } };
+        c.save(); c.translate(-60, -26); c.rotate(op * 0.2); v.pic('low', [-10, -60, 220, 90], q => { teeth(q, -10, -1); P27.sheet(q, -6, -14, 210, 42, '#b0452f', 8); P27.stripes(q, 40, 10, 160, 12, 11); }, 0, 0, 1 / 3); c.restore();
+        c.save(); c.translate(-62, -96); c.rotate(0.05 - op * 0.55); v.pic('up', [-14, -100, 230, 180], q => { teeth(q, 30, 1); P27.sheet(q, -8, -52, 212, 84, '#d85a38', 16); P27.stripes(q, 4, 14, 192, 14, 12); }, 0, 0, 1 / 3); for (const [ex, r] of [[34, 8], [56, 9.5]]) { v.fillCircle(ex, -19, r + 2, '#12141f'); v.fillCircle(ex, -19, r, '#fff2b8'); if (u > fed) { c.strokeStyle = '#1a0a14'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(ex - 4, -23); c.lineTo(ex + 4, -15); c.moveTo(ex + 4, -23); c.lineTo(ex - 4, -15); c.stroke(); } else { v.fillCircle(ex + r * 0.4, -18, r * 0.46, '#e23a24'); v.fillCircle(ex + r * 0.5, -18, r * 0.2, '#1a0a14'); } } c.restore(); c.restore();
+        v.glow(X - 30, 98, 56, '#ff8a3c', 0.35 + (boom ? 0.5 * (1 - v.seg(u, fed + 0.5, fed + 1.2)) : 0));
+        const go = u > 1.75; chain(cx, 38, x, y); cab(cx, go ? 'joy' : 'grit'); if (go && u < fed) { const k = v.seg(u, 1.75, fed); v.pic('gas', [-4, -4, 54, 66], q => P27.gas(q, 46, 58), v.lerp(x - 9, X - 40, k), 99 + k * k * 10, 0.4); } magnet(x, y, a, go ? null : 'gas');
+        if (u > 0.5 && u < 1.5) v.bubble('Lunch!', x + 12, y - 30); if (u > fed && !boom) v.label('Gulp!', X + 6, 34, 15, '#ffe7a8'); if (boom) { boomAt(X - 30, 84, v.seg(u, fed + 0.5, fed + 1.2)); v.label('BOOM!', X + 4, 40 - e.out(v.seg(u, fed + 0.5, fed + 0.8)) * 6, 24, '#ffb347'); }
+      }
+      // rain, and now and then a flash
+      c.strokeStyle = 'rgba(190,210,255,0.3)'; c.lineWidth = 0.7; c.beginPath(); for (let i = 0; i < 40; i++) { const rx = (i * 83 + t * 60) % 330, ry = (i * 47 + t * 330) % 190 - 8; c.moveTo(rx, ry); c.lineTo(rx - 2, ry + 9); } c.stroke();
+      const fl = Math.max(0, 1 - Math.abs(t - 3.12) * 5); if (fl > 0) { c.fillStyle = `rgba(226,236,255,${fl * 0.7})`; c.fillRect(0, 0, 320, 180); }
     },
   });
   // ----- END 27-3 Magnet Crane Crew preview -----

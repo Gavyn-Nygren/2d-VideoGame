@@ -117,45 +117,7 @@ LEVELS.push(
   //
   //
   // ----- BEGIN 27-3 Magnet Crane Crew (mode 'magcrane', js/levels/world27/magnet-crane-crew.js) -----
-  // 27-3 Magnet Crane Crew (team, Gavyn's pick): one screen per bay. The operator drives a magnet crane along the rail
-  // (◀ ▶, cable ▲ ▼, the action calls a fresh crate down the chute); the rider stands on the magnet and grabs and drops
-  // metal crates (the action) to fill pits and build steps up to the exit. They swap every bay; Pip runs the crane first.
-  { name: 'Magnet Crane Crew', world: 26, kind: 'team', mode: 'magcrane', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Bay',
-    jobs: {
-      operator: { title: 'Crane', act: 'crate', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> cable up, down',
-        howTo: ['Crate drops a fresh crate from the chute.'] },
-      rider: { title: 'Magnet', act: 'grab', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump',
-        howTo: ['Grab turns the magnet on a crate; grab again drops it.', 'Build a path, then walk it from START to the exit.'] },
-    },
-    jobOf: 'op', jobSwap: 'You swap jobs every bay.',
-    tip: 'Crane: drive the magnet. Rider: grab crates, drop them to build a path, then walk it from START to the exit!',
-    act: { label: 'grab', labels: ['crate', 'grab'] },
-    map: W27_MAP,
-    rooms: [
-      {
-        title: 'Pit Stop', op: 0, look: 'bolts', act: { label: 'grab', labels: ['crate', 'grab'] },
-        tip: 'Pip drives the crane, Bo rides the magnet. Grab crates and drop two in the pit to make a stepping stone!',
-        news: 'Lower the magnet onto a crate, then grab it!',
-        ground: '0000000ppp000011', crates: [[3, 1], [4, 2], [12, 1]], exit: 15, start: 1, magX: 1, plan: [[8, 0]],
-      },
-      {
-        title: 'Stair Climb', op: 1, look: 'paint', act: { label: 'grab', labels: ['grab', 'crate'] },
-        tip: 'Swap! Bo drives, Pip grabs. Build stairs up to the high exit: one crate, then two!',
-        ground: '0000000000000333', crates: [[3, 2], [6, 2]], exit: 15, start: 1, magX: 1, plan: [[12, 2], [11, 1]],
-      },
-      {
-        title: 'Double Pit', op: 0, look: 'spring', act: { label: 'grab', labels: ['crate', 'grab'] },
-        tip: 'Pip drives again! Two pits to cross: a stepping stone in each one.',
-        ground: '0000ppp000ppp011', crates: [[7, 2], [8, 2], [2, 1]], exit: 15, start: 1, magX: 1, plan: [[5, 0], [11, 0]],
-      },
-      {
-        title: 'Tower Top', op: 1, look: 'test', act: { label: 'grab', labels: ['grab', 'crate'] },
-        tip: 'The last bay! Bo drives, Pip grabs. Fill the pit, build tall stairs, and call new crates from the chute!',
-        news: 'Not enough crates? The crane\'s action drops a new one from the chute',
-        ground: '00000ppp00000444', crates: [[2, 2], [3, 2], [9, 2]], exit: 15, start: 1, magX: 1, plan: [[6, 0], [12, 3], [11, 2], [10, 1]],
-      },
-    ],
-  },
+  MC_DEF,
   // ----- END 27-3 Magnet Crane Crew -----
   //
   //
