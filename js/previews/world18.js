@@ -3,6 +3,11 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // pictures painted once: pw18Pic(key, w, h, paint, sharpness), and a whole backdrop of the game as one picture
+  const pw18Pics = new Map();
+  function pw18Pic(key, w, h, paint, k = 3) { let cv = pw18Pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); paint(c); pw18Pics.set(key, cv); } return cv; }
+  function pw18Scene(name) { return pw18Pic('scene' + name, 320, 180, c => { const S = SCENES[name]; c.scale(1 / 3, 1 / 3); S.sky(c, 960, 540, Brush.rng(11)); S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); }); }
+
   // ----- BEGIN 18-1 Runaway Ship preview -----
   // Side view of the little ship: Pip at the wheel steers away from a rock, a leak spouts and Bo hammers it shut,
   // a big wave rolls in and Pip rings the bell as it hits ("Over the top!"), then at the buoy they swap jobs.
@@ -261,167 +266,51 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 18-3 Tide Pool Dig preview -----
-  // Pip digs at the X; a wave pours seawater into the hole ("Glub!"), Bo scoops it out and dumps the bucket in the sea.
-  // Pip digs on to the chest (CLUNK!), coins shower out onto the blanket, a crab sneaks for one, Pip lands by it ("Shoo!").
-  const pw18tGY = 104, pw18tHX = 128, pw18tHW = 26, pw18tSea = 246, pw18tChest = 46;
-  const pw18tEase = k => 1 - (1 - k) * (1 - k);
-  // how deep the hole is at time t (Pip stops while it's flooded)
-  const pw18tDepth = t => (t < 1.3 ? 30 * (t / 1.3) : t < 2.3 ? 30 : t < 3.4 ? 30 + (pw18tChest - 30) * ((t - 2.3) / 1.1) : pw18tChest);
-  // water in the hole: pours in with the wave, Bo scoops it out
-  const pw18tWater = t => (t < 1.4 ? 0 : t < 1.9 ? 15 * ((t - 1.4) / 0.5) : t < 2.05 ? 15 : t < 2.3 ? 15 * (1 - (t - 2.05) / 0.25) : 0);
-  // the wave's tongue: how far up the beach it reaches
-  const pw18tTongue = t => (t < 1.0 ? pw18tSea : t < 1.35 ? pw18tSea - (pw18tSea - 118) * pw18tEase((t - 1.0) / 0.35) : t < 1.6 ? 118 : t < 2.1 ? 118 + (pw18tSea - 118) * ((t - 1.6) / 0.5) : pw18tSea);
-  const pw18tBoX = t => (t < 1.7 ? 182 : t < 2.0 ? 182 - 20 * ((t - 1.7) / 0.3) : t < 2.35 ? 162 : t < 3.0 ? 162 + (264 - 162) * ((t - 2.35) / 0.65) : t < 3.3 ? 264 : t < 4.0 ? 264 - (264 - 176) * ((t - 3.3) / 0.7) : 176);
-  // the coins that shower out of the chest and land on the blanket (the last one bounces further: the crab's coin)
-  const pw18tCoins = [[46, 0], [56, 0], [66, 0], [51, -4], [61, -4], [56, -8], [92, 0]];
-  const pw18tCrabX = t => (t < 4.0 ? -14 : t < 4.6 ? -14 + (86 + 14) * ((t - 4.0) / 0.6) : t < 5.0 ? 86 : 86 - 110 * ((t - 5.0) / 0.6));
-  function pw18tBeach(v, t) {
-    const ctx = v.ctx;
-    const g = ctx.createLinearGradient(0, 0, 0, pw18tGY); g.addColorStop(0, '#7cc8f2'); g.addColorStop(1, '#d4f0ff');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, pw18tGY);
-    v.fillCircle(272, 30, 15, '#fff2a8'); v.fillCircle(272, 30, 11, '#ffe066');
-    // far sea, an island with a palm and a little ship
-    ctx.fillStyle = '#3f9fd8'; ctx.fillRect(0, 70, v.W, pw18tGY - 70);
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; for (let k = 0; k < 6; k++) ctx.fillRect(((k * 61 + t * 6) % 340) - 10, 76 + (k % 3) * 8, 14, 1.5);
-    ctx.fillStyle = '#e8cf8a'; ctx.beginPath(); ctx.ellipse(70, 72, 34, 6, 0, Math.PI, 0); ctx.fill();
-    v.line(72, 68, 76, 50, '#7a5230', 2.5);
-    ctx.fillStyle = '#3e9a4a'; for (const a of [-2.6, -1.9, -1.2, -0.5]) { ctx.beginPath(); ctx.ellipse(76 + Math.cos(a) * 7, 50 + Math.sin(a) * 3, 9, 2.6, a, 0, Math.PI * 2); ctx.fill(); }
-    const sx = 200 + Math.sin(t * 0.9) * 2, sy = 70 + Math.sin(t * 2) * 0.8;
-    ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.moveTo(sx - 14, sy - 4); ctx.lineTo(sx + 14, sy - 4); ctx.lineTo(sx + 9, sy + 1); ctx.lineTo(sx - 9, sy + 1); ctx.closePath(); ctx.fill();
-    v.line(sx, sy - 4, sx, sy - 22, '#5a3418', 1.5);
-    ctx.fillStyle = '#fff8ea'; ctx.beginPath(); ctx.moveTo(sx + 1, sy - 21); ctx.lineTo(sx + 11, sy - 8); ctx.lineTo(sx + 1, sy - 7); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff7a8a'; ctx.fillRect(sx, sy - 25, 6, 3);
-    // the sand, in layers, with the hole cut into it
-    const d = pw18tDepth(t);
-    ctx.fillStyle = '#f2d999'; ctx.fillRect(0, pw18tGY, v.W, 8);
-    ctx.fillStyle = '#e2c27a'; ctx.fillRect(0, pw18tGY + 8, v.W, 26);
-    ctx.fillStyle = '#c9a463'; ctx.fillRect(0, pw18tGY + 34, v.W, 26);
-    ctx.fillStyle = '#a9834c'; ctx.fillRect(0, pw18tGY + 60, v.W, v.H - pw18tGY - 60);
-    for (let k = 0; k < 18; k++) v.fillCircle((k * 37) % 320 + 6, pw18tGY + 14 + (k * 23) % 60, 1.4, 'rgba(120,80,40,0.25)');
-    // the near sea, right of the beach
-    // (a shallow sea over a sloping sandy seabed, so the cutaway stays sand all the way across)
-    v.water(pw18tSea, pw18tGY + 3, v.W - pw18tSea, 30, t);
-    ctx.fillStyle = '#e3c27e'; ctx.beginPath(); ctx.moveTo(pw18tSea, pw18tGY + 4); ctx.lineTo(v.W, pw18tGY + 28); ctx.lineTo(v.W, pw18tGY + 34); ctx.lineTo(pw18tSea, pw18tGY + 34); ctx.closePath(); ctx.fill();
-    // the buried chest (seen through the cut-away sand)
-    if (t < 3.4) { ctx.save(); ctx.globalAlpha = 0.45; pw18tBox(v, pw18tHX - 1, pw18tGY + pw18tChest, 0); ctx.restore(); }
-    // the hole
-    if (d > 0) {
-      ctx.fillStyle = '#7a5a32'; ctx.fillRect(pw18tHX - pw18tHW / 2, pw18tGY, pw18tHW, d);
-      ctx.fillStyle = '#5e4424'; ctx.fillRect(pw18tHX - pw18tHW / 2, pw18tGY + d - 3, pw18tHW, 3);
-    }
-    // the X (until the hole swallows it), and the sand pile beside the hole
-    if (d < 6) { ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(pw18tHX - 6, pw18tGY - 2); ctx.lineTo(pw18tHX + 6, pw18tGY + 4); ctx.moveTo(pw18tHX + 6, pw18tGY - 2); ctx.lineTo(pw18tHX - 6, pw18tGY + 4); ctx.stroke(); }
-    const pile = Math.min(1, d / pw18tChest);
-    ctx.fillStyle = '#f2d999'; ctx.beginPath(); ctx.ellipse(pw18tHX - 28, pw18tGY, 12 * pile + 2, 9 * pile + 1, 0, Math.PI, 0); ctx.fill();
-    // the treasure blanket
-    ctx.fillStyle = '#d24b4b'; ctx.fillRect(36, pw18tGY - 2, 42, 3);
-    ctx.fillStyle = '#fff'; for (let x = 38; x < 78; x += 6) ctx.fillRect(x, pw18tGY - 2, 3, 3);
-    // the crab burrow
-    ctx.fillStyle = '#6a4a26'; ctx.beginPath(); ctx.ellipse(8, pw18tGY, 8, 3, 0, Math.PI, 0); ctx.fill();
+  // Three moments: the chest comes up and King Pinch takes it; the gold boat shoots up the flooded shaft; a bucket in his face.
+  function pw18King(v, x, y, s, o = {}) {
+    const ctx = v.ctx, up = o.up || [0.4, 0.4], t = o.t || 0; ctx.save(); if (o.clip) { ctx.beginPath(); ctx.rect(-20, -20, 360, y + 20.5); ctx.clip(); } ctx.translate(x, y + (o.sink || 0) * 170 * s); ctx.scale(s, s); if (Math.abs(o.tilt || 0) > 0.3) { ctx.translate(0, -108); ctx.rotate(o.tilt); ctx.translate(0, 60); } else ctx.rotate(o.tilt || 0); ctx.lineCap = 'round';
+    for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const w = o.walk || o.tilt ? Math.sin(t * 16 + i * 2 + d) * 8 : 0, a = d * (46 + i * 9), b = d * (76 + i * 17); for (const [lw, c] of [[15, '#5a1430'], [10, '#e2443c']]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a, -36); ctx.quadraticCurveTo(b, -62 + i * 9, b + d * 6 + w, -5); ctx.stroke(); } }
+    for (const d of [-1, 1]) { const u = up[d > 0 ? 1 : 0], ax = d * (104 + u * 6), ay = -50 - u * 92; for (const [lw, c] of [[24, '#5a1430'], [17, '#d23a40']]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(d * 58, -64); ctx.quadraticCurveTo(d * 98, -60 + ay * 0.2, ax, ay); ctx.stroke(); } pw18Claw(ctx, ax, ay, d * 0.35, d, 0.3 + 0.25 * Math.sin(t * 7 + d), 0.86); }
+    ctx.drawImage(pw18Pic('king', 180, 176, c => { c.translate(90, 160); TPart.king(c); }, 2), -90, -160, 180, 176);
+    for (const d of [-1, 1]) { const ex = d * 25, ey = -140; v.line(d * 21, -98, ex, ey, '#5a1430', 11); v.line(d * 21, -98, ex, ey, '#ff7a5a', 6); v.fillCircle(ex, ey, 15.5, '#5a1430'); v.fillCircle(ex, ey, 13, o.daze ? '#ff8a6a' : '#fffaf0'); if (o.daze) { ctx.strokeStyle = '#5a1430'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex - 7, ey - 6); ctx.lineTo(ex + 6, ey); ctx.lineTo(ex - 7, ey + 6); ctx.stroke(); } else { v.fillCircle(ex + (o.look || 0) * 4, ey + 1, 6, '#241320'); v.fillCircle(ex + 2, ey - 2, 2, '#ffffff'); } }
+    ctx.fillStyle = '#4a0f28'; ctx.beginPath(); ctx.ellipse(0, -56, 22, o.roar ? 15 : 7, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fff6e0'; for (const u of [-13, -4, 5]) ctx.fillRect(u, -64, 7, 6); ctx.restore();
   }
-  // a chest with its bottom at (x, y); open 0..1 tips the lid back (the lid is drawn first, behind the box)
-  function pw18tBox(v, x, y, open) {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x - 11, y - 9); ctx.rotate(-open * 1.3);
-    ctx.fillStyle = '#8a4f22'; v.rr(0, -6, 22, 7, 3); ctx.fill(); ctx.fillStyle = '#d6a43a'; ctx.fillRect(9, -6, 4, 7);
-    ctx.restore();
-    ctx.fillStyle = '#6b3a18'; ctx.fillRect(x - 11, y - 10, 22, 10);
-    ctx.fillStyle = '#d6a43a'; ctx.fillRect(x - 11, y - 10, 22, 2); ctx.fillRect(x - 2, y - 10, 4, 10);
-    if (open > 0.3) { ctx.save(); ctx.globalAlpha *= Math.min(1, (open - 0.3) * 2); v.fillCircle(x, y - 12, 10, 'rgba(255,224,102,0.45)'); ctx.restore(); }
-  }
-  function pw18tCoin(v, x, y) {
-    v.fillCircle(x, y, 3.4, '#b8860b'); v.fillCircle(x, y, 2.6, '#ffd84a'); v.fillCircle(x - 0.8, y - 0.8, 0.9, '#fff6c0');
-  }
-  function pw18tCrab(v, x, y, t, flee) {
-    const ctx = v.ctx, w = Math.sin(t * 22) * 1.5;
-    ctx.strokeStyle = '#b8321e'; ctx.lineWidth = 1.4;
-    for (const s of [-1, 1]) for (const k of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(x + s * 4, y - 3 + k); ctx.lineTo(x + s * 9, y + (k % 2 ? w : -w) * 0.6); ctx.stroke(); }
-    ctx.fillStyle = '#e8452c'; ctx.beginPath(); ctx.ellipse(x, y - 4, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(x - 9, y - 8 - (flee ? 3 : 0), 2.6, '#e8452c'); v.fillCircle(x + 9, y - 8 - (flee ? 3 : 0), 2.6, '#e8452c');
-    v.line(x - 2, y - 7, x - 3, y - 11, '#b8321e', 1); v.line(x + 2, y - 7, x + 3, y - 11, '#b8321e', 1);
-    v.fillCircle(x - 3, y - 11, 1.4, '#fff'); v.fillCircle(x + 3, y - 11, 1.4, '#fff');
-    v.fillCircle(x - 3, y - 11, 0.7, '#222'); v.fillCircle(x + 3, y - 11, 0.7, '#222');
-  }
-  function pw18tBucket(v, x, y, full) {
-    const ctx = v.ctx;
-    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - 7, 5, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = '#ff9f2e'; ctx.beginPath(); ctx.moveTo(x - 5.5, y - 7); ctx.lineTo(x + 5.5, y - 7); ctx.lineTo(x + 4, y + 2); ctx.lineTo(x - 4, y + 2); ctx.closePath(); ctx.fill();
-    if (full) { ctx.fillStyle = '#4aa8f0'; ctx.fillRect(x - 5, y - 7, 10, 2); }
-  }
+  function pw18Claw(ctx, x, y, a, d, open, k) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(d * k, k); ctx.drawImage(pw18Pic('claw0', 100, 120, c => { c.translate(44, 104); TPart.claw(0)(c); }, 2), -44, -104, 100, 120); ctx.translate(-2, -20); ctx.rotate(-open * 0.7); ctx.translate(2, 20); ctx.drawImage(pw18Pic('claw1', 60, 100, c => { c.translate(46, 90); TPart.claw(1)(c); }, 2), -46, -90, 60, 100); ctx.restore(); }
+  function pw18Water(v, x, y, w, h, t) { const ctx = v.ctx, g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(70,196,224,0.85)'); g.addColorStop(1, 'rgba(24,104,170,0.92)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y + h); for (let q = 0; q <= w; q += 6) ctx.lineTo(x + q, y + Math.sin(q * 0.16 + t * 5) * 1.2); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.fill(); ctx.strokeStyle = '#effcff'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let q = 0; q <= w; q += 6) ctx.lineTo(x + q, y + Math.sin(q * 0.16 + t * 5) * 1.2); ctx.stroke(); }
+  const pw18Tool = (v, id, x, y, d, a, full) => { const ctx = v.ctx; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(d, 1); ctx.drawImage(id ? pw18Pic('bucket' + (full ? 1 : 0), 30, 34, c => { c.translate(15, 14); TPart.bucket(full ? 1 : 0)(c); }) : pw18Pic('shovel', 26, 52, c => { c.translate(13, 25); TPart.shovel(c); }), id ? -11 : -10, id ? -10 : -19, id ? 22 : 20, id ? 25 : 40); ctx.restore(); };
+  const pw18Drops = (v, x, y, u, n, k = 1) => { for (let i = 0; i < n; i++) { const a = -1.57 + (i / (n - 1) - 0.5) * 2.4; v.fillCircle(x + Math.cos(a) * 60 * u * k, y + Math.sin(a) * 60 * u * k + 110 * u * u, 2.2 * (1 - u * 0.5), i & 1 ? '#bff0ff' : '#effcff'); } };
   definePreview('Tide Pool Dig', {
-    blurb: 'One digs for buried treasure, the other bails out the waves and shoos crabs!',
-    loop: 6.6,
-    still: 3.8,
+    blurb: 'Pip digs, Bo bails! Chase the giant crab that stole the treasure through pools, a wreck and a flooded cave.',
+    loop: 8.4, still: 1.95,
     draw(v, t) {
-      const ctx = v.ctx, d = pw18tDepth(t), w = pw18tWater(t), tg = pw18tTongue(t);
-      pw18tBeach(v, t);
-      // the wave tongue rushing up the beach, and the water pouring into the hole
-      if (tg < pw18tSea - 1) {
-        ctx.fillStyle = 'rgba(90,170,235,0.8)'; ctx.beginPath(); ctx.moveTo(pw18tSea, pw18tGY + 3); ctx.lineTo(tg + 8, pw18tGY - 1);
-        ctx.quadraticCurveTo(tg, pw18tGY - 1, tg, pw18tGY + 1); ctx.lineTo(pw18tSea, pw18tGY + 1); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(tg + 2, pw18tGY - 2, 10, 1.5);
-        if (tg < pw18tHX + pw18tHW / 2 + 2 && t > 1.3 && t < 1.95) {
-          ctx.fillStyle = 'rgba(90,170,235,0.85)'; ctx.fillRect(pw18tHX + pw18tHW / 2 - 6, pw18tGY, 5, d - w);
-        }
+      const ctx = v.ctx, S = 1.05;
+      if (t < 2.8) {
+        // the beach
+        const gy = 132, x0 = 96, w = 46, dig = Math.min(1, t / 0.9), rise = v.ease.out(v.seg(t, 0.95, 1.35)), king = v.ease.out(v.seg(t, 1.35, 1.65)) - v.ease.in(v.seg(t, 2.4, 2.75)); ctx.drawImage(pw18Scene('w18shore'), -4, -14, 330, 186);
+        ctx.drawImage(pw18Pic('beach', 320, 54, c => { c.save(); c.translate(0, 0); const g = c.createLinearGradient(0, 0, 0, 54); g.addColorStop(0, '#b98a5c'); g.addColorStop(1, '#7a4f3a'); c.fillStyle = g; c.fillRect(0, 0, 320, 54); for (let i = 0; i < 16; i++) Brush.rock(c, 10 + (i * 47) % 320, 30 + (i * 17) % 26, 9 + i % 5, '#a87a54', i); c.fillStyle = '#e8b870'; c.fillRect(0, 0, 320, 8); c.fillStyle = '#ffe9ad'; c.fillRect(0, 0, 320, 3.4); for (let i = 0; i < 40; i++) { c.fillStyle = '#e8b870'; circleOn(c, i * 8.4, 8, 3 + i % 3); c.fill(); } c.restore(); }), 0, gy, 320, 54);
+        ctx.fillStyle = '#5a3a30'; ctx.fillRect(x0, gy, w, 40 * dig); if (t > 0.5) pw18Water(v, x0, gy + 40 - 26 * v.seg(t, 0.5, 1.4), w, 26 * v.seg(t, 0.5, 1.4), t); ctx.fillStyle = '#f1cb85'; ctx.fillRect(x0, gy + 40 * dig, w, 50); ctx.fillStyle = '#fff0c0'; ctx.fillRect(x0, gy + 40 * dig, w, 3); if (t < 0.4) { v.line(x0 + 12, gy + 6 + 40 * dig, x0 + w - 12, gy + 18 + 40 * dig, '#e8383f', 5); v.line(x0 + w - 12, gy + 6 + 40 * dig, x0 + 12, gy + 18 + 40 * dig, '#e8383f', 5); }
+        if (king > 0) pw18King(v, 226, gy + 1, 0.62, { sink: 1 - king, up: [1, 0.5 + 0.3 * Math.sin(t * 9)], t, roar: 1, look: -1, clip: 1 });
+        if (t > 0.95 && !(t > 2.7)) { const u = v.ease.inOut(v.seg(t, 1.5, 1.8)), cx = v.lerp(x0 + w / 2, 226 - 48, u), cy = v.lerp(gy + 30 - rise * 52, gy - 66, u) + (1 - king) * (t > 2.3 ? 100 : 0); ctx.save(); ctx.translate(cx, cy); ctx.drawImage(pw18Pic('chest', 90, 90, c => { c.translate(45, 80); SEA.chest(c, 0, 0, 62, 0); }), -27, -48, 54, 54); ctx.restore(); }
+        const px = t < 0.95 ? x0 + w / 2 : v.lerp(x0 + w / 2, 72, v.ease.out(v.seg(t, 0.95, 1.2))), py = t < 0.95 ? gy + 40 * dig : gy - v.hop(v.seg(t, 0.95, 1.25), 26), bx = 40; const thr = t > 0.62 && t < 0.95;
+        v.shadow(bx, gy, 11); v.hero(1, bx, gy, { s: S, face: t < 0.95 ? (thr ? -1 : 1) : 1, mood: king > 0.2 ? 'wow' : 'happy' }); v.hero(0, px, py, { s: S, face: 1, mood: king > 0.2 ? 'wow' : 'happy' }); pw18Tool(v, 1, bx + (thr ? -14 : 14), gy - 12, 1, 0, t > 0.4 && t < 0.65); pw18Tool(v, 0, px + 13, py - 11, 1, t < 0.95 ? 0.6 + Math.sin(t * 22) * 0.7 : 0.4);
+        if (t < 0.95) for (let i = 0; i < 6; i++) { const u = (t * 2.4 + i * 0.17) % 1; ctx.fillStyle = i & 1 ? '#f6d592' : '#d9a868'; ctx.fillRect(x0 + w / 2 + (i - 2.5) * 11 * u * 2, py - 4 - 60 * u + 80 * u * u, 4, 4); } if (thr) { const u = (t - 0.62) / 0.33; v.fillCircle(bx - 20 - u * 40, gy - 24 - 30 * u + 50 * u * u, 7, '#8fe0f4'); pw18Drops(v, bx - 20 - u * 40, gy - 24, u, 6, 0.4); }
+        if (t > 1.7 && t < 2.6) v.label('Mine! Ha ha!', 226, 24, 15, v.c.gold);
+      } else if (t < 5.6) {
+        // up the shaft
+        const u = t - 2.8, by = 128 - Math.sin(u * 2.3) * 3, sc = (u * 62) % 1000, x0 = 104, w = 112; ctx.drawImage(pw18Scene('w18grotto'), -4, -30, 330, 186); const wall = pw18Pic('rock', 104, 240, c => { c.fillStyle = '#7a5540'; c.fillRect(0, 0, 104, 240); for (let i = 0; i < 30; i++) Brush.rock(c, 6 + (i * 37) % 98, 14 + (i * 53) % 236, 12 + i % 6 * 2, '#8d6448', i); const g = c.createLinearGradient(0, 0, 104, 0); g.addColorStop(0, 'rgba(24,10,26,0.72)'); g.addColorStop(1, 'rgba(24,10,26,0.1)'); c.fillStyle = g; c.fillRect(0, 0, 104, 240); });
+        for (const s of [1, -1]) { ctx.save(); ctx.translate(s > 0 ? 0 : v.W, 0); ctx.scale(s, 1); for (let k = -1; k < 2; k++) ctx.drawImage(wall, 0, k * 240 + sc % 240, 104, 240); for (let k = 0; k < 3; k++) { const y = (sc + k * 90 + (s > 0 ? 0 : 45)) % 270 - 40; ctx.drawImage(pw18Pic('wc' + k % 2, 40, 40, c => { c.translate(8, 20); c.rotate(1.57); SEA.crystal(c, 0, 0, 17, ['#5fe0e8', '#b77dff'][k % 2], k); }), 96, y, 40, 40); } ctx.restore(); }
+        // two sand ceilings come down to them; Pip digs through
+        for (const [a, b] of [[0.35, 1.0], [1.55, 2.2]]) { const y = Math.min(76, 76 - (a - u) * 92), broke = u > b; if (u > a - 0.9 && !broke) { ctx.fillStyle = '#f1cb85'; ctx.fillRect(x0, y - 34, w, 34); ctx.fillStyle = 'rgba(120,66,40,0.35)'; ctx.fillRect(x0, y - 5, w, 5); ctx.strokeStyle = 'rgba(196,136,76,0.6)'; ctx.lineWidth = 1.4; for (const q of [-24, -13]) { ctx.beginPath(); for (let x = 0; x <= w; x += 8) ctx.lineTo(x0 + x, y + q + Math.sin(x * 0.2) * 1.6); ctx.stroke(); } const n = Math.floor(v.seg(u, a, b) * 5); ctx.drawImage(pw18Scene('w18grotto'), 100, 40, 60, 60, x0 + 30, y - 34, n * 11, 34); } if (u > a && u < b + 0.35) for (let i = 0; i < 9; i++) { const q = (u * 2.6 + i * 0.11) % 1; ctx.fillStyle = i & 1 ? '#f6d592' : '#d9a868'; ctx.fillRect(150 + (i - 4) * 9 * (0.4 + q), y - 6 + 66 * q * q, 4.6, 4.6); } if (u > b && u < b + 0.5) v.label('Through!', 160, 56, 16, v.c.gold); }
+        pw18Water(v, x0, by + 5, w, 60, t); const cl = u > 1.0 && u < 1.7 ? Math.sin(v.seg(u, 1.0, 1.7) * 3.14) : 0; if (cl) pw18Claw(ctx, 190, by + 40 - cl * 44, 0, 1, 0.2, 0.62);
+        const px = 138 + Math.sin(u * 5) * 5, bx = cl ? 158 : 182; ctx.drawImage(pw18Pic('boat', 200, 90, c => { c.translate(24, 44); TPart.boat(c); }), 160 - 71, by - 31, 142, 64); v.hero(0, px, by, { s: S * 0.95, face: 1, mood: 'fierce' }); v.hero(1, bx, by, { s: S * 0.95, face: 1, mood: cl ? 'wow' : 'happy' }); pw18Tool(v, 0, px + 10, by - 24, 1, 3.14 + Math.sin(u * 22) * 0.5); const q = (u * 1.7) % 1; pw18Tool(v, 1, bx + 13, by - 13 - Math.sin(q * 3.14) * 7, 1, q * 1.4, q < 0.4); if (q > 0.35) pw18Drops(v, bx + 24, by - 16, (q - 0.35) / 0.65, 7, 0.55); pw18Water(v, x0, by + 10, w, 60, t + 1);
+      } else {
+        // the last fight
+        const u = t - 5.6, gy = 146, hit = 0.75, fall = 1.75, kx = 206; ctx.drawImage(pw18Scene('w18sunset'), -4, -8, 330, 186); ctx.fillStyle = '#e8b870'; ctx.fillRect(0, gy, 320, 60); ctx.fillStyle = '#ffe9ad'; ctx.fillRect(0, gy, 320, 4); ctx.fillStyle = 'rgba(110,50,60,0.3)'; ctx.fillRect(0, gy + 14, 320, 60);
+        const daze = u > hit, over = v.ease.out(v.seg(u, fall, fall + 0.3)); pw18King(v, kx, gy + 1, 0.66, { up: daze ? [0.5 + 0.2 * Math.sin(u * 14), 0.5 + 0.2 * Math.cos(u * 14)] : [Math.min(1, u * 2), 0.2], t: u, daze: daze && !over, roar: !daze, look: -1, tilt: over ? over * 3.14 : daze ? v.seg(u, 1.0, fall) * -0.16 : 0, clip: 0 });
+        const px = v.lerp(60, 140, v.ease.inOut(v.seg(u, 0.7, 1.05))) - over * 20, bx = 84; v.shadow(px, gy, 11); v.shadow(bx, gy, 11); v.hero(1, bx, gy - (over ? v.hop(v.phase(u, 0.5), 12) : 0), { s: S, face: 1, mood: over ? 'joy' : 'fierce' }); v.hero(0, px, gy - (over ? v.hop(v.phase(u + 0.2, 0.5), 12) : 0), { s: S, face: 1, mood: over ? 'joy' : 'fierce' }); pw18Tool(v, 1, bx + 15, gy - 13, 1, u > 0.35 && u < 0.6 ? 1.3 : 0, u < 0.38); pw18Tool(v, 0, px + 14, gy - 10, 1, u > 1 && u < fall ? 0.7 + Math.sin(u * 26) * 0.8 : 0.4);
+        if (u > 0.38 && u < hit) { const q = (u - 0.38) / (hit - 0.38); v.fillCircle(v.lerp(100, kx - 20, q), v.lerp(gy - 22, gy - 74, q) - Math.sin(q * 3.14) * 22, 9, '#7fd8f0'); v.fillCircle(v.lerp(100, kx - 20, q) + 3, v.lerp(gy - 22, gy - 74, q) - Math.sin(q * 3.14) * 22 - 3, 4, '#effcff'); } if (u > hit && u < hit + 0.5) pw18Drops(v, kx - 8, gy - 78, (u - hit) / 0.5, 13, 1.1);
+        if (u > 1 && u < fall) for (let i = 0; i < 6; i++) { const q = (u * 2.6 + i * 0.17) % 1; ctx.fillStyle = i & 1 ? '#f6d592' : '#c98a4e'; ctx.fillRect(px + 20 + (i - 2) * 9 * q, gy - 4 - 44 * q + 50 * q * q, 4, 4); } if (over) { v.label('King overboard!', 160, 30, 17, v.c.gold); for (let i = 0; i < 10; i++) { const q = v.seg(u, fall, fall + 0.9); v.fillCircle(kx - 40 + (i - 5) * 26 * q, gy - 30 - 90 * q + 130 * q * q + (i % 3) * 5, 3.4, i & 1 ? '#ffc53d' : '#fff0a0'); } }
       }
-      // the chest, once Pip reaches it
-      const open = v.ease.out(v.seg(t, 3.5, 3.8));
-      if (t >= 3.4) pw18tBox(v, pw18tHX - 1, pw18tGY + pw18tChest, open);
-      // Pip in the hole with the shovel (floats up in the water while it's flooded), then climbs out and jumps by the crab
-      const climbing = t > 3.95 && t < 4.35, out = t >= 4.35;
-      let px = pw18tHX, py = pw18tGY + d - w * 0.6;
-      if (t >= 3.4) py = pw18tGY + pw18tChest - 10;
-      if (climbing) { const k = (t - 3.95) / 0.4; py = v.lerp(pw18tGY + pw18tChest - 10, pw18tGY, k) + v.hop(k, 12); px = v.lerp(pw18tHX, pw18tHX - 20, k); }
-      if (out) { const k = v.seg(t, 4.55, 4.95); px = v.lerp(pw18tHX - 20, 102, v.ease.inOut(k)); py = pw18tGY + v.hop(k, 26); }
-      if (t > 5.3) py = pw18tGY + v.hop(v.phase(t, 0.5), 8);
-      const digging = t < 1.3 || (t > 2.3 && t < 3.4);
-      const stroke = digging ? Math.sin(t * 14) : 0;
-      if (t < 5.3) {
-        const sxh = px + (out ? -7 : 7), syh = py - 12, ang = out ? Math.PI - 0.9 : 0.9 + stroke * 0.4;
-        v.line(sxh, syh, sxh + Math.cos(ang) * 14, syh + Math.sin(ang) * 14, '#8a5a2e', 2);
-        ctx.fillStyle = '#9aa4ad'; ctx.beginPath(); ctx.ellipse(sxh + Math.cos(ang) * 16, syh + Math.sin(ang) * 16, 3.4, 2.4, ang, 0, Math.PI * 2); ctx.fill();
-      }
-      v.hero(0, px, py, { s: 0.9, face: out ? -1 : 1, sq: digging ? stroke * 0.06 : 0, mood: t > 5.3 ? 'joy' : w > 6 ? 'wow' : t > 3.4 && t < 4 ? 'joy' : 'grit', shadow: d < 2 || out });
-      if (w > 0) { ctx.fillStyle = 'rgba(70,150,230,0.7)'; ctx.fillRect(pw18tHX - pw18tHW / 2, pw18tGY + d - w, pw18tHW, w); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(pw18tHX - pw18tHW / 2, pw18tGY + d - w, pw18tHW, 1.2); }
-      // sand flying out of the hole while Pip digs
-      if (digging && d > 4) for (let k = 0; k < 3; k++) { const ph = v.phase(t, 0.38, k * 0.13); v.fillCircle(pw18tHX - 6 - ph * 22, pw18tGY + d * (1 - ph) - 20 * Math.sin(ph * Math.PI), 1.8, '#c9a463'); }
-      // Bo with the bucket
-      const bx = pw18tBoX(t), walking = (t > 1.7 && t < 2.0) || (t > 2.35 && t < 3.0) || (t > 3.3 && t < 4.0);
-      const full = t > 2.1 && t < 3.05, scoopK = v.seg(t, 2.02, 2.28), dumpK = v.seg(t, 3.0, 3.25);
-      const boFace = t < 2.35 ? -1 : t < 3.3 ? 1 : -1, cheer = t > 5.3;
-      const by = pw18tGY + (cheer ? v.hop(v.phase(t, 0.5, 0.25), 8) : walking ? -Math.abs(Math.sin(t * 12)) * 2 : 0);
-      v.hero(1, bx, by, { s: 0.9, face: boFace, sq: full && walking ? 0.08 : 0, mood: cheer ? 'joy' : full ? 'grit' : 'happy' });
-      if (!cheer) {
-        let kx = bx + boFace * 11, ky = by - 6;
-        if (scoopK > 0 && scoopK < 1) { const s = Math.sin(scoopK * Math.PI); kx = v.lerp(bx - 14, pw18tHX + 9, s); ky = v.lerp(by - 6, pw18tGY + d - 6, s); }
-        if (dumpK > 0 && dumpK < 1) { kx = bx + 14; ky = by - 12 - Math.sin(dumpK * Math.PI) * 6; }
-        pw18tBucket(v, kx, ky, full);
-        if (dumpK > 0 && dumpK < 1) for (let k = 0; k < 5; k++) v.fillCircle(kx + 4 + k * 2.5, ky + dumpK * 20 + k * 2, 1.6, '#4aa8f0');
-      }
-      // the coin shower from the chest onto the blanket
-      if (t > 3.6) {
-        pw18tCoins.forEach(([cx, cy], i) => {
-          if (i === 6 && t > 4.6) return;
-          const k = v.seg(t, 3.6 + i * 0.05, 4.0 + i * 0.05);
-          const x = v.lerp(pw18tHX, cx, k), y = v.lerp(pw18tGY + pw18tChest - 12, pw18tGY - 3 + cy, k) + v.hop(k, 34);
-          pw18tCoin(v, x, y);
-        });
-        if (t < 4.3) v.sparkle(pw18tHX, pw18tGY + pw18tChest - 16, v.seg(t, 3.6, 4.3));
-      }
-      // the crab: sneaks out of its burrow, grabs the stray coin, and drops it and runs when Pip lands next to it
-      const cx = pw18tCrabX(t), flee = t > 5.0;
-      if (cx > -14) {
-        pw18tCrab(v, cx, pw18tGY, t, flee);
-        if (t > 4.6 && t < 5.0) pw18tCoin(v, cx, pw18tGY - 14);
-      }
-      if (flee) pw18tCoin(v, 92, pw18tGY - 3);
-      // words
-      if (t > 1.55 && t < 2.2) v.bubble('Glub!', pw18tHX + 2, pw18tGY + d - w - 26, { size: 9 });
-      if (t > 3.05 && t < 3.7) v.label('Sploosh!', 268, 80 - (t - 3.05) * 8, 12, '#bfe8ff');
-      if (t > 3.4 && t < 4.0) v.label('CLUNK!', pw18tHX + 34, pw18tGY - 14 - (t - 3.4) * 10, 14, v.c.gold);
-      if (t > 4.95 && t < 5.4) v.puff(102, pw18tGY, v.seg(t, 4.95, 5.4));
-      if (t > 4.95 && t < 5.7) v.bubble('Shoo!', 106, pw18tGY - 34, { size: 9 });
-      if (t > 5.4) v.confetti(130, 70, v.seg(t, 5.4, 6.5));
     },
   });
   // ----- END 18-3 Tide Pool Dig preview -----

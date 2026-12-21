@@ -1,1655 +1,370 @@
-/* Pip & Bo - Level 18-3 Tide Pool Dig (team, World 18 Pirate Cove). */
+/* Pip & Bo - 18-3 Tide Pool Dig (rebuilt Dec 2026): one treasure hunt from low tide to sunset. Pip has the shovel, Bo has
+   the bucket, all the way.
+   1 X marks the spot   Pip digs, the sea runs into the hole, Bo bails. Up comes the chest, and out of the sand comes King
+                        Pinch, who thinks it is his.
+   2 The rock pools     dig through the dune; carry water to the dry basin until the raft floats up the cliff.
+   3 The tide flats     big waves roll in: behind a rock or on top of it.
+   4 The wreck          a hold full of water and a hull full of holes. Pip bangs boards over the leaks, Bo bails, and under
+                        the last puddle there is only sand.
+   5 The grotto         King Pinch snores on his gold. Softly now.
+   6 The flood          (the peak) the sea breaks in and the gold boat shoots up the shaft: Pip digs through the ceilings, Bo
+                        keeps it afloat, and claws come up from below.
+   7 King Pinch         a bucket in the face, and a hole under his feet. Three times.
+   One map, one camera. Painters shared by World 18: js/levels/world18/pirate-kit.js. '%' is sand Pip can dig. */
 'use strict';
 
-/* ===== 18-3 Tide Pool Dig (mode 'tidedig', team) — Gavyn's pick =====
-   "One digs for buried chests while the other bails out seawater with a bucket and shoos away crabs that steal coins."
-   A sunny tropical beach seen from the side, cut away so you can see under the sand: the buried chests show through the
-   sand, and every hole is drawn as it goes down. Nobody gets hurt: a flooded hole is a "Glub!", a crab is shooed with
-   a "Shoo!", and a wave over the sand wall is a "Whoosh!".
-   - The DIGGER has the shovel. On an X (or in its hole) the action ('dig', tap or hold, about 2.6 strokes a second,
-     mashing is no faster) digs the hole down tile by tile; deeper tiles take more strokes. Sand flies onto a pile beside
-     the hole. Hold ▲ (jump) in a hole to climb out. The last stroke hits the chest: CLUNK, it pops open and a shower of
-     gold coins lands on the sand on both sides (never in a hole). Either player walks over coins to save them: they go
-     on the treasure blanket (the level's "coins saved", kept from room to room).
-   - WAVES roll in on a rhythm (the HUD wave meter shows the next one coming; "BIG WAVE" is warned too) and run up the
-     beach to the tide line. A wave that reaches an open hole pours water in. Water slows digging and from 8 px stops it
-     ("Glub!"); deeper water floats the digger up. Water never drains by itself.
-   - The BAILER has the bucket. At a hole's edge the action ('bail') scoops (12 px, Gold bucket 22 px); a full bucket
-     slows walking, and the action at the sea (or a rock pool) dumps it. In rooms 3-4 the action at the sand-wall spot
-     pats a sand wall: it stops one small wave and is washed flat; a BIG wave washes over it.
-   - CRABS (rooms 2-4) scuttle out of their burrows by the rocks to grab loose coins or a coin off the blanket and run
-     home with it. The action near a crab (either player, when it isn't digging or bailing) is "Shoo!": the crab drops
-     the coin and scuttles off. A jump that lands next to a crab scares it too. A crab that gets home keeps the coin
-     (a crab steal).
-   - Roles swap every room (Pip digs rooms 1 and 3, Bo rooms 2 and 4). The bailer can walk over the holes (the mouth
-     is solid for them only); the digger falls in.
-   - Rooms: Sandy Cove (1 chest, gentle waves, no crabs), Rock Pools (2 chests, crabs, a rock pool to dump in),
-     Shipwreck Beach (a deep chest under the old wreck, bigger waves, every 3rd wave BIG, a sand wall), Skull Rock
-     Lagoon (a small chest, then the big chest: the tide comes in faster and higher as the room goes on, crabs from both
-     sides; the big chest is too heavy, so both hold the action at the two rope posts to haul it up together: either
-     player may take either post, no new crabs come out during the haul, and a tap away from the posts still shoos).
-   - A room is done once every chest is open, no coin is loose and no crab carries one.
-   - Help, always gold and announced: Gold bucket (bigger scoops, no slow-down) after 2 floods in a room (the digger
-     blocked by water for 6 s); Captain Polly the parrot chases coin-carrying crabs after 3 crab steals in a room; Gold
-     shovel (1.7x digging) after 75 s in a room with a chest still shut.
-   - Neither can clear it alone: digging alone floods out (water never drains) and nobody but the digger can dig.
-   - Brains and hint chips read tidedigPlan(st): each player's job right now.
-   Room def fields: see the comment above the level in js/levels/level-list.js.
-   Every top-level name starts with tidedig / TIDEDIG (Sfx.extra.tidedig* too); level state lives in G.mst. */
-const TIDEDIG = {
-  S: 9,                      // the beach surface row (its top is the sand you walk on)
-  strokeCD: 0.38,            // seconds between dig strokes (tap or hold)
-  tileBase: 5, tilePer: 2,   // strokes for a tile: base + per * (how deep it is)
-  stopW: 8, slowW: 12,       // water (px) that stops digging / that would slow it to nothing
-  floatSub: 14,              // a floating digger's feet sink this far under the water
-  climbV: 190, popV: 380, popVx: 200,
-  scoop: 16, goldScoop: 28, carryMax: 140, edge: 42, scoopT: 0.3, dumpT: 0.35,
-  shooR: 66, stompR: 70,
-  crabOut: 80, crabHome: 64, crabFlee: 200, crabGrab: 0.5, crabPeek: 0.8,
-  patT: 2.2, wallMax: 1,
-  swellT: 1.9, rushV: 300, backV: 210, holdT: 0.45,
-  coinR: 8, coinG: 1500,
-  winHold: 2.0, newsLife: 3.8, chipT: 7, chipAgain: 16,
-  floodT: 6, floodGold: 2, stealGold: 3, shovelAfter: 75, goldShovel: 1.7,
-  haulT: 2.6,
+const TP = {
+  gy: 20 * T, pit: [15, 17], raft: [42, 47], hold: [101, 107], plug: [103, 105], shaft: [134, 139], layers: [32, 26, 20, 14],
+  rocks: [66, 74, 82], flat: [64, 91], arena: [157, 191], pond: { sup: [34, 36], A: [158, 159], B: [189, 190] }, gate: 193,
 };
-const TIDEDIG_MEDAL = { gold: [240, 0.85], silver: [400, 0.6] };   // [seconds, share of coins saved] (MODES.tidedig.medals, js/medals.js)
-const tidedigBig = () => (typeof hudBig === 'function' && hudBig());
-const tidedigCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
-const tidedigCx = p => p.x + p.w / 2;
-const tidedigFeet = p => p.y + p.h;
-const tidedigSurf = () => TIDEDIG.S * T;
+const TP_LAND = Land.make(218, 48, m => {
+  // 1 the beach, the X, the dune
+  m.ground(0, 41, 20); m.put(4, 19, '1'); m.put(6, 19, '2'); m.fill(15, 20, 3, 3, '%'); m.fill(26, 13, 3, 7, '%');
+  // 2 the pools and the raft
+  m.fill(30, 18, 2, 2); m.fill(32, 16, 10, 4); m.clear(34, 16, 3, 1); m.clear(42, 0, 6, 27); m.ground(42, 47, 27); for (const y of [24, 21, 18]) m.put(42, y, '='); m.ground(48, 91, 20); m.fill(48, 13, 9, 7); m.fill(48, 14, 2, 5, '%'); m.fill(57, 16, 2, 4);
+  // 3 the flats
+  m.fill(61, 14, 2, 6, '%'); for (const x of TP.rocks) m.fill(x, 17, 2, 3); m.clear(69, 20, 3, 1); m.clear(78, 20, 3, 1);
+  // 4 the wreck
+  m.ground(92, 146, 12); m.clear(92, 8, 18, 22); m.fill(92, 8, 18, 2, 'W'); m.fill(92, 10, 2, 7, 'W'); m.ground(92, 100, 20); m.fill(94, 20, 7, 1, 'W'); m.fill(100, 21, 1, 9, 'W'); m.fill(108, 10, 2, 20, 'W');
+  m.ground(101, 107, 27); m.fill(103, 27, 3, 3, '%'); m.fill(106, 24, 2, 1, '='); m.fill(101, 22, 1, 1, '=');
+  // 5 the grotto
+  m.clear(103, 30, 3, 4); m.clear(97, 34, 43, 8); m.fill(97, 34, 3, 3); m.fill(97, 40, 2, 2); m.fill(113, 41, 2, 1); m.fill(119, 41, 1, 1); m.fill(121, 41, 1, 1); m.fill(128, 34, 6, 3);
+  // 6 the shaft
+  m.clear(134, 0, 6, 42); for (const y of TP.layers) m.fill(134, y, 6, 2, '%');
+  // 7 the sunset beach
+  m.ground(147, 150, 16); m.ground(151, 217, 20); m.fill(161, 20, 27, 2, '%'); for (const k of ['A', 'B']) m.clear(TP.pond[k][0], 20, 2, 1); m.fill(TP.gate, 9, 1, 11, 'G'); m.put(210, 19, 'E');
+});
 
-/* ---------- each player's own keys (keyboard, controller or touch) for the hint chips ---------- */
-function tidedigDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function tidedigKey(id, what) {
-  const d = tidedigDev(id), solo = typeof cpuSolo === 'function' && cpuSolo();
-  if (what === 'act') return d === 'pad' ? glyph('act') : d === 'touch' ? 'the round button' : solo ? 'F or /' : id === 0 ? 'F' : '/';
-  if (what === 'up') return d === 'pad' ? glyph('a') : d === 'touch' ? '▲' : solo ? 'W or ↑' : id === 0 ? 'W' : '↑';
-  return '';
-}
-
-/* ---------- the room ---------- */
-function tidedigRoom(st, L) {
-  const def = L.def, g = L.grid, S = TIDEDIG.S;
-  st.k = def.roomIndex || 0; st.def = def; st.style = def.style || 'cove';
-  st.digger = def.digger || 0; st.bailer = 1 - st.digger;
-  st.mouth = st.bailer === 0 ? 'o' : 'u';      // a hole's mouth is solid for the bailer only
-  st.rock = new Set(); st.holes = []; st.dumps = []; st.burrows = []; st.posts = []; st.stashX = 6 * T; st.wall = null;
-  st.pools = [];
-  const xs = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c];
-    if (ch === 'r') { st.rock.add(r * COLS + c); g[r][c] = '#'; }
-    else if (ch === 'x') { xs.push(c); g[r][c] = '#'; }
-    else if (ch === 'p') { st.pools.push(c); g[r][c] = '#'; }
-    else if (ch === 'n') { st.burrows.push({ x: c * T + T / 2, side: c < COLS / 2 ? -1 : 1 }); g[r][c] = '.'; }
-    else if (ch === 'h') { st.stashX = c * T + T / 2; g[r][c] = '.'; }
-    else if (ch === 'y') { st.wall = { x: c * T + T / 2, lv: 0, prog: 0, held: 0, anim: 0 }; g[r][c] = '.'; }
-    else if (ch === 'q') { st.posts.push(c * T + T / 2); g[r][c] = '.'; }
-  }
-  // the sea: the first water column on the surface row
-  st.seaC = COLS; for (let c = 0; c < COLS; c++) if (g[S][c] === 'w') { st.seaC = c; break; }
-  st.seaX = st.seaC * T;
-  st.dumps.push({ x0: st.seaX - 40, x1: W, kind: 'sea', cx: st.seaX - 22 });
-  if (st.pools.length) {
-    const a = Math.min(...st.pools), b = Math.max(...st.pools);
-    st.dumps.push({ x0: a * T - 20, x1: (b + 1) * T + 20, kind: 'pool', cx: (a + b + 1) * T / 2, pa: a, pb: b });
-  }
-  // the coins' landing span: right of the left rocks, left of the sea
-  let minC = 0; while (minC < COLS && st.rock.has((S - 1) * COLS + minC)) minC++;
-  st.minX = minC * T + 16; st.maxX = st.seaX - 24;
-  const chests = def.chests || [];
-  st.holes = xs.sort((a, b) => a - b).map((c, i) => {
-    const ch = chests[i] || { depth: 3, coins: 10 };
-    return { c, cx: c * T + T / 2, depth: 0, prog: 0, water: 0, pile: 0, pourFx: 0, glubT: 0, flooded: false,
-      chest: { depth: ch.depth, coins: ch.coins, big: !!ch.big, haul: !!ch.haul, opened: false, open: 0, lift: 0 } };
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Tide Pool Dig');
+  for (const k of ['rooms', 'map', 'signs', 'noFalls', 'ownHUD', 'jobs', 'jobOf', 'jobSwap', 'roomWord']) delete LV[k];
+  Object.assign(LV, TP_LAND, {
+    mode: 'tidedig', big: true, respawn: 'safe', recordName: 'Tide Pool Dig 2', ownArt: 'WG', music: 'shanty', noFalls: true, passPartners: true,
+    act: { label: 'dig', labels: ['dig', 'bucket'] },
+    cam: { zoom: 1.45, min: 0.8, look: 90, pad: [170, 110], y: 0.66 },
+    theme: { scene: 'w18shore', terrain: 'w18shore', life: '', motes: 'dust' },
+    jobs: { digger: { title: 'Digger', act: 'dig', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', howTo: ['Hold dig to dig sand, in front of you, under you or over you.'] }, bailer: { title: 'Bailer', act: 'bucket', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', howTo: ['Scoop water up, turn, and throw it where you want it.'] } }, jobOf: ['digger', 'bailer'],
+    tip: 'Pip digs, Bo bails! Follow the crab that stole the treasure: through the pools, the wreck and the grotto.',
+    switches: { W: { plate: 'z', type: 'gate' }, G: { plate: 'y', type: 'gate' } },
+    signs: [{ x: 39.6 * T, y: 16 * T, text: 'Fill it up and\nthe raft floats', post: true, size: 17 }, { x: 106.4 * T, y: 42 * T, text: 'Shhh!\nTiptoe...', post: true, size: 17 }],
   });
-  st.order = def.order || st.holes.map((h, i) => i);
-  // the waves and the tide
-  const wv = def.waves || {};
-  st.wv = { every: wv.every || 10, pour: wv.pour || 16, reach: wv.reach || 300, big: wv.big || 0, bigPour: wv.bigPour || 30,
-    first: wv.first || 7, ramp: wv.ramp || null };
-  st.wave = { ph: 'calm', t: st.wv.first, front: st.seaX, n: 0, big: false, poured: [], hitWall: false, reach: st.wv.reach, swell: 0 };
-  st.crabCfg = def.crabs || null; st.crabT = st.crabCfg ? st.crabCfg.first || 4 : 0; st.crabs = []; st.crabNext = 0;
-  st.coins = []; st.pops = []; st.news = null; st.parts = [];
-  st.phase = 'play'; st.winT = 0; st.winTick = 0; st.roomT = 0; st.stepT = 0; st.jobKey = ['', ''];
-  st.haul = null;
-  st.room = { floods: 0, steals: 0, blockedT: 0, strokes: 0 };
-  st.gold = { bucket: false, shovel: false, polly: false };
-  const px = def.polly || 300;   // Captain Polly's perch
-  st.polly = { on: false, x: px, y: TIDEDIG.S * T - 60, home: { x: px, y: TIDEDIG.S * T - 60 }, perch: px, target: null, t: 0, say: '', sayT: 0, face: 1 };
-  st.pl = [0, 1].map(id => ({ strokeCD: 0, anim: 0, bucket: 0, act: 0, actKind: '', patT: 0, wasG: true, popCD: 0, hintT: 0, lastAct: -9, nag: '' }));
-  st.chipSeen = {};
-  tidedigActLabels(st);
-}
-// a tile's kind for drawing: sand, rock or open
-const tidedigIsRock = (st, c, r) => st.rock.has(r * COLS + c);
-function tidedigHoleAt(st, x) { const c = Math.floor(x / T); return st.holes.find(h => h.c === c) || null; }
-const tidedigBottom = h => tidedigSurf() + h.depth * T;
-const tidedigWaterTop = h => tidedigBottom(h) - h.water;
-// the player's hole, when they are down inside one (below the surface, centred in its column)
-function tidedigIn(st, p) {
-  if (!p.alive) return null;
-  const h = tidedigHoleAt(st, tidedigCx(p));
-  return h && h.depth > 0 && tidedigFeet(p) > tidedigSurf() + 2 ? h : null;
-}
-// standing where the digger can dig h: on its X (not dug yet) or on the bottom of its hole
-function tidedigAtSpot(st, p, h) {
-  if (!p.alive || !h || Math.abs(tidedigCx(p) - h.cx) > 12) return false;
-  return Math.abs(tidedigFeet(p) - tidedigBottom(h)) < 3.5 && (p.grounded || h.depth === 0 && p.grounded);
-}
-const tidedigOnSurface = p => p.alive && p.grounded && Math.abs(tidedigFeet(p) - tidedigSurf()) < 3;
-const tidedigTileCost = k => TIDEDIG.tileBase + TIDEDIG.tilePer * k;
-const tidedigLoose = st => st.coins.length > 0;
-const tidedigOpenLeft = st => st.holes.filter(h => !h.chest.opened);
+})();
 
-/* ---------- touch buttons and the legend name each player's own job this room ---------- */
-let tidedigLabelEls = null;
-function tidedigActLabels(st) {
-  try {
-    if (typeof document === 'undefined') return;
-    if (!tidedigLabelEls || !tidedigLabelEls.every(o => document.contains(o.el))) tidedigLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const ds = box && (box.dataset.p !== undefined ? box.dataset.p : box.dataset.legp);
-      const id = ds !== undefined && ds !== null ? +ds : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of tidedigLabelEls) {
-      const want = o.id < 0 ? 'dig/bail' : o.id === st.digger ? 'dig' : 'bail';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
+Object.assign(Sfx.extra, {
+  tpDig(k) { this.noise(0.09, { f: 1500 * (k || 1), to: 500, vol: 0.075 }); this.tone(180 * (k || 1), 0.06, 'triangle', 0.035, 110); },
+  tpGlug() { [240, 190, 260].forEach((f, i) => this.tone(f, 0.09, 'sine', 0.05, f * 0.7, i * 0.08)); },
+  tpScoop() { this.noise(0.16, { f: 500, to: 1500, vol: 0.07 }); this.tone(320, 0.12, 'sine', 0.04, 620); },
+  tpThrow() { this.noise(0.24, { f: 1700, to: 500, vol: 0.08 }); },
+  tpWave() { this.noise(1.5, { f: 260, to: 1300, vol: 0.13 }); },
+  tpKing() { this.tone(110, 0.5, 'sawtooth', 0.07, 70); this.tone(165, 0.4, 'square', 0.03, 92); this.noise(0.4, { f: 500, to: 150, vol: 0.08 }); },
+  tpHaha() { [180, 150, 180, 130].forEach((f, i) => this.tone(f, 0.13, 'sawtooth', 0.05, f * 0.8, i * 0.15)); },
+  tpClack() { this.tone(900, 0.04, 'square', 0.04, 500); this.tone(620, 0.05, 'square', 0.035, 300, 0.05); },
+  tpSlam() { this.noise(0.3, { f: 380, to: 80, vol: 0.16 }); this.tone(66, 0.28, 'sine', 0.14, 36); },
+  tpSnore() { this.noise(0.8, { f: 160, to: 320, vol: 0.05 }); this.tone(62, 0.7, 'sawtooth', 0.02, 84); },
+  tpNail() { this.tone(520, 0.05, 'square', 0.04, 260); this.noise(0.06, { f: 1800, to: 600, vol: 0.07 }); },
+  tpWin() { [0, 4, 7, 12, 16, 19].forEach((n, i) => this.tone(294 * Math.pow(2, n / 12), 0.4, 'triangle', 0.05, null, i * 0.08)); },
+});
 
-/* ---------- little text pops and news ---------- */
-function tidedigNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || TIDEDIG.newsLife }; }
-function tidedigPop(st, x, y, s, col, size) {
-  size = size || 18;
-  for (let k = 0; k < 4; k++) {
-    const q = st.pops.find(q => q.t < 0.9 && Math.abs(q.x - x) < 110 && Math.abs((q.y - q.t * 26) - y) < (q.size + size) * 0.6);
-    if (!q) break;
-    y = q.y - q.t * 26 - (q.size + size) * 0.65;
-  }
-  st.pops.push({ x, y, s, col: col || C.gold, size, t: 0 });
-}
-function tidedigSand(st, x, y, n, dir) {
-  for (let i = 0; i < n; i++) st.parts.push({ x, y, vx: dir * (40 + Math.random() * 120) + (Math.random() - 0.5) * 40, vy: -160 - Math.random() * 220, life: 0.7, max: 0.7, col: Math.random() < 0.5 ? '#e0b96c' : '#c99a58', r: 1.6 + Math.random() * 2, g: 900 });
-}
-function tidedigDrops(st, x, y, n, col) {
-  for (let i = 0; i < n; i++) st.parts.push({ x, y, vx: (Math.random() - 0.5) * 160, vy: -80 - Math.random() * 200, life: 0.55, max: 0.55, col: col || (i % 2 ? 'rgba(120,215,240,0.85)' : 'rgba(225,248,255,0.85)'), r: 1.2 + Math.random() * 1.6, g: 800 });
-}
-function tidedigUsed(st, s) { if (!st.stats.gold.includes(s)) st.stats.gold.push(s); }
-
-/* ---------- the waves ---------- */
-function tidedigWaveCfg(st) {
-  const wv = st.wv, r = wv.ramp;
-  if (!r) return { every: wv.every, pour: wv.pour, reach: wv.reach };
-  const k = clamp(st.roomT / r.over, 0, 1);   // the tide comes in as the room goes on
-  return { every: wv.every + (r.every - wv.every) * k, pour: wv.pour + (r.pour - wv.pour) * k, reach: wv.reach + (r.reach - wv.reach) * k };
-}
-function tidedigWaves(st, dt) {
-  const w = st.wave, cf = tidedigWaveCfg(st);
-  w.swell = approach(w.swell, w.ph === 'swell' || w.ph === 'rush' ? 1 : 0, dt * 1.6);
-  if (w.ph === 'calm') {
-    w.t -= dt;
-    if (w.t <= TIDEDIG.swellT) {
-      w.ph = 'swell'; w.n++;
-      w.big = !!st.wv.big && w.n % st.wv.big === 0;
-      w.reach = cf.reach - (w.big ? 30 : 0);
-      Sfx.play(w.big ? 'tidedigBigWave' : 'tidedigSwell');
-    }
-  } else if (w.ph === 'swell') {
-    w.t -= dt;
-    if (w.t <= 0) { w.ph = 'rush'; w.front = st.seaX; w.poured = []; w.hitWall = false; Sfx.play('tidedigRush'); }
-  } else if (w.ph === 'rush') {
-    let nf = w.front - TIDEDIG.rushV * (w.big ? 1.15 : 1) * dt;
-    const wl = st.wall;
-    if (wl && !w.hitWall && nf <= wl.x + 14 && w.front > wl.x + 14) {
-      w.hitWall = true;
-      if (wl.lv >= 1 && !w.big) {
-        nf = wl.x + 14; wl.lv--; wl.prog = 0; wl.anim = 1;
-        st.stats.blocked++;
-        tidedigPop(st, wl.x, tidedigSurf() - 40, 'The wall held!', '#bff4ff', 17); Sfx.play('tidedigWallHold');
-        tidedigDrops(st, wl.x + 10, tidedigSurf() - 10, 12);
-        w.ph = 'hold'; w.t = TIDEDIG.holdT; w.front = nf; return;
-      }
-      if (wl.lv >= 1 && w.big) { wl.lv = 0; wl.prog = 0; wl.anim = 1; tidedigPop(st, wl.x, tidedigSurf() - 40, 'Whoosh! Over the wall!', '#bff4ff', 17); tidedigDrops(st, wl.x, tidedigSurf() - 10, 16); }
-    }
-    w.front = nf;
-    for (const h of st.holes) {
-      if (h.depth <= 0 || w.poured.includes(h) || w.front > h.cx) continue;
-      w.poured.push(h);
-      let pour = (w.big ? st.wv.bigPour : cf.pour) * (w.big && wl && w.hitWall ? 0.75 : 1);
-      const cap = h.depth * T, was = h.water;
-      h.water = Math.min(cap, h.water + pour);
-      if (h.water > was + 0.5) {
-        h.pourFx = 1;
-        tidedigPop(st, h.cx, tidedigSurf() - 34, h.chest.opened ? 'Splash!' : 'Splash! Water in the hole!', '#bff4ff', 16);
-        tidedigDrops(st, h.cx, tidedigSurf() - 4, 10);
-        Sfx.play('tidedigPour');
-        st.stats.waves++;
-      }
-    }
-    if (w.front <= w.reach) { w.front = w.reach; w.ph = 'hold'; w.t = TIDEDIG.holdT; }
-  } else if (w.ph === 'hold') {
-    w.t -= dt; if (w.t <= 0) w.ph = 'back';
-  } else if (w.ph === 'back') {
-    w.front += TIDEDIG.backV * dt;
-    if (w.front >= st.seaX) { w.front = st.seaX; w.ph = 'calm'; w.t = cf.every; }
-  }
-}
-// the seconds until the next wave reaches the beach (for the HUD and the brain)
-function tidedigWaveIn(st) {
-  const w = st.wave;
-  if (w.ph === 'calm') return w.t;
-  if (w.ph === 'swell') return w.t;
-  return 0;
-}
-
-/* ---------- digging ---------- */
-function tidedigDig(st, p, h) {
-  const P = st.pl[p.id];
-  if (P.strokeCD > 0) return true;
-  P.strokeCD = TIDEDIG.strokeCD; P.anim = 0.22;
-  st.stats.strokes[p.id]++; st.room.strokes++;
-  const ch = h.chest;
-  if (h.depth >= ch.depth) {
-    // the chest!
-    ch.hit = (ch.hit || 0) + 1;
-    Sfx.play('tidedigClunk', p.id);
-    tidedigPop(st, h.cx, tidedigBottom(h) - 30, 'CLUNK!', '#ffe9a8', 18);
-    if (ch.haul) { tidedigStartHaul(st, h); return true; }
-    tidedigOpenChest(st, h);
-    return true;
-  }
-  if (h.water >= TIDEDIG.stopW) {
-    tidedigPop(st, h.cx, tidedigWaterTop(h) - 24, 'Glub!', '#9fe3ff', 18); Sfx.play('tidedigGlub', p.id);
-    tidedigDrops(st, h.cx, tidedigWaterTop(h), 6);
-    return true;
-  }
-  const slow = clamp(1 - h.water / TIDEDIG.slowW, 0.15, 1);
-  const pow = (st.gold.shovel ? TIDEDIG.goldShovel : 1) * slow;
-  h.prog += pow / tidedigTileCost(h.depth);
-  const side = h.cx < W / 2 ? -1 : 1, pileDir = st.seaX > h.cx ? -1 : 1;
-  tidedigSand(st, h.cx, tidedigBottom(h) - 6, 3, pileDir);
-  Sfx.play('tidedigDig', p.id);
-  if (h.water > 0.5) tidedigDrops(st, h.cx, tidedigWaterTop(h), 3);
-  if (h.prog >= 1) {
-    h.prog = 0;
-    const r = TIDEDIG.S + h.depth;
-    G.level.grid[r][h.c] = h.depth === 0 ? st.mouth : '.';
-    h.depth++; h.pile = Math.min(6, h.pile + 1);
-    st.stats.tiles[p.id]++;
-    // (water spreads out over the new, bigger hole floor: the same water fills a little less of it)
-    Sfx.play('tidedigTile', p.id);
-    if (h.depth === 1) tidedigPop(st, h.cx, tidedigSurf() - 30, 'Dig dig!', '#ffe9a8', 15);
-  }
-  void side;
-  return true;
-}
-function tidedigOpenChest(st, h) {
-  const ch = h.chest;
-  ch.opened = true; ch.open = 0.01;
-  st.stats.chests++;
-  Sfx.play('tidedigTreasure');
-  rumble(0, 0.2, 0.5, 200); rumble(1, 0.2, 0.5, 200);
-  tidedigPop(st, h.cx, tidedigSurf() - 50, ch.big ? 'The BIG treasure!' : 'Treasure!', C.gold, 24);
-  tidedigSpill(st, h, ch.coins, ch.haul ? tidedigSurf() - 20 : tidedigSurf() - 6);
-  if (st.polly) { st.polly.say = ch.big ? 'Squawk! Riches!' : 'Squawk! Treasure!'; st.polly.sayT = 2; }
-}
-// coins burst out of the hole's mouth and land on the sand on both sides (never in a hole, never in the sea)
-function tidedigSpill(st, h, n, y0) {
-  for (let i = 0; i < n; i++) {
-    const side = i % 2 ? 1 : -1, sp = 50 + (i * 37 % 100) / 100 * 210 + Math.random() * 30;
-    st.coins.push({ x: h.cx + (Math.random() - 0.5) * 8, y: y0, vx: side * sp, vy: -420 - Math.random() * 300 - (i % 3) * 40, st: 'fly', t: 0, spin: Math.random() * 6, delay: i * 0.035 });
-  }
-}
-function tidedigGroundY(st, x) {
-  const c = clamp(Math.floor(x / T), 0, COLS - 1), g = G.level.grid;
-  for (let r = 0; r < ROWS; r++) if (g[r][c] === '#') return r * T;
-  return H;
-}
-function tidedigCoins(st, dt) {
-  for (let i = st.coins.length - 1; i >= 0; i--) {
-    const q = st.coins[i];
-    if (q.delay > 0) { q.delay -= dt; continue; }
-    q.t += dt; q.spin += dt * 8;
-    if (q.st === 'fly') {
-      q.vy += TIDEDIG.coinG * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-      if (q.x < st.minX) { q.x = st.minX; q.vx = Math.abs(q.vx) * 0.5; }
-      if (q.x > st.maxX) { q.x = st.maxX; q.vx = -Math.abs(q.vx) * 0.5; }
-      if (q.vy > 0) {
-        // over an open hole: hop off its edge to the nearer side
-        const h = tidedigHoleAt(st, q.x);
-        if (h && h.depth > 0 && q.y > tidedigSurf() - 12) { q.x = h.cx + (q.x < h.cx ? -T / 2 - 8 : T / 2 + 8); q.vx *= 0.3; }
-        const gy = tidedigGroundY(st, q.x) - TIDEDIG.coinR;
-        if (q.y >= gy) {
-          q.y = gy;
-          if (q.vy > 260) { q.vy *= -0.35; q.vx *= 0.6; if (q.t < 2.5) Sfx.play('tidedigClink'); }
-          else { q.vy = 0; q.vx = 0; q.st = 'rest'; }
-        }
-      }
-    }
-    // picked up by walking over it
-    for (const p of G.players) {
-      if (!p.alive || q.t < 0.25) continue;
-      if (rectHit(p, q.x - TIDEDIG.coinR, q.y - TIDEDIG.coinR, TIDEDIG.coinR * 2, TIDEDIG.coinR * 2)) {
-        st.coins.splice(i, 1);
-        st.stats.stash++; st.stats.picked[p.id]++;
-        Sfx.play('tidedigCoin', p.id);
-        st.parts.push({ x: q.x, y: q.y, vx: 0, vy: -60, life: 0.5, max: 0.5, col: C.gold, r: 6, g: 0, ring: true });
-        break;
-      }
-    }
-  }
-}
-
-/* ---------- the bucket ---------- */
-function tidedigDumpAt(st, p) { const x = tidedigCx(p); return st.dumps.find(d => x >= d.x0 && x <= d.x1) || null; }
-function tidedigScoopHole(st, p) {
-  if (!tidedigOnSurface(p)) return null;
-  let best = null;
-  for (const h of st.holes) {
-    if (h.depth <= 0) continue;
-    const d = Math.abs(tidedigCx(p) - h.cx);
-    if (d <= TIDEDIG.edge && (!best || d < best.d)) best = { h, d };
-  }
-  return best && best.h;
-}
-function tidedigShoo(st, p) {
-  let best = null;
-  for (const cr of st.crabs) {
-    if (!cr.shooable()) continue;
-    const d = Math.abs(cr.x - tidedigCx(p)), dy = Math.abs(tidedigSurf() - tidedigFeet(p));
-    if (d <= TIDEDIG.shooR && dy < 70 && (!best || d < best.d)) best = { cr, d };
-  }
-  if (!best) return false;
-  tidedigScare(st, best.cr, p.id, 'Shoo!');
-  return true;
-}
-// the action: what it does depends on your job and where you stand
-function tidedigAct(st, p) {
-  const P = st.pl[p.id];
-  const fresh = p.pendingAct, held = p.input.act;
-  if (fresh) { P.lastAct = st.roomT; }
-  if (st.phase === 'haul') {
-    // hauling: held at a post it pulls the rope (tidedigHaulStep); a tap anywhere else can still shoo a crab
-    if (fresh) { p.pendingAct = false; if (!st.haul.posts.some(x => Math.abs(tidedigCx(p) - x) < 20)) tidedigShoo(st, p); }
-    return;
-  }
-  if (st.phase !== 'play') return;
-  if (p.id === st.digger) {
-    const h = st.holes.find(h => !h.chest.opened && tidedigAtSpot(st, p, h));
-    if (h && (fresh || held)) { p.pendingAct = false; tidedigDig(st, p, h); return; }
-    if (fresh) {
-      p.pendingAct = false;
-      if (tidedigShoo(st, p)) return;
-      const nh = st.holes.find(h => !h.chest.opened && Math.abs(tidedigCx(p) - h.cx) < 40);
-      if (nh && !tidedigIn(st, p) && nh.depth === 0) tidedigPop(st, nh.cx, tidedigSurf() - 50, 'Stand on the X!', C.paper, 14);
-      else if (!tidedigIn(st, p)) tidedigPop(st, tidedigCx(p), p.y - 16, 'Find an X to dig!', C.paper, 13);
-    }
-    return;
-  }
-  // the bailer
-  if (P.act > 0) { p.pendingAct = false; return; }
-  if (fresh) {
-    p.pendingAct = false;
-    if (P.bucket > 0) {
-      const d = tidedigDumpAt(st, p);
-      if (d) {
-        P.bucket = 0; P.act = TIDEDIG.dumpT; P.actKind = 'dump';
-        st.stats.buckets[p.id]++;
-        tidedigPop(st, tidedigCx(p) + (d.kind === 'sea' ? 20 : 0), p.y - 14, 'Sploosh!', '#bff4ff', 16);
-        tidedigDrops(st, tidedigCx(p) + p.face * 18, p.y + 6, 12);
-        Sfx.play('tidedigDump', p.id);
-        return;
-      }
-      if (tidedigShoo(st, p)) return;
-      tidedigPop(st, tidedigCx(p), p.y - 16, st.pools.length ? 'Dump it in the sea or the rock pool!' : 'Dump it in the sea!', C.paper, 13);
-      return;
-    }
-    if (tidedigShoo(st, p)) return;
-    const h = tidedigScoopHole(st, p);
-    if (h) {
-      if (h.water < 0.5) { tidedigPop(st, h.cx, tidedigSurf() - 34, 'No water yet!', C.paper, 13); return; }
-      const amt = Math.min(h.water, st.gold.bucket ? TIDEDIG.goldScoop : TIDEDIG.scoop);
-      h.water -= amt; P.bucket = amt; P.act = TIDEDIG.scoopT; P.actKind = 'scoop'; p.face = h.cx > tidedigCx(p) ? 1 : -1;
-      st.stats.scoops[p.id]++;
-      tidedigDrops(st, h.cx, tidedigWaterTop(h), 5);
-      Sfx.play('tidedigScoop', p.id);
-      return;
-    }
-  }
-  // the sand wall: hold (or tap) at the wall spot
-  const wl = st.wall;
-  if (wl && (fresh || held) && P.bucket <= 0 && tidedigOnSurface(p) && Math.abs(tidedigCx(p) - wl.x) < 30 && wl.lv < TIDEDIG.wallMax) {
-    p.pendingAct = false;
-    P.patT -= 1 / 120;
-    if (P.patT <= 0) { P.patT = 0.22; Sfx.play('tidedigPat', p.id); tidedigSand(st, wl.x, tidedigSurf() - 6, 2, 0); }
-    wl.prog += (1 / 120) / TIDEDIG.patT; wl.anim = 0.4;
-    if (wl.prog >= 1) {
-      wl.prog = 0; wl.lv++;
-      tidedigPop(st, wl.x, tidedigSurf() - 40 - wl.lv * 10, 'Sand wall!', '#ffe9a8', 15);
-      Sfx.play('tidedigWallUp', p.id);
-    }
-    return;
-  }
-  if (fresh) {
-    const nearHole = st.holes.some(h => h.depth > 0 && Math.abs(tidedigCx(p) - h.cx) < 70);
-    // (the same tip again while it is still up would only stack copies of it)
-    const tip = nearHole ? 'Stand right by the hole!' : 'Scoop water out of a hole!';
-    if (!st.pops.some(q => q.s === tip && q.t < 0.9)) tidedigPop(st, tidedigCx(p), p.y - 16, tip, C.paper, 13);
-  }
-}
-
-/* ---------- crabs ---------- */
-function tidedigMakeCrab(st, b) {
-  const cr = { x: b.x, home: b.x, dir: -b.side, ph: 'peek', t: 0, target: null, coin: false, from: null, legs: Math.random() * 6, hopY: 0, id: st.crabNext++ };
-  cr.shooable = () => cr.ph === 'out' || cr.ph === 'grab' || cr.ph === 'home';
-  return cr;
-}
-function tidedigCrabTarget(st, cr) {
-  let best = null;
-  for (const q of st.coins) {
-    if (q.st !== 'rest' || q.delay > 0) continue;
-    if (st.crabs.some(o => o !== cr && o.target === q)) continue;
-    const d = Math.abs(q.x - cr.x);
-    if (!best || d < best.d) best = { q, d };
-  }
-  if (best) return best.q;
-  if (st.stats.stash > 0 && !st.crabs.some(o => o !== cr && o.target === 'stash')) return 'stash';
-  return null;
-}
-function tidedigScare(st, cr, by, word) {
-  if (cr.coin) {
-    cr.coin = false;
-    st.coins.push({ x: cr.x, y: tidedigSurf() - 26, vx: (Math.random() - 0.5) * 120, vy: -300, st: 'fly', t: 0.3, spin: 0, delay: 0 });
-  }
-  cr.ph = 'flee'; cr.t = 0; cr.target = null;
-  if (by >= 0) st.stats.shoos[by]++;
-  else st.stats.pollyShoos++;
-  tidedigPop(st, cr.x, tidedigSurf() - 40, word || 'Shoo!', '#ffd0b0', 17);
-  Sfx.play('tidedigShoo', by >= 0 ? by : 0);
-}
-function tidedigCrabs(st, dt) {
-  const cf = st.crabCfg;
-  if (!cf || !st.burrows.length) return;
-  st.crabT -= dt;
-  const active = st.crabs.filter(c => c.ph !== 'gone').length;
-  const prize = st.coins.some(q => q.st === 'rest') || st.stats.stash > 0;
-  if (st.crabT <= 0 && active < cf.max && prize && st.phase === 'play') {
-    st.crabT = cf.every * (0.8 + Math.random() * 0.4);
-    const b = st.burrows[st.crabNext % st.burrows.length];
-    st.crabs.push(tidedigMakeCrab(st, b));
-  }
-  const surf = tidedigSurf();
-  for (let i = st.crabs.length - 1; i >= 0; i--) {
-    const cr = st.crabs[i];
-    cr.t += dt;
-    let v = 0;
-    if (cr.ph === 'peek') { if (cr.t > TIDEDIG.crabPeek) { cr.ph = 'out'; cr.t = 0; cr.target = tidedigCrabTarget(st, cr); } }
-    else if (cr.ph === 'out') {
-      if (!cr.target || (cr.target !== 'stash' && !st.coins.includes(cr.target)) || (cr.target === 'stash' && st.stats.stash <= 0) || (cr.target !== 'stash' && cr.target.st !== 'rest')) cr.target = tidedigCrabTarget(st, cr);
-      if (!cr.target) { cr.ph = 'flee'; cr.t = 0; }
-      else {
-        const tx = cr.target === 'stash' ? st.stashX : cr.target.x, d = tx - cr.x;
-        if (Math.abs(d) < 6) { cr.ph = 'grab'; cr.t = 0; }
-        else v = Math.sign(d) * TIDEDIG.crabOut;
-      }
-    } else if (cr.ph === 'grab') {
-      const ok = cr.target === 'stash' ? st.stats.stash > 0 : st.coins.includes(cr.target);
-      if (!ok) { cr.ph = 'out'; cr.t = 0; cr.target = null; }
-      else if (cr.t >= TIDEDIG.crabGrab) {
-        if (cr.target === 'stash') { st.stats.stash--; cr.from = 'stash'; tidedigPop(st, st.stashX, surf - 46, 'Hee hee!', '#ffb08a', 14); }
-        else { st.coins.splice(st.coins.indexOf(cr.target), 1); cr.from = 'sand'; }
-        cr.coin = true; cr.ph = 'home'; cr.t = 0; cr.target = null; Sfx.play('tidedigSnip');
-      }
-    } else if (cr.ph === 'home' || cr.ph === 'flee') {
-      const d = cr.home - cr.x;
-      if (Math.abs(d) < 5) {
-        if (cr.coin) {
-          st.stats.steals++; st.room.steals++;
-          tidedigPop(st, cr.x, surf - 44, 'Crab steal! -1', '#ffb08a', 15); Sfx.play('tidedigSteal');
-        }
-        st.crabs.splice(i, 1);
-        if (cr.ph === 'flee') st.crabT = Math.max(st.crabT, 2.5);
-        continue;
-      }
-      v = Math.sign(d) * (cr.ph === 'flee' ? TIDEDIG.crabFlee : TIDEDIG.crabHome);
-    }
-    if (v) { cr.x += v * dt; cr.dir = Math.sign(v); cr.legs += dt * Math.abs(v) / 6; }
-    // hop over open holes
-    const h = tidedigHoleAt(st, cr.x);
-    cr.hopY = approach(cr.hopY, h && h.depth > 0 ? 12 : 0, dt * 120);
-  }
-}
-// a jump that lands next to a crab scares it (any player)
-function tidedigStomps(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (p.alive && p.grounded && !P.wasG && p.lastVy > 220 && Math.abs(tidedigFeet(p) - tidedigSurf()) < 6) {
-      for (const cr of st.crabs) if (cr.shooable() && Math.abs(cr.x - tidedigCx(p)) < TIDEDIG.stompR) tidedigScare(st, cr, p.id, 'Eek! Scuttle!');
-    }
-    P.wasG = p.grounded;
-  }
-}
-// Captain Polly (gold help): flies to any crab with a coin (or grabbing one) and shoos it
-function tidedigPolly(st, dt) {
-  const pp = st.polly;
-  pp.t += dt; if (pp.sayT > 0) pp.sayT -= dt;
-  let tx = pp.home.x, ty = pp.home.y;
-  if (st.gold.polly) {
-    if (pp.target && (!st.crabs.includes(pp.target) || !pp.target.shooable())) pp.target = null;
-    if (!pp.target) pp.target = st.crabs.find(c => c.coin || c.ph === 'grab') || null;
-    if (pp.target) {
-      tx = pp.target.x; ty = tidedigSurf() - 34;
-      if (Math.hypot(tx - pp.x, ty - pp.y) < 24) { tidedigScare(st, pp.target, -1, 'Squawk! Shoo!'); pp.target = null; pp.say = 'Squawk!'; pp.sayT = 1.2; }
-    }
-  }
-  const sp = st.gold.polly && pp.target ? 300 : 140, dx = tx - pp.x, dy = ty - pp.y, d = Math.hypot(dx, dy);
-  if (d > 1) { const m = Math.min(d, sp * dt); pp.x += dx / d * m; pp.y += dy / d * m; if (Math.abs(dx) > 2) pp.face = Math.sign(dx); }
-}
-
-/* ---------- the big chest (Skull Rock Lagoon): both haul it up on the rope ---------- */
-function tidedigStartHaul(st, h) {
-  if (st.haul) return;
-  const posts = st.posts.length >= 2 ? st.posts.slice(0, 2).sort((a, b) => a - b) : [h.cx - 60, h.cx + 60];
-  // either player may take either post: by[k] is who holds post k right now (-1: nobody)
-  st.haul = { h, prog: 0, posts, by: [-1, -1], held: [false, false], t: 0 };
-  st.phase = 'haul';
-  tidedigNews(st, 'Too heavy! Both hold ' + (cpuSolo() ? 'the action' : 'your action') + ' on a rope post to haul it up!', false, 5);
-  st.polly.say = 'Squawk! Here\'s a rope!'; st.polly.sayT = 2.5;
-  Sfx.play('tidedigRope');
-}
-// is p holding the rope at post x (standing by it on the sand with the action held)?
-const tidedigOnPost = (p, x) => p.alive && p.input.act && tidedigOnSurface(p) && Math.abs(tidedigCx(p) - x) < 20;
-// the post each player should take: the one they hold, else the one the partner isn't taking (left player, left post)
-function tidedigPostFor(st, id) {
-  const hl = st.haul, ps = hl.posts, mine = hl.by.indexOf(id), theirs = hl.by.indexOf(1 - id);
-  if (mine >= 0) return ps[mine];
-  if (theirs >= 0) return ps[1 - theirs];
-  const a = G.players[id], b = G.players[1 - id], ax = tidedigCx(a), bx = tidedigCx(b);
-  const left = ax < bx || (ax === bx && id === 0);
-  return ps[left ? 0 : 1];
-}
-function tidedigHaulStep(st, dt) {
-  const hl = st.haul;
-  hl.t += dt;
-  const by = [-1, -1];
-  for (let k = 0; k < 2; k++) {
-    // (one player per post: a player on both counts only for the nearer one)
-    for (const p of G.players) if (tidedigOnPost(p, hl.posts[k]) && by[1 - k] !== p.id) { by[k] = p.id; break; }
-  }
-  hl.by = by;
-  hl.held = [by.includes(0), by.includes(1)];
-  if (by[0] >= 0 && by[1] >= 0) {
-    const was = hl.prog;
-    hl.prog = Math.min(1, hl.prog + dt / TIDEDIG.haulT);
-    if (Math.floor(was * 6) !== Math.floor(hl.prog * 6)) Sfx.play('tidedigHeave');   // (the haul bar says HEAVE!)
-  } else if (by[0] >= 0 || by[1] >= 0) hl.prog = Math.max(0, hl.prog - dt * 0.05);
-  hl.h.chest.lift = hl.prog;
-  if (hl.prog >= 1) {
-    st.phase = 'play'; st.haul = null;
-    tidedigOpenChest(st, hl.h);
-    tidedigNews(st, 'You hauled the big chest up together!', false, 3);
-  }
-}
-
-/* ---------- the plan: each player's job right now (hint chips, Polly and the computer all read it) ---------- */
-function tidedigJob(k, x, extra) { return Object.assign({ k, x }, extra || {}); }
-function tidedigActive(st) {
-  const D = G.players[st.digger];
-  const inH = tidedigIn(st, D);
-  if (inH && !inH.chest.opened) return inH;
-  for (const i of st.order) if (!st.holes[i].chest.opened) return st.holes[i];
-  return null;
-}
-function tidedigNearestCoin(st, p) {
-  let best = null;
-  for (const q of st.coins) { const d = Math.abs(q.x - tidedigCx(p)) + Math.abs(q.y - p.y) * 0.5; if (!best || d < best.d) best = { q, d }; }
-  return best && best.q;
-}
-function tidedigThreat(st) {
-  // the most urgent crab: one carrying a coin home, or grabbing one
-  let best = null;
-  for (const cr of st.crabs) {
-    if (!cr.shooable()) continue;
-    const u = cr.coin ? Math.abs(cr.home - cr.x) : cr.ph === 'grab' ? 30 : cr.target === 'stash' ? Math.abs(st.stashX - cr.x) + 40 : 9999;
-    if (u < 9999 && (!best || u < best.u)) best = { cr, u };
-  }
-  return best && best.cr;
-}
-function tidedigPlan(st) {
-  const jobs = [null, null];
-  const D = G.players[st.digger], B = G.players[st.bailer], h = tidedigActive(st);
-  // ----- the digger -----
-  const dIn = tidedigIn(st, D);
-  if (st.phase === 'haul') jobs[st.digger] = tidedigJob('haul', tidedigPostFor(st, st.digger), { hole: dIn });
-  else if (dIn && (dIn.chest.opened || dIn !== h)) jobs[st.digger] = tidedigJob('climb', h ? h.cx : W / 2, { hole: dIn });
-  else if (h && (dIn === h || tidedigAtSpot(st, D, h))) jobs[st.digger] = tidedigJob(h.water >= TIDEDIG.stopW ? 'wait' : 'dig', h.cx, { hole: h });
-  else if (tidedigLoose(st)) { const q = tidedigNearestCoin(st, D); jobs[st.digger] = tidedigJob('coins', q.x, { coin: q }); }
-  else if (h) jobs[st.digger] = tidedigJob('goX', h.cx, { hole: h });
-  else jobs[st.digger] = tidedigJob('idle', D.x);
-  // ----- the bailer -----
-  const P = st.pl[st.bailer], thr = tidedigThreat(st), wl = st.wall, w = st.wave;
-  const wet = st.holes.filter(q => q.depth > 0 && !q.chest.opened && q.water > 0.5).sort((a, b) => (b === h) - (a === h) || b.water - a.water)[0] || null;
-  const dumpTo = () => { let best = null; for (const d of st.dumps) { const x = clamp(tidedigCx(B), d.x0 + 14, d.x1 - 14), dd = Math.abs(x - tidedigCx(B)); if (!best || dd < best.dd) best = { d, x: d.kind === 'sea' ? Math.max(x, d.x0 + 18) : x, dd }; } return best; };
-  if (st.phase === 'haul' && !(thr && thr.coin)) jobs[st.bailer] = tidedigJob('haul', tidedigPostFor(st, st.bailer));
-  else if (thr && (thr.coin || thr.ph === 'grab' || Math.abs(thr.x - tidedigCx(B)) < 160)) jobs[st.bailer] = tidedigJob('shoo', thr.x, { crab: thr });
-  else if (P.bucket > 0) { const d = dumpTo(); jobs[st.bailer] = tidedigJob('dump', d.x, { dump: d.d }); }
-  else if (wet && (wet.water >= 4 || wet === h && !wl)) jobs[st.bailer] = tidedigJob('scoop', wet.cx, { hole: wet });
-  else if (wl && wl.lv < TIDEDIG.wallMax && h && (w.ph === 'calm' || w.ph === 'swell')) jobs[st.bailer] = tidedigJob('wall', wl.x);
-  else if (wet) jobs[st.bailer] = tidedigJob('scoop', wet.cx, { hole: wet });
-  else if (tidedigLoose(st)) { const q = tidedigNearestCoin(st, B); jobs[st.bailer] = tidedigJob('coins', q.x, { coin: q }); }
-  else if (thr) jobs[st.bailer] = tidedigJob('shoo', thr.x, { crab: thr });
-  else jobs[st.bailer] = tidedigJob('ready', h ? h.cx + (st.seaX > h.cx ? 36 : -36) : B.x, { hole: h });
-  return { jobs, h };
-}
-// the hint line for a job, in that player's own keys
-function tidedigSay(st, id, j) {
-  const a = tidedigKey(id, 'act'), u = tidedigKey(id, 'up'), o = 1 - id, oc = tidedigCpu(o);
-  switch (j.k) {
-    case 'dig': return 'Dig! Hold ' + a;
-    case 'wait': return oc ? 'Glub! ' + NAMES[o] + ' is bailing the hole' : 'Glub! Too much water: ' + NAMES[o] + ', bail it out!';
-    case 'climb': return 'Climb out: hold ' + u;
-    case 'goX': return j.hole && j.hole.depth > 0 ? 'Hop into your hole and dig!' : 'Go to the X and dig!';
-    case 'coins': return 'Grab the gold coins!';
-    case 'haul': return j.hole ? 'Climb out (hold ' + u + '), then hold ' + a + ' at a rope post!' : 'Hold ' + a + ' at the rope post' + (oc ? ' with ' + NAMES[o] : '') + '!';
-    case 'shoo': return j.crab && j.crab.coin ? 'Crab! Shoo it: ' + a + ' next to it' : 'Crab coming! Shoo it: ' + a;
-    case 'dump': return j.dump && j.dump.kind === 'pool' ? 'Dump it in the rock pool: ' + a : 'Dump it in the sea ➜ ' + a;
-    case 'scoop': return 'Scoop the water: ' + a + ' at the hole';
-    case 'wall': return 'Pat a sand wall: hold ' + a;
-    case 'ready': return 'Wait by the hole: waves are coming!';
-    default: return '';
-  }
-}
-
-/* ---------- gold help ---------- */
-function tidedigHelp(st, pl, dt) {
-  const R = st.room, D = G.players[st.digger], h = pl.h;
-  // a flood: the digger stuck by water for a while
-  const blocked = h && tidedigIn(st, D) === h && h.water >= TIDEDIG.stopW && !h.chest.opened;
-  if (blocked) { R.blockedT += dt; if (!h.flooded && R.blockedT >= TIDEDIG.floodT) { h.flooded = true; R.floods++; st.stats.floods++; } }
-  else { R.blockedT = 0; if (h) h.flooded = false; }
-  if (!st.gold.bucket && R.floods >= TIDEDIG.floodGold) {
-    st.gold.bucket = true; tidedigUsed(st, 'Gold bucket');
-    tidedigNews(st, 'Gold bucket! Bigger scoops for ' + NAMES[st.bailer] + ', and no slow-down', true, 4.5); Sfx.play('tidedigGold');
-  }
-  if (!st.gold.polly && R.steals >= TIDEDIG.stealGold) {
-    st.gold.polly = true; tidedigUsed(st, 'Captain Polly');
-    tidedigNews(st, 'Captain Polly the parrot will chase the crabs!', true, 4.5); Sfx.play('tidedigGold');
-    st.polly.say = 'Squawk! Leave it to me!'; st.polly.sayT = 2.5;
-  }
-  if (!st.gold.shovel && st.roomT >= TIDEDIG.shovelAfter && tidedigOpenLeft(st).length && R.strokes > 4) {
-    st.gold.shovel = true; tidedigUsed(st, 'Gold shovel');
-    tidedigNews(st, 'Gold shovel! ' + NAMES[st.digger] + ' digs faster now', true, 4.5); Sfx.play('tidedigGold');
-  }
-}
-
-/* ---------- the tick ---------- */
-function tidedigWin(st) {
-  st.phase = 'won'; st.winT = 0;
-  st.stats.roomT[st.k] = st.roomT;
-  Sfx.play('tidedigRoom'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) confetti(st.stashX, tidedigSurf() - 20);
-  st.polly.say = G.level.def.roomIndex >= G.level.def.roomCount - 1 ? 'Squawk! Rich pirates!' : 'Squawk! Well dug!'; st.polly.sayT = 2;
-}
-function tidedigPre(st, dt) {
-  if (st.phase === 'won') {
-    st.winT += dt; st.winTick++;
-    for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; p.input.left = p.input.right = p.input.jump = false; }
-    if (st.winT < 1.0 && st.winTick % 14 === 0) confetti(st.stashX, tidedigSurf() - 20);
-    if (st.winT >= TIDEDIG.winHold) { const L = G.level; if (L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear(); }
-    return;
-  }
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    P.strokeCD -= dt; P.popCD -= dt; if (P.anim > 0) P.anim -= dt; if (P.act > 0) P.act -= dt;
-    if (!p.alive) continue;
-    // the digger climbs out of a hole with ▲ / jump held, and pops out sideways at the top
-    const h = p.id === st.digger ? tidedigIn(st, p) : null;
-    if (h && (p.input.jump || p.input.up) && st.phase !== 'won') {
-      p.vy = Math.min(p.vy, -TIDEDIG.climbV); p.jumping = false;
-      if (tidedigFeet(p) < tidedigSurf() + 12 && P.popCD <= 0) {
-        const dir = p.input.right ? 1 : p.input.left ? -1 : (p.face || 1);
-        p.vy = -TIDEDIG.popV; p.vx = dir * TIDEDIG.popVx; p.carryVx = dir * TIDEDIG.popVx; P.popCD = 0.5; p.face = dir;
-        tidedigSand(st, tidedigCx(p), tidedigSurf(), 4, dir);
-      }
-    }
-  }
-}
-function tidedigStep(st, dt) {
-  if (st.phase === 'won') return;
-  const intro = G.introT > 0;
-  st.roomT += dt; st.stepT += dt;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    // a full bucket is heavy
-    if (p.id === st.bailer && P.bucket > 0 && !st.gold.bucket) p.vx = clamp(p.vx, -TIDEDIG.carryMax, TIDEDIG.carryMax);
-    // water floats the digger up
-    const h = p.id === st.digger ? tidedigIn(st, p) : null;
-    if (h && h.water > 0) {
-      const fy = tidedigWaterTop(h) + TIDEDIG.floatSub;
-      if (tidedigFeet(p) > fy && fy < tidedigBottom(h)) { p.y = fy - p.h; p.vy = Math.min(p.vy, 0); p.grounded = true; }
-    }
-    if (!intro) tidedigAct(st, p); else p.pendingAct = false;
-  }
-  tidedigStomps(st);
-  if (!intro) { tidedigWaves(st, dt); tidedigCrabs(st, dt); }
-  tidedigCoins(st, dt);
-  tidedigPolly(st, dt);
-  if (st.phase === 'haul') tidedigHaulStep(st, dt);
-  for (const h of st.holes) { h.pourFx = Math.max(0, h.pourFx - dt * 1.4); if (h.chest.opened && h.chest.open < 1) h.chest.open = Math.min(1, h.chest.open + dt * 3); }
-  if (st.wall) st.wall.anim = Math.max(0, st.wall.anim - dt * 2);
-  const pl = tidedigPlan(st);
-  // a job change restarts the hint chip timer
-  const key = pl.jobs.map(j => j ? j.k : '').join('/');
-  if (key !== st.jobKeyAll) { st.jobKeyAll = key; st.stepT = 0; }
-  if (!intro) tidedigHelp(st, pl, dt);
-  // done: every chest open, no coin loose, no crab with a coin
-  if (st.phase === 'play' && !tidedigOpenLeft(st).length && !st.coins.length && !st.crabs.some(c => c.coin)) tidedigWin(st);
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.3);
-  for (let i = st.parts.length - 1; i >= 0; i--) { const q = st.parts[i]; if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; } q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-  if ((G.tickN || 0) % 60 === 0) tidedigActLabels(st);
-}
-
-/* ---------- drawing ---------- */
-let tidedigBackCache = null;
-const TIDEDIG_SAND = ['#f6dc9a', '#ecca80', '#e0b96c', '#d3a75c', '#c79a52', '#b98c49', '#ab7f42'];
-function tidedigPalm(c, x, y, h, lean, t) {
-  // a curvy palm trunk with rings and a crown of leaves, coconuts under them
-  const tx = x + lean, ty = y - h;
-  c.strokeStyle = '#5e3a1c'; c.lineWidth = 15; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + lean * 0.2, y - h * 0.55, tx, ty); c.stroke();
-  c.strokeStyle = '#8a5a32'; c.lineWidth = 12;
-  c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + lean * 0.2, y - h * 0.55, tx, ty); c.stroke();
-  c.strokeStyle = 'rgba(255,220,170,0.25)'; c.lineWidth = 3;
-  c.beginPath(); c.moveTo(x - 3, y); c.quadraticCurveTo(x + lean * 0.2 - 3, y - h * 0.55, tx - 3, ty); c.stroke();
-  // its shadow on the sand
-  c.fillStyle = 'rgba(120,80,30,0.18)'; c.beginPath(); c.ellipse(x + 8, y, 30, 5, 0, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#a8703e'; c.lineWidth = 2;
-  for (let k = 0.12; k < 1; k += 0.11) {
-    const px = x + (tx - x) * k + lean * 0.2 * Math.sin(k * Math.PI) * 0.5, py = y - h * k;
-    c.beginPath(); c.moveTo(px - 6, py); c.lineTo(px + 6, py - 2); c.stroke();
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = -Math.PI / 2 + (i - 2.5) * 0.55 + Math.sin((t || 0) + i) * 0.02, len = 52 + (i % 2) * 10;
-    const ex = tx + Math.cos(a) * len * 1.2, ey = ty + Math.sin(a) * len * 0.5 + 22;
-    c.fillStyle = i % 2 ? '#3fae5a' : '#2f9a4c';
-    c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo((tx + ex) / 2, ty - 26 + Math.abs(i - 2.5) * 6, ex, ey);
-    c.quadraticCurveTo((tx + ex) / 2, ty - 8, tx, ty + 4); c.fill();
-    c.strokeStyle = 'rgba(20,90,40,0.55)'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(tx, ty + 2); c.quadraticCurveTo((tx + ex) / 2, ty - 16 + Math.abs(i - 2.5) * 6, ex, ey); c.stroke();
-  }
-  c.fillStyle = '#6b4a28'; for (const [dx, dy] of [[-5, 6], [5, 7], [0, 11]]) { c.beginPath(); c.arc(tx + dx, ty + dy, 5, 0, Math.PI * 2); c.fill(); }
-}
-function tidedigRockBlob(c, x, y, w, h, col, dark) {
-  // a faceted grey rock: lit top-left planes, a shaded right flank, cracks, specks, a cap of moss on the bigger ones
-  void dark;
-  dkRock(c, x, y, w, h / 2, col, Math.round(x * 7 + w), { moss: w > 40 ? '#5fae5a' : null, lw: 1.8 });
-  c.fillStyle = 'rgba(160,110,40,0.35)'; c.fillRect(x - w / 2 - 2, y - 1, w + 4, 3);
-}
-function tidedigPaintBack(c, st) {
-  const g = G.level.grid, S = TIDEDIG.S, surf = tidedigSurf();
-  // the sky
-  const sky = c.createLinearGradient(0, 0, 0, surf); sky.addColorStop(0, C.skyTop); sky.addColorStop(1, C.skyBot);
-  c.fillStyle = sky; c.fillRect(0, 0, W, surf + 10);
-  c.fillStyle = C.sunGlow; c.beginPath(); c.arc(640, 112, 70, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(640, 112, 54, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,248,210,0.3)';
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + 0.2, r1 = 44, r2 = 80 + (i % 2) * 14; c.beginPath(); c.moveTo(640 + Math.cos(a - 0.08) * r1, 112 + Math.sin(a - 0.08) * r1); c.lineTo(640 + Math.cos(a) * r2, 112 + Math.sin(a) * r2); c.lineTo(640 + Math.cos(a + 0.08) * r1, 112 + Math.sin(a + 0.08) * r1); c.closePath(); c.fill(); }
-  c.fillStyle = C.sun; c.beginPath(); c.arc(640, 112, 36, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.arc(632, 104, 20, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(255,214,120,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(640, 112, 36, 0, Math.PI * 2); c.stroke();
-  // the far sea and its horizon
-  const hz = 196;
-  const sea = c.createLinearGradient(0, hz, 0, surf); sea.addColorStop(0, '#2fb6d8'); sea.addColorStop(1, '#6fdbe0');
-  c.fillStyle = sea; c.fillRect(0, hz, W, surf - hz + 10);
-  // a hazy band at the horizon, then little wave curls that grow nearer the beach
-  c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, hz, W, 2); c.fillStyle = 'rgba(200,240,250,0.25)'; c.fillRect(0, hz + 2, W, 8);
-  c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineCap = 'round';
-  for (let i = 0; i < 30; i++) { const x = (i * 137) % W, y = hz + 10 + (i * 29) % (surf - hz - 16), k = (y - hz) / (surf - hz), w2 = 7 + k * 10; c.lineWidth = 1 + k * 1.2; c.beginPath(); c.moveTo(x - w2, y); c.quadraticCurveTo(x, y - 2 - k * 2, x + w2, y); c.stroke(); }
-  c.lineCap = 'butt';
-  // far-off islands in the haze
-  for (const [ix, iw, ih] of [[330, 46, 9], [880, 70, 12], [1000, 40, 7]]) {
-    c.fillStyle = 'rgba(120,190,170,0.55)'; c.beginPath(); c.ellipse(ix, hz + 1, iw, ih, 0, Math.PI, 0); c.fill();
-    c.fillStyle = 'rgba(240,225,180,0.6)'; c.fillRect(ix - iw - 4, hz, iw * 2 + 8, 2);
-  }
-  // a little island with a palm, and a friendly pirate ship far away (smiley flag)
-  c.fillStyle = '#e9cf8f'; c.beginPath(); c.ellipse(170, hz + 4, 70, 12, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#5fbf6a'; c.beginPath(); c.ellipse(170, hz - 6, 40, 12, 0, Math.PI, 0); c.fill();
-  c.strokeStyle = '#8a5a32'; c.lineWidth = 3; c.beginPath(); c.moveTo(186, hz - 6); c.quadraticCurveTo(190, hz - 26, 198, hz - 38); c.stroke();
-  c.fillStyle = '#3fae5a'; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(198 + Math.cos(i * 1.6) * 10, hz - 40 + Math.sin(i * 1.6) * 4, 12, 4, i * 0.8, 0, Math.PI * 2); c.fill(); }
-  const sx = 560, sy = hz + 2;
-  c.fillStyle = '#7a4a28'; c.beginPath(); c.moveTo(sx - 40, sy - 12); c.lineTo(sx + 40, sy - 12); c.lineTo(sx + 30, sy); c.lineTo(sx - 30, sy); c.closePath(); c.fill();
-  c.strokeStyle = '#5a3418'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(sx, sy - 12); c.lineTo(sx, sy - 60); c.stroke();
-  c.fillStyle = '#fff6e0'; c.beginPath(); c.moveTo(sx + 2, sy - 56); c.quadraticCurveTo(sx + 26, sy - 40, sx + 2, sy - 18); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(sx - 2, sy - 50); c.quadraticCurveTo(sx - 20, sy - 36, sx - 2, sy - 20); c.closePath(); c.fill();
-  c.fillStyle = '#2a2a3a'; c.fillRect(sx, sy - 70, 14, 9);
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(sx + 7, sy - 66, 2.6, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#2a2a3a'; c.lineWidth = 1; c.beginPath(); c.arc(sx + 7, sy - 66.5, 1.4, 0.2, Math.PI - 0.2); c.stroke();
-  // room scenery behind the beach
-  tidedigPaintDeco(c, st);
-  // the sand, cut away: wavy layers that get darker deeper down (each with a lit lip and a dark seam), fine grains,
-  // embedded shaded pebbles, hairline cracks, shells, fossils and worm trails, all clipped to the sand cells
-  const sandCell = (r, cc) => r >= S && (g[r][cc] === '#' || st.holes.some(h => h.c === cc)) && !tidedigIsRock(st, cc, r);
-  c.save(); c.beginPath();
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) if (sandCell(r, cc)) c.rect(cc * T - 0.5, r * T - 0.5, T + 1, T + 1);
-  c.clip();
-  dkSoil(c, 0, surf, W, H - surf, TIDEDIG_SAND, 181, { depth: T, speck: 55, stone: 4200, big: 3.5, pebbles: ['#a89c90', '#b8aa98', '#9a8a7a', '#c4b4a0', '#8f8378'], speckDk: 'rgba(150,100,40,0.3)', crack: 'rgba(120,80,30,0.22)' });
-  // soft lighter or darker patches so the layers are not flat
-  for (let r = S + 1; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    const hh = hash(cc, r);
-    if (hh % 4 !== 2) continue;
-    c.fillStyle = hh % 2 ? 'rgba(255,240,200,0.13)' : 'rgba(120,80,30,0.09)'; c.beginPath(); c.ellipse(cc * T + 16, r * T + 16, 22, 7, 0, 0, Math.PI * 2); c.fill();
-  }
-  // shells (ridged, shaded), little starfish fossils, worm trails and buried twigs
-  for (let r = S + 1; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (!sandCell(r, cc)) continue;
-    const x = cc * T, y = r * T, hh = hash(cc, r);
-    if (hh % 9 === 0) {
-      const sx = x + 10 + hh % 10, sy = y + 14 + (hh >>> 4) % 8, col = ['#fff1e0', '#ffd8c8', '#ffe6b0'][(hh >>> 7) % 3];
-      c.fillStyle = 'rgba(90,60,20,0.25)'; c.beginPath(); c.ellipse(sx + 1, sy + 1.5, 5, 1.6, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = col; c.beginPath(); c.arc(sx, sy, 4.6, Math.PI, 0); c.closePath(); c.fill();
-      c.fillStyle = dkS(col, 0.12); c.beginPath(); c.arc(sx, sy, 4.6, Math.PI * 1.5, 0); c.lineTo(sx, sy); c.closePath(); c.fill();
-      c.strokeStyle = '#c9907a'; c.lineWidth = 0.7; c.beginPath(); for (let k = -2; k <= 2; k++) { c.moveTo(sx, sy); c.lineTo(sx + k * 2, sy - 4.2 + Math.abs(k) * 0.5); } c.stroke();
-      c.beginPath(); c.arc(sx, sy, 4.6, Math.PI, 0); c.stroke();
-      c.fillStyle = col; c.fillRect(sx - 1.5, sy, 3, 1.5);
-    }
-    if (hh % 17 === 5 && r > S + 2) {
-      const fx = x + 18, fy = y + 12;
-      c.fillStyle = 'rgba(255,170,110,0.55)'; c.beginPath();
-      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r2 = i % 2 ? 2.4 : 6; c.lineTo(fx + Math.cos(a) * r2, fy + Math.sin(a) * r2); }
-      c.closePath(); c.fill(); c.strokeStyle = 'rgba(170,90,50,0.5)'; c.lineWidth = 0.8; c.stroke();
-      c.fillStyle = 'rgba(255,230,200,0.6)'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 0.4; c.beginPath(); c.arc(fx + Math.cos(a) * 3.4, fy + Math.sin(a) * 3.4, 0.7, 0, Math.PI * 2); c.fill(); }
-    }
-    if (hh % 23 === 7 && r > S + 2) {
-      c.strokeStyle = 'rgba(110,70,30,0.4)'; c.lineWidth = 1.4; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(x + 4, y + 6); c.quadraticCurveTo(x + 12, y + 14, x + 8, y + 24); c.moveTo(x + 10, y + 14); c.lineTo(x + 18, y + 18); c.stroke();
-      c.strokeStyle = 'rgba(255,240,200,0.3)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 3.5, y + 5); c.quadraticCurveTo(x + 11, y + 13, x + 7, y + 23); c.stroke(); c.lineCap = 'butt';
-    }
-    if (hh % 13 === 4) {
-      c.strokeStyle = 'rgba(140,95,40,0.35)'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath();
-      c.moveTo(x + 4, y + 20); c.bezierCurveTo(x + 10, y + 12, x + 16, y + 26, x + 24, y + 16); c.stroke(); c.lineCap = 'butt';
-      c.fillStyle = 'rgba(90,55,20,0.4)'; c.beginPath(); c.arc(x + 24, y + 16, 1.6, 0, Math.PI * 2); c.fill();
-    }
-  }
-  // the deeper sand is a little darker
-  const dg = c.createLinearGradient(0, surf, 0, H); dg.addColorStop(0, 'rgba(90,50,10,0)'); dg.addColorStop(1, 'rgba(90,50,10,0.16)');
-  c.fillStyle = dg; c.fillRect(0, surf + 6, W, H - surf);
-  c.restore();
-  // rock cells: packed cobbles (grey under the beach, brown in the bedrock) in a darker grit
-  for (let r = S; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (g[r][cc] !== '#' || !tidedigIsRock(st, cc, r)) continue;
-    const x = cc * T, y = r * T;
-    c.fillStyle = r >= 16 ? '#4e3a28' : '#5e544c'; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-  }
-  for (let r = S; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (g[r][cc] !== '#' || !tidedigIsRock(st, cc, r)) continue;
-    const x = cc * T, y = r * T, deep = r >= 16, base = deep ? '#9a7656' : '#9a8a7a';
-    // three or four irregular cobbles per cell, staggered row to row, with grit between
-    const off = (r % 2) * 8;
-    for (let k = 0; k < 3; k++) {
-      const hh = hash(cc * 5 + k, r * 11), bx = x + off + k * 11 - 2 + (hh % 4), by = y + 8 + (k % 2) * 13 + ((hh >>> 3) % 4);
-      const col = dkMix(base, hh % 2 ? '#ffffff' : '#000000', 0.04 + (hh % 3) * 0.05);
-      dkCobble(c, bx, by, 7 + (hh >>> 6) % 3, 5.5 + (hh >>> 8) % 2, col, hh);
-    }
-    const hq = hash(cc, r * 3);
-    c.fillStyle = 'rgba(255,230,200,0.18)'; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(x + (hq >>> (k * 4)) % 28, y + (hq >>> (k * 5 + 2)) % 28, 0.9, 0, Math.PI * 2); c.fill(); }
-  }
-  // the bright dry top of the beach: a pale lip with tiny ripples and grains, and a soft shadow line under it
-  for (let cc = 0; cc < COLS; cc++) {
-    if (g[S][cc] !== '#' || tidedigIsRock(st, cc, S)) continue;
-    c.fillStyle = '#fff0c0'; c.fillRect(cc * T, surf, T, 4);
-    c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(cc * T, surf, T, 1.2);
-    c.strokeStyle = 'rgba(200,150,70,0.4)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(cc * T + 4, surf + 2.5); c.quadraticCurveTo(cc * T + 9, surf + 1, cc * T + 14, surf + 2.5); c.moveTo(cc * T + 17, surf + 3); c.quadraticCurveTo(cc * T + 22, surf + 1.5, cc * T + 27, surf + 3); c.stroke();
-  }
-  c.fillStyle = 'rgba(90,60,20,0.2)'; c.fillRect(0, surf + 4, st.seaX, 3);
-  // rock pools
-  for (const d of st.dumps) {
-    if (d.kind !== 'pool') continue;
-    const x0 = d.pa * T + 2, x1 = (d.pb + 1) * T - 2, mx = (x0 + x1) / 2, rw = (x1 - x0) / 2;
-    c.fillStyle = '#c99a58'; c.beginPath(); c.ellipse(mx, surf + 1, rw + 6, 13, 0, 0, Math.PI); c.fill();
-    const pg = c.createLinearGradient(0, surf, 0, surf + 12); pg.addColorStop(0, '#5fd6ee'); pg.addColorStop(1, '#2aa3c9');
-    c.fillStyle = pg; c.beginPath(); c.ellipse(mx, surf + 1, rw, 10, 0, 0, Math.PI); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(mx - rw * 0.6, surf + 2, rw * 0.5, 1.5); c.fillRect(mx + 4, surf + 5, rw * 0.3, 1.5);
-    tidedigRockBlob(c, x0 - 2, surf + 2, 22, 16, '#9a8a7a', '#5a4c40'); tidedigRockBlob(c, x1 + 2, surf + 2, 18, 12, '#8a7a6c', '#5a4c40');
-    // a starfish and a tiny weed in the pool
-    c.fillStyle = '#ff8a5a'; c.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r2 = i % 2 ? 2 : 5; c.lineTo(mx + 6 + Math.cos(a) * r2, surf + 6 + Math.sin(a) * r2 * 0.6); }
-    c.closePath(); c.fill();
-    c.strokeStyle = '#3fae5a'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx - 12, surf + 8); c.quadraticCurveTo(mx - 16, surf + 1, mx - 11, surf - 5); c.stroke();
-  }
-}
-function tidedigPaintDeco(c, st) {
-  const surf = tidedigSurf();
-  if (st.style === 'cove' || st.style === 'pools') {
-    tidedigPalm(c, 70, surf + 2, 170, 36, 0);
-    tidedigPalm(c, 640, surf + 2, 130, -26, 1);
-  }
-  // the rocks above the beach (crab homes): one big rock, or Skull Rock
-  let rc0 = 99, rc1 = -1, rr0 = 99;
-  for (const i of st.rock) { const r = Math.floor(i / COLS), cc = i % COLS; if (r >= TIDEDIG.S) continue; rc0 = Math.min(rc0, cc); rc1 = Math.max(rc1, cc); rr0 = Math.min(rr0, r); }
-  if (rc1 >= 0 && st.style !== 'skull') {
-    const bx = (rc0 + rc1 + 1) * T / 2, bw = (rc1 - rc0 + 1) * T + 50, bh = (TIDEDIG.S - rr0) * T * 2 + 20;
-    tidedigRockBlob(c, bx, surf + 2, bw, bh, '#9a8a7a', '#6e6054');
-    tidedigRockBlob(c, bx + bw * 0.3, surf + 2, bw * 0.5, bh * 0.45, '#8a7a6c', '#5e5246');
-    c.fillStyle = '#3fae5a'; c.beginPath(); c.ellipse(bx - 6, surf - bh / 2 + 6, 16, 5, 0.2, 0, Math.PI * 2); c.fill();
-  }
-  if (st.style === 'wreck') {
-    tidedigPalm(c, 60, surf + 2, 160, 30, 0);
-    // an old friendly shipwreck half in the sand: ribs, a broken mast with a patched flag
-    // ribs: old weathered timbers (a dark edge, the wood, a sun-bleached lit edge, grain, treenails, a broken tip)
-    c.lineCap = 'round';
-    const rib = (x, i, h2) => {
-      const path = () => { c.beginPath(); c.moveTo(x, surf + 4); c.quadraticCurveTo(x + (i < 3 ? -18 : 18), surf - h2 * 0.6, x + (i < 3 ? -8 : 8), surf - h2); };
-      c.strokeStyle = 'rgba(80,50,20,0.22)'; c.lineWidth = 12; c.save(); c.translate(4, 3); path(); c.stroke(); c.restore();
-      c.strokeStyle = '#4e2e16'; c.lineWidth = 11; path(); c.stroke();
-      c.strokeStyle = '#7a4a28'; c.lineWidth = 8; path(); c.stroke();
-      c.strokeStyle = '#a8784a'; c.lineWidth = 2.4; c.save(); c.translate(i < 3 ? -2.5 : -2, -1); path(); c.stroke(); c.restore();
-      c.strokeStyle = 'rgba(60,30,10,0.5)'; c.lineWidth = 0.9; c.save(); c.translate(1.5, 0); path(); c.stroke(); c.restore();
-      for (let u = 0.25; u < 0.95; u += 0.3) { const qx = (1 - u) * (1 - u) * x + 2 * (1 - u) * u * (x + (i < 3 ? -18 : 18)) + u * u * (x + (i < 3 ? -8 : 8)), qy = (1 - u) * (1 - u) * (surf + 4) + 2 * (1 - u) * u * (surf - h2 * 0.6) + u * u * (surf - h2); dkNail(c, qx, qy, 1.2); }
-      // a splintered top
-      const tx = x + (i < 3 ? -8 : 8), ty = surf - h2;
-      c.fillStyle = '#a8784a'; c.beginPath(); c.moveTo(tx - 4, ty + 2); c.lineTo(tx - 2, ty - 4); c.lineTo(tx, ty); c.lineTo(tx + 2, ty - 5); c.lineTo(tx + 4, ty + 2); c.closePath(); c.fill();
-    };
-    for (let i = 0; i < 6; i++) rib(380 + i * 36, i, 60 + Math.sin(i * 1.3) * 16 + (i === 2 || i === 3 ? 26 : 0));
-    c.lineCap = 'butt';
-    // the gunwale beam across the ribs, with a barnacled end and seaweed draped over it
-    c.save(); c.translate(366, surf - 40); c.rotate(Math.atan2(-6, 208)); dkPlank(c, 0, -3.5, 210, 7, '#9a6238', 501, { nails: true, r: 3 }); c.restore();
-    c.fillStyle = '#3f9a5e'; for (const sx of [420, 500]) { c.beginPath(); c.moveTo(sx, surf - 42); c.quadraticCurveTo(sx + 6, surf - 30, sx + 2, surf - 22); c.lineTo(sx + 6, surf - 24); c.quadraticCurveTo(sx + 10, surf - 34, sx + 10, surf - 43); c.closePath(); c.fill(); }
-    // a half-buried barrel and a plank in the sand
-    dkBarrel(c, 556, surf - 20, 22, 24, '#8a5a2c', 502, { noShadow: true });
-    c.save(); c.translate(320, surf - 6); c.rotate(-0.2); dkPlank(c, 0, -4, 44, 8, '#8a6a4a', 503, { r: 2 }); c.restore();
-    // the broken mast (grain, bands) and its patched flag
-    c.save(); c.translate(600, surf + 4); c.rotate(Math.atan2(40, -154) + Math.PI / 2);
-    dkPlank(c, -5, -158, 10, 158, '#6b4024', 504, { vert: true, r: 2 });
-    c.fillStyle = '#4a4e5c'; c.fillRect(-6, -120, 12, 3); c.fillRect(-6, -60, 12, 3);
+/* ---------- paintings ---------- */
+const TPart = {
+  // one cell of sand. m: which sides are open (1 up, 2 right, 4 down, 8 left)
+  sand(m, v) { return c => {
+    const R = Brush.rng(v * 31 + m), r = 8, tl = m & 1 && m & 8 ? r : 0, tr = m & 1 && m & 2 ? r : 0, br = m & 4 && m & 2 ? r : 0, bl = m & 4 && m & 8 ? r : 0;
+    const P = (k, o) => { const u = -(m & 1 ? k : o), R2 = 30 + (m & 2 ? k : o), d = 30 + (m & 4 ? k : m & 16 ? 17 : o), l = -(m & 8 ? k : o); c.beginPath(); c.moveTo(l + tl, u); c.lineTo(R2 - tr, u); c.quadraticCurveTo(R2, u, R2, u + tr); c.lineTo(R2, d - br); c.quadraticCurveTo(R2, d, R2 - br, d); if (m & 16) for (let x = 30; x >= 0; x -= 3) c.lineTo(x, d - 3 + Math.sin(x * 0.2094 * 2) * 2.4); c.lineTo(l + bl, d); c.quadraticCurveTo(l, d, l, d - bl); c.lineTo(l, u + tl); c.quadraticCurveTo(l, u, l + tl, u); c.closePath(); };
+    if (m & 15) { P(1.8, 0); c.fillStyle = '#9a6538'; c.fill(); } P(0, 0.6); c.fillStyle = '#f1cb85'; c.fill(); c.save(); c.clip();
+    for (let i = 0; i < 26; i++) { c.fillStyle = R() < 0.5 ? 'rgba(160,104,56,0.4)' : 'rgba(255,248,214,0.6)'; circleOn(c, R(0, 30), R(0, 46), R(0.5, 1.3)); c.fill(); } for (let i = 0; i < 3; i++) { const y = 9 + i * 15; c.strokeStyle = i & 1 ? 'rgba(255,240,196,0.55)' : 'rgba(196,136,76,0.4)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-1, y); c.quadraticCurveTo(7.5, y - 4, 15, y); c.quadraticCurveTo(22.5, y + 4, 31, y); c.stroke(); } if (v === 1) SEA.shell(c, 21, 24, 5, '#ffd9c4', 2); if (v === 3) { c.fillStyle = '#c9a07a'; circleOn(c, 9, 20, 3); c.fill(); c.fillStyle = '#e8cba6'; circleOn(c, 10, 19, 1.6); c.fill(); }
+    if (m & 1) { c.fillStyle = '#fff0c0'; c.fillRect(-1, 0, 32, 4); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(-1, 0, 32, 1.6); } if (m & 8) { c.fillStyle = 'rgba(110,60,40,0.28)'; c.fillRect(0, 0, 4, 48); } if (m & 4) { c.fillStyle = 'rgba(110,60,40,0.32)'; c.fillRect(0, 25, 30, 5); } if (m & 16) { const g = c.createLinearGradient(0, 24, 0, 46); g.addColorStop(0, 'rgba(120,66,40,0)'); g.addColorStop(1, 'rgba(120,66,40,0.45)'); c.fillStyle = g; c.fillRect(-1, 24, 32, 26); } c.restore();
+  }; },
+  shovel(c) { c.lineCap = 'round'; c.strokeStyle = '#4a2a1c'; c.lineWidth = 6; c.beginPath(); c.moveTo(0, -17); c.lineTo(0, 7); c.stroke(); c.strokeStyle = '#b5793f'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(0, -17); c.lineTo(0, 7); c.stroke(); c.strokeStyle = '#4a2a1c'; c.lineWidth = 5; c.beginPath(); c.moveTo(-5, -19); c.lineTo(5, -19); c.stroke(); c.strokeStyle = '#d9a05b'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-5, -19); c.lineTo(5, -19); c.stroke(); c.fillStyle = '#2f3448'; c.beginPath(); c.moveTo(-7.6, 4); c.lineTo(7.6, 4); c.quadraticCurveTo(8, 15, 0, 22); c.quadraticCurveTo(-8, 15, -7.6, 4); c.fill(); const g = c.createLinearGradient(-6, 0, 6, 0); g.addColorStop(0, '#8d99b4'); g.addColorStop(0.7, '#eef4ff'); g.addColorStop(1, '#a9b5cc'); c.fillStyle = g; c.beginPath(); c.moveTo(-5.8, 5.6); c.lineTo(5.8, 5.6); c.quadraticCurveTo(6.2, 14, 0, 19.6); c.quadraticCurveTo(-6.2, 14, -5.8, 5.6); c.fill(); },
+  bucket(full) { return c => { c.strokeStyle = '#4a3a4a'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 8.6, Math.PI, 0); c.stroke(); c.fillStyle = '#5a2430'; c.beginPath(); c.moveTo(-10, -1.6); c.lineTo(10, -1.6); c.lineTo(7.6, 14); c.lineTo(-7.6, 14); c.fill(); const g = c.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, '#c0303f'); g.addColorStop(0.65, '#ff7a6a'); g.addColorStop(1, '#d8404a'); c.fillStyle = g; c.beginPath(); c.moveTo(-8.6, 0); c.lineTo(8.6, 0); c.lineTo(6.6, 12.6); c.lineTo(-6.6, 12.6); c.fill(); c.fillStyle = '#ffd766'; c.fillRect(-8, 3.4, 16, 2.2); c.fillStyle = full ? '#8fe6f7' : '#4a1c28'; c.beginPath(); c.ellipse(0, -0.8, 8.6, 2.6, 0, 0, 6.3); c.fill(); if (full) { c.fillStyle = '#e8fcff'; c.beginPath(); c.ellipse(2, -1.6, 4, 1, 0, 0, 6.3); c.fill(); } }; },
+  raft(c) { for (let i = 0; i < 3; i++) { const y = 3 + i * 7; const g = c.createLinearGradient(0, y - 5, 0, y + 6); g.addColorStop(0, '#d9a76a'); g.addColorStop(1, '#7a4a2c'); c.fillStyle = '#4a2a1e'; rrOn(c, -1.5, y - 5.5, 183, 12, 6); c.fill(); c.fillStyle = g; rrOn(c, 0, y - 4, 180, 9, 4.5); c.fill(); c.fillStyle = '#f0cf98'; for (const x of [4, 176]) { circleOn(c, x, y, 4); c.fill(); } } c.strokeStyle = '#5a3a24'; c.lineWidth = 5; for (const x of [28, 90, 152]) { c.beginPath(); c.moveTo(x, -3); c.lineTo(x, 24); c.stroke(); } c.strokeStyle = '#e8cf9a'; c.lineWidth = 2.6; for (const x of [28, 90, 152]) { c.beginPath(); c.moveTo(x, -3); c.lineTo(x, 24); c.stroke(); } },
+  // things the rock has kept: 0, 0 in the middle
+  fossil(c, k, s) {
+    c.save(); c.scale(s / 24, s / 24); c.rotate(0.3); c.lineCap = 'round'; c.fillStyle = 'rgba(40,20,20,0.35)'; c.beginPath(); c.ellipse(0, 2, 32, 25, 0, 0, 6.3); c.fill(); const B = '#e9d3a6', D = '#8f6f4c';
+    if (k === 'ammonite') { c.fillStyle = '#b98f5e'; circleOn(c, 0, 0, 23); c.fill(); for (const [w, col] of [[8, D], [5, B]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < 60; i++) { const a = i * 0.27, r = 2 + i * 0.32; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); } c.strokeStyle = 'rgba(110,76,48,0.7)'; c.lineWidth = 1.6; for (let i = 0; i < 18; i++) { const a = i * 0.349; c.beginPath(); c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); c.lineTo(Math.cos(a + 0.12) * 22, Math.sin(a + 0.12) * 22); c.stroke(); } }
+    else if (k === 'bones') { for (const [w, col] of [[6.5, D], [3.6, B]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-26, 0); c.quadraticCurveTo(0, -5, 22, 0); for (let i = 0; i < 6; i++) { const x = -20 + i * 6; c.moveTo(x, -2); c.quadraticCurveTo(x - 4, -10, x - 8, -14 + Math.abs(i - 3) * 1.6); c.moveTo(x, -2); c.quadraticCurveTo(x - 4, 7, x - 8, 12 - Math.abs(i - 3) * 1.6); } c.moveTo(-26, 0); c.lineTo(-34, -10); c.moveTo(-26, 0); c.lineTo(-34, 9); c.stroke(); } c.fillStyle = B; c.strokeStyle = D; c.lineWidth = 1.6; c.beginPath(); c.moveTo(14, -10); c.quadraticCurveTo(38, -8, 40, 2); c.quadraticCurveTo(28, 10, 14, 8); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#5a4030'; circleOn(c, 27, -2, 2.6); c.fill(); }
+    else { SEA.chest(c, 0, 14, 38, 0); }
     c.restore();
-    c.fillStyle = '#fff6e0'; c.beginPath(); c.moveTo(636, surf - 140); c.lineTo(690, surf - 128); c.lineTo(676, surf - 120); c.lineTo(686, surf - 112); c.lineTo(632, surf - 100); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(160,130,90,0.3)'; c.beginPath(); c.moveTo(634, surf - 112); c.lineTo(686, surf - 112); c.lineTo(632, surf - 100); c.closePath(); c.fill();
-    c.strokeStyle = '#b8a888'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(636, surf - 140); c.lineTo(690, surf - 128); c.lineTo(676, surf - 120); c.lineTo(686, surf - 112); c.lineTo(632, surf - 100); c.stroke();
-    c.fillStyle = '#ffb36b'; c.fillRect(650, surf - 128, 12, 10);
-    c.strokeStyle = '#c4784a'; c.lineWidth = 0.8; c.setLineDash([2, 2]); c.strokeRect(650, surf - 128, 12, 10); c.setLineDash([]);
-  }
-  if (st.style === 'skull') {
-    tidedigPalm(c, 700, surf + 2, 120, -20, 1);
-    // Skull Rock: a big round friendly rock with a smiley face (and a bandana)
-    const x = 70, y = surf - 88;
-    c.fillStyle = 'rgba(110,70,20,0.25)'; c.beginPath(); c.ellipse(x + 14, surf + 2, 100, 8, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#b8b0a4'; c.beginPath(); c.ellipse(x, y, 92, 104, 0, 0, Math.PI * 2); c.fill();
-    c.save(); c.beginPath(); c.ellipse(x, y, 92, 104, 0, 0, Math.PI * 2); c.clip();
-    c.fillStyle = '#cdc6ba'; c.beginPath(); c.ellipse(x - 30, y - 40, 60, 50, -0.4, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#9a9286'; c.beginPath(); c.ellipse(x + 50, y + 30, 70, 100, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#8a8276'; c.beginPath(); c.ellipse(x + 20, y + 110, 120, 40, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(70,64,56,0.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 60, y - 70); c.lineTo(x + 52, y - 50); c.lineTo(x + 62, y - 30); c.moveTo(x - 70, y + 30); c.lineTo(x - 60, y + 50); c.lineTo(x - 66, y + 70); c.moveTo(x + 10, y + 60); c.lineTo(x + 24, y + 74); c.stroke();
-    c.fillStyle = 'rgba(70,64,56,0.3)'; for (let i = 0; i < 40; i++) { c.beginPath(); c.arc(x - 80 + dkR(611, i) * 160, y - 90 + dkR(612, i) * 190, 1 + dkR(613, i) * 1.5, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,0.3)'; for (let i = 0; i < 20; i++) { c.beginPath(); c.arc(x - 80 + dkR(614, i) * 100, y - 90 + dkR(615, i) * 120, 1, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#5fae5a'; c.beginPath(); c.ellipse(x - 70, y + 92, 30, 12, 0.3, 0, Math.PI * 2); c.ellipse(x + 70, y + 88, 26, 10, -0.3, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 88, 100, 0, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
-    c.strokeStyle = '#6e665a'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, 92, 104, 0, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = '#e8473a'; c.beginPath(); c.ellipse(x, y - 70, 80, 26, 0, Math.PI, 0); c.fill();
-    c.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x - 50 + i * 25, y - 78, 3, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#4a4440';
-    c.beginPath(); c.ellipse(x - 30, y - 20, 16, 20, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(x + 30, y - 20, 16, 20, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 26, y - 26, 5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x + 34, y - 26, 5, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#4a4440'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.arc(x, y + 12, 32, 0.3, Math.PI - 0.3); c.stroke();
-    c.fillStyle = 'rgba(255,140,150,0.4)'; c.beginPath(); c.arc(x - 52, y + 8, 9, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x + 52, y + 8, 9, 0, Math.PI * 2); c.fill();
-  }
-  // small rocks by the crab burrows
-  for (const b of st.burrows) tidedigRockBlob(c, b.x + b.side * 16, surf + 2, 44, 30, '#9a8a7a', '#6e6054');
-}
-function tidedigDrawBack(st) {
-  const L = G.level, cw = canvas.width, ch = canvas.height;
-  try {
-    if (!tidedigBackCache || tidedigBackCache.L !== L || tidedigBackCache.cv.width !== cw || tidedigBackCache.cv.height !== ch) {
-      const cv = (tidedigBackCache && tidedigBackCache.cv) || document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      const c = cv.getContext('2d');
-      c.setTransform(cw / W, 0, 0, ch / H, 0, 0); c.clearRect(0, 0, W, H);
-      tidedigPaintBack(c, st);
-      tidedigBackCache = { cv, L };
-    }
-    ctx.drawImage(tidedigBackCache.cv, 0, 0, W, H);
-  } catch (e) { tidedigBackCache = null; tidedigPaintBack(ctx, st); }
-}
-function tidedigCloudsDraw(t) {
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 260 + t * (5 + i * 2)) % (W + 200)) - 100, y = 70 + (i * 47) % 90;
-    drawCloud(x, y, 0.85 + (i % 2) * 0.15);
-  }
-}
-function tidedigDrawSea(st, t) {
-  const surf = tidedigSurf(), x0 = st.seaX, w = st.wave;
-  // the near sea on the right, rising a little as a wave swells
-  const lvl = surf + 8 - w.swell * 10 - (w.big ? w.swell * 8 : 0);
-  const g = ctx.createLinearGradient(0, lvl, 0, surf + T + 4); g.addColorStop(0, '#45cde0'); g.addColorStop(1, '#2aa3c9');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x0 - 6, surf + T + 4);
-  for (let x = x0 - 6; x <= W; x += 10) ctx.lineTo(x, lvl + Math.sin(t * 2 + x * 0.05) * 2.5);
-  ctx.lineTo(W, surf + T + 4); ctx.closePath(); ctx.fill();
-  // the swell: a curling wave hump rolling in
-  if (w.swell > 0.02) {
-    const hx = x0 + 110 - (w.ph === 'rush' ? 0 : 0), hh = (w.big ? 46 : 30) * w.swell;
-    ctx.fillStyle = '#3cc3dc';
-    ctx.beginPath(); ctx.moveTo(x0 - 6, lvl + 2);
-    ctx.quadraticCurveTo(hx - 30, lvl - hh * 1.1, hx + 10, lvl - hh); ctx.quadraticCurveTo(hx + 40, lvl - hh * 0.9, hx + 30, lvl - hh * 0.4);
-    ctx.quadraticCurveTo(hx + 80, lvl, W, lvl + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(hx - 10 + i * 8, lvl - hh + 2 + Math.sin(t * 6 + i) * 1.5, 4.5 - i * 0.4, 0, Math.PI * 2); ctx.fill(); }
-  }
-  // the seabed under the near sea
-  ctx.fillStyle = '#e8c57a'; ctx.fillRect(x0, surf + T, W - x0, 6);
-  // sparkles
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  for (let i = 0; i < 6; i++) { const x = x0 + 12 + ((i * 53 + t * 14) % (W - x0 - 20)); ctx.beginPath(); ctx.ellipse(x + 4, lvl + 8 + (i % 3) * 5, 4.5, 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-  // bubbles rising in the near sea
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  for (let i = 0; i < 5; i++) { const ph = (t * 0.5 + i * 0.23) % 1, bx = x0 + 20 + (hash(i, 77) % Math.max(1, W - x0 - 40)); ctx.beginPath(); ctx.arc(bx + Math.sin(t * 3 + i) * 2, surf + T - ph * (surf + T - lvl - 6), 1.6 + i % 2, 0, Math.PI * 2); ctx.fill(); }
-  // the tide line: wet sand where the waves reach
-  const reach = tidedigWaveCfg(st).reach;
-  ctx.fillStyle = 'rgba(160,120,60,0.22)'; ctx.fillRect(reach, surf, x0 - reach, 4);
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]);
-  ctx.beginPath(); ctx.moveTo(reach, surf - 1); ctx.lineTo(reach, surf + 10); ctx.stroke(); ctx.setLineDash([]);
-  // the wave running up the beach: a foamy tongue of water
-  if (w.ph === 'rush' || w.ph === 'hold' || w.ph === 'back') {
-    const fx = w.front, th = w.big ? 16 : 11;
-    const fg = ctx.createLinearGradient(fx, 0, x0, 0); fg.addColorStop(0, 'rgba(120,220,235,0.75)'); fg.addColorStop(1, 'rgba(60,195,220,0.9)');
-    ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.moveTo(x0, surf + 4); ctx.lineTo(x0, surf - th);
-    for (let x = x0; x >= fx; x -= 12) ctx.lineTo(x, surf - th * (0.55 + 0.45 * Math.sin((x - fx) / 60 + t * 3)) * clamp((x - fx) / 40, 0.3, 1));
-    ctx.lineTo(fx, surf + 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(fx + 4 + i * 7, surf - 2 - Math.abs(Math.sin(t * 5 + i)) * 4, 4.2 - i * 0.4, 0, Math.PI * 2); ctx.fill(); }
-  }
-}
-function tidedigDrawChest(x, y, open, big, alpha, lift) {
-  // a wooden pirate chest with gold bands; open > 0 lifts the lid and shows the gold
-  const w = big ? 40 : 26, h = big ? 24 : 18;
-  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y);
-  if (open > 0) {
-    // the lid tipped open behind the box (standing up over its back edge)
-    const lh = 12 + open * 4;
-    ctx.save(); ctx.translate(0, -h + 2); ctx.rotate(-0.22 * open);
-    ctx.fillStyle = '#5f3418'; rr(-w / 2 - 1, -lh - 1, w + 2, lh + 2, 5); ctx.fill();
-    ctx.fillStyle = '#8a4e26'; rr(-w / 2, -lh, w, lh, 5); ctx.fill();
-    ctx.fillStyle = C.gold; ctx.fillRect(-w / 2 + 4, -lh, 4, lh); ctx.fillRect(w / 2 - 8, -lh, 4, lh);
-    ctx.restore();
-  }
-  // the box (cached per size): planks with grain and knots, iron corners, brass straps with rivets, a lit top edge
-  dkPic('tdChest' + w, w + 6, h + 6, w / 2 + 3, h + 3, c => {
-    c.fillStyle = '#5f3418'; rrOn(c, -w / 2 - 1, -h - 1, w + 2, h + 2, 4); c.fill();
-    c.save(); rrOn(c, -w / 2, -h, w, h, 3); c.clip();
-    dkBoards(c, -w / 2, -h, w, h, '#9a5a2e', w * 3, { bw: h / 3, r: 0 });
-    c.fillStyle = 'rgba(40,20,5,0.25)'; c.fillRect(w / 2 - 6, -h, 6, h);
-    c.fillStyle = 'rgba(255,230,190,0.3)'; c.fillRect(-w / 2, -h, w, 1.5);
-    c.restore();
-    for (const sx of [-w / 2 + 4, w / 2 - 8]) {
-      c.fillStyle = C.gold; c.fillRect(sx, -h, 4, h); c.fillStyle = '#fff1a8'; c.fillRect(sx, -h, 1.2, h); c.fillStyle = '#a8740f'; c.fillRect(sx + 3.2, -h, 0.8, h);
-      dkRivet(c, sx + 2, -h + 3, 0.8, '#ffe08a'); dkRivet(c, sx + 2, -3, 0.8, '#ffe08a');
-    }
-    c.fillStyle = '#4a4e5c'; c.fillRect(-w / 2, -h, 3, 3); c.fillRect(w / 2 - 3, -h, 3, 3); c.fillRect(-w / 2, -3, 3, 3); c.fillRect(w / 2 - 3, -3, 3, 3);
-    c.strokeStyle = '#4a2410'; c.lineWidth = 1; rrOn(c, -w / 2, -h, w, h, 3); c.stroke();
-  }, 0, 0);
-  if (open > 0) {
-    // gold heaped inside and the lid tipped back
-    ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.ellipse(0, -h, w / 2 - 2, 6 + open * 3, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-w / 3 + i * w / 5, -h - 3, 1.6, 0, Math.PI * 2); ctx.fill(); }
-  } else {
-    ctx.fillStyle = '#8a4e26'; ctx.beginPath(); ctx.moveTo(-w / 2, -h); ctx.quadraticCurveTo(0, -h - 14, w / 2, -h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.gold; ctx.fillRect(-w / 2 + 4, -h - 6, 4, 6); ctx.fillRect(w / 2 - 8, -h - 6, 4, 6);
-    ctx.fillStyle = '#ffe9a8'; rr(-4, -h - 4, 8, 8, 2); ctx.fill(); ctx.fillStyle = '#5f3418'; ctx.fillRect(-1, -h - 1, 2, 3);
-  }
-  if (lift) { ctx.strokeStyle = C.rope; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-w / 2 + 3, -h); ctx.lineTo(0, -h - 20); ctx.lineTo(w / 2 - 3, -h); ctx.stroke(); }
-  ctx.restore();
-}
-function tidedigDrawHoles(st, t) {
-  const surf = tidedigSurf();
-  for (const h of st.holes) {
-    const x = h.c * T, ch = h.chest, bot = tidedigBottom(h);
-    // the hole: dug tiles are shady sand with scooped walls
-    if (h.depth > 0) {
-      ctx.save(); ctx.beginPath(); ctx.rect(x, surf, T, bot - surf); ctx.clip();
-      dkPic('tdHole' + (h.c % 3), T, H - surf + 2, 0, 0, c => tidedigPaintHoleCol(c, H - surf, h.c % 3), x, surf);
-      ctx.restore();
-      // the floor of the hole: a damp darker scoop
-      ctx.fillStyle = 'rgba(80,45,10,0.35)'; ctx.beginPath(); ctx.ellipse(x + T / 2, bot - 1, T / 2 - 1, 3, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#e0b96c'; ctx.fillRect(x - 3, surf, 3, 6); ctx.fillRect(x + T, surf, 3, 6);
-      ctx.fillStyle = '#fff0c0'; ctx.fillRect(x - 3, surf, 3, 1.5); ctx.fillRect(x + T, surf, 3, 1.5);
-    }
-    // the next tile, scooped part way
-    if (!ch.opened && h.depth < ch.depth && h.prog > 0) {
-      const d = Math.round(h.prog * 22);
-      ctx.fillStyle = '#9a6d36'; ctx.beginPath(); ctx.ellipse(x + 15, bot, 13, d * 0.6 + 1, 0, 0, Math.PI); ctx.fill();
-    }
-    // the chest under it (seen through the cut-away sand until it's dug to)
-    const cy = surf + (ch.depth + 1) * T - 2 - (ch.lift || 0) * (ch.depth + 0.3) * T;
-    const reached = h.depth >= ch.depth;
-    // (the hauled big chest sits open on the sand over its hole)
-    if (ch.opened && ch.haul) tidedigDrawChest(h.cx, surf + 3, ch.open, ch.big, 1, false);
-    else tidedigDrawChest(h.cx, cy, ch.open, ch.big, reached || ch.opened ? 1 : 0.55, ch.lift > 0 && !ch.opened);
-    if (!reached && !ch.opened) {
-      ctx.fillStyle = 'rgba(214,173,98,0.35)'; ctx.fillRect(h.cx - 22, cy - 26, 44, 28);
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('?', h.cx + (ch.big ? 26 : 20), cy - 18 + Math.sin(t * 3) * 2);
-    }
-    // gold shine up the hole when it opens
-    if (ch.opened && ch.open < 1 && !ch.haul) {
-      ctx.fillStyle = 'rgba(255,230,120,' + (0.5 * (1 - ch.open)) + ')'; ctx.fillRect(x + 4, surf - 40, T - 8, bot - surf + 40);
-    }
-    // water in the hole
-    if (h.water > 0.3 && h.depth > 0) {
-      const wt = tidedigWaterTop(h);
-      ctx.fillStyle = 'rgba(64,190,220,0.62)'; ctx.fillRect(x + 1, wt, T - 2, bot - wt);
-      ctx.fillStyle = 'rgba(220,250,255,0.85)';
-      ctx.beginPath(); ctx.moveTo(x + 1, wt + 3); for (let i = 0; i <= 5; i++) ctx.lineTo(x + 1 + i * 5.6, wt + Math.sin(t * 4 + i) * 1.5); ctx.lineTo(x + T - 1, wt + 3); ctx.closePath(); ctx.fill();
-    }
-    // a stream of water pouring in from a wave
-    if (h.pourFx > 0) {
-      ctx.fillStyle = 'rgba(120,220,240,' + (0.75 * h.pourFx) + ')';
-      ctx.beginPath(); ctx.moveTo(x + T, surf - 4); ctx.quadraticCurveTo(x + 18, surf + 6, x + 12, Math.min(bot, surf + (1 - h.pourFx) * 120 + 20)); ctx.lineTo(x + 6, Math.min(bot, surf + 20)); ctx.quadraticCurveTo(x + 10, surf, x + T - 4, surf - 6); ctx.closePath(); ctx.fill();
-    }
-    // the X on the sand before digging starts
-    if (h.depth === 0 && !ch.opened) {
-      const k = 0.85 + 0.15 * Math.sin(t * 3);
-      ctx.strokeStyle = '#d63a2c'; ctx.lineWidth = 5 * k; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(h.cx - 10, surf - 3); ctx.lineTo(h.cx + 10, surf + 5); ctx.moveTo(h.cx + 10, surf - 3); ctx.lineTo(h.cx - 10, surf + 5); ctx.stroke();
-      ctx.strokeStyle = 'rgba(214,58,44,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
-      ctx.beginPath(); ctx.ellipse(h.cx, surf + 1, 20, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    }
-    // the sand pile beside the hole (on the land side)
-    if (h.pile > 0) {
-      const side = st.seaX > h.cx ? -1 : 1, px = h.cx + side * 34, ph = 6 + h.pile * 4, pw = 16 + h.pile * 4;
-      // a shaded heap of dug sand: shadow, darker damp side, lit crest, scattered grains and a lump or two
-      dkPic('tdPile' + h.pile, pw * 2 + 8, ph + 8, pw + 4, ph + 4, c => {
-        c.fillStyle = 'rgba(90,60,20,0.2)'; c.beginPath(); c.ellipse(3, 1.5, pw + 2, 3, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#d2a860'; c.beginPath(); c.ellipse(0, 1, pw, ph, 0, Math.PI, 0); c.fill();
-        c.save(); c.beginPath(); c.ellipse(0, 1, pw, ph, 0, Math.PI, 0); c.clip();
-        c.fillStyle = '#e8c57a'; c.beginPath(); c.ellipse(-pw * 0.25, 1, pw * 0.85, ph * 0.95, 0, Math.PI, 0); c.fill();
-        c.fillStyle = '#f6dc9a'; c.beginPath(); c.ellipse(-3, -ph * 0.45, pw * 0.42, ph * 0.32, 0, 0, Math.PI * 2); c.fill();
-        for (let i = 0; i < pw * 1.5; i++) { const hh = hash(i, 77 + h.pile); c.fillStyle = hh % 3 ? 'rgba(150,100,40,0.35)' : 'rgba(255,250,225,0.6)'; c.fillRect(-pw + (hh % (pw * 2)), -ph + 1 + ((hh >>> 8) % (ph + 1)), 1, 1); }
-        c.restore();
-        dkPebble(c, pw * 0.4, -1, 2.6, 1.8, '#c4a070', 5); dkPebble(c, -pw * 0.55, 0, 2, 1.5, '#b8a088', 9);
-        c.strokeStyle = 'rgba(150,100,40,0.55)'; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 1, pw, ph, 0, Math.PI, 0); c.stroke();
-      }, px, surf);
-    }
-  }
-  // the haul ropes
-  if (st.haul) {
-    const hl = st.haul, h = hl.h, cy = surf + (h.chest.depth + 1) * T - 2 - hl.prog * (h.chest.depth + 0.3) * T - (h.chest.big ? 44 : 34);
-    for (let k = 0; k < 2; k++) {
-      const px = hl.posts[k];
-      ctx.strokeStyle = hl.by[k] >= 0 ? '#ffe9a8' : C.rope; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(px, surf - 34); ctx.quadraticCurveTo((px + h.cx) / 2, surf - 46, h.cx, Math.max(surf - 40, cy)); ctx.lineTo(h.cx, cy); ctx.stroke();
-    }
-  }
-}
-// the inside of a dug hole (cached per look): a darker damp sand gradient with the layers showing faintly, scoop marks
-// from the shovel, shaded pebbles stuck in the walls, little roots and dark shaded side walls
-function tidedigPaintHoleCol(c, h, v) {
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c99a58'); g.addColorStop(0.5, '#a87a40'); g.addColorStop(1, '#8a6030');
-  c.fillStyle = g; c.fillRect(0, 0, T, h);
-  for (let y = T; y < h; y += T) { c.fillStyle = 'rgba(90,55,20,0.25)'; c.fillRect(0, y - 1, T, 1.2); c.fillStyle = 'rgba(255,230,180,0.14)'; c.fillRect(0, y + 0.5, T, 1); }
-  c.strokeStyle = 'rgba(90,55,20,0.3)'; c.lineWidth = 1.5;
-  for (let y = 10; y < h - 4; y += 12) { const ox = Math.sin(y + v) * 5; c.beginPath(); c.arc(15 + ox, y, 6, 0.2, Math.PI - 0.2); c.stroke(); c.strokeStyle = 'rgba(255,230,180,0.18)'; c.beginPath(); c.arc(15 + ox, y + 1.5, 6, 0.4, Math.PI - 0.4); c.stroke(); c.strokeStyle = 'rgba(90,55,20,0.3)'; }
-  for (let i = 0; i < h / 22; i++) dkPebble(c, 4 + dkR(620 + v, i) * 22, 8 + dkR(630 + v, i) * (h - 12), 2.2 + dkR(640 + v, i) * 1.6, 1.6 + dkR(650 + v, i), ['#9a8a7a', '#b8aa98', '#8f8378'][i % 3], i + v * 50);
-  c.strokeStyle = 'rgba(110,70,30,0.5)'; c.lineWidth = 1; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(5, 10, 4, 18); c.moveTo(T, 12 + v * 3); c.quadraticCurveTo(T - 6, 16, T - 5, 26); c.stroke(); c.lineCap = 'butt';
-  const sg = c.createLinearGradient(0, 0, T, 0); sg.addColorStop(0, 'rgba(60,30,5,0.4)'); sg.addColorStop(0.2, 'rgba(60,30,5,0.08)'); sg.addColorStop(0.75, 'rgba(60,30,5,0.08)'); sg.addColorStop(1, 'rgba(60,30,5,0.32)');
-  c.fillStyle = sg; c.fillRect(0, 0, T, h);
-  c.fillStyle = 'rgba(60,30,5,0.3)'; c.fillRect(0, 0, T, 5);
-}
-function tidedigDrawWall(st, t) {
-  const wl = st.wall;
-  if (!wl) return;
-  const surf = tidedigSurf(), x = wl.x;
-  // the spot: a little flag and a dotted mound outline
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
-  ctx.beginPath(); ctx.ellipse(x, surf + 1, 26, 22, 0, Math.PI, 0); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 30, surf); ctx.lineTo(x - 30, surf - 34); ctx.stroke();
-  ctx.fillStyle = '#5bc8ff'; ctx.beginPath(); ctx.moveTo(x - 29, surf - 34); ctx.lineTo(x - 14, surf - 29); ctx.lineTo(x - 29, surf - 24); ctx.closePath(); ctx.fill();
-  const lv = wl.lv + wl.prog * 0.9;
-  if (lv > 0.02) {
-    const hh = 6 + lv * 9, wob = wl.anim > 0 ? Math.sin(t * 40) * wl.anim * 2 : 0;
-    ctx.fillStyle = 'rgba(110,70,20,0.2)'; ctx.beginPath(); ctx.ellipse(x + wob + 4, surf + 2, 30, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c99a58'; ctx.beginPath(); ctx.ellipse(x + wob, surf + 2, 26, hh + 2, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ecca80'; ctx.beginPath(); ctx.ellipse(x + wob, surf + 1, 24, hh, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#d9b46a'; ctx.beginPath(); ctx.ellipse(x + wob + 8, surf + 1, 16, hh * 0.8, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.ellipse(x + wob - 6, surf + 1 - hh * 0.6, 11, hh * 0.25, -0.15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(140,95,40,0.4)'; for (let i = 0; i < 12; i++) { const a = Math.PI + (i + 0.5) / 12 * Math.PI, rr2 = 0.4 + (i % 3) * 0.2; ctx.beginPath(); ctx.arc(x + wob + Math.cos(a) * 22 * rr2, surf + 1 + Math.sin(a) * hh * rr2, 0.9, 0, Math.PI * 2); ctx.fill(); }
-    ctx.strokeStyle = '#a87a40'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x + wob, surf + 1, 24, hh, 0, Math.PI, 0); ctx.stroke();
-    // pat marks and a tiny castle tower on a full wall
-    ctx.fillStyle = 'rgba(160,110,50,0.3)'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x - 10 + i * 10 + wob, surf - hh * 0.5, 3, 0, Math.PI * 2); ctx.fill(); }
-    if (wl.lv >= 2) { ctx.fillStyle = '#e0b96c'; ctx.fillRect(x - 6 + wob, surf - hh - 12, 12, 13); ctx.fillRect(x - 8 + wob, surf - hh - 15, 4, 4); ctx.fillRect(x - 2 + wob, surf - hh - 15, 4, 4); ctx.fillRect(x + 4 + wob, surf - hh - 15, 4, 4); }
-  }
-}
-function tidedigDrawStash(st, t) {
-  const surf = tidedigSurf(), x = st.stashX, n = st.stats.stash;
-  // the treasure blanket (red and white checks) with a heap of coins and a little flag
-  dkPic('tdBlanket', 96, 16, 48, 10, c => {
-    c.fillStyle = 'rgba(110,70,20,0.25)'; c.beginPath(); c.ellipse(2, 1, 44, 3, 0, 0, Math.PI * 2); c.fill();
-    const cloth = () => { c.beginPath(); c.moveTo(-40, 0); c.lineTo(40, 0); c.lineTo(34, -6); c.lineTo(-34, -6); c.closePath(); };
-    c.fillStyle = '#e8473a'; cloth(); c.fill();
-    c.save(); cloth(); c.clip();
-    c.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { c.fillRect(-40 + i * 12, -6, 6, 3); c.fillRect(-34 + i * 12, -3, 6, 3); }
-    c.fillStyle = 'rgba(200,40,30,0.35)'; for (let i = 0; i < 14; i++) c.fillRect(-40 + i * 6, -6, 1, 6);
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-40, -6, 80, 1);
-    c.fillStyle = 'rgba(80,0,0,0.2)'; c.fillRect(-40, -1.2, 80, 1.2);
-    c.restore();
-    c.strokeStyle = '#9a2a20'; c.lineWidth = 1; cloth(); c.stroke();
-    c.strokeStyle = '#fff'; c.lineWidth = 0.8; c.beginPath(); for (let fx = -39; fx <= 39; fx += 3) { c.moveTo(fx, 0); c.lineTo(fx + 0.5, 2.5); } c.stroke();
-  }, x, surf);
-  if (n > 0) {
-    // a heap of coins: rows of little coins, narrower toward the top (one coin per 3 saved, up to 30)
-    const k = Math.min(30, Math.ceil(n / 3));
-    let i = 0;
-    for (let row = 0; i < k; row++) {
-      const per = Math.max(1, 7 - row), y = surf - 9 - row * 5.5;
-      for (let c = 0; c < per && i < k; c++, i++) {
-        const cx = x + (c - (per - 1) / 2) * 8 + (row % 2) * 1.5;
-        ctx.fillStyle = '#b9850f'; ctx.beginPath(); ctx.ellipse(cx, y + 1.2, 5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffc53d'; ctx.beginPath(); ctx.ellipse(cx, y, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.ellipse(cx - 1, y - 0.6, 2, 1, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    if (!reduceMotion) { const q = (t * 0.6) % 1; ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * Math.sin(q * Math.PI)) + ')'; const sx = x - 14 + q * 28, sy = surf - 14 - Math.sin(q * Math.PI) * 6; ctx.beginPath(); ctx.moveTo(sx, sy - 4); ctx.lineTo(sx + 1.2, sy - 1.2); ctx.lineTo(sx + 4, sy); ctx.lineTo(sx + 1.2, sy + 1.2); ctx.lineTo(sx, sy + 4); ctx.lineTo(sx - 1.2, sy + 1.2); ctx.lineTo(sx - 4, sy); ctx.lineTo(sx - 1.2, sy - 1.2); ctx.closePath(); ctx.fill(); }
-  }
-  dkPic('tdStashPole', 10, 56, 3, 52, c => { dkPlank(c, -1.5, -50, 3.2, 50, '#8a5e30', 73, { vert: true, r: 1, lit: 0.25, lw: 0.7, outline: '#5a3a18' }); c.fillStyle = '#ffc53d'; c.beginPath(); c.arc(0, -51, 2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#d9b46a'; c.beginPath(); c.ellipse(0, 0.5, 5, 2.2, 0, Math.PI, 0); c.fill(); }, x + 36, surf);
-  ctx.fillStyle = '#2a2a3a'; ctx.beginPath(); ctx.moveTo(x + 37, surf - 50); ctx.lineTo(x + 59, surf - 50 + Math.sin(t * 4) * 1.2); ctx.lineTo(x + 59, surf - 36 + Math.sin(t * 4) * 1.2); ctx.lineTo(x + 37, surf - 36); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 37, surf - 50, 22, 2);
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 48, surf - 44, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#2a2a3a'; ctx.beginPath(); ctx.arc(x + 46.5, surf - 45, 0.9, 0, Math.PI * 2); ctx.arc(x + 49.5, surf - 45, 0.9, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#2a2a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + 48, surf - 44, 2, 0.3, Math.PI - 0.3); ctx.stroke();
-  // the count on a little sign
-  ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const s = String(n), tw = ctx.measureText(s).width + 14;
-  ctx.fillStyle = 'rgba(28,26,54,0.75)'; rr(x - tw / 2, surf + 10, tw, 18, 9); ctx.fill();
-  ctx.fillStyle = C.gold; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, surf + 19.5);
-}
-function tidedigCoin(x, y, spin, s) {
-  const k = Math.abs(Math.cos(spin)) * 0.8 + 0.2, r = TIDEDIG.coinR * (s || 1);
-  ctx.fillStyle = '#b9850f'; ctx.beginPath(); ctx.ellipse(x, y + 1, r * k + 0.5, r + 0.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffc53d'; ctx.beginPath(); ctx.ellipse(x, y, r * k, r, 0, 0, Math.PI * 2); ctx.fill();
-  if (k > 0.5) { ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.ellipse(x, y, r * k * 0.45, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#e0a51e'; ctx.fillRect(x - 1, y - r * 0.35, 2, r * 0.7); }
-}
-function tidedigDrawCrab(st, cr, t) {
-  const surf = tidedigSurf();
-  let x = cr.x, y = surf - cr.hopY;
-  const peekK = cr.ph === 'peek' ? clamp(cr.t / TIDEDIG.crabPeek, 0, 1) : 1;
-  ctx.save(); ctx.translate(x, y);
-  if (cr.ph === 'peek') {
-    // only the eyes peep out of the burrow
-    ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.ellipse(0, 2, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-    const ey = 4 - peekK * 12;
-    for (const ex of [-5, 5]) { ctx.fillStyle = '#e8573a'; ctx.fillRect(ex - 1, ey, 2, 6); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(ex + cr.dir, ey + 0.5, 1.7, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore(); return;
-  }
-  const bob = Math.sin(cr.legs) * 1.2, flee = cr.ph === 'flee';
-  ctx.fillStyle = 'rgba(90,60,20,0.2)'; ctx.beginPath(); ctx.ellipse(0, cr.hopY + 1, 15 - Math.min(6, cr.hopY * 0.2), 3, 0, 0, Math.PI * 2); ctx.fill();
-  // legs
-  ctx.strokeStyle = '#c23c22'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
-    const a = Math.sin(cr.legs + i * 1.3 + (s > 0 ? 1.5 : 0)) * 3;
-    ctx.beginPath(); ctx.moveTo(s * (6 + i * 2), -6); ctx.lineTo(s * (12 + i * 3), -3 + a * 0.3); ctx.lineTo(s * (13 + i * 3) + a * 0.5, 0); ctx.stroke();
-  }
-  // body
-  ctx.fillStyle = '#c23c22'; ctx.beginPath(); ctx.ellipse(0, -8 + bob, 13, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.ellipse(0, -9 + bob, 12, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-4, -12 + bob, 4, 2, -0.3, 0, Math.PI * 2); ctx.fill();
-  // claws: up holding a coin, or waving
-  const up = cr.coin ? -14 : flee ? -12 + Math.sin(t * 20) * 3 : -6 + Math.sin(t * 6 + cr.id) * 2;
-  for (const s of [-1, 1]) {
-    ctx.strokeStyle = '#c23c22'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s * 9, -9 + bob); ctx.lineTo(s * 14, up + 4 + bob); ctx.stroke();
-    ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.arc(s * 15, up + bob, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c23c22'; ctx.beginPath(); ctx.moveTo(s * 15, up + bob); ctx.lineTo(s * 20, up - 3 + bob); ctx.lineTo(s * 19, up + 2 + bob); ctx.closePath(); ctx.fill();
-  }
-  if (cr.coin) tidedigCoin(0, up - 8 + bob, t * 6, 0.9);
-  // eyes on stalks, and a smile (a cheeky grin while carrying, a wobbly "eek" while fleeing)
-  for (const ex of [-5, 5]) {
-    ctx.fillStyle = '#c23c22'; ctx.fillRect(ex - 1, -20 + bob, 2, 6);
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, -21 + bob, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(ex + cr.dir * 1.3, -20.5 + bob, flee ? 1.2 : 1.9, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.strokeStyle = '#5a1a10'; ctx.lineWidth = 1.5;
-  if (flee) { ctx.beginPath(); ctx.ellipse(0, -6 + bob, 2.5, 2, 0, 0, Math.PI * 2); ctx.stroke(); }
-  else { ctx.beginPath(); ctx.arc(0, -8 + bob, 4, 0.3, Math.PI - 0.3); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,140,150,0.6)'; ctx.beginPath(); ctx.arc(-8, -7 + bob, 2, 0, Math.PI * 2); ctx.arc(8, -7 + bob, 2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  void peekK; void x;
-}
-function tidedigDrawPolly(st, t) {
-  const pp = st.polly, surf = tidedigSurf();
-  // her perch: a little driftwood stand
-  const px = pp.perch, py = pp.home.y + 16;
-  // (cached) a driftwood stand: a weathered grained post on a little sand heap, a lashed crossbar with knobbly ends
-  const ph = Math.round(surf - py);
-  dkPic('tdPerch|' + ph, 40, ph + 14, 20, 4, c => {
-    c.fillStyle = 'rgba(110,70,20,0.22)'; c.beginPath(); c.ellipse(2, ph + 1, 14, 3, 0, 0, Math.PI * 2); c.fill();
-    dkPlank(c, -2.5, 0, 5, ph, '#8a5e30', 71, { vert: true, r: 1.5, lit: 0.25, lw: 0.9, outline: '#5a3a18' });
-    c.fillStyle = 'rgba(255,240,210,0.18)'; c.fillRect(-1.5, 4, 1, ph - 8);
-    dkPlank(c, -15, -2.5, 30, 5, '#9a6a38', 72, { r: 2.5, lit: 0.3, lw: 0.9, outline: '#5a3a18' });
-    c.fillStyle = '#7a5228'; for (const ex of [-15, 13]) { c.beginPath(); c.ellipse(ex + 1, 0, 2, 3, 0, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#d8b07a'; for (const k of [0, 1]) { c.save(); c.translate(0, -1 + k * 2.6); c.rotate(k ? 0.5 : -0.5); rrOn(c, -4, -1, 8, 2, 1); c.fill(); c.restore(); }
-    c.strokeStyle = '#8a6430'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-3.5, -2); c.lineTo(3.5, 2.5); c.moveTo(-3.5, 2.5); c.lineTo(3.5, -2); c.stroke();
-    // the sand heaped round its foot
-    c.fillStyle = '#d9b46a'; c.beginPath(); c.ellipse(0, ph + 0.5, 10, 4, 0, Math.PI, 0); c.fill();
-    c.fillStyle = '#ecca80'; c.beginPath(); c.ellipse(-1, ph, 8, 3, 0, Math.PI, 0); c.fill();
-    c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(-5, ph - 2.6, 5, 0.9);
-  }, px, py);
-  const flying = st.gold.polly && pp.target || Math.hypot(pp.x - pp.home.x, pp.y - pp.home.y) > 6;
-  const x = pp.x, y = pp.y + (flying ? Math.sin(t * 10) * 2 : 0), f = pp.face;
-  ctx.save(); ctx.translate(x, y); ctx.scale(f, 1);
-  // tail
-  ctx.fillStyle = '#2f7ad8'; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-20, 20); ctx.lineTo(-12, 22); ctx.lineTo(-2, 10); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffc53d'; ctx.beginPath(); ctx.moveTo(-6, 9); ctx.lineTo(-16, 22); ctx.lineTo(-10, 22); ctx.closePath(); ctx.fill();
-  // body and head
-  ctx.fillStyle = '#e8473a'; ctx.beginPath(); ctx.ellipse(0, 4, 9, 12, 0.2, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(4, -9, 8, 0, Math.PI * 2); ctx.fill();
-  // wing (flapping when flying)
-  const wa = flying ? Math.sin(t * 22) * 0.9 : 0.2;
-  ctx.save(); ctx.translate(-1, 0); ctx.rotate(-wa);
-  ctx.fillStyle = '#3fae5a'; ctx.beginPath(); ctx.ellipse(-4, 4, 6, 11, 0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#2f7ad8'; ctx.beginPath(); ctx.ellipse(-5, 10, 4, 5, 0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  // face: a big curved beak and a friendly eye
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(7, -10, 1.8, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.moveTo(10, -9); ctx.quadraticCurveTo(18, -8, 15, -1); ctx.lineTo(10, -4); ctx.closePath(); ctx.fill();
-  // a little captain's hat
-  ctx.fillStyle = '#2a2a3a'; ctx.beginPath(); ctx.moveTo(-6, -15); ctx.quadraticCurveTo(4, -26, 14, -15); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.gold; ctx.fillRect(1, -20, 5, 2);
-  if (st.gold.polly) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(2, 0, 16, 22, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
-  if (pp.sayT > 0) {
-    ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(pp.say).width + 14, bx = clamp(x - tw / 2, 6, W - tw - 6), by = clamp(y - 48, 80, H - 30);
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2f9a4c'; ctx.lineWidth = 2; rr(bx, by, tw, 20, 9); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pp.say, bx + tw / 2, by + 10.5);
-  }
-}
-function tidedigDrawPosts(st, t) {
-  const surf = tidedigSurf();
-  for (const x of st.posts) {
-    // a weathered timber post (cached): grain, a split, a rounded cap, rope lashing with lit strands, sand heaped at its foot
-    dkPic('tdPost', 22, 50, 11, 44, c => {
-      c.fillStyle = 'rgba(80,50,10,0.22)'; c.beginPath(); c.ellipse(1, 2, 10, 3, 0, 0, Math.PI * 2); c.fill();
-      dkPlank(c, -5, -38, 10, 40, '#7a5228', 61, { vert: true, r: 2 });
-      c.strokeStyle = 'rgba(40,20,5,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-1, -36); c.lineTo(0, -30); c.lineTo(-1.5, -24); c.stroke();
-      dkPlank(c, -7, -42, 14, 7, '#9a6a38', 62, { r: 3 });
-      c.fillStyle = '#5a3a1a'; c.beginPath(); c.ellipse(0, -41.5, 4, 1.2, 0, 0, Math.PI * 2); c.fill();
-      for (let k = 0; k < 4; k++) {
-        const yy = -30 + k * 3.6;
-        c.strokeStyle = '#8a6a3a'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-5.5, yy); c.lineTo(5.5, yy + 2); c.stroke();
-        c.strokeStyle = '#e0c48a'; c.lineWidth = 1; c.beginPath(); c.moveTo(-5, yy - 0.6); c.lineTo(5, yy + 1.2); c.stroke();
-      }
-      c.fillStyle = '#e8c57a'; c.beginPath(); c.ellipse(0, 1.5, 9, 3.5, 0, Math.PI, 0); c.fill();
-      c.fillStyle = 'rgba(255,245,210,0.5)'; c.fillRect(-5, -1.2, 6, 1);
-    }, x, surf);
-  }
-  void t;
-}
-function tidedigDraw() {
-  const st = G.mst;
-  if (!st.holes) return;
-  const t = G.clock;
-  tidedigDrawBack(st);
-  tidedigCloudsDraw(t);
-  // the burrows (dark holes in the sand at the rocks)
-  for (const b of st.burrows) { ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.ellipse(b.x, tidedigSurf() + 1, 13, 5, 0, Math.PI, 0); ctx.fill(); }
-  tidedigDrawSea(st, t);
-  tidedigDrawStash(st, t);
-  tidedigDrawWall(st, t);
-  tidedigDrawPosts(st, t);
-  tidedigDrawHoles(st, t);
-  for (const q of st.coins) if (q.delay <= 0) tidedigCoin(q.x, q.y, q.spin, 1);
-  for (const cr of st.crabs) tidedigDrawCrab(st, cr, t);
-}
-// the shovel and the bucket in the players' hands
-function tidedigDrawTools(st, t) {
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    const P = st.pl[p.id], cx = tidedigCx(p), f = p.face || 1;
-    ctx.save();
-    if (p.id === st.digger) {
-      const k = P.anim > 0 ? Math.sin((P.anim / 0.22) * Math.PI) : 0;
-      ctx.translate(cx + f * 12, p.y + 14 + k * 8); ctx.rotate(f * (0.5 - k * 0.9));
-      ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 12); ctx.stroke();
-      ctx.fillStyle = st.gold.shovel ? C.gold : '#c9d2de'; ctx.strokeStyle = st.gold.shovel ? C.goldDark : '#7a8494'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-6, 11); ctx.lineTo(6, 11); ctx.lineTo(5, 20); ctx.quadraticCurveTo(0, 25, -5, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-4, -15); ctx.lineTo(4, -15); ctx.stroke();
-    } else {
-      const sc = P.act > 0 && P.actKind === 'scoop' ? Math.sin((P.act / TIDEDIG.scoopT) * Math.PI) : 0;
-      const dp = P.act > 0 && P.actKind === 'dump' ? Math.sin((P.act / TIDEDIG.dumpT) * Math.PI) : 0;
-      ctx.translate(cx + f * 15, p.y + 16 + sc * 10); ctx.rotate(f * (dp * 1.6 + sc * 0.6));
-      const gold = st.gold.bucket, bw = gold ? 9 : 7.5;
-      ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -2, bw - 1, Math.PI, 0); ctx.stroke();
-      ctx.fillStyle = gold ? '#b9850f' : '#a82a20'; ctx.beginPath(); ctx.moveTo(-bw - 1, -2); ctx.lineTo(bw + 1, -2); ctx.lineTo(bw - 1, 12); ctx.lineTo(-bw + 1, 12); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = gold ? C.gold : '#e8473a'; ctx.beginPath(); ctx.moveTo(-bw, -1); ctx.lineTo(bw, -1); ctx.lineTo(bw - 2, 11); ctx.lineTo(-bw + 2, 11); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-bw + 2, 1, 2.5, 8);
-      if (P.bucket > 0) { ctx.fillStyle = '#5fd6ee'; ctx.fillRect(-bw + 0.5, -2, bw * 2 - 1, 3); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(-bw + 3, -2, 4, 1.2); }
-    }
-    ctx.restore();
-    // a tiny pirate bandana on top (red for Pip, blue-striped for Bo)
-    const w = p.w * p.sx, h = p.h * p.sy, by = p.y + p.h - h;
-    ctx.fillStyle = p.id === 0 ? '#d63a2c' : '#2a3a8a';
-    rr(cx - w / 2 + 2, by + 1, w - 4, 6, 3); ctx.fill();
-    ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - w / 2 + 6 + i * 6, by + 4, 1.2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = p.id === 0 ? '#d63a2c' : '#2a3a8a'; ctx.beginPath(); ctx.moveTo(cx - f * (w / 2 - 2), by + 3); ctx.lineTo(cx - f * (w / 2 + 6), by + 1 + Math.sin(t * 8 + p.id) * 1.5); ctx.lineTo(cx - f * (w / 2 + 5), by + 8); ctx.closePath(); ctx.fill();
-  }
-}
-function tidedigChip(t1, t2, x, y, col, avoid, top) {
-  top = top || 84;
-  const z = tidedigBig() ? 1.6 : 1, f1 = Math.round(13 * z), f2 = Math.round(12 * z);
-  ctx.font = '700 ' + f1 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let w = ctx.measureText(t1).width;
-  if (t2) { ctx.font = '700 ' + f2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; w = Math.max(w, ctx.measureText(t2).width); }
-  w = Math.min(W - 16, w + 22 * z); const h = (t2 ? 38 : 22) * z;
-  const x0 = clamp(x - w / 2, 8, W - 8 - w);
-  let y0 = clamp(y - h, top, H - 8 - h);
-  // (clear of every box already drawn: up if there's room under the top line, else down; checked again after a move)
-  const hit = yy => (avoid || []).find(b => x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && yy < b.y1 + 4 && yy + h > b.y0 - 4);
-  for (let k = 0, b; k < 6 && (b = hit(y0)); k++) y0 = b.y0 - h - 6 >= top && !hit(b.y0 - h - 6) ? b.y0 - h - 6 : b.y1 + 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x0, y0, w, h, 10 * z); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(x0, y0, w, h, 10 * z); ctx.stroke();
-  text(t1, x0 + w / 2, y0 + 11 * z, f1, col, 'center', 'body');
-  if (t2) text(t2, x0 + w / 2, y0 + 28 * z, f2, C.paper, 'center', 'body');
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-function tidedigDrawTop() {
-  const st = G.mst;
-  if (!st.holes) return;
-  const t = G.clock, big = tidedigBig(), boxes = [];
-  tidedigDrawTools(st, t);
-  // water over a digger in a flooded hole (so it reads as being in the water), with bubbles
-  for (const h of st.holes) {
-    if (h.water < 6 || h.depth <= 0) continue;
-    const D = G.players[st.digger];
-    if (tidedigIn(st, D) !== h) continue;
-    const wt = tidedigWaterTop(h), bot = tidedigBottom(h);
-    ctx.fillStyle = 'rgba(64,190,220,0.38)'; ctx.fillRect(h.c * T + 1, wt, T - 2, bot - wt);
-    if (!reduceMotion) for (let i = 0; i < 3; i++) { const k = (t * 0.9 + i / 3) % 1; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(h.cx - 5 + i * 5, wt + (bot - wt) * (1 - k), 2.2, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  // particles (sand, drops, coin rings)
-  for (const q of st.parts) {
-    ctx.globalAlpha = clamp(q.life / q.max, 0, 1);
-    if (q.ring) { ctx.strokeStyle = q.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r + (1 - q.life / q.max) * 10, 0, Math.PI * 2); ctx.stroke(); }
-    else { ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  tidedigDrawPolly(st, t);
-  // the haul bar
-  if (st.haul) {
-    const hl = st.haul, bw = 140, x0 = hl.h.cx - bw / 2, y0 = tidedigSurf() - 92;
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(x0 - 6, y0 - 6, bw + 12, 26, 10); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(x0, y0 + 6, bw, 8, 4); ctx.fill();
-    ctx.fillStyle = C.gold; rr(x0, y0 + 6, Math.max(8, bw * hl.prog), 8, 4); ctx.fill();
-    text(hl.held[0] && hl.held[1] ? 'HEAVE!' : 'Both hold the rope!', hl.h.cx, y0 - 1, 11, C.paper, 'center', 'body');
-    // a light over each post: the holder's colour, or a soft blink while nobody holds it
-    for (let k = 0; k < 2; k++) {
-      const b = hl.by[k];
-      ctx.fillStyle = b >= 0 ? PCOL[b] : 'rgba(255,255,255,' + (reduceMotion ? 0.5 : 0.35 + 0.3 * Math.sin(G.clock * 6)) + ')';
-      circle(hl.posts[k], tidedigSurf() - 52, 6); ctx.fill();
-    }
-    boxes.push({ x0: x0 - 6, x1: x0 + bw + 6, y0: y0 - 14, y1: y0 + 20 });
-  }
-  // job hints over each person (never for the computer): when a job starts, and again when it drags on
-  const pl = tidedigPlan(st);
-  const show = st.phase !== 'won' && G.introT <= 0 && (st.stepT < TIDEDIG.chipT || st.stepT > TIDEDIG.chipAgain || st.k === 0 && st.roomT < 40);
-  if (show) {
-    ctx.save(); if (st.stepT > TIDEDIG.chipAgain && !reduceMotion) ctx.globalAlpha = 0.82 + 0.18 * Math.sin(t * 5);
-    for (const id of [st.bailer, st.digger]) {
-      const p = G.players[id], j = pl.jobs[id];
-      if (!p.alive || !j || tidedigCpu(id)) continue;
-      const line = tidedigSay(st, id, j);
-      if (!line) continue;
-      const role = id === st.digger ? ' (digger)' : ' (bailer)';
-      boxes.push(tidedigChip(NAMES[id] + role + ': ' + line, '', tidedigCx(p), Math.min(p.y, tidedigSurf() - 26) - 22, PCOL[id], boxes, st.news ? (big ? 146 : 118) : 84));
-    }
-    ctx.restore();
-  }
-  // pops (Glub!, Shoo!, Splash!)
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6);
-    let y = clamp(q.y - q.t * 26, 92, H - 20);
-    // (step clear of the hint chips, the haul bar and the pops already drawn: up if there's room, else down)
-    const hit = yy => boxes.find(b => x + w / 2 > b.x0 && x - w / 2 < b.x1 && yy + size * 0.55 > b.y0 && yy - size * 0.55 < b.y1);
-    for (let k = 0, b; k < 6 && (b = hit(y)); k++) { const up = b.y0 - size * 0.6 - 2; y = up >= 92 ? up : b.y1 + size * 0.6 + 2; }
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.3 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-    boxes.push({ x0: x - w / 2, x1: x + w / 2, y0: y - size * 0.55, y1: y + size * 0.55 });
-  }
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3), last = G.level.def.roomIndex >= G.level.def.roomCount - 1;
-    bigText(last ? 'Treasure cove cleared!' : 'Room clear!', W / 2, 200, 44, C.gold, 0.6 + 0.4 * k);
-  }
-}
-function tidedigHud() {
-  const st = G.mst;
-  if (!st.stats) return;
-  const big = tidedigBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const s = st.stats;
-  // top right: time, coins saved, crab steals
-  const parts = [[fmtTime(G.time), C.paper], [s.stash + '/' + s.coinsTotal, '#ffe066'], ['Crab steals ' + s.steals, s.steals ? '#ffb08a' : C.paper]];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(q => ctx.measureText(q[0]).width), gap = fs, ci = fs * 1.3;
-  const w = ws.reduce((a, b) => a + b, 0) + gap * 2 + 30 + ci, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  parts.forEach((q, i) => {
-    if (i === 1) { tidedigCoin(x + fs * 0.45, cy, 0, big ? 1.15 : 0.85); x += ci; }
-    text(q[0], x, cy, fs, q[1], 'left', 'body'); x += ws[i] + gap;
-  });
-  // gold help chips under it
-  let gy = 12 + h + 6;
-  for (const [on, sx] of [[st.gold.bucket, 'GOLD BUCKET'], [st.gold.polly, 'CAPTAIN POLLY'], [st.gold.shovel, 'GOLD SHOVEL']]) {
-    if (!on) continue;
-    const fs2 = big ? 15 : 11;
-    ctx.font = '700 ' + fs2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w2 = ctx.measureText(sx).width + 20;
-    pill(W - 14, gy, w2, fs2 + 10, 'right');
-    text(sx, W - 24, gy + (fs2 + 10) / 2 + 0.5, fs2, C.gold, 'right', 'body');
-    gy += fs2 + 14;
-  }
-  // the wave meter (top centre): next wave coming in, or the big one
-  const wv = st.wave, ny = big ? 60 : 50;
-  if (st.phase !== 'won') {
-    const fs3 = big ? 18 : 13, bh = big ? 40 : 30, y = ny;
-    // (the pill fits the longest label, "BIG WAVE coming!", then the bar, so the words never run into the bar)
-    ctx.font = '700 ' + fs3 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const lw = ctx.measureText('BIG WAVE coming!').width, barW0 = big ? 80 : 60, bw = 36 + lw + 14 + barW0 + 14;
-    const left = tidedigWaveIn(st), every = Math.max(1, tidedigWaveCfg(st).every);
-    let label, col = C.paper, fill;
-    if (wv.ph === 'calm') { label = 'Next wave ' + Math.ceil(left) + ' s'; fill = 1 - clamp((left - TIDEDIG.swellT) / every, 0, 1); }
-    else if (wv.ph === 'swell') { label = wv.big ? 'BIG WAVE coming!' : 'Wave coming!'; col = wv.big ? '#ffb08a' : '#bff4ff'; fill = 1; }
-    else { label = wv.big ? 'BIG WAVE!' : 'Splash!'; col = '#bff4ff'; fill = 1; }
-    const flash = wv.ph === 'swell' && !reduceMotion ? 0.82 + 0.18 * Math.sin(G.clock * 14) : 1;
-    ctx.save(); ctx.globalAlpha = flash;
-    pill(W / 2, y, bw, bh, 'center');
-    // a little wave icon
-    const ix = W / 2 - bw / 2 + 20, iy = y + bh / 2;
-    ctx.strokeStyle = '#5fd6ee'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(ix - 9, iy + 4); ctx.quadraticCurveTo(ix - 4, iy - 8, ix + 4, iy - 4); ctx.quadraticCurveTo(ix, iy, ix + 2, iy + 4); ctx.stroke();
-    text(label, ix + 16, iy + 0.5, fs3, col, 'left', 'body');
-    const barW = barW0, bx = W / 2 + bw / 2 - 14 - barW;
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(bx, iy - 4, barW, 8, 4); ctx.fill();
-    ctx.fillStyle = wv.big && wv.ph !== 'calm' ? '#ffb08a' : '#5fd6ee'; rr(bx, iy - 4, Math.max(8, barW * fill), 8, 4); ctx.fill();
-    ctx.restore();
-  }
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 19 : 14, nh = big ? 34 : 26, yy = ny + (big ? 46 : 36);
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = Math.min(W - 20, ctx.measureText(n.s).width + 32);
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, yy, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, yy, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, yy + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-}
+  },
+  // the gold boat, 150 wide; 0, 0 is its deck's left end
+  boat(c) { c.save(); c.beginPath(); c.rect(-20, -40, 190, 44); c.clip(); SEA.hoard(c, 75, 8, 112, 24, 5); c.restore(); const P = k => { c.beginPath(); c.moveTo(-14 - k, -12 - k); c.quadraticCurveTo(-2, 2, 8, 2); c.lineTo(142, 2); c.quadraticCurveTo(152, 2, 164 + k, -12 - k); c.quadraticCurveTo(158, 34 + k, 128, 36 + k); c.lineTo(24, 36 + k); c.quadraticCurveTo(-8, 34 + k, -14 - k, -12 - k); c.closePath(); }; P(2.4); c.fillStyle = '#3a1c1c'; c.fill(); P(0); c.save(); c.clip(); Brush.boards(c, -20, -14, 190, 54, '#a8623a', 6, { row: 11, nails: 0 }); const g = c.createLinearGradient(0, 0, 0, 38); g.addColorStop(0, 'rgba(255,230,180,0.25)'); g.addColorStop(1, 'rgba(40,10,30,0.5)'); c.fillStyle = g; c.fillRect(-20, -14, 190, 54); c.fillStyle = '#e0a83a'; c.fillRect(-20, 4, 190, 5); c.fillStyle = '#fff0b0'; c.fillRect(-20, 4, 190, 1.5); c.restore(); for (const x of [-12, 162]) SEA.coin(c, x, -12, 6); },
+  hull(c) {
+    // the wreck outside: keel to the left, planks and a figurehead over the way in; 0, 0 = the ground at column 92
+    c.save(); c.beginPath(); c.moveTo(-96, -330); c.quadraticCurveTo(-60, -190, -14, -96); c.lineTo(4, -92); c.lineTo(4, -362); c.lineTo(560, -372); c.lineTo(560, -300); c.lineTo(60, -300); c.lineTo(60, -90); c.lineTo(-6, -90); c.lineTo(-30, -60); c.lineTo(-22, -30); c.lineTo(-36, 0); c.lineTo(-64, 0); c.quadraticCurveTo(-90, -170, -150, -330); c.closePath(); c.fillStyle = '#3a1f22'; c.fill(); c.clip(); Brush.boards(c, -170, -380, 740, 390, '#8f5434', 9, { row: 19, nails: 1 }); for (const y of [-346, -318]) { c.fillStyle = '#e0a83a'; c.fillRect(-170, y, 740, 7); c.fillStyle = '#ffe08a'; c.fillRect(-170, y, 740, 2); } const g = c.createLinearGradient(-150, 0, 60, 0); g.addColorStop(0, 'rgba(255,220,160,0.25)'); g.addColorStop(1, 'rgba(30,10,30,0.35)'); c.fillStyle = g; c.fillRect(-170, -380, 760, 400); c.fillStyle = 'rgba(80,150,110,0.55)'; for (let i = 0; i < 26; i++) { const R = hash(i, 3); Brush.clump(c, -130 + R % 180, -6 - (R >> 8) % 90, 5 + (R >> 14) % 9, 7); c.fill(); } c.restore();
+    for (let i = 0; i < 6; i++) { c.fillStyle = '#6b3c2a'; c.beginPath(); c.moveTo(-34 + (i % 2) * 9, -88 + i * 15); c.lineTo(6 + (i * 13) % 20, -84 + i * 15); c.lineTo(-30, -74 + i * 15); c.fill(); }
+    c.save(); c.translate(-128, -334); SEA.star(c, -6, -18, 25, '#ffd766', 0); c.restore();
+  },
+  mast(c) { c.save(); c.rotate(0.1); Brush.boards(c, -9, -330, 18, 336, '#7a4a30', 3, { row: 18, nails: 0 }); c.fillStyle = '#4a2a20'; rrOn(c, -120, -262, 240, 11, 5); c.fill(); c.fillStyle = '#e8dcc0'; c.beginPath(); c.moveTo(-112, -252); c.lineTo(112, -252); c.quadraticCurveTo(126, -170, 100, -120); c.lineTo(74, -146); c.lineTo(52, -92); c.lineTo(20, -138); c.lineTo(-16, -84); c.lineTo(-44, -140); c.lineTo(-84, -104); c.quadraticCurveTo(-122, -170, -112, -252); c.fill(); c.fillStyle = 'rgba(150,110,90,0.3)'; for (let i = 0; i < 6; i++) c.fillRect(-100 + i * 38, -250, 6, 120); c.save(); c.translate(0, -186); c.scale(0.9, 0.9); c.fillStyle = 'rgba(60,40,60,0.75)'; Brush.clump(c, 0, 0, 26, 10); c.fill(); c.fillStyle = '#e8dcc0'; for (const k of [-10, 10]) { circleOn(c, k, -3, 6.4); c.fill(); } c.fillRect(-9, 12, 18, 3); c.restore(); c.fillStyle = '#2f2438'; c.beginPath(); c.moveTo(9, -330); c.quadraticCurveTo(44, -344, 82, -322); c.quadraticCurveTo(44, -316, 9, -296); c.fill(); c.restore(); },
+  skeletonKey(c) { c.fillStyle = '#ffc53d'; circleOn(c, 0, -8, 6); c.fill(); c.fillRect(-2, -4, 4, 14); },
+  // King Pinch: his shell (0, 0 between his feet), 156 wide; crown on
+  king(c) {
+    const col = '#e2443c', D = '#5a1430'; const S = k => { c.beginPath(); c.moveTo(-76 - k, -52); c.quadraticCurveTo(-70, -112 - k, 0, -116 - k); c.quadraticCurveTo(70, -112 - k, 76 + k, -52); c.quadraticCurveTo(58, -14 + k, 0, -12 + k); c.quadraticCurveTo(-58, -14 + k, -76 - k, -52); c.closePath(); }; S(4); c.fillStyle = D; c.fill(); S(0); const g = c.createRadialGradient(24, -96, 8, 0, -60, 96); g.addColorStop(0, '#ff9a72'); g.addColorStop(0.45, col); g.addColorStop(1, '#9a2440'); c.fillStyle = g; c.fill(); c.save(); c.clip(); const R = Brush.rng(4); for (let i = 0; i < 34; i++) { c.fillStyle = R() < 0.5 ? 'rgba(255,200,150,0.35)' : 'rgba(110,20,50,0.28)'; circleOn(c, R(-74, 74), R(-116, -40), R(2, 7)); c.fill(); } c.fillStyle = '#ffd9a8'; c.beginPath(); c.moveTo(-70, -34); c.quadraticCurveTo(0, -56, 70, -34); c.quadraticCurveTo(50, -8, 0, -8); c.quadraticCurveTo(-50, -8, -70, -34); c.fill(); c.strokeStyle = 'rgba(180,90,60,0.5)'; c.lineWidth = 2.4; for (let i = -3; i < 4; i++) { c.beginPath(); c.moveTo(i * 18, -44); c.quadraticCurveTo(i * 15, -24, i * 13, -10); c.stroke(); } c.restore();
+    c.fillStyle = 'rgba(255,240,220,0.75)'; c.beginPath(); c.ellipse(34, -98, 24, 6, 0.28, 0, 6.3); c.fill(); for (const [x, y, r] of [[-50, -84, 9], [-34, -98, 6], [58, -72, 7]]) { c.fillStyle = '#c9b8a8'; c.beginPath(); c.moveTo(x - r, y + 4); c.lineTo(x - r * 0.5, y - r); c.lineTo(x + r * 0.5, y - r); c.lineTo(x + r, y + 4); c.fill(); c.fillStyle = '#5a4a58'; c.beginPath(); c.ellipse(x, y - r, r * 0.5, r * 0.22, 0, 0, 6.3); c.fill(); }
+    // the crown
+    c.save(); c.translate(-6, -114); c.rotate(-0.08); c.fillStyle = '#8a5210'; c.beginPath(); c.moveTo(-27, 4); c.lineTo(-31, -27); c.lineTo(-15, -13); c.lineTo(0, -34); c.lineTo(15, -13); c.lineTo(31, -27); c.lineTo(27, 4); c.closePath(); c.fill(); c.fillStyle = '#ffc53d'; c.beginPath(); c.moveTo(-24, 2); c.lineTo(-27, -21); c.lineTo(-14, -9); c.lineTo(0, -29); c.lineTo(14, -9); c.lineTo(27, -21); c.lineTo(24, 2); c.closePath(); c.fill(); c.fillStyle = '#fff0a8'; c.fillRect(-24, -4, 48, 3); SEA.gem(c, 0, -10, 5.4, '#3fd0ff'); SEA.gem(c, -16, -5, 3.4, '#5fe08a'); SEA.gem(c, 16, -5, 3.4, '#ff4f9f'); c.restore();
+  },
+  // a claw, its wrist at 0, 0, opening upward. jaw 0: the big half, 1: the small one
+  claw(j) { return c => { const D = '#5a1430'; c.lineJoin = 'round'; const P = () => { c.beginPath(); if (j) { c.moveTo(-2, -20); c.quadraticCurveTo(-34, -30, -32, -76); c.quadraticCurveTo(-20, -56, -6, -46); c.quadraticCurveTo(8, -36, 6, -18); } else { c.moveTo(-16, 2); c.quadraticCurveTo(-34, -22, -10, -36); c.quadraticCurveTo(12, -44, 6, -92); c.quadraticCurveTo(48, -72, 38, -30); c.quadraticCurveTo(34, 0, 10, 8); } c.closePath(); }; P(); c.fillStyle = D; c.strokeStyle = D; c.lineWidth = 7; c.stroke(); c.fill(); P(); const g = c.createLinearGradient(-30, 0, 40, -60); g.addColorStop(0, '#b02a40'); g.addColorStop(0.6, '#f0533f'); g.addColorStop(1, '#ff9a72'); c.fillStyle = g; c.fill(); c.fillStyle = '#ffe9cc'; for (let i = 0; i < 4; i++) { circleOn(c, j ? -22 + i * 6.5 : 4 + (i & 1), j ? -56 + i * 5 : -80 + i * 11, 3.6); c.fill(); } if (!j) { c.fillStyle = 'rgba(255,240,220,0.6)'; c.beginPath(); c.ellipse(26, -44, 5, 16, 0.2, 0, 6.3); c.fill(); } }; },
+  board(c) { Brush.boards(c, -24, -8, 48, 15, '#c98a4e', 3, { row: 15, nails: 0 }); c.fillStyle = '#3a2430'; for (const x of [-18, 18]) { circleOn(c, x, 0, 2.4); c.fill(); } },
+  gate(c) { for (let i = 0; i < 3; i++) { Brush.boards(c, 1 + i * 10, -330 + (i & 1) * 16, 9, 332 - (i & 1) * 16, '#a87a50', i, { row: 200, nails: 0 }); c.fillStyle = '#a87a50'; c.beginPath(); c.moveTo(1 + i * 10, -329 + (i & 1) * 16); c.lineTo(5.5 + i * 10, -344 + (i & 1) * 16); c.lineTo(10 + i * 10, -329 + (i & 1) * 16); c.fill(); } c.strokeStyle = '#e8cf9a'; c.lineWidth = 4; for (const y of [-280, -170, -50]) { c.beginPath(); c.moveTo(-1, y); c.lineTo(32, y + 5); c.stroke(); } SEA.skull(c, 15, -196, 34, '#efe6d2'); },
+};
 
 MODES.tidedig = {
-  medals: { bronze: 'Find every chest', goals: [{ key: 'time', gold: TIDEDIG_MEDAL.gold[0], silver: TIDEDIG_MEDAL.silver[0] },
-    { key: 'coins', gold: TIDEDIG_MEDAL.gold[1], silver: TIDEDIG_MEDAL.silver[1], more: true, pct: true, word: 'the coins' }] },
-  medalValues() { const s = G.mst.stats; return s ? { coins: s.coinsTotal ? s.stash / s.coinsTotal : 0 } : {}; },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> hold to dig', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>/</kbd> scoop, then throw' },
+  medals: { bronze: 'Win the treasure back from King Pinch', goals: [{ key: 'time', gold: 170, silver: 270 }, { key: 'coins', gold: 48, silver: 34, more: true, word: 'doubloon' }, { key: 'ouch', gold: 4, silver: 10, word: 'knock' }] },
+  medalValues() { return { coins: Pickups.got, ouch: G.mst.ouch }; },
+  stats() { const s = G.mst; return [['Doubloons', Pickups.got + ' of ' + Pickups.total], ['Sand dug', s.dug + ' heaps'], ['Buckets', String(s.buckets)], ['Knocked over', String(s.ouch)]]; },
+
   setup(st, L) {
-    const lv = LEVELS[G.levelIndex], rooms = lv.rooms || [];
-    const total = rooms.reduce((n, r) => n + (r.chests || []).reduce((m, c) => m + c.coins, 0), 0);
-    const chests = rooms.reduce((n, r) => n + (r.chests || []).length, 0);
-    st.stats = { coinsTotal: total, chestsTotal: chests, stash: 0, steals: 0, chests: 0, picked: [0, 0], shoos: [0, 0], pollyShoos: 0,
-      scoops: [0, 0], buckets: [0, 0], strokes: [0, 0], tiles: [0, 0], floods: 0, blocked: 0, waves: 0, roomT: [], gold: [] };
-    tidedigRoom(st, L);
+    const gy = TP.gy; Object.assign(st, { part: -1, at: 0, dug: 0, buckets: 0, ouch: 0, bucket: 0, blobs: [], tool: [0, 0], cool: [0, 0], wave: { t: 3.2, x: null, foam: 0 }, chest: null, k: { x: 21.5 * T, y: gy, s: 'none', t: 0, face: 1, tilt: 0, sink: 1, up: [0, 0], open: 0.3, round: 0, dig: 0, wet: 0, look: 0 }, noise: 0, leaks: [{ x: 95.7, y: 17.4, t: 0, hit: 0 }, { x: 98.6, y: 15.9, t: 0, hit: 0 }], flood: null, gateU: 0, prev: [0, 0] });
+    const pool = (x0, x1, y, h) => Pools.add({ x: x0 * T, y, w: (x1 - x0 + 1) * T, h });
+    st.pit = { x0: 15, x1: 17, d: 0, floor: 20, take: 17, pool: pool(15, 17, 23 * T, 0) };
+    st.sup = { x0: 34, x1: 36, endless: true, pool: pool(34, 36, 16 * T + 9, 21) };
+    st.bas = { x0: 42, x1: 47, d: 26, floor: 27, take: 0, give: 60, pool: pool(42, 47, 26 * T, T) };
+    st.hold = { x0: 101, x1: 107, d: 176, floor: 27, take: 19, pool: pool(101, 107, 21 * T, 6 * T) };
+    st.pa = { x0: 158, x1: 159, endless: true, pool: pool(158, 159, 20 * T + 8, 22) }; st.pb = { x0: 189, x1: 190, endless: true, pool: pool(189, 190, 20 * T + 8, 22) };
+    st.tide = [{ x0: 69, x1: 71, endless: true, pool: pool(69, 71, 20 * T + 8, 22) }, { x0: 78, x1: 80, endless: true, pool: pool(78, 80, 20 * T + 8, 22) }];
+    st.wat = [st.pit, st.sup, st.bas, st.hold, st.pa, st.pb, ...st.tide]; st.cave = Pools.add({ x: 97 * T, y: 42 * T, w: 31 * T, h: 0 }); st.cave2 = Pools.add({ x: 128 * T, y: 42 * T, w: 6 * T, h: 0 }); st.shaft = Pools.add({ x: 134 * T, y: 42 * T, w: 6 * T, h: 0 });
+    st.raft = Movers.add({ kind: 'raft', x: 42 * T, y: 26 * T, w: 180, h: 14 }); st.boat = Movers.add({ kind: 'boat', x: 134.5 * T, y: 42 * T - 24, w: 150, h: 20 });
+    const B = (n, x0, y0, x1, y1, up = 0) => Pickups.line('doubloon', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
+    B(3, 9, 18.8, 12, 18.8, 20); B(2, 26.6, 18.6, 28.4, 18.6); B(3, 30.6, 16.4, 35, 13.6, 24); B(4, 49, 15.5, 49, 18.5); B(4, 51, 11.8, 55.6, 11.8, 16); B(2, 61.5, 18.6, 62.5, 18.6); for (const x of TP.rocks) B(2, x + 0.5, 15.8, x + 1.5, 15.8); B(3, 86, 18.8, 90, 18.8); B(2, 95.4, 18.8, 97.4, 18.8); B(3, 104.5, 28, 104.5, 32); B(3, 109, 40.8, 111.6, 40.8); B(3, 115.8, 40.6, 118, 40.6); B(3, 123, 40.8, 127, 40.8); for (const y of [30, 24, 18]) B(3, 135.4, y, 138.6, y); B(4, 142, 6.4, 151, 6.4, 60);
+    st.crabs = [[51, 56, 13], [68, 73, 20], [76.6, 81.6, 20], [85, 91, 20], [196, 203, 20], [198, 206, 20]].map(([a, b, y], i) => ({ a: a * T, b: b * T, x: (a + b) / 2 * T, y: y * T, d: i & 1 ? 1 : -1, s: 'walk', t: 0, friend: i > 3, coin: i > 3 ? null : (Pickups.add('doubloon', 0, 0), Pickups.list[Pickups.list.length - 1]) }));
+    this.dress(gy);
   },
-  room(k, L) { tidedigRoom(G.mst, L); },
-  pre(dt) { const st = G.mst; if (st.holes) tidedigPre(st, dt); },
-  step(dt) { const st = G.mst; if (st.holes) tidedigStep(st, dt); },
-  draw() { tidedigDraw(); },
-  drawTop() { tidedigDrawTop(); },
-  hud() { tidedigHud(); },
-  stats() {
-    const s = G.mst.stats, share = s.coinsTotal ? s.stash / s.coinsTotal : 0;
-    const words = s.steals === 0 ? 'Not one coin for the crabs! Treasure masters!' : share >= 0.85 ? 'Super digging and bailing, pirates!' : 'The crabs got a few, and you found every chest!';
-    const extra = 'Shoos: Pip ' + s.shoos[0] + ', Bo ' + s.shoos[1] + (s.pollyShoos ? ', Polly ' + s.pollyShoos : '') + ' · Waves held by walls ' + s.blocked + ' · Floods ' + s.floods + (s.gold.length ? ' · Help: ' + s.gold.join(', ') : '');
-    return [
-      { label: 'Coins saved', value: s.stash + ' of ' + s.coinsTotal },
-      { label: 'Crab steals', value: s.steals },
-      { label: 'Sand dug', values: s.tiles.slice() },
-      { label: 'Buckets bailed', values: s.buckets.slice() },
-      words,
-      extra,
-    ];
+  dress(gy) {
+    const P = (l, x, y, box, key, paint, o) => Props.add(l, x * T, y, box, 'tp' + key, paint, o), palm = (x, y, s, sd) => P('back', x, y + 4, [-s * 0.7, -s * 1.15, s * 0.7, 10], 'palm' + s + sd, c => SEA.palm(c, 0, 0, s, sd), { sway: 1.4 }), rock = (x, y, s, sd, o = { moss: '#7fbf8a' }) => P('back', x, y + 4, [-s * 1.4, -s * 1.4, s * 1.4, 8], 'rock' + s + sd, c => Brush.rock(c, 0, 0, s, o, sd));
+    const life = (l, x, y, s, k, col, sd = 1) => P(l, x, y, [-s * 1.3, -s * 1.5, s * 1.3, s * 0.5], k + s + col + sd, c => SEA[k](c, 0, 0, s, col, sd));
+    // 1 the beach
+    palm(2, gy, 250, 2); palm(12.4, gy, 210, 5); palm(23.6, gy, 270, 3); rock(8.6, gy, 30, 2); rock(20, gy, 24, 5); life('mid', 10.4, gy + 5, 10, 'star', '#ff8a5c', 2); life('mid', 13.2, gy, 9, 'shell', '#ffc9d8', 1); life('mid', 24.6, gy, 11, 'shell', '#ffe0b0', 3);
+    P('back', 5.4, gy, [-70, -100, 80, 10], 'camp', c => { Brush.barrel(c, -40, 2, 48); Brush.crate(c, 6, 2, 40); c.strokeStyle = '#6b4630'; c.lineWidth = 5; c.beginPath(); c.moveTo(44, 2); c.lineTo(44, -92); c.stroke(); c.fillStyle = '#2f2438'; c.beginPath(); c.moveTo(46, -90); c.quadraticCurveTo(66, -98, 78, -84); c.quadraticCurveTo(64, -78, 46, -58); c.fill(); });
+    // 2 the pools
+    for (const [x, k, col, s] of [[32.6, 'anemone', '#c86bff', 24], [37.4, 'coral', '#ff6f8f', 34], [40, 'urchin', '#5a3a8a', 15], [41.2, 'star', '#ffb347', 9]]) life('mid', x, 16 * T, s, k, col, x | 0); rock(33.4, 16 * T, 24, 3); rock(41, 16 * T, 20, 4); palm(54, 13 * T, 230, 6); palm(50.4, 13 * T, 170, 1); rock(52, 13 * T, 26, 2); for (const [x, y, k, col, s] of [[42.6, 27, 'coral', '#ff9a5a', 40], [46.8, 27, 'anemone', '#5fd0ff', 26], [44.8, 27, 'coral', '#c86bff', 32]]) life('back', x, y * T, s, k, col, x | 0);
+    // 3 the flats
+    for (const x of TP.rocks) { life('front', x + 0.1, gy, 20, 'anemone', x % 4 ? '#ff7ab0' : '#7fe0c0', x); life('mid', x + 1.8, 18.6 * T, 9, 'star', '#ff8a5c', x); } for (const [x, k, col, s] of [[64.4, 'coral', '#ff6f8f', 28], [69.4, 'coral', '#ffb347', 26], [71.4, 'urchin', '#5a3a8a', 14], [76.4, 'shell', '#ffc9d8', 11], [78.6, 'anemone', '#c86bff', 22], [80.4, 'coral', '#5fd0ff', 24], [86, 'star', '#ff8a5c', 10], [88.6, 'shell', '#ffe0b0', 12]]) life('mid', x, gy + (k === 'coral' || k === 'anemone' || k === 'urchin' ? (x > 68 && x < 82 ? 28 : 0) : 3), s, k, col, x | 0); palm(59.8, gy, 190, 4); rock(87.4, gy, 34, 6);
+    // 4 the wreck: hull, masts over the deck, things in the hold
+    P('back', 98, 8 * T, [-170, -380, 170, 20], 'mast', TPart.mast); P('back', 106, 8 * T, [-170, -380, 170, 20], 'mastB', TPart.mast); P('mid', 92, gy, [-180, -400, 570, 16], 'hull', TPart.hull);
+    P('back', 99, gy, [-60, -80, 60, 8], 'cannon', c => SEA.cannon(c, 0, 0, 62)); P('mid', 94.8, gy, [-30, -60, 30, 8], 'barrel', c => Brush.barrel(c, 0, 0, 42)); P('front', 101.6, 27 * T, [-40, -50, 40, 8], 'sunk', c => { c.rotate(0.2); Brush.barrel(c, 0, 0, 34); }); P('front', 107, 27 * T, [-40, -50, 40, 8], 'sunk2', c => { Brush.crate(c, 0, 0, 30); });
+    // 5 the grotto
+    const fy = 42 * T, H2 = (x, y, w, h, sd) => P('mid', x, y + 3, [-w / 2 - 14, -h - 40, w / 2 + 14, 8], 'hoard' + w + h + sd, c => SEA.hoard(c, 0, 0, w, h, sd)); H2(100.6, fy, 90, 26, 2); H2(114, fy, 96, 40, 3); H2(119.5, fy, 50, 38, 5); H2(121.5, fy, 50, 38, 6); H2(130, fy, 130, 44, 7); H2(126, fy, 90, 20, 8); for (const [x, s, col, y] of [[99.5, 50, '#5fe0e8', 40], [107.6, 62, '#b77dff', 42], [111.6, 34, '#5fe0e8', 42], [117, 48, '#6ff0b0', 42], [124, 40, '#b77dff', 42], [132.8, 64, '#5fe0e8', 42]]) P('back', x, y * T, [-s, -s * 1.2, s, 8], 'cry' + s + col, c => SEA.crystal(c, 0, 0, s, col, s)); for (const [x, y, s, col] of [[102, 34, 44, '#b77dff'], [111, 34, 56, '#5fe0e8'], [122, 34, 40, '#6ff0b0'], [130.6, 37, 30, '#b77dff']]) P('back', x, y * T, [-s, -8, s, s * 1.2], 'cryD' + s + col, c => { c.scale(1, -1); SEA.crystal(c, 0, 0, s, col, s); }); P('back', 125, fy, [-150, -210, 150, 8], 'skullG', c => SEA.skull(c, 0, 0, 180, '#5f7f88'));
+    for (let i = 0; i < 8; i++) { const x = i & 1 ? 134 : 140, y = 13.6 + i * 2.5; P('mid', x, y * T, [-26, -26, 26, 26], 'wallcry' + i % 4, c => { c.rotate(i & 1 ? 1.57 : -1.57); SEA.crystal(c, 0, 0, 20, ['#5fe0e8', '#b77dff'][(i >> 1) & 1], i); }); }
+    for (const [x, y, k, s2] of [[130.6, 32, 'ammonite', 24], [131.4, 26.4, 'bones', 34], [129.4, 20.4, 'boot', 26], [131.8, 16, 'ammonite', 18], [142.8, 35, 'bones', 30], [142.4, 29.4, 'boot', 24], [143.4, 24, 'ammonite', 28], [142, 18.6, 'bones', 26], [130, 36, 'boot', 20]]) P('mid', x, y * T, [-s2 * 1.6, -s2 * 1.4, s2 * 1.6, s2 * 1.4], 'fos' + k + s2, c => TPart.fossil(c, k, s2));
+    // 7 the sunset beach
+    palm(145, 12 * T, 200, 2); palm(154, gy, 250, 3); palm(164.6, gy, 220, 5); palm(179, gy, 260, 2); palm(191.4, gy, 210, 6); rock(156, gy, 28, 1); rock(172, gy, 30, 4); life('mid', 160.6, gy + 4, 10, 'star', '#ff8a5c', 1); life('mid', 187.6, gy + 2, 11, 'shell', '#ffc9d8', 2);
+    palm(196.4, gy, 230, 4); palm(206, gy, 260, 1); palm(214.6, gy, 220, 3); P('back', 204, gy, [-150, -150, 150, 10], 'party', c => { for (const [x, w] of [[-90, 100], [70, 110]]) { Brush.boards(c, x - w / 2, -36, w, 9, '#b5793f', 3, { row: 9 }); c.fillStyle = '#7a4a30'; for (const k of [-1, 1]) c.fillRect(x + k * w * 0.4 - 4, -28, 8, 30); for (let i = 0; i < 4; i++) { const X = x - w * 0.36 + i * w * 0.24; if (i & 1) { c.fillStyle = '#e8563f'; Brush.clump(c, X, -46, 10, 8); c.fill(); c.fillStyle = '#ffd766'; circleOn(c, X, -56, 4); c.fill(); } else { c.fillStyle = '#7fcf6a'; c.beginPath(); c.ellipse(X, -44, 9, 9, 0, 0, 6.3); c.fill(); c.fillStyle = '#fff0dc'; c.beginPath(); c.ellipse(X, -51, 7, 3, 0, 0, 6.3); c.fill(); c.strokeStyle = '#ff6f8f'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, -50); c.lineTo(X + 6, -64); c.stroke(); } } } });
+  },
+
+  // ---------- the shovel
+  sandAt: (x, y) => tile(x, y) === '%',
+  dig(st, p) {
+    if (p.x > 150 * T) return false;
+    // in front (two high), then what is right over the head (on the boat: as far as the ceiling), then under the feet
+    const cx = p.x + p.w / 2, r = Math.floor((p.y + p.h - 4) / T), c = Math.floor(cx / T), f = p.face, front = Math.floor((cx + f * 25) / T), S = this.sandAt; let hit = null; const down = p.input.down;
+    if (!down) { if (S(front, r)) hit = [[front, r], [front, r - 1]]; else if (S(front, r - 1)) hit = [[front, r - 1]]; else { for (let y = r - 1; y >= r - (p.onMover ? 5 : 3) && !hit; y--) { if (S(c, y)) hit = [[c, y]]; else if ('#W'.includes(tile(c, y))) break; } } }
+    if (!hit) for (const x of [c, Math.floor((p.x + 3) / T), Math.floor((p.x + p.w - 3) / T)]) if (!hit && S(x, r + 1)) hit = [[x, r + 1]];
+    if (!hit) return false; const W0 = st.pit, inPit = hit[0][0] >= 15 && hit[0][0] <= 17 && hit[0][1] >= 20 && hit[0][1] < 23, k = inPit ? W0 : hit[0][1] >= 27 && hit[0][1] < 30 && hit[0][0] > 100 && hit[0][0] < 108 ? st.hold : null;
+    if (k && (inPit ? k.pool.y < hit[0][1] * T - 24 : k.d > 26)) { if (!(st.glugT > G.time)) { st.glugT = G.time + 1.1; Sfx.play('tpGlug'); FX.word('Glug! Too deep', p.x + 11, p.y - 20, '#bfeeff', 18); FX.bubbles(cx, p.y + 20, 6); } return true; }
+    let n = 0; for (const [x, y] of hit) if (S(x, y)) { G.level.grid[y][x] = '.'; n++; st.dug++; const X = (x + 0.5) * T, Y = (y + 0.5) * T; FX.shards(X, Y, 5, ['#f6d592', '#e0b06a', '#fff0c0'], 210); FX.dust(X, Y + 10, 0, 2, 'rgba(240,210,150,0.8)'); }
+    if (n) { Sfx.play('tpDig', 0.9 + Math.random() * 0.3); if (inPit) { let deep = 20; for (let x = 15; x < 18; x++) for (let y = 20; y < 23; y++) if (tile(x, y) !== '%') deep = Math.max(deep, y + 1); W0.floor = deep; } } return n > 0;
+  },
+  // ---------- the bucket
+  scoop(st, p) {
+    const cx = p.x + p.w / 2, f = p.y + p.h; for (const q of st.wat) { if (cx < q.x0 * T - 40 || cx > (q.x1 + 1) * T + 40 || f < q.pool.y - (q === st.hold || q === st.bas ? 230 : q === st.pit ? 120 : 60) || f > q.floor * T + 40 || (q.take === 0 && !q.endless) || (!q.endless && q.d < 5)) continue; if (!q.endless) q.d = Math.max(0, q.d - q.take); st.bucket = 1; st.buckets++; Sfx.play('tpScoop'); FX.splash(clamp(cx + p.face * 14, q.x0 * T + 8, (q.x1 + 1) * T - 8), q.pool.y, 0.5); return true; } return false;
+  },
+  throwIt(st, p) { st.bucket = 0; Sfx.play('tpThrow'); st.blobs.push({ x: p.x + p.w / 2 + p.face * 14, y: p.y + 2, vx: p.face * 330 + p.vx * 0.4, vy: -230, t: 0, tr: [] }); },
+  blobs(st, dt) {
+    for (const b of st.blobs) {
+      b.t += dt; b.vy += 1050 * dt; if (b.x > 42 * T && b.x < 48 * T && b.y > 13 * T && b.vx > 0) b.vx *= 1 - dt * 7; b.x += b.vx * dt; b.y += b.vy * dt; if (Math.random() < dt * 60) fxAdd({ kind: 'drop', x: b.x, y: b.y, vx: b.vx * 0.4, vy: b.vy * 0.3, life: 0.4, col: '#bff0ff', size: 3, grav: 900 });
+      const k = st.k, q = st.wat.find(q => b.x > q.x0 * T && b.x < (q.x1 + 1) * T && b.y > q.pool.y), hitK = ['walk', 'raise', 'stuck', 'sleep'].includes(k.s) && Math.abs(b.x - k.x) < 78 && b.y > k.y - 128 && b.y < k.y; const cr = st.crabs.find(c => c.s === 'walk' && !c.friend && Math.hypot(c.x - b.x, c.y - 12 - b.y) < 30);
+      if (hitK) { b.dead = true; this.splashKing(st); } else if (cr) { b.dead = true; this.flip(st, cr, Math.sign(b.vx)); } else if (q) { b.dead = true; Pools.splash(b.x, q.pool, 1.1); if (q.give) q.d = Math.min(q.d + q.give, 11 * T + 4); else if (!q.endless) q.d += q.take; } else if ('#%WG'.includes(tile(Math.floor(b.x / T), Math.floor(b.y / T)))) { b.dead = true; Sfx.play('splash'); }
+      if (b.dead) { FX.splash(b.x, b.y, 0.9); FX.ring(b.x, b.y, 34, '#d8f8ff', 4, 0.3); }
+    } st.blobs = st.blobs.filter(b => !b.dead && b.t < 3);
+  },
+  flip(st, c, d) { c.s = 'flip'; c.t = 0; c.vy = -240; c.d = d || 1; Sfx.play('bonk'); FX.hit(c.x, c.y - 12, { k: 0.4 }); if (c.coin) { c.coin.r = 18; } },
+  ouch(st, p, vx, vy, stun = 0.6) { if (p.stun > 0 || !p.alive || st.safe && st.safe[p.id] > G.time) return; p.vx = vx; p.carryVx = vx * 0.4; p.vy = vy; p.stun = stun; p.knockT = stun * 0.7; p.grounded = false; st.ouch++; (st.safe = st.safe || [0, 0])[p.id] = G.time + stun + 1; Sfx.play('bonk'); rumble(p.id, 0.4, 0.6, 160); FX.hit(p.x + 11, p.y + 13, { k: 0.7 }); },
+
+  // ---------- King Pinch
+  splashKing(st) { const k = st.k; if (k.s === 'sleep') { st.noise = 1; return; } k.s = 'daze'; k.t = 0; k.wet = 1; k.up = [0, 0]; Sfx.play('splash'); Sfx.play('tpKing'); FX.word('PTHBBT!', k.x, k.y - 150, '#bff0ff', 28); fxShake(0.12); hitStop(0.05); FX.splash(k.x, k.y - 90, 1.6); },
+  kingStep(st, dt) {
+    const k = st.k, ps = G.players, gy = TP.gy; k.t += dt; k.wet = Math.max(0, k.wet - dt * 0.3); const near = ps.filter(p => p.alive).sort((a, b) => Math.abs(a.x - k.x) - Math.abs(b.x - k.x)), tg = near.length ? near[k.pick || 0] || near[0] : ps[0], tx = tg.x + tg.w / 2;
+    if (k.s === 'steal') {
+      // up out of the sand, the chest in his claw, down again
+      const u = k.t; k.sink = u < 0.5 ? 1 - u * 2 : u < 2.5 ? 0 : Math.min(1, (u - 2.5) * 2); k.open = 0.3; k.up = [u > 0.6 && u < 2.7 ? 1 : 0, 0.3 + 0.2 * Math.sin(u * 9)]; k.look = u < 1.2 ? -1 : 1; if (u < 0.5 && Math.random() < dt * 60) FX.dust(k.x + (Math.random() - 0.5) * 120, gy, 0, 2, 'rgba(240,210,150,0.8)'); if (!k.ha && u > 1.1) { k.ha = 1; Sfx.play('tpHaha'); FX.word('MINE! HA HA!', k.x, gy - 170, '#ffd447', 28); } if (u > 3) { k.s = 'none'; st.at = 1; st.chest = null; HUD.chapter('After him!', 'Pip digs, Bo carries the water'); } return;
+    }
+    if (k.s === 'sleep') { k.sink = 0; if ((k.sn = (k.sn || 0) - dt) < 0 && Math.abs(ps[0].x - k.x) < 700) { k.sn = 2.4; Sfx.play('tpSnore'); fxAdd({ kind: 'word', str: 'Z', x: k.x + 40, y: k.y - 130, vx: 16, vy: -40, life: 1.8, col: '#d8fff4', size: 24, grav: 0, drag: 0.2 }); } return; }
+    if (k.s === 'none' || k.s === 'gone') return;
+    if (k.s === 'grump') { k.up = [Math.sin(k.t * 14), Math.cos(k.t * 14)]; if (k.t > 1.7) { k.s = 'sleep'; k.up = [0, 0]; } return; }
+    if (k.s === 'rise') { k.sink = Math.max(0, 1 - k.t / 0.7); k.up = [k.t > 0.6 ? 1 : 0, k.t > 0.6 ? 1 : 0]; if (!k.ha2 && k.t > 0.7) { k.ha2 = 1; Sfx.play('tpKing'); fxShake(0.4); FX.word('GIVE IT BACK!', k.x, gy - 170, '#ffd447', 30); } if (k.t > 1.9) { k.s = 'walk'; k.t = 0; } return; }
+    if (!st.done) Cam.show(156.4 * T, gy - 445, 35.6 * T, 600, 0.2);
+    const R = k.round, A = TP.arena;
+    if (k.s === 'walk') { k.sink = Math.max(0, k.sink - dt * 3); k.up = [0.15 + 0.1 * Math.sin(k.t * 8), 0.15 + 0.1 * Math.cos(k.t * 8)]; const d = Math.sign(tx - k.x); k.face = d || 1; if (Math.abs(tx - k.x) > 60) k.x += d * (62 + R * 16) * dt; k.x = clamp(k.x, (A[0] + 4.5) * T, (A[1] - 4) * T); k.look = d; if ((k.st = (k.st || 0) - dt) < 0) { k.st = 0.3; Sfx.play('tpClack'); } if (k.t > 1.5 - R * 0.2) { k.t = 0; k.n = (k.n || 0) + 1; k.pick = k.n & 1; if (R && k.n % 2 === 0) { k.s = 'burrow'; Sfx.play('tpDig', 0.5); } else { k.s = 'raise'; k.tx = tx; k.side = tx > k.x ? 1 : 0; Sfx.play('tpKing'); } } }
+    else if (k.s === 'raise') { const D = 1.02 - R * 0.13, u = k.t / D; if (u < 0.55) k.tx += clamp(tx - k.tx, -190 * dt, 190 * dt); k.tx = clamp(k.tx, k.x - 210, k.x + 210); k.side = k.tx > k.x ? 1 : 0; k.up = [0, 0]; k.up[k.side] = Math.min(1, u * 2.4); k.open = 0.7; if (u >= 1) { k.s = 'stuck'; k.t = 0; Sfx.play('tpSlam'); fxShake(0.35); Cam.kick(0, 9); FX.ring(k.tx, gy - 6, 90, '#ffe9b0', 7, 0.4); FX.dust(k.tx, gy, 0, 14, 'rgba(240,210,150,0.8)'); for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - k.tx) < 48 && p.y + p.h > gy - 46) this.ouch(st, p, Math.sign(p.x + 11 - k.tx || 1) * 330, -330); } }
+    else if (k.s === 'stuck') { k.up = [0, 0]; k.up[k.side] = -1; if (k.t > 1.5 - R * 0.15) { k.s = 'walk'; k.t = 0; } }
+    else if (k.s === 'burrow') { k.sink = Math.min(1, k.t * 2.4); if (k.t > 0.45 && k.t < 2) { k.x += clamp(tx - k.x, -(230 + R * 20) * dt, (230 + R * 20) * dt); if (Math.random() < dt * 40) FX.dust(k.x, gy, 0, 2, 'rgba(240,210,150,0.8)'); } if (k.t > 2.55 - R * 0.15) { k.s = 'burst'; k.t = 0; Sfx.play('tpSlam'); fxShake(0.35); FX.shards(k.x, gy, 26, ['#f6d592', '#e0b06a', '#fff0c0'], 420); for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - k.x) < 74 && p.y + p.h > gy - 70) this.ouch(st, p, Math.sign(p.x + 11 - k.x || 1) * 300, -520, 0.8); } }
+    else if (k.s === 'burst') { k.sink = Math.max(0, 1 - k.t * 5); k.up = [1, 1]; if (k.t > 0.7) { k.s = 'walk'; k.t = 0.2; } }
+    else if (k.s === 'daze') { k.sink = Math.max(0, k.sink - dt * 3); k.up = [0.35 + 0.2 * Math.sin(k.t * 13), 0.35 + 0.2 * Math.cos(k.t * 13)]; k.tilt = Math.sin(k.t * 7) * 0.05 + k.dig * 0.22 * (k.ds || 1); if (k.t > 5) { k.s = 'walk'; k.t = 0; k.dig = 0; k.tilt = 0; } }
+    else if (k.s === 'flip') { k.tilt = Math.min(Math.PI, k.tilt + dt * 9); if (k.t > 2.3) { k.tilt = 0; if (k.round >= 3) { k.s = 'beaten'; k.t = 0; k.up = [0, 0]; } else { k.s = 'walk'; k.t = 0.4; FX.dust(k.x, gy, 0, 10); } } }
+    else if (k.s === 'beaten') { k.sink = 0; k.tilt = 0; k.up = [0.2, k.t > 1 ? 0.6 + 0.3 * Math.sin(k.t * 6) : 0]; if (!st.done && k.t > 0.7) this.win(st); }
+  },
+  digKing(st, p) {
+    const k = st.k; k.dig += 0.145; k.ds = p.x + 11 > k.x ? 1 : -1; Sfx.play('tpDig', 0.8); FX.shards(k.x + k.ds * 50, TP.gy - 4, 9, ['#f6d592', '#e0b06a', '#fff0c0'], 260); fxShake(0.06);
+    if (k.dig >= 1) { k.dig = 0; k.round++; k.s = 'flip'; k.t = 0; k.wet = 0; Sfx.play('tpSlam'); Sfx.play('tpKing'); hitStop(0.09); fxShake(0.45); Cam.punch(0.07); FX.word(['Timber!', 'Again!', 'KING OVERBOARD!'][k.round - 1] || 'Whoa!', k.x, TP.gy - 170, '#ffd447', 32); FX.dust(k.x, TP.gy, 0, 18, 'rgba(240,210,150,0.8)'); st.rain = (st.rain || 0) + 1; }
+  },
+  win(st) { st.done = 0.001; Sfx.play('tpWin'); HUD.chapter('All right, all right!', 'King Pinch would rather come to the party'); st.chest = { x: st.k.x - 130, y: TP.gy, open: 1, t: 0 }; G.level.sw.G.keep = Infinity; for (let y = 9; y < 20; y++) G.level.grid[y][TP.gate] = '.'; FX.ring(st.k.x, TP.gy - 60, 150, '#fff0a0', 9, 0.6); for (let i = 0; i < 30; i++) fxAdd({ kind: 'dot', x: st.chest.x, y: TP.gy - 40, vx: (Math.random() - 0.5) * 380, vy: -200 - Math.random() * 340, life: 1.3, col: i & 1 ? '#ffc53d' : '#fff0a0', size: 4, grav: 760 }); },
+
+  // ---------- the gold boat
+  floodStart(st) { const F = st.flood = { t: 0, by: 42 * T - 24, leak: 0, stop: 0, claw: null, cl: 4.5, n: 0, near: 0 }; st.at = 6; F.t = 0; Sfx.play('tpKing'); Sfx.play('tpWave'); fxShake(0.6); HUD.chapter('The Flood!', 'Pip: dig the ceiling! Bo: bail the boat!'); st.k.s = 'gone'; FX.word('WHO’S THERE?!', st.k.x, st.k.y - 150, '#ffd447', 30); st.k.up = [1, 1]; },
+  floodReset(st) { const F = st.flood, g = G.level.grid; for (const y of TP.layers) for (let x = 134; x < 140; x++) { g[y][x] = '%'; g[y + 1][x] = '%'; } Object.assign(F, { by: 37 * T, leak: 0, stop: 0, claw: null, cl: 5, t: 3 }); st.ouch++; FX.word('GLUG GLUG!', 137 * T, 35 * T, '#bff0ff', 30); Sfx.play('tpGlug'); Lumen.flash('#7fd8f0', 0.3); G.players.forEach((p, i) => { p.x = (135.6 + i * 1.8) * T; p.y = F.by - PH; p.vx = p.vy = 0; p.stun = 0.4; }); this.floodMove(st); },
+  floodMove(st) { const F = st.flood; Movers.to(st.boat, 134.5 * T, F.by + Math.sin(G.time * 2.4) * 1.5); const wy = F.by + 9; st.shaft.y = wy; st.shaft.h = 42 * T - wy; st.cave.y = Math.max(wy, 34.4 * T); st.cave.h = 42 * T - st.cave.y; st.cave2.y = Math.max(wy, 37.1 * T); st.cave2.h = 42 * T - st.cave2.y; },
+  floodStep(st, dt) {
+    const F = st.flood, ps = G.players, m = st.boat; F.t += dt; if (F.fly !== undefined) return this.fly(st, dt); if (F.t < 1.2) { if (Math.random() < dt * 40) FX.splash((98 + Math.random() * 30) * T, 42 * T, 0.7); return; }
+    // nobody is left below
+    for (const p of ps) if (p.alive && (p.x + p.w < 134 * T || p.y > F.by + 40)) { p.x = (p.id ? 137.6 : 135.6) * T; p.y = F.by - PH - 4; p.vy = 0; }
+    const g = G.level.grid, L = TP.layers.find(y => (y + 2) * T <= F.by - 30 && [0, 1].some(d => g[y + d].slice(134, 140).includes('%'))), left = L === undefined ? 0 : [0, 1].reduce((n, d) => n + g[L + d].slice(134, 140).filter(c => c === '%').length, 0), roof = L === undefined ? -1e9 : (L + 2) * T + 44; F.left = left; F.layer = L;
+    if (left && left <= 3 && F.by <= roof + 14) { for (const d of [0, 1]) for (let x = 134; x < 140; x++) if (g[L + d][x] === '%') { g[L + d][x] = '.'; FX.shards((x + 0.5) * T, (L + d + 0.5) * T, 7, ['#f6d592', '#e0b06a'], 300); } Sfx.play('tpSlam'); fxShake(0.2); FX.word('Through!', 137 * T, (L + 1) * T, '#ffd447', 26); }
+    const v = 34 + 8 * TP.layers.filter(y => (y + 2) * T > F.by).length; F.by = Math.max(left > 3 || left && F.by > roof ? roof : -1e9, F.by - v * dt * (F.t < 3 ? 2.2 : 1)); const stuck = left && F.by <= roof + 1; F.stop = stuck ? F.stop + dt : Math.max(0, F.stop - dt * 2); if (stuck && F.stop > 1.5 && Math.random() < dt * 6) FX.bubbles((134.5 + Math.random() * 5) * T, F.by, 2);
+    F.leak = Math.min(1, F.leak + dt * 0.1); if (F.stop > 9 || F.leak >= 1) { this.floodReset(st); return; }
+    // claws from below
+    F.cl -= dt; if (!F.claw && F.cl <= 0 && F.by < 34 * T && F.by > 14 * T) { const p = ps[F.n++ & 1], s = p.x + p.w / 2 > 137 * T ? 1 : 0; F.claw = { s, t: 0, hit: false }; Sfx.play('tpClack'); }
+    if (F.claw) { const C2 = F.claw, x = (C2.s ? 138.2 : 135.8) * T; C2.t += dt; C2.x = x; if (C2.t < 1.15) { if (Math.random() < dt * 40) FX.bubbles(x + (Math.random() - 0.5) * 50, F.by + 8, 1); } else if (!C2.hit) { C2.hit = true; Sfx.play('tpSlam'); fxShake(0.22); FX.splash(x, F.by, 1.5); F.leak = Math.min(0.96, F.leak + 0.08); for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - x) < 42 && p.y + p.h > F.by - 50) this.ouch(st, p, C2.s ? -170 : 170, -230, 0.55); } if (C2.t > 1.8) { F.claw = null; F.cl = 4.6; } }
+    this.floodMove(st); Cam.show(137 * T - 285, F.by - 205, 570, 320, 0.15); if (Math.random() < dt * 50) { const d = Math.random() < 0.5 ? -1 : 1; fxAdd({ kind: 'drop', x: m.x + 75 + d * 78, y: F.by + 10, vx: d * 30, vy: -90 - Math.random() * 110, life: 0.5, col: '#d8f8ff', size: 3.4, grav: 700 }); }
+    if (F.by <= 13.4 * T) { F.fly = 0; F.x0 = m.x; F.y0 = m.y; Sfx.play('tpWave'); Sfx.play('tpWin'); fxShake(0.5); FX.word('WHEEEE!', 137 * T, 9 * T, '#ffd447', 34); st.at = 7; }
+  },
+  fly(st, dt) {
+    const F = st.flood, m = st.boat, D = 2.3; F.fly += dt; const u = Math.min(1, F.fly / D), x = F.x0 + (161 * T - F.x0) * Math.pow(u, 1.15), y = F.y0 + (TP.gy - 30 - F.y0) * u * u * 0.9 + (TP.gy - 30 - F.y0) * 0.1 * u - Math.sin(u * Math.PI) * 285; Movers.to(m, x, y); st.shaft.y = Math.max(12.4 * T, F.y0 - 20 * u); st.shaft.h = 42 * T - st.shaft.y; if (u < 0.45) { if (Math.random() < dt * 70) FX.splash(137 * T + (Math.random() - 0.5) * 90, 12 * T, 0.7); } if (Math.random() < dt * 40) fxAdd({ kind: 'drop', x: x + 75, y: y + 30, vx: -60, vy: 40, life: 0.6, col: '#d8f8ff', size: 4, grav: 500 });
+    G.players.forEach((p, i) => { if (u < 1) { p.x = x + 34 + i * 58; p.y = y - PH; p.vx = 0; p.vy = 0; p.onMover = m; p.grounded = true; p.pose = 'cheer'; } });
+    if (u >= 1 && !F.land) { F.land = 1; Sfx.play('tpSlam'); fxShake(0.5); Cam.kick(0, 12); FX.dust(x + 75, TP.gy, 0, 24, 'rgba(240,210,150,0.8)'); FX.shards(x + 75, TP.gy - 8, 24, ['#ffc53d', '#fff0a0', '#c98a4e'], 420); st.at = 8; const k = st.k; k.s = 'wait'; k.t = 0; }
+  },
+
+  pre(dt) {
+    const st = G.mst, ps = G.players; if (st.at === 6 || st.at === 7) this.floodStep(st, dt); if (G.mode !== 'play') return;
+    const b = st.bas; Movers.to(st.raft, st.raft.x, b.floor * T - (b.vis || b.d) - 6 + Math.sin(G.time * 1.8) * 1.5);
+    // buoyancy: they bob with their heads out, and can jump from there
+    for (const p of ps) { p.pose = null; if (!p.alive) continue; const cx = p.x + p.w / 2, f = p.y + p.h, q = Pools.list.find(q => q.h > 14 && cx > q.x && cx < q.x + q.w && f > q.y + 17 && p.y < q.y + q.h + 4); if (!q || p.onMover) continue; const d = f - q.y; p.vy -= dt * (2000 + (d - 17) * 95 + p.vy * 7); if (d < 38) p.coyote = Math.max(p.coyote, 0.06); if (!p.grounded) p.pose = 'swim'; p.vx *= 1 - dt * 1.5; }
+  },
+  step(dt) {
+    const st = G.mst, ps = G.players, L = G.level, gy = TP.gy, N = p => (p.x + p.w / 2) / T; Pickups.step(); Pools.step({ onIn: (p, q) => { if (!(p.wetT > G.time)) { Pools.splash(p.x + p.w / 2, q, 0.8); } p.wetT = G.time + 0.4; } });
+    if (st.at < 6 && ps.every(p => p.alive && st.boat.on[p.id])) this.floodStart(st);
+    // the tools
+    ps.forEach((p, i) => {
+      st.cool[i] -= dt; st.tool[i] = Math.max(0, st.tool[i] - dt * 6); const tap2 = p.pendingAct, held = p.input.act; if (tap2) p.pendingAct = false; if (!p.alive || p.stun > 0 || st.cool[i] > 0 || !(tap2 || held && !i)) return;
+      if (tap2 && this.swat(st, p)) { st.tool[i] = 1; st.cool[i] = 0.2; return; }
+      if (!i) { const k = st.k, lk = st.leaks.find(q => !(q.fix > 0) && Math.abs(N(p) - q.x) < 1.3 && p.y + p.h > 17 * T && p.y + p.h < 21 * T); st.cool[i] = st.at < 1 ? 0.3 : 0.17; st.tool[i] = 1; if (k.s === 'daze' && Math.abs(p.x + 11 - k.x) < 112 && p.y + p.h > gy - 20 && st.at === 8) this.digKing(st, p); else if (lk && st.at === 4) { lk.hit++; Sfx.play('tpNail'); FX.sparks(lk.x * T, lk.y * T, 4); if (lk.hit >= 2) { lk.hit = 0; lk.fix = 9; } } else if (!this.dig(st, p) && tap2) Sfx.play('tpDig', 1.6); return; }
+      if (st.at === 6) { if (st.flood.t > 1.2) { st.cool[i] = 0.27; st.tool[i] = 1; st.flood.leak = Math.max(0, st.flood.leak - 0.135); st.buckets++; Sfx.play('tpScoop'); const d = N(p) > 137 ? 1 : -1; for (let q = 0; q < 6; q++) fxAdd({ kind: 'drop', x: p.x + 11, y: p.y, vx: d * (90 + Math.random() * 160), vy: -160 - Math.random() * 90, life: 0.6, col: '#bff0ff', size: 4, grav: 900 }); } return; }
+      st.cool[i] = 0.26; st.tool[i] = 1; if (st.bucket) this.throwIt(st, p); else if (!this.scoop(st, p)) Sfx.play('tpThrow');
+    });
+    this.blobs(st, dt); this.kingStep(st, dt); this.waters(st, dt); this.crabStep(st, dt);
+    // where the story is
+    const far = Math.max(...ps.map(p => (p.alive ? N(p) : 0))), back = Math.min(...ps.map(p => N(p))), low = ps.every(p => p.alive && p.y > 33 * T);
+    if (st.at === 1 && far > 31) { st.at = 2; HUD.chapter('The Rock Pools', 'Fill the basin, float the raft'); } if (st.at === 2 && far > 60) { st.at = 3; HUD.chapter('The Tide Flats', 'Big waves! Hide behind a rock'); } if (st.at === 3 && back > 93) { st.at = 4; HUD.chapter('The Wreck', 'Pip: board up the leaks. Bo: bail!'); } if (st.at === 4 && low) { st.at = 5; const k = st.k; k.s = 'sleep'; k.x = 125 * T; k.y = 42 * T; k.sink = 0; k.t = 0; HUD.chapter('The Grotto', 'Shhh... he’s asleep'); }
+    if (st.at === 4 && !st.whoosh && [103, 104, 105].some(x => [27, 28, 29].every(y => tile(x, y) !== '%'))) { st.whoosh = 1; for (let x = 103; x < 106; x++) for (let y = 27; y < 30; y++) if (tile(x, y) === '%') L.grid[y][x] = '.'; Sfx.play('tpWave'); fxShake(0.35); FX.word('WHOOOSH!', 104.5 * T, 25 * T, '#bff0ff', 30); }
+    if (st.at === 5) this.tiptoe(st, dt); if (st.at === 8) { const k = st.k; if (k.s === 'wait' && k.t > 0.9 || (k.s === 'wait' && (k.t += dt) > 0.9)) { k.s = 'rise'; k.t = 0; k.x = 176 * T; k.y = gy; k.sink = 1; HUD.chapter('King Pinch', 'Bo: splash his face! Pip: dig under him!'); } }
+    if (st.at === 8) for (const p of ps) if (p.x < 151.3 * T) { p.x = 151.3 * T; p.vx = Math.max(0, p.vx); }
+    if (st.rain) { st.rain--; for (let i = 0; i < 2; i++) { const q = Pickups.list.length; Pickups.line('doubloon', 1, st.k.x + (i ? 90 : -90), gy - 40, st.k.x + (i ? 90 : -90), gy - 40); } }
+    if (st.done) { if (st.done < 0.5) Cam.shot = null; st.done += dt; st.gateU = Math.min(1, st.gateU + dt); }
+    ps.forEach((p, i) => { const k = st.k, fl = st.at === 6; p.mood = !p.alive ? null : p.stun > 0 ? 'wow' : st.done ? 'happy' : fl ? (st.flood.leak > 0.7 || st.flood.stop > 4 ? 'scared' : 'fierce') : st.at === 7 ? 'happy' : k.s === 'steal' ? 'wow' : ['raise', 'burrow'].includes(k.s) && Math.abs(p.x - (k.tx || k.x)) < 120 ? 'scared' : null; if (st.at === 5 && !(p.vy < -20) && p.grounded && Math.abs(p.vx) < 130 && N(p) > 110) p.pose = p.pose || 'crouch'; });
+  },
+  swat(st, p) { const cx = p.x + p.w / 2, c = st.crabs.find(c => c.s === 'walk' && !c.friend && Math.abs(c.x - cx - p.face * 16) < 38 && Math.abs(c.y - p.y - p.h) < 24); if (!c) return false; this.flip(st, c, p.face); return true; },
+  crabStep(st, dt) {
+    for (const c of st.crabs) { c.t += dt; if (c.s === 'walk') { c.x += c.d * (c.friend ? 26 : 46) * dt; if (c.x < c.a) c.d = 1; if (c.x > c.b) c.d = -1; if (c.coin) { c.coin.x = c.x; c.coin.y = c.y - 40; c.coin.r = -40; } if (!c.friend) for (const p of G.players) if (p.alive && Math.abs(p.x + 11 - c.x) < 24 && p.y + p.h > c.y - 22 && p.y < c.y) { if (p.vy > 60 && p.y + p.h < c.y - 6) { p.vy = -430; this.flip(st, c, 1); } else this.ouch(st, p, Math.sign(p.x + 11 - c.x || 1) * 230, -260, 0.35); } } else if (c.s === 'flip') { if (c.coin) { c.coin.x = c.x; c.coin.y = c.y - 34 - Math.min(20, c.t * 60); } if (c.t > 3.2) { c.s = c.coin && !c.coin.off ? 'flip' : 'gone'; if (c.s === 'gone') FX.dust(c.x, c.y, 0, 6); } } }
+  },
+  tiptoe(st, dt) {
+    const k = st.k; st.noise = Math.max(0, st.noise - dt * 0.2); G.players.forEach((p, i) => { const was = st.prev[i]; st.prev[i] = p.vy; const x = (p.x + 11) / T; if (k.s === 'sleep' && p.grounded && was > 330 && x > 110 && x < 134) { const n = clamp((was - 330) / 700, 0.08, 0.42); st.noise += n; FX.ring(p.x + 11, p.y + p.h, 30 + n * 90, '#ffe9b0', 3, 0.4); } });
+    if (st.noise >= 1 && k.s === 'sleep') { st.noise = 0; k.s = 'grump'; k.t = 0; Sfx.play('tpKing'); fxShake(0.3); FX.word('WHO’S THERE?', k.x, k.y - 150, '#ffd447', 26); for (const p of G.players) if (p.alive && p.x > 111 * T && !p.onMover) this.ouch(st, p, -420, -280, 0.7); }
+  },
+  waters(st, dt) {
+    const ps = G.players, W0 = st.wave, P0 = st.pit, gy = TP.gy; W0.t -= dt; W0.foam = Math.max(0, W0.foam - dt * 0.8);
+    // the first hole: every wave runs into it
+    if (st.at === 0) {
+      if (W0.t <= 0) { W0.t = 5.2; W0.foam = 1; Sfx.play('tpWave'); if (P0.floor > 20 && !st.chest) { P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + 26); FX.splash(15.4 * T, gy, 0.8); } } if (P0.floor > 20 && !st.chest) P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + dt * (9 + 8 * (P0.floor - 20)));
+      let left = 0; for (let x = 15; x < 18; x++) for (let y = 20; y < 23; y++) if (tile(x, y) === '%') left++; if (left <= 1 && !st.chest) { for (let x = 15; x < 18; x++) for (let y = 20; y < 23; y++) G.level.grid[y][x] = '.'; P0.floor = 23; st.chest = { x: 16.5 * T, y: 23 * T, t: 0, open: 0 }; Sfx.play('tpWin'); FX.word('TREASURE!', 16.5 * T, 17 * T, '#ffd447', 30); }
+      const q = st.chest; if (q && !q.held) { q.t += dt; const u = Math.min(1, q.t / 0.7); q.y = 23 * T - u * 5.4 * T + Math.sin(u * 3.14) * -26; P0.d = Math.min(3 * T - 8, P0.d + dt * 60); if (q.t > 1.3) { q.held = true; const k = st.k; k.s = 'steal'; k.t = 0; Sfx.play('tpSlam'); fxShake(0.4); Cam.show(12 * T, 9 * T, 18 * T, 13 * T, 2.6); } }
+    } else if (P0.floor && st.at > 0) P0.d = Math.max(P0.d, 3 * T - 8);
+    P0.pool.y = P0.floor * T - P0.d; P0.pool.h = P0.d;
+    const b = st.bas; b.vis = b.vis === undefined ? b.d : b.vis + clamp(b.d - b.vis, -90 * dt, 42 * dt); b.pool.y = b.floor * T - b.vis; b.pool.h = b.vis; const row = Math.floor((b.pool.y + 8) / T), open = x => [0, 1, 2, 3, 4].some(i => row + i > 13 && row + i < 19 && tile(x, row + i) === '.'); b.pool.w = (6 + (open(48) ? 1 : 0) + (open(48) && open(49) ? 1 : 0)) * T;
+    // the wreck: leaks run until a board is on them
+    const H0 = st.hold; if (st.whoosh) { H0.d = Math.max(0, H0.d - dt * 260); if (st.at === 4) for (const p of ps) if (p.x > 101 * T && p.y > 20 * T && p.y < 30 * T) p.x += clamp(104.5 * T - p.x - 11, -160 * dt, 160 * dt); } else if (st.at === 4) { for (const q of st.leaks) { q.fix = Math.max(0, (q.fix || 0) - dt); if (!q.fix) { H0.d = Math.min(188, H0.d + dt * 8); if (Math.random() < dt * 26) fxAdd({ kind: 'drop', x: q.x * T, y: q.y * T, vx: 60 + Math.random() * 70, vy: -30, life: 0.6, col: '#bff0ff', size: 4, grav: 700 }); } } } H0.pool.y = H0.floor * T - H0.d; H0.pool.h = H0.d;
+    // the flats: a wave from the right
+    if (st.at === 3) { const inF = ps.some(p => p.x > 62 * T && p.x < 92 * T); if (W0.x === null) { if (inF) { W0.next = (W0.next === undefined ? 2.6 : W0.next) - dt; if (W0.next < 1.3 && !W0.warn) { W0.warn = true; Sfx.play('tpWave'); HUD.say('A big wave!', 1.2); } if (W0.next <= 0) { W0.x = 92 * T; W0.warn = false; W0.next = 5; } } } else {
+      const was = W0.x; W0.x -= 430 * dt; for (const r of TP.rocks) if (was > (r + 2) * T && W0.x <= (r + 2) * T) { FX.splash((r + 1) * T, 17 * T, 2); fxShake(0.12); Sfx.play('splash'); } if (Math.random() < dt * 60) fxAdd({ kind: 'drop', x: W0.x, y: gy - 50, vx: -200, vy: -120 - Math.random() * 120, life: 0.6, col: '#e8fcff', size: 4, grav: 800 });
+      for (const p of ps) { const x = (p.x + 11) / T; if (p.alive && Math.abs(p.x + 11 - W0.x) < 24 && p.y + p.h > gy - 50 && !TP.rocks.some(r => x > r - 2.4 && x < r + 0.2)) { this.ouch(st, p, -430, -210, 0.7); Pools.wave(p.x, 100); } } if (W0.x < 63 * T) W0.x = null; } }
+  },
+  onKill() {},
+
+  // ---------- drawing
+  backdrop() {
+    if (artPlain()) return false; const st = G.mst, late = st.at >= 6; SEA.scene(late ? 'w18sunset' : 'w18shore', TP.gy, -1e5, -1e5, 92.5 * T, 1e5); SEA.scene(late ? 'w18sunset' : 'w18shore', TP.gy, 92.5 * T, -1e5, 110 * T, 8.6 * T); SEA.scene(late ? 'w18sunset' : 'w18shore', TP.gy, 110 * T, -1e5, 143 * T, 12.4 * T); SEA.scene('w18hold', TP.gy, 92.5 * T, 8.6 * T, 110 * T, 31 * T); SEA.scene('w18grotto', 42 * T, 92.5 * T, 31 * T, 143 * T, 1e5); SEA.scene('w18grotto', 42 * T, 110 * T, 12.4 * T, 143 * T, 31 * T); SEA.scene('w18sunset', TP.gy, 143 * T, -1e5, 1e5, 1e5); return true;
+  },
+  back() { Props.draw('back'); const st = G.mst; if (st.k.s === 'sleep' || st.k.s === 'grump' || st.k.s === 'gone' && st.flood && st.flood.t < 2) this.drawKing(st); for (const [x, y] of [[96.8, 10], [101.8, 10], [106.6, 10], [110, 34]]) if (Cam.see(x * T, y * T, 120)) SEA.lantern(x * T, y * T, 1); for (const [x, y] of [[196, 14.4], [200, 13.8], [204, 14.4], [208, 13.8]]) if (Cam.see(x * T, y * T, 120)) SEA.lantern(x * T, y * T, 0.9, ['#ff7a9a', '#ffd766', '#7fe0a8', '#8fc8ff'][x / 4 % 4 | 0]); },
+  sp: (k, w, h, ox, oy, f, z = Math.max(1.01, Cam.cfg.zoom)) => artSprite('tp' + k, w, h, ox, oy, f, z),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  draw() {
+    const st = G.mst, L = G.level, g = L.grid, gy = TP.gy, V = Cam.view(), sp = this.sp, put = this.put, t = G.clock; this.lightUp(st);
+    // the X, until it is dug
+    // sand
+    const x0 = Math.max(0, Math.floor(V.x / T)), x1 = Math.min(L.cols - 1, Math.ceil((V.x + V.w) / T)), y0 = Math.max(0, Math.floor(V.y / T)), y1 = Math.min(L.rows - 1, Math.ceil((V.y + V.h) / T)), so = (x, y) => '#%W'.includes(tile(x, y)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (g[y][x] === '%') { const m = (so(x, y - 1) ? 0 : 1) | (so(x + 1, y) ? 0 : 2) | (so(x, y + 1) ? 0 : 4) | (so(x - 1, y) ? 0 : 8) | ('#W'.includes(tile(x, y + 1)) ? 16 : 0), v = (x * 7 + y * 13) % 9; blitSprite(sp('sand' + m + '_' + v, 38, 56, 4, 4, TPart.sand(m, v)), x * T, y * T); }
+    if (tile(16, 20) === '%') { ctx.strokeStyle = '#8f1f2f'; ctx.lineWidth = 11; ctx.lineCap = 'round'; for (const [w, c] of [[11, '#7a1a2c'], [7, '#ff4a4a']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(15.75 * T, gy + 5); ctx.lineTo(17.25 * T, gy + 21); ctx.moveTo(17.25 * T, gy + 5); ctx.lineTo(15.75 * T, gy + 21); ctx.stroke(); } }
+    // the wreck's wood
+    if (Cam.see(100 * T, 18 * T, 560)) { const W2 = (x, y, w, h, sd) => blitSprite(sp('wd' + w + 'x' + h, w * T + 4, h * T + 4, 2, 2, c => { Brush.boards(c, 0, 0, w * T, h * T, '#8a5234', sd, { row: 15, nails: 1 }); c.fillStyle = 'rgba(255,214,160,0.45)'; c.fillRect(0, 0, w * T, 3); c.fillStyle = 'rgba(40,14,24,0.4)'; c.fillRect(0, h * T - 4, w * T, 4); }), x * T, y * T); W2(92, 8, 18, 2, 3); W2(94, 20, 7, 1.55, 4); W2(100, 21, 1, 9, 5); W2(108, 10, 2, 20, 6); }
+    Props.draw('mid');
+    if (Cam.see(TP.gate * T, gy, 340) && st.gateU < 1) put(sp('gate', 40, 350, 4, 346, TPart.gate), TP.gate * T, gy + st.gateU * 330);
+    this.drawLeaks(st); this.drawChest(st); if (!['sleep', 'grump', 'gone', 'none', 'wait'].includes(st.k.s)) this.drawKing(st);
+    if (Cam.see(st.raft.x + 90, st.raft.y, 160)) put(sp('raft', 192, 34, 6, 8, TPart.raft), st.raft.x, st.raft.y);
+    const m = st.boat; if (Cam.see(m.x + 75, m.y, 200)) { const F = st.flood, a = st.at === 7 && F.fly < 2.3 ? (F.fly / 2.3 - 0.45) * 0.5 : F && st.at === 6 ? Math.sin(t * 2) * 0.03 : 0; ctx.save(); ctx.translate(m.x + 75, m.y); ctx.rotate(a); blitSprite(sp('boat', 200, 90, 98, 44, c => { c.translate(-75, 0); TPart.boat(c); }), 0, 0); if (F && st.at === 6 && F.leak > 0.02) { ctx.fillStyle = 'rgba(120,214,240,0.8)'; rr(-66, 2 - F.leak * 17, 132, F.leak * 17, 3); ctx.fill(); ctx.fillStyle = '#e8fcff'; ctx.fillRect(-66, 1 - F.leak * 17, 132, 2); } ctx.restore(); Lumen.lamp(m.x + 75, m.y - 10, 130, '#ffd873', 0.6); }
+    for (const c of st.crabs) if (c.s !== 'gone' && Cam.see(c.x, c.y, 60)) { SEA.crab(c.x, c.y, c.friend ? 22 : 24, t + c.a, { walk: c.s === 'walk', flip: c.s === 'flip', up: c.s === 'walk', look: c.d, col: c.friend ? ['#ff9a5a', '#7fc8ff'][c.d > 0 ? 1 : 0] : null }); }
+    Pickups.draw(); if (st.flood && st.flood.claw && st.flood.claw.t > 0.7) { const C2 = st.flood.claw, u = clamp((C2.t - 1.05) / 0.12, 0, 1) * (1 - clamp((C2.t - 1.5) / 0.3, 0, 1)); this.drawClaw(C2.x, st.flood.by + 70 - u * 96, 0, C2.s ? 1 : -1, C2.hit ? 0.1 : 0.9, 0.95); }
+    Pools.draw(); this.drawWaves(st); if (st.whoosh && st.hold.d > 4) { const x = 104.5 * T; ctx.fillStyle = 'rgba(160,226,244,0.75)'; rr(x - 34 + Math.sin(t * 20) * 3, 27 * T, 68, 15 * T, 20); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 5; i++) ctx.fillRect(x - 28 + i * 13, 27 * T + ((t * 900 + i * 90) % 400), 4, 60); }
+    if (st.at >= 7 && st.flood.fly < 2.6) { const x = 137 * T, a = 1 - clamp((st.flood.fly - 1) / 1.6, 0, 1); const w = 74 * a, top = Math.min(12 * T, Math.max(3 * T, st.boat.y + 20)); const q = ctx.createLinearGradient(x - w, 0, x + w, 0); q.addColorStop(0, 'rgba(150,226,244,0.5)'); q.addColorStop(0.5, 'rgba(230,250,255,0.9)'); q.addColorStop(1, 'rgba(120,206,236,0.5)'); ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(x - w, 13 * T); ctx.quadraticCurveTo(x - w * 0.6, top + 40, x - w * 1.3, top); ctx.lineTo(x + w * 1.3, top); ctx.quadraticCurveTo(x + w * 0.6, top + 40, x + w, 13 * T); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.92)'; for (let i = 0; i < 13; i++) { const u = i / 12 * 2 - 1; circle(x + u * w * 1.42, top + 6 + u * u * 20 + Math.sin(t * 15 + i * 2) * 5, (15 - u * u * 6) * (0.4 + a * 0.6)); ctx.fill(); } ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 6; i++) ctx.fillRect(x - w * 0.6 + i * w * 0.22, top + 20 + (t * -700 + i * 77) % 90, 5, 70); }
+  },
+  drawLeaks(st) { if (st.at > 4 || !Cam.see(97 * T, 17 * T, 300)) return; for (const q of st.leaks) { const x = q.x * T, y = q.y * T; ctx.fillStyle = '#1d1220'; ctx.beginPath(); ctx.moveTo(x - 13, y - 3); ctx.lineTo(x - 3, y - 8); ctx.lineTo(x + 11, y - 4); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x - 9, y + 6); ctx.fill(); if (st.at === 4 && !q.fix) { const s = Math.sin(G.clock * 22) * 2; ctx.strokeStyle = 'rgba(150,226,244,0.85)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 34, y + 2 + s, x + 44, TP.gy - 2); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } if (q.fix > 0) this.put(this.sp('board', 54, 24, 27, 12, TPart.board), x, y + (q.fix < 2 ? Math.sin(G.clock * 40) * 1.5 : 0), q.x > 97 ? 0.2 : -0.2); } },
+  drawChest(st) { const q = st.chest, k = st.k; if (!q) { return; } let x = q.x, y = q.y; if (k.s === 'steal' && k.t > 0.45) { const u = clamp((k.t - 0.45) / 0.3, 0, 1); x = q.x + (k.x - 74 - q.x) * u; y = q.y + (TP.gy - 128 + k.sink * 140 - q.y) * u; } if (st.done) { const u = Math.min(1, st.done * 2); y = TP.gy - Math.sin(u * 3.14) * 50; } this.put(this.sp('chest' + (q.open ? 1 : 0), 90, 90, 45, 80, c => SEA.chest(c, 0, 0, 62, q.open)), x, y); Lumen.lamp(x, y - 20, 130, '#ffd873', 0.8); },
+  drawClaw(x, y, a, s, open, k = 1) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s * k, k); blitSprite(this.sp('claw0', 100, 120, 44, 104, TPart.claw(0)), 0, 0); ctx.save(); ctx.translate(-2, -20); ctx.rotate(-open * 0.7); ctx.translate(2, 20); blitSprite(this.sp('claw1', 60, 100, 46, 90, TPart.claw(1)), 0, 0); ctx.restore(); ctx.restore(); },
+  drawKing(st) {
+    const k = st.k, x = k.x, gy = k.y, t = G.clock, sleep = k.s === 'sleep', walk = k.s === 'walk', D = '#5a1430'; if (k.sink >= 1 && k.s !== 'burrow') return;
+    if (k.s === 'burrow' && k.sink >= 1) { const j = Math.sin(t * 40) * 2; blitSprite(this.sp('mound', 170, 50, 85, 44, c => { for (const [w, h, col] of [[80, 34, '#9a6538'], [78, 31, '#f0c980'], [50, 24, '#fbe2a6']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-w, 3); c.quadraticCurveTo(-w * 0.4, -h * 1.5, 0, -h); c.quadraticCurveTo(w * 0.4, -h * 1.3, w, 3); c.fill(); } }), x + j, gy); return; }
+    const dy = k.sink * 170, bob = sleep ? Math.sin(t * 1.4) * 3 : Math.sin(t * (walk ? 14 : 5)) * 2.4, tilt = k.tilt || 0; ctx.save(); if (k.sink > 0) { ctx.beginPath(); ctx.rect(x - 400, gy - 500, 800, 502); ctx.clip(); } ctx.translate(x, gy + dy); if (tilt > 1) { ctx.translate(0, -60 - 50 * Math.min(1, (tilt - 1) / 1.6)); ctx.rotate(tilt); ctx.translate(0, 48); } else ctx.rotate(tilt);
+    // legs, arms, shell
+    ctx.lineCap = 'round'; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const w = tilt > 1 ? Math.sin(t * 18 + i * 2 + s) * 14 : walk ? Math.sin(t * 16 + i * 2.1 + (s > 0 ? 1.5 : 0)) * 7 : 0, xa = s * (46 + i * 9), xb = s * (76 + i * 17); for (const [lw, c] of [[15, D], [10, '#e2443c']]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(xa, -36); ctx.quadraticCurveTo(xb, -62 + i * 9, xb + s * 6 + w, -5); ctx.stroke(); } }
+    const arm = s => { const i = s > 0 ? 1 : 0, u = k.up[i]; let ax = s * 104, ay = -50, a = s * 0.25; if (u >= 0) { ax = s * (104 + u * 6); ay = -50 - u * 92; a = s * (0.3 + u * 0.12); } if (k.s === 'raise' && i === k.side) { ax = (k.tx - x) * 0.8; ay = -140 - 20 * Math.sin(k.t * 20) * 0.1; a = s * 0.2 + 3.14 * clamp(k.t * 3 - 0.6, 0, 1) * s; } if (k.s === 'stuck' && i === k.side) { ax = k.tx - x; ay = -64; a = 3.14; } if (sleep) { ax = s * 92; ay = -16; a = s * 1.3; } for (const [lw, c] of [[24, D], [17, '#d23a40']]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(s * 58, -64 + bob); ctx.quadraticCurveTo(s * 98, -60 + ay * 0.2, ax, ay); ctx.stroke(); } this.drawClaw(ax, ay, a, s, k.s === 'raise' && i === k.side ? 0.9 : 0.2 + 0.2 * Math.sin(t * 6 + s), 0.86); };
+    arm(-1); arm(1); blitSprite(this.sp('king', 180, 176, 90, 160, TPart.king), 0, bob);
+    // eyes on stalks, a mouth
+    const shut = sleep || k.s === 'daze', by = bob - 104; for (const s of [-1, 1]) { const ex = s * 25 + (k.look || 0) * 3, ey = by - 36 + Math.sin(t * 3 + s) * 2 + (sleep ? 20 : 0); ctx.strokeStyle = D; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(s * 21, by + 6); ctx.lineTo(ex, ey); ctx.stroke(); ctx.strokeStyle = '#ff7a5a'; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = D; circle(ex, ey, 15.5); ctx.fill(); ctx.fillStyle = shut ? '#ff8a6a' : '#fffaf0'; circle(ex, ey, 13); ctx.fill(); if (shut) { ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.beginPath(); if (sleep) ctx.arc(ex, ey - 2, 8, 0.3, 2.84); else { ctx.moveTo(ex - 7, ey - 6); ctx.lineTo(ex + 6, ey); ctx.lineTo(ex - 7, ey + 6); } ctx.stroke(); } else { ctx.fillStyle = '#241320'; circle(ex + (k.look || 0) * 4.5, ey + 1, 6); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(ex + (k.look || 0) * 4.5 + 2, ey - 1.6, 2); ctx.fill(); if (!st.done) { ctx.strokeStyle = D; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ex - s * 13, ey - 14); ctx.lineTo(ex + s * 9 * -1 * -1, ey - 8 - 6); ctx.stroke(); } } }
+    const my = bob - 58; ctx.fillStyle = '#4a0f28'; ctx.beginPath(); if (st.done) { ctx.moveTo(-22, my - 6); ctx.quadraticCurveTo(0, my + 26, 22, my - 6); ctx.quadraticCurveTo(0, my + 4, -22, my - 6); } else if (sleep) ctx.ellipse(0, my + 2, 9 + Math.sin(t * 1.4) * 3, 7, 0, 0, 6.3); else { const o = k.s === 'raise' || k.s === 'steal' || k.s === 'rise' ? 15 : 6; ctx.ellipse(0, my + 2, 23, o, 0, 0, 6.3); } ctx.fill(); if (!sleep && !st.done) { ctx.fillStyle = '#fff6e0'; for (const u of [-13, -4, 5]) ctx.fillRect(u, my - 6, 7, 6); }
+    if (k.wet > 0) { ctx.fillStyle = `rgba(170,232,248,${0.5 * k.wet})`; for (let i = 0; i < 9; i++) { const u = (t * 1.2 + i * 0.3) % 1; circle(-60 + i * 15, -100 + u * 80, 4); ctx.fill(); } } if (k.s === 'daze') for (let i = 0; i < 4; i++) { const a = t * 4 + i * 1.57; ctx.fillStyle = '#ffd766'; ctx.beginPath(); const X = Math.cos(a) * 52, Y = -176 + Math.sin(a) * 12; for (let j = 0; j < 10; j++) { const q = j * 0.628 + a, r = j & 1 ? 4 : 9; ctx.lineTo(X + Math.cos(q) * r, Y + Math.sin(q) * r); } ctx.fill(); }
+    ctx.restore();
+    if (k.dig > 0) { ctx.fillStyle = '#b07a44'; ctx.beginPath(); ctx.ellipse(x + k.ds * 40, gy + 2, 30 + 40 * k.dig, 5 + 7 * k.dig, 0, 0, 6.3); ctx.fill(); HUD.meter(x, gy - 200, 80, k.dig); }
+    if (k.s === 'raise') { const u = clamp(k.t, 0, 1); ctx.strokeStyle = `rgba(255,70,70,${0.5 + 0.4 * Math.sin(t * 24)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(k.tx, gy, 48, 10, 0, 0, 6.3); ctx.stroke(); ctx.fillStyle = `rgba(60,10,40,${0.3 * u})`; ctx.fill(); }
+  },
+  drawWaves(st) {
+    const W0 = st.wave, gy = TP.gy, t = G.clock; if (st.at === 0 && W0.foam > 0) { const u = Math.sin(W0.foam * 3.14); ctx.fillStyle = `rgba(170,232,246,${0.6 * u})`; ctx.beginPath(); ctx.moveTo(-20, gy); const X = 20 * T * u; for (let x = -20; x <= X; x += 12) ctx.lineTo(x, gy - 9 * (1 - x / (X + 40)) - 2 + Math.sin(x * 0.05 + t * 6) * 2); ctx.lineTo(X + 16, gy); ctx.fill(); ctx.strokeStyle = `rgba(255,255,255,${0.9 * u})`; ctx.lineWidth = 3; ctx.stroke(); }
+    if (st.at === 3 && W0.x !== null) { const x = W0.x, w = 190; const g = ctx.createLinearGradient(0, gy - 70, 0, gy); g.addColorStop(0, '#bff0fa'); g.addColorStop(0.4, '#4fc0dc'); g.addColorStop(1, '#2380b4'); ctx.save(); ctx.beginPath(); ctx.rect(62.9 * T, gy - 200, 29.2 * T, 202); ctx.clip(); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 14, gy + 2); ctx.quadraticCurveTo(x + 10, gy - 34, x - 30, gy - 52); ctx.quadraticCurveTo(x - 6, gy - 82, x + 34, gy - 62); ctx.quadraticCurveTo(x + w * 0.6, gy - 30, x + w * 2, gy + 2); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 32, gy - 48); ctx.quadraticCurveTo(x - 6, gy - 80, x + 40, gy - 58); ctx.quadraticCurveTo(x + 80, gy - 40, x + 130, gy - 22); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < 9; i++) { circle(x - 34 + i * 9 + Math.sin(t * 20 + i) * 3, gy - 50 + Math.cos(t * 17 + i * 2) * 5 - i, 6 - i * 0.4); ctx.fill(); } ctx.restore(); }
+  },
+  drawTop() {
+    const st = G.mst, t = G.clock; Props.draw('front');
+    // the shovel and the bucket in their hands
+    const sh = this.sp('shovel', 26, 52, 13, 25, TPart.shovel), bu = this.sp('bucket' + st.bucket, 30, 34, 15, 14, TPart.bucket(st.bucket));
+    G.players.forEach((p, i) => { if (!p.alive) return; const s = st.tool[i], x = p.x + p.w / 2, y = p.y + p.h, f = p.face; if (!i) this.put(sh, x + f * (13 + s * 7), y - 11 - s * 2, f * (0.5 + Math.sin(s * 3.14) * 1.5), f, 1); else this.put(bu, x + f * (14 + s * 6), y - 17 - Math.sin(s * 3.14) * 9, f * -s * 1.2, 1, 1); });
+    for (const b of st.blobs) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx)); ctx.fillStyle = 'rgba(90,190,226,0.9)'; ctx.beginPath(); ctx.ellipse(-4, 0, 20, 11, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#c8f4ff'; ctx.beginPath(); ctx.ellipse(2, -3, 12, 5, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(9, -4, 2.6); ctx.fill(); ctx.restore(); }
+    // Polly, who has the map
+    const px = st.at === 0 ? 20.4 : st.at < 3 ? 40.6 : st.at === 3 ? 82.6 : st.at === 4 ? 96.2 : st.done ? 202 : null; if (px) JK.parrot(px * T, (st.at === 0 ? 19.1 : st.at < 3 ? 16 : st.at === 3 ? 17 : st.at === 4 ? 20 : 18.8) * T - 12, 1.1, t);
+    if (Cam.see(137 * T, 24 * T, 700) && st.at < 7) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; JK.shaft(137 * T, 12 * T, 70, 137 * T, 40 * T, 90, 0.16, '190,250,255'); ctx.restore(); }
+    const cx = Cam.x + W / Cam.z / 2; if (cx < 88 * T) SEA.near(st.at >= 6 ? 'w18sunset' : 'w18shore', TP.gy);
+  },
+  lightUp(st) {
+    const cx = Cam.x + W / Cam.z / 2, cy = Cam.y + H / Cam.z / 2; let q;
+    if (cx < 93 * T && st.at < 6) q = { dayCol: '#fffbe8', sun: [742, 88], sunCol: '#fff6cc', rays: 0.4, mist: 0.08, mistCol: '#d8f0f4', shadowTint: '#1f3a5a', vignette: 0.2 };
+    else if (cx > 143 * T || st.at >= 7) q = { day: 0.98, dayCol: '#ffe8d0', sun: [560, 330], sunCol: '#ffc890', rays: 0.5, mist: 0.12, mistCol: '#ffb990', shadowTint: '#3a1c4a', lightTint: '#ffe4c0', vignette: 0.28 };
+    else if (cy < 30 * T && cx < 111 * T) q = { day: 0.72, dayCol: '#ffe0c0', sun: [300, -40], sunCol: '#ffe0a8', rays: 0.3, mist: 0.16, mistCol: '#c99a72', shadowTint: '#2a1430', vignette: 0.4 };
+    else q = { day: 0.66, dayCol: '#a8e8ee', sun: [480, -60], sunCol: '#bff6ff', rays: 0.14, mist: 0.2, mistCol: '#4aa6b4', shadowTint: '#081f3a', caustics: 0.16, vignette: 0.44, bloom: 0.34 };
+    JK.light(st, q);
+  },
+  hud() {
+    const st = G.mst, ps = G.players, k = st.k; HUD.count(0, c => PICKUP_ART.doubloon(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return; const N = p => (p.x + p.w / 2) / T, [a, b] = ps;
+    if (st.at === 0 && !st.chest) { if (st.dug < 3) { HUD.point(16.5 * T, 19 * T, { text: 'X marks the spot' }); if (Math.abs(N(a) - 16.5) < 2) HUD.prompt(0, 'act', 'Hold to dig'); } if (st.pit.d > 14 && Math.abs(N(b) - 16.5) < 4) HUD.prompt(1, 'act', st.bucket ? 'Throw it away' : 'Scoop'); }
+    if (st.at === 1 && N(a) > 23 && tile(26, 19) === '%') HUD.prompt(0, 'act', 'Dig through'); if (st.at === 2 && st.bas.d < 10 * T) { if (!st.bucket && N(b) > 32 && N(b) < 38) HUD.prompt(1, 'act', 'Scoop'); if (st.bucket && N(b) > 39) HUD.prompt(1, 'act', 'Throw it in'); if (st.buckets < 8) HUD.point(st.bucket ? 44.5 * T : 35.5 * T, st.bucket ? 18 * T : 15 * T, { col: PCOL[1] }); }
+    if (st.at === 4 && !st.whoosh) { if (st.hold.d < 24) HUD.point(104.5 * T, 26 * T, { text: 'Dig here', col: PCOL[0] }); const l = st.leaks.find(q => !q.fix && Math.abs(N(a) - q.x) < 1.3); if (l) HUD.prompt(0, 'act', 'Board it up'); if (N(b) > 98.6) HUD.prompt(1, 'act', st.bucket ? 'Throw it out' : 'Scoop'); }
+    if (st.at === 5) { if (st.noise > 0.03) HUD.meter(k.x, k.y - 172, 90, Math.min(1, st.noise), st.noise > 0.6 ? '#ff5f5f' : C.gold); HUD.point(137 * T, 39.6 * T, { text: 'Both aboard' }); }
+    if (st.at === 6 && st.flood.t > 1.2) { const F = st.flood; if (F.left > 3) HUD.prompt(0, 'act', 'Dig up!'); if (F.leak > 0.35) HUD.prompt(1, 'act', 'Bail!'); HUD.meter(b.x + 11, b.y - 52, 54, F.leak, F.leak > 0.7 ? '#ff5f5f' : '#7fd8f4'); if (F.stop > 2) HUD.meter(137 * T, F.by - 74, 90, 1 - F.stop / 9, '#ff8a5c'); }
+    if (st.at === 8 && k.s !== 'wait' && !st.done) { if (k.s === 'daze') HUD.point(k.x, TP.gy - 200, { text: 'Dig under him', col: PCOL[0] }); else if (!st.bucket && k.s !== 'flip') for (const q of [158.9, 189.9]) HUD.point(q * T, TP.gy - 20, { col: PCOL[1], text: k.round ? '' : 'Water' }); }
+    if (st.done > 1.5) HUD.point(211 * T, 17 * T, {});
   },
 };
-
-/* ---------- sounds ---------- */
-Sfx.extra.tidedigDig = function (p) { this.tone(260 * p, 0.06, 'triangle', 0.035, 160 * p); this.tone(1200, 0.04, 'sawtooth', 0.008, 600, 0.02); };
-Sfx.extra.tidedigTile = function (p) { this.tone(180 * p, 0.12, 'sine', 0.06, 110 * p); };
-Sfx.extra.tidedigClunk = function () { this.tone(140, 0.12, 'square', 0.04, 90); this.tone(420, 0.08, 'triangle', 0.03, null, 0.05); };
-Sfx.extra.tidedigTreasure = function () { [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.tidedigCoin = function (p) { const f = 1320 + Math.random() * 300; this.tone(f, 0.06, 'triangle', 0.04, null); this.tone(f * 1.5, 0.08, 'sine', 0.025, null, 0.04); void p; };
-Sfx.extra.tidedigClink = function () { this.tone(2100 + Math.random() * 400, 0.04, 'triangle', 0.012); };
-Sfx.extra.tidedigGlub = function (p) { this.tone(300 * p, 0.12, 'sine', 0.06, 140 * p); this.tone(220 * p, 0.12, 'sine', 0.05, 110 * p, 0.1); };
-Sfx.extra.tidedigScoop = function (p) { this.tone(500 * p, 0.1, 'sine', 0.05, 260 * p); this.tone(900, 0.06, 'sawtooth', 0.008, 400, 0.04); };
-Sfx.extra.tidedigDump = function (p) { this.tone(700 * p, 0.25, 'sawtooth', 0.015, 140 * p); this.tone(220, 0.2, 'sine', 0.05, 90, 0.05); };
-Sfx.extra.tidedigSwell = function () { this.tone(120, 0.6, 'sine', 0.03, 200); };
-Sfx.extra.tidedigBigWave = function () { this.tone(90, 0.9, 'sawtooth', 0.02, 180); this.tone(400, 0.12, 'square', 0.025, 300, 0.1); this.tone(400, 0.12, 'square', 0.025, 300, 0.35); };
-Sfx.extra.tidedigRush = function () { this.tone(1400, 0.5, 'sawtooth', 0.012, 300); this.tone(160, 0.4, 'sine', 0.03, 80); };
-Sfx.extra.tidedigPour = function () { this.tone(800, 0.3, 'sine', 0.03, 200); };
-Sfx.extra.tidedigShoo = function (p) { this.tone(600 * p, 0.08, 'square', 0.03, 900 * p); this.tone(1200, 0.06, 'triangle', 0.03, 1600, 0.06); };
-Sfx.extra.tidedigSnip = function () { this.tone(1800, 0.03, 'square', 0.02); this.tone(1500, 0.03, 'square', 0.02, null, 0.05); };
-Sfx.extra.tidedigSteal = function () { this.tone(500, 0.12, 'triangle', 0.035, 300); this.tone(300, 0.15, 'triangle', 0.03, 200, 0.1); };
-Sfx.extra.tidedigPat = function (p) { this.tone(160 * p, 0.05, 'triangle', 0.04, 120 * p); };
-Sfx.extra.tidedigWallUp = function () { [440, 554, 659].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.tidedigWallHold = function () { this.tone(200, 0.2, 'sine', 0.05, 120); this.tone(660, 0.1, 'triangle', 0.03, 880, 0.12); };
-Sfx.extra.tidedigRope = function () { this.tone(500, 0.1, 'triangle', 0.04, 700); this.tone(900, 0.08, 'square', 0.015, 1300, 0.1); };
-Sfx.extra.tidedigHeave = function () { this.tone(220, 0.12, 'square', 0.03, 300); };
-Sfx.extra.tidedigGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.tidedigRoom = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.09)); };
-MODES.tidedig.test = { TIDEDIG, TIDEDIG_MEDAL, tidedigPlan, tidedigIn, tidedigAtSpot, tidedigOnSurface, tidedigActive, tidedigWaveIn, tidedigScoopHole, tidedigDumpAt, tidedigHoleAt };

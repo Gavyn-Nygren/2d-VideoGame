@@ -1,152 +1,81 @@
-/* Pip & Bo - Computer partner brain for 18-3 Tide Pool Dig (mode 'tidedig'). */
+/* Pip & Bo - Computer partner: 18-3 Tide Pool Dig (js/levels/world18/tide-pool-dig.js). Pip digs (and boards up the
+   leaks), Bo carries the water; the computer can play either. */
 'use strict';
 
-/* 18-3 Tide Pool Dig. The room says who digs (def.digger); the other bails and shoos crabs. The brain plays the job
-   that the mode's own plan gives it (tidedigPlan: the same jobs the hint chips show), so it never does the person's job:
-   - digger: walk to the X (hopping over open holes, which it would fall into), hold the action to dig while the water
-     is low, stand still while it's flooded ("Glub!"), hold jump to climb out once the chest is open, pick up coins,
-     and hold the action on its rope post for the big chest.
-   - bailer: shoo a crab that carries or grabs a coin (tap the action next to it), dump a full bucket at the nearest
-     dump spot (the sea, or a rock pool), scoop the hole when it has water (standing at its edge), pat the sand wall
-     between waves, pick up coins, and otherwise wait by the hole on the sea side.
-   It reads the level state only through the plan and the mode's small test helpers (where the holes, water, crabs
-   and coins are), which are all drawn on screen. A short pause after each job change stands in for reaction time.
-   With a person partner (1-player mode) it says short things now and then: "Glub! Bail me out, please!",
-   "Dig at the X!", "Shoo that crab!", "Hold the rope with me!". */
 (() => {
-  function say(st, p, text, gap = 8) {
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap) return;
-    st.saidT = G.time; cpuSay(p, text, 2);
+  const N = q => cpuCx(q) / T, feet = q => cpuFeet(q), was = p => CPU.last[p.id], S = c => '#%WG'.includes(c);
+  // go to x (in tiles): jump at walls, and hop when it gets nowhere
+  function mv(st, p, x, tol = 5) {
+    const out = {}, cx = cpuCx(p), near = Math.abs(x * T - cx) < 70; if (near) cpuSeek(out, p, x * T, tol); else cpuSteer(out, p, x * T, tol); const d = out.right ? 1 : out.left ? -1 : 0; if (!d) return out;
+    if (!p.grounded && !(p.coyote > 0)) { out.jump = p.vy < 0 && was(p).jump; return out; }
+    const a = Math.floor((d > 0 ? p.x + p.w + 14 : p.x - 14) / T), r = Math.floor((feet(p) - 3) / T); if (S(tile(a, r)) && Math.abs(x * T - cx) > 16 || cpuFor(st, 'stk', Math.abs(p.vx) < 12, DT) > 0.35) { out.jump = !was(p).jump; if (out.jump) st._for_stk = 0; } return out;
   }
-  const TD = () => MODES.tidedig.test;
-  // walk toward x on the beach; the digger climbs out of a hole first and hops over open holes on the way
-  function walk(st, p, m, x, dead = 4) {
-    const t = TD(), out = {}, cx = cpuCx(p), o = G.players[1 - p.id];
-    const inH = p.id === m.digger ? t.tidedigIn(m, p) : null;
-    if (inH && Math.abs(x - inH.cx) > 14) {
-      out.jump = true;
-      const dir = x > cx ? 1 : -1; out.right = dir > 0; out.left = dir < 0;
-      // (centred in the column while climbing, so it doesn't rub the walls)
-      if (Math.abs(cx - inH.cx) > 3 && cpuFeet(p) > t.TIDEDIG.S * T + 14) { out.right = cx < inH.cx; out.left = cx > inH.cx; }
-      return out;
+  const tap = (p, out) => { out.act = !was(p).act; return out; };
+  // a crab in the way: knock it over
+  function crab(st, p, out) { const c = G.mst.crabs.find(c => c.s === 'walk' && !c.friend && Math.abs(c.y - feet(p)) < 24 && Math.abs(c.x - cpuCx(p)) < 52); if (!c || !p.grounded) return out; const d = Math.sign(c.x - cpuCx(p)) || 1; if (p.face !== d) return { [d > 0 ? 'right' : 'left']: true }; if (Math.abs(c.x - cpuCx(p)) < 48) return tap(p, {}); return {}; }
+  // empty the bucket over that way (d), from where p stands
+  function pour(p, d) { if (p.face !== d) return { [d > 0 ? 'right' : 'left']: true }; return tap(p, {}); }
+
+  function beach(st, p, o, M) {
+    if (M.chest || M.k.s === 'steal') return mv(st, p, p.id ? 12.4 : 13.6, 8);
+    if (p.id) {
+      if (M.pit.d > 10 || M.bucket) { if (N(p) < 13.7 || N(p) > 14.6) return mv(st, p, 14.2, 6); if (!M.bucket) cpuSay(p, 'I’ll bail, you dig!', 3); return M.bucket ? pour(p, -1) : tap(p, {}); } return mv(st, p, 14.2, 6);
     }
-    cpuSeek(out, p, x, dead);
-    if (p.id === m.digger) {
-      const dir = x > cx ? 1 : -1, surf = t.TIDEDIG.S * T;
-      if (p.grounded && Math.abs(cpuFeet(p) - surf) < 3) {
-        st.hopT = 0;
-        for (const h of m.holes) {
-          if (h.depth <= 0 || Math.abs(x - h.cx) < 16) continue;
-          const d = (h.cx - cx) * dir;
-          if (d > 0 && d < 46 && (Math.abs(p.vx) > 120 || d < 32)) { out.jump = !CPU.last[p.id].jump; st.hopT = 0.01; break; }
-        }
-      } else if (st.hopT > 0) { st.hopT += DT; out.jump = st.hopT < 0.2; }
-    }
-    // a step up in the way (out of the sea or a rock pool, onto a rock), or the partner standing in the way (say, the
-    // digger floating up in a flooded hole, or standing on the X): jump it, holding for height
-    if (Math.abs(x - cx) > dead + 4) {
-      const dir = x > cx ? 1 : -1, col = Math.floor((cx + dir * (p.w / 2 + 6)) / T), row = Math.floor((cpuFeet(p) - 2) / T);
-      const ahead = (cpuCx(o) - cx) * dir, blocker = o.alive && ahead > 0 && ahead < p.w + 10 && Math.abs(x - cpuCx(o)) > 6
-        && o.y < cpuFeet(p) - 6 && cpuFeet(o) > p.y + 6 && !p.onPartner;
-      if (p.grounded && (solidFor(tile(col, row), p) || blocker)) { out.jump = !CPU.last[p.id].jump || st.stepT > 0; st.stepT = 0.01; }
-      else if (st.stepT > 0) { st.stepT += DT; out.jump = st.stepT < 0.25; if (st.stepT >= 0.25) st.stepT = 0; }
-    }
+    let c = null; for (let y = 20; y < 23 && !c; y++) for (const x of [15, 16, 17]) if (tile(x, y) === '%') { c = [x, y]; break; }
+    if (!c) return {}; const out = mv(st, p, c[0] + 0.5, 6); if (Math.abs(N(p) - c[0] - 0.5) < 0.45 && feet(p) < c[1] * T + 6) { out.down = true; out.act = true; } else if (S(tile(c[0], c[1])) && feet(p) > c[1] * T + 6) { const d = c[0] + 0.5 > N(p) ? 1 : -1; out.left = d < 0; out.right = d > 0; out.act = true; }
     return out;
   }
-  // stand exactly over a spot (for digging: the X column)
-  const near = (p, x, d) => Math.abs(cpuCx(p) - x) <= d;
+  function dune(st, p) { const out = mv(st, p, 33); if (p.id === 0 && N(p) > 24.6 && N(p) < 29) { out.right = true; out.jump = false; out.act = true; } else if (p.id && tile(28, 19) === '%') return mv(st, p, 23.6, 10); return out; }
+  function pools(st, p, o, M) {
+    const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (x > 47.6 && feet(p) < 13.4 * T) return crab(st, p, mv(st, p, 63));
+    if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
+    if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0; else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
+    if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } return mv(st, p, 45.6, 8); }
+    if (x > 41.8) return M.bas.vis > 7.6 * T ? { left: true, jump: !was(p).jump } : {}; if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
+  }
+  function flats(st, p, M) {
+    const x = N(p), W0 = M.wave, R = TP.rocks; if (x < 63 && feet(p) > 15 * T && (tile(61, 19) === '%' || tile(62, 19) === '%') && x < 62.4) return p.id ? mv(st, p, 59.6, 10) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
+    const calm = W0.x !== null ? W0.x < p.x - 30 : (W0.next === undefined || W0.next > 2.1), next = R.find(r => r - 0.8 > x + 0.3), here = R.find(r => x > r - 2.2 && x < r);
+    if (p.pendingAct) return {}; if (calm) return crab(st, p, mv(st, p, next ? next - 0.9 : 96)); if (here) return mv(st, p, here - 0.9, 8); if (R.some(r => x > r - 0.4 && x < r + 2.4 && feet(p) < 17.4 * T)) return {};
+    const back = R.filter(r => r < x).pop(), t = W0.x !== null ? (W0.x - p.x) / 430 : Math.max(0, W0.next) + (92 * T - p.x) / 430; if (next && (next - x) * T / 200 < t) return mv(st, p, next - 0.9, 8); if (back) return mv(st, p, back + 1, 8); return mv(st, p, next ? next - 0.9 : 94);
+  }
+  function wreck(st, p, o, M) {
+    const x = N(p), H0 = M.hold; if (feet(p) > 30 * T) return mv(st, p, 107); if (M.whoosh) return mv(st, p, 104.5, 12);
+    if (!p.id) {
+      if (H0.d < 23) { if (x < 101) return { right: true }; if (feet(p) < 26 * T && !(p.coyote > 0)) return mv(st, p, 104.5, 10); const out = mv(st, p, 104.5, 5); if (Math.abs(x - 104.5) < 0.5) { out.down = true; out.act = true; } return out; }
+      if (feet(p) > 20.4 * T) { const out = { left: true }; out.jump = p.vy < 0 && was(p).jump || !was(p).jump; return out; }
+      const q = M.leaks.slice().sort((a, b) => (a.fix || 0) - (b.fix || 0))[0]; if (Math.abs(x - q.x) > 0.6) return mv(st, p, q.x, 8); if (!(q.fix > 0)) { cpuSay(p, 'Board that up!', 4); return { act: true }; } return {};
+    }
+    if (feet(p) > 20.4 * T) { return { left: true, jump: !was(p).jump }; } if (H0.d < 20 && !M.bucket) return mv(st, p, 100.2, 4); if (Math.abs(x - 100.2) > 0.3) return mv(st, p, 100.2, 4); return M.bucket ? pour(p, -1) : tap(p, {});
+  }
+  function grotto(st, p, o, M) {
+    const x = N(p), m = M.boat; if (p.onMover === m) { cpuFor(st, 'brd', true, DT) > 2 && cpuSay(p, 'All aboard!', 3); return mv(st, p, p.id ? 138 : 136, 8); }
+    if (M.noise > 0.45 && p.grounded && x > 110) return {}; if (M.k.s === 'grump') return {}; const out = mv(st, p, p.id ? 138 : 136, 8); if (x < 110) return out;
+    // small jumps only: let go early
+    if (!p.grounded) { out.jump = p.vy < -430 && was(p).jump; if (x > 133) out.jump = p.vy < 0 && was(p).jump; } else if (x > 132.6 && x < 134.2 && feet(p) > 41.4 * T) out.jump = !was(p).jump; return out;
+  }
+  function flood(st, p, o, M) {
+    const F = M.flood, x = N(p), C2 = F.claw; if (F.t < 1.2 || F.fly !== undefined) return {};
+    if (C2 && C2.t < 1.25 && Math.abs(cpuCx(p) - C2.x) < 58) return mv(st, p, C2.s ? 135.4 : 138.6, 6);
+    if (p.id) { const out = mv(st, p, C2 ? (C2.s ? 135.6 : 138.6) : 138, 10); if (F.leak > 0.2) tap(p, out); out.jump = false; return out; }
+    if (F.layer === undefined || !F.left) return mv(st, p, C2 ? (C2.s ? 135.6 : 138.6) : 136.4, 8); let b = null; for (let c = 134; c < 140; c++) for (const y of [1, 0]) if (tile(c, F.layer + y) === '%') { const d = Math.abs(c + 0.5 - x) + (y ? 0 : 0.3) + (C2 && Math.abs((c + 0.5) * T - C2.x) < 50 ? 6 : 0); if (!b || d < b.d) b = { c, d }; break; }
+    if (!b) return {}; const out = mv(st, p, clamp(b.c + 0.5, 134.8, 139.2), 5); out.jump = false; out.act = true; return out;
+  }
+  function king(st, p, o, M) {
+    const k = M.k, cx = cpuCx(p), x = N(p), d = Math.sign(cx - k.x) || 1; if (M.done) { const D = G.level.door; return x > TP.gate - 2 && !M.gateU ? {} : mv(st, p, (D.x + D.w / 2 + (p.id ? 9 : -9)) / T, 4); }
+    if (k.s === 'wait' || k.s === 'rise') return mv(st, p, p.id ? 159 : 164, 6);
+    const away = (from, r) => { let to = cx > from ? 1 : -1; if (cx < 160 * T) to = 1; if (cx > 190 * T) to = -1; const out = { [to > 0 ? 'right' : 'left']: Math.abs(cx - from) < r }; if (Math.abs(cx - from) < r && p.grounded && r > 90) out.jump = !was(p).jump; return out; };
+    if (k.s === 'raise' && Math.abs(cx - k.tx) < 78) return away(k.tx, 84); if ((k.s === 'burrow' && k.t > 0.5 || k.s === 'burst' && k.t < 0.2) && Math.abs(cx - k.x) < 150) return away(k.x, 170);
+    if (!p.id) { if (k.s === 'daze' && k.t < 4.6) { if (Math.abs(cx - k.x) > 86) return mv(st, p, (k.x + d * 74) / T, 6); return { act: true }; } if (k.s === 'flip') return mv(st, p, (k.x + d * 150) / T, 12); return Math.abs(cx - k.x) < 150 ? mv(st, p, clamp((k.x + d * 175) / T, 159.5, 188.5), 14) : {}; }
+    if (!M.bucket) { const a = 158.9 * T, b = 189.9 * T, t = Math.abs(cx - a) + (k.x < cx && k.x > a ? 160 : 0) < Math.abs(cx - b) + (k.x > cx && k.x < b ? 160 : 0) ? 160 : 188.9; if (Math.abs(x - t) < 0.7) return tap(p, {}); return mv(st, p, t, 8); }
+    if (k.s === 'daze' || k.s === 'flip' || k.s === 'burrow' || k.s === 'burst') return Math.abs(cx - k.x) < 170 ? mv(st, p, clamp((k.x + d * 180) / T, 159, 189.6), 10) : {};
+    const f = Math.abs(cx - k.x); if (f > 205) return mv(st, p, (k.x + d * 180) / T, 8); if (f < 60) return mv(st, p, (k.x + d * 120) / T, 8); return pour(p, -d);
+  }
 
   cpuBrain('tidedig', {
-    reset(st) { st.yieldPost = null; st.saidT = null; st.lastK = ''; st.lagT = 0; st.hopT = 0; st.scoopSide = 0; },
     think(st, p, o, dt, info) {
-      const m = info.mst, t = TD();
-      if (!m || !m.holes || info.intro || m.phase === 'won' || !p.alive) return {};
-      const plan = t.tidedigPlan(m), j = plan.jobs[p.id], oj = plan.jobs[o.id];
-      if (!j) return {};
-      const key = j.k + ':' + (j.hole ? j.hole.c : '') + (j.crab ? j.crab.id : '');
-      if (key !== st.lastK) { st.lastK = key; st.lagT = 0.08 + (1 - info.skill) * 0.3; }
-      if (st.lagT > 0) { st.lagT -= dt; if (j.k !== 'shoo' && j.k !== 'climb') return {}; }
-      const person = !info.partnerCpu && o.alive;
-      // ----- talking to a person who isn't doing their part (1-player only: cpuSay is quiet otherwise) -----
-      if (person && oj) {
-        if (cpuFor(st, 'waitWet', j.k === 'wait' && oj.k === 'scoop', dt) > 4) say(st, p, 'Glub! Bail me out, please!', 10);
-        if (cpuFor(st, 'goX', oj.k === 'goX' && p.id === m.bailer, dt) > 7) say(st, p, 'Dig at the X, ' + NAMES[o.id] + '!', 12);
-        if (cpuFor(st, 'pDig', oj.k === 'dig' && p.id === m.bailer && (m.stats.strokes[o.id] === st.lastStrokes), dt) > 5) say(st, p, 'Dig, dig, ' + NAMES[o.id] + '!', 12);
-        st.lastStrokes = m.stats.strokes[o.id];
-        if (cpuFor(st, 'pShoo', oj.k === 'shoo' && oj.crab && oj.crab.coin, dt) > 1.5) say(st, p, 'Shoo that crab!', 9);
-        if (cpuFor(st, 'pDump', oj.k === 'dump', dt) > 8) say(st, p, 'Dump the bucket in the sea!', 12);
-        if (cpuFor(st, 'pHaul', j.k === 'haul' && m.haul && !m.haul.held[o.id], dt) > 2.5) say(st, p, 'Hold the rope with me!', 8);
-      }
-      switch (j.k) {
-        case 'dig': {
-          const h = j.hole;
-          if (t.tidedigAtSpot(m, p, h)) return { act: true };
-          // centre over the X (or settle on the hole's floor)
-          const out = walk(st, p, m, h.cx, 2);
-          if (t.tidedigIn(m, p) === h) { out.jump = false; }
-          // standing on the partner over the hole's mouth: ask them to step aside
-          if (person && p.onPartner && Math.abs(cpuCx(p) - h.cx) < 20) say(st, p, 'Scoot over, please!', 6);
-          return out;
-        }
-        case 'wait': {
-          const h = j.hole, out = {};
-          if (Math.abs(cpuCx(p) - h.cx) > 3) cpuSeek(out, p, h.cx, 2);
-          return out;
-        }
-        case 'climb': case 'goX': case 'idle': {
-          if (j.k === 'idle') return {};
-          return walk(st, p, m, j.x, 3);
-        }
-        case 'coins': {
-          const q = j.coin, out = walk(st, p, m, q.x, 3);
-          // a coin up on a rock: jump for it when close
-          if (q.y < cpuFeet(p) - 24 && Math.abs(q.x - cpuCx(p)) < 50 && p.grounded) out.jump = !CPU.last[p.id].jump;
-          return out;
-        }
-        case 'haul': {
-          // a person who wants the post we're at (standing by it a second) gets it: we take the other one
-          let x = j.x;
-          const hl = m.haul;
-          if (hl && person) {
-            const other = hl.posts[0] === j.x ? hl.posts[1] : hl.posts[0], ox = cpuCx(o);
-            const crowd = Math.abs(ox - j.x) < 40 && Math.abs(ox - j.x) < Math.abs(ox - other);
-            if (cpuFor(st, 'crowd', crowd, dt) > 1) st.yieldPost = other;
-            if (st.yieldPost != null && st.yieldPost !== j.x && st.yieldPost !== other) st.yieldPost = null;
-            if (st.yieldPost != null) x = st.yieldPost;
-          }
-          if (near(p, x, 9) && p.grounded) return { act: true };
-          return walk(st, p, m, x, 4);
-        }
-        case 'shoo': {
-          const cr = j.crab, d = cr.x - cpuCx(p);
-          const out = walk(st, p, m, cr.x - Math.sign(d || 1) * 20, 8);
-          if (Math.abs(d) < t.TIDEDIG.shooR * 0.75) out.act = 'tap';
-          if (info.skill >= 0.7 && cr.coin && Math.abs(d) < 40) say(st, p, 'Shoo, crab!', 14);
-          return out;
-        }
-        case 'dump': {
-          if (t.tidedigDumpAt(m, p)) return { act: 'tap' };
-          return walk(st, p, m, j.x, 6);
-        }
-        case 'scoop': {
-          const h = j.hole;
-          // stand at the edge on our own side (not right over the digger's head)
-          const side = st.scoopSide || (cpuCx(p) >= h.cx ? 1 : -1); st.scoopSide = side;
-          const at = t.tidedigScoopHole(m, p);
-          if (at === h && t.tidedigOnSurface(p) && Math.abs(cpuCx(p) - h.cx) > 10) return { act: 'tap' };
-          return walk(st, p, m, h.cx + side * 32, 5);
-        }
-        case 'wall': {
-          if (near(p, j.x, 14) && t.tidedigOnSurface(p)) return { act: true };
-          return walk(st, p, m, j.x, 4);
-        }
-        case 'ready': {
-          st.scoopSide = 0;
-          const out = walk(st, p, m, j.x, 10);
-          return near(p, j.x, 12) ? {} : out;
-        }
-      }
-      return {};
+      if (!p.alive || p.stun > 0) return {}; const M = G.mst; if (M.k.s === 'steal') return {};
+      return [beach, null, null, null, wreck, grotto, flood, flood, king][M.at] ? (M.at === 6 || M.at === 7 ? flood(st, p, o, M) : M.at === 0 ? beach(st, p, o, M) : M.at === 4 ? wreck(st, p, o, M) : M.at === 5 ? grotto(st, p, o, M) : king(st, p, o, M)) : N(p) < 32 ? dune(st, p) : N(p) < 60 && !(N(p) > 58 && feet(p) > 15 * T) ? pools(st, p, o, M) : flats(st, p, M);
     },
   });
 })();
