@@ -14,6 +14,10 @@
      Lens.sx(x), Lens.sy(y)          a spot on the level's screen -> on the real screen (HUD arrows, FX spots)
      Lens.fx(x, y, (X, Y) => ...)    call FX with a spot of the level's screen:  Lens.fx(x, y, (X, Y) => FX.hit(X, Y))
      Lens.view()                     { x, y, w, h } of the level's screen that shows
+     Lens.layer(p, camX, camY, paint, q)   a layer of the land that slides at p times the speed (0.1 far hills .. 1 the play
+                                     space .. 1.4 close to the glass; q = the same for up and down) and leans in less the
+                                     further it is. paint(v) draws in the land's own coordinates, v = what shows of it;
+                                     Lens.strip works inside it (x0 = 0). Instead of apply(), not inside it
    Pictures: things that cost time to paint are painted once, sharp enough for the closest zoom, and copied.
      Lens.pic(key, x, y, box, paint, k)    paint(c) paints round 0, 0; box = [left, top, right, bottom] it reaches; k = the
                                      closest zoom it is seen at (default 1.6). The least used ones are let go again
@@ -28,7 +32,7 @@
 'use strict';
 
 const Lens = {
-  z: 1, x: W / 2, y: H / 2, _p: 0, kx: 0, ky: 0, free: false, _was: null,
+  z: 1, x: W / 2, y: H / 2, _p: 0, kx: 0, ky: 0, free: false, _was: null, _v: null,
   cut(z = 1, x = W / 2, y = H / 2) { this.z = z; this.x = x; this.y = y; this._p = this.kx = this.ky = 0; this._was = null; this.hold(); },
   hold() { if (this.free) return; this.z = Math.max(1, this.z); const w = W / this.z / 2, h = H / this.z / 2; this.x = clamp(this.x, w, W - w); this.y = clamp(this.y, h, H - h); },
   to(dt, z, x, y, rate = 2.4) {
@@ -46,7 +50,12 @@ const Lens = {
   sx(x) { return W / 2 + this.kx * 0.6 + (x - this.x) * this.zz; },
   sy(y) { return H / 2 + this.ky * 0.6 + (y - this.y) * this.zz; },
   fx(x, y, fn) { fn(this.sx(x), this.sy(y)); },
-  view() { const w = W / this.zz, h = H / this.zz; return { x: this.x - w / 2 - this.kx * 0.6 / this.zz, y: this.y - h / 2 - this.ky * 0.6 / this.zz, w, h }; },
+  layer(p, camX, camY, paint, q = p) {
+    const z = 1 + (this.zz - 1) * (0.3 + 0.7 * p), sx = (camX + this.x - W / 2) * p, sy = (camY + this.y - H / 2) * q;
+    ctx.save(); ctx.translate(W / 2 + this.kx * 0.6 * p, H / 2 + this.ky * 0.6 * p); ctx.scale(z, z); ctx.translate(-W / 2 - sx, -H / 2 - sy);
+    this._v = { x: sx + W / 2 - W / 2 / z - 2, y: sy + H / 2 - H / 2 / z - 2, w: W / z + 4, h: H / z + 4 }; paint(this._v); this._v = null; ctx.restore();
+  },
+  view() { if (this._v) return this._v; const w = W / this.zz, h = H / this.zz; return { x: this.x - w / 2 - this.kx * 0.6 / this.zz, y: this.y - h / 2 - this.ky * 0.6 / this.zz, w, h }; },
   flow(cx = 0, cy = 0) {
     const n = { z: this.zz, x: this.x + cx, y: this.y + cy, kx: this.kx * 0.6, ky: this.ky * 0.6 }, o = this._was; this._was = n;
     if (!o || Math.abs(n.x - o.x) > W * 0.7 || Math.abs(n.y - o.y) > H * 0.7) return;

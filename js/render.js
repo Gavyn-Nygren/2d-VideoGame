@@ -1975,6 +1975,7 @@ function render(dt) {
   const L = G.level;
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
   K3D.leave(); // (does nothing unless a 3D scene was up)
+  if (G.mode === 'title') { Lumen.begin(); TitleScene.render(dt || 0); return; } // the view over the worlds behind the title and menus (js/title-scene.js)
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
@@ -2001,9 +2002,8 @@ function render(dt) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
     else if (ch === '^') drawSpikes(x, y);
-    else if (ch === '=') drawPlank(x, y, tx, ty);
-    else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
-    else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
+    else if (ch === '=') { if (!L.def.ownArt || !L.def.ownArt.includes('=')) drawPlank(x, y, tx, ty); }
+    else if (ch === 'o' || ch === 'u') { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawColorBlock(x, y, ch === 'u' ? 1 : 0, tx, ty); }
     else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)
     else if (ch === 'P') { drawBrick(x, y, L.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
     else if (ch === 'w') drawWater(x, y, tx, ty);

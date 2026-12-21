@@ -20,11 +20,19 @@
    Scenery: v.backdrop(groundY), v.sky(), v.sun(), v.clouds(t), v.hills(y, scroll), v.ground(y), v.block(x, y, w, h),
    v.plank(x, y, w), v.spikes(x, y, w), v.water(x, y, w, h, t), v.door(x, y, open), v.flag(x, y, col),
    v.button(x, y, col, down), v.key(x, y).
-   Characters: v.hero(id, x, y, o) draws Pip (0) or Bo (1) standing with feet at (x, y). o: s (scale), face (1 right,
-   -1 left), sq (squash: + wide, - tall), rot, mood ('happy' 'blink' 'joy' 'dizzy' 'wow' 'grit'), alpha.
+   v.scene(name, x, o) shows a level's own backdrop (Backdrop.scene, js/backdrop.js) with the camera at x (in preview px);
+   o.y moves it down, o.sky false leaves its sky out.
+   Characters: v.hero(id, x, y, o) draws Pip (0) or Bo (1) with their feet at (x, y), as the game draws them (js/hero.js),
+   in the level's outfit. They run, jump and fall by themselves from how x and y change. o: s (scale), face (1 right,
+   -1 left), sq (squash: + wide, - tall), rot, mood ('happy' 'blink' 'joy' 'dizzy' 'wow' 'grit' or the game's 'scared' 'sad'
+   'fierce' 'sleepy'), pose ('sit' in a seat, 'hang', 'carry', 'push', 'cheer', 'none' ...), hands, vx (runs on the spot, in
+   game px a second), air (true, false), gaze, alpha, shadow false.
+   v.game(fn) runs fn with the game's own drawing (Brush, Props' painters, anything that uses ctx) on the preview.
    Effects and text: v.text(str, x, y, size, col, align), v.label(str, x, y, size, col) (outlined), v.pill(str, x, y, o),
    (v.pill's o: size, bg, col, align 'left'|'right'|'center', body false for the display font)
    v.star(x, y, r, col), v.heart(x, y, r, col), v.sparkle(x, y, k), v.confetti(x, y, k), v.puff(x, y, k),
+   v.pic(key, [l, t, r, b], paint, x, y, k, { a, flip, rot }) shows a painting of the level itself, small (k = 0.4): paint(c)
+   draws it once in the game's own pixels around its origin, which lands on (x, y). v.glow(x, y, r, col, a) a soft light.
    v.bubble(str, x, y, o), v.arrow(x1, y1, x2, y2, col), v.shadow(x, y, w), v.rr(x, y, w, h, r), v.circle(x, y, r).
 */
 'use strict';
@@ -37,6 +45,28 @@ const previewFor = i => (LEVELS[i] && PREVIEWS[LEVELS[i].name]) || null;
 const levelBlurb = i => { const p = previewFor(i); return (p && p.blurb) || LEVELS[i].blurb || LEVELS[i].tip || ''; };
 
 /* ---------- the drawing kit ---------- */
+const pvPics = new Map(); // v.pic's paintings
+// the game's drawing functions use ctx, the clock and the world's colours: lend them the preview's for a moment
+function pvGame(v, fn, theme) {
+  const g = ctx, t = G.clock, w = THEME_W, c = theme && Object.assign({}, C);
+  ctx = v.ctx; G.clock = v.t; if (theme) applyTheme(v.world, v.level && v.level.theme);
+  try { return fn(); } finally { ctx = g; G.clock = t; if (theme) { for (const k in C) delete C[k]; Object.assign(C, c); THEME_W = w; } }
+}
+// a level's backdrop, painted small and kept (the eight used last). On the menus it is painted a step at a time (PV.busy:
+// not all there yet), everywhere else at once
+const pvBacks = new Map();
+function pvBack(v, name) {
+  const k = name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
+  let q = pvBacks.get(k); if (q) pvBacks.delete(k);
+  else { while (pvBacks.size >= 8) pvBacks.delete(pvBacks.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
+  pvBacks.set(k, q);
+  if (!q.done) pvGame(v, () => {
+    if (!q.steps) q.steps = Backdrop.build(q, SCENES[name], 0.62);
+    do q.done = q.steps.next().done; while (!q.done && !(PV.paced && performance.now() > PV.until));
+    if (!q.done) PV.busy = true;
+  }, true);
+  return q;
+}
 function pvKit(ctx, w = PV_W, h = PV_H) {
   const TAU = Math.PI * 2;
   const v = { ctx, W: w, H: h, t: 0, c: { ...BASE_C }, world: 0, level: null };
@@ -57,6 +87,14 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
   v.hop = (k, hgt) => (k <= 0 || k >= 1 ? 0 : -4 * hgt * k * (1 - k));
   v.rand = n => (hash(n | 0, 977) % 10000) / 10000;
 
+  /* the level's own paintings, kept per level and shown small */
+  v.pic = (key, box, paint, x, y, k, o = {}) => {
+    const id = (v.level ? v.level.name : '') + ':' + key; let q = pvPics.get(id);
+    if (!q) { q = document.createElement('canvas'); const s = Math.min(2, k * 4), c = q.getContext('2d'); q.width = Math.ceil((box[2] - box[0]) * s); q.height = Math.ceil((box[3] - box[1]) * s); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); pvPics.set(id, q); }
+    ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.scale(k * (o.flip ? -1 : 1), k); ctx.drawImage(q, box[0], box[1], box[2] - box[0], box[3] - box[1]); ctx.restore();
+  };
+  v.glow = (x, y, r, col, a = 1) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(1, rgbaOf(col, 0)); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
+
   /* shapes */
   v.rr = (x, y, ww, hh, r) => {
     r = Math.max(0, Math.min(r, ww / 2, hh / 2));
@@ -68,49 +106,62 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
   v.fillCircle = (x, y, r, col) => { ctx.fillStyle = col; v.circle(x, y, r); ctx.fill(); };
   v.line = (x1, y1, x2, y2, col, lw = 2) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
 
-  /* scenery */
+  /* scenery, in the world's colours, painted with the game's own brushes (js/brush.js) */
+  v.game = fn => pvGame(v, fn);
+  const art = (key, box, paint, x, y, k, o) => { const l = v.level; v.level = null; v.pic(key, box, paint, x, y, k, o); v.level = l; }; // (shared by the levels)
   v.sky = () => {
-    const g = ctx.createLinearGradient(0, 0, 0, v.H);
-    g.addColorStop(0, v.c.skyTop); g.addColorStop(1, v.c.skyBot);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, v.H);
+    const dark = colLum(v.c.skyTop) < 0.28;
+    art('sky' + v.c.skyTop + v.c.skyBot + v.H, [0, 0, 960, v.H * 3], c => Brush.sky(c, 960, v.H * 3, [[0, tMix(v.c.skyTop, '#1b3fa8', dark ? 0 : 0.1)], [0.4, tMix(v.c.skyTop, v.c.skyBot, 0.38)], [0.75, v.c.skyBot], [1, tTint(v.c.skyBot, 0.16)]], { seed: 6, stars: dark ? 90 : 0 }), 0, 0, 1 / 3);
   };
-  v.sun = (x = v.W - 50, y = 34, r = 16) => { v.fillCircle(x, y, r * 1.7, v.c.sunGlow); v.fillCircle(x, y, r, v.c.sun); };
+  v.sun = (x = v.W - 50, y = 34, r = 16) => {
+    v.fillCircle(x, y, r * 1.7, v.c.sunGlow); v.glow(x, y, r * 3.4, hexOf(v.c.sun).slice(0, 7), 0.28); v.fillCircle(x, y, r, v.c.sun);
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; v.circle(x, y, r); ctx.fill();
+  };
   v.cloud = (x, y, s = 1) => {
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    v.circle(x, y, 9 * s); ctx.fill(); v.circle(x + 10 * s, y - 4 * s, 11 * s); ctx.fill(); v.circle(x + 21 * s, y, 8 * s); ctx.fill();
-    v.rr(x - 6 * s, y, 34 * s, 8 * s, 4 * s); ctx.fill();
+    const dark = colLum(v.c.skyTop) < 0.28, n = Math.abs(Math.round(y)) % 4;
+    art('cloud' + n + v.c.skyTop + v.c.skyBot, [-80, -90, 80, 20], c => Brush.cloud(c, 0, 0, 130, { lite: tMix('#ffffff', v.c.skyBot, dark ? 0.6 : 0.08), mid: tMix(v.c.skyBot, '#ffffff', dark ? 0.1 : 0.55), dark: tMix(v.c.skyTop, v.c.skyBot, dark ? 0.35 : 0.5) }, n * 7 + 3), x + 10 * s, y + 8 * s, 0.36 * s, { a: 0.95 });
   };
   v.clouds = (t = v.t) => {
     const span = v.W + 80;
     v.cloud(((t * 6) % span) - 40, 30, 0.9);
     v.cloud(((t * 4 + span * 0.55) % span) - 40, 52, 0.7);
   };
-  // two bands of hills around y; off scrolls them sideways (the far band moves at half speed)
+  v.scene = (name, x = 0, o = {}) => {
+    const q = pvBack(v, name), k = v.W / W, dy = o.y || 0;
+    if (q.sky && o.sky !== false) ctx.drawImage(q.sky, 0, 0, v.W, H * k);
+    if (o.sky !== false) for (const d of q.clouds) { const span = W + 400, u = ((d.x + v.t * d.v * 2 - x / k * d.par) % span + span) % span - 200; ctx.drawImage(d.cv, (u - d.w / 2) * k, (d.y - d.h * 0.94) * k + dy * 0.5, d.w * k, d.h * k); }
+    for (const l of q.layers) { const w = l.w * k, up = (l.L.tall || 0) * k; for (let u = -(((x * l.L.par) % w) + w) % w; u < v.W; u += w) if (u + w > 0) ctx.drawImage(l.cv, u, dy - up, w + 0.4, H * k + up); }
+    const l = q.layers[q.layers.length - 1]; if (l && dy < 0) ctx.drawImage(l.cv, 0, l.cv.height - 2, l.cv.width, 2, 0, v.H + dy - 0.6, v.W, 0.6 - dy); // (raised: its lowest line goes on down)
+  };
+  // the world's land (its own scene, else wooded hills in its colours), the nearest crest round y; off scrolls it sideways
   v.hills = (y = v.H - 60, off = 0) => {
-    ctx.fillStyle = v.c.hillFar; ctx.beginPath(); ctx.moveTo(0, v.H);
-    for (let x = 0; x <= v.W + 8; x += 8) { const u = x + off * 0.5; ctx.lineTo(x, y - 14 + Math.sin(u / 46 + 1.3) * 9 + Math.sin(u / 19) * 3); }
-    ctx.lineTo(v.W, v.H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = v.c.hillNear; ctx.beginPath(); ctx.moveTo(0, v.H);
-    for (let x = 0; x <= v.W + 8; x += 8) { const u = x + off; ctx.lineTo(x, y + 6 + Math.sin(u / 38 + 4) * 8); }
-    ctx.lineTo(v.W, v.H); ctx.closePath(); ctx.fill();
+    const dy = y - v.H + 32; v.scene(SCENES[SCENE_OF[v.world]] ? SCENE_OF[v.world] : 'hills', off * 2, { y: dy, sky: false });
   };
   // a solid strip of the world's stone with a grass top, from y down to the bottom (x, w optional)
   v.ground = (y = v.H - 30, x = 0, ww = v.W, grass = true) => v.block(x, y, ww, v.H - y + 2, grass);
   v.block = (x, y, ww, hh, grass = true) => {
-    ctx.fillStyle = v.c.stone; ctx.fillRect(x, y, ww, hh);
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww, hh); ctx.clip();
-    ctx.fillStyle = v.c.stoneLight;
-    for (let ty = 0; ty < hh; ty += 12) for (let tx = (ty / 12) % 2 ? -6 : 0; tx < ww; tx += 12) ctx.fillRect(x + tx + 1, y + ty + 1, 10, 10);
-    ctx.restore();
-    ctx.fillStyle = v.c.stoneEdge; ctx.fillRect(x, y + hh - 2, ww, 2);
-    if (grass) {
-      ctx.fillStyle = v.c.grassDark; v.rr(x - 1, y - 2, ww + 2, 7, 3); ctx.fill();
-      ctx.fillStyle = v.c.grass; v.rr(x - 1, y - 3, ww + 2, 5, 2.5); ctx.fill();
+    if (ww <= 0 || hh <= 0) return;
+    // the ground of this world in the game (js/terrain.js), cut open, with its grass; without grass: a wall of its stone.
+    // Painted once, 320 x 120, and pinned to the block's corner (1 preview px = 2 game px)
+    const w0 = 320, h0 = 120, lk = v.level && v.level.theme && v.level.theme.terrain, id = ':ground' + grass + v.world + v.c.stone + v.c.grass + (typeof lk === 'string' ? lk : ''); let q = pvPics.get(id);
+    if (!q) {
+      q = document.createElement('canvas'); q.width = w0 * 3; q.height = h0 * 3; const c = q.getContext('2d'); c.scale(1.5, 1.5);
+      pvGame(v, () => {
+        const t = Terra.look(typeof lk === 'string' ? lk : undefined); q.deep = t.deep;
+        if (grass) Slope.paint(c, { f: () => 16, x0: -99, x1: w0 * 2 + 99, from: -99, to: w0 * 2 + 99, depth: 420, t, id: 'pv' }, 0, w0 * 2, 0, h0 * 2);
+        else Brush.stones(c, 0, 0, w0 * 2, h0 * 2, t.body === 'earth' ? '#a2958f' : v.c.stone, 5, { moss: 0.3, row: 18 });
+      }, true);
+      pvPics.set(id, q);
     }
+    const top = grass ? 8 : 0; ctx.save(); ctx.beginPath(); ctx.rect(x, y - top, ww, hh + top); ctx.clip();
+    if (hh + top > h0 && grass) { ctx.fillStyle = q.deep; ctx.fillRect(x, y + h0 - top - 1, ww, hh - h0 + top + 2); }
+    for (let u = 0; u < ww; u += w0) for (let z = 0; z < (grass ? 1 : hh); z += h0) ctx.drawImage(q, x + u, y - top + z, w0 + 0.3, h0 + 0.3);
+    if (!grass) { const g = ctx.createLinearGradient(0, y, 0, y + Math.max(hh, 30)); g.addColorStop(0, 'rgba(20,14,40,0)'); g.addColorStop(1, 'rgba(20,14,40,0.34)'); ctx.fillStyle = g; ctx.fillRect(x, y, ww, hh); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x, y, ww, 1.2); }
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y + 3, 1, hh); ctx.fillStyle = 'rgba(20,14,40,0.32)'; ctx.fillRect(x + ww - 1.4, y + 3, 1.4, hh); ctx.fillRect(x, y + hh - 1.4, ww, 1.4); ctx.restore();
   };
   v.plank = (x, y, ww) => {
-    ctx.fillStyle = v.c.plank; v.rr(x, y, ww, 5, 2); ctx.fill();
-    ctx.fillStyle = v.c.plankDark; ctx.fillRect(x + 1, y + 4, ww - 2, 1.5);
+    ctx.fillStyle = v.c.plankDark; v.rr(x, y, ww, 6, 2); ctx.fill(); ctx.fillStyle = v.c.plank; v.rr(x, y, ww, 4.4, 1.6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,210,0.35)'; ctx.fillRect(x + 1.5, y + 0.5, ww - 3, 0.9); ctx.fillStyle = 'rgba(40,20,30,0.35)'; for (let u = 14; u < ww - 6; u += 15) ctx.fillRect(x + u, y + 0.6, 0.8, 4.4);
   };
   v.spikes = (x, y, ww, col) => {
     const n = Math.max(1, Math.round(ww / 8)), sw = ww / n;
@@ -122,10 +173,10 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     }
   };
   v.water = (x, y, ww, hh, t = v.t) => {
-    ctx.fillStyle = 'rgba(70,150,230,0.85)'; ctx.fillRect(x, y, ww, hh);
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let xx = 0; xx <= ww; xx += 4) ctx.lineTo(x + xx, y + Math.sin(xx / 6 + t * 4) * 1.2);
-    ctx.stroke();
+    const g = ctx.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, 'rgba(96,190,240,0.88)'); g.addColorStop(0.3, 'rgba(52,136,214,0.9)'); g.addColorStop(1, 'rgba(24,62,140,0.95)'); ctx.fillStyle = g; ctx.fillRect(x, y, ww, hh);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y - 3, ww, hh + 3); ctx.clip();
+    for (const [dy, a, f] of [[0, 0.8, 1], [5, 0.28, 0.7], [11, 0.16, -0.8]]) { ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = dy ? 1 : 1.7; ctx.beginPath(); for (let xx = 0; xx <= ww; xx += 4) ctx.lineTo(x + xx, y + dy + Math.sin(xx / 6 + dy + t * 4 * f) * 1.2); ctx.stroke(); }
+    ctx.restore();
   };
   // a door with its feet at (x, y); open 0..1 glows it up
   v.door = (x, y, open = 0) => {
@@ -147,59 +198,25 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     ctx.fillStyle = col; ctx.fillRect(x, y - 1.2, 9, 2.6); ctx.fillRect(x + 6, y, 2, 4); ctx.fillRect(x + 3, y, 2, 3);
   };
 
-  /* Pip and Bo, drawn like the game's own sprites (js/render.js drawPlayer), feet at (x, y) */
+  /* Pip and Bo as the game draws them (js/hero.js), feet at (x, y). How they move comes from where they were a moment ago */
+  const cast = new Map();
   v.hero = (id, x, y, o = {}) => {
-    const s = o.s || 1, sq = o.sq || 0, face = o.face == null ? (id === 0 ? 1 : -1) : o.face;
-    const bw = 20 * s * (1 + sq * 0.35), bh = 24 * s * (1 - sq * 0.3);
-    const col = id === 0 ? v.c.pip : v.c.bo, dark = id === 0 ? v.c.pipDark : v.c.boDark;
-    ctx.save();
-    if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-    ctx.translate(x, y);
-    if (o.shadow !== false) { ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(0, 0, bw * 0.55, 2.5 * s, 0, 0, TAU); ctx.fill(); }
-    if (o.rot) { ctx.translate(0, -bh / 2); ctx.rotate(o.rot); ctx.translate(0, bh / 2); }
+    const s = o.s || 1, K = 0.9 * s, mood = o.mood || '', n = (cast.t === v.t ? cast.n : (cast.t = v.t, cast.n = [0, 0]))[id]++, key = id + '|' + n + '|' + (v.level ? v.level.name : v.world);
+    let q = cast.get(key); if (!q) cast.set(key, q = { a: heroState(), x, y, t: -9, vx: 0, vy: 0 });
+    const dt = v.t - q.t, live = dt > 0 && dt < 0.2 && Math.abs(x - q.x) < 60; // (a jump in time or place: a fresh start, standing still)
+    if (live) { q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; } else if (dt !== 0) { q.vx = q.vy = 0; q.a = heroState(); }
+    q.t = v.t; q.x = x; q.y = y;
+    const vx = o.vx !== undefined ? o.vx : clamp(q.vx / K * 0.9, -330, 330), air = o.air !== undefined ? o.air : Math.abs(q.vy) > 34 && Math.abs(q.vy) > Math.abs(q.vx) * 0.7;
     // the previewed level's outfit (js/outfits.js); o.outfit: a name to force one, or false for none
-    const ofn = o.outfit === false ? null : o.outfit || (v.level ? outfitNameFor(v.level) : outfitNameFor({ world: v.world }));
-    const look0 = ofn && OUTFITS[ofn] ? OUTFITS[ofn].looks[id] : null, oo = { face, t: v.t, vx: o.vx || 0 };
-    if (look0) outfitLayer(ctx, look0, 'back', id, 0, 0, bw, bh, oo);
-    const ears = () => { // Bo's round ears
-      ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 1.8 * s;
-      for (const ex of [-bw / 2 + 3.5 * s, bw / 2 - 3.5 * s]) { v.circle(ex, -bh + 1, 4.4 * s); ctx.fill(); ctx.stroke(); }
+    const of = o.outfit === false ? null : o.outfit || (v.level ? outfitNameFor(v.level) : outfitNameFor({ world: v.world }));
+    const pose = o.pose !== undefined ? o.pose : mood === 'joy' && !air && Math.abs(vx) < 60 ? 'cheer' : '';
+    const p = {
+      id, x: -PW / 2, y: -PH, w: PW, h: PH, vx: pose === 'sit' ? 0 : vx, vy: air ? (o.vy !== undefined ? o.vy : q.vy * 2.4) : 0, face: o.face == null ? (id === 0 ? 1 : -1) : o.face, grounded: !air, sx: 1 + (o.sq || 0) * 0.35, sy: 1 - (o.sq || 0) * 0.3,
+      stun: mood === 'dizzy' ? 1 : 0, blink: mood === 'blink' || (v.t + id * 1.3) % 3.1 < 0.11 ? 1 : 0, pose, hands: o.hands || null, tilt: o.tilt || 0, rot: o.rot || 0, noShade: o.shadow === false, alive: true, anim: q.a, outfit: of && OUTFITS[of] ? OUTFITS[of] : null,
+      mood: { joy: 'happy', grit: 'fierce', dizzy: '', blink: '' }[mood] !== undefined ? { joy: 'happy', grit: 'fierce', dizzy: '', blink: '' }[mood] : mood, gaze: o.gaze || [(o.face == null ? (id === 0 ? 1 : -1) : o.face) * 0.9, 0.1],
     };
-    if (id === 1 && !(look0 && look0.earsOver)) ears();
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2.2 * s;
-    v.rr(-bw / 2, -bh, bw, bh, 7 * s); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; v.rr(-bw / 2 + 3 * s, -bh + 3 * s, bw * 0.35, bh * 0.4, 4 * s); ctx.fill();
-    if (look0) outfitLayer(ctx, look0, 'body', id, 0, 0, bw, bh, oo);
-    const sprout = () => { // Pip's sprout (out of the top of any hat)
-      const lift = outfitLift(look0) * bh / PH;
-      v.line(0, -bh - lift, 1 * s, -bh - lift - 5 * s, '#3f8f5c', 1.8 * s);
-      ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(4.5 * s, -bh - lift - 7 * s, 5.2 * s, 2.6 * s, -0.5, 0, TAU); ctx.fill();
-    };
-    if (id === 0 && !look0) sprout();
-    const look = face * 2.2 * s, ey = -bh * 0.6, mood = o.mood || 'happy';
-    ctx.strokeStyle = v.c.ink; ctx.fillStyle = v.c.ink; ctx.lineWidth = 1.8 * s; ctx.lineCap = 'round';
-    for (const ex0 of [-4.5 * s, 4.5 * s]) {
-      const ex = ex0 + look;
-      if (mood === 'blink') { ctx.beginPath(); ctx.moveTo(ex - 2.6 * s, ey); ctx.lineTo(ex + 2.6 * s, ey); ctx.stroke(); }
-      else if (mood === 'joy') { ctx.beginPath(); ctx.arc(ex, ey + 1.2 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-      else if (mood === 'dizzy') { ctx.beginPath(); ctx.moveTo(ex - 2.4 * s, ey - 2.4 * s); ctx.lineTo(ex + 2.4 * s, ey + 2.4 * s); ctx.moveTo(ex + 2.4 * s, ey - 2.4 * s); ctx.lineTo(ex - 2.4 * s, ey + 2.4 * s); ctx.stroke(); }
-      else if (mood === 'grit') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey + 0.6 * s, 3.1 * s, 2.6 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = v.c.ink; v.circle(ex + face * 1.1 * s, ey + 1 * s, 1.7 * s); ctx.fill(); ctx.beginPath(); ctx.moveTo(ex - 3.4 * s, ey - 3.2 * s + (ex0 < 0 ? -1 : 1) * face * 0.9 * s); ctx.lineTo(ex + 3.4 * s, ey - 3.2 * s - (ex0 < 0 ? -1 : 1) * face * 0.9 * s); ctx.stroke(); }
-      else {
-        const big = mood === 'wow' ? 1.18 : 1;
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3.2 * s * big, 3.9 * s * big, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = v.c.ink; v.circle(ex + face * 1.1 * s, ey + 0.7 * s, 1.8 * s * (mood === 'wow' ? 0.8 : 1)); ctx.fill();
-      }
-    }
-    ctx.fillStyle = 'rgba(255,120,140,0.45)'; v.circle(-7 * s + look * 0.5, ey + 5.5 * s, 2.1 * s); ctx.fill(); v.circle(7 * s + look * 0.5, ey + 5.5 * s, 2.1 * s); ctx.fill();
-    if (mood === 'wow') { ctx.fillStyle = v.c.ink; ctx.beginPath(); ctx.ellipse(look * 0.6, ey + 6.5 * s, 1.8 * s, 2.2 * s, 0, 0, TAU); ctx.fill(); }
-    else if (mood === 'joy' || mood === 'happy') { ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.5 * s; ctx.beginPath(); ctx.arc(look * 0.6, ey + 4.2 * s, 2.4 * s, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-    if (look0) {
-      outfitLayer(ctx, look0, 'head', id, 0, 0, bw, bh, oo);
-      if (id === 0) sprout(); else if (look0.earsOver) { ctx.save(); ctx.translate(0, -outfitLift(look0) * bh / PH); ears(); ctx.restore(); }
-      outfitLayer(ctx, look0, 'front', id, 0, 0, bw, bh, oo);
-    }
-    if (mood === 'dizzy') for (let k = 0; k < 3; k++) { const a = v.t * 7 + k * 2.1; v.fillCircle(Math.cos(a) * 10 * s, -bh - 6 * s + Math.sin(a) * 2.5 * s, 1.8 * s, v.c.gold); }
-    ctx.restore();
+    ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha; ctx.translate(x, y); ctx.scale(K, K);
+    pvGame(v, () => heroDraw(p)); ctx.restore();
   };
   v.shadow = (x, y, ww = 18) => { ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(x, y, ww / 2, 2.5, 0, 0, TAU); ctx.fill(); };
 
@@ -326,50 +343,16 @@ function pvDrawLevel(v, i, t) {
 }
 const pvStill = i => { const s = previewFor(i); return s && s.still != null ? s.still : 2; };
 
-/* ---------- the title screen's backdrop: Pip and Bo run through every world in turn ---------- */
-// The title's canvas fills the whole title screen, so the scene takes that box's shape: always 480 wide, and as tall as
-// the box's aspect needs (150 to 640). The bottom strip is the same at any height; a taller box just shows more sky.
-const HERO_W = 480, HERO_H = 150;
-const heroH = cv => { const cw = cv.clientWidth, ch = cv.clientHeight; return cw && ch ? Math.round(clamp(HERO_W * ch / cw, HERO_H, 640)) : HERO_H; };
-function pvDrawHero(v, t) {
-  const ws = liveWorlds(), per = 3.2, n = ws.length, idx = Math.floor(t / per) % n, k = (t % per) / per;
-  const tall = v.H > 200;
-  const draw = (w, alpha) => {
-    v.ctx.save(); v.ctx.globalAlpha = alpha; v.setWorld(w);
-    // a world with the stock blue-violet stone gets a neutral slate floor here, to sit with the charcoal menus
-    if (!((WORLDS[w] || {}).theme || {}).stone) Object.assign(v.c, { stone: '#474d59', stoneLight: '#565d6b', stoneEdge: '#33373f' });
-    const gy = v.H - 22;
-    v.sky(); v.sun(v.W - 70, tall ? 58 : 36, tall ? 24 : 18);
-    const span = v.W + 80;
-    v.cloud(((t * 10) % span) - 40, 30, 1); v.cloud(((t * 7 + span * 0.5) % span) - 40, 50, 0.8);
-    if (tall) { v.cloud(((t * 5 + span * 0.25) % span) - 40, v.H * 0.42, 1.3); v.cloud(((t * 4 + span * 0.75) % span) - 40, v.H * 0.3, 0.7); }
-    v.hills(gy - (tall ? 40 : 26), t * 30); // the hills scroll by: Pip and Bo run to the right
-    v.ground(gy);
-    v.ctx.fillStyle = v.c.grassDark;
-    for (let x = -((t * 60) % 24); x < v.W; x += 24) v.ctx.fillRect(x, gy + 6, 10, 2);
-    v.ctx.restore();
-  };
-  draw(ws[idx], 1);
-  if (k > 0.85) draw(ws[(idx + 1) % n], v.seg(k, 0.85, 1));
-  const gy = v.H - 22, hx = v.W * (tall ? 0.12 : 0.28), s = tall ? 1.45 : 1.25;
-  for (const id of [0, 1]) {
-    const hk = v.phase(t, 0.62, id * 0.31), big = Math.floor(t / 0.62 + id * 0.5) % 4 === 3;
-    v.hero(id, hx + id * 34 * s / 1.25, gy + v.hop(hk, big ? 26 : 9), { s, face: 1, sq: hk < 0.08 || hk > 0.94 ? 0.25 : -0.05, mood: big && hk > 0.2 && hk < 0.8 ? 'joy' : 'happy' });
-  }
-  const shown = ws[k > 0.85 ? (idx + 1) % n : idx];
-  v.setWorld(shown);
-  v.pill('World ' + (shown + 1) + ' · ' + WORLDS[shown].name, v.W - 10, v.H - 12, { size: tall ? clamp(13 / (v.px || 1), 5, 11) : 11, align: 'right' }); // about 13 px on screen
-}
-
 /* ---------- live previews in the menu: every canvas[data-pv] in the overlay ---------- */
-// data-pv = "level:<i>" | "world:<w>" | "hero". Level previews and the hero always move; a world tile plays its levels'
+// data-pv = "level:<i>" | "world:<w>" | "hero". "hero" is the title: a copy of the view over the worlds for boxes of
+// another shape than the game's (js/title-scene.js). Level previews always move; a world tile plays its levels'
 // previews in turn only while it is focused or under the mouse, and otherwise shows its first level's still frame.
 const PV = { list: [], raf: 0, last: 0 };
 function mountPreviews(root) {
   PV.list = Array.from(root.querySelectorAll('canvas[data-pv]')).map(cv => {
-    const [kind, n] = cv.dataset.pv.split(':'), hero = kind === 'hero';
+    const [kind, n] = cv.dataset.pv.split(':');
     const ctx = cv.getContext('2d');
-    return { cv, ctx, kind, n: +n, v: pvKit(ctx, hero ? HERO_W : PV_W, hero ? HERO_H : PV_H), size: '', still: '', t0: performance.now() / 1000, on: 0 };
+    return { cv, ctx, kind, n: +n, v: pvKit(ctx, PV_W, PV_H), size: '', still: '', t0: performance.now() / 1000, on: 0 };
   });
   if (PV.list.length) { pvFrame(performance.now(), true); }
 }
@@ -379,28 +362,29 @@ function pvFrame(now, force) {
   if (!PV.list.length) return;
   if (!PV.raf) PV.raf = requestAnimationFrame(pvFrame);
   if (!force && now - PV.last < 32) return; // about 30 frames a second is plenty for these
-  PV.last = now;
+  PV.last = now; PV.paced = true; PV.until = performance.now() + 7; // (backdrops are painted in steps, so that opening a world never hitches)
   const box = overlay.getBoundingClientRect();
   for (const p of PV.list) {
     const cw = p.cv.clientWidth;
     if (!cw) continue;
     const r = p.cv.getBoundingClientRect();
     if (r.bottom < box.top || r.top > box.bottom) continue; // scrolled out of sight
-    if (p.kind === 'hero') { const h = heroH(p.cv); if (h !== p.v.H) p.v = pvKit(p.ctx, HERO_W, h); p.v.px = cw / HERO_W; } // the title backdrop follows its box's shape
+    if (p.kind === 'hero') { TitleScene.mirror(p.cv); continue; }
     const dpr = Math.min(2, window.devicePixelRatio || 1), W2 = Math.round(cw * dpr), H2 = Math.round(cw * dpr * p.v.H / p.v.W);
     const size = W2 + 'x' + H2;
     if (p.size !== size) { p.cv.width = W2; p.cv.height = H2; p.size = size; p.still = ''; }
     const btn = p.cv.closest('button');
     const live = !reduceMotion && (p.kind !== 'world' || (btn && (btn === document.activeElement || btn.matches(':hover'))));
     const t = live ? now / 1000 - p.t0 : -1;
-    if (!live && p.still === size) continue; // the still frame is already drawn
+    if (!live && (p.still === size || performance.now() > PV.until)) continue; // the still frame is already drawn, or its turn comes a frame later
+    PV.busy = false;
     p.ctx.setTransform(W2 / p.v.W, 0, 0, H2 / p.v.H, 0, 0);
     p.ctx.clearRect(0, 0, p.v.W, p.v.H);
-    if (p.kind === 'hero') pvDrawHero(p.v, live ? t : 1.2);
-    else if (p.kind === 'level') pvDrawLevel(p.v, p.n, live ? t : pvStill(p.n));
+    if (p.kind === 'level') pvDrawLevel(p.v, p.n, live ? t : pvStill(p.n));
     else if (p.kind === 'world') pvDrawWorldTile(p, live, t);
-    p.still = live ? '' : size;
+    p.still = live || PV.busy ? '' : size;
   }
+  PV.paced = false;
 }
 // a world tile: its levels' previews one after another (3 s each, quick fade), or the first one standing still
 function pvDrawWorldTile(p, live, t) {
