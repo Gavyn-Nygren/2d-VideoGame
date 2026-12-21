@@ -17,10 +17,12 @@ for (const f of [...files, 'js/3d/k3d.js']) {
 const names = new Map(), add = (n, f, line, kind) => { if (!names.has(n)) names.set(n, []); names.get(n).push({ f, line, kind }); };
 for (const f of files) {
   const src = fs.readFileSync(path.join(game, f), 'utf8').split('\n');
-  let block = false; // (a file, or a part of one, inside its own { ... } keeps its names to itself)
+  // (a file, or a part of one, inside its own { ... } or (() => { ... })() keeps its names to itself)
+  let block = '';
   src.forEach((s, i) => {
     let m;
-    if (/^\{\s*(\/\/.*)?$/.test(s)) block = true; else if (/^\}/.test(s)) block = false;
+    if (!block && /^\{\s*(\/\/.*)?$/.test(s)) block = '}'; else if (!block && /^\((function|\()/.test(s)) block = '})';
+    else if (block && (block === '}' ? /^\}/ : /^\}\)/).test(s)) block = '';
     if (block) return;
     if ((m = /^(?:async )?function\*? +([\w$]+)/.exec(s))) add(m[1], f, i + 1, 'function');
     else if ((m = /^class +([\w$]+)/.exec(s))) add(m[1], f, i + 1, 'class');
