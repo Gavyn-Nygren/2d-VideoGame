@@ -139,7 +139,7 @@
     flat.add(P.desk({ route: { lines, bounds: [-34, -21, 34, 21], start: pg.route[0], end: pg.route[pg.route.length - 1] },
       at: { pencils: [26, 33, -0.3, 2], eraser: [-40, 31, 0.4, 1.6], ruler: [-10, 31, 0.04], scissors: [52, 2, 2.3, 1.8], clips: [44, 14, 0, 2], ball1: [-50, -14], ball2: [58, -20],
         glasses: [-47, 22, 0.5, 2.2], pot: [-46, -30, 0, 1.5], fern: [66, -34, 0, 1.3], sketch: [54, 26, -0.22 + k * 0.1, 1.5] } }));
-    K.sunDir.set(0.62, 1, -0.5).normalize();
+    P.mood(K, ['morning', 'noon', 'dusk', 'night'][k]);
   }
   // the gutter's paper hinge on pages without a hedge fold: just the book; the Bookworm reads from the head of the book
   function wormOnBook(K, flat) {
@@ -156,8 +156,11 @@
     function paintPage(left) {
       return function (c, S, r, w, h) {
         const ox = left ? -PW : 0, X = x => (x - ox) * S, Z = z => (z + PD / 2) * S;
-        for (let i = 0; i < 640; i++) P.wash(c, r() * w, r() * h, S * (0.6 + r() * 1.6), r() < 0.5 ? '#9cc77a' : '#b6d68c', 0.22, r, { noEdge: r() < 0.6 });
-        c.fillStyle = 'rgba(255,255,240,0.06)'; for (let y = 0; y < h; y += S * 1.2) c.fillRect(0, y, w, S * 0.6);
+        // a mown lawn: broad stripes, each with its own green, and darker, wilder grass toward the edges
+        c.fillStyle = 'rgba(124,184,84,0.94)'; c.fillRect(0, 0, w, h);
+        c.save(); c.translate(w / 2, h / 2); c.rotate(-0.5); for (let y = -h * 1.2, k = 0; y < h * 1.2; y += S * 1.7, k++) { c.fillStyle = k % 2 ? 'rgba(190,226,120,0.34)' : 'rgba(64,132,62,0.16)'; c.fillRect(-w * 1.5, y, w * 3, S * 1.7); } c.restore();
+        for (let i = 0; i < 420; i++) P.wash(c, r() * w, r() * h, S * (0.5 + r() * 1.5), r() < 0.5 ? '#5f9f4a' : '#b8dc78', 0.16, r, { noEdge: r() < 0.7 });
+        { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(40,92,60,0.42)'); g.addColorStop(0.16, 'rgba(40,92,60,0)'); g.addColorStop(0.88, 'rgba(40,92,60,0)'); g.addColorStop(1, 'rgba(40,92,60,0.3)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
         c.strokeStyle = 'rgba(70,110,60,0.55)'; c.lineWidth = 3; const m = 0.75 * S;
         c.strokeRect(m, m, w - m * 2, h - m * 2); c.strokeStyle = 'rgba(70,110,60,0.3)'; c.lineWidth = 1.5; c.strokeRect(m + 10, m + 10, w - m * 2 - 20, h - m * 2 - 20);
         const leafAt = (x, y, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = r() < 0.5 ? '#6f9a52' : '#86b062'; c.beginPath(); c.ellipse(0, -9, 5, 10, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(43,33,48,0.35)'; c.lineWidth = 1.2; c.stroke(); c.restore(); };
@@ -165,13 +168,14 @@
         for (let y = m + 30; y < h - m; y += 46) { leafAt(m + 5, y, -0.9 - r() * 0.4); leafAt(w - m - 5, y + 20, 0.9 + r() * 0.4); }
         for (const [x, y] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]]) { c.fillStyle = '#e0607a'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.26) * 9, y + Math.sin(k * 1.26) * 9, 7, 0, Math.PI * 2); c.fill(); } c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); }
         for (const part of ROUTE) for (const run of hedgeRuns(part)) {
-          c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(60,80,40,0.28)'; c.lineWidth = 1.5 * S;
+          c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(26,62,40,0.34)'; c.lineWidth = 1.7 * S;
           c.beginPath(); run.pts.forEach(([x, z], i) => i ? c.lineTo(X(x), Z(z + 0.15)) : c.moveTo(X(x), Z(z + 0.15))); c.stroke();
           c.strokeStyle = 'rgba(120,90,50,0.3)'; c.lineWidth = 0.95 * S; c.stroke();
         }
         const path = (pts, wd) => {
           c.lineCap = 'round'; c.lineJoin = 'round';
-          c.strokeStyle = '#e8d6a8'; c.lineWidth = wd * S; c.beginPath(); pts.forEach(([x, z], i) => i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
+          c.strokeStyle = '#c99f62'; c.lineWidth = wd * S; c.beginPath(); pts.forEach(([x, z], i) => i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
+          c.strokeStyle = '#e6c98e'; c.lineWidth = wd * S * 0.82; c.stroke(); c.strokeStyle = 'rgba(255,238,196,0.55)'; c.lineWidth = wd * S * 0.42; c.stroke();
           for (let i = 0; i < pts.length - 1; i++) {
             const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], n = Math.hypot(x1 - x0, z1 - z0) * 260;
             for (let k = 0; k < n; k++) { const t = r(), ox2 = (r() - 0.5) * wd * 0.92, nx = -(z1 - z0), nz = x1 - x0, l = Math.hypot(nx, nz); c.fillStyle = r() < 0.5 ? 'rgba(150,120,70,0.35)' : 'rgba(255,250,230,0.5)'; c.fillRect(X(x0 + (x1 - x0) * t + nx / l * ox2), Z(z0 + (z1 - z0) * t + nz / l * ox2), 2 + r() * 3, 2 + r() * 2); }
@@ -256,9 +260,12 @@
         placed.push([x, z, rad]); pops.add(make(x, z)); k++;
       }
     };
-    scatter(22, 0.9, 1.0, (x, z) => P.tree(x, z, 0.9 + r() * 0.45, Math.round(x * 3 + z)), true);
+    // (popup-dress.js: the palace, the sunrise, clipped swans and bears, orchard trees, flower beds, clouds, doves)
+    P.dress[0](K, flat, pops, live, { art, dist: routeDist,
+      clear: (x, z, h) => { for (let d = 0.6; d < h * 1.15; d += 0.7) if (routeDist(x, z - d) < HALF + 0.25) return false; return true; },
+      free: (x, z, rad) => { if (!free(x, z, rad, 0.12)) return false; placed.push([x, z, rad]); return true; } });
     const rc = ['#e0507a', '#f2c14e', '#f08aa4', '#ffffff', '#d8486a'];
-    scatter(18, 0.6, 0.15, (x, z) => P.roseBush(x, z, (r() - 0.5) * 0.8, 0.75 + r() * 0.25, rc[Math.floor(r() * rc.length)], Math.round(x * 7 + z)));
+    scatter(8, 0.6, 0.15, (x, z) => P.roseBush(x, z, (r() - 0.5) * 0.8, 0.75 + r() * 0.25, rc[Math.floor(r() * rc.length)], Math.round(x * 7 + z)));
     scatter(9, 1.3, 0.2, (x, z) => P.tulips(x, z, 1.0 + r() * 0.4, 0.6 + r() * 0.2, Math.round(x * 5 - z)));
     scatter(8, 0.5, 0.1, (x, z) => P.mushrooms(x, z, Math.round(x * 11 + z)));
     scatter(3, 0.5, 0.3, (x, z) => P.bunny(x, z, (r() - 0.5) * 1.2, 1 + r() * 0.3));
@@ -908,7 +915,7 @@
     const heroes = [0, 1].map(id => { const h = K3D.hero(id); K.add(h); K3D.seeThrough(h, PCOL[id]); K3D.dress(h, 'popbook'); return h; });
     K3D.seeThrough(pencil, '#f6c21c');
     const blobs = [0, 1].map(id => { const b = K3D.blob(PCOL[id]); K.add(b); return b; });
-    const rig = K3D.cams.follow({ pitch: (pg.cam && pg.cam.pitch) || 50, heading: K3D.heading || 0, fov: 24, min: 14, max: 26 });
+    const rig = K3D.cams.follow({ pitch: (pg.cam && pg.cam.pitch) || 50, heading: K3D.heading || 0, fov: 28, min: 13, max: 24 });
     const lips = guardLips(K, st);
     st.view = { K, d, worm, lines, marks, pencil, pBlob, heroes, blobs, rig, lips, t: 0, turn: null, dip: 0, finT: 0 };
     rig.snap();
@@ -1025,7 +1032,7 @@
     const rig = v.rig;
     rig.heading = K3D.heading || 0;
     if (st.camMode === 'tower') { rig.pitch = 34; rig.min = 15; rig.max = 22; rig.ahead.set(0, 0, 0); }
-    else { rig.pitch = (pg.cam && pg.cam.pitch) || 50; rig.min = 14; rig.max = 26; rig.ahead.set(q.tx * 1.6, 0, q.tz * 1.6); }
+    else { rig.pitch = (pg.cam && pg.cam.pitch) || 50; rig.min = 13; rig.max = 24; rig.ahead.set(q.tx * 1.6, 0, q.tz * 1.6 - ((pg.cam && pg.cam.far) || 0)); }
     if (st.fin >= 0 && v.d.art.pot) { const pot = v.d.art.pot.position; tg.push(V(pot.x, pot.y + 1, pot.z)); }
     rig.update(K, dt, tg);
     // the page turn: the right page lifts and turns over to the left
