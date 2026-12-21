@@ -156,107 +156,26 @@ if (typeof definePreview === 'function') {
   // ----- END 22-3 Shipwreck Lights preview -----
 
   // ----- BEGIN 22-4 Dolphin Race preview -----
-  // Pip and Bo race their dolphins. Pip dives, then leaps high out of the water through a gold hoop ("Zoom!"); Bo gets
-  // tangled in a seaweed patch; Pip swims first through the coral arch: confetti.
-  const pw22rLoop = 6.6, pw22rArch = 520, pw22rSurf = 82, pw22rBed = 166, pw22rHoop = { x: 216, y: 42 }, pw22rWeed = 250;
-  // (slows down past the arch so Pip stays in the picture for the cheer)
-  const pw22rPipX = t => Math.min(30 + 72 * t + 40 * Math.max(0, t - 2.575), pw22rArch + 1 + 18 * Math.max(0, t - 5.3));
-  const pw22rPipY = (v, t) => {
-    if (t < 1.3) return 100 + 2 * Math.sin(t * 3);
-    if (t < 1.9) return v.lerp(100, 138, v.ease.inOut(v.seg(t, 1.3, 1.9)));
-    if (t < 2.2) return v.lerp(138, pw22rSurf, Math.pow(v.seg(t, 1.9, 2.2), 1.3));
-    if (t < 2.95) { const u = (t - 2.2) / 0.75; return pw22rSurf - 4 * 44 * u * (1 - u); }
-    if (t < 3.5) { const k = v.seg(t, 2.95, 3.5); return v.lerp(pw22rSurf, 100, k) + 14 * Math.sin(k * Math.PI); }
-    return 100 + 2 * Math.sin(t * 3);
-  };
-  const pw22rBoX = (v, t) => 18 + 72 * t - 38 * v.clamp(t - 3.2, 0, 0.9);
-  const pw22rBoY = t => 128 + 2 * Math.sin(t * 2.6 + 1);
-  // a dolphin side-on (nose right) with its rider, at (x, y), tilted a
-  const pw22rDolphin = (v, id, x, y, a, mood, t) => {
-    const c = v.ctx, main = id ? '#6fb3c8' : '#a9a8dc', dark = id ? '#4f8fa8' : '#8584be', belly = id ? '#e6f7ff' : '#f7ecff';
-    c.save(); c.translate(x, y); c.rotate(a); c.scale(0.55, 0.55);
-    v.hero(id, -3, -13, { s: 0.8, face: 1, mood, shadow: false });
-    const fa = Math.sin(t * 10 + id) * 0.35;
-    c.save(); c.translate(-34, -2); c.rotate(fa);
-    c.fillStyle = dark; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(-8, -4, -18, -14); c.quadraticCurveTo(-12, 0, -18, 13); c.quadraticCurveTo(-8, 4, 4, 0); c.closePath(); c.fill();
-    c.restore();
-    c.fillStyle = main; c.beginPath(); c.moveTo(-36, -2); c.bezierCurveTo(-20, -18, 12, -20, 28, -8); c.quadraticCurveTo(38, -4, 46, -1);
-    c.quadraticCurveTo(48, 2, 44, 4); c.quadraticCurveTo(36, 6, 28, 8); c.bezierCurveTo(10, 16, -18, 12, -36, 2); c.closePath(); c.fill();
-    c.fillStyle = belly; c.beginPath(); c.moveTo(-26, 4); c.bezierCurveTo(-8, 12, 16, 12, 32, 6); c.quadraticCurveTo(14, 6, -26, 4); c.closePath(); c.fill();
-    c.fillStyle = dark; c.beginPath(); c.moveTo(-14, -13); c.quadraticCurveTo(-18, -26, -26, -30); c.quadraticCurveTo(-12, -26, -2, -15); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(8, 6); c.quadraticCurveTo(2, 18, -6, 20); c.quadraticCurveTo(0, 12, 0, 6); c.closePath(); c.fill();
-    c.fillStyle = id ? v.c.bo : v.c.pip; v.rr(-12, -17, 20, 7, 3.5); c.fill();
-    v.fillCircle(30, -5, 2.6, v.c.ink); v.fillCircle(30.8, -5.8, 1, '#fff');
-    c.strokeStyle = 'rgba(40,40,70,0.7)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(32, 3); c.quadraticCurveTo(38, 5, 44, 2); c.stroke();
-    c.restore();
-  };
-  const pw22rAngle = (v, fx, fy, t) => v.clamp(Math.atan2(fy(t + 0.03) - fy(t - 0.03), fx(t + 0.03) - fx(t - 0.03)), -0.8, 0.8);
+  // Pip dives, bursts out of the sea and flips through a gold ring; Bo bounces off a whale's spout: WHOOSH
   definePreview('Dolphin Race', {
-    blurb: 'Ride a dolphin! Leap through gold hoops for speed, dodge the seaweed.',
-    loop: pw22rLoop,
-    still: 2.55,
+    blurb: 'Dive, burst out of the water, flip and land nose first. Five wild seas.',
+    loop: 6, still: 2.25,
     draw(v, t) {
-      const c = v.ctx, px = pw22rPipX(t), py = pw22rPipY(v, t), bx = pw22rBoX(v, t), by = pw22rBoY(t);
-      const cam = v.clamp(px - 140, 0, pw22rArch - 250), sx = x => x - cam;
-      // sky, sun, clouds, a palm island
-      let g = c.createLinearGradient(0, 0, 0, pw22rSurf); g.addColorStop(0, '#4fc3f0'); g.addColorStop(1, '#c6f0ff');
-      c.fillStyle = g; c.fillRect(0, 0, v.W, pw22rSurf);
-      v.fillCircle(270, 26, 20, 'rgba(255,248,205,0.5)'); v.fillCircle(270, 26, 12, '#fff7d6');
-      for (let i = 0; i < 4; i++) { const x = ((i * 110 - cam * 0.2) % 440 + 440) % 440 - 60; v.cloud(x, 22 + (i % 2) * 18, 0.7); }
-      const ix = ((140 - cam * 0.25) % 420 + 420) % 420 - 60;
-      c.fillStyle = '#8fd0a0'; c.beginPath(); c.moveTo(ix - 50, pw22rSurf); c.quadraticCurveTo(ix, pw22rSurf - 26, ix + 50, pw22rSurf); c.fill();
-      v.line(ix, pw22rSurf - 12, ix + 5, pw22rSurf - 32, '#9a6a3e', 2.5);
-      c.fillStyle = '#3fae5a'; for (let k = -2; k <= 2; k++) { c.save(); c.translate(ix + 5, pw22rSurf - 32); c.rotate(-Math.PI / 2 + k * 0.62); c.beginPath(); c.ellipse(8, 0, 9, 2.5, 0.25, 0, Math.PI * 2); c.fill(); c.restore(); }
-      // the sea, sunbeams, the seabed
-      g = c.createLinearGradient(0, pw22rSurf, 0, v.H); g.addColorStop(0, '#52d9d6'); g.addColorStop(0.5, '#2a9fc4'); g.addColorStop(1, '#17699a');
-      c.fillStyle = g; c.fillRect(0, pw22rSurf, v.W, v.H - pw22rSurf);
-      c.fillStyle = 'rgba(255,255,240,0.09)';
-      for (let i = 0; i < 4; i++) { const x = ((i * 100 - cam * 0.4) % 400 + 400) % 400 - 60; c.beginPath(); c.moveTo(x, pw22rSurf); c.lineTo(x + 22, pw22rSurf); c.lineTo(x + 66, pw22rBed); c.lineTo(x + 30, pw22rBed); c.closePath(); c.fill(); }
-      c.fillStyle = '#f6e2a6'; c.fillRect(0, pw22rBed, v.W, v.H - pw22rBed);
-      for (let i = -1; i < 9; i++) {
-        const n = Math.floor(cam / 44) + i, x = n * 44 - cam, col = ['#ff7f9f', '#ffa25a', '#c88dff'][((n % 3) + 3) % 3];
-        if (v.rand(n) < 0.5) { v.line(x, pw22rBed + 2, x, pw22rBed - 5, col, 2.5); for (const k of [-1, 0, 1]) { v.line(x, pw22rBed - 4, x + k * 6, pw22rBed - 11 - (k ? 0 : 3), col, 2.5); v.fillCircle(x + k * 6, pw22rBed - 11 - (k ? 0 : 3), 1.8, col); } }
-      }
-      // the seaweed patch Bo bumps into
-      const wx = sx(pw22rWeed);
-      if (wx > -30 && wx < v.W + 30) for (const [dx, col] of [[-5, '#2f8f4a'], [5, '#3fa85a'], [0, '#5fc86a']]) {
-        c.strokeStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(wx + dx, pw22rBed + 4);
-        for (let k = 1; k <= 6; k++) c.lineTo(wx + dx + Math.sin(t * 1.6 + k * 0.8 + dx) * (1 + k * 0.6), pw22rBed + 4 - (pw22rBed - 102) * k / 6);
-        c.stroke(); c.lineCap = 'butt';
-      }
-      // the coral arch at the finish
-      const ax = sx(pw22rArch);
-      if (ax < v.W + 60) {
-        c.strokeStyle = '#ff8fa8'; c.lineWidth = 9; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(ax - 32, pw22rBed); c.quadraticCurveTo(ax - 40, pw22rSurf - 20, ax, pw22rSurf - 62); c.quadraticCurveTo(ax + 40, pw22rSurf - 20, ax + 32, pw22rBed); c.stroke(); c.lineCap = 'butt';
-        for (let y = pw22rSurf - 50, k = 0; y < pw22rBed; y += 8, k++) { c.fillStyle = k % 2 ? '#fff' : '#5a4a8a'; c.fillRect(ax - 2, y, 4, 8); }
-      }
-      // the gold hoop (back half), on its float pole
-      const hx = sx(pw22rHoop.x), got = t > 2.575;
-      v.line(hx, pw22rHoop.y + 15, hx, pw22rSurf, 'rgba(255,255,255,0.8)', 1);
-      c.lineWidth = 3; c.strokeStyle = got ? 'rgba(255,214,90,0.55)' : v.c.gold;
-      c.beginPath(); c.ellipse(hx, pw22rHoop.y, 5, 15, 0, Math.PI / 2, Math.PI * 1.5); c.stroke();
-      // the dolphins (Bo behind)
-      const boBump = t > 3.2 && t < 3.9, boA = boBump ? Math.sin((t - 3.2) * 26) * 0.3 : 0.04 * Math.sin(t * 2);
-      pw22rDolphin(v, 1, sx(bx), by, boA, boBump ? 'dizzy' : 'happy', t);
-      const pipA = pw22rAngle(v, pw22rPipX, x => pw22rPipY(v, x), t);
-      pw22rDolphin(v, 0, sx(px), py, pipA, t > 5.3 ? 'joy' : t > 2.2 && t < 3.0 ? 'wow' : 'happy', t);
-      // the hoop's front half, the wavy surface line over everything
-      c.lineWidth = 3; c.strokeStyle = got ? 'rgba(255,214,90,0.55)' : v.c.gold;
-      c.beginPath(); c.ellipse(hx, pw22rHoop.y, 5, 15, 0, -Math.PI / 2, Math.PI / 2); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.5; c.beginPath();
-      for (let x = 0; x <= v.W; x += 8) c.lineTo(x, pw22rSurf + Math.sin((x + cam) / 18 + t * 2.4) * 1.2);
-      c.stroke();
-      // splashes and bubbles
-      if (t > 2.15 && t < 2.5) v.puff(sx(pw22rPipX(2.2)), pw22rSurf, v.seg(t, 2.15, 2.5));
-      if (t > 2.9 && t < 3.3) v.puff(sx(pw22rPipX(2.95)), pw22rSurf, v.seg(t, 2.9, 3.3));
-      for (let i = 0; i < 6; i++) { const ph = (t * 0.8 + i / 6) % 1, x = ((i * 53 - cam * 0.6) % 320 + 320) % 320; c.strokeStyle = 'rgba(255,255,255,' + (0.6 * (1 - ph)).toFixed(2) + ')'; c.lineWidth = 1; v.circle(x, pw22rBed - 6 - ph * 70, 2 + i % 2); c.stroke(); }
-      // words
-      if (t < 1.2) v.pill('▲ ▼ swim · action: leap!', 160, 160, { size: 9 });
-      if (t > 1.3 && t < 1.95) v.label('Dive...', sx(px), py + 22, 10, '#fff');
-      if (t > 2.55 && t < 3.2) { v.label('Zoom!', sx(px) + 6, py - 20, 12, v.c.gold); for (let i = 0; i < 4; i++) v.sparkle(hx + Math.cos(i * 1.6) * 10, pw22rHoop.y + Math.sin(i * 1.6) * 14, v.seg(t, 2.57, 3.0), '#fff', 4); }
-      if (boBump) v.label('Tangled!', sx(bx), by - 22, 10, '#fff');
-      if (t > 5.3) { v.label('Pip wins!', 160, 36, 20, v.c.pip); v.confetti(ax, 40, v.seg(t, 5.3, 6.5)); }
+      const c = v.ctx, S = 92, go = t * 150, wave = x => S + Math.sin((x + go) * 0.03) * 3 + Math.sin((x + go) * 0.071 + 1) * 1.6; let g = c.createLinearGradient(0, 0, 0, S); g.addColorStop(0, '#3f9cec'); g.addColorStop(1, '#d4f2f6'); c.fillStyle = g; c.fillRect(0, 0, 320, 180); v.fillCircle(262, 24, 12, '#fff3b0');
+      const wrap = (x, w, k) => (((x - go * k) % w) + w) % w; c.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) { const x = wrap(i * 130, 460, 0.06) - 60, y = 18 + (i * 17) % 30; for (const [d, r] of [[-15, 8], [0, 12], [15, 9], [27, 6]]) v.fillCircle(x + d, y + (r < 9 ? 4 : 0), r, 'rgba(255,255,255,0.9)'); }
+      for (const [k, col, h, n] of [[0.12, '#8fc8d0', 34, 3], [0.22, '#4fae72', 22, 4]]) for (let i = 0; i < n; i++) { const x = wrap(i * 190 + k * 300, n * 190, k) - 90; c.fillStyle = col; c.beginPath(); c.moveTo(x - 60, S - 4); c.quadraticCurveTo(x - 24, S - 6 - h, x, S - 4 - h * 0.8); c.quadraticCurveTo(x + 24, S - 8 - h * 1.1, x + 62, S - 4); c.fill(); }
+      c.fillStyle = '#8fe4ee'; c.fillRect(0, S - 7, 320, 12); const line = () => { c.beginPath(); for (let x = -4; x <= 324; x += 6) c.lineTo(x, wave(x)); }; line(); c.lineTo(324, 184); c.lineTo(-4, 184); c.closePath(); g = c.createLinearGradient(0, S, 0, 180); g.addColorStop(0, '#4fd0ea'); g.addColorStop(0.4, '#1f9fd6'); g.addColorStop(1, '#1a5a9c'); c.fillStyle = g; c.fill();
+      c.fillStyle = 'rgba(255,255,240,0.14)'; for (let i = 0; i < 5; i++) { const x = wrap(i * 80, 400, 0.3) - 20; c.beginPath(); c.moveTo(x, S + 2); c.lineTo(x + 18, S + 2); c.lineTo(x - 6, 180); c.lineTo(x - 40, 180); c.fill(); }
+      c.fillStyle = '#f0dca0'; c.beginPath(); c.moveTo(-4, 184); for (let x = -4; x <= 324; x += 8) c.lineTo(x, 164 + Math.sin((x + go) * 0.02) * 5); c.lineTo(324, 184); c.fill(); for (let i = 0; i < 9; i++) { const x = wrap(i * 47, 423, 1) - 40, k = ['stag', 'fan', 'tube', 'brain', 'anemone', 'table'][i % 6], s2 = 22 + (i * 7) % 14; pw22pic(c, 'pvc' + k, 200, 170, 100, 130, x, 167 + Math.sin((x + go) * 0.02) * 5, s2 / 90, q => SEA.coral(q, k, 90, i + 2)); }
+      // the whale comes by under Bo and blows
+      const wx = 400 - v.seg(t, 2.4, 5.4) * 560, blow = v.seg(t, 3.6, 4.7); if (t > 2.4 && t < 5.5) pw22pic(c, 'whale', 560, 230, 330, 100, wx, S + 18, 0.36, q => SEA.whaleArt(q)); if (blow > 0 && blow < 1) for (let i = 0; i < 22; i++) { const u = (t * 2 + i * 0.137) % 1; c.fillStyle = `rgba(255,255,255,${0.9 * (1 - u)})`; v.circle(wx + 4 + Math.sin(i * 2.4) * (4 + 20 * u), S - 6 - u * 62, 3.4 * (1 - u * 0.4)); c.fill(); }
+      // where the two are: down, up, through the air
+      const path = (T, t0, t1, h, x0, spin) => { if (T < t0 - 1.1 || T > t1 + 0.8) return [x0, S + 34 + Math.sin(T * 3 + x0) * 4, Math.cos(T * 3 + x0) * 0.08, 0]; if (T < t0) { const u = (T - t0 + 1.1) / 1.1; return [x0, S + 34 + Math.sin(u * 3.14) * 24 - u * 30, Math.cos(u * 3.14) * 0.8 - 0.1, 0.2]; } if (T < t1) { const u = (T - t0) / (t1 - t0); return [x0, S - h * 4 * u * (1 - u) + 2, -0.9 + u * 1.8 - (spin ? 6.283 * v.ease.inOut(Math.min(1, u * 1.15)) : 0), spin ? -0.7 : 0]; } const u = (T - t1) / 0.8; return [x0, S + 2 + Math.sin(u * 1.57) * 32, 0.9 * (1 - u), 0]; };
+      const P = [path(t, 1.5, 2.9, 62, 128, true), path(t, 3.7, 5.1, 66, 84, false)], rx = 128 + (2.2 - t) * 150, ring = f => { if (rx < -30 || rx > 350) return; c.save(); c.translate(rx, S - 58); c.scale(0.4, 1); for (const [w, col] of [[7, '#a8641c'], [4.6, '#ffc83f'], [1.6, '#fff3c0']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(0, 0, 22, f ? -1.57 : 1.57, f ? 1.57 : 4.71); c.stroke(); } c.restore(); };
+      ring(false); for (const k of [1, 0]) { const [x, y, a, b] = P[k], q = DOLart.dolphin(c, k, x, y, a, 0.46, t * 11 + k, b, { happy: y < S }); c.save(); c.translate(q.x, q.y); c.rotate(q.a); v.hero(k, 0, 0, { s: 0.56, face: 1, mood: y < S ? 'joy' : 'happy', shadow: false }); c.restore(); DOLart.flipper(c, k, x, y, a, 0.46, t * 11); } ring(true);
+      c.fillStyle = 'rgba(190,246,255,0.35)'; line(); for (let x = 324; x >= -4; x -= 6) c.lineTo(x, wave(x) + 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; line(); c.stroke();
+      for (const [T, x] of [[1.5, 128], [2.9, 128], [3.7, 84], [5.1, 84]]) { const u = (t - T) / 0.6; if (u > 0 && u < 1) for (let i = 0; i < 12; i++) { const a = -1.57 + (i - 5.5) * 0.17, d = 34 * u; c.fillStyle = `rgba(255,255,255,${1 - u})`; v.circle(x - u * 60 + Math.cos(a) * d * 1.1, S + Math.sin(a) * d + 40 * u * u, 2.6); c.fill(); } }
+      if (t > 2.9 && t < 3.8) v.label('FLIP!', 132, 66 - v.seg(t, 2.9, 3.8) * 10, 17, '#ffc53d'); if (t > 3.8 && t < 4.8) v.label('WHOOSH!', 150, 40, 15, '#ffffff');
     },
   });
   // ----- END 22-4 Dolphin Race preview -----

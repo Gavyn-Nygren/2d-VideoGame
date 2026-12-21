@@ -5674,10 +5674,8 @@ const LEVELS = [
   //
   //
   // ----- BEGIN 22-4 Dolphin Race (mode 'dolphinrace', js/levels/world22/dolphin-race.js) -----
-  // 22-4 Dolphin Race (mode 'dolphinrace', versus, best of 5, Gavyn's pick): ride a dolphin along a side-scrolling sea
-  // course: ▲ ▼ swim up and dive, the action leaps high out of the water, leap through gold hoops for a speed boost,
-  // dodge seaweed, buoys, rocks, sleepy turtles, boats and gulls (bumps slow you). First through the coral arch wins.
-  // The map is only the two spawns: the mode draws the whole course (MODES.dolphinrace).
+  // 22-4 Dolphin Race (mode 'dolphinrace', versus, best of 5, Gavyn's pick): ride a dolphin through five seas, leaping,
+  // flipping and swimming through rings. Its rules, map and legend are in the level's own file, which replaces what is here.
   { name: 'Dolphin Race', world: 21, kind: 'versus', mode: 'dolphinrace', ownStep: true,
     match: { bestOf: 5, roundTime: 70 },
     act: { label: 'leap' },
