@@ -53,6 +53,7 @@ All of these have a full description at the top of their file. Read those header
 | File | What it gives you |
 |---|---|
 | `js/stage.js` | `Land.make` (big maps), `Movers` (platforms that carry you), `Pickups`, `Pools` (water, lava, mud), `Props` (painted scenery) |
+| `js/slope.js` | `Slope.make({ f, look, ... })`: painted land along any curve, for hills instead of tiles (chases, buggies, rolling things) |
 | `js/camera.js` | `cam` in the def: zoom, look-ahead, `Cam.show`, `lead`, `lock`, `auto`, `kick`, `punch` |
 | `js/terrain.js` | the ground as painted land (`theme.terrain`), back walls (`def.back`) |
 | `js/brush.js` | painters: skies, clouds, hills, trees, rocks, houses, stones, boards, beams ... |
