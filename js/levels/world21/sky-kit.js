@@ -8,6 +8,7 @@
        shade: ['#..', k]   a tint over all of the scenery (night, storm, sunset)
      SkyVista.mix(a, b, t)   a look between two looks. `camX` slides the strips, `up` (px) sinks them as the camera climbs.
    A set: [{ par, w (screens), up (how much it sinks, default par), paint(c, w, h, R, p) }, ...] far to near, clear background.
+     A strip with glow: k is light (windows at night): no shade or haze, as strong as look.lit (0..1) times k.
 
    SkyArt: painters, origin noted at each. All of them are for artSprite / Props.add (paint once). */
 'use strict';
@@ -26,7 +27,7 @@ const SkyVista = {
   mix(a, b, t) {
     if (t <= 0 || !b) return a; if (t >= 1) return b;
     const m = (x, y) => tMix(x, y, Math.round(t * 40) / 40), n = (x, y) => x + (y - x) * t, sa = a.sun || (b.sun && [b.sun[0], b.sun[1] + 260, b.sun[2], b.sun[3]]), sb = b.sun || (a.sun && [a.sun[0], a.sun[1] + 260, a.sun[2], a.sun[3]]);
-    return { sky: a.sky.map((c, i) => m(c, b.sky[i])), sun: sa && [n(sa[0], sb[0]), n(sa[1], sb[1]), n(sa[2], sb[2]), m(sa[3], sb[3])], moon: t > 0.5 ? b.moon : a.moon, sunK: n(a.sun ? 1 : 0, b.sun ? 1 : 0), stars: n(a.stars || 0, b.stars || 0), haze: m(a.haze, b.haze), fog: n(a.fog, b.fog), shade: [m(a.shade[0], b.shade[0]), n(a.shade[1], b.shade[1])] };
+    return { sky: a.sky.map((c, i) => m(c, b.sky[i])), sun: sa && [n(sa[0], sb[0]), n(sa[1], sb[1]), n(sa[2], sb[2]), m(sa[3], sb[3])], moon: t > 0.5 ? b.moon : a.moon, sunK: n(a.sun ? 1 : 0, b.sun ? 1 : 0), stars: n(a.stars || 0, b.stars || 0), lit: n(a.lit || 0, b.lit || 0), haze: m(a.haze, b.haze), fog: n(a.fog, b.fog), shade: [m(a.shade[0], b.shade[0]), n(a.shade[1], b.shade[1])] };
   },
   draw(name, K, camX, up = 0, live) {
     const b = this.strips(name), t = reduceMotion ? 0 : G.clock;
@@ -45,6 +46,7 @@ const SkyVista = {
     b.forEach((q, i) => {
       const P = q.L.par, z = Cam.on ? 1 + (Cam.z - 1) * Math.min(1, P) * 0.7 : 1, ox = -((((camX || 0) * P + t * (q.L.drift || 0)) % q.w) + q.w) % q.w, dy = up * (q.L.up === undefined ? P : q.L.up), y = H - H * z + dy;
       if (y > H) return;
+      if (q.L.glow) { ctx.globalAlpha = (K.lit || 0) * q.L.glow; if (ctx.globalAlpha > 0.01) for (let x = W / 2 + (ox - W / 2) * z; x < W; x += q.w * z) if (x + q.w * z > 0) ctx.drawImage(q.cv, x, y, q.w * z + 0.6, H * z); ctx.globalAlpha = 1; return; }
       o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, oc.width, oc.height); o.setTransform(s, 0, 0, s, 0, 0);
       for (let x = W / 2 + (ox - W / 2) * z; x < W; x += q.w * z) if (x + q.w * z > 0) o.drawImage(q.cv, x, y, q.w * z + 0.6, H * z);
       if (live) { ctx.save(); live(i, (X, Y) => { let x = W / 2 + (((X + ox) % q.w + q.w) % q.w - W / 2) * z; if (x > W + 200) x -= q.w * z; return { x, y: H + (Y - H) * z + dy, s: z, on: x > -200 && x < W + 200 }; }, t, o); ctx.restore(); }

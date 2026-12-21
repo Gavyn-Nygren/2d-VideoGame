@@ -50,96 +50,31 @@ if (typeof definePreview === 'function') {
   // ----- END 21-1 Hot Air Balloon Climb preview -----
 
   // ----- BEGIN 21-2 Kite Tandem preview -----
-  // Pip runs the rooftops holding the string, Bo rides the kite over a power line and through stars, then the roofs stop
-  // at the clock tower and Bo flies up and grabs the flag: confetti.
-  const pw21kiteRoof = 140, pw21kiteRun = 210;
-  const pw21kiteScroll = t => 90 * Math.min(t, 4.2);
-  // the kite's spot (screen px) at time t
-  const pw21kiteSpot = (v, t) => {
-    let y = 72, x = 112;
-    y -= 24 * v.ease.inOut(v.seg(t, 0.6, 1.2)) * (1 - v.ease.inOut(v.seg(t, 1.9, 2.4)));
-    y -= 18 * v.ease.inOut(v.seg(t, 1.9, 2.4)) * (1 - v.ease.inOut(v.seg(t, 3.1, 3.6)));
-    const up = v.ease.inOut(v.seg(t, 4.1, 4.9));
-    y = v.lerp(y, 30, up); x = v.lerp(x, 124, up);
-    if (t > 5.3) y = 30 + Math.sin((t - 5.3) * 6) * 2;
-    return { x: x + Math.sin(t * 3) * 2, y: y + Math.sin(t * 2.3) * 3, a: Math.sin(t * 2.6) * 0.08 - up * 0.1 };
-  };
-  const pw21kiteFlag = (v, x, y, t, s) => {
-    const c = v.ctx;
-    c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(x, y);
-    for (let k = 0; k <= 6; k++) c.lineTo(x + k * 3 * s, y + Math.sin(t * 7 + k) * 1.5 * s);
-    for (let k = 6; k >= 0; k--) c.lineTo(x + k * 3 * s, y + 13 * s + Math.sin(t * 7 + k) * 1.5 * s);
-    c.closePath(); c.fill();
-    v.star(x + 9 * s, y + 6.5 * s, 3.4 * s, '#ffffff');
-  };
-  const pw21kiteHouses = (v, off) => {
-    const c = v.ctx, cols = ['#f6c6a8', '#ffe0a0', '#c6dcf6', '#d8c8f0', '#f6cad8'];
-    for (let k = Math.floor(off / 110) - 1; k < Math.floor(off / 110) + 5; k++) {
-      const x = k * 110 - off, y = pw21kiteRoof + 6;
-      c.fillStyle = cols[((k % 5) + 5) % 5]; c.fillRect(x, y, 111, 40);
-      for (let w = 0; w < 3; w++) { c.fillStyle = '#ffffff'; v.rr(x + 14 + w * 32, y + 12, 14, 16, 3); c.fill(); c.fillStyle = (k + w) % 4 ? '#9fd0f0' : '#ffe9a8'; v.rr(x + 16 + w * 32, y + 14, 10, 12, 2); c.fill(); }
-    }
-    c.fillStyle = '#c96a5a'; c.fillRect(0, pw21kiteRoof, 320, 7); c.fillStyle = '#e88a6e'; c.fillRect(0, pw21kiteRoof, 320, 2.5);
-    // chimneys
-    for (const cx of [300, 620]) { const x = cx - off; if (x < -20 || x > 340) continue; c.fillStyle = '#c0583e'; c.fillRect(x, pw21kiteRoof - 18, 14, 18); c.fillStyle = '#5a4a6a'; c.fillRect(x - 2, pw21kiteRoof - 20, 18, 4); }
-  };
+  // Pip runs and jumps, hangs on Bo's string over the gap, then both ride the dragon kite through the fireworks.
   definePreview('Kite Tandem', {
-    blurb: 'One runs with the string, one rides the kite. Grab the tower flag!',
-    loop: 6.4, still: 2.2,
+    blurb: 'One runs the roofs, one flies the kite. Jump, hold the string, and be carried: over the market, up on lanterns, onto a dragon.',
+    loop: 6.6, still: 1.9,
     draw(v, t) {
-      const c = v.ctx, off = pw21kiteScroll(t), done = t > 4.95;
-      v.sky(); v.sun(); v.clouds(t);
-      // a far pale town
-      c.fillStyle = '#cbd9f4';
-      for (let k = -1; k < 9; k++) { const x = k * 44 - (off * 0.2) % 44, h = 18 + ((k * 37) % 5 + 5) % 5 * 7; c.fillRect(x, pw21kiteRoof - h, 40, h); }
-      // the clock tower (it stops by the landing pad)
-      const tx = 132 + 90 * 4.2 - off + 0;
-      if (tx < 360) {
-        c.fillStyle = '#e8c8a8'; c.fillRect(tx - 15, 70, 30, 80);
-        c.fillStyle = '#c96a5a'; c.beginPath(); c.moveTo(tx - 19, 72); c.lineTo(tx, 52); c.lineTo(tx + 19, 72); c.closePath(); c.fill();
-        v.fillCircle(tx, 86, 9, '#fffaf0'); v.line(tx, 86, tx, 80, '#5a4a6a', 1.5); v.line(tx, 86, tx + 4, 88, '#5a4a6a', 1.5);
-        v.line(tx, 54, tx, 20, '#6a5a7a', 2);
-        if (!done) pw21kiteFlag(v, tx, 22, t, 1);
+      const c = v.ctx, e = v.ease.inOut, night = v.seg(t, 2.7, 3.5), B = 132, run = t < 3.2, cam = 196 * Math.min(t, 3.2) - 30;
+      const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, tMix('#3f8fe0', '#0a0f38', night)); g.addColorStop(0.6, tMix('#a8dcf4', '#2a2c74', night)); g.addColorStop(1, tMix('#ffe6bc', '#6a4a98', night)); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      c.fillStyle = night > 0.5 ? '#e6ecff' : '#fff0b8'; c.beginPath(); c.arc(262, 34, 13, 0, 7); c.fill();
+      // the hill town
+      const hill = pw21cbPic('ktHill', 720, 150, 0, 110, k => { const p = (x, y, fn) => fn(x); ktHill(k, 720, 40, p, { seed: 11, base: -70, amp: 22, rows: 4, s: 24, top: '#8fbf8a', bot: '#5f9a78', walls: KT_WALL, roofs: KT_ROOF }); }); c.globalAlpha = 0.75; pw21cbPut(c, hill, -cam * 0.16, 158); c.globalAlpha = 1; c.fillStyle = `rgba(20,24,92,${0.62 * night})`; c.fillRect(-10, 70, 340, 140); if (night > 0) { c.globalAlpha = night * 0.7; pw21cbPut(c, pw21cbPic('ktGlow', 720, 150, 0, 110, k => ktHill(k, 720, 40, (x, y, fn) => fn(x), { lights: true, seed: 11, base: -70, amp: 22, rows: 4, s: 24, walls: KT_WALL, roofs: KT_ROOF })), -cam * 0.16, 158); c.globalAlpha = 1; }
+      const X = x => x - cam, k = 0.6;
+      if (t < 4.1) for (const [x, n, w] of [[-40, 0, 7], [470, 4, 6]]) { const lx = X(x) - (t > 3.2 ? (t - 3.2) * 230 : 0); if (lx > 340 || lx + w * 36 < -20) continue; pw21cbPut(c, pw21cbPic('ktLoft' + n, 180, 160, 90, 156, q => KTart.loft(q, 130, 84, (n + 2) % 5, n + 3)), lx + 120, B, k); for (let i = 0; i < w; i++) { pw21cbPut(c, pw21cbPic('ktW' + n + i % 6, 61, 330, 0, 0, q => KTart.wall(q, n, i % 6, false)), lx + i * 36, B + 12, k); if (night > 0) { c.globalAlpha = night; pw21cbPut(c, pw21cbPic('ktG' + n + i % 6, 61, 330, 0, 0, q => KTart.wall(q, n, i % 6, true)), lx + i * 36, B + 12, k); c.globalAlpha = 1; } pw21cbPut(c, pw21cbPic('ktE' + n, 61, 30, 0, 1, q => KTart.eave(q, n)), lx + i * 36, B, k); } }
+      for (const [tt, x, y, col] of [[3.3, 70, 50, '#ff7a5a'], [4.1, 250, 60, '#5fe0c8'], [4.8, 120, 40, '#ffd447'], [5.5, 220, 46, '#ff8fd0']]) KTart.fire(c, x, y, (t - tt) / 1.1, col, 44, x % 6);
+      const tail = (x, y) => { c.strokeStyle = '#fff6e0'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < 9; i++) c.lineTo(x - i * 5, y + 12 + i * 2 + Math.sin(t * 6 - i) * 2.4); c.stroke(); };
+      const kite = (x, y, a) => { tail(x, y); c.save(); c.translate(x, y - 6); c.rotate(a); pw21cbPut(c, pw21cbPic('ktKite1', 134, 76, 67, 42, q => KTart.kite(q, 1)), 0, 0, 0.72); c.restore(); v.hero(1, x, y + 8, { face: 1, mood: 'happy', s: 0.8 }); };
+      const swap = v.seg(t, 3.1, 3.7);
+      if (swap < 1) { // over the gap
+        const px = 120, hang = t > 1.05 && t < 2.62, py = hang ? B - 14 - 30 * Math.sin(v.seg(t, 1.05, 2.62) * 3.14) : t > 2.62 ? B : t > 0.8 ? B - 16 * v.seg(t, 0.8, 1.05) : B, ky = Math.max(38, py - 66 - (hang ? 14 : 0)), kx = px + 58 + (hang ? 16 : 0); c.save(); c.globalAlpha = 1 - swap; c.strokeStyle = '#fff6d8'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px + 6, py - (hang ? 26 : 14)); c.quadraticCurveTo((px + kx) / 2, (py + ky) / 2 + (hang ? 0 : 12), kx, ky); c.stroke(); kite(kx, ky, hang ? -0.1 : 0.12); v.hero(0, px, py + (hang ? 0 : v.hop(v.phase(t, 0.3, 0), 3)), { face: 1, mood: hang ? 'joy' : 'happy', s: 0.95 }); for (let i = 0; i < 4; i++) if (X(236 + i * 50) > px) v.star(X(236 + i * 50), B - 48 - 22 * Math.sin((i + 0.6) / 4 * 3.14), 6, v.c.gold, Math.sin(t * 3 + i) * 0.2); c.restore();
       }
-      // the power line the kite flies over, and stars to grab
-      const wx = 218 - off;
-      if (wx > -80 && wx < 360) {
-        v.line(wx - 30, pw21kiteRoof, wx - 30, 78, '#8a6a4a', 2.5); v.line(wx + 40, pw21kiteRoof, wx + 40, 78, '#8a6a4a', 2.5);
-        c.strokeStyle = '#4a3a5a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(wx - 30, 80); c.quadraticCurveTo(wx + 5, 88, wx + 40, 80); c.stroke();
-        c.fillStyle = '#8a7ab8'; c.beginPath(); c.ellipse(wx + 5, 81, 4, 3.4, 0, 0, Math.PI * 2); c.fill();
+      if (swap > 0) { // the dragon ride
+        const s = v.seg(t, 3.1, 4.2), hx = -170 + 380 * e(s) + 8 * Math.sin(t * 1.3), Y = x => 100 + Math.sin(x * 0.022 - t * 3.2) * 13; c.fillStyle = '#143a78'; c.fillRect(-10, 176, 340, 30); c.strokeStyle = '#5fa8e0'; c.lineWidth = 1.6; c.beginPath(); for (let x = -10; x < 340; x += 8) c.lineTo(x, 176 + Math.sin(x * 0.1 + t * 4) * 1.6); c.stroke();
+        for (let i = 11; i >= 1; i--) { const x = hx - 12 - i * 19, q = Math.max(0, i - 8); pw21cbPut(c, pw21cbPic('ktHoop' + i % 3 + q, 100, 110, 50, 58, z => KTart.hoop(z, i, q)), x, Y(x), 0.5); }
+        const hy = Y(hx); pw21cbPut(c, pw21cbPic('ktJaw', 110, 70, 26, 20, KTart.jaw), hx + 9, hy + 7 + Math.sin(t * 5), 0.56); pw21cbPut(c, pw21cbPic('ktHead', 220, 200, 90, 124, KTart.head), hx, hy, 0.56); v.fillCircle(hx + 17, hy - 16, 3.4, '#2a1a30');
+        const rx = hx - 74; v.hero(0, rx, Y(rx) - 15 - Math.max(0, v.hop(v.phase(t, 0.8, 0), -7)), { face: 1, mood: 'joy', s: 0.9 }); const kx = hx + 78, ky = 74 + Math.sin(t * 2.2) * 10; c.strokeStyle = '#fff6d8'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(hx + 44, hy - 4); c.lineTo(kx, ky); c.stroke(); kite(kx, ky, Math.sin(t * 2) * 0.1);
       }
-      const k = pw21kiteSpot(v, t);
-      for (let i = 0; i < 3; i++) {
-        const sx = 310 + i * 30 - off, got = sx < k.x + 4;
-        if (!got && sx < 340) v.star(sx, 52, 6, v.c.gold, Math.sin(t * 3 + i) * 0.2);
-        else if (got) v.sparkle(sx, 52, (k.x + 4 - sx) / 40);
-      }
-      pw21kiteHouses(v, off);
-      // the landing pad
-      const px = pw21kiteRun + 90 * 4.2 - off - 10;
-      if (px < 360) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(px, pw21kiteRoof + 1, 26, 3.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = v.c.bo; c.beginPath(); c.ellipse(px, pw21kiteRoof + 1, 15, 2, 0, 0, Math.PI * 2); c.fill(); }
-      // Pip running with the string
-      const run = t < 4.2, ph = t * 11, hop = v.hop(v.seg(t, 0.75, 1.15), 22);
-      const rx = pw21kiteRun, ry = pw21kiteRoof - (run ? Math.abs(Math.sin(ph)) * 1.5 : 0) + hop;
-      const hand = { x: rx + 6, y: ry - 30 };
-      c.strokeStyle = '#fff6e0'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(hand.x, hand.y); c.quadraticCurveTo((hand.x + k.x) / 2, (hand.y + k.y) / 2 + 10, k.x + 2, k.y + 16); c.stroke();
-      v.hero(0, rx, ry, { face: 1, sq: run ? Math.sin(ph * 2) * 0.08 : 0, mood: done ? 'joy' : 'happy', s: 1.05 });
-      v.line(rx + 3, ry - 14, hand.x, hand.y, v.c.pip, 3);
-      // the kite with Bo on it
-      c.save(); c.translate(k.x, k.y); c.rotate(k.a);
-      c.strokeStyle = '#fff6e0'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 22);
-      for (let i = 1; i <= 5; i++) c.lineTo(-i * 8, 22 + i * 5 + Math.sin(t * 6 - i) * 3); c.stroke();
-      for (let i = 1; i <= 5; i++) v.fillCircle(-i * 8, 22 + i * 5 + Math.sin(t * 6 - i) * 3, 2, ['#ffd36b', '#ffffff', '#ff8fc7'][i % 3]);
-      c.fillStyle = '#ffd36b'; c.beginPath(); c.moveTo(0, -20); c.lineTo(17, -3); c.lineTo(0, -3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -3); c.lineTo(-17, -3); c.lineTo(0, 23); c.closePath(); c.fill();
-      c.fillStyle = '#fffaf0'; c.beginPath(); c.moveTo(0, -20); c.lineTo(-17, -3); c.lineTo(0, -3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -3); c.lineTo(17, -3); c.lineTo(0, 23); c.closePath(); c.fill();
-      c.strokeStyle = v.c.boDark; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -20); c.lineTo(17, -3); c.lineTo(0, 23); c.lineTo(-17, -3); c.closePath(); c.stroke();
-      c.restore();
-      v.hero(1, k.x, k.y + 4, { face: 1, s: 0.8, mood: done ? 'joy' : 'happy', shadow: false });
-      if (done) { v.line(k.x + 9, k.y - 2, k.x + 9, k.y - 22, '#6a5a7a', 1.5); pw21kiteFlag(v, k.x + 9, k.y - 23, t, 0.7); }
-      if (done) {
-        v.confetti(k.x, k.y - 10, v.seg(t, 5.0, 6.3), 20);
-        v.pill('Got the flag!', 236, 62, { size: 12, col: v.c.gold });
-      } else if (t > 4.2) v.pill('Fly up, Bo!', 236, 62, { size: 11 });
     },
   });
   // ----- END 21-2 Kite Tandem preview -----
