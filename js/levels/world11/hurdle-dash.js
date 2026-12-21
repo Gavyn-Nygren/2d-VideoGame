@@ -116,7 +116,7 @@ MODES.hurdles = {
     else if (w === 'bowl') { r.chain = 0; S.hits[i]++; FX.word('BOWLED!', x, y - 80, '#ffffff', 28); FX.hit(x + 16, y - 24, { k: 0.9, col: '#ffffff' }); Sfx.play('dshHit'); fxShake(0.3); rumble(i, 0.6, 0.6, 200); } else if (w === 'ham') { r.chain = 0; S.hits[i]++; FX.word('WHAM!', x, y - 80, '#ffffff', 32); FX.hit(x, y - 24, { k: 1, col: '#ffd447' }); Sfx.play('dshHit'); fxShake(0.35); rumble(i, 0.7, 0.7, 220); }
   },
   cam(st, k) {
-    const [a, b] = st.r, L = Math.max(a.x, b.x), B = Math.min(a.x, b.x), d = L - B, done = st.won !== -1, z = clamp(W / (d + (done ? 620 : 800)), 0.6, done ? 1.34 : 1.14), vw = W / z, x = clamp((L + B) / 2 + 130, L + 330 - vw / 2, B - 90 + vw / 2), g = x => dshG(st.C, x), gy = ((g(L) || DSH.G) + (g(B) || DSH.G)) / 2, hi = Math.min(a.y, b.y, gy); Cam.box = { x: -400, y: 0, w: 14000, h: DSH.G + 420 };
+    const [a, b] = st.r, L = Math.max(a.x, b.x), B = Math.min(a.x, b.x), d = L - B, done = st.won !== -1, z = clamp(W / (d + (done ? 620 : 800)), 0.6, done ? 1.34 : 1.14), vw = W / z, x = clamp((L + B) / 2 + 130, L + 330 - vw / 2, B - 90 + vw / 2), g = x => dshG(st.C, x), gy = ((g(L) || DSH.G) + (g(B) || DSH.G)) / 2, hi = Math.min(a.y, b.y, gy); Cam.box = { x: 0, y: 0, w: 14000, h: DSH.G + 420 };
     GAMES.look(L + 330 > B - 90 + vw ? L + 330 - vw / 2 : x, gy - DSH.up / z - clamp(gy - hi - 90, 0, 200) * 0.35, z, k);
   },
 };

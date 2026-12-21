@@ -69,116 +69,34 @@ definePreview('Tandem Velodrome', {
 });
 
 /* ---------- 11-3 Hurdle Dash ---------- */
-// a race over hurdles: Pip jumps from the gold zone for a speed burst, Bo jumps too early and clips one, then bursts back;
-// Pip dips over the line just ahead
+// on the roof of the express, painted by the level's own painters (DSHart, dshWagon): over the crates, under a signal, over
+// the gap between two wagons, Bo with a dash at the end. 6 s are exactly three wagons, so it runs on without a seam
 definePreview('Hurdle Dash', {
-  blurb: 'Race over the hurdles! Jump from the gold zone for a speed burst.',
-  loop: 6.4, still: 2.4,
-  draw(v, t) { pw11Loop(v, t / 6.4, k => this.scene(v, k, k * 6.4)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, lanes = [{ gy: 118, s: 0.95 }, { gy: 164, s: 1 }];
-    // where each runner is (world px): a start from the blocks, then bursts and a stumble
-    const base = kk => { const u = v.seg(kk, 0.08, 0.84); return 40 + 560 * (u < 0.12 ? u * u / 0.24 : u - 0.06) + 46 * v.ease.out(v.seg(kk, 0.84, 0.95)); };
-    const H1 = base(0.33), H2 = base(0.6), FIN = base(0.82);
-    const xOf = (id, kk) => base(kk) + (id === 0
-      ? 30 * v.ease.inOut(v.seg(kk, 0.33, 0.46))
-      : -24 * v.ease.out(v.seg(kk, 0.32, 0.42)) + 40 * v.ease.inOut(v.seg(kk, 0.6, 0.74)));
-    // when runner id reaches world x (the runs only go forward, so halving the interval finds it)
-    const when = (id, x) => { let a = 0, b = 1; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (xOf(id, m) < x) a = m; else b = m; } return a; };
-    const JUMP = 32;   // a hop takes off this far before the hurdle (when it's right on time)
-    const jumps = [[when(0, H1 - JUMP), when(0, H2 - JUMP)], [when(1, H1 - JUMP - 22), when(1, H2 - JUMP)]];
-    const AIR = 0.085;
-    const xs = [xOf(0, k), xOf(1, k)];
-    const cam = Math.min(Math.max(0, (xs[0] + xs[1]) / 2 - 150), FIN - 150);   // (stops so the winner ends mid-frame)
-    const sx = x => x - cam;
-    // stands, crowd, ad boards
-    v.sky();
-    ctx.fillStyle = '#3f5a86'; ctx.fillRect(0, 14, v.W, 50);
-    ctx.fillStyle = '#4f6c9c'; for (let y = 22; y < 64; y += 12) ctx.fillRect(0, y, v.W, 2);
-    ctx.save(); ctx.translate(-((cam * 0.3) % 13), 0);
-    pw11Crowd(v, 4, v.W + 14, 34, 2, 13, t, k > 0.8 ? 1 : 0.25, 31);
-    ctx.restore();
-    const ads = [['#ffd166', '#5a3b00'], ['#5b95ff', '#ffffff'], ['#ff6b4a', '#ffffff'], ['#8fe3b0', '#1f5a3a'], ['#b28dff', '#ffffff']];
-    for (let i = Math.floor(cam / 80) - 1; i < Math.floor(cam / 80) + 6; i++) {
-      const a = ads[((i % 5) + 5) % 5], x = i * 80 - cam;
-      ctx.fillStyle = a[0]; ctx.fillRect(x, 64, 78, 16);
-      v.text(i % 2 ? 'GO FOR GOLD' : 'SUMMER GAMES', x + 39, 72.5, 10, a[1], 'center', true);
+  blurb: 'Five races in five places! Jump off the gold, slide under signals and dash for the line.',
+  loop: 6, still: 4.55,
+  draw(v, tt) {
+    const c = v.ctx, t = (tt % 6 + 6) % 6, P = 840, S = t * 420, G = 236;
+    const sky = pw12Pic('hdSky', 640, 360, d => { Brush.sky(d, 640, 360, [[0, '#3f8fd4'], [0.4, '#a4d6ee'], [0.68, '#fff0cc']], { sun: [520, 66, 22, '#ffe49a'], streaks: 5, seed: 5 }); Brush.range(d, 640, 210, { base: 165, amp: 90, n: 3, col: '#7a94c0', lite: '#c8d8ec', dark: '#5a72a8', snow: true, seed: 5 }); Brush.cloud(d, 170, 84, 190, { lite: '#fffaf0', mid: '#e0dcec', dark: '#a4acd0' }, 3); }, 1);
+    const far = pw12Pic('hdFar', 840, 240, d => { const R = Brush.rng(9), f = Brush.ridge(9, 840, 120, 26, 2); Brush.hill(d, 840, 240, f, { top: '#c8b45a', bot: '#8aa468', rim: '#fff0b0', tex: 'field', seed: 6 }); for (let i = 0; i < 34; i++) { const x = R(0, 840), s = R(24, 46), y = f(x) + R(4, 60), leaf = R.pick(['#e09a3a', '#c86a3a', '#8aa04a']); Brush.wrap(840, x, 40, X => Brush.tree(d, X, y, s, { leaf }, i, i % 3 ? 'oak' : 'pine')); } }, 1);
+    const near = pw12Pic('hdNear', 1260, 260, d => { const R = Brush.rng(4), f = Brush.ridge(4, 1260, 190, 12, 3); Brush.hill(d, 1260, 260, f, { top: '#d8bc58', bot: '#a89a48', rim: '#fff4b0', tex: 'grass', seed: 8 }); for (let i = 0; i < 9; i++) { const x = i * 140 + R(0, 60), s = R(110, 176), leaf = ['#e8a03a', '#d86a34', '#c8b040'][i % 3]; Brush.wrap(1260, x, 130, X => Brush.tree(d, X, f(x) + 8, s, { leaf }, i + 9, i % 4 === 1 ? 'birch' : 'oak')); } }, 1);
+    const wagon = i => pw12Pic('hdWag' + i, P, 262, d => { d.translate(14, 0); d.fillStyle = '#4a2f34'; d.beginPath(); d.moveTo(-14, 0); d.lineTo(12, 86); d.lineTo(12, 200); d.lineTo(-14, 116); d.fill(); d.save(); d.beginPath(); d.moveTo(-14, 0); d.lineTo(738, 0); d.lineTo(764, 86); d.lineTo(764, 204); d.lineTo(12, 204); d.lineTo(12, 86); d.closePath(); d.clip(); DSH_GROUND.train(d, 1200, 104, Brush.rng(9)); d.translate(12, 92); dshWagon(d, 420, 112, i); d.translate(420, 0); dshWagon(d, 420, 112, i); d.restore(); d.fillStyle = '#3a3440'; d.fillRect(764, 178, 62, 10); for (const x of [70, 118, 640, 688]) { d.fillStyle = '#23202e'; circleOn(d, x, 218, 20); d.fill(); d.strokeStyle = '#a8a4b4'; d.lineWidth = 4; circleOn(d, x, 218, 16); d.stroke(); d.fillStyle = '#d8d4e0'; circleOn(d, x, 218, 5); d.fill(); } }, 1.2);
+    const box = (n, k) => pw12Pic('hdBox' + n + k, 100, 150, d => { d.translate(50, 112); if (n) DSHart.cases(d, ...DSH_CUT[k], 1); else DSHart.crates(d, ...DSH_CUT[k], 0); }, 1.6), sig = k => pw12Pic('hdSig' + k, 140, 480, d => { d.translate(60, 200); DSHart.signal(d, ...DSH_CUT[k]); }, 1.2);
+    c.save(); c.scale(0.5, 0.5); c.drawImage(sky, 0, 0, 640, 360); for (let x = -(t * 140) % 840; x < 640; x += 840) c.drawImage(far, x, 22, 840, 240); for (let x = -(t * 630) % 1260; x < 640; x += 1260) c.drawImage(near, x, -6, 1260, 260);
+    c.fillStyle = '#a89664'; c.fillRect(0, 252, 640, 110); c.fillStyle = '#5a3e34'; for (let x = -(t * 1120) % 40; x < 640; x += 40) c.fillRect(x, 338, 24, 14); c.fillStyle = '#e8ecf4'; c.fillRect(0, 342, 640, 3);
+    for (let i = Math.floor(S / P) - 1; i * P - S < 640; i++) { const x = i * P - S; if (x > -P) c.drawImage(wagon([0, 1, 3][((i % 3) + 3) % 3]), x - 14, G - 58, P, 262); }
+    // where the crates are, and how high somebody is at that spot of the roof
+    const HX = 300, hs = []; for (let i = Math.floor(S / P) - 1; i * P + HX - S < 720; i++) hs.push([i * P + HX - S, ((i % 3) + 3) % 3 === 1 ? 1 : 0]);
+    const arc = (r, a, b, h) => { const u = (r - a) / (b - a); return u > 0 && u < 1 ? 4 * h * u * (1 - u) : 0; }, dash = v.seg(t, 5, 5.7), pos = [330 + Math.sin(t / 6 * 6.283) * 24, 236 + Math.sin(t / 6 * 6.283 + 2.4) * 26 + Math.sin(dash * 3.14) * 120];
+    for (const [x] of hs) { c.fillStyle = 'rgba(255,205,60,0.85)'; c.strokeStyle = '#fff2b8'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 122, G - 58); c.lineTo(x - 54, G - 58); c.lineTo(x - 30, G + 22); c.lineTo(x - 98, G + 22); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; for (const [a, b] of [[-96, -38], [-68, -38], [-84, 2], [-56, 2]]) { c.beginPath(); c.moveTo(x + a, b + G - 9); c.lineTo(x + a + 12, b + G - 9); c.lineTo(x + a + 24, b + G); c.lineTo(x + a + 16, b + G + 9); c.lineTo(x + a + 4, b + G + 9); c.lineTo(x + a + 12, b + G); c.fill(); } }
+    const sx = 300 + 980 * (4.62 - t);
+    for (let k = 0; k < 3; k++) {
+      for (const [x, n] of hs) c.drawImage(box(n, k), x - 50, G - 112, 100, 150); if (sx > -100 && sx < 760) { if (!k) v.glow(sx + 30, G - 171, 70, '#ff6a4a', 0.6); c.drawImage(sig(k), sx - 60, G - 200, 140, 480); } if (k > 1) break;
+      const X = pos[k], r = ((X + S) % P + P) % P, lag = k ? 10 : 0, z = Math.max(arc(r, HX - 78 + lag, HX + 168 + lag, 96), arc(r, 726, 966, 84), arc(r + P, 726, 966, 84)), sl = z <= 0 && sx > X - 130 && sx < X + 190, y = G + DSH.lane[k] - z, d = k && dash > 0 && dash < 1;
+      if (d) { const g = c.createLinearGradient(X - 130, 0, X, 0); g.addColorStop(0, 'rgba(99,156,255,0)'); g.addColorStop(1, 'rgba(160,200,255,0.9)'); c.fillStyle = g; c.beginPath(); c.moveTo(X - 130, y - 20); c.lineTo(X, y - 36); c.lineTo(X, y - 4); c.fill(); }
+      c.restore(); v.hero(k, X / 2, (y + (sl ? 5 : 0)) / 2, { face: 1, s: 0.86, vx: 330, air: z > 2, rot: sl ? -0.62 : d ? 0.4 : z > 0 ? 0.08 : 0.1, pose: sl ? 'sit' : '', mood: d || sl ? 'fierce' : z > 0 ? 'wow' : 'happy', shadow: z < 2 }); c.save(); c.scale(0.5, 0.5);
+      const over = r - HX; if (over > 20 && over < 190) { c.globalAlpha = clamp((190 - over) / 90, 0, 1); v.label('Perfect!', X, y - 72, 25, '#ffe08a'); c.globalAlpha = 1; }
     }
-    // the track: two lanes, white lines, a kerb and the grass
-    ctx.fillStyle = '#d4553d'; ctx.fillRect(0, 80, v.W, 94);
-    ctx.fillStyle = '#b2412d'; ctx.fillRect(0, 80, v.W, 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; for (const y of [84, 128, 172]) ctx.fillRect(0, y - 1, v.W, 2);
-    ctx.fillStyle = '#f1efe6'; ctx.fillRect(0, 173, v.W, 3);
-    ctx.fillStyle = '#7ccc62'; ctx.fillRect(0, 176, v.W, 4);
-    // the start line and the finish line (checks across both lanes, a FINISH board)
-    if (sx(40) > -10) { ctx.fillStyle = '#fff'; ctx.fillRect(sx(40) + 10, 84, 3, 88); }
-    const fx = sx(FIN);
-    if (fx < v.W + 60) {
-      for (let j = 0; j < 11; j++) for (let c = 0; c < 2; c++) { ctx.fillStyle = (j + c) % 2 ? '#ffffff' : '#1c1a36'; ctx.fillRect(fx + c * 5 - 5 + j * 0.4, 84 + j * 8, 5, 8); }
-      ctx.fillStyle = '#c9cede'; ctx.fillRect(fx + 22, 52, 4, 32);
-      ctx.fillStyle = '#2b2850'; v.rr(fx - 28, 38, 64, 20, 5); ctx.fill();
-      ctx.strokeStyle = v.c.gold; ctx.lineWidth = 1.5; ctx.stroke();
-      v.text('FINISH', fx + 4, 48.5, 13, v.c.gold);
-    }
-    // each lane: gold zones, hurdles, the runner
-    for (const id of [0, 1]) {
-      const { gy, s } = lanes[id], x = sx(xs[id]);
-      for (const [hi, hx] of [[0, H1], [1, H2]]) {
-        const zx = sx(hx - JUMP);
-        if (zx < -40 || zx > v.W + 60) continue;
-        ctx.fillStyle = 'rgba(255,205,70,0.7)'; ctx.beginPath();
-        ctx.moveTo(zx - 11, gy - 6); ctx.lineTo(zx + 13, gy - 6); ctx.lineTo(zx + 9, gy + 6); ctx.lineTo(zx - 15, gy + 6); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,240,190,0.9)'; ctx.lineWidth = 1.2; ctx.stroke();
-        ctx.strokeStyle = 'rgba(150,90,0,0.55)'; ctx.lineWidth = 1.6;
-        for (let c = zx - 9; c < zx + 8; c += 7) { ctx.beginPath(); ctx.moveTo(c, gy - 3); ctx.lineTo(c + 3, gy); ctx.lineTo(c, gy + 3); ctx.stroke(); }
-        // Bo's first jump is too early: the hurdle tips over as Bo's trailing foot catches it (nobody gets hurt)
-        const tip = id === 1 && hi === 0 ? v.seg(k, jumps[1][0] + AIR * 0.75, jumps[1][0] + AIR * 0.75 + 0.03) : 0;
-        this.hurdle(v, sx(hx), gy, s, tip * 1.4);
-      }
-      // the jump arcs, the stumble and the finish
-      let y = gy, rot = 0.12, mood = 'grit', sq = 0;
-      const set = k < 0.08;
-      if (set) { sq = 0.22; rot = 0.3; mood = 'happy'; }
-      for (const j of jumps[id]) { const u = v.seg(k, j, j + AIR); if (u > 0 && u < 1) { y = gy + v.hop(u, 30); rot = 0.25; } }
-      if (!set && y === gy && k < 0.84) y = gy + v.hop(v.phase(t, 0.24, id * 0.5), 3);
-      if (id === 1) { const st = v.seg(k, jumps[1][0] + AIR, jumps[1][0] + AIR + 0.06); if (st > 0 && st < 1) { rot = 0.35 * Math.sin(st * Math.PI * 3); mood = 'wow'; } }
-      const dip = Math.sin(Math.PI * v.seg(k, 0.8, 0.88));
-      if (dip > 0) rot += 0.45 * dip;
-      if (k > 0.86) { rot = 0; mood = id === 0 ? 'joy' : 'happy'; if (id === 0) y = gy + v.hop(v.phase(t, 0.45), 8); }
-      // a speed burst: a gold trail of streaks and twinkles
-      const burst = id === 0 ? v.seg(k, jumps[0][0] + AIR, jumps[0][0] + AIR + 0.13) : v.seg(k, jumps[1][1] + AIR, jumps[1][1] + AIR + 0.13);
-      if (burst > 0 && burst < 1) {
-        ctx.save(); ctx.globalAlpha *= 1 - burst;
-        for (let q = 0; q < 4; q++) v.line(x - 16 - q * 6, y - 6 - q * 5, x - 44 - q * 6, y - 6 - q * 5, v.c.gold, 2.2);
-        ctx.restore();
-        if (burst < 0.75) v.label('BURST!', id ? x + 44 : x + 2, id ? y - 24 : y - 44, 13, v.c.gold);
-      }
-      v.hero(id, x, y, { s, face: 1, rot, sq, mood, shadow: y > gy - 4 });
-      if (id === 1) { const oop = v.seg(k, jumps[1][0] + AIR * 0.8, jumps[1][0] + AIR + 0.12); if (oop > 0 && oop < 1) v.label('Oops!', x + 40, gy - 22, 13, '#ffffff'); }
-    }
-    if (k > 0.04 && k < 0.14) v.label('GO!', 160, 104, 24, v.c.gold);
-    // Pip wins by a chest
-    if (k > 0.86) {
-      const px = sx(xs[0]), m = v.ease.back(v.seg(k, 0.86, 0.9));
-      v.star(px, lanes[0].gy - 52, 9 * m, v.c.gold, t * 2);
-      v.label('WIN!', px + 34, lanes[0].gy - 40, 14, v.c.gold);
-      v.confetti(px, lanes[0].gy - 30, v.seg(k, 0.86, 1), 18);
-    }
-  },
-  // a hurdle seen a little from the side (near leg, far leg, the striped bar), feet at (x, gy); tip > 0 tips it forward
-  hurdle(v, x, gy, s, tip) {
-    const ctx = v.ctx, h = 26, fx = 12, fy = -10;
-    ctx.save(); ctx.translate(x, gy); ctx.scale(s, s); ctx.rotate(tip);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#3d3a5c'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(fx - 10, fy); ctx.lineTo(fx, fy); ctx.lineTo(fx, fy - h + 2); ctx.stroke();
-    ctx.strokeStyle = '#d9dbe8'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(0, 0); ctx.lineTo(0, -h + 2); ctx.stroke();
-    const bh = 7, bar = () => { ctx.beginPath(); ctx.moveTo(-2, -h - 2); ctx.lineTo(fx + 2, fy - h - 2); ctx.lineTo(fx + 2, fy - h + bh); ctx.lineTo(-2, -h + bh); ctx.closePath(); };
-    ctx.save(); bar(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
-    ctx.fillStyle = '#e8443a';
-    for (let i = 0; i < 4; i++) ctx.fillRect(-2 + i * 5, -h - 20, 2.6, 34);
-    ctx.restore();
-    bar(); ctx.strokeStyle = 'rgba(28,26,54,0.6)'; ctx.lineWidth = 1.1; ctx.stroke();
-    ctx.restore();
+    c.restore();
   },
 });
 
