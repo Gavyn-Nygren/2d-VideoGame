@@ -38,7 +38,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('pageerror', e => errors.push(String(e)));
+  page.on('pageerror', e => errors.push(String(e.stack || e).split('\n').slice(0, 4).join(' ').replace(/file:\S*\/js\//g, '')));
   // a repeatable Math.random; window.__seed(n) restarts it. Only the game steps we run use the seeded numbers: the live
   // drawing loop (particles, wobble) gets its own, so how often the page happens to draw can't change a run.
   await page.addInitScript(() => {

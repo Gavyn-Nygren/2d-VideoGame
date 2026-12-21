@@ -1949,6 +1949,7 @@ function drawIntroJobs(a, def) {
 // standing on posts with { post: true } (then y is the ground)
 function drawSigns(L) {
   for (const sg of L.def.signs || []) {
+    if (!isFinite(sg.x) || !isFinite(sg.y)) continue; // (24-3 keeps signs of its own here)
     if (artPlain()) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(28,26,54,0.5)'; ctx.fillText(sg.text, sg.x, sg.y); continue; }
     const lines = String(sg.text).split('\n'), fs = sg.size || 15;
     ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';

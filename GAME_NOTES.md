@@ -5,6 +5,13 @@ Read this before building a new world, level or feature, then read the code file
 Play: https://gavyn-nygren.github.io/2d-VideoGame/ (GitHub Pages, updates itself on every merge to main)
 Older demo: https://claude.ai/artifact/85NPz4hhcdi429juHSXUx7 (claude.ai artifact, near its 16 MB limit)
 
+## The December 2026 upgrade (read QUALITY_BAR.md)
+
+Gavyn (2026-12-21): "review how fun each level is and then improve its graphics", "I want the current version to feel like a prototype in comparison", "Only ask me if it's a whole new idea and that even a huge transformation couldn't fix". `QUALITY_BAR.md` says what a finished level is now, which shared kits it is built with (`js/lumen.js` light, `js/hero.js` Pip and Bo, `js/camera.js`, `js/terrain.js`, `js/brush.js`, `js/backdrop.js`, `js/fx.js`, `js/hud.js`, `js/stage.js`), and how a batch of levels is done. 1-1 is the example. Tools: `node tools/lumen/shot.js <codes> <secs> <folder>` takes pictures of any level (`--at=col,row;...` tours a big one), `node tools/lumen/brushes.js` shows every painter, `node tools/lumen/poses.js` every hero pose.
+
+- The light pass needs a graphics chip; without one ("Auto") or with Settings > Lighting off, the game draws as before, only flatter. `?lumen=1` / `?lumen=0` in the address forces it.
+- Worlds 32 and 40 (`artPlain()`) keep their own look: no light pass, old particles, old signs and pills.
+
 ## Gavyn's standing decisions
 
 - A 2D local co-op game for two players on one screen, for friends and family. Never repetitive: every level has its own twist.
@@ -41,7 +48,7 @@ Older demo: https://claude.ai/artifact/85NPz4hhcdi429juHSXUx7 (claude.ai artifac
 Rules below are as built. "(Gavyn)" marks what he asked for himself.
 
 ### World 1: Sunny Meadow (team)
-- **1-1 Hold the Door**: Button `a` opens gate `A` and button `b` builds bridge `X` over spikes, each only while someone stands on it. There is a button on both sides, so whoever crosses first holds it for the partner.
+- **1-1 Hold the Door** (rebuilt Dec 2026, mode `holdthedoor`, `js/levels/world1/hold-the-door.js`): one long map, always "one holds, the other goes". The Meadow Gate (a button each side of a gatehouse), Mill Creek (a drawbridge, with fish that knock you back), The Big Balloon (each hop on the bellows lifts the basket your friend stands in; a second bellows on the cliff brings you up), Run! (both on their pads, then a giant hay bale chases two lanes, each lane's buttons open the other lane's farm gates; dive into the ditch at the end; being caught puts both back at the pads and counts as one fall), The Old Windmill (the bale is the stepping stone over the pond; the sails only slow down enough to ride while somebody stands on the brake; ride up, then brake for your friend from the tower). 30 apples count for the medals.
 - **1-2 Boost Me Up**: Stand on your partner's head to reach ledges. A rider is carried and can jump again at the top of the carrier's jump. Key `k` unlocks the door. Also a gate button and a bridge button.
 - **1-3 Your Color, My Color**: Orange `o` blocks hold only Pip and blue `u` blocks hold only Bo, so each carries the other over their colour. The flag needs both players (`flagNeedsBoth`).
 - **1-4 Rope, Chain & Bungee**: Players are tied together (Gavyn). Three rooms, one cord each. Rope is slack (hold jump while dangling to climb). Chain is rigid (the standing player holds the other out, the hanger swings; the swing eases in and out and a caught fall keeps some swing). A hanger climbs the chain by pushing toward the holder (or jump while hanging below them) and steps out onto a ledge at the top; a holder who walks away from the edge hauls a hanger up a wall and over the lip. After the key the computer holder hauls its partner out, and a computer hanger climbs back up. Bungee is stretchy (jump while stretched to bounce higher). Partners pass through each other, and one fall respawns both.
@@ -1157,6 +1164,7 @@ The code is split into `css/` and `js/` files (the README has the same table). `
 | `js/controls.js` | Each player's device (`playerDevice`), button prompts (`btnLabel`, `btnHTML`, `drawBtn`, `controlsLine`), the ready card (`startLevel`, `showReadyCard`, `readyPress`) |
 | `js/ui.js` | Overlay cards (`pause`/`showPauseCard`, `showResult`, `showWorldDone`, `showFinal`, `armOverlay`, `menuBack`), legend (`setLegend`, `setActUI`), toast, mute and volume (`sysCfgHTML`, `setVolume`) |
 | `js/render.js` | Shared drawing (`render`, `drawHUD`, `drawIntro`) and particles |
+| `js/lumen.js`, `js/hero.js`, `js/camera.js`, `js/terrain.js`, `js/brush.js`, `js/backdrop.js`, `js/fx.js`, `js/hud.js`, `js/stage.js` | The shared kits of the Dec 2026 upgrade: light pass, the heroes' drawing, moving camera, painted ground, scenery painters, layered backdrops, effects, prompts and counters, stage pieces (movers, pickups, pools, props, `Land.make`). Each file starts with how to use it; the table in QUALITY_BAR.md sums them up |
 | `js/previews/preview-core.js` | Level previews for the world pages: `definePreview`, the drawing kit `pvKit`, the plain fallback, the title banner, and the loop that animates every `canvas[data-pv]` in a menu |
 | `js/previews/worldN.js` | One file per world: a `definePreview('<level name>', ...)` per level |
 | `js/home.js` | Home screens: `showTitle`, `showWorlds` (world map), `showWorld` (a world's page) |
