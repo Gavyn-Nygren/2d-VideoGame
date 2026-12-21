@@ -84,14 +84,14 @@ SkyVista.sets.breakfast = [
 const CB_LOOKS = {
   dawn: { sky: ['#3585e0', '#86c9f4', '#ffeccb', '#ffd8a4'], sun: [716, 128, 34, '#ffdf8c'], haze: '#fbe6d6', fog: 0.34, shade: ['#ffe2b0', 0.04], stars: 0 },
   storm: { sky: ['#232c4e', '#404e7a', '#7584ae', '#9aa2c4'], sun: null, haze: '#66749c', fog: 0.55, shade: ['#26305a', 0.56], stars: 0 },
-  frost: { sky: ['#2f63cc', '#79b2f2', '#cde9ff', '#f4fcff'], sun: [236, 116, 28, '#fff4d8'], haze: '#dff1ff', fog: 0.45, shade: ['#86b2f2', 0.24], stars: 0 },
+  frost: { sky: ['#1b2b78', '#3a57ae', '#7a8fd4', '#b9b4e6'], sun: [236, 116, 26, '#e9efff'], haze: '#7f93d6', fog: 0.26, shade: ['#3f58b4', 0.42], stars: 0.25 },
   gold: { sky: ['#2f74cc', '#82c1ee', '#ffe9b4', '#ffc584'], sun: [742, 206, 42, '#ffd077'], haze: '#ffcf9e', fog: 0.3, shade: ['#f7a868', 0.2], stars: 0 },
   dusk: { sky: ['#33256f', '#a04a8e', '#ff8a5e', '#ffd07c'], sun: [286, 318, 60, '#ffae45'], haze: '#ff9a70', fog: 0.6, shade: ['#84367c', 0.36], stars: 0.35 },
 };
 const CB_LUMEN = {
   dawn: { day: 1, dayCol: '#fff6ea', sun: [716, 128], sunCol: '#ffe9b8', rays: 0.3, mist: 0.06, mistCol: '#fff4e4', hazeCol: '#ffe9cb', shadowTint: '#3a3a78', vignette: 0.24, caustics: 0 },
   storm: { day: 0.8, dayCol: '#c9d3f2', sun: [480, -60], sunCol: '#9fb0e0', rays: 0.05, mist: 0.3, mistCol: '#8d9cc8', hazeCol: '#66749c', shadowTint: '#141b40', vignette: 0.42, caustics: 0 },
-  frost: { day: 1, dayCol: '#eaf5ff', sun: [236, 116], sunCol: '#fff6e0', rays: 0.34, mist: 0.14, mistCol: '#ffffff', hazeCol: '#dff1ff', shadowTint: '#1f4390', vignette: 0.24, caustics: 0 },
+  frost: { day: 0.94, dayCol: '#dfe8ff', sun: [236, 116], sunCol: '#dfe8ff', rays: 0.16, mist: 0.03, mistCol: '#b4c2f0', hazeCol: '#7f93d6', shadowTint: '#16256a', vignette: 0.34, caustics: 0 },
   gold: { day: 1, dayCol: '#fff0d8', sun: [742, 206], sunCol: '#ffdc94', rays: 0.36, mist: 0.08, mistCol: '#ffe9c4', hazeCol: '#ffdca6', shadowTint: '#4a3370', vignette: 0.26, caustics: 0 },
   dusk: { day: 0.92, dayCol: '#ffd6c4', sun: [286, 318], sunCol: '#ff9a55', rays: 0.5, mist: 0.2, mistCol: '#ff9f86', hazeCol: '#ff9a70', shadowTint: '#3a1650', vignette: 0.36, caustics: 0 },
 };
