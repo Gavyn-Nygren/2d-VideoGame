@@ -561,7 +561,7 @@
     match: { bestOf: 5, roundTime: SR.roundTime }, act: { label: 'go' }, tagLift: 40,
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer', pad: 'stick steers,' },
     tip: 'Tap to go, but scare your snail and it hides in its shell. On a downhill, the shell ROLLS!',
-    theme: { scene: 'gdnMorning', life: '' }, switches: {}, signs: [],
+    theme: { scene: 'gdnMorning', life: '' }, scenes: ['gdnMorning', 'gdnRock', 'gdnRain', 'gdnNight', 'gdnSunset'], switches: {}, signs: [],
     map: (() => { const r = '.'.repeat(COLS), m = Array(ROWS).fill(r); m[20] = '......1.2' + r.slice(9); return m; })(),
   };
 })();

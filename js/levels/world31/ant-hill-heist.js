@@ -414,7 +414,7 @@
       pad: 'stick carries, down hides, <span data-glyph="a"></span> hops,',
     },
     tip: 'Carry the crumb together. When a guard\'s light comes over you, both hide under it!',
-    theme: { life: '', motes: 'dust' }, switches: {}, signs: [],
+    theme: { life: '', motes: 'dust' }, scenes: ['antHall', 'antNursery', 'antQueen', 'antFlood', 'gdnSunset'], switches: {}, signs: [],
     map: (() => { const r = '.'.repeat(COLS), m = Array(ROWS).fill(r); m[28] = '.......1.2' + r.slice(10); return m; })(),
   };
 

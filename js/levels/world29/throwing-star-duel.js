@@ -443,7 +443,7 @@
     match: { bestOf: 5, roundTime: SD.roundTime }, act: { label: 'throw' }, tagLift: 30,
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> step <kbd>W</kbd> hop <kbd>S</kbd> duck', bo: '<kbd>←</kbd><kbd>→</kbd> step <kbd>↑</kbd> hop <kbd>↓</kbd> duck', pad: 'stick steps and ducks, <span data-glyph="a"></span> hops,' },
     tip: 'Duck ▼ high stars, hop ▲ low ones, or swing at the last moment to bat one back. Hold to throw fire!',
-    theme: { scene: 'njaGrove', life: '' }, switches: {}, signs: [],
+    theme: { scene: 'njaGrove', life: '' }, scenes: ['njaGrove', 'njaHall', 'njaPond', 'njaFest', 'njaSummit'], switches: {}, signs: [],
     map: (() => { const r = '.'.repeat(44), m = Array(28).fill(r); m[22] = '............1...................2' + r.slice(32); return m; })(),
   };
 })();

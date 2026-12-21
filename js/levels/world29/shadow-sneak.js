@@ -261,7 +261,7 @@
     const h = st.h[id], o = st.h[1 - id], hunter = chasedBy(st, id), out = { act: 'wait', x: h.x };
     if (hunter) { const s = SPOTS.filter(q => q[1] !== 'pad' && Math.abs(q[0] - hunter.x) > 60 && (q[0] - h.x) * (h.x - hunter.x) > -30).sort((a, b) => Math.abs(a[0] - h.x) - Math.abs(b[0] - h.x)); return { act: 'hide', x: s.length ? s[0][0] : h.x + (h.x > hunter.x ? 200 : -200) }; }
     const oh = chasedBy(st, 1 - id); if (oh && Math.abs(oh.x - h.x) < 420) return id ? { act: 'save', x: oh.x, bop: basketTarget(st, h) === oh } : { act: 'save', x: h.x, hit: oh };
-    const left = st.guards.filter(g => !g.basket && g.state !== 'chase').sort((a, b) => a.home - b.home), g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
+    const rear = Math.min(h.x, o.x) - 50, left = st.guards.filter(g => !g.basket && g.state !== 'chase' && Math.max(g.x, g.home) > rear)   /* (one they slipped past is left alone) */.sort((a, b) => a.home - b.home), g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
     if (id && basketTarget(st, h)) return { act: 'bop', x: h.x, bop: true, g };
     if (id) { if (ahead(st, h.x, 0, g)) return { act: 'sneak', x: g.x, g }; }
     const inSpot = spotAt(h.x, 8), reach = g.home + 110 - h.x <= S.pMax - 10;
@@ -542,7 +542,7 @@
       pad: 'stick sneaks, ducks and dives, <span data-glyph="a"></span> hops,',
     },
     tip: 'Pip throws a pebble past a guard, Bo slips up behind and pops a basket on his head. Hide where you can!',
-    theme: { life: '', motes: '' }, switches: {}, signs: [],
+    theme: { life: '', motes: '' }, scenes: ['njaGarden', 'njaMoat', 'njaCorridor', 'njaVault'], switches: {}, signs: [],
     map: (() => { const r = '.'.repeat(COLS), m = Array(ROWS).fill(r); m[29] = '.'.repeat(30) + '1.2' + r.slice(33); return m; })(),
   };
 
