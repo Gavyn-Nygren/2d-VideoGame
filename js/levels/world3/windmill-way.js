@@ -145,7 +145,7 @@ Object.assign(Sfx.extra, {
   const LV = LEVELS.find(l => l.name === 'Windmill Way');
   Object.assign(LV, {
     mode: 'links', ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.5, leash: false }, recordName: 'Windmill Way 2', map: lkMap(WMW.w, WMW.h),
-    act: { label: 'swing', labels: ['swing, wind', 'grab'] }, tip: 'Bo grabs the sails, Pip calls the wind, and off he flies. Mind the storm!',
+    act: { label: 'swing', labels: ['swing, wind', 'grab'] }, tip: 'Bo grabs the sails, Pip calls the wind, and off they go. Mind the storm!',
     jobs: {
       golfer: { title: 'Golfer', act: 'swing, wind', legend: '<kbd>A</kbd><kbd>D</kbd> aim <kbd>F</kbd> hold, let go to swing <kbd>S</kbd> stop the swing', howTo: ['While Bo hangs on a sail, hold the same button: the wind spins it faster.'] },
       ball: { title: 'The ball', act: 'grab', legend: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> puff: steer in the air <kbd>F</kbd> hold: grab a sail', howTo: ['Let go to be flung off. The white dots show where.', 'Press the button just as the club hits: Perfect!'] },

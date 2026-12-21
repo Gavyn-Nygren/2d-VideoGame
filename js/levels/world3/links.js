@@ -234,7 +234,7 @@ function lkNext(st) {
 }
 function lkCartStep(st, dt) {
   const q = st.cart; q.v = Math.min(430, q.v + 620 * dt, 60 + Math.sqrt(Math.max(0, 2 * 700 * (q.L - q.s)))); q.s = Math.min(q.L, q.s + q.v * dt); let i = 0; while (i < q.cum.length - 2 && q.cum[i + 1] < q.s) i++;
-  const u = clamp((q.s - q.cum[i]) / Math.max(1, q.cum[i + 1] - q.cum[i]), 0, 1), A = q.path[i], B = q.path[i + 1], a = Math.atan2(B[1] - A[1], B[0] - A[0]); q.x = A[0] + (B[0] - A[0]) * u; q.y = A[1] + (B[1] - A[1]) * u; q.a += (a - q.a) * Math.min(1, dt * 10); q.wheel = q.s / 7;
+  const u = clamp((q.s - q.cum[i]) / Math.max(1, q.cum[i + 1] - q.cum[i]), 0, 1), A = q.path[i], B = q.path[i + 1], a = Math.abs(B[1] - A[1]) > 2.4 * Math.abs(B[0] - A[0]) ? 0 : Math.atan2(B[1] - A[1], B[0] - A[0]); q.lift = Math.abs(B[1] - A[1]) > 2.4 * Math.abs(B[0] - A[0]); q.x = A[0] + (B[0] - A[0]) * u; q.y = A[1] + (B[1] - A[1]) * u; q.a += (a - q.a) * Math.min(1, dt * 10); q.wheel = q.s / 7;
   if (Math.random() < dt * q.v / 40) FX.dust(q.x - 26, q.y, -1, 1); if (q.s >= q.L - 1) { st.cart = null; lkStartHole(st, st.hole + 1); }
 }
 const LK_EV = {

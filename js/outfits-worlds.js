@@ -42,6 +42,10 @@ defineOutfit('millers', { // Windmill Way: the miller, and a carrier from the ch
   pip: [['flatcap', { col: '#3a3440' }], ['vest', { col: '#3a3440', buttons: '#ffcf3f' }], ['neckerchief', { col: '#d8402f' }], ['clogs', { col: '#ffcf3f' }]],
   bo: [['strawhat', { col: '#8fd07a', band: '#2f7a58' }], ['shirt', { col: '#ffffff', top: -9, collar: '#ffffff' }], ['neckerchief', { col: '#2f8a63' }], ['clogs', { col: '#f4e2b4', ink: '#7a5a2c' }]],
 });
+defineOutfit('airfair', { // Bounce House: a trampoline acrobat, and the showman with the pump
+  pip: [['headband', { col: '#ffcf3f' }], ['shirt', { col: '#ffcf3f', top: -9, emblem: '#ffffff', side: '#e8483a' }], ['belt', { col: '#ffffff', buckle: '#ffcf3f' }]],
+  bo: [['tophat', { col: '#2f8a5a', band: '#ffe14a' }], ['vest', { col: '#2f8a5a', buttons: '#ffe14a' }], ['bowtie', { col: '#ffe14a' }]],
+});
 
 /* ---------- World 4 Rumble Park ---------- */
 defineOutfit('wrestlers', { // King of the Hill
@@ -362,7 +366,7 @@ defineOutfit('vikings', {
 /* ---------- which level wears what ---------- */
 Object.assign(OUTFIT_BY_LEVEL, {
   'Brick by Brick': 'builders', 'Sky Tower': 'builders', 'Crown Keep': 'royals',
-  'Tee for Two': 'golf', 'Bounce House': 'golf', 'Windmill Way': 'millers', 'Portal Park': 'golf',
+  'Tee for Two': 'golf', 'Bounce House': 'airfair', 'Windmill Way': 'millers', 'Portal Park': 'golf',
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
