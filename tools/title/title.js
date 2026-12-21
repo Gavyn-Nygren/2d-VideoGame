@@ -39,9 +39,13 @@ const layout = page => page.evaluate(() => {
   // the tagline sits below the logo's ink: the "p" tail, depth shadow and bob reach about 1.2 em under the top of the letters
   const ch = document.querySelector('.logo .ch'), fs = parseFloat(getComputedStyle(ch).fontSize);
   const tagGap = (document.querySelector('.ts-tag').getBoundingClientRect().top - Math.min(...[...document.querySelectorAll('.logo .ch')].map(e => e.getBoundingClientRect().top))) / fs;
-  const art = document.querySelector('.ts-art');
-  return { tagGap, inside, overlap, hscroll: document.documentElement.scrollWidth > innerWidth + 1, artW: art.width, artH: art.height,
-    artFill: Math.abs(art.width / art.height - art.clientWidth / art.clientHeight) < 0.05 };
+  // the view over the worlds (js/title-scene.js) is the game canvas itself, or in a box of another shape its copy .ts-art;
+  // either way nothing dark may lie over it
+  const art = document.querySelector('.ts-art'), copy = getComputedStyle(art).visibility !== 'hidden', game = document.getElementById('game').getBoundingClientRect();
+  const dimmed = +getComputedStyle(document.getElementById('stage'), '::after').opacity > 0.05;
+  return { tagGap, inside, overlap, hscroll: document.documentElement.scrollWidth > innerWidth + 1, 
+    artFill: !dimmed && (copy ? Math.abs(art.width / art.height - art.clientWidth / art.clientHeight) < 0.05
+      : Math.abs(game.width - ts.width) < 3 && Math.abs(game.height - ts.height) < 3), view: copy ? 'copy ' + art.width + 'x' + art.height : 'the game canvas' };
 });
 
 (async () => {
@@ -55,7 +59,7 @@ const layout = page => page.evaluate(() => {
       const l = await layout(page);
       check(l.inside && !l.overlap && !l.hscroll, `${name} ${players}P: logo, menu and footer fit, menu clear of the logo, no sideways scroll`);
       check(l.tagGap >= 1.22, `${name} ${players}P: the tagline sits clear below the logo (${l.tagGap.toFixed(2)} em)`);
-      check(l.artFill, `${name} ${players}P: the backdrop fills the title (${l.artW}x${l.artH})`);
+      check(l.artFill, `${name} ${players}P: the view fills the title, undimmed (${l.view})`);
       await page.screenshot({ path: path.join(out, `${name}-${players}p.png`) });
     }
     await page.evaluate(() => document.querySelector('[data-act=cpucfg][data-k=players][data-v="2"]').click());
