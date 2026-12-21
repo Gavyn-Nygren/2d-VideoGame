@@ -15,12 +15,14 @@
      p.tilt   radians the body leans by, on top of its own (hauling on a rope)
      p.gaze   [x, y] -1..1 where the eyes look (otherwise ahead, or at the partner when idle)
      p.noShade  true: no shadow at their feet (flying, falling, swimming)     p.hide  true: not drawn (the level does it)
+     p.anim, p.outfit   the walk and the outfit of a hero that is not in the level (the previews' heroes)
      p.rot    turns the whole hero about the middle of the body, in radians (swinging, flipping, upside down); no ground shadow
    heroPose(id, pose) sets the pose on G.players[id] for this frame only. */
 'use strict';
 
 const HERO_LIMB = 4;                    // how much the legs lift the body
-const _hero = [0, 1].map(() => ({ ph: 0, t: -1, lean: 0, sway: 0, swv: 0, vy: 0, land: 0, idle: 0, skid: 0, breath: 0, wasGround: true }));
+const heroState = () => ({ ph: 0, t: -1, lean: 0, sway: 0, swv: 0, vy: 0, land: 0, idle: 0, skid: 0, breath: 0, wasGround: true });
+const _hero = [0, 1].map(heroState);
 const HERO_SKIN = [
   { hi: '#ffbe8a', mid: '#ff7f48', lo: '#e8532b', edge: '#8a2f16', foot: '#a8431f', footHi: '#e07a48', belly: 'rgba(255,214,170,0.28)' },
   { hi: '#a6cbff', mid: '#639cff', lo: '#3a6fe0', edge: '#1f4396', foot: '#2f55ab', footHi: '#5d87e0', belly: 'rgba(214,232,255,0.34)' },
@@ -28,7 +30,7 @@ const HERO_SKIN = [
 function heroPose(id, pose) { const p = G.players[id]; if (p) { p.pose = pose; p._poseT = G.clock; } }
 
 function heroAnim(p) {
-  const a = _hero[p.id], now = G.clock, dt = a.t < 0 || now < a.t || now - a.t > 0.3 ? 0 : now - a.t;
+  const a = p.anim || _hero[p.id], now = G.clock, dt = a.t < 0 || now < a.t || now - a.t > 0.3 ? 0 : now - a.t;
   a.t = now;
   if (!dt) return a;
   const sp = Math.abs(p.vx), k = r => 1 - Math.exp(-dt * r);
@@ -80,7 +82,7 @@ function heroBodyPath(w, h) {
 
 function heroDraw(p) {
   const id = p.id, s = HERO_SKIN[id], a = heroAnim(p), t = G.clock, f = p.face === 0 ? 0 : p.face < 0 ? -1 : 1, fs = f || 1;
-  const of = outfitNow(), look0 = of && of.looks[id], oo = look0 && { face: p.face, t, vx: p.vx };
+  const of = p.outfit === undefined ? outfitNow() : p.outfit, look0 = of && of.looks[id], oo = look0 && { face: p.face, t, vx: p.vx };
   const pose = p.pose && (p._poseT === undefined || t - p._poseT < 0.05) ? p.pose : '';
   const sp = Math.abs(p.vx), air = !p.grounded && !pose, run = p.grounded && sp > 14 && !pose, stun = p.stun > 0;
   const legs = pose !== 'sit' && pose !== 'none', still = reduceMotion ? 0 : 1;
