@@ -280,7 +280,7 @@ MODES.boostmeup = {
 
   laneStep(st, dt) {
     const ps = G.players, b = BMU.boots;
-    if (st.boots === null) for (const p of ps) if (p.alive && Math.abs(this.mid(p) - b.x) < 24 && Math.abs(this.feet(p) - 112 * T) < 30) { st.boots = p.id; FX.glint(b.x, b.y - 10); FX.word('Tin boots!', b.x, b.y - 34, '#eef3fb', 18); Sfx.play('key'); break; }
+    if (st.boots === null) for (const p of ps) if (p.alive && Math.abs(this.mid(p) - b.x) < 24 && Math.abs(this.feet(p) - 112 * T) < 30) { st.boots = p.id; FX.glint(b.x, b.y - 10); FX.ring(b.x, b.y - 8, 44, '#eef3fb', 4); st.bootsT = G.time; Sfx.play('key'); break; }
     for (const p of ps) {
       if (!p.alive) continue; const lane = this.inLane(p), low = this.feet(p) > BMU.gy - 9, wear = st.boots === p.id;
       if (p.tileGround && !(lane && low)) st.dry[p.id] = { x: p.x, y: p.y };
@@ -452,7 +452,7 @@ MODES.boostmeup = {
     if (hi.onPartner && hi.grounded && st.part < 5) { const x = this.mid(hi); if (st.part <= 1 ? x > 14 * T && x < 17 * T : st.part === 3 && x > 69 * T && x < 71.4 * T) HUD.prompt(hi.id, 'jump', 'Up!'); }
     if (st.apple.on === 'hang' && this.up(hi, 108) && this.mid(hi) < 22 * T && this.feet(lo) > 110 * T) HUD.point(st.apple.x, st.apple.y - 32, { id: hi.id });
     if (st.boots === null && st.part === 2) HUD.point(BMU.boots.x, BMU.gy - 34);
-    if (st.boots !== null && st.part === 2 && !hi.onPartner && !this.inLane(p) && !this.inLane(o) && this.mid(ps[1 - st.boots]) < BMU.lane[0] * T) HUD.prompt(1 - st.boots, 'jump', 'Hop on top!');
+    if (st.boots !== null && G.time - st.bootsT > 0.5 && st.part === 2 && !hi.onPartner && !this.inLane(p) && !this.inLane(o) && this.mid(ps[1 - st.boots]) < BMU.lane[0] * T) HUD.prompt(1 - st.boots, 'jump', 'Hop on top!');
     for (const g of st.pegs) if (!g.open && this.up(hi, g.y / T) && this.feet(hi) > g.y - 40 && this.feet(lo) > g.y + 30 && Math.abs(this.mid(hi) - g.x) < 500) HUD.point(g.x, g.y - 26, { id: hi.id });
     if (st.spring.n === 1 && st.cat.mode === 'sleep') HUD.point(st.spring.m.x + 60, st.spring.m.y, { id: st.spring.m.on[0] ? 1 : 0 });
     if (st.cat.mode === 'stalk' && st.cat.t > 0) for (const q of ps) if (this.mid(q) < BMU.last.x + 60) HUD.point(BMU.last.x + 270, BMU.last.y - 20);
