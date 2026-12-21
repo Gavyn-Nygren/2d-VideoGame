@@ -490,7 +490,7 @@ window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, st
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();

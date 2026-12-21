@@ -1390,6 +1390,7 @@ function drawBungee() {
 }
 function drawPlayer(p) {
   if (!p.alive) return;
+  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
   const cx = p.x + p.w / 2, by = p.y + p.h;
@@ -1972,7 +1973,9 @@ function render(dt) {
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
   if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  Lumen.begin();   // the light pass (js/lumen.js): what is drawn up to finish() below gets lit; the HUD stays crisp
   drawBackground();
+  Lumen.mark(true);
   // the world scrolls by G.camX in a wide level (0 everywhere else); the HUD and cards below stay on the screen
   const camX = Math.round(G.camX || 0);
   ctx.save(); ctx.translate(-camX, 0);
@@ -2015,7 +2018,7 @@ function render(dt) {
   drawParticles();
   ctx.restore();
   // drifting motes and the soft light finish over the scene, under the HUD (js/scenery.js)
-  drawMotes(); drawFinish();
+  drawMotes(); if (!Lumen.finish(dt)) drawFinish();
   // a level's own printPage() over the whole scene, under the HUD (World 32's printed comic page; not 'finish', which 11-3 already uses)
   if (G.mode !== 'title') drawHook('printPage');
   if (G.mode !== 'title') { drawHUD(); drawMatchOverlay(); drawIntro(); }
