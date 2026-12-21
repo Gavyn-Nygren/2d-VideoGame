@@ -12,8 +12,10 @@
      p.hands  [[x, y], [x, y]] exact hand spots in body units (feet middle = 0,0, up is negative): holding a wheel, a rope,
               a tool. null for a hand that keeps its own swing
      p.mood   'happy' | 'fierce' | 'scared' | 'sad' | 'wow' | 'sleepy' (otherwise it follows the action)
+     p.tilt   radians the body leans by, on top of its own (hauling on a rope)
      p.gaze   [x, y] -1..1 where the eyes look (otherwise ahead, or at the partner when idle)
      p.noShade  true: no shadow at their feet (flying, falling, swimming)     p.hide  true: not drawn (the level does it)
+     p.rot    turns the whole hero about the middle of the body, in radians (swinging, flipping, upside down); no ground shadow
    heroPose(id, pose) sets the pose on G.players[id] for this frame only. */
 'use strict';
 
@@ -86,9 +88,9 @@ function heroDraw(p) {
   const crouch = pose === 'crouch' ? 5 : a.land * 3.4;
   const w = p.w * p.sx + crouch * 0.35, h = p.h * p.sy - crouch * 0.6 + breath;
   const lift = legs ? Math.max(0.5, HERO_LIMB - crouch * 0.7) : 0;
-  ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h); ctx.lineJoin = 'round';
+  ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h); ctx.lineJoin = 'round'; if (p.rot) { ctx.translate(0, -p.h / 2); ctx.rotate(p.rot); ctx.translate(0, p.h / 2); }
   // the ground under them
-  if ((!air || !legs) && !p.noShade) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
+  if ((!air || !legs) && !p.noShade && !p.rot) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
   const up = -lift - bob;
   // feet: a run cycle from the distance covered, tucked in the air, planted when still
   const foot = k => {
@@ -117,7 +119,7 @@ function heroDraw(p) {
     if (air) return p.vy < 0 ? [side * (w / 2 + 2.5), -h * 0.86] : [side * (w / 2 + 4.5), -h * 0.72 + Math.sin(t * 24 + k * 2) * 2.4 * still];
     return [x0 + side * 0.6, -5.4 + Math.sin(a.breath * 2.6 + k * 0.6) * 0.6 * still];
   };
-  const tilt = (air || run || a.skid > 0.02 ? a.lean : 0) * still - a.skid * 0.16 * Math.sign(p.vx || 1);
+  const tilt = (air || run || a.skid > 0.02 ? a.lean : 0) * still - a.skid * 0.16 * Math.sign(p.vx || 1) + (p.tilt || 0);
   const far = fs > 0 ? 0 : 1;
   const drawHand = k => { const q = hand(k), side = k ? 1 : -1; heroLimb(side * (w / 2 - 1.2), -h * (q[1] < -h * 0.6 ? 0.4 : 0.32), q[0], q[1], s, 2.8, 2.9); };
   ctx.save();
