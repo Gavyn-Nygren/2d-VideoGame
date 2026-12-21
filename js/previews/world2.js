@@ -43,48 +43,31 @@ function pw2Flag(v, x, y, on, t) {
   ctx.fillStyle = v.c.gold; ctx.beginPath(); ctx.moveTo(x + 1.5, y - 42); ctx.lineTo(x + 22, y - 34 + Math.sin(t * 6) * 2); ctx.lineTo(x + 1.5, y - 26); ctx.closePath(); ctx.fill();
 }
 
-// 2-1: Pip drops two pieces, Bo climbs them up to the flag, then they swap jobs
+// 2-1: Chomper the digger comes rolling, Bo's crane drops a brick into every gap and Pip hops over on it
 definePreview('Brick by Brick', {
-  blurb: 'One of you drops blocks, the other climbs them to the flag. Then swap!',
-  loop: 6.5, still: 2.8,
+  blurb: 'One of you drives the crane and drops bricks. The other runs across them, with a hungry digger behind.',
+  loop: 4.8, still: 1.75,
   draw(v, t) {
-    const gy = 160, k = t / 6.5, ledge = 80, sz = 20;
-    v.backdrop(gy);
-    v.block(250, ledge, 80, gy - ledge + 4);
-    const reset = k >= 0.95, fade = k < 0.9 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.9, 0.95);
-    const won = k > 0.69 && !reset;
-    pw2Flag(v, 292, ledge, won ? v.seg(k, 0.69, 0.75) : 0, t);
-    // piece A: a long I; piece B: a square O on its right end
-    const I = [[0, 0], [1, 0], [2, 0], [3, 0]], O = [[0, 0], [1, 0], [0, 1], [1, 1]];
-    const aX = v.lerp(120, 170, v.ease.inOut(v.seg(k, 0.04, 0.13))), aY = v.lerp(52, gy - sz, v.ease.in(v.seg(k, 0.14, 0.25)));
-    const bX = v.lerp(190, 210, v.ease.inOut(v.seg(k, 0.29, 0.35))), bY = v.lerp(52, gy - 3 * sz, v.ease.in(v.seg(k, 0.37, 0.48)));
-    const showB = k > 0.26;
-    // Pip's cloud follows the piece being placed, then floats back to the middle
-    let cloudX = k < 0.26 ? aX + 40 : bX + 20;
-    if (k > 0.5) cloudX = v.lerp(230, 160, v.ease.inOut(v.seg(k, 0.5, 0.95)));
-    if (reset) cloudX = 160;
-    v.ctx.save(); v.ctx.globalAlpha *= 1 - v.seg(k, 0.9, 0.95);
-    if (!reset) {
-      pw2Piece(v, I, aX, aY, pw2Col.I, { owner: k < 0.25 ? v.c.pip : null, ghostY: gy - sz });
-      if (showB) pw2Piece(v, O, bX, bY, pw2Col.O, { owner: k < 0.48 ? v.c.pip : null, ghostY: gy - 3 * sz, alpha: v.seg(k, 0.26, 0.29) });
+    const c = v.ctx, W2 = v.W, H = v.H, gy = H - 34, beat = 1.2, step = 104, n = Math.floor(t / beat), u = v.phase(t, beat), sc = t * step / beat, cols = ['#ffd046', '#6f97ff', '#62cf78', '#ff6a78'], g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7f86cf'); g.addColorStop(0.55, '#f0a5ae'); g.addColorStop(1, '#ffe0b4'); c.fillStyle = g; c.fillRect(0, 0, W2, H); v.clouds(t * 0.5);
+    // the brick town, two rows deep; both rows repeat inside one loop
+    const row = (key, par, k, base, al, list, w) => { const off = sc * par % w; c.globalAlpha = al; for (let q = 0; q * w - off < W2 + 90; q++) list.forEach(([x, tw, th, col], m) => pwArt(v, key + m, tw + 60, th + tw + 50, tw / 2 + 30, th + tw + 20, a => BlockKit.tower(a, 0, 0, tw, th, col, 31 + m * 3), q * w - off + x, base, k)); c.globalAlpha = 1; };
+    row('f', 0.25, 0.34, gy + 4, 0.55, [[10, 120, 300, '#b7a4e0'], [60, 110, 210, '#8fb6e6']], 104); row('n', 0.5, 0.42, gy + 8, 1, [[30, 130, 190, '#ff9d8a'], [104, 120, 120, '#8fd39a'], [168, 130, 230, '#ffd86a']], 208);
+    // the road: islands of ground, wet concrete between them, a brick in each gap
+    c.fillStyle = '#a9adb8'; c.fillRect(0, gy + 12, W2, H); c.fillStyle = '#d7d9de'; c.fillRect(0, gy + 12, W2, 3);
+    const px = W2 * 0.5, gapAt = b => px + 78 + b * step - sc; for (let b = Math.floor(sc / step) - 4; b < sc / step + 4; b++) {
+      const x = gapAt(b); c.fillStyle = '#c98f58'; rrOn(c, x + 42, gy, step - 42, 60, 5); c.fill(); c.fillStyle = '#9acb58'; rrOn(c, x + 40, gy - 3, step - 38, 9, 4); c.fill(); c.fillStyle = '#5d9a48'; c.fillRect(x + 43, gy + 4, step - 44, 2);
+      const drop = v.ease.in(v.seg(t / beat, b - 0.2, b + 0.2)), col = cols[((b % 4) + 4) % 4]; if (drop > 0) for (const s of [0, 1]) pwArt(v, 'br' + col + s, 34, 40, 2, 8, a => BYart.cell(a, col, s ? 8 : 2), x + s * 21, v.lerp(66, gy + 1, drop), 0.7);
     }
-    v.ctx.restore();
-    if (reset) pw2Piece(v, I, 120, 52, pw2Col.I, { owner: v.c.pip, ghostY: gy - sz, alpha: v.seg(k, 0.95, 1) });
-    v.puff(aX + 10, gy, v.seg(k, 0.25, 0.37)); v.puff(bX + 30, gy - 2 * sz, v.seg(k, 0.48, 0.6));
-    // Bo climbs: onto the I, onto the O, onto the ledge
-    let boX = 100, boY = gy, air = false;
-    const h1 = v.seg(k, 0.27, 0.35), h2 = v.seg(k, 0.51, 0.58), h3 = v.seg(k, 0.6, 0.67);
-    if (k > 0.27) { boX = v.lerp(100, 184, h1); boY = v.lerp(gy, gy - sz, h1) + v.hop(h1, 18); air = h1 < 1; }
-    if (k > 0.51) { boX = v.lerp(184, 230, h2); boY = v.lerp(gy - sz, gy - 3 * sz, h2) + v.hop(h2, 20); air = h2 < 1; }
-    if (k > 0.6) { boX = v.lerp(230, 272, h3); boY = v.lerp(gy - 3 * sz, ledge, h3) + v.hop(h3, 16); air = h3 < 1; }
-    if (reset) { boX = 100; boY = gy; }
-    v.hero(1, boX, boY, { face: 1, alpha: fade, shadow: !air, mood: won ? 'joy' : air ? 'grit' : k > 0.36 && k < 0.5 ? 'wow' : 'happy' });
-    pw2Builder(v, 0, cloudX, 40, won ? 'joy' : 'happy');
-    v.confetti(292, ledge - 30, v.seg(k, 0.69, 0.9));
-    if (k > 0.77 && k < 0.93) {
-      const s = v.ease.back(v.seg(k, 0.77, 0.81));
-      v.ctx.save(); v.ctx.translate(160, 92); v.ctx.scale(s, s); v.label('SWAP!', 0, 0, 22, v.c.gold); v.ctx.restore();
-    }
+    // the crane with Bo, over the next gap
+    const nb = Math.ceil(t / beat - 0.2), a0 = v.seg(t / beat, nb - 0.8, nb - 0.35), cx = v.lerp(gapAt(nb - 1), gapAt(nb), v.ease.inOut(a0)) + 21; for (let q = 0; q < 3; q++) pwArt(v, 'rail', 212, 44, 2, 22, a => BYart.rail(a, 208), q * 150 - (sc * 1.0817 % 150), 13, 0.8); const k = 0.62;
+    pwArt(v, 'cab0', 100, 100, 50, 84, a => BYart.cab(a, false), cx, 58, k); v.hero(1, cx, 50, { s: 0.75, face: -1, mood: u > 0.4 && u < 0.8 ? 'happy' : 'wow', shadow: false }); pwArt(v, 'cab1', 100, 100, 50, 84, a => BYart.cab(a, true), cx, 58, k);
+    // Pip hops over every gap
+    const jp = v.seg(u, 0.62, 1), hop = Math.sin(jp * 3.14) * 34; v.hero(0, px, gy - 3 - hop, { face: 1, mood: 'scared', run: true, shadow: hop < 1 });
+    // Chomper
+    const bite = Math.abs(Math.sin(t * 6.283 / 0.6)), dx = px - 84 + Math.sin(t * 6.283 / 4.8) * 6, ds = 0.44; c.save(); c.translate(dx, gy - 2 + Math.sin(t * 26) * 0.8); c.scale(ds, ds);
+    c.save(); c.translate(24, -84); c.rotate(0.08 + bite * 0.34); pwArt(v, 'jaw', 190, 90, 30, 40, a => BYart.jaw(a), 0, 0, 1); c.restore(); pwArt(v, 'dig', 310, 230, 140, 222, a => BYart.digger(a), 0, 0, 1);
+    for (const s of [0, 1]) { const ex = 58 + s * 38, ey = -166 + s * 3; c.fillStyle = '#2c2f44'; circleOn(c, ex, ey, 14.5); c.fill(); c.fillStyle = '#fff'; circleOn(c, ex, ey, 12.5); c.fill(); c.fillStyle = '#1b1e33'; circleOn(c, ex + 4, ey + 3, 5); c.fill(); c.strokeStyle = '#7c2412'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 14, ey - (s ? 7 : 17)); c.lineTo(ex + 14, ey - (s ? 17 : 7)); c.stroke(); }
+    pwArt(v, 'tread', 230, 70, 156, 64, a => BYart.tread(a), 0, 0, 1); for (let i = 0; i < 5; i++) { c.save(); c.translate(-118 + i * 38, -29); c.rotate(sc / 14); c.fillStyle = '#aeb6cc'; circleOn(c, 0, 0, 14); c.fill(); c.fillStyle = '#5a6284'; for (let q = 0; q < 4; q++) { c.rotate(1.5708); c.fillRect(4, -2, 8, 4); } c.restore(); } c.restore();
   },
 });
 
