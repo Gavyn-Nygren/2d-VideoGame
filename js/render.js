@@ -1975,6 +1975,7 @@ function render(dt) {
   const L = G.level;
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
   K3D.leave(); // (does nothing unless a 3D scene was up)
+  if (G.mode === 'title') { Lumen.begin(); TitleScene.render(dt || 0); return; } // the view over the worlds behind the title and menus (js/title-scene.js)
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
