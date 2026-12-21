@@ -52,6 +52,7 @@ const PALIFE = (function () {
   /* ---------- the flat colour on the page (into the scene's big print, under the printed words) ---------- */
   L.paintBig = function (c, X, Z, PPU) {
     const r = P.rng(303), u = PPU;
+    PAWASH.meadow(c, X, Z, u);   // (the watercolour field and its path, under every pencil mark)
     // a noisy blob path
     const blob = (cx, cz, rx, rz, seed) => {
       const rr = P.rng(seed); c.beginPath();

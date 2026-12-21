@@ -614,6 +614,7 @@ const PARKKARTS_WORLD = (function () {
       for (let t = 0; t < 3 && !place(t < 2 ? pick() : 'trees', px, pz, yaw); t++);
     }
     FL.done();
+    PARK.meadowAlong(K, s => { const f = TR.at(s); return f.part === 4 ? [null] : [f.x, f.z, f.rx, f.rz]; }, TR.L, { inner: 6, outer: 30, per: 6, ok: (x, z) => z > SEA.z + 12 && !paved(x, z, 0.3) && Math.abs(TR.near(x, z, null).lat) > TR.at(TR.near(x, z, null).s).hw + TR.VERGE + 0.5 });
   }
 
   W.build = function (K) {

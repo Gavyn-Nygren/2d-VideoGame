@@ -19,8 +19,8 @@
 const POPDRAGON_MOOD = (function () {
   const M = {};
   // the light levels (x PI, the kit's convention: amb 0.42 + sun 0.58 = 1 on a lit face in daylight levels)
-  M.LIGHT = { amb: '#45558a', ambI: 0.4, sun: '#ffd49a', sunI: 0.15, lamp: '#ffc47a', lampI: 19, lampDecay: 0.72, lampReach: 170,
-    moon: '#8ea6e6', moonI: 0.24 };
+  M.LIGHT = { amb: '#5264a0', ambI: 0.54, sun: '#ffd49a', sunI: 0.15, lamp: '#ffc47a', lampI: 19, lampDecay: 0.72, lampReach: 170,
+    moon: '#8ea6e6', moonI: 0.34 };
 
   // a soft beam of light: see-through, brightest where you look straight through it and fading toward its silhouette
   // (so it has no hard edge), and fading along its length from a0 (the geometry's bottom, uv.y 0) to a1 (its top)
