@@ -31,7 +31,7 @@ const IFR_LAND = Land.make(IFR.cols, IFR.rows, m => {
   const f = (x0, x1, h0, h1, ch) => m.fill(x0, IFR.row(h1), x1 - x0 + 1, h1 - h0, ch), cut = (x0, x1, h0, h1) => m.clear(x0, IFR.row(h1), x1 - x0 + 1, h1 - h0), back = (x0, x1, h0, h1, ch) => m.wall(x0, IFR.row(h1), x1 - x0 + 1, h1 - h0, ch);
   m.ground(0, IFR.cols - 1, IFR.row(0)); f(12, 13, 0, 1); f(40, 42, 0, 1);
   // the wall and the fortress behind it: ledges, the moustache, the ramparts with two holes and a turret
-  back(56, 84, 0, 44, 'j'); f(85, 120, 0, 44); f(63, 76, 9, 10); f(66, 76, 20, 21); f(IFR.stache.x0, IFR.stache.x1, 29, 30, '%'); f(77, 84, 42, 44); for (const [a, b] of IFR.gaps) cut(a, b, 30, 44); f(113, 115, 44, 46);
+  back(56, 84, 0, 44, 'j'); f(85, 120, 0, 44); f(63, 76, 9, 10); f(66, 76, 20, 21); f(IFR.stache.x0, IFR.stache.x1, 29, 30, '%'); f(77, 84, 42, 44); for (const [a, b] of IFR.gaps) cut(a, b, 30, 44); f(113, 115, 44, 46); f(77, 78, 44, 48);
   // the courtyard, the inner wall, the hill behind it
   f(121, 152, 0, 20); back(121, 145, 20, 38, 'j'); f(146, 152, 20, 54); f(153, 168, 0, 42);
   // the hall: a front wall with the gate in it, floor, roof
@@ -133,7 +133,7 @@ MODES.icefort = {
   },
   axeHit(st, a) {
     const q = a.q, X = q.x, Y = q.y; Sfx.play('ifStick'); FX.sparks(X, Y, 9, '#bff4ff');
-    if (q.k === 'step') { const s = q.s; s.off = false; s.t = 14; FX.shards(X, Y, 9, ['#dff8ff', '#8fd8f0', '#4f9fc4'], 200); a.stay = true; return; }
+    if (q.k === 'step') { const s = q.s; s.off = false; s.t = 1; FX.shards(X, Y, 9, ['#dff8ff', '#8fd8f0', '#4f9fc4'], 200); a.stay = true; return; }
     if (q.k === 'knot') { st.liftGo = 0.01; Sfx.play('ifTwang'); FX.word('Going up!', X - 60, Y - 20, '#ffe08a', 22); a.stay = true; }
     if (q.k === 'nose') { st.face.tickle = 0.01; Sfx.play('ifSniff'); }
     if (q.k === 'bow') this.pop(st, q.f, a.x1 > a.x0 ? 1 : -1);
@@ -170,9 +170,8 @@ MODES.icefort = {
     this.movers(st, dt);
   },
   movers(st, dt) {
-    for (const s of st.steps) if (!s.off) { s.t -= dt; if (s.t <= 0 && !s.on[0] && !s.on[1]) { s.off = true; FX.shards(s.x + 25, s.y, 7, ['#dff8ff', '#8fd8f0'], 160); } }
     // the scaffold flies up when the block of ice on its other end drops
-    const l = st.lift, y1 = IFR.y(IFR.lift.h1); if (st.liftGo) { st.liftGo += dt; const u = clamp((st.liftGo - 0.25) / 1.5, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; Movers.to(l, l.x, IFR.y(10) + (y1 - IFR.y(10)) * e); if (u >= 1 && !l.on[0] && !l.on[1] && G.players.some(p => p.alive && this.hOf(p) < 13 && p.x > 60 * T) && st.part === 2) { l.wait = (l.wait || 0) + dt; if (l.wait > 0.8) { l.wait = 0; st.liftGo = 0; st.liftDown = 1; Sfx.play('ifClang'); } } if (u >= 1 && !st.liftDone) { st.liftDone = true; Sfx.play('ifClang'); fxShake(0.25); FX.dust(l.x + l.w / 2, l.y, 0, 9, '#ffffff'); } }
+    const l = st.lift, y1 = IFR.y(IFR.lift.h1); if (st.liftGo) { st.liftGo += dt; const u = clamp((st.liftGo - 0.25) / 1.5, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; Movers.to(l, l.x, IFR.y(10) + (y1 - IFR.y(10)) * e); if (u >= 1 && !l.on[0] && !l.on[1] && G.players.some(p => p.alive && this.hOf(p) < 13 && p.x > 60 * T) && st.part <= 3) { l.wait = (l.wait || 0) + dt; if (l.wait > 0.8) { l.wait = 0; st.liftGo = 0; st.liftDown = 1; Sfx.play('ifClang'); } } if (u >= 1 && !st.liftDone) { st.liftDone = true; Sfx.play('ifClang'); fxShake(0.25); FX.dust(l.x + l.w / 2, l.y, 0, 9, '#ffffff'); } }
     if (!st.liftGo && st.liftDown > 0) { st.liftDown = Math.max(0, st.liftDown - dt); Movers.to(l, l.x, IFR.y(10) + (y1 - IFR.y(10)) * st.liftDown); st.liftDone = false; } const g = st.gi, h = st.hand; if (!h.off) { let y = IFR.y(13.6), x = h.x; if (g.mode === 'lift' || g.mode === 'up') { const u = g.mode === 'up' ? 1 : clamp(g.t / 0.75, 0, 1), e = u * u * (3 - 2 * u), X = (IFR.knots[g.k][0] + 2.2) * T - h.w / 2; y = IFR.y(13.6 + 10.8 * e) + (g.mode === 'up' ? Math.sin(g.t * 5) * 3 : 0); x = g.sx + (X - g.sx) * e; } Movers.to(h, x, y); if (g.poke > 0) g.poke -= dt; }
   },
 
@@ -224,7 +223,9 @@ MODES.icefort = {
     for (const d of st.drops) { if (d.fall) { d.vy += 1500 * dt; d.y += d.vy * dt; for (const p of live) if (Math.abs(p.x + 11 - d.x) < 21 && d.y + 40 > p.y && d.y < p.y + p.h) { d.fall = 0; if (this.safe(st, p)) { Sfx.play('ifClang'); } else this.ouch(st, p, p.x < d.x ? -1 : 1, 120, 100); } if (d.y > this.ground(d.x, IFR.y(d.h)) - 36) d.fall = 0; if (!d.fall) { Sfx.play('ifBreak'); FX.shards(d.x, d.y + 30, 14, ['#dff8ff', '#8fd8f0', '#ffffff'], 260); d.t = 2.4 + d.i * 0.5; d.y = IFR.y(d.h); d.vy = 0; d.grow = 0; } } else { d.grow = Math.min(1, (d.grow === undefined ? 1 : d.grow) + dt * 0.8); if (near) d.t -= dt; if (d.t <= 0) { d.fall = 1; Sfx.play('ifTink'); } } }
     // ah ... ah ... choo
     const f = st.face; if (f.tickle && !f.done) { const was = f.tickle; f.tickle += dt; if (was < 0.7 && f.tickle >= 0.7) { Sfx.play('ifSniff', 1.2); FX.word('Ah...', 74 * T, IFR.y(36), '#dff6ff', 26); } if (was < 1.45 && f.tickle >= 1.45) { Sfx.play('ifSniff', 1.6); FX.word('AAH...', 75 * T, IFR.y(37), '#dff6ff', 34); } if (f.tickle > 2.15) { f.done = true; f.t = 0.01; Sfx.play('ifChoo'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', 70 * T, IFR.y(35), '#ffffff', 54); Lumen.flash('#e8fbff', 0.35); for (let i = 0; i < 26; i++) { FX.dust(70 * T + (Math.random() - 0.5) * 200, IFR.y(31), 0, 2, '#ffffff'); } FX.shards(70 * T, IFR.y(31), 40, ['#ffffff', '#dff8ff', '#8fd8f0'], 700); G.players.forEach((p, k) => { if (p.alive) this.fly(st, k, IFR.top[0] + k * 1.6 - 0.8, IFR.top[1], 9.5, 1.5 + k * 0.06); }); if (!G.manual) st.slowT = 0.9; } }
-    if (f.t) f.t += dt; this.arrowsStep(st, dt);
+    // whoever tumbled back down: the lift goes up again by itself and the nose is still ticklish
+    if (f.t) { f.t += dt; const low = live.find(p => !st.air[p.id] && f.t > 3 && this.hOf(p) > 29 && this.hOf(p) < 31.4 && p.x > 64 * T && p.x < 77 * T), l = st.lift; f.again = low ? (f.again || 0) + dt : 0; if (low && f.again > 1) { f.again = 0; Sfx.play('ifChoo'); fxShake(0.5); FX.word('CHOO!', 70 * T, IFR.y(34), '#ffffff', 40); FX.dust(70 * T, IFR.y(31), 0, 20, '#ffffff'); this.fly(st, low.id, IFR.top[0], IFR.top[1], 9.5, 1.5); } if (!st.liftGo && l.y > IFR.y(IFR.lift.h1) + 1 && (l.on[0] || l.on[1])) { l.alone = (l.alone || 0) + dt; if (l.alone > 1) { l.alone = 0; st.liftGo = 0.01; } } }
+    this.arrowsStep(st, dt);
   },
 
   // ---------- the ramparts
@@ -270,7 +271,7 @@ MODES.icefort = {
     if (st.slowT > 0) { st.slowT -= dt; G.slow = st.slowT > 0 && isLive() ? 0.42 : 1; } const k = st.ket, ps = G.players, g = st.gi; if (!k.show) return; k.t += dt;
     if (!st.win) {
       if (k.t < 0.9) { const u = k.t / 0.9; k.x = (IFR.seat - 3 - (IFR.seat - 3 - IFR.kettle) * u) * T; k.y = IFR.y(12) - Math.abs(Math.sin(u * 6.28)) * 90 * (1 - u); if (k.t + dt >= 0.9) { Sfx.play('ifClang'); fxShake(0.2); } return; } k.x = IFR.kettle * T; k.y = IFR.y(12);
-      ps.forEach((p, i) => { if (p.alive && !k.in[i] && Math.abs(p.x + 11 - k.x) < 44 && this.hOf(p) < 15.4 && !st.ice[i]) { k.in[i] = true; Sfx.play('ifClang'); FX.word(i ? 'Mine!' : 'In!', k.x, k.y - 90, '#ffe08a', 20); } if (k.in[i]) this.sit(st, p, i); });
+      ps.forEach((p, i) => { if (p.alive && !k.in[i] && Math.abs(p.x + 11 - k.x) < 44 && this.hOf(p) < 15.4 && !(st.ice[i] > 0)) { k.in[i] = true; Sfx.play('ifClang'); FX.word(i ? 'Mine!' : 'In!', k.x, k.y - 90, '#ffe08a', 20); } if (k.in[i]) this.sit(st, p, i); });
       if (k.in[0] && k.in[1]) { k.go = (k.go || 0) + dt; if (k.go - dt < 0.5 && k.go >= 0.5) { Sfx.play('ifSniff', 1.4); FX.word('Ah... AAH...', IFR.seat * T - 60, IFR.y(29), '#dff6ff', 30); } if (k.go > 1.7) { st.win = 0.01; Sfx.play('ifChoo'); Sfx.play('roundWin'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', IFR.seat * T - 90, IFR.y(26), '#ffffff', 56); for (let i = 0; i < 20; i++) FX.dust(k.x + 60 + Math.random() * 100, k.y - Math.random() * 90, -1, 2, '#ffffff'); if (!G.manual) st.slowT = 0.7; } } return;
     }
     st.win += dt; const u = Math.min(1, st.win / 3.6), e = 1 - (1 - u) ** 2; k.x = (IFR.kettle + (286 - IFR.kettle) * Math.min(1, u * 5) - Math.max(0, u - 0.2) * 9) * T; k.y = IFR.y(12) - e * 46 * T; k.a = Math.sin(st.win * 2.2) * 0.3 * Math.min(1, st.win); ps.forEach((p, i) => { if (!p.alive) return; this.sit(st, p, i); }); if (Math.random() < dt * 40) FX.glint(k.x + (Math.random() - 0.5) * 70, k.y - 20 + Math.random() * 60, '#dff8ff', 8); if (st.win > 1 && !st.sky) { st.sky = true; Sfx.play('vikingCheer'); HUD.chapter('SKOL!', 'The feast is saved'); } if (st.win > 4.4 && !st.over) { st.over = true; G.slow = 1; levelClear(); } void g;

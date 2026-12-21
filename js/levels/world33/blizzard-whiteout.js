@@ -59,8 +59,6 @@ const BZ_LAND = Land.make(BZ.gx + 62, BZ.gy + 9, m => {
 });
 
 // the snow gear: fur hoods, goggles pushed up, coils of rope. Pip's hood is moss green, Bo's a deep violet
-defineOutfitPart('w33rope', { draw(c, o) { const g = c.g; g.save(); ofBodyClip(g); g.lineWidth = 2.6; g.strokeStyle = '#5b3a24'; g.beginPath(); g.moveTo(-12, -13); g.quadraticCurveTo(0, -4, 12, -3); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = o.col || '#ffd873'; g.setLineDash([2.2, 1]); g.stroke(); g.setLineDash([]); g.restore(); ofCircle(g, -c.face * 9, -5, 3.6); g.lineWidth = 2.2; g.strokeStyle = '#5b3a24'; g.stroke(); g.lineWidth = 1.3; g.strokeStyle = o.col || '#ffd873'; g.stroke(); } });
-defineOutfitPart('w33mitts', { layer: 'body', draw(c, o, k) { const g = c.g; g.save(); ofBodyClip(g); g.fillStyle = k(o.col, c); g.fillRect(-12, -4.4, 24, 5); g.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = -11; x < 12; x += 3) { ofCircle(g, x, -4.6, 1.7); g.fill(); } g.restore(); } });
 defineOutfit('w33snow', {
   pip: [['w33mitts', { col: '#4f7f3f' }], ['w33rope', {}], ['hood', { col: '#5d9148', fur: '#fff6e4' }], ['goggles', { up: true, frame: '#5b3a24', lens: '#ffd873', strap: '#7a4f2c' }]],
   bo: [['backpack', { col: '#58a88a', roll: '#f2e6c8' }], ['w33mitts', { col: '#5a4a9c' }], ['w33rope', { col: '#9ee6c8' }], ['hood', { col: '#6a57b4', fur: '#eef4ff' }], ['goggles', { up: true, frame: '#2b2840', lens: '#9ff0ff', strap: '#2b2840' }]],

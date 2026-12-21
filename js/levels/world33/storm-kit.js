@@ -574,3 +574,7 @@ const STORMCHASE = (() => {
   Sfx.extra.stormCrack = function () { this.tone(1800, 0.04, 'square', 0.02, 900); this.tone(600, 0.1, 'triangle', 0.02, 200, 0.03); };
   return K;
 })();
+
+// a coil of rope over the shoulder and warm mitts (33-2 and 33-3)
+defineOutfitPart('w33rope', { draw(c, o) { const g = c.g; g.save(); ofBodyClip(g); g.lineWidth = 2.6; g.strokeStyle = '#5b3a24'; g.beginPath(); g.moveTo(-12, -13); g.quadraticCurveTo(0, -4, 12, -3); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = o.col || '#ffd873'; g.setLineDash([2.2, 1]); g.stroke(); g.setLineDash([]); g.restore(); ofCircle(g, -c.face * 9, -5, 3.6); g.lineWidth = 2.2; g.strokeStyle = '#5b3a24'; g.stroke(); g.lineWidth = 1.3; g.strokeStyle = o.col || '#ffd873'; g.stroke(); } });
+defineOutfitPart('w33mitts', { layer: 'body', draw(c, o, k) { const g = c.g; g.save(); ofBodyClip(g); g.fillStyle = k(o.col, c); g.fillRect(-12, -4.4, 24, 5); g.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = -11; x < 12; x += 3) { ofCircle(g, x, -4.6, 1.7); g.fill(); } g.restore(); } });

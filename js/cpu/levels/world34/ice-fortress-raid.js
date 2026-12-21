@@ -70,7 +70,7 @@
           if (on >= 3) return on === 5 ? hop(p, S[5].x + 46, 66 * T, L.y(30)) : to(on + 1);
           if (!p.grounded && st.last >= 3) { const n = Math.min(5, st.last + 1), s = st.last === 5 ? { x: 66 * T - 25, y: L.y(30) } : S[n]; if (cpuFeet(p) > s.y + 60 && p.vy > 0) { st.last = 2; return {}; } return hop(p, 0, s.x + 25, s.y); }
           if (p.onMover === lift || x > 66.9) { const d = M.drops[2]; if (d && x > 68.6 && x < 70 && (d.fall || d.t < 0.8)) return {}; if (!p.grounded) { cpuSteer(out, p, 67.5 * T, 6); return out; } st.last = 2; cpuSteer(out, p, 66.7 * T, 6); return out; }
-          if (S[3].off) { const t = wantStep(3); return t || {}; } if (p.grounded && (busy(3) || (k && o.alive && H_(o) > 20.6 && H_(o) < 25))) { if (x < 66.4) cpuSteer(out, p, 67.6 * T, 6); return out; } if (drop(S[3].x + 25) && p.grounded) return {}; st.last = p.grounded ? 2 : st.last; return hop(p, 66 * T + 6, S[3].x + 25, S[3].y);
+          if (S[3].off) { const t = wantStep(3); return t || {}; } if (p.grounded && (busy(3) || (o.alive && H_(o) > 20.6 && H_(o) < 25 && o.x < p.x))) { if (x < 66.4) cpuSteer(out, p, 67.6 * T, 6); return out; } if (drop(S[3].x + 25) && p.grounded) return {}; st.last = p.grounded ? 2 : st.last; return hop(p, 66 * T + 6, S[3].x + 25, S[3].y);
         }
         if (h > 9.4 && x > 62 && on < 0) {
           const ball = M.balls.find(b => !b.big && b.x > cx - 20 && b.x - cx < 210 && Math.abs(b.y - cpuFeet(p)) < 90); if (ball) { if (k === 1) return hold(face(p, 1)); if (Math.abs(bo.x - p.x) < 90 && bo.alive && Math.abs(bo.y - p.y) < 40) { cpuSteer(out, p, cpuCx(bo) - 22, 6); return out; } out.jump = ball.x - cx < 78 && ball.x > cx ? (p.grounded ? press(p) : true) : false; return out; }
