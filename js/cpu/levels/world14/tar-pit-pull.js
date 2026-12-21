@@ -58,7 +58,7 @@
   function ride(st, p, o, info) {
     const M = G.mst, r = M.ride, s = S(p), so = S(o), out = {}; if (s.m === 'drag') { out.right = true; cpuSay(p, 'Pull me in!', 2); return out; } if (s.m !== 'ride' || !r) return out;
     if (o.alive && so.m === 'drag') out.act = true;
-    for (const w of TP.way) { if (M.smashed.has(w)) continue; if (w.k === 'r') { const d = w.x - r.x; if (d > 70 && d < (info.partnerCpu ? (p.id ? 190 : 260) : 215) && r.ch <= 0 && r.cool <= 0) out.act = !CPU.last[p.id].act; } else { const d = w.x - 13 - (s.x + p.w), e = 0.15 * r.v; if (d < e && d > -44) out.jump = s.ry > 0 || !CPU.last[p.id].jump; } }
+    for (const w of TARPIT.way) { if (M.smashed.has(w)) continue; if (w.k === 'r') { const d = w.x - r.x; if (d > 70 && d < (info.partnerCpu ? (p.id ? 190 : 260) : 215) && r.ch <= 0 && r.cool <= 0) out.act = !CPU.last[p.id].act; } else { const d = w.x - 13 - (s.x + p.w), e = 0.15 * r.v; if (d < e && d > -44) out.jump = s.ry > 0 || !CPU.last[p.id].jump; } }
     return out;
   }
 
@@ -74,7 +74,7 @@
       // somebody is stuck: pull
       if (o.alive && so.m === 'tar' && p.grounded) {
         if (MODES.tarpit.canPull(M, p) === 'p' && (!p.onMover || (p.onMover.sink || 0) < 0.45 || Math.abs(ox - x) < 4)) { out.act = act(p); return out; }
-        if (solid && Math.abs(ox - x) > 3) { const pit = TP.pits.find(q => ox * T > q[0] && ox * T < q[1]), e = pit && (x * T < pit[0] ? pit[0] / T - 0.8 : pit[1] / T + 0.8); if (pit && Math.abs(e - x) < 14 && Math.abs(e - x) > 0.4 && !TP.pits.some(q => q !== pit && (q[0] / T - x) * (q[0] / T - e) < 0)) return go(st, p, e, 8); }
+        if (solid && Math.abs(ox - x) > 3) { const pit = TARPIT.pits.find(q => ox * T > q[0] && ox * T < q[1]), e = pit && (x * T < pit[0] ? pit[0] / T - 0.8 : pit[1] / T + 0.8); if (pit && Math.abs(e - x) < 14 && Math.abs(e - x) > 0.4 && !TARPIT.pits.some(q => q !== pit && (q[0] / T - x) * (q[0] / T - e) < 0)) return go(st, p, e, 8); }
       }
       if (M.phase === 'cling' || M.phase === 'home') return M.phase === 'cling' ? heave(st, p, o, info, true) : out;
       const lead = info.partnerCpu ? p.id === 0 : true, wait = k => { const busy = M.vines.some(v => v.by === o) || !o.grounded || so.m !== 'free'; return !info.partnerCpu && ox > k - 5 && cpuFor(st, 'polite', !busy, dt) < 2.5; };
@@ -87,9 +87,9 @@
       if (x < 55) {
         const over = ox > 55 && o.alive;
         if (!p.grounded && over && R.x > 50.6 * T && x > 50.2) return air(out, p, 56.2 * T, 6);
-        if (p.onMover === R) { const snag = TP.snags.find(c => c * T > p.x + p.w - 4 && c * T - p.x - p.w < 200); if (snag !== undefined) { if (cpuCx(p) > R.x + 26) out.left = true; if (snag * T - (p.x + p.w) < 30) { out.left = false; out.right = true; out.jump = !CPU.last[p.id].jump; } return out; } if (R.x > 50.6 * T) { out.right = true; if (p.x + p.w > R.x + R.w - 6) out.jump = !CPU.last[p.id].jump; return out; } cpuSteer(out, p, R.x + 40, 8); if (cpuFor(st, 'reel', Math.abs(R.v || 0) < 10, dt) > 1) cpuSay(p, 'Reel me in!', 2); return out; }
-        if (s.m === 'vine' || (!p.grounded && x > 37 && !(over && x > R.x / T - 2 && x < (R.x + 160) / T))) { if (s.m !== 'vine' && over && feet(p) > TP.gy - 120 && Math.abs(cpuCx(p) - R.x - 48) < 110) return air(out, p, R.x + 48, 6); return swing(st, p, [1, 2], 37 * T, 55 * T); }
-        if (!p.grounded) { const past = TP.snags.find(c => p.x < (c + 1) * T && p.x + p.w > c * T - 60); return air(out, p, past !== undefined ? Math.max((past + 1) * T + 14, R.x + 20) : R.x + 44, 6); }
+        if (p.onMover === R) { const snag = TARPIT.snags.find(c => c * T > p.x + p.w - 4 && c * T - p.x - p.w < 200); if (snag !== undefined) { if (cpuCx(p) > R.x + 26) out.left = true; if (snag * T - (p.x + p.w) < 30) { out.left = false; out.right = true; out.jump = !CPU.last[p.id].jump; } return out; } if (R.x > 50.6 * T) { out.right = true; if (p.x + p.w > R.x + R.w - 6) out.jump = !CPU.last[p.id].jump; return out; } cpuSteer(out, p, R.x + 40, 8); if (cpuFor(st, 'reel', Math.abs(R.v || 0) < 10, dt) > 1) cpuSay(p, 'Reel me in!', 2); return out; }
+        if (s.m === 'vine' || (!p.grounded && x > 37 && !(over && x > R.x / T - 2 && x < (R.x + 160) / T))) { if (s.m !== 'vine' && over && feet(p) > TARPIT.gy - 120 && Math.abs(cpuCx(p) - R.x - 48) < 110) return air(out, p, R.x + 48, 6); return swing(st, p, [1, 2], 37 * T, 55 * T); }
+        if (!p.grounded) { const past = TARPIT.snags.find(c => p.x < (c + 1) * T && p.x + p.w > c * T - 60); return air(out, p, past !== undefined ? Math.max((past + 1) * T + 14, R.x + 20) : R.x + 44, 6); }
         if (over) { if (R.x > 37 * T + 14 && solid) { if (x < 34 || x > 36.4) return go(st, p, 35.4); out.act = act(p); return out; } out.right = true; return x < 35.6 ? go(st, p, 36, 8) : out; }
         if (!lead || wait(37)) return go(st, p, p.id ? 33.6 : 35);
         return swing(st, p, [1, 2], 37 * T, 55 * T);

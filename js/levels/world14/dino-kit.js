@@ -142,7 +142,15 @@ Backdrop.scene('tarjungle', {
   ],
   liveSky(t) { ctx.globalAlpha = 0.9; },
   live(t, k, at) {
-    const w1 = W * 1.6;
+    const w1 = W * 1.6, dim = DINO.shade || 0;
+    // DINO.shade 0..1: under the thick leaves. The sky goes out behind a teal gloom, and shafts of light fall through it
+    if (dim > 0) {
+      ctx.save(); const g = ctx.createLinearGradient(0, 0, 0, H * 0.86), A = [0.97, 0.5, 0.46, 0.42][k] || 0;
+      if (k) ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = A * dim;
+      for (const [u, a, b] of [[0, '#0d3440', '#2f8a92'], [0.55, '#2c7f83', '#58b8b0'], [1, '#8fd6bd', '#bdeede']]) g.addColorStop(u, k ? b : a); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (k === 1 || k === 3) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const q = at(k === 1 ? 180 + i * 390 : 90 + i * 520, 0); if (!q.on && k > 3) continue; const x = q.x, wd = 46 + i % 2 * 34, sg = ctx.createLinearGradient(0, 0, 0, H * 0.84); sg.addColorStop(0, 'rgba(190,255,220,0.34)'); sg.addColorStop(1, 'rgba(190,255,220,0)'); ctx.globalAlpha = dim * (0.62 + Math.sin(t * 0.6 + i * 2) * 0.24) * (k === 1 ? 1 : 0.55); ctx.fillStyle = sg; ctx.beginPath(); ctx.moveTo(x, -10); ctx.lineTo(x + wd, -10); ctx.lineTo(x + wd * 2.3 - 190, H * 0.84); ctx.lineTo(x - 250, H * 0.84); ctx.fill(); } }
+      ctx.restore();
+    }
     if (k === 0) { const q = at(Math.round(w1) * 0.36, 160); if (q.on) { BackLife.smoke(t, q.x, q.y, 3.2, '96,78,84'); BackLife.smoke(t + 3, q.x - 12, q.y, 2.6, '150,120,104'); const e = DINO.erupt || 0; if (e > 0) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = e * 0.9; const sg = ctx.createLinearGradient(0, 0, 0, H * 0.8); sg.addColorStop(0, '#6a2c4c'); sg.addColorStop(0.5, '#e0644a'); sg.addColorStop(1, '#ffa468'); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H); ctx.restore(); for (let i = 0; i < 26; i++) { const u = (t * 0.55 + i / 26) % 1, a = -1.57 + Math.sin(i * 7.3) * 0.7, v = 150 + (i * 37 % 90); ctx.fillStyle = i % 3 ? 'rgba(255,150,60,' + (1 - u) * e + ')' : 'rgba(255,226,140,' + (1 - u) * e + ')'; circle(q.x + Math.cos(a) * v * u, q.y + Math.sin(a) * v * u + 170 * u * u, 4.4 - u * 2.4); ctx.fill(); } Lumen.lamp(q.x, q.y - 20, 260, '#ff8a3c', 0.9 * e); } } BackLife.birds(t, 5, 120, 11, 'rgba(50,60,60,0.5)', 1.2); }
     if (k === 1) for (const [u, s, d] of [[0.2, 0.8, 0], [0.62, 1, 2], [0.7, 0.62, 4]]) { const q = at(Math.round(W * 1.7) * u, 386); if (!q.on) continue; const n = Math.sin(t * 0.4 + d) * 7; ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.s, q.s); DINO.bronto(ctx, 58 * s, { col: '#7f9f90', belly: '#b9c49a', spot: '#6b8a80', crest: '#6b8a80', neck: [[46, -86, 22], [84, -118, 15], [106 + n * 0.5, -166, 11], [128 + n, -206 + n * 0.6, 9.5]] }); ctx.restore(); }
   },

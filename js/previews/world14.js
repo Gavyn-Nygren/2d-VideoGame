@@ -570,7 +570,7 @@ if (typeof definePreview === 'function') {
   //
   // ----- BEGIN 14-3 Tar Pit Pull preview -----
   // The ride down the mud slide on Little Horn, a wave of tar behind: she charges through a boulder, then both hop a low
-  // branch. Everything scrolls 960 px in the 8 s loop and repeats after that. Paintings come from the level (DINO, TPart),
+  // branch. Everything scrolls 960 px in the 8 s loop and repeats after that. Paintings come from the level (DINO, TARPITart),
   // kept as small pictures.
   const PW14T = { V: 120, L: 960, pics: {} };
   function pw14tPic(key, w, h, ox, oy, fn) { let cv = PW14T.pics[key]; if (!cv) { cv = PW14T.pics[key] = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); fn(c); } return cv; }
@@ -593,8 +593,8 @@ if (typeof definePreview === 'function') {
       for (let i = 0; i < 16; i++) { const X = i * 60 + 12, x = wrap(X - cam + 20, 960) - 20; if (x < 330) { v.fillCircle(x, f(X) + 16 + v.rand(i) * 18, 1.4 + v.rand(i + 5) * 2, 'rgba(190,150,130,0.7)'); } }
       // what is in the way: a boulder she smashes at 1.9 s, a branch at 5 s
       const rx = 1.9 * PW14T.V + 26, bx = 5 * PW14T.V + 6, at = X => wrap(X - cam + 240, 960) - 240, hit = v.seg(t, 1.9, 2.6), B = at(bx), jump = v.seg(t, 4.72, 5.3);
-      if (t < 1.9 || t > 5) put('rock', 52, 50, 26, 44, at(rx), f(rx) + 2, c => { c.scale(0.52, 0.52); TPart.rock(c); });
-      if (B < 400) put('limb', 100, 200, 34, 190, B, f(bx), c => { c.scale(0.5, 0.5); TPart.limb(c); });
+      if (t < 1.9 || t > 5) put('rock', 52, 50, 26, 44, at(rx), f(rx) + 2, c => { c.scale(0.52, 0.52); TARPITart.rock(c); });
+      if (B < 400) put('limb', 100, 200, 34, 190, B, f(bx), c => { c.scale(0.5, 0.5); TARPITart.limb(c); });
       // her, and the two on her back
       const hx = 96, X = hx + cam, y = f(X), a = Math.atan2(f(X + 8) - f(X - 8), 16); ctx.save(); ctx.translate(hx, y + 1); ctx.rotate(a); ctx.scale(0.6, 0.6); DINO.trike(ctx, { run: X / 13, head: t > 1.5 && t < 2 ? 0.4 : 0, mood: 'wow' }); ctx.restore();
       [0, 1].forEach(i => { const j = v.hop(v.seg(t, 4.72 + i * 0.05, 5.3 + i * 0.05), 40); v.hero(i, hx - 13 + i * 17, y - 26 + j + Math.sin(t * Math.PI * 6 + i) * 0.8, { s: 0.62, face: 1, mood: jump > 0 && jump < 1 ? 'wow' : t > 1.9 && t < 3 ? 'joy' : 'grit', rot: a }); });
