@@ -106,53 +106,30 @@ const pw34Food = (v, k, x, y, s = 1) => {
 // ----- END 34-1 Sea Serpent Chase -----
 
 // ----- BEGIN 34-2 Ice Fortress Raid -----
-// An ice cliff under a fortress. Bo chops a handhold above with the axe and climbs; a horn blows, arrows rain, and Pip
-// holds the round shield overhead over them both: the arrows thunk into it.
+// The stone face in the ice wall: Pip's axe tickles its nose, and the sneeze throws them both up to the ramparts. They
+// come down again on the moustache, which closes the loop.
 {
   definePreview('Ice Fortress Raid', {
-    blurb: 'Climb the ice wall under the fortress! One chops handholds with an axe, one holds the shield over you both.',
-    loop: 6, still: 3.3,
+    blurb: 'Storm the frost giant’s fortress! Axes make steps, a shield stops the arrows, and a sneeze is as good as a ladder.',
+    loop: 6, still: 2.1,
     draw(v, t) {
-      const c = v.ctx;
-      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#bfe4f2'); g.addColorStop(1, '#7fb4cc'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-      // the fortress on top
-      c.fillStyle = '#e8f4f6'; c.fillRect(0, 0, v.W, 26); for (let x = 0; x < v.W; x += 28) c.fillRect(x, 26, 16, 8);
-      c.fillStyle = '#5a6a7a'; c.fillRect(140, 8, 40, 18);
-      // the ice wall grid
-      for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) {
-        const x = 70 + k * 30, y = 50 + r * 34, hold = (k === 3 && r >= 1) || (k === 4 && r === 3);
-        const blue = v.rand(k + r * 9) > 0.7;
-        c.fillStyle = hold ? 'rgba(255,255,255,0.15)' : (blue ? '#5aa6d8' : 'rgba(234,248,255,0.85)'); v.rr(x, y, 28, 32, 4); c.fill();
-        if (hold) continue;
-        // (art pass) each ice block: a deeper core, a lit top and left edge, a fracture line, trapped bubbles
-        c.fillStyle = blue ? 'rgba(30,80,140,0.3)' : 'rgba(150,200,230,0.35)'; v.rr(x + 5, y + 7, 18, 20, 4); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(x + 3, y + 1.5, 22, 2); c.fillRect(x + 1.5, y + 3, 2, 24);
-        c.fillStyle = blue ? 'rgba(20,60,110,0.35)' : 'rgba(90,150,190,0.35)'; c.fillRect(x + 3, y + 29, 23, 2); c.fillRect(x + 25.5, y + 4, 2, 25);
-        c.strokeStyle = blue ? 'rgba(220,240,255,0.6)' : 'rgba(90,150,190,0.55)'; c.lineWidth = 1; c.beginPath(); const fx = x + 6 + v.rand(k * 3 + r) * 14; c.moveTo(fx, y + 4); c.lineTo(fx + 4, y + 14); c.lineTo(fx + 1, y + 22); c.stroke();
-        c.fillStyle = 'rgba(255,255,255,0.8)'; v.fillCircle(x + 8 + v.rand(k + r * 5) * 12, y + 20 + v.rand(k * 7 + r) * 8, 1.2, 'rgba(255,255,255,0.8)'); v.fillCircle(x + 18, y + 10 + v.rand(r + k * 2) * 6, 0.9, 'rgba(255,255,255,0.8)');
-      }
-      // the chop: the cell above at (3, 0) cracks 0.6-1.6 and breaks
-      const chop = v.seg(t, 0.6, 1.6), up = v.ease.inOut(v.seg(t, 1.7, 2.1));
-      if (chop < 1) { c.strokeStyle = '#3a6a80'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(165, 54); c.lineTo(172, 64 + chop * 10); c.lineTo(180, 60); c.stroke(); }
-      else { c.fillStyle = 'rgba(255,255,255,0.15)'; v.rr(160, 50, 28, 32, 4); c.fill(); }
-      if (t > 0.6 && t < 1.6 && Math.sin(t * 20) > 0) v.label('CHOP!', 200, 48, 10, '#ffffff');
-      const boY = v.lerp(118, 84, up);
-      pw34Viking(v, 1, 174, boY + 16, { s: 0.5, face: 1, mood: t > 2.4 && t < 4.4 ? 'wow' : 'grit' });
-      // the axe
-      c.save(); c.translate(184, boY - 2); c.rotate(-0.8 + Math.sin(t * 14) * 0.6 * (t > 0.6 && t < 1.6 ? 1 : 0)); c.fillStyle = '#7a4a22'; c.fillRect(-1, -14, 2.5, 14); c.fillStyle = '#c8ccd6'; c.fillRect(1, -15, 6, 6); c.restore();
-      // the horn, the volley (2.6-4.0) and Pip's shield up (2.4-4.6)
-      if (t > 2.2 && t < 2.8) v.label('HORN!', 260, 46, 11, '#ff5a4a');
-      const shUp = v.seg(t, 2.3, 2.5) * (1 - v.seg(t, 4.4, 4.7)), pipY = v.lerp(152, 118, v.ease.inOut(v.seg(t, 1.9, 2.3)));
-      pw34Viking(v, 0, 160, pipY + 16, { s: 0.5, face: 1, mood: 'grit' });
-      c.save(); c.translate(167, pipY - 14 - shUp * 18); c.scale(1, 0.35 + (1 - shUp) * 0.65);
-      c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, 0, 10 + shUp * 16, 0, pw34TAU); c.fill(); c.fillStyle = '#f2e6c8'; c.beginPath(); c.arc(0, 0, 10 + shUp * 16, 0, Math.PI); c.fill();
-      c.fillStyle = '#c8ccd6'; v.circle(0, 0, 4); c.fill(); c.restore();
-      for (let k = 0; k < 7; k++) {
-        const ft = v.seg(t, 2.8 + k * 0.12, 3.3 + k * 0.12); if (ft <= 0 || ft >= 1) continue;
-        const ax = 120 + k * 16, ay = v.lerp(30, Math.abs(ax - 167) < 28 ? pipY - 30 : 170, ft);
-        v.line(ax, ay - 10, ax, ay, '#5a3418', 1.5);
-      }
-      if (t > 3.2 && t < 4.4) v.label('thunk! thunk!', 210, pipY - 40, 9, '#ffe7a8');
+      const c = v.ctx, A = FORT.art, sp = (k, b, f) => artSprite('pw34r' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f), art = (s, x, y, k = 1, a = 0, sx = 1) => { const q = _spriteScale * (s.k || 1); c.save(); c.translate(x, y); if (a) c.rotate(a); c.scale(k / q * sx, k / q); c.drawImage(s, -s.px, -s.py); c.restore(); }, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#071433'); g.addColorStop(0.5, '#16447a'); g.addColorStop(1, '#4fa8a4'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      // stars, moon, northern lights, the towers behind
+      for (let i = 0; i < 26; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 40) * 80, 0.6 + v.rand(i + 9) * 0.6, 'rgba(255,255,255,0.8)'); v.fillCircle(286, 26, 11, '#e8fbff'); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const u = i / 45, ph = t * Math.PI / 3, y = 74 + Math.sin(u * 5 + ph) * 15 + Math.sin(u * 11 - ph * 2) * 6; c.globalAlpha = 0.34 + 0.24 * Math.sin(u * 17 + ph * 2); c.drawImage(FORT.ray(i % 7 === 0 ? 1 : 0), u * 340 - 16, y - 74, 12, 76); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      const K = ['#17406a', '#2d6a92', '#6cc4c8', '#dcfaf4', '#ffc06e']; for (const [x, w, h, s, k] of [[20, 70, 260, 3, 0], [64, 56, 190, 5, 1], [262, 60, 210, 7, 1], [304, 76, 270, 9, 0]]) art(sp('t' + s, [-w, -h - w * 1.8, w, 20], q => A.tower(q, 0, 0, w, h, K, s, k)), x, 186, 0.5);
+      // the wall it is carved in
+      c.fillStyle = '#1f5684'; c.fillRect(62, 0, 196, v.H); for (let i = 0; i < 26; i++) { c.fillStyle = i & 1 ? 'rgba(150,226,232,0.13)' : 'rgba(10,30,70,0.2)'; const x = 62 + v.rand(i + 3) * 180, y = v.rand(i + 60) * 170; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 12, y); c.lineTo(x + 6, y + 26); c.lineTo(x - 6, y + 26); c.fill(); } for (const [x, y, w] of [[80, 60, 1], [240, 74, 2], [78, 132, 2], [242, 140, 1]]) art(sp('w' + w, [-22, -60, 22, 12], q => A.win(q, 0, 0, 26, 44, w)), x, y, 0.5);
+      const X = 160, Y = 138, k = 0.37, tick = v.seg(t, 1.15, 2.75), choo = v.seg(t, 2.75, 3.2), boom = t > 2.75 && t < 3.25, w = tick > 0 && tick < 1 ? Math.sin(t * 38) * tick : 0; art(sp('face', [-236, -430, 236, 200], A.face), X, Y, k * (1 + (tick < 1 ? tick : 0) * 0.02));
+      for (const s of [-1, 1]) { const ex = X + s * 82 * k, ey = Y - 172 * k; if ((tick > 0.2 && t < 3.4) || (t > 4.6 && t < 4.72)) { c.strokeStyle = '#8fdfe0'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 13, ey + 2); c.quadraticCurveTo(ex, ey - 6 + (boom ? 10 : 0), ex + 13, ey + 2); c.stroke(); } else { const up = t > 3.4 && t < 5.2 ? -1 : 1; c.fillStyle = '#d8fff0'; c.beginPath(); c.ellipse(ex, ey, 16, 9.4, 0, 0, 6.3); c.fill(); v.fillCircle(ex, ey + up * 3, 6.4, '#1fae8c'); v.fillCircle(ex, ey + up * 3.6, 3.3, '#0b1c40'); v.fillCircle(ex + 2, ey + up * 3 - 2.4, 1.5, '#fff'); } art(sp('brow', [-66, -30, 66, 34], A.brow), ex, Y - 216 * k - (tick > 0.4 && tick < 1 ? 5 : 0) + (boom ? 5 : 0), k, s * (tick > 0 && tick < 1 ? -0.24 : 0.12)); }
+      art(sp('nose', [-70, -110, 70, 56], A.nose), X + w * 4, Y - 86 * k - (tick > 0.4 && tick < 1 ? 3 : 0), k * (1 + (tick > 0.7 && tick < 1 ? 0.1 : 0))); if (boom) { c.fillStyle = '#0b1c40'; c.beginPath(); c.ellipse(X, Y + 12, 22, 14, 0, 0, 6.3); c.fill(); }
+      if (boom) for (let i = 0; i < 13; i++) { const a = -1.571 + (i / 12 - 0.5) * 1.9, r = 20 + choo * 130; c.globalAlpha = 1 - choo; v.line(X + Math.cos(a) * r, Y + Math.sin(a) * r, X + Math.cos(a) * (r + 30), Y + Math.sin(a) * (r + 30), i & 1 ? '#ffffff' : '#bff4ee', 4); c.globalAlpha = 1; }
+      // the two of them on the moustache
+      art(sp('tash', [-214, -30, 214, 80], A.tash), X, Y, k); const fly = v.seg(t, 2.78, 3.7), fall = v.seg(t, 4.9, 5.5), yy = i => fly < 1 ? Y - fly * (2 - fly) * 210 - i * 6 * fly : t < 4.9 ? -80 : Y - (1 - fall * fall) * 210, land = v.hop(v.seg(t, 5.5, 5.8), 7);
+      for (const [id, x] of [[0, 133], [1, 188]]) { const f = id ? -1 : 1, up = t > 2.78 && t < 5.5; v.hero(id, x + (up ? f * -6 * Math.sin(Math.min(1, fly) * 3.1) : 0), (up ? yy(id) : Y) + (t > 5.5 ? land : 0), { s: 0.86, face: f, mood: up ? 'wow' : tick > 0.3 ? 'scared' : 'happy', rot: up ? f * -0.3 * (fly < 1 ? 1 : -0.6) : 0 }); const hy = (up ? yy(id) : Y) - 24; A.helmet(c, x, hy, 7.4, id ? '#9aa6b8' : '#c79a4a', !id); if (id) art(sp('sh', [-28, -28, 28, 28], q => A.roundShield(q, 0, 0, 23, '#c9583f', '#f2dfb4', 0.4)), x - 10, (up ? yy(1) : Y) - 10, 0.42, 0, 0.6); }
+      // the axe: out to the nose and back
+      const th = v.seg(t, 0.75, 1.15), bk = v.seg(t, 1.15, 1.6), ax = sp('axe', [-24, -36, 34, 18], q => A.axe(q, 1.1)); if (th > 0 && bk < 1) { const u = bk > 0 ? 1 - bk : th; art(ax, 143 + (X - 4 - 143) * u, Y - 14 + (-86 * k + 14) * u - Math.sin(u * 3.14) * 10, 0.66, t * 20); } else if (t < 2.78 || t > 5.5) art(ax, 144, Y - 8 + (t > 5.5 ? land : 0), 0.6, 0.32 - v.seg(t, 0.55, 0.75) * 1.4);
+      if (tick > 0.32 && tick < 0.62) v.label('Ah...', 226, 62, 11, '#dff6ff'); if (tick >= 0.62 && tick < 1) v.label('AAH...', 230, 54, 14, '#dff6ff'); if (t > 2.75 && t < 3.6) v.label('CHOO!!', 160, 44, 22, '#ffffff');
+      for (let i = 0; i < 30; i++) { const u = (v.rand(i) + t / 6 * (1 + i % 2)) % 1; v.fillCircle((v.rand(i + 30) * 340 - u * 30 + 340) % 340 - 10, u * 190 - 5, 0.8 + v.rand(i + 7), 'rgba(255,255,255,0.8)'); }
     },
   });
 }
