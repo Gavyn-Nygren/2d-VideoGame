@@ -66,6 +66,7 @@
       } else if (!c.on && held.jump && c.vy < 0) out.jump = true;
       // over a gap: steer for solid ground
       if (!c.on && c.vy > 0 && !c.fly && floor(m, c.x + go * 10, c.y, 4, 200) === null && floor(m, c.x + 40, c.y, 10, 160) !== null) go = 1;
+      if (!q.on && !duck) out.down = false; // a friend in the air: no dawdling
       out.right = go > 0; out.left = go < 0; if (duck && m.phase === 'ride') { out.down = true; out.act = false; } if (wantToss) out.down = false; return out;
     },
   });

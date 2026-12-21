@@ -547,7 +547,7 @@ const EGGR = (() => {
     // solid lumps to hop over, and things only the egg bumps into: [x, w, clear height under it, its thickness]
     logs: [[985, 46, 25, 0], [8160, 44, 26, 1], [9380, 48, 28, 1], [10180, 44, 26, 1]], bars: [[1420, 44, 48, 28, 0], [7730, 44, 50, 28, 1], [8860, 48, 50, 28, 1], [10420, 48, 50, 28, 1]],
     vents: [[4850, 0], [5030, 1.5], [5180, 0.6]], plates: [0, 1, 2, 3, 4, 5].map(i => ({ x: 5310 + i * 147, w: 134, y: 412 - i * 11, ph: i * 1.05 })),
-    bronto: [{ x: 2500, y: 1035, s: 190, dir: 1, a: 0 }, { x: 3428, y: 1035, s: 190, dir: -1, a: 2.6 }], gramps: { x0: 4438, x1: 4644, y0: 830, y1: 432 },
+    bronto: [{ x: 2500, y: 1035, s: 190, dir: 1, a: 0 }, { x: 3428, y: 1035, s: 190, dir: -1, a: 1.3 }], gramps: { x0: 4438, x1: 4644, y0: 830, y1: 432 },
     bridge: { x0: 10620, x1: 11240, n: 15, y: 640 }, rex: { at: 7980, x: 7480, end: 11300 }, cks: [330, 1880, 4010, 4700, 6300, 7560, 8640, 9820, 11330],
     herd: { x0: 11830, y: 960, gap: 178, n: 6, back: 92, end: 21330, v: 345 }, nest: 22060,
     // what comes on the way home, by the herd's own clock: b a branch, p a flyer, t the last one is tired, s Snatch, j the ravine
@@ -608,7 +608,7 @@ const EGGRart = {
 };
 
 MODES.eggrescue = {
-  medals: { bronze: 'Bring the egg home to its mother', goals: [{ key: 'time', gold: 230, silver: 370 }, { key: 'mangos', gold: 42, silver: 24, more: true, word: 'mango', words: 'mangos' }, { key: 'drops', gold: 4, silver: 12, word: 'dropped egg' }] },
+  medals: { bronze: 'Bring the egg home to its mother', goals: [{ key: 'time', gold: 200, silver: 330 }, { key: 'mangos', gold: 42, silver: 24, more: true, word: 'mango', words: 'mangos' }, { key: 'drops', gold: 4, silver: 12, word: 'dropped egg' }] },
   medalValues() { const st = G.mst; return { mangos: Pickups.got, drops: st.drops }; },
   stats() { const st = G.mst; return [['Mangos', Pickups.got + ' of ' + Pickups.total], ['Eggs dropped', st.drops], ['Best toss', st.best ? st.best + ' in a row' : 'none']]; },
   music() { const st = G.mst; return { song: st && (st.rex.on && st.phase === 'rex' || st.phase === 'ride') ? 'eggrun' : 'eggwalk' }; },
@@ -675,7 +675,7 @@ MODES.eggrescue = {
     const press = !lock && c.act && !c.was; c.was = c.act; c.flick = press ? 0.3 : Math.max(0, c.flick - dt); if (press) { const e = st.egg; if (e.m === 'leaf' && !(st.H[1 - c.id].flick > 0)) { e.v += (c.id ? 70 : -70); Sfx.play('egPlop', c.id); } }
     c.lift = approach(c.lift, c.act && !lock ? 1 : 0, dt * 9); c.low = approach(c.low, c.down && !lock && !c.act ? 1 : 0, dt * 9);
     const jp = !lock && c.jump && !c.wasJ; c.wasJ = c.jump; c.jb = jp ? 0.13 : Math.max(0, c.jb - dt);
-    const w = lock ? 0 : c.inX * fast * (c.low > 0.5 ? 0.72 : 1); c.vx = approach(c.vx, w, dt * (c.on ? 1500 : 900));
+    const w = lock ? 0 : c.inX * fast * (c.low > 0.5 ? 0.84 : 1); c.vx = approach(c.vx, w, dt * (c.on ? 1500 : 900));
     if (c.fly) { const f = c.fly, u = Math.min(1, f.t += dt / f.d), m = f.m; c.x = f.x + (m.x - 8 - f.x) * u; c.y = f.y + (m.y - E.herd.back - f.y) * u - Math.sin(u * 3.1416) * 130; c.vx = 0; c.bvx = m.vx || 0; if (u >= 1) { c.fly = null; c.on = null; c.vy = 60; } return; }
     let nx = c.x + (c.vx + c.bvx) * dt; if (this.wall(st, nx + Math.sign(c.vx) * 8, c.y)) { nx = c.x; c.vx = 0; if (!c.on) c.bvx = 0; } c.x = nx;
     if (c.jb > 0 && (c.on || c.coy < 0.1)) { c.jb = 0; c.on = null; c.coy = 1; c.vy = -E.hop + Math.min(0, c.svy || 0) * 0.5; c.hopT = st.t; Sfx.play('egHop', c.id); FX.dust(c.x, c.y, 0, 3); }
@@ -690,7 +690,7 @@ MODES.eggrescue = {
   },
   hands(c) { return c.y - EGGR.hand - c.lift * EGGR.lift + c.low * EGGR.low; },
   leash(st) { // the leaf only stretches so far; it never drags a friend along
-    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = E.dMax + (air ? 22 : 0); if (F.fly || B.fly) return;
+    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = E.dMax + (air ? 44 : 0); if (F.fly || B.fly) return;
     if (d > hi) { let k = d - hi; const fo = F.vx + F.bvx > B.vx + B.bvx && F.vx > 0, bo = B.vx < 0; if (fo && !bo) { F.x -= k; F.vx = Math.min(F.vx, Math.max(0, B.vx)); } else if (bo && !fo) { B.x += k; B.vx = Math.max(B.vx, Math.min(0, F.vx)); } else { F.x -= k / 2; B.x += k / 2; } }
     if (d < E.dMin) { const k = E.dMin - d; if (F.vx < 0 && B.vx <= 0) { F.x += k; F.vx = 0; } else if (B.vx > 0 && F.vx >= 0) { B.x -= k; B.vx = Math.min(B.vx, F.vx); } else { F.x += k / 2; B.x -= k / 2; } }
   },
@@ -729,7 +729,7 @@ MODES.eggrescue = {
         else if (e.y > (st.phase === 'ride' || st.phase === 'herd' ? E.herd.y - 24 : e.x < 4430 ? E.water : 1240)) { if (e.m === 'air') this.drop(st, 'Whoops!'); if (e.x < 4430 && e.y > E.water - 10) FX.splash(e.x, E.water, 1); this.terry(st); }
         if (this.wall(st, e.x + Math.sign(e.vx) * r * 0.7, e.y + r) && !(q && q.s.solid)) { e.x = ox; e.vx *= -0.4; }
       }
-      if (e.m === 'loose' && (e.t > 7 || st.phase === 'rex' && e.t > 1.1 || Math.abs(e.x - st.mid) > 620)) this.terry(st);
+      if (e.m === 'loose' && (e.t > (st.phase === 'ride' ? 2.6 : 7) || st.phase === 'rex' && e.t > 1.1 || Math.abs(e.x - st.mid) > 620)) this.terry(st);
     } else if (e.m === 'terry') {
       const k = st.terry; k.t += dt; if (k.t < 1.15) { const u = k.t / 1.15; k.x = st.mid + (1 - u) * 420; k.y = Math.min(F.y, B.y) - 210 - Math.sin(u * 3) * 40; e.x = k.x; e.y = k.y + 44; } else { e.m = 'air'; e.toss = false; e.vx = st.mvx + st.bvx; e.vy = 40; k.go = true; Sfx.play('egPeep'); }
     } else if (e.m === 'stolen' || e.m === 'thief') { const h = st.th; e.x = h.x + h.dir * 52; e.y = h.y - 72; }
@@ -741,7 +741,7 @@ MODES.eggrescue = {
   // ---------- giants, stones, steam
   machines(st, dt) {
     const E = EGGR, [F, B] = st.H, on = k => c => c.on && c.on.k === k, t = st.t;
-    for (const b of st.bronto) { const here = st.H.some(c => c.on && c.on.b === b), n = -4 + Math.sin(t * 1.05 + b.a) * 21; b.n += (n - b.n) * Math.min(1, dt * 3); b.look = approach(b.look, here ? 1 : 0, dt * 2); if (here && !b.said) { b.said = true; Sfx.play('egMoo'); } }
+    for (const b of st.bronto) { const here = st.H.some(c => c.on && c.on.b === b), n = -4 + Math.sin(t * 1.05 + b.a) * 17; b.n += (n - b.n) * Math.min(1, dt * 3); b.look = approach(b.look, here ? 1 : 0, dt * 2); if (here && !b.said) { b.said = true; Sfx.play('egMoo'); } }
     const g = st.gramps, both = on('gramps')(F) && on('gramps')(B); if (both && g.up <= 0 && st.egg.m === 'leaf') { g.go = true; if (!g.moo) { g.moo = true; Sfx.play('egMoo'); FX.splash(4470, E.water, 1.6); this.word('Hold on!', st.mid, F.y - 100, '#ffe9b0', 22); } } if (!both && g.up < 1 && !on('gramps')(F) && !on('gramps')(B) && F.x < 4640) g.go = false;
     g.up = clamp(g.up + dt * (g.go ? 0.2 : -0.3), 0, 1); const u = g.up * g.up * (3 - 2 * g.up); g.y = E.gramps.y0 + (E.gramps.y1 - E.gramps.y0) * u + (g.up > 0 && g.up < 1 ? 0 : Math.sin(t * 1.4) * (g.up ? 1 : 3));
     for (const q of st.plates) { q.dip = (q.dip || 0) * Math.exp(-dt * 6); q.Y = q.y + Math.sin(t * 1.25 + q.ph) * 40 + q.dip; }
@@ -865,7 +865,7 @@ MODES.eggrescue = {
     const sw = E.swoops[st.sk || 0]; if (sw && x > sw[0]) { st.sk = (st.sk || 0) + 1; this.swoop(st); }
     if (st.rex.done && x > 11330 && !st.told.volc) { st.told.volc = true; Sfx.play('egBoom'); fxShake(0.6); st.shake = 1; Lumen.flash('#ff8a3a', 0.8); DINO.toScene('dinoplain'); Lumen.look({ sun: [300, 372], sunCol: '#ffd07a', rays: 0.3, hazeCol: '#f09a5a', shadowTint: '#3a1c3c', lightTint: '#ffdfa8', dayCol: '#ffe8d0' }); st.phase = 'herd'; HUD.chapter('The Volcano!', 'Hop onto the herd'); }
     if (st.told.volc) DINO.erupt = approach(DINO.erupt, x > 21000 ? 0 : 1, dt * 0.8); if (st.herd.t > 24.5 && !st.told.night) { st.told.night = true; DINO.toScene('dinonight'); Lumen.look({ sun: [730, 130], sunCol: '#fff0d0', rays: 0.16, day: 0.84, dayCol: '#dfe8ff', hazeCol: '#8fa8b8', shadowTint: '#101c3c', lightTint: '#fff0d0', vignette: 0.42 }); }
-    Cam.cfg.zoom += ((st.phase === 'ride' ? 1.06 : st.phase === 'rex' ? 1.05 : st.phase === 'nest' ? 1.1 : x > 1950 && x < 4660 ? (st.gramps.go ? 0.86 : 1.02) : x > 5250 && x < 6250 ? 1.12 : 1.26) - Cam.cfg.zoom) * Math.min(1, dt * 1.3); Cam.lead = st.phase === 'rex' ? { x: st.H[1].x - 300, y: st.H[1].y - 150 } : st.phase === 'nest' ? { x: E.nest + 190, y: 480 } : null;
+    Cam.cfg.zoom += ((st.phase === 'ride' ? 1.06 : st.phase === 'rex' ? 1.05 : st.phase === 'nest' ? (st.end < 2.6 ? 1.62 : 1.2) : x > 1950 && x < 4660 ? (st.gramps.go ? 0.86 : 1.02) : x > 5250 && x < 6250 ? 1.12 : 1.26) - Cam.cfg.zoom) * Math.min(1, dt * 1.3); Cam.lead = st.phase === 'rex' ? { x: st.H[1].x - 300, y: st.H[1].y - 150 } : st.phase === 'nest' ? { x: E.nest + (st.end < 2.6 ? 20 : 150), y: st.end < 2.6 ? 752 : 700 } : null;
     if (x > E.nest - 74 && e.m === 'leaf' && st.phase !== 'nest') { st.phase = 'nest'; st.end = 0; e.m = 'nest'; e.t = 0; st.from = [e.x, e.y]; HUD.chapter('Home', 'Your turn, little one'); Sfx.play('egScoop'); }
     if (st.phase === 'nest') {
       const t0 = st.end; st.end += dt; const t = st.end, was = s => t0 < s && t >= s; if (t < 0.7) { const u = t / 0.7; e.x = st.from[0] + (E.nest - st.from[0]) * u; e.y = st.from[1] + (752 - st.from[1]) * u - Math.sin(u * 3.14) * 40; } else { e.x = E.nest; e.y = 752; }
@@ -961,7 +961,7 @@ MODES.eggrescue = {
 
 /* ---------- the music: a warm walking tune, and the same family at a gallop ---------- */
 SONGS.eggwalk = {
-  bpm: 108, vol: 0.3, root: 55, scale: 'major', form: ['A', 'A', 'B', 'A'],
+  bpm: 108, vol: 0.22, root: 55, scale: 'major', form: ['A', 'A', 'B', 'A'],
   inst: { lead: 'flute', bass: 'upright', comp: 'pizz', arp: 'marimba' }, oct: { arp: 1, lead: 1 },
   bass: '0 . . 0 2 . 0 .', comp: '. . x . . . x x', arp: '0 . 2 . 1 . 2 .',
   drums: { t: 'x.....x...x.....', z: 'x.x.x.x.x.x.x.x.', w: '....o.......o..o' },
@@ -971,7 +971,7 @@ SONGS.eggwalk = {
   },
 };
 SONGS.eggrun = {
-  bpm: 158, vol: 0.3, root: 52, scale: 'dorian', form: ['A', 'A', 'B', 'C'],
+  bpm: 158, vol: 0.24, root: 52, scale: 'dorian', form: ['A', 'A', 'B', 'C'],
   inst: { lead: 'brass', bass: 'tuba', arp: 'marimba', comp: 'pizz' }, oct: { arp: 1 },
   bass: '0 0 . 0 0 . 2 .', arp: '0 2 1 2 3 2 1 2', comp: '. x . x . x . x',
   drums: { T: 'x..x..x.x..x..xx', t: '..x..x...x..x...', k: 'x...x...x...x...', z: 'xxx.xxx.xxx.xxx.' },
