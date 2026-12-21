@@ -4074,11 +4074,11 @@ const LEVELS = [
   //
   // ----- BEGIN 16-4 Sprinkle Catch (mode 'sprinkle', js/levels/world16/sprinkle-catch.js) -----
   { name: 'Sprinkle Catch', world: 15, kind: 'versus', mode: 'sprinkle', ownStep: true,
-    // one candy-land arena (MODES.sprinkle runs its own little platformer): the map is only the two spawns
+    // a different corner of candy land each round (MODES.sprinkle runs its own little platformer): the map is only the two spawns
     match: { bestOf: 5 },
-    act: { label: 'bump' },
+    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' },   // (paints all its own ground)
     tagLift: 18,   // name tags clear the basket on each head
-    tip: 'Catch falling candy in your basket! Dodge the bouncy gobstoppers and bump the other one to make them spill.',
+    tip: 'Catch falling candy in your basket! Burst the piñata, dodge the gobstoppers, and be ready when the giant jars tip over.',
     switches: {}, signs: [],
     map: [
       '................................', '................................', '................................',

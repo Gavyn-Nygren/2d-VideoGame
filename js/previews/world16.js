@@ -3,6 +3,10 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // painted pictures for the cards, made once: any paint, or a whole backdrop from the levels' own scenes
+  const pw16Pics = new Map();
+  function pw16Pic(key, w, h, paint) { let cv = pw16Pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pw16Pics.set(key, cv); } return cv; }
+  function pw16Scene(name, wide = 1) { return pw16Pic('scene' + name + wide, 320 * wide, 180, c => { const S = SCENES[name]; c.scale(1 / 3, 1 / 3); for (let i = 0; i < wide; i++) { c.save(); c.translate(i * 960, 0); S.sky(c, 960, 540, Brush.rng(11)); c.restore(); } S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); }); }
   // ----- BEGIN 16-1 Conveyor Belt Chaos preview -----
   // Pip slows the belt from the catwalk lever, Bo hops up, grabs the lollipop and tosses it into the right bin.
   // belt travel (px) at time t: fast (60 px/s) until Pip slows it at 1.0 s, then slow (20 px/s); 160 px a loop,
@@ -390,129 +394,30 @@ if (typeof definePreview === 'function') {
   // ----- END 16-3 Chocolate River Raft preview -----
   //
   // ----- BEGIN 16-4 Sprinkle Catch preview -----
-  // Pip and Bo catch candy from the sprinkle shaker in baskets on their heads; a gobstopper bonks Bo, the spilled candy
-  // goes to Pip, and Pip catches the golden candy to win
-  const pw16sGY = 150, pw16sS = 1.15, pw16sHead = 24 * 1.15;
-  const pw16sGum = ['#ff6f9f', '#7fdc7a', '#ffb347', '#a98bff'];
-  function pw16sCandy(v, kind, x, y, s = 1, t = 0) {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    if (kind === 'mint') {
-      ctx.fillStyle = '#ffe6ea'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-11, -4); ctx.lineTo(-11, 4); ctx.fill(); ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(11, -4); ctx.lineTo(11, 4); ctx.fill();
-      v.fillCircle(0, 0, 6.5, '#ffffff'); ctx.fillStyle = '#ff4d63';
-      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 6, i * Math.PI / 3 + t, i * Math.PI / 3 + 0.5 + t); ctx.closePath(); ctx.fill(); }
-    } else if (kind === 'gold') {
-      v.fillCircle(0, 0, 12, 'rgba(255,214,90,' + (0.25 + 0.15 * Math.sin(t * 9)) + ')');
-      ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-11, -5); ctx.lineTo(-11, 5); ctx.fill(); ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(11, -5); ctx.lineTo(11, 5); ctx.fill();
-      ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.ellipse(0, 0, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#c08a10'; ctx.lineWidth = 1.2; ctx.stroke();
-      v.star(0, 0, 3.5, '#fff7d0');
-    } else {
-      ctx.fillStyle = pw16sGum[(kind | 0) % 4]; ctx.beginPath(); ctx.moveTo(-6.5, 4.5); ctx.quadraticCurveTo(-6.5, -7, 0, -6.5); ctx.quadraticCurveTo(6.5, -7, 6.5, 4.5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.75)'; v.circle(-2.5, -1.5, 0.9); ctx.fill(); v.circle(2, -3, 0.9); ctx.fill(); v.circle(1, 1.5, 0.9); ctx.fill();
-    }
-    ctx.restore();
-  }
-  // a woven basket on a head (feet at x, y), with n candies peeking out
-  function pw16sBasket(v, x, y, n, gold, tilt = 0) {
-    const ctx = v.ctx, top = y - pw16sHead;
-    ctx.save(); ctx.translate(x, top + 1); ctx.rotate(tilt);
-    for (let i = 0; i < Math.min(n, 5); i++) pw16sCandy(v, i === 4 && gold ? 'gold' : i % 2 ? 'mint' : i, ((i * 37) % 5 - 2) * 3.4, -11 - i * 1.4, 0.55);
-    ctx.fillStyle = '#d9a05b'; ctx.beginPath(); ctx.moveTo(-13, -10); ctx.lineTo(13, -10); ctx.lineTo(9, 0); ctx.lineTo(-9, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(120,70,30,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = -9; i <= 9; i += 4.5) { ctx.moveTo(i, -9); ctx.lineTo(i * 0.75, -1); } ctx.moveTo(-11, -5); ctx.lineTo(11, -5); ctx.stroke();
-    ctx.fillStyle = '#f2c88a'; v.rr(-15, -12.5, 30, 4, 2); ctx.fill();
-    ctx.restore();
-  }
-  function pw16sShaker(v, x, shake) {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, 14); ctx.rotate(shake ? Math.sin(shake * 60) * 0.2 : 0);
-    ctx.fillStyle = 'rgba(255,240,248,0.95)'; v.rr(-11, 0, 22, 18, 6); ctx.fill();
-    const sc = ['#ff5f8f', '#ffd23f', '#5fd0ff', '#8be07f', '#c58bff'];
-    for (let i = 0; i < 12; i++) { ctx.fillStyle = sc[i % 5]; ctx.fillRect(-8 + (i * 5) % 16, 3 + (i * 3) % 12, 3.5, 1.5); }
-    ctx.fillStyle = '#ff6fa8'; v.rr(-12, 17, 24, 7, 3); ctx.fill();
-    ctx.fillStyle = '#ffffff'; v.circle(0, 9, 5); ctx.fill();
-    ctx.fillStyle = v.c.ink; v.circle(-2, 8, 0.9); ctx.fill(); v.circle(2, 8, 0.9); ctx.fill();
-    ctx.restore();
-  }
-  function pw16sGob(v, x, y, r, rot) {
-    const ctx = v.ctx, cols = ['#5fc8ff', '#ff6fa8', '#ffe066', '#ffffff'];
-    ctx.save(); ctx.translate(x, y); ctx.save(); ctx.rotate(rot);
-    for (let i = 0; i < 4; i++) v.fillCircle(i * r * 0.08, 0, r * (1 - i * 0.22), cols[i]);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(90,40,80,0.45)'; ctx.lineWidth = 1.2; v.circle(0, 0, r); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.ellipse(0, 2, r * 0.55, r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(-3, 1.5, 1.6, Math.PI + 0.3, -0.3); ctx.stroke(); ctx.beginPath(); ctx.arc(3, 1.5, 1.6, Math.PI + 0.3, -0.3); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 3, 2.2, 0.2, Math.PI - 0.2); ctx.stroke();
-    ctx.restore();
-  }
-  // where a candy dropped from the shaker at (x, t0) is at time t (null before it drops); it reaches the basket at t1
-  const pw16sFall = (v, t, t0, t1, x, yEnd) => (t < t0 || t > t1 ? null : { x, y: v.lerp(42, yEnd, v.ease.in(v.seg(t, t0, t1))) });
+  // The shop's shaker drops sweets into the baskets; both jump for the piñata pig, it bursts, and the big jars tip over.
   definePreview('Sprinkle Catch', {
-    blurb: 'Catch falling candy in your basket while giant gobstoppers bounce around!',
-    loop: 6,
-    still: 4.9,
+    blurb: 'Catch falling candy in your basket, burst the piñata and grab all you can when the giant jars tip over!',
+    loop: 7, still: 4.35,
     draw(v, t) {
-      const ctx = v.ctx, gy = pw16sGY, catchY = gy - pw16sHead - 6;
-      v.sky(); v.sun(v.W - 40, 70, 12); v.hills(gy - 24);
-      // lollipop trees
-      for (const [lx, lc] of [[34, '#ffe066'], [150, '#9fe7ff'], [290, '#c9b0ff']]) { v.line(lx, gy - 30, lx, gy - 8, '#fff8f0', 2); v.fillCircle(lx, gy - 34, 8, lc); ctx.strokeStyle = '#ff7fae'; ctx.lineWidth = 2; v.circle(lx, gy - 34, 4.5); ctx.stroke(); }
-      // chocolate floor with frosting and sprinkles
-      ctx.fillStyle = '#7a4a32'; ctx.fillRect(0, gy, v.W, v.H - gy);
-      ctx.fillStyle = '#fff4fa'; ctx.beginPath(); ctx.moveTo(0, gy - 1);
-      for (let x = 0; x <= v.W; x += 16) { ctx.lineTo(x, gy + 4); ctx.quadraticCurveTo(x + 4, gy + 10 + (x / 16 % 2) * 2, x + 8, gy + 4); }
-      ctx.lineTo(v.W, gy - 1); ctx.closePath(); ctx.fill();
-      const sc = ['#ff5f8f', '#ffd23f', '#5fd0ff', '#8be07f'];
-      for (let x = 6; x < v.W; x += 13) { ctx.fillStyle = sc[(x / 13 | 0) % 4]; ctx.fillRect(x, gy + 1 + (x % 3), 4, 1.5); }
-      // a wafer up on the left
-      ctx.fillStyle = '#d99a52'; v.rr(14, 96, 70, 8, 3); ctx.fill(); ctx.fillStyle = '#ff9ccf'; v.rr(12, 93, 74, 5, 2.5); ctx.fill();
-      // the licorice rail and the shaker
-      v.line(0, 12, v.W, 12, '#7a1f3d', 4);
-      const shX = t < 1.1 ? 110 : t < 1.5 ? v.lerp(110, 225, v.ease.inOut(v.seg(t, 1.1, 1.5))) : t < 2.6 ? 225 : t < 3.5 ? v.lerp(225, 160, v.ease.inOut(v.seg(t, 2.6, 3.5))) : 160;
-      const shaking = t < 0.3 ? t : t > 1.5 && t < 1.7 ? t : t > 3.6 && t < 3.9 ? t : 0;
-      pw16sShaker(v, shX, shaking);
-      // Pip: catches a mint, scoops two spilled candies, catches the golden candy
-      const pipX = t < 1.1 ? v.lerp(78, 110, v.ease.out(v.seg(t, 0, 0.8))) : t < 3.2 ? 110 + Math.sin(t * 3) * 3 : t < 3.75 ? v.lerp(110, 168, v.ease.inOut(v.seg(t, 3.2, 3.75))) : 168 - 8 * v.ease.inOut(v.seg(t, 3.75, 4.3));
-      const pipN = (t >= 1.1 ? 1 : 0) + (t >= 3.45 ? 1 : 0) + (t >= 3.7 ? 1 : 0) + (t >= 4.7 ? 1 : 0);
-      const win = v.seg(t, 4.7, 6), pipHop = t > 4.75 ? v.hop(v.phase(t - 4.75, 0.5), 10) : 0;
-      // Bo: catches a gumdrop, gets bonked (Boing!) and spills two
-      const bonk = v.seg(t, 2.9, 3.3), boX = t < 1.7 ? v.lerp(258, 225, v.ease.out(v.seg(t, 0, 1.4))) : t < 2.9 ? 225 : t < 3.3 ? v.lerp(225, 198, bonk) : t < 3.9 ? 198 : v.lerp(198, 232, v.ease.inOut(v.seg(t, 3.9, 4.5)));
-      const boY = gy + (t > 2.9 && t < 3.3 ? v.hop(bonk, 22) : 0), dizzy = t > 2.9 && t < 3.9;
-      const boN = t < 2.4 ? 1 : t < 2.9 ? 2 : 0; // (Bo had one already: the bonk spills both)
-      v.shadow(pipX, gy, 12); v.shadow(boX, gy, 12);
-      v.hero(0, pipX, gy + pipHop, { s: pw16sS, face: t > 3.2 && t < 3.75 ? 1 : t > 3.75 && t < 4.3 ? -1 : 1, mood: win > 0 ? 'joy' : 'happy', sq: pipHop ? -0.1 : 0 });
-      pw16sBasket(v, pipX, gy + pipHop, pipN, t >= 4.7, t > 1.05 && t < 1.3 ? -0.2 : 0);
-      v.hero(1, boX, boY, { s: pw16sS, face: -1, mood: dizzy ? 'dizzy' : win > 0.2 ? 'happy' : 'happy' });
-      pw16sBasket(v, boX, boY, boN, false, dizzy ? Math.sin(t * 20) * 0.2 : 0);
-      // falling candy
-      let c = pw16sFall(v, t, 0.3, 1.1, 110, catchY); if (c) pw16sCandy(v, 'mint', c.x, c.y, 1, t * 3);
-      c = pw16sFall(v, t, 1.7, 2.4, 225, catchY); if (c) pw16sCandy(v, 1, c.x, c.y);
-      c = pw16sFall(v, t, 3.9, 4.7, 160, catchY); if (c) pw16sCandy(v, 'gold', c.x, c.y, 1.15, t);
-      // the spilled candy flies out of Bo's basket and lands by Pip
-      for (const [k, lx, pick] of [[0, 172, 3.7], [1, 150, 3.45]]) {
-        if (t < 2.9 || t >= pick) continue;
-        const f = v.seg(t, 2.9, 3.3), x = v.lerp(225, lx, f), y = v.lerp(gy - pw16sHead - 8, gy - 6, f) + v.hop(f, 26);
-        pw16sCandy(v, k ? 'mint' : 2, x, y + (f >= 1 ? Math.sin(t * 6 + k) : 0), 1, t * 2);
-      }
-      // the gobstopper rolls in bouncing, bonks Bo, bounces away
-      if (t > 1.9 && t < 4.1) {
-        const gx = t < 2.9 ? v.lerp(345, 246, v.seg(t, 1.9, 2.9)) : v.lerp(246, 350, v.seg(t, 2.9, 4.1));
-        const gyB = gy - 13 - Math.abs(Math.sin((t - 1.9) * Math.PI * 1.6)) * 46;
-        v.shadow(gx, gy, 14);
-        pw16sGob(v, gx, gyB, 13, -t * 4);
-      }
-      // words
-      const word = (str, x, y, a, b, col, size = 12) => { const k = v.seg(t, a, b); if (k > 0 && k < 1) { ctx.save(); ctx.globalAlpha *= 1 - k * k; v.label(str, x, y - 12 * k, size, col); ctx.restore(); } };
-      word('+2', 110, catchY - 16, 1.1, 1.9, '#ff6f7f');
-      word('+1', 225, catchY - 16, 2.4, 3.1, '#ffffff');
-      word('Boing!', 222, catchY - 22, 2.9, 3.9, '#ffffff', 14);
-      word('Scoop!', 160, catchY - 16, 3.45, 4.2, '#ffffff');
-      word('Golden! +5', 160, catchY - 22, 4.7, 5.5, v.c.gold, 13);
-      if (win > 0) { v.confetti(pipX, gy - 40, v.seg(t, 4.75, 5.9), 20); if (t > 5.1) v.pill('Pip wins!', v.W / 2, 50, { size: 13, col: v.c.gold }); }
-      // the score
-      const sp = 2 * (t >= 1.1) + 1 * (t >= 3.45) + 2 * (t >= 3.7) + 5 * (t >= 4.7), sb = boN;
-      v.pill('Pip ' + sp, 8, v.H - 14, { size: 10, align: 'left', col: v.c.pip });
-      v.pill(sb + ' Bo', v.W - 8, v.H - 14, { size: 10, align: 'right', col: v.c.bo });
+      const ctx = v.ctx, gy = 156, S = 1.1, late = t > 5;
+      const back = pw16Scene(t < 3.6 ? 'w16shop' : 'w16shop'); ctx.drawImage(back, -6 - 4 * Math.sin(t * 0.5), 0, 336, 189);
+      ctx.drawImage(pw16Pic('floor', 320, 30, c => { c.save(); c.scale(1 / 3, 1 / 3); c.translate(0, 12); const g = c.createLinearGradient(0, 0, 0, 80); g.addColorStop(0, '#e8b877'); g.addColorStop(1, '#a86a34'); c.fillStyle = g; c.fillRect(0, 0, 960, 90); c.fillStyle = '#fff1dc'; c.fillRect(0, 42, 960, 9); SW.drip(c, -6, 966, -3, 32, '#ff8fbf', 5); const R = Brush.rng(3); for (let i = 0; i < 90; i++) SW.sprinkle(c, R(0, 960), R(2, 10), 11, R(-1, 1), R.pick(SW.SPR)); c.restore(); }), 0, gy - 4, 320, 30);
+      ctx.drawImage(pw16Pic('rail', 320, 6, c => { c.fillStyle = '#5a1a30'; c.fillRect(0, 0, 320, 5); c.fillStyle = '#c0436a'; for (let x = 0; x < 320; x += 6) c.fillRect(x, 1, 3, 2.4); }), 0, 12, 320, 6);
+      const candy = (kind, x, y, k = 1, rot = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k * 0.62, k * 0.62); ctx.drawImage(pw16Pic('c' + kind, 40, 40, c => { c.translate(20, 20); if (kind === 'mint') SW.lolly(c, 0, 0, 11, '#f0304a', '#ffffff', 0); else if (kind === 'cup') SW.cupcake(c, 0, 13, 26, '#ff9ccf', 3); else if (kind === 'gold') { c.fillStyle = '#ffdf6a'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 6, 0); c.lineTo(q * 19, -8); c.lineTo(q * 19, 8); c.fill(); } SW.ball(c, 0, 0, 11, '#ffbe1f'); } else SW.ball(c, 0, 0, 10, SW.GUM[kind]); }), -20, -20, 40, 40); ctx.restore(); };
+      const basket = (id, x, y, n, tilt = 0) => { ctx.save(); ctx.translate(x, y - 27 * S); ctx.rotate(tilt); for (let i = 0; i < Math.min(9, n); i++) { const r = i < 5 ? 0 : 1; candy([0, 'mint', 3, 4, 'cup', 1, 2, 'gold', 5][i], (i - (r ? 6.5 : 2)) * 5.4, -9 - r * 5, 0.8); } ctx.fillStyle = '#a8703a'; ctx.beginPath(); ctx.moveTo(-15, -9); ctx.lineTo(15, -9); ctx.lineTo(11, 1); ctx.lineTo(-11, 1); ctx.fill(); ctx.fillStyle = '#d9a05b'; for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) ctx.fillRect(-12 + q * 4.2 + (r & 1) * 1.5, -8 + r * 3, 3, 2); ctx.fillStyle = PCOL[id]; v.rr(-16.5, -11.5, 33, 3.6, 1.8); ctx.fill(); ctx.restore(); };
+      const sx = v.lerp(70, 250, 0.5 + 0.5 * Math.sin(t * 1.7)); ctx.save(); ctx.translate(sx, 15); ctx.rotate(Math.sin(t * 24) * 0.08); ctx.fillStyle = 'rgba(210,236,245,0.6)'; v.rr(-11, 0, 22, 17, 5); ctx.fill(); for (let i = 0; i < 16; i++) { ctx.fillStyle = SW.SPR[i % 7]; ctx.fillRect(-9 + (i * 5) % 17, 4 + (i * 3) % 11, 3.6, 1.6); } ctx.fillStyle = '#e4527f'; v.rr(-12, 16, 24, 6, 3); ctx.fill(); ctx.restore();
+      // the pig: down on its rope, two hits, then it bursts
+      const hit = [2.6, 3.25, 3.9], pop = t > hit[2], sw = t > 1.6 ? Math.sin((t - 1.6) * 5) * 0.25 : 0;
+      if (t > 1.1 && !pop) { const u = v.ease.out(v.seg(t, 1.1, 1.7)), py = v.lerp(-20, 84, u), px = 160 + sw * 34; v.line(160, 14, px, py - 12, '#ffd873', 1.6); ctx.save(); ctx.translate(px, py); const h = hit.some(q => t > q && t < q + 0.14) ? 1 : 0; ctx.rotate(-sw + h * 0.2); ctx.scale(1 + h * 0.12, 1 - h * 0.12); ctx.drawImage(pw16Pic('pig', 72, 56, c => { c.translate(34, 28); c.fillStyle = '#a82a62'; for (const x of [-11, -3, 6, 13]) c.fillRect(x, 12, 5, 9); c.save(); c.beginPath(); c.ellipse(0, 0, 23, 17, 0, 0, 6.3); c.clip(); ['#ff5f9e', '#ffd23f', '#3fc8c0', '#ff8a4a', '#ff5f9e', '#ffd23f'].forEach((q, i) => { c.fillStyle = q; c.fillRect(-24, -18 + i * 6, 48, 7); c.fillStyle = 'rgba(80,10,50,0.25)'; for (let x = -24; x < 24; x += 4) c.fillRect(x, -15 + i * 6, 1, 4); }); c.restore(); c.fillStyle = '#c23a72'; c.beginPath(); c.moveTo(8, -13); c.lineTo(11, -24); c.lineTo(17, -13); c.fill(); c.fillStyle = '#ff9cc4'; c.beginPath(); c.ellipse(23, 0, 7.5, 6.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#8f2456'; circleOn(c, 21.4, 0, 1.3); c.fill(); circleOn(c, 25.4, 0, 1.3); c.fill(); c.fillStyle = '#fff'; circleOn(c, 14, -5, 3.2); c.fill(); c.fillStyle = '#2c2038'; circleOn(c, 15, -5, 1.6); c.fill(); }), -36, -30, 72, 56); ctx.restore(); }
+      if (pop) { const u = t - hit[2]; for (let i = 0; i < 13; i++) { const a = -1.57 + (i - 6) * 0.21, x = 160 + Math.cos(a) * 120 * u + (i - 6) * 7 * u, y = 84 + Math.sin(a) * 110 * u + 190 * u * u; if (y < gy - 5) candy(i === 6 ? 'gold' : i % 4 === 0 ? 'mint' : i % 7, x, y, 1, u * 5 + i); } if (u < 0.3) { ctx.fillStyle = `rgba(255,244,200,${0.7 - u * 2.3})`; ctx.beginPath(); ctx.arc(160, 84, 20 + u * 160, 0, 6.3); ctx.fill(); } if (u < 1) v.confetti(160, 80, u, 26); }
+      // the flood of the last seconds
+      if (late) { const u = t - 5, tip = v.ease.out(v.seg(u, 0.1, 0.5)); for (const s of [1, -1]) { ctx.save(); ctx.translate(s > 0 ? 0 : v.W, 0); ctx.scale(s, 1); ctx.translate(v.lerp(-40, 16, v.seg(u, 0, 0.3)), 52); ctx.rotate(tip * 1.9); ctx.drawImage(pw16Pic('jar', 46, 62, c => SW.jar(c, 23, 60, 40, 54, 'gum', 9, { lid: 0, fill: 0.9, label: 0 })), -23, -42, 46, 62); ctx.restore(); } for (let i = 0; i < 34; i++) { const b = u - 0.45 - i * 0.045; if (b < 0) continue; const s = i & 1 ? 1 : -1, x = (s > 0 ? 40 : v.W - 40) + s * b * (30 + (i * 37) % 130), y = 62 + 26 * b + 78 * b * b; if (y < gy - 5) candy(i % 7, x, y); } }
+      const jump = (a, k) => (t > a && t < a + 0.6 ? v.hop((t - a) / 0.6, k) : 0), px = t < 2.3 ? v.lerp(70, 146, v.ease.inOut(v.seg(t, 0.3, 2.1))) : v.lerp(146, 112, v.ease.inOut(v.seg(t, 4.2, 5.2))) + (late ? Math.sin(t * 5) * 16 : 0), bx = t < 3 ? v.lerp(252, 178, v.ease.inOut(v.seg(t, 0.6, 2.4))) : v.lerp(178, 214, v.ease.inOut(v.seg(t, 4.2, 5.2))) + (late ? Math.sin(t * 5 + 2) * 16 : 0);
+      const py = gy + jump(2.3, 30) + jump(3.6, 34), by = gy + jump(2.95, 32);
+      v.shadow(px, gy, 11); v.shadow(bx, gy, 11); v.hero(0, px, py, { s: S, face: 1, mood: pop ? 'joy' : 'happy' }); v.hero(1, bx, by, { s: S, face: -1, mood: pop ? 'joy' : 'happy' });
+      basket(0, px, py, t < 1 ? 2 : pop ? Math.floor(4 + (t - 3.9) * 3) : 4, Math.sin(t * 7) * 0.05); basket(1, bx, by, t < 1.4 ? 1 : pop ? Math.floor(3 + (t - 3.9) * 3) : 3, Math.sin(t * 7 + 1) * 0.05);
+      if (t < 2) for (const [k, x, a] of [['mint', 92, 0], [3, 224, 0.4], ['cup', 180, 0.9]]) { const u = (t - a) / 1.1; if (u > 0 && u < 1) candy(k, x, v.lerp(38, gy - 40, u), 1, u * 3); }
+      if (pop && t < 4.9) v.label('Candy everywhere!', 160, 60, 15, v.c.gold); if (t > 5.2) v.label('Gumball flood!', 160, 44, 17, v.c.gold);
     },
   });
   // ----- END 16-4 Sprinkle Catch preview -----

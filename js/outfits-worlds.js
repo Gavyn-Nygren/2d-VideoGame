@@ -177,9 +177,9 @@ defineOutfit('candyraft', { // Chocolate River Raft
   from: 'candy', pip: [['chef', { band: '#ff8fc7' }], ['lifevest', { col: '#ff8fc7' }]],
   bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['lifevest', { col: '#ffd23f' }]],
 });
-defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so bibs and bow ties only
-  pip: [['bib', { col: '#fff', check: '#ff8fc7' }], ['bowtie', { col: '#ff8fc7' }]],
-  bo: [['bib', { col: '#fff', check: '#7dd8ff' }], ['bowtie', { col: '#7dd8ff' }]],
+defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so shop aprons and bow ties only
+  pip: [['apron', { col: '#fff1dc', trim: '#3fae5a', pocket: '#3fae5a' }], ['bowtie', { col: '#3fae5a' }]],
+  bo: [['apron', { col: '#fff1dc', trim: '#c9428a', pocket: '#c9428a' }], ['bowtie', { col: '#c9428a' }]],
 });
 
 /* ---------- World 17 Jungle Jamboree ---------- */
