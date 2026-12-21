@@ -1,1328 +1,616 @@
-/* Pip & Bo - Level 33-3 Blizzard Whiteout (team, World 33 Storm Chasers). */
+/* Pip & Bo - 33-3 Blizzard Whiteout (rebuilt Dec 2026): the storm beacon in the valley has gone out, and the way there is
+   over the mountain. One long trip, one job each all the way:
+     Pip has the FLARES: action throws one (it aims itself at what is near). Light in the storm, melts icicles, lures what
+     swims under the ice, blinds what lives in the cave, lights lamps.
+     Bo has the PICK: action swings it. Breaks blue ice; holding jump against blue ice on a cliff climbs it.
+     They are roped together: whoever is up on a ledge has the other on the rope (hold jump under the ledge).
+   1 Base Camp         a brazier, a wall of ice, a curtain of icicles.
+   2 The Ice Cliff     three pitches: Bo climbs, Pip melts what hangs in the way and shoots the falling snow to bits.
+   3 The Frozen Lake   a narwhal hunts under the ice. It strikes at whoever stands still, unless there is a flare to chase.
+   4 The Yeti's Cave   blind it with a flare, then break the two ice pillars that hold up its roof.
+   5 The Sled Run      its roar wakes the whole mountain: down 4 km of slope with the avalanche (and the yeti on it) behind.
+                       One jump press hops, both together leap; the pick smashes ice, the flare melts icicles.
+   6 Storm Station     the worst of the whiteout. Light the trail lamps, thaw the lift, free the beacon, light it, and the
+                       storm is over.
+   Paintings: js/levels/world33/blizzard-art.js. Computer partner: js/cpu/levels/world33/blizzard-whiteout.js. */
 'use strict';
 
-/* ===== 33-3 Blizzard Whiteout (mode 'whiteout', team, scrolls right, Gavyn's pick) =====
-   A mountain road in a total whiteout. Pip and Bo are roped together; one has the only flare, the other the ice pick.
-   You only see inside the flare's glow; everything else is blowing white. Lightning (every 6-9 s) thins the snow for a
-   moment, so you get a quick look ahead.
-   World px: x grows to the right along the road (st.camX follows the middle of the pair), y is screen y (no vertical
-   scroll). The ground is a line of points (st.pts); icy slopes go up 100 px, gentle slopes go down. The mode owns the
-   tick, the camera and the picture (def.ownStep + ownHUD + noFalls); the engine grid is only spawns.
-   THE ROPE: 170 px. At full stretch it holds both: neither can go further (a hero crouching or bracing is an anchor).
-   FLARE HERO (G.mst.flare): HOLD the action to raise the flare: light 240 px instead of 150, but it burns twice as
-     fast and the hero walks at half speed (and jumps short). A flare lasts 35 s; orange crates on the road hold fresh
-     ones (walk into one). When it is out the light shrinks to a 62 px glow.
-   ICE HERO (G.mst.ice): TAP the action to swing the pick (it turns round if the target is behind): ice walls break in
-     3 hits, an icy slope needs 2 hits to chip steps into it (before that you slide back down), a snow drift (half
-     speed) clears in 2, an icicle smashes in 1. HOLD the action on a snowed-in crate to dig it out.
-   Both run, jump (▲) and crouch (hold ▼).
-   CREVASSES (and holes in the lake ice): fall in and the rope catches you for 1 s: if the partner presses the action
-     in that second they BRACE, and the fallen one climbs out (hold ▲ to climb faster) on the partner's side. If not,
-     both slide back to the last cairn (a slip).
-   GUSTS: a whistle and streaks 1.2 s before, then 1 s of wind that blows anyone not crouching back 120 px (maybe into
-     a crevasse). A raised flare gutters in a gust (-4 s of burn).
-   ICICLES hang from rock overhangs, shake when someone walks under them and fall 0.8 s later (bonk, a short stun):
-     the leader trips them and the one behind gets hit, unless the ice hero smashes them first.
-   THIN ICE (Frozen Lake): every 40 px of lake cracks when first stepped on and breaks 2.8 s later. Keep moving.
-   THE YETI (The Pass, Summit Station): comes out of the snow at the edge of the light. It won't step into the light
-     (it shields its eyes and blocks the road), but a hero outside the light gets a snowball (thrown back 150 px).
-     Raise the flare: in the big light it runs off.
-   COLD: a shared meter that drains slowly, faster standing still or in the dark. Both at a cairn (a little fire) warm
-     up, and it becomes the checkpoint (a burnt-out flare is relit there, half full). Empty: both are brought back to the last cairn (a slip).
-   STRETCHES (the jobs swap): The Trailhead, Frozen Lake, The Pass, Summit Station (ends at the weather hut: either
-     presses the action at its switch and the beacon clears the whole sky).
-   SNOW PROBES: 16 flagged poles (some up on rocks: jump). GOLD HELP (3 slips / bonks / snowballs in a stretch, only
-   while both are playing): a gold lantern, 240 px of light that never burns out, for the rest of the stretch.
-   MEDAL (MODES.whiteout.medals, js/medals.js): Gold <= 200 s with 12+ probes, Silver <= 350 s.
-   MODES.whiteout.plan(st) says what each hero should do now, using only what has been lit or shown by lightning (the
-   prompts, the HUD chips and the computer brain read it). Sounds are Sfx.extra.whiteout*. */
-(() => {
-  const K = STORMCHASE, TAU = Math.PI * 2, FONT = K.FONT;
-  const S = {
-    base: 440, g: 1700, jumpV: 560, runV: 170, acc: 1800, maxFall: 900, rope: 170, burn: 35, lightR: 150, raisedR: 240, outR: 62,
-    lanternR: 240, catchT: 1.0, climbV: 130, climbAuto: 45, slipT: 1.4, swingT: 0.3, swingCd: 0.34, reach: 50, iceReach: 64,
-    wallHits: 3, chipHits: 2, driftHits: 2, digT: 1.3, gustWarn: 1.2, gustBlow: 1.0, gustPush: 120, trip: 28, shakeT: 0.8,
-    tileT: 2.8, tileW: 40, cold: 1 / 85, cairnR: 70, yetiV: 80, idleWait: 12, goldT: 200, silverT: 350, slopeW: 120, downW: 160, rise: 100,
-  };
-
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.flare = def.flare || 0; st.ice = 1 - st.flare; st.def = def; st.title = def.title || '';
-    st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false; st.beacon = 0;
-    st.rc = { bad: 0 }; st.segStart = G.time; st.goldUsed = false; st.lantern = false;
-    st.stats.flares++;
-    build(st, def);
-    st.check = 120; st.cold = 1; st.burn = S.burn; st.lightR = S.lightR; st.raised = false;
-    st.gust = { ph: 'none', t: 0, next: def.gust ? def.gust[0] : 1e9 };
-    place(st, st.check);
-    st.camX = 0; st.stT = 0;
-    K.fx(st); labels(st); mirror(st);
+const BZ = {
+  faces: [[37, 60, 54], [46, 54, 48], [55, 48, 42]],        // cliff faces: column, foot row, top row
+  lake: [63, 112], ridges: [78, 97],
+  cave: [123, 158], yeti: 151.5 * T, pillars: [133.5 * T, 143 * T],
+  sledX: 164.5 * T, x0: 169 * T, y0: 42 * T, len: 19020,
+  gaps: [[1300, 1410], [3100, 3220], [5300, 5540, 1], [7600, 7720], [9900, 10010], [11600, 11850, 1], [13290, 13400], [15100, 15340, 1], [17150, 17770, 2]],
+  bars: [2300, 6300, 9300, 11080, 15900], curts: [4000, 7000, 10600, 14400], stops: [0, 4650, 8250, 12450, 16250],
+  tunnel: [8700, 12150], pond: [12750, 13950], ramp: [16790, 17150],
+};
+// the slope's height every 10 px, from its steepness along the way
+BZ.H = (() => {
+  const A = [0], sm = (d, a, b) => { const u = clamp((d - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }; let y = 0;
+  for (let i = 1; i <= BZ.len / 10; i++) {
+    const d = i * 10; let s = 0.2 + 0.07 * Math.sin(d / 700) + 0.05 * Math.sin(d / 260 + 1); s *= sm(d, 0, 500);
+    s += (0.17 - s) * sm(d, 8500, 8800) * (1 - sm(d, 12100, 12400)); s += (0.012 - s) * sm(d, 12600, 12800) * (1 - sm(d, 13900, 14100));
+    s += (-0.34 - s) * sm(d, 16700, 16900) * (d < BZ.ramp[1] ? 1 : 0); if (d > BZ.ramp[1]) s = d < 17770 ? 0.36 : 0.2 * (1 - sm(d, 17900, 18500));
+    for (const g of BZ.gaps) if (!g[2] || g[2] < 2) if (d > g[0] && d <= g[1]) s += 0.16;
+    y += s * 10; A.push(y);
   }
-  function labels(st) { const w = []; w[st.flare] = 'flare'; w[st.ice] = 'pick'; K.actLabels(w, 'flare'); }
-  function build(st, def) {
-    const F = def.feats.slice().sort((a, b) => a.x - b.x);
-    st.len = def.len; st.endX = def.len - 60;
-    // the ground line
-    let y = S.base;
-    const pts = [[-400, y]];
-    st.slopes = [];
-    for (const f of F) {
-      if (f.k === 'up') { pts.push([f.x, y]); y -= S.rise; pts.push([f.x + S.slopeW, y]); st.slopes.push({ x0: f.x, x1: f.x + S.slopeW, yLo: y + S.rise, yHi: y, chips: 0, chipped: false, seen: false }); }
-      if (f.k === 'down') { pts.push([f.x, y]); y += S.rise; pts.push([f.x + S.downW, y]); }
-    }
-    pts.push([def.len + 600, y]);
-    st.pts = pts;
-    const gy = x => groundY(st, x);
-    st.gaps = F.filter(f => f.k === 'crev').map(f => ({ x0: f.x, x1: f.x + f.w, y: gy(f.x), seen: false }));
-    st.walls = F.filter(f => f.k === 'wall').map(f => ({ x: f.x, w: 34, h: 120, y: gy(f.x), hits: 0, gone: false, seen: false, shake: 0 }));
-    st.icicles = F.filter(f => f.k === 'icicle').map(f => ({ x: f.x, y0: gy(f.x) - 150, st: 'hang', t: 0, y: 0, vy: 0, seen: false }));
-    st.drifts = F.filter(f => f.k === 'drift').map(f => ({ x0: f.x, x1: f.x + f.w, y: gy(f.x), hits: 0, gone: false, seen: false }));
-    st.crates = F.filter(f => f.k === 'crate').map(f => ({ x: f.x, y: gy(f.x), buried: !!f.buried, dig: 0, taken: false, seen: false }));
-    st.cairns = F.filter(f => f.k === 'cairn').map(f => ({ x: f.x, y: gy(f.x), lit: false }));
-    st.rocks = [];
-    st.probes = F.filter(f => f.k === 'probe').map(f => {
-      const g0 = gy(f.x);
-      if (f.high) { const r = { x0: f.x - 30, x1: f.x + 30, y: g0 - 58 }; st.rocks.push(r); return { x: f.x, y: r.y, got: false, rock: r, seen: false }; }
-      return { x: f.x, y: g0, got: false, rock: null, seen: false };
-    });
-    const lake = F.find(f => f.k === 'lake');
-    st.lake = lake ? { x0: lake.x, x1: lake.x1, y: gy(lake.x), tiles: [] } : null;
-    if (st.lake) for (let x = lake.x; x < lake.x1; x += S.tileW) st.lake.tiles.push({ x0: x, x1: Math.min(lake.x1, x + S.tileW), t: -1, hole: false });
-    st.yetis = F.filter(f => f.k === 'yeti').map(f => ({ at: f.x, st: 'wait', x: 0, t: 0, seen: false, back: 0 }));
-    const hut = F.find(f => f.k === 'hut');
-    st.hut = hut ? { x: hut.x, y: gy(hut.x) } : null;
-    if (st.hut) st.endX = hut.x;
-  }
-  function groundY(st, x) {
-    const p = st.pts;
-    for (let i = 1; i < p.length; i++) if (x <= p[i][0]) { const a = p[i - 1], b = p[i]; return K.lerp(a[1], b[1], clamp((x - a[0]) / (b[0] - a[0]), 0, 1)); }
-    return p[p.length - 1][1];
-  }
-  // a crevasse or a lake hole under x: { x0, x1 } (lake holes next to each other count as one), else null
-  function gapAt(st, x) {
-    for (const g of st.gaps) if (x > g.x0 + 3 && x < g.x1 - 3) return g;
-    if (st.lake && x > st.lake.x0 && x < st.lake.x1) {
-      const T = st.lake.tiles, i = Math.floor((x - st.lake.x0) / S.tileW), tl = T[i];
-      if (tl && tl.hole) {
-        let a = i, b = i;
-        while (a > 0 && T[a - 1].hole) a--;
-        while (b < T.length - 1 && T[b + 1].hole) b++;
-        const g = { x0: T[a].x0, x1: T[b].x1, lake: true };
-        if (x > g.x0 + 3 && x < g.x1 - 3) return g;
-      }
-    }
-    return null;
-  }
-  // the floor under a hero's feet: the ground (unless a gap) or the top of a rock (one-way, from above)
-  function floorAt(st, x, y) {
-    let f = gapAt(st, x) ? null : groundY(st, x);
-    for (const r of st.rocks) if (x > r.x0 - 4 && x < r.x1 + 4 && y <= r.y + 8 && (f === null || r.y < f)) f = r.y;
-    return f;
-  }
-  function place(st, x) {
-    st.h = [0, 1].map(id => {
-      const hx = x + (id === st.flare ? 30 : 0);
-      return { id, x: hx, px: hx, y: groundY(st, hx), vx: 0, vy: 0, face: 1, grounded: true, st: 'free', t: 0, sq: 0, stun: 0, pushT: 0, swing: 0, swingCd: 0, dig: false };
-    });
-    st.catch = null; st.slipT = 0;
-  }
-
-  /* ---------- the tick ---------- */
-  function tick(st, dt) {
-    if (!st.pts) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 2);
-    if (!st.waiting && G.introT <= 0) {
-      const was = st.bolt ? st.bolt.t : 9;
-      K.bolts(st, dt, [6, 9]);
-      if (st.bolt.t < was) reveal(st);
-    }
-    st.reveal = Math.max(0, (st.reveal || 0) - dt / 1.6);
-    if (live) {
-      st.stT += dt;
-      if (st.slipT > 0) slipStep(st, dt);
-      else {
-        flare(st, dt);
-        gusts(st, dt);
-        for (const h of st.h) { if (st.slipT > 0) break; h.px = h.x; hero(st, h, dt); }
-        if (st.slipT <= 0) { tether(st); catchStep(st, dt); }
-        if (st.slipT <= 0) { icicles(st, dt); yetis(st, dt); lake(st, dt); crates(st); probes(st); cairns(st, dt); }
-        seen(st);
-        if (st.slipT <= 0 && !st.catch && !st.hut && st.h.every(h => h.x >= st.endX && h.st !== 'fall' && h.st !== 'hang')) finish(st);
-      }
-    } else if (st.state === 'end') endStep(st, dt);
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    cam(st, dt);
-    K.tickFx(st, dt);
-    mirror(st);
-  }
-  // the flare: burn, light radius
-  function flare(st, dt) {
-    const out = st.burn <= 0 && !st.lantern;
-    if (!st.lantern && st.burn > 0) {
-      st.burn -= dt * (st.raised ? 2 : 1);
-      if (st.burn <= 0) { st.burn = 0; Sfx.play('whiteoutFizz'); K.msg(st, 'The flare is out! Find an orange crate for a new one.', '#ffd0c8', 3); }
-    }
-    let want = st.lantern ? (st.raised ? 300 : S.lanternR) : out ? S.outR : st.raised ? S.raisedR : S.lightR;
-    if (st.gust.ph === 'blow' && st.raised && !st.lantern) want *= 0.6 + 0.2 * Math.sin(st.clock * 40);
-    st.lightR = approach(st.lightR, want, 420 * dt);
-  }
-  // the light's centre (the flare in the flare hero's hand)
-  function lightC(st) {
-    const F = st.h[st.flare];
-    return { x: F.x + F.face * 9, y: F.y - (st.raised ? 62 : 40) };
-  }
-  const isLit = (st, x, y) => { const c = lightC(st); return Math.hypot(x - c.x, (y - c.y) * 0.7) < st.lightR; };
-  // what the heroes can see now (lit), or saw in a lightning flash: remembered
-  function seen(st) {
-    const c = lightC(st), r = st.lightR + 10, see = x => Math.abs(x - c.x) < r;
-    for (const g of st.gaps) if (!g.seen && (see(g.x0) || see(g.x1))) g.seen = true;
-    for (const o of st.walls) if (!o.seen && see(o.x - o.w / 2)) o.seen = true;
-    for (const o of st.slopes) if (!o.seen && see(o.x0)) o.seen = true;
-    for (const o of st.icicles) if (!o.seen && see(o.x)) o.seen = true;
-    for (const o of st.drifts) if (!o.seen && see(o.x0)) o.seen = true;
-    for (const o of st.crates) if (!o.seen && see(o.x)) o.seen = true;
-    for (const o of st.probes) if (!o.seen && see(o.x)) o.seen = true;
-    for (const y of st.yetis) if (y.st !== 'wait' && y.st !== 'gone') y.seen = Math.abs(y.x - c.x) < st.lightR + 120 || st.reveal > 0.5;
-  }
-  function reveal(st) {
-    st.reveal = 1;
-    const x0 = st.camX - 40, x1 = st.camX + W + 40, on = x => x > x0 && x < x1;
-    for (const L of [st.gaps, st.drifts, st.slopes]) for (const o of L) if (on(o.x0)) o.seen = true;
-    for (const L of [st.walls, st.icicles, st.crates, st.probes]) for (const o of L) if (on(o.x)) o.seen = true;
-  }
-  function gusts(st, dt) {
-    const g = st.gust;
-    if (g.ph === 'none') {
-      if (st.stT >= g.next) { g.ph = 'warn'; g.t = 0; g.gutter = false; Sfx.play('whiteoutWhistle'); K.msg(st, 'GUST! Hold ' + K.key(0, 'down') + ' / ' + K.key(1, 'down') + ' to crouch!', '#ffffff', 2); }
-    } else if (g.ph === 'warn') {
-      g.t += dt;
-      if (g.t >= S.gustWarn) { g.ph = 'blow'; g.t = 0; Sfx.play('stormWind', 1); st.shake = 0.5; }
-    } else {
-      g.t += dt;
-      for (const h of st.h) {
-        if (h.st === 'crouch' || h.st === 'brace' || h.st === 'fall' || h.st === 'hang') continue;
-        h.x -= S.gustPush * dt;
-        if (!st.hinted['gust' + h.id]) K.hintOnce(st, 'gust' + h.id, h.id, 'Crouch in a gust: hold ' + K.key(h.id, 'down'));
-      }
-      if (st.raised && !st.lantern && !g.gutter) { g.gutter = true; st.burn = Math.max(0, st.burn - 4); const F = st.h[st.flare]; K.pop(st, F.x, F.y - 80, 'The flare gutters!', '#ffd0a0', 16); }
-      if (g.t >= S.gustBlow) { g.ph = 'none'; g.next = st.stT + st.def.gust[1] + (Math.random() - 0.5) * 3; }
-    }
-  }
-  function hero(st, h, dt) {
-    const p = G.players[h.id], i = p.input, isF = h.id === st.flare, jump = p.pendingJump;
-    h.t += dt;
-    if (h.sq > 0) h.sq = Math.max(0, h.sq - dt * 4);
-    if (h.stun > 0) h.stun -= dt;
-    if (h.pushT > 0) h.pushT -= dt;
-    if (h.swing > 0) h.swing -= dt;
-    if (h.swingCd > 0) h.swingCd -= dt;
-    if (h.st === 'fall' || h.st === 'hang') { fallStep(st, h, p, dt); return; }
-    // brace: a press while the partner hangs on the rope
-    if (st.catch && st.catch.id !== h.id && h.st !== 'brace' && (p.pendingAct || i.act) && h.stun <= 0) {
-      h.st = 'brace'; st.h[st.catch.id].st = 'hang'; st.catch.braced = true; h.vx = 0;
-      Sfx.play('whiteoutCatch'); K.pop(st, h.x, h.y - 60, 'BRACED!', '#d9ffd0', 20);
-      if (isF) st.raised = false;
-      return;
-    }
-    if (h.st === 'brace') { h.vx = 0; return; }
-    const crouch = i.down && h.grounded && h.stun <= 0;
-    h.st = crouch ? 'crouch' : 'free';
-    if (isF) st.raised = !!i.act && h.stun <= 0 && !crouch;
-    let busy = crouch;
-    if (!isF) {
-      // (next to a snowed-in crate the action digs instead of swinging)
-      const c = st.crates.find(c => c.buried && Math.abs(c.x - h.x) < 26);
-      if (p.pendingAct && h.swingCd <= 0 && h.stun <= 0 && !crouch && !c) swing(st, h);
-      h.dig = false;
-      if (c && i.act && h.grounded && h.stun <= 0 && !crouch) {
-        h.dig = true; busy = true; c.dig += dt;
-        if (Math.random() < dt * 8) K.part(st, c.x + (Math.random() - 0.5) * 30, c.y - 10, (Math.random() - 0.5) * 160, -120 - Math.random() * 120, 0.6, '#ffffff', 3, 600, 'dot');
-        if (c.dig >= S.digT) { c.buried = false; c.seen = true; Sfx.play('whiteoutCrate'); K.pop(st, c.x, c.y - 50, 'Dug out a crate!', '#ffd0a0', 18); }
-      }
-    }
-    // the beacon switch at the weather hut
-    if (st.hut && p.pendingAct && Math.abs(h.x - (st.hut.x + 34)) < 50 && h.grounded) {
-      const o = st.h[1 - h.id];
-      if (Math.abs(o.x - st.hut.x) < 110 && o.st !== 'fall' && o.st !== 'hang') finish(st);
-      else K.hintOnce(st, 'hutWait' + h.id, h.id, 'Wait for ' + NAMES[o.id] + ' at the hut!');
-    }
-    let want = busy || h.stun > 0 ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (want) h.face = want;
-    const inDrift = st.drifts.some(d => !d.gone && h.x > d.x0 && h.x < d.x1);
-    const sp = S.runV * (isF && st.raised ? 0.5 : 1) * (inDrift && h.grounded ? 0.5 : 1);
-    if (h.pushT <= 0) h.vx = approach(h.vx, want * sp, (h.grounded ? S.acc : S.acc * 0.6) * dt);
-    if (jump && h.grounded && !crouch && h.stun <= 0) { h.vy = -S.jumpV; h.grounded = false; h.sq = 0.5; Sfx.play('whiteoutJump', h.id); }
-    h.x += h.vx * dt;
-    // an icy slope that has no steps: you slide back down
-    const sl = st.slopes.find(s => !s.chipped && h.x > s.x0 + 2 && h.x < s.x1 - 2);
-    if (sl && h.grounded) {
-      h.vx = -230; h.pushT = 0.1;
-      K.hintOnce(st, 'slope' + st.k + h.id, h.id, isF ? 'Too icy! ' + NAMES[st.ice] + ' can chip steps with the pick' : 'Too icy! Swing the pick at the slope: ' + K.key(h.id, 'act'));
-    }
-    // ice walls
-    for (const w of st.walls) {
-      if (w.gone || h.y < w.y - w.h + 4) continue;
-      const lim = w.w / 2 + 11, d = h.x - w.x;
-      if (Math.abs(d) < lim) { h.x = w.x + (h.px <= w.x ? -lim : lim); h.vx = 0; K.hintOnce(st, 'wall' + st.k + h.id, h.id, isF ? 'An ice wall! ' + NAMES[st.ice] + ' has the pick' : 'An ice wall! Tap ' + K.key(h.id, 'act') + ' to swing the pick'); }
-    }
-    // the yeti stands in the road
-    for (const y of st.yetis) if ((y.st === 'come' || y.st === 'shield') && h.x > y.x - 34) { h.x = y.x - 34; h.vx = Math.min(h.vx, 0); }
-    h.x = clamp(h.x, 20, st.len + 200);
-    // below the edge of a crevasse: its walls hold you in it
-    if (h.inGap) h.x = clamp(h.x, h.inGap.x0 + 4, h.inGap.x1 - 4);
-    // up and down
-    const gy = floorAt(st, h.x, h.y);
-    if (h.grounded) {
-      if (gy === null || gy > h.y + 14) h.grounded = false;
-      else { h.y = gy; h.vy = 0; h.inGap = null; }
-    }
-    if (!h.grounded) {
-      h.vy = Math.min(S.maxFall, h.vy + S.g * dt);
-      const ny = h.y + h.vy * dt;
-      if (h.vy >= 0 && gy !== null && h.y <= gy + 14 && ny >= gy) { h.y = gy; h.vy = 0; h.grounded = true; h.sq = 0.6; h.inGap = null; }
-      else h.y = ny;
-      const gp = gapAt(st, h.x);
-      if (gp && h.y > groundY(st, h.x) + 1) h.inGap = { x0: gp.x0, x1: gp.x1 };
-      if (h.inGap && h.y > groundY(st, h.x) + 24) startFall(st, h, h.inGap);
-    }
-  }
-  // the pick: the nearest target in reach, in front (or behind: turn round)
-  function swing(st, h) {
-    h.swing = S.swingT; h.swingCd = S.swingCd;
-    Sfx.play('whiteoutSwing');
-    let best = null;
-    const consider = (o, kind, x, reach) => { const d = Math.abs(x - h.x); if (d < reach && (!best || d < best.d)) best = { o, kind, d, x }; };
-    for (const w of st.walls) if (!w.gone) consider(w, 'wall', w.x + (h.x < w.x ? -w.w / 2 : w.w / 2), S.reach);
-    for (const s of st.slopes) if (!s.chipped) consider(s, 'slope', s.x0, S.reach);
-    for (const d of st.drifts) if (!d.gone) consider(d, 'drift', h.x > d.x0 && h.x < d.x1 ? h.x : h.x < d.x0 ? d.x0 : d.x1, S.reach);
-    for (const ic of st.icicles) if (ic.st === 'hang' || ic.st === 'shake') consider(ic, 'icicle', ic.x, S.iceReach);
-    if (!best) { K.part(st, h.x + h.face * 22, h.y - 10, h.face * 80, -60, 0.4, '#ffffff', 3, 300, 'dot'); return; }
-    if (best.x !== h.x) h.face = Math.sign(best.x - h.x);
-    const o = best.o, px = best.x, py = best.kind === 'icicle' ? o.y0 + 20 : h.y - 20;
-    for (let k = 0; k < 7; k++) K.part(st, px, py, (Math.random() - 0.5) * 200, -80 - Math.random() * 120, 0.5, k % 2 ? '#bfe6f4' : '#ffffff', 3, 600, 'dot');
-    if (best.kind === 'wall') {
-      o.hits++; o.shake = 0.2; Sfx.play('whiteoutChip');
-      if (o.hits >= S.wallHits) { o.gone = true; Sfx.play('whiteoutShatter'); st.shake = 0.5; K.pop(st, o.x, o.y - 130, 'SMASH!', '#ffffff', 24); for (let k = 0; k < 18; k++) K.part(st, o.x, o.y - Math.random() * o.h, (Math.random() - 0.5) * 380, -100 - Math.random() * 260, 1, k % 2 ? '#bfe6f4' : '#e8f6ff', 5, 900, 'dot'); st.stats.smashed++; }
-      else K.pop(st, o.x, o.y - 130, 'Crack! ' + (S.wallHits - o.hits) + ' more', '#e8f6ff', 16);
-    } else if (best.kind === 'slope') {
-      o.chips++; Sfx.play('whiteoutChip');
-      if (o.chips >= S.chipHits) { o.chipped = true; Sfx.play('whiteoutShatter'); K.pop(st, o.x0 + 50, o.yLo - 80, 'Steps!', '#ffffff', 20); st.stats.smashed++; }
-      else K.pop(st, o.x0, o.yLo - 60, 'Chip!', '#e8f6ff', 16);
-    } else if (best.kind === 'drift') {
-      o.hits++; Sfx.play('whiteoutThump');
-      if (o.hits >= S.driftHits) { o.gone = true; K.pop(st, (o.x0 + o.x1) / 2, o.y - 60, 'Cleared!', '#ffffff', 18); for (let k = 0; k < 14; k++) K.part(st, K.lerp(o.x0, o.x1, Math.random()), o.y - 10, (Math.random() - 0.5) * 260, -120 - Math.random() * 160, 0.8, '#ffffff', 4, 700, 'dot'); }
-      else K.pop(st, px, o.y - 50, 'Whump!', '#ffffff', 16);
-    } else {
-      o.st = 'gone'; Sfx.play('whiteoutShatter'); K.pop(st, o.x, o.y0 - 10, 'Smash!', '#e8f6ff', 18); st.stats.smashed++;
-      for (let k = 0; k < 10; k++) K.part(st, o.x, o.y0 + 20, (Math.random() - 0.5) * 220, -40 - Math.random() * 100, 0.7, '#bfe6f4', 3, 900, 'dot');
-    }
-  }
-  function startFall(st, h, gp) {
-    h.st = 'fall'; h.vx = 0; h.gap = { x0: gp.x0, x1: gp.x1 }; h.edgeY = groundY(st, (gp.x0 + gp.x1) / 2);
-    if (st.h[st.flare] === h) st.raised = false;
-    const o = st.h[1 - h.id];
-    Sfx.play('whiteoutFall'); K.pop(st, h.x, h.edgeY - 40, 'Whoa!', '#ffd0c8', 20);
-    if (o.st === 'fall' || o.st === 'hang' || st.catch) { slip(st, 'Both fell in!'); return; }
-    st.catch = { id: h.id, t: S.catchT, braced: false };
-    K.hint(st, o.id, 'BRACE! Press ' + K.key(o.id, 'act') + '!', 1.2);
-  }
-  function fallStep(st, h, p, dt) {
-    const i = p.input;
-    if (h.st === 'fall') {
-      // the rope goes tight 70 px down
-      h.vy = Math.min(S.maxFall, h.vy + S.g * dt); h.y = Math.min(h.y + h.vy * dt, h.edgeY + 70);
-      h.x = clamp(h.x, h.gap.x0 + 10, h.gap.x1 - 10);
-      return;
-    }
-    // hanging: climb back up (faster holding ▲)
-    const up = i.up || i.jump || p.pendingJump;
-    h.y -= (up ? S.climbV : S.climbAuto) * dt;
-    h.x = clamp(h.x, h.gap.x0 + 10, h.gap.x1 - 10);
-    if (h.y <= h.edgeY + 2) {
-      const o = st.h[1 - h.id], dir = Math.sign(o.x - h.x) || -1;
-      let x = h.x, n = 0;
-      while (gapAt(st, x) && n++ < 200) x += dir * 4;
-      x += dir * 30;
-      h.x = x; h.y = groundY(st, x); h.vy = 0; h.grounded = true; h.st = 'free'; h.sq = 1; h.face = -dir; h.inGap = null;
-      o.st = 'free'; st.catch = null; st.stats.catches++;
-      Sfx.play('whiteoutUp'); K.pop(st, h.x, h.y - 50, 'Phew!', '#ffffff', 18);
-    }
-  }
-  function catchStep(st, dt) {
-    const c = st.catch;
-    if (!c || c.braced) return;
-    c.t -= dt;
-    // the partner is dragged toward the edge a little
-    if (c.t <= 0) slip(st, 'Nobody braced!');
-  }
-  // the rope: at full stretch neither goes further (an anchored hero holds; else the one pulling away gives way)
-  function tether(st) {
-    const a = st.h[0], b = st.h[1];
-    if ([a, b].some(h => h.st === 'fall' || h.st === 'hang' || h.inGap)) { st.tautNow = false; return; }
-    const d = b.x - a.x, ad = Math.abs(d), s = Math.sign(d) || 1;
-    st.tautNow = ad >= S.rope - 3;
-    if (ad <= S.rope) return;
-    const ex = ad - S.rope, anc = h => h.st === 'crouch' || h.st === 'brace' || h.stun > 0;
-    const mA = -(a.x - a.px) * s, mB = (b.x - b.px) * s;
-    let ka;
-    if (anc(a) && !anc(b)) ka = 0; else if (anc(b) && !anc(a)) ka = 1;
-    else if (mA > 0 && mB <= 0) ka = 1; else if (mB > 0 && mA <= 0) ka = 0;
-    else ka = mA + mB > 0 ? mA / (mA + mB) : 0.5;
-    a.x += s * ex * ka; b.x -= s * ex * (1 - ka);
-    if (ka > 0) a.vx = s > 0 ? Math.max(a.vx, 0) : Math.min(a.vx, 0);
-    if (ka < 1) b.vx = s > 0 ? Math.min(b.vx, 0) : Math.max(b.vx, 0);
-  }
-  function slip(st, why) {
-    if (st.slipT > 0) return;
-    st.slipT = S.slipT; st.stats.slips++; st.rc.bad++;
-    Sfx.play('whiteoutSlip');
-    K.msg(st, why + ' Back to the last cairn.', '#ffd0c8', 2.6);
-    st.catch = null; st.raised = false;
-    for (const h of st.h) { h.st = 'slide'; h.vx = 0; }
-    gold(st);
-  }
-  function slipStep(st, dt) {
-    st.slipT -= dt;
-    if (st.slipT > 0) return;
-    st.slipT = 0;
-    place(st, st.check);
-    st.cold = Math.max(st.cold, 0.75);
-    if (st.lake) for (const tl of st.lake.tiles) { tl.t = -1; tl.hole = false; }
-    for (const y of st.yetis) if (y.st !== 'gone') { y.st = 'wait'; y.t = 0; }
-    for (const ic of st.icicles) if (ic.st === 'shake' || ic.st === 'fall') ic.st = 'hang';
-    st.gust.ph = 'none'; st.gust.next = Math.max(st.gust.next, st.stT + 4);
-    K.pop(st, st.check + 15, groundY(st, st.check) - 70, 'Try again!', '#ffffff', 22);
-  }
-  function gold(st) {
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.lantern = true;
-      K.goldHelp(st, 'Gold lantern! Big light that never burns out, for the rest of this stretch');
-    }
-  }
-  function icicles(st, dt) {
-    for (const ic of st.icicles) {
-      if (ic.st === 'hang') {
-        if (st.h.some(h => h.st !== 'fall' && h.st !== 'hang' && Math.abs(h.x - ic.x) < S.trip)) { ic.st = 'shake'; ic.t = 0; Sfx.play('whiteoutCreak'); }
-      } else if (ic.st === 'shake') {
-        ic.t += dt;
-        if (ic.t >= S.shakeT) { ic.st = 'fall'; ic.y = ic.y0; ic.vy = 0; }
-      } else if (ic.st === 'fall') {
-        ic.vy += 1500 * dt; ic.y += ic.vy * dt;
-        const tip = ic.y + 38;
-        for (const h of st.h) {
-          if (h.st === 'fall' || h.st === 'hang' || Math.abs(h.x - ic.x) > 16 || tip < h.y - 30 || ic.y > h.y) continue;
-          ic.st = 'gone'; h.stun = 0.9; h.vx = 0; st.stats.bonks++; st.rc.bad++;
-          Sfx.play('whiteoutBonk'); K.pop(st, h.x, h.y - 60, 'BONK!', '#ffd0c8', 22);
-          K.hintOnce(st, 'icicle' + h.id, h.id, h.id === st.ice ? 'Smash icicles first: ' + K.key(h.id, 'act') + ' under them' : 'Wait for ' + NAMES[st.ice] + ' to smash the icicles!');
-          gold(st);
-        }
-        if (ic.st === 'fall' && tip >= groundY(st, ic.x)) { ic.st = 'gone'; Sfx.play('whiteoutShatter'); for (let k = 0; k < 10; k++) K.part(st, ic.x, groundY(st, ic.x) - 4, (Math.random() - 0.5) * 220, -60 - Math.random() * 120, 0.7, '#bfe6f4', 3, 900, 'dot'); }
-        if (ic.st === 'gone') for (let k = 0; k < 6; k++) K.part(st, ic.x, Math.min(ic.y + 30, groundY(st, ic.x) - 4), (Math.random() - 0.5) * 200, -50 - Math.random() * 100, 0.6, '#e8f6ff', 3, 900, 'dot');
-      }
-    }
-  }
-  function yetis(st, dt) {
-    const c = lightC(st), front = Math.max(st.h[0].x, st.h[1].x);
-    for (const y of st.yetis) {
-      y.t += dt;
-      if (y.st === 'wait') {
-        if (front > y.at - 300) { y.st = 'come'; y.t = 0; y.x = front + Math.max(st.lightR, 150) + 220; Sfx.play('whiteoutGrowl'); K.msg(st, 'Something big is moving out there in the snow...', '#e8eef4', 3); st.shake = 0.3; }
-        continue;
-      }
-      if (y.st === 'gone') continue;
-      if (y.st === 'flee') { y.x += 240 * dt; if (y.t > 2) y.st = 'gone'; continue; }
-      const dl = y.x - c.x;
-      if (st.lightR >= 200 && dl < st.lightR + 40) {
-        y.st = 'flee'; y.t = 0; st.stats.yetis++; Sfx.play('whiteoutRoar'); st.shake = 0.6;
-        K.pop(st, y.x, groundY(st, y.x) - 150, 'RAAWR! It ran off!', '#ffffff', 22);
-        continue;
-      }
-      if (y.back > 0) { y.back -= dt; y.x += 70 * dt; continue; }
-      // it won't step into the light: it shields its eyes at the edge
-      const edge = c.x + st.lightR + 8;
-      if (y.x - 80 * dt <= edge && st.lightR > S.outR + 4) { y.st = 'shield'; y.x = Math.max(y.x, edge); }
-      else { y.st = 'come'; y.x -= S.yetiV * dt; }
-      if (y.st === 'shield' && y.t > 1.5 && !st.hinted['yeti' + st.k]) K.hintOnce(st, 'yeti' + st.k, st.flare, 'Raise the flare! HOLD ' + K.key(st.flare, 'act'));
-      // a hero outside the light gets a snowball
-      for (const h of st.h) {
-        if (h.st === 'fall' || h.st === 'hang' || Math.abs(h.x - y.x) > 40) continue;
-        if (isLit(st, h.x, h.y - 13) && st.lightR > S.outR + 4) continue;
-        h.vx = -420; h.pushT = 0.36; h.stun = 0.6; h.vy = -200; h.grounded = false; st.stats.snowballs++; st.rc.bad++;
-        Sfx.play('whiteoutSnowball'); K.pop(st, h.x, h.y - 60, 'SNOWBALL!', '#ffffff', 22);
-        for (let k = 0; k < 12; k++) K.part(st, h.x, h.y - 20, (Math.random() - 0.5) * 300, -100 - Math.random() * 150, 0.7, '#ffffff', 4, 700, 'dot');
-        y.back = 1.2; gold(st);
-      }
-    }
-  }
-  function lake(st, dt) {
-    if (!st.lake) return;
-    for (const tl of st.lake.tiles) {
-      if (tl.hole) continue;
-      if (tl.t < 0) { if (st.h.some(h => h.grounded && h.x >= tl.x0 && h.x < tl.x1)) { tl.t = 0; if (Math.random() < 0.5) Sfx.play('stormCrack'); } continue; }
-      if (st.catch) continue;
-      tl.t += dt;
-      if (tl.t >= S.tileT) {
-        tl.hole = true; Sfx.play('whiteoutBreak');
-        for (let k = 0; k < 6; k++) K.part(st, K.lerp(tl.x0, tl.x1, Math.random()), st.lake.y, (Math.random() - 0.5) * 120, -60 - Math.random() * 80, 0.6, '#bfe6f4', 3, 700, 'dot');
-        if (!st.hinted.lake) K.msg(st, 'The ice is breaking behind you: keep moving!', '#bfe6f4', 2.4), st.hinted.lake = true;
-      }
-    }
-  }
-  function crates(st) {
-    const F = st.h[st.flare];
-    for (const c of st.crates) {
-      if (c.taken || c.buried || F.st === 'fall' || F.st === 'hang') continue;
-      if (Math.abs(F.x - c.x) < 22 && Math.abs(F.y - c.y) < 30 && (st.burn < S.burn - 3 || st.lantern)) {
-        if (st.lantern) continue;
-        c.taken = true; st.burn = S.burn; st.stats.flares++;
-        Sfx.play('whiteoutFlare'); K.pop(st, c.x, c.y - 60, 'Fresh flare!', '#ffb070', 20);
-        for (let k = 0; k < 10; k++) K.part(st, c.x, c.y - 30, (Math.random() - 0.5) * 200, -100 - Math.random() * 140, 0.7, k % 2 ? '#ffb070' : '#ffe08a', 3, 400, 'star');
-      }
-    }
-  }
-  function probes(st) {
-    for (const h of st.h) {
-      if (h.st === 'fall' || h.st === 'hang' || h.st === 'slide') continue;
-      for (const q of st.probes) {
-        if (q.got || Math.abs(q.x - h.x) > 20 || Math.abs(q.y - h.y) > 30) continue;
-        q.got = true; st.probeN++;
-        Sfx.play('stormPop', 1 + (st.probeN % 5) * 0.06); K.spark(st, q.x, q.y - 40, 6, ['#ff7a5a', '#ffffff']);
-        K.pop(st, q.x, q.y - 70, 'Snow probe!', '#ffffff', 16);
-      }
-    }
-  }
-  function cairns(st, dt) {
-    let warm = false;
-    for (const c of st.cairns) {
-      const near = st.h.every(h => Math.abs(h.x - c.x) < S.cairnR && h.st !== 'fall' && h.st !== 'hang');
-      if (near) {
-        if (!c.lit) { c.lit = true; Sfx.play('whiteoutCairn'); K.pop(st, c.x, c.y - 70, 'Cairn! Warm up here', '#ffd0a0', 18); }
-        if (st.check < c.x) st.check = c.x;
-        warm = true;
-        // a flare that has burnt out is relit at the cairn's fire (half a flare), so a stretch is never dark for good
-        if (st.burn <= 0 && !st.lantern) {
-          st.burn = S.burn * 0.5; st.stats.flares++; Sfx.play('whiteoutFlare');
-          K.pop(st, c.x, c.y - 96, 'Flare relit at the fire!', '#ffb070', 18);
-        }
-      }
-    }
-    st.warm = warm;
-    if (warm) { st.cold = Math.min(1, st.cold + 0.45 * dt); return; }
-    const still = st.h.every(h => Math.abs(h.vx) < 15), dark = st.burn <= 0 && !st.lantern;
-    st.cold -= S.cold * (still ? 1.5 : 1) * (dark ? 1.6 : 1) * dt;
-    if (st.cold <= 0) { st.cold = 0; st.stats.colds++; slip(st, 'Too cold! Both start to shiver.'); }
-  }
-  function finish(st) {
-    if (st.state !== 'go') return;
-    st.state = 'end'; st.endT = 0;
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.lastRoom = last; st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('stormCheer');
-    for (const h of st.h) { h.st = 'free'; h.vx = 0; }
-    st.raised = false;
-    if (st.hut) { st.beacon = 0.001; Sfx.play('whiteoutBeacon'); K.pop(st, st.hut.x, st.hut.y - 180, 'BEACON ON! The storm is clearing!', '#ffffff', 26); }
-    else K.pop(st, st.endX, groundY(st, st.endX) - 120, (st.def.done || 'Through!') + ' Swap jobs!', '#ffffff', 26);
-  }
-  function endStep(st, dt) {
-    st.endT += dt;
-    if (st.beacon) st.beacon = Math.min(1, st.beacon + dt / 1.6);
-    if (st.lastRoom) {
-      if (st.endT > 0.8 && !st.party) { st.party = true; Sfx.play('whiteoutFanfare'); K.confetti(st, st.hut ? st.hut.x : st.endX, 200, 50); }
-      if (st.endT > 3.2 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 200 }; levelClear(); }
-    } else if (st.endT > 2.2) nextRoom();
-  }
-  function cam(st, dt) {
-    const mid = (st.h[0].x + st.h[1].x) / 2, want = clamp(mid - W * 0.42, 0, st.len + 200 - W);
-    st.camX = st.camX === undefined ? want : K.lerp(st.camX, want, Math.min(1, dt * 5));
-  }
-  function mirror(st) { for (const h of st.h) K.place(h.id, h.x - st.camX, h.y); }
-
-  /* ---------- what to do next ----------
-     plan(st): { stage, flare: { x, act, jump, down, up, why }, ice: { ... }, obj } using only what was seen. */
-  function nextThing(st, rear, front) {
-    let best = null;
-    const add = (kind, o, x) => { if (!best || x < best.x) best = { kind, o, x }; };
-    for (const w of st.walls) if (!w.gone && w.seen && w.x + w.w / 2 > rear - 10) add('wall', w, w.x - w.w / 2);
-    for (const s of st.slopes) if (!s.chipped && s.seen && s.x1 > rear) add('slope', s, s.x0);
-    for (const d of st.drifts) if (!d.gone && d.seen && d.x1 > rear) add('drift', d, d.x0);
-    for (const ic of st.icicles) if ((ic.st === 'hang' || ic.st === 'shake') && ic.seen && ic.x > rear - 20) add('icicle', ic, ic.x - 50);
-    for (const c of st.crates) if (c.buried && c.seen && c.x > rear - 30) add('dig', c, c.x - 30);
-    for (const g of st.gaps) if (g.seen && g.x1 > rear - 6 && g.x0 < front + 400) add('gap', g, g.x0);
-    // holes in the lake ice ahead of the one behind (after a gust)
-    if (st.lake) {
-      const T = st.lake.tiles;
-      for (let i2 = 0; i2 < T.length; i2++) {
-        if (!T[i2].hole || T[i2].x1 <= rear - 6) continue;
-        let b = i2; while (b < T.length - 1 && T[b + 1].hole) b++;
-        if (T[b].x1 > rear - 6 && T[i2].x0 < front + 200) add('gap', { x0: T[i2].x0, x1: T[b].x1, lake: true }, T[i2].x0);
-        i2 = b;
-      }
-    }
-    for (const q of st.probes) if (!q.got && q.rock && q.seen && q.x > rear - 60 && q.x < front + 160) add('probe', q, q.x - 40);
-    return best;
-  }
-  // a crevasse or lake hole somewhere between two x positions
-  function between(st, a, b) {
-    const lo = Math.min(a, b), hi = Math.max(a, b);
-    for (let x = lo + 6; x < hi - 6; x += 8) if (gapAt(st, x)) return true;
-    return false;
-  }
-  function plan(st) {
-    const F = st.h ? st.h[st.flare] : null, I = st.h ? st.h[st.ice] : null;
-    const out = { stage: 'wait', flare: { x: F ? F.x : 0, why: 'wait' }, ice: { x: I ? I.x : 0, why: 'wait' }, obj: null };
-    if (!st.pts || st.state !== 'go' || st.slipT > 0 || !F) return out;
-    const role = id => (id === st.flare ? 'flare' : 'ice');
-    if (st.catch) {
-      const f = st.h[st.catch.id], o = st.h[1 - st.catch.id];
-      out.stage = 'catch';
-      out[role(f.id)] = { x: f.x, up: true, why: 'climb' };
-      out[role(o.id)] = { x: o.x, act: true, why: o.st === 'brace' ? 'braced' : 'brace' };
-      return out;
-    }
-    const gu = st.gust;
-    if (gu.ph === 'blow' || (gu.ph === 'warn' && gu.t > S.gustWarn - 0.4)) {
-      out.stage = 'gust';
-      out.flare = { x: F.x, down: true, why: 'gust' }; out.ice = { x: I.x, down: true, why: 'gust' };
-      return out;
-    }
-    const rear = Math.min(F.x, I.x), front = Math.max(F.x, I.x), mid = (F.x + I.x) / 2, c = lightC(st);
-    // the yeti: raise the flare; the ice hero comes into the light
-    const ye = st.yetis.find(y => (y.st === 'come' || y.st === 'shield') && y.seen);
-    if (ye) {
-      out.stage = 'yeti'; out.obj = ye;
-      out.flare = { x: F.x, act: true, why: 'yeti' };
-      out.ice = { x: between(st, I.x, F.x) ? I.x : Math.min(I.x, F.x - 24), why: 'light' };
-      return out;
-    }
-    // warm up at a cairn (when cold, or when passing one and not warm)
-    const cn = st.cairns.find(k => Math.abs(k.x - mid) < 280);
-    if (cn && (st.cold < 0.5 || (st.warm && st.cold < 0.95))) {
-      out.stage = 'warm'; out.obj = cn;
-      out.flare = { x: cn.x + 18, why: 'warm' }; out.ice = { x: cn.x - 18, why: 'warm' };
-      return out;
-    }
-    // a fresh flare when it is low (a crate nearby that has been seen)
-    if (!st.lantern && st.burn < S.burn * 0.3) {
-      const cr = st.crates.filter(k => !k.taken && !k.buried && k.seen && Math.abs(k.x - F.x) < 500).sort((a, b) => Math.abs(a.x - F.x) - Math.abs(b.x - F.x))[0];
-      if (cr) { out.stage = 'crate'; out.obj = cr; out.flare = { x: cr.x, why: 'crate' }; out.ice = { x: clamp(cr.x - 30, F.x - 120, F.x + 60), why: 'follow' }; return out; }
-    }
-    // the end (the weather hut)
-    const T = nextThing(st, rear, front);
-    if (!T) {
-      if (st.hut) {
-        const hx = st.hut.x;
-        const both = st.h.every(h => Math.abs(h.x - hx) < 100);
-        out.stage = 'hut';
-        out.flare = { x: hx + 34, act: both && Math.abs(F.x - (hx + 34)) < 20 ? 'tap' : false, why: both ? 'beacon' : 'go' };
-        out.ice = { x: hx - 10, why: 'go' };
-        return out;
-      }
-      out.stage = 'walk';
-      const goal = st.endX + 80;
-      out.flare = { x: Math.min(goal, I.x + 110), why: 'go' };
-      out.ice = { x: Math.min(goal, F.x - 30, c.x + st.lightR - 40), why: 'follow' };
-      return out;
-    }
-    out.obj = T.o; out.stage = T.kind;
-    const ahead = x => Math.min(x, c.x + Math.max(st.lightR, 120) - 30);
-    if (T.kind === 'wall') {
-      const fx = T.o.x - T.o.w / 2;
-      out.ice = { x: ahead(fx - 30), act: Math.abs(I.x - (fx - 30)) < 10 ? 'tap' : false, why: 'pick' };
-      out.flare = { x: fx - 85, why: 'light' };
-    } else if (T.kind === 'slope') {
-      out.ice = { x: ahead(T.o.x0 - 28), act: Math.abs(I.x - (T.o.x0 - 28)) < 10 ? 'tap' : false, why: 'pick' };
-      out.flare = { x: T.o.x0 - 85, why: 'light' };
-    } else if (T.kind === 'drift') {
-      out.ice = { x: ahead(T.o.x0 - 26), act: Math.abs(I.x - (T.o.x0 - 26)) < 10 ? 'tap' : false, why: 'pick' };
-      out.flare = { x: T.o.x0 - 85, why: 'light' };
-    } else if (T.kind === 'icicle') {
-      out.ice = { x: T.o.x - 46, act: Math.abs(I.x - (T.o.x - 46)) < 10 ? 'tap' : false, why: 'pick' };
-      out.flare = { x: T.o.x - 115, why: 'light' };
-    } else if (T.kind === 'dig') {
-      out.ice = { x: T.o.x, act: Math.abs(I.x - T.o.x) < 14, why: 'dig' };
-      out.flare = { x: T.o.x - 60, why: 'light' };
-    } else if (T.kind === 'probe') {
-      // whoever is nearer jumps up for it (the ice hero if it's a tie)
-      const q = T.o, who = Math.abs(F.x - q.x) + 20 < Math.abs(I.x - q.x) ? F : I, other = who === F ? I : F;
-      const r = role(who.id), at = Math.abs(who.x - q.x) < 16;
-      out[r] = { x: q.x, jump: at && who.grounded && who.y > q.y + 4, why: 'probe' };
-      out[role(other.id)] = { x: other.x < q.x - 70 ? q.x - 60 : other.x, why: other === F ? 'light' : 'wait' };
-      if (r === 'ice') out.ice.x = ahead(q.x);
-    } else if (T.kind === 'gap') {
-      // one at a time: the one in front goes first; the other waits back from the edge
-      const g = T.o, land = g.x1 + 34, take = g.x0 - 14;
-      const across = h => h.x > g.x1;
-      const first = across(F) || across(I) ? null : F.x >= I.x ? F : I;
-      for (const h of [F, I]) {
-        const r = role(h.id);
-        if (across(h)) { out[r] = { x: land + (h === F ? 20 : 0), why: 'wait' }; continue; }
-        // (the first one waits until the other is close behind: a rope pulled tight in mid-jump drags you into the crevasse)
-        const go = first ? h === first && (h === F ? I : F).x > g.x0 - 100 : true;
-        if (!go) { out[r] = { x: g.x0 - 40, why: 'wait' }; continue; }
-        // run at it and jump at the edge (the flare low: a raised flare means half speed and a short jump)
-        // too close to the edge to get up speed: back up for a run-up first
-        // (not when the partner is already across: a short jump is caught and the rope brings you up on their side)
-        if (h.grounded && h.x > g.x0 - 34 && h.vx < 120 && !across(h === F ? I : F)) { out[r] = { x: g.x0 - 56, why: 'runup' }; continue; }
-        out[r] = { x: land + 40, jump: h.grounded && h.x > take - 4 && h.x < g.x0 && h.vx > 140, why: 'jump' };
-      }
-      // see further across the field while still back from the edge
-      if (!across(F) && g.x0 - F.x > 170 && !st.lantern && st.burn > S.burn * 0.3) out.flare.act = true;
-      if (out.ice.why === 'jump' && !across(F) && F.x < g.x0 - 60) out.ice.x = Math.min(out.ice.x, c.x + st.lightR + 120);
-    }
-    return out;
-  }
-
-  /* ---------- drawing ---------- */
-  function draw(st) {
-    const t = st.clock, cx = st.camX, sh = st.shake * 4 * Math.sin(t * 50), fl = K.flashA(st);
-    K.sky(cx, t, { mood: 'snow', flash: fl, bolt: st.bolt, dark: st.beacon ? 0 : 0.15 });
-    mountains(cx, t);
-    ctx.save(); ctx.translate(-cx + sh, 0);
-    drawGround(st, t);
-    drawThings(st, t);
-    ctx.restore();
-  }
-  function mountains(cx, t) {
-    for (let layer = 0; layer < 2; layer++) {
-      const par = [0.1, 0.25][layer], col = ['#b8c4d2', '#9eacbc'][layer], base = [300, 360][layer], hgt = [140, 110][layer];
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(0, H);
-      const span = 180, off = (cx * par) % span;
-      for (let x = -off - span; x <= W + span; x += span / 2) {
-        const k = Math.round((x + off) / (span / 2)) + Math.floor(cx * par / (span / 2)) + layer * 17;
-        ctx.lineTo(x, base - (k % 2 ? hgt * (0.5 + K.hash(k) * 0.5) : hgt * 0.2 * K.hash(k + 3)));
-      }
-      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-      // the shaded east face of each peak
-      ctx.fillStyle = layer ? 'rgba(70,90,120,0.16)' : 'rgba(70,90,120,0.12)';
-      {
-        const pts = [];
-        for (let x = -off - span; x <= W + span; x += span / 2) { const k = Math.round((x + off) / (span / 2)) + Math.floor(cx * par / (span / 2)) + layer * 17; pts.push([x, base - (k % 2 ? hgt * (0.5 + K.hash(k) * 0.5) : hgt * 0.2 * K.hash(k + 3)), k % 2]); }
-        for (let i = 0; i < pts.length - 1; i++) if (pts[i][2]) { const [px, py] = pts[i], [nx, ny] = pts[i + 1]; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.lineTo(nx, base + 40); ctx.lineTo(px + 10, base + 40); ctx.closePath(); ctx.fill(); }
-      }
-      // snow caps
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      for (let x = -off - span; x <= W + span; x += span) { const k = Math.round((x + off) / span) + Math.floor(cx * par / span) + layer * 5; const px = x + span / 2, py = base - hgt * (0.5 + K.hash(k * 2 + 1 + layer * 17) * 0.5); ctx.beginPath(); ctx.moveTo(px - 30, py + 34); ctx.lineTo(px, py + 4); ctx.lineTo(px + 30, py + 34); ctx.closePath(); ctx.fill(); }
-    }
-    // a nearer band of snow-laden pines, half lost in the blizzard
-    const par = 0.45, step = 46, off = cx * par, i0 = Math.floor(off / step) - 1;
-    for (let i = i0; i < i0 + W / step + 3; i++) {
-      if (K.hash(i * 11 + 4) < 0.35) continue;
-      const x = i * step - off + K.hash(i * 3) * 20, h = 46 + K.hash(i * 5) * 40, by = 392 + K.hash(i * 7) * 14;
-      ctx.fillStyle = 'rgba(96,116,140,0.7)';
-      ctx.fillRect(x - 2, by - 8, 4, 10);
-      for (let k = 0; k < 3; k++) { const w2 = (18 - k * 5) * h / 60, ty = by - 6 - k * h * 0.28; ctx.beginPath(); ctx.moveTo(x - w2, ty); ctx.lineTo(x, ty - h * 0.42); ctx.lineTo(x + w2, ty); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = 'rgba(250,252,255,0.75)';
-      for (let k = 0; k < 3; k++) { const w2 = (18 - k * 5) * h / 60, ty = by - 6 - k * h * 0.28; ctx.beginPath(); ctx.moveTo(x - w2 * 0.8, ty - 2); ctx.lineTo(x, ty - h * 0.42); ctx.lineTo(x + w2 * 0.3, ty - h * 0.2); ctx.closePath(); ctx.fill(); }
-    }
-    const hz = ctx.createLinearGradient(0, 300, 0, 420); hz.addColorStop(0, 'rgba(230,236,244,0)'); hz.addColorStop(1, 'rgba(230,236,244,0.55)');
-    ctx.fillStyle = hz; ctx.fillRect(0, 300, W, 120);
-  }
-  function drawGround(st, t) {
-    const x0 = st.camX - 60, x1 = st.camX + W + 60;
-    // the snowy ground with the gaps cut out
-    const g = ctx.createLinearGradient(0, 220, 0, H);
-    g.addColorStop(0, '#f4f8fc'); g.addColorStop(0.5, '#dfe8f2'); g.addColorStop(1, '#b8c8da');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(x0, H + 10);
-    for (let x = x0; x <= x1; x += 10) ctx.lineTo(x, groundY(st, x) + Math.sin(x * 0.07) * 0.8);
-    ctx.lineTo(x1, H + 10); ctx.closePath(); ctx.fill();
-    // a crisp lip and sparkle
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 10) { const y = groundY(st, x); if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(160,190,220,0.5)';
-    for (let x = Math.floor(x0 / 37) * 37; x < x1; x += 37) { const y = groundY(st, x); ctx.fillRect(x + K.hash(x) * 20, y + 10 + K.hash(x + 1) * 40, 10 + K.hash(x + 2) * 18, 2); }
-    // wind ripples in the crust: a pale crest over a blue shadow, all leaning the same way
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(140,170,205,0.45)'; ctx.lineWidth = 1.6; ctx.beginPath();
-    for (let x = Math.floor(x0 / 29) * 29; x < x1; x += 29) { const y = groundY(st, x); if (!(y < H)) continue; const ry = y + 16 + K.hash(x + 31) * 70, rw = 14 + K.hash(x + 32) * 22; ctx.moveTo(x, ry + 1.5); ctx.quadraticCurveTo(x + rw * 0.5, ry - 2.5, x + rw, ry + 1.5); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = Math.floor(x0 / 29) * 29; x < x1; x += 29) { const y = groundY(st, x); if (!(y < H)) continue; const ry = y + 16 + K.hash(x + 31) * 70, rw = 14 + K.hash(x + 32) * 22; ctx.moveTo(x + 1, ry); ctx.quadraticCurveTo(x + rw * 0.5, ry - 4, x + rw - 1, ry); }
-    ctx.stroke();
-    // a crust edge just under the lip, and frost crystals glinting in it
-    ctx.strokeStyle = 'rgba(150,180,215,0.4)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 10) { const y = groundY(st, x) + 5 + K.hash(Math.floor(x / 10)) * 2; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(200,230,255,0.85)'; ctx.lineWidth = 0.8; ctx.beginPath();
-    for (let x = Math.floor(x0 / 53) * 53; x < x1; x += 53) { const y = groundY(st, x); if (!(y < H)) continue; const cx = x + K.hash(x + 41) * 40, cy = y + 8 + K.hash(x + 42) * 50; for (let j = 0; j < 3; j++) { const a = j * Math.PI / 3; ctx.moveTo(cx - Math.cos(a) * 2.5, cy - Math.sin(a) * 2.5); ctx.lineTo(cx + Math.cos(a) * 2.5, cy + Math.sin(a) * 2.5); } }
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-    // wind-carved drifts with blue shadows on their lee side, a few stones and dry grass poking through, glints
-    for (let x = Math.floor(x0 / 150) * 150; x < x1; x += 150) {
-      const dx = x + K.hash(x + 5) * 80, y = groundY(st, dx); if (!(y < H)) continue;
-      const w2 = 40 + K.hash(x + 6) * 40, dy = y + 30 + K.hash(x + 7) * 50;
-      ctx.fillStyle = 'rgba(150,175,205,0.35)'; ctx.beginPath(); ctx.ellipse(dx + w2 * 0.25, dy + 4, w2, 7, 0, 0, Math.PI); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(dx, dy, w2, 8, 0, Math.PI, 0); ctx.fill();
-      if (K.hash(x + 8) < 0.45) {
-        const sx = dx + w2 + 20, sy = groundY(st, sx) + 18;
-        ctx.fillStyle = 'rgba(120,150,190,0.4)'; ctx.beginPath(); ctx.ellipse(sx + 4, sy + 1, 12, 2.5, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#7a8290'; ctx.beginPath(); ctx.ellipse(sx, sy, 9, 6, 0, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#5e6672'; ctx.beginPath(); ctx.ellipse(sx + 2, sy, 7, 4, 0, Math.PI * 1.5, 0); ctx.lineTo(sx + 2, sy); ctx.fill();
-        ctx.fillStyle = '#c8a840'; circle(sx - 4, sy - 2, 1.4); ctx.fill(); ctx.fillStyle = '#9ab070'; circle(sx + 3, sy - 1.5, 1.1); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(sx - 1, sy - 5, 7, 2.4, 0, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = 'rgba(180,205,230,0.8)'; ctx.fillRect(sx - 6, sy - 5, 12, 1);
-        ctx.strokeStyle = 'rgba(150,130,90,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let k = 0; k < 4; k++) { ctx.moveTo(sx + 14 + k * 3, sy); ctx.lineTo(sx + 12 + k * 4, sy - 8 - k % 2 * 4); } ctx.stroke();
-      }
-    }
-    ctx.fillStyle = '#ffffff';
-    for (let x = Math.floor(x0 / 23) * 23; x < x1; x += 23) { if (Math.sin(t * 3 + x) < 0.8) continue; const y = groundY(st, x) + 6 + K.hash(x + 9) * 60; if (y < H) K.star(x, y, 3, 1, 0), ctx.fill(); }
-    // the lake: grey-blue ice with cracks and holes
-    if (st.lake && st.lake.x1 > x0 && st.lake.x0 < x1) {
-      const L = st.lake;
-      ctx.fillStyle = '#a8c4d8'; ctx.fillRect(L.x0, L.y - 2, L.x1 - L.x0, 10);
-      const gi = ctx.createLinearGradient(0, L.y, 0, L.y + 70); gi.addColorStop(0, 'rgba(120,160,190,0.9)'); gi.addColorStop(1, 'rgba(120,160,190,0)');
-      ctx.fillStyle = gi; ctx.fillRect(L.x0, L.y + 8, L.x1 - L.x0, 70);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (let x = L.x0 + 20; x < L.x1; x += 90) ctx.fillRect(x, L.y, 40, 2);
-      for (const tl of L.tiles) {
-        if (tl.x1 < x0 || tl.x0 > x1) continue;
-        if (tl.hole) {
-          ctx.fillStyle = '#1e3a52'; ctx.fillRect(tl.x0, L.y - 2, tl.x1 - tl.x0, H - L.y + 4);
-          ctx.strokeStyle = 'rgba(190,230,250,0.5)'; ctx.lineWidth = 1.5; const u = (t * 0.8 + tl.x0 * 0.01) % 1; ctx.beginPath(); ctx.ellipse((tl.x0 + tl.x1) / 2, L.y + 10, 6 + u * 14, 2 + u * 3, 0, 0, TAU); ctx.stroke();
-          ctx.fillStyle = '#e8f4fc'; ctx.fillRect(tl.x0 - 2, L.y - 3, 3, 8); ctx.fillRect(tl.x1 - 1, L.y - 3, 3, 8);
-        } else if (tl.t >= 0) {
-          const u = tl.t / S.tileT;
-          ctx.strokeStyle = 'rgba(40,70,100,' + (0.3 + u * 0.6) + ')'; ctx.lineWidth = 1 + u;
-          ctx.beginPath(); const mx = (tl.x0 + tl.x1) / 2;
-          ctx.moveTo(mx, L.y); ctx.lineTo(mx - 8 * u - 4, L.y + 4); ctx.lineTo(mx - 16 * u, L.y + 8);
-          ctx.moveTo(mx, L.y); ctx.lineTo(mx + 10 * u + 3, L.y + 3); ctx.lineTo(mx + 18 * u, L.y + 7);
-          if (u > 0.5) { ctx.moveTo(mx - 4, L.y); ctx.lineTo(mx - 2, L.y + 9); }
-          ctx.stroke();
-          if (u > 0.7) { ctx.fillStyle = 'rgba(30,58,82,' + (u - 0.7) * 2 + ')'; ctx.fillRect(tl.x0 + 6, L.y, tl.x1 - tl.x0 - 12, 3); }
-        }
-      }
-    }
-    // crevasses: deep blue cuts with icy lips
-    for (const gp of st.gaps) {
-      if (gp.x1 < x0 || gp.x0 > x1) continue;
-      const y = gp.y, gg = ctx.createLinearGradient(0, y, 0, H);
-      gg.addColorStop(0, '#5a86b0'); gg.addColorStop(0.4, '#1e3a5a'); gg.addColorStop(1, '#0a1626');
-      ctx.fillStyle = gg;
-      ctx.beginPath(); ctx.moveTo(gp.x0 - 2, y);
-      for (let k = 0; k <= 6; k++) ctx.lineTo(gp.x0 + 2 + k * 3 + K.hash(gp.x0 + k) * 4, y + k * (H - y) / 6);
-      for (let k = 6; k >= 0; k--) ctx.lineTo(gp.x1 - 2 - k * 3 - K.hash(gp.x1 + k) * 4, y + k * (H - y) / 6);
-      ctx.lineTo(gp.x1 + 2, y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      for (const ex of [gp.x0, gp.x1]) { ctx.beginPath(); ctx.ellipse(ex, y + 1, 12, 4, 0, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#cfeaf8'; for (let k = 0; k < 4; k++) { const ix = gp.x0 + 6 + k * 5; ctx.beginPath(); ctx.moveTo(ix, y + 2); ctx.lineTo(ix + 2, y + 10 + K.hash(k + gp.x0) * 10); ctx.lineTo(ix + 4, y + 2); ctx.fill(); }
-    }
-    // icy slopes (glassy until chipped into steps)
-    for (const s of st.slopes) {
-      if (s.x1 < x0 || s.x0 > x1) continue;
-      if (!s.chipped) {
-        const gs = ctx.createLinearGradient(s.x0, s.yLo, s.x1, s.yHi);
-        gs.addColorStop(0, 'rgba(150,200,230,0.95)'); gs.addColorStop(1, 'rgba(200,236,252,0.95)');
-        ctx.fillStyle = gs; ctx.beginPath(); ctx.moveTo(s.x0 - 4, s.yLo + 2); ctx.lineTo(s.x1 + 4, s.yHi + 2); ctx.lineTo(s.x1 + 4, s.yHi + 20); ctx.lineTo(s.x0 + 10, s.yLo + 14); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x0 + 14, s.yLo - 8); ctx.lineTo(s.x0 + 50, s.yLo - 38); ctx.stroke();
-        for (let k = 0; k < s.chips; k++) { ctx.fillStyle = '#8ab0cc'; ctx.fillRect(s.x0 + 6 + k * 14, s.yLo - 10 - k * 12, 10, 3); }
-      } else {
-        ctx.fillStyle = '#c8dcea';
-        for (let k = 0; k < 6; k++) { const xx = s.x0 + k * 20, yy = K.lerp(s.yLo, s.yHi, (k + 1) / 6); ctx.fillRect(xx, yy, 20, 4); ctx.fillStyle = '#9ab8d0'; ctx.fillRect(xx, yy + 4, 20, 2); ctx.fillStyle = '#c8dcea'; }
-      }
-    }
-  }
-  // a granite hump that a probe stands on (origin: the top-left of its top, r.x0, r.y; its foot is h below)
-  function paintRock(w, h) {
-    const R = n => K.hash(n * 1.9 + w * 0.31 + h * 0.17), cx = w / 2;
-    const body = () => { ctx.beginPath(); ctx.moveTo(-6, h); ctx.lineTo(0, 6); ctx.quadraticCurveTo(cx, -4, w, 6); ctx.lineTo(w + 6, h); ctx.closePath(); };
-    ctx.fillStyle = 'rgba(120,150,190,0.4)'; ctx.beginPath(); ctx.ellipse(cx + 6, h, w / 2 + 14, 4, 0, 0, TAU); ctx.fill();
-    const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#9aa2ae'); g.addColorStop(0.5, '#7a8290'); g.addColorStop(1, '#5a626e');
-    ctx.fillStyle = g; body(); ctx.fill();
-    ctx.save(); body(); ctx.clip();
-    ctx.fillStyle = '#5e6672'; ctx.beginPath(); ctx.moveTo(w - 10, 10); ctx.lineTo(w + 6, h); ctx.lineTo(w - 18, h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.moveTo(-6, h); ctx.lineTo(0, 6); ctx.lineTo(cx * 0.6, 3); ctx.lineTo(cx * 0.4, h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(40,46,56,0.45)'; ctx.beginPath(); for (let k = 0; k < w * h / 30; k++) ctx.rect(-4 + R(k) * (w + 8), 4 + R(k + 500) * h, 1.4, 1.1); ctx.fill();
-    ctx.fillStyle = 'rgba(235,240,245,0.5)'; ctx.beginPath(); for (let k = 0; k < w * h / 80; k++) ctx.rect(R(k + 900) * w, 6 + R(k + 1300) * h, 1, 1); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,46,56,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cx * 0.7, 6); ctx.lineTo(cx * 0.8, h * 0.45); ctx.lineTo(cx * 0.65, h * 0.7); ctx.moveTo(cx * 0.8, h * 0.45); ctx.lineTo(cx * 1.1, h * 0.6); ctx.stroke();
-    for (let k = 0; k < 4; k++) { const lx = R(k + 70) * w, ly = h * 0.35 + R(k + 71) * h * 0.5, lr = 2 + R(k + 72) * 3; ctx.fillStyle = k % 2 ? 'rgba(200,170,70,0.7)' : 'rgba(150,175,110,0.7)'; ctx.beginPath(); ctx.ellipse(lx, ly, lr * 1.4, lr, 0, 0, TAU); ctx.fill(); }
-    ctx.restore();
-    ctx.strokeStyle = '#4a525e'; ctx.lineWidth = 1.5; body(); ctx.stroke();
-    // the snow cap, drooping a little at the ends, with a blue underside and drips
-    ctx.fillStyle = 'rgba(160,190,220,0.8)'; ctx.beginPath(); ctx.ellipse(cx, 3, w / 2 + 4, 6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, 1, w / 2 + 4, 6, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(2, 6, 4, 5, 0, 0, TAU); ctx.ellipse(w - 2, 6, 4, 6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#cfeaf8'; for (const ix of [w * 0.25, w * 0.6, w * 0.85]) { ctx.beginPath(); ctx.moveTo(ix - 2, 6); ctx.lineTo(ix, 13 + R(ix) * 5); ctx.lineTo(ix + 2, 6); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(cx - w * 0.3, -3, w * 0.4, 1.2);
-  }
-  // the rock shelf over the road (origin: below the big icicle's root, ic.x, ic.y0)
-  function paintOverhang() {
-    const shelf = () => { ctx.beginPath(); ctx.moveTo(-90, -50); ctx.lineTo(60, -40); ctx.lineTo(40, 0); ctx.lineTo(-70, 4); ctx.closePath(); };
-    const g = ctx.createLinearGradient(0, -50, 0, 4); g.addColorStop(0, '#7a8290'); g.addColorStop(1, '#4e5662');
-    ctx.fillStyle = g; shelf(); ctx.fill();
-    ctx.save(); shelf(); ctx.clip();
-    for (const [yy, col] of [[-34, 'rgba(40,46,56,0.35)'], [-22, 'rgba(160,170,184,0.3)'], [-10, 'rgba(40,46,56,0.4)']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-100, yy); ctx.lineTo(70, yy + 6); ctx.lineTo(70, yy + 10); ctx.lineTo(-100, yy + 4); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = 'rgba(40,46,56,0.45)'; ctx.beginPath(); for (let k = 0; k < 120; k++) ctx.rect(-90 + K.hash(k + 40) * 150, -48 + K.hash(k + 400) * 50, 1.4, 1.1); ctx.fill();
-    ctx.strokeStyle = 'rgba(30,34,42,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-40, -46); ctx.lineTo(-34, -24); ctx.lineTo(-42, -4); ctx.moveTo(20, -42); ctx.lineTo(14, -20); ctx.lineTo(22, -2); ctx.stroke();
-    ctx.fillStyle = 'rgba(30,34,42,0.4)'; ctx.fillRect(-90, -6, 140, 10);
-    ctx.restore();
-    ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 1.5; shelf(); ctx.stroke();
-    ctx.fillStyle = 'rgba(170,200,230,0.8)'; ctx.beginPath(); ctx.moveTo(-92, -47); ctx.quadraticCurveTo(-10, -61, 62, -37); ctx.lineTo(-92, -41); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-92, -50); ctx.quadraticCurveTo(-10, -64, 62, -40); ctx.lineTo(-92, -44); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(60, -40, 6, 4, 0.3, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(-60, -58, 50, 1.2);
-  }
-  // a cairn of stacked stones (origin: its foot, 4 px left of its left edge)
-  function paintCairn() {
-    const stones = [[0, -6, 16, 7, '#6a7280'], [-2, -18, 12, 6, '#727a88'], [1, -28, 9, 5, '#666e7c'], [0, -36, 6, 4, '#7a8290']];
-    ctx.fillStyle = 'rgba(120,150,190,0.4)'; ctx.beginPath(); ctx.ellipse(22, 0, 20, 3, 0, 0, TAU); ctx.fill();
-    for (const [dx, dy, rx, ry, col] of stones) {
-      const cx = 18 + dx, g = ctx.createLinearGradient(0, dy - ry, 0, dy + ry); g.addColorStop(0, mixCol(col, '#ffffff', 0.25)); g.addColorStop(1, mixCol(col, '#2a3038', 0.35));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, dy, rx, ry, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#444c58'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(cx - rx * 0.35, dy - ry * 0.45, rx * 0.4, ry * 0.25, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(200,170,70,0.65)'; circle(cx + rx * 0.4, dy + ry * 0.2, 1.4); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(cx - 1, dy - ry + 1, rx * 0.6, 1.4, 0, Math.PI, TAU); ctx.fill();
-    }
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(18, -40, 6, 3, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(170,200,230,0.8)'; ctx.fillRect(13, -39, 10, 1);
-  }
-  // a supply crate (origin: the middle of its foot)
-  function paintCrate() {
-    ctx.fillStyle = 'rgba(120,150,190,0.4)'; ctx.beginPath(); ctx.ellipse(3, 0, 22, 3, 0, 0, TAU); ctx.fill();
-    const g = ctx.createLinearGradient(0, -28, 0, 0); g.addColorStop(0, '#ff9a4a'); g.addColorStop(1, '#e0601c');
-    ctx.fillStyle = g; rr(-18, -28, 36, 28, 3); ctx.fill();
-    ctx.strokeStyle = 'rgba(150,60,10,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); for (const yy of [-21, -7]) { ctx.moveTo(-17, yy); ctx.lineTo(17, yy); } ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,70,20,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = 0; k < 5; k++) { const yy = -26 + k * 5.5; ctx.moveTo(-16, yy + 1); ctx.bezierCurveTo(-6, yy, 4, yy + 2, 16, yy + 1); } ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-17, -27, 34, 1.5); ctx.fillStyle = 'rgba(120,40,0,0.3)'; ctx.fillRect(14, -26, 3, 25);
-    ctx.fillStyle = '#c84a14'; ctx.fillRect(-18, -28, 4, 28); ctx.fillRect(14, -28, 4, 28);
-    ctx.strokeStyle = '#a84a10'; ctx.lineWidth = 2; rr(-18, -28, 36, 28, 3); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(18, -14); ctx.stroke();
-    ctx.fillStyle = '#5a2a08'; for (const [nx, ny] of [[-16, -25], [-16, -3], [16, -25], [16, -3], [-16, -14], [16, -14]]) { circle(nx, ny, 0.9); ctx.fill(); }
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-3, -25, 6, 9); ctx.fillStyle = '#ffe08a'; circle(0, -25, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-8, -10, 16, 2); ctx.fillRect(-8, -6, 10, 2);
-    ctx.strokeStyle = '#d8c090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-18, -14, 4, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
-    ctx.fillStyle = 'rgba(170,200,230,0.8)'; ctx.beginPath(); ctx.ellipse(0, -27, 20, 3, 0, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, -28, 20, 4, 0, Math.PI, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-15, -27, 5, 3, 0, 0, TAU); ctx.fill();
-  }
-  // the wooden arrow sign at the end of a stretch (origin: the post's foot)
-  function paintSign() {
-    ctx.fillStyle = 'rgba(120,150,190,0.4)'; ctx.beginPath(); ctx.ellipse(2, 0, 12, 3, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#5e3e20'; ctx.fillRect(-3, -70, 6, 70);
-    ctx.fillStyle = '#3e2610'; ctx.fillRect(1.5, -70, 1.5, 70); ctx.fillStyle = 'rgba(255,230,190,0.3)'; ctx.fillRect(-3, -70, 1.2, 70);
-    const board = () => { ctx.beginPath(); ctx.moveTo(-30, -70); ctx.lineTo(30, -70); ctx.lineTo(42, -58); ctx.lineTo(30, -46); ctx.lineTo(-30, -46); ctx.closePath(); };
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.save(); ctx.translate(2, 2); board(); ctx.fill(); ctx.restore();
-    const g = ctx.createLinearGradient(0, -70, 0, -46); g.addColorStop(0, '#b07a46'); g.addColorStop(1, '#8a5a30');
-    ctx.fillStyle = g; board(); ctx.fill();
-    ctx.strokeStyle = 'rgba(70,40,16,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (let k = 0; k < 4; k++) { const yy = -66 + k * 5.5; ctx.moveTo(-29, yy); ctx.bezierCurveTo(-10, yy - 1.5, 10, yy + 1.5, 32 - Math.abs(yy + 58) * 0.8, yy); } ctx.stroke();
-    ctx.fillStyle = 'rgba(70,40,16,0.6)'; ctx.beginPath(); ctx.ellipse(-18, -52, 2.5, 1.3, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 1.5; board(); ctx.stroke();
-    ctx.fillStyle = '#c8ccd2'; circle(-24, -58, 1.2); ctx.fill(); circle(24, -58, 1.2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-32, -74, 64, 5); ctx.beginPath(); ctx.ellipse(-28, -71, 6, 4, 0, 0, TAU); ctx.ellipse(26, -71, 7, 4, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(170,200,230,0.8)'; ctx.fillRect(-30, -69.5, 60, 1.2);
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 3.5, 0, Math.PI, 0); ctx.fill();
-  }
-  function drawThings(st, t) {
-    const x0 = st.camX - 80, x1 = st.camX + W + 80, on = x => x > x0 && x < x1;
-    // rocks with probes on them, and rock overhangs with icicles
-    for (const r of st.rocks) if (on(r.x0)) {
-      const gy = groundY(st, (r.x0 + r.x1) / 2);
-      const rw = Math.round(r.x1 - r.x0), rh = Math.round(gy - r.y);
-      K.pic('bwrock|' + rw + '|' + rh, rw + 40, rh + 24, 20, 14, () => paintRock(rw, rh), r.x0, r.y);
-    }
-    for (const ic of st.icicles) if (on(ic.x)) {
-      // the overhang: a rock shelf jutting out over the road
-      const oy = ic.y0;
-      const pgy = groundY(st, ic.x - 140);
-      ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ic.x - 90, oy - 50); ctx.lineTo(ic.x - 140, pgy); ctx.stroke();
-      ctx.strokeStyle = '#6a727e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ic.x - 91.5, oy - 51); ctx.lineTo(ic.x - 141.5, pgy - 1); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(ic.x - 138, pgy, 10, 4, 0, Math.PI, 0); ctx.fill();
-      K.pic('bwover', 180, 80, 100, 66, paintOverhang, ic.x, oy);
-      // little icicles along the edge, and the big one
-      ctx.fillStyle = '#cfeaf8';
-      for (let k = 0; k < 5; k++) { const ix = ic.x - 60 + k * 22; if (Math.abs(ix - ic.x) < 12) continue; ctx.beginPath(); ctx.moveTo(ix - 3, oy + 1); ctx.lineTo(ix, oy + 10 + K.hash(k) * 8); ctx.lineTo(ix + 3, oy + 1); ctx.fill(); }
-      if (ic.st !== 'gone') {
-        const y = ic.st === 'fall' ? ic.y : oy, wob = ic.st === 'shake' ? Math.sin(t * 60) * 2 : 0;
-        ctx.save(); ctx.translate(ic.x + wob, y);
-        const gi = ctx.createLinearGradient(-7, 0, 7, 0); gi.addColorStop(0, '#9ad0ec'); gi.addColorStop(0.5, '#f0faff'); gi.addColorStop(1, '#7ab4d0');
-        ctx.fillStyle = gi; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, 40); ctx.lineTo(8, 0); ctx.closePath(); ctx.fill();
-        ctx.restore();
-        if (ic.st === 'shake') { ctx.fillStyle = '#ffffff'; for (let k = 0; k < 3; k++) { const u = (t * 3 + k / 3) % 1; circle(ic.x - 10 + k * 10, oy + 6 + u * 60, 2); ctx.fill(); } }
-      }
-    }
-    // snow drifts
-    for (const d of st.drifts) if (on(d.x0) || on(d.x1)) {
-      if (d.gone) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(d.x0 - 8, d.y, 14, 6, 0, Math.PI, TAU); ctx.ellipse(d.x1 + 8, d.y, 14, 6, 0, Math.PI, TAU); ctx.fill(); continue; }
-      const hgt = 34 - d.hits * 10;
-      ctx.fillStyle = 'rgba(130,160,200,0.35)'; ctx.beginPath(); ctx.ellipse((d.x0 + d.x1) / 2 + 10, d.y + 2, (d.x1 - d.x0) / 2 + 22, 4, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(d.x0 - 16, d.y + 2);
-      ctx.bezierCurveTo(d.x0 + 10, d.y - hgt, d.x1 - 30, d.y - hgt - 8, d.x1 + 16, d.y + 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(170,195,225,0.45)'; ctx.beginPath(); ctx.moveTo(d.x1 - 24, d.y - hgt * 0.75); ctx.bezierCurveTo(d.x1 - 6, d.y - hgt * 0.6, d.x1 + 6, d.y - 6, d.x1 + 16, d.y + 2); ctx.lineTo(d.x1 - 10, d.y + 2); ctx.quadraticCurveTo(d.x1 - 8, d.y - hgt * 0.4, d.x1 - 24, d.y - hgt * 0.75); ctx.fill();
-      ctx.strokeStyle = 'rgba(150,180,215,0.45)'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let k = 1; k < 4; k++) { const u = k / 4, rx = K.lerp(d.x0, d.x1, u) - 6, ry = d.y - hgt * (0.35 + 0.15 * Math.sin(u * Math.PI)); ctx.moveTo(rx - 8, ry + 3); ctx.quadraticCurveTo(rx, ry - 1, rx + 10, ry + 2); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,180,210,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.x0 + 10, d.y - hgt * 0.5); ctx.quadraticCurveTo((d.x0 + d.x1) / 2, d.y - hgt - 2, d.x1 - 10, d.y - hgt * 0.4); ctx.stroke();
-      // the wind lifts snow off the crest
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 4; k++) { const u = (t * 1.5 + k / 4) % 1; circle(d.x1 - 20 - u * 80, d.y - hgt - 4 - u * 20, 2); ctx.fill(); }
-    }
-    // ice walls
-    for (const w of st.walls) if (!w.gone && on(w.x)) {
-      const wx = w.x - w.w / 2 + (w.shake > 0 ? Math.sin(t * 80) * 2 : 0), top = w.y - w.h;
-      if (w.shake > 0) w.shake -= 1 / 120;
-      const gw = ctx.createLinearGradient(wx, 0, wx + w.w, 0); gw.addColorStop(0, '#8ec8e6'); gw.addColorStop(0.4, '#d8f2ff'); gw.addColorStop(1, '#6aa8cc');
-      ctx.fillStyle = gw; ctx.beginPath(); ctx.moveTo(wx - 4, w.y); ctx.lineTo(wx, top + 10); ctx.lineTo(wx + 10, top); ctx.lineTo(wx + w.w - 6, top + 6); ctx.lineTo(wx + w.w + 4, w.y); ctx.closePath(); ctx.fill();
-      // inside the ice: a darker core band, pale fractures and trapped bubbles (all fixed by the wall's position)
-      ctx.fillStyle = 'rgba(70,130,175,0.25)'; ctx.beginPath(); ctx.moveTo(wx + w.w * 0.55, top + 8); ctx.lineTo(wx + w.w * 0.8, top + 10); ctx.lineTo(wx + w.w * 0.85, w.y); ctx.lineTo(wx + w.w * 0.5, w.y); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(240,252,255,0.55)'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let k = 0; k < 3; k++) { const fy = top + 20 + k * (w.h - 30) / 3 + K.hash(w.x + k) * 10; ctx.moveTo(wx + 4, fy); ctx.lineTo(wx + w.w * 0.4, fy + 6 - K.hash(w.x + k + 5) * 12); ctx.lineTo(wx + w.w * 0.7, fy + 2); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.8;
-      for (let k = 0; k < 7; k++) { const bx = wx + 6 + K.hash(w.x * 3 + k) * (w.w - 12), by = top + 12 + K.hash(w.x * 5 + k) * (w.h - 22), br = 1 + K.hash(w.x + k * 7) * 2; circle(bx, by, br); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(wx + 8, top + 14); ctx.lineTo(wx + 10, w.y - 20); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(wx + 14, top + 10); ctx.lineTo(wx + 16, top + 40); ctx.stroke();
-      ctx.strokeStyle = 'rgba(40,90,130,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(wx - 4, w.y); ctx.lineTo(wx, top + 10); ctx.lineTo(wx + 10, top); ctx.lineTo(wx + w.w - 6, top + 6); ctx.lineTo(wx + w.w + 4, w.y); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(wx + w.w / 2, w.y, w.w / 2 + 8, 5, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(wx + w.w / 2, top + 2, w.w / 2 + 4, 6, 0.1, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#cfeaf8'; for (let k = 0; k < 3; k++) { const ix = wx + 6 + k * (w.w - 12) / 2; ctx.beginPath(); ctx.moveTo(ix - 2, top + 6); ctx.lineTo(ix, top + 13 + k % 2 * 4); ctx.lineTo(ix + 2, top + 6); ctx.fill(); }
-      if (w.hits) { ctx.strokeStyle = 'rgba(30,70,110,0.75)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(wx, w.y - 60); ctx.lineTo(wx + 14, w.y - 54); ctx.lineTo(wx + 10, w.y - 40); if (w.hits > 1) { ctx.moveTo(wx, w.y - 30); ctx.lineTo(wx + 18, w.y - 70); ctx.lineTo(wx + 26, w.y - 90); ctx.moveTo(wx + 14, w.y - 54); ctx.lineTo(wx + 28, w.y - 50); } ctx.stroke(); }
-    }
-    // cairns: stacked stones and a little fire once lit
-    for (const c of st.cairns) if (on(c.x)) {
-      const y = c.y;
-      K.pic('bwcairn', 44, 52, 4, 46, paintCairn, c.x + 4, y);
-      ctx.fillStyle = '#5e3e20'; ctx.fillRect(c.x - 14, y - 4, 22, 4);
-      ctx.fillStyle = '#7a5a34'; ctx.fillRect(c.x - 14, y - 4, 22, 1.2);
-      ctx.fillStyle = '#c8a070'; circle(c.x - 14, y - 2, 1.8); ctx.fill(); circle(c.x + 8, y - 2, 1.8); ctx.fill();
-      if (c.lit) {
-        for (let k = 0; k < 3; k++) { const f = Math.sin(t * 14 + k * 2) * 3; ctx.fillStyle = ['#ff7a2a', '#ffb04a', '#ffe08a'][k]; ctx.beginPath(); ctx.moveTo(c.x - 12 + k * 3, y - 4); ctx.quadraticCurveTo(c.x - 3 + f, y - 30 + k * 7, c.x + 6 - k * 3, y - 4); ctx.fill(); }
-      } else { ctx.fillStyle = '#4a3a2a'; ctx.fillRect(c.x - 10, y - 8, 14, 4); }
-    }
-    // supply crates (snowed in until dug out)
-    for (const c of st.crates) if (on(c.x) && !c.taken) {
-      const y = c.y;
-      if (c.buried) {
-        ctx.fillStyle = '#ff7a2a'; ctx.save(); ctx.translate(c.x + 8, y - 16); ctx.rotate(-0.25); ctx.fillRect(-10, -8, 20, 16); ctx.restore();
-        const u = c.dig / S.digT;
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(c.x, y, 34, 26 * (1 - u * 0.6), 0, Math.PI, TAU); ctx.fill();
-        if (u > 0) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c.x, y - 50, 10, -Math.PI / 2, -Math.PI / 2 + u * TAU); ctx.stroke(); }
-        continue;
-      }
-      K.pic('bwcrate', 50, 44, 25, 36, paintCrate, c.x, y);
-    }
-    // snow probes: striped poles with an orange flag
-    for (const q of st.probes) if (!q.got && on(q.x)) {
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y - 54); ctx.stroke();
-      ctx.strokeStyle = '#e8322a'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y - 54); ctx.stroke(); ctx.setLineDash([]);
-      const wv = Math.sin(t * 8 + q.x) * 4;
-      ctx.fillStyle = '#ff8a3a'; ctx.beginPath(); ctx.moveTo(q.x, q.y - 54); ctx.quadraticCurveTo(q.x - 10, q.y - 50 + wv * 0.3, q.x - 20, q.y - 46 + wv); ctx.lineTo(q.x, q.y - 40); ctx.closePath(); ctx.fill();
-    }
-    // the end sign or the weather hut
-    if (st.hut) drawHut(st, t);
-    else if (on(st.endX)) {
-      const x = st.endX + 30, y = groundY(st, x);
-      K.pic('bwsign', 90, 92, 40, 82, paintSign, x, y);
-      text('→', x + 4, y - 58, 16, '#ffffff', 'center');
-    }
-    // the yeti (hidden in the snow unless lit)
-    for (const y of st.yetis) if (y.st !== 'wait' && y.st !== 'gone' && on(y.x)) drawYeti(st, y, t);
-  }
-  function drawHut(st, t) {
-    const x = st.hut.x, y = st.hut.y;
-    ctx.fillStyle = '#7a4e2a'; ctx.fillRect(x - 60, y - 80, 100, 80);
-    ctx.strokeStyle = '#5e3e20'; ctx.lineWidth = 2; for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x - 60, y - k * 16); ctx.lineTo(x + 40, y - k * 16); ctx.stroke(); }
-    ctx.fillStyle = '#3a4250'; ctx.beginPath(); ctx.moveTo(x - 72, y - 78); ctx.lineTo(x - 10, y - 120); ctx.lineTo(x + 52, y - 78); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x - 74, y - 76); ctx.lineTo(x - 10, y - 122); ctx.lineTo(x + 54, y - 76); ctx.lineTo(x + 40, y - 80); ctx.lineTo(x - 10, y - 112); ctx.lineTo(x - 60, y - 80); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = st.beacon ? '#ffe08a' : '#3a5068'; ctx.fillRect(x - 40, y - 60, 22, 18);
-    ctx.fillStyle = '#5e3e20'; ctx.fillRect(x - 6, y - 50, 22, 50);
-    // the mast with a spinning wind cup gauge and the beacon lamp
-    ctx.strokeStyle = '#8a8c94'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 30, y - 80); ctx.lineTo(x + 30, y - 170); ctx.stroke();
-    const sp = t * (st.beacon ? 3 : 12);
-    for (let k = 0; k < 3; k++) { const a = sp + k * TAU / 3; ctx.beginPath(); ctx.moveTo(x + 30, y - 160); ctx.lineTo(x + 30 + Math.cos(a) * 14, y - 160 + Math.sin(a) * 4); ctx.stroke(); ctx.fillStyle = '#c8ccd4'; circle(x + 30 + Math.cos(a) * 14, y - 160 + Math.sin(a) * 4, 3); ctx.fill(); }
-    const on = st.beacon > 0;
-    ctx.fillStyle = on ? '#ffe08a' : '#8a3a2a'; circle(x + 30, y - 176, 8); ctx.fill();
-    if (on) { ctx.save(); ctx.globalAlpha = 0.5 * st.beacon; ctx.fillStyle = '#fff4c0'; const a = t * 3; ctx.beginPath(); ctx.moveTo(x + 30, y - 176); ctx.lineTo(x + 30 + Math.cos(a) * 600, y - 176 + Math.sin(a) * 120 - 60); ctx.lineTo(x + 30 + Math.cos(a) * 600, y - 176 + Math.sin(a) * 120 + 60); ctx.closePath(); ctx.fill(); ctx.restore(); }
-    // the switch box
-    ctx.fillStyle = '#c8322a'; rr(x + 26, y - 50, 16, 22, 3); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 32, on ? y - 48 : y - 40, 4, 8);
-  }
-  function drawYeti(st, y, t) {
-    const gy = groundY(st, y.x), sh = y.st === 'shield', fl = y.st === 'flee', b = Math.sin(t * 6) * 2, dir = fl ? 1 : -1;
-    ctx.save(); ctx.translate(y.x, gy);
-    ctx.fillStyle = '#e8eef4'; ctx.strokeStyle = '#a8b4c4'; ctx.lineWidth = 2;
-    // a big shaggy body
-    ctx.beginPath(); ctx.moveTo(-34, 0); ctx.quadraticCurveTo(-46, -80 + b, -24, -120); ctx.quadraticCurveTo(0, -140 + b, 24, -120); ctx.quadraticCurveTo(46, -80 + b, 34, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(-30 + k * 12, -10 - (k % 2) * 8); ctx.lineTo(-26 + k * 12, 2); ctx.stroke(); }
-    // the face
-    ctx.fillStyle = '#7a8a9c'; ctx.beginPath(); ctx.ellipse(dir * 6, -100, 16, 13, 0, 0, TAU); ctx.fill();
-    // arms: up over the eyes when shielding
-    ctx.strokeStyle = '#e8eef4'; ctx.lineWidth = 14; ctx.lineCap = 'round';
-    if (sh) { ctx.beginPath(); ctx.moveTo(-26, -80); ctx.lineTo(-8, -104); ctx.moveTo(26, -80); ctx.lineTo(10, -106); ctx.stroke(); }
-    else { const sw = Math.sin(t * 5) * 0.4; ctx.beginPath(); ctx.moveTo(-28, -80); ctx.lineTo(-44 + sw * 10, -30); ctx.moveTo(28, -80); ctx.lineTo(44 - sw * 10, -30); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-    ctx.restore();
-  }
-  // the whiteout: a fog layer with soft holes for the light (half size, drawn over the world)
-  let fog = null, fogX = null;
-  function drawFog(st, t) {
-    const sc = 0.5, w = Math.round(W * sc), h = Math.round(H * sc);
-    if (!fog) { try { fog = document.createElement('canvas'); fog.width = w; fog.height = h; fogX = fog.getContext('2d'); } catch (e) { fog = null; } }
-    if (!fog || !fogX) return;
-    const c = fogX, a = (0.97 - (st.reveal || 0) * 0.5) * (1 - (st.beacon || 0));
-    c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h);
-    { const fg = c.createLinearGradient(0, 0, 0, h); fg.addColorStop(0, 'rgba(178,190,206,' + a + ')'); fg.addColorStop(1, 'rgba(206,214,226,' + a + ')'); c.fillStyle = fg; c.fillRect(0, 0, w, h); }
-    // moving swirls in the fog
-    c.fillStyle = 'rgba(255,255,255,' + 0.25 * a + ')';
-    for (let k = 0; k < 9; k++) { const x = ((K.hash(k) * (w + 200) - t * (40 + k * 6) * sc) % (w + 200) + w + 200) % (w + 200) - 100, y = K.hash(k + 7) * h; c.beginPath(); c.ellipse(x, y, 60 + K.hash(k + 3) * 50, 18 + K.hash(k + 5) * 12, 0, 0, TAU); c.fill(); }
-    c.globalCompositeOperation = 'destination-out';
-    const hole = (x, y, r, al, inner) => {
-      const sx = (x - st.camX) * sc, sy = y * sc, sr = r * sc;
-      if (sx < -sr || sx > w + sr) return;
-      const g = c.createRadialGradient(sx, sy, sr * inner, sx, sy, sr);
-      g.addColorStop(0, 'rgba(0,0,0,' + al + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill();
-    };
-    const L = lightC(st), fl = st.burn > 0 || st.lantern ? 1 + Math.sin(t * 23) * 0.02 + Math.sin(t * 9) * 0.02 : 1;
-    hole(L.x, L.y, st.lightR * 1.12 * fl, 1, 0.62);
-    for (const k of st.cairns) if (k.lit) hole(k.x - 4, k.y - 20, 90, 0.7, 0.2);
-    if (st.hut && st.beacon) hole(st.hut.x + 30, st.hut.y - 176, 600 * st.beacon, 1, 0.5);
-    c.globalCompositeOperation = 'source-over';
-    ctx.drawImage(fog, 0, 0, W, H);
-    // a warm glow round the flare
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const sx = L.x - st.camX, warmA = st.lantern ? 0.16 : st.burn > 0 ? 0.13 : 0.05, gl = ctx.createRadialGradient(sx, L.y, 4, sx, L.y, st.lightR);
-    gl.addColorStop(0, st.lantern ? 'rgba(255,214,90,' + warmA * 2 + ')' : 'rgba(255,140,60,' + warmA * 2 + ')'); gl.addColorStop(1, 'rgba(255,120,40,0)');
-    ctx.fillStyle = gl; ctx.fillRect(sx - st.lightR, L.y - st.lightR, st.lightR * 2, st.lightR * 2);
-    ctx.restore();
-  }
-  function drawHero(st, h, t) {
-    if (h.st === 'slide' && st.slipT > 0) { ctx.globalAlpha = clamp(st.slipT / S.slipT, 0, 1); }
-    const isF = h.id === st.flare;
-    let sy = 1 - h.sq * 0.16, rot = 0;
-    if (h.st === 'crouch') sy = 0.66;
-    if (h.st === 'brace') { sy = 0.8; rot = -Math.sign(st.h[1 - h.id].x - h.x) * 0.3; }
-    if (h.st === 'hang' || h.st === 'fall') rot = Math.sin(t * 5) * 0.08;
-    else if (!h.grounded) rot = h.face * clamp(h.vy / 2000, -0.15, 0.15);
-    if (h.stun > 0) rot += Math.sin(t * 30) * 0.08;
-    const L = lightC(st), lit = isLit(st, h.x, h.y - 13) || st.beacon ? 1 : 0.35;
-    let arms = null, armA = 0.4;
-    if (isF && st.raised) arms = 'up';
-    else if (isF) { arms = 'bat'; armA = -0.6; }
-    else if (h.swing > 0) { arms = 'bat'; armA = -1.6 + (1 - h.swing / S.swingT) * 2.4; }
-    else if (h.dig) { arms = 'bat'; armA = 0.6 + Math.sin(t * 20) * 0.5; }
-    else if (h.st === 'hang') arms = 'up';
-    else { arms = 'bat'; armA = 0.9; }
-    K.chaser(h.id, h.x, h.y, { face: h.face, rot, sy, sx: 2 - sy, vy: h.grounded ? 0 : h.vy, stun: h.stun > 0, arms, armA, hood: true, lit });
-    // what's in the hand
-    if (isF) {
-      const fx = L.x, fy = L.y;
-      ctx.strokeStyle = '#c8322a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx - h.face * 2, fy + 12); ctx.stroke();
-      if (st.burn > 0 && !st.lantern) {
-        ctx.fillStyle = '#ffe8c0'; circle(fx, fy - 2, 3.5); ctx.fill();
-        for (let k = 0; k < 3; k++) { const u = (t * 5 + k / 3) % 1; ctx.fillStyle = 'rgba(255,' + (160 + k * 30) + ',80,' + (1 - u) + ')'; circle(fx + Math.sin(t * 13 + k) * 4 * u, fy - 3 - u * 14, 2.4 * (1 - u) + 0.6); ctx.fill(); }
-        ctx.fillStyle = 'rgba(200,200,210,0.5)'; for (let k = 0; k < 2; k++) { const u = (t * 0.8 + k / 2) % 1; circle(fx - 20 * u, fy - 14 - u * 30, 3 + u * 6); ctx.fill(); }
-      } else if (st.lantern) {
-        ctx.fillStyle = C.gold; rr(fx - 6, fy - 10, 12, 14, 3); ctx.fill(); ctx.fillStyle = '#fff4c0'; circle(fx, fy - 3, 4); ctx.fill();
-      }
-    } else {
-      // the ice pick
-      const a = arms === 'bat' ? armA : 0.9, sx0 = h.x + h.face * (PW / 2 - 2), sy0 = h.y - PH * sy * 0.36 + 4;
-      const ex = sx0 + Math.cos(a) * 16 * h.face, ey = sy0 + Math.sin(a) * 16;
-      ctx.strokeStyle = '#7a5434'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(a - 0.3) * 14 * h.face, ey + Math.sin(a - 0.3) * 14); ctx.stroke();
-      const tx = ex + Math.cos(a - 0.3) * 14 * h.face, ty = ey + Math.sin(a - 0.3) * 14;
-      ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tx - Math.cos(a + 1.2) * 7 * h.face, ty - Math.sin(a + 1.2) * 7); ctx.lineTo(tx + Math.cos(a + 1.2) * 9 * h.face, ty + Math.sin(a + 1.2) * 9); ctx.stroke();
-    }
-    if (h.st === 'brace') { ctx.strokeStyle = '#8fe3b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(h.x, h.y - 2, 18, 5, 0, 0, TAU); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-  }
-  // the rope between them: sags when slack, straight when taut; down into a crevasse when someone hangs
-  function drawRope(st, t) {
-    const a = st.h[0], b = st.h[1];
-    if (st.slipT > 0) return;
-    const ya = a.y - 12, yb = b.y - 12, d = Math.abs(b.x - a.x), slack = clamp(1 - d / S.rope, 0, 1);
-    const sag = 8 + slack * 46;
-    const mx = (a.x + b.x) / 2, my = Math.max(ya, yb) + sag;
-    ctx.strokeStyle = '#5a2a6a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(a.x, ya);
-    if (a.st === 'hang' || a.st === 'fall' || b.st === 'hang' || b.st === 'fall') {
-      const f = a.st === 'hang' || a.st === 'fall' ? a : b, o = f === a ? b : a, ex = clamp(o.x, f.gap.x0, f.gap.x1);
-      ctx.moveTo(o.x, o.y - 12); ctx.lineTo(ex === o.x ? o.x : (o.x < f.x ? f.gap.x0 : f.gap.x1), f.edgeY); ctx.lineTo(f.x, f.y - 20);
-    } else ctx.quadraticCurveTo(mx, my, b.x, yb);
-    ctx.stroke();
-    ctx.strokeStyle = '#c86ad8'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
-    if (st.tautNow && slack === 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; text('taut', mx, Math.min(ya, yb) - 8, 10, '#5a2a6a', 'center', 'body'); }
-  }
-  function drawTop(st) {
-    const t = st.clock, cx = st.camX, sh = st.shake * 4 * Math.sin(t * 50), fl = K.flashA(st);
-    drawFog(st, t);
-    ctx.save(); ctx.translate(-cx + sh, 0);
-    // yeti eyes glow through the fog
-    for (const y of st.yetis) if ((y.st === 'come' || y.st === 'shield') && y.x > cx - 40 && y.x < cx + W + 40) {
-      const gy = groundY(st, y.x) - 102;
-      if (y.st === 'shield') { ctx.fillStyle = 'rgba(255,90,60,0.4)'; } else ctx.fillStyle = 'rgba(255,90,60,' + (0.7 + 0.3 * Math.sin(t * 6)) + ')';
-      circle(y.x - 12, gy, 3.5); ctx.fill(); circle(y.x + 0, gy, 3.5); ctx.fill();
-    }
-    drawRope(st, t);
-    for (const h of st.h) drawHero(st, h, t);
-    K.drawParts(st, 0);
-    ctx.restore();
-    const gu = st.gust, wind = gu.ph === 'blow' ? 900 : gu.ph === 'warn' ? 500 : 300;
-    K.snow(t, { wind: -wind, n: st.beacon ? 80 : 220, a: 0.9, big: true });
-    if (gu.ph !== 'none') K.windStreaks(t * (gu.ph === 'blow' ? 2 : 1), { n: gu.ph === 'blow' ? 24 : 10, a: gu.ph === 'blow' ? 0.7 : 0.4, dir: -1, col: '#ffffff' });
-    K.flashTop(fl * 0.5);
-    K.drawPops(st, cx, 0);
-  }
-
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '🚩 ' + st.probeN + ' / ' + st.totalP;
-      ctx.font = FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffb0a0', 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), Fn = st.flare, In = st.ice, F = st.h[Fn], I = st.h[In];
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(Fn, 'flare', 236, 70, z), cy = bx.y + 24 * z, chh = 21 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(Fn, 'act') + (pl.flare.why === 'brace' ? 'BRACE' : 'RAISE'), !!pl.flare.act && !st.raised && F.st !== 'brace', st.raised || F.st === 'brace', z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(Fn, 'down') + 'CROUCH', !!pl.flare.down && F.st !== 'crouch', F.st === 'crouch', z);
-      const fr = st.lantern ? 1 : st.burn / S.burn;
-      K.meter(x0, cy + chh + 7 * z, bx.w - 24 * z, 7 * z, fr, st.lantern ? C.gold : fr < 0.25 ? '#ff5a4a' : '#ff9a4a');
-    }
-    {
-      const bx = K.panel(In, 'ice pick', 236, 70, z), cy = bx.y + 24 * z, chh = 21 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(In, 'act') + (pl.ice.why === 'dig' ? 'DIG' : pl.ice.why === 'brace' ? 'BRACE' : 'PICK'), !!pl.ice.act && I.st !== 'brace', I.swing > 0 || I.dig || I.st === 'brace', z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(In, 'down') + 'CROUCH', !!pl.ice.down && I.st !== 'crouch', I.st === 'crouch', z);
-      text(st.stats.slips ? 'slips ' + st.stats.slips : 'roped together', x0, cy + chh + 11 * z, 10 * z, '#aab', 'left', 'body');
-    }
-    // the cold meter
-    {
-      const w = 200 * z, x = W / 2 - w / 2, y = H - 40 * z;
-      ctx.fillStyle = 'rgba(20,22,52,0.88)'; rr(x - 12, y - 18 * z, w + 24, 40 * z, 14 * z); ctx.fill();
-      text(st.warm ? 'Warming up at the cairn' : st.cold < 0.3 ? 'SO COLD! Find a cairn!' : 'Warmth', W / 2, y - 7 * z, 10 * z, st.cold < 0.3 ? '#ff8a7a' : st.warm ? '#ffd0a0' : '#aab', 'center', 'body');
-      K.meter(x, y + 2, w, 10 * z, st.cold, st.cold < 0.3 ? '#8fb8ff' : st.warm ? '#ffb04a' : '#ffd08a');
-      if (st.lantern) text('gold lantern', x + w + 18, y + 7, 11 * z, C.gold, 'left', 'body');
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting || st.slipT > 0) return;
-    const P = K.prompter(st), cx = st.camX;
-    const say = (id, h, pp, isF) => {
-      let s = null, col = C.gold, pulse = false;
-      const dir = pp.x > h.x + 12 ? 'right' : pp.x < h.x - 12 ? 'left' : null;
-      if (pp.why === 'brace') { s = 'BRACE! Press ' + K.key(id, 'act'); pulse = true; col = '#ffd0c8'; }
-      else if (pp.why === 'braced') { s = 'Holding the rope!'; col = '#d9ffd0'; }
-      else if (pp.why === 'climb') { s = 'Climb out! Hold ' + K.key(id, 'up'); pulse = true; }
-      else if (pp.why === 'gust') { s = h.st === 'crouch' ? 'Stay down!' : 'GUST! Hold ' + K.key(id, 'down'); pulse = h.st !== 'crouch'; col = '#ffffff'; }
-      else if (pp.why === 'yeti') { s = st.raised ? 'Keep it high!' : 'RAISE THE FLARE! Hold ' + K.key(id, 'act'); pulse = !st.raised; col = '#ffd0c8'; }
-      else if (pp.why === 'pick') { s = dir ? 'To the ice ' + K.key(id, dir) : 'Swing the pick! ' + K.key(id, 'act'); pulse = !dir; }
-      else if (pp.why === 'dig') { s = dir ? 'To the snowed-in crate ' + K.key(id, dir) : 'HOLD ' + K.key(id, 'act') + ' to dig'; pulse = !dir; }
-      else if (pp.why === 'runup') { s = 'Back up for a run-up ' + (dir ? K.key(id, dir) : ''); col = '#e8f6ff'; }
-      else if (pp.why === 'jump') { s = isF && st.raised ? 'Lower the flare to jump!' : 'Run and jump the crevasse! ' + K.key(id, 'up'); col = '#e8f6ff'; }
-      else if (pp.why === 'warm') { s = dir ? 'To the cairn ' + K.key(id, dir) : 'Warm up...'; col = '#ffd0a0'; }
-      else if (pp.why === 'crate') { s = 'Get a fresh flare ' + (dir ? K.key(id, dir) : ''); col = '#ffb070'; }
-      else if (pp.why === 'probe') { s = dir ? 'Snow probe up there ' + K.key(id, dir) : 'Jump for it! ' + K.key(id, 'up'); }
-      else if (pp.why === 'beacon') { s = dir ? 'To the switch ' + K.key(id, dir) : 'Switch on the beacon! ' + K.key(id, 'act'); pulse = !dir; }
-      else if (pp.why === 'light' && dir && isF) { s = 'Light the way ' + K.key(id, dir); col = '#ffd0a0'; }
-      if (!s) return;
-      P.say(id, s, h.x - cx, h.y - 46, col, pulse);
-    };
-    say(Fn, F, pl.flare, true);
-    say(In, I, pl.ice, false);
-  }
-
-  MODES.whiteout = {
-    S, plan, groundY: (st, x) => groundY(st, x), gapAt: (st, x) => gapAt(st, x), lightC: st => lightC(st),
-    medals: { bronze: 'Reach the weather hut', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'probes', gold: 12, more: true, word: 'snow probe' }] },
-    medalValues() { return G.mst.stats ? { probes: G.mst.probeN } : {}; },
-    setup(st, L) {
-      st.stats = { slips: 0, catches: 0, bonks: 0, snowballs: 0, flares: 0, yetis: 0, colds: 0, smashed: 0, helps: 0, roomT: [] };
-      st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.probeN = 0;
-      const def = LEVELS[G.levelIndex];
-      st.totalP = (def.rooms || [def]).reduce((n, r) => n + r.feats.filter(f => f.k === 'probe').length, 0);
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.pts) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.pts) drawTop(st); },
-    hud() { const st = G.mst; if (st.pts) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Snow probes', value: st.probeN + ' of ' + st.totalP },
-        { label: 'Slips', value: String(s.slips) },
-        { label: 'Flares used', value: String(s.flares) },
-      ];
-      out.push('Rope catches: ' + s.catches + '. Icicle bonks: ' + s.bonks + '. Snowballs: ' + s.snowballs + '. Yetis scared off: ' + s.yetis + '.');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
-    },
-  };
-
-  /* ---------- the level ---------- */
-  const acts = r => ({ label: 'flare', labels: r === 0 ? ['flare', 'pick'] : ['pick', 'flare'] });
-  const P = (x, high) => ({ k: 'probe', x, high: !!high });
-  STORMCHASE.defs.whiteout = {
-    name: 'Blizzard Whiteout', world: 32, kind: 'team', mode: 'whiteout', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    jobs: {
-      flare: { title: 'Flare hero', act: 'flare', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump, climb <kbd>S</kbd> hold to crouch',
-        howTo: ['Hold flare to raise it: more light, but it burns faster.'] },
-      ice: { title: 'Ice hero', act: 'pick', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump, climb <kbd>S</kbd> hold to crouch',
-        howTo: ['Tap pick to swing at ice walls; hold it at a crate to dig.'] },
-    },
-    howTo: ['Crouch in gusts. When your partner falls, press the action fast to brace.'],
-    jobOf: 'flare', jobSwap: 'You swap jobs every stretch.',
-    tip: 'You only see inside the flare\'s glow. Stay together on the rope!',
-    act: acts(0),
-    map: K.stubMap(),
-    rooms: [
-      { title: 'The Trailhead', flare: 0, len: 3000, gust: [26, 999], done: 'Off the trailhead!', act: acts(0),
-        feats: [P(420), { k: 'wall', x: 650 }, { k: 'crate', x: 900 }, { k: 'cairn', x: 1000 }, { k: 'crev', x: 1200, w: 70 }, P(1420, true),
-          { k: 'icicle', x: 1620 }, { k: 'drift', x: 1800, w: 120 }, P(2060), { k: 'up', x: 2250 }, P(2550), { k: 'down', x: 2700 }],
-        tip: 'Pip holds the flare (hold the action to raise it). Bo swings the pick at the ice wall. Jump the crevasse!' },
-      { title: 'Frozen Lake', flare: 1, len: 3400, gust: [9, 11], done: 'Across the lake!', act: acts(1),
-        feats: [{ k: 'crate', x: 300 }, { k: 'crev', x: 520, w: 80 }, P(640), { k: 'wall', x: 760 }, { k: 'cairn', x: 880 }, { k: 'lake', x: 1000, x1: 2300 },
-          P(1350), P(1900), { k: 'cairn', x: 2420 }, { k: 'crate', x: 2560, buried: true }, { k: 'drift', x: 2720, w: 110 }, { k: 'icicle', x: 2980 }, P(3150, true)],
-        tip: 'Swap jobs! The lake ice cracks behind you: keep moving, and crouch when the wind whistles.' },
-      { title: 'The Pass', flare: 0, len: 3800, gust: [14, 15], done: 'Over the pass!', act: acts(0),
-        feats: [P(300), { k: 'crev', x: 520, w: 70 }, { k: 'crev', x: 700, w: 80 }, P(830), { k: 'crev', x: 900, w: 75 }, { k: 'cairn', x: 1100 },
-          { k: 'crate', x: 1220, buried: true }, { k: 'up', x: 1450 }, { k: 'wall', x: 1750 }, P(1900, true), { k: 'yeti', x: 2050 }, { k: 'icicle', x: 2300 },
-          { k: 'drift', x: 2480, w: 120 }, { k: 'cairn', x: 2700 }, { k: 'crate', x: 2800 }, { k: 'crev', x: 2950, w: 90 }, { k: 'yeti', x: 3050 },
-          { k: 'down', x: 3250 }, P(3550)],
-        tip: 'A crevasse field, and something big in the snow... Raise the flare high to scare it off!' },
-      { title: 'Summit Station', flare: 1, len: 4200, gust: [10, 12], act: acts(1),
-        feats: [{ k: 'crate', x: 250 }, { k: 'wall', x: 450 }, { k: 'crev', x: 650, w: 80 }, P(800, true), { k: 'up', x: 1000 }, { k: 'icicle', x: 1250 },
-          { k: 'cairn', x: 1400 }, { k: 'crev', x: 1600, w: 85 }, { k: 'drift', x: 1750, w: 110 }, { k: 'yeti', x: 1900 }, P(2100), { k: 'crate', x: 2250, buried: true },
-          { k: 'crev', x: 2400, w: 75 }, P(2530), { k: 'crev', x: 2600, w: 80 }, { k: 'down', x: 2720 }, { k: 'cairn', x: 2950 }, { k: 'wall', x: 3080 },
-          { k: 'yeti', x: 3200 }, { k: 'up', x: 3350 }, { k: 'icicle', x: 3620 }, P(3780), { k: 'hut', x: 4000 }],
-        tip: 'The weather hut is at the top! Both get there, then switch on the beacon with the action.' },
-    ],
-  };
-
-  /* ---------- sounds ---------- */
-  Sfx.extra.whiteoutJump = function (id) { this.tone(id ? 330 : 392, 0.1, 'triangle', 0.035, id ? 520 : 620); };
-  Sfx.extra.whiteoutSwing = function () { this.tone(900, 0.08, 'sawtooth', 0.01, 300); };
-  Sfx.extra.whiteoutChip = function () { this.tone(1800, 0.06, 'square', 0.025, 1200); this.tone(2400, 0.05, 'triangle', 0.02, null, 0.03); };
-  Sfx.extra.whiteoutShatter = function () { [2600, 2000, 3100, 1700].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.025, f * 0.6, i * 0.035)); };
-  Sfx.extra.whiteoutThump = function () { this.tone(160, 0.12, 'sine', 0.05, 90); };
-  Sfx.extra.whiteoutCrate = function () { this.tone(220, 0.1, 'square', 0.03, 300); this.tone(660, 0.12, 'triangle', 0.03, null, 0.08); };
-  Sfx.extra.whiteoutFlare = function () { this.tone(1200, 0.4, 'sawtooth', 0.012, 400); this.tone(523, 0.12, 'triangle', 0.04, null, 0.1); this.tone(784, 0.14, 'triangle', 0.04, null, 0.18); };
-  Sfx.extra.whiteoutFizz = function () { this.tone(500, 0.6, 'sawtooth', 0.02, 80); };
-  Sfx.extra.whiteoutWhistle = function () { this.tone(1400, 1.1, 'sine', 0.03, 2100); };
-  Sfx.extra.whiteoutFall = function () { this.tone(700, 0.35, 'triangle', 0.04, 220); };
-  Sfx.extra.whiteoutCatch = function () { this.tone(140, 0.15, 'square', 0.05, 110); this.tone(440, 0.1, 'triangle', 0.04, null, 0.1); };
-  Sfx.extra.whiteoutUp = function () { this.tone(523, 0.08, 'triangle', 0.04, null); this.tone(784, 0.12, 'triangle', 0.04, null, 0.07); };
-  Sfx.extra.whiteoutSlip = function () { this.tone(600, 0.6, 'sawtooth', 0.025, 120); };
-  Sfx.extra.whiteoutCreak = function () { this.tone(2400, 0.3, 'square', 0.01, 1900); };
-  Sfx.extra.whiteoutBonk = function () { this.tone(300, 0.1, 'square', 0.05, 160); this.tone(1800, 0.15, 'triangle', 0.02, 900, 0.05); };
-  Sfx.extra.whiteoutBreak = function () { this.tone(900, 0.2, 'square', 0.015, 300); };
-  Sfx.extra.whiteoutGrowl = function () { this.tone(70, 1.2, 'sawtooth', 0.05, 55); this.tone(90, 1, 'square', 0.02, 60, 0.2); };
-  Sfx.extra.whiteoutRoar = function () { this.tone(110, 0.9, 'sawtooth', 0.07, 60); this.tone(160, 0.7, 'square', 0.03, 80, 0.1); };
-  Sfx.extra.whiteoutSnowball = function () { this.tone(220, 0.15, 'sine', 0.06, 80); };
-  Sfx.extra.whiteoutCairn = function () { this.tone(300, 0.4, 'sawtooth', 0.015, 600); this.tone(659, 0.15, 'triangle', 0.03, null, 0.15); };
-  Sfx.extra.whiteoutBeacon = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.05, null, i * 0.12)); };
-  Sfx.extra.whiteoutFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
+  const end = Math.ceil(y / T) * T, k = end - y; for (let i = 0; i < A.length; i++) A[i] += k * sm(i, 0, A.length); BZ.drop = Math.round(end / T); return A;
 })();
+BZ.gx = BZ.x0 / T + BZ.len / T;          // the station's first column and its ground row
+BZ.gy = 42 + BZ.drop;
+BZ.at = d => { const i = clamp(d / 10, 0, BZ.H.length - 1.001), k = Math.floor(i); return BZ.y0 + (d < 0 ? 0 : BZ.H[k] + (BZ.H[k + 1] - BZ.H[k]) * (i - k)); };
+BZ.gapAt = d => BZ.gaps.find(g => d > g[0] && d < g[1]) || null;
+
+const BZ_LAND = Land.make(BZ.gx + 62, BZ.gy + 9, m => {
+  const S = BZ.gx, G0 = BZ.gy;
+  // 1 and 2: the camp and the cliff's three steps
+  m.ground(0, 1, 52); m.ground(2, 36, 60); m.ground(37, 45, 54); m.ground(46, 54, 48); m.ground(55, 62, 42);
+  m.fill(15, 59, 4, 1); m.fill(33, 59, 4, 1);
+  m.put(5, 59, '1'); m.put(8, 59, '2');
+  // 3 the lake
+  m.ground(63, 112, 50); m.fill(63, 42, 50, 1, '%');
+  // 4 the cave
+  m.ground(113, 168, 42); m.fill(122, 18, 38, 10); m.fill(122, 28, 2, 7); m.fill(156, 28, 4, 8); m.wall(122, 28, 38, 14, 'i');
+  m.fill(118, 41, 4, 1);
+  // 6 the station
+  m.ground(S - 3, S + 61, G0); m.clear(S + 11, G0, 3, 9); m.clear(S + 19, G0, 3, 9);
+  m.fill(S + 28, G0 - 12, 2, 8, '%'); m.fill(S + 35, G0 - 12, 27, 12, '%');
+  m.put(S + 53, G0 - 13, 'E');
+});
+
+// the snow gear: fur hoods, goggles pushed up, coils of rope. Pip's hood is moss green, Bo's a deep violet
+defineOutfitPart('w33rope', { draw(c, o) { const g = c.g; g.save(); ofBodyClip(g); g.lineWidth = 2.6; g.strokeStyle = '#5b3a24'; g.beginPath(); g.moveTo(-12, -13); g.quadraticCurveTo(0, -4, 12, -3); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = o.col || '#ffd873'; g.setLineDash([2.2, 1]); g.stroke(); g.setLineDash([]); g.restore(); ofCircle(g, -c.face * 9, -5, 3.6); g.lineWidth = 2.2; g.strokeStyle = '#5b3a24'; g.stroke(); g.lineWidth = 1.3; g.strokeStyle = o.col || '#ffd873'; g.stroke(); } });
+defineOutfitPart('w33mitts', { layer: 'body', draw(c, o, k) { const g = c.g; g.save(); ofBodyClip(g); g.fillStyle = k(o.col, c); g.fillRect(-12, -4.4, 24, 5); g.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = -11; x < 12; x += 3) { ofCircle(g, x, -4.6, 1.7); g.fill(); } g.restore(); } });
+defineOutfit('w33snow', {
+  pip: [['w33mitts', { col: '#4f7f3f' }], ['w33rope', {}], ['hood', { col: '#5d9148', fur: '#fff6e4' }], ['goggles', { up: true, frame: '#5b3a24', lens: '#ffd873', strap: '#7a4f2c' }]],
+  bo: [['backpack', { col: '#58a88a', roll: '#f2e6c8' }], ['w33mitts', { col: '#5a4a9c' }], ['w33rope', { col: '#9ee6c8' }], ['hood', { col: '#6a57b4', fur: '#eef4ff' }], ['goggles', { up: true, frame: '#2b2840', lens: '#9ff0ff', strap: '#2b2840' }]],
+});
+PICKUP_ART.mallow = c => { c.fillStyle = 'rgba(60,40,70,0.35)'; rrOn(c, -8, -7, 17, 17, 6); c.fill(); const g = c.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, '#ffc2d2'); g.addColorStop(0.6, '#fff6f2'); g.addColorStop(1, '#ffe2e6'); c.fillStyle = g; rrOn(c, -8, -6, 16, 14, 5); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -5, 8, 3.6, 0, 0, 6.3); c.fill(); c.fillStyle = '#e8a35c'; c.beginPath(); c.ellipse(0.6, -5, 5, 1.9, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(150,80,100,0.5)'; c.lineWidth = 1; rrOn(c, -8, -8, 16, 16, 5.4); c.stroke(); };
+
+Object.assign(Sfx.extra, {
+  bzFlare() { this.noise(0.16, { f: 900, to: 2600, vol: 0.09 }); this.tone(300, 0.2, 'sawtooth', 0.03, 900); },
+  bzStick() { this.noise(0.4, { f: 2600, to: 1500, vol: 0.035 }); },
+  bzPick(p) { this.tone(1500 * (p || 1), 0.05, 'square', 0.022, 700); this.noise(0.08, { f: 3400, to: 1200, vol: 0.08 }); },
+  bzTink() { this.tone(2100, 0.12, 'triangle', 0.05, 1700); },
+  bzBreak() { this.noise(0.35, { f: 3600, to: 600, vol: 0.13 }); for (let i = 0; i < 4; i++) this.tone(1400 + i * 420, 0.1, 'triangle', 0.03, 700, i * 0.04); },
+  bzMelt() { this.noise(0.5, { f: 2000, to: 700, vol: 0.07 }); },
+  bzRoar(p) { const k = p || 1; this.tone(150 * k, 0.9, 'sawtooth', 0.075, 58 * k); this.tone(96 * k, 0.9, 'square', 0.04, 44 * k); this.noise(0.9, { f: 700 * k, to: 200, vol: 0.13 }); },
+  bzRumble() { this.noise(0.6, { f: 170, to: 80, vol: 0.12 }); this.tone(46, 0.5, 'sine', 0.06, 36); },
+  bzCrack() { this.noise(0.1, { f: 1800, to: 700, vol: 0.09 }); this.tone(320, 0.18, 'square', 0.025, 90); },
+  bzWhale() { this.tone(420, 0.5, 'sine', 0.05, 780); this.tone(840, 0.4, 'sine', 0.02, 520, 0.12); },
+  bzBeacon() { [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.9, 'triangle', 0.05, null, i * 0.09)); this.noise(0.9, { f: 500, to: 3200, vol: 0.06 }); },
+  bzWind() { this.noise(1.3, { f: 420, to: 900, vol: 0.05 }); },
+});
+
+MODES.whiteout = {
+  medals: { bronze: 'Light the storm beacon', goals: [{ key: 'time', gold: 230, silver: 370 }, { key: 'mallows', gold: 44, silver: 26, more: true, word: 'marshmallow' }, { key: 'falls', gold: 2, silver: 7, word: 'fall' }] },
+  medalValues() { return { mallows: Pickups.got }; },
+  stats() { return [['Marshmallows', Pickups.got + ' of ' + Pickups.total]]; },
+
+  setup(st) {
+    const S = BZ.gx, G0 = BZ.gy;
+    Object.assign(st, {
+      part: 0, fog: 0.4, fogWant: 0.4, flares: [], shotT: 0, pickT: 0, swing: 0, hits: [], ice: [], lumps: [], lumpT: 1.5, rope: [false, false], up: [null, null], white: 0, clear: 0,
+      whale: { x: 90 * T, dir: -1, mode: 'swim', t: 0, d: 74 }, holes: [], still: [0, 0], was: [0, 0],
+      yeti: { x: BZ.yeti, mode: 'sleep', t: 0, arm: [0, 0], look: 0, head: 0, jaw: 0, balls: [], ices: [], n: 0 }, pill: BZ.pillars.map((x, i) => ({ x, hp: 5, i, fall: 0 })),
+      sled: { on: false, d: BZ.sledX - BZ.x0, v: 0, y: BZ.y0, vy: 0, a: 0, air: false, lead: 460, spin: 0, stop: 0, press: [-9, -9], armed: [false, false], t: 0 }, av: { x: 0, on: false },
+      broke: {}, gust: 0, gustT: 2.4, lift: 0, gear: false, bIce: 5, lit: 0, thawed: 0, lamps: [], shake: 0,
+    });
+    // ice that has to be broken ('pick') or melted ('melt'): x, y, w, h in tiles
+    const ice = (kind, x, y, w, h, hp = 4, o) => { const q = Object.assign({ kind, x, y, w, h, hp, max: hp, n: st.ice.length }, o); st.ice.push(q); this.block(q, '%'); return q; };
+    ice('pick', 21, 54, 2, 6, 4); ice('melt', 30, 54, 2, 6, 1); ice('melt', 46, 44, 2, 4, 1);
+    for (const x of BZ.ridges) ice('pick', x, 36, 2, 6, 5);
+    ice('roof', 157, 36, 2, 6, 1); ice('pick', S + 28, G0 - 4, 2, 4, 4); ice('beacon', S + 51, G0 - 15, 1, 3, 1);
+    // lamps and fires for the flares: [x, y of the flame, foot, kind]
+    const lamp = (x, foot, kind) => st.lamps.push({ x, y: foot - (kind === 'fire' ? 48 : 82), foot, kind, on: false, t: 0 });
+    lamp(12.5 * T, 60 * T, 'fire'); lamp(41 * T, 54 * T, 'pole'); lamp(59 * T, 42 * T, 'fire'); lamp(116 * T, 42 * T, 'fire'); for (const dx of [8.6, 16.6, 24.6]) lamp((S + dx) * T, G0 * T, 'pole');
+    Pools.add({ x: 63 * T, y: 42 * T + 17, w: 50 * T, h: 8 * T - 10 });
+    st.plat = Movers.add({ kind: 'lift', x: (S + 30) * T + 4, y: G0 * T - 8, w: 5 * T - 8, h: 12 });
+    // marshmallows, dropped along the trail
+    const A = (n, x0, y0, x1, y1, up = 0) => Pickups.line('mallow', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
+    A(3, 15.7, 58.2, 18.3, 58.2); A(3, 25, 59, 28, 59, 40); A(3, 39.5, 53, 43.5, 53); A(3, 49.5, 47, 53, 47); A(2, 57, 41, 58, 41); A(3, 67, 41, 72, 41, 40); A(3, 84, 41, 92, 41, 60); A(3, 102, 41, 108, 41, 40); A(3, 127, 41, 131, 41); A(2, 137, 39.2, 140, 39.2);
+    const R = (n, d0, d1, up) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5, d = d0 + (d1 - d0) * u; Pickups.add('mallow', BZ.x0 + d, BZ.at(d) - 34 - Math.sin(u * Math.PI) * up, { r: 24 }); } };
+    R(3, 700, 860, 0); R(3, 1270, 1450, 56); R(3, 3070, 3260, 56); R(4, 5260, 5600, 150); R(3, 7570, 7760, 56); R(3, 8900, 9060, 0); R(4, 11560, 11920, 150); R(3, 13250, 13440, 56); R(4, 15060, 15400, 150); R(5, 17240, 17680, 200);
+    A(1, S + 12.5, G0 - 3.2, S + 12.5, G0 - 3.2); A(1, S + 20.5, G0 - 3.2, S + 20.5, G0 - 3.2); A(3, S + 38, G0 - 13, S + 41, G0 - 13);
+    this.dress(S, G0);
+  },
+  // the ice blocks are tiles while they stand
+  block(q, ch) { const L = G.level; for (let j = 0; j < q.h; j++) for (let i = 0; i < q.w; i++) L.grid[q.y + j][q.x + i] = ch; },
+
+  dress(S, G0) {
+    const A = BLIZ.art, P = (l, x, y, box, key, paint, o) => Props.add(l, x * T, y * T, box, 'bz' + key, paint, o);
+    const pine = (x, y, s, seed, l = 'back') => P(l, x, y + 0.15, [-s * 0.5, -s * 1.15, s * 0.5, 12], 'pine' + s + seed, c => Brush.tree(c, 0, 0, s, { leaf: seed & 1 ? '#3c6a78' : '#345c6e', trunk: '#4a3a44', snow: '#f4f9ff' }, seed, 'pine'), { sway: 1.2 });
+    const rock = (x, y, s, seed, l = 'back') => P(l, x, y + 0.12, [-s * 1.5, -s * 1.5, s * 1.5, 10], 'rock' + s + seed, c => Brush.rock(c, 0, 0, s, { mid: '#6f86ae', snow: '#f4f9ff' }, seed));
+    const drift = (x, y, w, h, seed, l = 'front') => P(l, x, y, [-w / 2 - 10, -h - 8, w / 2 + 10, 12], 'drift' + w + seed, c => { A.cap(c, -w / 2, w / 2, 3, h, seed); });
+    // 1 base camp
+    pine(1.6, 52, 230, 3); pine(9.9, 60, 260, 4); pine(19.6, 60, 190, 6); pine(26.4, 60, 240, 7); pine(35, 59, 170, 9);
+    P('back', 6.2, 60, [-120, -110, 120, 20], 'dome1', c => A.dome(c, '#d9503f', '#ffd873')); P('back', 14.9, 60, [-110, -100, 110, 20], 'dome2', c => A.dome(c, '#4f8f5c', '#fff0cf', 0.82)); P('back', 27.3, 60, [-170, -200, 180, 14], 'cat', A.snowcat);
+    P('mid', 10, 60, [-24, -46, 24, 6], 'crate', c => { Brush.crate(c, 0, 0, 34, {}, 3); A.cap(c, -18, 18, -33, 8, 2); }); P('mid', 18.6, 59, [-24, -46, 24, 6], 'barrel', c => { Brush.barrel(c, 0, 0, 36, { wood: '#8f4a3a' }); A.cap(c, -13, 13, -34, 7, 4); });
+    P('back', 31, 60, [-70, -240, 70, 8], 'gate', c => { for (const s of [-1, 1]) Brush.beam(c, s * 44, 4, s * 40, -196, 13, '#7d5230', 4 + s); Brush.beam(c, -64, -190, 64, -190, 16, '#8a5a35', 9); A.cap(c, -62, 62, -196, 14, 6); c.fillStyle = '#5b3a24'; rrOn(c, -40, -222, 80, 24, 5); c.fill(); c.fillStyle = '#d9a35c'; rrOn(c, -38, -220, 76, 20, 4); c.fill(); c.fillStyle = '#4a2c22'; c.font = '14px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('SUMMIT', 0, -205); A.cap(c, -40, 40, -221, 7, 3); });
+    for (const x of [3.4, 20, 24.6, 34]) P('mid', x, x === 34 ? 59 : 60, [-12, -66, 34, 8], 'flag', A.flag);
+    // string of lights between the tents
+    P('back', 10.6, 57.2, [-150, -30, 150, 50], 'bulbs', c => { c.strokeStyle = '#3a3048'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-130, -12); c.quadraticCurveTo(0, 44, 130, 0); c.stroke(); for (let i = 1; i < 10; i++) { const u = i / 10, x = -130 + 260 * u, y = (1 - u) * (1 - u) * -12 + 2 * u * (1 - u) * 44; c.fillStyle = '#3a3048'; c.fillRect(x - 1.5, y - 1, 3, 4); A.blob(c, x, y + 6, 3.4, 4.4, ['#ffd873', '#ff9f6a', '#9ee6c8'][i % 3]); } });
+    // 2 the cliff: ice faces, trees on the ledges, a frozen log with icicles
+    BZ.faces.forEach(([x, foot, top], i) => P('mid', x, foot, [-34, -(foot - top) * T - 12, 22, 4], 'face' + i, c => A.face(c, (foot - top) * T, 5 + i)));
+    pine(43, 54, 170, 11); pine(51.8, 48, 210, 12); pine(56.6, 42, 180, 14); pine(61.4, 42, 230, 15); rock(38.6, 54, 26, 4); rock(53.6, 48, 24, 6);
+    P('mid', 47.6, 44, [-90, -50, 210, 40], 'log', c => { const g = c.createLinearGradient(0, -24, 0, 12); g.addColorStop(0, '#8a6248'); g.addColorStop(1, '#46303a'); c.fillStyle = g; c.beginPath(); c.moveTo(-76, -18); c.lineTo(200, -26); c.lineTo(206, 10); c.lineTo(-76, 8); c.closePath(); c.fill(); A.blob(c, -76, -5, 7, 13, '#c79a6c'); A.blob(c, -76, -5, 4, 8, '#8a6248'); c.strokeStyle = 'rgba(30,18,36,0.5)'; c.lineWidth = 1.4; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-66 + i * 40, -12 + i % 3 * 6); c.lineTo(-20 + i * 40, -13 + i % 3 * 6); c.stroke(); } Brush.beam(c, 60, -20, 84, -44, 7, '#6b4a3c', 5); A.cap(c, -74, 200, -20, 15, 5); });
+    P('back', 52.4, 48, [-8, -160, 120, 10], 'prop', c => { Brush.beam(c, 60, 4, 40, -140, 14, '#6b4a3c', 5); });
+    // 3 the lake: the trapped ship, seracs along the shore
+    P('back', 88, 42, [-330, -370, 330, 34], 'ship', A.ship); for (const [x, s, k] of [[64.2, 40, 3], [70.4, 26, 4], [104.6, 44, 5], [110.4, 30, 8]]) rock(x, 42, s, k); pine(114.4, 42, 220, 16); pine(120.8, 41, 170, 18);
+    drift(66, 42, 90, 10, 3); drift(109, 42, 110, 12, 5);
+    // 4 the cave: bones, a nest of branches, a pile of lost sleds, crystals
+    const cry = (x, y, s, seed, flip) => P('back', x, y, [-s, -s * 1.3, s, s * 1.3], 'cry' + s + seed + (flip ? 'f' : ''), c => { if (flip) c.scale(1, -1); const R = Brush.rng(seed); for (let i = 0; i < 6; i++) { const a = -1.57 + (i - 2.5) * 0.3 + R(-0.1, 0.1), l = s * R(0.55, 1.2), w = s * 0.13; const X = Math.cos(a), Y = Math.sin(a); A.poly(c, [-Y * w, X * w, X * l * 0.86 - Y * w, Y * l * 0.86 + X * w, X * l, Y * l, 0, 0], '#4f9fe0'); A.poly(c, [Y * w, -X * w, X * l * 0.86 + Y * w, Y * l * 0.86 - X * w, X * l, Y * l, 0, 0], '#c2ecff'); } });
+    cry(125.6, 42, 52, 3); cry(138, 42, 66, 5); cry(147.4, 42, 46, 7); cry(155, 42, 56, 9); cry(129, 28, 60, 11, true); cry(139.6, 28, 78, 13, true); cry(149, 28, 54, 15, true);
+    P('back', 153.6, 42, [-120, -110, 90, 10], 'hoard', c => { // everything the yeti has collected
+      for (const [x, y, r, col] of [[-70, -10, 0.2, '#e8513f'], [-40, -26, -0.35, '#58a88a'], [-6, -14, 0.1, '#ffd873'], [24, -38, 0.5, '#c4573f']]) { c.save(); c.translate(x, y); c.rotate(r); Brush.boards(c, -46, -8, 92, 9, col, 4, { row: 9, nails: 3 }); c.strokeStyle = '#4a4356'; c.lineWidth = 3; c.beginPath(); c.moveTo(-46, 8); c.lineTo(40, 8); c.quadraticCurveTo(56, 6, 54, -10); c.stroke(); c.restore(); }
+      for (const [x, y, col] of [[-86, -34, '#7fbf4e'], [-20, -48, '#ff9fb8'], [46, -22, '#e8bb52'], [4, -66, '#e2574c']]) { c.fillStyle = Brush.dark(col, 0.25); c.beginPath(); c.arc(x, y, 13, Math.PI, 0); c.fill(); c.fillStyle = '#fff6e4'; rrOn(c, x - 15, y - 4, 30, 8, 4); c.fill(); A.blob(c, x, y - 14, 5, 5, '#fff6e4'); } for (const x of [-100, 66]) { c.fillStyle = '#f4ecd8'; rrOn(c, x - 17, -8, 34, 6, 3); c.fill(); for (const s of [-1, 1]) { A.blob(c, x + s * 17, -8, 4.6, 4.6, '#f4ecd8'); A.blob(c, x + s * 17, -3, 4.6, 4.6, '#f4ecd8'); } }
+    });
+    pine(161.4, 42, 200, 21); pine(167.6, 42, 170, 23);
+    P('back', 162, 42, [-60, -100, 60, 6], 'sledsign', c => Brush.sign(c, 0, 0, 84, 40, {}, 3));
+    // 6 the station
+    pine(S - 1.6, G0, 220, 31); rock(S + 5.6, G0, 34, 7); pine(S + 7, G0, 170, 33); rock(S + 17.6, G0, 38, 9); pine(S + 25.6, G0, 240, 35);
+    P('mid', S + 28, G0, [-10, -396, 1030, 16], 'hut', c => { A.hut(c); c.save(); c.translate(780, 0); c.beginPath(); c.rect(0, -400, 250, 416); c.clip(); c.translate(-180, 0); A.hut(c); c.restore();
+      // the lift shaft, open to the front, and the doorway
+      const g = c.createLinearGradient(60, 0, 210, 0); g.addColorStop(0, '#141b36'); g.addColorStop(0.5, '#2a3860'); g.addColorStop(1, '#141b36'); c.fillStyle = g; c.fillRect(60, -361, 150, 361); for (const x of [66, 200]) { c.fillStyle = '#5b6b8c'; c.fillRect(x, -361, 5, 361); c.fillStyle = '#a5b4d0'; c.fillRect(x, -361, 1.6, 361); } c.strokeStyle = 'rgba(120,140,190,0.35)'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(70, -i * 60); c.lineTo(200, -60 - i * 60); c.moveTo(200, -i * 60); c.lineTo(70, -60 - i * 60); c.stroke(); }
+      c.fillStyle = '#1b2442'; c.fillRect(0, -120, 62, 120); c.fillStyle = '#f0862f'; c.fillRect(-4, -130, 68, 10); c.fillStyle = '#5a2b26'; for (let i = 0; i < 5; i++) A.poly(c, [i * 14 - 2, -130, i * 14 + 5, -130, i * 14 - 1, -120, i * 14 - 8, -120], '#2b2840'); A.cap(c, -6, 60, -360, 16, 4); A.cap(c, 212, 1026, -360, 20, 9); });
+    P('back', S + 38, G0 - 12, [-60, -260, 80, 8], 'mast', A.mast); P('mid', S + 46, G0 - 12, [-76, -206, 76, 6], 'beacon', A.beacon);
+    P('mid', S + 40.6, G0 - 12, [-24, -46, 24, 6], 'crate', c => { Brush.crate(c, 0, 0, 34, {}, 3); A.cap(c, -18, 18, -33, 8, 2); });
+    drift(S + 3, G0, 150, 16, 11); drift(S + 15.5, G0, 60, 8, 12); drift(S + 25, G0, 90, 12, 13); drift(S + 37, G0 - 12, 70, 9, 14); drift(S + 50, G0 - 12, 60, 8, 15);
+  },
+
+  // ---------- small helpers
+  say(st, k, secs = 9e9) { if ((st.told || (st.told = {}))[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
+  mid: p => [p.x + p.w / 2, p.y + p.h / 2],
+  // what a flare can be meant for, right now
+  targets(st) {
+    const out = [], S = BZ.gx, G0 = BZ.gy, y = st.yeti;
+    for (const q of st.ice) if (q.kind === 'melt' && q.hp > 0) out.push({ x: (q.x + q.w / 2) * T, y: (q.y + q.h * 0.62) * T, r: 20, ice: q });
+    for (const l of st.lamps) if (!l.on) out.push({ x: l.x + (l.kind === 'pole' ? 23 : 0), y: l.y, r: 24, lamp: l });
+    for (const b of st.lumps) if (!b.dead) out.push({ x: b.x, y: b.y, r: 30, lump: b });
+    if (y.mode !== 'sleep' && y.mode !== 'gone' && y.mode !== 'end' && y.mode !== 'dazzle' && y.mode !== 'shield') out.push({ x: y.x - 24, y: 42 * T - 246, r: 44, yeti: y });
+    if (!st.gear) out.push({ x: (S + 32.5) * T, y: (G0 - 5) * T, r: 30, gear: true, need: () => !st.ice.find(q => q.x === S + 28).hp });
+    if (!st.lit) out.push({ x: (S + 46) * T, y: (G0 - 12) * T - 76, r: 40, beacon: true, need: () => st.bIce <= 0 });
+    return out.filter(q => !q.need || q.need());
+  },
+  aim(st, p, reach = 470) {
+    const [x, y] = this.mid(p); let b = null, bd = reach; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y) + ((q.x - x) * p.face > -50 ? 0 : 170); if (d < bd) { bd = d; b = q; } } return b;
+  },
+  throwFlare(st, p) {
+    const [x, y] = this.mid(p), q = this.aim(st, p); let vx = p.face * 440, vy = -270; const g = 760;
+    if (q) { const lead = q.lump ? 0.22 : 0, tx = q.x, ty = q.y + lead * (q.lump ? q.lump.vy : 0), t = clamp(Math.hypot(tx - x, ty - y) / 640, 0.16, 0.8); vx = (tx - x) / t; vy = (ty - y) / t - g * t / 2; p.face = vx < 0 ? -1 : 1; }
+    st.flares.push({ x: x + p.face * 12, y: y - 6, vx, vy, g, t: 9, stuck: false, a: 0, aim: q || null }); if (st.flares.length > 4) st.flares.shift();
+    st.shotT = 0.55; st.kickT = 0.18; Sfx.play('bzFlare'); FX.flash(x + p.face * 18, y - 5, 20, '#ffd9a0', 0.1); FX.sparks(x + p.face * 16, y - 6, 7, '#ffb057', p.face > 0 ? -0.3 : 3.44, 0.4, 260);
+  },
+  touch(st, f) {
+    for (const q of this.targets(st)) {
+      const hit = q.ice ? f.x > q.ice.x * T - 8 && f.x < (q.ice.x + q.ice.w) * T + 8 && f.y > q.ice.y * T - 6 && f.y < (q.ice.y + q.ice.h) * T + 4 : Math.hypot(f.x - q.x, f.y - q.y) < q.r;
+      if (!hit) continue;
+      if (q.ice) this.melt(st, q.ice); else if (q.lamp) this.lightUp(st, q.lamp); else if (q.lump) { q.lump.dead = true; FX.shards(q.x, q.y, 12, ['#ffffff', '#cfe2f7', '#a9c4e8'], 300); FX.dust(q.x, q.y, 0, 8, '#ffffff'); Sfx.play('bzBreak'); FX.word('Got it!', q.x, q.y - 14, '#ffe08a', 18); }
+      else if (q.yeti) this.dazzle(st); else if (q.gear) { st.gear = true; st.liftT = 0; Sfx.play('bzMelt'); FX.sparks(q.x, q.y, 24, '#ffb057'); FX.smoke(q.x, q.y, 10); FX.word('The lift thaws!', q.x, q.y - 40, '#ffe08a', 20); }
+      else if (q.beacon) this.lightBeacon(st);
+      return true;
+    }
+    return false;
+  },
+  melt(st, q) { q.hp = 0; q.gone = 1; this.block(q, '.'); const x = (q.x + q.w / 2) * T; Sfx.play('bzMelt'); Sfx.play('bzBreak'); for (let i = 0; i < q.h; i++) { FX.splash(x, (q.y + i) * T + 10, 0.4, '#cfeaff'); FX.smoke(x, (q.y + i) * T + 14, 3); } FX.shards(x, (q.y + q.h / 2) * T, 14, ['#e8f7ff', '#a9d8f5'], 220); },
+  lightUp(st, l) { l.on = true; l.t = 0; Sfx.play('coin'); Sfx.play('bzStick'); FX.sparks(l.x + (l.kind === 'pole' ? 23 : 0), l.y, 16, '#ffc06a'); FX.flash(l.x, l.y, 60, '#ffe0a0', 0.2); },
+  smash(st, q, x, y) {
+    q.hp--; q.hit = 0.14; hitStop(q.hp > 0 ? 0.035 : 0.08); fxShake(q.hp > 0 ? 0.08 : 0.22); Sfx.play('bzPick', 0.8 + Math.random() * 0.4); FX.shards(x, y, q.hp > 0 ? 7 : 20, ['#dff3ff', '#8fcaf4', '#ffffff'], q.hp > 0 ? 240 : 380);
+    if (q.hp <= 0) { this.block(q, '.'); Sfx.play('bzBreak'); for (let i = 0; i < q.h; i++) FX.shards((q.x + q.w / 2) * T, (q.y + i + 0.5) * T, 6, ['#dff3ff', '#8fcaf4', '#4f9fe0'], 300); FX.dust((q.x + q.w / 2) * T, (q.y + q.h) * T, 0, 12, '#ffffff'); Cam.punch(0.04); FX.word('CRASH!', (q.x + q.w / 2) * T, q.y * T, '#dff3ff', 24); }
+  },
+  swing(st, p) {
+    st.pickT = 0.32; st.swing = 0.3; const [cx, cy] = this.mid(p), fx = cx + p.face * 27, near = (x, y, r) => Math.hypot(fx - x, cy - y) < r; Sfx.play('whoosh');
+    for (const q of st.ice) if (q.hp > 0 && fx > q.x * T - 6 && fx < (q.x + q.w) * T + 6 && cy > q.y * T - 12 && cy < (q.y + q.h) * T + 6) {
+      if (q.kind === 'pick') return this.smash(st, q, p.face > 0 ? q.x * T : (q.x + q.w) * T, cy);
+      Sfx.play('bzTink'); FX.sparks(fx, cy, 6, '#ffffff'); if (this.say(st, 'tink', 6)) FX.word(q.kind === 'melt' ? 'Needs fire!' : 'Too thick!', fx, cy - 30, '#cfeaff', 18); return;
+    }
+    for (const q of st.pill) if (q.hp > 0 && Math.abs(q.x - fx) < 44 && cy > 38 * T) { q.hp--; q.hit = 0.14; hitStop(0.05); fxShake(0.14); Sfx.play('bzPick'); FX.shards(fx, cy, 10, ['#dff3ff', '#8fcaf4', '#ffffff'], 300); if (q.hp <= 0) this.pillarDown(st, q); return; }
+    if (st.bIce > 0 && near((BZ.gx + 46) * T, (BZ.gy - 12) * T - 30, 60)) { st.bIce--; hitStop(0.05); Sfx.play('bzPick'); FX.shards(fx, cy - 20, 12, ['#dff3ff', '#8fcaf4', '#ffffff'], 320); if (st.bIce <= 0) { Sfx.play('bzBreak'); FX.shards((BZ.gx + 46) * T, (BZ.gy - 14) * T, 40, ['#dff3ff', '#8fcaf4', '#ffffff'], 460); Cam.punch(0.05); fxShake(0.25); } }
+  },
+
+  // ---------- climbing: Bo on the ice with his pick, or either of them up the rope to a friend on the ledge
+  climb(st, p, dt) {
+    const o = other(p), inp = p.input, k = p.id, feet = p.y + p.h; st.up[k] = null; if (!p.alive || p.stun > 0) return;
+    for (const [c, foot, top] of BZ.faces) {
+      const wx = c * T, ty = top * T; if (feet < ty - 2 || feet > foot * T + 4) continue;
+      const gap = wx - (p.x + p.w), ropeOk = o.alive && o.y + o.h <= ty + 3 && o.x + o.w > wx - 4 && o.x < wx + 9 * T;
+      const wall = gap < 5 && gap > -4, want = inp.jump || (inp.right && !p.grounded);
+      if (k === 1 && wall && want) {
+        // the pick bites: up in short hauls. A block of ice in the way stops him
+        const beat = Math.sin(G.time * 13); p.jumping = false; p.x = wx - p.w - 0.5; p.vx = 0; p.vy = (inp.jump ? -(118 + 74 * beat) : 24) - PHYS.g * dt; st.up[k] = 'ice'; if (inp.jump && beat > 0.97 && !(st.biteT > G.time)) { st.biteT = G.time + 0.3; Sfx.play('bzPick', 1.2); FX.shards(wx, p.y + 2, 4, ['#dff3ff', '#ffffff'], 150); }
+        if (feet < ty + 7 && inp.jump) this.over(p, wx, ty);
+        return;
+      }
+      if (ropeOk && gap < 46 && gap > -4 && inp.jump && (!p.grounded || p.vy <= 0)) {
+        p.jumping = false; p.vx = 0; p.x += clamp(wx - p.w - 6 - p.x, -130 * dt, 130 * dt); p.vy = -178 - PHYS.g * dt; st.up[k] = 'rope'; if (feet < ty + 7) this.over(p, wx, ty); return;
+      }
+    }
+  },
+  over(p, wx, ty) { if (['#', '%'].includes(tile(Math.floor(wx / T), Math.floor(ty / T) - 1))) { p.vy = 20; return; } p.y = ty - p.h - 1; p.x = wx - p.w + 6; p.vy = -190; p.vx = 170; p.jumping = false; },
+
+  pre(dt) {
+    const st = G.mst, ps = G.players, [pip, bo] = ps, S = BZ.gx; if (st.sled.on) return this.ride(st, dt);
+    for (const p of ps) this.climb(st, p, dt);
+    // the actions
+    if (pip.pendingAct) { pip.pendingAct = false; if (pip.alive && st.shotT <= 0 && pip.stun <= 0) this.throwFlare(st, pip); }
+    if (bo.pendingAct) { bo.pendingAct = false; if (bo.alive && st.pickT <= 0 && bo.stun <= 0) this.swing(st, bo); }
+    // the gusts at the station: crouch, or be blown back
+    if (st.part === 6 && !st.lit) {
+      st.gustT -= dt; const cyc = st.gustT < -1.7 ? (st.gustT = 3.1) : st.gustT, blow = cyc < 0 ? 1 : 0; if (cyc < 0.8 && cyc + dt >= 0.8) Sfx.play('bzWind'); st.gust = approach(st.gust, blow, dt * 4);
+      if (st.gust > 0.3) for (const p of ps) if (p.alive && p.x > (S + 5) * T && p.x < (S + 27.4) * T && p.y > (BZ.gy - 5) * T && !(p.input.down && p.grounded)) { p.vx = Math.max(-250, p.vx - 2300 * st.gust * dt); }
+      for (const p of ps) if (p.alive && p.input.down && p.grounded && st.gust > 0.05) p.vx *= 0.8;
+    } else st.gust = approach(st.gust, 0, dt * 2);
+    // the lift: up when both are on it, down again when nobody is
+    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = m.on[0] && m.on[1], none = !m.on[0] && !m.on[1], low = ps.some(p => p.alive && p.y > up + 40 && p.x > (S + 26) * T); const v = both ? -120 : none && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
+  },
+
+  // ---------- 3 the narwhal
+  whaleStep(st, dt) {
+    const w = st.whale, ps = G.players, L = G.level, x0 = BZ.lake[0] * T, x1 = (BZ.lake[1] + 1) * T, on = p => p.alive && p.x + p.w > x0 && p.x < x1 && p.y > 34 * T;
+    ps.forEach((p, k) => { st.still[k] = on(p) && Math.abs(p.x - st.was[k]) < 34 ? st.still[k] + dt : 0; if (!on(p) || Math.abs(p.x - st.was[k]) >= 34) st.was[k] = p.x; });
+    for (const h of st.holes) { h.t -= dt; const free = !ps.some(p => p.alive && p.x + p.w > h.c * T - 2 && p.x < (h.c + 1) * T + 2 && p.y + p.h > 42 * T - 3); if (h.t <= 0 && free) { L.grid[42][h.c] = '%'; h.done = true; } } st.holes = st.holes.filter(h => !h.done);
+    if (!ps.some(p => p.alive && p.x > 58 * T && p.x < 118 * T)) { w.x += w.dir * 60 * dt; if (w.x < x0 + 160) w.dir = 1; if (w.x > x1 - 160) w.dir = -1; w.mode = 'swim'; w.t = 0; return; }
+    const lure = st.flares.filter(f => f.stuck && f.x > x0 && f.x < x1 && Math.abs(f.y - 42 * T) < 14 && f.t > 0.4).sort((a, b) => Math.abs(a.x - w.x) - Math.abs(b.x - w.x))[0];
+    let prey = null; ps.forEach((p, k) => { if (on(p) && (!prey || st.still[k] > prey.s + 0.4)) prey = { x: p.x + p.w / 2, s: st.still[k], p }; });
+    w.t += dt;
+    if (w.mode === 'swim') {
+      const tx = lure ? lure.x : prey ? prey.x : (x0 + x1) / 2, dx = tx - w.x, v = clamp(dx * 2.4, -300, 300); w.x = clamp(w.x + v * dt, x0 + 40, x1 - 40); if (Math.abs(v) > 30) w.dir = v < 0 ? -1 : 1; w.lure = !!lure; w.d += (74 - w.d) * Math.min(1, dt * 3);
+      if (w.t > 0.9 && Math.abs(dx) < 34 && (lure || (prey && prey.s > 0.55))) { w.mode = 'tell'; w.t = 0; w.hx = w.x; Sfx.play('bzCrack'); if (this.say(st, 'whale')) Sfx.play('bzWhale'); }
+    } else if (w.mode === 'tell') {
+      w.d += (104 - w.d) * Math.min(1, dt * 5); w.x += (w.hx - w.x) * Math.min(1, dt * 6); if (Math.random() < dt * 9) { FX.dust(w.hx + (Math.random() - 0.5) * 70, 42 * T, 0, 1, '#ffffff'); }
+      if (w.t > 0.62 && !w.c2) { w.c2 = true; Sfx.play('bzCrack'); fxShake(0.08); }
+      if (w.t > 1.05) { // up through the ice
+        w.mode = 'strike'; w.t = 0; w.c2 = false; const c = Math.floor(w.hx / T); for (let i = -1; i <= 1; i++) if (c + i >= BZ.lake[0] && c + i <= BZ.lake[1] && L.grid[42][c + i] === '%') { L.grid[42][c + i] = '.'; st.holes.push({ c: c + i, t: 3.4 }); }
+        Sfx.play('bzBreak'); Sfx.play('bzWhale'); fxShake(0.3); Cam.kick(0, -9); FX.shards(w.hx, 42 * T, 22, ['#ffffff', '#cfe8fb', '#8fcaf4'], 460); Pools.splash(w.hx, Pools.list[0], 1.8);
+        for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - w.hx) < 46 && p.y + p.h > 42 * T - 96) { p.vy = -640; p.vx = p.x + p.w / 2 < w.hx ? -230 : 230; p.jumping = false; p.stun = 0.35; FX.hit(p.x + p.w / 2, p.y + p.h, { k: 1.2, col: '#dff3ff' }); FX.word('Boing!', p.x, p.y - 24, '#dff3ff', 22); hitStop(0.06); }
+        for (const f of st.flares) if (f.stuck && Math.abs(f.x - w.hx) < 50) f.t = Math.min(f.t, 0.35);
+      }
+    } else if (w.mode === 'strike') { w.d = 104 - Math.sin(clamp(w.t / 0.75, 0, 1) * Math.PI) * 118; if (w.t > 0.8) { w.mode = 'swim'; w.t = -0.5; w.d = 104; } }
+  },
+
+  // ---------- 4 the yeti
+  dazzle(st) { const y = st.yeti; y.mode = 'dazzle'; y.t = 0; y.n++; hitStop(0.08); Lumen.flash('#ffe2b0', 0.6); FX.flash(y.x - 30, 42 * T - 246, 120, '#fff0c8', 0.35); FX.sparks(y.x - 30, 42 * T - 246, 30, '#ffc06a'); Sfx.play('bzRoar', 1.7); FX.word('AAARGH!', y.x - 30, 42 * T - 320, '#ffe08a', 28); },
+  pillarDown(st, q) { q.fall = 0.01; Sfx.play('bzBreak'); Sfx.play('bzRumble'); fxShake(0.45); Cam.punch(0.05); FX.shards(q.x, 40 * T, 44, ['#dff3ff', '#8fcaf4', '#4f9fe0', '#ffffff'], 520); FX.dust(q.x, 42 * T, 0, 20, '#ffffff'); if (st.pill.every(z => z.hp <= 0)) { st.yeti.mode = 'end'; st.yeti.t = 0; st.yeti.balls = []; } else FX.word('One more!', q.x, 37 * T, '#dff3ff', 26); },
+  yetiStep(st, dt) {
+    const y = st.yeti, ps = G.players, gy = 42 * T, live = ps.filter(p => p.alive); y.t += dt; st.pill.forEach(q => { if (q.fall) q.fall += dt; q.hit = Math.max(0, (q.hit || 0) - dt); });
+    const near = live.length ? live.reduce((a, b) => (a.x > b.x ? a : b)) : ps[0], look = v => { y.look += (v - y.look) * Math.min(1, dt * 6); }, arm = (a, b, k = 9) => { y.arm[0] += (a - y.arm[0]) * Math.min(1, dt * k); y.arm[1] += (b - y.arm[1]) * Math.min(1, dt * k); };
+    // what it has thrown and what falls from the roof
+    for (const b of y.balls) { b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 7; const hit = live.find(p => Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 30); if (hit || b.y > gy - 14 || b.x < 124 * T) { b.done = true; FX.shards(b.x, b.y, 14, ['#ffffff', '#cfe2f7'], 300); FX.dust(b.x, b.y, 0, 10, '#ffffff'); Sfx.play('stomp'); if (hit) this.bump(hit, b.vx < 0 ? -1 : 1, 330); } } y.balls = y.balls.filter(b => !b.done);
+    for (const s of y.ices) { s.t += dt; if (s.t > 0.75) { s.v += 1500 * dt; s.y += s.v * dt; const hit = live.find(p => Math.abs(p.x + p.w / 2 - s.x) < 20 && Math.abs(p.y - s.y) < 34); if (hit || s.y > gy - 10) { s.done = true; FX.shards(s.x, Math.min(s.y, gy), 10, ['#dff3ff', '#8fcaf4', '#ffffff'], 280); Sfx.play('bzPick'); if (hit) this.bump(hit, hit.x < s.x ? -1 : 1, 230); } } else if (Math.random() < dt * 20) FX.dust(s.x, 28 * T + 6, 0, 1, '#ffffff'); } y.ices = y.ices.filter(s => !s.done);
+    if (y.mode === 'sleep') { y.head = Math.sin(G.time * 1.6) * 2; arm(0.15, -0.15); y.jaw = 0; if (live.some(p => p.x > 127 * T)) { y.mode = 'wake'; y.t = 0; Cam.show(138 * T, 27 * T, 24 * T, 15.6 * T, 1.9); Cam.lock({ x: 120.4 * T, y: 25.6 * T, w: 40.4 * T, h: 18.4 * T }); Sfx.play('bzRoar', 1.3); } return; }
+    if (y.mode === 'wake') { look(-1); arm(y.t > 0.5 ? 2.5 : 0.3, y.t > 0.5 ? -2.5 : -0.3); y.jaw = y.t > 0.6 && y.t < 1.7 ? 1 : 0; if (y.t > 0.62 && !y.roared) { y.roared = true; Sfx.play('bzRoar'); fxShake(0.4); HUD.chapter('The Yeti’s Cave', 'Dazzle it, then break the ice pillars'); } if (y.t > 1.9) { y.mode = 'idle'; y.t = 0; } return; }
+    // too close: a sweep of its arm
+    if (!['dazzle', 'end', 'gone'].includes(y.mode)) { const c = live.find(p => p.x + p.w > y.x - (st.pill[1].hp > 0 ? 292 : 150)); y.close = c ? (y.close || 0) + dt : 0; if (y.close > 0.5) { y.close = -0.8; y.swat = 0.5; for (const p of live) if (p.x + p.w > y.x - 310) this.bump(p, -1, 470); fxShake(0.3); Sfx.play('whoosh'); Sfx.play('bzRoar', 1.5); FX.dust(y.x - 150, gy, -1, 14, '#ffffff'); } }
+    y.swat = Math.max(0, (y.swat || 0) - dt);
+    if (y.mode === 'idle') { look(-1); arm(0.35 + Math.sin(G.time * 3) * 0.08, -0.35); y.jaw = 0; if (y.t > (y.n ? 0.8 : 1.3)) { y.mode = (y.k = (y.k || 0) + 1) % 3 ? 'throw' : 'stomp'; y.t = 0; y.shot = false; } }
+    else if (y.mode === 'throw') { // scoops snow, swings back, lets go
+      arm(y.t < 0.45 ? 0.6 : y.t < 0.95 ? 3.1 : 1.1, -0.5, y.t > 0.95 ? 22 : 8); if (y.t > 1 && !y.shot) { y.shot = true; const p = live[Math.floor(G.time * 7) % Math.max(1, live.length)] || near, x = y.x - 96, h = gy - 268, t = clamp(Math.abs(p.x - x) / 420, 0.55, 1.15); y.balls.push({ x, y: h, vx: (p.x + p.w / 2 - x) / t, vy: (p.y + 10 - h) / t - 310 * t, a: 0 }); Sfx.play('whoosh'); } if (y.t > 1.45) { y.mode = 'idle'; y.t = 0; } }
+    else if (y.mode === 'stomp') { arm(y.t < 0.7 ? 2.4 : 0.2, y.t < 0.7 ? -2.4 : -0.2, 12); y.lift = y.t < 0.7 ? Math.sin(y.t / 0.7 * 1.57) * 26 : 0; if (y.t > 0.7 && !y.shot) { y.shot = true; fxShake(0.42); Cam.kick(0, 9); Sfx.play('stomp'); Sfx.play('bzRumble'); FX.dust(y.x, gy, 0, 24, '#ffffff'); for (const p of live) for (const dx of [0, 84]) y.ices.push({ x: clamp(p.x + p.w / 2 + dx * (p.id ? -1 : 1), 125 * T, 155 * T), y: 28 * T + 26, v: 0, t: dx ? -0.28 : 0 }); } if (y.t > 1.7) { y.mode = 'idle'; y.t = 0; } }
+    else if (y.mode === 'dazzle') { look(-0.2); y.head = Math.sin(G.time * 16) * 5; arm(2.62, -2.62, 14); y.jaw = 0.6; if (Math.random() < dt * 8) FX.sparks(y.x - 30, gy - 250, 2, '#ffc06a'); if (y.t > 4.2) { y.mode = 'shield'; y.t = 0; y.head = 0; } }
+    else if (y.mode === 'shield') { look(-0.6); arm(2.35, -0.3, 8); y.jaw = 0.2; if (y.t > 1.9) { y.mode = 'idle'; y.t = 0.4; } }
+    else if (y.mode === 'end') { // the roof comes in
+      arm(2.9, -2.9, 12); look(0); y.jaw = 1; y.lift = 0; if (y.t < 1.5) { if (Math.random() < dt * 26) { const x = (126 + Math.random() * 30) * T; FX.shards(x, 28 * T + 8, 3, ['#dff3ff', '#8fcaf4', '#ffffff'], 120); fxShake(0.12); } if (!y.show) { y.show = true; Cam.show(140 * T, 27 * T, 22 * T, 15.6 * T, 2.4); Sfx.play('bzRumble'); } }
+      if (y.t > 1.5 && !y.buried) { y.buried = true; Sfx.play('bzBreak'); Sfx.play('bzRumble'); fxShake(0.7); Lumen.flash('#e8f4ff', 0.5); for (let i = 0; i < 9; i++) FX.shards(y.x - 110 + i * 28, 33 * T, 12, ['#dff3ff', '#8fcaf4', '#ffffff'], 520); FX.dust(y.x, gy, 0, 40, '#ffffff'); const q = st.ice.find(z => z.kind === 'roof'); q.hp = 0; this.block(q, '.'); FX.word('CRRRASH!', y.x, 33 * T, '#ffffff', 40); }
+      if (y.t > 2.7 && !y.woke) { y.woke = true; Sfx.play('bzRoar', 0.8); fxShake(0.5); HUD.chapter('Avalanche!', 'Get on the sled'); Cam.lock(null); st.av.on = true; st.av.x = 116 * T; st.av.t = 0; }
+      if (y.t > 3.4) y.mode = 'gone'; }
+  },
+  bump(p, dir, v) { if (p.stun > 0 || (p.safeT || 0) > G.time) return; p.vx = dir * v; p.vy = -300; p.jumping = false; p.knockT = 0.3; p.stun = 0.55; p.safeT = G.time + 1.1; FX.hit(p.x + p.w / 2, p.y + p.h / 2, { k: 1.1, col: '#ffffff' }); hitStop(0.05); Sfx.play('bonk'); },
+
+  // ---------- 5 the sled
+  board(st) { const q = st.sled; q.on = true; q.v = 60; q.t = 0; q.d = BZ.sledX - BZ.x0; q.air = false; q.lead = 520; q.cp = 0; Object.assign(Cam.cfg, { zoom: 0.98, min: 0.8, look: 0, y: 0.56, leash: false }); Cam.lock(null); HUD.chapter('The Sled Run', 'Jump alone to hop, together to leap'); Sfx.play('go'); FX.dust(BZ.sledX, BZ.y0, -1, 14, '#ffffff'); },
+  ride(st, dt) {
+    const q = st.sled, ps = G.players; st.press = st.press || [0, 0];
+    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] && q.d < BZ.ramp[1]) q.armed[k] = true; } });
+    if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
+    if (ps[1].pendingAct) { ps[1].pendingAct = false; if (st.pickT <= 0) { st.pickT = 0.36; st.swing = 0.34; q.pick = 0.3; Sfx.play('whoosh'); } }
+    // (they sit: the usual running and jumping is switched off, their places come in step)
+    for (const p of ps) { p.stun = 0.02; p.vx = 0; p.vy = 0; p.jumpBuf = 0; }
+  },
+  sledStep(st, dt) {
+    const q = st.sled, ps = G.players, X0 = BZ.x0; q.t += dt; q.pick = Math.max(0, (q.pick || 0) - dt); q.hop = Math.max(0, (q.hop || 0) - dt);
+    if (q.stop > 0) { // swallowed or dropped: a moment of white, then off again from the last flag
+      q.stop -= dt; st.white = approach(st.white, 1, dt * 5); if (q.stop <= 0) { const cp = BZ.stops[q.cp]; Object.assign(q, { d: Math.max(cp, BZ.sledX - X0), v: 330, air: false, vy: 0, lead: 470, spin: 0, armed: [false, false], press: [-9, -9] }); q.y = BZ.at(q.d); for (const d of [...BZ.bars, ...BZ.curts]) if (d > cp) delete st.broke[d]; st.flares = []; }
+      if (q.dead) { q.y += 300 * dt; } this.seat(st); return;
+    }
+    st.white = approach(st.white, 0, dt * 2.4);
+    const end = BZ.len, top = q.d < 700 ? 330 + q.d * 0.25 : q.d < 8000 ? 500 : 545, slow = q.d > end - 620;
+    q.v += clamp((slow ? 60 + Math.max(0, end + 40 - q.d) * 0.62 : top) - q.v, -900 * dt, (q.d < 700 ? 300 : 210) * dt); q.spin = Math.max(0, q.spin - dt);
+    const d0 = q.d; q.d += q.v * dt; const gap = BZ.gapAt(q.d), gy = BZ.at(q.d), sl = (BZ.at(q.d + 6) - BZ.at(q.d - 6)) / 12;
+    // hops: one press is a small one, a second within a blink makes it a leap
+    const fresh = [0, 1].filter(k => q.t - q.press[k] < 0.24);
+    if (!q.air) {
+      if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
+      else if (fresh.length && !gap && !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+      else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; }
+      else { q.y = gy; q.a += (Math.atan(sl) - q.a) * Math.min(1, dt * 16); if (Math.random() < dt * 60) { FX.dust(X0 + q.d - 58, gy, -1, 1, '#ffffff'); } }
+    }
+    if (q.air) {
+      if (!q.big && q.t - q.hopT < 0.24 && fresh.length === 2) { q.big = true; q.vy = Math.min(q.vy - 250, -640); FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); q.press = [-9, -9]; }
+      q.vy += 1400 * dt; q.y += q.vy * dt; q.a += (clamp(q.vy / q.v, -0.5, 0.7) * 0.7 - q.a) * Math.min(1, dt * 5);
+      if (q.slowT > 0) { q.slowT -= dt; if (q.slowT <= 0) G.slow = 1; }
+      if (q.y >= gy && !gap) {
+        if (q.y - gy > 34 && BZ.gapAt(d0 - 2) || (BZ.gapAt(d0) && q.y - gy > 16)) return this.lose(st, 'gap');
+        const hard = q.vy > 420; q.air = false; q.y = gy; if (q.big && q.d > 17000) { Cam.kick(0, 12); G.slow = 1; q.over = true; } FX.dust(X0 + q.d, gy, 0, hard ? 18 : 8, '#ffffff'); if (hard) { fxShake(0.26); Cam.kick(0, 7); } Sfx.play('land'); q.sq = 1; q.vy = 0; q.big = false;
+      } else if (gap && q.y > gy + 90) return this.lose(st, 'gap');
+    }
+    q.sq = Math.max(0, (q.sq || 0) - dt * 5);
+    // things in the way
+    for (const d of BZ.bars) { const k = d - q.d; if (st.broke[d]) continue; if (q.pick > 0 && k < 128 && k > 0) { st.broke[d] = 1; hitStop(0.06); fxShake(0.3); Sfx.play('bzBreak'); FX.shards(X0 + d, BZ.at(d) - 50, 40, ['#dff3ff', '#8fcaf4', '#c98b4e', '#ffffff'], 620); FX.word('SMASH!', X0 + d, BZ.at(d) - 130, '#dff3ff', 28); } else if (k < 52 && k > -20) { st.broke[d] = 2; this.crash(st, d); } }
+    for (const d of BZ.curts) if (!st.broke[d] && d - q.d < 50 && d - q.d > -20) { st.broke[d] = 2; this.crash(st, d); }
+    // the avalanche: always a little faster than somebody who keeps crashing
+    q.lead += clamp((q.d > 17770 ? 900 : 430) - q.lead, -60 * dt, 34 * dt); if (q.d > 17770) q.lead += 420 * dt; if (q.lead < 120 && q.d < 17000) return this.lose(st, 'snow');
+    st.rumT = (st.rumT || 0) - dt; if (st.rumT <= 0 && q.d < 17800) { st.rumT = 0.5; Sfx.play('bzRumble'); if (q.lead < 330) fxShake(0.1); }
+    if (q.cp < BZ.stops.length - 1 && q.d > BZ.stops[q.cp + 1]) { q.cp++; Sfx.play('checkpoint'); FX.word('Checkpoint', X0 + q.d, q.y - 80, '#ffe08a', 18); }
+    if (q.d > BZ.tunnel[0] && this.say(st, 'tunnel')) HUD.chapter('The Blue Tunnel'); if (q.d > BZ.pond[0] && this.say(st, 'pond')) { Sfx.play('bzWhale'); }
+    this.seat(st);
+    if (q.d >= end - 6 || (q.d > end - 200 && q.v < 70)) { // the end: into the drift in front of the station
+      q.on = false; q.done = true; G.slow = 1; const gy2 = BZ.gy * T; FX.dust(X0 + q.d + 40, gy2, 0, 30, '#ffffff'); FX.word('Phew!', X0 + q.d, gy2 - 80, '#ffffff', 24); q.y = gy2;
+      ps.forEach((p, k) => { Object.assign(p, { x: (BZ.gx + 1.4 + (k ? 1.8 : 0)) * T, y: gy2 - PH - 34, vx: 90, vy: -260, stun: 0, grounded: false, pose: null }); G.safe[k] = { x: p.x, y: gy2 - PH }; }); Object.assign(Cam.cfg, { zoom: 1.42, min: 0.8, look: 90, y: 0.7, leash: true }); Cam.lead = null; st.flares = [];
+    }
+  },
+  seat(st) { const q = st.sled, X = BZ.x0 + q.d, L = Math.min(BZ.len, q.d + 330); Cam.lead = { x: BZ.x0 + L, y: BZ.at(L) - 20 }; const c = Math.cos(q.a), s = Math.sin(q.a); G.players.forEach((p, k) => { const lx = k ? 17 : -17, ly = -24 + q.sq * 4; p.x = X + lx * c - ly * s - p.w / 2; p.y = q.y + lx * s + ly * c - p.h + (k ? 0 : -1); p.vx = q.on ? q.v : 0; p.vy = 0; p.stun = 0; p.grounded = true; p.face = 1; }); },
+  crash(st, d) { const q = st.sled, X = BZ.x0 + d; q.v *= 0.42; q.lead -= 190; q.spin = 0.7; hitStop(0.09); fxShake(0.5); Sfx.play('bzBreak'); Sfx.play('bonk'); FX.boom(X, BZ.at(d) - 40, 0.8); FX.shards(X, BZ.at(d) - 50, 30, ['#dff3ff', '#8fcaf4', '#ffffff'], 480); FX.word('OUCH!', X, BZ.at(d) - 120, '#ffb0a0', 28); st.crashes = (st.crashes || 0) + 1; },
+  lose(st, why) { const q = st.sled; q.stop = 0.75; q.dead = why === 'gap'; q.v = 0; G.falls++; G.slow = 1; q.slowT = 0; Sfx.play('die'); fxShake(0.4); FX.word(why === 'gap' ? 'Whoops!' : 'Swallowed!', BZ.x0 + q.d, q.y - 90, '#ffffff', 28); },
+
+  // ---------- 6 the beacon
+  lightBeacon(st) {
+    st.lit = 0.001; hitStop(0.14); const x = (BZ.gx + 46) * T, y = (BZ.gy - 12) * T - 76; Lumen.flash('#fff0c8', 0.9); FX.boom(x, y, 1.4); FX.sparks(x, y, 60, '#ffd873', null, 0, 620); FX.ring(x, y, 260, '#fff0c8', 14, 0.9); Sfx.play('bzBeacon'); Sfx.play('roundWin'); fxShake(0.4); HUD.chapter('The storm breaks!'); Cam.show((BZ.gx + 26) * T, (BZ.gy - 25) * T, 36 * T, 20.5 * T, 4.2); st.gust = 0;
+    const q = st.ice.find(z => z.kind === 'beacon'); this.melt(st, q); for (const l of st.lamps) if (!l.on) this.lightUp(st, l);
+  },
+
+  step(dt) {
+    const st = G.mst, ps = G.players, L = G.level, S = BZ.gx; st.shotT -= dt; st.pickT -= dt; st.swing = Math.max(0, st.swing - dt); st.kickT = Math.max(0, (st.kickT || 0) - dt); st.ice.forEach(q => { q.hit = Math.max(0, (q.hit || 0) - dt); if (q.gone) q.gone = Math.max(0, q.gone - dt * 3); }); st.lamps.forEach(l => { l.t += dt; });
+    if (st.sled.on) { this.sledStep(st, dt); this.runFlares(st, dt); Pickups.step(); this.leap(st, dt); this.weather(st, dt); return; }
+    st.white = approach(st.white, 0, dt * 2.4); if (st.sled.done) { st.sled.lead += 300 * dt; }
+    Pickups.step(); Pools.step();
+    this.runFlares(st, dt);
+    // snow coming off the third pitch of the cliff
+    const bo = ps[1], third = st.part === 2 && ps.some(p => p.alive && p.x > 49 * T && p.y > 42 * T - 20); st.lumpT -= third ? dt : 0;
+    if (st.lumpT <= 0) { st.lumpT = 3.4; st.lumps.push({ x: 55 * T - 16, y: 40.6 * T, vy: 0, t: 0, a: 0 }); Sfx.play('bzRumble'); }
+    for (const b of st.lumps) { b.t += dt; if (b.t < 0.75) { b.x = 55 * T + 10 - b.t * 34 + Math.sin(b.t * 40) * 1.5; b.y = 41.2 * T; if (Math.random() < dt * 20) FX.dust(55 * T - 6, 42 * T, -1, 1, '#ffffff'); } else { b.vy += 620 * dt; b.y += b.vy * dt; b.x = 55 * T - 17; b.a += dt * 5; } for (const p of ps) if (!b.dead && p.alive && b.vy > 0 && Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 32) { b.dead = true; this.bump(p, -1, 200); FX.shards(b.x, b.y, 12, ['#ffffff', '#cfe2f7'], 260); } if (b.y > 48 * T - 14) { b.dead = true; FX.dust(b.x, 48 * T, 0, 14, '#ffffff'); FX.shards(b.x, 48 * T - 8, 9, ['#ffffff', '#cfe2f7'], 240); Sfx.play('stomp'); } } st.lumps = st.lumps.filter(b => !b.dead); void bo;
+    this.whaleStep(st, dt); this.yetiStep(st, dt);
+    // the sled waits outside; the avalanche hurries them on
+    if (st.av.on && !st.sled.done) { st.av.t += dt; const want = Math.min(149 * T, 112 * T + st.av.t * 300); st.av.x += clamp(want - st.av.x, 0, 300 * dt); if (st.av.t % 0.5 < dt) { Sfx.play('bzRumble'); fxShake(0.1); }
+      const q = ps.map(p => p.alive && p.grounded && Math.abs(p.x + p.w / 2 - BZ.sledX) < 56 && p.y > 39 * T); st.aboard = q; if (q[0] && q[1] && !st.sled.on) this.board(st); for (const p of ps) if (p.alive && p.x < st.av.x - 30 && st.av.t > 1) { kill(p); G.safe[p.id] = { x: 160.5 * T + p.id * 30, y: 42 * T - PH }; } }
+    // a new part begins
+    const far = Math.max(...ps.map(p => (p.alive ? p.x : 0))), at = [-1, 36 * T, 62.5 * T, 116 * T, 1e9, 1e9, 1e9], names = [['Base Camp', 'Pip lights the way, Bo breaks the ice'], ['The Ice Cliff', 'Bo climbs, then Pip on the rope'], ['The Frozen Lake', 'Something is under the ice'], null, null, null];
+    if (st.part < 6 && st.sled.done) { st.part = 6; HUD.chapter('Storm Station', 'Light the beacon'); st.gustT = 3; }
+    else if (st.part < 4 && far > at[st.part]) { st.part++; if (names[st.part - 1]) HUD.chapter(...names[st.part - 1]); Cam.cfg.y = st.part === 3 ? 0.56 : 0.7; if (st.part === 2 && this.say(st, 'cliff')) Cam.show(33 * T, 38 * T, 32 * T, 24 * T, 1.9); }
+    if (st.lit) st.lit += dt;
+    this.weather(st, dt);
+    ps.forEach((p, k) => { p.hands = null; p.gaze = null; p.pose = null; if (st.up[k]) p.pose = 'climb'; else if (p.input.down && p.grounded && !p.stun) p.pose = 'crouch'; if (p.pose) p._poseT = undefined; p.mood = st.lit ? 'happy' : st.gust > 0.4 ? 'scared' : st.yeti.mode !== 'sleep' && st.part === 4 && !st.sled.done ? (st.yeti.mode === 'dazzle' ? 'fierce' : 'scared') : st.av.on && !st.sled.done ? 'scared' : null; });
+  },
+  weather(st, dt) {
+    const p = st.part, q = st.sled, t = G.time, pulse = Math.max(0, Math.sin(t * 0.55)) ** 2; // the storm breathes: a lull shows the mountains, a gust hides them
+    st.fogWant = st.lit ? 0 : q.on ? (q.d > BZ.tunnel[0] && q.d < BZ.tunnel[1] ? 0.1 : 0.08 + 0.16 * pulse) : p === 6 ? 0.84 + 0.1 * st.gust : p === 4 ? (Math.max(...G.players.map(z => z.x)) > 122 * T ? 0.1 : 0.55) : p === 3 ? 0.34 + 0.44 * pulse : p === 2 ? 0.34 + 0.34 * pulse : 0.3 + 0.32 * pulse;
+    st.fog += (st.fogWant - st.fog) * Math.min(1, dt * (st.lit ? 0.9 : 1.6)); st.clear = approach(st.clear, st.lit ? 1 : 0, dt * 0.45);
+  },
+  // the narwhals of the lower lake leap over the sled
+  leap(st, dt) { const q = st.sled; if (q.d < BZ.pond[0] - 500 || q.d > BZ.pond[1] + 300) return; st.pod = st.pod || [0, 1, 2, 3].map(i => ({ d: BZ.pond[0] + 190 + i * 290, t: -1 })); for (const w of st.pod) { if (w.t < 0 && w.d - q.d < 420) { w.t = 0; Sfx.play('bzWhale'); FX.splash(BZ.x0 + w.d - 90, BZ.at(w.d), 1.6); FX.shards(BZ.x0 + w.d - 90, BZ.at(w.d), 10, ['#ffffff', '#8fcaf4'], 380); } else if (w.t >= 0) { const was = w.t; w.t += dt; if (was < 1.35 && w.t >= 1.35) FX.splash(BZ.x0 + w.d + 190, BZ.at(w.d + 190), 1.6); } } },
+  runFlares(st, dt) {
+    for (const f of st.flares) {
+      f.t -= dt; f.a += dt * 12;
+      if (f.run !== undefined) { f.run += f.v * dt; f.x = BZ.x0 + f.run; f.y = BZ.at(f.run) - f.h; if (Math.random() < dt * 60) FX.sparks(f.x, f.y, 1, '#ffb057', 3.1, 0.5, 180); for (const d of BZ.curts) if (!st.broke[d] && Math.abs(d - f.run) < 34) { st.broke[d] = 1; f.t = 0; Sfx.play('bzMelt'); Sfx.play('bzBreak'); hitStop(0.03); for (let i = 0; i < 6; i++) { FX.splash(BZ.x0 + d, BZ.at(d) - i * 26, 0.6, '#cfeaff'); FX.smoke(BZ.x0 + d, BZ.at(d) - i * 26, 3); } FX.shards(BZ.x0 + d, BZ.at(d) - 70, 26, ['#e8f7ff', '#a9d8f5', '#ffffff'], 420); FX.word('Melted!', BZ.x0 + d, BZ.at(d) - 150, '#ffe08a', 24); } continue; }
+      if (f.stuck) { if (Math.random() < dt * 22) FX.sparks(f.x, f.y - 4, 1, '#ffc06a', -1.57, 0.7, 130); if (Math.random() < dt * 5) FX.smoke(f.x, f.y - 8, 1, 'rgba(255,190,170,0.5)', 7); if (f.on && tile(f.on[0], f.on[1]) === '.') { f.stuck = false; f.vx = 0; f.vy = 40; } continue; }
+      const steps = 2; for (let i = 0; i < steps && f.t > 0 && !f.stuck; i++) {
+        f.vy += f.g * dt / steps; f.x += f.vx * dt / steps; f.y += f.vy * dt / steps; if (this.touch(st, f)) { f.t = 0; break; }
+        const c = Math.floor(f.x / T), r = Math.floor(f.y / T), ch = tile(c, r); if (ch === '#' || ch === '%') { f.stuck = true; f.on = [c, r]; f.x -= f.vx * dt / steps; f.y -= f.vy * dt / steps; if (tile(c, r - 1) === '.' && f.y < r * T + 12) f.y = r * T - 3; f.vx = f.vy = 0; Sfx.play('bzStick'); FX.sparks(f.x, f.y, 10, '#ffb057'); }
+        const w = Pools.at(f.x, f.y); if (w) { f.t = 0; Pools.splash(f.x, w, 0.4); Sfx.play('sizzle'); FX.smoke(f.x, f.y, 5); }
+      }
+      if (Math.random() < dt * 70) FX.sparks(f.x, f.y, 1, '#ffb057', Math.atan2(-f.vy, -f.vx), 0.4, 120);
+      if (f.y > (G.level.rows + 2) * T) f.t = 0;
+    }
+    st.flares = st.flares.filter(f => f.t > 0);
+  },
+  onKill(p) { const st = G.mst, L = G.level; void p; for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
+};
+
+/* ---------- what it looks like ---------- */
+Object.assign(MODES.whiteout, {
+  sp(k, w, h, ox, oy, f) { return artSprite('bz2' + k, w, h, ox, oy, f, Math.max(1.01, Cam.cfg.zoom)); },
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+
+  backdrop() {
+    BLIZ.scenes(); const st = G.mst, V = Cam.view(), y = V.y + V.h * 0.7, up = V.x < BZ.x0 - 200 ? 200 + clamp((60 * T - y) / (18 * T), -0.3, 1.6) * 460 : 660 * (1 - clamp((y - 42 * T) / (BZ.drop * T), 0, 1)), was = Cam.y;
+    Cam.y = Cam.mapH() - H / Cam.z - up; Backdrop.draw('w33peaks'); if (st.clear > 0) { ctx.globalAlpha = st.clear; Backdrop.draw('w33night'); ctx.globalAlpha = 1; } Cam.y = was;
+    const k = 1 - st.clear; BLIZ.flakes(0, k, st.sled.on ? 1.6 : 1, st.sled.on ? st.sled.v : 0);
+    // the storm hangs between the mountains and the trail
+    if (k > 0 && !(st.sled.on && st.sled.d > BZ.tunnel[0] && st.sled.d < BZ.tunnel[1])) { ctx.fillStyle = `rgba(150,172,208,${(0.04 + st.fog * 0.24) * k})`; ctx.fillRect(0, 0, W, H); }
+    return true;
+  },
+  back() {
+    const st = G.mst; this.tunnelBack(st); Props.draw('back');
+    // somebody big watches from the top of the cave while they cross the lake
+    if (st.part === 3 && Cam.see(127 * T, 16 * T, 260)) { const k = clamp((104 * T - G.players[1].x) / 200, 0, 1); if (k > 0) BLIZ.yeti(126.4 * T, 18 * T + 6 + (1 - k) * 190, { s: 0.62, arm: [0.3, -0.3], look: -1 }); }
+    if (st.lit > 1.4) { const u = clamp((st.lit - 1.4) / 1.1, 0, 1), e = 1 - (1 - u) ** 3; BLIZ.yeti((BZ.gx + 57.2) * T, (BZ.gy - 12) * T + 330 - e * 190, { hand: Object.assign([[-104, -168 + Math.sin(G.clock * 3) * 5], [-40, -160 + Math.cos(G.clock * 3) * 5]], { over: true }), look: -1, eyes: 'happy', head: Math.sin(G.clock * 1.8) * 4 }); }
+    // warm windows and strings of light count as light
+    for (const [x, y, r] of [[6.2, 59, 120], [14.9, 59, 100], [24.5, 56, 90], [31.2, 57.2, 70]]) if (!st.sled.on) Lumen.lamp(x * T, y * T, r, '#ffbf6a', 0.55);
+    if (st.part === 6) for (const x of [36.3, 40.8, 45.3]) Lumen.lamp((BZ.gx + x) * T, (BZ.gy - 6.6) * T, 80, '#ffbf6a', 0.5);
+  },
+
+  draw() {
+    const st = G.mst, L = G.level, A = BLIZ.art, S = BZ.gx, G0 = BZ.gy, t = reduceMotion ? 0 : G.clock, see = (x, y, m) => Cam.see(x, y, m);
+    if (see(88 * T, 44 * T, 900)) this.drawLake(st, L, t);
+    this.drawSlope(st, t);
+    Props.draw('mid');
+    // ice in the way
+    for (const q of st.ice) {
+      if (q.hp <= 0 || !see((q.x + 1) * T, (q.y + 2) * T, 260)) continue; const w = q.w * T, h = q.h * T, x = q.x * T + (q.hit > 0 ? Math.sin(q.hit * 90) * 3 : 0), y = q.y * T;
+      if (q.kind === 'melt' || q.kind === 'beacon') { blitSprite(this.sp('spk' + q.w + q.h, w + 20, h + 24, 10, 6, c => A.spikes(c, w, h, 3 + q.w)), x, y); if (Math.random() < 0.02) FX.glint(x + Math.random() * w, y + Math.random() * h, '#ffffff', 7); continue; }
+      blitSprite(this.sp('wall' + q.w + q.h + q.kind, w + 40, h + 50, 20, 40, c => A.iceWall(c, w, h, q.h * 7 + q.w)), x, y);
+      const dmg = 1 - q.hp / q.max; if (dmg > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; const R = Brush.rng(q.x); for (let i = 0; i < dmg * 14; i++) { let X = x + R(4, w - 4), Y = y + h - R(10, 90); ctx.beginPath(); ctx.moveTo(X, Y); for (let j = 0; j < 4; j++) ctx.lineTo(X += R(-13, 13), Y += R(-16, 13)); ctx.stroke(); } }
+    }
+    this.drawCave(st, see, t);
+    // the lift with its frozen winch, the ice round the beacon
+    if (st.part === 6 || see((S + 30) * T, G0 * T, 500)) {
+      const m = st.plat, mx = m.x + m.w / 2, wy = (G0 - 13.4) * T; ctx.strokeStyle = '#141b36'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(mx - 50, m.y); ctx.lineTo(mx - 6, wy); ctx.moveTo(mx + 50, m.y); ctx.lineTo(mx + 6, wy); ctx.stroke(); ctx.strokeStyle = '#a5b4d0'; ctx.lineWidth = 1.6; ctx.stroke();
+      blitSprite(this.sp('plat', 160, 40, 80, 8, c => { Brush.boards(c, -71, 0, 142, 12, '#a8623c', 4, { row: 12, nails: 6 }); c.fillStyle = '#5b6b8c'; c.fillRect(-73, 10, 146, 7); c.fillStyle = '#a5b4d0'; c.fillRect(-73, 10, 146, 2); for (let i = 0; i < 10; i++) A.poly(c, [-70 + i * 14, 0, -63 + i * 14, 0, -66 + i * 14, 4, -73 + i * 14, 4], i & 1 ? '#ffc53d' : '#2b2840'); }), mx, m.y);
+      const gx = (S + 32.5) * T, gy = (G0 - 5) * T, spin = st.gear ? (m.y / 20) : 0.3; ctx.save(); ctx.translate(gx, gy); ctx.fillStyle = '#141b36'; circle(0, 0, 26); ctx.fill(); ctx.rotate(spin); ctx.fillStyle = '#c4573f'; for (let i = 0; i < 8; i++) { ctx.rotate(0.7854); ctx.fillRect(-4, -24, 8, 8); } circle(0, 0, 18); ctx.fill(); ctx.fillStyle = '#f28a5e'; circle(0, 0, 13); ctx.fill(); ctx.fillStyle = '#141b36'; for (let i = 0; i < 4; i++) { ctx.rotate(1.5708); circle(0, -7.5, 3); ctx.fill(); } ctx.restore(); ctx.strokeStyle = '#5b6b8c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx, gy - 18); ctx.lineTo(gx, wy); ctx.stroke();
+      if (!st.gear) blitSprite(this.sp('gearice', 90, 90, 45, 45, c => { const R = Brush.rng(4); c.fillStyle = 'rgba(150,214,250,0.72)'; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = R(27, 37); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); for (let i = 0; i < 6; i++) { const x = -26 + i * 10; A.poly(c, [x - 4, 20, x + 4, 20, x, 30 + R(0, 13)], '#e8f7ff'); } for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(R(-24, 24), R(-24, 24)); c.lineTo(R(-24, 24), R(-24, 24)); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.4; c.stroke(); } }), gx, gy);
+      const bx = (S + 46) * T, by = (G0 - 12) * T; if (st.bIce > 0) { blitSprite(this.sp('bice', 150, 170, 75, 160, c => { const R = Brush.rng(8); c.fillStyle = 'rgba(140,206,248,0.72)'; c.beginPath(); c.moveTo(-60, 0); for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 + i / 10); c.lineTo(Math.cos(a) * R(52, 64), -72 + Math.sin(a) * R(64, 78)); } c.lineTo(60, 0); c.closePath(); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.stroke(); for (let i = 0; i < 26; i++) { const x = R(-50, 50), y = R(-126, -8), s = R(8, 22); A.poly(c, [x, y - s, x + s * 0.5, y, x, y + s * 0.8, x - s * 0.4, y], 'rgba(255,255,255,' + R(0.12, 0.45) + ')'); } A.cap(c, -40, 40, -142, 14, 3); }), bx, by); if (st.bIce < 5) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; const R = Brush.rng(3); for (let i = 0; i < (5 - st.bIce) * 4; i++) { let X = bx + R(-48, 48), Y = by - R(8, 110); ctx.beginPath(); ctx.moveTo(X, Y); for (let j = 0; j < 4; j++) ctx.lineTo(X += R(-15, 15), Y += R(-16, 16)); ctx.stroke(); } } }
+      if (st.lit) { // the beam
+        const k = clamp(st.lit * 2, 0, 1), y = by - 76; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const s of [0, Math.PI]) { const a = Math.sin(t * 0.55) * 0.5 + s, g = ctx.createRadialGradient(bx, y, 10, bx, y, 820); g.addColorStop(0, `rgba(255,232,170,${0.55 * k})`); g.addColorStop(0.4, `rgba(255,214,140,${0.2 * k})`); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + Math.cos(a - 0.11) * 820, y + Math.sin(a - 0.11) * 820); ctx.lineTo(bx + Math.cos(a + 0.11) * 820, y + Math.sin(a + 0.11) * 820); ctx.closePath(); ctx.fill(); } ctx.restore();
+        ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(bx, y, 25, 36, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#ffd873'; ctx.beginPath(); ctx.ellipse(bx, y, 25, 36, 0, 0, 6.3); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; Lumen.lamp(bx, y, 420, '#ffd08a', 1.1); }
+    }
+    // lamps and fires
+    for (const l of st.lamps) { if (!see(l.x, l.foot - 40, 180)) continue; const pole = l.kind === 'pole', X = l.x + (pole ? 23 : 0); blitSprite(pole ? this.sp('lamp', 60, 134, 24, 120, A.lantern) : this.sp('fire', 60, 60, 30, 52, A.brazier), l.x, l.foot + 1);
+      if (l.on) { const k = Math.min(1, l.t * 4); if (pole) { ctx.fillStyle = '#ffe9a8'; rr(X - 6.5, l.y - 9, 13, 17, 3); ctx.fill(); BLIZ.flame(ctx, X, l.y + 6, 0.5 * k, t); } else BLIZ.flame(ctx, X, l.y + 4, 1.35 * k, t); Lumen.lamp(X, l.y - 4, pole ? 230 : 250, '#ffb057', (0.85 + Math.sin(t * 13 + X) * 0.06) * k); if (!pole && Math.random() < 0.12) FX.sparks(X, l.y - 16, 1, '#ffb057', -1.57, 0.4, 90); }
+      else { ctx.fillStyle = 'rgba(170,220,250,0.85)'; if (pole) { rr(X - 8, l.y - 11, 16, 21, 4); ctx.fill(); } A.cap(ctx, X - (pole ? 8 : 18), X + (pole ? 8 : 18), l.y + (pole ? -9 : 2), pole ? 5 : 9, 3); } }
+    // snow that comes off the cliff
+    for (const b of st.lumps) this.put(this.sp('lump', 54, 54, 27, 27, c => { A.blob(c, 0, 1, 22, 21, '#8fb0dc'); A.blob(c, 2, -2, 20, 19, '#e6f0fd'); A.blob(c, 5, -7, 11, 9, '#ffffff'); for (let i = 0; i < 6; i++) A.blob(c, Math.cos(i) * 14, Math.sin(i * 1.7) * 14, 4, 4, i & 1 ? '#c6d8f0' : '#ffffff'); }), b.x, b.y, b.a);
+    Pickups.draw();
+    this.drawSled(st, t);
+    this.drawRope(st, t);
+    // flares
+    for (const f of st.flares) { const low = f.stuck && f.t < 1.4 ? 0.55 + 0.45 * Math.sin(f.t * 26) : 1; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.stuck ? 0.5 : f.a); ctx.fillStyle = '#7d1f24'; rr(-9, -3.2, 18, 6.4, 2); ctx.fill(); ctx.fillStyle = '#e8513f'; rr(-8, -2.4, 16, 4.2, 1.6); ctx.fill(); ctx.fillStyle = '#ffe9a8'; ctx.fillRect(-3, -2.4, 3, 4.2); ctx.restore(); if (f.stuck) BLIZ.flame(ctx, f.x + 4, f.y - 2, 0.72 * low, t); else { ctx.fillStyle = '#fff3c8'; circle(f.x, f.y, 5); ctx.fill(); } Lumen.lamp(f.x, f.y - 6, f.stuck ? 260 : 190, '#ff9a4a', 0.95 * low); }
+  },
+
+  drawLake(st, L, t) {
+    const y = 42 * T, w = st.whale; Pools.draw(); const A = BLIZ.art, W1 = this.sp('whale', 420, 170, 176, 90, c => A.narwhal(c));
+    // the narwhal: swimming, turning upright, or bursting through
+    const up = w.mode === 'tell' ? clamp(w.t / 0.7, 0, 1) : w.mode === 'strike' ? 1 : clamp(1 - (w.t + 0.5) * 2, 0, 1) * (w.t < 0 ? 1 : 0), e = up * up * (3 - 2 * up), dep = 74 + Math.sin(t * 1.3) * 8 + (w.mode === 'strike' ? 156 - Math.sin(clamp(w.t / 0.78, 0, 1) * Math.PI) * 176 : e * 156);
+    ctx.save(); ctx.translate(w.x, y + dep); ctx.scale(w.dir, 1); ctx.rotate(-1.571 * e + Math.sin(t * 2.4) * 0.04 * (1 - e)); blitSprite(W1, 0, 0); ctx.restore();
+    // the lake's ice: a clear, thick sheet with snow blown over it
+    const V = Cam.view(); let run = null; const seg = (a, b) => {
+      const x0 = a * T, x1 = (b + 1) * T; if (x1 < V.x || x0 > V.x + V.w) return; const g = ctx.createLinearGradient(0, y, 0, y + 27); g.addColorStop(0, 'rgba(236,248,255,0.96)'); g.addColorStop(0.35, 'rgba(158,212,246,0.86)'); g.addColorStop(1, 'rgba(70,140,205,0.72)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 + 1, y); ctx.lineTo(x1 - 1, y); ctx.lineTo(x1 - 6, y + 20); for (let x = x1 - 14; x > x0 + 6; x -= 17) ctx.lineTo(x, y + 22 + (hash(x | 0, 3) % 9)); ctx.lineTo(x0 + 5, y + 18); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x0 + 1, y + 1); ctx.lineTo(x1 - 1, y + 1); ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y - 8, x1 - x0, 34); ctx.clip(); for (let k = Math.floor(x0 / 74); k * 74 < x1; k++) { const h = hash(k, 5), X = k * 74 + h % 50, W2 = 18 + (h >>> 5) % 26; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(X, y + 1, W2, 3.6 + (h >>> 9) % 3, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X + 20, y + 2); ctx.lineTo(X + 29, y + 10); ctx.lineTo(X + 24, y + 17); ctx.moveTo(X + 29, y + 10); ctx.lineTo(X + 42, y + 14); ctx.stroke(); } ctx.restore(); };
+    for (let c = BZ.lake[0]; c <= BZ.lake[1] + 1; c++) { const on = c <= BZ.lake[1] && L.grid[42][c] === '%'; if (on && run === null) run = c; else if (!on && run !== null) { seg(run, c - 1); run = null; } }
+    // the warning: cracks that shoot out from where it will come up
+    if (w.mode === 'tell') { const k = clamp(w.t / 1.05, 0, 1), R = Brush.rng(Math.round(w.hx)); ctx.strokeStyle = k > 0.6 && Math.sin(w.t * 40) > 0 ? '#ffffff' : '#1d4a86'; ctx.lineWidth = 2.6; for (let i = 0; i < 9; i++) { let X = w.hx + R(-5, 5), Y = y + 3, a = R(0, 3.14); ctx.beginPath(); ctx.moveTo(X, Y); for (let j = 0; j < 3; j++) { a += R(-0.5, 0.5); X += Math.cos(a) * 26 * k; Y = Math.min(y + 24, Y + Math.sin(a) * 9 * k); ctx.lineTo(X, Y); } ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(w.hx, y + 1, 48, 9 * k, 0, Math.PI, 0); ctx.fill(); }
+    for (const h of st.holes) { ctx.fillStyle = '#e8f7ff'; const X = h.c * T; for (let i = 0; i < 2; i++) { const q = hash(h.c, i + 3), xx = X + 6 + q % 16, yy = y + 14 + Math.sin(t * 2 + q) * 2; ctx.save(); ctx.translate(xx, yy); ctx.rotate(Math.sin(t + q) * 0.3); ctx.fillRect(-6, -3, 12, 6); ctx.restore(); } }
+  },
+
+  drawCave(st, see, t) {
+    const A = BLIZ.art, gy = 42 * T, y = st.yeti; if (!see(141 * T, 36 * T, 900)) return;
+    st.pill.forEach(q => { const h = 14 * T + 4; if (q.hp > 0) { blitSprite(this.sp('col' + q.i + Math.min(3, 5 - q.hp), 130, h + 30, 65, h + 12, c => A.column(c, h, 3 + q.i * 4, Math.min(3, 5 - q.hp))), q.x + (q.hit > 0 ? Math.sin(q.hit * 90) * 4 : 0), gy); Lumen.lamp(q.x + 10, gy - 160, 130, '#7fc8ff', 0.4); } else { blitSprite(this.sp('stub' + q.i, 130, 80, 65, 60, c => { const R = Brush.rng(9 + q.i); for (let i = 0; i < 8; i++) { const x = -40 + i * 11, l = R(14, 46); A.poly(c, [x - 9, 4, x + R(-6, 6), -l, x + 10, 4], i & 1 ? '#5fa8e6' : '#c6ecff'); } }), q.x, gy); blitSprite(this.sp('stubU' + q.i, 130, 100, 65, 8, c => { const R = Brush.rng(19 + q.i); for (let i = 0; i < 8; i++) { const x = -40 + i * 11, l = R(20, 70); A.poly(c, [x - 9, 0, x + R(-6, 6), l, x + 10, 0], i & 1 ? '#5fa8e6' : '#c6ecff'); } }), q.x, 28 * T - 2); } });
+    if (y.mode !== 'gone') {
+      const jit = Math.sin(t * 34) * 3, cover = y.mode === 'dazzle' ? Object.assign([[-48 + jit, -250], [18 - jit, -252]], { over: true }) : null, sw = y.swat > 0 ? [[-72 - Math.sin(y.swat / 0.5 * Math.PI) * 130, -110 - Math.sin(y.swat / 0.5 * 1.57) * 60], null] : null, sh = y.mode === 'shield' ? Object.assign([[-92, -262], [120, -60]], { over: true }) : null;
+      if (y.buried) { const u = clamp((y.t - 1.5) / 0.25, 0, 1); ctx.save(); ctx.beginPath(); ctx.rect(y.x - 300, gy - 420, 600, 421); ctx.clip(); BLIZ.yeti(y.x, gy + 80 * u, { arm: [2.9, -2.9], jaw: y.woke ? 1 : 0.2, look: -1, eyes: y.woke ? 'open' : 'shut' }); ctx.restore(); }
+      else BLIZ.yeti(y.x, gy, { arm: y.arm, hand: cover || sw || sh, look: y.look, head: y.head, jaw: y.jaw, lift: y.lift, eyes: y.mode === 'sleep' || y.mode === 'dazzle' ? 'shut' : 'open' });
+      if (y.mode === 'sleep') for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * 3.14); text('Z', y.x - 70 - u * 40, gy - 290 - u * 60, 14 + u * 14, '#dff0ff', 'center'); ctx.globalAlpha = 1; }
+      if (y.mode === 'throw' && y.t > 0.3 && !y.shot) { const a = y.arm[0]; this.put(this.ball(), y.x - 72 - Math.sin(a) * 158, gy - 190 + Math.cos(a) * 158, 0, clamp((y.t - 0.3) * 4, 0, 1), clamp((y.t - 0.3) * 4, 0, 1)); }
+      if (y.mode !== 'sleep' && !y.buried) Lumen.lamp(y.x - 60, gy - 240, 200, '#bfe0ff', 0.35);
+    }
+    if (y.buried) blitSprite(this.sp('heap', 360, 200, 180, 176, c => { const R = Brush.rng(12); for (let i = 0; i < 34; i++) { const u = i / 34, x = -160 + (i * 97 % 320), m = 150 * (1 - Math.abs(x) / 180), yy = -R(0, m), s = R(16, 40); A.poly(c, [x - s, yy + s * 0.6, x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s, yy + s * 0.7], ['#5fa8e6', '#8fcaf4', '#c6ecff', '#4f8fd0'][i % 4]); A.poly(c, [x - s * 0.4, yy - s * 0.7, x + s * 0.7, yy - s * 0.5, x + s * 0.1, yy], 'rgba(255,255,255,0.6)'); void u; } A.cap(c, -170, 170, 8, 46, 6); }), y.x, gy);
+    for (const b of y.balls) this.put(this.ball(), b.x, b.y, b.a); for (const s of y.ices) { ctx.fillStyle = 'rgba(20,30,80,0.3)'; ctx.beginPath(); ctx.ellipse(s.x, gy - 1, 16 + Math.sin(t * 14) * 2, 3.6, 0, 0, 6.3); ctx.fill(); this.put(this.sp('dagger', 34, 90, 17, 30, c => { A.poly(c, [-12, -28, 12, -28, 7, 10, 0, 56, -7, 10], '#4f9fe0'); A.poly(c, [0, -28, 12, -28, 7, 10, 0, 56], '#c6ecff'); }), s.x + (s.t < 0.75 ? Math.sin(s.t * 60) * 2 : 0), s.y); }
+  },
+  ball() { return this.sp('ball', 60, 60, 30, 30, c => { BLIZ.art.blob(c, 0, 1, 25, 25, '#7f9fce'); BLIZ.art.blob(c, 2, -2, 23, 23, '#dce9fa'); BLIZ.art.blob(c, 6, -8, 13, 11, '#ffffff'); const R = Brush.rng(3); for (let i = 0; i < 12; i++) BLIZ.art.blob(c, R(-16, 16), R(-16, 16), R(2, 4), R(2, 3), i & 1 ? '#b9cfec' : '#ffffff'); }); },
+
+  // the slope: snow over blue ice and rock, cut by crevasses
+  tunnelBack(st) {
+    const V = Cam.view(), X0 = BZ.x0, [a, b] = BZ.tunnel, d0 = Math.max(a, V.x - X0 - 20), d1 = Math.min(b, V.x + V.w - X0 + 20); if (d0 >= d1 || V.y + V.h < BZ.y0) return;
+    const roof = this.roof, g = ctx.createLinearGradient(0, V.y, 0, V.y + V.h); g.addColorStop(0, '#0e1c44'); g.addColorStop(0.55, '#1c3d78'); g.addColorStop(1, '#2c66a6'); ctx.fillStyle = g; ctx.beginPath(); for (let d = d0; d < d1 + 20; d += 20) ctx.lineTo(X0 + Math.min(d, d1), roof(d) - 20); for (let d = d1; d > d0 - 20; d -= 20) ctx.lineTo(X0 + Math.max(d, d0), BZ.at(d) + 20); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.clip(); const cr = i => this.sp('tc' + i, 220, 260, 110, 236, c => { const R = Brush.rng(40 + i); for (let k = 0; k < 9; k++) { const an = -1.57 + (k - 4) * 0.2 + R(-0.1, 0.1), l = R(70, 220), w = R(9, 20), X = Math.cos(an), Y = Math.sin(an); BLIZ.art.poly(c, [-Y * w, X * w, X * l * 0.86 - Y * w, Y * l * 0.86 + X * w, X * l, Y * l, 0, 0], ['#2f6fb8', '#3f63b4', '#2c86b0'][i % 3]); BLIZ.art.poly(c, [Y * w, -X * w, X * l * 0.86 + Y * w, Y * l * 0.86 - X * w, X * l, Y * l, 0, 0], ['#6fb8ee', '#8f9ff0', '#6fd8e8'][i % 3]); } });
+    for (let k = Math.floor((d0 - 200) / 150); k * 150 < d1 + 200; k++) { const h = hash(k, 21), d = k * 150 + h % 90, up = h & 64; this.put(cr(h % 3), X0 + d, up ? roof(d) - 10 : BZ.at(d) + 26, 0, (h & 32 ? -1 : 1) * (0.6 + (h >>> 8) % 40 / 60), (up ? -1 : 1) * (0.6 + (h >>> 8) % 40 / 60)); if (h % 3 === 0) Lumen.lamp(X0 + d, up ? roof(d) + 40 : BZ.at(d) - 30, 170, ['#6fc4ff', '#9fa4ff', '#6fe4f0'][h % 3], 0.6); } ctx.restore();
+  },
+  roof: d => BZ.at(d) - 262 + Math.sin(d * 0.011) * 18 + Math.sin(d * 0.031) * 8 - 340 * (clamp((BZ.tunnel[0] + 170 - d) / 170, 0, 1) ** 2 + clamp((d - BZ.tunnel[1] + 170) / 170, 0, 1) ** 2),
+  drawSlope(st, t) {
+    const V = Cam.view(), X0 = BZ.x0, A = BLIZ.art, a = Math.max(0, V.x - X0 - 40), b = Math.min(BZ.len, V.x + V.w - X0 + 40); if (a >= b || V.y + V.h < BZ.y0 - 200) return;
+    const bot = V.y + V.h + 20, ph = t; void ph;
+    // trees and rocks behind the edge
+    const inT = d => d > BZ.tunnel[0] - 60 && d < BZ.tunnel[1] + 40, inP = d => d > BZ.pond[0] - 40 && d < BZ.pond[1] + 40;
+    for (let k = Math.floor((a - 200) / 118); k * 118 < b + 200; k++) { const h = hash(k, 11), d = k * 118 + h % 80; if (d < 30 || d > BZ.len - 100 || BZ.gapAt(d) || BZ.gapAt(d - 40) || BZ.gapAt(d + 40) || inT(d) || inP(d) || (d > 16700 && d < 17900)) continue; const v = h % 9; if (v < 6) { const s = 110 + (h >>> 7) % 3 * 60; blitSprite(this.sp('tr' + s + v % 3, s + 40, s * 1.2 + 24, s / 2 + 20, s * 1.2 + 8, c => Brush.tree(c, 0, 0, s, { leaf: ['#345c6e', '#3c6a78', '#2f5468'][v % 3], trunk: '#4a3a44', snow: '#f4f9ff' }, 20 + v + s, 'pine')), X0 + d, BZ.at(d) + 12); } else if (v < 8) { const s = 26 + (h >>> 7) % 3 * 12; blitSprite(this.sp('rk' + s, s * 3, s * 3, s * 1.5, s * 2.4, c => Brush.rock(c, 0, 0, s, { mid: '#6f86ae', snow: '#f4f9ff' }, s)), X0 + d, BZ.at(d) + 8); } else blitSprite(this.sp('fl', 60, 80, 16, 70, A.flag), X0 + d, BZ.at(d) + 2); }
+    for (const g of BZ.gaps) { const d = g[0] - 300; if (d > a - 60 && d < b + 60) { if (g[2] !== 2) blitSprite(this.sp('sg' + (g[2] || 0), 90, 130, 45, 116, c => A.hopSign(c, !!g[2])), X0 + d, BZ.at(d) + 4); } }
+    if (a < 16900 && b > 16400) for (const d of [16520, 16700]) blitSprite(this.sp('sg1', 90, 130, 45, 116, c => A.hopSign(c, true)), X0 + d, BZ.at(d) + 4);
+    // the ground in pieces between the crevasses
+    const cuts = BZ.gaps.filter(g => g[1] > a && g[0] < b); let from = a; const piece = (p, q) => {
+      if (q - p < 2) return; const pts = []; for (let d = p; d < q; d += 14) pts.push([X0 + d, BZ.at(d)]); pts.push([X0 + q, BZ.at(q)]); const top = Math.min(pts[0][1], pts[pts.length - 1][1]);
+      const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0] + 10, bot); ctx.lineTo(pts[0][0], pts[0][1] + 40); for (const [x, y] of pts) ctx.lineTo(x, y); const e = pts[pts.length - 1]; ctx.lineTo(e[0], e[1] + 40); ctx.lineTo(e[0] - 10, bot); ctx.closePath(); };
+      path(); const g = ctx.createLinearGradient(0, top, 0, top + 620); g.addColorStop(0, '#a9c8ec'); g.addColorStop(0.3, '#6f98cf'); g.addColorStop(0.65, '#41639f'); g.addColorStop(1, '#22386c'); ctx.fillStyle = g; ctx.fill(); ctx.save(); path(); ctx.clip();
+      for (let k = Math.floor(p / 64) - 1; k * 64 < q + 64; k++) for (let j = 0; j < 6; j++) { const h = hash(k, j + 31), d = k * 64 + h % 60, X = X0 + d, Y = BZ.at(d) + 52 + j * 62 + (h >>> 6) % 50, s = 14 + (h >>> 12) % 26; if (Y > bot) break; ctx.fillStyle = h & 4 ? 'rgba(196,226,250,0.2)' : 'rgba(24,42,92,0.24)'; ctx.beginPath(); ctx.moveTo(X - s, Y + 6); ctx.lineTo(X - s * 0.3, Y - s * 0.6); ctx.lineTo(X + s, Y - s * 0.2); ctx.lineTo(X + s * 0.6, Y + s * 0.6); ctx.closePath(); ctx.fill(); }
+      const line = (o, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + o) : ctx.moveTo(x, y + o))); ctx.stroke(); }; ctx.lineJoin = 'round'; line(24, 34, '#c3d9f3'); line(16, 32, '#dfebfa'); line(9, 20, '#ffffff'); line(30, 2, 'rgba(120,160,215,0.6)');
+      // sledge tracks and sparkles
+      for (let k = Math.floor(p / 46); k * 46 < q; k++) { const h = hash(k, 51), d = k * 46 + h % 40; ctx.fillStyle = 'rgba(150,182,226,0.55)'; ctx.beginPath(); ctx.ellipse(X0 + d, BZ.at(d) + 13 + h % 9, 9 + h % 14, 2, 0, 0, 6.3); ctx.fill(); } ctx.restore();
+      // icicles down the lips of the crevasses
+      ctx.fillStyle = '#e8f7ff'; for (const [d, s] of [[p, 1], [q, -1]]) if (BZ.gaps.some(z => z[0] === d || z[1] === d)) for (let i = 0; i < 4; i++) { const x = X0 + d + s * (2 + i * 7), l = 14 + hash(d, i) % 20, y = BZ.at(d) + 16; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.lineTo(x - s * 2, y + l); ctx.closePath(); ctx.fill(); } };
+    for (const g of cuts) { // the dark between, with a blue glow far down
+      const x0 = X0 + g[0], x1 = X0 + g[1], y0 = Math.min(BZ.at(g[0]), BZ.at(g[1])) + 20, q = ctx.createLinearGradient(0, y0, 0, y0 + 330); q.addColorStop(0, '#4f86cc'); q.addColorStop(0.25, '#2c559c'); q.addColorStop(1, '#0c1840');
+      if (g[2] !== 2) { ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(x0 - 10, bot); ctx.lineTo(x0 - 10, y0 + 4); for (let i = 1; i < 6; i++) ctx.lineTo(x0 + (x1 - x0) * i / 6, y0 + 10 + (hash(g[0], i) % 13) + (BZ.at(g[1]) - BZ.at(g[0])) * i / 6); ctx.lineTo(x1 + 10, BZ.at(g[1]) + 20); ctx.lineTo(x1 + 10, bot); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(190,224,252,0.5)'; ctx.lineWidth = 2; for (let i = 1; i < 5; i++) { const X = x0 + (x1 - x0) * i / 5; ctx.beginPath(); ctx.moveTo(X, y0 + 26); ctx.lineTo(X + 7, y0 + 70); ctx.lineTo(X - 3, y0 + 120 + (hash(i, g[0]) % 40)); ctx.stroke(); } }
+      else { const z = ctx.createLinearGradient(0, y0 + 60, 0, y0 + 420); z.addColorStop(0, 'rgba(190,210,238,0)'); z.addColorStop(0.5, 'rgba(120,150,200,0.55)'); z.addColorStop(1, 'rgba(20,38,88,0.95)'); ctx.fillStyle = z; ctx.fillRect(x0 - 8, y0 + 60, x1 - x0 + 16, bot); } }
+    for (const g of cuts) { piece(from, Math.max(from, g[0])); from = g[1]; } piece(from, b);
+    // the lower lake: open water between sheets, narwhals that leap over the sled
+    if (b > BZ.pond[0] && a < BZ.pond[1]) {
+      const p = Math.max(a, BZ.pond[0]), q = Math.min(b, BZ.pond[1]), bed = d => 175 * Math.pow(Math.sin(clamp((d - BZ.pond[0]) / (BZ.pond[1] - BZ.pond[0]), 0.001, 0.999) * Math.PI), 0.35), y = BZ.at((p + q) / 2), cut = BZ.gaps.filter(g => g[0] > BZ.pond[0] && g[1] < BZ.pond[1]);
+      const g = ctx.createLinearGradient(0, y, 0, y + 190); g.addColorStop(0, '#58b4e6'); g.addColorStop(0.4, '#2c7fc4'); g.addColorStop(1, '#153a7c'); ctx.fillStyle = g; ctx.beginPath(); for (let d = p; d < q; d += 12) ctx.lineTo(X0 + d, BZ.at(d) + 12); ctx.lineTo(X0 + q, BZ.at(q) + 12); for (let d = q; d > p; d -= 12) ctx.lineTo(X0 + d, BZ.at(d) + 12 + bed(d)); ctx.lineTo(X0 + p, BZ.at(p) + 12 + bed(p)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(20,44,96,0.5)'; for (let i = 0; i < 9; i++) { const d = BZ.pond[0] + 90 + i * 128 + Math.sin(t * 0.7 + i * 2) * 40, Y = BZ.at(d) + 60 + (i * 37) % 70, f = Math.cos(t * 0.7 + i * 2) > 0 ? 1 : -1; if (d < p || d > q) continue; ctx.beginPath(); ctx.ellipse(X0 + d, Y, 15, 6, 0, 0, 6.3); ctx.moveTo(X0 + d - f * 12, Y); ctx.lineTo(X0 + d - f * 25, Y - 7); ctx.lineTo(X0 + d - f * 25, Y + 7); ctx.fill(); }
+      const sheet = (u, v) => { if (v <= u) return; const z = ctx.createLinearGradient(0, y, 0, y + 28); z.addColorStop(0, '#f4fbff'); z.addColorStop(0.4, 'rgba(178,222,248,0.95)'); z.addColorStop(1, 'rgba(96,166,222,0.8)'); ctx.fillStyle = z; ctx.beginPath(); for (let d = u; d < v; d += 14) ctx.lineTo(X0 + d, BZ.at(d)); ctx.lineTo(X0 + v, BZ.at(v)); for (let d = v; d > u; d -= 14) ctx.lineTo(X0 + d, BZ.at(d) + 22 + (hash(d | 0, 4) % 8)); ctx.closePath(); ctx.fill(); }; let f0 = p; for (const c of cut) { sheet(f0, Math.min(q, c[0])); f0 = Math.max(p, c[1]); } sheet(f0, q);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6; for (let k = Math.floor(p / 90); k * 90 < q; k++) { const d = k * 90 + hash(k, 8) % 50; if (d > BZ.pond[0] && d < BZ.pond[1] - 40 && !BZ.gapAt(d) && !BZ.gapAt(d + 36)) { const Y = BZ.at(d); ctx.beginPath(); ctx.moveTo(X0 + d, Y + 5); ctx.lineTo(X0 + d + 14, Y + 14); ctx.lineTo(X0 + d + 8, Y + 22); ctx.moveTo(X0 + d + 14, Y + 14); ctx.lineTo(X0 + d + 36, Y + 18); ctx.stroke(); } }
+    }
+    for (const w of st.pod || []) if (w.t >= 0 && w.t < 1.35) { const u = w.t / 1.35, x = X0 + w.d - 90 + 280 * u, y = BZ.at(w.d) + 60 - Math.sin(u * Math.PI) * 300; this.put(this.sp('whale', 420, 170, 176, 90, c => A.narwhal(c)), x, y, Math.cos(u * Math.PI) * -0.95, 0.9, 0.9); }
+    // the roof of the tunnel
+    if (b > BZ.tunnel[0] && a < BZ.tunnel[1]) { const p = Math.max(a, BZ.tunnel[0]), q = Math.min(b, BZ.tunnel[1]); ctx.fillStyle = '#16244c'; ctx.beginPath(); ctx.moveTo(X0 + p, V.y - 10); for (let d = p; d < q; d += 16) ctx.lineTo(X0 + d, this.roof(d)); ctx.lineTo(X0 + q, this.roof(q)); ctx.lineTo(X0 + q, V.y - 10); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#5f8fd0'; ctx.lineWidth = 4; ctx.beginPath(); for (let d = p; d < q; d += 16) ctx.lineTo(X0 + d, this.roof(d)); ctx.stroke(); for (let k = Math.floor(p / 40); k * 40 < q; k++) { const h = hash(k, 61), d = k * 40 + h % 30, l = 18 + (h >>> 5) % 46, y = this.roof(d); ctx.fillStyle = h & 8 ? '#8fcaf4' : '#dff3ff'; ctx.beginPath(); ctx.moveTo(X0 + d - 6, y - 2); ctx.lineTo(X0 + d + 6, y - 2); ctx.lineTo(X0 + d, y + l); ctx.closePath(); ctx.fill(); } }
+    // what is in the way
+    for (const d of BZ.bars) if (st.broke[d] === undefined && d > a - 80 && d < b + 80) this.put(this.sp('bar', 130, 150, 65, 130, A.barrier), X0 + d, BZ.at(d) + 2, 0.12);
+    for (const d of BZ.curts) if (d > a - 90 && d < b + 90) { blitSprite(this.sp('arch', 170, 250, 85, 226, A.arch), X0 + d, BZ.at(d) + 2); if (!st.broke[d]) blitSprite(this.sp('cur', 100, 200, 50, 8, c => { c.translate(-38, 0); A.spikes(c, 76, 168, 9); }), X0 + d, BZ.at(d) - 174); }
+  },
+  drawSled(st, t) {
+    const q = st.sled, X0 = BZ.x0; if (q.done && !Cam.see(X0 + q.d, q.y, 300)) return; if (!q.on && !q.done && !Cam.see(BZ.sledX, BZ.y0, 300)) return;
+    const x = q.on || q.done ? X0 + q.d : BZ.sledX, y = q.on || q.done ? q.y : BZ.y0, a = (q.on ? q.a : q.done ? 0.1 : 0) + (q.spin > 0 ? Math.sin(q.spin * 30) * 0.16 : 0); this.put(this.sp('sled', 160, 80, 72, 60, BLIZ.art.sled), x, y + 1, a, 1 + (q.sq || 0) * 0.05, 1 - (q.sq || 0) * 0.16);
+    const lx = x + 58 * Math.cos(a) + 40 * Math.sin(a), ly = y + 58 * Math.sin(a) - 40 * Math.cos(a) + Math.sin(t * 9) * 1; ctx.fillStyle = '#5b3a24'; rr(lx - 5, ly - 2, 10, 14, 2.5); ctx.fill(); ctx.fillStyle = '#ffe9a8'; rr(lx - 3.4, ly + 1, 6.8, 9, 2); ctx.fill(); Lumen.lamp(lx, ly + 5, 220, '#ffc070', 0.8);
+  },
+  drawRope(st, t) {
+    const [a, b] = G.players; if (!a.alive || !b.alive || st.sled.on) return; const ax = a.x + a.w / 2, ay = a.y + a.h * 0.72, bx = b.x + b.w / 2, by = b.y + b.h * 0.72, d = Math.hypot(ax - bx, ay - by), climb = st.up[0] === 'rope' || st.up[1] === 'rope', sag = climb ? 0 : clamp((330 - d) * 0.32, 4, 34), foot = Math.max(a.y + a.h, b.y + b.h) - 1;
+    const my = Math.min(foot + 3, (ay + by) / 2 + sag), mx = (ax + bx) / 2; ctx.lineCap = 'round'; for (const [col, w] of [['#4a2c22', 5], ['#ffd873', 2.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx, my, bx, by); ctx.stroke(); } ctx.strokeStyle = 'rgba(150,80,40,0.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx, my, bx, by); ctx.stroke(); ctx.setLineDash([]); void t;
+  },
+
+  drawTop() {
+    const st = G.mst, ps = G.players, [pip, bo] = ps, t = reduceMotion ? 0 : G.clock, q = st.sled;
+    // the flare in Pip's hand, the pick in Bo's
+    if (pip.alive) { const f = pip.face || 1, up = st.up[0], x = pip.x + pip.w / 2 + f * (up ? 9 : 15), y = pip.y + pip.h - (up ? 30 : 13) - (st.kickT > 0 ? 8 : 0); ctx.save(); ctx.translate(x, y); ctx.rotate(f * (st.kickT > 0 ? 0.9 : 0.25)); ctx.fillStyle = '#7d1f24'; rr(-3.4, -9, 6.8, 17, 2.4); ctx.fill(); ctx.fillStyle = '#e8513f'; rr(-2.4, -8, 4.8, 15, 2); ctx.fill(); ctx.fillStyle = '#ffe9a8'; ctx.fillRect(-2.4, -4, 4.8, 3); ctx.restore(); if (st.shotT < 0.2) { BLIZ.flame(ctx, x + f * 2, y - 8, 0.5, t); if (Math.random() < 0.3) FX.sparks(x + f * 2, y - 14, 1, '#ffc06a', -1.57, 0.8, 80); } Lumen.lamp(x, y - 10, 185, '#ffa85c', 0.8 + Math.sin(t * 15) * 0.05); }
+    if (bo.alive) { const f = bo.face || 1, s = st.swing, up = st.up[1], u = s > 0 ? 1 - s / 0.3 : 1, a = s > 0 ? -1.5 + Math.sin(Math.min(1, u * 1.6) * 1.57) * 3.1 : up === 'ice' ? 0.7 + Math.sin(G.time * 13) * 0.5 : -0.55; ctx.save(); ctx.translate(bo.x + bo.w / 2 + f * (up ? 6 : 12), bo.y + bo.h - (up ? 32 : 12)); ctx.scale(f, 1); BLIZ.pick(ctx, 0, 0, a, 1.08); if (s > 0.08) { ctx.strokeStyle = `rgba(235,246,255,${s * 2.4})`; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, -4, 27, -2.6 + u, 0.3 + u * 0.6); ctx.stroke(); } ctx.restore(); Lumen.lamp(bo.x + 11, bo.y + 10, 110, '#bfe0ff', 0.35); }
+    Props.draw('front');
+    // dark firs close to the lens tear past
+    if (q.on && q.d < BZ.tunnel[0] - 300 || q.on && q.d > BZ.tunnel[1] + 400 && q.d < 16500) { const V = Cam.view(), P = 1.75, w = 1500; for (let k = 0; k < 2; k++) { const u = (((k * 760 + 300 - V.x * (P - 1)) % w) + w) % w - 260, x = V.x + u; ctx.globalAlpha = 0.9; blitSprite(artSprite('bzfir' + k, 340, 560, 170, 540, c => { const cv = document.createElement('canvas'); cv.width = 340; cv.height = 560; const g = cv.getContext('2d'); g.translate(170, 540); Brush.tree(g, 0, 0, 470, { leaf: '#16284a', lite: '#24406c', dark: '#0f1c38', deep: '#0b152c', trunk: '#101a34', snow: false }, 7 + k, 'pine'); c.drawImage(Brush.blur(cv, 4), -170, -540, 340, 560); }), x, V.y + V.h + 300); ctx.globalAlpha = 1; } }
+    // snow and whiteout over everything; every light melts a hole in it
+    const k = 1 - st.clear, tun = q.on && q.d > BZ.tunnel[0] + 100 && q.d < BZ.tunnel[1] - 100, cave = st.part === 4 && !st.sled.on && Math.max(pip.x, bo.x) > 123 * T && Math.max(pip.x, bo.x) < 158 * T; if (!tun) BLIZ.flakes(1, k * (cave ? 0.25 : 1), 1 + st.gust * 1.6, q.on ? q.v : 0);
+    const li = []; if (pip.alive) li.push([pip.x + 11, pip.y + 4, st.part === 6 ? 190 : 250, 1]); if (bo.alive) li.push([bo.x + 11, bo.y + 8, st.part === 6 ? 130 : 190, 0.94]); for (const f of st.flares) li.push([f.x, f.y, f.stuck ? 220 : 170, 1]); for (const l of st.lamps) if (l.on) li.push([l.x + (l.kind === 'pole' ? 23 : 0), l.y + 20, 205, 1]); if (st.lit) li.push([(BZ.gx + 46) * T, (BZ.gy - 14) * T, 300 + st.lit * 900, 1]);
+    BLIZ.fog(st.fog, li, 1 + st.gust); if (!tun && !cave) BLIZ.flakes(2, k * (0.7 + st.gust), 1 + st.gust * 1.4, q.on ? q.v : 0);
+    this.drawAvalanche(st, t);
+    if (st.gust > 0.05) { ctx.save(); const s = canvas.width / W; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.strokeStyle = `rgba(255,255,255,${0.5 * st.gust})`; ctx.lineCap = 'round'; for (let i = 0; i < 16; i++) { const h = hash(i, 33), y = (h % 540), x = W + 200 - ((t * (900 + h % 500) + h % 1400) % 1500); ctx.lineWidth = 1 + h % 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 80, y + Math.sin(t * 3 + i) * 14, x + 170 + h % 90, y - 4); ctx.stroke(); } ctx.restore(); }
+    if (st.white > 0) { ctx.save(); const s = canvas.width / W; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.fillStyle = `rgba(244,249,255,${st.white})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  },
+
+  // the avalanche, and who is riding it
+  drawAvalanche(st, t) {
+    const q = st.sled; if (!st.av.on || (q.done && q.lead > 2400)) return; const run = q.on || q.done, X = run ? Math.min(BZ.x0 + q.d - 34 - q.lead * 0.32, BZ.x0 + 17160) : st.av.x, foot = x => (x < BZ.x0 ? BZ.y0 : BZ.at(x - BZ.x0)), h = run ? 190 : 300;
+    if (q.done && q.lead > 1500) return;
+    BLIZ.avalanche(X, foot, h, t, !run ? null : () => { // surfing on a slab of ice
+      const x = X - 84 + Math.sin(t * 1.3) * 14, y = foot(x) - h * 0.94 + Math.sin(t * 4.2) * 9, r = 0.1 + Math.sin(t * 2.6) * 0.09; BLIZ.yeti(x, y, { s: 0.52, hand: [[-168, -196 + Math.sin(t * 5) * 22], [170, -208 + Math.cos(t * 5) * 22]], look: 1, jaw: 0.5 + 0.4 * Math.sin(t * 6), rot: r, head: Math.sin(t * 3) * 5 });
+      ctx.save(); ctx.translate(x, y + 4); ctx.rotate(r); ctx.fillStyle = '#4f9fe0'; ctx.beginPath(); ctx.moveTo(-92, -4); ctx.lineTo(70, -8); ctx.lineTo(98, -20); ctx.lineTo(78, 12); ctx.lineTo(-74, 15); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#d6f0ff'; ctx.beginPath(); ctx.moveTo(-92, -4); ctx.lineTo(70, -8); ctx.lineTo(98, -20); ctx.lineTo(74, 0); ctx.lineTo(-80, 5); ctx.closePath(); ctx.fill(); ctx.restore(); });
+  },
+
+  hud() {
+    const st = G.mst, ps = G.players, [pip, bo] = ps, q = st.sled, S = BZ.gx, G0 = BZ.gy; HUD.count(0, c => { c.scale(1.1, 1.1); PICKUP_ART.mallow(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play' || st.white > 0.5) return;
+    if (q.on) { // a prompt just before each thing, for whoever it is for; after the first three of a kind the signs do
+      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > 16500 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], 330, 0) && !q.air && (g[2] || g[0] < 8000)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
+      for (const x of BZ.bars) if (st.broke[x] === undefined && at(x, 330, 20)) HUD.prompt(1, 'act', 'Smash!', spot(1)); for (const x of BZ.curts) if (!st.broke[x] && at(x, 800, 60) && !st.flares.length) HUD.prompt(0, 'act', 'Melt it!', spot(0));
+      return;
+    }
+    const near = (p, x, y, r) => p.alive && Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r;
+    for (const b of st.ice) if (b.hp > 0) { const x = (b.x + b.w / 2) * T, y = (b.y + b.h - 1) * T; if (b.kind === 'pick' && near(bo, x, y, 110)) HUD.prompt(1, 'act', 'Smash'); if (b.kind === 'melt' && near(pip, x, y, 330)) HUD.prompt(0, 'act', 'Melt'); }
+    if (st.part <= 1 && !st.lamps[0].on && near(pip, st.lamps[0].x, st.lamps[0].y, 260)) HUD.prompt(0, 'act', 'Light it');
+    BZ.faces.forEach(([c, foot, top]) => { const x = c * T, y = foot * T; if (bo.alive && Math.abs(bo.x + bo.w - x) < 60 && bo.y + bo.h > y - 20 && bo.y + bo.h < y + 4) HUD.prompt(1, 'jump', 'Hold to climb'); if (pip.alive && bo.alive && bo.y + bo.h <= top * T + 4 && bo.x > x - 10 && pip.x < x && pip.y + pip.h > top * T + 40 && pip.y + pip.h < y + 4) { if (Math.abs(pip.x + pip.w - x) < 70) HUD.prompt(0, 'jump', 'Hold: up the rope'); else HUD.point(x - 14, y - 30, { id: 0 }); } });
+    if (st.lumps.length && st.lumps[0].t < 1.2) HUD.prompt(0, 'act', 'Shoot it');
+    const w = st.whale; if (st.part === 3 && !st.lureOK) { if (st.flares.some(f => f.stuck && f.x > 63 * T)) st.lureOK = G.time > 1; for (const x of BZ.ridges) if (near(bo, x * T, 41 * T, 120)) HUD.prompt(0, 'act', 'Lure it away'); } void w;
+    const y = st.yeti; if (st.part === 4 && !st.av.on) { if (y.mode === 'throw' || y.mode === 'stomp' || y.mode === 'idle') HUD.prompt(0, 'act', 'In its eyes!'); if (y.mode === 'dazzle') for (const z of st.pill) if (z.hp > 0) { if (near(bo, z.x, 41 * T, 70)) HUD.prompt(1, 'act', 'Break it'); else HUD.point(z.x, 38.6 * T, { id: 1 }); break; } }
+    if (st.av.on && !q.done) ps.forEach((p, k) => { if (!(st.aboard && st.aboard[k])) HUD.point(BZ.sledX, 40.4 * T, { id: k }); });
+    if (st.part === 6) {
+      if (st.gustT < 0.8 && !st.lit) ps.forEach((p, k) => { if (p.alive && p.x > (S + 5) * T && p.x < (S + 27) * T && p.y > (G0 - 5) * T) HUD.prompt(k, 'down', 'Duck!'); });
+      const l = st.lamps.find(z => !z.on && near(pip, z.x, z.y, 400) && z.x > S * T); if (l && st.gustT > 0.8) HUD.prompt(0, 'act', 'Light the lamp');
+      if (!st.gear && pip.x > (S + 26) * T && !st.ice.find(z => z.x === S + 28).hp) HUD.prompt(0, 'act', 'Thaw the winch');
+      if (st.gear && pip.y > (G0 - 6) * T && bo.y > (G0 - 6) * T) ps.forEach((p, k) => { if (!st.plat.on[k] && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });
+      if (st.bIce > 0 && bo.y < (G0 - 11) * T) { if (near(bo, (S + 46) * T, (G0 - 12.5) * T, 90)) HUD.prompt(1, 'act', 'Free the beacon'); else HUD.point((S + 46) * T, (G0 - 17) * T, { id: 1 }); }
+      if (st.bIce <= 0 && !st.lit) HUD.prompt(0, 'act', 'Light it!');
+    }
+  },
+});
+
+STORMCHASE.defs.whiteout = Object.assign({
+  name: 'Blizzard Whiteout', world: 32, kind: 'team', mode: 'whiteout', recordName: 'Blizzard Whiteout 2', big: true, respawn: 'safe', outfit: 'w33snow',
+  cam: { zoom: 1.42, min: 0.8, look: 90, pad: [170, 110], y: 0.7 },
+  theme: { terrain: 'snow', look: { dayCol: '#d3def4', sun: [716, 330], sunCol: '#ffcf9f', rays: 0.05, haze: 0.05, mist: 0.12, mistCol: '#a9bcdc', bloom: 0.34, shadowTint: '#141f46', lightTint: '#ffe9cf', sat: 1.16, vignette: 0.34, shadow: 0.36 } },
+  act: { label: 'flare', labels: ['flare', 'pick'] },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump, climb the rope <kbd>S</kbd> crouch <kbd>F</kbd> throw a flare', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump, climb ice <kbd>↓</kbd> crouch <kbd>/</kbd> swing the pick' },
+  tip: 'Pip lights the way, Bo breaks the ice. The beacon in the valley has gone out: get there and light it!',
+  medals: MODES.whiteout.medals,
+}, BZ_LAND);
