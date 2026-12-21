@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
   for (let k = 0; k < 6; k++) { await page.keyboard.press('KeyF'); await page.keyboard.press('Slash'); await page.waitForTimeout(90); }
   await page.keyboard.press('KeyW'); await page.waitForTimeout(120);
   const sn = await ev(() => window.__pipbo.G.mst.pl.map(P => [P.x, P.row]));
-  out.snailrace = sn[0][0] > 125 && sn[1][0] > 125 && sn[0][1] === 0;
+  out.snailrace = sn[0][0] > 215 && sn[1][0] > 215 && sn[0][1] === 0;
   console.log(out, sn, errs.slice(0, 3));
   await browser.close();
 })();

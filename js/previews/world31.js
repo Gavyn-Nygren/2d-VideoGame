@@ -208,55 +208,45 @@ const pw31Lawn = (v, t, gy, o = {}) => {
 // ----- END 31-3 Bird Attack Dash -----
 
 // ----- BEGIN 31-4 Snail Race -----
-// Two lanes. Pip mashes too fast: the snail panics and hides in its shell ("EEK!"); Bo taps steadily, slides past and
-// crosses the finish line first.
+// One big hill. Pip mashes at the top, the snail panics ("EEK!") and its shell rolls down past Bo, over the ramp, to the
+// finish. Painted with the level's own art (SHRUNK.snailArt, GDN); the still parts are pictures painted once.
 {
-  const pw31srSnail = (v, id, x, y, t, hid) => {
-    const c = v.ctx;
-    if (!hid) {
-      c.fillStyle = '#d8d49a'; c.strokeStyle = '#8a8250'; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(x - 18, y); c.quadraticCurveTo(x, y - 3 + Math.sin(t * 8) * 1.2, x + 13, y - 2); c.quadraticCurveTo(x + 22, y - 4, x + 22, y - 13); c.lineTo(x + 14, y - 7); c.lineTo(x - 17, y - 5); c.closePath(); c.fill(); c.stroke();
-      v.line(x + 19, y - 13, x + 22, y - 24, '#8a8250', 1.6); v.line(x + 21, y - 13, x + 26, y - 23, '#8a8250', 1.6);
-      v.fillCircle(x + 22, y - 25, 2.2, '#f2eec0'); v.fillCircle(x + 26, y - 24, 2.2, '#f2eec0');
-    } else { c.fillStyle = '#c8c48a'; c.beginPath(); c.ellipse(x, y - 1, 13, 2.5, 0, 0, pw31TAU); c.fill(); }
-    const sy = hid ? y - 12 : y - 15, wob = hid ? Math.sin(t * 9) * 0.1 : 0;
-    c.save(); c.translate(x - 4, sy); c.rotate(wob);
-    v.fillCircle(0, 0, 13, id ? v.c.bo : v.c.pip); c.strokeStyle = id ? v.c.boDark : v.c.pipDark; c.lineWidth = 2; v.circle(0, 0, 13); c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1.6; c.beginPath(); for (let a = 0; a < 12; a += 0.25) { const r = 10 - a * 0.85; if (r < 0.5) break; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke();
-    c.restore();
-    v.hero(id, x - 4, sy - 10, { s: 0.42, face: 1, rot: hid ? -0.5 : -0.1, mood: hid ? 'dizzy' : 'grit', shadow: false });
-  };
+  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c); } return q; };
+  const Y = x => { const u = Math.max(0, Math.min(1, (x - 100) / 170)); return 88 + 58 * u * u * (3 - 2 * u) - 9 * Math.max(0, 1 - Math.abs(x - 60) / 60); };
+  const back = v => pic('back', v.W, v.H, c => {
+    Brush.sky(c, v.W, v.H, [[0, '#4fa9e6'], [0.5, '#a5daf4'], [1, '#f6f6d4']], { sun: [262, 30, 11, '#ffe08a'], seed: 4 });
+    for (const [x, y, w] of [[60, 34, 80], [196, 22, 66], [300, 50, 70]]) Brush.cloud(c, x, y, w, { lite: '#ffffff', mid: '#eef3fb', dark: '#bcd0ea' }, x);
+    GDN.planks(c, v.W, 96, v.H, 26, '#d8b088', 4);
+    GDN.tulip(c, 34, 128, 92, { col: '#ff6f9f' }, 2); GDN.daisy(c, 92, 130, 100, { col: '#fffaf2' }, 3); GDN.poppy(c, 158, 160, 116, { col: '#f2583c' }, 4); GDN.bell(c, 206, 160, 96, { col: '#7f8cf0' }, 5); GDN.daisy(c, 246, 164, 104, { col: '#ffe0ee' }, 6);
+    for (let i = 0; i < 9; i++) GDN.tuft(c, 12 + i * 38, 140 + (i % 3) * 6, 56 + (i * 17) % 30, 4, i & 1 ? '#4f9f45' : '#63b44c', i);
+    const line = d => { for (let x = -4; x <= v.W + 4; x += 4) c.lineTo(x, Y(x) + d); }, lineB = d => { for (let x = v.W + 4; x >= -4; x -= 4) c.lineTo(x, Y(x) + d); };
+    const g = c.createLinearGradient(0, 90, 0, v.H); g.addColorStop(0, '#7d4f33'); g.addColorStop(1, '#3e2434'); c.fillStyle = g; c.beginPath(); line(12); c.lineTo(v.W + 4, v.H + 4); c.lineTo(-4, v.H + 4); c.fill();
+    for (const [a, b, col] of [[-9, 14, '#6b4630'], [-8, 12, '#8a6040'], [-6, 9, '#b98a5a'], [-3, 6, '#cda272']]) { c.fillStyle = col; c.beginPath(); line(a); lineB(b); c.fill(); }
+    Brush.grass(c, -4, v.W + 4, x => Y(x) - 7, 6, ['#3f9444', '#5cb84a', '#8fdb62'], 3); Brush.grass(c, -4, v.W + 4, x => Y(x) + 14, 5, ['#3f9444', '#5cb84a', '#8fdb62'], 5);
+  });
   definePreview('Snail Race', {
-    blurb: 'Mash to race your snail, but too fast and it hides in its shell!',
-    loop: 5.6, still: 2.4,
+    blurb: 'Tap to race your snail, but scare it and it hides. Downhill, the shell rolls!',
+    loop: 5.6, still: 3.35,
     draw(v, t) {
-      const c = v.ctx;
-      c.fillStyle = '#2a3a28'; c.fillRect(0, 0, v.W, v.H);
-      const lanes = [[6, 84], [96, 174]];
-      for (const [k, [y0, y1]] of lanes.entries()) {
-        const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#8ccff2'); g.addColorStop(1, '#dff3d8');
-        c.fillStyle = g; v.rr(4, y0, v.W - 8, y1 - y0, 8); c.fill();
-        for (let i = 0; i < 12; i++) pw31Blade(v, 10 + i * 28, y1 - 22, 30 + v.rand(i + k * 20) * 20, (v.rand(i + 5) - 0.5) * 10, 'rgba(96,170,80,0.6)');
-        c.fillStyle = '#9a7650'; c.fillRect(4, y1 - 24, v.W - 8, 20);
-        for (let j = 0; j < 6; j++) { c.fillStyle = j % 2 ? '#1c1a36' : '#fff'; c.fillRect(286, y1 - 24 + j * 3.3, 6, 3.3); }
-        c.strokeStyle = k ? v.c.bo : v.c.pip; c.lineWidth = 2; v.rr(4, y0, v.W - 8, y1 - y0, 8); c.stroke();
-      }
-      // Pip: fast start, panics at 1.6 (EEK) until 3.0, then slow; Bo: steady
-      const pipX = t < 1.6 ? v.lerp(30, 150, v.ease.out(t / 1.6)) : t < 3.0 ? 150 : v.lerp(150, 230, v.seg(t, 3.0, 5.6));
-      const boX = v.lerp(30, 296, v.seg(t, 0, 4.4)), pipHid = t > 1.6 && t < 3.0;
-      pw31srSnail(v, 0, pipX, 80, t, pipHid);
-      pw31srSnail(v, 1, Math.min(boX, 296), 170, t, false);
-      // speed meters
-      for (const [k, sp] of [[0, pipHid ? 0 : t < 1.6 ? 0.55 + t * 0.3 : 0.4], [1, 0.42]]) {
-        const y = lanes[k][0] + 6;
-        c.fillStyle = 'rgba(28,26,54,0.8)'; v.rr(10, y, 70, 12, 6); c.fill();
-        c.fillStyle = 'rgba(255,90,74,0.4)'; c.fillRect(48, y + 3, 28, 6);
-        c.fillStyle = sp > 0.55 ? '#ff5a4a' : '#8fe3b0'; v.rr(14, y + 3, 62 * Math.min(1, sp), 6, 3); c.fill();
-        c.fillStyle = '#fff'; c.fillRect(47, y + 1, 2, 10);
-      }
-      if (t > 1.2 && t < 1.6) v.label('Too fast!', pipX, 30, 11, '#ffb0a0');
-      if (pipHid) v.label('EEK!', pipX, 34, 14, v.c.gold);
-      if (t > 4.4) { v.label('Bo wins!', 250, 120, 14, v.c.gold); v.confetti(280, 140, t - 4.4); }
+      const c = v.ctx, A = SHRUNK.snailArt, put = (key, w, h, x, y, k, rot, fn) => { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(pic(key, w, h, q => { q.translate(w / 2, h / 2); q.scale(k, k); fn(q); }), -w / 2, -h / 2, w, h); c.restore(); };
+      c.drawImage(back(v), 0, 0, v.W, v.H);
+      for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) { c.fillStyle = (i + k) & 1 ? '#26222e' : '#fff8ea'; c.fillRect(296 + k * 4, Y(298) - 7 + i * 3.5, 4, 3.5); }
+      // Pip: taps to the top, panics at 1.5, rolls from 1.9, flies off the ramp; Bo crawls on
+      const pk = v.seg(t, 1.9, 3.9), px = t < 1.5 ? v.lerp(14, 92, v.seg(t, 0, 1.5)) : t < 1.9 ? 92 : v.lerp(92, 318, pk * pk * 0.55 + pk * 0.45), eek = t > 1.5, bx = v.lerp(78, 262, v.seg(t, 0, 5.6)), fly = px > 246 && px < 312 ? Math.sin((px - 246) / 66 * Math.PI) * 26 : 0;
+      put('ramp', 40, 26, 240, Y(240) - 1, 0.36, 0.06, q => { q.translate(0, 18); A.ramp(q); });
+      const sl = x => Math.atan((Y(x + 4) - Y(x - 4)) / 8), snail = (id, x, y, hid, roll) => {
+        const y0 = y + (id ? 5 : 0), col = id ? '#5a94ff' : '#ff8248', st = Math.sin(t * 9 + id) * 0.8; c.fillStyle = 'rgba(30,14,40,0.3)'; c.beginPath(); c.ellipse(x, Y(x) + (id ? 5 : 0) + 0.6, 13, 2.2, sl(x), 0, 6.3); c.fill();
+        c.save(); c.translate(x, y0); c.rotate(sl(x) * (fly && !id ? 0.2 : 1));
+        if (!hid) { c.fillStyle = id ? '#c9d7e6' : '#f0dcae'; c.strokeStyle = id ? '#6f86a8' : '#a8845a'; c.lineWidth = 1; c.beginPath(); c.moveTo(-16 - st, 0); c.quadraticCurveTo(-8, -5, 5, -5); c.quadraticCurveTo(8, -13, 13, -13); c.quadraticCurveTo(19, -10, 15 + st, 0); c.closePath(); c.fill(); c.stroke(); for (const s of [0, 1]) { v.line(12 + s * 2.4, -12, 12 + s * 4, -20, id ? '#8fa4c2' : '#c8a878', 1.4); v.fillCircle(12 + s * 4, -21, 2.4, '#ffffff'); v.fillCircle(12.8 + s * 4, -21, 1.1, '#241c34'); } }
+        c.save(); c.translate(hid ? 0 : -3, hid ? -9.4 : -12); c.rotate(roll); c.drawImage(pic('shell' + id, 22, 22, q => { q.translate(11, 11); q.scale(0.39, 0.39); A.shell(q, col, id ? v.c.boDark : v.c.pipDark); }), -11, -11, 22, 22); c.restore();
+        v.hero(id, hid ? 0 : -3, hid ? -18 : -21, { s: 0.42, face: 1, rot: hid && roll ? Math.sin(t * 12) * 0.12 : 0.08, mood: hid ? 'wow' : 'grit', shadow: false }); c.restore();
+      };
+      snail(1, bx, Y(bx), false, 0);
+      if (eek && pk > 0 && pk < 1) for (let i = 0; i < 4; i++) v.line(px - 14 - i * 3, Y(px) - fly - 4 - i * 4, px - 26 - i * 8, Y(px - 12) - fly - 4 - i * 4, 'rgba(255,255,255,0.6)', 1.4);
+      snail(0, px, Y(px) - fly, eek, pk * 17);
+      if (t > 1.5 && t < 2.1) v.label('EEK!', px + 4, Y(px) - 44, 14, v.c.gold);
+      if (t > 2.2 && t < 3.3) v.label('ROLL!', px - 4, Y(px) - fly - 46, 13, '#ffb03d');
+      if (t > 3.9) { v.label('Pip wins!', 236, 34, 14, v.c.gold); v.confetti(286, 90, t - 3.9); }
     },
   });
 }
