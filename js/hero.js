@@ -13,6 +13,7 @@
               a tool. null for a hand that keeps its own swing
      p.mood   'happy' | 'fierce' | 'scared' | 'sad' | 'wow' | 'sleepy' (otherwise it follows the action)
      p.gaze   [x, y] -1..1 where the eyes look (otherwise ahead, or at the partner when idle)
+     p.noShade  true: no shadow at their feet (flying, falling, swimming)     p.hide  true: not drawn (the level does it)
    heroPose(id, pose) sets the pose on G.players[id] for this frame only. */
 'use strict';
 
@@ -87,7 +88,7 @@ function heroDraw(p) {
   const lift = legs ? Math.max(0.5, HERO_LIMB - crouch * 0.7) : 0;
   ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h); ctx.lineJoin = 'round';
   // the ground under them
-  if (!air || !legs) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
+  if ((!air || !legs) && !p.noShade) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
   const up = -lift - bob;
   // feet: a run cycle from the distance covered, tucked in the air, planted when still
   const foot = k => {

@@ -28,136 +28,25 @@ function pw11Crowd(v, x0, x1, y, rows, gap, t, cheer, seed) {
 }
 
 /* ---------- 11-1 Synchro Diving ---------- */
-// three, two, one, go: Pip and Bo dive off the twin tower as mirror images, splash in together, and the judges hold up 10s
+// falling side by side past the moon: a ring each, a flip together, the gold heart ring, head first into the lagoon
+function pw11Hoop(v, x, y, r, col, half) { const c = v.ctx; for (const [w, k] of [[5.4, Brush.dark(col, 0.45)], [3.6, col], [1.1, Brush.lite(col, 0.7)]]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, r, r * 0.3, 0, half < 0 ? Math.PI : 0, half < 0 ? 2 * Math.PI : Math.PI); c.stroke(); } }
 definePreview('Synchro Diving', {
-  blurb: 'Dive off the tower together and do the same flips at the same time!',
-  loop: 6, still: 2.75,
-  draw(v, t) { pw11Loop(v, t / 6, k => this.scene(v, k, k * 6)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, wy = 142, by = 64, tx0 = 148, tx1 = 172, top = 50;
-    // sky, stands with a cheering crowd, the banner and the pool's far edge
-    v.sky(); v.sun(292, 24, 11); v.clouds(t);
-    ctx.fillStyle = '#5a6fa8'; ctx.fillRect(0, 92, v.W, 40);
-    ctx.fillStyle = '#4a5c92'; ctx.fillRect(0, 92, v.W, 4);
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, 96, v.W, 2);
-    pw11Crowd(v, 4, v.W, 108, 2, 13, t, k > 0.56 && k < 0.95 ? 1 : 0, 11);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 126, v.W, 8);
-    ctx.fillStyle = '#2ec4b6'; ctx.fillRect(0, 126, v.W, 2); ctx.fillStyle = '#ff6b6b'; ctx.fillRect(0, 132, v.W, 2);
-    ctx.fillStyle = '#f3f7fb'; ctx.fillRect(0, 134, v.W, 8);
-    ctx.fillStyle = '#c9d8e8'; for (let x = 0; x < v.W; x += 12) ctx.fillRect(x, 134, 1, 8);
-    // the water
-    const g = ctx.createLinearGradient(0, wy, 0, v.H);
-    g.addColorStop(0, '#3fb4e8'); g.addColorStop(1, '#1d6fb8');
-    ctx.fillStyle = g; ctx.fillRect(0, wy, v.W, v.H - wy);
-    ctx.strokeStyle = 'rgba(200,240,255,0.35)'; ctx.lineWidth = 1.5;
-    for (let r = 0; r < 2; r++) { ctx.beginPath(); for (let x = 0; x <= v.W; x += 16) ctx.lineTo(x, wy + 12 + r * 14 + Math.sin(x * 0.05 + t * 1.6 + r * 2) * 2); ctx.stroke(); }
-    // the tower, its platforms (Pip's to the left, Bo's to the right) and a made-up pennant on top
-    const tg = ctx.createLinearGradient(tx0, 0, tx1, 0);
-    tg.addColorStop(0, '#cfd9e6'); tg.addColorStop(0.5, '#f4f7fb'); tg.addColorStop(1, '#bcc8d8');
-    ctx.fillStyle = tg; ctx.fillRect(tx0, top, tx1 - tx0, v.H - top);
-    ctx.strokeStyle = '#8f9bb0'; ctx.lineWidth = 1.5; ctx.strokeRect(tx0, top, tx1 - tx0, v.H - top);
-    for (const [x0, w] of [[90, tx0 - 90], [tx1, 230 - tx1]]) {
-      ctx.fillStyle = '#e9eef5'; ctx.fillRect(x0, by, w, 7);
-      ctx.fillStyle = '#3f8fd6'; ctx.fillRect(x0, by, w, 2.5);
-      ctx.fillStyle = '#9aa7bd'; ctx.fillRect(x0, by + 6, w, 1.5);
-      const face = x0 === 90 ? tx0 : tx1, s = x0 === 90 ? -1 : 1;
-      v.line(face, by + 26, face + s * 26, by + 7, '#b9c4d4', 3);
-      ctx.strokeStyle = '#8f9bb0'; ctx.lineWidth = 1.5; ctx.beginPath();
-      ctx.moveTo(face, by - 14); ctx.lineTo(face + s * 22, by - 14); ctx.lineTo(face + s * 22, by); ctx.moveTo(face + s * 11, by - 14); ctx.lineTo(face + s * 11, by); ctx.stroke();
-    }
-    v.pill('10 m', 160, by + 20, { size: 10, bg: '#ffc53d', col: v.c.ink });
-    ctx.fillStyle = '#8f9bb0'; ctx.fillRect(159, top - 16, 2, 16);
-    ctx.fillStyle = '#8e6cff'; ctx.beginPath(); ctx.moveTo(161, top - 16); ctx.lineTo(176, top - 12 + Math.sin(t * 5) * 1.5); ctx.lineTo(161, top - 8); ctx.closePath(); ctx.fill();
-    v.star(166, top - 12, 2.6, '#ffd23f');
-    // the count on the beat, then the dive (both at once, mirror images of each other)
-    const beat = [0.16, 0.24, 0.32].findIndex(b => k > b && k < b + 0.05);
-    const u = v.seg(k, 0.37, 0.59) * 1.2;   // 0..1 from the board to the water, then a little more under it
-    const flying = u > 0 && u < 1.2;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.W, wy + 1); ctx.clip();
-    for (const id of [0, 1]) {
-      const m = id ? 1 : -1, sx = 160 + m * 54;
-      if (!flying && k < 0.5) {
-        const lift = v.hop(v.seg(k, 0.34, 0.37), 4);
-        v.hero(id, sx, by + lift, { face: m, sq: beat >= 0 ? 0.14 : 0, mood: k > 0.03 && k < 0.05 ? 'blink' : k > 0.15 ? 'grit' : 'happy' });
-      } else if (flying) {
-        const cx = sx + m * 46 * Math.min(1, u), cy = by - 12 - 120 * u + 208 * u * u;
-        const f = v.seg(u, 0.05, 0.75), rot = m * Math.PI * 3 * v.ease.inOut(f);
-        const sq = f > 0 && f < 1 ? 0.28 * Math.sin(Math.PI * f) : u > 0.75 ? -0.25 : 0;
-        v.hero(id, cx, cy + 12 * (1 - sq * 0.3), { face: m, rot, sq, shadow: false, mood: 'grit' });
-      } else {
-        // heads pop up out of the water, smiling at each other
-        const up = v.ease.back(v.seg(k, 0.64, 0.71)), bob = Math.sin(t * 4 + id) * 1.2;
-        if (up > 0) v.hero(id, 160 + m * 100, wy + 22 - up * 18 + bob, { face: -m, mood: 'joy', shadow: false });
-      }
-    }
-    ctx.restore();
-    // the splashes, at the same moment for both
-    const sk = v.seg(k, 0.55, 0.7);
-    for (const m of [-1, 1]) {
-      const x = 160 + m * 100;
-      if (sk > 0 && sk < 1) {
-        ctx.save(); ctx.globalAlpha *= 1 - sk * sk;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.ellipse(x, wy, 9 + sk * 8, 36 * Math.sin(Math.PI * Math.min(1, sk * 1.3)), 0, Math.PI, 0); ctx.fill();
-        for (let q = 0; q < 14; q++) {
-          const a = -Math.PI / 2 + (v.rand(q * 5 + 3) - 0.5) * 2, sp = 34 + v.rand(q * 11 + 1) * 36;
-          v.fillCircle(x + Math.cos(a) * sp * sk, wy + Math.sin(a) * sp * sk * 1.6 + 70 * sk * sk, 3, q % 3 ? '#ffffff' : '#9fdcff');
-        }
-        ctx.restore();
-      }
-      const rk = v.seg(k, 0.56, 0.9);
-      if (rk > 0 && rk < 1) { ctx.strokeStyle = `rgba(255,255,255,${(0.7 * (1 - rk)).toFixed(3)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, wy + 3, 10 + rk * 26, 3 + rk * 5, 0, 0, Math.PI * 2); ctx.stroke(); }
-    }
-    // the judges at their desk: an owl for Pip, the top-hat penguin for sync, a frog for Bo
-    const jy = 168, js = [[124, 'owl', v.c.pip, '9.5', 0.63], [160, 'penguin', v.c.gold, '10', 0.67], [196, 'frog', v.c.bo, '9.5', 0.65]];
-    for (const [x, kind, col, card, at] of js) {
-      const bob = Math.sin(t * 2 + x) * 0.8;
-      this.judge(v, x, jy + bob, kind, col);
-      const ck = v.seg(k, at, at + 0.05), c = v.ease.back(ck);
-      if (ck > 0) {
-        const big = kind === 'penguin', cw = big ? 30 : 26, ch = big ? 22 : 19, cy = jy - 46 - (big ? 4 : 0);
-        v.line(x + 6, jy - 14, x + 3, cy + ch / 2, '#6b4630', 2);
-        ctx.save(); ctx.translate(x, cy); ctx.scale(c, c);
-        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = big ? 3 : 2.5; v.rr(-cw / 2, -ch / 2, cw, ch, 4); ctx.fill(); ctx.stroke();
-        v.text(card, 0, 1, big ? 15 : 13, v.c.ink);
-        ctx.restore();
-      }
-    }
-    ctx.fillStyle = '#2b3f63'; v.rr(108, jy - 2, 104, 7, 3); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(112, jy + 5, 96, v.H - jy);
-    ['#ff6b4a', '#ffc53d', '#5b95ff'].forEach((s, i) => { ctx.fillStyle = s; ctx.fillRect(112 + i * 32, jy + 5, 32, 3); });
-    // the words: the count, then the cheer
-    const nums = ['3', '2', '1'];
-    if (beat >= 0) v.label(nums[beat], 160, 22, 22, '#ffffff');
-    if (k > 0.37 && k < 0.47) v.label('GO!', 160, 22, 22, v.c.gold);
-    if (k > 0.04 && k < 0.14) { v.bubble('Ready!', 106, by - 30); v.bubble('Ready!', 214, by - 30); }
-    if (k > 0.57 && k < 0.9) v.label('IN SYNC!', 160, 22, 20 + 2 * v.ease.back(v.seg(k, 0.57, 0.62)), v.c.gold);
-    v.confetti(160, 40, v.seg(k, 0.69, 0.98), 22);
-  },
-  // a judge sitting behind the desk, feet hidden: body, face, and a scarf in the colour of the diver they watch
-  judge(v, x, y, kind, col) {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.scale(0.8, 0.8);
-    if (kind === 'owl') {
-      ctx.fillStyle = '#9a6a3e'; v.rr(-14, -26, 28, 32, 12); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-12, -24); ctx.lineTo(-9, -34); ctx.lineTo(-4, -25); ctx.fill(); ctx.beginPath(); ctx.moveTo(12, -24); ctx.lineTo(9, -34); ctx.lineTo(4, -25); ctx.fill();
-      ctx.fillStyle = '#e8c9a0'; ctx.beginPath(); ctx.ellipse(0, -2, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
-      for (const ex of [-6, 6]) { v.fillCircle(ex, -16, 5.5, '#fff'); v.fillCircle(ex, -16, 2.4, v.c.ink); }
-      ctx.fillStyle = '#ffc53d'; ctx.beginPath(); ctx.moveTo(-2.5, -11); ctx.lineTo(2.5, -11); ctx.lineTo(0, -7); ctx.closePath(); ctx.fill();
-    } else if (kind === 'penguin') {
-      ctx.fillStyle = '#26304d'; v.rr(-15, -30, 30, 36, 14); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, -8, 10, 13, 0, 0, Math.PI * 2); ctx.fill();
-      for (const ex of [-5, 5]) { v.fillCircle(ex, -20, 3.6, '#fff'); v.fillCircle(ex + 0.5, -20, 1.8, v.c.ink); }
-      ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.moveTo(-3, -16); ctx.lineTo(3, -16); ctx.lineTo(0, -12); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = v.c.ink; ctx.fillRect(-9, -33, 18, 3); ctx.fillRect(-6, -43, 12, 11); ctx.fillStyle = v.c.gold; ctx.fillRect(-6, -36, 12, 2.5);
-    } else {
-      ctx.fillStyle = '#5bd16f'; v.rr(-15, -22, 30, 28, 12); ctx.fill();
-      for (const ex of [-7, 7]) { v.fillCircle(ex, -22, 6.5, '#5bd16f'); v.fillCircle(ex, -22, 4.5, '#fff'); v.fillCircle(ex, -21.5, 2.2, v.c.ink); }
-      ctx.strokeStyle = '#2f7a3e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, -12, 6, 0.2, Math.PI - 0.2); ctx.stroke();
-      ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2; v.circle(-7, -22, 5); ctx.stroke(); v.circle(7, -22, 5); ctx.stroke();
-    }
-    ctx.fillStyle = col; v.rr(-13, 0, 26, 6, 3); ctx.fill();
-    ctx.restore();
+  blurb: 'Leap off ever higher boards side by side, through your own rings, all the way to Moon Cliffs.',
+  loop: 6, still: 2.15,
+  draw(v, t) {
+    const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H); [[0, '#161a54'], [0.5, '#4a48a0'], [1, '#c088c0']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+    for (let i = 0; i < 34; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 50) * 120, 0.5 + v.rand(i + 9) * 0.7, 'rgba(255,255,255,0.7)');
+    const m = c.createRadialGradient(160, 66, 20, 160, 66, 120); m.addColorStop(0, 'rgba(255,244,214,0.5)'); m.addColorStop(1, 'rgba(255,244,214,0)'); c.fillStyle = m; c.fillRect(0, 0, v.W, v.H); v.fillCircle(160, 66, 42, '#f8f0dc'); for (const [x, y, r] of [[148, 56, 9], [172, 78, 11], [168, 48, 5], [146, 84, 5]]) v.fillCircle(x, y, r, 'rgba(200,190,190,0.35)');
+    const end = 6 * 150 - 190, S = Math.min(t * 150, end + 30); // how far they fell
+    for (const [par, x0, a, b] of [[0.4, 84, '#5a57a8', '#6f6abc'], [1, 48, '#2a2c66', '#46508c']]) for (const s of [0, 1]) { c.save(); if (s) { c.translate(v.W, 0); c.scale(-1, 1); } c.beginPath(); c.moveTo(-4, 0); for (let y = 0; y <= v.H + 8; y += 8) { const q = y + S * par + s * 70; c.lineTo(x0 + Math.sin(q * 0.03) * 7 + Math.sin(q * 0.083) * 4, y); } c.lineTo(-4, v.H + 8); c.closePath(); c.fillStyle = a; c.fill(); c.strokeStyle = b; c.lineWidth = 2.4; c.stroke(); if (par === 1) for (let i = 0; i < 6; i++) { const y = ((i * 47 + s * 21 - S) % 282 + 282) % 282 - 40, q = y + S + s * 70, x = x0 + Math.sin(q * 0.03) * 7 + Math.sin(q * 0.083) * 4; for (let k = -2; k <= 2; k++) v.line(x - 3, y, x + 12 - Math.abs(k) * 2, y + k * 5 - 2, k & 1 ? '#3f9a80' : '#5fc09a', 2); } c.restore(); }
+    c.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 12; i++) c.fillRect(60 + v.rand(i) * 200, ((v.rand(i + 20) * 260 - S * 1.4) % 260 + 260) % 260 - 40, 1, 22);
+    const at = q => 62 + q - S, rings = [[150, 112, 208, 0], [330, 160, 160, 2], [560, 200, 120, 0]], u = v.seg(t, 2.75, 3.35), fall = Math.min(S, end + 26), hx = id => { const k = [[0, 0], [150, 1], [330, 2], [440, 2], [560, 3], [end, 4]], X = [[150, 170], [112, 208], [146, 174], [200, 120], [142, 178]]; let i = 0; while (i < k.length - 2 && fall > k[i + 1][0]) i++; return v.lerp(X[k[i][1]][id], X[k[i + 1][1]][id], v.ease.inOut(v.seg(fall, k[i][0], k[i + 1][0]))); };
+    for (const [q, a, b, both] of rings) { const y = at(q); if (y < -20 || y > v.H + 20) continue; if (both) { pw11Hoop(v, 160, y, 40, '#ffcb3d', -1); v.heart(160, y - 26, 7, '#ff6b8a'); } else { pw11Hoop(v, a, y, 22, v.c.pip, -1); pw11Hoop(v, b, y, 22, v.c.bo, -1); } }
+    const fy = at(440); if (fy > -10 && fy < v.H + 10) { c.fillStyle = 'rgba(190,255,214,0.25)'; c.fillRect(56, fy - 6, 208, 12); c.fillStyle = '#dfffe9'; c.fillRect(56, fy - 1, 208, 2); }
+    const wy = at(end) + 20, wet = S > end; if (wy < v.H + 10) { c.fillStyle = '#1f8f9c'; c.fillRect(0, wy, v.W, v.H); c.strokeStyle = '#a8fff0'; c.lineWidth = 2.4; c.beginPath(); for (let x = 0; x <= v.W; x += 10) c.lineTo(x, wy + Math.sin(x * 0.08 + t * 5) * 1.6); c.stroke(); }
+    if (!wet) for (const id of [0, 1]) { const x = hx(id), y = 76, dive = v.seg(S, end - 90, end - 50); c.globalAlpha = 0.75; for (let i = 0; i < 12; i++) v.fillCircle(hx(id) + (i > 5 ? (160 - x) * 0 : 0), y - 14 - i * 6, 2.6 - i * 0.2, S > 330 ? '#ffd447' : id ? v.c.bo : v.c.pip); c.globalAlpha = 1; v.hero(id, x, y + 4 * dive, { face: id ? -1 : 1, rot: (u > 0 && u < 1 ? (id ? -1 : 1) * v.ease.out(u) * 6.283 : 0) + dive * 3.1416, mood: S > 300 ? 'joy' : 'wow' }); }
+    else { const q = v.seg(t, end / 150, 5.9); for (const x of [142, 178]) for (let i = 0; i < 9; i++) v.fillCircle(x + (i - 4) * 7 * q, wy - Math.sin(q * Math.PI) * (34 - Math.abs(i - 4) * 5), 2.6 * (1 - q) + 0.6, '#dffcff'); }
+    for (const [q, a, b, both] of rings) { const y = at(q); if (y < -20 || y > v.H + 20) continue; if (both) pw11Hoop(v, 160, y, 40, '#ffcb3d', 1); else { pw11Hoop(v, a, y, 22, v.c.pip, 1); pw11Hoop(v, b, y, 22, v.c.bo, 1); } if (S > q && S < q + 70) v.label('Together!', 160, y - 34, 13, '#ffd76a'); }
   },
 });
 

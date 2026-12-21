@@ -1365,7 +1365,7 @@ function drawBungee() {
   ctx.setLineDash([]);
 }
 function drawPlayer(p) {
-  if (!p.alive) return;
+  if (!p.alive || p.hide) return;
   if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
