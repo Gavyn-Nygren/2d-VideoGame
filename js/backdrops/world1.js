@@ -79,3 +79,59 @@ const OrchardKit = {
     c.strokeStyle = '#5b3a24'; c.lineWidth = Math.max(1, r * 0.12); c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -r * 0.66); c.quadraticCurveTo(r * 0.02, -r * 1.02, r * 0.18, -r * 1.28); c.stroke(); if (r > 5) Brush.leaf(c, r * 0.06, -r * 1.02, r * 0.95, -0.35, '#6fb04a'); c.restore();
   },
 };
+
+/* ---------- 'ruins': 1-3. Before sunrise in a deep green valley: two old peoples' temples standing in the mist, waterfalls
+   far off. G.mst.dawn (0..1) brings the sun up over it ---------- */
+const RuinKit = {
+  // a slender step-pyramid temple with a lit window or two
+  temple(c, x, y, s, col, lit, seed = 1) {
+    const R = Brush.rng(seed + 60), n = 5; for (let i = 0; i < n; i++) { const w = s * (0.62 - i * 0.1), h = s * 0.17, yy = y - i * h; const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, Brush.dark(col, 0.3)); g.addColorStop(0.75, col); g.addColorStop(1, Brush.lite(col, 0.25)); c.fillStyle = g; c.fillRect(x - w, yy - h, w * 2, h + 1); c.fillStyle = Brush.a(Brush.lite(col, 0.5), 0.5); c.fillRect(x - w - 2, yy - h, w * 2 + 4, 2); c.fillStyle = Brush.a(Brush.dark(col, 0.5), 0.35); for (let k = 0; k < 7 - i; k++) { const q = x - w * 0.8 + k * w * 1.6 / (6 - i || 1); c.fillRect(q - s * 0.018, yy - h * 0.75, s * 0.036, h * 0.62); } }
+    c.fillStyle = Brush.dark(col, 0.55); c.fillRect(x - s * 0.05, y - s * 0.17, s * 0.1, s * 0.17); for (let i = 0; i < 3; i++) { c.fillStyle = Brush.a(i & 1 ? '#8ecbff' : lit, 0.8); circleOn(c, x + (i - 1) * s * 0.11, y - s * (0.6 + (i === 1 ? 0.13 : 0)), s * 0.016); c.fill(); }
+    for (let i = 0; i < 16; i++) { c.fillStyle = Brush.a(R.pick(['#4f8a6a', '#3d7460']), 0.7); circleOn(c, x + R(-0.6, 0.6) * s, y - R(0, 0.75) * s * (1 - Math.abs(R(-0.3, 0.3))), R(0.012, 0.034) * s); c.fill(); }
+  },
+  // a broken arch with roots over it
+  arch(c, x, y, s, col, seed = 1) {
+    const R = Brush.rng(seed + 9); for (const d of [-1, 1]) { const h = d < 0 ? s : s * 0.86; Brush.stones(c, x + d * s * 0.36 - s * 0.1, y - h, s * 0.2, h, col, seed + d, { round: true, moss: 1.4, row: s * 0.1 }); }
+    c.save(); c.beginPath(); c.arc(x, y - s * 0.84, s * 0.48, Math.PI, Math.PI * 1.78); c.arc(x, y - s * 0.84, s * 0.27, Math.PI * 1.78, Math.PI, true); c.closePath(); c.clip(); Brush.stones(c, x - s * 0.5, y - s * 1.34, s, s * 0.54, col, seed + 5, { round: true, moss: 2, row: s * 0.1 }); c.restore();
+    for (let i = 0; i < 26; i++) { const a = R(3.2, 5.4), q = s * R(0.42, 0.52), px = x + Math.cos(a) * q, py = y - s * 0.84 + Math.sin(a) * q; c.strokeStyle = Brush.a('#3c6b50', 0.8); c.lineWidth = 1.6; const l = R(0.06, 0.36) * s; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + R(-4, 4), py + l / 2, px + R(-3, 3), py + l); c.stroke(); for (let k = 0; k < l; k += 7) Brush.leaf(c, px + R(-2, 2), py + k, R(5, 9), R(0.6, 2.5), R.pick(['#4f8a5c', '#6aa568', '#3d7458'])); }
+  },
+};
+Backdrop.scene('ruins', {
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#2f3b78'], [0.32, '#6a6cae'], [0.56, '#c79fbe'], [0.74, '#f6c3ac'], [1, '#ffe0ae']], { stars: 70, seed: 22 }); },
+  clouds: { n: 7, y: [70, 270], w: [140, 380], pal: { lite: '#ffdccb', mid: '#d3a7c4', dark: '#8276ab' }, speed: 4, par: 0.03, seed: 12 },
+  layers: [
+    { par: 0.05, w: 1.6, blur: 0.9, paint(c, w, h, R, p) {
+      Brush.range(c, w, h, { base: 372, amp: 170, n: 8, col: '#8d86b4', lite: '#d3b1c8', dark: '#6b6a9c', haze: '#e6b7bd', seed: 15 });
+      for (const u of [0.18, 0.47, 0.82]) p(u * w, 40, X => { for (const [ww, a] of [[15, 0.4], [8, 0.7], [3, 0.9]]) { const g = c.createLinearGradient(0, 270, 0, 420); g.addColorStop(0, `rgba(255,250,255,${a})`); g.addColorStop(1, 'rgba(255,250,255,0)'); c.fillStyle = g; c.fillRect(X - ww / 2, 268, ww, 152); } });
+    } },
+    { par: 0.13, w: 1.7, blur: 0.7, paint(c, w, h, R, p) {
+      const f = Brush.ridge(23, w, 398, 30, 4);
+      p(w * 0.3, 160, X => RuinKit.temple(c, X, f(w * 0.3) + 12, 230, '#8b7fae', '#ffb35c', 1)); p(w * 0.78, 160, X => RuinKit.temple(c, X, f(w * 0.78) + 12, 190, '#8b7fae', '#ffb35c', 2));
+      Brush.hill(c, w, h, f, { top: '#8fa1b0', bot: '#5f7f92', rim: '#dcc6d0', tex: '', seed: 3 }); for (let i = 0; i < 46; i++) { const x = (i + R(0, 1)) / 46 * w; p(x, 40, X => Brush.tree(c, X, f(x) + 10 + (i % 3) * 14, R(44, 74), { leaf: R.pick(['#6f93a0', '#64879a', '#7fa0a4']), trunk: '#5f6787' }, i, i % 4 ? 'oak' : 'palm')); }
+      const g = c.createLinearGradient(0, 360, 0, 520); g.addColorStop(0, 'rgba(255,214,200,0)'); g.addColorStop(1, 'rgba(255,220,205,0.75)'); c.fillStyle = g; c.fillRect(0, 360, w, 200);
+    } },
+    { par: 0.26, w: 1.9, blur: 0.4, paint(c, w, h, R, p) {
+      const f = Brush.ridge(31, w, 440, 24, 3);
+      p(w * 0.14, 130, X => RuinKit.arch(c, X, f(w * 0.14) + 14, 170, '#8f9aa6', 3)); p(w * 0.58, 130, X => RuinKit.arch(c, X, f(w * 0.58) + 14, 200, '#8f9aa6', 8));
+      for (let i = 0; i < 20; i++) { const x = (i + R(0.1, 0.9)) / 20 * w; p(x, 90, X => Brush.tree(c, X, f(x) + 14, R(96, 176), { leaf: R.pick(['#44777a', '#3c6a70', '#548886']), trunk: '#4a5068' }, i + 30, i % 5 === 2 ? 'palm' : 'oak')); }
+      Brush.hill(c, w, h, f, { top: '#5d8c80', bot: '#33616a', rim: '#cfd8b6', tex: 'grass', seed: 5 }); const g = c.createLinearGradient(0, 420, 0, 540); g.addColorStop(0, 'rgba(240,214,214,0)'); g.addColorStop(1, 'rgba(240,214,214,0.6)'); c.fillStyle = g; c.fillRect(0, 420, w, 130);
+    } },
+    { par: 0.44, w: 2.1, paint(c, w, h, R, p) {
+      const f = Brush.ridge(43, w, 492, 20, 3);
+      for (let i = 0; i < 7; i++) { const x = (i + R(0.25, 0.75)) / 7 * w; p(x, 150, X => Brush.tree(c, X, f(x) + 12, R(230, 320), { leaf: R.pick(['#2f6460', '#2a5858', '#38706a']), trunk: '#3a3a52' }, i + 80, i % 3 === 1 ? 'willow' : 'oak')); }
+      for (const u of [0.22, 0.7]) p(u * w, 60, X => { const y = f(u * w) + 8; Brush.stones(c, X - 17, y - 120, 34, 124, '#7f8a96', 7, { round: true, moss: 1.6, row: 22 }); c.fillStyle = '#6b7686'; c.fillRect(X - 24, y - 130, 48, 13); c.fillStyle = Brush.a(u < 0.5 ? C.pip : C.bo, 0.8); circleOn(c, X, y - 84, 6); c.fill(); });
+      Brush.hill(c, w, h, f, { top: '#3f7a66', bot: '#214a52', rim: '#b8d59a', tex: 'grass', seed: 6 }); for (let i = 0; i < 26; i++) { const x = R(0, w); p(x, 40, X => Brush.fern(c, X, f(x) + 8, R(22, 40), { leaf: R.pick(['#4c8f70', '#3a7a66']) }, i)); }
+    } },
+  ],
+  liveSky(t) {
+    const k = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (k <= 0) return; ctx.globalAlpha = k; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3f9be8'); g.addColorStop(0.42, '#a4dcf6'); g.addColorStop(0.7, '#fff0cc'); g.addColorStop(1, '#ffdca6'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const y = 420 - 240 * k, s = ctx.createRadialGradient(690, y, 30, 690, y, 330); s.addColorStop(0, 'rgba(255,244,190,0.95)'); s.addColorStop(0.25, 'rgba(255,226,150,0.45)'); s.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = s; ctx.fillRect(340, 0, 620, H); ctx.fillStyle = '#fffbe6'; circle(690, y, 42); ctx.fill();
+    for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + t * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230, cy = 88 + (i * 97) % 190; blitSprite(artSprite('dawncloud' + i, w * 1.3, w * 0.7, w * 0.65, w * 0.62, c => Brush.cloud(c, 0, 0, w, { lite: '#ffffff', mid: '#e8f1fc', dark: '#b9cfee' }, i + 3)), x, cy); } ctx.globalAlpha = 1;
+  },
+  live(t, k) {
+    if (k === 0) BackLife.birds(t, 7, 150, 11, 'rgba(50,44,90,0.5)');
+    if (k === 2) for (let i = 0; i < 5; i++) { const x = ((i * 260 + t * (7 + i * 2)) % (W + 520)) - 260, y = 408 + (i % 3) * 32; ctx.save(); ctx.globalAlpha = 0.3; ctx.translate(x, y); ctx.scale(3.6, 0.55); ctx.drawImage(softPuff('#fbe6e2'), -80, -60, 160, 120); ctx.restore(); }
+    const d = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (d > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = d * [0.9, 0.7, 0.8, 0.6][k]; const g = ctx.createLinearGradient(0, 130, 0, 340); g.addColorStop(0, ['#4fb4ff00', '#7fd8c800', '#b8f07a00', '#f4f08a00'][k]); g.addColorStop(1, ['#4fb4ff', '#7fd8c8', '#b8f07a', '#f4f08a'][k]); ctx.fillStyle = g; ctx.fillRect(0, 130, W, H); ctx.restore(); }
+  },
+  front: [{ par: 1.5, w: 2.8, blur: 2.6, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 6; k++) Brush.frond(c, X, h + 24, R(90, 150), -1.57 + (k - 2.5) * 0.34, '#1d4246', i * 7 + k); }); } } }],
+});

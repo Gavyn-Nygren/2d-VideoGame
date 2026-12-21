@@ -1,4 +1,4 @@
-/* Pip & Bo - Computer partner: World 1 (1-1 and 1-2 are in world1/; here: Your Color My Color, Rope Chain & Bungee). */
+/* Pip & Bo - Computer partner: World 1 (1-1, 1-2 and 1-3 are in world1/; here: Rope Chain & Bungee). */
 'use strict';
 
 (() => {
@@ -76,93 +76,6 @@
   // who takes the "holder" or "carrier" job when nobody has yet: the computer offers, unless its partner is the
   // computer too (then Bo does)
   const iHold = (p, info) => (info.partnerCpu ? p.id === 1 : true);
-
-  /* ---------- 1-3 Your Color, My Color ----------
-     Fixed jobs: Pip carries Bo over the orange blocks, Bo carries Pip over the blue ones, then Pip slips through the
-     blue wall and stands on the button that opens the gate for Bo. */
-  cpuBrain('level:Your Color, My Color', {
-    think(st, p, o, dt, info) {
-      const L = info.L, out = {};
-      if (!p.alive) return out;
-      const pip = p.id === 0 ? p : o, bo = p.id === 0 ? o : p;
-      const where = q => {
-        const x = cpuCx(q), f = cpuFeet(q);
-        if (x >= 27 * T + 8) return 'right';
-        if (x >= 23 * T - 4 && f >= floorAt(13) - 2) return 'down';
-        if (f <= floorAt(10) + 3 && x >= 13 * T) return 'blue';     // on the blue row (or on Bo up there)
-        if (f <= floorAt(12) + 3 && x >= 5 * T) return 'orange';   // on the orange row (or on Pip up there)
-        return 'start';
-      };
-      const wp = where(pip), wb = where(bo), d = L.door, plA = plateOf(L, 'a');
-      if (!p.alive || !o.alive) { st.launch = false; st.hopBo = false; return out; }
-      const atDoor = q => cpuCx(q) > d.x + 4 && cpuCx(q) < d.x + d.w - 4;
-      if (p.id === 0) {
-        // ---- Pip ----
-        // hopping up onto Bo's head (over the blue row, which doesn't hold Pip): a full jump, steering onto Bo
-        if (st.hopBo) {
-          if (p.grounded) st.hopBo = false;
-          else { out.jump = p.vy < 0; cpuSeek(out, p, cpuCx(bo), 2); return out; }
-        }
-        if (wp === 'right') {
-          // hold the gate until Bo is through, then the door
-          if (wb === 'right' && atDoor(bo)) return cpuNav(st, p, d.x + 10, d.y + d.h, { tol: 4 });
-          return holdPlate(st, p, plA);
-        }
-        if (wp === 'down') {
-          if (wb === 'down' || wb === 'right') return cpuNav(st, p, tileX(29), floorAt(15), { tol: 6 }); // through the blue wall
-          return cpuNav(st, p, tileX(24), floorAt(15), { tol: 8 });
-        }
-        if (wp === 'blue') return out;                              // riding Bo: keep still
-        if (wp === 'orange') {
-          if (!bo.grounded) return out;                             // Bo is mid-jump: wait
-          if (onHead(bo, pip)) return cpuNav(st, p, tileX(13), floorAt(12), { tol: 3 }); // carry Bo to the end
-          if (wb === 'blue' || wb === 'down') {
-            // hop onto Bo's head (Bo waits on the blue row)
-            if (onHead(pip, bo)) return out;
-            if (!p.grounded) { out.jump = p.vy < 0; cpuSeek(out, p, cpuCx(bo), 2); return out; }
-            if (wb === 'blue' && still(bo) && cpuFor(st, 'boStill', true, dt) > 0.3 && cpuCx(bo) < 15 * T + 8 && near(p, tileX(13), 10) && !CPU.last[p.id].jump) {
-              st.hopBo = true; out.jump = true; cpuSeek(out, p, cpuCx(bo), 2); return out;
-            }
-            if (!still(bo)) cpuFor(st, 'boStill', false, dt);
-            return cpuNav(st, p, tileX(13), floorAt(12), { tol: 3 });
-          }
-          // Bo is still at the start: go back for them
-          return cpuNav(st, p, tileX(4), floorAt(15), { tol: 6 });
-        }
-        // start: wait for Bo on my head, then up onto the orange blocks
-        if (onHead(bo, pip) && cpuFor(st, 'carried', true, dt) > 0.4) return cpuNav(st, p, tileX(8), floorAt(12), { tol: 6 });
-        if (!onHead(bo, pip)) cpuFor(st, 'carried', false, dt);
-        if (wb === 'blue' || wb === 'down') return cpuNav(st, p, tileX(13), floorAt(12), { tol: 3 });
-        const o2 = carry(st, p, o, tileX(4), floorAt(15), false, dt, info);
-        return o2;
-      }
-      // ---- Bo ----
-      if (st.launch) return rideUp(st, p, o, tileX(15), floorAt(10), false, dt); // mid-jump to the blue row
-      if (wb === 'right') return cpuNav(st, p, d.x + d.w - 10, d.y + d.h, { tol: 4 });
-      if (wb === 'down') {
-        if (L.sw.A.on && wp === 'right') return cpuNav(st, p, d.x + d.w - 10, d.y + d.h, { tol: 4 });
-        if (wp === 'down' && cpuFor(st, 'tellPip', true, dt) > 2) cpuSay(p, 'Jump through the blue wall!', 2.2);
-        if (onHead(pip, bo)) return cpuNav(st, p, tileX(24), floorAt(15), { tol: 6 }); // set Pip down past the drop
-        return cpuNav(st, p, tileX(24), floorAt(15), { tol: 6 });
-      }
-      if (wb === 'blue') {
-        if (onHead(pip, bo) && cpuFor(st, 'riderOn', true, dt) > 0.4) return cpuNav(st, p, tileX(24), floorAt(15), { tol: 6 });
-        if (!onHead(pip, bo)) cpuFor(st, 'riderOn', false, dt);
-        if (wp === 'down' || wp === 'right') return cpuNav(st, p, tileX(24), floorAt(15), { tol: 6 });
-        // wait at the start of the blue row for Pip to hop on
-        return carry(st, p, o, tileX(14), floorAt(10), false, dt, info);
-      }
-      if (wb === 'orange') {
-        // riding Pip over the orange row: jump to the blue row at the end
-        if (st.launch || (onHead(bo, pip) && still(pip) && cpuCx(pip) >= 12 * T)) return rideUp(st, p, o, tileX(15), floorAt(10), false, dt);
-        return out;
-      }
-      // start: hop onto Pip
-      if (wp === 'start') return rideUp(st, p, o, null, 0, false, dt);
-      if (wp === 'orange' && !onHead(bo, pip)) { if (cpuFor(st, 'back', true, dt) > 1.5) cpuSay(p, 'Come back for me!', 2); }
-      return cpuNav(st, p, tileX(3), floorAt(15), { tol: 6 });
-    },
-  });
 
   /* ---------- 1-4 Rope, Chain & Bungee ----------
      Tied together, three rooms. */

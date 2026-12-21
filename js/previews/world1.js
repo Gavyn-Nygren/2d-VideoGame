@@ -83,107 +83,25 @@ definePreview('Boost Me Up', {
   },
 });
 
-// a coloured block like the game's (js/render.js drawColorBlock): id 0 orange holds Pip, 1 blue holds Bo
-function pw1ColorBlock(v, x, y, sz, id, face) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark;
-  ctx.save();
-  ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2);
-  ctx.beginPath(); ctx.rect(x + 1, y + 1, sz - 2, sz - 2); ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 3.5;
-  for (let q = -sz; q < sz * 2; q += 10) { ctx.beginPath(); ctx.moveTo(x + q, y + sz); ctx.lineTo(x + q + sz, y); ctx.stroke(); }
-  ctx.restore();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, sz - 2, sz - 2);
-  if (face) { v.fillCircle(x + sz * 0.36, y + sz * 0.42, 1.8, 'rgba(28,26,54,0.55)'); v.fillCircle(x + sz * 0.64, y + sz * 0.42, 1.8, 'rgba(28,26,54,0.55)'); }
-}
-
-// 1-3: Pip carries Bo over the orange blocks, Bo carries Pip over the blue ones, and the flag needs both
+// 1-3: hopping along the painted stones while they swap colour, with the stone giant watching from behind
 definePreview('Your Color, My Color', {
-  blurb: 'Orange blocks hold Pip, blue blocks hold Bo. Give each other a ride!',
-  loop: 6.5, still: 2.35,
+  blurb: 'Orange stones hold only Pip, blue ones hold only Bo. Wake a stone giant and slide home on a rainbow.',
+  loop: 7.2, still: 1.1,
   draw(v, t) {
-    const ctx = v.ctx, gy = 136, k = t / 6.5, sz = 26, oX = 56, mX = 134, uX = 186, rX = 264, flagX = 298;
-    v.sky(); v.sun(); v.clouds(t); v.hills(gy - 26);
-    v.spikes(oX, 180, mX - oX); v.spikes(uX, 180, rX - uX);
-    v.block(-2, gy, oX + 2, v.H - gy + 2); v.block(mX, gy, uX - mX, v.H - gy + 2); v.block(rX, gy, v.W - rX + 2, v.H - gy + 2);
-    for (let q = 0; q < 3; q++) { pw1ColorBlock(v, oX + q * sz, gy, sz, 0, q === 1); pw1ColorBlock(v, uX + q * sz, gy, sz, 1, q === 1); }
-    const reset = k >= 0.95, alpha = k < 0.9 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.9, 0.95);
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.36), 3) : 0);
-    // Bo steps on orange and sinks right through (0.08-0.13), so hops onto Pip, who carries Bo across (0.28-0.45);
-    // Bo hops down, Pip hops up; Bo carries Pip across blue (0.59-0.79)
-    const sink = v.ease.out(v.seg(k, 0.08, 0.13)), up1 = v.seg(k, 0.21, 0.27), ride1 = v.ease.inOut(v.seg(k, 0.28, 0.45)), off1 = v.seg(k, 0.46, 0.5);
-    const up2 = v.seg(k, 0.53, 0.585), ride2 = v.ease.inOut(v.seg(k, 0.59, 0.79)), off2 = v.seg(k, 0.8, 0.86);
-    let pipX = k < 0.28 ? v.lerp(16, 40, v.ease.inOut(v.seg(k, 0.07, 0.14))) : v.lerp(40, 158, ride1), pipY = gy + walk(0.07, 0.14) + walk(0.28, 0.45);
-    let boX = v.lerp(40, 70, v.ease.inOut(v.seg(k, 0.02, 0.08))), boY = gy + walk(0.02, 0.08) + sink * 16;
-    if (k > 0.21) { boX = v.lerp(70, 40, up1); boY = v.lerp(gy + 16, gy - 25, up1) + v.hop(up1, 22); }
-    if (k > 0.27) { boX = pipX; boY = pipY - 25; }
-    if (k > 0.46) { boX = v.lerp(158, 182, off1); boY = v.lerp(gy - 25, gy, off1) + v.hop(off1, 12); }
-    if (k > 0.53) { pipX = v.lerp(158, 182, up2); pipY = v.lerp(gy, gy - 25, up2) + v.hop(up2, 18); }
-    if (k > 0.59) { boX = v.lerp(182, 280, ride2); boY = gy + walk(0.59, 0.79); }
-    if (k > 0.585) { pipX = boX; pipY = boY - 25; }
-    if (k > 0.8) { pipX = v.lerp(280, 306, off2); pipY = v.lerp(gy - 25, gy, off2) + v.hop(off2, 12); }
-    if (reset) { pipX = 16; pipY = gy; boX = 40; boY = gy; }
-    // the flag needs both: a light for each, and it rises when both are there
-    const pipIn = k > 0.86 && !reset, boIn = k > 0.79 && !reset, up = pipIn ? v.ease.back(v.seg(k, 0.86, 0.92)) : 0;
-    v.line(flagX, gy, flagX, gy - 50, v.c.ink, 3);
-    const fy = v.lerp(gy - 22, gy - 50, up);
-    ctx.fillStyle = up > 0 ? v.c.grass : '#b9b6cc'; ctx.beginPath();
-    ctx.moveTo(flagX + 1.5, fy); ctx.lineTo(flagX + 19, fy + 6 + Math.sin(t * 6) * 1.5); ctx.lineTo(flagX + 1.5, fy + 12); ctx.closePath(); ctx.fill();
-    for (const id of [0, 1]) {
-      const lx = flagX - 6 + id * 12, on = id ? boIn : pipIn;
-      v.circle(lx, gy - 60, 4.5); ctx.fillStyle = on ? (id ? v.c.bo : v.c.pip) : 'rgba(255,255,255,0.6)'; ctx.fill();
-      ctx.strokeStyle = id ? v.c.bo : v.c.pip; ctx.lineWidth = 1.8; ctx.stroke();
-    }
-    const happy = k > 0.86 && !reset;
-    const pipRide = k > 0.585 && k < 0.8, boRide = k > 0.27 && k < 0.46, sunk = k > 0.08 && k < 0.25;
-    v.hero(0, pipX, pipY, { face: 1, alpha, shadow: !pipRide, sq: boRide ? 0.12 : 0, mood: happy ? 'joy' : k > 0.28 && k < 0.45 ? 'grit' : 'happy' });
-    v.hero(1, boX, boY, { face: k > 0.14 && k < 0.27 ? -1 : 1, alpha, shadow: !boRide && !sunk, sq: pipRide ? 0.12 : 0, mood: happy ? 'joy' : sunk ? 'wow' : k > 0.59 && k < 0.79 ? 'grit' : 'happy' });
-    // orange doesn't hold Bo: the blocks cover Bo's feet while Bo sinks in
-    if (sunk && boY > gy) for (let q = 0; q < 2; q++) pw1ColorBlock(v, oX + q * sz, gy, sz, 0, q === 1);
-    if (k > 0.09 && k < 0.15) v.bubble('Oops!', boX, boY - 34);
-    if (k > 0.15 && k < 0.215) v.bubble('Hop on!', 40, gy - 32);
-    if (k > 0.47 && k < 0.545) v.bubble('My turn!', 182, gy - 32);
-    v.star(flagX + 10, gy - 78 - v.seg(k, 0.88, 1) * 6, 8 * v.ease.back(v.seg(k, 0.88, 0.93)) * (reset ? 0 : 1));
-    v.confetti(flagX - 10, gy - 40, v.seg(k, 0.87, 1));
+    const c = v.ctx, W1 = v.W, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#333f80'); g.addColorStop(0.5, '#9c86ba'); g.addColorStop(1, '#ffcfae'); c.fillStyle = g; c.fillRect(0, 0, W1, v.H); v.clouds(t * 0.6);
+    // the giant: awake, blinking, looking from one to the other
+    const beat = 1.2, n = Math.floor(t / beat), u = v.phase(t, beat), gx = W1 * 0.5, gy = v.H + 26 + Math.sin(t * 1.4) * 2, k = 0.62;
+    pwArt(v, 'giant', 480, 340, 240, 316, q => TCart.giant(q), gx, gy, k);
+    c.save(); c.translate(gx, gy); c.scale(k, k); for (const s of [-1, 1]) { const [m, l] = TC_COL[s < 0 ? 0 : 1], ex = s * 78, ey = -178, o = v.phase(t, 3.6) > 3.45 ? 0.1 : 1, lx = Math.sin(t * 6.283 / 7.2); c.fillStyle = '#1c1e40'; c.beginPath(); c.ellipse(ex, ey, 40, 6 + 17 * o, s * -0.1, 0, 6.3); c.fill(); const q = c.createRadialGradient(ex, ey, 2, ex, ey, 38); q.addColorStop(0, '#fff'); q.addColorStop(0.35, l); q.addColorStop(1, m); c.fillStyle = q; c.beginPath(); c.ellipse(ex, ey, 36, 3 + 16 * o, s * -0.1, 0, 6.3); c.fill(); if (o > 0.5) { c.fillStyle = '#1c1e40'; c.beginPath(); c.ellipse(ex + lx * 15, ey + 7, 9, 13, 0, 0, 6.3); c.fill(); } } c.fillStyle = '#1c1e40'; rrOn(c, -62, -108, 124, 9, 5); c.fill(); c.fillStyle = '#c6cad2'; for (let i = 0; i < 6; i++) { rrOn(c, -56 + i * 19, -107, 16, 7, 2); c.fill(); } c.restore();
+    // four stones in two rows that swap on every beat; each hero hops to the next one of their own colour, and round again
+    const xs = [0.14, 0.38, 0.62, 0.86].map(q => q * W1), rows = [98, 160], col = (i, r, b) => (i + r + b) & 1;
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const id = col(i, r, n), flash = u > 0.78 && Math.sin(t * 50) > 0; for (const s of [0, 1]) { c.globalAlpha = flash && s ? 0.6 : 1; pwArt(v, 'slab' + (flash && s ? 1 - id : id) + (s ? 2 : 1), 34, 30, 2, 1, q => TCart.slab(q, flash && s ? 1 - id : id, s ? 2 : 1), xs[i] - 24 + s * 24, rows[r] + Math.sin(t * 2 + i + r) * 1.2, 0.8); } c.globalAlpha = 1; }
+    const path = [0, 1, 2, 3, 2, 1], hop = (id, r) => { const a = path[(n + 0) % 6], b = path[(n + 1) % 6], j = v.ease.inOut(v.seg(u, 0.72, 1)); v.hero(id, v.lerp(xs[a], xs[b], j), rows[r] - Math.sin(v.seg(u, 0.72, 1) * 3.14) * 30, { face: b > a ? 1 : -1, shadow: false, mood: j > 0 && j < 1 ? 'wow' : 'happy' }); };
+    hop(0, 0); hop(1, 1);
+    // the bell that keeps the beat
+    const by = 22, sw = Math.sin(t * 3.14 / beat) * 0.35; c.save(); c.translate(W1 * 0.5, by - 26); c.rotate(sw); pwArt(v, 'bell', 64, 70, 32, 40, q => TCart.bell(q), 0, 34, 0.86); c.restore(); if (u < 0.35) { c.strokeStyle = `rgba(255,236,176,${1 - u / 0.35})`; c.lineWidth = 3; c.beginPath(); c.arc(W1 * 0.5, by + 10, 16 + u * 90, 0, 6.3); c.stroke(); }
   },
 });
-
-// the cord between Pip and Bo, drawn like the game's (js/render.js drawRope / drawChain / drawBungee).
-// o.sag bends it down at the middle, o.corner bends a rope over a ledge, o.gold lights a rope being climbed,
-// o.stretch (0..1) thins a bungee
-function pw1Cord(v, kind, ax, ay, bx, by, o = {}) {
-  const ctx = v.ctx, sag = o.sag || 0, mx = (ax + bx) / 2, my = (ay + by) / 2 + sag;
-  const path = () => {
-    ctx.beginPath(); ctx.moveTo(ax, ay);
-    if (o.corner) { ctx.lineTo(o.corner.x, o.corner.y); ctx.lineTo(bx, by); } else ctx.quadraticCurveTo(mx, my, bx, by);
-  };
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (kind === 'chain') {
-    let px = ax, py = ay, run = 0, next = 3, n = 0;
-    for (let i = 1; i <= 20; i++) {
-      const u = i / 20, w = 1 - u, qx = w * w * ax + 2 * w * u * mx + u * u * bx, qy = w * w * ay + 2 * w * u * my + u * u * by;
-      const seg = Math.hypot(qx - px, qy - py), ang = Math.atan2(qy - py, qx - px);
-      while (seg > 0 && next <= run + seg) {
-        const f = (next - run) / seg;
-        ctx.save(); ctx.translate(px + (qx - px) * f, py + (qy - py) * f); ctx.rotate(ang); ctx.beginPath();
-        if (n % 2 === 0) ctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); else { ctx.moveTo(-4.5, 0); ctx.lineTo(4.5, 0); }
-        ctx.strokeStyle = '#34304f'; ctx.lineWidth = 4; ctx.stroke();
-        ctx.strokeStyle = n % 2 === 0 ? '#e4e6f2' : '#b4b8cc'; ctx.lineWidth = 1.9; ctx.stroke();
-        ctx.restore();
-        next += 7.5; n++;
-      }
-      run += seg; px = qx; py = qy;
-    }
-  } else if (kind === 'bungee') {
-    const st = o.stretch || 0, lw = 5.5 - st * 3;
-    ctx.strokeStyle = '#6e1d48'; ctx.lineWidth = lw + 2.5; path(); ctx.stroke();
-    ctx.strokeStyle = st > 0.3 ? '#ff8cc0' : '#ff5fa2'; ctx.lineWidth = lw; path(); ctx.stroke();
-    ctx.setLineDash([3, 4 + st * 5]); ctx.strokeStyle = 'rgba(255,236,246,0.85)'; ctx.lineWidth = Math.max(1, lw - 3); path(); ctx.stroke();
-  } else {
-    ctx.strokeStyle = v.c.ropeDark; ctx.lineWidth = 4.5; path(); ctx.stroke();
-    ctx.strokeStyle = o.gold ? v.c.gold : v.c.rope; ctx.lineWidth = 2.5; path(); ctx.stroke();
-  }
-  ctx.restore();
-}
 
 // 1-4: three cords in turn. Rope: Bo falls off and climbs back up. Chain: Pip holds it stiff and Bo swings
 // right over for a key. Bungee: Pip drops in for the second key and bounces back up. Both keys: hooray!
