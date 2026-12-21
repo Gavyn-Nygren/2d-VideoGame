@@ -58,6 +58,11 @@ const YARD = {
     for (let r = rows - 1; r >= 0; r--) { const y = -16 - r * 24, dx = r * 5; c.fillStyle = 'rgba(40,18,24,0.42)'; c.fillRect(x + dx, y + 7, w - dx * 2, 18); for (let i = 0; i <= w / 70; i++) Brush.beam(c, x + dx + 8 + i * ((w - dx * 2 - 16) / Math.floor(w / 70)), 0, x + dx + 8 + i * ((w - dx * 2 - 16) / Math.floor(w / 70)), y + 4, 6, col2, i + r); Brush.boards(c, x + dx, y, w - dx * 2, 8, r & 1 ? Brush.lite(col, 0.08) : col, r + 3, { row: 8 }); c.fillStyle = 'rgba(255,236,196,0.5)'; c.fillRect(x + dx, y, w - dx * 2, 1.4); c.fillStyle = 'rgba(40,18,24,0.35)'; c.fillRect(x + dx, y + 6.6, w - dx * 2, 1.8); }
   },
   bunting(c, x0, y0, x1, y1, sag = 24, cols = ['#e2574c', '#ffd34a', '#4f9be8', '#6cc56a', '#fff3dc']) { const n = Math.max(3, Math.round(Math.abs(x1 - x0) / 17)), P = u => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + Math.sin(u * 3.14) * sag]; c.strokeStyle = '#5a4236'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i <= n; i++) c.lineTo(...P(i / n)); c.stroke(); for (let i = 0; i < n; i++) { const a = P((i + 0.12) / n), b = P((i + 0.88) / n), col = cols[i % cols.length]; c.fillStyle = Brush.dark(col, 0.25); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 14); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo((a[0] + b[0]) / 2 - 1, (a[1] + b[1]) / 2); c.lineTo(...b); c.lineTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 13); c.fill(); } },
+  // round cards of the versus levels: where we are and what is different here, at the foot of the picture while the round is set up
+  card(name, hint) {
+    const m = G.match; if (!m || (m.phase !== 'ready' && m.phase !== 'count') || G.introT > 0) return; const big = hudBig() ? 1.25 : 1, k = m.phase === 'ready' ? clamp(m.t / 0.3, 0, 1) : clamp((2.6 - m.t) / 0.4, 0, 1), y = H - 92 * big + (1 - k) * 30; if (k <= 0) return;
+    ctx.save(); ctx.globalAlpha = k; ctx.font = `700 ${16 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = Math.max(280, ctx.measureText(hint).width + 60); ctx.fillStyle = 'rgba(20,22,28,0.82)'; rr(W / 2 - w / 2, y, w, 70 * big, 18); ctx.fill(); text(name, W / 2, y + 25 * big, 27 * big, C.gold, 'center'); text(hint, W / 2, y + 52 * big, 16 * big, C.paper, 'center', 'body'); ctx.restore();
+  },
 };
 
 /* ---------- the places ---------- */

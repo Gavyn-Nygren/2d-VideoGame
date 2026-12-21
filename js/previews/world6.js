@@ -465,154 +465,39 @@ definePreview('Train Tracks', {
 });
 
 /* ---- 6-4 Sumo Bounce ---- */
-// a sumo ball (sumoDrawBall) centred at (x, y), radius r. o: sq (+ wide), float (swim ring), mood ('happy' 'grit' 'joy' 'out' 'wow'),
-// face (-1 / 1), spin (belt), alpha, charge (0..1 ring)
+// a sumo ball at (x, y), radius r, painted with the level's own pieces (SUMOart, POOL)
 function pw6Ball(v, id, x, y, r, o = {}) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark, s = r / 18, f = o.face || 1;
-  const ring = front => { // the swim ring around the waist: white with red dashes
-    ctx.save(); if (!front) ctx.globalAlpha *= 0.85; ctx.lineWidth = 5; ctx.lineCap = 'butt';
-    const a0 = front ? 0 : Math.PI, a1 = front ? Math.PI : Math.PI * 2;
-    ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 4 * s, r + 4, 5.5, 0, a0, a1); ctx.stroke();
-    ctx.strokeStyle = '#ff5f6d'; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.restore();
-  };
-  ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  ctx.translate(x, y + r); ctx.scale(1 + (o.sq || 0), 1 - (o.sq || 0)); ctx.translate(0, -r);
-  if (o.float) ring(false);
-  if (id === 1) { ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2; for (const d of [-1, 1]) { v.circle(d * r * 0.62, -r * 0.8, r * 0.3); ctx.fill(); ctx.stroke(); } }
-  else { v.line(0, -r + 1, 1, -r - 6, '#3f8f5c', 2); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5.5, -r - 8, 6.5, 3.2, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  v.fillCircle(0, 0, r, col);
-  ctx.save(); v.circle(0, 0, r); ctx.clip();
-  ctx.save(); ctx.rotate(o.spin || 0); ctx.fillStyle = dark; ctx.fillRect(-r, r * 0.3, r * 2, 5); ctx.restore();
-  ctx.fillStyle = 'rgba(28,26,54,0.14)'; ctx.beginPath(); ctx.arc(r * 0.25, r * 0.3, r, 0, Math.PI * 2); ctx.arc(0, 0, r + 1, 0, Math.PI * 2, true); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2.5; v.circle(0, 0, r); ctx.stroke();
-  // the face
-  const m = o.mood || 'happy', l = f * 2.5 * s;
-  ctx.save(); ctx.translate(l, 0); ctx.scale(s, s); ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  if (m === 'out') for (const d of [-1, 1]) { const ex = d * 5; ctx.beginPath(); ctx.moveTo(ex - 3 * d, -9); ctx.lineTo(ex + 1.5 * d, -6); ctx.lineTo(ex - 3 * d, -3); ctx.stroke(); }
-  else if (m === 'joy') for (const ex of [-5, 5]) { ctx.beginPath(); ctx.arc(ex, -5, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-  else for (const ex of [-5, 5]) {
-    const big = m === 'wow';
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, -6, 3.6, m === 'grit' ? 3.2 : 4.4, 0, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(ex + (big ? 0 : f), -5.5, big ? 1.4 : 2, v.c.ink);
-  }
-  if (m === 'grit') for (const d of [-1, 1]) v.line(d * 2, -11, d * 8.5, -12.5, dark, 2);
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; v.circle(-8.5, 0, 2.4); ctx.fill(); v.circle(8.5, 0, 2.4); ctx.fill();
-  if (m === 'joy') { ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.arc(0, 0.5, 4, 0, Math.PI); ctx.closePath(); ctx.fill(); }
-  else if (m === 'out') { ctx.beginPath(); ctx.arc(0, 4, 3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
-  else if (m === 'wow') { ctx.beginPath(); ctx.ellipse(0, 2, 2.4, 3, 0, 0, Math.PI * 2); ctx.stroke(); }
-  else if (m === 'grit') v.line(-3, 1.5, 3, 1.5, v.c.ink, 1.8);
-  else { ctx.beginPath(); ctx.arc(0, -0.5, 2.6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); }
-  ctx.restore();
-  if (o.float) ring(true);
-  ctx.restore();
-  if (o.charge > 0) {
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,26,54,0.35)'; v.circle(x, y, r + 7); ctx.stroke();
-    ctx.strokeStyle = o.charge >= 1 ? v.c.gold : col; ctx.beginPath(); ctx.arc(x, y, r + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * o.charge); ctx.stroke();
-  }
+  const c = v.ctx, k = r / 30, sq = o.sq || 0, m = o.mood || 'happy'; c.save(); c.globalAlpha *= o.alpha === undefined ? 1 : o.alpha; c.translate(x, y); c.scale(1 + sq, 1 - sq); c.scale(k, k);
+  const ring = front => { if (!o.float) return; c.save(); c.translate(0, 9); c.scale(1.42, 1.42); POOL.ring(c, '#ff5f6d', front, 27); c.restore(); }; ring(false); SUMOart.top(c, id); SUMOart.ball(c, id, false); c.save(); c.rotate(o.spin || 0); SUMOart.seams(c, id); c.restore(); SUMOart.belt(c, id); ring(true);
+  const f = o.face || 1, ink = '#241a33'; for (const s of [-1, 1]) { const ex = s * 9 + f * 4; if (m === 'joy') { c.strokeStyle = ink; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.arc(ex, -7, 5, 3.5, 5.9); c.stroke(); } else if (m === 'out') { c.strokeStyle = ink; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 4, -13); c.lineTo(ex + 4, -5); c.moveTo(ex + 4, -13); c.lineTo(ex - 4, -5); c.stroke(); } else { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(ex, -9, 6.6, m === 'grit' ? 5.6 : 8, 0, 0, 6.3); c.fill(); c.fillStyle = ink; circleOn(c, ex + f * 2, -8, m === 'wow' ? 2.4 : 3.8); c.fill(); if (m === 'grit') { c.strokeStyle = ink; c.lineWidth = 3.4; c.beginPath(); c.moveTo(ex - s * 6, -13); c.lineTo(ex + s * 7, -18); c.stroke(); } } }
+  c.fillStyle = m === 'joy' || m === 'wow' ? '#7a2a3a' : ink; c.beginPath(); c.ellipse(f * 3, 3, m === 'joy' ? 6 : m === 'wow' ? 4 : 4.4, m === 'joy' ? 5 : m === 'wow' ? 5 : 1.6, 0, 0, 6.3); c.fill();
+  for (const h of o.hands || [[-30, 4], [30, 4]]) { c.fillStyle = id ? '#182a66' : '#701a17'; circleOn(c, h[0], h[1], 9.6); c.fill(); c.fillStyle = id ? '#7faaf4' : '#ff9470'; circleOn(c, h[0], h[1], 7.4); c.fill(); }
+  c.restore(); if (o.charge > 0) { c.strokeStyle = 'rgba(20,16,34,0.45)'; c.lineWidth = 4; circleOn(c, x, y, r + 7); c.stroke(); c.strokeStyle = o.charge >= 1 ? '#ffd34a' : id ? v.c.bo : v.c.pip; c.lineWidth = 2.6; c.beginPath(); c.arc(x, y, r + 7, -1.571, -1.571 + 6.283 * o.charge); c.stroke(); }
 }
-
-// 6-4: Bo boings Pip into the pool (the floatie pops and bubbles Pip back), then boings again for the win
+// Bo rolls at Pip, Pip charges up and boings Bo into the pool; the swim ring pops Bo back up, and the mat rocks with the splash
 definePreview('Sumo Bounce', {
-  blurb: 'Bounce into each other! Knock the other ball off the mat into the pool.',
-  loop: 7, still: 2.3,
-  scene(v, t, part = 3) {
-    const ctx = v.ctx, k = t / 7, cx = v.W / 2, top = 98, R = 300, hw = 104, wy = 150, r = 16, mcy = top + R;
-    const surf = x => mcy - Math.sqrt(R * R - (x - cx) * (x - cx)), rim = surf(cx - hw);
-    if (part & 1) {
-      v.sky(); v.sun(56, 32); pw6Clouds(v, t, 7); v.hills(wy - 26);
-      // garden fence and party bunting behind the pool
-      ctx.fillStyle = '#f0d3a6';
-      ctx.beginPath();
-      for (let x = 4; x < v.W; x += 18) { ctx.moveTo(x, wy); ctx.lineTo(x, wy - 34); ctx.lineTo(x + 6, wy - 40); ctx.lineTo(x + 12, wy - 34); ctx.lineTo(x + 12, wy); ctx.closePath(); }
-      ctx.fill();
-      ctx.fillStyle = '#dcb47f'; ctx.fillRect(0, wy - 27, v.W, 4); ctx.fillRect(0, wy - 12, v.W, 4);
-      const cols = [v.c.pip, v.c.gold, v.c.bo, '#ff8fc7', v.c.grass];
-      for (const [x0, x1] of [[0, cx], [cx, v.W]]) {
-        ctx.strokeStyle = 'rgba(122,82,50,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath();
-        for (let i = 0; i <= 12; i++) { const fq = i / 12; ctx.lineTo(x0 + (x1 - x0) * fq, 14 + 22 * 4 * fq * (1 - fq)); }
-        ctx.stroke();
-        for (let i = 1; i < 8; i++) {
-          const fq = i / 8, x = x0 + (x1 - x0) * fq, y = 14 + 22 * 4 * fq * (1 - fq);
-          ctx.fillStyle = cols[(i + (x0 ? 2 : 0)) % 5]; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.lineTo(x + Math.sin(pw6Cyc(t, 7, 2) * 2 + i) * 1.2, y + 10); ctx.closePath(); ctx.fill();
-        }
-      }
-      // the pool and the stone pedestal standing in it
-      v.water(0, wy, v.W, v.H - wy, pw6Cyc(t, 7, 4));
-      ctx.fillStyle = v.c.stoneEdge; ctx.fillRect(cx - 28, rim + 8, 56, v.H - rim);
-      ctx.fillStyle = v.c.stone; ctx.fillRect(cx - 22, rim + 8, 44, v.H - rim);
-      ctx.fillStyle = v.c.stoneLight; ctx.fillRect(cx - 22, rim + 8, 7, v.H - rim);
-      ctx.fillStyle = 'rgba(70,150,220,0.6)'; ctx.fillRect(cx - 28, wy, 56, v.H - wy);
-      // the domed clay mat: side band, light top, the white straw ring and the two start lines, straw bales at the rim
-      const a = Math.asin(hw / R), cap = (dy) => { ctx.beginPath(); ctx.arc(cx, mcy + dy, R, -Math.PI / 2 - a, -Math.PI / 2 + a); ctx.closePath(); };
-      ctx.fillStyle = '#b8733f'; cap(10); ctx.fill(); ctx.fillRect(cx - hw, rim, hw * 2, 10);
-      ctx.fillStyle = '#8d5329'; ctx.fillRect(cx - hw, rim + 7, hw * 2, 3);
-      ctx.fillStyle = '#ecd29c'; cap(0); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, mcy, R - 4, -Math.PI / 2 - a * 0.92, -Math.PI / 2 + a * 0.92); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (const d of [-1, 1]) ctx.fillRect(cx + d * 30 - 1.5, surf(cx + d * 30) + 5, 3, 6);
-      for (const d of [-1, 1]) { const bx = cx + d * hw; v.fillCircle(bx, rim, 7, v.c.rope); ctx.strokeStyle = v.c.ropeDark; ctx.lineWidth = 1.8; v.circle(bx, rim, 7); ctx.stroke(); }
-    }
-    if (!(part & 2)) return;
-    // the story: idle hops, Bo charges and boings Pip in (the floatie pops, a bubble brings Pip back), then again for the win
-    const ch1 = v.seg(k, 0.1, 0.24), dash1 = v.seg(k, 0.24, 0.29), fly1 = v.seg(k, 0.29, 0.4), back = v.seg(k, 0.44, 0.56);
-    const ch2 = v.seg(k, 0.56, 0.66), dash2 = v.seg(k, 0.66, 0.7), fly2 = v.seg(k, 0.7, 0.8), won = k > 0.8;
-    const idle = (id, on) => (on ? v.hop(v.phase(t, 0.55, id * 0.4), 7) : 0);
-    // Bo
-    let boX = 200, boMood = 'happy', boSq = 0, boCharge = 0;
-    if (k > 0.1) { boMood = 'grit'; boCharge = ch1; boSq = 0.1 * ch1; }
-    if (k > 0.24) { boX = v.lerp(200, 152, v.ease.in(dash1)); boCharge = 0; boSq = -0.12; }
-    if (k > 0.29) { boX = v.lerp(152, 186, v.ease.out(v.seg(k, 0.29, 0.38))); boSq = 0; boMood = 'happy'; }
-    if (k > 0.56) { boMood = 'grit'; boCharge = ch2; boSq = 0.1 * ch2; }
-    if (k > 0.66) { boX = v.lerp(186, 132, v.ease.in(dash2)); boCharge = 0; boSq = -0.12; }
-    if (k > 0.7) { boX = v.lerp(132, 146, v.ease.out(v.seg(k, 0.7, 0.78))); boSq = 0; boMood = won ? 'joy' : 'wow'; }
-    const boHop = idle(1, k < 0.1 || (k > 0.38 && k < 0.56)) + (won ? v.hop(v.phase(t, 0.5), 14) : 0);
-    // Pip
-    let pipX = 120, pipY = surf(120) - r, pipMood = 'happy', pipAlpha = 1, inPool = false;
-    const pipFloat = k < 0.4;
-    if (k > 0.2) pipMood = 'wow';
-    if (k > 0.29) { pipX = v.lerp(120, 30, fly1); pipY = v.lerp(surf(120) - r, wy + 2, fly1) + v.hop(fly1, 34); inPool = fly1 >= 1; }
-    if (k > 0.44) { pipX = v.lerp(30, 100, back); pipY = v.lerp(wy + 2, surf(100) - r, back) + v.hop(back, 56); inPool = false; pipAlpha = back < 1 ? 0.7 : 1; pipMood = back < 1 ? 'wow' : 'grit'; }
-    if (k > 0.56) { pipX = 100; pipY = surf(100) - r + idle(0, k < 0.66); pipMood = k > 0.62 ? 'wow' : 'grit'; }
-    if (k > 0.7) { pipX = v.lerp(100, 40, fly2); pipY = v.lerp(surf(100) - r, wy + 3, fly2) + v.hop(fly2, 30); inPool = fly2 >= 1; pipMood = inPool ? 'out' : 'wow'; }
-    if (k < 0.29) pipY += idle(0, k < 0.2);
-    if (inPool) pipY += Math.sin(t * 4) * 1.2;
-    // shadows on the mat, then the balls (a ball in the pool is cut at the water line)
-    for (const [x, y] of [[boX, surf(boX) - r - boHop], [pipX, pipY]]) if (Math.abs(x - cx) < hw) { ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(x, surf(x) + 1, r * 0.8, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.save();
-    if (inPool) { ctx.beginPath(); ctx.rect(0, 0, v.W, wy + 2); ctx.clip(); }
-    pw6Ball(v, 0, pipX, pipY, r, { float: pipFloat, mood: pipMood, face: 1, spin: -(pipX - 120) / r, alpha: pipAlpha });
-    ctx.restore();
-    if (inPool) { ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(pipX, wy + 2, r + 5 + Math.sin(t * 4) * 1.5, 3, 0, 0, Math.PI * 2); ctx.stroke(); }
-    if (pipAlpha < 1) { ctx.strokeStyle = 'rgba(190,232,255,0.9)'; ctx.lineWidth = 2; v.circle(pipX, pipY, r + 5); ctx.stroke(); v.fillCircle(pipX, pipY, r + 5, 'rgba(190,232,255,0.2)'); }
-    pw6Ball(v, 1, boX, surf(boX) - r - boHop, r, { float: true, mood: boMood, face: -1, sq: boSq, spin: (boX - 200) / r, charge: boCharge });
-    // speed lines behind a dash
-    for (const d of [dash1, dash2]) if (d > 0 && d < 1) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (const [oy, len] of [[-7, 12], [0, 18], [7, 12]]) { const y = surf(boX) - r + oy; ctx.beginPath(); ctx.moveTo(boX + r + 4, y); ctx.lineTo(boX + r + 4 + len, y); ctx.stroke(); }
-    }
-    // splashes, the popped floatie, words
-    const splash = (x, sk) => {
-      if (sk <= 0 || sk >= 1) return;
-      for (let q = 0; q < 7; q++) { const an = -Math.PI * (0.12 + 0.76 * q / 6), dy = Math.sin(an) * 30 * sk + 40 * sk * sk; if (dy < 0) v.fillCircle(x + Math.cos(an) * 24 * sk, wy + dy, 2.8 * (1 - sk) + 0.6, '#bfe8ff'); }
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * (1 - sk)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, wy + 2, 8 + 34 * sk, 2 + 5 * sk, 0, 0, Math.PI * 2); ctx.stroke();
-    };
-    splash(30, v.seg(k, 0.4, 0.5)); splash(40, v.seg(k, 0.8, 0.92));
-    const pk = v.seg(k, 0.4, 0.48);
-    if (pk > 0 && pk < 1) {
-      ctx.save(); ctx.globalAlpha = 1 - pk; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      for (let i = 0; i < 6; i++) { const an = i * Math.PI / 3 + 0.3, rr = (r + 4) * (1 + 1.2 * pk); ctx.beginPath(); ctx.ellipse(30, wy - 4, rr, rr * 0.45, 0, an, an + 0.45); ctx.stroke(); }
-      ctx.restore();
-    }
-    if (k > 0.24 && k < 0.34) v.label('BOING!', 168, 58, 16, v.c.gold);
-    if (k > 0.41 && k < 0.52) v.label('POP!', 44, wy - 46 - pk * 6, 14, '#fff');
-    if (k > 0.66 && k < 0.76) v.label('BOING!', 152, 58, 16, v.c.gold);
-    if (k > 0.8 && k < 0.92) v.label('SPLASH!', 58, wy - 52, 14, '#bfe8ff');
-    if (won) {
-      const sk = v.ease.back(v.seg(k, 0.8, 0.88)), by = surf(boX) - r - boHop;
-      v.star(boX, by - r - 18, 11 * sk);
-      v.confetti(boX, by - 20, v.seg(k, 0.8, 0.98));
-    }
+  blurb: 'Boing the other ball off the mat. The mat tips, jets blow, and an octopus wants its hat back!',
+  loop: 7, still: 3.35,
+  draw(v, t) {
+    const c = v.ctx, k = t / 7, wy = 142, sc = 0.44, X = 160, r = 12, R = 700, hw = 280;
+    pvScene(v, 'sumo64', q => { q.save(); q.scale(1 / 3, 1 / 3); SCENES.sumogarden.sky(q, 960, 540, Brush.rng(11)); Brush.cloud(q, 210, 170, 300, {}, 4); Brush.cloud(q, 560, 130, 220, {}, 7); Brush.cloud(q, 880, 230, 260, {}, 9); q.restore(); q.save(); q.translate(X, wy); q.scale(sc, sc); for (let i = 0; i < 9; i++) Brush.tree(q, -370 + i * 92, -4, 120 + i % 3 * 30, { leaf: ['#5fae52', '#74bd55', '#4c9f56'][i % 3] }, i + 3, ['oak', 'birch', 'poplar'][i % 3]); POOL.set.garden(q); for (const [x, y, kind, side, ring] of POOL.floats('garden')) if (!ring) { q.save(); q.translate(x, y); if (side) q.scale(-1, 1); YARD.critter(q, kind, { scarf: side ? '#4f86e8' : '#ff7a3c' }); q.restore(); } POOL.under.garden(q); q.restore(); });
+    const hit = 0.4, fly = v.seg(k, hit, 0.56), wet = k > 0.56, up = v.seg(k, 0.64, 0.8), rock = wet ? Math.sin((k - 0.56) * 34) * 0.13 * Math.exp(-(k - 0.56) * 7) : 0, tip = (0.05 * v.seg(k, 0.2, 0.38) * (1 - v.seg(k, 0.44, 0.52)) + rock) * (1 - v.seg(k, 0.95, 1)), top = 86, pv = 96;
+    const surf = lx => { const y = POOL.cap(lx, R) - pv; return [X + sc * (lx * Math.cos(tip) - y * Math.sin(tip)), top + sc * (pv + lx * Math.sin(tip) + y * Math.cos(tip))]; };
+    // the floats under the mat, the mat
+    for (let i = 2; i >= 0; i--) { c.save(); c.translate(X + tip * (i + 1) * 10, wy + 2 - i * 10); c.scale(sc, sc); SUMOart.tube(c, ['#3fb6ff', '#ffd34a', '#ff8fb0'][i], '#ffffff', 118 - i * 13); c.restore(); }
+    c.save(); c.translate(X, top + pv * sc); c.rotate(tip); c.scale(sc, sc); c.translate(0, -pv); POOL.mat.garden(c); for (const s of [-1, 1]) { c.save(); c.translate(s * hw, POOL.cap(hw, R)); POOL.end.garden(c); c.restore(); } c.restore();
+    // Pip: waits, charges, lets go
+    const pl = v.lerp(v.lerp(-70, -110, v.seg(k, 0.12, 0.3)), 40, v.ease.out(v.seg(k, 0.36, 0.44))) - 110 * v.ease.inOut(v.seg(k, 0.84, 1)), ch = v.seg(k, 0.12, 0.34) * (k < 0.36 ? 1 : 0), [px, py] = surf(pl), joy = k > 0.44 && k < 0.8, hp = joy ? v.hop(v.phase(t, 0.5), 9) : 0, dash = k > 0.36 && k < 0.44;
+    // Bo: rolls in, is hit, flies, splashes, pops up in a bubble and lands
+    const bl = v.lerp(150, 2, v.ease.inOut(v.seg(k, 0.06, 0.36))), [bx0, by0] = surf(k < hit ? bl : 40), ex = 292, back = surf(150); let bx = bx0, by = by0 - r, mood = k > 0.3 ? 'grit' : 'happy', a = 1;
+    if (k >= hit) { if (!wet) { bx = v.lerp(bx0, ex, fly); by = v.lerp(by0 - r, wy, fly) - Math.sin(fly * Math.PI) * 46; mood = 'wow'; } else if (up <= 0) { bx = ex; by = wy + 3 + Math.sin(t * 8); mood = 'out'; } else { bx = v.lerp(ex, back[0], up); by = v.lerp(wy, back[1] - r, up) - Math.sin(up * Math.PI) * 62; mood = 'happy'; a = up < 1 ? 0.8 : 1; } }
+    pw6Ball(v, 0, px, py - r - hp, r, { float: true, mood: joy ? 'joy' : ch > 0 || dash ? 'grit' : 'happy', charge: ch, sq: ch * 0.12, spin: pl / 30, face: 1, hands: joy ? [[-30, -26], [30, -26]] : dash ? [[34, -10], [33, 10]] : ch > 0 ? [[-36, -4], [26, 6]] : null });
+    if (dash) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2; for (const d of [-6, 0, 6]) v.line(px - 16, py - r + d, px - 30 - (d ? 0 : 8), py - r + d, 'rgba(255,255,255,0.8)', 2); }
+    pw6Ball(v, 1, bx, by, r, { float: k < 0.6 || k > 0.97, mood, spin: k < hit ? bl / 30 : (bx - 160) / 12, face: -1, alpha: a, hands: k >= hit && (!wet || (up > 0 && up < 1)) ? [[-31, -22 + Math.sin(t * 40) * 6], [31, -22 - Math.sin(t * 40) * 6]] : null });
+    if (up > 0 && up < 1) { c.strokeStyle = 'rgba(235,250,255,0.95)'; c.lineWidth = 1.6; v.circle(bx, by, r + 5); c.stroke(); c.fillStyle = 'rgba(190,232,255,0.22)'; c.fill(); }
+    // the water in front
+    const g = c.createLinearGradient(0, wy, 0, v.H); g.addColorStop(0, 'rgba(127,227,240,0.75)'); g.addColorStop(1, 'rgba(26,111,174,0.4)'); const wave = wet ? 3 * Math.exp(-(k - 0.56) * 8) : 0, f = x => wy + 2 + Math.sin(x * 0.07 + t * 1.795) * (0.8 + wave); c.fillStyle = g; c.beginPath(); c.moveTo(0, v.H); for (let x = 0; x <= v.W; x += 8) c.lineTo(x, f(x)); c.lineTo(v.W, v.H); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; c.beginPath(); for (let x = 0; x <= v.W; x += 8) c.lineTo(x, f(x)); c.stroke();
+    const s = v.seg(k, 0.56, 0.68); if (s > 0 && s < 1) for (let i = 0; i < 17; i++) { const an = -2.5 + i * 0.12, d = 20 + (i * 7 % 5) * 9; v.fillCircle(ex + Math.cos(an) * d * 1.5 * s, wy + Math.sin(an) * d * 2.2 * s + 74 * s * s, 3.2 * (1 - s) + 0.8, i & 1 ? '#ffffff' : '#a8ecff'); }
+    if (k > hit && k < 0.5) { const q = v.seg(k, hit, 0.5); v.star(bx0 - 4, by0 - r, 15 * (1 - q)); v.label('BOING!', bx0, by0 - 46 - q * 8, 17, '#ffe08a'); } if (k > 0.57 && k < 0.7) v.label('SPLASH!', 276, wy - 40, 16, '#ffffff'); if (joy) v.confetti(px, py - 40, v.seg(k, 0.44, 0.74));
   },
-  draw(v, t) { pw6Loop(v, t, 7, 0.45, (tt, part) => this.scene(v, tt, part)); },
 });

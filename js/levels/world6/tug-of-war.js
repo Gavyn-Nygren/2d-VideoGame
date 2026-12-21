@@ -513,7 +513,7 @@ MODES.tug = {
     for (let y = 17; y < g.length; y++) for (let x = 0; x < g[0].length; x++) g[y][x] = '%';   // (the pit of the round before is closed again)
     if (!st.floor) st.floor = Movers.add({ kind: 'pit', x: 0, y: 0, w: 10, h: 10, off: true }); st.floor.off = true;
     G.players.forEach(p => { p.onMover = null; p.hands = null; p.tilt = 0; p.mood = null; });
-    Lumen.look(TUGart.look[place]); if (G.introT > 0 || place !== st.shown) { const c = TUG_CARDS[st.twist]; HUD.chapter(c[0], c[1]); } st.shown = place;
+    Lumen.look(TUGart.look[place]); if (G.introT > 0 || place !== st.shown) Sfx.play('room'); st.shown = place;
   },
   // the loser and their whole team go in: the floor of the pit opens
   openPit(st) {
@@ -700,7 +700,7 @@ MODES.tug = {
   },
 
   // ---------------------------------------------------------------- HUD ----
-  hud() { const st = G.mst, m = G.match; if (st.beat && m && m.phase === 'live') this.track(st, true); },
+  hud() { const st = G.mst, m = G.match, c = TUG_CARDS[st.twist]; if (st.beat && m && m.phase === 'live') this.track(st, true); if (c) YARD.card(c[0], c[1]); },
   // the beat: your notes slide in from your side and meet the drum on the BOOM
   track(st, live) {
     const K = st.K, b = st.beat, t = st.t, s = hudBig() ? 1.35 : 1, cx = W / 2, y = 108 * s, LT = 1.75, half = 176 * s, v = half / LT, dr = 17 * s, pulse = live && b.hitT < 0.16 ? 1 - b.hitT / 0.16 : 0;
