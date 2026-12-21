@@ -31,19 +31,22 @@
 
 const CAM_BASE = { zoom: 1.4, min: 0.8, look: 90, pad: [150, 95], leash: true, y: 0.56, onLeft: null };
 const Cam = {
-  on: false, x: 0, y: 0, z: 1, cfg: CAM_BASE, lead: null, auto: 0,
+  on: false, x: 0, y: 0, z: 1, cfg: CAM_BASE, _art: 1, lead: null, auto: 0,
   cx: 0, cy: 0, _z: 1, lx: 0, foot: [0, 0], shot: null, box: null, _p: 0, kx: 0, ky: 0,
 
   // a level or room was loaded
   reset() {
     const L = G.level, d = L.def;
     this.on = !!d.cam; this.cfg = Object.assign({}, CAM_BASE, typeof d.cam === 'object' ? d.cam : null);
-    this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
+    this._art = this.cfg.zoom; this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
     this.lead = null; this.auto = 0; this.shot = null; this.box = null; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
     const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place();
   },
+  // how sharp to paint pictures that are kept: the closest zoom so far. (A mode may move cfg.zoom all the time; painting
+  // for each value of it would paint everything again every frame.)
+  art() { const z = this.cfg.zoom; if (z > this._art + 0.001) this._art = Math.ceil(z * 4) / 4; return this._art; },
   mapW: () => (G.level.cols || COLS) * T,
   mapH: () => (G.level.rows || ROWS) * T,
   // where the picture would like to be: its middle and zoom
