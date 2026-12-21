@@ -402,130 +402,33 @@
 // ----- END 29-3 Runaway Rickshaw -----
 
 // ----- BEGIN 29-4 Throwing Star Duel -----
-// A moonlit dojo. Pip throws a high foam star: Bo ducks it. Bo throws a low one: Pip hops it. Then a rally: Pip throws,
-// Bo bats it back with his sword ("Clang!"), Pip bats it back faster ("Perfect!") and it bonks Bo on the head: his last
-// lantern goes out, he sees stars and Pip cheers.
+// The castle top in front of the giant moon. Pip throws, Bo bats it back ("Clang!"), Pip answers with a Perfect and the
+// star comes back burning: one beat in ink, and Bo sits down seeing stars. The scenery is the level's own, painted once.
 {
-  const pw29sdTAU = Math.PI * 2, pw29sdF = 146, pw29sdS = 0.7;
-  const pw29sdDojo = (v, t, boLit) => {
-    const c = v.ctx, F = pw29sdF;
-    c.fillStyle = '#2a2342'; c.fillRect(0, 0, 320, 180);
-    // paper screens with a dark lattice
-    c.fillStyle = '#6f69aa'; c.fillRect(6, 24, 308, F - 28);
-    c.fillStyle = 'rgba(160,150,220,0.25)'; c.fillRect(6, 24, 308, 40);
-    c.strokeStyle = 'rgba(42,35,66,0.55)'; c.lineWidth = 1; c.beginPath();
-    for (let x = 25; x < 314; x += 19) { c.moveTo(x + 0.5, 24); c.lineTo(x + 0.5, F - 4); }
-    for (let y = 46; y < F - 6; y += 22) { c.moveTo(6, y + 0.5); c.lineTo(314, y + 0.5); }
-    c.stroke();
-    c.fillStyle = '#2a2342'; for (const x of [4, 80, 236, 312]) c.fillRect(x - 2, 20, 4, F - 20);
-    c.fillRect(0, 0, 320, 24); c.fillRect(0, F - 6, 320, 6);
-    c.fillStyle = '#3d3460'; c.fillRect(0, 21, 320, 3);
-    // hanging scrolls
-    for (const x of [42, 278]) {
-      c.fillStyle = '#f1e7cc'; c.fillRect(x - 8, 40, 16, 50); c.fillStyle = '#c8474a'; c.fillRect(x - 9, 38, 18, 3); c.fillRect(x - 9, 89, 18, 3);
-      c.strokeStyle = '#2a2546'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, 62, 5, 0.6, pw29sdTAU - 0.3); c.stroke();
-    }
-    // the round moon window and the gong under it
-    v.fillCircle(160, 66, 27, '#18204a'); v.fillCircle(160, 66, 16, 'rgba(250,244,214,0.2)'); v.fillCircle(160, 66, 11, '#fbf4d2');
-    c.strokeStyle = '#2f2440'; c.lineWidth = 4; v.circle(160, 66, 27); c.stroke();
-    c.lineWidth = 1.5; c.beginPath(); c.moveTo(160, 39); c.lineTo(160, 93); c.moveTo(133, 66); c.lineTo(187, 66); c.stroke();
-    c.fillStyle = '#b8474a'; c.fillRect(144, F - 44, 3, 40); c.fillRect(173, F - 44, 3, 40); c.fillRect(140, F - 46, 40, 3.5);
-    v.line(153, F - 43, 153, F - 34, '#e8d8b0', 1); v.line(167, F - 43, 167, F - 34, '#e8d8b0', 1);
-    const ring = t > 4.47 ? Math.sin((t - 4.47) * 40) * 1.5 * Math.max(0, 1 - (t - 4.47) / 0.8) : 0;
-    v.fillCircle(160 + ring, F - 24, 11, '#c7922c'); v.fillCircle(160 + ring, F - 24, 8.5, '#e9bd4a'); v.fillCircle(160 + ring, F - 24, 3, '#c7922c');
-    // three lanterns each: one goes out with every bonk (Pip has two left, Bo is down to his last)
-    for (let n = 0; n < 3; n++) for (const id of [0, 1]) {
-      const x = id ? 242 - n * 17 : 78 + n * 17, on = id ? n === 0 && boLit : n < 2;
-      v.line(x, 24, x, 30, '#1c1a36', 1);
-      if (on) v.fillCircle(x, 36, 10 + Math.sin(t * 7 + x) * 0.6, id ? 'rgba(120,170,255,0.22)' : 'rgba(255,180,100,0.22)');
-      c.fillStyle = on ? (id ? '#5b95ff' : '#ff9a3d') : '#6b5a7a'; c.beginPath(); c.ellipse(x, 36, 4.6, 6, 0, 0, pw29sdTAU); c.fill();
-      if (on) { c.fillStyle = 'rgba(255,240,190,0.8)'; c.beginPath(); c.ellipse(x, 36.5, 2.2, 3.4, 0, 0, pw29sdTAU); c.fill(); }
-      c.fillStyle = '#2a2546'; c.fillRect(x - 2.5, 29, 5, 1.8); c.fillRect(x - 2.5, 41.2, 5, 1.8);
-    }
-    // tatami mats
-    c.fillStyle = '#b7b36c'; c.fillRect(0, F, 320, 180 - F); c.fillStyle = '#d2cd8a'; c.fillRect(0, F, 320, 2);
-    c.fillStyle = '#3f5a3a'; c.fillRect(0, F + 16, 320, 2); for (const x of [56, 160, 264]) c.fillRect(x - 1, F + 2, 2, 14); for (const x of [108, 212]) c.fillRect(x - 1, F + 18, 2, 180 - F);
-    c.fillStyle = 'rgba(200,71,74,0.55)'; c.fillRect(134, F + 2, 52, 2.5);
-  };
-  // a foam throwing star in its owner's colour, with speed streaks behind it
-  const pw29sdStar = (v, id, x, y, rot, dir, fast) => {
-    const c = v.ctx, r = 5.2;
-    c.strokeStyle = id ? 'rgba(170,205,255,0.5)' : 'rgba(255,190,150,0.5)'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath();
-    for (let n = 0; n < 3; n++) { const yy = y - 3 + n * 3, len = (8 + n % 2 * 5) * fast; c.moveTo(x - dir * 7, yy); c.lineTo(x - dir * (7 + len), yy); }
-    c.stroke();
-    if (fast > 1.4) v.fillCircle(x, y, r + 4, 'rgba(200,235,255,0.35)');
-    c.fillStyle = id ? v.c.bo : v.c.pip; c.strokeStyle = id ? v.c.boDark : v.c.pipDark; c.lineWidth = 1.3; c.lineJoin = 'round';
-    c.beginPath();
-    for (let n = 0; n < 8; n++) { const a = rot + n * pw29sdTAU / 8, rr = n % 2 ? r * 0.42 : r; c[n ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-    c.closePath(); c.fill(); c.stroke();
-    v.fillCircle(x, y, 1.3, '#ffffff');
-  };
-  // ninja Pip / Bo, facing the middle: headband with a fluttering tail and a sword. o.aim: sword angle (0 = level, forward)
-  const pw29sdNinja = (v, id, x, y, o = {}) => {
-    const c = v.ctx, s = pw29sdS, f = id ? -1 : 1, sq = o.sq || 0, bw = 20 * s * (1 + sq * 0.35), bh = 24 * s * (1 - sq * 0.3), t = o.t || 0;
-    const band = id ? '#d4e6ff' : '#ffd9c2', by = y - bh * 0.88;
-    if (o.air) v.shadow(x, pw29sdF, 12);
-    c.strokeStyle = band; c.lineWidth = 1.8; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x - f * bw / 2, by); c.quadraticCurveTo(x - f * (bw / 2 + 5), by - 1 + Math.sin(t * 9 + id) * 1.5, x - f * (bw / 2 + 9), by + 2 + Math.sin(t * 9 + id + 1) * 2.5); c.stroke();
-    v.hero(id, x, y, { s, face: f, sq, mood: o.mood, shadow: !o.air });
-    c.fillStyle = band; c.fillRect(x - bw / 2 + 0.8, by - 1.3, bw - 1.6, 2.6);
-    if (o.aim == null) return;
-    const hx = x + f * (bw / 2 + 1.5), hy = y - bh * 0.42, ex = hx + f * Math.cos(o.aim) * 15, ey = hy + Math.sin(o.aim) * 15;
-    v.line(hx, hy, ex, ey, '#2a2546', 4.2); v.line(hx, hy, ex, ey, o.glint ? '#ffffff' : '#dfe4f6', 2.2);
-    v.fillCircle(hx, hy, 2.6, id ? v.c.bo : v.c.pip); c.strokeStyle = id ? v.c.boDark : v.c.pipDark; c.lineWidth = 1; v.circle(hx, hy, 2.6); c.stroke();
-    if (o.slash > 0) { c.strokeStyle = 'rgba(255,255,255,' + 0.8 * o.slash + ')'; c.lineWidth = 2.5; c.beginPath(); if (f > 0) c.arc(hx, hy, 17, -2.1, o.aim); else c.arc(hx, hy, 17, Math.PI - o.aim, Math.PI + 2.1); c.stroke(); }
-  };
+  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const FLR = 140, back = v => pic('back', v.W, v.H, c => {
+    c.save(); c.scale(v.W / W, v.W / W); c.translate(0, -34); const S = SCENES.njaSummit, R = () => Brush.rng(101); S.sky(c, W, H + 80, R()); for (const L of S.layers.slice(0, 2)) L.paint(c, W * 1.3, H + 60, R(), (x, half, fn) => fn(x)); c.restore();
+    c.save(); c.translate(0, FLR); c.scale(0.55, 0.55); NJA.tiles(c, 40, v.W / 0.55 - 40, 0, 100, '#3f3a66', 4); c.restore();
+    const Q = Brush.rng(5); for (const s of [0, 1]) for (let i = 0; i < 60; i++) { const x = Q(0, 74), y = Q(0, 26) * (1 - x / 110); c.fillStyle = Q.pick(['#ff9fb8', '#ffc4d0', '#e8708f']); c.beginPath(); c.arc(s ? v.W - x : x, y + 14, Q(1.6, 4), 0, 6.3); c.fill(); }
+  });
+  const star = (v, x, y, r, rot, col, hot, dir) => { const c = v.ctx; const g = c.createLinearGradient(x - dir * 46, 0, x, 0), k = hot ? '255,150,60' : '255,255,255'; g.addColorStop(0, 'rgba(' + k + ',0)'); g.addColorStop(1, 'rgba(' + k + ',0.7)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - dir * 46, y); c.lineTo(x, y - r * 0.6); c.lineTo(x, y + r * 0.6); c.fill(); c.save(); c.translate(x, y); c.rotate(rot); for (const [R, cl] of [[r * 1.15, hot ? '#7a3210' : '#3a3e66'], [r, '#eef3ff'], [r * 0.6, col]]) { c.fillStyle = cl; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i & 1 ? R * 0.4 : R; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); } c.restore(); };
+  const sword = (v, x, y, a, f) => { const c = v.ctx; c.save(); c.translate(x, y); c.scale(f, 1); c.rotate(a); c.fillStyle = '#eef2ff'; c.strokeStyle = '#2a2f56'; c.lineWidth = 1; c.beginPath(); c.moveTo(3, -1.4); c.quadraticCurveTo(14, -2.4, 24, -4); c.quadraticCurveTo(15, 1.4, 3, 1.4); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#e8b84a'; c.fillRect(2, -3, 1.8, 6); c.restore(); };
+  const swoosh = (v, x, y, f, u) => { if (u <= 0 || u >= 1) return; const c = v.ctx; c.save(); c.translate(x, y); c.scale(f, 1); c.globalAlpha = 1 - u; c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(0, 0, 30, -1.6, 0.8); c.arc(4, 2, 21, 0.8, -1.6, true); c.fill(); c.restore(); };
   definePreview('Throwing Star Duel', {
-    blurb: 'Throw foam stars, duck and hop them, or bat one back with your sword. Bonk!',
-    loop: 6.2, still: 4.62,
+    blurb: 'Duck it, hop it or bat it back! Throwing stars through bamboo, paper walls and a dragon.',
+    loop: 6.2, still: 2.05,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, F = pw29sdF, HI = F - 16, LO = F - 4, PX = 70, BX = 250;
-      const bonkT = 4.47, bonked = t >= bonkT;
-      pw29sdDojo(v, t, !bonked);
-      // who does what, when
-      const bump = (a, b) => Math.sin(v.seg(t, a, b) * Math.PI);                 // 0 -> 1 -> 0 between a and b
-      const boDuck = bump(0.9, 1.5), pipHop = v.hop(v.seg(t, 2.18, 2.62), 21);
-      const swing = (a) => (t >= a && t < a + 0.3 ? v.lerp(-2.1, 0.45, e.out(v.seg(t, a, a + 0.12))) : null);
-      const boSw = swing(3.6), pipSw = swing(4.04);
-      const pipThrow = bump(0.4, 0.7) + bump(2.95, 3.25), boThrow = bump(1.65, 1.95);
-      const idleAim = id => -1.15 + Math.sin(t * 2.4 + id) * 0.06;
-      // Bo
-      if (bonked) {
-        const wob = Math.sin(t * 7) * 1.6;
-        pw29sdNinja(v, 1, BX + wob, F, { mood: 'dizzy', sq: 0.25 + Math.sin(t * 7) * 0.08, t, aim: 1.1 });
-        for (let n = 0; n < 3; n++) { const a = t * 5 + n * 2.1; v.star(BX + wob + Math.cos(a) * 13, F - 22 + Math.sin(a) * 3.5, 3.2, n % 2 ? '#fff3a0' : '#ffffff', a); }
-      } else pw29sdNinja(v, 1, BX, F, { sq: boDuck * 1.25 + boThrow * 0.2, t, mood: boDuck > 0.2 ? 'grit' : boSw != null ? 'grit' : t > 4.1 ? 'wow' : 'happy',
-        aim: boSw != null ? boSw : boDuck > 0.2 ? -0.5 : idleAim(1) + boThrow * 1.3, slash: boSw != null ? 1 - v.seg(t, 3.66, 3.9) : 0, glint: t > 3.65 && t < 3.8 });
-      // Pip
-      const cheer = t > 4.65 ? Math.abs(Math.sin((t - 4.65) * 7)) * 9 : 0;
-      pw29sdNinja(v, 0, PX, F + pipHop - cheer, { air: pipHop < -1 || cheer > 1, t, sq: pipThrow * 0.2 - (pipHop < -1 ? 0.12 : 0), mood: cheer > 0 || bonked ? 'joy' : pipSw != null || pipHop < -1 ? 'grit' : 'happy',
-        aim: bonked && t > 4.65 ? -1.9 : pipSw != null ? pipSw : idleAim(0) + pipThrow * 1.3, slash: pipSw != null ? 1 - v.seg(t, 4.1, 4.34) : 0, glint: t > 4.09 && t < 4.24 });
-      // the stars
-      if (t >= 0.55 && t < 1.39) pw29sdStar(v, 0, 84 + 270 * (t - 0.55), HI, t * 16, 1, 1);
-      if (t >= 1.8 && t < 2.64) pw29sdStar(v, 1, 236 - 270 * (t - 1.8), LO, -t * 16, -1, 1);
-      if (t >= 3.1 && t < 3.65) pw29sdStar(v, 0, 84 + 270 * (t - 3.1), HI, t * 16, 1, 1);
-      else if (t >= 3.65 && t < 4.09) pw29sdStar(v, 1, 232 - 327 * (t - 3.65), HI, -t * 20, -1, 1.3);
-      else if (t >= 4.09 && t < bonkT) pw29sdStar(v, 0, 88 + 426 * (t - 4.09), HI, t * 26, 1, 1.7);
-      else if (bonked && t < bonkT + 0.7) { const k = (t - bonkT) / 0.7; c.globalAlpha = 1 - k * k; pw29sdStar(v, 0, BX - 4 - k * 26, HI - 4 + v.hop(k, 26) + k * 14, t * 12, 0, 0); c.globalAlpha = 1; }
-      // puffs where a star sticks in the wall
-      if (t >= 1.39 && t < 1.7) v.puff(310, HI, v.seg(t, 1.39, 1.7));
-      if (t >= 2.64 && t < 2.95) v.puff(10, LO, v.seg(t, 2.64, 2.95));
-      // words
-      const word = (str, x, y, a, b, col, size) => { if (t >= a && t < b) { const k = v.seg(t, a, b); c.globalAlpha = Math.min(1, (1 - k) * 4); v.label(str, x, y - k * 6, size || 12, col || '#ffffff'); c.globalAlpha = 1; } };
-      word('Duck!', BX, F - 30, 0.95, 1.6, '#ffe7a8');
-      word('Hop!', PX, F - 46, 2.2, 2.85, '#9fe8ff');
-      word('Clang!', BX - 8, F - 36, 3.65, 4.1, '#ffffff');
-      word('Perfect!', PX + 12, F - 36, 4.09, 4.5, '#bfe8ff', 13);
-      if (t >= 3.65 && t < 3.9) v.sparkle(232, HI, v.seg(t, 3.65, 3.9), '#ffffff', 8);
-      if (t >= 4.09 && t < 4.34) v.sparkle(88, HI, v.seg(t, 4.09, 4.34), '#bfe8ff', 10);
-      if (bonked) {
-        const k = v.seg(t, bonkT, bonkT + 0.25);
-        if (t < bonkT + 0.3) v.sparkle(BX, HI, k, '#fff3a0', 12);
-        c.globalAlpha = v.clamp((6.1 - t) * 5, 0, 1);
-        v.label('Bonk!', BX - 6, F - 46 - e.out(k) * 6, 12 + e.back(k) * 5, '#ffffff');
-        v.confetti(PX + 14, 84, v.seg(t, 4.6, 6.1), 22);
-        c.globalAlpha = 1;
-      }
+      const c = v.ctx, Y = FLR, px = 74, bx = v.W - 74, y0 = Y - 20; c.drawImage(back(v), 0, 0, v.W, v.H);
+      for (let i = 0; i < 9; i++) { const u = (t / 6.2 * (1 + i % 2) + i * 0.13) % 1; c.fillStyle = '#ffd0dc'; c.beginPath(); c.ellipse(-10 + u * (v.W + 20), (20 + i * 23 + u * 60) % 130, 2.6, 1.5, u * 9 + i, 0, 6.3); c.fill(); }
+      const A = 0.5, B = 1.5, C = 2.2, D = 2.75, ink = t > D && t < D + 0.7, done = t >= D + 0.7;
+      if (ink) { const u = (t - D) / 0.7; c.fillStyle = '#f2e2c4'; c.fillRect(0, 0, v.W, v.H); v.fillCircle(v.W / 2, 74, 54, '#d8301f'); c.fillStyle = '#17121c'; c.fillRect(0, Y + 2, v.W, 60); const blob = (x, y, r, f) => { c.save(); c.translate(x, y); c.rotate(r); v.rr(-13, -30, 26, 30, 7); c.fill(); c.beginPath(); c.moveTo(-f * 12, -24); c.quadraticCurveTo(-f * 34, -26, -f * 40, -12); c.lineTo(-f * 36, -8); c.quadraticCurveTo(-f * 28, -20, -f * 12, -18); c.fill(); if (f > 0) { c.beginPath(); c.ellipse(-3, -35, 7, 3, -0.5, 0, 6.3); c.fill(); } else for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 9, -31, 5, 0, 6.3); c.fill(); } c.restore(); }; blob(px, Y + 3, 0.1, 1); blob(bx + u * 22, Y - Math.sin(u * 3.1) * 14, u * 0.8, -1); sword(v, px + 16, Y - 16, -1.2, 1); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, y0 - 8 * (1 - u)); c.lineTo(v.W, y0); c.lineTo(0, y0 + 4 * (1 - u)); c.fill(); return; }
+      const hurt = done && t < 5.6, bob = Math.sin(t * 5) * 0.03, thr = t > A - 0.18 && t < A + 0.12, sB = t > B - 0.05 && t < B + 0.24, sP = t > C - 0.05 && t < C + 0.24;
+      v.hero(0, px, Y - (done && t < 5.4 ? Math.abs(Math.sin(t * 8)) * 9 : 0), { s: 0.9, face: 1, mood: done ? 'happy' : 'fierce', rot: thr || sP ? 0.14 : bob, armR: thr ? 1.5 : 2.4, armL: done ? 2.8 : 0.6 }); if (!thr) sword(v, px + 16, Y - 14, sP ? -1.9 + (t - C + 0.05) * 9 : -1.05, 1); swoosh(v, px + 6, Y - 18, 1, (t - C) / 0.26);
+      v.hero(1, bx, Y, { s: 0.9, face: -1, mood: hurt ? 'sad' : 'fierce', rot: hurt ? Math.sin(t * 6) * 0.12 : sB ? -0.14 : -bob, crouch: hurt ? 0.6 : 0, armL: 2.4, armR: 0.6, stun: hurt }); if (!hurt) sword(v, bx - 16, Y - 14, sB ? -1.9 + (t - B + 0.05) * 9 : -1.05, -1); swoosh(v, bx - 6, Y - 18, -1, (t - B) / 0.26);
+      if (hurt) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; v.star(bx + Math.cos(a) * 15, Y - 40 + Math.sin(a) * 4, 3.2, '#ffd447'); }
+      if (t > A && t < B) star(v, v.lerp(px + 18, bx - 24, (t - A) / (B - A)), y0, 8, t * 14, '#ff9a5c', 0, 1); else if (t >= B && t < C) star(v, v.lerp(bx - 24, px + 24, (t - B) / (C - B)), y0, 8.5, -t * 18, '#7fb0ff', 0, -1); else if (t >= C && t < D) star(v, v.lerp(px + 24, bx - 8, (t - C) / (D - C)), y0, 10, t * 24, '#ffd24a', 1, 1);
+      if (t > B && t < B + 0.6) v.label('Clang!', bx - 8, Y - 56, 13, '#ffffff'); if (t > C && t < C + 0.55) v.label('Perfect!', px + 12, Y - 58, 16, v.c.gold); if (done && t < 5) v.confetti(px, Y - 50, t - D - 0.7);
+      const f = Math.max(1 - t / 0.2, (t - 6) / 0.2); if (f > 0) { c.fillStyle = 'rgba(20,8,16,' + Math.min(1, f) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }
