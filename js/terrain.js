@@ -7,7 +7,7 @@
 
    What it looks like: TERRAINS below, picked by  def.theme.terrain  (a name, or { base: 'meadow', ...changes }), else by
    world (TERRAIN_OF), else 'classic', which takes the world's own stone and grass colours.
-     body kind   'earth' | 'rock' | 'snow' | 'sand' | 'ice' | 'wood' | 'metal' | 'candy' | 'plain'
+     body kind   'earth' | 'rock' | 'blocks' (hewn masonry) | 'snow' | 'sand' | 'ice' | 'wood' | 'metal' | 'candy' | 'plain'
      top  kind   'grass' | 'snow' | 'sand' | 'moss' | 'icing' | 'slab' | 'none'
      under       'roots' | 'icicles' | 'moss' | 'drips' | ''        what hangs from ceilings
    A back wall (the inside of a cave, a castle, a cellar): def.back = rows like the map; any character but '.' and ' ' is
@@ -34,10 +34,15 @@ const TERRAINS = {
 };
 // which terrain a world's tile levels get (index = world number - 1); the rest keep their own colours in the new style
 const TERRAIN_OF = { 0: 'meadow', 2: 'links' };
+// bodies painted by a world's own file: TERRAIN_BODIES.name = (c, t, each, box) => ...; each(nx, ny, fn(x, y, hash, tx, ty)) walks the
+// piece in steps of nx x ny tiles, box = [x0, y0, x1, y1] in px. Paint the same thing for the same spot, whatever the piece
+const TERRAIN_BODIES = {};
 const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'forest', i: 'ice', m: 'metal' };
 
 const Terra = {
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 26, _looks: {}, _grass: null,
+  // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
+  // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -52,45 +57,86 @@ const Terra = {
 
   // draw every piece in view; true when done (render()'s tile loop then skips '#')
   draw(back) {
+    if (G.level.def.noTiles) return true; // (def.noTiles: the map is only its size and the two starts; js/crag.js or the level paints the land)
     if (artPlain() || stoneLook()) return false;
     const m = ctx.getTransform(), L = G.level;
     if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return false;
-    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.cfg.zoom * 0.94) : 1)));
+    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1)));
     const x0 = Math.floor(V.x / T / this.CW), x1 = Math.floor((V.x + V.w) / T / this.CW), y0 = Math.floor(V.y / T / this.CH), y1 = Math.floor((V.y + V.h) / T / this.CH);
     const mx = Math.ceil((L.cols || COLS) / this.CW) - 1, my = Math.ceil((L.rows || ROWS) / this.CH) - 1;
     const t = back ? null : this.look(), look = back ? '' : this.id(t);
+    if (!back) this.frame++;
+    if (this.job && this.job.level !== L) { this._spare.push(this.job.cv); this.job = null; } // (half painted for a level that is gone)
     let made = 0;
     for (let cy = Math.max(0, y0); cy <= Math.min(my, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(mx, x1); cx++) made += this.blit(this.piece(cx, cy, t, look, sharp, back)) || 0;
-    // one more piece a frame just past the picture, so running into it never hitches
-    if (!made && Cam.on) {
-      outer: for (const [cx, cy] of [[x1 + 1, y0], [x1 + 1, y1], [x0 - 1, y0], [x0 - 1, y1], [x0, y0 - 1], [x1, y0 - 1], [x0, y1 + 1], [x1, y1 + 1]]) {
-        if (cx < 0 || cy < 0 || cx > mx || cy > my) continue;
-        const n = this.map.size, k = this.key(cx, cy, back); if (this.map.has(k)) continue;
-        this.piece(cx, cy, t, look, sharp, back); break outer;
-      }
-    }
+    if (!made) this.ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back);
     return true;
   },
-  key(cx, cy, back) { return G.level.def.name + '|' + (G.level.def.roomIndex || 0) + '|' + (back ? 'b' : 'f') + cx + ',' + cy; },
-  piece(cx, cy, t, look, sharp, back) {
-    const id = this.key(cx, cy, back), X0 = cx * this.CW, Y0 = cy * this.CH;
-    let sig = 7;
-    if (back) sig = G.level.backSig || 1;
-    else for (let y = Y0 - 4; y <= Y0 + this.CH + 3; y++) for (let x = X0 - 2; x <= X0 + this.CW + 1; x++) sig = (Math.imul(sig, 33) + tile(x, y).charCodeAt(0)) | 0;
-    let ch = this.map.get(id);
-    if (ch && ch.sig === sig && ch.look === look && ch.sharp === sharp) { this.map.delete(id); this.map.set(id, ch); return ch; }
-    if (!ch) {
-      if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value);
-      ch = { cv: document.createElement('canvas') };
+  // Paint what is about to come into view, a little at a time (about 3 ms a frame), so running into it never hitches.
+  // Nearest first: the ring just past the picture, then further out while there is room to keep it
+  ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back) {
+    const t0 = performance.now(), J = this.job;
+    if (J) { if (J.back !== !!back) return; do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3); return; }
+    if (!Cam.on) return;
+    for (let r = 1; r <= 4; r++) {
+      if (r > 1 && this.painted > this.max * 0.75) return;
+      for (let cy = Math.max(0, y0 - r); cy <= Math.min(my, y1 + r); cy++) for (let cx = Math.max(0, x0 - r); cx <= Math.min(mx, x1 + r); cx++) {
+        if (cx > x0 - r && cx < x1 + r && cy > y0 - r && cy < y1 + r) continue;
+        const id = this.key(cx, cy, back), ch = this.map.get(id);
+        if (ch && ch.look === look && ch.sharp === sharp) continue;
+        const n = this.start(id, cx, cy, t, look, sharp, back, this.sig(cx, cy, back));
+        if (n.steps) { this.job = n; return; }
+      }
     }
-    const P = this.PAD, cv = ch.cv;
+  },
+  key(cx, cy, back) { return G.level.def.name + '|' + (G.level.def.roomIndex || 0) + '|' + (back ? 'b' : 'f') + cx + ',' + cy; },
+  sig(cx, cy, back) {
+    if (back) return G.level.backSig || 1;
+    const X0 = cx * this.CW, Y0 = cy * this.CH; let sig = 7;
+    for (let y = Y0 - 4; y <= Y0 + this.CH + 3; y++) for (let x = X0 - 2; x <= X0 + this.CW + 1; x++) sig = (Math.imul(sig, 33) + tile(x, y).charCodeAt(0)) | 0;
+    return sig;
+  },
+  // is there anything at all to paint in a piece?
+  any(cx, cy, back) {
+    const X0 = cx * this.CW, Y0 = cy * this.CH, S = back ? (x, y) => this.backAt(x, y) : this.solid;
+    for (let y = Y0 - 2; y <= Y0 + this.CH + 1; y++) for (let x = X0 - 2; x <= X0 + this.CW + 1; x++) if (S(x, y)) return true;
+    return false;
+  },
+  piece(cx, cy, t, look, sharp, back) {
+    const id = this.key(cx, cy, back), sig = this.sig(cx, cy, back), ch = this.map.get(id);
+    if (ch && ch.look === look && ch.sharp === sharp) {
+      this.map.delete(id); this.map.set(id, ch); ch.used = this.frame;
+      // a tile in it changed (a door, a crumbling block): the old picture stays up for the few frames the new one takes
+      if (ch.sig !== sig && !this.job) { const n = this.start(id, cx, cy, t, look, sharp, back, sig); if (n.steps) this.job = n; }
+      return this.map.get(id);
+    }
+    const J = this.job; // (it was being painted ahead and is needed now: finish it)
+    if (J && J.id === id && J.look === look && J.sharp === sharp) { while (!J.steps.next().done); return this.finish(J); }
+    const n = this.start(id, cx, cy, t, look, sharp, back, sig);
+    if (!n.steps) return n;
+    while (!n.steps.next().done);
+    return this.finish(n);
+  },
+  // begin a piece: an empty one is ready at once, any other comes with the steps that paint it
+  start(id, cx, cy, t, look, sharp, back, sig) {
+    const P = this.PAD, X0 = cx * this.CW, Y0 = cy * this.CH, ch = { id, sig, look, sharp, back: !!back, x: X0 * T - P, y: Y0 * T - P, fresh: true, used: this.frame, level: G.level, cv: null, empty: true, steps: null };
+    if (!this.any(cx, cy, back)) { this.keep(ch); return ch; }
+    const cv = ch.cv = this._spare.pop() || document.createElement('canvas');
     cv.width = Math.ceil((this.CW * T + 2 * P) * sharp); cv.height = Math.ceil((this.CH * T + 2 * P) * sharp);
     const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, (P - X0 * T) * sharp, (P - Y0 * T) * sharp);
-    ch.empty = !(back ? this.paintBack(c, X0, Y0, sharp) : this.paint(c, X0, Y0, t, sharp));
-    Object.assign(ch, { sig, look, sharp, x: X0 * T - P, y: Y0 * T - P, fresh: true });
-    this.map.set(id, ch);
+    ch.empty = false; ch.steps = back ? this.paintBack(c, X0, Y0, sharp) : this.paint(c, X0, Y0, t, sharp);
     return ch;
   },
+  finish(ch) { ch.steps = ch.level = null; if (this.job === ch) this.job = null; this.keep(ch); return ch; },
+  keep(ch) {
+    const old = this.map.get(ch.id); if (old) { this.map.delete(ch.id); this.drop(old); }
+    if (ch.cv) this.painted++;
+    this.map.set(ch.id, ch); ch.used = this.frame;
+    // the longest unseen ones make room (never one that is on the screen)
+    if (this.painted > this.max) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (this.painted <= this.max) break; }
+    if (this.map.size > 900) this.map.delete(this.map.keys().next().value);
+  },
+  drop(ch) { if (!ch.cv) return; this.painted--; if (this._spare.length < 4) this._spare.push(ch.cv); ch.cv = null; },
   blit(ch) {
     const f = ch.fresh; ch.fresh = false;
     if (!ch.empty) {
@@ -146,23 +192,20 @@ const Terra = {
     c.putImageData(im, 0, 0);
     return c2 => { c2.imageSmoothingEnabled = true; c2.imageSmoothingQuality = 'high'; c2.drawImage(cv, (X0 - m) * T, (Y0 - m) * T, w / n * T, h / n * T); };
   },
-  paint(c, X0, Y0, t, sharp) {
+  // (in steps, so that it can be spread over several frames: each `yield` is a place to pause)
+  *paint(c, X0, Y0, t, sharp) {
     const S = this.solid, a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1;
-    let any = false;
-    for (let y = e; y <= f && !any; y++) for (let x = a; x <= b; x++) if (S(x, y)) { any = true; break; }
-    if (!any) return false;
-    const r = t.body === 'metal' || t.body === 'wood' ? 3 : 8, wob = t.body === 'metal' || t.body === 'wood' || t.top === 'slab' ? 0 : 1.5;
+    const r = t.round !== undefined ? t.round : t.body === 'metal' || t.body === 'wood' ? 3 : 8, wob = t.body === 'metal' || t.body === 'wood' || t.top === 'slab' || TERRAIN_BODIES[t.body] ? 0 : 1.5;
     c.lineCap = 'round'; c.lineJoin = 'round';
     this.outline(c, a, e, b, f, S, r, wob); c.fillStyle = t.col; c.fill();
     c.globalCompositeOperation = 'source-atop';
-    this.body(c, t, a, e, b, f, S);
+    yield; this.body(c, t, a, e, b, f, S); yield;
     // darker inside, so a mass reads as deep and the edge you run on stands out
     this.depthPic(X0, Y0, S, t.deep, 0.66, 0.55, 4.6)(c);
-    this.edges(c, X0, Y0, t, sharp, S, r, wob, a, e, b, f);
+    yield; this.edges(c, X0, Y0, t, sharp, S, r, wob, a, e, b, f); yield;
     c.globalCompositeOperation = 'source-over';
     this.under(c, t, a, e, b, f, S);
     this.cover(c, t, a, e, b, f, S);
-    return true;
   },
   // a lit band along the edges that face the light, a shaded one along the others
   edges(c, X0, Y0, t, sharp, S, r, wob, a, e, b, f) {
@@ -179,7 +222,8 @@ const Terra = {
     const each = (nx, ny, fn) => { for (let y = Math.floor(e / ny) * ny - ny; y <= f + ny; y += ny) for (let x = Math.floor(a / nx) * nx - nx; x <= b + nx; x += nx) fn(x * T, y * T, hash(x * 13 + 7, y * 17 + 3), x, y); };
     // big soft patches of lighter and darker ground, whatever it is made of
     each(3, 2, (x, y, h) => { c.fillStyle = h & 1 ? rgbaOf(lt, 0.2) : rgbaOf(hexOf(dk), 0.3); c.beginPath(); c.ellipse(x + h % 90, y + (h >>> 7) % 60, 40 + (h >>> 5) % 50, 14 + (h >>> 9) % 18, ((h >>> 12) % 10 - 5) * 0.05, 0, Math.PI * 2); c.fill(); });
-    if (kind === 'earth' || kind === 'sand') {
+    if (TERRAIN_BODIES[kind]) TERRAIN_BODIES[kind](c, t, each, [x0, y0, x1, y1]);
+    else if (kind === 'earth' || kind === 'sand') {
       // layers laid down one on the other
       for (let k = Math.floor(y0 / 34); k <= Math.ceil(y1 / 34); k++) {
         const h = hash(k, 977), y = k * 34 + h % 16, w = 3 + (h >>> 5) % 8, up = X => Math.sin(X * 0.011 + k * 1.7) * 9 + Math.sin(X * 0.037 + k) * 3.2;
@@ -213,6 +257,19 @@ const Terra = {
       each(1, 1, (x, y, h) => { if (h % 3) return; const q = t.flowers; c.save(); c.translate(x + h % 26, y + (h >>> 6) % 26); c.rotate(h % 6); c.fillStyle = q[(h >>> 9) % q.length]; rrOn(c, -4, -1.4, 8, 2.8, 1.4); c.fill(); c.restore(); });
     } else if (kind === 'wood') {
       for (let y = Math.floor(e / 1) * T; y < y1; y += 15) { const k = y / 15; for (let x = Math.floor(x0 / 90) * 90 - 90 + (k & 1) * 45; x < x1; x += 90) { const h = hash(x / 45, k); c.fillStyle = tMix(t.col, h & 1 ? t.stone : t.col2, 0.12 + (h >>> 3) % 4 * 0.09); c.fillRect(x + 0.6, y + 0.6, 88.8, 13.8); c.strokeStyle = rgbaOf(hexOf(dk), 0.5); c.lineWidth = 0.9; c.beginPath(); for (let i = 0; i < 2; i++) { const yy = y + 4 + i * 5; c.moveTo(x + 4, yy); c.quadraticCurveTo(x + 40, yy + ((h >>> i) % 5) - 2, x + 86, yy); } c.stroke(); c.fillStyle = rgbaOf(hexOf(t.deep), 0.6); circleOn(c, x + 4.5, y + 7.5, 1.1); c.fill(); circleOn(c, x + 85.5, y + 7.5, 1.1); c.fill(); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + 1, y + 1, 88, 1.4); } }
+    } else if (kind === 'blocks') {
+      // hewn stone laid in courses, each block bevelled, some cracked, now and then a carved one (t.carve = its colour)
+      for (let ty = e - 1; ty <= f + 1; ty++) for (let k = Math.floor(a / 2) - 1; k <= Math.ceil(b / 2) + 1; k++) {
+        const h = hash(k * 11 + 3, ty * 29 + 5), X0 = k * 60 + (ty & 1) * 30, Y = ty * T, parts = h % 5 === 0 ? [[0, 30], [30, 30]] : h % 5 === 1 ? [[0, 22], [22, 38]] : [[0, 60]];
+        parts.forEach(([dx, w], i) => {
+          const q = hash(h & 0xffff, i + 2), X = X0 + dx + 0.8, A = w - 1.6, B = T - 1.6, col = q % 7 === 0 ? tMix(t.col, t.stone, 0.42) : tMix(t.col, q & 8 ? t.stone : t.col2, (q >>> 4) % 4 * 0.13);
+          c.fillStyle = rgbaOf(hexOf(t.deep), 0.8); c.fillRect(X - 0.8, Y, w, T); c.fillStyle = col; rrOn(c, X, Y + 0.8, A, B, 3); c.fill();
+          c.fillStyle = rgbaOf(hexOf(tTint(t.stone, 0.35)), 0.5); rrOn(c, X + 1.5, Y + 1.4, A - 3, 2, 1); c.fill(); c.fillRect(X + A - 2.2, Y + 4, 1.2, B - 8); c.fillStyle = rgbaOf(hexOf(t.deep), 0.34); rrOn(c, X + 1, Y + B - 2.6, A - 2, 3, 1.4); c.fill(); c.fillRect(X + 0.6, Y + 3, 1.8, B - 6);
+          for (let j = 0; j < 4; j++) { c.fillStyle = (q >>> j) & 1 ? 'rgba(255,255,255,0.1)' : rgbaOf(hexOf(t.deep), 0.2); circleOn(c, X + 3 + (q >>> (j * 3)) % Math.max(1, Math.floor(A - 6)), Y + 6 + (q >>> (j * 4)) % 18, 0.8 + (q >>> j) % 3 * 0.5); c.fill(); }
+          if (q % 9 === 2) { c.strokeStyle = rgbaOf(hexOf(t.deep), 0.55); c.lineWidth = 1.1; c.beginPath(); c.moveTo(X + A * 0.3, Y + 1); c.lineTo(X + A * 0.42, Y + 11); c.lineTo(X + A * 0.34, Y + 18); c.lineTo(X + A * 0.46, Y + 28); c.stroke(); }
+          if (t.carve && w > 50 && q % 6 === 0) { const cx = X + A / 2, cy = Y + 15; c.lineWidth = 2; for (const [o, cc] of [[1, rgbaOf(hexOf(t.deep), 0.7)], [0, t.carve]]) { c.strokeStyle = cc; c.beginPath(); if (q & 64) { for (let u = 0; u < 9; u += 0.4) c.lineTo(cx + Math.cos(u) * u * 1.05, cy + o + Math.sin(u) * u * 0.95); } else { c.moveTo(cx - 18, cy + o + 7); for (const [x2, y2] of [[-18, -7], [-6, -7], [-6, 3], [6, 3], [6, -7], [18, -7], [18, 7]]) c.lineTo(cx + x2, cy + o + y2); } c.stroke(); } }
+        });
+      }
     } else if (kind === 'metal') {
       each(2, 2, (x, y, h) => { c.fillStyle = tMix(t.col, h & 1 ? t.stone : t.col2, 0.12 + (h >>> 3) % 3 * 0.1); rrOn(c, x + 1, y + 1, 58, 58, 3); c.fill(); c.strokeStyle = rgbaOf(hexOf(t.deep), 0.55); c.lineWidth = 1.6; c.stroke(); c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(x + 4, y + 2.2, 52, 1.6); for (const [i, j] of [[6, 6], [54, 6], [6, 54], [54, 54]]) { c.fillStyle = rgbaOf(hexOf(t.deep), 0.6); circleOn(c, x + i, y + j + 0.8, 2.1); c.fill(); c.fillStyle = t.stone; circleOn(c, x + i, y + j, 1.8); c.fill(); } if (h % 5 === 0) for (let i = 0; i < 4; i++) { c.fillStyle = rgbaOf(hexOf(t.deep), 0.6); rrOn(c, x + 16, y + 18 + i * 7, 28, 3, 1.5); c.fill(); } });
     }
@@ -310,10 +367,9 @@ const Terra = {
   // ----- the wall behind (def.back)
   backAt(x, y) { const b = G.level.def.back, r = b && b[clamp(y, 0, b.length - 1)]; const ch = r && r[clamp(x, 0, r.length - 1)]; return ch && ch !== '.' && ch !== ' ' ? ch : ''; },
   drawBack() { if (G.level.def.back && !artPlain()) this.draw(true); },
-  paintBack(c, X0, Y0) {
+  *paintBack(c, X0, Y0) {
     const B = (x, y) => !!this.backAt(x, y), a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1, kinds = new Set();
     for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) { const k = this.backAt(x, y); if (k) kinds.add(k); }
-    if (!kinds.size) return false;
     c.lineCap = 'round'; c.lineJoin = 'round';
     for (const k of kinds) {
       const t0 = this.look(TERRAIN_BACKS[k] || undefined), t = Object.assign({}, t0, { col: tMix(t0.col, t0.deep, 0.52), col2: tMix(t0.col2, t0.deep, 0.62), stone: tMix(t0.stone || t0.col, t0.deep, 0.5) });
@@ -326,12 +382,13 @@ const Terra = {
         const X = x * T, Y = y * T, D = 15, x2 = dx > 0 ? X + T - D : X, y2 = dy > 0 ? Y + T - D : Y, g = c.createLinearGradient(dx > 0 ? X + T : X, dy > 0 ? Y + T : Y, dx > 0 ? X + T - D : dx < 0 ? X + D : X, dy > 0 ? Y + T - D : dy < 0 ? Y + D : Y);
         g.addColorStop(0, rgbaOf(dk, 0.7)); g.addColorStop(1, rgbaOf(dk, 0)); c.fillStyle = g; c.fillRect(x2, y2, dx ? D : T + 0.4, dy ? D : T + 0.4);
       }
+      yield;
     }
-    return true;
   },
 
   // ----- live: tall tufts that sway, and part when a hero runs through them
   live() {
+    if (G.level.def.noTiles) return;
     if (artPlain() || stoneLook()) return;
     const t = this.look(); if (t.top !== 'grass' || t.mown) return;
     const V = Cam.view(), clock = reduceMotion ? 0 : G.clock, x0 = Math.floor(V.x / T), x1 = Math.ceil((V.x + V.w) / T), y0 = Math.max(1, Math.floor(V.y / T)), y1 = Math.min((G.level.rows || ROWS) - 1, Math.ceil((V.y + V.h) / T));
