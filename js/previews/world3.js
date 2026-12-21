@@ -15,8 +15,8 @@ function pw3Ball(v, id, x, y, o = {}) {
     v.line(0, -r, 1, -r - 4, '#3f8f5c', 1.6);
     ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(4, -r - 5, 4.5, 2.2, -0.5, 0, Math.PI * 2); ctx.fill();
   }
-  v.fillCircle(0, 0, r, '#fbfaf5');
-  ctx.save(); ctx.rotate(o.spin || 0); ctx.fillStyle = 'rgba(28,26,54,0.13)';
+  v.fillCircle(0, 0, r, o.fill || '#fbfaf5');
+  ctx.save(); ctx.rotate(o.spin || 0); ctx.fillStyle = o.dots || 'rgba(28,26,54,0.13)';
   for (let i = 0; i < 6; i++) { const a = i * 1.05; v.circle(Math.cos(a) * 6, Math.sin(a) * 6, 1.4); ctx.fill(); }
   ctx.restore();
   ctx.strokeStyle = col; ctx.lineWidth = 2.8; v.circle(0, 0, r); ctx.stroke();
@@ -298,50 +298,77 @@ definePreview('Bounce House', {
   },
 });
 
-// 3-3: the sails bat Bo back (bonk!), Pip waits for the gap, then sends him straight through to the cup
+// the polder behind: sky, clouds, the far town and tulip fields that run to it. storm: lead clouds, rain and a lake
+function pw3Polder(v, storm, hy, cam, t) {
+  const c = v.ctx, k = storm ? 'storm' : 'day';
+  pw3Pic(v, artSprite('pw3wm' + k, 320, 180, 0, 0, q => Brush.sky(q, 320, 180, WM_SKY[k], { seed: 5, streaks: storm ? 0 : 2 }), 2), 0, 0);
+  if (!storm) { c.fillStyle = 'rgba(255,248,214,0.5)'; v.circle(262, 34, 19); c.fill(); v.fillCircle(262, 34, 10, '#fffbe6'); }
+  const cp = storm ? { lite: '#8790a8', mid: '#5d6786', dark: '#39415f' } : { lite: '#ffffff', mid: '#e2ecf7', dark: '#9db6d6' };
+  for (let i = 0; i < (storm ? 9 : 5); i++) pw3Pic(v, artSprite('pw3wc' + (i & 1) + k, 130, 60, 65, 42, q => Brush.cloud(q, 0, 0, 92 + (i & 1) * 12, cp, 3 + (i & 1) * 5), 2), (((i * 97 + t * (storm ? 26 : 5) - cam * 0.03) % 440) + 440) % 440 - 60, (storm ? 6 : 26) + (i * 17 % 32), 0.6 + (i % 3) * (storm ? 0.3 : 0.18));
+  { const w = 1500 * 0.36; let x = -((cam * 0.03) % w); while (x > 0) x -= w; for (; x < 320; x += w) pw3Pic(v, wmHorArt(), x, hy, 0.36); }
+  if (storm) {
+    const g = c.createLinearGradient(0, hy, 0, 180); g.addColorStop(0, '#a9aca8'); g.addColorStop(0.3, '#5e6d86'); g.addColorStop(1, '#2d3c5c'); c.fillStyle = g; c.fillRect(0, hy, 320, 180 - hy);
+    for (let i = 0; i < 44; i++) { const u = v.rand(i + 3), y = hy + 2 + (180 - hy) * u * u; c.fillStyle = i % 3 ? 'rgba(255,255,255,0.32)' : 'rgba(20,34,64,0.3)'; c.fillRect((((v.rand(i) * 350 + t * (8 + 40 * u) - cam * 0.5 * u) % 350) + 350) % 350 - 16, y + Math.sin(t * 3 + i) * 1.6 * u, 6 + 16 * u, 0.7 + u); }
+    return;
+  }
+  const at = (x, p) => 160 + (x - cam) * p, D = 88, H1 = 180 - hy; c.fillStyle = '#6fb04a'; c.fillRect(0, hy, 320, H1);
+  const kind = i => i % 4 === 3 ? 0 : 1 + (((i * 7) % 5) + 5) % 5;
+  for (let i = Math.floor((cam - 1800) / D); i < (cam + 1800) / D; i++) { const k = kind(((i % 60) + 60) % 60); c.fillStyle = k ? Brush.dark(WM_COLS[k], 0.14) : '#7cba50'; c.beginPath(); c.moveTo(at(i * D, 0.03), hy); c.lineTo(at((i + 1) * D, 0.03), hy); c.lineTo(at((i + 1) * D, 1), 180); c.lineTo(at(i * D, 1), 180); c.fill(); }
+  for (const p of [0.12, 0.17, 0.23, 0.31, 0.41, 0.53, 0.67, 0.83, 1]) for (let i = Math.floor((cam - 170 / p) / D); i < (cam + 170 / p) / D; i++) { const k = kind(((i % 60) + 60) % 60); if (k) pw3Pic(v, wmRowArt(k), at(i * D, p), hy + H1 * p, p * D / 164); }
+  const g = c.createLinearGradient(0, hy - 10, 0, hy + 24); g.addColorStop(0, 'rgba(238,242,228,0)'); g.addColorStop(0.35, 'rgba(238,242,228,0.6)'); g.addColorStop(1, 'rgba(238,242,228,0)'); c.fillStyle = g; c.fillRect(0, hy - 10, 320, 34);
+}
+// a mill of the course, its foot at y0, drawn at zoom z; hot: the arm that carries someone
+function pw3Wheel(v, q, a, X, Y, z, hot) {
+  const c = v.ctx; pw3Pic(v, wmTower(q.kind, q.foot - q.y), X(q.x), Y(q.foot), z);
+  c.save(); c.translate(X(q.x), Y(q.y)); c.scale(z, z);
+  for (let k = 0; k < 4; k++) { pw3Pic(v, wmArmArt(q.kind, q.R), 0, 0, 1, a + k * Math.PI / 2); if (k === hot) { c.save(); c.rotate(a + k * Math.PI / 2); c.strokeStyle = 'rgba(255,246,200,0.9)'; c.lineWidth = 4; v.rr(q.R * 0.3, -11, q.R * 0.7 + 6, wmWd(q.R) + 20, 8); c.stroke(); c.restore(); } }
+  v.fillCircle(0, 0, q.R * 0.05 + 7, '#3a2a30'); v.fillCircle(0, 0, q.R * 0.03 + 4, v.c.gold); c.restore();
+}
+// Bo as a cheese, with a tail of light behind (back: earlier places, newest first)
+function pw3Cheese(v, x, y, o, back = []) {
+  const c = v.ctx; back.forEach((q, i) => { c.fillStyle = 'rgba(255,240,170,' + (0.5 - i * 0.06) + ')'; v.circle(q[0], q[1], 6 - i * 0.6); c.fill(); });
+  c.save(); c.translate(x, y); c.scale(0.92, 0.92); pw3Ball(v, 1, 0, 0, Object.assign({ fill: '#ffd34e', dots: 'rgba(176,110,20,0.7)' }, o)); c.restore();
+}
+
+// 3-3: Pip hits Bo, a cheese, up to a windmill; Bo grabs a sail and is flung to the flag. Then mill to mill through a storm
 definePreview('Windmill Way', {
-  blurb: 'Wait for a gap in the spinning windmill sails, then swing!',
-  loop: 7, still: 4.42,
+  blurb: 'Bo is a cheese! Grab the windmill sails and let go at the right moment.',
+  loop: 7.8, still: 2.02,
   draw(v, t) {
-    const gy = 156, cupX = 286, hubX = 166, hubY = 96, w = Math.PI * 2 / 7, ctx = v.ctx;
-    // one sail points straight down at t = 1.0 (the bonk) and the sails leave a gap at the bottom at t = 4.5
-    const ang = Math.PI / 2 + Math.PI / 3 + w * (t - 4.5);
-    v.sky(); v.sun(); v.clouds(24); v.hills(gy - 36);
-    v.ground(gy);
-    v.block(hubX - 15, hubY + 8, 30, 14);
-    // the mill turns all the time (one full turn per loop), lit up when it bats the ball
-    pw3Mill(v, hubX, hubY, ang, 3, 54, 6, t > 1.25 && t < 1.5);
-    const ballX0 = 60, ballY0 = gy - 10;
-    pw3Cup(v, cupX, gy, pw3Sunk(v, t, 7, 5.02), t / 1.75);
-    {
-      const s1 = pw3Swing(v, t, 0.2, 0.85, 0.6), s2 = pw3Swing(v, t, 3.15, 4.2, 0.75), sw = t < 3.15 ? s1 : s2;
-      const mood = (t > 0.2 && t < 0.85) || (t > 3.15 && t < 4.2) ? 'grit' : (t > 1.25 && t < 2.6) || t > 4.2 ? 'wow' : 'happy';
-      pw3Golfer(v, 0, 34, gy, t, 7, 5.02, mood, sw, ballX0, ballY0, 9);
-      if ((t > 0.2 && t < 0.87) || (t > 3.15 && t < 4.22)) pw3Meter(v, 8, gy - 52, sw.p);
-      if (t > 2.4 && t < 3.3) v.bubble('Wait...', 34, gy - 34, { size: 11 });
-      if (t > 3.9 && t < 4.5) v.bubble('Now!', 34, gy - 34, { size: 11 });
+    const c = v.ctx, two = t >= 4.1, name = 'Windmill Way', TAU = Math.PI * 2, M = WM_WHEELS;
+    if (!two) {
+      const z = 0.52, hit = 0.7, grab = 1.45, go = 2.25, land = 3.0, q = M[0], a0 = -2.95, a1 = -1.95 + 0, r = 138;
+      const armA = u => a0 + (u - grab) * (a1 + TAU - a0 - TAU) / (go - grab), P = u => {
+        if (u < hit) return [265, 1164]; const s = [q.x + Math.cos(a0) * r, q.y + Math.sin(a0) * r], e = [q.x + Math.cos(a1) * r, q.y + Math.sin(a1) * r];
+        if (u < grab) { const k = v.seg(u, hit, grab); return [v.lerp(265, s[0], k), v.lerp(1164, s[1], k) - 4 * k * (1 - k) * 66]; }
+        if (u < go) { const a = armA(u); return [q.x + Math.cos(a) * r, q.y + Math.sin(a) * r]; }
+        if (u < land) { const k = v.seg(u, go, land); return [v.lerp(e[0], 1270, k), v.lerp(e[1], 1168, k * k * 0.75 + k * 0.25) - 4 * k * (1 - k) * 26]; }
+        return [v.lerp(1270, 1368, v.ease.out(v.seg(u, land, 3.3))), 1168];
+      };
+      const [bx, by] = P(t), done = t > 3.32, cam = v.lerp(120, 950, v.ease.inOut(v.seg(t, 0.75, 3.05))), cy = 892 - 78 * v.ease.inOut(v.seg(t, 0.8, 1.7)) + 74 * v.ease.inOut(v.seg(t, 2.35, 3)), X = x => (x - cam) * z, Y = y => (y - cy) * z;
+      pw3Polder(v, false, 92, cam + 300, t);
+      const on = t >= grab && t < go; pw3Wheel(v, q, armA(t), X, Y, z, on ? 0 : -1);
+      pw3Land(v, name, 0, 1040, 1700, 320, cam, cy, z);
+      const sw = pw3Swing(v, t, 0.1, hit, 0.9); if (X(265) > -60) { v.hero(0, X(228), Y(1172), { s: 0.95, face: 1, mood: t < hit ? 'grit' : 'wow' }); if (t < hit + 0.7) pw3Club(v, X(228), Y(1172), 1, X(270), Y(1166), sw.off); }
+      for (let i = 0; i < 6; i++) { const a = a0 + (a1 - a0) * (i + 0.6) / 6, x = X(q.x + Math.cos(a) * r), y = Y(q.y + Math.sin(a) * r), at = grab + (go - grab) * (i + 0.6) / 6; if (t < at) v.star(x, y, 5.6, v.c.gold, Math.sin(t * 3 + i) * 0.14); else v.sparkle(x, y, v.seg(t, at, at + 0.35), '#fff4c0', 9); }
+      pw3Flag(v, X(1372), Y(1182), t, done, '1');
+      if (!done) { if (t < hit && t > 0.1) pw3Ring(v, X(265), Y(1164), sw.p); const back = []; if (t > hit + 0.1 && t < 3.05) for (let i = 1; i < 8; i++) { const w = P(Math.max(hit, t - i * 0.028)); back.push([X(w[0]), Y(w[1])]); } pw3Cheese(v, X(bx), Y(by), { spin: on ? armA(t) : t * 7 * (t > hit), lx: 1.4, ly: t < grab && t > hit ? -1 : 0.6 }, back); if (on) for (const s of [-1, 1]) v.fillCircle(X(bx) + s * 5 - 4, Y(by) - 9, 2.6, v.c.bo); }
+      else { const j = v.seg(t, 3.34, 3.66); v.hero(1, X(1320), Y(1183) + v.hop(j, 24) + (j >= 1 ? v.hop(v.phase(t, 0.42), 6) : 0), { s: 0.95, face: 1, mood: 'joy' }); v.confetti(X(1372), Y(1168), v.seg(t, 3.32, 4.1), 22); }
+      if (t > go && t < go + 0.6) v.text('Wheee!', X(q.x) + 6, Y(q.y) - 72 - 14 * v.seg(t, go, go + 0.6), 13, '#fff');
+    } else {
+      const u = t - 4.1, z = 0.46, r = 160, T = [[0.05, 0.75], [1.35, 2.05], [2.65, 3.4]], a0 = -2.7, a1 = -1.15, seg = T.findIndex(q => u < q[1]), P = w => {
+        for (let i = 0; i < 3; i++) { const q = M[5 + i], [g, o] = T[i]; if (w <= o) { if (w >= g || i === 0) { const a = a0 + (a1 - a0) * v.seg(w, g, o); return [q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, i, a]; } const p = M[4 + i], k = v.seg(w, T[i - 1][1], g), sx = p.x + Math.cos(a1) * r, sy = p.y + Math.sin(a1) * r, ex = q.x + Math.cos(a0) * r, ey = q.y + Math.sin(a0) * r; return [v.lerp(sx, ex, k), v.lerp(sy, ey, k) - 4 * k * (1 - k) * 40, -1, 0]; } }
+        const p = M[7], k = v.seg(w, 3.4, 3.9); return [p.x + Math.cos(a1) * r + 300 * k, p.y + Math.sin(a1) * r - 60 * k, -1, 0];
+      };
+      const [bx, by, on] = P(u), cam = v.lerp(M[5].x - 330, M[7].x - 300, v.ease.inOut(v.seg(u, 0.4, 3.2))), cy = 660, X = x => (x - cam) * z, Y = y => (y - cy) * z, fl = Math.max(0, 1 - Math.abs(u - 1.5) * 5) + Math.max(0, 1 - Math.abs(u - 1.78) * 9);
+      pw3Polder(v, true, 112, cam, t);
+      if (fl > 0) { c.fillStyle = 'rgba(214,226,255,' + 0.5 * Math.min(1, fl) + ')'; c.fillRect(0, 0, 320, 180); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); [[214, 0], [206, 22], [216, 30], [200, 58], [209, 64], [196, 112]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.moveTo(200, 58); c.lineTo(182, 76); c.lineTo(184, 88); c.stroke(); }
+      for (let i = 0; i < 3; i++) { const q = M[5 + i], [g, o] = T[i]; pw3Wheel(v, q, a0 + (u - g) * (a1 - a0) / (o - g), X, Y, z, on === i ? 0 : -1); }
+      pw3Land(v, name, 6660, 1200, 1300, 200, cam, cy, z);
+      const back = []; for (let i = 1; i < 8; i++) { const w = P(Math.max(0, u - i * 0.03)); back.push([X(w[0]), Y(w[1])]); } pw3Cheese(v, X(bx), Y(by), { spin: u * 5, lx: 1.4, ly: on < 0 ? 0.8 : -0.4 }, back); if (on >= 0) for (const s of [-1, 1]) v.fillCircle(X(bx) + s * 5 - 4, Y(by) - 9, 2.6, v.c.bo);
+      c.strokeStyle = 'rgba(214,226,255,0.42)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 70; i++) { const h = v.rand(i), x = ((h * 380 - u * 210 * (0.8 + h * 0.4)) % 380 + 380) % 380 - 20, y = (v.rand(i + 90) * 200 + u * 420 * (0.8 + h * 0.4)) % 200 - 10; c.moveTo(x, y); c.lineTo(x - 5, y + 11); } c.stroke();
     }
-    pw3Fade(v, t, 7, 0.5, tt => {
-      const done = tt > 5.02;
-      // the ball: a roll into the sails, batted back to the tee, then a fast roll through the gap
-      let bx = ballX0, by = ballY0, spin = 0, dizzy = false;
-      if (tt > 0.95 && tt < 1.25) { const k = v.seg(tt, 0.95, 1.25); bx = v.lerp(ballX0, 142, k); spin = k * 8; }
-      else if (tt >= 1.25 && tt < 2.1) { const k = v.seg(tt, 1.25, 2.1); bx = v.lerp(142, ballX0, v.ease.out(k)); by = ballY0 + v.hop(k, 22); spin = 8 - v.ease.out(k) * 8; dizzy = tt < 2.7; }
-      else if (tt >= 2.1 && tt < 2.7) dizzy = true;
-      else if (tt >= 4.23) {
-        if (tt < 4.6) { const k = v.seg(tt, 4.23, 4.6); bx = v.lerp(ballX0, 230, k); spin = k * 16; }
-        else { const k = v.ease.out(v.seg(tt, 4.6, 4.9)); bx = v.lerp(230, cupX, k); spin = 16 + k * 5; by = ballY0 + v.seg(tt, 4.9, 5.02) * 14; }
-      }
-      if (!done) pw3Ball(v, 1, bx, by, { spin, dizzy, lx: tt > 4.2 ? 1.8 : 1.2 });
-      pw3Pop2(v, 'BONK!', 150, 116, v.seg(tt, 1.25, 1.9), 15, '#ffb36b');
-      if (done) {
-        const pk = v.seg(tt, 5.15, 5.45);
-        pw3Pop(v, 1, cupX - 2, gy + (pk >= 1 ? v.hop(v.phase(tt - 5.45, 0.55), 7) : 0), pk, { face: -1, mood: 'joy' });
-        v.sparkle(cupX, gy - 8, v.seg(tt, 5.02, 5.4), '#fff', 10);
-        v.confetti(cupX, gy - 20, v.seg(tt, 5.05, 6.5));
-        pw3Pop2(v, 'IN!', cupX - 6, gy - 64, v.seg(tt, 5.1, 6.5), 20, v.c.gold);
-      }
-    });
+    pw3Veil(v, 1 - v.seg(t, 0, 0.18) + (two ? 1 - v.seg(t, 4.1, 4.28) : v.seg(t, 3.94, 4.1)) + v.seg(t, 7.62, 7.8));
   },
 });
 
