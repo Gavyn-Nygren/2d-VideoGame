@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+// Pictures along the way of a run the computer plays: look at a level as it is played, not only at its start.
+// Needs Playwright (require('playwright')) and Chromium.
+//
+//   node tools/lumen/film.js <level> <seconds,seconds,...> <out folder> [--x2] [--game=<folder of another copy of the game>] [--no-light]
+//   node tools/lumen/film.js 1-1 7,20,46,62 /tmp/film
+//
+// --x2 makes pictures twice as sharp (for people to look at). --game takes the pictures from another copy, such as a
+// worktree of main, for a "before" of the same moment. The run stops at the finish: later times show the last picture.
+'use strict';
+const path = require('path'), fs = require('fs');
+const { chromium } = require('playwright');
+
+const args = process.argv.slice(2), flags = args.filter(a => a.startsWith('--')), [code, list, out] = args.filter(a => !a.startsWith('--'));
+if (!code || !list || !out) { console.log('usage: film.js <level> <seconds,...> <out folder> [--x2] [--game=dir] [--no-light]'); process.exit(1); }
+const game = path.resolve((flags.find(f => f.startsWith('--game=')) || '').slice(7) || path.join(__dirname, '..', '..'));
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: flags.includes('--x2') ? 2 : 1 })).newPage();
+  page.on('pageerror', e => console.log('page error:', e.message));
+  page.on('console', m => { if (m.type() === 'error') console.log('page error:', m.text().slice(0, 300)); });
+  await page.goto('file://' + path.join(game, 'index.html') + (flags.includes('--no-light') ? '?lumen=0' : '?lumen=1'));
+  await page.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
+  await page.evaluate(c => {
+    window.requestAnimationFrame = () => 0;
+    const P = __pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === c);
+    if (i < 0) throw Error('no level ' + c);
+    document.getElementById('overlay').style.display = 'none';
+    G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0;
+  }, code);
+  let was = 0;
+  for (const s of list.split(',').map(Number)) {
+    await page.evaluate(n => {
+      const P = __pipbo, G = P.G;
+      for (let k = 0; k < n && G.mode === 'play'; k++) {
+        P.step(P.DT); G.clock += P.DT;
+        if (typeof HUD !== 'undefined' && HUD.title) HUD.title.t += P.DT; // (titles fade with the drawing, which stands still here)
+        if (k > n - 200 && k % 2) { if (P.heroAnim) for (const p of G.players) if (p.alive) P.heroAnim(p); if (P.updateParticles) P.updateParticles(P.DT * 2); }
+      }
+      for (let r = 0; r < 4; r++) P.render(1 / 60);
+    }, Math.round((s - was) * 120));
+    was = s;
+    await page.screenshot({ path: path.join(out, code + '-t' + String(s).padStart(5, '0') + '.png') });
+  }
+  await browser.close();
+})();
