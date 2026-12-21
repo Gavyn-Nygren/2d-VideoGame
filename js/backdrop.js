@@ -7,6 +7,8 @@
      clouds: { n, y: [top, bottom], w: [narrow, wide], pal, speed, par }
      layers: [ { par: 0.1,             how fast it slides (0 = never, 1 = with the ground)
                  w: 1.6,               its width in screens before it repeats
+                 tall: 0,              px it goes on above the picture (y down to -tall), for tree tops and cliffs that must
+                                       not end when the camera climbs
                  blur: 0,              out of focus by this many px (far layers and very near ones)
                  paint(c, w, h, R, p)  paint it; ground goes all the way down; p(x, half, fn) paints a prop so that it
                                        wraps round the strip's ends (= Brush.wrap)
@@ -34,7 +36,7 @@ const Backdrop = {
     const S = SCENES[name], sc = Math.max(1, Math.min(2.5, canvas.width / W));
     b = { S, sc, sky: this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), layers: [], front: [], clouds: [] };
     if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21); for (let i = 0; i < (q.n || 6); i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62; b.clouds.push({ x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)) }); } }
-    const mk = (L, i) => { const w = Math.round(W * (L.w || 1.5)), res = L.blur > 1.5 ? sc * 0.5 : sc; let cv = this.pic(w, H, res, c => L.paint(c, w, H, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn))); if (L.blur) cv = Brush.blur(cv, L.blur * res); return { L, w, cv }; };
+    const mk = (L, i) => { const w = Math.round(W * (L.w || 1.5)), res = L.blur > 1.5 ? sc * 0.5 : sc; const up = L.tall || 0; let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); L.paint(c, w, H, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); if (L.blur) cv = Brush.blur(cv, L.blur * res); return { L, w, cv }; };
     b.layers = (S.layers || []).map(mk); b.front = (S.front || []).map((L, i) => mk(L, i + 40));
     this.cache.set(k, b);
     return b;
@@ -46,9 +48,9 @@ const Backdrop = {
     return { s, ox: -(((cam * par) % wide) + wide) % wide, oy: Math.min(H * 0.62, up * par * 0.75) * s };
   },
   strip(q) {
-    const { s, ox, oy } = this.spot(q.L.par, q.w), y = H - H * s + oy, x0 = W / 2 + (ox - W / 2) * s;
+    const { s, ox, oy } = this.spot(q.L.par, q.w), y = H - H * s + oy, x0 = W / 2 + (ox - W / 2) * s, up = q.L.tall || 0;
     const m = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
-    for (let x = x0; x < W; x += q.w * s) if (x + q.w * s > 0) ctx.drawImage(q.cv, x, y, q.w * s + 0.6, H * s);
+    for (let x = x0; x < W; x += q.w * s) if (x + q.w * s > 0) ctx.drawImage(q.cv, x, y - up * s, q.w * s + 0.6, (H + up) * s);
     if (oy < 0 && q.L.below) { ctx.fillStyle = q.L.below; ctx.fillRect(0, y + H * s - 1, W, -oy + 2); }
     ctx.imageSmoothingEnabled = m;
   },
