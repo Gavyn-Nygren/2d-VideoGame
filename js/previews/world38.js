@@ -53,6 +53,17 @@ const pw38Beam = (v, x0, y0, x1, y1, col = '255,42,58') => {
   c.strokeStyle = 'rgba(' + col + ',0.95)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
 };
 
+// a painting kept as a picture (three times as sharp as the 320 x 180 scene), drawn at x, y
+const pw38Pics = {};
+const pw38Pic = (v, key, x, y, w, h, paint) => {
+  let q = pw38Pics[key];
+  if (!q) { q = pw38Pics[key] = document.createElement('canvas'); q.width = Math.ceil(w * 3); q.height = Math.ceil(h * 3); const c = q.getContext('2d'); c.scale(3, 3); c.lineJoin = 'round'; paint(c); }
+  v.ctx.drawImage(q, x, y, w, h);
+};
+// a row of Zero Tower's rooms (js/levels/world38/spy-art.js), s = size; and one of his guards
+const pw38Rooms = (v, key, kinds, x, y, w, h, s, lit) => kinds.forEach((k, i) => { const X = x + i * w * s; if (X < v.W && X + w * s > 0) pw38Pic(v, key + k + i, X, y, w * s, h * s, c => { c.scale(s, s); SPY.art.room(c, 2, 0, w - 4, h, k, i + 3, { lit: lit(i) }); }); });
+const pw38Goon = (v, x, y, o) => SPY.art.goon(x, y, o, v.ctx);
+
 // ===== BEGIN 38-1 Skyscraper Window Climb =====
 definePreview('Skyscraper Window Climb', {
   blurb: 'Climb the glass tower together: clamp when the searchlight passes, swing across the gaps.',
@@ -115,37 +126,29 @@ definePreview('Laser Vault Heist', {
 
 // ===== BEGIN 38-3 Air Vent Crawl =====
 definePreview('Air Vent Crawl', {
-  blurb: 'Crawl down through the dark ducts: one holds the torch, the other hacks the doors.',
-  loop: 4, still: 1.8,
+  blurb: 'Crawl down through the walls of the tower: one torch, one hacker, and a fire right behind you.',
+  loop: 4, still: 1.4,
   draw(v, t) {
-    const c = v.ctx;
-    c.fillStyle = '#05080a'; c.fillRect(0, 0, v.W, v.H);
-    // the duct (cut-away): a long run with a grate, the room below
-    c.fillStyle = '#2a3238'; c.fillRect(0, 50, v.W, 4); c.fillRect(0, 104, v.W, 4);
-    c.fillStyle = '#141a1e'; c.fillRect(0, 54, v.W, 50);
-    c.fillStyle = '#1a2026'; c.fillRect(0, 108, v.W, 72);
-    // a guard's torch coming up through a grate
-    const gx = 80 + Math.sin(t * 1.5) * 30;
-    c.fillStyle = '#3a4248'; for (let i = 0; i < 6; i++) c.fillRect(150 + i * 7, 104, 4, 4);
-    c.fillStyle = 'rgba(255,240,180,0.18)'; c.beginPath(); c.moveTo(gx + 6, 156); c.lineTo(150, 108); c.lineTo(192, 108); c.fill();
-    pw38Zero(v, gx, 172, { s: 0.9 });
-    // the torch cone from Pip onto the door panel
-    c.fillStyle = 'rgba(255,240,180,0.28)'; c.beginPath(); c.moveTo(118, 88); c.lineTo(250, 58); c.lineTo(250, 104); c.fill();
-    v.hero(0, 108, 102, { s: 1.0, face: 1, sq: 0.45 });
-    c.fillStyle = '#ffffcc'; v.circle(118, 88, 2); c.fill();
-    // the door and its panel with green arrows; Bo with the briefcase beside it
-    c.fillStyle = '#4e5960'; c.fillRect(256, 54, 10, 50);
-    c.fillStyle = '#0c1410'; v.rr(234, 62, 20, 14, 2); c.fill();
-    const n = Math.floor(v.phase(t, 4) * 5); const arr = ['◀', '▲', '▶', '▼'];
-    for (let i = 0; i < 4; i++) v.text(arr[i], 237 + i * 5, 69, 5, i < n ? '#5dff9a' : 'rgba(93,255,154,0.4)', 'center');
-    v.hero(1, 216, 102, { s: 1.0, face: 1, sq: 0.45 });
-    pw38Case(v, 200, 102, 0.8);
-    c.fillStyle = '#5dff9a'; v.circle(222, 92, 1.6); c.fill();
-    // two red eyes far back in the dark
-    const blink = v.phase(t, 2) > 0.9 ? 0.2 : 1;
-    c.fillStyle = 'rgba(255,40,40,' + 0.8 * blink + ')'; v.circle(18, 84, 2); c.fill(); v.circle(26, 84, 2); c.fill();
-    // the red alarm strobe
-    if (v.phase(t, 2) < 0.08) { c.fillStyle = 'rgba(255,30,40,0.22)'; c.fillRect(0, 0, v.W, v.H); }
+    const c = v.ctx, sc = v.phase(t, 4) * 3 * 178, bob = Math.sin(t * 16);
+    c.fillStyle = '#10161b'; c.fillRect(0, 0, v.W, v.H);
+    // the tower's rooms slide by above and below the duct
+    for (const q of [0, 1]) for (const o of [0, 534]) pw38Rooms(v, 'vent' + q, q ? ['boiler', 'kitchen', 'laundry'] : ['gallery', 'server', 'office'], -sc + o, q ? 104 : -47, 212, 120, 0.84, i => (i + q) % 2 === 0);
+    for (const o of [0, 534]) { pw38Goon(v, 110 - sc + o, 200, { s: 0.92, pose: 'startle', t }); pw38Goon(v, 470 - sc + o, 200, { s: 0.92, pose: 'startle', t: t + 1, face: -1 }); }
+    // the duct
+    const g = c.createLinearGradient(0, 54, 0, 106); g.addColorStop(0, '#1b242b'); g.addColorStop(0.5, '#4a5963'); g.addColorStop(1, '#2c373f'); c.fillStyle = '#0a0e12'; c.fillRect(0, 51, v.W, 58); c.fillStyle = g; c.fillRect(0, 57, v.W, 46);
+    for (const y of [53, 102]) { const q = c.createLinearGradient(0, y, 0, y + 6); q.addColorStop(0, '#dbe6ec'); q.addColorStop(1, '#55636e'); c.fillStyle = q; c.fillRect(0, y, v.W, 5.4); }
+    for (let i = -1; i < 9; i++) { const x = i * 44.5 - sc % 44.5; c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, 58, 1.2, 44); c.fillStyle = '#c3d0d8'; c.fillRect(x - 3, 50.5, 7, 9); c.fillRect(x - 3, 101, 7, 9); c.fillStyle = '#2b343c'; v.circle(x + 0.5, 55, 1.2); c.fill(); v.circle(x + 0.5, 105.5, 1.2); c.fill(); }
+    // dark ahead but for the torch
+    c.save(); c.beginPath(); c.rect(0, 58, v.W, 44); c.clip(); c.fillStyle = 'rgba(4,10,20,0.55)'; c.fillRect(0, 58, v.W, 44);
+    const b = c.createLinearGradient(196, 0, 318, 0); b.addColorStop(0, 'rgba(255,238,180,0.85)'); b.addColorStop(1, 'rgba(255,238,180,0)'); c.fillStyle = b; c.beginPath(); c.moveTo(196, 82); c.lineTo(320, 44); c.lineTo(320, 118); c.fill();
+    // the fire
+    for (let k = 0; k < 4; k++) { c.fillStyle = ['#8f1f12', '#f4601c', '#ffab2e', '#fff0a8'][k]; for (let i = 0; i < 7; i++) { const u = v.phase(t, 0.5, i * 0.17 + k * 0.1), x = 8 + i * 13 - k * 9 + u * 16 - (k > 2 ? 14 : 0); v.circle(x, 80 + Math.sin(i * 2.4 + t * 11 + k) * (16 - k * 2), (17 - k * 3.4) * (1.1 - u * 0.4)); c.fill(); } }
+    c.restore();
+    // the heroes, going as fast as they can
+    v.hero(1, 146, 102 - Math.abs(bob) * 2, { s: 1.12, face: 1, sq: 0.18, rot: 0.2, mood: 'wow' }); pw38Case(v, 131, 90 - Math.abs(bob), 1);
+    v.hero(0, 184, 102 - Math.abs(Math.cos(t * 16)) * 2, { s: 1.12, face: 1, sq: 0.18, rot: 0.2, mood: 'grit' }); c.fillStyle = '#c9d4dc'; v.rr(190, 80, 10, 5, 1.5); c.fill(); c.fillStyle = '#fffbe0'; c.fillRect(199, 79, 2.4, 7);
+    c.fillStyle = 'rgba(255,190,90,0.9)'; for (let i = 0; i < 9; i++) { const u = v.phase(t, 1, i * 0.13); v.circle(70 + u * 130, 66 + v.rand(i) * 34, 1.2 * (1 - u)); c.fill(); }
+    c.fillStyle = 'rgba(255,110,30,' + (0.1 + 0.03 * bob) + ')'; c.fillRect(0, 0, v.W, v.H);
   },
 });
 // ===== END 38-3 Air Vent Crawl =====
