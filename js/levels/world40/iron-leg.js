@@ -239,7 +239,7 @@ function ironLegBlocks(st, dt) {
       if (!p.alive || p.grounded && p.ground === b.solid) continue;
       if (p.y + p.h > y - b.h + 2 && p.y < y && p.x < b.x + b.w && p.x + p.w > b.x) { if (b.x > x0) p.x = b.x + b.w; else if (b.x < x0) p.x = b.x - p.w; }
     }
-    if (!b.done && G.players.every(p => (p.y + p.h) <= ironLegLedge(b.from + 1)[0] + 2)) { b.done = true; ironCelebrate(st, 0.5); ironSwap(st); }
+    if (!b.done && G.players.every(p => (p.y + p.h) <= ironLegLedge(b.from + 1)[0] + 2)) { b.done = true; ironCelebrate(st, 0.5); ironNext(st); }
   }
 }
 /* --- pistons --- */
@@ -270,7 +270,7 @@ function ironLegPistons(st, dt) {
       if (!p.alive || !p.grounded || Math.abs(p.y + p.h - ly) > 3 || !(p.input.act || p.pendingAct)) continue;
       if (Math.abs(p.x + p.w / 2 - q.lever) < 30) { q.locked = true; p.pendingAct = false; Sfx.play('ironlegLeverClunk'); ironPop(st, q.lever, ly - 50, 'CLUNK!', { size: 15 }); ironStats(st).lifts++; ironNews(st, 'Locked! Ride the far piston up.'); }
     }
-    if (!q.done && G.players.every(p => (p.y + p.h) <= ly + 2 && p.x + p.w / 2 < q.a + 4)) { q.done = true; ironCelebrate(st, 0.5); ironSwap(st); }
+    if (!q.done && G.players.every(p => (p.y + p.h) <= ly + 2 && p.x + p.w / 2 < q.a + 4)) { q.done = true; ironCelebrate(st, 0.5); ironNext(st); }
   }
 }
 /* --- the knee gate --- */
@@ -289,7 +289,7 @@ function ironLegGate(st, dt) {
     const s = ph.gateSolid;
     if (p.alive && p.x + p.w > s.x0 && p.x < s.x1 && p.y + p.h > s.y0 && p.y < s.y1) p.x = p.x + p.w / 2 < (s.x0 + s.x1) / 2 ? s.x0 - p.w : s.x1;
   }
-  if (!gt.done && G.players.every(p => p.x + p.w / 2 < G0.gate - 10 && Math.abs(p.y + p.h - gy) < 40)) { gt.done = true; ironCelebrate(st, 0.6); ironSwap(st); ironNews(st, 'Through the knee! Halfway up.'); }
+  if (!gt.done && G.players.every(p => p.x + p.w / 2 < G0.gate - 10 && Math.abs(p.y + p.h - gy) < 40)) { gt.done = true; ironCelebrate(st, 0.6); ironNext(st); ironNews(st, 'Through the knee! Halfway up.'); }
 }
 /* --- steam vents on some plates: they puff mid-swing on alternate strides --- */
 function ironLegVents(st, dt) {
@@ -367,7 +367,7 @@ function ironLegPlan(st) {
     const p = ps[id], o = ps[1 - id], l = L[id], cx = p.x + p.w / 2, s = ironLegStation(ph, l, p);
     const ahead = l > lo;
     if (s.kind === 'block') {
-      const b = s.b, climb = (ph.first + b.i) % 2, ly = ironLegLedge(l + 1);
+      const b = s.b, climb = ph.first, ly = ironLegLedge(l + 1);
       const up = L[1 - id] === l + 1;
       out[id] = up && !b.clamped ? { why: 'brace', x: Math.min(b.x + b.w + 12, IRONLEG.halfW - 12), hold: 'act', say: 'Keep bracing: ' + NAMES[1 - id] + ' pulls the clamp lever up there.' }
         : up || id === climb
@@ -375,7 +375,7 @@ function ironLegPlan(st) {
         : { why: 'brace', x: Math.min(b.x + b.w + 12, IRONLEG.halfW - 12), hold: 'act', say: 'Lean on the block (or hold ' + ironKey(id, 'act') + ' beside it): brace it!' };
       void ly;
     } else if (s.kind === 'piston') {
-      const q = s.q, rider = (ph.first + q.i) % 2;
+      const q = s.q, rider = ph.first;
       if (q.locked) out[id] = { why: 'lift', x: q.b + q.w / 2 };
       else out[id] = id === rider ? { why: 'ride', x: q.a + q.w / 2, say: 'Stand on the near piston and ride it up!' } : { why: 'press', x: q.b + q.w / 2, hold: 'down', say: 'When ' + NAMES[1 - id] + ' is on the near piston, crouch on the far one!' };
     } else if (s.kind === 'knee') {
@@ -436,7 +436,7 @@ function ironLegDrawSky(st) {
   // height: a cool sky deepening upward, the gulch sinking away below as they climb (slow parallax)
   const up = Math.max(0, Math.min(1, (-cy - 380) / 2100));
   const gr = ctx.createLinearGradient(0, 0, 0, 540);
-  gr.addColorStop(0, `rgba(120,142,160,${0.34 + up * 0.18})`); gr.addColorStop(0.55, 'rgba(160,176,182,0.08)'); gr.addColorStop(1, 'rgba(160,176,182,0)');
+  gr.addColorStop(0, `rgba(${Math.round(126 - up * 50)},${Math.round(188 - up * 36)},${Math.round(202 - up * 8)},${0.85 + up * 0.12})`); gr.addColorStop(0.45, `rgba(206,222,206,${0.6 + up * 0.2})`); gr.addColorStop(0.8, 'rgba(255,218,164,0.75)'); gr.addColorStop(1, 'rgba(250,200,146,0.8)');
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = gr; ctx.fillRect(0, 0, 960, 540); ctx.restore();
   const sink = (-cy - 380) * 0.16;
   SKETCH.blit(ctx, IRON_ART.gulch(0), 0, 40 + sink * 0.5);
@@ -451,8 +451,10 @@ function ironLegDrawSky(st) {
     const x = -((G.clock * sp) % 980), y = ((-cy * py + k * 260) % 900) - 200;
     for (const xx of [x, x + 980]) SKETCH.blit(ctx, IRON_ART.cloudBank(k), xx, y, { alpha: a });
   }
-  // birds wheeling far below
   const d = SKETCH.live(ctx, 4130, SKETCH.boil());
+  // balloons over the gulch, come to look: you climb past them
+  for (const [bx, by, s, i] of [[66, 330, 0.95, 0], [880, 620, 1.1, 1], [84, 960, 1.15, 3], [872, 1260, 0.9, 2]]) { const y = 540 - by + (-cy - 380) * 0.42; if (y > -40 && y < 680) IRON_ART.balloon(ctx, bx, y, G.clock, s, i); }
+  // birds wheeling far below
   SKETCH.birds(d, 760, 470 + sink * 0.4, 5, G.clock, { s: 3.5, spread: 140, spreadY: 26, w: 0.9, alpha: 0.6, seed: 9 });
   void K;
 }

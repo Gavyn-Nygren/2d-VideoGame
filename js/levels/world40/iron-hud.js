@@ -2,7 +2,7 @@
 'use strict';
 
 /* IRON_HUD.draw(g, s): s = { part (0..7), parts (8), cores (0..3), time (seconds), clangs, rivets, rivetsMax, title,
-   fade: [0..1 per corner, for a hero under it], dark (charcoal paper) }. Readability first: cream pills with an ink
+   fade: [0..1 per corner, for a hero under it], dark (charcoal paper), z (scale) }. Readability first: cream pills with an ink
    line, big stroke lettering. Pills are cached per text (SKETCH sheets) so the HUD costs a few blits a frame. */
 const IRON_HUD = {};
 // an inked paper pill with text, cached by its text
@@ -43,9 +43,10 @@ IRON_HUD.draw = (g, s) => {
   g.restore();
   // right: time, Clangs, rivets: cached paper pills by size, the numbers lettered live (they change every second)
   const t = s.time || 0, m = Math.floor(t / 60), sec = Math.floor(t % 60);
-  const tw = IRON_HUD.live(g, 948, 8, m + ':' + (sec < 10 ? '0' : '') + sec, 17, { align: 'right', alpha: fadeR });
-  IRON_HUD.live(g, 948 - tw - 4, 8, 'CLANGS ' + (s.clangs || 0), 13, { align: 'right', alpha: fadeR });
-  if (!s.versus) IRON_HUD.live(g, 948, 44, 'RIVETS ' + (s.rivets || 0) + '/' + (s.rivetsMax || 60), 12, { align: 'right', alpha: fadeR, col: '#6e4a12' });
+  const R = (W - HUD.right) / (s.z || 1);   // clear of the Menu button
+  const tw = IRON_HUD.live(g, R, 8, m + ':' + (sec < 10 ? '0' : '') + sec, 17, { align: 'right', alpha: fadeR });
+  IRON_HUD.live(g, R - tw - 4, 8, 'CLANGS ' + (s.clangs || 0), 13, { align: 'right', alpha: fadeR });
+  if (!s.versus) IRON_HUD.live(g, R, 44, 'RIVETS ' + (s.rivets || 0) + '/' + (s.rivetsMax || 60), 12, { align: 'right', alpha: fadeR, col: '#6e4a12' });
   void w;
 };
 // a pill whose text changes: the paper is a cached blank (by width), the letters are drawn live

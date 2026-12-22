@@ -29,7 +29,7 @@ IRON_ART.boilerWall = (chunk = 0) => {
       for (const [ya, yb] of [[-10, 150 + o1], [150 + o1, 300 + o2], [300 + o2, 452]]) {
         const bow = 14;
         const pts = [[xa, ya], [(xa + xb) / 2, ya - bow * 0.4], [xb, ya], [xb + 3, (ya + yb) / 2], [xb, yb], [(xa + xb) / 2, yb + bow * 0.4], [xa, yb], [xa - 3, (ya + yb) / 2]];
-        d.wash(pts, i % 2 ? '#3e3632' : '#463c35', { alpha: 0.55, off: 1.5, spread: 1.3, blooms: 1 });
+        d.wash(pts, IRON_LIGHT.plate('boiler', gi * 5 + Math.round(ya / 150) * 2 + (gi % 3)), { alpha: 0.62, off: 1.5, spread: 1.3, blooms: 2 });
         // chalk hatching where the light falls (the upper part of each plate), paper left dark below
         d.hatch(pts, { a: 62 + (i % 7) * 3, gap: 3.4, w: 0.6, alpha: 0.42, tone: (x, y) => 1.05 - (y - ya) / (yb - ya) * 0.9 - Math.hypot(x + X0 - 560 - chunk * 700, (y - 268) * 1.3) / 420 });
         d.outline(pts, { w: 1.5, corner: 40, alpha: 0.75, c: [(xa + xb) / 2, (ya + yb) / 2] });
@@ -56,7 +56,7 @@ IRON_ART.boilerWall = (chunk = 0) => {
       }
     }
     // the ceiling pipe (the jets hang off it): one long run joined across chunks, flanges at fixed world spacing
-    H.ironPipe(d, [[-20, 46], [300, 44 + chunk % 2], [640, 49], [980, 46]], 11, { flanges: [0.08, 0.31, 0.55, 0.79], col: '#6b7d70', alpha: 0.6 });
+    H.ironPipe(d, [[-20, 46], [300, 44 + chunk % 2], [640, 49], [980, 46]], 11, { flanges: [0.08, 0.31, 0.55, 0.79], col: '#5fa08c', alpha: 0.75 });
     // each chunk gets its own furniture, so the corridor never repeats
     const F = [
       { pipe2: [[-20, 96], [180, 98], [260, 120], [330, 122], [420, 100], [520, 100]], gauges: [[380, 150, 14], [420, 162, 10]], chains: [470], stencil: ['MIND THE STEAM', 300, 250], cobweb: true },
@@ -65,8 +65,8 @@ IRON_ART.boilerWall = (chunk = 0) => {
       { pipe2: [[100, 100], [400, 104], [460, 132], [980, 130]], bundle: 160, chute: 640, chains: [380, 830], gauges: [[540, 170, 15], [578, 182, 10]], stencil: ['PRESSURE', 800, 244] },
       { pipe2: [[-20, 130], [300, 128], [360, 104], [520, 102]], gauges: [[160, 150, 13]], chains: [60], stencil: ['CORE 1', 380, 300] },
     ][chunk] || {};
-    if (F.pipe2) H.ironPipe(d, F.pipe2, 6, { flanges: [0.3, 0.75], col: '#7a5a48', alpha: 0.55 });
-    if (F.bundle != null) for (let k = 0; k < 3; k++) H.ironPipe(d, [[F.bundle + k * 16, -10], [F.bundle - 2 + k * 16, 200], [F.bundle + 2 + k * 16, 452]], 6, { flanges: [0.2 + k * 0.1, 0.65], col: k === 1 ? '#7a5a48' : '#6b7d70', alpha: 0.5 });
+    if (F.pipe2) H.ironPipe(d, F.pipe2, 6, { flanges: [0.3, 0.75], col: '#c0703c', alpha: 0.75 });
+    if (F.bundle != null) for (let k = 0; k < 3; k++) H.ironPipe(d, [[F.bundle + k * 16, -10], [F.bundle - 2 + k * 16, 200], [F.bundle + 2 + k * 16, 452]], 6, { flanges: [0.2 + k * 0.1, 0.65], col: k === 1 ? '#c0703c' : '#5fa08c', alpha: 0.7 });
     for (const [gx, gy, r] of F.gauges || []) {
       d.solid(SKETCH.ell(gx, gy, r, r, 16), { kind: 'dawn' });
       d.ellipse(gx, gy, r, r, { w: 1.8, col: S_INKDARK() });
@@ -100,7 +100,7 @@ IRON_ART.boilerWall = (chunk = 0) => {
       const tx = F.tank, ty = 170, tw = 220, th = 90;
       const tank = [[tx, ty], [tx + tw, ty], [tx + tw + 30, ty + th / 2], [tx + tw, ty + th], [tx, ty + th], [tx - 30, ty + th / 2]];
       d.solid(tank, { kind: 'dark', curve: true });
-      d.shape(tank, { fill: '#5a463c', w: 2.4, curve: true, hatch: { a: 0, gap: 2.6, w: 0.55, alpha: 0.6, tone: (x, y) => 1 - Math.abs(y - ty - th * 0.3) / (th * 0.7) } });
+      d.shape(tank, { fill: '#a0583a', w: 2.4, curve: true, hatch: { a: 0, gap: 2.6, w: 0.55, alpha: 0.6, tone: (x, y) => 1 - Math.abs(y - ty - th * 0.3) / (th * 0.7) } });
       for (const bx of [tx + 30, tx + tw - 30]) { d.stroke([[bx, ty + 2], [bx + 2, ty + th / 2], [bx, ty + th - 2]], { w: 1.4, curve: true }); d.rivets(bx, ty + 8, bx, ty + th - 8, 6, { r: 1.3 }); }
       H.ironStencil(d, 'NO 2', tx + tw / 2, ty + th / 2 + 4, 16);
       for (const sx of [tx + 40, tx + tw - 40]) d.stroke([[sx, ty + th], [sx - 10, ty + th + 40], [sx + 10, ty + th + 40]], { w: 2 });

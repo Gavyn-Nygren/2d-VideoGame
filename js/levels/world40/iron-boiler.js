@@ -135,8 +135,8 @@ function ironBoilerLeap(st) {
   if (ph.n < 5) {
     const nx = K.valves[ph.n + 1];
     if (dash.alive && dash.grounded && Math.abs(dash.x + dash.w / 2 - nx) < 46) {
-      ph.n++; ph.holder = dash.id; ironSwap(st); ironCelebrate(st, 0.3);
-      ironNews(st, ph.n === 5 ? 'Last valve! Hold it so ' + NAMES[1 - dash.id] + ' can get through.' : 'Valve ' + (ph.n + 1) + ' of 6. Swap: now ' + NAMES[dash.id] + ' holds.');
+      ph.n++; ph.holder = dash.id; ironNext(st); ironCelebrate(st, 0.3);
+      ironNews(st, ph.n === 5 ? 'Last valve! Hold it so ' + NAMES[1 - dash.id] + ' can get through.' : 'Valve ' + (ph.n + 1) + ' of 6! ' + NAMES[dash.id] + ' holds it, ' + NAMES[1 - dash.id] + ' runs past.');
     }
   } else if (dash.alive && dash.x + dash.w / 2 > K.valves[5] + K.zone + 20) {
     ph.n = 6; ironCelebrate(st, 0.5); ironNews(st, 'The core! Turn both wheels together.'); Sfx.play('ironboilerCageWheel');
@@ -217,6 +217,11 @@ function ironBoilerDrawBack(st) {
   d.dark = true;
   ironScreen(st, () => SKETCH.paper(ctx, 'dark'));
   for (let k = 0; k < 5; k++) { const x = k * 960; if (x > cx + W || x + 960 < cx) continue; SKETCH.blit(ctx, IRON_ART.boilerWall(k), x, K.camY); }
+  // the firelight: a warm wash up the walls from the fire bed, fire doors between the valves, daylight in at the portholes
+  const t = G.clock, breath = 0.85 + 0.08 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9);
+  IRON_LIGHT.pools('boiler:floor', cx, K.camY, W, H, [[80, 470, 330, '255,120,46', 0.34, 0.8], [480, 480, 420, '255,132,50', 0.36, 0.7], [880, 470, 330, '255,120,46', 0.34, 0.8]], breath);
+  for (const x of [1220, 1900, 3260]) if (Math.abs(x - cx - 480) < 700) IRON_LIGHT.port(x, -214, t + x);
+  for (const x of [540, 2700]) if (Math.abs(x + 20 - cx - 480) < 800) IRON_LIGHT.shaft(ctx, [[x - 32, -280], [x + 70, -240], [x + 210, 0], [x + 10, 0]], x < 1000 ? '150,196,226' : '244,170,196', 0.34);
   // portholes onto the old worlds, the furnace at the core
   for (const [x, w] of [[560, 'hollow'], [2700, 'candy']]) if (Math.abs(x - cx - 480) < 700) SKETCH.blit(ctx, IRON_ART.porthole(w), x, -264);
   const fx = K.core.fx;
@@ -225,6 +230,9 @@ function ironBoilerDrawBack(st) {
     if (!ph.core.cold) IRON_ART.flames(ctx, fx, -182, 70, G.clock);
   }
   for (let k = 0; k < 5; k++) { const x = k * 960; if (x > cx + W || x + 960 < cx) continue; SKETCH.blit(ctx, IRON_ART.boilerFloor(), x, K.camY); }
+  // the fire bed glowing up through the girders
+  IRON_LIGHT.coals(cx - 10, cx + W + 10, 22, 72, t);
+  IRON_LIGHT.sparks(cx, cx + W, 80, -170, t, 26);
   // the stretches: nozzles along the ceiling pipe, the jets, the floor vents, the SAFE arches
   for (const J of ph.jets) {
     const s = ironBoilerStretch(J.j);
@@ -307,7 +315,7 @@ IRON_PHASES.boiler = {
   drawTop(st) { ironBoilerDrawTop(st); },
   music() { return { song: 'ironworks', amb: 'ironBelly' }; },
   stat(st) { const s = st.stats.boiler; return s ? { label: 'Valve kicks', value: s.kicks || 0 } : null; },
-  leave() { for (const k of ['iron:boiler', 'iron:furnace', 'iron:porthole', 'iron:valve', 'iron:nozzle', 'iron:embercage']) SKETCH.forget(k); },
+  leave() { for (const k of ['iron:boiler', 'iron:furnace', 'iron:porthole', 'iron:valve', 'iron:nozzle', 'iron:embercage']) SKETCH.forget(k); IRON_LIGHT.forget(); },
 };
 
 /* --- sounds --- */

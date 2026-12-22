@@ -5,7 +5,7 @@
    "He's taking the last giant stone. One pushes it on logs, the other moves the logs to the front."
    The Time Thief dragged the last great sarsen stone away from the half-built circle: 25 tons, far too heavy for his
    claw to lift. Pip and Bo roll it home on log rollers across Salisbury Plain: about 3.7 screens to the right, a
-   gentle side-scroll that follows the stone, in 3 LEGS with a rest post between them where the jobs swap.
+   gentle side-scroll that follows the stone, in 3 LEGS with a rest post between them.
 
    THE STONE AND ITS LOGS (the heart of the puzzle).
    - The stone (192 px long) lies on 4 log rollers. Like real rollers, a log under the stone moves at HALF the stone's
@@ -14,8 +14,8 @@
      nose (the telegraph); with no log there the nose drops: "Thud!" (it never tips over and never hurts; it waits).
    - If the stone is stuck with every log trapped under its back half, the rearmost one squeezes out by itself after
      0.7 s, so there is always a log to fetch.
-   JOBS (strict, so one player alone can never move the stone; they swap at each rest post; room field 'first' says
-   who pushes first: Bo, in this era).
+   JOBS (strict, so one player alone can never move the stone; one each for the whole era; room field 'first' says who
+   pushes: Bo, in this era).
    - The PUSHER leans on the stone: hold toward it at its back end (hold right). 41 px/s on the flat, 32 uphill.
      The pusher's action button is "shoo" (sheep, the Thief's claw). The pusher can't carry logs.
    - The ROLLER fetches logs: the action GRABS a log lying free on the ground (within 40 px), then hop up on the stone
@@ -491,19 +491,18 @@ function tthHengeStone(st, dt) {
   // the end of a leg
   if (!tow && S.x >= lim.x - 0.01) { if (lim.why === 'post') tthHengeRest(st); else if (lim.why === 'hole') tthHengeTipIn(st); }
 }
-// a rest post: checkpoint, a breather, jobs swap
+// a rest post: checkpoint and a breather
 function tthHengeRest(st) {
   const ph = st.ph, S = ph.stone, s = tthStats(st), ps = G.players;
   s.legT.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.legT0 = st.phT;
   ph.leg++; ph.backStop = S.x; S.v = 0; S.run = false; ph.progT = 0;
   for (const p of ps) { const P = ph.P[p.id]; if (P.log) { tthHengeLetFall(st, P.log, tthHengeCx(p), p.y - 12); P.log.by = -1; P.log = null; } }
   tthHengeTopUp(st);
-  ph.pusher = 1 - ph.pusher;
-  tthCelebrate(st, 1.8); tthSwap(st); Sfx.play('tthHengeFlag');
+  tthCelebrate(st, 1.8); tthNext(st); Sfx.play('tthHengeFlag');
   const px = S.x + S.hw + 14;
   for (let k = 0; k < 14; k++) confetti(px - 40 + k * 6, tthHengeBase(px) - 90);
   tthNews(st, TTHHENGE_FACTS[ph.leg - 1], false, 6);
-  ph.jobT = 1.6; ph.tipT = [{}, {}];
+  ph.tipT = [{}, {}];
   tthReact(st, 'shocked', ph.leg === 1 ? 'Up the hill already?! Mud and sheep next!' : 'Bah! The big hill will stop you!', 2.4);
 }
 function tthHengeJobHints(st) {
@@ -957,7 +956,7 @@ tthRoom('henge', {
       howTo: ['Grab a log behind the stone, hop over it and drop the log in front.'] },
   },
   act: { label: 'grab', labels: ['grab', 'shoo'] },
-  tip: 'One pushes the giant stone. The other carries each log from the back to the front. Swap at every post!',
+  tip: 'One pushes the giant stone. The other carries each log from the back to the front.',
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move · push <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move · push <kbd>↑</kbd> jump', padJump: 'jump', padDown: 'left / right: walk, push, haul' },
   map: TTH_EMPTY_MAP, noTiles: true,
   cam: { zoom: 1.24, min: 1, look: 30, pad: [120, 60], leash: false, y: 0.7 },

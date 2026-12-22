@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 30-1 The Time Thief, era 'moon' (Moon Landing, 1969). */
 'use strict';
 
-/* The lander has two jobs and the era hands them out (they swap at both beacons), so the brain plays whichever job
+/* The lander has two jobs and the era hands them out, so the brain plays whichever job
    its player has right now (S.ph.pilot) and never has to choose. It reads only what is on the screen: the lander's
    speed and place, the rocks' gaps and canyon passes that have scrolled into view (S.ph.gates: where the gap is and
    how wide), a geyser's state and rhythm, the beacon ring, the pad, the fuel gauges and the fuel cells.

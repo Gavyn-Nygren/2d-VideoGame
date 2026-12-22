@@ -83,7 +83,11 @@ const RAIL = {
     const q = st.truck, P = G.players[1], I = P.input; q.t += dt; q.cd = Math.max(0, q.cd - dt); q.sp += (q.v - q.sp) * Math.min(1, dt * 8); const press = SEA.pressed(P);
     if (q.st === 'hop') { q.v = 0; return; } if (q.st !== 'go') return;
     const T = this.len(st), gap = T - st.tr.s, up = I.up || I.jump, down = I.down;
-    if (q.diz > 0) { q.diz -= dt; q.v = 0; return; }
+    if (q.diz > 0) {
+      // a bonk with the train right behind: the train backs off first, so there is always room for a new try
+      if (q.back > 0) { q.diz = Math.max(q.diz, 0.2); st.tr.v = -260; st.tr.clunk = 0.2; const n = Math.min(q.back, Math.floor((gap - 96) / this.DS)); if (n > 0) { q.back -= n; this.unlay(st, n); } if (st.tr.s < this.trainLen(st) + 20) q.back = 0; }
+      q.diz -= dt; q.v = 0; return;
+    }
     const far = st.fin === 'build', want = st.zone === 5 ? 305 : 325; let u = far ? 290 : clamp(st.tr.v + (want - gap) * 2.2, gap > 540 ? 0 : 135, 470); if (st.t < 0.9) u = 0; q.v = u; const ds = u * dt; if (ds <= 0) return;
     if (press && !q.loop) { if (q.cd > 0) Sfx.play('wtNo'); else if (this.room(st, q)) { q.loop = { x: q.x, y: q.y, a: q.a, g: 0, s0: T }; Sfx.play('wtLoop'); } else { Sfx.play('wtNo'); FX.word('No room!', q.x, q.y - 60, '#ffffff', 18); q.cd = 0.4; } }
     if (q.loop) {
@@ -111,9 +115,15 @@ const RAIL = {
     if (st.castle > 0.5) { const d = st.drag, e = Math.hypot(q.x - d.x, q.y - 16 - d.y); if (e < d.r + 22 && q.x < d.x + 10) { d.snap = 0.5; return this.bonk(st, d); } }
     return false;
   },
+  // (the same thing again: more track breaks off each time, until there is room to get over or under it)
   bonk(st, s) {
-    const q = st.truck, T = st.tk, gap = this.len(st) - st.tr.s; q.diz = 0.6; q.hits++; q.t = 0; st.bonks++; const n = Math.floor(clamp(gap - 96, 0, 128) / this.DS), x = q.x, y = q.y; if (gap < 150) { st.tr.v = -150; st.tr.clunk = 0.4; } for (let i = 0; i < n; i++) { if (i % 3 === 0) this.bit(st, 'plank', T.x[T.x.length - 1], T.y[T.x.length - 1] - 6, -90 + Math.random() * 120, -330 - Math.random() * 200); T.x.pop(); T.y.pop(); T.a.pop(); T.k.pop(); }
-    const e = T.x.length - 1; q.x = T.x[e]; q.y = T.y[e]; q.a = T.a[e]; q.f = 0; st.pil = st.pil.filter(p => p.n <= e); st.loops = st.loops.filter(l => l.s1 <= e * this.DS); Sfx.play('wtBonk'); FX.hit(x + 16, y - 16, { word: s === st.drag ? 'SNAP!' : 'CLONK!' }); fxShake(0.16); rumble(1, 0.4, 0.3, 140); return true;
+    const q = st.truck, gap = this.len(st) - st.tr.s, x = q.x, y = q.y; q.diz = 0.6; q.hits++; q.t = 0; st.bonks++; q.same = s === q.hit && st.t - q.hitT < 6 ? q.same + 1 : 0; q.hit = s; q.hitT = st.t; const all = Math.min(448, 128 + 96 * q.same), n = Math.floor(clamp(gap - 96, 0, all) / this.DS); q.back = all / this.DS - n; if (gap < 150) { st.tr.v = -150; st.tr.clunk = 0.4; } this.unlay(st, n);
+    Sfx.play('wtBonk'); FX.hit(x + 16, y - 16, { word: s === st.drag ? 'SNAP!' : 'CLONK!' }); fxShake(0.16); rumble(1, 0.4, 0.3, 140); return true;
+  },
+  // the last n points of track break off and the layer stands at the new end
+  unlay(st, n) {
+    const q = st.truck, T = st.tk; for (let i = 0; i < n; i++) { if (i % 3 === 0) this.bit(st, 'plank', T.x[T.x.length - 1], T.y[T.x.length - 1] - 6, -90 + Math.random() * 120, -330 - Math.random() * 200); T.x.pop(); T.y.pop(); T.a.pop(); T.k.pop(); }
+    const e = T.x.length - 1; q.x = T.x[e]; q.y = T.y[e]; q.a = T.a[e]; q.f = 0; st.pil = st.pil.filter(p => p.n <= e); st.loops = st.loops.filter(l => l.s1 <= e * this.DS);
   },
   bit(st, k, x, y, vx, vy, o) { if (st.bits.length < 70) st.bits.push(Object.assign({ k, x, y, vx, vy, a: Math.random() * 6, va: (Math.random() - 0.5) * 14, t: 0, c: Math.random() * 8 | 0 }, o)); },
 
