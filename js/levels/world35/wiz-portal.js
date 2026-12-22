@@ -28,9 +28,9 @@
    FAILS: only a fall outside is an Oops (back on the ledge in a second). GOLD HELP when one chime takes longer than
    WIZPO.goldT s: wide doors, easy chimes, and an arrow at the right frame.
    Stats (st.stats.portal): doors, trips, falls.   Names: wizPo* / WIZPO*.   Pictures: art-portal.js (WZPORTAL).
-   The exam uses WIZPO.reach, WIZPO.life, wizPoDrawDoor and the sounds. */
+   The exam uses WIZPO.reach, WIZPO.life, WIZPO.climb and the sounds. */
 const WIZPO = {
-  reach: 330, life: 8,                                            // (the exam's doors)
+  reach: 330, life: 8, climb: 150,                                // (the exam's doors and its ladder)
   fly: 400, flyAcc: 2600, pick: 118,                              // the chalk: speed, how near a frame must be
   half: 34, minUp: 600, minSide: 430, minDown: 320, cap: 1250,    // a door: half its width, the slowest way out, the fastest
   diveV: 900, hop: 430, slow: 700, transit: 0.09, chimeR: 36, smash: 780, goldT: 32,
@@ -435,8 +435,6 @@ function wizPoCoast(st, dt) {
   if (!ph.loop && !ph.trans && !ph.fire && !ph.stuck && !ph.go) wizBody(j, dt, ph.solids, { still: true });
   wizPoCam(st, dt || 0);
 }
-// the exam draws its doors with this: kind 'in' or 'out'
-function wizPoDrawDoor(x, y, kind, t, life, pad) { WZPORTAL.examDoor(x, y, kind, t, life, pad); }
 
 WIZ_PHASES.portal = {
   setup(st, L) { wizPoSetup(st, L); },

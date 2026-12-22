@@ -177,7 +177,7 @@ const WZPORTAL = (() => {
   function floors(st, t) {
     const ph = st.ph; for (const k of rooms(st)) {
       const P = PL[k]; P.plats.forEach(([a, b, v], i) => { const fl = i === 0 && !P.open; blitSprite(slab(k, b - a, fl ? 'floor' : 'ledge'), P.x + a, P.y - v); });
-      if (k === 3) { const x = P.x + 360, y = P.y - 20; ctx.fillStyle = 'rgba(8,30,34,0.35)'; ctx.fillRect(P.x, y + 24, 720, 8); void x; }
+      
       if (k === 1) wheel(ph, t);
     }
   }
@@ -302,13 +302,13 @@ const WZPORTAL = (() => {
   }
   // silly things the DRAWER scribbles in the air
   const DOODLE = [() => { circle(0, 0, 15); ctx.moveTo(-5, -4); ctx.lineTo(-5, -2); ctx.moveTo(5, -4); ctx.lineTo(5, -2); ctx.moveTo(7, 4); ctx.arc(0, 3, 7, 0.1, 3); }, () => star(ctx, 0, 0, 17), () => { ctx.beginPath(); ctx.moveTo(-12, 12); ctx.lineTo(-12, -6); ctx.lineTo(-8, -15); ctx.lineTo(-3, -8); ctx.lineTo(3, -8); ctx.lineTo(8, -15); ctx.lineTo(12, -6); ctx.lineTo(12, 12); ctx.closePath(); ctx.moveTo(-6, 0); ctx.lineTo(-5, 0); ctx.moveTo(5, 0); ctx.lineTo(6, 0); ctx.moveTo(-3, 5); ctx.lineTo(0, 7); ctx.lineTo(3, 5); }, () => { ctx.beginPath(); ctx.moveTo(-14, 14); ctx.lineTo(-14, -2); ctx.lineTo(0, -15); ctx.lineTo(14, -2); ctx.lineTo(14, 14); ctx.closePath(); ctx.moveTo(-4, 14); ctx.lineTo(-4, 4); ctx.lineTo(4, 4); ctx.lineTo(4, 14); }, () => { ctx.beginPath(); ctx.moveTo(0, 14); ctx.bezierCurveTo(-26, -4, -10, -20, 0, -7); ctx.bezierCurveTo(10, -20, 26, -4, 0, 14); }, () => { ctx.beginPath(); ctx.ellipse(-2, 0, 13, 8, 0, 0, TAU); ctx.moveTo(11, 0); ctx.lineTo(19, -7); ctx.lineTo(19, 7); ctx.lineTo(11, 0); ctx.moveTo(-9, -2); ctx.lineTo(-8, -2); }];
-  function doodles(ph, t) { ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (const q of ph.doodles) { const u = Math.min(1, q.t / 0.2); ctx.save(); ctx.globalAlpha = clamp((5 - q.t) / 1.4, 0, 1); ctx.translate(q.x, q.y); ctx.scale(u, u); ctx.rotate(Math.sin(q.t * 2) * 0.08); DOODLE[q.k % 6](); ctx.strokeStyle = 'rgba(20,24,40,0.4)'; ctx.lineWidth = 5.4; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); } void t; }
+  function doodles(ph) { ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (const q of ph.doodles) { const u = Math.min(1, q.t / 0.2); ctx.save(); ctx.globalAlpha = clamp((5 - q.t) / 1.4, 0, 1); ctx.translate(q.x, q.y); ctx.scale(u, u); ctx.rotate(Math.sin(q.t * 2) * 0.08); DOODLE[q.k % 6](); ctx.strokeStyle = 'rgba(20,24,40,0.4)'; ctx.lineWidth = 5.4; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); } }
 
   /* ---------- the hooks ---------- */
   function back(st) { const ph = st.ph, t = G.clock, R = rooms(st); if (!ph.view) return; if (ph.mode === 'done') school(ph, t); for (const k of R) drawRoom(st, k, t, !!ph.go); exits(st, t); Lumen.mark(); }
   function things(st) {
     const ph = st.ph, t = G.clock; if (!ph.view) return; ctx.lineJoin = 'round'; floors(st, t); if (ph.place === 4 || ph.go) belfry(st, t); if (ph.place === 2 || (ph.go && ph.place === 1)) gargoyle(ph, t); if (ph.place === 3) clockHand(ph, t);
-    frames(st, t); if (ph.place === 1) pendulum(ph, t); if (!ph.go) chimes(st, t); doodles(ph, t); drawer(st, t); diver(st, t);
+    frames(st, t); if (ph.place === 1) pendulum(ph, t); if (!ph.go) chimes(st, t); doodles(ph); drawer(st, t); diver(st, t);
   }
   function top(st) { const ph = st.ph; if (ph.mode === 'done') party(ph, G.clock); }
   // midnight: big fireworks in the sky behind the arches ...
@@ -329,10 +329,10 @@ const WZPORTAL = (() => {
 
   // a small clock in the corner: an hour lights up for every chime, three stars for the strikes
   function hud(st) {
-    if (st.cut) return; const ph = st.ph, t = G.clock, z = wizBig() ? 1.35 : 1; ctx.save(); ctx.translate(52 * z, 116 * z); ctx.scale(z, z); WZA.pill(-38, -36, ph.place === 4 ? 196 : 76, 76, 20);
+    if (st.cut) return; const ph = st.ph, z = wizBig() ? 1.35 : 1; ctx.save(); ctx.translate(52 * z, 116 * z); ctx.scale(z, z); WZA.pill(-38, -36, ph.place === 4 ? 196 : 76, 76, 20);
     ctx.fillStyle = '#fff4dc'; ctx.strokeStyle = BRASS; ctx.lineWidth = 3; circle(0, 2, 30); ctx.fill(); ctx.stroke(); for (let i = 0; i < 12; i++) { const a = (i + 1) * TAU / 12 - TAU / 4, on = i < ph.woke, nw = i === ph.woke - 1 && ph.tT < 0.5; ctx.fillStyle = on ? '#e89a1c' : 'rgba(60,50,60,0.24)'; circle(Math.cos(a) * 22, 2 + Math.sin(a) * 22, on ? 4.4 + (nw ? 3 : 0) : 2.6); ctx.fill(); }
     const m = ph.woke / 12 * TAU - TAU / 4; ph._ha = ph._ha == null ? m : ph._ha + (m - ph._ha) * 0.12; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(Math.cos(ph._ha) * 14, 2 + Math.sin(ph._ha) * 14); ctx.stroke(); ctx.fillStyle = INK; circle(0, 2, 3); ctx.fill();
-    if (ph.place === 4) for (let i = 0; i < 3; i++) { const on = i < ph.strikes; ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,0.2)'; star(ctx, 58 + i * 36, 3, on ? 14 : 12); ctx.fill(); } ctx.restore(); void t;
+    if (ph.place === 4) for (let i = 0; i < 3; i++) { const on = i < ph.strikes; ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,0.2)'; star(ctx, 58 + i * 36, 3, on ? 14 : 12); ctx.fill(); } ctx.restore()
   }
 
   /* ---------- sparks and splinters (called from the rules, in the class's own space) ---------- */
@@ -342,12 +342,5 @@ const WZPORTAL = (() => {
   function wake(c) { FX.ring(c.x, c.y, 92, '#ffe9a0', 7, 0.42); FX.sparks(c.x, c.y, 26, '#ffd76a'); FX.flash(c.x, c.y, 48, '#fff6d8', 0.14); }
   function smash(k, x, y) { const C = [['#a8703e', '#e0b070', '#6a3e20'], ['#4f8a7a', '#8ac0ac', '#c89058'], ['#ffb08a', '#ffe8a8', '#8ad8c0', '#8ab8e8', '#ffffff'], ['#6a8a84', '#d9a441', '#c8e8d8']][k]; FX.shards(x, y, 46, C, 620); FX.smoke(x, y, 14, 'rgba(255,240,210,0.7)', 18); FX.ring(x, y, 170, '#fff6d8', 10, 0.45); FX.sparks(x, y, 26, '#ffe08a', null, 0, 480); Lumen.flash('#fff2cc', 0.4); }
   function dong(x, y, n) { for (let i = 0; i <= n; i++) FX.ring(x, y, 170 + i * 90, '#ffe9a0', 11 - i * 2, 0.5 + i * 0.16); FX.sparks(x - 90, y, 30 + n * 12, '#ffd76a', Math.PI, 1.2, 560); FX.dust(x, y + 250, 0, 12); Lumen.flash('#ffe8b0', 0.35 + n * 0.12); }
-  // the exam's doors: standing upright (or a pad on the floor), indigo in, silver out
-  function examDoor(x, y, kind, t, life, pad) {
-    const col = kind === 'in' ? '#6f6cff' : '#dfe4f4', a = life < 2 ? 0.55 + 0.45 * Math.sin(t * 16) : 1; ctx.save(); ctx.translate(x, y); ctx.globalAlpha *= a; ctx.strokeStyle = INK; ctx.lineWidth = 2.6; Lumen.lamp(0, -24, 120, col, 0.6);
-    if (pad) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, -2, 30, 8, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(20,14,50,0.75)'; ctx.beginPath(); ctx.ellipse(0, -2, 21, 4.4, 0, 0, TAU); ctx.fill(); }
-    else { ctx.fillStyle = lin(ctx, -18, 0, 18, 0, dark(col, 0.25), lite(col, 0.4), col); rr(-18, -52, 36, 53, 16); ctx.fill(); ctx.stroke(); ctx.fillStyle = lin(ctx, 0, -46, 0, 0, '#0c1030', dark(col, 0.45)); rr(-12, -45, 24, 45, 11); ctx.fill(); ctx.lineWidth = 1.6; ctx.stroke(); ctx.strokeStyle = lite(col, 0.4); ctx.lineWidth = 1.8; for (let i = 0; i < 3; i++) { const q = t * 3 * (kind === 'in' ? 1 : -1) + i * 2.1; ctx.beginPath(); ctx.ellipse(0, -24, 9 - i * 2.4, 17 - i * 5, 0, q, q + 1.8); ctx.stroke(); } ctx.fillStyle = '#ffe08a'; star(ctx, 0, -55, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke(); }
-    ctx.restore();
-  }
-  return { backdrop, back, things, top, hud, drawn, gulp, spit, wake, smash, dong, examDoor };
+  return { backdrop, back, things, top, hud, drawn, gulp, spit, wake, smash, dong };
 })();
