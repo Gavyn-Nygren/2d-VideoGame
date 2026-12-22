@@ -208,7 +208,6 @@ defineOutfit('railroaders', { // Handcar Hustle
   pip: [['captain', { col: '#3a3a4a', band: '#c8202a', peak: '#1c1a36', badge: '#ffd23f' }], ['overalls', { col: '#6a4a2a' }], ['neckerchief', { col: '#e8483a' }]],
   bo: [['flatcap', { col: '#dfe6f0' }], ['overalls', { col: '#dfe6f0' }], ['neckerchief', { col: '#ffd23f' }]],
 });
-defineOutfit('cowboys-nohat', { from: 'cowboys', noHats: true }); // Gold Mine Cart: its own cowboy hats fly off on a bonk
 
 /* ---------- World 20 Dragon Peak (boss): knights ---------- */
 defineOutfit('dragonknights', {
@@ -361,7 +360,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Conveyor Belt Chaos': 'candy', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
   'Runaway Ship': 'pirates-nohat', 'Tide Pool Dig': 'pirates',
-  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
+  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'goldminers',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
   'Submarine Duo': 'scuba', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',

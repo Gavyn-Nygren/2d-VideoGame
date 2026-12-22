@@ -67,128 +67,56 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 19-3 Gold Mine Cart preview -----
-  // the cart rolls through the lantern-lit mine; a sign says gold up top and a dead end below, Bo flips the lever up,
-  // the cart takes the upper track (the lower one ends at a hay buffer), and Pip hops a gap scooping a gold arc. Yee-haw!
-  const pw19MineX = t => 40 + 72 * t;                                // the cart along the mine (world px)
-  const pw19MineFork = 250, pw19MineGap = [372, 404];
-  const pw19MineRail = (x, lane) => {
-    // the main line at 122; past the fork the upper track climbs to 80 and the lower one dips to 156
-    if (x <= pw19MineFork || lane === 'm') return 122;
-    const u = Math.min(1, (x - pw19MineFork) / 70), s = u * u * (3 - 2 * u);
-    return 122 + (lane === 'u' ? -42 : 34) * s;
-  };
-  const pw19MineNugget = (v, x, y, s) => {
-    const ctx = v.ctx;
-    v.fillCircle(x, y, 7 * s, 'rgba(255,220,100,0.28)');
-    ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(x, y, 5 * s, 4 * s, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    v.fillCircle(x - 1.5 * s, y - 1.5 * s, 1.2 * s, 'rgba(255,255,255,0.8)');
-  };
-  const pw19MineTrack = (v, cam, lane, x0, x1) => {
-    const ctx = v.ctx;
-    for (let x = Math.ceil(x0 / 12) * 12; x <= x1; x += 12) {
-      if (lane === 'u' && x > pw19MineGap[0] && x < pw19MineGap[1]) continue;
-      const y = pw19MineRail(x, lane);
-      ctx.fillStyle = '#7a4a28'; ctx.fillRect(x - cam - 4, y + 1, 8, 4);
-      if (x % 48 === 0) { ctx.fillStyle = 'rgba(42,25,14,0.8)'; ctx.fillRect(x - cam - 2, y + 4, 4, 70); }
-    }
-    ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 2.5; ctx.beginPath();
-    let on = false;
-    for (let x = x0; x <= x1; x += 3) {
-      const gap = lane === 'u' && x > pw19MineGap[0] && x < pw19MineGap[1];
-      const y = pw19MineRail(x, lane);
-      if (gap) { on = false; continue; }
-      if (!on) { ctx.moveTo(x - cam, y); on = true; } else ctx.lineTo(x - cam, y);
-    }
-    ctx.stroke();
-  };
+  // Bo flips the points onto the high track, Pip hops the cart over a hole; then the mountain comes down behind them
+  // and they leap out of it over the sunset with the biggest nugget in the world.
   definePreview('Gold Mine Cart', {
-    blurb: 'One jumps gaps and ducks beams, one pulls the lever to find the gold!',
-    loop: 6,
-    still: 4.6,
+    blurb: 'Bo picks the track, Pip hops and digs. Dig out the giant nugget and outrun the mountain!',
+    loop: 6.8, still: 5.1,
     draw(v, t) {
-      const ctx = v.ctx, W = v.W, H = v.H;
-      // the mine: a warm dark cavern, timber frames with lanterns, gold veins
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#3d2618'); g.addColorStop(1, '#1f130c');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const cx = pw19MineX(t), cam = cx - 96;
-      for (let k = -1; k < 5; k++) {
-        const x = k * 110 - ((cam * 0.5) % 110);
-        ctx.fillStyle = 'rgba(42,25,14,0.85)'; ctx.fillRect(x, 14, 6, H); ctx.fillRect(x - 4, 14, 74, 6);
-        const lx = x + 34;
-        v.fillCircle(lx, 40, 22, 'rgba(255,200,110,0.22)');
-        ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 3, 35, 6, 8);
-        ctx.strokeStyle = 'rgba(255,207,74,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 10, 96 + (k % 2) * 8); ctx.quadraticCurveTo(x + 40, 84, x + 80, 100); ctx.stroke();
+      const c = v.ctx, S = (x, a, b) => { const u = v.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, out = t > 3.5, K = 0.6, FOOT = 134;
+      const spin = [[-31, 'A'], [31, 'B']], wheels = (r, w) => { for (const [s] of spin) { c.save(); c.translate(s * w * K, -13 * K); c.rotate(r); v.pic('gmPvW', [-16, -16, 16, 16], q => GMA.wheel(q), 0, 0, K); c.restore(); } };
+      const bent = (x, y, h) => v.pic('gmPvB' + h, [-60, -16, 60, h + 8], q => West.bent(q, h), x, y + 6, 0.5);
+      const rail = (f, a, b, cam) => { const p = d => { c.beginPath(); for (let x = a; x <= b; x += 5) c.lineTo(x - cam, f(x) + d); c.lineTo(b - cam, f(b) + d); }; for (let x = Math.ceil(a / 11) * 11; x < b; x += 11) { c.fillStyle = '#7a4c36'; c.fillRect(x - cam - 3.8, f(x) + 0.6, 7.6, 4); } p(0); c.strokeStyle = '#3a3048'; c.lineWidth = 2.8; c.stroke(); p(-0.9); c.strokeStyle = '#efe6f4'; c.lineWidth = 1; c.stroke(); };
+      // the crew: cart, wagon behind, both of them
+      const crew = (x, y, a, o) => {
+        const wx = x - 76 * Math.cos(o.wa == null ? a : (a + o.wa) / 2), wy = o.wy; c.save(); c.translate(wx, wy); c.rotate(o.wa == null ? a : o.wa); if (o.nug) { v.glow(0, -56, 62, '#ffd870', 0.55); v.pic('gmPvN', [-68, -98, 68, 12], q => GMA.big(q), 0, -24, K); } else v.pic('gmPvH', [-60, -48, 60, 16], q => GMA.heap(q, 0.6), 0, -21, K); v.pic('gmPvG', [-66, -54, 66, 4], q => GMA.tub(q, 0.88), 0, 0, K); wheels(t * 17, 0.88); c.restore();
+        c.save(); c.translate(x, y); c.rotate(a); v.pic('gmPvK', [-66, -50, 66, 4], q => GMA.tubBack(q), 0, 0, K); c.strokeStyle = '#a89cc0'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-31, -22); c.lineTo(-37 + o.lever * 9, -45); c.stroke(); c.fillStyle = PCOL[1]; v.circle(-37 + o.lever * 9, -45, 3.4); c.fill();
+        v.hero(1, -15, -20, { face: 1, s: 0.84, mood: o.mood, shadow: false, hands: [[-24 + o.lever * 10, -29], [8, -12]] }); v.hero(0, 15, -20 - (o.up || 0), { face: 1, s: 0.84, mood: o.mood, shadow: false, air: !!o.air, hands: o.air ? [[-10, -32], [12, -33]] : [[10, -14], [14, -13]] });
+        v.pic('gmPvT', [-76, -56, 76, 6], q => GMA.tub(q, 1, '7'), 0, 0, K); wheels(t * 17, 1); v.pic('gmPvL', [-14, -4, 14, 40], q => West.lantern(q), 46, -36, 0.46); c.restore(); v.glow(x + 46, y - 26, 40, '#ffce70', 0.5);
+      };
+      if (!out) {
+        // in the mine: the points, the high track, a hole in it
+        const G0 = 520, G1 = 588, cam = 190 * t - 96, lo = x => FOOT + Math.sin(x * 0.012) * 4 + 26 * S(x, 236, 330), hi = x => FOOT + Math.sin(x * 0.012) * 4 - 26 * S(x, 236, 330), X = cam + 150, P = { dark: '#4a2844', col: '#8a4c58', lite: '#d08a68' };
+        const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#4e2a48'); g.addColorStop(0.6, '#a85e50'); g.addColorStop(1, '#e8a468'); c.fillStyle = g; c.fillRect(-10, -10, 340, 200);
+        for (let i = 0; i < 6; i++) { const x = i * 150 - ((cam * 0.24) % 150) - 60, s = i + Math.floor(cam * 0.24 / 150); v.pic('gmPvC' + (s % 3), [-90, -10, 90, 420], q => GMA.column(q, 0, 0, 410, 130, P, 3 + s % 3), x, -8, 0.46); v.pic('gmPvO' + (s % 4), [-60, -80, 60, 12], q => GMA.nook(q, 96, 62, [1, 2, 3, 1][s % 4], 4 + s % 4), x + 74, 62 + (s % 2) * 30, 0.62); v.glow(x + 74, 48 + (s % 2) * 30, 26, '#ffc870', 0.5); }
+        for (let i = 0; i < 5; i++) { const x = i * 116 - ((cam * 0.55) % 116) - 20, s = i + Math.floor(cam * 0.55 / 116); v.pic('gmPvX' + (s % 2), [-60, -90, 60, 8], q => GMA.bunch(q, 74, Brush.rng(s % 2 + 5), s % 2 ? ['#c8fff4', '#3fc8b8', '#176a7a'] : ['#fff0b0', '#ffb83a', '#a8601c'], 6), x, 150, 0.6); }
+        // floor and roof
+        c.fillStyle = '#5a2c3c'; c.beginPath(); c.moveTo(-10, -10); for (let x = -10; x <= 330; x += 10) c.lineTo(x, 15 + Math.sin((x + cam) * 0.031) * 6 + Math.sin((x + cam) * 0.083) * 4); c.lineTo(330, -10); c.fill(); c.strokeStyle = '#c87a5a'; c.lineWidth = 2; c.stroke();
+        c.beginPath(); for (let x = -10; x <= 330; x += 5) c.lineTo(x, lo(x + cam) + 5); c.lineTo(330, 200); c.lineTo(-10, 200); const q = c.createLinearGradient(0, 130, 0, 186); q.addColorStop(0, '#b8683c'); q.addColorStop(1, '#5a2838'); c.fillStyle = q; c.fill(); c.beginPath(); for (let x = -10; x <= 330; x += 5) c.lineTo(x, lo(x + cam) + 6.6); c.strokeStyle = '#f2bc6e'; c.lineWidth = 4; c.stroke();
+        for (let x = 330; x < 900; x += 44) if ((x < G0 || x > G1) && x - cam > -30 && x - cam < 350) bent(x - cam, hi(x), 96);
+        const a = Math.max(-20, cam - 20), b = cam + 340; rail(lo, a, b, cam); if (b > 236) { rail(hi, Math.max(236, a), Math.min(G0, b), cam); if (b > G1) rail(hi, Math.max(G1, a), b, cam); }
+        // the points' signal, and the dead end below
+        const flip = v.seg(t, 0.85, 1.05), sx = 226 - cam; if (sx > -30) { v.pic('gmPvS', [-18, -84, 18, 18], q => GMA.stand(q), sx, lo(226) + 4, 0.6); c.save(); c.translate(sx, lo(226) - 35); c.rotate(0.5 - 1.1 * flip); c.strokeStyle = flip > 0.5 ? '#9cf06a' : '#ffd447'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 0); c.lineTo(6, 0); c.moveTo(2, -4); c.lineTo(6, 0); c.lineTo(2, 4); c.stroke(); c.restore(); }
+        if (660 - cam < 350) v.pic('gmPvY', [-20, -90, 90, 6], q => GMA.hay(q), 660 - cam, lo(660) + 3, 0.6);
+        // gold along the high track, in an arc over the hole
+        const gold = [...[360, 392, 424, 456].map(x => [x, hi(x) - 34]), ...[0, 1, 2, 3].map(i => [G0 - 6 + i * 27, hi(G0) - 50 - Math.sin((i + 0.5) / 4 * Math.PI) * 17])]; for (const [x, y] of gold) if (x > X + 14 && x - cam < 340) { v.pic('gmPvJ', [-18, -18, 18, 18], z => PICKUP_ART.gold(z, 0), x - cam, y + Math.sin(t * 4 + x) * 1.5, 0.52); if (x - cam < 300) v.glow(x - cam, y, 13, '#ffd870', 0.3); } else if (x > X - 34 && x <= X + 14) v.sparkle(x - cam, y - (X + 14 - x) * 0.5, 7);
+        const L = G0 - 26, R0 = G1 + 26, u = v.clamp((X - L) / (R0 - L), 0, 1), air = u > 0 && u < 1, y = hi(X) - Math.sin(u * Math.PI) * 32, wx = X - 76, wu = v.clamp((wx - L) / (R0 - L), 0, 1), slope = x => Math.atan2(hi(x + 8) - hi(x - 8), 16);
+        crew(X - cam, y, air ? v.lerp(-0.2, 0.16, u) : slope(X), { wy: hi(wx) - Math.sin(wu * Math.PI) * 30, wa: slope(wx), lever: 1 - 2 * flip, air, up: air ? 4 : 0, mood: air ? 'joy' : t > 0.8 && t < 1.7 ? 'joy' : 'happy' });
+        if (t > 0.9 && t < 1.7) v.label('High track!', X - cam - 24, 62, 13, '#ffffff'); if (air) v.label('Hop!', X - cam + 34, y - 58, 15, '#ffd447');
+      } else {
+        // out of the mountain, over the gorge
+        const w = t - 3.5, LIP = 420, LAND = 700, cam = 200 * w - 90, X = cam + 158, f = x => 128 - 22 * S(x, 300, LIP) + (x > LAND - 40 ? 10 : 0), u = v.clamp((X - LIP) / (LAND - LIP), 0, 1), arc = q => v.lerp(f(LIP), f(LAND), q) - Math.sin(q * Math.PI) * 42, wx = X - 76, wu = v.clamp((wx - LIP) / (LAND - LIP), 0, 1), air = u > 0 && u < 1;
+        const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#3a2a7a'); g.addColorStop(0.45, '#b04a7a'); g.addColorStop(0.8, '#ff9a5e'); g.addColorStop(1, '#ffd08a'); c.fillStyle = g; c.fillRect(-10, -10, 340, 200); v.glow(236, 104, 80, '#ffd070', 0.7); c.fillStyle = '#fff0b8'; v.circle(236, 106, 17); c.fill();
+        for (const [k, p, y, s, col] of [['1', 0.08, 150, 0.52, '#a04a78'], ['2', 0.22, 172, 0.7, '#70305e']]) for (let i = 0; i < 4; i++) { const W = 300 * s * 1.3, x = i * W - ((cam * p) % W) - 60; v.pic('gmPvM' + k, [-10, -200, 310, 60], q => { q.fillStyle = col; for (const [mx, mw, mh] of [[30, 96, 96], [160, 52, 136], [236, 60, 70]]) { q.beginPath(); q.moveTo(mx - mw * 0.1, 50); q.lineTo(mx, -mh); q.quadraticCurveTo(mx + mw * 0.5, -mh - 14, mx + mw, -mh + 4); q.lineTo(mx + mw * 1.14, 50); q.fill(); } }, x, y, s); }
+        for (let x = 40; x < LIP; x += 46) if (x - cam > -30 && x - cam < 350) bent(x - cam, f(x), 150); for (const x of [LAND - 4]) if (x - cam < 380) { const z = x - cam; c.beginPath(); c.moveTo(z, f(LAND) + 4); c.lineTo(420, f(LAND) + 4); c.lineTo(420, 200); c.lineTo(z + 14, 200); c.fillStyle = '#8a4034'; c.fill(); c.strokeStyle = '#f2bc6e'; c.lineWidth = 4; c.beginPath(); c.moveTo(z, f(LAND) + 5); c.lineTo(420, f(LAND) + 5); c.stroke(); v.pic('gmPvZ', [-110, -170, 110, 6], q => West.front(q, 190, 130, 1, 'SALOON'), z + 110, f(LAND) + 4, 0.5); }
+        rail(f, Math.max(-20, cam - 20), Math.min(LIP, cam + 340), cam); if (cam + 340 > LAND) rail(f, LAND, cam + 340, cam);
+        // the mountain falls in behind them
+        const mx = 90 - w * 150; if (mx > -120) { c.fillStyle = '#4a2238'; c.beginPath(); c.moveTo(-20, -10); c.lineTo(mx + 26, -10); c.lineTo(mx + 6, 40); c.lineTo(mx + 20, 86); c.lineTo(mx - 6, 200); c.lineTo(-20, 200); c.fill(); c.strokeStyle = '#ff9a6a'; c.lineWidth = 2; c.stroke(); }
+        for (let i = 0; i < 9; i++) { const q = (w * 1.3 + i * 0.37) % 1, x = X - cam - 118 - (i % 4) * 16 - q * 24; v.pic('gmPvR' + (i % 3), [-24, -24, 24, 24], z => Brush.rock(z, 0, 14, 38, { col: '#9a5a48' }, 4 + i % 3), x, 10 + q * 170, 0.5 + (i % 3) * 0.2, { rot: t * 3 + i }); c.fillStyle = `rgba(232,178,148,${0.42 * (1 - q)})`; v.circle(x + 6, 128 - q * 46, 9 + q * 15); c.fill(); }
+        crew(X - cam, air ? arc(u) : f(X), air ? v.lerp(-0.32, 0.26, u) : Math.atan2(f(X + 6) - f(X - 6), 12), { wy: wu > 0 && wu < 1 ? arc(wu) : f(wx), wa: wu > 0 && wu < 1 ? v.lerp(-0.32, 0.26, wu) : Math.atan2(f(wx + 6) - f(wx - 6), 12), nug: true, lever: -1, air, up: air ? 5 : 0, mood: air ? 'joy' : w < 1.2 ? 'scared' : 'happy' });
+        if (w < 1) v.label('Go, go, go!', X - cam + 8, 54, 14, '#ffffff'); if (air) v.label('YEEHAW!', X - cam - 20, arc(u) + 40, 19, '#ffd447');
       }
-      ctx.fillStyle = '#4a2d1c'; ctx.fillRect(0, 168, W, 12);
-      // the sign: gold up top, a boarded X down below
-      const sx = 172 - cam;
-      ctx.fillStyle = '#5a3a1c'; ctx.fillRect(sx - 2, 60, 4, 62);
-      ctx.fillStyle = '#c98e57'; v.rr(sx - 22, 28, 44, 40, 4); ctx.fill(); ctx.strokeStyle = '#704622'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#3a200c';
-      ctx.beginPath(); ctx.moveTo(sx - 16, 43); ctx.lineTo(sx - 11, 34); ctx.lineTo(sx - 6, 43); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(sx - 16, 53); ctx.lineTo(sx - 11, 62); ctx.lineTo(sx - 6, 53); ctx.closePath(); ctx.fill();
-      pw19MineNugget(v, sx + 9, 39, 1);
-      ctx.strokeStyle = '#a3321e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx + 3, 52); ctx.lineTo(sx + 15, 63); ctx.moveTo(sx + 15, 52); ctx.lineTo(sx + 3, 63); ctx.stroke();
-      // the tracks: the main line, the upper track (with a gap and a net) and the lower one ending at a hay buffer
-      pw19MineTrack(v, cam, 'm', cam - 10, pw19MineFork);
-      pw19MineTrack(v, cam, 'u', pw19MineFork, cam + W + 10);
-      pw19MineTrack(v, cam, 'd', pw19MineFork, 436);
-      const bx = 436 - cam, by = pw19MineRail(436, 'd');
-      ctx.fillStyle = '#e8c27a'; v.rr(bx, by - 18, 16, 18, 4); ctx.fill();
-      ctx.fillStyle = '#8a5a30'; ctx.save(); ctx.translate(bx + 28, by - 22); ctx.rotate(0.7); ctx.fillRect(-16, -3, 32, 6); ctx.rotate(-1.4); ctx.fillRect(-16, -3, 32, 6); ctx.restore();
-      ctx.strokeStyle = 'rgba(233,210,154,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath();
-      for (let k = 0; k <= 10; k++) { const x = pw19MineGap[0] - 14 + k * 6.2; ctx.lineTo(x - cam, 120 + Math.sin(Math.PI * k / 10) * 8); }
-      ctx.stroke();
-      // the switch arrow: down, then up once Bo pulls the lever
-      const flip = v.seg(t, 1.1, 1.35), up = flip > 0.5;
-      const ax = pw19MineFork - 12 - cam;
-      ctx.fillStyle = '#fff3d6'; v.circle(ax, 142, 7); ctx.fill(); ctx.strokeStyle = '#704622'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.save(); ctx.translate(ax, 142); ctx.rotate(up ? -0.75 : 0.75); ctx.fillStyle = v.c.bo; ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-2, -4); ctx.lineTo(-2, 4); ctx.closePath(); ctx.fill(); ctx.restore();
-      // gold: a row on the upper track, and an arc over the gap
-      const lane = cx > pw19MineFork ? 'u' : 'm';
-      const hk = v.seg(cx, pw19MineGap[0] - 34, pw19MineGap[1] + 34), hop = v.hop(hk, 30);
-      const golds = [[300, 0], [318, 0], [336, 0], [370, 16], [388, 26], [406, 16]];
-      golds.forEach(([gx, gh], q) => {
-        const got = cx > gx - 4;
-        const gy = pw19MineRail(gx, 'u') - 14 - gh;
-        if (!got) pw19MineNugget(v, gx - cam, gy + Math.sin(t * 4 + q) * 1, 1);
-        else v.sparkle(gx - cam, gy, v.seg(cx, gx - 4, gx + 24), '#fff3b0', 6);
-      });
-      // the cart with the crew: Pip rides up front, Bo works the lever at the back
-      const ry = pw19MineRail(cx, lane) + hop, slope = (pw19MineRail(cx + 4, lane) - pw19MineRail(cx - 4, lane)) / 8;
-      const sxc = cx - cam;
-      ctx.save(); ctx.translate(sxc, ry); ctx.rotate(Math.atan(slope));
-      const duckBob = Math.sin(t * 18) * 0.6;
-      v.hero(1, -9, -19 + duckBob, { s: 0.62, face: 1, mood: up && t < 2.4 ? 'joy' : 'happy' });
-      v.hero(0, 9, -19 - duckBob, { s: 0.62, face: 1, mood: hk > 0 && hk < 1 ? 'wow' : t > 5 ? 'joy' : 'happy' });
-      // hats
-      for (const [hx, hid] of [[-9, 1], [9, 0]]) {
-        ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(hx, -34 + (hid ? duckBob : -duckBob), 8, 2, 0, 0, Math.PI * 2); ctx.fill();
-        v.rr(hx - 4, -40 + (hid ? duckBob : -duckBob), 8, 6, 2); ctx.fill();
-      }
-      ctx.fillStyle = '#8a5a30'; ctx.strokeStyle = '#4a2d18'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-24, -20); ctx.lineTo(24, -20); ctx.lineTo(20, -5); ctx.lineTo(-20, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5c6070'; ctx.fillRect(-25, -21, 50, 3);
-      ctx.fillStyle = v.c.pip; ctx.fillRect(3, -14, 16, 3); ctx.fillStyle = v.c.bo; ctx.fillRect(-19, -14, 16, 3);
-      for (const wx of [-14, 14]) { ctx.fillStyle = '#3b3a45'; v.circle(wx, -4, 5); ctx.fill(); ctx.fillStyle = '#c9ced8'; v.circle(wx, -4, 1.6); ctx.fill(); }
-      ctx.fillStyle = '#ffd27a'; ctx.fillRect(23, -27, 6, 7);
-      // the lever: it swings from down to up
-      const la = v.lerp(-3.75, -2.25, v.ease.out(flip));
-      ctx.save(); ctx.translate(-24, -13); ctx.rotate(la);
-      ctx.strokeStyle = '#5c6070'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15, 0); ctx.stroke();
-      v.fillCircle(16, 0, 3.5, '#e04a3a');
-      ctx.restore();
-      ctx.restore();
-      // speech: Bo reads the sign, the gold rains in, and a happy finish
-      if (t > 0.5 && t < 1.6) v.bubble('Gold is up top!', sxc - 10, ry - 34, { size: 9 });
-      if (t > 2.0 && t < 2.9) v.label('UP!', sxc - 34, ry - 40, 12, v.c.gold);
-      if (hk > 0.1 && hk < 0.9 && t <= 5.0) v.label('Jump!', sxc + 22, ry - 44, 12, v.c.gold);
-      if (t > 5.0) { v.bubble('Yee-haw!', sxc + 8, ry - 34, { size: 10 }); v.confetti(sxc, ry - 30, v.seg(t, 5.0, 6.0)); }
-      // a gold counter
-      const n = golds.filter(([gx]) => cx > gx - 4).length;
-      v.pill('Gold ' + (12 + n * 3), W - 8, 14, { align: 'right', col: '#ffe27a', size: 10 });
+      const wipe = Math.max(1 - Math.abs(t - 3.5) / 0.22, 1 - t / 0.16, 1 - (6.8 - t) / 0.16); if (wipe > 0) { c.fillStyle = `rgba(74,34,40,${Math.min(1, wipe)})`; c.fillRect(-10, -10, 340, 200); }
     },
   });
   // ----- END 19-3 Gold Mine Cart preview -----

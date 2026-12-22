@@ -1,1658 +1,270 @@
-/* Pip & Bo - Level 19-3 Gold Mine Cart (team, World 19 Tumbleweed Gulch). */
+/* Pip & Bo - 19-3 Gold Mine Cart (mode 'minecart'), rebuilt Dec 2026: one ride down through the Lucky Strike mine and out
+   the other side of the mountain, with the biggest nugget in the West on board.
+
+   Pip stands at the front of the cart with a pickaxe, Bo sits at the back with the points lever and the brake, the whole way.
+     Pip  ▲ hop the whole cart (hold: higher), ▼ duck, action: swing the pick (rock piles, boards, gold in the walls, buckets)
+     Bo   ▲ ▼ take the track that goes up / down at the next points (hold or tap), action: the brake
+   The mine has three levels of track, GM.D apart, and points between them. Everything shows from afar: the way the cart will
+   take is lit on the rails, gold lies where gold lies, and a track that ends has a red lamp and a stack of hay.
+   The way (GMW, built once by gmCourse()): the yard and the plunge, Lantern Gallery, the Stamp Mill (brake for the hammers),
+   Crystal Hall (all three levels), Echo Falls, the lift shaft (Bo lowers, Pip digs), the giant nugget (both together), the
+   cave-in (it is right behind you), the trestle at sunset with its last leap, and the assay office's scales.
+   Tracks: T = [{ k (level -1 0 1), a, b, end } or { link, f, t, a, b }]; GMW.y(tr, x) is the rail's height. raw(x) is level 0's.
+   st.car = { x, y, v, vx, vy, rot, air, tr }; st.trail is where it has been: the gold wagon follows it, and so does the cart
+   when it bounces off the hay and rolls back to the points. plan(st, lead) is what a good crew does: prompts and brain use it.
+   The painters are in gold-mine-art.js, the drawing in gold-mine-draw.js. */
 'use strict';
 
-/* ===== 19-3 Gold Mine Cart (mode 'minecart', World 19 "Tumbleweed Gulch", team) =====
-   A wild ride through a friendly gold mine, seen from the side. Pip and Bo ride ONE mine cart that rolls right on its
-   own (gentle base speed, faster down slopes, slower up them); the camera scrolls with it. The mode owns the tick, the
-   camera, the whole picture and the HUD (def.ownStep + def.ownHUD); the engine grid is empty apart from the two spawns.
-   The RIDER (front seat): ▲ hops the whole cart (hold for a bigger hop) over gaps in the rails and rocks on the track,
-   ▼ ducks the crew under low beams and waterfalls, and the action (grab) grabs a dangling gold lantern (else it rings
-   the cart bell).
-   The SWITCHER (back seat, the big lever): ▲ / ▼ set the lever up or down. The lever stays where it is put, and at each
-   FORK the cart takes the upper or lower track the lever points to (an arrow on the switch stand shows it). A sign
-   before every fork tells which way: a gold nugget (gold that way), a boarded X (dead end), a beam or a puddle (a
-   bumpier way), two signs to compare (more gold), or a lantern (the good way has a lit lantern at its mouth). The
-   action (or ◀) is the brake: hold it down steep slopes, or the cart takes the bend too fast ("Whoa!").
-   Jobs swap at the station at the end of every stretch: Pip rides stretches 1 and 3, Bo rides 2 and 4.
-   Nobody can do it alone: a lever nobody moves always meets a dead end on its side (every stretch has dead ends up and
-   down), and a gap nobody jumps sends the cart back every time.
-   Soft fails only: a dead end bumps a soft hay buffer ("Whoops! Dead end!"), a missed gap drops the cart into a rope
-   safety net (or onto a sand pile by the lower track), and Mabel the mine mule trots over and pulls the cart back to a
-   spot it rode through before the fork's sign or the gap (minecartSafeBack: always with a run-up before the next gap). A
-   beam or a rock is a "Bonk!": the cart stops a moment, hats fly off, the beam swings up out of the way. A waterfall
-   you don't duck is a "Splash!" that slows you.
-   Gold help (announced): after 2 dead ends in a row the signs glow gold with a big gold arrow for the rest of the
-   stretch; after 2 missed jumps at one gap (that the rider tried), that gap gets a gold spring plate (any hop on it
-   clears the gap).
-   Stretch 4 (Mother Lode) is dark: only the cart lantern lights the way. Then the cart bursts out into the sunset and
-   stops at the assay office, where the gold is weighed. Confetti!
-   Room def: { title, rider: 0|1, look, dark, tip, act, course: [tokens] }. Course tokens (lengths in px):
-     fN  track for N px          uN dN  gentle up / down for N px     DN  a steep slope down (a SLOW sign and a bend)
-     gN  a gap in the rails N px wide      r  a rock on the rails      b  a low beam (duck)     c  a waterfall (duck)
-     wN  a shallow water ford N px        n / nH  a gold nugget (H px above the rails)    N  three nuggets in a row
-     aN  an arc of nuggets over the next N px (a hop's arc)    l  a dangling gold lantern (grab)    F  a checkpoint
-     S:text  a wall sign ({R} = the rider's name, {W} = the switcher's)
-     { up: [...], down: [...], dead: 'u'|'d', sign: 'plain'|'xonly'|'both'|'count'|'lantern', good: 'u'|'d' }  a fork
-     X  the swap station (stretch end)     E  the way out into daylight and the assay office (the finish)
-   Every global is prefixed minecart / MINECART (and Sfx.extra.minecart*); all state lives in G.mst. */
-const MINECART = {
-  R: 260, H: 125,                               // a fork's ramp length and how far the branches go up / down
-  cruise: 240, kDrive: 1.2, gEff: 330, vMin: 60, vMax: 440, brakeDec: 520, brakeMin: 140, fordMax: 150,
-  hopV: 430, g: 980, holdK: 0.62, coyote: 16, springZone: 230, springLand: 50,
-  duckRate: 9, duckOK: 0.6, bendMax: 300, bonkT: 0.95, wobbleT: 1.1,
-  half: 44, wheelX: 30, wheelR: 10, seat: [18, -18],
-  signAhead: 520, countAhead: [780, 500], lanternAt: 170, viewDark: 470, viewLit: 640,
-  oopsT: 3.0, runUp: 340, swapT: 2.0, finT: 5.4, hintLife: 2.8, tryWin: 5, helpWrong: 2, helpMiss: 2,
-  camLead: 330, camY: 300,
-};
-const minecartLerp = (a, b, u) => a + (b - a) * u;
-const minecartSmooth = u => u * u * (3 - 2 * u);
+const GM = { D: 158, R: 300, g: 1500, vh: 575, brake: 620, front: 58, back: 56, tail: 116, pipX: 24, boX: -26, floor: 15, swing: 0.34, top: 640 };
+const GM_X = { mouth: 1900, shaft: 28300, lode: 29700, out: 39600, lip: 43200, land: 44260, end: 45760 };
+const GM_SHAFT = { d: 1780, l: -200, r: 150 };
 
-/* ---------- the course: tokens -> base heights (2 px steps), forks, hazards, gold ---------- */
-function minecartCompile(def) {
-  const M = MINECART, X0 = -700, rid = def.rider || 0;
-  const name = s => s.replace(/\{R\}/g, NAMES[rid]).replace(/\{W\}/g, NAMES[1 - rid]);
-  const c = { x0: X0, forks: [], gaps: [], rocks: [], beams: [], curtains: [], fords: [], gold: [], lanterns: [], bends: [],
-    signs: [], flags: [], station: null, exit: null, len: 0 };
-  const ys = [];
-  let x = X0, y = 0;
-  const seg = (len, fn) => { len = Math.max(2, Math.round(len / 2) * 2); for (let k = 0; k < len; k += 2) ys.push(fn(k, len)); x += len; return len; };
-  seg(-X0, () => y);
-  // the things on one track (the main line, or one branch of a fork); returns where that track got to
-  const walk = (toks, lane, fork, bx) => {
-    let at = bx;
-    for (const tk of toks) {
-      if (tk && typeof tk === 'object') continue;   // (no forks inside forks)
-      const t = String(tk), ch = t[0];
-      if (t[1] === ':') { if (ch === 'S' && lane === 'm') c.signs.push({ x: at, kind: 'wall', text: name(t.slice(2)) }); continue; }
-      const n = parseInt(t.slice(1), 10) || 0;
-      const o = { lane, fork };
-      if (ch === 'f') { if (lane === 'm') seg(n, () => y); at += n; }
-      else if ((ch === 'u' || ch === 'd') && lane === 'm') { const y0 = y, s = ch === 'u' ? -0.12 : 0.12; const len = seg(n, (k, L) => y0 + s * L * (k / L - Math.sin(2 * Math.PI * k / L) / (2 * Math.PI))); y = y0 + s * len; at += len; }
-      else if (ch === 'D' && lane === 'm') {
-        const y0 = y, s = 0.34, Bl = 60;
-        const len = seg(n, (k, L) => y0 + s * (k < Bl ? k * k / (2 * Bl) : k < L - Bl ? k - Bl / 2 : (L - Bl) - (L - k) * (L - k) / (2 * Bl)));
-        y = y0 + s * (len - Bl);
-        c.signs.push({ x: at - 380, kind: 'slow' });
-        c.bends.push({ x: at + len + 20, hit: false, x0: at });
-        at += len;
-      }
-      else if (ch === 'g') { c.gaps.push(Object.assign(o, { x0: at, x1: at + n, misses: 0, spring: false, falls: 0 })); if (lane === 'm') seg(n, () => y); at += n; }
-      else if (ch === 'w') { c.fords.push(Object.assign(o, { x0: at, x1: at + n })); if (lane === 'm') seg(n, () => y); at += n; }
-      else if (ch === 'r') c.rocks.push(Object.assign(o, { x: at, gone: 0 }));
-      else if (ch === 'b') c.beams.push(Object.assign(o, { x: at, hit: 0 }));
-      else if (ch === 'c') c.curtains.push(Object.assign(o, { x: at, wet: false }));
-      else if (ch === 'n') c.gold.push(Object.assign(o, { x: at, h: n, got: 0 }));
-      else if (ch === 'N') for (let k = 0; k < 3; k++) c.gold.push({ lane, fork, x: at + k * 40, h: 0, got: 0 });
-      else if (ch === 'a') for (let k = 0; k < 5; k++) { const u = k / 4; c.gold.push({ lane, fork, x: at - 30 + u * (n + 60), h: 10 + 72 * 4 * u * (1 - u), got: 0 }); }
-      else if (ch === 'l') c.lanterns.push(Object.assign(o, { x: at, got: 0 }));
-      else if (ch === 'F' && lane === 'm') c.flags.push({ x: at, on: false, t: 0 });
-      else if (ch === 'X' && lane === 'm') { c.station = { x: at + 260 }; seg(1000, () => y); at += 1000; }
-      else if (ch === 'E' && lane === 'm') { c.exit = { x: at + 200, office: at + 1150 }; seg(2000, () => y); at += 2000; }
-    }
-    return at;
+/* ---------- the way ---------- */
+function gmCourse() {
+  const N = [[-900, 1200], [640, 1200], [1150, 1176], [1900, 1230], [2240, 1240], [3180, 1700], [3900, 1690], [4700, 1730], [5600, 1712], [6500, 1768], [7400, 1750], [8300, 1800], [9000, 1790], [9700, 1840], [10600, 1836], [11600, 1862], [12600, 1850], [13600, 1896], [14700, 1880], [15060, 1900], [15800, 2180], [16500, 2170], [17200, 2230], [18000, 2196],
+    [18800, 2262], [19700, 2230], [20600, 2300], [21500, 2280], [22500, 2350], [23400, 2400], [24300, 2380], [25200, 2440], [26100, 2420], [27200, 2480], [27800, 2500], [28299, 2500], [28301, 2500 + GM_SHAFT.d], [29200, 4280], [30100, 4280], [30900, 4330], [31700, 4310], [32600, 4390], [33500, 4370], [34500, 4470], [35400, 4440], [36300, 4530], [37200, 4500], [38200, 4590], [39100, 4560],
+    [39700, 4600], [40700, 4640], [41600, 4620], [42760, 4690], [GM_X.lip, 4560, 'lip'], [GM_X.land, 4700, 'land'], [44900, 4920], [45500, 4930], [47600, 4930]];
+  const at = x => { let a = 0, b = N.length - 1; if (x <= N[0][0]) return 0; if (x >= N[b][0]) return b - 1; while (b - a > 1) { const m = (a + b) >> 1; if (N[m][0] <= x) a = m; else b = m; } return a; };
+  const raw = x => { const i = at(x), A = N[i], B = N[i + 1], u = clamp((x - A[0]) / (B[0] - A[0]), 0, 1), d = B[1] - A[1]; if (B[2] === 'lip') return A[1] + d * u * u; if (B[2] === 'land') return A[1] + d * u; if (A[2] === 'land') return A[1] + d * (1 - (1 - u) * (1 - u)); return A[1] + d * (1 - Math.cos(u * Math.PI)) / 2; };
+  const D = GM.D, R = GM.R, T = [], Q = { N, raw, T, gold: [], things: [], stamps: [], bats: [], folk: [] }, S = u => u * u * (3 - 2 * u);
+  Q.y = (t, x) => raw(x) + D * (t.link ? t.f + (t.t - t.f) * S(clamp((x - t.a) / (t.b - t.a), 0, 1)) : t.k);
+  Q.slope = (t, x) => Math.atan2(Q.y(t, x + 5) - Q.y(t, x - 5), 10);
+  const lane = (k, a, b, end = '') => T.push({ k, a, b, end, i: T.length }), link = (x, f, t, r = R) => T.push({ link: true, f, t, a: x, b: x + r, i: T.length });
+  Q.on = (k, x) => T.find(t => !t.link && t.k === k && x >= t.a - 1 && x <= t.b + 1);
+  // level 0, then the ways up and down from it
+  lane(0, -900, 1080); lane(0, 1212, 7120, 'hay'); link(4150, 0, -1); lane(-1, 4450, 5700); link(5700, -1, 0); link(6180, 0, 1); lane(1, 6480, 7420); lane(1, 7556, 7980); link(7980, 1, 0); lane(0, 8280, 13560, 'hay');
+  link(10800, 0, -1); lane(-1, 11100, 12700); link(12700, -1, 0); link(13120, 0, 1); lane(1, 13420, 14640); link(14640, 1, 0); lane(0, 14940, 17000); lane(0, 17170, 19880);
+  link(16360, 0, -1); lane(-1, 16660, 17560); lane(-1, 17740, 18620); link(18620, -1, 0); link(17960, 0, 1); lane(1, 18260, 19940); link(19940, 1, 0); link(19260, 0, -1); lane(-1, 19560, 21240); link(21240, -1, 0); lane(0, 20060, 22260, 'hay'); link(20640, 0, 1); link(21700, 0, 1); lane(1, 20940, 22620); link(22620, 1, 0);
+  lane(0, 22920, 27220, 'hay'); link(24260, 0, 1); lane(1, 24560, 25080); lane(1, 25230, 26020); link(26020, 1, 0); link(26500, 0, -1); lane(-1, 26800, 27500); link(27500, -1, 0); lane(0, 27800, 30860);
+  lane(0, 31060, 34840); link(31560, 0, -1); lane(-1, 31860, 32560); lane(-1, 32760, 33440); link(33440, -1, 0); link(34160, 0, 1); lane(1, 34460, 35960); link(35960, 1, 0); lane(0, 36260, 37480); link(36860, 0, -1); lane(-1, 37160, 38560); lane(0, 37700, 39240); link(38560, -1, 0); lane(0, 39450, 40360); lane(0, 40580, 41560); link(41040, 0, 1); lane(1, 41340, 42240); link(42240, 1, 0); lane(0, 42540, GM_X.lip); lane(0, GM_X.land, 47600);
+  for (const t of T) if (t.link) { t.to = Q.on(t.t, t.b); const f = Q.on(t.f, t.a); if (f) (f.outs || (f.outs = [])).push(t); t.must = !!f && f.b <= t.a + 1; } else t.outs = t.outs || []; for (const t of T) if (t.outs) t.outs.sort((p, q) => p.a - q.a);
+
+  /* what lies on it. gold: rows (k, x, n, step), rows on a ramp, arcs over a hop */
+  const nug = (tr, x, h, big) => Q.gold.push({ x, y: Q.y(tr, x) - h, tr, n: big ? 5 : 1, big, i: Q.gold.length }), row = (k, x, n, s = 46, h = 44) => { for (let i = 0; i < n; i++) nug(Q.on(k, x + i * s) || Q.on(k, x), x + i * s, h); }, ramp = (x, f, t, n = 5) => { const l = T.find(q => q.link && q.a === x && q.f === f && q.t === t); for (let i = 0; i < n; i++) nug(l, x + 50 + i * (R - 90) / (n - 1), 44); };
+  const arc = (k, x0, x1, n = 5, h = 92) => { const t0 = Q.on(k, x0) || Q.on(k, x0 - 60); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; nug(t0, x0 + (x1 - x0) * u, 44 + h * 4 * u * (1 - u)); } }, put = (k, kind, x, o) => { const t = Q.on(k, x) || Q.on(k, x - 200) || Q.on(k, x + 200); Q.things.push(Object.assign({ kind, x, k, y: Q.y(t, x), i: Q.things.length }, o)); };
+  row(0, 560, 5); arc(0, 1000, 1290, 5, 84); put(0, 'rock', 1590); row(0, 2420, 11, 60); // the yard, the plunge
+  put(0, 'vein', 3480); put(0, 'beam', 3840); row(-1, 4500, 8); put(-1, 'vein', 5080); arc(-1, 5270, 5560, 5); ramp(4150, 0, -1); put(0, 'rock', 4760); row(0, 5120, 3); // Lantern Gallery
+  ramp(6180, 0, 1); row(1, 6540, 6); put(1, 'rock', 7010); put(1, 'vein', 7240); arc(1, 7340, 7640, 5); row(0, 8330, 5); put(0, 'boards', 8720); put(0, 'vein', 9010); put(0, 'beam', 9300); put(0, 'rock', 9600); row(0, 9760, 4);
+  Q.stamps.push(...[[0, 10260, 0], [-1, 11560, 0.4], [-1, 12180, 1.7], [1, 13900, 0], [1, 14360, 1.3]].map(([k, x, ph]) => ({ k, x, ph, y: Q.y(Q.on(k, x), x) }))); // the Stamp Mill
+  ramp(10800, 0, -1); for (const x of [11330, 11860, 12420]) put(-1, 'bucket', x); row(-1, 11150, 3); row(-1, 11680, 3); row(-1, 11940, 3); row(-1, 12280, 2); put(-1, 'rock', 12600); put(0, 'rock', 11440); put(0, 'beam', 11900); put(0, 'rock', 12360); row(0, 11560, 3); ramp(13120, 0, 1); row(1, 13470, 7); row(1, 14040, 4); put(1, 'vein', 14540); row(0, 15180, 8, 70); put(0, 'boards', 15960);
+  ramp(16360, 0, -1); row(-1, 16700, 7); arc(-1, 17500, 17800, 5); put(-1, 'gem', 18060); row(-1, 18180, 7); arc(0, 16940, 17230, 4); put(0, 'rock', 17480); row(0, 17560, 4); ramp(17960, 0, 1); put(1, 'gem', 18560); row(1, 18660, 5); put(1, 'rock', 19060); row(1, 19160, 7); put(1, 'gem', 19640); put(0, 'beam', 18500); row(0, 19000, 4); // Crystal Hall
+  ramp(19260, 0, -1); row(-1, 19620, 5); put(-1, 'gem', 20020); row(-1, 20140, 6); put(-1, 'rock', 20620); put(-1, 'gem', 20800); row(-1, 20880, 6); arc(0, 19820, 20120, 4); put(0, 'gem', 20420); row(1, 21000, 6); put(1, 'rock', 21420); row(1, 21520, 4); ramp(21700, 0, 1); put(1, 'gem', 22200); row(1, 22300, 6); put(0, 'boards', 23060); put(0, 'vein', 23300);
+  Q.bats.push({ x: 15560, k: 0 }, { x: 19420, k: -1, also: [0, 1] }, { x: 23000, k: 0 }); for (const x of [23800, 24960, 25500]) put(0, 'fall', x); // Echo Falls
+  ramp(24260, 0, 1); row(1, 24600, 6); arc(1, 25000, 25310, 5); put(1, 'fall', 25540); row(1, 25640, 6); row(0, 24600, 3); put(0, 'rock', 25260); row(0, 26140, 3); put(0, 'fall', 26380); ramp(26500, 0, -1); put(-1, 'vein', 27060); row(-1, 27120, 6); row(0, 27820, 3); put(0, 'boards', 28010);
+  row(0, 28640, 8); row(0, 29180, 4);
+  put(0, 'drop', 30460); arc(0, 30780, 31130, 5); put(0, 'drop', 31340); ramp(31560, 0, -1); row(-1, 31880, 6); arc(-1, 32480, 32830, 5); put(-1, 'drop', 33060); row(-1, 33120, 6); put(0, 'drop', 32000); put(0, 'drop', 32420); put(0, 'drop', 32900); row(0, 33760, 4); // the cave-in
+  ramp(34160, 0, 1); row(1, 34520, 5); put(1, 'beam', 34880); put(1, 'drop', 35240); row(1, 35340, 6); put(1, 'beam', 35760); put(0, 'drop', 34560); put(0, 'drop', 36460); ramp(36860, 0, -1); row(-1, 37200, 6); put(-1, 'drop', 37620); row(-1, 37720, 5); put(-1, 'beam', 38100); row(-1, 38180, 6); put(0, 'drop', 37260); put(0, 'drop', 38120); put(0, 'beam', 38500); arc(0, 39170, 39520, 5);
+  row(0, 39840, 6, 60); arc(0, 40280, 40660, 5); ramp(41040, 0, 1); row(1, 41400, 5, 56); put(1, 'rock', 41800); row(1, 41880, 5, 56); row(0, 42640, 7, 60); for (let i = 0; i < 12; i++) { const u = (i + 0.7) / 12.4, x = GM_X.lip + 40 + u * (GM_X.land - GM_X.lip - 80); Q.gold.push({ x, y: 4560 - 44 - 250 * 4 * u * (1 - u) + u * 130, tr: Q.on(0, 43000), n: 1, sky: 1, i: Q.gold.length }); } row(0, 44420, 6, 60);
+  Q.veins = [[230, 1], [520, -1], [1010, 1], [1250, -1], [1500, 1]].map(([d, s]) => ({ d, s })); Q.jam = 760; // the shaft: gold in its walls, and somebody's floor in the way
+
+  /* the best way through: how much gold each choice leads to. Marks every set of points with best: -1 up, 0 on, 1 down */
+  const sum = (t, a, b) => Q.gold.reduce((s, g) => (g.tr === t && g.x >= a && g.x < b ? s + g.n : s), 0) + (t.link ? 0 : Q.things.reduce((s, q) => (q.k === t.k && q.x >= a && q.x < b ? s + (GM_GOLD[q.kind] || 0) : s), 0)), memo = new Map();
+  const val = (t, x) => {
+    if (!t) return -99; const key = t.i + '|' + Math.round(x); if (memo.has(key)) return memo.get(key); let v; if (t.link) v = sum(t, t.a, t.b) + val(t.to, t.b); else {
+      const L = t.outs.find(l => l.a >= x); if (L) { const all = t.outs.filter(l => Math.abs(l.a - L.a) < 2); let best = L.must && all.length === 1 ? -999 : t.b > L.a + 1 ? val(t, L.a + 3) : -999, dir = 0; for (const l of all) { const w = val(l, l.a); if (w > best) { best = w; dir = Math.sign(l.t - l.f); } } for (const l of all) l.best = dir; v = sum(t, x, L.a) + best; }
+      else { const n = T.find(q => !q.link && q.k === t.k && q.a > t.b && q.a - t.b < 1200), g = Q.gold.reduce((s, q) => (q.tr === t && q.x >= x ? s + q.n : s), 0) + Q.things.reduce((s, q) => (q.k === t.k && q.x >= x && q.x <= t.b ? s + (GM_GOLD[q.kind] || 0) : s), 0); v = t.end === 'hay' ? -60 : n && Math.abs(t.b - GM_X.lip) < 2 || n && n.a - t.b < 330 ? g + val(n, n.a) : g + (Q.on(t.k + 1, t.b + 120) ? val(Q.on(t.k + 1, t.b + 120), t.b + 120) - 8 : 0); } }
+    memo.set(key, v); return v;
   };
-  for (const tk of def.course || []) {
-    if (tk && typeof tk === 'object') {
-      const fk = { i: c.forks.length, x0: x, x1: 0, dead: tk.dead || null, sign: tk.sign || 'plain', good: tk.good || null, deadEnd: 0,
-        restart: 0, taken: null, signX: [], gold: { u: 0, d: 0 } };
-      c.forks.push(fk);
-      const xu = walk(tk.up || [], 'u', fk, x + M.R), xd = walk(tk.down || [], 'd', fk, x + M.R);
-      if (fk.dead) {
-        const de = (fk.dead === 'u' ? xu : xd) + 140, alive = fk.dead === 'u' ? xd : xu;
-        fk.deadEnd = de; fk.x1 = Math.max(alive, de + 200) + M.R;
-      } else fk.x1 = Math.max(xu, xd) + M.R;
-      for (const g of c.gold) if (g.fork === fk) fk.gold[g.lane]++;
-      for (const l of c.lanterns) if (l.fork === fk) fk.gold[l.lane] += 3;
-      if (!fk.good) fk.good = fk.dead ? (fk.dead === 'u' ? 'd' : 'u') : fk.gold.u >= fk.gold.d ? 'u' : 'd';
-      if (fk.sign === 'count') fk.signX = [x - M.countAhead[0], x - M.countAhead[1]];
-      else fk.signX = [x - M.signAhead];
-      for (const sx of fk.signX) c.signs.push({ x: sx, kind: 'fork', fork: fk, part: fk.signX.indexOf(sx) });
-      fk.restart = Math.min(...fk.signX) - 170;
-      seg(fk.x1 - x, () => y);
-      continue;
-    }
-    // one main-line token at a time (walk keeps the base heights going)
-    x = walk([tk], 'm', null, x);
-  }
-  seg(1400, () => y);
-  c.gy = Float32Array.from(ys);
-  c.len = x;
-  // a fork's dead end should not restart the cart inside the fork before it
-  c.forks.forEach((fk, i) => { const prev = c.forks[i - 1]; if (prev) fk.restart = Math.max(fk.restart, prev.x1 + 30); });
-  c.goldTotal = c.gold.length + c.lanterns.length * 3;
-  // the most gold one ride can get: everything on the main line, plus the richer open track at each fork
-  c.goldMax = c.gold.filter(g => g.lane === 'm').length + c.lanterns.filter(l => l.lane === 'm').length * 3 +
-    c.forks.reduce((n, fk) => n + Math.max(...['u', 'd'].filter(ln => ln !== fk.dead).map(ln => fk.gold[ln])), 0);
-  return c;
-}
-// the base (main line) height under x
-function minecartBase(st, x) {
-  const c = st.c, a = c.gy, f = (x - c.x0) / 2, i = Math.floor(f);
-  return i < 0 ? a[0] : i >= a.length - 1 ? a[a.length - 1] : a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-// how far a branch of fork fk is above (-) or below (+) the main line at x
-function minecartOff(fk, lane, x) {
-  const M = MINECART;
-  if (!fk || lane === 'm' || x <= fk.x0) return 0;
-  const dead = fk.dead === lane;
-  if (!dead && x >= fk.x1) return 0;
-  let u = x < fk.x0 + M.R ? (x - fk.x0) / M.R : !dead && x > fk.x1 - M.R ? (fk.x1 - x) / M.R : 1;
-  u = minecartSmooth(clamp(u, 0, 1));
-  return (lane === 'u' ? -1 : 1) * M.H * u;
-}
-// the rail height of a track at x (fords dip the rails into the water)
-function minecartRail(st, lane, fk, x) {
-  let y = minecartBase(st, x) + minecartOff(fk, lane, x);
-  for (const w of st.c.fords) if (w.lane === lane && w.fork === fk && x > w.x0 && x < w.x1) y += 18 * Math.sin(Math.PI * (x - w.x0) / (w.x1 - w.x0));
-  return y;
-}
-const minecartForkAt = (st, x) => st.c.forks.find(f => x > f.x0 && x < Math.max(f.x1, f.deadEnd)) || null;
-const minecartLeverLane = st => (st.lever === 'up' ? 'u' : 'd');
-// is a thing on the track the cart will run along? (a branch ahead counts when the lever points to it)
-function minecartOnPath(st, o) {
-  const cart = st.cart;
-  if (o.lane === 'm') return true;
-  if (cart.fork === o.fork) return cart.lane === o.lane;
-  return o.fork.x0 > cart.x && minecartLeverLane(st) === o.lane;
-}
-const minecartCartRail = st => minecartRail(st, st.cart.lane, st.cart.fork, st.cart.x);
-// the rail height at x on the track the cart is on or last took there (for Mabel, who walks behind the cart)
-function minecartRailGuess(st, x) {
-  const fk = minecartForkAt(st, x), cart = st.cart;
-  if (!fk) return minecartRail(st, 'm', null, x);
-  const lane = cart.fork === fk ? cart.lane : fk.taken || (fk.dead === 'u' ? 'd' : 'u');
-  return minecartRail(st, lane, fk, x);
-}
+  Q.max = Math.round(val(T[0], 0)) + Q.veins.length * GM_GOLD.vein;
 
-// each player's own keys, for prompts and the HUD (a player with a controller is shown its buttons)
-function minecartKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'up') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'down') return pad ? '▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-  if (what === 'lever') return pad ? '▲▼' : touch ? '▲ ▼' : id === 0 ? 'W S' : '↑ ↓';
-  return '';
+  /* the places */
+  Q.places = [[-900, 'The Lucky Strike Mine', 'Bring home the gold'], [3240, 'Lantern Gallery'], [9900, 'The Stamp Mill', 'Mind the hammers'], [16000, 'Crystal Hall'], [23560, 'Echo Falls'], [28240, 'The Deep Shaft', 'Bo lowers, Pip digs'], [28900, 'The Mother Lode'], [39640, 'The Old Trestle'], [44700, 'Nugget Town']];
+  Q.cruise = x => { const L = [[-900, 0], [200, 250], [1300, 320], [3200, 330], [9700, 330], [15000, 360], [16200, 400], [22600, 400], [23500, 350], [27600, 330], [28300, 260], [30100, 470], [31500, 500], [34500, 520], [39000, 540], [40600, 540], [42700, 620], [44300, 520], [45000, 420], [47000, 400]]; let i = 0; while (i < L.length - 2 && x > L[i + 1][0]) i++; return L[i][1] + (L[i + 1][1] - L[i][1]) * clamp((x - L[i][0]) / (L[i + 1][0] - L[i][0]), 0, 1); };
+  Q.back = [30040, 34040, 36400];                  // where the ride goes on after the cave-in caught it
+  gmLand(Q); return Q;
 }
-// 1-player mode: the computer's own job gets no key hints or prompts (it knows its job)
-const minecartQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
+const GM_GOLD = { vein: 5, bucket: 5, gem: 6 };
+let _gmw = null;
+const GMW = () => _gmw || (_gmw = gmCourse());
 
-/* ---------- a stretch ---------- */
-function minecartRoom(st, L, k) {
-  const def = L.def;
-  st.k = k; st.rider = def.rider || 0; st.sw = 1 - st.rider; st.title = def.title || ''; st.dark = !!def.dark; st.look = def.look || 'lantern';
-  st.c = minecartCompile(def);
-  st.lever = 'up'; st.leverAnim = -1; st.goldSigns = false; st.wrongRow = 0;
-  st.state = 'ride'; st.t = 0; st.oops = null; st.swap = null; st.fin = null;
-  st.cart = { x: 0, v: 0, h: 0, hv: 0, lane: 'm', fork: null, duck: 0, stopT: 0, tilt: 0, spin: 0, drop: 0, dropV: 0, held: false,
-    hatT: -1, braking: false, bellT: 0, spring: false };
-  st.hist = [{ x: 0, lane: 'm', fork: null }];
-  st.cam = { x: -MINECART.camLead, y: 0 };
-  st.cam.y = minecartCamY(st);
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null;
-  st.mule = null; st.roomT = 0; st.segStart = G.time; st.inT = [-99, -99]; st.prevUp = [true, true]; st.prevDown = [true, true];
-  st.stats.roomT[k] = null; st.stats.roomTitles[k] = st.title;
-  minecartActLabels(st);
-  minecartMirror(st);
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function minecartStep(st, dt) {
-  if (!st.cart) return;
-  const ps = G.players;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[k].pendingJump) st.inT[k] = G.time;
-  }
-  st.roomT += dt; st.t += dt;
-  if (G.introT > 0) {
-    for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-    st.prevUp = ps.map(p => p.input.up); st.prevDown = ps.map(p => p.input.down);
-  } else if (st.state === 'ride') minecartRide(st, dt);
-  else if (st.state === 'oops') minecartOopsStep(st, dt);
-  else if (st.state === 'swap') { if (minecartSwapStep(st, dt)) return; }
-  else if (st.state === 'finish') { if (minecartFinStep(st, dt)) return; }
-  minecartCam(st, dt);
-  minecartFx(st, dt);
-  minecartMirror(st);
-}
-function minecartRide(st, dt) {
-  const M = MINECART, ps = G.players, Rp = ps[st.rider], Sp = ps[st.sw], ri = Rp.input, si = Sp.input, cart = st.cart, c = st.c;
-  const upP = ps.map((p, k) => p.pendingJump || (p.input.up && !st.prevUp[k]));
-  const downP = ps.map((p, k) => p.input.down && !st.prevDown[k]);
-  st.prevUp = ps.map(p => p.input.up); st.prevDown = ps.map(p => p.input.down);
-  const actP = ps.map(p => p.pendingAct);
-  for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-  // the switcher: the lever (it stays where it is put) and the brake
-  if (upP[st.sw] && st.lever !== 'up') { st.lever = 'up'; Sfx.play('minecartLever'); }
-  else if (downP[st.sw] && st.lever !== 'down') { st.lever = 'down'; Sfx.play('minecartLever'); }
-  else if (upP[st.sw] || downP[st.sw]) Sfx.play('minecartClick');
-  cart.braking = (si.act || si.left) && cart.stopT <= 0;
-  if (cart.braking) { st.brakeSq = (st.brakeSq || 0) - dt; if (st.brakeSq <= 0 && cart.v > M.brakeMin + 20) { st.brakeSq = 0.16; Sfx.play('minecartBrake'); } }
-  // the rider: hop, duck, grab
-  const onRail = cart.h <= 0 && cart.hv <= 0;
-  cart.duckWant = ri.down && onRail;
-  cart.duck = clamp(cart.duck + (cart.duckWant ? 1 : -1) * M.duckRate * dt, 0, 1);
-  if (upP[st.rider] && onRail && cart.duck < 0.35 && cart.stopT <= 0) minecartHop(st);
-  cart.held = !!(ri.jump || ri.up);
-  if (actP[st.rider]) minecartGrab(st);
-  // speed: slopes, the gentle drive back to cruise, the brake, water
-  const x0 = cart.x;
-  const slope = (minecartRail(st, cart.lane, cart.fork, cart.x + 3) - minecartRail(st, cart.lane, cart.fork, cart.x - 3)) / 6;
-  if (cart.stopT > 0) { cart.stopT -= dt; cart.v = 0; }
-  else if (cart.h <= 0 && cart.hv <= 0) {
-    // (only on the rails: in the air the cart keeps the speed it hopped with, so a hop goes where it was aimed and
-    // a brake held in the air can't drop the cart short into a gap)
-    cart.v += (M.cruise - cart.v) * M.kDrive * dt + M.gEff * slope * dt;
-    if (cart.braking && cart.v > M.brakeMin) cart.v = Math.max(M.brakeMin, cart.v - M.brakeDec * dt);
-    if (c.fords.some(w => w.x0 < cart.x && w.x1 > cart.x && minecartOnPath(st, w)) && cart.h <= 0) cart.v = Math.min(cart.v, M.fordMax);
-    cart.v = clamp(cart.v, M.vMin, M.vMax);
-  }
-  // the station and the way out slow the cart to a stop by themselves
-  const stopAt = c.station ? c.station.x : c.exit ? c.exit.office - 130 : null;
-  if (stopAt != null && cart.x > stopAt - 700) cart.v = Math.min(cart.v, Math.max(8, Math.sqrt(2 * 320 * Math.max(0, stopAt - cart.x))));
-  cart.x += cart.v * dt;
-  cart.spin += cart.v * dt / M.wheelR;
-  // forks: the cart takes the lever's track at the switch; back on the main line at the far end
-  for (const fk of c.forks) {
-    if (x0 < fk.x0 && cart.x >= fk.x0 && cart.lane === 'm') {
-      cart.lane = minecartLeverLane(st); cart.fork = fk; fk.taken = cart.lane;
-      Sfx.play('minecartSwitch');
-      if (fk.dead !== cart.lane) {
-        if (cart.lane === fk.good) { st.stats.goodForks++; st.wrongRow = 0; }
-      }
-    }
-  }
-  if (cart.fork && cart.lane !== cart.fork.dead && cart.x >= cart.fork.x1) { cart.lane = 'm'; cart.fork = null; }
-  // in the air
-  if (cart.h > 0 || cart.hv > 0) {
-    cart.hv -= M.g * (cart.held && cart.hv > 0 && !cart.spring ? M.holdK : 1) * dt;
-    cart.h += cart.hv * dt;
-    if (cart.h <= 0) {
-      cart.h = 0; cart.hv = 0; cart.spring = false;
-      if (!minecartOverGap(st, true)) { Sfx.play('minecartLand'); minecartDust(st, 8); }
-    }
-  }
-  cart.tilt = cart.tilt + (Math.atan(slope) * (cart.h > 0 ? 0.4 : 1) - cart.tilt) * Math.min(1, dt * 10);
-  // trail of safe spots for a pull-back
-  const last = st.hist[st.hist.length - 1];
-  if (cart.h <= 0 && cart.x > last.x + 40 && !minecartOverGap(st, false)) st.hist.push({ x: cart.x, lane: cart.lane, fork: cart.fork });
-  if (st.hist.length > 400) st.hist.shift();
-  // hazards
-  if (minecartHazards(st, dt)) return;
-  // the dead end's buffer
-  if (cart.fork && cart.lane === cart.fork.dead && cart.x >= cart.fork.deadEnd - M.half - 6) { minecartStartOops(st, 'dead', cart.fork); return; }
-  // a gap under the cart on the rails: down it goes
-  const gp = cart.h <= 0 ? minecartOverGap(st, false) : null;
-  if (gp) { minecartStartOops(st, 'fall', gp); return; }
-  // gold, checkpoints
-  minecartCollect(st);
-  for (const f of c.flags) if (!f.on && cart.x > f.x) { f.on = true; Sfx.play('minecartFlag'); minecartPop(st, f.x, minecartBase(st, f.x) - 130, 'Checkpoint!', '#ffe7a8', 20); }
-  if (c.station && cart.x >= c.station.x - 6 && cart.v < 20) { minecartStartSwap(st); return; }
-  if (c.exit && cart.x >= c.exit.office - 136 && cart.v < 20) { minecartStartFinish(st); return; }
-  // rattle sounds
-  st.clackT = (st.clackT || 0) - dt * cart.v / 200;
-  if (st.clackT <= 0 && cart.h <= 0 && cart.v > 30) { st.clackT = 0.42; Sfx.play('minecartClack'); }
-  minecartNudges(st, dt);
-}
-// the rider's hop (a gold spring plate before a gap makes it big enough to clear the gap)
-function minecartHop(st) {
-  const M = MINECART, cart = st.cart;
-  const sp = st.c.gaps.find(g => g.spring && minecartOnPath(st, g) && cart.x > g.x0 - M.springZone && cart.x < g.x0 + M.coyote);
-  if (sp) {
-    const need = sp.x1 + M.springLand - cart.x, T = need / Math.max(90, cart.v);
-    cart.hv = clamp(M.g * T / 2, M.hopV, 700); cart.spring = true;
-    // a slow cart gets a push forward too, so the spring always lands it past the gap
-    cart.v = Math.max(cart.v, need / (2 * cart.hv / M.g));
-    Sfx.play('minecartSpring'); minecartPop(st, cart.x, minecartCartRail(st) - 120, 'BOING!', C.gold, 26);
-  } else { cart.hv = M.hopV; cart.spring = false; Sfx.play('minecartHop'); }
-  cart.h = 0.01; st.stats.hops++;
-  minecartDust(st, 5);
-}
-// a gap under the cart's middle (with a little forgiveness at the near edge, none on a landing)
-function minecartOverGap(st, landing) {
-  const M = MINECART, x = st.cart.x;
-  for (const g of st.c.gaps) {
-    if (!minecartOnPath(st, g)) continue;
-    if (x > g.x0 + (landing ? 0 : M.coyote) && x < g.x1 - 4) return g;
-  }
-  return null;
-}
-function minecartGrab(st) {
-  const cart = st.cart;
-  const l = st.c.lanterns.find(o => !o.got && minecartOnPath(st, o) && Math.abs(o.x - cart.x) < 72);
-  if (l) {
-    l.got = G.time; st.gold += 3; st.stats.lanterns++; st.stats.grabs[st.rider]++;
-    Sfx.play('minecartLantern');
-    const y = minecartRail(st, l.lane, l.fork, l.x) - 112;
-    minecartPop(st, l.x, y - 30, '+3 gold lantern!', C.gold, 22); minecartSpark(st, l.x, y, C.gold, 14);
-  } else { cart.bellT = 0.5; Sfx.play('minecartBell'); }
-}
-// beams, rocks, waterfalls and the bend at the foot of a steep slope; returns true when the ride stopped
-function minecartHazards(st, dt) {
-  const M = MINECART, cart = st.cart, c = st.c, x = cart.x;
-  for (const b of c.beams) {
-    if (b.hit || !minecartOnPath(st, b)) continue;
-    if (x + 34 >= b.x - 9 && x - 34 <= b.x + 9 && (cart.duck < M.duckOK || cart.h > 6)) {
-      b.hit = G.time; minecartBonk(st, 'beam'); return false;
-    }
-  }
-  for (const r of c.rocks) {
-    if (r.gone || !minecartOnPath(st, r)) continue;
-    if (Math.abs(x - r.x) < 34 && cart.h < 24) { r.gone = G.time; minecartBonk(st, 'rock'); return false; }
-  }
-  for (const w of c.curtains) {
-    if (w.wet || !minecartOnPath(st, w)) continue;
-    if (Math.abs(x - w.x) < 30) {
-      if (cart.duck < M.duckOK) {
-        w.wet = true; cart.v *= 0.55; st.stats.splashes++;
-        Sfx.play('minecartSplash'); minecartPop(st, x, minecartCartRail(st) - 90, 'Splash! Soaked!', '#bfe8ff', 22);
-        for (let i = 0; i < 18; i++) minecartPart(st, x + (Math.random() - 0.5) * 60, minecartCartRail(st) - 60, (Math.random() - 0.5) * 200, -60 - Math.random() * 160, 0.7, 'rgba(190,232,255,0.9)', 3 + Math.random() * 3, 500, 'drop');
-      } else if (Math.abs(x - w.x) < 4) { w.wet = true; st.stats.dryRuns++; minecartPop(st, x, minecartCartRail(st) - 90, 'Stayed dry!', '#bfe8ff', 18); }
-    }
-  }
-  for (const b of c.bends) {
-    if (b.hit || x < b.x) continue;
-    b.hit = true;
-    if (cart.v > M.bendMax && cart.h <= 0) {
-      cart.stopT = M.wobbleT; cart.v = 0; st.stats.wobbles++; cart.hatT = 0;
-      Sfx.play('minecartWobble'); G.shake = reduceMotion ? 0 : 0.25;
-      minecartPop(st, x, minecartCartRail(st) - 100, 'Whoa! Too fast!', '#ffb36b', 24);
-      minecartSpark(st, x + 30, minecartCartRail(st), '#ffd27a', 16);
-      if (!st.hinted.brake) { st.hinted.brake = true; minecartHint(st, st.sw, 'Hold ' + minecartKey(st.sw, 'act') + ' to brake down steep slopes!', 3.2); }
-    } else if (cart.braking || cart.v < M.bendMax - 30) minecartPop(st, x, minecartCartRail(st) - 100, 'Smooth!', '#8fe3b0', 18);
-  }
-  void dt;
-  return false;
-}
-function minecartBonk(st, what) {
-  const M = MINECART, cart = st.cart;
-  cart.stopT = M.bonkT; cart.v = 0; cart.hv = Math.min(cart.hv, 0); cart.hatT = 0;
-  st.stats.bonks++;
-  Sfx.play('minecartBonk'); G.shake = reduceMotion ? 0 : 0.18;
-  minecartPop(st, cart.x + 30, minecartCartRail(st) - cart.h - 140, 'Bonk!', '#ffe7a8', 26);
-  minecartSpark(st, cart.x + 36, minecartCartRail(st) - cart.h - 50, '#fff3c0', 10);
-  const R = st.rider;
-  if (what === 'beam' && !st.hinted.duck) { st.hinted.duck = true; minecartHint(st, R, 'Hold ' + minecartKey(R, 'down') + ' to duck under beams!'); }
-  if (what === 'rock' && !st.hinted.rock) { st.hinted.rock = true; minecartHint(st, R, 'Jump ' + minecartKey(R, 'up') + ' just before the rock!'); }
-}
-function minecartCollect(st) {
-  const cart = st.cart, rail = minecartCartRail(st), top = rail - cart.h - 78, bot = rail - cart.h + 6;
-  for (const g of st.c.gold) {
-    if (g.got || Math.abs(g.x - cart.x) > 40 || !minecartOnPath(st, g)) continue;
-    const gy = minecartRail(st, g.lane, g.fork, g.x) - 24 - g.h;
-    if (gy < top || gy > bot) continue;
-    g.got = G.time; st.gold++;
-    st.goldFly.push({ x: g.x, y: gy, t: 0 });
-    Sfx.play('minecartGold', 0.9 + Math.random() * 0.3);
-    minecartSpark(st, g.x, gy, '#ffe27a', 6);
-  }
-}
-
-/* ---------- whoopsies: a dead end or a missed gap; Mabel the mule pulls the cart back ---------- */
-// the last spot the cart rode through at or before xMax with a run-up of at least MINECART.runUp px before the next gap
-// on its track (so the cart is never put back over a gap or just before one, starting slow)
-function minecartSafeBack(st, xMax) {
-  const gaps = st.c.gaps, run = MINECART.runUp;
-  const clear = h => !gaps.some(g => (g.lane === 'm' || (g.lane === h.lane && g.fork === h.fork)) && g.x1 > h.x - 10 && g.x0 < h.x + run);
-  for (let i = st.hist.length - 1; i >= 0; i--) { const h = st.hist[i]; if (h.x <= xMax && clear(h)) return h; }
-  return st.hist[0];
-}
-function minecartStartOops(st, kind, o) {
-  const M = MINECART, cart = st.cart, Rid = st.rider, Sid = st.sw;
-  st.state = 'oops';
-  let back;
-  if (kind === 'dead') {
-    back = minecartSafeBack(st, o.restart);
-    st.stats.wrong++; st.wrongRow++;
-    cart.x = o.deadEnd - M.half - 6;
-    Sfx.play('minecartBump');
-    minecartPop(st, cart.x, minecartCartRail(st) - 110, 'Whoops! Dead end!', '#ffe7a8', 26);
-    if (!st.goldSigns && st.wrongRow >= M.helpWrong) {
-      st.goldSigns = true; st.stats.helps++;
-      minecartMsg(st, 'Gold signs! A big gold arrow shows the way at every fork', C.gold, 4.2); Sfx.play('minecartHelp');
-    } else if (!st.hinted.sign) { st.hinted.sign = true; minecartHint(st, Sid, 'Read the sign before the fork, then ' + minecartKey(Sid, 'lever'), 3.4); }
-  } else {
-    // back to a safe spot well before the gap
-    back = minecartSafeBack(st, o.x0 - 460);
-    st.stats.falls++; o.falls++;
-    const tried = G.time - st.inT[Rid] < M.tryWin;
-    if (tried) o.misses++;
-    Sfx.play('minecartWhoops');
-    minecartPop(st, cart.x, minecartCartRail(st) - 110, o.lane === 'd' ? 'Whoops! Soft landing!' : 'Whoops! Into the net!', '#ffe7a8', 24);
-    if (o.misses >= M.helpMiss && !o.spring) {
-      o.spring = true; st.stats.helps++;
-      minecartMsg(st, 'Gold spring! Hop anywhere on the gold plate to clear the gap', C.gold, 4.2); Sfx.play('minecartHelp');
-    } else if (!st.hinted.gap) { st.hinted.gap = true; minecartHint(st, Rid, 'Jump ' + minecartKey(Rid, 'up') + ' just before the gap!', 3.2); }
-  }
-  st.hist = st.hist.filter(h => h.x <= back.x);
-  if (!st.hist.length) st.hist = [back];
-  st.oops = { kind, t: 0, back, x0: cart.x, swapped: false, gap: kind === 'fall' ? o : null };
-  cart.v = 0; cart.hv = 0; cart.h = 0; cart.duck = 0; cart.stopT = 0; cart.dropV = kind === 'fall' ? 60 : 0;
-  st.mule = { x: st.cam.x - 80, t: 0, phase: 'in', face: 1 };
-}
-function minecartOopsStep(st, dt) {
-  const o = st.oops, cart = st.cart, mu = st.mule;
-  // the switcher can still set the lever while Mabel works
-  {
-    const sp = G.players[st.sw], up = sp.pendingJump || (sp.input.up && !st.prevUp[st.sw]), down = sp.input.down && !st.prevDown[st.sw];
-    if (up && st.lever !== 'up') { st.lever = 'up'; Sfx.play('minecartLever'); }
-    else if (down && st.lever !== 'down') { st.lever = 'down'; Sfx.play('minecartLever'); }
-  }
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  st.prevUp = G.players.map(p => p.input.up); st.prevDown = G.players.map(p => p.input.down);
-  o.t += dt;
-  if (o.kind === 'fall') { const to = o.gap.lane === 'd' ? 86 : 104; if (cart.drop < to) { cart.dropV += 900 * dt; cart.drop = Math.min(to, cart.drop + cart.dropV * dt); if (cart.drop >= to && !o.landed) { o.landed = true; minecartDust(st, 14); Sfx.play('minecartLand'); } } }
-  else if (o.t < 0.25) cart.x -= 40 * dt;   // bounce off the soft buffer
-  // Mabel trots in from the left, gives a tug, everything fades and the cart is back on the track
-  const target = cart.x - 120;
-  if (o.t < 1.6) { mu.x += (target - mu.x) * Math.min(1, dt * 3.2); mu.phase = 'in'; }
-  else if (!o.swapped) mu.phase = 'pull';
-  if (o.t >= 1.9 && !o.swapped) {
-    o.swapped = true;
-    cart.x = o.back.x; cart.lane = o.back.lane; cart.fork = o.back.fork; cart.drop = 0; cart.dropV = 0; cart.v = 0; cart.tilt = 0;
-    for (const b of st.c.bends) if (b.x > cart.x) b.hit = false;
-    st.cam.x = cart.x - MINECART.camLead; st.cam.y = minecartCamY(st);
-    mu.x = cart.x - 120; mu.phase = 'wave';
-    Sfx.play('minecartHeehaw');
-  }
-  if (o.t >= MINECART.oopsT) {
-    st.state = 'ride'; st.oops = null; cart.v = 70;
-    mu.phase = 'off'; mu.t = 0;
-    minecartPop(st, cart.x, minecartCartRail(st) - 110, 'Thanks, Mabel!', '#ffe7a8', 20);
-  }
-}
-
-/* ---------- the station (swap jobs) and the assay office (the finish) ---------- */
-function minecartStartSwap(st) {
-  st.state = 'swap'; st.swap = { t: 0 };
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  st.cart.v = 0;
-  minecartPop(st, st.cart.x, minecartCartRail(st) - 150, 'Swap jobs!', C.gold, 30);
-  Sfx.play('minecartSwap'); rumble(0, 0.1, 0.4, 120); rumble(1, 0.1, 0.4, 120);
-  for (let i = 0; i < 24; i++) { const a = -Math.PI * Math.random(); minecartPart(st, st.cart.x, minecartCartRail(st) - 90, Math.cos(a) * 220, Math.sin(a) * 220, 1.0, ['#ff6b4a', '#5b95ff', '#ffe27a', '#8fe3b0'][i % 4], 4, 320, 'conf'); }
-}
-function minecartSwapStep(st, dt) {
-  st.swap.t += dt;
-  if (st.swap.t > 0.6 && !st.swap.hop) { st.swap.hop = true; Sfx.play('minecartHop'); }
-  if (st.swap.t >= MINECART.swapT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    levelClear(); return true;
-  }
-  return false;
-}
-function minecartStartFinish(st) {
-  st.state = 'finish'; st.fin = { t: 0 };
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  st.cart.v = 0;
-  Sfx.play('minecartLoaded'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-}
-function minecartFinStep(st, dt) {
-  const fin = st.fin, ex = st.c.exit;
-  fin.t += dt;
-  // the gold is tipped onto the big scales, the needle swings, the assayer stamps it, confetti
-  if (fin.t > 0.6 && !fin.tip) { fin.tip = true; Sfx.play('minecartPour'); }
-  if (fin.t > 2.0 && !fin.ding) {
-    fin.ding = true; Sfx.play('minecartDing');
-    minecartPop(st, ex.office + 40, minecartBase(st, ex.office) - 290, st.gold + ' gold nuggets!', C.gold, 32);
-    for (let i = 0; i < 60; i++) { const a = -Math.PI * Math.random(); minecartPart(st, ex.office + 40, minecartBase(st, ex.office) - 170, Math.cos(a) * 280, Math.sin(a) * 280 - 60, 1.6, ['#ff6b4a', '#5b95ff', '#ffe27a', '#8fe3b0', '#ff9fd0'][i % 5], 4, 260, 'conf'); }
-  }
-  if (fin.t >= MINECART.finT && !fin.cleared) {
-    fin.cleared = true;
-    G.level.goal = { x: ex.office + 40 - st.cam.x, y: minecartBase(st, ex.office) - 160 - st.cam.y };
-    levelClear();
-    return true;
-  }
-  return false;
-}
-
-/* ---------- what each job needs right now (the prompts, the panels and the computer read this) ---------- */
-function minecartNeeds(st) {
-  const M = MINECART, cart = st.cart, c = st.c, out = { hz: null, hzD: 9999, fork: null, forkD: 9999, seen: false, want: null, bend: null, bendD: 9999,
-    brake: false, lantern: null, high: null };
-  if (!cart || st.state !== 'ride') return out;
-  const x = cart.x;
-  const near = (kind, o, d) => { if (d > -40 && d < out.hzD) { out.hz = { kind, o }; out.hzD = d; } };
-  for (const g of c.gaps) if (minecartOnPath(st, g) && g.x1 > x) near('gap', g, g.x0 - x);
-  for (const r of c.rocks) if (!r.gone && minecartOnPath(st, r) && r.x > x - 20) near('rock', r, r.x - x);
-  for (const b of c.beams) if (!b.hit && minecartOnPath(st, b) && b.x > x - 40) near('beam', b, b.x - x);
-  for (const w of c.curtains) if (!w.wet && minecartOnPath(st, w) && w.x > x - 30) near('curtain', w, w.x - x);
-  for (const l of c.lanterns) if (!l.got && minecartOnPath(st, l) && l.x > x - 60 && l.x - x < 320 && (!out.lantern || l.x < out.lantern.x)) out.lantern = l;
-  for (const g of c.gold) if (!g.got && g.h > 40 && minecartOnPath(st, g) && g.x > x && g.x - x < 300 && (!out.high || g.x < out.high.x)) out.high = g;
-  // the next fork ahead, and whether its sign can be seen yet
-  for (const fk of c.forks) if (fk.x0 > x && (!out.fork || fk.x0 < out.fork.x0)) out.fork = fk;
-  if (out.fork) {
-    const fk = out.fork, view = st.dark ? M.viewDark : M.viewLit;
-    out.forkD = fk.x0 - x;
-    // a lantern sign is read at the mouths of the two tracks; a pair of count signs once both can be seen
-    const readX = fk.sign === 'lantern' ? fk.x0 + M.lanternAt : Math.max(...fk.signX);
-    out.seen = readX - x < view + (fk.sign === 'lantern' ? 120 : 0);
-    if (out.seen || st.goldSigns) out.want = fk.good === 'u' ? 'up' : 'down';
-  }
-  for (const b of c.bends) if (!b.hit && b.x > x) { const d = b.x0 - x; if (d < out.bendD) { out.bendD = d; out.bend = b; } }
-  // brake for a steep slope ahead (from just before the top to the bend), when going too fast for the bend
-  if (out.bend && out.bendD < 160 && cart.v > M.cruise - 25) out.brake = true;
-  return out;
-}
-// the gentle lessons when they first matter, and pressing the other job's keys
-function minecartNudges(st, dt) {
-  const ps = G.players, R = st.rider, S = st.sw;
-  // the switcher pressing ▲ / ▼ like a rider while a gap or beam comes: the lever is their job
-  if (ps[S].input.down && !st.hinted.swDuck) {
-    st.swDownT = (st.swDownT || 0) + dt;
-    if (st.swDownT > 1.5) { st.hinted.swDuck = true; minecartHint(st, S, 'You work the lever: ' + minecartKey(S, 'lever') + ' picks the track'); }
-  } else st.swDownT = 0;
-}
-
-/* ---------- small helpers ---------- */
-function minecartHint(st, id, text, life) { if (minecartQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || MINECART.hintLife }; }
-function minecartMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function minecartPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 12) st.pops.shift(); }
-function minecartPart(st, x, y, vx, vy, life, col, size, grav, kind) {
-  if (st.parts.length > 320) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-}
-function minecartSpark(st, x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 120; minecartPart(st, x, y, Math.cos(a) * s, Math.sin(a) * s, 0.4, col, 2 + Math.random() * 1.5, 0, 'spark'); } }
-function minecartDust(st, n) {
-  const cart = st.cart, y = minecartCartRail(st);
-  for (let i = 0; i < n; i++) minecartPart(st, cart.x + (Math.random() - 0.5) * 80, y + 2, (Math.random() - 0.5) * 120, -20 - Math.random() * 50, 0.6, 'rgba(226,190,140,0.7)', 4 + Math.random() * 4, 40, 'dust');
-}
-// the touch buttons and the top-bar legend name each player's own action this stretch: the rider grabs, the switcher brakes
-let minecartLabelEls = null;
-function minecartActLabels(st) {
-  try {
-    if (!minecartLabelEls || !minecartLabelEls.every(o => document.contains(o.el))) minecartLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.dataset.legp !== undefined ? +box.dataset.legp : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of minecartLabelEls) {
-      const want = o.id < 0 ? 'grab/brake' : o.id === st.rider ? 'grab' : 'brake';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-function minecartCamY(st) {
-  const cart = st.cart, base = minecartBase(st, cart.x + 120);
-  let y = base - MINECART.camY + (minecartCartRail(st) - minecartBase(st, cart.x)) * 0.35;
-  if (st.state === 'finish' || (st.c.exit && cart.x > st.c.exit.x - 300)) y -= 30;
-  if (G.introT > 0) y -= 80;
-  return y;
-}
-function minecartCam(st, dt) {
-  const cam = st.cam, cart = st.cart;
-  let tx = cart.x - MINECART.camLead + clamp((cart.v - MINECART.cruise) * 0.25, -40, 60);
-  if (st.state === 'finish') tx = st.c.exit.office - 480;
-  cam.x += (tx - cam.x) * Math.min(1, dt * 4);
-  cam.y += (minecartCamY(st) - cam.y) * Math.min(1, dt * 3);
-}
-function minecartFx(st, dt) {
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 5;
-    if (q.kind === 'dust') { q.vx *= 1 - dt * 2; q.vy *= 1 - dt * 2; }
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.3);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  for (const f of st.goldFly) f.t += dt;
-  st.goldFly = st.goldFly.filter(f => f.t < 0.55);
-  const cart = st.cart;
-  cart.bellT = Math.max(0, cart.bellT - dt);
-  if (cart.hatT >= 0) { cart.hatT += dt; if (cart.hatT > 1.0) cart.hatT = -1; }
-  if (st.mule) { st.mule.t += dt; if (st.mule.phase === 'off') { st.mule.x -= 90 * dt; if (st.mule.t > 2.5) st.mule = null; } }
-  for (const f of st.c.flags) if (f.on) f.t += dt;
-  // sparks from the brake shoes
-  if (cart.braking && cart.v > MINECART.brakeMin + 10 && st.state === 'ride' && cart.h <= 0) {
-    st.sparkT = (st.sparkT || 0) - dt;
-    if (st.sparkT <= 0) { st.sparkT = 0.04; minecartPart(st, cart.x - 30, minecartCartRail(st) - 2, -60 - Math.random() * 80, -40 - Math.random() * 80, 0.35, Math.random() < 0.5 ? '#ffd27a' : '#fff3c0', 2 + Math.random() * 2, 500, 'dot'); }
-  }
-}
-// where a seat is (world px; feet), with the duck and the swap hop
-function minecartSeat(st, id) {
-  const M = MINECART, cart = st.cart, front = id === st.rider, lx = front ? M.seat[0] : M.seat[1];
-  const rail = minecartCartRail(st) - cart.h + cart.drop, ca = Math.cos(cart.tilt), sa = Math.sin(cart.tilt);
-  const ly = -34 + cart.duck * 16;
-  let x = cart.x + ca * lx - sa * ly, y = rail + sa * lx + ca * ly;
-  if (st.state === 'swap' && st.swap) {
-    // both hop up, swap places in the air, and land in the other seat
-    const u = clamp((st.swap.t - 0.55) / 0.9, 0, 1), olx = front ? M.seat[1] : M.seat[0];
-    x = minecartLerp(x, cart.x + olx, minecartSmooth(u)); y -= (front ? 60 : 95) * 4 * u * (1 - u);
-  }
-  // hooray at the assay office: happy hops
-  if (st.state === 'finish' && st.fin && st.fin.t > 2.0) y -= Math.abs(Math.sin((st.fin.t - 2.0) * 6 + (front ? 0 : 1.3))) * 18;
-  return { x, y };
-}
-function minecartMirror(st) {
-  const cam = st.cam;
-  for (const p of G.players) {
-    const s = minecartSeat(st, p.id);
-    p.x = s.x - cam.x - PW / 2; p.y = s.y - cam.y - PH;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.vx = st.cart.v;
-    p.face = 1;
-    p.stun = st.cart.stopT > 0.2 && st.cart.hatT >= 0 ? 0.5 : 0;
-  }
-}
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Gold Mine Cart');
+  for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'legend', 'tip', 'roomWord', 'howTo']) delete LV[k];
+  Object.assign(LV, {
+    mode: 'minecart', outfit: 'goldminers', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Gold Mine Cart 2', cam: { zoom: 0.98, min: 0.6, leash: false }, act: { label: 'pick', labels: ['pick', 'brake'] },
+    get map() { const r = '.'.repeat(1600), L = Array(176).fill(r); L[39] = '..12' + '.'.repeat(1596); return L; },
+    legend: { pip: '<kbd>W</kbd> hop <kbd>S</kbd> duck <kbd>F</kbd> swing the pick', bo: '<kbd>↑</kbd> take the upper track <kbd>↓</kbd> take the lower track <kbd>/</kbd> hold to brake' },
+    howTo: ['Bo picks the track: gold up there? Go up!', 'Pip hops gaps, ducks beams and smashes rocks.', 'Brake for the big hammers.'],
+    tip: 'Look ahead and call it out. A red lamp means the track ends.',
+  });
+})();
+// a digger's hat with a light on it: Pip's is old felt with a candle, Bo's is tin with a lamp
+defineOutfitPart('gmhat', { layer: 'head', lift: 8, draw(c, o) { const g = c.g, f = c.face >= 0 ? 1 : -1, t = c.t || 0, k = Math.sin(t * 17) * 0.7; g.save(); g.translate(0, 0.4); g.rotate(f * 0.05); g.fillStyle = '#1c1a36'; g.beginPath(); g.ellipse(0, -24.6, o.tin ? 13.4 : 16, 3.4, 0, 0, 6.3); g.fill(); g.fillStyle = o.col; g.beginPath(); g.ellipse(0, -25, o.tin ? 12.2 : 14.8, 2.3, 0, 0, 6.3); g.fill(); g.beginPath(); if (o.tin) { g.moveTo(-9.4, -25); g.bezierCurveTo(-9.6, -35, 9.6, -35, 9.4, -25); } else { g.moveTo(-9, -25); g.quadraticCurveTo(-9.4, -34, -4, -33.4); g.quadraticCurveTo(0, -30.4, 4, -33.6); g.quadraticCurveTo(9.6, -34, 9, -25); } g.closePath(); ofFillStroke(g, o.col, '#1c1a36', 1.3); g.fillStyle = o.band; g.fillRect(-9, -27.6, 18, 2.4); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(f * 3, -30.6, 2.6, 1.2, -0.3 * f, 0, 6.3); g.fill(); const x = f * 9.4; const l = g.createRadialGradient(x, -31, 0.5, x, -31, 10); l.addColorStop(0, 'rgba(255,230,150,0.75)'); l.addColorStop(1, 'rgba(255,210,120,0)'); g.fillStyle = l; g.fillRect(x - 10, -41, 20, 20); if (o.tin) { ofCircle(g, x - f, -29, 3.4); ofFillStroke(g, '#d8a84a', '#1c1a36', 1.1); ofCircle(g, x - f * 0.4, -29, 2); g.fillStyle = '#fff4c0'; g.fill(); } else { g.fillStyle = '#fff4dc'; g.fillRect(x - 1.7, -31, 3.4, 6); g.fillStyle = '#ffb02e'; g.beginPath(); g.moveTo(x - 1.8, -31); g.quadraticCurveTo(x - 1.2, -35, x + k, -37); g.quadraticCurveTo(x + 1.6, -34, x + 1.8, -31); g.fill(); g.fillStyle = '#fff6b8'; ofCircle(g, x, -31.8, 1); g.fill(); } g.restore(); } });
+defineOutfit('goldminers', { pip: [['gmhat', { col: '#8a5a34', band: '#4a2a1a' }], ['overalls', { col: '#5a4632' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]], bo: [['gmhat', { col: '#c2c8d4', band: '#5a6070', tin: true }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]] });
+Object.assign(Sfx.extra, {
+  gmClack() { this.noise(0.035, { f: 1500, to: 600, vol: 0.02 }); this.noise(0.035, { f: 1300, to: 500, vol: 0.016, at: 0.07 }); },
+  gmPick() { this.noise(0.07, { f: 1500, to: 3400, vol: 0.035 }); },
+  gmSmash() { this.noise(0.22, { f: 900, to: 160, vol: 0.13 }); this.tone(130, 0.14, 'triangle', 0.09, 60); this.noise(0.05, { f: 3800, to: 2000, vol: 0.04 }); },
+  gmDing(k = 0) { const f = [784, 880, 988, 1175, 1319, 1568][k % 6]; this.tone(f, 0.09, 'triangle', 0.035); this.tone(f * 2, 0.12, 'sine', 0.018, null, 0.02); },
+  gmVein() { this.tone(1568, 0.16, 'triangle', 0.05); this.tone(2093, 0.26, 'triangle', 0.045, null, 0.06); this.noise(0.1, { f: 2600, to: 900, vol: 0.06 }); },
+  gmGem(k = 0) { for (const [i, f] of [523, 659, 784, 1047].entries()) this.tone(f * [1, 1.122, 1.335, 1.5][k % 4], 0.7, 'sine', 0.035, null, i * 0.05); },
+  gmHop() { this.tone(210, 0.16, 'triangle', 0.05, 380); this.noise(0.08, { f: 600, to: 1400, vol: 0.03 }); },
+  gmLand() { this.noise(0.13, { f: 460, to: 130, vol: 0.1 }); this.tone(95, 0.13, 'triangle', 0.08, 55); },
+  gmPoints() { this.tone(330, 0.05, 'square', 0.022, 250); this.noise(0.05, { f: 2400, to: 900, vol: 0.045 }); },
+  gmBrake() { this.noise(0.12, { f: 4200, to: 3300, vol: 0.02 }); },
+  gmBonk() { this.tone(150, 0.12, 'triangle', 0.09, 70); this.noise(0.1, { f: 600, to: 200, vol: 0.07 }); },
+  gmHay() { this.noise(0.4, { f: 1500, to: 500, vol: 0.1 }); this.tone(180, 0.3, 'triangle', 0.06, 90); },
+  gmBoing() { this.tone(140, 0.5, 'triangle', 0.09, 520); this.tone(210, 0.4, 'sine', 0.05, 780, 0.05); },
+  gmStamp() { this.tone(72, 0.24, 'triangle', 0.15, 38); this.noise(0.16, { f: 380, to: 90, vol: 0.12 }); this.tone(640, 0.09, 'square', 0.012, 480); },
+  gmBats() { for (let i = 0; i < 6; i++) this.tone(2300 + (i * 577) % 900, 0.05, 'triangle', 0.016, 1900, i * 0.06); this.noise(0.4, { f: 900, to: 1700, vol: 0.03 }); },
+  gmSplash() { this.noise(0.5, { f: 2200, to: 500, vol: 0.09 }); },
+  gmRope() { this.noise(0.05, { f: 700, to: 400, vol: 0.02 }); this.tone(220, 0.04, 'triangle', 0.016, 190); },
+  gmCrack() { this.noise(0.16, { f: 2600, to: 300, vol: 0.14 }); this.tone(90, 0.3, 'triangle', 0.1, 45); },
+  gmRumble() { this.noise(1.3, { f: 150, to: 70, vol: 0.18 }); this.tone(46, 1.2, 'triangle', 0.09, 34); },
+  gmBig() { for (const [i, f] of [262, 330, 392, 523, 659].entries()) this.tone(f, 0.9, 'triangle', 0.05, null, i * 0.07); this.tone(65, 0.6, 'triangle', 0.16, 38); },
+  gmTweet() { this.tone(2700, 0.06, 'sine', 0.02, 3300); this.tone(3000, 0.07, 'sine', 0.02, 2500, 0.08); },
+  gmYeehaw() { for (const f of [392, 494, 587]) this.tone(f, 0.8, 'square', 0.014, f * 1.02); this.noise(0.9, { f: 500, to: 1700, vol: 0.05 }); },
+});
 
 MODES.minecart = {
-  // medal (js/medals.js): Gold with 70% of the gold by 4:10, Silver with 45% by 6:20
-  medals: { bronze: 'Reach the assay office', goals: [{ key: 'time', gold: 250, silver: 380 }, { key: 'nuggets', gold: 0.7, silver: 0.45, more: true, pct: true, word: 'the gold nuggets' }] },
-  medalValues() { const st = G.mst; return st.stats ? { nuggets: Math.min(1, st.gold / (st.goldAll || 1)) } : {}; },
-  MINECART,
-  compile: minecartCompile, needs: minecartNeeds, rail: minecartRail, cartRail: minecartCartRail, onPath: minecartOnPath, key: minecartKey,
-  setup(st, L) {
-    st.stats = { wrong: 0, goodForks: 0, bonks: 0, wobbles: 0, splashes: 0, dryRuns: 0, falls: 0, hops: 0, lanterns: 0, helps: 0, grabs: [0, 0], roomT: [], roomTitles: [] };
-    st.gold = 0; st.goldFly = [];
-    // count every stretch's gold up front (the HUD shows "x of all")
-    const def = LEVELS[G.levelIndex];
-    st.goldAll = (def.rooms || [def]).reduce((n, r) => n + minecartCompile(Object.assign({}, def, r)).goldMax, 0);
-    minecartRoom(st, L, 0);
+  medals: { bronze: 'Bring the big nugget home', goals: [{ key: 'time', gold: 220, silver: 340 }, { key: 'oops', gold: 6, silver: 16, word: 'bump', words: 'bumps' }, { key: 'gold', gold: 0.6, more: true, pct: true, word: 'the gold' }] },
+  medalValues: () => ({ oops: G.mst.oops, gold: Math.min(1, G.mst.got / GMW().max) }),
+  setup(st) {
+    const Q = GMW(), x = this.testX || 150; Object.assign(st, { t: 0, oops: 0, got: 0, shown: 0, phase: 'ride', pt: 0, place: 0, aim: 0, aimT: 0, d: 0, trail: [], bits: [], fire: [], slowT: 0, wet: 0, wheel: 0, clack: 0, ding: 0, dingT: 0, look: '', nug: 0, cp: 0, seen: {}, bird: 0, cave: { on: false, x: 0, v: 0, back: 0 },
+      car: { x, y: Q.raw(x), v: 0, vx: 0, vy: 0, rot: 0, air: false, airT: 0, bob: 0, sq: 0, tr: Q.on(0, x), way: null }, wag: { x: x - GM.tail, y: Q.raw(x), rot: 0 }, who: [0, 1].map(k => ({ k, duck: 0, br: 0, swing: 0, cool: 0, stun: 0, mood: '', moodT: 0, pull: 0, face: 1 })),
+      gold: Q.gold.map(() => 0), th: Q.things.map(() => ({ done: 0, hp: 1, fall: 0 })), stamps: Q.stamps.map(() => ({ down: false, hit: 0 })), bats: Q.bats.map(() => ({ x: 0, t: 0, hit: 0 })), sh: { d: 0, v: 0, jam: 2, veins: Q.veins.map(() => 0), bump: 0 }, lode: { pick: 0, crank: 0, t: 0, fall: 0 }, bent: {}, folkT: 0 });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); const c = st.car; if (this.testX) { c.v = 340; while (Q.places[st.place + 1] && Q.places[st.place + 1][0] < x) st.place++; if (x > 30000) { st.nug = 1; this.quake(st); } if (x > GM_X.out) st.cave.on = false; }
+    this.lay(st, x); this.camera(st, 0, true); this.mirror(st);
   },
-  room(k, L) { minecartRoom(G.mst, L, k); },
-  step(dt) { minecartStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then, and drawn in their seats instead
-  draw() {
-    const st = G.mst;
-    if (!st.cart) return;
-    minecartDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.cart) return;
-    minecartDrawFront(st);
-  },
-  hud() { const st = G.mst; if (st.cart) minecartHud(st); },
-  stats() {
-    const st = G.mst, s = st.stats;
-    if (!s) return [];
-    const all = st.goldAll || 1, got = st.gold, frac = Math.min(1, got / all);
-    const out = [
-      { label: 'Gold nuggets', value: got + ' of ' + all },
-      { label: 'Wrong turns', value: s.wrong },
-      { label: 'Bonks', value: s.bonks + s.wobbles },
-    ];
-    const words = frac >= 0.9 ? 'The mother lode! The assayer needs a bigger scale!' : frac >= 0.6 ? 'A cart full of gold. Yee-haw, partners!' : 'A wild ride, and home safe together!';
-    out.push(words + ' Lanterns grabbed: ' + s.lanterns + ', Mabel pull-backs: ' + (s.wrong + s.falls) + '.');
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-    return out;
-  },
-};
-
-/* ---------- drawing ---------- */
-const MINECART_LOOKS = {
-  lantern: { top: '#3d2618', bot: '#1f130c', rock: '#5a3824', rock2: '#4a2d1c', vein: '#ffcf4a', accent: '#ffb347' },
-  crystal: { top: '#33223f', bot: '#170f22', rock: '#4a3156', rock2: '#3b2646', vein: '#ffcf4a', accent: '#b98cff' },
-  river: { top: '#1f2f38', bot: '#0f181e', rock: '#3a4a4f', rock2: '#2c3a40', vein: '#ffcf4a', accent: '#7fd3ff' },
-  lode: { top: '#2a1a10', bot: '#130b06', rock: '#46301c', rock2: '#382514', vein: '#ffd54a', accent: '#ffd54a' },
-};
-const minecartHash = n => { n = (n | 0) * 374761393; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-function minecartDrawWorld(st) {
-  const cam = st.cam;
-  minecartDrawBack(st);
-  ctx.save(); ctx.translate(-cam.x, -cam.y);
-  minecartDrawCavern(st);
-  const near = s => s.x > cam.x - 260 && s.x < cam.x + W + 260;
-  for (const s of st.c.signs) if (s.kind !== 'wall' && near(s)) minecartDrawSign(st, s);
-  minecartDrawTracks(st);
-  for (const s of st.c.signs) if (s.kind === 'wall' && near(s)) minecartDrawSign(st, s);
-  minecartDrawThings(st);
-  ctx.restore();
-}
-function minecartDrawFront(st) {
-  const cam = st.cam;
-  ctx.save(); ctx.translate(-cam.x, -cam.y);
-  minecartDrawMule(st);
-  minecartDrawCart(st);
-  minecartDrawLooseFront(st);
-  ctx.restore();
-  if (st.dark) minecartDrawDark(st);
-  ctx.save(); ctx.translate(-cam.x, -cam.y);
-  if (st.dark) minecartDrawGlows(st);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1);
-    if (q.x < cam.x - 30 || q.x > cam.x + W + 30 || q.y < cam.y - 30 || q.y > cam.y + H + 30) continue;
-    ctx.globalAlpha = q.kind === 'dust' ? a * 0.7 : q.kind === 'spark' ? Math.min(1, a * 1.6) : a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') { minecartStarPath(q.x, q.y, q.size * 1.8, q.size * 0.7, q.r); ctx.fill(); }
-    else if (q.kind === 'conf') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore(); }
-    else if (q.kind === 'dust') { circle(q.x, q.y, q.size * (1.5 - 0.5 * a)); ctx.fill(); }
-    else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-  // the mule's fade (a tug back along the track)
-  if (st.state === 'oops' && st.oops) {
-    const t = st.oops.t, a = t < 1.6 ? 0 : t < 1.9 ? (t - 1.6) / 0.3 : t < 2.3 ? 1 - (t - 1.9) / 0.4 : 0;
-    if (a > 0) {
-      ctx.fillStyle = 'rgba(20,12,6,' + (a * 0.92) + ')'; ctx.fillRect(0, 0, W, H);
-      if (a > 0.5) bigText('Tug... tug...', W / 2, H / 2, 34, '#ffe7a8', 1);
-    }
-  }
-  const big = hudBig();
-  for (const q of st.pops) {
-    const x = clamp(q.x - cam.x, 110, W - 110), y = clamp(q.y - cam.y - q.t * 30, 90, H - 110);
-    ctx.globalAlpha = clamp((1.3 - q.t) / 0.3, 0, 1);
-    bigText(q.s, x, y, q.size * (big ? 1.3 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-    ctx.globalAlpha = 1;
-  }
-}
-function minecartStarPath(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
-}
-// the far cavern wall (parallax), with gold veins, crystals or a river glow
-// ---------- rich still art (cached; dkPic and the dk* kit live in world18/runaway-ship.js) ----------
-// a world-anchored grit texture for cave rock (light and dark specks, chips and hairline cracks; tints any rock colour)
-let minecartGritPat = null;
-function minecartGrit() {
-  if (minecartGritPat && (typeof minecartGritPat === 'string' || minecartGritPat.sc === canvas.width)) return dkPatAlign(minecartGritPat);   // (built at the canvas scale; dkPatAlign maps it 1:1 to pixels)
-  const S = Math.max(1, Math.min(3, canvas.width / W)), n = 256, cv = document.createElement('canvas'); cv.width = cv.height = Math.round(n * S);
-  const c = cv.getContext('2d'); c.scale(cv.width / n, cv.width / n);
-  for (let i = 0; i < 1000; i++) { const hh = hash(i, 5151), x = hh % n, y = (hh >>> 8) % n; c.fillStyle = hh % 4 === 0 ? 'rgba(255,220,170,0.16)' : 'rgba(0,0,0,0.22)'; c.fillRect(x, y, hh % 6 === 0 ? 2 : 1, 1); }
-  for (let i = 0; i < 46; i++) {
-    const hh = hash(i, 5152), x = hh % n, y = (hh >>> 8) % n, r = 2 + (hh >>> 4) % 3;
-    c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r * 0.3, y - r * 0.8); c.lineTo(x + r, y - r * 0.4); c.lineTo(x + r * 0.6, y + r * 0.6); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,220,170,0.18)'; c.fillRect(x - r * 0.6, y - r * 0.6, r, 0.9);
-  }
-  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.9; c.beginPath();
-  for (let i = 0; i < 14; i++) { const hh = hash(i, 5153); let x = hh % n, y = (hh >>> 8) % n; c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (hash(i, k) % 9) - 4; y += 3 + hash(k, i) % 5; c.lineTo(x, y); } }
-  c.stroke();
-  try { minecartGritPat = ctx.createPattern(cv, 'repeat'); minecartGritPat.setTransform(new DOMMatrix().scale(n / cv.width)); minecartGritPat.sc = canvas.width; } catch (e) { minecartGritPat = 'rgba(0,0,0,0)'; }
-  return dkPatAlign(minecartGritPat);
-}
-function minecartStone(x, y, v, col) {
-  const r = 3 + (v % 4);
-  dkPic('mcStone|' + v + '|' + col, r * 2 + 8, r * 2 + 8, r + 3, r + 3, c => dkCobble(c, 0, 0, r * 1.3, r, dkMix(col, v % 2 ? '#ffffff' : '#000000', 0.12 + (v % 3) * 0.05), 700 + v), x, y);
-}
-// a trestle post with iron bands; a diagonal brace
-function minecartPaintPost(c) {
-  dkPlank(c, -4, 0, 8, 260, '#4a2e18', 31, { vert: true, r: 1, lit: 0.18, lw: 0.8 });
-  for (const yy of [6, 70, 150]) { c.fillStyle = '#4a4f5c'; c.fillRect(-5, yy, 10, 3); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-5, yy, 10, 0.8); dkRivet(c, 0, yy + 1.5, 0.9, '#8a8fa0'); }
-}
-function minecartDrawBack(st) {
-  const lk = MINECART_LOOKS[st.look] || MINECART_LOOKS.lantern, cam = st.cam, t = G.clock;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, lk.top); g.addColorStop(1, lk.bot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // big soft rock shapes far behind
-  const px = cam.x * 0.25;
-  for (let k = Math.floor(px / 180) - 1; k < Math.floor((px + W) / 180) + 2; k++) {
-    const x = k * 180 - px, r = minecartHash(k * 7 + 1), yy = 120 + r * 260;
-    ctx.fillStyle = k % 2 ? lk.rock2 : lk.rock; ctx.globalAlpha = 0.55;
-    ctx.beginPath(); ctx.ellipse(x, yy, 110 + r * 60, 70 + r * 40, r, 0, Math.PI * 2); ctx.fill();
-    // a lamp-lit upper face, a darker underside and a few cracks, so the far rock reads as rock
-    ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffd9a0'; ctx.beginPath(); ctx.ellipse(x - 14, yy - 22 - r * 10, 70 + r * 40, 28 + r * 14, r, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
-    ctx.globalAlpha = 0.25; ctx.fillStyle = '#120a05'; ctx.beginPath(); ctx.ellipse(x + 10, yy + 30 + r * 16, 90 + r * 40, 30 + r * 16, r, 0, Math.PI); ctx.fill();
-    ctx.globalAlpha = 0.3; ctx.strokeStyle = '#120a05'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 40, yy - 20); ctx.lineTo(x - 26, yy); ctx.lineTo(x - 32, yy + 22); ctx.moveTo(x + 50, yy - 30); ctx.lineTo(x + 40, yy - 8); ctx.stroke();
-    ctx.globalAlpha = 1;
-    // a gold vein with glints
-    if (r > 0.35) {
-      ctx.strokeStyle = 'rgba(255,207,74,0.45)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x - 60, yy - 10); ctx.quadraticCurveTo(x - 10, yy - 40 * r, x + 30, yy + 5); ctx.quadraticCurveTo(x + 60, yy + 25, x + 90, yy - 5); ctx.stroke();
-      const tw = 0.5 + 0.5 * Math.sin(t * 3 + k * 1.7);
-      ctx.fillStyle = 'rgba(255,240,170,' + (0.4 + 0.6 * tw) + ')'; minecartStarPath(x + 30, yy + 5, 4 + tw * 3, 1.5, t); ctx.fill();
-    }
-    // crystals in the crystal cavern
-    if (st.look === 'crystal' && r < 0.6) {
-      const cols = ['#b98cff', '#7fe0ff', '#ff9fd0'];
-      for (let j = 0; j < 3; j++) {
-        const cx = x - 30 + j * 22, cy = yy + 50, hh = 26 + 18 * minecartHash(k * 3 + j);
-        ctx.fillStyle = cols[(k + j) % 3]; ctx.globalAlpha = 0.75;
-        ctx.beginPath(); ctx.moveTo(cx - 7, cy); ctx.lineTo(cx, cy - hh); ctx.lineTo(cx + 7, cy); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(cx - 2, cy - 4); ctx.lineTo(cx, cy - hh + 4); ctx.lineTo(cx + 1, cy - 4); ctx.closePath(); ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    }
-  }
-  // a middle layer: timber frames with hanging lanterns (off in the dark stretch)
-  const mx = cam.x * 0.55;
-  for (let k = Math.floor(mx / 320) - 1; k < Math.floor((mx + W) / 320) + 2; k++) {
-    const x = k * 320 - mx;
-    ctx.fillStyle = '#2a190e'; ctx.globalAlpha = 0.75;
-    ctx.fillRect(x - 6, 40, 12, H); ctx.fillRect(x + 150, 40, 12, H); ctx.fillRect(x - 14, 40, 184, 14);
-    // lit left edges, wood grain and corner braces on the timbers
-    ctx.fillStyle = '#6a4426'; ctx.fillRect(x - 6, 54, 2, H); ctx.fillRect(x + 150, 54, 2, H); ctx.fillRect(x - 14, 40, 184, 2);
-    ctx.fillStyle = '#2a190e'; ctx.beginPath(); ctx.moveTo(x + 6, 54); ctx.lineTo(x + 30, 54); ctx.lineTo(x + 6, 78); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 150, 54); ctx.lineTo(x + 126, 54); ctx.lineTo(x + 150, 78); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#8a8f9e'; ctx.beginPath(); for (const bx of [x, x + 156]) { minecartDot(bx, 47, 1.6); } ctx.fill();
-    ctx.globalAlpha = 1;
-    if (!st.dark) {
-      const lx = x + 78, ly = 96 + Math.sin(t * 1.4 + k) * 2;
-      const gl = ctx.createRadialGradient(lx, ly, 2, lx, ly, 70);
-      gl.addColorStop(0, 'rgba(255,200,110,0.45)'); gl.addColorStop(1, 'rgba(255,200,110,0)');
-      ctx.fillStyle = gl; circle(lx, ly, 70); ctx.fill();
-      ctx.strokeStyle = '#1a0f08'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, 54); ctx.lineTo(lx, ly - 9); ctx.stroke();
-      ctx.fillStyle = '#ffd27a'; rr(lx - 6, ly - 8, 12, 15, 3); ctx.fill();
-      ctx.fillStyle = '#3a2516'; ctx.fillRect(lx - 7, ly - 10, 14, 3); ctx.fillRect(lx - 7, ly + 6, 14, 3);
-    }
-  }
-}
-// the cavern floor and ceiling around the tracks, the river in stretch 3, the daylight outside at the end
-function minecartDrawCavern(st) {
-  const cam = st.cam, lk = MINECART_LOOKS[st.look] || MINECART_LOOKS.lantern, x0 = cam.x - 20, x1 = cam.x + W + 20, ex = st.c.exit, t = G.clock;
-  const xin = ex ? Math.min(x1, ex.x) : x1;
-  // ceiling: a lumpy rock band with friendly little stalactites
-  ctx.fillStyle = lk.rock2;
-  ctx.beginPath(); ctx.moveTo(x0, cam.y - 10);
-  for (let x = Math.floor(x0 / 20) * 20; x <= xin + 20; x += 20) ctx.lineTo(x, minecartBase(st, x) - 268 + Math.sin(x / 57) * 10 + Math.sin(x / 23) * 4);
-  ctx.lineTo(xin + 20, cam.y - 10); ctx.closePath(); ctx.fill();
-  dkPatFill(minecartGrit());
-  for (let k = Math.floor(x0 / 140); k <= xin / 140; k++) {
-    const x = k * 140 + 40 * minecartHash(k), y = minecartBase(st, x) - 268 + Math.sin(x / 57) * 10;
-    const tip = y + 18 + 14 * minecartHash(k + 5);
-    ctx.fillStyle = lk.rock2; ctx.beginPath(); ctx.moveTo(x - 10, y - 2); ctx.lineTo(x, tip); ctx.lineTo(x + 10, y - 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(x + 2, y - 2); ctx.lineTo(x, tip); ctx.lineTo(x + 10, y - 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,220,170,0.25)'; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x - 1, tip - 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
-  }
-  // the ceiling's lower lip catches the lamplight
-  ctx.strokeStyle = 'rgba(255,215,160,0.22)'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let x = Math.floor(x0 / 20) * 20; x <= xin + 20; x += 20) ctx.lineTo(x, minecartBase(st, x) - 270 + Math.sin(x / 57) * 10 + Math.sin(x / 23) * 4);
-  ctx.stroke();
-  // floor: sand and rock, with crates, barrels and pickaxes
-  const floorY = x => minecartBase(st, x) + 228 + Math.sin(x / 71) * 8;
-  ctx.fillStyle = lk.rock;
-  ctx.beginPath(); ctx.moveTo(x0, cam.y + H + 10);
-  for (let x = Math.floor(x0 / 16) * 16; x <= xin + 16; x += 16) ctx.lineTo(x, floorY(x));
-  ctx.lineTo(xin + 16, cam.y + H + 10); ctx.closePath(); ctx.fill();
-  dkPatFill(minecartGrit());
-  // rock strata under the floor: darker bands with a lit lower lip
-  for (const [dy, th] of [[30, 8], [70, 12]]) {
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath();
-    for (let x = Math.floor(x0 / 16) * 16; x <= xin + 16; x += 16) ctx.lineTo(x, floorY(x) + dy + Math.sin(x / 41) * 3);
-    for (let x = Math.floor((xin + 16) / 16) * 16; x >= Math.floor(x0 / 16) * 16; x -= 16) ctx.lineTo(x, floorY(x) + dy + th + Math.sin(x / 29) * 3);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,215,160,0.14)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = Math.floor(x0 / 16) * 16; x <= xin + 16; x += 16) ctx.lineTo(x, floorY(x) + dy + th + 1.5 + Math.sin(x / 29) * 3);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(232,194,122,0.55)'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let x = Math.floor(x0 / 16) * 16; x <= xin + 16; x += 16) ctx.lineTo(x, floorY(x));
-  ctx.stroke();
-  // shaded stones and gold flecks in the floor
-  for (let k = Math.floor(x0 / 46); k <= xin / 46; k++) {
-    const h = hash(k, 313), x = k * 46 + (h % 30), y = floorY(x) + 12 + (h >>> 5) % 40;
-    if (h % 7 === 0) { ctx.fillStyle = 'rgba(255,207,74,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 2 + (h >>> 9) % 3, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,250,210,0.9)'; ctx.fillRect(x - 1, y - 1, 1, 1); }
-    else minecartStone(x, y, (h >>> 9) % 8, lk.rock);
-  }
-  if (st.look === 'river') {
-    // the underground river along the floor
-    ctx.fillStyle = 'rgba(70,160,210,0.75)';
-    ctx.beginPath(); ctx.moveTo(x0, cam.y + H + 10);
-    for (let x = Math.floor(x0 / 12) * 12; x <= xin + 12; x += 12) ctx.lineTo(x, minecartBase(st, x) + 206 + Math.sin(x / 30 + t * 2) * 3);
-    ctx.lineTo(xin + 12, cam.y + H + 10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(200,240,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = Math.floor(x0 / 12) * 12; x <= xin + 12; x += 12) ctx.lineTo(x, minecartBase(st, x) + 206 + Math.sin(x / 30 + t * 2) * 3);
-    ctx.stroke();
-  }
-  for (let k = Math.floor(x0 / 260); k <= xin / 260; k++) {
-    const r = minecartHash(k * 11 + 3), x = k * 260 + r * 120, y = floorY(x);
-    if (st.look === 'river') continue;
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(2, 1, 20, 4, 0, 0, Math.PI * 2); ctx.fill();
-    if (r < 0.3) dkPic('mcCrate', 40, 34, 20, 30, c => dkCrate(c, -16, -26, 32, 26, '#8a5a30', 12, { noShadow: true }), 0, 0);
-    else if (r < 0.55) dkPic('mcBarrel', 34, 38, 17, 34, c => dkBarrel(c, -13, -30, 26, 30, '#7a4a28', 13, { noShadow: true, hoop: '#4a4f5c' }), 0, 0);
-    else if (r < 0.75) dkPic('mcPick', 44, 40, 20, 34, c => {
-      c.save(); c.translate(-14, 0); c.rotate(Math.atan2(-26, 24)); dkPlank(c, 0, -2, 36, 4, '#7a5228', 3, { r: 2, lit: 0.35, lw: 0.8 }); c.fillStyle = '#4a2e18'; c.fillRect(2, -2.2, 6, 4.4); c.restore();
-      c.lineCap = 'round'; c.strokeStyle = '#5a5e6c'; c.lineWidth = 5.5; c.beginPath(); c.arc(10, -18, 12, -2.3, -0.6); c.stroke();
-      c.strokeStyle = '#9aa0ae'; c.lineWidth = 3.5; c.beginPath(); c.arc(10, -18, 12, -2.3, -0.6); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1; c.beginPath(); c.arc(10, -18.8, 12.5, -2.1, -0.9); c.stroke(); c.lineCap = 'butt';
-      dkRivet(c, 10, -27, 1.6, '#6a6e7c');
-    }, 0, 0);
-    else { for (let j = 0; j < 4; j++) { ctx.fillStyle = '#c99a1a'; circle(-10 + j * 7, -4 - (j % 2) * 4, 4.4); ctx.fill(); ctx.fillStyle = '#ffcf4a'; circle(-10.5 + j * 7, -4.5 - (j % 2) * 4, 3.6); ctx.fill(); ctx.fillStyle = '#fff3b0'; circle(-12 + j * 7, -6 - (j % 2) * 4, 1.2); ctx.fill(); } }
-    ctx.restore();
-  }
-  if (ex && x1 > ex.x) minecartDrawOutside(st, ex, Math.max(x0, ex.x), x1);
-}
-// the sunset outside the mine, the mine mouth and the assay office
-function minecartDrawOutside(st, ex, xa, xb) {
-  const cam = st.cam, t = G.clock, gy = x => minecartBase(st, x) + 120;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(ex.x, cam.y - 20, xb - ex.x + 40, H + 40); ctx.clip();
-  const g = ctx.createLinearGradient(0, cam.y, 0, cam.y + H);
-  g.addColorStop(0, '#f39a5a'); g.addColorStop(0.55, '#ffd27a'); g.addColorStop(1, '#fff0c9');
-  ctx.fillStyle = g; ctx.fillRect(ex.x, cam.y - 20, xb - ex.x + 40, H + 40);
-  // the sun and far mesas (they scroll slower)
-  const sx = cam.x + W * 0.72;
-  ctx.fillStyle = 'rgba(255,240,190,0.5)'; circle(sx, cam.y + 150, 70); ctx.fill();
-  ctx.fillStyle = '#fff4c4'; circle(sx, cam.y + 150, 44); ctx.fill();
-  ctx.fillStyle = '#d97a4a';
-  for (let k = 0; k < 6; k++) {
-    const mx = cam.x + ((k * 260 - cam.x * 0.3) % 1560 + 1560) % 1560 - 200, my = cam.y + 300 - (k % 3) * 30;
-    ctx.beginPath(); ctx.moveTo(mx - 120, cam.y + H); ctx.lineTo(mx - 90, my); ctx.lineTo(mx + 90, my); ctx.lineTo(mx + 120, cam.y + H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(120,45,25,0.18)'; ctx.beginPath(); ctx.moveTo(mx + 70, my); ctx.lineTo(mx + 90, my); ctx.lineTo(mx + 120, cam.y + H); ctx.lineTo(mx + 90, cam.y + H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,230,190,0.35)'; ctx.fillRect(mx - 90, my, 180, 2); ctx.fillStyle = 'rgba(120,45,25,0.12)'; ctx.fillRect(mx - 100, my + 30, 205, 5);
-    ctx.fillStyle = '#d97a4a';
-  }
-  ctx.fillStyle = '#b85a33';
-  for (let k = 0; k < 4; k++) {
-    const mx = cam.x + ((k * 420 + 120 - cam.x * 0.6) % 1680 + 1680) % 1680 - 200, my = cam.y + 340;
-    ctx.beginPath(); ctx.moveTo(mx - 100, cam.y + H); ctx.lineTo(mx - 70, my); ctx.lineTo(mx + 70, my); ctx.lineTo(mx + 100, cam.y + H); ctx.closePath(); ctx.fill();
-  }
-  // the desert ground, cactus
-  ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.moveTo(xa - 20, cam.y + H + 20);
-  for (let x = xa - 20; x <= xb + 20; x += 20) ctx.lineTo(x, gy(x) + Math.sin(x / 90) * 6);
-  ctx.lineTo(xb + 20, cam.y + H + 20); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#c99a52'; ctx.fillRect(xa - 20, gy(xa) + 40, xb - xa + 40, H);
-  for (let k = Math.floor(xa / 300); k <= xb / 300; k++) {
-    const x = k * 300 + 140 * minecartHash(k + 40); if (x < ex.x + 80 || Math.abs(x - ex.office) < 220) continue;
-    const y = gy(x) + 4;
-    ctx.fillStyle = '#4f9a4a'; rr(x - 7, y - 54, 14, 56, 7); ctx.fill(); rr(x - 24, y - 40, 10, 24, 5); ctx.fill(); rr(x + 14, y - 46, 10, 26, 5); ctx.fill();
-    ctx.fillRect(x - 20, y - 22, 16, 7); ctx.fillRect(x + 4, y - 26, 16, 7);
-    ctx.fillStyle = '#ff9fd0'; circle(x, y - 56, 4); ctx.fill();
-  }
-  // the assay office
-  const ox = ex.office, oy = minecartBase(st, ox) + 10;
-  ctx.fillStyle = '#b77a45'; ctx.fillRect(ox - 40, oy - 176, 230, 176);
-  ctx.fillStyle = '#9a6034'; for (let i = 0; i < 8; i++) ctx.fillRect(ox - 40, oy - 176 + i * 22, 230, 2);
-  ctx.fillStyle = '#c98e57'; ctx.fillRect(ox - 52, oy - 214, 254, 44);
-  ctx.strokeStyle = '#704622'; ctx.lineWidth = 3; ctx.strokeRect(ox - 52, oy - 214, 254, 44);
-  text('ASSAY OFFICE', ox + 75, oy - 191, 24, '#4a2a12', 'center');
-  ctx.fillStyle = '#704622'; ctx.fillRect(ox - 50, oy - 120, 254, 8);
-  ctx.fillStyle = '#5a3a1c'; ctx.fillRect(ox + 120, oy - 100, 46, 100);
-  ctx.fillStyle = '#ffe7a8'; ctx.fillRect(ox + 10, oy - 160, 60, 40); ctx.fillStyle = '#704622'; ctx.fillRect(ox + 38, oy - 160, 4, 40); ctx.fillRect(ox + 10, oy - 142, 60, 4);
-  // the big scales
-  const fin = st.fin, ft = fin ? fin.t : 0, sc = ox + 40, sy = oy - 30;
-  const tipA = clamp((ft - 0.6) / 1.2, 0, 1), swing = fin ? Math.sin(ft * 5) * 0.2 * Math.max(0, 1 - ft / 3) + tipA * 0.25 : 0;
-  ctx.fillStyle = '#8a8fa0'; ctx.fillRect(sc - 4, sy - 100, 8, 100); ctx.fillRect(sc - 26, sy - 4, 52, 8);
-  ctx.save(); ctx.translate(sc, sy - 100); ctx.rotate(swing);
-  ctx.fillStyle = '#c9ced8'; ctx.fillRect(-70, -4, 140, 8);
-  for (const s of [-1, 1]) {
-    ctx.strokeStyle = '#8a8fa0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s * 66, 0); ctx.lineTo(s * 66 - 18, 46); ctx.moveTo(s * 66, 0); ctx.lineTo(s * 66 + 18, 46); ctx.stroke();
-  }
-  ctx.restore();
-  for (const s of [-1, 1]) {
-    const bx = sc + s * 66 * Math.cos(swing), by = sy - 100 + s * 66 * Math.sin(swing) + 46;
-    ctx.fillStyle = '#ffcf4a'; ctx.beginPath(); ctx.ellipse(bx, by, 24, 7, 0, 0, Math.PI * 2); ctx.fill();
-    if (s === 1 && tipA > 0) { const n = Math.round(tipA * 9); for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#ffd54a' : '#ffe27a'; circle(bx - 14 + (i % 4) * 9, by - 6 - Math.floor(i / 4) * 6, 5); ctx.fill(); } }
-    if (s === -1) { ctx.fillStyle = '#6a6f80'; rr(bx - 10, by - 16, 20, 12, 3); ctx.fill(); }
-  }
-  // a friendly assayer with a visor waves from the window
-  const ax = ox + 40, ay = oy - 128, wave = Math.sin(t * 6) * 0.5;
-  ctx.fillStyle = '#f2c8a0'; circle(ax, ay, 10); ctx.fill();
-  ctx.fillStyle = '#4fae6a'; ctx.beginPath(); ctx.ellipse(ax, ay - 7, 14, 4, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = C.ink; circle(ax - 3, ay, 1.6); ctx.fill(); circle(ax + 3, ay, 1.6); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(ax, ay + 3, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.strokeStyle = '#f2c8a0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax + 10, ay + 8); ctx.lineTo(ax + 22 + wave * 6, ay - 8); ctx.stroke();
-  ctx.restore();
-  // the mine mouth: a timber frame and the rock face around it
-  const mx = ex.x, my = minecartBase(st, mx);
-  if (mx > xa - 200) {
-    ctx.fillStyle = '#7a3a26'; ctx.beginPath(); ctx.moveTo(mx - 10, cam.y - 20); ctx.lineTo(mx + 60, cam.y - 20); ctx.quadraticCurveTo(mx + 40, my - 160, mx + 24, my - 130);
-    ctx.lineTo(mx + 24, my + 300); ctx.lineTo(mx - 10, my + 300); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#704622'; ctx.fillRect(mx - 6, my - 140, 18, 160); ctx.fillRect(mx - 30, my - 150, 70, 16);
-    ctx.fillStyle = '#c98e57'; rr(mx - 46, my - 196, 104, 34, 5); ctx.fill();
-    text('GOLDY MINE', mx + 6, my - 179, 15, '#4a2a12', 'center');
-  }
-}
-// the tracks: the main line, both branches of every fork, trestles, the switch stands, gaps and buffers
-function minecartDrawTracks(st) {
-  const c = st.c, cam = st.cam, x0 = cam.x - 40, x1 = cam.x + W + 40;
-  const lanes = [{ lane: 'm', fork: null }];
-  for (const fk of c.forks) if (fk.x0 < x1 && Math.max(fk.x1, fk.deadEnd) > x0) { lanes.push({ lane: 'u', fork: fk }); lanes.push({ lane: 'd', fork: fk }); }
-  const gapAt = (lane, fork, x) => c.gaps.some(g => g.lane === lane && g.fork === fork && x > g.x0 && x < g.x1);
-  const exists = (lane, fork, x) => {
-    if (lane === 'm') return !minecartForkAt(st, x) || x <= minecartForkAt(st, x).x0 + 2 || (x >= minecartForkAt(st, x).x1 - 2);
-    if (x < fork.x0 || x > (fork.dead === lane ? fork.deadEnd + 30 : fork.x1)) return false;
-    return true;
-  };
-  for (const L of lanes) {
-    const a = Math.max(x0, L.fork ? L.fork.x0 : x0), b = Math.min(x1, L.fork ? (L.fork.dead === L.lane ? L.fork.deadEnd + 30 : L.fork.x1) : x1);
-    if (a >= b) continue;
-    // trestle posts down to the floor
-    ctx.fillStyle = '#3b2414';
-    for (let x = Math.ceil(a / 90) * 90; x < b; x += 90) {
-      if (!exists(L.lane, L.fork, x) || gapAt(L.lane, L.fork, x)) continue;
-      const y = minecartRail(st, L.lane, L.fork, x);
-      ctx.save(); ctx.translate(x - 4, y + 30); ctx.rotate(Math.atan2(80, 90));
-      dkPic('mcBrace', 124, 8, 1, 4, c => dkPlank(c, 0, -1.8, 120, 3.6, '#4a2e18', 32, { r: 1, lit: 0.18, lw: 0.6 }), 0, 0);
-      ctx.restore();
-      dkPic('mcPost', 12, 262, 6, 0, minecartPaintPost, x, y + 8);
-    }
-    // ties (sleepers) and the rail
-    for (let x = Math.ceil(a / 24) * 24; x < b; x += 24) {
-      if (!exists(L.lane, L.fork, x) || gapAt(L.lane, L.fork, x)) continue;
-      const y = minecartRail(st, L.lane, L.fork, x);
-      dkPic('mcTie', 22, 13, 9, 2, c => { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(-7, 2, 17, 8); dkPlank(c, -8, 0, 16, 8, '#7a4a28', 33, { r: 1, lit: 0.25, lw: 0.8 }); dkNail(c, -4.5, 2, 1); dkNail(c, 4.5, 2, 1); }, x, y + 1);
-    }
-    ctx.lineCap = 'butt';
-    for (const [col, lw, dy] of [['#2a2d36', 3, 2], ['#4a4f5c', 6, 0], ['#c9ced8', 2, -2], ['rgba(255,255,255,0.6)', 0.7, -2.8]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-      let on = false;
-      for (let x = Math.floor(a / 6) * 6; x <= b; x += 6) {
-        const ok = exists(L.lane, L.fork, x) && !gapAt(L.lane, L.fork, x);
-        const y = minecartRail(st, L.lane, L.fork, x) + dy;
-        if (ok) { if (!on) { ctx.moveTo(x, y); on = true; } else ctx.lineTo(x, y); }
-        else on = false;
-      }
-      ctx.stroke();
-    }
-  }
-  // gaps: broken rail ends and a soft sand pile (or the river) below
-  for (const g of c.gaps) {
-    if (g.x1 < x0 || g.x0 > x1) continue;
-    const y = minecartRail(st, g.lane, g.fork, g.x0), mid = (g.x0 + g.x1) / 2;
-    if (g.lane === 'd') {
-      // the lower track runs near the floor: a soft sand pile
-      const pw = Math.round((g.x1 - g.x0) * 0.55);
-      dkPic('mcSand|' + pw, pw * 2 + 8, 34, pw + 4, 26, c => {
-        c.fillStyle = '#d2a85c'; c.beginPath(); c.ellipse(0, 0, pw, 22, 0, Math.PI, 0); c.fill();
-        c.save(); c.beginPath(); c.ellipse(0, 0, pw, 22, 0, Math.PI, 0); c.clip();
-        c.fillStyle = '#e8c27a'; c.beginPath(); c.ellipse(-pw * 0.2, 0, pw * 0.85, 21, 0, Math.PI, 0); c.fill();
-        c.fillStyle = '#f6dc9a'; c.beginPath(); c.ellipse(-pw * 0.25, -14, pw * 0.4, 5, 0, 0, Math.PI * 2); c.fill();
-        for (let i = 0; i < pw * 2; i++) { const hh = hash(i, 911); c.fillStyle = hh % 3 ? 'rgba(150,100,40,0.35)' : 'rgba(255,250,225,0.6)'; c.fillRect(-pw + hh % (pw * 2), -22 + (hh >>> 8) % 22, 1, 1); }
-        c.restore();
-        c.fillStyle = '#b8904c'; c.beginPath(); c.ellipse(0, 0, pw, 6, 0, 0, Math.PI); c.fill();
-        c.strokeStyle = 'rgba(120,80,30,0.5)'; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, pw, 22, 0, Math.PI, 0); c.stroke();
-      }, mid, y + 110);
-    } else {
-      // a springy rope safety net strung between two posts
-      const a0 = g.x0 - 40, a1 = g.x1 + 40, ny = y + 96, sag = 14;
-      for (const px of [a0, a1]) dkPic('mcNetPost', 12, 106, 6, 0, c => { dkPlank(c, -4, 0, 8, 104, '#5a3a1c', 34, { vert: true, r: 1, nails: 2, lw: 0.8 }); c.fillStyle = '#e9d29a'; c.fillRect(-4.5, 66, 9, 3); c.fillRect(-4.5, 78, 9, 3); }, px, y + 6);
-      const netY = u => ny - 22 + (22 + sag) * Math.sin(Math.PI * u);
-      ctx.strokeStyle = 'rgba(233,210,154,0.9)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); for (let k = 1; k < 10; k++) { const u = k / 10, xx = minecartLerp(a0, a1, u); ctx.moveTo(xx, netY(u) - 12); ctx.lineTo(xx, netY(u)); } ctx.stroke();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = '#e9d29a';
-      for (const dy of [0, -12]) { ctx.beginPath(); for (let k = 0; k <= 16; k++) { const u = k / 16; ctx.lineTo(minecartLerp(a0, a1, u), netY(u) + dy * Math.sin(Math.PI * u)); } ctx.stroke(); }
-    }
-    ctx.fillStyle = '#4a4f5c'; ctx.fillRect(g.x0 - 6, y - 3, 6, 9); ctx.fillRect(g.x1, y - 3, 6, 9);
-    if (g.spring) {
-      // the gold spring plate before the gap
-      const sx0 = g.x0 - MINECART.springZone, gyy = y;
-      ctx.fillStyle = 'rgba(255,197,61,' + (0.55 + 0.25 * Math.sin(G.clock * 8)) + ')'; rr(sx0, gyy - 6, MINECART.springZone, 6, 3); ctx.fill();
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 2;
-      for (let k = 0; k < 4; k++) { const zx = sx0 + 30 + k * 55; ctx.beginPath(); for (let j = 0; j <= 4; j++) ctx.lineTo(zx + (j % 2) * 8, gyy - 6 - j * 3); ctx.stroke(); }
-    }
-  }
-  // fork switch stands with the arrow of the lever's track, and the dead-end buffers
-  for (const fk of c.forks) {
-    if (fk.x0 > x0 - 100 && fk.x0 < x1 + 100) minecartDrawSwitch(st, fk);
-    if (fk.dead && fk.deadEnd > x0 - 60 && fk.deadEnd < x1 + 60) minecartDrawBuffer(st, fk);
-  }
-}
-function minecartDrawSwitch(st, fk) {
-  const x = fk.x0 - 30, y = minecartBase(st, x), passed = st.cart.fork === fk || st.cart.x > fk.x0;
-  const dir = passed ? (fk.taken || minecartLeverLane(st)) : minecartLeverLane(st), up = dir === 'u';
-  const glow = st.goldSigns && !passed;
-  dkPic('mcSwitchPost', 10, 32, 5, 5, c => { dkPlank(c, -3, -4, 6, 30, '#5a3a1c', 81, { vert: true, r: 1, lw: 0.7 }); c.fillStyle = '#4a4f5c'; c.fillRect(-4, 20, 8, 3); }, x, y);
-  ctx.fillStyle = glow ? C.gold : '#3b3a55'; rr(x - 22, y + 24, 44, 14, 4); ctx.fill();
-  // the round arrow disc
-  ctx.fillStyle = '#fff3d6'; ctx.strokeStyle = glow ? C.gold : '#704622'; ctx.lineWidth = 3;
-  circle(x, y + 52, 16); ctx.fill(); ctx.stroke();
-  ctx.save(); ctx.translate(x, y + 52); ctx.rotate(up ? -0.75 : 0.75);
-  ctx.fillStyle = PCOL[st.sw]; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-2, -8); ctx.lineTo(-2, -3); ctx.lineTo(-11, -3); ctx.lineTo(-11, 3); ctx.lineTo(-2, 3); ctx.lineTo(-2, 8); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  // the points of the rail bend toward the chosen track
-  const ry = y, bx = fk.x0;
-  ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx - 40, ry - 2); ctx.lineTo(bx + 10, ry - 2 + (up ? -6 : 6)); ctx.stroke();
-}
-function minecartDrawBuffer(st, fk) {
-  const x = fk.deadEnd, y = minecartRail(st, fk.dead, fk, x);
-  // (cached) the boarded-up tunnel: two posts, a nailed X of planks, and a padded straw bale buffer in front
-  dkPic('mcBuffer', 126, 140, 14, 134, c => {
-    dkPlank(c, 36, -130, 8, 130, '#5a3a1c', 41, { vert: true, r: 1, lw: 0.8 }); dkPlank(c, 60, -130, 8, 130, '#5a3a1c', 42, { vert: true, r: 1, lw: 0.8 });
-    for (const a of [0.7, -0.7]) { c.save(); c.translate(50, -60); c.rotate(a); dkPlank(c, -46, -7, 92, 14, '#8a5a30', a > 0 ? 43 : 44, { r: 1, nails: true }); c.restore(); }
-    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(12, 0, 24, 3, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#e8c27a'; rrOn(c, -8, -46, 40, 46, 8); c.fill();
-    c.save(); rrOn(c, -8, -46, 40, 46, 8); c.clip();
-    c.lineCap = 'round';
-    for (let i = 0; i < 150; i++) { const hh = hash(i, 4242), sx = -8 + hh % 40, sy = -45 + (hh >>> 9) % 45, l = 3 + (hh >>> 5) % 5; c.strokeStyle = hh % 3 === 0 ? 'rgba(170,120,30,0.5)' : 'rgba(255,240,170,0.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + l, sy + (((hh >>> 13) % 5) - 2) * 0.4); c.stroke(); }
-    c.lineCap = 'butt';
-    const g = c.createLinearGradient(-8, 0, 32, 0); g.addColorStop(0, 'rgba(255,240,200,0.2)'); g.addColorStop(1, 'rgba(120,80,20,0.35)'); c.fillStyle = g; c.fillRect(-8, -46, 40, 46);
-    c.restore();
-    for (const ty of [-34, -12]) { c.fillStyle = '#8a5a2a'; c.fillRect(-8, ty, 40, 2.4); c.fillStyle = 'rgba(255,220,160,0.5)'; c.fillRect(-8, ty, 40, 0.8); }
-    c.strokeStyle = '#a8812e'; c.lineWidth = 1.5; rrOn(c, -8, -46, 40, 46, 8); c.stroke();
-  }, x, y);
-}
-// the things along the tracks: signs, beams, rocks, waterfalls, gold, lanterns, flags, the station
-function minecartDrawThings(st) {
-  const c = st.c, cam = st.cam, x0 = cam.x - 120, x1 = cam.x + W + 120, t = G.clock;
-  const vis = x => x > x0 && x < x1;
-  for (const f of c.flags) if (vis(f.x)) {
-    const y = minecartBase(st, f.x);
-    ctx.fillStyle = '#5a3a1c'; ctx.fillRect(f.x - 2, y - 96, 4, 96);
-    ctx.fillStyle = f.on ? '#8fe3b0' : '#ff8a5c'; ctx.beginPath(); ctx.moveTo(f.x + 2, y - 96); ctx.lineTo(f.x + 34 + Math.sin(t * 5) * 3, y - 86); ctx.lineTo(f.x + 2, y - 74); ctx.closePath(); ctx.fill();
-  }
-  for (const w of c.fords) if (w.x1 > x0 && w.x0 < x1) {
-    const y = minecartRail(st, w.lane, w.fork, w.x0);
-    ctx.fillStyle = 'rgba(80,170,220,0.6)'; rr(w.x0 - 10, y - 2, w.x1 - w.x0 + 20, 26, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(210,245,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = w.x0 - 6; x <= w.x1 + 6; x += 8) ctx.lineTo(x, y + 6 + Math.sin(x / 9 + t * 4) * 2);
-    ctx.stroke();
-  }
-  for (const b of c.beams) if (vis(b.x)) minecartDrawBeam(st, b);
-  for (const r of c.rocks) if (vis(r.x)) minecartDrawRock(st, r);
-  for (const w of c.curtains) if (vis(w.x)) minecartDrawCurtain(st, w);
-  for (const l of c.lanterns) if (vis(l.x)) minecartDrawLantern(st, l);
-  // the lantern at the mouth of the good track (a lantern sign)
-  for (const fk of c.forks) {
-    if (fk.sign !== 'lantern' || !vis(fk.x0 + MINECART.lanternAt)) continue;
-    const lx = fk.x0 + MINECART.lanternAt, alive = fk.dead === 'u' ? 'd' : 'u';
-    for (const ln of ['u', 'd']) {
-      const y = minecartRail(st, ln, fk, lx) - 92;
-      ctx.strokeStyle = '#2a190e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx, y - 60); ctx.lineTo(lx, y - 8); ctx.stroke();
-      const lit = ln === alive;
-      if (lit) { const gl = ctx.createRadialGradient(lx, y, 2, lx, y, 60); gl.addColorStop(0, 'rgba(255,210,120,0.6)'); gl.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = gl; circle(lx, y, 60); ctx.fill(); }
-      ctx.fillStyle = lit ? '#ffd27a' : '#4a4038'; rr(lx - 8, y - 8, 16, 18, 3); ctx.fill();
-      ctx.fillStyle = '#2a190e'; ctx.fillRect(lx - 9, y - 10, 18, 3); ctx.fillRect(lx - 9, y + 8, 18, 3);
-    }
-  }
-  for (const g of c.gold) if (!g.got && vis(g.x)) minecartDrawNugget(g.x, minecartRail(st, g.lane, g.fork, g.x) - 24 - g.h, 1, t + g.x * 0.01);
-  if (c.station && vis(c.station.x)) minecartDrawStation(st);
-}
-function minecartDrawNugget(x, y, s, t) {
-  ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 2); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(255,220,100,0.25)'; circle(0, 0, 14); ctx.fill();
-  ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(-10, -6, -3, -8); ctx.quadraticCurveTo(4, -11, 8, -4); ctx.quadraticCurveTo(12, 3, 5, 7); ctx.quadraticCurveTo(-4, 10, -9, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(-3, -4, 2.2); ctx.fill();
-  const tw = 0.5 + 0.5 * Math.sin(t * 5);
-  ctx.fillStyle = 'rgba(255,255,230,' + tw + ')'; minecartStarPath(6, -6, 4, 1.2, 0); ctx.fill();
-  ctx.restore();
-}
-// a sign on a post: a wall sign (words), a SLOW sign, or a fork sign with its two rows (▲ and ▼)
-function minecartDrawSign(st, s) {
-  const y = minecartBase(st, s.x), x = s.x;
-  if (s.kind === 'wall') {
-    // a painted board hung under the track from two short chains
-    ctx.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(s.text).width + 28, top = y + 46;
-    ctx.strokeStyle = '#2a190e'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x - w / 2 + 16, y + 8); ctx.lineTo(x - w / 2 + 16, top); ctx.moveTo(x + w / 2 - 16, y + 8); ctx.lineTo(x + w / 2 - 16, top); ctx.stroke();
-    ctx.fillStyle = '#c98e57'; rr(x - w / 2, top, w, 34, 6); ctx.fill();
-    ctx.strokeStyle = '#704622'; ctx.lineWidth = 2.5; rr(x - w / 2, top, w, 34, 6); ctx.stroke();
-    text(s.text, x, top + 17.5, 15, '#3a200c', 'center', 'body');
-    return;
-  }
-  if (s.kind === 'slow') {
-    dkPost(x, y - 120, 6, 120, '#5a3a1c');
-    ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#704622'; ctx.lineWidth = 3;
-    ctx.save(); ctx.translate(x, y - 140); ctx.rotate(Math.PI / 4); rr(-26, -26, 52, 52, 6); ctx.fill(); ctx.stroke(); ctx.restore();
-    text('SLOW', x, y - 146, 15, '#3a200c', 'center', 'body');
-    // a little downhill arrow
-    ctx.strokeStyle = '#3a200c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 13, y - 130); ctx.lineTo(x + 6, y - 120); ctx.stroke();
-    ctx.fillStyle = '#3a200c'; ctx.beginPath(); ctx.moveTo(x + 13, y - 116); ctx.lineTo(x + 1, y - 115); ctx.lineTo(x + 7, y - 126); ctx.closePath(); ctx.fill();
-    return;
-  }
-  const fk = s.fork, w = 96, h = 92, top = y - 240;
-  const help = st.goldSigns && st.cart.x < fk.x0;
-  ctx.fillStyle = '#5a3a1c'; ctx.fillRect(x - 4, top + h, 8, y - top - h);
-  if (help) { ctx.fillStyle = 'rgba(255,197,61,' + (0.35 + 0.2 * Math.sin(G.clock * 6)) + ')'; rr(x - w / 2 - 10, top - 10, w + 20, h + 20, 16); ctx.fill(); }
-  ctx.fillStyle = '#c98e57'; rr(x - w / 2, top, w, h, 8); ctx.fill();
-  ctx.strokeStyle = help ? C.gold : '#704622'; ctx.lineWidth = 3; rr(x - w / 2, top, w, h, 8); ctx.stroke();
-  ctx.strokeStyle = '#704622'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - w / 2 + 6, top + h / 2); ctx.lineTo(x + w / 2 - 6, top + h / 2); ctx.stroke();
-  const rows = fk.sign === 'count' ? (s.part === 0 ? ['u'] : ['d']) : ['u', 'd'];
-  for (const ln of ['u', 'd']) {
-    const ry = top + (ln === 'u' ? h * 0.25 : h * 0.75), on = rows.includes(ln);
-    // the arrow
-    ctx.fillStyle = on ? '#3a200c' : 'rgba(58,32,12,0.25)';
-    ctx.beginPath();
-    if (ln === 'u') { ctx.moveTo(x - 34, ry + 9); ctx.lineTo(x - 24, ry - 9); ctx.lineTo(x - 14, ry + 9); }
-    else { ctx.moveTo(x - 34, ry - 9); ctx.lineTo(x - 24, ry + 9); ctx.lineTo(x - 14, ry - 9); }
-    ctx.closePath(); ctx.fill();
-    if (!on) continue;
-    minecartSignIcon(st, fk, ln, x + 16, ry);
-  }
-  // the gold help arrow beside the sign
-  if (help && (s.part === fk.signX.length - 1)) {
-    const up = fk.good === 'u', ax = x + w / 2 + 34, ay = top + h / 2, b = Math.sin(G.clock * 8) * 4;
-    ctx.fillStyle = C.gold; ctx.strokeStyle = '#8a5a12'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    if (up) { ctx.moveTo(ax, ay - 34 + b); ctx.lineTo(ax + 22, ay - 6 + b); ctx.lineTo(ax + 9, ay - 6 + b); ctx.lineTo(ax + 9, ay + 26 + b); ctx.lineTo(ax - 9, ay + 26 + b); ctx.lineTo(ax - 9, ay - 6 + b); ctx.lineTo(ax - 22, ay - 6 + b); }
-    else { ctx.moveTo(ax, ay + 34 - b); ctx.lineTo(ax + 22, ay + 6 - b); ctx.lineTo(ax + 9, ay + 6 - b); ctx.lineTo(ax + 9, ay - 26 - b); ctx.lineTo(ax - 9, ay - 26 - b); ctx.lineTo(ax - 9, ay + 6 - b); ctx.lineTo(ax - 22, ay + 6 - b); }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-}
-// the picture on one row of a fork sign
-function minecartSignIcon(st, fk, ln, x, y) {
-  const dead = fk.dead === ln;
-  if (fk.sign === 'lantern') {
-    // "follow the lantern": both rows show a lantern with a question: look at the track mouths
-    ctx.fillStyle = '#ffd27a'; rr(x - 8, y - 9, 16, 18, 3); ctx.fill(); ctx.fillStyle = '#3a200c'; ctx.fillRect(x - 9, y - 11, 18, 3); ctx.fillRect(x - 9, y + 8, 18, 3);
-    text('?', x + 22, y + 1, 18, '#3a200c', 'center');
-    return;
-  }
-  if (dead) {
-    ctx.strokeStyle = '#a3321e'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - 14, y - 12); ctx.lineTo(x + 14, y + 12); ctx.moveTo(x + 14, y - 12); ctx.lineTo(x - 14, y + 12); ctx.stroke();
-    ctx.lineCap = 'butt';
-    return;
-  }
-  if (fk.sign === 'xonly') { text('?', x, y + 1, 22, 'rgba(58,32,12,0.55)', 'center'); return; }
-  if (fk.sign === 'count') { minecartDrawNugget(x - 10, y + 2, 0.85, 0); text('×' + fk.gold[ln], x + 16, y + 1, 18, '#3a200c', 'center'); return; }
-  if (fk.sign === 'both' && ln !== fk.good) {
-    // the bumpier way: a beam or a puddle on it
-    const hasBeam = st.c.beams.some(b => b.fork === fk && b.lane === ln);
-    if (hasBeam) { ctx.fillStyle = '#7a4a28'; ctx.fillRect(x - 18, y - 8, 36, 9); ctx.fillStyle = '#3a200c'; ctx.fillRect(x - 15, y - 14, 3, 6); ctx.fillRect(x + 12, y - 14, 3, 6); ctx.fillStyle = '#3a200c'; ctx.beginPath(); ctx.arc(x, y + 9, 5, Math.PI, 0); ctx.fill(); }
-    else { ctx.fillStyle = '#4fa8dc'; ctx.beginPath(); ctx.ellipse(x, y + 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.quadraticCurveTo(x + 7, y - 2, x, y); ctx.quadraticCurveTo(x - 7, y - 2, x, y - 12); ctx.fill(); }
-    return;
-  }
-  minecartDrawNugget(x - 6, y + 2, 0.9, 0); minecartDrawNugget(x + 10, y + 4, 0.7, 1);
-}
-function minecartDrawBeam(st, b) {
-  const y = minecartRail(st, b.lane, b.fork, b.x), lift = b.hit ? minecartSmooth(clamp((G.time - b.hit) / 0.5, 0, 1)) : 0;
-  const by = y - 54 - 16;
-  for (const px of [b.x - 44, b.x + 36]) dkPic('mcBeamPost', 12, 202, 2, 202, c => { dkPlank(c, 0, -200, 8, 200, '#5a3a1c', 51, { vert: true, r: 1, lw: 0.8 }); for (const yy of [-190, -40]) { c.fillStyle = '#4a4f5c'; c.fillRect(-1, yy, 10, 3); dkRivet(c, 4, yy + 1.5, 0.9, '#8a8fa0'); } }, px, by);
-  ctx.save(); ctx.translate(b.x - 40, by + 8); ctx.rotate(-lift * 1.3);
-  dkPic('mcBeam', 90, 24, 3, 11, c => {
-    dkPlank(c, 0, -8, 84, 18, '#8a5a30', 52, { r: 4, lit: 0.3, outline: '#5a3a1c', lw: 2 });
-    c.save(); rrOn(c, 0, -8, 84, 18, 4); c.clip();
-    c.fillStyle = '#ffcf4a'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(10 + k * 20, 10); c.lineTo(18 + k * 20, -8); c.lineTo(24 + k * 20, -8); c.lineTo(16 + k * 20, 10); c.closePath(); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, -7, 84, 1.5); c.fillStyle = 'rgba(60,30,10,0.3)'; c.fillRect(0, 5, 84, 5);
-    c.restore();
-    for (const nx of [5, 79]) dkRivet(c, nx, 1, 1.6, '#9aa0ae');
-    c.strokeStyle = '#5a3a1c'; c.lineWidth = 2; rrOn(c, 0, -8, 84, 18, 4); c.stroke();
-  }, 0, 0);
-  ctx.restore();
-}
-function minecartDrawRock(st, r) {
-  let x = r.x, y = minecartRail(st, r.lane, r.fork, r.x) - 16, a = 1, rot = 0;
-  if (r.gone) { const u = clamp((G.time - r.gone) / 0.9, 0, 1); x += u * 140; y += u * u * 160 - Math.sin(u * Math.PI) * 50; a = 1 - u; rot = u * 6; }
-  if (a <= 0) return;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(rot);
-  // (cached) a boulder: lumpy outline, lit top-left facet, shaded underside, cracks, specks and a gold fleck
-  dkPic('mcRock', 46, 44, 23, 22, c => {
-    const pth = () => { c.beginPath(); for (let k = 0; k < 8; k++) { const an = k / 8 * Math.PI * 2, rr2 = 18 * (0.85 + 0.15 * Math.sin(k * 2.7)); c.lineTo(Math.cos(an) * rr2, Math.sin(an) * rr2 * 0.9); } c.closePath(); };
-    c.fillStyle = '#8d7a6a'; pth(); c.fill();
-    c.save(); pth(); c.clip();
-    c.fillStyle = '#6e5e50'; c.beginPath(); c.ellipse(6, 8, 18, 12, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#8d7a6a'; c.beginPath(); c.ellipse(-3, -2, 14, 12, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#a8968a'; c.beginPath(); c.moveTo(-14, -4); c.lineTo(-8, -14); c.lineTo(4, -15); c.lineTo(0, -4); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(-7, -10, 5, 2.5, -0.4, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#4a3e34'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(0, -4); c.lineTo(4, 3); c.lineTo(2, 10); c.moveTo(4, 3); c.lineTo(11, 5); c.stroke();
-    for (let i = 0; i < 9; i++) { c.fillStyle = i % 3 ? 'rgba(30,20,10,0.35)' : 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(-12 + dkR(77, i) * 24, -10 + dkR(78, i) * 20, 0.8, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#ffcf4a'; c.beginPath(); c.arc(8, -6, 1.6, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.strokeStyle = '#5a4a3e'; c.lineWidth = 2; pth(); c.stroke();
-  }, 0, 0);
-  ctx.restore();
-}
-function minecartDrawCurtain(st, w) {
-  const y = minecartRail(st, w.lane, w.fork, w.x), t = G.clock, top = y - 300, bot = y - 52;
-  const g = ctx.createLinearGradient(0, top, 0, bot);
-  g.addColorStop(0, 'rgba(140,210,250,0.15)'); g.addColorStop(1, 'rgba(170,230,255,0.75)');
-  ctx.fillStyle = g; ctx.fillRect(w.x - 26, top, 52, bot - top);
-  ctx.strokeStyle = 'rgba(230,250,255,0.8)'; ctx.lineWidth = 2;
-  ctx.beginPath(); for (let k = 0; k < 5; k++) { const xx = w.x - 20 + k * 10, off = ((t * 220 + k * 40) % 60); ctx.moveTo(xx, bot - off - 30); ctx.lineTo(xx, bot - off); } ctx.stroke();
-  ctx.fillStyle = 'rgba(220,245,255,0.8)'; for (let k = 0; k < 4; k++) { circle(w.x - 18 + k * 12, bot + Math.sin(t * 9 + k) * 3, 4); ctx.fill(); }
-}
-function minecartDrawLantern(st, l) {
-  if (l.got && G.time - l.got > 0.5) return;
-  const y = minecartRail(st, l.lane, l.fork, l.x) - 112, sw = Math.sin(G.clock * 2 + l.x) * 0.15;
-  const u = l.got ? clamp((G.time - l.got) / 0.5, 0, 1) : 0;
-  ctx.save(); ctx.translate(l.x, y - 70); ctx.rotate(sw); ctx.globalAlpha = 1 - u;
-  ctx.strokeStyle = '#2a190e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -140); ctx.lineTo(0, 60); ctx.stroke();
-  const gl = ctx.createRadialGradient(0, 70, 2, 0, 70, 46); gl.addColorStop(0, 'rgba(255,215,90,0.7)'); gl.addColorStop(1, 'rgba(255,215,90,0)');
-  ctx.fillStyle = gl; circle(0, 70, 46); ctx.fill();
-  ctx.fillStyle = C.gold; rr(-10, 58, 20, 24, 4); ctx.fill(); ctx.fillStyle = '#fff3c0'; rr(-5, 62, 10, 15, 3); ctx.fill();
-  ctx.fillStyle = '#b8860b'; ctx.fillRect(-12, 55, 24, 4); ctx.fillRect(-12, 81, 24, 4);
-  ctx.restore();
-}
-function minecartDrawStation(st) {
-  const x = st.c.station.x, y = minecartBase(st, x);
-  dkPic('mcStation', 430, 290, 154, 200, c => {
-    for (let k = 0; k < 6; k++) dkPlank(c, -145 + k * 58, 24, 8, 60, '#5a3a1c', 60 + k, { vert: true, r: 0, lw: 0.8 });
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(-148, 24, 296, 4);
-    dkPlank(c, -150, 10, 300, 14, '#8a5a30', 66, { r: 2, lit: 0.32 });
-    for (let px = -130; px < 150; px += 30) { c.fillStyle = 'rgba(60,30,10,0.45)'; c.fillRect(px, 11, 1, 12); dkNail(c, px - 3, 17, 0.9); dkNail(c, px + 3, 17, 0.9); }
-    dkPlank(c, 196, -150, 8, 160, '#5a3a1c', 67, { vert: true, r: 1, lw: 0.8 });
-    dkPlank(c, 130, -196, 140, 48, '#c98e57', 68, { r: 8, nails: true, lit: 0.4, outline: '#704622', lw: 3 });
-    c.fillStyle = '#4a4f5c'; c.fillRect(170, -150, 3, 6); c.fillRect(227, -150, 3, 6);
-  }, x, y);
-  text('SWAP STOP', x + 200, y - 172, 20, '#3a200c', 'center');
-  // Mabel naps by the station
-  if (!st.mule) minecartMuleShape(x - 210, y + 10, 1, 'nap', G.clock);
-}
-// Mabel the mine mule: a grey-brown mule with big ears and a straw hat
-function minecartDrawMule(st) {
-  const mu = st.mule;
-  if (!mu) return;
-  const cart = st.cart, y = minecartCartRail(st) + cart.drop, t = G.clock;
-  ctx.save();
-  if (mu.phase === 'off') ctx.globalAlpha = clamp(1 - mu.t / 2.5, 0, 1);
-  // the tow rope to the cart
-  if (mu.phase === 'pull' || mu.phase === 'wave') {
-    const my0 = minecartRailGuess(st, mu.x) - 44;
-    ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(mu.x + 34, my0); ctx.quadraticCurveTo((mu.x + cart.x) / 2, Math.max(my0, y - 18) + 14, cart.x - MINECART.half, y - 18); ctx.stroke();
-  }
-  const my = minecartRailGuess(st, mu.x);
-  minecartMuleShape(mu.x, my, mu.phase === 'off' ? -1 : 1, mu.phase, t);
-  if (mu.phase === 'wave' || (mu.phase === 'pull' && st.oops && st.oops.t > 1.0)) {
-    ctx.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const s = mu.phase === 'wave' ? 'Hee-haw!' : 'Up you come!';
-    const w = ctx.measureText(s).width + 18, bx = mu.x - w / 2, by = my - 100;
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 2; rr(bx, by, w, 24, 10); ctx.fill(); ctx.stroke();
-    text(s, mu.x, by + 12.5, 15, C.ink, 'center', 'body');
-  }
-  ctx.restore();
-}
-function minecartMuleShape(x, y, face, phase, t) {
-  const walk = phase === 'in' || phase === 'off' ? Math.sin(t * 12) : 0, nap = phase === 'nap';
-  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
-  // legs
-  ctx.fillStyle = '#7d6a5c';
-  for (const [lx, ph] of [[-20, 0], [-10, Math.PI], [14, Math.PI], [24, 0]]) ctx.fillRect(lx - 3 + (nap ? 0 : Math.sin(t * 12 + ph) * 3 * Math.abs(walk)), -22, 6, nap ? 10 : 22);
-  // body
-  ctx.fillStyle = '#9a8676'; ctx.beginPath(); ctx.ellipse(2, nap ? -16 : -32, 30, 15, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#c9b6a6'; ctx.beginPath(); ctx.ellipse(2, nap ? -10 : -26, 20, 7, 0, 0, Math.PI); ctx.fill();
-  // tail
-  ctx.strokeStyle = '#5a4a3e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-27, nap ? -18 : -36); ctx.quadraticCurveTo(-38, nap ? -14 : -30 + Math.sin(t * 4) * 4, -36, nap ? -6 : -20); ctx.stroke();
-  // head and neck
-  const hy = nap ? -18 : -50;
-  ctx.fillStyle = '#9a8676'; ctx.beginPath(); ctx.ellipse(30, hy, 10, 13, -0.4, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(40, hy + 6, 11, 8, 0.2, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e8ddd0'; ctx.beginPath(); ctx.ellipse(46, hy + 8, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; circle(48, hy + 7, 1.3); ctx.fill();
-  // big ears
-  ctx.fillStyle = '#8a7666';
-  ctx.beginPath(); ctx.ellipse(24, hy - 16, 4, 12, -0.3 + Math.sin(t * 2) * 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(31, hy - 17, 4, 12, 0.2, 0, Math.PI * 2); ctx.fill();
-  // eyes: sleepy when napping, happy otherwise
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath();
-  if (nap) { ctx.moveTo(33, hy - 2); ctx.lineTo(38, hy - 2); } else ctx.arc(35, hy - 2, 2.6, Math.PI + 0.3, -0.3);
-  ctx.stroke();
-  if (nap) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; text('z', 52, hy - 22 - Math.sin(t * 2) * 3, 14, '#fff3c0', 'center'); text('z', 60, hy - 36 - Math.sin(t * 2 + 1) * 3, 11, '#fff3c0', 'center'); }
-  // a straw hat with a flower
-  ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.ellipse(28, hy - 9, 15, 4, -0.2, 0, Math.PI * 2); ctx.fill();
-  rr(21, hy - 19, 14, 10, 4); ctx.fill();
-  ctx.fillStyle = '#ff6b8a'; circle(34, hy - 14, 3); ctx.fill();
-  ctx.restore();
-}
-// the cart: wooden body on iron wheels, the lantern at the front, the lever at the back, the crew in cowboy hats
-function minecartDrawCart(st) {
-  const M = MINECART, cart = st.cart, t = G.clock;
-  const rail = minecartCartRail(st) - cart.h + cart.drop, rattle = cart.v > 260 && cart.h <= 0 ? Math.sin(t * 50) * 1 : 0;
-  // the gold piled up in the cart, then the crew, so the front wall of the cart hides their legs
-  ctx.save(); ctx.translate(cart.x, rail + rattle); ctx.rotate(cart.tilt);
-  const n = Math.min(16, Math.floor(st.gold / 3));
-  for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#ffd54a' : '#ffe27a'; circle(-34 + (i % 8) * 9.5, -41 - Math.floor(i / 8) * 5, 5); ctx.fill(); }
-  ctx.restore();
-  for (const p of G.players) minecartDrawRider(st, p);
-  ctx.save(); ctx.translate(cart.x, rail + rattle); ctx.rotate(cart.tilt);
-  // wheels
-  for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(s * M.wheelX, -M.wheelR + 2); ctx.rotate(cart.spin);
-    ctx.fillStyle = '#3b3a45'; circle(0, 0, M.wheelR); ctx.fill();
-    ctx.strokeStyle = '#5c6070'; ctx.lineWidth = 1.5; circle(0, 0, M.wheelR - 2); ctx.stroke();
-    ctx.strokeStyle = '#8a8fa0'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8); } ctx.stroke();
-    ctx.fillStyle = '#c9ced8'; circle(0, 0, 3); ctx.fill(); ctx.fillStyle = '#6a6e7c'; circle(0, 0, 1.2); ctx.fill();
-    ctx.rotate(-cart.spin); ctx.strokeStyle = 'rgba(230,230,240,0.55)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0, 0, M.wheelR - 0.6, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-    ctx.restore();
-  }
-  // the body: a wooden tub, wider at the top, with iron bands and rivets
-  // (cached) planked tub with grain, a shaded lower half, iron corner straps, rim and band with rivets, an axle box
-  dkPic('mcCart', 2 * M.half + 10, 40, M.half + 5, 45, c => {
-    const tub = () => { c.beginPath(); c.moveTo(-M.half, -40); c.lineTo(M.half, -40); c.lineTo(M.half - 8, -10); c.lineTo(-M.half + 8, -10); c.closePath(); };
-    c.fillStyle = '#8a5a30'; tub(); c.fill();
-    c.save(); tub(); c.clip();
-    dkBoards(c, -M.half, -40, 2 * M.half, 30, '#8a5a30', 71, { bw: 7.5, r: 0, outline: '#5a3a1c', lw: 0.8 });
-    const g = c.createLinearGradient(0, -40, 0, -10); g.addColorStop(0, 'rgba(255,230,190,0.15)'); g.addColorStop(1, 'rgba(30,10,0,0.35)'); c.fillStyle = g; c.fillRect(-M.half, -40, 2 * M.half, 30);
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(M.half - 16, -40, 16, 30);
-    c.restore();
-    for (const s of [-1, 1]) { c.fillStyle = '#5c6070'; c.beginPath(); c.moveTo(s * M.half, -40); c.lineTo(s * (M.half - 8), -40); c.lineTo(s * (M.half - 14), -10); c.lineTo(s * (M.half - 8), -10); c.closePath(); c.fill(); dkRivet(c, s * (M.half - 7), -30, 1.2, '#c9ced8'); dkRivet(c, s * (M.half - 10), -18, 1.2, '#c9ced8'); }
-    dkPlate(c, -M.half - 1, -42, 2 * M.half + 2, 5, '#5c6070', { rivets: false, r: 1 });
-    dkPlate(c, -M.half + 6, -16, 2 * M.half - 12, 4, '#5c6070', { rivets: false, r: 1 });
-    for (let k = -3; k <= 3; k++) dkRivet(c, k * 12, -39.5, 1.5, '#c9ced8');
-    for (let k = -3; k <= 3; k++) dkRivet(c, k * 11 + 5, -14, 1, '#a9aeb8');
-    c.strokeStyle = '#4a2d18'; c.lineWidth = 2.5; tub(); c.stroke();
-  }, 0, 0);
-  // a stripe in each rider's colour
-  ctx.fillStyle = PCOL[st.rider]; ctx.fillRect(4, -28, 30, 5);
-  ctx.fillStyle = PCOL[st.sw]; ctx.fillRect(-34, -28, 30, 5);
-  // the front lantern (the headlight) and the bell
-  ctx.fillStyle = '#3a2516'; ctx.fillRect(M.half - 4, -52, 4, 14);
-  ctx.fillStyle = st.dark ? '#fff1b0' : '#ffd27a'; rr(M.half - 2, -60, 12, 14, 3); ctx.fill();
-  ctx.fillStyle = '#3a2516'; ctx.fillRect(M.half - 3, -62, 14, 3);
-  const bs = cart.bellT > 0 ? Math.sin(t * 40) * 0.5 * cart.bellT : 0;
-  ctx.save(); ctx.translate(M.half - 18, -44); ctx.rotate(bs);
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(-6, -10, 0, -10); ctx.quadraticCurveTo(6, -10, 6, 0); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  // the big lever at the back: up or down (it swings to its place)
-  const want = st.lever === 'up' ? 0 : 1;
-  st.leverAnim = st.leverAnim == null || st.leverAnim < 0 ? want : st.leverAnim + (want - st.leverAnim) * 0.3;
-  const la = minecartLerp(-2.25, -3.75, st.leverAnim);   // up and back, or down and back
-  ctx.save(); ctx.translate(-M.half - 2, -26); ctx.rotate(la);
-  ctx.strokeStyle = '#5c6070'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(30, 0); ctx.stroke();
-  ctx.fillStyle = '#e04a3a'; circle(32, 0, 6); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(30, -2, 2); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#3b3a45'; circle(-M.half - 2, -26, 4); ctx.fill();
-  // UP / DOWN tag by the lever
-  ctx.restore();
-  if (st.state === 'ride' || st.state === 'oops') {
-    const lx = cart.x - M.half - 40, ly = rail - 28;
-    ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const s = st.lever === 'up' ? '▲ UP' : '▼ DOWN', w = ctx.measureText(s).width + 12;
-    ctx.fillStyle = 'rgba(28,20,14,0.8)'; rr(lx - w, ly - 8, w, 17, 8.5); ctx.fill();
-    ctx.strokeStyle = PCOL[st.sw]; ctx.lineWidth = 1.5; rr(lx - w, ly - 8, w, 17, 8.5); ctx.stroke();
-    text(s, lx - w / 2, ly + 1, 11, '#fff3d6', 'center', 'body');
-  }
-}
-function minecartDrawRider(st, p) {
-  const cart = st.cart, s = minecartSeat(st, p.id);
-  const sx = p.x, sy = p.y, sf = p.face, ssx = p.sx, ssy = p.sy;
-  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(cart.tilt);
-  p.x = -PW / 2; p.y = -PH; p.alive = true; p.face = 1;
-  const duck = st.state === 'swap' ? 0 : cart.duck;
-  p.sy = 1 - duck * 0.28; p.sx = 1 + duck * 0.18;
-  drawPlayer(p);
-  // a cowboy hat (it flies off on a bonk and lands back)
-  const hh = PH * p.sy;
-  let hx = 0, hy = -hh - 1, hr = 0;
-  if (cart.hatT >= 0) { const u = cart.hatT / 1.0; hy -= Math.sin(u * Math.PI) * 46; hx = Math.sin(u * Math.PI) * (p.id === st.rider ? 10 : -10); hr = u * Math.PI * 2 * (p.id ? 1 : -1); }
-  ctx.translate(hx, hy); ctx.rotate(hr);
-  ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-8, -1); ctx.quadraticCurveTo(-8, -12, -3, -11); ctx.lineTo(0, -8); ctx.lineTo(3, -11); ctx.quadraticCurveTo(8, -12, 8, -1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PDARK[p.id]; ctx.fillRect(-8, -4, 16, 3);
-  ctx.restore();
-  p.x = sx; p.y = sy; p.face = sf; p.sx = ssx; p.sy = ssy;
-}
-// things that fly in front: gold zipping into the cart
-function minecartDrawLooseFront(st) {
-  const cart = st.cart, tx = cart.x, ty = minecartCartRail(st) - cart.h - 46;
-  for (const f of st.goldFly) { const u = minecartSmooth(clamp(f.t / 0.55, 0, 1)); minecartDrawNugget(minecartLerp(f.x, tx, u), minecartLerp(f.y, ty, u) - Math.sin(u * Math.PI) * 30, 1 - u * 0.4, G.clock); }
-}
-// the dark stretch: only the cart lantern and a glow around the cart light the way
-function minecartDrawDark(st) {
-  if (st.state === 'finish' || st.state === 'swap') return;
-  const cart = st.cart, cam = st.cam, M = MINECART;
-  const rail = minecartCartRail(st) - cart.h + cart.drop;
-  const ca = Math.cos(cart.tilt), sa = Math.sin(cart.tilt);
-  const hx = cart.x + ca * (M.half + 4) - sa * -53 - cam.x, hy = rail + sa * (M.half + 4) + ca * -53 - cam.y;
-  const bx = cart.x - cam.x, by = rail - 40 - cam.y, len = M.viewDark + 40, sp = 0.42, a0 = cart.tilt + 0.12;
-  const ex = st.c.exit;
-  const holes = k => {
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(hx + Math.cos(a0 - sp * k) * len * k, hy + Math.sin(a0 - sp * k) * len * k);
-    ctx.lineTo(hx + Math.cos(a0 + sp * k) * len * k, hy + Math.sin(a0 + sp * k) * len * k);
-    ctx.closePath();
-    ctx.moveTo(bx + 130 * k, by); ctx.arc(bx, by, 130 * k, 0, Math.PI * 2);
-    if (st.mule) { const mx = st.mule.x - cam.x, my = by + 10; ctx.moveTo(mx + 80 * k, my); ctx.arc(mx, my, 80 * k, 0, Math.PI * 2); }
-  };
-  ctx.save();
-  if (ex) { ctx.beginPath(); ctx.rect(0, 0, clamp(ex.x - cam.x, 0, W), H); ctx.clip(); }
-  for (const [k, a] of [[1.15, 0.55], [0.85, 0.5]]) {
-    ctx.fillStyle = 'rgba(8,4,2,' + a + ')';
-    ctx.beginPath(); ctx.rect(0, 0, W, H); holes(k); ctx.fill('evenodd');
-  }
-  ctx.restore();
-}
-// in the dark: lit lanterns, gold glints and signs inside the lantern's beam glow through
-function minecartDrawGlows(st) {
-  const cam = st.cam, cart = st.cart, t = G.clock;
-  for (const g of st.c.gold) {
-    if (g.got || g.x < cam.x - 20 || g.x > cam.x + W + 20) continue;
-    const y = minecartRail(st, g.lane, g.fork, g.x) - 24 - g.h;
-    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 3 + g.x);
-    ctx.fillStyle = '#ffe27a'; minecartStarPath(g.x, y, 7, 2, t); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  for (const fk of st.c.forks) {
-    if (fk.sign !== 'lantern') continue;
-    const lx = fk.x0 + MINECART.lanternAt, ln = fk.dead === 'u' ? 'd' : 'u';
-    if (lx < cam.x - 60 || lx > cam.x + W + 60) continue;
-    const y = minecartRail(st, ln, fk, lx) - 92;
-    const gl = ctx.createRadialGradient(lx, y, 2, lx, y, 70); gl.addColorStop(0, 'rgba(255,210,120,0.7)'); gl.addColorStop(1, 'rgba(255,210,120,0)');
-    ctx.fillStyle = gl; circle(lx, y, 70); ctx.fill();
-    ctx.fillStyle = '#ffd27a'; rr(lx - 8, y - 8, 16, 18, 3); ctx.fill();
-  }
-  for (const l of st.c.lanterns) {
-    if (l.got || l.x < cam.x - 60 || l.x > cam.x + W + 60) continue;
-    const y = minecartRail(st, l.lane, l.fork, l.x) - 112;
-    const gl = ctx.createRadialGradient(l.x, y, 2, l.x, y, 50); gl.addColorStop(0, 'rgba(255,215,90,0.7)'); gl.addColorStop(1, 'rgba(255,215,90,0)');
-    ctx.fillStyle = gl; circle(l.x, y, 50); ctx.fill();
-  }
-  // a sign inside the beam gets a warm glow ring (it's lit up)
-  for (const s of st.c.signs) {
-    if (s.kind !== 'fork') continue;
-    const d = s.x - cart.x;
-    if (d < 40 || d > MINECART.viewDark) continue;
-    const y = minecartBase(st, s.x) - 194, a = clamp((MINECART.viewDark - d) / 120, 0, 1);
-    ctx.strokeStyle = 'rgba(255,230,150,' + (0.55 * a) + ')'; ctx.lineWidth = 4; rr(s.x - 54, y - 52, 108, 100, 12); ctx.stroke();
-  }
-}
-
-/* ---------- the HUD: clock and gold, the job panels, prompts over the heads ---------- */
-function minecartHud(st) {
-  const big = hudBig(), z = big ? 1.4 : 1, ps = G.players, play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.gold + ' / ' + (st.goldAll || st.c.goldMax);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.3, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    minecartDrawNugget(x0 + 15 + tw + gap + icon / 2, cy + 1, fs / 16, t);
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffe27a', 'left', 'body');
-    timeX0 = x0;
-  }
-  if (!play) return;
-  const nd = minecartNeeds(st), R = st.rider, S = st.sw, cart = st.cart;
-  // the job panels, bottom corners: Pip's on the left, Bo's on the right
-  for (const id of [0, 1]) {
-    const rider = id === R, pw = Math.round(262 * z), ph = Math.round(56 * z), py = H - ph - 10;
-    const px = id === 0 ? 12 : W - 12 - pw;
-    ctx.fillStyle = 'rgba(28,20,14,0.82)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = (!rider && st.goldSigns) ? C.gold : PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    const cpuSeat = minecartQuiet(id);
-    text(NAMES[id] + (rider ? ' rides up front' : ' works the lever') + (cpuSeat ? ' (computer)' : ''), px + 12 * z, py + 15 * z, 15 * z, PCOL[id], 'left');
-    let chips;
-    if (rider) {
-      const hz = nd.hz, soon = hz && nd.hzD < 260;
-      chips = [['up', 'JUMP', soon && (hz.kind === 'gap' || hz.kind === 'rock')], ['down', 'DUCK', soon && (hz.kind === 'beam' || hz.kind === 'curtain')], ['act', 'GRAB', !!nd.lantern && Math.abs(nd.lantern.x - cart.x) < 90]];
-    } else {
-      const wrong = nd.want && nd.want !== st.lever && nd.forkD < 700;
-      chips = [['lever', 'LEVER ' + (st.lever === 'up' ? 'UP' : 'DOWN'), !!(wrong && st.goldSigns)], ['act', 'BRAKE', nd.brake || (cart.braking && cart.v > MINECART.brakeMin + 10)]];
-    }
-    const n = chips.length, cw = (pw - 24 * z - (n - 1) * 8 * z) / n;
-    chips.forEach(([k, lab, on], i) => {
-      const cx = px + 12 * z + i * (cw + 8 * z), cy = py + 26 * z, chh = 24 * z;
-      ctx.fillStyle = on ? (Math.sin(t * 12) > -0.3 ? C.gold : 'rgba(255,197,61,0.55)') : 'rgba(255,255,255,0.12)';
-      rr(cx, cy, cw, chh, chh / 2); ctx.fill();
-      const kk = cpuSeat ? '' : minecartKey(id, k);
-      let fs = 12 * z, s = (kk ? kk + ' ' : '') + lab;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      while (fs > 8 && ctx.measureText(s).width > cw - 8) { fs -= 0.5; ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; }
-      text(s, cx + cw / 2, cy + chh / 2 + 0.5, fs, on ? C.ink : '#efe0c8', 'center', 'body');
+  // the trail behind a cart that has just been put down at x
+  lay(st, x, from) { const Q = GMW(), c = st.car, t0 = c.tr; st.trail = []; for (let X = x - 900; X <= x; X += 8) { const t = from !== undefined && X < from ? null : Q.on(t0 && !t0.link ? t0.k : 0, X) || t0, y = t ? Q.y(t, Math.max(X, from === undefined ? X : from)) : Q.y(t0, from); st.trail.push({ d: X - x, x: X, y, r: t ? Q.slope(t, X) : 0, t: t || t0 }); } st.d = 0; this.wagon(st); },
+  sample(st, d) { const L = st.trail; let a = 0, b = L.length - 1; if (b < 1) return { x: st.car.x, y: st.car.y, r: 0, t: st.car.tr }; if (d >= L[b].d) return L[b]; if (d <= L[0].d) return L[0]; while (b - a > 1) { const m = (a + b) >> 1; if (L[m].d <= d) a = m; else b = m; } const p = L[a], q = L[b], u = (d - p.d) / Math.max(0.001, q.d - p.d); return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, r: p.r + (q.r - p.r) * u, t: p.t }; },
+  mark(st, dx, dy) { const c = st.car, L = st.trail; st.d += Math.hypot(dx, dy); if (!L.length || st.d - L[L.length - 1].d > 7) { L.push({ d: st.d, x: c.x, y: c.y, r: c.rot, t: c.air ? null : c.tr }); if (L.length > 420) L.splice(0, 60); } },
+  wagon(st) { if (st.phase === 'shaft') { Object.assign(st.wag, { x: st.car.x - GM.tail, y: st.car.y, rot: 0 }); return; } const w = this.sample(st, st.d - GM.tail); Object.assign(st.wag, { x: w.x, y: w.y, rot: w.r }); },
+  cruise(x) { return GMW().cruise(x); },
+  stampH(s, t) { const q = (t + s.ph) % 2.9; return q < 1.8 ? 0 : q < 1.9 ? (q - 1.8) * 10 : q < 2.35 ? 1 : 1 - (q - 2.35) / 0.55; },
+  stampOpen(s, a, b) { const q = (((G.mst.t + a + s.ph) % 2.9) + 2.9) % 2.9; return q + (b - a) < 1.8 || q > 2.76; }, // is the hammer up from a to b seconds from now?
+  // the next set of points on the cart's own track: { a, all, best, must }
+  points(c) { const t = c.tr; if (!t) return null; if (t.link) return t.to ? this.points({ tr: t.to, x: t.b }) : null; const L = t.outs.find(l => l.a > c.x - 2); return L ? { a: L.a, all: t.outs.filter(l => Math.abs(l.a - L.a) < 2), best: L.best, must: t.b <= L.a + 1, t } : null; },
+  // what a good crew does right now (lead: seconds earlier, for the prompts)
+  plan(st, lead = 0) {
+    const Q = GMW(), c = st.car, v = Math.max(c.v, 60), o = { aim: 0, brake: false, hop: false, pick: false, duck: false, down: false, dig: false, turn: false, why: '' }; if (st.phase === 'shaft') { const s = st.sh, n = Q.veins.findIndex((q, i) => st.sh.veins[i] < 2 && q.d > s.d - 40); const near = n >= 0 && Math.abs(Q.veins[n].d - s.d) < 34, jam = s.jam > 0 && s.d > Q.jam - 6; o.pick = near || jam; o.down = !near && !jam; o.why = jam ? 'jam' : near ? 'gold' : ''; return o; }
+    if (st.phase === 'lode') { o.pick = o.brake = st.lode.t > 1.2 && !st.lode.fall; return o; } if (st.phase !== 'ride') return o; const reach = v * lead;
+    const P = this.points(c); if (P && !P.must && P.a - c.x < v * (1.1 + lead) + 60) o.aim = P.best; const same = q => Math.abs(q.y - c.y) < 70;
+    Q.stamps.forEach(s => { const d = s.x - 46 - (c.x + GM.front); if (d < -6 || d > 520 || !same(s)) return; const stop = c.v * c.v / (2 * GM.brake), gone = 104 + GM.front + GM.back, t1 = c.v > 120 ? d / v : Math.sqrt(2 * Math.max(0, d) / 640), t2 = c.v > 120 ? (d + gone) / v : Math.sqrt(2 * (d + gone) / 560); if (!this.stampOpen(s, t1 - 0.04, t2 + 0.06) && d < stop + 60 + reach) { o.brake = true; o.why = 'stamp'; } });
+    if (c.x > GM_X.end - c.v * c.v / (2 * GM.brake) - 50 - reach * 0.6) { o.brake = c.v > 24 || c.x > GM_X.end - 70; o.why = 'end'; } if (c.air) { if (c.vy < 0) o.hop = true; } // hold the button: a full hop
+    const t = c.tr; if (!c.air && t && !t.link && !t.end && t.b - c.x < v * 0.085 + 22 + reach && t.b - c.x > -8 && !t.outs.some(l => l.a >= c.x && l.must)) o.hop = !(t.b - c.x > GM.front && t.outs.some(l => l.a > c.x && l.best && l.a < t.b));
+    Q.things.forEach((q, i) => {
+      const s = st.th[i]; if (s.done || q.x < c.x - 80 || q.x > c.x + 700) return; const dx = q.x - c.x, up = q.kind === 'vein' || q.kind === 'bucket' || q.kind === 'gem'; if (Math.abs(q.y - c.y) > (c.air ? 130 : 70)) return;
+      if (up) { if (dx < 96 + v * 0.05 + reach && dx > 0) o.pick = true; } else if (q.kind === 'beam' || q.kind === 'fall') { if (dx - GM.pipX < v * 0.2 + 16 + reach && dx - GM.pipX > -34) o.duck = true; } else if (dx - GM.front < 44 + v * 0.13 + reach && dx > 20) o.pick = true;
     });
-  }
-  // the message line (gold help): between the level pill and the clock when it fits, else under the stretch pill
-  if (st.msg) {
-    let fs = big ? 20 : 14;
-    const h = big ? 32 : 26, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 40, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = big ? 96 : 80;
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
-    }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0 || st.state !== 'ride') return;
-  // prompts over the heads: the rider's opens to the right, the switcher's to the left, so they never overlap.
-  // A hint bubble replaces that player's prompt while it shows.
-  const fs = 14 * z, yMax = H - Math.round(56 * z) - 18;
-  const place = (p, w, h) => {
-    const hx = p.x + PW / 2, right = p.id === R;
-    let top = p.y - 30 * z - h;
-    if (typeof CPU === 'object' && cpuSolo() && !cpuOn(p.id)) { const cb = CPU.bubbles[1 - p.id]; if (cb && cb.t > 0) top = Math.min(top, p.y - 22 - (big ? 30 : 22) - 10 - h); }
-    const y = clamp(top, big ? 96 : 82, yMax - h);
-    return { x: clamp(right ? hx - 10 * z : hx + 10 * z - w, 4, W - w - 4), y };
-  };
-  const say = (p, str, col, pulse) => {
-    if (minecartQuiet(p.id) || st.hints[p.id]) return;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, o = place(p, w, h);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(28,20,14,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, col, 'center', 'body');
-    ctx.restore();
-  };
-  const bubble = (p, str) => {
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 14 * z, o = place(p, w, h);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2.5;
-    rr(o.x, o.y, w, h, h / 2); ctx.fill(); ctx.stroke();
-    text(str, o.x + w / 2, o.y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
-  };
-  const Rp = ps[R], Sp = ps[S], v = Math.max(80, cart.v);
-  // the rider: what comes next on the track
-  const hz = nd.hz, secs = nd.hzD / v;
-  if (hz && secs < 1.3) {
-    if (hz.kind === 'gap') say(Rp, (hz.o.spring ? 'Gold spring! Jump ' : 'Gap! Jump ') + minecartKey(R, 'up'), C.gold, secs < 0.45);
-    else if (hz.kind === 'rock') say(Rp, 'Rock! Jump ' + minecartKey(R, 'up'), C.gold, secs < 0.4);
-    else if (hz.kind === 'beam') say(Rp, 'Low beam! Duck ' + minecartKey(R, 'down'), C.gold, secs < 0.6);
-    else if (hz.kind === 'curtain') say(Rp, 'Waterfall! Duck ' + minecartKey(R, 'down'), '#bfe8ff', secs < 0.6);
-  } else if (nd.lantern && Math.abs(nd.lantern.x - cart.x) < 110) say(Rp, 'Grab the lantern! ' + minecartKey(R, 'act'), C.gold, true);
-  else if (nd.high && nd.high.x - cart.x < 200) say(Rp, 'Gold up high! Jump ' + minecartKey(R, 'up'), '#ffe7a8', false);
-  // the switcher: the next fork (only once its sign can be seen), the brake
-  if (nd.brake || (nd.bend && nd.bendD < 0 && cart.v > MINECART.bendMax - 40)) say(Sp, 'Steep! Hold ' + minecartKey(S, 'act') + ' to brake', C.gold, true);
-  else if (nd.fork && nd.forkD < 900 && (nd.seen || st.goldSigns) && !st.c.signs.some(sg => sg.kind === 'fork' && sg.x > cart.x - 270 && sg.x < cart.x + 70)) {
-    const fk = nd.fork;
-    if (st.goldSigns) say(Sp, nd.want === st.lever ? 'Lever ' + (st.lever === 'up' ? 'up' : 'down') + ': good!' : 'Go ' + (nd.want === 'up' ? 'up ' + minecartKey(S, 'up') : 'down ' + minecartKey(S, 'down')), C.gold, nd.want !== st.lever);
-    else {
-      const ask = fk.sign === 'lantern' ? 'Follow the lit lantern! ' : fk.sign === 'count' ? 'More gold which way? ' : fk.sign === 'xonly' ? 'Miss the X! ' : 'Read the sign: ';
-      say(Sp, ask + minecartKey(S, 'up') + ' or ' + minecartKey(S, 'down'), '#ffe7a8', false);
-    }
-  }
-  for (const p of ps) if (st.hints[p.id]) bubble(p, st.hints[p.id].text);
-}
+    st.bats.forEach(b => { if (b.t && !b.hit && b.x - c.x - GM.pipX < (v + 240) * (0.24 + lead) && b.x - c.x > -120) o.duck = true; }); return o;
+  },
+  oopsie(st, w, x, y, n = 0, col = '#ffe08a') { st.oops++; FX.word(w, x, y, col, 28); fxShake(0.14); if (n) this.spill(st, n); },
+  spill(st, n) { n = Math.min(n, st.got); st.got -= n; for (let i = 0; i < Math.min(8, n); i++) st.bits.push({ x: st.wag.x, y: st.wag.y - 46, vx: _fxR(-190, 160), vy: _fxR(-420, -200), t: 0, off: 1 }); },
+  take(st, n, x, y) { st.got += n; const m = Math.min(10, n); for (let i = 0; i < m; i++) st.bits.push({ x: x + _fxR(-14, 14), y: y + _fxR(-14, 14), x0: x, y0: y, t: -i * 0.035, k: _fxR(60, 130) }); st.ding = st.dingT > 0 ? st.ding + 1 : 0; st.dingT = 0.5; Sfx.play('gmDing', st.ding); },
+  mood(st, m, s = 1) { for (const w of st.who) { w.mood = m; w.moodT = s; } },
 
-/* ---------- sounds ---------- */
-Sfx.extra.minecartClack = function () { this.tone(180 + Math.random() * 20, 0.04, 'square', 0.018, 120); this.tone(150, 0.04, 'square', 0.014, 100, 0.07); };
-Sfx.extra.minecartLever = function () { this.tone(320, 0.06, 'square', 0.04, 200); this.tone(900, 0.05, 'triangle', 0.035, 700, 0.05); };
-Sfx.extra.minecartClick = function () { this.tone(700, 0.04, 'triangle', 0.025, 600); };
-Sfx.extra.minecartSwitch = function () { this.tone(500, 0.05, 'square', 0.03, 300); this.tone(260, 0.08, 'triangle', 0.04, 200, 0.04); };
-Sfx.extra.minecartBrake = function () { this.tone(1500 + Math.random() * 300, 0.12, 'sawtooth', 0.012, 1200); };
-Sfx.extra.minecartHop = function () { this.tone(260, 0.2, 'sine', 0.06, 640); };
-Sfx.extra.minecartSpring = function () { this.tone(180, 0.35, 'sine', 0.08, 900); this.tone(360, 0.25, 'triangle', 0.03, 1200, 0.05); };
-Sfx.extra.minecartLand = function () { this.tone(110, 0.14, 'triangle', 0.07, 70); this.tone(240, 0.06, 'square', 0.02, 160, 0.03); };
-Sfx.extra.minecartGold = function (p) { const f = 1319 * (p || 1); this.tone(f, 0.07, 'triangle', 0.045); this.tone(f * 1.5, 0.08, 'triangle', 0.035, null, 0.05); };
-Sfx.extra.minecartLantern = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.minecartBell = function () { this.tone(1760, 0.5, 'sine', 0.05, 1740); this.tone(2637, 0.3, 'sine', 0.02, null, 0.01); };
-Sfx.extra.minecartBonk = function () { this.tone(220, 0.14, 'triangle', 0.09, 110); this.tone(880, 0.06, 'square', 0.025, 500); this.tone(1320, 0.18, 'sine', 0.03, 1500, 0.1); };
-Sfx.extra.minecartWobble = function () { for (let i = 0; i < 5; i++) this.tone(260 + (i % 2) * 80, 0.07, 'square', 0.03, null, i * 0.07); };
-Sfx.extra.minecartSplash = function () { this.tone(600, 0.3, 'sawtooth', 0.015, 120); this.tone(300, 0.25, 'sine', 0.05, 90, 0.03); };
-Sfx.extra.minecartBump = function () { this.tone(140, 0.2, 'triangle', 0.08, 80); this.tone(400, 0.3, 'sine', 0.03, 200, 0.08); };
-Sfx.extra.minecartWhoops = function () { this.tone(700, 0.45, 'sine', 0.06, 220); this.tone(500, 0.3, 'triangle', 0.025, 160, 0.1); };
-Sfx.extra.minecartHeehaw = function () { this.tone(520, 0.18, 'sawtooth', 0.03, 380); this.tone(300, 0.26, 'sawtooth', 0.035, 240, 0.2); this.tone(520, 0.18, 'sawtooth', 0.03, 380, 0.5); this.tone(300, 0.26, 'sawtooth', 0.035, 240, 0.7); };
-Sfx.extra.minecartFlag = function () { [523, 784, 1047].forEach((f, i) => this.tone(f, 0.11, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.minecartHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.minecartSwap = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.minecartLoaded = function () { [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.055, null, i * 0.08)); };
-Sfx.extra.minecartPour = function () { for (let i = 0; i < 9; i++) this.tone(1200 + (i % 3) * 300, 0.06, 'triangle', 0.035, null, i * 0.11); };
-Sfx.extra.minecartDing = function () { this.tone(1568, 0.6, 'sine', 0.06); [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.045, null, 0.15 + i * 0.08)); };
-/* ===== end of MODES.minecart ===== */
-// a dot added to the current path, so many dots fill in one call
-function minecartDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  step(dt) {
+    const st = G.mst, Q = GMW(), c = st.car, ps = G.players, a = st.who[0], b = st.who[1]; st.t += dt; st.pt += dt; if (st.slowT > 0) { st.slowT -= dt; if (st.slowT <= 0) G.slow = 1; } st.dingT -= dt; st.wet = Math.max(0, st.wet - dt); st.aimT -= dt;
+    let jump = false, pick = false, crank = false; const free = st.phase === 'ride' || st.phase === 'shaft' || st.phase === 'lode';
+    for (const p of ps) { const w = st.who[p.id], act = p.pendingAct, j = p.pendingJump; p.pendingAct = p.pendingJump = false; w.stun = Math.max(0, w.stun - dt); w.moodT -= dt; if (w.moodT <= 0) w.mood = ''; w.cool -= dt; w.pull = Math.max(0, w.pull - dt * 4); if (!free || w.stun > 0) continue; if (p.id === 0) { if (j) st.buf = 0.13; if (act) pick = true; } else { if (act) crank = true; if (p.input.up || j) { st.aim = -1; st.aimT = 0.55; } else if (p.input.down) { st.aim = 1; st.aimT = 0.55; } } }
+    if (st.aimT <= 0) st.aim = 0; if (st.aim !== st.aim0) { st.aim0 = st.aim; b.pull = 1; if (st.phase === 'ride') Sfx.play('gmPoints'); }
+    st.buf = Math.max(0, (st.buf || 0) - dt); jump = st.buf > 0; const I = ps[0].input, J = ps[1].input; a.duck = approach(a.duck, st.phase === 'ride' && I.down && a.stun <= 0 ? 1 : 0, dt * 9); b.br = approach(b.br, st.phase === 'ride' && J.act && b.stun <= 0 ? 1 : 0, dt * (J.act ? 7 : 9));
+    if (a.swing > 0) a.swing = Math.max(0, a.swing - dt); if (pick && a.swing <= 0 && a.cool <= 0 && a.duck < 0.6) { a.swing = GM.swing; a.cool = GM.swing + 0.05; a.hit = false; Sfx.play('gmPick'); }
+    c.bob *= Math.exp(-dt * 7); c.sq = approach(c.sq, 0, dt * 1.6);
+    const F = { ride: 'ride', back: 'rollBack', boing: 'boing', shaft: 'shaft', lode: 'lodeStep', caught: 'caughtStep', won: 'wonStep' }[st.phase]; this[F](st, dt, { jump, hold: I.jump || I.up, crank });
+    this.wagon(st); this.things(st, dt); this.cavein(st, dt); this.bitsStep(st, dt); st.wheel += (st.phase === 'back' ? -st.bv : c.air ? c.v : st.phase === 'ride' || st.phase === 'won' ? c.v : 0) * dt;
+    if (c.x > GM_X.out + 100 && c.x < GM_X.lip) { // the old trestle falls down behind them, but never the run-up to a hole they still have to jump
+      const h = Q.T.find(t => !t.link && !t.end && !t.outs.some(l => l.must) && t.b > c.x - 340 && t.b < c.x + 420 && !Q.T.some(u => u.a <= t.b + 1 && u.b > t.b + 1 && Math.abs(Q.y(u, t.b) - Q.y(t, t.b)) < 4)); st.brk = Math.max(st.brk || 0, Math.min(c.x - 340, h && !(c.x > h.b + 200 && !c.air && st.phase === 'ride') ? h.b - 440 : 1e9)); }
+    const pl = Q.places[st.place + 1]; if (pl && c.x > pl[0]) { st.place++; HUD.chapter(pl[1], pl[2] || ''); } if (!st.named && st.t > 0.05) { st.named = true; HUD.chapter(Q.places[st.place][1], Q.places[st.place][2] || ''); }
+    this.camera(st, dt, false); this.mirror(st);
+  },
+  mirror(st) { for (const p of G.players) { const c = st.car; p.x = c.x + (p.id ? GM.boX : GM.pipX) - p.w / 2; p.y = c.y - (p.id ? 33 : 37) - p.h; p.vx = c.vx; } },
+  go(st, ph) { st.phase = ph; st.pt = 0; },
+
+  ride(st, dt, q) {
+    const Q = GMW(), c = st.car, br = st.who[1].br, x0 = c.x;
+    if (!c.air) {
+      const t = c.tr, a = Q.slope(t, c.x), want = this.cruise(c.x) + 330 * Math.sin(a); if (br > 0.1) c.v = Math.max(0, c.v - GM.brake * br * dt); else c.v = approach(c.v, Math.max(120, want), (c.v < want ? (c.v < 220 ? 620 : 330) : 210) * dt);
+      if (st.pt < 1.2 && st.t < 2 && !this.testX) c.v = Math.min(c.v, 120 * Math.max(0, st.t - 0.8)); c.vx = c.v * Math.cos(a); c.vy = c.v * Math.sin(a); let x = c.x + c.vx * dt, n = t;
+      // points: the lever decides, unless there is only one way
+      if (!t.link) { const L = t.outs.find(l => l.a > c.x - 0.01 && l.a <= x); if (L) { const all = t.outs.filter(l => Math.abs(l.a - L.a) < 2), on = t.b > L.a + 1, w = all.find(l => Math.sign(l.t - l.f) === st.aim) || (on ? null : all[0]); if (w) { n = w; Sfx.play('gmPoints'); FX.sparks(x, c.y, 8, '#ffe08a', -1.57, 1, 240); c.bob = 0.8; } } } if (n.link && x >= n.b) n = n.to; c.tr = n;
+      if (q.jump) { this.hop(st, a); }
+      else if (!n.link && x > n.b - (n.end ? GM.front + 18 : 0)) { if (n.end) return this.hay(st, n); c.air = true; c.airT = 0; c.coy = 0.07; c.vy = Math.min(c.vy, 60); c.x = x; if (Math.abs(n.b - GM_X.lip) < 2) this.leap(st, false); }
+      else { const y = Q.y(n, x); c.x = x; c.y = y; c.rot += clamp(Q.slope(n, x) - c.rot, -dt * 9, dt * 9); if (br > 0.2 && c.v > 40) { st.brS = (st.brS || 0) - dt; if (st.brS <= 0) { st.brS = 0.1; Sfx.play('gmBrake'); } for (const s of [-30, 30]) if (Math.random() < dt * 60) FX.sparks(c.x + s, c.y - 2, 1, Math.random() < 0.5 ? '#ffe08a' : '#ff9a4a', 3.6, 0.5, 120 + c.v * 0.5); } }
+      st.clack += c.v * dt; if (st.clack > 150) { st.clack = 0; if (c.v > 60) Sfx.play('gmClack'); } if (c.v > 440 && Math.random() < dt * 26) FX.sparks(c.x - 30, c.y - 2, 1, '#ffd76a', 3.4, 0.4, 260);
+    } else {
+      c.airT += dt; if (c.coy > 0) { c.coy -= dt; if (q.jump) { this.hop(st, 0); } } if (c.vy < -180 && !q.hold && c.hop && !c.big) c.vy *= Math.exp(-dt * 11); const y0 = c.y, g = c.g || GM.g; c.vy += g * dt; c.x += c.vx * dt; c.y += c.vy * dt; const tip = c.big ? clamp(c.vy / 1500, -0.35, 0.3) : clamp(c.vy / 2600, -0.2, 0.24); c.rot += clamp(tip - c.rot, -dt * 2.4, dt * 2.4);
+      // points passed in the air still count
+      for (const t of Q.T) if (t.link && t.a > x0 && t.a <= c.x && Math.sign(t.t - t.f) === st.aim && Math.abs(Q.y(t, t.a) - c.y) < 170) c.way = t;
+      let best = null; for (const t of Q.T) { if (c.x < t.a || c.x > t.b) continue; if (c.way && c.x < c.way.b && t !== c.way && !t.link) continue; const y = Q.y(t, c.x), py = Q.y(t, c.x - c.vx * dt); if (c.y >= y && y0 <= py + 3 && (!best || y < best.y)) best = { t, y }; }
+      if (best) this.land(st, best.t, best.y); else { const low = Math.max(...[-1, 0, 1].map(k => (Q.on(k, c.x) ? Q.raw(c.x) + k * GM.D : -1e9))), pit = Q.raw(c.x) + (Q.on(1, c.x - 340) || Q.on(1, c.x + 340) ? GM.D : 0) + 96; if (c.y > Math.max(low + 100, pit)) this.net(st); }
+    }
+    this.mark(st, c.x - x0, 0); if (c.x > GM_X.shaft - 4 && st.sh.d === 0 && c.x < GM_X.shaft + 60) { Object.assign(c, { x: GM_X.shaft - 2, y: Q.raw(GM_X.shaft - 10), v: 0, vx: 0, rot: 0, air: false }); st.sh.d = 0.01; this.go(st, 'shaft'); Sfx.play('gmLand'); fxShake(0.12); }
+    if (c.x > GM_X.lode && !st.nug) { c.x = GM_X.lode; c.v = 0; c.vx = 0; c.air = false; c.y = Q.raw(c.x); c.rot = 0; this.go(st, 'lode'); Sfx.play('gmLand'); this.mood(st, 'wow', 2); }
+    if (c.x > GM_X.end - 100 && c.v < 12 && !c.air && c.x < GM_X.end + 260) this.win(st, 'Perfect stop!'); else if (c.x > GM_X.end + 290) { c.x = GM_X.end + 290; c.v = 0; this.oopsie(st, 'FWUMP!', c.x + 60, c.y - 100); FX.leaves(c.x + 90, c.y - 40, 40, ['#ffe08a', '#e8b84a', '#c8923a']); Sfx.play('gmHay'); this.win(st, ''); }
+  },
+  hop(st, a) { const c = st.car; st.buf = 0; if (!c.air) c.vx = Math.max(c.v * Math.cos(a), 90); Object.assign(c, { air: true, airT: 0, hop: true, coy: 0, vy: -GM.vh + Math.max(0, c.v * Math.sin(a)) * 0.25 + Math.min(0, c.v * Math.sin(a)) * 0.3, g: 0, big: false, way: null }); if (c.x > GM_X.lip - 260 && c.x < GM_X.lip + 80) { this.leap(st, true); return; } Sfx.play('gmHop'); FX.dust(c.x - 30, c.y, 0, 4); },
+  // the last leap: with a hop in it, it carries all the way over
+  leap(st, hop) { const c = st.car, Q = GMW(), dx = GM_X.land + 150 - c.x, g = 620; if (!hop) { c.g = GM.g; for (const w of st.who) { w.mood = 'scared'; w.moodT = 2; } return; } const vx = Math.max(560, c.v), T = dx / vx, dy = Q.raw(GM_X.land + 150) - c.y; Object.assign(c, { air: true, airT: 0, big: true, g, vx, vy: dy / T - g * T / 2, hop: true }); G.slow = 0.62; st.slowT = 1.9; FX.word('YEEHAW!', c.x + 40, c.y - 150, C.gold, 46); Sfx.play('gmYeehaw'); this.mood(st, 'joy', 3); FX.sparks(c.x, c.y, 26, '#ffd76a', 3.4, 0.7, 420); },
+  land(st, t, y) {
+    const Q = GMW(), c = st.car, a = Q.slope(t, c.x), hard = c.vy, big = c.big; Object.assign(c, { air: false, y, tr: t, vy: 0, hop: false, big: false, way: null, g: 0, v: Math.max(140, c.vx * Math.cos(a) + hard * Math.sin(a) * 0.6) }); c.v = Math.min(c.v, GM.top); c.rot = a + clamp(c.rot - a, -0.2, 0.2); if (c.airT < 0.12) return; c.bob = 1.4; c.sq = Math.min(0.3, hard / 2600); Sfx.play('gmLand'); FX.dust(c.x - 30, y, 0, 5); FX.dust(c.x + 34, y, 0, 5); fxShake(clamp(hard / 5200, 0.04, big ? 0.3 : 0.18)); for (const k of [0, 1]) rumble(k, 0.4, 0.4, 100);
+    if (big) { FX.hit(c.x, y, { k: 1.6, col: '#ffe0a0' }); Cam.punch(0.06); st.slowT = 0.01; } if (hard > 720 && !big) { c.v *= 0.72; this.oopsie(st, 'THUMP!', c.x, y - 110, 2, '#ffffff'); this.mood(st, 'wow', 0.8); Sfx.play('gmBonk'); }
+  },
+  // a track that ends: hay, a bounce, and back to the points
+  hay(st, t) { const c = st.car, Q = GMW(); this.oopsie(st, 'BOING!', c.x + 60, c.y - 100, 0, '#ffffff'); FX.leaves(c.x + 74, c.y - 34, 30, ['#ffe08a', '#e8b84a', '#c8923a']); Sfx.play('gmHay'); this.mood(st, 'wow', 1.2); const L = [...t.outs].reverse().find(l => l.a < c.x); this.rollTo(st, (L ? L.a : c.x - 500) - 250); void Q; },
+  rollTo(st, x) { const L = st.trail; let i = L.length - 1; while (i > 14 && (L[i].x > x || !L[i].t)) i--; st.to = L[i].d; st.bv = 420; this.go(st, 'back'); },
+  rollBack(st, dt) { const c = st.car, left = st.d - st.to; st.bv = left > 130 ? approach(st.bv, 520, 700 * dt) : approach(st.bv, 90, 1500 * dt); st.d -= st.bv * dt; const q = this.sample(st, st.d); Object.assign(c, { x: q.x, y: q.y, rot: q.r, vx: -st.bv }); while (st.trail.length > 2 && st.trail[st.trail.length - 2].d > st.d) st.trail.pop(); if (Math.random() < dt * 20) FX.sparks(c.x + 30, c.y - 2, 1, '#ffd76a', 0.2, 0.4, 220); if (st.d <= st.to) { c.tr = q.t || GMW().on(0, c.x); c.y = GMW().y(c.tr, c.x); c.v = 60; c.air = false; c.way = null; this.go(st, 'ride'); } },
+  // into the rope net, and out of it again
+  net(st) { const c = st.car, L = st.trail; let i = L.length - 1; const want = Math.max(c.x - 360, (st.brk || 0) + 40); while (i > 14 && (L[i].x > want || !L[i].t || (L[i].t.outs || []).some(l => l.a > L[i].x && l.a < L[i].x + 200 && !l.must))) i--; const q = L[i]; st.bo = { x0: c.x, y0: c.y, x1: q.x, y1: q.y, t: q.t, d: q.d, r: q.r }; this.go(st, 'boing'); Sfx.play('gmBoing'); this.oopsie(st, 'Boing!', c.x, c.y - 90, 3, '#ffffff'); this.mood(st, 'scared', 1.6); if (st.slowT > 0) { st.slowT = 0.01; } },
+  boing(st, dt) { const c = st.car, B = st.bo, T = 1.15, u = clamp((st.pt - 0.16) / T, 0, 1), dip = st.pt < 0.16 ? Math.sin(st.pt / 0.16 * Math.PI) * 26 : 0; c.x = B.x0 + (B.x1 - B.x0) * u; c.y = B.y0 + (B.y1 - B.y0) * u - 300 * 4 * u * (1 - u) + dip; c.rot = -6.283 * u + B.r * u; c.vx = 0; c.air = true; if (u >= 1) { while (st.trail.length > 2 && st.trail[st.trail.length - 1].d > B.d) st.trail.pop(); st.d = B.d; Object.assign(c, { rot: B.r, air: false, tr: B.t, y: GMW().y(B.t, B.x1), v: clamp(this.cruise(B.x1) * 0.8, 230, 420), hop: false, big: false, way: null, bob: 1.6, sq: 0.25 }); Sfx.play('gmLand'); FX.dust(c.x, c.y, 0, 9); fxShake(0.12); this.go(st, 'ride'); } },
+
+  // down the shaft: Bo works the rope, Pip digs on both sides
+  shaft(st, dt, q) {
+    const Q = GMW(), s = st.sh, c = st.car, J = G.players[1].input, a = st.who[0]; let want = J.down ? 340 : J.up ? -170 : 0; if (s.d >= GM_SHAFT.d - 90) want = Math.min(want, 150); if (st.pt < 0.5) want = 0; s.v = approach(s.v, want, dt * 1300); let d = s.d + s.v * dt; if (s.jam > 0 && d > Q.jam) { if (s.v > 60) { s.bump = 1; Sfx.play('gmBonk'); fxShake(0.1); FX.dust(c.x, c.y + 14, 0, 8); } d = Q.jam; s.v = 0; } d = Math.max(0.01, d); s.bump *= Math.exp(-dt * 6); s.rope = (s.rope || 0) + Math.abs(s.v) * dt; if (s.rope > 46) { s.rope = 0; Sfx.play('gmRope'); }
+    s.d = d; c.y = Q.raw(GM_X.shaft - 10) + d; const near = Q.veins.reduce((b, v, i) => (st.sh.veins[i] < 2 && Math.abs(v.d - d) < (b ? Math.abs(b.d - d) : 90) ? v : b), null), jam = s.jam > 0 && d > Q.jam - 30; a.face = near && !jam ? near.s : 1; st.near = near;
+    if (a.swing > 0 && a.swing < GM.swing * 0.62 && !a.hit) { if (jam) { a.hit = true; s.jam--; Sfx.play('gmSmash'); FX.shards(c.x + 30, c.y + 16, 16, ['#8a5a3c', '#c88a54', '#5a3426'], 300); fxShake(0.14); hitStop(0.04); if (!s.jam) FX.word('CRASH!', c.x + 20, c.y - 90, '#ffffff', 28); } else if (near) { const i = Q.veins.indexOf(near), x = c.x + (near.s > 0 ? GM_SHAFT.r - 12 : GM_SHAFT.l + 12), y = Q.raw(GM_X.shaft - 10) + near.d - 60; a.hit = true; st.sh.veins[i]++; Sfx.play('gmVein'); FX.hit(x, y, { k: 0.7, col: '#ffe08a' }); FX.shards(x, y, 8, ['#ffd447', '#c98a28', '#8a5a3c'], 260); this.take(st, st.sh.veins[i] < 2 ? 3 : 2, x, y); hitStop(0.03); } }
+    if (d >= GM_SHAFT.d) { s.d = GM_SHAFT.d; c.x = GM_X.shaft + 4; c.tr = Q.on(0, c.x); c.y = Q.raw(c.x); c.v = 120; this.lay(st, c.x, c.x - 1); for (const p of st.trail) { p.y = c.y; p.r = 0; } this.go(st, 'ride'); Sfx.play('gmLand'); fxShake(0.12); FX.dust(c.x, c.y + 10, 0, 14); }
+  },
+  // the giant nugget: the pick and the winch, both at once
+  lodeStep(st, dt, q) {
+    const L = st.lode, c = st.car, a = st.who[0], b = st.who[1], X = c.x - GM.tail, Y = c.y - 232; L.t += dt; c.v = c.vx = 0; a.face = L.fall ? 1 : -1; if (L.t < 1.1) return; L.jolt = Math.max(0, (L.jolt || 0) - dt * 5);
+    if (!L.fall) {
+      if (a.swing > 0 && a.swing < GM.swing * 0.62 && !a.hit) { a.hit = true; if (L.pick < 7) L.pick++; L.jolt = 1; Sfx.play('gmSmash'); FX.sparks(X + 58, Y + 30, 12, '#ffe08a', 0.4, 1, 330); FX.shards(X + 50, Y + 34, 7, ['#ffd447', '#c98a28', '#8a5a3c'], 240); fxShake(0.05 + L.pick * 0.012); } if (q.crank && b.cool <= 0) { b.cool = 0.2; b.pull = 1; if (L.crank < 7) L.crank++; L.jolt = Math.max(L.jolt, 0.6); Sfx.play('gmRope'); Sfx.play('gmPoints'); if (Math.random() < 0.6) FX.dust(X + _fxR(-50, 50), Y - 40, 0, 2); }
+      if (L.pick >= 7 && L.crank >= 7) { L.fall = 0.001; Sfx.play('gmCrack'); G.slow = 0.6; st.slowT = 0.7; this.mood(st, 'wow', 2); } return;
+    }
+    L.fall += dt; if (L.fall > 0.42 && !st.nug) { st.nug = 1; Sfx.play('gmBig'); FX.hit(X, c.y - 60, { k: 1.8, col: '#ffe08a' }); FX.sparks(X, c.y - 50, 40, '#ffd76a', null, 0, 520); fxShake(0.35); hitStop(0.09); FX.word('THE BIG ONE!', X + 40, c.y - 200, C.gold, 44); c.bob = 2; this.mood(st, 'joy', 2.2); } if (L.fall > 1.9 && !L.hush) { L.hush = true; Sfx.play('gmTweet'); Sfx.play('gmRumble'); fxShake(0.2); st.bird = 3; this.mood(st, 'scared', 3); FX.word('Uh-oh...', c.x + 6, c.y - 120, '#ffffff', 26); } if (L.hush && Math.random() < dt * 34) { const x = c.x + _fxR(-520, 560); FX.shards(x, c.y - _fxR(260, 330), 2, ['#8a5a3c', '#5a3426', '#b07848'], 80); FX.dust(x, c.y - 250, 0, 2); } if (L.fall > 3.2) { this.quake(st); c.v = 260; this.go(st, 'ride'); }
+  },
+  quake(st) { const c = st.car; st.cave = { on: true, x: c.x - 900, v: 420, back: 0 }; HUD.chapter('Cave-in!', 'Go, go, go!'); Sfx.play('gmCrack'); Sfx.play('gmRumble'); fxShake(0.4); Lumen.flash('#ffd9a0', 0.4); this.mood(st, 'scared', 3); },
+  // the mountain comes down behind the cart; it is never far, and two mistakes in a row are one too many
+  cavein(st, dt) {
+    const C0 = st.cave, c = st.car; if (!C0.on) return; if (st.phase === 'caught') return; const gap = c.x - GM.tail - 60 - C0.x; if (st.phase === 'boing') C0.v = approach(C0.v, gap > 260 ? 260 : 40, 1400 * dt); else C0.v = approach(C0.v, clamp(c.v + (gap - 230) * 0.62, 330, gap > 700 ? 760 : 585), dt * 900); C0.x += C0.v * dt; C0.rum = (C0.rum || 0) - dt; if (C0.rum < 0) { C0.rum = 0.95; Sfx.play('gmRumble'); fxShake(clamp(0.16 - gap / 6000, 0.05, 0.14)); }
+    if (Math.random() < dt * 30) { const x = c.x + _fxR(-200, 700); FX.shards(x, c.y - _fxR(230, 420), 1, ['#8a5a3c', '#5a3426', '#b07848'], 60); } if (C0.x > GM_X.out - 40) { C0.on = false; C0.done = true; Sfx.play('gmCrack'); Sfx.play('gmRumble'); fxShake(0.4); const y = GMW().raw(GM_X.out); FX.smoke(GM_X.out, y - 80, 34, 'rgba(226,170,120,0.8)', 46); FX.shards(GM_X.out, y - 100, 40, ['#8a5a3c', '#5a3426', '#c88a54'], 520); return; }
+    if (gap < -10 && st.phase === 'ride') { this.oopsie(st, 'CRUNCH!', c.x, c.y - 120, 4, '#ffffff'); this.go(st, 'caught'); Sfx.play('gmCrack'); Sfx.play('gmBonk'); fxShake(0.5); this.mood(st, 'scared', 3); }
+  },
+  caughtStep(st, dt) { const c = st.car, Q = GMW(); c.v = 0; c.vx = 0; if (st.pt < 0.9) { st.cave.x += 260 * dt; c.rot += dt * 0.5; FX.smoke(c.x + _fxR(-60, 60), c.y - 40, 1, 'rgba(180,120,90,0.8)', 26); return; } if (!st.cSet) { st.cSet = true; let x = Q.back[0]; for (const b of Q.back) if (b < c.x) x = b; Object.assign(c, { x, tr: Q.on(0, x), y: Q.raw(x), rot: 0, air: false, v: 0, hop: false, big: false, way: null, g: 0 }); this.lay(st, x); Object.assign(st.cave, { x: x - 1150, v: 420 }); Q.things.forEach((q, i) => { if (q.x > x && !GM_GOLD[q.kind]) Object.assign(st.th[i], { done: 0, hp: 1, fall: 0, bonk: 0 }); }); this.camera(st, 0, true); } if (st.pt > 1.5) { st.cSet = false; c.v = 300; this.go(st, 'ride'); this.mood(st, 'fierce', 1.5); FX.word('Out of the rubble!', c.x, c.y - 120, '#ffe08a', 22); } },
+
+  // everything on and beside the track
+  things(st, dt) {
+    const Q = GMW(), c = st.car, a = st.who[0], on = st.phase === 'ride', hot = a.swing > 0 && a.swing < GM.swing * 0.8;
+    if (on || st.phase === 'back') Q.gold.forEach((g, i) => { if (st.gold[i] || Math.abs(g.x - c.x) > 130) return; const dx = g.x - c.x, dy = g.y - (c.y - 48); if (Math.abs(dx) < 72 && dy > -84 && dy < 52) { st.gold[i] = 1; this.take(st, g.n, g.x, g.y); FX.glint(g.x, g.y); } });
+    for (let i = 0; i < Q.things.length; i++) {
+      const q = Q.things[i], s = st.th[i]; if (q.x < c.x - 1100 || q.x > c.x + 1300) continue; if (s.done) { s.done += dt; continue; } if (s.bonk) s.bonk += dt; if (q.kind === 'drop' && !s.fall && st.cave.on && q.x - c.x < 600 + c.v * 0.3) s.fall = 0.001; if (s.fall) { const f0 = s.fall; s.fall += dt; if (f0 < 0.55 && s.fall >= 0.55) { Sfx.play('gmLand'); FX.dust(q.x, q.y, 0, 8); fxShake(0.05); } } if (!on) continue; const dx = q.x - c.x, lvl = Math.abs(q.y - c.y), big = q.kind === 'boards';
+      if (q.kind === 'vein' || q.kind === 'bucket' || q.kind === 'gem') { if (hot && !a.hit && dx > -30 && dx < 104 && lvl < 120) { a.hit = true; s.done = 0.001; const y = q.y - 124; if (q.kind === 'gem') { Sfx.play('gmGem', i); FX.shards(q.x, y, 14, ['#bff4ff', '#6fd8f0', '#ffffff'], 320); } else { Sfx.play('gmVein'); FX.shards(q.x, y, 10, ['#ffd447', '#c98a28', '#8a5a3c'], 280); } FX.hit(q.x, y, { k: 0.8, col: q.kind === 'gem' ? '#c8f8ff' : '#ffe08a' }); this.take(st, GM_GOLD[q.kind], q.x, y); a.mood = 'happy'; a.moodT = 0.7; rumble(0, 0.4, 0.3, 80); } continue; }
+      if (q.kind === 'beam' || q.kind === 'fall') { const hx = dx - GM.pipX; if (Math.abs(hx) < 12 && lvl < 90 && !s.hit) { s.hit = 1; if (q.kind === 'fall') { Sfx.play('gmSplash'); FX.splash(q.x, c.y - 70, 1.6, '#dff6ff'); if (a.duck < 0.45) { st.wet = 2.4; c.v *= 0.6; this.oopsie(st, 'SPLOOSH!', q.x, c.y - 120, 0, '#d6f6ff'); a.mood = 'dizzy'; a.moodT = 1; } } else if (a.duck < 0.45) { a.stun = 0.7; a.mood = 'dizzy'; a.moodT = 1.1; s.bonk = 0.001; c.v *= 0.8; this.oopsie(st, 'Bonk!', q.x, c.y - 116, 2); Sfx.play('gmBonk'); FX.hit(q.x, c.y - 84, { k: 0.6, col: '#ffffff' }); rumble(0, 0.6, 0.6, 180); } } continue; }
+      // rocks and boards: smash them, or run into them
+      if (q.kind === 'drop' && (!s.fall || s.fall < 0.4)) continue; const h = big ? 118 : 46, close = dx - GM.front; if (hot && !a.hit && close < 62 && dx > 10 && lvl < 90) { a.hit = true; this.smash(st, q, s, true); } else if (close < 16 && dx > -40 && c.y > q.y - h + 6 && c.y < q.y + 60) { this.smash(st, q, s, false); c.v = Math.min(c.v, st.cave.on ? c.v * 0.42 : 90); a.stun = 0.4; this.mood(st, 'dizzy', 0.9); this.oopsie(st, big ? 'CRASH!' : 'CRUNCH!', q.x, q.y - 110, 3, '#ffffff'); Sfx.play('gmBonk'); c.bob = 2; for (const k of [0, 1]) rumble(k, 0.7, 0.7, 200); }
+    }
+    Q.stamps.forEach((s, i) => { const o = st.stamps[i], h = this.stampH(s, st.t), near = Math.abs(s.x - c.x) < 900; o.hit = Math.max(0, o.hit - dt); if (h > 0.96 && !o.down) { o.down = true; if (near) { Sfx.play('gmStamp'); fxShake(0.07); FX.dust(s.x - 30, s.y, -1, 4); FX.dust(s.x + 30, s.y, 1, 4); if (Math.abs(st.wag.x - s.x) < 70 && Math.abs(st.wag.y - s.y) < 60) { FX.word('CLONK!', s.x, s.y - 120, C.gold, 24); FX.sparks(s.x, s.y - 66, 14, '#ffe08a'); } } } if (h < 0.5) o.down = false; if (!on || h < 0.4 || o.hit > 0 || Math.abs(c.y - s.y) > 60 || c.x + GM.front < s.x - 42 || c.x - GM.back > s.x + 42) return; o.hit = 1.2; c.sq = 0.62; for (const w of st.who) w.stun = 0.6; this.mood(st, 'dizzy', 1.4); this.oopsie(st, 'SQUASH!', c.x, c.y - 130, 3, '#ffffff'); Sfx.play('gmBonk'); FX.hit(s.x, s.y - 60, { k: 1, col: '#ffffff' }); hitStop(0.06); if (c.x < s.x) { this.rollTo(st, c.x - 190); } else c.v = 300; });
+    st.bats.forEach((b, i) => { const q = Q.bats[i]; if (!b.t) { if (c.x > q.x - 760) { b.t = 0.01; b.x = q.x + 260; Sfx.play('gmBats'); } return; } b.t += dt; b.x -= 240 * dt; if (on && !b.hit && Math.abs(b.x - c.x - GM.pipX) < 20) { b.hit = 1; if (a.duck < 0.45) { a.stun = 0.3; a.mood = 'scared'; a.moodT = 1; this.oopsie(st, 'Eeek!', c.x + 20, c.y - 120, 2, '#ffffff'); Sfx.play('gmBats'); } } });
+  },
+  smash(st, q, s, good) { s.done = 0.001; const col = q.kind === 'boards' ? ['#8a5a3c', '#c88a54', '#5a3426'] : ['#a8745a', '#7a4a3c', '#d8a47c', '#5a3430']; Sfx.play('gmSmash'); FX.shards(q.x, q.y - 26, good ? 20 : 12, col, good ? 380 : 260); if (q.kind === 'boards') FX.shards(q.x, q.y - 80, 14, col, 380); FX.smoke(q.x, q.y - 24, 6, 'rgba(236,200,160,0.75)', 14); if (good) { hitStop(0.035); fxShake(0.09); FX.hit(q.x, q.y - 30, { k: 0.6, col: '#ffe9c0' }); rumble(0, 0.5, 0.4, 100); if (Math.random() < 0.5) this.take(st, 0, q.x, q.y - 30); } },
+  bitsStep(st, dt) { for (const b of st.bits) { b.t += dt; if (b.off) { b.vy += 1200 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } } st.bits = st.bits.filter(b => b.t < (b.off ? 0.9 : 0.5)); st.shown += (st.got - st.shown) * Math.min(1, dt * 5); st.bird = Math.max(0, st.bird - dt); },
+
+  win(st, w) { if (st.phase === 'won') return; this.go(st, 'won'); G.slow = 1; st.slowT = 0; if (w) FX.word(w, st.car.x, st.car.y - 140, C.gold, 34); Sfx.play('roundWin'); this.mood(st, 'joy', 99); },
+  wonStep(st, dt) {
+    const c = st.car; c.v = Math.max(0, c.v - 500 * dt); c.vx = c.v; c.x += c.v * dt; for (const w of st.who) w.duck = 0; if (st.pt > 0.7 && !st.tipd) { st.tipd = 1; Sfx.play('gmBig'); fxShake(0.2); HUD.say('The richest cart in the West!', 4); } if (st.pt > 1.25 && !st.boom) { st.boom = 1; Sfx.play('gmLand'); fxShake(0.25); FX.hit(GM_X.end + 114, c.y - 130, { k: 1.4, col: '#ffe08a' }); confetti(c.x, c.y - 200, 60); }
+    if (st.pt > 1.2 && Math.random() < dt * 4) st.fire.push({ x: c.x + _fxR(-520, 520), y: c.y - _fxR(330, 520), t: 0, col: ['#ff7a5a', '#5fe0c8', '#ffd447', '#ff8fd0', '#8fb8ff'][Math.floor(Math.random() * 5)], s: Math.random() }); for (const f of st.fire) { f.t += dt; if (f.t - dt < 0.45 && f.t >= 0.45) Sfx.play('ktBang'); } st.fire = st.fire.filter(f => f.t < 2); if (st.pt > 5.4) levelClear();
+  },
+
+  camera(st, dt, snap) {
+    const c = st.car, Q = GMW(), x = c.x, S = (a, b) => clamp((x - a) / (b - a), 0, 1), hall = (a, b, k) => Math.min(S(a - 500, a + 300), 1 - S(b - 500, b + 300)) * k; let z = 0.98 - 0.05 * S(2200, 3000) - hall(4100, 8300, 0.05) - hall(10700, 14700, 0.06) - hall(16200, 22700, 0.13) - hall(24200, 27600, 0.05), look = 250 + c.v * 0.18, up = 0.2, k = 0, rate = 3.2;
+    // with other levels near, the picture settles between them
+    for (const t of Q.T) if (!t.link && t.k && x > t.a - 700 && x < t.b + 200) k += t.k * Math.min(clamp((x - t.a + 700) / 600, 0, 1), clamp((t.b + 200 - x) / 500, 0, 1)) * 0.5; const own = (c.y - Q.raw(x)) / GM.D; let y = Q.raw(x + 120) + GM.D * (c.air ? clamp(own, -1.4, 1.4) * 0.55 + k * 0.3 : clamp(own, -1.2, 1.2) * 0.62 + k * 0.3);
+    if (st.cave.on) { const n = clamp((1150 - (c.x - st.cave.x)) / 300, 0, 1); z = Math.min(z, 0.94 - 0.19 * n); look = 250 - 180 * n + c.v * 0.06; } if (x > GM_X.out - 200) { z = 0.84 - 0.06 * S(42400, 43100); look = 190; up = 0.06; } if (c.big) { z = 0.6; look = 250; y = c.y + 90; rate = 2.4; } if (x > 44700) { z = 1; look = 130; up = 0.14; } if (st.phase === 'won') { z = 1.06; look = 90; up = 0.16; }
+    if (st.phase === 'shaft') { z = 1.02; look = -20; y = c.y + 60 * clamp(st.sh.v / 340, -1, 1); up = 0.06; rate = 5; } else if (x > GM_X.shaft - 700 && x < GM_X.shaft) look *= 1 - S(GM_X.shaft - 700, GM_X.shaft - 100); if (st.phase === 'lode') { const L = st.lode; z = L.hush ? 0.92 : 1.14; look = L.hush ? 60 : -60; y = c.y - (L.hush ? 0 : 40); up = 0.1; } if (st.phase === 'boing') y = Math.min(y, c.y + 60);
+    y -= up * H / z; const X = x + look; if (snap) { Cam.cx = X; Cam.cy = y; Cam._z = z; } else { Cam.cx += (X - Cam.cx) * Math.min(1, dt * rate) + (st.phase === 'ride' ? c.vx * dt * 0.9 : 0); Cam.cy += (y - Cam.cy) * Math.min(1, dt * (c.big ? 5 : 4.4)); Cam._z += (z - Cam._z) * Math.min(1, dt * 1.7); }
+    Cam.box = { x: -640, y: 200, w: 48300, h: 5080 }; Cam.place(); if (st.phase === 'ride' && !st.cave.on) { const a = Cam.x + 60 / Cam.z, b = c.x - GM.tail - 60; if (b < a) { Cam.cx -= a - b; Cam.place(); } }
+  },
+};
