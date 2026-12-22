@@ -50,7 +50,7 @@ const Backdrop = {
     if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21); yield; for (let i = 0; i < (q.n || 6); i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62; b.clouds.push({ x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)) }); } }
     const mk = (L, i) => {
       const w = Math.round(W * (L.w || 1.5)), up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
-      let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); L.paint(c, w, H, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); });
+      let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); const R = Brush.rng(101 + i * 37); L.paint(c, w, H, R, (x, half, fn) => Brush.wrap(w, x, half, fn, R)); });
       if (L.blur) cv = Brush.blur(cv, L.blur * res);
       return { L, w, cv };
     };
