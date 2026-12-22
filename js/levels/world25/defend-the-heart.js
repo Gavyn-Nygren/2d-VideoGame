@@ -445,7 +445,7 @@ const ZFG = (() => {
     st.waveTotal = st.queue.length;
   }
   function startWave(st) {
-    st.phase = 'wave'; st.waveT = 0; st.readyT = 0;
+    st.phase = 'wave'; st.waveT = 0; st.readyT = 0; st.restT = 0;
     planWave(st);
     const c = ZF.card[st.spec.bosses[0] || st.spec.fresh];
     st.card = { title: 'Wave ' + st.wave, sub: c ? c[0] : '', tip: c ? c[1] : '', boss: !!st.spec.bosses.length, t: 0 };
@@ -602,6 +602,8 @@ const ZFG = (() => {
           const e = st.queue.shift(), z = ZFZ.spawn(st, e.kind, e.side, e.under);
           if (z.boss) { st.show = { x: clamp(z.px - 330, 0, ZF.W - 660), y: 140, w: 660, h: 371, t: 1.6 }; }
         }
+        // the last ones of a wave get restless: a wave always ends
+        if (st.queue.length) st.restT = 0; else if ((st.restT += dt) > 55) { st.restT -= 8; for (const z of st.zs) { z.dig *= 1.2; z.digK *= 1.2; z.speed = Math.min(3, z.speed * 1.06); } }
         K.fieldsFresh(st, dt);
         for (const z of st.zs.slice()) if (z.hp > 0) { ZFZ.tick(st, z, dt); if (st.phase !== 'wave') return; }
         ZFZ.gooTick(st, dt); ZFZ.eggTick(st, dt);
@@ -647,7 +649,7 @@ LEVELS.push(
   // ----- BEGIN 25-1 Defend the Heart (mode 'zombiefort', js/levels/world25/) -----
   { name: 'Defend the Heart', world: 24, kind: 'team', mode: 'zombiefort', ownHUD: true, noFalls: true, noTime: true, noTiles: true, big: true, recordName: 'Defend the Heart 2',
     cam: { zoom: 1.3, min: 0.68, look: 0, leash: false, y: 0.6 },
-    act: { label: 'shoot' },
+    act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
     tip: 'Chop, dig and build a fort round the heart before dark. Then hold out as long as you can!',
     howTo: ['Tap to shoot. Hold to build in front of you.', 'Hold at a tree to chop.', 'Hold down and the action to dig, or to buy on a pad.', 'Ready early? Both stand by the heart and hold down.'],

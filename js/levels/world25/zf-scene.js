@@ -155,5 +155,5 @@ const ZFS = (() => {
     return true;
   }
   function lights(st) { const D = dark(st), t = G.clock; if (D < 0.12) return; for (const [i, [x, y, r, col, k]] of LAMPS.entries()) if (Cam.see(x, y, r)) Lumen.lamp(x, y, r, col, k * D * (0.93 + 0.07 * Math.sin(t * 6 + i * 2))); }
-  return { hour, look, dark, stormy, backdrop, lights, groundY, pumpkin, FALL, SKY, LIGHT, nameAt, hayroll, sails };
+  return { hour, look, dark, stormy, backdrop, lights, groundY, yard, pumpkin, FALL, SKY, LIGHT, nameAt, hayroll, sails };
 })();

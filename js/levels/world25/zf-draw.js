@@ -181,6 +181,13 @@ const ZFD = (() => {
 Object.assign(MODES.zombiefort, {
   backdrop() { const st = G.mst; if (!st.cell) return false; const c = G.clock; ZFS.hour(st, clamp(c - (st.hourAt === undefined ? c : st.hourAt), 0, 0.1)); st.hourAt = c; return ZFS.backdrop(st); },
   draw() { if (G.mst.cell) ZFD.draw(G.mst, G.clock); },
+  // a porch tune by day, dread at night, and a gallop when a boss is about
+  music() {
+    const st = G.mst; if (!st || !st.zs) return {};
+    if (st.phase === 'wave') return { song: st.zs.some(z => z.boss) ? 'zombieboss' : 'zombies', amb: ZFS.stormy(st) ? 'storm' : 'spooky' };
+    const day = st.phase !== 'build' || st.buildT > (st.wave === 1 ? 45 : 6); // it gets dark a little before they come
+    return { song: day ? 'zombieday' : 'zombies', amb: day ? 'meadow' : 'spooky', duck: st.phase === 'over' ? 0.6 : 1 };
+  },
   drawTop() { if (G.mst.cell) ZFD.drawTop(G.mst, G.clock); },
   hud() { if (G.mst.cell) ZFD.hud(G.mst); },
 });

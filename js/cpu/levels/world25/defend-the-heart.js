@@ -4,7 +4,7 @@
 (() => {
   /* How the computer plays Defend the Heart (MODES.zombiefort)
      Pip looks after the LEFT half of the fort and Bo the RIGHT half. Everything below is written for the left half;
-     Bo uses the same plan in a mirror (column x becomes 31 - x, left becomes right). It reads what a person sees: the
+     Bo uses the same plan in a mirror (column x becomes 47 - x, left becomes right). It reads what a person sees: the
      blocks and how cracked they are, the trees, the zombies, the coins and materials in the HUD. It uses the level's own
      helpers (MODES.zombiefort.target, cellAt, treeUp, upCost...) to know what a hold of the button does where it stands,
      and cpu-nav's map (navGraph) to walk and jump around the blocks.
@@ -15,15 +15,15 @@
      the nearest spot that does the right thing, then holds; it lets go as soon as the hold would do anything else.
      It never takes a spot it couldn't walk back into the fort from.
 
-     THE FORT (left half; the heart is at columns 15-16, the Guns pad at 13):
-       - an outer wall column at x 8 and an inner one at x 9, rows 7-11 (5 tall: even leapers, who jump 4, can't hop
-         it). Both go into the ground (the inner one 2 blocks, to row 13), so going under costs a zombie about as much
-         as going through. To put the inner block at row 13 it digs a pit at x 10 first, stands in it, then fills it.
-       - x 10 stays open: the "fix spot". Standing there facing the wall, a hold fixes (or upgrades) the inner column's
-         three low blocks, which is where zombies dig in. Tree 10 grows there (it chops it first: a hold on a trunk
+     THE FORT (left half; the heart is at columns 23-24, the Guns pad at 21):
+       - an outer wall column at x 16 and an inner one at x 17, rows 9-13 (5 tall: even leapers, who jump 4, can't hop
+         it). Both go into the ground (the inner one 2 blocks, to row 15), so going under costs a zombie about as much
+         as going through. To put the inner block at row 15 it digs a pit at x 18 first, stands in it, then fills it.
+       - x 18 stays open: the "fix spot". Standing there facing the wall, a hold fixes (or upgrades) the inner column's
+         three low blocks, which is where zombies dig in. Tree 18 grows there (it chops it first: a hold on a trunk
          chops instead of building).
-       - turrets float at row 9 over x 10-12 (inside, out of the way, over head height; spares at x 13-14).
-       - holes zombies dig in the fort floor (x 10-14, rows 12-14) get filled.
+       - turrets float at row 11 over x 18-20 (inside, out of the way, over head height; spares at x 21-22).
+       - holes zombies dig in the fort floor (x 18-22, rows 14-16) get filled.
        To build the top rows it stands on the 3-tall inner column (a 3-tile jump from the fix spot) and "pillars up":
        it holds ▼ + the button and jumps, then lets go of ▼ when its feet are over the next cell up, which places a
        block under it. From the top it holds ▼ facing out to fill the outer column's top rows. Turrets go in the same
@@ -31,10 +31,10 @@
 
      BUILD TIME (the first 5:00, and the 30 s breaks): it does the first of these jobs that it can reach:
        1. put down a turret it is carrying
-       2. heal the heart at the heart pad when it is low and the team has the coins
+       2. heal the heart at the heart pad when it is low and the team has the coins; fetch a crate that came down near by
        3. chop the tree at the fix spot when it has grown back, then fix cracked blocks of its half
-       4. first build time only: chop its three trees, then mine two dirt-and-stone pits outside the wall (x 5-6, five
-          deep in one corner) and two holes (x 2-3). The game always builds with the best material the team has, so the
+       4. first build time only: chop its three trees, then mine two dirt-and-stone pits outside the wall (x 13-14, five
+          deep in one corner) and two holes (x 10-11). The game always builds with the best material the team has, so the
           stone mined first goes into the inner column. The pits also slow zombies down.
        5. build the wall: inner column, outer column (from outside, while it can still get back in), floor holes, then
           the top rows, which close the wall. Missing blocks come back in later breaks wherever it can reach them.
@@ -54,7 +54,7 @@
          Without a turret (the first waves) it lets them dig through and shoots them as they come in (a zombie at a
          wall that keeps getting fixed would never go, and the wave would never end).
        - the heart below 60 HP: heal it.
-       - otherwise it waits inside its wall (x 12) facing out, ready to shoot; any time a straight or low shot from
+       - otherwise it waits inside its wall (x 20) facing out, ready to shoot; any time a straight or low shot from
          where it stands would hit a zombie, it taps.
        - a zombie right next to it (they hurt and knock you back): it backs off, unless it is healthy and facing it.
      The two computers never deadlock in a doorway: when they walk into each other, Bo waits and Pip hops over.
@@ -70,9 +70,9 @@
     top: [[17, 10], [17, 9], [16, 10], [16, 9]],
     mine: [[13, 14], [13, 15], [13, 16], [14, 14], [14, 15], [14, 16], [14, 17], [14, 18], [13, 18], [11, 14], [11, 15], [11, 16], [11, 17],
       [10, 14], [10, 15], [10, 16]],
-    // dug out for a moment so the inner column can go one block deeper (row 13), then filled again
+    // dug out for a moment so the inner column can go one block deeper (row 15), then filled again
     pit: [18, 14],
-    // holes in the fort floor get filled (columns 10-14, rows 12-14)
+    // holes in the fort floor get filled (columns 18-22, rows 14-16)
     floor: [18, 22],
     trees: [12, 15, 18],
     turrets: [[20, 11], [19, 11], [18, 11], [22, 11], [22, 10]],

@@ -173,7 +173,8 @@ const ZFZ = (() => {
 
   /* ---------- the bosses ---------- */
   function to(z, s) { z.st = s; z.s = 0; z.did = false; }
-  const solidBox = (x, y, w, h) => { for (let cy = Math.floor((y - h + 2) / T); cy <= Math.floor((y - 2) / T); cy++) for (let cx = Math.floor((x - w / 2) / T); cx <= Math.floor((x + w / 2 - 0.01) / T); cx++) if (zSolid(cx, cy)) return [cx, cy]; return null; };
+  // the first solid cell his front edge (dir) would run into: what he already stands in doesn't stop him
+  const ahead = (x, y, w, h, dir) => { const cx = Math.floor((x + dir * w / 2 - (dir > 0 ? 0.01 : 0)) / T); for (let cy = Math.floor((y - 2) / T); cy >= Math.floor((y - h + 2) / T); cy--) if (zSolid(cx, cy)) return [cx, cy]; return null; };
   // Old Tusk, a dead boar: trots in, scrapes his hoof, charges until something stops him, then sees stars. A pit stops him too
   function tuskTick(st, z, dt) {
     z.s += dt; const w = 50, h = 38, dir = HX > z.px ? 1 : -1, near = Math.abs(HX - z.px) < 64 && z.py <= HY + 4;
@@ -184,20 +185,26 @@ const ZFZ = (() => {
     z.vy = z.vy || 0;
     if (z.st === 'in') { // comes trotting up
       z.face = dir; const x = z.px + dir * 120 * dt;
-      if (solidBox(x + dir * 6, z.py, w, h) || Math.abs(HX - z.px) < 420) to(z, 'aim'); else z.px = x;
+      if (ahead(x + dir * 6, z.py, w, h, dir) || Math.abs(HX - z.px) < 420) to(z, 'aim'); else z.px = x;
       if (z.did !== 1 && z.s > 0.4) { z.did = 1; Sfx.play('zombiefortBoar'); }
-    } else if (z.st === 'aim') { z.face = dir; if (Math.random() < dt * 9) FX.dust(z.px - dir * 18, z.py, -dir, 2); if (z.s > 1.05) { to(z, 'charge'); z.vx = 0; Sfx.play('zombiefortBoar'); } }
+    } else if (z.st === 'aim') {
+      z.face = dir;
+      if (!z.did) { // blocks he is wedged in get shaken loose
+        z.did = true;
+        for (let y = Math.floor((z.py - h + 2) / T); y <= Math.floor((z.py - 2) / T); y++) for (let x = Math.floor((z.px - w / 2) / T); x <= Math.floor((z.px + w / 2 - 0.01) / T); x++) if (zSolid(x, y)) crack(st, x, y, 9 * z.digK, z);
+      }
+      if (Math.random() < dt * 9) FX.dust(z.px - dir * 18, z.py, -dir, 2); if (z.s > 1.05) { to(z, 'charge'); z.vx = 0; Sfx.play('zombiefortBoar'); } }
     else if (z.st === 'charge') {
-      z.vx = Math.min(470, (z.vx || 0) + 900 * dt); const x = z.px + z.face * z.vx * dt, b = solidBox(x + z.face * 4, z.py, w, h);
+      z.vx = Math.min(470, (z.vx || 0) + 900 * dt); const x = z.px + z.face * z.vx * dt, b = ahead(x + z.face * 4, z.py, w, h, z.face);
       if (Math.random() < dt * 24) FX.dust(z.px - z.face * 22, z.py, -z.face, 2);
       if (near) { ZFG.heartHit(st, 9 * z.dps / 9, z); FX.hit(z.px + z.face * 28, z.py - 20, { k: 1.2, col: '#ff9ab0', dir: z.face > 0 ? 0 : 3.14 }); to(z, 'dazed'); z.short = true; }
       else if (b) {
-        const cx = Math.floor((x + z.face * (w / 2 + 6)) / T), k = clamp(z.vx / 470, 0.3, 1), r0 = Math.floor((z.py - 2) / T);
+        const cx = b[0], k = clamp(z.vx / 470, 0.3, 1), r0 = Math.floor((z.py - 2) / T);
         for (let y = r0 - 2; y <= r0; y++) { const c = cellAt(cx, y); if (c) crack(st, cx, y, (c.by >= 0 ? 9 : 14) * z.digK * k, z); }
         FX.hit(z.px + z.face * 30, z.py - 20, { k: 0.8 + k, dir: z.face > 0 ? 0 : 3.14 }); Sfx.play('zombiefortThud'); to(z, 'dazed');
       } else if (z.s > 3) to(z, 'back'); else z.px = clamp(x, 30, ZF.W - 30);
     } else if (z.st === 'dazed') { if (z.s > (z.short ? 1.3 : 2.5)) { z.short = false; to(z, z.py > ZF.surf[col(z.px)] * T + 8 ? 'leap' : 'back'); } }
-    else if (z.st === 'back') { z.face = dir; const x = z.px - dir * 130 * dt; if (z.s > 1.25 || solidBox(x - dir * 4, z.py, w, h) || x < 40 || x > ZF.W - 40) to(z, 'aim'); else z.px = x; }
+    else if (z.st === 'back') { z.face = dir; const x = z.px - dir * 130 * dt; if (z.s > 1.25 || ahead(x - dir * 4, z.py, w, h, -dir) || x < 40 || x > ZF.W - 40) to(z, 'aim'); else z.px = x; }
     else if (z.st === 'leap') { // out of the pit he fell into
       if (!z.did) { z.did = true; z.l = [z.px, z.py, clamp(z.px + dir * 66, 30, ZF.W - 30)]; z.l[3] = surfY(col(z.l[2])); z.face = dir; Sfx.play('zombiefortBoar'); }
       const u = Math.min(1, z.s / 0.75), l = z.l; z.px = l[0] + (l[2] - l[0]) * u; z.py = l[1] + (l[3] - l[1]) * u - Math.sin(u * Math.PI) * 70; if (u >= 1) { FX.dust(z.px, z.py, 0, 9); fxShake(0.14); z.vy = 0; to(z, 'aim'); }
