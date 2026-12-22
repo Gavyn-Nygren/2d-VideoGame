@@ -1,130 +1,76 @@
-/* Pip & Bo - Computer partner: 20-1 Volcano Dragon (core brain). */
+/* Pip & Bo - Computer partner brain for 20-1 Volcano Dragon (mode 'dragon'). Rebuilt with the level, Dec 2026. */
 'use strict';
 
-/* 20-1 Volcano Dragon (mode 'dragon'): the core brain dispatches every step to the phase's brain,
-   VD_BRAINS[S.phase] (js/cpu/levels/world20/vd-climb.js ... vd-surf.js), with a fresh sub-state (bst) per room:
-     VD_BRAINS.<phase> = {
-       reset(bst, p, info)                       optional: the room (or a restart) began
-       think(bst, p, o, dt, info, S) -> out      every step while the phase plays (not during cards or cutscenes)
-       back(bst, p, info, S)                     optional: the person came back after being away (plan afresh)
-     }
-   out = { left, right, jump, down, up, act } as in cpu-core (jump / act: true held, 'tap' a fresh press), plus
-   keep: true to go on while the person is away (only for work that clears nothing by itself).
-   info is cpu-core's info (skill is always 1 in this team level) plus:
-     info.vs     vdVersusSkill(p): 0.35 / 0.7 / 1 from the saved Opponent setting (Easy / Normal / Hard), or the bot
-                 test's --skills; the surf race (versus inside this team level) uses it.
-     info.away   the person pressed nothing for VD.idleAfter (10) s: Cinder waits, and so does the computer (the core
-                 brain returns {} unless out.keep). While it throws an output away, the core also drops the phase
-                 brain's cpuNav plan (bst.nav), which would otherwise run on unplayed and come back mid-move (the
-                 levers QA saw it jump into the lava), and when the person is back it calls back() if there is one.
-   A phase that is still the core's stub (VD_PHASES[phase].stub) is played by VD_STUB_BRAINS[phase]; a real phase
-   with no brain by a follow-the-partner fallback, so the level never breaks.
-   Helpers for phase brains: vdBrainSay(bst, p, key, text, again) a short bubble (1-player mode only, once per key
-   every `again` s); vdBrainSeek(out, p, x, dead) walk to x (cpuSeek); vdBrainFire(S, p) the fire about to land on p
-   (or null); vdBrainShelter(S, p) the x of a raised partner shield (or null); vdBrainHop(bst, out, p) a hop when
-   pushing into a wall. */
-const VD_BRAINS = {};
-const VD_STUB_BRAINS = {};
-// the opponent's skill for versus play inside this team level (cpuSkill gives 1 in team levels)
-function vdVersusSkill(p) {
-  const id = p && typeof p === 'object' ? p.id : p;
-  if (id != null && CPU.skillOf[id]) return CPU_SKILL[CPU.skillOf[id]] || 0.7;
-  return CPU_SKILL[CPU.cfg.skill] || 0.7;
-}
-function vdBrainSay(bst, p, key, text, again = 12) {
-  const s = bst.said || (bst.said = {});
-  if (s[key] != null && G.time - s[key] < again) return;
-  s[key] = G.time; cpuSay(p, text, 2);
-}
-const vdBrainSeek = (out, p, x, dead = 4) => cpuSeek(out, p, x, dead);
-// a fire whose zone p stands in (still inhaling or breathing), or null
-function vdBrainFire(S, p) {
-  for (const f of S.fires || []) {
-    if (f.phase === 'out') continue;
-    const z = vdFireZone(f);
-    if (rectHit(p, z.x0 - 8, z.y0, z.x1 - z.x0 + 16, z.y1 - z.y0)) return f;
-  }
-  return null;
-}
-function vdBrainShelter(S, p) { const b = vdShieldBox(S, 1 - p.id); return b ? b.cx : null; }
-// pushing into something without moving: hop
-function vdBrainHop(bst, out, p) {
-  const was = bst._hopX;
-  bst._hopX = p.x;
-  if ((bst._hopHold = (bst._hopHold || 0) - DT) > 0) { out.jump = true; return out; }   // (held: a full jump)
-  if ((out.left || out.right) && p.grounded && was != null && Math.abs(p.x - was) < 0.2) { bst._hopT = (bst._hopT || 0) + DT; if (bst._hopT > 0.1) { out.jump = true; bst._hopHold = 0.3; bst._hopT = 0; } }
-  else bst._hopT = 0;
-  return out;
-}
-
-/* --- stub brains (they play the core's stub phases) --- */
-VD_STUB_BRAINS.climb = {
-  think(bst, p, o, dt, info, S) {
-    const out = {}, sh = S.ph.sh === p.id, f = vdBrainFire(S, p) || vdBrainFire(S, o);
-    if (sh) out.act = !!f || !!(S.fires && S.fires.length);
-    let x = S.ph.goal + 30 + p.id * 30;
-    const mine = vdBrainFire(S, p);
-    if (!sh && mine) { const cx = vdBrainShelter(S, p); x = cx != null ? cx : (mine.x0 - 30 > 20 ? mine.x0 - 30 : mine.x1 + 30); }
-    vdBrainSeek(out, p, x, 6);
-    return vdBrainHop(bst, out, p);
-  },
-};
-VD_STUB_BRAINS.levers = {
-  think(bst, p, o, dt, info, S) { const out = {}; vdBrainSeek(out, p, 300 + p.id * 40, 8); out.act = true; return out; },
-};
-VD_STUB_BRAINS.golf = {
-  think(bst, p, o, dt, info, S) {
-    const out = {}, gx = S.ph.gx;
-    vdBrainSeek(out, p, gx - 40 + p.id * 50, 6);
-    vdBrainHop(bst, out, p);
-    if (Math.abs(cpuCx(o) - gx) < 80 && Math.abs(cpuCx(p) - gx) < 80) out.act = 'tap';
-    return out;
-  },
-};
-VD_STUB_BRAINS.surf = {
-  think(bst, p, o, dt, info, S) {
-    const out = {};
-    if ((bst.rest = (bst.rest || 0) - dt) > 0) return out;
-    if (cpuChance((1 - info.vs) * 0.8, dt)) bst.rest = 0.35;   // Easy dawdles
-    out.right = true;
-    return vdBrainHop(bst, out, p);
-  },
-};
-VD_STUB_BRAINS.follow = {
-  think(bst, p, o) {
-    const out = {};
-    if (!o.alive || !p.alive) return out;
-    const dx = cpuCx(o) - cpuCx(p);
-    if (Math.abs(dx) > 50) cpuSeek(out, p, cpuCx(o) - Math.sign(dx) * 30, 6);
-    return vdBrainHop(bst, out, p);
-  },
-};
-
-cpuBrain('dragon', {
-  // a phase that hides the players (split screen) can still show the computer's bubbles
-  get bubbleHidden() { const S = G.mst, ph = S && VD_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
-  bubblePos(p) {
-    const S = G.mst, ph = S && VD_PHASES[S.phase];
-    if (ph && typeof ph.bubblePos === 'function' && !(S.cut && S.cut.kind === 'end')) return ph.bubblePos(S, p);
-    return { x: cpuCx(p), y: p.y - (S && vdShieldUp(S, p.id) ? VD.shield.lift + VD.shield.ry : 0) };
-  },
-  think(bst, p, o, dt, info) {
-    const S = info.mst;
-    if (!S || !S.cinder || info.intro || S.cut || G.introT > VD.introHold) return {};
-    const ph = VD_PHASES[S.phase], stub = !!(ph && ph.stub);
-    const B = (stub ? VD_STUB_BRAINS[S.phase] : VD_BRAINS[S.phase]) || VD_STUB_BRAINS.follow;
-    const key = S.phase + (stub ? ':stub' : '') + ':' + (S.phaseNo || 0);
-    info.vs = vdVersusSkill(p);
-    info.away = !info.partnerCpu && info.partnerIdle > VD.idleAfter;
-    if (bst.key !== key) { bst.key = key; bst.sub = {}; if (typeof B.reset === 'function') B.reset(bst.sub, p, info); }
-    if (bst.away && !info.away) { bst.away = false; if (typeof B.back === 'function') B.back(bst.sub, p, info, S); }
-    const out = B.think(bst.sub, p, o, dt, info, S) || {};
-    if (info.away && !out.keep) {
-      // standing still while the person is away: no map plan may run on unplayed
-      bst.away = true;
-      if (bst.sub.nav) bst.sub.nav = null;
-      return {};
-    }
-    return out;
-  },
-});
+(() => {
+  /* Pip goes a little ahead of Bo, turns to the dragon and holds the shield up while he breathes; Bo keeps behind the shield
+     then, and hits what there is to hit the rest of the time. In the race each surfs for themselves (info.skill: how soon
+     they see a rock, how often they try a trick). */
+  const near = (a, b, d) => Math.abs(a - b) < d;
+  cpuBrain('dragon', {
+    noIdleStop: true, bubbleHidden: true,
+    bubblePos(p) { const st = G.mst; if (!st || !st.h) return null; const h = st.h[p.id]; return { x: Cam.sx(h.x), y: Math.max(110, Cam.sy(h.y - 74)) }; },
+    reset(S) { S.on = {}; S.tap = 0; S.jump = 0; S.t = 0; S.see = {}; },
+    think(S, p, o, dt, info) {
+      const out = {}, st = info.mst, M = MODES.dragon; if (!st || !st.h) return out; const X = VDX, Q = VDW(), me = st.h[p.id], ot = st.h[1 - p.id], c = st.c, part = st.part; S.t += dt; S.tap -= dt; S.jump = Math.max(0, S.jump - dt);
+      const held = (name, want, late) => { const h = S.on[name] || (S.on[name] = { v: false, t: 0 }); if (want !== h.v) { h.t += dt; if (h.t > late) { h.v = want; h.t = 0; } } else h.t = 0; return h.v; };
+      const go = (x, d = 8) => { if (me.x < x - d) out.right = true; else if (me.x > x + d) out.left = true; else return true; return false; }, hop = () => { if (S.jump <= 0 && me.on) { S.jump = 0.4; out.jump = 'tap'; } }, tap = (every = 0.44) => { if (S.tap <= 0) { S.tap = every + Math.random() * 0.06; out.act = 'tap'; } };
+      if (S.jump > 0 && out.jump !== 'tap') out.jump = true; if (st.hush || me.mode === 'hot' || me.mode === 'ball' || me.mode === 'auto' || me.mode === 'ride') return out;
+      if (me.mode === 'surf') return this.surf(S, me, ot, st, out, info, hop);
+      // over a hole or up a step
+      const walls = () => { if (!me.on) { return; } const d = out.right ? 1 : out.left ? -1 : 0; if (!d) return; if (Q.f(me.x + d * 26) < me.y - 24 && !(me.plat && me.x + d * 26 > me.plat.x0 && me.x + d * 26 < me.plat.x1)) hop(); };
+      const fire = st.br || (part === 'tub' && st.tub.s === 'ah'), mx = Cinder.mouth(c).x, danger = held('fire', !!fire, 0.12), side = mx > (me.k ? ot.x : me.x) ? 1 : -1, stay = part === 'lift' && !st.lift.done;
+      // Pip: the shield
+      if (me.k === 0) {
+        if (part === 'golf') return this.golfPip(S, me, ot, st, out, go, tap, walls);
+        const above = st.balls.find(b => b.t > -0.5 && near(b.x1, me.x, 78)) || (part === 'den' && st.den.s === 'trap'), rock = part === 'slope' && st.rocks.find(r => !r.back && r.x > me.x && r.x - me.x < 105 && r.x < ot.x + 400 && !(ot.x > me.x && r.x > ot.x));
+        if (danger) { if (part === 'tub' && st.tub.s === 'ah' && !near(me.x, 6990, 60)) go(6990, 30); else if (st.br && st.br.s === 'aim' && st.br.aim - st.br.t > 0.5 && !stay && near(ot.x, me.x, 500) && (ot.x - me.x) * side > -14) { go(ot.x + side * 34, 10); walls(); return out; } if (!out.left && !out.right) { if (me.face !== side && !(Math.abs(mx - me.x) < 60)) { if (side > 0) out.right = true; else out.left = true; } out.act = true; } return out; }
+        if (held('over', !!above, 0.1) || rock) { out.act = true; if (part === 'den') go(ot.x + 4, 22); if (part !== 'tub' || st.tub.k < 2) { if (rock && me.face < 0) out.right = true; return out; } return out; }
+      } else if (part === 'golf') return this.golfBo(S, me, ot, st, out, go, tap, walls);
+      else {
+        if (danger && !(part === 'tub' && st.tub.s === 'ah' && ot.x < 6900)) { const x = ot.x - side * 34; const ok = stay ? go(clamp(x, X.lift + 20, X.lift + X.liftW - 20), 9) : go(x, 14); walls(); if (stay && ok) { if (me.face !== 1 && S.tap <= 0) { /* he can hit from here */ } tap(0.46); } if (ok && part === 'tub' && st.tub.s === 'sit' && st.tub.k < 2 && near(me.x + me.face * 40, VD_PIL[st.tub.k] - VD_WEDGE, 50)) tap(0.42); return out; }
+        const r = st.rocks.find(q => !q.back && q.x > me.x - 20 && q.x - me.x < 40 + q.v * 0.36 + 60); if (r) { if (me.face < 0) out.right = true; else tap(0.4); return out; }
+      }
+      // the way on, part by part
+      if (part === 'home') { go(st.home.s < 4 ? (me.k ? 420 : 500) : ot.x < me.x - 260 ? me.x : me.x + 200); }
+      else if (part === 'slope') { const hold = st.sl.s === 1 && !st.goal && st.ret < 3 && me.x > 2050 && st.sl.rt < 1.2 && false; if (!hold && !(me.k === 0 && me.x > ot.x + 60 && st.sl.s === 1) && !(me.x > ot.x + 300)) go(me.x + 200); if (me.k === 1 && st.sl.s === 1 && !st.goal && ot.x < me.x - 260) out.right = false; }
+      else if (part === 'bridge') { if (!st.bridge.on && me.x > 3650 && ot.x < 3640) return out; go(me.x > ot.x + 160 ? me.x : me.x + 200); }
+      else if (part === 'lift') { const L = st.lift; if (L.done) go(X.cliff + 120); else { const ok = go(X.lift + (me.k ? 74 : 118), 12); if (me.k === 1 && ok && L.both) tap(0.46); } }
+      else if (part === 'tub') this.tub(S, me, ot, st, out, go, tap, hop);
+      else if (part === 'den') { const D = st.den; if (D.s === 'trap') { if (me.k === 1) { if (go(X.tail - 46, 12)) { if (me.face < 0) out.right = true; else tap(0.42); } } else go(ot.x, 20); } else go(me.x > ot.x + 200 ? me.x : 10900); }
+      walls(); return out;
+    },
+    tub(S, me, ot, st, out, go, tap) {
+      const U = st.tub, k = U.k, px = VD_PIL[k], from = [5640, 6290, 6905][k]; if (U.s === 'gone') { go(7600); return; }
+      if (U.s === 'fall' || U.s === 'soak' || U.s === 'come') { const nx = U.s === 'come' ? [0, 6330, 6930][k] : [6330, 6930, 7560][k]; if (U.s === 'come' && k === 0) { go(5690 + me.k * 30); return; } if (U.pil[U.s === 'come' ? k - 1 : k] >= 1) go(nx + me.k * 24); else go(Math.min(me.x, px - 90)); return; }
+      if (k < 2) { if (me.k === 0) go(px - 74, 14); else if (go(px - VD_WEDGE - 44, 12)) { if (me.face < 0) out.right = true; else if (U.s === 'sit') tap(0.42); } return; }
+      const B = U.barrel; if (me.k === 0) { go(6985, 16); return; } if (go(6914, 12)) { if (me.face < 0) out.right = true; else if (B && B.s === 'sit' && U.s === 'suck' && U.t > 0.35) tap(0.6); } void from;
+    },
+    golfPip(S, me, ot, st, out, go, tap, walls) {
+      const E = st.tee, X = VDX, Q = VDW(); if (me.mode === 'tee') return out; if (E.k > 2) { if (st.den.open >= 1) go(X.door + 200); return out; } const t = Q.tees[E.k];
+      if (E.k === 0 && me.x > 8560) { if (!E.bridge) { if (go(X.chain, 20)) tap(0.3); } return out; } if (E.k === 1 && me.y < 1900) { if (!E.lift) { if (go(X.winch, 20)) tap(0.3); } else go(9180); return out; } if (go(t.x, 14) && near(ot.x, me.x, 420)) tap(0.3); walls(); return out;
+    },
+    golfBo(S, me, ot, st, out, go, tap, walls) {
+      const E = st.tee, X = VDX, Q = VDW(); if (E.k > 2) { if (st.den.open >= 1) go(X.door + 120); return out; } const t = Q.tees[E.k];
+      if (me.mode === 'putt') {
+        const want = [[0.52, 0.86], [1.18, 0.92], [0.62, 0.9]][E.k]; if (!S.shot || S.shot.k !== E.k || S.shot.n !== E.shots) S.shot = { k: E.k, n: E.shots, a: this.aim(E.k) || want, w: 0.4 }; const [a, pw] = S.shot.a; if (Math.abs(E.a - a) > 0.02 && !E.ch) { if (E.a < a) out.up = true; else out.down = true; return out; }
+        S.shot.w -= dt0(); if (S.shot.w > 0) return out; if (!E.ch) { const q = (st.t % 2.5) / 2.5; if (E.k === 2 && !(q > 0.42 && q < 0.54)) return out; out.act = true; return out; } out.act = E.p < pw && E.dir > 0; return out;
+      }
+      if (E.k === 0 && E.bridge > 0) { if (E.bridge >= 1) go(8700); return out; } if (E.k === 1 && E.lift) { if (me.y > 1900) go(8928, 10); else go(9100); return out; } if (E.k === 1 && me.x > 8960) return out; const wait = ot.x < t.x - 60 || ot.mode === 'walk'; go(t.x - (wait ? 90 : 60), 16); walls(); return out;
+    },
+    // the shot that goes in, found by trying the ball's own flight (once for each tee)
+    best: {},
+    aim(k) {
+      if (this.best[k]) return this.best[k]; const Q = VDW(), t = Q.tees[k], X = VDX; let top = null; for (let a = 0.2; a < 1.46; a += 0.03) for (let p = 0.5; p <= 1; p += 0.05) {
+        const v = 520 + 640 * p, o = { x: t.x, y: Q.f(t.x) - 18, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, rings: {} }; let s = 0; for (let i = 0; i < 420; i++) { MODES.dragon.fly1(o, 1 / 120); if (k === 2 && Math.hypot(o.x - X.gong[0], o.y - X.gong[1]) < 44) { s = 3; break; } if (k === 2 && Math.abs(o.x - X.guard) < 96 && o.y > Q.f(X.guard) - 340) break; if (o.y > Q.f(o.x) - 16) { if (k === 0 && o.x > 8600 && o.x < 8920) s = 2 + (o.rings[0] ? 1 : 0); if (k === 1 && o.y < 1900 && o.x > 8990) s = 2; break; } if (k === 1 && Q.f(o.x + 17) < o.y - 30 && Q.f(o.x + 17) < Q.f(o.x) - 60) break; }
+        if (s) (top || (top = [])).push([a, p, s]); }
+      if (!top) return null; const m = Math.max(...top.map(q => q[2])), L = top.filter(q => q[2] === m); let b = L[0], bs = -1; for (const q of L) { const n = L.filter(r => Math.abs(r[0] - q[0]) < 0.07 && Math.abs(r[1] - q[1]) < 0.11).length; if (n > bs) { bs = n; b = q; } } return (this.best[k] = [b[0], b[1]]);
+    },
+    surf(S, me, ot, st, out, info, hop) {
+      const Q = VDW(), k = info.skill, see = 0.1 + 0.07 * k, n = Q.items.find(i => i.k !== 'geyser' && i.x > me.x + 6 && i.x < me.x + me.vx * 0.7), id = n && n.x; if (n && S.see.id !== id) S.see = { id, miss: Math.random() > 0.78 + 0.2 * k, d: _fxR(-0.03, 0.05) * (1.4 - k) }; out.right = true;
+      if (n && !S.see.miss) { const t = (n.x - me.x) / Math.max(200, me.vx); if (n.k === 'rock' && t < see + S.see.d + 0.02 && !me.air) hop(); if (n.k === 'spike' && t < 0.4) out.down = true; } const sp = Q.items.find(i => i.k === 'spike' && Math.abs(i.x - me.x) < 60); if (sp && !(S.see.miss && S.see.id === sp.x)) out.down = true;
+      const r = Q.ramps.find(q => q[0] > me.x && q[0] - me.x < 90); if (r && !me.air && r[0] - me.x < 60) hop(); if (S.jump > 0 && out.jump !== 'tap') out.jump = true;
+      if (me.air && me.trick <= 0 && !me.tricked && me.vy < -170 && me.airT > 0.08 && S.tr !== Math.round(me.x / 900)) { S.tr = Math.round(me.x / 900); if (Math.random() < 0.45 + 0.4 * k) out.act = 'tap'; } return out;
+    },
+  });
+  const dt0 = () => DT;
+})();
