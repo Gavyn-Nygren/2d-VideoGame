@@ -15,7 +15,7 @@
     const n = m.net(st), wall = m.wallX(st), gate = c.T.find(q => q.kind === 'gate' && q.st < 2), h = n.y - P.y - 18, g = hcH(c, P.x);
     // the next thing worth flying to
     let best = null, bs = 1e9; for (const q of c.T) { if (q.x > P.x + 560) break; const gun = q.kind === 'gun'; if (q.x < P.x - (gun ? 1100 : 130) || q.x > wall + 60) continue; const X = gun ? m.mouth(q).x : q.x, Y = gun ? m.mouth(q).y : q.y; if (!m.aimable(st, q)) continue; if (q.kind === 'goal' && P.y > q.y + 300) continue; const d = Math.hypot(X - P.x, (Y - P.y) * 1.2) + (X < P.x ? 160 : 0); if (d < bs) { bs = d; best = { q, X, Y }; } }
-    const reach = best && P.charge && Math.hypot(best.X - P.x, best.Y - P.y) < HC.reach - 16;
+    const reach = best && P.charge && Math.hypot(best.X - P.x, best.Y - P.y) < HCAN.reach - 16;
     let tx = null; if (best) tx = best.X; const land = m.landX(st), low = h < 210 && P.vy > 0;
     if (reach && P.burst <= 0 && best.X > P.x - 60 && (best.q.kind !== 'gate' || best.q.st === 1)) { const dx = best.X - P.x, dy = best.Y - P.y; if (Math.abs(dx) > 34) out[dx > 0 ? 'right' : 'left'] = true; if (dy < -60 && Math.abs(dy) > Math.abs(dx) * 0.42) out.jump = true; else if (dy > 60 && dy > Math.abs(dx) * 0.42) out.down = true; S.wait = (S.wait || 0) + dt; if (S.wait > 0.07) { out.act = 'tap'; S.wait = 0; } return; }
     S.wait = 0;
