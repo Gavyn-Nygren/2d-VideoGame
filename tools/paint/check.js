@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // 4-4 Paint the Floor checks, two computers playing:
-//   node tools/paint/check.js [--seeds=1,2,3] [--skills=normal,normal] [--rounds=2]
+//   node tools/paint/check.js [--seeds=1,2,3] [--skills=normal,normal] [--rounds=2] [--floors=1,2,3,4,5]
 // For every floor (each seed plays --rounds rounds on each floor) it prints: round wins per side, average paint %,
-// splats, bounces, warps and rollers per player per round, and the longest time either player stood still.
+// splats, head-splats, bounces, warps, rollers, tubes and bells, cells washed white per player per round, and the longest time either player stood still.
 // It also checks each floor's map: every paint cell's tile must be reachable for the computer from both spawns.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const seeds = opt('seeds', '1,2,3').split(',').map(Number), skills = opt('skills', 'normal,normal').split(','), rounds = +opt('rounds', 2);
+const seeds = opt('seeds', '1,2,3').split(',').map(Number), skills = opt('skills', 'normal,normal').split(','), rounds = +opt('rounds', 2), only = opt('floors', '1,2,3,4,5').split(',').map(n => n - 1);
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1100, height: 640 } });
@@ -20,18 +20,18 @@ const seeds = opt('seeds', '1,2,3').split(',').map(Number), skills = opt('skills
   });
   await page.goto('file://' + path.resolve(__dirname, '../../index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  const res = await page.evaluate(({ seeds, skills, rounds }) => {
+  const res = await page.evaluate(({ seeds, skills, rounds, only }) => {
     const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.mode === 'paint'), nf = P.LEVELS[i].floors.length;
     const out = [], M = P.MODES.paint, orig = M.paintCell;
     let tally = null;
     // where the paint comes from: cells turned by walking, splashes (splats, head-splats, the bucket) and rollers
     M.paintCell = function (ci, k, splat, roll) { const r = orig.call(this, ci, k, splat, roll); if (r > 0 && tally) tally[roll ? 2 : splat ? 1 : 0]++; return r; };
-    for (let f = 0; f < nf; f++) out.push({ name: P.LEVELS[i].floors[f].name, wins: [0, 0, 0], pct: [0, 0], splats: [0, 0], bounces: [0, 0], warps: [0, 0], rollers: [0, 0], n: 0, still: 0, unreach: null, src: [0, 0, 0] });
+    for (let f = 0; f < nf; f++) out.push({ name: P.LEVELS[i].floors[f].name, wins: [0, 0, 0], pct: [0, 0], splats: [0, 0], bounces: [0, 0], warps: [0, 0], rollers: [0, 0], headSplats: [0, 0], toys: [0, 0], washed: [0, 0], n: 0, still: 0, unreach: null, src: [0, 0, 0] });
     for (const seed of seeds) {
       window.__seed(seed * 7919);
       G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = skills.slice();
       P.loadLevel(i); G.introT = 0;
-      for (let f = 0; f < nf; f++) for (let r = 0; r < rounds; r++) {
+      for (const f of only) for (let r = 0; r < rounds; r++) {
         // put the match on a fresh round on floor f (round f + 1), nobody near a win
         let m = G.match, guard = 0;
         const goLive = () => { let g = 0; while (G.match.phase !== 'live' && g++ < 5000) P.step(P.DT); m = G.match; };
@@ -51,7 +51,7 @@ const seeds = opt('seeds', '1,2,3').split(',').map(Number), skills = opt('skills
             while (q.length) { const u = q.shift(); for (const e of g.cells[u].edges) if (d[e.to] === Infinity) { d[e.to] = 0; q.push(e.to); } }
             const seen = new Set();
             for (const c of st.cells) {
-              const n = g.at.get((c.ty - 1) * COLS + c.tx);
+              const n = g.at.get((c.ty - 1) * navW() + c.tx);
               if ((!n || d[n.i] === Infinity) && !seen.has(c.tx + ',' + c.ty)) { seen.add(c.tx + ',' + c.ty); O.unreach.push(p.id + ':' + c.tx + ',' + (c.ty - 1)); }
             }
           }
@@ -65,22 +65,22 @@ const seeds = opt('seeds', '1,2,3').split(',').map(Number), skills = opt('skills
             G.players.forEach((p, k) => { if (Math.abs(p.x - lastX[k]) < 0.5 && p.grounded) stillT[k] += P.DT; else stillT[k] = 0; O.still = Math.max(O.still, stillT[k]); lastX[k] = p.x; });
           }
           const was = m.phase; P.step(P.DT);
-          if (was === 'live' && m.phase !== 'live') { const e = m.end; O.wins[e && e.winner >= 0 ? e.winner : 2]++; O.pct[0] += st.count[0] / st.n; O.pct[1] += st.count[1] / st.n; }
+          if (was === 'live' && m.phase !== 'live') { O.wins[st.count[0] > st.count[1] ? 0 : st.count[1] > st.count[0] ? 1 : 2]++; O.pct[0] += st.count[0] / st.n; O.pct[1] += st.count[1] / st.n; }
           if (G.mode !== 'play') break;
         }
-        for (const key of ['splats', 'bounces', 'warps', 'rollers']) for (let k = 0; k < 2; k++) O[key][k] += st.stats[key][k] - s0[key][k];
+        for (const key of ['splats', 'headSplats', 'bounces', 'warps', 'rollers', 'toys', 'washed']) for (let k = 0; k < 2; k++) O[key][k] += st.stats[key][k] - s0[key][k];
         O.n++;
         if (G.mode !== 'play') { P.loadLevel(i, 'play', { rematch: true }); G.introT = 0; }
       }
     }
     return out;
-  }, { seeds, skills, rounds });
+  }, { seeds, skills, rounds, only });
   const f1 = x => x.toFixed(1);
   for (const O of res) {
-    const n = O.n || 1;
-    console.log(O.name.padEnd(13), 'wins P/B/tie', O.wins.join('/'), '| paint %', (100 * O.pct[0] / n).toFixed(0) + '/' + (100 * O.pct[1] / n).toFixed(0),
-      '| splats', O.splats.map(v => f1(v / n)).join('/'), '| bounces', O.bounces.map(v => f1(v / n)).join('/'), '| warps', O.warps.map(v => f1(v / n)).join('/'),
-      '| rollers', O.rollers.map(v => f1(v / n)).join('/'), '| paint from walk/splash/roller %', O.src.map(v => Math.round(100 * v / (O.src[0] + O.src[1] + O.src[2] || 1))).join('/'), '| still', f1(O.still) + 's', O.unreach.length ? '| UNREACHABLE ' + O.unreach.join(' ') : '');
+    if (!O.n) continue; const n = O.n;
+    console.log(O.name.padEnd(19), 'wins P/B/tie', O.wins.join('/'), '| paint %', (100 * O.pct[0] / n).toFixed(0) + '/' + (100 * O.pct[1] / n).toFixed(0),
+      '| splats', O.splats.map(v => f1(v / n)).join('/'), '| head', O.headSplats.map(v => f1(v / n)).join('/'), '| bounces', O.bounces.map(v => f1(v / n)).join('/'), '| warps', O.warps.map(v => f1(v / n)).join('/'),
+      '| rollers', O.rollers.map(v => f1(v / n)).join('/'), '| tubes/bell', O.toys.map(v => f1(v / n)).join('/'), '| washed', O.washed.map(v => f1(v / n)).join('/'), '| paint from walk/splash/roller %', O.src.map(v => Math.round(100 * v / (O.src[0] + O.src[1] + O.src[2] || 1))).join('/'), '| still', f1(O.still) + 's', O.unreach.length ? '| UNREACHABLE ' + O.unreach.join(' ') : '');
   }
   console.log('errors:', errs.slice(0, 5));
   await browser.close();
