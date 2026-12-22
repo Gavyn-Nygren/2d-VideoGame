@@ -506,8 +506,9 @@ const WZEXAM = (() => {
     for (let k = 0; k < 6; k++) { const x = k * 300; c.save(); WZA.pillar(c, x, 0, 440, 44, '#b89a78', k + 2); c.restore(); if (k > 0 && k < 5 || k === 5) banner(c, x, 116, 60, 170, ['#a8342c', '#2f5a86', '#3f7a4a', '#b8782a', '#a8342c'][(k - 1) % 5], (k - 1) % 4); }
     for (let k = 0; k < 5; k++) { const x = 150 + k * 300; c.lineCap = 'butt'; for (const [w, col] of [[30, INK], [25, '#6a3f26'], [17, '#8a5634']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x - 150, 118); c.quadraticCurveTo(x - 128, 22, x, 10); c.quadraticCurveTo(x + 128, 22, x + 150, 118); c.stroke(); } c.strokeStyle = 'rgba(255,214,150,0.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 138, 118); c.quadraticCurveTo(x - 118, 34, x, 22); c.quadraticCurveTo(x + 118, 34, x + 138, 118); c.stroke(); } B.boards(c, 0, -2, HW, 20, '#6a3f26', 2, { row: 20 }); c.fillStyle = 'rgba(10,4,8,0.5)'; c.fillRect(0, 0, HW, 20);
   };
+  const hallPic = () => spr('exhallw', HW, 440, 0, 0, c => { c.save(); c.beginPath(); c.rect(0, 0, HW, 440); c.clip(); HALL(c); c.restore(); }, 1.12);
   function hallWall(st, x0, x1) {
-    const V = Cam.view(), a = Math.max(x0, st.cam.x + V.x - 20), b = Math.min(x1, st.cam.x + V.x + V.w + 20); if (b <= a) return; const X = X4 - 230 + (st.cam.x + V.x - X4) * 0.24, ph = st.ph, t = G.clock; ctx.save(); ctx.beginPath(); ctx.rect(a, 0, b - a, F + 6); ctx.clip(); blitSprite(spr('exhallw', HW, 440, 0, 0, c => { c.save(); c.beginPath(); c.rect(0, 0, HW, 440); c.clip(); HALL(c); c.restore(); }, 1.12), X, 0);
+    const V = Cam.view(), a = Math.max(x0, st.cam.x + V.x - 20), b = Math.min(x1, st.cam.x + V.x + V.w + 20); if (b <= a) return; const X = X4 - 230 + (st.cam.x + V.x - X4) * 0.24, ph = st.ph, t = G.clock; ctx.save(); ctx.beginPath(); ctx.rect(a, 0, b - a, F + 6); ctx.clip(); blitSprite(hallPic(), X, 0);
     // ink runs over the windows when it wants the lights off
     const k = ph.darkT > 0 ? clamp(Math.min(ph.darkT / 0.5, (WIZEXAM.dark.t - ph.darkT) / 0.6), 0, 1) : 0; if (k > 0) for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) { const q = X + 150 + i * 300 - 60 + j * 20, h = hash(i * 7 + j, 3); ctx.fillStyle = DEEP; ctx.beginPath(); ctx.ellipse(q, 60, 15, 250 * k * (0.8 + (h % 20) / 50), 0, 0, TAU); ctx.fill(); }
     if (ph.part === 2) hallCandles(st); ctx.restore();
@@ -527,9 +528,9 @@ const WZEXAM = (() => {
     // swallowed things, bubbles, wet lights
     ctx.save(); ctx.globalAlpha *= 0.4; for (let i = 0; i < 10; i++) { const h = hash(i, 5), X = H0 + 880 + h % 230 + Math.sin(t * 0.6 + i) * 16, Y = 170 + (h >>> 5) % 220 + Math.sin(t * 0.8 + i * 2) * 18; put(junk(h % 5), X, Y, 0.95, t * 0.5 + i); } ctx.restore(); for (let i = 0; i < 10; i++) { const h = hash(i, 15), u = (t * 0.26 + (h % 50) / 50) % 1, X = H0 + 850 + h % 220, Y = F - u * 330; ctx.strokeStyle = A('#9aaafa', 0.55 * Math.sin(u * Math.PI)); ctx.lineWidth = 1.7; circle(X + Math.sin(t * 2 + i) * 6, Y, 3 + h % 6); ctx.stroke(); }
     gleam(H0 + 826, 34, 27, -0.55, 0.85); gleam(H0 + 806, 262, 15, -1.2, 0.6); gleam(H0 + 958, 40, 24, 0.1, 0.45); gleam(H0 + 790, F - 26, 12, -0.7, 0.6);
-    inBubble(st.hm, 50);
+    if (st.hm) inBubble(st.hm, 50);
     // the face: the big eye they are after, the other one behind it, the mouth
-    const eyeMode = ph.mode === 'eye', want = hurt ? 0 : eyeMode ? (ph.eyeOpen ? 1.25 : 0) : 1; ph._lid = ph._lid == null ? want : ph._lid + (want - ph._lid) * 0.22; const p = G.players[Math.floor(t / 2.4) % 2], lx = clamp((wx(st, p) - ph.eye.x) / 320, -1, 1), ly = clamp((wy(st, p) - ph.eye.y) / 260, -0.4, 1), E = ph.eye, wob = Math.sin(t * 2.1) * 2;
+    const eyeMode = ph.mode === 'eye', want = hurt ? 0 : eyeMode ? (ph.eyeOpen ? 1.25 : 0) : 1; ph._lid = ph._lid == null ? want : ph._lid + (want - ph._lid) * 0.22; const p = G.players[Math.floor(t / 2.4) % 2], [px, py] = ph.aim || [wx(st, p), wy(st, p)], lx = clamp((px - ph.eye.x) / 320, -1, 1), ly = clamp((py - ph.eye.y) / 260, -0.4, 1), E = ph.eye, wob = Math.sin(t * 2.1) * 2;
     eye(E.x + 122, E.y - 6 + wob, 31, { look: [lx, ly], brow: eyeMode && !ph.eyeOpen ? 0.4 : 1, side: 1, open: hurt ? 0 : eyeMode ? 0.45 : Math.sin(t * 0.9) > 0.985 ? 0.1 : 1, hurt: hurt ? 1 : 0 });
     if (eyeMode && !hurt) { const o = ph.eyeOpen ? 1 : 0.5; ctx.strokeStyle = A(ph.eyeOpen ? '#ffe08a' : '#ffffff', 0.4 + 0.4 * o * Math.abs(Math.sin(t * 5))); ctx.lineWidth = 3; ctx.setLineDash([14, 9]); ctx.lineDashOffset = t * 30; circle(E.x, E.y, 58 + Math.sin(t * 5) * 3); ctx.stroke(); ctx.setLineDash([]); }
     eye(E.x, E.y + wob, 41, { look: eyeMode ? [-0.4 + 0.3 * Math.sin(t * 9), 0.2 * Math.cos(t * 7)] : [lx, ly], brow: ph._lid > 1.05 ? -0.4 : eyeMode ? 0.2 : 1, side: -1, open: ph._lid, hurt: hurt ? -1 : 0, small: ph.eyeOpen });
@@ -663,5 +664,11 @@ const WZEXAM = (() => {
     if (['attack', 'eye'].includes(ph.mode)) { const x = W / 2, y = H - 20 * z; WZA.pill(x - 50 * z, y - 11 * z, 100 * z, 22 * z); for (let i = 0; i < 3; i++) { const X = x + (i - 1) * 28 * z, on = i < ph.round; ctx.save(); if (i === ph.round && ph.mode === 'eye') { glow(X, y, 16 * z, '#ffe08a', 0.6); } ctx.globalAlpha = on ? 0.45 : 1; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(X, y, 9 * z, 7 * z, 0, 0, TAU); ctx.fill(); ctx.fillStyle = INK; circle(X, y, 3.8 * z); ctx.fill(); ctx.restore(); if (on) { ctx.strokeStyle = '#ff7a5a'; ctx.lineWidth = 3 * z; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X - 6 * z, y - 6 * z); ctx.lineTo(X + 6 * z, y + 6 * z); ctx.moveTo(X + 6 * z, y - 6 * z); ctx.lineTo(X - 6 * z, y + 6 * z); ctx.stroke(); } } }
     if (ph.mode === 'clash') { const c = ph.cl, w = 34 * z, x0 = W / 2 - 4.5 * w, y = H - 27 * z; WZA.pill(x0 - 24 * z, y - 19 * z, w * 9 + 48 * z, 38 * z, 19 * z); WIZEXAM_TEN.forEach((k, i) => { const X = x0 + i * w, on = i < c.n, now = i === c.n, col = PCOL[c.turn]; ctx.save(); if (now) { glow(X, y, 26 * z, col, 0.8); ctx.fillStyle = col; circle(X, y, (15 + Math.sin(t * 8)) * z); ctx.fill(); } else { ctx.fillStyle = on ? WIZ_SPELLS[k].col : 'rgba(255,255,255,0.1)'; ctx.globalAlpha = on ? 0.9 : 1; circle(X, y, 13 * z); ctx.fill(); } ctx.globalAlpha = on || now ? 1 : 0.5; wizDrawSpellIcon(k === 'frost' ? 'frostflame' : WIZ_ORDER.find(q => WIZ_CLASSES[q].spell === k), X, y, (now ? 10 : 8.5) * z); ctx.restore(); }); if (c.n >= 10) meter(W / 2, y - 32 * z, 220 * z, c.both, '#ffd86a', c.both > 0); }
   }
-  return { backdrop, back, things, top, hud };
+  // the Blot in the Great Hall for the world page (js/previews/world35.js), the hall's left end at 0. ph: { roar, strikeT, aim: [x, y] }
+  function look(ph) {
+    const t = G.clock; blitSprite(hallPic(), -230, 0); for (let i = 0; i < 40; i++) { const h = hash(i, 77), z = 0.5 + (i % 6) * 0.09; put(candleSp(i % 3, 1), 380 + h % 560, 66 + (h >>> 8) % 170 + Math.sin(t * 0.9 + i) * 5, z); }
+    for (const x of [240, 720, 1200]) blitSprite(floorArt('hall'), x, F);
+    boss({ hm: null, ph: Object.assign({ hx: 0, mode: 'hall', round: 0, strikeT: 0, roar: 0, flinch: 0, eye: { x: K.eye.x, y: F - K.eye.y } }, ph) });
+  }
+  return { backdrop, back, things, top, hud, look, rope10 };
 })();

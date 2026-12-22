@@ -305,7 +305,3 @@ const WZA = (() => {
   }
   return { TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, candleArt, torch, torchArt, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch };
 })();
-
-/* (until the last classes have their own pictures: beast, duel, frostflame and morph still ask for these two) */
-function wizDusk(t, scrollX) { WZA.back('mwLawns', scrollX || 0); }
-function wizLawn(x0, y0, x1, y1) { if (x1 <= x0 || y1 <= y0) return; ctx.fillStyle = WZA.lin(ctx, 0, y0, 0, y1, '#7f9a48', '#5a4a40', '#2a2030'); ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
