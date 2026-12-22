@@ -5792,30 +5792,16 @@ const LEVELS = [
   //
   //
   // ----- BEGIN 23-4 Pie-Eating Contest (mode 'pieeat', js/levels/world23/pie-eating-contest.js) -----
-  // 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, Gavyn's pick): Pip and Bo sit at the judges' table on the
-  // fair stage, hands behind their backs. The action takes a bite (cheeks hold 6), ▲ gulps: a gulp on the crowd's clap is
-  // a GULP! (all of it plus two bonus bites), off the beat only a third. Eating too fast fills the hiccup jar: full = HIC! and
-  // no eating for a moment. First to finish every pie wins the round. The map is only the two spawns: the mode draws
-  // the whole stage (MODES.pieeat).
-  { name: 'Pie-Eating Contest', world: 22, kind: 'versus', mode: 'pieeat', ownStep: true,
+  // 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, Gavyn's pick; rebuilt December 2026): hold the action to put
+  // your face in the pie and ride your breath, spit cherry stones at a face that is up. Five different rounds: four pies
+  // each, pies kicked in by goats, one giant pie to dig in, a turning table and two towers. The map is only the two starts.
+  { name: 'Pie-Eating Contest', world: 22, kind: 'versus', mode: 'pieeat',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['pie-noon', 'farm-corn', 'pie-barn', 'pie-ride', 'farm-fair', 'fair-gala'],
     match: { bestOf: 5, roundTime: 60 },
-    act: { label: 'bite' },
-    legend: {
-      pip: '<kbd>W</kbd> gulp on the clap',
-      bo: '<kbd>↑</kbd> gulp on the clap',
-      pad: '<span data-glyph="a"></span> or stick ▲ gulp on the clap,',
-    },
-    tip: 'The action takes a bite, ▲ gulps. Gulp when the crowd claps! Eat too fast and you get the hiccups.',
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '........1...........2...........', '................................', '................................',
-    ],
-  },
+    cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
+    act: { label: 'hold to munch' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slide, <kbd>W</kbd> spit a stone', bo: '<kbd>←</kbd><kbd>→</kbd> slide, <kbd>↑</kbd> spit a stone', pad: 'stick ◀ ▶ slide, A spit a stone,' },
+    tip: 'Hold to dive in, come up before your breath is gone. Spit stones at a face that is up!' },
   // ----- END 23-4 Pie-Eating Contest -----
   //
   //
