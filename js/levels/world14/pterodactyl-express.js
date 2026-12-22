@@ -76,7 +76,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the mode: rules ---------- */
 MODES.ptero = {
-  medals: { bronze: 'Bring all five chicks home', goals: [{ key: 'time', gold: 195, silver: 320 }, { key: 'mangos', gold: 80, silver: 40, more: true, word: 'mangos' }, { key: 'knocks', gold: 5, silver: 14, word: 'knocks' }] },
+  medals: { bronze: 'Bring all five chicks home', goals: [{ key: 'time', gold: 195, silver: 320 }, { key: 'mangos', gold: 80, silver: 40, more: true, word: 'mango' }, { key: 'knocks', gold: 5, silver: 14, word: 'knock' }] },
   medalValues() { const st = G.mst; return { mangos: Pickups.got, knocks: st.knocks }; },
   stats() { const st = G.mst; return [['Mangos', String(Pickups.got)], ['Friends fed', st.fed + ' of ' + PTX.mouths.length], ['Best run of strong beats', st.bestRun], ['Knocks', st.knocks]]; },
   music() { const st = G.mst, x = st && st.P ? st.P.x : 0; return { song: st && st.P && (x > 8500 && x < 13250 || x > 16150 && st.phase !== 'home' && st.phase !== 'land') ? 'pterostorm' : 'pteroride' }; },

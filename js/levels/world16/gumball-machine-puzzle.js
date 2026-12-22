@@ -253,7 +253,7 @@ function gmachCam(st, snap) {
 MODES.gumball = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> roll <kbd>W</kbd> hop <kbd>F</kbd> slam', bo: '<kbd>←</kbd><kbd>→</kbd> roll <kbd>↑</kbd> hop <kbd>/</kbd> slam' },
   scenes: ['w16shop', 'w16pipes', 'w16brass', 'w16run', 'w16gum'],
-  medals: { bronze: 'Roll all the way through the machine', goals: [{ key: 'gold', gold: 120, silver: 80, more: true, word: 'golden gumballs' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'bumps' }] },
+  medals: { bronze: 'Roll all the way through the machine', goals: [{ key: 'gold', gold: 120, silver: 80, more: true, word: 'golden gumball' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'bump' }] },
   medalValues() { const s = G.mst; return { gold: s.gold, ouch: s.ouch }; },
   stats() { const s = G.mst; return [['Golden gumballs', String(s.gold)], ['Slams', String(s.slams)], ['Sorted wrong', String(s.sort.miss)], ['Bumps and squashes', String(s.ouch)]]; },
   setup(st, L) {

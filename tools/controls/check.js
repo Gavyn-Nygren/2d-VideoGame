@@ -120,6 +120,16 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   ok(!page.errs.length, 'touch: no page errors ' + page.errs.join(' | '));
   await page.close();
 
+  // --- the medal goals of every level in plain words: no plural of a plural ("bumpses", "coinses")
+  page = await open();
+  const odd = await page.evaluate(() => window.__pipbo.LEVELS.flatMap((l, i) => {
+    const m = medalSpec(i); if (!m) return [];
+    const said = m.goals.flatMap(g => ['silver', 'gold'].filter(t => g[t] != null).map(t => medalGoalText(g, t)));
+    return said.filter(t => /[^sciuao]ses\b/.test(t) && !/(hor|hou|no|ro|cho)ses\b/.test(t)).map(t => l.name + ': ' + t);
+  }));
+  ok(!odd.length, 'medals: every goal is spelt right ' + odd.join(' | '));
+  await page.close();
+
   if (process.argv.includes('--quick')) { await browser.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0); }
   // --- every level: card up, text present, ready, then half a second of play without an error
   page = await open();

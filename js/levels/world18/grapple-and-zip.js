@@ -314,7 +314,7 @@ function gzipCam(st, dt, snap) {
   Cam.show(c.x0, c.y0, c.w, h, 0.4); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place();
 }
 MODES.grapple = {
-  medals: { bronze: 'Get the chest back', goals: [{ key: 'coins', gold: 300, silver: 180, more: true, word: 'coins' }, { key: 'time', gold: 190, silver: 270 }, { key: 'bumps', gold: 12, silver: 22, word: 'bumps' }] },
+  medals: { bronze: 'Get the chest back', goals: [{ key: 'coins', gold: 300, silver: 180, more: true, word: 'coin' }, { key: 'time', gold: 190, silver: 270 }, { key: 'bumps', gold: 12, silver: 22, word: 'bump' }] },
   medalValues() { const s = G.mst; return { coins: s.coins, bumps: s.bumps }; },
   stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Swings', String(s.swings)], ['Shooed away', String(s.shoos)], ['Pulled up by a friend', String(Math.floor(s.oops))]]; },
   setup(st, L) { for (const row of L.grid) row.fill('.'); Object.assign(st, gzipFresh(+MODES.grapple.testX || 0)); for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); gzipCam(st, 0, true); },

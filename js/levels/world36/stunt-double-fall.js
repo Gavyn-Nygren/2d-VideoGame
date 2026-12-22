@@ -103,7 +103,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.stuntfall = {
-  medals: { bronze: 'Land on the airbag', goals: [{ key: 'stars', gold: 190, silver: 130, more: true, word: 'stars' }, { key: 'bonks', gold: 6, silver: 14, word: 'bonk', plural: 'bonks' }] },
+  medals: { bronze: 'Land on the airbag', goals: [{ key: 'stars', gold: 190, silver: 130, more: true, word: 'star' }, { key: 'bonks', gold: 6, silver: 14, word: 'bonk', plural: 'bonks' }] },
   medalValues() { const s = G.mst; return { stars: s.got, bonks: s.bonks }; },
   stats() { const s = G.mst; return [['Stars', s.got + ' of ' + s.so.length], ['Bonks', '' + s.bonks], ['Takes', '' + (G.falls + 1)], ['Hand in hand', Math.round(s.held) + ' s']]; },
 

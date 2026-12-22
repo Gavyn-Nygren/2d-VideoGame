@@ -75,7 +75,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.serpentchase = {
-  medals: { bronze: 'Bring the ship home', goals: [{ key: 'pearls', gold: 165, silver: 110, more: true, word: 'pearls' }, { key: 'glow', gold: 13, silver: 7, more: true, word: 'golden scales' }, { key: 'lost', gold: 4, silver: 11, word: 'shield lost', plural: 'shields lost' }] },
+  medals: { bronze: 'Bring the ship home', goals: [{ key: 'pearls', gold: 165, silver: 110, more: true, word: 'pearl' }, { key: 'glow', gold: 13, silver: 7, more: true, word: 'golden scale' }, { key: 'lost', gold: 4, silver: 11, word: 'lost shield', plural: 'shields lost' }] },
   medalValues() { const s = G.mst; return { pearls: s.got, glow: s.glow, lost: s.lostN }; },
   stats() { const s = G.mst; return [['Pearls', s.got + ' of ' + s.so.length], ['Golden scales', s.glow + ' of ' + s.glowN], ['Shields lost', s.lostN + (G.falls ? ', and ' + G.falls + ' dunkings' : '')]]; },
 

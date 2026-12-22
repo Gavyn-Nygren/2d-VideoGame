@@ -282,7 +282,7 @@ function rshipFresh(at) { // everything the voyage keeps track of, for a ship at
   return st;
 }
 MODES.runship = {
-  medals: { bronze: 'Bring her home', goals: [{ key: 'coins', gold: 150, silver: 90, more: true, word: 'coins' }, { key: 'time', gold: 210, silver: 280 }, { key: 'hits', gold: 13, silver: 22, word: 'holes in the ship' }] },
+  medals: { bronze: 'Bring her home', goals: [{ key: 'coins', gold: 150, silver: 90, more: true, word: 'coin' }, { key: 'time', gold: 210, silver: 280 }, { key: 'hits', gold: 13, silver: 22, word: 'hole in the ship', words: 'holes in the ship' }] },
   medalValues() { const s = G.mst; return { coins: s.coins, hits: s.hits }; },
   stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Big leaps', String(s.leaps)], ['Holes hammered shut', String(s.fixed)], ['Good shots', s.bops[0] + ' and ' + s.bops[1]]]; },
   setup(st, L) {

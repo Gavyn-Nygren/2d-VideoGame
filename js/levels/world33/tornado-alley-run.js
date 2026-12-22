@@ -76,7 +76,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.tornadorun = {
-  medals: { bronze: 'Get the storm bus home', goals: [{ key: 'sondes', gold: 72, silver: 45, more: true, word: 'weather balloons' }, { key: 'saved', gold: 8, silver: 5, more: true, word: 'rescues' }, { key: 'dents', gold: 5, silver: 14, word: 'dent' }] },
+  medals: { bronze: 'Get the storm bus home', goals: [{ key: 'sondes', gold: 72, silver: 45, more: true, word: 'weather balloon' }, { key: 'saved', gold: 8, silver: 5, more: true, word: 'rescue' }, { key: 'dents', gold: 5, silver: 14, word: 'dent' }] },
   medalValues() { const s = G.mst; return { sondes: s.got, saved: s.saved.length, dents: s.dents + G.falls * 3 }; },
   stats() { const s = G.mst; return [['Weather balloons', s.got + ' of ' + this.total()], ['Rescued', s.saved.length + ' of 9'], ['Dents', s.dents + (G.falls ? ', and ' + G.falls + ' drops' : '')]]; },
 

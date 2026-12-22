@@ -87,7 +87,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.tramrun = {
-  medals: { bronze: 'Bring the tourists home', goals: [{ key: 'stars', gold: 300, silver: 180, more: true, word: 'stars' }, { key: 'crashes', gold: 4, silver: 9, word: 'crash', plural: 'crashes' }] },
+  medals: { bronze: 'Bring the tourists home', goals: [{ key: 'stars', gold: 300, silver: 180, more: true, word: 'star' }, { key: 'crashes', gold: 4, silver: 9, word: 'crash', plural: 'crashes' }] },
   medalValues() { const s = G.mst; return { stars: s.got, crashes: s.crashes }; },
   stats() { const s = G.mst; return [['Stars', '' + s.got], ['Loops', '' + s.loops], ['Track thrown', '' + s.thrown], ['Crashes', '' + s.crashes], ['Takes', '' + (G.falls + 1)]]; },
 

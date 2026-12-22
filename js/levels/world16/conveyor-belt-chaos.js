@@ -284,7 +284,7 @@ function cbeltCam(st, dt, snap) {
   Cam.show(c.x0, c.y0, c.w, h, 0.4); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place();
 }
 MODES.conveyor = {
-  medals: { bronze: 'Get the giant sweet out', goals: [{ key: 'sweets', gold: 240, silver: 150, more: true, word: 'sweets' }, { key: 'time', gold: 240, silver: 340 }, { key: 'bumps', gold: 12, silver: 24, word: 'bumps' }] },
+  medals: { bronze: 'Get the giant sweet out', goals: [{ key: 'sweets', gold: 240, silver: 150, more: true, word: 'sweet' }, { key: 'time', gold: 240, silver: 340 }, { key: 'bumps', gold: 12, silver: 24, word: 'bump' }] },
   medalValues() { const s = G.mst; return { sweets: s.sweets, bumps: s.bumps }; },
   stats() { const s = G.mst; return [['Sweets', String(s.sweets)], ['Gold ones', String(s.gold)], ['Tossed to each other', String(s.passes)], ['Rolled up', String(s.rolled)]]; },
   setup(st, L) { for (const row of L.grid) row.fill('.'); Object.assign(st, cbeltFresh(+MODES.conveyor.testX || 0)); for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); if (typeof Music !== 'undefined') Music.cue({ rate: 1 }); cbeltCam(st, 0, true); },

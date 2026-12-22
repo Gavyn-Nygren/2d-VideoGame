@@ -94,7 +94,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.takeone = {
-  medals: { bronze: 'Win back the Golden Reel', goals: [{ key: 'stars', gold: 260, silver: 180, more: true, word: 'stars' }, { key: 'crashes', gold: 6, silver: 14, word: 'crash', plural: 'crashes' }] },
+  medals: { bronze: 'Win back the Golden Reel', goals: [{ key: 'stars', gold: 260, silver: 180, more: true, word: 'star' }, { key: 'crashes', gold: 6, silver: 14, word: 'crash', plural: 'crashes' }] },
   medalValues() { const s = G.mst; return { stars: s.got, crashes: s.crashes }; },
   stats() { const s = G.mst; return [['Stars', s.got + ' of ' + s.all], ['Van squeezed', s.sqs + ' of 3'], ['Crashes', '' + s.crashes], ['Takes', '' + (G.falls + 1)]]; },
 

@@ -85,7 +85,7 @@ SONGS.feast = {
 
 /* ---------- the rules ---------- */
 MODES.meadhall = {
-  medals: { bronze: 'Feed the whole hall', goals: [{ key: 'fed', gold: MH.TOTAL + 12, silver: MH.TOTAL + 6, more: true, word: 'Viking fed', plural: 'Vikings fed' }, { key: 'knocks', gold: 10, silver: 18, word: 'knock', plural: 'knocks' }] },
+  medals: { bronze: 'Feed the whole hall', goals: [{ key: 'fed', gold: MH.TOTAL + 12, silver: MH.TOTAL + 6, more: true, word: 'fed Viking', plural: 'Vikings fed' }, { key: 'knocks', gold: 10, silver: 18, word: 'knock', plural: 'knocks' }] },
   medalValues() { const s = G.mst; return { fed: s.fed, knocks: s.knocks }; },
   stats() { const s = G.mst; return [['Vikings fed', '' + s.fed], ['Best row in one go', '' + s.best], ['Knocked over', '' + s.knocks], ['Barrels', '' + s.barrels], ['Tries', '' + (G.falls + 1)]]; },
   music() { const s = G.mst, n = s && s.vk ? Math.min(1, s.fed / 60) : 0, cold = s && s.cold ? 1 - s.cold * 0.85 : 1; MUSIC_INST.mhchoir.vol = (s && s.fed ? 0.012 + 0.05 * n : 0) * cold * (s && s.win ? 1.4 : 1); MUSIC_INST.mhbass.vol = s && s.win > 3 ? 0.2 : 0; return { song: 'feast', rate: s && s.cold > 0.5 ? 0.9 : 1 }; },

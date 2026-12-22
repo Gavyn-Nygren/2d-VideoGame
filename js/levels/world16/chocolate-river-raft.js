@@ -207,7 +207,7 @@ function raftCam(st, snap) {
 MODES.raft = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> paddle', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> candy cane' },
   scenes: ['w16grove', 'w16canyon', 'w16cave', 'w16storm', 'w16town'],
-  medals: { bronze: 'Ride the river all the way to Candy Town', goals: [{ key: 'sweets', gold: 95, silver: 60, more: true, word: 'sweets' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'tumbles' }] },
+  medals: { bronze: 'Ride the river all the way to Candy Town', goals: [{ key: 'sweets', gold: 95, silver: 60, more: true, word: 'sweet' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'tumble' }] },
   medalValues() { const s = G.mst; return { sweets: s.sweets, ouch: s.dunks + s.bonks }; },
   stats() { const s = G.mst; return [['Sweets in the jar', String(s.sweets)], ['Treat bags', s.bags + ' of ' + s.C.O.filter(o => o.k === 'bag').length], ['Paddle strokes', String(s.strokes)], ['Swims in chocolate', String(s.dunks)]]; },
   setup(st, L) {
