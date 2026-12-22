@@ -284,6 +284,8 @@ MODES.gravflip = {
   fireStep(st, dt, live) {
     const f = st.fire; if (!f || !f.on) return; const C = st.C, slow = Math.min(...live.map(h => h.x)), gap = slow - f.x; f.t += dt; const bay = slow > C.bay.x0 - 160;
     f.v = f.t < 1.2 ? 90 : gap > 700 ? 330 : gap > 460 ? 262 : gap > 250 ? 226 : 196; if (slow > C.float.x0 && slow < C.float.x1 + 60) f.v = Math.min(f.v, gap > 460 ? 250 : 206); if (bay) f.v = Math.min(f.v, 150); f.x += f.v * dt; if (bay) f.x = Math.min(f.x, C.bay.x0 + 110 + (C.D[C.D.length - 1].done ? 260 : 0));
+    // deep in the fire a fresh start does not help: else the two bring each other back into it for ever
+    for (const h of live) if (h.inv > 0 && h.x < f.x - 60) h.inv = 0;
     if ((f.n = (f.n || 0) - dt) <= 0) { f.n = 0.28 + Math.random() * 0.4; const R = C.P[this.roomI(st, f.x + 40)]; if (Cam.see(f.x, (R.c + R.f) / 2, 500)) { FX.boom(f.x + 30 + Math.random() * 60, R.c + Math.random() * Math.min(400, R.f - R.c), 0.6 + Math.random() * 0.5); if (Math.random() < 0.4) { Sfx.play('gvBoom'); fxShake(0.16); } } }
     if ((st.alarm -= dt) <= 0) { st.alarm = 2.6; Sfx.play('gvAlarm'); }
   },
