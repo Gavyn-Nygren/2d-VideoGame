@@ -155,6 +155,7 @@
     // cave light: a few big crystals really shine
     for (let x = Math.floor((Lens.x - 700) / 360) * 360; x < Lens.x + 700; x += 360) { const h = hash(x, 39), y = M().way(x); Lumen.lamp(x + h % 200, y - 60 - h % 150, 260, k === 0 ? '#ffc070' : k === 4 ? '#ff9a50' : ['#6ff0de', '#ffd98a', '#9fe0ff'][h % 3], 0.55 * (1 - dark * 0.25)); }
     pool(st); if (st.phase !== 'cart') wormFront(st); else if (st.w.st !== 'gone') wormFront(st);
+    if (st.cart && st.cart.jump) coil(st, true);
     hands(st); for (const h of [st.h[1], st.h[0]]) hero(st, h); if (st.cart && !st.cart.stop) cartDraw(st);
     if (st.cart && st.cart.jump) coil(st);
     for (const f of st.fly) if (!f.done) { A.gem(f.x, f.y, 10, T * 3, G_.gold); Lumen.lamp(f.x, f.y, 230, '#ffd66a', 1.3); for (let i = 1; i < 6; i++) { const u = clamp((f.t - i * 0.03) / f.d, 0, 1); A.glow(K.lerp(f.x0, f.to.x, u), K.lerp(f.y0, f.to.y, u) - Math.sin(u * Math.PI) * 90, 16 - i * 2, '#ffd66a', 0.5 - i * 0.07); } }
@@ -167,7 +168,7 @@
     if (dark > 0.05 && !Lumen.on()) for (const h of st.h) A.glow(Lens.sx(h.x), Lens.sy(h.y - 26), 120, '#ffe0b0', 0.35 * dark);
   }
   // its coils, looping over the last gap: the cart flies through
-  function coil(st) { const q = st.cart.jump, r = 88, cx = q.x + 330, cy = q.y - 60, R0 = 235, T = st.clock, out = []; for (let i = 0; i < 27; i++) { const a = 1.35 - i * A.SEG * r / R0 + T * 0.35, front = Math.cos(a) > 0; out.push([cx + Math.cos(a) * R0 * 0.62, cy + Math.sin(a) * R0, Math.atan2(-Math.cos(a) * R0, Math.sin(a) * R0 * 0.62), front]); } A.wormBody(out.filter(p => p[3] && st.cart.x < cx + 60), r, T); }
+  function coil(st, back) { const q = st.cart.jump, r = 88, cx = q.x + 330, cy = q.y - 60, R0 = 235, T = st.clock, out = []; for (let i = 0; i < 27; i++) { const a = 1.35 - i * A.SEG * r / R0 + T * 0.35, front = Math.cos(a) > 0; out.push([cx + Math.cos(a) * R0 * 0.62, cy + Math.sin(a) * R0, Math.atan2(-Math.cos(a) * R0, Math.sin(a) * R0 * 0.62), front]); } A.wormBody(out.filter(p => p[3] !== !!back && (back || st.cart.x < cx + 60)), r, T); if (back) for (const p of out) if (!p[3]) Lumen.lamp(p[0], p[1], 120, '#ff9a4a', 0.35); }
 
   /* ---------- words and buttons ---------- */
   const WHY = { still: ['down', 'Lie still!'], slide: ['down', 'Slide!'], jump: ['jump', 'Jump!'], strike: ['act', 'Break it!'], throw: ['act', 'Throw!'], cast: ['act', 'Throw it far!'], duck: ['down', 'Duck!'], hopsoon: ['jump', 'Hop!'], ring: ['act', 'Ring it!'], lure: ['act', 'Lure it!'] };

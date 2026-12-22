@@ -141,7 +141,7 @@ MODES.dolphinrace = {
     st.cues = C.cues.map(c => ({ x: c.x, f: c.f, done: false })).sort((a, b) => a.x - b.x);
     st.pl = [0, 1].map(k => ({ k, x: DOLF.X0 - 40 * k + 20, y: DOLF.SEA + 26 + k * 74, vx: 0, vy: 0, a: 0, sp: 60, air: false, airT: 0, spin: 0, hop: 0, flips: 0, star: 1.5, zoomT: 0, hot: 0, stun: 0, dizzy: 0, zapT: 0, cool: 0, pull: 1, beat: k, bend: 0, combo: 0, comboT: 0, rings: 0, fish: 0, nflips: 0, best: 0, top: 0, happy: 0, gulp: 0, inS: 0, tw: null, done: false, draft: 0, trail: [], pa: 0, stuck: 0, sx: 0 }));
     this.pose(st); Lumen.look({ day: st.dk ? 0.62 : i === 2 ? 0.86 : 1, caustics: 0, deep: i === 1 ? 0.06 : 0.3, rays: i === 2 ? 0.1 : 0.4, bloom: st.dk ? 0.4 : 0.3 });
-    if (Cam.on) { const w = Cam.want(); Cam.cx = w.cx; Cam.cy = w.cy; Cam._z = w.z; Cam.lx = 0; Cam.place(); } if (!info || !info.first || n > 1) HUD.chapter(Q.name); else HUD.chapter(Q.name);
+    if (Cam.on) { const w = Cam.want(); Cam.cx = w.cx; Cam.cy = w.cy; Cam._z = w.z; Cam.lx = 0; Cam.place(); } HUD.chapter(Q.name);
   },
   go() { const st = G.mst; st.live = true; for (const D of st.pl) { D.sp = 330; FX.splash(D.x - 40, DOLF.SEA, 0.8); } Sfx.play('dolGo'); },
   // the two players stand where their dolphins are, for the camera, the bubbles and the results

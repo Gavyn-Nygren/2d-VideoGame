@@ -398,7 +398,7 @@
     step(dt) { const st = G.mst; if (G.players[1].pendingJump) st.bo.hopT = st.clock; tick(st, dt); for (const p of G.players) p.pendingJump = p.pendingAct = false; },
     backdrop() { const st = G.mst; return !!st.road; },
     draw() { const st = G.mst; if (!st.road) return; const q = PL[Math.max(0, st.mix < 0.5 && st.was >= 0 ? st.was : st.place)].look; Lumen.look(st.fly && st.fly.feast ? { day: 0.92, dayCol: '#fff0dc', sun: [480, 60], sunCol: '#ffd8a0', rays: 0, mist: 0, shadowTint: '#2a0c38' } : q); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.road) return; K.drawParts(st, 0); for (const q of st.pops) { const a = clamp((1.4 - q.t) / 0.3, 0, 1); ctx.globalAlpha = a; bigText(q.s, q.x, q.y - q.t * 30, q.size, q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15)); ctx.globalAlpha = 1; } },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.road) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
     hud() { const st = G.mst; if (st.road) hud(st); },
     stats() {
       const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Dumplings', value: st.got + ' of ' + st.total }, { label: 'Stars sent back', value: s.good + ' of ' + s.thrown }, { label: 'Baskets lost', value: String(s.spills) }];

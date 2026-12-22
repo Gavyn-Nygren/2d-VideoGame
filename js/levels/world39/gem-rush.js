@@ -736,12 +736,12 @@
       
     },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); G.particles.length = 0; },
+    roundLines() { const w = G.mst.tw; return w ? [w.title, w.sub] : null; },
     go() {
       const st = G.mst;
       Sfx.play('gemrushGolemClap');
       Music.cue({ song: 'cavedig' });
       const g = st.pl.filter(P => P.gold);
-      HUD.chapter(st.tw.title, st.tw.sub);
       if (g.length) K.goldHelp(st, 'Gold pickaxe for ' + NAMES[g[0].id] + ': faster digging, and buried for less time!');
     },
     step(dt) { tick(G.mst, dt, true); },

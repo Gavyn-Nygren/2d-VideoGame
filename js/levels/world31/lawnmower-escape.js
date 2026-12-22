@@ -468,7 +468,7 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
     draw() { const st = G.mst; if (!st.h) return; const p = st.part; Lumen.look(p === 4 ? { day: 0.9, haze: 0.06, mist: 0, deep: 0.35, shadow: 0.35 } : { day: 1, haze: p === 0 ? 0.12 : 0.07, mist: 0, deep: 0.25 }); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); for (const q of st.pops) { const a = clamp((1.4 - q.t) / 0.3, 0, 1); ctx.globalAlpha = a; bigText(q.s, q.x, q.y - q.t * 30, q.size, q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15)); ctx.globalAlpha = 1; } },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
     hud() { const st = G.mst; if (st.h) hud(st); },
     stats() {
       const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Dewdrops', value: st.dew + ' of ' + st.total }, { label: 'Munched', value: String(s.caught) }, { label: 'Ivy cut', value: s.vines + ' of ' + RIDE.filter(q => q[0] === 'V').length }];

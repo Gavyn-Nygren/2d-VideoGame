@@ -138,7 +138,8 @@ MODES.camelrace = {
     const st = G.mst, c = st.c = cmStage(this.testStage !== undefined ? this.testStage : (n - 1) % CM_STAGES.length); st.n = n; st.rt = 0; st.over = 0; st.front = (n - 1) % 2; st.gobs = []; st.puffs = []; st.fallen = []; st.worm = null; st.wormN = 0; st.winner = -1; st.flags = {}; st.go = 0; st.gust = 0;
     st.R = [0, 1].map(k => { const D = cmRider(k); D.y = cmH(c, D.x); D.bag = info.suddenDeath || st.noHelp ? 1 : clamp(1 + info.wins[1 - k] - info.wins[k], 1, CM.bags); D.ly = k === st.front ? 15 : -3; if (k === st.front) D.x -= 104; return D; }); G.particles.length = 0; this.seat(st, 0); Cam.lead = null; Cam.reset(); this.lens(st); this.decor(c);
   },
-  go() { const st = G.mst; for (const D of st.R) D.s = CM.cruise * 0.7 + (D.k === st.front ? 250 : 0); Sfx.play('cmGong'); st.go = 0.001; HUD.chapter(st.c.S.name, st.c.S.hint); },
+  roundLines() { const c = G.mst.c; return c ? [c.S.name, c.S.hint] : null; },
+  go() { const st = G.mst; for (const D of st.R) D.s = CM.cruise * 0.7 + (D.k === st.front ? 250 : 0); Sfx.play('cmGong'); st.go = 0.001; },
   idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; st.t += dt; if (m && (m.phase === 'end' || m.phase === 'over')) { this.run(st, dt, false); return; } for (const D of st.R) { D.leg += dt * 1.4; this.nod(D, dt, 0); } this.seat(st, dt); this.lens(st); },
   step(dt) { const st = G.mst; st.t += dt; st.rt += dt; this.run(st, dt, true); },
   timeUp() { const [A, B] = G.mst.R, d = A.x - B.x; if (Math.abs(d) < 20) return { winner: -1, reason: 'Time! Neck and neck!' }; const w = d > 0 ? 0 : 1; this.won(G.mst, w); return { winner: w, reason: 'Time! Rode the farthest!' }; },

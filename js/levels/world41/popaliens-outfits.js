@@ -38,8 +38,8 @@ const PAGEAR = (function () {
     }
   }, { repeat: true });
   const foilMat = () => K3D.mat('paFoilM', () => K3D.toon('#ffffff', { map: foilTex() }));
-  const cellophane = col => K3D.mat('paCello|' + col, () => {
-    const m = K3D.toon(col, { transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false });
+  const cellophane = (col, clear = 0.28, side = T.DoubleSide) => K3D.mat('paCello|' + col + clear, () => {
+    const m = K3D.toon(col, { transparent: true, opacity: clear, side, depthWrite: false });
     return m;
   });
   const cardTex = (key, base, stripe) => K3D.paint('paCard|' + key, 256, 128, (c, w, h) => {
@@ -60,7 +60,7 @@ const PAGEAR = (function () {
   K3D.definePart3('paFishbowl', (o, x) => {
     const g = new T.Group();
     const R = 0.5;
-    const bowl = new T.Mesh(K3D.geo('paBowl', () => new T.SphereGeometry(R, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.78)), cellophane('#e8f6ff'));
+    const bowl = new T.Mesh(K3D.geo('paBowl', () => new T.SphereGeometry(R, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.78)), cellophane('#e8f6ff', 0.13, T.FrontSide)); // (thin: Pip stays orange inside it)
     bowl.position.y = -0.2; bowl.renderOrder = 20; bowl.userData.noSee = true; bowl.castShadow = false;
     g.add(bowl);
     // a soft rim line round the globe so it reads as glass from above (a thin ink ring)

@@ -143,7 +143,8 @@ const PIE = {
 MODES.pieeat = {
   setup(st) { Object.assign(st, { rt: 0, wt: 0, e: [PIE.eater(0), PIE.eater(1)], pies: [], shots: [], fl: [], toys: [], bake: [], goat: [0, 0], fn: 0, fresh: 0, R: PIE.ROUNDS[0], cheer: 0, stat: { pie: [0, 0], oops: [0, 0], long: [0, 0], stones: [0, 0], gulps: [0, 0], gold: [0, 0] } }); this.round(st, PIE.ROUNDS[0]); this.pose(st); this.frame(st, 0); Cam.cx = Cam.shot.x + Cam.shot.w / 2; Cam.cy = Cam.shot.y + Cam.shot.h / 2; },
   resetRound(n, info) { const st = G.mst; this.round(st, info.suddenDeath ? PIE.LAST : PIE.ROUNDS[(n - 1) % PIE.ROUNDS.length]); this.pose(st); st.cur = info.first ? 1 : 0; },
-  go() { HUD.chapter(G.mst.R.name); Sfx.play('pieCheer'); },
+  roundLines() { const R = G.mst.R; return R ? [R.name, R.sub] : null; },
+  go() { Sfx.play('pieCheer'); },
   round(st, R) {
     const P = PIE, CX = P.CX; st.R = R; st.rt = 0; st.pies = []; st.shots = []; st.fl = []; st.toys = []; st.bake = []; st.goat = [0, 0]; st.fn = 0; st.ft = 0.5; st.lx = undefined; st.won = -1; st.wt = 0; st.gag = 0;
     st.e = [0, 1].map(k => { const c = st.e[k].cream, E = P.eater(k), s = k ? 1 : -1; E.cream = c.slice(-6); E.lo = CX - 400; E.hi = CX + 400; E.x = CX + s * 215; E.y = P.TY;

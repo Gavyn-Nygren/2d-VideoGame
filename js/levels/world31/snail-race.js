@@ -478,7 +478,7 @@
     timeUp() { const st = G.mst, [A, B] = st.pl, w = Math.abs(A.x - B.x) <= 20 ? -1 : A.x > B.x ? 0 : 1; if (w >= 0) st.stat.wins[w]++; st.res = true; G.slow = 1; return { winner: w, reason: w < 0 ? 'Time! Neck and neck!' : 'Time! ' + NAMES[w] + '\'s snail got further!' }; },
     tiebreak() { const s = G.mst.stat; return s.dew[0] !== s.dew[1] ? { winner: s.dew[0] > s.dew[1] ? 0 : 1, reason: 'More dewdrops wins the tiebreak!' } : -1; },
     draw() { const st = G.mst; if (!st.pl) return; Y = st.Y; drawWorld(st); lights(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; finishFront(st); lens(st); if (st.c.R.rain) rainStreaks(st); for (const q of st.pops) { const a = clamp((1.3 - q.t) / 0.3, 0, 1); ctx.globalAlpha = a; bigText(q.s, q.x, q.y - q.t * 34, q.size, q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15)); ctx.globalAlpha = 1; } },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; finishFront(st); lens(st); if (st.c.R.rain) rainStreaks(st); for (const q of st.pops) wordPop(q, 1.3, 34); },
     hud() { const st = G.mst; if (st.pl && G.match) hud(st); },
     stats() {
       const st = G.mst, s = st.stat; if (!s) return [];

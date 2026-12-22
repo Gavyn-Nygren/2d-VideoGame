@@ -270,7 +270,7 @@
     }
     if (st.slowT > 0) { st.slowT -= dt; G.slow = G.manual ? 1 : 0.55; if (st.slowT <= 0) G.slow = 1; }
     if (c.lunge) lunge(st, dt);
-    st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 26 + (h.duck ? 15 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 40 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
+    st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 48 + (h.duck ? 30 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 40 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
     if (c.x > st.c.marks.crash - 60) crash(st);
   }
   // it comes up beside the rails and opens wide over the cart: a gem, now!

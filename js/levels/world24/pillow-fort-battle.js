@@ -148,7 +148,8 @@ const PFORT = {
 MODES.pillowfort = {
   setup(st) { Object.assign(st, { rt: 0, wt: 0, w: [PFORT.world(0), PFORT.world(1)], q: [PFORT.hero(0), PFORT.hero(1)], shots: [], gift: [], fe: [], lie: [], lieN: 0, pouf: [0, 0], R: PFORT.ROUNDS[0], cur: 0, ph: 'build', crane: [], mid: { x: 0, y: 0, r: 0 }, stat: { thrown: [0, 0], hits: [0, 0], caught: [0, 0], fwump: [0, 0], hot: [0, 0] } }); this.round(st, PFORT.ROUNDS[0]); this.pose(st); this.frame(st, 0); Cam.cx = Cam.shot.x + Cam.shot.w / 2; Cam.cy = Cam.shot.y + Cam.shot.h / 2; },
   resetRound(n, info) { const st = G.mst; this.round(st, info.suddenDeath ? PFORT.LAST : PFORT.ROUNDS[(n - 1) % PFORT.ROUNDS.length]); this.pose(st); st.cur = info.first ? 1 : 0; },
-  go() { HUD.chapter(G.mst.R.name, 'Stack it up!'); Sfx.play('pfGift'); },
+  roundLines() { const R = G.mst.R; return R ? [R.name, 'Stack it up!'] : null; },
+  go() { Sfx.play('pfGift'); },
   round(st, R) {
     const F = PFORT; st.R = R; st.rt = 0; st.shots = []; st.gift = []; st.fe = []; st.lie = []; st.lieN++; st.lieReset = 1; st.pouf = [0, 0]; st.saved = [0, 0]; st.ph = 'build'; st.pt = 0; st.fight = 0; st.storm = 0; st.won = -1; st.gag = 0; st.dn = Math.floor(Math.random() * 4); st.dt = 3.4; st.spout = 0; st.spT = 2; st.er = 5; st.wave = 0; st.wvT = 5; st.gr = { t: 6, ph: '' }; st.midJ = 0; st.mid = { x: F.CX, y: 236, r: 52 }; st.first = -1;
     st.q = [F.hero(0), F.hero(1)]; st.w = [0, 1].map(k => { const W = F.world(k); W.live = R.k === 'sea' ? 1 : 0; const b = F.body('bed', F.bx(k), F.top() - 15); b.c = k; W.b.push(b); return W; });

@@ -243,7 +243,8 @@ MODES.paperplane = {
       o.ends = [-1, 1].map(d => { const x = d < 0 ? o.x - 20 : o.x + o.w + 20, w = wall(x, d); return w === null ? [x, under(x) - o.y] : [w, 0]; }); }
     return c;
   },
-  go() { const st = G.mst; st.ph = 'race'; st.rt = 0; if (G.match) G.match.goT = 0.45; HUD.chapter(st.c.def.name); },
+  roundLines() { const c = G.mst.c; return c ? [c.def.name, c.def.sub] : null; },
+  go() { const st = G.mst; st.ph = 'race'; st.rt = 0; if (G.match) G.match.goT = 0.45; },
   word(w) { const st = G.mst; if (st.actWord === w) return; st.actWord = w; try { document.querySelectorAll('[data-actlabel]').forEach(el => { el.textContent = w; }); if (typeof fitActLabels === 'function') fitActLabels(); } catch (e) { /* no page */ } },
 
   step(dt) { this.tick(dt, true); },

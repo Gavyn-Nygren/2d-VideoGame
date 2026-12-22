@@ -406,7 +406,7 @@
     backdrop() { const st = G.mst; if (!st.pl) return; if (wallX(st)) for (const P of st.pl) shadow(st, P, '#2a1424'); else if (st.ink && st.ink.t < st.ink.T) for (const P of st.pl) shadow(st, P, '#17121c'); },
     back() { const st = G.mst; if (st.pl) drawBack(st); },
     draw() { const st = G.mst; if (!st.pl) return; drawGround(st); for (const P of st.pl) { ctx.fillStyle = 'rgba(16,8,24,0.34)'; ctx.beginPath(); if (st.course.kind !== 'pond') { ctx.ellipse(P.x, FL + 6, 30 - Math.min(14, P.h * 0.12), 5.5, 0, 0, 6.3); ctx.fill(); } } const o = st.pl.slice().sort((a, b) => (a.dizzy > 0) - (b.dizzy > 0)); for (const P of o) drawHero(st, P); for (const s of st.stars) drawStar(st, s); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; K.drawParts(st); drawWalls(st); for (const q of st.pops) { const a = clamp((1.3 - q.t) / 0.3, 0, 1); ctx.globalAlpha = a; bigText(q.s, q.x, q.y - q.t * 34, q.size, q.col, 1 + 0.35 * Math.max(0, 1 - q.t / 0.14)); ctx.globalAlpha = 1; } },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; K.drawParts(st); drawWalls(st); for (const q of st.pops) wordPop(q, 1.3, 34, 0.35, 0.14); },
     printPage() { const st = G.mst; if (st.pl) inkPage(st); },
     hud() { const st = G.mst; if (st.pl && G.match) hud(st); },
     stats() {

@@ -22,6 +22,15 @@ function fxAdd(o) { o.max = o.life; G.particles.push(o); return o; }
 function hitStop(s) { if (!G.manual && !reduceMotion) G.freeze = Math.max(G.freeze || 0, s); }
 const fxShake = s => { if (!reduceMotion) G.shake = Math.max(G.shake, s); };
 
+// where a new word goes when others were just made at the same place (words: [{ s, x, y, size, t: age }]): above them, or below
+// them where the picture ends. Counting ones, '+1', may pile up on each other.
+function wordRoom(words, s, x, y, size) {
+  const V = Cam.view(), top = Cam.roll || y > V.y + V.h ? -Infinity : V.y + size * 0.62, plus = s[0] === '+';
+  const over = () => words.find(q => q.t < 1.1 && !(plus && q.s[0] === '+') && Math.abs(q.y - y) < (q.size + size) * 0.5 && Math.abs(q.x - x) < (q.s.length * q.size + s.length * size) * 0.26);
+  let dir = -1; for (let i = 0, q; i < 3 && (q = over()); i++) { const gap = (q.size + size) * 0.52; if (dir < 0 && q.y - gap < top) dir = 1; y = q.y + dir * gap; }
+  return y;
+}
+
 const FX = {
   smoke(x, y, n, col = 'rgba(255,255,255,0.8)', size = 9) { for (let i = 0; i < n; i++) fxAdd({ kind: 'soft', x: x + _fxR(-4, 4), y: y + _fxR(-3, 3), vx: _fxR(-46, 46), vy: _fxR(-50, 6), life: _fxR(0.4, 0.9), col, size: size * _fxR(0.6, 1.2), grow: size * 1.4, grav: -26, drag: 2.6, rot: _fxR(0, 6), vr: _fxR(-1.5, 1.5) }); },
   dust(x, y, dir = 0, n = 5, col) {
@@ -37,9 +46,7 @@ const FX = {
   leaves(x, y, n, cols = ['#7cc94e', '#4f9f45', '#b8d957']) { for (let i = 0; i < n; i++) fxAdd({ kind: 'leaf', x: x + _fxR(-10, 10), y: y + _fxR(-6, 6), vx: _fxR(-110, 110), vy: _fxR(-150, -20), life: _fxR(0.9, 1.8), col: cols[i % cols.length], size: _fxR(3, 5.5), grav: 120, drag: 1.6, rot: _fxR(0, 6), vr: _fxR(-5, 5), sway: _fxR(0, 6) }); },
   bubbles(x, y, n) { for (let i = 0; i < n; i++) fxAdd({ kind: 'bub', x: x + _fxR(-8, 8), y: y + _fxR(-6, 6), vx: _fxR(-24, 24), vy: _fxR(-60, -20), life: _fxR(0.6, 1.4), col: '#ffffff', size: _fxR(1.5, 4), grav: -60, drag: 1 }); },
   word(str, x, y, col = '#ffc53d', size = 20) {
-    // (two words at the same moment and place: the new one goes above the other. Counting ones, '+1', may pile up)
-    str = String(str); const over = str[0] === '+' ? null : () => G.particles.find(q => q.kind === 'word' && q.str[0] !== '+' && q.max - q.life < 0.3 && Math.abs(q.y - y) < (q.size + size) * 0.5 && Math.abs(q.x - x) < (q.str.length * q.size + str.length * size) * 0.26);
-    for (let i = 0, q; over && i < 2 && (q = over()); i++) y = q.y - (q.size + size) * 0.52;
+    str = String(str); y = wordRoom(G.particles.filter(q => q.kind === 'word').map(q => ({ s: q.str, x: q.x, y: q.y, size: q.size, t: q.max - q.life })), str, x, y, size);
     fxAdd({ kind: 'word', str, x, y, vx: 0, vy: -58, life: 0.95, col, size, grav: 40, drag: 1.4 });
   },
   glint(x, y, col = '#fff6c8', size = 9) { fxAdd({ kind: 'star', x, y, vx: 0, vy: 0, life: 0.34, col, size, grav: 0, rot: _fxR(-0.3, 0.3), vr: 1.4 }); },
@@ -99,15 +106,36 @@ function softPuff(col) {
   const g = c.createRadialGradient(21, 19, 2, 24, 24, 23); g.addColorStop(0, rgba(1)); g.addColorStop(0.55, rgba(0.72)); g.addColorStop(0.85, rgba(0.2)); g.addColorStop(1, rgba(0)); c.fillStyle = g; c.fillRect(0, 0, 48, 48);
   _softs.set(col, s); return s;
 }
-// a word whose place is in the picture stays in the picture as a whole (ctx.font is set)
+// a word whose place is in the picture, or just outside it, stays in the picture as a whole (ctx.font is set); once its place is
+// more than half a word outside, it slides out
 function fxInside(q, V) {
-  if (Cam.roll || q.x < V.x || q.x > V.x + V.w) return q.x;
-  const w = ctx.measureText(q.str).width / 2 + 6; return w * 2 > V.w ? q.x : clamp(q.x, V.x + w, V.x + V.w - w);
+  const w = ctx.measureText(q.str).width / 2 + 6; if (Cam.roll || w * 2 > V.w) return q.x;
+  const l = Math.max(0, V.x - q.x - w) * 2, r = Math.max(0, q.x - V.x - V.w - w) * 2; return clamp(q.x, V.x + w - l, V.x + V.w - w + r);
 }
-// ... and below the match pill (js/render.js), which is drawn over it
+// ... below the picture's top edge (also a word made just above it), the match pill (js/render.js), a part's title and the
+// counters (js/hud.js), and above the heroes' button tags, which are all drawn over it
 function fxBelow(q, V, x) {
-  const box = G.match && G.matchHudBox, z = V.w / W; if (!box || Cam.roll || q.y < V.y || q.y > V.y + V.h) return q.y;
-  const w = ctx.measureText(q.str).width / 2; return x + w < V.x + (box.x0 - 6) * z || x - w > V.x + (box.x1 + 6) * z ? q.y : Math.max(q.y, V.y + (box.y1 + 4) * z + q.size * 0.62);
+  const z = V.w / W; if (Cam.roll || q.y < V.y - 150 * z || q.y > V.y + V.h) return q.y;
+  const w = ctx.measureText(q.str).width / 2, half = q.size * 0.62, top = V.y + half + 4 * z, meets = (b, y) => x + w > V.x + (b.x0 - 6) * z && x - w < V.x + (b.x1 + 6) * z && y - half < V.y + (b.y1 + 4) * z && y + half > V.y + b.y0 * z;
+  let y = Math.max(q.y, top); const box = G.match && G.matchHudBox;
+  for (const b of [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }]) if (b && meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
+  for (const b of HUD.tags) if (meets(b, y)) { const up = V.y + (b.y0 - 3) * z - half; if (up > top) y = up; }
+  // (words of this picture that were placed before it, in picture px)
+  const plus = q.str[0] === '+';
+  for (const b of HUD.words) if (!(plus && b.plus) && meets(b, y)) { const up = V.y + (b.y0 - 2) * z - half; y = up > top ? up : V.y + (b.y1 + 2) * z + half; }
+  HUD.words.push({ plus, x0: (x - w - V.x) / z, x1: (x + w - V.x) / z, y0: (y - half - V.y) / z, y1: (y + half - V.y) / z });
+  const d = y - q.y; q.low = q.low === undefined ? d : q.low + (d - q.low) * 0.25; return q.y + q.low;
+}
+// where a level's own pop-up word is drawn so that it can be read, like FX.word: [x, y]. q: the level's note of the word (this
+// keeps q.low there); x and y in level px, or in picture px with V = PICTURE
+const PICTURE = { x: 0, y: 0, w: W, h: H };
+function wordAt(q, str, x0, y, size, V = Cam.view()) {
+  ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const p = { str: String(str), x: x0, y, size, low: q.low }, x = fxInside(p, V), Y = fxBelow(p, V, x); q.low = p.low; return [x, Y];
+}
+// draws such a word (q: s, x, y, size, col and its age t): it rises and fades
+function wordPop(q, secs = 1.4, rise = 30, punch = 0.25, quick = 0.15) {
+  const at = wordAt(q, q.s, q.x, q.y - q.t * rise, q.size);
+  ctx.save(); ctx.globalAlpha = clamp((secs - q.t) / 0.3, 0, 1); bigText(q.s, at[0], at[1], q.size, q.col, 1 + punch * Math.max(0, 1 - q.t / quick)); ctx.restore();
 }
 function drawParticles() {
   if (artPlain()) return drawParticlesPlain();

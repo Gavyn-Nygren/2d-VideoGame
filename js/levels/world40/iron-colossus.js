@@ -175,7 +175,7 @@ function ironHint(st, id, text, o = {}) {
   if (typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id)) text = o.cpu || null;
   if (text) st.hints[id] = { text, t: 0, life: o.life || IRON.hintLife, gold: !!o.gold };
 }
-function ironPop(st, x, y, text, o = {}) { st.words.push({ text, x, y, size: o.size || 18, t: 0, life: o.life || 1.1, rot: o.rot || -0.06, rise: 30, col: o.col, fill: o.fill, grow: 0 }); }
+function ironPop(st, x, y, text, o = {}) { y = wordRoom(st.words.filter(q => !q.screen).map(q => ({ s: q.text, x: q.x, y: q.y - q.t / q.life * q.rise, size: q.size, t: q.t })), text, x, y, o.size || 18); st.words.push({ text, x, y, size: o.size || 18, t: 0, life: o.life || 1.1, rot: o.rot || -0.06, rise: 30, col: o.col, fill: o.fill, grow: 0 }); }
 // a hand-lettered sound word on the page: THOOM, KLANG, SKREEE... (world coords unless o.screen)
 function ironWord(st, text, x, y, size, o = {}) {
   const w = { text, x, y, size, t: 0, life: o.life || 0.9, rot: o.rot != null ? o.rot : (ironRand() - 0.5) * 0.24, rise: o.rise || 0, col: o.col,
@@ -982,6 +982,7 @@ function ironHud(st) {
   let newsBox = null;
   if (n && G.introT <= 0) {
     const a = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1);
+    ctx.font = ironFont(Math.round(14 * z)); if (W / 2 - ctx.measureText(n.text).width / 2 - 14 < 236 * z) y = Math.max(y, 64 * z); // (a long line stays under the part's marks at the left)
     newsBox = ironTextPill(ctx, W / 2, y, n.text, Math.round(14 * z), { gold: n.gold, alpha: a });
     y = newsBox.y1 + 4;
   }
@@ -1046,7 +1047,9 @@ function ironDrawHeads(st, z) {
       const fs = Math.round(12 * z), a = clamp(st.badgeT / 0.4, 0, 1);
       ctx.font = ironFont(fs);
       const bw = ctx.measureText(roles[p.id]).width + 18, bh = fs + 10;
-      const bx = clamp(p.x + p.w / 2 - bw / 2, 4, W - bw - 4), by = Math.max(4, top - bh - (cpuBubble ? 28 * z : 0));
+      const bx = clamp(p.x + p.w / 2 - bw / 2, 4, W - bw - 4); let by = Math.max(4, top - bh - (cpuBubble ? 28 * z : 0));
+      for (const b of placed) if (bx < b.x + b.w + 4 && b.x < bx + bw + 4 && by < b.y + b.h + 4 && b.y < by + bh + 4) by = b.y - bh - 4; // (heroes close together: one above the other)
+      placed.push({ x: bx, y: by, w: bw, h: bh });
       ironPillBg(ctx, bx, by, bw, bh, { col: PCOL[p.id], ring: '#2a1c14', alpha: a });
       ctx.save(); ctx.globalAlpha *= a; text_(ctx, roles[p.id], bx + bw / 2, by + bh / 2 + 1, fs, '#ffffff'); ctx.restore();
       top = by - 4;

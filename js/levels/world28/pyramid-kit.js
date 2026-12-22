@@ -90,6 +90,7 @@ function pyrChips(st, x, y, n, floorY, col) {
 }
 function pyrPop(st, text, x, y, col, size) {
   if (!st.pops) st.pops = [];
+  y = wordRoom(st.pops.map(q => ({ s: q.text, x: q.x, y: q.y - q.t * 34, size: q.size, t: q.t })), String(text), x, y, size || 18);
   st.pops.push({ text, x, y, col: col || '#ffffff', size: size || 18, t: 0 });
   if (st.pops.length > 12) st.pops.shift();
 }
@@ -123,7 +124,8 @@ function pyrPopsDraw(st) {
   for (const p of st.pops || []) {
     const u = p.t / 1.3, a = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25, s = p.t < 0.12 ? 0.6 + p.t / 0.3 : 1;
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
-    bigText(p.text, p.x, p.y - p.t * 34, (pyrBig() ? 1.3 : 1) * p.size, p.col, s);
+    const at = wordAt(p, p.text, p.x, p.y - p.t * 34, (pyrBig() ? 1.3 : 1) * p.size);
+    bigText(p.text, at[0], at[1], (pyrBig() ? 1.3 : 1) * p.size, p.col, s);
     ctx.restore();
   }
 }
