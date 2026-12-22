@@ -523,7 +523,7 @@ const WIZ_CLASSES = {
   glow:       { title: 'Light Spell',      spell: 'glow',   where: 'The Midnight Cellars' },
   morph:      { title: 'Shape Shifting',   spell: 'morph',  where: 'The Obstacle Garden' },
   size:       { title: 'Shrink and Grow',  spell: 'size',   where: 'The Great Storeroom' },
-  frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat and the Greenhouse' },
+  frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat, the Greenhouse and the Snow' },
   shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Practice Range' },
   portal:     { title: 'Portal Class',     spell: 'door',   where: 'The Clock Tower' },
   beast:      { title: 'Beast Taming',     spell: 'tame',   where: 'The Cloud Paddock' },
@@ -1148,6 +1148,8 @@ function wizHmGeo(c) {
   if (c.mood === 'happy' && g.mouth === 'smile') g.mouth = 'open';
   if (c.blink > 0 && g.eyes === 'open') g.eyes = 'shut';
   if (c.hitT > 0) g.lean += Math.sin(c.hitT * 40) * 0.12;
+  // her hat keeps clear of the bar at the top of the screen
+  const st = G.mst; if (st && st.hm === c && st.cam && Cam.on && !st.cut) { const y = Cam.sy(c.y - st.cam.y + (g.bob - 124) * c.s); if (y < 62) g.bob += (62 - y) / Cam.z / c.s; }
   return g;
 }
 // a local point (units; x toward where she looks, y up is negative, origin under the chair) -> world
