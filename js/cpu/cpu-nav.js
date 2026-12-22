@@ -371,3 +371,15 @@ function navGreedy(N, p, x, out, tol) {
   else out.jump = !p.grounded && p.vy < 0;
   return out;
 }
+
+/* a long way on a big map (World 28 on, Dec 2026): cpuNav plans about 14 columns ahead, so a far goal is reached by way of
+   spots in between; each one is kept until it is reached. x = column (may have a fraction), row = the row to stand in.
+   opts as for cpuNav, plus rowMin / rowMax: rows the spots in between may lie in. st.goTo.far says if it is still on the way. */
+function cpuGo(st, p, x, row, opts = {}) {
+  const at = cpuCx(p) / T, near = Math.round(cpuFeet(p) / T) - 1, tol = opts.tol === undefined ? 5 : opts.tol, r0 = opts.rowMin || 1, r1 = Math.min((G.level.rows || ROWS) - 2, opts.rowMax || 999);
+  const stand = c => { let b = null; for (let r = Math.max(r0, near - 7); r <= Math.min(r1, near + 9); r++) { const ch = tile(c, r + 1); if ((solidFor(ch, p) || ch === '=') && !solidFor(tile(c, r), p) && tile(c, r) !== '^' && (b === null || Math.abs(r - near) + Math.abs(r - row) * 0.4 < Math.abs(b - near) + Math.abs(b - row) * 0.4)) b = r; } return b; };
+  let w = st.goTo; if (Math.abs(x - at) <= 13) { st.goTo = null; return cpuNav(st, p, x * T, (row + 1) * T, Object.assign({}, opts, { tol })); }
+  const d = Math.sign(x - at);
+  if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 13) { w = null; for (let k = 11; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = stand(q); if (r !== null) w = { x: q + 0.5, r, d, far: true }; } st.goTo = w || (w = { x, r: row, d }); }
+  return cpuNav(st, p, w.x * T, (w.r + 1) * T, Object.assign({}, opts, { tol }));
+}

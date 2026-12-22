@@ -1,1812 +1,338 @@
-/* Pip & Bo - Level 19-2 Handcar Hustle (team, World 19 Tumbleweed Gulch). */
+/* Pip & Bo - 19-2 Handcar Hustle (mode 'handcar'), rebuilt Dec 2026: one mad morning-to-night mail run on a pump handcar.
+
+   Pip stands at the back end of the pump handle, Bo at the front end, the whole way.
+     action   push the handle down when your end is up. A push the moment it comes up is a "gold" push; gold pushes in a row
+              count for more. Only turns work: nobody can pump alone
+     ▲        hop: grab mail sacks off their hooks, hit the points levers. No pumping in the air
+     ▼        pull your brake (it takes both to stop quickly), and duck
+     ◀ ▶      lean, while the handcar flies
+   The way (HCW, built once by hcCourse()): Sunup Station and the cows, Rattlesnake Hills with two broken bridges, the Old
+   Duke's Tunnel where an express comes up behind, the trestle over the gulch, the points (hit both levers and the Iron Duke
+   roars by), Boiling Flats and its geysers, Lookout Hill, the leap over Dead Horse Gulch, Silver Town by night.
+   HCW.f(x) is the height of the rails, no rails (Infinity) in a gap. A gap's lip helps a fast handcar to land well past the
+   other side (hcLip); one slower than gap.need falls in, and the crane sets it down before the hill again.
+   st.car = { x, y, v (along the rail), vx, vy, rot, air }. plan(st) is what a good crew does now: prompts and brain use it. */
 'use strict';
 
-/* ===== 19-2 Handcar Hustle (mode 'handcar', World 19 "Tumbleweed Gulch", team) =====
-   Pip and Bo ride a railroad handcar (a flat wooden cart with a seesaw pump handle on a post) rightwards along the
-   tracks through the desert, seen from the side. The mode owns the tick, the camera, the whole picture and the HUD
-   (def.ownStep + def.ownHUD); the engine grid is empty apart from the two spawns.
-   PUMPING: the handle is a seesaw. One player grips the back end and one the front end. Your press (▼, or the action
-   'pump') pushes YOUR end down, which lifts your partner's end. A push only counts while your end is up (it went up
-   because your partner pushed), so the pair must alternate: Pip, Bo, Pip, Bo. One player alone gets one push and then
-   only "Clunk!". Two pushes within 0.11 s of each other jam the handle for a beat. Every good push adds speed (less the
-   faster you go); pushes evenly spaced build a rhythm streak (the pump-o-meter) worth up to +28% per push.
-   SLOPES: going up slows you, coming down speeds you up; a steep hill with slow pumping rolls you gently back down.
-   BRAKING: hold ▲ (W / ↑, controller A or stick up, touch ▲). Both braking squeeze it fully; one alone brakes half as
-   hard. Brake for: broken track (a warning sign, then a flagman with a red flag: stop before him and the work crew
-   lays a plank in a few seconds), sharp curves (a SLOW sign; over the limit the handcar starts to tip ("Too fast!
-   Brake!") and braking within about half a second saves it; still too fast, or far too fast, is a "Whoa!" wobble on
-   two wheels and a hard slowdown), cows crossing (stop until they amble across; rolling into them is a "Moo!" bump),
-   and mail stations (stop in the painted box to pick up the mail sack, the score). Stopping just past a box: the
-   station hand pushes the handcar back (there is no reverse). Rolling well past it misses its sack.
-   Soft fails only: rolling into the buffer before broken track is a "Whoops!" and the friendly work crew pushes the
-   handcar back to the last flag. Nobody is ever hurt.
-   4 stretches (roomWord 'Stretch'); Pip and Bo hop over the handle and swap ends at the arch after each one. The last
-   stretch ends in town: stop in the station box, the station master rings the bell, confetti.
-   Gold help (always announced): Gold push (bigger pushes) on a hill after 2 roll-backs on it; Gold sign (it flashes
-   much earlier, with a gold brake line on the track) after 2 crashes at one broken track, curve or cow crossing.
-   Room def: { title, back: 0|1 (who grips the back end), tip, course: [tokens] }. Course tokens (lengths in px):
-     fN flat   uN gentle up   UN steep up   dN gentle down   DN steep down   bN bridge over a creek   tN canyon trestle
-     S:text  a sign ({B} the back end player's name, {F} the front's)   Z:kind:N  scenery for N px (cactus, town, rocks)
-     F  checkpoint flag   K  broken track   C  sharp curve   W  cows crossing   M  mail station
-     X  the swap arch (end of a stretch)   E  the town station (the finish)
-   Every global is prefixed handcar / HANDCAR (and Sfx.extra.handcar*); all state lives in G.mst. */
-const HANDCAR = {
-  pushV: 84, vTop: 345, drag: 0.26, roll: 12, gS: 520, brake: 560, vMax: 470, vBack: -95,
-  jamWin: 0.11, jamT: 0.6, swing: 0.42, ease: 10,
-  half: 72, wb: 48, wr: 13, deckY: -30, pivotY: -80, arm: 36, stand: 56, scale: 1.25,
-  fixT: 3.4, fixZone: 360, flagGap: 110, cowWalk: 5.4, cowTrig: 760, curveV: 140, curveHard: 1.55,
-  mailTol: 50, mailHold: 0.4, endTol: 56, endHold: 0.6, backT: 1.4,
-  oopsT: 3.0, swapT: 2.6, finT: 3.8, hintLife: 2.8, tryWin: 5, crewHelp: 3, endTolGold: 120, hayHelp: 3,
-  goldPush: 1.6, stallHelp: 2, crashHelp: 2, goldLead: 560, streakMax: 8, streakK: 0.035,
-  camLead: 300, camY: 405,
+const HC = {
+  pump: 62, gold: 92, sweet: 0.17, swing: 0.25, drag: 0.13, roll: 10, grav: 560, vmax: 900, brake: 330, g: 1500,
+  hop: 0.56, hopH: 64, deck: 27, arm: 67, grip: 46, half: 88, stop: 62,
 };
-const handcarLerp = (a, b, u) => a + (b - a) * u;
-const handcarSmooth = u => u * u * (3 - 2 * u);
 
-/* ---------- the course: tokens -> track heights (2 px steps), spans, hazards, scenery ---------- */
-function handcarCompile(def) {
-  const H = HANDCAR, X0 = -900, back = def.back || 0;
-  const name = s => s.replace(/\{B\}/g, NAMES[back]).replace(/\{F\}/g, NAMES[1 - back]);
-  const c = { x0: X0, hills: [], spans: [], hz: [], signs: [], flags: [], zones: [], gate: null, end: null };
-  const ys = [];
-  let x = X0, y = 0;
-  const seg = (len, fn) => { len = Math.max(2, Math.round(len / 2) * 2); for (let k = 0; k < len; k += 2) ys.push(fn(k, len)); x += len; return len; };
-  seg(-X0, () => y);
-  for (const tk of def.course || []) {
-    const t = String(tk), ch = t[0];
-    if (t[1] === ':') {
-      if (ch === 'S') c.signs.push({ x, text: name(t.slice(2)) });
-      else if (ch === 'Z') { const [kind, n] = t.slice(2).split(':'); c.zones.push({ kind, x0: x, x1: x + (parseInt(n, 10) || 600) }); }
-      continue;
-    }
-    const n = parseInt(t.slice(1), 10) || 0, x0 = x, y0 = y;
-    if (ch === 'f') seg(n, () => y0);
-    else if ('udUD'.includes(ch)) {
-      const s = { u: -0.07, d: 0.07, U: -0.16, D: 0.16 }[ch], Bl = 80;
-      const len = seg(n, (k, L) => y0 + s * (k < Bl ? k * k / (2 * Bl) : k < L - Bl ? k - Bl / 2 : (L - Bl) - (L - k) * (L - k) / (2 * Bl)));
-      y = y0 + s * (len - Bl);
-      if (s < 0) c.hills.push({ x0, x1: x, steep: ch === 'U', stalls: 0, gold: false, top: y });
-    } else if (ch === 'b' || ch === 't') { seg(n, () => y0); c.spans.push({ x0, x1: x, kind: ch === 'b' ? 'creek' : 'canyon' }); }
-    else if (ch === 'F') c.flags.push({ x, on: false, t: 0 });
-    else if (ch === 'K') {
-      const flag = x + 720;
-      c.hz.push({ kind: 'fix', sign: x, flag, buffer: flag + H.flagGap, gap: flag + H.flagGap + 46, state: 'broken', t: 0, crashes: 0, gold: false });
-      seg(1250, () => y0);
-    } else if (ch === 'C') {
-      c.hz.push({ kind: 'curve', sign: x, x0: x + 700, x1: x + 1160, vMax: H.curveV, crashes: 0, gold: false, hit: false, passed: false, tilt: 0 });
-      seg(1300, () => y0);
-    } else if (ch === 'W') {
-      c.hz.push({ kind: 'cows', sign: x, cx: x + 720, state: 'idle', t: 0, crashes: 0, gold: false });
-      seg(1080, () => y0);
-    } else if (ch === 'M') {
-      c.hz.push({ kind: 'mail', sign: x, box: x + 560, state: 'wait', hold: 0, t: 0 });
-      seg(920, () => y0);
-    } else if (ch === 'X') { c.gate = { x: x + 300 }; seg(1100, () => y0); }
-    else if (ch === 'E') {
-      const box = x + 820;
-      c.end = { kind: 'end', sign: x, box, buffer: box + 210, hold: 0, past: 0, t: 0, crashes: 0, gold: false };
-      c.hz.push(c.end);
-      seg(1500, () => y0);
-    }
-  }
-  seg(1600, () => y);
-  c.gy = Float32Array.from(ys);
-  c.len = x;
-  return c;
+/* ---------- the way ---------- */
+function hcCourse() {
+  // [x, y, kind]: 'lip' = the rail keeps climbing into the air here, 'gap' = nothing between this node and the next, 'land' = the rails begin again, falling
+  // (two parts were put in later: SH moves what comes after Tumbleweed Flats and after Candle Grade)
+  const SH = x => x + (x >= 12640 ? 4600 : 0) + (x >= 33955 ? 5600 : 0), N = [[-900, 1200], [900, 1200], [1500, 1150], [2150, 1210], [2800, 1190], [3300, 1210], [4350, 1210], [4850, 1070], [5350, 1230], [5850, 1050], [6420, 1250], [6900, 1150, 'lip'], [7150, 1170, 'land'], [7560, 1240], [8100, 1000], [8700, 1270], [9150, 1090], [9600, 1260],
+    [10100, 1010], [10700, 1290], [11100, 1160, 'lip'], [11500, 1200, 'land'], [11950, 1280], [12700, 1270], [13400, 1310], [14200, 1260], [15000, 1330], [15900, 1280], [16800, 1340], [17500, 1340], [19000, 1364], [20500, 1340], [21200, 1290], [21900, 1350], [22600, 1280], [23300, 1340], [23900, 1340],
+    [24800, 1210], [27700, 1210], [28500, 1050], [29150, 960], [29900, 770], [30300, 756], [31700, 1290], [32050, 1130, 'lip'], [33350, 1210, 'land'], [33950, 1400], [34600, 1410], [35200, 1340], [35900, 1420], [36500, 1380], [37000, 1430], [39600, 1430]].map(([x, y, k]) => [SH(x), y + (x >= 33955 ? 560 : 0), k]);
+  const ins = (x, ...L) => N.splice(N.findIndex(n => n[0] > x), 0, ...L); ins(12200, [13100, 1240], [13900, 1280], [14700, 1250], [15600, 1290], [16500, 1262]); ins(38600, [39250, 1420], [40050, 1640], [41050, 1650], [41700, 1810], [42750, 1820], [43300, 1960], [44250, 1968]);
+  const at = x => { let a = 0, b = N.length - 1; if (x <= N[0][0]) return 0; if (x >= N[b][0]) return b - 1; while (b - a > 1) { const m = (a + b) >> 1; if (N[m][0] <= x) a = m; else b = m; } return a; };
+  const raw = x => { const i = at(x), A = N[i], B = N[i + 1], u = clamp((x - A[0]) / (B[0] - A[0]), 0, 1), d = B[1] - A[1]; if (B[2] === 'lip') return A[1] + d * u * u; if (B[2] === 'land') return A[1] + d * u; if (A[2] === 'land') return A[1] + d * (1 - (1 - u) * (1 - u)); return A[1] + d * (1 - Math.cos(u * Math.PI)) / 2; };
+  const gaps = []; N.forEach((n, i) => { if (n[2] === 'lip') gaps.push({ a: n[0], b: N[i + 1][0], ya: n[1], yb: N[i + 1][1] }); });
+  Object.assign(gaps[0], { need: 340, back: 6100, name: 'Broken bridge!' }); Object.assign(gaps[1], { need: 420, back: 10250, name: 'Broken bridge!' }); Object.assign(gaps[2], { need: 540, back: SH(30500), g: 640, big: true });
+  const W0 = { N, raw, gaps, f: x => (gaps.some(g => x > g.a && x < g.b) ? Infinity : raw(x)), SH, end: SH(38000), trestle: [17620, 20380].map(SH), tunnel: [12900, 17150].map(SH), points: SH(23900), weeds: [13500, 13980, 14420, 14700, 15240, 15460, 15900, 16240, 16420], bends: [[40120, 41020, 330], [41760, 42720, 300], [43360, 44200, 280]].map(([a, b, max]) => ({ a, b, max })),
+    slope: x => Math.atan2(raw(x + 5) - raw(x - 5), 10) };
+  W0.mail = []; const hook = (...L) => L.map(SH).forEach(x => W0.mail.push({ x, y: raw(x) - 121, hook: true })), bal = (...L) => L.forEach(([x, y]) => W0.mail.push({ x: SH(x), y })); for (const x of [13200, 16900, 39100, 41400, 43050]) W0.mail.push({ x, y: raw(x) - 121, hook: true });
+  hook(1500, 2500, 3050, 4850, 7900, 9150, 12450, 18300, 19700, 24500, 28300, 29500, 35200, 36500); bal([7030, 1010], [11300, 1010], [25500, 830], [26450, 820], [27250, 840], [32450, 850], [32700, 800], [32950, 830], [33200, 920]);
+  W0.beams = [13250, 13800, 14500, 15250, 16100, 16750].map(SH).map(x => ({ x, y: raw(x) }));
+  W0.levers = [[21250, 0], [21650, 1], [22200, 0], [22600, 1], [23150, 0], [23500, 1]].map(([x, k]) => [SH(x), k]).map(([x, k]) => ({ x, k, y: raw(x) - 123 }));
+  W0.cows = [{ x: 3780, n: 4 }]; W0.geysers = [[25500, 0], [25980, 1.4], [26450, 2.6], [26860, 0.8], [27250, 2]].map(([x, ph]) => [SH(x), ph]).map(([x, ph]) => ({ x, ph, y: raw(x) }));
+  W0.places = [[-900, 'Sunup Station', 'The mail has to be in Silver Town tonight'], [4300, 'Rattlesnake Hills'], [12750, "The Old Duke's Tunnel"], [17550, 'The Long Trestle'], [24300, 'Boiling Flats'], [27900, 'Lookout Hill'], [33960, 'Silver Town']].map(q => [SH(q[0]), ...q.slice(1)]); W0.places.push([12500, 'Tumbleweed Flats'], [38900, 'Candle Grade', 'Both brakes!']); W0.places.sort((a, b) => a[0] - b[0]);
+  W0.look = [[-900, 'west', 'dawn'], [2600, 'west', 'dawn'], [5200, 'west', 'noon'], [12500, 'west', 'noon'], [17000, 'gulch', 'gold'], [20600, 'gulch', 'gold'], [24500, 'west', 'gold'], [28600, 'gulch', 'dusk'], [33000, 'gulch', 'dusk'], [34300, 'silver', 'night'], [40000, 'silver', 'night']].map(q => [SH(q[0]), q[1], q[2]]); W0.look.splice(W0.look.findIndex(q => q[0] > 17000), 0, [13600, 'west', 'dust'], [16600, 'west', 'dust']); W0.look.splice(W0.look.findIndex(q => q[0] > 38700), 0, [39000, 'gulch', 'night'], [43900, 'gulch', 'night']);
+  // where the Duke goes after the points: down the other line, in front
+  W0.duke = x => (x < W0.points ? raw(x) : 1340 + 130 * (1 - Math.cos(clamp((x - W0.points) / 900, 0, 1) * Math.PI)) / 2);
+  // the land under the rails
+  const G0 = 17, floors = [], cut = [...gaps.map(g => [g.a, g.b]), W0.trestle].sort((p, q) => p[0] - q[0]); let from = -900;
+  for (const [a, b] of [...cut, [SH(39600), SH(39600)]]) { const L = from > -900 ? [[from - 26, 2700], [from + 34, 2100], [from - 14, 1660], [from + 10, raw(from) + 150], [from - 10, raw(from) + G0]] : [[-900, 1217]]; for (let x = from + 60; x < a - 30; x += 60) L.push([x, raw(x) + G0]); if (a < SH(39000)) L.push([a + 4, raw(a) + G0], [a - 12, raw(a) + 150], [a + 20, 1660], [a - 30, 2100], [a + 24, 2700]); else L.push([SH(39600), raw(SH(39600)) + G0]); floors.push(L); from = b; }
+  const [ta, tb] = W0.tunnel, roof = []; for (let x = ta; x <= tb; x += 120) roof.push([x, raw(x) - 214 - 26 * Math.sin(x * 0.013) - (x === ta || x > tb - 120 ? -16 : 0)]); const top = [[tb + 40, 1060], [tb - 60, 900], [tb - 420, 760], [SH(16200), 690], [SH(15400), 560], [SH(14600), 600], [SH(13900), 520], [SH(13400), 640], [ta + 160, 800], [ta - 50, 960]]; W0.roof = x => raw(x) - 214 - 26 * Math.sin(x * 0.013);
+  const deep = West.deep({ y: raw, from: -500, to: SH(39500), every: 390, depth: [118, 176], skip: [...cut, [SH(24300), SH(24300)]] }); W0.lamps = deep.lamps;
+  W0.land = Crag.make({ key: 'hcLand', floors, rocks: [[...roof, ...top]], seed: 4, wob: 3, zoom: 1.12, step: 20, dark: 0.62, under: deep.under,
+    pal: x => (x > SH(24400) && x < SH(28000) ? { col: '#c9905e', deep: '#4a2238', stone: '#ecc490', rim: '#fff0c8', top: '#f6e0b0', top2: '#d8a468', cover: 10 } : WEST_ROCK),
+    grow: [{ every: 300, up: 0.9, box: 130, s: [54, 112], from: 700, to: 12300, y0: 900, paint: (c, z, R) => West.cactus(c, z, R) }, { every: 340, up: 0.9, box: 130, s: [54, 112], from: SH(20800), to: SH(24300), paint: (c, z, R) => West.cactus(c, z, R) }, { every: 230, up: 0.8, box: 120, s: [40, 104], from: SH(12950), to: SH(17000), y1: 1000, paint: (c, z, R) => West.cactus(c, z, R) }, { every: 260, up: 0.84, box: 130, s: [50, 100], from: SH(27900), to: SH(31400), paint: (c, z, R) => West.cactus(c, z, R) },
+      { every: 90, up: 0.8, box: 40, s: [12, 26], paint: (c, z, R) => (R() < 0.6 ? West.scrub(c, z, R) : R() < 0.5 ? West.agave(c, z, R) : Brush.rock(c, 0, 5, z * 1.3, { col: '#cf7a4c' }, R.int(1, 40))) }, { every: 120, up: -0.7, box: 70, s: [20, 56], from: SH(12900), to: SH(17150), paint: (c, z, R) => { c.fillStyle = '#8a4434'; c.beginPath(); c.moveTo(-z * 0.26, 4); c.lineTo(R(-3, 3), -z); c.lineTo(z * 0.26, 4); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,190,130,0.3)'; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, -z * 0.92); c.lineTo(z * 0.24, 4); c.closePath(); c.fill(); } }] });
+  // what stands beside the line: [x, kind, option, dy]
+  const D = W0.deco = [], at2 = (x, k, o = 0, dy = 6) => D.push({ x, k, o, y: raw(x) + dy }), put = (x, k, o, dy) => at2(SH(x), k, o, dy);
+  put(-300, 'station', 'SUNUP'); put(330, 'tank'); for (const [x, k] of [[-560, 1], [-480, 2], [-110, 3], [-60, 0], [20, 5], [130, 4], [420, 6], [470, 7]]) put(x, 'folk', k); put(560, 'crate'); put(604, 'barrel'); put(1160, 'pump'); put(1950, 'wagon'); put(2010, 'folk', 2); put(2700, 'skull');
+  for (const [x, k] of [[3480, 1], [3530, 5], [4010, 6]]) put(x, 'folk', k); put(3620, 'gate'); put(3940, 'gate', 1); put(5600, 'pump'); put(6240, 'sign', 'FAST!'); put(6640, 'sign', 'BRIDGE OUT'); put(7340, 'folk', 3); put(8400, 'skull'); put(8940, 'wagon'); put(10380, 'sign', 'FASTER!'); put(10860, 'sign', 'BRIDGE OUT'); put(11700, 'folk', 4); put(11760, 'folk', 1); put(12340, 'tank'); put(12640, 'sign', 'DUCK!');
+  put(17420, 'sign', 'LONG TRESTLE'); put(20650, 'tank'); put(20980, 'sign', 'POINTS'); put(24400, 'skull'); put(25200, 'sign', 'GEYSERS'); for (const [x, k] of [[25700, 0], [26200, 6], [27050, 2]]) put(x, 'folk', k); put(28000, 'pump'); put(28900, 'folk', 5); put(30240, 'lookout'); put(30180, 'folk', 0); put(30330, 'folk', 6); put(30640, 'sign', 'HOLD ON!'); put(33700, 'folk', 1); put(33760, 'folk', 2);
+  [['HATS', 0], ['SALOON', 1], ['BANK', 2], ['BAKERY', 3], ['BATHS', 4], ['SMITH', 5], ['STORE', 0], ['HOTEL', 1], ['MUSIC', 3]].forEach(([n, k], i) => put(34500 + i * 292 + (i % 2) * 20, 'front', { n, k, w: 210 + (i * 37) % 50, h: 176 + (i * 53) % 70 }, 8)); for (let i = 0; i < 16; i++) put(34420 + i * 170 + (i * 61) % 90, 'folk', i + 1); for (let i = 0; i < 9; i++) put(34660 + i * 300, 'lamp');
+  put(37560, 'station', 'SILVER TOWN'); [['MAYOR', 3], ['TOYS', 4], ['CAFE', 5], ['PIANOS', 2]].forEach(([n, k], i) => put(38640 + i * 270, 'front', { n, k, w: 220, h: 190 + (i * 41) % 60 }, 8)); for (let i = 0; i < 4; i++) put(38510 + i * 260, 'lamp'); for (let i = 0; i < 12; i++) put(37250 + i * 64 + (i % 3) * 12, 'folk', i + 2); put(38330, 'hay'); put(38420, 'buffer');
+  at2(12900, 'sign', 'TUMBLEWEEDS'); for (const [x, k] of [[13350, 'skull'], [14100, 'wagon'], [15000, 'fence'], [15700, 'pump'], [16100, 'fence'], [16760, 'wagon']]) at2(x, k); at2(39020, 'sign', 'STEEP!'); for (const b of W0.bends) { at2(b.a - 330, 'sign', 'BEND'); for (let x = b.a - 40; x < b.b; x += 150) at2(x, 'red'); at2((b.a + b.b) / 2, 'folk', Math.round(b.a / 100) % 7); }
+  for (let x = 650; x < SH(33000); x += 420) if (!cut.some(([a, b]) => x > a - 70 && x < b + 70) && !(x > SH(12700) && x < SH(17400)) && !(x > SH(24800) && x < SH(27600))) at2(x, 'pole'); D.sort((a, b) => a.x - b.x);
+  return W0;
 }
-// the rail height at x (world px, y down)
-function handcarY(st, x) {
-  const c = st.c, a = c.gy, f = (x - c.x0) / 2, i = Math.floor(f);
-  if (i < 0) return a[0];
-  if (i >= a.length - 1) return a[a.length - 1];
-  return a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-// downhill is positive (dy/dx, y down)
-const handcarSlope = (st, x) => (handcarY(st, x + 6) - handcarY(st, x - 6)) / 12;
-// the ground under the track (an embankment; creeks and canyons dip away under bridges)
-function handcarTerrain(st, x) {
-  let y = handcarY(st, x) + 10;
-  for (const s of st.c.spans) {
-    if (x <= s.x0 - 70 || x >= s.x1 + 70) continue;
-    const e = s.kind === 'creek' ? 60 : 90, d = s.kind === 'creek' ? 96 : 520;
-    const u = clamp(Math.min(x - (s.x0 - 70), (s.x1 + 70) - x) / e, 0, 1);
-    y += d * handcarSmooth(u);
-  }
-  return y;
-}
+let _hcw = null;
+const HCW = () => _hcw || (_hcw = hcCourse());
 
-// each player's own keys, for prompts and the HUD (a player with a controller is shown its buttons)
-function handcarKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'pump') return pad ? glyph('act') : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'brake') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  return '';
-}
-// 1-player mode: the computer's own job gets no key hints or prompts (it knows its job)
-const handcarQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-// which end a player grips (0 back, 1 front), and who grips an end
-const handcarEnd = (st, id) => (id === st.back ? 0 : 1);
-const handcarAt = (st, end) => (end === 0 ? st.back : 1 - st.back);
-
-/* ---------- a stretch (one room) ---------- */
-function handcarRoom(st, L, k) {
-  const def = L.def;
-  st.k = k; st.back = def.back || 0; st.title = def.title || '';
-  st.c = handcarCompile(def);
-  for (const h of st.c.hz) if (st.goldKind[h.kind]) h.gold = true;
-  st.stats.roomT[k] = null;
-  st.sacksN += st.c.hz.filter(h => h.kind === 'mail').length;
-  st.x = 0; st.v = 0; st.cp = { x: 0 };
-  st.hd = -1; st.down = 1;               // the handle: hd +1 = back end down; down = which end is down (front, so the back pumps first)
-  st.lastPushT = -9; st.lastPusher = -1; st.gap = 0; st.prevGap = 0; st.streak = 0; st.jamT = 0; st.clunkT = [0, 0]; st.clunkN = [0, 0];
-  st.prevDown = [true, true]; st.braking = [false, false]; st.bob = [0, 0];
-  st.state = 'ride'; st.oops = null; st.swap = null; st.fin = null; st.wob = 0; st.tilt = 0; st.held = null; st.stallArm = false; st.brakeT = [0, 0];
-  st.roomT = 0; st.segStart = G.time; st.inT = [-99, -99]; st.waitT = 0;
-  st.cam = { x: st.x - HANDCAR.camLead, y: handcarY(st, 0) - HANDCAR.camY };
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null; st.clackD = 0; st.squealT = 0;
-  st.sackFly = null;
-  handcarMirror(st);
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function handcarStep(st, dt) {
-  if (!st.c) return;
-  const ps = G.players;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[k].pendingJump) st.inT[k] = G.time;
-  }
-  st.roomT += dt;
-  if (G.introT > 0) {
-    for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-    st.prevDown = [true, true];
-  } else if (st.state === 'ride') handcarRide(st, dt);
-  else {
-    // (presses while the crew pushes, at the arch or at the finish don't wait for later)
-    for (const p of ps) { p.pendingJump = false; p.pendingAct = false; st.prevDown[p.id] = p.input.down; st.braking[p.id] = false; }
-    if (st.state === 'oops') handcarOopsStep(st, dt);
-    else if (st.state === 'swap') { if (handcarSwapStep(st, dt)) return; }
-    else if (st.state === 'finish') { if (handcarFinStep(st, dt)) return; }
-  }
-  handcarHandle(st, dt);
-  handcarCam(st, dt);
-  handcarFx(st, dt);
-  handcarMirror(st);
-}
-function handcarRide(st, dt) {
-  const H = HANDCAR, ps = G.players;
-  // presses: ▼ (a fresh press) or the action pushes your end down; ▲ (held) brakes
-  for (const p of ps) {
-    const i = p.input, fresh = (i.down && !st.prevDown[p.id]) || p.pendingAct;
-    st.prevDown[p.id] = i.down;
-    st.braking[p.id] = !!(i.jump || i.up);
-    p.pendingJump = false; p.pendingAct = false;
-    if (fresh) handcarPush(st, p.id);
-  }
-  if (st.jamT > 0) st.jamT -= dt;
-  if (G.time - st.lastPushT > 1.5) st.streak = 0;
-  const nB = (st.braking[0] ? 1 : 0) + (st.braking[1] ? 1 : 0);
-  handcarPhysics(st, dt, nB);
-  handcarHazards(st, dt);
-  if (st.state !== 'ride') return;
-  // flags, the swap arch
-  for (const f of st.c.flags) if (!f.on && st.x > f.x) {
-    f.on = true; st.cp = { x: f.x + 40 };
-    Sfx.play('handcarFlag'); handcarPop(st, f.x, handcarY(st, f.x) - 120, 'Checkpoint!', '#ffe7a8', 22);
-  }
-  if (st.c.gate && st.x > st.c.gate.x) { handcarStartSwap(st); return; }
-  handcarHelp(st, dt);
-  handcarNudges(st, dt);
-}
-// one player's push on the handle
-function handcarPush(st, id) {
-  const H = HANDCAR, e = handcarEnd(st, id), now = G.time;
-  if (st.jamT > 0) return;
-  if (st.down === e) {
-    // your end is already down: nothing happens
-    st.clunkT[id] = 0.3; st.stats.clunks[id]++;
-    Sfx.play('handcarClunk');
-    if (!handcarQuiet(id)) handcarPop(st, ...handcarGripXY(st, e, -26), 'Clunk!', '#e9d29a', 18);
-    st.clunkN[id] = (st.clunkN[id] || 0) + 1;
-    if (st.clunkN[id] >= 2) { st.clunkN[id] = 0; handcarHint(st, id, 'Wait! ' + NAMES[1 - id] + '\'s end is up. Take turns!'); }
-    return;
-  }
-  if (now - st.lastPushT < H.jamWin) {
-    // both pushed at the same moment: the handle jams for a beat
-    st.jamT = H.jamT; st.stats.jams++;
-    st.v = Math.max(0, st.v - (st.lastDV || 0) * 0.5);
-    Sfx.play('handcarJam'); handcarPop(st, st.x, handcarY(st, st.x) - 130, 'Jammed!', '#ffffff', 24);
-    G.shake = reduceMotion ? 0 : 0.12;
-    for (const k of [0, 1]) handcarHint(st, k, 'One at a time! ' + NAMES[st.back] + ', ' + NAMES[1 - st.back] + ', ' + NAMES[st.back] + '...');
-    st.streak = 0;
-    return;
-  }
-  // a good push: the rhythm streak counts pushes spaced like the one before
-  const gap = now - st.lastPushT;
-  if (st.lastPusher >= 0 && st.lastPusher !== id && gap < 1.4) {
-    const ratio = st.gap > 0 ? gap / st.gap : 0;
-    st.streak = ratio > 0.72 && ratio < 1.38 ? st.streak + 1 : 1;
-    st.gap = gap;
-  } else { st.streak = 0; st.gap = gap < 1.4 ? gap : 0; }
-  if (st.streak > st.stats.bestStreak) st.stats.bestStreak = st.streak;
-  if (st.streak === 8 || st.streak === 24 || (st.streak > 0 && st.streak % 48 === 0)) { Sfx.play('handcarStreak'); handcarPop(st, st.x + 30, handcarY(st, st.x) - 190, 'Steady rhythm!', C.gold, 22); }
-  st.down = e; st.lastPushT = now; st.lastPusher = id; st.clunkN[id] = 0;
-  st.stats.pumps[id]++;
-  const bonus = 1 + H.streakK * Math.min(H.streakMax, st.streak);
-  const hill = handcarHillAt(st, st.x);
-  const gold = hill && hill.gold ? H.goldPush : 1;
-  const fade = st.v >= 0 ? clamp(1 - st.v / H.vTop, 0.1, 1) : 1.15;
-  let dv = H.pushV * bonus * gold * fade;
-  if (st.held) dv = 0;   // waiting for the crew or the cows: the handcar stays put
-  st.v += dv; st.lastDV = dv;
-  st.bob[id] = 1;
-  Sfx.play('handcarPump', id);
-  if (gold > 1) handcarSpark(st, ...handcarGripXY(st, e, 0), C.gold, 6);
-}
-// what a good push adds right now (the rhythm bonus, a gold hill, less the faster you go)
-function handcarPushDV(st) {
-  const H = HANDCAR, hill = handcarHillAt(st, st.x);
-  const fade = st.v >= 0 ? clamp(1 - st.v / H.vTop, 0.1, 1) : 1.15;
-  return H.pushV * (1 + H.streakK * Math.min(H.streakMax, st.streak + 1)) * (hill && hill.gold ? H.goldPush : 1) * fade;
-}
-// the hill under x (with a run-up before it, so a gold push helps on the way in)
-function handcarHillAt(st, x) { return st.c.hills.find(h => x > h.x0 - 160 && x < h.x1 + 20) || null; }
-
-/* ---------- the handcar: one dimension along the rails ---------- */
-function handcarPhysics(st, dt, nB) {
-  const H = HANDCAR, s = handcarSlope(st, st.x);
-  let v = st.v;
-  const v0 = v;
-  // gravity along the slope, rolling resistance and air drag
-  let a = H.gS * s;
-  if (Math.abs(v) > 0.5) a -= Math.sign(v) * (H.roll + H.drag * Math.abs(v));
-  // the brake: both players full, one half
-  const bk = H.brake * nB / 2;
-  if (st.wob > 0) { st.wob -= dt; a -= Math.sign(v) * 260; }
-  v += a * dt;
-  if (bk > 0 && v !== 0) { const dv = bk * dt; v = Math.abs(v) <= dv ? 0 : v - Math.sign(v) * dv; }
-  // standing still: friction (or the brake) holds it on a gentle slope
-  if (Math.abs(v) < 4 && Math.abs(v0) < 4 && Math.abs(H.gS * s) < H.roll + bk + 2) v = 0;
-  if (Math.sign(v) !== Math.sign(v0) && v0 !== 0 && Math.abs(H.gS * s) < H.roll + 2) v = 0;
-  v = clamp(v, H.vBack, H.vMax);
-  if (st.held) v = Math.min(v, 0);
-  st.v = v;
-  st.x += v * dt;
-  // (the start of each stretch has a buffer behind it)
-  if (st.x < -200) { st.x = -200; st.v = Math.max(0, st.v); }
-  // rail clack and brake squeal
-  st.clackD += Math.abs(v) * dt;
-  if (st.clackD > 120) { st.clackD = 0; if (Math.abs(v) > 40) Sfx.play('handcarClack'); }
-  if (nB && Math.abs(v) > 30) {
-    st.squealT -= dt;
-    if (st.squealT <= 0) { st.squealT = 0.32; Sfx.play('handcarSqueal', nB); }
-    if (Math.random() < dt * 30 * nB) {
-      const w = handcarWheelXY(st, Math.random() < 0.5 ? -1 : 1);
-      handcarPart(st, w.x, w.y + 8, -v * 0.3 + (Math.random() - 0.5) * 80, -40 - Math.random() * 80, 0.35, Math.random() < 0.5 ? '#ffd36b' : '#ff9a4a', 2 + Math.random() * 2, 500, 'spark');
-    }
-  } else st.squealT = 0;
-  // a hill: rolling back counts as a stall (for the gold push)
-  const hill = handcarHillAt(st, st.x);
-  if (hill && st.x > hill.x0) {
-    if (st.v > 15) st.stallArm = true;
-    if (st.stallArm && st.v < -10 && G.time - (hill.lastStall || -9) > 3) {
-      st.stallArm = false; hill.stalls++; st.stats.stalls++; hill.lastStall = G.time;
-      handcarPop(st, st.x, handcarY(st, st.x) - 130, 'Rolling back!', '#ffe7a8', 22);
-      Sfx.play('handcarRollBack');
-      const both = G.time - st.inT[0] < HANDCAR.tryWin && G.time - st.inT[1] < HANDCAR.tryWin;
-      if (both && hill.stalls >= HANDCAR.stallHelp && !hill.gold) {
-        hill.gold = true; st.stats.helps++;
-        handcarMsg(st, 'Gold push! Bigger pumps up this hill', C.gold, 3.8); Sfx.play('handcarHelp');
-      } else for (const k of [0, 1]) handcarHint(st, k, 'Quick turns up the hill! Pump, pump, pump!');
-    }
-  } else st.stallArm = false;
-}
-
-/* ---------- broken track, curves, cows, mail stations, the town station ---------- */
-function handcarHazards(st, dt) {
-  const H = HANDCAR, front = st.x + H.half;
-  st.held = null; st.tilt = 0;
-  for (const hz of st.c.hz) {
-    if (hz.kind === 'fix') {
-      if (hz.state === 'fixing') {
-        hz.t += dt;
-        // (the speedy crew starts early: the handcar only waits if it gets there before they're done)
-        if (front > hz.flag - H.fixZone) { st.held = hz; st.v = 0; if (front > hz.buffer) st.x = hz.buffer - H.half; }
-        if (Math.floor(hz.t * 3.2) !== Math.floor((hz.t - dt) * 3.2) && hz.t > 0.6 && hz.t < H.fixT - 0.3) Sfx.play('handcarHammer');
-        if (hz.t >= H.fixT) {
-          hz.state = 'fixed'; hz.t = 0; st.held = null;
-          Sfx.play('handcarFixed'); handcarPop(st, hz.flag, handcarY(st, hz.flag) - 150, 'All clear!', '#a8f0a0', 26);
-          for (let i = 0; i < 12; i++) handcarSpark(st, hz.gap, handcarY(st, hz.gap) - 4, i % 2 ? C.gold : '#ffffff', 1);
-        }
-      } else if (hz.state === 'broken') {
-        if (hz.speedy && front > handcarSignX(hz) - 200) { hz.state = 'fixing'; hz.t = H.fixT * 0.4; hz.early = true; Sfx.play('handcarWhistle'); continue; }
-        if (front > hz.flag - H.fixZone && front < hz.buffer + 2 && Math.abs(st.v) < 6) {
-          hz.state = 'fixing'; hz.t = 0; st.v = 0; st.held = hz; st.stats.stops++;
-          Sfx.play('handcarWhistle');
-          handcarPop(st, hz.flag, handcarY(st, hz.flag) - 150, front > hz.flag ? 'Phew! Just in time!' : 'Good stop!', '#a8f0a0', 24);
-        } else if (front >= hz.buffer) {
-          if (st.v > 45) { hz.crashes++; handcarStartOops(st, 'fix', hz); return; }
-          st.x = hz.buffer - H.half; st.v = 0;
-        }
-      } else if (hz.state === 'fixed') hz.t += dt;
-    } else if (hz.kind === 'curve') {
-      // over the limit the handcar starts to tip (hz.tilt 0..1, drawn): brake within about half a second and it settles
-      // back; far too fast (or still too fast) is a Whoa
-      const inC = front > hz.x0 && st.x < hz.x1;
-      if (inC && !hz.hit) {
-        const over = st.v - hz.vMax;
-        hz.tilt = over > 0 ? hz.tilt + dt * (0.8 + over / 45) : Math.max(0, hz.tilt - dt * 2);
-      } else hz.tilt = Math.max(0, hz.tilt - dt * 2);
-      if (hz.tilt > 0.2 && !hz.warned) { hz.warned = true; handcarPop(st, st.x, handcarY(st, st.x) - 140, 'Too fast! Brake!', '#ffe7a8', 24); Sfx.play('handcarRollBack'); }
-      if (!inC) hz.warned = false;
-      st.tilt = Math.max(st.tilt, hz.tilt);
-      if (inC && !hz.hit && (hz.tilt >= 1 || st.v > hz.vMax * H.curveHard)) {
-        hz.hit = true; hz.crashes++; st.stats.whoas++; hz.tilt = 0;
-        st.v = Math.min(st.v, hz.vMax * 0.35); st.wob = 1.3; st.streak = 0;
-        Sfx.play('handcarWhoa'); handcarPop(st, st.x, handcarY(st, st.x) - 140, 'Whoa!', '#ffffff', 34);
-        rumble(0, 0.3, 0.5, 200); rumble(1, 0.3, 0.5, 200);
-        for (const k of [0, 1]) handcarHint(st, k, 'Too fast for the curve! Brake at the SLOW sign');
-        handcarCrashHelp(st, hz);
-      }
-      if (st.x > hz.x1) { hz.passed = true; hz.hit = false; }
-    } else if (hz.kind === 'cows') {
-      if (hz.state === 'idle' && front > hz.cx - H.cowTrig) { hz.state = 'walk'; hz.t = 0; Sfx.play('handcarMoo'); }
-      if (hz.state === 'walk') {
-        hz.t += dt;
-        if (hz.t >= H.cowWalk + 0.9) { hz.state = 'done'; }
-      }
-      if (handcarCowsBlock(hz) && front > hz.cx - 78 && st.x < hz.cx + 40) {
-        st.held = hz;
-        if (st.v > 50 && !hz.bumped) {
-          hz.bumped = true; hz.crashes++; st.stats.moos++;
-          Sfx.play('handcarMoo'); handcarPop(st, hz.cx, handcarY(st, hz.cx) - 120, 'Moo! Whoops!', '#ffffff', 28);
-          rumble(0, 0.25, 0.4, 160); rumble(1, 0.25, 0.4, 160);
-          for (const k of [0, 1]) handcarHint(st, k, 'Brake for the cows! Both hold the brake');
-          handcarCrashHelp(st, hz);
-        }
-        st.x = Math.min(st.x, hz.cx - 78 - H.half); st.v = st.v > 50 ? -30 : Math.min(0, st.v);
-      }
-    } else if (hz.kind === 'mail') {
-      hz.t += dt;
-      if (hz.state !== 'wait') continue;
-      if (Math.abs(st.x - hz.box) <= H.mailTol && Math.abs(st.v) < 5) {
-        hz.hold += dt;
-        if (hz.hold >= H.mailHold) {
-          hz.state = 'got'; hz.t = 0; st.sacks++; st.stats.stops++;
-          st.sackFly = { x: hz.box + 30, y: handcarY(st, hz.box) - 120, t: 0 };
-          Sfx.play('handcarSack'); handcarPop(st, hz.box, handcarY(st, hz.box) - 160, 'Mail sack! ' + st.sacks, C.gold, 26);
-        }
-      } else hz.hold = 0;
-      // stopped a little past the box: the station hand pushes the handcar back (there is no reverse)
-      if (st.x > hz.box + H.mailTol && Math.abs(st.v) < 3) { hz.past = (hz.past || 0) + dt; if (hz.past > H.backT) { hz.past = 0; handcarStartOops(st, 'back', hz); return; } }
-      else hz.past = 0;
-      if (st.x > hz.box + H.mailTol + 50) {
-        hz.state = 'missed'; hz.t = 0;
-        handcarPop(st, hz.box, handcarY(st, hz.box) - 150, 'Missed the mail!', '#ffe7a8', 22);
-        for (const k of [0, 1]) handcarHint(st, k, 'Next station: both brake and stop in the box!');
-      }
-    } else if (hz.kind === 'end') {
-      hz.t += dt;
-      const etol = hz.gold ? H.endTolGold : H.endTol;
-      // (after 3 overshoots a gold hay bale at the end of the box stops the handcar in it, softly)
-      if (hz.crashes >= H.hayHelp && st.x + H.half >= hz.box + etol - 12 + H.half && st.v > 0) {
-        if (!hz.hayHit) { hz.hayHit = true; Sfx.play('handcarBoing'); handcarPop(st, st.x + 80, handcarY(st, st.x) - 120, 'Boing! Hay bale!', C.gold, 26); }
-        st.x = hz.box + etol - 12; st.v = 0;
-      }
-      if (Math.abs(st.x - hz.box) <= etol && Math.abs(st.v) < 5) {
-        hz.hold += dt;
-        if (hz.hold >= H.endHold) { handcarStartFinish(st); return; }
-      } else hz.hold = 0;
-      if (front >= hz.buffer) {
-        if (st.v > 45) { hz.crashes++; handcarStartOops(st, 'end', hz); return; }
-        st.x = hz.buffer - H.half; st.v = 0;
-      }
-      // stopped past the box: the station master pushes the handcar back
-      if (st.x > hz.box + etol && Math.abs(st.v) < 3) { hz.past += dt; if (hz.past > H.backT) { hz.past = 0; handcarStartOops(st, 'back', hz); return; } }
-      else hz.past = 0;
-    }
-  }
-}
-// cows on the track (each cow walks from behind the track to in front of it, a little after the one before)
-function handcarCowZ(hz, i) {
-  if (hz.state === 'idle') return -1;
-  if (hz.state === 'done') return 1.3;
-  const u = clamp((hz.t - 0.3 - i * 0.45) / (HANDCAR.cowWalk - 1.2), 0, 1);
-  return -1 + 2.3 * u;
-}
-function handcarCowsBlock(hz) {
-  if (hz.state !== 'walk') return false;
-  for (let i = 0; i < 3; i++) { const z = handcarCowZ(hz, i); if (z > -0.6 && z < 0.6) return true; }
-  return false;
-}
-// (crashes count for each place, and for each kind of place over the whole level: two Whoas at curves make every later
-// curve's sign gold too)
-function handcarCrashHelp(st, hz) {
-  const both = G.time - st.inT[0] < 8 && G.time - st.inT[1] < 8;
-  if (!both) return;
-  st.crashKind[hz.kind] = (st.crashKind[hz.kind] || 0) + 1;
-  if (hz.kind === 'fix' && hz.crashes >= HANDCAR.crewHelp && !hz.speedy) {
-    hz.speedy = true; st.stats.helps++;
-    handcarMsg(st, 'Speedy crew! They fix this track before you get there', C.gold, 4); Sfx.play('handcarHelp');
-    return;
-  }
-  if (hz.kind === 'end') {
-    if (!hz.gold && hz.crashes >= HANDCAR.crashHelp) { hz.gold = true; st.stats.helps++; handcarMsg(st, 'Gold box! Stop anywhere in the big gold box', C.gold, 4); Sfx.play('handcarHelp'); }
-    else if (hz.crashes === HANDCAR.hayHelp) { st.stats.helps++; handcarMsg(st, 'Gold hay bale! It stops you right in the box', C.gold, 4); Sfx.play('handcarHelp'); }
-    return;
-  }
-  if ((hz.crashes >= HANDCAR.crashHelp || st.crashKind[hz.kind] >= HANDCAR.crashHelp) && !st.goldKind[hz.kind]) {
-    st.goldKind[hz.kind] = true; st.stats.helps++;
-    for (const h of st.c.hz) if (h.kind === hz.kind) h.gold = true;
-    handcarMsg(st, 'Gold signs! They flash early: start braking at the gold line', C.gold, 4);
-    Sfx.play('handcarHelp');
-  }
-}
-// where the warning sign stands (a gold sign stands much earlier)
-const handcarSignX = hz => hz.sign - (hz.gold ? HANDCAR.goldLead : 0);
-
-/* ---------- fails: the friendly work crew pushes you back ---------- */
-function handcarStartOops(st, kind, hz) {
-  const H = HANDCAR;
-  st.state = 'oops';
-  let toX = st.cp.x;
-  if (kind === 'end' || kind === 'back') toX = hz.box - (kind === 'back' ? (hz.kind === 'mail' ? 300 : 380) : 480);
-  else if (hz) toX = Math.min(toX > handcarSignX(hz) - 1400 ? toX : handcarSignX(hz) - 400, handcarSignX(hz) - 150);
-  st.oops = { kind, t: 0, x0: st.x, toX, hz: hz || null };
-  st.v = 0; st.streak = 0; st.jamT = 0;
-  if (kind === 'back') { handcarPop(st, st.x, handcarY(st, st.x) - 130, 'Back it up a bit!', '#ffe7a8', 24); Sfx.play('handcarWhistle'); }
-  else {
-    st.stats.oops++;
-    handcarPop(st, st.x, handcarY(st, st.x) - 130, 'Whoops!', '#ffd0a0', 34); Sfx.play('handcarWhoops');
-    G.shake = reduceMotion ? 0 : 0.2; rumble(0, 0.4, 0.5, 220); rumble(1, 0.4, 0.5, 220);
-    for (const k of [0, 1]) handcarHint(st, k, kind === 'fix' ? 'Stop before the red flag! Both hold the brake' : 'Brake earlier and stop in the box!', 3.4);
-    if ((kind === 'fix' || kind === 'end') && hz) handcarCrashHelp(st, hz);
-  }
-}
-function handcarOopsStep(st, dt) {
-  const o = st.oops;
-  o.t += dt;
-  // 0-0.7 s: a soft bump (boing); then the crew walks up and pushes the handcar back along the rails
-  if (o.t < 0.7) { st.v = 0; return; }
-  const u = handcarSmooth(clamp((o.t - 0.9) / (HANDCAR.oopsT - 1.2), 0, 1));
-  st.x = handcarLerp(o.x0, o.toX, u); st.v = 0;
-  if (o.t >= HANDCAR.oopsT) {
-    st.x = o.toX; st.state = 'ride'; st.oops = null;
-    handcarPop(st, st.x, handcarY(st, st.x) - 130, o.kind === 'back' ? 'Try again!' : 'Off you go!', '#ffe7a8', 22);
-    st.prevDown = [true, true];
-  }
-}
-
-/* ---------- the swap arch and the town station ---------- */
-function handcarStartSwap(st) {
-  st.state = 'swap'; st.swap = { t: 0 };
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  Sfx.play('handcarSwap'); rumble(0, 0.1, 0.4, 120); rumble(1, 0.1, 0.4, 120);
-  const g = st.c.gate;
-  for (let i = 0; i < 26; i++) { const a = -Math.PI * Math.random(); handcarPart(st, g.x, handcarY(st, g.x) - 150, Math.cos(a) * 220, Math.sin(a) * 220, 1, ['#ff6b4a', '#5b95ff', '#ffd36b', '#ffffff'][i % 4], 4, 300, 'conf'); }
-}
-function handcarSwapStep(st, dt) {
-  const sw = st.swap;
-  sw.t += dt;
-  // the handcar coasts to a stop under the arch
-  st.v = Math.max(0, st.v - 380 * dt); st.x += st.v * dt;
-  if (sw.t > 0.7 && !sw.hop) { sw.hop = true; Sfx.play('handcarHop', 0); Sfx.play('handcarHop', 1); }
-  if (sw.t >= HANDCAR.swapT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    levelClear(); return true;
-  }
-  return false;
-}
-function handcarStartFinish(st) {
-  st.state = 'finish'; st.fin = { t: 0 };
-  st.v = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  st.stats.finishT = G.time;
-  handcarPop(st, st.c.end.box, handcarY(st, st.c.end.box) - 200, 'You made it to town!', C.gold, 30);
-  Sfx.play('handcarArrive'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-}
-function handcarFinStep(st, dt) {
-  const fin = st.fin, e = st.c.end;
-  fin.t += dt;
-  [0.5, 1.0, 1.5].forEach((tt, i) => {
-    if (fin.t <= tt || fin['b' + i]) return;
-    fin['b' + i] = true; Sfx.play('handcarBell');
-    handcarPop(st, e.box + 70 + i * 80, handcarY(st, e.box) - 230 - (i % 2) * 24, 'Ding!', C.gold, 26);
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Handcar Hustle');
+  for (const k of ['map', 'rooms', 'legend', 'tip', 'roomWord']) delete LV[k];
+  Object.assign(LV, {
+    mode: 'handcar', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Handcar Hustle 2', cam: { zoom: 1.12, min: 0.62, leash: false }, act: { label: 'pump' },
+    get map() { const r = '.'.repeat(1660), L = Array(74).fill(r); L[39] = '.12' + '.'.repeat(1657); return L; },
+    legend: { pip: '<kbd>F</kbd> pump <kbd>W</kbd> hop <kbd>S</kbd> brake, duck <kbd>A</kbd><kbd>D</kbd> lean in the air', bo: '<kbd>/</kbd> pump <kbd>↑</kbd> hop <kbd>↓</kbd> brake, duck <kbd>←</kbd><kbd>→</kbd> lean in the air' },
+    howTo: ['Take turns: push your end down the moment it comes up.', 'Hop for the mail. You both have a brake.', 'Lean in the air to land on your wheels.'],
+    tip: 'Find a beat together. Gold pushes in a row make you faster and faster.',
   });
-  if (fin.t > 1.6 && !fin.conf) {
-    fin.conf = true;
-    for (let i = 0; i < 50; i++) { const a = -Math.PI * (0.15 + 0.7 * Math.random()); handcarPart(st, e.box, handcarY(st, e.box) - 140, Math.cos(a) * 300, Math.sin(a) * 300, 1.6, ['#ff6b4a', '#5b95ff', '#ffd36b', '#8fe3b0', '#ffffff'][i % 5], 4, 280, 'conf'); }
-  }
-  if (fin.t >= HANDCAR.finT && !fin.cleared) {
-    fin.cleared = true;
-    G.level.goal = { x: e.box - st.cam.x, y: handcarY(st, e.box) - 150 - st.cam.y };
-    levelClear();
-    return true;
-  }
-  return false;
-}
-
-/* ---------- gold help: the hill stalls are counted in handcarPhysics; crashes in handcarCrashHelp ---------- */
-function handcarHelp(st, dt) {
-  // the gold sign's message repeats once when you reach it, so the help is never a surprise
-  for (const hz of st.c.hz) {
-    if (!hz.gold || hz.goldSaid || !('crashes' in hz)) continue;
-    if (st.x > handcarSignX(hz) - 500 && st.x < handcarSignX(hz)) { hz.goldSaid = true; handcarMsg(st, 'Gold sign ahead! Brake at the gold line', C.gold, 3.2); }
-  }
-  void dt;
-}
-
-/* ---------- what the crew needs to do right now (the prompts, the panels and the computer read this) ----------
-   brakeA: the braking one player alone can do (the computer plans with only its own brake) */
-function handcarNeeds(st, brakeA) {
-  const H = HANDCAR, out = { what: 'pump', hz: null, dist: 9999, vAllow: H.vMax, vBrake: H.vMax, stopAt: null, wait: false, kind: null };
-  if (!st.c || st.state !== 'ride') { out.what = 'none'; return out; }
-  const front = st.x + H.half, v = st.v;
-  const bA = brakeA == null ? H.brake * 0.5 : brakeA;
-  // how much the next push would add (a push that would carry you over the limit means: coast)
-  out.dv = handcarPushDV(st);
-  // the brake you can count on here (less on a downhill run-in)
-  const slope = Math.max(0, handcarSlope(st, st.x));
-  const eff = Math.max(60, bA + H.roll - H.gS * slope);
-  let best = null;
-  for (const hz of st.c.hz) {
-    let stopAt = null, vL = 0, info = null;
-    if (hz.kind === 'fix' && hz.state !== 'fixed') {
-      if (hz.state === 'fixing' && front > hz.flag - H.fixZone) { out.what = 'waitFix'; out.wait = true; out.hz = hz; out.kind = 'fix'; return out; }
-      stopAt = hz.flag - 60 - H.half; info = 'fix';
-    } else if (hz.kind === 'curve' && !hz.passed) {
-      if (st.x > hz.x1) continue;
-      stopAt = hz.x0 - H.half; vL = hz.vMax - 22; info = 'curve';
-      if (front > hz.x0) {
-        out.kind = 'curveIn'; out.hz = hz; out.vAllow = hz.vMax - 12; out.vBrake = hz.vMax - 10;
-        out.what = v > hz.vMax - 12 ? 'brake' : v + out.dv > hz.vMax - 12 ? 'coast' : 'pump';
-        return out;
-      }
-    } else if (hz.kind === 'cows' && hz.state !== 'done') {
-      if (st.x > hz.cx + 40) continue;
-      if (hz.state === 'walk' && !handcarCowsBlock(hz) && handcarCowZ(hz, 2) > 0.6) continue;
-      if (st.held === hz) { out.what = 'waitCows'; out.wait = true; out.hz = hz; out.kind = 'cows'; return out; }
-      stopAt = hz.cx - 82 - H.half; info = 'cows';
-    } else if (hz.kind === 'mail' && hz.state === 'wait') { stopAt = hz.box; info = 'mail'; }
-    else if (hz.kind === 'end') { stopAt = hz.box; info = 'end'; }
-    if (stopAt == null) continue;
-    const d = stopAt - st.x;
-    if (info !== 'curve' && info !== 'end' && d < (info === 'mail' ? -(H.mailTol + 50) : -80)) continue;
-    if (!best || d < best.d) best = { d, hz, vL, info };
-  }
-  if (!best) return out;
-  const d = best.d;
-  out.hz = best.hz; out.kind = best.info; out.dist = d; out.stopAt = best.hz.kind === 'curve' ? null : st.x + d;
-  const vL = best.vL;
-  out.vAllow = Math.sqrt(vL * vL + 2 * 0.55 * eff * Math.max(0, d)) - 18;
-  out.vBrake = Math.sqrt(vL * vL + 2 * 0.82 * eff * Math.max(0, d));
-  const tol = best.info === 'end' ? (best.hz.gold ? H.endTolGold : H.endTol) : best.info === 'mail' ? H.mailTol : 30;
-  if ((best.info === 'end' || best.info === 'mail') && d < -tol && Math.abs(v) < 5) { out.what = 'back'; out.wait = true; return out; }
-  if (best.info === 'mail' || best.info === 'end') {
-    if (Math.abs(d) <= tol - 2 && Math.abs(v) < 5) { out.what = 'hold'; return out; }
-    if (Math.abs(d) <= tol * 0.6) { out.what = v > 4 ? 'brake' : 'hold'; return out; }
-  }
-  if (v > out.vBrake || (d < 0 && best.info !== 'curve' && v > 0)) out.what = 'brake';
-  else if (v + out.dv * (d < 600 ? 1 : 0.3) > out.vAllow) out.what = 'coast';
-  else out.what = 'pump';
-  if (best.info !== 'curve' && d < 300 && out.what === 'pump') out.what = 'creep';
-  return out;
-}
-// the gentle lessons, once each stretch, when they first matter
-function handcarNudges(st, dt) {
-  const nd = handcarNeeds(st);
-  const up = handcarAt(st, 1 - st.down);
-  // waiting a long time for the partner to pump
-  if (nd.what === 'pump' && Math.abs(st.v) < 30 && G.time - st.lastPushT > 3) {
-    st.waitT += dt;
-    if (st.waitT > 3) { st.waitT = -6; handcarHint(st, up, 'Your turn! Push ' + handcarKey(up, 'pump') + ' to pump'); }
-  } else st.waitT = Math.max(Math.min(st.waitT, 0) + dt, -6);
-  // holding the brake while it's time to roll
-  for (const k of [0, 1]) {
-    const idle = st.braking[k] && ['pump', 'creep'].includes(nd.what) && Math.abs(st.v) < 25 && !st.held;
-    st.brakeT[k] = idle ? st.brakeT[k] + dt : 0;
-    if (st.brakeT[k] > 2.5) { st.brakeT[k] = -4; handcarHint(st, k, 'Let go of the brake ' + handcarKey(k, 'brake') + ' so you can roll!'); }
-  }
-  if (nd.kind === 'fix' && nd.dist < 1400) handcarHintOnceBoth(st, 'fix' + st.k, 'Broken track! Brake and stop before the red flag');
-  if (nd.kind === 'mail' && nd.dist < 900) handcarHintOnceBoth(st, 'mail' + st.k, 'Mail stop! Brake and stop in the box');
-  if (nd.kind === 'curve' && nd.dist < 1100) handcarHintOnceBoth(st, 'curve' + st.k, 'Sharp curve! Brake to slow down');
-  if (nd.kind === 'cows' && nd.dist < 1100) handcarHintOnceBoth(st, 'cows' + st.k, 'Cows! Brake and wait for them');
-}
-function handcarHintOnceBoth(st, key, text) {
-  if (st.hinted[key]) return;
-  st.hinted[key] = true;
-  for (const k of [0, 1]) handcarHint(st, k, text, 3.2);
-}
-
-/* ---------- small helpers ---------- */
-function handcarHint(st, id, text, life) { if (handcarQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || HANDCAR.hintLife }; }
-function handcarMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function handcarPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); }
-function handcarPart(st, x, y, vx, vy, life, col, size, grav, kind) {
-  if (st.parts.length > 260) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-}
-function handcarSpark(st, x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 120; handcarPart(st, x, y, Math.cos(a) * s, Math.sin(a) * s, 0.5, col, 3 + Math.random() * 2, 0, 'star'); } }
-
-// the handcar's pose: its middle on the rails and its tilt (a curve too fast rocks it up on two wheels)
-function handcarPose(st) {
-  const H = HANDCAR, x = st.x, yb = handcarY(st, x - H.wb), yf = handcarY(st, x + H.wb);
-  let a = Math.atan2(yf - yb, 2 * H.wb), y = (yb + yf) / 2;
-  if (st.tilt > 0 && st.state === 'ride') { a -= st.tilt * 0.16 + Math.sin(G.clock * 30) * 0.015 * st.tilt; y -= st.tilt * 6; }
-  if (st.wob > 0) { const u = st.wob / 1.3; a += -Math.abs(Math.sin(u * Math.PI * 3)) * 0.2 * u; y -= Math.abs(Math.sin(u * Math.PI * 3)) * 8 * u; }
-  if (st.state === 'oops' && st.oops && st.oops.t < 0.7 && st.oops.kind !== 'back') { const u = st.oops.t / 0.7; a += Math.sin(u * Math.PI * 4) * 0.06 * (1 - u); }
-  return { x, y, a, ca: Math.cos(a), sa: Math.sin(a) };
-}
-const handcarLocal = (P, lx, ly) => ({ x: P.x + P.ca * lx - P.sa * ly, y: P.y + P.sa * lx + P.ca * ly });
-function handcarWheelXY(st, s) { const P = handcarPose(st); return handcarLocal(P, s * HANDCAR.wb, -HANDCAR.wr); }
-// a grip of the handle (end 0 back, 1 front) in world px, lifted by dy
-function handcarGripLocal(st, end) {
-  const H = HANDCAR, a = st.hd * H.swing, s = end === 0 ? -1 : 1;
-  // hd +1: the back end is down
-  return { x: s * H.arm * Math.cos(a), y: H.pivotY + (end === 0 ? 1 : -1) * H.arm * Math.sin(a) };
-}
-function handcarGripXY(st, end, dy) { const P = handcarPose(st), g = handcarGripLocal(st, end), w = handcarLocal(P, g.x, g.y); return [w.x, w.y + (dy || 0)]; }
-// the handle swings toward the end that is down (it stops in the middle while jammed)
-function handcarHandle(st, dt) {
-  const want = st.jamT > 0 ? (st.down === 0 ? 0.25 : -0.25) + Math.sin(G.time * 40) * 0.05 : st.down === 0 ? 1 : -1;
-  st.hd = approach(st.hd, want, dt * HANDCAR.ease * (st.jamT > 0 ? 0.6 : 1));
-  for (const k of [0, 1]) { st.bob[k] = Math.max(0, st.bob[k] - dt * 3); st.clunkT[k] = Math.max(0, st.clunkT[k] - dt); }
-}
-function handcarCam(st, dt) {
-  const H = HANDCAR, cam = st.cam;
-  let fx = st.x;
-  if (st.state === 'finish') fx = st.c.end.box + 80;
-  const tx = fx - H.camLead + clamp(st.v * 0.35, -40, 150);
-  let ty = handcarY(st, fx) * 0.75 + handcarY(st, fx + 320) * 0.25 - H.camY;
-  if (G.introT > 0) ty -= 20;
-  const k = st.state === 'oops' ? 3 : 5;
-  cam.x += (tx - cam.x) * Math.min(1, dt * k);
-  cam.y += (ty - cam.y) * Math.min(1, dt * 4);
-  const sx = st.x - cam.x;
-  if (sx < 200) cam.x = st.x - 200; else if (sx > W - 260) cam.x = st.x - (W - 260);
-  const sy = handcarY(st, st.x) - cam.y;
-  if (sy < 250) cam.y = handcarY(st, st.x) - 250; else if (sy > 440) cam.y = handcarY(st, st.x) - 440;
-}
-function handcarFx(st, dt) {
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 5;
-    if (q.kind === 'dust') { q.vx *= 1 - dt * 2; q.vy *= 1 - dt * 2; }
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.3);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  for (const f of st.c.flags) if (f.on) f.t += dt;
-  if (st.sackFly) { st.sackFly.t += dt; if (st.sackFly.t > 0.7) st.sackFly = null; }
-  // dust behind the wheels
-  if (st.state === 'ride' && Math.abs(st.v) > 120) {
-    st.dustT = (st.dustT || 0) - dt;
-    if (st.dustT <= 0) { st.dustT = 0.09; const w = handcarWheelXY(st, -1); handcarPart(st, w.x - 12, w.y + 10, -st.v * 0.2, -15 - Math.random() * 30, 0.7, 'rgba(232,194,122,0.7)', 4 + Math.random() * 4, 20, 'dust'); }
-  }
-}
-// where each player stands (world px, feet), and the hop over the handle when they swap ends
-function handcarSpot(st, id) {
-  const H = HANDCAR, P = handcarPose(st), e = handcarEnd(st, id), s = e === 0 ? -1 : 1;
-  let lx = s * H.stand, ly = H.deckY, hop = 0;
-  if (st.state === 'swap' && st.swap) {
-    const u = clamp((st.swap.t - 0.7) / 1.0, 0, 1);
-    lx = handcarLerp(s * H.stand, -s * H.stand, handcarSmooth(u));
-    hop = (e === 0 ? 96 : 66) * 4 * u * (1 - u);
-  }
-  const w = handcarLocal(P, lx, ly);
-  return { x: w.x, y: w.y - hop, lx, hop };
-}
-// copy the spots into the engine players (screen px): name tags and bubbles read p.x / p.y
-function handcarMirror(st) {
-  const cam = st.cam;
-  for (const p of G.players) {
-    const s = handcarSpot(st, p.id);
-    p.x = s.x - cam.x - PW / 2; p.y = s.y - cam.y - 74;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.vx = st.v;
-    p.face = handcarEnd(st, p.id) === 0 ? 1 : -1;
-    p.stun = 0;
-  }
-}
+})();
+Object.assign(Sfx.extra, {
+  hcPump(k) { this.noise(0.09, { f: 700 + k * 200, to: 260, vol: 0.05 }); this.tone(k ? 210 : 170, 0.11, 'triangle', 0.06, k ? 150 : 120); },
+  hcGold(k) { this.tone(k ? 660 : 550, 0.1, 'triangle', 0.045, k ? 880 : 740); },
+  hcClunk() { this.tone(110, 0.07, 'square', 0.03, 80); },
+  hcClack() { this.noise(0.035, { f: 1500, to: 600, vol: 0.022 }); this.noise(0.035, { f: 1300, to: 500, vol: 0.018, at: 0.07 }); },
+  hcBrake() { this.noise(0.14, { f: 4300, to: 3300, vol: 0.02 }); },
+  hcMail() { this.noise(0.08, { f: 900, to: 400, vol: 0.05 }); this.tone(620, 0.09, 'triangle', 0.05, 930); },
+  hcMoo() { this.tone(190, 0.5, 'sawtooth', 0.05, 128); this.tone(96, 0.5, 'triangle', 0.05, 70); },
+  hcBonk() { this.tone(150, 0.12, 'triangle', 0.09, 70); this.noise(0.1, { f: 600, to: 200, vol: 0.07 }); },
+  hcFly() { this.noise(0.8, { f: 500, to: 1700, vol: 0.05 }); this.tone(300, 0.5, 'triangle', 0.04, 620); },
+  hcLand() { this.noise(0.16, { f: 420, to: 120, vol: 0.12 }); this.tone(90, 0.16, 'triangle', 0.1, 50); },
+  hcFall() { this.tone(700, 0.9, 'sine', 0.06, 160); },
+  hcWhistle() { for (const f of [392, 494, 587]) this.tone(f, 0.9, 'square', 0.016, f * 0.97); this.noise(0.9, { f: 1500, to: 1200, vol: 0.03 }); },
+  hcChuff() { this.noise(0.1, { f: 340, to: 130, vol: 0.055 }); },
+  hcLever() { this.tone(523, 0.1, 'triangle', 0.08); this.tone(784, 0.24, 'triangle', 0.08, null, 0.09); this.noise(0.08, { f: 2200, to: 800, vol: 0.06 }); },
+  hcGeyser() { this.noise(0.9, { f: 900, to: 2400, vol: 0.06 }); },
+  hcHay() { this.noise(0.4, { f: 1500, to: 500, vol: 0.1 }); },
+});
 
 MODES.handcar = {
-  // medal (js/medals.js): Gold with 70% of the mail by 4:20, at most 3 bumps (whoas, whoopses and moos) and at most 12
-  // jammed handles; Silver with 40% by 6:20
-  medals: { bronze: 'Pump all the way to town', goals: [{ key: 'time', gold: 260, silver: 380 },
-    { key: 'sacks', gold: 0.7, silver: 0.4, more: true, pct: true, word: 'the mail sacks' },
-    { key: 'bumps', gold: 3, text: n => `${n} or fewer whoas, whoopses and moos`, gap: (v, n) => `${Math.max(1, Math.ceil(v - n))} fewer whoas, whoopses and moos` },
-    { key: 'jams', gold: 12, word: 'jammed handle' }] },
-  medalValues() { const st = G.mst, s = st.stats, all = st.sacksAll || st.sacksN; return s ? { sacks: all ? st.sacks / all : 1, bumps: s.oops + s.whoas + s.moos, jams: s.jams } : {}; },
-  HANDCAR,
-  compile: handcarCompile, y: handcarY, slope: handcarSlope, needs: handcarNeeds, end: handcarEnd, at: handcarAt, key: handcarKey, cowsBlock: handcarCowsBlock,
-  setup(st, L) {
-    st.stats = { pumps: [0, 0], clunks: [0, 0], jams: 0, bestStreak: 0, whoas: 0, moos: 0, oops: 0, stalls: 0, stops: 0, helps: 0, roomT: [], finishT: 0 };
-    st.sacks = 0; st.sacksN = 0; st.crashKind = {}; st.goldKind = {};
-    // count every stretch's mail stations up front (the HUD shows "x of all")
-    const def = LEVELS[G.levelIndex];
-    st.sacksAll = (def.rooms || [def]).reduce((n, r) => n + (r.course || []).filter(t => String(t) === 'M').length, 0);
-    handcarRoom(st, L, 0);
+  medals: { bronze: 'Bring the mail to Silver Town', goals: [{ key: 'time', gold: 195, silver: 320 }, { key: 'oops', gold: 6, silver: 16, word: 'bump', words: 'bumps' }, { key: 'mail', gold: 0.6, more: true, pct: true, word: 'the mail' }] },
+  medalValues: () => ({ oops: G.mst.oops, mail: G.mst.got / Math.max(1, HCW().mail.length) }),
+  setup(st) {
+    const Q = HCW(); Object.assign(st, { t: 0, x0: 0, oops: 0, got: 0, phase: 'ride', place: 0, turn: 0, h: 1, arr: 9, streak: 0, beat: 0, slowT: 0, fall: null, won: 0, clack: 0, cam: null, lk: '', wheel: 0, flash: 0, tail: [], hits: [false, false], fire: [], hay: 0, perfect: 0, slack: 0,
+      car: { x: 120, y: Q.raw(120), v: 0, vx: 0, vy: 0, rot: 0, w: 0, air: false, airT: 0, bob: 0 }, duke: { on: false, x: 0, v: 0, roll: 0, gone: false, passed: false }, who: [0, 1].map(k => ({ k, hop: 0, hopT: 0, br: 0, stun: 0, duck: 0, clunk: 0, push: 0, lean: 0, mood: '', moodT: 0 })),
+      mail: Q.mail.map(m => ({ x: m.x, y: m.y, hook: m.hook, got: 0 })), levers: Q.levers.map(l => ({ x: l.x, y: l.y, k: l.k, hit: 0 })), cows: Q.cows.map(c => ({ x: c.x, n: c.n, go: 0, moo: 0 })), weeds: Q.weeds.map((x, i) => ({ x0: x, x: 0, t: 0, i, hit: [0, 0] })), tip: 0, gey: Q.geysers.map(() => ({ up: false })), beams: Q.beams.map(() => ({ h: [0, 0] })), chick: [0, 0, 0, 0, 0].map((q, i) => ({ x: 640 + i * 46, t: 0, i })) });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); if (this.testX) { st.car.x = this.testX; st.car.y = Q.raw(this.testX); st.car.v = 420; while (Q.places[st.place + 1] && Q.places[st.place + 1][0] < this.testX) st.place++; }
+    this.camera(st, 0, true); this.mirror(st);
   },
-  room(k, L) { handcarRoom(G.mst, L, k); },
-  step(dt) { handcarStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then, and drawn on the handcar instead
-  draw() {
-    const st = G.mst;
-    if (!st.c) return;
-    handcarDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
+  heroX(k) { return G.mst.car.x + (k ? 1 : -1) * HC.arm; },
+  geyser(i, t) { const g = HCW().geysers[i], s = (t + g.ph) % 3.3; return s < 1.5 ? 0 : s < 2.15 ? -(s - 1.5) / 0.65 : Math.min(1, (s - 2.15) * 9) * Math.min(1, (3.3 - s) * 5); },
+  // what a good crew does right now: { pump: whose turn, brake, duck: [], hop: [], lean, fast: speed the next gap needs }
+  plan(st) {
+    const Q = HCW(), c = st.car, o = { pump: st.turn, brake: false, duck: [false, false], hop: [false, false], lean: 0, fast: 0, why: '' }; if (st.phase !== 'ride') return o;
+    if (c.air) { const g = Q.gaps.find(q => c.x > q.a - 30 && c.x < q.b + 200), G1 = st.airG || HC.g; let x = c.x, y = c.y, vy = c.vy, s = 0; for (let i = 0; i < 90; i++) { x += c.vx / 40; vy += G1 / 40; y += vy / 40; s = Q.f(x); if (y >= s) break; } const want = Q.slope(x), d = want - c.rot - c.w * 0.18; o.lean = d > 0.1 ? 1 : d < -0.1 ? -1 : 0; void g; return o; }
+    const v = Math.max(c.v, 40), far = c.v * c.v / (2 * HC.brake * 1.7);
+    for (const q of st.cows) if (!q.go && q.x - 110 > c.x && q.x - 150 - c.x < far + 60) { o.brake = c.v > 40; o.why = 'cows'; }
+    if (Q.end - c.x < far + 40 && c.x < Q.end + 130) { o.brake = c.v > 30 || c.x > Q.end - 60; o.why = 'end'; }
+    for (const b of Q.bends) if (c.x < b.b && (c.x > b.a || b.a - c.x < Math.max(0, (c.v * c.v - b.max * b.max)) / (2 * HC.brake * 1.25) + 90) && c.v > b.max - 26) { o.brake = true; o.why = 'bend'; }
+    for (const g of Q.gaps) if (g.a > c.x && g.a - c.x < 1500) o.fast = g.need;
+    for (const k of [0, 1]) { const x = this.heroX(k), w = st.who[k]; for (const b of Q.beams) if (b.x - x < v * 0.24 + 12 && b.x - x > -26) o.duck[k] = true; if (w.hop > 0) continue; const T0 = HC.hop * 0.5; for (const q of st.weeds) if (q.t && !q.off && !q.hit[k] && q.x > x && (q.x - x) / (c.v + 250) < 0.3) o.hop[k] = true; for (const m of st.mail) if (!m.got && m.hook && Math.abs(m.x - x - c.v * T0) < 26 + c.v * 0.02 && c.v > 30) o.hop[k] = true; for (const l of st.levers) if (l.k === k && !st.hits[k] && Math.abs(l.x - x - c.v * T0) < 26 + c.v * 0.02 && c.v > 30) o.hop[k] = true; }
+    return o;
   },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.c) return;
-    handcarDrawFront(st);
+  oops(st, w, x, y, col = '#ffe08a') { st.oops++; FX.word(w, x, y, col, 28); fxShake(0.12); },
+  push(st, k) {
+    const c = st.car, w = st.who[k], up = st.turn === k ? (k ? -st.h : st.h) : -1;
+    if (up < 0.5 || w.stun > 0 || w.hop > 0 || c.air || w.duck > 0.5) { if (w.clunk <= 0) { w.clunk = 0.22; Sfx.play('hcClunk', k); if (st.turn !== k) st.streak = 0; } return; }
+    const gold = st.arr < HC.sweet; st.streak = gold ? st.streak + 1 : Math.max(0, st.streak - 2); st.turn = 1 - k; st.arr = -1; w.push = 1; st.slack = 0;
+    const add = (gold ? HC.gold : HC.pump) * (1 + 0.04 * Math.min(9, st.streak)) * Math.max(0, 1 - c.v / HC.vmax) + (c.v < 110 ? 34 : 0); c.v += add; c.bob = 1; Sfx.play('hcPump', k); if (gold) { st.perfect++; Sfx.play('hcGold', k); const X = c.x + (k ? 1 : -1) * HC.grip; FX.sparks(X, c.y - 84, 5, '#ffe08a', null, 0, 160); if (st.streak === 6) { FX.word('In the groove!', c.x, c.y - 130, C.gold, 26); } } if (c.v > 300) rumble(k, 0.1, 0.2, 50);
   },
-  hud() { const st = G.mst; if (st.c) handcarHud(st); },
-  stats() {
-    const st = G.mst, s = st.stats;
-    if (!s) return [];
-    const all = st.sacksAll || st.sacksN, got = st.sacks, frac = all ? got / all : 1;
-    const out = [
-      { label: 'Mail sacks', value: got + ' of ' + all },
-      { label: 'Pumps', values: s.pumps.slice() },
-      { label: 'Rhythm streak', value: String(s.bestStreak) },
-    ];
-    const words = frac >= 0.95 ? 'Every mail sack delivered. Rootin\' tootin\' teamwork!' : frac >= 0.6 ? 'A big bag of mail for the town. Yee-haw!' : 'Pumped all the way to town together!';
-    out.push(words + ' Whoas: ' + s.whoas + ', Whoopses: ' + s.oops + ', Moos: ' + s.moos + '.');
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-    return out;
+  step(dt) {
+    const st = G.mst, Q = HCW(), c = st.car, ps = G.players; st.t += dt; if (st.slowT > 0) { st.slowT -= dt; if (st.slowT <= 0) G.slow = 1; }
+    const play = st.phase === 'ride';
+    for (const p of ps) {
+      const w = st.who[p.id], act = p.pendingAct, jump = p.pendingJump; p.pendingAct = p.pendingJump = false; w.clunk = Math.max(0, w.clunk - dt); w.push = Math.max(0, w.push - dt * 5); w.stun = Math.max(0, w.stun - dt); w.moodT -= dt; if (w.moodT <= 0) w.mood = '';
+      const down = play && p.input.down && w.stun <= 0 && w.hop <= 0; w.duck = approach(w.duck, down ? 1 : 0, dt * 9); w.br = approach(w.br, down && !c.air ? 1 : 0, dt * (down ? 4.5 : 9)); w.lean = play && c.air ? (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0) : 0;
+      if (w.hop > 0) { w.hop -= dt; w.hopT = 1 - Math.max(0, w.hop) / HC.hop; if (w.hop <= 0) { w.hop = 0; c.bob = 0.6; } } else if (jump && play && w.stun <= 0 && !c.air) { w.hop = HC.hop; w.hopT = 0; Sfx.play('jump', p.id); }
+      if (act && play) this.push(st, p.id);
+    }
+    // the handle
+    const want = st.turn ? -1 : 1; st.h = approach(st.h, want, dt * 2 / HC.swing); if (st.h === want) { if (st.arr < 0) st.arr = 0; else st.arr += dt; } if (st.arr > 0.7) st.streak = 0;
+    c.bob *= Math.exp(-dt * 7);
+    if (st.phase === 'fall') this.fallStep(st, dt); else if (st.phase === 'won') this.wonStep(st, dt); else this.ride(st, dt);
+    this.things(st, dt); this.duke(st, dt); st.wheel += (c.air ? st.spinV || 0 : (st.spinV = c.v)) * dt;
+    const pl = Q.places[st.place + 1]; if (pl && c.x > pl[0]) { st.place++; HUD.chapter(pl[1], pl[2] || ''); } if (st.t < 0.1 && !st.named) { st.named = true; HUD.chapter(Q.places[0][1], Q.places[0][2]); }
+    this.camera(st, dt, false); this.mirror(st);
+  },
+  mirror(st) { for (const p of G.players) { p.x = this.heroX(p.id) - p.w / 2; p.y = st.car.y - HC.deck - p.h; p.vx = st.car.vx; } },
+  ride(st, dt) {
+    const Q = HCW(), c = st.car, br = st.who[0].br + st.who[1].br;
+    if (!c.air) {
+      const a = Q.slope(c.x), up = a < 0 && c.v < 200 ? 0.34 : 1; c.v += HC.grav * Math.sin(a) * up * dt; const dec = HC.drag * c.v + (c.v > 0 ? HC.roll : 0) + HC.brake * br * (c.v > 0 ? 1 : 0) * (a > 0.05 ? 1.15 : 1); c.v = c.v > 0 ? Math.max(0, c.v - dec * dt) : c.v + 200 * dt; c.v = clamp(c.v, -170, HC.vmax + 60); if (c.v < 4 && c.v >= 0 && Math.abs(a) < 0.04) c.v = 0;
+      c.vx = c.v * Math.cos(a); c.vy = c.v * Math.sin(a); const nx = c.x + c.vx * dt, ny = c.y + (c.vy + HC.g * dt) * dt, f = Q.f(nx);
+      if (f === Infinity) { const g = Q.gaps.find(q => nx > q.a && nx < q.b); this.lip(st, g, a); }
+      else if (c.v > 330 && ny < f - 0.35) { c.air = true; c.airT = 0; c.w = (Q.slope(nx) - a) / dt * 0.3; c.w = clamp(c.w, -1.2, 1.2); st.airG = HC.g; }
+      else { c.y = f; c.rot += clamp(Q.slope(nx) - c.rot, -dt * 9, dt * 9); }
+      c.x = Math.max(60, nx); if (br > 0.2 && c.v > 40) { st.brS = (st.brS || 0) - dt; if (st.brS <= 0) { st.brS = 0.1; Sfx.play('hcBrake'); } for (const s of [-46, 46]) if (Math.random() < dt * 60 * Math.min(1, br)) FX.sparks(c.x + s, c.y - 2, 1, Math.random() < 0.5 ? '#ffe08a' : '#ff9a4a', 3.6, 0.5, 120 + c.v * 0.5); }
+      st.clack += c.v * dt; if (st.clack > 156) { st.clack = 0; if (c.v > 60) Sfx.play('hcClack'); } if (st.streak >= 6 && c.v > 300 && Math.random() < dt * 26) FX.sparks(c.x - 46, c.y - 2, 1, '#ffd76a', 3.4, 0.4, 260); if (c.v > 520 && Math.random() < dt * 30) FX.dust(c.x - 60, c.y + 2, -1, 1, 'rgba(255,214,160,0.7)');
+    } else {
+      const g = st.airG || HC.g; c.airT += dt; c.vy += g * dt; c.x += c.vx * dt; c.y += c.vy * dt; const lean = st.who[0].lean + st.who[1].lean; c.w += lean * 5.2 * dt; c.w *= Math.exp(-dt * (lean ? 1.2 : 2.2)); c.rot += c.w * dt; if (!lean && c.airT > 0.2) c.rot += clamp(Math.atan2(c.vy, c.vx) * 0.6 - c.rot, -1, 1) * dt * 0.7;
+      const f = Q.f(c.x); if (f < Infinity && c.y >= f && (c.y < f + 60 || c.airT < 0.2)) this.land(st, f); else if (c.y > (f === Infinity ? Q.raw(c.x) + 260 : f + 90)) this.drop(st);
+    }
+    // the station
+    if (c.x > Q.end - 90 && c.x < Q.end + 170 && c.v < 12 && c.v > -20 && !c.air) this.win(st, 'Perfect stop!'); else if (c.x > Q.end + 250) { st.hay = 1; c.v = 0; c.x = Q.end + 250; this.oops(st, 'FWUMP!', c.x + 60, c.y - 100); FX.leaves(c.x + 90, c.y - 40, 40, ['#ffe08a', '#e8b84a', '#c8923a']); Sfx.play('hcHay'); this.win(st, ''); }
+  },
+  // over the edge of a broken bridge: a fast handcar lands well, a slow one does not
+  lip(st, g, a) {
+    const c = st.car, G1 = g.g || HC.g; Object.assign(c, { x: g.a, y: g.ya, air: true, airT: 0, w: 0 }); st.airG = G1; a = Math.min(a, -0.2); const D = g.b - g.a, k = clamp((c.v - g.need) / 260, 0, 1);
+    if (c.v >= g.need) { const dx = D + 90 + k * 190, dy = HCW().raw(g.a + dx) - g.ya, v = Math.sqrt(G1 * dx * dx / (2 * Math.cos(a) ** 2 * (dy - dx * Math.tan(a)))); c.vx = v * Math.cos(a); c.vy = v * Math.sin(a); c.keep = Math.max(c.v, 420); if (g.big) { st.slowT = 1.5; G.slow = 0.62; FX.word('YEEHAW!', c.x + 60, c.y - 120, C.gold, 44); Sfx.play('hcWhistle'); } else FX.word('Yeehaw!', c.x + 40, c.y - 110, C.gold, 28); }
+    else { c.vx = c.v * Math.cos(a); c.vy = c.v * Math.sin(a); st.airG = HC.g; for (const w of st.who) { w.mood = 'scared'; w.moodT = 2; } }
+    Sfx.play('hcFly'); st.streak = 0;
+  },
+  land(st, f) {
+    const Q = HCW(), c = st.car, a = Q.slope(c.x), off = Math.abs(((c.rot - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI), into = Math.max(0, c.vy * Math.cos(a) - c.vx * Math.sin(a)), v = c.keep || Math.max(c.vx * Math.cos(a) + c.vy * Math.sin(a), c.vx * 0.9); c.air = false; c.y = f; c.vy = 0; c.keep = 0; c.w = 0; c.v = v;
+    if (c.airT < 0.25) { return; } Sfx.play('hcLand'); FX.dust(c.x - 40, f, 0, 6); FX.dust(c.x + 40, f, 0, 6); fxShake(clamp(into / 2600, 0.05, 0.26)); c.bob = 1.6; for (const k of [0, 1]) rumble(k, 0.6, 0.5, 140);
+    if (off < 0.4) { if (c.airT > 0.5) { c.v += 60; FX.word('Smooth!', c.x, c.y - 120, '#c8ffb0', 26); for (const w of st.who) { w.mood = 'happy'; w.moodT = 1.2; } } } else if (off < 0.95) { c.v *= 0.8; FX.word('Bumpy!', c.x, c.y - 120, '#ffffff', 22); } else { c.v *= 0.5; this.oops(st, 'Clonk!', c.x, c.y - 120); for (const w of st.who) w.stun = 0.5; Sfx.play('hcBonk'); FX.sparks(c.x, f, 16, '#ffd98a', -1.57, 1, 320); }
+    c.rot = a + clamp(c.rot - a, -0.3, 0.3);
+  },
+  drop(st) { if (st.phase !== 'ride') return; const c = st.car, g = HCW().gaps.reduce((b, q) => (Math.abs(q.a - c.x) < Math.abs(b.a - c.x) ? q : b)); st.phase = 'fall'; st.fall = { t: 0, g, set: false }; this.oops(st, 'Whoooa!', c.x, c.y - 90, '#ffffff'); Sfx.play('hcFall'); for (const w of st.who) { w.mood = 'scared'; w.moodT = 2; } if (st.slowT > 0) { st.slowT = 0; G.slow = 1; } },
+  fallStep(st, dt) {
+    const F = st.fall, c = st.car, Q = HCW(); F.t += dt; if (!F.set) { c.vy += HC.g * dt; c.x += c.vx * 0.5 * dt; c.y += c.vy * dt; c.rot += dt * 2.4; if (F.t > 0.75) { F.set = true; Object.assign(c, { x: F.g.back, y: Q.raw(F.g.back) - 150, vx: 0, vy: 0, rot: Q.slope(F.g.back), w: 0, v: 0, air: false }); this.camera(st, 0, true); } }
+    else { const y = Q.raw(c.x), u = clamp((F.t - 0.95) / 0.5, 0, 1); c.y = y - 150 * (1 - u * u); if (u >= 1) { c.y = y; c.v = F.g.need + 40; c.keep = 0; st.phase = 'ride'; st.fall = null; Sfx.play('hcLand'); FX.dust(c.x, y, 0, 8); st.streak = 0; } }
+  },
+  // cows, geysers, beams, mail, levers, chickens
+  things(st, dt) {
+    const Q = HCW(), c = st.car, on = st.phase === 'ride';
+    for (const q of st.chick) { if (!q.t && c.x > q.x - 260 && c.v > 20) { q.t = 0.01; } if (q.t) q.t += dt; }
+    for (const q of st.cows) { q.moo = Math.max(0, q.moo - dt); if (q.go) { q.go += dt; continue; } const d = q.x - c.x; if (!on || d < -100 || d > 600) continue; if (d < 330 && c.v < 150) { q.go = 0.01; Sfx.play('hcMoo'); FX.word('Moo!', q.x, Q.raw(q.x) - 90, '#ffffff', 22); } else if (d < 176) { q.go = 0.01; q.moo = 0.8; c.v = -170; this.oops(st, 'MOOO!', q.x - 40, Q.raw(q.x) - 100); Sfx.play('hcMoo'); Sfx.play('hcBonk'); FX.hit(q.x - 80, Q.raw(q.x) - 50, { k: 0.8, col: '#ffffff' }); for (const w of st.who) { w.mood = 'wow'; w.moodT = 1; } } }
+    for (const q of st.weeds) {
+      if (q.off) continue; if (!q.t) { if (c.x > q.x0 - 1100) { q.t = 0.01; q.x = q.x0 + 60; } continue; } q.t += dt; q.x -= (250 + (q.i % 3) * 16) * dt; if (q.x < c.x - 1200) { q.off = true; continue; } if (!on || c.air) continue;
+      for (const k of [0, 1]) { const w = st.who[k], X = this.heroX(k); if (q.hit[k] || Math.abs(q.x - X) > 20) continue; q.hit[k] = 1; if (w.hop > 0 && Math.sin(w.hopT * Math.PI) * HC.hopH > 20) { st.jumped = (st.jumped || 0) + 1; continue; } w.stun = 0.45; w.mood = 'dizzy'; w.moodT = 0.8; st.streak = 0; this.oops(st, 'Oof!', X, c.y - 110); Sfx.play('hcBonk', k); FX.leaves(X, c.y - 60, 16, ['#c8a058', '#a87c3c', '#e0c080']); rumble(k, 0.4, 0.4, 120); q.off = true; break; }
+    }
+    if (on && !c.air) { const b = Q.bends.find(q => c.x > q.a && c.x < q.b); if (b && c.v > b.max) st.tip += (c.v - b.max) / 190 * dt * 1.6; else st.tip = Math.max(0, st.tip - dt * 1.6); if (st.tip > 0.25 && Math.random() < dt * 50) FX.sparks(c.x + 47, c.y - 2, 1, '#ffd98a', 3.6, 0.5, 300); if (st.tip > 1) { st.tip = 0; c.v *= 0.5; for (const w of st.who) { w.stun = 0.4; w.mood = 'scared'; w.moodT = 1; } this.oops(st, 'WHOA!', c.x, c.y - 130); Sfx.play('hcBonk'); FX.sparks(c.x, c.y, 22, '#ffd98a', -1.57, 1.2, 380); c.bob = 1.6; } } else if (c.air) st.tip = 0;
+    Q.geysers.forEach((g, i) => {
+      const k = this.geyser(i, st.t), s = st.gey[i], near = Math.abs(g.x - Cam.x - W / Cam.z / 2) < 900; if (k > 0.3 && !s.up) { s.up = true; if (near) { Sfx.play('hcGeyser'); FX.splash(g.x, g.y, 1.2, '#e8fbff'); } } if (k <= 0) s.up = false; if (near && k !== 0 && Math.random() < dt * (k > 0 ? 40 : 14)) FX.smoke(g.x + _fxR(-20, 20), g.y - (k > 0 ? _fxR(20, 250) : 4), 1, 'rgba(255,255,255,0.7)', k > 0 ? 18 : 8);
+      if (on && k > 0.4 && Math.abs(c.x - g.x) < 66 && !c.air && c.v > 20) { Object.assign(c, { air: true, airT: 0, vy: -900, vx: Math.max(c.v * 0.72, 170), w: (i % 2 ? 1 : -1) * 1.5, keep: 0 }); st.airG = 1050; st.streak = 0; Sfx.play('hcFly'); FX.word('Whoosh!', c.x, c.y - 120, '#d6f6ff', 30); FX.splash(c.x, c.y, 2, '#e8fbff'); fxShake(0.14); for (const w of st.who) { w.mood = 'wow'; w.moodT = 1.2; } }
+    });
+    if (on) for (const k of [0, 1]) {
+      const w = st.who[k], x = this.heroX(k), y = c.y - HC.deck - (w.hop > 0 ? Math.sin(w.hopT * Math.PI) * HC.hopH : 0) - 20, hop = w.hop > 0;
+      if (!c.air) Q.beams.forEach((b, i) => { const h = st.beams[i].h; if (!h[k] && Math.abs(b.x - x) < 14) { h[k] = 1; if (w.duck > 0.45) return; w.stun = 0.9; w.hop = 0; w.mood = 'dizzy'; w.moodT = 1; st.streak = 0; this.oops(st, 'Bonk!', x, y - 50); Sfx.play('hcBonk', k); FX.hit(x, y - 20, { k: 0.5, col: '#ffffff' }); rumble(k, 0.6, 0.6, 180); } });
+      for (const m of st.mail) { if (m.got) continue; const X = c.air || !m.hook ? c.x : x; if (Math.abs(m.x - X) < (m.hook ? 32 : 92) && Math.abs(m.y + (m.hook ? 14 : 0) - y) < (m.hook ? (hop ? 46 : 0) : 100)) { m.got = 0.01; m.by = k; st.got++; w.mood = 'happy'; w.moodT = 1; Sfx.play('hcMail', k); FX.glint(m.x, m.y); FX.word('Mail!', m.x, m.y - 26, C.gold, 20); } }
+      for (const l of st.levers) if (l.k === k && !l.hit && !st.hits[k] && hop && Math.abs(l.x - x) < 34) { l.hit = 0.01; st.hits[k] = true; Sfx.play('hcLever', k); FX.hit(l.x, l.y, { k: 0.8, col: PCOL[k] }); FX.word('CLANG!', l.x, l.y - 34, PCOL[k], 30); fxShake(0.12); if (st.hits[0] && st.hits[1]) HUD.say('The points are set: here he comes!', 2.4); }
+    }
+    for (const m of st.mail) if (m.got) m.got += dt; for (const l of st.levers) if (l.hit) l.hit += dt;
+  },
+  // the Iron Duke: he comes up behind in the tunnel and has no brakes to speak of
+  duke(st, dt) {
+    const Q = HCW(), d = st.duke, c = st.car, tail = c.x - HC.half; if (d.gone) return;
+    if (!d.on) { if (c.x > Q.SH(13500) && !d.passed) { d.on = true; d.x = c.x - 1250; d.v = 620; Sfx.play('hcWhistle'); fxShake(0.12); HUD.say('A train! Behind you!', 2.6); for (const w of st.who) { w.mood = 'scared'; w.moodT = 1.6; } } return; }
+    d.roll += d.v * dt; d.ch = (d.ch || 0) - d.v * dt; if (d.ch < 0) { d.ch = 95; const g = Math.abs(d.x - c.x); if (g < 1400) Sfx.play('hcChuff'); const a = Q.slope(d.x - 60); FX.smoke(d.x - 66 + Math.sin(a) * 200, Q.duke(d.x - 60) - 204, 3, 'rgba(240,236,244,0.75)', 24); }
+    if (d.x < Q.points + 60 && !d.passed) {
+      const gap = tail - d.x, set = st.hits[0] && st.hits[1]; if (st.phase !== 'ride') d.v = approach(d.v, 60, 900 * dt); else d.v = approach(d.v, clamp(c.v + (gap - 210) * 0.75, 250, gap > 700 ? 700 : 560), dt * 620);
+      if (d.x + d.v * dt > tail - 4 && c.x < Q.points + 160) { d.x = tail - 8; if (!c.air) { c.v = Math.max(c.v, d.v) + 210; d.v = Math.max(200, c.v - 330); this.oops(st, 'BUMP!', tail, c.y - 110); Sfx.play('hcBonk'); Sfx.play('hcWhistle'); FX.hit(tail, c.y - 40, { k: 1, col: '#ffd98a' }); for (const w of st.who) { w.stun = 0.25; w.mood = 'wow'; w.moodT = 1; } } }
+      if (c.x > Q.points && !d.told) { d.told = true; if (!set) { st.hits = [true, true]; FX.word('Clang!', Q.points, Q.raw(Q.points) - 60, '#ffe08a', 26); } }
+    } else { if (!d.passed) { d.passed = true; Sfx.play('hcWhistle'); FX.word('CHOO CHOO!', d.x, Q.duke(d.x) - 260, C.gold, 34); fxShake(0.2); G.slow = 0.7; st.slowT = 0.8; } d.v = approach(d.v, 980, dt * 700); if (d.x > c.x + 2600) d.gone = true; if (Math.abs(d.x - 200 - c.x) < 500 && Math.random() < dt * 30) fxShake(0.03); }
+    d.x += d.v * dt; if (Math.random() < dt * 30 && d.v > 300) FX.sparks(d.x - 200, Q.duke(d.x - 200) - 2, 1, '#ffd98a', 3.5, 0.4, 260); if (d.x > Q.trestle[0] && d.x < Q.trestle[1] + 500 && Math.random() < dt * 16) FX.shards(d.x - _fxR(200, 700), Q.raw(d.x - 400) + 20, 1, ['#a8703f', '#7a4a34'], 120);
+  },
+  win(st, w) { if (st.phase === 'won') return; st.phase = 'won'; st.won = 0; G.slow = 1; st.slowT = 0; if (w) FX.word(w, st.car.x, st.car.y - 140, C.gold, 34); Sfx.play('roundWin'); Sfx.play('hcWhistle'); HUD.say('The mail is in. Right on time!', 4); for (const k of [0, 1]) { st.who[k].mood = 'joy'; st.who[k].moodT = 99; } confetti(st.car.x, st.car.y - 200, 60); },
+  wonStep(st, dt) {
+    st.won += dt; const c = st.car; c.v = Math.max(0, c.v - 400 * dt); c.x += c.v * dt; for (const w of st.who) { w.duck = 0; if (w.hop <= 0 && Math.random() < dt * 3) { w.hop = HC.hop; w.hopT = 0; } }
+    if (Math.random() < dt * 4) { const x = c.x + _fxR(-520, 520); st.fire.push({ x, y: c.y - _fxR(330, 520), t: 0, col: ['#ff7a5a', '#5fe0c8', '#ffd447', '#ff8fd0', '#8fb8ff'][Math.floor(Math.random() * 5)], s: Math.random() }); } for (const f of st.fire) { f.t += dt; if (f.t - dt < 0.45 && f.t >= 0.45) Sfx.play('ktBang'); } st.fire = st.fire.filter(f => f.t < 2); if (st.won > 4.6) levelClear();
+  },
+  camera(st, dt, snap) {
+    const c = st.car, d = st.duke, Q = HCW(), sp = Math.abs(c.vx), big = c.air && st.airG === 640; let z = clamp(1.12 - sp / 1500 - (c.air ? clamp(c.airT, 0, 0.8) * 0.12 : 0), 0.74, 1.12), look = 130 + sp * 0.34, y;
+    if (big) { z = 0.62; look = 230; } if (d.on && !d.gone && !d.passed && c.x - d.x < 900) { const n = clamp((900 - (c.x - d.x)) / 300, 0, 1); z = Math.min(z, 1 - 0.24 * n); look -= 330 * n; } if (d.passed && !d.gone) { z = Math.min(z, 0.72); look -= 60; } if (st.phase === 'won') { z = 0.94; look = 60; } if (c.x > Q.end - 1500 && st.phase === 'ride') look += 60;
+    y = c.y - (big ? 0.02 : 0.2) * H / z - 14 + (d.passed && !d.gone ? 60 : 0) - (st.phase === 'won' ? 50 : 0); const x = c.x + look; if (snap) { Cam.cx = x; Cam.cy = y; Cam._z = z; } else { Cam.cx += (x - Cam.cx) * Math.min(1, dt * 3.2) + c.vx * dt * 0.9; Cam.cy += (y - Cam.cy) * Math.min(1, dt * (c.air ? 5 : 6)); Cam._z += (z - Cam._z) * Math.min(1, dt * 1.7); }
+    Cam.box = { x: -640, y: 200, w: 50300, h: 2100 }; Cam.place(); const a = Cam.x + 70 / Cam.z; if (st.phase === 'ride' && c.x - HC.half < a) { Cam.cx -= a - (c.x - HC.half); Cam.place(); }
   },
 };
 
-/* ---------- drawing ---------- */
-let handcarSkyG = null;
-function handcarDrawWorld(st) {
-  const cam = st.cam;
-  handcarDrawSky(st);
-  handcarDrawFar(st);
-  ctx.save(); ctx.translate(-cam.x, -cam.y);
-  handcarDrawBack(st);
-  handcarDrawGround(st);
-  handcarDrawTrack(st);
-  handcarDrawThings(st, false);
-  ctx.restore();
-}
-function handcarDrawFront(st) {
-  const cam = st.cam;
-  ctx.save(); ctx.translate(-cam.x, -cam.y);
-  handcarDrawCrew(st);
-  handcarDrawCar(st);
-  handcarDrawThings(st, true);
-  handcarDrawForeground(st);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1);
-    if (q.x < cam.x - 30 || q.x > cam.x + W + 30 || q.y < cam.y - 30 || q.y > cam.y + H + 30) continue;
-    ctx.globalAlpha = q.kind === 'dust' ? a * 0.7 : a; ctx.fillStyle = q.col;
-    if (q.kind === 'star') { handcarStarPath(q.x, q.y, q.size * 1.8, q.size * 0.7, q.r); ctx.fill(); }
-    else if (q.kind === 'conf') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore(); }
-    else if (q.kind === 'dust') { circle(q.x, q.y, q.size * (1.5 - 0.5 * a)); ctx.fill(); }
-    else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  handcarDrawTurn(st);
-  ctx.restore();
-  const big = hudBig();
-  for (const q of st.pops) {
-    const x = clamp(q.x - cam.x, 110, W - 110), y = clamp(q.y - cam.y - q.t * 30, 96, H - 120);
-    ctx.globalAlpha = clamp((1.3 - q.t) / 0.3, 0, 1);
-    bigText(q.s, x, y, q.size * (big ? 1.3 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-    ctx.globalAlpha = 1;
-  }
-}
-function handcarStarPath(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
-}
-// a sunset-gold sky, a big low sun, thin clouds
-function handcarDrawSky(st) {
-  if (!handcarSkyG) {
-    handcarSkyG = ctx.createLinearGradient(0, 0, 0, H);
-    handcarSkyG.addColorStop(0, '#f09a57'); handcarSkyG.addColorStop(0.45, '#ffc77e'); handcarSkyG.addColorStop(0.8, '#ffe6b0'); handcarSkyG.addColorStop(1, '#fff0c9');
-  }
-  ctx.fillStyle = handcarSkyG; ctx.fillRect(0, 0, W, H);
-  const sx = 700 - st.cam.x * 0.02 % 40, sy = 190;
-  ctx.fillStyle = 'rgba(255,236,170,0.35)'; circle(sx, sy, 110); ctx.fill();
-  ctx.fillStyle = 'rgba(255,240,190,0.55)'; circle(sx, sy, 76); ctx.fill();
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(G.clock * 0.04); ctx.fillStyle = 'rgba(255,240,190,0.22)';
-  ctx.beginPath(); for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); ctx.moveTo(-7, 60); ctx.lineTo(0, 124 + (i % 2) * 22); ctx.lineTo(7, 60); ctx.closePath(); } ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#fff6d6'; circle(sx, sy, 54); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; circle(sx - 12, sy - 12, 30); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,200,120,0.7)'; ctx.lineWidth = 2; circle(sx, sy, 54); ctx.stroke();
-  // long wispy clouds
-  for (let k = 0; k < 6; k++) {
-    const span = 1500, x = ((k * 263 - st.cam.x * 0.05 - G.clock * 6) % span + span) % span - 200, y = 50 + (k % 3) * 34 + (hash(k, 3) % 20);
-    ctx.fillStyle = 'rgba(214,130,100,0.25)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 4, 90 + (k % 3) * 30, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = k % 2 ? 'rgba(255,214,190,0.6)' : 'rgba(255,240,225,0.65)';
-    ctx.beginPath(); ctx.ellipse(x, y, 90 + (k % 3) * 30, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x + 50, y - 6, 50, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(x + 46, y - 9, 30, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-}
-// the red mesas far away (slow) and nearer buttes (faster)
-function handcarDrawFar(st) {
-  const cam = st.cam, yb = 330 - (cam.y + HANDCAR.camY) * 0.08;
-  // far mesas
-  for (const [par, span, col, top, hMin, hVar, base] of [[0.08, 900, '#eaa06e', '#f4b98a', 70, 60, yb], [0.2, 700, '#d27a48', '#e08e5a', 60, 80, yb + 34]]) {
-    const off = cam.x * par;
-    const k0 = Math.floor((off - 300) / span), k1 = Math.floor((off + W + 300) / span);
-    for (let k = k0; k <= k1; k++) {
-      const hh = hash(k, span), x = k * span - off + (hh % 300), w = 200 + (hh >> 3) % 260, h = hMin + (hh >> 6) % hVar;
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(x - 40, base + 4); ctx.lineTo(x, base - h + 10); ctx.lineTo(x + 12, base - h); ctx.lineTo(x + w - 12, base - h); ctx.lineTo(x + w, base - h + 12); ctx.lineTo(x + w + 50, base + 4); ctx.closePath(); ctx.fill();
-      // a shaded right cliff and gullies, then the sunlit top and a soft outline
-      ctx.fillStyle = 'rgba(120,45,25,0.16)'; ctx.beginPath(); ctx.moveTo(x + w - 12, base - h); ctx.lineTo(x + w, base - h + 12); ctx.lineTo(x + w + 50, base + 4); ctx.lineTo(x + w + 6, base + 4); ctx.lineTo(x + w - 30, base - h + 10); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,45,25,0.14)'; ctx.lineWidth = 2; ctx.beginPath(); for (let g = 1; g < 5; g++) { const gx = x + (w * g) / 5 + (hh >> g) % 14; ctx.moveTo(gx, base - h + 8); ctx.lineTo(gx + 4, base - h * 0.4); } ctx.stroke();
-      ctx.fillStyle = top; ctx.fillRect(x + 12, base - h, w - 24, 6);
-      ctx.fillStyle = 'rgba(255,240,210,0.4)'; ctx.fillRect(x + 12, base - h, w - 24, 1.5);
-      ctx.strokeStyle = 'rgba(120,45,25,0.2)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 40, base + 4); ctx.lineTo(x, base - h + 10); ctx.lineTo(x + 12, base - h); ctx.lineTo(x + w - 12, base - h); ctx.lineTo(x + w, base - h + 12); ctx.lineTo(x + w + 50, base + 4); ctx.stroke();
-      // rock layers
-      ctx.strokeStyle = 'rgba(140,60,30,0.18)'; ctx.lineWidth = 3;
-      ctx.beginPath(); for (let j = 1; j < 3; j++) { ctx.moveTo(x - 4 + j * 6, base - h + j * h / 3); ctx.lineTo(x + w + 6 + j * 12, base - h + j * h / 3); } ctx.stroke();
-      // a lone butte now and then
-      if (hh % 3 === 0) { const bx = x + w + 90; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx - 14, base + 4); ctx.lineTo(bx - 6, base - h * 0.9); ctx.lineTo(bx + 22, base - h * 0.9); ctx.lineTo(bx + 30, base + 4); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(120,45,25,0.16)'; ctx.beginPath(); ctx.moveTo(bx + 12, base - h * 0.9); ctx.lineTo(bx + 22, base - h * 0.9); ctx.lineTo(bx + 30, base + 4); ctx.lineTo(bx + 16, base + 4); ctx.closePath(); ctx.fill(); ctx.fillStyle = top; ctx.fillRect(bx - 6, base - h * 0.9, 28, 3); }
-    }
-  }
-  // the desert floor far away
-  ctx.fillStyle = '#efc58a'; ctx.fillRect(0, yb + 30, W, H);
-  ctx.fillStyle = 'rgba(255,240,210,0.4)'; ctx.fillRect(0, yb + 30, W, 2);
-  ctx.strokeStyle = 'rgba(190,130,70,0.22)'; ctx.lineWidth = 1.2;
-  for (let k = 0; k < 9; k++) { const hh = hash(k, 91), x = ((k * 150 - cam.x * 0.3 + (hh % 80)) % 1350 + 1350) % 1350 - 120, y = yb + 40 + (hh % 40); ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.quadraticCurveTo(x, y - 3, x + 22, y); ctx.stroke(); }
-}
-// scenery behind the track: telegraph poles, cacti, rocks, windmills, the town
-function handcarDrawBack(st) {
-  const cam = st.cam, x0 = cam.x - 80, x1 = cam.x + W + 80;
-  // telegraph poles every 360 px, with sagging wires
-  ctx.strokeStyle = 'rgba(90,60,40,0.55)'; ctx.lineWidth = 1.5;
-  const p0 = Math.floor(x0 / 360) - 1, p1 = Math.floor(x1 / 360) + 1;
-  for (let k = p0; k <= p1; k++) {
-    const x = k * 360 + 120, y = handcarTerrain(st, x) - 8;
-    if (st.c.spans.some(s => x > s.x0 - 60 && x < s.x1 + 60)) continue;
-    dkPost(x, y - 120, 6, 120, '#7a5032');
-    dkPic('hcPoleArm', 36, 9, 18, 2, c => dkPlank(c, -16, 0, 32, 5, '#7a5032', 3, { r: 1, lw: 0.6, outline: '#4a2e18' }), x, y - 112);
-    ctx.fillStyle = '#b9e0ff'; ctx.fillRect(x - 14, y - 116, 3, 4); ctx.fillRect(x + 11, y - 116, 3, 4);
-    const nx = x + 360, ny = handcarTerrain(st, nx) - 8;
-    if (!st.c.spans.some(s => nx > s.x0 - 60 && nx < s.x1 + 60)) {
-      for (const dx of [-12, 12]) { ctx.beginPath(); ctx.moveTo(x + dx, y - 114); ctx.quadraticCurveTo((x + nx) / 2 + dx, (y + ny) / 2 - 92, nx + dx, ny - 114); ctx.stroke(); }
-    }
-  }
-  // back cacti and rocks (more in a cactus forest), each from a steady hash so they never jump
-  const c0 = Math.floor(x0 / 90), c1 = Math.floor(x1 / 90);
-  for (let k = c0; k <= c1; k++) {
-    const h = hash(k, 77), x = k * 90 + (h % 60);
-    if (st.c.spans.some(s => x > s.x0 - 80 && x < s.x1 + 80)) continue;
-    const zone = st.c.zones.find(z => x > z.x0 && x < z.x1);
-    const forest = zone && zone.kind === 'cactus', town = zone && zone.kind === 'town';
-    if (town) continue;
-    const y = handcarTerrain(st, x) - 14 - (h >> 4) % 18;
-    if (forest ? h % 3 !== 0 : h % 7 === 0) handcarCactus(x, y, 0.7 + ((h >> 8) % 40) / 100, h);
-    else if (h % 11 === 1) handcarRock(x, y + 6, 10 + (h >> 5) % 10, h);
-    else if (h % 13 === 2) handcarBush(x, y + 6, h);
-  }
-  // windmills on the flats, now and then
-  const w0 = Math.floor(x0 / 2600), w1 = Math.floor(x1 / 2600);
-  for (let k = w0; k <= w1; k++) {
-    const x = k * 2600 + 1300, y = handcarTerrain(st, x) - 18;
-    if (st.c.spans.some(s => x > s.x0 - 200 && x < s.x1 + 200) || st.c.zones.some(z => z.kind === 'town' && x > z.x0 - 200 && x < z.x1 + 200)) continue;
-    handcarWindmill(x, y);
-  }
-  for (const z of st.c.zones) if (z.kind === 'town' && z.x1 > x0 - 300 && z.x0 < x1 + 300) handcarDrawTown(st, z);
-}
-function handcarCactus(x, y, s, h) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = '#5f9a52'; ctx.strokeStyle = '#3f6e3a'; ctx.lineWidth = 2.5;
-  rr(-9, -70, 18, 72, 9); ctx.fill(); ctx.stroke();
-  const l = (h >> 2) % 2, r = (h >> 3) % 2;
-  if (l || !r) { ctx.beginPath(); ctx.moveTo(-8, -26); ctx.lineTo(-22, -26); ctx.quadraticCurveTo(-26, -26, -26, -32); ctx.lineTo(-26, -50); ctx.stroke(); rr(-31, -54, 11, 30, 5.5); ctx.fill(); ctx.stroke(); rr(-24, -31, 16, 9, 4); ctx.fill(); }
-  if (r) { rr(20, -62, 11, 32, 5.5); ctx.fill(); ctx.stroke(); rr(8, -40, 17, 9, 4); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -64); ctx.lineTo(-3, -4); ctx.stroke();
-  if (h % 5 === 0) { ctx.fillStyle = '#ff8fb1'; circle(0, -71, 4); ctx.fill(); ctx.fillStyle = '#ffd36b'; circle(0, -71, 1.6); ctx.fill(); }
-  ctx.restore();
-}
-function handcarRock(x, y, r, h) {
-  ctx.fillStyle = '#b8643f'; ctx.strokeStyle = '#7a3a26'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x - r * 1.3, y + 2); ctx.lineTo(x - r, y - r * 0.8); ctx.lineTo(x + r * 0.2 * ((h % 3) - 1), y - r); ctx.lineTo(x + r, y - r * 0.6); ctx.lineTo(x + r * 1.3, y + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,220,180,0.3)'; ctx.fillRect(x - r * 0.8, y - r * 0.7, r * 0.6, 3);
-}
-function handcarBush(x, y, h) {
-  ctx.strokeStyle = '#a57a3e'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.1 + 0.8 * i / 6); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * (12 + (h >> i) % 6), y + Math.sin(a) * (12 + (h >> i) % 6)); } ctx.stroke();
-}
-function handcarWindmill(x, y) {
-  ctx.strokeStyle = '#7a5032'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.lineTo(x - 4, y - 120); ctx.moveTo(x + 22, y); ctx.lineTo(x + 4, y - 120); ctx.moveTo(x - 16, y - 40); ctx.lineTo(x + 16, y - 40); ctx.moveTo(x - 11, y - 80); ctx.lineTo(x + 11, y - 80); ctx.stroke();
-  ctx.save(); ctx.translate(x, y - 126); ctx.rotate(G.clock * 1.2);
-  ctx.fillStyle = '#e9e2d0'; ctx.strokeStyle = '#8a7a66'; ctx.lineWidth = 1.5;
-  for (let i = 0; i < 10; i++) { ctx.rotate(Math.PI / 5); ctx.beginPath(); ctx.moveTo(4, -2); ctx.lineTo(30, -6); ctx.lineTo(30, 4); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  ctx.restore();
-  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(x + 4, y - 128); ctx.lineTo(x + 34, y - 136); ctx.lineTo(x + 34, y - 118); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7a5032'; circle(x, y - 126, 5); ctx.fill();
-}
-// the little town: false-front buildings, a water tower, bunting
-// each shop word's font size, measured once
-const HANDCAR_SIGN_FS = new Map();
-function handcarDrawTown(st, z) {
-  const fronts = [
-    { w: 150, h: 120, col: '#c98e57', trim: '#7d5030', word: 'GENERAL STORE' },
-    { w: 130, h: 150, col: '#e0b36a', trim: '#8a5a2a', word: 'SALOON' },
-    { w: 120, h: 110, col: '#d97a5a', trim: '#7a3a26', word: 'HOTEL' },
-    { w: 140, h: 130, col: '#b9a07a', trim: '#6b5438', word: 'POST OFFICE' },
-    { w: 110, h: 100, col: '#e8c27a', trim: '#8a6a3a', word: 'BAKERY' },
-  ];
-  let x = z.x0 + 40, i = 0;
-  // (no shop fronts behind a station's depot)
-  const depots = st.c.hz.filter(h => h.kind === 'mail' || h.kind === 'end').map(h => [h.box - 190, h.box + (h.kind === 'end' ? 330 : 240)]);
-  while (x < z.x1 - 100) {
-    const f = fronts[i % fronts.length], y = handcarTerrain(st, x + f.w / 2) - 30;
-    const dep = depots.find(([a, b]) => x < b && x + f.w > a);
-    if (dep) { x = dep[1] + 20; continue; }
-    ctx.fillStyle = f.col; ctx.strokeStyle = f.trim; ctx.lineWidth = 3;
-    ctx.fillRect(x, y - f.h, f.w, f.h); ctx.strokeRect(x, y - f.h, f.w, f.h);
-    ctx.fillStyle = f.trim; ctx.fillRect(x - 6, y - f.h - 6, f.w + 12, 10);
-    // the sign board
-    // wall boards, then the sign board with its word sized to fit
-    ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let bx = x + 12; bx < x + f.w - 4; bx += 12) { ctx.moveTo(bx, y - f.h + 4); ctx.lineTo(bx, y - 2); } ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x + f.w - 14, y - f.h + 2, 12, f.h - 4);
-    ctx.fillStyle = '#fff3d6'; rr(x + 10, y - f.h + 14, f.w - 20, 24, 4); ctx.fill();
-    ctx.strokeStyle = f.trim; ctx.lineWidth = 1.5; rr(x + 10, y - f.h + 14, f.w - 20, 24, 4); ctx.stroke();
-    const fkey = f.word + '|' + f.w; let fs = HANDCAR_SIGN_FS.get(fkey);
-    if (fs === undefined) { fs = 16; ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const tw = ctx.measureText(f.word).width; if (tw > f.w - 36) fs = Math.max(9, Math.floor(fs * (f.w - 36) / tw)); if (document.fonts.status === 'loaded') HANDCAR_SIGN_FS.set(fkey, fs); }
-    text(f.word, x + f.w / 2, y - f.h + 27, fs, f.trim, 'center');
-    // windows and door, a porch roof
-    ctx.fillStyle = '#7a5a3a'; for (const wx of [0.2, 0.62]) { rr(x + f.w * wx, y - f.h + 52, f.w * 0.2, 26, 3); ctx.fill(); }
-    ctx.fillStyle = '#ffe9a8'; for (const wx of [0.2, 0.62]) { ctx.fillRect(x + f.w * wx + 3, y - f.h + 55, f.w * 0.2 - 6, 9); }
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); for (const wx of [0.2, 0.62]) { ctx.rect(x + f.w * wx + 4, y - f.h + 56, 3, 7); } ctx.fill();
-    ctx.fillStyle = f.trim; rr(x + f.w * 0.42, y - 40, f.w * 0.16, 40, 3); ctx.fill();
-    ctx.fillStyle = '#a36a3a'; ctx.fillRect(x - 4, y - 48, f.w + 8, 6);
-    for (const px of [x + 2, x + f.w - 6]) ctx.fillRect(px, y - 44, 4, 44);
-    x += f.w + 40 + (i % 2) * 30; i++;
-  }
-  // a water tower at the start of town
-  const wx = z.x0 - 90, wy = handcarTerrain(st, wx) - 20;
-  ctx.strokeStyle = '#6b4426'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(wx - 28, wy); ctx.lineTo(wx - 20, wy - 100); ctx.moveTo(wx + 28, wy); ctx.lineTo(wx + 20, wy - 100); ctx.moveTo(wx - 24, wy - 40); ctx.lineTo(wx + 24, wy - 70); ctx.moveTo(wx + 24, wy - 40); ctx.lineTo(wx - 24, wy - 70); ctx.stroke();
-  ctx.fillStyle = '#b77a45'; ctx.strokeStyle = '#704622'; ctx.lineWidth = 2.5; rr(wx - 36, wy - 160, 72, 62, 6); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#704622'; ctx.beginPath(); for (let k = 1; k < 4; k++) { ctx.moveTo(wx - 36, wy - 160 + k * 15); ctx.lineTo(wx + 36, wy - 160 + k * 15); } ctx.stroke();
-  ctx.fillStyle = '#8a5228'; ctx.beginPath(); ctx.moveTo(wx - 42, wy - 158); ctx.lineTo(wx, wy - 190); ctx.lineTo(wx + 42, wy - 158); ctx.closePath(); ctx.fill();
-  // bunting across the street
-  const bx0 = z.x0 + 20, bx1 = Math.min(z.x1, bx0 + 700), by = handcarTerrain(st, bx0) - 190;
-  ctx.strokeStyle = '#6b4426'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx0, by); ctx.quadraticCurveTo((bx0 + bx1) / 2, by + 40, bx1, by); ctx.stroke();
-  for (let k = 1; k < 20; k++) {
-    const u = k / 20, x2 = handcarLerp(bx0, bx1, u), y2 = by + 80 * u * (1 - u);
-    ctx.fillStyle = ['#ff6b4a', '#5b95ff', '#ffd36b', '#8fe3b0'][k % 4];
-    ctx.beginPath(); ctx.moveTo(x2 - 7, y2); ctx.lineTo(x2 + 7, y2); ctx.lineTo(x2, y2 + 13); ctx.closePath(); ctx.fill();
-  }
-}
-// the ground: sandy top, red rock below; creeks and canyons under the bridges
-// ---------- rich still art (cached; dkPic and the dk* kit live in world18/runaway-ship.js) ----------
-// a world-anchored grain texture for the canyon dirt: specks, tiny stones and hairline cracks (a repeating pattern)
-let handcarGrainPat = null;
-function handcarGrain() {
-  if (handcarGrainPat && (typeof handcarGrainPat === 'string' || handcarGrainPat.sc === canvas.width)) return dkPatAlign(handcarGrainPat);   // (built at the canvas scale; dkPatAlign maps it 1:1 to pixels)
-  const S = Math.max(1, Math.min(3, canvas.width / W)), n = 256, cv = document.createElement('canvas'); cv.width = cv.height = Math.round(n * S);
-  const c = cv.getContext('2d'); c.scale(cv.width / n, cv.width / n);
-  for (let i = 0; i < 900; i++) { const hh = hash(i, 3131), x = hh % n, y = (hh >>> 8) % n; c.fillStyle = hh % 5 === 0 ? 'rgba(255,225,190,0.32)' : hh % 5 === 1 ? 'rgba(90,30,15,0.3)' : 'rgba(140,60,35,0.22)'; c.fillRect(x, y, hh % 7 === 0 ? 2 : 1, 1); }
-  for (let i = 0; i < 40; i++) { const hh = hash(i, 3132), x = hh % n, y = (hh >>> 8) % n, r = 1 + (hh >>> 4) % 2; c.fillStyle = 'rgba(110,45,25,0.35)'; c.beginPath(); c.ellipse(x, y, r * 1.4, r, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,220,180,0.3)'; c.fillRect(x - r * 0.7, y - r * 0.7, r * 0.8, 0.8); }
-  c.strokeStyle = 'rgba(90,30,15,0.22)'; c.lineWidth = 0.8; c.beginPath();
-  for (let i = 0; i < 10; i++) { const hh = hash(i, 3133); let x = hh % n, y = (hh >>> 8) % n; c.moveTo(x, y); for (let k = 0; k < 3; k++) { x += 4 + (hash(i, k) % 6); y += (hash(k, i) % 7) - 3; c.lineTo(x, y); } }
-  c.stroke();
-  try { handcarGrainPat = ctx.createPattern(cv, 'repeat'); handcarGrainPat.setTransform(new DOMMatrix().scale(n / cv.width)); handcarGrainPat.sc = canvas.width; } catch (e) { handcarGrainPat = 'rgba(0,0,0,0)'; }
-  return dkPatAlign(handcarGrainPat);
-}
-// embedded stones (a few cached shapes, blitted where the hash says)
-function handcarStone(x, y, v) {
-  const cols = ['#a0583a', '#8a4a30', '#b8705a', '#9a8a7a'], r = 3 + (v % 3);
-  dkPic('hcStone|' + v, r * 2 + 8, r * 2 + 8, r + 3, r + 3, c => dkCobble(c, 0, 0, r * 1.25, r, cols[v % 4], 600 + v), x, y);
-}
-// a railway tie: grained timber with two spikes and a soft shadow
-function handcarTie(c) {
-  c.fillStyle = 'rgba(60,20,5,0.3)'; c.fillRect(-7, 2, 17, 7);
-  dkPlank(c, -8, 0, 16, 7, '#6b4426', 5, { r: 1, lit: 0.25, lw: 0.8 });
-  dkNail(c, -4.5, 1.5, 1); dkNail(c, 4.5, 1.5, 1);
-}
-function handcarDrawGround(st) {
-  const cam = st.cam, x0 = Math.floor((cam.x - 20) / 6) * 6, x1 = cam.x + W + 20, yB = cam.y + H + 20;
-  // canyons first (far walls and a river far below)
-  for (const s of st.c.spans) {
-    if (s.x1 + 120 < x0 || s.x0 - 120 > x1) continue;
-    if (s.kind === 'canyon') {
-      const gy = handcarY(st, s.x0);
-      ctx.fillStyle = '#b8643f'; ctx.fillRect(s.x0 - 70, gy + 40, s.x1 - s.x0 + 140, yB - gy);
-      dkPatFill(handcarGrain(), s.x0 - 70, gy + 40, s.x1 - s.x0 + 140, yB - gy);
-      for (let k = 0; k < 6; k++) {
-        const yy = gy + 80 + k * 46;
-        ctx.fillStyle = '#9c4f33'; ctx.beginPath(); ctx.moveTo(s.x0 - 70, yy);
-        for (let x = s.x0 - 70; x <= s.x1 + 70; x += 20) ctx.lineTo(x, yy + Math.sin(x / 37 + k) * 2.5);
-        for (let x = s.x1 + 70; x >= s.x0 - 70; x -= 20) ctx.lineTo(x, yy + 10 + Math.sin(x / 29 + k) * 3);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,215,170,0.28)'; ctx.fillRect(s.x0 - 70, yy + 11, s.x1 - s.x0 + 140, 1.5);
-      }
-      ctx.fillStyle = 'rgba(60,20,10,0.25)'; ctx.fillRect(s.x0 - 70, gy + 40, 22, yB - gy); ctx.fillRect(s.x1 + 48, gy + 40, 22, yB - gy);
-      ctx.fillStyle = '#6fb7d8'; ctx.fillRect(s.x0 - 70, gy + 330, s.x1 - s.x0 + 140, 40);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      for (let k = 0; k < 10; k++) { const xx = s.x0 + ((k * 137 + G.clock * 30) % (s.x1 - s.x0)); ctx.fillRect(xx, gy + 340 + (k % 3) * 8, 24, 2); }
-    }
-  }
-  ctx.beginPath(); ctx.moveTo(x0, yB);
-  const topY = [];
-  for (let x = x0; x <= x1; x += 6) { const y = handcarTerrain(st, x); topY.push(y); ctx.lineTo(x, y); }
-  ctx.lineTo(x1, yB); ctx.closePath();
-  // the dirt, darker deeper down (one opaque gradient), then fine grain anchored to the world (a pattern, so it slides
-  // with the ground)
-  const gg = ctx.createLinearGradient(0, cam.y + 300, 0, cam.y + H); gg.addColorStop(0, '#c06a48'); gg.addColorStop(1, '#aa593c');
-  ctx.fillStyle = gg; ctx.fill();
-  dkPatFill(handcarGrain());
-  // rock strata following the ground: a darker band with a wavy lower edge, a lit lip under it and a dark seam
-  for (const [dy, th, col] of [[44, 9, 'rgba(122,58,38,0.42)'], [96, 12, 'rgba(110,48,30,0.4)'], [150, 8, 'rgba(160,80,50,0.35)']]) {
-    ctx.fillStyle = col; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 12) { const y = handcarTerrain(st, x) + dy + Math.sin(x / 70) * 4; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    for (let x = Math.floor(x1 / 12) * 12; x >= x0; x -= 12) ctx.lineTo(x, handcarTerrain(st, x) + dy + th + Math.sin(x / 70) * 4 + Math.sin(x / 23) * 2);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,215,170,0.3)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 12) { const y = handcarTerrain(st, x) + dy + th + 1.5 + Math.sin(x / 70) * 4 + Math.sin(x / 23) * 2; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(80,25,10,0.3)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 12) { const y = handcarTerrain(st, x) + dy + Math.sin(x / 70) * 4; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-  }
-  // sandy top
-  ctx.strokeStyle = '#e8c27a'; ctx.lineWidth = 14; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (let x = x0; x <= x1; x += 6) { const y = handcarTerrain(st, x) + 6; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-  ctx.stroke();
-  // pebbles
-  // shaded embedded stones (cached shapes) scattered through the dirt
-  for (let k = Math.floor(x0 / 37); k < x1 / 37; k++) { const h = hash(k, 5), x = k * 37 + h % 20, y = handcarTerrain(st, x) + 24 + (h >>> 4) % 40; handcarStone(x, y, (h >>> 9) % 6); }
-  for (let k = Math.floor(x0 / 61); k < x1 / 61; k++) { const h = hash(k, 15), x = k * 61 + h % 30, y = handcarTerrain(st, x) + 70 + (h >>> 4) % 90; handcarStone(x, y, 6 + (h >>> 9) % 4); }
-  // the gravel shoulder along the sandy top
-  ctx.fillStyle = 'rgba(150,90,50,0.5)'; ctx.beginPath();
-  for (let k = Math.floor(x0 / 9); k < x1 / 9; k++) { const h = hash(k, 25), x = k * 9 + h % 6, y = handcarTerrain(st, x) + 9 + (h >>> 5) % 5, r = 1 + (h >>> 8) % 2; ctx.moveTo(x + r, y); ctx.ellipse(x, y, r * 1.3, r, 0, 0, Math.PI * 2); }
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,240,210,0.5)'; ctx.beginPath();
-  for (let k = Math.floor(x0 / 9); k < x1 / 9; k++) { const h = hash(k, 25), x = k * 9 + h % 6, y = handcarTerrain(st, x) + 9 + (h >>> 5) % 5; ctx.rect(x - 1, y - 1, 1, 0.8); }
-  ctx.fill();
-  // dry grass tufts on the lip
-  ctx.strokeStyle = '#b89a50'; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let k = Math.floor(x0 / 83); k < x1 / 83; k++) { const h = hash(k, 35); if (h % 3) continue; const x = k * 83 + h % 40, y = handcarTerrain(st, x) + 13; for (let j = -2; j <= 2; j++) { ctx.moveTo(x + j, y); ctx.quadraticCurveTo(x + j * 2, y - 4, x + j * 3.5, y - 7 + Math.abs(j)); } }
-  ctx.stroke(); ctx.lineCap = 'butt';
-  // a sunlit lip on the sandy top and the odd dry tuft
-  ctx.strokeStyle = 'rgba(255,240,200,0.6)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = 0, x = x0; i < topY.length; i++, x += 6) { if (i) ctx.lineTo(x, topY[i] - 0.5); else ctx.moveTo(x, topY[i] - 0.5); }
-  ctx.stroke();
-  // creeks
-  for (const s of st.c.spans) {
-    if (s.kind !== 'creek' || s.x1 + 120 < x0 || s.x0 - 120 > x1) continue;
-    const gy = handcarY(st, s.x0) + 92;
-    ctx.fillStyle = 'rgba(80,160,210,0.85)'; ctx.fillRect(s.x0 - 20, gy, s.x1 - s.x0 + 40, 14);
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    for (let k = 0; k < 6; k++) { const xx = s.x0 + ((k * 71 + G.clock * 40) % (s.x1 - s.x0)); ctx.fillRect(xx, gy + 4 + (k % 2) * 4, 16, 2); }
-  }
-}
-// bridges, the trestle, ties and rails
-function handcarDrawTrack(st) {
-  const cam = st.cam, x0 = cam.x - 40, x1 = cam.x + W + 40, yB = cam.y + H + 20;
-  for (const s of st.c.spans) {
-    if (s.x1 + 80 < x0 || s.x0 - 80 > x1) continue;
-    const ty = handcarY(st, s.x0);
-    if (s.kind === 'creek') {
-      // a plank bridge on posts
-      for (let x = s.x0 - 30; x < s.x1 + 30; x += 70) {
-        for (const [ax, ay, bx, by] of [[x, ty + 14, x + 70, ty + 50], [x + 70, ty + 14, x, ty + 50]]) {
-          ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(by - ay, bx - ax));
-          dkPic('hcBrace', 82, 8, 1, 4, c => dkPlank(c, 0, -2, 80, 4, '#7a4a26', 21, { r: 1, lw: 0.7 }), 0, 0);
-          ctx.restore();
-        }
-      }
-      for (let x = s.x0 - 30; x <= s.x1 + 30; x += 70) { const g = Math.round(handcarTerrain(st, x) - ty); dkPic('hcPost|' + g, 12, g + 2, 6, 0, c => { dkPlank(c, -4, 0, 8, g, '#8a5228', g, { vert: true, r: 1, nails: true, lw: 0.8 }); c.fillStyle = 'rgba(40,80,90,0.35)'; c.fillRect(-4, g - 26, 8, 26); }, x, ty + 6); }
-      const bl = Math.round(s.x1 - s.x0 + 80);
-      dkPic('hcDeckB|' + bl, bl + 4, 16, 2, 2, c => { c.fillStyle = 'rgba(40,20,5,0.3)'; c.fillRect(0, 12, bl, 3); dkPlank(c, 0, 0, bl, 12, '#b77a45', bl, { r: 2, lit: 0.35 }); for (let px = 10; px < bl; px += 22) { c.fillStyle = 'rgba(90,50,20,0.45)'; c.fillRect(px, 1, 1, 10); dkNail(c, px - 3, 6, 1); dkNail(c, px + 4, 6, 1); } }, s.x0 - 40, ty + 2);
-    } else {
-      // the tall canyon trestle: a timber lattice to the bottom of the screen
-      // (each timber drawn three times: a dark outline, the wood, a thin lit edge on its upper left)
-      const beams = () => {
-        ctx.beginPath(); for (let x = s.x0 - 60; x <= s.x1 + 60; x += 80) { ctx.moveTo(x, ty + 6); ctx.lineTo(x - 10, yB); } ctx.stroke();
-      };
-      const lattice = () => {
-        ctx.beginPath();
-        for (let y = ty + 40; y < yB; y += 70) {
-          for (let x = s.x0 - 60; x < s.x1 + 60; x += 80) { ctx.moveTo(x, y); ctx.lineTo(x + 80, y + 70); ctx.moveTo(x + 80, y); ctx.lineTo(x, y + 70); }
-          ctx.moveTo(s.x0 - 60, y); ctx.lineTo(s.x1 + 60, y);
-        }
-        ctx.stroke();
-      };
-      ctx.lineCap = 'butt';
-      ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 5.5; lattice(); ctx.strokeStyle = '#8f5a30'; ctx.lineWidth = 3.5; lattice();
-      ctx.save(); ctx.translate(-0.8, -0.8); ctx.strokeStyle = 'rgba(255,215,170,0.35)'; ctx.lineWidth = 1; lattice(); ctx.restore();
-      ctx.strokeStyle = '#4e2c14'; ctx.lineWidth = 8; beams(); ctx.strokeStyle = '#7a4a26'; ctx.lineWidth = 6; beams();
-      ctx.save(); ctx.translate(-1.6, 0); ctx.strokeStyle = 'rgba(255,215,170,0.35)'; ctx.lineWidth = 1.2; beams(); ctx.restore();
-      ctx.fillStyle = '#c9c5d6'; ctx.beginPath();
-      for (let y = ty + 40; y < yB; y += 70) for (let x = s.x0 - 60; x <= s.x1 + 60; x += 80) { const bx = x - 10 * (y - ty - 6) / (yB - ty - 6); ctx.moveTo(bx + 1.6, y); ctx.arc(bx, y, 1.6, 0, Math.PI * 2); }
-      ctx.fill();
-      const tl = Math.round(s.x1 - s.x0 + 140);
-      dkPic('hcDeckT|' + tl, tl + 4, 20, 2, 2, c => { c.fillStyle = 'rgba(40,20,5,0.3)'; c.fillRect(0, 14, tl, 3); dkPlank(c, 0, 0, tl, 14, '#9c6236', tl, { r: 2, lit: 0.32 }); for (let px = 16; px < tl; px += 40) { dkRivet(c, px, 7, 1.6, '#8c8494'); } }, s.x0 - 70, ty + 2);
-    }
-  }
-  // ties
-  const k0 = Math.floor(x0 / 26), k1 = Math.ceil(x1 / 26);
-  const gaps = st.c.hz.filter(h => h.kind === 'fix' && h.state !== 'fixed');
-  for (let k = k0; k <= k1; k++) {
-    const x = k * 26, y = handcarY(st, x);
-    dkPic('hcTie|' + (k & 1), 22, 12, 9, 2, c => { handcarTie(c); if (k & 1) { c.fillStyle = 'rgba(255,230,190,0.08)'; c.fillRect(-8, 0, 16, 7); } }, x, y + 1);
-  }
-  // the rails (with a gap at broken track)
-  const railPath = (dy, col, lw) => {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'butt'; ctx.beginPath();
-    let on = false;
-    for (let x = x0; x <= x1; x += 8) {
-      const broken = gaps.some(g => x > g.gap - 34 && x < g.gap + 34);
-      if (broken) { if (on) { ctx.stroke(); ctx.beginPath(); on = false; } continue; }
-      const y = handcarY(st, x) + dy;
-      if (!on) { ctx.moveTo(x, y); on = true; } else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  };
-  railPath(0.5, '#3a3448', 3);
-  railPath(-1, '#5a5468', 5);
-  railPath(-2.5, '#c9c5d6', 1.5);
-  railPath(-3.2, 'rgba(255,255,255,0.55)', 0.6);
-}
-// the hazard sets, stations, signs, flags, the arch (front: the bits in front of the handcar)
-function handcarDrawThings(st, front) {
-  const cam = st.cam, x0 = cam.x - 300, x1 = cam.x + W + 300, t = G.clock;
-  if (!front) {
-    for (const s of st.c.signs) if (s.x > x0 && s.x < x1) handcarBoard(s.x, handcarY(st, s.x) - 6, s.text, '#fff3d6', '#704622');
-    for (const f of st.c.flags) if (f.x > x0 && f.x < x1) handcarFlag(st, f);
-  }
-  for (const hz of st.c.hz) {
-    const sx = handcarSignX(hz);
-    if (!front && hz.kind !== 'end' && sx > x0 && sx < x1) handcarWarnSign(st, hz, sx);
-    if (hz.kind === 'fix' && hz.flag > x0 - 200 && hz.flag < x1 + 200) handcarDrawFix(st, hz, front);
-    else if (hz.kind === 'curve' && hz.x1 > x0 && hz.x0 < x1 && !front) handcarDrawCurve(st, hz);
-    else if (hz.kind === 'cows' && hz.cx > x0 && hz.cx < x1) handcarDrawCows(st, hz, front);
-    else if ((hz.kind === 'mail' || hz.kind === 'end') && hz.box > x0 - 200 && hz.box < x1 + 200) handcarDrawStation(st, hz, front);
-    // the gold brake line
-    if (!front && hz.gold && sx > x0 && sx < x1) {
-      const lx = sx + 120, ly = handcarY(st, lx);
-      ctx.fillStyle = Math.sin(t * 8) > 0 ? C.gold : 'rgba(255,197,61,0.6)'; ctx.fillRect(lx - 5, ly - 4, 10, 12);
-      ctx.fillRect(lx - 30, ly + 8, 60, 4);
-    }
-  }
-  if (!front && st.c.gate && st.c.gate.x > x0 && st.c.gate.x < x1) handcarDrawGate(st, false);
-  if (front && st.c.gate && st.c.gate.x > x0 && st.c.gate.x < x1) handcarDrawGate(st, true);
-}
-// a wooden sign board on two posts
-function handcarBoard(x, y, str, bg, ink) {
-  ctx.font = '15px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-  const w = Math.max(90, ctx.measureText(str).width + 26), h = 30, top = y - 92;
-  ctx.fillStyle = '#7a5032'; ctx.fillRect(x - w / 2 + 10, top, 6, y - top); ctx.fillRect(x + w / 2 - 16, top, 6, y - top);
-  ctx.fillStyle = '#b77a45'; ctx.strokeStyle = '#704622'; ctx.lineWidth = 2.5; rr(x - w / 2, top, w, h, 4); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = bg; rr(x - w / 2 + 4, top + 4, w - 8, h - 8, 3); ctx.fill();
-  text(str, x, top + h / 2 + 0.5, 15, ink, 'center');
-}
-// a yellow diamond warning sign (gold and flashing with gold help)
-function handcarWarnSign(st, hz, x) {
-  const y = handcarY(st, x) - 8, t = G.clock, gold = hz.gold, flash = gold && Math.sin(t * 9) > 0;
-  const word = { fix: 'BROKEN TRACK', curve: 'SHARP CURVE', cows: 'COW CROSSING', mail: 'MAIL STOP' }[hz.kind];
-  dkPost(x, y - 98, 6, 98, '#5a3a22');
-  ctx.save(); ctx.translate(x, y - 104); ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = flash ? '#fff2a0' : gold ? C.gold : hz.kind === 'mail' ? '#cfe8ff' : '#ffd54a'; ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 3;
-  rr(-24, -24, 48, 48, 5); ctx.fill(); ctx.stroke();
-  ctx.restore();
-  // the picture on the sign
-  ctx.save(); ctx.translate(x, y - 104); ctx.strokeStyle = '#3a2a18'; ctx.fillStyle = '#3a2a18'; ctx.lineWidth = 3;
-  if (hz.kind === 'fix') { ctx.fillRect(-14, 2, 10, 4); ctx.fillRect(4, 2, 10, 4); ctx.beginPath(); ctx.moveTo(-4, 4); ctx.lineTo(0, -10); ctx.lineTo(4, 4); ctx.stroke(); }
-  else if (hz.kind === 'curve') { ctx.beginPath(); ctx.moveTo(-6, 14); ctx.lineTo(-6, 0); ctx.quadraticCurveTo(-6, -10, 6, -10); ctx.stroke(); ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(10, -10); ctx.lineTo(2, -4); ctx.fill(); }
-  else if (hz.kind === 'cows') { ctx.beginPath(); ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-9, 4, 3, 8); ctx.fillRect(6, 4, 3, 8); circle(12, -5, 5); ctx.fill(); }
-  else if (hz.kind === 'mail') { ctx.fillStyle = '#7a5a2a'; ctx.beginPath(); ctx.moveTo(-9, 12); ctx.lineTo(-11, -4); ctx.lineTo(-4, -10); ctx.lineTo(4, -10); ctx.lineTo(11, -4); ctx.lineTo(9, 12); ctx.closePath(); ctx.fill(); }
-  ctx.restore();
-  // the words board under it
-  ctx.font = '13px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-  const w = ctx.measureText(word).width + 16;
-  ctx.fillStyle = gold ? C.gold : '#fff3d6'; ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 2; rr(x - w / 2, y - 70, w, 20, 4); ctx.fill(); ctx.stroke();
-  text(word, x, y - 59.5, 13, '#3a2a18', 'center');
-  if (hz.kind === 'curve') {
-    // a SLOW board under it
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.5; rr(x - 26, y - 46, 52, 20, 4); ctx.fill(); ctx.stroke();
-    text('SLOW', x, y - 35.5, 13, '#c0392b', 'center');
-  }
-}
-function handcarFlag(st, f) {
-  const y = handcarY(st, f.x) - 6;
-  ctx.fillStyle = '#6b4426'; ctx.fillRect(f.x - 2, y - 70, 4, 70);
-  const wave = Math.sin(G.clock * 6 + f.x) * 3;
-  ctx.fillStyle = f.on ? '#8fe3b0' : '#e8e2d0';
-  ctx.beginPath(); ctx.moveTo(f.x + 2, y - 70); ctx.quadraticCurveTo(f.x + 16, y - 66 + wave, f.x + 30, y - 62); ctx.lineTo(f.x + 2, y - 52); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-}
-// a friendly cowpoke (the flagman, the work crew, the station hands): a hat, a bandana, a big smile
-function handcarCowpoke(x, y, o) {
-  o = o || {};
-  const s = o.s || 1, shirt = o.shirt || '#6fa8dc', hat = o.hat || '#8a5a2a', face = o.face || 1, t = G.clock;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s);
-  // legs
-  ctx.fillStyle = '#4a5a8a'; const step = o.walk ? Math.sin(t * 10) * 4 : 0;
-  ctx.fillRect(-7 + step, -18, 6, 18); ctx.fillRect(1 - step, -18, 6, 18);
-  ctx.fillStyle = '#5a3a22'; ctx.fillRect(-9 + step, -3, 9, 4); ctx.fillRect(0 - step, -3, 9, 4);
-  // body
-  ctx.fillStyle = shirt; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5; rr(-10, -42, 20, 26, 6); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = o.scarf || '#e0533d'; ctx.beginPath(); ctx.moveTo(-7, -42); ctx.lineTo(7, -42); ctx.lineTo(0, -34); ctx.closePath(); ctx.fill();
-  // arms
-  ctx.strokeStyle = shirt; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  const arm = o.arm == null ? 0.4 : o.arm;
-  ctx.beginPath(); ctx.moveTo(8, -38); ctx.lineTo(8 + Math.cos(-arm) * 14, -38 + Math.sin(-arm) * 14); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-8, -38); ctx.lineTo(-14, -26); ctx.stroke();
-  // head
-  ctx.fillStyle = '#f2c7a0'; circle(0, -52, 9); ctx.fill();
-  ctx.fillStyle = C.ink; circle(3, -53, 1.6); ctx.fill(); circle(-2, -53, 1.6); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(1, -50, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-  if (o.mustache) { ctx.fillStyle = '#6b4426'; ctx.beginPath(); ctx.ellipse(1, -49, 5, 2, 0, 0, Math.PI * 2); ctx.fill(); }
-  // hat
-  ctx.fillStyle = hat; ctx.beginPath(); ctx.ellipse(0, -59, 14, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  rr(-8, -70, 16, 12, 5); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-8, -62, 16, 2.5);
-  ctx.restore();
-  return { hx: x + face * s * (8 + Math.cos(-arm) * 14), hy: y + s * (-38 + Math.sin(-arm) * 14) };
-}
-// broken track: the flagman, the gap, the buffer, the work crew with a plank
-function handcarDrawFix(st, hz, front) {
-  const t = G.clock, fy = handcarY(st, hz.flag), gy = handcarY(st, hz.gap);
-  if (!front) {
-    // the buffer stop (red and white)
-    const bx = hz.buffer + 8, by = handcarY(st, bx);
-    if (hz.state !== 'fixed') {
-      dkPic('hcBuffer', 34, 42, 14, 38, c => {
-        c.fillStyle = 'rgba(40,15,5,0.3)'; c.beginPath(); c.ellipse(3, 0, 12, 2.5, 0, 0, Math.PI * 2); c.fill();
-        dkPlank(c, -4, -30, 12, 30, '#6b4426', 8, { vert: true, r: 1, nails: 2, lw: 0.8 });
-        c.save(); rrOn(c, -10, -34, 24, 14, 3); c.clip();
-        c.fillStyle = '#ffffff'; c.fillRect(-10, -34, 24, 14);
-        c.fillStyle = '#e0533d'; for (let k = -1; k < 4; k++) { c.beginPath(); c.moveTo(-10 + k * 8, -20); c.lineTo(-6 + k * 8, -20); c.lineTo(2 + k * 8, -34); c.lineTo(-2 + k * 8, -34); c.closePath(); c.fill(); }
-        c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(-10, -34, 24, 1.5); c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(-10, -23, 24, 3);
-        c.restore();
-        c.strokeStyle = '#3a2a18'; c.lineWidth = 2; rrOn(c, -10, -34, 24, 14, 3); c.stroke();
-        dkRivet(c, -6, -27, 1.3, '#c9c5d6'); dkRivet(c, 10, -27, 1.3, '#c9c5d6');
-      }, bx, by);
-    }
-    // the crew at the gap: hammering while fixing, then waving
-    const fixing = hz.state === 'fixing', done = hz.state === 'fixed';
-    const cx = hz.gap + 70, cy = handcarY(st, cx) - 2;
-    if (!done || hz.t < 6) {
-      const ham = fixing ? Math.sin(t * 20) * 0.9 : done ? -1.2 + Math.sin(t * 8) * 0.4 : 0.3;
-      handcarCowpoke(cx, cy, { shirt: '#e8a23a', hat: '#6b4426', face: -1, arm: ham, mustache: true });
-      handcarCowpoke(cx + 50, cy, { shirt: '#8fbf6a', hat: '#a5683a', face: -1, arm: done ? -1.4 : 0.6, s: 0.92 });
-    }
-    // the plank: carried in, laid in the gap
-    const u = fixing ? clamp(hz.t / (HANDCAR.fixT * 0.6), 0, 1) : done ? 1 : 0;
-    if (u < 1) {
-      const px = handcarLerp(cx + 25, hz.gap, handcarSmooth(u)), py = handcarLerp(cy - 44, gy - 4, handcarSmooth(u));
-      ctx.save(); ctx.translate(px, py); ctx.rotate((1 - u) * -0.3);
-      dkPic('hcFixPlank', 80, 12, 40, 6, c => dkPlank(c, -38, -4, 76, 8, '#c98e57', 14, { r: 2, nails: true, outline: '#7d5030', lw: 1.5 }), 0, 0);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#5a5468'; ctx.fillRect(hz.gap - 36, gy - 4, 72, 4); ctx.fillStyle = '#c9c5d6'; ctx.fillRect(hz.gap - 36, gy - 4, 72, 1.2);
-      dkPic('hcFixLaid', 80, 10, 40, 1, c => dkPlank(c, -38, 0, 76, 6, '#c98e57', 15, { r: 1, nails: true, outline: '#7d5030', lw: 1 }), hz.gap, gy + 1);
-    }
-    // the broken rail ends sticking up a little
-    if (!done) {
-      ctx.strokeStyle = '#5a5468'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hz.gap - 40, gy - 1); ctx.lineTo(hz.gap - 32, gy - 8); ctx.moveTo(hz.gap + 40, gy - 1); ctx.lineTo(hz.gap + 32, gy - 6); ctx.stroke();
-      ctx.fillStyle = '#7a5032'; ctx.save(); ctx.translate(hz.gap - 6, gy + 6); ctx.rotate(0.5); ctx.fillRect(-8, -3, 16, 6); ctx.restore();
-    }
-  } else {
-    // the flagman in front of the track, with his flag: red, then green
-    const x = hz.flag + 10, y = fy + 30;
-    const green = hz.state === 'fixed';
-    const wave = green ? Math.sin(t * 10) * 0.5 - 1.1 : hz.state === 'broken' ? Math.sin(t * 6) * 0.6 - 0.9 : -0.3;
-    const hand = handcarCowpoke(x, y, { shirt: '#c0392b', hat: '#8a5a2a', face: -1, arm: wave, s: 1.05 });
-    ctx.strokeStyle = '#6b4426'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hand.hx, hand.hy + 6); ctx.lineTo(hand.hx, hand.hy - 36); ctx.stroke();
-    const fl = Math.sin(t * 8) * 4;
-    ctx.fillStyle = green ? '#3fbf5a' : '#e83a2a';
-    ctx.beginPath(); ctx.moveTo(hand.hx, hand.hy - 36); ctx.quadraticCurveTo(hand.hx - 14, hand.hy - 32 + fl, hand.hx - 28, hand.hy - 30); ctx.lineTo(hand.hx, hand.hy - 18); ctx.closePath(); ctx.fill();
-  }
-}
-// a sharp curve: chevron boards on the far side of the bend
-function handcarDrawCurve(st, hz) {
-  const t = G.clock;
-  // the bend itself: the far rail curves away behind a rocky bluff
-  const mx = (hz.x0 + hz.x1) / 2, my = handcarY(st, mx);
-  // (cached) a sandstone bluff: strata bands, a lit left face and a shaded right one, cracks, ledges, scrub and a sandy cap
-  dkPic('hcBluff', 430, 156, 210, 148, c => {
-    const bp = () => { c.beginPath(); c.moveTo(-200, -4); c.quadraticCurveTo(-160, -120, -40, -130); c.quadraticCurveTo(80, -140, 170, -70); c.lineTo(210, -4); c.closePath(); };
-    c.fillStyle = '#b8643f'; bp(); c.fill();
-    c.save(); bp(); c.clip();
-    for (let k = 0; k < 7; k++) { const yy = -122 + k * 17; c.fillStyle = k % 2 ? 'rgba(150,70,40,0.35)' : 'rgba(220,140,90,0.25)'; c.beginPath(); c.moveTo(-210, yy); for (let x = -210; x <= 215; x += 15) c.lineTo(x, yy + Math.sin(x / 40 + k) * 3); for (let x = 215; x >= -210; x -= 15) c.lineTo(x, yy + 8 + Math.sin(x / 33 + k * 2) * 3); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,220,180,0.3)'; c.fillRect(-210, yy + 8, 425, 1); }
-    c.fillStyle = 'rgba(255,220,180,0.22)'; c.beginPath(); c.moveTo(-200, -4); c.quadraticCurveTo(-160, -120, -40, -130); c.lineTo(-70, -60); c.lineTo(-120, -4); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(80,25,10,0.3)'; c.beginPath(); c.moveTo(60, -128); c.quadraticCurveTo(120, -110, 170, -70); c.lineTo(210, -4); c.lineTo(80, -4); c.lineTo(100, -70); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(80,25,10,0.45)'; c.lineWidth = 1.3; c.beginPath();
-    for (const [x, y] of [[-110, -100], [-20, -118], [70, -96], [130, -60], [-60, -50]]) { c.moveTo(x, y); c.lineTo(x + 4, y + 16); c.lineTo(x - 2, y + 30); c.lineTo(x + 3, y + 44); }
-    c.stroke();
-    for (let i = 0; i < 160; i++) { const hh = hash(i, 4141); c.fillStyle = hh % 3 ? 'rgba(110,40,20,0.3)' : 'rgba(255,225,190,0.4)'; c.fillRect(-200 + hh % 410, -130 + (hh >>> 9) % 126, 1.2, 1.2); }
-    c.fillStyle = 'rgba(60,20,10,0.25)'; c.fillRect(-210, -14, 425, 10);
-    c.restore();
-    for (const [x, y, w] of [[-130, -78, 40], [40, -96, 46], [-60, -40, 34]]) { c.fillStyle = 'rgba(80,25,10,0.35)'; c.fillRect(x, y + 3, w, 3); c.fillStyle = 'rgba(255,215,170,0.45)'; c.fillRect(x, y, w, 2); }
-    c.fillStyle = '#e8c27a'; c.beginPath(); c.ellipse(-30, -128, 70, 8, 0.04, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,245,210,0.6)'; c.beginPath(); c.ellipse(-40, -131, 44, 3, 0.04, 0, Math.PI * 2); c.fill();
-    for (const [x, y] of [[-150, -84], [20, -134], [110, -100], [150, -60]]) {
-      c.fillStyle = '#7a8a3a'; c.beginPath(); c.ellipse(x, y, 9, 5, 0, Math.PI, 0); c.fill(); c.fillStyle = '#9aaa4a'; c.beginPath(); c.ellipse(x - 2, y - 2, 5, 3, 0, Math.PI, 0); c.fill();
-    }
-    c.strokeStyle = '#7a3a26'; c.lineWidth = 3; bp(); c.stroke();
-  }, mx, my);
-  ctx.strokeStyle = 'rgba(90,84,104,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hz.x0, my - 6); ctx.quadraticCurveTo(mx, my - 40, hz.x1, my - 6); ctx.stroke();
-  // chevron boards along the bend (in front of the bluff)
-  for (let x = hz.x0 + 30; x < hz.x1; x += 90) {
-    const y = handcarY(st, x) - 10;
-    ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - 2, y - 46, 4, 46);
-    const hot = st.x + HANDCAR.half > hz.x0 - 300 && st.x < hz.x1 && st.v > hz.vMax - 10;
-    ctx.fillStyle = hot && Math.sin(t * 10) > 0 ? '#fff2a0' : '#ffd54a'; ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 2;
-    rr(x - 13, y - 62, 26, 18, 3); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x - 5, y - 58); ctx.lineTo(x + 3, y - 53); ctx.lineTo(x - 5, y - 48); ctx.stroke();
-  }
-}
-function handcarCow(x, y, s, face, step, ph) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s);
-  // legs
-  ctx.fillStyle = '#5a4a3a';
-  const sw = Math.sin(step) * 4;
-  for (const [lx, d] of [[-18, 1], [-10, -1], [12, 1], [20, -1]]) ctx.fillRect(lx + sw * d, -16, 5, 16);
-  // body
-  ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(0, -26, 28, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#8a5a3a';
-  ctx.beginPath(); ctx.ellipse(-10, -30, 8, 6, 0.4, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(10, -22, 7, 5, -0.3, 0, Math.PI * 2); ctx.fill();
-  // tail
-  ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-27, -30); ctx.quadraticCurveTo(-34, -22 + Math.sin(ph * 3) * 3, -32, -14); ctx.stroke();
-  // head
-  ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(30, -34, 10, 9, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffb3c0'; ctx.beginPath(); ctx.ellipse(37, -30, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; circle(31, -37, 1.8); ctx.fill(); circle(36, -31, 1); ctx.fill(); circle(39, -31, 1); ctx.fill();
-  ctx.fillStyle = '#e9d29a'; ctx.beginPath(); ctx.moveTo(26, -42); ctx.lineTo(23, -50); ctx.lineTo(29, -43); ctx.fill(); ctx.beginPath(); ctx.moveTo(32, -43); ctx.lineTo(33, -51); ctx.lineTo(36, -42); ctx.fill();
-  // a bell
-  ctx.fillStyle = C.gold; circle(26, -22, 3); ctx.fill();
-  ctx.restore();
-}
-// three cows amble across the track (from behind it to in front of it)
-function handcarDrawCows(st, hz, front) {
-  const t = G.clock;
-  for (let i = 0; i < 3; i++) {
-    const z = handcarCowZ(hz, i), inFront = z >= 0;
-    if (inFront !== front) continue;
-    const x = hz.cx - 40 + i * 42 + (hz.state === 'done' ? (i - 1) * 20 : 0), y = handcarY(st, x) + z * 24 + (front ? 8 : 0);
-    const walking = hz.state === 'walk' && z > -1 && z < 1.3;
-    handcarCow(x, y, 0.8 + 0.12 * z, i % 2 ? 1 : -1, walking ? t * 8 + i : 0, t + i);
-    if (hz.state === 'walk' && i === 1 && Math.sin(t * 2) > 0.6) text('Moo!', x, y - 64, 14, '#ffffff', 'center');
-  }
-}
-// a mail station (or the town station): a platform, a little depot, the stop box on the ties, the mail sack
-function handcarDrawStation(st, hz, front) {
-  const t = G.clock, end = hz.kind === 'end', bx = hz.box, by = handcarY(st, bx), tol = end ? (hz.gold ? HANDCAR.endTolGold : HANDCAR.endTol) : HANDCAR.mailTol;
-  if (!front) {
-    // the depot behind the track
-    const dx = bx + 40, dw = end ? 240 : 150, dh = end ? 120 : 90;
-    // (cached) board-and-batten walls, a shingled roof with a lit eave, a planked door, framed windows with sills
-    const wc = end ? '#c94f3a' : '#d9a066';
-    dkPic('hcDepot|' + (end ? 1 : 0), dw + 40, dh + 40, dw / 2 + 20, dh + 38, c => {
-      const y0 = -dh;
-      c.save(); c.beginPath(); c.rect(-dw / 2, y0, dw, dh); c.clip();
-      dkBoards(c, -dw / 2, y0, dw, dh, wc, end ? 5 : 6, { vert: true, bw: 15, r: 0, outline: dkS(wc, 0.4), lw: 0.8 });
-      const g = c.createLinearGradient(0, y0, 0, 0); g.addColorStop(0, 'rgba(60,20,0,0.3)'); g.addColorStop(0.2, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,20,0,0.2)'); c.fillStyle = g; c.fillRect(-dw / 2, y0, dw, dh);
-      c.restore();
-      c.strokeStyle = '#704622'; c.lineWidth = 3; c.strokeRect(-dw / 2, y0, dw, dh);
-      c.save(); c.beginPath(); c.moveTo(-dw / 2 - 16, y0); c.lineTo(0, y0 - 34); c.lineTo(dw / 2 + 16, y0); c.closePath(); c.clip();
-      c.fillStyle = '#704622'; c.fillRect(-dw / 2 - 16, y0 - 36, dw + 32, 38);
-      for (let r = 0; r < 5; r++) { const yy = y0 - 32 + r * 7; for (let sx = -dw / 2 - 16 + (r % 2) * 5; sx < dw / 2 + 16; sx += 10) { c.fillStyle = (hash(sx | 0, r) % 3) ? '#7e5230' : '#5e3a1c'; c.beginPath(); c.moveTo(sx, yy); c.lineTo(sx + 10, yy); c.lineTo(sx + 10, yy + 6); c.quadraticCurveTo(sx + 5, yy + 8, sx, yy + 6); c.closePath(); c.fill(); } }
-      c.restore();
-      c.strokeStyle = 'rgba(255,220,180,0.5)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-dw / 2 - 14, y0 - 1); c.lineTo(0, y0 - 33); c.stroke();
-      c.strokeStyle = '#4a2a10'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-dw / 2 - 16, y0); c.lineTo(0, y0 - 34); c.lineTo(dw / 2 + 16, y0); c.closePath(); c.stroke();
-      dkPlank(c, -56, y0 + 12, 112, 24, '#fff3d6', 9, { r: 4, nails: true, lit: 0.5, outline: '#b89a6a', lw: 1.2 });
-      c.fillStyle = '#4a2e18'; rrOn(c, -16, -44, 32, 44, 3); c.fill();
-      dkBoards(c, -14, -42, 28, 42, '#7a5a3a', 3, { vert: true, bw: 7, r: 0, lw: 0.7 });
-      dkPlank(c, -14, -30, 28, 4, '#6a4a2a', 4, { r: 0, nails: true, lw: 0.6 }); dkRivet(c, 9, -20, 1.5, '#c9a24a');
-      for (const wx of [-dw / 2 + 12, dw / 2 - 38]) {
-        c.fillStyle = '#704622'; c.fillRect(wx - 3, y0 + 43, 32, 26);
-        c.fillStyle = '#ffe9a8'; c.fillRect(wx, y0 + 46, 26, 20); c.fillStyle = 'rgba(255,190,110,0.35)'; c.fillRect(wx, y0 + 56, 26, 10);
-        c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(wx + 3, y0 + 48, 4, 15); c.fillStyle = '#704622'; c.fillRect(wx + 12, y0 + 46, 2, 20); c.fillRect(wx, y0 + 55, 26, 2);
-        dkPlank(c, wx - 5, y0 + 68, 36, 4, '#9a6a3a', wx | 0, { r: 1, lw: 0.6 });
-      }
-    }, dx, by - 40);
-    text(end ? 'TUMBLEWEED' : 'MAIL', dx, by - 40 - dh + 25, end ? 15 : 17, '#704622', 'center');
-    // the platform: grained boards on posts
-    const pl = 320 + (end ? 120 : 0);
-    dkPic('hcPlat|' + pl, pl + 6, 42, 3, 2, c => {
-      for (let x = 10; x < pl; x += 40) { dkPlank(c, x, 12, 6, 26, '#8a5228', x, { vert: true, r: 0, lw: 0.7 }); c.fillStyle = 'rgba(30,10,0,0.3)'; c.fillRect(x, 12, 6, 3); }
-      dkPlank(c, 0, 0, pl, 12, '#b77a45', pl, { r: 2, lit: 0.35 });
-      for (let x = 30; x < pl; x += 30) { c.fillStyle = 'rgba(90,50,20,0.4)'; c.fillRect(x, 1, 1, 10); dkNail(c, x - 3, 6, 0.9); dkNail(c, x + 3, 6, 0.9); }
-    }, bx - 160, by - 40);
-    if (end) {
-      // the station bell on a post, and the station master
-      const bellX = bx + 150, bellY = by - 130, ring = st.fin ? Math.sin(st.fin.t * 18) * 0.5 * clamp(2 - st.fin.t, 0, 1) : 0;
-      dkPost(bellX, bellY, 6, 92, '#6b4426');
-      dkPic('hcBellArm', 44, 10, 22, 2, c => dkPlank(c, -20, 0, 40, 6, '#6b4426', 4, { r: 1, lw: 0.6, outline: '#40281a' }), bellX, bellY - 4);
-      ctx.save(); ctx.translate(bellX, bellY + 2); ctx.rotate(ring);
-      ctx.fillStyle = C.gold; ctx.strokeStyle = '#8a5a12'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(-12, 22); ctx.quadraticCurveTo(-12, 2, 0, 2); ctx.quadraticCurveTo(12, 2, 12, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      handcarCowpoke(bellX + 30, by - 40, { shirt: '#3a5a9a', hat: '#2a2a3a', face: -1, arm: st.fin ? -1.0 + Math.sin(st.fin.t * 18) * 0.4 : 0.3, mustache: true, scarf: C.gold });
-    } else {
-      // the station hand with the mail sack (tossed onto the handcar once you stop)
-      const got = hz.state === 'got';
-      const hand = handcarCowpoke(bx + 120, by - 40, { shirt: '#9a6fc4', hat: '#6b4426', face: -1, arm: got ? -1.3 + Math.sin(t * 8) * 0.3 : 0.2 });
-      if (hz.state === 'wait') handcarSack(hand.hx - 4, hand.hy + 12, 1);
-    }
-  } else {
-    // the stop box painted on the ties (gold while you're in it)
-    const inBox = Math.abs(st.x - bx) <= tol && (end || hz.state === 'wait');
-    if (end || hz.state === 'wait') {
-      const x0 = bx - tol - HANDCAR.half + 8, x1 = bx + tol + HANDCAR.half - 8;
-      ctx.strokeStyle = inBox ? (Math.sin(t * 10) > 0 ? C.gold : '#ffffff') : '#ffd54a'; ctx.lineWidth = 4;
-      ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 20;
-      ctx.beginPath(); ctx.moveTo(x0, handcarY(st, x0) + 12); ctx.lineTo(x1, handcarY(st, x1) + 12); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = inBox ? C.gold : '#ffd54a';
-      ctx.fillRect(x0 - 3, handcarY(st, x0) - 10, 6, 26); ctx.fillRect(x1 - 3, handcarY(st, x1) - 10, 6, 26);
-      text('STOP', bx, by + 30, 16, inBox ? C.gold : '#fff3d6', 'center');
-    }
-  }
-}
-function handcarSack(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = '#c9a46a'; ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-9, 12); ctx.quadraticCurveTo(-13, -4, -5, -8); ctx.lineTo(5, -8); ctx.quadraticCurveTo(13, -4, 9, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#7a5a2a'; ctx.beginPath(); ctx.moveTo(-5, -8); ctx.lineTo(0, -13); ctx.lineTo(5, -8); ctx.stroke();
-  text('M', 0, 3, 10, '#7a5a2a', 'center');
-  ctx.restore();
-}
-// the swap arch at the end of a stretch (the posts and the board are in front, the back beam behind)
-function handcarDrawGate(st, front) {
-  const g = st.c.gate, y = handcarY(st, g.x);
-  if (!front) { ctx.fillStyle = '#6b4426'; ctx.fillRect(g.x - 104, y - 160, 8, 160); return; }
-  ctx.fillStyle = '#7a5032'; ctx.fillRect(g.x + 92, y - 170, 12, 200); ctx.fillRect(g.x - 110, y - 170, 12, 200);
-  ctx.fillStyle = '#b77a45'; ctx.strokeStyle = '#704622'; ctx.lineWidth = 3; rr(g.x - 130, y - 200, 260, 40, 6); ctx.fill(); ctx.stroke();
-  text('SWAP ENDS!', g.x, y - 179.5, 22, '#fff3d6', 'center');
-  ctx.strokeStyle = '#e9d29a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.x - 120, y - 160); ctx.quadraticCurveTo(g.x, y - 130, g.x + 120, y - 160); ctx.stroke();
-}
-// the work crew pushing the handcar back after a Whoops (or the station master backing it up)
-function handcarDrawCrew(st) {
-  const o = st.oops;
-  if (st.state !== 'oops' || !o || o.t < 0.6) return;
-  const P = handcarPose(st), fx = P.x + HANDCAR.half + 22, fy = handcarY(st, fx) + 4;
-  const walk = o.t > 0.9 && o.t < HANDCAR.oopsT - 0.2;
-  handcarCowpoke(fx, fy, { shirt: '#e8a23a', hat: '#6b4426', face: -1, arm: 0.1, walk, mustache: true });
-  if (o.kind !== 'back') handcarCowpoke(fx + 26, fy + 2, { shirt: '#8fbf6a', hat: '#a5683a', face: -1, arm: 0.1, walk, s: 0.92 });
-  if (o.t < 1.4) text(o.kind === 'back' ? 'Here, let me help!' : 'We\'ll push you back!', fx + 20, fy - 92, 15, '#ffffff', 'center');
-}
-// the handcar: iron wheels, the wooden deck, the post and the seesaw handle, mail sacks on board, Pip and Bo
-function handcarDrawCar(st) {
-  const H = HANDCAR, P = handcarPose(st), t = G.clock;
-  const spin = st.x / H.wr;
-  ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.a);
-  // wheels with spokes
-  for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(s * H.wb, -H.wr); ctx.rotate(spin);
-    ctx.fillStyle = '#3a3448'; circle(0, 0, H.wr + 1); ctx.fill();
-    ctx.strokeStyle = '#6a6478'; ctx.lineWidth = 1.5; circle(0, 0, H.wr - 2); ctx.stroke();
-    ctx.strokeStyle = '#8a8498'; ctx.lineWidth = 2;
-    ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * (H.wr - 2), Math.sin(a) * (H.wr - 2)); } ctx.stroke();
-    ctx.fillStyle = '#c9c5d6'; circle(0, 0, 3.5); ctx.fill();
-    ctx.fillStyle = '#7a7488'; circle(0, 0, 1.4); ctx.fill();
-    ctx.rotate(-spin); ctx.strokeStyle = 'rgba(230,225,240,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, H.wr, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-    ctx.restore();
-  }
-  // the gear box and the rod from the handle down to the front axle
-  const g = handcarGripLocal(st, 1);
-  ctx.strokeStyle = '#5a5468'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(22 * g.x / H.arm, H.pivotY + (g.y - H.pivotY) * 22 / H.arm); ctx.lineTo(H.wb - 6, -H.wr - 4); ctx.stroke();
-  ctx.save(); ctx.translate(H.wb, -H.wr); ctx.rotate(spin * 0.5);
-  ctx.fillStyle = '#7a7488'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-2, 6, 4, 5); }
-  ctx.fillStyle = '#9a94a8'; circle(0, 0, 8); ctx.fill();
-  ctx.restore();
-  // the deck
-  // the deck (cached): a riveted iron frame, short grained deck boards with nail pairs, a lit front edge, the lantern bracket
-  dkPic('hcDeck', H.half * 2 + 8, 34, H.half + 4, 18 - H.deckY, c => {
-    dkPlate(c, -H.half, H.deckY, H.half * 2, 10, '#704622', { step: 14, r: 3 });
-    for (let i = 0, x = -H.half; x < H.half - 0.5; i++, x += 18) {
-      const w2 = Math.min(18, H.half - x);
-      dkPlank(c, x, H.deckY - 2, w2, 8, i % 2 ? '#b07440' : '#bc824c', 40 + i, { r: i === 0 || x + w2 >= H.half ? 3 : 0.5, lit: 0.35, lw: 0.8 });
-      dkNail(c, x + 4, H.deckY + 2, 0.9); dkNail(c, x + w2 - 4, H.deckY + 2, 0.9);
-    }
-    dkPlate(c, -H.half + 4, H.deckY + 8, H.half * 2 - 8, 4, '#5a3a22', { rivets: false, r: 1 });
-    c.fillStyle = '#3a3448'; c.fillRect(H.half - 6, H.deckY - 16, 6, 14); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(H.half - 6, H.deckY - 16, 1.2, 14);
-    c.fillStyle = '#c9a24a'; c.fillRect(H.half - 7, H.deckY - 17, 8, 2); c.fillRect(H.half - 7, H.deckY - 5, 8, 2);
-  }, 0, 0);
-  // a lantern on the front, a little flag on the back
-  ctx.fillStyle = '#ffd36b'; circle(H.half - 3, H.deckY - 10, 3.5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(H.half - 4, H.deckY - 11, 1.2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,211,107,0.3)'; circle(H.half - 3, H.deckY - 10, 8); ctx.fill();
-  // mail sacks on board
-  const n = Math.min(8, st.sacks);
-  for (let i = 0; i < n; i++) handcarSack(-26 + (i % 4) * 13 - 12 + (i % 2), H.deckY - 12 - Math.floor(i / 4) * 12, 0.8);
-  // the A-frame post
-  dkPic('hcFrame', 34, H.deckY - H.pivotY + 8, 17, -H.pivotY + 4, c => {
-    const tri = () => { c.beginPath(); c.moveTo(-14, H.deckY - 1); c.lineTo(-4, H.pivotY + 2); c.lineTo(4, H.pivotY + 2); c.lineTo(14, H.deckY - 1); c.closePath(); };
-    c.fillStyle = '#8a5228'; tri(); c.fill();
-    c.save(); tri(); c.clip();
-    dkBoards(c, -14, H.pivotY, 28, H.deckY - H.pivotY, '#8a5228', 17, { vert: true, bw: 7, r: 0, outline: '#6a3e1c', lw: 0.7 });
-    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(4, H.pivotY, 12, H.deckY - H.pivotY);
-    dkPlank(c, -14, H.deckY - 22, 28, 5, '#7a4820', 18, { r: 0, nails: true, lw: 0.7 });
-    c.restore();
-    c.strokeStyle = 'rgba(255,220,180,0.45)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-13, H.deckY - 2); c.lineTo(-3.5, H.pivotY + 3); c.stroke();
-    c.strokeStyle = '#5a3a22'; c.lineWidth = 2; tri(); c.stroke();
-  }, 0, 0);
-  ctx.restore();
-  // Pip and Bo (behind the handle beam, in front of the post)
-  for (const p of G.players) handcarDrawRider(st, p, P);
-  // the walking beam handle with its T-grips
-  ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.a);
-  const gb = handcarGripLocal(st, 0), gf = handcarGripLocal(st, 1), jam = st.jamT > 0;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#4a2e18'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(gb.x, gb.y); ctx.lineTo(gf.x, gf.y); ctx.stroke();
-  ctx.strokeStyle = jam ? '#e9b08a' : '#a36a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(gb.x, gb.y); ctx.lineTo(gf.x, gf.y); ctx.stroke();
-  for (const gp of [gb, gf]) { ctx.fillStyle = '#4a2e18'; rr(gp.x - 4, gp.y - 7, 8, 14, 3); ctx.fill(); ctx.fillStyle = '#c98e57'; rr(gp.x - 2.5, gp.y - 5.5, 5, 11, 2); ctx.fill(); }
-  ctx.fillStyle = '#5a5468'; circle(0, H.pivotY, 6); ctx.fill(); ctx.fillStyle = '#c9c5d6'; circle(0, H.pivotY, 2.5); ctx.fill();
-  ctx.restore();
-  // a jam: little stars over the pivot
-  if (st.jamT > 0) { const pv = handcarLocal(P, 0, H.pivotY); for (let i = 0; i < 3; i++) { const a = t * 8 + i * 2.1; ctx.fillStyle = '#ffffff'; handcarStarPath(pv.x + Math.cos(a) * 16, pv.y - 14 + Math.sin(a) * 4, 5, 2, a); ctx.fill(); } }
-  // the mail sack flying in
-  if (st.sackFly) { const f = st.sackFly, u = handcarSmooth(clamp(f.t / 0.7, 0, 1)), d = handcarLocal(P, -20, H.deckY - 14); handcarSack(handcarLerp(f.x, d.x, u), handcarLerp(f.y, d.y, u) - Math.sin(u * Math.PI) * 60, 1); }
-}
-// one player on the deck, gripping their end of the handle (crouching as it goes down, stretching as it comes up)
-function handcarDrawRider(st, p, P) {
-  const H = HANDCAR, s = handcarSpot(st, p.id), e = handcarEnd(st, p.id);
-  const g = handcarGripLocal(st, e), grip = handcarLocal(P, g.x, g.y);
-  const low = (g.y - (H.pivotY - H.arm * Math.sin(H.swing))) / (2 * H.arm * Math.sin(H.swing)); // 0 up .. 1 down
-  const swapping = st.state === 'swap';
-  const save = { x: p.x, y: p.y, face: p.face, sx: p.sx, sy: p.sy, vy: p.vy, stun: p.stun, alive: p.alive };
-  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(swapping ? P.a * 0.5 : P.a);
-  ctx.scale(H.scale, H.scale);
-  p.x = -PW / 2; p.y = -PH; p.alive = true; p.vy = 0;
-  p.face = swapping ? (e === 0 ? 1 : -1) : e === 0 ? 1 : -1;
-  p.sy = swapping ? 1.08 : 1.06 - 0.2 * low + 0.04 * st.bob[p.id]; p.sx = 2 - p.sy;
-  p.stun = (st.state === 'oops' && st.oops && st.oops.t < 1.0 && st.oops.kind !== 'back') || (st.wob > 0.6) ? 0.5 : 0;
-  drawPlayer(p);
-  ctx.restore();
-  // arms reaching from the shoulder on the post side up to the grip (a bent elbow under the reach)
-  if (!swapping) {
-    const bodyH = PH * H.scale * (1.06 - 0.2 * low), inward = e === 0 ? 1 : -1;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const side of [0, 1]) {
-      const sh = handcarLocal(P, s.lx + inward * (PW * H.scale / 2 - 5), H.deckY - bodyH * (0.42 + side * 0.1));
-      const hx = grip.x + (side ? -1 : 1) * 1.5 * inward, hy = grip.y + 2 + side;
-      const mx = (sh.x + hx) / 2, my = (sh.y + hy) / 2, dx = hx - sh.x, dy = hy - sh.y, L = Math.hypot(dx, dy) || 1;
-      // the elbow bends down and out a little, more when the hands are close
-      const bend = clamp(18 - L * 0.3, 2, 10);
-      const ex = mx - inward * Math.abs(dy / L) * bend * 0.4, ey = my + Math.abs(dx / L) * bend * 0.6 + bend * 0.3;
-      for (const [col, lw] of [[PDARK[p.id], 6], [PCOL[p.id], 3.4]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw;
-        ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
-      }
-    }
-    ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 1.5; circle(grip.x, grip.y + 2, 3.8); ctx.fill(); ctx.stroke();
-  }
-  // a clunk: a little shake line
-  if (st.clunkT[p.id] > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); for (const d of [-8, 8]) { ctx.moveTo(grip.x + d, grip.y - 10); ctx.lineTo(grip.x + d * 1.6, grip.y - 18); } ctx.stroke(); }
-  Object.assign(p, save);
-}
-// whose turn: a glowing arrow over the end that is up, with that player's key
-function handcarDrawTurn(st) {
-  if (st.state !== 'ride' || G.introT > 0) return;
-  const up = 1 - st.down, id = handcarAt(st, up), t = G.clock;
-  const [gx, gy] = handcarGripXY(st, up, -20);
-  const nd = handcarNeeds(st), go = ['pump', 'creep'].includes(nd.what) && st.jamT <= 0 && !st.held;
-  const quiet = handcarQuiet(id);
-  const bob = go ? Math.sin(t * 8) * 4 : 0, y = gy - 8 + bob;
-  ctx.globalAlpha = go ? 1 : 0.45;
-  if (go) { ctx.fillStyle = 'rgba(255,197,61,0.35)'; circle(gx, y - 10, 20 + Math.sin(t * 8) * 2); ctx.fill(); }
-  ctx.fillStyle = go ? C.gold : '#d9d3ef'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(gx - 10, y - 16); ctx.lineTo(gx + 10, y - 16); ctx.lineTo(gx + 10, y - 6); ctx.lineTo(gx + 16, y - 6); ctx.lineTo(gx, y + 8); ctx.lineTo(gx - 16, y - 6); ctx.lineTo(gx - 10, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-  const k = quiet ? '' : handcarKey(id, 'pump');
-  if (k) {
-    ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = Math.max(24, ctx.measureText(k).width + 12);
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[id]; ctx.lineWidth = 2; rr(gx - w / 2, y - 40, w, 22, 6); ctx.fill(); ctx.stroke();
-    text(k, gx, y - 28.5, 14, C.ink, 'center', 'body');
-  }
-  ctx.globalAlpha = 1;
-}
-// cacti and rocks right at the front (low, so they never hide the handcar)
-function handcarDrawForeground(st) {
-  const cam = st.cam, x0 = cam.x - 100, x1 = cam.x + W + 100, yB = cam.y + H;
-  const k0 = Math.floor(x0 / 230), k1 = Math.floor(x1 / 230);
-  for (let k = k0; k <= k1; k++) {
-    const h = hash(k, 41), x = k * 230 + h % 120;
-    if (st.c.spans.some(s => x > s.x0 - 120 && x < s.x1 + 120)) continue;
-    const zone = st.c.zones.find(z => x > z.x0 && x < z.x1);
-    const y = Math.max(handcarTerrain(st, x) + 96, yB - 20);
-    if (y > yB + 60) continue;
-    if (zone && zone.kind === 'cactus' ? h % 2 === 0 : h % 5 === 0) handcarCactus(x, y + 30, 1.25, h);
-    else if (h % 3 === 0) handcarRock(x, y + 10, 18 + h % 12, h);
-    else if (h % 7 === 1) {
-      // a tumbleweed rolling by
-      const tx = x + ((G.clock * 60 + h % 500) % 600) - 300, ty = y - 12 - Math.abs(Math.sin(G.clock * 4 + k)) * 14;
-      ctx.strokeStyle = '#b98f45'; ctx.lineWidth = 2;
-      ctx.save(); ctx.translate(tx, ty); ctx.rotate(G.clock * 4);
-      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(0, 0, 14, 6, i * Math.PI / 6, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.restore();
-    }
-  }
-}
+/* ---------- painters ---------- */
+const HCart = {
+  // the deck with its pump tower. Origin: the rail under its middle
+  deck(c) {
+    c.fillStyle = '#3a2c3c'; c.fillRect(-70, -21, 140, 7); Brush.boards(c, -88, -30, 176, 11, '#b8703f', 5); c.fillStyle = 'rgba(255,226,170,0.45)'; c.fillRect(-88, -30, 176, 2); for (const s of [-1, 1]) { c.fillStyle = '#c8443f'; rrOn(c, s * 88 - 5, -32, 10, 15, 3); c.fill(); c.fillStyle = '#5a4a5c'; rrOn(c, s < 0 ? -99 : 91, -27, 8, 8, 3); c.fill(); c.fillStyle = '#4a3a4c'; rrOn(c, s * 47 - 11, -22, 22, 11, 3); c.fill(); }
+    c.fillStyle = '#ffd98a'; c.font = '10px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.fillText('U.S. MAIL', 0, -11.4);
+  },
+  tower(c) { for (const s of [-1, 1]) Brush.beam(c, s * 17, -28, s * 4, -72, 8, '#8a5a3c', 3 + s); Brush.beam(c, -12, -46, 12, -46, 6, '#a8703f', 2); c.fillStyle = '#5a4a5c'; circleOn(c, 0, -72, 7); c.fill(); c.fillStyle = '#e0a840'; circleOn(c, 0, -72, 4); c.fill(); },
+  wheel(c) { c.strokeStyle = '#2f2438'; c.lineWidth = 5; circleOn(c, 0, 0, 11.6); c.stroke(); c.strokeStyle = '#8a7a94'; c.lineWidth = 1.8; circleOn(c, 0, 0, 13.4); c.stroke(); c.strokeStyle = '#c8564a'; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * 1.2566) * 10, Math.sin(i * 1.2566) * 10); c.stroke(); } c.fillStyle = '#e0a840'; circleOn(c, 0, 0, 3.6); c.fill(); },
+  hook(c) { Brush.beam(c, 34, 124, 34, -34, 8, '#8a5c3c', 4); Brush.beam(c, 40, -28, -10, -28, 6, '#9a6a44', 2); Brush.beam(c, 34, 0, 8, -26, 5, '#7a4e34', 7); c.strokeStyle = '#4a3a4c'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-2, -25); c.lineTo(-2, -18); c.stroke(); },
+  balloon(c, col) { const g = c.createRadialGradient(-6, -52, 2, 0, -44, 24); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, col); g.addColorStop(1, Brush.dark(col, 0.3)); c.fillStyle = g; c.beginPath(); c.ellipse(0, -46, 17, 20, 0, 0, 6.3); c.fill(); c.strokeStyle = '#fff6dc'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -26); c.lineTo(0, -14); c.stroke(); West.sack(c); },
+  lever(c, k) { Brush.beam(c, 0, 128, 0, -44, 9, '#7a4e34', 4); Brush.beam(c, -4, -40, 30, -40, 7, '#8a5c3c', 3); c.fillStyle = '#4a3a4c'; c.fillRect(-26, -46, 24, 8); void k; },
+  plate(c, k) { c.fillStyle = '#2f2438'; circleOn(c, 0, 0, 23); c.fill(); c.fillStyle = PCOL[k]; circleOn(c, 0, 0, 20); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 0, 0, 13); c.fill(); c.fillStyle = PCOL[k]; circleOn(c, 0, 0, 7); c.fill(); },
+  beam(c) { Brush.beam(c, -30, 6, 30, 6, 26, '#96603e', 8); c.fillStyle = '#f2c040'; for (let i = -2; i < 3; i++) { c.beginPath(); c.moveTo(i * 13 - 6, 18); c.lineTo(i * 13, 18); c.lineTo(i * 13 + 6, -5); c.lineTo(i * 13, -5); c.fill(); } },
+  station(c, name) {
+    Brush.boards(c, -250, -20, 500, 26, '#a8744a', 4); for (let x = -230; x <= 230; x += 46) Brush.beam(c, x, 0, x, 40, 9, '#6b4432', x); Brush.boards(c, -130, -150, 260, 130, '#c88a54', 6, { vertical: true }); const g = c.createLinearGradient(0, -150, 0, -20); g.addColorStop(0, 'rgba(60,24,60,0.4)'); g.addColorStop(0.5, 'rgba(60,24,60,0)'); c.fillStyle = g; c.fillRect(-130, -150, 260, 130);
+    for (const x of [-92, 58]) { c.fillStyle = '#5a3440'; c.fillRect(x - 5, -112, 46, 56); c.fillStyle = '#ffd98a'; c.fillRect(x, -107, 36, 46); c.fillStyle = '#5a3440'; c.fillRect(x + 16, -107, 4, 46); c.fillRect(x, -86, 36, 4); } c.fillStyle = '#5a3440'; c.fillRect(-24, -114, 48, 94); c.fillStyle = '#7fa89a'; c.fillRect(-20, -110, 40, 90); c.fillStyle = '#ffd98a'; c.fillRect(-13, -102, 26, 26);
+    c.fillStyle = '#8a3a34'; c.beginPath(); c.moveTo(-230, -138); c.lineTo(-170, -206); c.lineTo(170, -206); c.lineTo(230, -138); c.closePath(); c.fill(); for (let i = 0; i < 5; i++) for (let x = -220; x < 220; x += 17) { const y = -200 + i * 13, k = 170 + i * 13; if (Math.abs(x) > k - 4) continue; c.fillStyle = (x * 7 + i * 13) % 5 ? 'rgba(255,190,140,0.16)' : 'rgba(40,10,40,0.2)'; rrOn(c, x + (i % 2) * 8, y, 15, 11, 3); c.fill(); } c.fillStyle = '#5a2430'; c.fillRect(-232, -140, 464, 7); for (let x = -224; x < 230; x += 16) { c.beginPath(); c.arc(x + 4, -133, 8, 0, 3.1416); c.fill(); } for (const x of [-210, -150, 150, 210]) Brush.beam(c, x, -134, x, -18, 9, '#8a5c40', x);
+    c.fillStyle = '#5a3426'; rrOn(c, -118, -238, 236, 38, 7); c.fill(); c.fillStyle = '#ffe9bc'; rrOn(c, -114, -234, 228, 30, 5); c.fill(); c.fillStyle = '#7a3428'; c.font = '24px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 0, -218); Brush.crate(c, 190, -20, 30, {}); Brush.barrel(c, -184, -20, 30, {}); West.lantern(Object.assign(c), '#ffce73');
+  },
+  sign(c, str) { const w = 34 + str.length * 14.5; for (const x of [-w * 0.32, w * 0.32]) Brush.beam(c, x, 8, x, -72, 8, '#7a4e34', x); c.save(); c.rotate(-0.02); Brush.boards(c, -w / 2, -104, w, 40, '#c88a50', 3); c.strokeStyle = '#6b3f2c'; c.lineWidth = 3; c.strokeRect(-w / 2, -104, w, 40); c.fillStyle = '#4a2230'; c.font = '23px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(str, 0, -83); c.restore(); },
+  gate(c, flip) { c.scale(flip ? -1 : 1, 1); Brush.beam(c, 0, 10, 0, -84, 10, '#f2e6d2', 3); for (let i = 0; i < 4; i++) { c.fillStyle = '#d8483f'; c.fillRect(-5, -76 + i * 22, 10, 11); } c.fillStyle = '#4a3a4c'; rrOn(c, -13, -104, 26, 22, 5); c.fill(); c.fillStyle = '#ff6a50'; circleOn(c, 0, -93, 7); c.fill(); },
+  wagon(c) { Brush.boards(c, -60, -44, 120, 22, '#8a5a3c', 4); c.fillStyle = '#f2e2c4'; c.beginPath(); c.moveTo(-58, -44); c.bezierCurveTo(-66, -104, 66, -104, 58, -44); c.closePath(); c.fill(); c.strokeStyle = 'rgba(140,90,70,0.6)'; c.lineWidth = 2; for (const x of [-34, 0, 34]) { c.beginPath(); c.moveTo(x, -44); c.quadraticCurveTo(x * 1.1, -76, x, -88 + Math.abs(x) * 0.12); c.stroke(); } for (const x of [-38, 38]) { c.strokeStyle = '#5a3426'; c.lineWidth = 5; circleOn(c, x, -14, 18); c.stroke(); c.lineWidth = 2.6; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(x - Math.cos(i * 0.785) * 17, -14 - Math.sin(i * 0.785) * 17); c.lineTo(x + Math.cos(i * 0.785) * 17, -14 + Math.sin(i * 0.785) * 17); c.stroke(); } c.fillStyle = '#c8843f'; circleOn(c, x, -14, 5); c.fill(); } },
+  hay(c) { const R = Brush.rng(5); c.fillStyle = '#c8923a'; c.beginPath(); c.moveTo(-74, 6); c.quadraticCurveTo(-70, -84, 0, -96); c.quadraticCurveTo(70, -84, 74, 6); c.fill(); for (let i = 0; i < 260; i++) { const a = R(-3.1, 0), r = R(10, 74), x = Math.cos(a) * r, y = Math.sin(a) * r * 1.2 + 2; c.strokeStyle = R.pick(['#ffe08a', '#e8b84a', '#a8742c', '#f6cf6a']); c.lineWidth = 1.7; c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(-14, 14), y + R(-2, 12)); c.stroke(); } },
+  buffer(c) { Brush.beam(c, 0, 10, 0, -60, 14, '#6b4432', 3); Brush.beam(c, 40, 10, 0, -50, 11, '#7a4e34', 5); c.fillStyle = '#d8483f'; c.fillRect(-14, -58, 12, 34); c.fillStyle = '#ffffff'; c.fillRect(-14, -46, 12, 10); },
+  lookout(c) { West.pump(c); c.fillStyle = '#c8443f'; c.beginPath(); c.moveTo(0, -236); c.lineTo(54, -222); c.lineTo(0, -206); c.fill(); Brush.beam(c, 0, -186, 0, -240, 4, '#5a3426', 3); },
+  lamp(c) { Brush.beam(c, 0, 8, 0, -96, 7, '#4a3344', 3); Brush.beam(c, 0, -94, 20, -94, 5, '#4a3344', 4); c.translate(17, -92); West.lantern(c); },
+  car(c) { Brush.boards(c, -170, -128, 340, 88, '#b84038', 6, { vertical: true }); c.fillStyle = '#2a2038'; c.fillRect(-176, -42, 352, 16); c.fillStyle = '#e0a840'; c.fillRect(-170, -132, 340, 5); c.fillRect(-170, -46, 340, 4); c.fillStyle = '#4a2438'; c.beginPath(); c.moveTo(-184, -130); c.quadraticCurveTo(0, -164, 184, -130); c.fill(); for (let i = 0; i < 6; i++) { const x = -150 + i * 52; c.fillStyle = '#4a2438'; rrOn(c, x - 4, -114, 44, 46, 6); c.fill(); c.fillStyle = '#ffd98a'; rrOn(c, x, -110, 36, 38, 4); c.fill(); if (i % 2) { c.fillStyle = '#7a4a3c'; c.beginPath(); c.arc(x + 18, -80, 9, 3.1416, 0); c.fill(); c.fillRect(x + 9, -80, 18, 8); c.beginPath(); c.ellipse(x + 18, -90, 14, 3, 0, 0, 6.3); c.fill(); } } },
+};
 
-/* ---------- the HUD: clock and mail sacks, the speed gauge and the pump-o-meter, the job panels, prompts ---------- */
-function handcarHud(st) {
-  const HC = HANDCAR, big = hudBig(), z = big ? 1.35 : 1, ps = G.players, play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.sacks + ' / ' + (st.sacksAll || st.sacksN);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.3, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    handcarSack(x0 + 15 + tw + gap + icon / 2, cy, fs / 16);
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffe7a8', 'left', 'body');
-    timeX0 = x0;
-  }
-  if (!play) return;
-  const nd = handcarNeeds(st);
-  // the speed gauge and the pump-o-meter, bottom centre
-  {
-    const pw = Math.round(250 * z), ph = Math.round(66 * z), px = W / 2 - pw / 2, py = H - ph - 10;
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = '#e9d29a'; ctx.lineWidth = 2; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    // speed: a dial from 0 to 40 mph (px/s / 10)
-    const cx = px + 52 * z, cy = py + ph - 14 * z, r = 36 * z, a0 = Math.PI, mph = Math.max(0, st.v) / 10;
-    ctx.lineWidth = 7 * z; ctx.lineCap = 'butt';
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.arc(cx, cy, r, a0, 2 * Math.PI); ctx.stroke();
-    const curve = st.c.hz.find(h => h.kind === 'curve' && !h.passed && h.x0 - (st.x + HC.half) < 1300 && st.x < h.x1);
-    if (curve) { const ca = a0 + Math.PI * clamp(curve.vMax / 400, 0, 1); ctx.strokeStyle = 'rgba(232,58,42,0.75)'; ctx.beginPath(); ctx.arc(cx, cy, r, ca, 2 * Math.PI); ctx.stroke(); }
-    ctx.strokeStyle = st.v > (curve ? curve.vMax : 999) ? '#ff6b4a' : C.gold; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a0 + Math.PI * clamp(mph / 40, 0, 1)); ctx.stroke();
-    const na = a0 + Math.PI * clamp(mph / 40, 0, 1);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * z; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + Math.cos(na) * r * 0.55, cy + Math.sin(na) * r * 0.55); ctx.lineTo(cx + Math.cos(na) * (r + 4 * z), cy + Math.sin(na) * (r + 4 * z)); ctx.stroke();
-    text(Math.round(mph) + '', cx, cy - 9 * z, 17 * z, C.paper, 'center', 'body');
-    text('mph', cx, cy + 6 * z, 10 * z, '#d9d3ef', 'center', 'body');
-    // the pump-o-meter: a needle that sways with the handle, and the rhythm streak
-    const mx = px + 168 * z, my = py + 30 * z, mw = 120 * z;
-    text('PUMP-O-METER', mx, py + 11 * z, 10 * z, '#e9d29a', 'center', 'body');
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(mx - mw / 2, my - 7 * z, mw, 14 * z, 7 * z); ctx.fill();
-    const backId = st.back, frontId = 1 - st.back;
-    ctx.fillStyle = PCOL[backId]; rr(mx - mw / 2, my - 7 * z, 16 * z, 14 * z, 7 * z); ctx.fill();
-    ctx.fillStyle = PCOL[frontId]; rr(mx + mw / 2 - 16 * z, my - 7 * z, 16 * z, 14 * z, 7 * z); ctx.fill();
-    const nx = mx - st.hd * (mw / 2 - 12 * z);
-    ctx.fillStyle = st.jamT > 0 ? '#ff6b4a' : '#ffffff'; ctx.beginPath(); ctx.moveTo(nx, my - 11 * z); ctx.lineTo(nx + 6 * z, my + 9 * z); ctx.lineTo(nx - 6 * z, my + 9 * z); ctx.closePath(); ctx.fill();
-    const s = Math.min(HC.streakMax, st.streak), on = s >= 3;
-    for (let i = 0; i < HC.streakMax; i++) { ctx.fillStyle = i < s ? (on ? C.gold : '#ffe7a8') : 'rgba(255,255,255,0.18)'; circle(mx - mw / 2 + 8 * z + i * (mw - 16 * z) / (HC.streakMax - 1), py + ph - 12 * z, 3.5 * z); ctx.fill(); }
-    text(st.jamT > 0 ? 'Jammed!' : on ? 'Steady! +' + Math.round(s * HC.streakK * 100) + '%' : 'Take turns', mx, py + ph - 26 * z, 11 * z, st.jamT > 0 ? '#ff6b4a' : on ? C.gold : '#d9d3ef', 'center', 'body');
-  }
-  // the job panels: Pip's bottom left, Bo's bottom right
-  const upId = handcarAt(st, 1 - st.down);
-  for (const id of [0, 1]) {
-    const pw = Math.round(214 * z), ph = Math.round(56 * z), py = H - ph - 10, px = id === 0 ? 12 : W - 12 - pw;
-    // (it fades while someone stands right behind it)
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    const quiet = handcarQuiet(id), e = handcarEnd(st, id);
-    text(NAMES[id] + (e === 0 ? ' · back end' : ' · front end') + (quiet ? ' (computer)' : ''), px + 12 * z, py + 15 * z, 14 * z, PCOL[id], 'left');
-    const myTurn = id === upId && ['pump', 'creep'].includes(nd.what) && st.state === 'ride' && !st.held && st.jamT <= 0;
-    const brakeNow = nd.what === 'brake' && !st.braking[id];
-    const chips = [['pump', 'PUMP', myTurn], ['brake', st.braking[id] ? 'BRAKING' : 'BRAKE', brakeNow]];
-    const n = chips.length, cw = (pw - 24 * z - (n - 1) * 8 * z) / n;
-    chips.forEach(([k, lab, lit], i) => {
-      const cx = px + 12 * z + i * (cw + 8 * z), cy = py + 26 * z, chh = 24 * z;
-      const held = k === 'brake' && st.braking[id];
-      ctx.fillStyle = lit ? (Math.sin(t * 12) > -0.3 ? C.gold : 'rgba(255,197,61,0.55)') : held ? 'rgba(255,107,74,0.85)' : 'rgba(255,255,255,0.12)';
-      rr(cx, cy, cw, chh, chh / 2); ctx.fill();
-      const kk = quiet ? '' : handcarKey(id, k);
-      let fs = 12 * z;
-      const str = (kk ? kk + ' ' : '') + lab;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      while (fs > 8 && ctx.measureText(str).width > cw - 8) { fs -= 0.5; ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; }
-      text(str, cx + cw / 2, cy + chh / 2 + 0.5, fs, lit ? C.ink : '#ffffff', 'center', 'body');
-    });
-  }
-  // the message line (gold help): between the level pill and the clock when it fits, else under the stretch pill
-  if (st.msg) {
-    let fs = big ? 20 : 14;
-    const h = big ? 32 : 26, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 40, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = big ? 96 : 80;
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
-    }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0 || st.state !== 'ride') return;
-  // prompts over the heads: the back end's opens to the left, the front's to the right, so they never overlap.
-  // A hint bubble replaces that player's prompt while it shows.
-  const fs = 14 * z, yMax = H - Math.round(66 * z) - 18;
-  // the same words for both players show once, centred over the handcar
-  const said = [], heard = [];
-  const twin = (list, p, str) => list.some(e => e.id !== p.id && e.str === str);
-  const place = (p, w, h, both) => {
-    const hx = p.x + PW / 2, left = handcarEnd(st, p.id) === 0;
-    if (both) {
-      const mx = (ps[0].x + ps[1].x) / 2 + PW / 2, top = Math.min(ps[0].y, ps[1].y) - 44 * z - h;
-      return { x: clamp(mx - w / 2, 4, W - w - 4), y: clamp(top, big ? 96 : 80, yMax - h) };
-    }
-    let top = p.y - 44 * z - h;
-    if (typeof CPU === 'object' && cpuSolo() && !cpuOn(p.id)) { const cb = CPU.bubbles[1 - p.id]; if (cb && cb.t > 0) top = Math.min(top, p.y - 22 - (big ? 30 : 22) - 10 - h); }
-    const y = clamp(top, big ? 96 : 80, yMax - h);
-    return { x: clamp(left ? hx + 18 * z - w : hx - 18 * z, 4, W - w - 4), y };
-  };
-  const say = (p, str, col, pulse) => {
-    if (handcarQuiet(p.id) || st.hints[p.id]) return;
-    const both = twin(said, p, str);
-    if (both && heard.includes(str)) return;
-    heard.push(str);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, o = place(p, w, h, both);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, col, 'center', 'body');
-    ctx.restore();
-  };
-  const bubble = (p, str, both) => {
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 14 * z, o = place(p, w, h, both);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = both ? C.gold : PCOL[p.id]; ctx.lineWidth = 2.5;
-    rr(o.x, o.y, w, h, h / 2); ctx.fill(); ctx.stroke();
-    text(str, o.x + w / 2, o.y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
-  };
-  const want = (p, str, col, pulse) => { if (!handcarQuiet(p.id) && !st.hints[p.id]) said.push({ id: p.id, p, str, col, pulse }); };
-  for (const p of ps) {
-    const id = p.id, say = want;
-    if (nd.what === 'brake') say(p, st.braking[id] ? 'Keep braking!' : 'Brake! Hold ' + handcarKey(id, 'brake'), C.gold, !st.braking[id]);
-    else if (nd.what === 'coast') say(p, 'Stop pumping! Get ready to brake', '#ffe7a8', false);
-    else if (nd.what === 'waitFix') say(p, 'Wait: the crew is fixing the track', '#d9d3ef', false);
-    else if (nd.what === 'waitCows') say(p, 'Wait for the cows to cross', '#d9d3ef', false);
-    else if (nd.what === 'back') say(p, 'Too far! Wait: they back you up', '#d9d3ef', false);
-    else if (nd.what === 'hold' && Math.abs(st.v) < 5) say(p, nd.kind === 'end' ? 'In the box! Hold still...' : 'In the box! Hold still for the mail', C.gold, false);
-    else if (nd.what === 'creep' && id === upId && Math.abs(st.v) < 25) say(p, 'A little push ' + handcarKey(id, 'pump') + ', then brake', '#ffe7a8', false);
-  }
-  for (const e of said) say(e.p, e.str, e.col, e.pulse);
-  heard.length = 0;
-  for (const p of ps) {
-    const hn = st.hints[p.id];
-    if (!hn) continue;
-    const o = ps.find(q => q.id !== p.id), both = !!(o && st.hints[o.id] && st.hints[o.id].text === hn.text);
-    if (both && heard.length) continue;
-    heard.push(p.id); bubble(p, hn.text, both);
-  }
-}
-
-/* ---------- sounds ---------- */
-Sfx.extra.handcarPump = function (p) { this.tone(190 * p, 0.12, 'triangle', 0.06, 120 * p); this.tone(70, 0.08, 'square', 0.02, 50, 0.03); };
-Sfx.extra.handcarClunk = function () { this.tone(150, 0.1, 'square', 0.045, 95); this.tone(90, 0.12, 'triangle', 0.05, 60, 0.02); };
-Sfx.extra.handcarJam = function () { this.tone(240, 0.3, 'sawtooth', 0.03, 120); this.tone(120, 0.25, 'square', 0.025, 80, 0.05); };
-Sfx.extra.handcarClack = function () { this.tone(520, 0.03, 'square', 0.012, 330); this.tone(480, 0.03, 'square', 0.01, 300, 0.07); };
-Sfx.extra.handcarSqueal = function (p, n) { this.tone(1700 + Math.random() * 200, 0.28, 'sawtooth', 0.006 * (n || 1), 1500); };
-Sfx.extra.handcarWhoa = function () { this.tone(700, 0.45, 'sine', 0.06, 260); this.tone(350, 0.35, 'triangle', 0.03, 180, 0.1); };
-Sfx.extra.handcarWhoops = function () { this.tone(620, 0.45, 'sine', 0.06, 200); this.tone(200, 0.2, 'triangle', 0.05, 120, 0.05); };
-Sfx.extra.handcarMoo = function () { this.tone(150, 0.55, 'sawtooth', 0.03, 120); this.tone(155, 0.5, 'triangle', 0.03, 125, 0.05); };
-Sfx.extra.handcarWhistle = function () { this.tone(1800, 0.12, 'sine', 0.04, 2000); this.tone(1800, 0.18, 'sine', 0.04, 1600, 0.16); };
-Sfx.extra.handcarHammer = function () { this.tone(900, 0.04, 'square', 0.03, 600); this.tone(200, 0.05, 'triangle', 0.04, 140); };
-Sfx.extra.handcarFixed = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.08)); };
-Sfx.extra.handcarSack = function () { this.tone(180, 0.12, 'triangle', 0.06, 120); [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.045, null, 0.12 + i * 0.07)); };
-Sfx.extra.handcarFlag = function () { [523, 784, 1047].forEach((f, i) => this.tone(f, 0.11, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.handcarHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.handcarStreak = function () { [659, 784, 988].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.handcarRollBack = function () { this.tone(400, 0.4, 'sine', 0.04, 200); };
-Sfx.extra.handcarSwap = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.handcarHop = function (p) { this.tone(300 * p, 0.2, 'sine', 0.05, 640 * p); };
-Sfx.extra.handcarArrive = function () { this.tone(1200, 0.2, 'sine', 0.03, 1400); [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, 0.15 + i * 0.08)); };
-Sfx.extra.handcarBoing = function () { this.tone(160, 0.35, 'sine', 0.08, 520); };
-Sfx.extra.handcarBell = function () { this.tone(1568, 0.6, 'triangle', 0.06, 1560); this.tone(2350, 0.4, 'sine', 0.02, 2340); };
+Object.assign(MODES.handcar, {
+  backdrop() {
+    const st = G.mst, L = HCW().look, V = Cam.view(), x = st.car.x; let i = 0; while (i < L.length - 2 && x > L[i + 1][0]) i++; const [a, s0, k0] = L[i], [b, s1, k1] = L[i + 1], u = clamp((x - a) / (b - a), 0, 1), e = Math.round(u * 40) / 40, inn = this.dark(st), key = i + '|' + e + '|' + inn;
+    const K = SkyVista.mix(WEST_LOOK[k0], WEST_LOOK[k1], u);
+    if (st.lk !== key) { st.lk = key; const l0 = WEST_LIGHT[k0], l1 = WEST_LIGHT[k1], o = {}; for (const n in l1) { const p = l0[n], q = l1[n]; o[n] = p === undefined ? q : typeof q === 'number' ? p + (q - p) * e : Array.isArray(q) ? q.map((v, j) => p[j] + (v - p[j]) * e) : tMix(p, q, e); } if (inn) { o.day = o.day * (1 - 0.4 * inn); o.dayCol = tMix(o.dayCol, '#e0a898', inn); o.rays *= 1 - inn; o.vignette = 0.28 + 0.14 * inn; } Lumen.look(o); }
+    const cx = V.x + V.w / 2, up = clamp((1330 + 560 * clamp((x - 39200) / 5000, 0, 1) - (V.y + V.h / 2)) * 0.8, 0, 700); SkyVista.draw(u < 0.5 || s0 === s1 ? s0 : s1, K, cx, up);
+    // one land gives way to the next behind a drifting bank of dust
+    if (s0 !== s1) { const q = Math.max(0, 1 - Math.abs(u - 0.5) * 5); if (q > 0) { const g = ctx.createLinearGradient(0, 120, 0, H); g.addColorStop(0, rgbaOf(hexOf(K.haze), 0)); g.addColorStop(0.5, rgbaOf(hexOf(K.haze), q)); g.addColorStop(1, rgbaOf(hexOf(K.haze), q)); ctx.fillStyle = g; ctx.fillRect(-20, 0, W + 40, H); } } return true;
+  },
+  dark(st) { const [a, b] = HCW().tunnel, x = Cam.x + W / Cam.z / 2; return Math.round(clamp(Math.min(x - a, b - x) / 500, 0, 1) * 20) / 20; },
+  hero(st, k, t) {
+    const c = st.car, w = st.who[k], s = k ? 1 : -1, hy = w.hop > 0 ? Math.sin(w.hopT * Math.PI) * HC.hopH : 0, end = (k ? -st.h : st.h), low = (1 - end) / 2, duck = w.duck, gy = -HC.deck - 45 - end * 17, fy = -HC.deck + 1 - hy, look = st.duke.on && !st.duke.passed && c.x - st.duke.x < 900 && Math.sin(t * 1.4 + k) > 0.3;
+    const mood = w.mood || (st.duke.on && !st.duke.passed ? 'scared' : st.streak >= 6 ? 'happy' : w.push > 0.4 ? 'fierce' : ''), hands = w.hop > 0 ? [[-9, -34], [9, -34]] : duck > 0.4 ? [[-s * 4, -10], [-s * 8, -8]] : [[-s * 20, gy - fy + 3], [-s * 15, gy - fy + 3]];
+    ctx.save(); ctx.translate(s * HC.arm, 0); Lens.hero(k, 0, fy, { s: 1.22, face: look ? -1 : -s, mood, hands: hands.map(h => [h[0] / 1.22, h[1] / 1.22 + 0]), sy: 1 - 0.13 * low * (hy ? 0 : 1) - 0.3 * duck, sx: 1 + 0.06 * low + 0.12 * duck, air: hy > 0, gaze: look ? [-1, 0] : c.air ? [0.6, 0.6] : null, stun: w.stun > 0 }); ctx.restore();
+  },
+  handcar(st, t) {
+    const c = st.car, night = st.car.x > HCW().SH(32500) || this.dark(st) > 0.3; ctx.save(); ctx.translate(c.x, c.y + 0); ctx.rotate(c.rot); if (st.tip > 0.02) { ctx.translate(-47, 0); ctx.rotate(-0.42 * Math.min(1, st.tip) + Math.sin(t * 40) * 0.02 * st.tip); ctx.translate(47, 0); } const b = Math.sin(st.wheel * 0.04) * clamp(c.v / 900, 0, 1) * 1.2 + (c.bob > 0.05 ? Math.sin(c.bob * 5) * 2 : 0); ctx.translate(0, b);
+    for (const s of [-47, 47]) { ctx.save(); ctx.translate(s, -13.6 - b); ctx.rotate(st.wheel / 13); blitSprite(artSprite('hcWheel', 32, 32, 16, 16, HCart.wheel, 1.4), 0, 0); ctx.restore(); }
+    blitSprite(artSprite('hcTower', 60, 60, 30, 84, HCart.tower, 1.3), 0, 0); for (let i = 0; i < Math.min(9, st.got); i++) { ctx.save(); ctx.translate([-26, -9, 9, 26, -18, 0, 18, -9, 9][i], -HC.deck - 13 - (i < 4 ? 0 : i < 7 ? 13 : 26)); ctx.rotate(((i * 37) % 7 - 3) * 0.06); ctx.scale(0.78, 0.78); blitSprite(artSprite('weSack', 44, 44, 22, 22, West.sack, 1.3), 0, 0); ctx.restore(); }
+    blitSprite(artSprite('hcDeck', 210, 36, 105, 34, HCart.deck, 1.3), 0, 0); for (const k of [0, 1]) this.hero(st, k, t);
+    // the handle: up at one end, down at the other
+    ctx.save(); ctx.translate(0, -72); ctx.rotate(st.h * 0.31); blitSprite(artSprite('hcArm', 130, 16, 65, 8, q => { Brush.beam(q, -50, 0, 50, 0, 7, '#c88a50', 6); q.fillStyle = '#e0a840'; circleOn(q, 0, 0, 5); q.fill(); }, 1.4), 0, 0); ctx.restore(); for (const k of [0, 1]) { const s = k ? 1 : -1, e = k ? -st.h : st.h, y = -72 - e * 17; ctx.strokeStyle = '#4a3344'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s * HC.grip - 8, y); ctx.lineTo(s * HC.grip + 8, y); ctx.stroke(); ctx.strokeStyle = PCOL[k]; ctx.lineWidth = 4.4; ctx.beginPath(); ctx.moveTo(s * HC.grip - 8, y); ctx.lineTo(s * HC.grip + 8, y); ctx.stroke(); }
+    ctx.save(); ctx.translate(96, -50); ctx.scale(0.72, 0.72); blitSprite(artSprite('weLan', 28, 42, 14, 3, q => West.lantern(q), 1.2), 0, 0); ctx.restore();
+    // whose push it is: a ring closes on the grip and flashes gold at the moment
+    if (st.phase === 'ride' && !c.air && c.x < HCW().end - 200) { const k = st.turn, s = k ? 1 : -1, e = Math.abs(st.h - (k ? 1 : -1)) / 2, gold = st.arr >= 0 && st.arr < HC.sweet, y = -72 - 17 * (k ? -st.h : st.h); ctx.strokeStyle = gold ? '#ffd447' : rgbaOf(PCOL[k], 0.9); ctx.lineWidth = gold ? 4 : 2.4; circle(s * HC.grip, y, gold ? 15 : 13 + 20 * Math.max(0, 1 - e)); ctx.globalAlpha = gold || e < 0.98 ? 1 : 0.55; ctx.stroke(); ctx.globalAlpha = 1; }
+    ctx.restore(); if (night) { const X = c.x + Math.cos(c.rot) * 96, Y = c.y + Math.sin(c.rot) * 96 - 34; Lumen.lamp(X, Y, 210, '#ffdc98', 0.95); Lumen.lamp(c.x, c.y - 52, 170, '#fff0d8', 0.7); }
+  },
+  item(d, t, st) {
+    const { x, y, o } = d, at = (key, w, h, ox, oy, paint) => blitSprite(artSprite(key, w, h, ox, oy, paint, 1.15), x, y);
+    if (d.k === 'folk') { ctx.save(); ctx.translate(x, y); ctx.scale(1.25, 1.25); West.folk(ctx, t + o * 0.7, { k: o, up: Math.abs(st.car.x - x) < 520 ? 1 : undefined, look: clamp((st.car.x - x) / 200, -1, 1) }); ctx.restore(); return; }
+    if (d.k === 'pole') { at('wePole', 80, 226, 40, 214, West.pole); return; } if (d.k === 'pump') { at('wePump', 80, 206, 40, 196, West.pump); West.fan(x, y - 198, t); return; } if (d.k === 'tank') { at('weTank', 180, 236, 70, 224, West.tank); return; }
+    if (d.k === 'station') { at('hcSt' + o, 520, 290, 260, 244, c => HCart.station(c, o)); for (const q of [-178, 178]) { blitSprite(artSprite('weLan', 28, 42, 14, 3, q => West.lantern(q), 1.2), x + q, y - 130); Lumen.lamp(x + q, y - 108, 150, '#ffc870', 0.7); } return; }
+    if (d.k === 'front') { at('hcFr' + o.n, o.w + 40, o.h + 40, o.w / 2 + 20, o.h + 28, c => West.front(c, o.w, o.h, o.k, o.n)); for (const s of [-1, 1]) Lumen.lamp(x + s * o.w * 0.28, y - o.h * 0.4, 130, '#ffbe68', 0.75); return; }
+    if (d.k === 'lamp') { at('hcLamp', 60, 112, 18, 102, HCart.lamp); Lumen.lamp(x + 17, y - 70, 180, '#ffce80', 0.95); return; }
+    if (d.k === 'sign') { at('hcSg' + o, 60 + String(o).length * 15, 126, 30 + String(o).length * 7.5, 112, c => HCart.sign(c, o)); return; } if (d.k === 'gate') { at('hcGate' + o, 40, 126, 20, 110, c => HCart.gate(c, o)); if (Math.sin(t * 7) > 0) Lumen.lamp(x, y - 93, 90, '#ff7a50', 0.8); return; }
+    if (d.k === 'red') { at('hcRed', 40, 110, 16, 100, c => { Brush.beam(c, 0, 8, 0, -84, 7, '#5a3a3c', 3); Brush.beam(c, 0, -82, 12, -82, 5, '#5a3a3c', 4); c.translate(10, -80); c.scale(0.8, 0.8); West.lantern(c, '#ff6a50'); }); Lumen.lamp(x + 10, y - 62, 120, '#ff6a50', 0.85); return; } if (d.k === 'fence') { at('hcFence', 260, 60, 130, 50, c => Brush.fence(c, -120, 120, () => 4, 34, '#9a6a44', 3)); return; }
+    if (d.k === 'crate') { at('hcCrate', 50, 50, 25, 44, c => Brush.crate(c, 0, 4, 38, {})); return; } if (d.k === 'barrel') { at('hcBarrel', 44, 50, 22, 44, c => Brush.barrel(c, 0, 4, 38, {})); return; }
+    const B = { wagon: [150, 120, 75, 104], hay: [170, 120, 85, 106], buffer: [80, 90, 24, 70], lookout: [130, 256, 40, 244], skull: [60, 50, 30, 38] }[d.k]; at('hcI' + d.k, ...B, d.k === 'skull' ? West.skull : HCart[d.k]);
+  },
+  draw() {
+    const st = G.mst, Q = HCW(), V = Cam.view(), t = reduceMotion ? 0 : G.clock, see = (x, m) => x > V.x - m && x < V.x + V.w + m, c = st.car, x0 = Math.max(-900, V.x - 60), x1 = Math.min(Q.SH(39500), V.x + V.w + 60);
+    // the tunnel's far wall, its props and lamps
+    West.cave(Q.tunnel[0] + 30, Q.tunnel[1] - 30, Q.roof, Q.raw, V); for (let x = Q.tunnel[0] + 170; x < Q.tunnel[1] - 60; x += 300) if (see(x, 160)) { const y = Q.raw(x) + 14, h = y - Q.roof(x) - 6; blitSprite(artSprite('hcProp' + Math.round(h / 8), 260, 260, 130, 250, a => West.prop(a, 190, Math.round(h / 8) * 8), 1.12), x, y); const s = Math.sin(t * 1.3 + x) * 3 + (st.duke.on && Math.abs(st.duke.x - x) < 700 ? Math.sin(t * 40) * 1.5 : 0); blitSprite(artSprite('weLan', 28, 42, 14, 3, q => West.lantern(q), 1.2), x + s, y - h + 8); Lumen.lamp(x + s, y - h + 30, 230, '#ffb860', 0.9); }
+    // trestles
+    for (const [a, b] of [Q.trestle]) for (let x = a + 40; x < b; x += 116) if (see(x, 60)) blitSprite(artSprite('hcBent', 170, 720, 85, 14, z => West.bent(z, 700), 1.1), x, Q.raw(x) + 8);
+    if (V.x < Q.trestle[1] && V.x + V.w > Q.trestle[0]) for (const [dy, w, col] of [[15, 13, '#8a5638'], [11, 4, '#c08450'], [96, 8, '#6b4030']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let x = Math.max(Q.trestle[0] - 10, x0); x <= Math.min(Q.trestle[1] + 10, x1); x += 20) ctx.lineTo(x, Q.raw(x) + dy); ctx.stroke(); }
+    let lp = null; for (const d of Q.deco) { if (d.k === 'pole') { if (lp && d.x - lp.x < 900 && (see(d.x, 500) || see(lp.x, 500))) West.wires(lp.x, lp.y, d.x, d.y, t); lp = d; } } for (const d of Q.deco) if (see(d.x, d.k === 'station' ? 280 : 170)) this.item(d, t, st);
+    for (const m of st.mail) if (see(m.x, 80)) { if (m.hook) blitSprite(artSprite('hcHook', 100, 190, 40, 44, HCart.hook, 1.12), m.x, m.y - 6); if (!m.got) { ctx.save(); ctx.translate(m.x, m.y + (m.hook ? 6 : Math.sin(t * 1.8 + m.x) * 7)); ctx.rotate(Math.sin(t * 1.9 + m.x) * 0.09); if (m.hook) blitSprite(artSprite('weSack', 44, 44, 22, 22, West.sack, 1.3), 0, 0); else blitSprite(artSprite('hcBal' + m.x % 3, 50, 100, 25, 74, a => HCart.balloon(a, ['#e8584a', '#3fa9b8', '#ffb83a'][m.x % 3]), 1.2), 0, 0); ctx.restore(); } }
+    Q.gaps.forEach(g => { if (see(g.a, 200) || see(g.b, 200)) for (const [x, s] of [[g.a, 1], [g.b, -1]]) { const y = Q.raw(x); for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(x - s * (14 + i * 34), y + 10); ctx.rotate(0); blitSprite(artSprite('hcStub', 90, 240, 45, 14, z => West.bent(z, 220), 1.1), 0, 0); ctx.restore(); } ctx.strokeStyle = '#a89cb0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.quadraticCurveTo(x + s * 22, y - (s > 0 ? 8 : 2), x + s * 34, y + 14); ctx.stroke(); } });
+    Q.land.draw(); for (const l of Q.lamps) if (Cam.see(l.x, l.y, 160)) Lumen.lamp(l.x, l.y, 150, '#ffc070', 0.7);
+    Q.geysers.forEach((g, i) => { if (!see(g.x, 200)) return; const k = this.geyser(i, st.t); blitSprite(artSprite('hcGey', 190, 60, 95, 30, a => { for (const [r, col] of [[80, '#f6e8c0'], [64, '#e0b070'], [48, '#5fc8c0'], [36, '#2f9aa8']]) { a.fillStyle = col; a.beginPath(); a.ellipse(0, 8, r, r * 0.24, 0, 0, 6.3); a.fill(); } }, 1.2), g.x, g.y + 6); if (k < 0) for (let j = 0; j < 7; j++) { ctx.fillStyle = 'rgba(230,252,255,0.8)'; const u = (t * 2.4 + j * 0.31) % 1; circle(g.x - 30 + (j * 41) % 60, g.y + 8 - u * 26 * -k, 3 + 5 * u * -k); ctx.fill(); } if (k > 0) { const h = 300 * k, W2 = 40; const q = ctx.createLinearGradient(g.x - W2, 0, g.x + W2, 0); q.addColorStop(0, 'rgba(150,220,236,0.55)'); q.addColorStop(0.5, 'rgba(255,255,255,0.95)'); q.addColorStop(1, 'rgba(130,200,224,0.55)'); ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(g.x - 22, g.y + 10); ctx.quadraticCurveTo(g.x - 18, g.y - h * 0.6, g.x - W2 - Math.sin(t * 9) * 5, g.y - h); for (let j = 0; j <= 6; j++) ctx.quadraticCurveTo(g.x - W2 + (j - 0.5) * W2 / 3, g.y - h - 24 - Math.sin(t * 14 + j * 2) * 9, g.x - W2 + j * W2 / 3, g.y - h); ctx.quadraticCurveTo(g.x + 18, g.y - h * 0.6, g.x + 22, g.y + 10); ctx.fill(); ctx.strokeStyle = 'rgba(120,196,220,0.6)'; ctx.lineWidth = 3; for (let j = 0; j < 6; j++) { const u = (t * 2.6 + j * 0.17) % 1, X = g.x - 16 + j * 6.4; ctx.beginPath(); ctx.moveTo(X, g.y - u * h); ctx.lineTo(X, g.y - Math.min(1, u + 0.16) * h); ctx.stroke(); } } });
+    // rails, in the pieces that are there
+    let from = -900; for (const g of [...Q.gaps, { a: Q.end + 460, b: 0 }]) { const a = Math.max(from, x0), b = Math.min(g.a, x1); if (b > a) { West.rails(Q.raw, a, b, { bare: false, bed: a > Q.trestle[0] && b < Q.trestle[1] ? '#8a5638' : undefined }); if (g.a > Q.end && Q.end > x0 - 400 && Q.end < x1 + 200) { ctx.fillStyle = 'rgba(255,212,71,0.85)'; for (let i = 0; i < 9; i++) ctx.fillRect(Q.end - 140 + i * 36, Q.raw(Q.end) + 16, 22, 6); } } from = g.b; }
+    if (V.x + V.w > Q.points - 200 && V.x < Q.points + 1400) West.rails(Q.duke, Math.max(Q.points + 260, x0), Math.min(Q.SH(26400), x1), { bed: '#7a4a38' });
+    for (const l of st.levers) if (see(l.x, 60)) { blitSprite(artSprite('hcLev', 80, 190, 36, 52, a => HCart.lever(a), 1.12), l.x, l.y); const a = l.hit ? Math.exp(-l.hit * 2) * Math.sin(l.hit * 22) * 0.9 : st.hits[l.k] ? 1.5 : Math.sin(t * 2 + l.x) * 0.06; ctx.save(); ctx.translate(l.x - 14, l.y - 40); ctx.rotate(a); ctx.strokeStyle = '#4a3a4c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, 36); ctx.stroke(); ctx.globalAlpha = st.hits[l.k] ? 0.6 : 1; blitSprite(artSprite('hcPlate' + l.k, 50, 50, 25, 25, q => HCart.plate(q, l.k), 1.3), 14, 42); ctx.restore(); ctx.globalAlpha = 1; if (!st.hits[l.k]) Lumen.lamp(l.x, l.y, 110, PCOL[l.k], 0.6); }
+    // chickens, cows
+    for (const q of st.chick) if (see(q.x, 300) && q.t < 1.6) { const u = q.t, X = q.x + u * (240 + q.i * 30), Y = Q.raw(q.x) + 4 - (u ? Math.abs(Math.sin(u * 5 + q.i)) * 50 + u * 60 : 0); ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = clamp((1.6 - u) * 3, 0, 1); ctx.scale(1.1, 1.1); PPart.hen(ctx, t * (u ? 3 : 0.6) + q.i); ctx.restore(); }
+    for (const q of st.cows) for (let i = 0; i < q.n; i++) { const k = q.go ? clamp(q.go - i * 0.16, 0, 9) : 0, X = q.x + i * 62 + k * 70 * (i % 2 ? 1 : 0.6), Y = Q.raw(q.x) + 8 + (k > 0 ? -Math.abs(Math.sin(k * 7)) * 7 : 0) + k * 26 * (i % 2 ? 1 : -0.4); if (!see(X, 100) || k > 3.4) continue; ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = clamp((3.4 - k) * 2, 0, 1); ctx.scale(i % 2 ? 1.12 : -1.12, 1.12 + Math.sin(t * 2.4 + i) * 0.012); if (q.moo > 0) ctx.rotate(Math.sin(q.moo * 30) * 0.05); blitSprite(artSprite('weCow' + i % 3, 130, 100, 58, 90, a => West.cow(a, i % 3), 1.2), 0, 0); ctx.restore(); }
+    const d = st.duke; if (d.on && !d.gone && !d.passed && d.x < Q.points + 60) this.train(st, t); this.handcar(st, t);
+    for (const q of st.weeds) if (q.t && !q.off && see(q.x, 80)) { const dx = Math.abs(q.x - c.x), over = !c.air ? clamp((150 - dx) / 50, 0, 1) : 0, hop = Math.abs(Math.sin(q.t * 5 + q.i)), y = (Q.raw(q.x) - 18 - hop * 46) * (1 - over) + (c.y - HC.deck - 17 - Math.abs(Math.sin(q.t * 12)) * 7) * over; if (over < 0.5) { ctx.fillStyle = 'rgba(60,20,40,0.25)'; ctx.beginPath(); ctx.ellipse(q.x, Q.raw(q.x) + 3, 20 - hop * 6, 4, 0, 0, 6.3); ctx.fill(); } ctx.save(); ctx.translate(q.x, y); ctx.rotate(-q.t * 9); blitSprite(artSprite('hcWeed' + q.i % 2, 56, 56, 28, 28, a => { const R = Brush.rng(q.i % 2 + 4); for (let i = 0; i < 80; i++) { const u = R(0, 6.3), k = R(6, 24); a.strokeStyle = R.pick(['#a87c3c', '#c8a058', '#e8cc88', '#7a5630']); a.lineWidth = 1.6; a.beginPath(); a.arc(Math.cos(u) * (24 - k), Math.sin(u) * (24 - k), k, u - 1, u + R(0.6, 1.8)); a.stroke(); } }, 1.3), 0, 0); ctx.restore(); }
+    // low beams, each on its two posts, over the rails
+    for (const b of Q.beams) if (see(b.x, 60)) { const y = b.y - 78; ctx.strokeStyle = '#5a3a3c'; ctx.lineWidth = 4; for (const s of [-22, 22]) { ctx.beginPath(); ctx.moveTo(b.x + s, y - 4); ctx.lineTo(b.x + s, Q.roof(b.x) + 6); ctx.stroke(); } blitSprite(artSprite('hcBeam', 84, 48, 42, 20, HCart.beam, 1.2), b.x, y - 6); }
+    if (d.on && !d.gone && d.passed) this.train(st, t);
+    for (const f of st.fire) if (f.t > 0.45) KTart.fire(ctx, f.x, f.y, (f.t - 0.45) / 1.5, f.col, 120, Math.floor(f.s * 6));
+  },
+  train(st, t) {
+    const Q = HCW(), d = st.duke, y = x => Q.duke(x), V = Cam.view(), night = this.dark(st) > 0.2; for (let i = 3; i >= 0; i--) { const X = d.x - 470 - i * 372 - 180; if (X > V.x - 260 && X < V.x + V.w + 260) { const a = Math.atan2(y(X + 130) - y(X - 130), 260); ctx.save(); ctx.translate(X, (y(X + 130) + y(X - 130)) / 2); ctx.rotate(a); blitSprite(artSprite('hcCar', 380, 160, 190, 158, HCart.car, 1.12), 0, 0); for (const w of [-130, -92, 92, 130]) { ctx.save(); ctx.translate(w, -17); ctx.rotate(d.roll / 17); ctx.scale(1.24, 1.24); blitSprite(artSprite('hcWheel', 32, 32, 16, 16, HCart.wheel, 1.4), 0, 0); ctx.restore(); } ctx.restore(); if (night) for (let k = -1; k < 2; k++) Lumen.lamp(X + k * 110, y(X) - 90, 110, '#ffc870', 0.6); } }
+    const a = Math.atan2(y(d.x - 60) - y(d.x - 360), 300); if (d.x > V.x - 60 && d.x < V.x + V.w + 520) { West.engine(d.x, y(d.x - 60) + Math.sin(a) * 60, a, d.roll, t); const lx = d.x - 24, ly = y(d.x) - 144; Lumen.lamp(lx, ly, 330, '#fff0b8', 1); const g = ctx.createLinearGradient(lx, 0, lx + 460, 0); g.addColorStop(0, 'rgba(255,240,180,0.42)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(lx, ly - 8); ctx.lineTo(lx + 460, ly - 60 + a * 400); ctx.lineTo(lx + 460, ly + 130 + a * 400); ctx.lineTo(lx, ly + 8); ctx.closePath(); ctx.fill(); }
+  },
+  drawTop() {
+    // stones and scrub close to the eye, rushing by
+    const st = G.mst, Q = HCW(), V = Cam.view(), c = st.car; if (c.x > Q.SH(12700) && c.x < Q.SH(20600)) return; const P = 1.5, cx = V.x + V.w / 2, base = V.y + V.h + 14; for (let i = Math.floor((cx * P - V.w) / 560); i < (cx * P + V.w) / 560; i++) { const h = hash(i, 77), x = cx + (i * 560 + h % 300 - cx * P), k = h % 4; if (x < V.x - 160 || x > V.x + V.w + 160 || x > Q.SH(33400) - 200) continue; blitSprite(artSprite('hcNear' + k, 240, 150, 120, 140, a => { const R = Brush.rng(k + 3); a.filter = 'blur(1.6px)'; if (k < 2) { Brush.rock(a, 0, 10, 110 + k * 30, { col: '#6b2f34' }, k + 2); a.translate(40, 0); West.scrub(a, 46, R); } else if (k === 2) West.agave(a, 84, R); else { West.scrub(a, 60, R); a.translate(-50, 8); West.agave(a, 50, R); } a.filter = 'none'; }, 1), x, base); } void Q;
+  },
+  hud() {
+    const st = G.mst, Q = HCW(), c = st.car; Lens.time(false); HUD.count(0, a => { a.save(); a.scale(0.62, 0.62); West.sack(a); a.restore(); }, st.got, Q.mail.length); if (st.fall) { const F = st.fall, k = F.set ? clamp(1 - (F.t - 0.75) / 0.4, 0, 1) : clamp((F.t - 0.35) / 0.4, 0, 1); Lens.iris(k, Cam.sx(c.x), clamp(Cam.sy(c.y - 40), 60, H - 60)); }
+    if (st.phase !== 'ride' || G.mode !== 'play') return; const q = this.plan(st);
+    if (q.fast && !c.air) { const k = clamp(c.v / q.fast, 0, 1), x = Cam.sx(c.x), y = Cam.sy(c.y) + 34; HUD.meter(x, y, 120, k, k >= 1 ? '#8fe06a' : '#ffb04a'); }
+    for (const k of [0, 1]) { const w = st.who[k]; if (q.brake) HUD.prompt(k, 'down', q.why === 'bend' ? 'Slow down!' : 'Brake!'); else if (q.hop[k] && c.x > 13000 && c.x < 14600) HUD.prompt(k, 'jump', 'Hop!'); else if (q.duck[k] && c.x < Q.SH(14700)) HUD.prompt(k, 'down', 'Duck!'); else if (c.air && c.airT > 0.25 && q.lean && c.x < Q.SH(28000)) HUD.prompt(k, q.lean > 0 ? 'right' : 'left', 'Lean'); else if (st.levers.some(l => l.k === k && !st.hits[k] && l.x > this.heroX(k) && l.x - this.heroX(k) < 90 + c.v * 0.5)) HUD.prompt(k, 'jump', 'Hit the lever!'); else if (st.t < 14 && st.turn === k && st.h === (k ? -1 : 1) && w.hop <= 0) HUD.prompt(k, 'act', 'Push!'); else if (c.x < 3200 && st.mail.some(m => !m.got && m.hook && m.x > this.heroX(k) && m.x - this.heroX(k) < 70 + c.v * 0.42)) HUD.prompt(k, 'jump', 'Mail!'); else if (st.t > 14 && c.v < 60 && st.turn === k && st.arr > 1) HUD.prompt(k, 'act', 'Push!'); }
+  },
+});

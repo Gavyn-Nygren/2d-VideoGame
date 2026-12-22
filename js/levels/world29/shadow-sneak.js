@@ -298,6 +298,7 @@
   }
   /* ---------- painting the ground in pieces ---------- */
   const pieces = new Map(), PW2 = 480;
+  KEPT.push(pieces);
   function piece(n) {
     const res = Math.min(2.2, Math.max(1, canvas.width / W * 1.15)), key = n + '|' + res; let q = pieces.get(key); if (q) { pieces.delete(key); pieces.set(key, q); return q; }
     const x0 = n * PW2, x1 = x0 + PW2 + 1, top = 440, bot = 1380, cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * res); cv.height = Math.ceil((bot - top) * res); const c = cv.getContext('2d'); c.scale(res, res); c.translate(-x0, -top); paintPiece(c, x0, x1, bot); q = { cv, x0, top, w: x1 - x0, h: bot - top }; pieces.set(key, q); while (pieces.size > 9) pieces.delete(pieces.keys().next().value); return q;
@@ -538,7 +539,7 @@
     name: 'Shadow Sneak', recordName: 'Shadow Sneak 2', world: 28, kind: 'team', mode: 'shadowsneak', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['pebble', 'basket'] },
     cam: { zoom: 1.3, min: 0.84, look: 70, pad: [210, 150], y: 0.66, leash: false },
     legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> sneak <kbd>W</kbd> hop <kbd>S</kbd> duck, dive <kbd>F</kbd> pebble (hold: farther)',
+      pip: '<kbd>A</kbd><kbd>D</kbd> sneak <kbd>W</kbd> hop <kbd>S</kbd> duck, dive <kbd>F</kbd> pebble, hold to go far',
       bo: '<kbd>←</kbd><kbd>→</kbd> sneak <kbd>↑</kbd> hop <kbd>↓</kbd> duck, dive <kbd>/</kbd> basket, meow',
       pad: 'stick sneaks, ducks and dives, <span data-glyph="a"></span> hops,',
     },

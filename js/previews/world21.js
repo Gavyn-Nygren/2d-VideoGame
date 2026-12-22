@@ -3,376 +3,145 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
+  // the levels' own art, painted once at double size and then copied
+  const pw21cbPics = {};
+  const pw21cbPic = (key, w, h, ox, oy, paint) => {
+    if (!pw21cbPics[key]) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); paint(c); pw21cbPics[key] = { cv, w, h, ox, oy }; }
+    return pw21cbPics[key];
+  };
+  const pw21cbPut = (c, q, x, y, k = 1) => c.drawImage(q.cv, x - q.ox * k, y - q.oy * k, q.w * k, q.h * k);
+
   // ----- BEGIN 21-1 Hot Air Balloon Climb preview -----
-  // Pip burns, Bo steers: the balloon lifts off the meadow, Bo lines it up under the island gap, it rises through past
-  // a grumpy cloud and grabs a star, then floats gently down onto the dock: confetti.
-  const pw21balloonDock = { x: 236, h: 272, w: 84 };
-  // the basket's altitude and x at time t
-  const pw21balloonAt = (v, t) => {
-    const up = v.ease.inOut(v.seg(t, 0.3, 3.5)), down = v.ease.inOut(v.seg(t, 4.25, 4.9));
-    const h = 300 * up - 28 * down;
-    const x = 92 + 88 * v.ease.inOut(v.seg(t, 0.4, 1.4)) + 56 * v.ease.inOut(v.seg(t, 3.35, 4.25));
-    return { h, x: x + (t < 4.9 ? Math.sin(t * 2.2) * 1.5 : 0) };
-  };
-  const pw21balloonIsle = (v, x0, x1, y) => {
-    const c = v.ctx;
-    c.fillStyle = '#b8a6dc'; c.beginPath(); c.moveTo(x0, y + 4); c.lineTo(x1, y + 4);
-    c.quadraticCurveTo(x1 - 8, y + 18, (x0 + x1) / 2, y + 22); c.quadraticCurveTo(x0 + 8, y + 18, x0, y + 4); c.fill();
-    c.fillStyle = v.c.grass; v.rr(x0, y - 2, x1 - x0, 8, 4); c.fill();
-    c.fillStyle = v.c.grassDark; c.fillRect(x0 + 3, y + 4, x1 - x0 - 6, 2);
-  };
-  const pw21balloonDraw = (v, x, y, t, burn, mood) => {
-    const c = v.ctx, ey = y - 50, r = 27;
-    // ropes, riders, basket
-    c.strokeStyle = '#7a5a3a'; c.lineWidth = 1;
-    for (const dx of [-10, 10]) { c.beginPath(); c.moveTo(x + dx, y - 14); c.lineTo(x + dx * 1.3, ey + r - 4); c.stroke(); }
-    v.hero(0, x - 5, y - 9, { s: 0.55, face: 1, mood, shadow: false });
-    v.hero(1, x + 6, y - 9, { s: 0.55, face: 1, mood, shadow: false });
-    c.fillStyle = '#c99a5a'; v.rr(x - 12, y - 14, 24, 14, 3); c.fill();
-    c.strokeStyle = '#9a6e3a'; c.lineWidth = 1;
-    for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo(x - 12, y - 14 + k * 4.6); c.lineTo(x + 12, y - 14 + k * 4.6); c.stroke(); }
-    // the flame
-    if (burn > 0) {
-      const f = 7 + burn * 8 + Math.sin(t * 40) * 2;
-      c.fillStyle = '#ffb04a'; c.beginPath(); c.ellipse(x, ey + r - f / 2 + 2, 3.6, f / 2, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#fff2a0'; c.beginPath(); c.ellipse(x, ey + r - f / 3 + 2, 1.8, f / 3, 0, 0, Math.PI * 2); c.fill();
-    }
-    // the striped envelope
-    c.save(); c.beginPath(); c.moveTo(x - 8, ey + r + 2); c.bezierCurveTo(x - r - 6, ey + 6, x - r, ey - r, x, ey - r);
-    c.bezierCurveTo(x + r, ey - r, x + r + 6, ey + 6, x + 8, ey + r + 2); c.closePath(); c.clip();
-    for (let k = -3; k <= 3; k++) { c.fillStyle = k % 2 ? v.c.pip : v.c.bo; c.fillRect(x + k * 9 - 4.5, ey - r - 2, 9, r * 2 + 6); }
-    c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(x - 9, ey - 10, 6, 11, -0.3, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.fillStyle = v.c.gold; c.fillRect(x - r + 3, ey + 4, (r - 3) * 2, 3);
-  };
+  // The whole climb in six seconds: off the fair, up past the villages, a bolt tears the cloth in the storm, a patch,
+  // and out into the sunrise.
   definePreview('Hot Air Balloon Climb', {
-    blurb: 'One burns, one steers. Thread the island gaps and land on the dock!',
-    loop: 6.4, still: 1.7,
+    blurb: 'Your weight steers, the burner lifts. Patch the cloth, dodge the lightning and fly right through the storm to the sunrise.',
+    loop: 6.4, still: 1.35,
     draw(v, t) {
-      const c = v.ctx, b = pw21balloonAt(v, t), d = pw21balloonDock;
-      const cam = v.clamp(b.h - 40, 0, d.h - 42), Y = h => 170 - (h - cam), landed = t > 4.9;
-      v.sky(); v.sun(); v.clouds(t);
-      // the meadow
-      const gy = Y(0);
-      if (gy < 200) { v.hills(gy - 4, 0); v.ground(gy); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(92, gy, 18, 3, 0, 0, Math.PI * 2); c.fill(); }
-      // the island row with a gap, marked with a gold arrow
-      const iy = Y(140);
-      pw21balloonIsle(v, -10, 152, iy); pw21balloonIsle(v, 210, 330, iy);
-      if (t < 2.4) { c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(181, iy + 12 + Math.sin(t * 6) * 2); c.lineTo(175, iy + 20); c.lineTo(187, iy + 20); c.closePath(); c.fill(); }
-      // a grumpy storm cloud off to the side
-      const sx = 66 + Math.sin(t * 1.4) * 8, sy = Y(225);
-      for (const [dx, dy, r] of [[-14, 2, 11], [0, -4, 14], [15, 2, 11]]) v.fillCircle(sx + dx, sy + dy, r, '#7c7896');
-      v.line(sx - 7, sy - 4, sx - 2, sy - 2, '#3a3450', 1.5); v.line(sx + 7, sy - 4, sx + 2, sy - 2, '#3a3450', 1.5);
-      v.line(sx - 4, sy + 5, sx + 4, sy + 5, '#3a3450', 1.5);
-      if (Math.sin(t * 5) > 0.6) v.line(sx + 2, sy + 12, sx - 3, sy + 20, '#ffe066', 2);
-      // a star on the way up
-      const stY = Y(205), got = b.h > 190;
-      if (!got) v.star(181, stY, 6, v.c.gold, Math.sin(t * 3) * 0.2);
-      else v.sparkle(181, stY, v.seg(t, 2.0, 2.8));
-      // the dock
-      const dy = Y(d.h);
-      if (dy < 200) {
-        pw21balloonIsle(v, d.x - d.w / 2 - 12, d.x + d.w / 2 + 12, dy + 4);
-        c.fillStyle = v.c.plank; c.fillRect(d.x - d.w / 2, dy - 4, d.w, 6); c.fillStyle = v.c.plankDark; c.fillRect(d.x - d.w / 2, dy + 1, d.w, 1.5);
-        c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(d.x, dy - 4, 16, 2.5, 0, 0, Math.PI * 2); c.stroke();
-        v.line(d.x + d.w / 2 - 4, dy - 4, d.x + d.w / 2 - 4, dy - 26, '#6a5a7a', 1.5);
-        c.fillStyle = '#ff8a5a'; c.beginPath(); c.moveTo(d.x + d.w / 2 - 4, dy - 26); c.lineTo(d.x + d.w / 2 + 10 + Math.sin(t * 5) * 1.5, dy - 23); c.lineTo(d.x + d.w / 2 - 4, dy - 20); c.closePath(); c.fill();
-      }
-      // the balloon (burning while it climbs, little puffs on the way down)
-      const burn = t < 4.2 ? (0.3 < t ? 0.6 + 0.4 * Math.max(0, Math.sin(t * 9)) : 0) : (!landed && Math.sin(t * 14) > 0.7 ? 0.3 : 0);
-      pw21balloonDraw(v, b.x, Y(b.h) - (landed ? 4 : 0), t, burn, landed ? 'joy' : 'happy');
-      if (landed) { v.confetti(b.x, Y(b.h) - 60, v.seg(t, 4.9, 6.3)); v.pill('Docked!', 110, 40, { size: 12, col: v.c.gold }); }
-      else if (t > 0.3 && t < 1.7) v.pill('Steer to the gap!', 236, 30, { size: 11 });
-      else if (t > 3.9) v.pill('Gently...', 110, 40, { size: 11 });
+      const c = v.ctx, e = v.ease.inOut, up = t < 4.9 ? 40 * v.seg(t, 0.3, 0.9) + 205 * Math.max(0, t - 0.6) : 40 + 205 * 4.3 + 10 * e(v.seg(t, 4.9, 5.4)), Y = h => 172 - (h - up);
+      const storm = v.seg(t, 1.9, 2.5) * (1 - v.seg(t, 3.6, 4.0)), late = v.seg(t, 3.6, 4.6);
+      const g = c.createLinearGradient(0, 0, 0, 200), sk = (a, b2, d) => tMix(tMix(a, b2, late), d, storm); g.addColorStop(0, sk('#3d8fe6', '#4a5cc0', '#161c3e')); g.addColorStop(0.6, sk('#a5dcf8', '#f0a0a0', '#36437a')); g.addColorStop(1, sk('#ffe9c8', '#ffdf98', '#5a689c')); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      if (late > 0) { const q = c.createRadialGradient(262, 132, 4, 262, 132, 74); q.addColorStop(0, `rgba(255,236,170,${late})`); q.addColorStop(0.25, `rgba(255,214,120,${late * 0.7})`); q.addColorStop(1, 'rgba(255,214,120,0)'); c.fillStyle = q; c.fillRect(180, 50, 150, 150); }
+      if (storm < 0.5) { c.globalAlpha = 1 - storm * 2; v.clouds(t); c.globalAlpha = 1; }
+      const pic = (key, w, h, ox, oy, paint, x, y, k) => { if (y > -h * k - 10 && y < 210 + h * k) pw21cbPut(c, pw21cbPic(key, w, h, ox, oy, paint), x, y, k); };
+      const cloud = (k, x, y, s, pal) => pic('blC' + k + pal.mid, 330, 210, 165, 105, q => Brush.cloud(q, 0, 0, 220, pal, k), x, y, s), GREY = { lite: '#a9b6e2', mid: '#5f6c9c', dark: '#2b3564' };
+      if (storm > 0) { c.globalAlpha = storm; for (let i = 0; i < 9; i++) cloud(i % 3, (i * 137) % 330, ((i * 71 + up * 0.5) % 260) - 30, 0.8, GREY); c.globalAlpha = 1; }
+      // the fair, the isles, the harbour
+      const gy = Y(-8); if (gy < 230) { v.hills(gy + 1, 0); v.ground(gy + 3); for (const x of [38, 262, 296]) pic('blStall' + x % 3, 100, 90, 50, 74, q => BLart.stall(q, x), x, gy + 4, 0.62); }
+      const isle = (key, x, h, len, pal, k = 0.5) => pic(key, len + 40, 190, 20, 26, q => SkyArt.isle(q, len, { seed: len, pal, depth: 130 }), x, Y(h), k);
+      isle('i1', -12, 236, 190, 'meadow'); isle('i2', 236, 300, 230, 'meadow'); isle('i3', -30, 600, 240, 'storm');
+      const hy = Y(935); if (hy > -20 && t > 3) { pic('blPier', 180, 200, 0, 30, q => BLart.pier(q, 170), -4, hy, 0.62); pic('blPier', 180, 200, 0, 30, q => BLart.pier(q, 170), 216, hy, 0.62); pic('blHouse', 140, 370, 70, 350, BLart.lighthouse, 34, hy, 0.4); }
+      // the balloon
+      const x = 160 + Math.sin(t * 1.5) * 9 * (1 - v.seg(t, 4.4, 5)), y = 168 - (t < 0.9 ? 0 : 6 * Math.sin(t * 2)) + (t > 4.9 ? 0 : 0), k = 0.62, hit = v.seg(t, 2.75, 2.85), sewn = t > 3.45, tilt = Math.cos(t * 1.5) * 0.05 + (hit > 0 && t < 3.2 ? Math.sin(t * 30) * 0.03 : 0), burn = t > 0.2 && t < 4.8 ? 0.7 + 0.3 * Math.sin(t * 11) : 0;
+      c.save(); c.translate(x, y); c.scale(0.87, 0.87); c.rotate(tilt);
+      c.strokeStyle = '#7a5a44'; c.lineWidth = 1.2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 120 * k, -2); c.quadraticCurveTo(s * 116 * k, -98 * k, s * 74 * k, -164 * k); c.moveTo(s * 54 * k, -2); c.lineTo(s * 13 * k, -70 * k); c.stroke(); }
+      pw21cbPut(c, pw21cbPic('blBag', 204, 250, 102, 114, q => BLart.bag(q)), 0, -190 * k, k);
+      if (hit > 0) { c.save(); c.translate(34, -128); c.rotate(0.3); if (sewn) { c.fillStyle = '#8fd06a'; v.rr(-9, -7, 18, 14, 2); c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 1.2; c.setLineDash([3, 2]); v.rr(-7, -5, 14, 10, 2); c.stroke(); c.setLineDash([]); } else { c.fillStyle = '#3a1428'; c.beginPath(); c.moveTo(-3, -13); c.lineTo(6, -4); c.lineTo(9, 6); c.lineTo(1, 13); c.lineTo(-7, 2); c.closePath(); c.fill(); } c.restore(); }
+      if (burn) { const f = 12 + burn * 20; for (const [q, col] of [[1, 'rgba(255,130,40,0.9)'], [0.6, '#ffd45c'], [0.32, '#fff8dc']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-7 * q, -40); c.quadraticCurveTo(-8 * q, -40 - f * q * 0.5, 0, -40 - f * q); c.quadraticCurveTo(8 * q, -40 - f * q * 0.5, 7 * q, -40); c.fill(); } }
+      pw21cbPut(c, pw21cbPic('blDeck', 280, 130, 140, 76, q => BLart.deck(q)), 0, 0, k);
+      const bo = v.lerp(-46, 52, e(v.seg(t, 2.85, 3.15))), joy = t > 4.9; v.hero(1, bo, -1, { face: t > 2.8 ? 1 : -1, mood: joy ? 'joy' : hit > 0 && !sewn ? 'worried' : 'happy', s: 0.72 }); v.hero(0, 0, -1 + (joy ? v.hop(v.phase(t, 0.5, 0), 7) : 0), { face: 1, mood: joy ? 'joy' : 'happy', s: 0.72 });
+      pw21cbPut(c, pw21cbPic('blRail', 270, 50, 135, 36, q => BLart.rail(q)), 0, 0, k); c.restore();
+      if (t > 2.68 && t < 2.9) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); c.moveTo(x + 60, -5); c.lineTo(x + 44, 14); c.lineTo(x + 56, 20); c.lineTo(x + 36, 42); c.stroke(); c.fillStyle = 'rgba(220,230,255,0.35)'; c.fillRect(-10, -10, 340, 220); }
+      if (storm > 0) for (let i = 0; i < 26; i++) { const rx = (i * 53) % 330, ry = (i * 67 + t * 420) % 210; v.line(rx, ry, rx - 2, ry + 11, `rgba(200,214,250,${0.4 * storm})`, 1); }
+      if (t > 3.6 && t < 4.2) for (let i = 0; i < 6; i++) cloud(i % 3, 20 + i * 58, 210 - (3.6 - t) * -330 + (i % 2) * 20, 0.9, { lite: '#dfe6ff', mid: '#93a2e0', dark: '#4a589c' });
+      if (joy) v.confetti(x, 60, v.seg(t, 4.95, 6.3), 26);
     },
   });
   // ----- END 21-1 Hot Air Balloon Climb preview -----
 
   // ----- BEGIN 21-2 Kite Tandem preview -----
-  // Pip runs the rooftops holding the string, Bo rides the kite over a power line and through stars, then the roofs stop
-  // at the clock tower and Bo flies up and grabs the flag: confetti.
-  const pw21kiteRoof = 140, pw21kiteRun = 210;
-  const pw21kiteScroll = t => 90 * Math.min(t, 4.2);
-  // the kite's spot (screen px) at time t
-  const pw21kiteSpot = (v, t) => {
-    let y = 72, x = 112;
-    y -= 24 * v.ease.inOut(v.seg(t, 0.6, 1.2)) * (1 - v.ease.inOut(v.seg(t, 1.9, 2.4)));
-    y -= 18 * v.ease.inOut(v.seg(t, 1.9, 2.4)) * (1 - v.ease.inOut(v.seg(t, 3.1, 3.6)));
-    const up = v.ease.inOut(v.seg(t, 4.1, 4.9));
-    y = v.lerp(y, 30, up); x = v.lerp(x, 124, up);
-    if (t > 5.3) y = 30 + Math.sin((t - 5.3) * 6) * 2;
-    return { x: x + Math.sin(t * 3) * 2, y: y + Math.sin(t * 2.3) * 3, a: Math.sin(t * 2.6) * 0.08 - up * 0.1 };
-  };
-  const pw21kiteFlag = (v, x, y, t, s) => {
-    const c = v.ctx;
-    c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(x, y);
-    for (let k = 0; k <= 6; k++) c.lineTo(x + k * 3 * s, y + Math.sin(t * 7 + k) * 1.5 * s);
-    for (let k = 6; k >= 0; k--) c.lineTo(x + k * 3 * s, y + 13 * s + Math.sin(t * 7 + k) * 1.5 * s);
-    c.closePath(); c.fill();
-    v.star(x + 9 * s, y + 6.5 * s, 3.4 * s, '#ffffff');
-  };
-  const pw21kiteHouses = (v, off) => {
-    const c = v.ctx, cols = ['#f6c6a8', '#ffe0a0', '#c6dcf6', '#d8c8f0', '#f6cad8'];
-    for (let k = Math.floor(off / 110) - 1; k < Math.floor(off / 110) + 5; k++) {
-      const x = k * 110 - off, y = pw21kiteRoof + 6;
-      c.fillStyle = cols[((k % 5) + 5) % 5]; c.fillRect(x, y, 111, 40);
-      for (let w = 0; w < 3; w++) { c.fillStyle = '#ffffff'; v.rr(x + 14 + w * 32, y + 12, 14, 16, 3); c.fill(); c.fillStyle = (k + w) % 4 ? '#9fd0f0' : '#ffe9a8'; v.rr(x + 16 + w * 32, y + 14, 10, 12, 2); c.fill(); }
-    }
-    c.fillStyle = '#c96a5a'; c.fillRect(0, pw21kiteRoof, 320, 7); c.fillStyle = '#e88a6e'; c.fillRect(0, pw21kiteRoof, 320, 2.5);
-    // chimneys
-    for (const cx of [300, 620]) { const x = cx - off; if (x < -20 || x > 340) continue; c.fillStyle = '#c0583e'; c.fillRect(x, pw21kiteRoof - 18, 14, 18); c.fillStyle = '#5a4a6a'; c.fillRect(x - 2, pw21kiteRoof - 20, 18, 4); }
-  };
+  // Pip runs and jumps, hangs on Bo's string over the gap, then both ride the dragon kite through the fireworks.
   definePreview('Kite Tandem', {
-    blurb: 'One runs with the string, one rides the kite. Grab the tower flag!',
-    loop: 6.4, still: 2.2,
+    blurb: 'One runs the roofs, one flies the kite. Jump, hold the string, and be carried: over the market, up on lanterns, onto a dragon.',
+    loop: 6.6, still: 1.9,
     draw(v, t) {
-      const c = v.ctx, off = pw21kiteScroll(t), done = t > 4.95;
-      v.sky(); v.sun(); v.clouds(t);
-      // a far pale town
-      c.fillStyle = '#cbd9f4';
-      for (let k = -1; k < 9; k++) { const x = k * 44 - (off * 0.2) % 44, h = 18 + ((k * 37) % 5 + 5) % 5 * 7; c.fillRect(x, pw21kiteRoof - h, 40, h); }
-      // the clock tower (it stops by the landing pad)
-      const tx = 132 + 90 * 4.2 - off + 0;
-      if (tx < 360) {
-        c.fillStyle = '#e8c8a8'; c.fillRect(tx - 15, 70, 30, 80);
-        c.fillStyle = '#c96a5a'; c.beginPath(); c.moveTo(tx - 19, 72); c.lineTo(tx, 52); c.lineTo(tx + 19, 72); c.closePath(); c.fill();
-        v.fillCircle(tx, 86, 9, '#fffaf0'); v.line(tx, 86, tx, 80, '#5a4a6a', 1.5); v.line(tx, 86, tx + 4, 88, '#5a4a6a', 1.5);
-        v.line(tx, 54, tx, 20, '#6a5a7a', 2);
-        if (!done) pw21kiteFlag(v, tx, 22, t, 1);
+      const c = v.ctx, e = v.ease.inOut, night = v.seg(t, 2.7, 3.5), B = 132, run = t < 3.2, cam = 196 * Math.min(t, 3.2) - 30;
+      const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, tMix('#3f8fe0', '#0a0f38', night)); g.addColorStop(0.6, tMix('#a8dcf4', '#2a2c74', night)); g.addColorStop(1, tMix('#ffe6bc', '#6a4a98', night)); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      c.fillStyle = night > 0.5 ? '#e6ecff' : '#fff0b8'; c.beginPath(); c.arc(262, 34, 13, 0, 7); c.fill();
+      // the hill town
+      const hill = pw21cbPic('ktHill', 720, 150, 0, 110, k => { const p = (x, y, fn) => fn(x); ktHill(k, 720, 40, p, { seed: 11, base: -70, amp: 22, rows: 4, s: 24, top: '#8fbf8a', bot: '#5f9a78', walls: KT_WALL, roofs: KT_ROOF }); }); c.globalAlpha = 0.75; pw21cbPut(c, hill, -cam * 0.16, 158); c.globalAlpha = 1; c.fillStyle = `rgba(20,24,92,${0.62 * night})`; c.fillRect(-10, 70, 340, 140); if (night > 0) { c.globalAlpha = night * 0.7; pw21cbPut(c, pw21cbPic('ktGlow', 720, 150, 0, 110, k => ktHill(k, 720, 40, (x, y, fn) => fn(x), { lights: true, seed: 11, base: -70, amp: 22, rows: 4, s: 24, walls: KT_WALL, roofs: KT_ROOF })), -cam * 0.16, 158); c.globalAlpha = 1; }
+      const X = x => x - cam, k = 0.6;
+      if (t < 4.1) for (const [x, n, w] of [[-40, 0, 7], [470, 4, 6]]) { const lx = X(x) - (t > 3.2 ? (t - 3.2) * 230 : 0); if (lx > 340 || lx + w * 36 < -20) continue; pw21cbPut(c, pw21cbPic('ktLoft' + n, 180, 160, 90, 156, q => KTart.loft(q, 130, 84, (n + 2) % 5, n + 3)), lx + 120, B, k); for (let i = 0; i < w; i++) { pw21cbPut(c, pw21cbPic('ktW' + n + i % 6, 61, 330, 0, 0, q => KTart.wall(q, n, i % 6, false)), lx + i * 36, B + 12, k); if (night > 0) { c.globalAlpha = night; pw21cbPut(c, pw21cbPic('ktG' + n + i % 6, 61, 330, 0, 0, q => KTart.wall(q, n, i % 6, true)), lx + i * 36, B + 12, k); c.globalAlpha = 1; } pw21cbPut(c, pw21cbPic('ktE' + n, 61, 30, 0, 1, q => KTart.eave(q, n)), lx + i * 36, B, k); } }
+      for (const [tt, x, y, col] of [[3.3, 70, 50, '#ff7a5a'], [4.1, 250, 60, '#5fe0c8'], [4.8, 120, 40, '#ffd447'], [5.5, 220, 46, '#ff8fd0']]) KTart.fire(c, x, y, (t - tt) / 1.1, col, 44, x % 6);
+      const tail = (x, y) => { c.strokeStyle = '#fff6e0'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < 9; i++) c.lineTo(x - i * 5, y + 12 + i * 2 + Math.sin(t * 6 - i) * 2.4); c.stroke(); };
+      const kite = (x, y, a) => { tail(x, y); c.save(); c.translate(x, y - 6); c.rotate(a); pw21cbPut(c, pw21cbPic('ktKite1', 134, 76, 67, 42, q => KTart.kite(q, 1)), 0, 0, 0.72); c.restore(); v.hero(1, x, y + 8, { face: 1, mood: 'happy', s: 0.8 }); };
+      const swap = v.seg(t, 3.1, 3.7);
+      if (swap < 1) { // over the gap
+        const px = 120, hang = t > 1.05 && t < 2.62, py = hang ? B - 14 - 30 * Math.sin(v.seg(t, 1.05, 2.62) * 3.14) : t > 2.62 ? B : t > 0.8 ? B - 16 * v.seg(t, 0.8, 1.05) : B, ky = Math.max(38, py - 66 - (hang ? 14 : 0)), kx = px + 58 + (hang ? 16 : 0); c.save(); c.globalAlpha = 1 - swap; c.strokeStyle = '#fff6d8'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px + 6, py - (hang ? 26 : 14)); c.quadraticCurveTo((px + kx) / 2, (py + ky) / 2 + (hang ? 0 : 12), kx, ky); c.stroke(); kite(kx, ky, hang ? -0.1 : 0.12); v.hero(0, px, py + (hang ? 0 : v.hop(v.phase(t, 0.3, 0), 3)), { face: 1, mood: hang ? 'joy' : 'happy', s: 0.95 }); for (let i = 0; i < 4; i++) if (X(236 + i * 50) > px) v.star(X(236 + i * 50), B - 48 - 22 * Math.sin((i + 0.6) / 4 * 3.14), 6, v.c.gold, Math.sin(t * 3 + i) * 0.2); c.restore();
       }
-      // the power line the kite flies over, and stars to grab
-      const wx = 218 - off;
-      if (wx > -80 && wx < 360) {
-        v.line(wx - 30, pw21kiteRoof, wx - 30, 78, '#8a6a4a', 2.5); v.line(wx + 40, pw21kiteRoof, wx + 40, 78, '#8a6a4a', 2.5);
-        c.strokeStyle = '#4a3a5a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(wx - 30, 80); c.quadraticCurveTo(wx + 5, 88, wx + 40, 80); c.stroke();
-        c.fillStyle = '#8a7ab8'; c.beginPath(); c.ellipse(wx + 5, 81, 4, 3.4, 0, 0, Math.PI * 2); c.fill();
+      if (swap > 0) { // the dragon ride
+        const s = v.seg(t, 3.1, 4.2), hx = -170 + 380 * e(s) + 8 * Math.sin(t * 1.3), Y = x => 100 + Math.sin(x * 0.022 - t * 3.2) * 13; c.fillStyle = '#143a78'; c.fillRect(-10, 176, 340, 30); c.strokeStyle = '#5fa8e0'; c.lineWidth = 1.6; c.beginPath(); for (let x = -10; x < 340; x += 8) c.lineTo(x, 176 + Math.sin(x * 0.1 + t * 4) * 1.6); c.stroke();
+        for (let i = 11; i >= 1; i--) { const x = hx - 12 - i * 19, q = Math.max(0, i - 8); pw21cbPut(c, pw21cbPic('ktHoop' + i % 3 + q, 100, 110, 50, 58, z => KTart.hoop(z, i, q)), x, Y(x), 0.5); }
+        const hy = Y(hx); pw21cbPut(c, pw21cbPic('ktJaw', 110, 70, 26, 20, KTart.jaw), hx + 9, hy + 7 + Math.sin(t * 5), 0.56); pw21cbPut(c, pw21cbPic('ktHead', 220, 200, 90, 124, KTart.head), hx, hy, 0.56); v.fillCircle(hx + 17, hy - 16, 3.4, '#2a1a30');
+        const rx = hx - 74; v.hero(0, rx, Y(rx) - 15 - Math.max(0, v.hop(v.phase(t, 0.8, 0), -7)), { face: 1, mood: 'joy', s: 0.9 }); const kx = hx + 78, ky = 74 + Math.sin(t * 2.2) * 10; c.strokeStyle = '#fff6d8'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(hx + 44, hy - 4); c.lineTo(kx, ky); c.stroke(); kite(kx, ky, Math.sin(t * 2) * 0.1);
       }
-      const k = pw21kiteSpot(v, t);
-      for (let i = 0; i < 3; i++) {
-        const sx = 310 + i * 30 - off, got = sx < k.x + 4;
-        if (!got && sx < 340) v.star(sx, 52, 6, v.c.gold, Math.sin(t * 3 + i) * 0.2);
-        else if (got) v.sparkle(sx, 52, (k.x + 4 - sx) / 40);
-      }
-      pw21kiteHouses(v, off);
-      // the landing pad
-      const px = pw21kiteRun + 90 * 4.2 - off - 10;
-      if (px < 360) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(px, pw21kiteRoof + 1, 26, 3.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = v.c.bo; c.beginPath(); c.ellipse(px, pw21kiteRoof + 1, 15, 2, 0, 0, Math.PI * 2); c.fill(); }
-      // Pip running with the string
-      const run = t < 4.2, ph = t * 11, hop = v.hop(v.seg(t, 0.75, 1.15), 22);
-      const rx = pw21kiteRun, ry = pw21kiteRoof - (run ? Math.abs(Math.sin(ph)) * 1.5 : 0) + hop;
-      const hand = { x: rx + 6, y: ry - 30 };
-      c.strokeStyle = '#fff6e0'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(hand.x, hand.y); c.quadraticCurveTo((hand.x + k.x) / 2, (hand.y + k.y) / 2 + 10, k.x + 2, k.y + 16); c.stroke();
-      v.hero(0, rx, ry, { face: 1, sq: run ? Math.sin(ph * 2) * 0.08 : 0, mood: done ? 'joy' : 'happy', s: 1.05 });
-      v.line(rx + 3, ry - 14, hand.x, hand.y, v.c.pip, 3);
-      // the kite with Bo on it
-      c.save(); c.translate(k.x, k.y); c.rotate(k.a);
-      c.strokeStyle = '#fff6e0'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 22);
-      for (let i = 1; i <= 5; i++) c.lineTo(-i * 8, 22 + i * 5 + Math.sin(t * 6 - i) * 3); c.stroke();
-      for (let i = 1; i <= 5; i++) v.fillCircle(-i * 8, 22 + i * 5 + Math.sin(t * 6 - i) * 3, 2, ['#ffd36b', '#ffffff', '#ff8fc7'][i % 3]);
-      c.fillStyle = '#ffd36b'; c.beginPath(); c.moveTo(0, -20); c.lineTo(17, -3); c.lineTo(0, -3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -3); c.lineTo(-17, -3); c.lineTo(0, 23); c.closePath(); c.fill();
-      c.fillStyle = '#fffaf0'; c.beginPath(); c.moveTo(0, -20); c.lineTo(-17, -3); c.lineTo(0, -3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -3); c.lineTo(17, -3); c.lineTo(0, 23); c.closePath(); c.fill();
-      c.strokeStyle = v.c.boDark; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -20); c.lineTo(17, -3); c.lineTo(0, 23); c.lineTo(-17, -3); c.closePath(); c.stroke();
-      c.restore();
-      v.hero(1, k.x, k.y + 4, { face: 1, s: 0.8, mood: done ? 'joy' : 'happy', shadow: false });
-      if (done) { v.line(k.x + 9, k.y - 2, k.x + 9, k.y - 22, '#6a5a7a', 1.5); pw21kiteFlag(v, k.x + 9, k.y - 23, t, 0.7); }
-      if (done) {
-        v.confetti(k.x, k.y - 10, v.seg(t, 5.0, 6.3), 20);
-        v.pill('Got the flag!', 236, 62, { size: 12, col: v.c.gold });
-      } else if (t > 4.2) v.pill('Fly up, Bo!', 236, 62, { size: 11 });
     },
   });
   // ----- END 21-2 Kite Tandem preview -----
 
   // ----- BEGIN 21-3 Cloud Bridge Builder preview -----
-  // Pip walks to the island edge and plants "here!" flags, Bo squeezes the cloud machine and puffs a cloud onto each
-  // one; Pip walks over, Bo follows, the clouds wobble and pop behind them, and both cheer by the flag: confetti.
-  const pw21cbTop = 124, pw21cbGap0 = 110, pw21cbBW = 34;
-  // where Pip and Bo stand (x) at time t: [Pip, Bo]
-  const pw21cbPos = (v, t) => {
-    const e = v.ease.inOut, s = (a, b) => e(v.seg(t, a, b));
-    const pip = v.lerp(v.lerp(v.lerp(v.lerp(70, 100, s(0, 0.5)), 128, s(1.2, 1.55)), 160, s(2.2, 2.55)), 246, s(3.2, 3.9));
-    const bo = v.lerp(v.lerp(28, 62, s(0, 0.6)), 214, s(3.3, 4.3));
-    return [pip, bo];
-  };
-  // cloud k (0..2): appears at a(k), wobbles, pops at b(k)
-  const pw21cbBorn = k => 1.1 + k;
-  const pw21cbPop = k => 4.4 + k * 0.4;
-  const pw21cbIsle = (v, x0, x1, y) => {
-    const c = v.ctx, w = x1 - x0;
-    c.fillStyle = '#a29fd6'; c.beginPath(); c.moveTo(x0, y + 3); c.lineTo(x1, y + 3);
-    c.quadraticCurveTo(x1 - 3, y + 30, x0 + w * 0.55, y + 50); c.quadraticCurveTo(x0 + 3, y + 30, x0, y + 3); c.fill();
-    c.fillStyle = '#7c78bc'; c.beginPath(); c.moveTo(x0 + w * 0.5, y + 8); c.lineTo(x1 - 2, y + 8); c.quadraticCurveTo(x1 - 5, y + 30, x0 + w * 0.55, y + 50); c.fill();
-    c.fillStyle = '#4fb276'; v.rr(x0 - 2, y - 1, w + 4, 8, 4); c.fill();
-    c.fillStyle = '#8fe3a0'; v.rr(x0 - 2, y - 2, w + 4, 6, 3); c.fill();
-  };
-  const pw21cbCloud = (v, x, y, w, a, wob, thin) => {
-    const c = v.ctx;
-    c.save(); c.globalAlpha *= a; c.translate(x + wob, y);
-    c.fillStyle = '#d8dcf6'; v.rr(0, 2, w, 12 * thin, 6); c.fill();
-    c.fillStyle = '#ffffff'; v.rr(0, 0, w, 10 * thin, 5); c.fill();
-    for (let k = 0; k < 3; k++) { v.circle((k + 0.5) * w / 3, 2, 6 * (0.7 + 0.3 * thin)); c.fill(); }
-    if (thin > 0.7) { c.strokeStyle = 'rgba(90,80,140,0.5)'; c.lineWidth = 1; c.beginPath(); c.arc(w / 2, 5, 2, 0.2, Math.PI - 0.2); c.stroke(); }
-    c.restore();
-  };
+  // Pip and Bo run off one isle after the other, each on the clouds the other one puffs, up to the castle isle.
   definePreview('Cloud Bridge Builder', {
-    blurb: 'One plants flags over the gap, one puffs clouds onto them. Hurry, they melt!',
-    loop: 6.4, still: 1.9,
+    blurb: 'Your clouds only hold your friend, and theirs hold you. Bounce up a storm tower, ride a sky whale, outrun a melting road.',
+    loop: 6.4, still: 2.5,
     draw(v, t) {
-      const c = v.ctx, [px, bx] = pw21cbPos(v, t), Y = pw21cbTop, done = t > 3.95;
-      v.sky(); v.sun(); v.clouds(t);
-      // the soft cloud sea far below
-      c.fillStyle = 'rgba(255,255,255,0.8)';
-      for (let k = 0; k < 7; k++) { v.circle(k * 56 - 10, 184, 26 + (k % 2) * 6); c.fill(); }
-      pw21cbIsle(v, -10, pw21cbGap0, Y);
-      pw21cbIsle(v, pw21cbGap0 + 3 * pw21cbBW, 330, Y);
-      // the goal flag
-      const fx = 286;
-      v.line(fx, Y, fx, Y - 46, '#7a6a8a', 2);
-      c.fillStyle = v.c.gold; c.beginPath(); c.moveTo(fx + 1, Y - 46);
-      for (let k = 0; k <= 5; k++) c.lineTo(fx + 1 + k * 4, Y - 46 + Math.sin(t * 6 + k) * 1.4);
-      for (let k = 5; k >= 0; k--) c.lineTo(fx + 1 + k * 4, Y - 33 + Math.sin(t * 6 + k) * 1.4);
-      c.closePath(); c.fill();
-      v.star(fx + 11, Y - 40, 3.4, '#ffffff');
-      // the clouds, the flags and the puffs
-      for (let k = 0; k < 3; k++) {
-        const x = pw21cbGap0 + k * pw21cbBW, born = pw21cbBorn(k), pop = pw21cbPop(k), flagT = born - 0.6;
-        if (t >= flagT && t < born) {
-          // the flag ping and its dashed spot
-          c.save(); c.setLineDash([3, 3]); c.strokeStyle = v.c.pip; c.lineWidth = 1.5; v.rr(x + 1, Y, pw21cbBW - 2, 11, 5); c.stroke(); c.restore();
-          const fy = Y - 6 + Math.sin(t * 6) * 2;
-          v.line(x + pw21cbBW / 2, fy, x + pw21cbBW / 2, fy - 16, '#6a5a7a', 1.5);
-          c.fillStyle = v.c.pip; c.beginPath(); c.moveTo(x + pw21cbBW / 2 + 1, fy - 16); c.lineTo(x + pw21cbBW / 2 + 11, fy - 12); c.lineTo(x + pw21cbBW / 2 + 1, fy - 8); c.fill();
-          // the puff flying from Bo's machine
-          const u = v.seg(t, born - 0.4, born);
-          if (u > 0) {
-            const sx = bx + 14, sy = Y - 14, tx = x + pw21cbBW / 2, ty = Y + 4;
-            const qx = v.lerp(sx, tx, u), qy = v.lerp(sy, ty, u) - Math.sin(u * Math.PI) * 18;
-            c.fillStyle = '#ffffff'; v.circle(qx - 4, qy + 1, 5); c.fill(); v.circle(qx, qy - 2, 6); c.fill(); v.circle(qx + 4, qy + 1, 4.5); c.fill();
-          }
-        }
-        if (t >= born && t < pop) {
-          const left = pop - t, wob = left < 0.7 ? Math.sin(t * 40 + k) * 1.5 : 0, thin = left < 0.35 ? Math.max(0.3, left / 0.35) : 1;
-          pw21cbCloud(v, x, Y, pw21cbBW, Math.min(1, (t - born) / 0.12), wob, thin);
-        }
-        if (t >= pop && t < pop + 0.4) v.puff(x + pw21cbBW / 2, Y + 4, v.seg(t, pop, pop + 0.4));
+      const c = v.ctx, Y = 120, e = v.ease.inOut, dusk = v.seg(t, 3.4, 5);
+      const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, tMix('#3d8fe6', '#4a2d86', dusk)); g.addColorStop(0.6, tMix('#a5dcf8', '#f0705e', dusk)); g.addColorStop(1, tMix('#ffe9c8', '#ffcf7c', dusk)); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      v.clouds(t);
+      // the whale swims by below
+      const w = pw21cbPic('whale', 720, 240, 350, 20, CBart.whale); c.globalAlpha = 0.85; pw21cbPut(c, w, 60 + t * 34, 152 + Math.sin(t * 1.4) * 3, 0.24); c.globalAlpha = 1;
+      const cam = 250 * e(v.seg(t, 1.2, 4.6)), X = x => x - cam;
+      const isle = (key, x, len, pal, seed) => pw21cbPut(c, pw21cbPic(key, len + 40, 150, 20, 26, k => { SkyArt.isle(k, len, { seed, pal, depth: 96 }); }), X(x), Y);
+      isle('a', -30, 130, 'meadow', 3); isle('b', 452, 160, 'dusk', 6);
+      pw21cbPut(c, pw21cbPic('castle', 660, 580, 325, 560, CBart.castle), X(545), Y, 0.24);
+      // clouds: k-th one comes at 0.7 + k * 0.62 s and melts 2.2 s later; Pip's are peach, Bo's are blue
+      for (let k = 0; k < 6; k++) for (const who of [0, 1]) {
+        const at = 0.55 + k * 0.56 + who * 0.2, u = v.seg(t, at, at + 0.14), left = v.seg(t, at + 1.5, at + 2.1); if (u <= 0 || left >= 1) continue;
+        c.save(); c.globalAlpha = 1 - left; c.translate(X(130 + k * 58), Y + 2 + who * 5); c.scale(0.58 * (0.6 + 0.4 * u), 0.58 * u * (1 - left * 0.4)); pw21cbPut(c, pw21cbPic('pad' + who, 124, 56, 62, 18, k => SkyArt.pad(k, 'soft', who)), 0, 0); c.restore();
       }
-      // Bo with the cloud machine (it squeezes as each puff goes)
-      let squeeze = 0;
-      for (let k = 0; k < 3; k++) { const u = v.seg(t, pw21cbBorn(k) - 0.45, pw21cbBorn(k) - 0.25); if (u > 0 && u < 1) squeeze = Math.sin(u * Math.PI); }
-      const bhop = done ? v.hop(v.phase(t, 0.6, 0.3), 9) : 0;
-      v.hero(1, bx, Y + bhop, { face: 1, mood: done ? 'joy' : 'happy', sq: squeeze * 0.15 });
-      c.save(); c.translate(bx + 6, Y - 15 + bhop);
-      c.fillStyle = '#f6efdf'; v.rr(-3, -1, 9, 8, 2); c.fill();
-      const bw = 7 - squeeze * 3;
-      c.fillStyle = '#ff9fc4'; c.beginPath(); c.moveTo(6, -2); for (let k = 0; k <= 3; k++) c.lineTo(6 + k * bw / 3, k % 2 ? 0 : -3); c.lineTo(6 + bw, 8); for (let k = 3; k >= 0; k--) c.lineTo(6 + k * bw / 3, k % 2 ? 6 : 9); c.fill();
-      c.fillStyle = '#e8c070'; c.beginPath(); c.moveTo(6 + bw, 1); c.lineTo(11 + bw, -1); c.lineTo(11 + bw, 7); c.lineTo(6 + bw, 5); c.fill();
-      c.restore();
-      // Pip with the little pointer flag
-      const phop = done ? v.hop(v.phase(t, 0.6), 11) : 0;
-      v.hero(0, px, Y + phop, { face: done ? -1 : 1, mood: done ? 'joy' : 'happy' });
-      v.line(px - 5, Y - 10 + phop, px - 9, Y - 30 + phop, '#6a5a7a', 1.5);
-      c.fillStyle = v.c.pip; c.beginPath(); c.moveTo(px - 9, Y - 30 + phop); c.lineTo(px + 1, Y - 27 + phop); c.lineTo(px - 8, Y - 22 + phop); c.fill();
-      if (!done && t > 0.4 && t < 3.1) v.bubble(t < 1.6 ? 'Here!' : t < 2.6 ? 'And here!' : 'One more!', px + 6, Y - 40, { size: 9 });
-      if (done) {
-        v.confetti(fx - 30, Y - 40, v.seg(t, 4.3, 5.8), 22);
-        v.pill('Over the gap together!', 160, 40, { size: 11, col: v.c.gold });
-      } else if (t > 3.3) v.pill('Hurry, Bo! It melts!', 160, 40, { size: 11 });
+      const run = who => v.lerp(who ? 26 : 60, who ? 512 : 548, v.seg(t, 0.35 + who * 0.15, 4.5 + who * 0.1)), done = t > 4.7;
+      for (const who of [1, 0]) { const x = run(who), hop = done ? v.hop(v.phase(t, 0.6, who * 0.3), 11) : t > 0.4 ? v.hop(v.phase(t, 0.56, who * 0.2), 10) : 0; v.hero(who, X(x), Y + (who && !done && x > 100 && x < 450 ? 5 : 0) + hop, { face: 1, mood: done ? 'joy' : 'happy', s: 0.95 }); }
+      if (t > 0.3 && t < 1.7) v.bubble('A cloud for you!', X(run(1)) + 16, Y - 38, { size: 9 });
+      if (done) v.confetti(X(500), Y - 46, v.seg(t, 4.7, 6.2), 24);
     },
   });
   // ----- END 21-3 Cloud Bridge Builder preview -----
 
   // ----- BEGIN 21-4 Paper Plane Race preview -----
-  // Pip and Bo fling their paper planes from the slingshots. Pip dives into the shimmering warm air, rides it up and
-  // zooms through a gold ring; Bo boings off a balloon; Pip glides first through the finish cloud arch: confetti.
-  const pw21ppLoop = 6.6, pw21ppArch = 850;
-  // where each plane is (world x, y, nose angle) at time t
-  const pw21ppPip = (v, t) => {
-    if (t < 0.6) return { x: 40 - 8 * v.seg(t, 0.1, 0.6), y: 78, a: -0.2 };
-    const u = t - 0.6, x = Math.min(40 + 160 * u + 25 * Math.max(0, t - 3.4) ** 2, 836 + 50 * v.ease.out(v.seg(t, 5.25, 6.2)));
-    let y = 78 + 46 * v.ease.inOut(v.seg(t, 0.7, 2.2)) - 54 * v.ease.inOut(v.seg(t, 2.2, 3.2)) + 40 * v.ease.inOut(v.seg(t, 3.6, 4.6));
-    y -= 30 * v.ease.inOut(v.seg(t, 5.4, 6.0)) - 30 * v.ease.inOut(v.seg(t, 6.0, 6.5));
-    const a = t < 2.2 ? 0.25 : t < 3.2 ? -0.15 : t < 3.6 ? 0 : t < 4.6 ? 0.28 : t < 5.4 ? 0.05 : -0.35;
-    return { x, y, a };
-  };
-  const pw21ppBo = (v, t) => {
-    if (t < 0.75) return { x: 40 - 8 * v.seg(t, 0.2, 0.75), y: 112, a: -0.2 };
-    const P = pw21ppPip(v, t), d = 18 - 90 * v.ease.out(v.seg(t, 2.9, 4.2)) - 30 * v.seg(t, 4.2, 5.4);
-    const bump = v.seg(t, 2.95, 3.6);
-    const y = 112 + 18 * v.ease.inOut(v.seg(t, 0.8, 2.0)) - 22 * v.ease.inOut(v.seg(t, 2.0, 2.9)) + 18 * v.ease.out(bump);
-    return { x: Math.max(P.x - 200, P.x + d - 26 * Math.max(0, 0.75 - t)), y, a: bump > 0 && bump < 1 ? Math.sin(bump * 30) * 0.4 : 0.08 };
-  };
-  const pw21ppPlane = (v, id, x, y, a, mood) => {
-    const c = v.ctx, main = id ? '#6fa3ff' : '#ff7d5a', light = id ? '#a9c8ff' : '#ffb39a', dark = id ? '#3f6fd0' : '#c9533a';
-    c.save(); c.translate(x, y); c.rotate(a);
-    v.hero(id, -1, -2, { s: 0.42, face: 1, mood, shadow: false });
-    c.fillStyle = dark; c.beginPath(); c.moveTo(19, 0.5); c.lineTo(-16, 0); c.lineTo(-13, 6); c.closePath(); c.fill();
-    c.fillStyle = main; c.beginPath(); c.moveTo(19, 0.5); c.lineTo(-13, 0.5); c.lineTo(-14, 5); c.closePath(); c.fill();
-    c.fillStyle = light; c.beginPath(); c.moveTo(19, 0); c.lineTo(-17, -6); c.lineTo(-13, 0); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 0.8; c.stroke();
-    c.restore();
-  };
+  // Two darts out of the slingshots, low over the valley and through a windmill's sails; a gust carries them into the storm:
+  // Bo is barged aside, Pip dives past the lighthouse and cuts the ribbon.
   definePreview('Paper Plane Race', {
-    blurb: 'Throw, then glide! Dive for speed, ride warm air, zoom through rings.',
-    loop: pw21ppLoop,
-    still: 3.45,
+    blurb: 'Fling, dive, skim and barge: five races from a windmill valley to a castle in the clouds.',
+    loop: 6.6, still: 1.75,
     draw(v, t) {
-      const c = v.ctx, P = pw21ppPip(v, t), B = pw21ppBo(v, t);
-      const cam = v.clamp(P.x - 140, 0, pw21ppArch - 236), sx = x => x - cam;
-      v.sky(); v.sun(270, 46, 13);
-      for (let i = 0; i < 4; i++) { const x = ((i * 110 - cam * 0.3) % 440 + 440) % 440 - 60; v.cloud(x, 60 + (i % 2) * 34, 0.8); }
-      v.hills(150, cam * 0.6);
-      // the cloud ceiling
-      c.fillStyle = '#ffffff'; c.fillRect(0, 0, v.W, 10);
-      for (let i = -1; i < 13; i++) { const x = i * 28 - (cam % 28); v.circle(x, 12, 12); c.fill(); }
-      // warm air (world 240..330)
-      const ux = sx(240);
-      if (ux > -100 && ux < v.W) {
-        c.fillStyle = 'rgba(255,214,110,0.28)'; c.fillRect(ux, 20, 90, 140);
-        c.strokeStyle = 'rgba(255,248,220,0.9)'; c.lineWidth = 1.4;
-        for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
-          const ph = (t * 0.6 + i * 0.3 + j * 0.5) % 1, lx = ux + 12 + i * 22, ly = 150 - ph * 120;
-          c.globalAlpha = Math.sin(ph * Math.PI); c.beginPath();
-          for (let k = 0; k < 5; k++) c.lineTo(lx + Math.sin(ly / 7 + k + t * 4) * 2.5, ly - k * 5); c.stroke();
-        }
-        c.globalAlpha = 1;
-        for (let i = 0; i < 4; i++) { const fx = ux + 10 + i * 23; v.line(fx, 168, fx, 156, '#4f9a3f', 1.5); v.fillCircle(fx, 155, 3.4, v.c.gold); }
-      }
-      // the gold ring (world 488, 72) and a balloon (world 439)
-      const rx = sx(488), got = t > 3.45;
-      c.lineWidth = 3; c.strokeStyle = got ? 'rgba(255,214,90,0.5)' : v.c.gold;
-      c.beginPath(); c.ellipse(rx, 72, 5, 15, 0, 0, Math.PI * 2); c.stroke();
-      const bt = v.seg(t, 2.95, 4.0), bx = sx(452) + 30 * bt, by = 104 - 50 * bt;
-      v.line(bx, by + 10, bx - 2, by + 34, 'rgba(80,70,110,0.6)', 0.8);
-      c.fillStyle = '#ff8fc7'; c.beginPath(); c.ellipse(bx, by, 8, 10, 0, 0, Math.PI * 2); c.fill();
-      // a little yellow bird bobbing high up
-      const brx = sx(700) - t * 8, bry = 40 + Math.sin(t * 3) * 5;
-      v.fillCircle(brx, bry, 6, '#ffd94a'); c.fillStyle = '#ff9a3a'; c.beginPath(); c.moveTo(brx - 6, bry); c.lineTo(brx - 10, bry + 1.5); c.lineTo(brx - 6, bry + 3); c.fill(); v.fillCircle(brx - 3, bry - 1.5, 1, v.c.ink);
-      // the finish cloud arch
-      const ax = sx(pw21ppArch);
-      if (ax < v.W + 60) {
-        ['#ff8fa0', '#ffc070', '#ffe680', '#a8e89a', '#8fd0ff', '#b9a0ff'].forEach((col, i) => { c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.arc(ax, 190, 120 - i * 4, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); });
-        for (let y = 14, k = 0; y < 166; y += 8, k++) { c.fillStyle = k % 2 ? '#fff' : '#5a4a8a'; c.fillRect(ax - 2, y, 4, 8); }
-        c.fillStyle = '#fff'; v.circle(ax - 8, 168, 12); c.fill(); v.circle(ax + 10, 166, 14); c.fill();
-      }
-      // the ground and the slingshot pillar
-      c.fillStyle = '#7fd35f'; c.fillRect(0, 168, v.W, 12);
-      const px = sx(40);
-      if (px > -60) {
-        c.fillStyle = '#fff'; v.rr(px - 30, 96, 22, 74, 8); c.fill();
-        for (const [fy, h] of [[78, 0], [112, 1]]) { c.strokeStyle = '#a06a3a'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(px - 19, fy + 18); c.lineTo(px - 19, fy + 6); c.lineTo(px - 13, fy - 4); c.moveTo(px - 19, fy + 6); c.lineTo(px - 25, fy - 4); c.stroke(); void h; }
-        c.lineCap = 'butt';
-      }
-      // the planes (Bo behind)
-      const bobMood = t > 2.95 && t < 3.7 ? 'dizzy' : 'happy', pipMood = t > 5.3 ? 'joy' : t > 3.4 && t < 4.0 ? 'wow' : 'happy';
-      pw21ppPlane(v, 1, sx(B.x), B.y, B.a, bobMood);
-      pw21ppPlane(v, 0, sx(P.x), P.y, P.a, pipMood);
-      // words
-      if (t < 0.7) v.pill('Hold, let go at the top!', 160, 30, { size: 9 });
-      if (t > 1.7 && t < 2.9) v.label('Warm air!', sx(285), 34, 11, v.c.gold);
-      if (t > 3.4 && t < 4.1) v.label('Zoom!', sx(P.x), P.y - 20, 12, v.c.gold);
-      if (t > 3.0 && t < 3.7) v.label('Boing!', sx(B.x), B.y - 18, 10, '#fff');
-      if (t > 3.45 && t < 3.9) for (let i = 0; i < 4; i++) v.sparkle(rx + Math.cos(i * 1.6) * 12, 72 + Math.sin(i * 1.6) * 14, v.seg(t, 3.45, 3.9), '#fff', 4);
-      if (t > 5.35) { v.label('Pip wins!', 160, 40, 20, v.c.pip); v.confetti(ax, 70, v.seg(t, 5.35, 6.5)); }
+      const c = v.ctx, e = v.ease.inOut, storm = v.seg(t, 2.9, 3.5), cam = 300 * Math.max(0, t - 0.7) * v.seg(t, 0.6, 1.3), X = (x, p = 1) => x - cam * p, put = pw21cbPut, pic = pw21cbPic;
+      const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, tMix('#2f8fe6', '#0a1034', storm)); g.addColorStop(0.62, tMix('#b4e4fa', '#33487e', storm)); g.addColorStop(1, tMix('#ffeec8', '#5f7ca0', storm)); c.fillStyle = g; c.fillRect(-10, -10, 340, 220);
+      c.fillStyle = storm > 0.5 ? '#e4ecff' : '#fff2b4'; c.beginPath(); c.arc(258, 36, 12, 0, 7); c.fill();
+      const wrap = (key, w, h, oy, p, y, paint) => { const q = pic(key, w, h, 0, oy, paint); for (let x = -((cam * p) % w) - 4; x < 330; x += w) put(c, q, x, y); };
+      if (storm < 1) { c.globalAlpha = 1 - storm; wrap('ppPvA', 360, 130, 90, 0.12, 150, k => { for (const [x, h] of [[40, 80], [130, 58], [226, 86], [318, 60]]) { const q = k.createLinearGradient(0, -h, 0, 20); q.addColorStop(0, '#8fa6d8'); q.addColorStop(1, '#c4dcea'); k.fillStyle = q; k.beginPath(); k.moveTo(x - h * 0.9, 24); k.lineTo(x, -h); k.lineTo(x + h * 0.9, 24); k.fill(); k.fillStyle = '#ffffff'; k.beginPath(); k.moveTo(x - h * 0.2, -h * 0.78); k.lineTo(x, -h); k.lineTo(x + h * 0.2, -h * 0.78); k.lineTo(x + h * 0.06, -h * 0.68); k.lineTo(x - h * 0.08, -h * 0.72); k.fill(); } });
+        wrap('ppPvB', 420, 110, 60, 0.4, 152, k => { const f = x => -14 + Math.sin(x / 420 * 6.283) * 12 + Math.sin(x / 420 * 12.566 + 1) * 5; Brush.hill(k, 420, 60, f, { top: '#a8d878', bot: '#5faa60' }); for (const [x, s, n] of [[40, 30, 1], [96, 24, 5], [190, 34, 9], [262, 26, 3], [350, 32, 7]]) Brush.tree(k, x, f(x) + 3, s, { leaf: n % 2 ? '#6cbc5c' : '#8ecb5a' }, n, 'round'); });
+        const gx = pic('ppPvG', 640, 70, 0, 14, k => { k.fillStyle = '#7a5440'; k.fillRect(0, 0, 640, 60); Brush.stones && Brush.stones(k, 0, 12, 640, 46, '#94694b', 4, { round: true, row: 15 }); k.fillStyle = '#5aa84c'; k.fillRect(0, -2, 640, 13); Brush.grass(k, 0, 640, () => 1, 9, ['#5fb04c', '#a4e068'], 3); }); for (let x = -(cam % 640); x < 330; x += 640) put(c, gx, x, 172);
+        // the windmill, its sails turning
+        const mx = X(430); if (mx > -90 && mx < 420) { put(c, pic('ppPvM', 90, 150, 45, 130, k => { k.fillStyle = '#d8c0a0'; k.beginPath(); k.moveTo(-28, 14); k.lineTo(-17, -92); k.lineTo(17, -92); k.lineTo(28, 14); k.fill(); k.save(); k.clip(); Brush.stones(k, -30, -94, 60, 110, '#d8c0a0', 5, { row: 12 }); k.fillStyle = 'rgba(70,40,90,0.22)'; k.fillRect(6, -94, 30, 112); k.restore(); k.fillStyle = '#c8503f'; k.beginPath(); k.moveTo(-23, -90); k.quadraticCurveTo(0, -128, 23, -90); k.fill(); k.fillStyle = '#5a3a30'; k.beginPath(); k.roundRect(-8, -14, 16, 28, 8); k.fill(); k.fillStyle = '#ffe08a'; k.fillRect(-4, -58, 8, 12); }), mx, 162); for (let i = 0; i < 4; i++) { c.save(); c.translate(mx, 70); c.rotate(t * 1.1 + i * 1.5708 + 0.5); put(c, pic('ppPvS', 176, 60, 6, 14, k => PPart.sail(k, 160)), 0, 0, 0.44); c.restore(); } v.fillCircle(mx, 70, 4, '#ffd447'); }
+        c.globalAlpha = 1; }
+      if (storm > 0) { c.globalAlpha = storm; wrap('ppPvC', 380, 90, 30, 0.1, 28, k => { for (const [x, y, s, n] of [[70, 0, 170, 2], [210, 16, 200, 5], [320, -4, 150, 8]]) for (const d of [0, -380, 380]) Brush.cloud(k, x + d, y, s, { lite: '#8a9ac8', mid: '#4d5c92', dark: '#26315e' }, n); });
+        const lx = 300 - (t - 3.2) * 58; for (const d of [-1, 1]) { const L = 150 * Math.abs(Math.sin(t * 1.4)), q = c.createLinearGradient(lx, 0, lx + d * L, 0); q.addColorStop(0, 'rgba(255,240,180,0.6)'); q.addColorStop(1, 'rgba(255,240,180,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(lx, 86); c.lineTo(lx + d * L, 68); c.lineTo(lx + d * L, 104); c.fill(); }
+        put(c, pic('ppPvL', 260, 330, 130, 280, k => PPart.lighthouse(k)), lx, 168, 0.35);
+        for (const [y, col, l, a] of [[166, '#3f6ea8', 1.8, 0], [177, '#16305e', 1.2, 2]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-10, 210); for (let x = -10; x <= 330; x += 6) c.lineTo(x, y + Math.sin(x * 0.045 + cam * 0.03 + a) * 4); c.lineTo(330, 210); c.fill(); c.strokeStyle = '#d6e6ff'; c.lineWidth = l; c.beginPath(); for (let x = -10; x <= 330; x += 6) c.lineTo(x, y + Math.sin(x * 0.045 + cam * 0.03 + a) * 4); c.stroke(); }
+        c.strokeStyle = 'rgba(200,220,255,0.5)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 26; i++) { const z = hash(i, 5), y = ((z % 200) + t * 330) % 210, x = ((z >>> 8) % 340 - t * 90 % 340 + 340) % 340; c.moveTo(x, y); c.lineTo(x - 3, y + 9); } c.stroke(); c.globalAlpha = 1; }
+      // rings, the slingshot, the ribbon
+      const RG = [[250, 128], [640, 96], [1320, 92]], ring = (x, y, f) => { if (x < -20 || x > 340) return; put(c, pic('ppPvR' + f, 60, 130, 30, 65, k => PPart.ring(k, f)), x, y, 0.42); }; for (const [x, y] of RG) ring(X(x), y, 0);
+      const s = X(52); if (s > -60) for (const y of [112, 74]) put(c, pic('ppPvT', 70, 240, 35, 10, k => PPart.sling(k)), s, y - 2, 0.48);
+      const fx = 330 - (t - 5.05) * 240, F = Math.max(178, fx); if (t > 5.05) { const cut = v.seg(t, 5.7, 6.2); for (let y = 0; y < 164; y += 8) for (let j = 0; j < 2; j++) { c.fillStyle = (y / 8 + j) % 2 ? '#2a2540' : '#ffffff'; c.fillRect(F + j * 8 + Math.sin(y * 0.05 + t * 4) * 3 + cut * 40 * Math.max(0, 1 - Math.abs(y - 96) / 80), y, 8.4, 8.4); } }
+      // the planes
+      const go = v.seg(t, 0.62, 1.3), P = [{ x: v.lerp(34 - 12 * v.seg(t, 0.1, 0.55), 176, go), y: 74 + 52 * e(v.seg(t, 0.8, 1.5)) - 34 * e(v.seg(t, 1.9, 2.8)) + 40 * e(v.seg(t, 3.5, 4.2)) - 34 * e(v.seg(t, 4.7, 5.5)) }, { x: v.lerp(34 - 12 * v.seg(t, 0.1, 0.55), 118, go) + 46 * e(v.seg(t, 2.8, 3.8)) - 70 * v.ease.out(v.seg(t, 4, 4.8)), y: 112 + 22 * e(v.seg(t, 0.8, 1.6)) - 60 * e(v.seg(t, 1.8, 2.9)) + 44 * e(v.seg(t, 3.2, 3.9)) - 60 * v.ease.out(v.seg(t, 4, 4.5)) + 40 * e(v.seg(t, 4.6, 5.5)) }];
+      const roll = v.seg(t, 3.8, 4.35), barge = v.seg(t, 4, 4.9);
+      for (const id of [1, 0]) { const q = P[id], ya = (d => { const Y = u => (id ? 112 + 22 * e(v.seg(u, 0.8, 1.6)) - 60 * e(v.seg(u, 1.8, 2.9)) + 44 * e(v.seg(u, 3.2, 3.9)) + 40 * e(v.seg(u, 4.6, 5.5)) : 74 + 52 * e(v.seg(u, 0.8, 1.5)) - 34 * e(v.seg(u, 1.9, 2.8)) + 40 * e(v.seg(u, 3.5, 4.2)) - 34 * e(v.seg(u, 4.7, 5.5))); return (Y(t + d) - Y(t - d)) / (2 * d); })(0.06), a = Math.atan2(ya, 210) + (id && barge > 0 && barge < 1 ? Math.sin(barge * 14) * 0.6 * (1 - barge) : 0);
+        if (t > 0.75) { c.strokeStyle = PP_INK[id].wake; c.lineCap = 'round'; for (let i = 1; i < 9; i++) { c.globalAlpha = 0.6 * (1 - i / 9); c.lineWidth = 3.4 * (1 - i / 10); c.beginPath(); c.moveTo(q.x - 12 - i * 9, q.y + 2 - Math.sin(a) * i * 9); c.lineTo(q.x - 22 - i * 9, q.y + 2 - Math.sin(a) * (i + 1) * 9); c.stroke(); } c.globalAlpha = 1; }
+        c.save(); c.translate(q.x, q.y); c.rotate(a); const sy = !id && roll > 0 && roll < 1 ? Math.cos(roll * 6.283) : 1; c.scale(1, Math.sign(sy || 1) * Math.max(0.2, Math.abs(sy))); v.hero(id, -5, 0, { face: 1, mood: id ? (barge > 0 && barge < 0.9 ? 'scared' : 'happy') : t > 5.6 ? 'joy' : roll > 0 && roll < 1 ? 'fierce' : 'happy', s: 0.84, shadow: false }); put(c, pic('ppPvP' + id, 140, 60, 66, 26, k => PPart.plane(k, id)), 0, 0, 0.62); c.restore(); }
+      for (const [x, y] of RG) ring(X(x), y, 1);
+      if (t > 4 && t < 4.7) v.label('BARGE!', P[1].x, P[1].y - 24, 12, '#ffd8a0');
+      if (t > 5.7) v.confetti(F, 80, v.seg(t, 5.7, 6.6), 24);
     },
   });
   // ----- END 21-4 Paper Plane Race preview -----

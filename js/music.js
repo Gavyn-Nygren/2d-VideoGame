@@ -91,7 +91,7 @@ const Music = {
     if (!inLevel) return { song: 'menu', amb: null, rate: 1, duck: 1 };
     const l = LEVELS[G.levelIndex], def = G.level.def;
     if (this.cuedFor !== G.level) { this.cued = null; this.cuedFor = G.level; }
-    // a mode can choose by itself: MODES.x.music = () => ({ song, amb }) (30-1 plays each era's own song)
+    // a mode can choose by itself: MODES.x.music = () => ({ song, amb, duck }) (30-1 plays each era's own song; duck 0..1 = quieter)
     const own = G.lmode && typeof G.lmode.music === 'function' ? G.lmode.music() || {} : {};
     const cue = Object.assign({}, own, this.cued || {});
     const song = cue.song || def.music || l.music || MUSIC_BY_LEVEL[l.name] || MUSIC_BY_WORLD[l.world] || 'base';
@@ -100,7 +100,7 @@ const Music = {
     // the levels of a world share its song, each in its own key (and versus levels a little faster), so no two sound quite the same
     if (this._posOf !== LEVELS.length) { this._pos = {}; const seen = {}; LEVELS.forEach(x => { this._pos[x.name] = seen[x.world] = (seen[x.world] === undefined ? 0 : seen[x.world] + 1); }); this._posOf = LEVELS.length; }
     const tr = cue.song ? 0 : [0, 2, -2, 3, -3, 5][this._pos[l.name] % 6];
-    return { song, amb: m === 'result' ? null : amb, rate: cue.rate || (l.kind === 'versus' ? 1.06 : 1), tr, duck: m === 'paused' ? 0.35 : m === 'ready' ? 0.6 : 1 };
+    return { song, amb: m === 'result' ? null : amb, rate: cue.rate || (l.kind === 'versus' ? 1.06 : 1), tr, duck: m === 'paused' ? 0.35 : m === 'ready' ? 0.6 : cue.duck === undefined ? 1 : cue.duck };
   },
   // a level mode can change the music or ambience part-way through (a boss phase, a new era): Music.cue({ song, amb }).
   // It lasts until the next room or level loads.

@@ -39,7 +39,7 @@ const who = opt('who', 'pair'), seeds = opt('seeds', '1').split(',').map(Number)
       delete G.results[i];
       P.loadLevel(i);
       const steps = Math.round(maxT / P.DT); let n = 0; const lines = [];
-      if (code === '27-3') window.__w27trace = st => 'mag ' + Math.round(st.mag.x) + ',' + Math.round(st.mag.y) + ' carry ' + st.carry + ' riding ' + st.riding + ' R ' + Math.round(G.players[st.rider].x) + ',' + Math.round(G.players[st.rider].y) + ' stacks ' + st.stacks.join('') + ' b ' + st.stats.boings + ' walked ' + st.walked;
+      if (code === '27-3') window.__w27trace = st => 'part ' + st.part + ' M ' + Math.round(st.M.x) + ',' + Math.round(st.M.y) + ' C ' + Math.round(st.C.x) + ' held ' + (st.held && st.held.kind) + ' ring ' + st.ring + ' fed ' + st.fed + ' falls ' + G.falls;
       if (code === '27-4') window.__w27trace = st => st.phase + ' t ' + (st.t || 0).toFixed(1) + ' rt ' + (st.rumbleT || 0).toFixed(1) + ' parts ' + st.robots.map(r => Object.values(r.parts).join('/') + (r.carry ? '+' + r.carry : '')).join(' | ') + (st.bots ? ' bots ' + st.bots.map(b => Math.round(b.x) + (b.charging ? 'c' : '') + (b.brace ? 'b' : '')).join(',') : '') + ' P ' + G.players.map(p => Math.round(p.x) + ',' + Math.round(p.y)).join(' ');
       if (code === '27-2') window.__w27trace = st => 'cam ' + Math.round(st.camX) + ' run ' + st.running + ' jam ' + (st.jam ? st.jam.kind + st.jam.g.i : '-') + ' R ' + Math.round(G.players[st.runner].x + st.camX) + ',' + Math.round(G.players[st.runner].y) + ' F ' + Math.round(G.players[st.fixer].x + st.camX) + ',' + Math.round(G.players[st.fixer].y) + ' b ' + st.stats.boings + ' sq ' + st.stats.squish + ' fixes ' + st.stats.fixes + ' fb ' + st.stats.fixerBoings;
       while (n < steps && G.mode === 'play') {

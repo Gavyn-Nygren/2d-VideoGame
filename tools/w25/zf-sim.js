@@ -49,13 +49,13 @@ const probeT = +opt('probe', 0), opt_trace = +opt('trace', 0), who = opt('who', 
     const st = () => G.mst;
     const map = () => {
       const s = st(), rows = [];
-      for (let y = 3; y < 18; y++) {
+      for (let y = 2; y < 24; y++) {
         let r = '';
-        for (let x = 0; x < 32; x++) {
-          const c = s.cell[y * 32 + x];
-          let ch = c ? ({ dirt: c.by < 0 ? ':' : 'd', wood: 'w', stone: c.by < 0 ? '%' : 's', metal: 'M', turret: 'T', bed: '=' })[c.k] : (s.tun[y * 32 + x] ? ',' : ' ');
+        for (let x = 0; x < 48; x++) {
+          const c = s.cell[y * 48 + x];
+          let ch = c ? ({ dirt: c.by < 0 ? ':' : 'd', wood: 'w', stone: c.by < 0 ? '%' : 's', metal: 'M', crystal: 'C', turret: 'T', bed: '=' })[c.k] : (s.tun[y * 48 + x] ? ',' : ' ');
           if (c && c.by >= 0 && c.hp < c.max) ch = ch.toUpperCase() === ch ? ch.toLowerCase() : ch.toUpperCase();
-          for (const z of s.zs) if (z.hp > 0 && z.cx === x && z.cy === y) ch = 'Z';
+          for (const z of s.zs) if (z.hp > 0 && z.cx === x && z.cy === y) ch = z.boss ? '@' : z.kind === 'crow' ? 'v' : 'Z';
           for (const p of G.players) if (p.alive && Math.floor((p.x + p.w / 2) / 30) === x && Math.floor((p.y + p.h - 1) / 30) === y) ch = p.id ? 'B' : 'P';
           r += ch;
         }
@@ -75,9 +75,9 @@ const probeT = +opt('probe', 0), opt_trace = +opt('trace', 0), who = opt('who', 
         const s = st();
         for (const k of [0, 1]) { const b = P.CPU.bubbles[k]; const t = b && b.t > 0 ? b.text : ''; if (t && t !== (window.__lastB || [])[k]) lines.push(`  ${(n * P.DT).toFixed(1)}s ${k ? 'Bo' : 'Pip'} says "${t}"`); (window.__lastB = window.__lastB || [])[k] = t; }
         if (s.wave !== lastWave) { lines.push(`  ${(n * P.DT).toFixed(0)}s wave ${lastWave} cleared, heart ${s.heart.toFixed(0)} coins ${s.coins}`); lastWave = s.wave; }
-        if (s.phase === 'wave' && !waveStart[s.wave]) { waveStart[s.wave] = 1; lines.push(`  ${(n * P.DT).toFixed(0)}s wave ${s.wave} starts (${s.waveTotal} zombies)`); }
+        if (s.phase === 'wave' && !waveStart[s.wave]) { waveStart[s.wave] = 1; lines.push(`  ${(n * P.DT).toFixed(0)}s wave ${s.wave} starts (${s.waveTotal} zombies${s.spec.bosses.length ? ' + ' + s.spec.bosses : ''})`); }
         if (n % Math.round(every / P.DT) === 0) {
-          lines.push(`${(n * P.DT).toFixed(0).padStart(5)}s ${s.phase} w${s.wave} bT ${s.buildT.toFixed(0)} heart ${s.heart.toFixed(0)} coins ${s.coins} res d${s.res.dirt} w${s.res.wood} s${s.res.stone} guns ${s.gun} zs ${s.zs.length} hp ${s.php.map(v => Math.round(v))} | P ${job(0)} | B ${job(1)}`);
+          lines.push(`${(n * P.DT).toFixed(0).padStart(5)}s ${s.phase} w${s.wave} bT ${s.buildT.toFixed(0)} heart ${s.heart.toFixed(0)} coins ${s.coins} res d${s.res.dirt} w${s.res.wood} s${s.res.stone} i${s.res.iron} ch${s.charge} guns ${s.gun} zs ${s.zs.length} hp ${s.php.map(v => Math.round(v))} | P ${job(0)} | B ${job(1)}${s.zs.filter(z => z.boss).map(z => ' | ' + z.kind + ' ' + (z.st || '') + ' hp ' + z.hp.toFixed(0) + '/' + z.max.toFixed(0) + ' @' + Math.round(z.px) + ',' + Math.round(z.py)).join('')}`);
         }
         if (mapEvery && n % Math.round(mapEvery / P.DT) === 0) lines.push(map());
         // --probe=T: what Bo's planner would choose at time T, and what it has put aside

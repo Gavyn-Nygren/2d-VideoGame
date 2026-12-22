@@ -1,42 +1,46 @@
-/* Pip & Bo - Computer partner brain for 26-1 Trapeze Catch (mode 'trapeze'). */
+/* Pip & Bo - Computer partner: 26-1 Trapeze Catch (js/levels/world26/trapeze-catch.js).
+   On a platform: run and jump to the next bar when it swings close. On a bar: push with the swing until the bar glows
+   (the mode's own aim() says that letting go now arrives) and let go. Ahead of the friend: hang by the knees, lean towards
+   them and hold the action; with the friend in hand swing on, and let go of the action on the glow. In the air: steer to
+   the target, and roll one flip when there is time for it. */
 'use strict';
 
-(() => {
-  /* 26-1 Trapeze Catch (MODES.trapeze): G.mst.fly says who flies this act; the other catches. Both jobs read
-     MODES.trapeze.plan(st), the same plan the prompts and the HUD chips read.
-     CATCHER: pumps ◀ ▶ with the swing until it's in the gold band, calls "Hep!" when the plan says the ring is lit,
-     and holds the action to reach while the flyer is in the air.
-     FLYER: lets go when the plan says (just at the top of the forward swing), tucks for flips when the plan says there's
-     time to finish them before the hands meet, opens up, and steers toward the catcher's hands.
-     It can't finish an act alone: a catcher can't fly, and a flyer only leaves the board on the catcher's "Hep!". When
-     the person has pressed nothing for 12 s the level takes a break, and the shared idle stop (CPU.idleStop) waits too.
-     In 1-player mode it says short things ("Hep! Here I come!", "Let go on the gold!", "Open up!"). Team brains always
-     play at full skill. */
-  const M = () => MODES.trapeze;
-  cpuBrain('trapeze', {
-    reset(S) { S.hepCd = 0; },
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.flyer || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), fl = st.flyer, human = !info.partnerCpu;
-      if (p.id === st.catchId) {
-        if (pl.pumpNow && pl.pumpDir) { if (pl.pumpDir < 0) out.left = true; else out.right = true; }
-        if (S.hepCd > 0) S.hepCd -= dt;
-        if (fl.state === 'board' && pl.hep && S.hepCd <= 0) { out.act = 'tap'; S.hepCd = 0.8; if (human) cpuSay(p, 'Hep! Here I come!', 1.4); }
-        else if (fl.state === 'swing' || fl.state === 'air') out.act = true;
-        if (human && fl.state === 'swing' && pl.glow > 0.6) cpuSay(p, 'Let go on the gold!', 1.2);
-        if (human && fl.state === 'air' && fl.tuck && !pl.tuck) cpuSay(p, 'Open up!', 1.0);
-        return out;
+cpuBrain('trapeze', {
+  think(st, p, o, dt, info) {
+    const M = MODES.trapeze, S = G.mst, r = S.R[p.id], q = S.R[o.id], TZ = M.test.TZ, out = {}, x = cpuCx(p), run = d => { out[d > 0 ? 'right' : 'left'] = true; return out; }, to = (X, tol = 6) => { if (Math.abs(X - x) > tol) run(X - x); return out; };
+    if (!p.alive || S.bow || S.curtain < 0.7) return out;
+    if (r.s === 'bar') {
+      const b = r.b, push = () => { const v = b.w || 0.01; if (Math.abs(b.w) > 0.12 || M.amp(b) < 0.15) run(v); return out; };
+      if (b.held !== null) { out.act = !(b.ok && q.t > 0.35 && M.amp(b) > 0.7) && !(b.ok && q.t > 4); return out.act ? push() : out; }
+      if (M.ahead(S, r)) {
+        // the friend is coming: lean out to them and reach
+        const near = q.s === 'air' || q.s === 'bar' || q.s === 'boing'; out.act = near; if (near && !info.partnerCpu && q.s === 'bar') cpuSay(p, 'Fly! I will catch you!', 2);
+        if (q.s === 'air' && q.t > 0.4) { const a = M.fly(S, q, q.from, cpuCx(o), o.y + 13, q.vx, q.vy); if (a.d > 50 && Math.abs(a.tx) > 30) run(-a.tx); } return out;
       }
-      // the flyer
-      if (fl.state === 'swing' && pl.letGo) out.act = 'tap';
-      if (fl.state === 'air') {
-        if (pl.tuck) out.jump = true;
-        if (pl.steer < 0) out.left = true; else if (pl.steer > 0) out.right = true;
-      }
-      if (human && fl.state === 'board' && st.cat.A < 0.45) cpuSay(p, 'Swing higher, then Hep!', 1.6);
-      if (human && fl.state === 'air' && pl.meet && pl.meet.t < 0.7 && !st.cat.reach) cpuSay(p, 'Reach for me!', 1.0);
-      return out;
-    },
-  });
-})();
+      const wait = M.gap(S, b) > 700 && !(q.s === 'bar' && q.b.i === b.i + 1);
+      if (!wait && b.ok && r.t > 0.4 && (M.gap(S, b) < 700 || q.act)) { out.jump = !CPU.last[p.id].jump; return run(b.dir); }
+      return push();
+    }
+    if (r.s === 'held') return Math.abs(r.b.w) > 0.12 ? run(r.b.w) : out;
+    if (r.s === 'air') {
+      if (r.up) return out;
+      const a = M.fly(S, r, r.from, x, p.y + 13, r.vx, r.vy); if (Math.abs(a.tx) > 14) run(a.tx);
+      st.roll = r.t < 0.05 ? cpuChance(60, dt) || S.n.flip < 2 : st.roll; const u = r.spin % 6.2832; if (st.roll && r.t > 0.1 && a.t > 0.62 && r.flips < 1) out.down = true; else if (u > 0.5 && u < 5.4 && a.t > 0.3) out.down = true; return out;
+    }
+    if (r.s === 'boing') return out;
+    // on foot
+    const feet = cpuFeet(p), F = TZ.floor;
+    if (S.crown) return out;
+    if (feet > F - 40 || (x > 7050 && feet > 40 * T)) return feet < F - 40 && p.grounded ? run(1) : S.saw ? out : to(p.id ? 7612 : 7562, 5);
+    if (feet < 30 * T && x < 4100) return to(S.deck.x + (p.id ? 190 : 110), 6);
+    const up = feet < 30 * T, b = S.bars.find(k => k.up === (up ? 1 : 0) && (up ? k.x0 < x + 60 : k.x0 > x - 60)); if (!b || Math.abs(b.x - x) > 800) return out;
+    const d = b.dir, edge = up ? TZ.top.x + 4 : (TZ.decks.find(([x0, x1]) => x > x0 - 30 && x < x1 + 30) || [0, 690])[1] - 4, back = edge - d * 78; if (!p.grounded) { const [hx] = M.hands(b); out.jump = p.vy < 0; return Math.abs(hx - x) > 5 ? run(hx - x) : out; }
+    // the friend is flying at that bar already, or goes first: one at a time
+    if (q.s === 'foot' && (!o.grounded || (info.partnerCpu && p.id === 1 && Math.abs(cpuFeet(o) - feet) < 40 && Math.abs(cpuCx(o) - x) < 420))) { st.go = false; return Math.abs(x - back) > 8 ? to(back, 6) : out; }
+    if (st.go) { if ((x - edge) * d > -16) { out.jump = !CPU.last[p.id].jump; st.go = false; } return run(d); }
+    if (Math.abs(x - back) > 8) return to(back, 6);
+    // run when the bar will be there: 0.25 s to the edge and 0.4 s in the air
+    let th = b.th, w = b.w; for (let t = 0; t < 0.66; t += 1 / 60) { w -= TZ.w2 * Math.sin(th) / 60; th += w / 60; } const hx = b.x + TZ.L * Math.sin(th);
+    if (b.by === null && b.cd <= 0 && b.lift < 0.1 && Math.abs((hx - edge) * d - 84) < 26) { st.go = true; return run(d); } return out;
+  },
+});
