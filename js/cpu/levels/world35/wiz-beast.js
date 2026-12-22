@@ -1,8 +1,8 @@
 /* Pip & Bo - Computer partner: 35-1 Moonwick Academy, class 'beast' (Beast Taming). */
 'use strict';
 
-/* The plan (rules: js/levels/world35/wiz-beast.js). The jobs swap at the troughs (S.ph.rider in front, S.ph.feeder at
-   the back); the computer plays its player's seat, reading the class's plan(st).
+/* The plan (rules: js/levels/world35/wiz-beast.js). S.ph.rider sits in front, S.ph.feeder at the back, the whole
+   way; the computer plays its player's seat, reading the class's plan(st).
    - RIDER: jumps fences, gaps and aimed lightning at the plan's moment, ducks branches, charges hay walls and long gaps,
      slows for storm gates and flocks until the sneeze clears them. If the person feeds and hunger is low, it says so.
    - FEEDER: picks the snack the bubble asks for (one press at a time, waiting to see it move), tosses it when hunger

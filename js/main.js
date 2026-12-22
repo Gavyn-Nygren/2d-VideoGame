@@ -120,7 +120,7 @@ function step(dt) {
     for (const p of ps) { p.pendingJump = false; p.pendingAct = false; p.jumpBuf = 0; }
     hook('idle', dt);
     // frozen: during the round-end banner the world still moves (nobody can steer), so players land instead of hanging in the air
-    if (G.match.phase !== 'end' || G.match.freezeOnEnd || L.def.ownStep) return;
+    if ((G.match.phase !== 'end' && G.match.phase !== 'bell') || G.match.freezeOnEnd || L.def.ownStep) return;
   } else if (LM) {
     hook('pre', dt);
     if (G.mode !== 'play') return;
@@ -473,4 +473,5 @@ fit();
 cpuLoadCfg();
 showTitle();
 if (/[?&]k3dproof\b/.test(location.search)) K3D.startProof(); // the 3D look proof (World 41), never reached from a menu
-requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+// the first picture is there: the loading screen (#boot, index.html) fades away
+requestAnimationFrame(t => { last = t; requestAnimationFrame(u => { frame(u); const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 500); } }); });

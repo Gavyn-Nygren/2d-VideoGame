@@ -55,7 +55,7 @@ const HUD = {
     for (const [k, q] of this.pr) {
       const on = G.clock - q.seen < 0.05; q.t = clamp(q.t + (on ? dt : -dt) * 7, 0, 1);
       if (q.t <= 0 && !on) { this.pr.delete(k); continue; }
-      const p = G.players[q.id]; if (!p.alive && !q.o.at) continue;
+      const p = G.players[q.id]; if (!p.alive && !q.o.at && p.respawnT !== Infinity) continue; // (levels that draw the heroes themselves keep the real ones hidden for good, and move them along)
       const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
       const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t; let Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], h + 8, H - 12);

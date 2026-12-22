@@ -1,20 +1,19 @@
-/* Pip & Bo - Level 4-4 Paint the Floor (versus). */
+/* Pip & Bo - Level 4-4 Paint the Floor (versus): the rules. The paint itself (splats, drips, how it shines) is in
+   paint-the-floor-paint.js, the five places in paint-the-floor-places.js and paint-the-floor-shows.js. */
 'use strict';
 
 /* ===== 4-4 Paint the Floor (mode 'paint') =====
-   Run to paint every floor and plank top your colour. act = SPLAT: in the air you dive straight down, on the ground you
-   hop first; the higher the dive, the bigger the splash. A dive onto the other player's head is a head-splat (dizzy +
-   your paint around them). A splat takes 2.4 s to recharge, so running is the main way to paint (Gavyn, 2026-11-15).
-   45 s rounds, best of 5: whoever owns more paint cells at the bell wins the round.
-   Every round has its own floor (def.floors, in order): Paint Studio (plain), Bounce House (bounce pads, map J),
-   Warp Gallery (portal pairs O/Q and U/V), Roller Rink (paint rollers, map y, plus Speedy Paint: your own colour is a
-   fast lane) and Funhouse (all three). A floor swaps G.level for its own parsed map in resetRound (useFloor).
-   Bounce pad: step on it and it flings you about 7 tiles up. Portal: your middle inside it sends you to its twin (you
-   must step out of the twin before it works again; a twin with the other player in it waits). Paint roller: one at a
-   time on the floor, walk into it to grab it; for 6 s you run faster and your feet paint a wider strip over anything,
-   shiny Super Paint too.
-   Catch-up: behind by 6 % of the cells for 0.5 s -> Super Paint (your splashes get bigger, recharge faster and become
-   shiny paint that walking can't cover); a golden bucket (MEGA SPLASH) drops near whoever is behind with 12 s left. */
+   Every round is another place, and every place is all white until the two of them run through it. Run to paint every floor
+   and ledge your colour. act = SPLAT: in the air you dive straight down, on the ground you hop first; the higher the dive,
+   the bigger the splash, and the blobs it throws paint where they land. A dive onto the other player's head is a head-splat:
+   dizzy, and for a moment their own feet leave YOUR colour. A splat takes 3 s to recharge, so running is the main way to
+   paint (Gavyn, 2026-11-15). 45 s rounds, best of 5: whoever owns more paint cells at the bell wins the round. In the last
+   10 s the score is covered up, and after the bell the paint is counted from left to right (bell(), js/versus.js).
+   The places (PTF_PLACES) are 40 x 23 tiles, their marks:
+     '%' solid, '=' a ledge, 1 2 where they start, B golden-bucket spot, J bounce pad, O/Q and U/V portal pairs,
+     y paint-roller spot, '<' '>' a big tube of paint (jump on it: it squirts that way), '*' a bell (at the right edge of its tile; hit it: paint all round)
+   Catch-up: behind by 6 % of the cells for 0.5 s -> Super Paint (splashes get bigger, recharge faster and become shiny
+   paint that walking can't cover); a golden bucket (MEGA SPLASH) drops near whoever is behind with 12 s left. */
 const PAINT = {
   cell: 10,                  // px per paint cell (3 per tile top)
   feetInset: 2,              // the brush is the feet: [x + 2, x + w - 2]
@@ -26,36 +25,40 @@ const PAINT = {
   diveV: 900,                // dive speed (= PHYS.maxFall)
   cool: 3.0,                 // s after a splat lands before the next press works (was 0.95: splats ruled the floor)
   bonkCool: 0.6,             // a dive that bounced off a protected head
-  rSmall: 20, rMed: 38, rBig: 58,   // splash reach past each side of the body (half-width = 11 + r)
+  rSmall: 18, rMed: 34, rBig: 52,   // splash reach past each side of the body (half-width = 11 + r)
   hMed: 70, hBig: 150,       // fall height (landing y - highest y of this airtime) for a medium / big splash
   rowTol: 1,                 // a splash also paints surfaces up to 1 tile row above / below the landing row
-  splatR: 50, splatStun: 1.0, // head-splat: patch reach around the victim, victim stun
+  blobs: [3, 6, 10], blobV: [240, 330, 430], blobG: 1100, // blobs a splash throws, how fast, how they fall
+  splatR: 50, splatStun: 0.9, cover: 2.2, // head-splat: patch reach around the victim, victim stun, s their feet paint your colour
   shoveV: 300, shoveVy: -220, shoveStun: 0.3, shoveSlide: 0.3, shoveSafe: 1.0, shoveDy: 36,
   // comeback = Super Paint
-  cbOn: 0.06,                // behind by >= 6 % of all cells ...
-  cbArm: 0.5,                // ... for 0.5 s in a row -> on (fewer on/off flips; 1.5 s measured: kid 17 %, sandbag 55 %)
-  cbOff: 0.03,               // behind by < 3 % -> off
+  cbOn: 0.06, cbArm: 0.5,    // behind by >= 6 % of all cells for 0.5 s in a row -> on (fewer on/off flips) ...
+  cbOff: 0.03,               // ... behind by < 3 % -> off
   cbSplash: 90,              // extra splash reach while on (only splashes lay Super Paint, so they are big)
   cbRows: 1,                 // extra rows (+-2 instead of +-1) while on
   cbCool: 0.6,               // the splat recharges in 60 % of the time while on
   // golden bucket
-  bucketAt: 12, bucketFall: 1.2, megaR: 135, megaRows: 2,
+  bucketAt: 12, bucketFall: 1.4, megaR: 170, megaRows: 3,
   // floor helpers
   padV: 930,                 // bounce pad launch speed (about 216 px, 7 tiles, up; a jump is 109 px)
   padR: 15,                  // a pad throws you when your middle is within this of its centre (its whole tile)
   portR: 15,                 // a portal sends you on when your middle is within this of its centre, both ways
-  rollFirst: 4,              // s into a round before the first paint roller shows up
-  rollGap: 6,                // s after a roller is grabbed before the next one shows up
-  rollT: 6,                  // s you push a roller
-  rollSpeed: 0.4,            // ... running 40 % faster
+  rollFirst: 4, rollGap: 6,  // s into a round before the first paint roller shows up; s after one is grabbed before the next
+  rollT: 6, rollSpeed: 0.4,  // s you push a roller, running 40 % faster ...
   rollReach: 30,             // ... and painting this far past each side of your feet (over anything)
-  ownSpeed: 0,               // Speedy Paint: this much faster on your own colour (a floor's own: 0.3)
+  ownSpeed: 0.12,            // your own colour is a fast lane: this much faster on it (a place's own: 0.3 on the rink)
+  tubeR: 17, tubeCool: 8, tubeLen: 300, tubeV: 760,  // a tube of paint: reach of the feet, s to fill up again, how far and fast it squirts
+  bellR: 215, bellCool: 11, bellV: 620,              // the church bell: how far its ring paints, s before it rings again
+  wash: { first: 9, gap: 9.5, warn: 1.7, spray: 1.4, span: 180, half: 46, vx: 250, vy: -190, stun: 0.35 }, // the elephant's trunk
+  dark: [[33, 24], [15, 7]], // the museum's lights go out from .. to these seconds on the clock
+  // the end of a round
+  hideAt: 10, closeAt: 5.4, count: 2.9, countT: 1.7, // s left: the score is covered, the whole place shows; the counting, and its sweep
   // feedback
   tinkGap: 1.0,              // s between "tink" sounds when walking over Super Paint you can't cover
-  hintAt: 8, hints: 2,       // "Press F to SPLAT!" bubble: s into a round, for a player who never splatted (max per match)
+  hintAt: 8, hints: 2,       // the splat button over a hero: s into a round, for a player who never splatted (max per match)
 };
-const PAINT_FLOOR0 = { name: 'Paint Studio', hint: 'Run to paint. Splat in the air!' };
 const paintRow = p => Math.floor((p.y + p.h + 1) / T);
+const paintSurf = ch => ch === '%' || ch === '=';
 // both players, in the engine's alternating versus order (same-tick ties are a fair coin flip)
 const paintOrder = () => (G.tickN & 1 ? [G.players[1], G.players[0]] : [G.players[0], G.players[1]]);
 // 1-player mode: no "press this key" tips over the computer's character (the computer doesn't need them)
@@ -66,23 +69,25 @@ MODES.paint = {
   K: PAINT,
   rand: Math.random,
   setup(st, L) {
-    st.def = L.def; st.floors = L.def.floors && L.def.floors.length ? L.def.floors : [PAINT_FLOOR0];
+    st.def = L.def; st.floors = L.def.floors; st.arts = {}; // (the painted places go with the level)
     this.build(st, L, 0);
-    st.stats = { splats: [0, 0], bigSplats: [0, 0], headSplats: [0, 0], buckets: [0, 0], comebacks: [0, 0], flips: [0, 0], best: [0, 0], bounces: [0, 0], warps: [0, 0], rollers: [0, 0] };
-    st.pressed = [false, false];   // has this player ever splatted this match (for the "Press F to SPLAT!" hint)
-    st.hintSplat = [0, 0]; st.hintRd = [0, 0]; // splat hints shown this match, and the round of the last one
-    st.hintTink = [false, false];  // the one-time "Shiny paint: SPLAT it!" bubble
+    st.stats = { splats: [0, 0], bigSplats: [0, 0], headSplats: [0, 0], buckets: [0, 0], comebacks: [0, 0], flips: [0, 0], best: [0, 0], bounces: [0, 0], warps: [0, 0], rollers: [0, 0], toys: [0, 0], washed: [0, 0] };
+    st.pressed = [false, false];   // has this player ever splatted this match (for the splat prompt)
+    st.hintSplat = [0, 0]; st.hintRd = [0, 0]; // splat prompts shown this match, and the round of the last one
+    st.hintTink = [false, false];  // the one-time "splat the shiny paint" prompt
   },
-  // the level's markers and paint cells for floor fi (G.level already parsed from its map)
+  roundLines() { const f = G.mst.floor; return [f.name, f.hint]; },
+  // the place's markers and paint cells (its map is in the grid already)
   build(st, L, fi) {
-    st.floorI = fi; st.floor = st.floors[fi] || PAINT_FLOOR0;
-    // 'B' = golden-bucket spot (right edge of its tile, on the surface under it), 'y' = paint-roller spot (on the
-    // surface under its tile): remember them, clear the tiles
-    st.spots = []; st.rollSpots = [];
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-      const ch = L.grid[ty][tx];
-      if (ch === 'B') { st.spots.push({ x: (tx + 1) * T, y: (ty + 1) * T }); L.grid[ty][tx] = '.'; }
-      else if (ch === 'y') { st.rollSpots.push({ x: tx * T + T / 2, y: (ty + 1) * T }); L.grid[ty][tx] = '.'; }
+    st.floorI = fi; st.floor = st.floors[fi]; st.cols = L.cols; st.rows = L.rows; st.W3 = L.cols * 3; const W3 = st.W3;
+    st.spots = []; st.rollSpots = []; st.tubes = []; st.bell = null;
+    for (let ty = 0; ty < L.rows; ty++) for (let tx = 0; tx < L.cols; tx++) {
+      const ch = L.grid[ty][tx], x = tx * T + T / 2, y = (ty + 1) * T;
+      if (ch === 'B') st.spots.push({ x: x + T / 2, y }); else if (ch === 'y') st.rollSpots.push({ x, y });
+      else if (ch === '<' || ch === '>') st.tubes.push({ x, y, tx, ty, dir: ch === '<' ? -1 : 1, cool: 0, sq: 0 });
+      else if (ch === '*') st.bell = { x: x + T / 2, y: y - T / 2, cool: 0, swing: 0, v: 0, k: -1 };
+      else continue;
+      L.grid[ty][tx] = '.';
     }
     // bounce pads (parseLevel made the J tiles L.pads) and portals (L.portals): the mode runs them, so take them over
     st.pads = L.pads.map(q => ({ tx: q.tx, ty: q.ty, x: q.tx * T + T / 2, y: (q.ty + 1) * T, t: 0, dir: 0 }));
@@ -90,27 +95,26 @@ MODES.paint = {
     for (const q of st.ports) q.to = st.ports.find(o => o.ch === q.pair) || null;
     st.ports = st.ports.filter(q => q.to);
     L.pads = []; L.portals = [];
-    // paint cells: every exposed top of a stone or plank tile, 3 cells per tile (not under a pad or a portal)
-    const busy = new Set(st.pads.map(q => q.ty * COLS + q.tx).concat(st.ports.map(q => q.ty * COLS + q.tx)));
-    const idx = new Int32Array(ROWS * COLS * 3).fill(-1), cells = [];
-    for (let ty = 1; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+    // paint cells: every exposed top of a solid or ledge tile, 3 cells per tile (not under a pad or a portal)
+    const busy = new Set(st.pads.map(q => q.ty * L.cols + q.tx).concat(st.ports.map(q => q.ty * L.cols + q.tx)));
+    const idx = new Int32Array(L.rows * W3).fill(-1), cells = [];
+    for (let ty = 1; ty < L.rows; ty++) for (let tx = 1; tx < L.cols - 1; tx++) {
       const ch = L.grid[ty][tx];
-      if ((ch === '#' || ch === '=') && L.grid[ty - 1][tx] === '.' && !busy.has((ty - 1) * COLS + tx)) for (let i = 0; i < 3; i++) {
-        idx[(ty * COLS + tx) * 3 + i] = cells.length;
-        cells.push({ tx, ty, i, x0: tx * T + i * PAINT.cell, top: ty * T, plank: ch === '=', drip: !(hash(tx * 3 + i, ty) % 4) ? 5 + hash(ty, tx * 3 + i) % 7 : 0 });
+      if (paintSurf(ch) && L.grid[ty - 1][tx] === '.' && !busy.has((ty - 1) * L.cols + tx)) for (let i = 0; i < 3; i++) {
+        const h = hash(tx * 3 + i, ty); idx[ty * W3 + tx * 3 + i] = cells.length;
+        cells.push({ tx, ty, i, x0: tx * T + i * PAINT.cell, top: ty * T, plank: ch === '=', h, drip: h % 3 ? 3 + (h >>> 4) % 4 : 7 + (h >>> 6) % 11 });
       }
     }
     st.idx = idx; st.cells = cells; st.n = cells.length;
     // for the computer's map (js/cpu/cpu-nav.js): pads throw you up, a portal's tile is really its twin's
-    st.navOpts = { key: 'paint' + fi, pads: new Map(st.pads.map(q => [q.ty * COLS + q.tx, PAINT.padV])), portals: new Map(st.ports.map(q => [q.ty * COLS + q.tx, q.to.ty * COLS + q.to.tx])) };
+    // (c0 .. r1: the whole place at once, not a window round the player)
+    st.navOpts = { key: 'paint' + fi, c0: 0, c1: L.cols - 1, r0: 0, r1: L.rows - 1, pads: new Map(st.pads.map(q => [q.ty * L.cols + q.tx, PAINT.padV])), portals: new Map(st.ports.map(q => [q.ty * L.cols + q.tx, q.to.ty * L.cols + q.to.tx])) };
     st.own = null;
   },
-  // a new round on another floor: parse its map into G.level and put both players on its spawns
+  // a new round in another place: its map into the level's grid, its colours and light, both players on its starts
   useFloor(fi) {
-    const st = G.mst, f = st.floors[fi] || PAINT_FLOOR0, def = Object.assign({}, st.def, { map: f.map || st.def.map });
-    G.level = parseLevel(def);
-    const L = G.level;
-    applyTheme(LEVELS[G.levelIndex].world, Object.assign({}, st.def.theme, f.theme));
+    const st = G.mst, L = G.level, f = st.floors[fi], q = parseLevel(Object.assign({}, st.def, { map: f.map }));
+    L.grid = q.grid; L.spawns = q.spawns; L.pads = q.pads; L.portals = q.portals;
     G.spawnPts = L.spawns.map(s => ({ ...s }));
     G.players.forEach((p, k) => { p.x = L.spawns[k].x; p.y = L.spawns[k].y; p.vx = 0; p.vy = 0; });
     this.build(st, L, fi);
@@ -119,23 +123,30 @@ MODES.paint = {
     const fi = (n - 1) % G.mst.floors.length;
     if (fi !== G.mst.floorI) this.useFloor(fi);
     const st = G.mst, N = st.n;
+    applyTheme(LEVELS[G.levelIndex].world, Object.assign({}, st.def.theme, st.floor.theme));
     st.own = new Int8Array(N).fill(-1); st.thick = new Uint8Array(N); st.wet = new Float32Array(N).fill(-99);
     st.count = [0, 0]; st.cb = [false, false]; st.cbShown = [false, false]; st.cbArm = [0, 0];
     st.dive = [0, 0]; st.diveT = [0, 0]; st.diveFrom = [-1, -1]; st.cool = [0, 0]; st.coolMax = [1, 1];
     st.peak = G.players.map(p => p.y); st.safeT = [0, 0]; st.lead = [0, 0]; st.lastLead = -1; st.leadT = -99;
     st.bucket = null; st.bucketDone = false; st.bucketGot = -1;
     st.K = Object.assign({}, PAINT, st.floor.own ? { ownSpeed: st.floor.own } : {});
-    st.portLock = [null, null]; st.roll = null; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
-    st.rollHeld = [0, 0]; st.rollLast = -1; st.roundT = 0;
+    st.portLock = [null, null]; st.rolls = []; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
+    st.rollHeld = [0, 0]; st.rollLast = -1; st.roundT = 0; st.cover = [0, 0]; st.flick = [0, 0];
+    st.blobs = []; st.jets = []; st.rings = []; st.marks = []; st.sweep = -1; st.counted = [0, 0];
+    st.wash = st.floor.wash ? { t: PAINT.wash.first, phase: 'wait', x: 0, xa: 0, dir: 1, hit: [false, false], n: 0 } : null;
+    st.night = 0; st.closed = false;
     for (const q of st.pads) q.t = 0;
     for (const q of st.ports) q.t = 0;
-    st.fx = []; st.pops = []; st.bub = [null, null]; st.blob = [null, null];
-    st.tinkT = [0, 0]; st.sparkT = [0, 0]; st.trailT = [0, 0]; st.blk = false;
+    for (const q of st.tubes) { q.cool = 0; q.sq = 0; }
+    if (st.bell) Object.assign(st.bell, { cool: 0, swing: 0, v: 0, k: -1 });
+    st.fx = []; st.tinkT = [0, 0]; st.sparkT = [0, 0]; st.trailT = [0, 0]; st.blk = false; st.lastDigit = 0;
+    if (!G.manual) ptfOpen(st); st.openAt = n > 1 ? G.clock : null;
+    Cam.show(0, 0, st.cols * T, st.rows * T, 2.4); // the whole place first, then it leans in on the two of them
   },
   // ----- painting -----
   // returns 1 if the cell changed hands, 0 if not, -1 if walking was blocked by someone else's Super Paint.
   // Only a splash lays Super Paint (walking never does: no "shiny carpet" by sandbagging behind and walking about)
-  // (roll: a paint roller, which covers Super Paint like a splash but lays plain paint)
+  // (roll: a paint roller, a tube, the bell: they cover Super Paint like a splash but lay plain paint)
   paintCell(ci, k, splat, roll) {
     const st = G.mst, prev = st.own[ci], sup = st.cb[k] && splat && !roll ? 1 : 0;
     if (prev === k) { if (sup && !st.thick[ci]) { st.thick[ci] = 1; st.wet[ci] = G.time; } return 0; }
@@ -148,11 +159,11 @@ MODES.paint = {
   // paint every cell of row ty whose [x0, x0 + 10) overlaps [xa, xb)
   paintSpan(ty, xa, xb, k, splat, roll) {
     const st = G.mst;
-    if (ty < 0 || ty >= ROWS) return 0;
-    const c0 = Math.max(0, Math.floor(xa / PAINT.cell)), c1 = Math.min(COLS * 3 - 1, Math.floor((xb - 0.001) / PAINT.cell));
+    if (ty < 0 || ty >= st.rows) return 0;
+    const c0 = Math.max(0, Math.floor(xa / PAINT.cell)), c1 = Math.min(st.W3 - 1, Math.floor((xb - 0.001) / PAINT.cell));
     let got = 0;
     for (let c = c0; c <= c1; c++) {
-      const ci = st.idx[ty * COLS * 3 + c];
+      const ci = st.idx[ty * st.W3 + c];
       if (ci < 0) continue;
       const r = this.paintCell(ci, k, splat, roll);
       if (r > 0) got++; else if (r < 0) st.blk = true;
@@ -164,6 +175,25 @@ MODES.paint = {
     for (let d = -rows; d <= rows; d++) got += this.paintSpan(ty + d, cx - half, cx + half, k, true);
     return got;
   },
+  // blobs fly off a splash and paint a little where they come down
+  fling(x, y, k, n, v) {
+    const st = G.mst, R = this.rand;
+    for (let i = 0; i < n; i++) { const a = -1.571 + (((i + 0.5) / n) * 2 - 1) * 1.15 + (R() - 0.5) * 0.3, s = v * (0.6 + 0.6 * R()); st.blobs.push({ x, y: y - 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, k, r: 4 + R() * 5, t: 0 }); }
+  },
+  stepBlobs(dt) {
+    const st = G.mst, L = G.level;
+    for (let i = st.blobs.length - 1; i >= 0; i--) {
+      const q = st.blobs[i], oy = q.y; q.t += dt; q.vy += st.K.blobG * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      const tx = Math.floor(q.x / T), ty = Math.floor(q.y / T), row = L.grid[ty], ch = row && row[tx];
+      if (q.y > st.rows * T || tx < 0 || tx >= st.cols) { st.blobs.splice(i, 1); continue; }
+      const top = q.vy > 0 && oy <= ty * T + 0.01 && paintSurf(ch);
+      if (!top && ch !== '%') continue;
+      st.blobs.splice(i, 1);
+      if (top) { this.paintSpan(ty, q.x - q.r, q.x + q.r, q.k, false); ptfMark(st, 1, q.x, ty * T + 4, q.r * 1.7, q.k, 'dot'); }
+      else ptfMark(st, 1, q.x, q.y, q.r * 2, q.k, 'splat');
+      if (!G.manual && Math.random() < 0.4) Sfx.play('paintDrip');
+    }
+  },
   // ----- the splat -----
   hop(p) {
     const st = G.mst, k = p.id;
@@ -171,12 +201,12 @@ MODES.paint = {
     st.dive[k] = 1; st.peak[k] = p.y;
     p.sx = 0.85; p.sy = 1.18;
     Sfx.play('paintHop', k);
-    puff(p.x + p.w / 2, p.y + p.h, 4, 'rgba(255,255,255,0.8)');
+    FX.dust(p.x + p.w / 2, p.y + p.h, 0, 4);
   },
   startDive(p) {
     const st = G.mst, k = p.id;
     st.dive[k] = 2; st.diveT[k] = 0; p.vx *= st.K.diveVx; p.vy = 0; p.jumping = false;
-    st.diveFrom[k] = p.dropT > 0 ? Math.floor((p.y + p.h) / T) * T : -1; // dropping through a plank: catch on the next one
+    st.diveFrom[k] = p.dropT > 0 ? Math.floor((p.y + p.h) / T) * T : -1; // dropping through a ledge: catch on the next one
     p.sx = 0.75; p.sy = 1.3;
     Sfx.play('paintDive', k);
   },
@@ -191,8 +221,6 @@ MODES.paint = {
         p.pendingAct = false;
         if (p.alive && p.stun <= 0 && st.cool[k] <= 0 && st.dive[k] === 0) {
           st.pressed[k] = true;
-          const b = st.bub[k];
-          if (b && b.kind === 'splat') b.life = Math.min(b.life, G.time - b.t0 + 0.25);
           if (p.grounded) this.hop(p); else this.startDive(p);
         }
       }
@@ -209,90 +237,135 @@ MODES.paint = {
   land(p) {
     const st = G.mst, K = st.K, k = p.id, ty = paintRow(p);
     const h = p.y - st.peak[k], big = h >= K.hBig ? 2 : h >= K.hMed ? 1 : 0;
-    const half = p.w / 2 + [K.rSmall, K.rMed, K.rBig][big] + (st.cb[k] ? K.cbSplash : 0), cx = p.x + p.w / 2;
+    const half = p.w / 2 + [K.rSmall, K.rMed, K.rBig][big] + (st.cb[k] ? K.cbSplash : 0), cx = p.x + p.w / 2, top = ty * T;
     this.splash(cx, ty, half, k, K.rowTol + (st.cb[k] ? K.cbRows : 0));
+    this.fling(cx, top, k, K.blobs[big], K.blobV[big]);
     st.dive[k] = 0; st.cool[k] = this.coolFor(k);
     st.stats.splats[k]++; if (big === 2) st.stats.bigSplats[k]++;
-    const top = ty * T;
-    st.fx.push({ x: cx, y: top, half, k, t0: G.time });
-    if (big) st.fx.push({ x: cx, y: top, half: half * 1.15, k, t0: G.time + 0.08 });
-    p.sx = 1.4; p.sy = 0.6;
+    p.sx = 1.5; p.sy = 0.5;
     Sfx.play(big === 2 ? 'paintSplatBig' : 'paintSplat', k);
     rumble(k, [0.15, 0.25, 0.45][big], [0.35, 0.45, 0.6][big], [80, 110, 150][big]);
-    burst(cx, top, PCOL[k], [6, 9, 12][big]);
-    if (big === 2 && !reduceMotion) G.shake = Math.max(G.shake, 0.08);
+    ptfSplash(st, cx, top, half, k, big, st.cb[k]);
     // the other player inside the splash gets shoved out of it
     const o = other(p), dx = o.x + o.w / 2 - cx;
     if (o.alive && o.stun <= 0 && G.time >= st.safeT[o.id] && Math.abs(dx) <= half + o.w / 2 && Math.abs(o.y + o.h - (p.y + p.h)) <= K.shoveDy) {
       const s = [0.75, 1, 1.25][big], dir = dx > 0 ? 1 : dx < 0 ? -1 : p.face;
       knock(o, dir * K.shoveV * s, K.shoveVy * s, K.shoveStun, K.shoveSlide);
       st.safeT[o.id] = G.time + K.shoveSafe; st.dive[o.id] = 0;
-      Sfx.play('paintShove', k);
+      Sfx.play('paintShove', k); FX.hit(o.x + o.w / 2, o.y + o.h / 2, { k: 0.5 + 0.2 * big, col: PCOL[k], dir: dir > 0 ? -0.5 : -2.64 });
       rumble(o.id, 0.5, 0.3, 120);
-      puff(o.x + o.w / 2, o.y + o.h, 5, 'rgba(255,255,255,0.85)');
     }
   },
   // the engine's stomp landed: a diving stomp is a head-splat
   onStomp(p, o) {
     const st = G.mst, K = st.K;
     if (!st.own || st.dive[p.id] !== 2) return;
-    o.stun = Math.max(o.stun, K.splatStun);
+    o.stun = Math.max(o.stun, K.splatStun); st.cover[o.id] = K.cover;
     const ty = paintRow(o), cx = o.x + o.w / 2, half = o.w / 2 + K.splatR;
-    this.splash(cx, ty, half, p.id, K.rowTol);
+    this.splash(cx, ty, half, p.id, K.rowTol); this.fling(cx, o.y + 6, p.id, 7, 300);
     st.stats.headSplats[p.id]++; st.stats.splats[p.id]++;
-    st.dive[p.id] = 0; st.cool[p.id] = this.coolFor(p.id); st.dive[o.id] = 0;
-    st.blob[o.id] = { k: p.id, t0: G.time, life: K.splatStun };
-    st.fx.push({ x: cx, y: ty * T, half, k: p.id, t0: G.time });
-    st.pops.push({ txt: 'SPLAT!', x: cx, y: o.y - 8, t0: G.time, life: 0.8, size: 20, col: PCOL[p.id], rise: 26 });
-    Sfx.play('paintHeadSplat', p.id);
+    st.dive[p.id] = 0; st.cool[p.id] = this.coolFor(p.id); st.dive[o.id] = 0; o.sx = 1.5; o.sy = 0.45;
+    ptfSplash(st, cx, ty * T, half, p.id, 2, false); FX.word('SPLAT!', cx, o.y - 16, PCOL[p.id], 30);
+    Sfx.play('paintHeadSplat', p.id); hitStop(0.09); Cam.punch(0.1);
     rumble(o.id, 0.9, 0.5, 220);
-    burst(cx, o.y + 4, PCOL[p.id], 14);
   },
   coolFor(k) { const st = G.mst, c = st.K.cool * (st.cb[k] ? st.K.cbCool : 1); st.coolMax[k] = c; return c; },
-  // ----- bounce pads, portals and paint rollers -----
+  // ----- bounce pads, portals, tubes, the bell and paint rollers -----
   bounce(p, q) {
     const st = G.mst, k = p.id;
     p.vy = -st.K.padV; p.grounded = false; p.jumping = false; p.coyote = 0; p.jumpBuf = 0; p.pendingJump = false; p.offT = 0.05;
-    p.sx = 0.7; p.sy = 1.35; q.t = 0.2;
+    p.sx = 0.7; p.sy = 1.35; q.t = 0.45;
     st.dive[k] = 0; st.peak[k] = p.y; st.stats.bounces[k]++;
     Sfx.play('paintBoing', k);
-    rumble(k, 0.2, 0.3, 90);
-    puff(q.x, q.y, 5, 'rgba(255,255,255,0.85)');
+    rumble(k, 0.2, 0.3, 90); FX.ring(q.x, q.y - 8, 34, '#ffffff', 4, 0.25);
   },
   inPort(p, q, m = 0) { const R = G.mst.K.portR + m; return Math.abs(p.x + p.w / 2 - q.x) < R && Math.abs(p.y + p.h / 2 - q.y) < R; },
   warp(p, q) {
     const st = G.mst, k = p.id, e = q.to;
-    burst(p.x + p.w / 2, p.y + p.h / 2, PORTAL_COL[q.ch], 10);
-    p.x = e.x - p.w / 2; p.y = e.y + T / 2 - p.h; p.vy = 0; p.jumping = false; p.dropT = 0;
+    FX.ring(q.x, q.y, 46, PCOL[k], 5, 0.3); FX.splash(q.x, q.y, 0.8, PCOL[k]);
+    p.x = e.x - p.w / 2; p.y = e.y + T / 2 - p.h; p.vy = 0; p.jumping = false; p.dropT = 0; p.sx = 0.6; p.sy = 1.4;
     st.portLock[k] = e; st.peak[k] = p.y; st.stats.warps[k]++;
-    q.t = e.t = 0.3;
-    burst(e.x, e.y, PORTAL_COL[e.ch], 12);
+    q.t = e.t = 0.6; q.k = e.k = k;
+    FX.ring(e.x, e.y, 46, PCOL[k], 5, 0.3); FX.splash(e.x, e.y, 0.8, PCOL[k]); ptfMark(st, 0, e.x + (R => (R - 0.5) * 30)(Math.random()), e.y - 6, 40, k, 'splat');
     Sfx.play('paintWarp', k);
     rumble(k, 0.15, 0.35, 90);
+  },
+  // a tube of paint: it squirts along the floor until a wall or an edge, and pours over the edge
+  squirt(p, q) {
+    const st = G.mst, K = st.K; q.cool = K.tubeCool; q.sq = 0.5; st.stats.toys[p.id]++;
+    st.jets.push({ k: p.id, ty: q.ty + 1, x: q.x + q.dir * 14, dir: q.dir, left: K.tubeLen, t: 0, x0: q.x + q.dir * 14 });
+    Sfx.play('paintSquirt', p.id); rumble(p.id, 0.2, 0.5, 200); Cam.kick(q.dir * 5, 0);
+  },
+  stepJets(dt) {
+    const st = G.mst, K = st.K, L = G.level;
+    for (let i = st.jets.length - 1; i >= 0; i--) {
+      const j = st.jets[i]; j.t += dt; if (j.done) { if ((j.done -= dt) <= 0) st.jets.splice(i, 1); continue; }
+      const d = Math.min(K.tubeV * dt, j.left), x1 = j.x + j.dir * d, tx = Math.floor(x1 / T), y = j.ty * T;
+      this.paintSpan(j.ty, Math.min(j.x, x1) - 4, Math.max(j.x, x1) + 4, j.k, true, true); if (!G.manual && Math.random() < 0.25) ptfMark(st, 0, x1, y - 6 - Math.random() * 22, 9 + Math.random() * 12, j.k, 'splat');
+      j.x = x1; j.left -= d; const wall = L.grid[j.ty - 1][tx] === '%', edge = !paintSurf(L.grid[j.ty][tx]);
+      if (wall || edge || j.left <= 0) { j.done = 0.25; this.fling(j.x, y - 4, j.k, 5, edge ? 200 : 260); if (wall) ptfMark(st, 1, j.x + j.dir * 6, y - 20, 34, j.k, 'splat'); }
+    }
+  },
+  ring(p, b) {
+    const st = G.mst, K = st.K; b.cool = K.bellCool; b.k = p.id; b.v = (p.vx || p.face) > 0 ? 7 : -7; st.stats.toys[p.id]++;
+    st.rings.push({ x: b.x, y: b.y, r: 0, k: p.id }); Sfx.play('paintBell', p.id); FX.word('DONG!', b.x, b.y - 46, C.gold, 30); Cam.punch(0.06); rumble(p.id, 0.5, 0.6, 260);
+    if (p.vy < 0) p.vy *= 0.3;
+  },
+  stepRings(dt) {
+    const st = G.mst, K = st.K;
+    for (let i = st.rings.length - 1; i >= 0; i--) {
+      const g = st.rings[i], r0 = g.r; g.r += K.bellV * dt;
+      for (let ci = 0; ci < st.n; ci++) { const c = st.cells[ci], d = Math.hypot(c.x0 + 5 - g.x, c.top - g.y); if (d > r0 - 6 && d <= g.r && this.paintCell(ci, g.k, true, true) > 0 && c.h % 5 === 0) ptfMark(st, 1, c.x0 + 5, c.top + 6, 14, g.k, 'splat'); }
+      if (!G.manual && G.tickN % 3 === 0) { const a = Math.random() * 6.28; ptfMark(st, 0, g.x + Math.cos(a) * g.r, g.y + Math.sin(a) * g.r, 14 + Math.random() * 16, g.k, 'splat'); }
+      if (g.r >= K.bellR) st.rings.splice(i, 1);
+    }
   },
   // the next roller: on the spot (not the last one) about as far from both players, so neither gets it handed
   dropRoller() {
     const st = G.mst, ps = G.players;
-    st.rollAt = Infinity;
     const d = (p, s) => Math.hypot(p.x + p.w / 2 - s.x, p.y + p.h - s.y);
     let best = null, bv = Infinity;
     st.rollSpots.forEach((s, i) => {
-      if (i === st.rollLast && st.rollSpots.length > 1) return;
+      if ((i === st.rollLast && st.rollSpots.length > 1) || st.rolls.some(r => r.x === s.x && r.y === s.y)) return;
       const v = Math.abs(d(ps[0], s) - d(ps[1], s)) + this.rand() * 60;
       if (v < bv) { bv = v; best = i; }
     });
-    if (best == null) return;
+    st.rollAt = st.rolls.length + 1 >= (st.floor.rollers || 1) ? Infinity : st.roundT + 1.2; if (best == null) return;
     st.rollLast = best;
-    st.roll = { x: st.rollSpots[best].x, y: st.rollSpots[best].y, t0: G.time };
+    st.rolls.push({ x: st.rollSpots[best].x, y: st.rollSpots[best].y, t0: G.time });
     Sfx.play('paintRollerUp');
   },
+  // ----- the elephant's trunk: it breathes in over the leader's paint, then washes everything under it white again -----
+  // (the water runs down through the ledges; only a solid thing shelters what is below: under the elephant's belly paint is safe)
+  stepWash(dt) {
+    const st = G.mst, w = st.wash, K = st.K, Q = K.wash, m = G.match; w.t -= dt;
+    if (w.phase === 'wait') {
+      if (w.t > 0 || (m && m.timeLeft < 6)) return;
+      // where it aims: the stretch with the most of the leader's paint under the open sky (even: anywhere)
+      const ld = st.count[0] === st.count[1] ? -1 : st.count[0] > st.count[1] ? 0 : 1, tops = this.tops(st); let best = 0, bv = -1; const n = 11, W0 = st.cols * T;
+      for (let i = 0; i < n; i++) { const xa = 45 + (W0 - 90 - Q.span) * i / (n - 1); let v = this.rand() * 14; for (const ci of tops) { const c = st.cells[ci]; if (c.x0 >= xa && c.x0 < xa + Q.span && st.own[ci] >= 0) v += st.own[ci] === ld ? 1 : -0.6; } if (v > bv) { bv = v; best = xa; } }
+      w.phase = 'warn'; w.t = Q.warn; w.dir = this.rand() < 0.5 ? 1 : -1; w.xa = best; w.x = w.dir > 0 ? best : best + Q.span; w.hit = [false, false]; Sfx.play('paintInhale'); Cam.show(0, 0, W0, st.rows * T, Q.warn + Q.spray + 0.2); // (everybody sees where it aims)
+    } else if (w.phase === 'warn') { if (w.t <= 0) { w.phase = 'spray'; w.t = Q.spray; Sfx.play('paintTrumpet'); FX.word('PFFFFT!', 940, 220, '#bfe8ff', 32); fxShake(0.15); } } else {
+      const u = clamp(1 - w.t / Q.spray, 0, 1); w.x = w.dir > 0 ? w.xa + Q.span * u : w.xa + Q.span * (1 - u);
+      for (const ci of this.tops(st)) { const c = st.cells[ci]; if (Math.abs(c.x0 + 5 - w.x) > Q.half || st.own[ci] < 0) continue; const o = st.own[ci]; st.count[o]--; st.stats.washed[o]++; st.own[ci] = -1; st.thick[ci] = 0; st.wet[ci] = G.time; }
+      if (G.tickN % 4 === 0) ptfWashMark(st, w.x, Q.half);
+      for (const p of G.players) if (p.alive && !w.hit[p.id] && Math.abs(p.x + p.w / 2 - w.x) < Q.half + 6 && this.openSky(p)) { w.hit[p.id] = true; knock(p, w.dir * Q.vx, Q.vy, Q.stun, 0.4); st.dive[p.id] = 0; st.cover[p.id] = 0; Sfx.play('paintSplash', p.id); FX.splash(p.x + p.w / 2, p.y + p.h / 2, 1.4, '#cfeeff'); rumble(p.id, 0.5, 0.5, 200); }
+      if (w.t <= 0) { w.phase = 'wait'; w.t = Q.gap; w.n++; }
+    }
+  },
+  // the cells the water reaches: nothing solid above them
+  tops(st) {
+    if (st.topsOf !== st.cells) { st.topsOf = st.cells; const g = G.level.grid; st.topList = []; st.cells.forEach((c, i) => { let open = true; for (let y = c.ty - 1; y >= 0 && open; y--) open = g[y][c.tx] !== '%'; if (open) st.topList.push(i); }); }
+    return st.topList;
+  },
+  openSky(p) { const tx = Math.floor((p.x + p.w / 2) / T); for (let ty = Math.floor((p.y + p.h - 2) / T); ty >= 0; ty--) if (tile(tx, ty) === '%') return false; return true; },
   // ----- the golden bucket -----
   dropBucket() {
     const st = G.mst, ps = G.players;
     st.bucketDone = true;
     if (!st.spots.length) return;
-    const c = st.count, behind = c[0] < c[1] ? 0 : c[1] < c[0] ? 1 : -1;
-    let spot = st.spots.reduce((a, s) => (!a || Math.abs(s.x - W / 2) + Math.abs(s.y - H / 2) < Math.abs(a.x - W / 2) + Math.abs(a.y - H / 2) ? s : a), null); // even paint: the spot nearest the middle
+    const c = st.count, behind = c[0] < c[1] ? 0 : c[1] < c[0] ? 1 : -1, mx = st.cols * T / 2, my = st.rows * T / 2;
+    let spot = st.spots.reduce((a, s) => (!a || Math.abs(s.x - mx) + Math.abs(s.y - my) < Math.abs(a.x - mx) + Math.abs(a.y - my) ? s : a), null); // even paint: the spot nearest the middle
     if (behind >= 0) {
       const lead = ps[1 - behind], tr = ps[behind];
       const d = (p, s) => Math.hypot(p.x + p.w / 2 - s.x, p.y + p.h - s.y);
@@ -304,28 +377,20 @@ MODES.paint = {
   },
   grabBucket(p, b) {
     const st = G.mst, K = st.K, k = p.id;
-    this.splash(b.x, Math.floor(b.y / T), K.megaR, k, K.megaRows);
+    this.splash(b.x, Math.floor(b.y / T), K.megaR, k, K.megaRows); this.fling(b.x, b.y, k, 16, 520);
     st.stats.buckets[k]++; st.bucketGot = k; st.bucket = null;
-    for (let i = 0; i < 3; i++) st.fx.push({ x: b.x, y: b.y, half: K.megaR * (0.7 + 0.25 * i), k, t0: G.time + i * 0.09, gold: true });
     st.fx.push({ kind: 'tip', x: b.x, y: b.y, k, t0: G.time });
-    st.pops.push({ txt: 'MEGA SPLASH!', x: b.x, y: b.y - 40, t0: G.time, life: 1.1, size: 22, col: C.gold, rise: 30 });
+    ptfMega(st, b.x, b.y, K.megaR, k); FX.word('MEGA SPLASH!', b.x, b.y - 60, C.gold, 34);
     Sfx.play('paintMega', k);
     rumble(k, 0.6, 0.8, 300);
-    burst(b.x, b.y - 13, PCOL[k], 24);
-    for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 160; G.particles.push({ x: b.x, y: b.y - 16, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0.8, max: 0.8, col: C.gold, size: 3 + Math.random() * 2, grav: 300, kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12 }); }
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.15);
   },
   tink(p) {
     const st = G.mst, k = p.id;
     if (st.tinkT[k] > 0) return;
     st.tinkT[k] = st.K.tinkGap;
     Sfx.play('paintTink', k);
-    puff(p.x + p.w / 2 - p.face * 6, p.y + p.h, 2, 'rgba(255,255,255,0.9)');
-    if (!st.hintTink[k] && paintTips(k)) { st.hintTink[k] = true; st.bub[k] = { txt: 'Shiny paint: SPLAT it!', t0: G.time, life: 1.6, kind: 'tink' }; }
-  },
-  actHint(k) {
-    const how = actKey(k);
-    return how === 'pad' ? 'Press ' + glyph('act') + ' to SPLAT!' : how === 'touch' ? 'Tap the splat button!' : 'Press ' + (k === 0 ? 'F' : '/') + ' to SPLAT!';
+    FX.sparks(p.x + p.w / 2 - p.face * 6, p.y + p.h, 4, '#ffffff', -1.57, 0.8, 120);
+    if (!st.hintTink[k] && paintTips(k)) { st.hintTink[k] = true; st.tip = { k, t0: G.time, life: 2, text: 'Splat the shiny paint' }; }
   },
   step(dt) {
     const st = G.mst, K = st.K, N = st.n, ps = G.players, m = G.match;
@@ -338,31 +403,24 @@ MODES.paint = {
       const on = st.cb[k] ? def >= K.cbOff : def >= K.cbOn && st.cbArm[k] >= K.cbArm;
       if (on && !st.cb[k]) {
         st.stats.comebacks[k]++;
-        // the chime, buzz and gold pop: once a round (later switch-ons only glow and sparkle)
+        // the chime, buzz and gold word: once a round (later switch-ons only glow and sparkle)
         if (!st.cbShown[k]) {
-          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120);
-          st.pops.push({ txt: 'SUPER PAINT!', k, dy: -34, t0: G.time, life: 0.9, size: 18, col: C.gold, rise: 30 });
+          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120); FX.word('SUPER PAINT!', p.x + p.w / 2, p.y - 34, C.gold, 24);
           // never splatted yet? Super Paint only comes from splats, so show how right now (uses one of the 2 hints)
-          if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && !st.bub[k] && p.alive && paintTips(k)) {
-            st.hintSplat[k]++; st.hintRd[k] = m.round;
-            st.bub[k] = { txt: this.actHint(k), t0: G.time, life: 2.6, kind: 'splat' };
-          }
+          if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && paintTips(k)) { st.hintSplat[k]++; st.hintRd[k] = m.round; st.tip = { k, t0: G.time, life: 2.8, text: 'Splat!' }; }
         }
       }
       st.cb[k] = on;
     }
-    // 2. Speedy Paint (30 % faster on your own colour) and the paint roller (40 % faster)
+    // 2. the fast lane (your own colour) and the paint roller (40 % faster)
     st.roundT += dt;
     for (const p of ord) if (p.alive && p.tileGround && p.stun <= 0) {
-      const ci = st.idx[paintRow(p) * COLS * 3 + Math.floor((p.x + p.w / 2) / K.cell)];
+      const ci = st.idx[paintRow(p) * st.W3 + Math.floor((p.x + p.w / 2) / K.cell)];
       const fast = (st.rollHeld[p.id] > 0 ? K.rollSpeed : 0) + (K.ownSpeed > 0 && ci >= 0 && st.own[ci] === p.id ? K.ownSpeed : 0);
       if (fast > 0) {
         moveX(p, p.vx * dt * fast);
-        // a little speed trail behind the feet while the fast lane carries you
-        if (Math.abs(p.vx) > 150 && (st.trailT[p.id] -= dt) <= 0) {
-          st.trailT[p.id] = 0.07;
-          G.particles.push({ x: p.x + p.w / 2 - Math.sign(p.vx) * 12, y: p.y + p.h - 4 - Math.random() * 8, vx: -Math.sign(p.vx) * (60 + Math.random() * 40), vy: -10, life: 0.22, max: 0.22, col: 'rgba(255,255,255,0.75)', size: 2.5, grav: 0, kind: 'dot' });
-        }
+        // a little spray behind the feet while the fast lane carries you
+        if (Math.abs(p.vx) > 150 && (st.trailT[p.id] -= dt) <= 0) { st.trailT[p.id] = 0.05; ptfSpray(p, p.id); }
       }
     }
     // 3. landings (splash + shove)
@@ -373,12 +431,14 @@ MODES.paint = {
       if (st.dive[k] === 2 && p.tileGround) this.land(p);
       st.peak[k] = p.y;
     }
-    // 3b. bounce pads, portals, the paint roller
+    // 3b. bounce pads, portals, tubes, the bell, paint rollers
     for (const p of ord) {
       const k = p.id;
       if (!p.alive) continue;
       const cx = p.x + p.w / 2;
       if (p.grounded && p.vy >= 0) for (const q of st.pads) if (Math.abs(cx - q.x) < K.padR && Math.abs(p.y + p.h - q.y) < 0.5) { this.bounce(p, q); break; }
+      if (p.grounded && p.stun <= 0) for (const q of st.tubes) if (q.cool <= 0 && Math.abs(cx - q.x) < K.tubeR && Math.abs(p.y + p.h - q.y) < 0.5) { this.squirt(p, q); break; }
+      const b = st.bell; if (b && b.cool <= 0 && p.stun <= 0 && rectHit(p, b.x - 27, b.y - 34, 54, 62)) this.ring(p, b);
       const lk = st.portLock[k];
       if (lk && !this.inPort(p, lk, 6)) st.portLock[k] = null;
       for (const q of st.ports) {
@@ -388,21 +448,23 @@ MODES.paint = {
         this.warp(p, q);
         break;
       }
-      const r = st.roll;
-      if (r && G.time - r.t0 > 0.3 && rectHit(p, r.x - 14, r.y - 30, 28, 30)) {
-        st.roll = null; st.rollHeld[k] = K.rollT; st.rollAt = st.roundT + K.rollGap; st.stats.rollers[k]++;
-        st.pops.push({ txt: 'PAINT ROLLER!', k, dy: -34, t0: G.time, life: 0.9, size: 18, col: PCOL[k], rise: 30 });
+      const ri = st.rolls.findIndex(r => G.time - r.t0 > 0.3 && rectHit(p, r.x - 14, r.y - 30, 28, 30));
+      if (ri >= 0) {
+        const r = st.rolls[ri]; st.rolls.splice(ri, 1); st.rollHeld[k] = K.rollT; st.rollAt = Math.min(st.rollAt, st.roundT + K.rollGap); st.stats.rollers[k]++;
+        FX.word('PAINT ROLLER!', cx, p.y - 34, PCOL[k], 24); FX.ring(r.x, r.y - 14, 40, '#ffffff', 5, 0.3); FX.splash(r.x, r.y - 14, 0.8, PCOL[k]);
         Sfx.play('paintRoller', k);
         rumble(k, 0.2, 0.4, 120);
-        burst(r.x, r.y - 12, '#ffffff', 10);
       }
     }
-    if (!st.roll && st.roundT >= st.rollAt) this.dropRoller();
-    // 4. feet paint (with a roller: a wider strip, over anything)
-    for (const p of ord) if (p.alive && p.tileGround) {
+    if (st.roundT >= st.rollAt) this.dropRoller();
+    this.stepBlobs(dt); if (st.jets.length) this.stepJets(dt); if (st.rings.length) this.stepRings(dt); if (st.wash) this.stepWash(dt);
+    // 4. feet paint (with a roller: a wider strip, over anything; covered in the other's paint: their colour)
+    for (const p of ord) {
+      const k = p.id; st.cover[k] = Math.max(0, st.cover[k] - dt); if (!p.alive || !p.tileGround) continue;
       st.blk = false;
-      const rl = st.rollHeld[p.id] > 0, w = rl ? K.rollReach : 0;
-      this.paintSpan(paintRow(p), p.x + K.feetInset - w, p.x + p.w - K.feetInset + w, p.id, rl, rl);
+      const rl = st.rollHeld[k] > 0, w = rl ? K.rollReach : 0, as = st.cover[k] > 0 ? 1 - k : k;
+      const got = this.paintSpan(paintRow(p), p.x + K.feetInset - w, p.x + p.w - K.feetInset + w, as, rl, rl);
+      if (got && (st.flick[k] += got) >= 4) { st.flick[k] = 0; ptfStep(st, p, as, rl); }
       if (st.blk && Math.abs(p.vx) > 30) this.tink(p);
     }
     // 5. who leads (decides an exact tie)
@@ -416,44 +478,42 @@ MODES.paint = {
     const b = st.bucket;
     if (b) {
       b.t += dt;
-      if (b.t >= K.bucketFall) for (const p of ord) if (p.alive && rectHit(p, b.x - 13, b.y - 26, 26, 26)) { this.grabBucket(p, b); break; }
+      if (b.t >= K.bucketFall) for (const p of ord) if (p.alive && rectHit(p, b.x - 15, b.y - 30, 30, 30)) { this.grabBucket(p, b); break; }
     }
-    // timers, sparkles, hints
+    // 7. the last seconds: the whole place in the picture, big numbers on the wall
+    if (m && m.roundTime > 0) {
+      const tl = m.timeLeft; if (!st.closed && tl <= K.closeAt) { st.closed = true; Cam.show(0, 0, st.cols * T, st.rows * T, 30); }
+      const n = Math.ceil(tl); if (n <= 5 && n > 0 && n !== st.lastDigit) { st.lastDigit = n; st.digitT = G.time; Sfx.play('paintDigit'); if (!G.manual) fxShake(0.05); }
+      const dk = st.floor.dark && K.dark.some(([a, z]) => tl <= a && tl > z); if (dk && !st.dkWas) Sfx.play('paintLightsOut'); if (!dk && st.dkWas) Sfx.play('paintLightsOn'); st.dkWas = !!dk; st.night = approach(st.night, dk ? 1 : 0, dt * 2.5);
+    }
+    // timers, sparkles, prompts
     for (const q of st.pads) q.t = Math.max(0, q.t - dt);
     for (const q of st.ports) q.t = Math.max(0, q.t - dt);
+    for (const q of st.tubes) { q.cool = Math.max(0, q.cool - dt); q.sq = Math.max(0, q.sq - dt); }
+    if (st.bell) st.bell.cool = Math.max(0, st.bell.cool - dt);
     for (const p of ps) {
       const k = p.id;
       st.tinkT[k] -= dt;
       if (st.rollHeld[k] > 0) st.rollHeld[k] = Math.max(0, st.rollHeld[k] - dt);
-      if (st.cb[k] && p.alive) {
-        st.sparkT[k] -= dt;
-        if (st.sparkT[k] <= 0) {
-          st.sparkT[k] = 0.12;
-          G.particles.push({ x: p.x + 3 + Math.random() * (p.w - 6), y: p.y + p.h - 2, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 50, life: 0.4, max: 0.4, col: C.gold, size: 2 + Math.random(), grav: 40, kind: 'dot' });
-        }
-      }
+      if (st.cb[k] && p.alive && (st.sparkT[k] -= dt) <= 0) { st.sparkT[k] = 0.16; FX.glint(p.x + 3 + Math.random() * (p.w - 6), p.y + p.h - 2 - Math.random() * 16, C.gold); }
       // never splatted yet, 8 s into a round: show how (at most once a round, twice a match)
-      if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && st.hintRd[k] !== m.round && m.roundT >= K.hintAt && !st.bub[k] && p.alive && paintTips(k)) {
-        st.hintSplat[k]++; st.hintRd[k] = m.round;
-        st.bub[k] = { txt: this.actHint(k), t0: G.time, life: 2.6, kind: 'splat' };
-      }
+      if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && st.hintRd[k] !== m.round && m.roundT >= K.hintAt && p.alive && paintTips(k)) { st.hintSplat[k]++; st.hintRd[k] = m.round; st.tip = { k, t0: G.time, life: 2.8, text: 'Splat!' }; }
     }
-    this.prune();
+    if (st.fx.length) st.fx = st.fx.filter(f => G.time - f.t0 < 0.45);
   },
-  idle() {
-    const st = G.mst;
+  // time is up: everybody stands still, a big gong, and the paint is counted from left to right
+  bell() { const st = G.mst; st.sweep = 0; st.night = 0; st.dkWas = false; st.jets = []; st.rings = []; if (st.bell) st.bell.v = 9; Sfx.play('paintGong'); FX.word('TIME!', st.cols * T / 2, 250, C.gold, 64); fxShake(0.2); Cam.show(0, 0, st.cols * T, st.rows * T, 30); return st.K.count; },
+  idle(dt) {
+    const st = G.mst, m = G.match;
     if (!st.own) return;
     for (const p of G.players) if (p.grounded) st.dive[p.id] = 0; // the bell rang mid-dive: no dive left over in the banner
-    this.prune();
-  },
-  prune() {
-    const st = G.mst, now = G.time;
-    if (st.fx.length) st.fx = st.fx.filter(f => now - f.t0 < 0.45);
-    if (st.pops.length) st.pops = st.pops.filter(q => now - q.t0 < q.life);
-    for (let k = 0; k < 2; k++) {
-      if (st.bub[k] && now - st.bub[k].t0 >= st.bub[k].life) st.bub[k] = null;
-      if (st.blob[k] && now - st.blob[k].t0 >= st.blob[k].life) st.blob[k] = null;
+    if (st.blobs.length) this.stepBlobs(dt);
+    if (m && m.phase === 'bell') {
+      const was = st.sweep; st.sweep = clamp((m.t - 0.45) / st.K.countT, 0, 1); const x = st.sweep * st.cols * T; st.counted = [0, 0];
+      for (let i = 0; i < st.n; i++) if (st.own[i] >= 0 && st.cells[i].x0 < x) st.counted[st.own[i]]++;
+      if (Math.floor(was * 22) !== Math.floor(st.sweep * 22)) Sfx.play('paintCount', st.sweep); if (was < 1 && st.sweep >= 1) { Sfx.play('paintSlam'); fxShake(0.18); st.slamT = G.time; }
     }
+    if (st.fx.length) st.fx = st.fx.filter(f => G.time - f.t0 < 0.45);
   },
   timeUp() {
     const st = G.mst, c = st.count, N = st.n;
@@ -466,7 +526,7 @@ MODES.paint = {
       return { winner: -1, reason: 'Exactly the same paint!' };
     }
     const w = c[0] > c[1] ? 0 : 1, margin = c[w] - c[1 - w];
-    if (margin <= 2) return { winner: w, reason: 'By a drip! ' + paintPct(c[w], N, true) + '% to ' + paintPct(c[1 - w], N, true) + '%!' };
+    if (margin <= 4) return { winner: w, reason: 'By a drip! ' + paintPct(c[w], N, true) + '% to ' + paintPct(c[1 - w], N, true) + '%!' };
     if (margin >= Math.ceil(0.25 * N)) return { winner: w, reason: 'Landslide! ' + paintPct(c[w], N) + '% of the floor!' };
     return { winner: w, reason: 'Painted ' + paintPct(c[w], N) + '% of the floor!' };
   },
@@ -482,438 +542,30 @@ MODES.paint = {
     ];
     if (s.headSplats[0] || s.headSplats[1]) out.push({ label: 'Head splats', values: s.headSplats.slice() });
     if (s.buckets[0] || s.buckets[1]) out.push({ label: 'Golden buckets', values: s.buckets.slice() });
-    if (s.rollers[0] || s.rollers[1]) out.push({ label: 'Paint rollers', values: s.rollers.slice() });
-    const nb = s.bounces[0] + s.bounces[1], nw = s.warps[0] + s.warps[1];
-    if (nb || nw) out.push([nb ? 'Bounces: ' + NAMES[0] + ' ' + s.bounces[0] + ' · ' + NAMES[1] + ' ' + s.bounces[1] : '', nw ? 'Warps: ' + NAMES[0] + ' ' + s.warps[0] + ' · ' + NAMES[1] + ' ' + s.warps[1] : ''].filter(Boolean).join('   '));
-    if (s.bigSplats[0] || s.bigSplats[1]) out.push('Big splats: ' + NAMES[0] + ' ' + s.bigSplats[0] + ' · ' + NAMES[1] + ' ' + s.bigSplats[1]);
     return out;
   },
-  // ----- drawing -----
-  draw() {
-    const st = G.mst;
-    if (!st.own) return;
-    const now = G.time, live = G.match && (G.match.phase === 'live' || G.match.phase === 'end');
-    // Super Paint glow behind its player
-    for (const p of G.players) if (st.cb[p.id] && p.alive && live) {
-      ctx.fillStyle = 'rgba(255,205,80,' + (0.25 + 0.1 * Math.sin(now * 8)).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h / 2 + 1, 21, 22, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    paintDrawCells(st, now);
-    for (const q of st.pads) drawPad(q);
-    for (const q of st.ports) drawPortal(q);
-    // the paint roller waiting on its spot: it pops up, bobs and glows white
-    const r = st.roll;
-    if (r) {
-      const a = now - r.t0, u = clamp(a / 0.3, 0, 1), bob = Math.sin(now * 4) * 2 * u;
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.22 + 0.08 * Math.sin(now * 5)).toFixed(3) + ')'; circle(r.x, r.y - 15, 19); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; circle(r.x, r.y - 15, 22 + 2 * Math.sin(now * 5)); ctx.stroke();
-      paintDrawRoller(r.x, r.y - 4 - bob, 0.4 + 0.6 * u, null, 0);
-    }
-    // splash rings
-    for (const f of st.fx) {
-      const a = now - f.t0;
-      if (a < 0) continue;
-      if (f.kind === 'tip') { // the bucket tips over and fades
-        const u = clamp(a / 0.35, 0, 1);
-        ctx.save(); ctx.globalAlpha = 1 - u; paintDrawBucket(f.x + 6 * u, f.y - 4 - 10 * u, 1, 1.1 * u); ctx.restore();
-        continue;
-      }
-      if (a > 0.25) continue;
-      const u = a / 0.25, r = f.half * (0.4 + 0.6 * u);
-      ctx.globalAlpha = 1 - u;
-      if (f.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(f.x, f.y, r, 7, 0, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.strokeStyle = PCOL[f.k]; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, r, 6, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    // the golden bucket: falling (a growing shadow), then resting on its spot
-    const b = st.bucket;
-    if (b) {
-      const K = st.K, u = clamp(b.t / K.bucketFall, 0, 1);
-      ctx.fillStyle = 'rgba(28,26,54,' + (0.15 + 0.15 * u).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(b.x, b.y + 1, 2 + 9 * u, 2 + u, 0, 0, Math.PI * 2); ctx.fill();
-      if (u < 1) {
-        const y = b.y - 26 - (1 - u * u) * (b.y - 46);
-        paintDrawBucket(b.x, y, 1, 0);
-      } else {
-        const pulse = Math.sin(now * 5);
-        ctx.fillStyle = 'rgba(255,215,90,0.28)'; circle(b.x, b.y - 14, 21 + 3 * pulse); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,230,140,' + (0.45 + 0.3 * pulse).toFixed(3) + ')'; ctx.lineWidth = 2; circle(b.x, b.y - 14, 25 + 3 * pulse); ctx.stroke();
-        paintDrawBucket(b.x, b.y - 26 + 2 * pulse - 2, 1, 0);
-      }
-    }
-  },
-  drawTop() {
-    const st = G.mst;
-    if (!st.own) return;
-    const now = G.time, live = G.match && G.match.phase === 'live';
-    for (const p of G.players) {
-      if (!p.alive) continue;
-      const k = p.id, cx = p.x + p.w / 2;
-      // head-splatted: blobs of the other colour on the body
-      const bl = st.blob[k];
-      if (bl) {
-        const w = p.w * p.sx, h = p.h * p.sy, by = p.y + p.h, top = by - h;
-        ctx.globalAlpha = clamp((bl.life - (now - bl.t0)) / 0.2, 0, 1);
-        ctx.fillStyle = PCOL[bl.k]; ctx.strokeStyle = PDARK[bl.k]; ctx.lineWidth = 1.5;
-        for (const [bx, byy, r] of [[cx + 2, top + 3, 5], [cx - w * 0.36, top + h * 0.55, 3.6], [cx + w * 0.3, top + h * 0.8, 3.2]]) { circle(bx, byy, r); ctx.fill(); ctx.stroke(); }
-        rr(cx + 0.5, top + 4, 3, 8, 1.5); ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      // diving: speed streaks above the head (live play only, in the air)
-      if (live && !p.grounded && st.dive[k] === 2 && st.diveT[k] >= st.K.diveHang) {
-        ctx.strokeStyle = PCOL[k]; ctx.globalAlpha = 0.6; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-        for (const dx of [-6, 0, 6]) { const len = dx ? 10 : 16; ctx.beginPath(); ctx.moveTo(cx + dx, p.y - 6 - len); ctx.lineTo(cx + dx, p.y - 5); ctx.stroke(); }
-        ctx.globalAlpha = 1;
-      }
-      // pushing a paint roller (it blinks in its last 1.5 s)
-      const rh = st.rollHeld[k];
-      if (rh > 0 && (rh > 1.5 || Math.floor(now * 8) % 2 === 0)) paintDrawRoller(cx + p.face * 17, p.y + p.h, 1, k, p.face);
-      // splat recharging: a paint drop over the head that fills up
-      if (live && st.cool[k] > 0 && !st.bub[k]) paintDrawDrop(cx, p.y - 19, 1 - st.cool[k] / st.coolMax[k], PCOL[k]);
-    }
-  },
-  hud() {
-    const st = G.mst, m = G.match;
-    if (!st.own || !m) return;
-    const big = hudBig(), now = G.time, card = st.floor || PAINT_FLOOR0;
-    // the floor's name in a pill under the level pill
-    {
-      const fs = big ? 18 : 13, ph = big ? 34 : 26;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      pill(14, 46, ctx.measureText(card.name).width + 28, ph);
-      text(card.name, 28, 46 + ph / 2 + 0.5, fs, C.paper, 'left', 'body');
-    }
-    // top right: the golden bucket alert
-    if (st.bucket && (m.phase === 'live' || m.phase === 'end')) {
-      const s = 'Golden bucket!', fs = big ? 19 : 14, ph = big ? 36 : 28, a = now - st.bucket.t0;
-      const flash = a < 1 && Math.floor(a * 8) % 2 === 0;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const sw = ctx.measureText(s).width + 28 + ph * 0.75, px = pill(W - 14, 12, sw, ph, 'right');
-      if (flash) { ctx.fillStyle = 'rgba(255,197,61,0.35)'; rr(px, 12, sw, ph, ph / 2); ctx.fill(); }
-      paintDrawBucket(px + 6 + ph * 0.4, 12 + ph * 0.2, ph / 46, 0);
-      text(s, W - 28, 12 + ph / 2 + 0.5, fs, flash ? '#ffffff' : C.gold, 'right', 'body');
-    }
-    paintDrawBar(st, big, now);
-    // the floor's card under "Round N" / the 3-2-1 (every round)
-    if (m.phase === 'ready' || m.phase === 'count') {
-      const fn = big ? 34 : 26, fh = big ? 19 : 14, ph = big ? 78 : 60;
-      ctx.font = '700 ' + fh + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = Math.min(W - 40, Math.max(300, ctx.measureText(card.hint).width + 48));
-      ctx.save(); ctx.globalAlpha = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1;
-      ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(W / 2 - w / 2, 284, w, ph, 16); ctx.fill();
-      text(card.name, W / 2, 284 + ph * 0.35, fn, C.gold, 'center');
-      text(card.hint, W / 2, 284 + ph * 0.77, fh, C.paper, 'center', 'body');
-      ctx.restore();
-    }
-    // C4: nothing over the framework's match pill and clock (top centre). A hint bubble or a player's pop that would
-    // reach them (a player on the summit, or jumping over it) goes under the feet; other pops are held just below them.
-    const S = big ? 1.4 : 1, bubs = [null, null];
-    ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-    for (const p of G.players) {
-      const bb = st.bub[p.id];
-      if (!bb || !p.alive || m.phase !== 'live') continue;
-      const w = ctx.measureText(bb.txt).width + 22, cx = p.x + p.w / 2, x = clamp(cx, S * w / 2 + 6, W - S * w / 2 - 6);
-      bubs[p.id] = { bb, w, cx, x, under: paintInTop(cx + S * (x - w / 2 - cx), cx + S * (x + w / 2 - cx), p.y - 20 - 30 * S, big) };
-    }
-    // pops: SUPER PAINT!, SPLAT!, MEGA SPLASH!
-    for (const q of st.pops) {
-      const a = now - q.t0, u = clamp(a / q.life, 0, 1);
-      const sc = (a < 0.12 ? 0.5 + 0.5 * (a / 0.12) * 1.2 : 1 + 0.1 * Math.max(0, 1 - (a - 0.12) / 0.1)) * (big ? 1.3 : 1);
-      ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-      const hH = 0.6 * q.size * sc, hw = 0.5 * sc * ctx.measureText(q.txt).width;
-      let x = q.x, y = q.y - q.rise * u;
-      if (q.k != null) {
-        const p = G.players[q.k], bu = bubs[q.k], lift = bu && !bu.under ? 30 * S + 2 : 0;
-        x = clamp(p.x + p.w / 2, 70, W - 70);
-        // which side is decided once, on its first frame, from where it would end up (so it never jumps mid-pop)
-        if (q.under == null) q.under = paintInTop(x - hw * 1.1, x + hw * 1.1, p.y + q.dy - lift - q.rise - hH * 1.1, big);
-        y = q.under ? p.y + p.h + 12 + hH + (bu && bu.under ? 30 * S + 6 : 0) + 0.3 * q.rise * u : p.y + q.dy - lift - q.rise * u;
-      }
-      x = clamp(x, 70, W - 70);
-      if (paintInTop(x - hw, x + hw, y - hH, big)) y = PAINT_TOP[big ? 1 : 0].y + hH;
-      ctx.save(); ctx.globalAlpha = clamp((q.life - a) / 0.25, 0, 1);
-      bigText(q.txt, x, y, q.size, q.col, sc);
-      ctx.restore();
-    }
-    // hint bubbles over a player (or under the feet, see above)
-    for (const p of G.players) {
-      const B = bubs[p.id];
-      if (!B) continue;
-      const { bb, w, cx, x, under } = B, a = now - bb.t0, ay = under ? p.y + p.h + 10 : p.y - 20; // ay = the tail's tip
-      ctx.save(); ctx.globalAlpha = clamp(Math.min(a / 0.15, (bb.life - a) / 0.25), 0, 1);
-      ctx.translate(cx, ay); ctx.scale(S, S); ctx.translate(-cx, -ay);
-      const y = under ? ay + 6 : ay - 30;
-      ctx.fillStyle = C.paper; rr(x - w / 2, y, w, 24, 12); ctx.fill();
-      ctx.strokeStyle = 'rgba(28,26,54,0.55)'; ctx.lineWidth = 1.5; rr(x - w / 2, y, w, 24, 12); ctx.stroke();
-      ctx.fillStyle = C.paper; ctx.beginPath();
-      if (under) { ctx.moveTo(cx - 5, y + 1); ctx.lineTo(cx + 5, y + 1); } else { ctx.moveTo(cx - 5, y + 23); ctx.lineTo(cx + 5, y + 23); }
-      ctx.lineTo(cx, ay); ctx.closePath(); ctx.fill();
-      text(bb.txt, x, y + 12.5, 13, C.ink, 'center', 'body');
-      ctx.restore();
-    }
-  },
+  back() { ptfBack(G.mst); },
+  draw() { ptfDraw(G.mst); },
+  drawTop() { ptfTop(G.mst); },
+  hud() { ptfHud(G.mst); },
 };
-
-/* ----- Paint the Floor drawing helpers ----- */
-// the framework's top-centre zone (match pill + clock), desktop / phone (hudBig): x within W/2 +- x, y above y
-const PAINT_TOP = [{ x: 178, y: 76 }, { x: 152, y: 94 }];
-function paintInTop(xl, xr, yt, big) { const z = PAINT_TOP[big ? 1 : 0]; return yt < z.y && xr > W / 2 - z.x && xl < W / 2 + z.x; }
-// the paint. Runs of same-owner, same-kind cells on one surface are found first; then every layer is ONE path per
-// colour (a few fills a frame however patchy the floor is), and the Super Paint stripes are a repeating pattern
-const paintRuns = [], paintExt = { c: null, w: 0, h: 0 };
-function paintDrawCells(st, now) {
-  const cells = st.cells, own = st.own, thick = st.thick, N = st.n, runs = paintRuns, CW = PAINT.cell;
-  runs.length = 0;
-  let i = 0, sup = 0;
-  while (i < N) {
-    const o = own[i];
-    if (o < 0) { i++; continue; }
-    const th = thick[i], ty = cells[i].ty;
-    let j = i + 1;
-    while (j < N && own[j] === o && thick[j] === th && cells[j].ty === ty && cells[j].x0 === cells[j - 1].x0 + CW) j++;
-    runs.push(i, j); sup += th;
-    i = j;
-  }
-  const R = runs.length;
-  // normal paint: a dark under-stripe, the colour (+ drips on stone) and a faint gloss line
-  for (let o = 0; o < 2; o++) {
-    ctx.fillStyle = PDARK[o]; ctx.beginPath();
-    for (let r = 0; r < R; r += 2) {
-      const a = runs[r]; if (own[a] !== o || thick[a]) continue;
-      const c = cells[a], w = cells[runs[r + 1] - 1].x0 + CW - c.x0;
-      if (c.plank) ctx.rect(c.x0, c.top + 4, w, 3); else ctx.rect(c.x0, c.top, w, 10); // (stone: covers the cream strip and its bumps)
-    }
-    ctx.fill();
-    ctx.fillStyle = PCOL[o]; ctx.beginPath();
-    for (let r = 0; r < R; r += 2) {
-      const a = runs[r]; if (own[a] !== o || thick[a]) continue;
-      const c = cells[a], e = runs[r + 1], w = cells[e - 1].x0 + CW - c.x0;
-      ctx.rect(c.x0, c.top, w, c.plank ? 5 : 7);
-      if (!c.plank) for (let q = a; q < e; q++) { const d = cells[q]; if (d.drip) paintDripP(d.x0 + 3, c.top + 7, 4, d.drip + 2); }
-    }
-    ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath();
-  for (let r = 0; r < R; r += 2) { const a = runs[r]; if (thick[a]) continue; const c = cells[a]; ctx.rect(c.x0, c.top + 1, cells[runs[r + 1] - 1].x0 + CW - c.x0, 1.5); }
-  ctx.fill();
-  // (rich props pass) brush texture on normal paint: lighter bristle streaks and darker flecks per cell (stable by
-  // cell, one batched path per colour and tone), plus rounded blobs where a run of paint starts and ends
-  for (let o = 0; o < 2; o++) {
-    const tones = [[tint(PCOL[o], 0.3), 0], [PDARK[o], 1]];
-    for (const [col, kind] of tones) {
-      ctx.fillStyle = col; ctx.beginPath();
-      for (let r = 0; r < R; r += 2) {
-        const a = runs[r]; if (own[a] !== o || thick[a]) continue;
-        for (let q = a; q < runs[r + 1]; q++) {
-          const c = cells[q], h = hash(c.tx * 3 + c.i, c.ty || 0);
-          if (kind === 0) { if (h % 3 !== 2) ctx.rect(c.x0 + 1 + h % 3, c.top + 2.6 + ((h >>> 3) % 2), 4 + (h >>> 5) % 4, 0.9); }
-          else if (h % 4 === 0) ctx.rect(c.x0 + 2 + (h >>> 7) % 6, c.top + 3 + (h >>> 9) % 2, 1.2, 1.1);
-        }
-      }
-      ctx.fill();
-    }
-    ctx.fillStyle = PCOL[o]; ctx.beginPath();
-    for (let r = 0; r < R; r += 2) {
-      const a = runs[r]; if (own[a] !== o || thick[a]) continue;
-      const c = cells[a], e = cells[runs[r + 1] - 1], hgt = c.plank ? 5 : 7;
-      ctx.moveTo(c.x0, c.top); ctx.arc(c.x0, c.top + hgt / 2, hgt / 2, -Math.PI / 2, Math.PI / 2, true); ctx.closePath();
-      ctx.moveTo(e.x0 + CW, c.top); ctx.arc(e.x0 + CW, c.top + hgt / 2, hgt / 2, -Math.PI / 2, Math.PI / 2); ctx.closePath();
-    }
-    ctx.fill();
-  }
-  // Super Paint: a raised, outlined slab with a gloss line, white stripes and sparkles, so it reads without colour.
-  // Only the rim has cut corners; everything inside it is plain rectangles (cheap to fill, also on phones)
-  if (sup) {
-    const ext = r => { const a = runs[r], c = cells[a]; paintExt.c = c; paintExt.w = cells[runs[r + 1] - 1].x0 + CW - c.x0; paintExt.h = c.plank ? 10 : 13; return paintExt; };
-    for (let o = 0; o < 2; o++) {
-      let any = false;
-      ctx.beginPath();
-      for (let r = 0; r < R; r += 2) if (thick[runs[r]] && own[runs[r]] === o) { const e = ext(r); paintRRp(e.c.x0, e.c.top - 3, e.w, e.h, 3); any = true; }
-      if (!any) continue;
-      ctx.fillStyle = PDARK[o]; ctx.fill();
-      ctx.fillStyle = 'rgba(28,26,54,0.6)'; ctx.fill();   // the ink rim (the same path, filled again)
-      ctx.fillStyle = PDARK[o]; ctx.beginPath();
-      for (let r = 0; r < R; r += 2) if (thick[runs[r]] && own[runs[r]] === o) { const e = ext(r); ctx.rect(e.c.x0 + 1.5, e.c.top - 1.5, e.w - 3, e.h - 3); }
-      ctx.fill();
-      ctx.fillStyle = PCOL[o]; ctx.beginPath();
-      for (let r = 0; r < R; r += 2) {
-        const a = runs[r]; if (!thick[a] || own[a] !== o) continue;
-        const e = ext(r), c = e.c;
-        ctx.rect(c.x0 + 1.5, c.top - 1.5, e.w - 3, e.h - 4.5);
-        if (!c.plank) for (let q = a; q < runs[r + 1]; q++) { const d = cells[q]; if (d.drip) paintDripP(d.x0 + 3, c.top + 8, 4, d.drip + 2); }
-      }
-      ctx.fill();
-    }
-    const pat = paintStripes();
-    ctx.fillStyle = pat || 'rgba(255,255,255,0.18)'; ctx.beginPath();
-    for (let r = 0; r < R; r += 2) if (thick[runs[r]]) { const e = ext(r); ctx.rect(e.c.x0 + 1.5, e.c.top - 1.5, e.w - 3, e.h - 4.5); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath();
-    for (let r = 0; r < R; r += 2) if (thick[runs[r]]) { const e = ext(r); ctx.rect(e.c.x0 + 2, e.c.top - 1.5, e.w - 4, 1.5); }
-    ctx.fill();
-    // sparkles on every third cell, twinkling; alpha in 4 steps so each step is one fill
-    for (let s = 1; s <= 4; s++) {
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.15 * s).toFixed(2) + ')'; ctx.beginPath();
-      let any = false;
-      for (let r = 0; r < R; r += 2) {
-        const a = runs[r]; if (!thick[a]) continue;
-        for (let q = a; q < runs[r + 1]; q++) {
-          const c = cells[q];
-          if ((c.tx * 3 + c.i) % 3 || Math.round(2 + 2 * Math.sin(now * 6 + q)) !== s) continue;
-          paintStarP(c.x0 + 5, c.top + 0.5, 2.6); any = true;
-        }
-      }
-      if (any) ctx.fill();
-    }
-  }
-  // fresh paint: a wet shine for 0.25 s
-  for (let q = 0; q < N; q++) {
-    const a = now - st.wet[q];
-    if (a >= 0.25 || a < 0 || own[q] < 0) continue;
-    const c = cells[q], f = 1 - a / 0.25, h0 = thick[q] ? -3 : 0;
-    ctx.fillStyle = PCOL[own[q]]; ctx.fillRect(c.x0, c.top + (c.plank ? 7 : 10), CW, 2 * f);
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.3 * f).toFixed(3) + ')'; ctx.fillRect(c.x0, c.top + h0 + 1, CW, 3);
-  }
-}
-// a rectangle with cut corners (reads as rounded at this size), ADDED to the current path (rr() starts a new path).
-// Straight edges only: hundreds of arcs in one path made the Super Paint layers 5x slower to draw
-function paintRRp(x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
-  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.lineTo(x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.lineTo(x + w - r, y + h);
-  ctx.lineTo(x + r, y + h); ctx.lineTo(x, y + h - r); ctx.lineTo(x, y + r); ctx.closePath();
-}
-// a drip under the paint (square top, round bottom), ADDED to the current path
-function paintDripP(x, y, w, h) {
-  ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - w / 2); ctx.arc(x + w / 2, y + h - w / 2, w / 2, 0, Math.PI); ctx.closePath();
-}
-// the Super Paint stripes: white diagonals every 6 px, drawn once into a 6 x 12 tile (at 4x for sharp edges)
-let paintStripePat = null;
-function paintStripes() {
-  if (paintStripePat !== null) return paintStripePat;
-  paintStripePat = false;
-  try {
-    const R = typeof DOMMatrix !== 'undefined' && window.CanvasPattern && CanvasPattern.prototype.setTransform ? 4 : 1;
-    const c = document.createElement('canvas'); c.width = 6 * R; c.height = 12 * R;
-    const g = c.getContext('2d'); g.scale(R, R);
-    g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 2; g.beginPath();
-    for (let ox = -12; ox <= 12; ox += 6) { g.moveTo(ox - 6, 24); g.lineTo(ox + 12, -12); }
-    g.stroke();
-    const pat = ctx.createPattern(c, 'repeat');
-    if (pat && R > 1) pat.setTransform(new DOMMatrix([1 / R, 0, 0, 1 / R, 0, 0]));
-    paintStripePat = pat || false;
-  } catch (e) { paintStripePat = false; }
-  return paintStripePat;
-}
-// a 4-point sparkle (paintStarP adds it to the current path)
-function paintStar(x, y, r) { ctx.beginPath(); paintStarP(x, y, r); }
-function paintStarP(x, y, r) {
-  ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
-  ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.closePath();
-}
-// a gold paint bucket; (x, y) = top centre of the body, s = scale, tip = rotation (rad)
-function paintDrawBucket(x, y, s, tip) {
-  ctx.save(); ctx.translate(x, y + 12 * s); ctx.scale(s, s); ctx.rotate(tip);
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = C.goldDark; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, -11, 10, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); // handle
-  ctx.fillStyle = C.gold;
-  ctx.beginPath(); ctx.moveTo(-11, -10); ctx.lineTo(11, -10); ctx.lineTo(9, 12); ctx.lineTo(-9, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(185,133,15,0.55)'; ctx.fillRect(-10, 1, 20, 2.5);
-  ctx.fillStyle = 'rgba(255,255,255,0.4)'; rr(-8, -6, 4, 14, 2); ctx.fill();
-  // the paint inside, a gold-white wave over the lip
-  ctx.fillStyle = '#fff4c8';
-  ctx.beginPath(); ctx.moveTo(-11, -11); ctx.quadraticCurveTo(-6, -17, -1, -12); ctx.quadraticCurveTo(4, -8, 7, -14); ctx.quadraticCurveTo(10, -15, 11, -11); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; rr(-13, -12, 26, 4, 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; paintStar(6, -16, 2.6); ctx.fill();
-  ctx.restore();
-}
-// a paint roller standing on the floor at (x, y = the floor): k = whose paint is on it (null: a fresh white one,
-// standing up), face = which way it is pushed (the handle goes back to the hands)
-function paintDrawRoller(x, y, s, k, face) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // the handle: up and back to the hands (or straight up, waiting)
-  ctx.strokeStyle = '#4a4766'; ctx.lineWidth = 2.5; ctx.beginPath();
-  if (k == null) { ctx.moveTo(0, -10); ctx.lineTo(0, -16); ctx.lineTo(-7, -16); ctx.lineTo(-7, -27); }
-  else { ctx.moveTo(0, -8); ctx.lineTo(-face * 5, -12); ctx.lineTo(-face * 15, -15); }
-  ctx.stroke();
-  ctx.strokeStyle = '#8f8cad'; ctx.lineWidth = 0.8; ctx.beginPath();
-  if (k == null) { ctx.moveTo(-0.6, -10); ctx.lineTo(-0.6, -15.4); } else { ctx.moveTo(-face * 0.6, -8.6); ctx.lineTo(-face * 5, -12.6); }
-  ctx.stroke();
-  if (k == null) {
-    // (rich props pass) a wooden grip with a lit side, a ferrule and a hanging hole
-    ctx.fillStyle = '#9a5a30'; rr(-10.6, -33.6, 7.2, 10.2, 3.4); ctx.fill();
-    ctx.fillStyle = '#d9925c'; rr(-10, -33, 6, 9, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-9.2, -31.5, 1.2, 6);
-    ctx.fillStyle = '#4a4766'; circle(-7, -30.6, 0.9); ctx.fill();
-    ctx.fillStyle = '#c9cde0'; ctx.fillRect(-9.6, -24.8, 5.2, 1.6);
-  }
-  // the roller: an outlined sleeve with nap ridges, a shaded foot, a gloss line and the end caps of its frame
-  const sleeve = k == null ? '#ffffff' : PCOL[k];
-  ctx.fillStyle = sleeve; ctx.strokeStyle = 'rgba(28,26,54,0.75)'; ctx.lineWidth = 1.5;
-  rr(-11, -11, 22, 10, 5); ctx.fill();
-  ctx.fillStyle = k == null ? '#dcdcea' : PDARK[k]; ctx.globalAlpha = k == null ? 1 : 0.55; ctx.fillRect(-9, -5, 18, 3.4); ctx.globalAlpha = 1;
-  ctx.strokeStyle = k == null ? 'rgba(28,26,54,0.12)' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 0.7; ctx.beginPath();
-  for (let i = -6; i <= 6; i += 3) { ctx.moveTo(i, -10); ctx.lineTo(i + 1, -2); }
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(28,26,54,0.75)'; ctx.lineWidth = 1.5; rr(-11, -11, 22, 10, 5); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-8, -9.5, 16, 2);
-  if (k != null) { ctx.fillStyle = PDARK[k]; ctx.fillRect(-8, -4, 16, 1.5); circle(-3, 0.6, 1.2); ctx.fill(); circle(4, 1.2, 0.9); ctx.fill(); }
-  ctx.fillStyle = '#4a4766'; for (const ex of [-11.2, 11.2]) { rr(ex - 1.4, -8, 2.8, 4, 1); ctx.fill(); }
-  ctx.restore();
-}
-// the splat cooldown: a paint drop over the head, filled from the bottom by f (0..1)
-function paintDrawDrop(x, y, f, col) {
-  const path = () => {
-    ctx.beginPath(); ctx.moveTo(x, y - 7);
-    ctx.bezierCurveTo(x + 2, y - 4, x + 5, y - 1, x + 5, y + 2); ctx.arc(x, y + 2, 5, 0, Math.PI);
-    ctx.bezierCurveTo(x - 5, y - 1, x - 2, y - 4, x, y - 7); ctx.closePath();
-  };
-  path(); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill();
-  ctx.save(); path(); ctx.clip();
-  const t = y + 7 - 14 * clamp(f, 0, 1); ctx.fillStyle = col; ctx.fillRect(x - 6, t, 12, y + 8 - t);
-  ctx.restore();
-  path(); ctx.strokeStyle = 'rgba(28,26,54,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
-}
-// the score: a paint bar over the stone floor, bottom centre
-function paintDrawBar(st, big, now) {
-  const N = st.n, c = st.count;
-  const S = big ? { w: 620, h: 42, y: 494, fs: 24, bw: 330, bh: 16 } : { w: 430, h: 30, y: 503, fs: 16, bw: 240, bh: 12 };
-  const x0 = pill(W / 2, S.y, S.w, S.h, 'center'), cy = S.y + S.h / 2, bx = W / 2 - S.bw / 2, by = cy - S.bh / 2;
-  ctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(bx, by, S.bw, S.bh, S.bh / 2); ctx.fill();
-  ctx.save(); rr(bx, by, S.bw, S.bh, S.bh / 2); ctx.clip();
-  const f0 = S.bw * c[0] / N, f1 = S.bw * c[1] / N;
-  ctx.fillStyle = PCOL[0]; ctx.fillRect(bx, by, f0, S.bh);
-  ctx.fillStyle = PCOL[1]; ctx.fillRect(bx + S.bw - f1, by, f1, S.bh);
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(bx, by + 1, S.bw, S.bh * 0.3);
-  ctx.restore();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 2 - 1, by - 3, 2, S.bh + 6);
-  const r0 = Math.round(100 * c[0] / N), r1 = Math.round(100 * c[1] / N), dec = r0 === r1 && c[0] !== c[1];
-  const lead = c[0] === c[1] ? -1 : c[0] > c[1] ? 0 : 1, pulse = Math.max(0, 1 - (now - st.leadT) / 0.25);
-  for (let k = 0; k < 2; k++) {
-    const s = k === 0 ? NAMES[0] + ' ' + paintPct(c[0], N, dec) + '%' : paintPct(c[1], N, dec) + '% ' + NAMES[1];
-    const tx = k === 0 ? x0 + 16 : x0 + S.w - 16, sc = k === lead ? 1 + 0.25 * pulse : 1;
-    ctx.save(); ctx.translate(tx, cy + 0.5); ctx.scale(sc, sc);
-    text(s, 0, 0, S.fs, PCOL[k], k === 0 ? 'left' : 'right');
-    ctx.restore();
-    if (st.cb[k]) { // Super Paint on: a gold sparkle next to the number
-      const sx = k === 0 ? bx - (big ? 13 : 9) : bx + S.bw + (big ? 13 : 9);
-      ctx.fillStyle = C.gold; paintStar(sx, cy, (big ? 8 : 6) * (0.85 + 0.15 * Math.sin(now * 8))); ctx.fill();
-    }
-  }
-}
-Sfx.extra.paintHop = function (p) { this.tone(420 * p, 0.07, 'triangle', 0.04, 620 * p); };
-Sfx.extra.paintDive = function (p) { this.tone(700 * p, 0.12, 'sawtooth', 0.02, 260 * p); };
-Sfx.extra.paintSplat = function (p) { this.tone(180 * p, 0.12, 'triangle', 0.08, 70); this.tone(900 * p, 0.06, 'square', 0.02, 300, 0.01); };
-Sfx.extra.paintSplatBig = function (p) { this.tone(140 * p, 0.22, 'triangle', 0.1, 50); this.tone(700 * p, 0.12, 'sawtooth', 0.025, 160, 0.02); };
-Sfx.extra.paintHeadSplat = function (p) { this.tone(500 * p, 0.1, 'square', 0.05, 900 * p); this.tone(160, 0.25, 'triangle', 0.08, 60, 0.05); };
-Sfx.extra.paintShove = function (p) { this.tone(260 * p, 0.08, 'square', 0.04, 140 * p); };
-Sfx.extra.paintTink = function () { this.tone(1400, 0.03, 'square', 0.015); };
-Sfx.extra.paintSuper = function (p) { [660, 880, 1100].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.paintBoing = function (p) { this.tone(220 * p, 0.18, 'triangle', 0.06, 660 * p); this.tone(440 * p, 0.12, 'sine', 0.03, 990 * p, 0.04); };
-Sfx.extra.paintWarp = function (p) { this.tone(500 * p, 0.16, 'sine', 0.04, 1400 * p); this.tone(1400 * p, 0.14, 'sine', 0.025, 600 * p, 0.08); };
-Sfx.extra.paintRollerUp = function () { [700, 900].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.025, null, i * 0.06)); };
-Sfx.extra.paintRoller = function (p) { [520, 660, 780].forEach((f, i) => this.tone(f * p, 0.07, 'square', 0.03, null, i * 0.04)); };
-Sfx.extra.paintBucket = function () { this.tone(1200, 1.1, 'sine', 0.025, 500); };
-Sfx.extra.paintMega = function (p) { [523, 784, 1047].forEach((f, i) => this.tone(f * p, 0.12, 'triangle', 0.06, null, i * 0.05)); this.tone(120, 0.4, 'triangle', 0.1, 45, 0.12); };
-
+Object.assign(Sfx.extra, {
+  paintHop(p) { this.tone(420 * p, 0.07, 'triangle', 0.04, 620 * p); }, paintDive(p) { this.tone(700 * p, 0.12, 'sawtooth', 0.02, 260 * p); this.noise(0.14, { f: 2400, to: 900, vol: 0.03 }); },
+  paintSplat(p) { this.tone(180 * p, 0.12, 'triangle', 0.08, 70); this.noise(0.12, { f: 700, to: 2200, vol: 0.1, q: 1.6 }); this.noise(0.1, { f: 420, to: 160, vol: 0.08, delay: 0.03 }); },
+  paintSplatBig(p) { this.tone(140 * p, 0.24, 'triangle', 0.12, 45); this.noise(0.2, { f: 500, to: 2600, vol: 0.16, q: 1.4 }); this.noise(0.26, { f: 380, to: 110, vol: 0.14, delay: 0.04 }); [0.12, 0.2, 0.27].forEach((d, i) => this.tone((620 + i * 130) * p, 0.05, 'sine', 0.03, 300, d)); },
+  paintHeadSplat(p) { this.tone(500 * p, 0.1, 'square', 0.05, 900 * p); this.tone(160, 0.25, 'triangle', 0.08, 60, 0.05); this.noise(0.24, { f: 600, to: 2400, vol: 0.16 }); },
+  paintShove(p) { this.tone(260 * p, 0.08, 'square', 0.04, 140 * p); }, paintTink() { this.tone(1400, 0.03, 'square', 0.015); }, paintDrip() { this.tone(500 + Math.random() * 500, 0.05, 'sine', 0.018, 240); },
+  paintSuper(p) { [660, 880, 1100].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.05)); },
+  paintBoing(p) { this.tone(220 * p, 0.18, 'triangle', 0.06, 660 * p); this.tone(440 * p, 0.12, 'sine', 0.03, 990 * p, 0.04); },
+  paintWarp(p) { this.tone(500 * p, 0.16, 'sine', 0.04, 1400 * p); this.tone(1400 * p, 0.14, 'sine', 0.025, 600 * p, 0.08); this.noise(0.2, { f: 500, to: 2600, vol: 0.05 }); },
+  paintSquirt(p) { this.tone(140 * p, 0.35, 'sawtooth', 0.05, 420 * p); this.noise(0.42, { f: 600, to: 2400, vol: 0.12, q: 2 }); },
+  paintBell(p) { for (const [f, v, d] of [[392, 0.12, 1.8], [787, 0.06, 1.4], [1180, 0.04, 0.9], [196, 0.08, 1.6]]) this.tone(f * (p < 1 ? 0.89 : 1), d, 'sine', v); this.noise(0.05, { f: 3000, vol: 0.06 }); },
+  paintGong() { for (const [f, v, d] of [[98, 0.16, 2.2], [147, 0.1, 1.9], [233, 0.07, 1.5], [311, 0.05, 1.1]]) this.tone(f, d, 'sine', v); this.noise(0.8, { f: 1800, to: 300, vol: 0.07 }); },
+  paintDigit() { this.tone(196, 0.16, 'triangle', 0.09, 120); this.noise(0.1, { f: 900, to: 2200, vol: 0.06 }); }, paintCount(p, u) { this.tone(420 + 620 * u, 0.05, 'triangle', 0.05); },
+  paintSlam() { this.tone(90, 0.4, 'triangle', 0.16, 40); this.noise(0.25, { f: 700, to: 140, vol: 0.18 }); [523, 659, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.05, null, 0.05 + i * 0.03)); },
+  paintInhale() { this.noise(1.5, { f: 260, to: 1500, vol: 0.09, a: 0.9 }); this.tone(90, 1.4, 'sine', 0.05, 180); }, paintSplash() { this.noise(0.35, { f: 1400, to: 500, vol: 0.14 }); },
+  paintTrumpet() { [233, 349, 466].forEach((f, i) => this.tone(f, 0.5, 'sawtooth', 0.045, f * 1.35, i * 0.03)); this.noise(1.4, { f: 1500, to: 800, vol: 0.14 }); },
+  paintLightsOut() { this.tone(300, 0.5, 'triangle', 0.08, 60); [0, 0.12, 0.24].forEach(d => this.noise(0.04, { f: 1800, vol: 0.08, delay: d })); }, paintLightsOn() { [440, 554, 660].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.04, null, i * 0.07)); },
+  paintRollerUp() { [700, 900].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.025, null, i * 0.06)); }, paintRoller(p) { [520, 660, 780].forEach((f, i) => this.tone(f * p, 0.07, 'square', 0.03, null, i * 0.04)); },
+  paintBucket() { this.tone(1200, 1.3, 'sine', 0.03, 500); }, paintMega(p) { [523, 784, 1047].forEach((f, i) => this.tone(f * p, 0.12, 'triangle', 0.06, null, i * 0.05)); this.tone(120, 0.5, 'triangle', 0.14, 40, 0.1); this.noise(0.5, { f: 400, to: 2800, vol: 0.18, delay: 0.08 }); },
+});
