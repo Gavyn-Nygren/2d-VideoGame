@@ -238,143 +238,53 @@ definePreview('Ice Slide', {
 });
 
 /* ---------- 5-4 Rising Lava ---------- */
-const pw5LavaTheme = { skyTop: '#ffb08a', skyBot: '#ffe6c4', hillFar: '#e5a493', hillNear: '#cf8a82', stone: '#4b3a55', stoneLight: '#5d4968',
-  stoneEdge: '#2f2338', grass: '#ffb35c', grassDark: '#d9773a', sun: 'rgba(255, 236, 190, 0.95)', sunGlow: 'rgba(255, 170, 120, 0.35)' };
-// a step in a player's colour (drawColorBlock), top-left (x, y), size sz; on 0 = a dashed ghost, 1 = solid; flash 0..1
-function pw5Step(v, x, y, sz, id, on, flash) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark;
-  if (on < 1) {
-    ctx.save(); ctx.globalAlpha *= 1 - on;
-    ctx.save(); ctx.globalAlpha *= 0.12; ctx.fillStyle = col; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4); ctx.restore();
-    ctx.save(); ctx.globalAlpha *= 0.6; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.strokeRect(x + 2, y + 2, sz - 4, sz - 4); ctx.restore();
-    ctx.restore();
-    if (on <= 0) return;
-  }
-  ctx.save(); ctx.globalAlpha *= on;
-  ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2);
-  ctx.save(); ctx.beginPath(); ctx.rect(x + 1, y + 1, sz - 2, sz - 2); ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 3.5;
-  for (let q = -sz; q < sz * 2; q += 10) { ctx.beginPath(); ctx.moveTo(x + q, y + sz); ctx.lineTo(x + q + sz, y); ctx.stroke(); }
-  ctx.restore();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, sz - 2, sz - 2);
-  v.fillCircle(x + sz * 0.36, y + sz * 0.45, 1.8, 'rgba(28,26,54,0.55)'); v.fillCircle(x + sz * 0.64, y + sz * 0.45, 1.8, 'rgba(28,26,54,0.55)');
-  if (flash > 0 && flash < 1) { ctx.globalAlpha *= 0.8 * (1 - flash); ctx.fillStyle = '#fff'; ctx.fillRect(x, y, sz, sz); }
-  ctx.restore();
+// the level's own second part (The Hall of Masks), stacked by the game's own code: { st, pic: its walls and what is behind them }
+let pw5LavaKeep = null;
+function pw5LavaPart() {
+  if (pw5LavaKeep) return pw5LavaKeep;
+  const m = G.mst, add = Pickups.add, S0 = lavaStack(LAVA_PARTS), st = { tall: Array.from({ length: S0.N }, () => Array(LAVA.cols).fill('.')), N: S0.N, secs: S0.secs, buttons: [], groups: {}, icePops: [], hatch: [], twins: [], pads: [], ledges: [], cps: [], slabs: [], masks: [], seals: [], signs: [] };
+  try { G.mst = st; Pickups.add = () => ({}); for (const S of st.secs) MODES.lava.build(st, S); LAVA_VIEW.prepare(st); } finally { G.mst = m; Pickups.add = add; }
+  return pw5LavaKeep = { st };
 }
-// a lava button (feet at y): the cap in the owner's colour, a little block on it in the partner's colour
-function pw5LavaButton(v, x, y, owner, down) {
-  const ctx = v.ctx, own = owner ? v.c.bo : v.c.pip, par = owner ? v.c.pip : v.c.bo;
-  ctx.fillStyle = v.c.stoneEdge; v.rr(x - 13, y - 5, 26, 5, 2); ctx.fill();
-  if (down) { ctx.fillStyle = own; v.rr(x - 11, y - 7, 22, 3, 2); ctx.fill(); return; }
-  ctx.fillStyle = owner ? v.c.boDark : v.c.pipDark; v.rr(x - 11, y - 13, 22, 9, 4); ctx.fill();
-  ctx.fillStyle = own; v.rr(x - 11, y - 15, 22, 9, 4); ctx.fill();
-  ctx.fillStyle = par; v.rr(x - 5.5, y - 13, 11, 6, 1.5); ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+// the game's drawing round (cx, cy) in level px, k = how big; under and over get to draw in level px
+function pw5LavaAt(v, cx, cy, k, scene, sky, fn) {
+  const c = v.ctx, X = x => 160 + (x - cx) * k, Y = y => 90 + (y - cy) * k, m = G.mst, gp = G.players, lamp = Lumen.lamp, warp = Lumen.warp, cv = Cam.view, cz = Cam.z, see = Cam.see;
+  if (scene) v.scene(scene, cx * k * 0.3, { y: sky });
+  try { G.mst = pw5LavaPart().st; G.players = [0, 1].map(id => ({ id, x: 0, y: 0, w: PW, h: PH, alive: true })); Lumen.lamp = Lumen.warp = () => {}; Cam.view = () => ({ x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k }); Cam.z = 1; Cam.see = () => true; fn(X, Y, f => v.game(() => { c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); f(); c.restore(); })); }
+  finally { G.mst = m; G.players = gp; Lumen.lamp = lamp; Lumen.warp = warp; Cam.view = cv; Cam.z = cz; Cam.see = see; }
 }
-// a dot zipping from a pressed button to the steps it builds, along an arc lift px high (f 0..1), in the partner's colour
-function pw5Zip(v, x0, y0, x1, y1, f, col, lift = 40) {
-  if (f <= 0 || f >= 1) return;
-  const ctx = v.ctx, mx = (x0 + x1) / 2, my = Math.min(y0, y1) - lift;
-  ctx.save(); ctx.setLineDash([2, 7]); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1);
-  ctx.globalAlpha = 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke();
-  ctx.globalAlpha = 0.9; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
-  ctx.restore();
-  const u = 1 - f, px = u * u * x0 + 2 * u * f * mx + f * f * x1, py = u * u * y0 + 2 * u * f * my + f * f * y1;
-  v.fillCircle(px, py, 5, col); v.fillCircle(px, py, 2.4, '#fff');
-}
-// the rising lava (MODES.lava.drawLava): surface at y, a wobbly crest, glowing blobs
-function pw5Lava(v, y, t) {
-  if (y >= v.H + 6) return;
-  const ctx = v.ctx, W = v.W, H = v.H;
-  const wave = x => y + 2.2 * Math.sin(2 * Math.PI * (x / 60 + 0.7 * t)) + 1.1 * Math.sin(2 * Math.PI * (x / 23 - 1.3 * t));
-  const gl = ctx.createLinearGradient(0, y - 40, 0, y);
-  gl.addColorStop(0, 'rgba(255,140,60,0)'); gl.addColorStop(1, 'rgba(255,140,60,0.3)');
-  ctx.fillStyle = gl; ctx.fillRect(0, y - 40, W, 40);
-  const g = ctx.createLinearGradient(0, y - 6, 0, H);
-  g.addColorStop(0, '#ffb347'); g.addColorStop(0.3, '#ff6a2a'); g.addColorStop(1, '#d8431f');
-  ctx.beginPath(); ctx.moveTo(0, H + 2);
-  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, wave(x));
-  ctx.lineTo(W, H + 2); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
-  ctx.fillStyle = 'rgba(255,214,120,0.25)';
-  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse((i * 97 + t * 14) % (W + 60) - 30, y + 12 + i * 5, 20, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
-  for (let x = 0; x <= W; x += 8) { if (x) ctx.lineTo(x, wave(x) + 1.5); else ctx.moveTo(x, wave(x) + 1.5); }
-  ctx.stroke();
-}
-
-// a tall tower that scrolls up as they climb: three times Pip presses and blue steps pop in for Bo, Bo climbs and
-// presses, orange steps pop in for Pip; the lava follows them up and they meet at the door on top
-const PW5_TOWER = { worldH: 430, gy: 400, ledges: [300, 200, 100], S: 24 };
+// up the temple on each other's steps with the lava behind; on the stone on top of the fire fountain; and off to the beach
 definePreview('Rising Lava', {
-  blurb: 'Your button makes steps for your partner. Climb the tower before the lava does!',
-  loop: 11, still: 6.2,
+  blurb: 'Your button makes steps for your partner. Climb the temple before the lava gets you!',
+  loop: 11.2, still: 2.9,
   draw(v, t) {
-    pw5Themed(v, pw5LavaTheme, () => {
-      const k = t / 11, { worldH, gy, ledges, S } = PW5_TOWER, ctx = v.ctx;
-      const L = 0.28, st0 = 0.04, floors = [gy, ...ledges];
-      // where each hero is: [x, y feet] along their flights, from the stage they're in
-      const hop = (f, pts) => {   // f 0..1 over a list of points, hopping between them
-        const n = pts.length - 1, i = Math.min(n - 1, Math.floor(f * n)), u = f * n - i;
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-        return [v.lerp(x0, x1, u), v.lerp(y0, y1, u) + v.hop(u, 14)];
-      };
-      const flight = (side, y) => (side ? [[286, y - 25], [262, y - 50], [286, y - 75]] : [[34, y - 25], [58, y - 50], [34, y - 75]]);
-      let bx = 290, by = gy, px = 60, py = gy, pDown = false, bDown = false;
-      for (let s = 0; s < 3; s++) {
-        const b = st0 + s * L, f = q => v.seg(k, b + q[0] * L, b + q[1] * L), y = floors[s], top = floors[s + 1];
-        if (k < b) break;
-        const bPts = [[s ? 240 : 290, y], ...flight(1, y), [240, top]], pPts = [[s ? 80 : 60, y], ...flight(0, y), [80, top]];
-        if (s) { px = 80; py = y; bx = 240; by = y; }
-        if (k < b + 0.1 * L) { px = v.lerp(s ? 80 : 60, 100, f([0, 0.08])); }
-        else px = 100;
-        pDown = k > b + 0.08 * L && k < b + 0.62 * L;
-        if (k > b + 0.2 * L) [bx, by] = hop(f([0.2, 0.46]), [[240, y], ...bPts.slice(1)]);
-        if (k > b + 0.46 * L && k < b + 0.5 * L) { bx = v.lerp(240, 220, f([0.46, 0.5])); by = top; }
-        if (k >= b + 0.5 * L) { bx = 220; by = top; }
-        bDown = k > b + 0.5 * L && k < b + L;
-        if (k > b + 0.62 * L) [px, py] = hop(f([0.62, 0.95]), [[100, y], ...pPts.slice(1)]);
-        if (k >= b + 0.95 * L) { px = 80; py = top; }
-        if (s === 2 && k > b + 0.5 * L) { bx = v.lerp(220, 240, f([0.5, 0.56])); by = top; }
-      }
-      const end = st0 + 3 * L;
-      if (k > end) { px = v.lerp(80, 148, v.seg(k, end, end + 0.04)); bx = v.lerp(240, 172, v.seg(k, end, end + 0.04)); py = by = ledges[2]; }
-      // camera: the lower hero stays on screen (like the game)
-      const low = Math.max(py, by), camY = v.clamp(low - 108, 0, worldH - v.H);
-      // the lava: follows about a hundred px under the lower hero, sinks away at the end
-      const lavaY = k > end + 0.02 ? v.lerp(low + 52, worldH + 20, v.seg(k, end + 0.02, end + 0.1)) : Math.min(worldH + 10, low + 52 + 8 * Math.sin(t * 1.7));
-      v.sky(); v.sun(286, 30 + camY * 0.08, 13); v.hills(112 + (worldH - v.H - camY) * 0.25);
-      ctx.save(); ctx.translate(0, -camY);
-      v.block(0, gy, v.W, worldH - gy + 4);
-      for (const y of ledges) v.block(70, y, 180, 12, y === ledges[2]);
-      const doorOpen = v.seg(k, end + 0.03, end + 0.05) * (1 - v.seg(k, 0.95, 0.99));
-      v.door(160, ledges[2], doorOpen);
-      const gone = 1 - v.seg(k, 0.93, 0.98);
-      for (let s = 0; s < 3; s++) {
-        const b = st0 + s * L, y = floors[s];
-        flight(1, y).forEach(([x, yy], i) => { const at = b + (0.09 + i * 0.03) * L; pw5Step(v, x - 12, yy, S, 1, k >= at ? gone : 0, v.seg(k, at, at + 0.03 * L)); });
-        flight(0, y).forEach(([x, yy], i) => { const at = b + (0.52 + i * 0.03) * L; pw5Step(v, x - 12, yy, S, 0, k >= at ? gone : 0, v.seg(k, at, at + 0.03 * L)); });
-        const live = k >= b && k < b + L;
-        pw5LavaButton(v, 100, y, 0, live && pDown || k >= b + 0.08 * L);
-        pw5LavaButton(v, 220, floors[s + 1], 1, live && bDown || k >= b + 0.5 * L);
-        if (live) {
-          pw5Zip(v, 100, y - 10, 286, y - 25, v.seg(k, b + 0.08 * L, b + 0.16 * L), v.c.bo, 30);
-          pw5Zip(v, 220, floors[s + 1] - 10, 34, y - 25, v.seg(k, b + 0.5 * L, b + 0.58 * L), v.c.pip, 40);
-        }
-      }
-      const fade = k < 0.03 ? v.seg(k, 0, 0.03) : 1 - v.seg(k, 0.95, 0.99), joy = k > end + 0.04 && k < 0.96;
-      const jh = id => (joy ? v.hop(v.phase(t, 0.5, id * 0.25), 8) : 0), near = lavaY - low < 50;
-      v.hero(1, bx, by + jh(1), { face: bx > 160 ? -1 : 1, alpha: fade, mood: joy ? 'joy' : near ? 'grit' : 'happy' });
-      v.hero(0, px, py + jh(0), { face: px < 160 ? 1 : -1, alpha: fade, mood: joy ? 'joy' : near ? 'wow' : 'happy' });
-      pw5Lava(Object.assign(Object.create(v), { H: camY + v.H }), lavaY, t);
-      if (joy) v.star(160, ledges[2] - 52 - Math.sin(t * 5) * 3, 9);
-      v.confetti(160, ledges[2] - 30, v.seg(k, end + 0.04, 0.97));
-      ctx.restore();
-      // the climb strip on the right edge: how high they are
-      const f = 1 - (low - ledges[2]) / (gy - ledges[2]);
-      ctx.fillStyle = 'rgba(40,30,50,0.35)'; v.rr(v.W - 9, 12, 5, v.H - 24, 2.5); ctx.fill();
-      ctx.fillStyle = '#ffb347'; v.rr(v.W - 9, 12 + (v.H - 24) * (1 - v.clamp(f, 0, 1)), 5, (v.H - 24) * v.clamp(f, 0, 1), 2.5); ctx.fill();
-      if (k > 0.1 && k < 0.2) v.label('STEPS!', 230, 60, 15, v.c.bo);
-    });
+    const c = v.ctx, k = 0.52, n = t < 6 ? 0 : t < 8.8 ? 1 : 2, u = n === 0 ? t : n === 1 ? t - 6 : t - 8.8, hs = k * 1.16;
+    if (n === 0) {
+      const st = pw5LavaPart().st, F = st.secs[1].floorR * T, o = LAVA.off * T, steps = (id, pts, t0) => pts.map(([x, h], i) => ({ id, x: o + x * T, y: F - h * T, at: t0 + i * 0.13 }));
+      const blue = steps(1, [[19, 2], [21, 4], [19, 6], [21, 8]], 0.75), red = steps(0, [[11, 2], [9, 4], [11, 6], [9, 8]], 2.75), led = F - 10 * T;
+      const go = (pts, s, t0, dt) => { const f = (u - t0) / dt, i = Math.max(0, Math.min(pts.length - 2, Math.floor(f))), q = v.clamp(f - i, 0, 1), a = pts[i], b = pts[i + 1]; return [v.lerp(a[0], b[0], q), v.lerp(a[1], b[1], v.ease.inOut(q)) - 4 * 26 * q * (1 - q) * (a[1] === b[1] ? 0 : 1), q > 0 && q < 1 && a[1] !== b[1]]; };
+      const B = go([[o + 560, F], [o + 600, F - 60], [o + 660, F - 120], [o + 600, F - 180], [o + 660, F - 240], [o + 585, led]], 0, 1.15, 0.3), P0 = v.lerp(o + 250, o + 405, v.ease.inOut(v.seg(u, 0.1, 0.65))), P = u < 3.1 ? [P0, F, false] : go([[o + 405, F], [o + 360, F - 60], [o + 300, F - 120], [o + 360, F - 180], [o + 300, F - 240], [o + 378, led]], 0, 3.1, 0.3), bx = B[0] - 30 * v.seg(u, 2.66, 2.8);
+      const cy = v.lerp(F - 110, led - 40, v.ease.inOut(v.seg(u, 1.4, 5))), lava = u < 3.2 ? v.lerp(F + 80, F + 22, v.seg(u, 0.5, 3.2)) : v.lerp(F + 22, F - 232, v.seg(u, 3.2, 5.4));
+      pw5LavaAt(v, o + 480, cy, k, 'lava2', (F - cy) * k * 0.45 - 30, (X, Y, inG) => {
+        inG(() => { LAVA_VIEW.show('back'); LAVA_VIEW.show('front'); for (const [x, h, s] of LAVA_TORCH.masks) lavaFlame(x, F - h * T - 1, 16 * s, t + x);
+          for (const [x, w] of [[12, 3], [17, 3]]) LAVA_CAST.slab({ c0: 0, c1: w - 1, seed: x }, o + x * T, led);
+          for (const q of blue.concat(red)) for (let i = 0; i < 2; i++) { const f = v.seg(u, q.at + i * 0.06, q.at + 0.2 + i * 0.06), x = q.x + i * T; if (f <= 0) { ctx.strokeStyle = Brush.a(Brush.lite(PCOL[q.id], 0.22), 0.6); ctx.lineWidth = 2.4; ctx.setLineDash([7, 6]); ctx.strokeRect(x + 2, q.y + 2, 26, 26); ctx.setLineDash([]); } else { const s = v.ease.back(f); ctx.save(); ctx.translate(x + 15, q.y + 15); ctx.scale(s, s); blitSprite(LAVA_CAST.step(q.id, i ? 2 : 0), -15, -15); ctx.restore(); } }
+          LAVA_CAST.button({ c: LAVA.off + 13, r: F / T - 1, owner: 0, latched: u > 0.65 }, {}); LAVA_CAST.button({ c: LAVA.off + 18, r: led / T - 1, owner: 1, latched: u > 2.75 }, {}); });
+        if (u > 0.65 && u < 0.95) v.fillCircle(X(v.lerp(o + 405, blue[0].x + 30, (u - 0.65) / 0.3)), Y(F - 20 - Math.sin((u - 0.65) / 0.3 * 3.1) * 40), 3, v.c.bo); if (u > 2.75 && u < 3.05) v.fillCircle(X(v.lerp(o + 555, red[0].x + 30, (u - 2.75) / 0.3)), Y(v.lerp(led, F - 60, (u - 2.75) / 0.3)), 3, v.c.pip);
+        const near = u > 2 && u < 4.8, end = u > 4.7; v.hero(1, X(bx), Y(B[1]) - (end ? Math.abs(Math.sin(t * 9)) * 7 : 0), { s: hs, face: u > 2.6 ? -1 : B[0] > o + 630 ? -1 : 1, air: B[2] || undefined, mood: end ? 'joy' : 'happy' }); v.hero(0, X(P[0]), Y(P[1]) - (end ? Math.abs(Math.sin(t * 9 + 1)) * 7 : 0), { s: hs, face: u < 3.1 ? 1 : P[0] < o + 330 ? 1 : -1, air: P[2] || undefined, mood: near ? 'scared' : end ? 'joy' : 'happy' });
+        inG(() => { const st2 = Object.assign({}, st, { lavaY: lava, freezeT: 0, warned: false, bubbles: [], embers: [] }); MODES.lava.drawLava(st2, t); });
+      });
+    } else if (n === 1) {
+      const tilt = Math.sin(u * 2.2) * 0.24, up = 1 - v.ease.out(v.seg(u, 0, 0.7)), R = { mode: 'dance', t: 2, X: 0, Y: up * 160, y0: 900, half: 122, a: tilt }, at = x => R.Y + x * Math.tan(tilt), px = v.lerp(-40, -92, v.ease.inOut(v.seg(u, 0.5, 1.1))) + v.seg(u, 1.9, 2.4) * 26, bx = v.lerp(40, 88, v.ease.inOut(v.seg(u, 0.7, 1.3))) - v.seg(u, 1.5, 1.9) * 30;
+      pw5LavaAt(v, 0, 34, k, 'lava6', 0, (X, Y, inG) => { inG(() => { lavaCone(R, t); lavaFountain(R, R.Y + 34, Cam.view(), t, tilt); ctx.save(); ctx.translate(0, R.Y); ctx.rotate(tilt); blitSprite(LAVA_CAST.disc(240, true), 0, 0); ctx.restore(); for (const [x, y, a] of [[-92, -78, 1.35], [92, -84, 1.5]]) if (u < a) { ctx.save(); ctx.translate(x, y + Math.sin(t * 3 + x) * 4); ctx.scale(1.4, 1.4); PICKUP_ART.lavagem(ctx, t); ctx.restore(); } });
+        const j = (x, a) => v.hop(v.seg(u, a - 0.3, a + 0.3), 34); v.hero(0, X(px), Y(at(px)) + j(px, 1.3), { s: hs, face: tilt > 0 ? -1 : 1, rot: tilt * 0.5, mood: 'scared' }); v.hero(1, X(bx), Y(at(bx)) + j(bx, 1.5), { s: hs, face: tilt > 0 ? -1 : 1, rot: tilt * 0.5, mood: 'joy' }); });
+    } else {
+      const f = v.seg(u, 0, 1.1), y = v.lerp(-60, 60, Math.pow(f, 2)), a = v.lerp(0.14, 0, f), bx = (1 - v.ease.out(v.seg(u, 0.2, 1.3))) * 700;
+      pw5LavaAt(v, 110, 0, k, 'lava7', 0, (X, Y, inG) => { inG(() => { const V = Cam.view(), g = ctx.createLinearGradient(0, 74, 0, 200); g.addColorStop(0, '#8fd0d8'); g.addColorStop(0.3, '#3fa3bd'); g.addColorStop(1, '#1f6d92'); ctx.fillStyle = g; ctx.fillRect(V.x, 78, V.w, 200); if (bx < V.x + V.w + 420) MODES.lava.beach(bx, 84, V.y + V.h + 10, t);
+          for (let i = 12; i > 0; i--) lavaPuff(-110 - i * 30, y + 14 - i * 9 * (1 - f), 13 + i * 3.4, i < 4 && f < 1 ? 1 : 2, 0.7 * (1 - i / 12) * (1 - v.seg(u, 1.1, 1.7)), i * 1.7); ctx.save(); ctx.translate(0, y); ctx.rotate(a); blitSprite(LAVA_CAST.disc(240, true), 0, 0); ctx.restore();
+          ctx.fillStyle = 'rgba(80,170,190,0.55)'; ctx.beginPath(); ctx.moveTo(V.x, 200); ctx.lineTo(V.x, 88); for (let x = V.x; x < Math.min(bx, V.x + V.w); x += 12) ctx.lineTo(x, 88 + Math.sin(x * 0.05 + t * 3) * 3); ctx.quadraticCurveTo(bx - 30, 130, bx + 60, 200); ctx.fill(); });
+        const land = u > 1.15; for (const id of [0, 1]) { const x = id ? 58 : -58; v.hero(id, X(x), Y(y + x * a) - (land ? Math.abs(Math.sin(t * 8 + id)) * 9 : 0), { s: hs, face: 1, pose: land ? 'cheer' : 'crouch', vx: 0, mood: land ? 'joy' : 'wow' }); } if (u > 1.1 && u < 1.6) v.puff(X(60), Y(84), v.seg(u, 1.1, 1.6)); v.confetti(170, 40, v.seg(u, 1.15, 2.4)); });
+    }
+    const cut = (a, q = 0.14) => v.seg(t, a - q, a) * (t < a ? 1 : 0) + (t >= a ? 1 - v.seg(t, a, a + 0.18) : 0); pw5Veil(v, cut(6) + cut(8.8) + cut(11.2) + (t < 0.18 ? 1 - t / 0.18 : 0), '#ffd9a0');
   },
 });
