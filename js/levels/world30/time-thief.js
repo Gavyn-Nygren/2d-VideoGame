@@ -1072,7 +1072,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     const h = st.hints[k.p.id];
     if (!h || cpuBox[k.p.id]) continue;
     // dark glass like HUD.prompt: the words, and the key at the end ("Jump up: W") on a key cap of its own
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, m = /^(.*\S):? ([^\sa-z]{1,2}(?: ?[\/+] ?[^\sa-z]{1,2})?)([!.]?)$/.exec(h.text), said = m ? m[1].replace(/:$/, '') + m[3] : h.text;
+    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, m = /^(.*?\S):? ((?:[^\sa-z!.]{1,2} ?[\/+] ?)?[^\sa-z!.]{1,2})([!.]?)$/.exec(h.text), said = m ? m[1].replace(/:$/, '') : h.text;
     ctx.font = tthFont(fs);
     const cap = m ? Math.max(fs + 8, ctx.measureText(m[2]).width + 12) : 0, tw = ctx.measureText(said).width + (big ? 26 : 20) + (cap ? cap + 6 : 0), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
     const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
@@ -1084,8 +1084,8 @@ function tthDrawHeads(st, rightBox, newsBox) {
     else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
     let x = cx - tw / 2 + (big ? 13 : 10);
-    if (cap) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(x - 3, my - fs / 2 - 2, cap, fs + 6, 5); ctx.fill(); ctx.fillStyle = '#fbf6ea'; rr(x - 3, my - fs / 2 - 4, cap, fs + 6, 5); ctx.fill(); text(m[2], x - 3 + cap / 2, my - 0.5, fs, C.ink, 'center', 'body'); x += cap + 4; }
     text(said, x, my + 0.5, fs, h.gold ? '#ffe9a8' : '#ffffff', 'left', 'body');
+    if (cap) { x = cx + tw / 2 - cap - 5; ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(x, my - fs / 2 - 2, cap, fs + 6, 5); ctx.fill(); ctx.fillStyle = '#fbf6ea'; rr(x, my - fs / 2 - 4, cap, fs + 6, 5); ctx.fill(); text(m[2], x + cap / 2, my - 0.5, fs, C.ink, 'center', 'body'); }
     ctx.restore();
   }
 }

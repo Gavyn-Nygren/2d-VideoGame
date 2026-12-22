@@ -95,12 +95,6 @@ const TTHOLY = {
 };
 const TTHOLY_TAUNTS = ['Too slow, slowpokes!', 'My horse has a JET! Ha ha!', 'Chariots, 96 years early. You\'re welcome!', 'One foot race? Boring! I added chariots!',
   'Giddy-up! Ha ha ha!', 'Mind the pottery!'];
-const TTHOLY_PAL = {
-  hero: { h1: '#b8793f', h1d: '#8a5326', h2: '#8c5a2e', h2d: '#683f1c', mane: '#3a2413', car: '#c0392b', carDk: '#8e2a20', trim: '#ffd23f', wheel: '#7a4a1e' },
-  rival: { h1: '#f1ece0', h1d: '#c9c2b2', h2: '#d8d2c4', h2d: '#aaa392', mane: '#8d8676', car: '#3d7fc4', carDk: '#2a5a8e', trim: '#f1ece0', wheel: '#5a4630' },
-};
-let tthOlyTiles = null;   // pre-drawn pictures (crowd, sand, wall): static art only, never game state
-
 const tthOlyLaneY = ly => TTHOLY.laneY[0] + ly * TTHOLY.laneH;
 const tthOlyLapK = ph => TTHOLY.laps[Math.min(ph.lap, TTHOLY.laps.length - 1)];
 const tthOlyIsCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
@@ -272,7 +266,7 @@ function tthOlySnatch(st, auto) {
     }
     ph.got++; s.branches++; ph.boostT = K.boostT; ph.cheerT = 1.2; ph.leafT = 0.5;
     tthPop(st, tip.x, tip.y - 26, ph.got >= ph.need ? 'Caught up!' : s.branches === 1 ? 'Olive boost!' : 'Boost!', '#bff29a', 22);
-    for (let k = 0; k < 9; k++) G.particles.push({ x: tip.x, y: tip.y, vx: -ph.v * 0.5 + (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, life: 0.7, max: 0.7, col: k % 3 ? '#6fb04a' : '#bff29a', size: 4 + Math.random() * 3, grav: 500, kind: 'conf', rot: Math.random() * 6, vr: 9 });
+    FX.leaves(tip.x, tip.y, 14); FX.ring(tip.x, tip.y, 60, '#d8ffb0', 5, 0.35); FX.hit(tip.x, tip.y, { k: 0.9, col: '#d8ffb0' });
     Sfx.play('tthOlyGrab', g.id); rumble(g.id, 0.3, 0.5, 120);
     return true;
   }
@@ -325,7 +319,7 @@ function tthOlyTakeWreath(st) {
 
 /* ---------- soft fails ---------- */
 function tthOlyShards(x, y, col, n, v) {
-  for (let k = 0; k < n; k++) G.particles.push({ x, y: y - 14, vx: -v * 0.4 + (Math.random() - 0.3) * 320, vy: -120 - Math.random() * 260, life: 0.7, max: 0.7, col: k % 3 ? col : '#2a2233', size: 4 + Math.random() * 5, grav: 900, kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 20 });
+  FX.hit(x, y - 20, { k: 1.2, col: '#ffe0a0' }); FX.dust(x, y - 2, 0, 8); FX.shards(x, y - 20, n, [col, '#f2c890', '#2a2233'], 300);
 }
 function tthOlyCrash(st, o, word) {
   const ph = st.ph, K = TTHOLY, s = tthStats(st), y = tthOlyLaneY(o.kind === 'rival' ? o.ly : o.lane);
@@ -365,7 +359,7 @@ function tthOlyWorld(st, dt) {
       case 'gear':
         if (o.fall > 0) {
           if (!calm) o.fall -= dt;
-          if (o.fall <= 0) { Sfx.play('tthOlyGear'); puff(o.x, tthOlyLaneY(o.lane) - 4, 8, 'rgba(240,222,180,0.9)'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08); }
+          if (o.fall <= 0) { Sfx.play('tthOlyGear'); FX.boom(o.x, tthOlyLaneY(o.lane) - 6, 0.5); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08); }
         } else if (front > o.x - o.r && back < o.x + o.r && inLane(o.lane)) tthOlyCrash(st, o, 'Clonk!');
         break;
       case 'disc':
@@ -376,7 +370,7 @@ function tthOlyWorld(st, dt) {
       case 'mud':
         if (front > o.x && back < o.x + o.len && inLane(o.lane)) {
           ph.inMud = true;
-          if (!o.hit) { o.hit = true; s.mud++; tthPop(st, front - 30, tthOlyLaneY(o.lane) - 70, 'Splat! Mud!', '#c79a6a', 20); Sfx.play('tthOlySplat'); }
+          if (!o.hit) { o.hit = true; s.mud++; tthPop(st, front - 30, tthOlyLaneY(o.lane) - 70, 'Splat! Mud!', '#c79a6a', 20); Sfx.play('tthOlySplat'); FX.splash(front - 20, tthOlyLaneY(o.lane), 1.4, '#8a5a34'); }
         }
         break;
       case 'rival': tthOlyRival(st, o, dt, calm); break;
@@ -388,7 +382,7 @@ function tthOlyWorld(st, dt) {
             if (ph.v > K.skidV) {
               Sfx.play('tthOlySkid');
               if (tthBump(st, { word: 'Skid!', x: ph.x + 40, y: tthOlyLaneY(ph.ly) - 70, kind: 'skid' })) {
-                ph.spin = K.skidT; ph.boostT = 0; ph.spurT = 0; s.skids++;
+                FX.dust(ph.x + 10, tthOlyLaneY(ph.ly), 0, 16); ph.spin = K.skidT; ph.boostT = 0; ph.spurT = 0; s.skids++;
                 if (!reduceMotion) G.shake = Math.max(G.shake, 0.35);
                 if (++ph.skids[ph.driver] >= K.gold.skid && !ph.gold.turn[ph.driver]) { ph.gold.turn[ph.driver] = true; tthHelp(st, 'Gold help: the horses slow down for turns by themselves.'); }
               }
@@ -577,6 +571,7 @@ function tthOlyPlace(st, dt = DT) {
   const back = clamp((ph.v - 320) / 370, 0, 1) * 46;       // a fast chariot sits a little further back: more view ahead
   ph.camBack += (back - ph.camBack) * (1 - Math.exp(-dt * 3));
   st.cam.x = ph.x - K.chX + ph.camBack; st.cam.y = 0;
+  if (Cam.on) Cam.lead = { x: 830, y: 520 };                // the picture keeps the track ahead in view
   const y = tthOlyLaneY(ph.ly);
   for (const p of G.players) {
     const seat = tthOlySeat(ph, p.id);
@@ -617,413 +612,7 @@ function tthOlyHints(st, dt) {
   if (ph.mode === 'flee' && ph.flee && ph.flee.n > 0) tthOlyTipOnce(st, d, 'junk', 'Junk is falling! Dodge the shadows!', 30, { cpu: null, life: 2.4 });
 }
 
-/* ---------- art: tiles drawn once ---------- */
-function tthOlyArt() {
-  if (tthOlyTiles) return tthOlyTiles;
-  const mk = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
-  const A = { crowd: [mk(480, 104), mk(480, 104)], sand: mk(512, 222), wall: mk(240, 34) };
-  // the crowd on the grassy bank (two frames: arms down / arms up)
-  const cols = ['#f4efe2', '#e9d9b8', '#c8553d', '#4a86c8', '#8a9a4a', '#f2b36a', '#b56fb0', '#ffffff'];
-  A.crowd.forEach((cv, f) => {
-    const g = cv.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 104); gr.addColorStop(0, '#9cba5e'); gr.addColorStop(1, '#7fa24a');
-    g.fillStyle = gr; g.fillRect(0, 0, 480, 104);
-    for (let r = 0; r < 5; r++) for (let k = 0; k < 20; k++) {
-      const h = hash(k + r * 31, 7 + r), x = k * 24 + (r % 2 ? 12 : 0) + (h % 7) - 3, y = 22 + r * 18 + ((h >>> 4) % 5), up = ((h >>> 8) % 3 === 0) === (f === 0);
-      const col = cols[(h >>> 12) % cols.length], skin = ['#f3d1a8', '#d9a676', '#b98556'][(h >>> 16) % 3];
-      g.fillStyle = col; g.strokeStyle = 'rgba(28,26,54,0.65)'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(x - 8, y + 16); g.lineTo(x - 7, y + 4); g.quadraticCurveTo(x, y - 1, x + 7, y + 4); g.lineTo(x + 8, y + 16); g.closePath(); g.fill(); g.stroke();
-      if (up) { g.strokeStyle = skin; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 6, y + 5); g.lineTo(x - 10, y - 8); g.moveTo(x + 6, y + 5); g.lineTo(x + 10, y - 8); g.stroke(); }
-      g.fillStyle = skin; g.strokeStyle = 'rgba(28,26,54,0.65)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - (up ? 3 : 1), 6, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = ['#3a2a1a', '#1c1a36', '#7a5a2a', '#c9c2b2'][(h >>> 20) % 4]; g.beginPath(); g.arc(x, y - (up ? 5 : 3), 6, Math.PI, Math.PI * 2); g.fill();
-    }
-  });
-  // sand: speckles and old wheel ruts
-  {
-    const g = A.sand.getContext('2d');
-    g.fillStyle = '#ecd29a'; g.fillRect(0, 0, 512, 222);
-    for (let k = 0; k < 260; k++) {
-      const h = hash(k, 91), x = h % 512, y = (h >>> 9) % 222, r = 1 + ((h >>> 18) % 3);
-      g.fillStyle = (h >>> 22) % 3 ? 'rgba(196,158,96,0.55)' : 'rgba(255,244,214,0.7)'; g.beginPath(); g.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = 'rgba(196,158,96,0.35)'; g.lineWidth = 3;
-    for (const y of [30, 52, 94, 116, 158, 180]) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= 512; x += 64) g.lineTo(x, y + Math.sin(x * 0.0245 + y) * 2.5); g.stroke(); }
-    // (art pass) a lit lip on each rut, hoofprints, scattered pebbles with a lit top, a few dry grass tufts by the wall
-    g.strokeStyle = 'rgba(255,248,224,0.55)'; g.lineWidth = 1.2;
-    for (const y of [30, 52, 94, 116, 158, 180]) { g.beginPath(); g.moveTo(0, y - 2.5); for (let x = 0; x <= 512; x += 64) g.lineTo(x, y - 2.5 + Math.sin(x * 0.0245 + y) * 2.5); g.stroke(); }
-    for (let k = 0; k < 46; k++) {
-      const h = hash(k, 95), x = (h % 500) + 6, y = 14 + ((h >>> 9) % 196), a = ((h >>> 18) % 5) * 0.06 - 0.12;
-      g.save(); g.translate(x, y); g.rotate(a);
-      g.fillStyle = 'rgba(150,110,60,0.38)'; g.beginPath(); g.moveTo(-5, 0); g.arc(0, 0, 5, Math.PI, 0); g.lineTo(3, 0); g.arc(0, 0, 2.6, 0, Math.PI, true); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,246,220,0.5)'; g.fillRect(-4, -5.5, 8, 1.2);
-      g.restore();
-    }
-    for (let k = 0; k < 70; k++) {
-      const h = hash(k, 97), x = h % 512, y = (h >>> 9) % 222, r = 1.6 + ((h >>> 18) % 4) * 0.7, c = ['#c9b08a', '#a8957a', '#e3cfa6', '#b9a088'][(h >>> 22) % 4];
-      g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r * 1.25, r, ((h >>> 5) % 6) * 0.5, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(110,80,40,0.45)'; g.lineWidth = 0.8; g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.35, r * 0.5, r * 0.28, 0, 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = 'rgba(160,140,70,0.7)'; g.lineWidth = 1.3; g.lineCap = 'round';
-    for (let k = 0; k < 10; k++) { const h = hash(k, 99), x = h % 512, y = 4 + (h >>> 9) % 8; g.beginPath(); for (const d of [-3, -1, 1, 3]) { g.moveTo(x, y + 4); g.lineTo(x + d * 1.3, y - 2 - Math.abs(3 - Math.abs(d)) * 1.5); } g.stroke(); }
-  }
-  // the marble wall with a meander band
-  {
-    const g = A.wall.getContext('2d');
-    g.fillStyle = '#f6eedb'; g.fillRect(0, 0, 240, 34);
-    // (art pass) marble: soft grey veins, joints between the slabs, a chipped corner
-    g.strokeStyle = 'rgba(150,140,130,0.35)'; g.lineWidth = 1;
-    for (let k = 0; k < 6; k++) { const h = hash(k, 31); let x = h % 240, y = 4 + (h >>> 8) % 22; g.beginPath(); g.moveTo(x, y); for (let n = 0; n < 5; n++) { x += 6 + (hash(k, n) % 9); y += (hash(n, k) % 7) - 3; g.lineTo(x, y); } g.stroke(); }
-    g.strokeStyle = 'rgba(120,100,80,0.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(119.5, 0); g.lineTo(119.5, 34); g.moveTo(239.5, 0); g.lineTo(239.5, 34); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(121, 0, 2, 28);
-    g.fillStyle = '#d8ccb0'; g.beginPath(); g.moveTo(232, 28); g.lineTo(239, 22); g.lineTo(239, 28); g.closePath(); g.fill();
-    g.fillStyle = '#e2d6ba'; g.fillRect(0, 28, 240, 6); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 240, 4);
-    g.strokeStyle = '#c8553d'; g.lineWidth = 3; g.lineJoin = 'miter';
-    for (let x = 0; x < 240; x += 24) { g.beginPath(); g.moveTo(x, 24); g.lineTo(x, 9); g.lineTo(x + 18, 9); g.lineTo(x + 18, 19); g.lineTo(x + 8, 19); g.lineTo(x + 8, 14); g.moveTo(x, 24); g.lineTo(x + 24, 24); g.stroke(); }
-  }
-  return (tthOlyTiles = A);
-}
-function tthOlyScenery(st, cam, t) {
-  const A = tthOlyArt(), ph = st.ph, K = TTHOLY;
-  tthSky('#2f8fe0', '#cdeafc', 0, 210);
-  ctx.fillStyle = 'rgba(255,246,200,0.35)'; circle(150, 96, 54); ctx.fill(); ctx.fillStyle = '#fff6c4'; circle(150, 96, 32); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  for (const [cx, cy, s] of [[420, 60, 1], [860, 110, 0.8], [1240, 76, 1.1]]) { const x = ((cx - cam * 0.03) % 1400 + 1400) % 1400 - 200; circle(x, cy, 20 * s); ctx.fill(); circle(x + 24 * s, cy + 6, 15 * s); ctx.fill(); circle(x - 22 * s, cy + 7, 13 * s); ctx.fill(); }
-  // far hills with cypress trees (the Hill of Kronos)
-  const o1 = cam * 0.07;
-  ctx.fillStyle = '#8fc49a'; ctx.beginPath(); ctx.moveTo(0, 220);
-  for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 168 - Math.sin((x + o1) * 0.0052) * 34 - Math.sin((x + o1) * 0.013) * 10);
-  ctx.lineTo(W, 220); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#4f8f6a';
-  for (let k = 0; k < 9; k++) {
-    const wx = Math.floor(o1 / 130) * 130 + k * 130 + 40, x = wx - o1, y = 172 - Math.sin(wx * 0.0052) * 34 - Math.sin(wx * 0.013) * 10, hh = 22 + (hash(Math.floor(wx / 130), 3) % 14);
-    ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.quadraticCurveTo(x, y - hh * 1.9, x + 6, y); ctx.closePath(); ctx.fill();
-  }
-  // a temple now and then
-  const o2 = cam * 0.16, tw = 1500;
-  for (let k = -1; k < 2; k++) {
-    const x = Math.floor(o2 / tw) * tw + k * tw + 620 - o2;
-    if (x < -260 || x > W + 40) continue;
-    ctx.fillStyle = '#f3ead2'; ctx.strokeStyle = 'rgba(28,26,54,0.55)'; ctx.lineWidth = 2;
-    ctx.fillRect(x, 194, 220, 10); ctx.strokeRect(x, 194, 220, 10);
-    for (let c2 = 0; c2 < 7; c2++) { ctx.fillRect(x + 10 + c2 * 31, 136, 13, 58); ctx.strokeRect(x + 10 + c2 * 31, 136, 13, 58); }
-    ctx.fillRect(x + 2, 126, 216, 10); ctx.strokeRect(x + 2, 126, 216, 10);
-    ctx.fillStyle = '#e8c9a0'; ctx.beginPath(); ctx.moveTo(x - 2, 126); ctx.lineTo(x + 110, 96); ctx.lineTo(x + 222, 126); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c8553d'; ctx.beginPath(); ctx.moveTo(x + 40, 122); ctx.lineTo(x + 110, 104); ctx.lineTo(x + 180, 122); ctx.closePath(); ctx.fill();
-  }
-  // the grassy bank full of people (they hop when something big happens)
-  const o3 = cam * 0.5, f = Math.floor(t * (ph.cheerT > 0 ? 7 : 2.2)) % 2, hop = ph.cheerT > 0 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
-  ctx.fillStyle = '#7fa24a'; ctx.fillRect(0, 204, W, 90);
-  for (let x = -(((o3 % 480) + 480) % 480); x < W; x += 480) ctx.drawImage(A.crowd[f], x, 196 - hop);
-  // flags along the top of the bank
-  for (let k = 0; k < 5; k++) {
-    const wx = Math.floor(o3 / 260) * 260 + k * 260 + 130, x = wx - o3, col = ['#c8553d', '#4a86c8', '#ffd23f'][Math.floor(wx / 260) % 3];
-    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 202); ctx.lineTo(x, 160); ctx.stroke();
-    ctx.fillStyle = col; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, 161); ctx.quadraticCurveTo(x + 14, 158 + Math.sin(t * 6 + k) * 3, x + 26, 168 + Math.sin(t * 6 + k + 1) * 3); ctx.lineTo(x, 177); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  // the wall and its columns (they fly past with the track)
-  for (let x = -(((cam % 240) + 240) % 240); x < W; x += 240) ctx.drawImage(A.wall, x, 286);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, 286); ctx.lineTo(W, 286); ctx.moveTo(0, 320); ctx.lineTo(W, 320); ctx.stroke();
-  for (let k = 0; k < 5; k++) {
-    const wx = Math.floor(cam / 300) * 300 + k * 300 + 150, x = wx - cam;
-    if (x < -30 || x > W + 30) continue;
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    rr(x - 13, 226, 26, 8, 3); ctx.fill(); ctx.stroke();
-    ctx.fillRect(x - 9, 234, 18, 78);
-    ctx.fillStyle = 'rgba(150,130,110,0.25)'; ctx.fillRect(x + 3, 234, 6, 78); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x - 8, 234, 2.5, 78);
-    ctx.strokeStyle = C.ink; ctx.strokeRect(x - 9, 234, 18, 78);
-    ctx.strokeStyle = 'rgba(28,26,54,0.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 3, 238); ctx.lineTo(x - 3, 308); ctx.moveTo(x + 3, 238); ctx.lineTo(x + 3, 308); ctx.moveTo(x - 9, 272); ctx.lineTo(x + 9, 272); ctx.stroke();
-    ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.fillRect(x - 12, 234, 24, 3);
-    ctx.fillStyle = '#e8dcc0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(x - 14, 310, 28, 10, 3); ctx.fill(); ctx.stroke();
-  }
-  // the sand and its lanes
-  for (let x = -(((cam % 512) + 512) % 512); x < W; x += 512) ctx.drawImage(A.sand, x, K.trackTop + 2);
-  ctx.fillStyle = 'rgba(160,120,60,0.28)'; ctx.fillRect(0, K.trackTop + 2, W, 8);
-  ctx.fillStyle = 'rgba(255,250,232,0.75)';
-  for (const y of [K.laneY[0] + 30, K.laneY[1] + 30]) for (let x = -(((cam % 140) + 140) % 140); x < W; x += 140) { rr(x, y - 3, 78, 6, 3); ctx.fill(); }
-  ctx.fillStyle = '#d9b877'; ctx.fillRect(0, 522, W, 18); ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.fillRect(0, 520, W, 3);
-}
-// things painted flat on the sand (world coords): mud, the turning zone and line, the lap line, rings and shadows
-function tthOlyGround(st) {
-  const ph = st.ph, K = TTHOLY, cam = st.cam.x, t = G.clock;
-  for (const o of ph.obs) {
-    if (o.x < cam - 500 || o.x > cam + W + 500) continue;
-    if (o.kind === 'mud') {
-      const y = tthOlyLaneY(o.lane) - 2, cx = o.x + o.len / 2;
-      // (art pass) a churned mud wallow: a drier crust round the rim, wet dark middle with the sky in it, ruts, hoofprints, bubbles, splats
-      ctx.fillStyle = '#9a7448'; ctx.beginPath(); ctx.ellipse(cx, y - 2, o.len / 2 + 10, 25, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#6e4a28'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(cx, y - 4, o.len / 2, 21, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.save(); ctx.beginPath(); ctx.ellipse(cx, y - 4, o.len / 2 - 1.5, 19.5, 0, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = '#4e321c'; ctx.beginPath(); ctx.ellipse(cx + 8, y - 1, o.len / 2 - 14, 13, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(160,210,240,0.28)'; ctx.beginPath(); ctx.ellipse(cx + 14, y - 3, o.len / 3, 6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(40,24,12,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); for (const dy of [-9, 5]) { ctx.moveTo(cx - o.len / 2, y + dy); ctx.quadraticCurveTo(cx, y + dy + 3, cx + o.len / 2, y + dy); } ctx.stroke();
-      ctx.strokeStyle = 'rgba(200,160,110,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); for (const dy of [-11, 3]) { ctx.moveTo(cx - o.len / 2, y + dy); ctx.quadraticCurveTo(cx, y + dy + 3, cx + o.len / 2, y + dy); } ctx.stroke();
-      ctx.fillStyle = 'rgba(30,18,8,0.5)'; for (let k = 0; k < 6; k++) { const hx = cx - o.len / 2 + 18 + k * (o.len - 36) / 5, hy = y - 14 + (k % 2) * 18; ctx.beginPath(); ctx.arc(hx, hy, 3.6, Math.PI, 0); ctx.lineTo(hx + 1.8, hy); ctx.arc(hx, hy, 1.8, 0, Math.PI, true); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-      ctx.fillStyle = '#8a6238'; ctx.beginPath(); ctx.ellipse(cx - 24, y - 9, o.len / 4, 8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(cx - 40, y - 12, 14, 3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.3; for (const [bx2, br] of [[cx + 30, 2.6], [cx + 42, 1.8], [cx - 6, 2.2]]) { circle(bx2, y + 2, br); ctx.stroke(); }
-      ctx.fillStyle = '#8a6238'; ctx.strokeStyle = 'rgba(60,36,18,0.6)'; ctx.lineWidth = 1.2; for (const [dx, r] of [[-o.len / 2 - 8, 6], [o.len / 2 + 10, 5], [10, 4], [-o.len / 4, 3], [o.len / 3, 3.5]]) { circle(cx + dx, y + 12 + (r % 2) * 3 + (dx === 10 ? 4 : 0), r); ctx.fill(); ctx.stroke(); }
-    } else if (o.kind === 'post') {
-      const x0 = o.x - K.zone, y0 = K.trackTop + 8, y1 = 518;
-      // the "rein in" zone: chevrons pointing back, then the line
-      ctx.save(); ctx.globalAlpha = o.done ? 0.35 : 1;
-      ctx.fillStyle = 'rgba(200,85,61,0.16)'; ctx.fillRect(x0, y0, K.zone, y1 - y0);
-      ctx.strokeStyle = 'rgba(200,85,61,0.75)'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      for (let k = 0; k < 4; k++) for (const ly of K.laneY) { const x = x0 + 50 + k * 104; ctx.beginPath(); ctx.moveTo(x + 22, ly - 24); ctx.lineTo(x, ly - 6); ctx.lineTo(x + 22, ly + 12); ctx.stroke(); }
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.fillRect(o.x - 7, y0, 14, y1 - y0); ctx.strokeRect(o.x - 7, y0, 14, y1 - y0);
-      ctx.restore();
-    } else if (o.kind === 'line') {
-      const y0 = K.trackTop + 8, y1 = 518;
-      for (let r = 0; r < 10; r++) for (let c2 = 0; c2 < 2; c2++) { ctx.fillStyle = (r + c2) % 2 ? '#ffffff' : '#c8553d'; ctx.fillRect(o.x - 14 + c2 * 14, y0 + r * (y1 - y0) / 10, 14, (y1 - y0) / 10); }
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(o.x - 14, y0, 28, y1 - y0);
-    } else if (o.kind === 'branch' && !o.got && !o.passed) {
-      // a ring on the sand under the branch: which lane to be in
-      const y = tthOlyLaneY(o.lane) - 4;
-      ctx.strokeStyle = o.sock ? 'rgba(150,90,170,0.7)' : 'rgba(90,160,60,0.9)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 30;
-      ctx.beginPath(); ctx.ellipse(o.x, y, 30, 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    } else if (o.kind === 'gear' && o.fall > 0) {
-      // where a falling gear will land: a growing shadow and a "!"
-      const y = tthOlyLaneY(o.lane) - 4, k = 1 - o.fall / K.gear.fall;
-      ctx.fillStyle = 'rgba(28,26,54,' + (0.15 + 0.3 * k) + ')'; ctx.beginPath(); ctx.ellipse(o.x, y, 12 + 16 * k, 4 + 6 * k, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, y, 34 - 6 * k, 12 - 2 * k, 0, 0, Math.PI * 2); ctx.stroke();
-    } else if (o.warn && o.x - o.r > cam + W) {
-      // a one-way row (two lanes blocked) is coming: "!" at the edge of each blocked lane, K.rowWarn s early
-      if ((o.x - o.r - (cam + W)) / Math.max(ph.v, 200) < K.rowWarn) for (let l = o.lane; l <= o.lane + (o.kind === 'hurdle' ? 1 : 0); l++) bigText('!', cam + W - 26, tthOlyLaneY(l) - 30 - Math.abs(Math.sin(t * 12)) * 5, 34, '#ff5f6d', 1);
-    } else if (o.kind === 'disc' && !o.roll) {
-      // a discus is about to roll in: "!" at the edge of its lane
-      const wd = (o.x - (cam + W)) / (ph.v + K.disc.v + 1);
-      if (wd < K.disc.warn + 0.4) bigText('!', cam + W - 26, tthOlyLaneY(o.lane) - 30 - Math.abs(Math.sin(t * 12)) * 5, 34, '#ff5f6d', 1);
-    }
-  }
-}
-
-/* ---------- art: horses and chariots ---------- */
-function tthOlyHorse(x, y, gal, run, col, dk, mane, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const bob = -Math.abs(Math.sin(gal)) * 5 * run, tilt = Math.sin(gal) * 0.07 * run;
-  const leg = (hx, a, c2) => {
-    const sw = Math.sin(a) * 18 * run, lift = Math.max(0, Math.cos(a)) * 10 * run, fx = hx + sw, fy = -3 - lift;
-    for (const [w, sc] of [[8, C.ink], [4.5, c2]]) { ctx.strokeStyle = sc; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(hx, -24 + bob); ctx.quadraticCurveTo(hx + sw * 0.25 + 3, -12 + bob * 0.5, fx, fy); ctx.stroke(); }
-    ctx.fillStyle = C.ink; rr(fx - 4, fy - 1, 9, 5, 2); ctx.fill();
-  };
-  leg(-19, gal + 0.55, dk); leg(13, gal + Math.PI + 0.55, dk);
-  // tail
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-25, -36 + bob); ctx.quadraticCurveTo(-40 - run * 8, -38 + bob, -46 - run * 10, -24 + Math.sin(gal * 2) * 4); ctx.stroke();
-  ctx.strokeStyle = mane; ctx.lineWidth = 5.5; ctx.stroke();
-  ctx.save(); ctx.translate(0, bob); ctx.rotate(tilt);
-  ctx.fillStyle = col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(-2, -31, 27, 12.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  // neck and head
-  ctx.beginPath(); ctx.moveTo(10, -40); ctx.quadraticCurveTo(21, -52, 25, -63); ctx.lineTo(30, -70); ctx.lineTo(32, -62); ctx.quadraticCurveTo(44, -58, 48, -49);
-  ctx.quadraticCurveTo(49, -43, 42, -43); ctx.quadraticCurveTo(35, -47, 32, -45); ctx.quadraticCurveTo(29, -34, 23, -25); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(16, -33, 9, 8, 0, 0, Math.PI * 2); ctx.fill();   // (the join of neck and chest)
-  // mane
-  ctx.fillStyle = mane; ctx.beginPath(); ctx.moveTo(26, -64); ctx.quadraticCurveTo(14 - run * 6, -60, 9 - run * 8, -42); ctx.quadraticCurveTo(16, -46, 20, -54); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = C.ink; circle(36, -56, 2); ctx.fill(); circle(45, -47, 1.1); ctx.fill();
-  // harness
-  ctx.strokeStyle = '#c8553d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -42); ctx.quadraticCurveTo(14, -32, 12, -21); ctx.stroke();
-  ctx.restore();
-  leg(-15, gal + 0.05, col); leg(17, gal + Math.PI + 0.05, col);
-  ctx.restore();
-}
-// a chariot and its two horses; (x, y): the car's centre on the ground. o: { gal, run, rot, wheel, pal, riders(), rear }
-function tthOlyRig(x, y, o) {
-  const P = o.pal;
-  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(70,45,20,0.24)'; ctx.beginPath(); ctx.ellipse(44, 2, 92, 8, 0, 0, Math.PI * 2); ctx.fill();
-  const up = o.rear ? Math.sin(o.rear / 0.4 * Math.PI) * -0.22 : 0;
-  ctx.save(); ctx.translate(88, -9); ctx.rotate(up); tthOlyHorse(0, 0, o.gal + 1.2, o.run, P.h2, P.h2d, P.mane, 0.95); ctx.restore();
-  // the pole to the yoke
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(22, -22); ctx.lineTo(72, -34); ctx.stroke();
-  ctx.strokeStyle = P.wheel; ctx.lineWidth = 3; ctx.stroke();
-  // the car
-  ctx.save(); ctx.translate(-2, -15); ctx.rotate(o.rot || 0); ctx.translate(2, 15);
-  if (o.riders) o.riders();
-  ctx.fillStyle = P.car; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(-32, -22); ctx.lineTo(-32, -37); ctx.quadraticCurveTo(-10, -33, 10, -36); ctx.quadraticCurveTo(18, -40, 20, -57); ctx.quadraticCurveTo(29, -52, 27, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = P.carDk; ctx.beginPath(); ctx.moveTo(-32, -22); ctx.lineTo(27, -22); ctx.lineTo(26, -27); ctx.lineTo(-32, -27); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = P.trim; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-29, -33); ctx.quadraticCurveTo(-10, -29, 10, -32); ctx.quadraticCurveTo(20, -36, 22, -52); ctx.stroke();
-  ctx.fillStyle = P.trim; for (const dx of [-22, -10, 2]) { circle(dx, -28.5, 2); ctx.fill(); }
-  // the wheel
-  ctx.fillStyle = '#e8c27a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; circle(-4, -15, 15); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = P.wheel; ctx.lineWidth = 4; circle(-4, -15, 12); ctx.stroke();
-  ctx.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const a = o.wheel + k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(-4 - Math.cos(a) * 11, -15 - Math.sin(a) * 11); ctx.lineTo(-4 + Math.cos(a) * 11, -15 + Math.sin(a) * 11); ctx.stroke(); }
-  ctx.fillStyle = P.trim; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; circle(-4, -15, 3.5); ctx.fill(); ctx.stroke();
-  if (o.front) o.front();
-  ctx.restore();
-  ctx.save(); ctx.translate(76, 0); ctx.rotate(up); tthOlyHorse(0, 0, o.gal, o.run, P.h1, P.h1d, P.mane, 1); ctx.restore();
-  // reins
-  if (o.reins) { ctx.strokeStyle = 'rgba(28,26,54,0.8)'; ctx.lineWidth = 1.6; for (const [hx, hy] of [[118, -50 + up * 60], [128, -58 + up * 60]]) { ctx.beginPath(); ctx.moveTo(o.reins.x, o.reins.y); ctx.quadraticCurveTo(60, -44, hx, hy); ctx.stroke(); } }
-  ctx.restore();
-}
-// the hook's pole: its hand and its tip (local to the chariot) for a reach of 0..1 (and the snatch swipe)
-function tthOlyPole(ph) {
-  const K = TTHOLY, hx = K.handDx, hy = -K.handUp, a1 = Math.atan2(-K.hookUp + K.handUp, K.hookDx - K.handDx), a0 = -1.95, len = Math.hypot(K.hookDx - K.handDx, K.hookUp - K.handUp);
-  const e = ph.reach * ph.reach * (3 - 2 * ph.reach);
-  let a = a0 + (a1 - a0) * e;
-  if (ph.swipe > 0) a -= Math.sin(ph.swipe / K.swipeT * Math.PI) * 0.5;
-  if (ph.wreathOn) a = -1.35 + Math.sin(ph.t * 9) * 0.08;
-  return { hx, hy, tx: hx + Math.cos(a) * len, ty: hy + Math.sin(a) * len, a };
-}
-function tthOlyDrawChariot(st) {
-  const ph = st.ph, K = TTHOLY, y = tthOlyLaneY(ph.ly), run = clamp(ph.v / 400, 0, 1.25), t = ph.t;
-  const rot = (ph.wob > 0 ? Math.sin(ph.wob * 30) * 0.12 * (ph.wob / K.wobT) : 0) + (ph.spin > 0 ? Math.sin(ph.spin * 10) * 0.32 * (ph.spin / K.skidT) : 0) + (ph.edge > 0 ? Math.sin(ph.edge * 40) * 0.05 : 0) - ph.lean * 0.05;
-  const gold = ph.gold.hook || ph.gold.long, hop = Math.abs(Math.sin(ph.gal)) * 2 * run, cheer = ph.mode === 'won' || ph.mode === 'done';
-  const sx = ph.x + (ph.spin > 0 ? Math.sin(ph.spin * 10) * 10 : 0);
-  tthOlyRig(sx, y, { gal: ph.gal, run, rot, wheel: ph.wheel, pal: TTHOLY_PAL.hero, rear: ph.rear, reins: { x: tthOlySeat(ph, ph.driver).dx + 10, y: -K.floor - 16 },
-    riders() {
-      for (const id of [1 - ph.driver, ph.driver]) {
-        const seat = tthOlySeat(ph, id), ch = cheer ? Math.abs(Math.sin(t * 8 + id * 1.3)) * 9 : 0, stun = ph.wob > 0.25 || ph.spin > 0.2 || (id !== ph.driver && ph.stunT > 0);
-        tthDrawHero(id, seat.dx, -K.floor - seat.hop - hop - ch, { face: 1, s: 1.12, stun, sx: 1 + hop * 0.02, sy: 1 - hop * 0.02 });
-      }
-    },
-    front() {
-      // the long hook (the grabber's), with the ribbons won so far
-      const pl = tthOlyPole(ph);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(pl.hx - Math.cos(pl.a) * 14, pl.hy - Math.sin(pl.a) * 14); ctx.lineTo(pl.tx, pl.ty); ctx.stroke();
-      ctx.strokeStyle = gold ? C.gold : '#b8894a'; ctx.lineWidth = 3.5; ctx.stroke();
-      // the crook
-      ctx.save(); ctx.translate(pl.tx, pl.ty); ctx.rotate(pl.a);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.arc(0, 9, 9, -Math.PI / 2, Math.PI * 0.75); ctx.stroke();
-      ctx.strokeStyle = gold ? C.gold : '#b8894a'; ctx.lineWidth = 3.5; ctx.stroke();
-      ctx.restore();
-      if (gold) { ctx.fillStyle = '#fff3c4'; for (let k = 0; k < 3; k++) { const u = (t * 1.4 + k / 3) % 1; circle(pl.hx + (pl.tx - pl.hx) * u, pl.hy + (pl.ty - pl.hy) * u - 6, 2.2 * Math.sin(u * Math.PI)); ctx.fill(); } }
-      for (let k = 0; k < ph.ribbons; k++) tthOlyRibbon(pl.hx + (pl.tx - pl.hx) * (0.78 - k * 0.14), pl.hy + (pl.ty - pl.hy) * (0.78 - k * 0.14), k ? '#ff8fc7' : '#b28dff', t + k, -1 - run);
-      if (ph.wreathOn) tthDrawLoot('wreath', pl.tx + 4, pl.ty + 12, 1.25, t);
-      // the grabber's little hand on the pole
-      ctx.fillStyle = PCOL[1 - ph.driver]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(pl.hx, pl.hy, 4.5); ctx.fill(); ctx.stroke();
-    } });
-}
-// a ribbon tail fluttering from (x, y); dir -1 streams back
-function tthOlyRibbon(x, y, col, t, dir) {
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + dir * 10, y + 8 + Math.sin(t * 9) * 4, x + dir * 20, y + 14 + Math.sin(t * 9 + 1) * 5); ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = 3.5; ctx.stroke();
-}
-
-/* ---------- art: the things on the track ---------- */
-function tthOlyDrawObj(st, o) {
-  const ph = st.ph, K = TTHOLY, t = G.clock, y = tthOlyLaneY(o.kind === 'rival' ? o.ly : o.lane);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (o.dead) return;
-  switch (o.kind) {
-    case 'amph': {
-      ctx.save(); ctx.translate(o.x, y - 2);
-      ctx.fillStyle = 'rgba(70,45,20,0.24)'; ctx.beginPath(); ctx.ellipse(0, 1, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-5, -38); ctx.quadraticCurveTo(-17, -36, -13, -24); ctx.moveTo(5, -38); ctx.quadraticCurveTo(17, -36, 13, -24); ctx.stroke();
-      ctx.fillStyle = '#e07f3c'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(-5, -41); ctx.lineTo(5, -41); ctx.lineTo(4, -34); ctx.bezierCurveTo(19, -29, 18, -10, 5, 0); ctx.lineTo(-5, 0); ctx.bezierCurveTo(-18, -10, -19, -29, -4, -34); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2a2233'; ctx.beginPath(); ctx.moveTo(-14, -25); ctx.lineTo(14, -25); ctx.lineTo(14.5, -17); ctx.lineTo(-14.5, -17); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#f2b36a'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k <= 6; k++) ctx.lineTo(-12 + k * 4, k % 2 ? -19 : -23); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-8, -12, 2.5, 6, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e07f3c'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(-8, -45, 16, 5, 2); ctx.fill(); ctx.stroke();
-      ctx.restore(); break;
-    }
-    case 'hurdle': {
-      // a fallen hurdle across two lanes (one of the Thief's "improvements")
-      const y1 = y + K.laneH;
-      ctx.fillStyle = 'rgba(70,45,20,0.2)'; ctx.beginPath(); ctx.ellipse(o.x + 4, (y + y1) / 2 - 4, 22, 54, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(o.x - 8, y - 30); ctx.lineTo(o.x - 22, y - 16); ctx.moveTo(o.x + 12, y1 - 2); ctx.lineTo(o.x - 4, y1 + 10); ctx.stroke();
-      ctx.strokeStyle = '#8a8fa3'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(o.x - 8, y - 30); ctx.lineTo(o.x + 12, y1 - 2); ctx.stroke();
-      ctx.strokeStyle = '#f4f0e6'; ctx.lineWidth = 10; ctx.stroke();
-      ctx.strokeStyle = '#e0483c'; ctx.setLineDash([14, 14]); ctx.lineCap = 'butt'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round';
-      break;
-    }
-    case 'gear': case 'disc': {
-      const fall = o.kind === 'gear' && o.fall > 0, k = fall ? o.fall / K.gear.fall : 0, gy = y - 17 - k * k * 420, gear = o.kind === 'gear';
-      if (!fall) { ctx.fillStyle = 'rgba(70,45,20,0.24)'; ctx.beginPath(); ctx.ellipse(o.x, y - 1, 16, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-      ctx.save(); ctx.translate(o.x, gear && !fall ? y - 12 : gy); ctx.rotate(gear ? (fall ? o.rot + k * 9 : 0.5) : o.rot);
-      ctx.fillStyle = gear ? '#d9a441' : '#c98a3a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-      if (gear) { ctx.beginPath(); for (let n = 0; n < 16; n++) { const a = n * Math.PI / 8, r = n % 2 ? 17 : 12.5; ctx.lineTo(Math.cos(a - 0.1) * r, Math.sin(a - 0.1) * r); ctx.lineTo(Math.cos(a + 0.1) * r, Math.sin(a + 0.1) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#9a6f22'; circle(0, 0, 5); ctx.fill(); ctx.stroke(); }
-      else { circle(0, 0, 15); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 2; circle(0, 0, 9); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke(); ctx.fillStyle = '#f6d37a'; circle(-5, -6, 3); ctx.fill(); }
-      ctx.restore();
-      if (o.kind === 'disc' && o.roll) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; for (const dy of [-26, -16, -6]) { ctx.beginPath(); ctx.moveTo(o.x + 20, y + dy); ctx.lineTo(o.x + 34 + (dy % 5) * 2, y + dy); ctx.stroke(); } }
-      break;
-    }
-    case 'branch': {
-      if (o.got && o.gotT > 0.25) { tthOlyPoleArt(o.x, y, 1); break; }
-      const hookX = ph.x + K.hookDx, d = o.x - hookX, now = !o.passed && !o.sock && d > -K.winBack && d < K.winFront + ph.v * K.winLead, sway = Math.sin(t * 3 + o.x) * 0.12;
-      tthOlyPoleArt(o.x, y, 0);
-      if (o.got) break;
-      const bx = o.x, by = y - K.hookUp;
-      ctx.save(); ctx.translate(bx, by - 14); ctx.rotate(sway); ctx.translate(0, 14);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, -4); ctx.stroke();
-      if (o.sock) {
-        ctx.fillStyle = '#9a6fc0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(6, 8); ctx.quadraticCurveTo(18, 9, 18, 16); ctx.quadraticCurveTo(16, 22, 4, 21); ctx.quadraticCurveTo(-6, 20, -6, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f4efe2'; ctx.fillRect(-6, -6, 12, 5); ctx.strokeRect(-6, -6, 12, 5);
-        ctx.strokeStyle = '#6a4a8a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5, 4); ctx.lineTo(5, 4); ctx.moveTo(-5, 10); ctx.lineTo(6, 10); ctx.stroke();
-        ctx.strokeStyle = '#7fae3a'; ctx.lineWidth = 2.2; for (const dx of [-14, 0, 14]) { ctx.beginPath(); for (let q = 0; q <= 4; q++) ctx.lineTo(dx + 6 + Math.sin(t * 5 + q + dx) * 3, -12 - q * 5); ctx.stroke(); }
-      } else {
-        if (now) { ctx.fillStyle = 'rgba(255,214,90,' + (0.4 + 0.25 * Math.sin(t * 20)) + ')'; circle(0, 6, 25); ctx.fill(); }
-        ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-17, 10); ctx.quadraticCurveTo(0, -3, 17, 8); ctx.stroke();
-        for (let n = 0; n < 7; n++) {
-          const u = n / 6, lx = -17 + 34 * u, ly = 10 - Math.sin(u * Math.PI) * 9 - (u > 0.5 ? 2 * (u - 0.5) * 2 : 0);
-          ctx.save(); ctx.translate(lx, ly); ctx.rotate((n % 2 ? 1 : -1) * 0.9 + (u - 0.5));
-          ctx.fillStyle = n % 2 ? '#6fb04a' : '#8fce5e'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, n % 2 ? 7 : -7, 3.4, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-        }
-        ctx.fillStyle = '#3d2a52'; for (const [ox, oy] of [[-6, 9], [5, 6]]) { circle(ox, oy, 3); ctx.fill(); }
-        tthOlyRibbon(0, -4, '#ff8fc7', t + o.x, -1);
-      }
-      ctx.restore();
-      break;
-    }
-    case 'rival': {
-      const run = clamp(o.v / 400, 0, 1), rot = o.wob > 0 ? Math.sin(o.wob * 30) * 0.12 : 0;
-      tthOlyRig(o.x, y, { gal: o.gal, run, rot: rot - o.dir * 0.08, wheel: o.wheel, pal: TTHOLY_PAL.rival, reins: { x: 12, y: -44 },
-        riders() {
-          // a racer in a bronze helmet
-          ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(-8, -56, 20, 30, 7); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#f3d1a8'; circle(3, -62, 9); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#d9a441'; ctx.beginPath(); ctx.arc(3, -64, 10, Math.PI * 0.95, Math.PI * 2.05); ctx.lineTo(13, -58); ctx.lineTo(8, -60); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#c8553d'; ctx.beginPath(); ctx.moveTo(-8, -66); ctx.quadraticCurveTo(-2, -84, 12, -74); ctx.quadraticCurveTo(4, -76, -2, -68); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = C.ink; circle(8, -62, 1.6); ctx.fill();
-          if (o.dir) { ctx.strokeStyle = '#f3d1a8'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(20, -46 + o.dir * 16); ctx.stroke(); }
-        } });
-      // the tell: chevrons blink on the side it will move to
-      if (o.dir) {
-        const a = 0.5 + 0.5 * Math.sin(t * 22), yy = y - 26 + o.dir * 34;
-        ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * a; ctx.strokeStyle = C.ink; ctx.lineWidth = 9;
-        const chev = () => { ctx.beginPath(); for (const dx of [10, 46, 82]) { ctx.moveTo(o.x + dx - 12, yy - o.dir * 8); ctx.lineTo(o.x + dx, yy + o.dir * 4); ctx.lineTo(o.x + dx + 12, yy - o.dir * 8); } ctx.stroke(); };
-        chev(); ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 5; chev(); ctx.restore();
-      }
-      break;
-    }
-    case 'post': {
-      // the turning post: three bronze cones on a stone base, at the wall
-      const by = K.trackTop + 6;
-      ctx.fillStyle = '#e8dcc0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(o.x - 34, by - 22, 68, 24, 5); ctx.fill(); TTA.stones(o.x - 32.5, by - 20.5, 65, 21, 5, '#e8dcc0', { bw: 22, bh: 11, wx: o.x - 34, wy: by - 22 }); rr(o.x - 34, by - 22, 68, 24, 5); ctx.stroke();
-      for (const dx of [-20, 0, 20]) {
-        ctx.fillStyle = dx ? '#c98a3a' : '#d9a441'; ctx.beginPath(); ctx.moveTo(o.x + dx - 8, by - 22); ctx.quadraticCurveTo(o.x + dx - 5, by - 70, o.x + dx, by - (dx ? 96 : 112)); ctx.quadraticCurveTo(o.x + dx + 5, by - 70, o.x + dx + 8, by - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f6d37a'; circle(o.x + dx, by - (dx ? 98 : 114), 4); ctx.fill(); ctx.stroke();
-      }
-      break;
-    }
-    case 'line': {
-      // the lap line's column and its banner
-      const by = K.trackTop + 6;
-      ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillRect(o.x - 8, by - 120, 16, 120); ctx.strokeRect(o.x - 8, by - 120, 16, 120); rr(o.x - 13, by - 128, 26, 9, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#c8553d'; ctx.beginPath(); ctx.moveTo(o.x + 8, by - 118); ctx.lineTo(o.x + 74, by - 112 + Math.sin(t * 7) * 3); ctx.lineTo(o.x + 60, by - 98); ctx.lineTo(o.x + 74, by - 84 + Math.sin(t * 7 + 1) * 3); ctx.lineTo(o.x + 8, by - 80); ctx.closePath(); ctx.fill(); ctx.stroke();
-      text('LAP ' + o.n, o.x + 34, by - 98, 17, '#fff7d6', 'center');
-      break;
-    }
-  }
-}
-// a branch's pole: planted behind its lane, bent over it; bare: the branch was taken
-function tthOlyPoleArt(x, y, bare) {
-  const K = TTHOLY;
-  ctx.fillStyle = 'rgba(70,45,20,0.24)'; ctx.beginPath(); ctx.ellipse(x + 27, y - 28, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
-  for (const [w, c2] of [[7, C.ink], [3.5, '#b8894a']]) { ctx.strokeStyle = c2; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + 26, y - 30); ctx.quadraticCurveTo(x + 30, y - K.hookUp - 34, x, y - K.hookUp - 14); ctx.stroke(); }
-  // (art pass) a lit side on the bent pole, bark rings, twine where it is lashed, a little stone cairn at its foot
-  ctx.strokeStyle = 'rgba(255,236,190,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 25, y - 32); ctx.quadraticCurveTo(x + 28.5, y - K.hookUp - 34, x, y - K.hookUp - 15.5); ctx.stroke();
-  ctx.strokeStyle = 'rgba(90,60,30,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); for (const u of [0.2, 0.45, 0.7]) { const px = (1 - u) * (1 - u) * (x + 26) + 2 * u * (1 - u) * (x + 30) + u * u * x, py = (1 - u) * (1 - u) * (y - 30) + 2 * u * (1 - u) * (y - K.hookUp - 34) + u * u * (y - K.hookUp - 14); ctx.moveTo(px - 2, py - 1); ctx.lineTo(px + 2, py + 1); } ctx.stroke();
-  ctx.fillStyle = '#d9c7a0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1; rr(x + 23, y - 46, 6.5, 6, 1.5); ctx.fill(); ctx.stroke();
-  ctx.lineWidth = 1.6; for (const [sx, sy, sr, sc] of [[x + 20, y - 30, 4.5, '#b9ab94'], [x + 32, y - 30, 4, '#d6c9b0'], [x + 26, y - 34, 3.6, '#c8bba2']]) { ctx.fillStyle = sc; ctx.beginPath(); ctx.ellipse(sx, sy, sr * 1.2, sr * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(sx - 1, sy - 1.4, sr * 0.5, sr * 0.25, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (bare) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y - K.hookUp - 14); ctx.lineTo(x - 3, y - K.hookUp - 6); ctx.stroke(); }
-}
+/* the pictures of this era are in art-olympics.js */
 
 /* ---------- the phase ---------- */
 TTH_PHASES.olympics = {
@@ -1081,85 +670,12 @@ TTH_PHASES.olympics = {
     else tthOlyThief(st, dt);
     tthOlyPlace(st, dt);
   },
-  drawBack(st) {
-    tthScreen(st, () => tthOlyScenery(st, st.cam.x, G.clock));
-    tthOlyGround(st);
-    for (const o of st.ph.obs) if ((o.kind === 'post' || o.kind === 'line') && o.x > st.cam.x - 120 && o.x < st.cam.x + W + 120) tthOlyDrawObj(st, o);
-  },
-  draw(st) {
-    const ph = st.ph, K = TTHOLY, cam = st.cam.x, cl = Math.round(ph.ly), t = G.clock;
-    for (let l = 0; l < 3; l++) {
-      for (const o of ph.obs) {
-        if (o.kind === 'mud' || o.kind === 'post' || o.kind === 'line' || o.x < cam - 200 || o.x > cam + W + 160) continue;
-        if (Math.round(o.kind === 'rival' ? o.ly : o.lane) === l) tthOlyDrawObj(st, o);
-      }
-      if (l === cl) tthOlyDrawChariot(st);
-    }
-    // the tease: the wreath on its rope, the ring at the hook, his lane arrow
-    const ts = ph.tease;
-    if (ts) {
-      const w = tthOlyWreathAt(st), tip = tthOlyTip(ph), near = tthOlyWreathNear(st), R = ph.gold.swing ? K.tease.goldR : K.tease.R;
-      const yk = ts.yank > 0 ? clamp(ts.yank / 0.4, 0, 1) : 0, wx = w.x + (w.px - w.x) * yk, wy = w.y + (w.py - w.y) * yk;
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(w.px, w.py); ctx.lineTo(wx, wy - 10); ctx.stroke();
-      for (let k = ph.ribbons; k < 2; k++) tthOlyRibbon(wx + (k ? 5 : -5), wy + 12, k ? '#ff8fc7' : '#b28dff', t + k, k ? 0.5 : -0.5);
-      tthDrawLoot('wreath', wx, wy, 1.15, t);
-      if (ts.live && ph.mode === 'tease') {
-        ctx.save();
-        ctx.strokeStyle = near ? C.gold : 'rgba(255,255,255,0.85)'; ctx.lineWidth = near ? 5 : 3; ctx.setLineDash(near ? [] : [7, 6]); ctx.lineDashOffset = -t * 24;
-        if (near) { ctx.fillStyle = 'rgba(255,214,90,0.3)'; circle(tip.x, tip.y, R + 4); ctx.fill(); }
-        circle(tip.x, tip.y, R); ctx.stroke(); ctx.setLineDash([]);
-        ctx.restore();
-        if (near) bigText('NOW!', tip.x, tip.y - R - 16, tthBig() ? 26 : 20, C.gold, 1 + 0.1 * Math.sin(t * 20));
-      }
-      if (ts.tell > 0) {
-        const c = st.thief, a = Math.abs(Math.sin(t * 14));
-        bigText(ts.dir < 0 ? '▲' : '▼', c.x - 10, c.y + (ts.dir < 0 ? -150 * c.s - 20 : 34) + ts.dir * a * 8, 34, '#ff5f6d', 1);
-      }
-    }
-  },
-  drawTop(st) {
-    const ph = st.ph;
-    // speed lines in a boost
-    if (ph.boostT > 0 && !reduceMotion) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      for (let k = 0; k < 7; k++) {
-        const h = hash(k, Math.floor(ph.t * 20)), x = st.cam.x + (h % W), y = 330 + ((h >>> 10) % 190), len = 50 + ((h >>> 20) % 70);
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
-      }
-    }
-  },
+  backdrop(st) { return tthOlyBackdrop(st); },
+  drawBack(st) { tthOlyDrawBack(st); },
+  draw(st) { tthOlyDraw(st); },
+  drawTop(st) { tthOlyDrawTop(st); },
   hide: () => true,
-  hud(st) {
-    const ph = st.ph, K = TTHOLY, big = tthBig(), z = big ? 1.4 : 1;
-    if (G.introT > 0 || ph.mode === 'done') return;
-    // the "Catch up!" gauge: one leaf per olive branch
-    const tease = ph.mode === 'tease', label = ph.mode === 'won' ? 'Got it!' : tease ? 'Grab the wreath!' : ph.mode === 'flee' || ph.mode === 'toLine' ? 'To the lap line!' : 'Catch up!';
-    const fs = Math.round(14 * z), h = Math.round(28 * z), pw = Math.round(15 * z), leaves = ph.mode === 'chase' || ph.mode === 'start';
-    ctx.font = tthFont(fs);
-    const lw = ctx.measureText(label).width, w = 18 * z + lw + (leaves ? 10 * z + ph.need * pw : 0) + 12 * z, x = 14, y = H - h - 6;   // bottom left, under the chariot: clear of the core HUD, the news and the hints
-    const sb = st.say ? tthSayBox(st) : null;
-    const under = (!!sb && sb.bx - sb.tw / 2 < x + w + 6 && sb.by - sb.th / 2 < y + h + 6 && sb.by + sb.th / 2 > y - 6) || (st.idle && x + w > W / 2 - 190);   // his speech bubble (or "...is waiting") is over it
-    if (!under) {
-      pill(x, y, w, h);
-      if (tease) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, w, h, h / 2); ctx.stroke(); }
-      text(label, x + 14 * z, y + h / 2 + 0.5, fs, tease || ph.mode === 'won' ? C.gold : C.paper, 'left', 'body');
-    }
-    if (leaves && !under) for (let k = 0; k < ph.need; k++) {
-      const lx = x + 14 * z + lw + 14 * z + k * pw, ly = y + h / 2, on = k < ph.got, pop = on && k === ph.got - 1 && ph.leafT > 0 ? 1 + ph.leafT : 1;
-      ctx.save(); ctx.translate(lx, ly); ctx.rotate(-0.6); ctx.scale(z * pop, z * pop);
-      ctx.fillStyle = on ? '#8fce5e' : 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 4, 8, 0, 0, Math.PI * 2); ctx.fill();
-      if (on) { ctx.strokeStyle = '#3f7f2c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke(); }
-      ctx.restore();
-    }
-    // the turning post: is the chariot slow enough?
-    if (ph.postD < 900 && ph.postD > -40 && ph.mode === 'chase') {
-      const ok = ph.v <= K.skidV, msg = ok ? 'Turn: good speed!' : 'Turn! Rein in!', f2 = Math.round(17 * z);
-      ctx.font = tthLilita(f2);
-      const tw = ctx.measureText(msg).width + 30 * z, th = 30 * z, tx = W / 2 - tw / 2, ty = big ? (st.news ? 124 : 82) : st.news ? 132 : 104;
-      ctx.fillStyle = ok ? 'rgba(63,143,92,0.92)' : 'rgba(200,60,50,0.94)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(tx, ty, tw, th, th / 2); ctx.fill(); ctx.stroke();
-      text(msg, W / 2, ty + th / 2 + 1, f2, '#ffffff', 'center');
-    }
-  },
+  hud(st) { tthOlyHud(st); },
   hudText: st => (st.ph.mode === 'won' || st.ph.mode === 'done' ? 'Lap 3/3' : 'Lap ' + Math.min(3, st.ph.lap + 1) + '/3'),
   progress: st => ({ n: st.ph.mode === 'won' || st.ph.mode === 'done' ? 3 : st.ph.lap, of: 3 }),
   labels: st => (st.ph.driver === 0 ? ['gallop', 'grab'] : ['grab', 'gallop']),
@@ -1183,7 +699,7 @@ tthRoom('olympics', {
   tip: 'One drives: hold right to gallop, up and down change lanes. One grabs: hold the button, let go to snatch!',
   act: { label: 'grab', labels: ['grab', 'gallop'] },
   legend: { pip: 'hold, then let go:', bo: '<kbd>→</kbd> gallop <kbd>←</kbd> rein in <kbd>↑</kbd><kbd>↓</kbd> lanes', pad: 'driver: stick ▶ gallop, ◀ rein in, up / down lanes; grabber: hold, then let go:' },
-  map: TTH_EMPTY_MAP,
+  map: TTH_EMPTY_MAP, noTiles: true, cam: { zoom: 1.14, min: 1, look: 0, pad: [50, 0], leash: false, y: 0.2 },
 });
 
 /* ---------- sounds ---------- */

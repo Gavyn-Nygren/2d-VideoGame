@@ -42,7 +42,7 @@ const TTHE = (() => {
 
   function backdrop(st) {
     const ph = st.ph, cam = st.cam; if (!ph.stone) return false; const K = TTHHENGE, F = ph.fin, d = cl((ph.stone.x - K.start) / (K.endX - K.start), 0, 1), a = cl((d - 0.2) / 0.2, 0, 1), b = cl((d - 0.72) / 0.18, 0, 1), fin = F.stage ? cl(F.stage > 1 ? 1 : F.t / 1.3, 0, 1) : 0; if (ph._sun == null) ph._sun = 0; ph._sun += (fin - ph._sun) * 0.02;
-    S0.d = d; S0.blaze = F.stage === 3 ? cl(F.t / 0.5, 0, 1) : 0; const fx = Cam.sx(ph.XH + 75 - cam.x), u = ph._sun; S0.sx = (690 - 60 * d) * (1 - u) + fx * u; S0.sy = (392 - 250 * Math.min(1, d * 1.5) + (b > 0 ? 190 * b : 0)) * (1 - u) + (Cam.sy(tthHengeBase(ph.XH) - cam.y) - 60 - 16 * F.lift) * u;
+    S0.d = d; S0.blaze = F.stage === 3 ? cl(F.t / 0.5, 0, 1) : 0; const fx = Cam.sx(ph.XH + 75 - cam.x), u = ph._sun; S0.sx = (690 - 60 * d) * (1 - u) + fx * u; S0.sy = (392 - 250 * Math.min(1, d * 1.5) + (b > 0 ? 190 * b : 0)) * (1 - u) + (Cam.sy(tthHengeBase(ph.XH) - cam.y) - 98 - 26 * F.lift) * u;
     TTX.back(b > 0 ? [['ttxPlain', b < 1 ? 1 : 0], ['ttxSunset', b]] : [['ttxDawn', a < 1 ? 1 : 0], ['ttxPlain', a]], cam.x, -(cam.y - 16) * 0.6);
     const m = (p, q, r) => (b > 0 ? B.mix(q, r, b) : B.mix(p, q, a)), n = (p, q, r) => p + (q - p) * a + (r - q) * b;
     Lumen.look({ day: n(0.86, 1, 0.94) + 0.06 * S0.blaze, dayCol: m('#dcdcff', '#fff8e8', '#ffe0c0'), sun: [S0.sx, S0.sy], sunCol: m('#ffd8c0', '#fff0b8', '#ffc870'), rays: n(0.2, 0.4, 0.46) + 0.24 * S0.blaze, mist: n(0.3, 0.1, 0.14), mistY: 410, mistCol: m('#d0d0f4', '#fff6dc', '#ffd8a8'), haze: 0.05, bloom: 0.34, sat: 1.16, shadowTint: m('#262a5a', '#2a3a4a', '#4a1f3a'), lightTint: m('#ffe8e0', '#fff4d8', '#ffe0a8'), vignette: 0.26 }); return true;
