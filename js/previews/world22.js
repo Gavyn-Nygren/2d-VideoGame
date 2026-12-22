@@ -71,86 +71,29 @@ if (typeof definePreview === 'function') {
   // ----- END 22-2 Treasure Diver Rope preview -----
 
   // ----- BEGIN 22-3 Shipwreck Lights preview -----
-  // Inside the dark sunken ship: Pip swims in carrying Glimmer the lantern fish, and its light shows a hidden lever.
-  // Bo pulls it ("Clunk!"), the door slides up; Pip flashes and the grumpy pufferfish behind it says "Eek!" and swims
-  // off; Bo grabs the coins the light shows. Confetti.
-  const pw22wK = (v, t, a, b) => v.ease.inOut(v.seg(t, a, b));
-  // Pip (the lantern) and Bo (the grabber): where they swim
-  const pw22wPip = (v, t) => ({ x: v.lerp(v.lerp(v.lerp(30, 150, pw22wK(v, t, 0, 1.4)), 196, pw22wK(v, t, 3.0, 3.6)), 258, pw22wK(v, t, 4.3, 5.0)), y: v.lerp(v.lerp(96, 78, pw22wK(v, t, 0.4, 1.4)), 104, pw22wK(v, t, 4.3, 5.0)) + Math.sin(t * 2.4) * 2 });
-  const pw22wBo = (v, t) => ({ x: v.lerp(v.lerp(v.lerp(6, 168, pw22wK(v, t, 0.3, 1.7)), 214, pw22wK(v, t, 3.1, 3.7)), 280, pw22wK(v, t, 4.4, 5.2)), y: v.lerp(v.lerp(130, 100, pw22wK(v, t, 0.8, 1.7)), 136, pw22wK(v, t, 4.4, 5.0)) + Math.sin(t * 2.1 + 1) * 2 });
-  const pw22wGlimmer = (v, x, y, t) => {
-    const c = v.ctx;
-    v.fillCircle(x, y, 13, 'rgba(255,250,200,0.45)');
-    c.fillStyle = '#ffc94a'; c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x - 12, y - 4 + Math.sin(t * 9)); c.lineTo(x - 12, y + 4 - Math.sin(t * 9)); c.fill();
-    c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(x, y, 7, 6, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#d99a2a'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 2, y - 5); c.quadraticCurveTo(x + 5, y - 11, x + 9, y - 8); c.stroke();
-    v.fillCircle(x + 9, y - 8, 2.4, '#ffffff');
-    v.fillCircle(x + 3, y - 1, 2.4, '#ffffff'); v.fillCircle(x + 3.6, y - 1, 1.3, '#1c1a36');
-  };
-  const pw22wPuffer = (v, x, y, r, mood) => {
-    const c = v.ctx;
-    c.fillStyle = '#f2a03a'; c.beginPath(); c.moveTo(x + r * 0.8, y); c.lineTo(x + r * 1.4, y - r * 0.4); c.lineTo(x + r * 1.4, y + r * 0.4); c.fill();
-    if (mood === 'eek') { c.strokeStyle = '#c87a1a'; c.lineWidth = 1.4; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; c.beginPath(); c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4)); c.stroke(); } }
-    v.fillCircle(x, y, r, '#ffd25a');
-    v.fillCircle(x - r * 0.35, y - r * 0.2, r * 0.2, '#ffffff'); v.fillCircle(x - r * 0.35, y - r * 0.18, r * 0.1, '#1c1a36');
-    c.strokeStyle = '#7a4a10'; c.lineWidth = 1.4;
-    if (mood === 'grump') { c.beginPath(); c.moveTo(x - r * 0.62, y - r * 0.5); c.lineTo(x - r * 0.15, y - r * 0.38); c.stroke(); c.beginPath(); c.arc(x - r * 0.3, y + r * 0.45, r * 0.18, Math.PI + 0.3, -0.3); c.stroke(); }
-    else if (mood === 'eek') { v.circle(x - r * 0.3, y + r * 0.35, r * 0.12); c.stroke(); }
-    else { c.beginPath(); c.arc(x - r * 0.3, y + r * 0.25, r * 0.2, 0.2, Math.PI - 0.2); c.stroke(); }
-  };
+  // the dark ballroom: two fish-lights, two brave divers, two enormous eyes behind them. Pip's fish flashes: EEK!
   definePreview('Shipwreck Lights', {
-    blurb: 'One carries a glowing lantern fish, one opens the doors in its light.',
-    loop: 6.4, still: 2.2,
+    blurb: 'Pip carries the light, Bo works the claw. Somebody in this wreck steals lamps.',
+    loop: 6, still: 3.1,
     draw(v, t) {
-      const c = v.ctx;
-      // the ship's hull: planks, ribs, a porthole, the floor
-      c.fillStyle = '#5f8fa0'; c.fillRect(0, 0, 320, 180);
-      for (let r = 0; r < 7; r++) { c.fillStyle = r % 2 ? '#578797' : '#5f8fa0'; c.fillRect(0, 24 + r * 20, 320, 20); }
-      c.fillStyle = '#3f6d7e'; for (let x = 40; x < 320; x += 110) c.fillRect(x, 24, 10, 140);
-      c.fillStyle = '#5a3b20'; c.fillRect(0, 0, 320, 24); c.fillStyle = '#77522f'; c.fillRect(0, 16, 320, 8);
-      c.fillStyle = '#9c7c48'; c.fillRect(0, 160, 320, 20); c.fillStyle = '#c7a46a'; c.fillRect(0, 160, 320, 4);
-      v.fillCircle(96, 60, 12, '#e8c35a'); v.fillCircle(96, 60, 9, '#7fd8ea');
-      // the barrel and a sleepy crab
-      c.fillStyle = '#9a6a3e'; v.rr(18, 136, 22, 26, 6); c.fill();
-      c.fillStyle = '#ff7a5c'; c.beginPath(); c.ellipse(128, 160, 9, 6, 0, Math.PI, Math.PI * 2); c.fill();
-      // the bulkhead and its door (slides up once the lever is pulled)
-      const open = pw22wK(v, t, 2.3, 3.0);
-      c.fillStyle = '#77522f'; c.fillRect(226, 24, 18, 40);
-      c.save(); c.beginPath(); c.rect(224, 64, 22, 96); c.clip();
-      c.fillStyle = '#8c6440'; c.fillRect(227, 64 - open * 96, 16, 96); c.fillStyle = '#56606c'; c.fillRect(227, 90 - open * 96, 16, 4); c.fillRect(227, 130 - open * 96, 16, 4);
+      const c = v.ctx, fl = t < 2.7 ? 0 : v.ease.out(v.seg(t, 2.7, 2.86)) * (1 - v.ease.inOut(v.seg(t, 4.5, 5.7))), eek = t > 2.8 && t < 5, eye = v.seg(t, 0.9, 1.3) * (1 - v.seg(t, 5.5, 5.9)), up = Math.sin(t * 1.05) * 4, px = 104 + Math.sin(t * 1.05) * 7, py = 118 + up, bx = 226 - Math.sin(t * 1.05) * 7, by = 124 - up;
+      c.save(); c.translate(160, 90); c.rotate(Math.sin(t * 1.05) * 0.035); c.scale(1.06, 1.06); c.translate(-160, -90);
+      v.pic('wrball', [900, 1080, 1660, 2010], q => { for (const l of WRECKart.list()) if (l[1] < 1660 && l[3] > 900 && l[2] < 2010 && l[4] > 1080 && l[0] < 7) { q.save(); l[5](q); q.restore(); } }, -390, -640 + 12, 0.43);
+      // Snaffle, all of him
+      const sx = 160 + (eek ? Math.sin(t * 46) * 1.2 : 0), sy = 66 + Math.sin(t * 2.1) * 2; v.game(() => { ctx.save(); ctx.translate(sx, sy); ctx.scale(0.52, 0.52); for (let i = 0; i < 6; i++) { const s = i < 3 ? -1 : 1, k = i % 3, P = []; for (let j = 0; j <= 14; j++) { const u = j / 14, w = Math.sin(t * 3.14 - u * 5 + i) * 16 * u; P.push([s * (20 + k * 20 + u * (150 + k * 40) * (eek ? 0.8 : 1)), 50 + Math.sin(u * 3) * (90 - k * 40) - u * u * (k * 56 - 20) + w]); } WRECKdraw.limb(P, 19, 5); } WRECKdraw.head(eek ? 'dazzled' : 'mad', [t < 2 ? -0.6 : 0.6, 0.8], t, eek ? 0.5 : 0); ctx.restore(); });
       c.restore();
-      // hidden things: the lever, the coins (only seen in the light, see the darkness below)
-      const pulled = t > 1.95;
-      c.fillStyle = '#56606c'; v.rr(204, 52, 14, 11, 3); c.fill();
-      c.save(); c.translate(211, 58); c.rotate(pulled ? 0.7 : -0.7); c.fillStyle = '#d9b45a'; c.fillRect(-1.5, -13, 3, 13); v.fillCircle(0, -14, 3.5, '#ff6b6b'); c.restore();
-      const coins = [[262, 120, 4.95], [282, 132, 5.15], [302, 120, 5.35]];
-      for (const [x, y, got] of coins) if (t < got) { const sq = Math.abs(Math.cos(t * 3 + x)); c.fillStyle = '#ffd96b'; c.beginPath(); c.ellipse(x, y, 4.5 * (0.3 + 0.7 * sq), 4.5, 0, 0, Math.PI * 2); c.fill(); }
-      // the grumpy pufferfish behind the door, shooed by the flash
-      const flashT = 3.55, pu = pw22wK(v, t, flashT + 0.35, flashT + 1.3);
-      const px = v.lerp(272, 300, pu), py = v.lerp(100, 40, pu) - Math.sin(pu * Math.PI) * 10;
-      pw22wPuffer(v, px, py, t > flashT && t < flashT + 0.6 ? 14 : 11, t < flashT ? 'grump' : t < flashT + 1.3 ? 'eek' : 'happy');
-      // the darkness: a deep blue all over, with Glimmer's soft light circle (bigger in the flash)
-      const pp = pw22wPip(v, t), bp = pw22wBo(v, t), gx = pp.x + 14, gy = pp.y - 16;
-      const fl = t > flashT ? Math.max(0, 1 - Math.abs(t - flashT - 0.25) / 0.6) : 0;
-      const R = 62 + fl * 90;
-      const g = c.createRadialGradient(gx, gy, 0, gx, gy, R);
-      g.addColorStop(0, 'rgba(8,18,52,0)'); g.addColorStop(0.55, 'rgba(8,18,52,0)'); g.addColorStop(1, 'rgba(8,18,52,0.8)');
-      c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      // plankton specks glow in the dark
-      for (let k = 0; k < 12; k++) v.fillCircle((k * 53 + t * 4) % 320, 34 + (k * 37) % 120, 1.2, 'rgba(200,255,245,' + (0.4 + 0.3 * Math.sin(t * 2 + k)) + ')');
-      // the players (bright on top of the dark), Glimmer, the claw
-      v.hero(1, bp.x, bp.y + 12, { s: 0.85, face: 1, mood: t > 5.4 ? 'joy' : 'happy', shadow: false, rot: Math.sin(t * 2) * 0.05 });
-      const reach = t > 1.6 && t < 2.1 ? 6 : 0;
-      c.strokeStyle = '#d9b45a'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(bp.x + 5, bp.y + 2); c.lineTo(bp.x + 14 + reach, bp.y); c.stroke();
-      v.hero(0, pp.x, pp.y + 12, { s: 0.85, face: 1, mood: t > 5.4 ? 'joy' : 'happy', shadow: false, rot: Math.sin(t * 2.4) * 0.05 });
-      pw22wGlimmer(v, gx, gy, t);
-      if (fl > 0) v.fillCircle(gx, gy, R * 0.6, 'rgba(255,250,210,' + fl * 0.25 + ')');
-      // words
-      if (t > 1.95 && t < 2.8) v.label('Clunk!', 211, 36 - v.seg(t, 1.95, 2.8) * 6, 13, v.c.gold);
-      if (t > flashT + 0.1 && t < flashT + 1.1) v.label('Eek!', px, py - 18, 13, '#ffe27a');
-      if (t > 4.95 && t < 5.9) v.label('+3', 282, 108 - v.seg(t, 4.95, 5.9) * 8, 12, v.c.gold);
-      if (t > 5.3) v.confetti(250, 80, v.seg(t, 5.3, 6.3), 16);
-      if (t < 1.4) v.pill('Glimmer lights the way', 160, 166, { size: 10, col: '#e6fbff' });
+      // the dark, with holes in it
+      const cv = pw22pics.get('dark') || document.createElement('canvas'); if (!pw22pics.has('dark')) { cv.width = 160; cv.height = 90; pw22pics.set('dark', cv); } const q = cv.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 160, 90); q.fillStyle = `rgba(3,7,20,${0.95 - 0.55 * fl})`; q.fillRect(0, 0, 160, 90); q.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of [[px + 14, py - 16, 58 + fl * 230], [bx, by - 6, 34]]) { const g = q.createRadialGradient(x / 2, y / 2, 0, x / 2, y / 2, r / 2); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(0, 0, 160, 90); } c.drawImage(cv, 0, 0, 320, 180);
+      if (eye > 0 && fl < 0.5) for (const s of [-1, 1]) { const blink = t > 1.9 && t < 2 ? 0.1 : 1; c.fillStyle = '#ffdc78'; c.beginPath(); c.ellipse(sx + s * 15.6, sy, 13, 13 * eye * blink, 0, 0, 6.3); c.fill(); v.fillCircle(sx + s * 15.6 + (t < 2 ? -4 : 4), sy + 4, 5.6 * eye * blink, '#1a1030'); v.glow(sx + s * 15.6, sy, 30, '#ffd23f', 0.35 * eye); }
+      // the school, the divers and Glimmer
+      for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 1.047, x = px + Math.cos(a) * (36 + i % 3 * 5), y = py - 6 + Math.sin(a) * (25 + i % 3 * 4), f = Math.sin(a) > 0 ? -1 : 1; v.glow(x, y, 9, '#ffc050', 0.5); c.save(); c.translate(x, y); c.scale(f, 1); c.fillStyle = ['#ffb43c', '#ff9a6c', '#c8dc5a'][i % 3]; c.beginPath(); c.moveTo(-2, 0); c.lineTo(-7, -3.2); c.lineTo(-7, 3.2); c.fill(); c.fillStyle = ['#ffe27a', '#ffd0a0', '#e8ffa0'][i % 3]; c.beginPath(); c.ellipse(0.6, 0, 4.6, 3.1, 0, 0, 6.3); c.fill(); v.fillCircle(2.6, -0.8, 0.9, '#3a2010'); c.restore(); }
+      v.glow(px + 18, py - 18, 26 + fl * 44, '#ffd58a', 0.4 + fl * 0.14);
+      const look = eek ? 'joy' : t > 1.4 && t < 2.7 ? 'wow' : 'happy'; for (const [k, x, y] of [[0, px, py], [1, bx, by]]) { for (const s of [-1, 1]) { c.save(); c.translate(x + s * 3.4, y + 9); c.rotate(0.2 * s + Math.sin(t * 6.28 + s) * 0.35); c.fillStyle = k ? '#4fb4ff' : '#ffb13d'; c.beginPath(); c.moveTo(-2.4, 0); c.lineTo(2.4, 0); c.lineTo(5, 10); c.lineTo(-5, 10); c.closePath(); c.fill(); c.restore(); } v.hero(k, x, y + 11, { s: 0.86, face: k ? -1 : 1, mood: look, shadow: false }); }
+      const tx = bx - 26 - v.ease.out(v.seg(t, 3.1, 3.4)) * (1 - v.ease.inOut(v.seg(t, 4.2, 4.8))) * 18, ty = by - 6 - v.ease.out(v.seg(t, 3.1, 3.4)) * (1 - v.ease.inOut(v.seg(t, 4.2, 4.8))) * 20; c.save(); c.translate(bx - 8, by + 2); const an = Math.atan2(ty - by - 2, tx - bx + 8), dl = Math.hypot(ty - by - 2, tx - bx + 8); c.rotate(an); for (const [w, col] of [[3.4, '#1c2436'], [1.7, '#ffd970']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; for (const s of [-1, 1]) { c.beginPath(); for (let i = 0; i <= 5; i++) c.lineTo(dl * i / 5, (i % 2 ? 1 : -1) * s * 4.5); c.stroke(); } } for (const s of [-1, 1]) for (const [w, col] of [[4.6, '#1c2436'], [2.8, '#5fb8ff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(dl, 0); c.lineTo(dl + 7, s * 5); c.lineTo(dl + 13, s * 1.5); c.stroke(); } c.restore();
+      const gx = px + 18, gy = py - 18; if (fl > 0.05 && t < 4) { c.strokeStyle = `rgba(255,244,200,${fl * (1 - v.seg(t, 3, 4))})`; c.lineWidth = 2.6; c.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = i * 0.524 + 0.2, r = 30 + v.seg(t, 2.7, 3.4) * 40; c.beginPath(); c.moveTo(gx + Math.cos(a) * r * 0.66, gy + Math.sin(a) * r * 0.66); c.lineTo(gx + Math.cos(a) * r, gy + Math.sin(a) * r); c.stroke(); } }
+      v.game(() => { ctx.save(); ctx.translate(gx, gy); ctx.scale(0.66, 0.66); const g2 = WRECKdraw.glow; WRECKdraw.glow = () => {}; try { WRECKdraw.glimmer(0, 0, 1, 0, t, 0, 0); } finally { WRECKdraw.glow = g2; } ctx.restore(); });
+      if (eek && t < 4.2) v.label('EEK!', 236, 38 - v.seg(t, 2.8, 4.2) * 7, 22, '#d8b8ff');
+      for (let i = 0; i < 6; i++) { const k = v.phase(t, 2, i * 0.29); c.strokeStyle = 'rgba(220,240,255,0.5)'; c.lineWidth = 1; v.circle(40 + (i * 53) % 250, 184 - k * 196, 1.4 + (i % 3)); c.stroke(); }
     },
   });
   // ----- END 22-3 Shipwreck Lights preview -----
