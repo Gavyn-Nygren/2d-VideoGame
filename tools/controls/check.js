@@ -2,7 +2,8 @@
 // Checks the ready card and device detection (js/controls.js) in headless Chromium:
 //   every level opens on its ready card from the menus, starts only when every person is ready, and runs after it;
 //   keyboard, controllers (Xbox, PlayStation, unknown), touch and 1-player mode each ready up their own way.
-// Usage: node tools/controls/check.js      (needs Playwright; exit code 1 on a failure)
+// Usage: node tools/controls/check.js [--quick]     (needs Playwright; exit code 1 on a failure; --quick leaves out the
+// walk through every level at the end, which takes three minutes)
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -26,6 +27,7 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
     return page;
   };
   const mode = page => page.evaluate(() => window.__pipbo.G.mode);
+  const begun = page => page.waitForFunction(() => window.__pipbo.G.mode === 'play', null, { timeout: 8000 }).then(() => true, () => false); // (a slow computer paints the level's pictures first)
   const start = (page, name) => page.evaluate(n => { const P = window.__pipbo; P.startLevel(typeof n === 'number' ? n : P.LEVELS.findIndex(l => l.name === n)); }, name);
   const tap = async (page, k, btn, ms = 70) => { await page.evaluate(([k, b]) => { window.__pads[k].down = [b]; }, [k, btn]); await page.waitForTimeout(ms); await page.evaluate(k => { window.__pads[k].down = []; }, k); await page.waitForTimeout(ms); };
   const devs = page => page.evaluate(() => [0, 1].map(k => { const d = window.__pipbo.playerDevice(k); return d.kind + (d.family ? ':' + d.family : ''); }).join(' '));
@@ -43,7 +45,7 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   await page.keyboard.press('KeyF'); await page.keyboard.press('Space'); await page.waitForTimeout(700);
   ok(await mode(page) === 'ready', 'keyboard: more Pip keys do not ready Bo');
   await page.keyboard.down('Enter'); await page.waitForTimeout(900);
-  ok(await mode(page) === 'play', 'keyboard: Bo\'s Enter starts the level');
+  ok(await begun(page), 'keyboard: Bo\'s Enter starts the level');
   ok(await page.evaluate(() => { const P = window.__pipbo; return !P.G.players[1].pendingAct && !P.G.players[1].input.act; }), 'keyboard: the held Enter is not an action in the level');
   await page.keyboard.up('Enter');
   ok(await page.evaluate(() => window.__pipbo.G.players.every(p => p.y >= window.__pipbo.G.level.spawns[p.id].y - 1)), 'keyboard: nobody jumped from the ready press');
@@ -68,7 +70,7 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   await tap(page, 0, 0); await tap(page, 0, 2); await page.waitForTimeout(700);
   ok(await mode(page) === 'ready', 'controllers: Pip\'s controller cannot ready Bo');
   await tap(page, 1, 0); await page.waitForTimeout(800);
-  ok(await mode(page) === 'play', 'controllers: both ready starts the level');
+  ok(await begun(page), 'controllers: both ready starts the level');
   // a key press moves only that player to the keyboard
   await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
   ok(await devs(page) === 'pad:xbox kb', 'mixed: Bo pressing a key shows Bo keys, Pip keeps the Xbox buttons (' + await devs(page) + ')');
@@ -97,11 +99,11 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   await start(page, 'Tug of War'); await page.waitForTimeout(450);
   ok(await page.evaluate(() => document.querySelectorAll('.rdy-duo .pcard').length === 2 && !!document.querySelector('.rdy-duo .pcard.bo.is-ready')), '1 player: the computer is on the card, already ready');
   await tap(page, 0, 0); await page.waitForTimeout(800);
-  ok(await mode(page) === 'play', '1 player: one ready press starts the level');
+  ok(await begun(page), '1 player: one ready press starts the level');
   // 1 player, keyboard: either set of keys readies the person
   await start(page, 'Tug of War'); await page.waitForTimeout(450);
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(800);
-  ok(await mode(page) === 'play', '1 player: the arrow keys ready Pip too');
+  ok(await begun(page), '1 player: the arrow keys ready Pip too');
   ok(await page.evaluate(() => window.__pipbo.btnLabel(0, 'jump')) === '↑', '1 player: prompts follow the keys the person uses');
   ok(!page.errs.length, '1 player: no page errors ' + page.errs.join(' | '));
   await page.close();
@@ -114,10 +116,11 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   await page.tap('[data-act="ready"][data-p="1"]'); await page.waitForTimeout(700);
   ok(await mode(page) === 'ready', 'touch: Bo alone does not start the level');
   await page.tap('[data-act="ready"][data-p="0"]'); await page.waitForTimeout(800);
-  ok(await mode(page) === 'play', 'touch: both taps start the level');
+  ok(await begun(page), 'touch: both taps start the level');
   ok(!page.errs.length, 'touch: no page errors ' + page.errs.join(' | '));
   await page.close();
 
+  if (process.argv.includes('--quick')) { await browser.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0); }
   // --- every level: card up, text present, ready, then half a second of play without an error
   page = await open();
   const bad = await page.evaluate(async () => {
