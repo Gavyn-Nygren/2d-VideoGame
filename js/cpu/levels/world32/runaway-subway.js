@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  /* 32-1 Runaway Subway (MODES.subway): G.mst.zoom says who is the speedster this stretch; the other is the strong hero.
+  /* 32-1 Runaway Subway (MODES.subway): G.mst.zoom says who is the speedster (Pip); the other is the strong hero.
      Both jobs read MODES.subway.plan(st), the same plan the prompts and the HUD chips read.
      SPEEDSTER: runs to the next glowing lever and holds the action to pull it, but only starts a pull when the strong
        hero is under the girder spot (or the girder is already held) and no crate will arrive before the pull is done;
@@ -14,12 +14,12 @@
      With a person partner it says what it needs ("I'm under it, pull!", "Hold it up!"). It can't finish alone: the
      level takes a break after 12 s with no person pressing anything, and the shared idle stop (CPU.idleStop) waits as
      well. Team brains always play at full skill. */
-  const M = () => MODES.subway;
+  const M = () => MODES.subway, K_busy = () => HEROCITY.book.busy();
   // the token this hero should fetch next (null: none, get on with the levers). Tokens of a car sit between its
   // lever and the next car's, so ones behind the next lever were missed; past the last lever, sweep before pulling it.
   function coinFor(st, me, zoom, L) {
     if (!L) return null;
-    const last = st.levers.filter(l => !l.done).length === 1, floor = zoom ? 448 : 228;
+    const last = st.levers.filter(l => !l.done).length === 1, floor = zoom ? MODES.subway.S.ground : MODES.subway.S.roof;
     let best = null, bd = 1e9;
     for (const q of st.toks) {
       if (q.got || q.roof === zoom || (!last && q.x > L.x + 20)) continue;
@@ -31,7 +31,11 @@
   cpuBrain('subway', {
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
-      if (!st || !st.levers || info.intro || st.state !== 'go' || st.waiting) return out;
+      if (!st || !st.levers || info.intro || st.waiting || K_busy()) return out;
+      // the push at the end of the line: tap as fast as a keen person; the leap: float after the tokens
+      if (st.state === 'push') { S.tap = (S.tap || 0) - dt; if (S.tap <= 0) { out.act = 'tap'; S.tap = 0.13 + 0.05 * Math.sin(st.clock * 5 + p.id); } return out; }
+      if (st.state === 'leap') { const job = M().plan(st)[p.id === st.zoom ? 'zoom' : 'lift'], d = job.x - st.run[p.id].x; if (d > 8) out.right = true; else if (d < -8) out.left = true; if (job.flap) out.jump = 'tap'; return out; }
+      if (st.state !== 'go') return out;
       const pl = M().plan(st), me = st.run[p.id], zoom = p.id === st.zoom, job = zoom ? pl.zoom : pl.lift;
       if (me.stun > 0) return out;
       let tx = job.x;
@@ -46,7 +50,7 @@
       if (job.down) out.down = true;
       if (job.jump) out.jump = 'tap';
       // a high token: stop under it and jump straight up
-      if (coin && coin.hi && me.grounded && Math.abs(dx) < 14 && Math.abs(me.vx) < 90 && (zoom ? pl.crateT > 0.5 : pl.pipeT > 0.5)) out.jump = 'tap';
+      if (coin && coin.hi && me.grounded && Math.abs(dx) < 14 && Math.abs(me.vx) < 90 && (zoom ? pl.crateT > 0.8 : pl.pipeT > 0.8)) out.jump = 'tap';
       // a token hanging just ahead: hop for it when nothing is coming and we're not busy
       if (!out.jump && !still && me.grounded && (zoom ? pl.crateT > 0.9 : pl.pipeT > 0.9)) {
         const roof = !zoom, dir = out.right ? 1 : out.left ? -1 : 0;
