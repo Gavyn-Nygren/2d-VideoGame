@@ -28,37 +28,8 @@ LEVELS.push(
   //
   //
   //
-  // ----- BEGIN 26-3 Human Cannonball Tour (mode 'cannonball', js/levels/world26/human-cannonball-tour.js) -----
-  // 26-3 Human Cannonball Tour (mode 'cannonball', team, scrolls right, Gavyn's pick): the cannonball aims (▲ ▼) and
-  // fires (the action), then flaps the cape (▲, 2 a shot) and drifts (◀ ▶) through gold rings and balloons. The driver
-  // parks the safety-net truck (◀ ▶) under the landing ring, catches them, and drives them to the next cannon. 4 cannons
-  // a tour, then swap jobs. Cannon defs: [angle in degrees, items] (items: see the level file).
-  { name: 'Human Cannonball Tour', world: 25, kind: 'team', mode: 'cannonball', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Tour',
-    jobs: {
-      cannonball: { title: 'Cannonball', act: 'fire', legend: '<kbd>W</kbd><kbd>S</kbd> aim, then flap, dive <kbd>A</kbd><kbd>D</kbd> drift in the air',
-        howTo: ['Fire when the net is ready. Fly through the rings!'] },
-      driver: { title: 'Net driver', act: 'beep', legend: '<kbd>A</kbd><kbd>D</kbd> drive the net truck',
-        howTo: ['Park the net under the landing ring.'] },
-    },
-    jobOf: 'fly', jobSwap: 'You swap jobs every show.',
-    tip: 'The driver parks the net under the landing ring. The cannonball aims, fires and flaps through the rings!',
-    act: { label: 'fire', labels: ['fire', 'beep'] },
-    map: W26_STUB_MAP,
-    rooms: [
-      { title: 'Sawdust Alley', fly: 0, look: 'alley', act: { label: 'fire', labels: ['fire', 'beep'] },
-        tip: 'Pip is the cannonball, Bo drives the net truck. Park under the gold ring, then BOOM!',
-        cannons: [[45, ['r0.5']], [50, ['r0.35', 'r0.62']], [42, ['r0.3', 'r0.55', 'r0.75']], [52, ['r0.4', 'r0.7']]] },
-      { title: 'Balloon Garden', fly: 1, look: 'balloon', act: { label: 'fire', labels: ['beep', 'fire'] },
-        tip: 'Swap! Bo flies, Pip drives. Flap the cape ▲ to pop the balloons up high!',
-        cannons: [[48, ['r0.4', 'b0.6-50']], [55, ['b0.3-40', 'r0.5', 'b0.75-45']], [40, ['r0.35', 'b0.55-55', 'r0.8']], [50, ['b0.45-50', 'r0.7']]] },
-      { title: 'The High Rings', fly: 0, look: 'high', act: { label: 'fire', labels: ['fire', 'beep'] },
-        tip: 'Pip flies again! Aim high for the high rings.',
-        cannons: [[62, ['r0.3', 'r0.5', 'r0.7']], [36, ['r0.4', 'b0.6-50']], [58, ['r0.45', 'b0.25-40', 'r0.8']], [66, ['r0.35', 'r0.65']]] },
-      { title: 'The Grand Tour', fly: 1, look: 'grand', act: { label: 'fire', labels: ['beep', 'fire'] },
-        tip: 'The grand tour to the big top! Bo flies, Pip drives.',
-        cannons: [[50, ['r0.3', 'b0.5-50', 'r0.72']], [44, ['r0.4', 'r0.62', 'b0.82-40']], [56, ['b0.35-45', 'r0.55', 'r0.75']], [48, ['r0.3', 'r0.5', 'r0.7', 'b0.85-35']]] },
-    ],
-  },
+  // ----- BEGIN 26-3 Human Cannonball Tour (js/levels/world26/human-cannonball-tour.js) -----
+  HC_DEF,
   // ----- END 26-3 Human Cannonball Tour -----
   //
   //

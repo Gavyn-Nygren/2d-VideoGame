@@ -95,35 +95,33 @@ if (typeof definePreview === 'function') {
   // ----- END 26-2 Clown Car Getaway preview -----
 
   // ----- BEGIN 26-3 Human Cannonball Tour preview -----
-  // BOOM! Pip flies out of a striped cannon, through a gold ring, and Bo's net truck races under and catches Pip.
+  // Out of the cannon, a bell, and down into the net on Bo's truck; both of them over the clouds and along a rainbow; and
+  // the rockets Bo lit at night, burst one after another.
   definePreview('Human Cannonball Tour', {
-    blurb: 'BOOM! Fly through the rings while your partner drives the net truck to catch you.',
-    loop: 5, still: 2.2,
+    blurb: 'One long flight, one fast truck and the biggest cannon in the world.',
+    loop: 9, still: 7.4,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, gr = 150;
-      const g = c.createLinearGradient(0, 0, 0, gr); g.addColorStop(0, '#7ac8f0'); g.addColorStop(1, '#fff0c8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      v.cloud(60, 36, 1); v.cloud(220, 28, 0.8);
-      pw26Tent(v, 180, gr, 90, 70, '#e8443a', '#fff4e6');
-      c.fillStyle = '#e2c38a'; c.fillRect(0, gr, 320, 30);
-      // the cannon
-      c.save(); c.translate(40, gr - 22); c.rotate(-0.8 + (t > 0.8 && t < 1.1 ? 0.06 : 0));
-      c.fillStyle = '#5a5a7a'; v.rr(-10, -9, 36, 18, 6); c.fill(); c.fillStyle = '#e8443a'; c.fillRect(0, -9, 5, 18); c.fillRect(12, -9, 5, 18);
-      c.restore(); v.fillCircle(36, gr - 8, 8, '#3a2a3a');
-      // the flight
-      const u = v.seg(t, 0.9, 3.0), px = v.lerp(56, 250, u), py = v.lerp(gr - 40, gr - 30, u) - Math.sin(u * Math.PI) * 100;
-      // the ring
-      c.save(); c.translate(150, gr - 128); c.scale(0.45, 1); c.strokeStyle = v.c.gold; c.lineWidth = 6; v.circle(0, 0, 18); c.stroke(); c.restore();
-      if (t < 0.9) v.hero(0, 48, gr - 30, { s: 0.55 });
-      else if (u < 1) { c.save(); c.translate(px, py); c.rotate(Math.atan2(Math.cos(u * Math.PI) * -100, 194) + Math.PI / 2); v.hero(0, 0, 8, { s: 0.6 }); c.restore(); }
-      if (t > 0.85 && t < 1.5) { v.label('BOOM!', 70, 70, 16, '#ffffff'); v.puff(56, gr - 40, v.seg(t, 0.85, 1.5)); }
-      if (u > 0.48 && u < 0.62) v.sparkle(150, gr - 128, (u - 0.48) / 0.14, v.c.gold, 12);
-      // the truck races under the landing
-      const tx = v.lerp(120, 250, e.out(v.seg(t, 0.6, 2.6)));
-      c.fillStyle = '#e8443a'; v.rr(tx - 30, gr - 16, 60, 10, 3); c.fill(); v.rr(tx + 28, gr - 26, 20, 20, 4); c.fill();
-      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(tx - 28, gr - 34); c.quadraticCurveTo(tx, gr - 26 + (t > 3 && t < 3.4 ? 6 : 0), tx + 26, gr - 34); c.stroke();
-      v.hero(1, tx + 38, gr - 10, { s: 0.42 });
-      for (const wx of [tx - 20, tx + 20, tx + 40]) v.fillCircle(wx, gr - 5, 6, '#2a2a3a');
-      if (t >= 3.0) { v.hero(0, tx, gr - 30 - v.hop(v.seg(t, 3.0, 3.6), 16) * -1 + v.hop(v.seg(t, 3.0, 3.6), 16), { s: 0.55, mood: 'joy' }); v.label('Boing!', tx, 70, 15, v.c.gold); v.confetti(tx, gr - 50, v.seg(t, 3.0, 5)); }
+      const c = v.ctx, e = v.ease, K = 0.4, part = t < 3.1 ? 0 : t < 5.9 ? 1 : 2, u = part === 0 ? t : part === 1 ? t - 3.1 : t - 5.9, road = 150;
+      v.scene(['w26gold', 'w26clouds', 'w26show'][part], u * 90 + part * 260, { y: part === 1 ? 0 : 6 });
+      const pip = (x, y, rot, s, o = {}) => { c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); c.fillStyle = '#43182c'; c.beginPath(); c.moveTo(-5, -5); c.quadraticCurveTo(-26, 2 + Math.sin(t * 15) * 5, -48, -4 + Math.sin(t * 13) * 7); c.lineTo(-44, 14 + Math.sin(t * 13 + 1) * 7); c.quadraticCurveTo(-24, 14, -4, 7); c.fill(); c.fillStyle = '#e8303a'; c.beginPath(); c.moveTo(-5, -3); c.quadraticCurveTo(-26, 4 + Math.sin(t * 15) * 5, -45, -2 + Math.sin(t * 13) * 7); c.lineTo(-42, 11 + Math.sin(t * 13 + 1) * 7); c.quadraticCurveTo(-24, 12, -4, 5); c.fill(); c.restore(); v.hero(0, x, y + 13 * s, Object.assign({ s, shadow: false, air: true, rot: o.up || 0 }, o)); v.game(() => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); MODES.cannonball.helmet(ctx, 1); ctx.restore(); }); };
+      const truck = (x, y, rot, dip, k = K, o = {}) => {
+        v.pic('hctb', [-120, -170, 160, 20], q => P26.truck(q, 'back'), x, y, k, { rot }); const at = (X, Y) => [x + (X * Math.cos(rot) - Y * Math.sin(rot)) * k, y + (X * Math.sin(rot) + Y * Math.cos(rot)) * k]; c.lineCap = 'round'; for (const [a, b] of [[-84, -98], [32, 56], [-52, 20], [2, -62]]) for (const [w, col] of [[8, '#43243c'], [4.4, '#c8ccd8']]) { c.strokeStyle = col; c.lineWidth = w * k; c.beginPath(); c.moveTo(...at(a, -60)); c.lineTo(...at(b, -86)); c.stroke(); }
+        const s = at(58, -40); v.hero(1, s[0], s[1], Object.assign({ s: k * 1.36, pose: 'sit', shadow: false, rot, mood: 'happy' }, o)); v.pic('hctf', [-120, -170, 160, 20], q => P26.truck(q, 'front'), x, y, k, { rot }); const n = at(-20, -98); v.pic('hctr', [-110, -30, 110, 30], q => P26.truck(q, 'ring'), n[0], n[1], k, { rot }); v.game(() => { ctx.save(); ctx.translate(n[0], n[1]); ctx.rotate(rot); ctx.scale(k, k); P26.cloth(ctx, 88, dip, false); ctx.restore(); }); for (const wx of [-64, 4, 98]) { const w = at(wx, -19); v.pic('hctw', [-25, -25, 25, 25], q => P26.wheel(q, 20), w[0], w[1], k, { rot: t * 12 }); }
+      };
+      const lane = (a, b, l) => { c.fillStyle = a; c.fillRect(0, road, 320, 40); c.fillStyle = b; c.fillRect(0, road - 6, 320, 6); c.fillStyle = l; c.fillRect(0, road - 1, 320, 4); };
+      if (part === 0) {
+        lane('#8a5c3c', '#8cba52', '#e6c188'); const s = Math.max(0, u - 0.6) * 118, f = v.seg(u, 0.6, 2.05), f2 = v.seg(u, 2.05, 3.1), bx = 196 - s * 0.5, x = f2 ? v.lerp(196, 236, f2) : v.lerp(64, 196, f), y = f2 ? 104 - Math.sin(f2 * 2.2) * 74 : v.lerp(74, 104, f) - Math.sin(f * 3.14) * 46, hit = f > 0.52;
+        v.pic('hcts', [-150, -190, 150, 12], q => P26.tent(q, 0, 0, 260, 168, { n: 13, flag: '#2f9aa6' }), 30 - s * 0.8, road - 4, 0.62); v.pic('hcst', [-65, -330, 65, 14], q => P26.strikerTall(q, 300), bx, road, 0.36); v.pic('hcbr', [-40, -40, 40, 40], q => P26.brass(q, 29), bx, road - 118, 0.44, { rot: hit ? Math.sin((f - 0.52) * 40) * (1 - f) : 0 });
+        c.save(); c.translate(50 - s, 0); c.fillStyle = '#d8393c'; v.rr(-26, 118, 52, 32, 3); c.fill(); c.fillStyle = '#fff0d4'; for (let i = 0; i < 4; i++) c.fillRect(-20 + i * 12, 118, 5, 32); c.restore(); v.pic('hcg', [-80, -60, 150, 60], q => P26.barrel3(q, 74, 25, '#d8393c', '#fff0d4'), 48 - s, 108, 0.5, { rot: -0.86 }); v.pic('hcgw', [-40, -40, 40, 40], q => P26.bigWheel(q, 28), 45 - s, 118, 0.5);
+        truck(v.lerp(150, 204, e.inOut(v.seg(u, 0.5, 2))), road, 0, f2 && f2 < 0.3 ? 30 * (1 - f2 / 0.3) : 6, K, { mood: f2 ? 'joy' : 'wow' }); if (u > 0.6) pip(x, y, f2 ? -0.5 + f2 * 0.6 : -0.7 + f * 1.3, 0.66, { mood: hit ? 'joy' : 'wow', pose: f2 ? 'cheer' : undefined }); else v.hero(0, 66, 88, { s: 0.5, shadow: false }); if (u > 0.55 && u < 1.5) { v.label('BOOM!', 50, 46 - e.out(v.seg(u, 0.55, 0.9)) * 12, 19, '#fff0c4'); v.puff(68 - s, 88, v.seg(u, 0.55, 1.4)); } if (hit && f2 < 0.4) { v.sparkle(bx, road - 118, v.seg(f, 0.52, 1), v.c.gold, 12); }
+      } else if (part === 1) {
+        v.pic('hcrb', [-20, -150, 340, 30], q => { ['#ff5a4c', '#ff9a3c', '#ffd84a', '#7ad46a', '#4ab4e8', '#7a7ae0'].forEach((col, i) => { q.strokeStyle = col; q.lineWidth = 5.4; q.beginPath(); for (let j = 0; j <= 30; j++) q.lineTo(j / 30 * 320, -Math.sin(j / 30 * 3.14) * 120 + i * 5); q.stroke(); }); }, 60 - u * 18, 128, 0.86); const k = v.seg(u, 0.35, 2.7), X = 60 - u * 18 + k * 275, Y = 128 - Math.sin(k * 3.14) * 103 - 10; truck(110 + u * 26, 158 - Math.abs(Math.sin(u * 2.2)) * 16, Math.sin(u * 4.4) * -0.07, 5, K, { mood: 'happy' });
+        v.pic('hccl', [-190, -50, 190, 60], q => { const L = []; for (let i = 0; i < 15; i++) L.push([-170 + i * 24, 6 + (i * 7) % 11, 24 + (i * 5) % 14]); P26.heap(q, L, ['#ffffff', '#ffd2c0', '#a874a8'], -24, 60); }, 80 - (u * 70) % 60, 172, 0.72); v.pic('hccl', [-190, -50, 190, 60], null, 300 - (u * 70) % 60, 174, 0.72); v.pic('hccl', [-190, -50, 190, 60], null, 58 - u * 18, 138, 0.24); v.pic('hccl', [-190, -50, 190, 60], null, 336 - u * 18, 138, 0.24); pip(X, Y, Math.cos(k * 3.14) * -0.75, 0.66, { mood: 'joy' }); for (let i = 0; i < 6; i++) { const w = (t * 1.6 + i / 6) % 1; c.fillStyle = `rgba(255,255,255,${1 - w})`; v.circle(X - 14 - w * 44, Y + 8 + Math.sin(i * 5 + t * 6) * 6 + w * 10, 2.4 * (1 - w) + 0.6); c.fill(); }
+      } else {
+        lane('#2c2438', '#3a6460', '#8a7a88'); const L = [[96, 62, 0.5, 0], [172, 44, 1.15, 4], [248, 58, 1.8, 2]], hop = u < 0.5 ? 0 : u < 1.15 ? 1 : u < 1.8 ? 2 : 3, P = [[30, 128], [96, 62], [172, 44], [248, 58], [300, 96]], a = P[hop], b = P[hop + 1], w = v.seg(u, [0, 0.5, 1.15, 1.8][hop], [0.5, 1.15, 1.8, 2.9][hop]), px = v.lerp(a[0], b[0], w), py = v.lerp(a[1], b[1], w) - Math.sin(w * 3.14) * (hop === 3 ? 6 : 26);
+        for (const [x, s, k] of [[60, '#e0453c', 0.5], [236, '#2f9aa6', 0.56]]) v.pic('hcn' + s, [-150, -190, 150, 12], q => P26.tent(q, 0, 0, 250, 160, { n: 13, a: s }), x, road - 4, k); v.game(() => { for (const [x, y, t0, k] of L) if (u > t0) P26.burst(ctx, x, y, (u - t0) * 1.1, 52, k); }); for (const [x, y, t0, k] of L) if (u < t0) { v.pic('hcrk' + k, [-30, -62, 30, 78], q => P26.rocket(q, k), x, y + 12, 0.5); v.glow(x, y + 44, 12, '#ffc070', 0.8); }
+        truck(118 + u * 24, road, 0, 5, K, { mood: 'wow' }); v.glow(px, py, 22, '#fff0cc', 0.4); pip(px, py, hop === 3 ? 0.3 : -0.4, 0.66, { mood: 'fierce', pose: 'cheer' }); if (u > 1.2 && u < 2.7) v.label('Kaboom!', 172, 96, 15, '#ffe27a');
+      }
     },
   });
   // ----- END 26-3 Human Cannonball Tour preview -----
