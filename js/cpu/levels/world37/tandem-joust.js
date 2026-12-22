@@ -2,55 +2,19 @@
 'use strict';
 
 (() => {
-  /* 37-2 Tandem Joust Run (MODES.tandemjoust): G.mst.rider rides, the other holds the lance. Both jobs read
-     MODES.tandemjoust.plan(st), the same plan the prompts and the HUD chips read.
-     RIDER: gallops (cantering for crowd crossings; mud slows it anyway), jumps ground things at plan.ride.jumpAt and
-       holds the button for the jump length the plan asks for, holds ▼ under beams and ropes. It only jumps for the
-       ground (so it never jumps into a low target), and the script never puts a low target inside a jump.
-       With a person as lancer who has not couched for a while, it canters into quintains so a miss is only a pat.
-     LANCER: sets the height for the next target early (the plan allows for the air step at contact), decides it once
-       per target (it changes only when a straw knight switches), couches 0.42 s before contact and lets go at once
-       after, lowers to middle for beams and lifts off low before landing on rough ground. Height steps are pressed one
-       at a time (a tap each 0.16 s), like a person.
-     It can't finish alone: the level takes a break after 12 s with no person pressing anything. */
-  const M = () => MODES.tandemjoust;
+  /* 37-2 Tandem Joust Run (MODES.tandemjoust): Pip rides, Bo has the lance, the whole way. Both read
+     MODES.tandemjoust.plan(st), the same plan the prompts read.
+     PIP: gallops, jumps when the plan says so (and holds the button for a long jump), ducks, kicks who comes from behind.
+     BO: brings the point to the next ring or mark and thrusts when it is in reach.
+     It can't finish alone: the ride waits after 12 s with no person pressing anything. */
+  const plan = st => MODES.tandemjoust.plan(st);
   cpuBrain('tandemjoust', {
-    reset(s) { s.hold = 0; s.stepT = 0; s.lastCouchT = -99; s.held = false; },
+    reset(s) { s.tapT = 0; s.long = 0; },
     think(s, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.lance || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), L = st.lance;
-      if (p.id === st.rider) {
-        const Rd = pl.ride;
-        let speed = Rd.speed;
-        // a person lancer who isn't couching: canter into quintains (a miss at a canter is only a pat)
-        if (!info.partnerCpu) {
-          if (L.couch) s.lastCouchT = st.T;
-          const q = pl.ahead.find(a => a.kind === 'quintain' && a.t < 2);
-          if (q && st.T - s.lastCouchT > 6) speed = 'canter';
-        }
-        // (never change pace in the air: it changes how far the jump carries)
-        if (st.air) { /* keep the pace */ }
-        else if (speed === 'gallop' && !st.gal) out.right = true;
-        else if (speed === 'canter' && st.gal) out.left = true;
-        if (Rd.duck) out.down = true;
-        else if (st.air) { if (st.air.held && st.air.t < Rd.len - M().S.jump0 - 0.01) out.jump = true; }
-        else if (Rd.jump) out.jump = 'tap';
-        return out;
-      }
-      // ---- the lancer
-      const Ln = pl.lance;
-      s.stepT -= dt;
-      if (L.set !== Ln.h && s.stepT <= 0) { if (Ln.h > L.set) out.jump = 'tap'; else out.down = true; s.stepT = 0.16; }
-      else if (s.stepT > 0.08 && s.stepT < 0.16 && out.down === undefined) { /* let the key go between taps */ }
-      if (Ln.couch && L.tired <= 0) out.act = true;
-      if (!info.partnerCpu) {
-        const g = pl.ahead.find(a => a.kind === 'ground' && a.t < 0.8 && a.t > 0);
-        const bm = pl.ahead.find(a => a.kind === 'beam' && a.t < 0.6);
-        if (bm && !st.duck) cpuSay(p, 'Duck!', 1);
-        else if (g && !st.air) cpuSay(p, 'Jump!', 1);
-      }
-      return out;
+      const out = {}, st = info.mst; if (!st || !st.items || info.intro || st.waiting) return out; const P = plan(st), tap = gap => { if (s.tapT <= 0) { out.act = 'tap'; s.tapT = gap; } }; s.tapT -= dt; s.long -= dt;
+      if (st.state === 'mill') { if ((p.id ? P.o : P.p).act) tap(0.3); return out; } if (st.state !== 'go' && st.state !== 'fly') return out;
+      if (p.id === 0) { const q = P.p; if (q.act) tap(0.3); if (q.kick) tap(0.4); if (q.duck) { out.down = true; return out; } if (q.jump) { out.jump = q.hold ? true : 'tap'; s.long = q.hold ? 0.3 : 0; } else if (s.long > 0) out.jump = true; if (q.slow) out.left = true; else if (q.fast) out.right = true; return out; }
+      const q = P.o; if (q.act) tap(0.3); if (q.dir > 0) out.up = true; else if (q.dir < 0) out.down = true; return out;
     },
   });
 })();
