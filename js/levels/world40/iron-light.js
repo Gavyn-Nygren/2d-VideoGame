@@ -23,6 +23,7 @@ const IRON_LIGHT = {
 };
 IRON_LIGHT.plate = (set, i) => { const S = IRON_LIGHT.sets[set], n = S.length; return S[((Math.round(i) % n) + n) % n]; };
 IRON_LIGHT.forget = () => { for (const k in IRON_LIGHT.sheets) { const c = IRON_LIGHT.sheets[k]; c.width = c.height = 0; delete IRON_LIGHT.sheets[k]; } };
+KEPT.push(IRON_LIGHT.forget);
 IRON_LIGHT.pools = (key, x, y, w, h, list, a = 1) => {
   let c = IRON_LIGHT.sheets[key];
   if (!c) {
