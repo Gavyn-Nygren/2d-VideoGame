@@ -5,7 +5,7 @@
    Inside the round library tower, floor after floor of shelves, scrolling UP. One floats a stone slab with their wand,
    the other rides it up, and books keep escaping.
 
-   THE TWO JOBS (room field `first` is the first LIFTER; they swap at floors 3 and 5, when Thimblewick poofs them)
+   THE TWO JOBS (room field `first` is the LIFTER; each keeps the job for the whole class)
    - LIFTER (stands on a balcony, action word "lift"): HOLD the action to raise the slab (WIZLIFT.slab.up px/s); let go
      and it sinks slowly (slab.sink px/s) down to the floor's stone lip. While the action is held, LEFT / RIGHT slide the
      slab along its glowing track instead (it holds its height while sliding; the lifter stays put). A FOCUS meter drains over 6 s of lifting and refills in
@@ -20,12 +20,12 @@
    SIX FLOORS, each adding one thing:
      1 The Reading Room      plain: ledges and books
      2 The Arch              a shelf wall with a low arch: the slab rides through on a rail; the rider must DUCK
-                             (hold down) or the slab won't go in ("Duck!")
-     3 The Chandelier        a chandelier swings across the middle (swap jobs first)
+                             (hold down) or the slab won't go in ("Duck!"); the switch folds the wall away
+     3 The Chandelier        a chandelier swings across the middle
      4 Two Slabs             the first track ends half-way up: the rider jumps across to a second slab on its own
                              track (the lifter's wand works the slab nearest the rider)
      5 Sliding Ladders       library ladders slide along their rails across the shelves: a lane lights up and a "!"
-                             shows 1 s ahead; a rider in the lane is knocked off (swap jobs first)
+                             shows 1 s ahead; a rider in the lane is knocked off
      6 The Book Flock        the books swarm the rider and nudge them toward the slab's edge until grabbed
    At the top, the sixth switch opens the roof hatch: both up onto the roof garden to finish.
 
@@ -45,20 +45,19 @@ const WIZLIFT = {
   chand: { x: 440, len: 200, amp: 0.95, period: 3.2, r: 24 },
   ladder: { every: 4.2, warn: 1.1, cross: 1.3, band: 46 },
   flock: { near: 150, push: 70 },
-  swapAt: [2, 4], goldT: 30,
+  goldT: 30,
 };
 // per floor: ledges [x0, x1, height over the floor's base], the switch [x, height], books [cx, height, r]
 const WIZLIFT_FLOORS = [
   { name: 'The Reading Room', ledges: [[640, 780, 150], [600, 780, 330]], sw: [740, 330], books: [[320, 110, 36], [430, 190, 30], [300, 280, 34], [700, 220, 30], [520, 120, 28], [380, 340, 30], [540, 300, 26]] },
   // (the low ledge on the right is level with the arch's rail: the slab rides through, the rider steps across)
-  { name: 'The Arch', ledges: [[600, 860, 252], [660, 860, 330]], sw: [790, 330], books: [[330, 130, 32], [300, 300, 30], [420, 200, 28], [620, 290, 30], [760, 280, 28], [720, 400, 30], [380, 60, 26]] },
+  { name: 'The Arch', ledges: [[600, 950, 252], [600, 950, 330]], sw: [790, 330], books: [[330, 130, 32], [300, 300, 30], [420, 200, 28], [620, 290, 30], [760, 280, 28], [720, 400, 30], [380, 60, 26]] },
   { name: 'The Chandelier', ledges: [[640, 780, 160], [600, 780, 330]], sw: [740, 330], books: [[310, 120, 30], [500, 160, 32], [300, 320, 30], [440, 280, 28], [700, 240, 28], [560, 340, 26], [360, 220, 30]] },
   { name: 'Two Slabs', ledges: [[820, 950, 200], [800, 950, 340]], sw: [900, 340], books: [[320, 110, 30], [430, 160, 30], [660, 280, 30], [720, 340, 28], [880, 270, 28], [380, 60, 26], [650, 200, 28]] },
   { name: 'Sliding Ladders', ledges: [[820, 950, 160], [800, 950, 330]], sw: [900, 330], books: [[650, 90, 30], [700, 190, 30], [640, 300, 30], [770, 250, 28], [880, 90, 28], [720, 350, 26], [880, 230, 26]] },
   { name: 'The Book Flock', ledges: [[820, 950, 170], [800, 950, 330]], sw: [900, 330], books: [[660, 120, 34], [720, 200, 34], [650, 280, 32], [760, 330, 30], [880, 240, 28], [700, 60, 30], [880, 110, 28]] },
 ];
-const WIZLIFT_C = { wall: '#3a2f5a', wallDk: '#2a2144', shelf: '#6e4a2a', shelfDk: '#4a2f18', spine: ['#c95a4a', '#4a7ac9', '#c9a24a', '#5aa86a', '#9a5ac9', '#e08a3c'],
-  slab: '#8a86a8', slabDk: '#5a5678', slabLt: '#b0acc8', track: 'rgba(181,140,255,0.45)', brass: '#d9a441', brassDk: '#8a6420', book: ['#d9485a', '#3c78d8', '#e0a43c', '#4aa86a', '#9a5ac9'] };
+const WIZLIFT_BOOKS = ['#d9485a', '#3c78d8', '#e0a43c', '#4aa86a', '#9a5ac9'];
 
 const wizLiftBase = k => WIZLIFT.base0 - k * WIZLIFT.FH;
 // the slab rect for collisions (top-left x, top y)
@@ -70,7 +69,7 @@ function wizLiftSetup(st, L) {
   ph.floor = 0; ph.open = [false, false, false, false, false, false]; ph.got = [0, 0, 0, 0, 0, 0];
   ph.focus = 1; ph.tired = false; ph.gold = 0; ph.t = 0; ph.held = false; ph.ladT = 2; ph.lanes = []; ph.duckMsg = 0;
   ph.books = [];
-  WIZLIFT_FLOORS.forEach((f, k) => f.books.forEach((b, i) => ph.books.push({ floor: k, cx: b[0], cy: wizLiftBase(k) - b[1], r: b[2], a: i * 1.7 + k, w: 0.9 + ((i * 7 + k) % 5) * 0.12, got: false, x: b[0], y: wizLiftBase(k) - b[1], col: WIZLIFT_C.book[(i + k) % 5] })));
+  WIZLIFT_FLOORS.forEach((f, k) => f.books.forEach((b, i) => ph.books.push({ floor: k, cx: b[0], cy: wizLiftBase(k) - b[1], r: b[2], a: i * 1.7 + k, w: 0.9 + ((i * 7 + k) % 5) * 0.12, got: false, x: b[0], y: wizLiftBase(k) - b[1], col: WIZLIFT_BOOKS[(i + k) % 5] })));
   // the slabs: the first rests on the ground floor; the second waits at the bottom of its track
   ph.slabs = K.tracks.map((tr, i) => ({ i, x: i ? tr.x0 : 300, y: wizLiftLo(ph, i), dx: 0, dy: 0, lit: 0 }));
   wizLiftBuild(ph);
@@ -149,7 +148,6 @@ function wizLiftStep(st, dt) {
   ph.t += dt;
   if (st.idle) { wizLiftCoast(st, dt); return; }
   ph.gold = Math.max(0, ph.gold - dt); ph.duckMsg = Math.max(0, ph.duckMsg - dt);
-  if (ph.poof) { ph.poof -= dt; if (ph.poof <= 0) ph.poof = 0; for (const p of ps) { p.vx = 0; p.vy = 0; } wizLiftCam(st, dt); return; }
   // --- the lifter's wand ---
   const s = wizLiftActive(ph), lfOnSlab = lf.ground && lf.ground.slab;
   const holding = !!lf.input.act && lf.grounded && !lfOnSlab && Math.abs(s.y - (lf.y + lf.h)) < K.reach;
@@ -217,6 +215,7 @@ function wizLiftStep(st, dt) {
 // floor 2's arch: the first slab only goes through the opening on its rail, and not with a standing rider on it
 function wizLiftArch(st, sl, nx, ny) {
   const ph = st.ph, K = WIZLIFT, A = K.arch, w = K.slab.w, h = K.slab.h, o = ph.archOpen, railY = o.y1 - h;
+  if (ph.open[1]) return [nx, ny];   // (the switch has folded the wall away)
   const inX = (x) => x + w > A.x0 && x < A.x1;
   const room = 34;   // a slab under the wall stops this far below it (room for a rider)
   const band = ny + h > ph.archWall[0].y0 && ny < ph.archWall[1].y1 + room;
@@ -259,6 +258,7 @@ function wizLiftOpen(st, k) {
   const ph = st.ph;
   ph.open[k] = true; Sfx.play('wizLiftSwitch');
   for (const r of ph.stairs) if (r.floor === k) r.off = false;
+  if (k === 1) for (const r of ph.archWall) r.off = true;   // floor 2: the bookcase wall folds away, so the slab can come back
   if (k === 5) { ph.roof.off = false; wizNews(st, 'The roof hatch is open! Both of you, up onto the roof!'); }
   else wizNews(st, 'Click! The stairs unfold. Up to the next balcony, ' + NAMES[ph.lift] + '!');
   wizHint(st, ph.lift, 'Climb the stairs! ' + wizKey(ph.lift, 'jump'), { cpu: 'Climbing up!' });
@@ -269,19 +269,6 @@ function wizLiftNextFloor(st) {
   const f = WIZLIFT_FLOORS[ph.floor];
   wizNews(st, 'Floor ' + (ph.floor + 1) + ': ' + f.name + '!');
   ph.safe[0] = { x: 70, y: wizLiftBase(ph.floor) };
-  if (K.swapAt.includes(ph.floor)) {
-    // Thimblewick poofs them into each other's places: the old rider onto the balcony, the old lifter onto the slab
-    [ph.lift, ph.ride] = [ph.ride, ph.lift];
-    const lf = ps[ph.lift], rd = ps[ph.ride], sl = ph.floor >= 3 ? ph.slabs[1] : ph.slabs[0];
-    if (ph.floor >= 3 && sl.y > wizLiftBase(ph.floor) - 40) sl.y = Math.max(wizLiftHi(ph, 1), wizLiftBase(ph.floor) - 40);
-    puff(lf.x + lf.w / 2, lf.y + lf.h / 2, 12, 'rgba(181,140,255,0.9)'); puff(rd.x + rd.w / 2, rd.y + rd.h / 2, 12, 'rgba(181,140,255,0.9)');
-    Object.assign(lf, { x: 70 - lf.w / 2, y: wizLiftBase(ph.floor) - lf.h, vx: 0, vy: 0, grounded: true, ground: null });
-    Object.assign(rd, { x: sl.x + 55 - rd.w / 2, y: sl.y - rd.h, vx: 0, vy: 0, grounded: true, ground: null });
-    ph.safe = [{ x: 70, y: wizLiftBase(ph.floor) }, { x: sl.x + 55, y: sl.y, slab: true }]; ph.stand = [wizLiftBase(ph.floor), sl.y];
-    ph.poof = 0.5; ph.focus = 1; ph.tired = false;
-    wizSwap(st); Sfx.play('wizLiftPoof');
-    wizSay(st, 'Poof! Swap places. Fair\'s fair.', 2.2);
-  }
   ph.ledgeSafe = null;
 }
 function wizLiftFell(st, p, k) {
@@ -298,7 +285,7 @@ function wizLiftFell(st, p, k) {
   ph.stand[1] = to.y;
   if (wizOops(st, p, { word: 'Flump!', to, kind: 'fall' })) {
     wizStats(st).falls++; Sfx.play('wizLiftFlump');
-    for (let n = 0; n < 6; n++) burst(sp.x, sp.y - 6, WIZLIFT_C.book[n % 5], 2);
+    for (let n = 0; n < 6; n++) burst(sp.x, sp.y - 6, WIZLIFT_BOOKS[n % 5], 2);
     const n = wizMiss(st, 'f' + ph.floor);
     if (n >= WIZ.goldAfter && wizGoldOnce(st, 'bookmark' + ph.floor, 'Gold bookmark! Lifting tires half as fast for 30 s.')) ph.gold = WIZLIFT.goldT;
     else if (n === 1) wizSay(st, 'Soft landing. That\'s what the books are for.', 2.2);
@@ -395,13 +382,15 @@ function wizLiftPlan(st) {
       // the rider is off the slab: fetch them (the slab's top level with their feet, beside them)
       const rx = rd.x + rd.w / 2; gx = rx;
       tx = rx < tr.x0 ? tr.x0 : rx > tr.x1 + w ? tr.x1 : rx - w / 2; ty = rd.y + rd.h + 2;
+      // a slab that can't come down to them (its lip is higher) waits beside their ledge, not over their head
+      const g = rd.ground, hiY = clamp(ty, wizLiftHi(ph, s.i), Math.max(wizLiftLo(ph, s.i), s.y)); if (g && g.kind === 'ledge' && Math.min(hiY, wizLiftLo(ph, s.i)) < rd.y + rd.h - 20) tx = g.x0 > tr.x0 + w ? Math.min(tx, g.x0 - w - 6) : Math.max(tx, g.x1 + 6);
     } else {
       tx = goal.x - w / 2; ty = goal.y + 10;
       if (goal.kind === 'switch' || goal.kind === 'roof') ty = goal.y + 4;
       if (goal.via) { ty = goal.via.y; tx = goal.x > tr.x1 ? tr.x1 : tr.x0; }
       if (k === 3 && s.i === 0 && goal.x > 560) { tx = tr.x1; ty = wizLiftHi(ph, 0); }   // floor 4: the first slab up to the hand-over
     }
-    if ((k === 1 || (k === 2 && s.y + K.slab.h > ph.archWall[0].y0 - 4)) && s.i === 0) {
+    if ((k === 1 || (k === 2 && s.y + K.slab.h > ph.archWall[0].y0 - 4)) && s.i === 0 && !ph.open[1]) {
       // floor 2's arch: out from under (or over) the wall, line up with the rail, ride through; back out the same way
       const A = K.arch, railY = ph.archOpen.y1 - K.slab.h, inX = s.x + w > A.x0 - 2, onRail = Math.abs(s.y - railY) < 6;
       // (right: the side past the wall, up at rail height; a rider on a ledge from the floor below is under it)
@@ -433,212 +422,13 @@ function wizLiftCam(st, dt) {
   ph.camY += (want - ph.camY) * Math.min(1, (dt || 0) * 4);
   st.cam.x = 0; st.cam.y = Math.round(ph.camY);
   const c = st.hm;
-  c.x = 860 + Math.sin(ph.t * 0.6) * 20; c.y = st.cam.y + 200 + Math.sin(ph.t * 0.9) * 14; c.face = -1;
+  c.x = 180 + Math.sin(ph.t * 0.6) * 14; c.y = st.cam.y + 222 + Math.sin(ph.t * 0.9) * 14; c.face = -1;
 }
 function wizLiftCoast(st, dt) {
   const ph = st.ph;
   if (!ph.slabs) return;
   for (const p of G.players) { p.vx = 0; p.vy = 0; p.pendingJump = false; p.pendingAct = false; }
   wizLiftCam(st, dt || 0);
-}
-
-/* ---------- drawing ---------- */
-function wizLiftDrawBack(st) {
-  const ph = st.ph, cy = st.cam.y, t = G.clock, C2 = WIZLIFT_C;
-  wizScreen(st, () => {
-    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#30264f'); g.addColorStop(1, C2.wallDk);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  });
-  // shelves full of books all the way up the round wall
-  const sh = 60;
-  for (let y = Math.floor(cy / sh) * sh - sh; y < cy + H + sh; y += sh) {
-    const row = Math.floor(y / sh);
-    ctx.fillStyle = C2.wall; ctx.fillRect(0, y, W, sh - 8);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(0, y, W, 6); // the shelf above casts a shadow
-    let x = 2;
-    while (x < W) {
-      const h2 = hash(x, row), bw = 8 + (h2 % 6), bh = sh - 20 - ((h2 >> 3) % 12);
-      if ((h2 >> 6) % 11 === 0) { x += 10; continue; } // a gap on the shelf
-      const col = C2.spine[h2 % 6], by = y + sh - 8 - bh;
-      ctx.globalAlpha = 0.62;
-      if ((h2 >> 9) % 9 === 0 && x > 4) { // a book leaning over
-        ctx.save(); ctx.translate(x, y + sh - 8); ctx.rotate(-0.28); ctx.fillStyle = col; ctx.fillRect(0, -bh, bw, bh); ctx.restore();
-        ctx.globalAlpha = 1; x += bw + 10; continue;
-      }
-      ctx.fillStyle = col; ctx.fillRect(x, by, bw, bh);
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x + 1, by, 2, bh);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + bw - 2, by, 2, bh);
-      ctx.fillStyle = 'rgba(255,214,120,0.55)'; ctx.fillRect(x, by + 5, bw, 2); ctx.fillRect(x, by + bh - 7, bw, 2);
-      ctx.globalAlpha = 1;
-      x += bw + 1;
-    }
-    // the shelf board: lit top edge and a dark lip
-    ctx.fillStyle = C2.shelf; ctx.fillRect(0, y + sh - 8, W, 8);
-    ctx.fillStyle = 'rgba(255,220,160,0.25)'; ctx.fillRect(0, y + sh - 8, W, 2);
-    ctx.fillStyle = C2.shelfDk; ctx.fillRect(0, y + sh - 2, W, 2);
-  }
-  // keep the far shelves back so the books to catch and the ledges stand out
-  wizScreen(st, () => { ctx.fillStyle = 'rgba(28,20,58,0.42)'; ctx.fillRect(0, 0, W, H); });
-  // carved wooden uprights between the bays
-  for (const ux of [0, 236, 712, 948]) {
-    ctx.fillStyle = C2.shelfDk; ctx.fillRect(ux - 6, cy - 10, 18, H + 20);
-    ctx.fillStyle = C2.shelf; ctx.fillRect(ux - 4, cy - 10, 10, H + 20);
-    ctx.fillStyle = 'rgba(255,220,160,0.2)'; ctx.fillRect(ux - 4, cy - 10, 2, H + 20);
-  }
-  // tall windows with the moon outside
-  for (let k = 0; k < 7; k++) {
-    const wy = wizLiftBase(k) - 300;
-    if (wy > cy + H + 20 || wy + 200 < cy) continue;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(372, wy - 6, 136, 196, 66); ctx.fill();
-    ctx.fillStyle = C2.shelfDk; ctx.strokeStyle = shade(C2.shelfDk, 0.3); ctx.lineWidth = 2; rr(374, wy - 6, 132, 192, 66); ctx.fill(); ctx.stroke();
-    ctx.save(); rr(380, wy, 120, 180, 60); ctx.clip();
-    const g = ctx.createLinearGradient(0, wy, 0, wy + 180); g.addColorStop(0, '#22195a'); g.addColorStop(1, '#6a4a9a');
-    ctx.fillStyle = g; ctx.fillRect(380, wy, 120, 180);
-    for (let s = 0; s < 9; s++) { const h3 = hash(k * 31 + s, 5); ctx.fillStyle = 'rgba(255,248,220,' + (0.4 + 0.5 * ((h3 >> 4) % 2)) + ')'; ctx.fillRect(384 + (h3 % 112), wy + 6 + ((h3 >> 7) % 160), 2, 2); }
-    ctx.fillStyle = 'rgba(255,248,220,0.18)'; circle(440, wy + 70, 32); ctx.fill();
-    ctx.fillStyle = 'rgba(255,248,220,0.8)'; circle(440, wy + 70, 20); ctx.fill();
-    ctx.fillStyle = 'rgba(200,190,170,0.5)'; circle(446, wy + 64, 4); ctx.fill(); circle(434, wy + 78, 3); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = C2.shelfDk; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(440, wy); ctx.lineTo(440, wy + 180); ctx.moveTo(380, wy + 90); ctx.lineTo(500, wy + 90); ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (const ly of [45, 135]) { ctx.moveTo(380, wy + ly); ctx.lineTo(500, wy + ly); }
-    for (const lx of [410, 470]) { ctx.moveTo(lx, wy + 8); ctx.lineTo(lx, wy + 180); }
-    ctx.stroke();
-    ctx.fillStyle = C2.shelf; ctx.strokeStyle = C2.shelfDk; ctx.lineWidth = 2; rr(366, wy + 180, 148, 10, 3); ctx.fill(); ctx.stroke();
-    // a pool of moonlight on the shelves below
-    ctx.fillStyle = 'rgba(200,190,255,0.06)'; ctx.beginPath(); ctx.moveTo(380, wy + 190); ctx.lineTo(500, wy + 190); ctx.lineTo(540, wy + 290); ctx.lineTo(340, wy + 290); ctx.fill();
-  }
-  // floating candles drifting near the shelves
-  for (let k = 0; k < 6; k++) {
-    for (const cx0 of [140, 820]) {
-      const h4 = hash(k, cx0), x = cx0 + (h4 % 60) - 30, y = wizLiftBase(k) - 150 - ((h4 >> 5) % 60) + (reduceMotion ? 0 : Math.sin(t * 1.3 + k + cx0) * 5);
-      if (y < cy - 40 || y > cy + H + 40) continue;
-      ctx.fillStyle = 'rgba(255,200,110,0.16)'; circle(x, y - 14, 18); ctx.fill();
-      ctx.fillStyle = '#f2e6c8'; ctx.strokeStyle = '#a89870'; ctx.lineWidth = 1.5; rr(x - 4, y - 8, 8, 22, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffd36a'; ctx.beginPath(); ctx.ellipse(x, y - 13, 3, 5 + (reduceMotion ? 0 : Math.sin(t * 9 + k) * 1), 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff6d8'; circle(x, y - 12, 1.5); ctx.fill();
-    }
-  }
-  // the slab tracks glow on the wall
-  for (const tr of WIZLIFT.tracks) {
-    const y0 = wizLiftBase(tr.f1), y1 = wizLiftBase(tr.f0);
-    ctx.strokeStyle = C2.track; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
-    ctx.strokeRect(tr.x0, y0, tr.x1 - tr.x0 + WIZLIFT.slab.w, y1 - y0); ctx.setLineDash([]);
-  }
-  // floor plaques, on the wall just above each floor
-  for (let k = 0; k < 6; k++) {
-    const b = wizLiftBase(k); if (b - 46 < cy + 120 || b > cy + H + 60) continue;   // (never under the top HUD)
-    const label = 'Floor ' + (k + 1);
-    text('', 0, 0, 13, C.paper, 'left', 'body'); const tw = ctx.measureText(label).width;
-    const px = 14, py = b - 46;
-    ctx.fillStyle = C2.brassDk; ctx.strokeStyle = shade(C2.brassDk, 0.4); ctx.lineWidth = 1.5; rr(px, py, tw + 16, 20, 5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,230,160,0.35)'; ctx.fillRect(px + 3, py + 2, tw + 10, 1.5);
-    text(label, px + 8, py + 10, 13, '#fff0c8', 'left', 'body');
-  }
-}
-function wizLiftDraw(st) {
-  const ph = st.ph, K = WIZLIFT, C2 = WIZLIFT_C, t = G.clock;
-  ctx.lineJoin = 'round';
-  for (const r of ph.solids) {
-    if (r.wall) continue;
-    if (r.y1 < st.cam.y - 40 || r.y0 > st.cam.y + H + 40) continue;
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    if (r.kind === 'ground') {
-      // (art pass) the library floor: an oak nosing board over grained boards with joints, knots and nails (cached)
-      RICH.pic('wizliftgnd|' + (r.x1 - r.x0) + '|' + (r.y1 - r.y0), r.x1 - r.x0, r.y1 - r.y0, (c, w, h) => {
-        RICH.boards(c, 0, 6, w, h - 6, { col: '#5a4630', bh: 17, len: 110, seed: 15 });
-        const g = c.createLinearGradient(0, 6, 0, Math.min(h, 140)); g.addColorStop(0, 'rgba(10,6,20,0)'); g.addColorStop(1, 'rgba(10,6,20,0.45)'); c.fillStyle = g; c.fillRect(0, 6, w, h - 6);
-        RICH.boards(c, 0, 0, w, 6, { col: '#7a5a3a', bh: 6, len: 200, seed: 16, nails: false });
-        c.fillStyle = 'rgba(255,226,170,0.3)'; c.fillRect(0, 0, w, 2); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 6, w, 2);
-      }, r.x0, r.y0); continue;
-    }
-    if (r.kind === 'step') {
-      if (r.off) { ctx.globalAlpha = 0.25; ctx.fillStyle = C2.shelf; ctx.fillRect(r.x0 + 30, r.y0, 24, r.y1 - r.y0); ctx.globalAlpha = 1; continue; }
-      RICH.pic('wizliftstep|' + (r.x1 - r.x0) + '|' + (r.y1 - r.y0), r.x1 - r.x0, r.y1 - r.y0, (c, w, h) => { RICH.wood(c, 0, 0, w, h, { col: C2.shelf, r: 3, seam: 0, seed: 21, edge: false }); c.fillStyle = '#b08a3a'; c.fillRect(0, 0, 4, h); c.fillRect(w - 4, 0, 4, h); c.fillStyle = 'rgba(255,240,190,0.4)'; c.fillRect(0, 0, 1, h); }, r.x0, r.y0);
-      rr(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 3); ctx.stroke(); continue;
-    }
-    if (r.kind === 'roof') {
-      if (r.off) { ctx.fillStyle = '#3a3552'; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, 20); ctx.fillStyle = C2.brass; ctx.fillRect(420, r.y0 + 4, 120, 10); continue; }
-      ctx.fillStyle = '#4f8a58'; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, 20); ctx.fillStyle = '#7fd38a'; for (let x = 10; x < W; x += 50) { circle(x, r.y0, 8); ctx.fill(); } continue;
-    }
-    if (r.kind === 'arch') { RICH.pic('wizliftarch|' + (r.x1 - r.x0) + '|' + (r.y1 - r.y0), r.x1 - r.x0, r.y1 - r.y0, (c, w, h) => RICH.wood(c, 0, 0, w, h, { col: C2.shelf, boards: Math.max(1, Math.round(h / 14)), seam: 80, seed: 22, edge: false }), r.x0, r.y0); ctx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); continue; }
-    if (r.kind === 'railing') { ctx.fillStyle = C2.brass; rr(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 2); ctx.fill(); ctx.stroke(); circle((r.x0 + r.x1) / 2, r.y0, 5); ctx.fill(); ctx.stroke(); continue; }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(r.x0 + 4, r.y1 - 2, r.x1 - r.x0 - 4, 8, 4); ctx.fill();
-    // (art pass) a library ledge: grained planks with joints and nails, brass-capped ends (cached per size)
-    { const lc = r.kind === 'balcony' ? '#8a6640' : '#7e5632';
-      RICH.pic('wizliftledge|' + (r.x1 - r.x0) + '|' + (r.y1 - r.y0) + lc, r.x1 - r.x0, r.y1 - r.y0, (c, w, h) => {
-        RICH.wood(c, 0, 0, w, h, { col: lc, r: 4, seam: 72, seed: Math.round(w), boards: h > 22 ? 2 : 1, edge: false });
-        c.save(); RICH.rr(c, 0, 0, w, h, 4); c.clip(); c.fillStyle = '#b08a3a'; c.fillRect(0, 0, 5, h); c.fillRect(w - 5, 0, 5, h); c.fillStyle = 'rgba(255,240,190,0.45)'; c.fillRect(0, 0, 1.2, h); c.fillRect(w - 5, 0, 1.2, h); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(4, 0, 1, h); c.restore();
-      }, r.x0, r.y0);
-      rr(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 4); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,226,170,0.45)'; ctx.fillRect(r.x0 + 4, r.y0 + 2, r.x1 - r.x0 - 8, 2.5);
-    if (r.kind === 'balcony') { ctx.strokeStyle = C2.shelfDk; ctx.lineWidth = 2; for (let x = r.x0 + 10; x < r.x1; x += 16) { ctx.beginPath(); ctx.moveTo(x, r.y0); ctx.lineTo(x, r.y0 - 18); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(r.x0, r.y0 - 18); ctx.lineTo(r.x1, r.y0 - 18); ctx.stroke(); }
-  }
-  // the arch's opening, with its rail
-  { const o = ph.archOpen; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(K.arch.x0, o.y0, K.arch.x1 - K.arch.x0, o.y1 - o.y0); ctx.strokeStyle = C2.brass; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(K.arch.x0 - 40, o.y1); ctx.lineTo(K.arch.x1 + 40, o.y1); ctx.stroke(); }
-  // switches
-  WIZLIFT_FLOORS.forEach((f, k) => {
-    const x = f.sw[0], y = wizLiftBase(k) - f.sw[1];
-    if (y < st.cam.y - 60 || y > st.cam.y + H + 60) return;
-    const on = ph.open[k], ready = ph.got[k] >= K.need;
-    ctx.fillStyle = C2.brassDk; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(x - 12, y - 10, 24, 10, 3); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = C2.brass; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + (on ? 14 : -14), y - 30); ctx.stroke();
-    ctx.fillStyle = on ? '#9fe07f' : ready ? (Math.sin(t * 8) > 0 ? '#ffd23f' : '#fff3c4') : '#d9485a'; circle(x + (on ? 14 : -14), y - 32, 5); ctx.fill(); ctx.stroke();
-  });
-  // the slabs
-  for (const s of ph.slabs) {
-    if (s.i === 1 && ph.floor < 3 && s.y > st.cam.y + H) continue;
-    const r = wizLiftRect(s);
-    if (s.lit > 0) { ctx.save(); ctx.globalAlpha = s.lit; ctx.fillStyle = WIZ_SPELLS.lift.glow; rr(r.x0 - 8, r.y0 - 6, r.x1 - r.x0 + 16, r.y1 - r.y0 + 18, 10); ctx.fill(); ctx.restore(); }
-    // (art pass, 2nd look) a floating marble slab: veined stone with a lit top edge, a shaded underside, an inlaid
-    // brass rune line and corner studs (cached per size)
-    RICH.pic('wizliftslab|' + Math.round(r.x1 - r.x0) + '|' + Math.round(r.y1 - r.y0), r.x1 - r.x0, r.y1 - r.y0, (c, w, h) => {
-      RICH.rr(c, 0, 0, w, h, 4); c.save(); c.clip();
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, RICH.lit(C2.slab, 0.15)); g.addColorStop(1, RICH.dk(C2.slab, 0.25)); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 0.9; c.beginPath(); for (let q = 0; q < 3; q++) { let vx = RICH.r(w, q) * w, vy = 0; c.moveTo(vx, vy); while (vy < h) { vx += (RICH.r(vx | 0, q) - 0.5) * 12; vy += 3; c.lineTo(vx, vy); } } c.stroke();
-      c.fillStyle = C2.slabLt; c.fillRect(4, 3, w - 8, 3); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(4, 3, w - 8, 1);
-      c.fillStyle = 'rgba(20,10,40,0.3)'; c.fillRect(0, h - 4, w, 4);
-      c.fillStyle = C2.brass; c.fillRect(10, h * 0.62, w - 20, 1.6); for (let x = 16; x < w - 12; x += 18) { c.beginPath(); c.moveTo(x, h * 0.62 - 2); c.lineTo(x + 2.5, h * 0.62 + 0.8); c.lineTo(x, h * 0.62 + 3.6); c.lineTo(x - 2.5, h * 0.62 + 0.8); c.closePath(); c.fill(); }
-      c.restore();
-      for (const x of [5, w - 5]) RICH.rivet(c, x, h * 0.62 + 0.8, 1.6, C2.brass);
-    }, r.x0, r.y0);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 4); ctx.stroke();
-    // the little brass rails at the ends
-    ctx.fillStyle = C2.brass; ctx.lineWidth = 1.5;
-    for (const x of [r.x0 + 1, r.x1 - 1]) { rr(x - 3, r.y0 - K.slab.rail, 6, K.slab.rail + 2, 2); ctx.fill(); ctx.stroke(); circle(x, r.y0 - K.slab.rail, 3.5); ctx.fill(); ctx.stroke(); }
-    if (s.lit > 0) for (let n = 0; n < 4; n++) wizDrawStar(r.x0 + 12 + n * 28, r.y1 + 8 + Math.sin(t * 9 + n) * 3, 3, WIZ_SPELLS.lift.col, { line: false });
-  }
-  // the chandelier
-  if (ph.chand) {
-    const c = ph.chand;
-    ctx.strokeStyle = '#2a2140'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.px, c.py); ctx.lineTo(c.x, c.y); ctx.stroke();
-    ctx.fillStyle = C2.brass; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x, c.y, 26, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    for (const dx of [-18, 0, 18]) { ctx.fillStyle = '#fff4d6'; ctx.fillRect(c.x + dx - 2, c.y - 16, 4, 10); ctx.fillStyle = '#ffcf6a'; circle(c.x + dx, c.y - 19, 3 + Math.sin(t * 12 + dx) * 0.8); ctx.fill(); }
-  }
-  // the sliding ladders: the lane lights up first
-  for (const ln of ph.lanes) {
-    if (ln.t < 0) { ctx.fillStyle = 'rgba(255,95,109,' + (0.18 + 0.12 * Math.sin(t * 16)) + ')'; ctx.fillRect(160, ln.y - K.ladder.band / 2, W - 160, K.ladder.band); bigText('!', ln.dir > 0 ? 190 : W - 30, ln.y, 26, '#ff5f6d', 1); continue; }
-    ctx.strokeStyle = C2.shelf; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ln.x - 14, ln.y - 60); ctx.lineTo(ln.x - 14, ln.y + 30); ctx.moveTo(ln.x + 14, ln.y - 60); ctx.lineTo(ln.x + 14, ln.y + 30); ctx.stroke();
-    ctx.lineWidth = 3; for (let y = ln.y - 50; y < ln.y + 30; y += 16) { ctx.beginPath(); ctx.moveTo(ln.x - 14, y); ctx.lineTo(ln.x + 14, y); ctx.stroke(); }
-  }
-  // the books
-  for (const b of ph.books) {
-    if (b.got && b.y < st.cam.y - 40) continue;
-    if (b.y < st.cam.y - 40 || b.y > st.cam.y + H + 40) continue;
-    const flap = Math.sin(t * 12 + b.a * 3) * 0.7;
-    ctx.save(); ctx.translate(b.x, b.y); if (b.got) ctx.globalAlpha = 0.5;
-    ctx.fillStyle = b.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6;
-    for (const d of [-1, 1]) { ctx.save(); ctx.scale(d, 1); ctx.rotate(-flap * 0.6); ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(13, -9); ctx.lineTo(13, 7); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff8e0'; ctx.fillRect(2, -6, 9, 2); ctx.fillStyle = b.col; ctx.restore(); }
-    ctx.restore();
-  }
-}
-function wizLiftHud(st) {
-  const ph = st.ph, big = wizBig(), z = big ? 1.4 : 1, lf = G.players[ph.lift];
-  // the lifter's focus meter over their head
-  const x = lf.x + lf.w / 2, y = lf.y - 42 * z, w = 48 * z, h = 8 * z;
-  ctx.fillStyle = 'rgba(30,20,66,0.85)'; rr(x - w / 2 - 3, y - 3, w + 6, h + 6, 5); ctx.fill();
-  ctx.fillStyle = ph.tired ? '#ff9a3c' : ph.gold > 0 ? C.gold : WIZ_SPELLS.lift.col; rr(x - w / 2, y, w * ph.focus, h, 3); ctx.fill();
-  if (ph.tired) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - w / 2 + w * WIZLIFT.focus.wake, y - 2); ctx.lineTo(x - w / 2 + w * WIZLIFT.focus.wake, y + h + 2); ctx.stroke(); }
 }
 
 WIZ_PHASES.lift = {
@@ -657,9 +447,11 @@ WIZ_PHASES.lift = {
   },
   hudText(st) { const ph = st.ph; return 'Books ' + ph.got.reduce((a, b) => a + b, 0) + '/' + ph.books.length + '   Floor ' + (ph.floor + 1) + ' of 6'; },
   progress(st) { const ph = st.ph; return { n: ph.floor + (ph.open[ph.floor] ? 1 : 0), of: 6 }; },
-  drawBack(st) { wizLiftDrawBack(st); },
-  draw(st) { wizLiftDraw(st); },
-  hud(st) { wizLiftHud(st); },
+  // the pictures: art-lift.js
+  backdrop(st) { return WZLIFT.backdrop(st); },
+  drawBack(st) { WZLIFT.back(st); },
+  draw(st) { WZLIFT.things(st); },
+  hud(st) { WZLIFT.hud(st); },
   statLine(st) { const s = st.stats.lift; return s && s.books >= 40 ? 'Caught ' + s.books + ' runaway books' : ''; },
 };
 
@@ -672,7 +464,6 @@ Sfx.extra.wizLiftTired = function () { this.tone(500, 0.3, 'sine', 0.03, 200); }
 Sfx.extra.wizLiftFlump = function () { this.tone(160, 0.2, 'triangle', 0.05, 90); for (let k = 0; k < 4; k++) this.tone(600 + k * 100, 0.04, 'square', 0.015, null, 0.05 + k * 0.04); };
 Sfx.extra.wizLiftKnock = function () { this.tone(330, 0.1, 'square', 0.045, 160); };
 Sfx.extra.wizLiftWarn = function () { [880, 660].forEach((f, i) => this.tone(f, 0.08, 'square', 0.028, null, i * 0.12)); };
-Sfx.extra.wizLiftPoof = function () { this.tone(300, 0.25, 'sine', 0.04, 900); this.tone(600, 0.2, 'triangle', 0.02, 1400, 0.05); };
 
 /* ---------- the room ---------- */
 wizRoom('lift', {
@@ -685,5 +476,5 @@ wizRoom('lift', {
   act: { label: 'lift', labels: ['lift', 'grab'] },
   tip: 'One holds the action to float the slab up, the other rides it and grabs runaway books. Then press the switch!',
   legend: { pip: 'hold <kbd>F</kbd> lift, <kbd>A</kbd><kbd>D</kbd> slide it', bo: '<kbd>↓</kbd> duck', pad: 'lifter: hold the action and steer with the stick,' },
-  map: WIZ_EMPTY_MAP,
+  map: WIZ_EMPTY_MAP, noTiles: true, cam: { zoom: 1.1, min: 1, look: 0, pad: [90, 90], leash: false },
 });

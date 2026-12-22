@@ -1,64 +1,33 @@
-/* Pip & Bo - Computer partner brain for 24-3 Slinky Stairs (mode 'slinky'). */
+/* Pip & Bo - Computer partner brain for 24-3 Slinky Stairs. */
 'use strict';
 
 (() => {
-  /* 24-3 Slinky Stairs (MODES.slinky): the computer does whichever job the flight gives it (G.mst.flip says who flips;
-     the other one steers) and reads what the team needs from G.mst.plan, made once a step by MODES.slinky.plan (the
-     same thing the prompts, the HUD and the gold guide read).
-     FLIPPER: when the slinky stands still on a step, points the right way (plan.pointOK) and nothing says wait (a
-     marble about to be where it lands, a moving step out of reach, a slide), it presses and holds the action. It lets
-     go when the swinging meter is at the middle of the green band (plan.zone.mc, which already aims away from a
-     marble and to the near side of a shiny lid). If the way goes wrong while it holds, it keeps holding (the meter just
-     swings) until it's right again. It waits for a person who steers, and asks them to point.
-     STEERER: on a step it points the slinky the way the plan wants (plan.want: toward the next step, and on a branch
-     the more-stars way unless the flight has had 4 whoas). In the air it leans toward where the slinky should land
-     (plan.lean: the step's middle, the near side of a shiny lid, away from a marble), or first toward a rainbow bonus
-     star on that hop. It presses its action (stick) once per flop, about 0.07 s before touchdown, for a "Perfect!",
-     and holds ▼ while the slinky wobbles or slides.
-     It can never clear a flight alone: as the flipper it can't point (a flop always goes the way the steerer pointed),
-     and as the steerer it can't flop. With a person who does nothing it waits too (CPU.idleStop), and the level's gold
-     help only comes while both are pressing things.
-     With a person it says short things ("Point ▶ please!", "Let go in the green!", "Whoa! Again!"). Bubbles only show
-     in 1-player mode (cpuSay). Team brains always play at full skill. */
-  const M = () => MODES.slinky;
-
+  /* 24-3 Slinky Stairs: each end plays the same way. Behind and both standing: it flips, a moment after the partner lands
+     (now and then a little late, like a person). In the air it works out where it will come down (SLK.fly) if it steers
+     left, not at all or right, and leans for a lit piano key, a star, or solid ground. In front of a gap it shuffles to
+     the edge, so the partner's flip reaches across. On the banister it hops as a knob comes up; on the diving board it
+     walks to the end and holds on. */
   cpuBrain('slinky', {
-    reset(S) { S.waitT = 0; S.whoas = null; S.stuck = null; S.leanDir = 0; },
-    bubblePos(p) { return M().bubblePos(p); },
+    reset(S) { S.re = 0.06; S.tx = null; S.ft = 0; S.wait = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.s || !st.plan || info.intro) return out;
-      const s = st.s, pl = st.plan, human = !info.partnerCpu;
-      if (p.id === st.flip) {
-        if (s.state === 'rest') {
-          const z = pl.zone, ready = !!(pl.target && z && pl.pointOK && !pl.wait);
-          if (!s.hold) out.act = ready;
-          else out.act = !(ready && Math.abs(s.m - z.mc) < 0.022);
-          S.waitT = pl.target && !pl.pointOK && !s.hold ? S.waitT + dt : 0;
-          if (human && S.waitT > 2.5) cpuSay(p, pl.want > 0 ? 'Point ▶ please!' : 'Point ◀ please!');
-        } else S.waitT = 0;
-      } else {
-        if (s.state === 'rest') {
-          if (pl.want && s.point !== pl.want) { if (pl.want > 0) out.right = true; else out.left = true; }
-          if (pl.save) out.down = true;
-          S.waitT = pl.target && pl.pointOK && !s.hold && !pl.wait ? S.waitT + dt : 0;
-          if (human) {
-            if (S.waitT > 4) cpuSay(p, 'Hold the button, let go in the green!');
-            else if (pl.branch && pl.pick && pl.pick.way === 'stars') cpuSay(p, 'Let\'s go the starry way!');
-          }
-        } else if (s.state === 'teeter') out.down = true;
-        else if (s.state === 'fly') {
-          // lean toward the landing (a little dead zone so it doesn't wiggle)
-          if (pl.lean > 0) out.right = true; else if (pl.lean < 0) out.left = true;
-          // stick it, once per flop, just before touchdown
-          if (pl.stick && S.stuck !== s.fly) { S.stuck = s.fly; out.act = 'tap'; }
-        }
+      const out = {}, st = info.mst; if (!st || !st.e || info.intro) return out; const F = SLK, K = st.K, e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu, go = (d, m = 10) => { if (d > m) out.right = true; else if (d < -m) out.left = true; };
+      if (st.phase === 'slide') { const q = K.knobs.find(k => k.x > e.x + 4); if (q && e.h <= 0) { const s = (q.x - e.x) / st.sl.v; if (s < 0.27 && s > 0.06) out.act = 'tap'; } return out; }
+      if (st.phase !== 'go') return out;
+      if (st.goal === 'charge') { out.act = true; if (human && e.ch > 0.8 && n.ch < 0.3) cpuSay(p, 'Hold on too!', 2); return out; }
+      if (e.st === 'air') {
+        const c = F.fly(st, e, 0), R = F.fly(st, e, 1), L = F.fly(st, e, -1); let tx = null; if (R && L) { const lit = st.plats.find(q => q.lit === 1 && q.x0 + 27 > L.x - 6 && q.x0 + 27 < R.x + 6 && q.x0 > n.x - 10); if (lit) tx = lit.x0 + 27; }
+        if (e.up && tx === null) { const s = st.stars.find(q => !q.got && q.x > e.x + 10 && q.x - e.x < 260 && Math.abs(q.y - e.y) < 260); if (s) tx = c ? c.x + clamp(s.x - e.x - e.vx * 0.25, -80, 80) : null; }
+        if (tx === null) { if (!c) { out[R ? 'right' : L ? 'left' : 'right'] = true; return out; } const q = c.p, m = Math.min(24, (q.x1 - q.x0) / 3); if (q.kind === 'pot' || q.kind === 'drawer' || q.kind === 'toaster' || q.kind === 'tramp') tx = (q.x0 + q.x1) / 2; else if (c.x > q.x1 - 8 && !F.step(st, q.x1 + 20, q.y - 60, q.y + 160)) tx = q.x1 - 18; else if (c.x < q.x0 + 2) tx = q.x0 + m; }
+        if (tx !== null) { const cx = c ? c.x : e.x; go(tx - cx, 9); } return out;
       }
-      if (human) {
-        const w = st.stats.whoas;
-        if (S.whoas != null && w > S.whoas) cpuSay(p, 'Whoa! Again!', 1.6);
-        S.whoas = w;
-      }
+      if (e.st !== 'on' && e.st !== 'hook') return out; const held = F.held(n), back = held && F.back(st) === e;
+      // the last step before a gap: stand near its edge
+      const edge = (q, x) => { if (!q || q.kind === 'key') return 0; if (st.hooks.some(h => h.x > q.x1 && h.x < q.x1 + 120)) return Math.max(0, q.x1 - 14 - x); const s = F.step(st, q.x1 + 24, q.y - 70, q.y + 170); return s ? 0 : Math.max(0, q.x1 - 14 - x); };
+      if (e.st === 'on' && !back && e.x > n.x) { const d = edge(e.p, e.x); if (d > 4 && d < 150 && !(e.p === K.hatch)) { out.right = true; return out; } if (e.p.launch && n.p !== e.p) { const tx = e.p.x1 - 26; go(tx - e.x, 8); } return out; }
+      if (back) {
+        const gap = n.p ? edge(n.p, n.x) : 0; S.wait = gap > 24 && gap < 150 ? S.wait + dt : 0; if (S.wait > 0 && S.wait < 2.2) { if (human) cpuSay(p, 'Walk to the edge!', 2); return out; }
+        if (e.p && n.p === e.p && e.p.launch) return out; if (e.p && e.p === n.p && (e.p === K.hatch || e.p === K.top)) return out; S.ft += dt; if (n.on > S.re && S.ft > 0.03) { out.act = 'tap'; S.ft = 0; const r = Math.random(); S.re = r < 0.8 ? 0.02 + Math.random() * 0.09 : 0.18 + Math.random() * 0.2; }
+      } else { S.ft = 0; if (human && held && n.on > 4) cpuSay(p, 'Your turn: flip!', 2.4); }
       return out;
     },
   });

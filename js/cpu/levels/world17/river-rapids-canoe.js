@@ -1,112 +1,38 @@
-/* Pip & Bo - Computer partner brain for 17-2 River Rapids Canoe (mode 'canoe'). */
+/* Pip & Bo - Computer partner: 17-2 River Rapids Canoe (js/levels/world17/river-rapids-canoe.js). It reads the river the way a
+   person does: looks a few seconds ahead, picks the clear line with the most fruit on it, and paddles there. Both halves pick
+   the same way, so two computers pull together; next to a person it leans to the side the person is steering for. The strong
+   stroke is its own side's job; the slow back-stroke only when the partner does not help. It ducks, swats, bops and scoops
+   when it is its turn, and goes flat out where a sprint is needed. */
 'use strict';
 
-/* 17-2 River Rapids Canoe. Both ride one canoe; the room def says who paddles (m.paddler) and the jobs swap every
-   stretch, so the brain plays the job it has this stretch. It reads what the prompts and panels show
-   (MODES.canoe.needs: the paddler's best line down the river, the jam ahead, the next thing the oar should poke and
-   which notch reaches it), the water meter and the bucket, and presses keys like a person.
-   - Paddler: steers toward the best line with paddle strokes on a steady beat (a stroke on the side it needs to go,
-     otherwise left and right in turn for Swish speed), holds ◀ or ▶ for big corrections, and paddles away from a bank
-     or sandbar when beached. It slows down (▼) in front of a jam that isn't open yet, in white water when the canoe is
-     getting full, and, with a person bailing, before something the person still has to poke.
-   - Bailer: scoops when the bucket is full (gold) and there is water to bail (sooner in white water, at once when the
-     canoe is nearly swamped), aims the oar one notch at a time at the next thing in the way (or fruit off to the side)
-     and pokes when the dotted line reaches it.
-   Waiting for a slow person: it never does the person's job. As the paddler it stops at a jam until the person pokes
-   it open and slows down for things the person should poke; with a person it says what it needs in a short bubble
-   ("Poke the branches!", "Bail, please!", "Paddle away from the bank!"), not too often. Skill only changes how quickly it
-   reacts; it plays well at every skill. */
-(() => {
-  function say(st, p, text, gap = 6) {
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0, all = st.sayAll || 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3) + Math.floor(all / 8))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; st.sayAll = all + 1; cpuSay(p, text, 1.8);
-  }
-  const keyOf = (id, what) => (typeof canoeKey === 'function' ? canoeKey(id, what) : '');
-
-  /* ---------- the paddler ---------- */
-  function paddler(st, p, o, m, nd, dt, info) {
-    const P = MODES.canoe.CANOE, cn = m.cn, out = {};
-    const beat = 0.42 + (1 - info.skill) * 0.12;
-    if (st.pressT > 0) { st.pressT -= dt; out[st.pressDir < 0 ? 'left' : 'right'] = true; return out; }
-    const stroke = dir => { st.pressT = 0.05; st.pressDir = dir; out[dir < 0 ? 'left' : 'right'] = true; };
-    // beached: paddle away from the bank or the sandbar
-    if (cn.beached) {
-      if (G.time - cn.lastT > 0.3) stroke(cn.beached.dir);
-      return out;
+cpuBrain('canoe', {
+  think(st, p, o, dt, info) {
+    const M = G.mst, X = MODES.canoe.test, C0 = M.C, c = M.c, q = M.q[p.id], out = {}; if (M.done || M.tip > 0 || q.stun > 0) return out;
+    const slow = 0.05 + (1 - info.skill) * 0.2, zn = X.zone(C0, c.z).k, H = C0.O, near = []; for (let i = Math.max(0, M.oi - 1); i < H.length && H[i].z < c.z + 46; i++) near.push(H[i]); for (const d of M.D) if (d.z < c.z + 46) near.push(d);
+    // the line to take: look again a few times a second
+    st.look = (st.look || 0) - dt; const w = X.A(C0.w, c.z + 6) - 1.3, pal = o.input ? (o.input.right ? 1 : 0) - (o.input.left ? 1 : 0) : 0;
+    if (st.look <= 0 || st.want === undefined) {
+      st.look = 0.12; let best = 1e9, bx = st.want || 0; const v = Math.max(7, c.v);
+      for (let x = -w; x <= w + 0.01; x += Math.max(0.3, w / 14)) {
+        let cost = Math.abs(x - c.x) * 0.28 + Math.abs(x - (st.want || 0)) * 0.22 + Math.abs(x) * 0.05 - (pal && !cpuOn(1 - p.id) ? pal * (x - c.x) * 0.5 : 0);
+        for (const h of near) { const dz = h.z - c.z; if (dz < -1.5) continue; const T = Math.max(0, dz) / v, reach = 1.1 + T * 4, bad = (hx, r) => { const g = Math.abs(x - hx); if (g < r) cost += (60 - Math.min(40, dz)) * (0.5 + 0.5 * (1 - g / r)); if (Math.abs(c.x - hx) < r && Math.abs(x - c.x) > reach) cost += 3; };
+          if (h.k === 'rock' || h.k === 'boulder' || h.k === 'ledge') bad(h.x, h.r + 1.35); else if (h.k === 'arch') { if (Math.abs(x) > h.gap - 1) cost += 40; } else if (h.k === 'log' && h.s !== 'off') bad(h.x + (h.v || 0) * T, 2.9); else if (h.k === 'croc' && h.s !== 'out') bad(h.x, 1.7); else if (h.k === 'whirl') bad(h.x, 5); else if (h.k === 'low') { for (const s of [-0.5, 0.5]) if (x + s > h.x0 && x + s < h.x1) cost += 1.2; } else if (h.k === 'pal' && !h.s && Math.abs(x - h.x) < 1.6) cost -= 7; else if (h.k === 'hippo' && Math.abs(x - h.x) < 1.6) cost -= 3; }
+        for (let z = c.z + 3; z < c.z + 24; z += 3) { const iw = X.A(C0.iw, z); if (iw > 0.2 && Math.abs(x) < iw + 1.3) cost += 26; if (iw > 0.2 && Math.sign(x) !== Math.sign(c.x) && X.A(C0.iw, c.z + 2) > 0.5) cost += 60; if (Math.abs(x) > X.A(C0.w, z) - 1.2) cost += 6; }
+        for (const L of [C0.F, M.loot]) for (let i = L === C0.F ? M.fi : 0; i < L.length; i++) { const f = L[i]; if (L === C0.F && f.z > c.z + 26) break; if (f.got || f.z < c.z + 1 || f.z > c.z + 26) continue; const T = (f.z - c.z) / v; if (Math.abs(f.x - x) < 1.5 && Math.abs(f.x - c.x) < 1.6 + T * 4.4) cost -= (f.gold ? 4 : 1.1) * (1 - (f.z - c.z) / 34); }
+        if (cost < best) { best = cost; bx = x; }
+      }
+      st.want = bx;
     }
-    const e = nd.laneX - (cn.x + cn.vx * 0.45);
-    let slow = false;
-    if (nd.jam) {
-      const dj = nd.jam.d - (cn.d + P.half), lx = nd.laneX;
-      const free = !nd.jam.pieces.some(pc => !pc.gone && pc.x1 > lx - P.beam - 2 && pc.x0 < lx + P.beam + 2);
-      if (dj < 190 && !free) slow = true;
-      // stopped at it: keep still so the oar can reach what is in front of the canoe
-      if (!free && cn.atJam && cn.v < 5) { out.down = true; if (!info.partnerCpu && dj < 120) say(st, p, 'Poke the ' + (nd.jam.hp > 1 ? 'logs' : 'branches') + '! ' + keyOf(o.id, 'poke')); return out; }
-      if (!info.partnerCpu && dj < 120 && !free) say(st, p, 'Poke the ' + (nd.jam.hp > 1 ? 'logs' : 'branches') + '! ' + keyOf(o.id, 'poke'));
-    }
-    if (!info.partnerCpu && nd.poke && nd.poke.kind !== 'fruit' && nd.poke.far < 210) {
-      slow = true;
-      if (nd.poke.far < 170) say(st, p, nd.poke.aimed ? 'Poke it! ' + keyOf(o.id, 'poke') : 'Aim the oar at it!');
-    }
-    if (nd.rapidsAhead && cn.water > (info.partnerCpu ? 72 : 50)) slow = true;
-    if (cn.water > (info.partnerCpu ? 80 : 60)) { slow = true; if (!info.partnerCpu) say(st, p, 'Bail, please! ' + keyOf(o.id, 'act')); }
-    // big corrections: hold the way we need to go
-    if (Math.abs(e) > 60) { out[e < 0 ? 'left' : 'right'] = true; return out; }
-    if (slow) {
-      out.down = true;
-      // still line up (a short stroke sideways now and then)
-      if (Math.abs(e) > 14 && G.time - cn.lastT > beat) stroke(Math.sign(e));
-      return out;
-    }
-    if (G.time - cn.lastT > beat) stroke(e > 12 ? 1 : e < -12 ? -1 : -cn.lastSide || 1);
-    return out;
-  }
-
-  /* ---------- the bailer ---------- */
-  function bailer(st, p, o, m, nd, dt, info) {
-    const P = MODES.canoe.CANOE, cn = m.cn, out = {};
-    const lag = 0.04 + (1 - info.skill) * 0.1;
-    // bail when the bucket is full and there's water to bail
-    const goldAt = MODES.canoe.goldAt(m), thr = nd.rapidsAhead ? 8 : 20;
-    if (cn.dip >= goldAt + lag * 2 && cn.water > thr) out.act = 'tap';
-    else if (cn.water > 88 && cn.dip > 0.5) out.act = 'tap';
-    // aim and poke
-    const pk = nd.poke;
-    const want = pk && pk.far < 330 ? pk.notch : 0;
-    st.aimGap = (st.aimGap || 0) - dt;
-    if (want !== cn.aim) {
-      if (st.aimGap <= 0 && !st.aimHeld) { out[want < cn.aim ? 'left' : 'right'] = true; st.aimHeld = true; st.aimGap = 0.07; }
-      else if (st.aimHeld) { st.aimHeld = false; }
-    } else {
-      st.aimHeld = false;
-      if (pk && pk.reachable && cn.jabCd <= 0 && cn.jab <= 0 && cpuFor(st, 'aimed', true, dt) > lag) out.jump = 'tap';
-    }
-    if (want !== cn.aim || !pk) cpuFor(st, 'aimed', false, dt);
-    // a person paddling: say what we need
-    if (!info.partnerCpu) {
-      if (cn.beached) say(st, p, 'Paddle away from the ' + (cn.beached.island ? 'sandbar!' : 'bank!'));
-      else if (cn.v < 25 && !cn.atJam && cpuFor(st, 'stopped', true, dt) > 3) say(st, p, 'Paddle! Left, right, left, right!');
-      else if (cn.v >= 25 || cn.atJam) cpuFor(st, 'stopped', false, dt);
-      if (nd.rapidsAhead && cn.water > 70) say(st, p, 'Slow down ' + keyOf(o.id, 'down') + '! Too splashy!');
-    }
-    return out;
-  }
-
-  cpuBrain('canoe', {
-    reset(st) { st.pressT = 0; st.aimHeld = false; },
-    bubblePos(p) {
-      const m = G.mst;
-      if (!m || !m.cn) return null;
-      const cy = typeof canoeSY === 'function' ? canoeSY(m, m.cn.d) : 372;
-      const sideX = m.cn.x > W / 2 ? m.cn.x - 130 : m.cn.x + 130;
-      return { x: sideX, y: cy + (p.id === m.bailer ? -10 : 40) };
-    },
-    think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.cn || info.intro || m.cn.state !== 'go') return {};
-      const nd = MODES.canoe.needs(m);
-      return p.id === m.paddler ? paddler(st, p, o, m, nd, dt, info) : bailer(st, p, o, m, nd, dt, info);
-    },
-  });
-})();
+    const bend = X.A(C0.cur, c.z + 2) * c.v * c.v * 1.25 / 3.1, d = st.want - c.x - c.vx * 0.2 + bend * 0.12, dir = Math.abs(d) > 0.3 ? Math.sign(d) : 0, strong = p.id ? -1 : 1;
+    if (dir && (dir === strong || Math.abs(d) > 1.5 || (Math.abs(d) > 0.7 && !cpuOn(1 - p.id) && pal !== dir))) out[dir > 0 ? 'right' : 'left'] = true;
+    // forward together: over reefs and waves, and wherever nothing is in the way
+    const reef = near.some(h => h.k === 'reef' && h.z - c.z < 34 && h.z > c.z - 1) || M.D.some(h => h.k === 'wave' && !h.s && h.z - c.z < 30), clear = !near.some(h => h.z - c.z < 26 && h.z > c.z - 1 && h.k !== 'pal' && h.k !== 'fish' && h.k !== 'bat'); if (reef || (clear && !dir) || (clear && Math.abs(d) < 1)) out.up = true;
+    // ducking, and scooping when there is time
+    const x = X.seat(M, p.id), low = near.find(h => h.k === 'low' && !h.done && h.z > c.z - 1 && (h.z - c.z) / c.v < 0.34 - slow * 0.4 && x > h.x0 - 0.3 && x < h.x1 + 0.3); if (low) return { down: true };
+    const kg = M.king, fight = kg && kg.s !== 'gone' && kg.s !== 'flee', threat = near.some(h => h.z - c.z < 17 && h.z > c.z - 1 && h.s !== 'off' && h.s !== 'out' && h.k !== 'pal'); if (M.water > 0.05 && !threat && Math.abs(d) < 1.4 && !(fight && (kg.s === 'aim' || kg.s === 'lunge')) && zn !== 'fall') return { down: true };
+    // the paddle as a bat
+    let hit = false; for (const h of near) { const dz = h.z - c.z, sd = h.x < c.x ? 0 : 1; if (h.k === 'croc' && h.s === 'swim' && dz < 5.8 + slow * 3 && sd === p.id) hit = true; if (h.k === 'log' && h.s !== 'off' && dz < 5.6 + slow * 3 && dz > -1 && Math.abs(h.x - c.x) < 3.4 && (sd === p.id || Math.abs(h.x - c.x) < 0.7)) hit = true; if ((h.k === 'fish' || h.k === 'bat') && h.s === 'leap' && h.tg === p.id && h.t > 0.4 + slow) hit = true; }
+    if (kg && kg.s === 'lunge' && kg.t > 0.03 + slow * 0.5 && !kg.got[p.id] && (kg.big || (kg.side < 0) === (p.id === 0))) hit = true;
+    if (hit && !CPU.last[p.id].act && q.cd <= 0) { out.act = true; delete out.down; } return out;
+  },
+});

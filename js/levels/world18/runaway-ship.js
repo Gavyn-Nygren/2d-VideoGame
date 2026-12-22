@@ -1,2550 +1,601 @@
-/* Pip & Bo - Level 18-1 Runaway Ship (team, World 18 Pirate Cove). */
+/* Pip & Bo - 18-1 Runaway Ship (rebuilt Dec 2026, team): the ship tears itself loose and sails off with Pip and Bo on deck
+   and nobody at the wheel. One voyage without a break, seen from the side, on a sea with real waves: out through the harbour,
+   over the big blue swells, past the guns of Cannon Cliffs, through the black storm, into the arms of a kraken who throws
+   the whole ship into the sky, and down onto the home beach while it falls to pieces behind their heels.
+
+   Both have the same job, everywhere on deck:
+     their weight steers the ship   both at the back: the bow comes up and she leaps right over the reef on the next big wave.
+                                    Both at the front: she noses down and surfs away from the Great Wave.
+     the action key                 fires the deck cannon they stand at, hammers a hole shut, or swings the mop (at rolling
+                                    barrels and at tentacles)
+     jump / hold down               over barrels and sweeping arms / hang on when a wave washes over the deck
+   ownStep: the crew are this file's own (st.q), in the ship's own measure: u = px along the deck from its middle (stern
+   -300, bow 300), h = px above the deck; rshipPos turns that into a spot in the level. The level's x is the way sailed:
+   RSHIP_ZONES says where each part starts, rshipCourse what lies there. To test from a part: MODES.runship.testX = px.
+   Painters: PSEA (pirate-kit.js, also its backdrops rship*) and RSART below. Every global is prefixed rship / RSHIP / RSART. */
 'use strict';
 
-/* ---------- Worlds 18-21 prop kit (Nov 2026, "richer props" pass) ----------
-   Gavyn asked for much more detail on the things players stand on, jump over, push, collect or dodge. These painters
-   draw wood, barrels, crates, rocks, pebbles, metal and cut-away ground with a base colour, a darker lower/right side, a
-   lit top/left edge, an outline in a dark shade of the prop's own colour and small hashed details (grain, knots, nails,
-   rivets, cracks, moss, chips). They take a 2D context (the screen's ctx or a picture's), use hash() for placement
-   (never Math.random()) and are used by Worlds 18-21 (this file loads first of them). dkPic() draws still art once
-   into a cached picture (artSprite) and copies it each frame. Colours passed in must be '#rrggbb'. */
-const dkR = (s, k) => (hash(s | 0, k | 0) % 10000) / 10000;   // 0..1 from a seed and an index
-const dkHex = c => { if (c[0] === '#') return c; const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : c; };
-const dkS = (c, t) => dkHex(shade(c, t)), dkT = (c, t) => dkHex(tint(c, t)), dkMix = (a, b, t) => dkHex(mixCol(a, b, t));
-function dkPic(key, w, h, ox, oy, paint, x, y) { blitSprite(artSprite('dk|' + key, w, h, ox, oy, paint), x, y); }
-// a world-anchored texture pattern (its tile painted at the canvas scale), set so one tile pixel lands on exactly one
-// screen pixel under the current transform: the fractional part of the camera offset is taken up by a sub-pixel shift
-// of the pattern, which lets the browser copy it instead of filtering it (a filtered pattern fill costs ~10x more)
-function dkPatAlign(pat) {
-  if (!pat || typeof pat === 'string') return pat;
-  const m = ctx.getTransform();
-  if (!m.a || !m.d || m.b || m.c) return pat;
-  pat.setTransform(new DOMMatrix([1 / m.a, 0, 0, 1 / m.d, (Math.round(m.e) - m.e) / m.a, (Math.round(m.f) - m.f) / m.d]));
-  return pat;
+const RSHIP = { W: 31800, H: 1920, SEA: 1500, G: 520, hg: 1500, run: 246, jump: 540, bow: 306, stern: -292, can: [-126, 78], gap: 640, shore: 29350, end: 30900 };
+const RSHIP_ZONES = [
+  { k: 'harbor', x: 0, v: 185, name: 'Stop that ship!' }, { k: 'sea', x: 3560, v: 218, name: 'The Big Blue' }, { k: 'stacks', x: 10700, v: 168, name: 'Cannon Cliffs' },
+  { k: 'gale', x: 16300, v: 226, name: 'The Black Storm' }, { k: 'kraken', x: 22500, v: 0, name: '' }, { k: 'sky', x: 23000, v: 480, name: '' }, { k: 'cove', x: 27200, v: 400, name: 'Land ho!' },
+];
+const rshipZone = x => { let k = 0; for (let i = 0; i < RSHIP_ZONES.length; i++) if (x >= RSHIP_ZONES[i].x) k = i; return RSHIP_ZONES[k]; };
+const RSHIP_AMP = [[0, 4], [3300, 5], [4000, 20], [10400, 23], [11100, 7], [15900, 7], [16700, 27], [22300, 30], [22900, 15], [27300, 10], [29000, 4], [29350, 0]];
+const rshipTab = (T, x) => { for (let i = 1; i < T.length; i++) if (x < T[i][0]) { const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1); } return T[T.length - 1][1]; };
+let _rshipC = null;
+// everything that lies along the way. W: big waves (leap: she takes off from it), R: what she has to clear, T: targets on the
+// cliffs (they slide past at 0.6 of the speed), E: things that happen at a spot
+function rshipCourse() {
+  if (_rshipC) return _rshipC; const C0 = { W: [], R: [], T: [], E: [], C: [] }, W = (x, amp, w, o) => C0.W.push(Object.assign({ x, amp, w }, o)), leap = (x, amp, w, r) => { W(x, amp, w, { leap: 1 }); if (r) C0.R.push({ x: x + 330, k: r, w: 46 }); }, E = (x, k, o) => C0.E.push(Object.assign({ x, k }, o));
+  E(1180, 'crash', { t: 'cart' }); E(1560, 'barrel'); E(1950, 'crash', { t: 'jetty' }); E(2280, 'barrel'); E(2420, 'coins', { n: 6 });
+  leap(3130, 66, 250, 'mole'); E(3950, 'barrel');
+  leap(5150, 92, 250, 'reef'); E(5900, 'barrel', { n: 2 }); W(6050, 58, 240); leap(6900, 104, 260, 'reef'); E(7550, 'barrel', { n: 2 }); W(7650, 54, 240); E(7980, 'whale'); E(9750, 'barrel', { n: 2 }); leap(10350, 98, 250, 'reef');
+  [['gun'], ['flag'], ['gun'], ['gun'], ['store'], ['gun'], ['flag'], ['gun'], ['store'], ['gun'], ['gun'], ['flag']].forEach(([k], i) => C0.T.push({ x: 11450 + i * 370, y: [212, 250, 196, 240, 222, 200, 246, 214, 236, 192, 226, 240][i], k, seed: i }));
+  E(13300, 'barrel'); leap(15900, 74, 240, 'chain');
+  E(16620, 'thunder'); leap(17150, 118, 270); E(18150, 'wash'); E(18750, 'loose'); W(18950, 70, 250); E(19500, 'mast'); W(20100, 80, 250); E(20150, 'wash'); E(20650, 'great'); W(21150, 66, 260); W(21700, 66, 260);
+  E(22500, 'kraken');
+  for (const a of ['W', 'R', 'E', 'T']) C0[a].sort((p, q) => p.x - q.x);
+  // the coins: over the deck in arcs, and along the flight of whoever stands at the back when she leaps
+  const row = (x, y, n, dx, f = () => 0) => { for (let i = 0; i < n; i++) C0.C.push({ x: x + i * dx, y: y + f(i / (n - 1)) }); };
+  for (const w of C0.W) if (w.leap) for (let i = 0; i < 11; i++) { const t = 0.2 + i * 0.2, v = 268; for (const [u, h] of i % 5 === 2 ? [[-238, 34], [-238, 104]] : [[-238, 34]]) C0.C.push({ x: w.x - 10 + v * t + u, y: RSHIP.SEA - w.amp - 122 - h - 640 * t + 0.5 * RSHIP.G * t * t }); }
+  for (const x of [1350, 2550, 4350, 5750, 7500, 13900, 16500, 18400, 21350]) row(x, RSHIP.SEA - 72 - 78, 5, 40, u => -Math.sin(u * 3.1416) * 40);
+  C0.C.sort((a, b) => a.x - b.x); C0.C.forEach((c, i) => { c.i = i; }); return (_rshipC = C0);
 }
-// fill the current path (or, given x, y, w, h, a rect) with an aligned texture pattern, sampled without smoothing: the
-// pattern maps 1:1 to pixels, so nothing is lost, and the browser can copy instead of filter (much cheaper per frame)
-function dkPatFill(pat, x, y, w, h) {
-  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.fillStyle = pat;
-  if (x === undefined) ctx.fill(); else ctx.fillRect(x, y, w, h);
-  ctx.imageSmoothingEnabled = sm;
+// the sea at x: rolling swell plus the big waves (px down the level)
+function rshipSea(st, x, t = st.t) {
+  const A = rshipTab(RSHIP_AMP, x); let y = RSHIP.SEA - A * (Math.sin(x * 0.0083 + t * 0.9) * 0.62 + Math.sin(x * 0.0043 - t * 0.5 + 2) * 0.5 + Math.sin(x * 0.021 + t * 1.8) * 0.12);
+  for (const w of st.C.W) { const d = (x - w.x) / w.w; if (d > -2.6 && d < 2.6) y -= w.amp * Math.exp(-d * d); } return y;
 }
-// a plain wooden post (sign posts, poles), centred on x, from yTop down h: grained, lit left, outlined, a dark cap end
-function dkPost(x, yTop, w, h, col, seed) {
-  h = Math.round(h);
-  dkPic('post|' + w + '|' + h + '|' + col, w + 4, h + 4, w / 2 + 2, 2, c => {
-    dkPlank(c, -w / 2, 0, w, h, col, seed || h, { vert: true, r: 1, lit: 0.25, lw: 0.8, outline: dkMix(col, '#1a0e05', 0.4) });
-    c.fillStyle = 'rgba(30,15,5,0.3)'; c.fillRect(-w / 2, 0, w, 2);
-  }, x, yTop);
-}
-// the same, painted k times sharper (for scenes drawn under a zooming camera); always drawn with a scaled drawImage
-const dkHi = new Map();
-function dkPicHi(key, w, h, ox, oy, paint, x, y, k) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)) * (k || 1.35);
-  let sp = dkHi.get(key);
-  if (!sp || sp.sc !== sc) {
-    if (dkHi.size > 400) dkHi.clear();
-    sp = document.createElement('canvas'); sp.width = Math.ceil(w * sc); sp.height = Math.ceil(h * sc); sp.sc = sc;
-    const c = sp.getContext('2d'); c.scale(sc, sc); c.translate(ox, oy); paint(c);
-    dkHi.set(key, sp);
-  }
-  ctx.drawImage(sp, x - ox, y - oy, sp.width / sc, sp.height / sc);
-}
-// wood grain: wavy lines along a board, with a knot now and then (clipped to the board's box)
-function dkGrain(c, x, y, w, h, col, seed, vert) {
-  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-  const L = vert ? h : w, D = vert ? w : h, n = Math.max(2, Math.round(D / 4.5));
-  c.lineWidth = 1; c.strokeStyle = dkS(col, 0.4); c.globalAlpha = 0.4; c.beginPath();
-  for (let i = 0; i < n; i++) {
-    const o = (i + 0.5) * D / n + (dkR(seed, i) - 0.5) * 2, ph = dkR(seed, i + 40) * 6, a = 0.6 + dkR(seed, i + 9) * 1.2;
-    for (let u = 0; u <= L + 6; u += 6) { const v = o + Math.sin(u * 0.05 + ph) * a; if (vert) { if (!u) c.moveTo(x + v, y + u); else c.lineTo(x + v, y + u); } else { if (!u) c.moveTo(x + u, y + v); else c.lineTo(x + u, y + v); } }
-  }
-  c.stroke();
-  c.strokeStyle = dkT(col, 0.3); c.globalAlpha = 0.32; c.beginPath();
-  for (let i = 0; i < n - 1; i++) {
-    const o = (i + 1) * D / n + 1.2, u0 = dkR(seed, i + 70) * L * 0.5, u1 = u0 + L * (0.2 + dkR(seed, i + 80) * 0.4);
-    if (vert) { c.moveTo(x + o, y + u0); c.lineTo(x + o, y + Math.min(L, u1)); } else { c.moveTo(x + u0, y + o); c.lineTo(x + Math.min(L, u1), y + o); }
-  }
-  c.stroke(); c.globalAlpha = 1;
-  const nk = L > 40 ? [0, 1, 1, 2][hash(seed, 3) % 4] : (hash(seed, 3) % 3 === 0 ? 1 : 0);
-  for (let k = 0; k < nk && D >= 5; k++) {
-    const u = L * (0.18 + dkR(seed, 50 + k) * 0.64), v = D * (0.3 + dkR(seed, 60 + k) * 0.4), r = Math.max(1.3, Math.min(D * 0.17, 3.2));
-    const kx = vert ? x + v : x + u, ky = vert ? y + u : y + v;
-    c.strokeStyle = dkS(col, 0.45); c.globalAlpha = 0.5; c.lineWidth = 0.9; c.beginPath(); c.ellipse(kx, ky, vert ? r * 1.6 : r * 2.8, vert ? r * 2.8 : r * 1.6, 0, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
-    c.fillStyle = dkS(col, 0.5); c.beginPath(); c.ellipse(kx, ky, vert ? r * 0.8 : r * 1.4, vert ? r * 1.4 : r * 0.8, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.arc(kx - r * 0.3, ky - r * 0.3, r * 0.35, 0, Math.PI * 2); c.fill();
-  }
-  c.restore();
-}
-function dkNail(c, x, y, r) {
-  c.fillStyle = 'rgba(30,20,10,0.3)'; c.beginPath(); c.arc(x + r * 0.3, y + r * 0.35, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#5a5662'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(x - r * 0.35, y - r * 0.35, r * 0.45, 0, Math.PI * 2); c.fill();
-}
-function dkRivet(c, x, y, r, col) {
-  col = col || '#8a8f9e';
-  c.fillStyle = dkS(col, 0.45); c.beginPath(); c.arc(x + r * 0.25, y + r * 0.3, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.65)'; c.beginPath(); c.arc(x - r * 0.35, y - r * 0.35, r * 0.42, 0, Math.PI * 2); c.fill();
-}
-// one board: base, grain, knots, lit top/left edge, shaded bottom/right, a chip now and then, nails, outline
-function dkPlank(c, x, y, w, h, col, seed, o) {
-  o = o || {};
-  const vert = !!o.vert, r = o.r != null ? o.r : Math.min(2, h / 4, w / 4);
-  c.fillStyle = col; rrOn(c, x, y, w, h, r); c.fill();
-  dkGrain(c, x, y, w, h, col, seed, vert);
-  c.fillStyle = 'rgba(255,255,255,' + (o.lit != null ? o.lit : 0.28) + ')';
-  if (vert) c.fillRect(x + 0.5, y + 1, Math.max(1, Math.min(2, w * 0.18)), h - 2); else c.fillRect(x + 1, y + 0.5, w - 2, Math.max(1, Math.min(2, h * 0.2)));
-  c.fillStyle = dkS(col, 0.35); c.globalAlpha = 0.6;
-  if (vert) { const s = Math.max(1.2, w * 0.2); c.fillRect(x + w - s, y + 1, s, h - 2); } else { const s = Math.max(1.2, h * 0.22); c.fillRect(x + 1, y + h - s, w - 2, s); }
-  c.globalAlpha = 1;
-  if (hash(seed, 17) % 3 === 0 && Math.min(w, h) > 5) {
-    c.strokeStyle = dkS(col, 0.55); c.lineWidth = 0.9; c.beginPath();
-    if (vert) { const yy = y + (hash(seed, 18) % 2 ? 3 : h - 9); c.moveTo(x + w * 0.35, yy); c.lineTo(x + w * 0.55, yy + 5); }
-    else { const xx = x + (hash(seed, 18) % 2 ? 3 : w - 9); c.moveTo(xx, y + h * 0.3); c.lineTo(xx + 5, y + h * 0.55); }
-    c.stroke();
-  }
-  if (o.nails) {
-    const nr = o.nailR || Math.max(0.9, Math.min(1.5, (vert ? w : h) * 0.12)), pts = vert ? [[x + w / 2, y + 3.5], [x + w / 2, y + h - 3.5]] : [[x + 3.5, y + h / 2], [x + w - 3.5, y + h / 2]];
-    if (o.nails === 2) { const m = vert ? [x + w / 2, y + h / 2] : [x + w / 2, y + h / 2]; pts.push(m); }
-    for (const [nx, ny] of pts) dkNail(c, nx, ny, nr);
-  }
-  c.strokeStyle = o.outline || dkS(col, 0.55); c.lineWidth = o.lw || 1.2; rrOn(c, x, y, w, h, r); c.stroke();
-}
-// boards side by side (a deck, a wall, a dock top); bw = board width, vert = upright boards
-function dkBoards(c, x, y, w, h, col, seed, o) {
-  o = o || {};
-  const vert = !!o.vert, bw = o.bw || (vert ? 14 : 12), span = vert ? w : h;
-  for (let p = 0, i = 0; p < span - 0.5; i++) {
-    const s = Math.min(bw, span - p), v = ((hash(seed, i) % 7) - 3) * 0.025, cc = v >= 0 ? dkT(col, v) : dkS(col, -v);
-    const po = { vert, nails: o.nails, outline: o.outline, r: o.r != null ? o.r : 1, lw: o.lw };
-    if (vert) dkPlank(c, x + p, y, s, h, cc, seed * 31 + i, po); else dkPlank(c, x, y + p, w, s, cc, seed * 31 + i, po);
-    p += s;
-  }
-}
-// a barrel standing up: bowed staves, round shading, iron hoops with rivets, a lid, outline, a ground shadow
-function dkBarrel(c, x, y, w, h, col, seed, o) {
-  o = o || {};
-  const hoop = o.hoop || '#6c6f7c';
-  const body = () => { c.beginPath(); c.moveTo(x + w * 0.08, y + h * 0.03); c.quadraticCurveTo(x - w * 0.05, y + h / 2, x + w * 0.08, y + h); c.lineTo(x + w * 0.92, y + h); c.quadraticCurveTo(x + w * 1.05, y + h / 2, x + w * 0.92, y + h * 0.03); c.closePath(); };
-  if (!o.noShadow) { c.fillStyle = 'rgba(20,20,40,0.18)'; c.beginPath(); c.ellipse(x + w * 0.56, y + h, w * 0.62, Math.max(2.5, h * 0.07), 0, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = col; body(); c.fill();
-  c.save(); body(); c.clip();
-  dkGrain(c, x, y, w, h, col, seed, true);
-  const ns = Math.max(4, Math.round(w / 6));
-  c.strokeStyle = dkS(col, 0.45); c.lineWidth = 1; c.globalAlpha = 0.75; c.beginPath();
-  for (let i = 1; i < ns; i++) { const u = i / ns, sx = x + w * u, bow = (u - 0.5) * w * 0.14; c.moveTo(sx, y); c.quadraticCurveTo(sx + bow, y + h / 2, sx, y + h); }
-  c.stroke(); c.globalAlpha = 1;
-  const g = c.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, 'rgba(0,0,0,0.14)'); g.addColorStop(0.27, 'rgba(255,255,255,0.24)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.78, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.36)');
-  c.fillStyle = g; c.fillRect(x - 3, y, w + 6, h);
-  c.restore();
-  for (const k of o.hoops || [0.17, 0.83]) {
-    const hy = y + h * k, hh = Math.max(2.5, h * 0.08);
-    c.fillStyle = hoop; c.beginPath(); c.moveTo(x + w * 0.015, hy - hh / 2); c.quadraticCurveTo(x + w / 2, hy - hh / 2 + h * 0.02, x + w * 0.985, hy - hh / 2); c.lineTo(x + w * 0.985, hy + hh / 2); c.quadraticCurveTo(x + w / 2, hy + hh / 2 + h * 0.02, x + w * 0.015, hy + hh / 2); c.closePath(); c.fill();
-    c.strokeStyle = dkS(hoop, 0.5); c.lineWidth = 0.8; c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + w * 0.1, hy - hh / 2 + 0.3, w * 0.36, 1);
-    for (const u of [0.22, 0.5, 0.78]) dkRivet(c, x + w * u, hy + h * 0.008, Math.max(0.7, hh * 0.26), dkT(hoop, 0.25));
-  }
-  c.strokeStyle = o.outline || dkS(col, 0.55); c.lineWidth = o.lw || 1.6; body(); c.stroke();
-  if (!o.noLid) {
-    const ly = y + h * 0.03, lr = Math.max(1.5, h * 0.05);
-    c.fillStyle = dkS(col, 0.12); c.beginPath(); c.ellipse(x + w / 2, ly, w * 0.42, lr, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = dkS(col, 0.45); c.lineWidth = 0.8; c.beginPath(); c.ellipse(x + w / 2, ly, w * 0.26, lr * 0.55, 0, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = o.outline || dkS(col, 0.55); c.lineWidth = 1; c.beginPath(); c.ellipse(x + w / 2, ly, w * 0.42, lr, 0, 0, Math.PI * 2); c.stroke();
-  }
-}
-// a wooden crate: boards, a cross brace, a frame round the edge, nails, a stencil mark, outline, a ground shadow
-function dkCrate(c, x, y, w, h, col, seed, o) {
-  o = o || {};
-  const fr = Math.max(3, Math.min(w, h) * 0.15);
-  if (!o.noShadow) { c.fillStyle = 'rgba(20,20,40,0.18)'; c.beginPath(); c.ellipse(x + w * 0.55, y + h, w * 0.6, Math.max(2.5, h * 0.08), 0, 0, Math.PI * 2); c.fill(); }
-  dkBoards(c, x, y, w, h, dkS(col, 0.1), seed, { bw: Math.max(6, h / 3), r: 0 });
-  c.fillStyle = 'rgba(20,10,0,0.18)'; c.fillRect(x + fr, y + fr, w - fr * 2, 2.5); c.fillRect(x + fr, y + fr, 2, h - fr * 2);
-  if (!o.noBrace) {
-    c.save(); c.beginPath(); c.rect(x + fr, y + fr, w - fr * 2, h - fr * 2); c.clip();
-    c.translate(x + w / 2, y + h / 2); c.rotate(Math.atan2(h - fr * 2, w - fr * 2) * (o.flip ? -1 : 1));
-    const bl = Math.hypot(w, h);
-    c.fillStyle = 'rgba(20,10,0,0.2)'; c.fillRect(-bl / 2, fr * 0.55, bl, 2);
-    dkPlank(c, -bl / 2, -fr * 0.55, bl, fr * 1.1, dkT(col, 0.05), seed + 5, { r: 0 });
-    c.restore();
-  }
-  const fc = dkT(col, 0.1);
-  dkPlank(c, x, y + fr, fr, h - fr * 2, fc, seed + 13, { vert: true, r: 0 }); dkPlank(c, x + w - fr, y + fr, fr, h - fr * 2, fc, seed + 14, { vert: true, r: 0 });
-  dkPlank(c, x, y, w, fr, fc, seed + 11, { r: 1 }); dkPlank(c, x, y + h - fr, w, fr, fc, seed + 12, { r: 1 });
-  for (const [nx, ny] of [[x + fr / 2, y + fr / 2], [x + w - fr / 2, y + fr / 2], [x + fr / 2, y + h - fr / 2], [x + w - fr / 2, y + h - fr / 2]]) dkNail(c, nx, ny, Math.max(0.8, fr * 0.2));
-  if (o.mark) {
-    c.save(); c.globalAlpha = 0.55; c.fillStyle = dkS(col, 0.6); c.font = Math.round(Math.min(h * 0.3, w * 0.24)) + 'px "Lilita One", sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.mark, x + w / 2, y + h / 2 + 1); c.restore();
-  }
-  c.strokeStyle = o.outline || dkS(col, 0.6); c.lineWidth = o.lw || 1.5; c.strokeRect(x, y, w, h);
-}
-// a lumpy faceted rock standing on by (centre cx, width w, height h)
-function dkRockPath(c, cx, by, w, h, seed) {
-  const n = 9; c.beginPath(); c.moveTo(cx - w / 2, by);
-  for (let i = 1; i < n; i++) {
-    const a = Math.PI + (i / n) * Math.PI, j = (dkR(seed, i) - 0.5) * 0.24;
-    c.lineTo(cx + Math.cos(a) * w / 2 * (1 + j * 0.5), Math.min(by, by + Math.sin(a) * h * (1 + j)));
-  }
-  c.lineTo(cx + w / 2, by); c.closePath();
-}
-function dkRock(c, cx, by, w, h, col, seed, o) {
-  o = o || {};
-  if (!o.noShadow) { c.fillStyle = 'rgba(20,20,40,0.2)'; c.beginPath(); c.ellipse(cx + w * 0.06, by + 1, w * 0.58, Math.max(2, h * 0.12), 0, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = col; dkRockPath(c, cx, by, w, h, seed); c.fill();
-  c.save(); dkRockPath(c, cx, by, w, h, seed); c.clip();
-  const pk = cx + w * (dkR(seed, 20) - 0.5) * 0.2;
-  c.fillStyle = dkT(col, 0.22); c.beginPath(); c.moveTo(cx - w * 0.55, by); c.lineTo(cx - w * 0.4, by - h * 1.1); c.lineTo(pk, by - h * 1.2); c.lineTo(cx - w * 0.06, by - h * 0.48); c.lineTo(cx - w * 0.2, by); c.closePath(); c.fill();
-  c.fillStyle = dkS(col, 0.24); c.beginPath(); c.moveTo(cx + w * 0.08, by); c.lineTo(cx + w * 0.2, by - h * 0.62); c.lineTo(cx + w * 0.6, by - h * 0.45); c.lineTo(cx + w * 0.6, by); c.closePath(); c.fill();
-  c.fillStyle = dkS(col, 0.4); c.globalAlpha = 0.55; c.fillRect(cx - w, by - h * 0.13, w * 2, h * 0.15); c.globalAlpha = 1;
-  c.strokeStyle = dkS(col, 0.42); c.lineWidth = 1; c.globalAlpha = 0.65; c.beginPath();
-  c.moveTo(cx - w * 0.06, by - h * 0.48); c.lineTo(cx + w * 0.2, by - h * 0.62); c.moveTo(cx - w * 0.06, by - h * 0.48); c.lineTo(cx + w * 0.08, by);
-  c.moveTo(cx - w * 0.06, by - h * 0.48); c.lineTo(pk, by - h * 1.2); c.stroke(); c.globalAlpha = 1;
-  c.strokeStyle = dkS(col, 0.62); c.lineWidth = 1.1; c.beginPath();
-  const kx = cx + (dkR(seed, 30) - 0.5) * w * 0.5; c.moveTo(kx, by - h * 0.85); c.lineTo(kx + 3, by - h * 0.62); c.lineTo(kx - 1, by - h * 0.42); c.lineTo(kx + 2, by - h * 0.3); c.stroke();
-  for (let i = 0; i < Math.max(4, w / 7); i++) {
-    const sx = cx + (dkR(seed, 100 + i) - 0.5) * w * 0.9, sy = by - dkR(seed, 200 + i) * h * 0.85;
-    c.fillStyle = i % 3 ? 'rgba(20,20,40,0.22)' : 'rgba(255,255,255,0.38)'; c.beginPath(); c.arc(sx, sy, 0.8 + dkR(seed, 300 + i) * 0.9, 0, Math.PI * 2); c.fill();
-  }
-  if (o.moss) {
-    c.fillStyle = o.moss; c.beginPath();
-    for (let i = 0; i < 5; i++) { const mx = cx - w * 0.34 + i * w * 0.13, my = by - h * (0.95 - Math.abs(i - 2) * 0.13); c.moveTo(mx + w * 0.1, my); c.ellipse(mx, my, w * 0.1, h * 0.1, 0, 0, Math.PI * 2); }
-    c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); for (let i = 0; i < 5; i++) { const mx = cx - w * 0.36 + i * w * 0.13, my = by - h * (0.99 - Math.abs(i - 2) * 0.13); c.moveTo(mx + w * 0.04, my); c.ellipse(mx, my, w * 0.04, h * 0.035, 0, 0, Math.PI * 2); } c.fill();
-  }
-  c.restore();
-  c.strokeStyle = 'rgba(255,255,255,0.32)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx - w * 0.44, by - h * 0.3); c.quadraticCurveTo(cx - w * 0.4, by - h * 0.86, cx - w * 0.08, by - h * 0.97); c.stroke();
-  c.strokeStyle = o.outline || dkS(col, 0.55); c.lineWidth = o.lw || 1.6; dkRockPath(c, cx, by, w, h, seed); c.stroke();
-}
-// a small shaded pebble: shadow, base, dark lower-right, highlight, outline
-function dkPebble(c, x, y, rx, ry, col, seed) {
-  const a = (dkR(seed, 1) - 0.5) * 0.8;
-  c.fillStyle = 'rgba(20,20,40,0.16)'; c.beginPath(); c.ellipse(x + rx * 0.25, y + ry * 0.55, rx, ry * 0.65, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = dkS(col, 0.28); c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); c.fill();
-  c.fillStyle = col; c.beginPath(); c.ellipse(x - rx * 0.14, y - ry * 0.16, rx * 0.8, ry * 0.74, a, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(x - rx * 0.36, y - ry * 0.4, rx * 0.3, ry * 0.2, -0.4, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = dkS(col, 0.5); c.lineWidth = 0.9; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); c.stroke();
-}
-// an irregular rounded cobble (for packed stone and bedrock): jittered outline, lit top-left facet, shaded lower
-// right, a speck or two and an outline in its own dark shade
-function dkCobble(c, x, y, rx, ry, col, seed) {
-  const pts = [];
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + dkR(seed, 40) * 0.6, j = 0.82 + dkR(seed, i) * 0.3; pts.push([x + Math.cos(a) * rx * j, y + Math.sin(a) * ry * j]); }
-  const path = () => { c.beginPath(); for (let i = 0; i <= 9; i++) { const p = pts[i % 9], q = pts[(i + 1) % 9], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (!i) c.moveTo(mx, my); else c.quadraticCurveTo(p[0], p[1], mx, my); } c.closePath(); };
-  c.fillStyle = 'rgba(20,10,0,0.3)'; c.save(); c.translate(1.2, 1.6); path(); c.fill(); c.restore();
-  c.fillStyle = col; path(); c.fill();
-  c.save(); path(); c.clip();
-  c.fillStyle = dkS(col, 0.3); c.beginPath(); c.ellipse(x + rx * 0.35, y + ry * 0.45, rx * 0.95, ry * 0.7, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = col; c.beginPath(); c.ellipse(x - rx * 0.12, y - ry * 0.12, rx * 0.8, ry * 0.72, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = dkT(col, 0.22); c.beginPath(); c.ellipse(x - rx * 0.3, y - ry * 0.38, rx * 0.5, ry * 0.32, -0.2, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.ellipse(x - rx * 0.42, y - ry * 0.5, rx * 0.2, ry * 0.12, -0.3, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(30,20,10,0.3)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x + (dkR(seed, 50 + i) - 0.5) * rx * 1.2, y + (dkR(seed, 60 + i) - 0.3) * ry, 0.8, 0, Math.PI * 2); c.fill(); }
-  c.restore();
-  c.strokeStyle = dkS(col, 0.55); c.lineWidth = 1.1; path(); c.stroke();
-}
-// a riveted metal plate with a bevel
-function dkPlate(c, x, y, w, h, col, o) {
-  o = o || {};
-  const r = o.r != null ? o.r : 2;
-  c.fillStyle = col; rrOn(c, x, y, w, h, r); c.fill();
-  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,0.3)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.26)');
-  c.fillStyle = g; rrOn(c, x, y, w, h, r); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.42)'; c.fillRect(x + 2, y + 1, w - 4, 1.2);
-  if (o.rivets !== false) {
-    const rs = Math.max(0.8, Math.min(1.8, Math.min(w, h) * 0.08)), step = o.step || 12, inset = rs + 2.2;
-    for (let px = x + inset; px <= x + w - inset + 0.1; px += step) { dkRivet(c, px, y + inset, rs, dkT(col, 0.15)); if (h > 14) dkRivet(c, px, y + h - inset, rs, dkT(col, 0.15)); }
-  }
-  c.strokeStyle = o.outline || dkS(col, 0.5); c.lineWidth = o.lw || 1.3; rrOn(c, x, y, w, h, r); c.stroke();
-}
-// cut-away ground from y0 down h px over [x0, x0 + w): bands of colour with wavy borders (each with a lit lip and a dark
-// seam), fine grains, embedded shaded stones, hairline cracks and (o.roots) little roots from the top
-function dkSoil(c, x0, y0, w, h, cols, seed, o) {
-  o = o || {};
-  const depth = o.depth || h / cols.length, wav = (x, i) => Math.sin(x * 0.021 + i * 1.7) * 4 + Math.sin(x * 0.063 + i) * 1.5;
-  for (let i = 0; i < cols.length; i++) {
-    const top = y0 + i * depth;
-    c.fillStyle = cols[i]; c.beginPath(); c.moveTo(x0, y0 + h);
-    for (let x = 0; x <= w + 8; x += 8) c.lineTo(x0 + x, i ? top + wav(x0 + x, i) : top);
-    c.lineTo(x0 + w + 8, y0 + h); c.closePath(); c.fill();
-    if (i) {
-      c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,0.13)'; c.beginPath();
-      for (let x = 0; x <= w + 8; x += 8) { const yy = top + 1.6 + wav(x0 + x, i); if (!x) c.moveTo(x0 + x, yy); else c.lineTo(x0 + x, yy); }
-      c.stroke();
-      c.lineWidth = 1.2; c.strokeStyle = 'rgba(40,20,10,0.18)'; c.beginPath();
-      for (let x = 0; x <= w + 8; x += 8) { const yy = top - 0.8 + wav(x0 + x, i); if (!x) c.moveTo(x0 + x, yy); else c.lineTo(x0 + x, yy); }
-      c.stroke();
-    }
-  }
-  const ns = Math.round(w * h / (o.speck || 80));
-  c.fillStyle = o.speckDk || 'rgba(60,30,10,0.24)'; c.beginPath();
-  for (let i = 0; i < ns; i++) { const sx = x0 + dkR(seed, i) * w, sy = y0 + 3 + dkR(seed, i + 5000) * (h - 3); c.moveTo(sx + 0.9, sy); c.arc(sx, sy, 0.9, 0, Math.PI * 2); } c.fill();
-  c.fillStyle = o.speckLt || 'rgba(255,250,230,0.28)'; c.beginPath();
-  for (let i = 0; i < ns * 0.5; i++) { const sx = x0 + dkR(seed, i + 9000) * w, sy = y0 + 3 + dkR(seed, i + 9500) * (h - 3); c.moveTo(sx + 0.7, sy); c.arc(sx, sy, 0.7, 0, Math.PI * 2); } c.fill();
-  c.strokeStyle = o.crack || 'rgba(50,25,10,0.24)'; c.lineWidth = 1;
-  for (let i = 0; i < w * h / 7000; i++) {
-    let kx = x0 + dkR(seed, i + 1600) * w, ky = y0 + 12 + dkR(seed, i + 1700) * (h - 20); c.beginPath(); c.moveTo(kx, ky);
-    for (let k = 0; k < 3; k++) { kx += 4 + dkR(seed, i * 5 + k + 1800) * 5; ky += (dkR(seed, i * 5 + k + 1900) - 0.5) * 8; c.lineTo(kx, ky); }
-    c.stroke();
-  }
-  if (o.roots) {
-    c.strokeStyle = o.roots; c.lineWidth = 1.2; c.lineCap = 'round';
-    for (let i = 0; i < w / 70; i++) {
-      let rx = x0 + dkR(seed, i + 1300) * w, ry = y0 + 2; c.beginPath(); c.moveTo(rx, ry);
-      for (let k = 0; k < 4; k++) { rx += (dkR(seed, i * 7 + k + 1400) - 0.5) * 12; ry += 5 + dkR(seed, i * 7 + k + 1500) * 7; c.lineTo(rx, ry); }
-      c.stroke();
-    }
-    c.lineCap = 'butt';
-  }
-  const np = Math.round(w * h / (o.stone || 2400)), pc = o.pebbles || ['#a89c90', '#8f8378', '#b8aa98', '#9a8270'];
-  for (let i = 0; i < np; i++) {
-    const sx = x0 + dkR(seed, i + 700) * w, sy = y0 + 10 + dkR(seed, i + 800) * (h - 14), r = 2.2 + dkR(seed, i + 900) * (o.big || 4.5);
-    dkPebble(c, sx, sy, r * 1.25, r * 0.85, pc[i % pc.length], seed + i);
-  }
-}
+const rshipSand = x => RSHIP.SEA + 26 - clamp((x - RSHIP.shore) / 700, 0, 1) * 74 - Math.max(0, x - RSHIP.shore - 900) * 0.05 + Math.pow(Math.max(0, RSHIP.shore + 60 - x), 1.35) * 0.06;
+// the deck under u, measured up from the waterline: stern castle, steps, main deck, steps, foredeck
+const RSHIP_DECK = [[-300, 126], [-198, 126], [-168, 72], [170, 72], [198, 106], [310, 110]];
+const rshipDeck = u => rshipTab(RSHIP_DECK, u);
+function rshipPos(st, u, h) { const s = st.s, c = Math.cos(s.a), n = Math.sin(s.a), y = rshipDeck(u) + h; return [s.x + u * c + y * n, s.y + u * n - y * c]; }
+const rshipP = k => (k ? 0.88 : 1.1);
 
-/* ===== 18-1 Runaway Ship (mode 'runship', World 18 "Pirate Cove", team) =====
-   Gavyn's pick: "The ship has broken loose. One player steers the wheel over waves and around rocks. The other runs
-   around the deck patching leaks, cutting tangled ropes and trimming the sails for speed. You swap jobs after each
-   stretch."
-   Pip and Bo's little pirate ship slipped its mooring and sails out of the harbor; they sail it to Treasure Cove. Side
-   view: the ship stays on screen and the sea scrolls by. The mode owns the tick, the picture and the HUD (def.ownStep +
-   def.ownHUD); the engine grid is empty apart from the two spawns. Positions on the ship are in ship px (x 0 at the
-   stern rail, the main deck at y 290, the waterline at y 330); positions on the sea are world px along the course.
-   The HELM stands at the wheel on the quarterdeck. ▲ ▼ (W S / ↑ ↓, the stick or touch ▲ ▼) steer between three sea
-   lanes (far, middle, near; the ship moves up the screen and gets a bit smaller in the far lane). Holding ◀ eases off
-   (half speed: a rock bumped slowly makes no leak). The action rings the ship's bell: ring it as a big wave reaches the
-   bow and the ship meets it bow-first ("Over the top!"). A missed wave is a "Whoa!": water sloshes in, coins on the
-   deck wash away and a deckhand who isn't holding on (climbing, in the crow's nest, holding ▼, or busy at a job) goes
-   "Splash!" overboard until Dot the dolphin tosses them back.
-   The DECKHAND runs and jumps round the deck (the quarterdeck and the forecastle are a hop up) and climbs the rope
-   ladder with ▲ (▼ climbs down, ◀ ▶ + jump hops off). The action (hold it) hammers a plank over a leak, pumps water out at
-   the pump (each press), hauls the flapping rope at its cleat when the wind changes, and untangles the rigging up the
-   ladder. Coins splash on deck when the ship sails through floating treasure; walk over them to grab them.
-   Why both are needed: a reef in the ship's lane runs it aground ("Bump! Aground!") until the helm steers to another
-   lane, so an idle helm never gets past the first reef. A seagull tangles the rigging every stretch and the sail drops:
-   the ship drifts to a stop until the deckhand climbs up and untangles it, so an idle deckhand never finishes either.
-   Fog hides the rocks except from the crow's nest, so in fog the deckhand is the lookout. Water from leaks slows the
-   ship (never sinks it), and a flapping sail sails at half speed.
-   Four stretches (room def helm: 0|1), the jobs swap at the buoy after each: Harbor Mouth, Reef Run, Stormy Patch (rain,
-   big waves, a fog bank), Treasure Cove (fog, then both must hold the action at the anchor to drop it).
-   The bell can't be mashed: a ring just before the window (under bellLock s early) uses up the bell for that wave
-   ("Too early!"); a ring long before it is only a warning.
-   Gold help (announced, only while both are playing): Gold rudder after 3 bonks in a stretch (quicker steering and a
-   gold arrow at the safe lane), Gold bell after the same helm misses 2 waves (a wider bell window, no early lock; it stays
-   for that player's later stretches), Gold anchor after 20 s at the cove (the chain never slips back, a hop counts), Gold hammer after 10 s with the
-   water past 70% (quicker patches, bigger pumps), Gold knife after 14 s tangled with the deckhand trying, Gold spyglass
-   after 2 bonks in fog (the sea chart shows the hidden rocks in gold).
-   Room def: { title, helm: 0|1, pal, cruise, tip, act, course: [tokens] }. Course tokens (X = world px along the course):
-     fN       sail on N px                  r1 / r02   rocks in lanes (0 far, 1 middle, 2 near)
-     R1 / R02 reefs (aground until steered away)        c1  floating treasure (4 coins splash on deck)
-     q        a fog row: rocks in 1 or 2 random lanes, always one lane free
-     V        a big wave (rolls in once it is in view)  L  a leak pops     N  the wind changes     T[:y]  a gull tangles the rigging
-     F:N      a fog bank N px long          S:text  a sign ({H} {D} names, {Hud} {Hact} {Hleft} {Dup} {Dact} {Ddown} keys;
-                                            'text||text' gives the words to use when that job is the computer's)
-     B        the buoy at the end (swap)    E  Treasure Cove (drop the anchor)
-   Every global is prefixed runship / RUNSHIP (and Sfx.extra.runship*); all state lives in G.mst. */
-const RUNSHIP = {
-  // the ship (ship px)
-  sternX: 24, bowX: 536, qdX: 140, qdY: 250, fcX: 442, fcY: 258, deckY: 290, wl: 330, bowTip: 548,
-  mastX: 300, ratX0: 266, ratX1: 334, nestY: 64, nestX0: 284, nestX1: 316, yardY: 96,
-  wheelX: 76, helmX: 54, pumpX: 214, cleats: [164, 424], anchorX0: 466, anchorX1: 534, anchorX: 498,
-  // where the ship sits on screen: the mast foot over (pivotX, the lane's waterline), a bit smaller further away
-  pivotX: 352, laneY: [384, 424, 466], laneS: [0.9, 1, 1.1],
-  // sailing
-  acc: 70, dec: 120, stopDec: 55, easeK: 0.5, luffK: 0.55, steerT: 0.5, steerGold: 0.3, steerRep: 0.42,
-  waterSlow: 25, waterK: 0.82, leakRate: 2.1, bonkWater: 4, bonkSlow: 0.35, slowBonk: 0.72, maxLeaks: 4,
-  waveV: 150, waveWin: 0.42, waveWinGold: 0.85, bellLock: 0.45, waveLate: 0.28, waveLen: 1.7, waveWater: 10, waveSee: 720,
-  // the deckhand (ship px, px/s)
-  run: 205, accG: 2200, accA: 1300, fric: 2600, g: 2000, jumpV: 610, cut: 0.45, climb: 165, climbSide: 110,
-  fixT: 0.9, fixGold: 0.45, pumpAmt: 4.2, pumpGold: 2, pumpCd: 0.14, untangleT: 1.0, knifeT: 0.3,
-  hold: 0.45, splashT: 2.4, swapT: 2.5, anchorT: 1.3, anchorHelp: 20, partyT: 5.5, tryWin: 8, hintLife: 3,
-  rudderHelp: 3, bellHelp: 2, hammerHelp: 10, knifeHelp: 14, glassHelp: 2, stuckHint: 7,
-  leakSlots: [{ x: 110, y: 250 }, { x: 188, y: 290 }, { x: 252, y: 290 }, { x: 360, y: 290 }, { x: 398, y: 290 }, { x: 470, y: 258 }],
+Object.assign(Sfx.extra, {
+  rshipHop(p) { this.tone(270 * p, 0.15, 'sine', 0.06, 530 * p); }, rshipSwing(p) { this.noise(0.14, { f: 700 * p, to: 2300, vol: 0.06 }); }, rshipThwack(p) { this.tone(210 * p, 0.14, 'triangle', 0.12, 80); this.noise(0.1, { f: 1600, to: 300, vol: 0.13 }); },
+  rshipHammer(p) { this.tone(520 * p, 0.06, 'square', 0.05, 380); this.noise(0.05, { f: 2600, to: 900, vol: 0.1 }); }, rshipFixed() { [523, 784, 1047].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.055, null, i * 0.06)); },
+  rshipFuse() { this.noise(0.3, { f: 6200, to: 4600, vol: 0.035 }); }, rshipCannon(p) { this.tone(84 * p, 0.5, 'sine', 0.26, 34); this.noise(0.4, { f: 1100, to: 80, vol: 0.22 }); }, rshipFar() { this.tone(64, 0.5, 'sine', 0.13, 36); this.noise(0.4, { f: 420, to: 70, vol: 0.1 }); }, rshipWhistle() { this.tone(1500, 0.9, 'sine', 0.03, 520); },
+  rshipBoom() { this.tone(58, 0.8, 'sine', 0.3, 26); this.noise(0.7, { f: 1500, to: 60, vol: 0.3 }); }, rshipCrash() { this.noise(0.45, { f: 1800, to: 130, vol: 0.22 }); for (let i = 0; i < 5; i++) this.tone(300 - i * 34, 0.07, 'square', 0.035, 120, i * 0.06); }, rshipCrunch() { this.tone(90, 0.4, 'sawtooth', 0.09, 40); this.noise(0.6, { f: 900, to: 90, vol: 0.26 }); },
+  rshipCoin(p) { this.tone(1046 * p, 0.05, 'triangle', 0.05); this.tone(1568 * p, 0.1, 'triangle', 0.045, null, 0.045); }, rshipSplash(p = 1) { this.noise(0.7, { f: 1200 * p, to: 150, vol: 0.2 }); this.tone(170 * p, 0.3, 'sine', 0.08, 50); }, rshipWhee() { this.tone(320, 1.3, 'triangle', 0.05, 1100); this.noise(1.6, { f: 500, to: 2200, vol: 0.07 }); },
+  rshipRoll() { this.noise(0.2, { f: 180, to: 120, vol: 0.08 }); }, rshipOof(p) { this.tone(300 * p, 0.2, 'square', 0.05, 110 * p); this.tone(150 * p, 0.2, 'sine', 0.1, 70, 0.04); }, rshipSnap() { this.noise(0.08, { f: 5200, to: 1500, vol: 0.2 }); this.tone(900, 0.12, 'sawtooth', 0.05, 200); }, rshipCreak(p = 1) { this.tone(150 * p, 0.35, 'sawtooth', 0.022, 92 * p); this.tone(210 * p, 0.24, 'sawtooth', 0.015, 140, 0.18); },
+  rshipThunder() { this.noise(0.12, { f: 6000, to: 1200, vol: 0.22 }); this.noise(1.7, { f: 380, to: 60, vol: 0.24 }); this.tone(50, 1.3, 'sine', 0.2, 30); }, rshipWhale() { this.tone(180, 1.1, 'sine', 0.13, 420); this.tone(240, 0.9, 'triangle', 0.05, 560, 0.12); }, rshipSpout() { this.noise(1.6, { f: 700, to: 3000, vol: 0.16 }); }, rshipDot() { [1500, 2100, 1700, 2500].forEach((f, i) => this.tone(f, 0.07, 'sine', 0.05, f * 1.3, i * 0.06)); },
+  rshipRoar() { this.tone(110, 1.2, 'sawtooth', 0.1, 50); this.tone(78, 1.3, 'square', 0.045, 42); this.noise(1.1, { f: 620, to: 110, vol: 0.18 }); }, rshipSlam() { this.tone(70, 0.5, 'sine', 0.28, 30); this.noise(0.35, { f: 700, to: 90, vol: 0.22 }); }, rshipYelp() { this.tone(380, 0.3, 'square', 0.06, 900); this.tone(300, 0.3, 'triangle', 0.08, 700, 0.05); }, rshipGulp() { this.tone(90, 1.2, 'sine', 0.12, 260); this.noise(1.4, { f: 200, to: 1500, vol: 0.12 }); },
+  rshipPolly() { [900, 1250, 820].forEach((f, i) => this.tone(f, 0.08, 'square', 0.028, f * 1.25, i * 0.08)); }, rshipBell() { [1320, 2640, 3300].forEach(f => this.tone(f, 0.9, 'sine', 0.05, f * 0.995)); }, rshipFlag() { [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)); }, rshipSand() { this.noise(0.6, { f: 2200, to: 700, vol: 0.14 }); }, rshipWind() { this.noise(1.2, { f: 300, to: 900, vol: 0.05 }); },
+});
+SONGS.runaway = {
+  bpm: 152, vol: 0.27, root: 50, scale: 'dorian', swing: 0.08, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
+  inst: { lead: 'fiddle', bass: 'bass', arp: 'banjo', comp: 'pizz', pad: 'softpad' }, oct: { lead: 1 },
+  bass: '0 . 4 . 0 4 . 6', comp: '. x . x x . x x', arp: '0 2 4 2 7 4 2 4 0 2 4 7 9 7 4 2',
+  drums: { k: 'x...x...x..xx...', s: '....x.......x.xx', z: 'x.xxx.xxx.xxx.xx' },
+  sec: {
+    A: { ch: [0, 6, 3, 0], lead: ['7 4 7 9 11 9 7 4', '6 3 6 8 10 - 8 6', '7 5 7 10 12 10 9 7', '9 7 4 2 0 - - .'] },
+    A2: { ch: [0, 6, 3, [4, 0]], lead: ['11 . 11 9 7 9 11 14', '13 . 13 10 8 - 6 8', '10 12 10 9 7 5 7 9', '8 6 4 6 7 - - .'] },
+    B: { ch: [3, 0, 6, 4], lead: ['10 - 7 10 12 - 10 7', '9 - 7 4 7 - 9 11', '13 11 10 8 6 8 10 -', '11 9 8 6 4 - - .'], drums: { k: 'x...x...x...x...', s: '..x...x...x...xx', z: 'xxxxxxxxxxxxxxxx' } },
+    C: { ch: [0, 5, 6, 0], lead: ['0 . 4 . 7 - 4 -', '5 . 7 . 9 - 7 -', '6 . 8 . 10 - 13 -', '14 11 9 7 4 - - .'], drums: { k: 'x.......x.......', D: 'x..x..x.x..x.xxx', s: '............x.xx' } },
+  },
 };
-const RUNSHIP_PAL = {
-  harbor: { skyTop: '#55c3ef', skyBot: '#fff2cf', sea: '#2fb8c9', seaFar: '#7fdbe0', seaDeep: '#1f8fb0', foam: '#ffffff', isle: '#5fc48a', isleDark: '#3f9a6a', sand: '#f2d68c', cloud: 'rgba(255,255,255,0.9)', sun: true },
-  reef: { skyTop: '#4fc0f0', skyBot: '#e9fbff', sea: '#27c2c4', seaFar: '#8ae8dc', seaDeep: '#1a99b0', foam: '#ffffff', isle: '#6fd08a', isleDark: '#47a86a', sand: '#f6dc96', cloud: 'rgba(255,255,255,0.92)', sun: true },
-  storm: { skyTop: '#7a8fb0', skyBot: '#c9d6e6', sea: '#3d8fa6', seaFar: '#88b6c4', seaDeep: '#2a6c86', foam: '#eef8ff', isle: '#5c9a80', isleDark: '#41775f', sand: '#d9c48e', cloud: 'rgba(236,242,250,0.95)', sun: false, rain: true },
-  cove: { skyTop: '#62b9f2', skyBot: '#ffe2b8', sea: '#2cbcc8', seaFar: '#8ee4dc', seaDeep: '#1e95b2', foam: '#ffffff', isle: '#62c47e', isleDark: '#3f9a5e', sand: '#f7d98e', cloud: 'rgba(255,250,240,0.92)', sun: true },
-};
-const runshipLerp = (a, b, u) => a + (b - a) * u;
-const runshipSmooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-// 1-player mode: the computer's own job gets no key hints or prompts (it knows its job)
-const runshipQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-// the level's own HUD goes big a bit sooner than the shared one: its job cards carry small key hints (phones in landscape)
-const runshipBig = () => (typeof hudBig === 'function' && hudBig()) || (typeof stageScale === 'number' && stageScale < 0.75);
-const runshipBoth = st => G.time - st.inT[0] < RUNSHIP.tryWin && G.time - st.inT[1] < RUNSHIP.tryWin;
 
-/* ---------- the course: tokens -> things on the sea and things that happen on board ---------- */
-function runshipCompile(def) {
-  const c = { items: [], events: [], fogs: [], coins: 0, end: null };
-  let x = 0;
-  for (const tk of def.course || []) {
-    const t = String(tk);
-    if (/^f\d+$/.test(t)) x += +t.slice(1);
-    else if (/^r[0-2]+$/.test(t)) for (const ch of t.slice(1)) c.items.push({ k: 'rock', X: x, lane: +ch, n: c.items.length });
-    else if (/^R[0-2]+$/.test(t)) for (const ch of t.slice(1)) c.items.push({ k: 'reef', X: x, lane: +ch, n: c.items.length });
-    else if (/^c[0-2]$/.test(t)) { c.items.push({ k: 'gold', X: x, lane: +t[1], n: c.items.length }); c.coins += 4; }
-    else if (t === 'q') {
-      // fog rocks are placed at random every time, so nobody can learn them by heart
-      const free = Math.floor(Math.random() * 3), others = [0, 1, 2].filter(l => l !== free);
-      const n = Math.random() < 0.55 ? 2 : 1;
-      if (n === 1) others.splice(Math.floor(Math.random() * 2), 1);
-      for (const l of others) c.items.push({ k: 'rock', X: x, lane: l, n: c.items.length, fogRow: true });
-    }
-    else if (t === 'V') c.items.push({ k: 'wave', X: x, lane: -1, n: c.items.length, moving: false, crossT: null, rang: null });
-    else if (t === 'L') c.events.push({ k: 'leak', X: x });
-    else if (t === 'N') c.events.push({ k: 'wind', X: x });
-    else if (t[0] === 'T' && (t.length === 1 || t[1] === ':')) c.events.push({ k: 'tangle', X: x, y: +(t.split(':')[1] || 0) || 180 });
-    else if (t.startsWith('F:')) c.fogs.push({ X0: x, X1: x + (+t.slice(2) || 1200) });
-    else if (t.startsWith('S:')) c.events.push({ k: 'sign', X: x, text: t.slice(2) });
-    else if (t === 'B') { c.end = { k: 'buoy', X: x }; x += 600; }
-    else if (t === 'E') { c.end = { k: 'cove', X: x }; x += 900; }
-  }
-  for (const it of c.items) it.fog = c.fogs.some(f => it.X >= f.X0 && it.X <= f.X1);
-  c.items.sort((a, b) => a.X - b.X);
-  c.events.sort((a, b) => a.X - b.X);
-  c.len = x;
-  return c;
-}
+(() => { // the level's own entry (js/levels/level-list.js keeps only its name)
+  const LV = LEVELS.find(l => l.name === 'Runaway Ship'); if (!LV) return; const cols = RSHIP.W / 30, rows = RSHIP.H / 30, row = '.'.repeat(cols);
+  Object.assign(LV, {
+    kind: 'team', mode: 'runship', ownStep: true, big: true, noFalls: true, recordName: 'Runaway Ship 2', music: 'runaway', theme: { scene: 'rshipHarbor', stoneLook: 'none', life: '', motes: '' },
+    cam: { zoom: 1.12, min: 0.6, look: 0, pad: [100, 100], leash: false }, act: { label: 'use' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> hang on', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> hang on', pad: 'stick ◀ ▶ run, <span data-glyph="a"></span> jump, down hangs on,' },
+    howTo: ['Use fires a cannon, hammers a hole shut, or swings the mop.'],
+    tip: 'Nobody is steering! Run to the back together and the ship leaps. Run to the front and she surfs.',
+    switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === 46 ? '.'.repeat(14) + '1....2'.padEnd(cols - 14, '.') : row)),
+  });
+})();
 
-/* ---------- where things are on screen ---------- */
-// the ship's own place on screen: its lane (moving between lanes), bob, waves and bonks
-function runshipXf(st) {
-  const P = RUNSHIP, sh = st.ship, lf = clamp(sh.laneF, 0, 2), i = Math.min(1, Math.floor(lf)), u = lf - i;
-  const y = runshipLerp(P.laneY[i], P.laneY[i + 1], u), s = runshipLerp(P.laneS[i], P.laneS[i + 1], u);
-  return { x: P.pivotX, y: y + sh.heave + Math.sin(sh.bob * 1.6) * 2.2, s, r: sh.rot + Math.sin(sh.bob * 1.1) * 0.012 };
-}
-// a ship point (lx, ly) on screen
-function runshipToScreen(st, lx, ly, xf) {
-  xf = xf || runshipXf(st);
-  const dx = (lx - RUNSHIP.mastX) * xf.s, dy = (ly - RUNSHIP.wl) * xf.s, c = Math.cos(xf.r), s = Math.sin(xf.r);
-  return { x: xf.x + dx * c - dy * s, y: xf.y + dx * s + dy * c };
-}
-// lane at a continuous lane value (0..2): its waterline y and scale
-function runshipLaneAt(lf) {
-  const P = RUNSHIP, i = Math.min(1, Math.floor(clamp(lf, 0, 2))), u = clamp(lf, 0, 2) - i;
-  return { y: runshipLerp(P.laneY[i], P.laneY[i + 1], u), s: runshipLerp(P.laneS[i], P.laneS[i + 1], u) };
-}
-// screen x of world X in lane lf (things in a lane meet the ship's bow when X = ship.d)
-function runshipSX(st, X, lf) {
-  const s = runshipLaneAt(lf).s;
-  return RUNSHIP.pivotX + (RUNSHIP.bowTip - RUNSHIP.mastX + (X - st.ship.d)) * s;
-}
-const runshipLaneOf = sh => Math.round(clamp(sh.laneF, 0, 2));
-const runshipInLane = (sh, lane) => Math.abs(sh.laneF - lane) < 0.6;
-const runshipInFog = (st, X) => st.c.fogs.some(f => X >= f.X0 && X <= f.X1);
-// can the crew see this thing? (fog hides it unless someone is in the crow's nest; gold spyglass shows it on the chart)
-const runshipLookout = st => st.body[st.deck] && st.body[st.deck].mode === 'nest' && st.state === 'sail';
-const runshipSeen = (st, it) => !it.fog || runshipLookout(st);
+/* ---------- the voyage ---------- */
+const rshipOn = q => q.s === 'deck', rshipBack = u => clamp((-u - 90) / 100, 0, 1), rshipFront = u => clamp((u - 40) / 100, 0, 1);
+function rshipFx(st, u, h, fn) { const [x, y] = rshipPos(st, u, h); fn(x, y); }
+function rshipSay(st, w, secs = 1.6) { st.polly.say = w; st.polly.t = secs; Sfx.play('rshipPolly'); }
+function rshipCoins(st, u, h, n, o = {}) { for (let i = 0; i < n; i++) st.loot.push({ u: u + _fxR(-14, 14), h: Math.max(8, h), vu: _fxR(-120, 120) + (o.vu || 0), vh: _fxR(260, 520) * (o.k || 1), t: 0, b: 0 }); }
+function rshipTake(st, q, n, x, y) { st.coins += n; st.pop = 1; const quick = st.t - (st.runT || -9) < 0.8; st.run = quick ? Math.min(14, (st.run || 0) + 1) : 0; st.runT = st.t; Sfx.play('rshipCoin', 1 + st.run * 0.05); FX.glint(x, y, '#fff2a8', 11); if (q) q.joy = 0.5; }
+function rshipTumble(st, q, vu, vh = 260, why = '') { if (!rshipOn(q) || q.safe > 0) return false; q.stun = 0.75; q.vu = vu; q.vh = vh; q.h = Math.max(q.h, 1); q.safe = 1.5; q.face = vu > 0 ? -1 : 1; q.why = why; st.ouch++; rshipFx(st, q.u, 24, (x, y) => { FX.hit(x, y, { k: 0.8, col: '#fff0b0' }); FX.word(why || 'Oof!', x, y - 30, '#fff2c8', 22); }); Sfx.play('rshipOof', rshipP(q.k)); Cam.kick(vu > 0 ? 6 : -6, 0); rumble(q.k, 0.4, 0.4, 120); return true; }
+function rshipOver(st, q) { q.s = 'sea'; q.t = 0; [q.x, q.y] = rshipPos(st, q.u, q.h + 10); q.fx = Math.sign(q.vu || 1) * 150 + st.s.vx * 0.5; q.fy = -260; st.dips++; Sfx.play('rshipWhee'); const n = Math.min(4, st.coins); st.coins -= n; for (let i = 0; i < n; i++) FX.sparks(q.x, q.y, 2, '#ffd447'); }
+function rshipHole(st, u, big) { u = clamp(u, st.edge + 40, 285); if (st.holes.length > 5 || st.holes.some(h => Math.abs(h.u - u) < 34)) return; st.holes.push({ u, n: big ? 4 : 3, t: 0 }); st.hits++; rshipFx(st, u, 4, (x, y) => { FX.shards(x, y, 16, ['#c98a55', '#7a4a2c', '#f0c890'], 330); FX.dust(x, y, 0, 8); }); }
+function rshipJolt(st, n, vy) { const s = st.s; Sfx.play('rshipCrunch'); fxShake(0.37); hitStop(0.06); Cam.punch(0.06); if (n) { rshipHole(st, _fxR(-90, 150)); if (n > 1) rshipHole(st, _fxR(-240, -100)); for (const q of st.q) if (!q.brace) rshipTumble(st, q, _fxR(-160, 160), 330, n > 1 ? 'Crunch!' : 'Scrape!'); st.coins = Math.max(0, st.coins - n * 3); } if (vy) { s.air = 1; s.vy = vy; s.k = 0; } }
 
-// each player's own keys, for prompts and the HUD (a player with a controller is shown its buttons)
-function runshipKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-  if (what === 'up') return pad ? 'stick ▲' : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'down') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-  if (what === 'jump') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'ud') return pad ? 'stick ▲ ▼' : touch ? '▲ ▼' : id === 0 ? 'W S' : '↑ ↓';
-  return pad ? 'stick' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-}
-function runshipSignText(st, s) {
-  const HM = st.helm, DH = st.deck, two = s.split('||');
-  if (two.length > 1) s = (/\{H/.test(two[0]) && runshipQuiet(HM)) || (/\{D/.test(two[0]) && runshipQuiet(DH)) ? two[1] : two[0];
-  return s.replace(/\{H\}/g, NAMES[HM]).replace(/\{D\}/g, NAMES[DH]).replace(/\{Hud\}/g, runshipKey(HM, 'ud')).replace(/\{Hact\}/g, runshipKey(HM, 'act'))
-    .replace(/\{Hleft\}/g, runshipKey(HM, 'left')).replace(/\{Dup\}/g, runshipKey(DH, 'up')).replace(/\{Ddown\}/g, runshipKey(DH, 'down')).replace(/\{Dact\}/g, runshipKey(DH, 'act'));
-}
-
-/* ---------- a stretch ---------- */
-function runshipBody(id, x, y, mode) {
-  return { id, x, y, vx: 0, vy: 0, mode, face: 1, ground: true, coyote: 0, jumpBuf: 0, jumping: false, workT: -9, work: null, fixK: 0,
-    splash: null, hop: null, sq: 0, hammer: 0, holdT: -9 };
-}
-function runshipRoom(st, L, k) {
-  const P = RUNSHIP, def = L.def;
-  st.k = k; st.helm = def.helm || 0; st.deck = 1 - st.helm; st.title = def.title || '';
-  st.palKey = RUNSHIP_PAL[def.pal] ? def.pal : 'harbor'; st.pal = RUNSHIP_PAL[st.palKey];
-  st.c = runshipCompile(def);
-  st.cruise = def.cruise || 165;
-  st.stats.roomT[k] = null; st.stats.roomTitles[k] = st.title;
-  st.ship = { d: -40, v: 0, laneF: 1, lane: 1, steerDir: 0, steerT: 0, sail: 'full', wind: 1, trim: 1, water: 0, aground: null, heave: 0, rot: 0,
-    waveRun: null, bonkT: 0, ease: false, bob: 0, wheelA: 0, bellT: 0, stopT: 0, luffT: 0 };
-  st.body = [];
-  st.body[st.helm] = runshipBody(st.helm, P.helmX, P.qdY, 'helm');
-  st.body[st.deck] = runshipBody(st.deck, 360, P.deckY, 'walk');
-  st.body[st.deck].face = 1; st.body[st.helm].face = 1;
-  st.leaks = []; st.coins = []; st.tangle = null; st.gull = null; st.dolphin = null;
-  st.state = 'sail'; st.stateT = 0; st.anchorK = 0; st.party = null;
-  st.roomBonks = 0; st.roomWhoa = 0; st.fogBonks = 0; st.highWater = 0;
-  st.bellFor = st.bellFor || [false, false];
-  st.rudderGold = false; st.bellGold = !!st.bellFor[st.helm]; st.anchorGold = false; st.anchorWait = 0; st.hammerGold = false; st.knifeGold = false; st.glassGold = false;
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null; st.sign = null; st.polly = { t: 9, say: null };
-  st.roomT = 0; st.segStart = G.time; st.inT = [G.time, G.time]; st.prevIn = [{}, {}];
-  st.need = null; st.needT = -1; st.evI = 0;
-  runshipActLabels(st);
-  runshipMirror(st);
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function runshipStep(st, dt) {
-  if (!st.ship) return;
-  const ps = G.players;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[k].pendingJump || ps[k].pendingAct) st.inT[k] = G.time;
-  }
-  st.roomT += dt; st.stateT += dt;
-  const sh = st.ship;
-  sh.bob += dt;
-  if (G.introT > 0) {
-    for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-    for (const k of [0, 1]) st.prevIn[k] = Object.assign({}, ps[k].input);
-  } else if (st.state === 'swap') { if (runshipSwapStep(st, dt)) return; }
-  else if (st.state === 'anchor' || st.state === 'party') { if (runshipAnchorStep(st, dt)) return; }
-  else runshipPlay(st, dt);
-  runshipFx(st, dt);
-  runshipMirror(st);
-}
-
-function runshipPlay(st, dt) {
-  const P = RUNSHIP, sh = st.ship, ps = G.players, hp = ps[st.helm], hi = hp.input, hPrev = st.prevIn[st.helm];
-  /* the helm: ▲ ▼ steer a lane at a time (a hold repeats), ◀ eases off, the action rings the bell */
-  const up = hi.jump || hi.up || hp.pendingJump, down = hi.down && !up;
-  const dir = up ? -1 : down ? 1 : 0;
-  const fresh = (up && !(hPrev.jump || hPrev.up)) || (down && !hPrev.down) || hp.pendingJump;
-  if (dir && (fresh || (dir === sh.steerDir && sh.steerT >= P.steerRep))) { runshipSteer(st, dir); sh.steerT = 0; }
-  if (dir) sh.steerT += dt; else sh.steerT = 0;
-  sh.steerDir = dir;
-  sh.ease = hi.left && !hi.right;
-  if (hp.pendingAct) runshipBell(st);
-  hp.pendingJump = false; hp.pendingAct = false;
-  st.prevIn[st.helm] = Object.assign({}, hi);
-  /* the deckhand */
-  runshipDeckhand(st, st.body[st.deck], ps[st.deck], dt, true);
-  /* the ship: lanes, speed, things on the sea */
-  const want = sh.lane, sp = 1 / (st.rudderGold ? P.steerGold : P.steerT);
-  sh.laneF = approach(sh.laneF, want, sp * dt);
-  sh.wheelA += (want - sh.laneF) * dt * 9;
-  const sailK = sh.sail === 'full' ? 1 : sh.sail === 'luff' ? P.luffK : 0;
-  const waterK = 1 - P.waterK * clamp((sh.water - P.waterSlow) / (100 - P.waterSlow), 0, 1);
-  let tgt = st.cruise * sailK * waterK * (sh.ease ? P.easeK : 1);
-  if (sh.aground) tgt = 0;
-  sh.v = approach(sh.v, tgt, (sh.v < tgt ? P.acc : sh.sail === 'down' ? P.stopDec : P.dec) * dt);
-  if (sh.aground) sh.v = 0;
-  if (sh.bonkT > 0) sh.bonkT -= dt;
-  if (sh.bellT > 0) sh.bellT -= dt;
-  if (sh.sail === 'luff') sh.luffT += dt;
-  sh.stopT = sh.v < 8 ? sh.stopT + dt : 0;
-  runshipMove(st, dt);
-  runshipWaves(st, dt);
-  runshipEvents(st);
-  /* water: open leaks let water in */
-  const before = sh.water;
-  sh.water = clamp(sh.water + st.leaks.length * P.leakRate * dt, 0, 100);
-  if (sh.water > 70 && runshipBoth(st)) { st.highWater += dt; if (st.highWater > P.hammerHelp && !st.hammerGold) runshipGold(st, 'hammer'); }
-  if (before < 100 && sh.water >= 100) { runshipPop(st, 'Glug! So much water!', '#bfefff', 300, 380); Sfx.play('runshipGlug'); }
-  // tangled too long with the deckhand trying: gold knife
-  if (st.tangle) {
-    st.tangle.t += dt;
-    if (G.time - st.inT[st.deck] < 3) st.tangle.tryT += dt;
-    if (st.tangle.tryT > P.knifeHelp && !st.knifeGold) runshipGold(st, 'knife');
-  }
-  // Polly helps out when the ship has been stopped a while
-  if (sh.stopT > P.stuckHint && st.polly.t > 6) {
-    st.polly.t = 0;
-    if (sh.aground) runshipPolly(st, runshipQuiet(st.helm) ? 'Squawk! Steer away from the reef!' : 'Squawk! ' + NAMES[st.helm] + ', steer ' + runshipKey(st.helm, 'ud') + '!');
-    else if (sh.sail === 'down') runshipPolly(st, runshipQuiet(st.deck) ? 'Squawk! Untangle the ropes!' : 'Squawk! ' + NAMES[st.deck] + ', climb up and untangle!');
-  }
-  // the end of the stretch
-  const end = st.c.end;
-  if (end && sh.d >= end.X) { if (end.k === 'buoy') runshipStartSwap(st); else runshipStartAnchor(st); }
-  runshipNudges(st);
-}
-function runshipSteer(st, dir) {
-  const sh = st.ship, to = clamp(sh.lane + dir, 0, 2);
-  if (to === sh.lane) { Sfx.play('runshipCreak', st.helm); return; }
-  sh.lane = to;
-  Sfx.play('runshipWheel', st.helm);
-}
-// the bell: rung in time for a wave, the ship meets it bow-first
-function runshipBell(st) {
-  const P = RUNSHIP, sh = st.ship;
-  sh.bellT = 0.6;
-  Sfx.play('runshipBell', st.helm);
-  const win = st.bellGold ? P.waveWinGold : P.waveWin;
-  let early = false;
-  for (const w of st.c.items) {
-    if (w.k !== 'wave' || w.done) continue;
-    const tt = w.crossT != null ? -(G.time - w.crossT) : (w.X - sh.d) / (sh.v + P.waveV);
-    if (tt <= win && tt >= -P.waveLate) {
-      if (w.early && !st.bellGold) return; // already rung too early for this wave (mashing the bell doesn't work)
-      w.rang = G.time; runshipPop(st, 'Ding! Hold on!', C.gold, 120, 230); return;
-    }
-    if (tt > win && tt < 3 && !early) early = { w, tt };
-  }
-  if (!early) return;
-  // just before the window (under bellLock s early) uses up the bell for this wave; earlier than that is only a warning
-  if (!st.bellGold && early.tt < win + P.bellLock) { early.w.early = true; runshipPop(st, 'Too early! Wait for the splash', '#ffe7a8', 120, 230); }
-  else runshipPop(st, 'Too early!', '#ffe7a8', 120, 230);
-}
-// the ship sails on; things it meets at the bow
-function runshipMove(st, dt) {
-  const sh = st.ship;
-  let nd = sh.d + sh.v * dt;
-  // aground: free once steered to another lane
-  if (sh.aground && !runshipInLane(sh, sh.aground.lane)) { sh.aground.passed = true; sh.aground = null; Sfx.play('runshipFree'); runshipPop(st, 'Free!', '#c8ffd0', 250, 300); }
-  // a reef in the ship's lane stops it right there (and nothing at that spot in other lanes counts yet)
-  let block = null;
-  for (const it of st.c.items) {
-    if (it.passed || it.k === 'wave') continue;
-    if (it.X > nd) break;
-    if (it.k === 'reef' && runshipInLane(sh, it.lane)) { block = it; nd = Math.max(sh.d, it.X); break; }
-  }
-  for (const it of st.c.items) {
-    if (it.passed || it.k === 'wave' || it === block) continue;
-    if (it.X > nd || (block && it.X >= block.X - 0.01)) break;
-    it.passed = true;
-    if (!runshipInLane(sh, it.lane)) continue;
-    if (it.k === 'gold') { it.got = true; runshipTreasure(st, it); }
-    else if (it.k === 'rock') { it.hit = true; runshipBonk(st, it, false); }
-  }
-  if (block && sh.aground !== block) { sh.aground = block; block.hit = true; runshipBonk(st, block, true); }
-  sh.d = Math.max(sh.d, nd);
-}
-function runshipBonk(st, it, reef) {
-  const P = RUNSHIP, sh = st.ship, slow = sh.v < st.cruise * P.slowBonk && !reef;
-  st.stats.bonks++; st.roomBonks++;
-  if (it.fog) st.fogBonks++;
-  sh.bonkT = 0.6;
-  if (!reduceMotion) G.shake = Math.max(G.shake, slow ? 0.12 : 0.28);
-  rumble(0, 0.4, 0.5, 160); rumble(1, 0.4, 0.5, 160);
-  const xf = runshipXf(st), bow = runshipToScreen(st, P.bowTip, P.wl - 10, xf);
-  for (let i = 0; i < 14; i++) runshipPart(st, bow.x + 6, bow.y, 60 + Math.random() * 160, -120 - Math.random() * 200, 0.7, i % 2 ? '#ffffff' : '#c9f2ff', 3 + Math.random() * 3, 600);
-  if (slow) { runshipPop(st, 'Bump! (slow, no leak)', '#ffffff', bow.x - 30, bow.y - 70); sh.v *= 0.6; Sfx.play('runshipBump'); }
+function rshipTick(st, dt) {
+  const s = st.s, C0 = st.C; st.t += dt; st.pop = Math.max(0, st.pop - dt * 4); st.polly.t -= dt; const was = st.zn, zn = st.zn = rshipZone(s.x);
+  if (zn !== was && zn.name) HUD.chapter(zn.name);
+  // the start: tied up for a moment, then the rope goes
+  if (st.t > 1.5 && !st.loose) { st.loose = st.t; Sfx.play('rshipSnap'); rshipSay(st, 'She\'s loose!'); fxShake(0.19); rshipFx(st, 290, 0, (x, y) => FX.shards(x, y, 10, ['#e8cf98', '#b08a4a'], 260)); for (const q of st.q) { q.vu = -120; q.vh = 160; q.h = 1; } }
+  // ---- the ship on the water
+  const holes = st.holes.length, back = st.q.reduce((a, q) => a + (rshipOn(q) ? rshipBack(q.u) : 0), 0) / 2, front = st.q.reduce((a, q) => a + (rshipOn(q) ? rshipFront(q.u) : 0), 0) / 2; st.back = back; st.front = front; st.leanV += ((front - back) - st.leanV) * Math.min(1, dt * 5);
+  let vt = st.loose ? zn.v * (1 - Math.min(4, holes) * 0.05) * (st.gw && st.gw.on ? 1 + 0.16 * front : 1) : 0; if (st.kr && st.kr.s !== 'gone') vt = clamp((22900 - s.x) * 1.2, 0, 160);
+  if (st.sky) rshipSky(st, dt); else if (st.beach) rshipBeach(st, dt);
   else {
-    runshipPop(st, reef ? 'Bump! Aground!' : 'Bonk!', '#ffffff', bow.x - 30, bow.y - 70);
-    sh.v *= P.bonkSlow; sh.water = Math.min(100, sh.water + P.bonkWater);
-    runshipLeak(st, true);
-    Sfx.play('runshipBonk');
+    s.vx += (vt - s.vx) * Math.min(1, dt * (st.t < 4 ? 0.8 : 1.3)); const ds = s.vx * dt * (s.air ? 1.24 : 1); s.x += ds;
+    let ya = (rshipSea(st, s.x - 190) + rshipSea(st, s.x - 60) + rshipSea(st, s.x + 60) + rshipSea(st, s.x + 190)) / 4 + holes * 3 + 6, aa = Math.atan2(rshipSea(st, s.x + 170) - rshipSea(st, s.x - 170), 340) * 0.92 + st.leanV * 0.075;
+    if (st.lift > 0) ya -= st.lift;
+    const w = C0.W[st.wi]; if (w) { // the next wave to leap from: how much weight is at the back in the last moment?
+      const T = (w.x - s.x) / Math.max(60, s.vx); st.call = w.leap && T < 3.4 && T > -0.1 && !s.air ? { k: 'back', T } : null; if (w.leap && T < 0.7 && T > 0) st.kW = Math.max(back, (st.kW || 0) - dt * 0.8);
+      if (s.x > w.x - 8) { st.wi++; if (w.leap) { const k = Math.max(back, st.kW || 0) * (1 - holes * 0.05); st.kW = 0; st.call = null; s.air = 1; s.k = k; s.vy = -(330 + 330 * k); s.t = 0; Sfx.play(k > 0.7 ? 'rshipWhee' : 'rshipCreak'); if (k > 0.7) { st.leaps++; Cam.punch(0.05); for (const q of st.q) q.joy = 1.6; rshipFx(st, -40, 90, (x, y) => FX.word('Whee!', x, y, '#fff2c8', 34)); } rshipFx(st, -300, -90, (x, y) => FX.splash(x, y, 3, '#e8fbff')); Sfx.play('rshipSplash', 1.2); } }
+    } else st.call = null;
+    if (s.air) {
+      s.t += dt; s.vy += RSHIP.G * dt; s.y += s.vy * dt; const want = clamp(Math.atan2(s.vy, s.vx * 1.24) * 0.55, -0.42, 0.34); s.a += (want - s.a) * Math.min(1, dt * 3.2);
+      if (s.vy > 0 && s.y > ya) { const v = s.vy; s.air = 0; s.y = ya + Math.min(18, v * 0.03); s.vy = v * 0.18; Sfx.play('rshipSplash', 0.7); Sfx.play('rshipCreak', 0.8); fxShake(0.22); Cam.kick(0, 9); for (const u of [-270, -90, 110, 290]) rshipFx(st, u, -rshipDeck(u) - 4, (x, y) => FX.splash(x, y, 2.4, '#e8fbff')); for (const b of st.barrels) if (b.h <= 0) b.vh = 240; st.wet = 1; for (const q of st.q) q.sq = 1; }
+    } else { s.vy += ((ya - s.y) * 46 - s.vy * 9) * dt; s.y += s.vy * dt; s.va += ((aa - s.a) * 34 - s.va * 8) * dt; s.a += s.va * dt; }
+    for (const r of C0.R) if (!r.done) { const d = r.x - s.x; if (d < -300) { r.done = 1; if (!r.hit && r.k !== 'chain') st.clean++; } else if (!r.hit && !s.air && Math.abs(d) < 262) { r.hit = 1; const bad = Math.abs(d) < 170 ? 2 : 1; rshipJolt(st, bad, bad > 1 ? -330 : -200); rshipFx(st, clamp(d, -260, 260), -90, (x, y) => { FX.shards(x, y, 18, ['#8a7a7c', '#5a4a58', '#c98a55'], 380); FX.splash(x, y, 2, '#e8fbff'); }); } }
   }
-  if (st.roomBonks >= P.rudderHelp && !st.rudderGold && runshipBoth(st)) runshipGold(st, 'rudder');
-  if (st.fogBonks >= P.glassHelp && !st.glassGold && runshipBoth(st)) runshipGold(st, 'glass');
-  if (!reef && !runshipQuiet(st.helm)) runshipHintOnce(st, 'bonk', st.helm, 'Steer round the rocks! ' + runshipKey(st.helm, 'ud'));
+  st.wet = Math.max(0, st.wet - dt);
+  while (st.ei < C0.E.length && s.x > C0.E[st.ei].x) rshipEvent(st, C0.E[st.ei++]);
+  rshipThings(st, dt); if (st.kr) rshipKraken(st, dt); for (const q of st.q) rshipCrew(st, q, dt);
+  rshipCam(st, dt);
 }
-function runshipLeak(st, fromBonk) {
-  const P = RUNSHIP, free = P.leakSlots.map((s, i) => i).filter(i => !st.leaks.some(l => l.slot === i));
-  if (!free.length || st.leaks.length >= P.maxLeaks) { st.ship.water = Math.min(100, st.ship.water + 5); return; }
-  // (not right under the deckhand's feet: a new leak somewhere to run to)
-  const db = st.body[st.deck], far = free.filter(i => Math.abs(P.leakSlots[i].x - db.x) > 40);
-  const pick = (far.length ? far : free)[Math.floor(Math.random() * (far.length ? far.length : free.length))];
-  st.leaks.push({ slot: pick, t: 0, fix: 0 });
-  const s = P.leakSlots[pick], sc = runshipToScreen(st, s.x, s.y - 30);
-  runshipPop(st, fromBonk ? 'A leak!' : 'Creak! A leak!', '#bfefff', sc.x, sc.y - 20);
-  Sfx.play('runshipCreak');
-  if (!runshipQuiet(st.deck)) runshipHintOnce(st, 'leak', st.deck, 'A leak! Stand on it and hold ' + runshipKey(st.deck, 'act'));
+// jumping, running, hanging on; and what the action key does where you stand
+function rshipCrew(st, q, dt) {
+  const s = st.s, p = G.players[q.k], inp = p.input, act = p.pendingAct, hop = p.pendingJump; p.pendingAct = p.pendingJump = false; q.t += dt; q.stun = Math.max(0, q.stun - dt); q.safe = Math.max(0, q.safe - dt); q.joy = Math.max(0, q.joy - dt); q.sq = Math.max(0, q.sq - dt * 4); q.cd -= dt; q.flat = Math.max(0, q.flat - dt); q.ham = Math.max(0, q.ham - dt); if (q.sw > 0) { q.sw += dt; if (q.sw > 0.34) q.sw = 0; }
+  if (q.s === 'sea') { // overboard: a splash, and Dot the dolphin throws them back up
+    q.x += q.fx * dt; q.fy += 1300 * dt; q.y += q.fy * dt; const f = rshipSea(st, q.x) + 8; if (!q.wet && q.y > f) { q.wet = 1; q.t = 0; FX.splash(q.x, f, 2, '#e8fbff'); Sfx.play('rshipSplash', 1.3); } if (q.wet) { q.y = f + Math.sin(q.t * 6) * 3; q.fx += (s.vx - q.fx) * dt * 5; q.fy = 0; if (q.t > 0.8) { q.s = 'toss'; q.t = 0; q.wet = 0; q.x0 = q.x; q.y0 = q.y; Sfx.play('rshipDot'); FX.splash(q.x, f, 2, '#e8fbff'); } } return;
+  }
+  if (q.s === 'toss') { const T = q.T || 0.75, u = Math.min(1, q.t / T), [x1, y1] = rshipPos(st, q.to === undefined ? -20 : q.to, 8); q.x0 += s.vx * dt; q.x = q.x0 + (x1 - q.x0) * u; q.y = q.y0 + (y1 - q.y0) * u - Math.sin(u * 3.1416) * 190; if (u >= 1) { q.s = 'deck'; q.u = q.to === undefined ? -20 : q.to; q.h = 6; q.vh = 0; q.vu = 0; q.safe = 1.4; q.to = undefined; q.T = 0; } return; }
+  if (q.s === 'fall') { // the deck under them is gone: a bounce in the sand, and up to the bow
+    q.fy += 1100 * dt; q.x += q.fx * dt; q.y += q.fy * dt; if (q.y > rshipSand(q.x) - 4) { q.s = 'toss'; q.t = 0; q.T = 0.95; q.to = 215; q.x0 = q.x; q.y0 = q.y; FX.dust(q.x, q.y, 0, 14, '#ffe6b0'); Sfx.play('rshipSand'); } return;
+  }
+  if (q.s === 'out') return;
+  const free = q.stun <= 0 && q.flat <= 0, dir = free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, gnd = q.h <= 0; q.brace = free && gnd && inp.down && !dir; q.dir = dir;
+  if (dir) { q.face = dir; q.moved = true; } const lay = st.sky ? 0 : 1, slope = Math.sin(s.a) * 560 * lay, want = q.brace ? 0 : dir * RSHIP.run; q.vu += clamp(want - q.vu, -dt * (gnd ? 2100 : 1000), dt * (gnd ? 2100 : 1000)) * (free || gnd ? 1 : 0.2); if (!q.brace && (dir || q.stun > 0)) q.vu += slope * dt; q.u += q.vu * dt * (q.flat > 0 ? 0 : 1);
+  // the rails: they hold you, unless something throws you over them
+  if (q.u < st.edge + 14 || q.u > RSHIP.bow) { const lo = q.u < 0; if (q.stun > 0 && Math.abs(q.vu) > 150 && q.h > 16 && !st.beach && !st.sky && st.edge < -290) return rshipOver(st, q); if (!(lo && st.edge > -290 && q.u < st.edge)) { q.u = lo ? Math.max(q.u, st.edge + 14) : RSHIP.bow; q.vu = 0; } }
+  const g = st.sky ? 560 : s.air ? RSHIP.hg - RSHIP.G * 1.1 : RSHIP.hg; if (free && hop && q.h < 3) { q.vh = RSHIP.jump * (st.sky ? 0.92 : 1); q.h = 0.1; Sfx.play('rshipHop', rshipP(q.k)); }
+  if (q.h > 0 || q.vh > 0) { q.vh -= g * dt * (q.vh > 0 && !(inp.up || inp.jump) && !q.stun && !st.sky ? 1.7 : 1); q.h += q.vh * dt; if (q.h <= 0) { if (q.vh < -200) { q.sq = Math.max(q.sq, 0.6); Sfx.play('rshipCreak', 1.4); } q.h = 0; q.vh = 0; } } if (st.kr && st.kr.s === 'gulp' && !q.brace) q.u += clamp(st.kr.x - q.u, -1, 1) * 60 * dt;
+  // use
+  const cn = st.cn.findIndex(c => Math.abs(q.u - c.u) < 36), hole = st.kr && st.kr.s === 'gulp' && cn >= 0 ? null : st.holes.find(h => Math.abs(h.u - q.u) < 30), near = st.barrels.some(b => Math.abs(b.u - q.u) < 62 && b.h < 40) || (st.arms || []).some(a => a.s === 'lie' && Math.abs(a.u - q.u) < 72) || (st.kr && st.kr.grab && Math.abs(st.cn[st.kr.grab.i].u - q.u) < 60);
+  q.at = near ? 'mop' : hole ? 'hole' : cn >= 0 && st.guns ? 'can' : null;
+  if (free && (act || (hole && !near && inp.act && q.cd <= 0)) && q.cd <= 0) {
+    if (hole && !near) { q.cd = 0.2; q.ham = 0.16; hole.n--; q.vu = 0; Sfx.play('rshipHammer', rshipP(q.k) * (1.3 - hole.n * 0.1)); rshipFx(st, hole.u, 6, (x, y) => FX.sparks(x, y, 5, '#ffe6a0', -1.57, 1.1, 240)); if (hole.n <= 0) { st.holes.splice(st.holes.indexOf(hole), 1); st.fixed++; st.patch.push(hole.u); if (st.patch.length > 9) st.patch.shift(); Sfx.play('rshipFixed'); rshipFx(st, hole.u, 30, (x, y) => { FX.word('Fixed!', x, y, '#c8ffd8', 20); FX.dust(x, y + 20, 0, 6); }); rshipCoins(st, hole.u, 10, 2); } }
+    else if (cn >= 0 && st.guns && !near) { const c = st.cn[cn]; if (c.hot <= 0 && !c.fuse) { c.fuse = 0.22; c.by = q.k; Sfx.play('rshipFuse'); q.cd = 0.25; } }
+    else { q.sw = 0.001; q.swn++; q.cd = 0.38; Sfx.play('rshipSwing', rshipP(q.k)); }
+  }
+  if (q.sw > 0.05 && q.sw < 0.24) for (const b of st.barrels) if (!b.off && Math.abs(b.u - q.u) < 60 && b.h < 46 && (b.u - q.u) * q.face > -20) { b.off = 1; b.t = 0; b.vh = 420; b.vu = q.face * 260; st.whacks++; Sfx.play('rshipThwack', rshipP(q.k)); hitStop(0.03); rshipFx(st, b.u, 24, (x, y) => { FX.hit(x, y, { k: 0.7, col: '#fff0b0' }); }); rshipCoins(st, b.u, 20, 2); }
+  // coins on the way
+  const [X, Y] = rshipPos(st, q.u, q.h + 18); for (let i = st.ci; i < st.C.C.length; i++) { const c = st.C.C[i]; if (c.x > X + 40) break; if (c.x < X - 460) { st.ci = i + 1; continue; } if (!st.got[c.i] && (c.x - X) * (c.x - X) + (c.y - Y) * (c.y - Y) < 1150) { st.got[c.i] = 1; rshipTake(st, q, 1, c.x, c.y); } }
 }
-function runshipTreasure(st, it) {
-  const P = RUNSHIP, sh = st.ship;
-  Sfx.play('runshipTreasure');
-  const xf = runshipXf(st), bow = runshipToScreen(st, P.bowTip, P.wl - 20, xf);
-  runshipPop(st, 'Treasure!', C.gold, bow.x - 10, bow.y - 80);
-  for (let i = 0; i < 4; i++) {
-    const tx = 170 + Math.random() * 350, surf = tx > P.fcX ? P.fcY : P.deckY;
-    st.coins.push({ x: P.bowX - 10, y: P.wl - 30, vx: (tx - (P.bowX - 10)) / 0.9, vy: -560 - Math.random() * 120, tx, surf, landed: false, t: 0, spin: Math.random() * 6 });
-  }
-  if (!runshipQuiet(st.deck)) runshipHintOnce(st, 'coin', st.deck, 'Coins! Run over them to grab them');
+const rshipFar = (st, x) => st.s.x + 60 + (x - st.s.x - 60) * 0.6; // where a spot on the cliffs seems to be
+function rshipEvent(st, e) {
+  if (e.k === 'barrel') { for (let i = 0; i < (e.n || 1); i++) st.barrels.push({ u: -150 - i * 4, h: 30 + i * 60, vu: 120 + i * 50, vh: 120, a: 0, t: -i * 0.3 }); Sfx.play('rshipCreak', 1.5); }
+  else if (e.k === 'coins') rshipCoins(st, 0, 200, e.n);
+  else if (e.k === 'crash') { st.crash.push({ x: e.x, k: e.t, t: 0, hit: 0 }); }
+  else if (e.k === 'whale') { st.whale = { t: 0 }; }
+  else if (e.k === 'thunder') { st.rain = 1; rshipBolt(st, -1); rshipSay(st, 'Storm!'); }
+  else if (e.k === 'wash') { st.wash = { t: 0 }; Sfx.play('rshipWind'); }
+  else if (e.k === 'loose') { st.barrels.push({ u: -120, h: 0, vu: 160, vh: 0, a: 0, t: 0, gun: 1 }); rshipSay(st, 'Loose cannon!'); fxShake(0.15); Sfx.play('rshipCreak', 0.6); }
+  else if (e.k === 'mast') { st.mast = { s: 'wait', t: 0 }; }
+  else if (e.k === 'great') { st.gw = { on: 1, d: 340, t: 0, n: 0.6 }; Sfx.play('rshipRoar'); rshipSay(st, 'To the front!', 2.4); fxShake(0.22); }
+  else if (e.k === 'kraken') { st.gw = null; st.kr = { s: 'calm', t: 0, x: -30, hits: 0, next: 1.4, n: 0, bump: 0 }; st.arms = []; st.holes.length = Math.min(1, st.holes.length); }
 }
-// big waves roll in once they are in sight; the bell (in time) meets them bow-first
-function runshipWaves(st, dt) {
-  const P = RUNSHIP, sh = st.ship;
-  for (const w of st.c.items) {
-    if (w.k !== 'wave' || w.done) continue;
-    if (!w.moving && w.X - sh.d < P.waveSee) { w.moving = true; Sfx.play('runshipRumble'); if (!runshipQuiet(st.helm)) runshipHintOnce(st, 'wave' + st.k, st.helm, 'Big wave! Ring the bell ' + runshipKey(st.helm, 'act') + ' as it hits the front'); }
-    if (w.moving && w.crossT == null) { w.X -= P.waveV * dt; if (w.X <= sh.d) { w.crossT = G.time; w.X = sh.d; } }
-    if (w.crossT != null) {
-      w.X = sh.d - (G.time - w.crossT) * (sh.v + P.waveV);
-      if (G.time - w.crossT >= P.waveLate && !w.done) {
-        w.done = true;
-        const met = w.rang != null && G.time - w.rang < 3;
-        runshipWaveHit(st, met);
-      }
-    }
+function rshipBolt(st, u) { st.bolt = { t: 0, u, seed: Math.floor(_fxR(0, 99)) }; Sfx.play('rshipThunder'); fxShake(0.15); }
+function rshipThings(st, dt) {
+  const s = st.s, Q = st.q; if (st.bolt && (st.bolt.t += dt) > 0.5) st.bolt = null; if (st.rain && !st.kr && !st.sky && !st.beach && !st.bolt && Math.random() < dt * 0.22) rshipBolt(st, -1);
+  // what the ship runs into in the harbour
+  for (const c of st.crash) { c.t += dt; if (!c.hit && s.x + 330 > c.x) { c.hit = 1; c.t = 0; fxShake(0.3); Cam.kick(-8, 0); Sfx.play('rshipCrash'); s.vx *= 0.86; const y = RSHIP.SEA - 40; FX.shards(c.x, y, 26, c.k === 'cart' ? ['#ff8a5c', '#ffd447', '#8fcb52', '#c98a55'] : ['#c98a55', '#8a5230', '#f0c890'], 420); FX.dust(c.x, y, 0, 14); rshipCoins(st, 200, 120, 5, { vu: -200 }); st.barrels.push({ u: 120, h: 180, vu: -140, vh: 60, a: 0, t: 0 }); } }
+  // the whale: under the ship, up, and the spout
+  if (st.whale) { const w = st.whale; w.t += dt; const u = clamp((w.t - 1.1) / 1.3, 0, 1); if (w.t < 4) { st.lift = 150 * u * u * (3 - 2 * u); if (w.t > 1.1 && !w.up) { w.up = 1; Sfx.play('rshipWhale'); fxShake(0.22); for (const x of [-260, 0, 260]) FX.splash(s.x + x, rshipSea(st, s.x + x), 3, '#e8fbff'); } w.x = s.x; }
+    else if (!w.blow) { w.blow = 1; w.x = s.x; w.vx = s.vx; st.lift = 0; s.air = 1; s.t = 0; s.k = 1; s.vy = -800; st.leaps++; Sfx.play('rshipSpout'); Sfx.play('rshipWhee'); fxShake(0.33); Cam.punch(0.08); for (const q of Q) q.joy = 3; const v0 = s.vx * 1.24; for (let i = 0; i < 26; i++) { const t = 0.3 + i * 0.1, a = i * 0.9; st.C.C.push({ x: s.x + v0 * t + Math.sin(a) * 210, y: s.y - 800 * t + 0.5 * RSHIP.G * t * t - 130 - (i % 3) * 34, i: 9000 + i, tmp: 1 }); } st.C.C.sort((a, b) => a.x - b.x); st.ci = Math.max(0, st.C.C.findIndex(c => c.x > s.x - 500)); }
+    else { w.x += w.vx * 0.5 * dt; if (w.t > 9) st.whale = null; } }
+  // barrels (and the loose cannon) roll with the deck
+  const great = st.gw && st.gw.on; for (let i = st.barrels.length - 1; i >= 0; i--) { const b = st.barrels[i]; b.t += dt;
+    if (b.off) { b.vh -= 1100 * dt; b.h += b.vh * dt; b.u += b.vu * dt; b.a += b.vu * dt * 0.05; if (b.h < -260) st.barrels.splice(i, 1); continue; }
+    b.vu += (Math.sin(s.a) * (b.gun ? 620 : 760) + (great ? 120 : 0)) * dt * (s.air ? 0.4 : 1); b.vu *= 1 - dt * 0.35; const mn = b.gun ? 60 : 85; if (b.h <= 0 && Math.abs(b.vu) < mn) b.vu += (b.vu < 0 ? -1 : 1) * 160 * dt; b.vu = clamp(b.vu, -300, 300); b.u += b.vu * dt; b.a += b.vu * dt / (b.gun ? 90 : 19);
+    if (b.h > 0 || b.vh > 0) { b.vh -= 1400 * dt; b.h += b.vh * dt; if (b.h <= 0) { b.h = 0; b.vh = b.vh < -160 ? -b.vh * 0.34 : 0; Sfx.play('rshipRoll'); } }
+    const L = great ? -320 : -150, Rr = great ? 330 : 152; if (b.u < L) { b.u = L; b.vu = Math.abs(b.vu) * 0.75; Sfx.play('rshipRoll'); } if (b.u > Rr) { if (great) { b.off = 1; b.vh = 160; continue; } b.u = Rr; b.vu = -Math.abs(b.vu) * 0.75; Sfx.play('rshipRoll'); }
+    if (b.t > (b.gun ? 60 : 17) || st.kr || st.sky || st.beach) { b.off = 1; b.vh = 360; b.vu = b.u < 0 ? -200 : 200; }
+    if (b.t > 0.35) for (const q of Q) if (rshipOn(q) && q.stun <= 0 && q.safe <= 0 && q.h < (b.gun ? 36 : 28) && Math.abs(q.u - b.u) < (b.gun ? 34 : 26) && Math.abs(b.vu) > 40 && rshipTumble(st, q, Math.sign(b.vu) * 230, 330, b.gun ? 'Bonk!' : 'Whoops!') && !b.gun) b.vu *= -0.4;
   }
-  // the ship riding over a wave: bow up, then stern up
-  if (sh.waveRun) {
-    const wr = sh.waveRun;
-    wr.t += dt;
-    const u = wr.t / P.waveLen, A = wr.big ? 0.15 : 0.05;
-    sh.rot = u < 1 ? -A * Math.sin(u * Math.PI * 2) * (1 - u * 0.4) : 0;
-    sh.heave = u < 1 ? -Math.sin(u * Math.PI) * (wr.big ? 22 : 14) : 0;
-    if (u >= 1) { sh.waveRun = null; sh.rot = 0; sh.heave = 0; }
-  }
+  // holes spout
+  for (const h of st.holes) { h.t += dt; if (Math.floor(h.t * 9) !== Math.floor((h.t - dt) * 9)) rshipFx(st, h.u, 4, (x, y) => fxAdd({ kind: 'drop', x, y, vx: _fxR(-60, 60) + s.vx, vy: _fxR(-320, -200), life: 0.7, col: '#cdf4ff', size: _fxR(2, 4.4), grav: 760 })); }
+  // coins that land on deck
+  for (let i = st.loot.length - 1; i >= 0; i--) { const c = st.loot[i]; c.t += dt; c.vh -= (st.sky ? 200 : 900) * dt; c.h += c.vh * dt; c.u += c.vu * dt; if (!st.sky && c.h < 9) { c.h = 9; c.vh = c.vh < -90 ? -c.vh * 0.5 : 0; c.vu *= 0.7; } c.u = st.sky ? c.u : clamp(c.u, st.edge + 6, 300); const q = c.t > 0.3 && Q.find(o => rshipOn(o) && Math.abs(o.u - c.u) < 30 && Math.abs(o.h + 14 - c.h) < 34); if (q) { rshipFx(st, c.u, c.h, (x, y) => rshipTake(st, q, 1, x, y)); st.loot.splice(i, 1); } else if (c.t > 9 || c.u < -420) st.loot.splice(i, 1); }
+  // the fort's guns and its balls; our own cannons
+  st.guns = (s.x > 11050 && s.x < 15650) || (st.kr && st.kr.s !== 'gone' && st.kr.s !== 'calm' && !st.sky);
+  for (const t of st.C.T) { const T = st.tg[t.seed]; if (T.hit) { T.hit += dt; continue; } T.see = rshipFar(st, t.x) - s.x; if (t.k === 'gun' && Math.abs(T.see) < 420) { T.t += dt; const at = T.shots ? -70 : 260; if (T.see < at && T.shots < 2) { T.shots++; T.flash = 0.3; const q = Q[(t.seed + T.shots) % 2]; st.balls.push({ u: clamp(rshipOn(q) ? q.u : 0, -150, 270), t: 0, T: 1.35, x: t.x, y: t.y }); Sfx.play('rshipFar'); Sfx.play('rshipWhistle'); } T.flash = Math.max(0, (T.flash || 0) - dt); } }
+  for (let i = st.balls.length - 1; i >= 0; i--) { const b = st.balls[i]; b.t += dt; if (b.t >= b.T) { st.balls.splice(i, 1); Sfx.play('rshipBoom'); fxShake(0.26); Cam.kick(0, 7); rshipFx(st, b.u, 10, (x, y) => { FX.boom(x, y, 1.3); FX.smoke(x, y, 8, 'rgba(120,110,120,0.7)', 18); }); rshipHole(st, b.u); for (const q of Q) if (rshipOn(q) && Math.abs(q.u - b.u) < 46 && q.h < 50) rshipTumble(st, q, (q.u < b.u ? -1 : 1) * 220, 400, 'Boom!'); } }
+  for (const c of st.cn) { c.hot = Math.max(0, c.hot - dt); c.kick = Math.max(0, (c.kick || 0) - dt * 3); if (c.fuse) { c.fuse -= dt; if (c.fuse <= 0) rshipFire(st, c); } }
+  for (let i = st.shots.length - 1; i >= 0; i--) { const b = st.shots[i]; b.t += dt; if (b.t >= b.T) { st.shots.splice(i, 1); rshipLand(st, b); } }
+  // a wave washes over the deck, from the bow to the back
+  if (st.wash) { const w = st.wash; w.t += dt; if (w.t > 1.25) { const u = 340 - (w.t - 1.25) * 620; if (!w.on) { w.on = 1; Sfx.play('rshipSplash', 0.7); fxShake(0.22); Cam.kick(-6, 4); } w.u = u; for (const q of Q) if (rshipOn(q) && !q.brace && q.safe <= 0 && q.h < 40 && Math.abs(q.u - u) < 40) { st.ouch++; q.stun = 1.1; q.safe = 1.6; q.vu = -520; q.vh = 260; q.h = 18; Sfx.play('rshipOof', rshipP(q.k)); rshipFx(st, q.u, 30, (x, y) => FX.word('Glub!', x, y, '#d8f6ff', 22)); } else if (rshipOn(q) && q.brace && Math.abs(q.u - u) < 12 && !q.held) { q.held = 1; q.joy = 0.6; } if (u < -360) { st.wash = null; for (const q of Q) q.held = 0; } } }
+  // lightning, and the mast comes down over the front half
+  if (st.mast && st.mast.s !== 'broken') { const m = st.mast; m.t += dt; if (m.s === 'wait' && m.t > 1) { m.s = 'fall'; m.t = 0; rshipBolt(st, 1); hitStop(0.08); fxShake(0.4); Cam.punch(0.06); rshipSay(st, 'Timber!'); rshipFx(st, -24, 330, (x, y) => { FX.boom(x, y, 1.4); FX.sparks(x, y, 24, '#ffe9a0'); }); }
+    else if (m.s === 'fall' && m.t > 1.5) { m.s = 'broken'; m.t = 0; Sfx.play('rshipBoom'); Sfx.play('rshipCrash'); fxShake(0.51); Cam.kick(0, 14); for (const u of [40, 130, 220]) rshipFx(st, u, 8, (x, y) => { FX.dust(x, y, 0, 8); FX.shards(x, y, 10, ['#8a5230', '#f0c890', '#e8d8b8'], 320); }); rshipHole(st, 60); rshipHole(st, 190); s.va += 0.7; for (const q of Q) if (rshipOn(q) && q.u > 4 && q.u < 286) { q.flat = 1.3; q.h = 0; q.vh = 0; st.ouch++; Sfx.play('rshipOof', rshipP(q.k)); rshipFx(st, q.u, 40, (x, y) => FX.word('Splat!', x, y, '#fff2c8', 24)); } } }
+  // the Great Wave behind them
+  if (st.gw && st.gw.on) { const g = st.gw; g.t += dt; const v = g.t < 1.6 ? 0 : 66 * st.front - 40 - (g.t > 8 ? 6 : 0); g.d = clamp(g.d + v * dt, 0, 360); st.call = g.t < 2.8 || st.front < 0.6 ? { k: 'front', T: g.d / 40 } : null; g.n -= dt; if (g.n <= 0) { g.n = 1.65; st.barrels.push({ u: -290, h: 40, vu: 210, vh: 60, a: 0, t: 0 }); } if (g.d < 46) { g.d = 330; st.gwHit++; fxShake(0.48); Sfx.play('rshipSplash', 0.5); Cam.punch(0.08); st.hits++; for (const q of Q) if (rshipOn(q)) { q.safe = 0; rshipTumble(st, q, 420, 420, 'Splash!'); } st.coins = Math.max(0, st.coins - 6); for (const u of [-250, -100, 60]) rshipFx(st, u, 10, (x, y) => FX.splash(x, y, 3, '#e8fbff')); }
+    if (s.x > 22150) { g.on = 0; g.t = 0; s.air = 1; s.t = 0; s.k = 1; s.vy = -520; Sfx.play('rshipWhee'); st.leaps++; for (const q of Q) q.joy = 1.4; } }
 }
-function runshipWaveHit(st, met) {
-  const P = RUNSHIP, sh = st.ship;
-  sh.waveRun = { t: P.waveLate, big: !met };
-  const xf = runshipXf(st), bow = runshipToScreen(st, P.bowTip - 20, P.qdY - 40, xf);
-  if (met) {
-    st.stats.wavesMet++;
-    runshipPop(st, 'Over the top!', C.gold, bow.x - 40, bow.y - 50);
-    Sfx.play('runshipOver');
-    return;
-  }
-  st.stats.whoas++; st.roomWhoa++; st.stats.whoasBy[st.helm]++;
-  runshipPop(st, 'Whoa! Big wave!', '#ffffff', bow.x - 60, bow.y - 50);
-  Sfx.play('runshipWhoosh');
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.35);
-  rumble(0, 0.5, 0.6, 300); rumble(1, 0.5, 0.6, 300);
-  sh.water = Math.min(100, sh.water + P.waveWater);
-  for (let i = 0; i < 26; i++) runshipPart(st, bow.x - Math.random() * 120, bow.y + 30, -120 - Math.random() * 260, -80 - Math.random() * 260, 0.9, i % 2 ? '#ffffff' : '#bfefff', 3 + Math.random() * 4, 700);
-  // coins on deck wash away
-  for (const cn of st.coins) if (!cn.gone) { cn.wash = true; }
-  // a deckhand who isn't holding on goes overboard
-  const db = st.body[st.deck];
-  if (db.mode !== 'splash') {
-    if (runshipHolding(st, db)) { const sc = runshipToScreen(st, db.x, db.y - 40, xf); runshipPop(st, 'Held on!', '#c8ffd0', sc.x, sc.y - 20); }
-    else runshipOverboard(st, db);
-  }
-  if (st.stats.whoasBy[st.helm] >= P.bellHelp && !st.bellGold && runshipBoth(st)) { runshipGold(st, 'bell'); st.bellFor[st.helm] = true; }
-  if (!runshipQuiet(st.helm)) runshipHint(st, st.helm, 'Ring the bell ' + runshipKey(st.helm, 'act') + ' just as the wave hits!');
+function rshipFire(st, c) {
+  c.fuse = 0; c.hot = 1.15; c.kick = 1; st.fired++; const s = st.s, kr = st.kr; Sfx.play('rshipCannon', c.by ? 1.1 : 0.95); fxShake(0.22); Cam.kick(0, 6); s.va += c.u < 0 ? -0.12 : 0.12; rshipFx(st, c.u, 60, (x, y) => { FX.flash(x, y, 60, '#ffe9a0'); FX.smoke(x, y, 9, 'rgba(240,236,230,0.85)', 17); FX.sparks(x, y, 9, '#ffd447', -1.57, 0.7, 360); });
+  const b = { u: c.u, by: c.by, t: 0, T: 0.4 }; if (kr) { b.kr = 1; if (kr.s === 'gulp') { const o = st.cn.find(q => q !== c); c.shot = kr.t; if (o.shot !== undefined && c.shot - o.shot < 0.6) kr.full = 1; b.T = 0.3; } else b.hit = Math.abs(kr.x - c.u) < 96 && kr.s === 'fight'; }
+  else { let best = 74; for (const t of st.C.T) { const T = st.tg[t.seed], d = T.hit ? 999 : Math.abs(rshipFar(st, t.x) - s.x - c.u); if (d < best && s.x > 11000) { best = d; b.tg = t; } } }
+  st.shots.push(b);
 }
-// holding on: climbing, in the crow's nest, holding ▼ on deck, or busy at a job
-function runshipHolding(st, b) {
-  const p = G.players[b.id];
-  return b.mode === 'climb' || b.mode === 'nest' || (b.ground && p.input.down) || G.time - b.workT < RUNSHIP.hold || b.mode === 'helm';
+function rshipLand(st, b) {
+  if (b.kr) { const k = st.kr; if (!k || k.s === 'gone') return; if (k.s === 'gulp') { k.fed = 0.4; Sfx.play('rshipGulp'); return; } if (!b.hit) return; k.hits++; k.bump = 1; k.hurt = 0.7; st.bops[b.by]++; hitStop(0.05); fxShake(0.26); Sfx.play('rshipBoom'); Sfx.play('rshipYelp'); rshipFx(st, k.x, 210, (x, y) => { FX.boom(x, y, 1.5); FX.word(['Bam!', 'Pow!', 'Bonk!', 'Biff!'][k.hits % 4], x, y - 40, '#fff2c8', 34); }); rshipCoins(st, clamp(k.x, -200, 200), 230, 4, { k: 0.4 }); return; }
+  const t = b.tg; if (!t) { Sfx.play('rshipFar'); return; } const T = st.tg[t.seed]; T.hit = 0.001; st.towers++; st.bops[b.by]++; hitStop(0.04); fxShake(t.k === 'store' ? 0.42 : 0.22); Sfx.play('rshipBoom'); Sfx.play(t.k === 'flag' ? 'rshipFlag' : 'rshipCrash'); const u = rshipFar(st, t.x) - st.s.x, n = t.k === 'gun' ? 5 : 9; rshipCoins(st, clamp(u, -240, 250), 300, n, { k: 0.3 }); T.word = t.k === 'gun' ? 'Got it!' : t.k === 'flag' ? 'Jackpot!' : 'KABOOM!'; T.by = b.by;
+  if (t.k === 'store') for (const o of st.C.T) if (o !== t && Math.abs(o.x - t.x) < 400 && !st.tg[o.seed].hit) { st.tg[o.seed].hit = 0.001 - 0.25; }
 }
-function runshipOverboard(st, b) {
-  const P = RUNSHIP;
-  st.stats.splashes[b.id]++;
-  const from = runshipToScreen(st, b.x, b.y);
-  b.mode = 'splash'; b.splash = { t: 0, sx: from.x, sy: from.y, lx: b.x }; b.vx = 0; b.vy = 0;
-  Sfx.play('runshipSplash');
-  runshipPop(st, 'Splash!', '#ffffff', from.x, from.y - 40);
-}
-// things that happen on board when the bow passes their spot
-function runshipEvents(st) {
-  const sh = st.ship, ev = st.c.events;
-  while (st.evI < ev.length && ev[st.evI].X <= sh.d) {
-    const e = ev[st.evI++];
-    if (e.k === 'leak') runshipLeak(st, false);
-    else if (e.k === 'wind') {
-      sh.wind = -sh.wind; sh.sail = sh.sail === 'down' ? 'down' : 'luff'; sh.luffT = 0;
-      Sfx.play('runshipWind');
-      const sc = runshipToScreen(st, RUNSHIP.mastX, 40);
-      runshipPop(st, 'The wind changed!', '#e8fbff', sc.x + 60, sc.y);
-    } else if (e.k === 'tangle') {
-      st.gull = { t: 0, y: e.y };
-      Sfx.play('runshipSquawk');
-    } else if (e.k === 'sign') st.sign = { text: e.text, t: 0, life: 6 };
+/* ---------- the kraken ---------- */
+const RSHIP_ARMS = ['slam', 'slam', 'sweepL', 'grab1', 'two', 'sweepR', 'grab0', 'slam', 'two', 'sweepL', 'grab1', 'slam'];
+function rshipKraken(st, dt) {
+  const k = st.kr, s = st.s, Q = st.q; if (k.s === 'gone') return; k.t += dt; k.bump = Math.max(0, k.bump - dt * 1.4); k.hurt = Math.max(0, (k.hurt || 0) - dt); if (k.fed) k.fed = Math.max(0, k.fed - dt); const to = n => { k.s = n; k.t = 0; };
+  if (k.s === 'calm') { if (k.t > 2.2) { to('rise'); Sfx.play('rshipRoar'); fxShake(0.4); rshipBolt(st, 0); for (const u of [-200, -60, 90, 220]) rshipFx(st, u, 40, (x, y) => FX.splash(x, y, 2.4, '#e8fbff')); HUD.chapter('The Kraken'); } }
+  else if (k.s === 'rise') { if (k.t > 1.9) { to('fight'); rshipSay(st, 'Fire the cannons!', 2); } }
+  else if (k.s === 'fight') {
+    k.ph = (k.ph || 0) + dt * (0.95 + k.hits * 0.09); k.x += (Math.sin(k.ph) * 168 - 24 - k.x) * Math.min(1, dt * 5); k.next -= dt;
+    if (k.next <= 0 && !st.arms.some(a => a.s === 'up')) { const a = RSHIP_ARMS[k.n++ % RSHIP_ARMS.length], tgt = o => clamp(rshipOn(o) ? o.u : 0, -250, 270); k.next = 2.7 - k.hits * 0.12; const add = (kind, u, o) => st.arms.push(Object.assign({ k: kind, u, s: 'up', t: 0, side: u < 0 ? -1 : 1, seed: k.n * 7 + st.arms.length }, o));
+      if (a === 'slam') add('slam', tgt(Q[k.n % 2])); else if (a === 'two') { add('slam', tgt(Q[0])); add('slam', clamp(tgt(Q[1]) + (Math.abs(tgt(Q[0]) - tgt(Q[1])) < 70 ? 110 : 0), -250, 270)); } else if (a === 'sweepL' || a === 'sweepR') { const d = a === 'sweepL' ? 1 : -1; add('sweep', d > 0 ? -330 : 340, { d }); Sfx.play('rshipSwing', 0.6); }
+      else if (!k.grab) { k.grab = { i: +a[4], hp: 2, t: 0 }; Sfx.play('rshipCreak', 0.7); rshipSay(st, 'He has a cannon!'); } }
+    if (k.hits >= 7) { to('gulp'); k.grab = null; k.fed = 0; for (const c of st.cn) { c.shot = undefined; c.hot = 0; } Sfx.play('rshipGulp'); rshipSay(st, 'Both cannons at once!', 3); }
   }
-}
-
-/* ---------- the deckhand (and, at the anchor, both): run, jump, climb, jobs ---------- */
-function runshipGroundAt(x, hw) {
-  const P = RUNSHIP;
-  // the highest deck under the body (a box hw px each side of x)
-  let y = P.deckY;
-  if (x - hw < P.qdX) y = Math.min(y, P.qdY);
-  if (x + hw > P.fcX) y = Math.min(y, P.fcY);
-  return y;
-}
-function runshipDeckhand(st, b, p, dt, jobs) {
-  const P = RUNSHIP, inp = p.input, prev = st.prevIn[b.id] || {};
-  const hw = PW / 2 - 1;
-  const jumpPress = p.pendingJump; p.pendingJump = false;
-  const actPress = p.pendingAct; p.pendingAct = false;
-  const upHeld = inp.jump || inp.up, downHeld = inp.down;
-  const mv = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-  st.prevIn[b.id] = Object.assign({}, inp);
-  if (b.hop) { runshipHopStep(st, b, dt); return; }
-  if (b.mode === 'splash') { runshipSplashStep(st, b, dt); return; }
-  if (b.sq) b.sq = approach(b.sq, 0, dt * 3);
-  if (b.hammer > 0) b.hammer = Math.max(0, b.hammer - dt);
-  if (b.noGrab > 0) b.noGrab -= dt;
-  const onRat = Math.abs(b.x - P.mastX) < (P.ratX1 - P.ratX0) / 2 && b.y > P.nestY + 2 && b.y <= P.deckY + 1;
-  /* climbing the rope ladder */
-  if (b.mode === 'climb') {
-    let cy = 0;
-    if (upHeld) cy = -1; else if (downHeld) cy = 1;
-    if (jumpPress && mv) { b.mode = 'air'; b.vx = mv * 170; b.vy = -380; b.jumping = true; b.face = mv; b.noGrab = 0.3; Sfx.play('jump', b.id); return; }   // (noGrab: the still-held jump used to grab the ladder again on the next tick, so the hop never happened)
-    b.x += mv * P.climbSide * dt;
-    if (mv) b.face = mv;
-    b.y += cy * P.climb * dt;
-    if (b.x < P.ratX0 || b.x > P.ratX1) { b.mode = 'air'; b.vx = mv * 120; b.vy = 0; }
-    if (b.y <= P.nestY + 0.5) { b.y = P.nestY; b.mode = 'nest'; b.x = clamp(b.x, P.nestX0, P.nestX1); Sfx.play('runshipStep'); }
-    if (b.y >= P.deckY) { b.y = P.deckY; b.mode = 'walk'; b.ground = true; }
-    b.climbA = (b.climbA || 0) + Math.abs(cy) * dt * 9;
-    if (jobs) runshipJobs(st, b, p, dt, actPress);
-    return;
-  }
-  /* standing in the crow's nest */
-  if (b.mode === 'nest') {
-    b.x = clamp(b.x + mv * 70 * dt, P.nestX0, P.nestX1);
-    if (mv) b.face = mv;
-    if (downHeld && !upHeld) { b.mode = 'climb'; b.y = P.nestY + 3; }   // (not with jump/▲ held too: that flipped nest/ladder 40 times a second)
-    if (jumpPress) b.nestHop = 0.25;
-    if (b.nestHop > 0) b.nestHop -= dt;
-    if (jobs) runshipJobs(st, b, p, dt, actPress);
-    return;
-  }
-  /* walking and jumping on deck */
-  if (onRat && b.mode !== 'helm' && !(b.noGrab > 0) && (jumpPress || inp.up || (b.mode === 'air' && upHeld))) {
-    // grab the rope ladder: a press of ▲ there, or ▲ held while jumping into it
-    b.mode = 'climb'; b.vx = 0; b.vy = 0; b.jumping = false; b.jumpBuf = 0; b.y = Math.min(b.y, P.deckY - 1); return;
-  }
-  const wasGround = b.ground;
-  if (mv) { b.vx = approach(b.vx, mv * P.run, (b.ground ? P.accG : P.accA) * dt); b.face = mv; }
-  else b.vx = approach(b.vx, 0, (b.ground ? P.fric : P.accA * 0.4) * dt);
-  b.coyote = b.ground ? 0.08 : b.coyote - dt;
-  if (jumpPress) b.jumpBuf = 0.12; else b.jumpBuf -= dt;
-  if (b.jumpBuf > 0 && b.coyote > 0 && !(onRat && upHeld)) { b.vy = -P.jumpV; b.jumping = true; b.ground = false; b.coyote = 0; b.jumpBuf = 0; b.mode = 'air'; Sfx.play('jump', b.id); }
-  if (b.jumping && !inp.jump && !inp.up && b.vy < 0) { b.vy *= P.cut; b.jumping = false; }
-  if (b.vy >= 0) b.jumping = false;
-  b.vy = Math.min(b.vy + P.g * dt, 900);
-  // sideways, with the raised decks as walls
-  let nx = b.x + b.vx * dt;
-  nx = clamp(nx, P.sternX + hw, P.bowX - hw);
-  const feet = b.y;
-  if (nx - hw < P.qdX && b.x - hw >= P.qdX - 0.01 && feet > P.qdY + 0.5) { nx = P.qdX + hw; b.vx = 0; }
-  if (nx + hw > P.fcX && b.x + hw <= P.fcX + 0.01 && feet > P.fcY + 0.5) { nx = P.fcX - hw; b.vx = 0; }
-  b.x = nx;
-  // up and down
-  const gy = runshipGroundAt(b.x, hw);
-  b.y += b.vy * dt;
-  if (b.y >= gy && b.vy >= 0) {
-    if (!wasGround && b.vy > 300) { b.sq = 0.5; Sfx.play('land'); }
-    b.y = gy; b.vy = 0; b.ground = true; if (b.mode === 'air') b.mode = 'walk';
-  } else b.ground = b.y >= gy - 0.5;
-  if (!b.ground && b.mode === 'walk') b.mode = 'air';
-  if (jobs) runshipJobs(st, b, p, dt, actPress);
-  // coins: walk over them
-  for (const cn of st.coins) {
-    if (!cn.landed || cn.gone) continue;
-    if (Math.abs(cn.x - b.x) < 18 && Math.abs(cn.y - 6 - (b.y - 13)) < 22) runshipGrab(st, cn, b.id);
+  else if (k.s === 'gulp') { k.x += (-24 - k.x) * Math.min(1, dt * 4); if (Math.floor(k.t * 1.2) !== Math.floor((k.t - dt) * 1.2)) Sfx.play('rshipGulp'); if (k.full && !k.boom) k.boom = 0.35; if (k.boom) { k.boom -= dt; if (k.boom <= 0) { to('mad'); k.bump = 1; hitStop(0.12); G.slow = Math.max(G.slow || 0, 0.4); fxShake(0.62); Cam.punch(0.12); Sfx.play('rshipBoom'); Sfx.play('rshipRoar'); rshipFx(st, k.x, 190, (x, y) => { FX.boom(x, y, 3); FX.word('KABOOM!', x, y - 50, '#fff2c8', 52); FX.sparks(x, y, 40, '#ffd447', null, 0.7, 640); }); for (const b of [0, 1]) st.bops[b]++; rshipCoins(st, 0, 260, 14, { k: 0.4 }); } } }
+  else if (k.s === 'mad') { if (k.t > 1.8) { to('hug'); Sfx.play('rshipRoar'); fxShake(0.4); rshipSay(st, 'Uh oh...', 1.6); } }
+  else if (k.s === 'hug') { const u = clamp(k.t / 1.1, 0, 1); st.lift = 130 * u * u * (3 - 2 * u); s.a += Math.sin(k.t * 21) * 0.018 * u; if (k.t > 0.6) for (const q of Q) if (rshipOn(q)) q.joy = 0; if (k.t > 2.1) { to('gone'); k.fx = s.x; st.lift = 0; st.arms = []; st.rain = 0; st.holes.length = 0; st.sky = { t: 0, x0: s.x, y0: s.y, n: 0 }; Sfx.play('rshipWhee'); Sfx.play('rshipSpout'); fxShake(0.55); Cam.punch(0.1); st.leaps++; } }
+  if (k.grab) { const g = k.grab, c = st.cn[g.i]; g.t += dt; c.hot = Math.max(c.hot, 0.3); for (const q of Q) if (q.sw > 0.05 && q.sw < 0.24 && rshipOn(q) && Math.abs(q.u - c.u) < 66 && (c.u - q.u) * q.face > -30 && q.lastG !== q.swn) { q.lastG = q.swn; g.hp--; g.ow = 0.3; Sfx.play('rshipThwack', rshipP(q.k)); hitStop(0.04); rshipFx(st, c.u, 40, (x, y) => FX.hit(x, y, { k: 0.9, col: '#ffd0e0' })); if (g.hp <= 0) { k.grab = null; c.hot = 0; st.whacks++; Sfx.play('rshipYelp'); rshipCoins(st, c.u, 40, 3); rshipFx(st, c.u, 70, (x, y) => FX.word('Let go!', x, y, '#fff2c8', 22)); break; } } if (g.ow) g.ow = Math.max(0, g.ow - dt); }
+  for (let i = st.arms.length - 1; i >= 0; i--) { const a = st.arms[i]; a.t += dt; const nx = n => { a.s = n; a.t = 0; }; if (k.s !== 'fight' && a.s === 'up') nx('back');
+    if (a.k === 'slam') {
+      if (a.s === 'up' && a.t > 1.05) { nx('lie'); Sfx.play('rshipSlam'); fxShake(0.33); Cam.kick(0, 9); s.va += a.u > 0 ? 0.35 : -0.35; rshipFx(st, a.u, 6, (x, y) => { FX.dust(x, y, 0, 12); FX.splash(x, y, 1.4, '#e8fbff'); }); if (i % 2 === 0 || st.holes.length < 1) rshipHole(st, a.u); for (const q of Q) if (rshipOn(q) && Math.abs(q.u - a.u) < 40 && q.safe <= 0) { q.flat = 0.9; q.h = 0; q.vh = 0; q.safe = 1.8; st.ouch++; Sfx.play('rshipOof', rshipP(q.k)); rshipFx(st, q.u, 40, (x, y) => FX.word('Squish!', x, y, '#fff2c8', 22)); } else if (rshipOn(q) && q.h <= 0) q.vh = 170; }
+      else if (a.s === 'lie') { for (const q of Q) if (q.sw > 0.05 && q.sw < 0.24 && rshipOn(q) && Math.abs(q.u - a.u) < 78) { nx('back'); a.ow = 1; st.whacks++; Sfx.play('rshipThwack', rshipP(q.k)); Sfx.play('rshipYelp'); hitStop(0.04); rshipFx(st, a.u, 30, (x, y) => { FX.hit(x, y, { k: 1, col: '#ffd0e0' }); FX.word('Yowch!', x, y - 34, '#fff2c8', 22); }); rshipCoins(st, a.u, 40, 3); break; } if (a.s === 'lie' && a.t > 2) nx('back'); }
+      else if (a.s === 'back' && a.t > 0.5) st.arms.splice(i, 1);
+    } else { // a sweep along the deck
+      if (a.s === 'up') { if (a.t > 0.95) { nx('go'); Sfx.play('rshipSwing', 0.5); } } else if (a.s === 'go') { a.u += a.d * 350 * dt; for (const q of Q) if (rshipOn(q) && Math.abs(q.u - a.u) < 28 && q.h < 26 && q.safe <= 0) rshipTumble(st, q, a.d * 260, 380, 'Whoops!'); if (Math.abs(a.u) > 372) nx('back'); } else if (a.t > 0.4) st.arms.splice(i, 1); }
   }
 }
-function runshipGrab(st, cn, id) {
-  cn.gone = true; st.stats.coins++; st.stats.coinsBy[id]++;
-  Sfx.play('runshipCoin', id);
-  const sc = runshipToScreen(st, cn.x, cn.y - 20);
-  runshipPop(st, '+1', C.gold, sc.x, sc.y - 10, 15);
+/* ---------- thrown into the sky, and down through the morning ---------- */
+const RSHIP_SKY = 6.4, _rshipE = u => u * u * (3 - 2 * u);
+function rshipSky(st, dt) {
+  const s = st.s, k = st.sky; k.t += dt; const u = Math.min(1, k.t / RSHIP_SKY), x1 = 27250; s.x += (k.x0 + (x1 - k.x0) * u - s.x); s.vx = (x1 - k.x0) / RSHIP_SKY; s.y = k.y0 - 4 * 1120 * Math.pow(u, 0.82) * (1 - Math.pow(u, 0.82)); s.air = 1; st.call = null;
+  const spin = clamp(k.t / 1.5, 0, 1); s.a = -6.2832 * _rshipE(spin) + (spin >= 1 ? 6.2832 : 0) + (u - 0.5) * 0.7 * clamp((k.t - 1.2) * 2, 0, 1) + Math.sin(st.t * 2.2) * 0.04; if (spin >= 1 && !k.r) { k.r = 1; }
+  k.n -= dt; if (k.n <= 0 && k.t > 1.3 && k.t < RSHIP_SKY - 1) { k.n = 0.17; k.i = (k.i || 0) + 1; st.loot.push({ u: 420, h: 34 + 62 * (1 + Math.sin(k.i * 0.55)), vu: -250, vh: 0, t: 0.31, fly: 1 }); } for (const c of st.loot) if (c.fly) { c.vh = 0; c.t = 0.31; }
+  for (const q of st.q) if (k.t < 1.4) { q.safe = 0.3; q.joy = 0.4; if (q.h < 30) q.vh = 40; q.h = Math.max(q.h, 8); }
+  if (u >= 1) { st.sky = null; st.kr.s = 'gone'; st.beach = { n: 0, t: 0, x0: s.x, y0: RSHIP.SEA, v: 430, cr: 0 }; for (const c of st.loot) c.fly = 0; rshipSkip(st); rshipSay(st, 'Land ho!', 2.4); }
 }
-// the deckhand's jobs: patch, pump, haul, untangle (the action)
-function runshipJobs(st, b, p, dt, actPress) {
-  const P = RUNSHIP, sh = st.ship, held = p.input.act;
-  b.work = null;
-  if (b.mode === 'climb') {
-    const tg = st.tangle;
-    if (tg && Math.abs(b.y - 13 - tg.y) < 30 && held) {
-      b.work = 'untangle'; b.workT = G.time;
-      tg.fix += dt / (st.knifeGold ? P.knifeT : P.untangleT);
-      if (Math.random() < dt * 8) Sfx.play('runshipTug', b.id);
-      if (tg.fix >= 1) runshipUntangle(st, b.id);
-    }
-    return;
-  }
-  if (b.mode === 'nest' || !b.ground) return;
-  // a leak under your feet: hold to hammer a plank over it
-  const lk = st.leaks.find(l => Math.abs(P.leakSlots[l.slot].x - b.x) < 20 && Math.abs(P.leakSlots[l.slot].y - b.y) < 2);
-  if (lk && held) {
-    b.work = 'fix'; b.workT = G.time;
-    lk.fix += dt / (st.hammerGold ? P.fixGold : P.fixT);
-    b.hammer = Math.max(b.hammer, 0.01);
-    lk.tap = (lk.tap || 0) + dt;
-    if (lk.tap > 0.16) { lk.tap = 0; Sfx.play('runshipTap', b.id); b.hammer = 0.16; }
-    if (lk.fix >= 1) {
-      st.leaks.splice(st.leaks.indexOf(lk), 1);
-      st.stats.fixed[b.id]++;
-      const sc = runshipToScreen(st, P.leakSlots[lk.slot].x, P.leakSlots[lk.slot].y - 30);
-      runshipPop(st, 'Patched!', '#c8ffd0', sc.x, sc.y - 16); Sfx.play('runshipFixed', b.id);
-    }
-    return;
-  }
-  if (lk) lk.fix = Math.max(0, lk.fix - dt * 0.2);
-  // the pump: each press pumps a splash of water over the side
-  if (Math.abs(b.x - P.pumpX) < 22 && b.y === P.deckY) {
-    if (held) b.workT = G.time;
-    b.work = held ? 'pump' : null;
-    if (actPress && G.time - (st.pumpAt || -9) > P.pumpCd) {
-      st.pumpAt = G.time; st.pumpA = 1;
-      const amt = P.pumpAmt * (st.hammerGold ? P.pumpGold : 1);
-      if (sh.water > 0) { sh.water = Math.max(0, sh.water - amt); st.stats.pumps[b.id]++; }
-      Sfx.play('runshipPump', b.id);
-      const sc = runshipToScreen(st, P.pumpX - 6, P.wl - 4);
-      if (sh.water > 0 || amt) for (let i = 0; i < 4; i++) runshipPart(st, sc.x, sc.y, -40 - Math.random() * 60, -60 - Math.random() * 80, 0.6, '#9fe3ff', 3, 500);
-    }
-    return;
-  }
-  // a cleat: haul the flapping rope when the wind changed
-  for (let side = 0; side < 2; side++) {
-    if (Math.abs(b.x - P.cleats[side]) >= 24 || b.y !== P.deckY) continue;
-    const need = runshipCleatWanted(st);
-    if (actPress) {
-      if (need === side) runshipTrim(st, b.id);
-      else {
-        const sc = runshipToScreen(st, P.cleats[side], P.deckY - 40);
-        runshipPop(st, sh.sail === 'luff' ? 'Other rope!' : 'Sail is fine!', '#ffe7a8', sc.x, sc.y - 10, 14);
-        Sfx.play('runshipCreak');
-      }
-    }
-    if (held) b.workT = G.time;
-    return;
-  }
+const RSHIP_SKIPS = [[620, 190], [470, 112], [330, 54]], RSHIP_CRACK = [[29560, -112], [29900, -34], [30240, 48], [30560, 126]];
+function rshipSkip(st) { const s = st.s; Sfx.play('rshipSplash', 0.7); Sfx.play('rshipCrunch'); fxShake(0.44); Cam.kick(0, 14); for (const u of [-250, -60, 120, 290]) rshipFx(st, u, -rshipDeck(u), (x, y) => FX.splash(x, y, 3, '#fff4e0')); for (const q of st.q) { q.sq = 1; if (rshipOn(q) && q.h <= 0) q.vh = 260; } }
+function rshipDrop(st, u) { // everything behind u comes off
+  const s = st.s; st.bits.push({ u0: st.edge, u1: u, x: s.x, y: s.y, a: s.a, vx: s.vx * 0.55, vy: -150, va: -0.9, t: 0 }); st.edge = u; Sfx.play('rshipCrunch'); Sfx.play('rshipCrash'); fxShake(0.37); rshipFx(st, u, 0, (x, y) => { FX.shards(x, y, 22, ['#c98a55', '#7a4a2c', '#ffd447'], 420); FX.dust(x, y, 0, 12, '#ffe6b0'); });
+  for (const q of st.q) if (rshipOn(q) && q.u < u + 4) { q.s = 'fall'; q.t = 0; [q.x, q.y] = rshipPos(st, q.u, q.h + 6); q.fx = s.vx * 0.8; q.fy = -330; st.ouch++; Sfx.play('rshipOof', rshipP(q.k)); st.coins = Math.max(0, st.coins - 4); }
 }
-// which cleat (0 stern side, 1 bow side) has the flapping rope, or -1
-function runshipCleatWanted(st) {
-  const sh = st.ship;
-  if (sh.sail !== 'luff') return -1;
-  return sh.wind > 0 ? 1 : 0;
+function rshipBeach(st, dt) {
+  const s = st.s, b = st.beach; b.t += dt; s.air = 0; if (b.n < 3) { const [d, h] = RSHIP_SKIPS[b.n]; s.vx = b.v; s.x += b.v * dt; const u = clamp((s.x - b.x0) / d, 0, 1); s.y = RSHIP.SEA + 4 - 4 * h * u * (1 - u); s.a += ((u - 0.45) * 0.42 - s.a) * Math.min(1, dt * 6); if (u >= 1) { b.x0 = s.x; b.n++; rshipSkip(st); if (b.n === 1) rshipDrop(st, -198); if (b.n === 2) { b.fore = 0.001; } } }
+  else { const land = s.x > RSHIP.shore - 180; if (land) { s.vx = Math.max(s.x < RSHIP.end ? 60 : 0, s.vx - 57 * dt); if (Math.floor(b.t * 14) !== Math.floor((b.t - dt) * 14) && s.vx > 30) { const x = s.x + 250 * Math.cos(s.a); FX.dust(x, rshipSand(x), -1, 4, '#ffe6b0'); FX.dust(s.x + st.edge, rshipSand(s.x), -1, 2, '#ffe6b0'); } if (!b.sand) { b.sand = 1; Sfx.play('rshipSand'); fxShake(0.26); } if (Math.floor(b.t * 3) !== Math.floor((b.t - dt) * 3) && s.vx > 40) { Sfx.play('rshipSand'); fxShake(0.14); } } s.x += s.vx * dt; const fy = x => (x > RSHIP.shore - 60 ? Math.min(rshipSand(x) - 6, rshipSea(st, x)) : rshipSea(st, x)), y = (fy(s.x - 120) + fy(s.x + 160)) / 2 - (land ? 26 : 0); s.y += (y - s.y) * Math.min(1, dt * 7); s.a += (Math.atan2(fy(s.x + 160) - fy(s.x - 120), 280) + (land && s.vx > 30 ? Math.sin(b.t * 17) * 0.012 : 0) - s.a) * Math.min(1, dt * 6); }
+  if (b.fore) b.fore += dt; const c = RSHIP_CRACK[b.cr]; st.crack = c && s.x > c[0] - 420 ? { u: c[1], k: clamp((s.x - c[0] + 420) / 420, 0, 1) } : null; if (c && s.x > c[0]) { b.cr++; rshipDrop(st, c[1]); } st.call = c && s.x > c[0] - 1000 ? { k: 'run', T: 1 } : null;
+  if (s.x >= RSHIP.end && !st.done) { st.done = 0.001; s.vx = 0; Sfx.play('rshipCrash'); fxShake(0.37); Cam.kick(10, 0); rshipSay(st, 'Treasure!', 3); for (const q of st.q) { const [x, y] = rshipOn(q) ? rshipPos(st, q.u, q.h + 4) : [q.x, q.y]; q.s = 'out'; q.t = 0; q.x0 = x; q.y0 = y; q.x = x; q.y = y; } }
 }
-function runshipTrim(st, id) {
-  const sh = st.ship;
-  sh.trim = sh.wind; sh.sail = 'full'; st.stats.trims[id]++;
-  Sfx.play('runshipHaul', id);
-  const sc = runshipToScreen(st, RUNSHIP.mastX, 150);
-  runshipPop(st, 'Whoosh! Full sail!', '#ffffff', sc.x, sc.y);
+function rshipEnd(st, dt) { // over the bow and into the gold
+  st.done += dt; for (const q of st.q) { q.t += dt; const u = Math.min(1, q.t / 1.1), x1 = RSHIP.end + 452 + q.k * 88, y1 = rshipSand(RSHIP.end + 480) - 62 - (q.k ? 6 : 0); q.x = q.x0 + (x1 - q.x0) * u; q.y = q.y0 + (y1 - q.y0) * u - Math.sin(u * 3.1416) * 170; q.rot = u < 1 ? u * 6.2832 * 2 : 0; if (u >= 1 && !q.landed) { q.landed = 1; q.joy = 9; FX.sparks(x1, y1, 26, '#ffd447'); Sfx.play('rshipFlag'); rshipFx(st, 0, 0, () => FX.dust(x1, y1 + 20, 0, 10, '#ffe08a')); } }
+  if (Math.floor(st.done * 4) !== Math.floor((st.done - dt) * 4) && st.done > 1.2) { const x = Cam.cx + _fxR(-340, 340), y = Cam.cy - _fxR(60, 210), c = ['#ff6b5a', '#ffd23f', '#5fcf8a', '#5b9fff', '#ff9fd0'][Math.floor(st.done * 4) % 5]; FX.ring(x, y, 70, c, 5, 0.5); FX.sparks(x, y, 24, c); FX.flash(x, y, 40, '#fff6d8'); Sfx.play('rshipFlag'); }
+  if (st.done > 3.6 && !st.over) { st.over = true; levelClear(); }
 }
-function runshipUntangle(st, id) {
-  const sh = st.ship, tg = st.tangle;
-  st.tangle = null; st.stats.untangles[id]++;
-  sh.sail = sh.trim === sh.wind ? 'full' : 'luff';
-  if (st.gull) st.gull.free = 0;
-  Sfx.play('runshipFixed', id); Sfx.play('runshipSquawk');
-  const sc = runshipToScreen(st, RUNSHIP.mastX, tg.y);
-  runshipPop(st, 'Untangled! Sail up!', '#c8ffd0', sc.x + 40, sc.y - 10);
+function rshipCam(st, dt, snap) {
+  const s = st.s, high = Math.max(0, RSHIP.SEA - 40 - s.y), w0 = st.done ? 900 : st.beach ? 1000 : st.kr && st.kr.s !== 'gone' ? 930 : st.gw && st.gw.on ? 1120 : 900, w = Math.min(st.sky ? 1160 : 1330, w0 + high * 0.62), h = w * 0.5625, cx = s.x + (st.done ? 330 : st.beach ? 90 : st.kr && st.kr.s !== 'gone' ? 0 : st.gw && st.gw.on ? -112 : 66), low = RSHIP.SEA + 118 - h / 2, cy = Math.min(low, s.y - 150 + h * 0.06) + (st.beach ? -20 : 0);
+  const m = st.cam || (st.cam = { cx, cy, w }); if (snap) Object.assign(m, { cx, cy, w }); const f = r => 1 - Math.exp(-dt * r); if (st.sky) { m.cx += s.vx * dt; } else m.cx += s.vx * dt * (s.air && !st.beach ? 1.24 : 1); m.cx += (cx - m.cx) * f(2.6); m.cy += (cy - m.cy) * f(st.sky ? 6 : 3.6); m.w += (w - m.w) * f(2.4);
+  Cam.show(m.cx - m.w / 2, m.cy - m.w * 0.28125, m.w, m.w * 0.5625, 0.4); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place();
 }
-// overboard: down into the sea, then Dot the dolphin flips you back onto the deck
-function runshipSplashStep(st, b, dt) {
-  const P = RUNSHIP, sp = b.splash;
-  sp.t += dt;
-  if (sp.t > 0.55 && !sp.plop) { sp.plop = true; const xf = runshipXf(st); for (let i = 0; i < 16; i++) runshipPart(st, sp.sx + 20, xf.y + 70, (Math.random() - 0.5) * 240, -120 - Math.random() * 220, 0.8, i % 2 ? '#ffffff' : '#bfefff', 3 + Math.random() * 3, 600); Sfx.play('runshipPlop'); }
-  if (sp.t > 1.0 && !st.dolphin) { st.dolphin = { t: 0, x: sp.sx + 40 }; Sfx.play('runshipDolphin'); }
-  if (sp.t >= P.splashT) {
-    b.mode = 'air'; b.x = 360; b.y = P.deckY - 120; b.vx = 0; b.vy = 100; b.splash = null; b.ground = false;
-    runshipPop(st, 'Thanks, Dot!', '#bfefff', runshipToScreen(st, 360, 160).x, runshipToScreen(st, 360, 160).y);
-  }
+function rshipFresh(at) { // everything the voyage keeps track of, for a ship at x = at (the preview sails one of its own)
+  const C0 = Object.assign({}, rshipCourse()); C0.C = C0.C.slice(); C0.R = C0.R.map(r => Object.assign({}, r)); const st = { C: C0, t: at > 520 ? 9 : 0, loose: at > 520 ? 1 : 0, s: { x: at, y: RSHIP.SEA, a: 0, vx: at > 520 ? 180 : 0, vy: 0, va: 0, air: 0, t: 0 }, q: [0, 1].map(k => ({ k, s: 'deck', u: k ? 70 : -60, h: 0, vu: 0, vh: 0, face: 1, t: 0, stun: 0, safe: 0, joy: 0, sq: 0, cd: 0, sw: 0, flat: 0, ham: 0, swn: 0 })), leanV: 0, wi: 0, ei: 0, ci: 0, got: {}, coins: 0, pop: 0, holes: [], patch: [], barrels: [], loot: [], balls: [], shots: [], crash: [], bits: [], arms: [], cn: RSHIP.can.map(u => ({ u, hot: 0, fuse: 0 })), tg: C0.T.map(() => ({ hit: 0, t: 0, shots: 0 })), edge: -300, hits: 0, ouch: 0, fixed: 0, whacks: 0, dips: 0, leaps: 0, clean: 0, fired: 0, towers: 0, gwHit: 0, bops: [0, 0], wet: 0, polly: { say: '', t: 0 }, zn: rshipZone(at), mast: at > 20500 ? { s: 'broken', t: 9 } : null };
+  if (at > 520) { while (st.wi < C0.W.length && C0.W[st.wi].x < at) st.wi++; while (st.ei < C0.E.length && C0.E[st.ei].x < at) st.ei++; st.rain = at > 16700 && at < 22900; }
+  return st;
 }
-// a hop to a new spot on the ship (the swap)
-function runshipHopStep(st, b, dt) {
-  const h = b.hop;
-  h.t += dt;
-  const u = runshipSmooth(h.t / h.d);
-  b.x = runshipLerp(h.x0, h.x1, u); b.y = runshipLerp(h.y0, h.y1, u) - Math.sin(Math.PI * clamp(h.t / h.d, 0, 1)) * 70;
-  if (h.t >= h.d) { b.x = h.x1; b.y = h.y1; b.hop = null; b.mode = h.mode; b.ground = true; b.sq = 0.4; }
-}
-
-/* ---------- the buoy (swap jobs), the anchor and the party ---------- */
-function runshipStartSwap(st) {
-  const P = RUNSHIP;
-  st.state = 'swap'; st.stateT = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  const hb = st.body[st.helm], db = st.body[st.deck];
-  db.mode = db.mode === 'splash' ? 'walk' : db.mode; db.splash = null;
-  hb.hop = { t: -0.6, d: 0.9, x0: hb.x, y0: hb.y, x1: 360, y1: P.deckY, mode: 'walk' };
-  db.hop = { t: -0.9, d: 1.0, x0: db.x, y0: db.y, x1: P.helmX, y1: P.qdY, mode: 'helm' };
-  st.leaks = []; st.tangle = null;
-  const sc = runshipToScreen(st, P.mastX, 120);
-  runshipPop(st, 'Buoy! Swap jobs!', C.gold, sc.x + 120, sc.y, 26);
-  Sfx.play('runshipSwap'); rumble(0, 0.1, 0.4, 120); rumble(1, 0.1, 0.4, 120);
-}
-function runshipSwapStep(st, dt) {
-  const P = RUNSHIP, sh = st.ship;
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  sh.v = approach(sh.v, st.cruise * 0.6, 60 * dt); sh.d += sh.v * dt;
-  sh.water = Math.max(0, sh.water - dt * 40);
-  sh.laneF = approach(sh.laneF, 1, dt); sh.lane = 1;
-  for (const b of st.body) if (b.hop && b.hop.t < 0) b.hop.t += dt; else if (b.hop) runshipHopStep(st, b, dt);
-  runshipWaves(st, dt);
-  if (st.stateT >= P.swapT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    runshipClear(st); return true;
-  }
-  return false;
-}
-function runshipStartAnchor(st) {
-  const P = RUNSHIP;
-  st.state = 'anchor'; st.stateT = 0; st.anchorK = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  st.leaks = []; st.tangle = null;
-  const hb = st.body[st.helm]; hb.mode = 'walk';
-  st.sign = { text: 'Treasure Cove! Both: run to the anchor and hold {A}!', t: 0, life: 60, anchor: true };
-  Sfx.play('runshipLand');
-  runshipActLabels(st);
-}
-function runshipAnchorStep(st, dt) {
-  const P = RUNSHIP, sh = st.ship;
-  sh.v = approach(sh.v, 0, 60 * dt); sh.d += sh.v * dt;
-  sh.water = Math.max(0, sh.water - dt * 20);
-  sh.laneF = approach(sh.laneF, 1, dt * 0.8); sh.lane = 1;
-  if (st.state === 'party') {
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    const pt = st.party; pt.t += dt;
-    for (const b of st.body) { b.y = runshipGroundAt(b.x, 10) - Math.abs(Math.sin(pt.t * 7 + b.id * 1.3)) * 16; b.mode = 'walk'; b.ground = true; }
-    if (pt.t > 0.8 && !pt.conf) { pt.conf = true; for (let i = 0; i < 70; i++) { const sc = runshipToScreen(st, P.anchorX, 120); confetti(sc.x, sc.y); } Sfx.play('runshipParty'); }
-    if (pt.t >= P.partyT && !pt.cleared) { pt.cleared = true; runshipClear(st); return true; }
-    return false;
-  }
-  for (const id of [0, 1]) runshipDeckhand(st, st.body[id], G.players[id], dt, false);
-  // both at the anchor holding the action
-  // (gold anchor: a hop at the capstan still counts and the chain never slips back)
-  const at = id => { const b = st.body[id]; return (st.anchorGold || (b.ground && b.mode === 'walk')) && b.mode !== 'splash' && b.x > P.anchorX0 && b.x < P.anchorX1 && b.y < P.deckY - 1 && G.players[id].input.act; };
-  const both = at(0) && at(1);
-  st.anchorAt = [at(0), at(1)];
-  if (both) st.anchorK = Math.min(1, st.anchorK + dt / P.anchorT); else if (!st.anchorGold) st.anchorK = Math.max(0, st.anchorK - dt * 0.5);
-  if (runshipBoth(st)) { st.anchorWait += dt; if (st.anchorWait > P.anchorHelp && !st.anchorGold) runshipGold(st, 'anchor'); }
-  if (both && Math.random() < dt * 10) Sfx.play('runshipChain');
-  if (st.anchorK >= 1) {
-    st.state = 'party'; st.party = { t: 0 }; st.sign = null;
-    Sfx.play('runshipAnchor');
-    const sc = runshipToScreen(st, P.bowTip, P.wl);
-    for (let i = 0; i < 24; i++) runshipPart(st, sc.x, sc.y + 10, (Math.random() - 0.5) * 300, -150 - Math.random() * 250, 0.9, i % 2 ? '#ffffff' : '#bfefff', 3 + Math.random() * 4, 600);
-    runshipPop(st, 'SPLOOSH! Anchor down!', C.gold, sc.x - 60, sc.y - 150, 26);
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.25);
-  }
-  return false;
-}
-function runshipClear(st) {
-  const sc = runshipToScreen(st, RUNSHIP.mastX, 120);
-  G.level.goal = { x: sc.x, y: sc.y };
-  levelClear();
-}
-
-/* ---------- gold help, hints and messages ---------- */
-const RUNSHIP_GOLD = {
-  rudder: ['rudderGold', 'Gold rudder! Quicker steering, and a gold arrow shows the safe lane'],
-  bell: ['bellGold', 'Gold bell! Ring it any time near the wave'],
-  hammer: ['hammerGold', 'Gold hammer! Quicker patches and bigger pumps'],
-  knife: ['knifeGold', 'Gold knife! One quick tug untangles the ropes'],
-  glass: ['glassGold', 'Gold spyglass! The sea chart shows the rocks in the fog'],
-  anchor: ['anchorGold', 'Gold anchor! The chain stays put: keep holding at the anchor'],
-};
-function runshipGold(st, k) {
-  const g = RUNSHIP_GOLD[k];
-  if (!g || st[g[0]]) return;
-  st[g[0]] = true; st.stats.helps++;
-  runshipMsg(st, g[1], C.gold, 4.2);
-  runshipPolly(st, 'Squawk! ' + g[1].split('!')[0] + '!');
-  Sfx.play('runshipHelp');
-}
-function runshipPolly(st, text) { st.polly.say = { text, t: 0 }; st.polly.t = 0; Sfx.play('runshipSquawk'); }
-function runshipHint(st, id, text, life) { if (runshipQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || RUNSHIP.hintLife }; }
-function runshipHintOnce(st, key, id, text) { if (st.hinted[key]) return; st.hinted[key] = true; runshipHint(st, id, text); }
-function runshipMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function runshipPop(st, s, col, x, y, size) {
-  for (let k = 0; k < 4; k++) { const o = st.pops.find(q => q.t < 0.7 && Math.abs(q.x - x) < 120 && Math.abs(q.y - y) < 24); if (!o) break; y = o.y - 26; }
-  st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 12) st.pops.shift();
-}
-function runshipPart(st, x, y, vx, vy, life, col, size, grav) {
-  if (st.parts.length > 300) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0 });
-}
-// gentle lessons when they first matter (once each stretch)
-function runshipNudges(st) {
-  const sh = st.ship, D = st.deck;
-  if (sh.water > 40) runshipHintOnce(st, 'water' + st.k, D, 'Water! Pump at the pump ' + runshipKey(D, 'act'));
-  if (sh.sail === 'luff' && sh.luffT > 1) runshipHintOnce(st, 'luff' + st.k, D, 'Flapping sail! Pull the glowing rope ' + runshipKey(D, 'act'));
-  if (sh.sail === 'down' && st.tangle && st.tangle.t > 1) runshipHintOnce(st, 'tangle' + st.k, D, 'Tangled! Climb ' + runshipKey(D, 'up') + ', hold ' + runshipKey(D, 'act'));
-}
-
-/* ---------- what each job needs right now (the prompts, the panels and the computer read this) ---------- */
-// The helm's best lane: the lane with the least trouble in sight ahead (what the screen and the sea chart show).
-function runshipNeeds(st) {
-  if (st.needT === G.tickN && st.need) return st.need;
-  const P = RUNSHIP, sh = st.ship, out = { lane: sh.lane, ease: false, wave: null, fogBlind: false, threat: null, job: null };
-  st.need = out; st.needT = G.tickN;
-  if (st.state !== 'sail') return out;
-  const look = 760, cost = [0, 0, 0], v = Math.max(sh.v, st.cruise * 0.6);
-  let blind = false;
-  for (const it of st.c.items) {
-    if (it.passed || it.k === 'wave') continue;
-    const dd = it.X - sh.d;
-    if (dd > look) break;
-    if (dd < -2) continue;
-    if (!runshipSeen(st, it)) { blind = true; if (!st.glassGold) continue; }
-    const w = 1 + (look - dd) / 200;
-    if (it.k === 'rock') cost[it.lane] += 10 * w;
-    else if (it.k === 'reef') cost[it.lane] += 14 * w;
-    else if (it.k === 'gold' && dd > 60) cost[it.lane] -= 3;
-  }
-  // a lane change takes time: switching two lanes passes the middle one
-  const mid = st.c.items.find(it => !it.passed && (it.k === 'rock' || it.k === 'reef') && it.lane === 1 && it.X - sh.d >= -2 && it.X - sh.d < v * 0.9 && (runshipSeen(st, it) || st.glassGold));
-  let best = sh.lane, bc = 1e9;
-  for (let l = 0; l < 3; l++) {
-    let c = cost[l] + Math.abs(l - sh.lane) * 1.2 + Math.abs(l - sh.laneF) * 0.6;
-    if (mid && Math.abs(l - Math.round(sh.laneF)) === 2) c += 12;
-    if (c < bc - 0.01) { bc = c; best = l; }
-  }
-  out.lane = best;
-  // fog ahead or around and nobody in the crow's nest: ease off and call the lookout
-  const fogNear = st.c.fogs.find(f => sh.d < f.X1 && f.X0 - sh.d < 650);
-  out.fog = fogNear || null;
-  out.fogBlind = blind || (!!fogNear && !runshipLookout(st) && fogNear.X0 - sh.d < 300);
-  out.ease = out.fogBlind && !st.glassGold;
-  const thr = st.c.items.find(it => !it.passed && (it.k === 'rock' || it.k === 'reef') && it.X - sh.d >= -2 && it.X - sh.d < 340 && runshipInLane(sh, it.lane) && (runshipSeen(st, it) || st.glassGold));
-  out.threat = thr || null;
-  // the next wave: seconds until it hits the bow
-  for (const w of st.c.items) {
-    if (w.k !== 'wave' || w.done || !w.moving) continue;
-    out.wave = { w, tt: w.crossT != null ? -(G.time - w.crossT) : (w.X - sh.d) / (sh.v + P.waveV), rang: w.rang != null, early: !!w.early && !st.bellGold };
-    break;
-  }
-  out.job = runshipDeckJob(st);
-  return out;
-}
-// the deckhand's most useful job right now: { k, x, y, surf } (y: a spot up the ladder, for the tangle)
-function runshipDeckJob(st) {
-  const P = RUNSHIP, sh = st.ship, b = st.body[st.deck];
-  const nd = st.need || {};
-  // (until the wave has really hit: a late bell still counts up to waveLate s after it reaches the bow)
-  if (nd.wave && !nd.wave.rang && nd.wave.tt < 0.9 && nd.wave.tt > -P.waveLate - 0.12 && b.mode !== 'climb' && b.mode !== 'nest') return { k: 'hold' };
-  if (st.tangle) return { k: 'tangle', x: P.mastX, y: st.tangle.y };
-  if (st.gull && !st.gull.done) return { k: 'tangle', x: P.mastX, y: st.gull.y };
-  const fog = st.c.fogs.find(f => sh.d < f.X1 - 40 && f.X0 - sh.d < 900);
-  if (fog && sh.water < 80) return { k: 'nest', x: P.mastX, y: P.nestY };
-  const cw = runshipCleatWanted(st);
-  if (cw >= 0) return { k: 'trim', x: P.cleats[cw], y: P.deckY };
-  if (st.leaks.length) {
-    let bl = null, bd = 1e9;
-    for (const l of st.leaks) { const s = P.leakSlots[l.slot], d = Math.abs(s.x - b.x) + (s.y !== P.deckY ? 40 : 0); if (d < bd) { bd = d; bl = l; } }
-    const s = P.leakSlots[bl.slot];
-    return { k: 'leak', x: s.x, y: s.y, leak: bl };
-  }
-  if (sh.water > 8) return { k: 'pump', x: P.pumpX, y: P.deckY };
-  const cn = st.coins.filter(q => q.landed && !q.gone).sort((a, c) => Math.abs(a.x - b.x) - Math.abs(c.x - b.x))[0];
-  if (cn) return { k: 'coin', x: cn.x, y: cn.y };
-  return { k: 'idle', x: 330, y: P.deckY };
-}
-
-// the touch buttons and the top-bar legend name each player's own action this stretch: bell or fix (anchor at the end)
-let runshipLabelEls = null;
-function runshipActLabels(st) {
-  try {
-    if (!runshipLabelEls || !runshipLabelEls.every(o => document.contains(o.el))) runshipLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const ds = box && (box.dataset.p !== undefined ? box.dataset.p : box.dataset.legp);
-      const id = ds !== undefined && ds !== null ? +ds : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    const fin = st.state === 'anchor' || st.state === 'party';
-    let changed = false;
-    for (const o of runshipLabelEls) {
-      const want = fin ? 'anchor' : o.id < 0 ? 'bell/fix' : o.id === st.helm ? 'bell' : 'fix';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-function runshipFx(st, dt) {
-  const P = RUNSHIP, sh = st.ship;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.3);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  if (st.sign && (st.sign.t += dt) >= st.sign.life) st.sign = null;
-  st.polly.t += dt;
-  if (st.polly.say && (st.polly.say.t += dt) > 3.2) st.polly.say = null;
-  if (st.pumpA > 0) st.pumpA = Math.max(0, st.pumpA - dt * 5);
-  for (const l of st.leaks) l.t += dt;
-  // coins fly onto the deck, sit a while, then roll away
-  for (const cn of st.coins) {
-    cn.t += dt; cn.spin += dt * 8;
-    if (cn.wash) { cn.x -= 260 * dt; cn.y += (cn.vy = (cn.vy || 0) + 900 * dt) * dt * 0.2; if (cn.x < 0) cn.gone = true; continue; }
-    if (!cn.landed) {
-      cn.vy += 1400 * dt; cn.x += cn.vx * dt; cn.y += cn.vy * dt;
-      if (cn.vy > 0 && cn.y >= cn.surf - 7) { cn.x = clamp(cn.x, RUNSHIP.qdX + 12, RUNSHIP.bowX - 12); cn.surf = runshipGroundAt(cn.x, 0); cn.y = cn.surf - 7; cn.landed = true; cn.t = 0; Sfx.play('runshipClink'); }
-    } else if (cn.t > 9) cn.gone = true;
-  }
-  st.coins = st.coins.filter(cn => !cn.gone);
-  // the seagull: swoops in, tangles the ropes (the sail drops), then flies off once untangled
-  if (st.gull) {
-    const g = st.gull;
-    g.t += dt;
-    if (!g.done && g.t > 1.1 && !st.tangle && g.free == null) {
-      g.done = true; st.tangle = { y: g.y, t: 0, tryT: 0, fix: 0 }; sh.sail = 'down';
-      Sfx.play('runshipTangle');
-      const sc = runshipToScreen(st, P.mastX, g.y);
-      runshipPop(st, 'Squawk! Tangled!', '#ffffff', sc.x + 70, sc.y - 10);
-    }
-    if (g.free != null) { g.free += dt; if (g.free > 2.5) st.gull = null; }
-  }
-  if (st.dolphin) { st.dolphin.t += dt; if (st.dolphin.t > 2.2) st.dolphin = null; }
-  runshipActLabels(st);
-}
-// copy where each player is drawn into the engine players (screen px): name tags and bubbles read p.x / p.y
-function runshipMirror(st) {
-  const xf = runshipXf(st);
-  for (const p of G.players) {
-    const b = st.body[p.id];
-    if (!b) continue;
-    let sc;
-    if (b.splash) sc = runshipSplashPos(st, b, xf);
-    else sc = runshipToScreen(st, b.x, b.y - PH / 2, xf);
-    p.x = sc.x - PW / 2; p.y = sc.y - PH / 2;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.vx = 0; p.stun = 0; p.face = b.face;
-  }
-}
-function runshipSplashPos(st, b, xf) {
-  const sp = b.splash, u = clamp(sp.t / 0.55, 0, 1), base = (xf || runshipXf(st)).y + 70;
-  if (sp.t < 0.55) return { x: sp.sx + u * 30, y: runshipLerp(sp.sy - PH / 2, base, u * u) - Math.sin(u * Math.PI) * 50 };
-  if (sp.t < 1.2) return { x: sp.sx + 30, y: base + 6 + Math.sin(sp.t * 8) * 3 };
-  const k = clamp((sp.t - 1.2) / (RUNSHIP.splashT - 1.2), 0, 1), to = runshipToScreen(st, 360, RUNSHIP.deckY - 120, xf);
-  return { x: runshipLerp(sp.sx + 30, to.x, k), y: runshipLerp(base, to.y, k) - Math.sin(k * Math.PI) * 120 };
-}
-
 MODES.runship = {
-  RUNSHIP,
-  // the medal (js/medals.js): Gold by 4:00 with at most 4 bonks, Silver by 5:30 with at most 12
-  medals: { bronze: 'Reach Treasure Cove', goals: [{ key: 'time', gold: 240, silver: 330 }, { key: 'bonks', gold: 4, silver: 12, word: 'bonk' }] },
-  medalValues() { const s = G.mst.stats; return s ? { bonks: s.bonks } : {}; },
-  needs: runshipNeeds, xf: runshipXf, toScreen: runshipToScreen, groundAt: runshipGroundAt, cleatWanted: runshipCleatWanted,
+  medals: { bronze: 'Bring her home', goals: [{ key: 'coins', gold: 150, silver: 90, more: true, word: 'coins' }, { key: 'time', gold: 210, silver: 280 }, { key: 'hits', gold: 13, silver: 22, word: 'holes in the ship' }] },
+  medalValues() { const s = G.mst; return { coins: s.coins, hits: s.hits }; },
+  stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Big leaps', String(s.leaps)], ['Holes hammered shut', String(s.fixed)], ['Good shots', s.bops[0] + ' and ' + s.bops[1]]]; },
   setup(st, L) {
-    let coinsAll = 0;
-    const rooms = (LEVELS[G.levelIndex] && LEVELS[G.levelIndex].rooms) || [L.def];
-    for (const r of rooms) for (const tk of r.course || []) if (/^c[0-2]$/.test(String(tk))) coinsAll += 4;
-    st.stats = { bonks: 0, whoas: 0, whoasBy: [0, 0], wavesMet: 0, wavesAll: 0, coins: 0, coinsAll, coinsBy: [0, 0], fixed: [0, 0], pumps: [0, 0], trims: [0, 0], untangles: [0, 0],
-      splashes: [0, 0], helps: 0, roomT: [], roomTitles: [] };
-    for (const r of rooms) for (const tk of r.course || []) if (tk === 'V') st.stats.wavesAll++;
-    runshipRoom(st, L, 0);
+    for (const row of L.grid) row.fill('.'); const at = +MODES.runship.testX || 520; Object.assign(st, rshipFresh(at));
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); st.s.y = rshipSea(st, at); rshipCam(st, 0, true);
   },
-  room(k, L) { runshipRoom(G.mst, L, k); },
-  step(dt) { runshipStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then and drawn on the ship instead
-  draw() {
-    const st = G.mst;
-    if (!st.ship) return;
-    runshipDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-  },
-  hud() { const st = G.mst; if (st.ship) runshipHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const out = [
-      { label: 'Bonks', value: s.bonks },
-      { label: 'Leaks patched', values: s.fixed.slice() },
-      { label: 'Coins', value: s.coins + ' of ' + s.coinsAll },
-    ];
-    let best = -1;
-    s.roomT.forEach((t, k) => { if (t == null) return; if (best < 0 || t < s.roomT[best]) best = k; });
-    const words = s.bonks === 0 ? 'Not a single bonk: smooth sailing!' : s.bonks <= 4 ? 'Only a few bonks on the way!' : 'A bumpy trip, but you made it!';
-    const spl = s.splashes[0] + s.splashes[1];
-    out.push(words + ' Waves met bow-first: ' + s.wavesMet + ' of ' + s.wavesAll + '.' + (spl ? ' Dot the dolphin saved ' + (s.splashes[0] ? 'Pip ' + s.splashes[0] + (s.splashes[1] ? ', ' : '') : '') + (s.splashes[1] ? 'Bo ' + s.splashes[1] : '') + '.' : '') + (best >= 0 ? ' Quickest stretch: ' + s.roomTitles[best] + '.' : ''));
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-    return out;
-  },
+  step(dt) { const st = G.mst; if (st.done) { st.t += dt; rshipEnd(st, dt); rshipCam(st, dt); return; } rshipTick(st, dt); },
+  test: { back: rshipBack, front: rshipFront, on: rshipOn, far: rshipFar },
 };
 
-/* ---------- drawing ---------- */
-function runshipDrawWorld(st) {
-  const xf = runshipXf(st), lf = st.ship.laneF;
-  runshipDrawSky(st);
-  runshipDrawSea(st);
-  runshipDrawCove(st);
-  // things on the sea further away than the ship, then the ship, then nearer things
-  runshipDrawItems(st, l => l < lf - 0.05 || Math.abs(l - lf) <= 0.05);
-  runshipDrawWaves(st, -0.3, Math.min(2.4, lf + 0.3));
-  runshipDrawBuoy(st);
-  runshipDrawShip(st, xf);
-  runshipDrawShipWater(st, xf);
-  runshipDrawItems(st, l => l > lf + 0.05);
-  if (lf + 0.3 < 2.4) runshipDrawWaves(st, lf + 0.3, 2.4, true);
-  runshipDrawFog(st);
-  runshipDrawDolphin(st, xf);
-  if (st.pal.rain) runshipDrawRain(st);
-  // particles and pops
-  for (const q of st.parts) { ctx.globalAlpha = clamp(q.life / q.max, 0, 1); ctx.fillStyle = q.col; circle(q.x, q.y, q.size); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  for (const q of st.pops) {
-    const a = clamp(1.3 - q.t, 0, 1), sc = 0.7 + 0.3 * Math.min(1, q.t / 0.15);
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, q.y - q.t * 30); ctx.scale(sc, sc);
-    ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = q.size * 0.22; ctx.strokeStyle = 'rgba(28,26,54,0.85)'; ctx.strokeText(q.s, 0, 0);
-    ctx.fillStyle = q.col; ctx.fillText(q.s, 0, 0);
-    ctx.restore();
-  }
+/* ---------- the picture: light, water, the ship ---------- */
+const RSHIP_LOOKS = {
+  harbor: { scene: 'rshipHarbor', water: ['#b8f2ea', '#46b9c4', '#1c7fa6', '#124f7c'], haze: '#a8dce0', light: { deep: 0.18, soft: 0.1, haze: 0.06, shadow: 0.3, dayCol: '#fff8e8', sun: [214, 118], sunCol: '#fff2c4', rays: 0.4, mist: 0.03, shadowTint: '#1c3a60', vignette: 0.2 } },
+  sea: { scene: 'rshipSea', water: ['#b0fbf0', '#27b6cf', '#0d78b4', '#0a4684'], haze: '#8fdcec', light: { deep: 0.16, soft: 0.08, haze: 0.05, shadow: 0.3, dayCol: '#ffffff', sun: [716, 92], sunCol: '#fff6cc', rays: 0.5, mist: 0.02, shadowTint: '#143a70', vignette: 0.2 } },
+  stacks: { scene: 'rshipStacks', water: ['#e2f6d8', '#5dbcb0', '#2482a0', '#1a4f7c'], haze: '#cfe0c0', light: { deep: 0.18, soft: 0.1, haze: 0.06, shadow: 0.32, dayCol: '#fff0d8', sun: [250, 214], sunCol: '#ffe6a8', rays: 0.55, mist: 0.03, shadowTint: '#3a3a6a', vignette: 0.22 } },
+  gale: { scene: 'rshipGale', water: ['#a8d8dc', '#3f7f98', '#1c4468', '#0d1f44'], haze: '#5f8698', light: { day: 0.92, deep: 0.22, soft: 0.08, haze: 0.05, shadow: 0.3, dayCol: '#dbe8ff', sun: [706, 96], sunCol: '#dfeaff', rays: 0.3, mist: 0.05, mistCol: '#8fb0c8', shadowTint: '#0c1638', vignette: 0.32 } },
+  kraken: { scene: 'rshipGale', water: ['#a0dcd4', '#357c8a', '#18405e', '#0c1c3e'], haze: '#557f8c', light: { day: 0.9, deep: 0.22, soft: 0.08, haze: 0.05, shadow: 0.3, dayCol: '#d8e8ff', sun: [706, 96], sunCol: '#dfeaff', rays: 0.24, mist: 0.05, mistCol: '#8fb0c8', shadowTint: '#0c1638', vignette: 0.34 } },
+  sky: { scene: 'rshipDawn', water: ['#e8fbe4', '#5fcdc4', '#2496ac', '#1a5a88'], haze: '#ffd8b8', light: { deep: 0.14, soft: 0.1, haze: 0.05, shadow: 0.26, dayCol: '#fff4e4', sun: [600, 262], sunCol: '#fff0b8', rays: 0.6, mist: 0.02, shadowTint: '#4a4a80', vignette: 0.18 } },
+};
+RSHIP_LOOKS.cove = RSHIP_LOOKS.sky;
+const _rsE = (x, y, a, b, col, r = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), r, 0, 6.2832); ctx.fill(); };
+const _rshipT = new Map();
+// a strip of painted sea, 1024 x 300, its top edge a lip of foam; far = washed out by the air in between
+function rshipTex(k, far) {
+  const id = k + far; let q = _rshipT.get(id); if (q) return q; const L = RSHIP_LOOKS[k], [a, b, d, e] = L.water; q = document.createElement('canvas'); q.width = 1024; q.height = 300; const c = q.getContext('2d'), R = Brush.rng(k.length * 7 + 5), p = (x, half, fn) => Brush.wrap(1024, x, half, fn);
+  let g = c.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, a); g.addColorStop(0.05, Brush.mix(a, b, 0.5)); g.addColorStop(0.17, b); g.addColorStop(0.5, d); g.addColorStop(1, e); c.fillStyle = g; c.fillRect(0, 4, 1024, 296);
+  // light that comes through the thin top of a wave
+  for (let i = 0; i < 26; i++) { const x = (i + R()) / 26 * 1024, r = R(24, 62); p(x, r, X => { const h = c.createRadialGradient(X, 14, 2, X, 14, r); h.addColorStop(0, Brush.a(a, 0.5)); h.addColorStop(1, Brush.a(a, 0)); c.fillStyle = h; c.fillRect(X - r, 4, r * 2, r); }); }
+  // brush strokes that follow the water, long and bent, lighter near the top
+  for (let i = 0; i < 230; i++) { const u = Math.pow(R(), 1.4), y = 16 + u * 270, x = R(0, 1024), l = R(24, 80) + u * 70, up = R(-9, 9), lite = R() < 0.55; p(x, l, X => { c.strokeStyle = lite ? Brush.a(Brush.lite(u < 0.4 ? a : b, 0.1), R(0.12, 0.36) * (1 - u * 0.6)) : Brush.a(e, R(0.1, 0.26)); c.lineWidth = R(1.4, 4.4) * (1 + u * 0.6); c.lineCap = 'round'; c.beginPath(); c.moveTo(X - l, y); c.quadraticCurveTo(X, y + up, X + l, y + R(-3, 3)); c.stroke(); }); }
+  // foam lace hanging down from the top
+  for (let i = 0; i < 120; i++) { const x = R(0, 1024), y = 9 + Math.pow(R(), 2) * 62, w = R(8, 30), h = w * R(0.16, 0.34), a0 = R(0, 6), a1 = a0 + R(1.6, 3.6), lw = R(1.2, 2.8), rot = R(-0.14, 0.14); p(x, w * 2, X => { c.strokeStyle = `rgba(255,255,255,${0.66 - y * 0.0075})`; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.ellipse(X, y, w, h, rot, a0, a1); c.stroke(); if (i % 2) { c.lineWidth = lw * 0.7; c.beginPath(); c.moveTo(X - w, y + 2); c.quadraticCurveTo(X - w * 0.3, y + h, X + w * 0.5, y + 1); c.stroke(); } }); }
+  // the lip
+  for (let i = 0; i < 150; i++) { const x = i / 150 * 1024 + R(-3, 3), r = R(3, 6.6) * (0.75 + 0.4 * Math.sin(i * 0.42) * Math.sin(i * 0.13 + 1)); p(x, 9, X => { c.fillStyle = 'rgba(214,244,250,0.95)'; c.beginPath(); c.ellipse(X, 8.4, r * 1.25, r, 0, 0, 6.3); c.fill(); }); } for (let i = 0; i < 150; i++) { const x = i / 150 * 1024 + R(-3, 3), r = R(2.4, 5.4) * (0.75 + 0.4 * Math.sin(i * 0.42) * Math.sin(i * 0.13 + 1)); p(x, 9, X => { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(X, 6.4, r * 1.2, r, 0, 0, 6.3); c.fill(); }); }
+  if (far) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = Brush.a(L.haze, far === 1 ? 0.24 : 0.46); c.fillRect(0, 0, 1024, 300); c.globalCompositeOperation = 'source-over'; }
+  _rshipT.set(id, q); return q;
 }
-const RUNSHIP_HORIZON = 300;
-function runshipDrawSky(st) {
-  const pal = st.pal, d = st.ship.d, t = G.clock;
-  const g = ctx.createLinearGradient(0, 0, 0, RUNSHIP_HORIZON);
-  g.addColorStop(0, pal.skyTop); g.addColorStop(1, pal.skyBot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, RUNSHIP_HORIZON + 2);
-  if (pal.sun) {
-    // a soft glow, slow turning rays, a bright core with a rim
-    ctx.fillStyle = C.sunGlow; circle(780, 92, 74); ctx.fill(); circle(780, 92, 56); ctx.fill();
-    ctx.save(); ctx.translate(780, 92); ctx.rotate(t * 0.05); ctx.fillStyle = 'rgba(255,248,210,0.32)';
-    ctx.beginPath(); for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.moveTo(-5, 44); ctx.lineTo(0, 84 + (i % 2) * 14); ctx.lineTo(5, 44); ctx.closePath(); } ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = C.sun; circle(780, 92, 38); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; circle(772, 84, 22); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,214,120,0.8)'; ctx.lineWidth = 2; circle(780, 92, 38); ctx.stroke();
-  }
-  // clouds drift by (the far ones slower)
-  for (let i = 0; i < 7; i++) {
-    const span = W + 300, sp = 0.04 + (i % 3) * 0.03, x = ((i * 233 - d * sp - t * 6) % span + span) % span - 150, y = 40 + (i * 53) % 150;
-    runshipCloud(x, y, 0.8 + (i % 3) * 0.35, pal.cloud);
-  }
-  if (pal.rain) { ctx.fillStyle = 'rgba(90,110,140,0.25)'; ctx.fillRect(0, 0, W, RUNSHIP_HORIZON); }
-  // far islands with palm trees on the horizon (parallax)
-  for (let i = 0; i < 6; i++) {
-    const span = 1900, x = ((i * 347 + 120 - d * 0.06) % span + span) % span - 200, w = 90 + (hash(i, 7) % 120);
-    runshipIsland(x, RUNSHIP_HORIZON + 2, w, 18 + (hash(i, 3) % 22), pal, 0.65, i);
-  }
-  // gulls
-  ctx.strokeStyle = 'rgba(40,50,70,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const x = ((i * 310 + t * (22 + i * 6)) % (W + 120)) - 60, y = 110 + i * 34 + Math.sin(t * 1.3 + i) * 10, f = Math.sin(t * 6 + i * 2) * 4;
-    ctx.beginPath(); ctx.moveTo(x - 9, y - f); ctx.quadraticCurveTo(x - 4, y - 5, x, y); ctx.quadraticCurveTo(x + 4, y - 5, x + 9, y - f); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
+// lay a strip along y = f(x) in screen px, slice by slice, each one slanted to meet the next; off: how far the water has slid
+function rshipLay(tex, f, off, sc, a = 1, x0 = 0, x1 = 960, bottom = 548) {
+  const n = 16, dx = n * sc, o = off / sc; let i = Math.floor((o + x0 / sc) / n); ctx.save(); ctx.globalAlpha = a; let x = (i * n - o) * sc, y = f(x); const m = ctx.getTransform();
+  while (x < x1) { const y1 = f(x + dx), u = ((i % 64) + 64) % 64 * n; if (Math.min(y, y1) < bottom) { ctx.setTransform(m); ctx.transform(1, (y1 - y) / dx, 0, 1, x, y - 5 * sc); ctx.drawImage(tex, u, 0, n, 300, 0, 0, dx + 0.8, 300 * sc); } x += dx; y = y1; i++; } ctx.restore();
 }
-// drawn once into a picture per size and colour, then copied (the shading costs nothing per frame)
-function runshipCloud(x, y, s, col) {
-  s = Math.round(s * 20) / 20;
-  blitSprite(artSprite('runshipCloud' + s + col, 130 * s, 80 * s, (40 * s), (45 * s), c => runshipCloudPaint(c, 0, 0, s, col)), x, y);
+// something half seen through (the water in front of the hull) is painted whole on a sheet of its own first
+let _rshipCv = null;
+function rshipGlass(a, fn) {
+  const cv = _rshipCv || (_rshipCv = document.createElement('canvas')); if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; } const c = cv.getContext('2d'), g = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(g.getTransform()); ctx = c; try { fn(); } finally { ctx = g; } ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.drawImage(cv, 0, 0); ctx.restore();
 }
-function runshipCloudPaint(c, x, y, s, col) {
-  // a soft blue-grey underside, the white puffs, then a bright top
-  const puffs = () => { c.beginPath(); c.arc(x, y, 16 * s, 0, Math.PI * 2); c.arc(x + 20 * s, y - 9 * s, 21 * s, 0, Math.PI * 2); c.arc(x + 44 * s, y - 2 * s, 17 * s, 0, Math.PI * 2); c.arc(x + 32 * s, y + 2 * s, 14 * s, 0, Math.PI * 2); c.roundRect(x - 10 * s, y - 2 * s, 70 * s, 16 * s, 8 * s); };
-  c.save(); c.translate(2 * s, 4 * s); c.fillStyle = 'rgba(150,170,205,0.3)'; puffs(); c.fill(); c.restore();
-  c.fillStyle = col; puffs(); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.75)'; circleOn(c, x + 16 * s, y - 16 * s, 9 * s); c.fill(); circleOn(c, x - 4 * s, y - 5 * s, 6 * s); c.fill(); circleOn(c, x + 42 * s, y - 9 * s, 6 * s); c.fill();
+const RSHIP_FADE = [[3300, 3950], [10450, 11100], [16150, 16900]];
+function rshipPal(st) { // which look, and how far into the next one
+  const x = st.s.x, sk = st.sky; if (sk && sk.t < 2.1) return sk.t < 0.9 ? ['kraken', null, 0] : ['kraken', 'sky', (sk.t - 0.9) / 1.2]; const z = st.kr && st.kr.s !== 'gone' && !sk ? 'kraken' : st.zn.k; for (let i = 0; i < 3; i++) if (x > RSHIP_FADE[i][0] && x < RSHIP_FADE[i][1]) return [RSHIP_ZONES[i].k, RSHIP_ZONES[i + 1].k, (x - RSHIP_FADE[i][0]) / (RSHIP_FADE[i][1] - RSHIP_FADE[i][0])]; if (x <= 3300) return ['harbor', null, 0]; if (x < 10450) return ['sea', null, 0]; if (x < 16150) return ['stacks', null, 0]; return [z === 'sky' || z === 'cove' ? 'sky' : z === 'kraken' ? 'kraken' : 'gale', null, 0];
 }
-// far islands are drawn once into a picture each, then copied at the haze alpha
-function runshipIsland(x, y, w, h, pal, a, k) {
-  const ox = w / 2 + 12, oy = h + 40, sp = artSprite('rsIsle' + k + '|' + w + '|' + h + '|' + pal.isle + pal.sand, w + 24, oy + 10, ox, oy, c => runshipIslandPaint(c, 0, 0, w, h, pal, k));
-  ctx.save(); ctx.globalAlpha = a; blitSprite(sp, x, y); ctx.restore();
+function rshipBackdrop(st) {
+  const [A, B, u] = rshipPal(st), t = st.t, V = Cam.view(), fl = RSHIP.SEA - 2, z = Cam.z, scene = st.demo || JK.scene.bind(JK); scene(RSHIP_LOOKS[A].scene, fl); if (B && RSHIP_LOOKS[B].scene !== RSHIP_LOOKS[A].scene) { ctx.save(); ctx.globalAlpha = u; scene(RSHIP_LOOKS[B].scene, fl); ctx.restore(); }
+  if (st.bolt) { const b = st.bolt.t, a = b < 0.06 ? 0.85 : b < 0.12 ? 0.15 : 0.55 * (1 - b / 0.5); ctx.fillStyle = `rgba(214,230,255,${Math.max(0, a) * 0.6})`; ctx.fillRect(0, 0, 960, 540); if (st.bolt.u < 1 && b < 0.3) { ctx.strokeStyle = `rgba(246,250,255,${1 - b / 0.3})`; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath(); let x = 90 + st.bolt.seed * 8, y = 20; ctx.moveTo(x, y); for (let i = 0; i < 10; i++) { x += ((st.bolt.seed * (i + 3) * 7) % 9 - 4) * 8; y += 31; ctx.lineTo(x, y); if (i === 4) { ctx.lineTo(x + 40, y + 34); ctx.moveTo(x, y); } } ctx.stroke(); } }
+  // three rows of waves between the horizon and the ship, each nearer, bigger and quicker
+  const climb = Math.max(0, (RSHIP.SEA + 118 - (V.y + V.h))) * z, amp = rshipTab(RSHIP_AMP, st.s.x), storm = clamp((amp - 14) / 14, 0, 1);
+  if (climb < 900) for (let i = 0; i < 3; i++) { const par = [0.24, 0.42, 0.66][i], sc = [0.42, 0.62, 0.9][i], y0 = [346, 364, 388][i] + climb * par, am = (3 + amp * [0.3, 0.52, 0.8][i]), off = V.x * par * z + t * [9, 14, 20][i], kx = [0.026, 0.017, 0.0115][i], f = x => { const q = x + off; return y0 - am * (Math.pow(Math.abs(Math.sin(q * kx * 0.5 + i)), 1.5) * 1.5 - 0.6 + 0.35 * Math.sin(q * kx * 0.37 + t * 0.7 + i * 2)); }; if (y0 - am > 560) continue; rshipLay(rshipTex(A, 2 - i), f, off, sc); if (B) rshipLay(rshipTex(B, 2 - i), f, off, sc, u); if (i === 1) rshipMid(st, V, z, climb, t); }
+  void storm; return true;
 }
-function runshipIslandPaint(c, x, y, w, h, pal, k) {
-  // its reflection on the sea, a sandy rim, the green hump with a lit top and a shaded side
-  c.fillStyle = 'rgba(40,120,110,0.25)'; c.beginPath(); c.ellipse(x, y + 2, w / 2 + 4, 4, 0, 0, Math.PI); c.fill();
-  c.fillStyle = pal.sand; c.beginPath(); c.ellipse(x, y, w / 2 + 8, 7, 0, Math.PI, 0); c.fill();
-  c.fillStyle = pal.isle; c.beginPath(); c.ellipse(x, y - 2, w / 2, h, 0, Math.PI, 0); c.fill();
-  c.fillStyle = pal.isleDark; c.beginPath(); c.ellipse(x + w * 0.15, y - 2, w * 0.3, h * 0.7, 0, Math.PI, 0); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y - 2, w / 2 - 2, h - 2, 0, Math.PI * 1.15, Math.PI * 1.6); c.stroke();
-  c.fillStyle = pal.isleDark; c.beginPath(); for (let i = 0; i < 4; i++) { const bx = x - w * 0.35 + (hash(k, i) % Math.max(1, w * 0.7 | 0)); { const r = 4 + (i % 2) * 2; c.moveTo(bx + r, y - 3); c.arc(bx, y - 3, r, 0, Math.PI * 2); } } c.fill();
-  // a palm tree
-  const px = x - w * 0.15, ph = h + 22;
-  c.strokeStyle = '#8a6a44'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, y - h + 4); c.quadraticCurveTo(px + 6, y - ph + 10, px + 4, y - ph); c.stroke();
-  c.fillStyle = pal.isleDark;
-  for (let i = 0; i < 5; i++) { const a2 = -Math.PI / 2 + (i - 2) * 0.7; c.beginPath(); c.ellipse(px + 4 + Math.cos(a2) * 9, y - ph + Math.sin(a2) * 4 + 4, 11, 3.5, a2 + Math.PI / 2 * 0.2 + (i - 2) * 0.25, 0, Math.PI * 2); c.fill(); }
-}
-function runshipDrawSea(st) {
-  const pal = st.pal, d = st.ship.d, t = G.clock;
-  const g = ctx.createLinearGradient(0, RUNSHIP_HORIZON, 0, H);
-  g.addColorStop(0, pal.seaFar); g.addColorStop(0.35, pal.sea); g.addColorStop(1, pal.seaDeep);
-  ctx.fillStyle = g; ctx.fillRect(0, RUNSHIP_HORIZON, W, H - RUNSHIP_HORIZON);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(0, RUNSHIP_HORIZON, W, 2);
-  // wave rows: further up the screen they are smaller and slide by slower
-  const storm = pal.rain ? 1.6 : 1;
-  for (let r = 0; r < 12; r++) {
-    const y = RUNSHIP_HORIZON + 8 + r * r * 1.75 + r * 6, s = 0.35 + r * 0.075, sp = 0.3 + r * 0.075;
-    const step = 46 * s, off = ((d * sp + t * 10) % step + step) % step;
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.18 + r * 0.025) + ')'; ctx.lineWidth = 1.2 + s * 1.4; ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let x = -off; x < W + step; x += step) {
-      const yy = y + Math.sin(x * 0.02 + r + t * 1.2) * 2 * s * storm;
-      ctx.moveTo(x, yy); ctx.quadraticCurveTo(x + step * 0.25, yy - 4 * s * storm, x + step * 0.5, yy);
-    }
-    ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-  // sun glints that twinkle on the swell
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 22; i++) {
-    const h = hash(i, 41), gy = RUNSHIP_HORIZON + 14 + (h % (H - RUNSHIP_HORIZON - 20)), k = (gy - RUNSHIP_HORIZON) / (H - RUNSHIP_HORIZON);
-    const span = W + 80, gx = (((h >>> 8) % span) - d * (0.3 + k * 0.9)) % span; const xx = (gx + span) % span - 40;
-    const tw = Math.sin(t * 2.2 + i * 1.7); if (tw < 0.2) continue;
-    ctx.globalAlpha = (tw - 0.2) * 0.75; ctx.beginPath(); ctx.ellipse(xx, gy, 5 + k * 6, 1 + k * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // the three lanes: a faint lighter band along each lane's waterline
-  for (let l = 0; l < 3; l++) {
-    const y = RUNSHIP.laneY[l], s = RUNSHIP.laneS[l];
-    ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(0, y - 4 * s, W, 8 * s);
-  }
-}
-function runshipDrawItems(st, which) {
-  const sh = st.ship, t = G.clock;
-  for (const it of st.c.items) {
-    if (it.k === 'wave' || !which(it.lane)) continue;
-    if (it.got) continue;
-    const dd = it.X - sh.d;
-    if (dd < -700 || dd > 900) continue;
-    const ln = runshipLaneAt(it.lane), x = runshipSX(st, it.X, it.lane), y = ln.y, s = ln.s;
-    if (x < -120 || x > W + 120) continue;
-    const hidden = it.fog && !runshipLookout(st) && dd > -40;
-    ctx.save();
-    if (hidden) ctx.globalAlpha = 0.08;
-    if (it.k === 'rock') runshipRock(x, y, s, it.n, t, it.hit);
-    else if (it.k === 'reef') runshipReef(x, y, s, it.n, t);
-    else if (it.k === 'gold') runshipBarrel(x, y, s, t + it.n);
-    ctx.restore();
-    // a red "!" over trouble in the ship's own lane
-    if (!hidden && !it.passed && (it.k === 'rock' || it.k === 'reef') && dd > 0 && dd < 520 && runshipInLane(sh, it.lane) && st.state === 'sail') {
-      const a = 0.6 + 0.4 * Math.sin(t * 12);
-      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#ff5a5a'; circle(x, y - 66 * s, 11 * s); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = (16 * s) + 'px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y - 65 * s); ctx.restore();
-    }
-  }
-}
-function runshipRock(x, y, s, n, t, hit) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(0, 2, 40 + Math.sin(t * 3 + n) * 3, 7, 0, 0, Math.PI * 2); ctx.fill();
-  dkPic('rsRock' + (n % 3), 80, 64, 38, 58, c => runshipPaintRock(c, n % 3), 0, 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-12, -1 + Math.sin(t * 2 + n) * 0.8, 22, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-  if (n % 3 === 0) runshipCrab(6, -46, 0.55, t + n, hit);
-  ctx.restore();
-}
-function runshipReef(x, y, s, n, t) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(10, 3, 92 + Math.sin(t * 2.4 + n) * 4, 9, 0, 0, Math.PI * 2); ctx.fill();
-  // a sandbar with coral and rocks: wide, it blocks the whole lane (cached; the foam above and the rock's crab are live)
-  dkPic('rsReef', 200, 60, 92, 46, c => runshipPaintReef(c), 0, 0);
-  runshipRock(16, 0, 0.75, n + 1, t, false);
-  // the surf licking the sand
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(10, 3, 82 + Math.sin(t * 2 + n) * 2, 5, 0, 0.1, Math.PI - 0.1); ctx.stroke();
-  ctx.restore();
-}
-// a grey sea rock: facets lit from the top left, a darker wet band at the sea, barnacles, weed and specks
-function runshipPaintRock(c, v) {
-  const out = () => { c.beginPath(); c.moveTo(-30, 0); c.quadraticCurveTo(-34, -32, -10, -46); c.quadraticCurveTo(10, -56, 24, -36); c.quadraticCurveTo(36, -16, 30, 0); c.closePath(); };
-  c.fillStyle = '#7d7f8f'; out(); c.fill();
-  c.save(); out(); c.clip();
-  c.fillStyle = '#9a9cad'; c.beginPath(); c.moveTo(-34, 0); c.lineTo(-30, -30); c.lineTo(-10, -48); c.lineTo(4, -50); c.lineTo(-4, -26); c.lineTo(-16, -8); c.closePath(); c.fill();
-  c.fillStyle = '#b0b2c2'; c.beginPath(); c.moveTo(-22, -26); c.lineTo(-10, -44); c.lineTo(0, -46); c.lineTo(-8, -30); c.closePath(); c.fill();
-  c.fillStyle = '#676979'; c.beginPath(); c.moveTo(34, 0); c.lineTo(28, -30); c.lineTo(14, -40); c.lineTo(10, -20); c.lineTo(2, 0); c.closePath(); c.fill();
-  c.fillStyle = '#585a6a'; c.beginPath(); c.moveTo(34, 0); c.lineTo(30, -16); c.lineTo(16, -10); c.lineTo(12, 0); c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(60,62,80,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-4, -26); c.lineTo(10, -20); c.moveTo(-16, -8); c.lineTo(-4, -26); c.moveTo(4, -50); c.lineTo(14, -40); c.stroke();
-  // the wet band, darker, with a glossy line
-  c.fillStyle = 'rgba(40,50,70,0.35)'; c.fillRect(-40, -9, 80, 10);
-  c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-40, -10, 80, 1.2);
-  // cracks
-  c.strokeStyle = '#4e5060'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(6, -42); c.lineTo(10, -30); c.lineTo(4, -22); c.lineTo(8, -14); c.moveTo(-18, -34); c.lineTo(-14, -26); c.stroke();
-  // barnacles: little cones with a dark top hole
-  for (let i = 0; i < 9; i++) {
-    const bx = -24 + dkR(v + 3, i) * 50, by = -4 - dkR(v + 3, i + 20) * 14, r = 1.6 + dkR(v + 3, i + 40) * 1.6;
-    c.fillStyle = '#a8a294'; c.beginPath(); c.moveTo(bx - r, by + r * 0.5); c.lineTo(bx - r * 0.45, by - r * 0.6); c.lineTo(bx + r * 0.45, by - r * 0.6); c.lineTo(bx + r, by + r * 0.5); c.closePath(); c.fill();
-    c.fillStyle = '#d2ccbc'; c.beginPath(); c.moveTo(bx - r, by + r * 0.5); c.lineTo(bx - r * 0.45, by - r * 0.6); c.lineTo(bx, by - r * 0.6); c.lineTo(bx - r * 0.2, by + r * 0.5); c.closePath(); c.fill();
-    c.strokeStyle = '#6e6a5e'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(bx - r * 0.3, by - r * 0.6); c.lineTo(bx + r * 0.3, by - r * 0.6); c.stroke();
-  }
-  for (let i = 0; i < 12; i++) { c.fillStyle = i % 3 ? 'rgba(30,30,50,0.3)' : 'rgba(255,255,255,0.45)'; c.beginPath(); c.arc(-22 + dkR(v, i) * 46, -14 - dkR(v, i + 30) * 30, 0.8 + dkR(v, i + 60), 0, Math.PI * 2); c.fill(); }
-  c.restore();
-  c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-28, -14); c.quadraticCurveTo(-30, -34, -10, -45); c.stroke();
-  c.strokeStyle = '#4e5060'; c.lineWidth = 2.5; out(); c.stroke();
-  // seaweed hanging over the wet band
-  for (const [wx, d] of [[-22, -1], [-14, 1], [18, 1], [24, -1]]) {
-    c.fillStyle = '#3f9a5e'; c.beginPath(); c.moveTo(wx - 4, -10); c.quadraticCurveTo(wx + d * 3, -3, wx - 2 + d * 2, 1); c.lineTo(wx + 3, 1); c.quadraticCurveTo(wx + 2, -6, wx + 3, -10); c.closePath(); c.fill();
-    c.fillStyle = '#6fce86'; c.fillRect(wx - 2.4, -9, 1.2, 6);
-  }
-}
-// the sandbar: wet and dry sand with ripples, shells and pebbles, branching coral with polyps, a brain coral dome, a sea fan
-function runshipPaintReef(c) {
-  c.fillStyle = '#d9b66a'; c.beginPath(); c.ellipse(12, 2, 81, 17, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#f2d68c'; c.beginPath(); c.ellipse(8, 1, 77, 15, 0, Math.PI, 0); c.fill();
-  c.save(); c.beginPath(); c.ellipse(8, 1, 77, 15, 0, Math.PI, 0); c.clip();
-  c.fillStyle = '#fff0c0'; c.beginPath(); c.ellipse(-6, -10, 46, 6, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(160,110,40,0.25)'; c.fillRect(-80, -4, 180, 6);
-  c.strokeStyle = 'rgba(170,120,50,0.45)'; c.lineWidth = 1; c.beginPath();
-  for (let k = 0; k < 4; k++) for (let x = -64 + k * 9; x < 76; x += 34) { const y = -12 + k * 3.2; c.moveTo(x, y); c.quadraticCurveTo(x + 6, y - 2, x + 12, y); }
-  c.stroke();
-  c.fillStyle = 'rgba(120,80,30,0.3)'; for (let i = 0; i < 40; i++) { c.beginPath(); c.arc(-66 + dkR(5, i) * 140, -1 - dkR(6, i) * 13, 0.8, 0, Math.PI * 2); c.fill(); }
-  c.restore();
-  c.strokeStyle = '#b8924a'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(12, 2, 81, 17, 0, Math.PI, 0); c.stroke();
-  // shells and pebbles
-  dkPebble(c, -58, -2, 3.5, 2.4, '#a89c90', 1); dkPebble(c, 62, -3, 3, 2, '#9a8a7a', 2); dkPebble(c, -30, -1, 2.4, 1.7, '#b8aa98', 3);
-  for (const [sx, sy, col] of [[-40, -6, '#fff1e0'], [40, -4, '#ffd0c0']]) {
-    c.fillStyle = col; c.beginPath(); c.arc(sx, sy, 3.4, Math.PI, 0); c.closePath(); c.fill();
-    c.strokeStyle = '#d29a80'; c.lineWidth = 0.7; c.beginPath(); for (let k = -2; k <= 2; k++) { c.moveTo(sx, sy); c.lineTo(sx + k * 1.5, sy - 3); } c.stroke(); c.beginPath(); c.arc(sx, sy, 3.4, Math.PI, 0); c.stroke();
-  }
-  // branching coral: a shaded trunk with lit edges and round polyp tips
-  const coral = (cx, col, s, k) => {
-    const dk = dkS(col, 0.3), lt = dkT(col, 0.35), br = [[0, 0, 0, -26], [0, -10, -9, -24], [0, -14, 9, -28], [-5, -18, -12, -30], [5, -22, 12, -34]];
-    c.lineCap = 'round';
-    for (const [w, sc] of [[7, dk], [4.6, col]]) { c.strokeStyle = sc; c.lineWidth = w * s; c.beginPath(); for (const [x0, y0, x1, y1] of br) { c.moveTo(cx + x0 * s, -4 + y0 * s); c.quadraticCurveTo(cx + (x0 + x1) / 2 * s + (k % 2 ? 2 : -2), -4 + (y0 + y1) / 2 * s, cx + x1 * s, -4 + y1 * s); } c.stroke(); }
-    c.strokeStyle = lt; c.lineWidth = 1.3 * s; c.beginPath(); for (const [x0, y0, x1, y1] of br) { c.moveTo(cx + x0 * s - 1.3, -4 + y0 * s); c.lineTo(cx + x1 * s - 1.3, -4 + y1 * s + 2); } c.stroke();
-    c.fillStyle = lt; for (const [, , x1, y1] of br) { c.beginPath(); c.arc(cx + x1 * s, -4 + y1 * s, 2.6 * s, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = dk; for (let i = 0; i < 10; i++) { const [x0, y0, x1, y1] = br[i % 5], u = 0.3 + (i % 3) * 0.2; c.beginPath(); c.arc(cx + (x0 + (x1 - x0) * u) * s + 1, -4 + (y0 + (y1 - y0) * u) * s, 0.8, 0, Math.PI * 2); c.fill(); }
-    c.lineCap = 'butt';
-  };
-  coral(-46, '#ff7aa8', 1, 0); coral(-14, '#ff9a5c', 0.85, 1); coral(70, '#ff7aa8', 0.9, 2);
-  // a sea fan (in place of the third branch coral): a fan of fine lines in a shaded half-disc
-  c.fillStyle = 'rgba(197,140,255,0.55)'; c.beginPath(); c.moveTo(48, -4); c.arc(48, -4, 22, Math.PI * 1.1, Math.PI * 1.9); c.closePath(); c.fill();
-  c.strokeStyle = '#9a62d8'; c.lineWidth = 1; c.beginPath(); for (let k = 0; k <= 8; k++) { const a = Math.PI * (1.1 + k * 0.1); c.moveTo(48, -4); c.lineTo(48 + Math.cos(a) * 22, -4 + Math.sin(a) * 22); } c.stroke();
-  c.beginPath(); for (const r of [8, 14, 19]) { c.moveTo(48 + Math.cos(Math.PI * 1.1) * r, -4 + Math.sin(Math.PI * 1.1) * r); c.arc(48, -4, r, Math.PI * 1.1, Math.PI * 1.9); } c.stroke();
-  c.strokeStyle = '#6e3eb0'; c.lineWidth = 1.4; c.beginPath(); c.arc(48, -4, 22, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
-  // a brain coral dome
-  c.fillStyle = '#ffcf6a'; c.beginPath(); c.ellipse(-30, -4, 10, 8, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#e8a83a'; c.beginPath(); c.ellipse(-27, -4, 7, 5, 0, Math.PI, 0); c.fill();
-  c.strokeStyle = '#b8782a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-37, -6); c.quadraticCurveTo(-33, -11, -29, -7); c.quadraticCurveTo(-26, -3, -22, -8); c.moveTo(-36, -9); c.quadraticCurveTo(-31, -13, -27, -10); c.stroke();
-  c.strokeStyle = '#a8681a'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(-30, -4, 10, 8, 0, Math.PI, 0); c.stroke();
-  c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(-34, -9, 3, 1.4, -0.4, 0, Math.PI * 2); c.fill();
-}
-function runshipBarrel(x, y, s, t) {
-  const bob = Math.sin(t * 3) * 3;
-  ctx.save(); ctx.translate(x, y + bob); ctx.scale(s, s); ctx.rotate(Math.sin(t * 2) * 0.12);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(0, 4 - bob, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
-  // a floating barrel: bowed staves with grain, iron hoops with rivets, a wet dark band at the sea
-  dkPic('rsGoldBarrel', 44, 44, 22, 34, c => {
-    dkBarrel(c, -17, -31, 34, 36, '#b77a3e', 93, { noShadow: true, hoops: [0.22, 0.7], hoop: '#7a7f8e', noLid: true });
-    c.fillStyle = 'rgba(20,60,80,0.25)'; c.fillRect(-18, -1, 36, 6);
-  }, 0, 0);
-  // gold spilling out of the top
-  for (const [cx, cy] of [[-7, -32], [3, -35], [10, -31], [-1, -29]]) { ctx.fillStyle = C.gold; circle(cx, cy, 5); ctx.fill(); ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 1.2; circle(cx, cy, 5); ctx.stroke(); }
-  ctx.fillStyle = '#fff'; circle(12 + Math.sin(t * 5) * 1, -40, 1.8 + Math.max(0, Math.sin(t * 4)) * 1.8); ctx.fill();
-  ctx.restore();
-}
-function runshipCrab(x, y, s, t, scared) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const w = Math.sin(t * 5) * 0.3;
-  ctx.fillStyle = '#ff6b4a';
-  ctx.save(); ctx.rotate(-0.5 + w); ctx.beginPath(); ctx.ellipse(-16, -8, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.save(); ctx.rotate(0.5 - w); ctx.beginPath(); ctx.ellipse(16, -8, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e0533a'; ctx.beginPath(); ctx.ellipse(0, 3, 12, 5.5, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-4, -4, 5, 2.4, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#b23a22'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#d24a2c'; ctx.lineWidth = 2; ctx.beginPath(); for (const k of [-1, 1]) { ctx.moveTo(k * 8, 6); ctx.lineTo(k * 14, 11); } ctx.stroke();
-  ctx.fillStyle = '#fff'; circle(-4, -10, 3); ctx.fill(); circle(4, -10, 3); ctx.fill();
-  ctx.fillStyle = C.ink; circle(-4, -10, 1.5); ctx.fill(); circle(4, -10, 1.5); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); if (scared) ctx.arc(0, 3, 2.5, 0, Math.PI * 2); else ctx.arc(0, 1, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.restore();
-}
-// big waves: a rolling swell that comes in from the right over every lane
-function runshipDrawWaves(st, l0, l1, front) {
-  const sh = st.ship, t = G.clock;
-  for (const w of st.c.items) {
-    if (w.k !== 'wave' || !w.moving) continue;
-    const age = w.crossT != null ? G.time - w.crossT : -1;
-    if (age > 1.8 || (front && age >= 0)) continue;
-    const a = age < 0 ? 1 : clamp(1 - age / 1.8, 0, 1);
-    ctx.save(); ctx.globalAlpha = a;
-    // the swell: a band from far to near, each depth at its own screen x
-    ctx.fillStyle = 'rgba(30,150,190,0.55)';
-    ctx.beginPath();
-    for (let k = 0; k <= 10; k++) { const lf = runshipLerp(l0, l1, k / 10), ln = runshipLaneAt(lf), x = runshipSX(st, w.X, lf); ctx.lineTo(x - 70 * ln.s, ln.y + 6 * ln.s); }
-    for (let k = 10; k >= 0; k--) { const lf = runshipLerp(l0, l1, k / 10), ln = runshipLaneAt(lf), x = runshipSX(st, w.X, lf); ctx.lineTo(x + 50 * ln.s, ln.y + 6 * ln.s); }
-    ctx.fill();
-    for (let k = 0; k <= 8; k++) {
-      const lf = runshipLerp(l0, l1, k / 8), ln = runshipLaneAt(lf), x = runshipSX(st, w.X, lf), s = ln.s * 0.95;
-      const yy = ln.y + 4 * s;
-      // a curl of water with foam on top
-      ctx.fillStyle = '#3fb4d6'; ctx.beginPath(); ctx.moveTo(x - 64 * s, yy); ctx.quadraticCurveTo(x - 30 * s, yy - 50 * s, x + 6 * s, yy - 52 * s); ctx.quadraticCurveTo(x + 30 * s, yy - 50 * s, x + 26 * s, yy - 30 * s); ctx.quadraticCurveTo(x + 14 * s, yy - 38 * s, x + 6 * s, yy - 30 * s); ctx.quadraticCurveTo(x + 20 * s, yy - 10 * s, x + 48 * s, yy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x + 4 * s, yy - 50 * s, 22 * s, 7 * s, -0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(x + 26 * s + Math.sin(t * 9 + k) * 2, yy - 40 * s, 4 * s); ctx.fill();
-    }
-    ctx.restore();
-  }
-}
-function runshipDrawBuoy(st) {
-  const e = st.c.end;
-  if (!e || e.k !== 'buoy') return;
-  const x = runshipSX(st, e.X + 60, 0.15), y = runshipLaneAt(0.15).y, t = G.clock, s = runshipLaneAt(0.15).s;
-  if (x < -60 || x > W + 60) return;
-  ctx.save(); ctx.translate(x, y + Math.sin(t * 2.5) * 3); ctx.scale(s, s); ctx.rotate(Math.sin(t * 1.7) * 0.08);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(0, 3, 30, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff5a4a'; rr(-16, -26, 32, 28, 10); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-16, -16, 32, 8);
-  ctx.fillStyle = '#c93c30'; ctx.fillRect(6, -24, 9, 7); ctx.fillRect(6, -8, 9, 9);
-  ctx.strokeStyle = '#8f2a22'; ctx.lineWidth = 2; rr(-16, -26, 32, 28, 10); ctx.stroke();
-  ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, -82); ctx.stroke();
-  // a swallow-tail flag sized to its word
-  ctx.font = '13px "Lilita One", sans-serif'; const fw2 = ctx.measureText('SWAP').width + 16, fl = Math.sin(t * 6) * 2;
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(0, -82); ctx.lineTo(fw2 + 8, -82 + fl); ctx.lineTo(fw2, -71 + fl); ctx.lineTo(fw2 + 8, -60 + fl); ctx.lineTo(0, -60); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#a77a12'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SWAP', fw2 / 2 + 1, -71 + fl / 2);
-  ctx.restore();
-}
-// Treasure Cove: a beach island with palms, a chest and dancing crabs (the last stretch)
-function runshipDrawCove(st) {
-  const e = st.c.end;
-  if (!e || e.k !== 'cove') return;
-  const x = runshipSX(st, e.X + 420, 0), y = RUNSHIP.laneY[0] - 6, t = G.clock;
-  if (x > W + 600) return;
-  ctx.save(); ctx.translate(x, y);
-  // the island (sand, grassy hill, rocks, palm trunks and the chest) is cached; fronds, glow and crabs are live
-  dkPic('rsCove', 790, 220, 275, 210, c => runshipPaintCove(c), 0, 0);
-  for (const [px, ph] of [[-80, 120], [20, 150], [330, 190]]) {
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI / 2 + (i - 3) * 0.55 + Math.sin(t * 1.5 + i + px) * 0.05;
-      ctx.save(); ctx.translate(px + 8, -ph); ctx.rotate(a);
-      ctx.fillStyle = i % 2 ? '#3f9a5e' : '#2f8a50'; ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(26, -12, 56, 4); ctx.quadraticCurveTo(28, 6, 0, 3); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#1f6a3a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(2, 0); ctx.quadraticCurveTo(28, -5, 55, 4); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, -3); ctx.quadraticCurveTo(26, -10, 44, -3); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = '#6a4226'; circle(px + 4, -ph + 8, 5); ctx.fill(); circle(px + 13, -ph + 9, 5); ctx.fill();
-    ctx.fillStyle = 'rgba(255,230,190,0.35)'; circle(px + 2.5, -ph + 6.5, 1.6); ctx.fill(); circle(px + 11.5, -ph + 7.5, 1.6); ctx.fill();
-  }
-  // the treasure chest, open and shining
-  ctx.save(); ctx.translate(140, -18);
-  ctx.fillStyle = 'rgba(255,230,140,' + (0.35 + 0.15 * Math.sin(t * 4)) + ')'; circle(0, -14, 40); ctx.fill();
-  dkPic('rsCoveChest', 80, 80, 40, 66, c => runshipPaintChest(c), 0, 0);
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 3; i++) { const ph = (t * 1.3 + i / 3) % 1; ctx.globalAlpha = 1 - ph; runshipStar(-16 + i * 16, -34 - ph * 30, 4, 1.6, '#fff'); } ctx.globalAlpha = 1;
-  ctx.restore();
-  // crabs dancing on the beach
-  for (let i = 0; i < 3; i++) runshipCrab(40 + i * 70, -4 + Math.abs(Math.sin(t * 5 + i)) * -6, 0.9, t + i, false);
-  ctx.restore();
-}
-function runshipPaintCove(c) {
-  // sand: a wet rim, dry sand with ripples, shells and pebbles
-  c.fillStyle = '#d9b66a'; c.beginPath(); c.ellipse(120, 6, 382, 48, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#f7d98e'; c.beginPath(); c.ellipse(120, 4, 376, 44, 0, Math.PI, 0); c.fill();
-  c.save(); c.beginPath(); c.ellipse(120, 4, 376, 44, 0, Math.PI, 0); c.clip();
-  c.fillStyle = '#fff0c4'; c.beginPath(); c.ellipse(60, -30, 200, 14, 0, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(180,130,60,0.35)'; c.lineWidth = 1.2; c.beginPath();
-  for (let k = 0; k < 5; k++) for (let x = -240 + k * 13; x < 480; x += 46) { const yy = -30 + k * 6.5; c.moveTo(x, yy); c.quadraticCurveTo(x + 9, yy - 2.5, x + 18, yy); }
-  c.stroke();
-  c.fillStyle = 'rgba(120,80,30,0.25)'; for (let i = 0; i < 160; i++) { c.beginPath(); c.arc(-250 + dkR(11, i) * 740, 2 - dkR(12, i) * 38, 0.9, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = 'rgba(150,100,40,0.3)'; c.fillRect(-270, -4, 800, 8);
-  c.restore();
-  // the hill: two greens, a lit rim, grass tufts, bushes and a mossy rock
-  c.fillStyle = '#4fae6a'; c.beginPath(); c.ellipse(222, -28, 262, 112, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#62c47e'; c.beginPath(); c.ellipse(218, -30, 256, 108, 0, Math.PI, 0); c.fill();
-  c.save(); c.beginPath(); c.ellipse(218, -30, 256, 108, 0, Math.PI, 0); c.clip();
-  c.fillStyle = '#3f9a5e'; c.beginPath(); c.ellipse(310, -30, 152, 84, 0, Math.PI, 0); c.fill();
-  c.fillStyle = '#7ad692'; c.beginPath(); c.ellipse(120, -110, 120, 30, -0.15, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(30,100,50,0.45)'; c.lineWidth = 1.3; c.beginPath();
-  for (let i = 0; i < 70; i++) { const gx = -20 + dkR(13, i) * 480, gy = -40 - dkR(14, i) * 90; c.moveTo(gx, gy); c.lineTo(gx - 2, gy - 6); c.moveTo(gx + 2, gy); c.lineTo(gx + 3, gy - 7); } c.stroke();
-  c.strokeStyle = 'rgba(200,255,210,0.4)'; c.beginPath();
-  for (let i = 0; i < 40; i++) { const gx = -20 + dkR(15, i) * 300, gy = -60 - dkR(16, i) * 70; c.moveTo(gx, gy); c.lineTo(gx - 1, gy - 5); } c.stroke();
-  for (let i = 0; i < 6; i++) { const fx = 30 + i * 60, fy = -50 - (i % 3) * 22; c.fillStyle = ['#ff7aa8', '#ffd84a', '#ffffff'][i % 3]; c.beginPath(); c.arc(fx, fy, 2.4, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffb02e'; c.beginPath(); c.arc(fx, fy, 0.9, 0, Math.PI * 2); c.fill(); }
-  c.restore();
-  c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(218, -30, 254, 106, 0, Math.PI * 1.08, Math.PI * 1.45); c.stroke();
-  c.strokeStyle = '#2f7a46'; c.lineWidth = 2; c.beginPath(); c.ellipse(218, -30, 256, 108, 0, Math.PI, 0); c.stroke();
-  for (const [bx, by, r] of [[-10, -36, 18], [440, -36, 22], [400, -40, 15]]) {
-    c.fillStyle = '#2f8a50'; c.beginPath(); c.arc(bx, by, r, Math.PI, 0); c.arc(bx + r * 0.9, by + 2, r * 0.7, Math.PI, 0); c.fill();
-    c.fillStyle = '#4fae6a'; c.beginPath(); c.arc(bx - r * 0.2, by - r * 0.2, r * 0.6, Math.PI, 0); c.fill();
-    c.fillStyle = '#ff6b6b'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(bx - r * 0.4 + k * r * 0.5, by - r * 0.45 + (k % 2) * 5, 2, 0, Math.PI * 2); c.fill(); }
-  }
-  dkRock(c, -150, 0, 44, 22, '#9a9cad', 21, { moss: '#5fb86e' }); dkRock(c, -120, 2, 24, 12, '#8a8c9d', 22);
-  dkRock(c, 470, -6, 38, 24, '#8a8c9d', 23, { moss: '#4fa860' });
-  // palm trunks with rings and a lit side
-  for (const [px, ph] of [[-80, 120], [20, 150], [330, 190]]) {
-    const tr = () => { c.beginPath(); c.moveTo(px, -10); c.quadraticCurveTo(px + 16, -ph * 0.6, px + 8, -ph); };
-    c.fillStyle = 'rgba(60,40,10,0.2)'; c.beginPath(); c.ellipse(px + 14, -6, 26, 5, 0, 0, Math.PI * 2); c.fill();
-    c.lineCap = 'round'; c.strokeStyle = '#5e3a1c'; c.lineWidth = 11; tr(); c.stroke();
-    c.strokeStyle = '#8a6a44'; c.lineWidth = 8; tr(); c.stroke();
-    c.strokeStyle = 'rgba(255,230,190,0.35)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(px - 2.5, -10); c.quadraticCurveTo(px + 13.5, -ph * 0.6, px + 5.5, -ph); c.stroke();
-    c.lineCap = 'butt'; c.strokeStyle = '#5e3a1c'; c.lineWidth = 1.6;
-    for (let u = 0.08; u < 0.97; u += 0.085) { const qx = (1 - u) * (1 - u) * px + 2 * (1 - u) * u * (px + 16) + u * u * (px + 8), qy = (1 - u) * (1 - u) * -10 + 2 * (1 - u) * u * (-ph * 0.6) + u * u * -ph; c.beginPath(); c.moveTo(qx - 5, qy + 1); c.quadraticCurveTo(qx, qy - 2, qx + 5, qy); c.stroke(); }
-  }
-}
-// the cove's treasure chest: planked body and lid, iron corners, brass bands and lock, a heap of shaded coins
-function runshipPaintChest(c) {
-  c.fillStyle = 'rgba(60,40,10,0.25)'; c.beginPath(); c.ellipse(2, 9, 34, 5, 0, 0, Math.PI * 2); c.fill();
-  c.save(); rrOn(c, -28, -22, 56, 30, 6); c.clip(); dkBoards(c, -28, -22, 56, 30, '#8a4f22', 91, { bw: 10, r: 0 }); c.restore();
-  for (const [cx, cy] of [[-14, -24], [-2, -29], [10, -25], [18, -22], [4, -22], [-20, -21], [-8, -23]]) {
-    c.fillStyle = '#b9850f'; c.beginPath(); c.arc(cx + 0.6, cy + 0.6, 6, 0, Math.PI * 2); c.fill();
-    c.fillStyle = C.gold; c.beginPath(); c.arc(cx, cy, 5.6, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#d99a1a'; c.lineWidth = 0.9; c.beginPath(); c.arc(cx, cy, 3.6, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(cx - 2, cy - 2, 1.4, 0, Math.PI * 2); c.fill();
-  }
-  const lid = () => { c.beginPath(); c.moveTo(-28, -22); c.lineTo(-30, -46); c.quadraticCurveTo(0, -60, 30, -46); c.lineTo(28, -22); c.closePath(); };
-  c.save(); lid(); c.clip(); dkBoards(c, -32, -60, 64, 40, '#a3602c', 92, { vert: true, bw: 11, r: 0 });
-  c.fillStyle = 'rgba(30,10,0,0.3)'; c.fillRect(-32, -26, 64, 4); c.restore();
-  c.strokeStyle = '#5a3014'; c.lineWidth = 2; lid(); c.stroke();
-  c.fillStyle = C.gold; c.fillRect(-28, -10, 56, 5); c.fillStyle = '#fff0a8'; c.fillRect(-28, -10, 56, 1.2); c.fillStyle = '#a8740f'; c.fillRect(-28, -6, 56, 1);
-  for (const sx of [-24, -12, 12, 24]) dkRivet(c, sx, -7.5, 1, '#ffe08a');
-  c.fillStyle = '#4a4e5c'; for (const [kx, ky] of [[-28, -22], [22, -22], [-28, 2], [22, 2]]) { c.fillRect(kx, ky, 6, 6); }
-  c.fillStyle = C.gold; rrOn(c, -5, -19, 10, 13, 2); c.fill(); c.strokeStyle = '#8a5a0a'; c.lineWidth = 1; c.stroke();
-  c.fillStyle = '#5a3a08'; c.beginPath(); c.arc(0, -14, 1.6, 0, Math.PI * 2); c.fill(); c.fillRect(-0.7, -14, 1.4, 4);
-  c.strokeStyle = '#5a3014'; c.lineWidth = 2; rrOn(c, -28, -22, 56, 30, 6); c.stroke();
-}
-function runshipDrawFog(st) {
-  const sh = st.ship, t = G.clock, look = runshipLookout(st);
-  for (const f of st.c.fogs) {
-    const x0 = runshipSX(st, f.X0, 1) - 60, x1 = runshipSX(st, f.X1, 1) + 60;
-    if (x1 < -100 || x0 > W + 100) continue;
-    const a = look ? 0.32 : 0.85;
-    ctx.save();
-    const g = ctx.createLinearGradient(Math.max(x0, -100), 0, Math.max(x0, -100) + 140, 0);
-    g.addColorStop(0, 'rgba(236,242,248,0)'); g.addColorStop(1, 'rgba(236,242,248,' + a + ')');
-    ctx.fillStyle = g;
-    const xa = Math.max(-100, x0), xb = Math.min(W + 100, x1);
-    ctx.fillRect(xa, RUNSHIP_HORIZON - 30, xb - xa, H - RUNSHIP_HORIZON + 30);
-    // puffy fog clouds along the top and bottom edges
-    ctx.fillStyle = 'rgba(244,248,252,' + (a * 0.9) + ')';
-    for (let x = xa; x < xb; x += 60) { const k = Math.floor((x - x0) / 60); circle(x + 30, RUNSHIP_HORIZON - 26 + Math.sin(t + k) * 4, 34); ctx.fill(); }
-    ctx.restore();
-    // the spyglass view from the crow's nest
-    if (look && sh.d > f.X0 - 900 && sh.d < f.X1) {
-      const ns = runshipToScreen(st, RUNSHIP.mastX, RUNSHIP.nestY - 20);
-      ctx.save(); ctx.globalAlpha = 0.18 + 0.05 * Math.sin(t * 3); ctx.fillStyle = '#fff6c8';
-      ctx.beginPath(); ctx.moveTo(ns.x + 14, ns.y); ctx.lineTo(W, RUNSHIP.laneY[0] - 90); ctx.lineTo(W, H - 40); ctx.closePath(); ctx.fill(); ctx.restore();
-    }
-  }
-}
-function runshipDrawRain(st) {
-  const t = G.clock;
-  ctx.save(); ctx.strokeStyle = 'rgba(220,235,255,0.55)'; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (let i = 0; i < 90; i++) {
-    const x = (hash(i, 11) % (W + 200)) - ((t * 260 + i * 37) % (W + 200)) + 200, y = ((hash(i, 5) % H) + t * 700) % (H + 40) - 20;
-    ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 18);
-  }
-  ctx.stroke(); ctx.restore();
-}
-// the water that hides the hull below the waterline, with foam at the bow
-function runshipDrawShipWater(st, xf) {
-  const sh = st.ship, t = G.clock, y = xf.y + 6 * xf.s;
-  const a0 = runshipToScreen(st, 30, RUNSHIP.wl + 2, xf), a1 = runshipToScreen(st, RUNSHIP.bowTip - 8, RUNSHIP.wl + 2, xf);
-  // a little shade under the hull, then a foam line along the waterline
-  ctx.fillStyle = 'rgba(10,60,90,0.18)'; ctx.beginPath(); ctx.ellipse((a0.x + a1.x) / 2, (a0.y + a1.y) / 2 + 10 * xf.s, (a1.x - a0.x) / 2 + 20, 12 * xf.s, Math.atan2(a1.y - a0.y, a1.x - a0.x), 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3.5 * xf.s; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let k = 0; k <= 24; k++) { const u = k / 24, x = runshipLerp(a0.x, a1.x, u), yy = runshipLerp(a0.y, a1.y, u) + Math.sin(x * 0.05 + t * 3) * 2.2; if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
-  ctx.stroke(); ctx.lineCap = 'butt';
-  // bow wave and wake while moving
-  const bow = runshipToScreen(st, RUNSHIP.bowTip, RUNSHIP.wl, xf), k = clamp(sh.v / 160, 0, 1.2);
-  if (k > 0.05) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let i = 0; i < 5; i++) { const ph = (t * 3 + i * 0.2) % 1; circle(bow.x - 8 + ph * 26 * k, bow.y + 2 - Math.sin(ph * Math.PI) * 12 * k, (5 - ph * 3) * xf.s); ctx.fill(); }
-    for (let i = 0; i < 6; i++) { const ph = (t * 1.2 + i / 6) % 1; ctx.globalAlpha = 1 - ph; circle(runshipToScreen(st, 30, RUNSHIP.wl, xf).x - ph * 200, y + 8 + Math.sin(i) * 3, 4 + ph * 4); ctx.fill(); }
-    ctx.globalAlpha = 1;
-  }
-}
-
-/* ---------- the ship ---------- */
-function runshipDrawShip(st, xf) {
-  const P = RUNSHIP, sh = st.ship, t = G.clock;
-  ctx.save();
-  ctx.translate(xf.x, xf.y); ctx.rotate(xf.r); ctx.scale(xf.s, xf.s); ctx.translate(-P.mastX, -P.wl);
-  if (sh.bonkT > 0) ctx.translate(Math.sin(sh.bonkT * 60) * sh.bonkT * 5, 0);
-  // (below the waterline the sea hides the hull)
-  ctx.save(); ctx.beginPath(); ctx.rect(-300, -400, 1300, P.wl + 4 + 400); ctx.clip();
-  runshipDrawHull(st, t);
-  ctx.restore();
-  runshipDrawRigging(st, t);
-  runshipDrawSail(st, t);
-  runshipDrawRopes(st, t);
-  runshipDrawDeckThings(st, t);
-  runshipDrawCrew(st, t);
-  runshipDrawNestFront(st, t);
-  ctx.restore();
-}
-function runshipHullPath() {
-  const P = RUNSHIP;
-  ctx.beginPath();
-  ctx.moveTo(8, P.qdY);                          // the stern, top
-  ctx.lineTo(P.qdX, P.qdY);
-  ctx.lineTo(P.qdX, P.deckY);
-  ctx.lineTo(P.fcX, P.deckY);
-  ctx.lineTo(P.fcX, P.fcY);
-  ctx.lineTo(540, P.fcY);
-  ctx.quadraticCurveTo(566, P.fcY + 2, 574, P.fcY - 12);     // the bow, curving out
-  ctx.quadraticCurveTo(566, 320, 498, 372);
-  ctx.lineTo(70, 372);
-  ctx.quadraticCurveTo(24, 340, 8, P.qdY);
-  ctx.closePath();
-}
-function runshipDrawHull(st, t) {
-  const P = RUNSHIP, sh = st.ship;
-  // the still hull (planks, wales, trim, copper, rails, doors, figurehead) is one cached picture in ship px
-  dkPic('rsHull', 680, 250, 0, 0, c => { c.translate(40, -140); runshipPaintHull(c); }, -40, 140);
-  // portholes: brass rims with bolts; the water in the hold shows in them
-  const wf = clamp(sh.water / 100, 0, 1);
-  for (const px of [196, 256, 356, 410]) {
-    dkPic('rsPort', 26, 26, 13, 13, c => runshipPaintPort(c), px, 322);
-    if (wf > 0.02) {
-      ctx.save(); circle(px, 322, 7); ctx.clip();
-      ctx.fillStyle = wf > 0.7 ? '#7fd0ff' : '#4fb0e0'; ctx.fillRect(px - 8, 329 - 14 * wf + Math.sin(t * 4 + px) * 1.2, 16, 16);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(px - 8, 329 - 14 * wf + Math.sin(t * 4 + px) * 1.2, 16, 1.2); ctx.restore();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; circle(px - 2.5, 319.5, 2); ctx.fill(); circle(px + 2.5, 324.5, 0.9); ctx.fill();
-  }
-  // the stern flag (waves)
-  const fw = Math.sin(t * 5) * 4;
-  ctx.fillStyle = '#7a4ad8'; ctx.beginPath(); ctx.moveTo(22, 152); ctx.quadraticCurveTo(-8, 158 + fw, -34, 156); ctx.lineTo(-30, 188 + fw * 0.5); ctx.quadraticCurveTo(-6, 186 - fw, 22, 184); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(30,10,60,0.25)'; ctx.beginPath(); ctx.moveTo(-30, 188 + fw * 0.5); ctx.quadraticCurveTo(-6, 186 - fw, 22, 184); ctx.lineTo(22, 179); ctx.quadraticCurveTo(-6, 181 - fw, -31, 182 + fw * 0.5); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#4a2a8a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(22, 152); ctx.quadraticCurveTo(-8, 158 + fw, -34, 156); ctx.lineTo(-30, 188 + fw * 0.5); ctx.quadraticCurveTo(-6, 186 - fw, 22, 184); ctx.stroke();
-  runshipStar(-6, 170 + fw * 0.4, 9, 4, C.gold);
-  // the lantern's flame flickers
-  ctx.fillStyle = 'rgba(255,214,120,' + (0.25 + 0.1 * Math.sin(t * 7)) + ')'; circle(36, 222, 13); ctx.fill();
-  ctx.fillStyle = '#fff4c0'; ctx.beginPath(); ctx.ellipse(36, 223, 2.4, 4 + Math.sin(t * 9) * 0.8, 0, 0, Math.PI * 2); ctx.fill();
-  // the anchor hanging at the bow (drops at the very end)
-  const party = st.state === 'party' ? clamp(st.party.t / 0.6, 0, 1) : 0;
-  const ay = 286 + party * 90 - (st.state === 'anchor' ? st.anchorK * 6 : 0);
-  // the chain: little oval links
-  const cx0 = P.anchorX + 30, cy0 = 254, cx1 = 552, cy1 = ay - 22, nl = Math.max(3, Math.round(Math.hypot(cx1 - cx0, cy1 - cy0) / 6));
-  for (let i = 0; i <= nl; i++) {
-    const u = i / nl, lx = cx0 + (cx1 - cx0) * u, ly = cy0 + (cy1 - cy0) * u;
-    ctx.strokeStyle = '#3e4250'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(lx, ly, i % 2 ? 1.6 : 3.4, i % 2 ? 3.4 : 1.8, 0.2, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#8a8f9e'; ctx.lineWidth = 1; ctx.stroke();
-  }
-  runshipAnchorShape(552, ay, 1);
-}
-function runshipPaintPort(c) {
-  c.fillStyle = 'rgba(40,18,6,0.35)'; c.beginPath(); c.arc(1, 1.5, 11, 0, Math.PI * 2); c.fill();
-  const g = c.createLinearGradient(-10, -10, 10, 10); g.addColorStop(0, '#fff0a8'); g.addColorStop(0.5, '#e8b23a'); g.addColorStop(1, '#9a6a12');
-  c.fillStyle = g; c.beginPath(); c.arc(0, 0, 10, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#6a4408'; c.lineWidth = 1.2; c.stroke();
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; dkRivet(c, Math.cos(a) * 8.4, Math.sin(a) * 8.4, 0.9, '#f6d66a'); }
-  const gl = c.createLinearGradient(0, -7, 0, 7); gl.addColorStop(0, '#3a4a6e'); gl.addColorStop(1, '#1e2640');
-  c.fillStyle = gl; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#4a3008'; c.lineWidth = 1; c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 5.5, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
-}
-function runshipPaintHull(c) {
-  const P = RUNSHIP, path = () => {
-    c.beginPath(); c.moveTo(8, P.qdY); c.lineTo(P.qdX, P.qdY); c.lineTo(P.qdX, P.deckY); c.lineTo(P.fcX, P.deckY); c.lineTo(P.fcX, P.fcY); c.lineTo(540, P.fcY);
-    c.quadraticCurveTo(566, P.fcY + 2, 574, P.fcY - 12); c.quadraticCurveTo(566, 320, 498, 372); c.lineTo(70, 372); c.quadraticCurveTo(24, 340, 8, P.qdY); c.closePath();
-  };
-  // ground shadow on the water is drawn live; here: the hull, plank by plank (strakes), each its own tone with grain
-  c.fillStyle = '#9a5a2e'; path(); c.fill();
-  c.save(); path(); c.clip();
-  for (let k = 0, y = 247; y < 380; y += 13, k++) {
-    const tone = ['#b8743e', '#a8672f', '#b06c38', '#9f6130', '#b4703a', '#a5662f', '#ad6a35', '#9c5f2e', '#a8682f', '#9a5c2c', '#94582a'][k % 11];
-    c.save(); c.beginPath(); c.moveTo(-10, y); c.lineTo(620, y + 4); c.lineTo(620, y + 17); c.lineTo(-10, y + 13); c.closePath(); c.clip();
-    c.fillStyle = tone; c.fillRect(-10, y - 2, 640, 20);
-    // butt joints of the planks (staggered), each with a pair of treenails
-    const off = (k % 2) * 46;
-    for (let bx = 20 + off; bx < 600; bx += 92) {
-      dkGrain(c, bx - 92, y, 92, 14, tone, k * 37 + bx, false);
-      c.fillStyle = 'rgba(50,22,6,0.55)'; c.fillRect(bx, y, 1.5, 15); c.fillStyle = 'rgba(255,220,170,0.25)'; c.fillRect(bx + 1.5, y, 1, 15);
-      dkNail(c, bx - 4, y + 4.5 + bx * 4 / 600, 1); dkNail(c, bx - 4, y + 10 + bx * 4 / 600, 1); dkNail(c, bx + 5, y + 4.5 + bx * 4 / 600, 1); dkNail(c, bx + 5, y + 10 + bx * 4 / 600, 1);
-    }
+const rshipSp = (n, w, h, ox, oy, f, k = 1.4) => artSprite('v18r' + n, w, h, ox, oy, f, k), rshipPut = (sp, x, y, k = 1, a = 0, kx = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (k !== 1 || kx !== 1) ctx.scale(k * kx, k); blitSprite(sp, 0, 0); ctx.restore(); };
+const RSART = {
+  // the ship from the side, 0, 0 = the waterline under her middle, bow to the right
+  H(c, d = 0) { c.beginPath(); c.moveTo(-326 - d, -160 - d); c.lineTo(-200 + d, -150 - d); c.lineTo(-190 + d, -132); c.lineTo(-166, -78 - d); c.quadraticCurveTo(0, -70 - d, 166, -78 - d); c.lineTo(192, -110 - d); c.quadraticCurveTo(280, -114 - d, 352 + d, -134 - d); c.quadraticCurveTo(344 + d, -60, 300 + d, 6); c.quadraticCurveTo(262, 60 + d, 190, 68 + d); c.lineTo(-206, 68 + d); c.quadraticCurveTo(-272 - d, 58, -290 - d, 0); c.quadraticCurveTo(-306 - d, -80, -326 - d, -160 - d); c.closePath(); },
+  hull(c) {
+    const H = RSART.H, R = Brush.rng(9), sheer = x => (x < -180 ? 0 : 0) - 0.0002 * x * x; H(c, 4); c.fillStyle = '#2c1620'; c.fill(); c.save(); H(c); c.clip(); Brush.boards(c, -340, -180, 720, 270, '#a35a38', 17, { row: 15 });
+    let g = c.createLinearGradient(0, -160, 0, 70); g.addColorStop(0, 'rgba(255,214,150,0.4)'); g.addColorStop(0.4, 'rgba(140,60,50,0.1)'); g.addColorStop(0.75, 'rgba(40,16,40,0.42)'); g.addColorStop(1, 'rgba(14,10,40,0.7)'); c.fillStyle = g; c.fillRect(-340, -180, 720, 270); g = c.createLinearGradient(-330, 0, 350, 0); g.addColorStop(0, 'rgba(30,10,40,0.35)'); g.addColorStop(0.3, 'rgba(30,10,40,0)'); g.addColorStop(0.86, 'rgba(255,220,160,0.14)'); g.addColorStop(1, 'rgba(255,220,160,0.3)'); c.fillStyle = g; c.fillRect(-340, -180, 720, 270);
+    // tar and weed under the water
+    c.fillStyle = 'rgba(36,26,50,0.72)'; c.beginPath(); c.moveTo(-340, 12); c.quadraticCurveTo(0, 26, 360, 6); c.lineTo(360, 90); c.lineTo(-340, 90); c.fill(); for (let i = 0; i < 50; i++) { const x = R(-290, 280), y = R(20, 64); c.fillStyle = Brush.a(['#3f7a5a', '#2f5a56', '#6fa06a'][i % 3], 0.6); Brush.clump(c, x, y, R(3, 9), 8, R); c.fill(); if (i % 3 === 0) { c.fillStyle = '#d8d0c4'; circleOn(c, x + 5, y - 2, R(1.2, 2.4)); c.fill(); } }
+    // the painted bands: blue with golden waves, then red
+    const band = (y, h, col, top) => { const P = d => { c.beginPath(); c.moveTo(-345, y - 6 - d); c.quadraticCurveTo(0, y + 12 - d, 370, y - 18 - d); c.lineTo(370, y - 18 + h + d); c.quadraticCurveTo(0, y + 12 + h + d, -345, y - 6 + h + d); c.closePath(); }; P(2.4); c.fillStyle = '#e0a83a'; c.fill(); P(0); c.fillStyle = col; c.fill(); if (top) { P(0); const q = c.createLinearGradient(0, y - 10, 0, y + h + 6); q.addColorStop(0, 'rgba(255,255,255,0.28)'); q.addColorStop(0.5, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(10,0,40,0.3)'); c.fillStyle = q; c.fill(); } };
+    band(-62, 20, '#1f5f9c', 1); band(-30, 9, '#c8433c', 1); c.strokeStyle = '#ffd76a'; c.lineWidth = 2.6; c.lineCap = 'round'; for (let x = -300; x < 330; x += 26) { const y = -47 - 0.00016 * x * x + 5; c.beginPath(); c.arc(x, y, 6.6, 3.5, 7.6); c.stroke(); c.beginPath(); c.arc(x + 7, y - 2, 3, 2.6, 6.8); c.stroke(); }
+    // gun ports with red lids
+    for (let i = 0; i < 6; i++) { const x = -176 + i * 74, y = -10; c.fillStyle = '#2c1620'; rrOn(c, x - 15, y - 13, 30, 26, 3); c.fill(); c.fillStyle = '#e0a83a'; rrOn(c, x - 13, y - 11, 26, 22, 2.4); c.fill(); c.fillStyle = '#160c18'; c.fillRect(x - 10, y - 8, 20, 16); const m = c.createRadialGradient(x + 2, y - 2, 1, x, y, 7.6); m.addColorStop(0, '#9aa2b8'); m.addColorStop(1, '#2c3046'); c.fillStyle = m; circleOn(c, x, y, 7.2); c.fill(); c.fillStyle = '#0c0a14'; circleOn(c, x, y, 4); c.fill(); c.fillStyle = '#b8402f'; c.beginPath(); c.moveTo(x - 13, y - 12); c.lineTo(x + 13, y - 12); c.lineTo(x + 16, y - 22); c.lineTo(x - 10, y - 22); c.fill(); c.fillStyle = 'rgba(255,230,190,0.5)'; c.fillRect(x - 9, y - 21, 24, 1.8); }
+    // the stern cabin: carved gold, lit windows
+    c.fillStyle = '#e0a83a'; c.fillRect(-330, -112, 146, 4); c.fillRect(-330, -140, 140, 3.4); for (let x = -318; x < -200; x += 13) { c.fillStyle = '#8a5a18'; circleOn(c, x, -146, 4.2); c.fill(); c.fillStyle = '#ffd76a'; circleOn(c, x, -147, 3.4); c.fill(); }
+    for (let i = 0; i < 4; i++) { const x = -312 + i * 30, y = -136, h = 22; c.fillStyle = '#2c1620'; rrOn(c, x - 2, y - 2, 24, h + 4, 8); c.fill(); c.fillStyle = '#e0a83a'; rrOn(c, x - 0.6, y - 0.6, 21.2, h + 1.4, 7); c.fill(); const q = c.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#fff2b8'); q.addColorStop(1, '#ff9a48'); c.fillStyle = q; rrOn(c, x + 1.6, y + 1.6, 16.8, h - 3.4, 5.6); c.fill(); c.strokeStyle = '#8a4a28'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x + 10, y + 2); c.lineTo(x + 10, y + h - 2); c.moveTo(x + 2, y + 11); c.lineTo(x + 18, y + 11); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.moveTo(x + 3.4, y + 9); c.lineTo(x + 3.4, y + 5); c.lineTo(x + 8, y + 2.6); c.lineTo(x + 7, y + 9); c.fill(); }
+    // her name
+    c.save(); c.translate(-256, -96); c.fillStyle = '#2c1620'; rrOn(c, -56, -9.4, 112, 19, 5); c.fill(); c.fillStyle = '#23304e'; rrOn(c, -54, -7.6, 108, 15.4, 4); c.fill(); c.strokeStyle = '#ffd76a'; c.lineWidth = 1.2; rrOn(c, -51.6, -5.4, 103.2, 11, 3); c.stroke(); c.fillStyle = '#ffd76a'; c.font = '900 10.4px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('WILD MARE', 0, 0.6); c.restore();
+    c.restore(); void sheer;
+    // the edge of the deck, a gold rail that follows her line
+    for (const [col, w] of [['#2c1620', 9], ['#d9964e', 5.6], ['#ffd9a0', 1.8]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; const o = w < 2 ? -1.6 : 0; c.beginPath(); c.moveTo(-326, -127 + o); c.lineTo(-198, -126 + o); c.lineTo(-168, -72 + o); c.lineTo(170, -72 + o); c.lineTo(198, -106 + o); c.lineTo(346, -112 + o); c.stroke(); }
+  },
+  // what stands on the far side of the deck: rails, steps, the cabin door, the wheel's post, coils and crates
+  far(c) {
+    const rail = (x0, x1, y0, y1, h) => { const n = Math.round(Math.abs(x1 - x0) / 13); for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; c.fillStyle = '#4a2420'; c.fillRect(x - 2.6, y - h, 5.2, h); c.fillStyle = '#a5623c'; c.fillRect(x - 1.2, y - h + 1, 2.2, h - 2); c.fillStyle = '#7a4030'; circleOn(c, x, y - h * 0.5, 3.2); c.fill(); } for (const [col, w] of [['#3a1c20', 7.4], ['#c07a48', 4.6], ['#f0be80', 1.4]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; const o = w < 2 ? -1.4 : 0; c.beginPath(); c.moveTo(x0, y0 - h + o); c.lineTo(x1, y1 - h + o); c.stroke(); } };
+    rail(-322, -204, -126, -126, 30); rail(-160, 160, -72, -72, 27); rail(206, 330, -106, -112, 26);
+    // steps up to the back with the cabin door beside them
+    c.fillStyle = '#5a2e26'; c.beginPath(); c.moveTo(-206, -126); c.lineTo(-164, -72); c.lineTo(-206, -72); c.fill(); for (let i = 0; i < 5; i++) { const x = -199 + i * 7.4, y = -122 + i * 11; c.fillStyle = '#c98a55'; c.fillRect(x, y, 12, 4); c.fillStyle = '#7a4030'; c.fillRect(x, y + 4, 12, 7); } for (let i = 0; i < 4; i++) { const x = 171 + i * 7.6, y = -78 - i * 8.4; c.fillStyle = '#c98a55'; c.fillRect(x, y, 12, 4); c.fillStyle = '#7a4030'; c.fillRect(x, y + 4, 12, 8); }
+    Brush.barrel(c, 146, -72, 30); Brush.crate(c, 118, -72, 20); c.strokeStyle = '#8a5a34'; c.lineWidth = 6; c.beginPath(); c.ellipse(-78, -76, 15, 5, 0, 0, 6.3); c.stroke(); c.strokeStyle = '#e8c894'; c.lineWidth = 3.4; for (const y of [-76, -80, -84]) { c.beginPath(); c.ellipse(-78, y, 15, 5, 0, 0, 6.3); c.stroke(); }
+    // capstan on the foredeck
+    c.fillStyle = '#4a2420'; rrOn(c, 236, -138, 24, 30, 5); c.fill(); c.fillStyle = '#b8744a'; rrOn(c, 239, -136, 11, 27, 4); c.fill(); c.fillStyle = '#e0a83a'; rrOn(c, 232, -142, 32, 8, 3); c.fill(); for (const s of [-1, 1]) Brush.beam(c, 248, -138, 248 + s * 26, -140, 4.4, '#9a623a', 2);
+  },
+  // the golden mare under the bowsprit: she bolts like her ship
+  mare(c) {
+    Brush.beam(c, 300, -118, 432, -172, 14, '#9a5f3a', 4); c.strokeStyle = '#e0a83a'; c.lineWidth = 5; for (const u of [0.5, 0.94]) { c.beginPath(); c.moveTo(300 + 132 * u - 3, -118 - 54 * u - 7); c.lineTo(300 + 132 * u + 2, -118 - 54 * u + 7); c.stroke(); }
+    c.save(); c.translate(352, -96); c.lineJoin = 'round'; c.lineCap = 'round'; const O = '#6b3d10', G1 = '#ffc53d', G2 = '#d98f22', G3 = '#ffe9a0'; const neck = () => { c.beginPath(); c.moveTo(-44, 26); c.bezierCurveTo(-30, -2, -14, -18, 6, -26); c.bezierCurveTo(12, -40, 24, -46, 32, -38); c.lineTo(58, -14); c.bezierCurveTo(62, -6, 56, 0, 48, -1); c.lineTo(34, -8); c.bezierCurveTo(24, -4, 22, 6, 12, 20); c.bezierCurveTo(4, 34, -10, 48, -34, 54); c.closePath(); }; neck(); c.strokeStyle = O; c.lineWidth = 7; c.stroke(); const g = c.createLinearGradient(-20, -30, 20, 40); g.addColorStop(0, G3); g.addColorStop(0.4, G1); g.addColorStop(1, G2); c.fillStyle = g; c.fill();
+    for (let i = 0; i < 6; i++) { const u = i / 5, x = 12 - u * 52, y = -34 + u * 46; c.fillStyle = i & 1 ? '#ffdf7a' : '#e8a32e'; c.strokeStyle = O; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 7, y - 2); c.bezierCurveTo(x - 6, y - 18, x - 30, y - 16, x - 44, y - 2 + i * 2); c.bezierCurveTo(x - 28, y - 2, x - 14, y + 6, x + 1, y + 13); c.closePath(); c.stroke(); c.fill(); } // the mane streams back
+    for (const x of [14, 22]) { c.fillStyle = G1; c.strokeStyle = O; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 4, -38); c.lineTo(x - 3, -56); c.lineTo(x + 6, -42); c.closePath(); c.stroke(); c.fill(); } c.fillStyle = '#fff8e0'; c.beginPath(); c.ellipse(31, -26, 5.6, 6.2, 0.4, 0, 6.3); c.fill(); c.strokeStyle = O; c.lineWidth = 2; c.stroke(); c.fillStyle = '#2c1620'; circleOn(c, 33, -26, 2.8); c.fill(); c.strokeStyle = O; c.lineWidth = 3; c.beginPath(); c.moveTo(24, -36); c.lineTo(37, -32); c.stroke(); circleOn(c, 52, -9.4, 1.8); c.fillStyle = O; c.fill(); c.lineWidth = 2.2; c.beginPath(); c.moveTo(40, -5); c.lineTo(50, -3.4); c.stroke(); c.restore();
+    // the anchor on its chain
+    c.save(); c.translate(262, -62); c.strokeStyle = '#1c1a2c'; c.lineWidth = 8.6; const A = () => { c.beginPath(); c.moveTo(0, -20); c.lineTo(0, 22); c.moveTo(-10, -12); c.lineTo(10, -12); c.moveTo(-17, 8); c.quadraticCurveTo(-13, 24, 0, 24); c.quadraticCurveTo(13, 24, 17, 8); c.stroke(); }; A(); c.strokeStyle = '#8791a8'; c.lineWidth = 4.8; A(); c.lineWidth = 3; c.beginPath(); c.arc(0, -25, 5, 0, 6.3); c.stroke(); c.restore();
+  },
+  sail(c, w, h, col, stripe, seed) { // flat, for the wind to fill: a w x h cloth hanging from 0, 0
+    const P = () => { c.beginPath(); c.moveTo(-w * 0.46, 0); c.lineTo(w * 0.46, 0); c.quadraticCurveTo(w * 0.53, h * 0.5, w * 0.5, h); c.quadraticCurveTo(0, h * 0.84, -w * 0.5, h); c.quadraticCurveTo(-w * 0.53, h * 0.5, -w * 0.46, 0); c.closePath(); }; P(); c.strokeStyle = '#4a2c34'; c.lineWidth = 4.6; c.stroke(); const g = c.createLinearGradient(-w / 2, 0, w / 2, h * 0.5); g.addColorStop(0, Brush.dark(col, 0.24)); g.addColorStop(0.45, col); g.addColorStop(0.8, Brush.lite(col, 0.5)); g.addColorStop(1, Brush.dark(col, 0.1)); c.fillStyle = g; P(); c.fill(); c.save(); P(); c.clip(); const R = Brush.rng(seed);
+    if (stripe) for (let i = -2; i <= 2; i++) { c.fillStyle = Brush.a(stripe, 0.86); c.beginPath(); const x = i * w * 0.2; c.moveTo(x - w * 0.045, 0); c.lineTo(x + w * 0.045, 0); c.quadraticCurveTo(x * 1.12 + w * 0.05, h * 0.5, x * 1.05 + w * 0.048, h); c.lineTo(x * 1.05 - w * 0.048, h); c.quadraticCurveTo(x * 1.12 - w * 0.05, h * 0.5, x - w * 0.045, 0); c.fill(); }
+    for (let i = 1; i < 6; i++) { const u = -0.5 + i / 6; c.strokeStyle = 'rgba(110,60,60,0.24)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(u * w, 0); c.quadraticCurveTo(u * w * 1.1, h * 0.5, u * w * 1.04, h); c.stroke(); } const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(60,20,50,0.36)'); q.addColorStop(0.2, 'rgba(60,20,50,0)'); q.addColorStop(0.62, 'rgba(255,255,255,0.16)'); q.addColorStop(1, 'rgba(60,20,50,0.34)'); c.fillStyle = q; c.fillRect(-w, 0, w * 2, h);
+    { const x = R(-0.3, 0.3) * w, y = R(0.5, 0.7) * h; c.save(); c.translate(x, y); c.rotate(0.2); c.fillStyle = '#d9a86a'; c.fillRect(-11, -9, 22, 18); c.strokeStyle = '#6b4a3a'; c.lineWidth = 1.4; c.setLineDash([3, 2.4]); c.strokeRect(-10, -8, 20, 16); c.restore(); }
     c.restore();
-    // the seam: a dark caulking line with a lit lip under it
-    c.strokeStyle = 'rgba(50,22,6,0.6)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-10, y + 13); c.lineTo(620, y + 17); c.stroke();
-    c.strokeStyle = 'rgba(255,220,170,0.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-10, y + 14.6); c.lineTo(620, y + 18.6); c.stroke();
-  }
-  // the gold and red trim (a wale), with painted scrolls and studs
-  c.fillStyle = '#ffc53d'; c.fillRect(0, 299, 600, 8);
-  c.fillStyle = '#ffe28a'; c.fillRect(0, 299, 600, 1.6); c.fillStyle = '#c98f1a'; c.fillRect(0, 305.5, 600, 1.5);
-  c.fillStyle = '#e8503c'; c.fillRect(0, 307, 600, 6); c.fillStyle = '#ff8a6a'; c.fillRect(0, 307, 600, 1); c.fillStyle = '#a8301f'; c.fillRect(0, 312, 600, 1.4);
-  c.strokeStyle = '#c98f1a'; c.lineWidth = 1.1; c.beginPath();
-  for (let x = 18; x < 590; x += 24) { c.moveTo(x - 6, 303); c.quadraticCurveTo(x - 3, 300.4, x, 303); c.quadraticCurveTo(x + 3, 305.6, x + 6, 303); } c.stroke();
-  for (let x = 30; x < 590; x += 48) dkRivet(c, x, 310, 1.2, '#ffd36a');
-  // copper sheathing under the waterline band: little riveted plates, a bit of verdigris
-  c.fillStyle = '#2f8f9a'; c.fillRect(0, 336, 600, 40);
-  for (let r = 0; r < 3; r++) for (let x = -20 + (r % 2) * 14; x < 600; x += 28) {
-    const y = 337 + r * 12, v = hash(x, r) % 5;
-    c.fillStyle = ['#3399a3', '#2c8a94', '#37a0a8', '#2a8590', '#3195a0'][v]; c.fillRect(x + 0.5, y + 0.5, 27, 11);
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x + 1, y + 1, 26, 1);
-    c.fillStyle = 'rgba(10,50,60,0.4)'; c.fillRect(x + 0.5, y + 10.5, 27, 1); c.fillRect(x + 27, y + 0.5, 1, 11);
-    for (const [rx, ry] of [[x + 3, y + 3], [x + 25, y + 3], [x + 3, y + 9], [x + 25, y + 9]]) { c.fillStyle = '#7fd4d8'; c.beginPath(); c.arc(rx, ry, 0.8, 0, Math.PI * 2); c.fill(); }
-    if (v === 0) { c.fillStyle = 'rgba(150,240,210,0.35)'; c.beginPath(); c.ellipse(x + 14, y + 7, 6, 2.5, 0, 0, Math.PI * 2); c.fill(); }
-  }
-  c.fillStyle = '#5fb7bf'; c.fillRect(0, 336, 600, 2); c.fillStyle = 'rgba(10,50,60,0.45)'; c.fillRect(0, 334.5, 600, 1.5);
-  // round shading: a shaded stern, a lit band under the deck, a darker belly
-  const sg = c.createLinearGradient(0, 0, 130, 0); sg.addColorStop(0, 'rgba(40,18,6,0.4)'); sg.addColorStop(1, 'rgba(40,18,6,0)');
-  c.fillStyle = sg; c.fillRect(0, 180, 130, 200);
-  const bg = c.createLinearGradient(470, 0, 580, 0); bg.addColorStop(0, 'rgba(255,230,190,0)'); bg.addColorStop(1, 'rgba(255,230,190,0.16)');
-  c.fillStyle = bg; c.fillRect(470, 180, 120, 200);
-  const vg = c.createLinearGradient(0, 250, 0, 372); vg.addColorStop(0, 'rgba(255,220,170,0.14)'); vg.addColorStop(0.35, 'rgba(255,220,170,0)'); vg.addColorStop(0.7, 'rgba(30,10,0,0)'); vg.addColorStop(1, 'rgba(30,10,0,0.3)');
-  c.fillStyle = vg; c.fillRect(0, 240, 600, 140);
-  c.restore();
-  c.strokeStyle = '#4a2610'; c.lineWidth = 3.5; path(); c.stroke();
-  c.strokeStyle = 'rgba(255,220,170,0.3)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(12, P.qdY + 4); c.quadraticCurveTo(26, 336, 70, 368); c.stroke();
-  // the deck edges: a thick capping plank with nails, lit on top
-  dkPlank(c, 8, P.qdY - 2, P.qdX - 8, 7, '#e3b27a', 901, { nails: true, r: 2 });
-  dkPlank(c, P.qdX, P.deckY - 3, P.fcX - P.qdX, 6, '#e3b27a', 902, { r: 1 });
-  dkPlank(c, P.fcX, P.fcY - 2, 98, 7, '#e3b27a', 903, { nails: true, r: 2 });
-  for (let x = P.qdX + 14; x < P.fcX; x += 36) dkNail(c, x, P.deckY, 1);
-  // the step walls: the cabin under the quarterdeck (a plank door, iron hinges, a round window) and a hatch under the forecastle
-  dkBoards(c, P.qdX - 10, P.qdY + 5, 10, P.deckY - P.qdY - 8, '#8f5428', 911, { vert: true, bw: 10 });
-  dkBoards(c, P.fcX, P.fcY + 5, 10, P.deckY - P.fcY - 8, '#8f5428', 912, { vert: true, bw: 10 });
-  c.fillStyle = 'rgba(30,12,2,0.4)'; rrOn(c, P.qdX - 36, P.qdY + 8, 24, 34, 7); c.fill();
-  c.save(); rrOn(c, P.qdX - 34, P.qdY + 10, 20, 30, 6); c.clip();
-  dkBoards(c, P.qdX - 34, P.qdY + 10, 20, 30, '#6e3e1c', 913, { vert: true, bw: 7, r: 0 });
-  c.restore();
-  c.strokeStyle = '#3a1c08'; c.lineWidth = 1.5; rrOn(c, P.qdX - 34, P.qdY + 10, 20, 30, 6); c.stroke();
-  c.fillStyle = '#3e4250'; c.fillRect(P.qdX - 34, P.qdY + 16, 12, 2.4); c.fillRect(P.qdX - 34, P.qdY + 32, 12, 2.4);
-  c.fillStyle = '#9aa0ae'; c.fillRect(P.qdX - 34, P.qdY + 16, 12, 0.8); c.fillRect(P.qdX - 34, P.qdY + 32, 12, 0.8);
-  c.fillStyle = '#ffd36a'; c.beginPath(); c.arc(P.qdX - 24, P.qdY + 20, 3.2, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#6a4408'; c.lineWidth = 1; c.stroke();
-  c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(P.qdX - 24, P.qdY + 20, 1.8, 0, Math.PI * 2); c.fill();
-  c.fillStyle = C.gold; c.beginPath(); c.arc(P.qdX - 18, P.qdY + 27, 2, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#8a5a0a'; c.lineWidth = 0.8; c.stroke();
-  // rails: turned posts and a top rail plank
-  const rail = (x0, x1, y) => {
-    for (let x = x0; x <= x1; x += 18) {
-      c.fillStyle = 'rgba(30,12,2,0.25)'; c.fillRect(x - 0.5, y - 18, 3.5, 18);
-      c.fillStyle = '#8a4e24'; c.fillRect(x - 1.5, y - 18, 3.5, 18);
-      c.fillStyle = '#b8743e'; c.fillRect(x - 1.5, y - 18, 1.2, 18);
-      c.fillStyle = '#a0602e'; c.beginPath(); c.ellipse(x + 0.2, y - 9, 2.8, 2.2, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#5a2e10'; c.lineWidth = 0.8; c.stroke();
-    }
-    dkPlank(c, x0 - 4, y - 23, x1 - x0 + 8, 5, '#9a5a2e', x0 * 3 + 7, { r: 2.5 });
-  };
-  rail(14, 128, P.qdY); rail(P.fcX + 8, 534, P.fcY);
-  // the stern pole and lantern (its flame flickers live)
-  c.fillStyle = '#5a3216'; c.fillRect(20, 150, 4.5, P.qdY - 150); c.fillStyle = '#8a5428'; c.fillRect(20, 150, 1.5, P.qdY - 150);
-  c.fillStyle = '#3e4250'; c.fillRect(19, 196, 6.5, 3); c.fillRect(19, 236, 6.5, 3);
-  c.strokeStyle = '#3e4250'; c.lineWidth = 2; c.beginPath(); c.moveTo(24, 208); c.lineTo(36, 208); c.lineTo(36, 213); c.stroke();
-  c.fillStyle = '#3e4250'; rrOn(c, 29, 212, 14, 4, 1.5); c.fill(); rrOn(c, 29, 229, 14, 3, 1.5); c.fill();
-  c.fillStyle = '#ffdf6e'; rrOn(c, 30, 215, 12, 14, 3); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(31.5, 216, 2, 11);
-  c.strokeStyle = '#3e4250'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(36, 215); c.lineTo(36, 229); c.stroke(); rrOn(c, 30, 215, 12, 14, 3); c.stroke();
-  // the figurehead: a smiling dolphin at the bow, shaded
-  c.save(); c.translate(566, 262); c.rotate(-0.3);
-  c.fillStyle = '#7fc8e8'; c.beginPath(); c.ellipse(8, 0, 16, 9, 0, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.moveTo(20, -2); c.lineTo(32, 0); c.lineTo(20, 4); c.fill();
-  c.fillStyle = '#4f9ec4'; c.beginPath(); c.ellipse(9, 4, 13, 4.5, 0, 0, Math.PI); c.fill();
-  c.fillStyle = '#e8f6ff'; c.beginPath(); c.ellipse(12, 3.5, 8, 3, 0, 0, Math.PI); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(3, -4.5, 7, 2, -0.15, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#4f9ec4'; c.beginPath(); c.moveTo(2, -7); c.quadraticCurveTo(4, -15, 10, -14); c.quadraticCurveTo(7, -10, 8, -7); c.closePath(); c.fill();
-  c.strokeStyle = '#2f6e8e'; c.lineWidth = 1.3; c.beginPath(); c.ellipse(8, 0, 16, 9, 0, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = C.ink; c.beginPath(); c.arc(14, -3, 1.8, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(14.5, -3.6, 0.6, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = C.ink; c.lineWidth = 1.2; c.beginPath(); c.arc(16, 2, 4, 0.2, 1.6); c.stroke();
-  c.restore();
-  // a gold scroll at the bow and the stern
-  c.strokeStyle = '#ffc53d'; c.lineWidth = 2.2; c.lineCap = 'round';
-  c.beginPath(); c.arc(548, 276, 6, Math.PI * 0.2, Math.PI * 1.6); c.stroke(); c.beginPath(); c.arc(30, 268, 6, Math.PI * 1.4, Math.PI * 2.8); c.stroke();
-  c.lineCap = 'butt';
+  },
+  horse(c) { c.fillStyle = '#c8433c'; c.beginPath(); c.moveTo(-30, 26); c.bezierCurveTo(-26, 4, -16, -10, 0, -18); c.bezierCurveTo(4, -28, 12, -32, 18, -26); c.lineTo(36, -8); c.bezierCurveTo(38, 0, 32, 4, 26, 2); c.lineTo(16, -2); c.bezierCurveTo(10, 4, 14, 18, 18, 26); c.closePath(); c.fill(); for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(0 - i * 7, -20 + i * 9); c.quadraticCurveTo(-18 - i * 7, -30 + i * 9, -34 - i * 3, -20 + i * 9); c.quadraticCurveTo(-20 - i * 6, -16 + i * 9, -6 - i * 7, -8 + i * 9); c.fill(); } c.fillStyle = '#fff6e4'; circleOn(c, 17, -16, 3); c.fill(); },
+};
+// a cloth in the wind: the painted sail laid out in upright slices that bulge and ripple; f = how much of it is let down (1 full, 0.2 tied up)
+function rshipCloth(sp, w, h, t, f, bulge, seed) {
+  const n = 12, sw = sp.width / n, dw = (w * 1.12) / n, full = sp.height / sp.k; for (let i = 0; i < n; i++) { const u = i / n - 0.5, y = Math.sin(t * 2.6 + i * 0.6 + seed) * 2.2 * f, k = f * (1 + 0.05 * Math.sin(t * 2.1 + seed) + bulge * (0.1 - u * u * 0.3)); const e = i < n - 1 ? 1.5 : 0; ctx.drawImage(sp, i * sw, 0, sw * (1 + e / dw), sp.height, -w * 0.56 + i * dw, y * 0.4 - 4, dw + e, (h + 10) * k); } void full;
 }
-// a cleat: a brass horn on a wooden post, a coil of rope round its foot
-function runshipPaintCleat(c) {
-  c.fillStyle = 'rgba(30,10,0,0.25)'; c.beginPath(); c.ellipse(1, 0, 13, 3, 0, 0, Math.PI * 2); c.fill();
-  for (let k = 0; k < 3; k++) {
-    c.strokeStyle = '#8a6a34'; c.lineWidth = 3.4; c.beginPath(); c.ellipse(1, -3 - k * 1.6, 11 - k * 2.2, 4 - k * 0.6, 0, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = '#e0bf7e'; c.lineWidth = 2; c.stroke();
-    c.strokeStyle = '#a8803e'; c.lineWidth = 0.8; c.setLineDash([1.5, 2]); c.stroke(); c.setLineDash([]);
+function rshipFlag(x, y, w, h, col, t, sd = 0) { ctx.fillStyle = Brush.dark(col, 0.45); for (const d of [1.4, 0]) { ctx.beginPath(); ctx.moveTo(x, y - d); for (let i = 1; i <= 8; i++) ctx.lineTo(x - w * i / 8, y + Math.sin(t * 7 - i * 0.8 + sd) * h * 0.2 * (i / 8) - d); for (let i = 8; i >= 0; i--) ctx.lineTo(x - w * i / 8, y + h * (1 - i / 8 * 0.4) + Math.sin(t * 7 - i * 0.8 + sd) * h * 0.2 * (i / 8) + d); ctx.closePath(); ctx.fill(); ctx.fillStyle = col; } }
+// everything above the deck that stands behind the crew
+function rshipRig(st, t, edge) {
+  const s = st.s, m = st.mast, guns = st.guns || (s.x > 10800 && s.x < 15900), want = guns ? 0.2 : s.x > 16300 && s.x < 22900 ? 0.62 : 1; st.furl = st.furl === undefined ? want : st.furl + (want - st.furl) * 0.03; const f = st.furl, bl = clamp(s.vx / 230, 0, 1.2) * (s.air ? 1.3 : 1) * 0.9, line = (x0, y0, x1, y1, w = 1.8) => { ctx.strokeStyle = '#4a3038'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 5, x1, y1); ctx.stroke(); };
+  const mastSp = (h, w, sd) => rshipSp('mast' + h, w + 16, h + 4, w / 2 + 8, 2, c => PDART.mast(c, h, w, sd)), sailSp = (n, w, h, stripe, sd) => rshipSp('sail' + n, w * 1.12, h + 10, w * 0.56, 4, c => { RSART.sail(c, w, h, '#fff0d4', stripe, sd); if (n === 'M') { c.save(); c.translate(0, h * 0.46); c.scale(1.06, 1.06); RSART.horse(c); c.restore(); } });
+  // lines from the masts to the hull
+  const broken = m && m.s === 'broken', fall = m && m.s === 'fall' ? Math.min(1, Math.pow(m.t / 1.5, 2.4)) : 0;
+  if (edge < -200) { line(-258, -262, -322, -156); line(-258, -262, -34, -150); // the small mast at the back
+    rshipPut(mastSp(170, 9, 3), -258, -296); ctx.save(); ctx.translate(-258, -286); ctx.rotate(0.1); rshipCloth(sailSp('A', 78, 74, null, 5), 78, 74, t, Math.max(0.3, f), bl, 1); rshipPut(rshipSp('yardA', 100, 28, 50, 14, c => { c.scale(0.7, 0.7); PDART.yard(c, 124); }), 0, 0); ctx.restore(); rshipFlag(-260, -302, 40, 17, '#c8433c', t, 1); }
+  if (edge < -24) { // the main mast
+    if (!broken) { line(-24, -424, -196, -140); line(-24, -424, 160, -100); line(-24, -330, 104, -100, 1.4); line(-24, -330, -150, -100, 1.4); ctx.save(); ctx.translate(-24, -160); ctx.rotate(fall * 1.5); ctx.translate(24, 160);
+      rshipPut(mastSp(372, 17, 5), -24, -440); rshipPut(rshipSp('shroud', 160, 190, 80, 4, c => PDART.shrouds(c, 130, 176)), -24, -250);
+      ctx.save(); ctx.translate(-24, -398); rshipCloth(sailSp('T', 138, 74, '#e2574c', 3), 138, 74, t, f, bl, 2); rshipPut(rshipSp('yardT', 170, 28, 85, 14, c => { c.scale(0.8, 0.8); PDART.yard(c, 190); }), 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(-24, -308); rshipCloth(sailSp('M', 214, 134, null, 4), 214, 134, t + 1, f, bl, 0); rshipPut(rshipSp('yardM', 250, 28, 125, 14, c => PDART.yard(c, 236)), 0, 0); ctx.restore();
+      rshipPut(rshipSp('nest', 60, 40, 30, 20, c => { c.fillStyle = '#331a22'; c.beginPath(); c.moveTo(-27, -15); c.lineTo(27, -15); c.lineTo(20, 15); c.lineTo(-20, 15); c.fill(); c.save(); c.beginPath(); c.moveTo(-24, -13); c.lineTo(24, -13); c.lineTo(18, 13); c.lineTo(-18, 13); c.clip(); Brush.boards(c, -26, -14, 52, 28, '#b06a40', 5, { row: 9 }); c.restore(); c.fillStyle = '#e0a83a'; c.fillRect(-26, -15, 52, 4); }), -24, -336); rshipPolly(st, -24, -358, t); rshipFlag(-26, -452, 58, 24, '#e2574c', t); ctx.restore(); }
+    if (m) { ctx.save(); ctx.translate(-24, -160); rshipPut(rshipSp('stump', 40, 110, 20, 26, c => { PDART.mast(c, 90, 17, 5); c.fillStyle = '#ffe0a8'; c.strokeStyle = '#331a22'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-7, 6); c.lineTo(-9, -10); c.lineTo(-4, -4); c.lineTo(-1, -20); c.lineTo(3, -5); c.lineTo(6, -13); c.lineTo(8, 6); c.closePath(); c.stroke(); c.fill(); c.fillStyle = 'rgba(30,16,20,0.75)'; c.fillRect(-8, 2, 16, 7); }), 0, 0); ctx.restore(); if (broken) rshipPolly(st, -24, -178, t); if (broken && m.t < 22) { const u = clamp(1 - m.t / 14, 0, 1); for (let i = 0; i < 3; i++) { const q = (t * 0.7 + i / 3) % 1; _rsE(-24 + Math.sin(t + i) * 5 - q * 20, -178 - q * 60, 5 + q * 12, 5 + q * 11, `rgba(60,60,80,${0.4 * (1 - q) * u})`); } } }
   }
-  c.fillStyle = '#5a3216'; c.fillRect(-3, -11, 6, 9); c.fillStyle = '#8a5428'; c.fillRect(-3, -11, 2, 9);
-  const g = c.createLinearGradient(0, -15, 0, -9); g.addColorStop(0, '#fff0a8'); g.addColorStop(0.5, '#e8b23a'); g.addColorStop(1, '#9a6a12');
-  c.fillStyle = g; c.beginPath(); c.moveTo(-11, -12); c.quadraticCurveTo(-10, -15, -6, -14.5); c.lineTo(6, -14.5); c.quadraticCurveTo(10, -15, 11, -12); c.quadraticCurveTo(6, -10.5, 0, -10.5); c.quadraticCurveTo(-6, -10.5, -11, -12); c.closePath(); c.fill();
-  c.strokeStyle = '#6a4408'; c.lineWidth = 1; c.stroke();
+  if (edge < 150 && !(st.beach && st.beach.fore > 0.8)) { const fd = st.beach && st.beach.fore ? Math.min(1, Math.pow(st.beach.fore / 0.8, 2)) : 0; ctx.save(); ctx.translate(176, -84); ctx.rotate(-fd * 1.2); ctx.translate(-176, 84); line(176, -350, 418, -166, 2); line(176, -262, 340, -132, 1.6); line(176, -350, 60, -100, 1.6); // the front mast and the jibs
+    ctx.save(); const P = () => { ctx.beginPath(); ctx.moveTo(190, -334); ctx.quadraticCurveTo(292 + bl * 6, -236 + Math.sin(t * 2.4) * 3, 404, -172); ctx.quadraticCurveTo(292, -176 + Math.sin(t * 2.2 + 1) * 4, 212, -190); ctx.quadraticCurveTo(212 + bl * 12, -270, 190, -334); ctx.closePath(); }; if (f > 0.45) { P(); ctx.strokeStyle = '#4a2c34'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke(); const g = ctx.createLinearGradient(200, -300, 330, -180); g.addColorStop(0, '#fff6e2'); g.addColorStop(0.55, '#ffe9c8'); g.addColorStop(1, '#d9b89c'); ctx.fillStyle = g; ctx.fill(); ctx.clip(); ctx.fillStyle = 'rgba(226,87,76,0.85)'; ctx.beginPath(); ctx.moveTo(196, -236); ctx.lineTo(330, -196); ctx.lineTo(330, -180); ctx.lineTo(196, -214); ctx.fill(); } ctx.restore();
+    rshipPut(mastSp(276, 13, 7), 176, -368); ctx.save(); ctx.translate(176, -326); rshipCloth(sailSp('F', 126, 92, '#e2574c', 6), 126, 92, t + 2, f, bl, 3); rshipPut(rshipSp('yardF', 156, 28, 78, 14, c => { c.scale(0.84, 0.84); PDART.yard(c, 166); }), 0, 0); ctx.restore(); rshipFlag(174, -378, 42, 18, '#3f8fd0', t, 2); ctx.restore(); }
 }
-// the anchor capstan: a drum of upright whelps between a base and a cap, an iron band, bolts (its bars turn live)
-function runshipPaintCapstan(c) {
-  c.fillStyle = 'rgba(30,10,0,0.28)'; c.beginPath(); c.ellipse(1, 0, 16, 3.5, 0, 0, Math.PI * 2); c.fill();
-  dkPlank(c, -14, -6, 28, 6, '#6a3a18', 88, { r: 2 });
-  c.save(); c.beginPath(); c.rect(-11, -22, 22, 16); c.clip();
-  dkBoards(c, -11, -22, 22, 16, '#8a4e24', 89, { vert: true, bw: 5.5, r: 0 });
-  const g = c.createLinearGradient(-11, 0, 11, 0); g.addColorStop(0, 'rgba(0,0,0,0.18)'); g.addColorStop(0.3, 'rgba(255,230,190,0.28)'); g.addColorStop(0.55, 'rgba(255,230,190,0)'); g.addColorStop(1, 'rgba(0,0,0,0.38)');
-  c.fillStyle = g; c.fillRect(-11, -22, 22, 16);
-  c.restore();
-  c.fillStyle = '#4a4e5c'; c.fillRect(-12, -15, 24, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-12, -15, 24, 0.9);
-  c.strokeStyle = '#4a2610'; c.lineWidth = 1.4; c.strokeRect(-11, -22, 22, 16);
-  c.fillStyle = '#a8693a'; rrOn(c, -14, -28, 28, 7, 3); c.fill(); c.fillStyle = 'rgba(255,230,190,0.45)'; c.fillRect(-12, -27.5, 24, 1.4);
-  c.fillStyle = 'rgba(30,10,0,0.3)'; c.fillRect(-12, -22.8, 24, 1.4);
-  c.strokeStyle = '#4a2610'; c.lineWidth = 1.4; rrOn(c, -14, -28, 28, 7, 3); c.stroke();
-  for (const bx of [-10, -3.5, 3.5, 10]) dkRivet(c, bx, -24.5, 0.9, '#c0c4ce');
+function rshipPolly(st, x, y, t) { // Captain Polly shouts from the crow's nest
+  const w = Math.sin(t * 13), talk = st.polly.t > 0; ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 1.4); ctx.scale(1.1, 1.1); ctx.lineJoin = 'round'; const C2 = '#26303f'; ctx.fillStyle = C2; ctx.beginPath(); ctx.ellipse(0, -4, 11.6, 14.6, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#e8483a'; ctx.beginPath(); ctx.ellipse(0, -4, 10, 13, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#ffd447'; ctx.beginPath(); ctx.ellipse(3, 0, 5.6, 8, 0, 0, 6.3); ctx.fill(); ctx.save(); ctx.translate(-7, -6); ctx.rotate(talk ? -0.9 + w * 0.6 : 0.2); ctx.fillStyle = '#2f7fd0'; ctx.strokeStyle = C2; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(-3, 6, 5, 11, 0.2, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#fff'; circle(5, -10, 4.2); ctx.fill(); ctx.fillStyle = C2; circle(6.4, -10, 2); ctx.fill(); ctx.fillStyle = '#ffb02e'; ctx.strokeStyle = C2; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(9, -9); ctx.quadraticCurveTo(19, -10 - (talk ? 3 : 0), 17, -2 - (talk ? 3 : 0)); ctx.quadraticCurveTo(13, -4, 9, -4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#23202e'; ctx.beginPath(); ctx.moveTo(-12, -15); ctx.quadraticCurveTo(0, -28, 13, -15); ctx.quadraticCurveTo(0, -20, -12, -15); ctx.fill(); ctx.fillStyle = '#ffd447'; circle(0, -20, 2); ctx.fill(); ctx.restore();
 }
-function runshipAnchorShape(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.strokeStyle = '#4a5060'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 14); ctx.moveTo(-8, -10); ctx.lineTo(8, -10); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 4, 12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  ctx.lineWidth = 3; circle(0, -22, 4); ctx.stroke();
-  ctx.lineCap = 'butt'; ctx.restore();
+// the cannon on its wagon, aimed over the far rail; it jumps back when it fires
+function rshipGun(st, c, t) {
+  const k = c.kick || 0, hot = c.hot > 0, on = st.guns, gold = st.kr && st.kr.s === 'gulp'; ctx.save(); ctx.translate(c.u, -72 + k * 5); if (!on) { rshipPut(rshipSp('tarp', 70, 52, 35, 48, q => { q.fillStyle = '#331a22'; q.beginPath(); q.moveTo(-30, 0); q.quadraticCurveTo(-27, -28, -8, -36); q.quadraticCurveTo(8, -44, 18, -30); q.quadraticCurveTo(29, -18, 30, 0); q.closePath(); q.fill(); const g = q.createLinearGradient(-20, -40, 20, 0); g.addColorStop(0, '#d8c8a0'); g.addColorStop(1, '#8f7d62'); q.fillStyle = g; q.beginPath(); q.moveTo(-27, -2); q.quadraticCurveTo(-24, -26, -7, -33); q.quadraticCurveTo(8, -41, 16, -28); q.quadraticCurveTo(26, -17, 27, -2); q.closePath(); q.fill(); q.strokeStyle = 'rgba(80,60,60,0.5)'; q.lineWidth = 1.6; for (const x of [-14, -2, 11]) { q.beginPath(); q.moveTo(x, -32); q.quadraticCurveTo(x + 4, -14, x - 2, -2); q.stroke(); } q.strokeStyle = '#6b4a3a'; q.lineWidth = 2.4; q.beginPath(); q.moveTo(-26, -12); q.quadraticCurveTo(0, -4, 26, -12); q.stroke(); }), 0, 0); ctx.restore(); return; }
+  if (gold) { ctx.fillStyle = `rgba(255,220,110,${0.3 + 0.2 * Math.sin(t * 9)})`; circle(0, -26, 40); ctx.fill(); }
+  rshipPut(rshipSp('gunA' + (gold ? 1 : 0), 76, 82, 38, 78, q => { const B1 = gold ? '#fff0b0' : '#aab4cc', B2 = gold ? '#ffc53d' : '#525c76', B3 = gold ? '#a86a1c' : '#1c2036'; q.fillStyle = '#331a22'; q.fillRect(-26, -19, 52, 17); Brush.boards(q, -24, -17, 48, 13, '#a8623a', 4, { row: 7 }); for (const x of [-18, 18]) { q.fillStyle = '#331a22'; circleOn(q, x, -5, 7.4); q.fill(); q.fillStyle = '#c98a55'; circleOn(q, x, -5, 5.6); q.fill(); q.fillStyle = '#5a2e26'; circleOn(q, x, -5, 2); q.fill(); }
+    // the barrel points up and away: a wide ring at the back, the muzzle small at the top
+    q.fillStyle = B3; q.beginPath(); q.moveTo(-20, -16); q.lineTo(-13, -66); q.lineTo(13, -66); q.lineTo(20, -16); q.quadraticCurveTo(0, -6, -20, -16); q.fill(); const g = q.createLinearGradient(-18, 0, 18, 0); g.addColorStop(0, B3); g.addColorStop(0.3, B2); g.addColorStop(0.7, B1); g.addColorStop(1, B2); q.fillStyle = g; q.beginPath(); q.moveTo(-17.6, -18); q.lineTo(-11, -64); q.lineTo(11, -64); q.lineTo(17.6, -18); q.quadraticCurveTo(0, -9, -17.6, -18); q.fill(); for (const [y, w] of [[-58, 14.4], [-40, 16.4], [-22, 20]]) { q.fillStyle = B3; rrOn(q, -w, y - 4, w * 2, 8, 3); q.fill(); const h = q.createLinearGradient(-w, 0, w, 0); h.addColorStop(0, B2); h.addColorStop(0.7, B1); h.addColorStop(1, B2); q.fillStyle = h; rrOn(q, -w + 1.4, y - 2.8, w * 2 - 2.8, 5.4, 2.4); q.fill(); } q.fillStyle = B3; q.beginPath(); q.ellipse(0, -66, 12.4, 5, 0, 0, 6.3); q.fill(); q.fillStyle = '#0a0812'; q.beginPath(); q.ellipse(0, -66, 8.6, 3.2, 0, 0, 6.3); q.fill(); q.fillStyle = '#c8433c'; circleOn(q, 0, -13, 5); q.fill(); }), 0, 0, 1 - k * 0.1);
+  if (c.fuse) { _rsE(5, -16, 4 + Math.random() * 4, 4 + Math.random() * 4, '#ffe27a'); _rsE(5, -16, 2.4, 2.4, '#ffffff'); }
+  if (hot && !gold) for (let i = 0; i < 3; i++) { const q = (t * 0.9 + i / 3) % 1; _rsE(Math.sin(t * 2 + i) * 4, -70 - q * 34, 4 + q * 9, 4 + q * 8, `rgba(236,236,236,${0.5 * (1 - q) * clamp(c.hot, 0, 1)})`); } ctx.restore();
 }
-function runshipStar(x, y, ro, ri, col) {
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath(); ctx.fill();
+function rshipBarrel(b, t) {
+  ctx.save(); ctx.translate(0, 0); if (b.gun) { ctx.scale(b.vu < 0 ? -1 : 1, 1); rshipPut(rshipSp('loose', 110, 70, 55, 62, c => { c.fillStyle = '#331a22'; c.beginPath(); c.moveTo(-40, -8); c.lineTo(-34, -30); c.lineTo(20, -24); c.lineTo(34, -8); c.closePath(); c.fill(); c.save(); c.beginPath(); c.moveTo(-37, -10); c.lineTo(-32, -28); c.lineTo(19, -22); c.lineTo(31, -10); c.closePath(); c.clip(); Brush.boards(c, -40, -30, 80, 22, '#a8623a', 4, { row: 7 }); c.restore(); for (const [x, r] of [[-25, 10], [20, 9]]) { c.fillStyle = '#331a22'; circleOn(c, x, -r, r + 1); c.fill(); c.fillStyle = '#c98a55'; circleOn(c, x, -r, r - 1.6); c.fill(); c.fillStyle = '#5a2e26'; circleOn(c, x, -r, 2.6); c.fill(); } c.save(); c.translate(-4, -34); c.rotate(-0.1); c.fillStyle = '#1c2036'; rrOn(c, -39, -13, 84, 26, 9); c.fill(); const g = c.createLinearGradient(0, -12, 0, 12); g.addColorStop(0, '#c4cce0'); g.addColorStop(0.35, '#6a7490'); g.addColorStop(1, '#262c44'); c.fillStyle = g; rrOn(c, -36, -11, 79, 22, 8); c.fill(); for (const x of [-30, -6, 22, 40]) { c.fillStyle = '#1c2036'; rrOn(c, x - 4, -14, 8, 28, 3); c.fill(); c.fillStyle = '#9aa4be'; rrOn(c, x - 2.4, -12.4, 4.6, 24, 2); c.fill(); } c.fillStyle = '#1c2036'; circleOn(c, -42, 0, 6); c.fill(); c.fillStyle = '#ffffff'; for (const x of [2, 13]) { circleOn(c, x, -3, 4.4); c.fill(); } c.fillStyle = '#1c1420'; for (const x of [3.4, 14.4]) { circleOn(c, x, -2.6, 2.2); c.fill(); } c.strokeStyle = '#1c1420'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-3, -10); c.lineTo(6, -7); c.moveTo(18, -10); c.lineTo(10, -7); c.stroke(); c.restore(); }), 0, 0); }
+  else { ctx.translate(0, -17); ctx.rotate(b.a); rshipPut(rshipSp('barrel', 44, 44, 22, 22, c => { c.fillStyle = '#331a22'; circleOn(c, 0, 0, 18); c.fill(); c.save(); circleOn(c, 0, 0, 15.4); c.clip(); Brush.boards(c, -17, -17, 34, 34, '#b8703f', 6, { row: 8.5 }); c.restore(); c.strokeStyle = '#8791a8'; c.lineWidth = 3; circleOn(c, 0, 0, 15.2); c.stroke(); c.strokeStyle = '#d4dbea'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 15.4, -1.6, 0.4); c.stroke(); c.fillStyle = '#331a22'; circleOn(c, 5, -4, 2.6); c.fill(); }), 0, 0); }
+  ctx.restore(); void t;
 }
-// the jib, the mast, the pennant and the yard
-function runshipDrawRigging(st, t) {
-  const P = RUNSHIP, sh = st.ship;
-  // jib stay and jib (a small sail at the front)
-  ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P.mastX, 24); ctx.lineTo(606, 224); ctx.stroke();
-  ctx.lineWidth = 6; ctx.strokeStyle = '#7a4c26'; ctx.beginPath(); ctx.moveTo(520, 248); ctx.lineTo(610, 222); ctx.stroke();
-  const flap = sh.sail === 'luff' ? Math.sin(t * 16) * 6 : sh.sail === 'down' ? 0 : 0;
-  ctx.fillStyle = '#fff6e2'; ctx.beginPath(); ctx.moveTo(320, 40); ctx.quadraticCurveTo(470 + flap, 120 + (sh.sail === 'down' ? 40 : 0), 590, 228); ctx.lineTo(470, 238); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#d9c7a2'; ctx.lineWidth = 2; ctx.stroke();
-  // the mast
-  dkPic('rsMast', 24, P.deckY - 8, 12, 0, c => runshipPaintMast(c), P.mastX, 10);
-  // the pennant at the top shows the wind
-  const wd = sh.wind, wv = Math.sin(t * 9) * 3;
-  ctx.fillStyle = '#e8503c'; ctx.beginPath(); ctx.moveTo(P.mastX, 8); ctx.quadraticCurveTo(P.mastX + wd * 24, 6 + wv, P.mastX + wd * 48, 12 + wv); ctx.lineTo(P.mastX, 20); ctx.closePath(); ctx.fill();
-  // the yard (crossbeam)
-  dkPic('rsYard', 214, 16, 3, 8, c => runshipPaintYard(c), 196, P.yardY);
-}
-// the mast: a round pole (lit left, shaded right) with grain, iron bands and a cleat block
-function runshipPaintMast(c) {
-  const P = RUNSHIP, h = P.deckY - 14;
-  c.translate(0, 4);
-  c.fillStyle = '#8a5428'; c.fillRect(-8, 0, 16, h);
-  dkGrain(c, -8, 0, 16, h, '#8a5428', 77, true);
-  const g = c.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, 'rgba(255,220,170,0.1)'); g.addColorStop(0.3, 'rgba(255,220,170,0.32)'); g.addColorStop(0.55, 'rgba(255,220,170,0)'); g.addColorStop(1, 'rgba(30,10,0,0.38)');
-  c.fillStyle = g; c.fillRect(-8, 0, 16, h);
-  for (const by of [26, 118, 196, h - 30]) {
-    c.fillStyle = '#4a4e5c'; c.fillRect(-9, by, 18, 5); c.fillStyle = '#9aa0ae'; c.fillRect(-9, by, 18, 1.2); c.fillStyle = '#2e3140'; c.fillRect(-9, by + 4, 18, 1);
-    dkRivet(c, -4, by + 2.6, 1, '#b8bcc8'); dkRivet(c, 4, by + 2.6, 1, '#b8bcc8');
-  }
-  // a belaying block with two pins near the foot
-  dkPlank(c, -11, h - 70, 22, 8, '#9a5a2e', 78, { nails: true });
-  for (const px of [-6, 6]) { c.fillStyle = '#c99a50'; c.fillRect(px - 1.2, h - 76, 2.4, 9); c.fillStyle = '#e8c88a'; c.beginPath(); c.arc(px, h - 77, 2, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#7a5a20'; c.lineWidth = 0.8; c.stroke(); }
-  c.strokeStyle = '#5a3216'; c.lineWidth = 2; c.strokeRect(-8, 0, 16, h);
-}
-function runshipPaintYard(c) {
-  c.fillStyle = 'rgba(40,18,6,0.25)'; rrOn(c, 1, -3, 208, 10, 5); c.fill();
-  c.fillStyle = '#8a5428'; rrOn(c, 0, -5, 208, 10, 5); c.fill();
-  dkGrain(c, 3, -5, 202, 10, '#8a5428', 79, false);
-  c.fillStyle = 'rgba(255,220,170,0.35)'; c.fillRect(4, -4, 200, 2); c.fillStyle = 'rgba(30,10,0,0.3)'; c.fillRect(4, 1.5, 200, 3);
-  for (const bx of [8, 60, 140, 192]) { c.fillStyle = '#4a4e5c'; c.fillRect(bx, -5.5, 5, 11); c.fillStyle = '#9aa0ae'; c.fillRect(bx, -5.5, 1.2, 11); }
-  c.strokeStyle = '#5a3216'; c.lineWidth = 2; rrOn(c, 0, -5, 208, 10, 5); c.stroke();
-}
-// the rope ladder, the back of the crow's nest and the sheets down to the cleats (in front of the sail)
-function runshipDrawRopes(st, t) {
-  const P = RUNSHIP, sh = st.ship;
-  // the rope ladder (shrouds and rungs)
-  ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(P.ratX0 - 4, P.deckY - 2); ctx.lineTo(P.nestX0 - 2, P.nestY + 4); ctx.moveTo(P.ratX1 + 4, P.deckY - 2); ctx.lineTo(P.nestX1 + 2, P.nestY + 4); ctx.stroke();
-  ctx.lineWidth = 1.8;
-  for (let y = P.nestY + 16; y < P.deckY - 4; y += 17) {
-    const u = (y - P.nestY) / (P.deckY - P.nestY), x0 = runshipLerp(P.nestX0 - 2, P.ratX0 - 4, u), x1 = runshipLerp(P.nestX1 + 2, P.ratX1 + 4, u);
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-  }
-  // the crow's nest (back half; the front is drawn over whoever stands in it)
-  ctx.fillStyle = '#6a3a18'; rr(P.nestX0 - 10, P.nestY - 22, P.nestX1 - P.nestX0 + 20, 26, 6); ctx.fill();
-  ctx.fillStyle = 'rgba(30,10,0,0.3)'; ctx.fillRect(P.nestX0 - 8, P.nestY - 20, P.nestX1 - P.nestX0 + 16, 3);
-  // the sheets: ropes from the yard ends down to the cleats; the one to haul flaps and glows
-  const want = runshipCleatWanted(st);
-  for (let side = 0; side < 2; side++) {
-    const cx = P.cleats[side], yx = side ? 398 : 202, glow = want === side;
-    ctx.strokeStyle = glow ? C.gold : '#d9b77a'; ctx.lineWidth = glow ? 3.5 : 2;
-    ctx.beginPath(); ctx.moveTo(yx, P.yardY + 4);
-    if (glow) ctx.quadraticCurveTo((yx + cx) / 2 + Math.sin(t * 14) * 18, (P.yardY + P.deckY) / 2 + 20, cx, P.deckY - 10);
-    else ctx.lineTo(cx, P.deckY - 10);
-    ctx.stroke();
-  }
-}
-// the big square sail: full, flapping (wind changed) or bunched up (tangled)
-function runshipDrawSail(st, t) {
-  const P = RUNSHIP, sh = st.ship;
-  const y0 = P.yardY + 4, x0 = 208, x1 = 392;
-  if (sh.sail === 'down') {
-    // bunched up under the yard
-    ctx.fillStyle = '#fff3d6';
-    for (let i = 0; i < 6; i++) { circle(x0 + 16 + i * 31, y0 + 10 + (i % 2) * 4, 15); ctx.fill(); }
-    ctx.strokeStyle = '#d9c7a2'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x0 + 16 + i * 31, y0 + 10 + (i % 2) * 4, 15, 0.2, Math.PI - 0.2); ctx.stroke(); }
-    return;
-  }
-  const luff = sh.sail === 'luff', full = !luff;
-  const bulge = full ? 26 * (sh.trim || 1) : 0, y1 = luff ? 230 : 222;
-  const wob = k => (luff ? Math.sin(t * 15 + k * 2.1) * 9 : 0);
-  ctx.fillStyle = '#fff6e2';
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y0);
-  ctx.quadraticCurveTo(x1 + bulge + wob(1), (y0 + y1) / 2, x1 - 6 + wob(2), y1);
-  ctx.quadraticCurveTo((x0 + x1) / 2 + wob(3), y1 + (full ? 14 : 4) + wob(4), x0 + 6 + wob(5), y1);
-  ctx.quadraticCurveTo(x0 + bulge * 0.4 + wob(6), (y0 + y1) / 2, x0, y0);
-  ctx.closePath(); ctx.fill();
-  ctx.save(); ctx.clip();
-  // red stripes and a patch
-  ctx.fillStyle = 'rgba(232,80,60,0.85)'; for (const sx of [x0 + 34, x0 + 106]) ctx.fillRect(sx + bulge * 0.2, y0, 26, y1 - y0 + 20);
-  ctx.fillStyle = '#ffd98a'; rr(x1 - 54, y0 + 70, 22, 18, 3); ctx.fill();
-  ctx.strokeStyle = '#c99a50'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2; rr(x1 - 54, y0 + 70, 22, 18, 3); ctx.stroke(); ctx.setLineDash([]);
-  ctx.restore();
-  ctx.strokeStyle = '#d9c7a2'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(x1, y0); ctx.quadraticCurveTo(x1 + bulge + wob(1), (y0 + y1) / 2, x1 - 6 + wob(2), y1); ctx.quadraticCurveTo((x0 + x1) / 2 + wob(3), y1 + (full ? 14 : 4) + wob(4), x0 + 6 + wob(5), y1); ctx.quadraticCurveTo(x0 + bulge * 0.4 + wob(6), (y0 + y1) / 2, x0, y0); ctx.stroke();
-  // billow lines on a full sail
-  if (full) { ctx.strokeStyle = 'rgba(200,180,140,0.6)'; ctx.lineWidth = 1.5; for (const k of [0.3, 0.6]) { ctx.beginPath(); ctx.moveTo(x0 + 20, y0 + (y1 - y0) * k); ctx.quadraticCurveTo((x0 + x1) / 2 + bulge * 0.6, y0 + (y1 - y0) * k + 12, x1 - 10, y0 + (y1 - y0) * k); ctx.stroke(); } }
-}
-function runshipDrawDeckThings(st, t) {
-  const P = RUNSHIP, sh = st.ship;
-  // the wheel (turns as the helm steers)
-  // the binnacle post (cached) and the wheel: spokes with turned handles, a two-tone rim, a brass hub
-  dkPic('rsWheelPost', 20, P.qdY - 214, 10, 0, c => {
-    c.fillStyle = 'rgba(30,10,0,0.25)'; c.fillRect(-3, 2, 9, P.qdY - 220);
-    dkPlank(c, -5, 0, 10, P.qdY - 220, '#7a4420', 83, { vert: true, r: 1.5 });
-    c.fillStyle = '#4a4e5c'; c.fillRect(-6, 10, 12, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-6, 10, 12, 1);
-    dkPlank(c, -8, P.qdY - 226, 16, 6, '#8a5428', 84, { r: 1.5 });
-  }, P.wheelX, 220);
-  ctx.save(); ctx.translate(P.wheelX, 222); ctx.rotate(sh.wheelA);
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#5a3216'; ctx.lineWidth = 4.5; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 4); ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); } ctx.stroke();
-  ctx.strokeStyle = '#a8693a'; ctx.lineWidth = 2.6; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 4); ctx.lineTo(Math.cos(a) * 23, Math.sin(a) * 23); } ctx.stroke();
-  ctx.fillStyle = '#c47e44'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.moveTo(Math.cos(a) * 24 + 2.6, Math.sin(a) * 24); ctx.arc(Math.cos(a) * 24, Math.sin(a) * 24, 2.6, 0, Math.PI * 2); } ctx.fill();
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = '#5a3216'; ctx.lineWidth = 6; circle(0, 0, 17); ctx.stroke();
-  ctx.strokeStyle = '#a8693a'; ctx.lineWidth = 3.6; circle(0, 0, 17); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,230,190,0.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 17.5, Math.PI * 1.0 - sh.wheelA, Math.PI * 1.55 - sh.wheelA); ctx.stroke();
-  ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2; ctx.moveTo(Math.cos(a) * 15.5, Math.sin(a) * 15.5); ctx.lineTo(Math.cos(a) * 18.5, Math.sin(a) * 18.5); } ctx.stroke();
-  ctx.fillStyle = '#9a6a12'; circle(0, 0, 5.5); ctx.fill(); ctx.fillStyle = C.gold; circle(-0.6, -0.6, 4.4); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(-1.8, -1.8, 1.4); ctx.fill();
-  ctx.restore();
-  // the bell (swings when rung)
-  const bx = 112, swing = sh.bellT > 0 ? Math.sin(sh.bellT * 30) * sh.bellT * 0.9 : 0;
-  dkPic('rsBellPost', 30, P.qdY - 188, 14, 0, c => {
-    c.fillStyle = 'rgba(30,10,0,0.25)'; c.fillRect(-10, 8, 5, P.qdY - 196);
-    dkPlank(c, -12, 6, 5, P.qdY - 194, '#6a3a18', 85, { vert: true, r: 1 });
-    dkPlank(c, -13, 5, 24, 5, '#7a4420', 86, { r: 1.5 });
-    c.strokeStyle = '#4a2610'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-8, 12); c.lineTo(-1, 9); c.stroke();
-  }, bx, 190);
-  ctx.save(); ctx.translate(bx + 4, 197); ctx.rotate(swing);
-  ctx.fillStyle = st.bellGold ? '#ffe27a' : '#f0b429'; ctx.beginPath(); ctx.moveTo(-8, 18); ctx.quadraticCurveTo(-8, 2, 0, 2); ctx.quadraticCurveTo(8, 2, 8, 18); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#a8740f'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#a8740f'; circle(0, 19, 2.5); ctx.fill();
-  ctx.restore();
-  // the pump (red, its handle bobs when pumped)
-  const pa = st.pumpA || 0;
-  // the pump: a red-painted wooden barrel with iron bands, a spout and a long handle that bobs when pumped
-  dkPic('rsPump', 40, 40, 22, 36, c => {
-    c.fillStyle = 'rgba(30,10,0,0.25)'; c.beginPath(); c.ellipse(1, 0, 13, 3, 0, 0, Math.PI * 2); c.fill();
-    c.save(); rrOn(c, -9, -30, 18, 30, 4); c.clip();
-    dkBoards(c, -9, -30, 18, 30, '#d8453a', 87, { vert: true, bw: 6, r: 0 });
-    const g = c.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, 'rgba(255,255,255,0.1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.25)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(60,0,0,0.35)');
-    c.fillStyle = g; c.fillRect(-9, -30, 18, 30);
-    c.restore();
-    for (const by of [-26, -8]) { c.fillStyle = '#4a4e5c'; c.fillRect(-10, by, 20, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-10, by, 20, 0.9); dkRivet(c, -5, by + 1.5, 0.8, '#c0c4ce'); dkRivet(c, 5, by + 1.5, 0.8, '#c0c4ce'); }
-    c.fillStyle = '#f2f2f2'; c.fillRect(-9, -20, 18, 4); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(-9, -17, 18, 1);
-    c.strokeStyle = '#8f2a22'; c.lineWidth = 1.8; rrOn(c, -9, -30, 18, 30, 4); c.stroke();
-    c.fillStyle = '#4a4e5c'; rrOn(c, -19, -21, 11, 6, 2); c.fill(); c.fillStyle = '#9aa0ae'; c.fillRect(-18, -20.5, 9, 1.2);
-    c.fillStyle = '#2e3140'; c.beginPath(); c.ellipse(-19, -18, 1.4, 2.6, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5a3216'; c.beginPath(); c.arc(0, -31, 3, 0, Math.PI * 2); c.fill();
-  }, P.pumpX, P.deckY);
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#3a1c08'; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(P.pumpX, P.deckY - 32); ctx.lineTo(P.pumpX + 18, P.deckY - 40 + pa * 12); ctx.stroke();
-  ctx.strokeStyle = '#8a5428'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(P.pumpX, P.deckY - 32); ctx.lineTo(P.pumpX + 18, P.deckY - 40 + pa * 12); ctx.stroke();
-  ctx.fillStyle = '#c47e44'; circle(P.pumpX + 18, P.deckY - 40 + pa * 12, 2.6); ctx.fill();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = '#9aa0ae'; circle(P.pumpX, P.deckY - 32, 1.6); ctx.fill();
-  // the cleats with coiled rope
-  const want = runshipCleatWanted(st);
-  for (let side = 0; side < 2; side++) {
-    const cx = P.cleats[side], glow = want === side;
-    dkPic('rsCleat', 32, 22, 16, 18, c => runshipPaintCleat(c), cx, P.deckY);
-    if (glow) {
-      const a = 0.5 + 0.5 * Math.sin(t * 10);
-      ctx.fillStyle = 'rgba(255,197,61,' + (0.25 + a * 0.35) + ')'; circle(cx, P.deckY - 10, 20); ctx.fill();
-      ctx.fillStyle = C.gold; circle(cx, P.deckY - 54, 10); ctx.fill();
-      ctx.fillStyle = C.ink; ctx.font = '15px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', cx, P.deckY - 53);
-    }
-  }
-  // the anchor capstan on the forecastle
-  dkPic('rsCapstan', 36, 34, 18, 30, c => runshipPaintCapstan(c), P.anchorX, P.fcY);
-  const ca = (st.anchorK || 0) * 6 + (st.state === 'party' ? st.party.t * 8 : 0);
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#3a1c08'; ctx.lineWidth = 4.5;
-  ctx.beginPath(); ctx.moveTo(P.anchorX - 22 * Math.cos(ca), P.fcY - 22); ctx.lineTo(P.anchorX + 22 * Math.cos(ca), P.fcY - 22); ctx.stroke();
-  ctx.strokeStyle = '#a8693a'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(P.anchorX - 21 * Math.cos(ca), P.fcY - 22.5); ctx.lineTo(P.anchorX + 21 * Math.cos(ca), P.fcY - 22.5); ctx.stroke();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = C.gold; circle(P.anchorX, P.fcY - 26, 3); ctx.fill(); ctx.strokeStyle = '#8a5a0a'; ctx.lineWidth = 1; ctx.stroke();
-  if (st.state === 'anchor') {
-    const a = 0.5 + 0.5 * Math.sin(t * 8);
-    ctx.fillStyle = 'rgba(255,197,61,' + (0.2 + a * 0.3) + ')'; rr(P.anchorX0, P.fcY - 36, P.anchorX1 - P.anchorX0, 36, 10); ctx.fill();
-    // the meter: both holding fills it
-    ctx.fillStyle = 'rgba(28,26,54,0.7)'; rr(P.anchorX - 30, P.fcY - 70, 60, 10, 5); ctx.fill();
-    if (st.anchorK > 0.02) { ctx.fillStyle = C.gold; rr(P.anchorX - 30, P.fcY - 70, 60 * st.anchorK, 10, 5); ctx.fill(); }
-  }
-  // leaks: a hole spurting water (with a half-hammered plank while it's being fixed)
-  for (const l of st.leaks) {
-    const s = P.leakSlots[l.slot], h = 22 + Math.sin(t * 14 + l.slot) * 5;
-    ctx.fillStyle = '#3a1e0c'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 1, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(120,205,250,0.9)';
-    for (let i = 0; i < 5; i++) { const ph = (t * 2.2 + i / 5) % 1, side = i % 2 ? 1 : -1; circle(s.x + side * ph * 14, s.y - Math.sin(ph * Math.PI) * h, 3.2 - ph * 1.6); ctx.fill(); }
-    ctx.fillStyle = 'rgba(200,240,255,0.9)'; ctx.fillRect(s.x - 1.5, s.y - h * 0.8, 3, h * 0.8);
-    if (l.fix > 0.02) { ctx.fillStyle = '#d9a86a'; ctx.globalAlpha = 0.4 + l.fix * 0.6; rr(s.x - 13, s.y - 3, 26 * l.fix, 6, 2); ctx.fill(); ctx.globalAlpha = 1; }
-  }
-  // water sloshing on the main deck
-  if (sh.water > 30) {
-    const h = (sh.water - 30) / 70 * 13;
-    ctx.fillStyle = 'rgba(100,190,235,0.6)';
-    ctx.beginPath(); ctx.moveTo(P.qdX, P.deckY);
-    for (let x = P.qdX; x <= P.fcX; x += 12) ctx.lineTo(x, P.deckY - h + Math.sin(x * 0.05 + t * 4) * Math.min(2.5, h * 0.3));
-    ctx.lineTo(P.fcX, P.deckY); ctx.closePath(); ctx.fill();
-  }
-  // coins on deck
-  for (const cn of st.coins) {
-    const blink = cn.landed && cn.t > 7 && Math.sin(t * 18) > 0;
-    if (blink) continue;
-    const w = Math.abs(Math.cos(cn.spin)) * 6 + 1;
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.ellipse(cn.x, cn.y, w, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  // the tangle up the ladder, with the cheeky seagull stuck in it
-  if (st.tangle) {
-    const tg = st.tangle, y = tg.y, sh2 = 1 - tg.fix * 0.5;
-    ctx.save(); ctx.translate(P.mastX + 18, y);
-    if (st.knifeGold) { ctx.fillStyle = 'rgba(255,197,61,0.35)'; circle(0, 0, 32); ctx.fill(); }
-    ctx.strokeStyle = '#c9a463'; ctx.lineWidth = 3;
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 0.4; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 4, Math.sin(a) * 3, 18 * sh2, 9 * sh2, a, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.restore();
-    runshipGull(P.mastX + 22, y - 16, 1, t, true);
-  }
-  // the gull swooping in to tangle the ropes, or flying off afterwards
-  if (st.gull && !st.tangle) {
-    const g = st.gull;
-    if (g.free != null) { const u = g.free / 2.5; runshipGull(P.mastX + 22 + u * 400, g.y - 16 - u * 220, 1, t, false); }
-    else if (!g.done) { const u = clamp(g.t / 1.1, 0, 1); runshipGull(runshipLerp(760, P.mastX + 22, u), runshipLerp(-60, g.y - 16, u) - Math.sin(u * Math.PI) * 40, 1, t, false); }
-  }
-  // Captain Polly the parrot on the yard end
-  runshipPolly2(st, 392, P.yardY - 8, t);
-}
-function runshipGull(x, y, s, t, stuck) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const f = stuck ? Math.sin(t * 20) * 0.6 : Math.sin(t * 9) * 0.5;
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#9aa4b8'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#e8ecf4';
-  for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * (0.4 + f)); ctx.beginPath(); ctx.ellipse(k * 10, -8, 12, 4, k * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  ctx.fillStyle = '#ffffff'; circle(10, -6, 6); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.moveTo(15, -6); ctx.lineTo(23, -4); ctx.lineTo(15, -3); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.ink; circle(12, -8, 1.4); ctx.fill();
-  if (stuck) { ctx.fillStyle = C.ink; ctx.font = '11px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?!', 2, -20); }
-  ctx.restore();
-}
-function runshipPolly2(st, x, y, t) {
-  const talk = st.polly.say;
-  const hop = talk ? Math.abs(Math.sin(t * 9)) * 4 : 0, flap = talk ? Math.sin(t * 22) * 0.5 : 0;
-  ctx.save(); ctx.translate(x, y - hop);
-  ctx.fillStyle = '#2fae5a'; ctx.beginPath(); ctx.ellipse(0, -4, 8, 11, 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff5a4a'; circle(2, -16, 7); ctx.fill();
-  ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.moveTo(8, -17); ctx.quadraticCurveTo(14, -15, 9, -10); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff'; circle(4, -18, 2.6); ctx.fill(); ctx.fillStyle = C.ink; circle(4.6, -18, 1.3); ctx.fill();
-  ctx.save(); ctx.rotate(-0.3 - flap); ctx.fillStyle = '#3b6fe0'; ctx.beginPath(); ctx.ellipse(-6, -4, 4, 9, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.moveTo(-2, 6); ctx.lineTo(-8, 16); ctx.lineTo(2, 7); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-// Pip and Bo, drawn with the engine's own hero look (plus a captain's hat for the helm and a bandana for the deckhand)
-function runshipDrawCrew(st, t) {
-  const P = RUNSHIP;
-  for (const id of [st.deck, st.helm]) {
-    const b = st.body[id], p = G.players[id];
-    if (!b || b.splash) continue;
-    let sx = 1, sy = 1;
-    if (b.sq) { sx = 1 + b.sq * 0.4; sy = 1 - b.sq * 0.3; }
-    const crouch = b.ground && p.input.down && b.mode === 'walk';
-    if (crouch) { sx = 1.15; sy = 0.8; }
-    if (b.work === 'fix') { sy = 0.85; sx = 1.08; }
-    const climb = b.mode === 'climb';
-    ctx.save(); ctx.translate(b.x, b.y);
-    drawPlayer(Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx, sy, vy: climb ? 0 : b.vy * 0.5, face: climb ? 0 : b.face, stun: 0, w: PW, h: PH }));
-    const helm = b.mode === 'helm';
-    runshipHat(id, helm, PH * sy, t);
-    // hands on the wheel, a hammer, the pump handle, the rope
-    if (helm) { ctx.strokeStyle = PDARK[id]; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(P.wheelX - b.x - 8, 222 - P.qdY + 4); ctx.stroke(); ctx.lineCap = 'butt'; }
-    if (b.work === 'fix' || b.hammer > 0) {
-      const a = b.hammer > 0 ? -1.2 + (1 - b.hammer / 0.16) * 1.6 : -0.4;
-      ctx.save(); ctx.translate(b.face * 8, -14); ctx.rotate(a * b.face);
-      ctx.strokeStyle = '#7a4c26'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(b.face * 12, 8); ctx.stroke();
-      ctx.fillStyle = '#8a8f9e'; rr(b.face * 12 - 4, 4, 8, 8, 2); ctx.fill();
-      ctx.restore();
-    }
-    if (climb) { ctx.strokeStyle = PDARK[id]; ctx.lineWidth = 3; ctx.lineCap = 'round'; const k = Math.sin(b.climbA || 0) * 4; ctx.beginPath(); ctx.moveTo(-9, -18); ctx.lineTo(-13, -30 + k); ctx.moveTo(9, -18); ctx.lineTo(13, -30 - k); ctx.stroke(); ctx.lineCap = 'butt'; }
-    ctx.restore();
-  }
-}
-function runshipHat(id, helm, h, t) {
-  if (helm) {
-    // a captain's hat (tricorn) with a gold star
-    ctx.fillStyle = '#2b2846'; ctx.beginPath(); ctx.moveTo(-17, -h + 2); ctx.quadraticCurveTo(0, -h - 20, 17, -h + 2); ctx.quadraticCurveTo(0, -h - 4, -17, -h + 2); ctx.fill();
-    ctx.fillStyle = '#2b2846'; ctx.beginPath(); ctx.ellipse(0, -h + 1, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, -h + 1, 18, 4, 0, Math.PI, 0); ctx.stroke();
-    runshipStar(0, -h - 7, 4.5, 2, C.gold);
-  } else {
-    // a deckhand's bandana (red with white dots)
-    ctx.fillStyle = '#e8503c'; ctx.beginPath(); ctx.moveTo(-11, -h + 8); ctx.quadraticCurveTo(0, -h - 6, 11, -h + 8); ctx.lineTo(11, -h + 11); ctx.lineTo(-11, -h + 11); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-11, -h + 9); ctx.lineTo(-19, -h + 6 + Math.sin(t * 8) * 2); ctx.lineTo(-17, -h + 13); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; circle(-5, -h + 4, 1.4); ctx.fill(); circle(3, -h + 2, 1.4); ctx.fill(); circle(7, -h + 7, 1.2); ctx.fill();
-  }
-}
-function runshipDrawNestFront(st, t) {
-  const P = RUNSHIP;
-  dkPic('rsNest', P.nestX1 - P.nestX0 + 30, 30, 15, 15, c => runshipPaintNest(c), P.nestX0, P.nestY - 2);
-  // a spyglass glint when someone looks out in fog
-  if (runshipLookout(st) && st.c.fogs.some(f => st.ship.d < f.X1 && f.X0 - st.ship.d < 900)) {
-    const b = st.body[st.deck];
-    ctx.strokeStyle = '#8a8f9e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x + 6, P.nestY - 18); ctx.lineTo(b.x + 22, P.nestY - 22); ctx.stroke();
-    ctx.fillStyle = '#fff'; circle(b.x + 24, P.nestY - 22, 2 + Math.max(0, Math.sin(t * 6)) * 1.5); ctx.fill();
-  }
-}
-// the crow's nest front: a bucket of upright staves, two iron bands, a lit rim and a rope ring
-function runshipPaintNest(c) {
-  const P = RUNSHIP, w = P.nestX1 - P.nestX0 + 24;
-  c.fillStyle = 'rgba(30,10,0,0.25)'; rrOn(c, -10, -8, w, 22, 6); c.fill();
-  c.save(); rrOn(c, -12, -10, w, 22, 6); c.clip();
-  dkBoards(c, -12, -10, w, 22, '#9a5a2e', 81, { vert: true, bw: 8, r: 0 });
-  const g = c.createLinearGradient(-12, 0, w - 12, 0); g.addColorStop(0, 'rgba(255,220,170,0.18)'); g.addColorStop(0.3, 'rgba(255,220,170,0)'); g.addColorStop(1, 'rgba(30,10,0,0.35)');
-  c.fillStyle = g; c.fillRect(-12, -10, w, 22);
-  for (const by of [-4, 5]) { c.fillStyle = '#4a4e5c'; c.fillRect(-12, by, w, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-12, by, w, 0.9); for (let x = -6; x < w - 12; x += 12) dkRivet(c, x, by + 1.5, 0.8, '#b8bcc8'); }
-  c.restore();
-  c.fillStyle = '#c99a50'; rrOn(c, -14, -13, w + 4, 5, 2.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(-12, -12.5, w, 1.2);
-  c.strokeStyle = '#7a5a20'; c.lineWidth = 0.8; for (let x = -12; x < w - 12; x += 5) { c.beginPath(); c.moveTo(x, -13); c.lineTo(x + 3, -8); c.stroke(); }
-  c.strokeStyle = '#5a3216'; c.lineWidth = 2.2; rrOn(c, -12, -10, w, 22, 6); c.stroke();
-}
-// Dot the dolphin leaps and flips a splashed deckhand back aboard (drawn on screen, in front of the hull)
-function runshipDrawDolphin(st, xf) {
-  for (const b of st.body) {
-    if (!b || !b.splash) continue;
-    const p = G.players[b.id], at = runshipSplashPos(st, b, xf), sp = b.splash;
-    ctx.save();
-    if (sp.t > 0.55 && sp.t < 1.2) { ctx.beginPath(); ctx.rect(0, 0, W, xf.y + 72); ctx.clip(); }
-    drawPlayer(Object.assign({}, p, { alive: true, x: at.x - PW / 2, y: at.y - PH / 2, sx: 1, sy: 1, vy: 0, face: 1, stun: sp.t < 1.2 ? 1 : 0, w: PW, h: PH }));
-    ctx.restore();
-    if (sp.t > 0.55 && sp.t < 1.2) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(at.x, xf.y + 72, 18 + Math.sin(sp.t * 10) * 3, 4, 0, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  const d = st.dolphin;
-  if (!d) return;
-  const u = clamp(d.t / 1.4, 0, 1), x = d.x - 60 + u * 140, y = xf.y + 80 - Math.sin(u * Math.PI) * 110, a = -0.9 + u * 1.8;
-  if (d.t > 1.6) return;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.fillStyle = '#6fa8d8'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d8ecff'; ctx.beginPath(); ctx.ellipse(4, 5, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#6fa8d8'; ctx.beginPath(); ctx.moveTo(28, -2); ctx.lineTo(44, 1); ctx.lineTo(28, 5); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-4, -12); ctx.lineTo(-12, -24); ctx.lineTo(4, -12); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-44, -10); ctx.lineTo(-40, 2); ctx.lineTo(-44, 12); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.ink; circle(18, -4, 2); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(22, 1, 5, 0.1, 1.4); ctx.stroke();
-  ctx.restore();
+// who is where: on deck they stand in the ship's own measure
+function rshipHero(st, q, t) {
+  const p = G.players[q.k], deck = q.s === 'deck', s = st.s, sky = !!st.sky, kr = st.kr, D = { alive: true, shadeKeep: 1, noShade: true, stun: 0 };
+  let mood = 'happy', pose, hands, rot = 0, sx = 1, sy = 1; const run = Math.abs(q.vu) > 40 && q.dir; if (q.flat > 0) { sx = 1.5; sy = 0.34; mood = 'dizzy'; } else if (q.stun > 0) { rot = -q.face * Math.sin(Math.min(1, (0.75 - q.stun) * 1.6) * 3.14) * 1.4; mood = 'dizzy'; pose = 'tumble'; } else if (q.brace) { mood = 'grit'; pose = 'duck'; } else if (q.sw > 0) mood = 'grit'; else if (q.ham > 0) mood = 'grit'; else if (q.joy > 0.7 || sky && st.sky.t > 1.4) { mood = 'joy'; if (q.h > 2 || q.joy > 0.7) pose = 'cheer'; } else if (st.polly.t > 0 && kr && kr.s !== 'fight' || (st.gw && st.gw.on) || (st.crack && st.crack.u > q.u - 90) || (st.mast && st.mast.s === 'fall') || (kr && (kr.s === 'rise' || kr.s === 'hug'))) mood = 'scared'; else if (q.joy > 0) mood = 'joy';
+  if (q.sq > 0) { sx *= 1 + q.sq * 0.18; sy *= 1 - q.sq * 0.2; } sx *= 1.28; sy *= 1.28; // (a little larger than life, so that they stay the clearest thing on a big ship)
+  const o = Object.assign({}, p, D, { x: -11, y: -26, vx: run ? q.vu : 0, vy: q.h > 0 ? -q.vh : 0, grounded: q.h <= 0 && deck, tileGround: q.h <= 0 && deck, face: q.face, mood, pose, hands, rot, sx, sy, runPhase: p.runPhase });
+  ctx.save(); if (deck) ctx.translate(q.u, -rshipDeck(q.u) - q.h); else { ctx.translate(q.x, q.y + 12); if (q.s !== 'sea' || !q.wet) o.rot = q.rot || (q.s === 'toss' || q.s === 'fall' ? q.t * 9 : 0); o.grounded = false; o.mood = q.s === 'out' && q.landed ? 'joy' : 'wow'; if (q.s === 'out' && q.landed) { o.pose = 'cheer'; o.rot = 0; o.grounded = true; o.tileGround = true; ctx.translate(0, -Math.abs(Math.sin(t * 6 + q.k)) * 8); } }
+  const swing = q.sw > 0 ? clamp(q.sw / 0.22, 0, 1) : -1, tool = deck && q.flat <= 0 && q.stun <= 0; if (tool && swing >= 0) { const a = q.face * (-2.1 + swing * 3.1), gx = q.face * 6, gy = -14; ctx.save(); ctx.translate(gx, gy); ctx.rotate(a); if (q.face < 0) ctx.scale(-1, 1); ctx.scale(q.face < 0 ? -1 : 1, 1); rshipPut(rshipSp('mop', 60, 72, 30, 62, c => { Brush.beam(c, 0, 8, 0, -40, 5, '#d9a25c', 2); c.fillStyle = '#4a4a78'; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(i * 2, -38); c.quadraticCurveTo(i * 6, -48, i * 4.6, -59 + Math.abs(i) * 1.6); c.lineTo(i * 4.6 + 5, -56 + Math.abs(i) * 1.6); c.quadraticCurveTo(i * 6 + 6, -48, i * 2 + 3, -38); c.fill(); } c.fillStyle = '#eef4ff'; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(i * 2 - 1, -39); c.quadraticCurveTo(i * 5.6 - 1, -48, i * 4.4, -56 + Math.abs(i) * 1.6); c.quadraticCurveTo(i * 5.6 + 4, -48, i * 2 + 2, -39); c.fill(); } c.fillStyle = PCOL[q.k]; rrOn(c, -9, -42, 18, 6, 2); c.fill(); }), 0, 0, 1.05); ctx.restore(); ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - swing)})`; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(gx, gy, 46, -1.57 + q.face * -2.1, -1.57 + a, q.face < 0); ctx.stroke(); }
+  if (tool && (q.at === 'hole' || q.ham > 0)) { const a = q.ham > 0 ? 0.9 - q.ham * 9 : -0.6; ctx.save(); ctx.translate(q.face * 13, -11); ctx.rotate(a * q.face); ctx.scale(q.face, 1); rshipPut(rshipSp('hammer', 40, 44, 14, 36, c => { Brush.beam(c, 0, 4, 0, -22, 4.6, '#c98a4a', 3); c.fillStyle = '#331a22'; rrOn(c, -9, -33, 24, 13, 3); c.fill(); c.fillStyle = '#c4cce0'; rrOn(c, -7, -31, 20, 9, 2); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(-5, -30, 15, 2); }), 0, 0); ctx.restore(); }
+  drawPlayer(o); if (q.s === 'sea' && q.wet) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -2, 22, 6, 0, 0, 6.3); ctx.stroke(); } ctx.restore();
 }
 
-/* ---------- HUD: the clock and coins, the sea chart, each job's card, prompts and hints ---------- */
-function runshipHud(st) {
-  const P = RUNSHIP, sh = st.ship, big = runshipBig(), play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  const font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.stats.coins + '/' + st.stats.coinsAll;
-    ctx.font = font(fs);
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.1, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.ellipse(x0 + 15 + tw + gap + icon / 2, cy, icon * 0.42, icon * 0.48, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 1.5; ctx.stroke();
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffe7a8', 'left', 'body');
-    timeX0 = x0;
-  }
-  if (!play) return;
-  const z = big ? 1.35 : 1;
-  if (st.state === 'sail' || st.state === 'swap') runshipChart(st, z, big);
-  // job cards, bottom corners: Pip's on the left, Bo's on the right
-  for (const id of [0, 1]) {
-    const helm = id === st.helm && st.state !== 'anchor' && st.state !== 'party', pw = Math.round(250 * z), ph = Math.round(48 * z), py = H - ph - 8;
-    const px = id === 0 ? 10 : W - 10 - pw, cpuSeat = runshipQuiet(id);
-    ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(px, py, pw, ph, 13 * z); ctx.fill();
-    const gold = st.state === 'anchor' || st.state === 'party' ? st.anchorGold : helm ? (st.rudderGold || st.bellGold || st.glassGold) : (st.hammerGold || st.knifeGold);
-    ctx.strokeStyle = gold ? C.gold : PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 13 * z); ctx.stroke();
-    const role = st.state === 'anchor' || st.state === 'party' ? ' · anchor' : helm ? ' · helm' : ' · deckhand';
-    text(NAMES[id] + role + (cpuSeat ? ' (computer)' : ''), px + 12 * z, py + 13 * z, 14 * z, PCOL[id], 'left');
-    if (!cpuSeat) {
-      const keys = st.state === 'anchor' || st.state === 'party' ? 'hold ' + runshipKey(id, 'act') + ' at the anchor' : helm ? runshipKey(id, 'ud') + ' steer · ' + runshipKey(id, 'left') + ' ease · ' + runshipKey(id, 'act') + ' bell'
-        : runshipKey(id, 'up') + ' climb · ' + runshipKey(id, 'act') + ' fix';
-      text(keys.replace(/stick /g, ''), px + pw - 10 * z, py + 13 * z, 11 * z, '#d9d3ef', 'right', 'body');
-    }
-    const bx = px + 12 * z, by = py + 27 * z, bw = pw - 24 * z, bh = 13 * z;
-    if (st.state === 'anchor' || st.state === 'party') {
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, bw, bh, bh / 2); ctx.fill();
-      if (st.anchorK > 0.03) { ctx.fillStyle = C.gold; rr(bx, by, Math.max(bh, bw * st.anchorK), bh, bh / 2); ctx.fill(); }
-      text(st.anchorAt && st.anchorAt[id] ? 'pulling!' : 'run to the anchor', bx + 8 * z, by + bh / 2 + 0.5, 10 * z, st.anchorK > 0.3 ? C.ink : '#ffffff', 'left', 'body');
-    } else if (helm) {
-      // speed, and what slows the ship
-      const k = clamp(sh.v / (st.cruise * 1.0), 0, 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, bw * 0.55, bh, bh / 2); ctx.fill();
-      if (bw * 0.55 * k > bh) { ctx.fillStyle = sh.aground ? '#ff9a9a' : '#7fe0a0'; rr(bx, by, bw * 0.55 * k, bh, bh / 2); ctx.fill(); }
-      text('speed', bx + 8 * z, by + bh / 2 + 0.5, 10 * z, k > 0.4 ? C.ink : '#ffffff', 'left', 'body');
-      const why = sh.aground ? 'Aground!' : sh.sail === 'down' ? 'Sail tangled' : sh.sail === 'luff' ? 'Sail flapping' : sh.water > 50 ? 'Heavy with water' : sh.ease ? 'Easing off' : 'Full sail';
-      text(why, bx + bw, by + bh / 2 + 0.5, 11 * z, sh.aground || sh.sail === 'down' ? '#ff9a9a' : sh.sail === 'luff' || sh.water > 50 ? '#ffe7a8' : '#c8ffd0', 'right', 'body');
-    } else {
-      // the water in the hold
-      const wf = clamp(sh.water / 100, 0, 1), ww = bw * 0.6;
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, ww, bh, bh / 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,120,120,0.3)'; rr(bx + ww * 0.7, by, ww * 0.3, bh, bh / 2); ctx.fill();
-      if (ww * wf >= bh) { ctx.fillStyle = wf > 0.7 ? (Math.sin(t * 12) > 0 ? '#ff8a8a' : '#5ab8e0') : '#5ab8e0'; rr(bx, by, ww * wf, bh, bh / 2); ctx.fill(); }
-      text('water ' + Math.round(sh.water) + '%', bx + 8 * z, by + bh / 2 + 0.5, 10 * z, '#ffffff', 'left', 'body');
-      const lk = st.leaks.length;
-      text(lk ? lk + (lk === 1 ? ' leak' : ' leaks') : 'no leaks', bx + bw, by + bh / 2 + 0.5, 11 * z, lk ? '#bfefff' : '#c8ffd0', 'right', 'body');
-    }
-  }
-  // the message line (gold help): between the level pill and the clock when it fits, else lower down
-  if (st.msg) {
-    let fs = big ? 19 : 14;
-    const h = big ? 32 : 26;
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 30, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = big ? 150 : 124;
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
-    }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  // the sign: a wooden board under the stretch pill
-  if (st.sign && G.introT <= 0) {
-    let s = st.sign.anchor ? (cpuSolo() ? 'Treasure Cove! Run to the anchor and hold ' + runshipKey(cpuHuman(), 'act') + ' together!' : 'Treasure Cove! Both run to the anchor and hold ' + runshipKey(0, 'act') + ' and ' + runshipKey(1, 'act') + '!') : runshipSignText(st, st.sign.text);
-    let fs = big ? 18 : 14;
-    ctx.font = font(fs);
-    const maxW = big ? W - 30 : 590;
-    let w = ctx.measureText(s).width + 30;
-    while (w > maxW && fs > 10) { fs--; ctx.font = font(fs); w = ctx.measureText(s).width + 30; }
-    const h = fs + 14, a = clamp(Math.min(st.sign.t / 0.25, (st.sign.life - st.sign.t) / 0.4), 0, 1);
-    const x0 = big ? W / 2 - w / 2 : 14, y0 = big ? (st.state === 'sail' || st.state === 'swap' ? 156 : 100) : 80;
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#c08a4e'; rr(x0, y0, w, h, 8); ctx.fill();
-    ctx.strokeStyle = '#6a4626'; ctx.lineWidth = 2.5; rr(x0, y0, w, h, 8); ctx.stroke();
-    text(s, x0 + w / 2, y0 + h / 2 + 0.5, fs, '#2e1c0c', 'center', 'body');
-    ctx.globalAlpha = 1;
-  }
-  // Polly's words
-  if (st.polly.say) {
-    const sc = runshipToScreen(st, 392, P.yardY - 30), s = st.polly.say.text;
-    ctx.font = font(13 * z);
-    const w = ctx.measureText(s).width + 18, h = 24 * z, x = clamp(sc.x - 20, 6, W - w - 6), y = clamp(sc.y - h - 6, big ? 100 : 82, H);
-    ctx.globalAlpha = clamp((3.2 - st.polly.say.t) / 0.3, 0, 1);
-    ctx.fillStyle = '#fffaf0'; rr(x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = '#2fae5a'; ctx.lineWidth = 2; rr(x, y, w, h, 10); ctx.stroke();
-    text(s, x + w / 2, y + h / 2 + 0.5, 13 * z, C.ink, 'center', 'body');
-    ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0 || st.state === 'swap' || st.state === 'party') return;
-  runshipPrompts(st, z, big);
+/* ---------- the kraken, the great wave and what lies along the way ---------- */
+const RSHIP_KR = { d: '#3c0f34', b: '#b03a62', l: '#ff8c86', s: '#ffd2c2', m: '#7d2350' };
+// an arm: P(u) = [x, y] for u 0 (root) .. 1 (tip), w0 .. w1 thick; the suckers sit on side `sd`
+function rshipTent(P, w0, w1, sd = 1, o = {}) {
+  const n = 20, A = [], B = [], C2 = [], K = RSHIP_KR, W0 = u => w0 + (w1 - w0) * Math.pow(u, 0.8); let last = null; for (let i = 0; i <= n; i++) { const u = i / n, [x, y] = P(u), [x2, y2] = P(Math.min(1, u + 0.02)), [x1, y1] = P(Math.max(0, u - 0.02)), a = Math.atan2(y2 - y1, x2 - x1), w = W0(u) / 2 * (u > 0.94 ? Math.sqrt((1 - u) / 0.06) * 0.9 + 0.1 : 1), nx = -Math.sin(a), ny = Math.cos(a); A.push([x + nx * w, y + ny * w]); B.push([x - nx * w, y - ny * w]); C2.push([x, y, nx, ny, w]); last = a; } void last;
+  const poly = (f, g) => { ctx.beginPath(); C2.forEach((q, i) => { const [x, y] = f(q); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); for (let i = n; i >= 0; i--) ctx.lineTo(...g(C2[i])); ctx.closePath(); }, off = k => ([x, y, nx, ny, w]) => [x + nx * w * k * sd, y + ny * w * k * sd], out = d => ([x, y, nx, ny, w]) => [x + nx * (w + d) , y + ny * (w + d)], out2 = d => ([x, y, nx, ny, w]) => [x - nx * (w + d), y - ny * (w + d)];
+  ctx.lineJoin = 'round'; poly(out(3), out2(3)); ctx.fillStyle = K.d; ctx.fill(); poly(out(0), out2(0)); ctx.fillStyle = o.hot ? '#d9607a' : K.b; ctx.fill(); poly(off(1), off(0.36)); ctx.fillStyle = Brush.mix(K.s, K.b, 0.3); ctx.fill(); poly(off(-0.52), off(-0.84)); ctx.fillStyle = 'rgba(255,150,140,0.62)'; ctx.fill(); poly(off(0.36), off(0.1)); ctx.fillStyle = 'rgba(70,14,56,0.34)'; ctx.fill();
+  for (let i = 1; i < n; i++) { const [x, y, nx, ny, w] = C2[i], r = w * 0.27; if (r < 1.2) continue; const X = x + nx * w * 0.68 * sd, Y = y + ny * w * 0.68 * sd; _rsE(X, Y, r * 1.25, r * 1.25, '#8f3a5e'); _rsE(X, Y - r * 0.12, r, r, '#fff0e4'); _rsE(X, Y, r * 0.5, r * 0.5, '#c8607a'); } for (let i = 2; i < n - 2; i += 3) { const [x, y, nx, ny, w] = C2[i]; _rsE(x - nx * w * 0.3 * sd, y - ny * w * 0.3 * sd, w * 0.2, w * 0.15, 'rgba(70,14,56,0.5)'); }
 }
-// the sea chart: the next stretch of sea in three lanes (what the helm should steer round), fog shown as "?"
-function runshipChart(st, z, big) {
-  const P = RUNSHIP, sh = st.ship, t = G.clock;
-  const w = big ? 300 : 330, h = Math.round(74 * z), x0 = W - 14 - w, y0 = big ? 62 : 50;
-  const range = 1700, k = (w - 40) / range, rowH = (h - 12) / 3;
-  ctx.fillStyle = '#f3e3bf'; rr(x0, y0, w, h, 10); ctx.fill();
-  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2.5; rr(x0, y0, w, h, 10); ctx.stroke();
-  ctx.save(); rr(x0 + 2, y0 + 2, w - 4, h - 4, 8); ctx.clip();
-  // lanes
-  for (let l = 0; l < 3; l++) { ctx.fillStyle = l === sh.lane ? 'rgba(80,170,200,0.42)' : 'rgba(80,170,200,0.2)'; ctx.fillRect(x0 + 4, y0 + 6 + l * rowH, w - 8, rowH); }
-  ctx.strokeStyle = 'rgba(60,110,140,0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
-  ctx.beginPath(); for (let l = 1; l < 3; l++) { ctx.moveTo(x0 + 4, y0 + 6 + l * rowH); ctx.lineTo(x0 + w - 4, y0 + 6 + l * rowH); } ctx.stroke();
-  ctx.setLineDash([]);
-  const cx = X => x0 + 30 + (X - sh.d) * k, cy = l => y0 + 6 + (l + 0.5) * rowH;
-  // fog banks (hidden unless someone is in the crow's nest)
-  const look = runshipLookout(st);
-  for (const f of st.c.fogs) {
-    const a = Math.max(x0 + 28, cx(f.X0)), b = Math.min(x0 + w, cx(f.X1));
-    if (b <= a) continue;
-    ctx.fillStyle = look ? 'rgba(220,226,236,0.35)' : 'rgba(205,212,224,0.95)'; ctx.fillRect(a, y0 + 4, b - a, h - 8);
-    if (!look) { ctx.fillStyle = '#7a8296'; ctx.font = (14 * z) + 'px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (let x = a + 20; x < b - 6; x += 46) ctx.fillText('?', x, y0 + h / 2); }
-  }
-  for (const it of st.c.items) {
-    if (it.passed && it.k !== 'wave') continue;
-    const dd = it.X - sh.d;
-    if (dd > range) break;
-    if (dd < -10 && it.k !== 'wave') continue;
-    const x = cx(it.X);
-    const seen = runshipSeen(st, it);
-    if (!seen && !st.glassGold) continue;
-    const gold = !seen && st.glassGold;
-    if (it.k === 'wave') {
-      if (it.done) continue;
-      ctx.strokeStyle = '#2f8fc0'; ctx.lineWidth = 3; ctx.beginPath();
-      for (let y = y0 + 6; y <= y0 + h - 6; y += 6) ctx.lineTo(x + Math.sin(y * 0.4 + t * 6) * 3, y);
-      ctx.stroke();
-      continue;
-    }
-    const y = cy(it.lane);
-    if (it.k === 'rock') { ctx.fillStyle = gold ? C.gold : '#5d5f70'; ctx.beginPath(); ctx.moveTo(x - rowH * 0.45, y + rowH * 0.32); ctx.lineTo(x - rowH * 0.15, y - rowH * 0.38); ctx.lineTo(x + rowH * 0.2, y - rowH * 0.25); ctx.lineTo(x + rowH * 0.45, y + rowH * 0.32); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#2c2a40'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    else if (it.k === 'reef') { ctx.fillStyle = gold ? C.gold : '#d0603e'; rr(x - 8, y - rowH * 0.38, 22, rowH * 0.76, 4); ctx.fill(); ctx.strokeStyle = '#7a3020'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    else if (it.k === 'gold') { ctx.fillStyle = C.gold; circle(x, y, rowH * 0.28); ctx.fill(); ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 1.2; ctx.stroke(); }
-  }
-  // the end: the buoy or the cove
-  const e = st.c.end;
-  if (e && e.X - sh.d < range) { const x = cx(e.X); ctx.fillStyle = e.k === 'buoy' ? '#ff5a4a' : '#62c47e'; ctx.fillRect(x, y0 + 4, 4, h - 8); ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(x + 4, y0 + 6); ctx.lineTo(x + 16, y0 + 11); ctx.lineTo(x + 4, y0 + 16); ctx.fill(); }
-  // the gold rudder's safe-lane arrow
-  if (st.rudderGold && st.state === 'sail') {
-    const nd = runshipNeeds(st);
-    ctx.fillStyle = C.gold; ctx.beginPath(); const yy = cy(nd.lane); ctx.moveTo(x0 + 40, yy - 5); ctx.lineTo(x0 + 52, yy); ctx.lineTo(x0 + 40, yy + 5); ctx.fill();
-  }
-  ctx.restore();
-  // the ship on the chart
-  const sy = y0 + 6 + (clamp(sh.laneF, 0, 2) + 0.5) * rowH;
-  ctx.fillStyle = '#8a4f22'; ctx.beginPath(); ctx.moveTo(x0 + 10, sy - 3); ctx.lineTo(x0 + 30, sy - 3); ctx.lineTo(x0 + 25, sy + 4); ctx.lineTo(x0 + 13, sy + 4); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff6e2'; ctx.beginPath(); ctx.moveTo(x0 + 19, sy - 13); ctx.lineTo(x0 + 27, sy - 5); ctx.lineTo(x0 + 19, sy - 4); ctx.fill();
-  // a label tab above the chart
-  ctx.font = '700 ' + (11 * z) + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const lw = ctx.measureText('Sea chart').width + 16;
-  ctx.fillStyle = '#8a6a3a'; rr(x0 + 12, y0 - 15 * z, lw, 16 * z, 5); ctx.fill();
-  ctx.fillStyle = '#fff6e2'; ctx.fillText('Sea chart', x0 + 20, y0 - 7 * z);
+function rshipHead(st, t) { // the kraken's face, over the far rail
+  const k = st.kr, K = RSHIP_KR, up = k.s === 'rise' ? _rshipE(clamp(k.t / 1.3, 0, 1)) : k.s === 'calm' ? 0 : k.s === 'gone' ? clamp(1 - k.t, 0, 1) : 1; if (up <= 0) { return; } const X = (k.fx || st.s.x) + k.x + Math.sin(t * 40) * k.bump * 5, Y = RSHIP.SEA - 62 + (1 - up) * 460 + Math.sin(t * 1.7) * 7 + k.bump * 16, gulp = k.s === 'gulp' ? clamp(k.t * 1.6, 0, 1) : 0, dizzy = k.s === 'mad' || k.hurt > 0, mad = k.hits / 7;
+  // the arms that hold him up
+  for (const [dx, h, w, sp] of [[-250, 250, 54, 1.1], [-168, 330, 46, 0.8], [176, 320, 48, 0.9], [262, 230, 56, 1.2]]) { const s = Math.sign(dx), b = Math.sin(t * sp + dx) * 26, H2 = h * up; rshipTent(u => [X + dx * (0.55 + u * 0.75) + Math.sin(u * 4 + t * 1.3 + dx) * 14 * u + s * Math.pow(u, 3) * -60, Y + 130 - H2 * 1.2 * Math.sin(u * 2.2) - b * u], w, 9, -s); }
+  ctx.save(); ctx.translate(X, Y); ctx.scale(1 + k.bump * 0.07, 1 - k.bump * 0.09 + Math.sin(t * 2.2) * 0.012); ctx.rotate(Math.sin(t * 0.9) * 0.03);
+  rshipPut(rshipSp('krak', 420, 440, 210, 420, c => { const M = (d = 0) => { c.beginPath(); c.moveTo(-118 - d, 10); c.bezierCurveTo(-134 - d, -60, -138 - d, -110, -128 - d, -150); c.bezierCurveTo(-176 - d, -250, -120, -392 - d, 14, -396 - d); c.bezierCurveTo(140, -392 - d, 178 + d, -262, 128 + d, -150); c.bezierCurveTo(140 + d, -110, 134 + d, -60, 118 + d, 10); c.closePath(); }; M(6); c.fillStyle = K.d; c.fill(); const g = c.createRadialGradient(56, -300, 20, 0, -190, 260); g.addColorStop(0, '#ff9c8c'); g.addColorStop(0.3, '#d9506c'); g.addColorStop(0.68, K.b); g.addColorStop(1, K.m); M(); c.fillStyle = g; c.fill(); c.save(); M(); c.clip(); const R = Brush.rng(4); for (let i = 0; i < 46; i++) { const x = R(-140, 140), y = R(-380, -170), r = R(5, 19); c.fillStyle = Brush.a('#5a1642', R(0.2, 0.46)); Brush.clump(c, x, y, r, 8); c.fill(); if (i % 3 === 0) { c.fillStyle = Brush.a('#ffb8a0', 0.4); circleOn(c, x + 3, y - 3, r * 0.34); c.fill(); } }
+      const q = c.createLinearGradient(-150, 0, 150, 0); q.addColorStop(0, 'rgba(40,10,60,0.6)'); q.addColorStop(0.4, 'rgba(40,10,60,0)'); q.addColorStop(0.9, 'rgba(210,230,255,0)'); q.addColorStop(1, 'rgba(210,230,255,0.5)'); c.fillStyle = q; c.fillRect(-180, -410, 360, 430); for (let i = 0; i < 5; i++) { c.strokeStyle = 'rgba(70,14,56,0.4)'; c.lineWidth = 5 - i * 0.6; c.beginPath(); c.moveTo(-90 + i * 9, -168 - i * 13); c.quadraticCurveTo(0, -206 - i * 15, 90 - i * 9, -168 - i * 13); c.stroke(); } c.restore();
+      // shells, a scar, and the anchor he once swallowed the ship of
+      for (const [x, y, r] of [[-96, -286, 13], [-108, -262, 9], [-78, -306, 8], [98, -238, 9]]) { c.fillStyle = K.d; circleOn(c, x, y, r + 2.4); c.fill(); c.fillStyle = '#e8dcc8'; circleOn(c, x, y, r); c.fill(); c.fillStyle = '#6a5a6c'; circleOn(c, x, y, r * 0.42); c.fill(); } c.strokeStyle = '#ffc6b8'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(44, -334); c.lineTo(84, -276); c.moveTo(46, -300); c.lineTo(66, -314); c.moveTo(60, -282); c.lineTo(82, -298); c.stroke(); }, 1.2), 0, 0);
+  // eyes that follow the crew
+  const lk = clamp(((st.q[0].u + st.q[1].u) / 2 - k.x) / 200, -1, 1); for (const s of [-1, 1]) { const x = s * 62, y = -136, r = 34; ctx.save(); ctx.translate(x, y); _rsE(0, 0, r + 6, r + 3, K.d); if (dizzy) { _rsE(0, 0, r, r - 2, '#fff2d0'); ctx.strokeStyle = '#5a1642'; ctx.lineWidth = 5; ctx.beginPath(); for (let i = 0; i < 26; i++) { const a = i * 0.5 + t * 9 * s, q = i * 1.05; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.stroke(); }
+    else { const g = ctx.createRadialGradient(4, -8, 2, 0, 0, r); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffc53d'); g.addColorStop(1, '#e0701c'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r, r - 2, 0, 0, 6.3); ctx.fill(); rrOn(ctx, lk * 12 - 15, 1, 30, 12, 6); ctx.fillStyle = '#1c0a1c'; ctx.fill(); _rsE(lk * 9 + 9, -10, 6, 5, 'rgba(255,255,255,0.95)'); }
+    ctx.fillStyle = K.m; ctx.strokeStyle = K.d; ctx.lineWidth = 5; ctx.beginPath(); const br = dizzy ? -18 : -4 + mad * 5 - gulp * 14; ctx.moveTo(-s * 46, br - 2 + 16); ctx.quadraticCurveTo(0, br - 24, s * 44, br - 22); ctx.lineTo(s * 40, br - 38); ctx.quadraticCurveTo(0, -56, -s * 48, br - 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); }
+  // the beak; wide open when he tries to swallow everything
+  { const o = gulp ? 1 + 0.12 * Math.sin(t * 14) : k.s === 'rise' ? 0.8 : dizzy ? 0.4 : 0.18 + 0.08 * Math.sin(t * 3); ctx.translate(0, -58); _rsE(0, 0, 46 + o * 22, 16 + o * 40, K.d); _rsE(0, 0, 41 + o * 22, 12 + o * 38, '#5a0f2c'); _rsE(0, o * 10, 24 + o * 14, 4 + o * 22, '#23040f'); if (gulp) { for (let i = 0; i < 3; i++) { const q = (t * 1.2 + i / 3) % 1; ctx.strokeStyle = `rgba(200,240,255,${0.7 * q})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, o * 6, (150 - q * 120), (90 - q * 70), 0, t * 3 + i, t * 3 + i + 4); ctx.stroke(); } } ctx.fillStyle = '#ffe9c0'; ctx.strokeStyle = K.d; ctx.lineWidth = 3; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-30, s * (10 + o * 36)); ctx.quadraticCurveTo(0, s * (22 + o * 44), 30, s * (10 + o * 36)); ctx.quadraticCurveTo(8, s * (4 + o * 20), 0, s * (o * 14 + (s > 0 ? -3 : 3))); ctx.quadraticCurveTo(-8, s * (4 + o * 20), -30, s * (10 + o * 36)); ctx.closePath(); ctx.stroke(); ctx.fill(); } }
+  ctx.restore(); // foam where he comes out of the sea
+  for (let i = 0; i < 13; i++) { const x = X + (i - 6) * 30, q = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.8); _rsE(x, RSHIP.SEA + 12 - q * 6, 24 + q * 8, 9 + q * 5, 'rgba(236,250,255,0.9)'); }
 }
-// prompts over each person's head (the computer's job never gets one in 1-player mode)
-function runshipPrompts(st, z, big) {
-  const P = RUNSHIP, sh = st.ship, t = G.clock, nd = runshipNeeds(st), xf = runshipXf(st);
-  const fs = 13.5 * z;
-  const box = (id, str, col, pulse, bubble) => {
-    if (runshipQuiet(id)) return;
-    const b = st.body[id];
-    if (!b || b.splash) return;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 12 * z;
-    const at = runshipToScreen(st, b.x, b.y - PH - 22, xf);
-    let x = at.x - w / 2, y = at.y - h - 6;
-    x = clamp(x, 4, W - w - 4); y = clamp(y, big ? 100 : 84, H - h - 70 * z);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = bubble ? '#ffffff' : 'rgba(28,26,54,0.88)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = bubble ? PCOL[id] : col; ctx.lineWidth = 2.5; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, bubble ? C.ink : col, 'center', 'body');
-    ctx.restore();
-  };
-  if (st.state === 'anchor') {
-    for (const id of [0, 1]) {
-      const b = st.body[id], at = b.x > P.anchorX0 && b.x < P.anchorX1 && b.ground;
-      box(id, at ? (G.players[id].input.act ? 'Pull! Keep holding!' : 'Hold ' + runshipKey(id, 'act') + '!') : 'To the anchor ' + (b.x < P.anchorX0 ? runshipKey(id, 'right') : runshipKey(id, 'left')), C.gold, at);
-    }
-    return;
-  }
-  const HM = st.helm, DH = st.deck;
-  // the helm
-  if (st.hints[HM]) box(HM, st.hints[HM].text, C.ink, false, true);
-  else if (nd.wave && !nd.wave.rang && nd.wave.tt < 1.4 && nd.wave.tt > -0.3) {
-    const win = st.bellGold ? P.waveWinGold : P.waveWin;
-    if (nd.wave.early) box(HM, 'Too early! Next time ring as it hits', '#ffe7a8', false);
-    else box(HM, nd.wave.tt <= win ? 'Ring the bell NOW! ' + runshipKey(HM, 'act') : 'Wave! Get ready to ring ' + runshipKey(HM, 'act'), nd.wave.tt <= win ? C.gold : '#d8f0ff', nd.wave.tt <= win);
-  } else if (sh.aground) box(HM, 'Aground! Steer away ' + runshipKey(HM, nd.lane < sh.lane ? 'up' : 'down'), '#ff9a9a', true);
-  else if (nd.fogBlind && !runshipLookout(st)) box(HM, 'Fog! Ease off ' + runshipKey(HM, 'left') + ' until ' + NAMES[DH] + ' looks out', '#e8eef8', false);
-  else if (nd.threat && nd.lane !== sh.lane) box(HM, (nd.lane < sh.lane ? 'Steer up ' + runshipKey(HM, 'up') : 'Steer down ' + runshipKey(HM, 'down')), '#ffe7a8', true);
-  // the deckhand
-  if (st.hints[DH]) { box(DH, st.hints[DH].text, C.ink, false, true); return; }
-  const j = nd.job, b = st.body[DH];
-  if (!j) return;
-  const dir = j.x != null ? (j.x < b.x ? runshipKey(DH, 'left') : runshipKey(DH, 'right')) : '';
-  const near = j.x != null && Math.abs(j.x - b.x) < 22;
-  if (j.k === 'hold') box(DH, 'Big wave! Hold ' + runshipKey(DH, 'down') + '!', '#d8f0ff', true);
-  else if (j.k === 'tangle') {
-    if (b.mode === 'climb') box(DH, Math.abs(b.y - 13 - j.y) < 30 ? 'Hold ' + runshipKey(DH, 'act') + ' to untangle!' : (b.y - 13 > j.y ? 'Climb up ' + runshipKey(DH, 'up') : 'Climb down ' + runshipKey(DH, 'down')), C.gold, Math.abs(b.y - 13 - j.y) < 30);
-    else if (b.mode === 'nest') box(DH, 'Climb down ' + runshipKey(DH, 'down') + ' to the knot', C.gold, false);
-    else box(DH, near || Math.abs(b.x - P.mastX) < 30 ? 'Climb ' + runshipKey(DH, 'up') + '!' : 'Tangled ropes! ' + dir, C.gold, true);
-  } else if (j.k === 'nest') {
-    if (b.mode !== 'nest') box(DH, b.mode === 'climb' ? 'Up to the crow\'s nest ' + runshipKey(DH, 'up') : 'Fog! Climb to the crow\'s nest ' + (Math.abs(b.x - P.mastX) < 30 ? runshipKey(DH, 'up') : dir), '#e8eef8', true);
-  } else if (b.mode === 'climb' || b.mode === 'nest') {
-    if (j.k !== 'idle' && j.k !== 'coin') box(DH, 'Climb down ' + runshipKey(DH, 'down'), '#ffe7a8', false);
-  } else if (j.k === 'trim') box(DH, near ? 'Pull the rope! ' + runshipKey(DH, 'act') : 'Flapping sail! To the glowing rope ' + dir, C.gold, near);
-  else if (j.k === 'leak') box(DH, near && b.ground && Math.abs(b.y - j.y) < 2 ? 'Hold ' + runshipKey(DH, 'act') + ' to patch!' : 'A leak! ' + dir + (j.y < P.deckY && b.y >= P.deckY ? ' and hop up ' + runshipKey(DH, 'jump') : ''), '#bfefff', near);
-  else if (j.k === 'pump' && sh.water > 30) box(DH, near ? 'Pump! ' + runshipKey(DH, 'act') + ' ' + runshipKey(DH, 'act') + ' ' + runshipKey(DH, 'act') : 'Water! To the pump ' + dir, '#bfefff', near);
+function rshipArm(st, a, t, front) { // in the ship's measure
+  const K = a.side || 1, dk = -rshipDeck(clamp(a.u, -290, 300)); if (a.k === 'slam') {
+    const u = a.s === 'up' ? clamp(a.t / 1.05, 0, 1) : 1, down = a.s === 'lie' ? 1 : a.s === 'back' ? 1 - clamp(a.t / 0.5, 0, 1) : 0, fall = a.s === 'up' ? clamp((a.t - 0.93) / 0.12, 0, 1) : 0; if ((down > 0.5) !== front && !(front && fall > 0 || !front && fall === 0 && down <= 0.5)) return; if (front && a.s === 'up' && !fall) return; if (!front && (down > 0.5 || fall > 0)) return;
+    if (!front) { const r = a.s === 'back' ? 1 - clamp(a.t / 0.5, 0, 1) : _rshipE(Math.min(1, u * 1.5)), cur = a.s === 'up' ? clamp((a.t - 0.55) / 0.3, 0, 1) : 0; rshipTent(q => [a.u + K * 34 * (1 - q) + Math.sin(q * 5 + t * 3) * 13 * (1 - cur) + K * q * q * 46 * cur, -30 - 330 * r * Math.sin(q * (1.5 + cur * 0.5)) + Math.pow(q, 6) * 30], 40, 10, K); return; }
+    const f = Math.max(down, fall), sq = a.s === 'lie' ? 1 + Math.exp(-a.t * 9) * 0.35 : 1; rshipTent(q => { const h = Math.sin(Math.min(1, q * 1.7) * 3.14 * 0.62); return [a.u + K * 22 * (1 - q) + Math.sin(q * 7 + t * 2) * 3, q < 0.6 ? -60 - 170 * h * (1.5 - f * 0.55) : dk + 4 - (1 - f) * 220 + (q - 0.6) * 74 * f]; }, 36, 13 * sq, K, { hot: a.t < 0.2 }); return; }
+  if (!front) return; const go = a.s === 'go' ? 1 : a.s === 'up' ? clamp(a.t / 0.5, 0, 1) : 1 - clamp(a.t / 0.4, 0, 1), wig = a.s === 'up' ? Math.sin(a.t * 22) * 7 : 0; if (go > 0) rshipTent(q => [a.u - a.d * (1 - q) * 330 + a.d * (q > 0.86 ? -(q - 0.86) * 60 : 0) + wig * q, dk - 11 - Math.sin(Math.min(1, (1 - q) * 1.25) * 3.14) * 128 * go + (1 - go) * 200 - (q > 0.9 ? (q - 0.9) * 90 : 0)], 48, 15, -a.d);
 }
+RSART.wave = c => { // the Great Wave: a wall of water with fingers of foam, leaning to the right; 0, 0 = its foot
+  const R = Brush.rng(6), body = () => { c.beginPath(); c.moveTo(-430, 60); c.bezierCurveTo(-400, -120, -330, -330, -170, -420); c.bezierCurveTo(-60, -476, 70, -440, 120, -350); c.bezierCurveTo(60, -372, -6, -350, -34, -280); c.bezierCurveTo(-66, -190, -20, -70, 90, 60); c.closePath(); }; body(); c.fillStyle = '#0c2146'; c.lineWidth = 10; c.strokeStyle = '#0c1c3e'; c.stroke(); const g = c.createLinearGradient(-300, -300, 60, 0); g.addColorStop(0, '#1b4a70'); g.addColorStop(0.5, '#2f7f98'); g.addColorStop(0.8, '#5fb8bc'); g.addColorStop(1, '#8fdcd0'); c.fillStyle = g; c.fill(); c.save(); body(); c.clip();
+  for (let i = 0; i < 26; i++) { const u = i / 26; c.strokeStyle = i % 3 === 0 ? 'rgba(236,252,255,0.75)' : i % 3 === 1 ? 'rgba(12,34,74,0.5)' : 'rgba(150,230,226,0.45)'; c.lineWidth = R(4, 13) * (1 - u * 0.4); c.beginPath(); c.moveTo(-420 + u * 480, 70); c.bezierCurveTo(-390 + u * 380, -120, -330 + u * 290, -300 + u * 40, -160 + u * 170, -412 + u * 66); c.stroke(); }
+  for (let i = 0; i < 70; i++) { const u = R(), v = R(), a = R(0, 6), n = R(1.2, 2.6); c.strokeStyle = `rgba(255,255,255,${R(0.2, 0.5)})`; c.lineCap = 'round'; c.lineWidth = R(1.6, 4); c.beginPath(); c.ellipse(-330 + u * 330 - v * 40, 30 - v * 330, R(12, 40), R(3, 8), -1.1, a, a + n); c.stroke(); } c.restore();
+  // the claws
+  const claw = (x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(r, r); c.beginPath(); c.moveTo(-0.9, -0.7); c.bezierCurveTo(0.2, -1.1, 1.2, -0.7, 1.25, 0.5); c.bezierCurveTo(1.0, 0, 0.8, -0.1, 0.62, 0.02); c.bezierCurveTo(0.76, 0.3, 0.7, 0.6, 0.5, 0.86); c.bezierCurveTo(0.44, 0.4, 0.24, 0.2, 0, 0.24); c.bezierCurveTo(0.06, 0.5, -0.06, 0.8, -0.3, 1); c.bezierCurveTo(-0.24, 0.5, -0.5, 0.3, -0.9, 0.36); c.closePath(); c.restore(); }; const cl = []; for (let i = 0; i < 15; i++) { const u = i / 14; cl.push([-250 + u * 368, -368 - Math.sin(u * 3.0) * 82 + Math.pow(u, 5) * 70, 40 + 22 * Math.sin(u * 3.14) + R(-4, 6), -0.5 + u * 0.95]); } for (const q of cl) { claw(...q); c.strokeStyle = '#0c1c3e'; c.lineWidth = 9 ; c.lineJoin = 'round'; c.stroke(); } for (const q of cl) { claw(...q); c.fillStyle = '#d3ecf4'; c.fill(); } for (const [x, y, r, a] of cl) { claw(x - 1, y - 5, r * 0.84, a); c.fillStyle = '#ffffff'; c.fill(); }
+  for (let i = 0; i < 46; i++) { const u = R(), x = -240 + u * 420, y = -350 - Math.sin(u * 3) * 90 + R(-60, 60); c.fillStyle = i & 1 ? '#ffffff' : '#d3ecf4'; circleOn(c, x, y, R(2, 8)); c.fill(); } for (let i = 0; i < 24; i++) { const x = -380 + i * 21, r = R(16, 32); c.fillStyle = 'rgba(240,252,255,0.92)'; Brush.clump(c, x, 40 + R(-14, 14), r, 9); c.fill(); }
+};
+const _rsRock = (c, x, y, s, col, sd) => Brush.rock(c, x, y, s, { col }, sd);
+Object.assign(RSART, {
+  reef(c) { const R = Brush.rng(3); for (const [x, h, w, k] of [[-74, 76, 60, 0], [66, 92, 64, 1], [0, 128, 84, 2], [-38, 58, 50, 3], [38, 54, 46, 4], [104, 44, 44, 5], [-112, 40, 42, 6]]) { const col = ['#6f6a86', '#7d7290', '#655e7c'][k % 3]; const P = d => { c.beginPath(); c.moveTo(x - w / 2 - d, 46); c.lineTo(x - w * 0.34 - d, -h * 0.42); c.lineTo(x - w * 0.12, -h - d * 1.6); c.lineTo(x + w * 0.1 + d, -h * 0.72); c.lineTo(x + w * 0.24 + d, -h * 0.82); c.lineTo(x + w * 0.5 + d, 46); c.closePath(); }; P(3); c.fillStyle = '#241c38'; c.fill(); const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, Brush.dark(col, 0.42)); g.addColorStop(0.55, col); g.addColorStop(1, Brush.lite(col, 0.4)); P(0); c.fillStyle = g; c.fill(); c.save(); P(0); c.clip(); for (let i = 0; i < 9; i++) { c.fillStyle = Brush.a(i & 1 ? '#c4bcd8' : '#2c2444', 0.3); const a = x + R(-0.5, 0.4) * w, b = R(-h, 20); c.beginPath(); c.moveTo(a, b); c.lineTo(a + R(6, 16), b + R(4, 14)); c.lineTo(a + R(0, 8), b + R(20, 44)); c.fill(); } const q = c.createLinearGradient(0, -6, 0, 40); q.addColorStop(0, 'rgba(60,140,110,0)'); q.addColorStop(1, 'rgba(50,130,100,0.85)'); c.fillStyle = q; c.fillRect(x - w, -10, w * 2, 60); c.restore(); } PSEA.coral(c, -58, 14, 34, '#ff6f8f', 2); PSEA.coral(c, 86, 16, 30, '#ffb04a', 5); PSEA.star(c, 6, -18, 10, '#ff8a5c', 2); },
+  mole(c) { Brush.stones(c, -62, -52, 124, 110, '#a89c94', 8, { row: 17, moss: 1 }); c.fillStyle = '#d8ccbc'; rrOn(c, -68, -60, 136, 13, 3); c.fill(); c.fillStyle = '#3a2c3c'; for (const x of [-52, 46]) { c.fillRect(x, -74, 7, 15); circleOn(c, x + 3.5, -76, 6); c.fill(); } for (let i = 0; i < 6; i++) _rsRock(c, -84 + i * 33, 34 + (i % 2) * 8, 26, '#8f8a96', i); // a striped light at the end of the wall
+    c.save(); c.translate(0, -58); const W2 = y => 23 - y * 0.075; for (let i = 0; i < 6; i++) { const y = i * 20; c.fillStyle = '#3a2430'; c.beginPath(); c.moveTo(-W2(y) - 2, -y); c.lineTo(W2(y) + 2, -y); c.lineTo(W2(y + 20) + 2, -y - 20); c.lineTo(-W2(y + 20) - 2, -y - 20); c.fill(); const g = c.createLinearGradient(-22, 0, 22, 0), q = i & 1 ? '#fff4e4' : '#e2574c'; g.addColorStop(0, Brush.dark(q, 0.4)); g.addColorStop(0.6, q); g.addColorStop(1, Brush.lite(q, 0.4)); c.fillStyle = g; c.beginPath(); c.moveTo(-W2(y), -y); c.lineTo(W2(y), -y); c.lineTo(W2(y + 20), -y - 20); c.lineTo(-W2(y + 20), -y - 20); c.fill(); } c.restore(); },
+  light(c) { c.fillStyle = '#3a2430'; rrOn(c, -22, -6, 44, 9, 3); c.fill(); c.fillStyle = '#fff0b0'; c.fillRect(-11, -28, 22, 23); c.strokeStyle = '#3a2430'; c.lineWidth = 3; c.strokeRect(-11, -28, 22, 23); c.beginPath(); c.moveTo(0, -28); c.lineTo(0, -5); c.stroke(); c.fillStyle = '#c8433c'; c.strokeStyle = '#3a2430'; c.beginPath(); c.moveTo(-17, -27); c.quadraticCurveTo(0, -56, 17, -27); c.closePath(); c.stroke(); c.fill(); },
+  gate(c) { Brush.stones(c, -24, -104, 48, 160, '#9a8c8c', 4, { row: 15, moss: 1 }); c.fillStyle = '#c4b6a8'; rrOn(c, -30, -114, 60, 13, 3); c.fill(); for (let i = -1; i < 2; i++) { c.fillStyle = '#9a8c8c'; c.fillRect(i * 20 - 7, -126, 14, 14); c.fillStyle = '#c4b6a8'; c.fillRect(i * 20 - 8, -128, 16, 4); } c.fillStyle = '#2c1c2c'; rrOn(c, -8, -84, 16, 26, 8); c.fill(); c.fillStyle = '#ffc96a'; rrOn(c, -5.4, -81, 10.8, 21, 5.4); c.fill(); },
+  tower(c, k, sd) { // a stack of rock with a round tower on it. 0, 0 = the middle of the tower: where a ball has to hit
+    _rshipStack(c, 0, 270, 118, 236, '#b8826a', sd + 3); for (let i = -4; i < 5; i++) { c.fillStyle = i & 1 ? '#7fa45e' : '#9abc6c'; Brush.clump(c, i * 13, 36 + Math.abs(i) * 1.6, 13, 9); c.fill(); }
+    const S2 = '#d8c4ae'; if (k === 'store') { c.fillStyle = '#3a2430'; rrOn(c, -42, -32, 84, 68, 8); c.fill(); Brush.stones(c, -39, -29, 78, 64, '#c4a894', sd, { row: 12 }); c.fillStyle = '#b8402f'; c.strokeStyle = '#3a2430'; c.lineWidth = 4; c.beginPath(); c.moveTo(-50, -26); c.lineTo(0, -62); c.lineTo(50, -26); c.closePath(); c.stroke(); c.fill(); c.fillStyle = '#3a2430'; rrOn(c, -19, -11, 38, 46, 6); c.fill(); Brush.barrel(c, -9, 35, 24, { wood: '#c8433c' }); Brush.barrel(c, 10, 35, 24, { wood: '#c8433c' }); Brush.barrel(c, 0, 14, 24, { wood: '#c8433c' }); c.fillStyle = '#ffd447'; c.beginPath(); c.moveTo(0, -52); c.lineTo(6, -38); c.lineTo(-6, -38); c.fill(); }
+    else { const w = 33; c.fillStyle = '#3a2430'; c.beginPath(); c.moveTo(-w - 7, 40); c.lineTo(-w, -34); c.lineTo(-w - 9, -40); c.lineTo(-w - 9, -58); c.lineTo(w + 9, -58); c.lineTo(w + 9, -40); c.lineTo(w, -34); c.lineTo(w + 7, 40); c.fill(); c.save(); c.beginPath(); c.moveTo(-w - 4, 38); c.lineTo(-w + 3, -36); c.lineTo(w - 3, -36); c.lineTo(w + 4, 38); c.clip(); Brush.stones(c, -w - 6, -38, w * 2 + 12, 78, S2, sd, { row: 13 }); const g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, 'rgba(60,30,60,0.55)'); g.addColorStop(0.5, 'rgba(60,30,60,0)'); g.addColorStop(1, 'rgba(255,230,180,0.3)'); c.fillStyle = g; c.fillRect(-w - 8, -40, w * 2 + 16, 80); c.restore(); c.fillStyle = S2; c.fillRect(-w - 6, -46, w * 2 + 12, 9); for (let i = -2; i < 3; i++) { c.fillStyle = '#3a2430'; c.fillRect(i * 16 - 7, -60, 14, 16); c.fillStyle = Brush.lite(S2, 0.2); c.fillRect(i * 16 - 5, -58, 10, 14); }
+      if (k === 'gun') { c.fillStyle = '#1c0f1c'; circleOn(c, 0, 0, 20); c.fill(); c.fillStyle = '#4a3444'; circleOn(c, 0, 0, 17); c.fill(); c.fillStyle = '#12080f'; circleOn(c, 0, 0, 14); c.fill(); const g = c.createRadialGradient(-3, -4, 1, 0, 0, 13); g.addColorStop(0, '#9aa4be'); g.addColorStop(1, '#262c44'); c.fillStyle = g; circleOn(c, 0, 1, 11.6); c.fill(); c.fillStyle = '#08060c'; circleOn(c, 0, 1, 7); c.fill(); } else { PSEA.chest(c, 0, -44, 40, 1); c.fillStyle = '#ffd447'; c.strokeStyle = '#8a5a10'; c.lineWidth = 3; circleOn(c, 0, 0, 16); c.stroke(); c.fill(); c.fillStyle = '#e8483a'; circleOn(c, 0, 0, 10); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 0, 0, 5); c.fill(); } } },
+  cart(c) { for (const s of [-1, 1]) Brush.beam(c, s * 60, 60, s * 60, -76, 9, '#7a5a48', 2); Brush.boards(c, -96, -12, 192, 15, '#a8764a', 4, { row: 15 }); for (let q = 0; q < 8; q++) { c.fillStyle = q & 1 ? '#fff6e4' : '#e2574c'; c.beginPath(); c.moveTo(-80 + q * 20, -96); c.lineTo(-60 + q * 20, -96); c.lineTo(-62 + q * 22, -66); c.quadraticCurveTo(-74 + q * 22, -54, -86 + q * 22, -66); c.fill(); } for (let i = 0; i < 18; i++) { c.fillStyle = ['#ff8a3c', '#ffd23f', '#d94f4a', '#7cc14e'][i % 4]; circleOn(c, -52 + (i % 9) * 13, -19 - Math.floor(i / 9) * 11, 7); c.fill(); } },
+  jetty(c) { for (const x of [-70, -10, 54]) Brush.beam(c, x, 80, x, -46, 13, '#6b4a3c', x); Brush.boards(c, -110, -48, 220, 15, '#b07c4e', 7, { row: 15 }); Brush.barrel(c, -74, -48, 32); Brush.crate(c, -36, -48, 28); Brush.crate(c, 40, -48, 30); c.strokeStyle = '#5a4850'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(84, -48); c.lineTo(84, -120); c.lineTo(20, -120); c.stroke(); for (let i = 0; i < 4; i++) { const x = 26 + i * 16; c.fillStyle = '#8fb4c4'; c.beginPath(); c.ellipse(x, -100, 5, 14, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(x, -90); c.lineTo(x - 6, -78); c.lineTo(x + 6, -78); c.fill(); } },
+  whale(c) { const O = '#16294a', P = d => { c.beginPath(); c.moveTo(-400 - d, -34); c.bezierCurveTo(-300, -86 - d, -120, -112 - d, 60, -110 - d); c.bezierCurveTo(250, -110 - d, 372 + d, -74, 396 + d, 12); c.bezierCurveTo(390 + d, 84 + d, 260, 128 + d, 60, 128 + d); c.bezierCurveTo(-150, 126 + d, -320, 56 + d, -400 - d, -34); c.closePath(); }; c.fillStyle = O; c.beginPath(); c.moveTo(-392, -26); c.bezierCurveTo(-440, -70, -500, -110, -540, -100); c.bezierCurveTo(-520, -60, -500, -40, -490, -18); c.bezierCurveTo(-510, 6, -520, 34, -500, 60); c.bezierCurveTo(-460, 40, -410, 10, -380, -10); c.fill(); P(6); c.fill(); const g = c.createLinearGradient(0, -110, 0, 128); g.addColorStop(0, '#7fb0d4'); g.addColorStop(0.3, '#4f84b4'); g.addColorStop(1, '#2c5488'); P(0); c.fillStyle = g; c.fill(); c.save(); P(0); c.clip(); c.fillStyle = '#dcecf4'; c.beginPath(); c.moveTo(410, 22); c.bezierCurveTo(240, 40, 100, 44, -60, 84); c.lineTo(-60, 150); c.lineTo(410, 150); c.fill(); c.strokeStyle = 'rgba(80,120,160,0.6)'; c.lineWidth = 4; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(400, 40 + i * 11); c.quadraticCurveTo(220, 56 + i * 10, 20 - i * 6, 82 + i * 8); c.stroke(); } const R = Brush.rng(3); for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(220,240,255,0.32)'; circleOn(c, R(-300, 330), R(-90, -20), R(3, 9)); c.fill(); } c.restore(); c.strokeStyle = O; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(392, 26); c.quadraticCurveTo(320, 48, 262, 24); c.stroke(); c.fillStyle = '#ffffff'; circleOn(c, 246, 0, 13); c.fill(); c.lineWidth = 4; c.stroke(); c.fillStyle = O; circleOn(c, 250, 1, 7); c.fill(); c.fillStyle = '#fff'; circleOn(c, 253, -2, 2.6); c.fill(); c.fillStyle = 'rgba(255,140,150,0.55)'; c.beginPath(); c.ellipse(238, 28, 17, 9, 0, 0, 6.3); c.fill(); c.fillStyle = '#3f6fa0'; c.strokeStyle = O; c.lineWidth = 5; c.beginPath(); c.moveTo(130, 82); c.bezierCurveTo(90, 130, 40, 160, -10, 160); c.bezierCurveTo(10, 120, 40, 90, 70, 72); c.closePath(); c.stroke(); c.fill(); },
+  dolphin(c) { const O = '#23507a'; c.lineJoin = 'round'; c.lineCap = 'round'; const B1 = '#a8dcf4', B2 = '#64aedc'; c.strokeStyle = O; c.lineWidth = 5; c.fillStyle = B2; c.beginPath(); c.moveTo(-44, 4); c.quadraticCurveTo(-56, -16, -72, -16); c.quadraticCurveTo(-66, 0, -58, 5); c.quadraticCurveTo(-68, 14, -68, 28); c.quadraticCurveTo(-52, 24, -42, 10); c.closePath(); c.stroke(); c.fill(); c.beginPath(); c.moveTo(2, -22); c.quadraticCurveTo(-8, -42, -26, -46); c.quadraticCurveTo(-20, -30, -20, -16); c.closePath(); c.stroke(); c.fill();
+    const P = () => { c.beginPath(); c.moveTo(-50, 6); c.bezierCurveTo(-32, -20, 0, -32, 28, -24); c.bezierCurveTo(42, -20, 46, -10, 52, -5); c.bezierCurveTo(62, -5, 70, -2, 70, 4); c.bezierCurveTo(68, 9, 58, 9, 48, 9); c.bezierCurveTo(28, 24, -14, 20, -50, 6); c.closePath(); }; P(); c.stroke(); const g = c.createLinearGradient(0, -28, 0, 14); g.addColorStop(0, B1); g.addColorStop(1, B2); c.fillStyle = g; c.fill(); c.save(); P(); c.clip(); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(72, 4); c.quadraticCurveTo(34, 0, 12, 8); c.quadraticCurveTo(-16, 14, -50, 8); c.lineTo(-40, 40); c.lineTo(70, 40); c.fill(); c.restore();
+    c.fillStyle = '#ffffff'; circleOn(c, 32, -7, 6.6); c.fill(); c.fillStyle = O; circleOn(c, 33.6, -6.4, 4); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 35, -8, 1.5); c.fill(); c.fillStyle = 'rgba(255,130,140,0.6)'; c.beginPath(); c.ellipse(24, 4, 5, 3, 0, 0, 6.3); c.fill(); c.lineWidth = 2.6; c.beginPath(); c.moveTo(66, 4); c.quadraticCurveTo(50, 7, 42, 1); c.stroke(); c.fillStyle = B2; c.lineWidth = 4; c.beginPath(); c.moveTo(14, 12); c.quadraticCurveTo(8, 30, -8, 34); c.quadraticCurveTo(-8, 22, -2, 13); c.closePath(); c.stroke(); c.fill(); },
+  hut(c) { for (const x of [-46, -16, 16, 46]) Brush.beam(c, x, 0, x, -62, 7, '#9a6f4a', x); Brush.boards(c, -52, -46, 104, 44, '#c99a62', 3, { up: 1, row: 11 }); c.fillStyle = '#5a3424'; rrOn(c, -13, -38, 26, 38, 12); c.fill(); for (let j = 0; j < 4; j++) for (let i = 0; i < 15; i++) { const w = 66 - j * 15, x = -w + i / 14 * w * 2; c.strokeStyle = ['#e8c070', '#c99a4a', '#f6d78e'][(i + j) % 3]; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x * 0.62, -96 - j * 8); c.lineTo(x, -58 - j * 14); c.stroke(); } },
+});
 
-/* ---------- sounds ---------- */
-Sfx.extra.runshipWheel = function (p) { this.tone(420 * p, 0.06, 'triangle', 0.035, 300 * p); this.tone(300 * p, 0.05, 'triangle', 0.025, null, 0.05); };
-Sfx.extra.runshipCreak = function () { this.tone(180, 0.18, 'sawtooth', 0.02, 120); };
-Sfx.extra.runshipBell = function () { this.tone(1318, 0.6, 'sine', 0.06, 1300); this.tone(2637, 0.4, 'sine', 0.02, null, 0.01); this.tone(988, 0.5, 'triangle', 0.03, null, 0.02); };
-Sfx.extra.runshipBonk = function () { this.tone(150, 0.2, 'triangle', 0.09, 70); this.tone(420, 0.08, 'square', 0.03, 200); };
-Sfx.extra.runshipBump = function () { this.tone(220, 0.12, 'triangle', 0.06, 120); };
-Sfx.extra.runshipFree = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.runshipTreasure = function () { [988, 1319, 1568, 1976].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.runshipCoin = function (p) { this.tone(1568 * p, 0.06, 'square', 0.03); this.tone(2093 * p, 0.1, 'square', 0.03, null, 0.05); };
-Sfx.extra.runshipClink = function () { this.tone(2400, 0.04, 'triangle', 0.02); };
-Sfx.extra.runshipRumble = function () { this.tone(110, 0.6, 'triangle', 0.05, 80); this.tone(600, 0.6, 'sawtooth', 0.01, 200); };
-Sfx.extra.runshipOver = function () { this.tone(330, 0.3, 'sine', 0.06, 660); [784, 988].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.04, null, 0.2 + i * 0.07)); };
-Sfx.extra.runshipWhoosh = function () { this.tone(900, 0.6, 'sawtooth', 0.02, 120); this.tone(200, 0.5, 'sine', 0.07, 70); };
-Sfx.extra.runshipSplash = function () { this.tone(500, 0.3, 'sine', 0.06, 1200); };
-Sfx.extra.runshipPlop = function () { this.tone(900, 0.3, 'sawtooth', 0.025, 140); this.tone(320, 0.3, 'sine', 0.07, 70); };
-Sfx.extra.runshipDolphin = function () { [1760, 2093, 1760, 2349].forEach((f, i) => this.tone(f, 0.06, 'sine', 0.04, f * 1.1, i * 0.07)); };
-Sfx.extra.runshipWind = function () { this.tone(400, 0.7, 'sawtooth', 0.012, 900); this.tone(700, 0.6, 'sine', 0.02, 300, 0.1); };
-Sfx.extra.runshipSquawk = function () { this.tone(1400, 0.08, 'sawtooth', 0.03, 900); this.tone(1200, 0.1, 'sawtooth', 0.03, 700, 0.1); };
-Sfx.extra.runshipTangle = function () { this.tone(300, 0.3, 'sawtooth', 0.02, 150); };
-Sfx.extra.runshipTug = function (p) { this.tone(260 * p, 0.05, 'triangle', 0.03, 200 * p); };
-Sfx.extra.runshipTap = function (p) { this.tone(900 * p, 0.03, 'square', 0.03); this.tone(200 * p, 0.05, 'triangle', 0.04, null, 0.01); };
-Sfx.extra.runshipFixed = function (p) { [659, 784, 1047].forEach((f, i) => this.tone(f * p, 0.09, 'triangle', 0.045, null, i * 0.06)); };
-Sfx.extra.runshipPump = function (p) { this.tone(240 * p, 0.1, 'triangle', 0.04, 520 * p); this.tone(1200, 0.08, 'sine', 0.012, 600, 0.05); };
-Sfx.extra.runshipHaul = function (p) { this.tone(200 * p, 0.25, 'sawtooth', 0.02, 500 * p); [784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.04, null, 0.2 + i * 0.07)); };
-Sfx.extra.runshipStep = function () { this.tone(500, 0.05, 'triangle', 0.03, 700); };
-Sfx.extra.runshipGlug = function () { [400, 330, 260].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.05, f * 0.7, i * 0.13)); };
-Sfx.extra.runshipSwap = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.runshipHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.runshipLand = function () { [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.1)); };
-Sfx.extra.runshipChain = function () { this.tone(1800 + Math.random() * 400, 0.03, 'square', 0.015); };
-Sfx.extra.runshipAnchor = function () { this.tone(140, 0.5, 'triangle', 0.08, 60); this.tone(1200, 0.4, 'sawtooth', 0.02, 200, 0.05); };
-Sfx.extra.runshipParty = function () { [392, 494, 587, 784, 988, 784, 988, 1175].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.055, null, i * 0.09)); this.tone(1568, 0.5, 'sine', 0.04, null, 0.75); };
-// a dot added to the current path, so many dots fill in one call
-function runshipDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+/* ---------- putting it together ---------- */
+function rshipMid(st, V, z, climb, t) { // screen px: the towers of Cannon Cliffs, and the shots that fly there
+  const s = st.s, lift = climb * 0.5; if (s.x > 9800 && s.x < 16600) for (const T of st.C.T) { const q = st.tg[T.seed], sx = Cam.sx(rshipFar(st, T.x)), k = z * 0.86; if (sx < -120 || sx > 1080) continue; const y = T.y + lift; ctx.save(); ctx.translate(sx, y); ctx.scale(k, k); const hit = q.hit > 0 ? q.hit : 0;
+    if (hit > 0) { rshipPut(rshipSp('stackonly' + T.seed, 170, 250, 85, 0, c => { c.translate(0, 0); _rshipStack(c, 0, 270 - 32, 118, 236 - 32, '#b8826a', T.seed + 3); for (let i = -4; i < 5; i++) { c.fillStyle = i & 1 ? '#5a4a4c' : '#7a6a62'; Brush.clump(c, i * 13, 10 + (i & 1) * 5, 13, 9); c.fill(); } }), 0, 30); ctx.save(); const f = Math.min(1, hit / 0.9); ctx.translate(f * 40, f * f * 190); ctx.rotate(f * 1.7); if (f < 1) { ctx.beginPath(); ctx.rect(-60, -80, 120, 112); ctx.clip(); rshipPut(rshipTowerSp(T), 0, 0); } ctx.restore(); if (hit < 1.4) for (let i = 0; i < 9; i++) { const a = i * 0.7, r = hit * 70; _rsE(Math.cos(a) * r, 10 + Math.sin(a) * r * 0.7 - hit * 30, 16 + hit * 20, 14 + hit * 18, `rgba(250,236,220,${0.7 * (1 - hit / 1.4)})`); } if (hit < 0.24) _rsE(0, 0, 60 * hit / 0.24 + 20, 60 * hit / 0.24 + 20, 'rgba(255,240,180,0.9)'); if (T.k === 'store' && hit < 0.7) { _rsE(0, -20, 150 * Math.sqrt(hit), 130 * Math.sqrt(hit), `rgba(255,190,80,${0.8 * (1 - hit / 0.7)})`); } if (q.word && hit < 1.3) { ctx.save(); ctx.translate(0, -70 - hit * 40); ctx.scale(1 / k, 1 / k); ctx.font = '900 ' + (T.k === 'store' ? 34 : 24) + 'px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2c1620'; ctx.globalAlpha = clamp((1.3 - hit) * 2.4, 0, 1); ctx.strokeText(q.word, 0, 0); ctx.fillStyle = '#fff2c8'; ctx.fillText(q.word, 0, 0); ctx.restore(); } }
+    else { rshipPut(rshipTowerSp(T), 0, 0); rshipFlag(1, -92, 32, 15, T.k === 'gun' ? '#3a3a52' : '#ffd447', t, T.seed); ctx.fillStyle = '#3a2430'; ctx.fillRect(-1, -96, 3.4, 38); if (T.k === 'gun') { const b = Math.sin(t * 5 + T.seed) * 2; ctx.save(); ctx.translate(14, -58 + b); ctx.scale(0.62, 0.62); PSEA.crab(0, 0, 26, t, { up: q.flash > 0, col: '#d9503f' }); ctx.restore(); if (q.flash > 0) { _rsE(0, 2, 34, 30, `rgba(255,226,130,${q.flash * 3})`); _rsE(0, 2, 17, 15, '#ffffff'); } } else if (T.k === 'flag') { const g = 0.4 + 0.3 * Math.sin(t * 5); _rsE(0, 0, 27, 27, `rgba(255,226,120,${g * 0.5})`); } } ctx.restore(); }
+  if (st.guns && !st.kr) for (const c of st.cn) rshipRing(st, c, Cam.sx(s.x + c.u), t, z, lift);
+  for (const b of st.shots) { if (b.kr) continue; const u = b.t / b.T, [x0, y0] = rshipPos(st, b.u, 60), tx = b.tg ? Cam.sx(rshipFar(st, b.tg.x)) : Cam.sx(s.x + b.u), ty = (b.tg ? b.tg.y : 300) + lift, X = Cam.sx(x0) + (tx - Cam.sx(x0)) * u, Y = Cam.sy(y0) + (ty - Cam.sy(y0)) * u - Math.sin(u * 3.14) * 46, r = 13 - 8 * u; for (let i = 1; i < 6; i++) { const v = Math.max(0, u - i * 0.05); _rsE(Cam.sx(x0) + (tx - Cam.sx(x0)) * v, Cam.sy(y0) + (ty - Cam.sy(y0)) * v - Math.sin(v * 3.14) * 46, r * (1 - i * 0.13), r * (1 - i * 0.13), `rgba(255,244,220,${0.4 - i * 0.06})`); } _rsE(X, Y, r, r, '#1c1a2c'); _rsE(X + r * 0.3, Y - r * 0.3, r * 0.4, r * 0.4, '#aab4cc'); }
+}
+const rshipTowerSp = T => rshipSp('tower' + T.k + T.seed % 3, 176, 380, 88, 100, c => RSART.tower(c, T.k, T.seed % 3), 1.2);
+function rshipRing(st, c, sx, t, z, lift) { // where this cannon points: fire when something is in the ring
+  let best = null; if (st.kr) { best = Math.abs(st.kr.x - c.u) < 92 && st.kr.s === 'fight'; } else for (const T of st.C.T) if (!st.tg[T.seed].hit && Math.abs(rshipFar(st, T.x) - st.s.x - c.u) < 70) best = T; const by = st.q.find(q => rshipOn(q) && Math.abs(q.u - c.u) < 40), y = st.kr ? Cam.sy(RSHIP.SEA - 210) : (best ? best.y : 226) + lift; c.ry = c.ry === undefined ? y : c.ry + (y - c.ry) * 0.2; const r = (st.kr ? 60 : 46) * z * (best ? 1 + 0.06 * Math.sin(t * 16) : 1), ready = c.hot <= 0; ctx.save(); ctx.translate(sx, c.ry); ctx.globalAlpha = (by ? 1 : 0.55) * (ready ? 1 : 0.35); ctx.rotate(t * (best ? 1.6 : 0.4)); for (const [col, w] of [['rgba(30,14,30,0.7)', 8], [best ? '#ffe04a' : '#fff6e4', 4]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * 1.5708 + 0.22, i * 1.5708 + 1.35); ctx.stroke(); } } ctx.rotate(-t * (best ? 1.6 : 0.4)); if (best && ready) { ctx.fillStyle = 'rgba(255,224,74,0.2)'; circle(0, 0, r); ctx.fill(); } ctx.restore();
+}
+function rshipShip(st, t) { // in the ship's own measure
+  const e = st.edge, cut = (u0, u1) => { ctx.beginPath(); ctx.moveTo(u0 <= -299 ? -620 : u0, -640); if (u0 > -299) for (let i = 0; i < 30; i++) ctx.lineTo(u0 + (i & 1 ? 9 : -5) + ((i * 7) % 5) * 2, -240 + i * 12); else ctx.lineTo(-620, 260); ctx.lineTo(u1 >= 399 ? 620 : u1, 260); if (u1 < 399) for (let i = 29; i >= 0; i--) ctx.lineTo(u1 + (i & 1 ? 9 : -5) + ((i * 7) % 5) * 2, -240 + i * 12); ctx.lineTo(u1 >= 399 ? 620 : u1, -640); ctx.closePath(); ctx.clip(); };
+  const far = rshipSp('far', 680, 110, 340, 170, RSART.far), hull = rshipSp('hull', 720, 250, 340, 172, RSART.hull), mare = rshipSp('mare', 160, 130, -290, 182, RSART.mare);
+  if (st.bits.length) for (const b of st.bits) { ctx.save(); ctx.setTransform(st._m); ctx.translate(b.x, b.y); ctx.rotate(b.a); cut(b.u0, b.u1); blitSprite(far, 0, 0); blitSprite(hull, 0, 0); ctx.restore(); }
+  rshipRig(st, t, e); ctx.save(); if (e > -299) cut(e, 400); blitSprite(far, 0, 0);
+  if (e < -230) { const a = t * (1.4 + Math.sin(t * 0.7) * 2.2); ctx.save(); ctx.translate(-226, -164); ctx.rotate(Math.sin(t * 1.3) * 2 + a); rshipPut(rshipSp('wheel', 60, 60, 30, 30, c => { c.lineCap = 'round'; for (const [w, col] of [[7, '#331a22'], [4, '#c98a55']]) { c.strokeStyle = col; c.lineWidth = w; for (let i = 0; i < 8; i++) { const q = i * 0.7854; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(q) * 25, Math.sin(q) * 25); c.stroke(); } c.lineWidth = w + 1; circleOn(c, 0, 0, 16.5); c.stroke(); } c.fillStyle = '#e0a83a'; circleOn(c, 0, 0, 5.4); c.fill(); c.strokeStyle = '#331a22'; c.lineWidth = 2; c.stroke(); }), 0, 0); ctx.restore(); ctx.fillStyle = '#5a2e26'; ctx.fillRect(-230, -150, 8, 24); }
+  ctx.restore(); for (const c of st.cn) if (c.u > e + 20) rshipGun(st, c, t); ctx.save(); if (e > -299) cut(e, 400); if (e > -299) { ctx.fillStyle = '#1c0f1c'; ctx.beginPath(); ctx.moveTo(e - 4, -72); ctx.lineTo(e + 26, -66); ctx.lineTo(e + 20, 62); ctx.lineTo(e - 6, 62); ctx.fill(); } blitSprite(mare, 0, 0); blitSprite(hull, 0, 0); ctx.restore();
+  // planks nailed over old holes; open holes with their fountain; the crack that runs through her at the end
+  for (const u of st.patch) if (u > e + 10) { const y = -rshipDeck(u); ctx.save(); ctx.translate(u, y + 7); ctx.rotate(((u * 7) % 5 - 2) * 0.05); rshipPut(rshipSp('patch', 60, 34, 30, 14, c => { for (const [a, yy] of [[-0.16, -3], [0.12, 4]]) { c.save(); c.translate(0, yy); c.rotate(a); c.fillStyle = '#331a22'; rrOn(c, -22, -6, 44, 12, 2); c.fill(); Brush.boards(c, -20, -4.4, 40, 8.8, '#e0ac72', 3, { row: 9 }); c.fillStyle = '#4a4a60'; for (const x of [-15, 15]) { circleOn(c, x, 0, 1.8); c.fill(); } c.restore(); } }), 0, 0); ctx.restore(); }
+  for (const h of st.holes) if (h.u > e + 10) { const y = -rshipDeck(h.u); ctx.save(); ctx.translate(h.u, y); rshipPut(rshipSp('hole', 60, 40, 30, 14, c => { c.beginPath(); for (let i = 0; i <= 13; i++) { const a = i / 13 * 6.283, r = i & 1 ? 21 : 13; c.lineTo(Math.cos(a) * r, 6 + Math.sin(a) * r * 0.6); } c.closePath(); c.fillStyle = '#f0c890'; c.strokeStyle = '#331a22'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke(); c.fill(); c.fillStyle = '#140a18'; c.beginPath(); for (let i = 0; i <= 11; i++) { const a = i / 11 * 6.283, r = i & 1 ? 15 : 10; c.lineTo(Math.cos(a) * r, 6 + Math.sin(a) * r * 0.58); } c.fill(); }), 0, 0); const hh = 34 + 8 * Math.sin(t * 11 + h.u) + h.n * 5; const g = ctx.createLinearGradient(0, -hh, 0, 4); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(120,214,236,0.85)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.quadraticCurveTo(-5, -hh * 0.6, -13, -hh); ctx.quadraticCurveTo(0, -hh - 13, 13, -hh); ctx.quadraticCurveTo(5, -hh * 0.6, 6, 6); ctx.fill(); for (let i = 0; i < 5; i++) { const q = (t * 1.8 + i * 0.2) % 1, sd = i & 1 ? 1 : -1; _rsE(sd * (6 + q * 22), -hh + q * q * hh * 1.1 - 4, 4.4 - q * 1.6, 4.4 - q * 1.6, 'rgba(236,252,255,0.95)'); } ctx.restore(); }
+  if (st.crack) { const k = st.crack.k; ctx.strokeStyle = k > 0.5 && Math.sin(t * 24) > 0 ? '#ffe27a' : '#1c0f1c'; ctx.lineWidth = 3 + k * 4; ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = 0; i < 14 * k + 1; i++) ctx.lineTo(st.crack.u + (i & 1 ? 8 : -5), -78 + i * 11); ctx.stroke(); }
+}
+function rshipDraw(st) {
+  const s = st.s, t = G.clock, V = Cam.view(), [A, B, u] = rshipPal(st), L = RSHIP_LOOKS[B && u > 0.5 ? B : A], bottom = V.y + V.h, water = st.zn.k !== 'sky' || s.y > RSHIP.SEA - 900, night = A === 'gale' || A === 'kraken', see = (x, r) => x > V.x - r && x < V.x + V.w + r;
+  if (!st.demo) { JK.light(st, L.light); Lumen.mark(); } if (night && !st.demo) { for (const [a, b, r] of [[-316, 60, 190], [-24, 260, 170], [300, 40, 150]]) { if (a < st.edge || a === -24 && st.mast && st.mast.s === 'broken') continue; const [x, y] = rshipPos(st, a, b); Lumen.lamp(x, y, r, '#ffc27a', 0.7); } if (st.kr && st.kr.s !== 'calm') Lumen.lamp(s.x + st.kr.x, RSHIP.SEA - 200, 210, '#ffb060', 0.4); }
+  const lay = (dy, a, x1) => { if (!water) return; const f = x => rshipSea(st, x) + dy; rshipLay(rshipTex(A, 0), f, 0, 1, a, V.x, x1 || V.x + V.w, bottom); if (B) rshipLay(rshipTex(B, 0), f, 0, 1, a * u, V.x, x1 || V.x + V.w, bottom); }, land = V.x + V.w > RSHIP.shore - 100;
+  // clouds she is thrown through
+  if (st.sky) for (let i = 0; i < 9; i++) { const x = 23150 + i * 480, y = RSHIP.SEA - 420 - (i % 3) * 190 - Math.sin(i / 8 * 3.14) * 380; if (see(x, 330)) rshipPut(rshipSp('cloud' + (i < 2 ? 0 : i % 2 + 1), 660, 330, 330, 235, c => Brush.cloud(c, 0, 0, 470, i < 2 ? { lite: '#8fa4c4', mid: '#4a5c84', dark: '#222c50' } : { lite: '#fffaf2', mid: '#ffdcc6', dark: '#cf9fb6' }, 3 + i % 3), 1), x, y); }
+  if (st.gw && (st.gw.on || st.gw.t < 1.2)) { const g = st.gw, a = g.on ? clamp(g.t / 1.4, 0, 1) : 1, f = g.on ? 0 : clamp((s.x - 22150) / 260, 0, 1), k = (0.6 + 0.68 * _rshipE(a)) * (1 - f * 0.6), x = s.x - 346 - g.d * 0.55; ctx.save(); ctx.globalAlpha = 1 - f; ctx.translate(x, RSHIP.SEA + 26 + (1 - a) * 200 + f * 160); ctx.transform(1, 0, Math.sin(t * 1.6) * 0.05 - 0.02, 1, 0, 0); rshipPut(rshipSp('wave', 620, 590, 450, 500, RSART.wave, 1.4), 0, 0, k); ctx.restore(); for (let i = 0; i < 14 * a; i++) { const q = (t * 0.9 + i * 0.17) % 1; _rsE(x + 90 * k + q * 130, RSHIP.SEA - 330 * k + q * q * 260 + (i * 37) % 60, 6 - q * 3, 6 - q * 3, 'rgba(240,252,255,0.9)'); } }
+  if (st.kr && st.kr.s !== 'calm') rshipHead(st, t); else if (st.kr) for (let i = 0; i < 16; i++) { const q = (t * 0.8 + i * 0.19) % 1; ctx.strokeStyle = `rgba(220,246,255,${0.7 * (1 - q)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(s.x - 170 + (i * 53) % 360, RSHIP.SEA + 2 - (i % 4) * 6, 5 + q * 15, 2 + q * 4, 0, 0, 6.3); ctx.stroke(); }
+  if (st.whale) { const w = st.whale; if (w.blow) { const q = w.t - 4, h = clamp(q * 5, 0, 1) * 520 * clamp(2.6 - q, 0, 1); if (h > 4) { const g = ctx.createLinearGradient(0, RSHIP.SEA - h, 0, RSHIP.SEA); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(150,226,244,0.8)'); ctx.fillStyle = g; const X = w.x, W2 = 44 + Math.sin(t * 20) * 4; ctx.beginPath(); ctx.moveTo(X - W2 * 0.6, RSHIP.SEA); ctx.bezierCurveTo(X - W2 * 0.4, RSHIP.SEA - h * 0.6, X - W2, RSHIP.SEA - h * 0.9, X - W2 * 2.6, RSHIP.SEA - h); ctx.quadraticCurveTo(X, RSHIP.SEA - h - 70, X + W2 * 2.6, RSHIP.SEA - h); ctx.bezierCurveTo(X + W2, RSHIP.SEA - h * 0.9, X + W2 * 0.4, RSHIP.SEA - h * 0.6, X + W2 * 0.6, RSHIP.SEA); ctx.fill(); for (let i = 0; i < 16; i++) { const v = (t * 1.3 + i / 16) % 1, sd = i & 1 ? 1 : -1; _rsE(X + sd * (30 + v * 150), RSHIP.SEA - h + v * v * h * 0.8 - 20, 13 - v * 7, 13 - v * 7, 'rgba(255,255,255,0.9)'); } } } }
+  if (land) rshipShore(st, V, t, 0); lay(-7, 1, land ? RSHIP.shore + 330 : 0);
+  // rocks, the harbour wall, the chain: they stand in the ship's own line
+  for (const r of st.C.R) { if (!see(r.x, 200)) continue; const y = rshipSea(st, r.x); if (r.k === 'reef') { for (let i = -2; i < 3; i++) { const q = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.7); _rsE(r.x + i * 46, y + 6 - q * 5, 40 + q * 9, 12 + q * 5, 'rgba(240,253,255,0.85)'); } rshipPut(rshipSp('reef', 320, 200, 160, 150, RSART.reef), r.x, RSHIP.SEA + 2, 0.92); } else if (r.k === 'mole') { rshipPut(rshipSp('mole', 200, 260, 100, 190, RSART.mole), r.x, RSHIP.SEA + 6, 0.8); if (!st.lamp) rshipPut(rshipSp('light', 60, 70, 30, 60, RSART.light), r.x, RSHIP.SEA - 136, 0.8); } else { for (const d of [-90, 90]) rshipPut(rshipSp('gate', 80, 200, 40, 134, RSART.gate), r.x + d, RSHIP.SEA + 8, d < 0 ? 0.62 : 0.62); ctx.strokeStyle = '#241c2c'; ctx.lineWidth = 9; ctx.setLineDash([12, 7]); ctx.lineCap = 'round'; for (const [c, w] of [['#241c2c', 9], ['#8791a8', 5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(r.x - 84, RSHIP.SEA - 40); ctx.quadraticCurveTo(r.x, RSHIP.SEA - 6 + Math.sin(t * 2) * 4, r.x + 84, RSHIP.SEA - 40); ctx.stroke(); } ctx.setLineDash([]); } }
+  for (const c of st.crash) { if (!see(c.x, 200)) continue; if (!c.hit) rshipPut(rshipSp(c.k, 240, 230, 120, 140, RSART[c.k]), c.x, RSHIP.SEA + 2); } for (const e of st.C.E) if (e.k === 'crash' && !st.crash.some(c => c.x === e.x) && see(e.x, 200)) rshipPut(rshipSp(e.t, 240, 230, 120, 140, RSART[e.t]), e.x, RSHIP.SEA + 2);
+  if (!st.loose || st.t - st.loose < 0.4) { const [x, y] = rshipPos(st, 292, -8); ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 40, y + 20, x + 96, RSHIP.SEA - 42); ctx.stroke(); ctx.strokeStyle = '#e8cf98'; ctx.lineWidth = 4; ctx.stroke(); } if (V.x < 1000) { rshipPut(rshipSp('post', 60, 150, 30, 60, c => { Brush.beam(c, 0, 90, 0, -40, 20, '#7a5a48', 5); c.strokeStyle = '#e8cf98'; c.lineWidth = 5; for (const y of [-26, -20, -14]) { c.beginPath(); c.ellipse(0, y, 12, 4, 0, 0, 6.3); c.stroke(); } }), 908, RSHIP.SEA - 14); }
+  if (st.whale) { const w = st.whale, k = w.blow ? 1 - clamp((w.t - 6) / 2, 0, 1) : clamp((w.t - 0.4) / 1.6, 0, 1); ctx.save(); ctx.translate(w.x || s.x, (w.blow ? RSHIP.SEA + 86 : Math.max(s.y + 158, RSHIP.SEA - 60)) + (1 - k) * 220); ctx.rotate(w.blow ? 0 : s.a * 0.5); rshipPut(rshipSp('whale', 960, 290, 550, 122, RSART.whale, 1.2), 0, 0, 0.9); ctx.restore(); }
+  for (const c of st.C.C) { if (c.x < V.x - 20) continue; if (c.x > V.x + V.w + 20) break; if (st.got[c.i]) continue; ctx.save(); ctx.translate(c.x, c.y + Math.sin(t * 3 + c.x * 0.02) * 3); ctx.scale(1.25, 1.25); PICKUP_ART.doubloon(ctx, t + c.x * 0.004); ctx.restore(); }
+  // the ship and her crew
+  ctx.save(); st._m = ctx.getTransform(); ctx.translate(s.x, s.y); ctx.rotate(s.a); for (const a of st.arms) rshipArm(st, a, t, false); rshipShip(st, t);
+  if (st.mast && st.mast.s === 'fall') { const k = 0.4 + 0.4 * Math.sin(st.mast.t * 18); ctx.fillStyle = `rgba(200,30,30,${k * 0.6})`; ctx.beginPath(); ctx.ellipse(140, -76, 146, 9, 0, 0, 6.3); ctx.fill(); } for (const a of st.arms) if (a.k === 'slam' && a.s === 'up' && a.t > 0.2) { const k = clamp(a.t / 1.05, 0, 1); _rsE(a.u, -rshipDeck(a.u) - 1, 20 + k * 26, 5 + k * 4, `rgba(190,20,40,${0.25 + 0.5 * k})`); } for (const b of st.balls) { const k = b.t / b.T; _rsE(b.u, -rshipDeck(b.u) - 1, 44 - k * 14, 9 - k * 2, `rgba(190,20,30,${0.2 + 0.5 * k})`); ctx.strokeStyle = '#ffe9c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(b.u, -rshipDeck(b.u) - 1, 44 - k * 14, 9 - k * 2, 0, 0, 6.3); ctx.stroke(); }
+  for (const c of st.loot) { ctx.save(); ctx.translate(c.u, -(st.sky ? 72 : rshipDeck(c.u)) - c.h - 4); ctx.scale(1.15, 1.15); PICKUP_ART.doubloon(ctx, t + c.u * 0.01 + c.t); ctx.restore(); }
+  for (const b of st.barrels) { ctx.save(); ctx.translate(b.u, -rshipDeck(b.u) - b.h); if (!b.off) _rsE(0, 0, 18, 4, 'rgba(30,10,30,0.3)'); rshipBarrel(b, t); ctx.restore(); }
+  if (st.kr && st.kr.grab) { const g = st.kr.grab, c = st.cn[g.i], w = g.ow ? Math.sin(t * 50) * 5 : Math.sin(t * 9) * 2, k = clamp(g.t * 2, 0, 1); rshipTent(q => { const a = q * 15.5; return q < 0.45 ? [c.u + 70 * (1 - q / 0.45) + 20 + w, -60 - Math.sin(q / 0.45 * 2.3) * 170 * k] : [c.u + Math.cos(a) * 27 + w, -140 + (q - 0.45) * 108 + Math.sin(a) * 7]; }, 34, 11, 1, { hot: g.ow > 0 }); }
+  if (st.kr && st.kr.s === 'hug') { const k = _rshipE(clamp(st.kr.t / 0.6, 0, 1)); for (const [u0, sd] of [[-200, -1], [150, 1]]) rshipTent(q => [u0 + sd * 90 * Math.pow(1 - q, 2) + Math.sin(q * 6 + t * 5) * 4, 120 - 330 * k * Math.sin(q * 2.62) + q * 40], 64, 22, sd); }
+  for (const a of st.arms) rshipArm(st, a, t, true); for (const q of st.q) if (rshipOn(q)) rshipHero(st, q, t);
+  if (st.wash && st.wash.t > 1) { const w = st.wash.u === undefined ? 360 : st.wash.u; ctx.save(); ctx.globalAlpha = 0.94; for (let i = 0; i < 22; i++) { const q = i / 21, x = w + q * 190, h = (1 - q) * 62 + 9 * Math.sin(t * 15 + i); if (x < -320 || x > 330) continue; _rsE(x, -rshipDeck(x) - h * 0.42, 22, h * 0.6 + 4, i < 4 ? '#ffffff' : i & 1 ? 'rgba(224,248,255,0.85)' : 'rgba(150,216,236,0.75)'); } ctx.restore(); }
+  ctx.restore(); for (const b of st.balls) { const k = b.t / b.T, [x1, y1] = rshipPos(st, b.u, 0), x0 = rshipFar(st, b.x), y0 = V.y + b.y / Cam.z, r = 3 + k * k * 13, X = x0 + (x1 - x0) * k, Y = y0 + (y1 - y0) * k * k - Math.sin(k * 3.14) * 130; _rsE(X, Y, r + 2, r + 2, '#12101e'); _rsE(X, Y, r, r, '#3a4058'); _rsE(X + r * 0.3, Y - r * 0.34, r * 0.4, r * 0.3, '#c4cce0'); }
+  for (const b of st.shots) if (b.kr) { const k = b.t / b.T, [x0, y0] = rshipPos(st, b.u, 60), x1 = s.x + st.kr.x * 0.6 + b.u * 0.4, y1 = RSHIP.SEA - 180, X = x0 + (x1 - x0) * k, Y = y0 + (y1 - y0) * k - Math.sin(k * 3.14) * 34, r = 14 - 6 * k; _rsE(X, Y, r + 1.4, r + 1.4, '#12101e'); _rsE(X + r * 0.3, Y - r * 0.3, r * 0.4, r * 0.4, '#c4cce0'); }
+  for (const q of st.q) if (!rshipOn(q)) { if (q.s === 'sea' && q.wet || q.s === 'toss' && q.t < 0.5 && !st.beach) { const k = q.s === 'toss' ? q.t : 0; rshipPut(rshipSp('dolphin', 160, 100, 78, 56, RSART.dolphin), (q.s === 'toss' ? q.x0 : q.x) - 4, rshipSea(st, q.x) + 16 - Math.sin(k * 6.3) * 60 - (q.s === 'sea' ? 6 : 0), 0.9, k ? -0.8 + k * 3 : Math.sin(t * 6) * 0.08); } rshipHero(st, q, t); }
+  if (st.guns && st.kr && (st.kr.s === 'fight' || st.kr.s === 'gulp')) { ctx.save(); ctx.translate(V.x, V.y); ctx.scale(1 / Cam.z, 1 / Cam.z); for (const c of st.cn) rshipRing(st, c, Cam.sx(s.x + c.u), t, Cam.z, 0); ctx.restore(); }
+}
+function rshipShore(st, V, t, front) {
+  const x0 = Math.max(V.x, RSHIP.shore - 520), x1 = V.x + V.w, f = x => rshipSand(x) + (front ? 16 : -14), P = () => { ctx.beginPath(); ctx.moveTo(x0, V.y + V.h); for (let x = x0; x <= x1 + 14; x += 14) ctx.lineTo(x, f(x) + Math.sin(x * 0.02) * 3); ctx.lineTo(x1 + 14, V.y + V.h); ctx.closePath(); };
+  if (!front) for (let i = 0; i < 12; i++) { const x = RSHIP.shore + 280 + i * 176; if (x < V.x - 200 || x > x1 + 200) continue; if (i % 4 === 2) rshipPut(rshipSp('hut', 160, 150, 80, 135, RSART.hut), x, f(x) + 6, 1.15); else rshipPut(rshipSp('palm' + i % 3, 260, 300, 130, 280, c => Brush.tree(c, 0, 0, 230 + (i % 3) * 20, { leaf: ['#4fae52', '#5fb85a', '#3f9e58'][i % 3], trunk: '#a87a52' }, i + 2, 'palm'), 1.2), x, f(x) + 10, 1, 0); }
+  const g = ctx.createLinearGradient(0, RSHIP.SEA - 70, 0, RSHIP.SEA + 130); g.addColorStop(0, front ? '#ffe4a4' : '#fff0c0'); g.addColorStop(1, front ? '#d9a062' : '#e8bc7a'); P(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(255,250,224,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = x0; x <= x1 + 14; x += 14) ctx.lineTo(x, f(x) + Math.sin(x * 0.02) * 3); ctx.stroke();
+  for (let i = Math.floor(x0 / 47); i < x1 / 47; i++) { const h = hash(i, front ? 5 : 9) >>> 0, x = i * 47 + h % 30, y = f(x) + 12 + h % (front ? 60 : 9); if (h % 9 === 0) { ctx.save(); ctx.translate(x, y); (h % 2 ? PSEA.shell(ctx, 0, 0, 13, '#ffc9b0', h % 7) : PSEA.star(ctx, 0, 0, 11, '#ff8a5c', h % 5)); ctx.restore(); } else { ctx.fillStyle = 'rgba(190,130,80,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, 5 + h % 14, 1.7, 0, 0, 6.3); ctx.fill(); } }
+  if (!front) { const x = RSHIP.end + 490, y = f(x) + 12; rshipPut(rshipSp('hoard', 420, 190, 210, 170, c => { PSEA.hoard(c, 0, 0, 380, 104, 5); PSEA.chest(c, -96, -36, 92, 1); PSEA.chest(c, 104, -30, 78, 1); for (let i = 0; i < 7; i++) PSEA.gem(c, -140 + i * 47, -18 - (i % 3) * 22, 11, PSEA.GEM[i % 4]); }, 1.3), x, y); for (let i = 0; i < 7; i++) { const a = RSHIP.end + 250 + i * 88 + (i > 1 ? 60 : 0), h = Math.abs(Math.sin(t * 5 + i * 1.3)) * (st.done ? 22 : 4); PSEA.crab(a, f(a) + 14 - h, 21, t + i, { up: st.done || i % 2, col: ['#ff6a45', '#ffa03c', '#e8506a'][i % 3] }); } for (let i = 0; i < 3; i++) { const a = RSHIP.end + 310 + i * 190; if ((st.beach || st.done) && !st.demo) Lumen.lamp(a, f(a) - 60, 120, '#ffd890', 0.25); } }
+}
+function rshipTop(st) {
+  const s = st.s, t = G.clock, V = Cam.view(), [A, B, u] = rshipPal(st), bottom = V.y + V.h, land = V.x + V.w > RSHIP.shore - 100, storm = st.rain || (st.sky && st.sky.t < 1);
+  // spray along the hull, then the water in front of her
+  if (!st.sky && s.vx > 40 && !s.air && s.x < RSHIP.shore) { const k = clamp(s.vx / 200, 0, 1.4); for (let i = 0; i < 10; i++) { const q = (t * 1.7 + i * 0.1) % 1, [x, y] = rshipPos(st, 292 - q * 90, -rshipDeck(292) - 8); _rsE(x + q * 26, y - Math.sin(q * 3.14) * 30 * k + 6, 15 * k * (1 - q * 0.6), 11 * k * (1 - q * 0.6), i & 1 ? 'rgba(255,255,255,0.92)' : 'rgba(214,244,250,0.8)'); } for (let i = 0; i < 12; i++) { const x = s.x + 240 - i * 48, y = rshipSea(st, x) + 9; _rsE(x + Math.sin(t * 4 + i) * 6, y, 27 + 6 * Math.sin(t * 5 + i * 2), 6 * k + 2, 'rgba(240,253,255,0.7)'); } for (let i = 0; i < 8; i++) { const x = s.x - 300 - i * 44, y = rshipSea(st, x) + 6; _rsE(x, y, 28 - i * 2, 5 - i * 0.4, `rgba(240,253,255,${0.7 - i * 0.08})`); } }
+  const f = x => rshipSea(st, x) + 13; if (!st.sky || s.y > RSHIP.SEA - 900) { const x1 = land ? RSHIP.shore + 240 : V.x + V.w; rshipGlass(0.88, () => { rshipLay(rshipTex(A, 0), f, 0, 1.15, 1, V.x, x1, bottom); if (B) rshipLay(rshipTex(B, 0), f, 0, 1.15, u, V.x, x1, bottom); }); if (land) rshipShore(st, V, t, 1); }
+  // life: gulls ride along, dolphins leap by the bow
+  if (st.zn.k === 'sea' || st.zn.k === 'cove') for (let i = 0; i < 2; i++) { const q = (t * 0.42 + i * 0.16) % 1.7, x = s.x + 372 + i * 70 + (q - 0.5) * 210; if (q < 1 && !s.air && !st.whale && x < RSHIP.shore) { const y = rshipSea(st, x) + 34 - Math.sin(q * 3.14) * 78; rshipPut(rshipSp('dolphin', 160, 100, 78, 56, RSART.dolphin), x, y, 0.8, -0.9 + q * 1.8); if (q < 0.1 || q > 0.9) for (let j = -2; j < 3; j++) _rsE(x + j * 9, rshipSea(st, x) + 20 - (3 - Math.abs(j)) * 4, 7, 7, 'rgba(255,255,255,0.85)'); } }
+  if (storm && !reduceMotion) { ctx.strokeStyle = 'rgba(206,226,246,0.42)'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i < 90; i++) { const h = hash(i, 3) >>> 0, q = (t * (1.7 + (h % 7) * 0.1) + (h % 100) / 100) % 1, x = V.x + ((h >>> 3) % 1000) / 1000 * V.w * 1.3 - q * V.w * 0.2, y = V.y + q * V.h * 1.1 - 30; ctx.moveTo(x, y); ctx.lineTo(x - 11, y + 44); } ctx.stroke(); }
+  if (st.sky) { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineCap = 'round'; for (let i = 0; i < 16; i++) { const h = hash(i, 8) >>> 0, q = (t * 1.6 + (h % 100) / 100) % 1; ctx.lineWidth = 1.4 + h % 3; const x = V.x + V.w * (1.1 - q * 1.3), y = V.y + (h >>> 4) % 1000 / 1000 * V.h; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70 + h % 60, y - (0.5 - st.sky.t / RSHIP_SKY) * 60); ctx.stroke(); } }
+}
+function rshipHud(st) {
+  HUD.count(0, c => { c.save(); c.scale(1.1, 1.1); PICKUP_ART.doubloon(c, 0); c.restore(); }, st.coins, 0); if (st.done || G.mode !== 'play') return; const s = st.s, at = q => { const [x, y] = rshipPos(st, q.u, q.h + 26); return { at: [x, y - 26] }; }, call = st.call, kr = st.kr;
+  for (const q of st.q) { if (!rshipOn(q) || q.stun > 0 || q.flat > 0) continue; const arm = st.arms.find(a => a.s === 'lie' && Math.abs(a.u - q.u) < 90), can = st.guns && q.at === 'can' && st.cn.find(c => Math.abs(c.u - q.u) < 36);
+    if (st.wash && st.wash.t < 1.7 && !q.brace) HUD.prompt(q.k, 'down', 'Hang on!', at(q)); else if (call && call.k === 'back' && rshipBack(q.u) < 0.9) HUD.prompt(q.k, 'left', 'To the back!', at(q)); else if (call && call.k === 'front' && rshipFront(q.u) < 0.9) HUD.prompt(q.k, 'right', 'To the front!', at(q)); else if (call && call.k === 'run' && q.u < st.edge + 190) HUD.prompt(q.k, 'right', 'Run!', at(q));
+    else if (arm || (kr && kr.grab && Math.abs(st.cn[kr.grab.i].u - q.u) < 60)) HUD.prompt(q.k, 'act', 'Whack it!', at(q)); else if (q.at === 'hole') HUD.prompt(q.k, 'act', 'Hammer!', at(q)); else if (can && can.hot <= 0) { const now = kr ? kr.s === 'gulp' || Math.abs(kr.x - can.u) < 92 : st.C.T.some(T => !st.tg[T.seed].hit && Math.abs(rshipFar(st, T.x) - s.x - can.u) < 70); if (now) HUD.prompt(q.k, 'act', kr && kr.s === 'gulp' ? 'Both at once!' : 'Fire!', at(q)); }
+    else if (s.x < 3200 && st.barrels.some(b => Math.abs(b.u - q.u) < 120 && (b.u - q.u) * b.vu < 0)) HUD.prompt(q.k, 'jump', 'Hop over', at(q)); else if (st.t > 0.4 && st.t < 6 && !q.moved) HUD.prompt(q.k, ['left', 'right'], 'Run', at(q)); }
+  // empty cannons call for a gunner; holes for a hammer
+  if (st.guns) for (const c of st.cn) if (!st.q.some(q => rshipOn(q) && Math.abs(q.u - c.u) < 60)) { const [x, y] = rshipPos(st, c.u, 92); HUD.point(x, y); }
+  if (kr && (kr.s === 'fight' || kr.s === 'gulp')) { HUD.meter(480, 40, 210, clamp(1 - kr.hits / 8, 0, 1), '#e2574c'); }
+}
+// the whole picture for the preview: the ship as st has it, seen by a camera of its own (scene paints the far backdrop)
+function rshipShow(st, cam, t, scene) {
+  const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
+  try { rshipBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); rshipDraw(st); rshipTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
+}
+Object.assign(MODES.runship, { backdrop() { if (artPlain()) return false; return rshipBackdrop(G.mst); }, draw() { rshipDraw(G.mst); }, drawTop() { rshipTop(G.mst); }, hud() { rshipHud(G.mst); } });

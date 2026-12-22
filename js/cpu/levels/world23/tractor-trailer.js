@@ -2,64 +2,30 @@
 'use strict';
 
 (() => {
-  /* 23-1 Tractor & Trailer (MODES.haytractor): G.mst.drive says who drives this field; the other catches on the wagon.
-     Both jobs read MODES.haytractor.plan(st), the same plan the prompts and the HUD chips read.
-     DRIVER: a simple speed controller toward plan.vWant (gas when slower, ▼ to brake, ◀ only to back up). The plan's
-     speed is the field's pace (what the tossers aim for), slowed under a bump's safe speed just before the wagon rolls
-     over it, backed up or crept forward to put a spilled or missed item under the wagon, and 0 behind sheep or geese.
-     It honks when the plan says (sheep or geese ahead, a crow coming or pecking), at most every 0.6 s.
-     CATCHER: walks to plan.uWant (where along the wagon the next toss will come down, found by stepping the item's
-     flight forward with the wagon at its current speed), jumps when the plan says (high bales from the baler), holds the
-     load when a hard bump is about to roll under the wagon and no catch comes first, and stands over a lying item while
-     the wagon is slow so it gets scooped up.
-     The one shortcut: a lying item the pair hasn't scooped after a while (6 s, 10 s with a person) is marked skip on the
-     level state, so the plan, the prompts and both seats move on together.
-     It can't finish a field alone: as the catcher it can't move the tractor, and as the driver it stops when the person
-     has pressed nothing for 15 s (the level's "Taking a break"), and the shared idle stop (CPU.idleStop) stops it too.
-     In 1-player mode it says short things ("Catch that one!", "Slow down, a bump!", "Honk at the sheep!"). Team brains always
-     play at full skill. */
-  const M = () => MODES.haytractor;
-
+  /* 23-1 Tractor & Trailer. The driver holds the gas, hops what lies on the road, honks at sheep and crows, eases off before
+     a jump that is too fast, keeps the wagon under the combine's spout, and inside the twister flies to the king first. Bo
+     runs to whatever is about to fall off or fly past and forks it back, and lies on the load when it shakes. */
   cpuBrain('haytractor', {
-    reset(S) { S.honkCd = 0; S.scoop = null; S.scoopT = 0; },
+    reset(S) { S.hop = 0; S.act = 0; S.lie = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.c || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), human = !info.partnerCpu, tr = st.tr, c = st.cat;
-      // a lying item nobody manages to scoop is skipped after a while
-      if (pl.scoop) {
-        if (S.scoop !== pl.scoop) { S.scoop = pl.scoop; S.scoopT = 0; }
-        S.scoopT += dt;
-        if (S.scoopT > (human ? 10 : 6)) pl.scoop.skip = true;
-      } else S.scoop = null;
-      if (p.id === st.drive) {
-        const dv = pl.vWant - tr.v;
-        if (dv > 6) out.right = true;
-        else if (dv < -6) { if (pl.vWant < 0 && tr.v <= 2) out.left = true; else out.down = true; }
-        if (S.honkCd > 0) S.honkCd -= dt;
-        if (pl.honk && S.honkCd <= 0 && tr.honkCd <= 0) { out.act = 'tap'; S.honkCd = 0.6; }
-        if (human) {
-          if (pl.cWhy === 'jump' && pl.jumpSoon) cpuSay(p, 'Jump for it!', 1.4);
-          else if (pl.cWhy === 'catch' && Math.abs(pl.uWant - c.u) > 30 && pl.catchT < 1.2) cpuSay(p, 'Catch that one!', 1.2); // (no left/right here: a bubble outlives the move, the prompt shows the way)
-          else if (pl.holdNow && !c.hold) cpuSay(p, 'Bump! Hold on!', 1.4);
-          else if (pl.dWhy === 'back' || pl.dWhy === 'creep') cpuSay(p, 'I\'ll back up. Scoop it!', 1.8);
-          else if (st.wob > 0.7) cpuSay(p, 'The load is wobbly!', 1.4);
-        }
-        return out;
+      const out = {}, st = info.mst; if (!st || !st.T || info.intro || st.fail || st.ph === 'win' || st.ph === 'top') return out; const R = RIDE, C = st.C, f = st.f, x = st.T.x, v = st.v; S.hop = Math.max(0, S.hop - dt); S.act = Math.max(0, S.act - dt); S.lie = Math.max(0, S.lie - dt); const act = t => { if (S.act <= 0) { S.act = t; out.act = 'tap'; } };
+      if (p.id === 0) {
+        if (st.ph === 'air') { const A = st.air, W = [st.W.x, st.W.y - 110], L = A.o.filter(q => q.load && q.z > -0.75), K = L.find(q => q.kind === 'king'), q = K || L.sort((a, b) => Math.hypot(a.x - W[0], a.y - W[1]) - Math.hypot(b.x - W[0], b.y - W[1]))[0]; if (!q) return out; const lead = q.x - Math.sin(q.ph) * q.r * q.v * 0.25, dx = clamp(lead, C.eye - 330, C.eye + 330) - W[0] - A.vx * 0.3, dy = q.y + 24 - W[1] - A.vy * 0.3; if (dx > 26) out.right = true; else if (dx < -26) out.left = true; if (dy < -22) out.up = true; else if (dy > 22) out.down = true; return out; }
+        // how fast
+        let want = 460; if (st.para) { const q = st.fly.filter(k => k.hang && k.y > st.W.y - 220).sort((a, b) => a.y - b.y)[0]; want = q ? (q.x - st.W.x > (q.y - st.W.y + 120) / 190 * 210 ? 460 : 60) : 460; } const cb = st.combine; if (cb && cb.x < cb.x1 && cb.x > x - 900) { const d = cb.x + 20 - st.W.x; want = clamp(cb.v + d * 1.5, 120, 460); } const tq = C.toss.find(q => q.n < q.items.length && st.W.x > q.x - 420 && st.W.x < q.x + 330); if (tq && !st.tw) want = Math.min(want, 270); if (st.baler) want = Math.min(want, 330);
+        if (v < want) out.right = true; else if (v > want + 40) out.left = true;
+        // what lies on the road
+        const lead = 96 + Math.max(0, v) * 0.1; for (const k of C.things) { if (k.hit || k.gone || k.x < x + 40 || k.x > x + 620) continue; const w = k.k === 'mud' ? k.w / 2 : 14; if (['log', 'tree', 'mud'].includes(k.k) || (k.k === 'drop' && k.on)) { if (k.x - w - x < lead && k.x - w - x > 60 && S.hop <= 0 && v > 90) { S.hop = 0.3; } } if (k.k === 'sheep' && k.x - x < 430 && st.horn <= 0) act(0.7); } if (S.hop > 0.1) out.jump = true;
+        if (st.crow.some(c => c.st === 'sit' && c.t > 0.8) && st.horn <= 0) act(1.4); return out;
       }
-      // the catcher
-      const du = pl.uWant - c.u;
-      if (!pl.holdNow) { if (du > 5) out.right = true; else if (du < -5) out.left = true; }
-      if (pl.jumpNow && !c.air) out.jump = 'tap';
-      if (pl.holdNow) out.act = true;
-      if (human) {
-        if (pl.dWhy === 'bump' && tr.v > pl.vWant + 20) cpuSay(p, 'Slow down, a bump!', 1.5);
-        else if (pl.honk) cpuSay(p, st.birds.some(b => b.st === 'peck' || b.st === 'in') ? 'Honk at the crow!' : 'Honk! They\'re in the way!', 1.6);
-        else if (pl.dWhy === 'back' && tr.v > -20) cpuSay(p, 'Back up! I can scoop it!', 1.6);
-        else if (pl.dWhy === 'pace' && tr.v < st.c.pace - 60 && st.c.tossers.some(t => t.i < t.items.length && Math.abs(t.x - tr.s) < 700)) cpuSay(p, 'Faster! Keep the pace!', 1.5);
-        else if (pl.dWhy === 'pace' && tr.v > st.c.pace + 70) cpuSay(p, 'Not so fast!', 1.4);
-      }
-      return out;
+      // Bo
+      const B = st.bo, go = (tx, m = 14) => { const d = tx - B.x; if (Math.abs(d) < m) return true; out[d > 0 ? 'right' : 'left'] = true; return false; }; const [bx, by] = R.toW(st, B.x, B.y - 34);
+      let T = null, best = 1e9; for (const q of st.fly) { if (q.lie || q.got) continue; const [lx, ly] = R.toL(st, q.x + (q.vx - v) * 0.12, q.y + q.vy * 0.12), miss = Math.abs(lx) > 150 || q.off; if (ly < -300 || ly > 60 || !miss || Math.abs(lx) > 330) continue; if (Math.hypot(q.x - bx, q.y - by) < 150 && B.cd <= 0) { out.act = 'tap'; return out; } const s = Math.abs(lx - B.x); if (s < best) { best = s; T = lx; } }
+      for (const c of st.crow) if (c.st !== 'off' && Math.hypot(c.x - bx, c.y - by) < 105 && B.cd <= 0) { act(0.45); return out; } for (const c of st.crow) if (T === null && (c.st === 'sit' || c.st === 'lift') && c.b) T = c.b.x;
+      if (T === null) for (const b of st.load.b) if (b.im && (Math.abs(b.x) > 166 || (b.y < -130 && Math.abs(b.x) > 120))) { T = b.x; if (Math.abs(b.x - B.x) < 80) { if (B.cd <= 0) act(0.5); B.face !== Math.sign(b.x - B.x) && go(b.x, 2); return out; } }
+      if (st.air) { for (const q of st.air.o) if (q.kind === 'cow' && q.z > 0.1 && Math.hypot(q.x - bx, q.y - by) < 130) { act(0.5); return out; } go(0, 60); return out; }
+      const shake = st.gust !== 0 || st.air0 > 0.06 || (st.tw && x - st.tw.x < 520) || C.gaps.some(g => g.x0 > st.W.x + 60 && g.x0 - st.W.x < 340); if (shake && T === null) S.lie = 0.35; if (S.lie > 0) { const K = st.load.b.find(b => b.kind === 'king'); if (B.on && (!K || Math.abs(K.x - B.x) < 120 || go(K.x, 100))) out.down = true; return out; }
+      if (T !== null) go(clamp(T, -160, 156)); else go(Math.sin(G.clock * 0.6) * 60, 40); return out;
     },
   });
 })();

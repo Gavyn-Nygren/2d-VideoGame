@@ -2,101 +2,52 @@
 'use strict';
 
 (() => {
-  /* The computer is the other eater. It presses the same buttons a person does: a fresh action press bites, a fresh
-     ▲ (jump) gulps.
-     What it reads: what is on screen for its own eater: the cheek ring (how full its cheeks are and the clap circle,
-     so when the next clap comes), its hiccup jar, its plate. It never reads the other player's buttons.
-     Biting: it keeps a steady munch with a gap between bites (Hard about 0.26 s, Normal 0.31 s, Easy 0.56 s, each
-       with a little wobble) and never bites with full cheeks or while it is swallowing. Hard and Normal also watch
-       the hiccup jar and wait when one more bite could fill it.
-     Gulping: it plans a gulp for the next clap once its cheeks hold enough (Hard 1 bite, Normal 2, Easy 3) and presses
-       ▲ at the clap plus a timing error (Hard about ±0.045 s, Normal ±0.08 s, Easy ±0.18 s and a bit late), so Hard
-       nearly always gets the GULP!, Easy often gets a "Glug!".
-     Mistakes (Easy, a little Normal): over-excited bursts of fast bites (Easy about once every 7 s: 3-5 bites
-       0.12-0.17 s apart, which often brings the hiccups), forgetting a clap (Easy one in four, Normal one in twenty)
-       and short lapses with hands off. Easy is tuned so a calm kid beats it most rounds and a slow or random-pressing
-       young kid still takes about a quarter of the rounds (tools/w23/pieeat-break.js).
-     It keeps playing if the person walks away (noIdleStop: the person just loses those rounds).
-     It talks (1-player mode only) in short bubbles: "Nom nom!", "Hic!", "Yum!", "Good munching!". */
+  /* The computer is the other eater and presses what a person does: ◀ ▶ to slide (or to steady its tower), the action held
+     to dive in, ▲ to spit a stone. It sees what is on the screen: the pies, its breath, whether your face is up.
+     Every dive it picks how little breath it dares to come up with. Hard dares nearly everything and seldom runs out, Normal
+     comes up earlier, Easy much earlier and now and then forgets to breathe at all. Easy also aims badly at flying pies,
+     lets its tower lean further before it pushes, and seldom spits. */
   const SK = {
-    easy: { gap: 0.56, gapSd: 0.09, need: 3, jit: 0.18, bias: 0.04, burst: 0.15, burstN: [3, 5], burstGap: [0.12, 0.17], forget: 0.25, lapse: 0.1, lapseT: 0.9, watch: false },
-    normal: { gap: 0.31, gapSd: 0.035, need: 2, jit: 0.08, bias: 0.02, burst: 0.035, burstN: [2, 4], burstGap: [0.15, 0.2], forget: 0.05, lapse: 0.03, lapseT: 0.6, watch: true },
-    hard: { gap: 0.26, gapSd: 0.01, need: 1, jit: 0.045, bias: 0.01, burst: 0, burstN: [0, 0], burstGap: [0.2, 0.2], forget: 0.03, lapse: 0, lapseT: 0, watch: true },
+    easy: { stop: 0.46, sd: 0.12, go: 0.98, forget: 0.12, aim: 40, late: 0.24, miss: 0.42, spit: 0.25, duck: 0, lean: 0.21, calm: 0.09, think: 0.8, rest: 1.1 },
+    normal: { stop: 0.25, sd: 0.07, go: 0.92, forget: 0.04, aim: 20, late: 0.1, miss: 0.15, spit: 0.8, duck: 0.35, lean: 0.14, calm: 0.13, think: 0.35, rest: 0.34 },
+    hard: { stop: 0.12, sd: 0.03, go: 0.8, forget: 0.006, aim: 8, late: 0.03, miss: 0.03, spit: 2.6, duck: 0.8, lean: 0.09, calm: 0.16, think: 0.18, rest: 0 },
   };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
-  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;
-  const T = () => MODES.pieeat.test;
+  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5, LIKE = { gold: 2.4, chilli: 0.9, soap: 0 };
+
+  // the best spot of a pie for a mouth at x
+  function spot(q, x, lo, hi, far, no) { let b = null, s = -1e9; const a = Math.max(lo, q.x - q.w * q.z / 2 + 24), z = Math.min(hi, q.x + q.w * q.z / 2 - 24); for (let X = a; X <= z; X += 14) { const v = PIE.mean(q, X, 26) - Math.abs(X - x) * far - (no ? no(X) : 0); if (v > s) { s = v; b = X; } } return b; }
 
   cpuBrain('pieeat', {
-    // the computer eats on by itself; a person who walked away just loses the rounds (nothing gets stuck)
     noIdleStop: true,
     bubbleHidden: true,
-    bubblePos(p) { return { x: p.x + p.w / 2, y: 196 }; },
-    reset(S) { S.pl = null; },
+    bubblePos(p) { const st = G.mst; return st && st.e ? { x: st.e[p.id].x, y: PIE.mouthY(st, st.e[p.id]) - st.R.sc * 24 } : { x: p.x, y: p.y }; },
+    reset(S) { S.e = null; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, m = G.match;
-      if (!st || !st.pl || !m) return out;
-      const sk = skOf(info.skill), me = st.pl[p.id], q = T().PIEEAT;
-      if (S.pl !== st.pl) {
-        S.pl = st.pl; S.nextBite = sk.gap * (0.6 + Math.random() * 0.8); S.gulpAt = null; S.planClap = -1; S.burst = 0;
-        S.lapse = 0; S.saidEnd = false; S.lastHic = me.hicN; S.lastStreak = 0; S.biteT = 9;
+      const out = {}, st = info.mst, P = PIE; if (!st || !st.e) return out; const me = st.e[p.id], ot = st.e[1 - p.id], sk = skOf(info.skill), m = G.match, R = st.R;
+      if (S.e !== me) { S.e = me; S.stop = sk.stop; S.rest = 0.1 + sk.rest * Math.random(); S.x = null; S.t = 0; S.f = null; S.said = 0; S.aimed = {}; }
+      if (info.frozen) { if (m && m.phase === 'end' && m.end && !S.said) { S.said = 1; if (m.end.winner === p.id) cpuSay(p, 'Buuurp! Pardon me.'); else if (m.end.winner === o.id) cpuSay(p, 'So... full...'); } return out; }
+      if (me.stun > 0) { S.rest = 0.05 + Math.random() * sk.rest; S.x = null; return out; } S.t -= dt; S.rest -= dt;
+      const go = (x, near = 7) => { const d = x - me.x; if (Math.abs(d) > near) { if (d < 0) out.left = true; else out.right = true; } return Math.abs(d); }, under = P.under(st, me);
+      // in the pie: stay until the breath is as low as it dares
+      const deep = me.dt > 0 || (me.dk > 0.2 && S.held), dive = () => { S.held = true; S.stop = Math.random() < sk.forget ? -1 : Math.max(0.03, sk.stop + gauss() * sk.sd); };
+      // a stone, when the other one's face is up
+      const spit = () => { if (me.ammo > 0 && me.spitT <= 0 && me.dk < 0.3 && ot.dk < 0.25 && ot.stun <= 0.1 && (R.k !== 'giant' || Math.abs(P.mouthY(st, ot) - P.mouthY(st, me)) < 44) && Math.random() < sk.spit * dt * (ot.air < 0.7 ? 3 : 1)) out.jump = 'tap'; };
+      if (st.shots.some(s => s.k !== me.k && !s.hit && Math.abs(s.x - me.x) < 260 && (me.x - s.x) * s.vx > 0) && R.k !== 'tower') { if (S.saw === undefined) S.saw = Math.random() < sk.duck; if (S.saw && me.air > 0.12) { out.act = true; return out; } } else S.saw = undefined;
+
+      if (R.k === 'tower') {
+        const T = me.tw; if (!T || T.fall || T.n <= 0) { S.held = false; return out; } const e = T.th + T.om * 0.55; if (Math.abs(e) > (S.push ? sk.lean * 0.4 : sk.lean)) { S.push = 1; if (e > 0) out.left = true; else out.right = true; } else S.push = 0;
+        if (S.held) { if (me.air < S.stop || Math.abs(e) > sk.lean + 0.17) { S.held = false; S.rest = 0.05 + sk.rest * Math.random(); } else out.act = true; } else { spit(); if (S.rest <= 0 && me.air > sk.go * 0.8 && Math.abs(e) < sk.calm) { dive(); out.act = true; } } return out;
       }
-      if (info.frozen) {
-        if (m.phase === 'end' && m.end && !S.saidEnd) {
-          S.saidEnd = true;
-          if (m.end.winner === p.id) cpuSay(p, 'Yum! I win!');
-          else if (m.end.winner === o.id) cpuSay(p, 'Good munching!');
-        }
-        return out;
-      }
-      if (me.done || st.ph !== 'eat') return out;
-      if (me.hicN > S.lastHic) { S.lastHic = me.hicN; cpuSay(p, 'Hic! Oops!'); }
-      if (me.streak >= 3 && me.streak > S.lastStreak && Math.random() < 0.4) cpuSay(p, 'Nom nom!');
-      S.lastStreak = me.streak;
-      S.biteT += dt;
-      // a lapse: hands off for a moment (Easy, a little Normal)
-      if (S.lapse > 0) { S.lapse -= dt; return out; }
-      if (sk.lapse && Math.random() < sk.lapse * dt) { S.lapse = sk.lapseT * (0.6 + Math.random() * 0.8); return out; }
-      const per = T().per(st), ph = st.bph;
-      // the next clap: how soon (s) and its number
-      const nextN = Math.max(1, Math.floor(ph) + 1), toClap = (nextN - ph) * per;
-      const busy = me.hicT > 0 || me.gulpT > 0;
-      // the gulp: plan one for the next clap once the cheeks hold enough (or will by then)
-      if (S.planClap !== nextN && S.gulpAt == null) {
-        const willHave = me.cheeks + Math.max(0, Math.floor((toClap - 0.05) / Math.max(0.12, sk.gap)));
-        const enough = me.cheeks >= sk.need || Math.min(q.cap, willHave) >= sk.need || (me.left <= 0 && me.cheeks > 0);
-        if (enough && toClap < 0.6) {
-          S.planClap = nextN;
-          if (Math.random() < sk.forget) S.gulpAt = null;
-          else S.gulpAt = st.rt + toClap + sk.bias + gauss() * sk.jit;
-        }
-      }
-      if (S.gulpAt != null && st.rt >= S.gulpAt) {
-        S.gulpAt = null;
-        if (!busy && me.cheeks > 0) out.jump = 'tap';
-      }
-      // a burst of over-excited bites (Easy, a little Normal)
-      if (S.burst <= 0 && sk.burst && Math.random() < sk.burst * dt && me.cheeks < q.cap) {
-        S.burst = sk.burstN[0] + Math.floor(Math.random() * (sk.burstN[1] - sk.burstN[0] + 1));
-      }
-      // biting
-      if (!busy && me.left > 0 && me.swapT <= 0 && !out.jump) {
-        const gap = S.burst > 0 ? sk.burstGap[0] + Math.random() * (sk.burstGap[1] - sk.burstGap[0]) : S.nextGap || sk.gap;
-        let ok = S.biteT >= gap && (me.cheeks < q.cap || (S.burst > 0 && !sk.watch));
-        // careful eaters: don't bite when a gulp is due right now, or when the jar could fill
-        if (ok && sk.watch) {
-          let add = 0;
-          for (const [g, a] of q.fast) if (S.biteT < g) { add = a; break; }
-          if (me.H + add > 0.88) ok = false;
-          if (me.cheeks >= q.cap) ok = false;
-          if (S.gulpAt != null && S.gulpAt - st.rt < 0.04) ok = false;
-        }
-        if (ok) {
-          out.act = 'tap'; S.biteT = 0; S.nextGap = Math.max(0.1, sk.gap + gauss() * sk.gapSd);
-          if (S.burst > 0) S.burst--;
-        }
-      }
-      return out;
+      if (deep) { const q = under; if (!q || me.air < S.stop) { S.held = false; S.x = null; S.rest = 0.04 + sk.rest * Math.random(); return out; } out.act = true; if (R.k === 'last' && Math.abs(me.x - P.CX) > 14) { if (me.x > P.CX) out.left = true; else out.right = true; } else if (P.mean(q, me.x, 24) < (R.k === 'giant' ? 22 : 13)) { const l = P.mean(q, me.x - 46, 26), r = P.mean(q, me.x + 46, 26); if (Math.max(l, r) < 4 && P.top(q, me.x) < 5) { S.held = false; out.act = false; S.x = null; return out; } if (l > r + 2) out.left = true; else if (r > l + 2) out.right = true; } if (R.k === 'ride' && (Math.abs(q.x - P.CX) > 372 || q.kind === 'soap')) { S.held = false; out.act = false; } return out; }
+      S.held = false; spit(); const ready = S.rest <= 0 && me.air > sk.go;
+
+      if (R.k === 'storm') { // the flying pie it can still get to, or one that flopped on the table
+        let b = null, v = 0; for (const f of st.fl) { const left = f.T - f.t, d = Math.abs(f.x - me.x); if (S.aimed[f.n] === undefined) S.aimed[f.n] = Math.random() < sk.miss ? 99 : gauss() * sk.aim; if (f.bad || left < -0.05 || S.aimed[f.n] === 99 || d / 380 > left + 0.05) continue; const w = (LIKE[f.kind] || 1) * 100 - left * 24 - d * 0.08 - (Math.abs(ot.x - f.x) < d - 40 ? 26 : 0); if (w > v) { v = w; b = f; } }
+        const bad = st.fl.find(f => f.bad && f.T - f.t < 0.9 && Math.abs(f.x - me.x) < 78); if (b) { const d = go(b.x + S.aimed[b.n], 12); if (b.T - b.t < 0.34 - sk.late * 0.4 && d < 90) out.act = true; } else if (bad && sk.miss < 0.3) go(me.x + (me.x > bad.x ? 90 : -90)); else { const q = st.pies.filter(z => z.left > 0.15).sort((a, z) => Math.abs(a.x - me.x) - Math.abs(z.x - me.x))[0]; if (q) { if (go(q.x, 26) < 30 && ready) { dive(); out.act = true; } } else go(P.CX + (me.k ? 90 : -90), 40); } return out; }
+      if (R.k === 'ride') { let b = null, v = 0; for (const q of st.pies) { const like = LIKE[q.kind] === undefined ? 1 : LIKE[q.kind]; if (!like || q.left < 0.08 || q.s < 0.15) continue; const x = q.x + q.vx * 0.35; if (Math.abs(x - P.CX) > 330) continue; const w = like * (0.4 + q.left) * 100 - Math.abs(x - me.x) * 0.22 - (Math.abs(ot.x - x) < 70 ? 34 : 0) - (q.back ? 20 : 0); if (w > v) { v = w; b = q; } } if (b) { const x = spot(b, me.x, me.lo, me.hi, 0.06) || b.x, d = go(x + b.vx * 0.12, 9); if (d < 30 && ready && !b.back && under === b) { dive(); out.act = true; } } else go(P.CX + (me.k ? 100 : -100), 40); return out; }
+      const q = R.k === 'dunk' ? st.pies.find(z => z.k === me.k) : st.pies[0]; if (!q || q.slide) return out;
+      if (S.x === null || S.t <= 0) { S.t = sk.think * (2 + Math.random()); if (R.k === 'last') S.x = P.CX + (me.k ? 6 : -6); else if (R.k === 'giant') { S.x = spot(q, me.x, me.lo, me.hi, 0.14, X => { let n = Math.abs(ot.x - X) < 100 ? 40 : 0; for (const s of st.bake) if (!s.got) { const d = Math.abs(s.x - X); if (d < 34) n -= s.k === 'gold' ? 46 : s.k === 'birds' ? (sk.miss < 0.3 ? -50 : 0) : s.k === 'air' ? 14 : 6; } return n; }); } else S.x = spot(q, me.x, me.lo, me.hi, 0.05); S.x += gauss() * sk.aim * 0.25; }
+      const near = R.k === 'last' ? 70 : 12; if (go(S.x, 9) < near && ready && under) { dive(); out.act = true; } return out;
     },
   });
 })();

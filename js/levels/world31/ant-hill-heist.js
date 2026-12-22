@@ -1,819 +1,447 @@
-/* Pip & Bo - Level 31-2 Ant Hill Heist (team, World 31 Shrunk in the Backyard). */
+/* Pip & Bo - Level 31-2 Ant Hill Heist (team, World 31 Shrunk in the Backyard). Rebuilt Dec 2026. */
 'use strict';
 
-/* ===== 31-2 Ant Hill Heist (mode 'antheist', team, scrolls right, Gavyn's pick) =====
+/* ===== 31-2 Ant Hill Heist (mode 'antheist', team, one long adventure, Gavyn's pick) =====
    Gavyn's pick: "sneak a giant cookie crumb out of the ant tunnels. It takes two to carry it, so you move together and
-   freeze when soldier ants pass."
-   Side view of the tunnels inside an ant hill; the camera follows the crumb to the right. The mode owns the tick, the
-   camera and the picture (def.ownStep + ownHUD + noFalls); the engine grid is only spawns.
-   THE CRUMB is as big as both of them. Pip holds the left end over their head, Bo the right end. It only moves well
-     when BOTH push the same way (◀ ▶): 130 px/s, quiet. One pushing alone DRAGS it (35 px/s) and after half a second
-     the scrape makes a noise ring that wakes sleeping soldiers. Pushing opposite ways is a tug: nothing moves.
-   FREEZE: hold ▼ to drop down under the crumb (it is just a crumb lying there). A frozen player can't push.
-   LIFT: a step up in the tunnel stops the crumb. Both press ▲ within 0.4 s of each other to heave it up the step.
-   SOLDIER ANTS (red, big jaws) walk upside down on the ceiling. Each one feels with its feelers 150 px ahead of its
-     head and 60 px behind (the green-yellow glow under it shows the zone when you are near). While the crumb or a
-     carrier is in an ant's zone, its "?" fills: fast if the crumb moves (0.5 s), slowly if someone is standing up
-     (1.6 s), and it empties if both are frozen. Full = "!" and GOTCHA: the ant drops down, grabs the crumb and the
-     soldiers haul it (and you) back to the last checkpoint flag (counted as Caught; a soft fail, 2 s of calm after).
-     An ant that has felt all over the frozen crumb and walked on is FOOLED ("Just a crumb...", a green tick): it
-     ignores the crumb for S.foolT s, so one good freeze gets you past each patrol ant.
-     Patrol ants walk back and forth and stop at the ends to turn. Sleeping soldiers lie in side chambers and wake up for
-     7 s (they look around, zone 170 px) when a scrape is heard within 320 px. March shafts drop a column of soldiers
-     through the tunnel every few seconds (a drum "tromp tromp" warns 2 s before); while the column comes through,
-     anyone within 70 px of the shaft must be frozen.
-   SUGAR GRAINS sparkle in the tunnel: the crumb picks them up as it passes (43 in all).
-   STRETCHES: The Way In, Nursery Hall (sleepers), Marching Shafts, The Queen's Gate (everything; out into the sun).
-   GOLD HELP (only while both are playing, announced, counted): caught twice in one stretch = gold sugar dust on the
-     crumb dazzles the ants' feelers (zones shrink to 60%) for the rest of the stretch.
-   IDLE: no person presses anything for 12 s: "Taking a break", the ants wait and the clock stops.
-   MEDAL goals (MODES.antheist.medals, js/medals.js): Gold <= S.goldT, caught <= 1 and >= 75% of the sugar;
-   Silver <= S.silverT and caught <= 5.
-   MODES.antheist.plan(st) says what to do now (go, wait, freeze, lift) by running the ants' own rules a moment ahead;
-   the prompts, the HUD chips and the computer brain all read it.
-   Everything lives inside this block; sounds are Sfx.extra.antheist*. */
+   freeze when soldier ants pass." The heist is still that; now it is one journey through five halls with a queen in the
+   middle of it and a flood to ride out on.
+   THE CRUMB: Pip holds the left end, Bo the right. Both ◀ ▶ the same way = 188 px/s, quiet. One alone DRAGS it (64 px/s)
+     and the scrape wakes sleeping guards. Hold ▼ to drop under it: with both down it is just a crumb lying there.
+   HOP ▲: one press is a little hop, the other one's press within 0.3 s turns it into a big one. Roots and holes in the
+     tunnels need the big one; on the slide either is enough.
+   THE HALLS (x px)
+     1 The Way In: lantern guards walk the ceiling, their light is what they see. In the light: run and the "?" fills in
+       0.5 s, stand 1.6 s, both down = fooled, "Just a crumb".
+     2 Hush, the Nursery: guards asleep on the floor. They snort, then peek for a moment every few seconds; a scrape wakes
+       them properly. A baby grub smells cookie and climbs aboard (it rides along to the end).
+     3 The Worker Parade: the other way round! Workers carry food past the inspectors, so keep walking in step with them;
+       whoever stops is suspicious. Then two shafts where soldiers march down.
+     4 The Queen's Hall: she sleeps with one eye open and its light sweeps the hall. Past her she counts her crumbs...
+     5 FLOOD! The roar brings the watering can down: onto the crumb and down the slide. Hop the roots and the holes, duck ▼
+       under what hangs (each hero ducks for themselves), a gallery on foot with the water behind, a second slide, the
+       lake (the crumb floats, ▶ paddles) and the spout that shoots everybody out into the evening sun.
+   Getting caught is quick: back to the last leaf flag in a second. The water never kills, it shoves (counted as Soaked).
+   GOLD HELP (announced, counted): caught twice since the last flag = gold sugar dust, lights look away sooner.
+   The baby's mother gets her baby back at the end, and everybody gets some cookie.
+   plan(st) says what to do now for the prompts and the computer; hazards(st, t) is every light at t seconds from now.
+   Rules use st.clock and K.hash only. Art: ant-art.js (ANTS). Ground: F(x) floor, R(x) roof, painted in pieces. */
 (() => {
-  const K = SHRUNK, TAU = Math.PI * 2, FONT = K.FONT;
+  const K = SHRUNK, TAU = Math.PI * 2, COLS = 700, ROWS = 126;
   const S = {
-    base: 400, tunH: 190, crumbW: 116, crumbH: 52, carry: 46, push: 130, drag: 35, dragNoise: 0.5, noiseR: 320,
-    front: 150, back: 60, sleepFront: 170, wakeT: 7, shaftR: 70, susMove: 0.5, susStand: 1.6, susDrain: 0.8,
-    liftWin: 0.4, liftT: 0.45, turn: 0.8, foolT: 6, foolMin: 0.4, grabT: 1.6, calm: 2.0, warnT: 2, sugarR: 70, idleWait: 12, goldZone: 0.6,
-    goldT: 255, silverT: 450,
+    walk: 188, drag: 64, dragNoise: 0.5, noiseR: 340, half: 70, carry: 44, front: 1.1, g: 1250, hop1: 330, hop2: 500, hopWin: 0.32,
+    light: 96, ahead: 46, susMove: 0.5, susStand: 1.6, foolT: 7, turn: 0.7, wakeT: 3.6, eyeR: 150, eyePer: 5.4, eyeWarn: 0.9, eyeOn: 1.25, shaftR: 74, inspR: 150,
+    queenX: 7450, queenW: 520, queenR: 112, grabT: 1, calm: 1.4, slide: 455, boat: 250, idleWait: 12, goldT: 200, silverT: 330,
   };
-
-  /* ---------- the course ----------
-     tokens: 'r300' tunnel for 300 px; 'u40' a step up of 40 px here; 'n40' a step down; 'A320:60' a patrol ant walking
-     from here to 320 px on at 60 x 1.3 px/s ('A320:60:-1' starts at the far end); 'Z' a sleeping soldier in a chamber here;
-     'M7:3' a march shaft here (a column every 7 s, 3 s long); 's' a sugar grain, 'S' three in a row; 'C' a checkpoint. */
-  function compile(def) {
-    const c = { floor: [], ants: [], sleepers: [], shafts: [], sugar: [], cps: [180], endX: 0 };
-    let x = 0, y = S.base, seg = { x0: -400, y };
-    for (const tok of def.course) {
-      const k = tok[0], a = tok.slice(1).split(':').map(Number);
-      if (k === 'r') x += a[0];
-      else if (k === 'u' || k === 'n') { seg.x1 = x; c.floor.push(seg); y += k === 'u' ? -a[0] : a[0]; seg = { x0: x, y }; }
-      else if (k === 'A') c.ants.push({ a: x, b: x + a[0], v: (a[1] || 60) * 1.3, x: a[2] < 0 ? x + a[0] : x, face: a[2] < 0 ? -1 : 1, pause: 0, sus: 0, fool: 0, over: 0, t: K.hash(x) * 5 });
-      else if (k === 'Z') c.sleepers.push({ x, y, awake: 0, sus: 0, face: -1, t: K.hash(x) * 5 });
-      else if (k === 'M') c.shafts.push({ x, per: a[0] || 7, dur: a[1] || 3, ph: K.hash(x + 3) * (a[0] || 7), sus: 0, warned: false });
-      else if (k === 's') c.sugar.push({ x, y: 0, got: false });
-      else if (k === 'S') for (let i = 0; i < 3; i++) c.sugar.push({ x: x + i * 34, y: 0, got: false });
-      else if (k === 'C') c.cps.push(x);
-    }
-    c.endX = x + 120;
-    seg.x1 = x + 2000; c.floor.push(seg);
-    const fl = xx => { for (const s of c.floor) if (xx >= s.x0 && xx < s.x1) return s.y; return S.base; };
-    for (const q of c.sugar) q.y = fl(q.x) - 18;
-    for (const q of c.ants) q.y0 = fl((q.a + q.b) / 2);
-    c.fl = fl;
+  // the ground: [x, y] joined by smooth slopes, and how high the roof is over it
+  const FL = [[0, 900], [640, 900], [1080, 868], [1480, 950], [2080, 950], [2480, 892], [2900, 892], [3300, 968], [3900, 968], [4300, 912], [4950, 912], [5300, 990], [6020, 990], [6340, 950], [6720, 950], [7000, 1030], [7980, 1030], [8240, 990], [8440, 990],
+    [9300, 1400], [9700, 1440], [10600, 1850], [11000, 1885], [11700, 2160], [11960, 2180], [12700, 2120], [13480, 2180], [14400, 2610], [14750, 2640], [15700, 3080], [16050, 3105], [16800, 3420], [17000, 3440], [17120, 3540], [19060, 3540]];
+  const RF = [[0, 300], [2100, 290], [2500, 330], [4300, 320], [4700, 280], [6000, 270], [6300, 330], [6700, 330], [7050, 560], [7950, 560], [8300, 300], [8500, 330], [12000, 320], [13300, 280], [14000, 330], [17000, 330], [17300, 330], [19060, 330]];
+  const LAKE = 3452, SH0 = 18760, SH1 = 19100, TOP = 2080;
+  const curve = P => x => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const u = (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u * u * (3 - 2 * u); } return P[P.length - 1][1]; };
+  const F0 = curve(FL), RH = curve(RF), F = x => (x > SH1 ? TOP - 26 * Math.sin(clamp((x - SH1) / 420, 0, 1) * Math.PI) : F0(x)), roof = x => F0(x) - RH(x) + Math.sin(x * 0.011) * 14 + Math.sin(x * 0.031 + 1) * 6, slope = x => (F(x + 8) - F(x - 8)) / 16;
+  const HALLS = [{ x: 0, title: 'The Way In', sub: 'Quiet now', scene: 'antHall' }, { x: 2300, title: 'Hush, the Nursery', sub: 'Guards sleeping', scene: 'antNursery' }, { x: 4560, title: 'The Worker Parade', sub: 'Keep in step', scene: 'antHall' }, { x: 6760, title: 'The Queen\'s Hall', sub: 'One eye is always open', scene: 'antQueen' }, { x: 8420, title: 'FLOOD!', sub: 'Hold on to the cookie', scene: 'antFlood' }];
+  const ZONES = [['parade', 4700, 5900], ['queen', 6920, 7980], ['slide', 8440, 11960], ['run', 11960, 13500], ['slide', 13500, 17010], ['lake', 17010, 19200]];
+  const zoneAt = x => { for (const z of ZONES) if (x >= z[1] && x < z[2]) return z[0]; return ''; };
+  // things in the way. R root, G hole, H something hanging (duck), all by x
+  const THINGS = [['R', 700], ['G', 1530, 1620], ['R', 2560], ['R', 4420], ['R', 6500], ['R', 7160], ['R', 7730],
+    ['R', 8900], ['H', 9240], ['G', 9540, 9720], ['R', 10060], ['H', 10370], ['R', 10700], ['G', 11080, 11260], ['H', 11580],
+    ['R', 12180], ['G', 12500, 12600], ['R', 12900], ['R', 13240],
+    ['H', 13860], ['R', 14180], ['G', 14520, 14710], ['H', 15020], ['R', 15300], ['H', 15540], ['G', 15860, 16050], ['R', 16380], ['H', 16690],
+    ['B', 17480], ['H', 17800], ['B', 18120], ['H', 18420]];
+  const FLAGS = [240, 1330, 2360, 3180, 3960, 4600, 6080, 6820, 8060], BABY = 3420;
+  function build() {
+    const c = { things: THINGS.map(([k, x, x1], i) => ({ k, x, x1, i })), sugar: [], ants: [], guards: [], insp: [], shafts: [] };
+    for (const [a, b, v, f] of [[960, 1400, 78, 1], [1760, 2240, 84, -1], [2960, 3380, 82, 1], [4010, 4330, 88, -1]]) c.ants.push({ kind: 'ant', a, b, v, x: f > 0 ? a : b, face: f, pause: 0, sus: 0, fool: 0, t: K.hash(a) * 5 });
+    for (const x of [2790, 3700, 6640]) c.guards.push({ kind: 'guard', x, awake: 0, sus: 0, ph: K.hash(x) * S.eyePer, face: -1 });
+    for (const x of [5020, 5540]) c.insp.push({ kind: 'insp', x, sus: 0, t: 0 });
+    for (const [x, per, dur] of [[6180, 5.6, 2.1], [6400, 6.4, 2.3]]) c.shafts.push({ kind: 'shaft', x, per, dur, ph: K.hash(x) * per, sus: 0 });
+    const s = (x, up) => c.sugar.push({ x, y: (x > 17010 && x < SH0 ? LAKE : F(x)) - 34 - (up || 0), got: 0 }), arc = (x, w, h, n = 5) => { for (let i = 0; i < n; i++) s(x + (i / (n - 1) - 0.5) * w, Math.sin((i + 0.5) / n * Math.PI) * h); };
+    for (const x of [430, 480, 530]) s(x); arc(710, 150, 66, 3); arc(1575, 170, 70, 4); for (const x of [2050, 2100, 2690, 2740, 3100, 3560, 3610, 4180]) s(x); arc(4430, 160, 66, 3); for (const x of [4900, 5200, 5400, 5700, 6280, 6300]) s(x); arc(7170, 150, 70, 3); for (const x of [7380, 7430, 7480]) s(x); arc(7740, 150, 70, 3);
+    arc(8920, 230, 96); for (const x of [9200, 9240, 9280]) s(x, -14); arc(9630, 300, 120); arc(10080, 230, 96); for (const x of [10340, 10380]) s(x, -14); arc(10720, 230, 96); arc(11170, 300, 120); arc(12190, 150, 70, 3); arc(12550, 160, 72, 3); arc(13250, 150, 70, 3); arc(14200, 230, 96); arc(14615, 300, 120); arc(15320, 200, 96, 4); arc(15955, 300, 120); arc(16400, 230, 96); arc(17500, 200, 84, 4); arc(18140, 200, 84, 4);
+    for (let i = 0; i < 9; i++) c.sugar.push({ x: (SH0 + SH1) / 2 + Math.sin(i * 1.1) * 96, y: 3200 - i * 112, got: 0 });
     return c;
-  }
-  // where a patrol ant will be `ahead` seconds from now (its own rules, so the plan can look ahead)
-  function antAt(q, ahead) {
-    let x = q.x, f = q.face, p = q.pause, t = ahead;
-    while (t > 0) {
-      if (p > 0) { const u = Math.min(p, t); p -= u; t -= u; if (p <= 0) f = -f; continue; }
-      const end = f > 0 ? q.b : q.a, d = Math.abs(end - x), u = Math.min(t, d / q.v);
-      x += f * q.v * u; t -= u;
-      if (t > 0) p = S.turn;
-    }
-    return { x, face: p > 0 ? f : f };
-  }
-  const shaftOn = (st, sh, ahead = 0) => ((st.clock + ahead + sh.ph) % sh.per) < sh.dur;
-  const shaftWarn = (st, sh) => !shaftOn(st, sh) && ((st.clock + sh.ph) % sh.per) > sh.per - S.warnT;
-
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.title = def.title || '';
-    st.c = compile(def);
-    st.cr = { x: 180, y: st.c.fl(180), vy: 0, lift: 0, ly0: 0, ly1: 0, moved: 0, drag: 0, frozen: [false, false], push: [0, 0], shake: 0 };
-    st.cp = 180; st.liftAt = [-9, -9];
-    st.grab = null; st.calm = 0; st.rc = { caught: 0 }; st.gold = false;
-    st.noise = []; st.tromp = 0;
-    st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false;
-    st.segStart = G.time; st.clock = st.clock || 0;
-    st.cam = { x: 0 };
-    K.fx(st); mirror(st);
   }
 
   /* ---------- the tick ---------- */
+  function start(st) {
+    st.c = build(); st.total = st.c.sugar.length; st.sugar = 0; st.clock = 0; st.run = 0; st.party = false; st.state = 'go'; st.endT = 0; st.hall = -1; st.cp = FLAGS[0]; st.since = 0; st.gold = false; st.calm = 0; st.grab = null; st.fall = null; st.noise = []; st.baby = 0; st.babyT = 0; st.roar = 0; st.water = null; st.up = null; st.mix = 1;
+    st.cr = { x: 250, y: F(250), vx: 0, vy: 0, air: false, carry: S.carry, tilt: 0, frozen: [false, false], push: [0, 0], hopT: [-9, -9], drag: 0, bonk: [0, 0], shake: 0, squash: 0, wet: 0 };
+    K.fx(st); mirror(st);
+  }
+  const lakeBed = x => x > 17010 && x < SH0 + 40;
+  const ground = (st, x) => (lakeBed(x) ? LAKE + Math.sin(st.clock * 2.6 + x * 0.01) * 4 : F(x));
   function tick(st, dt) {
-    if (!st.c) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && !st.grab && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go' && !st.grab;
-    if (!st.waiting) st.clock += dt;
-    if (st.calm > 0) st.calm -= dt;
-    carry(st, dt, live);
+    if (!st.c) return; const cr = st.cr;
+    K.track(st); st.waiting = st.state === 'go' && !st.grab && K.idle(st, dt, S.idleWait);
+    const live = G.introT <= 0 && !st.waiting && st.state === 'go' && !st.grab && !st.fall;
+    if (!st.waiting) st.clock += dt; st.calm = Math.max(0, st.calm - dt); cr.shake = Math.max(0, cr.shake - dt); cr.squash = Math.max(0, cr.squash - dt * 5); cr.wet = Math.max(0, cr.wet - dt);
+    for (let i = HALLS.length - 1; i >= 0; i--) if (cr.x >= HALLS[i].x - 1) { if (st.hall !== i && i > st.hall) { st.was = st.hall < 0 ? null : HALLS[st.hall].scene; st.hall = i; st.mix = 0; HUD.chapter(HALLS[i].title, HALLS[i].sub); if (i === 4) flood(st); } break; }
+    st.mix = Math.min(1, st.mix + dt * 0.8);
+    if (st.up) spout(st, dt, live); else if (!st.waiting && !st.fall && !st.grab) carry(st, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (!st.waiting) ants(st, dt, live);
-    if (st.grab) grabStep(st, dt);
-    if (live) { sugar(st); checkpoint(st); goal(st); }
-    if (st.state === 'end') endStep(st, dt);
-    for (const n of st.noise) n.t += dt;
-    st.noise = st.noise.filter(n => n.t < 0.9);
-    cam(st, dt);
-    K.tickFx(st, dt);
-    mirror(st);
+    if (!st.waiting) guards(st, dt, live);
+    if (st.grab) { const g = st.grab; g.t += dt; if (g.t > 0.35) { const u = clamp((g.t - 0.35) / (S.grabT - 0.35), 0, 1), e = u * u * (3 - 2 * u); cr.x = g.x + (st.cp - g.x) * e; cr.y = F(cr.x); } if (g.t >= S.grabT) { st.grab = null; st.calm = S.calm; cr.vx = 0; cr.x = st.cp; FX.dust(cr.x, F(cr.x), 0, 12); Sfx.play('shrunkThud'); } }
+    if (st.fall) { const f = st.fall; f.t += dt; const u = clamp(f.t / 0.95, 0, 1); cr.x = f.x + (f.to - f.x) * u * u * (3 - 2 * u); cr.y = f.y + (F(f.to) - f.y) * u + 60 * Math.sin(Math.min(1, u * 2.4) * Math.PI) - 90 * Math.sin(clamp(u * 1.4 - 0.4, 0, 1) * Math.PI); cr.vx = 0; if (u >= 1) { st.fall = null; cr.y = F(cr.x); if (zoneAt(cr.x) === 'slide') cr.vx = 260; } }
+    if (live) { take(st); for (const x of FLAGS) if (cr.x > x && x > st.cp) { st.cp = x; st.since = 0; if (st.gold) st.gold = false; if (x > 300) { Sfx.play('antheistFlag'); FX.leaves(x, F(x) - 60, 8); FX.ring(x, F(x) - 60, 40, '#a8f08a', 4, 0.35); } } story(st, dt); }
+    if (st.water) wave(st, dt, live);
+    if (st.state === 'end') finale(st, dt);
+    Cam.lead = st.state === 'end' ? { x: SH0 + 60, y: TOP - 200 } : st.water && !st.up && zoneAt(cr.x) !== 'lake' && cr.x - st.water.x < 560 ? { x: st.water.x + 70, y: cr.y - 60 } : null;
+    for (const n of st.noise) n.t += dt; st.noise = st.noise.filter(n => n.t < 0.8);
+    K.tickFx(st, dt); mirror(st);
   }
-  const zoneScale = st => (st.gold ? S.goldZone : 1);
   function carry(st, dt, live) {
-    const cr = st.cr, c = st.c;
-    cr.moved = 0;
-    if (cr.shake > 0) cr.shake -= dt;
-    if (cr.lift > 0) {
-      cr.lift -= dt;
-      const u = K.smooth(1 - cr.lift / S.liftT);
-      cr.y = K.lerp(cr.ly0, cr.ly1, u) - Math.sin(u * Math.PI) * 20;
-      if (cr.lift <= 0) { cr.y = cr.ly1; Sfx.play('shrunkThud'); }
-      return;
-    }
+    const cr = st.cr, z = zoneAt(cr.x), sled = z === 'slide', boat = z === 'lake', foot = !sled && !boat; st.zone = z;
     for (const id of [0, 1]) {
-      const p = G.players[id], i = live ? p.input : NO_INPUT;
-      const fz = !!i.down;
-      if (fz && !cr.frozen[id] && live) Sfx.play('antheistHush', id);
-      cr.frozen[id] = fz;
-      cr.push[id] = fz ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      if (live && p.pendingJump && !fz) { st.liftAt[id] = st.clock; Sfx.play('antheistHup', id); }
+      const p = G.players[id], i = live ? p.input : NO_INPUT, down = !!i.down && !(cr.bonk[id] > 0); cr.bonk[id] = Math.max(0, cr.bonk[id] - dt);
+      if (down && !cr.frozen[id]) Sfx.play('antheistHush', id); cr.frozen[id] = down; cr.push[id] = down && foot ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0);
+      if (live && p.pendingJump && !(down && foot)) hop(st, id);
     }
-    // lift together at a step
-    const front = cr.x + S.crumbW / 2, back = cr.x - S.crumbW / 2;
-    const stepR = c.fl(front + 2) < cr.y - 1, stepL = c.fl(back - 2) < cr.y - 1;
-    if (live && (stepR || stepL) && st.liftAt.every(t => st.clock - t < S.liftWin) && !cr.frozen[0] && !cr.frozen[1]) {
-      const dir = stepR ? 1 : -1, nx = cr.x + dir * 20, ny = Math.min(c.fl(nx + S.crumbW / 2 - 1), c.fl(nx - S.crumbW / 2 + 1));
-      cr.lift = S.liftT; cr.ly0 = cr.y; cr.ly1 = c.fl(dir > 0 ? front + 2 : back - 2); cr.x += dir * 22; st.liftAt = [-9, -9];
-      Sfx.play('antheistHeave'); K.pop(st, cr.x, cr.y - 120, 'Heave!', '#ffffff', 22); st.stats.lifts++;
-      return;
+    const both = cr.push[0] === cr.push[1] && cr.push[0] !== 0, one = cr.push[0] + cr.push[1], down2 = foot && (cr.frozen[0] || cr.frozen[1]);
+    cr.carry = approach(cr.carry, foot ? (down2 ? (cr.frozen[0] && cr.frozen[1] ? 0 : 18) : S.carry) : 0, dt * 260);
+    if (foot) {
+      const want = down2 ? 0 : both ? S.walk * cr.push[0] * (st.calm > 0 ? 1.1 : 1) : one ? S.drag * one : 0; cr.vx = approach(cr.vx, want, dt * (cr.air ? 620 : 900));
+      if (live && !cr.air && one && !both && !down2) { cr.drag += dt; if (cr.drag > S.dragNoise) { cr.drag = 0; st.stats.scrapes++; noise(st, cr.x - one * 60, 1); Sfx.play('antheistScrape'); K.pop(st, cr.x, cr.y - 130, 'Scraaape...', '#ffd0a0', 17); FX.dust(cr.x - one * 60, F(cr.x - one * 60), -one, 6); } } else if (both) cr.drag = 0;
+      if (Math.abs(cr.vx) > 90 && !cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.17; st.foot = !st.foot; FX.dust(cr.x + (st.foot ? 42 : -42), F(cr.x) + 8, -1, 1); } }
+    } else if (sled) {
+      const want = S.slide + slope(cr.x) * 330; cr.vx += (want - cr.vx) * Math.min(1, dt * 1.7); if (!cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.045; FX.dust(cr.x - 60, F(cr.x - 60) + 6, -1, 2); FX.splash(cr.x - 64, F(cr.x - 64), 0.12, '#bfe6f8'); } }
+    } else { const pd = Math.max(0, cr.push[0]) + Math.max(0, cr.push[1]); cr.vx += (S.boat + pd * 62 - cr.vx) * Math.min(1, dt * 1.8); if (pd && !cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.34; st.foot = !st.foot; FX.splash(cr.x + (st.foot ? 60 : -60), LAKE, 0.3); Sfx.play('antheistPaddle'); } } }
+    let nx = clamp(cr.x + cr.vx * dt, 200, SH0 + 160);
+    // what is in the way
+    for (const q of st.c.things) {
+      if (q.x > nx + 200 || (q.x1 || q.x) < nx - 260) continue;
+      if ((q.k === 'R' || q.k === 'B') && !q.off) {
+        const h = ground(st, q.x) - cr.y; if (q.k === 'B' ? h > 26 : h > 30) { if (foot && cr.x < q.x && nx + S.half > q.x - 14) cr.over = q.i; continue; } if (foot && cr.over === q.i) continue;   // (its front end is over: the rest swings after it)
+        if (foot) { if (cr.x < q.x && nx + S.half > q.x - 12) { nx = Math.min(cr.x, q.x - S.half - 12); if (cr.vx > 40) { cr.shake = 0.2; if (!cr.air) Sfx.play('shrunkThud'); } cr.vx = Math.min(cr.vx, 0); st.block = st.clock; } else if (cr.x > q.x && nx - S.half < q.x + 12 && cr.vx < 0) { nx = Math.max(cr.x, q.x + S.half + 12); cr.vx = 0; } }
+        else if (Math.abs(nx - q.x) < 46 && cr.last !== q.i) { cr.last = q.i; cr.vx *= 0.52; cr.vy = -250; cr.air = true; cr.shake = 0.35; st.stats.bumps++; FX.hit(q.x - 20, ground(st, q.x) - 18, { k: 0.8 }); Sfx.play('antheistBump'); K.pop(st, cr.x, cr.y - 120, q.k === 'B' ? 'Oi!' : 'Oof!', '#ffffff', 22); rumble(0, 0.4, 0.5, 140); rumble(1, 0.4, 0.5, 140); if (q.k === 'R') { q.off = st.clock; FX.shards(q.x, F(q.x) - 18, 10, ['#8a6040', '#c09060', '#5a3c26'], 300); } }
+      } else if (q.k === 'G' && !cr.air && nx > q.x + 18 && nx < q.x1 - 18) {
+        st.stats.falls++; st.fall = { t: 0, x: nx, y: cr.y, to: foot ? q.x - S.half - 40 : q.x1 + 90 }; Sfx.play('antheistFall'); K.pop(st, nx, cr.y - 120, foot ? 'Whoops!' : 'Whoa!', '#ffd0a0', 24); return;
+      } else if (q.k === 'H') for (const id of [0, 1]) { const hx = nx + (id ? 28 : -28); if (cr.bonk[id] <= 0 && Math.abs(hx - q.x) < 16 && !cr.frozen[id] && ground(st, q.x) - cr.y < 90 && q['b' + id] === undefined) { q['b' + id] = 1; q.sw = st.clock; cr.bonk[id] = 1; cr.vx *= 0.72; st.stats.bumps++; FX.hit(hx, cr.y - 84, { k: 0.6 }); Sfx.play('antheistBonk'); K.pop(st, hx, cr.y - 130, 'BONK!', PCOL[id], 24); rumble(id, 0.4, 0.6, 160); } else if (Math.abs(hx - q.x) < 16 && cr.frozen[id] && q['d' + id] === undefined) { q['d' + id] = 1; q.sw = st.clock; st.stats.ducks++; } }
     }
-    let v = 0;
-    const [a, b] = cr.push;
-    if (a && a === b) v = a * S.push;
-    else if (a && b && a !== b) { K.hintOnce(st, 'tug', 0, 'Tug of war! Push the same way'); K.hintOnce(st, 'tug1', 1, 'Push the same way as ' + NAMES[0]); }
-    else if (a || b) {
-      v = (a || b) * S.drag;
-      cr.drag += dt;
-      if (cr.drag > S.dragNoise) {
-        cr.drag = 0.15; noise(st, cr.x, 'scrape');
-        const lone = a ? 0 : 1;
-        K.hint(st, lone, cpuOn(1 - lone) ? 'Scrape! Push together!' : 'Scrape! Push with ' + NAMES[1 - lone] + '!');
-      }
-    }
-    if (!(a || b) || (a && a === b)) cr.drag = Math.max(0, cr.drag - dt);
-    if (!live) v = 0;
-    if (v) {
-      // a step up in the way stops the crumb (lift it); a step down it just drops
-      const nx = cr.x + v * dt, edge = v > 0 ? nx + S.crumbW / 2 : nx - S.crumbW / 2;
-      if (c.fl(edge) < cr.y - 1) { v = 0; if (live) K.hintOnce(st, 'step' + Math.round(edge / 50), cpuHuman() == null ? 0 : cpuHuman(), 'A step! Both press ' + K.key(cpuHuman() == null ? 0 : cpuHuman(), 'up') + ' together'); }
-      else if (nx < 60) v = 0;
-      else { cr.x = nx; cr.moved = Math.abs(v); }
-    }
-    // the crumb rests on the highest floor under it, and drops down a step once it is all the way past the edge
-    const sup = Math.min(c.fl(cr.x - S.crumbW / 2 + 4), c.fl(cr.x + S.crumbW / 2 - 4));
-    if (sup > cr.y + 0.5) { cr.vy += 1600 * dt; cr.y = Math.min(sup, cr.y + cr.vy * dt); if (cr.y >= sup) { cr.vy = 0; Sfx.play('shrunkThud'); } }
-    else { cr.vy = 0; cr.y = Math.min(cr.y, sup); }
+    cr.x = nx;
+    const gy = ground(st, cr.x), vg = cr.vx * (lakeBed(cr.x) ? 0 : slope(cr.x));
+    if (cr.air) { cr.vy += S.g * dt; cr.y += cr.vy * dt; if (cr.y >= gy && cr.vy > vg - 30) { const hard = cr.vy; cr.y = gy; cr.air = false; cr.vy = 0; cr.squash = 1; cr.last = -1; if (boat) FX.splash(cr.x, LAKE, 1.4); else FX.dust(cr.x, gy + 6, 0, Math.min(12, hard / 40)); Sfx.play(boat ? 'antheistSplash' : 'antheistLand'); if (hard > 420) { fxShake(0.12); Cam.kick(0, 7); } } }
+    else { cr.y = gy; cr.vy = vg; }
+    if (!cr.air && !foot) cr.vy = vg;
+    const tl = cr.air ? clamp(cr.vy / 1400, -0.24, 0.3) : lakeBed(cr.x) ? Math.sin(st.clock * 2.1) * 0.05 : Math.atan((F(cr.x + 44) - F(cr.x - 44)) / 88); cr.tilt += (tl - cr.tilt) * Math.min(1, dt * 12);
+    if (cr.x > SH0 + 140 && !st.up) { st.up = { vy: -120, t: 0 }; Sfx.play('antheistSpout'); K.pop(st, cr.x, cr.y - 140, 'Going up!', '#ffffff', 30); st.water = null; Cam.punch(0.1); }
   }
-  function noise(st, x, kind) {
-    st.noise.push({ x, y: st.cr.y - 40, t: 0, kind });
-    Sfx.play('antheistScrape');
-    st.stats.scrapes++;
-    for (const z of st.c.sleepers) if (Math.abs(z.x - x) < S.noiseR) {
-      if (z.awake <= 0) { K.pop(st, z.x, z.y - 90, '!', '#ff6a5a', 30); Sfx.play('antheistWake'); }
-      z.awake = S.wakeT; z.face = x > z.x ? 1 : -1;
-    }
+  function hop(st, id) {
+    const cr = st.cr, o = 1 - id, late = st.clock - cr.hopT[o]; cr.hopT[id] = st.clock;
+    if (!cr.air) { cr.air = true; cr.sl = zoneAt(cr.x) === 'slide' ? Math.max(0, cr.vx * slope(cr.x)) : 0; cr.vy = cr.sl - S.hop1 * (cr.sl ? 0.86 : 1); cr.hopper = id; cr.big = false; st.stats.hops++; Sfx.play('antheistHup', id); FX.dust(cr.x, cr.y + 6, 0, 4); }
+    else if (!cr.big && cr.hopper !== id && late < S.hopWin) { cr.big = true; if (zoneAt(cr.x) === 'slide') cr.vy -= (S.hop2 - S.hop1) * 0.86; else cr.vy = -Math.sqrt(Math.max(S.hop1 * S.hop1, S.hop2 * S.hop2 - 2 * S.g * Math.max(0, ground(st, cr.x) - cr.y))); st.stats.big++; Sfx.play('antheistHeave'); FX.ring(cr.x, cr.y + 10, 60, '#fff0c0', 4, 0.3); if (cr.x < 9000) K.pop(st, cr.x, cr.y - 124, 'HUP!', '#ffe07a', 24); }
   }
-  // the crumb and its two carriers, as a span [x0, x1]
-  const span = (st, x = st.cr.x) => [x - S.crumbW / 2 - 6, x + S.crumbW / 2 + 6];
-  const overlaps = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
-  function zoneOf(st, ax, face, front, back) {
-    const s = zoneScale(st);
-    return face > 0 ? [ax - back * s, ax + front * s] : [ax - front * s, ax + back * s];
-  }
-  function ants(st, dt, live) {
-    const c = st.c, cr = st.cr, sp = span(st), frozen = cr.frozen[0] && cr.frozen[1];
-    const sense = (q, inZone) => {
-      if (!live || st.calm > 0) { q.sus = Math.max(0, q.sus - dt / S.susDrain); return; }
-      if (inZone) {
-        if (cr.moved > 0 || cr.lift > 0) q.sus += dt / S.susMove;
-        else if (!frozen) q.sus += dt / S.susStand;
-        else q.sus = Math.max(0, q.sus - dt / S.susDrain);
-        if (q.sus > 0.05 && !q.said) { q.said = true; Sfx.play('antheistSniff'); }
-      } else { q.sus = Math.max(0, q.sus - dt / S.susDrain); if (q.sus <= 0) q.said = false; }
-      if (q.sus >= 1 && !st.grab) caught(st, q);
-    };
-    for (const q of c.ants) {
-      q.t += dt;
-      if (live || st.grab) {
-        if (q.pause > 0) { q.pause -= dt; if (q.pause <= 0) q.face = -q.face; }
-        else {
-          const end = q.face > 0 ? q.b : q.a;
-          q.x += q.face * q.v * dt;
-          if ((q.face > 0 && q.x >= end) || (q.face < 0 && q.x <= end)) { q.x = end; q.pause = S.turn; }
-        }
-      }
-      const z = zoneOf(st, q.x, q.face, S.front, S.back);
-      q.near = Math.abs(q.x - cr.x) < 420;
-      // fooled: an ant that felt all over the frozen crumb and walked on takes it for a plain crumb and pays it no
-      // more attention for S.foolT s (so one good freeze always gets you past an ant: no being passed again and again)
-      if (q.fool > 0) { if (live) q.fool -= dt; q.zone = null; q.over = 0; q.sus = Math.max(0, q.sus - dt / S.susDrain); continue; }
-      q.zone = z;
-      const inZ = overlaps(z[0], z[1], sp[0], sp[1]);
-      if (live && st.calm <= 0) {
-        if (inZ) q.over = frozen && q.over >= 0 ? q.over + dt : -1;
-        else {
-          if (q.over >= S.foolMin && q.sus < 0.05) { q.fool = S.foolT; q.zone = null; Sfx.play('antheistFlag'); K.pop(st, q.x, q.y0 - S.tunH + 132, 'Just a crumb...', '#d9ffd0', 18); st.stats.fooled = (st.stats.fooled || 0) + 1; }
-          q.over = 0;
-        }
-      }
-      sense(q, inZ);
-    }
-    for (const q of c.sleepers) {
-      q.t += dt;
-      if (q.awake > 0) {
-        if (live) q.awake -= dt;
-        if (Math.sin(q.t * 1.3) > 0.97) q.face = -q.face;
-        const z = zoneOf(st, q.x, q.face, S.sleepFront, S.back);
-        q.zone = z; sense(q, overlaps(z[0], z[1], sp[0], sp[1]));
-        if (q.awake <= 0) { q.sus = 0; K.pop(st, q.x, q.y - 80, 'zzz', '#d8e8ff', 18); }
-      } else { q.zone = null; q.sus = 0; }
-    }
-    for (const sh of c.shafts) {
-      const on = shaftOn(st, sh), warn = shaftWarn(st, sh);
-      if (warn && !sh.warned) { sh.warned = true; if (Math.abs(sh.x - cr.x) < 700) { Sfx.play('antheistDrum'); K.pop(st, sh.x, S.base - 200, 'tromp tromp...', '#ffd0a0', 18); } }
-      if (on) sh.warned = false;
-      const z = [sh.x - S.shaftR * zoneScale(st), sh.x + S.shaftR * zoneScale(st)];
-      sh.zone = on ? z : null;
-      sense(sh, on && overlaps(z[0], z[1], sp[0], sp[1]));
-    }
-  }
-  function caught(st, q) {
-    st.stats.caught++; st.rc.caught++;
-    st.grab = { t: 0, x0: st.cr.x, y0: st.cr.y, by: q, dest: st.cp };
-    G.shake = Math.max(G.shake || 0, 0.4);
-    Sfx.play('antheistGotcha'); Sfx.play('shrunkSquee');
-    K.pop(st, st.cr.x, st.cr.y - 150, 'GOTCHA!', '#ff6a5a', 36);
-    st.cr.frozen = [false, false];
-  }
-  function grabStep(st, dt) {
-    const g = st.grab, cr = st.cr;
-    g.t += dt;
-    cr.shake = 0.2;
-    if (g.t > 0.5) {
-      const u = K.smooth((g.t - 0.5) / (S.grabT - 0.5));
-      cr.x = K.lerp(g.x0, g.dest, u);
-      cr.y = Math.min(st.c.fl(cr.x - S.crumbW / 2 + 4), st.c.fl(cr.x + S.crumbW / 2 - 4));
-    }
-    if (g.t >= S.grabT) {
-      st.grab = null; st.calm = S.calm; cr.x = g.dest; cr.y = Math.min(st.c.fl(cr.x - S.crumbW / 2 + 4), st.c.fl(cr.x + S.crumbW / 2 - 4)); cr.vy = 0;
-      for (const q of st.c.ants) { q.sus = 0; q.fool = 0; q.over = 0; }
-      for (const q of st.c.sleepers) { q.sus = 0; q.awake = 0; }
-      for (const q of st.c.shafts) q.sus = 0;
-      // patrol ants right over the checkpoint walk on, so you don't land in a zone
-      for (const q of st.c.ants) if (Math.abs(q.x - cr.x) < 200) { q.x = q.x < cr.x ? Math.max(q.a, cr.x - 260) : Math.min(q.b, cr.x + 260); q.face = q.x < cr.x ? -1 : 1; }
-      K.msg(st, st.rc.caught === 1 ? 'Dragged back to the flag! Freeze ▼ when an ant\'s "?" fills' : 'Back to the flag. Wait for the ant to pass, then sneak behind it', '#ffffff', 3.6);
-      if (st.rc.caught >= 2 && !st.gold && K.both(st)) { st.gold = true; K.goldHelp(st, 'Gold sugar dust! The ants\' feelers are dazzled: smaller zones'); }
-    }
-  }
-  function sugar(st) {
-    const sp = span(st);
-    for (const q of st.c.sugar) {
-      if (q.got || q.x < sp[0] - 4 || q.x > sp[1] + 4) continue;
-      q.got = true; st.sugar++;
-      Sfx.play('shrunkPop', 1 + (st.sugar % 5) * 0.06); K.spark(st, q.x, q.y, 5, ['#ffffff', '#fff6d0']);
-    }
-  }
-  function checkpoint(st) {
-    for (const x of st.c.cps) if (x > st.cp && st.cr.x >= x) { st.cp = x; Sfx.play('antheistFlag'); K.pop(st, x, st.c.fl(x) - 150, 'Checkpoint!', '#d9ffd0', 18); }
-  }
-  function goal(st) {
-    if (st.cr.x < st.c.endX) return;
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.state = 'end'; st.endT = 0; st.lastRoom = last;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('shrunkCheer');
-    K.pop(st, st.c.endX, st.cr.y - 170, last ? 'Out into the sunshine! The crumb is ours!' : 'Through! Onward!', '#ffffff', 26);
-  }
-  function endStep(st, dt) {
-    st.endT += dt;
-    if (st.lastRoom) {
-      if (st.endT > 0.7 && !st.party) { st.party = true; Sfx.play('antheistFanfare'); K.confetti(st, st.cr.x, st.cr.y - 160, 50); }
-      if (st.endT > 2.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: st.cr.x - st.cam.x, y: st.cr.y - 80 }; levelClear(); }
-    } else if (st.endT > 2.0) nextRoom();
-  }
-  function cam(st, dt) {
-    const want = clamp(st.cr.x - W * 0.4, 0, st.c.endX + 300 - W);
-    st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * 5));
-    st.cam.y = K.lerp(st.cam.y || 0, clamp(st.cr.y - S.base, -200, 200), Math.min(1, dt * 4));
-  }
-  const carrierX = (st, id) => st.cr.x + (id ? 1 : -1) * 38;
-  function mirror(st) {
-    for (const id of [0, 1]) K.place(id, carrierX(st, id) - st.cam.x, st.cr.y - (st.cam.y || 0) - 30);
-  }
+  const noise = (st, x, k) => { st.noise.push({ x, y: F(x), t: 0 }); for (const g of st.c.guards) if (Math.abs(g.x - x) < S.noiseR * k && g.awake <= 0) { g.awake = S.wakeT; g.said = false; Sfx.play('antheistWake'); K.pop(st, g.x, F(g.x) - 120, 'HUH?!', '#ffb0a0', 22); } };
 
-  /* ---------- what to do next ----------
-     plan(st): { act: 'go' | 'wait' | 'freeze' | 'lift' | 'end', why, threat (the ant or shaft that matters most), soon (s) }
-     It runs the ants' own movement a moment ahead: 'go' only if pushing for the next 0.4 s keeps the crumb out of every
-     awake zone; 'freeze' if a zone is on the crumb now or will be within 0.6 s even standing still; else 'wait'. */
+  /* ---------- who is looking ---------- */
+  function antAt(q, ahead) { let x = q.x, f = q.face, p = q.pause, t = ahead; while (t > 0) { if (p > 0) { const u = Math.min(p, t); p -= u; t -= u; if (p <= 0) f = -f; continue; } const end = f > 0 ? q.b : q.a, d = Math.abs(end - x), u = Math.min(t, d / q.v); x += f * q.v * u; t -= u; if (t > 0) p = S.turn; } return { x, face: f }; }
+  const eye = (st, g, ahead = 0) => { const u = (st.clock + ahead + g.ph) % S.eyePer, a = S.eyePer - S.eyeOn; return u > a ? 2 : u > a - S.eyeWarn ? 1 : 0; };                      // 2 open, 1 snorting
+  const marching = (st, s, ahead = 0) => (st.clock + ahead + s.ph) % s.per < s.dur, marchSoon = (st, s) => !marching(st, s) && marching(st, s, 1.4);
+  const queenAt = (st, ahead = 0) => S.queenX + Math.sin((st.clock + ahead) * 0.62) * S.queenW;
+  // every light that would see a crumb, `t` s from now: [from, to, whose]
+  function hazards(st, t = 0) {
+    const out = [], k = st.gold ? 0.62 : 1, c = st.c, x = st.cr.x;
+    for (const q of c.ants) if (Math.abs(q.x - x) < 700 && q.fool <= t) { const a = antAt(q, t), m = a.x + a.face * S.ahead; out.push([m - S.light * k, m + S.light * k, q]); }
+    for (const g of c.guards) if (Math.abs(g.x - x) < 500) { if (g.awake > t) out.push([g.x - S.eyeR * 1.15 * k, g.x + S.eyeR * 1.15 * k, g]); else if (eye(st, g, t) === 2) out.push([g.x - S.eyeR * k, g.x + S.eyeR * 0.6 * k, g]); }
+    for (const s of c.shafts) if (Math.abs(s.x - x) < 500 && marching(st, s, t)) out.push([s.x - S.shaftR, s.x + S.shaftR, s]);
+    if (x > 6800 && x < 8060 && !st.roar) { const m = queenAt(st, t); out.push([m - S.queenR * k, m + S.queenR * k, st.queen || (st.queen = { kind: 'queen', sus: 0 })]); }
+    return out;
+  }
+  function guards(st, dt, live) {
+    const c = st.c, cr = st.cr, hid = cr.frozen[0] && cr.frozen[1] && !cr.air, a = cr.x - S.half, b = cr.x + S.half, moving = Math.abs(cr.vx) > 24 || cr.air; let seen = null;
+    for (const q of c.ants) { q.t += dt; q.fool = Math.max(0, q.fool - dt); if (q.sus > 0.05 && !hid) { continue; } if (q.pause > 0) { q.pause -= dt; if (q.pause <= 0) q.face = -q.face; } else { q.x += q.face * q.v * dt; if (q.face > 0 ? q.x >= q.b : q.x <= q.a) { q.x = q.face > 0 ? q.b : q.a; q.pause = S.turn; } } }
+    for (const g of c.guards) if (g.awake > 0) { g.awake -= dt; g.face = cr.x > g.x ? 1 : -1; if (g.awake <= 0) K.pop(st, g.x, F(g.x) - 100, 'zzz...', '#cfe0ff', 18); } else g.face = -1;
+    const on = new Set(); if (live && st.calm <= 0) for (const [x0, x1, q] of hazards(st)) if (b > x0 && a < x1) { on.add(q); if (hid) { q.sus = Math.max(0, q.sus - dt * 1.4); q.look = (q.look || 0) + dt; if (q.look > 0.45 && q.kind === 'ant' && q.fool <= 0) { q.fool = S.foolT; q.look = 0; st.stats.fooled++; Sfx.play('antheistSniff'); K.pop(st, q.x, roof(q.x) + 130, 'Just a crumb...', '#d9ffd0', 18); } } else { const was = q.sus; q.sus += dt / (moving ? S.susMove : S.susStand) * (q.kind === 'shaft' ? 1.6 : 1); if (was < 0.15 && q.sus >= 0.15) Sfx.play('antheistSniff'); if (q.sus >= 1) seen = q; } }
+    // the parade: whoever does not walk stands out
+    if (st.zone === 'parade' && live && st.calm <= 0) for (const q of c.insp) if (Math.abs(q.x - cr.x) < S.inspR) { on.add(q); if (cr.vx < 80 && !cr.air) { q.sus += dt / 0.95; if (q.sus >= 1) seen = q; } else q.sus = Math.max(0, q.sus - dt * 2); }
+    for (const q of [...c.ants, ...c.guards, ...c.insp, ...c.shafts, st.queen]) if (q && !on.has(q)) { q.sus = Math.max(0, q.sus - dt * 1.2); q.look = 0; }
+    if (seen) {
+      seen.sus = 0; st.stats.caught++; st.since++; st.grab = { t: 0, x: cr.x, by: seen }; cr.vx = 0; cr.air = false; for (const g of c.guards) g.awake = 0; Sfx.play('antheistGotcha'); K.pop(st, cr.x, cr.y - 150, seen.kind === 'insp' ? 'No standing about!' : seen.kind === 'queen' ? 'WHO GOES THERE?' : 'GOTCHA!', '#ff9a80', 28); FX.hit(cr.x, cr.y - 60, { k: 0.8 }); Lumen.flash('#ffd0a0', 0.4); rumble(0, 0.5, 0.6, 200); rumble(1, 0.5, 0.6, 200);
+      if (st.since >= 2 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold sugar dust: the guards see less!'); }
+    }
+  }
+  function take(st) { const cr = st.cr; for (const q of st.c.sugar) if (!q.got && Math.abs(q.x - cr.x) < 78 && Math.abs(q.y - (cr.y - 34 - cr.carry)) < 62) { q.got = st.clock; st.sugar++; st.comboT = st.clock - (st.lastS || -9) < 0.5 ? Math.min(10, (st.comboT || 0) + 1) : 0; st.lastS = st.clock; G.antCombo = st.comboT; Sfx.play('antheistSugar'); FX.glint(q.x, q.y, '#fff6d8'); FX.sparks(q.x, q.y, 4, '#ffffff', -1.57, 3, 120); } }
+  function story(st, dt) {
+    const cr = st.cr;
+    if (!st.baby && cr.x > BABY - 40) { st.baby = 1; st.babyT = 0; Sfx.play('antheistBaby'); K.pop(st, BABY + 60, F(BABY) - 110, 'Cookie!', '#ffd6e6', 24); }
+    if (st.baby) st.babyT += dt;
+    if (!st.roar && cr.x > 8090) { st.roar = 0.001; Sfx.play('antheistRoar'); fxShake(0.7); Cam.punch(-0.06); Lumen.flash('#ff8a5a', 0.35); K.pop(st, 7880, F(7880) - 330, 'WHO TOOK MY COOKIE?!', '#ffcf5a', 40); rumble(0, 0.8, 0.9, 500); rumble(1, 0.8, 0.9, 500); }
+    if (st.roar) st.roar += dt;
+  }
+  /* ---------- the flood ---------- */
+  function flood(st) { st.water = { x: st.cr.x - 620, v: 420 }; Sfx.play('antheistFlood'); fxShake(0.5); Music.cue({ song: 'timechase', amb: 'river' }); G.players.forEach((p, i) => rumble(i, 0.5, 0.8, 400)); }
+  function wave(st, dt, live) {
+    const w = st.water, cr = st.cr, d = cr.x - w.x, z = zoneAt(cr.x), pace = z === 'slide' ? 430 : z === 'lake' ? 236 : 158; if (z === 'lake') { w.x = Math.max(w.x, cr.x - 900); w.x += 236 * dt; return; }
+    w.v += (clamp(cr.vx + (d - (z === 'slide' ? 265 : 215)) * 1.7, pace * 0.86, pace * 2.1) - w.v) * Math.min(1, dt * 4); if (st.waiting) return; w.x = Math.max(w.x + w.v * dt, cr.x - 620);
+    if (live && d < 92) { w.x -= 330; cr.vx = Math.max(cr.vx, z === 'slide' ? 520 : 330); cr.vy = -300; cr.air = true; cr.wet = 2; st.stats.soaked++; FX.splash(cr.x - 60, cr.y - 20, 3); FX.splash(cr.x, cr.y - 40, 2); Sfx.play('antheistSplash'); K.pop(st, cr.x, cr.y - 140, 'SPLOOSH!', '#c4f0ff', 30); fxShake(0.3); }
+  }
+  function spout(st, dt, live) {
+    const u = st.up, cr = st.cr; u.t += dt; cr.carry = 0; for (const id of [0, 1]) { const i = live ? G.players[id].input : NO_INPUT; cr.push[id] = (i.right ? 1 : 0) - (i.left ? 1 : 0); cr.frozen[id] = false; }
+    if (!u.out) {
+      u.vy += (-400 - u.vy) * Math.min(1, dt * 1.6); cr.vx += ((cr.push[0] + cr.push[1]) * 120 - cr.vx) * Math.min(1, dt * 5); cr.x = clamp(cr.x + cr.vx * dt, SH0 + 78, SH1 - 78); cr.y += u.vy * dt; cr.vy = u.vy; cr.tilt = clamp(cr.vx / 700, -0.3, 0.3) + Math.sin(st.clock * 7) * 0.04; u.f = (u.f || 0) - dt; if (u.f <= 0) { u.f = 0.05; FX.splash(cr.x + Math.sin(st.clock * 30) * 50, cr.y + 20, 0.3); }
+      if (cr.y < TOP - 40) { u.out = u.t; u.x = cr.x; u.y = cr.y; Sfx.play('antheistPop'); FX.splash(cr.x, TOP, 4); fxShake(0.35); K.pop(st, cr.x + 60, TOP - 230, 'SUNSHINE!', '#fff0b0', 36); Music.cue({ amb: 'meadow' }); C.sceneKey = ''; Lumen.look({ day: 1 }); }
+    } else { const q = clamp((u.t - u.out) / 1.5, 0, 1), X = SH1 + 220; cr.x = u.x + (X - u.x) * q; cr.y = u.y + (F(X) - u.y) * q - Math.sin(q * Math.PI) * 230; cr.tilt = Math.sin(q * Math.PI * 2) * 0.3; cr.vy = (q - 0.5) * 600; cr.vx = 240; if (q >= 1 && st.state === 'go') { st.state = 'end'; st.endT = 0; cr.vx = 0; cr.tilt = 0; cr.squash = 1; FX.dust(cr.x, F(cr.x), 0, 14); Sfx.play('antheistLand'); st.stats.time = G.time; } }
+  }
+  function finale(st, dt) {
+    st.endT += dt; const e = st.endT, hit = t => e >= t && e - dt < t;
+    if (hit(0.5)) { Sfx.play('antheistRise'); fxShake(0.25); FX.splash(SH1 - 160, TOP, 3); } if (hit(1.6)) { Sfx.play('antheistBaby'); K.pop(st, SH1 + 60, TOP - 250, 'My baby!', '#ffd6e6', 32); } if (hit(2.5)) { Sfx.play('antheistFanfare'); FX.leaves(st.cr.x, st.cr.y - 120, 24, ['#ffd447', '#ff9fb8', '#8fe3b0', '#9fd0ff']); K.confetti(st, st.cr.x, st.cr.y - 170, 40); st.party = true; }
+    if (hit(3.1)) K.pop(st, st.cr.x, st.cr.y - 190, 'Cookie for everyone!', '#fff0b0', 30);
+    if (e > 4.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: st.cr.x, y: st.cr.y - 80 }; levelClear(); }
+  }
+  const heroX = (st, id) => st.cr.x + (id ? 44 : -44);
+  function mirror(st) { const cr = st.cr; for (const id of [0, 1]) { const p = G.players[id]; p.x = heroX(st, id) - PW / 2; p.y = cr.y - PH - 34; p.vx = st.fall || st.grab ? 0 : cr.vx; p.vy = 0; p.alive = true; p.grounded = !cr.air || !!st.up; p.stun = 0; p.face = 1; } }
+
+  /* ---------- what to do now ---------- */
   function plan(st) {
-    const c = st.c, cr = st.cr;
-    if (st.state !== 'go') return { act: 'end' };
-    const sc = zoneScale(st);
-    // is the crumb (moving at v) in some zone during [0, T]?
-    const hit = (v, T, slack) => {
-      for (let k = 0; k <= T / 0.1; k++) {
-        const t = k * 0.1, sp = span(st, cr.x + v * t);
-        sp[0] -= slack; sp[1] += slack;
-        for (const q of c.ants) { if (q.fool > t) continue; const a = antAt(q, t), z = zoneOf(st, a.x, a.face, S.front, S.back); if (overlaps(z[0], z[1], sp[0], sp[1])) return { q, t }; }
-        for (const q of c.sleepers) if (q.awake > t) { const z = zoneOf(st, q.x, q.face, S.sleepFront, S.back); if (overlaps(z[0], z[1], sp[0], sp[1])) return { q, t }; }
-        for (const sh of c.shafts) if (shaftOn(st, sh, t) && overlaps(sh.x - S.shaftR * sc, sh.x + S.shaftR * sc, sp[0], sp[1])) return { q: sh, t };
-      }
-      return null;
-    };
-    const now = hit(0, 0.6, 10);
-    if (now) return { act: 'freeze', why: now.q.per ? 'march' : 'ant', threat: now.q, soon: now.t };
-    const front = cr.x + S.crumbW / 2;
-    if (c.fl(front + 2) < cr.y - 1) {
-      const h = hit(0, 1.0, 20);
-      return h ? { act: 'wait', why: 'lift', threat: h.q } : { act: 'lift', why: 'step' };
-    }
-    const ahead = hit(S.push, 0.4, 6);
-    if (ahead) return { act: 'wait', why: ahead.q.per ? 'march' : 'ant', threat: ahead.q, soon: ahead.t };
-    return { act: 'go', why: 'clear' };
+    const cr = st.cr, x = cr.x, z = zoneAt(x), out = { act: 'go', hop: false, duck: [false, false] }; if (st.state !== 'go' || st.grab || st.fall) return { act: 'end', duck: [false, false] }; if (st.up) return Object.assign(out, { act: 'up' });
+    let hopAt = null; for (const q of st.c.things) { if ((q.x1 || q.x) < x - 80 || q.off) continue; if (q.x > x + 420) break;
+      if (q.k === 'H') { for (const id of [0, 1]) { const d = q.x - (x + (id ? 28 : -28)); if (d > -24 && d < Math.max(90, cr.vx * 0.34)) out.duck[id] = true; } if (!out.next) out.next = q; continue; }
+      const d = q.k === 'G' ? q.x - x : q.x - S.half - x; if (d > -30) { out.next = out.next || q; if (z === 'slide' || z === 'lake' ? (q.k === 'G' ? q.x - x < 50 : q.x - x < 40 + cr.vx * 0.22 && q.x - x > 30) : d < (q.k === 'G' ? 34 : 40)) hopAt = q; } }
+    if (z === 'slide' || z === 'lake') { out.act = 'ride'; out.hop = !!hopAt && !cr.air; return out; }
+    if (z === 'parade') { out.act = 'march'; return out; }
+    // run the lights a moment ahead: `v` = how the crumb would move
+    const hit = (v, T, slack) => { for (let t = 0; t <= T; t += 0.12) for (const [a, b, q] of hazards(st, t)) if (x + v * t + S.half + slack > a && x + v * t - S.half - slack < b) return { q, t }; return null; };
+    if (st.calm <= 0) { const now = hit(0, 0.5, 8); if (now) return Object.assign(out, { act: 'freeze', why: now.q }); }
+    const ahead = hit(S.walk, hopAt ? 1.1 : 0.55, 8); if (ahead && st.calm < 0.6) return Object.assign(out, { act: 'wait', why: ahead.q });
+    if (hopAt) { out.act = 'hop'; out.hop = !cr.air; out.what = hopAt; } return out;
   }
 
-  /* ---------- drawing ---------- */
-  // the tunnel's still parts (back wall, ceiling lip, floor and the earth under it) are pictures in CW px chunks, one
-  // set per tunnel (painted once each, forgotten when the next tunnel starts)
-  const CW = 400;
-  function tunnelChunk(st, i) {
-    const c = st.c, X0 = i * CW;
-    let lo = Infinity, hi = -Infinity;
-    for (let x = X0 - 40; x <= X0 + CW + 40; x += 10) { const y = c.fl(x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    const top = Math.floor(lo - S.tunH - 60), bot = Math.ceil(hi + 170);
-    K.pic('ant|' + st.k + '|' + i, CW + 4, bot - top, 0, 0, () => { ctx.translate(-X0, -top); paintTunnel(c, X0 - 40, X0 + CW + 44, bot); }, X0, top);
+  /* ---------- painting the hill in pieces ---------- */
+  const SKIN = { antHall: { hi: '#8a5a36', lo: '#3a2018', lite: '#f0c890', root: '#a98256', stone: ['#a08c78', '#7d6a5c', '#b59a7c'], path: ['#5a3826', '#a87446', '#d8a468'], deep: '#2c1812' }, antNursery: { hi: '#7d5668', lo: '#2f1e30', lite: '#ffd0d8', root: '#a890a0', stone: ['#a898a8', '#80707f', '#c0aab4'], path: ['#523646', '#9a6c7c', '#d0a0a4'], deep: '#281a2a' }, antQueen: { hi: '#4a6e6c', lo: '#142a32', lite: '#cfeee0', root: '#8fae9c', stone: ['#8aa4a4', '#647e80', '#b8c8bc'], path: ['#24444a', '#5c8a84', '#a8c8ac'], deep: '#10222a' }, antFlood: { hi: '#4a6070', lo: '#141e2c', lite: '#cfe8f8', root: '#8a9aa4', stone: ['#8898a4', '#5f7080', '#a8b8c0'], path: ['#26384a', '#56788c', '#96b8c4'], deep: '#101824' } };
+  const pieces = new Map(), PW2 = 480;
+  const skinAt = x => { let i = 0; for (let k = 0; k < HALLS.length; k++) if (x >= HALLS[k].x) i = k; return SKIN[HALLS[i].scene]; }, seamAt = n => HALLS.find(h => h.x > 0 && Math.floor(h.x / PW2) === n);
+  const inHole = x => THINGS.some(q => q[0] === 'G' && x > q[1] && x < q[2]);
+  function piece(n) {
+    const res = Math.min(2.2, Math.max(1, canvas.width / W * 1.15)), key = n + '|' + res; let q = pieces.get(key); if (q) { pieces.delete(key); pieces.set(key, q); return q; }
+    const x0 = n * PW2, x1 = x0 + PW2 + 2; let top = 1e9, bot = -1e9; for (let x = x0 - 20; x <= x1 + 20; x += 10) { top = Math.min(top, x > SH1 - 20 ? TOP : roof(x)); bot = Math.max(bot, F0(x)); } top -= 260; bot += 270; if (x1 > 18200) top = TOP - 190; if (x0 > SH1 + 500) bot = TOP + 420;
+    const k = bot - top > 1300 ? Math.min(res, 1.35) : res, cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * k); cv.height = Math.ceil((bot - top) * k); const c = cv.getContext('2d'); c.scale(k, k); c.translate(-x0, -top); const seam = seamAt(n); paintPiece(c, x0, x1, top, bot, skinAt(seam ? seam.x - 5 : (x0 + x1) / 2));
+    if (seam) { const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; const d = c2.getContext('2d'); d.scale(k, k); d.translate(-x0, -top); paintPiece(d, x0, x1, top, bot, skinAt(seam.x + 5)); d.globalCompositeOperation = 'destination-in'; const g = d.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); d.fillStyle = g; d.fillRect(x0, top, x1 - x0, bot - top); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(c2, 0, 0); } q = { cv, x0, top, w: x1 - x0, h: bot - top }; pieces.set(key, q); while (pieces.size > 9) pieces.delete(pieces.keys().next().value); return q;
   }
-  function paintTunnel(c, x0, x1, bot) {
-    const ceilY = x => c.fl(x) - S.tunH - 10 + Math.sin(x * 0.013) * 12, H2 = n => K.hash(n * 1.618 + 0.25);
-    const xs = []; for (let x = Math.floor(x0 / 10) * 10; x <= x1 + 10; x += 10) xs.push(x);
-    const floorPath = dy => xs.forEach((x, k) => (k ? ctx.lineTo(x, c.fl(x) + dy) : ctx.moveTo(x, c.fl(x) + dy)));
-    // the earth under the floor: the hill's own colour, layered, with stones and roots, fading into the dark below
-    ctx.fillStyle = '#3a2618'; ctx.beginPath(); floorPath(4); ctx.lineTo(xs[xs.length - 1], bot); ctx.lineTo(xs[0], bot); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.clip();
-    for (let k = 0; k < 4; k++) {
-      ctx.strokeStyle = k % 2 ? 'rgba(120,80,48,0.3)' : 'rgba(16,8,4,0.35)'; ctx.lineWidth = k % 2 ? 6 : 1.6;
-      ctx.beginPath(); xs.forEach((x, j) => { const y = c.fl(x) + 24 + k * 30 + Math.sin(x * 0.011 + k * 1.7) * 6; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+  function paintPiece(c, xa, xb, top, bot, P) {
+    const dk = Brush.dark(P.lo, 0.3), step = 12, xs = []; for (let x = xa - 24; x <= xb + 24; x += step) xs.push(x);
+    const each = (every, sd, fn) => { for (let i = Math.floor((xa - 90) / every); i * every < xb + 90; i++) { const R = Brush.rng((i + 9000) * 13 + sd); fn(i * every + R(0, every), R, i); } };
+    const outside = xb > 18240, hasRoof = xa < SH0 + 10;
+    if (hasRoof) { // the roof, with a darker rim behind it
+      const cut = Math.min(xb + 24, SH0); const up = d => { c.beginPath(); c.moveTo(xa - 24, top - 5); for (const x of xs) if (x <= cut) c.lineTo(x, roof(x) + d(x)); c.lineTo(cut, roof(cut) + d(cut)); c.lineTo(cut, top - 5); c.closePath(); };
+      c.fillStyle = dk; up(x => 26 + Math.sin(x * 0.04) * 8 + Math.sin(x * 0.11) * 4); c.fill(); const rTop = outside ? TOP : top; if (outside) { c.save(); c.beginPath(); c.rect(xa - 30, TOP, xb - xa + 60, 5000); c.clip(); }
+      ANTS.earth(c, () => up(() => 0), P, [xa - 24, rTop - 5, cut, Math.max(roof(xa), roof(xb), roof((xa + xb) / 2)) + 40], (x, d) => roof(x) - d, 5); c.save(); up(() => 0); c.clip(); c.strokeStyle = 'rgba(14,4,12,0.5)'; c.lineWidth = 30; c.beginPath(); for (const x of xs) c.lineTo(x, roof(x) + 8); c.stroke(); c.restore();
+      c.strokeStyle = Brush.a(P.lite, 0.28); c.lineWidth = 2; c.beginPath(); for (const x of xs) if (x <= cut) c.lineTo(x, roof(x) - 1); c.stroke(); if (outside) c.restore();
+      each(66, 21, (x, R) => { if (x > SH0 - 30) return; const y = roof(x) - 6, l = R(24, 96); c.lineCap = 'round'; for (const [w, col, o] of [[R(4, 7), Brush.dark(P.root, 0.5), 1], [R(2, 3.6), P.root, 0]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x + o, y); c.bezierCurveTo(x + 10, y + l * 0.35, x - 12, y + l * 0.7, x + 5, y + l); c.stroke(); } });
     }
-    ctx.fillStyle = 'rgba(16,8,4,0.45)'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 7); i <= x1 / 7; i++) { const x = i * 7 + H2(i) * 7, y = c.fl(x) + 10 + H2(i + 0.5) * 150, r = 0.7 + H2(i + 0.3) * 1.6; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(200,160,120,0.22)'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 9); i <= x1 / 9; i++) { const x = i * 9 + H2(i + 7) * 9, y = c.fl(x) + 10 + H2(i + 7.5) * 150, r = 0.6 + H2(i + 7.3) * 1.2; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-    ctx.fill();
-    const SC = ['#9a8a78', '#7a6a5a', '#a8806a', '#8a8a86', '#b4a48c', '#6a5a48'];
-    for (let i = Math.floor(x0 / 46); i <= x1 / 46; i++) {
-      const x = i * 46 + H2(i + 20) * 40, y = c.fl(x) + 16 + H2(i + 21) * 120, r = 3 + Math.pow(H2(i + 22), 2) * 11;
-      K.stone(x, y, r, r * (0.55 + H2(i + 23) * 0.25), H2(i + 24) * 3, mixCol(SC[((i % SC.length) + SC.length) % SC.length], '#1a0e06', clamp((y - c.fl(x)) / 200, 0, 0.5)), i);
+    if (xa < SH1) { // the floor under the path, with holes in it
+      const fl = (d, end = true) => { c.beginPath(); for (const x of xs) c.lineTo(x, F0(x) + d); if (end) { c.lineTo(xb + 24, bot + 5); c.lineTo(xa - 24, bot + 5); c.closePath(); } };
+      // a ridge behind, so the floor has depth
+      c.fillStyle = dk; c.beginPath(); for (const x of xs) c.lineTo(x, F0(x) - 20 + Math.sin(x * 0.03) * 7 + Math.sin(x * 0.083) * 4); for (let i = xs.length - 1; i >= 0; i--) c.lineTo(xs[i], F0(xs[i]) + 30); c.closePath(); c.fill();
+      each(118, 31, (x, R, i) => { if (inHole(x) || lakeBed(x) || Math.abs(x - 3700) < 90 || Math.abs(x - 2790) < 90) return; const y = F0(x) - 4, k = i % 4, h = R(26, 58); if (k === 0) GDN.shroom(c, x, y, h, { cap: R.pick(['#ffb45a', '#8fe0d0', '#ff8fae']) }, i & 63); else if (k === 1) Brush.rock(c, x, y, h * 0.7, { mid: P.stone[0], moss: '#7f9a60' }, i & 63); else if (k === 2) GDN.moss(c, x - 40, x + 40, q => F0(q) - 2, 16, '#7d9a5a', i & 63); else if (P === SKIN.antQueen || P === SKIN.antHall) ANTS.crystal(c, x, y + 4, h * 0.8, P === SKIN.antQueen ? '#ffe2a0' : '#e8d0a8', i & 7); });
+      ANTS.earth(c, () => fl(10), P, [xa - 24, Math.min(F0(xa), F0(xb)) - 30, xb + 24, bot], (x, d) => F0(x) + 10 + d, 9);
+      // the path: trodden earth with a lit front edge
+      c.save(); c.beginPath(); for (const x of xs) c.lineTo(x, F0(x) - 8 + Math.sin(x * 0.05) * 1.5); for (let i = xs.length - 1; i >= 0; i--) c.lineTo(xs[i], F0(xs[i]) + 22 + Math.sin(xs[i] * 0.045 + 2) * 3); c.closePath(); c.fillStyle = P.path[0]; c.fill(); c.clip();
+      for (const [a, b, col, al] of [[-5, 18, P.path[1], 1], [-1, 12, P.path[2], 0.5]]) { c.globalAlpha = al; c.fillStyle = col; c.beginPath(); for (const x of xs) c.lineTo(x, F0(x) + a + Math.sin(x * 0.06 + a) * 1.6); for (let i = xs.length - 1; i >= 0; i--) c.lineTo(xs[i], F0(xs[i]) + b + Math.sin(xs[i] * 0.05 + b) * 2); c.closePath(); c.fill(); } c.globalAlpha = 1;
+      each(5, 41, (x, R) => { c.fillStyle = R() < 0.5 ? 'rgba(20,6,14,0.35)' : Brush.a(P.lite, 0.5); circleOn(c, x, F0(x) + R(-6, 20), R(0.5, 1.7)); c.fill(); }); each(40, 42, (x, R) => { c.fillStyle = R.pick(P.stone); c.beginPath(); c.ellipse(x, F0(x) + R(-4, 18), R(2, 5), R(1.4, 2.8), 0, 0, 6.3); c.fill(); }); c.restore();
+      c.strokeStyle = 'rgba(14,4,12,0.4)'; c.lineWidth = 5; c.beginPath(); for (const x of xs) c.lineTo(x, F0(x) + 25 + Math.sin(x * 0.045 + 2) * 3); c.stroke();
+      for (const q of THINGS) if (q[0] === 'G' && q[2] > xa - 60 && q[1] < xb + 60) { const [, a, b] = q, y = F0((a + b) / 2); c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.moveTo(a, F0(a) - 40); c.bezierCurveTo(a + 16, y + 60, a - 10, y + 150, a + 14, bot + 10); c.lineTo(b - 14, bot + 10); c.bezierCurveTo(b + 10, y + 150, b - 16, y + 60, b, F0(b) - 40); c.closePath(); c.fill(); c.globalCompositeOperation = 'destination-over'; const h = c.createLinearGradient(0, y, 0, y + 240); h.addColorStop(0, Brush.dark(P.lo, 0.2)); h.addColorStop(1, '#0a0610'); c.fillStyle = h; c.fillRect(a - 20, y - 6, b - a + 40, 400); c.globalCompositeOperation = 'source-over'; c.strokeStyle = Brush.a(P.lite, 0.6); c.lineWidth = 3; for (const [e, s] of [[a, 1], [b, -1]]) { c.beginPath(); c.moveTo(e, F0(e) - 4); c.bezierCurveTo(e + 16 * s, y + 60, e - 10 * s, y + 150, e + 14 * s, bot); c.stroke(); } c.restore(); }
     }
-    ctx.lineCap = 'round';
-    for (let i = Math.floor(x0 / 170); i <= x1 / 170; i++) {
-      const x = i * 170 + H2(i + 30) * 90, y = c.fl(x) + 8, dx = (H2(i + 31) - 0.5) * 90, len = 60 + H2(i + 32) * 70;
-      const path = () => { ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + dx * 0.2, y + len * 0.4, x + dx * 0.8, y + len * 0.6, x + dx, y + len); };
-      path(); ctx.strokeStyle = 'rgba(14,6,2,0.5)'; ctx.lineWidth = 4; ctx.stroke();
-      path(); ctx.strokeStyle = 'rgba(176,140,100,0.55)'; ctx.lineWidth = 2.2; ctx.stroke();
+    if (outside) { // up top: the hill in the garden, and the spout's two walls
+      const wall = (x0, x1) => { if (x1 < xa - 30 || x0 > xb + 30) return; const a = Math.max(x0, xa - 30), b = Math.min(x1, xb + 30), f = x => (x0 > SH0 ? F(x) : TOP + Math.sin(x * 0.012) * 9); const Pp = SKIN.antHall; ANTS.earth(c, () => { c.beginPath(); for (let x = a; x < b; x += 10) c.lineTo(x, f(x)); c.lineTo(b, f(b)); c.lineTo(b, x0 > SH0 ? bot + 5 : roof(Math.min(b, SH0)) + 6); c.lineTo(a, x0 > SH0 ? bot + 5 : roof(a) + 6); c.closePath(); }, Pp, [a, TOP - 40, b, bot], (x, d) => f(x) + d, 13); c.fillStyle = '#5f8f3a'; Brush.grass(c, a, b, x => f(x) + 4, 20, ['#3f8a3c', '#62ae48', '#b4d85a'], 5); Brush.flowers(c, a, b, x => f(x) + 2, ['#ffffff', '#ffd447', '#ff9fb8'], 3, 80, 1.4); };
+      if (xa < SH0) { c.save(); c.beginPath(); c.rect(xa - 30, 0, SH0 - xa + 30, 9000); c.clip(); c.globalCompositeOperation = 'source-over'; wall(18200, SH0); c.restore(); } wall(SH1, 30000);
+      for (const [e, s] of [[SH0, -1], [SH1, 1]]) if (e > xa - 40 && e < xb + 40) { const g = c.createLinearGradient(e, 0, e + s * 46, 0); g.addColorStop(0, 'rgba(210,240,255,0.5)'); g.addColorStop(1, 'rgba(210,240,255,0)'); c.fillStyle = g; c.fillRect(Math.min(e, e + s * 46), TOP, 46, (s < 0 ? roof(SH0) : bot) - TOP); }
     }
-    ctx.lineCap = 'butt';
-    const dg = ctx.createLinearGradient(0, bot - 90, 0, bot); dg.addColorStop(0, 'rgba(58,38,24,0)'); dg.addColorStop(1, 'rgba(58,38,24,1)');
-    ctx.fillStyle = dg; ctx.fillRect(x0, bot - 90, x1 - x0, 90);
-    ctx.restore();
-    // the tunnel's back wall
-    const wall = () => { ctx.beginPath(); floorPath(6); for (let k = xs.length - 1; k >= 0; k--) ctx.lineTo(xs[k], ceilY(xs[k])); ctx.closePath(); };
-    ctx.fillStyle = '#7a5434'; wall(); ctx.fill();
-    ctx.save(); wall(); ctx.clip(); ctx.lineJoin = 'round';
-    const ceilLine = () => { ctx.beginPath(); xs.forEach((x, k) => (k ? ctx.lineTo(x, ceilY(x)) : ctx.moveTo(x, ceilY(x)))); };
-    // packed soil courses running along the wall, each with its own tone
-    for (let k = 0; k < 6; k++) {
-      const yAt = x => c.fl(x) - 22 - k * 28 + Math.sin(x * (0.006 + k * 0.002) + k * 2.1) * 8;
-      ctx.fillStyle = ['rgba(255,214,160,0.07)', 'rgba(40,20,8,0.1)', 'rgba(200,140,80,0.1)', 'rgba(40,20,8,0.08)', 'rgba(255,214,160,0.06)', 'rgba(120,60,30,0.1)'][k];
-      ctx.beginPath(); xs.forEach((x, j) => (j ? ctx.lineTo(x, yAt(x)) : ctx.moveTo(x, yAt(x)))); for (let j = xs.length - 1; j >= 0; j--) ctx.lineTo(xs[j], yAt(xs[j]) - 28); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(50,28,14,0.22)'; ctx.lineWidth = 1.5; ctx.beginPath(); xs.forEach((x, j) => (j ? ctx.lineTo(x, yAt(x)) : ctx.moveTo(x, yAt(x)))); ctx.stroke();
-    }
-    ceilLine(); ctx.strokeStyle = 'rgba(30,16,8,0.22)'; ctx.lineWidth = 90; ctx.stroke(); ctx.lineWidth = 44; ctx.stroke();
-    // grains, pockmarks with a lit lower lip, claw scratches where the ants dug, and stones set in the wall
-    ctx.fillStyle = 'rgba(40,22,10,0.4)'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 6); i <= x1 / 6; i++) { const x = i * 6 + H2(i + 40) * 6, y = c.fl(x) - 8 - H2(i + 41) * (S.tunH - 10), r = 0.6 + H2(i + 42) * 1.5; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,220,170,0.16)'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 8); i <= x1 / 8; i++) { const x = i * 8 + H2(i + 50) * 8, y = c.fl(x) - 8 - H2(i + 51) * (S.tunH - 10), r = 0.5 + H2(i + 52) * 1.2; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-    ctx.fill();
-    for (let i = Math.floor(x0 / 90); i <= x1 / 90; i++) {
-      const x = i * 90 + H2(i + 60) * 60, y = c.fl(x) - 40 - H2(i + 61) * (S.tunH - 80), r = 4 + H2(i + 62) * 7;
-      ctx.fillStyle = 'rgba(30,14,6,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.7, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,214,160,0.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.7, 0, 0.2, Math.PI - 0.2); ctx.stroke();
-      if (H2(i + 63) < 0.5) {
-        const sx = x + 30 + H2(i + 64) * 20, sy = y + 10;
-        ctx.strokeStyle = 'rgba(40,20,8,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
-        for (let j = 0; j < 3; j++) { ctx.moveTo(sx + j * 5, sy); ctx.lineTo(sx + j * 5 + 9, sy + 16); }
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,214,160,0.16)'; ctx.lineWidth = 1; ctx.beginPath();
-        for (let j = 0; j < 3; j++) { ctx.moveTo(sx + j * 5 + 1.5, sy); ctx.lineTo(sx + j * 5 + 10.5, sy + 16); }
-        ctx.stroke();
-      }
-    }
-    for (let i = Math.floor(x0 / 70); i <= x1 / 70; i++) {
-      const x = i * 70 + H2(i + 70) * 50, y = c.fl(x) - 20 - H2(i + 71) * (S.tunH - 50), r = 2.5 + H2(i + 72) * 6;
-      K.stone(x, y, r, r * 0.7, H2(i + 73) * 3, ['#a89480', '#8a7864', '#b8a08a', '#9a8a7a'][((i % 4) + 4) % 4], i + 500);
-    }
-    // the warm floor light (from the glow mushrooms) and the cool dark under the ceiling
-    floorPath(6); ctx.strokeStyle = 'rgba(255,214,150,0.06)'; ctx.lineWidth = 120; ctx.stroke();
-    ctx.restore();
-    // the ceiling lip: a dark rim, clods of earth and hair roots hanging from it
-    ceilLine(); ctx.strokeStyle = 'rgba(30,16,8,0.55)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#4a3020'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 34); i <= x1 / 34; i++) { const x = i * 34 + H2(i + 80) * 24, y = ceilY(x) + 1, r = 3 + H2(i + 81) * 6; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI); }
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(200,170,130,0.45)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let i = Math.floor(x0 / 22); i <= x1 / 22; i++) { const x = i * 22 + H2(i + 90) * 18, y = ceilY(x) + 2, l = 6 + H2(i + 91) * 18, d = (H2(i + 92) - 0.5) * 8; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + d, y + l * 0.6, x + d * 0.4, y + l); }
-    ctx.stroke();
-    // the trodden floor: a packed strip with a lit edge, little stones and crumbs lying on it, and ant footprints
-    ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 6; ctx.beginPath(); floorPath(3); ctx.stroke();
-    ctx.strokeStyle = '#8a6444'; ctx.lineWidth = 2.5; ctx.beginPath(); floorPath(1.5); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,224,176,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); floorPath(0.4); ctx.stroke();
-    // step risers: a clod face with a lit corner
-    for (const sg of c.floor) {
-      if (sg.x0 < x0 - 20 || sg.x0 > x1 + 20) continue;
-      const ya = c.fl(sg.x0 - 1), yb = sg.y;
-      if (ya === yb) continue;
-      const up = yb < ya, y0 = Math.min(ya, yb), y1 = Math.max(ya, yb), fx = sg.x0;
-      ctx.fillStyle = 'rgba(30,16,8,0.35)'; ctx.fillRect(fx + (up ? -2 : -8), y0, 10, y1 - y0 + 6);
-      ctx.fillStyle = 'rgba(255,224,176,0.4)'; ctx.fillRect(fx + (up ? -10 : 0), y0, 10, 1.5);
-      for (let j = 0; j < 3; j++) K.stone(fx + (up ? -6 : 6) + (j - 1) * 6, y0 + 10 + j * 10, 2.5 + j, 2, j, '#8a7864', fx + j);
-    }
-    for (let i = Math.floor(x0 / 38); i <= x1 / 38; i++) {
-      const x = i * 38 + H2(i + 100) * 30, y = c.fl(x), r = 1.6 + H2(i + 101) * 3.4;
-      K.stone(x, y - r * 0.35, r, r * 0.6, H2(i + 102) * 3, ['#b4a28a', '#9a8a78', '#c8b49a', '#8a7a6a'][((i % 4) + 4) % 4], i + 900);
-    }
-    ctx.fillStyle = 'rgba(30,16,8,0.4)'; ctx.beginPath();
-    for (let i = Math.floor(x0 / 26); i <= x1 / 26; i++) { const x = i * 26 + H2(i + 110) * 20, y = c.fl(x) - 1; for (let j = 0; j < 3; j++) { ctx.moveTo(x + j * 7 + 1.2, y - (j % 2)); ctx.arc(x + j * 7, y - (j % 2), 1.2, 0, TAU); } }
-    ctx.fill();
   }
-  // a glowing mushroom (light for the tunnels): stem, gills, a domed cap with bright spots, breathing gently
-  function glowShroom(mx, my, s, t) {
-    const pulse = 0.85 + 0.15 * Math.sin(t * 2);
-    ctx.fillStyle = 'rgba(20,40,30,0.35)'; ctx.beginPath(); ctx.ellipse(mx, my, 10 * s, 2.5 * s, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#d8ffe8'; rr(mx - 2.5 * s, my - 13 * s, 5 * s, 13 * s, 2 * s); ctx.fill();
-    ctx.fillStyle = 'rgba(80,140,110,0.35)'; ctx.fillRect(mx + 0.5 * s, my - 12 * s, 2 * s, 12 * s);
-    ctx.fillStyle = '#9ad8b8'; ctx.beginPath(); ctx.ellipse(mx, my - 12 * s, 10 * s, 2.6 * s, 0, 0, Math.PI); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,110,80,0.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (let k = -3; k <= 3; k++) { ctx.moveTo(mx + k * 1.2 * s, my - 12 * s); ctx.lineTo(mx + k * 2.8 * s, my - 10 * s); } ctx.stroke();
-    ctx.fillStyle = '#7affc0'; ctx.beginPath(); ctx.ellipse(mx, my - 12 * s, 10 * s, 7 * s, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = 'rgba(20,120,80,0.3)'; ctx.beginPath(); ctx.moveTo(mx + 3 * s, my - 12 * s); ctx.ellipse(mx, my - 12 * s, 10 * s, 7 * s, 0, Math.PI * 1.62, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2a9a6a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(mx, my - 12 * s, 10 * s, 7 * s, 0, Math.PI, 0); ctx.closePath(); ctx.stroke();
-    ctx.fillStyle = 'rgba(240,255,250,' + 0.9 * pulse + ')'; for (const [dx, dy, r] of [[-4, -15, 1.6], [2, -17, 1.3], [5, -13.5, 1.1]]) { circle(mx + dx * s, my + dy * s, r * s); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(220,255,240,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(mx, my - 12 * s, 8 * s, 5 * s, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke();
+
+  /* ---------- live drawing ---------- */
+  const spr = (k, w, h, ox, oy, fn, z = 1.4) => artSprite('ant' + k, w, h, ox, oy, fn, z);
+  const SPR = { soldier: () => spr('sol', 150, 100, 78, 88, c => ANTS.body(c, 'soldier')), worker: () => spr('wor', 150, 100, 78, 88, c => ANTS.body(c, 'worker')), qBody: () => spr('qb', 480, 280, 336, 250, ANTS.queenBody, 1), qHead: () => spr('qh', 220, 230, 110, 140, ANTS.queenHead, 1.2),
+    sugar: () => spr('sug', 34, 34, 17, 17, c => { c.save(); c.rotate(0.3); for (const [f, col] of [[[[-10, -4], [0, -11], [10, -4], [0, 3]], '#ffffff'], [[[-10, -4], [0, 3], [0, 13], [-10, 6]], '#c4dcec'], [[[10, -4], [0, 3], [0, 13], [10, 6]], '#e6f2fa']]) { c.fillStyle = col; c.beginPath(); f.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); } c.strokeStyle = 'rgba(120,150,180,0.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-10, -4); c.lineTo(0, -11); c.lineTo(10, -4); c.lineTo(10, 6); c.lineTo(0, 13); c.lineTo(-10, 6); c.closePath(); c.moveTo(-10, -4); c.lineTo(0, 3); c.lineTo(10, -4); c.moveTo(0, 3); c.lineTo(0, 13); c.stroke(); c.restore(); }, 1.6),
+    crumb: () => spr('crumb', 170, 92, 85, 50, paintCrumb, 1.8), root: s => spr('root' + s, 110, 84, 55, 66, c => { for (const [w, col, o] of [[20, '#3a2214', 2], [15, '#7d5636', 0], [5, '#c09462', -4]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(-40, 14 + o * 0.4); c.bezierCurveTo(-24, -44 + o, 20, -48 + o, 38, 14 + o * 0.4); c.stroke(); } c.strokeStyle = '#7d5636'; c.lineWidth = 6; c.beginPath(); c.moveTo(-6, -30); c.quadraticCurveTo(-16, -46, -30, -48); c.stroke(); GDN.moss(c, -20, 16, x => -31 + x * x * 0.018, 11, '#86ab56', 3); Brush.leaf(c, 6, -36, 18, -0.9, '#8fc45a'); }), hang: s => spr('hang' + s, 120, 460, 60, 440, c => { for (const [w, col, o] of [[26, '#2e1a12', 3], [20, '#6f4a30', 0], [6, '#b88a5c', -6]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10 + o, -440); c.bezierCurveTo(26 + o, -300, -26 + o, -160, 4 + o, -16); c.stroke(); } for (let i = 0; i < 7; i++) { c.strokeStyle = '#8a6240'; c.lineWidth = 3; const y = -60 - i * 52; c.beginPath(); c.moveTo(0, y); c.quadraticCurveTo((i & 1 ? 1 : -1) * 22, y + 10, (i & 1 ? 1 : -1) * 32, y + 30); c.stroke(); } circleOn(c, 4, -14, 17); c.fillStyle = '#5a3a26'; c.fill(); circleOn(c, 6, -17, 13); c.fillStyle = '#8a6040'; c.fill(); GDN.moss(c, -12, 20, () => -26, 10, '#86ab56', s); }, 1.2),
+    flag: () => spr('flag', 60, 100, 14, 94, c => { Brush.beam(c, 0, 2, 0, -84, 5, '#a07848', 2); Brush.leaf(c, 0, -80, 42, 0.18, '#6fc04e'); Brush.leaf(c, 0, -72, 26, 0.5, '#4f9f45'); }), can: () => spr('can', 520, 420, 430, 60, c => { c.save(); c.translate(-170, 330); c.rotate(0.5); GDN.can(c, 0, 0, 330, '#58a8b8'); c.restore(); }, 1) };
+  function paintCrumb(c) {
+    const w = 142, h = 58, R = Brush.rng(8); c.lineJoin = 'round'; const edge = () => { c.beginPath(); c.moveTo(-w / 2 + 3, h / 2); for (const [x, y] of [[-73, 16], [-66, 8], [-72, -4], [-64, -12], [-60, -22]]) c.lineTo(x, y); c.bezierCurveTo(-34, -46, 32, -48, 60, -24); for (const [x, y] of [[72, -14], [64, -4], [73, 8], [66, 17], [70, h / 2]]) c.lineTo(x, y); c.closePath(); };
+    const g = c.createLinearGradient(-20, 34, 24, -40); g.addColorStop(0, '#9a5a24'); g.addColorStop(0.5, '#d6924a'); g.addColorStop(1, '#f6c878'); c.fillStyle = g; edge(); c.fill(); c.strokeStyle = '#6a3a16'; c.lineWidth = 3; c.stroke(); c.save(); edge(); c.clip();
+    c.fillStyle = 'rgba(255,226,160,0.5)'; c.beginPath(); c.ellipse(6, -36, 62, 11, 0, 0, 6.3); c.fill(); for (let i = 0; i < 260; i++) { const x = R(-74, 74), y = R(-44, 30); c.fillStyle = R() < 0.5 ? 'rgba(110,58,20,0.28)' : 'rgba(255,232,180,0.4)'; c.beginPath(); c.ellipse(x, y, R(0.6, 2.4), R(0.5, 1.7), 0, 0, 6.3); c.fill(); }
+    for (const pts of [[[-40, -8], [-28, -2], [-24, 8], [-12, 10]], [[20, 22], [30, 12], [44, 14]], [[2, -30], [10, -22], [8, -14]]]) { c.strokeStyle = 'rgba(90,44,14,0.6)'; c.lineWidth = 2; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.stroke(); c.strokeStyle = 'rgba(255,230,170,0.5)'; c.lineWidth = 1; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x + 0.6, y + 1.6)); c.stroke(); }
+    c.fillStyle = 'rgba(60,24,8,0.26)'; c.fillRect(-80, 18, 160, 14); c.restore();
+    for (const [x, y, r, a] of [[-42, -8, 11, 0.3], [-10, -24, 10, -0.2], [26, -12, 12, 0.5], [2, 6, 10, 0.1], [50, 10, 9, -0.4], [-58, 14, 8, 0.2], [44, -26, 7, 0.4], [-28, 18, 8, -0.3]]) { c.save(); c.translate(x, y); c.rotate(a); const q = c.createLinearGradient(-r, r, r, -r); q.addColorStop(0, '#2a1008'); q.addColorStop(1, '#7a4426'); c.fillStyle = q; c.beginPath(); c.moveTo(-r, r * 0.55); c.quadraticCurveTo(-r * 0.7, -r * 0.9, 0, -r); c.quadraticCurveTo(r * 0.8, -r * 0.9, r, r * 0.5); c.quadraticCurveTo(0, r * 0.95, -r, r * 0.55); c.fill(); c.fillStyle = 'rgba(255,220,190,0.6)'; c.beginPath(); c.ellipse(r * 0.22, -r * 0.5, r * 0.34, r * 0.16, 0.4, 0, 6.3); c.fill(); c.restore(); }
+  }
+  function antLive(kind, x, y, s, face, t, walk, up) { ctx.save(); ctx.translate(x, y); ctx.scale(face * s, up ? -s : s); ANTS.legs(ctx, walk ? t : 0.6, kind === 'worker' ? '#5a3414' : '#4b1210'); ctx.translate(0, walk ? Math.abs(Math.sin(t)) * -1.6 : 0); blitSprite(kind === 'worker' ? SPR.worker() : SPR.soldier(), 0, 0); ctx.restore(); }
+  // a light you can see: a cone from the lamp to the floor, a pool on the ground. Turns red as the "?" fills
+  function beam(x0, y0, xm, half, y1, sus, k = 1) {
+    const col = sus > 0.6 ? '255,110,70' : sus > 0.15 ? '255,170,80' : '255,226,140', f = reduceMotion ? 1 : 0.94 + 0.06 * Math.sin(G.clock * 13 + x0); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(${col},${0.55 * k * f})`); g.addColorStop(1, `rgba(${col},${0.16 * k * f})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 - 7, y0); ctx.lineTo(x0 + 7, y0); ctx.lineTo(xm + half, y1); ctx.quadraticCurveTo(xm, y1 + 16, xm - half, y1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(${col},${0.2 * k})`; ctx.beginPath(); ctx.ellipse(xm, y1 + 2, half, 12, Math.atan(slope(xm)), 0, 6.3); ctx.fill(); ctx.restore(); ctx.strokeStyle = `rgba(${col},${0.8 * k})`; ctx.lineWidth = 2; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.ellipse(xm, y1 + 2, half, 12, Math.atan(slope(xm)), 0, 6.3); ctx.stroke(); ctx.setLineDash([]); Lumen.lamp(xm, y1 - 40, half * 1.7, sus > 0.5 ? '#ff7a50' : '#ffe0a0', 0.9 * k);
+  }
+  function mark(x, y, sus) { if (sus < 0.03) return; const r = 17; ctx.fillStyle = 'rgba(24,22,30,0.88)'; circle(x, y, r + 3); ctx.fill(); ctx.strokeStyle = sus > 0.6 ? '#ff5a4a' : '#ffc53d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r - 1, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, sus)); ctx.stroke(); text(sus > 0.6 ? '!' : '?', x, y + 1, 21, '#fff6e2', 'center'); }
+  function backdrop(st) {
+    // the hall behind the tunnel, faded from one to the next; the garden once they are out
+    const cr = st.cr, V = Cam.view(), out = cr.x < SH0 ? 0 : clamp((TOP + 260 - (V.y + V.h * 0.6)) / 260, 0, 1), t = reduceMotion ? 0 : G.clock, show = (name, a) => {
+      if (a <= 0) return; const b = Backdrop.get(name), camX = V.x; ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); const fy = clamp(((lakeBed(cr.x) ? LAKE : F0(cr.x)) - V.y) * (H / V.h) - 330, -70, 150);
+      if (name === 'gdnSunset') { for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9, q.w, q.h); }
+      b.layers.forEach((q, k) => { const w = q.w, s = 1.12 + q.L.par * 0.3, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 20, w * s + 0.6, H * s); if (b.S.live && a === 1) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 20 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); ctx.globalAlpha = 1;
+    };
+    if (out < 1) { const name = HALLS[Math.max(0, st.hall)].scene; if (st.was && st.mix < 1) show(st.was, 1); show(name, st.was ? st.mix : 1); if (st.water || st.hall === 4) { ctx.fillStyle = 'rgba(120,190,230,0.05)'; ctx.fillRect(0, 0, W, H); } } if (out > 0) show('gdnSunset', out); st.out = out;
   }
   function draw(st) {
-    const cx = st.cam.x, cy = st.cam.y || 0, t = st.clock, c = st.c;
-    if (st.picK !== st.k) { K.picForget('ant|'); st.picK = st.k; }
-    // the hill's inside: packed earth
-    ctx.fillStyle = '#3a2618'; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(-Math.round(cx), -Math.round(cy));
-    const x0 = cx - 40, x1 = cx + W + 40;
-    // earth grain, set in the earth (it stays put as the view moves up and down)
-    for (let i = Math.floor(x0 / 70); i <= Math.ceil(x1 / 70); i++) for (let j = Math.floor(cy / 70) - 1; j <= Math.ceil((cy + H) / 70); j++) {
-      const gx = i * 70 + K.hash(i * 9 + j) * 60, gy = j * 70 + K.hash(i * 7 + j * 3) * 60;
-      ctx.fillStyle = j % 2 ? '#4a3222' : '#33210f'; ctx.beginPath(); ctx.ellipse(gx, gy, 6 + K.hash(i + j) * 10, 3 + K.hash(i - j) * 5, K.hash(i * j), 0, TAU); ctx.fill();
-    }
-    // the tunnel, its floor and the earth under it (still pictures)
-    for (let i = Math.floor((cx - 10) / CW); i * CW < cx + W + 10; i++) tunnelChunk(st, i);
-    // roots hanging from the ceiling, glow mushrooms for light
-    for (let i = Math.floor(x0 / 260); i <= Math.ceil(x1 / 260); i++) {
-      const rx = i * 260 + K.hash(i + 5) * 120, ry = c.fl(rx) - S.tunH - 4, rl = 50 + K.hash(i) * 30;
-      const root = () => { ctx.beginPath(); ctx.moveTo(rx, ry - 10); ctx.quadraticCurveTo(rx + 10, ry + 30, rx - 4, ry + rl); };
-      ctx.lineCap = 'round';
-      root(); ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 5; ctx.stroke();
-      root(); ctx.strokeStyle = '#a07850'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,230,190,0.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx - 1, ry - 6); ctx.quadraticCurveTo(rx + 8, ry + 30, rx - 5, ry + rl - 4); ctx.stroke();
-      ctx.strokeStyle = 'rgba(200,160,110,0.7)'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let j = 1; j < 4; j++) { const u = j / 4, px = K.lerp(rx, rx - 4, u) + Math.sin(u * 3) * 6, py = ry - 10 + (rl + 10) * u, d = j % 2 ? 1 : -1; ctx.moveTo(px, py); ctx.quadraticCurveTo(px + d * 6, py + 4, px + d * 9, py + 12); }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      if (K.hash(i + 9) < 0.5) {
-        const mx = rx + 60, my = c.fl(mx) + 2;
-        const lg = ctx.createRadialGradient(mx, my - 12, 4, mx, my - 12, 120);
-        lg.addColorStop(0, 'rgba(150,255,200,0.28)'); lg.addColorStop(1, 'rgba(150,255,200,0)');
-        ctx.fillStyle = lg; ctx.fillRect(mx - 120, my - 132, 240, 140);
-        glowShroom(mx, my, 1, t + i);
-        glowShroom(mx + 13, my, 0.6, t + i + 2);
-      }
-    }
-    // checkpoint flags: a toothpick pushed into a little mound, a leaf tied on as the flag
-    for (const x of c.cps) {
-      if (x < x0 || x > x1) continue;
-      const fy = c.fl(x), got = st.cp >= x;
-      ctx.fillStyle = '#6a4a2c'; ctx.beginPath(); ctx.ellipse(x, fy + 1, 12, 5, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = 'rgba(255,220,170,0.3)'; ctx.beginPath(); ctx.ellipse(x - 2, fy - 1, 7, 2, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#e8d0a0'; ctx.strokeStyle = '#8a7048'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x - 2.2, fy); ctx.lineTo(x - 1.6, fy - 86); ctx.lineTo(x, fy - 93); ctx.lineTo(x + 1.6, fy - 86); ctx.lineTo(x + 2.2, fy); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,240,0.6)'; ctx.beginPath(); ctx.moveTo(x - 1, fy - 2); ctx.lineTo(x - 0.8, fy - 84); ctx.stroke();
-      const sw = Math.sin(t * 2 + x) * 2;
-      const leaf = () => { ctx.beginPath(); ctx.moveTo(x + 1, fy - 88); ctx.quadraticCurveTo(x + 18, fy - 94 + sw, x + 33, fy - 80 + sw); ctx.quadraticCurveTo(x + 16, fy - 66 + sw * 0.5, x + 1, fy - 70); ctx.closePath(); };
-      ctx.fillStyle = got ? '#8fe3b0' : '#c8b890'; leaf(); ctx.fill();
-      ctx.fillStyle = got ? 'rgba(30,90,50,0.25)' : 'rgba(90,70,30,0.25)'; ctx.beginPath(); ctx.moveTo(x + 1, fy - 79); ctx.lineTo(x + 32, fy - 80 + sw); ctx.quadraticCurveTo(x + 16, fy - 66 + sw * 0.5, x + 1, fy - 70); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = got ? '#4a9a6a' : '#8a7a50'; ctx.lineWidth = 1.2; leaf(); ctx.stroke();
-      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, fy - 79); ctx.lineTo(x + 30, fy - 80 + sw);
-      for (let j = 1; j < 4; j++) { const vx = x + j * 7; ctx.moveTo(vx, fy - 79 + sw * j / 6); ctx.lineTo(vx + 5, fy - 86 + sw * j / 5); ctx.moveTo(vx, fy - 79 + sw * j / 6); ctx.lineTo(vx + 5, fy - 73 + sw * j / 5); }
-      ctx.stroke();
-      ctx.strokeStyle = '#a07850'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 3, fy - 86); ctx.lineTo(x + 3, fy - 84); ctx.moveTo(x - 3, fy - 74); ctx.lineTo(x + 3, fy - 72); ctx.stroke();
-    }
-    // march shafts: a hole in the ceiling going up, with dug footholds down its walls
-    for (const sh of c.shafts) {
-      if (sh.x < x0 - 80 || sh.x > x1 + 80) continue;
-      const ty = c.fl(sh.x) - S.tunH - 10;
-      ctx.fillStyle = '#6a4a2c'; ctx.fillRect(sh.x - 44, cy - 20, 88, ty - cy + 30);
-      const sg = ctx.createLinearGradient(sh.x - 44, 0, sh.x + 44, 0);
-      sg.addColorStop(0, 'rgba(20,10,4,0.55)'); sg.addColorStop(0.2, 'rgba(20,10,4,0)'); sg.addColorStop(0.75, 'rgba(20,10,4,0)'); sg.addColorStop(1, 'rgba(20,10,4,0.45)');
-      ctx.fillStyle = sg; ctx.fillRect(sh.x - 44, cy - 20, 88, ty - cy + 30);
-      ctx.fillStyle = 'rgba(30,14,6,0.5)'; ctx.strokeStyle = 'rgba(255,214,160,0.22)'; ctx.lineWidth = 1;
-      for (let yy = ty - 10; yy > cy - 30; yy -= 34) for (const d of [-1, 1]) {
-        const fx = sh.x + d * 30, fyy = yy - (d > 0 ? 17 : 0);
-        ctx.beginPath(); ctx.ellipse(fx, fyy, 7, 3.5, 0, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(fx, fyy, 7, 3.5, 0, 0.2, Math.PI - 0.2); ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(30,16,8,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sh.x - 44, cy - 20); ctx.lineTo(sh.x - 44, ty + 4); ctx.moveTo(sh.x + 44, cy - 20); ctx.lineTo(sh.x + 44, ty + 4); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,214,160,0.2)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sh.x + 41, cy - 20); ctx.lineTo(sh.x + 41, ty + 4); ctx.stroke();
-      if (sh.zone || shaftWarn(st, sh)) { ctx.fillStyle = sh.zone ? 'rgba(255,90,60,0.16)' : 'rgba(255,200,120,0.12)'; ctx.fillRect(sh.x - S.shaftR * zoneScale(st), ty, 2 * S.shaftR * zoneScale(st), c.fl(sh.x) - ty); }
-    }
-    // sleeper chambers: alcoves dug back into the wall, a bed of soft leaf litter, the eggs they guard
-    for (const z of c.sleepers) {
-      if (z.x < x0 - 100 || z.x > x1 + 100) continue;
-      const ag = ctx.createRadialGradient(z.x, z.y - 30, 10, z.x, z.y - 40, 100); ag.addColorStop(0, '#3a2414'); ag.addColorStop(1, '#5a3c24');
-      ctx.fillStyle = ag; ctx.beginPath(); ctx.ellipse(z.x, z.y - 40, 90, 60, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = 'rgba(20,10,4,0.3)'; ctx.beginPath(); ctx.ellipse(z.x, z.y - 40, 90, 60, 0, Math.PI, Math.PI * 1.5); ctx.lineTo(z.x, z.y - 40); ctx.fill();
-      ctx.fillStyle = 'rgba(20,10,4,0.4)'; ctx.beginPath(); ctx.ellipse(z.x, z.y - 40, 90, 60, 0, Math.PI, 0); ctx.lineTo(z.x + 90, z.y + 2); ctx.lineTo(z.x - 90, z.y + 2); ctx.closePath(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
-      // its rim of piled earth, lit on top
-      ctx.strokeStyle = '#8a6040'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(z.x, z.y - 40, 92, 62, 0, Math.PI, 0); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,214,160,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(z.x, z.y - 40, 94, 64, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-      ctx.fillStyle = '#6a4a2c'; ctx.beginPath(); for (let k = 0; k < 9; k++) { const a = Math.PI + (k + 0.5) / 9 * Math.PI, px = z.x + Math.cos(a) * 92, py = z.y - 40 + Math.sin(a) * 62, r = 4 + K.hash(z.x + k) * 3; ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, TAU); } ctx.fill();
-      // leaf litter bed
-      for (let k = 0; k < 7; k++) { const lx = z.x - 74 + k * 24 + K.hash(z.x + k * 3) * 8, rot = (K.hash(z.x + k) - 0.5) * 0.8; K.leaf(lx, z.y - 2, 26, rot, { col: ['#a8803a', '#8a6a2a', '#b89048'][k % 3], curl: 0.2 }); }
-      for (let k = 0; k < 4; k++) { ctx.fillStyle = '#f4ead8'; ctx.beginPath(); ctx.ellipse(z.x - 60 + k * 14, z.y - 8, 6, 9, 0.3, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(160,140,110,0.7)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(z.x - 62 + k * 14, z.y - 12, 2, 3, 0.3, 0, TAU); ctx.fill(); }
-    }
-    // the way out
-    const ex = c.endX + 60, ey = c.fl(ex);
-    const g = ctx.createRadialGradient(ex + 60, ey - 120, 10, ex + 60, ey - 120, 200);
-    g.addColorStop(0, 'rgba(255,250,210,0.95)'); g.addColorStop(1, 'rgba(255,240,180,0)');
-    ctx.fillStyle = g; ctx.fillRect(ex - 140, ey - 320, 400, 330);
-    // sugar
-    for (const q of c.sugar) if (!q.got && q.x > x0 && q.x < x1) {
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#e8e0d0'; ctx.lineWidth = 1;
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(0.4 + K.hash(q.x) * 0.5); ctx.fillRect(-6, -6, 12, 12); ctx.fillStyle = 'rgba(180,170,150,0.35)'; ctx.fillRect(0, -6, 6, 12); ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#c8bca8'; ctx.strokeRect(-6, -6, 12, 12); ctx.fillStyle = 'rgba(200,190,170,0.6)'; ctx.fillRect(-3, -2, 1.5, 1.5); ctx.fillRect(2, 2, 1.5, 1.5); ctx.restore();
-      if (Math.sin(t * 3 + q.x) > 0.8) { ctx.fillStyle = '#ffffff'; K.star(q.x + 7, q.y - 8, 4, 1.5, 0); ctx.fill(); }
-    }
-    ctx.restore();
+    const V = Cam.view(), t = st.clock, cr = st.cr, c = st.c, see = (x, m = 160) => x > V.x - m && x < V.x + V.w + m;
+    if (see(8200, 500) || see(7450, 700)) queen(st, t);
+    // the parade walks along the back edge
+    if (V.x < 6000 && V.x + V.w > 4500) for (let i = 0; i < 9; i++) { const u = (i * 158 + t * S.walk * 0.86) % 1422, x = 4640 + u, a = clamp(Math.min(u, 1422 - u) / 70, 0, 1); if (!see(x)) continue; ctx.globalAlpha = a; const y = F(x) - 9; antLive('worker', x, y, 0.92, 1, t * 11 + i, true); load(x - 6, y - 58, i); ctx.globalAlpha = 1; }
+    for (let n = Math.floor(V.x / PW2); n * PW2 < V.x + V.w; n++) { const q = piece(n); ctx.drawImage(q.cv, q.x0, q.top, q.w, q.h); }
+    // glow-worms and glowing toadstools light the way
+    for (let i = Math.floor((V.x - 60) / 260); i * 260 < V.x + V.w + 60; i++) { const h = K.hash(i * 1.7), x = i * 260 + h * 120; if (x > SH0 - 40 || x < 100) continue; ANTS.worm(t, x, roof(x) - 4, 34 + h * 70, ['#ffd98a', '#ffb0c8', '#9df0c8', '#8fdcff'][Math.min(3, Math.floor(clamp(x / 4400, 0, 1.9)) + (x > 8400 ? 2 : 0))]); }
+    for (const x of FLAGS) if (x > 300 && see(x)) { ctx.save(); ctx.translate(x, F(x) - 4); ctx.transform(1, 0, Math.sin(t * 2 + x) * 0.05, 1, 0, 0); blitSprite(SPR.flag(), 0, 0); ctx.restore(); if (st.cp >= x) Lumen.lamp(x + 16, F(x) - 70, 90, '#b8ff9a', 0.6); }
+    if (see(350)) { const g = ctx.createLinearGradient(0, 0, 420, 0); g.addColorStop(0, 'rgba(255,240,200,0.75)'); g.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, F(0) - 300); ctx.lineTo(60, F(0) - 290); ctx.lineTo(430, F(400) + 10); ctx.lineTo(0, F(0) + 10); ctx.fill(); Lumen.lamp(80, F(0) - 160, 420, '#ffe8b8', 1); }
+    if (see(4640)) board(4640, 'KEEP IN STEP');
+    for (const q of c.things) if (see(q.x, 240)) thing(st, q, t);
+    for (const q of c.sugar) { if (q.got || !see(q.x, 20) || q.y < V.y - 30 || q.y > V.y + V.h + 30) continue; const y = q.y + (reduceMotion ? 0 : Math.sin(t * 3 + q.x * 0.03) * 3); ctx.globalAlpha = 0.4; ctx.drawImage(softPuff('#fff4d8'), q.x - 20, y - 20, 40, 40); ctx.globalAlpha = 1; blitSprite(SPR.sugar(), q.x, y); }
+    // guards
+    for (const g of c.guards) if (see(g.x, 200)) { const y = F(g.x) - 10, e = eye(st, g), up = g.awake > 0; if (up || e === 2) beam(g.x + g.face * 30, y - 46, g.x + g.face * (up ? 0 : 34), S.eyeR * (up ? 1.1 : 0.78) * (st.gold ? 0.62 : 1), F(g.x), g.sus, up ? 0.9 : 0.75); ctx.save(); ctx.translate(g.x, y); if (!up) { ctx.scale(1, 0.9 + Math.sin(t * 2.2 + g.ph) * 0.03 + (e === 1 ? Math.sin(t * 34) * 0.02 : 0)); ctx.translate(0, 9); } antLive('soldier', 0, 0, 1.06, g.face, t * 10, false); ctx.restore(); if (!up && e < 2) { ctx.fillStyle = '#a03022'; for (const dx of [30, 38]) { circle(g.x + g.face * dx * 1.06, y - 34, 5.8); ctx.fill(); } text(e === 1 ? 'snrk?!' : 'z', g.x - 30 + Math.sin(t + g.ph) * 6, y - 84 - (e === 1 ? 0 : (t * 14 + g.ph * 9) % 26), e === 1 ? 19 : 22, e === 1 ? '#ffcf8a' : '#dfe8ff', 'center'); } mark(g.x, y - 104, g.sus); }
+    for (const q of c.insp) if (see(q.x, 260)) { const y = F(q.x) - 14, sw = Math.sin(t * 1.4 + q.x) * 16; ctx.fillStyle = '#6a4a30'; rr(q.x - 34, y - 26, 68, 30, 6); ctx.fill(); ctx.fillStyle = '#a5794a'; rr(q.x - 38, y - 32, 76, 10, 5); ctx.fill(); beam(q.x + 34, y - 84, q.x + sw, S.inspR * 0.86, F(q.x), q.sus, 0.75); antLive('soldier', q.x, y - 30, 1.1, 1, 0, false); lampAt(q.x + 52, y - 70, t); mark(q.x, y - 150, q.sus); }
+    for (const s of c.shafts) if (see(s.x, 160)) { const top = roof(s.x), y = F(s.x), g = ctx.createLinearGradient(s.x - 60, 0, s.x + 60, 0); g.addColorStop(0, 'rgba(10,4,10,0)'); g.addColorStop(0.25, 'rgba(10,4,10,0.75)'); g.addColorStop(0.75, 'rgba(10,4,10,0.75)'); g.addColorStop(1, 'rgba(10,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(s.x - 60, top - 200, 120, 212); const on = marching(st, s), warn = marchSoon(st, s); if (warn || on) { ctx.strokeStyle = 'rgba(255,110,70,' + (0.5 + 0.4 * Math.sin(t * 14)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.ellipse(s.x, y + 4, S.shaftR, 13, 0, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); if (warn) { if (st.tromp !== s || t - (st.trompT || 0) > 1.6) { st.tromp = s; st.trompT = t; Sfx.play('antheistDrum'); } text('TROMP TROMP', s.x, top + 46 + Math.abs(Math.sin(t * 12)) * -6, 19, '#ffcf8a', 'center'); FX.dust(s.x + Math.sin(t * 40) * 40, top + 14, 0, 1); } } if (on) { const u = ((t + s.ph) % s.per) / s.dur; for (let k = 0; k < 6; k++) { const v = u * 6.4 - k * 0.8; if (v < 0 || v > 2) continue; const yy = v < 1 ? top - 90 + (y - top + 82) * v * v : y - 8, xx = v < 1 ? s.x + (k & 1 ? 16 : -16) : s.x + (k & 1 ? 1 : -1) * (v - 1) * 54; ctx.globalAlpha = clamp((2 - v) * 3, 0, 1); ctx.save(); ctx.translate(xx, yy); if (v < 1) ctx.rotate(Math.PI / 2); antLive('soldier', 0, 0, 0.72, k & 1 || v < 1 ? 1 : -1, t * 18 + k, true); ctx.restore(); ctx.globalAlpha = 1; } } mark(s.x, top + 90, s.sus); }
+    // lantern guards on the roof
+    for (const q of c.ants) if (see(q.x, 240)) { const y = roof(q.x) + 5, lx = q.x + q.face * 46, ly = y + 62, sw = Math.sin(q.t * 4) * 3, f = q.fool > 0; ctx.strokeStyle = '#2a1812'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(q.x + q.face * 40, y + 34); ctx.lineTo(lx + sw, ly - 14); ctx.stroke(); if (!f) beam(lx + sw, ly, q.x + q.face * S.ahead, S.light * (st.gold ? 0.62 : 1), F(q.x + q.face * S.ahead), q.sus); lampAt(lx + sw, ly, t, f); antLive('soldier', q.x, y, 1.08, q.face, q.t * 9, q.pause <= 0 && !(q.sus > 0.05), true); if (f) { ctx.globalAlpha = Math.min(1, q.fool); text('la la la', q.x, y + 100 + Math.sin(t * 5) * 3, 16, '#d9ffd0', 'center'); ctx.globalAlpha = 1; } mark(q.x + q.face * 6, y + 108, q.sus); }
+    if (st.water) water(st, V, t);
+    lake(st, V, t);
+    crumb(st, t);
+    if (st.state === 'end') royal(st, t);
+    if (st.grab) { const g = st.grab, u = clamp(g.t / 0.35, 0, 1), y = roof(cr.x) + (cr.y - 60 - roof(cr.x)) * u * u; for (const s of [-1, 1]) antLive('soldier', cr.x + s * 58, g.t < 0.35 ? y : cr.y + 2, 1, g.t < 0.35 ? -s : -1, t * 22 + s, true); }
+    for (const n of st.noise) { ctx.strokeStyle = 'rgba(255,226,170,' + (1 - n.t / 0.8) * 0.8 + ')'; ctx.lineWidth = 4; for (const k of [0, 0.25]) { ctx.beginPath(); ctx.ellipse(n.x, n.y - 10, 20 + (n.t + k * 0.3) * S.noiseR, (20 + (n.t + k * 0.3) * S.noiseR) * 0.5, 0, Math.PI, TAU); ctx.stroke(); } }
   }
-  // a soldier ant, feet line at (x, y): up = 1 on the floor, -1 upside down on the ceiling
-  function ant(x, y, face, t, o = {}) {
-    const up = o.up || 1, s = o.s || 1, walk = o.walk === undefined ? t * 10 : o.walk;
-    ctx.save(); ctx.translate(x, y); ctx.scale(face * s, up * s);
-    const body = o.col || '#b8281e', dark = '#5a120c';
-    // legs
-    ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (let k = 0; k < 3; k++) {
-      const lx = -14 + k * 14, sw = Math.sin(walk + k * 2.1) * 6;
-      ctx.beginPath(); ctx.moveTo(lx, -18); ctx.lineTo(lx + sw - 6, -30); ctx.lineTo(lx + sw - 10, 0); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(lx, -18); ctx.lineTo(lx - sw + 6, -28); ctx.lineTo(lx - sw + 8, 0); ctx.stroke();
-    }
-    // abdomen, thorax, head
-    ctx.fillStyle = body; ctx.strokeStyle = dark; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(-30, -24, 20, 14, -0.2, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(-2, -22, 11, 8, 0, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(22, -26, 14, 12, 0.1, 0, TAU); ctx.fill(); ctx.stroke();
-    // a glossy shell: darker bands on the abdomen, a shine on each segment
-    ctx.strokeStyle = 'rgba(60,10,6,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (const bx of [-40, -32, -24]) { ctx.moveTo(bx, -36); ctx.quadraticCurveTo(bx - 3, -24, bx, -12); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,220,200,0.45)';
-    ctx.beginPath(); ctx.ellipse(-34, -32, 8, 3.5, -0.3, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-4, -27, 4, 2, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(18, -33, 5, 2.5, 0, 0, TAU); ctx.fill();
-    // eye and jaws
-    const mad = o.mad || 0;
-    ctx.fillStyle = mad > 0.5 ? '#ffec5a' : '#1a0a08'; circle(27, -30, 4); ctx.fill();
-    if (mad > 0.5) { ctx.strokeStyle = '#1a0a08'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, -37); ctx.lineTo(32, -33); ctx.stroke(); }
-    const jaw = 0.3 + Math.sin(t * (mad > 0.5 ? 20 : 4)) * 0.2 * (0.5 + mad);
-    ctx.strokeStyle = '#3a0a06'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.moveTo(34, -24); ctx.quadraticCurveTo(46, -24 - jaw * 12, 50, -16); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(34, -20); ctx.quadraticCurveTo(46, -18 + jaw * 10, 48, -12); ctx.stroke();
-    // feelers
-    ctx.strokeStyle = dark; ctx.lineWidth = 2;
-    for (const k of [0, 1]) { const w = Math.sin(t * 6 + k * 2) * 6; ctx.beginPath(); ctx.moveTo(26, -36); ctx.quadraticCurveTo(36 + w, -58, 50 + w + k * 6, -52 + k * 4); ctx.stroke(); }
-    ctx.restore();
+  const lampAt = (x, y, t, off) => { ctx.fillStyle = '#3a2a1c'; rr(x - 9, y - 15, 18, 5, 2); ctx.fill(); rr(x - 9, y + 8, 18, 5, 2); ctx.fill(); ctx.fillStyle = off ? '#8a7a58' : '#ffdf90'; rr(x - 7, y - 11, 14, 20, 4); ctx.fill(); if (!off) { ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.ellipse(x, y + 1, 3, 5.5 + Math.sin(t * 17) * 0.8, 0, 0, 6.3); ctx.fill(); ctx.globalAlpha = 0.7; ctx.drawImage(softPuff('#ffd070'), x - 34, y - 34, 68, 68); ctx.globalAlpha = 1; } };
+  const board = (x, s) => { const y = F(x) - 6; blitSprite(spr('bd' + s, 210, 120, 105, 112, c => { Brush.beam(c, 0, 2, 0, -70, 8, '#8a6040', 3); Brush.boards(c, -92, -104, 184, 44, '#b98a56', 4, { row: 22 }); c.strokeStyle = '#5a3a20'; c.lineWidth = 3; rrOn(c, -92, -104, 184, 44, 5); c.stroke(); c.font = '24px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#4a2a14'; c.fillText(s, 0, -73); }), x, y); };
+  function load(x, y, i) { const k = i % 4; blitSprite(spr('load' + k, 90, 80, 45, 66, c => { if (k === 0) Brush.leaf(c, -30, -4, 62, -0.5, '#6fb04e'); else if (k === 1) { const g = c.createRadialGradient(8, -26, 2, 0, -18, 28); g.addColorStop(0, '#ffd0b0'); g.addColorStop(0.5, '#e0503a'); g.addColorStop(1, '#7a1a20'); c.fillStyle = g; circleOn(c, 0, -18, 22); c.fill(); Brush.leaf(c, 0, -38, 16, -0.9, '#6fb04e'); } else if (k === 2) { c.fillStyle = '#e0b468'; c.strokeStyle = '#7a5424'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -16, 30, 15, -0.2, 0, 6.3); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-28, -12); c.quadraticCurveTo(0, -22, 28, -20); c.stroke(); } else GDN.shroom(c, 0, 0, 46, { cap: '#e8a04a' }, 3); }, 1), x, y); }
+  function thing(st, q, t) {
+    const gy = ground(st, q.x);
+    if (q.k === 'R') { if (q.off) return; ctx.save(); ctx.translate(q.x, gy + 6); ctx.rotate(Math.atan(slope(q.x))); blitSprite(SPR.root(q.i % 3), 0, 0); ctx.restore(); }
+    else if (q.k === 'G') { const m = (q.x + q.x1) / 2, y = F0(m) + 46, b = (t + q.i) % 3.4 < 0.14 ? 0.1 : 1, look = clamp((st.cr.x - m) / 160, -1, 1) * 3; for (const s of [-1, 1]) { ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.ellipse(m + s * 13, y, 8, 9 * b, 0, 0, 6.3); ctx.fill(); if (b === 1) { ctx.fillStyle = '#1a0f1c'; circle(m + s * 13 + look, y - 1, 3.8); ctx.fill(); } } if (st.water && zoneAt(q.x) !== 'queen') { ctx.fillStyle = 'rgba(170,225,245,0.55)'; ctx.save(); ctx.beginPath(); ctx.rect(q.x + 2, y - 40, q.x1 - q.x - 4, 240); ctx.clip(); ctx.beginPath(); ctx.moveTo(q.x, y + 240); for (let x = q.x; x <= q.x1 + 6; x += 8) ctx.lineTo(x, y + 38 + Math.sin(x * 0.07 + t * 5) * 5); ctx.lineTo(q.x1 + 6, y + 240); ctx.fill(); ctx.restore(); } }
+    else if (q.k === 'H') { const u = q.sw === undefined ? 0 : Math.max(0, 1 - (t - q.sw)) * Math.sin((t - q.sw) * 13) * 0.16; ctx.save(); ctx.translate(q.x, gy - 78 - 430); ctx.rotate(u + Math.sin(t * 1.5 + q.i) * 0.012); ctx.translate(0, 430); blitSprite(SPR.hang(q.i % 3), 0, 0); ctx.restore(); }
+    else if (q.k === 'B') { // a pond skater, legs wide on the water
+      const y = gy - 6 + Math.sin(t * 3 + q.i) * 2; ctx.strokeStyle = '#2a2a3c'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(q.x + k * 7, y - 14); ctx.quadraticCurveTo(q.x + s * 20 + k * 9, y - 34, q.x + s * 34 + k * 13, y + 4); ctx.stroke(); ctx.strokeStyle = 'rgba(220,245,255,0.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(q.x + s * 34 + k * 13, y + 5, 10, 2.6, 0, 0, 6.3); ctx.stroke(); ctx.strokeStyle = '#2a2a3c'; ctx.lineWidth = 3.4; } ctx.fillStyle = '#4a4a68'; ctx.beginPath(); ctx.ellipse(q.x, y - 15, 23, 8, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(q.x + 3, y - 19, 14, 2.6, 0, 0, 6.3); ctx.fill(); for (const dx of [-26, -19]) { ctx.fillStyle = '#fff'; circle(q.x + dx, y - 20, 4.6); ctx.fill(); ctx.fillStyle = '#1d1424'; circle(q.x + dx - 1.4, y - 20, 2.3); ctx.fill(); } }
   }
-  function susMark(x, y, sus, t) {
-    if (sus <= 0.02) return;
-    const r = 15, red = sus > 0.6;
-    ctx.fillStyle = 'rgba(20,10,6,0.75)'; circle(x, y, r + 3); ctx.fill();
-    ctx.fillStyle = red ? '#ff5a4a' : '#ffd84a';
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(sus, 0, 1)); ctx.closePath(); ctx.fill();
-    text(red ? '!' : '?', x, y + 1, 18 + (red ? Math.sin(t * 20) * 2 : 0), '#ffffff', 'center');
+  function queen(st, t) {
+    // asleep on her sugar, one eye open; past her she wakes and comes after the pair
+    const r = st.roar, x = S.queenX + (r ? clamp((r - 0.5) / 1.5, 0, 1) * 330 : 0), y = F0(S.queenX) - 6 + (r ? Math.abs(Math.sin(r * 9)) * -12 : 0), br = Math.sin(t * 1.4) * 0.012; ctx.save(); ctx.translate(x, y); ctx.scale(1 + br, 1 - br); blitSprite(SPR.qBody(), 0, 0); ctx.restore(); const hx = x + 108, hy = y - 196 + Math.sin(t * 1.4) * 4 - (r ? 26 : 0); ctx.save(); ctx.translate(hx, hy); ctx.rotate(r ? Math.sin(r * 30) * 0.05 * Math.max(0, 1.6 - r) : 0.06); blitSprite(SPR.qHead(), 0, 0); face(r ? 'mad' : 'peek', st, t, hx, hy); ctx.restore();
+    if (!r && st.cr.x > 6600) { const m = queenAt(st), k = st.gold ? 0.62 : 1; beam(hx + 24, hy - 2, m, S.queenR * k, F(m), st.queen ? st.queen.sus : 0, 1.05); if (st.queen) mark(hx, hy - 150, st.queen.sus); Lumen.lamp(hx, hy, 260, '#ffe2a0', 0.7); }
+    if (!r) text('z', x - 40 + Math.sin(t) * 8, y - 300 - (t * 16) % 40, 34, '#e8f0ff', 'center');
   }
-  function drawTop(st) {
-    const cx = st.cam.x, cy = st.cam.y || 0, t = st.clock, c = st.c, cr = st.cr;
-    ctx.save(); ctx.translate(-Math.round(cx), -Math.round(cy));
-    const near = q => Math.abs(q.x - cr.x) < 520;
-    // zones (only near the crumb)
-    const zone = (z, top, bot, hot) => { if (!z) return; ctx.fillStyle = hot ? 'rgba(255,90,60,0.18)' : 'rgba(220,255,120,0.11)'; ctx.fillRect(z[0], top, z[1] - z[0], bot - top); };
-    for (const q of c.ants) if (near(q)) { const fy = c.fl(q.x); zone(q.zone, fy - S.tunH + 10, fy, q.sus > 0.05); }
-    for (const q of c.sleepers) if (q.zone && near(q)) zone(q.zone, q.y - S.tunH + 10, q.y, q.sus > 0.05);
-    // the crumb and its carriers
-    const fz = cr.frozen[0] && cr.frozen[1], lowered = (cr.frozen[0] ? 1 : 0) + (cr.frozen[1] ? 1 : 0);
-    const by = cr.y, sh = cr.shake > 0 ? Math.sin(t * 60) * 3 : 0;
-    for (const id of [0, 1]) {
-      const px = carrierX(st, id), f = cr.frozen[id];
-      const walk = cr.moved > 0 ? Math.sin(t * 14 + id * 3) * 0.12 : 0;
-      if (!f) K.hero(id, px, by, { face: cr.push[id] || (id ? -1 : 1), rot: walk, sy: 1, vy: 0 });
-    }
-    const ty = by - (fz ? S.crumbH : lowered ? S.crumbH + 14 : S.crumbH + S.carry - 18), tilt = (cr.frozen[0] && !cr.frozen[1] ? -0.18 : cr.frozen[1] && !cr.frozen[0] ? 0.18 : 0);
-    drawCrumb(cr.x + sh, ty, tilt, t);
-    if (!fz) for (const id of [0, 1]) if (!cr.frozen[id]) {
-      // hands up on the crumb
-      const px = carrierX(st, id);
-      ctx.fillStyle = PCOL[id]; ctx.strokeStyle = PDARK[id]; ctx.lineWidth = 2;
-      circle(px - 7, by - 30, 3.6); ctx.fill(); ctx.stroke(); circle(px + 7, by - 30, 3.6); ctx.fill(); ctx.stroke();
-    }
-    if (fz) { // two pairs of feet peeking out
-      for (const id of [0, 1]) { const px = carrierX(st, id); ctx.fillStyle = PDARK[id]; rr(px - 9, by - 5, 7, 5, 2); ctx.fill(); rr(px + 2, by - 5, 7, 5, 2); ctx.fill(); }
-    }
-    // ants
-    for (const q of c.ants) {
-      if (q.x < cx - 120 || q.x > cx + W + 120) continue;
-      const ceil = c.fl(q.x) - S.tunH - 4;
-      ant(q.x, ceil, q.face, q.t, { up: -1, s: 1.35, walk: q.pause > 0 ? 0 : q.t * 10, mad: q.sus });
-      susMark(q.x + q.face * 14, ceil + 88, q.sus, t);
-      if (q.fool > 0) { ctx.globalAlpha = Math.min(1, q.fool); ctx.fillStyle = 'rgba(28,26,54,0.75)'; circle(q.x + q.face * 14, ceil + 88, 13); ctx.fill(); text('✓', q.x + q.face * 14, ceil + 89, 16, '#8fe3b0', 'center'); ctx.globalAlpha = 1; }
-    }
-    for (const q of c.sleepers) {
-      if (q.x < cx - 140 || q.x > cx + W + 140) continue;
-      if (q.awake > 0) { ant(q.x, q.y, q.face, q.t, { walk: 0, s: 1.2, mad: q.sus }); susMark(q.x, q.y - 80, q.sus, t); }
-      else {
-        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(0.08); ant(0, 0, -1, 0, { walk: 0, s: 1.15 }); ctx.restore();
-        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(q.t * 2); text('z', q.x - 20 + Math.sin(q.t) * 6, q.y - 60 - (q.t * 12 % 30), 18, '#d8e8ff', 'center'); ctx.globalAlpha = 1;
-      }
-    }
-    for (const sh of c.shafts) {
-      if (sh.x < cx - 140 || sh.x > cx + W + 140) continue;
-      if (!shaftOn(st, sh)) continue;
-      const u = ((st.clock + sh.ph) % sh.per) / sh.dur, fy = c.fl(sh.x);
-      // a column: ants climbing down the shaft, crossing the floor, and on down the far hole
-      for (let k = 0; k < 5; k++) {
-        const v = u * 5 - k * 0.6;
-        if (v < 0 || v > 2) continue;
-        const ay = K.lerp(fy - S.tunH - 60, fy, clamp(v, 0, 1));
-        ctx.save(); ctx.translate(sh.x + (k % 2 ? 14 : -14), ay); ctx.rotate(Math.PI / 2); ant(0, 0, 1, sh.ph + st.clock + k, { s: 0.75, mad: sh.sus }); ctx.restore();
-      }
-      susMark(sh.x, fy - S.tunH + 30, sh.sus, t);
-    }
-    // a grabbing ant
-    if (st.grab) { const g = st.grab, u = clamp(g.t / 0.5, 0, 1); ant(cr.x + 20, K.lerp(c.fl(cr.x) - S.tunH, cr.y - 80, u), -1, t, { mad: 1, up: u < 1 ? -1 : 1 }); }
-    // noise rings
-    for (const n of st.noise) { ctx.strokeStyle = 'rgba(255,220,160,' + (1 - n.t / 0.9) * 0.7 + ')'; ctx.lineWidth = 3; circle(n.x, n.y, 30 + n.t * S.noiseR); ctx.stroke(); }
-    K.drawParts(st, cx);
-    ctx.restore();
-    K.drawPops(st, cx, cy);
+  function face(mood, st, t) {
+    ctx.lineCap = 'round'; for (const s of [-1, 1]) { const open = mood === 'mad' || mood === 'happy' || (mood === 'peek' && s > 0); if (open) { ctx.fillStyle = '#fff8e8'; ctx.beginPath(); ctx.ellipse(s * 24, -2, 14, mood === 'peek' ? 9 : 16, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = '#3a1820'; ctx.lineWidth = 2.6; ctx.stroke(); const dx = mood === 'peek' ? clamp((queenAt(st) - S.queenX - 108) / 90, -6, 6) : mood === 'mad' ? 6 : 3; ctx.fillStyle = '#2a1018'; circle(s * 24 + dx, mood === 'peek' ? 1 : 1, mood === 'mad' ? 5 : 7.5); ctx.fill(); ctx.fillStyle = '#fff'; circle(s * 24 + dx + 2, -2, 2.2); ctx.fill(); } else { ctx.strokeStyle = '#3a1820'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s * 24, -6, 12, 0.3, 2.84); ctx.stroke(); } for (let k = 0; k < 3; k++) { ctx.lineWidth = 2.4; ctx.strokeStyle = '#3a1820'; ctx.beginPath(); ctx.moveTo(s * (30 + k * 4), open ? -14 + k * 4 : 4 - k * 3); ctx.lineTo(s * (36 + k * 6), open ? -22 + k * 5 : 8 - k); ctx.stroke(); } if (mood === 'mad') { ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(s * 42, -30); ctx.lineTo(s * 12, -18); ctx.stroke(); } }
+    ctx.fillStyle = '#5a1a20'; ctx.strokeStyle = '#3a1820'; ctx.lineWidth = 3; ctx.beginPath(); if (mood === 'mad') { ctx.ellipse(0, 32, 20, 15 + Math.sin(t * 26) * 4, 0, 0, 6.3); ctx.fill(); ctx.stroke(); } else if (mood === 'happy') { ctx.arc(0, 22, 16, 0.1, 3.04); ctx.closePath(); ctx.fill(); ctx.stroke(); } else { ctx.arc(0, 26, 8, 0.3, 2.8); ctx.stroke(); }
   }
-  function drawCrumb(x, y, tilt, t) {
-    ctx.save(); ctx.translate(x, y + S.crumbH / 2); ctx.rotate(tilt);
-    const w = S.crumbW, h = S.crumbH;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, h / 2 + 2, w / 2 + 4, 6, 0, 0, TAU); ctx.fill();
-    // a broken-off wedge of chocolate chip cookie: round baked edge on top, crumbly broken edges at the sides
-    const g = ctx.createLinearGradient(0, -h / 2 - 8, 0, h / 2);
-    g.addColorStop(0, '#e8b064'); g.addColorStop(0.55, '#d4924a'); g.addColorStop(1, '#a8682c');
-    ctx.fillStyle = g; ctx.strokeStyle = '#7a4a1c'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-w / 2 + 2, h / 2);
-    ctx.lineTo(-w / 2 - 2, h / 2 - 10); ctx.lineTo(-w / 2 + 4, h / 2 - 18); ctx.lineTo(-w / 2, -h / 2 + 18); ctx.lineTo(-w / 2 + 8, -h / 2 + 8);
-    ctx.quadraticCurveTo(0, -h / 2 - 14, w / 2 - 8, -h / 2 + 6);
-    ctx.lineTo(w / 2 + 1, -h / 2 + 16); ctx.lineTo(w / 2 - 5, -2); ctx.lineTo(w / 2 + 2, 8); ctx.lineTo(w / 2 - 2, h / 2);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // a golden top crust and little baked cracks
-    ctx.strokeStyle = 'rgba(255,224,160,0.7)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-w / 2 + 12, -h / 2 + 8); ctx.quadraticCurveTo(0, -h / 2 - 8, w / 2 - 14, -h / 2 + 8); ctx.stroke();
-    ctx.strokeStyle = 'rgba(120,70,24,0.5)'; ctx.lineWidth = 1.5;
-    for (const [dx, dy] of [[-24, -6], [14, 10], [36, -10]]) { ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 6, dy + 4); ctx.lineTo(dx + 4, dy + 10); ctx.stroke(); }
-    // the broken sides show the crumbly inside
-    ctx.fillStyle = 'rgba(240,196,130,0.8)';
-    for (const [dx, dy] of [[-w / 2 + 5, 4], [-w / 2 + 7, 14], [w / 2 - 6, -12], [w / 2 - 5, 12]]) { circle(dx, dy, 2.2); ctx.fill(); }
-    // chocolate chips, with a shine
-    for (const [dx, dy, r] of [[-32, 2, 8], [2, -12, 7], [28, 8, 9], [-8, 14, 6], [42, -10, 5], [-44, -12, 5]]) {
-      ctx.fillStyle = '#4a2410'; ctx.beginPath(); ctx.moveTo(dx - r, dy + r * 0.6); ctx.quadraticCurveTo(dx - r * 0.6, dy - r, dx, dy - r * 1.05); ctx.quadraticCurveTo(dx + r * 0.6, dy - r, dx + r, dy + r * 0.6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,220,190,0.45)'; circle(dx - r * 0.3, dy - r * 0.4, r * 0.25); ctx.fill();
-    }
-    // sugar sparkles
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    for (const [dx, dy] of [[-40, 14], [-16, -4], [20, 16], [46, 4], [10, 2]]) { circle(dx, dy, 1.4 + 0.6 * Math.sin(t * 3 + dx)); ctx.fill(); }
-    ctx.restore();
+  function royal(st) { // the end: she comes up out of her hill, and the baby is home
+    const e = st.endT, u = clamp((e - 0.5) / 0.7, 0, 1), up = Math.sin(Math.min(1, u) * Math.PI * 0.5) * 1.05, hx = (SH0 + SH1) / 2, hy = TOP + 120 - up * 210 + Math.sin(e * 3) * 4; ctx.save(); ctx.beginPath(); ctx.rect(SH0 - 200, TOP - 700, 800, 706); ctx.clip(); ctx.translate(hx, hy); const g = ctx.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#d47a38'); g.addColorStop(1, '#5a2824'); ctx.fillStyle = g; rr(-30, 30, 60, 200, 26); ctx.fill(); blitSprite(SPR.qHead(), 0, 0); face('happy', st, e); ctx.restore();
+    ctx.save(); ctx.fillStyle = 'rgba(215,242,255,0.8)'; for (let i = 0; i < 9; i++) { circle(SH0 + 10 + i * 40, TOP + 16 + Math.sin(e * 5 + i * 2) * 5, 26); ctx.fill(); } ctx.restore();
+    if (e > 2) for (let i = 0; i < 5; i++) { const v = ((e - 2) * 0.6 + i * 0.2) % 1; ctx.globalAlpha = 1 - v; ctx.fillStyle = '#ff7f9f'; const x = hx + 60 + Math.sin(i * 2.4 + v * 4) * 40, y = hy - 70 - v * 90, s = 7 + i; ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.6, y - s * 0.4, x - s * 0.6, y - s * 1.4, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.6, y - s * 1.4, x + s * 1.6, y - s * 0.4, x, y + s); ctx.fill(); ctx.globalAlpha = 1; }
+    for (const [dx, d] of [[255, 1.9], [345, 2.2], [430, 2.4]]) if (e > d) { const k = clamp((e - d) * 2.4, 0, 1), x = st.cr.x + dx * 0.9 + (1 - k) * 160; antLive('worker', x, F(x) + 4 - Math.abs(Math.sin(e * 7 + dx)) * (k >= 1 ? 12 : 0), 0.85, dx > 0 ? -1 : 1, e * 14, k < 1); }
+  }
+  function grub(x, y, t, s, wow) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); for (let i = 3; i >= 0; i--) { const px = -i * 10, py = -10 - Math.abs(Math.sin(t * 5 - i * 0.9)) * 3 * (i ? 1 : 0.4), r = 11 - i * 1.2, g = ctx.createRadialGradient(px + 3, py - 5, 1, px, py, r * 1.1); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#ffe2e6'); g.addColorStop(1, '#c890a4'); ctx.fillStyle = g; circle(px, py, r); ctx.fill(); } ctx.fillStyle = '#ff9fb4'; circle(3, -5, 2.6); ctx.fill(); for (const dx of [0, 7]) { ctx.fillStyle = '#241c34'; circle(dx, -12, wow ? 3.4 : 2.7); ctx.fill(); ctx.fillStyle = '#fff'; circle(dx + 1, -13, 1.1); ctx.fill(); } ctx.strokeStyle = '#6a2a3a'; ctx.lineWidth = 1.6; ctx.beginPath(); if (wow) ctx.ellipse(4, -5, 2.4, 3, 0, 0, 6.3); else ctx.arc(4, -8, 3.4, 0.4, 2.7); ctx.stroke(); ctx.restore(); }
+  function crumb(st, t) {
+    const cr = st.cr, sled = (st.zone === 'slide' || st.zone === 'lake' || st.up) && st.state !== 'end' && !(st.grab), foot = !sled, sh = cr.shake > 0 ? Math.sin(t * 70) * 3 : 0, cx = cr.x + sh, base = cr.y + 8, hid = foot && cr.frozen[0] && cr.frozen[1], fall = st.fall;
+    const he = (id, x, y, o) => { const ph = Object.assign({}, G.players[id], { x: x - PW / 2, y: y - PH, sx: 1, sy: 1, stun: 0, grounded: true, alive: true, face: 1, vy: 0 }, o); ctx.save(); ctx.translate(x, y); ctx.scale(1.22, 1.22); ctx.translate(-x, -y); drawPlayer(ph); ctx.restore(); };
+    ctx.fillStyle = 'rgba(16,4,14,0.4)'; const gy = ground(st, cr.x) + 9; if (!st.up || st.state === 'end') { ctx.beginPath(); ctx.ellipse(cx, gy, 78, 9, cr.tilt, 0, 6.3); ctx.fill(); }
+    if (fall) { ctx.strokeStyle = 'rgba(240,244,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cr.y - 60); ctx.lineTo(cx, roof(cr.x)); ctx.stroke(); }
+    const cy = cr.y - 26 - cr.carry - (foot ? Math.abs(Math.sin(cx * 0.045)) * 3 * (Math.abs(cr.vx) > 30 ? 1 : 0) : 0), lift = [0, 1].map(id => (foot && !hid ? (st.clock - cr.hopT[id] < 0.25 ? -7 : cr.frozen[id] ? 12 : 0) : 0));
+    if (st.state === 'end') for (const id of [0, 1]) { const x = cx + (id ? 108 : -108); he(id, x, F(x) + 8 - Math.abs(Math.sin(st.endT * 6 + id)) * 14, { pose: 'cheer', vx: 0, mood: 'happy', face: id ? -1 : 1 }); }
+    else if (foot) for (const id of [0, 1]) { const x = cx + (id ? 44 : -44), y = (cr.air || fall || st.grab ? cr.y : F(x)) + 8; if (hid) { he(id, cx + (id ? 66 : -66), F(cx + (id ? 66 : -66)) + 9, { pose: 'crouch', vx: 0, mood: 'scared' }); continue; } he(id, x, y, { pose: 'carry', vx: cr.vx, vy: cr.air ? cr.vy : 0, grounded: !cr.air, mood: st.state === 'end' ? 'happy' : cr.frozen[id] ? 'scared' : st.water ? 'scared' : null }); }
+    ctx.save(); ctx.translate(cx, cy + (lift[0] + lift[1]) / 2); ctx.rotate(cr.tilt + (lift[1] - lift[0]) / 130 + (cr.push[0] + cr.push[1] && cr.push[0] !== cr.push[1] && foot ? 0.05 * (cr.push[1] - cr.push[0]) : 0)); ctx.scale(1 + cr.squash * 0.05, 1 - cr.squash * 0.09); blitSprite(SPR.crumb(), 0, 0); if (st.gold) for (let i = 0; i < 9; i++) { ctx.fillStyle = C.gold; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i * 1.7); flagStarPath(-60 + i * 15, -30 + K.hash(i) * 40, 3.4); ctx.fill(); } ctx.globalAlpha = 1;
+    if (st.baby && st.state !== 'end') { const u = Math.min(1, st.babyT / 0.55); if (u >= 1) grub(sled ? 4 : 0, hid ? -36 : -40, t, 1, cr.air || sled); } ctx.restore();
+    if (st.baby && st.babyT < 0.55 && st.state !== 'end') { const u = st.babyT / 0.55, sx = BABY + 40, sy = F(BABY) - 40; grub(sx + (cx - sx) * u, sy + (cy - 40 - sy) * u - Math.sin(u * Math.PI) * 90, t, 1, true); }
+    if (!st.baby && cr.x > BABY - 900) grub(BABY + 40, F(BABY) - 12 - Math.abs(Math.sin(t * 4)) * 8, t, 1.1, true);
+    if (sled) for (const id of [0, 1]) { const b = cr.bonk[id] > 0; if (b) { const x = cx - 92 - id * 26, y = (st.up ? cr.y : ground(st, x)) + 8; ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 60, cy); ctx.lineTo(x + 8, y - 20); ctx.stroke(); he(id, x, y, { pose: 'hang', vx: 0, mood: 'dizzy', hands: [[6, -26], [14, -24]] }); continue; } const dx = id ? 30 : -30, a = cr.tilt, x = cx + dx * Math.cos(a) + 34 * Math.sin(a), y = cy + dx * Math.sin(a) - 34 * Math.cos(a) + (cr.frozen[id] ? 8 : 0); he(id, x, y, cr.frozen[id] ? { pose: 'crouch', vx: 0, mood: 'scared' } : { pose: 'sit', vx: 0, mood: cr.air || st.up ? 'wow' : 'fierce', hands: cr.air || st.up ? [[-15, -27], [15, -27]] : st.zone === 'lake' ? [[12 + Math.sin(t * 9) * 5, -8], [16 + Math.sin(t * 9) * 5, -5]] : [[-12, -6], [14, -8]] }); }
+    if (st.state === 'end') { const e = st.endT, u = clamp((e - 1.3) / 0.6, 0, 1), hx = (SH0 + SH1) / 2 + 52, hy = TOP - 130; grub(cx + (hx - cx) * u, cy - 40 + (hy - cy + 40) * u - Math.sin(u * Math.PI) * 90, t, 1.1, u > 0 && u < 1); }
+    if (!sled && st.hall < 4) Lumen.lamp(cx, cy - 20, 150, '#ffe0b0', 0.35);
+  }
+  const wfill = (V, x1, yT, yB) => { ctx.beginPath(); const a = V.x - 20, n = Math.ceil((x1 - a) / 14); for (let i = 0; i <= n; i++) { const x = Math.min(x1, a + i * 14); ctx.lineTo(x, yT(x)); } for (let i = n; i >= 0; i--) { const x = Math.min(x1, a + i * 14); ctx.lineTo(x, yB(x)); } ctx.closePath(); };
+  function water(st, V, t) {
+    const X = st.water.x; if (X < V.x - 120) return; const lakeZ = zoneAt(st.cr.x) === 'lake', top = x => { const d = X - x, h = lakeZ ? 40 : 210; return (lakeBed(x) ? LAKE : F0(x)) - h * (1 - Math.exp(-d / 60)) - Math.sin(x * 0.03 - t * 9) * 8 - 6; }, bed = x => F0(x) + 26; ctx.save();
+    wfill(V, X, top, bed); const y = F0(X), g = ctx.createLinearGradient(0, y - 230, 0, y + 30); g.addColorStop(0, 'rgba(190,235,250,0.9)'); g.addColorStop(0.35, 'rgba(84,170,214,0.88)'); g.addColorStop(1, 'rgba(28,84,130,0.92)'); ctx.fillStyle = g; ctx.fill(); ctx.clip(); for (let i = 0; i < 40; i++) { const u = (t * (1.1 + K.hash(i) * 0.6) + K.hash(i + 20)) % 1, x = X - 700 + u * 720, yy = top(x) + 14 + K.hash(i + 50) * 170; ctx.fillStyle = 'rgba(240,252,255,0.5)'; ctx.beginPath(); ctx.ellipse(x, yy, 20 + K.hash(i + 7) * 26, 2.4, Math.atan(slope(x)), 0, 6.3); ctx.fill(); } ctx.restore();
+    ctx.strokeStyle = 'rgba(245,253,255,0.9)'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.beginPath(); for (let x = Math.max(V.x - 20, X - 900); x < X; x += 12) ctx.lineTo(x, top(x)); ctx.stroke();
+    for (let i = 0; i < 26; i++) { const u = (t * 2.2 + i / 26) % 1, k = i / 26, yy = F0(X) + 14 - k * 200 + Math.sin(t * 9 + i) * 8, xx = X - 4 - k * k * 86 + Math.sin(t * 13 + i * 2) * 8; ctx.fillStyle = i & 1 ? 'rgba(255,255,255,0.95)' : 'rgba(205,238,250,0.95)'; circle(xx + u * 10, yy, 13 + Math.sin(i * 3 + t * 8) * 6); ctx.fill(); }
+    // guards who are now surfers
+    for (let i = 0; i < 3; i++) { const x = X - 90 - i * 96, yy = top(x) + 4; if (x < V.x - 80) continue; ctx.save(); ctx.translate(x, yy); ctx.rotate(Math.sin(t * 5 + i) * 0.14 - 0.1); ctx.translate(0, -2); ctx.fillStyle = '#6fb04e'; ctx.strokeStyle = '#2f6430'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-54, -5); ctx.quadraticCurveTo(0, 13, 58, -12); ctx.quadraticCurveTo(0, 0, -54, -5); ctx.fill(); ctx.stroke(); antLive('soldier', 0, 0, 0.7, 1, t * 5 + i, false); ctx.restore(); }
+  }
+  function lake(st, V, t) {
+    const a = 17000; if (V.x + V.w < a || V.y > LAKE + 200) return; const x0 = Math.max(a, V.x - 20), x1 = Math.min(SH1, V.x + V.w + 20), s = x => LAKE + 10 + Math.sin(x * 0.02 + t * 2.4) * 4 + Math.sin(x * 0.051 - t * 1.7) * 2; if (V.y + V.h > LAKE - 60 && x1 > x0) { ctx.beginPath(); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, s(x)); ctx.lineTo(x1, s(x1)); ctx.lineTo(x1, 3600); ctx.lineTo(x0, 3600); ctx.closePath(); const g = ctx.createLinearGradient(0, LAKE, 0, 3570); g.addColorStop(0, 'rgba(120,205,235,0.75)'); g.addColorStop(1, 'rgba(18,60,104,0.95)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(240,253,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, s(x)); ctx.stroke(); Lumen.warp(x0, LAKE + 8, x1 - x0, 110, 0.9, 'water'); Lumen.lamp(clamp(st.cr.x + 200, x0, x1), LAKE + 40, 330, '#7fd0f0', 0.5); }
+    if (V.x + V.w > SH0 - 20) { // the spout
+      if (!st.up) { const m = (SH0 + SH1) / 2; for (let i = 0; i < 16; i++) { const u = (t * 1.3 + K.hash(i)) % 1; ctx.globalAlpha = 0.8 * (1 - u); ctx.fillStyle = i & 1 ? '#ffffff' : '#cfeefa'; circle(m + (K.hash(i + 20) - 0.5) * 230, LAKE + 14 - u * 46 * Math.sin(i), 8 + K.hash(i + 5) * 13); ctx.fill(); } ctx.globalAlpha = 1; return; }
+      const top = st.up.out ? TOP - Math.max(-60, 150 - (st.up.t - st.up.out) * 130) : st.cr.y + 14, m = (SH0 + SH1) / 2, w = 118; ctx.save(); const g = ctx.createLinearGradient(m - w, 0, m + w, 0); g.addColorStop(0, 'rgba(120,200,232,0.55)'); g.addColorStop(0.5, 'rgba(226,248,255,0.92)'); g.addColorStop(1, 'rgba(120,200,232,0.55)'); ctx.fillStyle = g; const y1 = LAKE + 60; ctx.beginPath(); ctx.moveTo(m - w - 40, y1); for (let y = y1; y > top; y -= 24) ctx.lineTo(m - w + Math.sin(y * 0.03 + t * 12) * 8, y); ctx.lineTo(m - w * 0.7, top); ctx.lineTo(m + w * 0.7, top); for (let y = top; y < y1; y += 24) ctx.lineTo(m + w + Math.sin(y * 0.03 + t * 12 + 2) * 8, y); ctx.lineTo(m + w + 40, y1); ctx.closePath(); ctx.fill(); ctx.clip(); for (let i = 0; i < 60; i++) { const y = V.y + V.h - ((t * 900 * (0.7 + K.hash(i) * 0.6) + K.hash(i + 9) * 900) % (V.h + 100)); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(m - w + K.hash(i + 33) * w * 2, y, 3, 40); } ctx.restore(); for (let i = 0; i < 12; i++) { ctx.fillStyle = i & 1 ? 'rgba(255,255,255,0.95)' : 'rgba(214,242,252,0.95)'; circle(m - w * 0.8 + i * w * 0.145, top + Math.sin(t * 14 + i * 1.9) * 9, 17 + Math.sin(i * 5 + t * 9) * 5); ctx.fill(); } }
   }
 
   /* ---------- HUD ---------- */
   function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '◆ ' + st.sugar + ' / ' + st.totalSugar;
-      ctx.font = FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffffff', 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), cr = st.cr;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
+    { const big = hudBig(), fs = big ? 20 : 14, s = fmtTime(G.time); ctx.font = K.FONT(fs); const w = ctx.measureText(s).width + 28, h = big ? 40 : 28; pill(W - HUD.right, 12, w, h, 'right'); text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, st.waiting ? '#aab' : C.paper, 'right', 'body'); }
+    HUD.count(0, (c, x, y) => { c.save(); c.scale(0.62, 0.62); blitSprite(SPR.sugar(), x, y); c.restore(); }, st.sugar, st.total);
+    if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150);
+    if (G.introT > 0 || st.state !== 'go' || st.waiting || st.grab || st.fall) return;
+    const pl = plan(st), cr = st.cr, z = zoneAt(cr.x), ask = (id, what, str) => HUD.prompt(id, what, str, { at: [cr.x + (id ? 76 : -76), cr.y - (cr.frozen[id] ? 96 : 124)] }); // (over the crumb, so it never covers it)
     for (const id of [0, 1]) {
-      const bx = K.panel(id, id ? 'right end' : 'left end', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 12 * z) / 3, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(id, 'right') + 'PUSH', pl.act === 'go' && cr.push[id] <= 0, cr.push[id] > 0, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(id, 'down') + 'FREEZE', pl.act === 'freeze' && !cr.frozen[id], cr.frozen[id], z);
-      K.chip(x0 + 2 * (cw + 6 * z), cy, cw, chh, kk(id, 'up') + 'LIFT', pl.act === 'lift', st.clock - st.liftAt[id] < S.liftWin, z);
+      if (pl.act === 'freeze') { if (!cr.frozen[id]) ask(id, 'down', 'Hide!'); }
+      else if (pl.act === 'hop' || (z !== 'slide' && z !== 'lake' && pl.next && 'RG'.includes(pl.next.k) && st.clock - (st.block || -9) < 0.6)) ask(id, 'jump', 'Hop together!');
+      else if (pl.act === 'wait') { if (cr.push[id] > 0) ask(id, 'down', 'Wait...'); }
+      else if (pl.duck[id] && !cr.frozen[id]) ask(id, 'down', 'Duck!');
+      else if (pl.hop && cr.x < 10800) ask(id, 'jump', 'Hop!');
+      else if (z === 'lake' && cr.push[id] <= 0) ask(id, 'right', 'Paddle');
+      else if (st.up && !st.up.out && st.up.t < 1.6) ask(id, ['left', 'right'], 'Steer');
+      else if (z !== 'slide' && z !== 'lake' && !st.up && cr.push[id] <= 0 && (cr.push[1 - id] > 0 || st.clock < 9 || z === 'parade')) ask(id, 'right', z === 'parade' ? 'Keep walking!' : 'Carry together');
     }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting || st.grab) return;
-    const P = K.prompter(st), cx = st.cam.x, cy = st.cam.y || 0;
-    for (const id of [0, 1]) {
-      let s = null, col = C.gold, pulse = false;
-      if (pl.act === 'freeze') { s = cr.frozen[id] ? 'Frozen... stay still' : 'FREEZE! ' + K.key(id, 'down'); pulse = !cr.frozen[id]; col = cr.frozen[id] ? '#d9ffd0' : C.gold; }
-      else if (pl.act === 'lift') { s = 'Lift together! ' + K.key(id, 'up'); pulse = true; }
-      else if (pl.act === 'wait') { s = pl.why === 'march' ? 'Wait for the column...' : 'Wait for the ant...'; col = '#ffe7a8'; }
-      else if (pl.act === 'go') { if (cr.push[id] <= 0 && !(cr.moved > 0)) { s = 'Push ' + K.key(id, 'right') + ' together'; col = '#ffe7a8'; } }
-      P.say(id, s, carrierX(st, id) - cx + (id ? 30 : -30), cr.y - cy - 104, col, pulse);
-    }
+    if (st.water && z !== 'lake' && cr.x - st.water.x < 330) { const u = 1 - (cr.x - st.water.x) / 330; const g = ctx.createLinearGradient(0, 0, 130, 0); g.addColorStop(0, 'rgba(190,236,255,' + 0.5 * u + ')'); g.addColorStop(1, 'rgba(190,236,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 130, H); }
   }
 
   MODES.antheist = {
-    S, compile, plan, antAt,
+    S, plan, hazards, zoneAt, paintCrumb, test: { FLAGS, F, roof, start },
     medals: { bronze: 'Carry the crumb out of the ant hill', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'caught', gold: 1, silver: 5, text: n => (!n ? 'Never caught' : n === 1 ? 'Caught at most once' : `Caught at most ${n} times`), gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return `caught ${d} fewer time${d === 1 ? '' : 's'}`; } },
       { key: 'sugar', gold: 0.75, more: true, pct: true, word: 'the sugar' },
     ] },
-    medalValues() { const st = G.mst, s = st.stats; return s ? { caught: s.caught, sugar: st.sugar / (st.totalSugar || 1) } : {}; },
-    setup(st, L) {
-      st.stats = { caught: 0, lifts: 0, scrapes: 0, helps: 0, roomT: [] };
-      st.sugar = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
-      const def = LEVELS[G.levelIndex];
-      st.totalSugar = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).sugar.length, 0);
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
+    medalValues() { const st = G.mst, s = st.stats; return s ? { caught: s.caught, sugar: st.sugar / (st.total || 1) } : {}; },
+    setup(st, L) { st.stats = { caught: 0, hops: 0, big: 0, ducks: 0, bumps: 0, falls: 0, soaked: 0, scrapes: 0, fooled: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); start(st); if (this.testX) { st.cr.x = this.testX; st.cr.y = F(this.testX); for (const x of FLAGS) if (x < this.testX) st.cp = x; if (this.testX > BABY) { st.baby = 1; st.babyT = 9; } if (this.testX > 8100) st.roar = 9; mirror(st); } },
     step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
+    backdrop() { const st = G.mst; if (!st.c) return false; backdrop(st); return true; },
+    draw() { const st = G.mst; if (!st.c) return; Lumen.look({ day: (st.hall === 4 ? 0.78 : 0.68) + 0.3 * (st.out || 0) }); draw(st); K.hide(st); },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.c) return; K.drawParts(st, 0); for (const q of st.pops) { const a = clamp((1.4 - q.t) / 0.3, 0, 1); ctx.globalAlpha = a; bigText(q.s, q.x, q.y - q.t * 30, q.size, q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15)); ctx.globalAlpha = 1; } },
     hud() { const st = G.mst; if (st.c) hud(st); },
     stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Sugar grains', value: st.sugar + ' of ' + st.totalSugar },
-        { label: 'Caught', value: String(s.caught) },
-        { label: 'Lifts', value: String(s.lifts) },
-      ];
-      out.push(s.scrapes ? 'Scrapes heard by the ants: ' + s.scrapes + '. Push together to stay quiet!' : 'Not one scrape all the way: perfect teamwork!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
+      const st = G.mst, s = st.stats; if (!s) return [];
+      const out = [{ label: 'Sugar cubes', value: st.sugar + ' of ' + st.total }, { label: 'Caught', value: String(s.caught) }, { label: 'Big hops together', value: String(s.big) }];
+      out.push(s.fooled > 2 ? '★ Guards fooled: ' + s.fooled + '. "Just a crumb..."' : s.scrapes ? 'Scrapes heard by the ants: ' + s.scrapes + '. Carry it together to stay quiet!' : 'Not one scrape all the way: perfect teamwork!'); if (s.soaked) out.push('Soaked by the flood: ' + s.soaked + (s.soaked === 1 ? ' time' : ' times')); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out;
     },
   };
 
   /* ---------- the level ---------- */
   SHRUNK.defs.antheist = {
-    name: 'Ant Hill Heist', world: 30, kind: 'team', mode: 'antheist', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Tunnel',
+    name: 'Ant Hill Heist', recordName: 'Ant Hill Heist 2', world: 30, kind: 'team', mode: 'antheist', ownStep: true, ownHUD: true, noFalls: true, big: true,
+    cam: { zoom: 1.34, min: 0.86, look: 120, pad: [180, 120], y: 0.62, leash: false },
     legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> push <kbd>S</kbd> freeze <kbd>W</kbd> lift',
-      bo: '<kbd>←</kbd><kbd>→</kbd> push <kbd>↓</kbd> freeze <kbd>↑</kbd> lift',
-      pad: 'stick pushes, down freezes, <span data-glyph="a"></span> lifts,',
+      pip: '<kbd>A</kbd><kbd>D</kbd> carry <kbd>S</kbd> hide <kbd>W</kbd> hop',
+      bo: '<kbd>←</kbd><kbd>→</kbd> carry <kbd>↓</kbd> hide <kbd>↑</kbd> hop',
+      pad: 'stick carries, down hides, <span data-glyph="a"></span> hops,',
     },
-    tip: 'Push ▶ together to carry the crumb. When a soldier ant\'s "?" fills, FREEZE ▼! Both press ▲ to lift it up steps.',
-    map: K.stubMap(),
-    rooms: [
-      { title: 'The Way In',
-        tip: 'Push together, quietly. Freeze ▼ under the crumb while an ant feels its way over you. When it walks on ("Just a crumb..."), go!',
-        course: ['r420', 'S', 'r200', 'A360:55', 'r300', 's', 'r340', 'C', 'r180', 'u40', 'r220', 'S', 'r160', 'A420:65:-1', 'r340', 's', 'r360', 'C', 'r200', 'n50', 'r180', 'S', 'r240'] },
-      { title: 'Nursery Hall',
-        tip: 'Soldiers sleep here. Never drag the crumb alone: the scrape wakes them up!',
-        course: ['r380', 'S', 'r160', 'Z', 'r260', 's', 'r160', 'A360:60', 'r620', 'C', 'r200', 'Z', 'r200', 'u40', 'r200', 'S', 'r140', 'A400:70:-1', 'r680', 'C', 'r160', 's', 'r160', 'u40', 'r160', 'Z', 'r200', 'S', 'r240'] },
-      { title: 'Marching Shafts',
-        tip: 'Tromp tromp! A column of soldiers is coming down a shaft. Freeze if you\'re under it!',
-        course: ['r380', 'S', 'r220', 'M7:2.6', 'r380', 's', 'A340:60', 'r560', 'C', 'r160', 'M6:2.4', 'r200', 'u40', 'r220', 'S', 'r180', 'M7:3', 'r300', 'C', 'r200', 'n44', 'r200', 'S', 'r300'] },
-      { title: 'The Queen\'s Gate',
-        tip: 'The last tunnel and the way out! Ants, sleepers and marching columns: freeze, wait, then go together.',
-        course: ['r380', 'S', 'r160', 'A380:65', 'r240', 'Z', 'r400', 'C', 'r140', 's', 'r160', 'M6:2.6', 'r240', 'u44', 'r200', 'S', 'r160', 'A420:72:-1', 'r260', 'Z', 'r440', 'C', 'r160', 'M7:3', 'r260', 's', 'u40', 'r200', 'S', 'r300'] },
-    ],
+    tip: 'Carry the crumb together. When a guard\'s light comes over you, both hide under it!',
+    theme: { life: '', motes: 'dust' }, scenes: ['antHall', 'antNursery', 'antQueen', 'antFlood', 'gdnSunset'], switches: {}, signs: [],
+    map: (() => { const r = '.'.repeat(COLS), m = Array(ROWS).fill(r); m[28] = '.......1.2' + r.slice(10); return m; })(),
   };
 
   /* ---------- sounds ---------- */
-  Sfx.extra.antheistHush = function (p) { this.tone(p ? 600 : 680, 0.06, 'sine', 0.02, p ? 420 : 480); };
-  Sfx.extra.antheistHup = function (p) { this.tone(p ? 330 : 380, 0.08, 'triangle', 0.03, p ? 440 : 500); };
-  Sfx.extra.antheistHeave = function () { this.tone(220, 0.16, 'sawtooth', 0.03, 440); this.tone(520, 0.1, 'triangle', 0.03, 700, 0.12); };
-  Sfx.extra.antheistScrape = function () { this.tone(140, 0.22, 'sawtooth', 0.035, 110); this.tone(900, 0.12, 'square', 0.012, 700, 0.03); };
-  Sfx.extra.antheistWake = function () { this.tone(300, 0.12, 'square', 0.035, 600); this.tone(600, 0.16, 'square', 0.035, 900, 0.12); };
-  Sfx.extra.antheistSniff = function () { [900, 1100].forEach((f, i) => this.tone(f, 0.04, 'sine', 0.02, f * 0.9, i * 0.07)); };
-  Sfx.extra.antheistGotcha = function () { this.tone(180, 0.25, 'sawtooth', 0.05, 90); this.tone(1200, 0.08, 'square', 0.03, 600, 0.02); };
-  Sfx.extra.antheistDrum = function () { [0, 0.22, 0.6, 0.82].forEach(d => this.tone(70, 0.12, 'sine', 0.08, 50, d)); };
-  Sfx.extra.antheistFlag = function () { this.tone(660, 0.08, 'triangle', 0.03); this.tone(880, 0.12, 'triangle', 0.03, null, 0.07); };
-  Sfx.extra.antheistFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
+  Object.assign(Sfx.extra, {
+    antheistHush(p) { this.tone(p ? 600 : 680, 0.06, 'sine', 0.02, p ? 420 : 480); },
+    antheistHup(p) { this.tone(p ? 330 : 380, 0.1, 'triangle', 0.04, p ? 520 : 600); },
+    antheistHeave() { this.tone(300, 0.16, 'sawtooth', 0.03, 620); this.tone(620, 0.12, 'triangle', 0.04, 900, 0.05); },
+    antheistScrape() { this.tone(140, 0.22, 'sawtooth', 0.035, 110); this.noise(0.24, { f: 1500, to: 700, vol: 0.05 }); },
+    antheistWake() { this.tone(300, 0.12, 'square', 0.035, 600); this.tone(600, 0.16, 'square', 0.035, 900, 0.12); },
+    antheistSniff() { [900, 1100].forEach((f, i) => this.tone(f, 0.04, 'sine', 0.02, f * 0.9, i * 0.07)); },
+    antheistGotcha() { this.tone(180, 0.25, 'sawtooth', 0.05, 90); this.tone(1200, 0.08, 'square', 0.03, 600, 0.02); },
+    antheistDrum() { [0, 0.22, 0.6, 0.82].forEach(d => this.tone(70, 0.12, 'sine', 0.1, 50, d)); },
+    antheistFlag() { this.tone(660, 0.08, 'triangle', 0.03); this.tone(880, 0.12, 'triangle', 0.03, null, 0.07); },
+    antheistFanfare() { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); },
+    antheistSugar() { const k = Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][G.antCombo || 0] / 12); this.tone(660 * k, 0.06, 'triangle', 0.045, 700 * k); this.tone(1320 * k, 0.1, 'sine', 0.025, null, 0.03); },
+    antheistLand() { this.noise(0.12, { f: 420, to: 140, vol: 0.08 }); this.tone(110, 0.1, 'sine', 0.06, 60); },
+    antheistBump() { this.noise(0.2, { f: 900, to: 200, vol: 0.12 }); this.tone(150, 0.16, 'square', 0.04, 70); },
+    antheistBonk() { this.tone(420, 0.09, 'square', 0.045, 180); this.tone(240, 0.14, 'triangle', 0.05, 120, 0.03); },
+    antheistFall() { this.tone(700, 0.45, 'sine', 0.05, 160); },
+    antheistPaddle() { this.noise(0.14, { f: 900, to: 380, vol: 0.05 }); },
+    antheistSplash() { this.noise(0.4, { f: 1500, to: 300, vol: 0.13 }); this.tone(500, 0.2, 'sine', 0.04, 160); },
+    antheistBaby() { this.tone(900, 0.1, 'sine', 0.05, 1300); this.tone(1200, 0.14, 'sine', 0.05, 1600, 0.12); },
+    antheistRoar() { this.tone(110, 1.1, 'sawtooth', 0.11, 62); this.tone(164, 1, 'square', 0.05, 82, 0.03); this.noise(1.2, { f: 500, to: 120, vol: 0.16 }); },
+    antheistFlood() { this.noise(2, { f: 300, to: 1100, vol: 0.18 }); this.tone(60, 1.4, 'sine', 0.13, 38); },
+    antheistSpout() { this.noise(2.6, { f: 500, to: 2400, vol: 0.12 }); this.tone(200, 2.2, 'sine', 0.05, 900); },
+    antheistPop() { this.noise(0.6, { f: 1800, to: 500, vol: 0.14 }); [523, 784, 1047].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.05, null, i * 0.07)); },
+    antheistRise() { this.tone(90, 0.7, 'sawtooth', 0.05, 160); this.noise(0.6, { f: 240, to: 700, vol: 0.08 }); },
+  });
 })();

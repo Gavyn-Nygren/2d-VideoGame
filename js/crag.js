@@ -12,6 +12,7 @@
        rocks: [[[x, y], ...], ...]      closed lumps, any direction
        wob: 7,                          how uneven the edge is, px             step: 16  px between edge points
        sides: 0,                        how rough the walls below a floor's two ends are, px (holes between two floors)
+       soft: 11                         the edge of the dark inside melts away over about this many px (default: a harder step)
        zoom: 1.2                        how sharp to paint it (default: the level's cam.zoom). Set it when a level changes its zoom as it goes
        dark: 0.93                       how dark it is deep inside, 0..1
        under(c, X, Y, S)                paint what lies deep in the rock (layers, bones, an old mine) for the piece at X, Y, S px wide
@@ -118,7 +119,7 @@ const CragLand = {
     const d = 5, m = Math.ceil((S + 80) / d), T0 = Crag.tmp(0, m, m), e = T0.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, -(X - 40) / d, -(Y - 40) / d); g = e.createLinearGradient(X, 0, X + S, 0); const dk = this.o.dark === undefined ? 0.93 : this.o.dark; g.addColorStop(0, rgbaOf(a.deep, dk)); g.addColorStop(1, rgbaOf(b.deep, dk)); e.fillStyle = g; e.fillRect(X - 40, Y - 40, S + 80, S + 80); e.globalCompositeOperation = 'destination-out'; e.lineCap = 'round'; e.lineJoin = 'round';
     if (any) for (const [w, al] of [[250, 0.2], [205, 0.22], [160, 0.26], [120, 0.32], [84, 0.4], [50, 0.5], [24, 0.5]]) { e.strokeStyle = `rgba(0,0,0,${al})`; e.lineWidth = w; for (const l of lines) { e.beginPath(); let px, py; for (const s of l) { if (s.x0 !== px || s.y0 !== py) e.moveTo(s.x0, s.y0); e.lineTo(s.x1, s.y1); px = s.x1; py = s.y1; } e.stroke(); } }
     if (this.o.sides) for (const [w, al] of [[150, 0.22], [90, 0.3], [40, 0.4]]) { e.strokeStyle = `rgba(0,0,0,${al})`; e.lineWidth = w; e.stroke(P); }
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(T0, X - 40, Y - 40, m * d, m * d);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; if (this.o.soft) c.filter = 'blur(' + this.o.soft * sharp + 'px)'; c.drawImage(T0, X - 40, Y - 40, m * d, m * d); c.filter = 'none';
     if (this.o.under) { c.save(); this.o.under(c, X, Y, S); c.restore(); }
     if (this.o.sides) for (const [w, al] of [[12, 0.09], [4, 0.24]]) { c.strokeStyle = rgbaOf(A.rim, al); c.lineWidth = w; c.stroke(P); }
     // the rim: lit where it faces the light, dark underneath
