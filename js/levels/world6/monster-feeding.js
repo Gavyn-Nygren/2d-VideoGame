@@ -221,7 +221,7 @@ MODES.monster = {
     }
     if (m.tan > 0) { if (m.tan < 1.1 && !m.hit) { m.hit = true; feedFx('stamp', m); ps.forEach((p, k) => { if (!p.alive) return; p.vy = -430; p.onMover = null; p.grounded = false; p.offT = 0.1; this.spill(st, st.hero[k], 99); }); for (const q of st.pads) q.wave = 16; if (st.fin) this.drop(st, 3); } if (m.tan < 0.05) m.grump = FEED.grump.after; return; }
     const play = !st.fin || st.fin.state === 'dish'; if (m.full || !play) return; if (st.t > 2) m.grump += S.rise * dt * (st.hero.some(h => h.toss) ? 0 : 1); if (m.grump > 72 && !m.warn) { m.warn = 1; feedFx('growl', m); } if (m.grump < 50) m.warn = 0;
-    if (m.grump >= 100) { m.tan = 1.7; m.hit = false; m.grump = 100; m.warn = 0; st.n.tan++; feedFx('tantrum', m); }
+    if (m.grump >= 100) { m.tan = 1.7; m.hit = false; m.grump = 100; m.warn = 0; st.n.tan++; m.fits = (m.fits || 0) + 1; if (m.fits > 2 && !st.fin) m.need = Math.max(5, m.eaten + 1, m.need - 1); feedFx('tantrum', m); }   // (a hard time at one monster: from the third tantrum on it wants one bite less)
     if (m.kind === 'cinder' && st.t > 3) { m.hic -= dt; if (m.hic < 0.8 && !m.swell) { m.swell = 1; Sfx.play('feedGrowl', 1.7); } if (m.hic <= 0) { m.swell = 0; m.hic = 5.6 - m.eaten * 0.22; const q = feedMouth(m, st); st.balls.push({ x: q.x - 20, y: q.y, vx: -(150 + m.eaten * 6), vy: -60, t: 0 }); m.open = 1; feedFx('hic', m); } }
   },
   // a full monster does something about the thing in the way
