@@ -299,5 +299,5 @@
     if (st.msg && st.msg !== st.said) { st.said = st.msg; HUD.say(st.msg.text, 2.6); } if (!live) return;
     for (const q of st.pl) { if (q.lift > 0) continue; if (q.buried > 0) HUD.prompt(q.id, [], 'Shake it off!'); else if (st.t < 6 && st.round === 1 && !st.stat.dug[q.id]) HUD.prompt(q.id, ['down', 'act'], 'Dig down'); else if (st.round === 1 && st.t < 12 && st.stat.dug[q.id] < 14) HUD.prompt(q.id, [q.face > 0 ? 'right' : 'left', 'act'], 'Dig along'); else if (st.vault && !st.vault.open && q.plate) HUD.prompt(q.id, [], 'Wait for ' + NAMES[1 - q.id]); else if (st.tnt.some(t => Math.hypot(cx(t.c) - q.x, cy(t.r) - q.y) < 120)) HUD.prompt(q.id, [], 'Run!'); }
   }
-  K.rushArt = { draw, hud };
+  K.rushArt = { draw, hud, paintEarth, boulder, pick, star }; // (from paintEarth on: for the preview)
 })();
