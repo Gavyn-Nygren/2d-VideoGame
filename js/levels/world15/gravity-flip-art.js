@@ -344,3 +344,4 @@ Backdrop.scene('giant', {
   MUSIC_BY_LEVEL['Gravity Flip Station'] = 'gravstation';
   MODES.gravflip.music = () => ({ song: G.mst && G.mst.melt ? 'gravmelt' : 'gravstation' });
 }
+KEPT.push(GRAVart.cells);

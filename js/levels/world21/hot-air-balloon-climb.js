@@ -39,7 +39,7 @@ const BL_LAND = Land.make(40, 438, m => {
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'signs', 'howTo', 'legend', 'noTime']) delete LV[k];
   Object.assign(LV, BL_LAND, {
     mode: 'balloon', big: true, respawn: 'safe', passPartners: true, noFalls: true, recordName: 'Hot Air Balloon Climb 2', theme: { terrain: 'meadow' },
-    cam: { zoom: 0.92, min: 0.8, look: 0, pad: [120, 30], y: 0.5, leash: false },
+    cam: { zoom: 1.12, min: 0.88, look: 0, pad: [120, 30], y: 0.5, leash: false },
     act: { label: 'burn' },
     legend: ['<b>Pip</b> <kbd>A</kbd><kbd>D</kbd> run (your weight steers) <kbd>W</kbd> jump <kbd>F</kbd> hold: burn, or sew a tear', '<b>Bo</b> <kbd>←</kbd><kbd>→</kbd> run (your weight steers) <kbd>↑</kbd> jump <kbd>/</kbd> hold: burn, or sew a tear'],
     howTo: ['Where you stand steers her. The burner is in the middle.', 'Hits tear the cloth: hold the action at a sewing basket to patch that side.'],
@@ -202,7 +202,7 @@ MODES.balloon = {
     // heroes stay on the deck
     const v = -st.vy * dt; Movers.to(d, st.x - BL.half, BL.gy - st.alt); if (!free) for (const p of ps) if (p.alive) { p.x = clamp(p.x, d.x + 3, d.x + d.w - p.w - 3); if (p.y + p.h > d.y + 3) { p.y = d.y - p.h; p.vy = 0; } else if (st.phase === 'rip' && !p.onMover) p.y = Math.max(p.y, d.y - 130); }
     st.swv += (-st.sway * 9 - st.swv * 1.8 + (st.lean * 0.5 - st.vx * 0.0011) * 9) * dt; st.sway += st.swv * dt;
-    Cam.lead = st.phase === 'moored' ? null : { x: st.x, y: d.y - (st.phase === 'ground' ? 330 : 400) };
+    Cam.lead = st.phase === 'moored' ? null : { x: st.x, y: d.y - (st.phase === 'ground' ? 330 : 360) };
   },
   fly(st, dt) {
     const d = st.deck, dock = BL.dock, lim = BL.half + 14;
@@ -253,7 +253,7 @@ MODES.balloon = {
     Sfx.play('blBolt'); Sfx.play('blRip'); Lumen.flash('#ffffff', 0.85); FX.boom(st.x, d.y - 290, 0.8); FX.shards(st.x, d.y - 210, 26, ['#f0643c', '#fff0d6', '#3f7fd8'], 420); fxShake(0.7); G.slow = 0.35; st.slowT = 0.55; for (const p of G.players) { p.vy = -420; p.onMover = null; p.offT = 0.1; p.stun = 0.35; } HUD.say('She is torn! Sew both sides, then light the burner!', 5);
   },
   boost(st) { const d = st.deck; st.phase = 'boost'; st.heat = 1; Sfx.play('blFire'); Sfx.play('roundWin'); FX.boom(st.x, d.y - 96, 0.7); FX.word('WHOOSH!', st.x, d.y - 110, '#ffd447', 42); Cam.punch(0.08); fxShake(0.4); Lumen.flash('#ffd98a', 0.4); },
-  reveal(st) { st.phase = 'fly'; st.vy = 130; st.heat = 0.62; st.cometT = 3.2; HUD.chapter('Over the Clouds', 'Quiet. Then: comets!'); for (let i = 0; i < 14; i++) FX.smoke(st.x + (i - 7) * 40, st.deck.y + 60, 3, 'rgba(210,220,255,0.8)', 26); Sfx.play('star'); },
+  reveal(st) { st.phase = 'fly'; st.vy = 130; st.heat = 0.62; st.cometT = 3.2; HUD.chapter('Over the Clouds', 'Quiet. Then: comets!'); for (let i = 0; i < 22; i++) FX.smoke(st.x + _fxR(-300, 300), st.deck.y + _fxR(50, 150), 1, 'rgba(210,220,255,0.6)', _fxR(16, 44)); Sfx.play('star'); },
   moor(st, dt) {
     const ps = G.players, d = st.deck, at = s => ps.find(p => p.alive && p.input.act && Math.abs(p.x + p.w / 2 - (st.x + s * 100)) < 40), l = at(-1), r = at(1); st.pull = [!!l, !!r];
     if (l && r && l !== r) { st.winch = Math.min(1, st.winch + dt / 2.2); if (Math.random() < dt * 12) Sfx.play('blWinch'); } else st.winch = Math.max(0, st.winch - dt * 0.12);
@@ -292,7 +292,10 @@ MODES.balloon = {
     return true;
   },
   aurora(t, a) { if (a <= 0.01) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let r = 0; r < 3; r++) { const col = [[90, 255, 190], [110, 190, 255], [200, 130, 255]][r]; for (let i = 0; i < 48; i++) { const u = i / 48, x = u * (W + 60) - 30, y = 120 + r * 34 + Math.sin(u * 7 + t * 0.35 + r * 2) * 34 + Math.sin(u * 17 - t * 0.5) * 9, h = 130 + Math.sin(u * 11 + t * 0.6 + r) * 46, k = a * (0.13 + 0.09 * Math.sin(u * 23 + t * 1.1 + r * 4)); const g = ctx.createLinearGradient(0, y - h, 0, y + 18); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.75, `rgba(${col},${k})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(x, y - h, W / 48 + 2.4, h + 18); } } ctx.restore(); },
-  back() { Props.draw('back'); const y = BL.gy - BL.dock; if (Cam.see(180, y - 200, 600)) { const t = G.clock, X = 180, Y = y - 271; for (const s of [0, 3.14]) { const a = t * 0.6 + s, w = Math.cos(a); if (Math.sin(a) < -0.2) continue; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(X, 0, X + w * 620, 0); g.addColorStop(0, 'rgba(255,240,180,0.34)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X, Y - 6); ctx.lineTo(X + w * 620, Y - 90); ctx.lineTo(X + w * 620, Y + 70); ctx.lineTo(X, Y + 6); ctx.closePath(); ctx.fill(); ctx.restore(); } Lumen.lamp(X, Y, 150, '#ffe08a', 0.7); for (const [x, k, dy] of [[-40, 0, 60], [1010, 1, 120], [560, 2, 330]]) if (k !== 2) blitSprite(artSprite('blShip' + k, 210, 130, 112, 98, c => BLart.airship(c, k), 1.1), x + 60, y + dy + Math.sin(t + k) * 5); } },
+  banks(V, t, al) {
+    for (const [a, i] of [[5010, 0], [7870, 1]]) { const y = BL.gy - a; if (y > V.y - 260 && y < V.y + V.h + 260) { const pal = i ? { lite: '#c4d0ff', mid: '#7f90dc', dark: '#3c4a98' } : { lite: '#dfe6f8', mid: '#97a5ce', dark: '#55648f' }, sp = artSprite('blBank' + i, 900, 420, 0, 210, c => { const R = Brush.rng(5 + i); for (let k = 0; k < 26; k++) { const x = R(0, 900), yy = R(-90, 110), s = R(180, 330); Brush.wrap(900, x, s, X => Brush.cloud(c, X, yy, s, pal, k)); } }, 1.01); ctx.save(); ctx.globalAlpha *= al(y); const o = (t * 14) % 900; for (let x = Math.floor((V.x + o) / 900) * 900 - o; x < V.x + V.w; x += 899) blitSprite(sp, x, y); ctx.restore(); } }
+  },
+  back() { Props.draw('back'); this.banks(Cam.view(), G.clock, () => 1); const y = BL.gy - BL.dock; if (Cam.see(180, y - 200, 600)) { const t = G.clock, X = 180, Y = y - 271; for (const s of [0, 3.14]) { const a = t * 0.6 + s, w = Math.cos(a); if (Math.sin(a) < -0.2) continue; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(X, 0, X + w * 620, 0); g.addColorStop(0, 'rgba(255,240,180,0.34)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X, Y - 6); ctx.lineTo(X + w * 620, Y - 90); ctx.lineTo(X + w * 620, Y + 70); ctx.lineTo(X, Y + 6); ctx.closePath(); ctx.fill(); ctx.restore(); } Lumen.lamp(X, Y, 150, '#ffe08a', 0.7); for (const [x, k, dy] of [[-40, 0, 60], [1010, 1, 120], [560, 2, 330]]) if (k !== 2) blitSprite(artSprite('blShip' + k, 210, 130, 112, 98, c => BLart.airship(c, k), 1.1), x + 60, y + dy + Math.sin(t + k) * 5); } },
   draw() {
     const st = G.mst, t = G.clock, z = reduceMotion ? 0 : 1, wy = BL.gy - 3785; Props.draw('mid');
     for (const [x, a, w, h] of [[872, 3785, 34, 430], [400, 1000, 14, 220], [930, 2900, 13, 200], [430, 8700, 14, 220], [600, 10730, 15, 240]]) if (Cam.see(x, BL.gy - a + h / 2, h)) { ctx.save(); ctx.translate(x, BL.gy - a + 5); SkyArt.fall(ctx, t * z, w, h); ctx.restore(); }
@@ -330,7 +333,8 @@ MODES.balloon = {
     for (const p of G.players) if (p.alive && st.sew && st.sew[p.id]) HUD.meter(p.x + p.w / 2, p.y - 18, 34, st.sew[p.id].k, '#ffd447'); if (st.phase === 'rip' && st.relit > 0) HUD.meter(st.x, d.y - 80, 40, st.relit, '#ff9a3a'); if (st.phase === 'dock') HUD.meter(st.x, d.y - 60, 60, st.winch, '#ffd447');
     Props.draw('front');
     // the ceilings and floors of the storm: you go through thick cloud
-    for (const [a, i] of [[5010, 0], [7870, 1]]) { const y = BL.gy - a; if (y > V.y - 260 && y < V.y + V.h + 260) { const pal = i ? { lite: '#c4d0ff', mid: '#7f90dc', dark: '#3c4a98' } : { lite: '#dfe6f8', mid: '#97a5ce', dark: '#55648f' }, sp = artSprite('blBank' + i, 900, 420, 0, 210, c => { const R = Brush.rng(5 + i); for (let k = 0; k < 26; k++) { const x = R(0, 900), yy = R(-90, 110), s = R(180, 330); Brush.wrap(900, x, s, X => Brush.cloud(c, X, yy, s, pal, k)); } }, 1.01); ctx.save(); const o = (t * 14) % 900; for (let x = Math.floor((V.x + o) / 900) * 900 - o; x < V.x + V.w; x += 899) blitSprite(sp, x, y); ctx.restore(); } }
+    // (near the deck it thins out to wisps, so Pip and Bo always show; the thick bank is behind the balloon, see back())
+    this.banks(V, t, y => 0.16 + 0.84 * clamp((Math.abs(d.y - 40 - y) - 150) / 220, 0, 1));
     if (st.bolt && st.bolt.hit || (st.big && st.big.t < 0.35)) { const b = st.bolt || st.big, yb = st.big && st.big.t < 0.35 ? d.y - 280 : V.y + V.h; for (const [w, col] of [[13, 'rgba(170,200,255,0.5)'], [4.5, '#ffffff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); let x = b.x, s = Math.floor(t * 24); ctx.moveTo(x, V.y - 10); for (let y = V.y; y < yb; y += 38) { x = b.x + ((hash(Math.floor(y / 38), s) % 70) - 35); ctx.lineTo(x, y + 38); } ctx.stroke(); } Lumen.lamp(b.x, V.y + V.h / 2, 420, '#cfdcff', 0.9); }
     if (alt > 4800 && alt < 7850) { const f = st.vy; ctx.strokeStyle = 'rgba(190,206,246,0.36)'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i < 100; i++) { const h = hash(i, 3), x = V.x + ((h % 1000) / 1000 * V.w + st.gust * t * 90) % V.w, sp = 520 + h % 200 + f, y = V.y + ((((h >>> 10) % 1000) / 1000 * V.h + t * sp) % V.h + V.h) % V.h; ctx.moveTo(x, y); ctx.lineTo(x - st.gust * 9 - 3, y - Math.sign(sp || 1) * 20); } ctx.stroke(); }
     if (st.gust) { ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const y = V.y + (i + 0.5) / 9 * V.h, x = V.x + (((i * 173 + t * 560 * st.gust) % V.w) + V.w) % V.w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 44, y - 8, x + 92, y + Math.sin(t * 3 + i) * 5); ctx.stroke(); } }

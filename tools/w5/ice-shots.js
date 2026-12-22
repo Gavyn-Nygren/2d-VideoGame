@@ -1,34 +1,12 @@
 #!/usr/bin/env node
-// 5-3 Ice Slide screenshots: each room a few seconds in (with the computer pair playing), saved to --out (build/ice-shots).
-// Usage: node tools/w5/ice-shots.js [--out=dir] [--at=4] [--rooms=path/to/rooms.js] [--phone]
+// 5-3 Ice Slide: pictures of a run of the computer pair at these seconds, with the real light (slow without a graphics chip).
+// Each time can carry some js to run first. Env: X=2 sharp, L=0 without light, START='js' to run at the start.
+// Usage: node tools/w5/ice-shots.js <outdir> 4 12 23.5 "40:G.clock+=1"
 'use strict';
-const path = require('path'), fs = require('fs');
-const { chromium } = require('playwright');
-const args = process.argv.slice(2);
-const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const out = path.resolve(opt('out', 'build/ice-shots')), at = +opt('at', 4), phone = args.includes('--phone');
-(async () => {
-  fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
-  const page = await browser.newPage(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } });
-  page.on('pageerror', e => console.log('PAGE ERROR', String(e)));
-  await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
-  await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  if (opt('rooms')) await page.evaluate(fs.readFileSync(opt('rooms'), 'utf8'));
-  const n = await page.evaluate(() => { const P = window.__pipbo; const i = P.LEVELS.findIndex(l => l.name === 'Ice Slide'); if (window.__iceRooms) P.LEVELS[i].rooms = window.__iceRooms; return P.LEVELS[i].rooms.length; });
-  for (let room = 0; room < n; room++) {
-    await page.evaluate(({ room, at }) => {
-      const P = window.__pipbo, G = P.G; const i = P.LEVELS.findIndex(l => l.name === 'Ice Slide');
-      G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i);
-      for (let k = 0; k < room; k++) P.nextRoom();
-      for (let k = 0; k < at * 120 && G.mode === 'play'; k++) P.step(P.DT);
-      G.manual = false;
-    }, { room, at });
-    await page.waitForTimeout(150);
-    await page.evaluate(() => { window.__pipbo.G.manual = true; });
-    const file = path.join(out, `room${room + 1}${phone ? '-phone' : ''}.png`);
-    await page.screenshot({ path: file });
-    console.log(file);
-  }
-  await browser.close();
-})().catch(e => { console.error(e); process.exit(1); });
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
+(async () => { const [out, ...A] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: +(process.env.X || 1) })).newPage();
+  const seen = new Set(); p.on('pageerror', e => { const m = (e.stack || String(e)).split('\n').slice(0, 3).join(' | '); if (!seen.has(m)) { seen.add(m); console.log('ERR', m.slice(0, 500)); } }); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const s = m.text().slice(0, 300); if (!/ReadPixels/.test(s) && !seen.has(s)) { seen.add(s); console.log('con', s); } } });
+  await p.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + '?lumen=' + (process.env.L || 1)); await p.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
+  await p.evaluate(js => { window.requestAnimationFrame = () => 0; const P = __pipbo, G = P.G; document.getElementById('overlay').style.display = 'none'; G.manual = true; G.cpuOn = [true, true]; P.loadLevel(LEVELS.findIndex(l => l.name === 'Ice Slide')); G.introT = 0; window.T0 = 0; if (js) (0, eval)(js); }, process.env.START || '');
+  for (const a of A) { const [t, ...js] = a.split(':'); const info = await p.evaluate(({ t, js }) => { const P = __pipbo, G = P.G; const n = Math.round((t - T0) * 120); for (let i = 0; i < n; i++) { P.step(P.DT); G.clock += P.DT; if (i > n - 40 && i % 2) for (const q of G.players) q.alive && P.heroAnim(q); if (i > n - 30 && i % 8 === 0 && window.LIVE !== 0) P.render(1 / 15); } T0 = t; if (js) (0, eval)(js); const a = performance.now(); for (let r = 0; r < 4; r++) P.render(r === 3 ? 1 / 60 : 1 / 15); const m = G.mst; return [G.mode, m.mode + m.k, Math.round(performance.now() - a)].join(' '); }, { t: +t, js: js.join(':') }); await p.screenshot({ path: path.join(out, 't' + String(t).padStart(5, '0') + '.png') }); console.log(t, info); }
+  await b.close(); })();

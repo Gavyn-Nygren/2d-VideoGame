@@ -5,8 +5,8 @@
    "A chariot chase through the stadium. One drives the horses, the other grabs the stolen gold wreath."
    The Time Thief flies ahead over the track at Olympia with the champion's wreath swinging on his claw. Pip and Bo
    ride ONE chariot behind two horses (the era draws them itself: hide() is true) and chase him for 3 laps. The view
-   scrolls right; the track has 3 lanes. Each lap is one stretch: catch up, tease, snatch, then the lap line where the
-   jobs swap ("Swap jobs!", "Swap reins!" in the news). Room field `first` says who drives lap 1.
+   scrolls right; the track has 3 lanes. Each lap is one stretch: catch up, tease, snatch, then the lap line.
+   Everybody keeps one job for the whole race; room field `first` says who drives.
 
    THE TWO JOBS
      DRIVER   ▲ / ▼ (up = the jump button, tthUp) change lanes, one lane per press (held: repeats every 0.32 s).
@@ -52,7 +52,7 @@
      the edge of its blocked lanes 0.55 s before it scrolls in.
      In a calm moment (card, cutscene, idle) nothing moves or drops; with nobody playing the horses stop.
      A lane change that clears a thing by less than 130 px (about 0.3 s) is a "Close one!" (the crowd cheers).
-   GOLD HELP (announced with tthHelp; per lap, because the jobs swap)
+   GOLD HELP (announced with tthHelp; per lap)
      3 branches missed in the right lane   a golden hook: just HOLD the button, it grabs by itself (never a sock);
                                            it flies out at once, so even a quick tap at the right moment grabs
      3 branches missed in the wrong lane   a long golden hook: it reaches the next lane too
@@ -447,18 +447,18 @@ function tthOlyRival(st, o, dt, calm) {
   }
 }
 
-/* ---------- the lap line: jobs swap ---------- */
+/* ---------- the lap line ---------- */
 function tthOlyLapLine(st) {
   const ph = st.ph, K = TTHOLY;
-  ph.lap++; ph.driver = 1 - ph.driver;
+  ph.lap++;
   const LK = tthOlyLapK(ph);
   ph.got = 0; ph.need = LK.need; ph.mode = 'chase'; ph.modeT = 0; ph.chaseT = 0; ph.freeT = 0; ph.lapT0 = st.phT;
   ph.miss = { hook: 0, lane: 0, crash: 0, whiff: 0, tap: 0 };
   ph.gold.hook = false; ph.gold.long = false; ph.gold.clear = false; ph.gold.swing = 0; ph.gold.crowd = false;
   ph.gen = tthOlyNewGen(ph.x + 1150, LK);
-  ph.held = false; ph.reach = 0; ph.cool = 0.4; ph.spurT = 0; ph.prevUp = true; ph.prevDn = true; ph.swapA = 1; ph.tease = null; ph.tipT = {};
-  tthSwap(st);
-  tthNews(st, 'Lap ' + (ph.lap + 1) + ' of 3: swap reins!', false, 2.8);
+  ph.held = false; ph.reach = 0; ph.cool = 0.4; ph.spurT = 0; ph.prevUp = true; ph.prevDn = true; ph.tease = null; ph.tipT = {};
+  tthNext(st);
+  tthNews(st, ph.lap === 1 ? 'Lap 2 of 3: faster! Mind the hurdles!' : 'Last lap! Here come the other chariots!', false, 2.8);
   ph.newsQ = { text: LK.fact, at: st.phT + 3 };
   ph.cheerT = 1.5; Sfx.play('tthOlyHorn');
   ph.tauntT = 5; ph.hintT = 0;
@@ -468,8 +468,8 @@ function tthOlyLapLine(st) {
 function tthOlyFlow(st, dt) {
   const ph = st.ph, K = TTHOLY, c = st.thief, LK = tthOlyLapK(ph), s = tthStats(st);
   ph.modeT += dt;
-  ph.cheerT = Math.max(0, ph.cheerT - dt); ph.poseT = Math.max(0, ph.poseT - dt); ph.swapA = Math.max(0, ph.swapA - dt / 0.5); ph.leafT = Math.max(0, ph.leafT - dt);
-  if (ph.newsQ && st.phT >= ph.newsQ.at && ph.mode === 'chase') { tthNews(st, ph.newsQ.text, false, 5); ph.newsQ = null; }   // the lap's history fact, after "swap reins!"
+  ph.cheerT = Math.max(0, ph.cheerT - dt); ph.poseT = Math.max(0, ph.poseT - dt); ph.leafT = Math.max(0, ph.leafT - dt);
+  if (ph.newsQ && st.phT >= ph.newsQ.at && ph.mode === 'chase') { tthNews(st, ph.newsQ.text, false, 5); ph.newsQ = null; }   // the lap's history fact, a little later
   if (ph.mode === 'start' && ph.v > 30) { ph.mode = 'chase'; ph.modeT = 0; ph.gen = tthOlyNewGen(ph.x + 1000, LK); ph.lapT0 = st.phT; Sfx.play('tthOlyHorn'); ph.cheerT = 1.5; }
   if (ph.mode === 'chase') {
     if (!st.idle) ph.chaseT += dt;
@@ -563,8 +563,7 @@ function tthOlyThief(st, dt) {
 
 /* ---------- camera, seats, hints ---------- */
 function tthOlySeat(ph, id) {
-  const drv = id === ph.driver, to = drv ? 6 : -17, from = drv ? -17 : 6, a = ph.swapA > 0 ? 1 - ph.swapA : 1, e = a * a * (3 - 2 * a);
-  return { dx: from + (to - from) * e, hop: ph.swapA > 0 ? Math.sin(a * Math.PI) * (drv ? 26 : 12) : 0 };
+  return { dx: id === ph.driver ? 6 : -17, hop: 0 };
 }
 function tthOlyPlace(st, dt = DT) {
   const ph = st.ph, K = TTHOLY;
@@ -630,7 +629,7 @@ TTH_PHASES.olympics = {
       miss: { hook: 0, lane: 0, crash: 0, whiff: 0, tap: 0 }, skids: [0, 0],
       gold: { hook: false, long: false, clear: false, turn: [false, false], swing: 0, crowd: false },
       chaseT: 0, freeT: 0, tease: null, flee: null, tauntT: 7, tauntN: 0, poseT: 0, cheerT: 0, leafT: 0,
-      swapA: 0, stallT: 0, tipT: {}, said: false, newsQ: null,
+      stallT: 0, tipT: {}, said: false, newsQ: null,
     });
     ph.gen.on = false;
     st.cam = { x: 0, y: 0 };

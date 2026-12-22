@@ -2,7 +2,7 @@
 'use strict';
 
 /* The End of Time (js/levels/world30/tth-finale.js): a clockwork tower climbed in 6 ledges, then the machine is smashed
-   together. The level hands out the jobs (S.ph.holder brakes, the other one climbs; they swap at every ledge), so the
+   together. The level hands out the jobs (S.ph.holder brakes, the other one climbs), so the
    computer simply does whichever job its player has: there is nothing to fight over. It reads only what a person can
    see on the screen: the platforms and where they are going (a person watches a pendulum swing too), the gear lamps,
    the grip meter, the huge hand, the red ring of a kick, the bubble rings, the ram lamps.

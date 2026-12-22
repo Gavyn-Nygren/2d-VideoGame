@@ -524,7 +524,7 @@ const WIZ_CLASSES = {
   morph:      { title: 'Shape Shifting',   spell: 'morph',  where: 'The Obstacle Garden' },
   size:       { title: 'Shrink and Grow',  spell: 'size',   where: 'The Great Storeroom' },
   frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat, the Greenhouse and the Snow' },
-  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Practice Range' },
+  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Armour Gallery' },
   portal:     { title: 'Portal Class',     spell: 'door',   where: 'The Clock Tower' },
   beast:      { title: 'Beast Taming',     spell: 'tame',   where: 'The Cloud Paddock' },
   exam:       { title: 'The Big Mistake',  spell: null,     where: 'Final Exam' },
@@ -566,6 +566,8 @@ LEVELS.push(
     tip: 'One long school day: ten classes, ten spells, then the final exam. Every class has two jobs!',
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
+    // the backdrops in the order of the day (js/backdrop.js paints the next one ahead of time)
+    scenes: ['mwLawns', 'mwRoofs', 'mwMoat', 'mwPantry', 'mwWine', 'mwBoiler', 'mwDeep', 'mwPotions', 'mwGarden', 'mwHedge', 'mwValley', 'mwStore', 'mwMaze', 'mwAttic', 'mwAurora', 'mwGlass', 'mwIce', 'mwPeaks', 'mwArms', 'mwHearth', 'mwAlley', 'mwThrone', 'mwDawn', 'mwRidge', 'mwThunder', 'mwInk', 'mwCourtA', 'mwCourtB', 'mwCourtC'],
     rooms: WIZ_ORDER.map((phase, k) => ({ phase, title: WIZ_CLASSES[phase].title, ownStep: true, first: k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'cast' }, map: WIZ_FLOOR_MAP,
       tip: phase === 'duel' ? 'The graduation duel: best of three!' : 'Walk to the classroom door together!' })),
   },
@@ -616,11 +618,10 @@ function wizHumanIds() {
 // each player's own keys, for hint texts (keyboard, controller or touch)
 function wizDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
 function wizKey(id, what) {
-  const d = wizDev(id), solo = typeof cpuSolo === 'function' && cpuSolo(), pip = solo || id === 0;
-  const kb = { act: pip ? 'F' : '/', jump: pip ? 'W' : '↑', up: pip ? 'W' : '↑', down: pip ? 'S' : '↓', left: pip ? 'A' : '←', right: pip ? 'D' : '→', move: pip ? 'A D' : '← →' };
+  const d = wizDev(id);
   if (d === 'pad') return { act: glyph('act'), jump: glyph('a'), up: 'stick up', down: 'stick down', left: 'stick ◀', right: 'stick ▶', move: 'the stick' }[what] || '';
   if (d === 'touch') return { act: 'the round button', jump: '▲', up: '▲', down: '▼', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
-  return kb[what] || '';
+  return btnLabel(id, what);   // (their own keys: Settings can change them)
 }
 
 /* --- Thimblewick: state --- */
@@ -1446,10 +1447,9 @@ function wizDrawHeads(st, rightBox, newsBox) {
   for (const k of heads) {
     const h = st.hints[k.p.id];
     if (!h || cpuBox[k.p.id]) continue;
-    // dark glass like HUD.prompt: the words, and the key at the end ("Jump up: W") on a key cap of its own
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, m = /^(.*?\S):? ((?:[^\sa-z!.]{1,2} ?[\/+] ?)?[^\sa-z!.]{1,2})([!.]?)$/.exec(h.text), said = m ? m[1].replace(/:$/, '') : h.text;
-    ctx.font = wizFont(fs);
-    const cap = m ? Math.max(fs + 8, ctx.measureText(m[2]).width + 12) : 0, tw = ctx.measureText(said).width + (big ? 26 : 20) + (cap ? cap + 6 : 0), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
+    // dark glass like HUD.prompt, with the key names in the sentence as buttons
+    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
+    const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
     const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
@@ -1458,9 +1458,7 @@ function wizDrawHeads(st, rightBox, newsBox) {
     if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
     else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
-    let x = cx - tw / 2 + (big ? 13 : 10);
-    text(said, x, my + 0.5, fs, h.gold ? '#ffe9a8' : '#ffffff', 'left', 'body');
-    if (cap) { x = cx + tw / 2 - cap - 5; ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(x, my - fs / 2 - 2, cap, fs + 6, 5); ctx.fill(); ctx.fillStyle = '#fbf6ea'; rr(x, my - fs / 2 - 4, cap, fs + 6, 5); ctx.fill(); text(m[2], x + cap / 2, my - 0.5, fs, C.ink, 'center', 'body'); }
+    line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
 }

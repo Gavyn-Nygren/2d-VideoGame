@@ -11,9 +11,8 @@
      64 px ledges, pits. The era runs its own collision (tthDinoBody). Pip and Bo pass through each other here.
    - THE EGG decides the jobs: whoever holds it is the CARRIER, the other one is the CLEARER. It is held over the head.
      It changes hands by a TOSS (the carrier's action, when the partner is within 240 px sideways and 175 px up or
-     down, and the carrier looks at them; it always lands in the partner's hands), and it is tossed to the other one
-     at each of the 2 checkpoint flags ("Swap jobs!"), so both players do both jobs. The room's `first` says who
-     catches it at the start. A loose egg (after a bonk) rolls back a little, wobbles and glows; whoever walks into
+     down, and the carrier looks at them; it always lands in the partner's hands): over every pit and up every ledge,
+     like a ball game, so both players carry it in turn. The room's `first` says who catches it at the start. A loose egg (after a bonk) rolls back a little, wobbles and glows; whoever walks into
      it picks it up. It never breaks, never rolls into a pit, and hops ahead by itself if the fire reaches it.
    - CARRIER: slower (150 px/s; free: 220) and small hops only (40 px; free: 109 px). Action = toss. Hold DOWN to
      duck and hug the egg (planted) when the Thief dives. Can NOT smash, pull or pass a ledge / pit with the egg.
@@ -507,12 +506,9 @@ function tthDinoFlags(st) {
   ph.hot = 0; ph.bonks = 0; ph.fireSlow = false; ph.sleepy = false; ph.atkN = 0; ph.progT = 0; ph.factT = 7;
   ph.atkT = TTHDINO_STRETCHES[ph.k].first + 1.8;
   ph.fire.x -= 240;
-  // the jobs swap: the egg flies over to the other one
-  const from = ps[e.by], to = ps[1 - e.by];
-  tthDinoThrow(st, from, to);
-  tthSwap(st); tthCelebrate(st, 1.8);
+  tthNext(st); tthCelebrate(st, 1.8);
   tthNews(st, 'Stretch ' + (ph.k + 1) + ' of 3: ' + TTHDINO_STRETCHES[ph.k].name, false, 3);
-  ph.later = { t: TTH.swapT + 0.2, text: ph.k === 1 ? 'Still here? Mind the tar pits! Hee hee!' : 'The volcano is waking up! Give up!' };   // (after "Swap jobs!")
+  ph.later = { t: 2.4, text: ph.k === 1 ? 'Still here? Mind the tar pits! Hee hee!' : 'The volcano is waking up! Give up!' };
 }
 // the end: the carrier steps up to the nest while the partner is up there too; the mother roars the Thief away
 function tthDinoNest(st, dt) {

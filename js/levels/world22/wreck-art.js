@@ -147,3 +147,4 @@ Object.assign(WRECKart, {
   },
   windows: [[900, 1700], [1420, 1760], [1960, 1500], [2560, 1420], [3160, 1420], [3760, 1440]],
 });
+KEPT.push(WRECKart.cache);

@@ -125,7 +125,7 @@ const RAPT_COURSES = [null,
   const LV = LEVELS.find(l => l.name === 'Raptor Race'); for (const k of ['legend', 'switches', 'signs', 'map', 'tip', 'medals', 'ownHUD']) delete LV[k];
   Object.assign(LV, Land.make(450, 60, m => { m.put(8, 28, '1'); m.put(9, 28, '2'); }), {
     big: true, ownStep: true, noFalls: true, match: { bestOf: 5 }, act: { label: 'dash' }, scenes: ['dinovalley', 'dinowood', 'dinocanyon', 'dinofrost', 'dinoember'],
-    cam: { zoom: 1.3, min: 0.62, look: 170, pad: [210, 150], y: 0.62, leash: false },
+    cam: { zoom: 1.3, min: 0.62, look: 170, pad: [210, 165], y: 0.58, leash: false },
     theme: { scene: 'dinovalley', terrain: { base: 'forest' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.16, haze: 0.05, rim: 0.6, vignette: 0.28, bloom: 0.34, sat: 1.1 } },
     legend: { pip: '<kbd>W</kbd> jump, hold to glide <kbd>S</kbd> duck, slide, dive <kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>F</kbd> dash', bo: '<kbd>↑</kbd> jump, hold to glide <kbd>↓</kbd> duck, slide, dive <kbd>←</kbd><kbd>→</kbd> slower, faster <kbd>/</kbd> dash', pad: 'stick ◀ ▶ slower, faster, ▼ duck, slide, dive, <span data-glyph="a"></span> jump, hold to glide,' },
     tip: 'Golden eggs hold a dash. Dive onto a downhill for a burst of speed.',
@@ -140,8 +140,9 @@ MODES.raptor = {
     const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = raptCourse(k); st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 7950 : RAPT.x0;
     st.R = [0, 1].map(i => { const x = from + (i ? -26 : 26) * (n % 2 ? 1 : -1), r = this.rider(i, x, c.land.y(x)); r.on = 'g'; return r; });
     Object.assign(st, { t: 0, t0: 0, balls: [], herd: [], over: false, cele: 0, wait: null, from, rex: c.D.rex ? { x: from - 760, y: 0, run: 0, jaw: 0, cd: 0, roar: 0 } : null, ballT: 0.4 }); G.slow = 1;
-    C.scene = c.D.scene; Lumen.look({ mist: 0, ...c.D.look }); HUD.chapter(st.sd ? 'Photo Finish' : c.name, st.sd ? 'One last stretch decides it' : c.hint); this.put(st); Cam.reset();
+    C.scene = c.D.scene; Lumen.look({ mist: 0, ...c.D.look }); this.put(st); Cam.reset();
   },
+  roundLines() { const st = G.mst; return st.c ? st.sd ? ['Photo Finish', 'One last stretch decides it'] : [st.c.name, st.c.hint] : null; },
   put(st) { st.R.forEach((r, i) => Object.assign(G.players[i], { x: r.x - PW / 2, y: r.y - 62, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 })); },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('rpGo'); st.R.forEach(r => { r.burst = 60; FX.dust(r.x - 20, r.y, -1, 9); }); if (st.rex) { Sfx.play('rpRoar'); fxShake(0.3); st.rex.roar = 1; } },
   word(r, s, col, size = 20) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; r.w = fxAdd({ kind: 'word', str: s, x: r.x + 24, y: r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },

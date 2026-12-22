@@ -164,3 +164,4 @@ const SkyArt = {
     c.fillStyle = tMix(col, wing, 0.35); c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(-7, -13 * f, -1, -22 * f); c.quadraticCurveTo(9, -10 * f, 7, 1); c.closePath(); c.fill(); c.restore();
   },
 };
+KEPT.push(SkyVista.cache);

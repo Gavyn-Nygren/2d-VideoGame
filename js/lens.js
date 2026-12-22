@@ -103,3 +103,4 @@ const Lens = {
     if (r > 1 && r < 700) { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 6; circle(x, y, r + 2); ctx.stroke(); } ctx.restore();
   },
 };
+KEPT.push(() => { Lens._pics.clear(); Lens._px = 0; });
