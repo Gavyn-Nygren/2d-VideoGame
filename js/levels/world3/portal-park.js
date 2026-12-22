@@ -22,7 +22,7 @@ const dpLeg = i => ({ x: DP_LEGS[i].x0, y: DP_LEGS[i].y, a: 0, v: 640, leg: i + 
 const DP_DOORS = [
   { z: 0, x: 960, y: 1104, a: Math.PI, h: 62, both: 1, kind: 'ring', to: [{ x: 1500, y: 800, a: -0.24 }, { x: 1345, y: 1180, a: -1.3 }] },
   { z: 1, x: 1226, y: 1186, a: Math.PI, h: 60, kind: 'clam', to: [{ x: 1396, y: 640, a: 0.05 }, { x: 1396, y: 1150, a: -0.55 }] },
-  { z: 2, x: 1636, y: 1216, a: Math.PI, h: 64, kind: 'ice', to: [{ x: 1816, y: 1130, a: -0.74 }, { x: 1730, y: 590, a: -1.18 }] },
+  { z: 2, x: 1636, y: 1216, a: Math.PI, h: 64, min: 780, kind: 'ice', to: [{ x: 1816, y: 1130, a: -0.74 }, { x: 1730, y: 590, a: -1.18 }] },
   { z: 3, x: 1190, y: 1424, a: -Math.PI / 2, h: 78, kind: 'pit', auto: 7, to: [{ x: 1190, y: 936, a: Math.PI / 2, loop: 1 }, { x: 1500, y: 800, a: -0.6 }] },
   { z: 4, x: 1264, y: 1186, a: Math.PI, h: 60, kind: 'gatehouse', to: [{ x: 1420, y: 720, a: -0.6 }, { x: 1400, y: 1120, a: -0.6 }] },
   { z: 5, x: 1110, y: 1010, a: Math.PI, h: 70, both: 1, kind: 'star', to: [dpLeg(0), dpLeg(0)] },
@@ -41,7 +41,7 @@ const dpJelly = (q, t) => q.y + Math.sin(t * 1.1 + q.p) * 34;
 
 function dpPass(w, b, d, ev, s, vn, vt) {
   const col = d.auto && b.loops >= d.auto ? 1 : w.v[0], o = d.to[col], c = Math.cos(o.a), n = Math.sin(o.a), x = b.x, y = b.y; let v = Math.abs(vn);
-  v = o.v || clamp(v, 300, o.max || 1900); if (o.v) { s = vt = 0; } else if (!o.loop) { s *= 0.4; vt *= 0.35; }
+  v = o.v || clamp(v, d.min || 300, o.max || 1900); if (o.v) { s = vt = 0; } else if (!o.loop) { s *= 0.4; vt *= 0.35; }
   b.x = o.x + c * 16 + n * s; b.y = o.y + n * 16 - c * s; b.vx = c * v + n * vt; b.vy = n * v - c * vt; b.pc = 0.16; b.fl = 1; b.fuel = Math.max(b.fuel, 1); b.top = 0; b.ground = false; b.dir = b.vx < 0 ? -1 : 1; b.skips = 0; b.rest = 0;
   b.loops = o.loop ? (b.loops || 0) + 1 : 0; b.leg = o.leg || 0; b.fin = o.fin || 0; if (ev) dpThrough(b, d, o, col, x, y);
 }
@@ -131,7 +131,7 @@ linksCourse('Portal Park', {
     }
     const z = dpZone(b.x), up = z === 4 && dpUp(b); let g = up ? -1 : 1;
     if (z === 1) { g = 0.4; const k = 1 - 0.42 * dt; b.vx *= k; b.vy *= 1 - 0.8 * dt; }
-    if (c.trick && b.fl > 0 && b.fly > 0.1) { b.flip = 1; b.fl = Math.max(0, b.fl - dt / 0.95); g *= -0.95; } else if (b.ground) b.fl = Math.min(1, b.fl + dt * 3);
+    if (c.trick && b.fl > 0 && b.fly > 0.1) { b.flip = 1; b.fl = Math.max(0, b.fl - dt / 0.95); g *= -0.95; } else if (b.ground && b.vx * b.vx + b.vy * b.vy > 8000) b.fl = Math.min(1, b.fl + dt * 3); // (a marble that lies still can't hop for ever)
     if (g < 0) b.up = -1;
     if (up) { b.fly = Math.min(b.fly, 9); b.rest = 0; if (b.vx < 330) b.vx += 420 * dt; if (b.y < 210) return 'out'; }
     if (z === 3 && Math.abs(b.x - DP_WELL.x) < DP_WELL.r && b.y > DP_WELL.y0) { if (b.loops) { b.fly = Math.min(b.fly, 6); b.vx += ((DP_WELL.x - b.x) * 30 - b.vx * 8) * dt; } b.rest = 0; }
@@ -150,7 +150,8 @@ linksCourse('Portal Park', {
   cam(st, x, y, z) {
     const b = st.b; if (b.leg) return [b.x + 170, DP_LEGS[b.leg - 1].y + 20, 1.02, 7]; if (b.fin) return [b.x, b.y + 60, 1.1, 4];
     if (st.hole === 3 && b.loops) { const k = Math.min(1, b.loops / 4); return [DP_WELL.x + 60, 1170, 0.98 + 0.12 * k, 5]; } if (dpUp(b)) return [b.x + 110, b.y + 170, 0.92, 4];
-    if (st.hole === 3 && b.x > DP_WELL.x + 200) return [x + 60, y, 0.74, 5]; if (st.hole === 2) return [x + 40, y, Math.min(z, 0.9), 6]; if (st.hole === 1) return [x, y, Math.min(z, 1), 4];
+    const gy = st.C.topAt(b.x, b.y - 20); if (isFinite(gy)) y -= 80 * clamp(1 - (gy - b.y - 20) / 280, 0, 1) / z;      // low down: more of the world, less of the ground
+    if (st.hole === 3 && b.x > DP_WELL.x + 200) return [x + 60, y, 0.74, 5]; if (st.hole === 2) return [x + 40, y, Math.min(z, 0.9), 6]; return [x, y, st.hole === 1 ? Math.min(z, 1) : z, st.hole === 1 ? 4 : 6];
   },
   setup(st) { if (typeof dpScenery !== 'undefined') dpScenery(st.C); },
   live(st, dt) { if (typeof dpLive !== 'undefined') dpLive(st, dt); },

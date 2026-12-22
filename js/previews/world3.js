@@ -46,103 +46,6 @@ function pw3Swing(v, t, c0, c1, pow = 1) {
   if (t < c1 + 0.12) return { off: v.lerp(back, -2.3, v.ease.in(v.seg(t, c1, c1 + 0.12))), p: 0 };
   return { off: v.lerp(-2.3, 0, v.ease.inOut(v.seg(t, c1 + 1.1, c1 + 1.6))), p: 0 };
 }
-// the power meter beside the golfer (fills green, gold, then red)
-function pw3Meter(v, x, y, f) {
-  const ctx = v.ctx, mh = 34;
-  ctx.fillStyle = 'rgba(28,26,54,0.8)'; v.rr(x - 3, y - 3, 16, mh + 6, 5); ctx.fill();
-  ctx.fillStyle = f < 0.5 ? v.c.grass : f < 0.85 ? v.c.gold : '#ff6b6b';
-  if (f > 0.02) { v.rr(x, y + mh * (1 - f), 10, mh * f, 3); ctx.fill(); }
-}
-// the cup in the ground at (x, y) with its flag (gold, green once the ball is in: sunk 0..1); wave 0..1 loops
-function pw3Cup(v, x, y, sunk, wave) {
-  const ctx = v.ctx, w = Math.sin(wave * Math.PI * 2) * 2.5, fx = x + 6;
-  ctx.fillStyle = v.c.doorIn; ctx.fillRect(x - 12, y - 3, 24, 15);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - 12, y - 3, 24, 4);
-  ctx.fillStyle = '#e9e4f5'; ctx.fillRect(fx - 1.5, y - 48, 3, 52);
-  ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2;
-  for (const [col, a] of [[v.c.gold, 1], [v.c.grass, sunk]]) {
-    if (a <= 0) continue;
-    ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(fx + 1.5, y - 48); ctx.lineTo(fx + 26, y - 40 + w); ctx.lineTo(fx + 1.5, y - 32); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-}
-// the golfer stands in the same spot at both ends of the loop, so it is drawn outside the fade: three joy hops once
-// the ball is in (at inT), the club put away, then back in hand (and a calm face) while the scene fades to its start
-function pw3Golfer(v, id, x, gy, t, loop, inT, mood, sw, bx, by, hopH) {
-  const after = t > inT, fk = v.seg(t, loop - 0.5, loop);
-  const j = after && t < inT + 1.5 ? v.hop(v.phase(t - inT, 0.5), hopH) : 0;
-  v.hero(id, x, gy + j, { face: 1, mood: after ? (fk > 0.3 ? 'happy' : 'joy') : mood });
-  const ca = !after || t < inT + 0.4 ? 1 : fk;
-  if (ca <= 0) return;
-  v.ctx.save(); v.ctx.globalAlpha *= ca; pw3Club(v, x, gy + j, 1, bx, by, sw.off); v.ctx.restore();
-}
-// how green the flag is: once the ball drops in, until the end-of-loop fade
-const pw3Sunk = (v, t, loop, inT) => (t > inT ? 1 - v.seg(t, loop - 0.5, loop) : 0);
-// a hero popping up out of the cup (k 0..1), hidden below the green
-function pw3Pop(v, id, x, y, k, o) {
-  if (k <= 0) return;
-  const ctx = v.ctx;
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.W, y + 1); ctx.clip();
-  v.hero(id, x, y + (1 - v.ease.back(k)) * 30, Object.assign({ shadow: k >= 1 }, o));
-  ctx.restore();
-}
-// the partner curling up into the ball on the tee: a squash, a puff, and there is the ball
-function pw3Curl(v, id, t, x0, bx, gy, t0) {
-  const hk = v.seg(t, t0, t0 + 0.4), sk = v.seg(t, t0 + 0.4, t0 + 0.55);
-  if (sk < 1) v.hero(id, v.lerp(x0, bx, v.ease.inOut(hk)), gy + v.hop(hk, 14), { face: -1, s: 1 - sk * 0.5, sq: sk * 0.6, mood: sk > 0 ? 'blink' : 'happy', shadow: sk < 0.5 });
-  v.puff(bx, gy - 4, v.seg(t, t0 + 0.5, t0 + 0.85));
-}
-// windmill sails (cream with orange tips) round a brown hub; a = angle of the first sail
-function pw3Mill(v, x, y, a, arms, len, hw, lit) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y);
-  for (let k = 0; k < arms; k++) {
-    ctx.save(); ctx.rotate(a + k * Math.PI * 2 / arms);
-    ctx.fillStyle = '#f6efdf'; ctx.strokeStyle = '#7a3b2e'; ctx.lineWidth = 2;
-    v.rr(5, -hw, len - 5, hw * 2, hw); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,107,74,0.85)'; v.rr(len * 0.45, -hw + 1.5, len * 0.5, hw * 2 - 3, 2); ctx.fill();
-    ctx.restore();
-  }
-  v.fillCircle(0, 0, 7, lit ? '#ffe3ae' : '#7a3b2e');
-  v.fillCircle(0, 0, 2.6, '#f6efdf');
-  ctx.restore();
-}
-// a portal (an oval of colour with a swirl); ph turns the swirl, flash 0..1 makes it swell
-function pw3Portal(v, x, y, col, ph, flash = 0) {
-  const ctx = v.ctx, s = 1 + flash * 0.3;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(28,26,54,0.55)'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 17, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(0, 0, 12, 18, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
-  for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.ellipse(0, 0, 7, 12, 0, ph + k * Math.PI, ph + k * Math.PI + 1.8); ctx.stroke(); }
-  ctx.restore();
-}
-// the ball's boost: its fuel bar above it and white puffs behind it (dir = which way it flies)
-function pw3Boost(v, x, y, k, col, dir) {
-  if (k <= 0 || k >= 1) return;
-  const ctx = v.ctx;
-  ctx.save();
-  for (let q = 0; q < 4; q++) { ctx.globalAlpha = 0.9 - q * 0.2; v.fillCircle(x - dir * (13 + q * 7), y + 2 + q * 1.5, 4 - q * 0.7, col); }
-  ctx.restore();
-  ctx.fillStyle = 'rgba(28,26,54,0.75)'; v.rr(x - 15, y - 26, 30, 8, 4); ctx.fill();
-  ctx.fillStyle = '#fff'; v.rr(x - 13, y - 24.5, 26 * (1 - k), 5, 2.5); ctx.fill();
-}
-// the end of every loop: the actors fade from the last moment back into the first
-function pw3Fade(v, t, loop, fade, actors) {
-  const k = v.seg(t, loop - fade, loop), ctx = v.ctx;
-  if (k <= 0) { actors(t); return; }
-  ctx.save(); ctx.globalAlpha *= 1 - k; actors(t); ctx.restore();
-  ctx.save(); ctx.globalAlpha *= k; actors(0); ctx.restore();
-}
-// a short word that pops up and drifts up a little over k = 0..1
-function pw3Pop2(v, str, x, y, k, size, col, rise = 8) {
-  if (k <= 0 || k >= 1) return;
-  const ctx = v.ctx;
-  ctx.save(); ctx.globalAlpha *= 1 - v.seg(k, 0.7, 1);
-  v.label(str, x, y - k * rise, size * (0.7 + 0.3 * v.ease.back(v.seg(k, 0, 0.25))), col);
-  ctx.restore();
-}
 
 /* The golf courses themselves (js/levels/world3/links.js): a preview shows the real course through a small window. */
 const PW3 = {};
@@ -384,62 +287,55 @@ definePreview('Windmill Way', {
   },
 });
 
-// 3-4: Bo putts Pip into the purple portal down in the tunnel; Pip zips out of the other one up high and lands on the green
-definePreview('Portal Park', {
-  blurb: 'Two long holes that scroll! Putt into a portal and zoom across the course.',
-  loop: 8, still: 3.3,
-  draw(v, t) {
-    // the course is wider than the scene: the view pans with the ball, then glides back to the tee for the next loop
-    const gy = 170, ctx = v.ctx, purple = '#b48cff', ph = t / 8 * Math.PI * 2 * 5;
-    const inX = 200, inY = gy - 16, outX = 262, outY = 64, mesa = 100, green = 128, cupX = 620, ringX = 500, ringY = 98;
-    const cam = 360 * (v.ease.inOut(v.seg(t, 1.7, 3.8)) - v.ease.inOut(v.seg(t, 7.0, 7.85)));
-    v.sky(); v.sun(v.W - 40, 30, 14); v.clouds(t * 3); v.hills(mesa + 20, cam);
-    ctx.save(); ctx.translate(-cam, 0);
-    // tee and pond, the tall wall, the mesa behind it, the windmill, the spike pit with its ring, the green
-    v.ground(gy, 0, 90); v.water(90, gy + 2, 62, 14, t); v.ground(gy + 14, 90, 62); v.ground(gy, 152, 60);
-    v.block(212, 30, 30, gy - 30 + 12); v.block(242, mesa, 112, gy - mesa + 12); v.ground(gy, 354, 126);
-    v.block(400, 112, 38, 16); pw3Mill(v, 419, 104, t * 0.9 + 0.3, 3, 34, 4, false);
-    v.ground(gy + 12, 480, 50, false); v.spikes(482, gy + 2, 46);
-    v.block(530, green, 160, gy - green + 12);
-    pw3Portal(v, inX, inY, purple, ph, 1 - v.seg(Math.abs(t - 2.1), 0, 0.25));
-    pw3Portal(v, outX, outY, purple, -ph, 1 - v.seg(Math.abs(t - 2.15), 0, 0.25));
-    const ringHit = v.seg(t, 3.28, 3.6);
-    if (t < 3.28 || t > 7) { ctx.strokeStyle = v.c.goldDark || '#c98a1b'; ctx.lineWidth = 5; v.circle(ringX, ringY, 12); ctx.stroke(); ctx.strokeStyle = v.c.gold; ctx.lineWidth = 3; v.circle(ringX, ringY, 12); ctx.stroke(); }
-    else v.sparkle(ringX, ringY, ringHit, v.c.gold, 12);
-    const inT = 4.37;
-    pw3Cup(v, cupX, green, pw3Sunk(v, t, 8, inT), t / 1.6);
-    {
-      const sw = pw3Swing(v, t, 0.65, 1.3, 0.55);
-      pw3Golfer(v, 1, 32, gy, t, 8, inT, t > 0.65 && t < 1.3 ? 'grit' : t > 1.3 ? 'wow' : 'happy', sw, 58, gy - 10, 6);
-      if (t > 0.65 && t < 1.32) pw3Meter(v, 5, gy - 40, sw.p);
-    }
-    pw3Fade(v, t, 8, 0.5, tt => {
-      const done = tt > inT;
-      // chip over the pond, roll into the portal, zap out on top of the wall and fly the course to the cup
-      let bx = 58, by = gy - 10, spin = 0, show = tt > 0.55 && !done, boost = 0;
-      const arc = (k, x0, y0, x1, y1, hh) => [v.lerp(x0, x1, k), v.lerp(y0, y1, k) - 4 * hh * k * (1 - k)];
-      if (tt > 1.35 && tt < 1.9) { [bx, by] = arc(v.seg(tt, 1.35, 1.9), 58, gy - 10, 172, gy - 10, 46); spin = tt * 12; }
-      else if (tt >= 1.9 && tt < 2.1) { bx = v.lerp(172, inX, v.seg(tt, 1.9, 2.1)); by = gy - 10; spin = tt * 14; }
-      else if (tt >= 2.1 && tt < 2.15) show = false;
-      else if (tt >= 2.15 && tt < 3.0) { [bx, by] = arc(v.seg(tt, 2.15, 3.0), outX, outY, 470, 104, 34); spin = tt * 14; }
-      else if (tt >= 3.0 && tt < 3.6) { [bx, by] = arc(v.seg(tt, 3.0, 3.6), 470, 104, 548, green - 10, 14); spin = tt * 14; boost = v.seg(tt, 3.05, 3.55); }
-      else if (tt >= 3.6 && tt < inT) { const k = v.ease.out(v.seg(tt, 3.6, 4.25)); bx = v.lerp(548, cupX, k); by = green - 10 + v.seg(tt, 4.25, inT) * 14; spin = 50 + k * 6; }
-      if (tt < 0.6) pw3Curl(v, 0, tt, 84, 58, gy, 0.05);
-      if (show) {
-        if (tt > 1.92 && tt < 2.1) for (let q = 0; q < 3; q++) v.line(bx - 16 - q * 2, by - 5 + q * 5, bx - 30 - q * 6, by - 5 + q * 5, 'rgba(255,255,255,0.85)', 2);
-        pw3Boost(v, bx, by, boost, v.c.pip, 1);
-        pw3Ball(v, 0, bx, by, { spin, lx: tt > 1.3 ? 1.8 : 1.2 });
-      }
-      pw3Pop2(v, 'ZAP!', inX - 26, inY - 26, v.seg(tt, 2.05, 2.6), 14, purple);
-      pw3Pop2(v, 'ZAP!', outX + 4, outY - 28, v.seg(tt, 2.15, 2.7), 14, purple);
-      if (done) {
-        const pk = v.seg(tt, inT + 0.13, inT + 0.43);
-        pw3Pop(v, 0, cupX - 2, green + (pk >= 1 ? v.hop(v.phase(tt - inT - 0.43, 0.55), 7) : 0), pk, { face: -1, mood: 'joy' });
-        v.sparkle(cupX, green - 8, v.seg(tt, inT, inT + 0.38), '#fff', 10);
-        v.confetti(cupX, green - 20, v.seg(tt, inT + 0.03, inT + 1.7));
-        pw3Pop2(v, 'IN!', cupX - 40, green - 30, v.seg(tt, inT + 0.08, inT + 2), 20, v.c.gold);
-      }
+// Portal Park as the game draws it, on the small stage: world z with the camera's middle at (cx, cy) and zoom Z (game px)
+function pw3Park(v, z, cx, cy, Z, o, over) {
+  const c = v.ctx, C0 = pw3Course('Portal Park'), was = [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], m = G.mst, lamp = Lumen.lamp, k = Z / 3;
+  const st = { C: C0, w: { v: [o.col || 0, 0], t: v.t }, b: Object.assign({ x: -999, y: 0, vx: 0, vy: 0, up: 1 }, o.b), phase: 'fly', hole: o.hole, windK: 1, t: v.t, dpZ: z, dpSwT: o.sw === undefined ? -9 : o.sw, trail: [], dpHey: o.hey };
+  c.save(); c.scale(1 / 3, 1 / 3);
+  try {
+    G.mst = st; Lumen.lamp = () => {}; Object.assign(Cam, { on: true, z: Z, cx, cy, x: cx - W / 2 / Z, y: cy - H / 2 / Z });
+    v.game(() => {
+      blitSprite(dpPic('sky' + z), 0, 0); DP_LIVE[z](v.t, cx - DP_O[z], y => (1150 - cy) * y, st); const world = f => { c.save(); c.scale(Z, Z); c.translate(-Cam.x, -Cam.y); f(); c.restore(); };
+      world(() => { lkProps(C0.props); dpBehind(st); }); if (o.land) { c.save(); c.scale(3, 3); pw3Land(v, 'Portal Park', ...o.land, Cam.x, Cam.y, k); c.restore(); } world(() => { dpMid(st); lkProps(C0.props2 || []); dpFront(st); });
     });
-    ctx.restore();
+  } finally { G.mst = m; Lumen.lamp = lamp;[Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; c.restore(); }
+  over(x => (x - cx) * k + 160, y => (y - cy) * k + 90, k);
+}
+// 3-4: Bo hits Pip, a marble, through the winged ring; Bo turns the doors rose while Pip rolls along the upper town;
+// then ring after ring, world after world, down into the golden cup
+const PW3_CUT = [0, 2.75, 5.35, 5.9, 6.45, 7.0]; // when each scene starts
+function pw3ParkScene(v, i, t) {
+  const O = DP_O, c = v.ctx, marble = (x, y, vx, vy, flip) => { for (let q = 6; q > 0; q--) { c.fillStyle = 'rgba(255,240,180,' + (0.42 - q * 0.06) + ')'; v.circle(x - vx * q, y - vy * q, 7 - q * 0.7); c.fill(); } c.save(); c.translate(x, y); c.scale(0.86, flip ? -0.86 : 0.86); pw3Ball(v, 0, 0, 0, { suit: 'marble', spin: t * 9, lx: 1.4 }); c.restore(); };
+  if (i === 0) {
+    const C0 = pw3Course('Portal Park'), hit = 0.6, inn = 1.3, land = 2.0, end = 2.45, g = x => C0.topAt(x, 860), far = t >= inn; let x = 265, y = 1226;
+    if (t > hit && !far) { const k = v.seg(t, hit, inn); x = v.lerp(265, 958, k); y = v.lerp(1226, 1104, k) - 4 * 190 * k * (1 - k); } else if (far) { const k = v.seg(t, inn, land); if (t < land) { x = v.lerp(1500, 2130, k); y = v.lerp(800, g(2130) - 22, k) - 4 * 70 * k * (1 - k); } else { x = v.lerp(2130, 2400, v.ease.out(v.seg(t, land, end))); y = g(Math.min(x, 2380)) - 22; } }
+    const cx = far ? v.lerp(1720, 2170, v.ease.inOut(v.seg(t, inn, land + 0.2))) : v.lerp(545, 660, v.ease.inOut(v.seg(t, 0.5, 1.3))), cy = far ? 815 : 1100;
+    const one = f => pw3Park(v, 0, f ? 1720 : cx, f ? 815 : cy, 1.12, { hole: 0, col: 0, land: far || f ? [1420, 700, 1200, 420] : [0, 1140, 900, 340] }, (X, Y, k) => {
+      if (!far && !f) { const sw = pw3Swing(v, t, 0.06, hit, 0.95); v.hero(1, X(222), Y(1250), { s: 0.8, face: 1, mood: t < hit ? 'grit' : 'joy' }); if (t < hit + 0.35) pw3Club(v, X(222), Y(1250), 1, X(275), Y(1232), sw.off); if (t < hit && t > 0.06) pw3Ring(v, X(265), Y(1226), sw.p); marble(X(x), Y(y), t > hit ? 3 : 0, t > hit ? -1.4 + 3 * v.seg(t, hit, inn) : 0); }
+      if (far) { const d = t > end; pw3Flag(v, X(2400), Y(940), t, d, '1'); if (!d) marble(X(x), Y(y), t < land ? 3.2 : 1.2, t < land ? -0.8 + 2 * v.seg(t, inn, land) : 0); else { v.sparkle(X(2400), Y(930), v.seg(t, end, end + 0.3), '#fff', 12); v.confetti(X(2400), Y(900), v.seg(t, end, end + 1), 18); } }
+    });
+    one(false); if (far && t < inn + 0.24) { c.save(); c.beginPath(); c.rect(0, 0, 320, 180); const k = v.seg(t, inn, inn + 0.24); c.arc(160, 84, 6 + 200 * k * k, 0, 6.2832, true); c.clip('evenodd'); pw3Park(v, 0, 660, 1100, 1.12, { hole: 0, col: 0, land: [0, 1140, 900, 340] }, () => {}); c.restore(); v.ctx.strokeStyle = DP_COL[0]; v.ctx.lineWidth = 4; v.circle(160, 84, 6 + 200 * k * k); v.ctx.stroke(); }
+  } else if (i === 1) {
+    const u = t - PW3_CUT[1], sw = 1.18, x = O[4] + 1500 + u * 480, col = u < sw ? 0 : 1, y = DP_UP.roof + 25; pw3Park(v, 4, x + 40, 560, 1.12, { hole: 4, col, sw: PW3_CUT[1] + (col ? sw : -9), b: { x, y, up: -1 }, hey: t }, (X, Y) => {
+      marble(X(x), Y(y), 3.4, 0, true); // and Bo, down in the street, with the switch
+      const q = v.seg(u, sw - 0.12, sw + 0.1), hot = Math.max(0, 1 - Math.abs(u - sw) * 4), cx = 45, cy = 136; c.save(); c.fillStyle = '#4a3424'; v.circle(cx, cy, 36); c.fill(); c.fillStyle = '#e2a63c'; v.circle(cx, cy, 34); c.fill(); v.circle(cx, cy, 30.5); c.clip(); const g = c.createLinearGradient(0, cy - 30, 0, cy + 30); g.addColorStop(0, '#ffcf9a'); g.addColorStop(1, '#e88a7c'); c.fillStyle = g; c.fillRect(0, 90, 100, 90); c.fillStyle = '#6a4a5c'; c.fillRect(0, cy + 22, 100, 20);
+      v.hero(1, cx - 6, cy + 24, { s: 1.1, face: 1, mood: hot > 0.2 ? 'joy' : 'happy', hands: [[8, -14], [18, -16 - 3 * hot]] }); const a = (q * 2 - 1) * 0.7; v.line(cx + 16, cy + 5, cx + 16 + Math.sin(a) * 13, cy + 5 - Math.cos(a) * 13, '#4a3020', 3.4); v.fillCircle(cx + 16 + Math.sin(a) * 13, cy + 5 - Math.cos(a) * 13, 3.8, DP_COL[col]); v.rr(cx + 6, cy + 4, 20, 14, 3); c.fillStyle = '#5a3a1c'; c.fill(); v.rr(cx + 7.4, cy + 5.2, 17.2, 11.4, 2.4); c.fillStyle = '#ffd75a'; c.fill(); v.fillCircle(cx + 16, cy + 11, 3.2, DP_COL[col]); c.restore(); if (hot > 0) { c.strokeStyle = Brush.a(DP_COL[1], hot); c.lineWidth = 3; v.circle(cx, cy, 37 + 14 * (1 - hot)); c.stroke(); }
+    });
+  } else if (i < 5) {
+    const L = DP_LEGS[i - 2], u = v.seg(t, PW3_CUT[i], PW3_CUT[i] + 0.55), x = v.lerp(L.x1 - 460, L.x1, u), y = L.y + Math.sin(u * 3.1) * 40 * (i & 1 ? -1 : 1);
+    pw3Park(v, L.z, v.lerp(L.x1 - 250, L.x1 - 120, u), L.y + 20, 1.2, { hole: 5, col: L.right, b: { x, y, leg: L.i + 1 }, land: null }, (X, Y) => { for (let k = 0; k < 4; k++) { const sx = L.x1 - 360 + k * 84; if (sx > x) v.star(X(sx), Y(L.y + Math.sin((sx - L.x1 + 460) / 460 * 3.1) * 40 * (i & 1 ? -1 : 1)), 6, v.c.gold, Math.sin(t * 3 + k) * 0.14); else v.sparkle(X(sx), Y(L.y), v.clamp((x - sx) / 120, 0, 1), '#fff4c0', 9); } marble(X(x), Y(y), 4.2, 0); });
+  } else {
+    const u = t - PW3_CUT[5], cup = O[5] + 2350, top = 1174, inT = 0.62; pw3Park(v, 5, cup - 10, 1040, 1.12, { hole: 5, col: 0, hey: t, land: [cup - 420, 1080, 800, 260] }, (X, Y) => {
+      const d = u > inT; pw3Flag(v, X(cup), Y(top), t, d, '6'); if (!d) marble(X(cup), Y(v.lerp(840, top - 14, u / inT)), 0, 2.4); else { const j = v.seg(u, inT + 0.05, inT + 0.4); v.hero(0, X(cup + 62), Y(top - 8) + v.hop(j, 26) + (j >= 1 ? v.hop(v.phase(u, 0.44), 7) : 0), { s: 0.8, face: -1, mood: 'joy' }); v.confetti(X(cup), Y(top - 40), v.seg(u, inT, inT + 0.8), 26); v.sparkle(X(cup), Y(top - 8), v.seg(u, inT, inT + 0.3), '#fff', 13); }
+      v.hero(1, X(cup - 74), Y(top - 8) + (d ? v.hop(v.phase(u, 0.4), 9) : 0), { s: 0.8, face: 1, mood: d ? 'joy' : 'wow' });
+    });
+  }
+}
+definePreview('Portal Park', {
+  blurb: 'One hole, six worlds! Pip rolls through the doors, Bo decides where they lead.',
+  loop: 8.3, still: 1.02,
+  draw(v, t) {
+    const n = PW3_CUT.length; let i = n - 1; while (t < PW3_CUT[i]) i--; const k = v.seg(t, PW3_CUT[i], PW3_CUT[i] + 0.22), was = i ? i - 1 : n - 1;
+    if (k < 1 && (i || t > 0)) { pw3ParkScene(v, was, i ? PW3_CUT[i] - 0.001 : 8.29); const x = i === 1 ? 228 : i > 1 && i < 5 ? 240 : 160, y = 90, r = 4 + 330 * k * k; v.ctx.save(); v.circle(x, y, r); v.ctx.clip(); pw3ParkScene(v, i, t); v.ctx.restore(); v.ctx.strokeStyle = DP_COL[i & 1]; v.ctx.lineWidth = 5; v.circle(x, y, r); v.ctx.stroke(); } else pw3ParkScene(v, i, t);
   },
 });
