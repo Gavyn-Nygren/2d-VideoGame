@@ -70,3 +70,4 @@ const Slope = {
     if (kind === 'grass' && t.flowers.length) for (let k = Math.floor(L / 23); k * 23 < R; k++) { const h = hash(k * 5 + 2, 31), X = k * 23 + h % 17; if (X < L + 7 || X > R - 7 || (h >>> 6) % 9 > 2) continue; const Y = f(X), s = 4 + (h >>> 13) % 5, col = t.flowers[(h >>> 10) % t.flowers.length]; c.strokeStyle = dk; c.lineWidth = 1.1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 0.4, Y - s); c.stroke(); c.fillStyle = col; for (let i = 0; i < 5; i++) { circleOn(c, X + 0.4 + Math.cos(i * 1.2566 + h) * 1.9, Y - s + Math.sin(i * 1.2566 + h) * 1.9, 1.35); c.fill(); } c.fillStyle = '#ffc53d'; circleOn(c, X + 0.4, Y - s, 1.15); c.fill(); }
   },
 };
+KEPT.push(Slope.map);

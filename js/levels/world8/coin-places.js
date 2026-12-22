@@ -186,6 +186,7 @@ const COINA = {
     if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const at = { at: coinPt(s.x, s.y - 34) }; if (s.st !== 'run') continue; if (st.stat.dashes[s.k] < 2 && s.sup) HUD.prompt(s.k, 'act', 'charge', at); else if (!s.sup && st.stat.stomps[s.k] < 2) HUD.prompt(s.k, 'act', 'stomp', at); }
   },
 };
+KEPT.push(COINA.kept);
 
 /* ---------- effects and sounds ---------- */
 function coinFx(kind, o) {

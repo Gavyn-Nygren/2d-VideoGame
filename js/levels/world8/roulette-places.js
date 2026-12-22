@@ -247,6 +247,7 @@ const ROULA = {
     if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const [x, y] = roulPt(s.X, s.Y), at = { at: [x, y - 58] }, b = st.balls.find(q => q.st === 'floor'); if (st.stat.leaps[s.id] < 2 && s.st === 'run' && b && Math.hypot(b.X - s.X, b.Y - s.Y) < 210) HUD.prompt(s.id, 'act', 'leap over it', at); else if (st.stat.leaps[s.id] < 3 && s.st === 'run' && st.phase === 'hole') HUD.prompt(s.id, 'act', 'bump', at); }
   },
 };
+KEPT.push(ROULA.kept);
 
 /* ---------- effects and sounds ---------- */
 function roulFx(kind, o) {

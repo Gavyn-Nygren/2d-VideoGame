@@ -283,6 +283,7 @@ function drawStone(tx, ty) {
 // theme) change, and copied in one go: copying ~200 small tile pictures a frame still cost a phone-speed CPU several
 // ms. render() draws them before its tile loop and the loop skips '#'. Off (null) when the screen is rotated or zoomed.
 const STONE_CHUNK = 16, _chunks = new Map();
+KEPT.push(_sprites, _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
   const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));

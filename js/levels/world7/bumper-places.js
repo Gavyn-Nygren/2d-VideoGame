@@ -257,3 +257,4 @@ const BUMP = {
     dragon: [[226, 420, 'pig', 0, 'pot'], [1214, 440, 'sheep', 1, 'pot'], [430, 668, 'bear', 0, 'pot'], [1000, 666, 'cat', 1, 'pot'], [300, 214, 'frog', 0, 'pot'], [1146, 214, 'fox', 1, 'pot']],
   },
 };
+KEPT.push(BUMP.cache);
