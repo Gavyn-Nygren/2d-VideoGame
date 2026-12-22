@@ -1,74 +1,38 @@
-/* Pip & Bo - Computer partner brain for 23-3 Hot Dog Stand Rush (mode 'hotdog'). */
+/* Pip & Bo - Computer partner brain for 23-3 Hot Dog Stand Rush. */
 'use strict';
 
 (() => {
-  /* 23-3 Hot Dog Stand Rush (MODES.hotdog): G.mst.cook says who cooks this shift; the other serves. Both jobs read
-     MODES.hotdog.job(st, id), the same "what's next" the arrows and hint chips show, so the computer plays by the
-     rules a person sees on screen (the order tickets, the grill rings, the bubbles, the pour meter).
-     COOK: keeps as many sausages on the grill as the order board still needs (plus one ready for a fairgoer whose
-     order isn't taken yet), picks up the golden one closest to burning, puts it in a bun, adds the toppings of the
-     most urgent ticket it can still become (nearest bottle first) and puts it on the pass shelf; burnt sausages and
-     wrong hot dogs go to Biscuit. While a sausage is cooking and nothing else is to do it waits by the grill.
-     SERVER: hands over held items that an order wants, takes new orders (the least patient fairgoer first), picks up
-     a hot dog an order needs from the shelf, pours lemonade (holds the action at the jug and lets go in the middle of
-     the green band), puts back a hot dog nobody wants (or swaps it for a wanted one on a full shelf) and pours a spare
-     lemonade back in the jug when its hands are full. With nothing to do it waits in front of the window.
-     Moving: steer to the station's x (each station is about 40-70 px wide), then one press ('tap') with a short rest
-     after it, so a press is never counted twice (a second press at the shelf would put a hot dog back).
-     It can't do the level alone: one player can't both cook and serve, and when the person rests for 15 s the stand
-     itself waits (the clock, patience and the grill stop), and in 1-player mode it also waits for a person who has
-     had a job for 30 s and done none of it; after CPU.idleStop the computer stops too.
-     Speech (1-player mode only, cpuSay): "Order up!", "New order on the board!", tips when the person's own job has
-     waited a while ("Grill a sausage!", "Pick it up, it's golden!", "Take their order!"...).
-     Team brains always play at full skill. */
-  const M = () => MODES.hotdog;
-
+  /* 23-3 Hot Dog Stand Rush: grab the nearest golden sausage, then take it to somebody who wants this sauce: run until a
+     throw would reach them, facing them. If only people who want both are left (or nobody wants this one), face the
+     partner and pass. Shoo raccoons that are close. In the power cut stomp the pedal whose turn it is. On the giant
+     bottles: paint the nearest gap in the own stripe, wash off raccoons, and squirt the king from above. */
   cpuBrain('hotdog', {
-    reset(S) { S.cd = 0; S.pour = false; S.wait = 0; S.tipFor = ''; S.tipT = 0; },
+    reset(S) { S.hold = 0; S.cd = 0.3; S.q = null; S.dir = 1; S.w = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.grill || info.intro || (st.state !== 'play' && st.state !== 'last')) { S.pour = false; return out; }
-      const HD = M().HD, j = M().job(st, p.id), x = p.x + p.w / 2, human = !info.partnerCpu;
-      S.cd -= dt;
-      // tips for a person whose own job has waited a while
-      if (human) {
-        const oj = M().job(st, o.id);
-        if (oj.k !== S.tipFor) { S.tipFor = oj.k; S.tipT = 0; } else S.tipT += dt;
-        if (S.tipT > 7 && info.partnerIdle < 6) {
-          const say = { grill: 'Grill a sausage!', pick: 'Pick it up, it’s golden!', pickBurnt: 'Biscuit wants that one!', bun: 'Into a bun!',
-            top: 'Check the ticket!', shelf: o.id === st.cook ? 'Put it on the shelf!' : 'Grab it from the shelf!', biscuit: 'Give it to Biscuit!',
-            take: 'Take their order!', give: 'Hand it over!', jug: 'Lemonade, please!', jugBack: 'Pour that one back!' }[oj.k];
-          if (say) cpuSay(p, say);
-        }
+      const out = {}, st = info.mst, F = HDS; if (!st || !st.e || info.intro) return out; const e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu; S.hold = Math.max(0, S.hold - dt); S.cd = Math.max(0, S.cd - dt); if (S.hold > 0) out.jump = true;
+      const tap = (c = 0.22) => { if (S.cd <= 0) { out.act = 'tap'; S.cd = c; } }, jump = (t = 0.3) => { if (e.on && S.hold <= 0) { S.hold = t; out.jump = true; } }, go = (tx, m = 10) => { const d = tx - e.x; if (Math.abs(d) < m) return 0; out[d > 0 ? 'right' : 'left'] = true; return Math.sign(d); };
+      if (e.fly) return out;
+      if (e.bot) {
+        const B = e.bot, T = F.top(), k = p.id ? 'y' : 'r', fly = (x, y, m = 16) => { const d = x - B.x - B.vx * 0.16; if (Math.abs(d) > m) out[d > 0 ? 'right' : 'left'] = true; if (B.y + B.vy * 0.2 > y) out.jump = true; return Math.abs(x - B.x) < 46; }; const K = st.king;
+        if (st.phase === 'win') return out; if (K) { if (K.done) return out; const full = K.f[k] >= 1; if (full) { fly(K.x - 260 - p.id * 60, T - 250); return out; } const dodge = K.aim === e && K.cd < 0.62; fly(K.x + (p.id ? 38 : -38) + (dodge ? (p.id ? 240 : -240) : 0), dodge ? T - 390 : T - 306, 12); if (Math.abs(B.x - K.x) < 92) out.act = true; if (human && K.f[k] > 0.3 && st.king.f[p.id ? 'r' : 'y'] < 0.1) cpuSay(p, 'Squirt his face!', 4); return out; }
+        const N = (st.nib || []).filter(r => !r.gone && r.t > 0.4).sort((a, b) => Math.abs(a.x - B.x) - Math.abs(b.x - B.x)), other = N.find(r => Math.abs(r.x - B.x) < Math.abs(r.x - n.bot.x) + 60); if (other && Math.abs(other.x - B.x) < 700) { if (fly(other.x, T - 170, 10)) out.act = true; return out; }
+        const P = st.paint[k]; let b = -1, bd = 1e9; for (let i = 0; i < F.DOGN; i++) if (P[i] < 0.7) { const x = F.DOG0 + (i + 0.5) * F.CELL, d = Math.abs(x - B.x) + ((x - B.x) * S.dir < -20 ? 160 : 0) + (Math.abs(x - n.bot.x) < 70 ? 130 : 0); if (d < bd) { bd = d; b = i; } } if (b < 0) { if (N[0]) { if (fly(N[0].x, T - 170, 10)) out.act = true; } else fly(F.DOG0 + F.DOGN * F.CELL - 420 - p.id * 120, T - 200); return out; } const x = F.DOG0 + (b + 0.5) * F.CELL; if (Math.abs(x - B.x) > 30) S.dir = Math.sign(x - B.x); fly(x + S.dir * 26, T - 170, 6); if (Math.abs(x - B.x) < 70) out.act = true; return out;
       }
-      // lemonade: hold at the jug until the cup is in the middle of the green band
-      if (j.k === 'jug' || S.pour) {
-        const s = M().stationAt(st, p.id, x);
-        if (s && s.k === 'jug') {
-          const want = (HD.greenLo + HD.greenHi) / 2;
-          if (!st.pouring && !S.pour) { if (S.cd <= 0) { out.act = true; S.pour = true; } return out; }
-          if (st.pouring && st.cup < want) { out.act = true; return out; }
-          S.pour = false; S.cd = 0.25; out.act = false; return out;
-        }
-        S.pour = false;
+      if (st.phase === 'pump') { if (st.pump.k >= 1) return out; const side = p.id ? 1 : 0, x = side ? 213 : -213; go(x, 12); if (human && st.pump.side !== side) cpuSay(p, 'Your turn, stomp!', 3); if (Math.abs(x - e.x) < 34 && st.pump.side === side && e.on) jump(0.12); return out; }
+      // down from the roof when there is nothing in the hands
+      const roof = e.y < -100, k = e.dog && F.kind(e.dog), plan = e.dog && F.plan(st, e), wants = w => st.q.filter(q => (q.st === 'wait' || q.st === 'come') && q.want === w && !q.due);
+      if (st.phase === 'run') { const l = st.junk.find(j => j.k === 'low' && !j.hit && j.x > st.W.x - 260 && j.x < st.W.x + 460); if (roof && l) { out.down = true; go(e.x > 0 ? 150 : -150); return out; } }
+      const r = st.coons.find(q => (q.st === 'sneak' || q.st === 'flee') && Math.abs(q.x - e.x) < 130 && (Math.abs(q.x - e.x) < Math.abs(q.x - n.x) || q.x * (p.id ? 1 : -1) > 0)); if (r && !roof) { go(r.x, 4); return out; }
+      if (!e.dog) {
+        if (roof) { out.down = true; return out; } const L = st.spots.filter(s => s.c > 0.8), s = L.sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x) + (Math.abs(a.x - n.x) < 24 && !n.dog ? 60 : 0) - (Math.abs(b.x - n.x) < 24 && !n.dog ? 60 : 0))[0]; if (!s) { go(p.id ? 42 : -42, 14); return out; }
+        const both = wants('b').length, mine = wants(p.id ? 'y' : 'r').length; if (!both && !mine && st.phase !== 'run' && !(st.phase === 'stop' && st.next < F.ORDERS[st.leg].length)) { go(p.id ? 150 : -150, 20); return out; } go(s.x, 12); if (Math.abs(s.x - e.x) < 34 && s.c >= 1) tap(); return out;
       }
-      if (j.k === 'none') return out;
-      if (j.k === 'wait') {
-        // stand ready by the grill / in front of the window
-        if (Math.abs(j.x - x) > 30) cpuSteer(out, p, j.x, 8);
-        return out;
-      }
-      const there = M().atJob(st, p.id, j);
-      if (!there) {
-        // a station is narrow: aim for its middle and slow down near it
-        const d = j.x - x;
-        if (Math.abs(d) > 6) { out.left = d < 0; out.right = d > 0; }
-        if (Math.abs(d) < 26 && Math.abs(p.vx) > 120 && Math.sign(p.vx) === Math.sign(d)) { out.left = out.right = false; }
-        return out;
-      }
-      if (Math.abs(p.vx) > 60) { out.left = p.vx > 0; out.right = p.vx < 0; }
-      if (S.cd <= 0 && !CPU.last[p.id].act) { out.act = 'tap'; S.cd = 0.3; }
-      return out;
+      // something in the hands: who wants it?
+      const Q = wants(k).map(q => { const b = F.body(q), P = F.pos(st, e); return { q, b, dx: b.x - st.W.x, d: Math.hypot(b.x - P.x, (b.y - P.y) * 0.9) }; }).filter(m => Math.abs(m.dx) < F.HW + F.REACH - 10).sort((a, b) => a.d - b.d), g = Q[0];
+      if (plan && plan.to) { const want = plan.to; e.face === Math.sign(F.body(want).x - F.pos(st, e).x) || (out[F.body(want).x > F.pos(st, e).x ? 'right' : 'left'] = true); tap(); return out; }
+      if (g) { const high = g.b.y < st.W.y - 300; if (high && !roof) { const c = g.dx < 0 ? -213 : 213; if (e.p && (e.p.k === 'L' || e.p.k === 'R')) { jump(0.4); } else if (Math.abs(e.x - c) < 30) jump(0.3); else go(c, 8); } else { go(clamp(g.dx, -F.HW + 16, F.HW - 16), 8); } return out; }
+      if (k !== 'b' && wants('b').some(q => q.st === 'wait')) { if (plan && plan.pass) { tap(); if (human) cpuSay(p, 'Catch!', 4); } else { go(n.x > e.x ? e.x + 20 : e.x - 20); } return out; }
+      if (k === 'b' && plan && plan.crowd) { tap(); return out; } if (roof && !Q.length) { out.down = true; return out; } go(p.id ? 120 : -120, 24); return out;
     },
   });
 })();
