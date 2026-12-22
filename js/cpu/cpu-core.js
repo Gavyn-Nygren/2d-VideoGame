@@ -11,7 +11,7 @@
 
    A brain is registered with cpuBrain(key, { reset, think }):
      key       the level's def.mode ('koth', 'pizza'...), or for the older levels without a mode: 'level:<name>' for each
-               World 1 level, 'build' (2-1, 2-2), 'pong' (2-3), 'crown' (2-4), 'golf' (World 3).
+               World 1 level, 'build' (2-1, 2-2), 'golf' (World 3).
      reset(st, p, info)            optional: a level loaded or a new room started (st is a fresh {} for this player)
      bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
@@ -64,7 +64,6 @@ function cpuBrainKey(def) {
   if (def.golf) return 'golf';
   if (def.build) return 'build';
   if (def.pong) return 'pong';
-  if (def.kind === 'versus') return 'crown';
   return 'level:' + def.name;
 }
 const cpuBrainFor = def => CPU.brains[cpuBrainKey(def)] || CPU.brains.follow;
