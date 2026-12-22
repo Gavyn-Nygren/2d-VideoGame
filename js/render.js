@@ -2002,9 +2002,8 @@ function render(dt) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
     else if (ch === '^') drawSpikes(x, y);
-    else if (ch === '=') drawPlank(x, y, tx, ty);
-    else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
-    else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
+    else if (ch === '=') { if (!L.def.ownArt || !L.def.ownArt.includes('=')) drawPlank(x, y, tx, ty); }
+    else if (ch === 'o' || ch === 'u') { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawColorBlock(x, y, ch === 'u' ? 1 : 0, tx, ty); }
     else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)
     else if (ch === 'P') { drawBrick(x, y, L.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
     else if (ch === 'w') drawWater(x, y, tx, ty);
