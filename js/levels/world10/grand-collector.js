@@ -102,7 +102,7 @@ MODES.collector = {
 
   setup(st) { Object.assign(st, { bonks: 0, got: [], fly: [], holds: [null, null], noGrab: [0, 0], safe: [null, null], hurtT: [0, 0], f: { mood: 'sleep', lx: 0, ly: 0, jaw: 0, say: null, hurt: 0 }, wipe: null, wx: 0 }); this.enter(st, 0); },
   room(n) { this.enter(G.mst, n); },
-  enter(st, n) { st.r = n; st.t = 0; st.holds = [null, null]; st.noGrab = [0, 0]; st.hurtT = [0, 0]; st.birds = []; st.safe = G.level.spawns.map(s => ({ x: s.x, y: s.y })); st.fly = []; Pickups.list = []; st.f.say = null; ['v', 'h', 'b', 'c', 's', 'e'].forEach((k, i) => { st[k] = i === n ? { t: 0 } : null; }); this['room' + n](st, true); },
+  enter(st, n) { st.r = n; st.t = 0; st.holds = [null, null]; st.noGrab = [0, 0]; st.hurtT = [0, 0]; st.birds = []; st.safe = G.level.spawns.map(s => ({ x: s.x, y: s.y })); Pickups.list = []; st.f.say = null; ['v', 'h', 'b', 'c', 's', 'e'].forEach((k, i) => { st[k] = i === n ? { t: 0 } : null; }); this['room' + n](st, true); },
   // on to the next place; the picture closes his way first (GCart.wipe)
   leave(st, kind) { if (st.wipe && !st.wipe.out) return; st.wipe = { kind, t: 0, out: false }; },
   wipeStep(st, dt) { const w = st.wipe; if (!w) return; w.t += dt; if (!w.out && w.t >= 0.55) { w.out = true; w.t = 0; nextRoom(); } else if (w.out && w.t >= 0.6) st.wipe = null; },
