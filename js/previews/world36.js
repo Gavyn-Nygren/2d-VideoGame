@@ -226,48 +226,42 @@ const pw36Real = (v, x, y, w) => { const c = v.ctx; for (let k = 0; k < w; k += 
 // ----- END 36-3 Stunt Double Fall -----
 
 // ----- BEGIN 36-4 Stunt Show Showdown -----
-// Both halves of the arena: Pip on a motorbike over a row of prop buses, Bo diving off the tower into the tank, three
-// judges holding up their paddles.
+// Over the buses side by side, Pip through the hoop with a somersault; Bo off the high board, turning, into the bay;
+// then the two of them out of a street that blows up behind them, and the judge's card.
 {
+  const Z = 0.4, TAU = Math.PI * 2;
+  const rider = (v, id, x, y, s, o = {}) => { const c = v.ctx; c.save(); c.translate(x, y - 24 * s); c.rotate(o.rot || 0); c.scale(s, s); c.translate(0, 24); v.hero(id, -13, -33, { s: 1.75, face: 1, hands: [[12, -13], [15, -11]], mood: o.mood || 'fierce', air: !!o.air, shadow: false }); for (const w of [-27, 28]) FILM.put('wheel', w, -13, { rot: v.t * 30 % TAU, s: 1.04 }); FILM.put('bike' + id, 0, 0); if (o.turbo) for (const [w, l, q] of [[8, 46, 'rgba(255,110,40,0.85)'], [4.6, 30, '#fff0b0']]) { c.fillStyle = q; c.beginPath(); c.moveTo(-48, -12 - w); c.quadraticCurveTo(-60, -12 - w, -48 - l * (0.8 + 0.3 * Math.sin(v.t * 50)), -12); c.quadraticCurveTo(-60, -12 + w, -48, -12 + w); c.fill(); } c.restore(); };
+  // a ramp: x0..x1, going up or down
+  const ramp = (c, x0, x1, h, up) => { const f = x => 400 - h * (up ? ((x - x0) / (x1 - x0)) ** 1.6 : ((x1 - x) / (x1 - x0)) ** 1.3), n = 14; for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n; c.fillStyle = i & 1 ? '#d8a468' : '#c89058'; c.beginPath(); c.moveTo(a, f(a) - 84); c.lineTo(b + 1, f(b) - 84); c.lineTo(b + 1, f(b) + 22); c.lineTo(a, f(a) + 22); c.fill(); } c.strokeStyle = '#fff0d8'; c.lineWidth = 4; c.beginPath(); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; c.lineTo(x, f(x) - 84); } c.stroke(); FILM.ramp(x0, 0, x1, 0, 426, { f: x => f(x) + 22 }); return f; };
+  const boom = (v, x, y, r, q) => { if (q <= 0 || q >= 1) return; const c = v.ctx, g = c.createRadialGradient(x, y, 0, x, y, r * (0.5 + q)); g.addColorStop(0, `rgba(255,244,190,${1 - q})`); g.addColorStop(0.4, `rgba(255,160,50,${0.95 * (1 - q)})`); g.addColorStop(0.8, `rgba(180,50,30,${0.7 * (1 - q)})`); g.addColorStop(1, 'rgba(60,20,24,0)'); c.fillStyle = g; v.circle(x, y, r * (0.5 + q)); c.fill(); for (let i = 0; i < 9; i++) { const a = i * 0.7 + x, w = r * 2.2 * q; c.fillStyle = ['#ffd447', '#3a2a34', '#e0523a'][i % 3]; c.save(); c.translate(x + Math.cos(a) * w, y + Math.sin(a) * w + 160 * q * q); c.rotate(q * 9 + i); c.fillRect(-7, -4, 14, 8); c.restore(); } };
   definePreview('Stunt Show Showdown', {
-    blurb: 'Five stunts, three judges! Ramp jump, high dive, wall smash, fire hoops and a grand finale. Best of five.',
-    loop: 6, still: 2.4,
+    blurb: 'Five acts, three judges: bikes over buses, a high dive, an air show, a giant trampoline and a finale that blows up.',
+    loop: 8.4, still: 1.5,
     draw(v, t) {
-      const c = v.ctx;
-      c.fillStyle = '#241a44'; c.fillRect(0, 0, v.W, v.H);
-      // sweeping spotlights over the stands
-      for (let k = 0; k < 2; k++) { const a = Math.sin(t * 0.9 + k * 2.2) * 0.5, x0 = 60 + k * 200;
-        c.fillStyle = 'rgba(255,240,200,0.07)'; c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0 + Math.sin(a) * 200 - 30, v.H); c.lineTo(x0 + Math.sin(a) * 200 + 30, v.H); c.closePath(); c.fill(); }
-      // the crowd
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 24; k++) { const x = k * 14 + (r % 2) * 7, y = 50 + r * 12 + Math.sin(t * 6 + k + r) * 1.5; c.fillStyle = ['#e86a6a', '#6ab0e8', '#e8d26a', '#8ae86a', '#c88ae8'][(k * 7 + r * 3) % 5]; v.circle(x, y, 4); c.fill(); }
-      { const fg = c.createLinearGradient(0, 160, 0, v.H); fg.addColorStop(0, '#6a5a48'); fg.addColorStop(1, '#4a3a2e'); c.fillStyle = fg; c.fillRect(0, 160, v.W, 20);
-        c.fillStyle = 'rgba(255,240,210,0.3)'; c.fillRect(0, 160, v.W, 1.5);
-        c.strokeStyle = 'rgba(30,20,10,0.35)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(20, 172); c.quadraticCurveTo(120, 164, 220, 174); c.moveTo(60, 177); c.quadraticCurveTo(160, 168, 300, 176); c.stroke(); }
-      // the tyre wall
-      for (let y = 90; y < 160; y += 10) { c.fillStyle = '#1a1a20'; c.beginPath(); c.ellipse(160, y, 6, 5, 0, 0, pw36TAU); c.fill(); }
-      // the judges, paddles up at 3.0+
-      c.fillStyle = '#6a3a1a'; c.fillRect(124, 24, 72, 12);
-      for (let k = 0; k < 3; k++) {
-        const jx = 136 + k * 24; v.fillCircle(jx, 18, 6, ['#c8a07a', '#e8c0a0', '#a07a5a'][k]);
-        const up = t > 3 + k * 0.25;
-        if (up) { c.fillStyle = '#ffffff'; c.fillRect(jx - 7, 0, 14, 11); v.text(String([9, 8, 10][k]), jx, 6, 8, '#2a2a34', 'center'); }
+      const c = v.ctx, view = { x: 0, y: 0, w: 800, h: 450 }; FILM.scenes();
+      if (t < 3) { // the bus jump
+        v.scene('w36day', t * 60, { y: 6 }); v.game(() => {
+          c.save(); c.scale(Z, Z); const X = t * 470, s = x => x - X; FILM.stand(-20, 820, 286, t, { rows: 4, joy: 1, view }); const g = c.createLinearGradient(0, 300, 0, 450); g.addColorStop(0, '#e0b078'); g.addColorStop(1, '#8a5a34'); c.fillStyle = g; c.fillRect(0, 302, 800, 150);
+          for (const x of [660, 868, 1076]) FILM.put('bus', s(x), 382); ramp(c, s(210), s(510), 120, true); ramp(c, s(1230), s(1500), 96, false); if (t > 0.5 && t < 1.7) for (const [x, y] of [[526, 318], [1214, 318]]) FILM.jet(s(x), y, 170 * Math.sin(v.seg(t, 0.5, 1.7) * Math.PI), t + x, '#ffa03a');
+          const at = (d, turn) => { const x = 250 + d + t * 470, u = (x - 510) / 740; if (u < 0) { const q = Math.max(0, (x - 210) / 300); return { x: s(x), y: 400 - 120 * q ** 1.6, rot: -Math.atan(0.64 * q ** 0.6), turbo: true }; } if (u < 1) return { x: s(x), y: 280 - 660 * u * (1 - u) + 24 * u, rot: -0.55 + u * 0.95 - turn * TAU * v.ease.inOut(v.seg(u, 0.12, 0.88)), air: true, mood: 'joy' }; const q = Math.max(0, 1 - (x - 1250) / 250); return { x: s(x), y: 400 - 96 * q ** 1.3, rot: q > 0 ? 0.42 * q ** 0.3 : 0, mood: 'joy' }; };
+          const b = at(56, 1), p = at(-10, 2); FILM.ring(s(880), 122, 1.34, t, 0); rider(v, 1, b.x, b.y - 70, 1.1, b); rider(v, 0, p.x, p.y + 8, 1.28, p); FILM.ring(s(880), 122, 1.34, t, 1); FILM.put('op', s(980), 470); FILM.put('boss', s(300), 474); c.restore();
+        }); if (t > 2.15) v.label('Double flip! +3', 150, 70 - v.ease.out(v.seg(t, 2.15, 2.5)) * 12, 13, '#ffe27a');
+      } else if (t < 5.2) { // the high dive
+        const q = t - 3, u = v.seg(q, 0.5, 1.7), fall = u * u, up = Math.sin(Math.min(1, u * 2.4) * Math.PI) * 30, cam = v.ease.inOut(v.seg(q, 0.5, 1.6)); v.scene('w36bay', 40, { y: 30 - cam * 34 }); v.game(() => {
+          c.save(); c.scale(Z, Z); c.translate(0, -cam * 560); const wy = 900; FILM.stand(-20, 820, wy - 40, t, { rows: 4, joy: 1, view: { x: 0, y: 300, w: 800, h: 700 } }); const w = c.createLinearGradient(0, wy, 0, wy + 130); w.addColorStop(0, '#6fe0dc'); w.addColorStop(1, '#1a6a98'); c.fillStyle = w; c.fillRect(0, wy - 16, 800, 160); for (const [r, k] of [[110, '#ffffff'], [84, '#4a8af0'], [56, '#ffffff'], [28, '#ffd447']]) { c.fillStyle = k; c.beginPath(); c.ellipse(400, wy + 24, r, r * 0.17, 0, 0, TAU); c.fill(); }
+          for (const X of [610, 726]) { c.lineWidth = 14; c.strokeStyle = '#3a2418'; c.beginPath(); c.moveTo(X, wy + 20); c.lineTo(X, 180); c.stroke(); c.lineWidth = 9; c.strokeStyle = '#c89a5a'; c.stroke(); } for (let y = wy; y > 200; y -= 96) for (const [a, b] of [[610, 726], [726, 610]]) { c.lineWidth = 9; c.strokeStyle = '#3a2418'; c.beginPath(); c.moveTo(a, y); c.lineTo(b, y - 90); c.stroke(); c.lineWidth = 5; c.strokeStyle = '#a87a44'; c.stroke(); } const bend = q < 0.5 ? v.ease.inOut(q * 2) * 26 : Math.sin(q * 40) * 8 * Math.exp(-(q - 0.5) * 4); c.lineCap = 'round'; for (const [k, lw] of [['#2c1620', 15], ['#6aa8ff', 10]]) { c.strokeStyle = k; c.lineWidth = lw; c.beginPath(); c.moveTo(700, 184); c.quadraticCurveTo(600, 184, 500, 184 + bend); c.stroke(); }
+          FILM.put('sparky', 690, 178, { flip: true }); const x = v.lerp(530, 400, u), y = 180 + bend * (q < 0.5 ? 1 : 0) + fall * (wy - 176) - up; for (const [sx, sy] of [[470, 420], [424, 640]]) if (y < sy) { c.save(); c.translate(sx, sy); FILM.star(c, '#ffd447', '#7a4410', 26); c.restore(); } if (u < 1) v.hero(1, x, y, { s: 2, face: -1, air: u > 0, rot: -TAU * 2 * v.seg(u, 0.05, 0.8), hands: u > 0.82 ? [[-9, -36], [9, -36]] : u > 0 ? [[-8, -5], [8, -5]] : [[-14, -12], [14, -12]], mood: u > 0.8 ? 'scared' : 'fierce', shadow: false });
+          else { const k = v.seg(q, 1.7, 2.2); for (let i = 0; i < 16; i++) { const a = -2.6 + i * 0.14; c.fillStyle = i & 1 ? '#ffffff' : '#a8f0f4'; v.circle(400 + Math.cos(a) * 170 * k, wy + 6 + Math.sin(a) * 230 * k + 260 * k * k, 9 * (1 - k * 0.5)); c.fill(); } } c.restore();
+        }); if (q > 1.75) v.label('Like a needle! +3', 160, 74, 13, '#ffe27a');
+      } else { // the grand finale
+        const q = t - 5.2; v.scene('w36blaze', 60 + q * 60, { y: 4 }); v.game(() => {
+          c.save(); c.scale(Z, Z); const X = q * 520, fx = 150 + Math.sin(q * 2) * 24; for (let k = 0; k < 11; k++) { const x = k * 236 - 100 - X; if (x < -300 || x > 1000) continue; const f = v.clamp((fx - x + 60) / 320, 0, 1); c.save(); c.translate(x, 318); if (f) c.transform(1, 0, -f * 0.5, 1 - f * 0.7, 0, 0); FILM.put('front' + k % 6, 0, 0, { s: 1.02 }); c.restore(); } c.fillStyle = '#4a3048'; c.fillRect(0, 306, 800, 150); c.fillStyle = 'rgba(255,220,160,0.7)'; for (let k = 0; k < 20; k++) c.fillRect(k * 130 - X, 380, 66, 5);
+          const g = c.createLinearGradient(0, 0, fx + 90, 0); g.addColorStop(0, 'rgba(240,100,40,0.95)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(0, 0, fx + 90, 450); for (let i = 0; i < 6; i++) FILM.fire(fx - 170 + i * 46, 460 - (i % 3) * 110, 2.7, t + i, 0.7); for (let i = 0; i < 7; i++) boom(v, 40 + (i * 97) % 240, 120 + (i * 71) % 220, 110, q * 1.6 - i * 0.62); const hop = Math.abs(Math.sin(q * 2.1)) * 20;
+          { const tx = 1150 - X; if (tx > -200 && tx < 900) { const f = v.seg(tx, 420, 100); FILM.put('taxi', tx, 384 - Math.sin(f * Math.PI) * 170, { rot: f * 3 }); boom(v, tx, 370, 130, f * 1.3); } }
+          rider(v, 1, 520 + Math.sin(q * 1.7) * 40, 330 - (q > 1.1 && q < 2.1 ? Math.sin((q - 1.1) * Math.PI) * 120 : 0), 1.1, { turbo: true, mood: 'scared', air: q > 1.1 && q < 2.1, rot: -Math.cos(v.seg(q, 1.1, 2.1) * Math.PI) * (q > 1.1 && q < 2.1 ? 0.4 : 0) }); rider(v, 0, 440 + q * 34, 412 - hop * 0.3, 1.28, { turbo: true, mood: 'fierce' });
+          const j = v.ease.back(v.seg(q, 2.1, 2.5)); if (q > 2.1) { c.translate(664, 620 - j * 210); FILM.put('judge2', 0, 60, { s: 1.2 }); c.fillStyle = '#8a5a34'; c.fillRect(-5, -110, 10, 60); c.fillStyle = '#fffaf0'; c.strokeStyle = '#2c1620'; c.lineWidth = 5; c.fillRect(-46, -186, 92, 86); c.strokeRect(-46, -186, 92, 86); c.fillStyle = '#e0523a'; c.font = '700 66px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('10', 0, -120); } c.restore();
+        });
       }
-      // Pip's half: the bike jump over the buses
-      for (let b = 0; b < 3; b++) { c.fillStyle = '#e8b83a'; c.fillRect(46 + b * 26, 146, 22, 14); pw36Prop(v, 57 + b * 26, 140); }
-      c.fillStyle = '#8a7a6a'; c.beginPath(); c.moveTo(14, 160); c.lineTo(34, 146); c.lineTo(36, 160); c.fill();
-      const u = v.seg(t, 0.4, 2.8), bx = v.lerp(34, 140, u), byy = 146 - Math.sin(u * Math.PI) * 70, br = u * pw36TAU;
-      c.save(); c.translate(bx, byy); c.rotate(br);
-      c.strokeStyle = '#2a2a34'; c.lineWidth = 2.5; c.beginPath(); c.arc(-8, 0, 5, 0, pw36TAU); c.stroke(); c.beginPath(); c.arc(8, 0, 5, 0, pw36TAU); c.stroke();
-      c.fillStyle = '#e8322a'; c.beginPath(); c.moveTo(-8, -1); c.lineTo(0, -8); c.lineTo(8, -1); c.fill();
-      c.restore();
-      pw36Hero(v, 0, bx, byy - 6, 'show', { s: 0.38, face: 1, rot: br, mood: 'joy' });
-      if (u > 0.3 && u < 0.8) v.label('FLIP!', bx, byy - 28, 9, '#ffe7a8');
-      // Bo's half: the tower and the tank
-      c.fillStyle = '#7a6a5a'; c.fillRect(180, 60, 5, 100);
-      c.fillStyle = '#3a6aa8'; c.fillRect(250, 136, 56, 24); c.strokeStyle = '#d8d8e0'; c.lineWidth = 2; c.strokeRect(250, 136, 56, 24);
-      const d = v.seg(t, 1.0, 3.0), dxp = v.lerp(190, 278, d), dyp = v.lerp(60, 140, d) - Math.sin(d * Math.PI) * 20;
-      if (d < 1) pw36Hero(v, 1, dxp, dyp, 'show', { s: 0.38, face: 1, rot: d * pw36TAU * 2, mood: 'wow' });
-      else if (t < 4) { for (let k = 0; k < 6; k++) v.fillCircle(270 + k * 4, 132 - v.rand(k) * 10 * (1 - v.seg(t, 3, 4)), 2, '#bfe8ff'); v.label('CLEAN!', 278, 112, 9, '#d9ffd0'); }
     },
   });
 }

@@ -52,7 +52,7 @@
       return { id, lane, ly: lane, x: LR.X0, y: 0, v: 0, u: 0, T: 0.62, cb: 0, best: 0, crab: 0, slip: 0, goose: 0, horn: 0, item: null, air: null, cd: 0, hit: 0, drum: 0, last: '', rot: 0, gold, r: 300, a: id === (back ? 0 : 1) ? 1.571 : -1.571, dir: 1, ix: 0, iy: 0, sink: 0, sail: 0.12 };
     });
     if (S.whirl) st.ob = [[0.4, 210, 'w'], [2.6, 350, 'r'], [4.4, 270, 'k'], [5.6, 390, 'k']].map(([a, r, k], i) => ({ i, k, a, r, v: i % 3, done: [0, 0], w: 0.34 + (430 - r) / 700, bob: i }));
-    N.scenes(); Lumen.look(N.LIGHT[S.look]); HUD.chapter(S.name, S.sub); place(st, 0, true); mirror(st); Cam.reset();
+    N.scenes(); Lumen.look(N.LIGHT[S.look]); place(st, 0, true); mirror(st); Cam.reset();
   }
 
   /* ---------- the drum ---------- */
@@ -322,7 +322,7 @@
   });
 
   defineOutfit('w34race', {
-    pip: [['tabard', { col: '#e8c14a', trim: '#8a2c22' }], ['viking', { col: '#c8372c', horn: '#ffe2a0', trim: '#ffd24a' }]],
+    pip: [['tunic', { col: '#e8c14a', belt: '#8a2c22' }], ['viking', { col: '#c8372c', horn: '#ffe2a0', trim: '#ffd24a' }]],
     bo: [['vest', { col: '#4fa07a', trim: '#f4ead2' }], ['viking', { col: '#8a5cc0', horn: '#dff4ff', trim: '#f4ead2' }]],
   });
 

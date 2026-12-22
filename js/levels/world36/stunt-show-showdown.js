@@ -1,832 +1,366 @@
-/* Pip & Bo - Level 36-4 Stunt Show Showdown (versus, World 36 Movie Studio). */
+/* Pip & Bo - Level 36-4 Stunt Show Showdown (versus, World 36 Movie Studio): the rules and the drawing. The pictures are in
+   film-art.js and film-places.js (FILM). */
 'use strict';
 
-/* ===== 36-4 Stunt Show Showdown (mode 'stuntshow', versus, best of 5, Gavyn's pick) =====
-   The studio's live stunt show needs one new star. Five stunts, one a round, three judges, a full grandstand. The arena
-   is split down the middle by a low tyre wall: Pip's half on the left, Bo's on the right, the same course in each, and
-   both perform at once. Both halves run left to right (not mirrored, so ◀ ▶ mean the same for both players). ownStep.
-   Half-local px: lx 0..480 (st.pl[id].ox is the half's left edge), the ground at SS.ground.
-   SCORING: each stunt gives a number and three judges hold up 1-10: judge 1 the number (metres, turns, walls, hoops,
-     time), judge 2 the Style, judge 3 the finish (the landing or entry; a Bail gets 1). Highest total of 30 wins; level
-     on points: the better finish wins; still level: a tie, replayed as the same stunt once, then counted as a tie (the
-     match moves on to the next stunt). Judges: Stern (left), Sleepy (middle), Very Excited (right).
-   THE STUNTS (stunt k = st.si; a round is one stunt; the Grand Finale repeats if ties run the list out):
-     0 Ramp Jump      HOLD the action to rev: the needle climbs, a green band drifts; let go to launch (nearer the
-                      middle of the green = faster; past it, a wheelie loses speed; a rider who has not touched the
-                      rev after SS.revWait s is waved off at a crawl). In the air ◀ ▶ spin the bike (each
-                      full turn a flip); land within SS.landTol degrees of level or it's a Bail into the foam blocks.
-                      Number = metres (past the FAKE prop buses; landing on them crushes cardboard and scores low).
-     1 High Dive      ▲ climbs the tower while a 5 s clock runs (higher = more air, less time); the action jumps. In
-                      the air hold ◀ or ▶ to somersault (▼ tucks: faster), then ▲ straightens for the entry: within
-                      SS.entryTol degrees is a clean entry; anything else is a belly flop. Number = turns x height.
-     2 Wall Smash     A sprint through 8 walls; one panel of three in each is FAKE foam (PROP tag, wobble), shown only
-                      within SS.focus s of the wall at full speed. ▲ jump (high), nothing (middle), ▼ slide (low); the
-                      action charges within SS.chargeWin s of the wall. ▶ faster, ◀ slower to look. A REAL panel is a
-                      bonk (SS.bonkT s, the streak resets). Number = walls smashed; Style = the best streak; finish = time.
-     3 Fire Hoop Leap Trampoline: press the action as you hit the bed (SS.bounceWin s window) to bounce higher, ◀ ▶
-                      drift; through a hoop lights it, clipping one wobbles you down (a lit hoop is done with: it
-                      can't be clipped, or the top hoop could not be reached without brushing the lower ones). Hold ▼ at the top for a pike
-                      (Style; the next window is tighter). All five lit (or SS.hoopT s): land on the centre cross. Style = the
-                      longest run of good bounces and the pikes.
-     4 Grand Finale   Rev and jump a short ramp, land level, smash 3 walls, climb and dive through a flaming hoop into
-                      the tank (▲ straightens). One clock; Number = the time; Style = the clean parts; finish = the entry.
-   GOLD HELP (a round behind): a gold helmet for the next stunt, every window 30% wider (the rev band, the landing and
-     entry angles, the charge and bounce windows). Announced and counted.
-   THE CROWD: a huge trick on one side sends a camera-flash wave across the arena (only a distraction, on purpose).
-   ROUND CAP SS.roundTime s: anyone not done is scored as a Bail.
-   MODES.stuntshow.plan(st, id) gives the stunt's state for the prompts and the computer brain.
-   Everything lives inside this block; sounds are Sfx.extra.stuntshow*. */
+/* ===== 36-4 Stunt Show Showdown (mode 'stuntshow', versus, best of 5, rebuilt Dec 2026) =====
+   The studio's live stunt show, five acts, both performers at once in one big moving picture. Whoever has more points when
+   an act is over wins the round. Every act is something else (SS.ACTS):
+     1 THE BUS JUMP    motorbikes, two lanes on one track, six jumps, longer and longer. The action is the turbo (it
+                       runs hot), jump at the lip of a ramp gives a little extra, ◀ ▶ turn the bike over in the air. 1, 2, 3
+                       flips = 1, 3, 6 points, level on both wheels +1, a hoop +1, first over the line +2. Too short = down on
+                       the buses, wheels not under you = a wipe-out and the flips are lost.
+     2 THE HIGH DIVE   four dives, each from higher up. Hold the action to bend the board, let go to fly; in the air hold it to
+                       tuck and turn, let go to stretch. A full turn +1, in without a splash +2 or +3, the bullseye +1, stars
+                       on the way +1, flat on the belly 0.
+     3 THE AIR SHOW    biplanes: the nose turns to where the stick points, the action is the turbo. Balloons +1, stars +3, cut the
+                       other one's ribbon +2, through the barn +3.
+     4 THE BIG BOUNCE  one enormous trampoline for both. The action as your feet touch it = higher; through the fire hoops
+                       +1 +2 +3; down = a slam that flattens whoever is about to take off.
+     5 THE GRAND FINALE  the bikes again, through a city of plywood that blows up right behind them.
+   GOLD HELP (a round behind; off in sudden death): more forgiving landings, entries and bounces. Announced.
+   st: { act, P: [a, b], t, clock, end, joy (how loud the crowd is), cam } ; everything an act needs it keeps in st.a.
+   MODES.stuntshow.plan(st, id) is what the prompts and the computer read. */
 (() => {
-  const K = STUDIO, TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const SS = {
-    ground: 470, roundTime: 45, gold: 1.3,
-    revRate: 0.55, band: 0.08, revWait: 10, landTol: 20, spinRate: 660,
-    climbRate: 0.42, climbT: 5, turnRate: 480, tuckRate: 900, straighten: 260, entryTol: 15,
-    run: 240, runFast: 320, runSlow: 140, wallGap: 300, focus: 0.9, chargeWin: 0.3, bonkT: 1.2,
-    bed: 440, grav: 1400, bounceWin: 0.2, pikeWin: 0.14, hoopR: 22, hoopClip: 36, hoopT: 15,
+  const F = FILM, TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const SS = { GY: 1900, X0: 420, cap: 45, G: 560, turn: 440, land: 40, clean: 15, V: 500, WY: 1876, CX: 2600, AX: 1800, AW: 1480, AT: 1130, BX: 2600, BY: 1866, bed: 330 };
+  const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, u) => a + (b - a) * u, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, norm = a => ((a + 180) % 360 + 360) % 360 - 180, angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), NOIN = { left: false, right: false, up: false, down: false, act: false, jump: false };
+  const FLIPS = [0, 1, 3, 6, 10, 15];
+  const live = () => isLive() && G.mode === 'play';
+  const gain = (st, P, n, word, x, y, big) => { if (st.end) return; P.pts += n; P.pop = 1; st.joy = Math.min(3, st.joy + 0.5 + n * 0.3); FX.word((word ? word + ' ' : '') + '+' + n, x, y, big ? '#ffe27a' : PCOL[P.id], big ? 32 : 22); Sfx.play('shPoint', n); };
+
+  /* ---------- 1 and 5: the bikes ---------- */
+  // [run up to the lip, height of the ramp, how far it is to the landing, what stands there, height of the hoops]
+  const COURSE = {
+    bus: [[1050, 84, 470, 'taxi', [0.5]], [1000, 112, 640, 'bus', [0.5]], [1000, 130, 800, 'truck', [0.32, 0.68]], [1000, 110, 700, 'limo', [0.36, 0.64]], [1050, 150, 960, 'bus', [0.3, 0.7]], [1150, 190, 1260, 'jet', [0.24, 0.5, 0.76]]],
+    city: [[1000, 100, 560, 'taxi', [0.5]], [820, 120, 700, 'limo', [0.36, 0.64]], [860, 150, 760, 'fire', [0.5]], [820, 110, 620, 'bus', [0.4]], [900, 170, 980, 'fire', [0.3, 0.7]], [820, 130, 780, 'truck', [0.35, 0.65]], [1150, 200, 1230, 'gap', [0.2, 0.4, 0.6, 0.8]]],
   };
-  const STUNTS = [
-    { key: 'ramp', name: 'Ramp Jump', tip: 'HOLD to rev, let go in the green. ◀ ▶ flip, land level!' },
-    { key: 'dive', name: 'High Dive', tip: '▲ climb (5 s), action jumps. Hold ◀ ▶ to turn, ▼ tuck, ▲ straighten!' },
-    { key: 'walls', name: 'Wall Smash', tip: 'Find the FAKE panel: ▲ high, nothing middle, ▼ low. Action to charge!' },
-    { key: 'hoops', name: 'Fire Hoop Leap', tip: 'Press the action as you land on the bed to go higher. Through the hoops!' },
-    { key: 'finale', name: 'The Grand Finale', tip: 'Rev, jump, smash 3 walls, dive through the hoop. One clock!' },
-  ];
-  const HOOPX = [-110, 110, -60, 90, 0];
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const angErr = a => { const m = ((a % 360) + 360) % 360; return Math.min(m, 360 - m); };
-  const win = (P, w) => w * (P.gold ? SS.gold : 1);
-
-  /* ---------- a round ---------- */
-  function newRound(st, n, info) {
-    if (info.first) { st.si = 0; st.ties = 0; }
-    else if (info.replay) { st.ties++; if (st.ties >= 2) { st.si = Math.min(4, st.si + 1); st.ties = 0; st.tieNote = true; } }
-    else { st.si = Math.min(4, st.si + 1); st.ties = 0; }
-    st.round = n; st.c = STUNTS[st.si]; st.t = 0; st.judgeT = -1; st.res = false; st.flash = 0;
-    const behind = id => info.wins[1 - id] > info.wins[id];
-    st.pl = [0, 1].map(id => makeP(st, id, behind(id) && !st.noHelp));
-    K.fx(st);
-  }
-  function makeP(st, id, gold) {
-    const P = { id, ox: id * 480, ph: 'start', t: 0, done: false, sc: null, gold, bail: false, x: 60, y: SS.ground, rot: 0, face: 1 };
-    const k = st.si;
-    if (k === 0 || k === 4) Object.assign(P, { ph: 'rev', needle: 0, held: false, bandPh: rnd(0, TAU), speed: 0, flips: 0, dist: 0, air: 0, airT: 1, onBus: false, revT: 0 });
-    if (k === 1) Object.assign(P, { ph: 'climb', h: 0, clock: SS.climbT, turns: 0, tuck: false, err: 0 });
-    if (k === 2) Object.assign(P, wallState(8, 0));
-    if (k === 3) Object.assign(P, { ph: 'bounce', L: 1, x: 240, y: SS.bed, vy: -Math.sqrt(2 * SS.grav * 80), vx: 0, lit: [false, false, false, false, false], pikes: 0, pike: false, lastPress: -9, pend: null, win: SS.bounceWin, wob: 0, hoopsT: 0, clips: 0 });
-    if (k === 4) Object.assign(P, { clock: 0, parts: 0 });
-    return P;
-  }
-  function wallState(n, startX) {
-    const walls = [];
-    for (let i = 0; i < n; i++) walls.push({ x: 400 + startX + i * SS.wallGap, fake: Math.floor(Math.random() * 3), res: null });
-    return { ph: 'run', rx: 0, walls, smashed: 0, streak: 0, best: 0, stance: 1, chargeAt: -9, stop: 0, finishX: walls[n - 1].x + 260, runT: 0 };
-  }
-
-  /* ---------- the tick ---------- */
-  function tick(st, dt, live) {
-    if (!st.pl) return;
-    st.t += dt;
-    if (st.flash > 0) st.flash -= dt;
-    if (live) {
-      for (const P of st.pl) if (!P.done) { P.t += dt; STEP[st.si](st, P, G.players[P.id], dt); }
-      for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-      if (st.pl.every(P => P.done)) {
-        if (st.judgeT < 0) { st.judgeT = 0; Sfx.play('studioDrum'); }
-        st.judgeT += dt;
-        const q = Math.floor(st.judgeT / 0.45);
-        if (q !== st.lastQ) { st.lastQ = q; if (q >= 1 && q <= 3) Sfx.play(q === 3 ? 'stuntshowDing' : 'stuntshowTick'); }
-        if (st.judgeT > 2.2 && !st.res) decide(st);
-      }
-    } else if (st.judgeT >= 0) st.judgeT += dt;
-    K.tickFx(st, dt);
-    for (const P of st.pl) K.place(P.id, P.ox + clamp(P.x, 20, 460), Math.min(SS.ground, P.y));
-  }
-  function decide(st) {
-    st.res = true;
-    const [A, B] = st.pl.map(P => P.sc);
-    let w = A.tot > B.tot ? 0 : B.tot > A.tot ? 1 : A.f > B.f ? 0 : B.f > A.f ? 1 : -1;
-    const reason = w < 0 ? 'Dead level! The judges can\'t split them' : NAMES[w] + ' wins the ' + st.c.name + ', ' + st.pl[w].sc.tot + ' to ' + st.pl[1 - w].sc.tot + (A.tot === B.tot ? ' on the finish!' : '!');
-    if (w >= 0) st.stat.wins[w]++;
-    matchRoundEnd(w, reason);
-  }
-  // a finished stunt: three judges' scores
-  function score(st, P, n, s, f, label) {
-    n = clamp(Math.round(n), 1, 10); s = clamp(Math.round(s), 1, 10); f = clamp(Math.round(f), 1, 10);
-    P.sc = { n, s, f, tot: n + s + f, label };
-    P.done = true; P.ph = 'done';
-    if (P.sc.tot === 30) { st.stat.perfect[P.id]++; roar(st, P, 'PERFECT 30!'); }
-    if (P.bail) st.stat.bails[P.id]++;
-  }
-  function roar(st, P, text) {
-    st.flash = 0.5; Sfx.play('studioCheer'); Sfx.play('stuntshowFlash');
-    K.pop(st, P.ox + 240, 170, text, C.gold, 24);
-  }
-  function bailPop(st, P, text) { Sfx.play('studioCrash'); Sfx.play('studioGroan'); K.foamBurst(st, P.ox + P.x, P.y - 20, 14); K.pop(st, P.ox + 240, 200, text || 'BAIL!', '#ffb0a0', 22); }
-
-  /* ---------- stunt 0: Ramp Jump (and the start of the Grand Finale) ---------- */
-  const bandC = (st, P) => 0.62 + 0.14 * Math.sin(st.t * 1.3 + P.bandPh);
-  function rev(st, P, p, dt, short) {
-    const i = p.input;
-    if (i.act) { P.held = true; P.needle = Math.min(1, P.needle + SS.revRate * dt); if (Math.random() < 0.2) Sfx.play('stuntshowRev', 0.8 + P.needle * 0.8); }
-    // nobody waits out the round cap for a rider who never revs: after SS.revWait s the starter waves them off
-    P.revT += dt;
-    const waved = !P.held && P.revT > SS.revWait;
-    if (waved) K.pop(st, P.ox + 240, 200, 'Off you go!', '#ffffff', 20);
-    if ((P.held && !i.act) || P.needle >= 1 || waved) {
-      const g = bandC(st, P), w = win(P, SS.band), off = Math.abs(P.needle - g);
-      let s = clamp(1 - Math.max(0, off - w * 0.3) * 2.5, 0.25, 1);
-      if (P.needle > g + w) { s *= 0.85; P.wheelie = 0.6; }
-      P.speed = s; P.revOff = off; P.ph = 'go'; P.t = 0;
-      P.airT = short ? 0.6 + 0.5 * s : 0.9 + 0.9 * s;
-      P.dist = short ? 4 + 8 * s : 6 + 30 * s;
-      Sfx.play('stuntshowLaunch');
-    }
-  }
-  function rampStep(st, P, p, dt) {
-    if (P.ph === 'rev') { rev(st, P, p, dt, false); P.x = 40; P.y = SS.ground; return; }
-    if (P.ph === 'go') { P.x = 40 + P.t / 0.5 * 80; P.y = SS.ground - (P.x > 90 ? (P.x - 90) * 1.2 : 0); if (P.wheelie > 0) P.wheelie -= dt; if (P.t >= 0.5) { P.ph = 'air'; P.t = 0; } return; }
-    if (P.ph === 'air') {
-      airSpin(P, p, dt);
-      const u = Math.min(1, P.t / P.airT), x0 = 120, x1 = 120 + P.dist * 9.4, peak = 60 + 100 * P.speed;
-      P.x = K.lerp(x0, x1, u); P.y = K.lerp(SS.ground - 50, SS.ground - 20, u) - Math.sin(u * Math.PI) * peak;
-      if (u > 0.45 && u < 0.55 && !P.slow) { P.slow = true; }
-      if (u >= 1) land(st, P);
-      return;
-    }
-    if (P.ph === 'landed') { P.t > 1.0 && scoreRamp(st, P); return; }
-  }
-  function airSpin(P, p, dt) {
-    const i = p.input, d = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    P.rot += d * SS.spinRate * dt;
-    const f = Math.floor(Math.abs(P.rot) / 360);
-    if (f > P.flips) { P.flips = f; Sfx.play('stuntshowWhoosh'); }
-  }
-  function land(st, P) {
-    const err = angErr(P.rot);
-    // the flips that count are the ones the bike has all but finished (a level landing at 1078 degrees is three)
-    P.flips = Math.floor((Math.abs(P.rot) + 45) / 360);
-    P.err = err; P.onBus = P.dist < 27 && P.dist > 9; P.ph = 'landed'; P.t = 0; P.y = SS.ground - 20;
-    if (err > win(P, SS.landTol)) { P.bail = true; bailPop(st, P, 'BAIL! Into the foam blocks!'); }
-    else if (P.onBus) { Sfx.play('studioRip'); K.scraps(st, P.ox + P.x, P.y - 10, 12, '#f6eedc'); K.pop(st, P.ox + 240, 200, 'Crunch! Cardboard bus!', '#ffffff', 20); }
-    else { Sfx.play('stuntshowLand'); if (P.flips >= 3) roar(st, P, P.flips + ' FLIPS!'); }
-    P.rot = 0;
-  }
-  function scoreRamp(st, P) {
-    st.stat.dist[P.id] = Math.max(st.stat.dist[P.id], Math.round(P.dist));
-    if (!P.bail) st.stat.flips[P.id] = Math.max(st.stat.flips[P.id], P.flips);
-    const n = (P.dist - 6) / 3, s = P.bail ? 1 + P.flips : 1 + P.flips * 3, f = P.bail ? 1 : P.onBus ? 3 : 10 - P.err / 4;
-    score(st, P, n, s, f, Math.round(P.dist) + ' m' + (P.flips ? ', ' + P.flips + ' flip' + (P.flips > 1 ? 's' : '') : ''));
-  }
-
-  /* ---------- stunt 1: High Dive ---------- */
-  const towerY = h => SS.ground - 80 - 200 * h;
-  function diveStep(st, P, p, dt) {
-    const i = p.input;
-    if (P.ph === 'climb') {
-      P.clock -= dt;
-      if (i.up) P.h = Math.min(1, P.h + SS.climbRate * dt);
-      P.x = 70; P.y = towerY(P.h);
-      if (p.pendingAct || P.clock <= 0) { P.ph = 'air'; P.t = 0; P.airT = 0.8 + 1.0 * P.h; P.y0 = P.y; Sfx.play('stuntshowWhoosh'); }
-      return;
-    }
-    if (P.ph === 'air') {
-      const d = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      P.tuck = !!i.down && d !== 0;
-      if (d) { P.rot += d * (i.down ? SS.tuckRate : SS.turnRate) * dt; if (i.down) P.usedTuck = true; }
-      else if (i.up) { const tgt = Math.round(P.rot / 360) * 360; P.rot = approach(P.rot, tgt, SS.straighten * dt); P.straight = true; }
-      const t = Math.floor(Math.abs(P.rot + (P.rot > 0 ? 60 : -60)) / 360);
-      if (t > P.turns) { P.turns = t; Sfx.play('stuntshowWhoosh'); }
-      const u = Math.min(1, P.t / P.airT);
-      P.x = K.lerp(80, 350, u); P.y = K.lerp(P.y0, SS.ground - 40, u) - Math.sin(u * Math.PI) * 50;
-      if (u >= 1) {
-        P.err = angErr(P.rot); P.turns = Math.round(Math.abs(P.rot) / 360 - (P.err < 90 ? 0 : 0.5));
-        P.turns = Math.max(0, Math.floor((Math.abs(P.rot) + 45) / 360));
-        P.clean = P.err <= win(P, SS.entryTol); P.ph = 'splash'; P.t = 0;
-        if (P.clean) { Sfx.play('stuntshowSplash'); for (let q = 0; q < 8; q++) K.part(st, P.ox + P.x, SS.ground - 50, rnd(-60, 60), rnd(-200, -80), 0.6, '#bfe8ff', 4, 500, 'conf'); if (P.turns >= 4) roar(st, P, P.turns + ' TURNS!'); }
-        else { P.bail = true; Sfx.play('stuntshowFlop'); for (let q = 0; q < 26; q++) K.part(st, P.ox + P.x, SS.ground - 50, rnd(-260, 260), rnd(-420, -120), 0.9, '#bfe8ff', 5, 700, 'conf'); K.pop(st, P.ox + 240, 200, 'BELLY FLOP!', '#ffb0a0', 22); Sfx.play('studioGroan'); }
-      }
-      return;
-    }
-    if (P.ph === 'splash' && P.t > 1.0) {
-      st.stat.turns[P.id] = Math.max(st.stat.turns[P.id], P.turns);
-      const n = P.turns * (1 + P.h) * 1.25 + P.h * 2, s = 2 + P.turns * 2 + (P.usedTuck ? 1 : 0), f = P.clean ? 10 - P.err / 3 : 2;
-      score(st, P, n, P.clean ? s : s - 2, f, P.turns + ' turn' + (P.turns === 1 ? '' : 's') + ' from ' + Math.round(10 + 20 * P.h) + ' m');
-    }
-  }
-
-  /* ---------- stunt 2: Wall Smash (and the middle of the Grand Finale) ---------- */
-  const PANEL = ['high', 'middle', 'low'];
-  function wallsStep(st, P, p, dt) {
-    const i = p.input;
-    P.runT += dt;
-    if (P.stop > 0) { P.stop -= dt; P.x = 120; P.y = SS.ground; return false; }
-    const v = i.right ? SS.runFast : i.left ? SS.runSlow : SS.run;
-    P.v = v;
-    P.stance = i.up && !i.down ? 0 : i.down && !i.up ? 2 : 1;
-    if (p.pendingAct) { P.chargeAt = P.runT; Sfx.play('stuntshowCharge'); }
-    P.rx += v * dt; P.x = 120; P.y = SS.ground - (P.stance === 0 ? 50 : 0);
-    for (const w of P.walls) {
-      if (w.res || P.rx < w.x - 10) continue;
-      const charged = P.runT - P.chargeAt <= win(P, SS.chargeWin);
-      if (charged && P.stance === w.fake) {
-        w.res = 'smash'; P.smashed++; P.streak++; P.best = Math.max(P.best, P.streak);
-        Sfx.play('studioFoam'); K.foamBurst(st, P.ox + 150, SS.ground - 60 + (w.fake - 1) * 40, 10);
-        if (P.streak === 8) roar(st, P, 'EIGHT IN A ROW!');
-      } else {
-        w.res = 'bonk'; P.streak = 0; P.stop = SS.bonkT;
-        Sfx.play('studioCrash'); K.pop(st, P.ox + 150, SS.ground - 120, charged ? 'BONK! That was REAL!' : 'BONK! Charge it!', '#ffb0a0', 18);
-        for (let q = 0; q < 6; q++) K.part(st, P.ox + 140, SS.ground - 60, rnd(-200, 0), rnd(-200, -60), 0.6, '#ffe58a', 3, 400, 'star');
-      }
-      P.chargeAt = -9;
-    }
-    return P.rx >= P.finishX;
-  }
-  function wallStep(st, P, p, dt) {
-    if (wallsStep(st, P, p, dt)) {
-      st.stat.streak[P.id] = Math.max(st.stat.streak[P.id], P.best);
-      const n = P.smashed * 1.25, s = P.best * 1.25, f = 10 - (P.runT - 8.6) / 0.9;
-      score(st, P, n, s, f, P.smashed + ' of 8 walls, ' + P.runT.toFixed(1) + ' s');
-    }
-  }
-  // the panel this hero can see (null: not in focus yet)
-  const seen = (P, w) => (w.x - P.rx <= SS.runFast * SS.focus * (P.gold ? SS.gold : 1) ? w.fake : null);
-
-  /* ---------- stunt 3: Fire Hoop Leap ---------- */
-  const apexH = L => 80 + 60 * L;
-  const hoopPos = (st, i) => ({ x: 240 + HOOPX[i] + Math.sin(st.t * 0.9 + i * 1.7) * 25, h: 130 + i * 55 });
-  function hoopStep(st, P, p, dt) {
-    const i = p.input;
-    P.hoopsT += dt;
-    if (P.wob > 0) P.wob -= dt;
-    const d = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    P.vx = approach(P.vx, d * 140, 900 * dt);
-    if (p.pendingAct) {
-      P.lastPress = st.t;
-      if (P.pend && st.t - P.pend.t <= P.pend.w / 2) { goodBounce(st, P, st.t - P.pend.t); P.pend = null; }
-    }
-    if (P.pend && st.t - P.pend.t > P.pend.w / 2) { P.L = Math.max(1, P.L - 1); P.chain = 0; P.vy = -Math.sqrt(2 * SS.grav * apexH(P.L)) + SS.grav * (st.t - P.pend.t); P.pend = null; }
-    // the pike: hold ▼ near the top
-    if (i.down && Math.abs(P.vy) < 140 && !P.pike && P.y < SS.bed - 60) { P.pike = true; P.pikes++; Sfx.play('stuntshowWhoosh'); }
-    const y0 = P.y;
-    P.vy += SS.grav * dt; P.y += P.vy * dt; P.x = clamp(P.x + P.vx * dt, 50, 430);
-    // hoops (crossing their height)
-    for (let k = 0; k < 5; k++) {
-      const H = hoopPos(st, k), hy = SS.bed - H.h;
-      if ((y0 - hy) * (P.y - hy) > 0) continue;
-      const dx = Math.abs(P.x - H.x);
-      if (dx < SS.hoopR && !P.lit[k]) { P.lit[k] = true; Sfx.play('stuntshowHoop'); K.spark(st, P.ox + H.x, hy, 12, ['#ff9a3a', '#ffe58a']); if (P.lit.every(Boolean)) roar(st, P, 'ALL FIVE HOOPS!'); }
-      else if (dx >= SS.hoopR && dx < SS.hoopClip && P.wob <= 0 && !P.lit[k]) { P.wob = 0.5; P.clips++; P.L = Math.max(1, P.L - 1); if (P.vy < 0) P.vy *= 0.75; Sfx.play('stuntshowClip'); }
-    }
-    if (P.y >= SS.bed && P.vy > 0) {
-      P.y = SS.bed;
-      if (P.x < 172 || P.x > 308) {
-        // off the bed: a tumble onto the mat, back on at the start height
-        P.L = 1; P.x = 240; P.vx = 0; P.wob = 0.8; P.pend = null; P.pike = false; P.clips++;
-        P.vy = -Math.sqrt(2 * SS.grav * apexH(1)); Sfx.play('studioCrash'); K.pop(st, P.ox + 240, 200, 'Off the trampoline!', '#ffb0a0', 18);
-        if (P.ph === 'finish') { finishHoops(st, P, 90); }
-        return;
-      }
-      if (P.ph === 'finish') { const dx = Math.abs(P.x - 240); finishHoops(st, P, dx); return; }
-      const w = P.pike ? win(P, SS.pikeWin) : win(P, SS.bounceWin);
-      P.pike = false;
-      P.vy = -Math.sqrt(2 * SS.grav * apexH(P.L));
-      Sfx.play('stuntshowBoing');
-      if (st.t - P.lastPress <= w / 2) goodBounce(st, P, 0);
-      else P.pend = { t: st.t, w };
-      if (P.lit.every(Boolean) || P.hoopsT > SS.hoopT) { P.ph = 'finish'; P.pend = null; K.pop(st, P.ox + 240, 160, 'Land on the cross!', '#ffffff', 18); }
-    }
-  }
-  function goodBounce(st, P, late) {
-    P.L = Math.min(5, P.L + 1); P.chain = (P.chain || 0) + 1; P.bestChain = Math.max(P.bestChain || 0, P.chain);
-    P.vy = -Math.sqrt(2 * SS.grav * apexH(P.L)) + SS.grav * late;
-    Sfx.play('stuntshowUp', 1 + P.L * 0.06);
-  }
-  function finishHoops(st, P, dx) {
-    const hoops = P.lit.filter(Boolean).length;
-    st.stat.hoops[P.id] = Math.max(st.stat.hoops[P.id], hoops);
-    Sfx.play('stuntshowLand');
-    score(st, P, hoops * 2, 1 + (P.bestChain || 0) + P.pikes * 2 - P.clips, 10 - dx / 9, hoops + ' hoop' + (hoops === 1 ? '' : 's') + (P.pikes ? ', ' + P.pikes + ' pike' + (P.pikes > 1 ? 's' : '') : ''));
-  }
-
-  /* ---------- stunt 4: The Grand Finale ---------- */
-  function finaleStep(st, P, p, dt) {
-    P.clock += dt;
-    if (P.ph === 'rev') { rev(st, P, p, dt, true); P.x = 40; P.y = SS.ground; return; }
-    if (P.ph === 'go') { P.x = 40 + P.t / 0.3 * 50; P.y = SS.ground; if (P.t >= 0.3) { P.ph = 'air'; P.t = 0; } return; }
-    if (P.ph === 'air') {
-      airSpin(P, p, dt);
-      const u = Math.min(1, P.t / P.airT);
-      P.x = K.lerp(90, 90 + P.dist * 12, u); P.y = SS.ground - 30 - Math.sin(u * Math.PI) * (40 + 60 * P.speed);
-      if (u >= 1) {
-        const err = angErr(P.rot); P.rot = 0;
-        if (err > win(P, SS.landTol)) { P.bail = true; P.penalty = 1.5; bailPop(st, P, 'Tumble! +1.5 s'); }
-        else { P.parts++; Sfx.play('stuntshowLand'); }
-        // a short jump means a longer run
-        Object.assign(P, wallState(3, Math.round((1 - P.speed) * 300)), { ph: 'walls', jumpOK: !P.bail });
-      }
-      return;
-    }
-    if (P.ph === 'walls') {
-      if (P.penalty > 0) { P.penalty -= dt; return; }
-      if (wallsStep(st, P, p, dt)) { P.parts += P.smashed; P.ph = 'climb'; P.t = 0; }
-      return;
-    }
-    if (P.ph === 'climb') { P.x = 300; P.y = SS.ground - P.t / 0.8 * 220; if (P.t >= 0.8) { P.ph = 'dive'; P.t = 0; P.rot = 0; P.y0 = P.y; Sfx.play('stuntshowWhoosh'); } return; }
-    if (P.ph === 'dive') {
-      const i = p.input, d = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      if (d) P.rot += d * SS.turnRate * dt;
-      else if (i.up) P.rot = approach(P.rot, Math.round(P.rot / 360) * 360, SS.straighten * dt);
-      const u = Math.min(1, P.t / 1.1);
-      P.x = K.lerp(300, 400, u); P.y = K.lerp(P.y0, SS.ground - 40, u) - Math.sin(u * Math.PI) * 30;
-      if (u >= 0.5 && !P.hoopDone) {
-        P.hoopDone = true;
-        if (angErr(P.rot) <= 40 * (P.gold ? SS.gold : 1)) { P.parts++; Sfx.play('stuntshowHoop'); K.spark(st, P.ox + P.x, P.y, 12, ['#ff9a3a', '#ffe58a']); }
-        else { P.clock += 0.5; Sfx.play('stuntshowClip'); K.pop(st, P.ox + 240, 200, 'Clipped the hoop! +0.5 s', '#ffb0a0', 18); }
-      }
-      if (u >= 1) {
-        P.err = angErr(P.rot); P.clean = P.err <= win(P, SS.entryTol);
-        if (P.clean) { P.parts++; Sfx.play('stuntshowSplash'); } else { P.bail = true; Sfx.play('stuntshowFlop'); K.pop(st, P.ox + 240, 200, 'BELLY FLOP!', '#ffb0a0', 22); }
-        P.ph = 'splash'; P.t = 0; P.total = P.clock;
-        for (let q = 0; q < (P.clean ? 8 : 24); q++) K.part(st, P.ox + P.x, SS.ground - 50, rnd(-220, 220), rnd(-400, -100), 0.8, '#bfe8ff', 4, 600, 'conf');
-      }
-      return;
-    }
-    if (P.ph === 'splash' && P.t > 1.0) {
-      const n = 10 - (P.total - 8.5) / 1.0, s = 1 + P.parts * 1.5, f = P.clean ? 10 - P.err / 3 : 2;
-      if (P.parts >= 6) roar(st, P, 'A CLEAN FINALE!');
-      score(st, P, n, s, f, P.total.toFixed(1) + ' s, ' + P.parts + ' of 6 clean');
-    }
-  }
-  const STEP = [rampStep, diveStep, wallStep, hoopStep, finaleStep];
-
-  /* ---------- what to do now (prompts and the computer) ---------- */
-  function plan(st, id) {
-    const P = st.pl && st.pl[id];
-    if (!P) return null;
-    const out = { si: st.si, ph: P.ph, P, band: null, wall: null, hoop: null };
-    if (P.ph === 'rev') out.band = { c: bandC(st, P), w: win(P, SS.band) };
-    if (P.walls) { const w = P.walls.find(q => !q.res); if (w) out.wall = { w, d: w.x - P.rx, eta: (w.x - P.rx) / Math.max(60, P.v || SS.run), fake: seen(P, w) }; }
-    if (st.si === 3) { const k = P.lit.findIndex(l => !l); out.hoop = k < 0 ? null : Object.assign({ k }, hoopPos(st, k)); }
-    return out;
-  }
-
-  /* ---------- drawing ---------- */
-  let crowdSprites = null;
-  function drawArena(st) {
-    const t = st.t;
-    // grandstand, crowd and the judges' desk
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1a1438'); g.addColorStop(1, '#3a2a5a');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // the roof truss and its lights, sweeping beams over the crowd
-    ctx.strokeStyle = '#2e2650'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(W, 30); ctx.moveTo(0, 46); ctx.lineTo(W, 46); for (let x = 0; x < W; x += 32) { ctx.moveTo(x, 30); ctx.lineTo(x + 16, 46); ctx.lineTo(x + 32, 30); } ctx.stroke();
-    for (let k = 0; k < 4; k++) {
-      const lx = 120 + k * 240, a = Math.PI / 2 + Math.sin(t * 0.7 + k * 1.7) * 0.35;
-      ctx.fillStyle = 'rgba(255,240,200,0.07)'; ctx.beginPath(); ctx.moveTo(lx - 6, 50); ctx.lineTo(lx + Math.cos(a - 0.12) * 260, 46 + Math.sin(a - 0.12) * 260); ctx.lineTo(lx + Math.cos(a + 0.12) * 260, 46 + Math.sin(a + 0.12) * 260); ctx.lineTo(lx + 6, 50); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#3a3a4a'; rr(lx - 8, 44, 16, 12, 3); ctx.fill(); ctx.fillStyle = '#fff6d0'; circle(lx, 56, 4); ctx.fill();
-    }
-    // the stands: tier steps with rails, then the people (shaded bodies, faces), a little flash now and then
-    for (let r = 0; r < 4; r++) { ctx.fillStyle = r % 2 ? '#2e2448' : '#342a52'; ctx.fillRect(0, 106 + r * 26, W, 26); ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(0, 106 + r * 26, W, 2); }
-    // (the people are stamped from five little sprites, one per shirt colour, drawn once)
-    const CROWD = ['#e86a6a', '#6ab0e8', '#e8d26a', '#8ae86a', '#c88ae8'], amp = st.flash > 0 ? 6 : 2;
-    if (!crowdSprites) crowdSprites = CROWD.map(col => {
-      const cv = document.createElement('canvas'); cv.width = 32; cv.height = 52; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(8, 8);
-      c.fillStyle = col; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.fill(); c.beginPath(); c.roundRect(-7, 6, 14, 12, 4); c.fill();
-      c.fillStyle = 'rgba(20,10,40,0.3)'; c.fillRect(2, 6, 5, 12); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 7, -0.6, 1.4); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.arc(-2.5, -2.5, 2, 0, Math.PI * 2); c.fill();
-      return cv;
+  const SIZE = { taxi: [124, 50], bus: [196, 78], truck: [304, 122], limo: [272, 50], jet: [640, 112], fire: [90, 40], gap: [0, 0] }, RUN = 300, DOWN = 270;
+  function track(list) {
+    let x = SS.X0; const js = [], hoops = []; list.forEach(([run, h, D, k, hs], i) => {
+      const lip = x + run, h2 = h * 0.82, T = D / SS.V, vy = (h2 - h) / T + SS.G * T / 2 + 16, [w] = SIZE[k], n = w ? Math.max(1, Math.floor((D - 60) / (w + 8))) : 0, at = []; for (let q = 0; q < n; q++) at.push(lip + D / 2 + (q - (n - 1) / 2) * (w + 8)); const j = { i, a: lip - RUN, lip, h, D, b: lip + D, h2, c: lip + D + DOWN, k, at, vy, sq: at.map(() => 0) }; js.push(j);
+      for (const u of hs) { const t = u * T * 1.04; hoops.push({ x: lip + u * D * 1.04, y: SS.GY - h - vy * t + SS.G * t * t / 2 - 24, got: [0, 0], j: i }); } x = j.c;
     });
-    const ppl = [];
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 40; c++) ppl.push({ x: c * 25 + (r % 2) * 12, y: 120 + r * 26 + Math.sin(t * 6 + c * 1.3 + r) * amp, k: (c * 7 + r * 3) % 5, r, c });
-    for (const p of ppl) ctx.drawImage(crowdSprites[p.k], p.x - 8, p.y - 8, 16, 26);
-    for (const p of ppl) if (p.r === 3 && (p.c * 13) % 7 === 0 && Math.sin(t * 2.3 + p.c * 5) > 0.97) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; circle(p.x, 120 + 3 * 26 - 4, 5); ctx.fill(); }
-    ctx.fillStyle = '#2a2040'; ctx.fillRect(0, 210, W, 16);
-    ctx.fillStyle = '#ffd86a'; ctx.fillRect(0, 210, W, 2);
-    for (let x = 12; x < W; x += 110) { ctx.fillStyle = ['#e8322a', '#2a6ae8', '#ffd23a'][(x / 110 | 0) % 3]; rr(x, 213, 70, 10, 3); ctx.fill(); }
-    // floor of the arena: packed dirt, a darker front, tyre marks
-    // (art pass: one cached picture) packed arena dirt with clods, stones and sawdust, a painted kerb of
-    // timber sleepers along the front edge, tyre tracks with tread marks
-    RICH.pic('w36arenafloor', W, H - SS.ground, c => {
-      RICH.dirt(c, 0, 0, W, H - SS.ground, { col: '#5a4a3a', gx: 0, seed: 36, pebble: '#8a7a68' });
-      const fg = c.createLinearGradient(0, 0, 0, H - SS.ground); fg.addColorStop(0, 'rgba(255,220,170,0.1)'); fg.addColorStop(1, 'rgba(0,0,0,0.3)'); c.fillStyle = fg; c.fillRect(0, 0, W, H - SS.ground);
-      c.fillStyle = 'rgba(240,210,150,0.35)'; for (let k = 0; k < 140; k++) c.fillRect(RICH.r(41, k) * W, 12 + RICH.r(42, k) * (H - SS.ground - 14), 2, 1);
-      for (let x = 0; x < W; x += 40) { c.fillStyle = '#6a5a4a'; c.fillRect(x, 0, 20, 6); c.fillStyle = 'rgba(255,230,190,0.3)'; c.fillRect(x, 0, 20, 1.2); c.fillStyle = 'rgba(20,12,4,0.35)'; c.fillRect(x, 5, 20, 1.5); c.fillRect(x + 19, 0, 1, 6); }
-      for (let k = 0; k < 4; k++) {
-        const pth = () => { c.beginPath(); c.moveTo(k * 260 - 40, 40 + k * 6); c.quadraticCurveTo(k * 260 + 80, 26, k * 260 + 220, 48 - k * 3); };
-        c.strokeStyle = 'rgba(30,20,10,0.25)'; c.lineWidth = 5; pth(); c.stroke();
-        c.strokeStyle = 'rgba(20,12,4,0.3)'; c.lineWidth = 3; c.setLineDash([2, 3]); pth(); c.stroke(); c.setLineDash([]);
-        c.strokeStyle = 'rgba(255,230,190,0.12)'; c.lineWidth = 1; c.save(); c.translate(0, -3); pth(); c.stroke(); c.restore();
-      }
-    }, 0, SS.ground);
-    // the big screen (the stunt's name) and the judges
-    // (below the round pill at the top)
-    ctx.fillStyle = '#101018'; rr(W / 2 - 130, 74, 260, 42, 8); ctx.fill();
-    ctx.strokeStyle = '#ffd86a'; ctx.lineWidth = 3; ctx.stroke();
-    text(st.c ? st.c.name.toUpperCase() : '', W / 2, 91, 20, '#ffe58a', 'center', 'display');
-    text('STUNT ' + (st.si + 1) + ' OF 5', W / 2, 108, 11, '#c8c0e8', 'center', 'body');
-    judges(st, t);
+    return { js, hoops, goal: x + 620 };
   }
-  function judges(st, t) {
-    const x0 = W / 2 - 90, y = 120;
-    ctx.fillStyle = '#6a3a1a'; rr(x0, y + 40, 180, 30, 6); ctx.fill();
-    ctx.fillStyle = 'rgba(255,220,170,0.25)'; ctx.fillRect(x0 + 6, y + 41, 168, 2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + 4, y + 64, 172, 5);
-    ctx.strokeStyle = '#3a1e0a'; ctx.lineWidth = 1.5; rr(x0, y + 40, 180, 30, 6); ctx.stroke();
-    ctx.fillStyle = '#ffe58a'; text('JUDGES', W / 2, y + 56, 12, '#ffe58a', 'center', 'display');
-    for (let k = 0; k < 3; k++) {
-      const jx = x0 + 30 + k * 60, bob = k === 2 ? Math.sin(t * 9) * 3 : 0, sleepy = k === 1;
-      ctx.fillStyle = ['#c8a07a', '#e8c0a0', '#a07a5a'][k]; circle(jx, y + 22 + bob, 13); ctx.fill();
-      ctx.fillStyle = '#2a2a34';
-      if (sleepy) { ctx.fillRect(jx - 7, y + 20, 5, 2); ctx.fillRect(jx + 2, y + 20, 5, 2); if (st.judgeT < 0) text('z', jx + 16, y + 6 + Math.sin(t * 2) * 3, 12, '#ffffff', 'center', 'body'); }
-      else { circle(jx - 4, y + 19 + bob, 2); ctx.fill(); circle(jx + 4, y + 19 + bob, 2); ctx.fill(); }
-      if (k === 0) { ctx.fillRect(jx - 8, y + 14, 6, 2); ctx.fillRect(jx + 2, y + 14, 6, 2); }
-      ctx.fillStyle = ['#3a3a5a', '#5a3a3a', '#3a5a3a'][k]; ctx.fillRect(jx - 12, y + 34 + bob, 24, 8);
+  // the ground under x: soft = the roofs of what they jump over
+  function ground(A, x) {
+    const y = SS.GY; for (const j of A.js) {
+      if (x < j.a || x > j.c) continue; if (x <= j.lip) { const u = (x - j.a) / RUN; return { y: y - j.h * u ** 1.6, s: -Math.atan(1.6 * j.h * u ** 0.6 / RUN) / DEG }; } if (x >= j.b) { const u = (x - j.b) / DOWN; return { y: y - j.h2 * (1 - u) ** 1.25, s: Math.atan(1.25 * j.h2 * (1 - u) ** 0.25 / DOWN) / DEG }; }
+      const [w, h] = SIZE[j.k]; for (let i = 0; i < j.at.length; i++) if (Math.abs(x - j.at[i]) < w / 2) return { y: y - h * (1 - 0.45 * j.sq[i]), s: 0, soft: true, i, j }; return { y, s: 0, soft: true, i: -1, j };
+    } return { y, s: 0 };
+  }
+  function bike(st, P, dt, on) {
+    const A = st.a, p = G.players[P.id], ok = on && !st.end && !P.done, i = ok ? p.input : NOIN, O = st.P[1 - P.id]; P.pop = Math.max(0, P.pop - dt * 3); if (P.down > 0) { P.down -= dt; P.v += (90 - P.v) * dt * 2; P.x += P.v * dt; const g = ground(A, P.x); if (P.y < g.y) { P.vy += 1300 * dt; P.y = Math.min(g.y, P.y + P.vy * dt); if (P.y >= g.y && P.vy > 160) P.vy *= -0.45; } else P.y = g.y; P.rot += (P.down > 0.35 ? 620 : 0) * dt; P.whl += P.v * dt * 0.04; if (P.down <= 0) { P.rot = 0; P.v = 240; P.y = g.y; P.air = null; } return; }
+    if (ok && p.pendingJump) P.hop = 0.24; P.hop = Math.max(0, P.hop - dt); P.whl += P.v * dt / 13;
+    const turbo = ok && i.act && P.hot <= 0; if (P.hot > 0) { P.hot -= dt; P.heat = P.hot > 0 ? 1 : 0; if (Math.random() < dt * 20) FX.smoke(P.x - 30, P.y - 30, 1, 'rgba(60,60,70,0.7)', 10); } else P.heat = clamp(P.heat + (turbo ? 0.6 : -0.55) * dt, 0, 1); if (P.heat >= 1 && P.hot <= 0) { P.hot = 1.3; Sfx.play('shHiss'); FX.word('Too hot!', P.x, P.y - 90, '#ffd0c0', 20); } if (turbo && !P.turbo) Sfx.play('shTurbo', P.id); P.turbo = turbo;
+    if (turbo && Math.random() < dt * 50) FX.sparks(P.x - 46, P.y - 14, 1, '#ffb04a', 3.14, 0.3, 260);
+    let tv = !on ? 0 : P.done || st.end ? 60 : P.hot > 0 ? 310 : turbo ? 650 : 455; if (ok) tv += clamp((O.x - P.x - 160) * 0.16, 0, 70); if (!P.air) P.v += (tv - P.v) * Math.min(1, dt * (turbo ? 1.9 : tv < 100 ? 2.4 : 1.1)); else if (turbo) P.v += 40 * dt;
+    const x0 = P.x; P.x += P.v * dt; for (const h of A.hoops) if (!h.got[P.id] && x0 <= h.x && P.x > h.x && Math.abs(P.y - 24 - h.y) < 62) { h.got[P.id] = 1; h.pop = 1; st.stat.hoops[P.id]++; gain(st, P, 1, '', h.x, h.y - 60); Sfx.play('shHoop'); FX.sparks(h.x, h.y, 14, '#ffc45a', 0, 0.9, 320); FX.ring(h.x, h.y, 60, '#ffe2a0', 5, 0.3); }
+    if (!P.air) {
+      const j = A.js.find(q => x0 <= q.lip && P.x > q.lip), g = ground(A, P.x); if (j) { let k = clamp(P.v / SS.V, 0.62, 1.3); const pop = P.hop > 0; if (k > 1) { k = 1 + (k - 1) * 0.35; P.v = SS.V * k; } P.air = { t: 0, j, spin: 0 }; P.vy = -j.vy * k * (pop ? 1.06 : 1); P.rot = ground(A, j.lip - 2).s; P.hop = 0; Sfx.play('shLaunch', j.i); if (pop) FX.word('Pop!', P.x, P.y - 90, '#ffffff', 18); FX.dust(P.x, P.y, -1, 8, 'rgba(230,200,160,0.8)'); if (!j.lit) { j.lit = st.clock; st.joy = Math.min(3, st.joy + 0.8); Cam.punch(0.02); } }
+      else if (P.hop > 0 && ok && !A.js.some(q => P.x > q.a - 60 && P.x < q.lip)) { P.hop = 0; P.air = { t: 0, spin: 0 }; P.vy = -210; Sfx.play('shHop'); } else { P.y = g.y; P.rot += norm(g.s - P.rot) * Math.min(1, dt * 14); P.vy = 0; }
+    } else {
+      const a = P.air, ix = (i.right ? 1 : 0) - (i.left ? 1 : 0); a.t += dt; P.vy += SS.G * dt; P.y += P.vy * dt; const to = Math.atan2(P.vy, Math.max(200, P.v)) / DEG; if (ix) P.av += (ix * SS.turn - P.av) * Math.min(1, dt * 9); else { P.av *= Math.exp(-dt * 7); P.rot += norm(to - P.rot) * Math.min(1, dt * 1.7); } P.rot += P.av * dt; a.spin += P.av * dt;
+      const g = ground(A, P.x), full = Math.floor((Math.abs(a.spin) + 75) / 360); if (full > (a.said || 0)) { a.said = full; Sfx.play('shFlip', full); FX.word(['', 'Flip!', 'Double!', 'Triple!', 'Four!', 'Five!'][Math.min(5, full)], P.x, P.y - 80, '#ffffff', 18 + full * 4); st.joy = Math.min(3, st.joy + 0.3); }
+      if (P.y >= g.y && P.vy > 0 || P.y > g.y + 60) touch(st, P, g, full);
     }
+    if (on && !P.done && P.x >= A.goal) { P.done = true; const first = !O.done; if (first) { gain(st, P, 2, 'First!', P.x, P.y - 110, true); A.late = 5; } FX.dust(P.x, P.y, 1, 14, 'rgba(230,200,160,0.8)'); Sfx.play('shCheer'); }
   }
-  function drawHalf(st, P) {
-    const t = st.t;
-    ctx.save(); ctx.translate(P.ox, 0);
-    ctx.beginPath(); ctx.rect(0, 0, 480, H); ctx.clip();
-    const k = st.si;
-    if (k === 0) drawRamp(st, P, t);
-    else if (k === 1) drawDive(st, P, t);
-    else if (k === 2) drawWalls(st, P, t, 0);
-    else if (k === 3) drawHoops(st, P, t);
-    else drawFinale(st, P, t);
-    ctx.restore();
-    // the judges' paddles for this hero
-    if (P.sc && st.judgeT >= 0) paddles(st, P);
-  }
-  function hero(P, x, y, o) { K.stunt(P.id, x, y, Object.assign({ look: 'show', face: 1, cape: 0.5 }, o)); if (P.gold) { ctx.fillStyle = C.gold; circle(x, y - PH - 6, 4); ctx.fill(); } }
-  function bike(x, y, rot, id) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot * DEG);
-    ctx.strokeStyle = '#2a2a34'; ctx.lineWidth = 4;
-    for (const wx of [-18, 18]) { ctx.beginPath(); ctx.arc(wx, 0, 9, 0, TAU); ctx.stroke(); }
-    ctx.fillStyle = id === 0 ? '#e8322a' : '#2a6ae8'; ctx.beginPath(); ctx.moveTo(-18, -2); ctx.lineTo(0, -14); ctx.lineTo(18, -2); ctx.lineTo(6, -2); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  // (art pass) props shared by the five stunts, painted once (RICH.pic)
-  function timber(c, x, y, w, h) {
-    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#9a8268'); g.addColorStop(0.5, '#7a6a5a'); g.addColorStop(1, '#5a4a3a');
-    c.fillStyle = g; c.fillRect(x, y, w, h);
-    c.strokeStyle = 'rgba(40,28,16,0.35)'; c.lineWidth = 0.8; c.beginPath(); for (let k = 0; k < h; k += 23) { c.moveTo(x + 2 + (k % 3), y + k); c.lineTo(x + 2 + (k % 3), y + k + 15); } c.stroke();
-    c.fillStyle = 'rgba(255,230,190,0.35)'; c.fillRect(x, y, 1.5, h);
-    for (let k = 20; k < h; k += 60) RICH.nail(c, x + w / 2, y + k, 1.2);
-    c.strokeStyle = '#3a2a1a'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  }
-  // a wooden launch kicker from xa (foot) up to its lip at xb, back down at xc (h tall), on the arena floor
-  function kicker(xa, xb, xc, h) {
-    RICH.pic('w36kick|' + h, xc - xa + 8, h + 8, c => {
-      c.translate(4 - xa, 4 - (SS.ground - h));
-      const y0 = SS.ground;
-      RICH.shadow(c, (xa + xc) / 2 + 4, y0, (xc - xa) / 2 + 4, 2.5, 0.25);
-      c.beginPath(); c.moveTo(xa, y0); c.lineTo(xb, y0 - h); c.lineTo(xc, y0); c.closePath();
-      c.save(); c.clip(); RICH.wood(c, xa, y0 - h, xc - xa, h, { col: '#8a7a6a', vert: true, bw: 9, seed: h, knots: 0.5, edge: false });
-      c.fillStyle = 'rgba(30,20,10,0.3)'; c.fillRect(xa, y0 - 4, xc - xa, 4); c.restore();
-      c.strokeStyle = '#5a3e20'; c.lineWidth = 3; c.beginPath(); c.moveTo(xa + 3, y0 - 1); c.lineTo(xb + 1, y0 - h + 2); c.stroke();
-      c.strokeStyle = '#f2c230'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(xa + 2, y0 - 2.5); c.lineTo(xb, y0 - h + 0.5); c.stroke();
-      c.fillStyle = '#9aa4b0'; c.fillRect(xb - 3, y0 - h - 1, 6, 4); c.fillStyle = '#ffffff'; c.fillRect(xb - 3, y0 - h - 1, 6, 1);
-      c.strokeStyle = '#3a2810'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(xa, y0); c.lineTo(xb, y0 - h); c.lineTo(xc, y0); c.stroke();
-    }, xa - 4, SS.ground - h - 4);
-  }
-  // a plank landing deck w wide and h tall on the floor: boards, battens, a chevron edge and a foam mat
-  function deck(x, w, h) {
-    RICH.pic('w36deck|' + w + '|' + h, w + 6, h + 6, c => {
-      c.translate(3, 3);
-      RICH.wood(c, 0, 0, w, h, { col: '#7a6a5a', boards: Math.max(2, Math.round(h / 10)), nails: true, seed: w, knots: 0.5 });
-      for (let bx = 20; bx < w; bx += 60) { c.fillStyle = 'rgba(30,20,10,0.35)'; c.fillRect(bx, 4, 5, h - 4); c.fillStyle = 'rgba(255,230,190,0.2)'; c.fillRect(bx, 4, 1, h - 4); }
-      c.save(); c.beginPath(); c.rect(0, 0, w, 4); c.clip(); c.fillStyle = '#f2c230'; c.fillRect(0, 0, w, 4); c.fillStyle = '#2a2a30'; for (let k = -4; k < w; k += 10) { c.beginPath(); c.moveTo(k, 4); c.lineTo(k + 5, 4); c.lineTo(k + 9, 0); c.lineTo(k + 4, 0); c.closePath(); c.fill(); } c.restore();
-      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, 0, w, 0.8);
-      c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, h - 3, w, 3);
-      c.strokeStyle = '#3a2810'; c.lineWidth = 1.2; c.strokeRect(0.5, 0.5, w - 1, h - 1);
-    }, x - 3, SS.ground - h - 3);
-  }
-  // the dive tower: two shaded steel uprights, ladder rungs with a lit top, cross bracing, feet
-  function diveTower(x, y) {
-    RICH.pic('w36divetower', 44, SS.ground - y + 6, c => {
-      c.translate(4 - x, -y);
-      const hgt = SS.ground - y;
-      c.strokeStyle = 'rgba(90,90,110,0.55)'; c.lineWidth = 1.5; c.beginPath(); for (let yy = y + 10; yy < SS.ground - 30; yy += 48) { c.moveTo(x + 6, yy); c.lineTo(x + 32, yy + 48); c.moveTo(x + 32, yy); c.lineTo(x + 6, yy + 48); } c.stroke();
-      for (const px of [x, x + 30]) { const g = c.createLinearGradient(px, 0, px + 12, 0); g.addColorStop(0, '#a89a8a'); g.addColorStop(0.5, '#7a6a5a'); g.addColorStop(1, '#4a3e32'); c.fillStyle = g; c.fillRect(px, y, px === x ? 12 : 6, hgt); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(px, y, 1.5, hgt); }
-      for (let yy = y + 6; yy < SS.ground; yy += 16) { c.fillStyle = '#9a8a7a'; c.fillRect(x + 12, yy, 22, 3); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 12, yy, 22, 1); c.fillStyle = 'rgba(30,20,10,0.35)'; c.fillRect(x + 12, yy + 3, 22, 1); }
-      for (let yy = y + 40; yy < SS.ground; yy += 80) RICH.rivet(c, x + 6, yy, 1.5, '#a8a8b4');
-      c.fillStyle = '#3a3a44'; c.fillRect(x - 4, SS.ground - 4, 20, 4); c.fillRect(x + 28, SS.ground - 4, 10, 4);
-    }, x - 4, y);
-  }
-  // the diving board (it rides up the tower): a planked board with a grip strip and a steel end cap
-  function board(x, y, w) {
-    RICH.pic('w36board|' + w, w + 2, 8, c => {
-      RICH.wood(c, 0, 0, w, 6, { col: '#a89a8a', boards: 1, seed: 4, knots: 0.3, edge: false });
-      c.fillStyle = '#4a8ad8'; c.fillRect(w * 0.45, 0, w * 0.5, 1.6);
-      c.fillStyle = '#6a6e7a'; c.fillRect(w - 4, 0, 4, 6); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, 0, w, 1);
-      c.strokeStyle = '#5a4a3a'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, w - 1, 5);
-    }, x, y);
-  }
-  // the dive tank: a glass-sided tank with steel corner posts and rivets; the water's surface moves live
-  function tank(x, w, t) {
-    RICH.pic('w36tank|' + w, w + 8, 68, c => {
-      c.translate(4, 4);
-      RICH.shadow(c, w / 2, 60, w / 2 + 4, 3, 0.25);
-      const g = c.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, '#4a7ab8'); g.addColorStop(1, '#1e3a6a'); c.fillStyle = g; c.fillRect(0, 0, w, 60);
-      c.strokeStyle = 'rgba(160,210,255,0.25)'; c.lineWidth = 1; c.beginPath(); for (let k = 0; k < 6; k++) { const yy = 18 + k * 7; c.moveTo(8, yy); c.quadraticCurveTo(w / 2, yy - 4, w - 8, yy); } c.stroke();
-      c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(10, 4); c.lineTo(26, 4); c.lineTo(14, 58); c.lineTo(4, 58); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.75)'; for (let k = 0; k < 7; k++) { c.beginPath(); c.arc(12 + RICH.r(9, k) * (w - 24), 20 + RICH.r(10, k) * 34, 1 + RICH.r(11, k) * 1.5, 0, TAU); c.fill(); }
-      c.strokeStyle = '#d8d8e0'; c.lineWidth = 4; c.strokeRect(0, 0, w, 60);
-      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-2, -2); c.lineTo(w + 2, -2); c.stroke();
-      c.strokeStyle = '#8a8e9a'; c.lineWidth = 1; c.strokeRect(-2, -2, w + 4, 64);
-      for (const cx of [0, w]) { c.fillStyle = '#b8bcc8'; c.fillRect(cx - 4, -3, 8, 66); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(cx - 4, -3, 1.5, 66); c.fillStyle = '#6a6e7a'; c.fillRect(cx + 2.5, -3, 1.5, 66); for (const ry of [6, 30, 54]) RICH.rivet(c, cx, ry, 1.3, '#a8acb8'); }
-    }, x - 4, SS.ground - 64);
-    ctx.fillStyle = '#6ab0e8'; ctx.fillRect(x + 4, SS.ground - 56, w - 8, 10 + Math.sin(t * 3) * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 10 + k * (w - 30) / 3 + Math.sin(t * 2 + k) * 4, SS.ground - 56, 12, 1.5);
-  }
-  function drawRamp(st, P, t) {
-    // runway and launch ramp, the prop buses, the landing deck and foam blocks
-    kicker(90, 120, 126, 50);
-    for (let b = 0; b < 4; b++) {
-      const bx = 170 + b * 44, crushed = P.onBus && Math.abs(P.x - bx - 20) < 30;
-      ctx.save(); ctx.translate(bx, SS.ground); ctx.rotate(K.wobble(b, t, 0.02));
-      K.flat(0, 0, 40, crushed ? 12 : 30, { paper: true, paint: (x, y, w, h) => {
-        // a painted school-bus flat: a lit roof line, a darker skirt, a black rub strip, glazed windows, wheel arches
-        ctx.fillStyle = '#e8b83a'; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#c8962a'; ctx.fillRect(x, y + h * 0.62, w, h * 0.38); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x, y, w, 1.5);
-        ctx.fillStyle = '#2a2a30'; ctx.fillRect(x, y + h * 0.55, w, Math.max(1, h * 0.07));
-        for (let q = 0; q < 3; q++) { const wx = x + 4 + q * 12, wh = Math.max(2, h * 0.3); ctx.fillStyle = '#5a7aa8'; ctx.fillRect(wx, y + 4, 8, wh); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(wx + 1, y + 4, 2, wh); ctx.fillStyle = 'rgba(20,30,60,0.35)'; ctx.fillRect(wx, y + 4 + wh - 1, 8, 1); }
-        ctx.fillStyle = '#1a1a22'; for (const ax of [x + 9, x + w - 9]) { ctx.beginPath(); ctx.arc(ax, y + h, Math.min(6, h * 0.35), Math.PI, 0); ctx.fill(); }
-        ctx.fillStyle = '#9a9aa4'; for (const ax of [x + 9, x + w - 9]) { ctx.beginPath(); ctx.arc(ax, y + h, Math.min(2.5, h * 0.15), Math.PI, 0); ctx.fill(); }
-        ctx.fillStyle = '#fff6c8'; ctx.fillRect(x + w - 3, y + h * 0.4, 3, Math.max(1, h * 0.12));
-      } });
-      ctx.restore();
+  function touch(st, P, g, full) {
+    const a = P.air; P.y = Math.min(P.y, g.y); P.av = 0;
+    if (g.soft) { // on top of the buses
+      if (g.i >= 0) g.j.sq[g.i] = Math.min(1, g.j.sq[g.i] + 0.6); P.air = { t: 0, spin: 0, j: a.j }; P.vy = -270; P.v = Math.max(330, P.v * 0.78); P.rot = norm(P.rot) * 0.4; st.stat.falls[P.id]++; Sfx.play('shCrunch'); FX.shards(P.x, P.y, 14, ['#c8a070', '#e8d0a0', '#e0523a'], 300); FX.smoke(P.x, P.y, 6, 'rgba(230,210,180,0.8)', 12); FX.word(['Crunch!', 'Cardboard!', 'Oof!'][Math.random() * 3 | 0], P.x, P.y - 80, '#ffffff', 22); Cam.kick(0, 6); return;
     }
-    deck(340, 140, 20);
-    text('PROP BUSES', 258, SS.ground + 18, 11, '#ffe7a8', 'center', 'body');
-    for (let m = 10; m <= 35; m += 5) { const mx = 120 + m * 9.4; ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(mx, SS.ground + 2, 2, 8); text(m + 'm', mx, SS.ground + 30, 10, '#d8d0e8', 'center', 'body'); }
-    // the rev dial
-    if (P.ph === 'rev') revDial(st, P, 60, 300);
-    const air = P.ph === 'air', y = P.y - 10;
-    bike(P.x, y, air ? P.rot : P.wheelie > 0 ? -25 : 0, P.id);
-    hero(P, P.x + (air ? 0 : -2), y - 4, { rot: (air ? P.rot : 0) * DEG, arms: 'fwd', s: 0.9, stun: P.bail && P.ph === 'landed' });
-    if (air) text('Flips: ' + P.flips, 240, 260, 16, '#ffffff', 'center', 'display');
+    const err = Math.abs(norm(P.rot - g.s)), T = a.t; P.air = null; if (!K0(P.id)) rumble(P.id, 0.2, 0.3, 90);
+    if (err > SS.land * (P.gold ? 1.35 : 1) && T > 0.3) { P.down = 1.05; P.vy = -230; P.v *= 0.62; P.y -= 2; st.stat.falls[P.id]++; Sfx.play('shWipe'); FX.hit(P.x, P.y - 14, { k: 1, col: '#ffe2b0' }); FX.shards(P.x, P.y, 10, ['#d8d8e0', '#ffd447', PCOL[P.id]], 340); FX.word(full ? 'Wipe-out!' : 'Whoops!', P.x, P.y - 90, '#ffd0c0', 28); fxShake(0.2); return; }
+    P.rot = g.s; Sfx.play('shLand2', full); FX.dust(P.x - 20, P.y, -1, 9, 'rgba(230,200,160,0.85)'); Cam.kick(0, 3 + full * 2); if (T < 0.45) return; const n = FLIPS[Math.min(5, full)], wy = P.y + (P.back ? -84 : 0); st.stat.flips[P.id] += full; if (n) gain(st, P, n, ['', 'Flip!', 'Double flip!', 'Triple flip!', 'Four flips!!', 'FIVE!!!'][Math.min(5, full)], P.x, wy - 110, full > 1); if (err < SS.clean) { gain(st, P, 1, 'Level!', P.x + 30, wy - (n ? 78 : 104)); P.heat = 0; P.v += 60; }
   }
-  function revDial(st, P, x, y) {
-    const b = { c: bandC(st, P), w: win(P, SS.band) };
-    ctx.fillStyle = 'rgba(10,10,20,0.8)'; ctx.beginPath(); ctx.arc(x, y, 46, Math.PI, 0); ctx.fill();
-    const ang = u => Math.PI + u * Math.PI;
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#5a5a6a'; ctx.beginPath(); ctx.arc(x, y, 36, Math.PI, 0); ctx.stroke();
-    ctx.strokeStyle = '#e8322a'; ctx.beginPath(); ctx.arc(x, y, 36, ang(b.c + b.w), 0); ctx.stroke();
-    ctx.strokeStyle = P.gold ? C.gold : '#5ae86a'; ctx.beginPath(); ctx.arc(x, y, 36, ang(b.c - b.w), ang(b.c + b.w)); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang(P.needle)) * 40, y + Math.sin(ang(P.needle)) * 40); ctx.stroke();
-    text('REV', x, y + 12, 12, '#ffffff', 'center', 'display');
-  }
-  function drawDive(st, P, t) {
-    // the tower with its ladder and height marks, the tank
-    diveTower(40, towerY(1) - 6);
-    for (const h of [0, 0.5, 1]) text(Math.round(10 + 20 * h) + 'm', 26, towerY(h), 10, '#d8d0e8', 'center', 'body');
-    const py = P.ph === 'climb' ? P.y : P.y0 || towerY(P.h);
-    board(52, py, 46);
-    tank(290, 130, t);
-    if (P.ph === 'climb') {
-      text(Math.max(0, P.clock).toFixed(1) + ' s', 240, 270, 22, P.clock < 1.5 ? '#ffb0a0' : '#ffffff', 'center', 'display');
-      hero(P, P.x, P.y, { arms: 'up' });
-    } else if (P.ph === 'air') {
-      hero(P, P.x, P.y + 12, { rot: P.rot * DEG, sy: P.tuck ? 0.7 : 1, arms: 'up', cape: 1 });
-      text('Turns: ' + P.turns, 240, 270, 16, '#ffffff', 'center', 'display');
-    } else if (P.ph === 'splash' || P.ph === 'done') { ctx.fillStyle = '#ffffff'; circle(P.x, SS.ground - 56, P.clean ? 8 : 16); ctx.fill(); }
-  }
-  function drawWalls(st, P, t, startX) {
-    // the lane scrolls: the hero is at lx 120
-    const off = P.rx - 120;
-    ctx.fillStyle = '#6a5a4a'; for (let x = -((off % 60) + 60) % 60; x < 480; x += 60) ctx.fillRect(x, SS.ground + 10, 30, 4);
-    for (const w of P.walls) {
-      const x = w.x - off;
-      if (x < -40 || x > 520) continue;
-      const vis = seen(P, w);
-      for (let k = 0; k < 3; k++) {
-        const y = SS.ground - 120 + k * 40;
-        if (w.res === 'smash' && k === w.fake) continue;
-        if (vis === null) RICH.pic('w36tarpblock', 24, 38, c => {
-          // a block under a grey tarp: folds, a rope tie, a tag: you can't tell what's under it yet
-          c.fillStyle = '#7a7a8a'; c.fillRect(0, 0, 24, 38);
-          const g = c.createLinearGradient(0, 0, 24, 0); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.4, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(20,20,40,0.25)'); c.fillStyle = g; c.fillRect(0, 0, 24, 38);
-          c.strokeStyle = 'rgba(40,40,60,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(8, 18, 5, 38); c.moveTo(16, 0); c.quadraticCurveTo(13, 20, 18, 38); c.stroke();
-          c.strokeStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.moveTo(6, 2); c.quadraticCurveTo(10, 18, 7, 36); c.stroke();
-          c.fillStyle = '#c8a870'; c.fillRect(0, 17, 24, 2.5); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 17, 24, 0.8);
-          c.fillStyle = '#ffffff'; c.font = '700 11px "Atkinson Hyperlegible", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 12, 9);
-          c.strokeStyle = '#4a4a5a'; c.lineWidth = 1.2; c.strokeRect(0.6, 0.6, 22.8, 36.8);
-        }, x, y);
-        else if (k === w.fake) { ctx.save(); ctx.translate(x + 12, y + 19); ctx.rotate(K.wobble(k + w.x, t, 0.05)); K.foam(-12, -19, 24, 38, { col: '#e8a0c8' }); ctx.restore(); }
-        else K.brick(x, y, 24, 38);
-      }
-      if (vis !== null && !w.res) K.realTag(x + 12, SS.ground - 128, 40, 0.6);
-    }
-    const fx = P.finishX - off;
-    if (fx < 500) { ctx.fillStyle = '#ffffff'; for (let y = SS.ground - 120; y < SS.ground; y += 20) { ctx.fillRect(fx, y, 10, 10); ctx.fillRect(fx + 10, y + 10, 10, 10); } }
-    const pose = P.stance === 0 ? { arms: 'up' } : P.stance === 2 ? { sy: 0.6, arms: 'fwd' } : { arms: 'fwd' };
-    hero(P, 120, P.y, Object.assign({ stun: P.stop > 0, cape: 0.8 }, pose));
-    if (st.si === 2) text('Walls: ' + P.smashed + ' / 8   Streak ' + P.streak, 240, 260, 15, '#ffffff', 'center', 'display');
-  }
-  function drawHoops(st, P, t) {
-    // the trampoline, the hoops of (silk) fire, the centre cross
-    RICH.pic('w36tramp', 152, SS.ground - SS.bed + 12, c => {
-      // a stunt trampoline: a padded blue frame, springs to a black bed with a sheen, steel legs on feet
-      c.translate(6, 4);
-      RICH.shadow(c, 70, SS.ground - SS.bed, 72, 4, 0.25);
-      for (const lx of [6, 128]) { const g = c.createLinearGradient(lx, 0, lx + 6, 0); g.addColorStop(0, '#8a8e9a'); g.addColorStop(1, '#3a3e4a'); c.fillStyle = g; c.fillRect(lx, 8, 6, SS.ground - SS.bed - 8); c.fillStyle = '#2a2a34'; c.fillRect(lx - 3, SS.ground - SS.bed - 3, 12, 3); }
-      c.strokeStyle = '#5a5e6a'; c.lineWidth = 2; c.beginPath(); c.moveTo(12, 12); c.lineTo(128, SS.ground - SS.bed - 4); c.moveTo(128, 12); c.lineTo(12, SS.ground - SS.bed - 4); c.stroke();
-      c.fillStyle = '#2a6ae8'; RICH.rr(c, 0, 0, 140, 8, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(2, 0.5, 136, 1.5); c.fillStyle = '#1a4aa8'; c.fillRect(0, 5.5, 140, 2.5);
-      c.fillStyle = '#1a1a22'; c.fillRect(14, 1, 112, 4); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(20, 1.2, 70, 1);
-      c.strokeStyle = '#c8ccd6'; c.lineWidth = 0.8; c.beginPath(); for (let x = 4; x < 14; x += 2.5) { c.moveTo(x, 2); c.lineTo(x + 1.2, 5); } for (let x = 127; x < 137; x += 2.5) { c.moveTo(x, 2); c.lineTo(x + 1.2, 5); } c.stroke();
-      c.strokeStyle = '#0e2a6a'; c.lineWidth = 1; RICH.rr(c, 0, 0, 140, 8, 3); c.stroke();
-    }, 164, SS.bed - 4);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(236, SS.bed - 2, 8, 4);
-    for (let k = 0; k < 5; k++) {
-      const h = hoopPos(st, k), y = SS.bed - h.h;
-      ctx.strokeStyle = P.lit[k] ? '#ffd86a' : '#8a8a9a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(h.x, y, SS.hoopR + 6, 8, 0, 0, TAU); ctx.stroke();
-      for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + t * 2; ctx.fillStyle = q % 2 ? '#ff9a3a' : '#ffd86a'; ctx.beginPath(); ctx.ellipse(h.x + Math.cos(a) * (SS.hoopR + 6), y + Math.sin(a) * 8 - 6, 4, 8 + Math.sin(t * 12 + q) * 3, 0, 0, TAU); ctx.fill(); }
-      if (P.lit[k]) text('★', h.x, y - 22, 14, C.gold, 'center', 'display');
-    }
-    hero(P, P.x, P.y, { rot: P.wob > 0 ? Math.sin(t * 30) * 0.3 : 0, sy: P.pike ? 0.75 : 1, arms: P.pike ? 'fwd' : 'up', cape: Math.min(1, Math.abs(P.vy) / 600) });
-    text('Hoops: ' + P.lit.filter(Boolean).length + ' / 5' + (P.ph === 'finish' ? '   Land on the cross!' : ''), 240, 260, 15, '#ffffff', 'center', 'display');
-  }
-  function drawFinale(st, P, t) {
-    if (P.ph === 'rev' || P.ph === 'go' || P.ph === 'air') {
-      kicker(70, 90, 96, 30);
-      deck(150, 330, 30);
-      if (P.ph === 'rev') revDial(st, P, 60, 300);
-      bike(P.x, P.y - 10, P.ph === 'air' ? P.rot : 0, P.id);
-      hero(P, P.x, P.y - 14, { rot: (P.ph === 'air' ? P.rot : 0) * DEG, arms: 'fwd', s: 0.9 });
-    } else if (P.ph === 'walls') drawWalls(st, P, t, 0);
-    else {
-      RICH.pic('w36finalepost', 16, 234, c => { c.translate(3, 4); timber(c, 0, 0, 10, 230); }, 287, SS.ground - 234);
-      tank(360, 110, t);
-      const hy = SS.ground - 170;
-      ctx.strokeStyle = '#ffd86a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(350, hy, 10, 30, 0, 0, TAU); ctx.stroke();
-      for (let q = 0; q < 5; q++) { ctx.fillStyle = q % 2 ? '#ff9a3a' : '#ffd86a'; circle(350 + Math.sin(t * 10 + q) * 4, hy - 30 + q * 15, 5); ctx.fill(); }
-      if (P.ph !== 'splash' && P.ph !== 'done') hero(P, P.x, P.y, { rot: P.rot * DEG, arms: 'up', cape: 1 });
-    }
-    text('Clock: ' + P.clock.toFixed(1) + ' s', 240, 260, 15, '#ffffff', 'center', 'display');
-  }
-  function paddles(st, P) {
-    const x0 = P.ox + 240 - 90, y = 300;
-    ctx.fillStyle = 'rgba(10,10,20,0.75)'; rr(x0 - 10, y - 58, 200, 128, 12); ctx.fill();
-    text(P.sc.label, x0 + 90, y - 40, 14, '#ffffff', 'center', 'body');
-    const vals = [P.sc.n, P.sc.s, P.sc.f], names = ['NUMBER', 'STYLE', 'FINISH'];
-    for (let k = 0; k < 3; k++) {
-      const up = st.judgeT > 0.45 * (k + 1), x = x0 + 30 + k * 60;
-      ctx.fillStyle = up ? '#ffffff' : '#5a5a6a'; rr(x - 22, y - 26, 44, 40, 6); ctx.fill();
-      ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 3, y + 14, 6, 18);
-      if (up) text(String(vals[k]), x, y - 6, 24, vals[k] >= 9 ? '#d8a020' : '#2a2a34', 'center', 'display');
-      text(names[k], x, y + 42, 9, '#d8d0e8', 'center', 'body');
-    }
-    if (st.judgeT > 1.6) text('TOTAL ' + P.sc.tot, x0 + 90, y + 60, 18, P.sc.tot === 30 ? C.gold : '#ffe58a', 'center', 'display');
-  }
-  function draw(st) {
-    drawArena(st);
-    for (const P of st.pl) drawHalf(st, P);
-    // the tyre wall down the middle
-    // (art pass, 2nd look) stacked tyres: rubber with a lit shoulder, tread blocks round the rim, a sidewall ring and
-    // lettering nicks, a painted steel rim in the middle (one cached tyre, copied down the stack)
-    for (let y = 240; y < SS.ground + 10; y += 22) RICH.pic('w36tyre', 30, 24, c => {
-      const cx = 15, cy = 12;
-      c.fillStyle = '#0e0e12'; c.beginPath(); c.ellipse(cx, cy, 14.5, 11.5, 0, 0, TAU); c.fill();
-      const g = c.createLinearGradient(0, 0, 0, 24); g.addColorStop(0, '#3a3a44'); g.addColorStop(0.5, '#1a1a20'); g.addColorStop(1, '#0e0e12');
-      c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, 14, 11, 0, 0, TAU); c.fill();
-      c.fillStyle = '#0a0a0e'; for (let q = 0; q < 18; q++) { const a = q * TAU / 18; c.fillRect(cx + Math.cos(a) * 12.4 - 1, cy + Math.sin(a) * 9.6 - 1, 2, 2); }
-      c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(cx, cy, 13, 10, 0, Math.PI * 1.1, Math.PI * 1.75); c.stroke();
-      c.strokeStyle = 'rgba(120,120,135,0.45)'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(cx, cy, 9.5, 7.2, 0, 0, TAU); c.stroke();
-      c.fillStyle = 'rgba(200,200,210,0.35)'; for (let q = 0; q < 5; q++) { const a = -2.4 + q * 0.25; c.fillRect(cx + Math.cos(a) * 11 - 0.5, cy + Math.sin(a) * 8.4 - 0.5, 1.2, 1.2); }
-      c.fillStyle = '#9aa2ae'; c.beginPath(); c.ellipse(cx, cy, 6, 4, 0, 0, TAU); c.fill();
-      c.fillStyle = '#3a3a44'; c.beginPath(); c.ellipse(cx, cy + 0.6, 4.4, 2.8, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(cx - 4, cy - 3.4, 3, 1);
-    }, W / 2 - 15, y - 12);
-    // the camera-flash wave
-    if (st.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (st.flash * 0.7).toFixed(2) + ')'; ctx.fillRect(0, 0, W, H); }
-    K.drawParts(st, 0);
+  const bikes = (list, boom) => ({
+    init(st) { st.a = Object.assign(track(COURSE[list]), { boom: boom ? { x: SS.X0 - 760, v: 0, t: 0, n: 0 } : null, late: 99 }); const back = st.round % 2 ? 1 : 0; for (const P of st.P) Object.assign(P, { x: SS.X0 - (P.id === back ? 30 : 0), y: SS.GY, v: 0, vy: 0, rot: 0, av: 0, air: null, down: 0, heat: 0, hot: 0, hop: 0, whl: 0, back: P.id === back, done: false, toast: 0 }); },
+    step(st, dt, on) {
+      const A = st.a; for (const P of st.P) bike(st, P, dt, on); for (const j of A.js) for (let i = 0; i < j.sq.length; i++) if (j.k === 'fire') j.sq[i] = 0; for (const h of A.hoops) if (h.pop) h.pop = Math.max(0, h.pop - dt * 2.4);
+      const [a, b] = st.P; if (Math.abs(a.x - b.x) > 1150) { const l = a.x < b.x ? a : b, f = a.x < b.x ? b : a; if (!l.air && l.down <= 0) l.x = f.x - 1150; }
+      if (A.boom) blast(st, dt, on); if (on && !st.end) { A.late -= a.done || b.done ? dt : 0; if (a.done && b.done || A.late <= 0) finish(st); }
+    },
+    aim(st) { const [a, b] = st.P, e = st.end && st.end.w >= 0 && st.end.t > 0.4 && st.P[st.end.w], lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x), top = Math.min(a.y, b.y, SS.GY - 60), z = clamp(Math.min(W / (hi - lo + 760), H / (SS.GY + 96 - top + 200)), 0.48, 0.96); if (e) return { x: e.x + 20, y: SS.GY - 14, z: 0.96, k: 4 }; return { x: (lo + hi) / 2 + (st.a.boom ? 40 : 136) / z, y: SS.GY + 100 - H / z / 2, z }; },
+  });
+  // the finale: everything they have passed goes up
+  function blast(st, dt, on) {
+    const A = st.a, B = A.boom, lead = Math.max(st.P[0].x, st.P[1].x), last = Math.min(st.P[0].x, st.P[1].x); if (!on) return; B.t += dt; const far = last - 330 - B.x; B.v = B.t < 1 || st.end ? 0 : clamp(450 + far * 1.8, 330, 780); B.x = Math.min(A.goal - 460, Math.max(B.x + B.v * dt, lead - 1300)); B.n -= dt;
+    if (B.n <= 0 && B.t > 1) { B.n = rnd(0.2, 0.42); const x = B.x + rnd(-240, 110), y = SS.GY - rnd(60, 380); FX.boom(x, y, rnd(1, 1.9)); Sfx.play('shBoom', clamp(1 - far / 900, 0.3, 1)); fxShake(0.1 + clamp(-far / 300, 0, 1) * 0.2); }
+    for (const j of A.js) if (j.lit) j.at.forEach((x, i) => { j.fly = j.fly || j.at.map(() => 0); if (j.fly[i] || j.k === 'fire' || st.clock - j.lit < 0.35 + i * 0.3) return; j.fly[i] = st.clock; FX.boom(x, SS.GY - 50, 1.5); FX.shards(x, SS.GY - 60, 12, ['#ffd447', '#e0523a', '#3a2a34'], 420); Sfx.play('shBoom', 0.9); fxShake(0.2); });
+    for (const P of st.P) { P.toast = Math.max(0, P.toast - dt); if (P.x < B.x + 30 && B.t > 1.5 && !P.toast && !P.done && !st.end) { P.toast = 3; P.down = 0; P.air = { t: 0, spin: 0 }; P.vy = -430; P.v = 700; P.rot = -20; P.pts = Math.max(0, P.pts - 1); st.stat.falls[P.id]++; Sfx.play('shBoom', 1.2); FX.boom(P.x - 30, P.y - 20, 1.6); FX.word('Toasted! -1', P.x, P.y - 120, '#ffb090', 30); } }
   }
 
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const Pr = K.prompter(st);
-    // the announcer's line, under the big screen (the round pill has the top)
-    const m = st.msg;
-    if (m && m.t < m.life) {
-      const str = (m.gold ? '★ ' : '') + m.text;
-      ctx.font = K.FONT(14); const w = Math.min(W - 40, ctx.measureText(str).width + 30);
-      ctx.globalAlpha = clamp((m.life - m.t) * 3, 0, 1);
-      ctx.fillStyle = 'rgba(10,10,20,0.85)'; rr(W / 2 - w / 2, 192, w, 26, 13); ctx.fill();
-      if (m.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.stroke(); }
-      text(str, W / 2, 205, 14, m.gold ? C.gold : m.col || '#ffffff', 'center', 'body');
-      ctx.globalAlpha = 1;
+  /* ---------- 2: the dive ---------- */
+  const DIVES = [460, 720, 980, 1290], LAST = DIVES.length - 1, bx = id => SS.CX + (id ? 268 : -268), tx = id => SS.CX + (id ? 118 : -118);
+  function stars(st) { const A = st.a, h = DIVES[A.k], n = 2 + A.k; A.stars = []; for (const id of [0, 1]) for (let i = 0; i < n; i++) A.stars.push({ id, x: lerp(bx(id), tx(id), 0.3 + 0.6 * i / n) + (i & 1 ? 46 : -34) * (id ? -1 : 1), y: SS.WY - h + 130 + (h - 300) * (i + 0.5) / n, got: 0 }); }
+  const dive = {
+    init(st) { st.a = { k: 0, ph: 'up', t: 0, y: SS.WY - 200, stars: [], waves: [] }; for (const P of st.P) Object.assign(P, { x: bx(P.id), y: SS.WY - 200, vx: 0, vy: 0, rot: 0, av: 0, load: 0, s: 'board', wet: 0, spin: 0 }); stars(st); },
+    step(st, dt, on) {
+      const A = st.a; A.t += on ? dt : 0; for (const P of st.P) P.pop = Math.max(0, P.pop - dt * 3); for (const w of A.waves) w.t += dt; A.waves = A.waves.filter(w => w.t < 1.6);
+      if (A.ph === 'up') { const top = SS.WY - DIVES[A.k]; if (on) A.y += (top - A.y) * Math.min(1, dt * 3.4); for (const P of st.P) { P.x = bx(P.id); P.y = A.y; P.rot = 0; P.s = 'board'; P.load = 0; P.idle = 0; } if (on && Math.abs(top - A.y) < 5) { A.y = top; A.ph = 'go'; A.t = 0; Sfx.play('shRoll'); if (A.k === LAST) HUD.say('The last one, from the very top!', 2.4); } return; }
+      if (A.ph === 'go') { for (const P of st.P) diver(st, P, dt, on); if (st.P.every(P => P.s === 'wet' && P.wet > 0.9)) { A.t = 0; if (A.k === LAST) { A.ph = 'done'; finish(st); } else { A.ph = 'up'; A.k++; stars(st); } } } else for (const P of st.P) diver(st, P, dt, on);
+    },
+    aim(st) { const [a, b] = st.P, A = st.a, lo = Math.max(a.y, b.y), hi = Math.min(a.y, b.y), z = clamp(H / (Math.abs(lo - hi) + 460), 0.6, 1), deep = st.P.every(P => P.s === 'wet'), e = st.end && st.end.t > 0.4, y = deep ? SS.WY - (e ? 10 : 150) : (lo + hi) / 2 + (a.vy + b.vy) * 0.09 - 30; return { x: SS.CX, y: Math.min(y, SS.WY + (e ? 250 : 104) - H / z / 2), z, k: A.ph === 'up' ? 2.4 : 7 }; },
+  };
+  function diver(st, P, dt, on) {
+    const A = st.a, p = G.players[P.id], ok = on && !st.end, i = ok ? p.input : NOIN, d = P.id ? -1 : 1;
+    if (P.s === 'board') {
+      P.idle += dt; const auto = P.idle > 5; if (i.act || auto) { if (!P.load) Sfx.play('shBend'); P.load += dt / 0.8; P.x = bx(P.id); } const go = P.load > 0 && (!i.act && !auto || P.load > 1.3); P.y = A.y + 26 * ease(Math.min(1, P.load)); if (!go) return;
+      const l = Math.min(1, P.load) * (P.load > 1.29 ? 0.6 : 1); P.s = 'air'; P.vy = -(150 + 230 * l); const fall = (-P.vy + Math.sqrt(P.vy * P.vy + 2 * SS.G * (SS.WY - A.y))) / SS.G; P.vx = (tx(P.id) - P.x) / fall; P.spin = 0; P.rot = 0; P.y = A.y - 2; P.load = 0; P.said = 0; Sfx.play('shBoing', l); FX.word(l > 0.85 ? 'Boing!' : 'Hup!', P.x, P.y - 70, '#ffffff', 22); return;
     }
-    if (!G.match || G.match.phase !== 'live') {
-      if (st.c && (G.match.phase === 'ready' || G.match.phase === 'count')) {
-        ctx.fillStyle = 'rgba(10,10,20,0.8)'; rr(W / 2 - 300, 372, 600, 34, 10); ctx.fill();
-        text(st.c.tip, W / 2, 389, 14, '#ffffff', 'center', 'body');
-      }
-      return;
+    if (P.s === 'air') {
+      P.vy += SS.G * dt; const ix = (i.right ? 1 : 0) - (i.left ? 1 : 0); P.vx += (ix * 150 - (ix ? P.vx * 0.6 : 0)) * dt * 2; P.x += P.vx * dt; P.y += P.vy * dt; P.tuck = i.act; P.av += ((i.act ? 640 : 74) - P.av) * Math.min(1, dt * (i.act ? 7 : 9)); P.rot += P.av * d * dt; P.spin += P.av * dt; const n = Math.floor((P.spin + 30) / 360); if (n > P.said) { P.said = n; Sfx.play('shFlip', n); }
+      for (const s of A.stars) if (!s.got && s.id === P.id && Math.hypot(s.x - P.x, s.y - P.y + 26) < 48) { s.got = 1; gain(st, P, 1, '', s.x, s.y - 20); FX.glint(s.x, s.y, '#fff2b0', 18); }
+      if (P.y < SS.WY + 6) return; const a = ((P.rot % 180) + 180) % 180, err = Math.min(a, 180 - a), g = P.gold ? 1.35 : 1, turns = Math.floor((P.spin + 40) / 360), X = P.x; P.s = 'wet'; P.wet = 0; P.vy *= 0.4; A.waves.push({ x: X, t: 0, k: err > 30 * g ? 1.8 : err > 12 * g ? 1 : 0.5 });
+      if (err > 30 * g) { st.stat.falls[P.id]++; Sfx.play('shFlop'); FX.splash(X, SS.WY, 6, '#ffffff'); FX.splash(X, SS.WY, 4, '#a8f0f4'); FX.word('SPLAT!', X, SS.WY - 90, '#ffd0c0', 40); fxShake(0.25); Cam.kick(0, 9); return; }
+      Sfx.play('shPlunge'); FX.splash(X, SS.WY, err < 12 * g ? 1.6 : 3, '#ffffff'); st.stat.flips[P.id] += turns; if (turns) gain(st, P, turns, turns + (turns > 1 ? ' turns' : ' turn'), X, SS.WY - 130, turns > 2); gain(st, P, err < 12 * g ? 3 : 2, err < 12 * g ? 'Like a needle!' : 'Clean!', X, SS.WY - 90, err < 12 * g); if (Math.abs(X - tx(P.id)) < 30) gain(st, P, 1, 'Bullseye!', X, SS.WY - 50); return;
     }
-    for (const P of st.pl) {
-      if (P.done) continue;
-      const id = P.id, pl = plan(st, id), x = P.ox + 240;
-      let s = null, col = C.gold, pulse = false;
-      if (P.ph === 'rev') { s = P.held ? 'Let go in the green!' : 'HOLD ' + K.key(id, 'act') + ' to rev'; pulse = P.held && Math.abs(P.needle - pl.band.c) < pl.band.w; }
-      else if (P.ph === 'air' && st.si !== 1) { s = 'Spin ' + K.key(id, 'left') + K.key(id, 'right') + ', land level!'; col = '#ffffff'; }
-      else if (P.ph === 'climb' && st.si === 1) s = 'Climb ' + K.key(id, 'up') + ', jump ' + K.key(id, 'act');
-      else if (P.ph === 'air' && st.si === 1) { s = angErr(P.rot) < 15 ? 'Straight! Hold ' + K.key(id, 'up') : 'Turn ' + K.key(id, 'left') + K.key(id, 'right') + ', straighten ' + K.key(id, 'up'); col = '#ffffff'; }
-      else if (pl.wall && pl.wall.fake !== null && pl.wall.d < 200) { s = 'Go ' + PANEL[pl.wall.fake] + '! ' + (pl.wall.fake === 0 ? K.key(id, 'up') : pl.wall.fake === 2 ? K.key(id, 'down') : '') + ' + ' + K.key(id, 'act'); pulse = pl.wall.eta < win(P, SS.chargeWin); }
-      else if (P.ph === 'bounce' || P.ph === 'finish') { s = P.ph === 'finish' ? 'Land on the cross!' : 'Press ' + K.key(id, 'act') + ' as you land'; pulse = P.y > SS.bed - 40 && P.vy > 0; col = P.ph === 'finish' ? '#ffffff' : C.gold; }
-      else if (P.ph === 'dive') { s = 'Straighten ' + K.key(id, 'up') + ' for the hoop and the tank!'; col = '#ffffff'; }
-      Pr.say(id, s, x, 300, col, pulse);
-    }
+    P.wet += dt; P.vy *= Math.exp(-dt * 4); P.y = SS.WY + 40 * Math.exp(-P.wet * 3) + (P.wet > 0.5 ? 12 : 26); P.rot = 0;
   }
 
+  /* ---------- 3: the aeroplanes ---------- */
+  const barn = { x: SS.AX + SS.AW * 0.5, w: 128, h: 118 };
+  function balloon(st, first) { const A = st.a, gold = !first && A.goldT <= 0; if (gold) A.goldT = 6.5; A.bal.push({ x: SS.AX + rnd(90, SS.AW - 90), y: first ? rnd(SS.AT + 120, SS.GY - 170) : SS.GY + 40, v: rnd(26, 50) * (gold ? 1.5 : 1), k: gold ? 4 : Math.random() * 4 | 0, w: rnd(0, 6) }); }
+  const planes = {
+    init(st) { st.a = { bal: [], goldT: 4, next: 0, smash: 0 }; for (let i = 0; i < 9; i++) balloon(st, true); for (const P of st.P) Object.assign(P, { x: SS.AX + (P.id ? SS.AW - 190 : 190), y: SS.GY - 330, a: P.id ? Math.PI : 0, v: 300, roll: P.id ? -1 : 1, boost: 1, dizzy: 0, rib: [], cut: 0, barnT: 0, inb: 0, prop: 0 }); },
+    step(st, dt, on) {
+      const A = st.a; if (on) { A.goldT -= dt; A.next -= dt; if (A.next <= 0 && A.bal.length < 11) { A.next = 0.7; balloon(st); } } for (const b of A.bal) { b.y -= b.v * dt; b.x += Math.sin(st.clock * 0.9 + b.w) * 14 * dt; if (b.y < SS.AT - 60) b.gone = 1; } A.smash = Math.max(0, A.smash - dt); A.bonk = Math.max(0, (A.bonk || 0) - dt); for (const P of st.P) pilot(st, P, dt, on); A.bal = A.bal.filter(b => !b.gone);
+      const [a, b] = st.P; if (on && !st.end && Math.hypot(a.x - b.x, a.y - b.y) < 54 && a.dizzy <= 0 && b.dizzy <= 0 && !(A.bonk > 0)) { const q = Math.atan2(b.y - a.y, b.x - a.x); A.bonk = 1.6; a.dizzy = b.dizzy = 0.7; a.a = q + Math.PI; b.a = q; a.v = b.v = 330; a.kx = -Math.cos(q) * 620; a.ky = -Math.sin(q) * 620; b.kx = -a.kx; b.ky = -a.ky; Sfx.play('shClonk'); FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2, { k: 1.1, col: '#ffe2b0' }); FX.word('BONK!', (a.x + b.x) / 2, (a.y + b.y) / 2 - 60, '#ffffff', 34); fxShake(0.2); }
+    },
+    aim(st) { const [a, b] = st.P, z = 0.655, vw = W / z, vh = H / z; return { x: clamp((a.x + b.x) / 2, SS.AX + vw / 2 - 20, SS.AX + SS.AW - vw / 2 + 20), y: clamp((a.y + b.y) / 2, SS.GY + 60 - vh / 2 - 60, SS.GY + 60 - vh / 2), z }; },
+  };
+  function pilot(st, P, dt, on) {
+    const A = st.a, p = G.players[P.id], ok = on && !st.end && P.dizzy <= 0, i = ok ? p.input : NOIN, O = st.P[1 - P.id]; P.pop = Math.max(0, P.pop - dt * 3); P.dizzy = Math.max(0, P.dizzy - dt); P.barnT = Math.max(0, P.barnT - dt); P.prop += dt * (P.turbo ? 60 : 36); if (P.cut > 0 && (P.cut -= dt) <= 0) P.rib = [];
+    const ix = (i.right ? 1 : 0) - (i.left ? 1 : 0), iy = (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0); let to = ix || iy ? Math.atan2(iy, ix) : null, rate = 4; P.turbo = ok && i.act && P.boost > 0; if (P.turbo && !P.was) Sfx.play('shTurbo', P.id); P.was = P.turbo; P.boost = clamp(P.boost + (P.turbo ? -0.42 : 0.2) * dt, 0, 1);
+    // the edge of the show turns them round, the ground lets nobody through
+    const L = SS.AX + 70, R = SS.AX + SS.AW - 70; if (P.x < L && Math.cos(P.a) < 0.3 || P.x > R && Math.cos(P.a) > -0.3) { to = Math.atan2(P.y < SS.AT + 260 ? 0.5 : -0.5, P.x < L ? 1 : -1); rate = 6; } if (P.y < SS.AT + 40 && Math.sin(P.a) < 0.2) { to = Math.atan2(0.7, Math.cos(P.a) < 0 ? -1 : 1); rate = 6; }
+    if (P.dizzy > 0) { P.a += dt * 13; if (P.dizzy - dt <= 0 && P.kx) P.a = Math.atan2(P.ky, P.kx); } else if (to !== null) { const d = angDiff(to, P.a); P.a += clamp(d, -rate * dt, rate * dt); } P.v += ((P.turbo ? 490 : 305) + Math.sin(P.a) * 60 - P.v) * Math.min(1, dt * 2.6); const px = P.x, f = P.dizzy > 0 ? 0.15 : 1; P.x = clamp(P.x + (Math.cos(P.a) * P.v * f + (P.kx || 0)) * dt, SS.AX - 20, SS.AX + SS.AW + 20); P.y += (Math.sin(P.a) * P.v * f + (P.ky || 0)) * dt; P.kx = (P.kx || 0) * Math.exp(-dt * 2.4); P.ky = (P.ky || 0) * Math.exp(-dt * 2.4); P.roll += ((Math.cos(P.a) >= 0 ? 1 : -1) - P.roll) * Math.min(1, dt * 7);
+    if (P.y > SS.GY - 34) { P.y = SS.GY - 34; if (Math.sin(P.a) > 0) { const hard = Math.sin(P.a) > 0.5; P.a = Math.atan2(hard ? -0.55 : -0.12, Math.cos(P.a) < 0 ? -1 : 1); if (hard) { Sfx.play('shHop'); FX.dust(P.x, SS.GY, 0, 10, 'rgba(230,210,150,0.8)'); P.v *= 0.8; } } if (Math.random() < dt * 14) FX.dust(P.x, SS.GY, 0, 2, 'rgba(230,210,150,0.7)'); }
+    // the barn: low through the doors is daring, anything else is a roof
+    const db = P.x - barn.x, in0 = Math.abs(px - barn.x) < barn.w, in1 = Math.abs(db) < barn.w; if (in1 && P.y > SS.GY - 196 && P.dizzy <= 0) { if (P.y > SS.GY - barn.h) { if (!in0) { P.inb = Math.sign(px - barn.x); A.smash = 0.9; Sfx.play('shCrunch'); FX.shards(P.x, P.y, 16, ['#c8452c', '#f4e4c0', '#8a5a34'], 420); st.joy = Math.min(3, st.joy + 0.6); } P.y = clamp(P.y, SS.GY - barn.h + 24, SS.GY - 30); P.a = Math.cos(P.a) >= 0 ? 0 : Math.PI; } else if (!P.inb) { P.y = SS.GY - 200; P.a = Math.atan2(-0.8, Math.cos(P.a)); P.dizzy = 0.35; Sfx.play('shClonk'); FX.word('Bonk!', P.x, P.y - 40, '#ffffff', 22); } else P.y = SS.GY - barn.h + 24; }
+    if (P.inb && !in1) { if (Math.sign(db) !== P.inb) { if (P.barnT <= 0) { P.barnT = 5; gain(st, P, 3, 'Through the barn!', P.x, P.y - 80, true); st.stat.flips[P.id]++; Cam.punch(0.03); } A.smash = 0.9; FX.shards(P.x, P.y, 18, ['#c8452c', '#f4e4c0', '#8a5a34'], 460); FX.leaves(P.x, P.y, 14, ['#e8c84a', '#f4e08a']); Sfx.play('shCrunch'); } P.inb = 0; }
+    // the ribbon behind it
+    const tail = [P.x - Math.cos(P.a) * 74, P.y - Math.sin(P.a) * 74]; if (P.cut <= 0) { const f = P.rib[0]; if (!f || Math.hypot(f[0] - tail[0], f[1] - tail[1]) > 13) { P.rib.unshift(tail); if (P.rib.length > 15) P.rib.pop(); } }
+    if (!on || st.end) return; for (const b of A.bal) if (!b.gone && Math.hypot(b.x - P.x, b.y - P.y) < 50) { b.gone = 1; const g = b.k === 4; gain(st, P, g ? 3 : 1, '', b.x, b.y - 26, g); st.stat.hoops[P.id]++; Sfx.play('shPop', g ? 1 : 0); FX.shards(b.x, b.y, g ? 20 : 9, g ? ['#ffd447', '#fff6c8'] : ['#f0563a', '#ffc53d', '#5fc06a', '#f08ab0'][b.k], 300); FX.ring(b.x, b.y, g ? 70 : 40, '#ffffff', 4, 0.25); }
+    if (O.cut <= 0 && P.dizzy <= 0) for (let k = 3; k < O.rib.length; k++) if (Math.hypot(O.rib[k][0] - P.x, O.rib[k][1] - P.y) < 30) { O.cut = 5; O.loose = O.rib.slice(k).map(q => q.slice()); O.rib = O.rib.slice(0, 2); O.looseT = 1.6; gain(st, P, 2, 'Snip!', P.x, P.y - 50); st.stat.cuts[P.id]++; Sfx.play('shSnip'); break; }
+  }
+
+  /* ---------- 4: the trampoline ---------- */
+  const HOOPS = [[-430, 250, 1], [-215, 330, 1], [215, 330, 1], [430, 250, 1], [0, 430, 2], [-330, 520, 2], [330, 520, 2], [-150, 660, 3], [150, 660, 3], [0, 790, 3]];
+  const light = (A, not) => { const c = A.hoops.filter(h => !h.lit && h !== not && h.wait <= 0), h = c[Math.random() * c.length | 0]; if (h) { h.lit = 1; h.pop = 1; } };
+  const bounce = {
+    init(st) { st.a = { hoops: HOOPS.map(([x, y, n]) => ({ x: SS.BX + x, y: SS.BY - y, n, lit: 0, wait: 0, pop: 0 })), dent: [] }; for (const i of [0, 3, 4, 7]) st.a.hoops[i].lit = 1; for (const P of st.P) Object.assign(P, { x: SS.BX + (P.id ? 150 : -150), y: SS.BY, vx: 0, vy: 0, pow: 760, tap: 0, slam: false, late: 0, rot: 0, fl: 0, landT: 9 }); },
+    step(st, dt, on) {
+      const A = st.a; for (const h of A.hoops) { h.wait = Math.max(0, h.wait - dt); h.pop = Math.max(0, h.pop - dt * 2); } for (const d of A.dent) d.t += dt; A.dent = A.dent.filter(d => d.t < 0.5); for (const P of st.P) jumper(st, P, dt, on); const [a, b] = st.P;
+      if (on && Math.abs(a.x - b.x) < 40 && Math.abs(a.y - b.y) < 46 && !(a.y > SS.BY - 8 && b.y > SS.BY - 8) && !A.bumpT) { A.bumpT = 0.5; const [u, d] = a.y < b.y ? [a, b] : [b, a], s = Math.sign(a.x - b.x) || 1; a.vx = 300 * s; b.vx = -300 * s; u.vy = -Math.max(420, Math.abs(u.vy) * 0.7); d.vy = Math.max(160, d.vy); Sfx.play('shClonk'); FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2 - 20, { k: 0.8, col: '#ffe2b0' }); FX.word('Bonk!', (a.x + b.x) / 2, u.y - 60, '#ffffff', 24); } A.bumpT = Math.max(0, (A.bumpT || 0) - dt);
+    },
+    aim(st) { const [a, b] = st.P, top = Math.min(a.y, b.y, SS.BY - 380) - 190, z = clamp(H / (SS.GY + 80 - top), 0.5, 0.84), vw = W / z; return { x: clamp((a.x + b.x) / 2, SS.BX - Math.max(0, 780 - vw / 2), SS.BX + Math.max(0, 780 - vw / 2)), y: SS.GY + 78 - H / z / 2, z, k: 3 }; },
+  };
+  function jumper(st, P, dt, on) {
+    const A = st.a, p = G.players[P.id], ok = on && !st.end, i = ok ? p.input : NOIN, O = st.P[1 - P.id], g = P.gold ? 1.45 : 1; P.pop = Math.max(0, P.pop - dt * 3); P.landT += dt; if (!on) { P.y = SS.BY; P.vy = 0; return; } if (ok && (p.pendingAct || p.pendingJump)) { P.tap = 0.15 * g; if (P.late > 0 && !P.good) { P.good = true; P.pow = Math.min(1440, P.pow + 200); P.vy = Math.min(P.vy, -P.pow); boing(st, P); } } P.tap = Math.max(0, P.tap - dt); P.late = Math.max(0, P.late - dt);
+    const ix = (i.right ? 1 : 0) - (i.left ? 1 : 0); P.vx += (ix * 360 - P.vx) * Math.min(1, dt * (ix ? 4 : 1.6)); if (i.down && P.vy > -260 && P.y < SS.BY - 60) { if (!P.slam) Sfx.play('shSlam'); P.slam = true; P.vy += 3000 * dt; } P.vy += 1300 * dt; const y0 = P.y; P.x = clamp(P.x + P.vx * dt, SS.BX - 700, SS.BX + 700); P.y += P.vy * dt; P.rot += (P.slam ? 0 : P.vx * 0.9 * (Math.abs(P.vy) > 200 ? 1 : 0.3)) * dt; if (P.slam) P.rot = 0; else if (!ix) P.rot += norm(-P.rot) * Math.min(1, dt * 3);
+    for (const h of A.hoops) if (h.lit && !st.end && Math.abs(P.x - h.x) < 48 && (y0 - 24 - h.y) * (P.y - 24 - h.y) <= 0) { h.lit = 0; h.wait = 2.2; h.pop = 1; gain(st, P, h.n, '', h.x, h.y - 50, h.n > 2); st.stat.hoops[P.id]++; Sfx.play('shHoop'); FX.sparks(h.x, h.y, 16 + h.n * 6, '#ffc45a', null, 3.2, 340); FX.ring(h.x, h.y, 64, '#ffe2a0', 6, 0.3); light(A, h); }
+    const bed = Math.abs(P.x - SS.BX) < SS.bed + 20, fl = bed ? SS.BY : SS.GY; if (P.y < fl || P.vy < 0) return; P.y = fl; P.landT = 0;
+    if (!bed) { P.vy = -470; P.vx = Math.sign(SS.BX - P.x) * 210; P.pow = 760; P.slam = false; Sfx.play('shHop'); FX.dust(P.x, fl, 0, 6, 'rgba(160,190,240,0.6)'); return; }
+    P.good = P.tap > 0 && !P.slam; P.late = P.slam ? 0 : 0.11 * g; if (P.good) P.pow = Math.min(1440, P.pow + 200); else P.pow = Math.max(700, P.pow - 130); if (O.landT > 0.03 && O.landT < 0.22 && P.good && O.y > SS.BY - 90) { P.pow = Math.min(1500, P.pow + 160); FX.word('Double bounce!', P.x, P.y - 90, '#ffffff', 22); } A.dent.push({ x: P.x, t: 0, k: P.pow / 1000 }); P.vy = -P.pow;
+    if (P.slam) { P.slam = false; P.pow = Math.max(900, P.pow * 0.85); P.vy = -P.pow; Cam.kick(0, 10); Sfx.play('shBoom', 0.5); A.dent.push({ x: P.x, t: 0.08, k: 1.6 }, { x: P.x, t: 0, k: 1.6 }); if (O.y > SS.BY - 210 && Math.abs(O.x - P.x) < 420 && !st.end) { O.pow = 700; O.vy = 260; O.flat = 0.8; st.stat.cuts[P.id]++; gain(st, P, 1, 'Flattened!', O.x, O.y - 60); } } else if (P.good) boing(st, P); else Sfx.play('shBoing', 0.2); if (P.rot) P.rot = norm(P.rot) * 0.3;
+  }
+  function boing(st, P) { const u = (P.pow - 700) / 800; P.good = true; P.tap = 0; Sfx.play('shBoing', 0.3 + u * 0.7); if (P.pow > 1300 && !P.sky) { P.sky = true; FX.word('Sky high!', P.x, P.y - 90, '#ffe27a', 26); } if (P.pow < 1000) P.sky = false; }
+
+  /* ---------- the show ---------- */
+  SS.ACTS = [
+    Object.assign(bikes('bus'), { key: 'bike', name: 'The Bus Jump', sub: 'Turbo, take off, flip, land level', look: 'day' }),
+    Object.assign(dive, { key: 'dive', name: 'The High Dive', sub: 'Turn as often as you dare, then stretch', look: 'bay' }),
+    Object.assign(planes, { key: 'plane', name: 'The Air Show', sub: 'Balloons, ribbons, and one small barn', look: 'air', secs: 34 }),
+    Object.assign(bounce, { key: 'bounce', name: 'The Big Bounce', sub: 'Press as your feet touch it to go higher', look: 'night', secs: 34 }),
+    Object.assign(bikes('city', true), { key: 'bike', name: 'The Grand Finale', sub: 'Do not look back', look: 'blaze' }),
+  ];
+  const K0 = id => STUDIO.quiet(id);
+  function newRound(st, n, info) {
+    const w = info.wins || [0, 0], act = SS.ACTS[(n - 1) % 5]; Object.assign(st, { round: n, act, t: 0, end: null, joy: 0.4, a: {}, cam: null, jets: [] }); st.P = [0, 1].map(id => ({ id, pts: 0, pop: 0, gold: !(info.suddenDeath || st.noHelp) && w[1 - id] - w[id] >= 1 }));
+    F.scenes(); Lumen.look(F.LIGHT[act.look]); act.init(st); camera(st, 0, true); Cam.reset();
+  }
+  function finish(st) { if (st.end) return; const [a, b] = st.P, w = a.pts === b.pts ? -1 : a.pts > b.pts ? 0 : 1; st.end = { w, t: 0, cards: w < 0 ? null : [clamp(Math.round(6 + st.P[w].pts / 9), 6, 9), clamp(Math.round(7 + st.P[w].pts / 9), 7, 10), 10] }; st.joy = 3; if (w >= 0) { st.stat.wins[w]++; Sfx.play('shCheer'); Sfx.play('shWin'); } else Sfx.play('shDrum'); }
+  function camera(st, dt, now) {
+    const q = st.act.aim(st); if (!st.cam || now) st.cam = { x: q.x, y: q.y, z: q.z }; const c = st.cam, k = q.k || 5; c.z += (q.z - c.z) * Math.min(1, dt * Math.min(k, 3)); c.x += (q.x - c.x) * Math.min(1, dt * k * 1.3); c.y += (q.y - c.y) * Math.min(1, dt * k); const f = Cam.cfg; f.leash = false; f.look = 0; f.y = 0.5; f.zoom = f.min = c.z;
+    for (const p of G.players) Object.assign(p, { x: c.x - PW / 2, y: c.y - PH, vx: 0, vy: 0, grounded: true, alive: true, hide: true, stun: 0, jumping: false }); st.hideMarks = true;
+  }
+  function tick(st, dt, on) {
+    if (!st.P) return; st.clock += dt; if (on) st.t += dt; st.joy = Math.max(0.3, st.joy - dt * 0.7); st.act.step(st, dt, on); for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } camera(st, dt); for (const P of st.P) { if (P.looseT > 0) P.looseT -= dt; if (P.flat > 0) P.flat -= dt; }
+    if (on && !st.end && G.match.timeLeft < 0.05) finish(st);
+    if (st.end) { const e = st.end; e.t += dt; if (e.w >= 0 && Math.random() < dt * 6) confetti(st.cam.x + rnd(-400, 400), st.cam.y - 260, 6); if (on) { G.match.timeLeft = Math.max(G.match.timeLeft + dt, 0.06); if (e.t > (e.w < 0 ? 1 : 2.7)) { const [a, b] = st.P; matchRoundEnd(e.w, e.w < 0 ? `A tie, ${a.pts} all! Once more!` : `${st.act.name}: ${Math.max(a.pts, b.pts)} to ${Math.min(a.pts, b.pts)}`); } } }
+  }
   MODES.stuntshow = {
-    SS, STUNTS, plan, angErr, bandC, seen, hoopPos, apexH, towerY,
-    setup(st) {
-      st.stat = { wins: [0, 0], dist: [0, 0], flips: [0, 0], turns: [0, 0], streak: [0, 0], hoops: [0, 0], bails: [0, 0], perfect: [0, 0] };
-      st.stats = { helps: 0 };
-      st.noHelp = !!this.testNoHelp; st.forceStunt = this.testStunt != null ? this.testStunt : null;
-      st.t = 0; st.si = 0; st.ties = 0;
-      for (const row of G.level.grid) row.fill('.');
-      K.fx(st);
-    },
-    resetRound(n, info) {
-      const st = G.mst;
-      newRound(st, n, info);
-      if (st.forceStunt !== null) { st.si = st.forceStunt; st.c = STUNTS[st.si]; st.pl = [0, 1].map(id => makeP(st, id, false)); }
-      G.particles.length = 0;
-      K.actLabels(['stunt', 'stunt'], 'stunt');
-    },
-    go() {
-      const st = G.mst;
-      Sfx.play('studioAction');
-      const g = st.pl.filter(P => P.gold);
-      if (g.length) K.goldHelp(st, 'Gold helmet for ' + NAMES[g[0].id] + ': every timing window is wider this stunt!');
-      else if (st.tieNote) { st.tieNote = false; K.msg(st, 'That one counts as a tie. On to the ' + st.c.name + '!', '#ffffff', 3); }
-      else K.msg(st, st.c.name + '! ' + st.c.tip, '#ffffff', 3.2);
-    },
-    step(dt) { tick(G.mst, dt, true); },
-    idle(dt) { const st = G.mst; if (st.pl) tick(st, dt, false); },
-    timeUp() {
-      const st = G.mst;
-      for (const P of st.pl) if (!P.done) { P.bail = true; score(st, P, 1, 1, 1, 'Out of time!'); }
-      st.res = true; st.judgeT = 0;
-      const [A, B] = st.pl.map(P => P.sc);
-      const w = A.tot > B.tot ? 0 : B.tot > A.tot ? 1 : A.f > B.f ? 0 : B.f > A.f ? 1 : -1;
-      if (w >= 0) st.stat.wins[w]++;
-      return { winner: w, reason: w < 0 ? 'Time! Nobody finished' : 'Time! ' + NAMES[w] + ' wins the ' + st.c.name + '!' };
-    },
-    tiebreak() { return -1; },
-    draw() { const st = G.mst; if (!st.pl) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.pl) K.drawPops(st, 0, 0); },
-    hud() { const st = G.mst; if (st.pl && G.match) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stat;
-      if (!s) return [];
-      const out = [
-        { label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() },
-        { label: 'Best jump (m)', values: s.dist.slice() },
-        { label: 'Most flips', values: s.flips.slice() },
-        { label: 'Most dive turns', values: s.turns.slice() },
-        { label: 'Longest wall streak', values: s.streak.slice() },
-        { label: 'Most hoops', values: s.hoops.slice() },
-        { label: 'Bails', values: s.bails.slice() },
-        { label: 'Perfect 30s', values: s.perfect.slice() },
-      ];
-      const hl = K.helpLine(st.stats.helps); if (hl) out.push(hl);
-      return out;
-    },
+    SS, ground,
+    plan(st, id) { return { st, P: st.P[id], O: st.P[1 - id], act: st.act, A: st.a, SS, ground: x => ground(st.a, x), barn, bx, tx }; },
+    setup(st, L) { for (const r of L.grid) r.fill('.'); Object.assign(st, { clock: 0, noHelp: !!this.testNoHelp, stats: { helps: 0 }, stat: { wins: [0, 0], flips: [0, 0], hoops: [0, 0], falls: [0, 0], cuts: [0, 0], top: [0, 0] }, hideMarks: true }); },
+    resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
+    go() { const st = G.mst, g = st.P.find(P => P.gold); G.match.timeLeft = st.act.secs || SS.cap; Sfx.play('shGo'); st.joy = 2; if (g) { st.stats.helps++; HUD.say(NAMES[g.id] + ' is a round behind: softer landings', 3); } if (st.act.key === 'bike') for (const P of st.P) P.v = 200; },
+    step(dt) { tick(G.mst, dt, true); }, idle(dt) { tick(G.mst, dt, false); },
+    timeUp() { const [a, b] = G.mst.P; return a.pts === b.pts ? -1 : a.pts > b.pts ? 0 : 1; },
+    tiebreak() { const s = G.mst.stat; return s.flips[0] !== s.flips[1] ? { winner: s.flips[0] > s.flips[1] ? 0 : 1, reason: 'More flips and turns wins the tiebreak!' } : -1; },
+    stats() { const s = G.mst.stat; return s ? [{ label: 'Flips and turns', values: s.flips }, { label: 'Hoops and balloons', values: s.hoops }, { label: 'Snips and slams', values: s.cuts }, { label: 'Wipe-outs', values: s.falls }] : []; },
   };
 
-  /* ---------- the level ---------- */
-  STUDIO.defs.stuntshow = {
-    name: 'Stunt Show Showdown', world: 35, kind: 'versus', mode: 'stuntshow', ownStep: true, outfit: 'none',
-    match: { bestOf: 5, roundTime: SS.roundTime, maxTies: 8 },
-    act: { label: 'stunt' },
-    tagLift: 30,
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> spin / <kbd>W</kbd><kbd>S</kbd> climb, tuck, pick',
-      bo: '<kbd>←</kbd><kbd>→</kbd> spin / <kbd>↑</kbd><kbd>↓</kbd> climb, tuck, pick',
-      pad: 'stick spins and picks,',
+  /* ---------- drawing: the bikes ---------- */
+  const lane = P => (P.back ? [-70, 1.1] : [8, 1.28]);
+  function rider(st, P) {
+    const c = ctx, [dy, s] = lane(P), won = st.end && st.end.w === P.id, g = ground(st.a, P.x), h = g.y - P.y; c.fillStyle = `rgba(30,14,30,${0.34 / (1 + h / 160)})`; c.beginPath(); c.ellipse(P.x, g.y + dy - 1, 56 * s / (1 + h / 500), 9, g.s * DEG, 0, TAU); c.fill();
+    const G1 = G.players[P.id], down = P.down > 0, k = down ? 1 - P.down / 1.05 : 0; G1.hide = false; c.save(); c.translate(P.x, P.y + dy); if (down) c.translate(20, -26 - Math.sin(Math.min(1, k * 1.4) * Math.PI) * 50); else c.translate(0, -24 * s); c.rotate(P.rot * DEG); c.scale(s, s); c.translate(0, 24);
+    const hero = () => Lens.hero(P.id, -13, -33, { s: 1.75, face: 1, air: !!P.air, vx: P.air ? 0 : 1, vy: P.vy, hands: won && !P.air ? [[-15, -30], [15, -32]] : [[12, -13], [15, -11]], mood: won ? 'joy' : P.air ? P.air.said ? 'joy' : 'wow' : P.turbo ? 'fierce' : 'happy', gaze: [1, 0] });
+    if (!down) hero(); for (const x of [-27, 28]) F.put('wheel', x, -13, { rot: P.whl % TAU, s: 1.04 }); F.put('bike' + P.id, 0, 0); if (P.turbo && !down) { const f = 0.8 + 0.3 * Math.sin(st.clock * 50); for (const [w, l, q] of [[8, 46, 'rgba(255,110,40,0.85)'], [4.6, 30, '#fff0b0']]) { c.fillStyle = q; c.beginPath(); c.moveTo(-48, -12 - w); c.quadraticCurveTo(-60, -12 - w, -48 - l * f, -12); c.quadraticCurveTo(-60, -12 + w, -48, -12 + w); c.fill(); } Lumen.lamp(P.x - 50, P.y + dy - 14, 90, '#ffa04a', 0.8); } c.restore();
+    if (down) { const u = Math.min(1, k * 1.5); Lens.hero(P.id, P.x + 60 + u * 60, P.y + dy - 4 - Math.sin(u * Math.PI) * 90, { s: 1.75 * s, rot: u < 1 ? u * 12.5 : 0, air: u < 1, stun: true, mood: 'scared' }); } G1.hide = true;
+    // how hot the engine is
+    if (!st.end && !down && (P.heat > 0.05 || P.hot > 0)) { const x = P.x - 34, y = P.y + dy - 104 * s; c.fillStyle = 'rgba(24,16,28,0.6)'; rr(x - 2, y - 2, 72, 9, 4); c.fill(); c.fillStyle = P.hot > 0 ? (st.clock * 8 & 1 ? '#ff5a4a' : '#ffb0a0') : P.heat > 0.72 ? '#ff7a4a' : '#ffd447'; rr(x, y, 68 * Math.max(0.04, P.heat), 5, 2.5); c.fill(); }
+  }
+  // both lanes of a piece of ramp, seen a little from above: the boards, then the side with its scaffold
+  function deck(j, up, t) {
+    const c = ctx, x0 = up ? j.a : j.b, x1 = up ? j.lip : j.c, f = up ? x => SS.GY - j.h * ((x - x0) / RUN) ** 1.6 : x => SS.GY - j.h2 * (1 - (x - x0) / DOWN) ** 1.25, n = 18, V = Cam.view(); if (x1 < V.x - 60 || x0 > V.x + V.w + 60) return;
+    for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n, ya = f(a), yb = f(b); c.fillStyle = i & 1 ? '#d8a468' : '#c89058'; c.beginPath(); c.moveTo(a, ya - 84); c.lineTo(b + 0.6, yb - 84); c.lineTo(b + 0.6, yb + 22); c.lineTo(a, ya + 22); c.fill(); c.strokeStyle = 'rgba(90,50,24,0.5)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(a, ya - 84); c.lineTo(a, ya + 22); c.stroke(); }
+    c.lineJoin = 'round'; for (let k = 0; k < 3; k++) { const u = 0.3 + k * 0.22, x = x0 + (x1 - x0) * u, y = f(x), s = (f(x + 20) - f(x - 20)) / 40; c.save(); c.translate(x, y - 31); c.transform(1, s, 0, 1, 0, 0); c.fillStyle = (Math.floor(t * 6) % 3) === k ? '#fff2b0' : 'rgba(255,240,200,0.45)'; c.beginPath(); c.moveTo(-14, -28); c.lineTo(2, -28); c.lineTo(18, 0); c.lineTo(2, 28); c.lineTo(-14, 28); c.lineTo(2, 0); c.fill(); c.restore(); }
+    c.strokeStyle = '#fff0d8'; c.lineWidth = 4; c.beginPath(); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; c.lineTo(x, f(x) - 84); } c.stroke(); const E = up ? x1 : x0, y = f(E); c.fillStyle = '#7a4a2c'; c.beginPath(); c.moveTo(E, y - 84); c.lineTo(E, y + 22); c.lineTo(E + (up ? 7 : -7), y + 26); c.lineTo(E + (up ? 7 : -7), y - 80); c.fill(); F.ramp(x0, 0, x1, 0, SS.GY + 26, { f: x => f(x) + 22 });
+    for (let i = 0; i <= 6; i++) { const x = x0 + (x1 - x0) * i / 6, on = (i + Math.floor(t * 8)) % 3 === 0; c.fillStyle = on ? '#fffbe0' : '#ffc45a'; circle(x, f(x) + 28, 4); c.fill(); if (on) Lumen.lamp(x, f(x) + 28, 34, '#ffd98a', 0.6); }
+  }
+  function floor(x0, x1, y0, cols, t) {
+    const c = ctx, V = Cam.view(), g = c.createLinearGradient(0, y0, 0, SS.GY + 130); cols.slice(0, 3).forEach((q, i) => g.addColorStop(i / 2, q)); c.fillStyle = g; c.fillRect(V.x - 10, y0, V.w + 20, V.y + V.h - y0 + 20); void x0; void x1; void t;
+    for (let k = Math.floor(V.x / 74) - 1; k * 74 < V.x + V.w; k++) { const h = hash(k, 9), x = k * 74 + h % 60, y = y0 + 12 + (h >>> 5) % Math.max(20, SS.GY + 110 - y0 - 16), w = 26 + (h >>> 9) % 60; c.strokeStyle = cols[3]; c.lineWidth = 2 + (h >>> 3) % 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 4 - h % 5, x + w, y + 1); c.stroke(); if (h % 3 === 0) { c.fillStyle = ['#ffd447', '#f0563a', '#5fc0a0', '#fff0d8', '#f08ab0'][(h >>> 7) % 5]; c.save(); c.translate(x, y + 9); c.rotate(h % 7); c.fillRect(-4, -2, 8, 4); c.restore(); } }
+  }
+  // the people who make the film, close to the lens
+  function crew(st, every, o = {}) { const V = Cam.view(), t = st.clock, K1 = ['op', 'boom', 'slate', 'lamp', 'boss', 'sparky', 'camera']; for (let k = Math.floor((V.x - 200) / every); k * every < V.x + V.w + 200; k++) { const h = hash(k, 21), x = k * every + h % 120, q = K1[((k % 7) + 7) % 7]; if (x < (o.x0 || -1e9) || x > (o.x1 || 1e9)) continue; const y = SS.GY + 96, bob = q === 'boss' || q === 'slate' || q === 'sparky' ? Math.abs(Math.sin(t * 6 + k)) * 6 * Math.min(1, st.joy) : 0; F.put(q, x, y - bob, { s: 0.94, flip: q === 'op' || q === 'camera' ? h & 1 : false }); if (q === 'lamp') Lumen.lamp(x - 10, y - 142, 120, '#ffe8b0', 0.7); if (q === 'boss' && Math.sin(t * 1.3 + k) > 0.6) for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 86, y - 54, 14 + i * 11, -0.5, 0.5); ctx.stroke(); } } }
+  function drawBikes(st) {
+    const A = st.a, c = ctx, t = st.clock, V = Cam.view(), y = SS.GY, city = !!A.boom;
+    if (!city) { F.stand(SS.X0 - 900, A.goal + 1600, y - 114, t, { rows: 4, joy: st.joy > 1 }); for (let k = Math.floor(V.x / 900); k * 900 < V.x + V.w + 100; k++) { F.put('mast', k * 900 + 200, y - 92, { s: 0.9 }); Lumen.lamp(k * 900 + 200, y - 450, 90, '#fff2c8', 0.5); } } else {
+      // the street of plywood. Whatever the fire has reached leans, burns and falls
+      c.fillStyle = '#3a1c38'; c.fillRect(V.x - 10, y - 156, V.w + 20, 70); for (let k = Math.floor((V.x - 200) / 236); k * 236 < V.x + V.w + 200; k++) { const h = hash(k, 3), x = k * 236 + h % 24, d = A.boom.x - x, fall = clamp((d + 60) / 420, 0, 1), q = ((k % 6) + 6) % 6; if (k * 236 > A.goal + 500) continue; c.save(); c.translate(x, y - 86); if (fall > 0) c.transform(1, 0, fall * 0.5 * (h & 1 ? 1 : -1), 1 - ease(fall) * 0.72, 0, 0); F.put('front' + q, 0, 0, { s: 1.02 }); c.restore(); if (fall > 0) for (let i = 0; i < 3; i++) F.fire(x - 80 + i * 78, y - 84 - (i === 1 ? 60 * (1 - fall) : 0), 1.6 + Math.sin(k + i) * 0.4, t + i, 0.6); else if (h % 3 === 0) Lumen.lamp(x, y - 124, 90, '#ffc878', 0.6); }
+    }
+    floor(0, 0, y - 96, city ? ['#6a4a5a', '#4a3048', '#2c1a30', 'rgba(255,190,140,0.24)'] : ['#e0b078', '#c08a54', '#7a5030', 'rgba(110,64,34,0.34)'], t); if (city) { c.fillStyle = 'rgba(255,220,160,0.7)'; for (let k = Math.floor(V.x / 130); k * 130 < V.x + V.w; k++) c.fillRect(k * 130, y - 22, 66, 5); }
+    // the start and the finish
+    for (const [x, w] of [[SS.X0 - 150, 'START'], [A.goal, 'FINISH']]) if (x > V.x - 400 && x < V.x + V.w + 400) { for (const d of [0, 1]) { c.save(); c.translate(x + d * 34, y - 90 + d * 118); c.fillStyle = d ? '#e0523a' : '#a83a2c'; c.strokeStyle = '#2c1620'; c.lineWidth = 3; c.fillRect(-9, -250, 18, 250); c.strokeRect(-9, -250, 18, 250); for (let i = 0; i < 6; i++) { c.fillStyle = '#fff0d8'; c.fillRect(-9, -240 + i * 42, 18, 20); } c.restore(); } c.save(); c.translate(x + 17, y - 300); c.transform(0.3, 1, 0, 1, 0, 0); for (let i = 0; i < 6; i++) for (let q = 0; q < 2; q++) { c.fillStyle = (i + q) & 1 ? '#fff6e4' : '#2c1620'; c.fillRect(-45 + i * 15, -22 + q * 15, 15, 15); } c.restore(); void w; }
+    Lumen.mark(); for (const j of A.js) {
+      if (j.c < V.x - 200 || j.a > V.x + V.w + 200) continue; const [w, h] = SIZE[j.k], far = x => x > V.x - 340 && x < V.x + V.w + 340;
+      if (j.k === 'gap') { c.fillStyle = '#1c0c1c'; c.fillRect(j.lip + 6, y - 94, j.D - 12, 132); const g = c.createLinearGradient(0, y - 84, 0, y + 40); g.addColorStop(0, 'rgba(255,90,30,0.2)'); g.addColorStop(1, 'rgba(255,150,40,0.95)'); c.fillStyle = g; c.fillRect(j.lip + 6, y - 90, j.D - 12, 128); for (let x = j.lip + 50; x < j.b - 30; x += 78) if (far(x)) F.jet(x, y + 30, 70 + 44 * Math.sin(t * 5 + x), t + x, '#ff6a2a'); }
+      j.at.forEach((x, i) => { if (!far(x)) return; const q = j.sq[i], up = j.fly && j.fly[i] ? t - j.fly[i] : 0; if (j.k === 'fire') { F.jet(x, y - 14, 60 + 38 * Math.sin(t * 4.4 + i * 1.3), t + i, '#ff7a2a'); return; } if (up) { const h = Math.max(0, 430 * up - 330 * up * up), on = h > 0; c.save(); c.translate(x + Math.min(up, 1.3) * 40 * (i & 1 ? 1 : -1), y - 20 - h); F.put(j.k, 0, on ? 30 : 0, { rot: on ? up * 2.6 * (i & 1 ? 1 : -1) : 0.1 * (i & 1 ? 1 : -1) }); c.restore(); if (up > 0.1) for (let n = 0; n < 2; n++) F.fire(x - 30 + n * 56, y - 20 - h - 14, 1.5, t + n * 2 + i, 0.6); return; } c.save(); c.translate(x, y - 20); c.scale(1 + q * 0.06, 1 - q * 0.45); F.put(j.k, 0, 0, { rot: q ? Math.sin(i * 7) * 0.04 * q : 0 }); c.restore(); });
+      deck(j, true, t); deck(j, false, t); if (j.lit && st.clock - j.lit < 1.5) { const u = st.clock - j.lit, k = Math.sin(Math.min(1, u / 1.5) * Math.PI); for (const [x, y0] of [[j.lip + 16, y - 82], [j.lip + 16, y + 28], [j.b - 16, y - 82]]) F.jet(x, y0, 210 * k, t + x, city ? '#ff6a2a' : '#ffa03a'); }
+    }
+    const [a, b] = st.P[0].back ? st.P : [st.P[1], st.P[0]], rings = f => { for (const h of A.hoops) if (h.x > V.x - 80 && h.x < V.x + V.w + 80) { if (!f) { c.strokeStyle = '#4a3a4a'; c.lineWidth = 4; c.beginPath(); c.moveTo(h.x, h.y - 88); c.lineTo(h.x, V.y - 20); c.stroke(); } F.ring(h.x, h.y - 26, 1.34 + h.pop * 0.14, t, f); } }; rings(0); rider(st, a); rider(st, b); rings(1); if (A.goal < V.x + V.w + 300) { c.save(); c.translate(A.goal + 760, y + 26); for (let i = 0; i < 5; i++) { c.fillStyle = i & 1 ? '#fff0d8' : '#e0523a'; c.strokeStyle = '#2c1620'; c.lineWidth = 3; rr(-20 + i * 50, -150 + Math.sin(t * 3 + i) * 3, 54, 150, 20); c.fill(); c.stroke(); } c.restore(); }
+    crew(st, 520, { x0: SS.X0 - 700, x1: A.goal + 900 });
+    if (city) { // the wall of fire itself
+      const x = A.boom.x; if (A.boom.t > 1 && x > V.x - 500) { const g = c.createLinearGradient(x - 620, 0, x + 40, 0); g.addColorStop(0, 'rgba(120,34,24,0.9)'); g.addColorStop(0.55, 'rgba(240,110,40,0.72)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(V.x - 20, V.y - 20, Math.max(0, x + 40 - V.x), V.h + 40);
+        for (let i = 0; i < 22; i++) { const q = (t * (0.5 + i % 4 * 0.12) + i * 0.41) % 1, r = (60 + i * 37 % 70) * (0.55 + q * 0.8), X = x - 70 - (i * 83 % 480) + Math.sin(t * 2 + i) * 20, Y = y + 30 - (i * 131 % 420) - q * 120, m = c.createRadialGradient(X - r * 0.2, Y + r * 0.2, r * 0.1, X, Y, r), al = Math.sin(q * Math.PI); m.addColorStop(0, `rgba(255,236,150,${0.95 * al})`); m.addColorStop(0.4, `rgba(255,150,50,${0.85 * al})`); m.addColorStop(0.75, `rgba(176,50,28,${0.6 * al})`); m.addColorStop(1, 'rgba(60,20,24,0)'); c.fillStyle = m; circle(X, Y, r); c.fill(); }
+        for (let i = 0; i < 9; i++) F.fire(x - 330 + i * 44 + Math.sin(t * 3 + i) * 16, y + 60 - (i % 3) * 110, 2.8 + Math.sin(i * 5) * 0.8, t * 0.9 + i, 0.7); } for (let i = 0; i < 30; i++) { const u = (t * 0.4 + i * 0.37) % 1; c.fillStyle = `rgba(255,${150 + i * 3},70,${1 - u})`; circle(V.x + (i * 137 + t * 90 * (i % 3 + 1)) % V.w, V.y + V.h * (1 - u), 2 + i % 3); c.fill(); } }
+  }
+
+  /* ---------- drawing: the dive ---------- */
+  function drawDive(st) {
+    const A = st.a, c = ctx, t = st.clock, V = Cam.view(), wy = SS.WY, wave = (x, k) => wy + k + Math.sin(x / 60 + t * 1.8 + k) * 4 + Math.sin(x / 27 - t * 1.2) * 2;
+    F.stand(SS.CX - 1300, SS.CX + 1300, wy - 44, t, { rows: 4, joy: st.joy > 1 }); c.fillStyle = '#c89058'; c.fillRect(V.x - 10, wy - 16, V.w + 20, 30); for (let x = Math.floor(V.x / 34) * 34; x < V.x + V.w; x += 34) { c.fillStyle = 'rgba(80,44,20,0.5)'; c.fillRect(x, wy - 16, 3, 30); }
+    const sheet = (k, cols, al) => { const g = c.createLinearGradient(0, wy + k, 0, wy + k + 150); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); c.globalAlpha = al; c.fillStyle = g; c.beginPath(); c.moveTo(V.x - 10, V.y + V.h + 20); for (let x = V.x - 10; x <= V.x + V.w + 20; x += 14) c.lineTo(x, wave(x, k)); c.lineTo(V.x + V.w + 20, V.y + V.h + 20); c.fill(); c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); for (let x = V.x - 10; x <= V.x + V.w + 20; x += 14) c.lineTo(x, wave(x, k)); c.stroke(); };
+    sheet(6, ['#6fe0dc', '#2aa4c0', '#1a6a98'], 1);
+    // the towers: poles tied together, a flag on every floor
+    for (const s of [-1, 1]) { const X = SS.CX + s * 400, top = A.y; for (let y = wy + 26, k = 0; y > top - 10; y -= 96, k++) { if (y < V.y - 110 || y - 110 > V.y + V.h) continue; const h = Math.min(96, y - top); for (const d of [-54, 54]) { c.lineCap = 'round'; c.strokeStyle = '#3a2418'; c.lineWidth = 14; c.beginPath(); c.moveTo(X + d, y); c.lineTo(X + d, y - h); c.stroke(); c.strokeStyle = '#c89a5a'; c.lineWidth = 9; c.stroke(); c.strokeStyle = 'rgba(255,240,200,0.55)'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(X + d + 2, y); c.lineTo(X + d + 2, y - h); c.stroke(); } for (const [a, b] of [[-54, 54], [54, -54]]) { c.strokeStyle = '#3a2418'; c.lineWidth = 9; c.beginPath(); c.moveTo(X + a, y - 6); c.lineTo(X + b, y - h + 6); c.stroke(); c.strokeStyle = '#a87a44'; c.lineWidth = 5; c.stroke(); } c.fillStyle = '#5a3a24'; c.fillRect(X - 62, y - h - 4, 124, 10); if (h > 90) { const q = ['#f0563a', '#ffd447', '#5fc0a0', '#f08ab0'][k % 4]; c.fillStyle = q; c.beginPath(); c.moveTo(X + s * 60, y - h + 8); c.quadraticCurveTo(X + s * 84, y - h + 6 + Math.sin(t * 5 + k) * 6, X + s * 108, y - h + 16 + Math.sin(t * 5 + k + 1) * 6); c.lineTo(X + s * 60, y - h + 34); c.fill(); if (k % 2) { c.font = '700 22px "Lilita One", sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#3a2418'; c.strokeText((k + 1) * 3 + ' m', X, y - 38); c.fillStyle = '#fff2d0'; c.fillText((k + 1) * 3 + ' m', X, y - 38); } } }
+      // the board
+      const P = st.P[s < 0 ? 0 : 1], on = P.s === 'board', bend = on ? 26 * ease(Math.min(1, P.load)) : Math.sin(Math.min(9, st.a.t * 30)) * 6 * Math.exp(-st.a.t * 3), x0 = X - s * 40, x1 = SS.CX + s * 236; c.strokeStyle = '#2c1620'; c.lineWidth = 15; c.beginPath(); c.moveTo(x0, top + 4); c.quadraticCurveTo((x0 + x1) / 2, top + 4, x1, top + 4 + bend); c.stroke(); c.strokeStyle = s < 0 ? '#ff8a5a' : '#6aa8ff'; c.lineWidth = 10; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, top + 1); c.quadraticCurveTo((x0 + x1) / 2, top + 1, x1, top + 1 + bend); c.stroke(); F.put('sparky', X + s * 14, top - 2, { flip: s > 0, s: 1.1 }); F.put('palm', X + s * 130, wy - 6, { s: 1.1, flip: s > 0 }); }
+    // where to come down
+    for (const id of [0, 1]) { const x = tx(id), y = wave(x, 20); for (const [r, q] of [[92, '#ffffff'], [70, PCOL[id]], [46, '#ffffff'], [24, '#ffd447']]) { c.fillStyle = q; c.beginPath(); c.ellipse(x, y, r, r * 0.17, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,20,40,0.5)'; c.lineWidth = 2; c.stroke(); } if (A.k === LAST && A.ph !== 'up') for (let i = 0; i < 7; i++) { const a = Math.PI + i / 6 * Math.PI; F.fire(x + Math.cos(a) * 104, y + Math.sin(a) * 18, 0.95, t + i, i % 3 ? 0 : 0.6); } }
+    Lumen.mark(); for (const s of A.stars) if (!s.got) { c.save(); c.translate(s.x, s.y + Math.sin(t * 3 + s.y) * 4); c.rotate(Math.sin(t * 2 + s.x) * 0.2); F.star(c, 'rgba(60,30,40,0.35)', null, 27); F.star(c, '#ffd447', '#7a4410', 23); F.star(c, '#fff6c8', null, 10); c.restore(); if (Math.sin(t * 3 + s.y) > 0.98) FX.glint(s.x + 8, s.y - 8, '#fffbe0', 12); }
+    for (const P of st.P) { const G1 = G.players[P.id], d = P.id ? -1 : 1, air = P.s === 'air', won = st.end && st.end.w === P.id; if (air && P.av > 200) for (let i = 1; i < 5; i++) { c.strokeStyle = rgbaOf(hexOf(PCOL[P.id]), 0.3 - i * 0.05); c.lineWidth = 9 - i; c.beginPath(); c.arc(P.x, P.y - 26 - P.vy * 0.012 * i, 42, P.rot * DEG + i, P.rot * DEG + i + 0.9); c.stroke(); } G1.hide = false; const tk = air && P.tuck, wet = P.s === 'wet'; Lens.hero(P.id, P.x, P.y, { s: 2, face: d, air: !wet, vy: P.vy, rot: P.rot * DEG, sy: tk ? 0.8 : air ? 1.08 : 1, sx: tk ? 1.08 : 1, hands: wet ? (won || P.wet < 1.4 ? [[-15, -30], [15, -30]] : null) : tk ? [[-8, -5], [8, -5]] : air ? [[-9, -36], [9, -36]] : P.load ? [[-14, -12], [14, -12]] : [[-15, -20], [15, -20]], mood: wet ? 'joy' : air ? (P.y > wy - 330 ? 'scared' : 'fierce') : P.load ? 'fierce' : A.k === LAST ? 'scared' : 'happy', gaze: [0, 1] }); G1.hide = true; if (air) { const n = Math.floor((P.spin + 30) / 360); if (n) { c.font = '700 30px "Lilita One", sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = '#2c1620'; c.strokeText('x' + n, P.x + d * -60, P.y - 40); c.fillStyle = '#ffe27a'; c.fillText('x' + n, P.x + d * -60, P.y - 40); } } }
+    for (const w of A.waves) for (let i = 0; i < 3; i++) { const u = w.t - i * 0.16; if (u < 0) continue; c.strokeStyle = `rgba(255,255,255,${Math.max(0, 0.9 - u)})`; c.lineWidth = 5; c.beginPath(); c.ellipse(w.x, wy + 30, 30 + u * 170 * w.k, (30 + u * 170 * w.k) * 0.17, 0, 0, TAU); c.stroke(); } sheet(34, ['rgba(80,208,214,0.72)', 'rgba(32,140,176,0.9)', '#165a88'], 0.86);
+    // the camera in the helicopter
+    { const x = SS.CX + Math.sin(t * 0.5) * 130, y = Math.min(st.P[0].y, st.P[1].y, A.y + 200) - 116 + Math.sin(t * 1.7) * 8; F.put('copter', x, y, { s: 0.8, rot: Math.cos(t * 0.5) * 0.08 }); c.strokeStyle = 'rgba(40,40,60,0.45)'; c.lineWidth = 5; c.beginPath(); const r = 92 * Math.abs(Math.sin(t * 40)) + 14; c.moveTo(x + 8 - r, y - 45); c.lineTo(x + 8 + r, y - 45); c.stroke(); } crew(st, 560, {});
+  }
+
+  /* ---------- drawing: the air show ---------- */
+  function drawPlanes(st) {
+    const A = st.a, c = ctx, t = st.clock, V = Cam.view(), y = SS.GY; F.stand(SS.AX + 40, SS.AX + SS.AW * 0.36, y - 26, t, { rows: 2, joy: st.joy > 1 }); { const g = c.createLinearGradient(0, y - 26, 0, y + 110); g.addColorStop(0, '#b8cc5a'); g.addColorStop(0.4, '#88ac48'); g.addColorStop(1, '#4f7a3c'); c.fillStyle = g; c.fillRect(V.x - 10, y - 24, V.w + 20, V.y + V.h - y + 50); }
+    for (let k = Math.floor(V.x / 30) - 1; k * 30 < V.x + V.w + 30; k++) { const h = hash(k, 5), x = k * 30 + h % 20; c.strokeStyle = h & 1 ? '#d4e07a' : '#5f8f3f'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, y - 14 + h % 70); c.lineTo(x + 3 + Math.sin(t * 2 + k) * 2, y - 26 + h % 70); c.stroke(); if (h % 5 === 0) { c.fillStyle = ['#fff6e0', '#ffd447', '#f08ab0'][h % 3]; circle(x + 9, y - 6 + h % 80, 3.4); c.fill(); } } c.fillStyle = '#d8b884'; c.fillRect(V.x - 10, y + 6, V.w + 20, 26); for (let k = Math.floor(V.x / 90); k * 90 < V.x + V.w; k++) { c.fillStyle = '#fff6e4'; c.fillRect(k * 90, y + 16, 46, 5); }
+    { const x = SS.AX + SS.AW * 0.8, w = Math.sin(t * 2) * 5; c.strokeStyle = '#5a4a4a'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 130); c.stroke(); for (let i = 0; i < 5; i++) { c.fillStyle = i & 1 ? '#fff6e4' : '#e0523a'; c.beginPath(); c.moveTo(x + i * 18, y - 128 + i + w * i * 0.2); c.lineTo(x + 18 + i * 18, y - 126 + i + w * (i + 1) * 0.2); c.lineTo(x + 18 + i * 18, y - 108 - i + w * (i + 1) * 0.2); c.lineTo(x + i * 18, y - 104 - i + w * i * 0.2); c.fill(); } } F.put('truck', SS.AX + SS.AW * 0.92, y - 4, { s: 0.8 }); for (const u of [0.36, 0.64, 0.675]) { const x = SS.AX + SS.AW * u; c.fillStyle = '#c89a3a'; c.strokeStyle = '#6a4818'; c.lineWidth = 3; circle(x, y - 22, 24); c.fill(); c.stroke(); c.strokeStyle = '#f0cc6a'; for (const r of [7, 14]) { circle(x, y - 22, r); c.stroke(); } }
+    for (const b of A.bal) F.put('balloon' + b.k, b.x, b.y, { s: 1.55, rot: Math.sin(t * 1.4 + b.w) * 0.12 }); const rib = (q, col) => { if (q.length < 2) return; for (const [w, k] of [[17, '#2c1620'], [12, col], [4, '#fff6e4']]) { c.strokeStyle = k; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); q.forEach(([x, yy], i) => { const f = Math.min(1, i / 5) * 7; c.lineTo(x, yy + Math.sin(t * 13 - i * 0.9) * f); }); c.stroke(); } };
+    Lumen.mark(); for (const P of st.P) { rib(P.cut > 0 ? P.rib : P.rib.slice(), PCOL[P.id]); if (P.looseT > 0 && P.loose) { c.save(); c.globalAlpha = P.looseT / 1.6; c.translate(0, (1.6 - P.looseT) ** 2 * 60); rib(P.loose, PCOL[P.id]); c.restore(); } }
+    for (const P of st.P) { const G1 = G.players[P.id], s = 1.24, r = Math.max(0.25, Math.abs(P.roll)) * (P.roll < 0 ? -1 : 1), won = st.end && st.end.w === P.id; if (P.turbo && Math.random() < 0.6) FX.smoke(P.x - Math.cos(P.a) * 90, P.y - Math.sin(P.a) * 90, 1, rgbaOf(hexOf(PCOL[P.id]), 0.7), 12); G1.hide = false; c.save(); c.translate(P.x, P.y); c.rotate(P.a); c.scale(s, s * r); Lens.hero(P.id, -13, -2, { s: 1.62, face: 1, air: true, hands: won ? [[-15, -32], [15, -32]] : [[9, -12], [13, -12]], mood: P.dizzy > 0 ? 'scared' : P.turbo ? 'joy' : won ? 'joy' : 'happy', stun: P.dizzy > 0, gaze: [1, 0] }); F.put('plane' + P.id, 0, 0); const q = Math.sin(P.prop); c.fillStyle = 'rgba(240,250,255,0.35)'; c.beginPath(); c.ellipse(64, 0, 5, 34, 0, 0, TAU); c.fill(); c.strokeStyle = '#5a3a24'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(64, -32 * q); c.lineTo(64, 32 * q); c.stroke(); c.restore(); G1.hide = true; if (!st.end && P.boost < 0.98) { c.fillStyle = 'rgba(24,16,28,0.55)'; rr(P.x - 32, P.y + 62, 64, 8, 4); c.fill(); c.fillStyle = P.boost < 0.2 ? '#ff7a5a' : '#ffd447'; rr(P.x - 30, P.y + 64, 60 * P.boost, 4, 2); c.fill(); } }
+    { // the barn: open at both ends
+      const x = barn.x, w = barn.w, h = barn.h, sh = A.smash > 0 ? Math.sin(t * 60) * 5 * A.smash : 0; c.save(); c.translate(x + sh, y); c.lineJoin = 'round'; c.strokeStyle = '#3a140e'; c.lineWidth = 4; const g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, '#a83426'); g.addColorStop(0.6, '#d8503a'); g.addColorStop(1, '#f07a54'); c.fillStyle = g; c.fillRect(-w, -h, w * 2, h + 6); c.strokeRect(-w, -h, w * 2, h + 6); c.fillStyle = 'rgba(60,16,10,0.35)'; for (let i = -7; i < 8; i++) c.fillRect(i * 17, -h, 3, h + 6); c.fillStyle = '#4a4458'; c.beginPath(); c.moveTo(-w - 18, -h + 6); c.lineTo(-w * 0.7, -h - 74); c.lineTo(w * 0.7, -h - 74); c.lineTo(w + 18, -h + 6); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 3; for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(-w - 14 + i * 9, -h - i * 15); c.lineTo(w + 14 - i * 9, -h - i * 15); c.stroke(); } for (const s of [-1, 1]) { c.fillStyle = '#1c0c10'; c.beginPath(); c.moveTo(s * w, 4); c.lineTo(s * w, -h + 8); c.lineTo(s * (w + 13), -h + 14); c.lineTo(s * (w + 13), 8); c.fill(); c.fillStyle = '#fff0d8'; c.strokeStyle = '#3a140e'; c.lineWidth = 3; c.save(); c.translate(s * (w + 13), 0); c.scale(s, 1); c.beginPath(); c.moveTo(0, 8); c.lineTo(34, 16); c.lineTo(34, -h + 30); c.lineTo(0, -h + 14); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(2, 4); c.lineTo(32, -h + 32); c.moveTo(2, -h + 18); c.lineTo(32, 12); c.stroke(); c.restore(); } c.fillStyle = '#fff0d8'; c.strokeStyle = '#3a140e'; c.lineWidth = 3; rr(-70, -88, 140, 46, 5); c.fill(); c.stroke(); c.fillStyle = '#3a140e'; c.font = '700 28px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('NO FLYING', 0, -55); for (const X of [-98, 98]) { c.fillStyle = '#ffd98a'; c.fillRect(X - 14, -84, 28, 28); c.strokeRect(X - 14, -84, 28, 28); c.beginPath(); c.moveTo(X, -84); c.lineTo(X, -56); c.moveTo(X - 14, -70); c.lineTo(X + 14, -70); c.stroke(); } F.put('fan5a', -40, -h - 66, { s: 0.9 }); F.put('fan2b', 34, -h - 66, { s: 0.9 }); c.restore(); } crew(st, 640, {});
+  }
+
+  /* ---------- drawing: the trampoline ---------- */
+  function drawBounce(st) {
+    const A = st.a, c = ctx, t = st.clock, V = Cam.view(), y = SS.GY; for (let i = 0; i < 5; i++) { const x = SS.BX - 720 + i * 360; F.beam(x, y - 150, -1.57 + Math.sin(t * 0.7 + i * 1.9) * 0.5, 1100, ['#fff2c8', '#ffd0a0', '#c8f0ff', '#ffe0b0', '#d8ffe8'][i], 0.1, 0.24); } F.stand(SS.BX - 1500, SS.BX + 1500, y - 60, t, { rows: 4, joy: st.joy > 1, dark: true }); floor(0, 0, y - 40, ['#3a4676', '#263058', '#141a38', 'rgba(150,180,240,0.24)'], t);
+    for (const s of [-1, 1]) { F.put('mast', SS.BX + s * 720, y - 40, {}); Lumen.lamp(SS.BX + s * 720, y - 460, 240, '#fff4d0', 0.9); } { const [a, b] = st.P; for (const P of [a, b]) { c.fillStyle = 'rgba(255,248,214,0.16)'; c.beginPath(); c.ellipse(P.x, y - 6, 130, 26, 0, 0, TAU); c.fill(); } }
+    for (const s of [-1, 1]) { c.fillStyle = '#2a7a8a'; c.strokeStyle = '#101a34'; c.lineWidth = 3; rr(SS.BX + s * 560 - 150, y - 14, 300, 32, 12); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.3)'; rr(SS.BX + s * 560 - 142, y - 11, 284, 8, 4); c.fill(); }
+    const halo = f => { for (const h of A.hoops) { if (!h.lit && h.pop <= 0 && f) continue; if (!f) { c.strokeStyle = 'rgba(160,180,230,0.35)'; c.lineWidth = 2; for (const d of [-50, 50]) { c.beginPath(); c.moveTo(h.x + d, h.y); c.lineTo(h.x + d * 0.4, V.y - 30); c.stroke(); } } F.halo(h.x, h.y, 1 + h.pop * 0.16, t, f, { lit: h.lit, col: h.n > 2 ? '#fff0a0' : h.n > 1 ? '#ffb03a' : '#ff8a5a' }); if (!f && h.lit && h.n > 1) for (let i = 0; i < h.n; i++) { c.save(); c.translate(h.x + (i - (h.n - 1) / 2) * 24, h.y - 40); F.star(c, '#ffd447', '#7a4410', 10); c.restore(); } if (!f && !h.lit) F.halo(h.x, h.y, 1, t, 1, {}); } }; halo(0);
+    F.put('tramp', SS.BX, SS.BY + 4, { s: 1.84 }); for (const d of A.dent) { const u = d.t / 0.5, k = Math.exp(-u * 3) * Math.cos(u * 14) * d.k; c.fillStyle = `rgba(8,12,34,${0.5 * (1 - u)})`; c.beginPath(); c.ellipse(d.x, SS.BY + 6 + k * 5, 70, 12, 0, 0, TAU); c.fill(); c.strokeStyle = `rgba(255,255,255,${0.7 * (1 - u)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(d.x, SS.BY + 4, 60 + u * 190, 9 + u * 20, 0, 0, TAU); c.stroke(); }
+    Lumen.mark(); for (const P of [...st.P].sort((a, b) => b.y - a.y)) { const G1 = G.players[P.id], won = st.end && st.end.w === P.id, fl = P.flat > 0 && P.y > SS.BY - 60, up = P.vy < -100, h = SS.BY - P.y; if (up && P.pow > 1000) for (let i = 1; i < 4; i++) { c.fillStyle = rgbaOf(hexOf(PCOL[P.id]), 0.24 - i * 0.06); circle(P.x - P.vx * 0.02 * i, P.y - 26 - P.vy * 0.022 * i, 22 - i * 4); c.fill(); } c.fillStyle = `rgba(6,8,26,${0.4 / (1 + h / 200)})`; c.beginPath(); c.ellipse(P.x, SS.BY + 6, 30 + h * 0.02, 5, 0, 0, TAU); c.fill(); G1.hide = false; Lens.hero(P.id, P.x, P.y, { s: 2, face: P.vx < -20 ? -1 : 1, air: true, vy: P.vy, rot: P.rot * DEG, sy: fl ? 0.42 : P.landT < 0.09 ? 0.72 : P.slam ? 0.9 : up ? 1.08 : 1, sx: fl ? 1.4 : P.landT < 0.09 ? 1.16 : 1, hands: P.slam ? [[-8, -4], [8, -4]] : won ? [[-15, -32], [15, -32]] : up ? [[-10, -35], [10, -35]] : [[-17, -22], [17, -22]], mood: fl ? 'sad' : P.slam ? 'fierce' : up ? 'joy' : 'happy' }); G1.hide = true; if (P.slam) FX.trail({ x: P.x - 8, y: P.y - 40, w: 16, h: 20, id: P.id }, 'rgba(255,240,200,0.6)'); }
+    halo(1); crew(st, 620, {});
+  }
+
+  Object.assign(MODES.stuntshow, {
+    backdrop() { const st = G.mst; if (st.act) Backdrop.draw('w36' + st.act.look); return true; },
+    draw() { const st = G.mst; if (!st.P) return; ({ bike: drawBikes, dive: drawDive, plane: drawPlanes, bounce: drawBounce })[st.act.key](st); },
+    drawTop() {
+      const st = G.mst; if (!st.P) return; const t = st.clock, V = Cam.view(); if (st.act.look === 'blaze' || st.joy > 1.2 || st.end) for (let i = 0; i < 26; i++) { const x = V.x + ((i * 173 - t * (30 + i % 5 * 14)) % V.w + V.w) % V.w, y = V.y + ((i * 97 + t * (80 + i % 4 * 26)) % V.h); ctx.save(); ctx.translate(x, y); ctx.rotate(t * (2 + i % 3) + i); ctx.fillStyle = ['#ffd447', '#f0563a', '#5fc0a0', '#fff0d8', '#f08ab0'][i % 5]; ctx.fillRect(-4, -2.4, 8, 4.8); ctx.restore(); }
+      if ((st.act.look === 'night' || st.act.look === 'blaze') && st.end && Math.random() < 0.1) { const x = V.x + rnd(0.12, 0.88) * V.w, y = V.y + rnd(0.12, 0.45) * V.h, c = ['#ff8a6a', '#ffd447', '#6affc0', '#7ac8ff', '#ff8ad8'][Math.random() * 5 | 0]; FX.sparks(x, y, 34, c, null, 6.3, 440); FX.sparks(x, y, 14, '#ffffff', null, 6.3, 240); FX.ring(x, y, 90, c, 3, 0.5); Lumen.flash(c, 0.1); Sfx.play('shBurst', Math.random() * 5 | 0); }
     },
-    tip: 'Five stunts, three judges! Rev and jump, dive, smash the fake walls, bounce through fire hoops, then the Grand Finale.',
-    switches: {}, signs: [],
-    map: K.stubMap(),
-  };
+    hud() {
+      const st = G.mst; if (!st.P || !G.match) return; const z = hudBig() ? 1.25 : 1, on = G.match.phase === 'live' && !st.end, c = ctx;
+      for (const P of st.P) { const s = P.id ? 1 : -1, x = W / 2 + s * 108 * z, y = 74 * z, k = 1 + P.pop * 0.3; c.save(); c.translate(x, y); c.scale(k, k); c.font = `700 ${34 * z}px "Lilita One", sans-serif`; c.textAlign = 'center'; c.lineWidth = 7 * z; c.lineJoin = 'round'; c.strokeStyle = 'rgba(28,18,34,0.9)'; c.strokeText(P.pts, 0, 11 * z); c.fillStyle = PCOL[P.id]; c.fillText(P.pts, 0, 11 * z); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.4; c.strokeText(P.pts, 0, 11 * z); c.restore(); }
+      { // the clapperboard names the act
+        const m = G.match, u = m.phase === 'ready' ? ease(m.t * 4) : m.phase === 'count' ? 1 : m.phase === 'live' ? 1 - ease(st.t * 2.4 - 0.4) : 0; if (u > 0) { const a = m.phase === 'live' ? 0 : -0.42; c.save(); c.translate(792, 440 + (1 - u) * 220); c.rotate(0.03); c.lineJoin = 'round'; c.strokeStyle = '#1a1220'; c.lineWidth = 4; c.fillStyle = '#2b2632'; rr(-150, -58, 300, 124, 10); c.fill(); c.stroke(); for (let k = 0; k < 2; k++) { c.save(); c.translate(-146, -58); if (k) c.rotate(a); c.beginPath(); c.rect(0, -24, 292, 22); c.fillStyle = '#fff6e4'; c.fill(); c.stroke(); c.clip(); c.fillStyle = '#2b2632'; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(i * 44 - 8, 0); c.lineTo(i * 44 + 12, 0); c.lineTo(i * 44 + 34, -26); c.lineTo(i * 44 + 14, -26); c.fill(); } c.restore(); } c.textAlign = 'center'; c.fillStyle = '#ffd98a'; c.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif'; c.fillText('ACT ' + ((st.round - 1) % 5 + 1), 0, -34); c.fillStyle = '#fff6e4'; c.font = '700 31px "Lilita One", sans-serif'; c.fillText(st.act.name, 0, 2); c.strokeStyle = 'rgba(255,246,228,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-130, 16); c.lineTo(130, 16); c.stroke(); c.fillStyle = '#e8dcc8'; c.font = '400 15px "Atkinson Hyperlegible", system-ui, sans-serif'; const w = st.act.sub.split(', '); if (c.measureText(st.act.sub).width > 276) { const h = Math.ceil(w.length / 2); c.fillText(w.slice(0, h).join(', ') + ',', 0, 35); c.fillText(w.slice(h).join(', '), 0, 54); } else c.fillText(st.act.sub, 0, 42); c.restore(); } }
+      if (st.end && st.end.cards) st.end.cards.forEach((n, i) => { // the judges come up with their cards
+        const e = st.end, x = W / 2 + (i - 1) * 236, u = ease((e.t - 0.15 - i * 0.12) * 2.6), y = H + 190 - u * 176; if (u <= 0) return; F.put('judge' + i, x, y + (i === 2 ? -Math.abs(Math.sin(e.t * 9)) * 10 : Math.sin(e.t * 2 + i) * 2), { s: 1.02 }); const q = ease((e.t - 0.6 - i * 0.34) * 5); if (q <= 0) return; if (!e['c' + i]) { e['c' + i] = 1; Sfx.play('shCard', i); } c.save(); c.translate(x + (i === 2 ? 0 : 64), y - 70 - q * 74 + (i === 2 ? -52 : 0)); c.rotate((i - 1) * 0.09); c.fillStyle = '#8a5a34'; c.fillRect(-5, 0, 10, 110); c.fillStyle = '#fffaf0'; c.strokeStyle = '#2c1620'; c.lineWidth = 4; rr(-38, -48, 76, 80, 10); c.fill(); c.stroke(); c.font = '700 56px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillStyle = PCOL[e.w]; c.fillText(n, 0, 12); c.restore(); });
+      if (!on) return; for (const P of st.P) if (!K0(P.id)) hint(st, P);
+    },
+  });
+  function hint(st, P) {
+    const A = st.a, k = st.act.key, say = (w, s, y = -120) => HUD.prompt(P.id, w, s, { at: [P.x, P.y + y] });
+    if (k === 'bike') { if (P.done || P.down > 0) return; const dy = P.back ? -170 : -140; if (P.air) { if (P.air.t > 0.12 && P.air.j && P.air.t < 0.8 && st.t < 30) say(['left', 'right'], 'Flip!', dy); return; } const j = A.js.find(q => q.lip > P.x), d = j ? j.lip - P.x : 9999; if (d < 720 && d > 120 && P.hot <= 0) say('act', P.turbo ? '' : 'Turbo!', dy); else if (d <= 120) say('jump', 'Pop!', dy); }
+    if (k === 'dive') { if (P.s === 'board' && A.ph === 'go') say('act', P.load > 0.8 ? 'Let go!' : P.load ? '' : 'Hold!'); if (P.s === 'air') { const left = SS.WY - P.y; if (left < 360 + P.vy * 0.2) { if (P.tuck) say('act', 'Let go!'); } else if (!P.tuck) say('act', 'Turn!'); } }
+    if (k === 'plane' && st.t < 9) { if (st.t < 5) say(['up', 'down'], 'Steer', -96); else say('act', 'Turbo', -96); }
+    if (k === 'bounce') { const T = P.vy > 0 ? (SS.BY - P.y) / P.vy : 9; if (T < 0.2 && st.t < 16) say('act', 'Now!'); else if (P.y < SS.BY - 330 && P.vy > 0 && st.P[1 - P.id].y > SS.BY - 200 && st.t < 24) say('down', 'Slam!'); }
+  }
 
   /* ---------- sounds ---------- */
-  Sfx.extra.stuntshowRev = function (p) { p = p || 1; this.tone(90 * p, 0.08, 'sawtooth', 0.02, 110 * p); };
-  Sfx.extra.stuntshowLaunch = function () { this.tone(120, 0.5, 'sawtooth', 0.03, 400); };
-  Sfx.extra.stuntshowWhoosh = function () { this.tone(800, 0.15, 'triangle', 0.02, 300); };
-  Sfx.extra.stuntshowLand = function () { this.tone(140, 0.12, 'triangle', 0.05, 80); };
-  Sfx.extra.stuntshowSplash = function () { this.tone(1200, 0.2, 'sine', 0.02, 400); };
-  Sfx.extra.stuntshowFlop = function () { this.tone(90, 0.4, 'square', 0.05, 50); this.tone(1500, 0.3, 'sawtooth', 0.01, 200, 0.05); };
-  Sfx.extra.stuntshowCharge = function () { this.tone(300, 0.08, 'square', 0.03, 600); };
-  Sfx.extra.stuntshowBoing = function () { this.tone(160, 0.18, 'sine', 0.05, 420); };
-  Sfx.extra.stuntshowUp = function (p) { p = p || 1; this.tone(520 * p, 0.1, 'triangle', 0.03, 780 * p); };
-  Sfx.extra.stuntshowHoop = function () { this.tone(900, 0.15, 'triangle', 0.03, 1400); };
-  Sfx.extra.stuntshowClip = function () { this.tone(300, 0.15, 'square', 0.03, 180); };
-  Sfx.extra.stuntshowTick = function () { this.tone(1000, 0.04, 'square', 0.02); };
-  Sfx.extra.stuntshowDing = function () { this.tone(1320, 0.3, 'triangle', 0.05); };
-  Sfx.extra.stuntshowFlash = function () { this.tone(2400, 0.05, 'square', 0.01, 3000); };
+  Object.assign(Sfx.extra, {
+    shPoint(n) { [523, 659, 784, 1047, 1319, 1568].slice(0, 1 + Math.min(5, n)).forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.05)); this.tone(1047, 0.06, 'square', 0.014); },
+    shHoop() { this.noise(0.28, { f: 700, to: 2600, vol: 0.1 }); this.tone(880, 0.12, 'triangle', 0.04, 1320); },
+    shHiss() { this.noise(0.8, { f: 5200, to: 1800, vol: 0.1 }); this.tone(220, 0.4, 'sawtooth', 0.03, 80); },
+    shTurbo(id) { this.tone(id ? 104 : 88, 0.6, 'sawtooth', 0.05, id ? 240 : 210); this.noise(0.5, { f: 400, to: 2200, vol: 0.09 }); },
+    shLaunch(i) { this.noise(0.6, { f: 500, to: 3000, vol: 0.13 }); this.tone(196 + (i || 0) * 26, 0.6, 'sawtooth', 0.035, 620 + (i || 0) * 60); this.tone(90, 0.24, 'square', 0.06, 50); },
+    shHop() { this.tone(240, 0.14, 'triangle', 0.06, 480); this.noise(0.1, { f: 700, to: 300, vol: 0.07 }); },
+    shFlip(n) { this.noise(0.2, { f: 900, to: 2400, vol: 0.07 }); this.tone(440 * Math.pow(1.122, n * 2), 0.12, 'triangle', 0.05, 660 * Math.pow(1.122, n * 2)); },
+    shCheer() { for (let i = 0; i < 4; i++) this.noise(1.1, { f: 900 + i * 260, to: 1300 + i * 200, vol: 0.05 }, i * 0.09); for (let i = 0; i < 5; i++) this.tone(rnd(520, 900), 0.24, 'sawtooth', 0.01, rnd(700, 1200), rnd(0, 0.5)); },
+    shCrunch() { this.noise(0.3, { f: 1500, to: 200, vol: 0.2 }); this.tone(130, 0.18, 'square', 0.05, 60); this.noise(0.14, { f: 3000, to: 900, vol: 0.06 }, 0.1); },
+    shWipe() { this.tone(520, 0.5, 'sawtooth', 0.05, 90); this.noise(0.4, { f: 1300, to: 140, vol: 0.22 }, 0.06); for (let i = 0; i < 4; i++) this.tone(rnd(900, 1800), 0.05, 'triangle', 0.03, 400, 0.2 + i * 0.08); },
+    shLand2(n) { this.noise(0.16, { f: 800, to: 160, vol: 0.16 }); this.tone(110, 0.16, 'sine', 0.12, 48); if (n) this.noise(0.5, { f: 1100, to: 1500, vol: 0.05 }, 0.08); },
+    shBoom(k = 1) { this.noise(0.7, { f: 700, to: 60, vol: 0.24 * k }); this.tone(74, 0.5, 'sine', 0.16 * k, 30); this.noise(0.3, { f: 2400, to: 400, vol: 0.07 * k }); },
+    shRoll() { for (let i = 0; i < 16; i++) this.noise(0.05, { f: 1900, to: 1100, vol: 0.03 + i * 0.002 }, i * 0.05); }, shDrum() { for (let i = 0; i < 14; i++) this.noise(0.05, { f: 1700, to: 1000, vol: 0.05 }, i * 0.06); this.tone(196, 0.3, 'triangle', 0.05, 150, 0.9); },
+    shBend() { this.tone(140, 0.7, 'triangle', 0.05, 300); this.noise(0.3, { f: 300, to: 700, vol: 0.04 }); },
+    shBoing(k = 0.5) { this.tone(150 + k * 60, 0.34, 'triangle', 0.1, 420 + k * 460); this.tone(90, 0.12, 'sine', 0.1, 60); if (k > 0.6) this.tone(620, 0.16, 'triangle', 0.03, 1240, 0.06); },
+    shFlop() { this.noise(0.5, { f: 1800, to: 200, vol: 0.32 }); this.tone(120, 0.2, 'square', 0.09, 50); this.noise(0.9, { f: 1200, to: 500, vol: 0.1 }, 0.1); },
+    shPlunge() { this.tone(700, 0.2, 'sine', 0.09, 180); this.noise(0.4, { f: 900, to: 2600, vol: 0.12 }, 0.04); for (let i = 0; i < 4; i++) this.tone(rnd(260, 420), 0.08, 'sine', 0.05, rnd(500, 800), 0.2 + i * 0.07); },
+    shClonk() { this.tone(190, 0.16, 'square', 0.08, 80); this.tone(1240, 0.12, 'triangle', 0.05, 900); this.noise(0.1, { f: 1600, to: 400, vol: 0.13 }); },
+    shPop(g) { this.noise(0.07, { f: 3400, to: 900, vol: 0.2 }); this.tone(g ? 988 : 660, 0.1, 'triangle', 0.05, g ? 1976 : 990); if (g) [1319, 1568, 1976].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.04, null, 0.06 + i * 0.05)); },
+    shSnip() { for (const d of [0, 0.07]) this.noise(0.05, { f: 6000, to: 3000, vol: 0.12 }, d); this.tone(1100, 0.2, 'triangle', 0.04, 440, 0.1); },
+    shSlam() { this.tone(900, 0.4, 'sawtooth', 0.04, 160); this.noise(0.4, { f: 2600, to: 500, vol: 0.09 }); },
+    shGo() { this.tone(262, 0.5, 'sawtooth', 0.05); this.tone(392, 0.5, 'sawtooth', 0.04, null, 0.06); this.tone(523, 0.6, 'sawtooth', 0.04, null, 0.12); this.tone(98, 0.3, 'sine', 0.14, 46); this.noise(0.8, { f: 1000, to: 1600, vol: 0.06 }, 0.1); },
+    shCard(i) { this.noise(0.06, { f: 2400, to: 1200, vol: 0.1 }); this.tone([392, 523, 784][i || 0], 0.18, 'triangle', 0.07, null, 0.03); },
+    shWin() { [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone(f, 0.26, 'sawtooth', 0.026, null, i * 0.1); this.tone(f / 2, 0.3, 'triangle', 0.04, null, i * 0.1); }); },
+    shBurst(i) { this.noise(0.5, { f: 1200, to: 120, vol: 0.14 }); this.tone(500 + i * 90, 0.3, 'triangle', 0.03, 1100 + i * 120); for (let k = 0; k < 5; k++) this.noise(0.04, { f: 4600, to: 3000, vol: 0.04 }, 0.15 + k * 0.06); },
+  });
+
+  defineOutfit('w36show', {
+    pip: [['cape', { col: '#ffd447' }], ['vest', { col: '#c8303a', trim: '#fff2d0' }], ['helmet', { col: '#e8402c', stripe: '#ffd447' }]],
+    bo: [['cape', { col: '#8ae0c4' }], ['vest', { col: '#2f8f86', trim: '#eafff6' }], ['pilotcap', { col: '#7a4a2c' }], ['goggles', { up: true }]],
+  });
+  STUDIO.defs.stuntshow = {
+    name: 'Stunt Show Showdown', recordName: 'Stunt Show Showdown 2', world: 35, kind: 'versus', mode: 'stuntshow', ownStep: true, noFalls: true, outfit: 'w36show', big: true,
+    scenes: ['w36day', 'w36bay', 'w36air', 'w36night', 'w36blaze'],
+    cam: { zoom: 0.9, min: 0.5, look: 0, pad: [60, 60], leash: false, y: 0.5 },
+    match: { bestOf: 5, roundTime: SS.cap },
+    act: { label: 'go' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> flip and steer', bo: '<kbd>←</kbd><kbd>→</kbd> flip and steer', pad: 'stick flips and steers,' },
+    tip: 'Five acts: bikes, a high dive, an air show, a giant trampoline and a finale that blows up. Most points wins the act!',
+    switches: {}, signs: [],
+    map: [...Array(62).fill('.'.repeat(570)), '.'.repeat(13) + '12' + '.'.repeat(555), ...Array(7).fill('.'.repeat(570))],
+  };
 })();
