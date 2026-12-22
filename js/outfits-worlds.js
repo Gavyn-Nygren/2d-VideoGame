@@ -284,8 +284,8 @@ defineOutfit('scuba-nohat', { from: 'scuba', noHats: true }); // Treasure Diver 
 
 /* ---------- World 23 Barnyard Fair ---------- */
 defineOutfit('farmers', {
-  pip: [['sunhat', { col: '#f2d07a', band: '#e8483a' }], ['overalls', { col: '#8a5a32' }]],
-  bo: [['cap', { col: '#3fbf6a', peak: '#3fbf6a', trim: '#fff' }], ['overalls', { col: '#6a8a3a' }], ['neckerchief', { col: '#ffd23f' }]],
+  pip: [['sunhat', { col: '#f2d07a', band: '#e8483a' }], ['overalls', { col: '#3f8a56', patch: '#ffd23f' }]],
+  bo: [['cap', { col: '#3fbf6a', peak: '#3fbf6a', trim: '#fff' }], ['overalls', { col: '#c9a066', button: '#fff', patch: '#e8483a' }], ['neckerchief', { col: '#ffd23f' }]],
 });
 defineOutfit('hotdogs', { // Hot Dog Stand Rush
   pip: [['cap', { col: '#e8483a', peak: '#ffd23f', letter: '★', letterCol: '#ffd23f' }], ['apron', { col: '#fff', trim: '#e8483a', stain: '#e8483a' }]],

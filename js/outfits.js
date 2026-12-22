@@ -595,15 +595,22 @@ defineOutfitPart('shirt', { draw(c, o, k) {
   if (o.belt) { g.save(); ofBodyClip(g); g.fillStyle = k(o.belt, c); g.fillRect(-12, -3.4, 24, 1.8); g.restore(); }
 } });
 defineOutfitPart('overalls', { draw(c, o, k) {
-  // dungarees: a bib with two straps over the shoulders, buttons
-  const g = c.g, col = k(o.col || '#3d6fd0', c), ink = o.ink || OF_INK;
+  // dungarees: a bib with two straps over the shoulders, buttons, stitching and a seam between the legs. `patch` sews a
+  // bright square on one knee
+  const g = c.g, col = k(o.col || '#3d6fd0', c), ink = 'rgba(28,26,54,0.6)', thread = 'rgba(255,255,255,0.42)';
   g.save(); ofBodyClip(g);
-  g.fillStyle = col; g.fillRect(-12, -6, 24, 7); ofRR(g, -6, -11, 12, 7, 1.4); g.fill();
-  g.fillRect(-9, -26, 2.6, 16); g.fillRect(6.4, -26, 2.6, 16);
-  g.fillStyle = k(o.button || '#ffc53d', c); ofCircle(g, -4.2, -9, 0.9); g.fill(); ofCircle(g, 4.2, -9, 0.9); g.fill();
-  if (o.pocket) { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 0.8; g.strokeRect(-2.4, -9, 4.8, 3.4); }
+  g.fillStyle = col; g.fillRect(-12, -6.4, 24, 8); g.fillRect(-9, -26, 2.8, 17); g.fillRect(6.2, -26, 2.8, 17); ofRR(g, -6.6, -11.4, 13.2, 7, 1.6); g.fill();
+  // the edges in ink, so that the cloth lies on the body and does not tint it
+  g.strokeStyle = ink; g.lineWidth = 0.9; g.beginPath();
+  g.moveTo(-12, -6.4); g.lineTo(-6.6, -6.4); g.lineTo(-6.6, -11.4); g.lineTo(6.6, -11.4); g.lineTo(6.6, -6.4); g.lineTo(12, -6.4);
+  g.moveTo(-9, -26); g.lineTo(-9, -9.6); g.lineTo(-6.6, -8.6); g.moveTo(-6.2, -26); g.lineTo(-6.2, -11.4); g.moveTo(9, -26); g.lineTo(9, -9.6); g.lineTo(6.6, -8.6); g.moveTo(6.2, -26); g.lineTo(6.2, -11.4); g.stroke();
+  g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -3.2); g.lineTo(0, 1); g.stroke();
+  if (o.patch) { g.save(); g.translate(5.6, -2.9); g.rotate(0.16); g.fillStyle = k(o.patch, c); g.fillRect(-2, -1.7, 4, 3.4); g.strokeStyle = ink; g.lineWidth = 0.6; g.setLineDash([0.9, 0.7]); g.strokeRect(-2, -1.7, 4, 3.4); g.restore(); }
+  // stitching along the bib and the waist
+  g.strokeStyle = thread; g.lineWidth = 0.55; g.setLineDash([1.3, 0.9]); g.beginPath(); g.moveTo(-5.4, -5.4); g.lineTo(-5.4, -10.3); g.lineTo(5.4, -10.3); g.lineTo(5.4, -5.4); g.moveTo(-12, -5.2); g.lineTo(12, -5.2); g.stroke(); g.setLineDash([]);
+  if (o.pocket) { g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(-2.6, -9.2, 5.2, 3.6); g.strokeStyle = ink; g.lineWidth = 0.7; g.strokeRect(-2.6, -9.2, 5.2, 3.6); }
+  g.fillStyle = k(o.button || '#ffc53d', c); g.strokeStyle = ink; g.lineWidth = 0.6; for (const x of [-5, 5]) { ofCircle(g, x, -10.6, 1.15); g.fill(); g.stroke(); }
   g.restore();
-  g.strokeStyle = 'rgba(28,26,54,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-6, -11); g.lineTo(6, -11); g.stroke(); void ink;
 } });
 defineOutfitPart('apron', { draw(c, o, k) {
   const g = c.g, col = k(o.col || '#fff', c);
