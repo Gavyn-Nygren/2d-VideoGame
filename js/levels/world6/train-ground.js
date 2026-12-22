@@ -113,3 +113,4 @@ const GROUNDA = {
   },
   sky(V) { const o = V.x * 0.14, w = 480; for (let i = Math.max(0, Math.floor((V.x - o) / w)); i * w + o < V.x + V.w; i++) { const cv = this.mural(i); ctx.drawImage(cv, i * w + o, 0, cv.width / this.sc, cv.height / this.sc); } },
 };
+KEPT.push(GROUNDA.strips, GROUNDA.murals);
