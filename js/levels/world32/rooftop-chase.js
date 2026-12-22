@@ -1,49 +1,57 @@
 /* Pip & Bo - Level 32-3 Rooftop Chase (team, World 32 Superhero City). */
 'use strict';
 
-/* ===== 32-3 Rooftop Chase (mode 'roofchase', team, scrolls right, Gavyn's pick) =====
+/* ===== 32-3 Rooftop Chase (mode 'roofchase', team, scrolls right, Gavyn's pick; rebuilt Dec 2026) =====
    Gavyn's pick: "chase a jewel thief. One hero swings on web-lines across the gaps, and the other turns invisible to get
    past guard drones."
-   Night, high over the city. A jewel thief in a striped mask runs across the rooftops ahead, dropping jewels; the camera
-   follows Pip and Bo to the right. The mode owns the tick, the camera and the picture (def.ownStep + ownHUD + noFalls);
-   the engine grid is only spawns. World px; every building is a solid block from its roof down.
+   One chase over four neighbourhoods, each a panel of a comic page (K.book): the museum quarter under a huge moon, neon alley,
+   the building site before dawn and the old town at sunrise. The thief is the Magpie: too much loot to fly, so it runs ahead and
+   drops jewels. The pictures are in rooftop-art.js (HEROCITY.roofArt). The mode owns the tick, the camera and the picture
+   (def.ownStep + ownHUD + noFalls); the engine grid is only spawns. World px; every building is a solid block from its roof
+   down. A Lens leans in on the heroes (paint only).
    BOTH run ◀ ▶ and jump ▲: small gaps between buildings, steps, air-conditioner boxes and vents are plain jumps.
-   THE WEB-SLINGER (power: web lines) gets both of them over the WIDE gaps. At the edge of one, tap the action ('web'):
-     a web line shoots up to the hook over the gap (a water tower, a sign, a crane). The partner taps their action next
-     to the web-slinger to hold on, and off they swing. Tap the action again to let go: "Let go!" lights up while a
-     let-go would land you on the far roof. Hang on too long and you swing back to the start; let go too early and you
-     drop: the web catches you both and hauls you back up (a Slip).
-   THE GHOST (power: invisibility) HOLDS the action ('vanish') to turn invisible, and anyone right next to them (holding
-     hands) turns invisible too. The power meter drains (faster for two) and refills while visible. GUARD DRONES patrol
+   PIP, THE WEB-SLINGER, all level long, gets both of them over the WIDE gaps. At the edge of one, tap the action ('web'):
+     a web line shoots up to the hook over the gap. The partner taps their action next to the web-slinger to hold on, and off
+     they swing. Tap the action again to let go: "Let go!" and a green spot light up while a let-go would land you on the far
+     roof. Hang on too long and you swing back to the start; let go too early and you drop: the web catches you both and
+     hauls you back up (a Slip).
+   BO, THE GHOST, all level long, HOLDS the action ('vanish') to turn invisible, and Pip right next to Bo (holding hands)
+     turns invisible too. The power meter (on Bo's badge) drains (faster for two) and refills while visible. GUARD DRONES patrol
      some roofs with searchlights: anyone seen in a beam for a moment is SPOTTED: an alarm, a net, and both are sent
-     back to the roof before that drone (Spotted). The web-slinger can't vanish alone; the ghost can't cross a wide gap.
+     back to the roof before that drone.
    FALLING into a gap: the web catches you and pulls you back to the last roof you stood on (a Slip).
-   JEWELS the thief dropped: on the roofs, up high, and some hanging right where a good swing goes.
-   STRETCHES (jobs swap each stretch): Moonlit Roofs (Pip webs), Neon Alley (Bo), The Building Site (Pip), Clock Tower
-     (Bo; the thief is cornered at the end: GOTCHA!).
-   GOLD HELP (only while both are playing, announced, counted): 3 slips or spots in a stretch = gold goggles: the drone
-     beams get narrower and the ghost's meter lasts twice as long for the rest of the stretch.
+   THE AIRSHIP (st.air, end of part 4): the Magpie flaps up to its airship. Pip webs it (tap), Bo holds on (tap), and it drags
+     them over the city: Pip TAPS to climb the line while a searchlight comes on every few seconds and Bo HOLDS to keep them
+     both invisible in it. Seen = the line slips back a bit (a Spot). At the top: GOTCHA! It always works out in the end.
+   ROOF FANS (parts 2 and 4, token F): step on the grille and it blows you up onto the tall house next to it.
+   PIPES (part 3, token P): the Magpie kicks three pipes off a pile, one after another, and they roll back at you: jump over
+     them. A hit is a Bonk (counts as a Slip): you stumble back.
+   JEWELS the thief dropped: on the roofs, up high, some hanging right where a good swing goes, and S.airJewels on the line.
+   GOLD HELP (only while both are playing, announced, counted): 3 slips or spots in a part = gold goggles: the drone
+     beams get narrower and the ghost's meter lasts twice as long for the rest of the part.
    IDLE: no person presses anything for 12 s: "Taking a break", the drones hover still and the clock stops.
    MEDAL goals (MODES.roofchase.medals, js/medals.js): Gold <= S.goldT with <= 2 slips+spots and >= 70% of the jewels;
    Silver <= S.silverT with <= 8.
-   MODES.roofchase.plan(st) says what each job should do now (the prompts, the HUD chips and the computer brain read it).
+   MODES.roofchase.plan(st) says what each job should do now (the prompts and the computer brain read it).
    Everything lives inside this block; sounds are Sfx.extra.roofchase*. */
 (() => {
-  const K = HEROCITY, TAU = Math.PI * 2, FONT = K.FONT;
+  const K = HEROCITY, Art = K.roofArt, TAU = Math.PI * 2, INK = K.INK, HS = 1.4; // (HS: how much bigger the heroes are drawn than they are)
   const S = {
-    runV: 240, acc: 2400, jumpV: 560, g: 1800, maxFall: 1100, bw: 22, bh: 26, edgeR: 76, grabR: 46, hangH: 26, push: 300,
+    runV: 275, acc: 2400, jumpV: 560, g: 1800, maxFall: 1100, bw: 22, bh: 26, edgeR: 76, grabR: 46, hangH: 26, push: 300,
     shareR: 52, drainOne: 0.12, drainTwo: 0.19, refill: 0.2, refillWait: 0.5, relockAt: 0.3, cone: 0.22, sweep: 0.42,
-    seeR: 600, seeT: 0.25, netT: 1.2, rescueT: 0.9, leash: 520, jewelR: 22, idleWait: 12, goldT: 200, silverT: 360,
+    seeR: 600, seeT: 0.25, netT: 1.2, rescueT: 0.9, leash: 520, jewelR: 22, idleWait: 12, goldT: 155, silverT: 250,
+    reel: 0.018, slip: 0.02, lose: 0.2, airJewels: 12, airV: 330,
   };
 
   /* ---------- the course ----------
      tokens: 'R300:380' a building 300 wide with its roof at y 380; 'g70' a small gap (jump it); 'G240' a wide gap with a
      hook over it (web); 'a120' an air-conditioner box 120 px into the last building; 'v200' a vent there; 'T150' a water
-     tower (scenery); 'n200' an antenna; 'D60:520' a guard drone patrolling from 60 to 520 px into the last building
-     (its beams reach across neighbours); 'j120:40' a jewel 120 px in, 40 px up; 'J' three jewels along the next wide
+     tower (scenery); 'D60:520' a guard drone patrolling from 60 to 520 px into the last building
+     (its beams reach across neighbours); 'j120:40' a jewel 120 px in, 40 px up; 'F320:240' a roof fan 320 px in that blows you 240 px up;
+     'P700' a pile of pipes 700 px in; 'J' three jewels along the next wide
      gap's swing. */
   function compile(def) {
-    const c = { b: [], props: [], deco: [], gaps: [], drones: [], jewels: [], endX: 0 };
+    const c = { b: [], props: [], deco: [], gaps: [], drones: [], jewels: [], fans: [], piles: [], endX: 0 };
     let x = 0, last = null, pendJ = false;
     for (const tok of def.course) {
       const k = tok[0], a = tok.slice(1).split(':').map(Number);
@@ -60,6 +68,8 @@
       else if (k === 'n') c.deco.push({ kind: 'antenna', x: last.x0 + a[0], y: last.top });
       else if (k === 'D') c.drones.push({ xa: last.x0 + a[0], xb: last.x0 + a[1], y: 0, x: last.x0 + a[0], dir: 1, ph: K.hash(x) * 6, see: [0, 0], alarm: 0 });
       else if (k === 'j') c.jewels.push({ x: last.x0 + a[0], y: last.top - (a[1] || 30), got: false, col: Math.floor(K.hash(x + a[0]) * 3) });
+      else if (k === 'F') c.fans.push({ x: last.x0 + a[0], y: last.top, v: Math.sqrt(2 * S.g * a[1]), t: 9 });
+      else if (k === 'P') c.piles.push({ x: last.x0 + a[0], y: last.top, b: last, on: false, n: 3, t: 0 });
       else if (k === 'J') pendJ = true;
     }
     c.endX = x - 220;
@@ -68,7 +78,7 @@
       if (!g.wide) continue;
       const L = c.b.find(b => Math.abs(b.x1 - g.a) < 1), R = c.b.find(b => Math.abs(b.x0 - g.b) < 1);
       g.L = L; g.R = R; g.ax = (g.a + g.b) / 2 + 10; g.ay = Math.min(L.top, R.top) - 230;
-      if (g.jewels) for (let i = 0; i < 3; i++) { const u = (i - 1) * 0.32; c.jewels.push({ x: g.ax + Math.sin(u) * 250, y: g.ay + Math.cos(u) * 250 - 6, got: false, col: i }); }
+      if (g.jewels) for (let i = 0; i < 3; i++) { const u = (i - 1) * 0.3, r = Math.hypot(g.ax - g.a + 22, L.top - 13 - g.ay) + 8; c.jewels.push({ x: g.ax + Math.sin(u) * r, y: g.ay + Math.cos(u) * r, got: false, col: i }); }
     }
     for (const d of c.drones) {
       const tops = c.b.filter(b => b.x1 > d.xa - 60 && b.x0 < d.xb + 60).map(b => b.top);
@@ -83,35 +93,35 @@
   const newRunner = (id, job, x, y) => ({ id, job, x, y, vx: 0, vy: 0, face: 1, grounded: true, st: 'run', t: 0, stun: 0, sq: 0, safeX: x, safeY: y, inv: false, rx0: 0, ry0: 0, rx1: 0, ry1: 0, rt: 0 });
   function room(st, L, k) {
     const def = L.def;
-    st.k = k; st.web = def.web || 0; st.gho = 1 - st.web; st.title = def.title || '';
+    st.k = k; st.web = 0; st.gho = 1; st.title = def.title || ''; st.last = !!def.ship; st.air = null;
     st.c = compile(def); st.box = boxes(st.c);
     const top0 = st.c.b[0].top;
     st.run = [0, 1].map(id => newRunner(id, id === st.web ? 'web' : 'ghost', id === st.web ? 150 : 110, top0));
-    st.meter = 1; st.lock = false; st.offT = 1; st.swing = null; st.net = null;
+    st.pipes = []; st.meter = 1; st.lock = false; st.offT = 1; st.swing = null; st.net = null;
     st.thief = { x: 640, y: top0, vy: 0, t: 0, fly: 0 };
     st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false; st.gold = false;
     st.rc = { bad: 0 }; st.segStart = G.time; st.clock = st.clock || 0;
     st.cam = { x: 0, y: 0 };
-    K.fx(st); labels(st); mirror(st);
-    K.msg(st, k === 0 ? 'Stop, thief! After those jewels!' : 'There he goes! After him!', '#ffffff', 2.6);
+    st.narrT = 0; K.fx(st); labels(st); cam(st, 9); const v = view(st); Lens.cut(v.z, v.x, v.y); mirror(st);
   }
   function labels(st) { const w = []; w[st.web] = 'web'; w[st.gho] = 'vanish'; K.actLabels(w, 'web'); }
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
     if (!st.c) return;
+    if (K.book.turning(st, dt)) { G.time -= dt; for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } return; }
     K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
+    st.waiting = (st.state === 'go' || st.state === 'air' && st.air.ph !== 'show' && st.air.ph !== 'end') && K.idle(st, dt, S.idleWait);
+    const live = !st.waiting && st.state === 'go';
+    st.clock += dt; st.narrT += dt;
     if (live) power(st, dt);
-    for (const r of st.run) runner(st, r, dt, live);
+    if (st.state === 'air') { if (!st.waiting) airStep(st, dt); } else for (const r of st.run) runner(st, r, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { swingStep(st, dt); drones(st, dt); jewels(st); leash(st); goal(st); }
+    if (live) { swingStep(st, dt); drones(st, dt); pipes(st, dt); jewels(st); leash(st); goal(st); }
     if (st.net) netStep(st, dt);
-    thief(st, dt);
+    if (st.state !== 'air') thief(st, dt);
     if (st.state === 'end') endStep(st, dt);
-    cam(st, dt);
+    cam(st, dt); { const v = view(st); Lens.to(dt, v.z, v.x, v.y, 2.2); }
     K.tickFx(st, dt);
     mirror(st);
   }
@@ -152,6 +162,9 @@
     if (jump && r.grounded) { r.vy = -S.jumpV; r.grounded = false; Sfx.play('roofchaseJump', r.id); }
     moveX(st, r, dt);
     fall(st, r, dt);
+    if (r.grounded) for (const f of st.c.fans) if (Math.abs(r.x - f.x) < 32 && Math.abs(r.y - f.y) < 1) {
+      r.vy = -f.v; r.grounded = false; f.t = 0; Sfx.play('roofchaseFan'); K.sound(st, f.x - 70, f.y - 90, 'FWOOOSH!', { size: 30, c1: '#ffffff', c2: '#19a89a' }); K.dust(st, r.x, r.y, null, 6);
+    }
   }
   function moveX(st, r, dt) {
     const hw = S.bw / 2;
@@ -374,6 +387,24 @@
     st.run.forEach((q, i) => { q.st = 'run'; q.x = clamp(cp - i * 26, R.x0 + 16, R.x1 - 16); q.y = R.top; q.grounded = true; q.vy = 0; q.sq = 1; q.stun = 0.2; });
     K.msg(st, st.rc.bad <= 1 ? 'Caught in a net! Hold hands and vanish to sneak past.' : 'Back to the start of that roof. Sneak past together!', '#ffffff', 3);
   }
+  // the pipes the Magpie kicks: they roll left along their roof and drop off its end
+  function pipes(st, dt) {
+    const lead = Math.max(st.run[0].x, st.run[1].x);
+    for (const f of st.c.fans) f.t += dt;
+    for (const q of st.c.piles) {
+      if (!q.on && lead > q.x - 700) { q.on = true; q.t = 0.25; K.pop(st, q.x + 40, q.y - 120, 'Catch these!', '#ffd6f0', 22, { from: st.thief }); }
+      if (q.on && q.n > 0 && lead < q.x - 130 && (q.t -= dt) <= 0) { q.n--; q.t = 1.95; st.pipes.push({ x: q.x - 44, y: q.y, vx: -165, vy: 0, b: q.b, a: 0, col: q.n }); Sfx.play('roofchasePipe'); K.dust(st, q.x - 40, q.y, null, 4); }
+    }
+    for (const q of st.pipes) {
+      q.x += q.vx * dt; q.a += q.vx * dt / 17; if (q.x < q.b.x0 - 6) { q.vy += S.g * dt; q.y += q.vy * dt; }
+      for (const r of st.run) if (!q.hit && r.st === 'run' && r.stun <= 0 && Math.abs(q.x - r.x) < 25 && r.y > q.y - 27 && r.y < q.y + 30) {
+        q.hit = true; r.stun = 0.5; r.vx = -240; r.vy = -260; r.grounded = false; st.stats.slips++; st.rc.bad++; Sfx.play('cityThud'); Sfx.play('shrunkSquee'); K.sound(st, r.x, r.y - 80, 'BONK!', { size: 32, c1: '#ffe14a', c2: '#e8222e' }); K.spark(st, q.x, q.y - 17, 10, ['#5fd8d0', '#ffffff', '#ffe14a']); goldCheck(st);
+      }
+    }
+    st.pipes = st.pipes.filter(q => !q.hit && q.y < 660);
+  }
+  // seconds until a rolling pipe reaches this runner (99 = none coming)
+  function pipeIn(st, r, vx) { let t = 99; for (const q of st.pipes) if (q.vy === 0 && Math.abs(q.y - r.y) < 90 && q.x > r.x - 10) t = Math.min(t, Math.max(0, q.x - r.x - 25) / Math.max(60, vx - q.vx)); return t; }
   function goldCheck(st) {
     if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
       st.goldUsed = true; st.gold = true;
@@ -399,31 +430,62 @@
   function goal(st) {
     const c = st.c;
     if (!st.run.every(r => r.grounded && r.st === 'run' && r.x >= c.endX - 30)) return;
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.state = 'end'; st.endT = 0; st.lastRoom = last;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('cityCheer');
-    if (last) { st.thief.caught = true; Sfx.play('roofchaseThwip'); K.sound(st, st.thief.x, st.thief.y - 110, 'GOTCHA!', { size: 40, life: 1.4 }); K.focusAt(st, st.thief.x, st.thief.y - 24); }
-    K.pop(st, c.endX + 120, c.b[c.b.length - 1].top - 200, last ? 'Webbed up with the jewels!' : 'He jumped to the next block! Swap powers!', '#ffffff', 26);
     for (const r of st.run) { r.vx = 0; r.inv = false; }
+    if (st.last) { startAir(st); return; }
+    st.state = 'end'; st.endT = 0; st.stats.roomT[st.k] = G.time - st.segStart; Sfx.play('cityWhoosh');
+    K.pop(st, st.thief.x, st.thief.y - 90, ['To the neon lights!', 'You can\'t climb steel!', 'My airship is waiting!'][st.k] || 'Bye bye!', '#ffd6f0', 22, { from: st.thief });
   }
-  function endStep(st, dt) {
-    st.endT += dt;
-    if (st.lastRoom) {
-      if (st.endT > 0.7 && !st.party) { st.party = true; Sfx.play('roofchaseFanfare'); K.confetti(st, st.c.endX + 120, st.c.b[st.c.b.length - 1].top - 160, 50); }
-      if (st.endT > 2.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: st.c.endX + 120 - st.cam.x, y: 300 }; levelClear(); }
-    } else if (st.endT > 2.0) nextRoom();
+  function endStep(st, dt) { st.endT += dt; if (st.endT > 1.5 && !st.cleared) { st.cleared = true; K.book.next(st); } }
+
+  /* ---------- the airship ---------- */
+  const shipAt = st => { const b = st.c.b[st.c.b.length - 1]; return { x: b.x1 + 150, y: b.top - 118 + Math.sin(st.clock * 1.4) * 7 }; };
+  function startAir(st) {
+    const s = shipAt(st), b = st.c.b[st.c.b.length - 1], Wb = st.run[st.web], Gh = st.run[st.gho];
+    st.state = 'air'; st.air = { ph: 'show', t: 0, x: s.x, y: s.y, ex: b.x1 - 26, wx0: Wb.x, gx0: Gh.x, pull: 0, lw: 0, lt: 2.6, n: 0, alarm: 0, th: -0.3, got: 0, clean: true };
+    Sfx.play('cityAlarm'); K.pop(st, s.x, s.y - 40, 'Too slow, heroes! Ha ha!', '#ffd6f0', 22, { from: st.air });
+  }
+  function airStep(st, dt) {
+    const a = st.air, Wb = st.run[st.web], Gh = st.run[st.gho], pw = G.players[st.web], pg = G.players[st.gho]; a.t += dt; if (a.alarm > 0) a.alarm -= dt;
+    for (const r of st.run) { r.t += dt; if (r.sq > 0) r.sq = Math.max(0, r.sq - dt * 4); r.stun = Math.max(0, r.stun - dt); }
+    if (a.ph === 'show' || a.ph === 'aim' || a.ph === 'grab') {
+      const s = shipAt(st), u = K.smooth(clamp(a.t / 0.9, 0, 1)); a.x = s.x; a.y = s.y;
+      if (a.ph === 'show') { Wb.x = K.lerp(a.wx0, a.ex, u); Gh.x = K.lerp(a.gx0, a.ex - 40, u); Wb.vx = Gh.vx = u < 1 ? 200 : 0; Wb.face = Gh.face = 1; if (a.t > 1.1) { a.ph = 'aim'; a.t = 0; Wb.vx = Gh.vx = 0; } return; }
+      if (a.ph === 'aim' && pw.pendingAct) { a.ph = 'grab'; a.t = 0; Sfx.play('roofchaseThwip'); K.sound(st, a.x - 60, a.y - 10, 'THWIP!', { size: 38 }); return; }
+      if (a.ph === 'grab' && pg.pendingAct && a.t > 0.15) { a.ph = 'ride'; a.t = 0; a.px = a.x; a.len0 = 236; a.y0 = a.y; for (const r of st.run) { r.grounded = false; r.st = 'swing'; } Sfx.play('roofchaseSwing'); Sfx.play('cityWhoosh'); Lens.punch(0.08); K.sound(st, a.x - 40, a.y + 130, 'WHOOOOSH!', { size: 44, life: 1.2 }); K.msg(st, NAMES[st.web] + ' climbs, ' + NAMES[st.gho] + ' hides you both from the light!', '#ffe08a', 4); }
+      return;
+    }
+    if (a.ph === 'ride') {
+      a.x += S.airV * Math.min(1, a.t) * dt; a.y = K.lerp(a.y, 196 + Math.sin(st.clock * 1.2) * 9, dt * 1.6); a.len0 = K.lerp(a.len0, 172, dt * 1.2);
+      // the light: a flicker of warning, then on, then off again
+      a.lt -= dt; const was = a.lw;
+      if (a.lt <= 0) { if (a.lw === 0) { a.lw = 0.5; a.lt = 0.95; a.clean = true; Sfx.play('cityAlarm'); } else if (a.lw < 1) { a.lw = 1; a.lt = 1.5; Sfx.play('cityZap'); } else { a.lw = 0; a.lt = 2.1; a.n++; if (a.clean) { K.pop(st, a.x, a.y - 30, ['Where did they go?', 'Who\'s there?', 'Must be the wind...'][a.n % 3], '#ffd6f0', 20, { from: a }); st.stats.hid++; } } }
+      const hide = !!pg.input.act; if (hide && !Gh.inv) Sfx.play('roofchaseVanish'); Gh.inv = Wb.inv = hide;
+      if (a.lw >= 1 && !hide && a.alarm <= 0 && was >= 1 && a.lt < 1.3) { a.alarm = 1.1; a.clean = false; a.pull = Math.max(0, a.pull - S.lose); st.stats.spots++; st.rc.bad++; Sfx.play('cityAlarm'); Sfx.play('roofchaseRelease'); K.sound(st, Wb.x + 60, Wb.y - 60, 'SPOTTED!', { size: 34, c1: '#ffffff', c2: '#e8222e' }); Lens.kick(8, 6); Wb.stun = Gh.stun = 0.4; }
+      a.cd = Math.max(0, (a.cd || 0) - dt); if (pw.pendingAct && a.alarm <= 0.5 && a.cd <= 0) { a.cd = 0.1; a.pull = Math.min(1, a.pull + S.reel); Wb.sq = 0.35; a.yank = 1; Sfx.play('roofchaseReel', 0.8 + a.pull * 0.7); }
+      if (a.pull < 1 && a.t > 1) a.pull = Math.max(0, a.pull - S.slip * dt);
+      const n = Math.min(S.airJewels, Math.floor(a.pull * (S.airJewels + 0.5))); while (a.got < n) { a.got++; st.jewel++; Sfx.play('cityPop', 1.1 + (a.got % 5) * 0.06); K.spark(st, Wb.x, Wb.y - 40, 8, ['#9fe8ff', '#ffffff', '#ff9fd5']); }
+      a.th = K.lerp(a.th, -0.52 + Math.sin(st.clock * 1.7) * 0.13 + a.pull * 0.34, dt * 3); const L = K.lerp(a.len0, 52, a.pull);
+      Wb.x = a.x + Math.sin(a.th) * L; Wb.y = a.y + 26 + Math.cos(a.th) * L + 34; Gh.x = Wb.x - 6; Gh.y = Wb.y + S.hangH + 6; Wb.face = Gh.face = 1; Wb.vx = Gh.vx = S.airV; Wb.vy = Gh.vy = 0;
+      if (a.pull >= 1) { a.ph = 'end'; a.t = 0; a.lw = 0; st.stats.roomT[st.k] = G.time - st.segStart; Gh.inv = Wb.inv = false; for (const r of st.run) { r.st = 'run'; r.jx = r.x; r.jy = r.y; } Sfx.play('roofchaseThwip'); Sfx.play('cityCheer'); K.focusAt(st, a.x, a.y - 20); K.sound(st, a.x, a.y - 150, 'GOTCHA!', { size: 60, life: 1.8 }); Lens.punch(0.1); }
+      return;
+    }
+    // aboard: one on each side of the parcel
+    a.x += S.airV * Math.max(0.25, 1 - a.t) * dt; a.y = K.lerp(a.y, 240, dt);
+    const u = K.smooth(clamp(a.t / 0.45, 0, 1)); st.run.forEach((r, i) => { const tx = a.x + (r.job === 'web' ? 44 : -46), ty = a.y + 8 - (a.t > 0.5 ? Math.abs(Math.sin(a.t * 7 + i)) * 13 : 0); r.x = a.t < 0.45 ? K.lerp(r.x, tx, u) : tx; r.y = K.lerp(r.jy, ty, u); r.face = r.job === 'web' ? -1 : 1; r.vx = 0; });
+    if (a.t > 0.4 && Math.random() < 0.5) K.part(st, a.x + (Math.random() - 0.5) * 60, a.y + 26, (Math.random() - 0.3) * 160 + S.airV * 0.5, 40, 1.4, ['#7af0ff', '#ff5ab4', '#5ff07a', '#ffe14a'][Math.floor(Math.random() * 4)], 6, 500, 'star');
+    if (a.t > 0.5 && !st.party) { st.party = true; Sfx.play('roofchaseFanfare'); K.confetti(st, a.x, a.y - 120, 70); }
+    if (a.t > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; K.book.end(st); levelClear(); }
   }
   // the thief: runs ahead along the roofs (only for show), waits at the end of the stretch
   function thief(st, dt) {
     const T = st.thief, c = st.c, lead = Math.max(st.run[0].x, st.run[1].x);
     T.t += dt;
-    if (T.caught) return;
     const lastB = c.b[c.b.length - 1];
-    const goal = st.state === 'end' && !st.lastRoom ? lastB.x1 + 400 : Math.min(lead + 480, lastB.x1 - 60);
-    const v = st.state === 'end' && !st.lastRoom ? 420 : clamp((goal - T.x) * 2, -40, 300);
+    const goal = st.state === 'end' ? lastB.x1 + 400 : Math.min(lead + 480, lastB.x1 - 60);
+    const v = st.state === 'end' ? 420 : clamp((goal - T.x) * 2, -40, 300);
     T.x += v * dt; T.vx = v;
     const R = roofAt(c, T.x), top = R ? R.top : 700;
+    if (R && T.y > top + 1 && T.vy >= 0) { T.y = Math.max(top, T.y - 900 * dt); T.vy = T.y > top + 1 ? 0.01 : 0; return; } // flaps up onto a tall house
     // hops gaps in a high arc
     if (!R || T.y < top - 1 || T.vy !== 0) {
       if (T.vy === 0 && R === null) T.vy = -520;
@@ -431,16 +493,26 @@
       if (R && T.y >= top && T.vy > 0) { T.y = top; T.vy = 0; }
       if (T.y > 700) { T.y = top; T.vy = 0; }
     } else T.y = top;
-    if (T.t > 1 && Math.random() < dt * 0.3 && st.state === 'go') K.pop(st, T.x, T.y - 60, ['Catch me if you can!', 'Too slow, heroes!', 'Ha ha ha!', 'These jewels are mine!'][Math.floor(Math.random() * 4)], '#ffd6f0', 16, { from: T });
+    if (T.t > 1 && Math.random() < dt * 0.16 && st.state === 'go') K.pop(st, T.x, T.y - 122, ['Catch me if you can!', 'Too slow, heroes!', 'Shiny! All mine!', 'Finders keepers!'][Math.floor(Math.random() * 4)], '#ffd6f0', 18, { from: T });
   }
 
   /* ---------- the camera ---------- */
   function cam(st, dt) {
-    const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs);
+    const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs), a = st.air;
     let want = Math.max(mid - W * 0.4, lead - W + 180);
     want = Math.min(want, back - 110);
     want = clamp(want, 0, st.c.endX + 420 - W);
-    st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * 5));
+    if (a) want = a.ph === 'ride' ? a.x - W * 0.6 : a.ph === 'end' ? a.x - W * 0.5 : a.x - W * 0.66;
+    st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * (a && a.ph === 'ride' ? 7 : 5)));
+  }
+  // where the lens looks: close on the two of them with the next roof ahead; wide enough for the hook in a swing
+  function view(st) {
+    const c = st.cam.x, xs = st.run.map(r => r.x - c), a = st.air, sw = st.swing;
+    if (a) return a.ph === 'end' ? { z: 1.3, x: a.x - c, y: 214 } : a.ph === 'ride' ? { z: 1.08, x: W * 0.5, y: 250 } : { z: 1.1, x: W * 0.55, y: 262 };
+    if (sw || st.fly) { const g = sw ? sw.g : st.fly.g; return { z: 1.12, x: g.ax - c, y: 276 }; }
+    const drone = st.c.drones.some(d => Math.abs(d.x - st.run[0].x) < 420), v = Lens.fit([[Math.min(...xs) - 60, 300], [Math.max(...xs) + 230, 300]], 1, drone ? 1.14 : 1.26, 60, 30);
+    const up = clamp(335 - Math.min(st.run[0].y, st.run[1].y), 0, 130) * 0.45;
+    return { z: v.z, x: v.x, y: (drone ? 282 : 296) - up };
   }
   function mirror(st) {
     for (const r of st.run) K.place(r.id, r.x - st.cam.x, Math.min(r.y, 560));
@@ -459,6 +531,7 @@
   }
   function plan(st) {
     const c = st.c, Wb = st.run[st.web], Gh = st.run[st.gho], back = Math.min(Wb.x, Gh.x);
+    if (st.air) { const a = st.air; return { O: null, stage: 'air', web: { x: Wb.x, act: a.ph === 'aim' || a.ph === 'ride' ? 'tap' : false, why: a.ph }, ghost: { x: Gh.x, act: a.ph === 'grab' ? 'tap' : a.ph === 'ride' && a.lw > 0, why: a.ph }, land: null }; }
     const out = { O: null, stage: 'run', web: { x: c.endX + 40 }, ghost: { x: c.endX + 10 }, land: null };
     const sw = st.swing;
     if (sw && sw.state === 'swing') {
@@ -517,259 +590,116 @@
     return out;
   }
 
-  /* ---------- drawing (the comic-book look: ink outlines, flat colours, halftone dots) ---------- */
-  const INK = K.INK;
-  const THEME = [
-    { sky: {}, line: {} },                                                         // Moonlit Roofs
-    { sky: {}, line: { neon: 1 }, sign: ['PIZZA', 'NEON', 'HERO', 'POW!', 'OPEN'] }, // Neon Alley: more neon
-    { sky: { dawn: true }, line: { site: true }, crane: true },                      // The Building Site: cranes, an orange dawn
-    { sky: { deep: true }, line: {}, clock: true },                                // Clock Tower: deeper navy, the tower comes closer
-  ];
+  /* ---------- drawing (the pictures are HEROCITY.roofArt's) ---------- */
   function draw(st) {
-    const cx = st.cam.x, t = st.clock, th = THEME[st.k % THEME.length];
-    K.sky(cx, t, Object.assign({ mode: 'night', moonX: 720, moonY: 92, beams: true }, th.sky));
-    const line = Object.assign({ base: 470 }, th.line);
-    if (th.clock) {
-      // the clock tower in the distance comes closer, then gives way to the real one at the end of the stretch
-      line.clock = 0.7 * clamp(cx / Math.max(1, st.c.endX - W * 0.6), 0, 1);
-      line.clockA = clamp((st.c.endX + 180 - cx - W) / 300, 0, 1);
-    }
-    K.skyline(cx, t, line);
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    // the hooks over the wide gaps
-    for (const g of st.c.gaps) if (g.wide && g.ax > cx - 300 && g.ax < cx + W + 300) drawHook(st, g, t, th);
-    // buildings
-    for (const b of st.c.b) {
-      if (b.x1 < cx - 40 || b.x0 > cx + W + 40) continue;
-      const sign = th.sign && K.hash(b.seed) < 0.6 ? th.sign[Math.floor(K.hash(b.seed + 1) * th.sign.length)] : null;
-      K.facade(b.x0, b.top, b.x1 - b.x0, { seed: b.seed, fire: K.hash(b.seed + 2) < 0.4, sign });
-    }
-    // scenery on the roofs
-    for (const q of st.c.deco) {
-      if (q.x < cx - 120 || q.x > cx + W + 120) continue;
-      if (q.kind === 'tower') K.waterTower(q.x, q.y, 0.9); else K.antenna(q.x, q.y, 90, t);
-    }
-    for (const p of st.c.props) {
-      if (p.x1 < cx - 40 || p.x0 > cx + W + 40) continue;
-      if (p.kind === 'ac') K.ac(p.x0, p.base, p.x1 - p.x0, p.base - p.top, t); else K.vent(p.x0, p.base, p.x1 - p.x0, p.base - p.top);
-    }
-    // the finish: the clock tower top in the last stretch, a rooftop door otherwise
-    const lb = st.c.b[st.c.b.length - 1];
-    if (th.clock) clockTop(st.c.endX + 180, lb.top, t);
-    else {
-      const x = lb.x1 - 160, y = lb.top;
-      ctx.fillStyle = INK; ctx.fillRect(x + 5, y - 66, 70, 66);
-      K.inkRect(x, y - 70, 70, 70, '#19a89a', 2);
-      K.inkRect(x - 4, y - 76, 78, 8, '#5fe0cc', 2);
-      K.inkRect(x + 18, y - 54, 34, 54, '#0c5c56', 1.5);
-      circle(x + 46, y - 26, 3); K.inkFill('#ffe14a', 1);
-    }
-    ctx.restore();
-  }
-  // the clock tower the thief is cornered on: inked stone, a cream face, a red roof
-  function clockTop(x, y, t) {
-    ctx.fillStyle = INK; ctx.fillRect(x - 64, y - 214, 140, 214);
-    K.inkRect(x - 70, y - 220, 140, 220, '#3e7fb0', 2.5);
-    ctx.save(); ctx.beginPath(); ctx.rect(x - 70, y - 220, 140, 220); ctx.clip(); K.dotFadeX(y - 220, y, x + 20, x + 70, '#1f4a78', 8, 0.6); ctx.restore();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const by = y - 80 + k * 13; ctx.moveTo(x - 60, by); ctx.lineTo(x - 40, by); ctx.moveTo(x + 36, by + 6); ctx.lineTo(x + 58, by + 6); }
-    ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - 84, y - 220); ctx.lineTo(x, y - 300); ctx.lineTo(x + 84, y - 220); ctx.closePath(); K.inkFill('#d8322e', 2.5);
-    ctx.save(); ctx.beginPath(); ctx.moveTo(x - 84, y - 220); ctx.lineTo(x, y - 300); ctx.lineTo(x + 84, y - 220); ctx.closePath(); ctx.clip(); K.dotFadeX(y - 300, y - 220, x + 10, x + 84, '#8e1018', 7, 0.6); ctx.restore();
-    circle(x, y - 150, 50); K.inkFill('#ffe14a', 3);
-    circle(x, y - 150, 42); K.inkFill('#fff3d6', 2);
-    ctx.fillStyle = INK;
-    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; ctx.fillRect(x + Math.cos(a) * 35 - 2, y - 150 + Math.sin(a) * 35 - 2, 4, 4); }
-    ctx.strokeStyle = INK; ctx.lineCap = 'round';
-    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y - 150); ctx.lineTo(x + Math.sin(t * 0.5) * 24, y - 150 - Math.cos(t * 0.5) * 24); ctx.stroke();
-    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 150); ctx.lineTo(x + Math.sin(t * 6) * 34, y - 150 - Math.cos(t * 6) * 34); ctx.stroke();
-    ctx.lineCap = 'butt';
-    circle(x, y - 150, 4); K.inkFill('#e8222e', 1.5);
-  }
-  function drawHook(st, g, t, th) {
-    const x = g.ax, y = g.ay;
-    if (th.crane) {
-      // a crane arm reaching over the gap with a hook, an orange inked truss
-      K.inkRect(x - 260, y - 46, 380, 8, '#ffb02e', 2.5);
-      const truss = () => { ctx.beginPath(); for (let k = -260; k < 120; k += 20) { ctx.moveTo(x + k, y - 46); ctx.lineTo(x + k + 10, y - 60); ctx.lineTo(x + k + 20, y - 46); } ctx.moveTo(x - 260, y - 60); ctx.lineTo(x + 120, y - 60); };
-      K.edge(truss, '#ffb02e', 2.5);
-      const cable = () => { ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(x, y - 6); };
-      K.edge(cable, '#ffffff', 1.6);
-      ctx.beginPath(); rr(x - 9, y - 9, 18, 11, 3); K.inkFill('#ffe14a', 2);
-    } else if (th.sign) {
-      // a big neon sign hanging over the alley on a bar
-      const bar = () => { ctx.beginPath(); ctx.moveTo(x - 160, y - 30); ctx.lineTo(x + 30, y - 30); ctx.lineTo(x, y); };
-      K.edge(bar, '#5fe0cc', 3);
-      ctx.fillStyle = INK; ctx.fillRect(x - 115, y - 15, 90, 70);
-      K.inkRect(x - 120, y - 20, 90, 70, '#1c2470', 2.5);
-      const on = Math.sin(t * 9 + x) > -0.85, word = ['EAT', 'HERO', 'POW!', 'JAZZ'][Math.floor(K.hash(x) * 4)];
-      K.word(word, x - 75, y + 15, 26, on ? '#7af0ff' : '#2a4a8a', { lw: on ? 5 : 3, shadow: 0 });
-      if (on) { ctx.strokeStyle = '#ff5ab4'; ctx.lineWidth = 2.5; ctx.strokeRect(x - 113, y - 13, 76, 56); }
-    } else {
-      // a flagpole sticking out from a cornice, with a ring and a pennant
-      const pole = () => { ctx.beginPath(); ctx.moveTo(g.a - 10, y + 60); ctx.lineTo(x, y); };
-      K.edge(pole, '#d8dcf0', 3.5);
-      ctx.beginPath(); ctx.moveTo(x - 30, y + 18); ctx.lineTo(x - 30, y + 46 + Math.sin(t * 4) * 4); ctx.lineTo(x - 74, y + 34); ctx.closePath(); K.inkFill(PCOL[(st.k + 1) % 2], 2);
-    }
-    // the hook ring: inked, yellow with spikes when the web-slinger can use it
-    const Wb = st.run[st.web], near = gapAt(st, Wb) === g;
-    if (near) K.spikes(x, y, 20, '#ffe14a', t, 10);
-    ctx.lineWidth = 7; ctx.strokeStyle = INK; circle(x, y, 8); ctx.stroke();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = near ? '#ffe14a' : '#ffffff'; circle(x, y, 8); ctx.stroke();
-  }
-  function drawDrone(st, d, t) {
-    const a = beamA(st, d), half = S.cone * (st.gold ? 0.6 : 1), x = d.x, y = d.y + Math.sin(t * 3 + d.ph) * 4;
-    // the searchlight: a flat printed cone with a dot screen, inked edges
-    const alarm = d.alarm > 0, lit = d.see[0] > 0 || d.see[1] > 0;
-    const col = alarm ? '#ff3b4a' : lit ? '#ffe14a' : '#d6f4ff', len = 560;
-    ctx.save(); ctx.translate(x, y + 12);
-    const cone = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(-a - half) * len, Math.cos(-a - half) * len); ctx.lineTo(Math.sin(-a + half) * len, Math.cos(-a + half) * len); ctx.closePath(); };
-    cone(); ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
-    ctx.save(); cone(); ctx.clip(); ctx.globalAlpha = 0.55; K.dotScreen(-len, 0, len, len, col, 9, 1.8); ctx.globalAlpha = 1; ctx.restore();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(-a - half) * len, Math.cos(-a - half) * len); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(-a + half) * len, Math.cos(-a + half) * len); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-    // the drone: an inked round body, two rotors, a red eye
-    for (const ox of [-30, 30]) {
-      const arm = () => { ctx.beginPath(); ctx.moveTo(x + ox * 0.6, y); ctx.lineTo(x + ox, y - 10); };
-      K.edge(arm, '#5f6aa0', 3);
-      ctx.beginPath(); ctx.ellipse(x + ox, y - 12, 4 + 16 * Math.abs(Math.sin(t * 40 + ox)), 3, 0, 0, TAU); K.inkFill('#d6f4ff', 1.5);
-    }
-    ctx.beginPath(); rr(x - 26, y - 6, 52, 18, 9); K.inkFill('#3a4478', 2.5);
-    ctx.fillStyle = '#7a8ad0'; ctx.fillRect(x - 18, y - 4, 36, 4);
-    circle(x, y + 6, 6); K.inkFill(alarm && Math.sin(t * 20) > 0 ? '#ff3b30' : lit ? '#ffb02e' : '#ff5a5a', 1.5);
-    ctx.fillStyle = '#ffffff'; circle(x - 1.5, y + 4.5, 1.8); ctx.fill();
-    if (lit && !alarm) K.word('?', x, y - 30, 26, '#ffe14a', { lw: 5, shadow: 2 });
-    if (alarm) K.word('!', x, y - 30, 30, '#ff3b4a', { lw: 5, shadow: 2 });
-  }
-  function drawThief(st, t) {
-    const T = st.thief;
-    if (T.x < st.cam.x - 60 || T.x > st.cam.x + W + 60) return;
-    const x = T.x, y = T.y, run = Math.abs(T.vx || 0) > 20;
-    ctx.save(); ctx.translate(x, y);
-    if (T.caught) {
-      // webbed up: a white cocoon with inked web strands
-      ctx.beginPath(); ctx.ellipse(0, -22, 16, 24, 0, 0, TAU); K.inkFill('#ffffff', 2.5);
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.4; for (let k = -18; k < 0; k += 6) { ctx.beginPath(); ctx.moveTo(-15, -22 + k); ctx.lineTo(15, -18 + k + 6); ctx.stroke(); }
-      circle(0, -42, 9); K.inkFill('#f2c8a0', 2);
-      ctx.fillStyle = INK; ctx.fillRect(-8, -46, 16, 5); ctx.beginPath(); ctx.arc(0, -46, 9, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#ffffff'; circle(-3, -43.5, 1.6); ctx.fill(); circle(3, -43.5, 1.6); ctx.fill();
-      ctx.restore(); return;
-    }
-    const leg = run ? Math.sin(t * 18) * 8 : 0;
-    const legs = () => { ctx.beginPath(); ctx.moveTo(-3, -16); ctx.lineTo(-5 + leg, 0); ctx.moveTo(3, -16); ctx.lineTo(5 - leg, 0); };
-    ctx.lineCap = 'round'; K.edge(legs, '#3a3a58', 3.5);
-    // striped shirt
-    ctx.beginPath(); rr(-9, -36, 18, 22, 5); K.inkFill('#ffffff', 2);
-    ctx.fillStyle = INK; for (let k = 0; k < 4; k++) ctx.fillRect(-8, -33 + k * 5, 16, 2.4);
-    // the loot sack over a shoulder
-    circle(-12, -36, 10); K.inkFill('#e08a2e', 2);
-    K.word('$', -12, -36, 13, '#ffe14a', { lw: 3, shadow: 0 });
-    // head, cap and mask
-    circle(2, -44, 8); K.inkFill('#f2c8a0', 2);
-    ctx.fillStyle = INK; ctx.fillRect(-6, -47, 16, 4); ctx.beginPath(); ctx.arc(2, -48, 8, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(5, -45, 1.6); ctx.fill();
-    ctx.lineCap = 'butt';
+    const cx = st.cam.x, t = st.clock, V = Lens.view(), L = cx + V.x - 60, Q = cx + V.x + V.w + 60;
+    ctx.save(); Lens.apply();
+    Art.back(st, st.k, cx, t);
+    ctx.translate(-Math.round(cx * 10) / 10, 0);
+    const near = gapAt(st, st.run[st.web]);
+    for (const g of st.c.gaps) if (g.wide && g.ax > L - 260 && g.ax < Q + 260) Art.hook(st, g, t, near === g || st.swing && st.swing.g === g);
+    for (const b of st.c.b) if (b.x1 > L && b.x0 < Q) Art.house(b, st.k);
+    Art.stuff(st, cx, t);
+    for (const q of st.c.piles) if (q.x > L - 80 && q.x < Q + 80) Art.pile(q);
+    for (const f of st.c.fans) if (f.x > L - 80 && f.x < Q + 80) Art.fan(f, t);
+    for (const p of st.c.props) if (p.x1 > L && p.x0 < Q) Art.box(p, st.k, t);
     ctx.restore();
   }
   function drawTop(st) {
-    const cx = st.cam.x, t = st.clock;
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    for (const q of st.c.jewels) {
-      // jewels: flat inked gems with a white facet, no soft halo
-      if (q.got || q.x < cx - 40 || q.x > cx + W + 40) continue;
-      const yy = q.y + Math.sin(t * 3 + q.x) * 3, col = ['#7af0ff', '#ff5ab4', '#5ff07a'][q.col];
-      ctx.beginPath(); ctx.moveTo(q.x, yy - 11); ctx.lineTo(q.x + 10, yy - 3); ctx.lineTo(q.x, yy + 11); ctx.lineTo(q.x - 10, yy - 3); ctx.closePath(); K.inkFill(col, 2);
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(q.x - 4, yy - 6); ctx.lineTo(q.x + 2, yy - 6); ctx.lineTo(q.x - 2, yy); ctx.fill();
-    }
-    drawThief(st, t);
-    // the web line: white with an ink edge
-    const sw = st.swing, Wb = st.run[st.web];
-    if (sw) {
-      const web = () => { ctx.beginPath(); ctx.moveTo(sw.g.ax, sw.g.ay); ctx.lineTo(Wb.x + (sw.state === 'ready' ? 8 : 0), Wb.y - 22); };
-      K.edge(web, '#ffffff', 2.5);
-      // the web splat on the hook
-      const splat = () => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; ctx.moveTo(sw.g.ax, sw.g.ay); ctx.lineTo(sw.g.ax + Math.cos(a) * 13, sw.g.ay + Math.sin(a) * 13); } };
-      K.edge(splat, '#ffffff', 1.8);
-    }
-    for (const r of st.run) if (r.st === 'rescue') { const web = () => { ctx.beginPath(); ctx.moveTo(r.rx1, r.ry1 - 160); ctx.lineTo(r.x, r.y - 22); }; K.edge(web, '#ffffff', 2); }
-    // holding hands while invisible
-    const Gh = st.run[st.gho];
-    if (Gh.inv && Wb.inv) { ctx.strokeStyle = '#d6f4ff'; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(Gh.x, Gh.y - 12); ctx.lineTo(Wb.x, Wb.y - 12); ctx.stroke(); ctx.setLineDash([]); }
-    for (const r of st.run) drawRunner(st, r, t);
-    for (const d of st.c.drones) if (d.x > cx - 300 && d.x < cx + W + 300) drawDrone(st, d, t);
-    if (st.net) {
-      const n = st.net, u = clamp(n.t / 0.3, 0, 1);
-      for (const r of st.run) {
-        const x = r.x, y = r.y - 14, s = 22 * u;
-        const net = () => { ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(x - s, y + k * s / 2.5); ctx.lineTo(x + s, y + k * s / 2.5); ctx.moveTo(x + k * s / 2.5, y - s); ctx.lineTo(x + k * s / 2.5, y + s); } };
-        K.edge(net, '#ffffff', 1.6);
-      }
-    }
+    const cx = st.cam.x, t = st.clock, V = Lens.view(), L = cx + V.x - 60, Q = cx + V.x + V.w + 60, a = st.air, Wb = st.run[st.web], Gh = st.run[st.gho], sw = st.swing, T = st.thief;
+    ctx.save(); Lens.apply(); ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
+    for (const q of st.c.jewels) if (!q.got && q.x > L && q.x < Q) Art.jewel(q.x, q.y, q.col, t);
+    for (const q of st.pipes) Art.pipe(q.x, q.y - 17, q.a, q.col);
+    if (a) { // the thief's searchlight, the ship, the web line
+      if (a.ph === 'ride' && a.lw > 0) { const lit = a.lw >= 1, half = 0.13, ang = Math.atan2(Wb.x - (a.x + 40), Wb.y - (a.y + 22)) + Math.sin(t * 2.2) * 0.05 * (lit ? 0.4 : 2.4), len = 520, col = lit ? (a.alarm > 0 ? '#ff3b4a' : '#ffe14a') : '#d6f4ff'; ctx.save(); ctx.translate(a.x + 40, a.y + 22); const cone = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ang - half) * len, Math.cos(ang - half) * len); ctx.lineTo(Math.sin(ang + half) * len, Math.cos(ang + half) * len); ctx.closePath(); }; if (lit || Math.sin(t * 26) > 0) { cone(); ctx.globalAlpha = lit ? 0.42 : 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.save(); cone(); ctx.clip(); K.dotScreen(-len, 0, len, len, col, 10, lit ? 2.4 : 1.4); ctx.restore(); } ctx.restore(); }
+      if (a.ph !== 'end') Art.bird(a.x + (a.ph === 'show' ? K.lerp(T.x - a.x, -6, K.smooth(clamp(a.t / 0.9, 0, 1))) : -6), a.ph === 'show' ? K.lerp(T.y, a.y + 14, K.smooth(clamp(a.t / 0.9, 0, 1))) - Math.sin(clamp(a.t / 0.9, 0, 1) * Math.PI) * 50 : a.y + 14, 1.35, 0, a.ph === 'ride' ? -1 : 1, t, { flap: a.ph === 'show' && a.t < 0.9, laugh: Math.sin(t * 9) > 0 });
+      if (a.ph === 'end') { Art.bird(a.x - 2, a.y - 2, 1.35, 0, 1, t, { webbed: true }); }
+      if (a.ph === 'ride' || a.ph === 'grab') { const hx = a.ph === 'ride' ? Wb.x : Wb.x + 8, hy = Wb.y - 34; Art.web(a.x, a.y + 26, hx, hy, t, a.ph === 'grab' ? 14 : 0); Art.splat(a.x, a.y + 26); }
+      Art.airship(a.x, a.y, t, { lit: a.lw > 0 });
+      if (a.ph === 'ride') K.speedLines(Wb.x - 26, Wb.y - 12, 1, t, { n: 6, len: 110 });
+    } else if (st.last) { const s = shipAt(st); if (s.x < Q + 260) Art.airship(s.x, s.y, t); }
+    if (!a && T.x > L && T.x < Q) Art.bird(T.x, T.y, 1.35, Math.abs(T.vx || 0) > 20 || T.vy !== 0 ? 1 : 0, Math.abs(T.vx || 0) > 20 ? 1 : -1, t, { flap: T.vy !== 0, laugh: T.vx < 20 && Math.sin(t * 9) > 0 });
+    if (sw) { Art.web(sw.g.ax, sw.g.ay, Wb.x + (sw.state === 'ready' ? 8 : 0), Wb.y - 34, t, sw.state === 'ready' ? 16 : 0); Art.splat(sw.g.ax, sw.g.ay); }
+    for (const r of st.run) if (r.st === 'rescue') Art.web(r.rx1, r.ry1 - 190, r.x, r.y - 30, t);
+    // holding hands while invisible: a ring of ghost light round the two of them
+    if (Gh.inv && Wb.inv && !a) { const mx = (Gh.x + Wb.x) / 2, my = (Gh.y + Wb.y) / 2 - 20; ctx.beginPath(); ctx.ellipse(mx, my, 48 + Math.sin(t * 6) * 3, 38, 0, 0, TAU); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d6f4ff'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     // a let-go marker while swinging: a flat green landing spot
-    if (sw && sw.state === 'swing' && sw.good) { const pr = predict(st); if (pr) { ctx.beginPath(); ctx.ellipse(pr.x, (pr.b ? pr.b.top : 400) - 2, 18, 5, 0, 0, TAU); K.inkFill('#5ff07a', 2); } }
+    if (sw && sw.state === 'swing' && sw.good) { const pr = predict(st); if (pr) { const y = (pr.b ? pr.b.top : 400) - 2, u = 1 + Math.sin(t * 16) * 0.15; ctx.beginPath(); ctx.ellipse(pr.x, y, 30 * u, 8 * u, 0, 0, TAU); K.inkFill('#5ff07a', 2.4); ctx.beginPath(); ctx.moveTo(pr.x - 13, y - 46); ctx.lineTo(pr.x + 13, y - 46); ctx.lineTo(pr.x, y - 22); ctx.closePath(); K.inkFill('#5ff07a', 2.4); } }
+    for (const r of [Gh, Wb]) drawRunner(st, r, t);
+    for (const d of st.c.drones) if (d.x > L - 300 && d.x < Q + 300) Art.drone(d, beamA(st, d), S.cone * (st.gold ? 0.6 : 1), t, d.see[0] > 0 || d.see[1] > 0);
+    if (st.net) { // the net comes down over them
+      const n = st.net, u = clamp(n.t / 0.3, 0, 1);
+      for (const r of st.run) { const x = r.x, y = r.y - 20, s = 34 * u; ctx.lineCap = 'round'; for (const [c, w] of [[INK, 5.5], ['#ffffff', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(x - s, y + k * s / 2.4 + s * 0.3); ctx.quadraticCurveTo(x, y + k * s / 2.4 - s * 0.2, x + s, y + k * s / 2.4 + s * 0.3); ctx.moveTo(x + k * s / 2.6, y - s); ctx.lineTo(x + k * s / 2.1, y + s); } ctx.stroke(); } ctx.lineCap = 'butt'; }
+    }
     K.drawParts(st, cx);
+    ctx.restore();
+    if (a && a.ph === 'end') for (let i = 0; i < 5; i++) { const u = (a.t * 0.7 + i * 0.27) % 1.3; if (u < 1) K.bridgeArt.firework(W * (0.14 + K.hash(i + Math.floor(a.t * 0.7 + i * 0.27) * 7) * 0.72), 110 + K.hash(i * 3 + 1) * 130, u, ['#ff5ac8', '#ffe14a', '#5ff08a', '#3a9af0', '#ff8a3a'][i], i); }
     ctx.restore();
     K.drawPops(st, cx, 0);
     K.drawWords(st, cx, 0, st.run);
   }
   function drawRunner(st, r, t) {
     let sy = 1 - r.sq * 0.18, rot = 0;
-    const sw = st.swing;
-    if (r.st === 'swing' && sw) rot = -sw.th * 0.8;
+    const sw = st.swing, a = st.air, web = r.job === 'web', hang = r.st === 'swing' || a && a.ph === 'ride';
+    if (r.st === 'swing' && sw) rot = -sw.th * 0.8; else if (hang) rot = -a.th * 0.8 + (web ? 0 : Math.sin(t * 3) * 0.08);
     else if (r.st === 'rescue') rot = Math.sin(r.rt * 18) * 0.3;
     else if (!r.grounded || r.st === 'fly') rot = r.face * clamp(r.vy / 2000, -0.2, 0.2);
-    else if (Math.abs(r.vx) > 20) rot = r.face * 0.08;
-    if (r.grounded && r.st === 'run' && !r.inv) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y, 13, 4, 0, 0, TAU); ctx.fill(); }
-    const inv = r.inv, alpha = inv ? 0.22 + 0.08 * Math.sin(t * 9 + r.id) : 1;
-    if (r.st === 'swing' && r.job === 'ghost') { const Wb = st.run[st.web]; const hand = () => { ctx.beginPath(); ctx.moveTo(r.x, r.y - 22); ctx.lineTo(Wb.x, Wb.y - 2); }; K.edge(hand, PCOL[r.id], 3); }
-    K.suit(r.id, r.x, r.y, { face: r.face, rot, sy, sx: 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0 || r.st === 'net', alpha, vanish: inv, kit: r.job === 'web' ? 'web' : 'ghost', capeV: clamp(Math.abs(r.vx) / 280 + (r.st === 'swing' ? 0.8 : 0.2), 0, 1), arms: r.st === 'swing' && r.job === 'web' ? 'up' : null });
+    else if (Math.abs(r.vx) > 20) rot = r.face * 0.1;
+    if (r.grounded && r.st === 'run' && !r.inv && !a) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 1, 18, 5, 0, 0, TAU); ctx.fill(); }
+    const inv = r.inv, alpha = inv ? 0.24 + 0.08 * Math.sin(t * 9 + r.id) : 1, y = r.y + (hang && !web ? 15 : 0);
+    if (hang && !web) { const Wb = st.run[st.web]; ctx.globalAlpha = alpha; ctx.lineCap = 'round'; K.edge(() => { ctx.beginPath(); ctx.moveTo(r.x, y - 30); ctx.lineTo(Wb.x, Wb.y - 4); }, PCOL[r.id], 7); ctx.lineCap = 'butt'; ctx.globalAlpha = 1; }
+    K.big(r.id, r.x, y, HS, { face: r.face, rot, sy, sx: 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0 || r.st === 'net', alpha, vanish: inv, kit: web ? 'web' : 'ghost', capeV: hang ? 1 : clamp(Math.abs(r.vx) / 280 + 0.2, 0, 1), arms: hang && web || a && a.ph === 'end' ? 'up' : null, hands: hang });
+    if (r.stun > 0) for (let k = 0; k < 3; k++) { const q = t * 6 + k * 2.1; K.star(r.x + Math.cos(q) * 20, r.y - 48 + Math.sin(q) * 6, 6, 2.6, q); K.inkFill('#ffe14a', 1); }
   }
 
   /* ---------- HUD ---------- */
   function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
+    const z = hudBig() ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused', a = st.air;
+    if (!play) { K.book.draw(st); return; }
     K.pills(st);
     const timeX0 = K.counter(st, fmtTime(G.time), '💎 ' + st.jewel + ' / ' + st.totalJewel);
     K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), Wn = st.web, Gn = st.gho, Wb = st.run[Wn], Gh = st.run[Gn], sw = st.swing;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(Wn, 'web-slinger', 236, 58, z), cy = bx.y + 29 * z, chh = 23 * z, cw = bx.w - 24 * z, x0 = bx.x + 12 * z;
-      const word = sw && sw.state === 'swing' ? 'LET GO' : sw ? 'CANCEL' : 'WEB LINE';
-      K.chip(x0, cy, cw, chh, kk(Wn, 'act') + word, !!pl.web.act || (sw && sw.state === 'swing' && sw.good), !!sw && sw.state === 'ready', z);
+    const pl = plan(st), Wn = st.web, Gn = st.gho;
+    K.badge(Wn, 'web-slinger'); K.badge(Gn, 'ghost', a ? {} : { meter: st.meter, col: st.lock ? '#e8222e' : st.meter < 0.35 ? '#ffb02e' : '#19a89a' });
+    if (a && a.ph === 'ride') { const w = 300 * z, x = W / 2 - w / 2, y = H - 50 * z; K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, a.pull, a.alarm > 0 ? '#e8222e' : '#2fc45a'); const lit = a.lw > 0; K.word(a.alarm > 0 ? 'Spotted! The line slips!' : lit ? 'Light! Vanish!' : 'Climb to the ship!', W / 2, y - 12 * z, 22 * z, a.alarm > 0 ? '#ffb0a0' : lit ? '#7af0ff' : '#ffe14a', { lw: 5 }); }
+    if (!K.book.busy() && !st.waiting) prompts(st, pl);
+    K.book.draw(st);
+  }
+  function prompts(st, pl) {
+    const P = K.prompter(st), cx = st.cam.x, Wn = st.web, Gn = st.gho, Wb = st.run[Wn], Gh = st.run[Gn], sw = st.swing, a = st.air, first = st.k === 0;
+    const far = pl.O && pl.O.d && pl.O.d.enter - Math.max(Wb.x, Gh.x) > 260;
+    const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, 520) - 56);
+    if (a) {
+      if (a.ph === 'aim') { P.say(Wn, 'Web the airship! ' + K.key(Wn, 'act'), sx(Wb) + 40, sy(Wb), C.gold, true); return; }
+      if (a.ph === 'grab') { P.say(Gn, 'Hold on! ' + K.key(Gn, 'act'), sx(Gh) - 40, sy(Gh), C.gold, true); return; }
+      if (a.ph === 'ride') { P.say(Wn, a.pull > 0.94 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#bff6ff', a.lw > 0 && !Gh.inv); }
+      return;
     }
-    {
-      const bx = K.panel(Gn, 'ghost', 236, 58, z), cy = bx.y + 29 * z, chh = 23 * z, x0 = bx.x + 12 * z, cw = (bx.w - 24 * z) * 0.52;
-      K.chip(x0, cy, cw, chh, kk(Gn, 'act') + (sw && sw.state === 'ready' ? 'HOLD ON' : 'VANISH'), !!pl.ghost.act && !Gh.inv, Gh.inv, z);
-      K.meter(x0 + cw + 8 * z, cy + chh / 2 - 5 * z, bx.w - 24 * z - cw - 8 * z, 10 * z, st.meter, st.lock ? '#e8222e' : '#5fe0cc');
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), cx = st.cam.x;
-    const sx = r => clamp(r.x - cx, 70, W - 70), sy = r => Math.min(r.y, 520) - 46;
-    {
+    if (st.state !== 'go') return;
+    let said = [0, 1].map(id => { const r = st.run[id], u = r.st === 'run' && r.stun <= 0 ? pipeIn(st, r, r.vx) : 99; if (u < 0.75) P.say(id, 'Jump! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); return u < 0.75; });
+    if (!said[Wn]) {
       let s = null, col = C.gold, pulse = false;
-      if (sw && sw.state === 'swing') { s = sw.good ? 'Let go! ' + K.key(Wn, 'act') : 'Wait...'; pulse = sw.good; col = sw.good ? C.gold : '#ffe7a8'; }
+      if (sw && sw.state === 'swing') { s = sw.good ? 'Let go! ' + K.key(Wn, 'act') : null; pulse = sw.good; }
       else if (sw) { s = 'Wait for ' + NAMES[Gn] + ' to hold on'; col = '#ffe7a8'; }
-      else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 ? 'Wait for ' + NAMES[Gn] : 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left'); pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
-      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? 'Stay close to ' + NAMES[Gn] + '!' : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn]; col = Wb.inv ? '#bff6ff' : '#ffe7a8'; }
-      if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb), sy(Wb), col, pulse);
+      else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 ? 'Wait for ' + NAMES[Gn] : first || Math.abs(Wb.x - pl.web.x) < 160 ? 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null; pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
+      else if (far && !Gh.inv) s = null;
+      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? 'Stay close!' : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn]; col = Wb.inv ? '#bff6ff' : '#ffe7a8'; }
+      if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb) + (Wb.st === 'swing' ? 70 : 0), sy(Wb), col, pulse);
     }
-    {
+    if (!said[Gn]) {
       let s = null, col = C.gold, pulse = false;
       if (sw && sw.state === 'ready') { s = Math.abs(Gh.x - Wb.x) < S.grabR ? 'Hold on! ' + K.key(Gn, 'act') : 'Get next to ' + NAMES[Wn] + ' ' + K.key(Gn, Wb.x > Gh.x ? 'right' : 'left'); pulse = Math.abs(Gh.x - Wb.x) < S.grabR; }
       else if (sw) s = null;
+      else if (far && !Gh.inv) s = null;
       else if (pl.stage === 'sneak') { s = Gh.inv ? 'Keep holding ' + K.key(Gn, 'act') : 'Hold ' + K.key(Gn, 'act') + ' to vanish together'; col = Gh.inv ? '#bff6ff' : C.gold; pulse = !Gh.inv; }
       else if (pl.stage === 'charge') { s = 'Let the meter fill up'; col = '#ffe7a8'; }
-      else if (pl.stage === 'web') { s = 'Stay by ' + NAMES[Wn]; col = '#ffe7a8'; }
+      else if (pl.stage === 'web' && Math.abs(Wb.x - pl.web.x) < 60 && Math.abs(Gh.x - Wb.x) > 60) { s = 'Stay by ' + NAMES[Wn]; col = '#ffe7a8'; }
       if (Gh.st === 'run') P.say(Gn, s, sx(Gh), sy(Gh), col, pulse);
     }
   }
 
   MODES.roofchase = {
-    S, compile, plan, predict, roofAt,
+    S, compile, plan, predict, roofAt, pipeIn,
     medals: { bronze: 'Catch the jewel thief', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'bad', gold: 2, silver: 8, text: n => (n ? `${n} or fewer slips and spots` : 'No slips and spots'), gap: (v, n) => `${Math.max(1, Math.ceil(v - n))} fewer slips and spots` },
@@ -777,19 +707,19 @@
     ] },
     medalValues() { const st = G.mst, s = st.stats; return s ? { bad: s.slips + s.spots, jewels: st.jewel / (st.totalJewel || 1) } : {}; },
     setup(st, L) {
-      st.stats = { swings: 0, slips: 0, spots: 0, helps: 0, roomT: [] };
+      st.stats = { swings: 0, slips: 0, spots: 0, hid: 0, helps: 0, roomT: [] };
       st.jewel = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
       const def = LEVELS[G.levelIndex];
-      st.totalJewel = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).jewels.length, 0);
+      st.totalJewel = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).jewels.length, 0) + S.airJewels;
       for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
+      room(st, L, 0); K.book.open(st);
     },
     room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; st.goldUsed = false; for (const row of L.grid) row.fill('.'); room(st, L, k); },
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
     hud() { const st = G.mst; if (st.c) hud(st); },
-    printPage() { if (G.mst.c) K.page(); },
+    printPage() { if (G.mst.c) { K.page(); K.book.grab(); } },
     stats() {
       const st = G.mst, s = st.stats;
       if (!s) return [];
@@ -798,43 +728,42 @@
         { label: 'Web swings', value: String(s.swings) },
         { label: 'Spotted', value: String(s.spots) },
       ];
-      out.push('Slips: ' + s.slips + '. The jewel thief is webbed up and the jewels are going back to the museum!');
+      out.push('Slips: ' + s.slips + '. The Magpie is webbed up and the jewels are going back to the museum!');
       const hl = K.helpLine(s.helps); if (hl) out.push(hl);
       return out;
     },
   };
 
   /* ---------- the level ---------- */
-  const acts = w => ({ label: 'web', labels: w === 0 ? ['web', 'vanish'] : ['vanish', 'web'] });
   HEROCITY.defs.roofchase = {
-    name: 'Rooftop Chase', world: 31, kind: 'team', mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Stretch',
+    name: 'Rooftop Chase', world: 31, kind: 'team', mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Rooftop Chase 2',
     jobs: {
       web: { title: 'Web-slinger', act: 'web', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['At a wide gap, web shoots a line; web again lets go.'] },
       ghost: { title: 'Ghost', act: 'vanish', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Hold vanish to turn you both invisible past drones.', 'Next to the web-slinger, press it to hold on for a swing.'] },
     },
-    jobOf: 'web', jobSwap: 'You swap powers every stretch.',
-    tip: 'Catch the jewel thief! The web-slinger swings you both over wide gaps; the ghost holds the action to vanish past drones.',
-    act: acts(0),
+    jobOf: 'web',
+    tip: 'Catch the Magpie, the jewel thief! Pip swings you both over the wide gaps, Bo makes you both vanish past the drones.',
+    act: { label: 'web', labels: ['web', 'vanish'] },
     map: K.stubMap(),
     rooms: [
-      { title: 'Moonlit Roofs', narr: 'AFTER THAT THIEF!', web: 0, act: acts(0),
-        tip: 'Pip: tap the action at a wide gap for a web line. Bo: tap the action next to Pip to hold on. Pip: tap again to let go!',
-        course: ['R560:380', 'a300', 'j200:30', 'j420:90', 'g80', 'R320:360', 'v140', 'j160:40', 'J', 'G230', 'R420:380', 'T200', 'j120:30', 'j300:30', 'g90', 'R560:350',
-          'D300:480', 'j150:30', 'g70', 'R520:370', 'a240', 'n400', 'j100:100', 'J', 'G250', 'R560:380', 'j200:30'] },
-      { title: 'Neon Alley', narr: 'DOWN NEON ALLEY!', web: 1, act: acts(1),
-        tip: 'Swap powers! Bo webs, Pip vanishes. Guard drones sweep the roofs: hold hands and vanish to slip past.',
-        course: ['R520:370', 'a260', 'j200:30', 'g80', 'R360:340', 'j180:90', 'J', 'G240', 'R560:370', 'D320:500', 'j120:30', 'j320:30', 'g70', 'R300:390',
-          'v200', 'J', 'G270', 'R420:360', 'j200:100', 'g90', 'R620:380', 'D320:520', 'j160:30', 'j360:30', 'g80', 'R520:370'] },
-      { title: 'The Building Site', narr: 'ACROSS THE BUILDING SITE!', web: 0, act: acts(0),
-        tip: 'Cranes over the gaps! Pip webs, Bo vanishes. Let go when it says "Let go!" to land on the far roof.',
-        course: ['R520:380', 'v260', 'j200:40', 'J', 'G260', 'R380:350', 'a160', 'j120:90', 'g90', 'R760:380', 'D300:460', 'j220:30', 'J', 'G290', 'R360:340', 'j120:30',
-          'g80', 'R420:370', 'T120', 'j300:90', 'J', 'G270', 'R1000:380', 'D300:460', 'a760', 'j200:30', 'j420:30'] },
-      { title: 'Clock Tower', narr: 'CORNERED AT THE CLOCK TOWER!', web: 1, act: acts(1),
-        tip: 'The thief is trapped at the clock tower! Bo webs, Pip vanishes. Everything you learned, all at once!',
-        course: ['R520:370', 'a240', 'j180:30', 'J', 'G270', 'R620:340', 'D320:440', 'j200:30', 'g80', 'R380:370', 'v160', 'j120:100', 'J', 'G300', 'R680:380',
-          'D320:460', 'j300:30', 'g90', 'R360:350', 'j180:30', 'J', 'G280', 'R720:370', 'D300:440', 'a540', 'j120:30', 'g70', 'R680:360', 'j200:30'] },
+      { title: 'Moonlit Roofs', narr: 'THE MAGPIE HAS ROBBED THE MUSEUM!', web: 0,
+        course: ['R560:380', 'a300', 'j200:30', 'j420:90', 'g80', 'R320:360', 'v140', 'j155:84', 'J', 'G230', 'R420:380', 'j120:30', 'j300:30', 'g90', 'R560:350',
+          'D300:480', 'j150:30', 'g70', 'R520:370', 'a240', 'j130:90', 'J', 'G250', 'R460:380', 'j200:30', 'v300', 'j315:84', 'g90', 'R360:345', 'j180:90', 'J', 'G260',
+          'R620:375', 'j160:30', 'a290', 'j310:84', 'j430:30'] },
+      { title: 'Neon Alley', narr: 'DOWN NEON ALLEY!', web: 0,
+        course: ['R520:370', 'a260', 'j200:30', 'g80', 'R360:340', 'j180:90', 'J', 'G240', 'R560:370', 'D320:500', 'j120:30', 'j320:30', 'g70', 'R430:390',
+          'F330:250', 'j330:110', 'j330:180', 'R400:235', 'j130:30', 'j270:30', 'g90', 'R420:310', 'v200', 'g80', 'R340:380', 'J', 'G270', 'R460:360', 'j260:90', 'g90',
+          'R620:380', 'D320:520', 'j160:30', 'j360:30', 'g80', 'R440:370', 'F340:240', 'j340:110', 'j340:170', 'R320:220', 'j120:30', 'j220:30', 'g80', 'R600:350', 'j170:30'] },
+      { title: 'The Building Site', narr: 'ACROSS THE BUILDING SITE!', web: 0,
+        course: ['R520:380', 'v260', 'j200:40', 'J', 'G260', 'R880:350', 'P760', 'j220:30', 'j380:90', 'j540:30', 'g90', 'R760:380', 'D300:460', 'j220:30', 'J', 'G290',
+          'R360:340', 'j120:30', 'g80', 'R420:370', 'j300:90', 'J', 'G270', 'R960:365', 'P840', 'j240:30', 'j420:90', 'j600:30', 'g80',
+          'R1000:380', 'D300:460', 'a760', 'j200:30', 'j420:30'] },
+      { title: 'The Getaway', narr: 'SUNRISE! IT HAS AN AIRSHIP!', web: 0, ship: true,
+        course: ['R520:370', 'a240', 'j180:30', 'J', 'G270', 'R620:340', 'D320:440', 'j200:30', 'g80', 'R440:380', 'F340:250', 'j340:110', 'j340:180', 'R380:225',
+          'j120:30', 'j250:30', 'g90', 'R460:330', 'v160', 'j175:84', 'J', 'G300', 'R680:380', 'D320:460', 'j300:30', 'g90', 'R360:350', 'j180:30', 'J', 'G280',
+          'R620:370', 'a300', 'j160:30', 'j420:30'] },
     ],
   };
 
@@ -846,5 +775,8 @@
   Sfx.extra.roofchaseRelease = function () { this.tone(800, 0.1, 'triangle', 0.03, 1200); };
   Sfx.extra.roofchaseVanish = function () { this.tone(1200, 0.18, 'sine', 0.02, 400); this.tone(1600, 0.12, 'sine', 0.012, 600, 0.05); };
   Sfx.extra.roofchaseFizz = function () { this.tone(400, 0.25, 'sawtooth', 0.02, 120); };
+  Sfx.extra.roofchaseFan = function () { this.tone(180, 0.5, 'sawtooth', 0.02, 620); this.tone(90, 0.45, 'triangle', 0.05, 260); };
+  Sfx.extra.roofchasePipe = function () { this.tone(520, 0.12, 'triangle', 0.05, 470); this.tone(1310, 0.16, 'sine', 0.025, 1200); };
+  Sfx.extra.roofchaseReel = function (p) { p = p || 1; this.tone(420 * p, 0.05, 'triangle', 0.035, 560 * p); this.tone(1500 * p, 0.03, 'square', 0.006, 1100 * p); };
   Sfx.extra.roofchaseFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
 })();
