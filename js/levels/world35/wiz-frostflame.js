@@ -577,14 +577,14 @@ function wizFFHints(st) {
 }
 function wizFFCam(st, dt) {
   const ph = st.ph, ps = G.players, r = ph.run, k = n => Math.min(1, (dt || 0) * n), c = st.hm, at = (x, y) => ({ x: x - st.cam.x, y: y - st.cam.y });
-  let lead = null, hx = 820, hy = 100;
+  let lead = null, hx = 800, hy = 178;
   if (r && r.on) {
-    st.cam.x += (r.x - 270 - st.cam.x) * k(9); r.spit = Math.max(0, r.spit - (dt || 0)); st.cam.y += (r.y - 330 - st.cam.y) * k(5); lead = { x: 700, y: 300 }; hx = 800; hy = 120;
+    st.cam.x += (r.x - 270 - st.cam.x) * k(9); r.spit = Math.max(0, r.spit - (dt || 0)); st.cam.y += (r.y - 330 - st.cam.y) * k(5); lead = { x: 700, y: 300 }; hx = 790; hy = 200;
   } else {
     const want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 60, 0, r ? r.x0 - 560 : 1e9), feet = Math.max(ps[0].y + ps[0].h, ps[1].y + ps[1].h);
     st.cam.x += (want - st.cam.x) * k(3); st.cam.y += (Math.min(0, (ph.lift && ph.lift.h > 4 || feet < 200 ? feet - 400 : 0)) - st.cam.y) * k(4);
     const s = ph.snap, g = ph.gulp;
-    if (s && !s.off && s.met && ps.every(p => wizFFCx(p) > s.x0)) lead = at(s.x + 20, 260);
+    if (s && !s.off && s.met && ps.every(p => wizFFCx(p) > s.x0)) { lead = at(s.x + 20, 260); hx = 190; }
     else if (g && g.mode !== 'sleep' && g.mode !== 'gone') lead = at(Math.max(g.x - 60, Math.min(ps[0].x, ps[1].x) - 330), 380);
   }
   if (Cam.on) Cam.lead = lead;
