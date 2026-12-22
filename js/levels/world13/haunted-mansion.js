@@ -402,27 +402,27 @@
 
   /* ---------- music ---------- */
   SONGS.mansionnight = {
-    bpm: 116, vol: 0.33, root: 45, scale: 'minor', form: ['A', 'B', 'A', 'C'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
+    bpm: 116, vol: 0.22, root: 45, scale: 'minor', form: ['A', 'B', 'A', 'C'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
     bass: '0 . . 4 0 . 2 .', comp: '. . x . . x . .', drums: { k: 'x.....x.', t: '..x..x..', j: '....x...' },
     sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 4 . 3 . 2 .', '0 . . 4 7 . . .', '5 . 9 . 8 . 7 .', '4 . 6 4 1 . . .'], lead2: ['. . . . . . . .', '7 - - 6 4 - - .', '. . . . . . . .', '8 - - 6 4 - - .'] }, B: { ch: [3, 0, 1, 4], lead: ['7 . 5 . 3 . 5 .', '4 . 2 . 0 . . .', '5 . 3 . 1 . 3 .', '4 6 8 6 4 . . .'], lead2: ['10 - - - 9 - 7 -', '7 - - - . . . .', '8 - - - 5 - 3 -', '4 - - - - - . .'] }, C: { ch: [5, 2, 3, 4], lead: ['9 7 5 7 9 . . .', '6 4 2 4 6 . . .', '7 5 3 5 7 . . .', '8 . 6 . 4 . 1 .'] } },
   };
   SONGS.mansionhall = {
-    bpm: 128, vol: 0.33, root: 47, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 128, vol: 0.19, root: 47, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . 4 . 7 . 4 .', comp: '. x . x . x . x', drums: { k: 'x...x...', s: '....x...', t: 'x.x.x.xx' },
     sec: { A: { ch: [0, 3, 4, 0], lead: ['4 - 3 2 4 - . .', '5 - 4 3 7 - . .', '8 - 6 4 6 - 4 .', '2 - 1 - 0 - . .'], lead2: ['0 4 7 4 0 4 7 4', '3 5 7 5 3 5 7 5', '4 6 8 6 4 6 8 6', '0 4 7 4 0 . . .'] }, B: { ch: [5, 2, 3, 4], lead: ['9 - 7 - 5 - 7 -', '6 - 4 - 2 - . .', '7 - 5 - 3 - 5 -', '4 - 6 - 8 - . .'], lead2: ['5 . 9 . 5 . 9 .', '2 . 6 . 2 . 6 .', '3 . 7 . 3 . 7 .', '4 . 8 . 6 . 4 .'] } },
   };
   SONGS.mansionball = {
-    bpm: 164, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 164, vol: 0.27, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . 4 0 . 4 0 4', comp: '. x x . x x . x', drums: { k: 'x..x..x.', s: '..x..x.x', t: 'x.xx.xx.' },
     sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 2 4 - . 7 .', '6 . 4 2 - . . .', '5 . 7 9 - . 7 .', '8 . 6 4 - . . .'], lead2: ['7 . 9 7 . 9 7 .', '4 . 6 4 . 6 4 .', '9 . 7 9 . 7 9 .', '8 . 6 8 . 6 4 .'] }, B: { ch: [3, 0, 5, 4], lead: ['7 - 5 3 . 5 7 .', '4 - 2 0 . 2 4 .', '9 - 7 5 . 7 9 .', '8 7 6 4 1 . . .'] } },
   };
   SONGS.mansionrace = {
-    bpm: 184, vol: 0.33, root: 52, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 2, lead2: 2 },
+    bpm: 184, vol: 0.20, root: 52, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 2, lead2: 2 },
     bass: '0 0 4 0 0 0 4 7', comp: 'x . x x . x x .', drums: { k: 'x..xx...', s: '....x..x', t: 'xxx.xxx.' },
     sec: { A: { ch: [0, 5, 3, 4], lead: ['0 2 4 2 7 - 4 .', '5 7 9 7 5 - . .', '3 5 7 5 3 - 5 .', '4 6 8 6 4 - . .'], lead2: ['0 . 4 . 0 . 4 .', '5 . 9 . 5 . 9 .', '3 . 7 . 3 . 7 .', '4 . 8 . 4 . 8 .'] }, B: { ch: [2, 3, 5, 4], lead: ['9 - 6 4 6 - 9 .', '10 - 7 5 7 - . .', '9 7 5 7 9 - . .', '8 6 4 6 8 - . .'] } },
   };
   SONGS.mansiondawn = {
-    bpm: 104, vol: 0.32, root: 48, scale: 'major', form: ['A', 'B'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 104, vol: 0.22, root: 48, scale: 'major', form: ['A', 'B'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . . 4 . . 7 .', comp: '. . x . . x . .', drums: { k: 'x.......', t: '...x..x.' },
     sec: { A: { ch: [0, 3, 4, 0], lead: ['4 - 2 - 0 - 2 -', '5 - 3 - 5 - 7 -', '8 - - 6 4 - - .', '7 - - - - - . .'], lead2: ['0 2 4 7 4 2 0 .', '3 5 7 10 7 5 3 .', '4 6 8 11 8 6 4 .', '0 2 4 7 9 11 14 .'] }, B: { ch: [5, 3, 4, 0], lead: ['9 - 7 - 5 - . .', '7 - 5 - 3 - . .', '6 - 8 - 6 - 4 -', '0 - - - - - . .'], lead2: ['5 7 9 12 9 7 5 .', '3 5 7 10 7 5 3 .', '4 6 8 11 8 6 4 .', '0 2 4 7 4 2 0 .'] } },
   };

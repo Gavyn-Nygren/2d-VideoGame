@@ -3,31 +3,40 @@
 
 /* ===== 35-1 class 11: Final Exam, The Big Mistake (WIZ_PHASES.exam) ==============================================
    "Just a little one of each, dears." The spells tangle, hit her bottomless ink pot and wake THE BLOT: a huge glossy
-   ink monster with two white eyes and a mouth like a spill. It swallows her armchair (she floats inside, teacup and
-   all, still giving advice) and floods the school. The scary part: big, fast and loud (the bell clangs, ink drips from
-   the ceilings, its arms reach for the rear wizard).
+   ink monster with two white eyes and a mouth like a spill (the big shadow of the Light Spell class, fully grown). It
+   swallows her armchair (she floats inside, teacup and all, still giving advice) and floods the school. The scary part:
+   big, fast and loud. Everything drawn here is in art-exam.js (WZEXAM); this file holds the rules only.
 
-   PART 1, THE FLOOD (scrolling right). The Blot rolls after them from the left with a gap meter like 31-1's mower: it
-   hurries when far behind, eases when close, and creeps when right behind (WIZEXAM.blot). 8 GATES, each a small
-   version of its class, played with that class's own spell code (the class's functions run on a small state shaped like
-   that class's own: wizExWith), in its spell's colour and announced ("LIFT, dears!"). Who gets which job alternates:
-     1 Frost and Flame  FROST holds the action to lay an ice bridge over an ink pool (wizFFFrost); FLAME holds the
+   ONE JOB EACH, FROM START TO END. Player 1 (A, wizExRoles.a) is the WAND: ice, lift, light, shapes, sizes, shield, doors, the
+   broom's steering. Player 2 (B) is the RUNNER: flame, ride, climb, shrink, shift, zap, jump, the broom's kick. No swaps at
+   the gates or in the hall.
+
+   PART 1, THE FLOOD (scrolling right). The Blot rolls after them from the left with a gap meter: it hurries when far
+   behind, eases when close, and creeps when right behind (WIZEXAM.blot). GATES, each a small version of its class, played
+   with that class's own spell code (the class's functions run on a small state shaped like that class's own: wizExWith), in
+   its spell's colour and announced ("LIFT, dears!"):
+     1 Frost and Flame  the WAND holds the action to lay an ice bridge over an ink pool (wizFFFrost); the RUNNER holds the
                         action to burn the thorn door (wizFFFlame). The flame melts ice too: aim it.
-     2 Levitation       the LIFTER holds the action to float the slab up beside a wall (focus meter as in Class 2);
-                        the RIDER rides it, steps onto the wall, drops down the far side and pulls the lever.
-     3 Light Spell      the LIGHT holds the action to glow (up raises the light); the CLIMBER creeps and can't jump
+     2 Levitation       the WAND holds the action to float the slab up beside a wall (focus meter as in Class 2);
+                        the RUNNER rides it, steps onto the wall, drops down the far side and pulls the lever.
+     3 Light Spell      the WAND holds the action to glow (up raises the light); the RUNNER creeps and can't jump
                         in the dark, jumps up two shelves in the light and pulls the gate lever. Ink shadows creep in.
-     4 Shrink and Grow  the ZAPPER arms Shrink (down) and zaps (wizSizeZap); the tiny one hops into the keyhole, walks
+     4 Shrink and Grow  the WAND arms Shrink (down) and zaps (wizSizeZap); the tiny RUNNER hops into the keyhole, walks
                         through and pulls the little lever behind the door.
-     5 Shape Shifting   a FROG for the tall hedge (the frog pulls the rope that opens the hedge gate), then the jobs swap
-                        and a FISH swims the moat (and pulls the drawbridge rope). The caster's dial: up / down.
-     6 Shield Charm     ink bolts rain from the ceiling: the SHIELDER holds the bubble (up tilts the thick patch up, so
-                        drops bounce off for free); the ZAPPER aims (up / down, 5 steps) and zaps the door's 3 seals
+     5 Shape Shifting   the WAND turns the RUNNER into a FROG for the tall hedge (then the rope that opens the hedge gate)
+                        and into a FISH for the moat (then the drawbridge rope). The dial: up / down.
+     6 Shield Charm     ink bolts rain from the ceiling: the WAND holds the bubble (up tilts the thick patch up, so
+                        drops bounce off for free); the RUNNER aims (up / down, 5 steps) and zaps the door's 3 seals
                         from inside the bubble. Hit outside it: back to the gate's start (both inside 5 s: an Oops).
-     7 Portal Class     a broken stair: the DRAWER stamps an IN door down here and an OUT door up on the landing; the
-                        JUMPER walks through and drops the ladder for the DRAWER.
-     8 Broom Flying     out of the window onto one broom (wizBroomKick, WZBROOM.ride): the STEERER climbs and dives
-                        under ink curtains, over ink geysers and through the Great Hall's window; the KICKER kicks.
+     7 Portal Class     a broken stair: the WAND stamps an IN door down here and an OUT door up on the landing; the
+                        RUNNER walks through and drops the ladder for the WAND.
+     THE BRIDGE (WIZEX_DASH, gate index 7, no number of its own) both run: the stone bridge between two towers falls down
+                        behind them, deck by deck, with the Blot on their heels. Jump the holes and the slapping hands, step out
+                        from under the falling gargoyles; every zap (the action) in its face pushes it back. Whoever
+                        falls in is carried on to the next deck by a bubble of ink.
+     8 Broom Flying     off the last tower onto one broom (wizBroomKick, WZBROOM.ride) over the school's roofs: the WAND
+                        climbs and dives under ink falls, over ink geysers and through the Great Hall's window; the RUNNER
+                        kicks.
    Fails: falling into ink (or the moat as the wrong animal three times) is that player's Oops, back to the gate's start.
    Caught by the Blot: "GLOOP!", both swallowed and spat out at the gate's start looking inky, the Blot backs off, a
    team Oops. GOLD HELP after WIZEXAM.goldAt (2) Oops at one gate: a gold tea splash slows the Blot for 20 s, and that
@@ -42,40 +51,46 @@
      ink waves along the floor   FROST it solid (it stops as an ice lump) or jump it
      ink bolts                   hold the action: SHIELD (a bolt bounced back makes it flinch: the set ends 1 s sooner)
      grabbing arms (a red ring)  FLAME it (it shrivels) or step out of the ring
-     falling candelabra          a shadow grows on the floor first: step out
-     LIGHTS OUT (rounds 2, 3)    it covers the windows: the round's LIFTER holds the action to GLOW; ink shadows creep
-                                 at anyone outside the light
+     falling chandeliers         a shadow grows on the floor first: step out
+     LIGHTS OUT (rounds 2, 3)    it covers the windows and blows out the candles: the WAND holds the action to GLOW; ink
+                                 shadows creep at anyone outside the light
    A hit knocks that player down for 1.5 s; both down at once is an Oops and the attack set starts again (each round's
-   start is a safe spot). Then it rears up and an eye glows: the LIFTER holds the action in the lift circle (the Lift on
-   the swallowed armchair stretches the Blot and holds the eye open, a focus meter as in Class 2) and the STRIKER gets to
-   the eye with the round's own trick and casts the finishing spell:
+   start is a safe spot). Then it rears up and an eye glows: the WAND holds the action in the lift circle (the Lift on
+   the swallowed armchair stretches the Blot and holds the eye open, a focus meter as in Class 2) while ink PIES are lobbed
+   at it (wizExPies: a shadow first; step out, or shield), and the RUNNER gets to the eye with the round's own trick and
+   casts the finishing spell:
      round 1  FROST its ink falls into steps (they melt after 9 s), climb, and FLAME the open eye (hold 0.8 s)
-     round 2  its arms hold up chalk plates: the STRIKER stamps an IN door down low and an OUT door up above the eye
+     round 2  its arms hold up chalk plates: the RUNNER stamps an IN door down low and an OUT door up above the eye
               (only they can help themselves now), walks through, and casts DOOR at the eye
      round 3  the thunderpuff gallops in: ride it, feed it a pepper pod at the gate of arms (it charges through), and
               toss the leftover Brew into the eye at the top of its leap
-   EYE GOLD: after WIZEXAM.eyeGoldT (35) s at one eye, round 1's steps stop melting and round 2's doors last 1.8x.
-   The jobs swap each round. After round 3 the Blot shrinks to a small embarrassed puddle with big eyes, burps out the
-   armchair, and she pops it in a jar: "It can be the school pet."
+   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps stop melting and round 2's doors last 1.8x.
+   ALL TEN SPELLS (mode 'clash', ph.cl): the Blot swells up for one last wave. Side by side they take turns, one spell each,
+   all ten from the school day; each pushes it back and makes it smaller, then both hold the action together. It shrinks to a
+   small embarrassed puddle with big eyes, burps out the armchair, and she pops it in a jar: "It can be the school pet."
    NEVER ALONE. Every gate and every round needs both jobs: nothing in a gate moves on for one player, the eye only opens
-   for the lifter and only the striker can reach it.
+   for the wand and only the runner can reach it.
    Stats (st.stats.exam): gates, gloops, hits, plus the class functions' own counters.   Names: wizEx* / WIZEXAM*
-   (Sfx.extra.wizEx*). Test hook: MODES.wizschool.test.examAt('g3' | 'r1') skips to a gate or a round. */
+   (Sfx.extra.wizEx*). Test hook: MODES.wizschool.test.examAt('g0'..'g8' | 'r0'..'r3') skips to a gate (7: the bridge, 8: the
+   broom) or a round (3: the ten spells). */
 const WIZEXAM = {
   floor: 430, ceil: 44, gate0: 600,
+  intro: 4.4,
   blot: { start: 140, far: 700, near: 350, close: 220, fast: 230, mid: 70, slow: 10, creep: 4, back: 650, gold: 0.4, goldT: 20 },
   goldAt: 2,
   bellEvery: 6.5,
   hall: { w: 1100, front: 800, camMax: 140, circle: 200, circleR: 46 },
   eye: { x: 840, y: 330, r: 34 },
-  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 35,
+  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20,
   wave: { v: 300, h: 34, w: 46, ice: 4, frost: 170 },
   bolt: { v: 330, r: 12, flinch: 1 },
   arm: { warn: 1.1, w: 96, slam: 0.4, reach: 150 },
   candle: { warn: 1.3, r: 44 },
   dark: { t: 6.5, r: 130, every: 1.1, v: 85, at: [null, 3.5, 3] },
-  steps: [[470, 600, 90], [550, 680, 180], [630, 760, 270]],
+  steps: [[460, 610, 90], [545, 690, 180], [630, 770, 270]],
   plates: { reach: 640, life: 10, sway: 20, period: 5 },
+  pie: { first: 2, every: 2.6, warn: 1.25, r: 30 },
+  clash: { at: [180, 262], cool: 0.62, creep: 0.05, back: 0.17, both: 1.2 },
   puff: { v: 270, charge: 470, leapAt: 640, leapV: 720, g: 1800, leapVx: 120, arms: 520, win: [260, 50], tumble: 1.1 },
 };
 const WIZEXAM_FIN = [{ key: 'flame', word: 'FLAME!' }, { key: 'door', word: 'DOOR!' }, { key: 'brew', word: 'BREW!' }];
@@ -100,8 +115,8 @@ function wizExGoOn(g) { return [{ why: 'go', x: g.x + g.w + 20 }, { why: 'go', x
 /* A gate kind: { key, spell, w, say, jobs [A, B] (badges), words [A, B] (action words), legend [A, B], goldText,
    build(g), solids(g), reset(g) (after a gloop), finish(g) (done: left safe to walk back over), open(g),
    step(st, g, dt, A, B) (moves both players), plan(st, g, A, B) -> [plan A, plan B], hide(g) -> [A, B],
-   draw(st, g) (world coords; players are in screen coords there), drawTop(st, g) }.
-   A is the player with the gate's first job: (room first + gate number) alternates it. g.prev: the solids of the gates
+   goldText }. How each one looks is in art-exam.js (DRAW[key]).
+   A is the wand, B the runner. g.prev: the solids of the gates
    behind (open now), so nobody falls through the floor walking back. */
 const WIZEX_FF = {
   key: 'frostflame', spell: 'frost', w: 820, say: 'FROST and FLAME, dears! A bridge, then the thorns!',
@@ -166,52 +181,6 @@ const WIZEX_FF = {
     return [PA, PB];
   },
   hide: () => [false, false],
-  draw(st, g) {
-    const K = WIZFF, F = WIZEXAM.floor, o = g.pool, t = G.clock, C2 = WIZEXAM_C;
-    wizExDrawInk(o.x0, o.x1, F + 4, t);
-    for (let i = 0; i < o.n; i++) if (o.ice[i] > 0) {
-      const x0 = o.x0 + i * K.tile, crack = o.ice[i] < K.crack;
-      { const C2 = WIZFF_C, x = x0; // (art pass) the same frozen tile as Frost and Flame (cached)
-        RICH.pic('wizice4|' + Math.round(K.tile - 2), K.tile - 2, 16, (c, w, h) => {
-          c.save(); RICH.rr(c, 0, 0, w, h, 4); c.clip();
-          const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f2fbff'); g.addColorStop(0.45, C2.ice); g.addColorStop(1, '#b8e0f4'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-          c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.moveTo(3, 3); c.lineTo(w * 0.45, 3); c.lineTo(w * 0.3, 7); c.lineTo(3, 7); c.closePath(); c.fill();
-          c.strokeStyle = 'rgba(120,180,220,0.55)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(w * 0.6, 2); c.lineTo(w * 0.7, 9); c.lineTo(w * 0.62, 14); c.moveTo(w * 0.7, 9); c.lineTo(w * 0.86, 11); c.stroke();
-          c.fillStyle = 'rgba(90,150,200,0.25)'; c.fillRect(0, h - 3, w, 3); c.restore();
-        }, x + 1, F);
-        ctx.strokeStyle = C2.iceDk; ctx.lineWidth = 2; rr(x + 1, F, K.tile - 2, 16, 4); ctx.stroke(); }
-      if (crack) { ctx.strokeStyle = '#5a86a8'; ctx.beginPath(); ctx.moveTo(x0 + 8, F + 3); ctx.lineTo(x0 + 18, F + 10); ctx.lineTo(x0 + 26, F + 4); ctx.stroke(); }
-    }
-    const th = g.thorn;
-    if (!th.off) {
-      const k = clamp(th.burn / K.burn, 0, 1);
-      // (art pass, 2nd look) a twisted bramble: three plaited stems with a lit side, leaf buds, sharp lit thorns
-      // (scorched brown while it burns); a cached picture per size and state
-      const tw = Math.round(th.x1 - th.x0), thh = Math.round(th.y1 - th.y0), burnt = k > 0.3;
-      RICH.pic('wizexthorn|' + tw + '|' + thh + '|' + burnt, tw, thh, (c, w, h) => {
-        const base = burnt ? '#5a4a2a' : WIZFF_C.thorn, dkc = burnt ? '#3a2a16' : WIZFF_C.thornDk;
-        RICH.rr(c, 0, 0, w, h, 6); c.fillStyle = dkc; c.fill(); c.save(); RICH.rr(c, 0, 0, w, h, 6); c.clip();
-        for (let q = 0; q < 3; q++) {
-          c.strokeStyle = q === 1 ? RICH.lit(base, 0.12) : base; c.lineWidth = w * 0.42; c.beginPath();
-          for (let y = -10; y <= h + 10; y += 6) { const x = w / 2 + Math.sin(y / 14 + q * 2.1) * w * 0.28; y === -10 ? c.moveTo(x, y) : c.lineTo(x, y); }
-          c.stroke();
-          c.strokeStyle = 'rgba(220,255,190,0.25)'; c.lineWidth = 1.5; c.beginPath();
-          for (let y = -10; y <= h + 10; y += 6) { const x = w / 2 + Math.sin(y / 14 + q * 2.1) * w * 0.28 - w * 0.16; y === -10 ? c.moveTo(x, y) : c.lineTo(x, y); }
-          c.stroke();
-        }
-        if (!burnt) for (let y = 14; y < h - 8; y += 26) { c.fillStyle = '#6aa84e'; c.beginPath(); c.ellipse(w * (0.3 + (y % 52 ? 0.4 : 0)), y, 4, 2.4, 0.6, 0, Math.PI * 2); c.fill(); }
-        c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(w - 5, 0, 5, h);
-        c.restore();
-      }, th.x0, th.y0);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(th.x0, th.y0, th.x1 - th.x0, th.y1 - th.y0, 6); ctx.stroke();
-      for (let y = th.y0 + 10; y < th.y1; y += 18) for (const d of [-1, 1]) { const bx = d < 0 ? th.x0 : th.x1; ctx.fillStyle = WIZFF_C.thornDk; ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + d * 10, y + 5); ctx.lineTo(bx, y + 10); ctx.fill(); ctx.fillStyle = k > 0.3 ? 'rgba(255,200,120,0.4)' : 'rgba(210,250,170,0.55)'; ctx.beginPath(); ctx.moveTo(bx, y + 1); ctx.lineTo(bx + d * 9, y + 5); ctx.lineTo(bx, y + 4); ctx.fill(); }
-      if (k > 0) { ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = '#ff9a3c'; for (let n = 0; n < 4; n++) { circle(th.x0 + 12 + Math.sin(t * 9 + n) * 8, th.y1 - 20 - n * 30 - (t * 60 % 30), 6 * k); ctx.fill(); } ctx.restore(); }
-    } else { ctx.fillStyle = 'rgba(40,30,20,0.6)'; ctx.beginPath(); ctx.ellipse((th.x0 + th.x1) / 2, F - 3, 26, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-    // the flame jet (the flame player is in screen coords here)
-    const ids = g.ids;
-    if (g.jet && ids) { const p = G.players[ids[1]], cx = p.x + p.w / 2 + st.cam.x, f = p.face || 1; wizExDrawJet(cx + f * 6, p.y + st.cam.y + p.h / 2, f, K.jet, t); }
-    void C2;
-  },
 };
 
 const WIZEX_LIFT = {
@@ -279,27 +248,6 @@ const WIZEX_LIFT = {
     return [PA, PB];
   },
   hide: () => [false, false],
-  draw(st, g) {
-    const F = WIZEXAM.floor, s = g.slab, w = g.wall, t = G.clock, sp = WIZ_SPELLS.lift;
-    // the track
-    ctx.save(); ctx.strokeStyle = sp.col; ctx.globalAlpha = 0.25 + 0.5 * s.lit; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
-    for (const dx of [6, s.w - 6]) { ctx.beginPath(); ctx.moveTo(s.x + dx, F); ctx.lineTo(s.x + dx, this.top() - 10); ctx.stroke(); }
-    ctx.restore();
-    ctx.fillStyle = '#1a1626'; ctx.fillRect(s.x, F, s.w, 16);
-    // the slab
-    if (s.lit > 0) { ctx.save(); ctx.globalAlpha = 0.5 * s.lit; ctx.fillStyle = sp.glow; rr(s.x - 8, s.y - 8, s.w + 16, s.h + 16, 10); ctx.fill(); ctx.restore(); }
-    ctx.fillStyle = '#8e88b0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(s.x, s.y, s.w, s.h, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#b8b2d8'; ctx.fillRect(s.x + 4, s.y + 3, s.w - 8, 3);
-    if (s.y < F - 24) { ctx.fillStyle = '#8e88b0'; rr(s.x, s.y - 30, 10, 32, 3); ctx.fill(); ctx.stroke(); }
-    // the portcullis (it rises into the ceiling once the lever is pulled)
-    const up = w.off ? Math.min(1, (g.rise = Math.min(1, g.rise + 0.03))) : 0, y0 = w.y0 - up * 260;
-    ctx.fillStyle = WIZEXAM_C.wallDk; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(w.x0, y0, w.x1 - w.x0, w.y1 - w.y0); ctx.strokeRect(w.x0, y0, w.x1 - w.x0, w.y1 - w.y0);
-    ctx.strokeStyle = '#5a5470'; ctx.lineWidth = 4; for (let x = w.x0 + 10; x < w.x1; x += 15) { ctx.beginPath(); ctx.moveTo(x, y0 + 4); ctx.lineTo(x, y0 + (w.y1 - w.y0) - 4); ctx.stroke(); }
-    for (let y = y0 + 30; y < y0 + (w.y1 - w.y0); y += 50) { ctx.beginPath(); ctx.moveTo(w.x0 + 3, y); ctx.lineTo(w.x1 - 3, y); ctx.stroke(); }
-    wizExDrawLever(g.lever.x, F, g.lever.pulled, t);
-    // the lifter's focus
-    if (g.ids && (g.held || g.focus < 1)) { const p = G.players[g.ids[0]]; wizExDrawFocus(p.x + p.w / 2 + st.cam.x, p.y + st.cam.y - 30, g.focus, g.tired); }
-  },
 };
 
 const WIZEX_GLOW = {
@@ -387,26 +335,6 @@ const WIZEX_GLOW = {
     return [PA, PB];
   },
   hide: () => [false, false],
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, gt = g.gate;
-    for (const s of [g.step, g.ledge]) { ctx.fillStyle = WIZC.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(s.x0, s.y0, s.x1 - s.x0, 12, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = WIZC.woodDk; ctx.fillRect(s.x0 + 8, s.y0 + 12, 6, 14); ctx.fillRect(s.x1 - 14, s.y0 + 12, 6, 14); }
-    wizExDrawLever(g.lever.x, g.lever.y, g.lever.pulled, t);
-    const up = gt.off ? (g.rise = Math.min(1, g.rise + 0.03)) : 0, y0 = gt.y0 - up * 400;
-    ctx.strokeStyle = '#4a4458'; ctx.lineWidth = 5; for (let x = gt.x0 + 2; x <= gt.x1; x += 7) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + (gt.y1 - gt.y0)); ctx.stroke(); }
-  },
-  drawTop(st, g) {
-    if (!g.ids || g.lever.pulled && g.rise >= 1) return;
-    const F = WIZEXAM.floor, t = G.clock, cs = this.center(g, st.cam.x, st.cam.y), R = this.R(g);
-    // the dark stretch: pitch black but the light (players are in screen coords between ticks: cs is world coords)
-    const fade = g.lever.pulled ? 1 - g.rise : 1;
-    wizExDark(st, g.dark[0], g.dark[1], g.on ? [{ x: cs.x, y: cs.y, r: R }] : [], 0.97 * fade, [G.players[g.ids[0]]]);
-    if (g.on) { ctx.save(); ctx.globalAlpha = 0.1 * fade; ctx.fillStyle = '#ffe9a0'; circle(cs.x, cs.y, R * 0.9); ctx.fill(); ctx.restore(); }
-    const fd = G.players[g.ids[1]];
-    if (!g.bLit && this.inDark(g, { x: fd.x + st.cam.x, w: fd.w })) { ctx.save(); ctx.strokeStyle = 'rgba(200,190,255,0.35)'; ctx.lineWidth = 2; rr(fd.x + st.cam.x, fd.y + st.cam.y, fd.w, fd.h, 6); ctx.stroke(); ctx.restore(); }
-    if (!g.lever.pulled) { ctx.fillStyle = 'rgba(255,220,120,' + (0.4 + 0.3 * Math.sin(t * 5)) + ')'; circle(g.lever.x - 14, g.lever.y - 30, 2.5); ctx.fill(); }
-    for (const s of g.shadows) wizExDrawShadow(s, t);
-    void F;
-  },
 };
 
 const WIZEX_SIZE = {
@@ -476,32 +404,6 @@ const WIZEX_SIZE = {
     return [PA, PB];
   },
   hide(g) { const h = [false, false]; if (g.ids && g.sub.size !== 'normal') h[g.ids[1]] = true; return h; },
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, d = g.door, sp = WIZ_SPELLS.size;
-    if (!g.lever.pulled || g.swing < 1) {
-      const k = g.lever.pulled ? (g.swing = Math.min(1, g.swing + 0.04)) : 0;
-      ctx.save(); ctx.translate(d.x0, 0); ctx.scale(1 - k * 0.85, 1);
-      ctx.fillStyle = '#7a4a2a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(0, WIZEXAM.ceil, d.x1 - d.x0, F - WIZEXAM.ceil); ctx.strokeRect(0, WIZEXAM.ceil, d.x1 - d.x0, F - WIZEXAM.ceil);
-      ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 2; for (let y = WIZEXAM.ceil + 40; y < F; y += 60) { ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(d.x1 - d.x0 - 4, y); ctx.stroke(); }
-      ctx.fillStyle = '#d9a441'; circle(25, F - 160, 14); ctx.fill(); ctx.stroke();
-      // the keyhole (a tiny one fits through its slot)
-      ctx.fillStyle = '#0c0814'; circle(25, F - 52, 9); ctx.fill(); ctx.beginPath(); ctx.moveTo(17, F - 40); ctx.lineTo(33, F - 40); ctx.lineTo(29, F - 52); ctx.lineTo(21, F - 52); ctx.fill(); ctx.fillRect(0, F - 40, d.x1 - d.x0, 12);
-      if (!g.lever.pulled) { ctx.save(); ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 4); ctx.strokeStyle = sp.col; ctx.lineWidth = 2; ctx.strokeRect(-2, F - 42, d.x1 - d.x0 + 4, 16); ctx.restore(); }
-      ctx.restore();
-    }
-    const s = g.stepR; ctx.fillStyle = WIZC.stone; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0, 3); ctx.fill(); ctx.stroke();
-    // the little lever behind the door
-    const lx = g.lever.x; ctx.fillStyle = WIZC.woodDk; ctx.fillRect(lx - 4, F - 18, 8, 18); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(lx, F - 16); ctx.lineTo(lx + (g.lever.pulled ? 12 : -12), F - 32); ctx.stroke(); ctx.fillStyle = sp.col; circle(lx + (g.lever.pulled ? 12 : -12), F - 32, 4); ctx.fill();
-    if (!g.ids) return;
-    const sub = g.sub, z = G.players[g.ids[0]], zx = z.x + z.w / 2 + st.cam.x, zy = z.y + st.cam.y;
-    if (sub.armed) { const up = sub.armed === 'grow'; ctx.fillStyle = sp.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); const ay = zy - 30; if (up) { ctx.moveTo(zx, ay - 12); ctx.lineTo(zx + 9, ay); ctx.lineTo(zx - 9, ay); } else { ctx.moveTo(zx, ay + 4); ctx.lineTo(zx + 9, ay - 8); ctx.lineTo(zx - 9, ay - 8); } ctx.closePath(); ctx.fill(); ctx.stroke(); text(up ? 'GROW' : 'SHRINK', zx, ay - 20, 11, '#ffffff', 'center', 'body'); }
-    if (sub.size !== 'normal') {
-      const p = G.players[g.ids[1]], x = p.x + p.w / 2 + st.cam.x, y = p.y + p.h + st.cam.y;
-      wizDrawHero(p.id, x, y, { s: WIZSIZE.box[sub.size][1] / 26, face: p.face || 1 });
-      const k = clamp(sub.sizeT / (g.gold ? WIZSIZE.goldLife : WIZSIZE.life), 0, 1), r = sub.size === 'tiny' ? 12 : 44;
-      ctx.save(); ctx.strokeStyle = sub.sizeT < WIZSIZE.bell && Math.sin(t * 14) > 0 ? '#ff5f6d' : sp.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y - (sub.size === 'tiny' ? 5 : 32), r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); ctx.restore();
-    }
-  },
 };
 
 const WIZEX_MORPH = {
@@ -523,10 +425,8 @@ const WIZEX_MORPH = {
   reset(g) { Object.assign(g.sub, { shape: 'plain', float: 0, batY: null }); },
   finish(g) { this.reset(g); g.bridge.off = false; },
   open: g => !g.bridge.off,
-  // [caster, shifter] now: the first job casts at the hedge, then they swap for the moat
-  who(g, A, B) { return g.part ? [B, A] : [A, B]; },
   step(st, g, dt, A, B) {
-    const sub = g.sub, F = WIZEXAM.floor, [ca, sh] = this.who(g, A, B);
+    const sub = g.sub, F = WIZEXAM.floor, [ca, sh] = [A, B];
     sub.cast = ca.id; sub.shift = sh.id; sub.gold = !!g.gold;
     sub.morphT = Math.max(0, sub.morphT - dt);
     if (wizExEdge(g.edge, ca, 'up')) { sub.dial = (sub.dial + 2) % 3; Sfx.play('wizMorphDial'); }
@@ -558,14 +458,14 @@ const WIZEX_MORPH = {
       if (g.part === 1 && g.bridge.off && Math.abs(scx - g.rope1) < 24) { g.bridge.off = false; Sfx.play('wizMorphRope'); Sfx.play('wizDoor'); wizPop(st, (g.moat.x0 + g.moat.x1) / 2, F - 60, 'Down comes the drawbridge!', '#ffd23f', 16); }
     }
     sh.pendingAct = false;
-    // the swap, once both are through the hedge
+    // on to the moat, once both are through the hedge
     if (g.part === 0 && g.hedge.off && [A, B].every(p => wizExCx(p) > g.hedge.x1 + 10)) {
-      g.part = 1; wizSwap(st); wizNews(st, 'Swap! Now a FISH for the moat!', false, 2.6);
-      wizHint(st, B.id, 'Turn your partner into a fish: ' + wizExKey(B.id, 'up') + ' ' + wizExKey(B.id, 'down') + ' and ' + wizExKey(B.id, 'act'), { cpu: 'Fish time!' });
+      g.part = 1; wizNews(st, 'And now a FISH for the moat!', false, 2.6);
+      wizHint(st, A.id, 'Turn your partner into a fish: ' + wizExKey(A.id, 'up') + ' ' + wizExKey(A.id, 'down') + ' and ' + wizExKey(A.id, 'act'), { cpu: 'Fish time!' });
     }
   },
   plan(st, g, A, B) {
-    const sub = g.sub, F = WIZEXAM.floor, [ca, sh] = this.who(g, A, B), sx = wizExCx(sh);
+    const sub = g.sub, F = WIZEXAM.floor, [ca, sh] = [A, B], sx = wizExCx(sh);
     const near = Math.hypot(sx - wizExCx(ca), sh.y - ca.y) < WIZMORPH.range - 20;
     const dialTo = want => { const i = WIZMORPH.shapes.indexOf(want); return sub.dial === i ? null : (i - sub.dial + 3) % 3 === 1 ? { downTap: true } : { upTap: true }; };
     const cast = (want, ok) => { if (!ok || sub.shape === want) return {}; return dialTo(want) || (sub.morphT <= 0 ? { tap: 'act' } : {}); };
@@ -577,7 +477,7 @@ const WIZEX_MORPH = {
       if (sx > g.hedge.x1) PS = sub.shape !== 'plain' ? { why: 'pad', x: padC } : { why: 'rope', x: g.rope0, tap: Math.abs(sx - g.rope0) < 20 && sh.grounded ? 'act' : null, say: 'Pull the rope: ' + wizExKey(sh.id, 'act') };
       else if (sub.shape === 'frog') {
         if (!sh.grounded) PS = { why: 'leap', x: padC };
-        else if (Math.abs(sx - jx) < 10) PS = { why: 'leap', x: padC, jump: 'tap', right: true };
+        else if (sx > jx - 10) PS = { why: 'leap', x: padC, jump: 'tap', right: true };   // (right at the hedge it still gets over, holding on)
         else PS = { why: 'frog', x: jx, dead: 3, say: 'Froggy! A run-up, then jump the hedge: ' + wizExKey(sh.id, 'jump') };
       } else PS = { why: 'wait', x: hx - 120 };
       PC = sx > g.hedge.x1 ? { why: 'wait', x: hx - 60 } : Object.assign({ why: 'morph', x: hx - 190, say: say('frog') }, cast('frog', sx < hx && near));
@@ -591,38 +491,9 @@ const WIZEX_MORPH = {
     else if (sub.shape === 'fish') PS = inW ? { why: 'swim', x: mx1 + 80, up: sx > mx0 + 30, say: 'Swim across, ' + wizExKey(sh.id, 'up') + ' leaps out!' } : { why: 'flop', x: mx0 + 60 };
     else PS = { why: 'wait', x: mx0 - 40 };
     const PC = sx > mx1 ? { why: 'wait', x: mx0 - 60 } : Object.assign({ why: 'morph', x: mx0 - 110, say: say('fish') }, cast('fish', sx < mx0 + 4 && near));
-    return [PS, PC];
+    return [PC, PS];
   },
   hide(g) { const h = [false, false]; if (g.ids && g.sub.shape !== 'plain') h[g.sub.shift] = true; return h; },
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, sub = g.sub, hd = g.hedge, sp = WIZ_SPELLS.morph;
-    // the moat (water, with the drawbridge)
-    ctx.fillStyle = WIZMORPH_C.water; ctx.fillRect(g.moat.x0, F + 4, g.moat.x1 - g.moat.x0, 120);
-    ctx.strokeStyle = WIZMORPH_C.waterTop; ctx.lineWidth = 2; ctx.beginPath(); for (let x = g.moat.x0; x <= g.moat.x1; x += 10) ctx.lineTo(x, F + 6 + Math.sin(t * 3 + x * 0.1) * 2); ctx.stroke();
-    if (!g.bridge.off) { ctx.fillStyle = WIZMORPH_C.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillRect(g.bridge.x0, F, g.bridge.x1 - g.bridge.x0, 14); ctx.strokeRect(g.bridge.x0, F, g.bridge.x1 - g.bridge.x0, 14); for (let x = g.bridge.x0 + 20; x < g.bridge.x1; x += 20) { ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(x, F + 14); ctx.stroke(); } }
-    else { ctx.save(); ctx.translate(g.moat.x1, F); ctx.rotate(-1.3); ctx.fillStyle = WIZMORPH_C.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillRect(0, 0, 120, 12); ctx.strokeRect(0, 0, 120, 12); ctx.restore(); }
-    // the hedge with its little gate
-    ctx.fillStyle = WIZMORPH_C.hedge; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(hd.x0 - 6, hd.y0, hd.x1 - hd.x0 + 12, hd.y1 - hd.y0, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = WIZMORPH_C.hedgeDk; for (let y = hd.y0 + 16; y < hd.y1 - 10; y += 26) { circle(hd.x0 + 6, y, 6); ctx.fill(); circle(hd.x1 - 6, y + 12, 6); ctx.fill(); }
-    if (hd.off) { ctx.fillStyle = '#1e3a22'; ctx.fillRect(hd.x0 - 2, F - 70, hd.x1 - hd.x0 + 4, 70); ctx.save(); ctx.translate(hd.x1 + 2, F - 70); ctx.scale(0.25, 1); ctx.fillStyle = WIZMORPH_C.wood; ctx.fillRect(0, 0, 34, 70); ctx.restore(); }
-    else { ctx.fillStyle = WIZMORPH_C.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.fillRect(hd.x0 - 2, F - 70, hd.x1 - hd.x0 + 4, 70); ctx.strokeRect(hd.x0 - 2, F - 70, hd.x1 - hd.x0 + 4, 70); }
-    // pads and ropes
-    for (const [pd, rx, on] of [[g.pad0, g.rope0, !hd.off], [g.pad1, g.rope1, g.bridge.off]]) {
-      ctx.save(); ctx.globalAlpha = 0.7; ctx.fillStyle = sp.col; ctx.beginPath(); ctx.ellipse((pd.x0 + pd.x1) / 2, F - 2, (pd.x1 - pd.x0) / 2, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      ctx.strokeStyle = WIZMORPH_C.rope; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(rx, WIZEXAM.ceil + 10); ctx.lineTo(rx, F - (on ? 50 : 30)); ctx.stroke(); ctx.fillStyle = '#c96a5a'; circle(rx, F - (on ? 50 : 30), 6); ctx.fill();
-    }
-    if (!g.ids) return;
-    // the shifter's animal, and the caster's dial
-    const sh = G.players[sub.shift], ca = G.players[sub.cast];
-    if (sub.shape !== 'plain') wizMorphDrawAnimal(sub.shape, sh.x + sh.w / 2 + st.cam.x, sh.y + sh.h + st.cam.y, sh.face || 1, sh.id === 0 ? '#ff9a3c' : '#5aa8ff', t, sub.float > 0);
-    const bx = ca.x + ca.w / 2 + st.cam.x, by = ca.y + st.cam.y - 46;
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(bx - 46, by - 20, 92, 34, 14); ctx.fill(); ctx.stroke();
-    WIZMORPH.shapes.forEach((s, i) => {
-      const x = bx - 30 + i * 30, sel = sub.dial === i, gold = g.gold && s === (g.part ? 'fish' : 'frog') && Math.sin(t * 8) > 0;
-      if (sel || gold) { ctx.strokeStyle = gold ? C.gold : sp.dark; ctx.lineWidth = 2.5; circle(x, by - 3, 13); ctx.stroke(); }
-      ctx.save(); ctx.globalAlpha = sel ? 1 : 0.45; wizMorphDrawAnimal(s, x, by + 8, 1, sp.col, t, false); ctx.restore();
-    });
-  },
 };
 
 const WIZEX_SHIELD = {
@@ -653,7 +524,7 @@ const WIZEX_SHIELD = {
     Object.assign(p, { x: back - p.w / 2, y: WIZEXAM.floor - p.h - 2, vx: 0, vy: -220, grounded: false, inked: 1.5 });
   },
   step(st, g, dt, A, B) {
-    const K = WIZSH, F = WIZEXAM.floor, drainT = K.drain * 1.6 * (g.gold ? 1.6 : 1);
+    const K = WIZSH, F = WIZEXAM.floor, drainT = K.drain * 1.9 * (g.gold ? 1.6 : 1);
     const want = !!A.input.act && !g.popped && !this.open(g);
     if (want && !g.on) Sfx.play('wizShUp');
     g.on = want;
@@ -730,39 +601,6 @@ const WIZEX_SHIELD = {
     return [PA, PB];
   },
   hide: () => [false, false],
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, d = g.door, sp = WIZ_SPELLS.shield;
-    const open = this.open(g), k = open ? (g.swing = Math.min(1, g.swing + 0.04)) : 0;
-    if (k < 1) {
-      ctx.save(); ctx.translate(d.x0, 0); ctx.scale(1 - k * 0.85, 1);
-      ctx.fillStyle = '#5a4a3a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(0, d.y0, d.x1 - d.x0, d.y1 - d.y0); ctx.strokeRect(0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
-      ctx.restore();
-    }
-    for (const s of g.seals) {
-      if (open && k >= 1) break;
-      ctx.fillStyle = s.hit ? '#3a3040' : sp.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(s.x + 6, s.y, 13); ctx.fill(); ctx.stroke();
-      if (!s.hit) { ctx.save(); ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 5 + s.y); ctx.strokeStyle = sp.col; ctx.lineWidth = 3; circle(s.x + 6, s.y, 19); ctx.stroke(); ctx.restore(); }
-      else { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - 2, s.y - 8); ctx.lineTo(s.x + 8, s.y + 2); ctx.lineTo(s.x + 2, s.y + 9); ctx.stroke(); }
-    }
-    // ink drops: the ripple on the ceiling and the shadow on the floor, then the drop
-    for (const r of g.rain) {
-      if (r.warn > 0) { const a = 1 - r.warn / WIZSH.warn; ctx.fillStyle = 'rgba(20,18,30,' + (0.25 + 0.4 * a) + ')'; ctx.beginPath(); ctx.ellipse(r.x, F - 2, 10 + 10 * a, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(200,190,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, WIZEXAM.ceil + 6, 6 + 10 * a, 3, 0, 0, Math.PI * 2); ctx.stroke(); }
-      else { ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.moveTo(r.x, r.y - 22); ctx.quadraticCurveTo(r.x + 11, r.y, r.x, r.y + 9); ctx.quadraticCurveTo(r.x - 11, r.y, r.x, r.y - 22); ctx.fill(); ctx.fillStyle = WIZEXAM_C.inkSh; circle(r.x - 3, r.y - 2, 2.5); ctx.fill(); }
-    }
-    for (const b of g.bolts) { ctx.fillStyle = '#9ad8ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(b.x, b.y, 6); ctx.fill(); ctx.stroke(); }
-    if (!g.ids) return;
-    const A = G.players[g.ids[0]], B = G.players[g.ids[1]], cx = A.x + A.w / 2 + st.cam.x, cy = A.y + A.h / 2 - 6 + st.cam.y;
-    if (g.on) {
-      ctx.save(); ctx.globalAlpha = 0.22 + 0.1 * g.bar; ctx.fillStyle = sp.col; circle(cx, cy, WIZSH.r); ctx.fill(); ctx.restore();
-      ctx.strokeStyle = sp.col; ctx.lineWidth = 2.5; circle(cx, cy, WIZSH.r); ctx.stroke();
-      ctx.strokeStyle = sp.dark; ctx.lineWidth = 7; ctx.beginPath(); if (g.tilt === 'up') ctx.arc(cx, cy, WIZSH.r - 3, -3 * Math.PI / 4, -Math.PI / 4); else ctx.arc(cx, cy, WIZSH.r - 3, -Math.PI / 6, Math.PI / 6); ctx.stroke();
-    }
-    wizExDrawFocus(cx, A.y + st.cam.y - 30, g.bar, g.popped, sp.col);
-    // the zapper's aim line
-    const mx = B.x + B.w / 2 + 12 + st.cam.x, my = B.y + 6 + st.cam.y, a = Math.atan(WIZSH.aims[g.aim]);
-    ctx.save(); ctx.strokeStyle = 'rgba(154,216,255,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a) * 120, my + Math.sin(a) * 120); ctx.stroke(); ctx.restore();
-    if (!open) { ctx.save(); ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 4); ctx.strokeStyle = sp.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(g.spot, F - 2, 28, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-  },
 };
 
 const WIZEX_DOOR = {
@@ -852,24 +690,80 @@ const WIZEX_DOOR = {
     return [PA, PB];
   },
   hide: () => [false, false],
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, l = g.land, sp = WIZ_SPELLS.door;
-    // the broken stair: a stone landing, rubble where the steps were
-    ctx.fillStyle = WIZC.stone; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0); ctx.strokeRect(l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0);
-    ctx.strokeStyle = WIZEXAM_C.wallDk; ctx.lineWidth = 1.5; for (let y = l.y0 + 28; y < F; y += 28) { ctx.beginPath(); ctx.moveTo(l.x0, y); ctx.lineTo(l.x1, y); ctx.stroke(); }
-    ctx.fillStyle = WIZC.stone; for (const [dx, h] of [[-90, 20], [-60, 34], [-120, 12]]) { rr(l.x0 + dx, F - h, 34, h, 4); ctx.fill(); ctx.stroke(); }
-    for (const r of g.rub) { ctx.fillStyle = WIZC.stone; rr(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 5); ctx.fill(); ctx.stroke(); ctx.fillStyle = WIZEXAM_C.wallDk; circle(r.x0 + 16, r.y0 + 18, 5); ctx.fill(); }
-    // the ladder: up on the landing until the rope drops it
-    const k = g.roped ? (g.drop = Math.min(1, g.drop + 0.05)) : 0, lx = g.ladder, top = l.y0 - 10, bot = top + (F - top) * k + (1 - k) * 30;
-    ctx.strokeStyle = WIZC.wood; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lx - 10, top); ctx.lineTo(lx - 10, bot); ctx.moveTo(lx + 10, top); ctx.lineTo(lx + 10, bot); ctx.stroke();
-    ctx.lineWidth = 3; for (let y = top + 12; y < bot; y += 20) { ctx.beginPath(); ctx.moveTo(lx - 10, y); ctx.lineTo(lx + 10, y); ctx.stroke(); }
-    ctx.strokeStyle = WIZMORPH_C.rope; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.rope, WIZEXAM.ceil + 10); ctx.lineTo(g.rope, l.y0 - (g.roped ? 30 : 50)); ctx.stroke(); ctx.fillStyle = '#c96a5a'; circle(g.rope, l.y0 - (g.roped ? 30 : 50), 6); ctx.fill();
-    // the chalk plates, the ring, the doors
-    for (const q of g.plates) { ctx.save(); ctx.globalAlpha = 0.75; ctx.strokeStyle = '#e8e4f8'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); rr(q.x - 17, q.y - 50, 34, 50, 14); ctx.stroke(); ctx.restore(); }
-    if (!g.roped && g.sel) { const q = g.sel; ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6); ctx.strokeStyle = sp.col; ctx.lineWidth = 3; rr(q.x - 21, q.y - 54, 42, 56, 16); ctx.stroke(); ctx.restore(); }
-    if (g.inD) wizPoDrawDoor(g.inD.q.x, g.inD.q.y, 'in', t, g.inD.t, false);
-    if (g.outD) wizPoDrawDoor(g.outD.q.x, g.outD.q.y, 'out', t, g.outD.t, false);
+};
+
+const WIZEX_DASH = {
+  key: 'dash', spell: 'zoom', w: 2560, say: 'RUN, dears! The bridge is coming down!', chase: true,
+  jobs: ['Run!', 'Run!'], words: ['zap', 'zap'], legend: ['run, jump, zap it back', 'run, jump, zap it back'], goldText: 'your zaps push it back further',
+  // the old stone bridge between two towers, in the storm: decks [from, to, how high], holes in between
+  decks: [[-40, 330, 0], [420, 720, 22], [812, 1030, 60], [1122, 1380, 24], [1466, 1640, 66], [1732, 2010, 30], [2100, 2600, 0]],
+  hands: [[590, 1], [1290, 3], [1890, 5]], stones: [[250, 0], [930, 2], [1560, 4], [2230, 6]],
+  build(g) {
+    const F = WIZEXAM.floor;
+    g.dk = this.decks.map(([a, b, h], k) => ({ x0: g.x + a, x1: g.x + b, y0: F - h, y1: F + 420, kind: 'deck', k }));
+    g.hands = this.hands.map(([x, k]) => ({ x: g.x + x, y: F - this.decks[k][2], t: -1 }));
+    g.stones = this.stones.map(([x, k]) => ({ x: g.x + x, y: F - this.decks[k][2], t: -1 }));
+    g.zaps = []; g.cool = [0, 0]; g.wet = [0, 0]; g.air = [null, null]; g.zapN = 0; g.recoil = 0;
   },
+  solids(g) { return g.dk.concat(g.hands.filter(h => h.t > 0.5 && !h.off).map(h => ({ x0: h.x - 20, x1: h.x + 20, y0: h.y - 30, y1: h.y, kind: 'hand' }))); },
+  reset(g) { for (const h of g.hands) { h.t = -1; h.off = false; } for (const s of g.stones) s.t = -1; g.zaps = []; g.air = [null, null]; g.recoil = 0; },
+  finish(g) { this.reset(g); for (const h of g.hands) h.off = true; g.fell = 0.001; },
+  open: () => true,
+  step(st, g, dt, A, B) {
+    const F = WIZEXAM.floor, ph = st.ph, ps = [A, B];
+    g.recoil = Math.max(0, g.recoil - dt);
+    // the ink's hands slap down across the stones (an arm goes up first), gargoyles come off the towers (a shadow first)
+    const S = g.prev.concat(this.solids(g)), lead = Math.max(wizExCx(A), wizExCx(B));
+    for (const h of g.hands) {
+      if (h.t < 0) { if (lead > h.x - 330) { h.t = 0; Sfx.play('wizExSpit'); } continue; }
+      const was = h.t; h.t += dt;
+      if (was <= 0.5 && h.t > 0.5) { Sfx.play('wizExSlam'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.16); for (const p of ps) if (!g.air[p.id] && Math.abs(wizExCx(p) - h.x) < 34 && wizExFeet(p) > h.y - 40) { p.x = h.x - 20 - p.w; knock(p, -170, -200, 0.45, 0); wizPop(st, wizExCx(p), p.y - 20, 'Slap!', '#cfe8f4', 18); Sfx.play('wizExSplat'); } }
+    }
+    for (const s of g.stones) {
+      if (s.t < 0) { if (lead > s.x - 250) { s.t = 0; Sfx.play('wizShWarn'); } continue; }
+      const was = s.t; s.t += dt;
+      if (was < 0.9 && s.t >= 0.9) { Sfx.play('wizExSlam'); Sfx.play('wizExCrash'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.2); for (const p of ps) if (!g.air[p.id] && Math.abs(wizExCx(p) - s.x) < 34 && wizExFeet(p) > s.y - 60) { knock(p, wizExCx(p) < s.x ? -150 : 150, -240, 0.5, 0); wizPop(st, wizExCx(p), p.y - 20, 'Bonk!', '#ffffff', 18); } }
+    }
+    for (const p of ps) {
+      const id = p.id, a = g.air[id];
+      g.cool[id] = Math.max(0, g.cool[id] - dt);
+      if (a) {   // (fell in: an ink bubble carries them over to the next stones and pops)
+        a.t += dt; const k = Math.min(1, a.t / 0.9), e = k * k * (3 - 2 * k);
+        Object.assign(p, { x: a.x0 + (a.x1 - a.x0) * e - p.w / 2, y: a.y0 + (a.y1 - a.y0) * e - Math.sin(e * Math.PI) * 70 - p.h, vx: 0, vy: 0, grounded: false }); p.pendingAct = p.pendingJump = false;
+        if (k >= 1) { g.air[id] = null; p.ground = null; puff(wizExCx(p), p.y + p.h / 2, 10, 'rgba(30,44,60,0.85)'); Sfx.play('wizExPop'); }
+        continue;
+      }
+      if (p.pendingAct && g.cool[id] <= 0) {   // (over the shoulder, a spell at the Blot: it flinches)
+        const keys = ['zoom', 'brew', 'glow', 'size', 'flame', 'shield', 'frost', 'morph'], key = keys[g.zapN++ % keys.length];
+        g.zaps.push({ x: wizExCx(p) - 14, y: p.y + 8, t: 0, key }); g.cool[id] = 0.8; Sfx.play('wizShZap'); wizStats(st).bolts = (wizStats(st).bolts || 0) + 1;
+      }
+      p.pendingAct = false;
+      wizBody(p, dt, S);
+      if (wizExFeet(p) > F + 70) {
+        const cx = wizExCx(p), nx = g.dk.find(d => d.x0 > cx - 6) || g.dk[g.dk.length - 1];
+        g.air[id] = { t: 0, x0: cx, y0: wizExFeet(p), x1: nx.x0 + 36, y1: nx.y0 }; p.inked = 1.5; Sfx.play('wizExGloop');
+        if (++g.wet[id] % 2 === 0) wizOops(st, p, { still: true, word: 'Gloop! Oops!', kind: 'ink', at: { x: cx, y: F - 20 } }); else wizPop(st, cx, F - 20, 'Gloop!', '#cfe8f4', 20);
+      }
+    }
+    for (const z of g.zaps) { z.t += dt; z.x -= 720 * dt; if (z.x < ph.blot + 30) { z.dead = true; g.recoil = 0.35; ph.flinch = 0.4; wizSparks(ph.blot + 40, z.y, z.key, 10); Sfx.play('wizExBounce'); wizStats(st).blocks = (wizStats(st).blocks || 0) + 1; } }
+    g.zaps = g.zaps.filter(z => !z.dead);
+  },
+  // how fast the Blot comes on the bridge: always right behind them
+  pace(g, gap) { return g.recoil > 0 ? (g.gold ? -260 : -150) : gap > 520 ? 330 : gap > 380 ? 236 : gap > 270 ? 200 : gap > 170 ? 160 : 96; },
+  plan(st, g, A, B) {
+    const S = this.solids(g), end = g.x + g.w;
+    return [A, B].map((p, i) => {
+      const cx = wizExCx(p), P = { why: 'run', x: end + 20 + i * 36, say: 'Run and jump: ' + wizExKey(p.id, 'jump') + '! Zap it back: ' + wizExKey(p.id, 'act') };
+      if (g.air[p.id]) return P;
+      const d = g.dk.find(q => cx > q.x0 - 16 && cx < q.x1 + 16), hand = S.find(q => q.kind === 'hand' && q.x0 > cx - 4 && q.x0 - cx < 62);
+      if (p.grounded && ((d && d.k < g.dk.length - 1 && d.x1 - cx < 34) || hand)) P.jump = true;
+      const s = g.stones.find(q => q.t >= 0 && q.t < 0.9 && Math.abs(q.x - cx) < 60);
+      if (s && s.x > cx && s.t < 0.75 && s.x - cx > 26) P.x = cx;   // (wait half a step: it lands in front of them)
+      if (cx - st.ph.blot < 430 && g.cool[p.id] <= 0) P.tap = 'act';
+      return P;
+    });
+  },
+  hide(g) { return [!!g.air[0], !!g.air[1]]; },
 };
 
 const WIZEX_BROOM = {
@@ -971,22 +865,8 @@ const WIZEX_BROOM = {
       { why: 'kick', kick: b.mode === 'wait' || b.mode === 'fly', say: 'Kick! ' + wizExKey(B.id, 'act') + ', a steady beat' }];
   },
   hide(g) { return g.sub.mode === 'mount' ? [false, false] : [true, true]; },
-  draw(st, g) {
-    const F = WIZEXAM.floor, t = G.clock, b = g.sub;
-    // the window they climb out of, then the courtyard: ink curtains from the gutters, ink geysers, the hall's window
-    ctx.fillStyle = '#1a2a4a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(g.mountX - 40, F - 230, 120, 230, 50); ctx.fill(); ctx.stroke();
-    for (const o of g.items) {
-      if (o.kind === 'ring') { if (!o.got) wizExDrawRing(o.x, o.y, t); continue; }
-      const x0 = o.x - o.w / 2;
-      if (o.kind === 'curtain') { ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.moveTo(x0 - 6, 0); ctx.lineTo(x0 + o.w + 6, 0); for (let k = 0; k <= 4; k++) { const xx = x0 + o.w + 6 - k * (o.w + 12) / 4; ctx.lineTo(xx, o.bottom + Math.sin(t * 3 + k * 1.7) * 6 + (k % 2 ? 8 : 0)); } ctx.closePath(); ctx.fill(); ctx.fillStyle = WIZEXAM_C.inkSh; circle(x0 + 12, o.bottom - 30, 4); ctx.fill(); const dy = (t * 160 + o.x) % 160; circle(x0 + o.w / 2, o.bottom + dy, 5); ctx.fill(); }
-      else if (o.kind === 'pillar') { ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.moveTo(x0, F); for (let k = 0; k <= 6; k++) ctx.lineTo(x0 + k * o.w / 6, o.top + Math.sin(t * 7 + k * 1.3) * 8 + (k % 2 ? 0 : 10)); ctx.lineTo(x0 + o.w, F); ctx.closePath(); ctx.fill(); ctx.fillStyle = WIZEXAM_C.inkHi; for (let k = 0; k < 3; k++) { circle(o.x + Math.sin(t * 5 + k) * 14, o.top - 10 - ((t * 120 + k * 30) % 60), 4); ctx.fill(); } }
-      else { ctx.fillStyle = '#3a2a4a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(x0, 0, o.w + 400, o.gap0); ctx.fillRect(x0, o.gap1, o.w + 400, F - o.gap1); ctx.strokeRect(x0, -4, o.w, o.gap0 + 4); ctx.strokeRect(x0, o.gap1, o.w, F - o.gap1); ctx.fillStyle = 'rgba(255,233,168,0.18)'; ctx.fillRect(x0, o.gap0, o.w, o.gap1 - o.gap0); }
-    }
-    if (b.mode !== 'mount') wizExWith(st, b, () => WZBROOM.ride(st));
-    else WZBROOM.bare(b.x, b.y + Math.sin(t * 4) * 4);
-  },
 };
-const WIZEXAM_GATES = [WIZEX_FF, WIZEX_LIFT, WIZEX_GLOW, WIZEX_SIZE, WIZEX_MORPH, WIZEX_SHIELD, WIZEX_DOOR, WIZEX_BROOM];
+const WIZEXAM_GATES = [WIZEX_FF, WIZEX_LIFT, WIZEX_GLOW, WIZEX_SIZE, WIZEX_MORPH, WIZEX_SHIELD, WIZEX_DOOR, WIZEX_DASH, WIZEX_BROOM];
 function wizExGateX(k) { let x = WIZEXAM.gate0; for (let i = 0; i < k; i++) x += WIZEXAM_GATES[i].w; return x; }
 const wizExHallX = () => wizExGateX(WIZEXAM_GATES.length);
 
@@ -998,17 +878,17 @@ function wizExSetup(st, L) {
   ph.start = [{ x0: -400, y0: F, x1: K.gate0 + 40, y1: F + 300, kind: 'floor' }];
   ph.solids = ph.start;
   const ps = G.players;
-  ps.forEach((p, i) => Object.assign(p, { x: 380 + i * 50 - p.w / 2, y: F - p.h, vx: 0, vy: 0, grounded: true, face: 1, alive: true, inked: 0, shield: false }));
+  ps.forEach((p, i) => Object.assign(p, { x: 400 + i * 56 - p.w / 2, y: F - p.h, vx: 0, vy: 0, grounded: true, face: -1, alive: true, inked: 0, shield: false }));
   st.cam = { x: 0, y: 0 };
   const s = wizStats(st);
   for (const k of ['gates', 'gloops', 'hits', 'frosts', 'burns', 'zaps', 'casts', 'wrong', 'bolts', 'blocks', 'doors', 'trips', 'hot']) s[k] = s[k] || 0;
-  Object.assign(st.hm, { x: 560, y: 240, s: 0.85, face: -1, pose: 'talk', hidden: false, sayAt: null });
+  Object.assign(st.hm, { x: 226, y: 262, s: 0.95, face: 1, pose: 'talk', hidden: false, sayAt: null });
   wizSay(st, 'The final exam! Just a little one of each spell, dears...', 3);
 }
-function wizExRoles(ph) {
-  if (ph.part === 1) { const c = (ph.first + ph.gate) % 2; return { a: c, b: 1 - c }; }   // a: the gate's first job
-  const l = (ph.first + (ph.round || 0)) % 2; return { a: l, b: 1 - l };                  // a: LIFTER (and the GLOW in lights out), b: STRIKER
-}
+// one job each from the first gate to the last spell (nobody swaps): a is the WAND (frost, lift, glow, shrink, morph,
+// shield, doors, the broom's front; the Lift in the hall), b is the RUNNER (flame, levers, shelves, keyhole, frog and
+// fish, the seals, the ladder, the broom's kicks; the one who reaches the Blot's eye)
+function wizExRoles(ph) { return { a: ph.first, b: 1 - ph.first }; }
 // the solids under everybody now: the start, the gates behind (open), and the current gate's own
 function wizExPrev(ph) {
   const out = ph.start.slice();
@@ -1021,7 +901,7 @@ function wizExPlan(st) {
   const ph = st.ph, ps = G.players;
   if (!ph.gates) return [null, null];
   const wait = () => [{ why: 'wait', x: wizExCx(ps[0]) }, { why: 'wait', x: wizExCx(ps[1]) }];
-  if (ph.mode !== 'run' && ph.mode !== 'attack' && ph.mode !== 'eye') return wait();
+  if (!['run', 'attack', 'eye', 'clash'].includes(ph.mode)) return wait();
   if (ph.part === 2) return wizExHallPlan(st);
   const g = ph.gates[ph.gate];
   if (!g) return [{ why: 'go', x: wizExHallX() + 300 }, { why: 'go', x: wizExHallX() + 400 }];
@@ -1031,28 +911,41 @@ function wizExPlan(st) {
   out[R.a] = PA; out[R.b] = PB;
   return out;
 }
+// st.cam slides the class along; the picture (js/camera.js) is a box in it: closer at the gates, wide on the bridge, on
+// the broom and in the hall, right up to her face when the exam goes wrong
+function wizExShot(st, x, y, w) { if (Cam.on) Cam.shot = { x: clamp(x - w / 2, 0, W - w), y: clamp(y - w * H / W / 2, 0, H - w * H / W), w, h: w * H / W, t: 0.2, min: 1 }; }
 function wizExCam(st, dt) {
   const ph = st.ph, ps = G.players, K = WIZEXAM, k = Math.min(1, (dt || 0) * 3);
-  if (ph.part === 2) {
+  if (ph.mode === 'intro') { st.cam.x = 0; const u = clamp((ph.modeT - 1.9) / 1.2, 0, 1), e = u * u * (3 - 2 * u); wizExShot(st, 330 + e * 90, 288 - e * 26, 560 + e * 340); }
+  else if (ph.part === 2) {
     const mid = (ps[0].x + ps[1].x) / 2 + 11, want = clamp(mid - W / 2 + 80, ph.hx, ph.hx + K.hall.camMax);
     st.cam.x += (want - st.cam.x) * (ph.mode === 'hallIn' ? 1 : k);
+    const ex = ph.eye.x - st.cam.x;
+    if (ph.mode === 'hallIn') wizExShot(st, 480, 270, 960);
+    else if (ph.strikeT > 0) wizExShot(st, ex - 40, ph.eye.y + 60, 520);
+    else if (ph.mode === 'clash') { const c = ph.cl, u = clamp(c.n / 10 + c.both * 0.4, 0, 1.4); wizExShot(st, 520, 280, 940 - u * 110); }
+    else if (ph.mode === 'shrink' || ph.mode === 'done') { const u = clamp((ph.jarT || 0) / 1.4, 0, 1); wizExShot(st, 500 + u * 150, 270 + u * 50, 930 - u * 290); }
+    else wizExShot(st, 490, 262, 930);
   } else {
-    const g = ph.gates[ph.gate], b = g && g.kind === WIZEX_BROOM && g.sub.mode !== 'mount' ? g.sub : null;
-    const mid = b ? b.x + 160 : (ps[0].x + ps[1].x) / 2 + 11, want = Math.max(mid - W / 2 + 60, ph.blot - 120);
-    st.cam.x += (want - st.cam.x) * k;
+    const g = ph.gates[ph.gate], b = g && g.kind === WIZEX_BROOM && g.sub.mode !== 'mount' ? g.sub : null, dash = g && g.kind === WIZEX_DASH;
+    const mid = b ? b.x + 150 : (ps[0].x + ps[1].x) / 2 + 11, want = Math.max(mid - 420, ph.blot - 120);
+    st.cam.x += (want - st.cam.x) * (dash ? Math.min(1, k * 1.7) : k);
+    const near = clamp(1 - (Math.min(ps[0].x, ps[1].x) - ph.blot - 260) / 200, 0, 1), w = b ? 950 : dash ? 890 : g && g.kind === WIZEX_LIFT ? 900 : 840;
+    wizExShot(st, clamp((mid - st.cam.x) + w * 0.09 - near * 50, w / 2, W - w / 2), b ? 250 : dash ? 300 : 268, w);
   }
   st.cam.y = 0;
   // Thimblewick floats inside the Blot from the moment it swallows her chair (drawn by this class, inside it)
   const c = st.hm;
   if (ph.mode === 'intro') return;
+  if (ph.j3) return;   // (free again: beside the jar)
   c.hidden = true;
   const at = wizExHmAt(st);
   c.x = at.x; c.y = at.y; c.s = at.s; c.face = at.face; c.pose = 'wobble'; c.mood = 'shocked';
-  c.sayAt = { x: clamp(at.x - st.cam.x, 70, W - 70), y: clamp(at.y - 60, 120, H - 80), r: 26 };
+  c.sayAt = { x: clamp(Cam.sx(at.x - st.cam.x), 70, W - 70), y: clamp(Cam.sy(at.y - 60), 120, H - 80), r: 26 };
 }
 function wizExHmAt(st) {
   const ph = st.ph, F = WIZEXAM.floor;
-  if (ph.part === 2) { const sh = ph.mode === 'shrink' || ph.mode === 'done' ? clamp((ph.jarT || 0) / 1.2, 0, 1) : 0; return { x: ph.hx + 1010 - sh * 300, y: F - 170 + Math.sin(ph.t * 2) * 10 + sh * 100, s: 0.6, face: -1 }; }
+  if (ph.part === 2) { const sh = ph.mode === 'shrink' || ph.mode === 'done' ? clamp((ph.jarT || 0) / 1.2, 0, 1) : 0; return { x: ph.hx + 912 - sh * 200, y: F - 96 + Math.sin(ph.t * 2) * 7 + sh * 30, s: 0.55, face: -1 }; }
   return { x: ph.blot - 190, y: 300 + Math.sin(ph.t * 2) * 12, s: 0.55, face: 1 };
 }
 function wizExGloop(st, word) {
@@ -1095,12 +988,16 @@ function wizExStep(st, dt) {
     // the demonstration goes wrong: sparks, the ink pot, the Blot rises and swallows her chair
     for (const p of ps) { p.pendingJump = false; p.pendingAct = false; wizBody(p, dt, ph.solids, { still: true }); }
     const c = st.hm;
-    if (ph.modeT > 0.4 && !ph.i1) { ph.i1 = true; c.pose = 'cast'; for (const k of Object.keys(WIZ_SPELLS)) wizSparks(c.x - 60 + Math.random() * 120, c.y - 40, k, 4); Sfx.play('wizExTangle'); }
-    if (ph.modeT > 1.6 && !ph.i2) { ph.i2 = true; c.pose = 'shock'; wizSay(st, 'Oh dear. Oh DEAR. Not the ink pot!', 2.2); Sfx.play('wizExRoar'); ph.roar = 1; if (!reduceMotion) G.shake = 0.5; }
-    if (ph.modeT > 2.4) { const k = clamp((ph.modeT - 2.4) / 0.8, 0, 1); c.y = 240 - k * 40; c.x = 560 - k * 260; c.alpha = 1 - k * 0.3; }
-    if (ph.modeT > 3.4) {
-      ph.mode = 'run'; ph.modeT = 0; ph.blot = 60; st.hm.alpha = 1;
-      wizNews(st, 'RUN! The Blot is loose! 8 spell gates: every one needs both of you.', false, 3.4); Sfx.play('wizBell'); Sfx.play('wizExRoar');
+    if (ph.modeT > 0.5 && !ph.i1) { ph.i1 = true; c.pose = 'cast'; Sfx.play('wizExTangle'); }
+    if (ph.modeT > 0.5 && ph.modeT < 1.9 && (ph.i4 = (ph.i4 || 0) - dt) <= 0) { ph.i4 = 0.12; const k = Object.keys(WIZ_SPELLS); wizSparks(c.x + 40 + Math.random() * 60, c.y - 70 + Math.random() * 60, k[Math.floor(Math.random() * k.length)], 3); }
+    if (ph.modeT > 1.9 && !ph.i2) { ph.i2 = true; c.pose = 'shock'; wizSay(st, 'Oh dear. Oh DEAR. Not the ink pot!', 2.2); Sfx.play('wizExCrash'); Sfx.play('wizExRoar'); ph.roar = 1; if (!reduceMotion) G.shake = 0.5; }
+    if (ph.modeT > 2.9 && !ph.i3) { ph.i3 = true; Sfx.play('wizExGloop'); Sfx.play('wizExRoar'); ph.roar = 1.2; if (!reduceMotion) G.shake = 0.4; for (const p of ps) { p.vy = -220; p.grounded = false; p.ground = null; } }
+    if (ph.modeT > 3.7) for (const p of ps) p.face = 1;
+    { const k = clamp((ph.modeT - 2.7) / 0.8, 0, 1); c.y = 262 - Math.sin(k * Math.PI) * 60 + k * 30; c.x = 226 - k * 200; c.s = 0.95 - k * 0.4; if (ph.modeT > 3.3) c.hidden = true; }
+    ph.blot = K.blot.start - 120 + 150 * clamp((ph.modeT - 1.9) / 2.2, 0, 1);
+    if (ph.modeT > K.intro) {
+      ph.mode = 'run'; ph.modeT = 0; ph.blot = 100; st.hm.alpha = 1;
+      wizNews(st, 'RUN! The Blot is loose! Every spell gate needs both of you.', false, 3.4); Sfx.play('wizBell'); Sfx.play('wizExRoar');
       wizSay(st, 'Help! I\'m in its tummy! Run, and use your spells!', 2.6);
     }
     wizExCam(st, dt); return;
@@ -1112,6 +1009,7 @@ function wizExStep(st, dt) {
 function wizExFlood(st, dt) {
   const ph = st.ph, K = WIZEXAM, ps = G.players, R = wizExRoles(ph), g = ph.gates[ph.gate];
   const A = ps[R.a], B = ps[R.b];
+  for (const q of ph.gates) if (q.k <= ph.gate) { q.openT = q.kind.open(q) ? (q.openT || 0) + dt : 0; if (q.part) q.partT = (q.partT || 0) + dt; }
   g.ids = [R.a, R.b]; g.prev = wizExPrev(ph);
   ph.solids = g.prev.concat(g.kind.solids(g));
   // the gate is announced when someone nears it
@@ -1125,21 +1023,21 @@ function wizExFlood(st, dt) {
   // (a safety net: nobody falls out of the world)
   for (const p of ps) if (wizExFeet(p) > K.floor + 220) wizExFell(st, p, 'Gloop!', g.x + 40 + p.id * 30);
   // nobody walks off the screen (the Blot is on the left)
-  const hid = g.kind.hide(g), cx = st.cam.x;
-  for (const p of ps) if (!hid[p.id]) { if (p.x < cx + 4) p.x = cx + 4; if (p.x > cx + W - 4 - p.w) p.x = cx + W - 4 - p.w; }
+  const hid = g.kind.hide(g), V = Cam.view(), vx0 = st.cam.x + V.x + 4, vx1 = st.cam.x + V.x + V.w - 4;
+  for (const p of ps) if (!hid[p.id]) { if (p.x < vx0) p.x = vx0; if (p.x > vx1 - p.w) { p.x = vx1 - p.w; p.vx = Math.min(0, p.vx); } }
   // the gate is done once it is open and both are through
   const doneB = g.kind === WIZEX_BROOM ? g.sub.mode === 'done' : g.kind.open(g) && ps.every(p => wizExCx(p) > g.x + g.w - 40);
   if (doneB) {
-    g.kind.finish(g); wizStats(st).gates++;
+    g.kind.finish(g); if (g.kind !== WIZEX_DASH) wizStats(st).gates++;
     ph.gate++;
+    if (g.kind === WIZEX_DASH) { ph.blot = Math.min(ph.blot, g.x + g.w - 1000); Sfx.play('wizExCrash'); Sfx.play('wizExSlam'); Sfx.play('wizExRoar'); if (!reduceMotion) G.shake = 0.5; wizNews(st, 'The bridge falls, and the Blot with it! ZOOM, dears, before it climbs out!', false, 3); }
     if (ph.gate >= K.gates()) { ph.part = 2; ph.mode = 'hallIn'; ph.modeT = 0; wizExHallSetup(st); wizNews(st, 'Through the window, into the Great Hall!', false, 2); Sfx.play('wizExRoar'); return; }
-    wizSwap(st);
-    wizReact(st, 'happy', ['Splendid! Keep running!', 'Well cast! Next gate!', 'That\'s my students! On you go!', 'Ooh, it\'s gaining. Hurry!'][ph.gate % 4], 1.8);
+    if (g.kind !== WIZEX_DASH) wizReact(st, 'happy', ['Splendid! Keep running!', 'Well cast! Next gate!', 'That\'s my students! On you go!', 'Ooh, it\'s gaining. Hurry!'][ph.gate % 4], 1.8);
   }
   // the Blot: hurries when far behind, eases when close, creeps when right behind
   const rear = Math.min(ps[0].x, ps[1].x), gap = rear - ph.blot, Bk = K.blot;
-  let v = gap > Bk.far ? Bk.fast : gap > Bk.near ? Bk.mid : gap > Bk.close ? Bk.slow : Bk.creep;
-  if (ph.gold > 0) v *= Bk.gold;
+  let v = g.kind.pace && rear > g.x + 40 ? g.kind.pace(g, gap) : gap > Bk.far ? Bk.fast : gap > Bk.near ? Bk.mid : gap > Bk.close ? Bk.slow : Bk.creep;
+  if (ph.gold > 0 && v > 0) v *= Bk.gold;
   ph.blot += v * dt;
   if (g && g.stuck) ph.blot = Math.min(ph.blot, g.x - 260);
   if (ph.gulp <= 0 && ps.some(p => p.x < ph.blot + 10)) wizExGloop(st, 'GLOOP!');
@@ -1150,7 +1048,7 @@ WIZEXAM.gates = () => WIZEXAM_GATES.length;
 // hint bubbles for the people: the plan's own words, when it changes (and again every 7 s)
 function wizExHints(st, dt) {
   const ph = st.ph;
-  if (ph.mode !== 'run' && ph.mode !== 'attack' && ph.mode !== 'eye') return;
+  if (!['run', 'attack', 'eye', 'clash'].includes(ph.mode)) return;
   const P = wizExPlan(st);
   for (const id of [0, 1]) {
     const q = P[id];
@@ -1166,7 +1064,7 @@ function wizExHints(st, dt) {
 function wizExHallSetup(st) {
   const ph = st.ph, K = WIZEXAM, F = K.floor, H0 = ph.hx = wizExHallX();
   Object.assign(ph, { round: 0, attacks: [], humps: [], shadows: [], flames: [], atkT: 0, spawnT: 0.8, spawnN: 0, down: [0, 0], castK: [null, null], eyeOpen: false, focus: 1, tired: false,
-    darkT: 0, darkDone: false, shadowT: 0, glowOn: false, jarT: 0, flinch: 0, burnT: 0, tumbles: 0, toss: null, inD: null, outD: null, sel: null, inside: 0, puff: null, rear: 0, edge: {} });
+    darkT: 0, darkDone: false, shadowT: 0, glowOn: false, jarT: 0, flinch: 0, pies: [], pieT: 0, strikeT: 0, cl: null, burnT: 0, tumbles: 0, toss: null, inD: null, outD: null, sel: null, inside: 0, puff: null, rear: 0, edge: {} });
   ph.hallBase = [
     { x0: H0 - 200, y0: F, x1: H0 + K.hall.w + 400, y1: F + 300, kind: 'floor' },
     { x0: H0 - 40, y0: -400, x1: H0, y1: F, kind: 'hallwall' },
@@ -1203,7 +1101,7 @@ function wizExHit(st, p, word) {
 }
 function wizExAttackStart(st, delay) {
   const ph = st.ph;
-  Object.assign(ph, { mode: 'attack', modeT: 0, atkT: 0, spawnT: delay, attacks: [], humps: [], shadows: [], flames: [], darkT: 0, darkDone: false, eyeOpen: false, castK: [null, null], toss: null, puff: null, inD: null, outD: null });
+  Object.assign(ph, { mode: 'attack', modeT: 0, atkT: 0, spawnT: delay, attacks: [], humps: [], shadows: [], flames: [], pies: [], darkT: 0, darkDone: false, eyeOpen: false, castK: [null, null], toss: null, puff: null, inD: null, outD: null });
   for (const s of ph.steps) s.ice = 0;
 }
 function wizExHall(st, dt) {
@@ -1220,6 +1118,7 @@ function wizExHall(st, dt) {
     return;
   }
   for (const k of [0, 1]) ph.down[k] = Math.max(0, ph.down[k] - dt);
+  ph.strikeT = Math.max(0, ph.strikeT - dt);
   ph.flinch = Math.max(0, ph.flinch - dt);
   for (const f of ph.flames) f.t -= dt;
   ph.flames = ph.flames.filter(f => f.t > 0);
@@ -1227,12 +1126,13 @@ function wizExHall(st, dt) {
   ph.humps = ph.humps.filter(h => h.t > 0);
   if (ph.mode === 'attack') wizExAttackStep(st, dt);
   else if (ph.mode === 'eye') wizExEyeStep(st, dt);
+  else if (ph.mode === 'clash') wizExClash(st, dt);
   else {
-    for (const p of ps) { p.pendingAct = false; p.shield = false; wizBody(p, dt, wizExHallSolids(ph), { still: true }); }
+    { const R = wizExRoles(ph); [R.a, R.b].forEach((id, i) => { const p = ps[id]; p.pendingAct = p.pendingJump = p.shield = false; wizExWalk(p, dt, wizExHallSolids(ph), ph.mode !== 'shrink' || ph.jarT > 1 ? H0 + 560 + i * 62 : wizExCx(p)); }); }   // (they run up to look into the jar)
     if (ph.mode === 'shrink') {
       ph.jarT += dt;
       if (ph.jarT > 1.0 && !ph.j1) { ph.j1 = true; wizSay(st, 'Well! You\'re just a little puddle, aren\'t you.', 2.4); Sfx.play('wizExPop'); }
-      if (ph.jarT > 2.2 && !ph.j3) { ph.j3 = true; st.hm.hidden = false; st.hm.sayAt = null; Object.assign(st.hm, { x: H0 + 700, y: F - 120, s: 0.7, face: -1, pose: 'cheer', mood: 'happy' }); Sfx.play('wizExPop'); }
+      if (ph.jarT > 2.2 && !ph.j3) { ph.j3 = true; st.hm.hidden = false; st.hm.sayAt = null; Object.assign(st.hm, { x: H0 + 830, y: F - 104, s: 0.72, face: -1, pose: 'cheer', mood: 'happy', alpha: 1 }); Sfx.play('wizExPop'); }
       if (ph.jarT > 3.6 && !ph.j2) { ph.j2 = true; ph.mode = 'done'; wizPhaseDone(st, { say: 'Into the jar. It can be the school pet. You PASSED!' }); }
     }
   }
@@ -1337,7 +1237,7 @@ function wizExSpawn(st, dark) {
 }
 function wizExEyeStart(st) {
   const ph = st.ph, K = WIZEXAM, F = K.floor, R = wizExRoles(ph);
-  Object.assign(ph, { mode: 'eye', modeT: 0, eyeGold: false, eyeOpen: false, focus: 1, tired: false, burnT: 0, castK: [null, null], toss: null, inD: null, outD: null, sel: null, shadows: [] });
+  Object.assign(ph, { mode: 'eye', modeT: 0, eyeGold: false, eyeOpen: false, focus: 1, tired: false, burnT: 0, castK: [null, null], toss: null, inD: null, outD: null, sel: null, shadows: [], pies: [], pieT: K.pie.first });
   Sfx.play('wizExRoar'); ph.roar = 1.2; if (!reduceMotion) G.shake = 0.35;
   const lift = 'Stand in the lift circle and HOLD ' + wizExKey(R.a, 'act') + ': the Lift holds its eye open!';
   wizHint(st, R.a, lift, { cpu: 'I\'ll hold its eye open!', life: 3.4 });
@@ -1360,7 +1260,7 @@ function wizExEyeStep(st, dt) {
   const ph = st.ph, K = WIZEXAM, ps = G.players, R = wizExRoles(ph), L = ps[R.a], S = ps[R.b], H0 = ph.hx, FK = WIZLIFT.focus;
   // the LIFTER: the Lift on the armchair inside holds its eye open (a focus meter, as in Class 2)
   const lOn = Math.abs(wizExCx(L) - (H0 + K.hall.circle)) < K.hall.circleR && L.grounded;
-  const holding = lOn && !!L.input.act;
+  const holding = lOn && !!L.input.act && ph.down[L.id] <= 0;
   if (ph.tired) { ph.focus = Math.min(1, ph.focus + FK.fill * dt); if (ph.focus >= FK.wake) { ph.tired = false; Sfx.play('wizDing'); } }
   const lifting = holding && !ph.tired;
   if (lifting) { ph.focus -= FK.drain * dt; if (ph.focus <= 0) { ph.focus = 0; ph.tired = true; wizPop(st, wizExCx(L), L.y - 30, 'Puff! Rest...', '#d9c6ff', 16); Sfx.play('wizLiftTired'); } }
@@ -1369,10 +1269,24 @@ function wizExEyeStep(st, dt) {
   ph.eyeOpen = lifting;
   // (a long fight at the eye: gold help, the ice steps or the doors last much longer)
   if (ph.modeT > WIZEXAM.eyeGoldT && ph.round < 2 && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ph.round ? 'Gold chalk! Your doors last much longer.' : 'Gold frost! New ice steps never melt now.')) ph.eyeGold = true;
-  L.pendingAct = false; L.shield = false; S.shield = false;
+  L.pendingAct = false; L.shield = !lOn && !!L.input.act && ph.down[L.id] <= 0; S.shield = false;
+  wizExPies(st, dt, L, lifting);
   const sol = wizExHallSolids(ph);
   wizBody(L, dt, sol, { ctl: (p, d) => { const real = p.input; if (real.act && p.grounded && lOn) p.input = NO_INPUT; try { control(p, d); } finally { p.input = real; } } });
   if (ph.round === 0) wizExR1(st, dt, S, sol); else if (ph.round === 1) wizExR2(st, dt, S, sol); else wizExR3(st, dt, S, sol);
+}
+// ink pies, lobbed high over the runner at the wand: a shadow first; step out, or hold the action away from the circle
+// (SHIELD). While the Lift holds the eye open nothing comes, and the Lift's own light keeps off what is still in the air
+function wizExPies(st, dt, L, lifting) {
+  const ph = st.ph, K = WIZEXAM.pie, H0 = ph.hx, F = WIZEXAM.floor;
+  if (!lifting && (ph.pieT -= dt) <= 0) { ph.pieT = K.every * (ph.eyeGold || wizHasGold(st, 'hall' + ph.round) ? 1.7 : 1); ph.pies.push({ x: clamp(wizExCx(L), H0 + 50, H0 + 420), t: 0, seed: Math.random() * 9 }); Sfx.play('wizExSpit'); }
+  for (const q of ph.pies) {
+    q.t += dt; if (q.t < K.warn) continue; q.dead = true;
+    if (Math.abs(wizExCx(L) - q.x) < K.r + 8 && wizExFeet(L) > F - 60 && !lifting) {
+      if (L.shield) { Sfx.play('wizExBounce'); wizPop(st, q.x, F - 60, 'Bounce!', '#ffe08a', 14); wizStats(st).blocks++; } else wizExHit(st, L, 'Pie!');
+    } else { Sfx.play('wizExSplat'); puff(q.x, F - 6, 8, 'rgba(30,44,60,0.85)'); }
+  }
+  ph.pies = ph.pies.filter(q => !q.dead);
 }
 // round 1: FROST the ink falls into steps, climb, FLAME the eye
 const wizExFlameReach = (ph, S) => S.face > 0 && ph.eye.x > wizExCx(S) && wizExCx(S) + 6 + WIZFF.jet >= ph.eye.x - WIZEXAM.eye.r && Math.abs(ph.eye.y - (S.y + S.h / 2)) < 80;
@@ -1462,7 +1376,7 @@ function wizExR3(st, dt, S, sol) {
       else wizPop(st, u.x, F - 140, 'Not yet: at the arms!', '#ffffff', 14);
     } else if (u.mode === 'leap' && u.bottle) {
       u.bottle = false;
-      ph.toss = { t: 0, x0: u.x + 20, y0: u.y - 110, ok: ph.eyeOpen };
+      ph.toss = { t: 0, x0: u.x + 20, y0: u.y - 110, ok: false };
       Sfx.play('wizCaulToss');
     }
   }
@@ -1483,7 +1397,7 @@ function wizExR3(st, dt, S, sol) {
     case 'tumble': u.tt -= dt; u.x = Math.max(H0 + 70, u.x - 200 * dt); if (u.tt <= 0) { u.mode = 'back'; u.face = -1; } break;
   }
   if (ph.toss) {
-    ph.toss.t += dt;
+    ph.toss.t += dt; if (ph.eyeOpen) ph.toss.ok = true;   // (open at any moment of the flight counts)
     if (ph.toss.t >= 0.4) { const ok = ph.toss.ok; ph.toss = null; if (ok) wizExStrike(st, S); else { burst(ph.eye.x, ph.eye.y + 40, '#7ee07a', 12); wizPop(st, ph.eye.x, ph.eye.y - 56, 'Splash! Its eye was shut!', '#ffffff', 15); Sfx.play('wizCaulSplish'); } return; }
   }
   if (u.rider) Object.assign(S, { x: u.x + 8 * u.face - S.w / 2, y: u.y - WIZBEAST.body.h + 14 - S.h, vx: 0, vy: 0, grounded: true, ground: null });
@@ -1495,10 +1409,73 @@ function wizExStrike(st, s) {
   wizPop(st, ph.eye.x, ph.eye.y - 60, f.word, '#ffd23f', 30); if (!reduceMotion) G.shake = 0.4;
   wizSay(st, ['Ooh! Right in the eye! It hates that!', 'A door in its face! Ha!', 'The Brew! Look, it\'s shrinking!'][ph.round], 2.4);
   if (ph.puff && ph.puff.rider) Object.assign(s, { x: ph.hx + 300 - s.w / 2, y: F - s.h, vx: 0, vy: 0, grounded: true, ground: null });
+  ph.hitKey = f.key; ph.strikeT = 0.9; Lumen.flash(WIZ_SPELLS[f.key].col, 0.5);
   ph.round++;
-  if (ph.round >= 3) { Object.assign(ph, { mode: 'shrink', jarT: 0, attacks: [], shadows: [], puff: null, eyeOpen: false, darkT: 0 }); wizNews(st, 'The Blot shrinks!', false, 2); return; }
-  wizExAttackStart(st, 1.4); wizSwap(st);
+  if (ph.round >= 3) { wizExClashStart(st); return; }
+  wizExAttackStart(st, 1.4);
   wizNews(st, 'Round ' + (ph.round + 1) + ' of 3! It\'s angrier now' + (ph.round === 1 ? ', and it wants the lights off.' : '. Everything at once!'), false, 2.8);
+}
+// ALL TEN SPELLS: the Blot swells up for one last wave that rolls slowly at them. They stand side by side and take turns, one
+// spell each, all ten from the school day; every spell pushes it back and makes it smaller. Then both hold the action together.
+const WIZEXAM_TEN = WIZ_ORDER.slice(0, 10).map(k => (WIZ_CLASSES[k].spell === 'frostflame' ? 'frost' : WIZ_CLASSES[k].spell));
+const WIZEXAM_WORD = { zoom: 'ZOOM!', lift: 'LIFT!', brew: 'BREW!', glow: 'GLOW!', morph: 'MORPH!', size: 'SHRINK!', frost: 'FROST and FLAME!', shield: 'SHIELD!', door: 'DOOR!', tame: 'CHARGE!' };
+function wizExClashStart(st) {
+  const ph = st.ph;
+  Object.assign(ph, { mode: 'clash', modeT: 0, attacks: [], humps: [], shadows: [], pies: [], flames: [], puff: null, toss: null, eyeOpen: false, darkT: 0, castK: [null, null], inD: null, outD: null });
+  for (const s of ph.steps) s.ice = 0;
+  for (const p of G.players) p.shield = false;
+  ph.cl = { n: 0, turn: wizExRoles(ph).a, push: 0.25, cool: 0, key: null, id: 0, castT: 9, both: 0, fizz: [0, 0] };
+  wizNews(st, 'One last wave! ALL TEN SPELLS, and take turns!', true, 3.6); Sfx.play('wizExRoar'); ph.roar = 1.4;
+  wizSay(st, 'Everything I taught you, dears! One after the other!', 3);
+}
+// a player walks to x by itself; true once there
+function wizExWalk(p, dt, sol, x) {
+  const d = x - wizExCx(p), far = Math.abs(d) > 8;
+  wizBody(p, dt, sol, { ctl: (q, dd) => { const real = q.input; q.input = Object.assign({}, NO_INPUT, { left: far && d < 0, right: far && d > 0 }); q.pendingJump = false; try { control(q, dd); } finally { q.input = real; } } });
+  if (!far) { p.face = 1; p.vx = 0; }
+  return !far;
+}
+function wizExClash(st, dt) {
+  const ph = st.ph, K = WIZEXAM.clash, F = WIZEXAM.floor, ps = G.players, R = wizExRoles(ph), c = ph.cl, sol = wizExHallSolids(ph), H0 = ph.hx;
+  c.cool = Math.max(0, c.cool - dt); c.castT += dt;
+  let there = true;
+  [R.a, R.b].forEach((id, i) => {   // (they walk to their places by themselves)
+    if (!wizExWalk(ps[id], dt, sol, H0 + K.at[i])) there = false;
+    c.fizz[id] = Math.max(0, c.fizz[id] - dt);
+  });
+  if (!there && ph.modeT < 3) { for (const p of ps) p.pendingAct = false; return; }
+  const slow = wizHasGold(st, 'clash');
+  c.push += K.creep * (slow ? 0.4 : 1) * dt;
+  if (c.n < 10) {
+    for (const p of ps) {
+      if (!p.pendingAct) continue;
+      p.pendingAct = false;
+      if (p.id !== c.turn) { if (c.fizz[p.id] <= 0 && c.castT > 0.3) { c.fizz[p.id] = 0.8; wizPop(st, wizExCx(p), p.y - 26, 'Your partner first!', '#ffffff', 13); Sfx.play('wizFFFizz'); } continue; }
+      if (c.cool > 0) continue;
+      const key = WIZEXAM_TEN[c.n];
+      Object.assign(c, { n: c.n + 1, turn: 1 - c.turn, cool: K.cool, key, id: p.id, castT: 0, push: Math.max(0, c.push - K.back) });
+      ph.flinch = 0.35; wizCastSound(key); if (key === 'frost') wizCastSound('flame'); st.hints[0] = st.hints[1] = null; wizPop(st, H0 + 600 + (c.n % 2) * 70, F - 270 + (c.n % 2) * 34, WIZEXAM_WORD[key], WIZ_SPELLS[key].col, 26);
+      if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
+      if (c.n === 10) { Sfx.play('wizExRoar'); ph.roar = 1; wizNews(st, 'NOW TOGETHER! Both hold the action!', true, 4); wizSay(st, 'Together now, dears! TOGETHER!', 2.6); }
+      break;
+    }
+  } else {
+    for (const p of ps) p.pendingAct = false;
+    const both = ps.every(p => p.input.act) && c.castT > 0.35, was = c.both;
+    c.both = clamp(c.both + (both ? dt / K.both : -dt * 0.5), 0, 1);
+    if (both) c.push = Math.max(0, c.push - 0.3 * dt);
+    if (both && Math.floor(was * 6) !== Math.floor(c.both * 6)) wizCastSound(WIZEXAM_TEN[Math.floor(c.both * 9)]);
+    if (c.both >= 1) {
+      st.hints[0] = st.hints[1] = null; Object.assign(ph, { mode: 'shrink', modeT: 0, jarT: 0, flinch: 0 }); Lumen.flash('#fff4d0', 0.8); if (!reduceMotion) G.shake = 0.6; Cam.punch(0.08);
+      for (const k of WIZEXAM_TEN) wizSparks(H0 + 640 + Math.random() * 200, F - 80 - Math.random() * 260, k, 10);
+      Sfx.play('wizExCrash'); Sfx.play('wizExPop'); Sfx.play('wizExRoar'); wizNews(st, 'The Blot shrinks!', false, 2); return;
+    }
+  }
+  if (c.push >= 1 && wizTeamOops(st, { word: 'SPLOSH! Again!', x: H0 + 260, y: 230, kind: 'blot' })) {
+    Object.assign(c, { push: 0.3, n: Math.max(0, Math.min(c.n, 10) - 2), both: 0, castT: 9 }); ph.gulp = 0.7; for (const p of ps) p.inked = 2; Sfx.play('wizExGloop');
+    if (wizMiss(st, 'clash') >= 2) wizGoldOnce(st, 'clash', 'Gold tea! The wave rolls slower.');
+  }
+  c.push = Math.min(c.push, 1);
 }
 function wizExReady(ph, S) {
   if (ph.round === 0) { const top = ph.steps[2]; return S.grounded && S.ground === top; }
@@ -1536,9 +1513,14 @@ function wizExHallPlan(st) {
     for (const id of [0, 1]) if (!out[id]) out[id] = { why: 'wait', x: H0 + (id === R.a ? 230 : 430) };
     return out;
   }
+  if (ph.mode === 'clash') {
+    const c = ph.cl;
+    return ps.map(p => { const x = wizExCx(p); if (c.n >= 10) return { why: 'both', x, hold: true, say: 'BOTH hold ' + wizExKey(p.id, 'act') + '!' }; return c.turn === p.id ? { why: 'spell', x, tap: c.cool <= 0 ? 'act' : null, say: 'Your turn! ' + wizExKey(p.id, 'act') } : { why: 'wait', x }; });
+  }
   if (ph.mode !== 'eye') return [{ why: 'wait', x: wizExCx(ps[0]) }, { why: 'wait', x: wizExCx(ps[1]) }];
   const L = ps[R.a], S = ps[R.b], lOn = Math.abs(wizExCx(L) - (H0 + K.hall.circle)) < K.hall.circleR - 4 && L.grounded, sx = wizExCx(S);
   out[R.a] = { why: 'lift', x: H0 + K.hall.circle, dead: 24, hold: lOn && wizExReady(ph, S) && !ph.tired, say: 'Stand in the lift circle and HOLD ' + wizExKey(R.a, 'act') + ' when your partner is ready!' };
+  { const lx = wizExCx(L), q = !ph.eyeOpen && ph.pies.find(o => Math.abs(o.x - lx) < K.pie.r + 14), rdy = out[R.a].hold; if (q && !(rdy && q.t < 0.6)) { let x = q.x + (lx < q.x ? -1 : 1) * (K.pie.r + 34); if (x < lo) x = q.x + K.pie.r + 34; Object.assign(out[R.a], { why: 'dodge', x, dead: 6, hold: false }); } }
   let P;
   if (ph.round === 0) {
     const k = ph.steps.findIndex(s => S.grounded && S.ground === s);
@@ -1598,324 +1580,6 @@ function wizExCoast(st, dt) {
   wizExCam(st, dt || 0);
 }
 
-/* ======================================== DRAWING ======================================== */
-const WIZEXAM_C = { ink: '#14121e', inkHi: '#3a3650', inkSh: '#5a5478', wall: '#4a4060', wallDk: '#2e2840', floor: '#6a5a48' };
-let wizExDarkCv = null;
-// darkness over world x0..x1 with soft holes (holes: [{ x, y, r }] world coords); keep: players drawn faintly
-function wizExDark(st, x0, x1, holes, alpha, keep) {
-  if (alpha <= 0) return;
-  if (!wizExDarkCv) wizExDarkCv = document.createElement('canvas');
-  if (wizExDarkCv.width !== W || wizExDarkCv.height !== H) { wizExDarkCv.width = W; wizExDarkCv.height = H; }
-  const g = wizExDarkCv.getContext('2d'), cx = st.cam.x, sx0 = clamp(x0 - cx, 0, W), sx1 = clamp(x1 - cx, 0, W);
-  if (sx1 <= sx0) return;
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
-  g.fillStyle = 'rgba(6,3,14,' + alpha + ')'; g.fillRect(sx0, 0, sx1 - sx0, H);
-  g.globalCompositeOperation = 'destination-out';
-  for (const o of holes) { const hx = o.x - cx, hy = o.y - st.cam.y, gr = g.createRadialGradient(hx, hy, o.r * 0.55, hx, hy, o.r * 1.05); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.8, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, o.r * 1.05, 0, Math.PI * 2); g.fill(); }
-  for (const p of keep || []) { const lx = p.x + p.w / 2, ly = p.y + p.h / 2, gl = g.createRadialGradient(lx, ly, 8, lx, ly, 36); gl.addColorStop(0, 'rgba(0,0,0,0.85)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.beginPath(); g.arc(lx, ly, 36, 0, Math.PI * 2); g.fill(); }
-  g.globalCompositeOperation = 'source-over';
-  ctx.save(); ctx.translate(st.cam.x, st.cam.y); ctx.drawImage(wizExDarkCv, 0, 0, W, H); ctx.restore();
-}
-function wizExDrawShadow(s, t) {
-  const a = s.die != null ? Math.max(0, s.die / 0.4) : 1, blink = Math.sin(t * 3 + s.eye) > 0.96;
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(14,8,26,0.92)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 16 + Math.sin(t * 8 + s.eye) * 2, 12, 0, 0, Math.PI * 2); ctx.fill();
-  for (let n = -1; n <= 1; n += 2) { ctx.beginPath(); ctx.moveTo(s.x + n * 10, s.y + 6); ctx.lineTo(s.x + n * 16 + Math.sin(t * 10 + n) * 3, s.y + 12); ctx.lineTo(s.x + n * 4, s.y + 10); ctx.fill(); }
-  if (!blink) { ctx.fillStyle = '#ffffff'; const d = Math.sign(s.vx || 1) * 2; circle(s.x - 5 + d, s.y - 3, 3); ctx.fill(); circle(s.x + 5 + d, s.y - 3, 3); ctx.fill(); }
-  ctx.restore();
-}
-function wizExDrawInk(x0, x1, y, t) {
-  ctx.fillStyle = WIZEXAM_C.ink; ctx.fillRect(x0, y, x1 - x0, H - y);
-  ctx.fillStyle = WIZEXAM_C.inkSh; for (let x = x0 + 14; x < x1 - 8; x += 34) { ctx.beginPath(); ctx.ellipse(x + Math.sin(t * 2 + x) * 4, y + 9, 8, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0 + 6, y + 2, (x1 - x0) * 0.3, 2);
-}
-function wizExDrawJet(x, y, f, len, t) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(f, 1);
-  const gr = ctx.createLinearGradient(0, 0, len, 0); gr.addColorStop(0, 'rgba(255,240,140,0.95)'); gr.addColorStop(0.5, 'rgba(255,150,60,0.85)'); gr.addColorStop(1, 'rgba(255,90,40,0)');
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, -4); for (let k = 0; k <= 6; k++) ctx.lineTo(k * len / 6, -6 - k * 2.5 + Math.sin(t * 30 + k) * 3); for (let k = 6; k >= 0; k--) ctx.lineTo(k * len / 6, 6 + k * 2.5 + Math.sin(t * 27 + k) * 3); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-function wizExDrawLever(x, y, pulled, t) {
-  ctx.fillStyle = WIZC.woodDk; ctx.fillRect(x - 6, y - 40, 12, 40); ctx.strokeStyle = C.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 36); ctx.lineTo(x + (pulled ? 22 : -22), y - 70); ctx.stroke();
-  ctx.fillStyle = pulled ? '#7ee07a' : '#ff5f6d'; circle(x + (pulled ? 22 : -22), y - 70, 7); ctx.fill();
-  if (!pulled) { ctx.save(); ctx.globalAlpha = 0.3 + 0.3 * Math.sin(t * 5); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; circle(x - 22, y - 70, 12); ctx.stroke(); ctx.restore(); }
-}
-function wizExDrawFocus(x, y, k, tired, col = WIZ_SPELLS.lift.col) {
-  ctx.fillStyle = 'rgba(30,20,66,0.8)'; rr(x - 26, y - 5, 52, 10, 5); ctx.fill();
-  ctx.fillStyle = tired ? '#ff8a8a' : col; rr(x - 24, y - 3, 48 * clamp(k, 0, 1), 6, 3); ctx.fill();
-}
-function wizExDrawRing(x, y, t) {
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + t * 0.8, lx = x + Math.cos(a) * 46, ly = y - 19 + Math.sin(a) * 46; ctx.fillStyle = '#ffd86b'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; rr(lx - 5, ly - 7, 10, 14, 3); ctx.fill(); ctx.stroke(); }
-  ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffd86b'; circle(x, y - 19, 44); ctx.fill(); ctx.restore();
-}
-function wizExDrawBack(st) {
-  const ph = st.ph, K = WIZEXAM, F = K.floor, C2 = WIZEXAM_C, cx = st.cam.x, t = G.clock;
-  wizScreen(st, () => { const g = ctx.createLinearGradient(0, 0, 0, F); g.addColorStop(0, '#221a36'); g.addColorStop(1, '#3e3050'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });
-  // the school's corridors: windows, portraits whose eyes follow the Blot, ink dripping from the ceiling
-  ctx.fillStyle = C2.wall; ctx.fillRect(cx - 40, 40, W + 80, F - 40);
-  // stone courses, a dado rail and darker wainscot panels low on the wall
-  ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1.5; ctx.beginPath();
-  for (let y = 80, r = 0; y < F - 110; y += 40, r++) { ctx.moveTo(cx - 40, y); ctx.lineTo(cx + W + 40, y); for (let x = Math.floor((cx - 40) / 90) * 90 + (r % 2) * 45; x < cx + W + 40; x += 90) { ctx.moveTo(x, y); ctx.lineTo(x, y + 40); } }
-  ctx.stroke();
-  ctx.fillStyle = C2.wallDk; ctx.fillRect(cx - 40, F - 100, W + 80, 100);
-  ctx.fillStyle = '#5a4a3a'; ctx.fillRect(cx - 40, F - 106, W + 80, 8); ctx.fillStyle = 'rgba(255,230,180,0.2)'; ctx.fillRect(cx - 40, F - 106, W + 80, 2);
-  for (let x = Math.floor((cx - 40) / 120) * 120; x < cx + W + 40; x += 120) { ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 2; ctx.strokeRect(x + 12, F - 86, 96, 72); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.strokeRect(x + 14, F - 84, 96, 72); }
-  for (let x = Math.floor((cx - 40) / 240) * 240; x < cx + W + 240; x += 240) {
-    ctx.fillStyle = '#5a4a3a'; rr(x + 54, 104, 82, 132, 40); ctx.fill();
-    const wg = ctx.createLinearGradient(0, 110, 0, 230); wg.addColorStop(0, '#16224a'); wg.addColorStop(1, '#2e3a6a');
-    ctx.fillStyle = wg; rr(x + 60, 110, 70, 120, 34); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,233,168,0.2)'; circle(x + 95, 140, 12); ctx.fill();
-    ctx.fillStyle = '#ffe9a8'; circle(x + 95, 140, 6); ctx.fill();
-    ctx.strokeStyle = 'rgba(20,16,40,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 95, 112); ctx.lineTo(x + 95, 230); ctx.moveTo(x + 60, 176); ctx.lineTo(x + 130, 176); ctx.stroke();
-    ctx.fillStyle = '#6a5a4a'; ctx.fillRect(x + 52, 230, 86, 7);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 163, 123, 44, 56);
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x + 160, 120, 44, 56); ctx.fillStyle = '#c9a24a'; ctx.fillRect(x + 160, 120, 44, 3); ctx.fillStyle = '#c8b090'; ctx.fillRect(x + 166, 126, 32, 44);
-    ctx.fillStyle = '#7a6a8a'; ctx.beginPath(); ctx.moveTo(x + 170, 170); ctx.quadraticCurveTo(x + 182, 150, x + 194, 170); ctx.fill();
-    const look = ph.part === 1 ? -2 : 0; ctx.fillStyle = '#ffffff'; circle(x + 176, 142, 3); ctx.fill(); circle(x + 188, 142, 3); ctx.fill(); ctx.fillStyle = C.ink; circle(x + 176 + look, 142, 1.5); ctx.fill(); circle(x + 188 + look, 142, 1.5); ctx.fill();
-    ctx.fillStyle = C2.ink; const d = (t * 40 + x) % 120; rr(x + 220, 40, 10, 20 + d * 0.3, 5); ctx.fill(); circle(x + 225, 60 + d * 1.2, 5); ctx.fill();
-  }
-  ctx.fillStyle = C2.wallDk; ctx.fillRect(cx - 40, 0, W + 80, 44);
-  for (const r of ph.solids) if ((r.kind === 'floor' || r.kind === undefined) && r.y0 === F && r.x1 > cx - 40 && r.x0 < cx + W + 40) {
-    // (art pass) the exam corridor floor: an oak sill with nicks over big sandstone flags with chips, cracks and specks,
-    // darker towards the front (a cached strip pinned to the world, clipped to this floor)
-    const a = Math.max(r.x0, cx - 40), b = Math.min(r.x1, cx + W + 40), fh = Math.ceil(H - r.y0);
-    ctx.save(); ctx.beginPath(); ctx.rect(a, r.y0, b - a, H - r.y0); ctx.clip();
-    RICH.strip('wizexfloor|' + fh, a, b, r.y0, fh, 256, (c, gx, w, h) => {
-      RICH.flags(c, 0, 8, w, h - 8, { col: C2.floor, course: 32, len: 70, seed: 21, gx, fade: 0.3 });
-      RICH.boards(c, 0, 0, w, 8, { col: '#8a7458', bh: 8, len: 180, seed: 3, gx, nails: false });
-      c.fillStyle = 'rgba(255,235,190,0.3)'; c.fillRect(0, 0, w, 2); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 8, w, 2);
-    });
-    ctx.restore(); }
-  if (ph.part === 2 || cx + W > wizExHallX() - 100) wizExDrawHallBack(st);
-}
-function wizExDrawHallBack(st) {
-  const ph = st.ph, K = WIZEXAM, F = K.floor, H0 = wizExHallX(), t = G.clock, dark = ph.part === 2 && ph.darkT > 0;
-  ctx.fillStyle = '#3a2a4a'; ctx.fillRect(H0 - 30, 0, K.hall.w + 600, F);
-  ctx.fillStyle = '#2e2240'; for (let k = 0; k < 6; k++) ctx.fillRect(H0 + 20 + k * 150, 0, 26, F);
-  for (let k = 0; k < 4; k++) {
-    const wx = H0 + 70 + k * 170;
-    ctx.fillStyle = '#2a3a6a'; rr(wx, 70, 80, 160, 40); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.stroke();
-    if (dark || (ph.part === 2 && ph.mode === 'attack' && K.dark.at[ph.round] != null && !ph.darkDone && ph.atkT > K.dark.at[ph.round] - 1.2)) { ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.moveTo(wx - 4, 66); ctx.lineTo(wx + 84, 66); for (let n = 0; n <= 4; n++) ctx.lineTo(wx + 84 - n * 22, 230 + Math.sin(t * 3 + n + k) * 6); ctx.closePath(); ctx.fill(); }
-  }
-  // banners and the candelabra overhead
-  for (let k = 0; k < 3; k++) { const bx = H0 + 150 + k * 230; ctx.fillStyle = ['#8a3a4a', '#3a5a8a', '#4a7a4a'][k]; ctx.beginPath(); ctx.moveTo(bx, 40); ctx.lineTo(bx + 40, 40); ctx.lineTo(bx + 40, 120); ctx.lineTo(bx + 20, 106); ctx.lineTo(bx, 120); ctx.closePath(); ctx.fill(); }
-  ctx.fillStyle = '#c8a040'; ctx.fillRect(H0 - 30, F - 400, 30, 400);
-}
-// the flood's front: a wall of ink taller than the corridor, arms reaching for the rear wizard, two huge white eyes
-function wizExDrawFlood(st) {
-  const ph = st.ph, F = WIZEXAM.floor, t = G.clock, x = ph.blot, C2 = WIZEXAM_C, ps = G.players;
-  const rear = Math.min(ps[0].x, ps[1].x) + st.cam.x, gap = rear - x, near = clamp(1 - gap / 500, 0, 1);
-  ctx.save();
-  if (ph.roar > 0 && !reduceMotion) ctx.translate(Math.sin(t * 60) * 3 * ph.roar, 0);
-  ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(x - 1600, -20); ctx.lineTo(x - 40, -20);
-  for (let y = -20; y <= H + 30; y += 24) ctx.lineTo(x + Math.sin(t * 3 + y * 0.05) * 26 + Math.sin(t * 1.3 + y * 0.013) * 18 + (y > F - 80 ? 50 : 0) + (y < 60 ? -30 : 0), y);
-  ctx.lineTo(x - 1600, H + 40); ctx.closePath(); ctx.fill();
-  // arms reaching ahead (longer when it is close)
-  for (let k = 0; k < 3; k++) {
-    const ay = 150 + k * 110, reach = 70 + near * 120 + Math.sin(t * 2.2 + k * 2) * 40;
-    ctx.beginPath(); ctx.moveTo(x - 10, ay - 22); ctx.quadraticCurveTo(x + reach * 0.6, ay - 40 + Math.sin(t * 3 + k) * 20, x + reach, ay + Math.sin(t * 4 + k) * 16); ctx.quadraticCurveTo(x + reach * 0.5, ay + 30, x - 10, ay + 22); ctx.closePath(); ctx.fill();
-    for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.ellipse(x + reach + Math.cos(n * 2.1 + t * 3) * 10, ay + Math.sin(n * 2.1 + t * 3) * 10 + Math.sin(t * 4 + k) * 16, 7, 4, n, 0, Math.PI * 2); ctx.fill(); }
-  }
-  ctx.fillStyle = C2.inkHi; for (let k = 0; k < 7; k++) { circle(x - 60 + Math.sin(t * 2 + k) * 12, 40 + k * 62, 10 + (k % 3) * 3); ctx.fill(); }
-  // Thimblewick floats inside, armchair, teacup and all, behind the glossy ink
-  const c = st.hm;
-  if (c.x > st.cam.x - 80) {
-    wizDrawHm(Object.assign({}, c, { hidden: false, alpha: 0.85 }));
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = C2.ink; circle(c.x, c.y - 40, 62); ctx.fill(); ctx.restore();
-    ctx.strokeStyle = 'rgba(200,200,255,0.4)'; ctx.lineWidth = 2; circle(c.x, c.y - 40, 64 + Math.sin(t * 3) * 3); ctx.stroke();
-  }
-  // the eyes: huge, white, following the rear wizard; the mouth opens like a spill
-  const ey = 170, look = clamp((rear - x) / 300, -1, 1) * 6;
-  for (const [ex, rx, ry] of [[x - 80, 34, 44], [x - 190, 28, 38]]) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, ey + (ex === x - 80 ? 0 : -14), rx, ry * (Math.sin(t * 0.7) > 0.97 ? 0.15 : 1), 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C2.ink; circle(ex + 8 + look, ey + 8 + (ex === x - 80 ? 0 : -14), rx * 0.4); ctx.fill(); }
-  const mo = 30 + Math.sin(t * 5) * 10 + near * 30;
-  ctx.fillStyle = '#2a0a1a'; ctx.beginPath(); ctx.moveTo(x - 160, 300); ctx.quadraticCurveTo(x - 90, 300 + mo * 2, x - 20, 300); ctx.quadraticCurveTo(x - 90, 300 - mo * 0.4, x - 160, 300); ctx.fill();
-  ctx.fillStyle = C2.ink; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x - 140 + k * 34, 300); ctx.lineTo(x - 128 + k * 34, 300 + mo * (0.8 + (k % 2) * 0.5)); ctx.lineTo(x - 116 + k * 34, 300); ctx.fill(); }
-  ctx.restore();
-  // drips from the ceiling ahead of it, and a red edge when it is close
-  for (let k = 0; k < 4; k++) { const dx = x + 80 + k * 90, d = (t * 120 + k * 47) % 200; ctx.fillStyle = C2.ink; rr(dx, 40, 8, 10 + d * 0.15, 4); ctx.fill(); circle(dx + 4, 50 + d * 1.6, 5); ctx.fill(); }
-  if (near > 0.3) wizScreen(st, () => { const g = ctx.createLinearGradient(0, 0, 160, 0); g.addColorStop(0, 'rgba(200,40,60,' + (0.35 * (near - 0.3)) + ')'); g.addColorStop(1, 'rgba(200,40,60,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 160, H); });
-}
-function wizExDraw(st) {
-  const ph = st.ph, cx = st.cam.x;
-  ctx.lineJoin = 'round';
-  if (ph.part === 1) for (const g of ph.gates) {
-    if (g.x + g.w + 200 < cx || g.x > cx + W + 200) continue;
-    g.kind.draw(st, g);
-    // the gate's sign: its spell, over the entrance
-    const sp = WIZ_SPELLS[g.kind.spell] || WIZ_SPELLS.zoom, sx = g.x + 60;
-    // (a hanging plaque below the top HUD band, sized to its words)
-    const label = g.k + 1 + '. ' + (g.kind.key === 'frostflame' ? 'Frost + Flame' : sp.name), sy = 150;
-    text('', 0, 0, 14, '#ffffff', 'left', 'body'); const tw = ctx.measureText(label).width;
-    ctx.strokeStyle = '#8a6420'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 4, 44); ctx.lineTo(sx - 4, sy - 16); ctx.moveTo(sx + tw + 20, 44); ctx.lineTo(sx + tw + 20, sy - 14); ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(sx - 18, sy - 14 + 4, tw + 52, 28, 14); ctx.fill();
-    ctx.fillStyle = '#2a2238'; ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 2; rr(sx - 18, sy - 14, tw + 52, 28, 14); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = sp.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(sx, sy, 16); ctx.fill(); ctx.stroke();
-    wizDrawSpellIcon(g.kind.key === 'frostflame' ? 'frostflame' : WIZ_ORDER.find(k => WIZ_CLASSES[k].spell === g.kind.spell) || 'broom', sx, sy, 11);
-    text(label, sx + 24, sy + 1, 14, '#ffffff', 'left', 'body');
-  }
-  if (ph.part === 2) wizExDrawHall(st);
-}
-// the huge Blot in the Great Hall (it rears in the eye phase; Thimblewick floats in its tummy)
-function wizExDrawHallBlot(st, shrink) {
-  const ph = st.ph, K = WIZEXAM, F = K.floor, t = G.clock, H0 = ph.hx, C2 = WIZEXAM_C, k = 1 - shrink * 0.92;
-  const rear = ph.mode === 'eye' ? -50 : 0, fl = ph.flinch > 0 ? Math.sin(t * 50) * 8 : 0;
-  ctx.save(); ctx.translate(H0 + K.hall.front + 120 + fl, F); ctx.scale(k, k);
-  if (ph.roar > 0 && !reduceMotion) ctx.translate(Math.sin(t * 50) * 4 * ph.roar, 0);
-  ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(-170, 0);
-  ctx.quadraticCurveTo(-210, -260 + rear, -140, -420 + rear); ctx.quadraticCurveTo(-60, -560 + rear, 120, -540 + rear); ctx.quadraticCurveTo(320, -520, 420, -380); ctx.lineTo(500, 0); ctx.closePath(); ctx.fill();
-  // drips off its chin and gloss
-  for (let n = 0; n < 5; n++) { const dx = -180 + n * 26, d = (t * 50 + n * 37) % 70; ctx.beginPath(); ctx.ellipse(dx, -120 + n * 18 + d, 7, 11, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = C2.inkHi; circle(-110, -380 + rear, 30); ctx.fill(); circle(-160, -200, 18); ctx.fill(); circle(60, -470 + rear, 22); ctx.fill();
-  ctx.restore();
-  // Thimblewick inside (drawn in world coords), behind a glossy layer
-  const c = st.hm;
-  if (shrink < 0.5) {
-    wizDrawHm(Object.assign({}, c, { hidden: false, alpha: 0.85 }));
-    ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = C2.ink; circle(c.x, c.y - 40, 70); ctx.fill(); ctx.restore();
-    ctx.strokeStyle = 'rgba(200,200,255,0.4)'; ctx.lineWidth = 2; circle(c.x, c.y - 40, 72 + Math.sin(t * 3) * 3); ctx.stroke();
-    if (ph.mode === 'eye' && ph.eyeOpen) { ctx.strokeStyle = WIZ_SPELLS.lift.col; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(H0 + K.hall.circle, F - 34); ctx.quadraticCurveTo(H0 + 600, F - 480, c.x, c.y - 30); ctx.stroke(); ctx.setLineDash([]); }
-  }
-  // the eyes (the round's one glows when it rears; it is propped wide while the Lift holds it)
-  ctx.save(); ctx.translate(H0 + K.hall.front + 120 + fl, F); ctx.scale(k, k); ctx.translate(-(H0 + K.hall.front + 120), -F);
-  const e = ph.eye, open = ph.mode !== 'eye' ? 1 : ph.eyeOpen ? 1.25 : 0.2, rearY = ph.mode === 'eye' ? -50 : 0;
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(e.x, e.y + rearY + 30, K.eye.r + 6, (K.eye.r + 14) * open, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(e.x + 120, e.y + rearY + 4, 30, 40, 0, 0, Math.PI * 2); ctx.fill();
-  if (ph.mode === 'eye') { ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(e.x, e.y + rearY + 30, K.eye.r + 20, K.eye.r + 28, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-  const px = clamp((wizExCx(G.players[0]) + st.cam.x - e.x) / 400, -1, 0) * 8;
-  ctx.fillStyle = C2.ink; circle(e.x + px, e.y + rearY + 36, 13 * Math.min(1, open)); ctx.fill(); circle(e.x + 114 + px, e.y + rearY + 10, 11); ctx.fill();
-  // the mouth
-  const mo = 34 + Math.sin(t * 4) * 12 + (ph.roar > 0 ? 30 : 0);
-  ctx.fillStyle = '#2a0a1a'; ctx.beginPath(); ctx.ellipse(e.x + 50, F - 170, 80, mo, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C2.ink; for (let n = 0; n < 5; n++) { ctx.beginPath(); ctx.moveTo(e.x - 20 + n * 30, F - 170 - mo); ctx.lineTo(e.x - 8 + n * 30, F - 170 - mo * 0.4); ctx.lineTo(e.x + 4 + n * 30, F - 170 - mo); ctx.fill(); }
-  ctx.restore();
-}
-function wizExDrawHall(st) {
-  const ph = st.ph, K = WIZEXAM, F = K.floor, t = G.clock, H0 = ph.hx, C2 = WIZEXAM_C;
-  if (!ph.attacks) return;
-  const shrink = ph.mode === 'shrink' || ph.mode === 'done' ? clamp((ph.jarT || 0) / 1.2, 0, 1) : 0;
-  if (shrink < 1) wizExDrawHallBlot(st, shrink);
-  else {
-    // the little puddle in a jar, and the armchair it burped out
-    ctx.fillStyle = WIZC.chair; rr(H0 + 690, F - 60, 70, 60, 12); ctx.fill();
-    ctx.fillStyle = 'rgba(200,230,255,0.45)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(H0 + 560, F - 70, 60, 70, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.ellipse(H0 + 590, F - 12, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(H0 + 582, F - 20, 6); ctx.fill(); circle(H0 + 598, F - 20, 6); ctx.fill(); ctx.fillStyle = C2.ink; circle(H0 + 583, F - 19, 2.5); ctx.fill(); circle(H0 + 599, F - 19, 2.5); ctx.fill();
-    ctx.fillStyle = '#c9a46a'; ctx.fillRect(H0 + 556, F - 78, 68, 10);
-  }
-  // the lift circle
-  if (ph.mode === 'eye') { ctx.save(); ctx.strokeStyle = WIZ_SPELLS.lift.col; ctx.lineWidth = 4; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5); ctx.beginPath(); ctx.ellipse(H0 + K.hall.circle, F - 2, K.hall.circleR, 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-  // round 1: the ink falls and the ice steps
-  if (ph.mode === 'eye' && ph.round === 0) for (const s of ph.steps) {
-    if (s.ice > 0) {
-      const crack = s.ice < WIZFF.crack && Math.sin(t * 20) > 0;
-      ctx.fillStyle = 'rgba(223,244,255,0.85)'; ctx.strokeStyle = WIZFF_C.iceDk; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y0); ctx.lineTo(s.x1 - 14, F); ctx.lineTo(s.x0 + 14, F); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = crack ? '#ff8a8a' : '#ffffff'; ctx.fillRect(s.x0 + 6, s.y0 + 3, s.x1 - s.x0 - 12, 3);
-    } else {
-      ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(s.cx - 16, 0); ctx.lineTo(s.cx + 16, 0); for (let y = 0; y <= F; y += 30) ctx.lineTo(s.cx + 16 + Math.sin(t * 6 + y * 0.1) * 4, y); for (let y = F; y >= 0; y -= 30) ctx.lineTo(s.cx - 16 + Math.sin(t * 6 + y * 0.1 + 1) * 4, y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = C2.inkSh; for (let n = 0; n < 3; n++) { circle(s.cx + Math.sin(n * 2) * 6, (t * 260 + n * 140) % F, 4); ctx.fill(); }
-      ctx.save(); ctx.globalAlpha = 0.25; ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.strokeRect(s.x0, s.y0, s.x1 - s.x0, 14); ctx.restore();
-    }
-  }
-  if (ph.mode === 'eye' && ph.round === 0 && ph.steps[2].ice > 0) { const l = ph.lip; ctx.fillStyle = 'rgba(223,244,255,0.9)'; ctx.strokeStyle = WIZFF_C.iceDk; ctx.lineWidth = 2; rr(l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0, 6); ctx.fill(); ctx.stroke(); }
-  // round 2: the arms holding the chalk plates, the ledge above the eye
-  if (ph.mode === 'eye' && ph.round === 1) {
-    const P = wizExPlates(ph);
-    ctx.fillStyle = C2.ink;
-    for (const [x0, y0, x1, y1, w] of [[H0 + K.hall.front, F - 200, P.L.x + 26, F - 4, 22], [H0 + K.hall.front, F - 260, (ph.palm.x0 + ph.palm.x1) / 2, ph.palm.y0 + 10, 18], [H0 + K.hall.front, F - 300, (ph.ledgeH.x0 + ph.ledgeH.x1) / 2, ph.ledgeH.y0 + 10, 20]]) { ctx.beginPath(); ctx.moveTo(x0, y0 - w); ctx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 80, x1, y1 - w / 2); ctx.lineTo(x1, y1 + w / 2); ctx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 40, x0, y0 + w); ctx.closePath(); ctx.fill(); }
-    for (const s of [ph.ledgeH, ph.palm]) { ctx.fillStyle = C2.inkHi; rr(s.x0, s.y0, s.x1 - s.x0, 14, 6); ctx.fill(); }
-    for (const k of ['L', 'M', 'H']) { const q = P[k]; ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = '#e8e4f8'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); rr(q.x - 17, q.y - 50, 34, 50, 14); ctx.stroke(); ctx.restore(); }
-    if (ph.sel) { const q = P[ph.sel]; ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6); ctx.strokeStyle = WIZ_SPELLS.door.col; ctx.lineWidth = 3; rr(q.x - 21, q.y - 54, 42, 56, 16); ctx.stroke(); ctx.restore(); }
-    if (ph.inD) wizPoDrawDoor(P[ph.inD.q].x, P[ph.inD.q].y, 'in', t, ph.inD.t, false);
-    if (ph.outD) wizPoDrawDoor(P[ph.outD.q].x, P[ph.outD.q].y, 'out', t, ph.outD.t, false);
-  }
-  // round 3: the gate of arms, the thunderpuff, the bottle
-  if (ph.mode === 'eye' && ph.round === 2 && ph.puff) {
-    const u = ph.puff, arms = H0 + K.puff.arms;
-    if (u.armsUp) { ctx.fillStyle = C2.ink; for (let n = 0; n < 4; n++) { const ax = arms - 20 + n * 14 + Math.sin(t * 3 + n) * 4; ctx.beginPath(); ctx.moveTo(ax - 8, F); ctx.quadraticCurveTo(ax + Math.sin(t * 2 + n) * 20, F - 120, ax + 6, F - 190 - n * 10); ctx.lineTo(ax + 12, F); ctx.closePath(); ctx.fill(); } }
-    const win0 = arms - K.puff.win[0] - (ph.goldPepper ? 120 : 0), win1 = arms - K.puff.win[1];
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = ph.goldPepper ? C.gold : '#ff5a3a'; ctx.fillRect(win0, F - 4, win1 - win0, 6); ctx.restore();
-    wizBeastDrawPuff(u.x, u.y, 0.8, u.face, { run: u.mode === 'run' || u.mode === 'charge' || u.mode === 'back' || u.mode === 'enter', mouth: u.mode === 'charge', stat: u.mode === 'charge' ? 1 : 0.2 });
-    if (u.mode === 'charge') { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; for (let n = 0; n < 4; n++) { ctx.beginPath(); ctx.moveTo(u.x - 60 - n * 10, u.y - 56 + n * 12); ctx.lineTo(u.x - 110 - n * 10, u.y - 56 + n * 12); ctx.stroke(); } }
-    const S = G.players[wizExRoles(ph).b];
-    if (u.rider) {
-      wizDrawHero(S.id, u.x + 8 * u.face, u.y - WIZBEAST.body.h * 0.8 + 14, { face: u.face });
-      if (u.bottle) { ctx.save(); ctx.translate(u.x + 8 * u.face + 14 * u.face, u.y - WIZBEAST.body.h * 0.8 - 6); ctx.fillStyle = 'rgba(126,224,122,0.9)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, 7, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c9a46a'; ctx.fillRect(-3, -14, 6, 6); ctx.restore(); }
-      if (u.mode === 'run' && !u.fed) wizBeastDrawSnack('pepper', u.x + 60, u.y - 110, 0.9, u.x >= win0 && Math.sin(t * 12) > 0);
-    }
-    if (ph.toss) { const k = clamp(ph.toss.t / 0.4, 0, 1), bx = ph.toss.x0 + (ph.eye.x - ph.toss.x0) * k, by = ph.toss.y0 + (ph.eye.y + 20 - ph.toss.y0) * k - Math.sin(k * Math.PI) * 60; ctx.save(); ctx.translate(bx, by); ctx.rotate(k * 8); ctx.fillStyle = 'rgba(126,224,122,0.95)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, 7, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  }
-  // the frozen waves
-  for (const h of ph.humps) { ctx.fillStyle = WIZFF_C.ice; ctx.strokeStyle = WIZFF_C.iceDk; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(h.x0, F); ctx.quadraticCurveTo((h.x0 + h.x1) / 2 - 6, h.y0 - 14, h.x1, F - 6); ctx.lineTo(h.x1 + 14, F); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  // attacks
-  for (const a of ph.attacks) {
-    if (a.kind === 'wave') { ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(a.x - K.wave.w / 2, F); ctx.quadraticCurveTo(a.x - 10, F - K.wave.h - 14, a.x + K.wave.w / 2, F - 6); ctx.lineTo(a.x + K.wave.w / 2 + 34, F); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(a.x - 8, F - K.wave.h + 6, 3); ctx.fill(); circle(a.x + 2, F - K.wave.h + 8, 3); ctx.fill(); }
-    else if (a.kind === 'bolt') { ctx.fillStyle = a.back ? '#7ac0ff' : C2.ink; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(a.x, a.y, K.bolt.r); ctx.fill(); ctx.stroke(); if (!a.back) { ctx.fillStyle = 'rgba(20,18,30,0.5)'; circle(a.x + 16, a.y, 7); ctx.fill(); circle(a.x + 28, a.y, 4); ctx.fill(); } }
-    else if (a.kind === 'arm') {
-      if (!a.slammed) { ctx.save(); ctx.strokeStyle = '#ff5f6d'; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 18); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(a.x, F - 2, K.arm.w / 2, 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); const k = clamp(1 - a.t / K.arm.warn, 0, 1); ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(H0 + K.hall.front, 140); ctx.quadraticCurveTo((H0 + K.hall.front + a.x) / 2, 40, a.x + 30, 60 + k * 80); ctx.lineTo(a.x - 10, 70 + k * 80); ctx.quadraticCurveTo((H0 + K.hall.front + a.x) / 2, 70, H0 + K.hall.front, 180); ctx.closePath(); ctx.fill(); }
-      else { ctx.fillStyle = C2.ink; ctx.beginPath(); ctx.moveTo(H0 + K.hall.front, 120); ctx.quadraticCurveTo(a.x + 60, 60, a.x + 20, F - 60); ctx.lineTo(a.x - K.arm.w / 2, F); ctx.lineTo(a.x + K.arm.w / 2, F); ctx.lineTo(a.x + 40, F - 50); ctx.quadraticCurveTo(a.x + 90, 90, H0 + K.hall.front, 160); ctx.closePath(); ctx.fill(); }
-    } else if (a.kind === 'candle') {
-      const k = a.fell ? 1 : clamp(1 - a.t / K.candle.warn, 0, 1), y = a.fell ? F - 30 : 50 + k * k * (F - 120);
-      ctx.fillStyle = 'rgba(20,18,30,' + (0.2 + 0.5 * k) + ')'; ctx.beginPath(); ctx.ellipse(a.x, F - 2, K.candle.r * (0.5 + 0.5 * k), 8, 0, 0, Math.PI * 2); ctx.fill();
-      if (!a.fell) { ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, 0); ctx.lineTo(a.x, y - 20); ctx.stroke(); }
-      ctx.fillStyle = '#c8a040'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(a.x - 36, y - 6, 72, 10, 4); ctx.fill(); ctx.stroke();
-      for (const dx of [-30, -10, 10, 30]) { ctx.fillStyle = '#f2e6d0'; ctx.fillRect(a.x + dx - 3, y - 20, 6, 14); ctx.fillStyle = '#ffd23f'; circle(a.x + dx, y - 24, 3); ctx.fill(); }
-    }
-  }
-  // flame jets in the attack sets
-  for (const f of ph.flames) { const p = G.players[f.id]; wizExDrawJet(p.x + p.w / 2 + st.cam.x + f.f * 6, p.y + p.h / 2 + st.cam.y, f.f, WIZFF.jet, t); }
-  if (ph.mode === 'eye' && ph.round === 0 && ph.jet) { const S = G.players[wizExRoles(ph).b]; wizExDrawJet(S.x + S.w / 2 + st.cam.x + 6, S.y + S.h / 2 + st.cam.y, 1, WIZFF.jet, t); }
-}
-function wizExDrawTop(st) {
-  const ph = st.ph, K = WIZEXAM, t = G.clock;
-  for (const p of G.players) {   // (players are in screen coords here: + the camera)
-    if (!p.alive) continue;
-    const px = p.x + st.cam.x + p.w / 2, py = p.y + st.cam.y;
-    if (p.shield) { ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = WIZ_SPELLS.shield.col; circle(px, py + p.h / 2, 26); ctx.fill(); ctx.restore(); ctx.strokeStyle = WIZ_SPELLS.shield.dark; ctx.lineWidth = 2; circle(px, py + p.h / 2, 26); ctx.stroke(); }
-    if (p.inked > 0) { ctx.fillStyle = 'rgba(20,18,30,0.6)'; circle(px - 4, py + 6, 5); ctx.fill(); circle(px + 6, py + 14, 4); ctx.fill(); }
-    if (ph.part === 2 && ph.down && ph.down[p.id] > 0) text('zZ', px, py - 20 - Math.sin(t * 4) * 3, 14, '#c8b8ff', 'center');
-  }
-  if (ph.part === 1 && ph.mode !== 'intro') {
-    const g = ph.gates[ph.gate];
-    if (g && g.kind.drawTop) g.kind.drawTop(st, g);
-    wizExDrawFlood(st);
-    if (ph.gulp > 0) { ctx.fillStyle = 'rgba(20,18,30,' + Math.min(1, ph.gulp) + ')'; ctx.fillRect(st.cam.x, 0, W, H); }
-  } else if (ph.mode === 'intro') {
-    const k = clamp((ph.modeT - 1.4) / 1.8, 0, 1), c = st.hm;
-    if (k > 0) {
-      const bx = 560, F = K.floor;
-      ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.ellipse(bx, F, 90 + k * 320, k * 380, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(bx - 60, F - k * 280, 24 * k, 32 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(bx + 50, F - k * 300, 20 * k, 28 * k, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = WIZEXAM_C.ink; circle(bx - 56, F - k * 276, 9 * k); ctx.fill(); circle(bx + 54, F - k * 296, 8 * k); ctx.fill();
-      if (ph.modeT > 2.4) { wizDrawHm(Object.assign({}, c, { hidden: false })); ctx.save(); ctx.globalAlpha = clamp((ph.modeT - 2.4) / 0.8, 0, 0.6); ctx.fillStyle = WIZEXAM_C.ink; circle(c.x, c.y - 40, 64); ctx.fill(); ctx.restore(); }
-    }
-  }
-  // lights out in the Great Hall
-  if (ph.part === 2 && ph.darkT > 0) {
-    const R = wizExRoles(ph), gl = G.players[R.a], fade = Math.min(1, (K.dark.t - ph.darkT) / 0.4, ph.darkT / 0.4);
-    wizExDark(st, ph.hx - 60, ph.hx + 1400, ph.glowOn ? [{ x: gl.x + gl.w / 2 + st.cam.x, y: gl.y + gl.h / 2 - 10 + st.cam.y, r: K.dark.r }] : [], 0.96 * fade, [G.players[0], G.players[1]]);
-    if (ph.glowOn) { ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = '#ffe9a0'; circle(gl.x + gl.w / 2 + st.cam.x, gl.y + gl.h / 2 - 10 + st.cam.y, K.dark.r); ctx.fill(); ctx.restore(); }
-    for (const s of ph.shadows) wizExDrawShadow(s, t);
-    for (const a of ph.attacks) if (a.kind === 'wave') { ctx.fillStyle = '#ffffff'; circle(a.x - 8, K.floor - K.wave.h + 6, 3); ctx.fill(); circle(a.x + 2, K.floor - K.wave.h + 8, 3); ctx.fill(); }
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ph.eye.x, ph.eye.y + 30, 20, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(ph.eye.x + 120, ph.eye.y + 4, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-  }
-}
-function wizExHud(st) {
-  const ph = st.ph, K = WIZEXAM, big = wizBig(), z = big ? 1.3 : 1;
-  if (ph.part === 1 && ph.mode === 'run') {
-    // the gap meter: how close the Blot is to the rear wizard
-    const ps = G.players, gap = Math.min(ps[0].x, ps[1].x) + st.cam.x - ph.blot, k = clamp(gap / 900, 0, 1);
-    const x = 24, y = H - 46;
-    ctx.fillStyle = 'rgba(30,20,66,0.8)'; rr(x - 4, y - 4, 168 * z, 20 * z, 8); ctx.fill();
-    ctx.fillStyle = k < 0.3 ? '#ff5f6d' : k < 0.6 ? '#ffd23f' : '#9fe07f'; rr(x, y, 160 * z * k, 12 * z, 5); ctx.fill();
-    text('The Blot', x + 2, y - 8, 12 * z, '#ffffff', 'left', 'body');
-    if (ph.gold > 0) text('Gold tea ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body');
-  }
-  if (ph.part === 2 && ph.mode === 'eye') {
-    const L = G.players[wizExRoles(ph).a];
-    wizExDrawFocus(L.x + L.w / 2, L.y - 34, ph.focus, ph.tired);
-  }
-}
-
 WIZ_PHASES.exam = {
   setup(st, L) { wizExSetup(st, L); },
   step(st, dt) { wizExStep(st, dt); },
@@ -1926,7 +1590,7 @@ WIZ_PHASES.exam = {
     if (!ph.gates) return null;
     if (ph.part === 1) {
       const g = ph.gates[ph.gate], kd = g.kind, w = [null, null];
-      if (kd === WIZEX_MORPH && g.part) { w[R.a] = 'pull'; w[R.b] = 'morph'; } else { w[R.a] = kd.words[0]; w[R.b] = kd.words[1]; }
+      w[R.a] = kd.words[0]; w[R.b] = kd.words[1];
       return w;
     }
     const w = ['cast', 'cast'];
@@ -1938,8 +1602,9 @@ WIZ_PHASES.exam = {
     const ph = st.ph, R = wizExRoles(ph);
     if (!ph.gates) return null;
     const w = [null, null];
-    if (ph.part === 1) { const g = ph.gates[ph.gate], kd = g.kind; if (kd === WIZEX_MORPH && g.part) { w[R.a] = 'Shift!'; w[R.b] = 'Morph!'; } else { w[R.a] = kd.jobs[0]; w[R.b] = kd.jobs[1]; } return w; }
+    if (ph.part === 1) { const g = ph.gates[ph.gate], kd = g.kind; w[R.a] = kd.jobs[0]; w[R.b] = kd.jobs[1]; return w; }
     if (ph.mode === 'eye') { w[R.a] = 'Lift!'; w[R.b] = 'Strike!'; return w; }
+    if (ph.mode === 'clash') return ['Cast!', 'Cast!'];
     w[R.a] = ph.darkT > 0 ? 'Glow!' : 'Dodge!'; w[R.b] = 'Dodge!';
     return w;
   },
@@ -1947,16 +1612,18 @@ WIZ_PHASES.exam = {
     const ph = st.ph, R = wizExRoles(ph);
     if (!ph.gates) return null;
     const lg = ['', ''];
-    if (ph.part === 1) { const g = ph.gates[ph.gate], kd = g.kind, sw = kd === WIZEX_MORPH && g.part; lg[R.a] = kd.legend[sw ? 1 : 0]; lg[R.b] = kd.legend[sw ? 0 : 1]; return { pip: lg[0], bo: lg[1], pad: 'action casts the gate\'s spell,' }; }
+    if (ph.part === 1) { const kd = ph.gates[ph.gate].kind; lg[R.a] = kd.legend[0]; lg[R.b] = kd.legend[1]; return { pip: lg[0], bo: lg[1], pad: 'action casts the gate\'s spell,' }; }
+    if (ph.mode === 'clash') return { pip: 'cast in turn, then both hold', bo: 'cast in turn, then both hold', pad: 'action casts in turn,' };
     if (ph.mode === 'eye') { lg[R.a] = 'hold in the circle: Lift'; lg[R.b] = ['frost steps, flame the eye', 'stamp doors, cast Door', 'ride, pepper, toss'][ph.round] || 'strike'; return { pip: lg[0], bo: lg[1], pad: 'action lifts or strikes,' }; }
     return { pip: 'frost waves, shield bolts, flame arms', bo: 'frost waves, shield bolts, flame arms', pad: 'action casts what you need,' };
   },
-  hudText(st) { const ph = st.ph; if (!ph.gates) return ''; return ph.part === 1 ? 'Gate ' + Math.min(8, ph.gate + 1) + ' of 8' : 'Round ' + Math.min(3, (ph.round || 0) + 1) + ' of 3'; },
-  progress(st) { const ph = st.ph; if (!ph.gates) return null; return ph.part === 1 ? { n: ph.gate, of: 11 } : { n: 8 + (ph.round || 0), of: 11 }; },
+  hudText(st) { const ph = st.ph; if (!ph.gates) return ''; if (ph.part === 1) return ph.gate === 7 ? 'The bridge!' : 'Gate ' + (ph.gate > 7 ? 8 : ph.gate + 1) + ' of 8'; return ph.round >= 3 ? 'All ten spells!' : 'Round ' + ((ph.round || 0) + 1) + ' of 3'; },
+  progress(st) { const ph = st.ph; if (!ph.gates) return null; return ph.part === 1 ? { n: ph.gate, of: 13 } : { n: 9 + (ph.round || 0), of: 13 }; },
   hide(st) {
     const ph = st.ph;
     if (!ph.gates || ph.mode === 'intro') return false;
     if (ph.part === 1) { const g = ph.gates[ph.gate]; return g ? g.kind.hide(g) : false; }
+    if (ph.mode === 'hallIn') return true;   // (still on the broom, coming through the window)
     const h = [false, false]; if (ph.puff && ph.puff.rider && ph.mode === 'eye') h[wizExRoles(ph).b] = true; return h;
   },
   headLift(st, p) {
@@ -1967,10 +1634,11 @@ WIZ_PHASES.exam = {
     return 0;
   },
   present(st, p) { const ph = st.ph; return !!(ph.gates && ph.part === 2 && ph.puff && ph.puff.rider && p.id === wizExRoles(ph).b); },
-  drawBack(st) { if (st.ph.gates) wizExDrawBack(st); },
-  draw(st) { if (st.ph.gates) wizExDraw(st); },
-  drawTop(st) { if (st.ph.gates) wizExDrawTop(st); },
-  hud(st) { if (st.ph.gates) wizExHud(st); },
+  backdrop(st) { return st.ph.gates ? WZEXAM.backdrop(st) : false; },
+  drawBack(st) { if (st.ph.gates) WZEXAM.back(st); },
+  draw(st) { if (st.ph.gates) WZEXAM.things(st); },
+  drawTop(st) { if (st.ph.gates) WZEXAM.top(st); },
+  hud(st) { if (st.ph.gates) WZEXAM.hud(st); },
   statLine(st) { const s = st.stats.exam; return s && s.gates ? 'Exam: ' + s.gates + ' gates, ' + (s.hits || 0) + ' ink splats' : ''; },
 };
 
@@ -1991,10 +1659,10 @@ wizRoom('exam', {
   act: { label: 'cast', labels: ['cast', 'cast'] },
   tip: 'The Blot is loose! Eight spell gates, each needing both of you, then the Great Hall.',
   legend: { pip: 'cast the gate\'s spell', bo: 'cast the gate\'s spell', pad: 'action casts,' },
-  map: WIZ_EMPTY_MAP,
+  map: WIZ_EMPTY_MAP, noTiles: true, cam: { zoom: 1.6, min: 1, look: 0, pad: [50, 0], leash: false, y: 0.5 },
 });
 
-// skip to a gate ('g0'..'g7') or a round ('r0'..'r2') of the exam (bot tests)
+// skip to a gate ('g0'..'g8': g7 is the bridge, g8 the broom) or a round ('r0'..'r2', 'r3' = all ten spells) (bot tests)
 function wizExSkipTo(st, where) {
   const ph = st.ph, K = WIZEXAM, F = K.floor, ps = G.players, m = /^([gr])(\d)$/.exec(where || '');
   if (!m || !ph.gates) return false;
@@ -2007,7 +1675,8 @@ function wizExSkipTo(st, where) {
     ps.forEach((p, i) => Object.assign(p, { x: g.x + 10 + i * 40, y: F - p.h, vx: 0, vy: 0, grounded: true }));
     ph.blot = g.x - 600; st.cam.x = g.x - 300;
   } else {
-    ph.gate = K.gates(); ph.part = 2; wizExHallSetup(st); ph.round = Math.min(2, n); ph.mode = 'hallIn'; ph.modeT = 99;
+    ph.gate = K.gates(); ph.part = 2; wizExHallSetup(st); ph.round = Math.min(3, n); ph.mode = 'hallIn'; ph.modeT = 99;
+    if (n >= 3) { ps.forEach((p, i) => Object.assign(p, { x: ph.hx + 240 + i * 60, y: F - p.h, vx: 0, vy: 0, grounded: true })); st.cam.x = ph.hx; wizExClashStart(st); }
   }
   wizExCam(st, 1);
   return true;

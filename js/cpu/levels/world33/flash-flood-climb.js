@@ -1,67 +1,81 @@
-/* Pip & Bo - Computer partner brain for 33-2 Flash Flood Climb (mode 'floodclimb'). */
+/* Pip & Bo - Computer partner: 33-2 Flash Flood Climb (js/levels/world33/flash-flood-climb.js). As Pip it hooks whatever the
+   next bit of the way needs, as Bo it kicks and cranks; it waits where the other one is needed and says so. */
 'use strict';
 
 (() => {
-  /* 33-2 Flash Flood Climb (MODES.floodclimb): G.mst.rope is the rope hero this stretch, G.mst.boost the winch hero.
-     Both jobs read MODES.floodclimb.plan(st), the same plan the prompts and the HUD chips read. The plan works out
-     which ledge both heroes are on and what the next climb needs:
-     LIFT stage (both on ledge j): the rope hero steps into the ore bucket (a cage on the Mine Scaffold), the winch hero
-       holds the action at the crank, the rope hero steps off at the top (and the rope stage follows). A boulder in the
-       bucket's way is shoved first; a spout about to gush is waited out. The rope hero takes a gauge on the ledge or
-       its shelf first while the water is well below.
-     ROPE stage (the rope hero one ledge up): the rope hero holds the action at the ring until the winch hero has
-       climbed all the way up; the winch hero walks under the rope, jumps to grab it and holds ▲.
-     DOWN: if the rope hero has fallen below, the winch hero walks off its ledge's open end to join them.
-     It waits out a spout's gush, never lets go of a rope with someone on it, says what it needs to a person partner
-     ("Crank me up!", "Grab the rope!"), and after 6 s of waiting for a person shows "Over here!". It can't finish
-     alone: the level takes a break after 12 s with no person pressing anything. Team brains always play at full skill. */
-  const M = () => MODES.floodclimb;
+  const N = q => cpuCx(q) / T, H_ = q => MODES.floodclimb.hOf(q), solid = c => c === '#' || c === '%';
+  const standRow = (c, near) => { let b = null; for (let r = Math.max(1, near - 9); r < Math.min(G.level.rows - 1, near + 9); r++) if (solid(tile(c, r + 1)) && !solid(tile(c, r)) && (b === null || Math.abs(r - near) < Math.abs(b - near))) b = r; return b; };
+  // walk to column x, far away by way of spots in between
+  function go(st, p, x, tol = 5) {
+    const at = N(p), near = Math.round(cpuFeet(p) / T) - 1, d = Math.sign(x - at); let w = st.way; if (Math.abs(x - at) <= 11) { st.way = null; const r = standRow(Math.floor(x), near); return cpuNav(st, p, x * T, ((r === null ? near : r) + 1) * T, { tol }); }
+    if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 12) { w = null; for (let k = 10; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = standRow(q, near); if (r !== null && Math.abs(r - near) < 5) w = { x: q + 0.5, r, d }; } st.way = w || (w = { x, r: near, d }); }
+    return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol });
+  }
+  // run to an edge and jump for a spot past it (both in px); on = already there
+  function leap(st, p, edge, to, tol = 8) {
+    const out = {}, d = Math.sign(to - edge), x = cpuCx(p); if (!p.grounded) { cpuSteer(out, p, to, tol); out.jump = p.vy < 0 && p.y + p.h > (st.leapY || -1e9) - 30; return out; }
+    out[d > 0 ? 'right' : 'left'] = true; if ((x - edge) * d > -9 && !CPU.last[p.id].jump) out.jump = true; return out;
+  }
+  const tap = (out, on = true) => { if (on) out.act = 'tap'; return out; }, face = (p, d) => (p.face === d ? {} : { [d > 0 ? 'right' : 'left']: true });
+  // Bo in front of something to kick at column x; Pip a little behind him
+  function kickAt(st, p, b, dt) {
+    const x = b.x * T; if (p.id === 1) { if (Math.abs(cpuCx(p) - (x - 15)) < 10 && p.grounded) return tap(face(p, 1)); return go(st, p, b.x - 0.5, 5); }
+    if (cpuFor(st, 'k' + b.n, Math.abs(cpuCx(p) - x) < 200, dt) > 1.6) cpuSay(p, b.kind === 'boulder' ? 'Give it a kick!' : 'Kick it down!', 2); return go(st, p, b.x - 2.6, 8);
+  }
+  const hook = (M, p, k) => { const q = MODES.floodclimb.aim(M, p); return q && q.k === k && M.hookT <= 0 && !M.shot && (p.grounded || p.onMover) ? tap({}) : null; };
+
   cpuBrain('floodclimb', {
-    reset(S) { S.wait = 0; S.jumpT = 0; S.shelf = 0; },
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.ledges || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), me = st.h[p.id], rope = p.id === st.rope, job = rope ? pl.rope : pl.boost;
-      if (me.st === 'swept' || me.stun > 0) return out;
-      S.jumpT -= dt;
-      // on the rope: climb
-      if (me.st === 'rope') { out.up = true; out.jump = true; return out; }
-      // holding the rope: keep holding while the partner is on it or coming
-      if (me.st === 'hold' && (pl.stage === 'rope' || st.h[1 - p.id].st === 'rope')) { out.act = true; waitTalk(S, p, st, pl, dt, info); return out; }
-      let tx = job.x;
-      // a gauge detour for the rope hero before the ride
-      const g = rope && pl.stage === 'lift' && pl.rope.why === 'gauge' && pl.gauge;
-      if (g) {
-        tx = g.x;
-        if (g.shelf && Math.abs(me.x - g.x) < 14 && me.grounded && me.y > g.shelf.y + 10 && S.jumpT <= 0) { out.jump = 'tap'; S.jumpT = 0.5; }
-        // on the shelf: step off toward the job
-        if (g.shelf && me.grounded && Math.abs(me.y - g.shelf.y) < 2) tx = job.x;
+    think(st, p, o, dt, info) {
+      const M = G.mst, out = {}, k = p.id, x = N(p), h = H_(p), cx = cpuCx(p), block = kind => M.blocks.find(b => b.kind === kind && b.hp > 0); void info; if (!p.alive || M.win) return {};
+      if (M.sw[k]) { const s = M.sw[k]; if (s.i === 9) return {}; const d = s.i ? 1 : -1, a = M.ropeA[s.i] * d, v = M.ropeV[s.i] * d; if (a > 0.47 && v > 0.2) out.jump = !CPU.last[k].jump; return out; }
+      const swing = (i, edge, d) => { // at the edge, where the rope comes by; Pip hooks it first
+        if (!M.on.sw[i]) { if (k === 0) { const t = hook(M, p, 'sw'); if (t) { cpuSay(p, 'Hooked it! Grab the rope!', 2); return t; } } else if (cpuFor(st, 'sw' + i, Math.abs(cx - edge) < 90, dt) > 2) cpuSay(p, 'Hook that ring for us!', 2); return go(st, p, edge / T - d * (0.7 + k * 1.2), 6); }
+        if (!p.grounded) { cpuSteer(out, p, M.offT[k] > 0 ? edge + d * 400 : edge - d * 8, 5); return out; } return go(st, p, edge / T - d * 0.32, 3);
+      };
+      // ----- the dam
+      if (M.part >= 7 && h > 118) {
+        const t = block('truck'); if (x < 192 && t) return x > 186 || k === 1 ? kickAt(st, p, t, dt) : go(st, p, 187.4, 8);
+        if (!p.grounded && x < 178) return { right: true };
+        if (x < 203.6 && p.x < 203 * T + 4) return swing(1, 203 * T, 1); if (x < 214 && !p.grounded) { cpuSteer(out, p, 217 * T, 8); return out; }
+        if (!M.on.heli) { if (k === 0) { const t2 = hook(M, p, 'heli'); if (t2) { cpuSay(p, 'Here! We’re here!', 2); return t2; } } return go(st, p, 221 + k, 8); }
+        if (!p.grounded) { cpuSteer(out, p, M.heli.x - 8, 6); out.jump = p.vy < 0; return out; } return leap(st, p, 227 * T, M.heli.x - 8);
       }
-      const dx = tx - me.x, still = (rope && job.act && me.st === 'hold') || (!rope && me.st === 'crank');
-      if (!still && me.pushT <= 0) {
-        // (let go early enough to stop on the spot: the hero slows at 2400 px/s per s)
-        const dead = job.act || job.jump || (pl.stage === 'lift' && !g) ? 3 : 6, stop = me.vx * me.vx / 4800;
-        if (Math.abs(dx) > dead && !(Math.sign(me.vx) === Math.sign(dx) && stop >= Math.abs(dx) - dead * 0.5)) { if (dx > 0) out.right = true; else out.left = true; }
+      // ----- the geyser
+      if (M.gey.on || p.onMover === M.tub || (M.cp >= 7 && x > 149 && h > 60)) {
+        const t = M.tub, mid = t.x + t.w / 2; if (p.onMover !== t) { if (M.gey.on) { cpuSteer(out, p, mid, 20); return out; } if (x < 154.6 && p.grounded && cx < 156 * T - 14) return leap(st, p, 156 * T, mid + (k ? 26 : -26)); if (!p.grounded) { cpuSteer(out, p, mid + (k ? 26 : -26), 8); out.jump = p.vy < 0; return out; } return leap(st, p, 156 * T, mid); }
+        if (!M.gey.on) { cpuSteer(out, p, mid + (k ? 30 : -30), 8); if (!(t.on[1 - k]) && cpuFor(st, 'tub', true, dt) > 2.5) cpuSay(p, 'Hop in!', 2); return out; }
+        const th = (FF.F * T - t.y) / T, j = FF.juts.find(q => q[1] + 2 > th - 0.6), want = !j ? 162 * T : j[0] === 154 ? 162 * T + 40 : 163 * T - t.w - 40, off = clamp((want - t.x) / 46 - (M.gey.vx || 0) / 150, -1, 1) * 62; cpuSteer(out, p, mid + off + (k ? 7 : -7), 7); return out;
       }
-      // (stop before cranking: the action only works standing still)
-      if (job.act === 'tap') out.act = 'tap';
-      else if (job.act && Math.abs(me.vx) < 40) out.act = true;
-      else if (job.act) out.act = false;
-      if (job.jump && S.jumpT <= 0) { out.jump = 'tap'; S.jumpT = 0.4; }
-      waitTalk(S, p, st, pl, dt, info);
-      return out;
+      // ----- the trestle
+      if (h > 68 && x > 105.6 && x < 156 && M.lift.y <= FF.y(72) + 1) {
+        const c = block('cart'); if (c && x < 125 && x > 119) return kickAt(st, p, c, dt); if (!M.tr.on && x > 108) return go(st, p, N(o) < 108 ? 108.8 + k : 114, 8); return go(st, p, c ? 122.6 : 153.6, 8);
+      }
+      // ----- the lift
+      if (p.onMover === M.lift || (h > 43 && h < 74 && x >= 96.6 && x < 106.4)) {
+        const l = M.lift; if (l.y <= FF.y(72) + 1) return go(st, p, 108.6 + k, 8); const jet = FF.jets.find(([jh], i) => M.jetOn[i] > 0 && M.jetOn[i] < 2.6 && Math.abs(FF.y(jh) - cpuFeet(p)) < 50); void jet;
+        if (k === 1) { if (Math.abs(cx - l.x - 46) > 14) { cpuSteer(out, p, l.x + 46, 6); } else if (o.onMover === l) out.act = 'hold'; else if (cpuFor(st, 'lift', true, dt) > 2) cpuSay(p, 'Get on, I’ll crank!', 2); return out; }
+        const t = hook(M, p, 'beam'); if (t) { cpuSay(p, 'I’ll clear that beam!', 1.6); return t; } cpuSteer(out, p, l.x + 150, 10); return out;
+      }
+      // ----- the red rock and the chimney
+      if (h > 42.5 && x > 67) { const b = block('boards'); if (b) return kickAt(st, p, b, dt); return go(st, p, 101 + k, 8); }
+      if (p.onMover === M.roof || (x > 56.5 && x < 72.2 && h > 22.5)) {
+        const r = M.roof, rock = M.rocks.find(b => Math.abs(b.x - cx) < 46); if (p.onMover === r) {
+          if (r.y <= FF.y(44) + 1) return leap(st, p, r.x + r.w, 71.5 * T); if (rock) { out[(rock.x > cx && cx > r.x + 30) || cx > r.x + r.w - 30 ? 'left' : 'right'] = true; return out; }
+          cpuSteer(out, p, r.x + r.w * (k ? 0.7 : 0.36), 10); if (!M.roofGo && cpuFor(st, 'roof', true, dt) > 2.5) cpuSay(p, 'Climb on the roof!', 2); return out;
+        }
+        if (h > 40) return { right: true, jump: p.vy < 0 }; if (!p.grounded) { cpuSteer(out, p, r.x + r.w * (k ? 0.7 : 0.36), 10); out.jump = p.vy < 0; return out; } cpuSteer(out, p, r.x + r.w - 26, 8); if (cx < r.x + r.w - 6) out.jump = !CPU.last[k].jump; return out;
+      }
+      if (h > 21.8 && x > 72 && x < 100.6) return swing(0, 84 * T, -1);
+      if (h > 21.8 && x <= 72 && !p.grounded) { cpuSteer(out, p, 66 * T, 8); return out; }
+      if (h < 9.2) st.up = false; else if (p.onMover || (p.grounded && x > 115.8)) st.up = true;
+      const ci = M.crumbs.findIndex(m => p.onMover === m); if (ci >= 0) { const n = M.crumbs[ci + 1], to = n ? n.x + n.w / 2 : 98.4 * T; if (n && (n.off || n.t > 0.7)) { cpuSteer(out, p, M.crumbs[ci].x + 40, 8); if (M.crumbs[ci].t < 0.9) return out; } const m = M.crumbs[ci]; return leap(st, p, to > m.x + m.w / 2 ? m.x + m.w - 6 : m.x + 6, to); }
+      if (!p.grounded && st.up && h > 9.2 && x > 97 && x < 116.4) { const n = M.crumbs.filter(m => !m.off && cpuFeet(p) < m.y + 46 && (p.vy < 0 || cpuFeet(p) <= m.y + 2)).sort((a, b) => a.y - b.y)[0], to = n ? n.x + n.w / 2 : 98.4 * T; cpuSteer(out, p, h > 20.6 && x < 104 ? 98.4 * T : to, 8); out.jump = p.vy < 0; return out; }
+      if (h > 9.4 && x > 115.8) { const m = M.crumbs[0]; if (m.off || m.t > 0.3) return go(st, p, 117.5 + k, 8); if (x > 118.2) return go(st, p, 117, 6); return leap(st, p, 116 * T, m.x + m.w / 2); }
+      if (h > 6.6 && x > 81.8) { const b = block('boulder'); if (b) return kickAt(st, p, b, dt); if (M.rolls.some(r => r.kind === 'boulder' && !r.done)) return go(st, p, 105 - k, 8); return go(st, p, 118, 8); }
+      // ----- the wash and the first rope
+      const f = block('fence'); if (f && x < 26) return kickAt(st, p, f, dt);
+      if (!M.on.rope) { if (k === 0 && x > 71) { const t = hook(M, p, 'rope'); if (t) { cpuSay(p, 'Up the rope!', 2); return t; } } return go(st, p, 80.4 - k * 0.9, 8); }
+      if (x < 79) return go(st, p, 80.8, 6); cpuSteer(out, p, FF.rope.x, 5); if (Math.abs(cx - FF.rope.x) < 22) out.jump = p.grounded ? !CPU.last[k].jump : true; return out;
     },
   });
-  // waiting for a person partner: say what's needed, and "Over here!" after 6 s
-  function waitTalk(S, p, st, pl, dt, info) {
-    if (info.partnerCpu) return;
-    const me = st.h[p.id], o = st.h[1 - p.id], rope = p.id === st.rope;
-    const waiting = (rope && me.st === 'hold' && o.st !== 'rope') || (!rope && me.st === 'crank' && pl.boost.why !== 'crank');
-    S.wait = waiting ? S.wait + dt : 0;
-    if (S.wait > 6) cpuSay(p, 'Over here!', 1.4);
-    else if (pl.waterGap < 80) cpuSay(p, 'Hurry, the water!', 1.2);
-    else if (rope && me.st === 'hold' && o.st !== 'rope') cpuSay(p, 'Grab the rope!', 1.4);
-    else if (pl.stage === 'lift' && rope && pl.rope.why === 'ride') cpuSay(p, 'Crank me up!', 1.2);
-    else if (pl.stage === 'lift' && !rope && pl.boost.why === 'crank-wait' && Math.abs(me.x - pl.boost.x) < 12 && o.st === 'free') cpuSay(p, 'Hop in the bucket!', 1.2);
-  }
 })();

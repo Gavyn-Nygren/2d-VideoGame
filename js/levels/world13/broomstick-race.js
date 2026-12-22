@@ -417,7 +417,7 @@ Object.assign(Sfx.extra, {
 });
 {
   const drums = { k: 'x..x..x..x..', h: '..x..x..x..x', w: '...x.....x..' };
-  SONGS.broomrace = { bpm: 172, vol: 0.25, beats: 3, root: 57, scale: 'harmonic', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'fiddle', bass: 'upright', comp: 'harpsi', arp: 'pizz', pad: 'strings' }, oct: { arp: 1 }, bass: '0 . 2 3 . 2', comp: '. x x . x x', arp: '0 1 2 3 2 1', drums: { k: 'x.....x.....', h: '..x.x...x.x.', w: '......x.....' },
+  SONGS.broomrace = { bpm: 172, vol: 0.33, beats: 3, root: 57, scale: 'harmonic', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'fiddle', bass: 'upright', comp: 'harpsi', arp: 'pizz', pad: 'strings' }, oct: { arp: 1 }, bass: '0 . 2 3 . 2', comp: '. x x . x x', arp: '0 1 2 3 2 1', drums: { k: 'x.....x.....', h: '..x.x...x.x.', w: '......x.....' },
     sec: { A: { ch: [0, 0, 3, 4], lead: ['0 2 4 7 4 2', '0 2 4 7 - 6', '5 3 5 7 5 3', '4 6 4 1 - .'] }, A2: { ch: [0, 5, 3, 4], lead: ['7 9 7 4 7 4', '5 7 9 7 5 .', '8 7 5 3 5 7', '6 4 6 7 - .'] }, B: { ch: [5, 3, 4, 4], lead: ['9 - 7 5 - 7', '10 - 9 7 5 .', '8 9 8 6 4 6', '11 - 8 6 4 6'], drums } } };
   MUSIC_BY_LEVEL['Broomstick Race'] = 'broomrace';
 }

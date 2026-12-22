@@ -498,7 +498,7 @@
 
   /* ---------- music ---------- */
   SONGS.joustride = {
-    bpm: 156, vol: 0.33, root: 60, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'brass', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 0 },
+    bpm: 156, vol: 0.21, root: 60, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'brass', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 0 },
     bass: '0 . 0 2 . 0 2 .', comp: 'x . x x . x . x', drums: { k: 'x..x..x.', t: 'x.xx.xx.', j: 'x.x.x.x.', s: '....x..x' },
     sec: { A: { ch: [0, 4, 5, 3], lead: ['2 . 2 3 4 - 2 .', '4 . 4 3 2 - 1 .', '0 . 2 . 4 . 7 6', '5 . 4 3 2 - . .'], lead2: ['0 - - . 2 - - .', '1 - - . 4 - - .', '2 - - . 4 - - .', '3 - - . 0 - . .'] }, B: { ch: [3, 0, 1, 4], lead: ['5 . 7 . 9 . 7 5', '4 . 7 . 4 . 2 .', '3 4 5 . 8 . 5 .', '6 - 5 4 4 - . .'] } },
   };
@@ -508,7 +508,7 @@
     sec: { A: { ch: [0, 0, 3, 4], lead: ['0 . 0 2 . 0 4 .', '4 3 2 . 0 . -1 .', '3 . 3 5 . 3 7 .', '6 5 4 . 4 - . .'], lead2: ['. . 7 . . . 7 .', '. . 7 . . . 9 .', '. . 7 . . . 5 .', '8 . . . 6 . . .'] }, B: { ch: [5, 3, 6, 4], lead: ['7 - 7 5 . 5 7 .', '5 - 5 3 . 3 5 .', '6 - 6 8 . 6 4 .', '4 . 6 . 8 - . .'] } },
   };
   SONGS.joustnight = {
-    bpm: 172, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 172, vol: 0.28, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 0 . 0 0 . 0 0', comp: 'x . x x . x . x', drums: { k: 'x.x.x.x.', t: 'xx.xxx.x', s: '..x...x.', j: 'x...x...' },
     sec: { A: { ch: [0, 5, 6, 0], lead: ['0 - 4 - 3 2 0 .', '5 - 7 - 5 4 2 .', '6 - 8 - 6 5 4 .', '4 3 2 1 0 - . .'], lead2: ['7 . 7 . 9 . 7 .', '9 . 9 . 7 . 9 .', '8 . 8 . 6 . 8 .', '7 . 9 . 7 . . .'] }, B: { ch: [3, 0, 5, 4], lead: ['7 7 . 5 7 - 10 -', '9 9 . 7 9 - 7 -', '9 . 7 . 5 . 7 .', '8 - 6 - 4 - . .'] } },
   };

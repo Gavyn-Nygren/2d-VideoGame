@@ -646,12 +646,12 @@
 
   /* ---------- music: a night march with a low drum, and the same tune at a gallop ---------- */
   SONGS.siegenight = {
-    bpm: 96, vol: 0.36, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', arp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 96, vol: 0.27, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', arp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 . 0 . 2 . 0 .', arp: '0 . 2 1 . 2 0 .', drums: { t: 'x...x.x.x...x.xx', k: 'x.......x.......', j: '....x.......x...' },
     sec: { A: { ch: [0, 5, 6, 0], lead: ['0 - - 2 4 - 2 -', '5 - 4 2 0 - - .', '1 - - 3 6 - 4 3', '4 - 2 - 0 - - .'], lead2: ['. . . . . . . .', '. . . . 7 6 4 .', '. . . . . . . .', '. . . . 4 6 7 .'] }, B: { ch: [3, 0, 5, 4], lead: ['3 - 5 - 7 - 5 -', '4 - 2 - 0 - 2 4', '5 - 7 - 9 - 7 5', '6 - - 4 6 - - .'] } },
   };
   SONGS.siegerun = {
-    bpm: 168, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 168, vol: 0.27, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 0 2 0 0 0 2 0', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x.x.x.x.' },
     sec: { A: { ch: [0, 5, 6, 0], lead: ['0 . 0 2 4 - 2 .', '5 . 4 2 0 - . .', '1 . 1 3 6 - 4 3', '4 . 2 . 0 - . .'], lead2: ['. . . .', '7 6 4 5', '. . . .', '4 6 7 9'] }, B: { ch: [3, 0, 5, 4], lead: ['3 . 5 . 7 . 5 .', '4 . 2 . 0 . 2 4', '5 . 7 . 9 . 7 5', '6 - 4 - 6 - 8 -'] } },
   };

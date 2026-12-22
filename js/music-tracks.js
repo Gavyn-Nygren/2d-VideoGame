@@ -5,7 +5,7 @@
 const SONGS = {
   /* ---------- menus: the Pip & Bo theme, warm and easy-going ---------- */
   menu: {
-    bpm: 104, vol: 0.15, root: 60, scale: 'major', form: ['A', 'A2', 'B', 'A2'],
+    bpm: 104, vol: 0.20, root: 60, scale: 'major', form: ['A', 'A2', 'B', 'A2'],
     inst: { lead: 'flute', bass: 'bass', arp: 'pluck', pad: 'softpad' },
     bass: '0 . . 0 2 . 0 .', arp: '0 1 2 1 3 1 2 1',
     drums: { k: 'x.......x.x.....', w: '....x.......x...', z: 'o.o.o.o.o.o.o.o.' },
@@ -404,7 +404,7 @@ const SONGS = {
   },
   /* World 31 Shrunk in the Backyard: tiptoe */
   shrunk: {
-    bpm: 100, vol: 0.65, root: 57, scale: 'harmonic', form: ['A'],
+    bpm: 100, vol: 0.59, root: 57, scale: 'harmonic', form: ['A'],
     inst: { lead: 'pizz', bass: 'tuba', lead2: 'flute' }, oct: { lead: 1, lead2: 1 },
     bass: '0 . . . 2 . . .',
     drums: { w: 'x...x...x...x.x.', z: '..o...o...o...o.' },

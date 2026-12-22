@@ -60,7 +60,7 @@ Object.assign(Sfx.extra, {
 });
 
 SONGS.canopy = {
-  bpm: 140, vol: 0.27, root: 52, scale: 'mixolydian', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  bpm: 140, vol: 0.17, root: 52, scale: 'mixolydian', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
   inst: { lead: 'flute', bass: 'bass', arp: 'marimba', comp: 'pizz' }, oct: { lead: 1 },
   bass: '0 . 0 4 . 0 2 4', comp: '. x . x x . x .', arp: '0 2 4 2 3 2 4 2',
   drums: { D: 'x..x..x.x..x..x.', e: '..x..xx...x..xx.', z: 'x.xxx.xxx.xxx.xx' },

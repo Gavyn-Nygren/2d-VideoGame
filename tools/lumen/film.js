@@ -44,7 +44,7 @@ const game = path.resolve((flags.find(f => f.startsWith('--game=')) || '').slice
       if (d3) { K.noRender = false; P.render(1 / 60); K.noRender = true; }
       for (let k = 0; k < n && G.mode === 'play'; k++) {
         P.step(P.DT); G.clock += P.DT;
-        if (d3 && k > n - 480 && k % 6 === 0 && K.K && M.draw3d) { K.noRender = false; M.draw3d(K.K, P.DT * 6); K.noRender = true; }
+        if (d3 && k > n - 480 && k % 6 === 0 && K.K && M.draw3d) { K.noRender = false; if (K._for !== G.level) K.enter(G.level); M.draw3d(K.K, P.DT * 6); K.noRender = true; }
         if (typeof HUD !== 'undefined') for (const q of [HUD.title, HUD.line]) if (q) q.t += P.DT; // (titles and lines fade with the drawing, which stands still here)
         if (k > n - 200 && k % 2) { if (P.heroAnim) for (const p of G.players) if (p.alive) P.heroAnim(p); if (P.updateParticles) P.updateParticles(P.DT * 2); }
       }
