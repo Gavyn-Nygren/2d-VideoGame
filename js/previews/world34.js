@@ -191,40 +191,45 @@ const pw34Food = (v, k, x, y, s = 1) => {
 // ----- END 34-3 Mead Hall Feast Brawl -----
 
 // ----- BEGIN 34-4 Longship Race -----
-// Two longships neck and neck on a rolling sea. A white crest lifts Pip's stern ("SURGE!"), then Bo steers in and bumps
-// Pip's ship toward a rock: shields fly off the rail.
+// Neck and neck down the fjord on the beat of two drums. Bo's goose lands on Pip's drum; Pip blows the horn and goes
+// straight through a rock; then both of them go round and round the hole in the sea.
 {
+  const Z = 0.42, LINE = [250, 322, 396], SIZE = [0.62, 0.71, 0.82], h = (i, x) => LINE[i] - 9 * Math.sin(x / 105 + i * 2.1) - 4 * Math.sin(x / 47 + i);
+  const RING = '#ffd23a', COL = ['#f0603a', '#4a8af0'];
+  // one of the two ships with its drummer; e: how far the oars are in this stroke (0..1)
+  const ship = (v, id, x, y, s, e, o) => {
+    const c = v.ctx, D = NORSE.deck, O = Object.assign({ t: v.t + id * 3, cloth: ['pip', 'bo'][id], sail: 0.8, row: e < 0.4 ? e * 1.25 : 0.5 + (e - 0.4) / 1.2, skip: 1, mood: 'row' }, o.ship), up = e ** 1.6, HX = -140, HY = D(-140) - 9, hands = [[10, -13 - up * 14], [16, -11 - up * 17]];
+    c.save(); c.translate(x, y); c.rotate(o.rot || 0); c.scale(s * (o.fx || 1), s); NORSE.ship(0, 0, Object.assign({ back: true }, O)); NORSE.put('drum', -84, D(-86) + 1, { s: 1.24 + (e < 0.12 ? 0.1 : 0) }); NORSE.put('barrel', -144, D(-144) + 15, { s: 1.5 });
+    v.hero(id, HX, HY, { s: 2.3, face: 1, hands, mood: o.mood || 'fierce', shadow: false }); c.lineCap = 'round'; for (const [hx, hy] of hands) for (const [col, w] of [['#3c1f10', 5], ['#f0d8a0', 2.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(HX + hx * 2.3, HY + hy * 2.3); c.lineTo(HX + hx * 2.3 + 17, HY + hy * 2.3 + 6); c.stroke(); }
+    NORSE.ship(0, 0, Object.assign({ front: true }, O)); if (o.goose) NORSE.put('goose' + ((v.t * 9 | 0) & 1), -86, D(-86) - 62 + Math.sin(v.t * 21) * 5, { s: 0.95 });
+    if (!o.goose) { c.translate(-84, D(-86) - 28); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.8)'; v.circle(0, 0, 24); c.stroke(); c.lineWidth = 7; c.strokeStyle = e > 0.88 ? RING : COL[id]; v.circle(0, 0, 24 + (1 - e) * 70); c.stroke(); } c.restore();
+  };
   definePreview('Longship Race', {
-    blurb: 'Race longships! Row on the drum beat, catch the wave crests and ram your rival toward the rocks.',
-    loop: 6, still: 2.4,
+    blurb: 'Beat the drum and your crew rows! Five seas to race across: a fjord, pack ice, a whirlpool, a storm and a serpent’s back.',
+    loop: 8, still: 2.1,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 80;
-      pw34Sky(v, { scroll });
-      pw34Sea(v, 92, scroll, t);
-      // the drum beat
-      const beat = Math.max(0, 1 - ((t % 0.5) / 0.12));
-      c.fillStyle = '#8a5a32'; c.beginPath(); c.ellipse(160, 20, 12 + beat * 3, 8 + beat * 2, 0, 0, pw34TAU); c.fill();
-      c.fillStyle = '#f2e6c8'; c.beginPath(); c.ellipse(160, 17, 10 + beat * 3, 4, 0, 0, pw34TAU); c.fill();
-      if (beat > 0.5) v.label('BOOM', 160, 6, 8, '#ffe7a8');
-      // a crest rolls through 1.2-2.6 and lifts Pip's stern at about 2.0
-      const cx = v.lerp(-40, 360, v.seg(t, 1.2, 2.6));
-      if (t > 1.2 && t < 2.6) { c.fillStyle = 'rgba(95,147,168,0.9)'; c.beginPath(); c.moveTo(cx - 40, 150); c.quadraticCurveTo(cx - 10, 106, cx + 8, 110); c.quadraticCurveTo(cx + 16, 116, cx + 12, 124); c.lineTo(cx + 20, 150); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx - 18, 116); c.quadraticCurveTo(cx - 2, 106, cx + 8, 110); c.quadraticCurveTo(cx + 16, 114, cx + 10, 122); c.stroke(); }
-      const surge = v.seg(t, 2.0, 2.6);
-      // Bo rams at 3.6-4.0: Pip's ship slides toward the rock
-      const ram = v.ease.out(v.seg(t, 3.6, 4.1)), back = v.seg(t, 5.2, 6);
-      const pipX = 120 + surge * 30 - back * 30, pipY = v.lerp(116, 102, ram) + back * 14;
-      const boX = 150 - v.seg(t, 4.1, 5.0) * 10, boY = v.lerp(140, 128, v.seg(t, 3.3, 3.7)) + v.seg(t, 3.9, 4.3) * 12 - back * 0;
-      // the rock ahead in the far lane
-      c.fillStyle = '#5a5e66'; c.beginPath(); c.moveTo(250, 104); c.lineTo(262, 80); c.lineTo(276, 72); c.lineTo(290, 86); c.lineTo(298, 104); c.fill();
-      pw34Ship(v, pipX, pipY, 0.62, { tilt: t > 1.8 && t < 2.4 ? 0.12 : 0, sailCols: ['#e8622a', '#f2e6c8'] });
-      pw34Viking(v, 0, pipX - 30, pipY - 8, { s: 0.35, face: 1, mood: ram > 0.1 && ram < 1 ? 'dizzy' : 'grit' });
-      pw34Ship(v, boX, boY, 0.7, { sailCols: ['#3a7ad8', '#f2e6c8'] });
-      pw34Viking(v, 1, boX - 34, boY - 8, { s: 0.38, face: 1, mood: t > 3.6 && t < 5 ? 'joy' : 'grit' });
-      if (surge > 0 && surge < 1) v.label('SURGE!', pipX, pipY - 52, 11, '#bfeaff');
-      if (t > 3.7 && t < 4.6) {
-        v.label('RAMMED!', (pipX + boX) / 2, 64, 11, '#ff6a5a');
-        for (let k = 0; k < 2; k++) { const u = v.seg(t, 3.7, 4.6); c.fillStyle = k ? '#ffc53d' : '#c8323a'; v.circle(pipX - 10 + k * 14 + u * 20, pipY - 8 - u * 30 + u * u * 40, 4); c.fill(); }
-      }
+      const c = v.ctx, whirl = t > 5; NORSE.scenes(); v.scene(whirl ? 'w34open' : 'w34gold', t * 40, { y: whirl ? 0 : 14 });
+      v.game(() => {
+        c.save(); const beat = (d) => ((t + d) / 0.55) % 1;
+        if (!whirl) {
+          c.scale(Z, Z); const X = t * 420, boost = v.ease.out(v.seg(t, 3, 3.4)), pipX = 330 - v.seg(t, 1.6, 2.6) * 90 + v.ease.in(v.seg(t, 3, 4.4)) * 330, boX = 380 + v.seg(t, 1.6, 2.6) * 60 - v.seg(t, 3.2, 4.8) * 150, rock = 1840 - X, hit = rock < pipX + 130 && t > 3;
+          for (let i = 0; i < 3; i++) {
+            const line = x => h(i, x + X), tilt = x => Math.atan((line(x + 60) - line(x - 60)) / 120); NORSE.water('gold', 'back', line, { dy: -6, x0: -20, x1: 790, t, sc: 0.65, cut: i < 2 ? 220 : 0 });
+            if (i === 0) { const sx = 900 - X * 0.98 % 1500; NORSE.put('skerry1', sx, line(sx) + 4, { s: 0.5 }); ship(v, 1, boX, line(boX), SIZE[0], beat(0.2), { rot: tilt(boX), mood: t > 1.7 && t < 3 ? 'joy' : 'fierce' }); }
+            if (i === 1) { if (!hit) NORSE.put('skerry0', rock, line(rock) + 6, { s: 0.62 }); const g = t > 1.65 && t < 2.95; ship(v, 0, pipX, line(pipX), SIZE[1], beat(0), { rot: tilt(pipX) - boost * 0.03, goose: g, mood: g ? 'wow' : t > 3 ? 'joy' : 'fierce', ship: { sail: t > 3 ? 1 : 0.8, cloth: t > 3 ? 'gold' : 'pip', skew: t > 3 ? 0.1 : 0 } }); }
+            if (i === 2) for (const k of [0, 1, 2]) { const cx = 1100 + k * 700 - X; if (cx > -60 && cx < 800) NORSE.put('chest', cx, line(cx) - 6, { s: 1.05, rot: Math.sin(t * 3 + k) * 0.12 }); }
+            NORSE.water('gold', 'front', line, { x0: -20, x1: 790, t, sc: 0.65, cut: i < 2 ? 160 : 0 }); NORSE.foam('gold', line, { t: t + i * 2, x0: -20, x1: 790 });
+          }
+          const u = v.seg(t, 1, 1.65); if (u > 0 && u < 1) NORSE.put('goose' + ((t * 11 | 0) & 1), v.lerp(boX + 40, pipX - 60, u), v.lerp(170, 190, u) - Math.sin(u * 3.14) * 100, { flip: true });
+          if (hit) { const q = t - 3.3; for (let k = 0; k < 14; k++) { const a = -2.6 + k * 0.17, w = 240 + v.rand(k) * 260; c.fillStyle = ['#5a6472', '#8a96a4', '#eaf6ff'][k % 3]; c.save(); c.translate(pipX + 40 - q * 150 + Math.cos(a) * w * q, 300 + Math.sin(a) * w * q + 520 * q * q); c.rotate(q * 9 + k); c.fillRect(-8, -6, 16, 12); c.restore(); } }
+        } else {
+          const q = t - 5, z = 0.3, B = NORSE.bowl; c.scale(z, z); NORSE.maelstrom(533, 330, t, { top: 118, view: { x: 0, y: 0, w: 1067, h: 600 } }); const list = [];
+          for (const [id, r, a0] of [[0, 330 - q * 10, 2.6], [1, 330 - Math.max(0, q - 0.6) * 62, 0.2]]) { const a = a0 - q * 0.95, [x, y] = B.at(533, 330, r, a), sn = Math.sin(a), fx = (sn >= 0 ? 1 : -1) * Math.max(0.34, Math.min(1, Math.abs(sn) * 1.7)); list.push([y, () => { ship(v, id, x, y, 0.56 + 0.12 * sn, beat(id * 0.2), { fx, rot: Math.cos(a) * 0.2 * Math.sign(fx), mood: id && q > 1.4 ? 'scared' : 'fierce' }); for (const d of [-60, 0, 60]) NORSE.put('cap', x + d, y + 8, { s: 0.45 }); }]); }
+          for (const [k, r, a0] of [['wreck', 200, 1.2], ['chest', 300, 4], ['barrel', 390, 5.4]]) { const [x, y] = B.at(533, 330, r, a0 - q * 0.6); list.push([y, () => NORSE.put(k, x, y, { s: k === 'wreck' ? 0.42 : 1 })]); } list.sort((m, n) => m[0] - n[0]); for (const e of list) e[1]();
+        } c.restore();
+      });
+      const w = Math.max(v.seg(t, 4.75, 5) * (1 - v.seg(t, 5, 5.3)), v.seg(t, 7.7, 8), 1 - v.seg(t, 0, 0.3)); if (w > 0) { c.fillStyle = `rgba(255,246,220,${w})`; c.fillRect(0, 0, v.W, v.H); }
+      if (t > 1.7 && t < 2.6) v.label('HONK!', 84, 46 - v.seg(t, 1.7, 2.6) * 8, 14, '#ffffff'); if (t > 3 && t < 3.8) v.label('BRÖÖÖT!', 120, 40 - v.seg(t, 3, 3.8) * 8, 15, '#ffd86a');
     },
   });
 }

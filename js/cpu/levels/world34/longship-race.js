@@ -1,85 +1,34 @@
-/* Pip & Bo - Computer opponent brain for 34-4 Longship Race (mode 'longshiprace'). */
+/* Pip & Bo - Computer opponent for 34-4 Longship Race (js/levels/world34/longship-race.js). It beats the drum a little off
+   (Easy a lot, Hard hardly), looks ahead for a free lane, throws what it finds, shoves when it lies alongside, and in the
+   maelstrom goes round the driftwood and pushes from the outside. */
 'use strict';
 
 (() => {
-  /* 34-4 Longship Race (MODES.longshiprace): the computer rows its own ship, reading MODES.longshiprace.plan(st, id)
-     (its speed, the drum beat, crests, what is ahead in each lane and where the other ship is). Versus brains use the
-     Opponent setting (info.skill).
-     ROWING: once a beat it picks a moment to stroke: on the beat (within 0.04 s) with chance Easy 55%, Normal 78%,
-       Hard 93%, else 0.14-0.22 s off. Easy now and then gets excited and bursts three quick strokes (often a crab).
-     CRESTS: when a crest is about to lift its stern it saves the stroke for the Surge window: Easy 20% of crests,
-       Normal 50%, Hard 85%.
-     STEERING: looks ahead Easy 160 px, Normal 240, Hard 320 and moves to the nearest clear lane; it decides once per
-       hazard whether it noticed it (misses Easy 30%, Normal 10%, Hard 3%). A lane is kept for at least 0.3 s.
-     RAMMING: Easy never rams. Normal rams when alongside in a gate; Hard rams whenever alongside, best toward a rock or
-       whirlpool on the far side. BRACING: when the other ship is alongside and steering in, Normal braces half the
-       time and Hard on time (hold the action). */
-  const M = () => MODES.longshiprace;
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
   cpuBrain('longshiprace', {
-    reset(S) { S.at = null; S.atN = -9; S.seen = {}; S.lane = null; S.laneT = 0; S.burst = 0; S.burstT = 5 + Math.random() * 5; S.tapCD = 0; S.brace = 0; S.ramT = 0; S.crestPick = {}; S.braceSeen = {}; },
+    reset(S) { S.at = 1; S.w = 0; S.go = 0; S.it = 0; S.miss = {}; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.pl || info.frozen || !st.c) return out;
-      const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9;
-      const look = easy ? 160 : hard ? 320 : 240, pl = M().plan(st, p.id, look), P = st.pl[p.id], LR = M().LR;
-      const recent = P.strokes.filter(t => st.t - t < LR.crabT).length;
-      S.laneT -= dt; S.tapCD -= dt; S.burstT -= dt; S.ramT -= dt;
-      // ---- bracing: hold the action while the shield wall is wanted
-      const O = pl.other, along = Math.abs(O.dx) < LR.len * 0.8, inbound = along && Math.abs(O.ly - O.lane) > 0.05 && Math.abs(O.lane - P.lane) === 0;
-      if (inbound && !easy && pl.braceCD <= 0) {
-        const key = st.round + ':' + Math.round(st.t * 2);
-        if (S.braceSeen[key] === undefined) S.braceSeen[key] = hard || Math.random() < 0.5;
-        if (S.braceSeen[key]) S.brace = 0.6;
+      const out = {}, st = info.mst; if (!st || !st.P || info.frozen || st.end) return out; const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, q = MODES.longshiprace.plan(st, p.id), P = q.P, O = q.O, LR = q.LR; if (P.sink) return out;
+      // the drum
+      if (q.e < 0.3 && S.fresh !== P.u > 0) S.at = 1 + gauss() * (easy ? 0.44 : hard ? 0.13 : 0.25) + (easy ? 0.08 : 0.02); S.fresh = P.u > 0; if (P.u < (S.lu || 0)) S.at = 1 + gauss() * (easy ? 0.44 : hard ? 0.13 : 0.25) + (easy ? 0.08 : 0.02); S.lu = P.u;
+      if (q.ready && q.e >= Math.max(0.64, S.at)) out.act = 'tap';
+      S.w -= dt; S.go = Math.max(0, S.go - dt); if (S.key && (S.kt -= dt) > 0) { out[S.key] = true; return out; } S.key = null;
+      const tap = k => { S.key = k; S.kt = 0.06; S.go = easy ? 0.5 : 0.3; out[k] = true; };
+      // what it holds
+      if (P.item) { S.it += dt; const wait = easy ? 1.8 : hard ? 0.4 : 0.9, k = P.item, busy = q.whirl ? Math.abs(P.r - O.r) > 0 : O.ly === O.lane || Math.abs(O.ly - O.lane) < 0.1; if (S.it > wait && (k === 'goose' || k === 'horn' && (q.gap < 60 || S.it > 4) || k === 'fish' && busy && (O.x - P.x < 600))) { S.it = 0; tap('right'); return out; } } else S.it = 0;
+      if (S.go > 0 || S.w > 0) return out; S.w = easy ? 0.3 : hard ? 0.08 : 0.16;
+      if (q.whirl) {
+        const ahead = r => st.ob.some(b => !b.gone && b.k !== 'g' && Math.abs(b.r - r) < 40 && (() => { const d = Math.atan2(Math.sin(P.a - b.a), Math.cos(P.a - b.a)) * r; return d > -20 && d < (easy ? 150 : 230); })()), da = Math.atan2(Math.sin(O.a - P.a), Math.cos(O.a - P.a)) * (P.r + O.r) / 2;
+        if (ahead(P.r) && Math.random() < (easy ? 0.4 : 0.9)) { tap(ahead(P.r + 34) && !ahead(P.r - 34) && P.r > 190 ? 'down' : 'up'); return out; } if (Math.abs(da) < 120 && Math.abs(P.r - O.r) < 58 && P.cd <= 0 && P.r >= O.r && Math.random() < (easy ? 0.2 : hard ? 0.9 : 0.6)) { tap('down'); return out; }
+        if (P.r < 190 && P.cb > 1 && Math.random() < 0.4) { tap('up'); return out; } const g = st.ob.find(b => b.k === 'g' && !b.gone && Math.abs(b.r - P.r) < 90 && Math.abs(b.r - P.r) > 26); if (g && !P.item && P.r > 200 && Math.random() < 0.3) tap(g.r > P.r ? 'up' : 'down'); return out;
       }
-      if (S.brace > 0) { S.brace -= dt; out.act = true; return out; }
-      // ---- steering
-      const notice = a => { if (!a || !a.q) return false; const id = st.round + ':' + a.q.i; if (S.seen[id] === undefined) S.seen[id] = Math.random() > (easy ? 0.3 : hard ? 0.03 : 0.1); return S.seen[id]; };
-      const bad = l => {
-        const a = pl.ahead[l];
-        if (!a || a.d > look) return false;
-        if (a.kind === 'whale') return P.v < 150 && notice(a);
-        return notice(a);
+      const look = easy ? 380 : hard ? 760 : 580, cost = l => {
+        let c = Math.abs(l - P.lane) * 0.12; for (const b of st.ob) { if (b.gone || b.done[P.id] || b.lane !== l) continue; const d = b.x - P.x; if (d < -40 || d > look + 260) continue; if (S.miss[b.i] === undefined) S.miss[b.i] = Math.random() < (easy ? 0.3 : hard ? 0.02 : 0.1); if (S.miss[b.i]) continue; const near = 1 - Math.max(0, d) / (look + 300);
+          if (b.k === 'g') c -= P.item ? 0 : 0.7 * near; else if (b.k === 'W' || b.k === 's') c += P.v > 300 ? -0.9 * near : 1.2 * near; else c += (P.horn > 0 ? 0 : b.k === 'f' && P.v > 370 ? 0.1 : 3) * near; }
+        if (st.sea.ice) for (const [a, b] of st.sea.ice) if (P.x + 700 > a + LR.X0 && P.x < b + LR.X0 && st.cut[l] > P.x + 200) c -= easy ? 0.2 : 0.8; if (q.inc && q.inc.lane === l && P.lane === l && !easy) c += 2.4; const d = O.x - P.x; if (O.lane === l && l !== P.lane && Math.abs(d) < 200) c -= easy ? 0 : hard ? 0.9 : 0.45; if (O.lane === l && d > 150 && d < 420) c += 0.6; return c;
       };
-      let want = P.lane;
-      if (bad(P.lane) || !pl.safe.includes(P.lane) && pl.safe.length && pl.ahead[P.lane] && notice(pl.ahead[P.lane])) {
-        const opts = [0, 1, 2, 3].filter(l => !bad(l) && (pl.safe.includes(l) || !pl.safe.length)).sort((a, b) => (Math.abs(a - P.lane) - Math.abs(b - P.lane)) || (Math.abs(a - 1.5) - Math.abs(b - 1.5))); // nearest first; a tie goes to the middle (not always "up", which sent Pip's ship to the edge and Bo's to the middle)
-        if (opts.length) want = opts[0];
-      }
-      // ---- ramming
-      if (!easy && S.ramT <= 0 && want === P.lane && Math.abs(O.dx) < LR.len * 0.5 && Math.abs(O.lane - P.lane) === 1 && Math.abs(O.ly - O.lane) < 0.1 && !O.brace) {
-        const push = O.lane - P.lane, beyond = O.lane + push;
-        const goodSpot = beyond < 0 || beyond > 3 || pl.ahead[beyond] && (pl.ahead[beyond].kind === 'rock' || pl.ahead[beyond].kind === 'whirl' || pl.ahead[beyond].kind === 'stack');
-        if (hard ? true : !!pl.gate && Math.random() < 0.5) { if (hard || goodSpot || pl.gate) { want = O.lane; S.ramT = 2.5; } }
-        else S.ramT = 1.5;
-      }
-      if (S.lane === null || S.laneT <= 0) { if (want !== S.lane) S.laneT = 0.3; S.lane = want; }
-      // (steering is locked while spun, crashed or braced: no key flicker then)
-      const canSteer = P.spin <= 0 && P.stop <= 0 && P.brace <= 0 && Math.abs(P.ly - P.lane) < 0.2;
-      if (canSteer && S.lane < P.lane) out.up = !(CPU.last[p.id] || {}).up;
-      else if (canSteer && S.lane > P.lane) out.down = !(CPU.last[p.id] || {}).down;
-      // ease off behind a hazard it can't steer round
-      if (!pl.safe.length && pl.ahead[P.lane] && pl.ahead[P.lane].d < 120 && pl.ahead[P.lane].kind !== 'floe' && !easy) out.left = true;
-      // ---- rowing
-      if (pl.crab > 0 || pl.stop > 0 || pl.pen > 0) return out;
-      if (S.burst > 0) { if (S.tapCD <= 0) { out.act = 'tap'; S.tapCD = 0.08; S.burst--; } return out; }
-      if (easy && S.burstT <= 0) { S.burst = 3; S.burstT = 5 + Math.random() * 6; return out; }
-      if (!easy && !hard && S.burstT <= 0) { if (Math.random() < 0.12) S.burst = 3; S.burstT = 9 + Math.random() * 6; }
-      // a crest: save the stroke for the surge
-      if (pl.crest) {
-        const go = S.crestPick[st.round + ':' + Math.floor(st.t)] !== undefined ? S.crestPick[st.round + ':' + Math.floor(st.t)] : (S.crestPick[st.round + ':' + Math.floor(st.t)] = Math.random() < (easy ? 0.2 : hard ? 0.85 : 0.5));
-        if (go && S.tapCD <= 0 && recent < 2) { out.act = 'tap'; S.tapCD = 0.2; return out; }
-      }
-      // once a beat: plan the moment, then stroke when it comes
-      const b = pl.beat;
-      const nextN = b.counted ? b.n + 1 : b.n;
-      if (S.atN !== nextN) {
-        S.atN = nextN;
-        const hit = Math.random() < (easy ? 0.55 : hard ? 0.93 : 0.78);
-        S.at = hit ? (Math.random() - 0.5) * 0.08 : (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.08);
-      }
-      const tNow = st.t - nextN * LR.beat; // s from that beat
-      if (!b.counted && tNow >= S.at && S.tapCD <= 0 && recent < 2) { out.act = 'tap'; S.tapCD = 0.3; }
-      return out;
+      let best = P.lane, v = cost(P.lane); for (const l of [P.lane - 1, P.lane + 1]) if (l >= 0 && l < 3) { let c = cost(l); const l2 = l + (l - P.lane); if (l2 >= 0 && l2 < 3) c = Math.min(c, cost(l2) + 0.3 + Math.max(0, c - 1) * 0.6); if (c < v - 0.2) { v = c; best = l; } }
+      if (best !== P.lane) tap(best < P.lane ? 'up' : 'down'); return out;
     },
   });
 })();

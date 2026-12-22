@@ -1,6 +1,6 @@
 /* Pip & Bo - World 34: the places along the sea road, and what stands in the water there (part of NORSE, sea-art.js).
      NORSE.scenes()          makes the backdrops 'w34gold' (the fjord at evening), 'w34open' (sunset at sea), 'w34fog' (moonlit
-                             fog between sea stacks), 'w34storm', 'w34moon' (northern lights, a huge moon, the way home) (once)
+                             fog between sea stacks), 'w34storm', 'w34ice', 'w34moon' (northern lights, a huge moon, the way home) (once)
      NORSE.LIGHT             the light of each of them, for Lumen.look
      NORSE.belly(t, rise)    inside the serpent, over the whole screen; NORSE.ribs(t, rise, [x, w]) the ribs close to the lens
                              (they turn to glass over the ship: its middle and half width on the screen)
@@ -12,6 +12,7 @@
 (() => {
   const N = NORSE, TAU = Math.PI * 2, add = N.add, rgba = (c, a) => rgbaOf(hexOf(c), a);
   N.LIGHT = {
+    ice: { day: 1, dayCol: '#f4fbff', sun: [250, 200], sunCol: '#fff6dc', rays: 0.24, mist: 0, haze: 0.02, rim: 0.7, bloom: 0.24, sat: 1.12, shadowTint: '#1c3a6a' },
     gold: { day: 1, dayCol: '#fff0d4', sun: [700, 262], sunCol: '#ffd27a', rays: 0.42, mist: 0, haze: 0.03, rim: 0.72, bloom: 0.28, sat: 1.14, shadowTint: '#2a2448' },
     open: { day: 0.98, dayCol: '#ffe4d0', sun: [640, 300], sunCol: '#ff9a5a', rays: 0.4, mist: 0, haze: 0.03, rim: 0.8, bloom: 0.3, sat: 1.16, shadowTint: '#2a1c48' },
     fog: { day: 0.78, dayCol: '#c4e4f0', sun: [300, 130], sunCol: '#d8f4ff', rays: 0.16, mist: 0.12, mistCol: '#9fc8d4', haze: 0.05, rim: 0.7, bloom: 0.36, sat: 1.1, shadowTint: '#0c1c38' },
@@ -103,6 +104,15 @@
         { par: 0.12, w: 1.8, blur: 0.3, paint(c, w, h, R, p) { for (const [u, H2, s] of [[0.12, 150, 3], [0.18, 90, 5], [0.72, 120, 7]]) p(u * w, 120, X => wall(c, X, 392, 120, H2, ['#3a3560', '#5a4a72', '#c87a78', '#ffb48a'], s)); sea(c, w, h, 388, ['#c88a80', '#4a6a8a', '#22507a'], '#ffd89a', R, 0.42, 300); } },
       ],
     });
+    Backdrop.scene('w34ice', {
+      sky(c, w, h) { B.sky(c, w, h, [[0, '#1f62a8'], [0.3, '#5cb0dc'], [0.5, '#b4e4f0'], [0.62, '#fff4e0'], [1, '#d4f0f4']], { sun: [250, 250, 34, '#fffbe4'], seed: 84, streaks: 12 }); },
+      clouds: { n: 6, y: [60, 210], w: [140, 340], speed: 10, par: 0.04, pal: { lite: '#ffffff', mid: '#d4ecf6', dark: '#8ab8d8' } },
+      layers: [
+        { par: 0.04, w: 1.5, blur: 0.7, paint(c, w, h, R) { B.range(c, w, h, { base: 366, amp: 190, n: 8, col: '#7fb0d4', lite: '#ffffff', dark: '#5a90c0', haze: '#d4ecf6', snow: '#ffffff', snowTo: 0.9, seed: 29 }); sea(c, w, h, 356, ['#e4f8fa', '#8fd0dc', '#4f9cc0'], '#ffffff', R, 0.2, 300); } },
+        { par: 0.1, w: 1.8, blur: 0.3, paint(c, w, h, R, p) { const q = ['#4f9cc8', '#8fd4e8', '#dcf8fc', '#ffffff']; for (const [u, W2, H2, s] of [[0.06, 330, 120, 13], [0.24, 300, 150, 15], [0.38, 160, 92, 17], [0.6, 340, 134, 19], [0.78, 300, 172, 21], [0.94, 220, 110, 23]]) p(u * w, W2, X => { wall(c, X, 392, W2, H2, q, s); for (let i = 0; i < 9; i++) { const x = X + R(-0.42, 0.42) * W2, y = 392 - H2 * R(0.1, 0.7); c.strokeStyle = 'rgba(40,120,170,0.55)'; c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(-6, 6), y + R(16, 40)); c.stroke(); } }); sea(c, w, h, 390, ['#c8f0f4', '#6fc0d4', '#3a86b0'], '#ffffff', R, 0.22, 260); } },
+        { par: 0.22, w: 2, paint(c, w, h, R, p) { for (const [u, k, s] of [[0.1, 0, 0.62], [0.33, 2, 0.5], [0.56, 1, 0.7], [0.84, 2, 0.62]]) p(u * w, 170, X => { c.save(); c.translate(X, 436); c.scale(s, s); N.P['berg' + k].paint(c, S); c.restore(); }); sea(c, w, h, 436, ['#a4e0ea', '#4fa4c4', '#2f78a8'], '#ffffff', R, 0.24, 200); } },
+      ],
+    });
     // the fog: sea stacks behind sea stacks, each paler than the one before it
     const stacks = (c, w, y, R, p, n, hh, q) => { for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.8)) / n * w, H2 = R(hh * 0.4, hh), W2 = H2 * R(0.26, 0.42) + 26; p(x, W2, X => { const RR = B.rng(i + n); wall(c, X, y, W2, H2, q, i + n * 3); for (let k = 0; k < 4; k++) B.tree(c, X + (k - 1.5) * W2 * 0.12, y - H2 + 5, 14 + RR(0, 20), { leaf: tMix(q[0], '#2f5a5a', 0.4), trunk: q[0] }, k + i, 'pine'); }); } };
     const mist = (c, w, h, y, col, seed, a = 0.3) => { const R = B.rng(seed); for (let i = 0; i < 70; i++) { const X = R(0, w), Y = R(y, y + 90), r = R(50, 150); for (const q of [X - w, X, X + w]) { const g = c.createRadialGradient(q, Y, 0, q, Y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(q - r, Y - r, r * 2, r * 2); } } };
@@ -131,6 +141,14 @@
         { par: 0.11, w: 1.8, blur: 0.3, paint(c, w, h, R, p) { const q = ['#142e62', '#234a80', '#5a94c0', '#d4ecff']; for (const [u, W2, H2, s] of [[0.06, 240, 210, 3], [0.2, 170, 130, 5], [0.7, 220, 170, 7], [0.86, 280, 240, 9]]) p(u * w, W2, X => { wall(c, X, 392, W2, H2, q, s, { fall: s === 9 ? 1 : 0 }); for (let i = 0; i < 12; i++) B.tree(c, X + (i - 6) * W2 * 0.07, 394, 14 + i * 5 % 18, { leaf: '#1f4a70', trunk: '#142c50' }, i, 'pine'); }); sea(c, w, h, 390, ['#6aa8d0', '#2f629c', '#163c74'], '#eefaff', R, 0.43, 320); for (const u of [0.34, 0.45, 0.56]) p(u * w, 60, X => village(c, X, 398, 0.14, true)); } },
       ],
     });
+  };
+
+  /* ---------- a village on the shore: its pier's middle at x, the boards at y, the land on the side d; torches when it is night ---------- */
+  N.shore = (x, y, t, d, night) => {
+    const X = q => x + q * d; ctx.save(); ctx.fillStyle = night ? '#1f4a52' : '#6f9a4c'; const g = ctx.createLinearGradient(0, y - 120, 0, y + 200); g.addColorStop(0, night ? '#3f8a6a' : '#9ac85a'); g.addColorStop(0.24, night ? '#2a5a58' : '#5f8a48'); g.addColorStop(1, night ? '#16304a' : '#4a4a3a'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X(60), y + 320); ctx.lineTo(X(110), y + 20); ctx.quadraticCurveTo(X(210), y - 70, X(420), y - 78); ctx.quadraticCurveTo(X(800), y - 110, X(1700), y - 130); ctx.lineTo(X(1700), y + 320); ctx.fill();
+    for (const [q, dy, s] of [[430, -76, 1.1], [820, -104, 1.35], [1230, -118, 1.1]]) { N.put('hall', X(q), y + dy, { s }); if (night) Lumen.lamp(X(q), y + dy - 30, 190, '#ffc46a', 0.7); } for (const q of [250, 330, 560, 640, 1010]) N.put('crew' + (Math.round(q / 10) % 5) + 'joy', X(q), y - 72 - q * 0.03 - Math.abs(Math.sin(t * 6 + q)) * 12, { s: 1.2 });
+    for (let i = 0; i < 9; i++) N.put('crew' + i * 3 % 5 + 'joy', X(-250 + i * 58), y - 18 - Math.abs(Math.sin(t * 6.4 + i * 1.3)) * 14, { s: 1.24, flip: d > 0 }); N.put('pier', x, y); for (const q of [-300, 300, 160, 520, 700]) { const Y = q === 160 ? y - 40 : q > 300 ? y - 86 : y - 52; if (q > 300 || q === 160) { ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(X(q), Y + 40); ctx.lineTo(X(q), Y); ctx.stroke(); } if (night || q < 200) N.fire(X(q), Y + 2, 0.8, t, night ? 1 : 0.4); }
+    ctx.fillStyle = '#c8372c'; for (let i = 0; i < 12; i++) { const a = X(-300 + i * 50), Y = y - 60 + Math.sin(i / 11 * 3.14) * 22; ctx.fillStyle = ['#e8583c', '#ffd447', '#4fb8a0'][i % 3]; ctx.beginPath(); ctx.moveTo(a - 12, Y - 4); ctx.lineTo(a + 12, Y - 4); ctx.lineTo(a, Y + 16 + Math.sin(t * 5 + i) * 2); ctx.fill(); } ctx.restore();
   };
 
   /* ---------- inside the serpent ---------- */

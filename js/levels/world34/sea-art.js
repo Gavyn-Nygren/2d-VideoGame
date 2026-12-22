@@ -48,11 +48,11 @@ const NORSE = (() => {
   // the picture bent along h(x), column by column. Every column sits on whole pixels of the screen, so none of them show
   A.water = (name, side, h, o = {}) => {
     const tex = A.sea(name)[side], m = ctx.getTransform(), k = m.a, step = Math.max(8, Math.round(14 * k)), V = Cam.view(), w = canvas.width, dy = o.dy || 0, sc = o.sc || 1, off = (o.t || 0) * (o.v || 0), x0 = o.x0 === undefined ? -1e9 : o.x0, x1 = o.x1 === undefined ? 1e9 : o.x1;
-    ctx.save(); if (o.a !== undefined) ctx.globalAlpha = o.a; void V;
+    const cut = o.cut ? Math.min(TH, o.cut / sc) : TH; ctx.save(); if (o.a !== undefined) ctx.globalAlpha = o.a;
     for (let X = 0; X < w; X += step) {
       const a = (X - m.e) / k, b = (X + step - m.e) / k; if (b < x0 || a > x1) continue; const ya = h(a) + dy, yb = h(b) + dy, sx = ((((a + off) / sc) % TW) + TW) % TW, sw = Math.min(step / k / sc, TW - sx);
-      ctx.setTransform(1, (yb - ya) * k / step, 0, 1, X, ya * k + m.f); ctx.drawImage(tex, sx, 0, sw, TH, 0, 0, step, TH * sc * k);
-      if (ya + TH * sc < V.y + V.h) { ctx.fillStyle = tMix(A.PAL[name].deep, '#050a1c', 0.4); ctx.fillRect(0, TH * sc * k - 1, step, Math.max(0, (V.y + V.h - ya - TH * sc) * k + 60)); }
+      ctx.setTransform(1, (yb - ya) * k / step, 0, 1, X, ya * k + m.f); ctx.drawImage(tex, sx, 0, sw, cut, 0, 0, step, cut * sc * k);
+      if (o.cut) continue; if (ya + TH * sc < V.y + V.h) { ctx.fillStyle = tMix(A.PAL[name].deep, '#050a1c', 0.4); ctx.fillRect(0, TH * sc * k - 1, step, Math.max(0, (V.y + V.h - ya - TH * sc) * k + 60)); }
     }
     ctx.restore();
   };
@@ -147,10 +147,10 @@ const NORSE = (() => {
       // ropes, the mast, the sail on its yard
       ctx.strokeStyle = 'rgba(58,34,20,0.85)'; ctx.lineWidth = 1.8; ctx.beginPath(); for (const X of [-166, 164]) { ctx.moveTo(0, -262); ctx.lineTo(X, A.rail(X)); } for (const X of [-60, 60]) { ctx.moveTo(0, -250); ctx.lineTo(X, A.rail(X) - 8); } ctx.stroke();
       ctx.fillStyle = '#4a2612'; ctx.fillRect(-6.5, -268, 13, 226); ctx.fillStyle = '#a8703e'; ctx.fillRect(-4.5, -268, 9, 226); ctx.fillStyle = '#e0a868'; ctx.fillRect(1.6, -268, 2, 226);
-      const yy = -246 + (1 - f) * 34; ctx.save(); ctx.translate(0, yy); ctx.transform(1, 0, (0.05 + wind * 0.03) * f + (o.skew || 0), 1, 0, 0); A.put('sail-' + (o.cloth || 'red'), 0, 3, { sy: Math.max(0.17, f) * (1 + wind * 0.02) }); if (o.torn) { ctx.fillStyle = 'rgba(20,24,50,0.8)'; ctx.beginPath(); ctx.moveTo(-30, 60); ctx.lineTo(-8, 74); ctx.lineTo(-16, 90); ctx.lineTo(6, 118); ctx.lineTo(-20, 96); ctx.lineTo(-14, 80); ctx.closePath(); ctx.fill(); } ctx.restore();
+      const yy = -246 + (1 - f) * 34; ctx.save(); ctx.translate(0, yy); if (o.glass) ctx.globalAlpha *= 1 - o.glass; ctx.transform(1, 0, (0.05 + wind * 0.03) * f + (o.skew || 0), 1, 0, 0); A.put('sail-' + (o.cloth || 'red'), 0, 3, { sy: Math.max(0.17, f) * (1 + wind * 0.02) }); if (o.torn) { ctx.fillStyle = 'rgba(20,24,50,0.8)'; ctx.beginPath(); ctx.moveTo(-30, 60); ctx.lineTo(-8, 74); ctx.lineTo(-16, 90); ctx.lineTo(6, 118); ctx.lineTo(-20, 96); ctx.lineTo(-14, 80); ctx.closePath(); ctx.fill(); } ctx.restore();
       ctx.save(); ctx.translate(0, yy); ctx.fillStyle = '#3c1f10'; rr(-106, -8, 212, 10, 5); ctx.fill(); ctx.fillStyle = '#c08a50'; rr(-104, -6.4, 208, 5, 2.5); ctx.fill(); ctx.restore(); ctx.strokeStyle = 'rgba(58,34,20,0.85)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(92, yy + 158 * f); ctx.lineTo(124, A.rail(124)); ctx.moveTo(-90, yy + 160 * f); ctx.lineTo(-128, A.rail(-128)); ctx.stroke();
       A.put('puffin' + (o.mood === 'fear' ? '!' : ''), 0, -268, { flip: o.look < 0, rot: wind * 0.1 }); if (o.pennant !== false) { ctx.fillStyle = o.flag || '#ffd447'; ctx.strokeStyle = '#4a2612'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(4, -262); for (let i = 0; i <= 8; i++) ctx.lineTo(4 + i * 7, -262 + Math.sin(i * 0.8 - t * 11) * i * 0.6 - 4 + i * 0.3); for (let i = 8; i >= 0; i--) ctx.lineTo(4 + i * 7, -262 + Math.sin(i * 0.8 - t * 11) * i * 0.6 + 6 - i * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-      if (o.crew !== false) [-96, -60, -25, 34, 72].forEach((X, i) => { const u = o.row === null || o.row === undefined ? 0 : Math.sin((o.row + i * 0.012) * TAU), j = o.mood === 'joy' ? -Math.abs(Math.sin(t * 7 + i)) * 7 : o.mood === 'fear' ? Math.sin(t * 34 + i * 2) * 1.4 : 0; A.put('crew' + i + (o.mood || 'row'), X + u * 6, A.rail(X) - 1 + j, { rot: u * 0.12, flip: (o.look || 1) < 0 }); });
+      if (o.crew !== false) [-96, -60, -25, 34, 72].forEach((X, i) => { if (i < (o.skip || 0)) return; const u = o.row === null || o.row === undefined ? 0 : Math.sin((o.row + i * 0.012) * TAU), j = o.mood === 'joy' ? -Math.abs(Math.sin(t * 7 + i)) * 7 : o.mood === 'fear' ? Math.sin(t * 34 + i * 2) * 1.4 : 0; A.put('crew' + i + (o.mood || 'row'), X + u * 6, A.rail(X) - 1 + j, { rot: u * 0.12, flip: (o.look || 1) < 0 }); });
     }
     if (o.front || both) {
       A.put('ship-hull', 0, 0); if (o.crew !== false) A.put('gangway', 0, 0); for (let i = 0; i < 8; i++) if (!o.shields || o.shields[i]) { const X = -126 + i * 36; A.put('shield' + i, X, A.rail(X) + 10, { rot: Math.sin(t * 3 + i) * 0.05 }); }

@@ -336,7 +336,7 @@ Object.assign(MODES.serpentchase, {
   shape(st) { const t = G.clock, h = this.h; return x => h(x) + 3.2 * Math.sin(x / 41 - t * 3.1) + 2 * Math.sin(x / 23 + t * 4.3); },
   draw() {
     const st = G.mst, t = G.clock, V = Cam.view(), b = st.b, n = this.name(st), hv = this.shape(st), h = this.h, see = (x, m = 300) => x > V.x - m && x < V.x + V.w + m, sh = b.y - st.lift;
-    if (V.x < 900) this.shore(st, t, 150, -1); if (see(69700, 1200)) this.shore(st, t, 69480, 1);
+    if (V.x < 900) NORSE.shore(150, SS.SL - 34, t, -1); if (see(69700, 1200)) NORSE.shore(69480, SS.SL - 34, t, 1, true);
     for (const [x, k, s] of SS.DECOR) if (see(x, 200)) NORSE.put(k, x, SS.SL - 14, { s }); if (see(6700, 420)) NORSE.put('raven', 6700, SS.SL - 20, { s: 1.12 }); if (st.haul || see(54150, 700)) this.maw(st, t);
     NORSE.water(n, 'back', hv, { dy: -13 }); Lumen.mark();
     this.deep(st, t, h); for (const e of st.ev) if (e.gl && e.up > 0 && (e.sink || 0) < 1 && see(e.x, 500)) this.loopDraw(e, t);
@@ -428,13 +428,6 @@ Object.assign(MODES.serpentchase, {
   fireworks(st, t) {
     const COL = [['#ff8a6a', '#ffd0b0'], ['#ffd447', '#fff6c8'], ['#6affc0', '#e0fff0'], ['#7ac8ff', '#e8f6ff'], ['#ff8ad8', '#ffe4f6']]; void t; for (const f of st.fw) { const [a, w] = COL[f.c]; if (f.t < 0) continue; if (f.t < f.T) { ctx.strokeStyle = w; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 0.05, f.y + 34); ctx.stroke(); FX.sparks(f.x, f.y + 20, 1, '#ffd98a', 1.57, 0.4, 120); Lumen.lamp(f.x, f.y, 90, a, 0.8); continue; }
       const u = (f.t - f.T) / 1.7, r = 230 * (1 - (1 - Math.min(1, u * 1.6)) ** 3), al = 1 - u * u; ctx.globalAlpha = al; for (let i = 0; i < 34; i++) { const ring = i % 3, A = i / 34 * 6.283 * 3 + f.c, R = r * (1 - ring * 0.3), X = f.x + Math.cos(A) * R, Y = f.y + Math.sin(A) * R + u * u * 150; ctx.strokeStyle = ring ? a : w; ctx.lineWidth = 3.4 * (1 - u * 0.5); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - Math.cos(A) * 20 * (1 - u), Y - Math.sin(A) * 20 * (1 - u) - u * 16); ctx.stroke(); if (u > 0.35 && (i * 7 + (f.t * 20 | 0)) % 5 === 0) { ctx.fillStyle = '#ffffff'; circle(X, Y, 2.8); ctx.fill(); } } ctx.globalAlpha = 1; Lumen.lamp(f.x, f.y, 420, a, 0.9 * al); }
-  },
-  // where they set out from, and where they come home to
-  shore(st, t, x, d) {
-    const y = SS.SL - 34, night = d > 0, X = q => x + q * d; ctx.save(); ctx.fillStyle = night ? '#1f4a52' : '#6f9a4c'; const g = ctx.createLinearGradient(0, y - 120, 0, y + 200); g.addColorStop(0, night ? '#3f8a6a' : '#9ac85a'); g.addColorStop(0.24, night ? '#2a5a58' : '#5f8a48'); g.addColorStop(1, night ? '#16304a' : '#4a4a3a'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X(60), y + 320); ctx.lineTo(X(110), y + 20); ctx.quadraticCurveTo(X(210), y - 70, X(420), y - 78); ctx.quadraticCurveTo(X(800), y - 110, X(1700), y - 130); ctx.lineTo(X(1700), y + 320); ctx.fill();
-    for (const [q, dy, s] of [[430, -76, 1.1], [820, -104, 1.35], [1230, -118, 1.1]]) { NORSE.put('hall', X(q), y + dy, { s }); if (night) Lumen.lamp(X(q), y + dy - 30, 190, '#ffc46a', 0.7); } for (const q of [250, 330, 560, 640, 1010]) NORSE.put('crew' + (Math.round(q / 10) % 5) + 'joy', X(q), y - 72 - q * 0.03 - Math.abs(Math.sin(t * 6 + q)) * 12, { s: 1.2 });
-    for (let i = 0; i < 9; i++) NORSE.put('crew' + i * 3 % 5 + 'joy', X(-250 + i * 58), y - 18 - Math.abs(Math.sin(t * 6.4 + i * 1.3)) * 14, { s: 1.24, flip: d > 0 }); NORSE.put('pier', x, y); for (const q of [-300, 300, 160, 520, 700]) { const Y = q === 160 ? y - 40 : q > 300 ? y - 86 : y - 52; if (q > 300 || q === 160) { ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(X(q), Y + 40); ctx.lineTo(X(q), Y); ctx.stroke(); } if (night || q < 200) NORSE.fire(X(q), Y + 2, 0.8, t, night ? 1 : 0.4); }
-    ctx.fillStyle = '#c8372c'; for (let i = 0; i < 12; i++) { const a = X(-300 + i * 50), Y = y - 60 + Math.sin(i / 11 * 3.14) * 22; ctx.fillStyle = ['#e8583c', '#ffd447', '#4fb8a0'][i % 3]; ctx.beginPath(); ctx.moveTo(a - 12, Y - 4); ctx.lineTo(a + 12, Y - 4); ctx.lineTo(a, Y + 16 + Math.sin(t * 5 + i) * 2); ctx.fill(); } ctx.restore();
   },
 
   drawTop() {
