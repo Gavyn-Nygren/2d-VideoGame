@@ -890,7 +890,7 @@ Sfx.extra.hockeyWhale = function () { this.tone(110, 1.1, 'sine', 0.09, 240); th
 
 Object.assign(LEVELS.find(l => l.name === 'Ice Hockey'), {
   recordName: 'Ice Hockey 2', big: true, cam: { zoom: 1.3, min: 0.6, leash: false }, map: GAMES.field(32, 40), match: { bestOf: 5, roundTime: 45 }, act: { label: 'shoot' },
-  legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate <kbd>F</kbd> shoot, hold: slapshot, no puck: poke', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> skate <kbd>/</kbd> shoot, hold: slapshot, no puck: poke', pad: 'stick: skate, <span data-glyph="a"></span> or' },
+  legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate <kbd>F</kbd> shoot or poke', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> skate <kbd>/</kbd> shoot or poke', pad: 'stick: skate, <span data-glyph="a"></span> or' },
   tip: 'Five rinks, from the village pond to the grand final. Put the puck in the other net!',
   howTo: ['A full slapshot catches fire and spins the goalie round.', 'Bump into the puck carrier to knock it loose.'],
 });

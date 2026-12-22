@@ -27,7 +27,7 @@ ASH.y = x => { for (const [a, b, p, q, k] of ASH.land) if (x >= a && x <= b) { c
 (() => {
   const LV = LEVELS.find(l => l.name === 'Krakatoa Ash Run'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches', 'noFalls', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
   Object.assign(LV, {
-    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Krakatoa Ash Run 2', act: { labels: ['hold: leaf', 'hold: fan'] },
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Krakatoa Ash Run 2', act: { labels: ['hold up a leaf', 'hold to fan'] },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump, boat up <kbd>S</kbd> boat down', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump, fan upwards' }, theme: { look: { day: 0.86, dayCol: '#e4dcf4', rays: 0, bloom: 0.36, vignette: 0.34, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
     tip: 'The volcano is awake and ash hides the way. Pip has the light, Bo has the wind. Get out together!',
     howTo: ['Bo’s fan clears the ash, cools lava to stone and carries Pip’s leaf. Up and fan blows upwards.', 'Pip’s lantern opens the night flowers and collects the glow bugs that Bo wakes. The leaf keeps cinders off.'],

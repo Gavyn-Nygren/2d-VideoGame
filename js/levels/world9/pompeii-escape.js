@@ -43,8 +43,8 @@ const PMP_LAND = Land.make(PMP.cols, PMP.rows, m => {
     theme: { terrain: { base: 'castle', col: '#b39a86', col2: '#94796a', deep: '#3a2630', stone: '#d0b8a0', top: 'slab', grass: '#d8c6ae', grass2: '#a58b78', under: '' }, look: { rays: 0.2, haze: 0.02, mist: 0, soft: 0.2, vignette: 0.28 } },
     tip: 'Vesuvius is awake! Get each other over the walls and down to the ship.',
     howTo: ['At a crane, one holds the winch and the other rides.', 'Heavy things need two to push.'],
-    legend: { jump: 'jump', pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', act: 'hold: wind a crane, cut a rope' },
-  }); delete LV.legend; LV.act = { label: 'hold: winch, rope' };
+    legend: { jump: 'jump', pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', act: 'wind or cut' },
+  }); delete LV.legend; LV.act = { label: 'wind or cut' };
 })();
 POOL_KINDS.pmpSea = { top: '#ffcfae', mid: '#b56f86', deep: '#3b2656', foam: '#fff1e0', drop: '#ffd8c0', a: 0.86 };
 Object.assign(Sfx.extra, {
