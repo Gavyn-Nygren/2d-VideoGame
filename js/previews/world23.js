@@ -170,89 +170,31 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 23-2 Runaway Pigs preview -----
-  // A farm field seen from above: Pip claps behind three slippery pigs, Bo swings the gate open, the pigs skid into
-  // the pen, Bo shuts it: "All in!". Loop 5 s; still at 3.3 s (pigs in, gate shut).
-  const pw23pPig = (v, x, y, o) => {
-    const ctx = v.ctx, s = o.s || 1, f = o.face || 1, run = o.run || 0, t = o.t || 0;
-    ctx.save(); ctx.translate(x, y); ctx.scale(f * s, s);
-    v.shadow(0, 8, 22);
-    // legs (trotting)
-    ctx.fillStyle = '#e48aa4';
-    for (let i = 0; i < 4; i++) { const lx = -8 + i * 5.3, sw = Math.sin(t * 22 + i * 1.7) * 2.4 * run; ctx.fillRect(lx + sw, 3, 3, 6); }
-    // body, head, ear, snout, tail
-    ctx.fillStyle = '#ffb6c8'; v.rr(-12, -8, 22, 14, 7); ctx.fill();
-    if (o.spot) { ctx.fillStyle = '#e892aa'; v.circle(-4, -3, 3.2); ctx.fill(); }
-    v.fillCircle(11, -4, 7, '#ffb6c8');
-    ctx.fillStyle = '#f496b0'; ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(13, -15); ctx.lineTo(14, -8); ctx.fill();
-    v.fillCircle(17, -3, 3.2, '#f496b0');
-    ctx.fillStyle = '#8a3a52'; ctx.fillRect(16, -4, 1.1, 1.6); ctx.fillRect(18, -4, 1.1, 1.6);
-    v.fillCircle(12, -6, 1.2, '#2b1d22');
-    ctx.strokeStyle = '#e48aa4'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-14, -4, 2.6, 0, Math.PI * 1.6); ctx.stroke();
-    ctx.restore();
-  };
+  // Pip chases a greased pig across the farm at dawn, Bo cuts it off by the hay: squeezed from both sides it pops up
+  // like soap, a balloon pig drifts by, and it lands in a hug. Loop 5.4 s; still at 2.9 s (the pop).
   definePreview('Runaway Pigs', {
-    blurb: 'One claps the slippery pigs along, one opens and shuts the gates.',
-    loop: 5,
-    still: 3.3,
+    blurb: 'Eight greased pigs, one getaway! Come at each pig from both sides and squeeze till it pops up for a hug.',
+    loop: 5.4, still: 2.86,
     draw(v, t) {
-      const ctx = v.ctx;
-      // grass with mown stripes, a dirt track
-      ctx.fillStyle = '#8fd264'; ctx.fillRect(0, 0, v.W, v.H);
-      ctx.fillStyle = '#86ca5c'; for (let i = 0; i < 9; i++) ctx.fillRect(i * 40, 0, 20, v.H);
-      ctx.fillStyle = '#e2c58c'; v.rr(-10, 92, 270, 34, 16); ctx.fill();
-      // the hedge along the top and a little red barn far away
-      ctx.fillStyle = '#4f9a42'; ctx.fillRect(0, 0, v.W, 26);
-      for (let i = 0; i < 12; i++) v.fillCircle(i * 30 + 10, 26, 13, '#5aa84c');
-      ctx.fillStyle = '#c8483c'; ctx.fillRect(26, 4, 40, 26); ctx.fillStyle = '#7e2a22';
-      ctx.beginPath(); ctx.moveTo(22, 6); ctx.lineTo(46, -8); ctx.lineTo(70, 6); ctx.fill();
-      // the pen on the right (fences and a trough)
-      const px = 250, py0 = 48, py1 = 168, gy0 = 88, gy1 = 132;
-      ctx.fillStyle = '#d9c27a'; ctx.fillRect(px, py0, v.W - px, py1 - py0);
-      ctx.fillStyle = '#a8743f';
-      ctx.fillRect(px, py0 - 3, v.W - px, 5); ctx.fillRect(px, py1 - 3, v.W - px, 5);
-      ctx.fillRect(px - 2, py0, 5, gy0 - py0); ctx.fillRect(px - 2, gy1, 5, py1 - gy1);
-      ctx.fillStyle = '#8a5a30'; v.rr(296, 80, 14, 60, 4); ctx.fill(); ctx.fillStyle = '#e8c46a'; ctx.fillRect(299, 84, 8, 52);
-      v.pill('PIG PEN', 285, 40, { size: 9, bg: '#c8483c', col: '#fff' });
-      // the gate (Bo swings it open at 0.9 s, shut at 3.0 s)
-      const open = v.ease.inOut(v.seg(t, 0.9, 1.3)) * (1 - v.ease.inOut(v.seg(t, 3.0, 3.4)));
-      const ang = open * 1.5;
-      ctx.save(); ctx.translate(px, gy0); ctx.rotate(-ang);
-      ctx.fillStyle = '#c99260'; ctx.fillRect(-2, 0, 5, gy1 - gy0); ctx.fillRect(-2, 0, 5, 4);
-      ctx.restore();
-      // Bo by the gate
-      const boX = 236, boY = 80;
-      v.hero(1, boX, boY, { s: 0.8, face: 1, mood: t > 3.3 ? 'joy' : 'happy' });
-      if (t > 0.8 && t < 1.4) v.label('Open!', boX + 6, boY - 30, 10, v.c.gold || '#ffd84a');
-      if (t > 3.0 && t < 3.6) v.label('Click!', boX + 6, boY - 30, 10, '#fff3c4');
-      // the pigs: trot right along the track, skid at the gate, end in the pen at the trough
-      const pigs = [{ y0: 100, y1: 96, d: 0, spot: true }, { y0: 116, y1: 110, d: 0.18 }, { y0: 108, y1: 124, d: 0.34, spot: true }];
-      pigs.forEach((q, i) => {
-        const k = v.ease.inOut(v.seg(t, 0.5 + q.d, 2.7 + q.d * 0.6));
-        let x = v.lerp(60 + i * 18, 270 + (i % 2) * 12, k), y = v.lerp(q.y0, q.y1, k) + Math.sin(t * 9 + i) * (k > 0 && k < 1 ? 3 : 0);
-        // a little wiggle away from Pip's clap (slippery!)
-        if (t > 1.1 && t < 1.7) x += Math.sin((t - 1.1) * 10) * 4;
-        pw23pPig(v, x, y, { s: 1, face: 1, run: k > 0 && k < 1 ? 1 : 0.2, t, spot: q.spot });
-      });
-      // Pip walks behind them and claps
-      const pk = v.ease.inOut(v.seg(t, 0.3, 2.6));
-      const pipX = v.lerp(26, 200, pk);
-      v.hero(0, pipX, 132, { s: 0.8, face: 1, mood: 'happy' });
-      for (const c0 of [0.6, 1.6]) {
-        const ck = v.seg(t, c0, c0 + 0.5);
-        if (ck > 0 && ck < 1) {
-          ctx.strokeStyle = 'rgba(255,255,255,' + (1 - ck).toFixed(2) + ')'; ctx.lineWidth = 3;
-          v.circle(pipX, 118, 10 + ck * 46); ctx.stroke();
-          v.label('CLAP!', pipX, 92, 10, '#ffffff');
-        }
-      }
-      // all in
-      if (t > 3.3 && t < 4.5) {
-        v.pill('All in!', 160, 60, { size: 16, bg: '#ffd84a', col: '#5a3a10' });
-        v.confetti(285, 60, v.seg(t, 3.3, 4.5));
-      }
-      // a soft fade over the loop's seam
-      const fade = 0.85 * Math.max(v.seg(t, 4.65, 5), 1 - v.seg(t, 0, 0.2));
-      if (fade > 0) { ctx.fillStyle = 'rgba(143,210,100,' + fade.toFixed(2) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
+      const c = v.ctx, G0 = 146, E = v.ease, run = v.clamp(t / 1.9, 0, 1), cx = E.out(run) * 150, sq = v.seg(t, 1.9, 2.3), up = v.seg(t, 2.3, 3.5), hug = t > 3.5;
+      v.scene('farm-dawn', 420 + cx, { y: 18 });
+      const pic = (k, l, w, x, y, s, p, o) => v.pic('pw23p' + k, [-l, -w * 0.9, w - l, 30], p, x, y, s, o), X = q => q - cx;
+      const g = c.createLinearGradient(0, G0 - 4, 0, 180); g.addColorStop(0, '#7cc652'); g.addColorStop(0.2, '#5aa03e'); g.addColorStop(0.24, '#9a6440'); g.addColorStop(1, '#4f3030'); c.fillStyle = g; c.beginPath(); c.moveTo(0, G0); for (let x = 0; x <= 320; x += 8) c.lineTo(x, G0 + Math.sin((x + cx) * 0.03) * 1.6); c.lineTo(320, 180); c.lineTo(0, 180); c.fill();
+      c.fillStyle = '#93dc62'; for (let i = 0; i < 60; i++) { const x = (((i * 9.7 - cx) % 340) + 340) % 340 - 10; c.beginPath(); c.moveTo(x - 1.6, G0 + 2); c.lineTo(x + Math.sin(t * 2 + i) * 1.2, G0 - 4 - (i % 3)); c.lineTo(x + 1.6, G0 + 2); c.fill(); }
+      pic('bale', 60, 120, X(372), G0 + 2, 0.46, q => FARM.bale(q, 66, 1)); pic('bale2', 60, 120, X(418), G0 + 2, 0.46, q => FARM.bale(q, 66, 4)); pic('bale3', 60, 120, X(396), G0 - 28, 0.46, q => FARM.bale(q, 66, 7));
+      pic('pump', 50, 100, X(96), G0 + 2, 0.34, q => FARM.pumpkin(q, 60)); pic('hen', 50, 100, X(188) + Math.sin(t * 2) * 3, G0 + 1, 0.5, q => FARM.hen(q, 40));
+      // the pig: runs, is squeezed, pops up spinning, lands in their arms
+      const mid = 316, pgx = t < 1.9 ? 150 + E.out(run) * 166 : mid, py = G0 - (up > 0 && up < 1 ? Math.sin(up * 3.1416) * 76 : 0) - (hug ? 13 : up >= 1 ? 13 : 13 * up), ph = Math.floor(t * 16) % 8, wow = up > 0 && !hug;
+      const pig = (k, o) => q => FARM.pig(q, 78, Object.assign({ col: 'pink' }, o));
+      c.save(); c.translate(X(pgx), py); if (wow) { c.translate(0, -16); c.rotate(up * 6.2832); c.translate(0, 16); } if (sq > 0 && up <= 0) c.scale(1 - sq * 0.24, 1 + sq * 0.22);
+      if (t < 1.9) v.pic('pw23prun' + ph, [-80, -122, 90, 14], pig('r', { run: 1, ph: ph / 8, mood: 'wow' }), 0, 0, 0.5); else v.pic('pw23p' + (hug ? 'hap' : 'wow'), [-80, -122, 90, 14], pig('w', { mood: hug ? 'happy' : 'wow' }), 0, 0, 0.5); c.restore();
+      // Pip chases, Bo cuts it off and slides in on their belly
+      const px = t < 1.9 ? 92 + E.out(run) * 188 : mid - 34 + sq * 4 - (up > 0 && !hug ? 4 : 0), bx = t < 1.2 ? 470 : v.lerp(470, mid + 36, E.out(v.seg(t, 1.2, 2.0))) + (sq > 0 ? -4 * sq : 0);
+      v.hero(0, X(px), G0 - (t < 1.9 ? Math.abs(Math.sin(t * 9)) * 4 : hug ? Math.abs(Math.sin(t * 7)) * 3 : 0), { s: 0.8, face: 1, mood: hug ? 'joy' : t < 1.9 ? 'grit' : 'wow', run: t < 1.9 });
+      v.hero(1, X(bx), G0 - (hug ? Math.abs(Math.sin(t * 7 + 1)) * 3 : 0), { s: 0.8, face: -1, mood: hug ? 'joy' : t < 2 ? 'grit' : 'wow', run: t < 2 });
+      if (t < 2) for (let i = 0; i < 5; i++) { const k = (t * 3 + i / 5) % 1; v.fillCircle(X(px) - 10 - k * 26, G0 - 3 - k * 9, 2 + k * 3.4, 'rgba(230,200,150,' + (0.5 * (1 - k)) + ')'); }
+      if (up > 0 && up < 0.6) { v.label('POP!', X(mid) - 74, G0 - 84, 17, '#ffe27a'); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = 12 + up * 58; v.star(X(mid) + Math.cos(a) * r, G0 - 22 + Math.sin(a) * r * 0.7, 3.4 * (1 - up), '#fff6c8', a); } }
+      if (hug) for (let i = 0; i < 4; i++) { const k = v.clamp((t - 3.5 - i * 0.16) / 1.4, 0, 1), x = X(mid) + (i - 1.5) * 17 + Math.sin(k * 6 + i) * 4, y = G0 - 52 - k * 44; if (k > 0 && k < 1) { c.save(); c.globalAlpha = 1 - k; c.translate(x, y); c.fillStyle = '#ff5f8a'; c.beginPath(); c.moveTo(0, 5); c.bezierCurveTo(-9, -2, -4, -8, 0, -3); c.bezierCurveTo(4, -8, 9, -2, 0, 5); c.fill(); c.restore(); } }
     },
   });
   // ----- END 23-2 Runaway Pigs preview -----

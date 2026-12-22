@@ -108,6 +108,8 @@ const SEA = {
   stick(p) { const i = p.input, x = (i.right ? 1 : 0) - (i.left ? 1 : 0), y = (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0), d = x && y ? 0.7071 : 1; return [x * d, y * d]; },
   pressed(p) { if (!p.pendingAct) return false; p.pendingAct = false; return true; },
   // hide the two real players while a level paints them itself (call with true at the start of draw, false in drawTop)
+  // draws a backdrop as if the level ended at height `y`: for levels that go down a long way, so its hills stay on the horizon
+  horizon(y, fn) { const m = Cam.mapH; Cam.mapH = () => y; try { fn(); } finally { Cam.mapH = m; } },
   veil(on) { const st = G.mst; if (on) { st._al = G.players.map(p => p.alive); for (const p of G.players) p.alive = false; } else if (st._al) { G.players.forEach((p, k) => { p.alive = st._al[k]; }); st._al = null; } },
   hero(id, x, y, o = {}) { const p = G.players[id], q = Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: true, stun: 0, face: 1 }, o); ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.scale) ctx.scale(o.scale, o.scale); drawPlayer(q); ctx.restore(); },
 };

@@ -11,7 +11,7 @@ const SLKDraw = {
   },
   back(st) {
     if (!st || !st.e) return false; const N = ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'], r = Math.max(0, st.room), w = st.sc || (st.sc = N.map((q, i) => i === r ? 1 : 0)), k = clamp((G.clock - (st.scT || G.clock)) * 1.6, 0, 1); st.scT = G.clock;
-    if (w[r] < 1) w[r] = Math.min(1, w[r] + k); let lo = r; while (lo > 0 && w[r] < 1 && w[lo] < 1) lo--; for (let i = lo; i <= r; i++) if (w[i] > 0) { ctx.save(); if (i > lo) ctx.globalAlpha = w[i]; Backdrop.draw(N[i]); ctx.restore(); } return true;
+    if (w[r] < 1) w[r] = Math.min(1, w[r] + k); let lo = r; while (lo > 0 && w[r] < 1 && w[lo] < 1) lo--; const y = Math.max(st.e[0].y, st.e[1].y) * 0.4 + (st.hy = st.hy === undefined ? st.e[0].y : st.hy + ((st.e[0].y + st.e[1].y) / 2 - st.hy) * 0.06) * 0.6; SEA.horizon(y + 190, () => { for (let i = lo; i <= r; i++) if (w[i] > 0) { ctx.save(); if (i > lo) ctx.globalAlpha = w[i]; Backdrop.draw(N[i]); ctx.restore(); } }); return true;
   },
 
   // ---------- the coil between the two
