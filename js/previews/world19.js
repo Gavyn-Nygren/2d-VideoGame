@@ -4,104 +4,32 @@
 
 if (typeof definePreview === 'function') {
   // ----- BEGIN 19-1 Train Heist Hop preview -----
-  // Bo jumps the wide gap first, Pip tosses the gold sack over, Bo catches it, Pip hops across and they cheer.
-  const pw19heistRoof = 112;
-  const pw19heistSack = (v, x, y, rot, s) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s || 1, s || 1);
-    c.fillStyle = '#c9a36a'; c.beginPath(); c.moveTo(-5, -7); c.quadraticCurveTo(-11, 2, -9, 8); c.quadraticCurveTo(0, 11, 9, 8); c.quadraticCurveTo(11, 2, 5, -7); c.closePath(); c.fill();
-    c.strokeStyle = '#8a6a3a'; c.lineWidth = 1.4; c.stroke();
-    c.fillStyle = '#ffd34a'; v.circle(-3, -9, 3); c.fill(); v.circle(3, -10, 2.6); c.fill();
-    c.strokeStyle = '#7a5228'; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, -6); c.lineTo(6, -6); c.stroke();
-    v.star(0, 2, 3.4, '#b9850f');
-    c.restore();
-  };
-  const pw19heistBack = (v, t) => {
-    const c = v.ctx;
-    const g = c.createLinearGradient(0, 0, 0, 180);
-    g.addColorStop(0, '#f6b86a'); g.addColorStop(0.55, '#fbd99a'); g.addColorStop(1, '#f2c48a');
-    c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-    v.fillCircle(250, 52, 30, 'rgba(255,240,190,0.55)'); v.fillCircle(250, 52, 18, '#fff1b8');
-    // far mesas: repeat every 160 px, slide 160 px per 6 s loop
-    const off = (t / 6) * 160;
-    c.fillStyle = '#d98a5a';
-    for (let k = -1; k < 3; k++) {
-      const x = k * 160 - off;
-      c.beginPath(); c.moveTo(x + 10, 120); c.lineTo(x + 24, 78); c.lineTo(x + 70, 78); c.lineTo(x + 82, 120); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(x + 100, 120); c.lineTo(x + 108, 96); c.lineTo(x + 130, 96); c.lineTo(x + 140, 120); c.closePath(); c.fill();
-    }
-    c.fillStyle = '#e8b27a'; c.fillRect(0, 118, 320, 62);
-    // telegraph poles every 80 px, 480 px per loop
-    const po = (t * 80) % 80;
-    for (let x = -po; x < 340; x += 80) { v.line(x, 132, x, 92, '#7a5034', 2.4); v.line(x - 7, 96, x + 7, 96, '#7a5034', 2); }
-    c.strokeStyle = 'rgba(90,60,40,0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 97); c.lineTo(320, 97); c.stroke();
-    // track
-    c.fillStyle = '#9a6e4a'; c.fillRect(0, 160, 320, 4);
-    c.fillStyle = '#6b4a30';
-    const so = (t * 120) % 16;
-    for (let x = -so; x < 330; x += 16) c.fillRect(x, 164, 9, 4);
-    c.fillStyle = '#d9a46e'; c.fillRect(0, 168, 320, 12);
-  };
-  const pw19heistCar = (v, x0, x1, col, label, t) => {
-    const c = v.ctx, R = pw19heistRoof;
-    c.fillStyle = col; v.rr(x0, R, x1 - x0, 38, 3); c.fill();
-    c.fillStyle = '#5a3420'; c.fillRect(x0 - 2, R - 3, x1 - x0 + 4, 5);
-    c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(x0, R + 30, x1 - x0, 8);
-    c.fillStyle = '#ffe6a8';
-    for (let wx = x0 + 12; wx < x1 - 18; wx += 26) { v.rr(wx, R + 9, 14, 11, 2); c.fill(); }
-    if (label) v.text(label, (x0 + x1) / 2, R + 32, 6, '#fff1c4', 'center');
-    for (const wx of [x0 + 18, x0 + 36, x1 - 36, x1 - 18]) {
-      v.fillCircle(wx, 156, 7, '#3a2a22'); v.fillCircle(wx, 156, 2.4, '#c9a36a');
-      const a = t * Math.PI * 2;
-      v.line(wx + Math.cos(a) * 6, 156 + Math.sin(a) * 6, wx - Math.cos(a) * 6, 156 - Math.sin(a) * 6, '#c9a36a', 1.4);
-    }
-  };
+  // Bo clears the wide gap, the gold sack flies after, Pip lands on a raccoon, and a bridge beam sweeps over: duck!
   definePreview('Train Heist Hop', {
-    blurb: 'Jump the train gaps and toss the gold sack to your partner!',
-    loop: 6,
-    still: 3.3,
+    blurb: 'Raccoons stole the gold and the whole train. Hop the roofs, toss the sack over the wide gaps, and beat Ringtail Rex.',
+    loop: 6.6, still: 2.3,
     draw(v, t) {
-      const R = pw19heistRoof, e = v.ease;
-      pw19heistBack(v, t);
-      // couplers, then the two cars with a wide gap 150..196
-      v.line(150, 146, 196, 146, '#3a2a22', 3);
-      pw19heistCar(v, -20, 150, '#b8462e', 'GULCH LINE', t);
-      pw19heistCar(v, 196, 340, '#3f6fa8', 'EXPRESS', t);
-      // Bo: run to the edge, leap the gap, turn and wait; then cheer
-      const kb1 = v.seg(t, 0.2, 1.0), kb2 = v.seg(t, 1.0, 1.65);
-      let bx = v.lerp(70, 138, e.inOut(kb1)), by = R, bf = 1, bmood = 'happy', bsq = 0;
-      if (t >= 1.0) { bx = v.lerp(138, 226, kb2); by = R + v.hop(kb2, 34); }
-      if (t >= 1.65) { bf = -1; bsq = t < 1.8 ? 0.25 : 0; }
-      const kt = v.seg(t, 2.5, 3.25);
-      if (t >= 2.6 && t < 3.25) bmood = 'wow';
-      if (t >= 3.25) { bmood = 'joy'; bsq = t < 3.4 ? 0.2 : 0; }
-      // Pip: walks to the edge with the sack, winds up, tosses; then hops across (no sack: full jump)
-      const kp1 = v.seg(t, 1.2, 2.1), kp2 = v.seg(t, 3.5, 4.1);
-      let px = v.lerp(40, 128, e.inOut(kp1)), py = R, psq = 0, pmood = 'happy';
-      if (t >= 2.1 && t < 2.5) { psq = 0.3 * v.seg(t, 2.1, 2.45); pmood = 'grit'; }
-      if (t >= 3.5) { px = v.lerp(128, 200, kp2); py = R + v.hop(kp2, 40); pmood = 'joy'; }
-      const cheer = v.seg(t, 4.2, 6);
-      if (t >= 4.2) { py = R + v.hop(v.phase(t, 0.6), 7); by = R + v.hop(v.phase(t, 0.6, 0.3), 7); }
-      v.shadow(px, R, 18); v.shadow(bx, R, 18);
-      v.hero(1, bx, by, { face: bf, sq: bsq, mood: bmood });
-      v.hero(0, px, py, { face: 1, sq: psq, mood: pmood });
-      // the sack: on Pip's back, in the air, then held up by Bo
-      if (t < 2.5) pw19heistSack(v, px - 13, py - 15, -0.3, 1);
-      else if (t < 3.25) {
-        const arc = k => R - 26 - 70 * 4 * k * (1 - k) + k * 6;
-        // dotted aim arc fades as it flies
-        v.ctx.globalAlpha = 0.5 * (1 - kt);
-        for (let k = 0.1; k < 1; k += 0.1) v.fillCircle(v.lerp(136, 222, k), arc(k), 1.5, '#fff6d8');
-        v.ctx.globalAlpha = 1;
-        pw19heistSack(v, v.lerp(136, 222, kt), arc(kt), kt * 9, 1.1);
-      } else pw19heistSack(v, bx, by - 40 + (t < 3.4 ? 3 : 0), 0, 1.1);
-      if (t >= 3.25 && t < 4.2) { v.sparkle(bx, by - 42, v.seg(t, 3.25, 3.9)); v.label('Nice catch!', bx, by - 58, 11, '#ffd34a'); }
-      if (t >= 0.25 && t < 1.0) v.bubble('Jump first!', 112, 74);
-      if (t >= 1.8 && t < 2.45) v.bubble('Toss it!', 222, 72);
-      if (t >= 4.2) {
-        v.confetti(213, 70, cheer);
-        v.pill('All aboard the gold!', 160, 34, { size: 12, align: 'center' });
-      }
+      const c = v.ctx, K = 0.46, R = 96, e = v.ease.inOut, roll = t * 300, L = v.lerp, sg = (a, b) => v.seg(t, a, b);
+      const bx = t < 1 ? L(170, 300, sg(0, 0.95)) : t < 1.7 ? L(300, 505, sg(1, 1.7)) : L(505, 640, e(sg(1.8, 2.3)) * 0.25 + sg(4.4, 6.6) * 0.75 + 0), by = Math.sin(sg(1, 1.7) * Math.PI) * 118, px = t < 3.4 ? L(110, 296, sg(0, 1.35)) + (t > 2.5 ? L(0, 200, sg(2.5, 3.2)) : 0) : L(496, 632, sg(3.5, 4.05)) - 60 * e(sg(4.1, 4.4)) + 60 * sg(4.5, 6.6), py = Math.sin(sg(2.5, 3.2) * Math.PI) * 118 + (t > 3.5 && t < 4.05 ? Math.sin(sg(3.5, 4.05) * 2.7) * 90 : 0) + Math.sin(sg(4.06, 4.42) * Math.PI) * 40, cam = L(250, 590, e(sg(0.6, 4.4))) + 40 * sg(4.4, 6.6), X = x => 160 + (x - cam) * K;
+      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#6a5cae'); g.addColorStop(0.5, '#f39a76'); g.addColorStop(1, '#ffd28a'); c.fillStyle = g; c.fillRect(-10, -10, 340, 200); v.glow(226, 74, 80, '#ffd890', 0.8); c.fillStyle = '#fff0b8'; v.circle(226, 74, 14); c.fill();
+      const far = (key, w, p, y, k, fn) => { for (let x = -((roll * p + cam * 0.3 * p) % (w * k)) - 6; x < 330; x += w * k) v.pic(key, [0, -280, w, 60], fn, x, y, k); };
+      far('thPv1', 1100, 0.05, 150, 0.5, q => { for (const [x, w, h, s] of [[110, 200, 190, 3], [400, 250, 230, 8], [680, 70, 220, 5], [920, 230, 170, 11]]) West.mesa(q, x, 0, w, h, s); });
+      far('thPv2', 900, 0.24, 196, 0.6, q => { for (const [x, w, h, s] of [[90, 130, 170, 21], [480, 200, 130, 24], [790, 90, 190, 27]]) West.mesa(q, x, 0, w, h, s); });
+      for (let i = 0; i < 9; i++) { const x = i * 58 - (roll % 58); v.pic('thPvB', [-85, -14, 85, 130], q => West.bent(q, 110), x, R + 90, K); } c.fillStyle = '#6b4030'; c.fillRect(-10, R + 88, 340, 5); c.fillStyle = '#e8d8ec'; c.fillRect(-10, R + 86, 340, 1.6);
+      // the gate that sweeps by
+      const gx = L(420, -110, sg(4.75, 5.7)), gate = t > 4.75 && t < 5.7; if (gate) v.pic('thPvG', [-45, -70, 45, 230], THA.portal, gx + 5, R - 5, K);
+      const car = (x, w, kind, i) => { if (X(x + w) < -10 || X(x) > 330) return; v.pic('thPvC' + kind, [-14, -30, w + 14, 184], q => THA.car[kind](q, w, i), X(x), R, K); for (const wx of [26, 78, w - 78, w - 26]) { c.save(); c.translate(X(x + wx), R + 169 * K); c.rotate(roll * 0.1); v.pic('thPvW', [-21, -21, 21, 21], THA.wheel, 0, 0, K); c.restore(); } };
+      for (const [a, b] of [[330, 450], [780, 840]]) { c.fillStyle = '#33263e'; c.fillRect(X(a) - 2, R + 150 * K, (b - a) * K + 4, 4); } car(0, 330, 'box', 0); car(450, 330, 'stock', 0); car(840, 330, 'coach', 0);
+      // the raccoon
+      if (t > 2.9 && t < 4.9) { const hit = t - 4.05, x = hit < 0 ? L(752, 632, sg(3.1, 4.05)) : 632 + hit * 260, y = hit < 0 ? -90 * (1 - v.ease.out(sg(2.9, 3.15))) : 40 * hit * 4 - 420 * hit * hit; c.save(); c.translate(X(x), R - y * K); if (hit > 0) c.rotate(hit * 11); c.scale(-0.86, 0.86); v.game(() => THA.coon(t, { col: 1, run: hit < 0 ? t * 16 : 0, panic: hit > 0, dizzy: hit > 0, air: hit > 0 })); c.restore(); }
+      const duck = sg(4.95, 5.1) - sg(5.5, 5.65), hold = (id, x, y) => v.pic('thPvS', [-25, -27, 25, 23], THA.sack, X(x) - 7, R - y * K - 13 + duck * 4, 0.52, { rot: -0.3 }), u = sg(1.95, 2.55);
+      if (t < 1.95) hold(0, px, py); if (t >= 2.55) hold(1, bx, by);
+      v.hero(0, X(px), R - py * K, { s: 0.94, face: 1, sy: 1 - duck * 0.4, vx: t < 1.35 || t > 4.6 ? 120 : 0, air: py > 3, mood: t > 1.9 && t < 2.6 ? 'fierce' : t > 4 && t < 4.7 ? 'joy' : duck > 0.3 ? 'scared' : 'happy', hands: t > 1.7 && t < 1.95 ? [[-12, -26], [2, -30]] : t >= 1.95 && t < 2.3 ? [[10, -24], [17, -20]] : undefined });
+      v.hero(1, X(bx), R - by * K, { s: 0.94, face: t > 1.75 && t < 2.7 ? -1 : 1, sy: 1 - duck * 0.4, vx: t < 0.95 || t > 4.6 ? 120 : 0, air: by > 3, mood: u > 0 && u < 1 ? 'wow' : t > 3.1 && t < 4 ? 'scared' : duck > 0.3 ? 'scared' : 'joy', hands: u > 0 && u < 1 ? [[-15, -26], [8, -28]] : undefined });
+      if (u > 0 && u < 1) v.pic('thPvS', [-25, -27, 25, 23], THA.sack, X(L(300, 515, u)), R - 14 - Math.sin(u * Math.PI) * 44, 0.58, { rot: u * 9 });
+      if (gate) v.pic('thPvF', [-60, -74, 60, 16], THA.beamFront, gx, R - 8, K);
+      if (t > 2.55 && t < 3.2) v.label('Caught!', X(bx) + 4, R - 48, 14, '#ffd447'); if (t > 4.05 && t < 4.6) { v.label('Shoo!', X(640), R - 52, 15, '#ffd447'); if (t < 4.3) v.sparkle(X(632), R - 12, (t - 4.05) * 3.6); } if (t > 4.7 && t < 5.2) v.label('Duck!', 160, 34, 20, '#ffffff');
+      const n = v.seg(t, 6.2, 6.45) - v.seg(t, 6.5, 6.6) * 0; if (n > 0) { c.fillStyle = `rgba(40,16,50,${n})`; c.fillRect(-10, -10, 340, 200); }
     },
   });
   // ----- END 19-1 Train Heist Hop preview -----

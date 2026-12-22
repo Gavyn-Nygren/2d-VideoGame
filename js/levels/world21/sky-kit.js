@@ -53,7 +53,7 @@ const SkyVista = {
       o.globalCompositeOperation = 'source-atop';
       if (K.shade[1] > 0.01) { o.fillStyle = rgbaOf(K.shade[0], K.shade[1]); o.fillRect(0, 0, W, H); }
       const far = 1 - i / Math.max(1, n), f = K.fog * far, hg = o.createLinearGradient(0, H * 0.25, 0, H); hg.addColorStop(0, rgbaOf(K.haze, f * 0.55)); hg.addColorStop(1, rgbaOf(K.haze, Math.min(1, f * 1.25))); o.fillStyle = hg; o.fillRect(0, 0, W, H);
-      ctx.save(); const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.drawImage(oc, 0, 0); ctx.restore();
+      ctx.save(); const m = ctx.getTransform(), k = Math.abs(m.e) + Math.abs(m.f) > 1 ? 0.012 : 0; ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.drawImage(oc, -k * oc.width, -k * oc.height, oc.width * (1 + 2 * k), oc.height * (1 + 2 * k)); ctx.restore(); // (a hair larger while the picture shakes, so its edges never show)
     });
   },
 };
