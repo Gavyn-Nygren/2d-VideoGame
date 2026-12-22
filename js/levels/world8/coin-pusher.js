@@ -131,7 +131,7 @@ function coinSync(st) { for (const s of st.pl) { const p = G.players[s.k]; p.x =
 MODES.coin = {
   rand: Math.random, testTwist: null, testOver: null,
   setup(st) {
-    const z = () => [0, 0]; st.stat = { coins: z(), best: z(), bumps: z(), knocks: z(), falls: z(), dashes: z(), balls: z(), towers: z(), bells: z() };
+    const z = () => [0, 0]; st.stat = { coins: z(), best: z(), bumps: z(), knocks: z(), falls: z(), dashes: z(), stomps: z(), balls: z(), towers: z(), bells: z() };
     const mix = ['ship', 'city', 'toys']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; } st.order = ['palace', ...mix, 'mountain'];
   },
   roundLines() { const st = G.mst, w = COIN_ROUNDS[st.twist], k = st.pts ? st.pts.indexOf(6) : -1; return w ? [w.name, w.hint, k < 0 ? '' : NAMES[k] + ' starts with six coins', k] : null; },
