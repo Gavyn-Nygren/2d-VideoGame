@@ -71,11 +71,9 @@ function loadLevel(i, mode = 'play', opts = {}) {
     Object.assign(p, makePlayer(k), { x: L.spawns[k].x, y: L.spawns[k].y });
     p.prevJump = true;
   });
-  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0; G.slow = 1;
+  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0; G.slow = 1;
   G.mst = {}; G.match = null; G.matchHudBox = null; G.lmode = L.def.mode ? MODES[L.def.mode] || null : null;
   if (L.def.mode && !G.lmode) console.warn('Level "' + L.def.name + '": no MODES.' + L.def.mode);
-  if (L.def.pong) setupPong();
-  document.documentElement.classList.toggle('lr-off', !!(L.def.pong && mode === 'play')); // ◀ ▶ do nothing in Pong
   if (L.def.golf) {
     G.golf = { hole: 0, golfer: 0, ball: 1, strokes: [0, 0], pars: L.def.rooms.map(h => h.par), bumps: {} };
     setupGolfHole(0);
@@ -120,7 +118,6 @@ function step(dt) {
   if (G.introT > 0) G.introT -= dt;
   if (G.build) { buildStep(dt); if (G.mode !== 'play') return; }
   if (G.golf) { golfStep(dt); return; }
-  if (G.pong) { pongStep(dt); return; }
   // level modes and best-of-N matches (nothing here runs for the older levels)
   const LM = G.lmode, live = G.match ? matchTick(dt) : true;
   if (G.mode !== 'play') return;
@@ -319,12 +316,7 @@ function levelClear() {
   const i = G.levelIndex;
   const rec = { kind: 'team', time: G.time, falls: G.falls };
   if (G.build) { rec.build = { times: G.build.times.slice(), squashes: G.build.squashes.slice(), pops: G.build.pops.slice(), tower: isTower(), climbs: G.build.rounds / 2 }; rec.time = (G.build.times[0] || 0) + (G.build.times[1] || 0); }
-  if (G.pong) {
-    const P = G.pong;
-    rec.pong = { score: P.score.slice(), won: P.score[0] > P.score[1], hits: P.hits.slice(), longest: P.longest };
-    const prev = G.results[i] && G.results[i].pong; // a rematch you lose doesn't undo beating Robo earlier
-    if (!rec.pong.won && prev) rec.pong.beaten = prev.won ? prev.score : prev.beaten;
-  } else if (G.golf) {
+  if (G.golf) {
     rec.golf = { strokes: G.golf.strokes.slice(), pars: G.golf.pars.slice() };
     const total = rec.golf.strokes[0] + rec.golf.strokes[1], best = levelRecord('golf', i);
     rec.best = best; rec.newBest = best == null || total < best;
@@ -340,9 +332,7 @@ function levelClear() {
   rec.medal = medalAtClear(i, rec); // js/medals.js (null for a level without medal goals)
   G.results[i] = rec;
   if (G.lmode && hook('quietClear')) return; // the mode ended in a loss (e.g. an endless level): no party
-  if (rec.pong && !rec.pong.won) { Sfx.play('pointRobo'); return; } // Robo won: no party this time
   Sfx.play('clear'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  if (rec.pong) { for (let k = 0; k < 70; k++) confetti(W / 2, 140); return; }
   const Lv = G.level;
   const d = Lv.door || (Lv.goal ? { x: Lv.goal.x - 15, y: Lv.goal.y, w: 30 } : Lv.cup ? { x: Lv.cup.x0, y: Lv.cup.y0 - 20, w: T } : { x: W / 2, y: H / 2, w: 0 });
   for (let k = 0; k < 70; k++) confetti(d.x + d.w / 2, d.y + 10);
@@ -496,7 +486,7 @@ try { new ResizeObserver(fit).observe(stageWrap); } catch (e) { /* older browser
 
 // testing hook: lets automated playtests read and drive the game.
 // Set G.manual = true to stop the live loop from reading the keyboard and stepping, then call step(DT) yourself.
-window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, parseLevel, PHYS, T, DT, showTitle, pause, resume,
+window.__pipbo = { G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, parseLevel, PHYS, T, DT, showTitle, pause, resume,
   // versus framework
   MODES, WORLDS, MATCH, C, Sfx, matchRoundEnd, versusEnd, levelClear, showResult, knock, rumble, burst, puff, confetti, applyTheme,
   pollInput, readPad, fit, liveWorlds, worldLevels, levelCode, makePlayer, NO_INPUT, keys,

@@ -1656,8 +1656,6 @@ function drawHUD() {
   }
   if (G.build) {
     drawBuildHUD();
-  } else if (G.pong) {
-    drawPongHUD();
   } else if (G.golf) {
     drawGolfHUD();
   } else if (G.match) {
@@ -2012,7 +2010,6 @@ function render(dt) {
   }
   if (G.golf) drawGolf();
   if (G.build) drawBuild();
-  if (G.pong) drawPong();
   for (const pl of L.plates) drawPlate(pl);
   for (const f of L.flags) drawFlag(f);
   if (L.door) drawDoor(L.door);
