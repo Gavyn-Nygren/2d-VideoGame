@@ -79,7 +79,7 @@ const HUD = {
       else {
         const a = Math.min(1, u * 3, (T1 - u) * 2.4), e = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);
         ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, 128);
-        ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.66)'); g.addColorStop(0.55, 'rgba(14,16,22,0.4)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
+        ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.4)'); g.addColorStop(0.3, 'rgba(14,16,22,0.3)'); g.addColorStop(0.65, 'rgba(14,16,22,0.11)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
         bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
         ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
         if (c.sub) { ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(14,16,22,0.85)'; ctx.strokeText(c.sub, 0, 43); text(c.sub, 0, 43, 16, '#fff3d8', 'center', 'body'); }
