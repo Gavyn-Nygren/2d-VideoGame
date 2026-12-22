@@ -396,7 +396,7 @@ function showReadyCard() {
       <div class="rdy-duo" data-ready-duo></div>
       <p class="rdy-swap" data-ready-swap hidden></p>
       <p class="rdy-foot" data-ready-foot role="status" aria-live="polite"></p>
-    </div>`);
+    </div>`, true);
   readyRender();
   // a 3D level: the card says "Loading..." until three.js and the 3D kit are in (or turns into the plain card if they can't be)
   if (def.view3d && K3D.state !== 'ready') K3D.need().then(() => { if (G.mode === 'ready' && G.levelIndex === i) readyRender(); });
