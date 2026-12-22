@@ -109,100 +109,29 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 19-2 Handcar Hustle preview -----
-  // where the handcar is along the track at time t (it rolls, brakes at the flag, waits, rolls on to the mail stop)
-  const pw19handcarS = (v, t) => {
-    if (t < 2.5) return t * 62;
-    if (t < 3.2) return 155 + 22 * v.ease.out(v.seg(t, 2.5, 3.2));
-    if (t < 4.3) return 177;
-    return 177 + 92 * v.ease.inOut(v.seg(t, 4.3, 5.3));
-  };
-  const pw19handcarCar = (v, x, y, a, pumping, t) => {
-    const ctx = v.ctx;
-    // wheels and deck
-    for (const wx of [x - 19, x + 19]) { v.fillCircle(wx, y - 6, 6.5, '#4a3d5c'); v.fillCircle(wx, y - 6, 2.4, '#c9c2dc'); }
-    ctx.fillStyle = '#8a5a34'; v.rr(x - 32, y - 16, 64, 7, 2); ctx.fill();
-    ctx.fillStyle = '#6b4226'; ctx.fillRect(x - 32, y - 11, 64, 2);
-    // the A-frame post and the seesaw handle
-    ctx.fillStyle = '#6b4226'; ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 7, y - 16); ctx.lineTo(x + 1.5, y - 40); ctx.lineTo(x - 1.5, y - 40); ctx.closePath(); ctx.fill();
-    const hx = Math.cos(a) * 28, hy = Math.sin(a) * 28;
-    v.line(x - hx, y - 40 - hy, x + hx, y - 40 + hy, '#7a5032', 3.5);
-    v.fillCircle(x, y - 40, 2.6, '#d9d3ef');
-    // Pip at the back end, Bo at the front: the one pushing their end down squashes a little
-    const dn = Math.sin(a), mood = t > 5.2 ? 'joy' : t > 2.5 && t < 4.3 ? 'grit' : 'happy';
-    v.hero(0, x - 21, y - 16, { s: 0.62, face: 1, sq: pumping ? Math.max(0, -dn) * 0.5 : 0, shadow: false, mood });
-    v.hero(1, x + 21, y - 16, { s: 0.62, face: -1, sq: pumping ? Math.max(0, dn) * 0.5 : 0, shadow: false, mood });
-    // their arms up to the handle grips
-    v.line(x - 21, y - 26, x - hx * 0.95, y - 40 - hy * 0.95, v.c.pipDark, 2);
-    v.line(x + 21, y - 26, x + hx * 0.95, y - 40 + hy * 0.95, v.c.boDark, 2);
-  };
+  // Pip and Bo pump over the hills, Bo hops for a mail sack, the Iron Duke comes up behind, and they leap a broken bridge.
   definePreview('Handcar Hustle', {
-    blurb: 'Take turns on the seesaw pump, brake for the flag, deliver the mail!',
-    loop: 6,
-    still: 1.1,
+    blurb: 'Pump in turns, faster and faster: over broken bridges, away from a runaway express, to Silver Town by night.',
+    loop: 6.6, still: 3.2,
     draw(v, t) {
-      const ctx = v.ctx, s = pw19handcarS(v, t), rail = 142, carX = 110;
-      // sky, sun, far mesas
-      v.sky(); v.sun(262, 40, 15);
-      ctx.fillStyle = '#d98a58';
-      for (let k = -1; k < 4; k++) {
-        const mx = k * 150 - (s * 0.2) % 150 + 20;
-        ctx.beginPath(); ctx.moveTo(mx, rail - 10); ctx.lineTo(mx + 14, rail - 52); ctx.lineTo(mx + 80, rail - 52); ctx.lineTo(mx + 94, rail - 10); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = '#efc58a'; ctx.fillRect(0, rail - 14, v.W, 20);
-      // a cactus or two going by
-      for (let k = 0; k < 4; k++) {
-        const cx = ((k * 130 + 60 - s * 0.7) % 520 + 520) % 520 - 60;
-        ctx.fillStyle = '#4f9a5a'; v.rr(cx - 3, rail - 36, 6, 26, 3); ctx.fill(); v.rr(cx - 10, rail - 28, 5, 10, 2.5); ctx.fill(); v.rr(cx + 5, rail - 32, 5, 10, 2.5); ctx.fill();
-      }
-      // the ground, ties and rails (with the broken bit until the crew lays the plank)
-      ctx.fillStyle = '#c96f45'; ctx.fillRect(0, rail, v.W, v.H - rail);
-      ctx.fillStyle = '#b25f3a'; for (let k = 0; k < 9; k++) ctx.fillRect(((k * 47 - s) % 330 + 330) % 330 - 10, rail + 18 + (k % 3) * 9, 6, 3);
-      const gapX = 368 - s, fixK = v.seg(t, 3.4, 4.0);
-      ctx.fillStyle = '#6b4a36';
-      for (let k = -1; k < 24; k++) { const tx = k * 16 - (s % 16); if (tx > gapX && tx < gapX + 26 && fixK < 1) continue; ctx.fillRect(tx, rail + 1, 9, 5); }
-      ctx.fillStyle = '#8e8aa6';
-      if (gapX > 0) ctx.fillRect(0, rail - 2, gapX, 3);
-      ctx.fillRect(Math.max(0, gapX + 26), rail - 2, v.W, 3);
-      // the crew's new plank drops in
-      if (t > 3.4) {
-        const py = v.lerp(rail - 34, rail - 2, v.ease.in(fixK));
-        ctx.fillStyle = '#c99a5c'; ctx.fillRect(gapX - 2, py, 30, 4);
-        if (fixK >= 1 && t < 4.5) v.sparkle(gapX + 13, rail - 8, v.seg(t, 4.0, 4.5));
-      }
-      // the flagman: red flag (stop) until the track is fixed, then green
-      const fx = 352 - s, flagOk = t > 4.05;
-      ctx.save(); ctx.globalAlpha = 1 - v.seg(t, 4.5, 4.9); // he steps off the track once the handcar rolls by
-      ctx.fillStyle = '#3c4a7a'; ctx.fillRect(fx - 4, rail - 18, 3, 12); ctx.fillRect(fx + 1, rail - 18, 3, 12);
-      ctx.fillStyle = '#c0453a'; v.rr(fx - 6, rail - 34, 12, 17, 4); ctx.fill();
-      v.fillCircle(fx, rail - 39, 5.5, '#f0c49a');
-      ctx.fillStyle = '#6b4226'; ctx.fillRect(fx - 9, rail - 45, 18, 2.5); v.rr(fx - 5, rail - 51, 10, 7, 2); ctx.fill();
-      const wave = flagOk ? Math.sin(t * 10) * 0.4 : Math.sin(t * 6) * 0.15;
-      ctx.save(); ctx.translate(fx - 5, rail - 30); ctx.rotate(-0.6 + wave);
-      ctx.fillStyle = '#7a5032'; ctx.fillRect(-1, -22, 2, 22);
-      ctx.fillStyle = flagOk ? '#4fbf6a' : '#e04a3a'; ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-13, -18); ctx.lineTo(0, -13); ctx.closePath(); ctx.fill();
-      ctx.restore(); ctx.restore();
-      // the mail stop: a post with a mail sack waiting
-      const mx = 452 - s;
-      ctx.fillStyle = '#7a5032'; ctx.fillRect(mx - 2, rail - 46, 4, 44);
-      ctx.fillStyle = '#f6e7c4'; v.rr(mx - 18, rail - 56, 36, 13, 3); ctx.fill();
-      v.text('MAIL', mx, rail - 49, 9, '#6b4226');
-      const sackGot = t > 5.25, sk = v.seg(t, 5.25, 5.7);
-      const sx = sackGot ? v.lerp(mx + 12, carX + 3, sk) : mx + 12, sy = sackGot ? rail - 2 + v.hop(sk, 26) - 16 * sk : rail - 2;
-      ctx.fillStyle = '#c9a26a'; v.rr(sx - 6, sy - 12, 12, 12, 4); ctx.fill(); v.text('M', sx, sy - 5.5, 7, '#6b4226');
-      // the handcar: a seesaw beat while pumping, still while braking or waiting
-      const pumping = t < 2.4 || (t > 4.3 && t < 5.0);
-      const a = pumping ? Math.sin(t * Math.PI * 2 / 0.7) * 0.32 : 0.06;
-      pw19handcarCar(v, carX, rail - 1, a, pumping, t);
-      // brake sparks, and who pumps next
-      if (t > 2.5 && t < 3.2) {
-        for (let k = 0; k < 5; k++) { const kk = v.phase(t * 3 + k * 0.2, 1); v.line(carX + 22 - kk * 22, rail - 3, carX + 22 - kk * 30, rail - 6 - kk * 10 * v.rand(k + 1), '#ffd34d', 1.6); }
-        v.pill('Brake!', carX, 34, { size: 12, bg: 'rgba(28,26,54,0.85)', col: '#ffcf3a' });
-      } else if (t < 2.4) {
-        const bo = Math.sin(t * Math.PI * 2 / 0.7) > 0;
-        v.pill(bo ? 'Bo!' : 'Pip!', carX + (bo ? 24 : -24), 42, { size: 11, col: bo ? '#9fd0ff' : '#ffb58a' });
-      } else if (t > 3.3 && t < 4.3) v.pill('Fixing the track...', 222, 34, { size: 10 });
-      // the payoff: the mail is aboard
-      if (t > 5.3) { v.confetti(carX, 60, v.seg(t, 5.3, 6)); v.label('Got the mail!', 160, 30, 18, '#ffcf3a'); }
+      const c = v.ctx, e = v.ease.inOut, G0 = 1180, G1 = 1400, cam = 236 * t - 70, dusk = v.seg(t, 3, 5), f = x => 132 + Math.sin(x * 0.014) * 9 + (x > 900 && x < G0 ? -24 * ((x - 900) / 280) ** 2 : 0) + (x > G1 ? 6 : 0);
+      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, tMix('#2a86d4', '#3a2a80', dusk)); g.addColorStop(0.6, tMix('#a8dcea', '#e8685c', dusk)); g.addColorStop(1, tMix('#ffe6bc', '#ffb45e', dusk)); c.fillStyle = g; c.fillRect(-10, -10, 340, 200); v.glow(236, 82, 74, '#ffd070', 0.5 + 0.3 * dusk); c.fillStyle = '#ffe9a8'; v.circle(236, 82 + 20 * dusk, 15); c.fill();
+      const far = (key, w, p, y, k, fn) => { for (let x = -((cam * p) % (w * k)) - 6; x < 330; x += w * k) v.pic(key, [0, -160, w, 60], fn, x, y, k); };
+      far('hcPv1', 900, 0.1, 122, 0.5, q => { for (const [x, w, h, s] of [[90, 160, 120, 3], [320, 220, 150, 8], [560, 60, 130, 5], [740, 190, 110, 11]]) West.mesa(q, x, 0, w, h, s); q.fillStyle = '#e0a468'; q.fillRect(0, -4, 900, 60); });
+      // the land and the rails
+      const land = (a, b) => { a = Math.max(a, cam - 20); b = Math.min(b, cam + 340); if (b <= a) return; const p = d => { c.beginPath(); for (let x = a; x <= b; x += 5) c.lineTo(x - cam, f(x) + d); c.lineTo(b - cam, f(b) + d); }; p(5); c.lineTo(b - cam - 3, 200); c.lineTo(a - cam + 3, 200); c.closePath(); const q = c.createLinearGradient(0, 130, 0, 186); q.addColorStop(0, '#d0744a'); q.addColorStop(1, '#6a2c3a'); c.fillStyle = q; c.fill(); p(7); c.strokeStyle = '#f2bc6e'; c.lineWidth = 5; c.stroke(); for (let x = Math.ceil(a / 11) * 11; x < b; x += 11) { c.fillStyle = '#6b4230'; c.fillRect(x - cam - 3.6, f(x) + 0.4, 7, 3.6); } p(0); c.strokeStyle = '#3a3048'; c.lineWidth = 2.6; c.stroke(); p(-0.8); c.strokeStyle = '#e8e0f0'; c.lineWidth = 1; c.stroke(); };
+      for (const [x, z, s] of [[60, 74, 3], [214, 96, 8], [430, 64, 5], [640, 90, 2], [830, 70, 9], [1500, 88, 4], [1660, 70, 6]]) if (x - cam > -30 && x - cam < 350) v.pic('hcPvC' + s, [-60, -120, 60, 8], q => West.cactus(q, z, Brush.rng(s)), x - cam, f(x) + 6, 0.5);
+      for (const x of [140, 390, 700, 950, 1470]) if (x - cam > -30 && x - cam < 350) v.pic('hcPvP', [-40, -214, 40, 12], West.pole, x - cam, f(x) + 5, 0.46);
+      const sack = 330; if (sack - cam > -40) { v.pic('hcPvH', [-40, -44, 60, 130], HCart.hook, sack - cam, f(sack) - 62, 0.5); if (t < 1.18) v.pic('hcPvS', [-22, -22, 22, 22], West.sack, sack - cam, f(sack) - 58, 0.6); }
+      land(-200, G0); land(G1, 2400); for (const [x, s] of [[G0, 1], [G1, -1]]) for (let i = 0; i < 3; i++) if (x - cam > -60 && x - cam < 400) v.pic('hcPvB', [-40, -14, 40, 130], q => West.bent(q, 110), x - cam - s * (6 + i * 17), f(x) + 5, 0.5);
+      // the handcar: x follows the picture, y the rails or the leap
+      const X = cam + 176 + 22 * e(v.seg(t, 2.2, 3.4)), air = X > G0 && X < G1 + 34, u = v.clamp((X - G0) / (G1 + 34 - G0), 0, 1), y = air ? v.lerp(f(G0), f(G1 + 34), u) - Math.sin(u * Math.PI) * 30 : f(X), a = air ? v.lerp(-0.4, 0.22, u) : Math.atan2(f(X + 6) - f(X - 6), 12), beat = Math.sin(t * 7.4), h = Math.max(-1, Math.min(1, beat * 1.6));
+      // the Duke
+      const dx = X - cam - 78 - 150 * (1 - e(v.seg(t, 1.9, 2.9))) - 260 * v.ease.in(v.seg(t, 3.9, 4.7)); if (t > 1.8 && t < 4.7) { const Y = f(dx + cam - 40); v.pic('hcPvD', [-442, -214, 60, 6], West.duke, dx, Y, 0.42); for (const [wx, r] of [[-390, 24], [-290, 33], [-215, 33], [-140, 33], [-66, 18]]) { c.save(); c.translate(dx + wx * 0.42, Y - r * 0.42); c.rotate(t * 9); c.strokeStyle = '#d8584e'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.rotate(1.047); c.beginPath(); c.moveTo(-r * 0.36, 0); c.lineTo(r * 0.36, 0); c.stroke(); } c.strokeStyle = '#241c34'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, 0, r * 0.4, 0, 7); c.stroke(); c.restore(); } for (let i = 0; i < 5; i++) { const q = (t * 1.6 + i / 5) % 1; c.fillStyle = `rgba(250,246,250,${0.7 * (1 - q)})`; v.circle(dx - 28 - q * 70, Y - 90 - q * 22, 5 + q * 10); c.fill(); } v.glow(dx - 8, Y - 61, 34, '#fff0b8', 0.8); }
+      c.save(); c.translate(X - cam, y); c.rotate(a); const K = 0.62, hop = Math.sin(v.seg(t, 0.84, 1.4) * Math.PI) * 30; for (const s of [-29, 29]) { c.save(); c.translate(s, -8.4); c.rotate(t * 22); v.pic('hcPvW', [-16, -16, 16, 16], HCart.wheel, 0, 0, K); c.restore(); } v.pic('hcPvT', [-30, -84, 30, 0], HCart.tower, 0, 0, K); for (let i = 0; i < (t > 1.2 ? 4 : 3); i++) v.pic('hcPvS', [-22, -22, 22, 22], West.sack, -15 + i * 10, -24, 0.44); v.pic('hcPvK', [-105, -36, 105, 2], HCart.deck, 0, 0, K);
+      for (const id of [0, 1]) { const s = id ? 1 : -1, end = id ? -h : h, gy = -44.6 - end * 9.5; v.hero(id, s * 42, -17 - (id ? hop : 0), { face: -s, s: 0.86, mood: air ? 'wow' : id && t > 1.1 && t < 1.8 ? 'joy' : t > 2.1 && t < 4 ? 'scared' : 'happy', shadow: false, air: id && hop > 2, hands: id && hop > 2 ? [[-8, -32], [8, -32]] : [[-s * 15, (gy + 17) / 0.86], [-s * 11, (gy + 17) / 0.86]] }); }
+      c.save(); c.translate(0, -44.6); c.rotate(h * 0.31); v.pic('hcPvA', [-65, -8, 65, 8], q => Brush.beam(q, -50, 0, 50, 0, 7, '#c88a50', 6), 0, 0, K); c.restore(); c.restore();
+      if (t > 1.2 && t < 1.7) v.label('Mail!', X - cam + 34, y - 74, 12, '#ffd447'); if (air) v.label('Yeehaw!', X - cam, y - 74, 15, '#ffd447'); if (t > 2.1 && t < 2.8) v.label('Behind you!', 214, 40, 13, '#ffffff');
     },
   });
   // ----- END 19-2 Handcar Hustle preview -----
