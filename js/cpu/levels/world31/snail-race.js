@@ -2,48 +2,52 @@
 'use strict';
 
 (() => {
-  /* 31-4 Snail Race (MODES.snailrace): the computer races its own lane, reading MODES.snailrace.plan(st, id) (its
-     speed, the line, its nerves, and what lies on each of its 3 paths). It sees only its own lane, like a person.
-     SPEED: it taps toward a target just under the line: Easy 80%, Normal 88%, Hard 94% of it, no faster than one tap
-       every 0.2 / 0.14 / 0.1 s, and it re-decides after a reaction lag (Easy 0.3 s, Normal 0.18 s, Hard 0.1 s). Normal
-       and Hard ease off before a downhill or a puddle; Easy doesn't, and now and then gets excited and mashes a burst
-       (Easy about every 7 s, Normal rarely), which often ends in the shell.
-     STEERING: it looks ahead (Easy 160 px, Normal 240, Hard 320) and moves to the nearest clear path. It decides once
-       per thing whether it noticed it: Easy misses 35% of pebbles and bugs, Normal 12%, Hard 3%. Hard also steers round
-       leaves; Easy never does.
+  /* 31-4 Snail Race (MODES.snailrace): both players read MODES.snailrace.plan(st, id): speed, the line, nerves, what stands
+     on each of the 3 paths and how far off, how much of the next stretch goes downhill, the boot.
+     SPEED: it taps toward a target under the line: Easy 78%, Normal 88%, Hard 95% of it, with a reaction lag (Easy 0.3 s,
+       Normal 0.18 s, Hard 0.1 s). In a leaf boat it just paddles (Easy lazily).
+     THE ROLL: at the top of a long downhill with a clear path Normal (mostly) and Hard (always) mash on purpose until the
+       snail goes into its shell and rolls. Easy only does it by accident, when it gets excited and mashes a burst.
+     STEERING: it looks ahead (Easy 190 px, Normal 270, Hard 340) and scores the 3 paths: things to bump into cost, ramps,
+       mushrooms and dew are worth a visit, the other snail's slime too. It decides once per thing whether it noticed it:
+       Easy misses 35%, Normal 12%, Hard 3%. In the shell it steers a little later.
+     THE BOOT: past the shadow if there is time, else it stops short.
      Versus brains use the Opponent setting (info.skill). */
   const M = () => MODES.snailrace;
   cpuBrain('snailrace', {
-    reset(S) { S.tapT = 0; S.think = 0; S.want = 0; S.row = -1; S.burst = 0; S.burstT = 4 + Math.random() * 6; S.seen = {}; },
+    reset(S) { S.tapT = 0; S.think = 0; S.want = 0; S.row = -1; S.burst = 0; S.burstT = 4 + Math.random() * 6; S.seen = {}; S.hill = false; S.idea = null; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen) return out;
-      const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9;
-      const P = st.pl[p.id], look = easy ? 160 : hard ? 320 : 240, pl = M().plan(st, p.id, look);
+      const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, P = st.pl[p.id], O = st.pl[1 - p.id], look = easy ? 190 : hard ? 340 : 270, pl = M().plan(st, p.id, look);
       S.tapT -= dt; S.think -= dt; S.burstT -= dt;
-      const lag = easy ? 0.3 : hard ? 0.1 : 0.18, gap = easy ? 0.2 : hard ? 0.1 : 0.14;
       if (S.think <= 0) {
-        S.think = lag * (0.7 + Math.random() * 0.6);
-        let target = pl.line * (easy ? 0.8 : hard ? 0.94 : 0.88);
-        if (!easy && pl.slope < -0.2) target -= hard ? 34 : 22;
-        const pud = pl.ahead[P.row];
-        if (!easy && pud && pud.kind === 'puddle' && pud.d < 160) target = Math.min(target, pl.line - 60);
-        S.want = target;
-        // steering: the nearest path that's clear of the things it noticed
-        const notice = q => { if (!q) return false; const id = q.q.i; if (S.seen[id] === undefined) S.seen[id] = Math.random() > (easy ? 0.35 : hard ? 0.03 : 0.12); return S.seen[id]; };
-        const bad = r => { const a = pl.ahead[r]; if (!a || a.d > look || a.d < -40) return false; if (a.kind === 'leaf') return !easy && (hard || Math.random() < 0.5); if (a.kind === 'puddle') return hard && P.v > pl.line - 50; return notice(a); };
-        if (bad(P.row)) {
-          const opts = [0, 1, 2].filter(r => !bad(r)).sort((a, b) => Math.abs(a - P.row) - Math.abs(b - P.row));
-          S.row = opts.length ? opts[0] : P.row;
-        } else S.row = P.row;
+        S.think = (easy ? 0.3 : hard ? 0.1 : 0.18) * (0.7 + Math.random() * 0.6);
+        S.want = pl.line * (easy ? 0.78 : hard ? 0.95 : 0.88);
+        const notice = q => { if (!q) return false; const id = q.q.i === undefined ? 'd' + Math.round(q.q.x) : q.q.i; if (S.seen[id] === undefined) S.seen[id] = Math.random() > (easy ? 0.35 : hard ? 0.03 : 0.12); return S.seen[id]; };
+        const reach = look + P.v * 0.35, cost = r => {
+          const a = pl.near[r], g = pl.good[r]; let c = Math.abs(r - P.row) * 14;
+          if (a && a.d < reach && notice(a)) c += P.rolling && a.kind === 'pebble' ? 12 : 130 - a.d * 0.18;
+          if (g && g.d < reach && (!a || a.d > g.d + 40) && !easy) c -= { ramp: 34, shroom: 40, dew: 26, leaf: P.leaf > 0 ? 0 : 12 }[g.kind] || 0;
+          if (!easy && O.row === r && O.x - P.x > 60 && O.x - P.x < 420) c -= 16;
+          return c;
+        };
+        const rows = [0, 1, 2].sort((a, b) => cost(a) - cost(b)); S.row = cost(rows[0]) < cost(P.row) - 6 ? rows[0] : P.row;
+        // a long clear downhill: into the shell on purpose
+        const clear = !pl.near[S.row] || pl.near[S.row].kind !== 'rock' || pl.near[S.row].d > 420, top = pl.hill >= 9 && pl.slope > 0.05 && clear && !pl.boot;
+        if (top && S.idea === null) S.idea = hard ? true : easy ? false : Math.random() < 0.75; if (pl.hill < 3) S.idea = null;
+        S.hill = top && S.idea;
         if (easy && S.burstT <= 0) { S.burst = 5 + Math.floor(Math.random() * 4); S.burstT = 5 + Math.random() * 5; }
-        if (!easy && !hard && S.burstT <= 0) { if (Math.random() < 0.15) S.burst = 4; S.burstT = 8 + Math.random() * 6; }
+        if (pl.boot && pl.boot.hit && !easy) { const b = pl.boot; if (b.d + 150 < pl.line * b.t) S.want = pl.line * 1.02; else if (b.d > 130) S.want = Math.max(0, (b.d - 170) / Math.max(0.2, b.t)); }
       }
-      if (S.row >= 0 && S.row !== P.row && P.hide <= 0) { if (S.row < P.row) out.up = !(CPU.last[p.id] || {}).up; else out.down = !(CPU.last[p.id] || {}).down; }
-      if (P.hide <= 0 && P.munch <= 0 && S.tapT <= 0) {
-        if (S.burst > 0) { out.act = 'tap'; S.tapT = 0.07; S.burst--; }
-        else if (P.v < S.want - 6 && !(P.nerve > 0.4)) { out.act = 'tap'; S.tapT = gap * (0.85 + Math.random() * 0.3); }
-      }
+      const last = CPU.last[p.id] || {};
+      if (S.row >= 0 && S.row !== P.row && (P.hide <= 0 || P.rolling)) { if (S.row < P.row) out.up = !last.up; else out.down = !last.down; }
+      if (P.hide > 0 || P.munch > 0 || S.tapT > 0 || P.air) return out;
+      const gap = easy ? 0.2 : hard ? 0.1 : 0.14, tap = t => { out.act = 'tap'; S.tapT = t * (0.85 + Math.random() * 0.3); };
+      if (P.boat) tap(easy ? 0.3 : hard ? 0.13 : 0.18);
+      else if (S.hill) tap(0.075);
+      else if (S.burst > 0) { tap(0.075); S.burst--; }
+      else if (P.v < S.want - 6 && P.nerve < 0.4) tap(gap);
       return out;
     },
   });

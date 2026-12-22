@@ -1,1178 +1,464 @@
-/* Pip & Bo - Level 7-2 Seesaw Climb (team). */
+/* Pip & Bo - 7-2 Seesaw Climb (rebuilt Dec 2026): up a bell tower and over the roofs, always with a seesaw under you.
+   1 The Castle Wall     one stands on the low end, the other jumps on the high end: BOING. Up there a lever drops a sandbag
+                         on the seesaw for the one who stayed behind.
+   2 The Clockwork       the clock's hammer hits a seesaw on every beat, the pendulum carries you over, a chain of pans lifts
+                         you to the jump-off for a big launch past the clock's face.
+   3 The Bell Hall       keep bouncing each other: every landing throws the other one higher, up to six bells. Then the
+                         great bell breaks loose, hits the seesaw and shoots both of you out through the roof.
+   4 Run!                the tower comes down behind you. Planks tip over chimneys, a grumpy gargoyle throws you over a gap.
+   5 The Leap            off the last tower, down into the hay.
+   A seesaw is a "beam" here: SEESAW_beam() below, surface = seesawSurf(b, x). Its movers follow the players, one each. */
 'use strict';
 
-/* ===== 7-2 Seesaw Climb (mode 'seesaw', World 7 Castle Quest, team) =====
-   One player sits on the low end of a seesaw, the other jumps on the high end: BOING, the sitter flies up.
-   Map markers (parsed by seesawInitFloor and turned into '.' or '#' in G.level.grid; the level def is never changed):
-     S seesaw pivot (the beam spans 5 cells centred on it and rests on the row below)
-     n lift slab at its top stop (a run of cells = its width)   m the same lift's bottom stop (solid floor, same columns)
-     Y lever (touch it)   B bell (touch it in flight)   $ gem   D drawbridge cell   Z wall step (slides out when all bells ring)
-   Room key seesaw: { saws: { 'c,r': { tilt: -1|1, kick: vx, goal: feetY, top: feetY, aim: perchIndex } }, levers: { 'c,r': 'lift c,r' | 'bridge' },
-     perches: [[c0, c1, r, magnetPx?]], cps: [[c0, c1, r, pipCol, boCol]], pumpHint, spring, bellNoteY, hmax, indoor, deco: { windows, banners, torches, gate, rose, far, moat, flags } }
-   A saw's goal is the feet height its flights should reach; top is the feet height of the floor's best jump-off ledge (hints). */
 const SEESAW = {
-  half: 75, rise: 24, pivotH: 24,     // beam: 150 px, ends +-24 px around the pivot (low end on the pit floor)
-  zone: 10,                           // |x - pivot| < zone = middle (no effect)
-  hTip: 30, hTipHop: 12, hMin: 50,    // a walk-off must drop 30 px to flip it (walking in from the pit lip is ~20 px), any hop (>= 12 px) flips it; launches under 50 px fizzle
-  dropBase: 30, dropGain: 1.0,        // drop from solid footing: H = 30 + h
-  bounceGain: 0.75, bounceMin: 120,   // landing from a seesaw flight: H = 0.75 h; bounces under 120 px fizzle (a chain settles after ~3 bounces)
-  pump: 75, pumpEarly: 0.2, pumpLate: 0.2,
-  hmax: 420, catchBelow: 120, catchT: 0.7,
-  flipT: 0.1, tipT: 0.35, homeT: 1.5,
-  liftDown: 200, liftUp: 160, liftRide: 0.4, liftReturn: 1.0,
-  magnetX: 48, magnetV: 110, funnelDamp: 3000,
-  dropMagX: 72, dropMagV: 150, dropMagH: 130,   // (review) the drop funnel's pull reaches 72 px past its band (from the up side or beyond the tip only),
-                                      //   and only for a real drop (from 130+ px above the beam: not a hop off the pit lip)
-  spring: 30, springMax: 150, springNear: 160, springX: 80, // bell rooms: each near miss (head 0-160 px under an unrung bell, within 80 px sideways) adds 30 px to footing drops, up to 150
-  springLate: 50, springLateMax: 200, springLateX: 120, // once the bells came down: any flight topping out under an unrung bell (within 120 px sideways) adds 50, up to 200
-  springOver: 30,                     // springs never lift a launch more than 30 px past what rings the lowest unrung bell (the gem stays a super)
-  aid: 35, aidMax: 105, aidOver: 30, aidKickOver: 12, aidSlack: 15, // every other seesaw with a goal: a footing launch topping out > 15 px short of it adds 35 px (up to 105), never past goal + 30 (the kick seesaw: kickMin + 12)
-  kickMin: 200,                       // a kick seesaw throws only launches with H >= 200 (weaker ones go straight up)
-  bellW: 56, bellH: 30, promptT: 0.35,
-  bellLowerT: 25, bellLower: 30,      // a bell still unrung after 25 s in the room slides 30 px lower (once)
-  leverW: 30, leverH: 40,
-  sparkT: 0.5, bridgeT: 0.4, stepT: 0.25, stepGap: 0.1, // lever spark to the lift / bridge, bridge swing, wall steps sliding out (staggered)
-  hopT: 1.0, idleT: 20, idleAgain: 10, idlePartner: 5, nudgeShow: 2.6, hintGap: 8,
-  wallRows: 5, wallSlide: 170,        // (review) the raised drawbridge is a solid wall 5 tiles tall until it comes down; its top is no ledge (you slide off onto the tower)
-  aimV: 165, aimAcc: 900,             // (review) a saw with 'aim': a flight that will top out above that perch drifts toward it while rising (no ◀ ▶ held)
-  headHopV: 545, headHintGap: 6,      // (review) a jump off a partner's head is a 77 px hop (lower than a jump from the floor below), and none while
-                                      //   the partner is in the air (no boosts); a blocked press gets a 'Use the seesaw!' float at most every 6 s
+  gy: 90 * T, big: 1.16, // (a SUPER launch goes this much higher)
+  slabs: [               // what comes down in the chase: roofs in columns two tiles wide. x0, x1 (tiles), top row, rows deep
+    { x0: 26, x1: 38, y: 12, h: 2, k: 'hall' }, { x0: 48, x1: 63, y: 12, h: 2, k: 'hall2' }, { x0: 72, x1: 83, y: 14, h: 18, k: 'red' },
+    { x0: 91, x1: 102, y: 16, h: 16, k: 'blue' }, { x0: 112, x1: 123, y: 17, h: 15, k: 'red2' }, { x0: 132, x1: 138, y: 19, h: 13, k: 'last', stay: true },
+  ],
+  spots: [[50, 12], [73, 14], [92, 16], [113, 17], [133, 19]],   // where a fall in the chase puts you back
+  hay: { x: 143.6 * T, w: 200, top: 90 * T - 62 },
 };
-const SEESAW_GREEN = '#5fd36a', SEESAW_BRONZE = '#b98a2a', SEESAW_GEM = '#7ff0ff', SEESAW_IRON = '#46425a';
-let seesawFloorN = 0, seesawBg = null, seesawBellK = 1;   // floor counter (backdrop cache key), the backdrop cache, the bell pitch for the next ring
-function seesawSurf(s, x, tilt) {          // beam surface y at x (tilt: +1 = right end down)
-  const t = tilt === undefined ? s.tilt : tilt, dx = clamp(x - s.cx, -SEESAW.half, SEESAW.half);
-  return s.py + t * SEESAW.rise * dx / SEESAW.half;
-}
-function seesawHmax() { return (G.level.def.seesaw && G.level.def.seesaw.hmax) || SEESAW.hmax; }
-// the bottom of the first tile above (x, y) that something can hang from (stone, brick or a plank)
-function seesawCeil(st, x, y) {
-  const c = clamp(Math.floor(x / T), 0, COLS - 1);
-  for (let r = Math.floor(y / T) - 1; r >= 0; r--) { const ch = st.grid0[r][c]; if (ch === '#' || ch === 'P') return (r + 1) * T; if (ch === '=') return r * T + 11; }
-  return 0;
-}
-function seesawInitFloor(st, L) {
-  const def = L.def, cfg = def.seesaw || {}, grid = L.grid;
-  st.floorN = ++seesawFloorN; st.cfg = cfg; st.indoor = !!cfg.indoor; st.deco = cfg.deco || {};
-  st.saws = []; st.lifts = []; st.levers = []; st.bells = []; st.gems = []; st.steps = [];
-  st.bridge = { cells: [], state: 'none', t: 0, hx: 0, hy: 0, len: 0 };
-  st.fx = []; st.pops = []; st.rings = []; st.stars = []; st.sparks = []; st.lockPops = []; st.splash = [];
-  st.spring = 0; st.bellT = 0; st.bellsLow = false; st.stepsOut = false; st.stepsT = 0; st.floorStart = G.time;
-  st.missRun = 0; st.hintAt = -99; st.trail = [0, 0]; st.cpSeen = [false, false];
-  const runs = ch => { const out = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === ch && !(c > 0 && grid[r][c - 1] === ch)) { let e = c; while (e + 1 < COLS && grid[r][e + 1] === ch) e++; out.push({ r, c0: c, c1: e }); } return out; };
-  const ns = runs('n');
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = grid[r][c];
-    if (ch === 'S') {
-      const sc = (cfg.saws || {})[c + ',' + r] || {}, tilt = sc.tilt || -1, py = (r + 1) * T - SEESAW.pivotH;
-      const goalH = sc.kick ? SEESAW.kickMin : sc.goal != null ? py - SEESAW.rise - sc.goal : 0;
-      st.saws.push({ c, r, cx: c * T + T / 2, py, tilt, target: tilt, home: tilt, prev: tilt, speed: 1 / SEESAW.flipT, kick: sc.kick || 0, flash: 0, launches: 0,
-        idleT: 0, thrown: 0, goal: sc.goal, goalH, top: sc.top, aim: sc.aim, aid: 0, aidShow: 0, wob: 0, wobT: 9, seat: 0 });
-    }
-    else if (ch === 'Y') st.levers.push({ c, r, x: c * T + T / 2, y: (r + 1) * T, pulled: false, link: (cfg.levers || {})[c + ',' + r] || 'bridge', t: 0, pullT: 9, near: 0 });
-    else if (ch === 'B') st.bells.push({ x: c * T + T / 2, y: r * T + T / 2, y0: r * T + T / 2, rung: false, swing: 0, lowT: null, ringT: 9 });
-    else if (ch === '$') st.gems.push({ x: c * T + T / 2, y: r * T + T / 2, got: false, ph: (c * 7 + r * 3) % 6 });
-    else if (ch === 'D') st.bridge.cells.push({ c, r });
-    else if (ch === 'Z') st.steps.push({ c, r, delay: 0, out: false });
-    if ('SYB$DZn'.includes(ch)) grid[r][c] = '.';
-    else if (ch === 'm') grid[r][c] = '#';     // a lift's bottom stop is solid floor: the slab lies flush on it (no hole when the lift is up)
-  }
-  st.grid0 = grid.map(row => row.slice());
-  // lifts: each run of 'n' is a slab at its top stop; the 'm' run in the same columns is its bottom stop
-  const ms = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (def.map[r][c] === 'm') ms.push({ c, r });
-  for (const n of ns) {
-    const bot = ms.filter(m => m.c >= n.c0 && m.c <= n.c1).reduce((a, m) => Math.max(a, m.r), n.r);
-    const x0 = n.c0 * T, x1 = (n.c1 + 1) * T, yTop = n.r * T;
-    st.lifts.push({ key: n.c0 + ',' + n.r, x0, x1, yTop, yBot: bot * T, y: yTop, prev: yTop, state: 'locked', rideT: 0, emptyT: 0, unlockT: 0,
-      pulleyX: (x0 + x1) / 2, pulleyY: yTop - 18, ceil: seesawCeil(st, (x0 + x1) / 2, yTop - 18) });
-  }
-  for (const b of st.bells) b.ceil = seesawCeil(st, b.x, b.y);
-  const bc = st.bridge.cells;
-  if (bc.length) {
-    const c0 = Math.min(...bc.map(b => b.c)), c1 = Math.max(...bc.map(b => b.c));
-    Object.assign(st.bridge, { state: 'up', hx: (c1 + 1) * T, hy: bc[0].r * T, len: (c1 - c0 + 1) * T, upLen: SEESAW.wallRows * T, wall: [], ax: (c1 + 1) * T + 8, ay: bc[0].r * T - 2 * T - 8 });
-    // (review) while it is up, the raised deck is a solid wall at the hinge column, 5 tiles tall (drawn that tall too): no running jump
-    // from the pillar, and no rider carried by a jumping partner, gets over the moat without a catapult throw
-    for (let r = bc[0].r - SEESAW.wallRows; r < bc[0].r; r++) if (grid[r][c1] === '.') { grid[r][c1] = 'P'; L.blockCol[r][c1] = C.plank; st.bridge.wall.push({ r, c: c1 }); }
-  }
-  // wire ends for each lever: the lift's pulley, or the raised bridge's top
-  for (const lv of st.levers) {
-    if (lv.link.startsWith('lift ')) { const l = st.lifts.find(x => x.key === lv.link.slice(5)); lv.to = l ? { x: l.pulleyX, y: l.pulleyY } : null; lv.lift = l || null; }
-    else lv.to = bc.length ? { x: st.bridge.hx - 6, y: st.bridge.hy - st.bridge.upLen + 6 } : null;
-  }
-  // wall steps slide out from the bottom row up
-  const rows = [...new Set(st.steps.map(z => z.r))].sort((a, b) => b - a);
-  for (const z of st.steps) z.delay = rows.indexOf(z.r) * SEESAW.stepGap;
-  st.saws.forEach(s => { s.prev = s.tilt; });
-  st.pl = [0, 1].map(k => { const p = G.players[k], f = p.y + p.h; return { prevFeet: f, prevX: p.x, apex: f, prevVy: 0, rose: false,
-    fromFlight: false, on: null, lastSaw: null, lastSawT: -9, lastJump: -9, pump: null, flying: false, flyTop: 0, flight: null,
-    lastIn: G.time, nudgeAt: 0, nudgeUntil: 0, hopT: 0, groundFeet: f }; });
-}
-function seesawFloat(st, x, y, text, col, size) { st.fx.push({ x, y, text, col, t: 0, size: size || 14 }); }
-function seesawPop(st, x, y, text, col, size) { st.pops.push({ x, y, text, col, t: 0, size }); }
-// the spring help a footing launch from this saw gets (floor 3 bell springs + the per-saw kid aid)
-function seesawAided(st, s, H) {
-  if (st.spring > 0) {
-    const un = st.bells.filter(b => !b.rung), low = un.length ? Math.max(...un.map(b => b.y)) : 0;
-    const ring = s.py - SEESAW.rise - (low + SEESAW.bellH / 2 + PH);   // the H whose flight just touches that bell's box with the head
-    H = un.length ? Math.max(H, Math.min(H + st.spring, ring + SEESAW.springOver)) : H + st.spring;
-  }
-  if (s.aid > 0 && s.goalH > 0) H = Math.max(H, Math.min(H + s.aid, s.goalH + (s.kick ? SEESAW.aidKickOver : SEESAW.aidOver)));
-  return H;
-}
-function seesawLaunch(st, q, s, endTop, H, pumped, side, dropper, from) {
-  const P = st.pl[q.id], feet = q.y + q.h, apexY = endTop - H;
-  q.vy = -Math.sqrt(2 * PHYS.g * Math.max(12, feet - apexY));
-  q.jumping = false; q.grounded = false; q.coyote = 0; q.jumpBuf = 0; q.pendingJump = false; q.offT = 0.1;
-  let thrown = false;
-  if (s.kick && side === Math.sign(s.kick)) {
-    if (H >= SEESAW.kickMin) { q.vx = s.kick; q.carryVx = s.kick; s.thrown = 0.6; thrown = true; Sfx.play('seesawThrow'); }
-    else seesawFloat(st, q.x + q.w / 2, endTop - 46, 'Higher!', PCOL[q.id], 16);
-  }
-  const D = dropper ? st.pl[dropper.id] : null;
-  P.fromFlight = true; P.on = null; P.flying = true; P.flyTop = feet;
-  P.flight = { s, foot: !from, H, pumped, kickSide: !!s.kick && side === Math.sign(s.kick), thrown, dropper: dropper ? dropper.id : -1,
-    takeoff: D ? D.groundFeet : 0, rose: D ? D.rose : false };
-  P.pump = pumped ? null : { until: G.time + SEESAW.pumpLate, endTop, H, s, side };
-  st.stats.launches[q.id]++;
-  if (pumped) st.stats.supers[q.id]++;
-  st.lastLaunch = { id: q.id, H, pumped, t: G.time, apexY };
-  s.launches++;
-  // juice: stretch the flyer, squash the dropper, wobble the beam, a BOING pop, dust, a shock ring, rumble
-  const x = q.x + q.w / 2;
-  q.sx = 0.6; q.sy = 1.5;
-  if (dropper) { dropper.sx = 1.5; dropper.sy = 0.6; rumble(dropper.id, 0.5, 0.2, 90); st.rings.push({ x: dropper.x + dropper.w / 2, y: dropper.y + dropper.h, t: 0, col: '#ffffff' }); }
-  rumble(q.id, pumped ? 0.5 : 0.2, pumped ? 0.8 : 0.6, pumped ? 180 : 140);
-  puff(x, feet, 8, 'rgba(255,255,255,0.9)');
-  s.wob = Math.min(1, 0.45 + H / 600); s.wobT = 0;
-  seesawPop(st, x, feet - 40, pumped ? 'SUPER!' : 'BOING!', pumped ? C.gold : PCOL[q.id], pumped ? 30 : H > 300 ? 27 : 22);
-  if (pumped) seesawSuperFx(st, q);
-  Sfx.play('seesawBoing', q.id); Sfx.play('seesawWhump'); if (pumped) Sfx.play('seesawSuper', q.id);
-}
-function seesawSuperFx(st, q) { burst(q.x + q.w / 2, q.y + q.h, C.gold, 14); st.trail[q.id] = 0.4; }
-// a player lands on a seesaw beam: launch, tip or nothing
-function seesawLand(st, p, s, h) {
-  const P = st.pl[p.id], dx = p.x + p.w / 2 - s.cx, side = Math.abs(dx) < SEESAW.zone ? 0 : Math.sign(dx);
-  const upSide = -s.target;
-  if (!side || side !== upSide) { P.fromFlight = false; return; }
-  if (h < (P.rose ? SEESAW.hTipHop : SEESAW.hTip)) { P.fromFlight = false; return; } // stepping on gently does nothing
-  s.target = side; s.speed = 1 / SEESAW.flipT; s.flash = 0.25;
-  const q = other(p), Q = st.pl[q.id];
-  const qdx = q.x + q.w / 2 - s.cx, downTop = s.py + SEESAW.rise; // the end that was down (q's end) is at its low position now
-  let sitter = false;
-  if (q.alive && Math.sign(qdx) === -side && Math.abs(qdx) >= SEESAW.zone && Math.abs(qdx) <= SEESAW.half + 6) {
-    const qf = q.y + q.h;
-    if (Q.on === s) sitter = true;
-    else if (!q.grounded && q.vy > -700 && qf >= downTop - SEESAW.catchBelow && qf <= downTop + 2 && Q.lastSaw === s && G.time - Q.lastSawT <= SEESAW.catchT) sitter = true;   // a sitter who jumped off this end a moment ago (pump) still counts
-  }
-  const from = P.fromFlight;
-  P.fromFlight = false;
-  if (!sitter) { Sfx.play('seesawClunk'); return; }
-  let H = from ? SEESAW.bounceGain * h : SEESAW.dropBase + SEESAW.dropGain * h;
-  if (H < (from ? SEESAW.bounceMin : SEESAW.hMin) && !(G.time - Q.lastJump <= SEESAW.pumpEarly && H >= SEESAW.hMin)) { Sfx.play('seesawClunk'); puff(q.x + q.w / 2, q.y + q.h, 3, 'rgba(255,255,255,0.7)'); return; }   // a tired little bounce: the beam flips, nobody flies
-  if (!from) H = seesawAided(st, s, H);   // springs help drops from solid footing, never bounces (a bounce chain must settle)
-  const pumped = G.time - Q.lastJump <= SEESAW.pumpEarly;
-  if (pumped) H += SEESAW.pump;
-  H = Math.min(H, seesawHmax());
-  st.stats.drops[p.id]++;
-  seesawLaunch(st, q, s, s.py - SEESAW.rise, H, pumped, -side, p, from);
-}
-// a flight topped out: springs for next time, and a hint after two short ones in a row
-function seesawApex(st, p, P) {
-  const f = P.flight, cfg = st.cfg, feet = p.y + p.h, s = f && f.s;
-  if (!f || !f.foot || !s) return;
-  let short = false;
-  if (cfg.spring && st.bells.length) {
-    // bell rooms: a flight that tops out under an unrung bell tightens the springs
-    const late = st.bellsLow, dx = late ? SEESAW.springLateX : SEESAW.springX;
-    const near = st.bells.find(b => !b.rung && Math.abs(p.x + p.w / 2 - b.x) < dx && p.y > b.y + SEESAW.bellH / 2 && (late || p.y - (b.y + SEESAW.bellH / 2) <= SEESAW.springNear));
-    const sMax = late ? SEESAW.springLateMax : SEESAW.springMax, sStep = late ? SEESAW.springLate : SEESAW.spring;
-    if (near && st.spring < sMax) { st.spring = Math.min(sMax, st.spring + sStep); s.aidShow = 1; seesawFloat(st, near.x, near.y + 34, 'Springs tighter!', C.gold); Sfx.play('seesawCreak'); }
-    short = st.bells.some(b => !b.rung) && st.bells.every(b => b.rung || p.y - (b.y + SEESAW.bellH / 2) > 120 || Math.abs(p.x + p.w / 2 - b.x) > 120);
-  } else if (s.goalH > 0 && (s.kick ? f.kickSide && !f.thrown : feet > s.goal + SEESAW.aidSlack)) {
-    short = true;
-    if (s.aid < SEESAW.aidMax) { s.aid = Math.min(SEESAW.aidMax, s.aid + SEESAW.aid); s.aidShow = 1; seesawFloat(st, s.cx, s.py - 44, 'Springs tighter!', C.gold); Sfx.play('seesawCreak'); }
-  }
-  st.missRun = short ? st.missRun + 1 : 0;
-  if (st.missRun >= 2 && G.time - st.hintAt > SEESAW.hintGap && f.dropper >= 0 && s.top) {
-    const d = G.players[f.dropper], msg = f.takeoff > s.top + 6 ? 'Jump from the top step!' : !f.rose ? 'Jump off, don’t walk off!' : null;
-    if (msg && d.alive) { seesawFloat(st, d.x + d.w / 2, d.y - 34, msg, C.gold, 16); st.hintAt = G.time; st.missRun = 0; Sfx.play('seesawHint'); }
-  }
-}
-// mode-owned platforms (seesaw beams, lift slabs): land from above, ride along, never block from below/sides
-function seesawPlatforms(st) {
-  const list = [];
-  st.saws.forEach(s => list.push({ obj: s, x0: s.cx - SEESAW.half, x1: s.cx + SEESAW.half, now: x => seesawSurf(s, x), was: x => seesawSurf(s, x, s.prev), saw: s }));
-  st.lifts.forEach(l => list.push({ obj: l, x0: l.x0, x1: l.x1, now: () => l.y, was: () => l.prev, lift: l }));
-  return list;
-}
-function seesawResolve(st) {
-  const plats = seesawPlatforms(st);
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive) { P.on = null; continue; }
-    const feet = p.y + p.h, cx = p.x + p.w / 2, pcx = P.prevX + p.w / 2;
-    let best = null, bestY = Infinity;
-    for (const pl of plats) {
-      if (!(p.x + 4 < pl.x1 && p.x + p.w - 4 > pl.x0)) continue;
-      const sNow = pl.now(cx), sWas = pl.was(pcx), sticky = P.on === pl.obj;
-      const tol = sticky ? 6 : 2;
-      if (p.vy < -1) continue;                         // jumping up through it
-      if (P.prevFeet > sWas + tol) continue;          // was below it
-      if (feet < sNow - (sticky ? 7 : 0.5)) continue; // still above it (not landed yet)
-      if (sNow < bestY) { bestY = sNow; best = pl; }
-    }
-    if (!best) { P.on = null; continue; }
-    const y0 = p.y, landed = P.on !== best.obj;
-    moveY(p, bestY - p.h - p.y, true);
-    const dy = p.y - y0;
-    if (Math.abs(p.y + p.h - bestY) > 1) { P.on = null; continue; } // blocked by a ceiling
-    p.vy = 0; p.grounded = true; p.tileGround = true; p.onOneWay = false; p.onPartner = false; p.jumping = false;
-    p.coyote = PHYS.coyote;
-    // a partner standing on this player's head rides along
-    const o = other(p);
-    if (o.alive && dy !== 0 && Math.abs(o.y + o.h - y0) < 2 && o.x < p.x + p.w && o.x + o.w > p.x) moveY(o, dy, true);
-    const h = bestY - P.apex;
-    P.on = best.obj;
-    if (best.saw) { P.lastSaw = best.saw; P.lastSawT = G.time; }
-    if (landed) {
-      P.flying = false;
-      if (best.saw) seesawLand(st, p, best.saw, h);
-      else P.fromFlight = false;
-      if (h > 60) { puff(cx, bestY, 5, 'rgba(255,255,255,0.75)'); Sfx.play('seesawThud', p.id); p.sx = 1.25; p.sy = 0.78; }
-    }
-  }
-}
-function seesawSawStep(st, dt) {
-  for (const s of st.saws) {
-    s.prev = s.tilt;
-    // nobody on it and nobody flying: it creaks back to its resting side
-    const busy = G.players.some(p => p.alive && (st.pl[p.id].on === s || st.pl[p.id].flying));
-    if (busy || s.target === s.home) s.idleT = 0;
-    else if ((s.idleT = (s.idleT || 0) + dt) >= SEESAW.homeT) { s.target = s.home; s.speed = 1 / SEESAW.tipT; s.idleT = 0; Sfx.play('seesawCreak'); }
-    s.tilt = approach(s.tilt, s.target, 2 * s.speed * dt);
-    s.flash = Math.max(0, s.flash - dt);
-    s.wobT += dt; s.aidShow = Math.max(0, s.aidShow - dt);
-    s.thrown = Math.max(0, s.thrown - dt);
-    // the seat ring shows on an empty low end while somebody is near
-    const sitter = G.players.some(p => st.pl[p.id].on === s && Math.sign(p.x + p.w / 2 - s.cx) === s.target);
-    const near = G.players.some(p => p.alive && Math.abs(p.x + p.w / 2 - s.cx) < 200 && Math.abs(p.y + p.h - s.py) < 200);
-    s.seat = approach(s.seat, !sitter && near && Math.abs(s.tilt - s.target) < 0.01 ? 1 : 0, dt * 4);
-  }
-}
-function seesawLiftStep(st, dt) {
-  for (const l of st.lifts) {
-    l.prev = l.y;
-    if (l.state === 'locked') continue;
-    if (l.state === 'unlock') {   // the lever's spark is on its way to the pulley
-      if ((l.unlockT -= dt) <= 0) { l.state = 'down'; st.lockPops.push({ x: (l.x0 + l.x1) / 2, y: l.y + 5, t: 0 }); Sfx.play('seesawUnlock'); Sfx.play('seesawChain'); }
-      continue;
-    }
-    const riders = G.players.filter(p => p.alive && st.pl[p.id].on === l);
-    if (l.state === 'bottom') { if (riders.length) { l.rideT += dt; if (l.rideT >= SEESAW.liftRide) { l.state = 'up'; Sfx.play('seesawChain'); } } else l.rideT = 0; }
-    else if (l.state === 'top') {
-      const needed = G.players.some(p => p.alive && p.y + p.h > l.yTop + 45);
-      if (!riders.length && needed) { l.emptyT += dt; if (l.emptyT >= SEESAW.liftReturn) { l.state = 'down'; Sfx.play('seesawChain'); } } else l.emptyT = 0;
-    } else if (l.state === 'down') { l.y = Math.min(l.yBot, l.y + SEESAW.liftDown * dt); if (l.y >= l.yBot) { l.state = 'bottom'; l.rideT = 0; Sfx.play('seesawClunk'); } }
-    else if (l.state === 'up') { l.y = Math.max(l.yTop, l.y - SEESAW.liftUp * dt); if (l.y <= l.yTop) { l.state = 'top'; l.emptyT = 0; Sfx.play('seesawClunk'); } }
-  }
-}
-function seesawTouch(p, x, y, rw, rh) { return p.alive && rectHit(p, x - rw / 2, y - rh / 2, rw, rh); }
-function seesawWallClear(B) { const L = G.level; for (const w of B.wall || []) { L.grid[w.r][w.c] = '.'; L.blockCol[w.r][w.c] = null; } }   // (review) the raised deck's wall
-function seesawBridgeDown(st) {
-  const L = G.level, B = st.bridge;
-  B.state = 'down'; B.t = 0;
-  seesawWallClear(B);
-  for (const b of B.cells) {
-    L.grid[b.r][b.c] = 'P'; L.blockCol[b.r][b.c] = C.plank;
-    for (const p of G.players) if (p.alive && rectHit(p, b.c * T, b.r * T, T, T)) { p.y = b.r * T - p.h; p.vy = Math.min(p.vy, 0); }   // never shut a player inside the bridge
-  }
-  for (let k = 0; k < 12; k++) puff(B.hx - B.len + (k + 0.5) * B.len / 12, B.hy, 2, 'rgba(214,196,170,0.85)');
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.1);
-  rumble(0, 0.4, 0.4, 200); rumble(1, 0.4, 0.4, 200);
-  Sfx.play('seesawBridgeThud');
-}
-function seesawThings(st, dt) {
-  const L = G.level;
-  for (const lv of st.levers) {
-    lv.t += dt; lv.pullT += dt;
-    lv.near = approach(lv.near, !lv.pulled && G.players.some(p => p.alive && Math.hypot(p.x + p.w / 2 - lv.x, p.y + p.h / 2 - lv.y) < 160) ? 1 : 0, dt * 5);
-    if (lv.pulled) continue;
-    // (review) a lever needs a seesaw flyer, or a player standing at its height: a partner-stack poking up through a plank only wiggles it
-    const touch = p => seesawTouch(p, lv.x, lv.y - SEESAW.leverH / 2 + 2, SEESAW.leverW, SEESAW.leverH);
-    const who = G.players.find(p => touch(p) && (st.pl[p.id].flying || p.y + p.h <= lv.y + 4));
-    lv.pokeT = Math.max(0, (lv.pokeT || 0) - dt);
-    if (!who) { const pk = G.players.find(touch); if (pk && !lv.pokeT) { lv.pokeT = 1.5; Sfx.play('seesawClunk'); seesawFloat(st, lv.x + (lv.x < W / 2 ? 95 : -95), lv.y + 10, 'Fly up from the seesaw!', C.gold); } continue; }
-    lv.pulled = true; lv.pullT = 0; st.stats.levers[who.id]++;
-    Sfx.play('seesawLever', who.id); rumble(who.id, 0, 0.3, 50); puff(lv.x, lv.y - 14, 5, 'rgba(255,255,255,0.8)');
-    if (lv.to) st.sparks.push({ lv, t: 0 });
-    if (lv.lift) { if (lv.lift.state === 'locked') { lv.lift.state = 'unlock'; lv.lift.unlockT = SEESAW.sparkT; } }
-    else if (lv.link === 'bridge' && st.bridge.state === 'up') { st.bridge.state = 'spark'; st.bridge.t = 0; }
-  }
-  const B = st.bridge;
-  if (B.state === 'spark' && (B.t += dt) >= SEESAW.sparkT) { B.state = 'swing'; B.t = 0; Sfx.play('seesawBridge'); seesawWallClear(B); }   // the wall goes as the deck swings away
-  else if (B.state === 'swing' && (B.t += dt) >= SEESAW.bridgeT) seesawBridgeDown(st);
-  else if (B.state === 'down') B.t += dt;
-  for (const sp of st.sparks) sp.t += dt;
-  st.sparks = st.sparks.filter(sp => sp.t < SEESAW.sparkT + 0.3);
-  if (st.bells.some(b => !b.rung) && (st.bellT += dt) >= SEESAW.bellLowerT && !st.bellsLow) {
-    st.bellsLow = true; for (const b of st.bells) if (!b.rung) { b.y0 = b.y; b.lowT = 0; }
-    seesawFloat(st, (st.bells[0].x + st.bells[st.bells.length - 1].x) / 2, st.cfg.bellNoteY || st.bells[0].y + 64, 'The bells came down a bit!', C.gold, 16); Sfx.play('seesawChain'); Sfx.play('seesawCreak');   // (review) the float sits below the sign
-  }
-  st.bells.forEach((b, i) => {
-    if (b.lowT != null && b.lowT < 1) { b.lowT = Math.min(1, b.lowT + dt); b.y = b.y0 + SEESAW.bellLower * b.lowT; }
-    b.swing *= Math.pow(0.2, dt); b.ringT += dt;
-    // (build) the first ring needs a seesaw flyer, so a stacked jump can't reach the lowered bells; re-rings are any touch
-    const who = G.players.find(p => (b.rung || st.pl[p.id].flying) && seesawTouch(p, b.x, b.y, SEESAW.bellW, SEESAW.bellH));
-    b.pokeT = Math.max(0, (b.pokeT || 0) - dt);
-    const poke = !who && !b.rung && G.players.find(p => seesawTouch(p, b.x, b.y, SEESAW.bellW, SEESAW.bellH));
-    if (poke && !b.pokeT) { b.pokeT = 1.5; b.swing = 0.3; Sfx.play('seesawClunk'); seesawFloat(st, b.x, b.y + 34, 'Fly up from the seesaw!', C.gold); }
-    if (who && (!b.rung || Math.abs(b.swing) < 0.2)) {
-      const first = !b.rung;
-      if (first) { b.rung = true; st.stats.bells[who.id]++; burst(b.x, b.y, C.gold, 16); rumble(0, 0, 0.3, 80); rumble(1, 0, 0.3, 80); seesawPop(st, b.x, b.y + 34, 'DING!', C.gold, 24); }
-      b.swing = 1; b.ringT = 0; seesawBellK = i ? 1.26 : 1; Sfx.play('seesawBell');
-      for (let k = 0; k < (first ? 3 : 1); k++) st.stars.push({ x: b.x + (k - 1) * 12, y: b.y + 6, vx: (k - 1) * 30 + (i ? 20 : -20), vy: -60 - k * 15, t: 0, life: 1.2, note: true });
-    }
+const SEESAW_LAND = Land.make(158, 100, m => {
+  // 1 the courtyard and the wall
+  m.ground(0, 20, 90); m.put(1, 89, '1'); m.put(3, 89, '2'); m.fill(6, 88, 4, 2, '%'); m.fill(7, 85, 4, 1, '=');
+  m.ground(21, 27, 80);
+  // the tower: walls, floors, ledges
+  m.ground(28, 63, 80); m.fill(26, 14, 2, 62); m.fill(62, 14, 2, 66); m.wall(26, 14, 38, 66, 'b');
+  for (const [x, y, w, h] of [[30, 30, 2, 5], [57, 26, 2, 5], [30, 20, 2, 4], [58, 18, 2, 4], [31, 64, 3, 5], [30, 52, 2, 4]]) m.open(x, y, w, h);
+  m.fill(39, 71, 5, 2); m.fill(54, 71, 8, 2); m.fill(35, 60, 22, 2); m.fill(53, 53, 4, 1); m.fill(28, 47, 13, 2);
+  m.fill(31, 44, 4, 1, '='); m.fill(28, 42, 3, 1, '=');
+  // 3 the bell hall
+  m.fill(33, 40, 29, 2); m.fill(34, 38, 2, 2); m.fill(36, 36, 4, 4);
+  // 4 the roofs ('%': painted here, and they fall)
+  for (const s of SEESAW.slabs) { m.fill(s.x0, s.y, s.x1 - s.x0 + 1, s.h, '%'); if (s.h > 2) m.ground(s.x0, s.x1, s.y + s.h); }
+  m.fill(101, 13, 2, 3, '%');
+  m.ground(139, 157, 90);
+});
+
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Seesaw Climb');
+  Object.assign(LV, SEESAW_LAND, {
+    mode: 'seesaw', big: true, respawn: 'safe', recordName: 'Seesaw Climb 2', switches: {},
+    cam: { zoom: 1.35, min: 0.72, look: 100, pad: [160, 105], y: 0.6 },
+    theme: { scene: 'castledusk', terrain: { base: 'castle', col: '#948a9e', col2: '#756b83', deep: '#2b2036', stone: '#b3a8b8' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#3a1f52', rays: 0.3 } },
+    tip: 'Jump on the high end to send your partner flying!',
+    howTo: ['One stands on the low end, the other jumps on the high end.', 'Jump at the moment of the BOING to fly even higher.'],
+    signs: [
+      { x: 18.9 * T, y: 90 * T, text: 'Stand here', post: true, size: 17 },
+      { x: 39.6 * T, y: 80 * T, text: 'Hop on for\nthe hammer', post: true, size: 16 },
+      { x: 58.6 * T, y: 40 * T, text: 'Ring all six!', post: true, size: 17 },
+      { x: 135.6 * T, y: 19 * T, text: 'Hay below.\nLeap!', post: true, size: 18 },
+    ],
   });
-  if (st.bells.length && st.bells.every(b => b.rung) && !st.stepsOut) { st.stepsOut = true; st.stepsT = 0; st.spring = 0; Sfx.play('seesawSteps'); }   // (build) springs end with the bells, so the gem stays super-only
-  if (st.stepsOut) {
-    st.stepsT += dt;
-    for (const z of st.steps) {
-      if (z.out || st.stepsT < z.delay + SEESAW.stepT) { if (!z.puffed && st.stepsT >= z.delay) { z.puffed = true; puff(z.c * T + T / 2, z.r * T + 6, 3, 'rgba(200,192,214,0.9)'); } continue; }
-      z.out = true; L.grid[z.r][z.c] = '=';
-    }
-  }
-  for (const gm of st.gems) {
-    if (gm.got) continue;
-    const who = G.players.find(p => seesawTouch(p, gm.x, gm.y, 22, 22));
-    if (who) { gm.got = true; st.stats.gems[who.id]++; st.gemTotal++; Sfx.play('seesawGem', who.id); burst(gm.x, gm.y, SEESAW_GEM, 16); rumble(who.id, 0, 0.4, 60); seesawPop(st, gm.x, gm.y - 18, 'Gem!', SEESAW_GEM, 20); }
-  }
+})();
+
+Object.assign(Sfx.extra, {
+  seesawBoing(k) { k = k || 1; this.tone(150 * k, 0.34, 'sine', 0.11, 620 * k); this.tone(300 * k, 0.22, 'triangle', 0.05, 900 * k); this.noise(0.09, { f: 900, to: 300, vol: 0.1 }); },
+  seesawThud() { this.tone(90, 0.16, 'sine', 0.12, 45); this.noise(0.1, { f: 500, to: 160, vol: 0.1 }); },
+  seesawTick() { this.tone(1500, 0.03, 'square', 0.016, 1100); }, seesawTock() { this.tone(980, 0.04, 'square', 0.018, 700); },
+  seesawLever() { this.tone(300, 0.07, 'square', 0.04, 180); this.tone(520, 0.1, 'triangle', 0.05, 780, 0.07); },
+  seesawBell(k) { const f = 440 * (k || 1); [1, 2.01, 2.76, 5.4].forEach((m, i) => this.tone(f * m, 1.5 / (1 + i * 0.7), 'sine', 0.085 / (1 + i))); },
+  seesawGong() { [1, 1.5, 2.02, 2.7, 4.1].forEach((m, i) => this.tone(98 * m, 2.6 / (1 + i * 0.4), 'sine', 0.13 / (1 + i * 0.6))); this.noise(0.5, { f: 1200, to: 120, vol: 0.16 }); },
+  seesawCrack() { this.noise(0.14, { f: 2200, to: 400, vol: 0.12 }); this.tone(220, 0.1, 'square', 0.04, 80); },
+  seesawRumble() { this.noise(0.6, { f: 220, to: 70, vol: 0.11 }); },
+  seesawGlass() { for (let i = 0; i < 6; i++) this.tone(1500 + Math.random() * 2400, 0.16, 'triangle', 0.035, 900, i * 0.035); this.noise(0.3, { f: 5200, to: 2200, vol: 0.09 }); },
+  seesawSnort() { this.tone(140, 0.2, 'sawtooth', 0.04, 90); this.noise(0.16, { f: 700, to: 300, vol: 0.05 }); },
+});
+
+const seesawCx = p => p.x + p.w / 2, seesawFeet = p => p.y + p.h;
+// the beam's top at x
+const seesawSurf = (b, x) => b.y + b.t * b.rise * clamp((x - b.x) / b.half, -1, 1);
+// o: x, fl (the floor under it), half (half its length), home (-1: its left end rests low), H (px above the floor a launch
+// goes), kick (sideways speed of a launch), chain (every landing throws higher), plank (a bridge: no launches)
+function seesawBeam(st, o) {
+  const b = Object.assign({ rise: 24, stand: 28, t: o.home, on: [false, false], idle: 9, slam: null, last: 0, lastT: -9, wob: 0, dead: false, fy: 0, fv: 0, fa: 0 }, o);
+  if (b.y === undefined) b.y = b.fl - b.stand;
+  b.m = [0, 1].map(() => Movers.add({ kind: 'beam', b, x: 0, y: b.y, w: 30, h: 8, off: true })); st.beams.push(b); return b;
 }
-// kid assists: a dropper falling near an up end drifts onto it; a flyer near a perch edge drifts onto it (only with no ◀ ▶ held)
-function seesawMagnet(st, dt) {
-  for (const p of G.players) {
-    if (!p.alive || p.grounded) continue;
-    const cx = p.x + p.w / 2, feet = p.y + p.h, P = st.pl[p.id], held = p.input.left || p.input.right;
-    if (p.vy > 0 && !P.flying) {
-      // drop funnel: falling over (or just beside) a seesaw's up end, you slow down sideways and drift onto it
-      for (const s of st.saws) {
-        // (review) at the tip the band is inset by half a body + 3 px, so a dropper damped at its edge never overlaps the pit lip
-        const up = -s.target, ins = p.w / 2 + 3, z0 = s.cx + up * (SEESAW.zone + 6), z1 = s.cx + up * (SEESAW.half - ins), lo = Math.min(z0, z1), hi = Math.max(z0, z1);
-        const top = seesawSurf(s, (lo + hi) / 2);
-        if (feet >= top || feet < top - 260) continue;
-        if (cx >= lo && cx <= hi) p.vx = approach(p.vx, 0, SEESAW.funnelDamp * dt);
-        else if (!held && top - P.apex > SEESAW.dropMagH && (cx - s.cx) * up > SEESAW.zone && Math.min(Math.abs(cx - lo), Math.abs(cx - hi)) < SEESAW.dropMagX) p.vx = approach(p.vx, (cx < lo ? 1 : -1) * SEESAW.dropMagV, 1200 * dt);   // never pulls from the low side (a hopping sitter stays put)
-      }
-    }
-    const zones = st.cfg.perches || [];
-    if (P.flying && !held) zones.forEach((z, zi) => {
-      // (review) a perch may widen its magnet for flights from the saw aimed at it
-      const top = z[2] * T, x0 = z[0] * T, x1 = (z[1] + 1) * T, mx = z[3] && P.flight && P.flight.s.aim === zi ? z[3] : SEESAW.magnetX;
-      if (feet < top - 4 && feet > top - 200 && cx > x0 - mx && cx < x1 + mx && (cx < x0 + 12 || cx > x1 - 12)) {
-        const tx = cx < x0 + 12 ? x0 + 24 : x1 - 24, want = Math.sign(tx - cx) * SEESAW.magnetV * 1.5;
-        if (Math.sign(p.vx) !== Math.sign(want) || Math.abs(p.vx) < Math.abs(want)) p.vx = approach(p.vx, want, 1600 * dt);   // never slows a flyer already heading in
-      }
-    });
-    // (review) an aimed saw: a rising flight that will top out above its perch drifts toward the perch's near edge (kids who don't steer)
-    const f = P.flight, az = f && f.s.aim != null && zones[f.s.aim];
-    if (az && P.flying && !held && !f.thrown && p.vy < 0 && feet - p.vy * p.vy / (2 * PHYS.g) < az[2] * T - 4) {
-      const ax0 = az[0] * T, ax1 = (az[1] + 1) * T, tx = Math.abs(cx - ax0) < Math.abs(cx - ax1) ? ax0 + 26 : ax1 - 26;
-      p.vx = approach(p.vx, clamp((tx - cx) / Math.max(0.12, -p.vy / PHYS.g), -SEESAW.aimV, SEESAW.aimV), SEESAW.aimAcc * dt);
-    }
-  }
-}
-// short-lived effects: floats, pops, shock rings, star and note particles, the super star trail
-function seesawFxStep(st, dt) {
-  for (const f of st.fx) f.t += dt;
-  st.fx = st.fx.filter(f => f.t < 1.2);
-  for (const f of st.pops) f.t += dt;
-  st.pops = st.pops.filter(f => f.t < 0.75);
-  for (const r of st.rings) r.t += dt;
-  st.rings = st.rings.filter(r => r.t < 0.35);
-  for (const l of st.lockPops) l.t += dt;
-  st.lockPops = st.lockPops.filter(l => l.t < 0.7);
-  for (const s of st.splash) s.t += dt;
-  st.splash = st.splash.filter(s => s.t < 0.6);
-  for (const p of G.players) {
-    if (st.trail[p.id] <= 0) continue;
-    st.trail[p.id] -= dt;
-    if (!p.alive) { st.trail[p.id] = 0; continue; }
-    st.trailAcc = (st.trailAcc || 0) + dt;
-    while (st.trailAcc >= 1 / 60) { st.trailAcc -= 1 / 60; for (let k = 0; k < 2; k++) st.stars.push({ x: p.x + 4 + MODES.seesaw.rand() * (p.w - 8), y: p.y + p.h - MODES.seesaw.rand() * 8, vx: (MODES.seesaw.rand() - 0.5) * 40, vy: 30 + MODES.seesaw.rand() * 40, t: 0, life: 0.5 }); }
-  }
-  for (const s of st.stars) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.note) s.vy += 20 * dt; }
-  st.stars = st.stars.filter(s => s.t < s.life);
-  if (st.stars.length > 160) st.stars.splice(0, st.stars.length - 160);
-}
-// door-ledge rails: a grounded player can't walk off the end of a door ledge (a jump or ▼ through the plank still leaves it)
-// rail = [x, feetY, dir, liftKey, whenLiftTop]: blocks moving past x in direction dir; a lift rail only counts while its lift is (or is not) at the top
-function seesawRailOn(st, rl) {
-  if (!rl[3]) return true;
-  if (rl[3] === 'steps') return st.stepsOut && st.steps.every(z => z.out);
-  const l = st.lifts.find(x => x.key === rl[3]);
-  return !!l && (l.state === 'top' && Math.abs(l.y - l.yTop) < 0.5) === !!rl[4];
-}
-function seesawRails(st) {
-  const rails = st.cfg.rails || [];
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || !P.wasGround || p.vy < 0 || p.dropT > 0) continue;
-    for (const rl of rails) {
-      if (Math.abs(P.prevFeet - rl[1]) > 1 || !seesawRailOn(st, rl)) continue;
-      const [x, fy, dir] = rl;
-      if (dir > 0 ? (P.prevX + p.w > x + 0.5 || p.x + p.w <= x) : (P.prevX < x - 0.5 || p.x >= x)) continue;
-      p.x = dir > 0 ? x - p.w : x; p.vx = dir > 0 ? Math.min(p.vx, 0) : Math.max(p.vx, 0);
-      if (p.y + p.h > fy) { p.y = fy - p.h; p.vy = 0; }
-      p.grounded = true; p.tileGround = true; p.coyote = PHYS.coyote;
-    }
-  }
-}
-// the "Your turn!" nudge and the "hop!" bubble (just timers; drawn in drawTop)
-function seesawPrompts(st, dt) {
-  for (const p of G.players) {
-    const P = st.pl[p.id], q = other(p), Q = st.pl[q.id], i = p.input;
-    if (i.left || i.right || i.jump || i.down || i.up) P.lastIn = G.time;
-    if (G.time - P.lastIn >= SEESAW.idleT && G.time - Q.lastIn < SEESAW.idlePartner && G.time >= P.nudgeAt && p.alive && !seesawCpu(p.id)) {
-      P.nudgeUntil = G.time + SEESAW.nudgeShow; P.nudgeAt = G.time + SEESAW.idleAgain; Sfx.play('seesawNudge', p.id);
-    }
-    if (G.time - P.lastIn < 0.05) P.nudgeUntil = 0;
-    // standing on a raised end of a beam at rest: hop to tip it down (and, with the partner on the low end, launch them;
-    // (review) that is also where a dropper who stepped on gently from the pit lip ends up)
-    const s = P.on;
-    let alone = false;
-    if (s && s.cx !== undefined && p.grounded) {
-      const d = p.x + p.w / 2 - s.cx;
-      alone = Math.abs(d) >= 20 && Math.sign(d) === -s.target && Math.abs(s.tilt - s.target) < 0.01;
-    }
-    P.hopT = alone ? P.hopT + dt : 0;
-  }
-}
-// a fall into the floor-4 moat makes a splash on the way down
-function seesawMoat(st) {
-  if (!st.deco.moat || !st.bridge.cells.length) return;
-  const B = st.bridge, x0 = B.hx - B.len, x1 = B.hx, wy = H - 22;
-  for (const p of G.players) {
-    const P = st.pl[p.id], cx = p.x + p.w / 2, feet = p.y + p.h;
-    if (p.alive && cx > x0 && cx < x1 && P.prevFeet < wy && feet >= wy) {
-      st.splash.push({ x: cx, t: 0 });
-      for (let k = 0; k < 14; k++) G.particles.push({ x: cx + (MODES.seesaw.rand() - 0.5) * 20, y: wy, vx: (MODES.seesaw.rand() - 0.5) * 220, vy: -150 - MODES.seesaw.rand() * 260, life: 0.6, max: 0.6, col: k % 3 ? '#8fd3ff' : '#ffffff', size: 3 + MODES.seesaw.rand() * 3, grav: 900, kind: 'dot' });
-      Sfx.play('seesawSplash');
-    }
-  }
-}
-// (review) the top of the raised drawbridge is no perch: whoever lands there (a low catapult throw) slides off onto the tower,
-// and can't jump from it (so it is no step up to the gem)
-function seesawWallTop(st, dt) {
-  const B = st.bridge;
-  if (!B.wall || !B.wall.length || B.state === 'down') return;
-  const x0 = B.wall[0].c * T, top = Math.min(...B.wall.map(w => w.r)) * T;
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded || Math.abs(p.y + p.h - top) > 1.5 || p.x >= x0 + T || p.x + p.w <= x0) continue;
-    st.pl[p.id].wallT = G.time;
-    moveX(p, SEESAW.wallSlide * dt);   // toward the tower (the hinge side)
-    if (p.vx < 0) p.vx = 0;
-  }
-}
-MODES.seesaw = {
-  medals: { bronze: 'Reach the top of the castle', goals: [{ key: 'time', gold: 90, silver: 150 }, { key: 'gems', gold: 0.75, more: true, pct: true, word: 'the gems' }] },
-  medalValues() { const st = G.mst; return st && st.gemCount ? { gems: st.gemTotal / st.gemCount } : {}; },
-  rand: Math.random,
-  setup(st, L) {
-    st.stats = { launches: [0, 0], supers: [0, 0], drops: [0, 0], levers: [0, 0], bells: [0, 0], gems: [0, 0], best: 0, bestWho: 0, floorT: [] };
-    st.gemTotal = 0;
-    st.gemCount = (L.def.rooms || [L.def]).reduce((n, r) => n + r.map.join('').split('$').length - 1, 0);   // 4
-    seesawInitFloor(st, L);
+
+/* ---------- paintings ---------- */
+const SEESAWart = {
+  plank(half) { return c => {
+    const w = half * 2 + 8; Brush.boards(c, -w / 2, 0, w, 11, '#b97a45', 7, { row: 11, nails: 0 }); c.fillStyle = 'rgba(255,232,180,0.5)'; c.fillRect(-w / 2, 0, w, 1.8); c.fillStyle = 'rgba(50,22,30,0.4)'; c.fillRect(-w / 2, 8.6, w, 2.4);
+    for (const s of [-1, 1]) { const X = s * (w / 2 - 25); c.fillStyle = '#3b3446'; rrOn(c, X - 25, -3.4, 50, 6, 3); c.fill(); c.fillStyle = s < 0 ? '#e2574c' : '#4f86d8'; rrOn(c, X - 23.4, -3.6, 46.8, 3.6, 1.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.45)'; rrOn(c, X - 21, -3.1, 42, 1.2, 0.6); c.fill(); }
+    for (const x of [-half * 0.52, -half * 0.2, half * 0.2, half * 0.52]) { c.fillStyle = '#4a4356'; rrOn(c, x - 4, -1.6, 8, 14, 1.6); c.fill(); c.fillStyle = '#958da3'; c.fillRect(x - 3, -1, 1.4, 12.6); c.fillStyle = '#d9d3e2'; circleOn(c, x, 5.4, 1.6); c.fill(); }
+  }; },
+  stand(h) { return c => {
+    c.fillStyle = 'rgba(26,14,34,0.3)'; c.beginPath(); c.ellipse(0, 1, 27, 4, 0, 0, 6.3); c.fill();
+    Brush.beam(c, -20, 0, -3, -h + 2, 8, '#8a5a35', 3); Brush.beam(c, 20, 0, 3, -h + 2, 8, '#8a5a35', 5); Brush.beam(c, -14, -7, 14, -7, 5, '#7d5230', 6);
+    c.fillStyle = '#3b3446'; circleOn(c, 0, -h + 5, 9); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, -h + 5, 6.6); c.fill(); c.fillStyle = '#fff0b0'; circleOn(c, 1.6, -h + 3, 2.2); c.fill();
+  }; },
+  hay(c) { // 120 wide, 60 high: three bales
+    const bale = (x, y, w, h, s) => { const R = Brush.rng(s); c.fillStyle = '#9a6a24'; rrOn(c, x, y, w, h, 5); c.fill(); c.save(); rrOn(c, x + 1, y + 1, w - 2, h - 2, 5); c.clip(); c.fillStyle = '#dcae4a'; c.fillRect(x, y, w, h); for (let i = 0; i < w * h / 13; i++) { const q = x + R(0, w), z = y + R(0, h), a = R(-0.35, 0.35), l = R(5, 13); c.strokeStyle = R.pick(['#f7dc82', '#eac25c', '#b98534', '#fbe9a8', '#cf9d3e']); c.lineWidth = R(0.8, 1.8); c.beginPath(); c.moveTo(q, z); c.lineTo(q + Math.cos(a) * l, z + Math.sin(a) * l); c.stroke(); } c.fillStyle = 'rgba(60,24,50,0.25)'; c.fillRect(x, y + h * 0.7, w, h * 0.3); c.fillStyle = 'rgba(255,248,210,0.35)'; c.fillRect(x, y, w, 3); c.restore(); for (const k of [0.27, 0.73]) { c.fillStyle = '#a34a34'; c.fillRect(x + w * k - 1.6, y, 3.2, h); c.fillStyle = '#e8836a'; c.fillRect(x + w * k - 0.6, y, 1, h); } for (let i = 0; i < 12; i++) { const q = x + R(0, w); c.strokeStyle = '#eac25c'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(q, y + 1); c.lineTo(q + R(-5, 5), y - R(2, 6)); c.stroke(); } };
+    bale(0, 30, 60, 31, 3); bale(60, 30, 60, 31, 5); bale(8, 0, 52, 30, 7); bale(60, 0, 58, 30, 9);
   },
-  room(k, L) { const st = G.mst; st.stats.floorT.push(G.time - st.floorStart); seesawInitFloor(st, L); },
-  pre(dt) {
-    const st = G.mst;
+  scaffold(c) { for (const x of [4, 116]) Brush.beam(c, x, 150, x, -34, 8, '#8a5a35', x + 1); Brush.beam(c, 4, 60, 116, 8, 5, '#7d5230', 4); Brush.beam(c, 4, 8, 116, 60, 5, '#7d5230', 5); Brush.beam(c, 0, -30, 120, -30, 6, '#8a5a35', 7); c.fillStyle = '#e2574c'; for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#fff0d0' : '#e2574c'; c.beginPath(); c.moveTo(8 + i * 18, -27); c.lineTo(26 + i * 18, -27); c.lineTo(17 + i * 18, -14); c.closePath(); c.fill(); } },
+  crane(c) { // its mast at 0, 0; the arm reaches 340 to the left
+    Brush.beam(c, 0, 0, 0, -118, 12, '#8a5a35', 2); Brush.beam(c, -346, -108, 26, -108, 11, '#9c6a40', 3); Brush.beam(c, -4, -62, -74, -106, 8, '#7d5230', 4); Brush.beam(c, 0, -118, -190, -110, 4, '#5b3a24', 5); c.fillStyle = '#3b3446'; circleOn(c, -330, -104, 10); c.fill(); c.fillStyle = '#8d8799'; circleOn(c, -330, -104, 6.5); c.fill(); c.fillStyle = '#3b3446'; circleOn(c, -330, -104, 2.4); c.fill(); Brush.barrel(c, 18, 0, 30, {}, 1); c.fillStyle = '#4a4356'; rrOn(c, -9, -26, 18, 24, 3); c.fill();
+  },
+  sack(c) { // hangs by its neck at 0, 0
+    const g = c.createLinearGradient(-26, 0, 26, 0); g.addColorStop(0, '#7d6238'); g.addColorStop(0.65, '#d8bb80'); g.addColorStop(1, '#a88a55'); c.fillStyle = '#4f3a22'; c.beginPath(); c.moveTo(-7, 0); c.bezierCurveTo(-42, 16, -36, 62, -22, 64); c.lineTo(22, 64); c.bezierCurveTo(36, 62, 42, 16, 7, 0); c.closePath(); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(-6, 2); c.bezierCurveTo(-39, 18, -33, 60, -21, 62); c.lineTo(21, 62); c.bezierCurveTo(33, 60, 39, 18, 6, 2); c.closePath(); c.fill();
+    c.save(); c.clip(); c.strokeStyle = 'rgba(90,64,34,0.35)'; c.lineWidth = 0.8; for (let i = 0; i < 24; i++) { c.beginPath(); c.moveTo(-40, i * 3); c.lineTo(40, i * 3 + 2); c.moveTo(-40 + i * 4, 0); c.lineTo(-42 + i * 4, 66); c.stroke(); } c.restore(); c.fillStyle = '#5b3a24'; c.font = '700 15px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('100', 0, 43); c.strokeStyle = '#8a3a34'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-8, 4); c.lineTo(8, 4); c.stroke(); for (const s of [-1, 1]) { c.fillStyle = '#d8bb80'; c.beginPath(); c.moveTo(0, 1); c.lineTo(s * 13, -11); c.lineTo(s * 4, -9); c.closePath(); c.fill(); }
+  },
+  weight(c) { // the clock's brass weight, by its ring at 0, 0
+    c.strokeStyle = '#6b4a1c'; c.lineWidth = 4; circleOn(c, 0, 5, 6); c.stroke(); const g = c.createLinearGradient(-24, 0, 24, 0); g.addColorStop(0, '#8a5f1e'); g.addColorStop(0.4, '#d9a548'); g.addColorStop(0.66, '#ffeaa0'); g.addColorStop(1, '#a87628'); c.fillStyle = '#5c3e12'; rrOn(c, -25, 10, 50, 74, 9); c.fill(); c.fillStyle = g; rrOn(c, -23, 12, 46, 70, 8); c.fill(); c.fillStyle = 'rgba(92,62,18,0.65)'; for (const y of [22, 68]) c.fillRect(-23, y, 46, 4); c.save(); c.translate(0, 47); CASTLE.crest(c, -1, 13, 'rgba(92,62,18,0.7)'); c.restore();
+  },
+  hammer(c) { // its axle at 0, 0; the arm hangs down 118 with the head at the end
+    Brush.beam(c, 0, -20, 0, 104, 9, '#8a5a35', 3); const g = c.createLinearGradient(0, 92, 0, 126); g.addColorStop(0, '#c9c2d6'); g.addColorStop(0.5, '#7b748b'); g.addColorStop(1, '#4a4558'); c.fillStyle = '#2c2636'; rrOn(c, -35, 90, 70, 36, 6); c.fill(); c.fillStyle = g; rrOn(c, -33, 92, 66, 32, 5); c.fill(); c.fillStyle = '#d9a548'; for (const x of [-26, 20]) c.fillRect(x, 92, 6, 32); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-31, 94, 62, 3); c.fillStyle = '#3b3446'; circleOn(c, 0, 0, 13); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, 0, 9); c.fill(); c.fillStyle = '#5c3e12'; circleOn(c, 0, 0, 3.4); c.fill();
+  },
+  bob(c) { // the pendulum's end: a brass disc under a little deck, 96 wide. 0, 0 = the deck's middle, on top
+    const g = c.createRadialGradient(12, 24, 4, 0, 42, 44); g.addColorStop(0, '#fff2b8'); g.addColorStop(0.35, '#e8b85a'); g.addColorStop(1, '#94651f'); c.fillStyle = '#4f340f'; circleOn(c, 0, 42, 42); c.fill(); c.fillStyle = g; circleOn(c, 0, 42, 39.5); c.fill(); c.strokeStyle = 'rgba(92,62,18,0.6)'; c.lineWidth = 2.4; circleOn(c, 0, 42, 30); c.stroke(); c.save(); c.translate(0, 45); CASTLE.crest(c, -1, 18, 'rgba(92,62,18,0.55)'); c.restore(); Brush.boards(c, -48, 0, 96, 12, '#b97a45', 4, { row: 12, nails: 0 }); c.fillStyle = '#ffc53d'; c.fillRect(-48, -1.4, 96, 2.6); for (const x of [-42, 42]) { c.fillStyle = '#3b3446'; rrOn(c, x - 5, -2, 10, 16, 2); c.fill(); c.fillStyle = '#8d8799'; c.fillRect(x - 3.6, -1, 1.6, 14); }
+  },
+  pan(c) { c.fillStyle = '#4f340f'; c.beginPath(); c.moveTo(-43, 0); c.lineTo(43, 0); c.quadraticCurveTo(38, 17, 18, 18); c.lineTo(-18, 18); c.quadraticCurveTo(-38, 17, -43, 0); c.fill(); const g = c.createLinearGradient(-42, 0, 42, 0); g.addColorStop(0, '#94651f'); g.addColorStop(0.62, '#f2c766'); g.addColorStop(1, '#b98431'); c.fillStyle = g; c.beginPath(); c.moveTo(-41, 1); c.lineTo(41, 1); c.quadraticCurveTo(36, 15, 17, 16); c.lineTo(-17, 16); c.quadraticCurveTo(-36, 15, -41, 1); c.fill(); c.fillStyle = '#ffedb0'; rrOn(c, -43, -2.4, 86, 4, 2); c.fill(); c.fillStyle = '#6b4a1c'; for (const x of [-26, 0, 26]) { circleOn(c, x, 8, 2); c.fill(); } },
+  clock(c) { // the back of the great clock face, the sun behind it. radius 205
+    const r = 205; c.fillStyle = '#3a2a3c'; circleOn(c, 0, 0, r + 17); c.fill(); const rim = c.createLinearGradient(-r, r, r, -r); rim.addColorStop(0, '#7a5320'); rim.addColorStop(0.6, '#d9a548'); rim.addColorStop(1, '#fff0b0'); c.strokeStyle = rim; c.lineWidth = 14; circleOn(c, 0, 0, r + 7); c.stroke();
+    const g = c.createRadialGradient(-60, 40, 10, 0, 0, r); g.addColorStop(0, '#fff6cf'); g.addColorStop(0.4, '#ffd58a'); g.addColorStop(0.8, '#f29a62'); g.addColorStop(1, '#c4646a'); c.fillStyle = g; circleOn(c, 0, 0, r); c.fill();
+    c.save(); circleOn(c, 0, 0, r); c.clip(); c.strokeStyle = 'rgba(110,60,60,0.5)'; c.lineWidth = 2.4; for (let i = 0; i < 24; i++) { const a = i * 0.2618; c.beginPath(); c.moveTo(Math.cos(a) * 52, Math.sin(a) * 52); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.stroke(); } for (const q of [52, 112, 152]) { c.lineWidth = q === 152 ? 4 : 2.6; circleOn(c, 0, 0, q); c.stroke(); }
+    // panes of coloured glass
+    for (let i = 0; i < 24; i++) { const a = i * 0.2618; c.fillStyle = ['rgba(226,87,76,0.34)', 'rgba(255,214,110,0.12)', 'rgba(79,134,216,0.34)', 'rgba(255,214,110,0.12)'][i % 4]; c.beginPath(); c.arc(0, 0, 151, a + 0.02, a + 0.24); c.arc(0, 0, 113, a + 0.24, a + 0.02, true); c.closePath(); c.fill(); }
+    // the numbers, seen from behind
+    const N = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']; c.fillStyle = '#4c2c3e'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 31px Georgia, serif'; N.forEach((s, i) => { const a = -1.5708 - i * 0.5236; c.save(); c.translate(Math.cos(a) * 177, Math.sin(a) * 177); c.rotate(a + 1.5708); c.scale(-1, 1); c.fillText(s, 0, 0); c.restore(); }); c.restore();
+  },
+  hand(l, w) { return c => { c.fillStyle = '#33202f'; c.beginPath(); c.moveTo(-w, 16); c.lineTo(w, 16); c.lineTo(w * 0.6, -l * 0.62); c.lineTo(w * 2, -l * 0.7); c.lineTo(0, -l); c.lineTo(-w * 2, -l * 0.7); c.lineTo(-w * 0.6, -l * 0.62); c.closePath(); c.fill(); circleOn(c, 0, 0, 14); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, 0, 7); c.fill(); }; },
+  frame(c) { // the beams the great bell hangs from, 360 wide
+    Brush.beam(c, -190, 0, 190, 0, 20, '#7d5230', 3); Brush.beam(c, -186, 4, -120, -80, 13, '#6b4426', 4); Brush.beam(c, 186, 4, 120, -80, 13, '#6b4426', 5); Brush.beam(c, -60, -2, -60, -100, 13, '#6b4426', 6); Brush.beam(c, 60, -2, 60, -100, 13, '#6b4426', 7); for (const x of [-150, -60, 60, 150]) { c.fillStyle = '#3b3446'; rrOn(c, x - 6, -13, 12, 26, 2); c.fill(); c.fillStyle = '#a7a1b5'; circleOn(c, x, 0, 2.4); c.fill(); }
+  },
+  glass(c) { // the skylight: 270 wide, its foot at 0, 0 (left end)
+    for (let i = 0; i < 9; i++) { const x = i * 30, u0 = i / 9 * 3.1416, u1 = (i + 1) / 9 * 3.1416, X0 = 135 - Math.cos(u0) * 135, X1 = 135 - Math.cos(u1) * 135, Y0 = -Math.sin(u0) * 58, Y1 = -Math.sin(u1) * 58; for (let k = 0; k < 3; k++) { const a = k / 3, b = (k + 1) / 3; c.fillStyle = ['#ff9d8a', '#ffe08a', '#9fd0ff', '#c9f0b0'][(i + k * 2) % 4]; c.globalAlpha = 0.62; c.beginPath(); c.moveTo(X0, Y0 * a); c.lineTo(X1, Y1 * a); c.lineTo(X1, Y1 * b); c.lineTo(X0, Y0 * b); c.closePath(); c.fill(); c.globalAlpha = 1; c.strokeStyle = '#4a3a52'; c.lineWidth = 2; c.stroke(); } }
+    c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.ellipse(176, -38, 30, 5, 0.3, 0, 6.3); c.fill();
+  },
+  gargoyle(c) { // sits with its feet at 0, 0 and looks left; 58 high
+    const S = '#8f889c', d = Brush.dark(S, 0.45), l = Brush.lite(S, 0.35); c.fillStyle = d; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 9, -38); c.quadraticCurveTo(s * 42, -68, s * 40, -24); c.quadraticCurveTo(s * 31, -32, s * 27, -20); c.quadraticCurveTo(s * 20, -29, s * 14, -15); c.closePath(); c.fill(); c.strokeStyle = l; c.lineWidth = 1; c.beginPath(); c.moveTo(s * 10, -37); c.quadraticCurveTo(s * 30, -52, s * 39, -28); c.stroke(); }
+    const g = c.createLinearGradient(-20, 0, 24, -50); g.addColorStop(0, Brush.dark(S, 0.25)); g.addColorStop(0.6, S); g.addColorStop(1, l); c.fillStyle = d; c.beginPath(); c.ellipse(0, -17, 22, 19, 0, 0, 6.3); c.fill(); c.fillStyle = g; c.beginPath(); c.ellipse(0, -18, 20, 17.4, 0, 0, 6.3); c.fill();
+    for (const s of [-1, 1]) { c.fillStyle = d; c.beginPath(); c.moveTo(s * 8 - 4, -52); c.lineTo(s * 19 - 4, -69); c.lineTo(s * 16 - 4, -45); c.closePath(); c.fill(); } c.fillStyle = d; circleOn(c, -4, -41, 18.4); c.fill(); c.fillStyle = g; circleOn(c, -4, -41.6, 16.8); c.fill();
+    c.fillStyle = '#ffd45c'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(-5 + s * 2.5, -42); c.lineTo(-5 + s * 13, -48); c.lineTo(-5 + s * 11, -39.6); c.closePath(); c.fill(); } c.fillStyle = '#2c1c2c'; circleOn(c, -12.4, -42.5, 1.9); c.fill(); circleOn(c, 2, -42.5, 1.9); c.fill(); c.strokeStyle = d; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-17, -49); c.lineTo(-7, -44.6); c.moveTo(8, -49); c.lineTo(-2, -44.6); c.stroke();
+    c.fillStyle = '#2c1c2c'; c.beginPath(); c.ellipse(-5, -32.5, 8, 3.4, 0, 0, 6.3); c.fill(); c.fillStyle = '#fff6e2'; for (const x of [-10, 0]) { c.beginPath(); c.moveTo(x - 2, -34.6); c.lineTo(x + 2, -34.6); c.lineTo(x, -29.6); c.closePath(); c.fill(); } for (const s of [-1, 1]) { c.fillStyle = d; rrOn(c, s * 11 - 7, -7, 14, 7.6, 3); c.fill(); c.fillStyle = S; rrOn(c, s * 11 - 6, -7, 12, 5.6, 2.6); c.fill(); }
+    c.fillStyle = 'rgba(110,150,80,0.55)'; for (const [x, y, r] of [[14, -30, 4], [9, -24, 3], [-14, -10, 3.4], [17, -52, 3]]) { circleOn(c, x, y, r); c.fill(); }
+  },
+  roofs(s) { return c => {
+    // a slab of roof and wall, its walking edge at y = 0; what stands on it goes up to -150
+    const w = (s.x1 - s.x0 + 1) * T, h = s.h * T, hall = s.k.startsWith('hall'), blue = s.k === 'blue' || s.k === 'last', col = blue ? '#4f62ac' : '#c4553f';
+    if (hall) { Brush.stones(c, 0, 0, w, h, '#a297ab', 11, { row: 15, moss: 0.8 }); Brush.stones(c, -5, -2, w + 10, 13, '#c4bac8', 12, { row: 12, moss: 0 }); c.fillStyle = 'rgba(30,16,44,0.4)'; c.fillRect(0, 11, w, 4); c.save(); c.translate(6, -2); CASTLE.crenel(c, w - 12, 5, '#9d92a8'); c.restore(); if (s.k === 'hall2') for (const x of [120, 330]) { Brush.beam(c, x, 0, x, -128, 5, '#6b4a36', 3); c.fillStyle = '#ffd873'; circleOn(c, x, -131, 4.6); c.fill(); } return; }
+    // what stands on the ridge: chimneys, dormer windows, a weathercock
+    if (s.k === 'red') { Brush.stones(c, 150, -74, 34, 80, '#b3786a', 4, { row: 9, moss: 0 }); Brush.stones(c, 145, -80, 44, 9, '#d39a86', 5, { row: 9, moss: 0 }); for (const x of [156, 170]) { c.fillStyle = '#7a4a3c'; rrOn(c, x - 4, -92, 11, 14, 2); c.fill(); } for (const x of [64, 292]) dorm(x, '#c4553f'); }
+    if (s.k === 'red2') { for (const x of [226]) dorm(x, '#c4553f'); Brush.beam(c, 60, 0, 60, -96, 4, '#4a4356', 2); c.fillStyle = '#4a4356'; c.beginPath(); c.ellipse(60, -108, 15, 9, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(71, -110); c.lineTo(86, -127); c.lineTo(83, -101); c.closePath(); c.fill(); circleOn(c, 46, -118, 6); c.fill(); c.fillStyle = '#e2574c'; circleOn(c, 45, -125, 3); c.fill(); c.fillStyle = '#ffc53d'; c.beginPath(); c.moveTo(41, -119); c.lineTo(33, -116); c.lineTo(41, -114); c.closePath(); c.fill(); }
+    function dorm(x, rc) { c.fillStyle = '#efd9bd'; c.fillRect(x - 20, -44, 40, 46); c.fillStyle = Brush.dark(rc, 0.35); c.beginPath(); c.moveTo(x - 30, -40); c.lineTo(x, -72); c.lineTo(x + 30, -40); c.closePath(); c.fill(); c.fillStyle = rc; c.beginPath(); c.moveTo(x - 4, -40); c.lineTo(x, -72); c.lineTo(x + 30, -40); c.closePath(); c.fill(); c.save(); c.translate(x, -6); CASTLE.window(c, 17, 27); c.restore(); }
+    Brush.stones(c, 8, 60, w - 16, h - 60, '#a297ab', s.x0, { row: 16, moss: 0.8 }); c.fillStyle = 'rgba(30,14,44,0.5)'; c.fillRect(8, 60, w - 16, 16);
+    CASTLE.roof(c, w, 66, col, s.x0); for (let x = 46; x < w - 30; x += 78) { c.save(); c.translate(x, 178); CASTLE.window(c, 26, 52); c.restore(); }
+    for (let x = 85; x < w - 40; x += 156) { c.save(); c.translate(x, 100); CASTLE.banner(c, 34, 92, blue ? '#3f6fc4' : '#c8453c', blue ? 1 : 0); c.restore(); }
+    Brush.stones(c, 2, 226, w - 4, 15, '#bdb3c2', 6, { row: 13, moss: 0 }); c.fillStyle = 'rgba(30,14,44,0.4)'; c.fillRect(6, 241, w - 12, 6);
+  }; },
+  chimney(c) { Brush.stones(c, 0, 0, 60, 92, '#b3786a', 21, { row: 11, moss: 0.4 }); Brush.stones(c, -6, -3, 72, 13, '#d39a86', 22, { row: 12, moss: 0 }); c.fillStyle = 'rgba(40,14,34,0.4)'; c.fillRect(-2, 10, 64, 4); },
+  cart(c) { // the hay cart's front, 200 wide, its bed's edge at y = 34 below the hay's top. 0, 0 = the hay's top, left end
+    for (const x of [38, 162]) { c.save(); c.translate(x, 44); c.strokeStyle = '#4c2f20'; c.lineWidth = 8; circleOn(c, 0, 0, 22); c.stroke(); c.strokeStyle = '#c98b4e'; c.lineWidth = 4; c.stroke(); for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.strokeStyle = '#8a5a35'; c.lineWidth = 4; c.beginPath(); c.moveTo(4, 0); c.lineTo(20, 0); c.stroke(); } c.fillStyle = '#ffc53d'; circleOn(c, 0, 0, 5); c.fill(); c.restore(); }
+    Brush.boards(c, -6, 14, 212, 28, '#b56c42', 6, { row: 9.5 }); for (const x of [-4, 66, 132, 198]) Brush.beam(c, x + 2, 46, x + 2, 6, 7, '#8a5a35', x + 9); c.fillStyle = '#e2574c'; for (let i = 0; i < 11; i++) { c.fillStyle = i & 1 ? '#fff0d0' : '#e2574c'; c.beginPath(); c.arc(4 + i * 19.2, 15, 9.6, 0, 3.1416); c.fill(); }
+  },
+  straw(k) { return c => { const R = Brush.rng(k ? 31 : 8), y = k ? 6 : 0; c.fillStyle = k ? '#d8a744' : '#c08f36'; c.beginPath(); c.moveTo(-2, 34); for (let i = 0; i <= 20; i++) c.lineTo(i * 10, y + 7 - Math.sin(i / 20 * 3.14) * 15 + R(-3, 3)); c.lineTo(202, 34); c.closePath(); c.fill(); for (let i = 0; i < 520; i++) { const x = R(0, 200), q = Math.sin(x / 200 * 3.14) * 15, z = y + 7 - q + R(-5, 27 + q), a = R(-0.8, 0.8) - (R() < 0.3 ? 1.5 : 0), l = R(6, 16); c.strokeStyle = R.pick(['#f7dc82', '#eac25c', '#b98534', '#fbe9a8', '#cf9d3e']); c.lineWidth = R(0.9, 2); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a) * l, z + Math.sin(a) * l); c.stroke(); } }; },
+};
+
+MODES.seesaw = {
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump' },
+  medals: { bronze: 'Both land in the hay', goals: [{ key: 'time', gold: 105, silver: 165 }, { key: 'gems', gold: 30, silver: 18, more: true, word: 'gem' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medalValues() { return { gems: Pickups.got }; },
+  stats() { const st = G.mst; return [['Gems', Pickups.got + ' of ' + Pickups.total], ['Super launches', String(st.supers)], ['Highest flight', Math.round(st.best / T) + ' m']]; },
+
+  setup(st) {
+    const gy = SEESAW.gy;
+    Object.assign(st, { part: 0, beams: [], vyWas: [0, 0], jp: [9, 9], late: [null, null], fly: [null, null], kick: [0, 0], supers: 0, best: 0, tick: 0, inn: 0, chase: null, front: 0, leap: [false, false], hayT: 0, done: 0, bells: [], ang: 0 });
+    st.b1 = seesawBeam(st, { x: 15.5 * T, fl: gy, half: 92, home: 1, H: 365 });
+    st.b2 = seesawBeam(st, { x: 33 * T, fl: 80 * T, half: 96, home: 1, H: 338 });
+    st.b3 = seesawBeam(st, { x: 46.5 * T, fl: 60 * T, half: 106, home: -1, H: 448 });
+    st.b4 = seesawBeam(st, { x: 48 * T, fl: 40 * T, half: 140, home: 1, rise: 30, stand: 34, H: 190, chain: true });
+    st.p1 = seesawBeam(st, { x: 1920 + 135, y: 346, half: 126, home: -1, rise: 22, plank: true }); st.p2 = seesawBeam(st, { x: 2520 + 105, y: 406, half: 126, home: -1, rise: 22, plank: true });
+    st.b5 = seesawBeam(st, { x: 97.5 * T, fl: 16 * T, half: 76, home: -1, rise: 22, stand: 26, H: 305, kick: 535 });
+    st.p3 = seesawBeam(st, { x: 3720 + 135, y: 496, half: 126, home: -1, rise: 22, plank: true });
+    // sandbag and clock weight, each let go by a lever up where the first one lands
+    const wt = (kind, b, s, y0, lx, ly, bot) => ({ kind, b, s, x: b.x + s * (b.half - 16), y0, y: y0, v: 0, state: 'up', t: 0, bot, lever: { x: lx, y: ly, on: false, a: 0 }, wait: 0 });
+    st.wts = [wt('sack', st.b1, -1, 80 * T - 70, 23.2 * T, 80 * T, 64), wt('weight', st.b3, 1, 43.4 * T, 37 * T, 47 * T, 84)];
+    st.ham = { b: st.b2, s: -1, t: 0, P: 2.6, a: 0 };
+    st.pend = Movers.add({ kind: 'bob', x: 47 * T, y: 72 * T, w: 96, h: 12 }); st.pans = [0, 1, 2, 3].map(i => Movers.add({ kind: 'pan', i, x: 59.4 * T - 43, y: 60 * T, w: 86, h: 12 }));
+    this.works(st, 0);
+    st.bells = [[1560, 985], [1318, 900], [1560, 818], [1318, 735], [1560, 650], [1318, 570]].map(([x, y], i) => ({ x, y, i, rung: false, a: 0, v: 0 }));
+    st.gb = { x: 48 * T, y: 14.6 * T, a: 0, v: 0, state: 'hang', t: 0, rot: 0 };
+    st.sky = Movers.add({ kind: 'sky', x: 39 * T, y: 12 * T, w: 9 * T, h: 12 }); st.hay = Movers.add({ kind: 'hay', x: SEESAW.hay.x, y: SEESAW.hay.top, w: SEESAW.hay.w, h: 20 });
+    st.garg = { x: 3060, y: 390, state: 'sit', t: 0, a: 0 };
+    st.cols = []; for (const s of SEESAW.slabs) for (let x = s.x0; x <= s.x1; x += 2) st.cols.push({ s, x, w: Math.min(2, s.x1 - x + 1), state: 'ok', t: 0, y: 0, v: 0, a: 0 });
+    // gems: up every flight, and a line to steer down the leap
+    const A = (n, x0, y0, x1, y1, up) => Pickups.line('gem', n, x0 * T, y0 * T, x1 * T, y1 * T, up || 0);
+    A(1, 8.6, 84.2, 8.6, 84.2); A(3, 18.6, 86, 19.4, 80.6); A(2, 24.6, 79, 25.8, 79); A(3, 36.2, 77.5, 37, 71.5); A(3, 47, 69.6, 51, 69.6, 26); A(2, 59.4, 66.5, 59.4, 57.5); A(3, 43, 56, 41.6, 48.6);
+    A(1, 43.7, 21.4, 43.7, 21.4); A(1, 52.3, 21.4, 52.3, 21.4); A(3, 43.8, 19, 43.8, 13.6); A(3, 66.2, 9.8, 70.6, 10.4, 30); A(3, 85.5, 11.8, 89.8, 12.6, 30); A(4, 99.4, 8.6, 109, 9.4, 80); A(3, 126, 14.6, 130.4, 15.6, 30); A(9, 140.2, 24, 146.8, 80);
+    this.dress(gy);
+  },
+
+  dress(gy) {
+    const P = (l, x, y, box, key, paint, o) => Props.add(l, x, y, box, 'saw' + key, paint, o), art = SEESAWart, win = (x, y, w, h) => P('back', x * T, y * T, [-w, -h * 1.2, w, h * 0.12 + 6], 'win' + w + h, c => CASTLE.window(c, w, h)), ban = (x, y, w, h, col, who, l = 'back') => P(l, x * T, y * T, [-w / 2 - 12, -8, w / 2 + 12, h + 6], 'ban' + w + col + who, c => CASTLE.banner(c, w, h, col, who), { sway: 1.6 });
+    const tree = (x, y, s, kind, seed, leaf, l = 'back') => P(l, x * T, y * T + 4, [-s * 0.62, -s * 1.15, s * 0.62, 12], 'tree' + kind + s, c => Brush.tree(c, 0, 0, s, { leaf }, seed, kind), { sway: 1 });
+    // 1 the courtyard
+    tree(1, 90, 230, 'oak', 3, '#6f8a4a'); tree(20.4, 90, 170, 'poplar', 5, '#557a4c'); P('back', 4.4 * T, gy + 4, [-150, -210, 150, 10], 'house', c => Brush.house(c, 0, 0, 160, { wall: '#efd6b0', roof: '#a8505a', glass: '#ffd98a' }, 4)); P('back', 12.6 * T, gy + 4, [-110, -170, 110, 10], 'house2', c => Brush.house(c, 0, 0, 128, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffd98a' }, 9));
+    P('mid', 6 * T, 88 * T, [-6, -10, 128, 64], 'hay', art.hay); P('back', 7 * T, 85 * T + 4, [-8, -44, 128, 156], 'scaf', art.scaffold); P('back', 23.4 * T, 80 * T, [-352, -126, 40, 6], 'crane', art.crane);
+    for (const [x, s] of [[17.4, 34], [20.2, 30]]) P('mid', x * T, gy + 2, [-24, -44, 24, 6], 'bar' + s, c => Brush.barrel(c, 0, 0, s)); P('mid', 0.2 * T, gy + 2, [-24, -44, 24, 6], 'crate', c => Brush.crate(c, 0, 0, 34));
+    ban(24, 82, 62, 190, '#c8453c', -1, 'mid'); for (let i = 0; i < 1; i++) P('mid', 21 * T, 80 * T, [-8, -34, 160, 8], 'cren', c => { c.translate(4, 0); CASTLE.crenel(c, 146, 8); });
+    // the way into the tower
+    P('back', 27 * T, 80 * T, [-34, -130, 34, 4], 'arch', c => { c.fillStyle = 'rgba(30,14,40,0.55)'; c.fillRect(-30, -120, 60, 120); });
+    // 2 the clockwork
+    P('back', 46.6 * T, 52.4 * T, [-226, -226, 226, 226], 'clock', art.clock);
+    for (const [x, y] of [[32.5, 69], [31, 56], [31, 35], [58, 31], [31, 24], [59, 22]]) P('back', x * T, y * T, [-40, -156, 40, 12], 'slit' + (x === 32.5), c => { const w = x === 32.5 ? 45 : 30; c.strokeStyle = '#c0b7c4'; c.lineWidth = 7; c.strokeRect(-w, -150, w * 2, 150); c.strokeStyle = '#5f566b'; c.lineWidth = 2; c.strokeRect(-w - 4, -154, w * 2 + 8, 158); c.strokeStyle = 'rgba(58,40,60,0.8)'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -150); c.lineTo(0, 0); for (let k = 1; k < 4; k++) { c.moveTo(-w, -k * 38); c.lineTo(w, -k * 38); } c.stroke(); });
+    win(52, 69, 34, 70); win(41, 79, 34, 66); win(57, 79, 34, 66); ban(46.2, 63, 60, 170, '#3f6fc4', 1); ban(36.6, 49.6, 44, 120, '#c8453c', 0); ban(53.6, 43, 44, 110, '#3f6fc4', 1);
+    for (const [x, y, w] of [[43.4, 80, 40], [50.6, 80, 34], [44.6, 71, 0], [56.4, 60, 0]]) if (w) P('mid', x * T, y * T + 2, [-30, -50, 30, 6], 'cr' + w, c => Brush.crate(c, 0, 0, w)); P('mid', 60.6 * T, 71 * T + 2, [-22, -44, 22, 6], 'oil', c => Brush.barrel(c, 0, 0, 34, { wood: '#6f7f95' }));
+    // 3 the bell hall
+    for (const [x, y0, y1] of [[41.8, 14, 40], [54.2, 14, 40], [29, 62, 80], [48, 62, 71.4]]) P('back', x * T, y0 * T, [-60, -4, 60, (y1 - y0) * T + 4], 'post' + y0 + y1, c => { const h = (y1 - y0) * T; Brush.beam(c, 0, 0, 0, h, 15, '#6b4a3c', 3); for (let y = 70; y < h - 60; y += 210) { Brush.beam(c, 0, y + 46, -46, y, 8, '#5f4236', y); Brush.beam(c, 0, y + 46, 46, y, 8, '#5f4236', y + 1); Brush.beam(c, -54, y - 3, 54, y - 3, 9, '#6b4a3c', y + 2); } });
+    for (const [x, y, l] of [[45.4, 14, 420], [50.6, 14, 520], [37.6, 14, 330]]) P('back', x * T, y * T, [-8, 0, 8, l + 12], 'rope' + l, c => { c.strokeStyle = '#3a2a30'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, l); c.stroke(); c.strokeStyle = '#b8935c'; c.lineWidth = 3; c.setLineDash([5, 3]); c.stroke(); c.setLineDash([]); c.fillStyle = '#c8453c'; rrOn(c, -5, l - 44, 10, 40, 4); c.fill(); c.fillStyle = '#ffd873'; circleOn(c, 0, l, 5); c.fill(); }, { sway: 2 });
+    for (const [x, y, s] of [[34.6, 40, 0.8], [60.8, 40, 1]]) P('mid', x * T, y * T + (x < 40 ? -58 : 2), [-22, -44, 22, 6], 'bl' + s, c => Brush.barrel(c, 0, 0, 34 * s));
+    P('back', 48 * T, 14.4 * T, [-200, -110, 200, 20], 'frame', art.frame); ban(36, 24, 54, 160, '#c8453c', 0); ban(55, 24, 54, 160, '#3f6fc4', 1); win(48, 37, 52, 110); win(40.8, 34.6, 34, 70); win(55.2, 34.6, 34, 70);
+    // 5 the square: houses, tents, trees, lanterns
+    P('back', 141.4 * T, gy + 4, [-160, -230, 160, 10], 'house3', c => Brush.house(c, 0, 0, 176, { wall: '#f0d6b4', roof: '#b5586a', glass: '#ffe28a' }, 7)); P('back', 152 * T, gy + 4, [-160, -230, 160, 10], 'house4', c => Brush.house(c, 0, 0, 160, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffe28a' }, 11)); tree(147, 90, 210, 'oak', 8, '#6f8a4a'); tree(156.4, 90, 230, 'oak', 12, '#557a4c');
+    P('mid', 153.6 * T, gy + 4, [-70, -120, 70, 8], 'tent', c => Brush.tent(c, 0, 0, 104, { a: '#e2574c', b: '#fff3dc' })); P('mid', 140.6 * T, gy + 2, [-24, -44, 24, 6], 'bar34', c => Brush.barrel(c, 0, 0, 34));
+  },
+
+  // ---------- launches
+  land(st, b, p, k, v) {
+    const u = (seesawCx(p) - b.x) / b.half, s = Math.sign(u), fell = st.fly[k]; if (Math.abs(u) < 0.2 || b.t * s > 0.35 || v < 230 || b.slam) return;
+    const strong = v >= 580 || !!fell, now = G.time; let H = strong ? b.H : 90;
+    if (b.plank) H = 0; else if (b.chain) { H = strong ? (fell && now - b.lastT < 4 ? Math.min(620, b.last + 86) : b.H) : 90; }
+    b.slam = { s, H, by: p, strong }; if (!b.plank) { FX.hit(seesawCx(p), seesawFeet(p), { k: strong ? 0.7 : 0.3, col: '#ffe0a0', dir: 1.57 }); Sfx.play('seesawThud'); if (!strong) FX.word('Higher!', seesawCx(p), p.y - 26, PCOL[k], 17); }
+  },
+  fire(st, b, q) {
+    b.wob = 1; if (!q.H) return;
     for (const p of G.players) {
-      const P = st.pl[p.id];
-      // (review) only a seesaw sends anyone up: a jump off a partner's head (or in the coyote moment after stepping off one) is a
-      // low hop, never higher than a jump from the floor the partner stands on, and there is none while the partner is in the air
-      // (so no carrier-jumps-then-rider-jumps boost). A blocked press gets a hint now and then.
-      if (p.alive && p.onPartner && !p.tileGround) { const o = other(p); P.headT = G.time; P.headAir = !(o.grounded && o.tileGround && o.vy >= 0); }
-      if ((p.pendingJump || p.jumpBuf > 0) && G.time - (P.wallT ?? -9) <= PHYS.coyote + 0.02) { p.pendingJump = false; p.jumpBuf = 0; }   // no jump off the raised bridge's top
-      if ((p.pendingJump || p.jumpBuf > 0) && !p.tileGround && G.time - (P.headT ?? -9) <= PHYS.coyote + 0.02) {
-        if (!P.headAir) P.hopCap = G.time;   // the jump fires in control(); step() caps it to a hop this same tick
-        else {
-          if (p.pendingJump && G.time - (P.headHint ?? -99) >= SEESAW.headHintGap) { P.headHint = G.time; seesawFloat(st, p.x + p.w / 2, p.y - 30, 'Use the seesaw!', C.gold, 15); Sfx.play('seesawClunk'); }
-          p.pendingJump = false; p.jumpBuf = 0;
-        }
-      }
-      if (p.pendingJump) {
-        P.lastJump = G.time;
-        if (P.pump && G.time <= P.pump.until && p.vy < 0) {   // late super: still rising, re-aim higher
-          const H = Math.min(P.pump.H + SEESAW.pump, seesawHmax());
-          p.vy = -Math.sqrt(2 * PHYS.g * Math.max(12, p.y + p.h - (P.pump.endTop - H)));
-          const ps = P.pump.s;
-          if (ps.kick && P.pump.side === Math.sign(ps.kick) && H >= SEESAW.kickMin && P.pump.H < SEESAW.kickMin) { p.vx = ps.kick; p.carryVx = ps.kick; ps.thrown = 0.6; if (P.flight) P.flight.thrown = true; Sfx.play('seesawThrow'); }
-          st.stats.supers[p.id]++; st.lastLaunch.pumped = true; st.lastLaunch.H = H; if (P.flight) { P.flight.pumped = true; P.flight.H = H; }
-          P.pump = null; p.pendingJump = false; Sfx.play('seesawSuper', p.id);
-          rumble(p.id, 0.5, 0.8, 180); seesawSuperFx(st, p); seesawPop(st, p.x + p.w / 2, p.y - 20, 'SUPER!', C.gold, 30);
-        }
-      }
-      if (P.pump && G.time > P.pump.until) P.pump = null;
-      // (build) a thrown flyer keeps the kick speed while rising, so a bump on the pit wall can't stall the throw; ◀ still brakes
-      const f = P.flight;
-      if (f && f.thrown && P.flying && p.vy < 0 && !p.input.left && p.vx * Math.sign(f.s.kick) < Math.abs(f.s.kick)) { p.vx = f.s.kick; p.carryVx = f.s.kick; }
+      const u = (seesawCx(p) - b.x) / b.half, k = p.id; if (!p.alive || p === q.by || u * -q.s < 0.12 || u * -q.s > 1.12 || seesawFeet(p) > b.fl + 6 || seesawFeet(p) < b.fl - 130 || (!b.on[k] && p.vy > 260)) continue;
+      const sup = q.H > 100 && st.jp[k] < 0.17, H = q.H * (sup ? SEESAW.big : 1); this.launch(st, p, b.fl - H, b.kick || 0); if (q.H > 100) { b.last = q.H; b.lastT = G.time; }
+      if (sup) this.sup(st, p); else if (q.H > 100) st.late[k] = { t: 0.16, H: q.H };
+      Sfx.play('seesawBoing', clamp(0.7 + q.H / 420, 0.7, 2)); FX.ring(seesawCx(p), seesawFeet(p), 40, '#ffe9b0', 5); FX.dust(seesawCx(p), b.fl, 0, 8);
     }
-    seesawMagnet(st, dt);
+  },
+  sup(st, p) { st.supers++; FX.word('SUPER!', seesawCx(p), p.y - 24, '#ffd447', 24); FX.sparks(seesawCx(p), seesawFeet(p), 18, '#ffe08a', -1.57, 0.6, 420); Sfx.play('coin'); },
+  launch(st, p, apexY, kick) {
+    const h = Math.max(24, seesawFeet(p) - apexY); p.vy = -Math.sqrt(2 * PHYS.g * h); p.jumping = false; p.grounded = false; p.onMover = null; p.coyote = 0; p.jumpBuf = 0; p.offT = 0.1; p.sx = 0.7; p.sy = 1.4;
+    st.kick[p.id] = kick; if (kick) p.vx = kick; st.fly[p.id] = { t: 0, y0: seesawFeet(p) }; rumble(p.id, 0.5, 0.6, 160);
+  },
+
+  // the machines: hammer, pendulum, pans
+  works(st, dt) {
+    const h = st.ham, t0 = h.t % h.P; h.t += dt; const u = h.t % h.P, near = G.players.some(p => p.alive && p.x > 27 * T && p.x < 63 * T && p.y > 42 * T);
+    // it lifts slowly and drops fast
+    h.a = u < h.P - 0.16 ? 1.05 * Math.min(1, u / (h.P * 0.62)) : 1.05 * (1 - Math.pow((u - h.P + 0.16) / 0.16, 2));
+    if (dt && u < t0) { h.hit = true; if (near) { Sfx.play('seesawThud'); FX.dust(h.b.x + h.s * h.b.half, h.b.fl - 20, 0, 5); fxShake(0.1); } if (h.b.t * h.s < 0.35 && !h.b.slam) h.b.slam = { s: h.s, H: h.b.H, by: null, strong: true }; }
+    if (dt && near && Math.floor(h.t / 0.65) !== Math.floor((h.t - dt) / 0.65)) Sfx.play(Math.floor(h.t / 0.65) & 1 ? 'seesawTick' : 'seesawTock');
+    st.pa = Math.sin(h.t * 1.42) * 0.5; Movers.to(st.pend, 49 * T + Math.sin(st.pa) * 252 - 48, 62.4 * T + Math.cos(st.pa) * 280);
+    const y0 = 71.4 * T, span = 630, d = span / 4; for (const m of st.pans) { const y = y0 - ((h.t * 80 + m.i * d) % span), wrap = y > m.y + 100; if (wrap) { m.off = true; for (const p of G.players) if (p.onMover === m) p.onMover = null; } Movers.to(m, m.x, y); m.off = m.y < 50.6 * T || m.y > y0 - 2; }
+  },
+  beamPre(st, b, dt) {
+    const ps = G.players;
+    if (b.dead) { for (const m of b.m) m.off = true; b.fv += 1300 * dt; b.fy += b.fv * dt; b.fa += b.fr * dt; return; }
+    const any = b.on[0] || b.on[1]; b.idle = any ? 0 : b.idle + dt; b.wob = Math.max(0, b.wob - dt * 2.4);
+    if (b.slam) { b.t = approach(b.t, b.slam.s, dt / 0.036); if (b.t === b.slam.s) { const q = b.slam; b.slam = null; this.move(b, ps); this.fire(st, b, q); return; } }
+    else if (any) { let load = 0; ps.forEach((p, k) => { if (b.on[k]) load += clamp((seesawCx(p) - b.x) / b.half, -1, 1); }); if (Math.abs(load) > 0.06) b.t = approach(b.t, clamp(load * 2.2, -1, 1), dt * (b.plank ? 4.2 : 2.8)); }
+    else if (b.idle > 0.9) b.t = approach(b.t, b.home, dt * 1.7);
+    this.move(b, ps);
+  },
+  move(b, ps) {
+    ps.forEach((p, k) => {
+      const m = b.m[k], cx = seesawCx(p), off = !p.alive || Math.abs(cx - b.x) > b.half + 7; if (off) { m.off = true; return; }
+      const y = seesawSurf(b, cx), f = seesawFeet(p); m.off = false; m.x = cx - 15;
+      if (p.onMover === m) Movers.to(m, m.x, y);
+      else { m.y = y; const up = f - y; if (p.grounded && !b.on[k] && up > 0 && up <= 12.5 && p.vy >= 0) { p.y = y - p.h; p.onMover = m; b.on[k] = true; } }
+    });
+  },
+  wtStep(st, w, dt) {
+    const b = w.b, L = w.lever, ps = G.players; L.a = approach(L.a, L.on ? 1 : 0, dt * 6);
+    if (!L.on) for (const p of ps) if (p.alive && Math.abs(seesawCx(p) - L.x) < 20 && Math.abs(seesawFeet(p) - L.y) < 30) { L.on = true; Sfx.play('seesawLever'); FX.sparks(L.x, L.y - 26, 10, '#ffe08a'); FX.word('Clank!', L.x, L.y - 50, '#ffe9b0', 18); }
+    const low = ps.some((p, k) => b.on[k] && (seesawCx(p) - b.x) * -w.s > b.half * 0.3), high = ps.some((p, k) => b.on[k] && (seesawCx(p) - b.x) * w.s > 0);
+    if (w.state === 'up') { w.wait = L.on && low && !high && b.t * w.s < -0.5 && ps.some(p => p.alive && seesawFeet(p) < b.fl - 200) ? w.wait + dt : 0; if (w.wait > 0.45) { w.state = 'fall'; w.v = 0; Sfx.play('whoosh'); } }
+    else if (w.state === 'fall') { w.v += 1900 * dt; w.y += w.v * dt; if (w.y + w.bot >= seesawSurf(b, w.x)) { w.state = 'down'; w.t = 0; b.slam = { s: w.s, H: b.H, by: null, strong: true }; FX.hit(w.x, w.y + w.bot, { k: 1.1, col: '#ffe0a0' }); FX.dust(w.x, b.fl, 0, 14); Sfx.play('seesawThud'); } }
+    else if (w.state === 'down') { w.t += dt; w.y = seesawSurf(b, w.x) - w.bot; if (w.t > 0.9) w.state = 'lift'; }
+    else { w.y -= 330 * dt; if (w.y <= w.y0) { w.y = w.y0; w.state = 'up'; w.wait = 0; } }
+  },
+
+  pre(dt) {
+    const st = G.mst, ps = G.players; st.ang += dt;
+    ps.forEach((p, k) => {
+      st.vyWas[k] = p.grounded ? 0 : p.vy; st.jp[k] = p.pendingJump ? 0 : st.jp[k] + dt; const q = st.late[k];
+      if (q) { q.t -= dt; if (p.pendingJump) { p.pendingJump = false; p.vy = -Math.sqrt(p.vy * p.vy + 2 * PHYS.g * q.H * (SEESAW.big - 1)); this.sup(st, p); st.late[k] = null; } else if (q.t <= 0) st.late[k] = null; }
+      if (st.kick[k]) { if (p.grounded || !p.alive || p.vy > 650) st.kick[k] = 0; else p.vx = st.kick[k]; }
+      const f = st.fly[k]; if (f) { f.t += dt; if (p.vy < -320 && f.t < 0.9 && Math.floor(f.t * 40) !== Math.floor((f.t - dt) * 40)) FX.trail(p); }
+    });
+    this.works(st, dt); for (const w of st.wts) this.wtStep(st, w, dt);
+    for (const b of st.beams) this.beamPre(st, b, dt);
+    if (st.chase) this.chaseStep(st, dt);
   },
   step(dt) {
-    const st = G.mst, cfg = st.cfg;
-    seesawSawStep(st, dt);
-    seesawLiftStep(st, dt);
-    seesawResolve(st);
-    seesawRails(st);
-    seesawWallTop(st, dt);
-    seesawMoat(st);
-    for (const p of G.players) {
-      const P = st.pl[p.id], feet = p.y + p.h;
-      if (!p.alive) continue;
-      if (P.hopCap === G.time && p.vy < -SEESAW.headHopV) p.vy = -SEESAW.headHopV;   // (review) a jump off a standing partner's head is a hop
-      if (p.grounded) { if (!P.on) { P.fromFlight = false; P.flying = false; } P.apex = feet; P.rose = false; P.groundFeet = feet; if (!P.flying) P.flight = null; }
-      else { P.apex = Math.min(P.apex, feet); if (p.vy < -50) P.rose = true; }
-      if (P.flying && (P.flyTop - feet) / T > st.stats.best) { st.stats.best = (P.flyTop - feet) / T; st.stats.bestWho = p.id; }   // highest boing, in tiles
-      if (P.flying && P.prevVy < 0 && p.vy >= 0) seesawApex(st, p, P);
-      P.prevVy = p.vy;
-      // checkpoints: standing anywhere on a checkpoint area (its top row r, or down in a pit up to 2 rows deep) moves your respawn there
-      if (p.grounded) for (const z of cfg.cps || []) {
-        const cx = p.x + p.w / 2;
-        if (feet <= (z[2] + 2) * T + 1 && cx >= z[0] * T && cx < (z[1] + 1) * T) {
-          G.spawnPts[p.id] = { x: z[3 + p.id] * T + (T - p.w) / 2, y: z[2] * T - p.h };
-          if (!st.cpSeen[p.id]) { st.cpSeen[p.id] = true; seesawFloat(st, cx, p.y - 30, 'Checkpoint!', C.gold, 15); Sfx.play('seesawCheck', p.id); }
-        }
-      }
-      P.prevFeet = p.y + p.h; P.prevX = p.x; P.wasGround = p.grounded;
+    const st = G.mst, ps = G.players; Pickups.step();
+    // who came down on a seesaw, and how hard
+    for (const b of st.beams) ps.forEach((p, k) => { const on = p.alive && !!p.onMover && p.onMover.b === b; if (on && !b.on[k]) this.land(st, b, p, k, st.vyWas[k]); b.on[k] = on; });
+    ps.forEach((p, k) => { const f = st.fly[k]; if (f) { st.best = Math.max(st.best, f.y0 - seesawFeet(p)); if (p.grounded && f.t > 0.1 || !p.alive) st.fly[k] = null; } p.mood = f ? 'wow' : st.leap[k] && !p.grounded ? 'scared' : st.chase === 'run' && p.alive ? 'scared' : null; });
+    // bells
+    for (const b of st.bells) { b.v += (-b.a * 60 - b.v * 1.2) * dt; b.a += b.v * dt; for (const p of ps) if (p.alive && Math.abs(seesawCx(p) - b.x) < 44 && Math.abs(p.y + 8 - b.y) < 32 && p.x > 30 * T && !(b.cd > 0)) { b.cd = 0.5; b.v += (p.x + 11 < b.x ? 1 : -1) * 7; Sfx.play('seesawBell', [1, 1.125, 1.25, 1.5, 1.667, 2][b.i]); FX.ring(b.x, b.y, 60, '#ffe08a', 5, 0.5); if (!b.rung) { b.rung = true; FX.sparks(b.x, b.y, 18, '#ffd447'); FX.word(['Ding!', 'Dong!', 'Ding!', 'Dong!', 'DING!', 'DONG!'][b.i], b.x, b.y - 34, '#ffd447', 24); hitStop(0.05); st.bats = 0; } } b.cd = (b.cd || 0) - dt; }
+    this.greatBell(st, dt);
+    if (st.bats !== undefined) st.bats += dt;
+    // parts
+    const far = p => p.alive ? p : null, tops = ps.filter(far), names = [['The Castle Wall', 'Jump on the high end'], ['The Clockwork', 'Everything here moves'], ['The Bell Hall', 'Bounce each other higher'], null, null];
+    const zone = p => (p.x > 62 * T || p.y < 14 * T ? 3 : p.y + p.h <= 40 * T + 2 && p.x > 32 * T && p.x < 62 * T ? 2 : p.x > 25.4 * T ? 1 : 0), z = Math.max(0, ...tops.map(zone));
+    if (st.part === 0 && !st.hello) { st.hello = true; HUD.chapter(...names[0]); } if (z > st.part) { st.part = z; if (names[z]) HUD.chapter(...names[z]); if (z === 1) Cam.show(28 * T, 60 * T, 34 * T, 21 * T, 1.5); if (z === 2) Cam.show(33 * T, 13 * T, 29 * T, 29 * T, 1.9); }
+    // light: dusky in the tower, golden outside
+    const inn = p => p.x > 27 * T && p.x < 62 * T && p.y > 13 * T && p.y < 80 * T; st.inn = approach(st.inn, tops.length && inn(tops[0]) ? 1 : 0, dt * 1.6);
+    // a fast flight or a long fall: the picture keeps up
+    if (tops.some(p => Math.abs(p.vy) > 640)) { const w = Cam.want(), dn = Math.max(...tops.map(p => p.vy)) > 700 ? 90 : 0; Cam.cy += (w.cy + dn - Cam.cy) * Math.min(1, dt * 11); }
+    // the leap and the hay
+    ps.forEach((p, k) => {
+      if (!st.leap[k] && p.alive && p.x > 139 * T - 4 && !p.grounded && p.y < 40 * T) { st.leap[k] = true; Sfx.play('whoosh'); FX.word('Leap!', p.x, p.y - 26, '#ffe9b0', 24); }
+      if (st.leap[k] && !p.grounded && p.vy > 500 && Math.random() < dt * 40) FX.trail(p, 'rgba(255,240,210,0.5)');
+      if (p.alive && p.onMover === st.hay && !st['hay' + k]) { st['hay' + k] = true; FX.leaves(p.x, SEESAW.hay.top, 34, ['#f7dc82', '#eac25c', '#cf9d3e', '#fbe9a8']); FX.dust(p.x, SEESAW.hay.top, 0, 12, 'rgba(240,210,130,0.8)'); FX.word('FLOMP!', p.x, p.y - 26, '#ffd447', 26); fxShake(0.24); Sfx.play('seesawThud'); Sfx.play('boing'); }
+      else if (p.alive && st.leap[k] && p.grounded && p.onMover !== st.hay && !st['oof' + k]) { st['oof' + k] = true; p.stun = 0.5; FX.word('Oof!', p.x, p.y - 26, '#fff', 20); fxShake(0.2); Sfx.play('stomp'); }
+    });
+    if (ps.every(p => p.alive && p.onMover === st.hay)) st.hayT += dt; if (st.hayT > 0.35 && !st.done) { st.done = 0.01; Sfx.play('win'); for (let i = 0; i < 60; i++) confetti(SEESAW.hay.x + Math.random() * 200, SEESAW.hay.top - 20); Cam.punch(0.08); }
+    if (st.done) { st.done += dt; ps.forEach(p => { p.mood = 'happy'; p.pose = 'cheer'; }); if (st.done > 1.5) levelClear(); }
+  },
+
+  // ---------- the great bell
+  greatBell(st, dt) {
+    const g = st.gb, ps = G.players, b = st.b4; g.t += dt;
+    if (g.state === 'hang') { if (st.bells.every(q => q.rung)) { g.state = 'sway'; g.t = 0; HUD.say('The great bell is coming loose. Both on the same end!', 4); Sfx.play('seesawCrack'); } }
+    else if (g.state === 'sway') {
+      g.a = Math.sin(g.t * 3.1) * Math.min(0.42, g.t * 0.2); if (Math.floor(g.t / 1.01) !== Math.floor((g.t - dt) / 1.01)) { Sfx.play('seesawGong'); fxShake(0.14); FX.dust(g.x + (Math.random() - 0.5) * 200, g.y, 0, 6); FX.shards(g.x, g.y, 5, ['#8a5a35', '#c98b4e'], 120); }
+      const on = (p, k) => b.on[k] || (b.on[1 - k] && p.grounded && Math.abs(p.x - ps[1 - k].x) < 24), side = s => ps.every((p, k) => p.alive && on(p, k) && (seesawCx(p) - b.x) * s > b.half * 0.25), s = side(-1) ? -1 : side(1) ? 1 : 0; g.both = s ? (g.both || 0) + dt : 0;
+      if (g.both > 0.45 && g.t > 1.2) { g.state = 'fall'; g.side = -s; g.v = 0; g.t = 0; g.x0 = g.x; Sfx.play('seesawCrack'); FX.shards(g.x, g.y, 18, ['#8a5a35', '#c98b4e', '#d9c39a'], 260); fxShake(0.3); Cam.show(36 * T, 13 * T, 24 * T, 28 * T, 0.75); }
+    } else if (g.state === 'fall') {
+      g.v += 1700 * dt; g.y += g.v * dt; g.x = g.x0 + g.side * (b.half - 26) * Math.min(1, g.t / 0.7); g.a = approach(g.a, 0, dt); ps.forEach(p => { p.vx = 0; p.gaze = [0, -1]; });
+      if (g.y + 186 >= b.fl - 52) { g.state = 'done'; g.t = 0; b.t = g.side; b.slam = null; this.move(b, ps); FX.boom(g.x, b.fl - 20, 1.3); FX.shards(g.x, b.fl, 30, ['#a79fae', '#756b83', '#c98b4e'], 520); hitStop(0.12); Sfx.play('seesawGong'); Sfx.play('seesawBoing', 0.6); fxShake(0.6); G.level.key = null; ps.forEach((p, k) => { this.launch(st, p, 7.6 * T + k * 14, 0); }); st.shot = 0.001; }
+    } else if (g.state === 'done') {
+      g.y = Math.min(b.fl - 176, g.y + 200 * dt); g.rot = approach(g.rot, g.side * 0.2, dt * 2);
+      if (!st.glass && ps.some(p => p.y < 13 * T)) { st.glass = true; Sfx.play('seesawGlass'); FX.flash(43 * T, 12 * T, 160, '#fff6d8', 0.2); FX.shards(42 * T, 12 * T, 34, ['#ff9d8a', '#ffe08a', '#9fd0ff', '#c9f0b0', '#ffffff'], 620); FX.shards(45 * T, 12 * T, 30, ['#ff9d8a', '#ffe08a', '#9fd0ff', '#ffffff'], 520); fxShake(0.35); hitStop(0.05); }
+      if (st.glass && !st.chase && g.t > 1.5) { st.chase = 'run'; st.front = 24 * T; HUD.chapter('Run!', 'The tower is coming down'); Sfx.play('seesawRumble'); }
     }
-    seesawThings(st, dt);
-    seesawPrompts(st, dt);
-    seesawFxStep(st, dt);
   },
-  onRespawn(p) { const P = G.mst.pl[p.id]; P.prevVy = 0; P.pump = null; P.prevFeet = p.y + p.h; P.prevX = p.x; P.apex = p.y + p.h; P.on = null; P.flying = false; P.fromFlight = false; P.flight = null; G.mst.trail[p.id] = 0; },
-  draw() { seesawDraw(G.mst); },
-  drawTop() { seesawDrawTop(G.mst); },
+
+  // ---------- the chase over the roofs
+  chaseStep(st, dt) {
+    const ps = G.players, last = Math.min(...ps.map(p => (p.alive ? p.x : G.spawnPts[p.id].x))), end = 130.6 * T;
+    if (st.chase === 'run') {
+      const gap = last - st.front; st.front = Math.min(end, st.front + clamp(80 + gap * 0.3, 90, 216) * dt); if (st.front >= end && st.chase === 'run' && ps.every(p => p.x > 131 * T)) st.chase = 'over';
+      st.rum = (st.rum || 0) - dt; if (st.rum <= 0) { st.rum = 0.5; Sfx.play('seesawRumble'); } if (gap < 620) fxShake(0.05);
+    }
+    for (const c of st.cols) {
+      const x = c.x * T, mid = x + c.w * 15;
+      if (c.state === 'ok') { if (!c.s.stay && st.front > x - 10) { c.state = 'shake'; c.t = 0; FX.dust(mid, c.s.y * T, 0, 5, 'rgba(200,180,190,0.8)'); } }
+      else if (c.state === 'shake') { c.t += dt; if (c.t > 0.3) { c.state = 'fall'; c.v = 40; c.va = (hash(c.x, 5) % 100 - 50) * 0.012; this.tiles(c, false); Sfx.play('seesawCrack'); FX.shards(mid, c.s.y * T + 10, 9, ['#c4553f', '#a297ab', '#756b83', '#e8935a'], 340); FX.smoke(mid, c.s.y * T + 30, 7, 'rgba(190,170,186,0.7)', 16); fxShake(0.16); } }
+      else if (c.state === 'fall' && c.y < 1500) { c.v += 1300 * dt; c.y += c.v * dt; c.a += c.va * dt; }
+    }
+    for (const b of [st.p1, st.p2, st.b5, st.p3]) if (!b.dead && st.front > b.x) { b.dead = true; b.fy = 0; b.fv = 0; b.fa = 0; b.fr = -0.8; Sfx.play('seesawCrack'); FX.shards(b.x, b.y, 14, ['#c98b4e', '#8a5a35'], 320); }
+    if (st.front > 42 * T && !st.sky.off) { st.sky.off = true; FX.shards(43 * T, 12 * T, 12, ['#4a3a52'], 300); }
+    if (st.front > 101 * T && !st.stackDown) { st.stackDown = true; this.stack(false); FX.shards(3060, 430, 20, ['#b3786a', '#d39a86'], 340); }
+    // one is down in the square, the other still up on the roofs: the picture goes with the one who is running (and pulls nobody along)
+    for (const p of ps) { const o = ps[1 - p.id]; if (p.alive && o.alive && o.x > 139 * T && o.x - p.x > 900) { const v = 34 * T; Cam.show(p.x - v * 0.42, seesawFeet(p) - 11.5 * T, v, v * H / W, 0.25); } }
+    // too deep to come back up
+    for (const p of ps) if (p.alive && p.x > 25 * T && p.x < 139 * T - 4 && seesawFeet(p) > (p.x > 64 * T ? 29 : 22) * T) kill(p);
+    // the gargoyle who hates being looked at
+    const g = st.garg, b = st.b5; g.t += dt;
+    if (g.state === 'sit') { const on = ps.filter((p, k) => b.on[k] && seesawCx(p) < b.x + 12), o = ps.filter(p => p.alive && Math.abs(p.x - b.x) < 420); st.gw = on.length ? (st.gw || 0) + dt : 0; if (st.gw > (on.length === 2 ? 0.16 : o.length === 2 ? 1.1 : 0.35)) { g.state = 'jump'; g.t = 0; Sfx.play('seesawSnort'); } }
+    else if (g.state === 'jump') { const u = g.t / 0.4; g.x = 3060 - 66 * u; g.y = 390 - Math.sin(u * 1.9) * 52 + u * u * 84; g.a = -u * 0.5; if (u >= 1) { g.state = 'down'; g.t = 0; g.a = 0; if (!b.dead) { b.slam = { s: 1, H: b.H, by: null, strong: true }; FX.hit(g.x, g.y, { k: 1.2, col: '#ffe0a0' }); fxShake(0.26); Sfx.play('seesawThud'); } } }
+    else if (g.state === 'down') { g.x = b.x + b.half - 12; g.y = seesawSurf(b, g.x); if (g.t > 0.55) { g.state = 'back'; g.t = 0; } }
+    else { const u = Math.min(1, g.t / 0.45); g.x = b.x + b.half - 12 + (3060 - b.x - b.half + 12) * u; g.y = 480 - 90 * u - Math.sin(u * 3.14) * 40; if (u >= 1) { g.state = 'sit'; g.t = 0; st.gw = 0; } }
+  },
+  tiles(c, on) { const G2 = G.level.grid; for (let y = c.s.y; y < c.s.y + c.s.h; y++) for (let x = c.x; x < c.x + c.w; x++) G2[y][x] = on ? '%' : '.'; },
+  stack(on) { const G2 = G.level.grid; for (let y = 13; y < 16; y++) for (let x = 101; x < 103; x++) G2[y][x] = on ? '%' : '.'; },
+  onKill(p) {
+    const st = G.mst; if (!st.chase || st.leap[p.id]) return;
+    // back to the last roof they stood on, and the crumbling edge steps back with them
+    const far = Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x : 0); let s = SEESAW.spots[0]; for (const q of SEESAW.spots) if (q[0] * T <= Math.max(G.safe[p.id] ? G.safe[p.id].x + 30 : 0, s[0] * T)) s = q;
+    // (a partner who is ahead waits on a later roof: come back there, not two roofs behind)
+    const o = G.players[1 - p.id]; if (o && o.alive) for (const q of SEESAW.spots) if (q[0] * T <= o.x && q[0] > s[0]) s = q;
+    G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; this.rebuild(st, s[0] * T - 420); void far;
+  },
+  rebuild(st, x) {
+    if (st.front <= x) return; st.front = x;
+    for (const c of st.cols) if (c.state !== 'ok' && c.x * T > x + 10) { Object.assign(c, { state: 'ok', t: 0, y: 0, v: 0, a: 0 }); this.tiles(c, true); }
+    for (const b of st.beams) if (b.dead && b.x > x) Object.assign(b, { dead: false, fy: 0, fv: 0, fa: 0, t: b.home, on: [false, false], slam: null }); if (st.stackDown && x < 101 * T) { st.stackDown = false; this.stack(true); } if (x < 42 * T) st.sky.off = false;
+  },
+
+  // ---------- drawing
+  back() {
+    const st = G.mst, t = reduceMotion ? 0 : st.ang, sp = (k, r, n, col, sk) => artSprite('sawg' + k, r * 2 + 8, r * 2 + 8, r + 4, r + 4, c => CASTLE.gear(c, r, n, col, { spokes: sk }), 1.3), put = (s, x, y, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
+    Lumen.look({ day: 1 - st.inn * 0.3, dayCol: st.inn > 0.5 ? '#efdcff' : '#ffffff', rays: 0.3 * (1 - st.inn), haze: 0.06 * (1 - st.inn) });
+    Props.draw('back');
+    if (Cam.see(46 * T, 62 * T, 760)) {
+      // the clock's hands, and its wheels behind and beside it
+      const X = 46.6 * T, Y = 52.4 * T; put(artSprite('sawh1', 60, 160, 30, 130, SEESAWart.hand(120, 7), 1.3), X, Y, -t * 0.12 - 0.9); put(artSprite('sawh2', 60, 200, 30, 176, SEESAWart.hand(168, 5), 1.3), X, Y, -t * 0.7);
+      for (const [k, r, n, col, sk, x, y, v] of [['a', 118, 22, '#b98a3e', 6, 34.6, 73.6, 0.35], ['b', 70, 13, '#8d8799', 5, 40.6, 76.6, -0.59], ['c', 92, 17, '#c08a4a', 5, 57.2, 65.4, 0.42], ['d', 52, 10, '#d9a548', 4, 52.6, 67.4, -0.71], ['e', 60, 11, '#8d8799', 5, 31.4, 60.6, 0.6], ['f', 44, 9, '#d9a548', 4, 34.8, 62.4, -0.73], ['c', 92, 17, '#c08a4a', 5, 54.6, 48.6, -0.3]]) if (Cam.see(x * T, y * T, r + 20)) put(sp(k, r, n, col, sk), x * T, y * T, t * v);
+      Lumen.lamp(X, Y, 330, '#ffc27a', 0.8);
+      // the chains the pans hang on
+      CASTLE.chain(59.4 * T, 50.4 * T, 59.4 * T, 71.6 * T, 1.2, '#b98a3e'); CASTLE.chain(60.8 * T, 50.4 * T, 60.8 * T, 71.6 * T, 0.9, '#6b6478'); put(sp('d', 52, 10, '#d9a548', 4), 60.1 * T, 50 * T, -t * 1.5);
+      for (const [x, y] of [[29, 74.6], [44.8, 75], [60.8, 75.6], [36, 57.4], [55.4, 57.6], [30, 45]]) CASTLE.torch(x * T, y * T, 1);
+      if (!Lumen.on() || true) CASTLE.shaft(32.5 * T, 65 * T, 80, 300, 0.5, 1);
+    }
+    if (Cam.see(48 * T, 28 * T, 700)) { for (const [x, y] of [[35, 33.6], [60.4, 33.6], [37, 21], [59, 21]]) CASTLE.torch(x * T, y * T, 1.05); CASTLE.shaft(31 * T, 31 * T, 54, 330, 0.55, 1); CASTLE.shaft(43 * T, 12.6 * T, 200, 520, st.glass ? 0.8 : 0.45, 1, '255,220,170'); Lumen.lamp(43 * T, 14 * T, 260, '#ffd49a', 0.7); }
+    if (st.bats !== undefined && st.bats < 4) { ctx.fillStyle = 'rgba(40,24,50,0.9)'; for (let i = 0; i < 9; i++) { const u = st.bats * (0.7 + i * 0.05), x = 48 * T + Math.sin(i * 2.4 + u * 2.2) * (80 + u * 130), y = 22 * T - 60 - u * 40 + Math.cos(i * 1.7 + u * 3) * 60, f = Math.sin(st.bats * 26 + i) * 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 7, y - 8 - f, x - 15, y - f); ctx.quadraticCurveTo(x - 9, y + 1 - f * 0.4, x, y + 5); ctx.quadraticCurveTo(x + 9, y + 1 - f * 0.4, x + 15, y - f); ctx.quadraticCurveTo(x + 7, y - 8 - f, x, y); ctx.fill(); } }
+  },
+  beam(b) {
+    if (!Cam.see(b.x, b.y, 320)) return; const pl = artSprite('sawp' + b.half, b.half * 2 + 20, 30, b.half + 10, 8, SEESAWart.plank(b.half), 1.35), ang = Math.atan(b.rise * b.t / b.half) + Math.sin(G.clock * 40) * 0.012 * b.wob;
+    if (b.plank) { ctx.save(); ctx.translate(b.x, b.y + 11 + b.fy); if (b.dead) ctx.rotate(b.fa * 0.4); const s = artSprite('sawpost', 44, 640, 22, 4, c => { Brush.stones(c, -13, 6, 26, 630, '#b3786a', 17, { row: 11, moss: 0.4, round: true }); Brush.stones(c, -19, 2, 38, 10, '#d39a86', 18, { row: 10, moss: 0 }); c.fillStyle = '#3b3446'; circleOn(c, 0, 1, 6); c.fill(); }, 1.35); blitSprite(s, 0, 0); ctx.restore(); }
+    else if (!b.dead) blitSprite(artSprite('saws' + b.stand, 60, b.stand + 20, 30, b.stand + 12, SEESAWart.stand(b.stand), 1.35), b.x, b.fl);
+    ctx.save(); ctx.translate(b.x, b.y + b.fy); ctx.rotate(ang + b.fa); blitSprite(pl, 0, 0); ctx.restore();
+  },
+  draw() {
+    const st = G.mst, art = SEESAWart, sp = (k, w, h, ox, oy, f) => artSprite('saw' + k, w, h, ox, oy, f, 1.35), put = (s, x, y, a = 0) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
+    // the falling roofs, in columns
+    for (const c of st.cols) {
+      if (c.state === 'fall' && c.y > 1100) continue; const x = c.x * T, w = c.w * T, y = c.s.y * T, W2 = (c.s.x1 - c.s.x0 + 1) * T, H2 = c.s.h * T; if (!Cam.see(x + w / 2, y + H2 / 2 + c.y, H2 * 1.5 + 200)) continue;
+      const s = sp('roof' + c.s.k, W2 + 24, H2 + 162, 12, 156, art.roofs(c.s)), sh = c.state === 'shake' ? Math.sin(G.clock * 70 + x) * 2 : 0, e0 = c.x === c.s.x0 ? 12 : 0, e1 = c.x + c.w > c.s.x1 ? 12 : 0.4;
+      ctx.save(); ctx.translate(x + w / 2 + sh, y + c.y + (c.state === 'fall' ? H2 / 2 : 0)); if (c.a) ctx.rotate(c.a); if (c.state === 'fall') ctx.translate(0, -H2 / 2); ctx.beginPath(); ctx.rect(-w / 2 - e0, -156, w + e0 + e1, H2 + 162); ctx.clip(); blitSprite(s, c.s.x0 * T - x - w / 2, 0); ctx.restore();
+    }
+    if (!st.stackDown && Cam.see(3060, 430, 200)) blitSprite(sp('chim', 80, 104, 10, 8, art.chimney), 3030, 390);
+    for (const [x, y, id] of [[52, 12, 0], [59, 12, 1], [137.8, 19, 1], [133, 19, 0]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) { if (y === 19) { ctx.fillStyle = '#6b4a36'; ctx.fillRect(x * T - 2, y * T - 130, 4, 130); ctx.fillStyle = '#ffd873'; circle(x * T, y * T - 132, 5); ctx.fill(); } ctx.save(); ctx.translate(x * T, y * T - 126); HTDart.flag(ctx, G.clock, { x, col: id ? C.bo : C.pip }); ctx.restore(); } }
+    Props.draw('mid');
+    // the skylight
+    if (Cam.see(43.5 * T, 12 * T, 260)) { ctx.fillStyle = '#4a3a52'; if (!st.sky.off) { ctx.fillRect(39 * T, 12 * T, 270, 9); ctx.fillStyle = '#8b7a96'; ctx.fillRect(39 * T, 12 * T, 270, 2.4); if (st.glass) { ctx.strokeStyle = '#4a3a52'; ctx.lineWidth = 3; for (const [a, b] of [[0, -20], [30, -34], [240, -30], [270, -16]]) { ctx.beginPath(); ctx.moveTo(39 * T + a, 12 * T); ctx.lineTo(39 * T + a + 6, 12 * T + b); ctx.stroke(); } } else blitSprite(sp('glass', 274, 66, 2, 62, art.glass), 39 * T, 12 * T); } }
+    // seesaws and what hits them
+    const w1 = st.wts[0], w2 = st.wts[1], rope = (x, y0, y1) => { ctx.strokeStyle = '#4c2f20'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.strokeStyle = '#c9a872'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); };
+    if (Cam.see(w1.x, w1.y, 400)) { if (w1.state !== 'fall' && w1.state !== 'down') rope(w1.x, 80 * T - 104, w1.y + 2); put(sp('sack', 90, 84, 45, 14, art.sack), w1.x, w1.y, w1.state === 'up' && !reduceMotion ? Math.sin(G.clock * 1.4) * 0.05 : 0); }
+    if (Cam.see(w2.x, w2.y, 400)) { ctx.fillStyle = '#3b3446'; circle(w2.x, 42.2 * T, 11); ctx.fill(); ctx.fillStyle = '#d9a548'; circle(w2.x, 42.2 * T, 7); ctx.fill(); if (w2.state !== 'fall' && w2.state !== 'down') CASTLE.chain(w2.x, 42.4 * T, w2.x, w2.y + 4, 1); put(sp('wt', 60, 94, 30, 4, art.weight), w2.x, w2.y); }
+    for (const w of st.wts) { const L = w.lever; if (!Cam.see(L.x, L.y, 60)) continue; ctx.save(); ctx.translate(L.x, L.y - 5); ctx.rotate(-0.6 + L.a * 1.2); ctx.fillStyle = '#3b3446'; rr(-3, -34, 6, 34, 2); ctx.fill(); ctx.fillStyle = L.on ? '#8fd957' : '#e2574c'; circle(0, -36, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(2, -39, 2.4); ctx.fill(); ctx.restore(); ctx.fillStyle = '#4a4356'; rr(L.x - 17, L.y - 11, 34, 12, 4); ctx.fill(); ctx.fillStyle = '#8d8799'; rr(L.x - 15, L.y - 10, 30, 3, 1.5); ctx.fill(); }
+    for (const b of st.beams) this.beam(b);
+    // the clock's hammer, its frame, the pendulum, the pans
+    if (Cam.see(33 * T, 74 * T, 420)) { const hx = st.b2.x - 80 - 118 * 0.0, hy = 80 * T - 34 - 24 - 126; put(sp('ham', 80, 156, 40, 24, art.hammer), hx, hy, st.ham.a); ctx.fillStyle = '#3b3446'; }
+    if (Cam.see(49 * T, 68 * T, 460)) { const m = st.pend, x = m.x + 48, y = m.y; ctx.save(); ctx.translate(49 * T, 62 * T); ctx.rotate(-st.pa); ctx.fillStyle = '#5c3e12'; ctx.fillRect(-5, 0, 10, 284); ctx.fillStyle = '#d9a548'; ctx.fillRect(-3.4, 0, 6.8, 284); ctx.fillStyle = '#ffedb0'; ctx.fillRect(1, 0, 1.6, 284); ctx.restore(); ctx.fillStyle = '#3b3446'; circle(49 * T, 62 * T + 4, 12); ctx.fill(); ctx.fillStyle = '#d9a548'; circle(49 * T, 62 * T + 4, 7); ctx.fill(); put(sp('bob', 104, 92, 52, 4, art.bob), x, y); }
+    for (const m of st.pans) if (!m.off && Cam.see(m.x + 43, m.y, 90)) { ctx.strokeStyle = '#8a6a30'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m.x + 6, m.y); ctx.lineTo(m.x + 43, m.y - 44); ctx.lineTo(m.x + 80, m.y); ctx.stroke(); put(sp('pan', 92, 26, 46, 4, art.pan), m.x + 43, m.y); }
+    // bells
+    if (Cam.see(48 * T, 27 * T, 760)) {
+      for (const b of st.bells) { ctx.strokeStyle = '#6b4a36'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x + (b.x > 1440 ? 40 : -40), 15 * T); ctx.lineTo(b.x, b.y - 26); ctx.stroke(); put(sp('bell' + (b.rung ? 1 : 0), 64, 64, 32, 6, c => CASTLE.bell(c, 50, b.rung ? '#ffc53d' : '#8d8799')), b.x, b.y - 26, b.a * 0.5); if (b.rung) Lumen.lamp(b.x, b.y, 90, '#ffd06a', 0.5); else if (st.bells.find(q => !q.rung) === b) { ctx.strokeStyle = `rgba(255,224,138,${0.5 + 0.4 * Math.sin(G.clock * 5)})`; ctx.lineWidth = 2.5; circle(b.x, b.y, 38 + Math.sin(G.clock * 5) * 3); ctx.stroke(); } }
+      const g = st.gb; if (g.state === 'hang' || g.state === 'sway') CASTLE.chain(48 * T, 14.4 * T, g.x, g.y + 6, 1.6, '#8d8799'); put(sp('great', 220, 226, 110, 14, c => CASTLE.bell(c, 190, '#c98f3a')), g.x, g.y, g.a + g.rot);
+    }
+    // the gargoyle
+    if (!st.stackDown && Cam.see(st.garg.x, st.garg.y, 160)) { const g = st.garg, on = g.state === 'sit' && st.gw > 0 ? Math.sin(G.clock * 50) * 0.05 : 0; put(sp('garg', 96, 84, 48, 76, art.gargoyle), g.x, g.y, g.a + on); }
+    // the hay cart, its back half
+    if (Cam.see(SEESAW.hay.x + 100, SEESAW.gy, 400)) { put(sp('straw0', 220, 66, 8, 26, art.straw(0)), SEESAW.hay.x, SEESAW.hay.top); this.crowd(st); }
+    Pickups.draw();
+  },
+  // townsfolk round the cart: they wait, look up, and cheer
+  crowd(st) {
+    const t = G.clock, up = st.leap[0] || st.leap[1], x0 = SEESAW.hay.x, gy = SEESAW.gy; for (let i = 0; i < 8; i++) {
+      const x = x0 + [-88, -56, -24, 232, 262, 290, 322, 352][i], j = st.done ? Math.abs(Math.sin(t * 7 + i * 1.3)) * 16 : up ? Math.abs(Math.sin(t * 5 + i)) * 4 : Math.sin(t * 1.4 + i) * 0.8, s = 0.9 + (i % 3) * 0.1, col = ['#7c5aa8', '#4f9a7a', '#d9a548', '#a8505a', '#5f86b8', '#8a9a4a', '#b86a9a', '#4a7a9a'][i], f = x < x0 ? 1 : -1; ctx.save(); ctx.translate(x, gy - j); ctx.scale(s * f, s);
+      ctx.fillStyle = 'rgba(26,14,34,0.25)'; ctx.beginPath(); ctx.ellipse(0, j / s + 1, 12, 3, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = Brush.dark(col, 0.3); rr(-10, -26, 20, 26, 7); ctx.fill(); ctx.fillStyle = col; rr(-9, -26, 17, 25, 7); ctx.fill(); ctx.fillStyle = '#f3cfa4'; circle(0, -34, 10); ctx.fill(); ctx.fillStyle = ['#8a5a35', '#e8c86a', '#4a3a44'][i % 3]; if (i & 1) { ctx.beginPath(); ctx.arc(0, -36, 10.4, 3.1, 6.3); ctx.fill(); } else { ctx.fillStyle = Brush.lite(col, 0.2); ctx.beginPath(); ctx.moveTo(-12, -39); ctx.lineTo(1, -56); ctx.lineTo(12, -39); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = '#2a1a2c'; const ey = up || st.done ? -37 : -34; circle(3, ey, 1.5); ctx.fill(); circle(-2.6, ey, 1.5); ctx.fill(); if (!up && !st.done) { ctx.strokeStyle = '#2a1a2c'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0.4, -31.4, 2.6, 0.3, 2.8); ctx.stroke(); } if (up || st.done) { ctx.beginPath(); ctx.ellipse(0.6, -30.4, 2.4, st.done ? 2.6 : 1.8, 0, 0, 6.3); ctx.fill(); }
+      ctx.strokeStyle = Brush.dark(col, 0.15); ctx.lineWidth = 4.4; ctx.lineCap = 'round'; ctx.beginPath(); for (const d of [-1, 1]) { ctx.moveTo(d * 8, -20); if (st.done) ctx.lineTo(d * 15, -38 + Math.sin(t * 9 + i + d) * 3); else ctx.lineTo(d * 11, -9); } ctx.stroke(); ctx.restore();
+    }
+    for (let i = 0; i < 9; i++) { const u = i / 8, x = 139.6 * T + u * 15.6 * T, y = gy - 148 + Math.sin(u * 3.14) * 34; if (i) { ctx.strokeStyle = 'rgba(60,34,50,0.8)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 15.6 * T / 8, gy - 148 + Math.sin((i - 1) / 8 * 3.14) * 34); ctx.lineTo(x, y); ctx.stroke(); } ctx.fillStyle = ['#ff9d6a', '#ffd873', '#8fd0ff'][i % 3]; ctx.beginPath(); ctx.ellipse(x, y + 13, 8, 10, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,0.75)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 4, 6, 0, 0, 6.3); ctx.fill(); if (i & 1) Lumen.lamp(x, y + 13, 110, '#ffcf8a', 0.6); }
+  },
+  drawTop() {
+    const st = G.mst; if (Cam.see(SEESAW.hay.x + 100, SEESAW.gy, 400)) { blitSprite(artSprite('sawstraw1', 220, 66, 8, 26, SEESAWart.straw(1), 1.35), SEESAW.hay.x, SEESAW.hay.top + 3); blitSprite(artSprite('sawcart', 230, 90, 12, 8, SEESAWart.cart, 1.35), SEESAW.hay.x, SEESAW.hay.top); }
+    // a wheel close to the lens in the clockwork
+    if (Cam.on && st.inn > 0.05 && Cam.see(46 * T, 66 * T, 520)) { const t = reduceMotion ? 0 : st.ang; ctx.save(); ctx.globalAlpha = 0.92 * st.inn; ctx.translate(28.4 * T, 82.7 * T); ctx.rotate(t * 0.3); blitSprite(artSprite('sawfront', 176, 176, 88, 88, c => CASTLE.gear(c, 84, 15, '#4a3a4c', { spokes: 5 }), 1.3), 0, 0); ctx.restore(); }
+  },
   hud() {
-    const st = G.mst, big = hudBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-    const tm = fmtTime(G.time), gm = st.gemTotal + '/' + st.gemCount;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, gw = ctx.measureText(gm).width, icon = fs * 0.9, gap = fs * 1.1;
-    const w = tw + gap + icon + fs * 0.35 + gw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    seesawGemShape(x0 + 15 + tw + gap + icon / 2, cy, icon / 20, st.gemTotal ? 1 : 0.45);
-    text(gm, x0 + 15 + tw + gap + icon + fs * 0.35, cy, fs, st.gemTotal ? SEESAW_GEM : C.paper, 'left', 'body');
-  },
-  stats() {
-    const s = G.mst.stats;
-    return [
-      { label: 'Launches', values: s.launches.slice() },
-      ...(s.supers[0] + s.supers[1] > 0 ? [{ label: 'Super launches', values: s.supers.slice() }] : []),   // (review, C6) no all-zero tile
-      { label: 'Levers & bells', values: [s.levers[0] + s.bells[0], s.levers[1] + s.bells[1]] },
-      { label: 'Gems', value: G.mst.gemTotal + ' of ' + G.mst.gemCount },
-      s.best > 0 ? 'Highest boing: ' + NAMES[s.bestWho] + ', ' + Math.round(s.best) + ' tiles!' : 'No boings yet? Try again together!',
-    ];
+    const st = G.mst, ps = G.players; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.gem(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
+    if (st.part === 2 && st.gb.state === 'hang') HUD.count(1, c => { c.translate(0, -9); c.scale(0.36, 0.36); CASTLE.bell(c, 50, '#ffc53d'); }, st.bells.filter(b => b.rung).length, st.bells.length);
+    // the low end needs somebody; and the moment to jump
+    const own = (b, s) => ps.findIndex((p, k) => b.on[k] && (seesawCx(p) - b.x) * s > b.half * 0.25);
+    for (const b of [st.b1, st.b3, st.b4]) { const lo = b.home, hi = -lo, k = own(b, lo); if (k >= 0) { const o = ps[1 - k], s = Math.sign(seesawCx(o) - b.x), near = o.alive && !o.grounded && o.vy > 100 && Math.abs(seesawCx(o) - b.x) < b.half + 40 && s === hi; if (near) HUD.prompt(k, 'jump', 'Now!'); else if (o.alive && !st.fly[1 - k] && !b.on[1 - k] && Math.abs(seesawFeet(o) - b.fl) < 220 && G.time < 60) HUD.point(b.x + hi * (b.half - 12), seesawSurf(b, b.x + hi * b.half) - 8, { id: 1 - k }); } }
+    for (const w of st.wts) if (w.lever.on && w.state === 'up') ps.forEach((p, k) => { if (p.alive && seesawFeet(p) > w.b.fl - 170 && seesawFeet(p) < w.b.fl + 10 && Math.abs(p.x - w.b.x) < 460 && !w.b.on[k]) HUD.point(w.b.x - w.s * (w.b.half - 14), w.b.fl - 12, { id: k }); });
+    for (const w of st.wts) if (!w.lever.on) ps.forEach((p, k) => { if (p.alive && Math.abs(seesawFeet(p) - w.lever.y) < 40 && Math.abs(p.x - w.lever.x) < 260) HUD.point(w.lever.x, w.lever.y - 42, { id: k }); });
+    if (st.gb.state === 'sway') { const s = ps.some((p, k) => st.b4.on[k] && seesawCx(p) > st.b4.x) && !ps.some((p, k) => st.b4.on[k] && seesawCx(p) < st.b4.x) ? 1 : -1; HUD.point(st.b4.x + s * (st.b4.half - 24), st.b4.fl - 40, { text: 'Both here!' }); }
+    if (st.chase === 'run' && st.garg.state === 'sit') ps.forEach((p, k) => { if (p.alive && p.x > 91 * T && p.x < 100 * T && !st.b5.on[k]) HUD.point(st.b5.x - st.b5.half + 16, 16 * T - 10, { id: k }); });
+    ps.forEach((p, k) => { if (st.leap[k] && !p.grounded && p.y < 84 * T && p.y > 40 * T) HUD.point(SEESAW.hay.x + 100, SEESAW.hay.top - 6, { id: k }); });
   },
 };
-
-/* ---------- Seesaw Climb drawing ---------- */
-function seesawGemShape(x, y, k, alpha) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.globalAlpha *= alpha == null ? 1 : alpha;
-  ctx.fillStyle = '#1f7f9e'; ctx.beginPath(); ctx.moveTo(0, -11.5); ctx.lineTo(9.5, -2); ctx.lineTo(0, 11.5); ctx.lineTo(-9.5, -2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = SEESAW_GEM; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, -2); ctx.lineTo(0, 10); ctx.lineTo(-8, -2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#c8fbff'; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, -2); ctx.lineTo(0, -2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3fc6e0'; ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(8, -2); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(-1, -8); ctx.lineTo(-5, -2); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-// the static backdrop of a floor (castle wall with window holes, banners, gate, torch brackets, block mortar, crenels,
-// the far castle) is painted once into an offscreen canvas the size of the game canvas, then copied every frame
-function seesawBackdrop(st) {
-  const key = st.floorN + ':' + canvas.width + 'x' + canvas.height;
-  if (!seesawBg || seesawBg.key !== key) {
-    let cv = seesawBg && seesawBg.cv;
-    if (!cv) cv = document.createElement('canvas');
-    cv.width = canvas.width; cv.height = canvas.height;
-    const g = cv.getContext('2d');
-    g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    g.clearRect(0, 0, W, H);
-    seesawPaintBackdrop(g, st);
-    seesawBg = { key, cv };
-  }
-  ctx.drawImage(seesawBg.cv, 0, 0, W, H);
-}
-function seesawArch(path, x, y, w, h) { const r = w / 2; path.moveTo(x, y + h); path.lineTo(x, y + r); path.arc(x + r, y + r, r, Math.PI, 0); path.lineTo(x + w, y + h); path.closePath(); }
-function seesawPaintBackdrop(g, st) {
-  const grid = st.grid0, deco = st.deco;
-  const solid = (c, r) => r < 0 || r >= ROWS || c < 0 || c >= COLS || grid[r][c] === '#' || grid[r][c] === 'P';
-  const air = new Path2D();
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS;) {
-    if (solid(c, r)) { c++; continue; }
-    let e = c; while (e + 1 < COLS && !solid(e + 1, r)) e++;
-    air.rect(c * T, r * T, (e - c + 1) * T, T); c = e + 1;
-  }
-  if (st.indoor) {
-    // the hall's back wall, with the windows cut out (the sky shows through)
-    const wall = new Path2D(air);
-    for (const w of deco.windows || []) seesawArch(wall, w[0], w[1], w[2], w[3]);
-    if (deco.rose) { wall.moveTo(deco.rose[0] + deco.rose[2], deco.rose[1]); wall.arc(deco.rose[0], deco.rose[1], deco.rose[2], 0, Math.PI * 2); }
-    g.save(); g.clip(wall, 'evenodd');
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8e88a5'); gr.addColorStop(0.55, '#a39db8'); gr.addColorStop(1, '#b3adc6');
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    for (let j = 0; j < H / 15; j++) for (let i = -1; i < W / 30 + 1; i++) {   // stone courses, 30 x 15
-      const x = i * 30 + (j % 2) * 15, y = j * 15, hh = hash(i + 50, j + 50) % 7;
-      if (hh === 0) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 1, y + 1, 28, 13); }
-      else if (hh === 1) { g.fillStyle = 'rgba(40,30,70,0.06)'; g.fillRect(x + 1, y + 1, 28, 13); }
-    }
-    g.strokeStyle = 'rgba(52,44,82,0.2)'; g.lineWidth = 1.5; g.beginPath();
-    for (let j = 0; j <= H / 15; j++) { g.moveTo(0, j * 15); g.lineTo(W, j * 15); for (let i = -1; i < W / 30 + 1; i++) { const x = i * 30 + (j % 2) * 15; g.moveTo(x, j * 15); g.lineTo(x, j * 15 + 15); } }
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.beginPath();
-    for (let j = 0; j <= H / 15; j++) { g.moveTo(0, j * 15 + 1.5); g.lineTo(W, j * 15 + 1.5); }
-    g.stroke();
-    // each wall stone: a lit left edge, a shaded foot and right side, a few specks, now and then a chip or a stain
-    const wl = new Path2D(), wd = new Path2D(), ws = new Path2D(), wsl = new Path2D(), wst = new Path2D();
-    for (let j = 0; j < H / 15; j++) for (let i = -1; i < W / 30 + 1; i++) {
-      const x = i * 30 + (j % 2) * 15, y = j * 15, hh = hash(i + 90, j + 31);
-      wl.rect(x + 1, y + 2, 1, 11); wd.rect(x + 1, y + 12.6, 28, 1.6); wd.rect(x + 27.6, y + 1, 1.4, 12);
-      for (let k = 0; k < 3; k++) { const h2 = hash(hh, k + 3); (k ? ws : wsl).rect(x + 3 + h2 % 24, y + 3 + (h2 >>> 8) % 9, 1.2, 1); }
-      if (hh % 9 === 0) { wd.moveTo(x + 29, y + 1); wd.lineTo(x + 25, y + 1); wd.lineTo(x + 29, y + 5); wd.closePath(); }
-      if (hh % 13 === 4) { wst.moveTo(x + 22, y + 12); wst.ellipse(x + 15, y + 12, 7, 2.2, 0, 0, Math.PI * 2); }
-    }
-    g.fillStyle = 'rgba(255,255,255,0.1)'; g.fill(wl);
-    g.fillStyle = 'rgba(40,30,70,0.1)'; g.fill(wd);
-    g.fillStyle = 'rgba(40,30,70,0.16)'; g.fill(ws);
-    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fill(wsl);
-    g.fillStyle = 'rgba(40,30,70,0.06)'; g.fill(wst);
-    // a soft shadow under the ceiling and along the floor
-    const sh = g.createLinearGradient(0, 30, 0, 110); sh.addColorStop(0, 'rgba(30,24,58,0.28)'); sh.addColorStop(1, 'rgba(30,24,58,0)');
-    g.fillStyle = sh; g.fillRect(0, 30, W, 80);
-    g.restore();
-    // window frames, sills and the light falling in
-    for (const w of deco.windows || []) seesawPaintWindow(g, w[0], w[1], w[2], w[3]);
-    if (deco.rose) seesawPaintRose(g, deco.rose[0], deco.rose[1], deco.rose[2]);
-    if (deco.gate) seesawPaintGate(g, ...deco.gate);
-    for (const b of deco.banners || []) seesawPaintBanner(g, b[0], b[1], b[2], b[3]);
-    for (const t of deco.torches || []) seesawPaintTorch(g, t[0], t[1]);
-  } else if (deco.far) {
-    // outdoors: a far castle on the hills, behind everything solid
-    g.save(); g.clip(air);
-    g.drawImage(paCastlesLayer(392, 5, 0.55), 0, 0, W, H);   // the shared World 7 far castle (shaded, with pennants)
-    g.restore();
-  }
-  // castle blocks: dressed ashlar painted over the shared stone tiles (opaque below the turf, so the tile's rounded
-  // slabs don't show through the courses): each block has its own shade, a lit top and left edge, a shaded foot,
-  // speckles, and now and then a chipped corner, a hairline crack or moss in a joint; deep mortar between them, the
-  // castle's dark outline where the stone meets air, and the rock darkening a little the deeper it sits
-  g.save();
-  const isH = (c, r) => r >= 0 && (r >= ROWS || c < 0 || c >= COLS || grid[r][c] === '#');
-  const base = new Path2D(), edge = new Path2D(), litE = new Path2D(), dkE = new Path2D(), turf = new Path2D();
-  const deep = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-  const faces = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-  const lit = new Path2D(), dk = new Path2D(), spk = new Path2D(), spl = new Path2D(), cr = new Path2D(), crL = new Path2D(), moss = new Path2D(), mossL = new Path2D(), mort = new Path2D();
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (grid[r][c] !== '#') continue;
-    const x = c * T, y = r * T, top = r > 0 && !'#sw'.includes(grid[r - 1][c]), y0 = top ? y + 12 : y, odd = r % 2;
-    const L = !isH(c - 1, r), R = !isH(c + 1, r), B = r + 1 < ROWS && !'#s'.includes(grid[r + 1][c]);
-    let d = 0; for (let k = 1; k <= 3 && isH(c, r - k); k++) d++;
-    base.rect(x, y0, T + 0.5, y + T - y0 + 0.5);
-    if (top) turf.rect(x, y + 12, T, 2.5);
-    for (const [cy0, cy1, vx] of [[y0, y + 15, odd ? 0 : 15], [y + 15, y + 30, odd ? 15 : 0]]) {
-      if (cy1 - cy0 < 2.5) continue;
-      mort.rect(x, cy1 - 0.8, T, 1.6);
-      if (vx > 0) mort.rect(x + vx - 0.8, cy0, 1.6, cy1 - cy0);
-      for (const [bx0, bx1] of [[x, x + vx], [x + vx, x + T]]) {
-        if (bx1 - bx0 < 3) continue;
-        const hh = hash(bx0 * 3 + 7, cy0 * 5 + 1), fx0 = bx0 + 0.8, fy0 = cy0 + (cy0 === y0 && top ? 0 : 0.8), fw = bx1 - bx0 - 1.6, fh = cy1 - 0.8 - fy0;
-        if (fh < 1.5) continue;
-        faces[hh % 4].rect(fx0, fy0, fw, fh);
-        lit.rect(fx0, fy0, fw, 1.2); lit.rect(fx0, fy0, 1.2, fh);
-        dk.rect(fx0, fy0 + fh - 1.8, fw, 1.8); dk.rect(fx0 + fw - 1.5, fy0, 1.5, fh);
-        for (let k = 0; k < 4; k++) { const h2 = hash(hh, k), sx = fx0 + 2 + h2 % Math.max(1, fw - 4), sy = fy0 + 2 + (h2 >>> 8) % Math.max(1, fh - 4); (k ? spk : spl).rect(sx, sy, 1.2, 1); }
-        if (hh % 17 === 0 && fh > 8) { const cx = fx0 + 4 + hh % Math.max(1, fw - 8); for (const [pp, o] of [[cr, 0], [crL, 1]]) { pp.moveTo(cx + o, fy0 + 1); pp.lineTo(cx + 1.6 + o, fy0 + fh * 0.32); pp.lineTo(cx + 0.4 + o, fy0 + fh * 0.58); pp.lineTo(cx + 3 + o, fy0 + fh - 1.5); pp.moveTo(cx + 0.4 + o, fy0 + fh * 0.58); pp.lineTo(cx - 2.5 + o, fy0 + fh * 0.75); } }
-        if (hh % 7 === 1) { dk.moveTo(fx0 + fw, fy0); dk.lineTo(fx0 + fw - 4, fy0); dk.lineTo(fx0 + fw, fy0 + 4); dk.closePath(); }
-        if (hh % 11 === 2 && !top) { const mr = Math.min(6, fw / 2 - 1), mx = fx0 + fw / 2 + (hh >>> 6) % 5 - 2; moss.moveTo(mx + mr, cy1 - 0.5); moss.ellipse(mx, cy1 - 0.5, mr, 1.8, 0, 0, Math.PI * 2); mossL.moveTo(mx + mr * 0.5 - 1, cy1 - 1.3); mossL.ellipse(mx - 1, cy1 - 1.3, mr * 0.5, 0.8, 0, 0, Math.PI * 2); }
-      }
-    }
-    deep[Math.min(3, d)].rect(x, y0, T + 0.5, y + T - y0 + 0.5);
-    if (L) { edge.rect(x, y0, 2.5, y + T - y0); litE.rect(x + 2.5, y0, 1.5, y + T - y0); }
-    if (R) { edge.rect(x + T - 2.5, y0, 2.5, y + T - y0); dkE.rect(x + T - 5, y0, 2.5, y + T - y0); }
-    if (B) { edge.rect(x, y + T - 3.5, T, 3.5); dkE.rect(x, y + T - 6, T, 2.5); }
-  }
-  g.fillStyle = shade(C.stone, 0.35); g.fill(base);
-  const fc = [C.stone, mixCol(C.stone, C.stoneLight, 0.32), shade(C.stone, 0.04), mixCol(C.stone, C.stoneLight, 0.16)];
-  for (let k = 0; k < 4; k++) { g.fillStyle = fc[k]; g.fill(faces[k]); }
-  g.fillStyle = 'rgba(20,16,40,0.32)'; g.fill(mort);
-  g.fillStyle = 'rgba(255,255,255,0.13)'; g.fill(lit);
-  g.fillStyle = 'rgba(20,16,40,0.2)'; g.fill(dk);
-  g.fillStyle = 'rgba(20,16,40,0.24)'; g.fill(spk);
-  g.fillStyle = 'rgba(255,255,255,0.18)'; g.fill(spl);
-  g.strokeStyle = 'rgba(255,255,255,0.1)'; g.lineWidth = 0.9; g.stroke(crL);
-  g.strokeStyle = 'rgba(20,16,40,0.34)'; g.stroke(cr);
-  g.fillStyle = 'rgba(96,150,82,0.6)'; g.fill(moss);
-  g.fillStyle = 'rgba(170,215,140,0.55)'; g.fill(mossL);
-  for (let k = 1; k < 4; k++) { g.fillStyle = 'rgba(10,10,30,' + (0.035 * k) + ')'; g.fill(deep[k]); }
-  g.fillStyle = 'rgba(0,0,0,0.16)'; g.fill(turf);
-  g.fillStyle = C.stoneEdge; g.fill(edge);
-  g.fillStyle = 'rgba(255,255,255,0.1)'; g.fill(litE);
-  g.fillStyle = 'rgba(0,0,0,0.1)'; g.fill(dkE);
-  g.restore();
-  if (st.saws.length && !st.indoor) seesawPaintCrenels(g, st, solid);
-  for (const f of deco.flags || []) seesawPaintFlagPole(g, f[0], f[1]);
-}
-function seesawPaintWindow(g, x, y, w, h) {
-  const r = w / 2;
-  // a stone surround
-  g.save();
-  g.strokeStyle = '#5e5878'; g.lineWidth = 7; g.beginPath(); g.moveTo(x - 1, y + h); g.lineTo(x - 1, y + r); g.arc(x + r, y + r, r + 1, Math.PI, 0); g.lineTo(x + w + 1, y + h); g.stroke();
-  g.strokeStyle = '#c9c3da'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y + h); g.lineTo(x - 4, y + r); g.arc(x + r, y + r, r + 4, Math.PI, 0); g.lineTo(x + w + 4, y + h); g.stroke();
-  // lead bars
-  g.strokeStyle = 'rgba(46,40,70,0.75)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + r, y + 2); g.lineTo(x + r, y + h); g.moveTo(x, y + h * 0.55); g.lineTo(x + w, y + h * 0.55); g.stroke();
-  // sill
-  g.fillStyle = '#5e5878'; g.fillRect(x - 8, y + h, w + 16, 6); g.fillStyle = '#c9c3da'; g.fillRect(x - 8, y + h, w + 16, 2);
-  // light falling in
-  const lg = g.createLinearGradient(0, y + h, 0, y + h + 150); lg.addColorStop(0, 'rgba(255,246,214,0.16)'); lg.addColorStop(1, 'rgba(255,246,214,0)');
-  g.fillStyle = lg; g.beginPath(); g.moveTo(x, y + h + 6); g.lineTo(x + w, y + h + 6); g.lineTo(x + w + 60, y + h + 150); g.lineTo(x + 40, y + h + 150); g.closePath(); g.fill();
-  g.restore();
-}
-function seesawPaintRose(g, x, y, r) {
-  g.save();
-  g.strokeStyle = '#5e5878'; g.lineWidth = 8; g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.stroke();
-  g.strokeStyle = '#c9c3da'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 6, 0, Math.PI * 2); g.stroke();
-  const cols = ['rgba(255,107,74,0.42)', 'rgba(91,149,255,0.42)', 'rgba(255,197,61,0.42)'];
-  for (let k = 0; k < 8; k++) { const a0 = k * Math.PI / 4, a1 = a0 + Math.PI / 4; g.fillStyle = cols[k % 3]; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a0, a1); g.closePath(); g.fill(); }
-  g.strokeStyle = 'rgba(46,40,70,0.8)'; g.lineWidth = 2.5; g.beginPath();
-  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  g.stroke(); g.beginPath(); g.arc(x, y, r * 0.42, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = 'rgba(255,230,150,0.75)'; g.beginPath(); g.arc(x, y, r * 0.2, 0, Math.PI * 2); g.fill();
-  g.restore();
-}
-function seesawPaintGate(g, x, y, w, h) {
-  const r = w / 2;
-  g.save();
-  // the arch, dark inside, with a raised portcullis showing its spikes
-  g.fillStyle = '#3d3854'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); g.fill();
-  g.save(); g.clip();
-  g.fillStyle = 'rgba(255,214,140,0.12)'; g.fillRect(x, y + h - 40, w, 40);
-  g.strokeStyle = '#6a6488'; g.lineWidth = 4; g.beginPath();
-  const bottom = y + h * 0.42;
-  for (let k = 1; k < 6; k++) { const bx = x + k * w / 6; g.moveTo(bx, y); g.lineTo(bx, bottom); }
-  for (let k = 0; k < 3; k++) { const by = y + 18 + k * 18; g.moveTo(x, by); g.lineTo(x + w, by); }
-  g.stroke();
-  g.fillStyle = '#6a6488';
-  for (let k = 1; k < 6; k++) { const bx = x + k * w / 6; g.beginPath(); g.moveTo(bx - 4, bottom); g.lineTo(bx, bottom + 9); g.lineTo(bx + 4, bottom); g.fill(); }
-  g.restore();
-  // the stone arch around it
-  g.strokeStyle = '#5e5878'; g.lineWidth = 9; g.beginPath(); g.moveTo(x - 3, y + h); g.lineTo(x - 3, y + r); g.arc(x + r, y + r, r + 3, Math.PI, 0); g.lineTo(x + w + 3, y + h); g.stroke();
-  g.strokeStyle = '#c9c3da'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 8, y + h); g.lineTo(x - 8, y + r); g.arc(x + r, y + r, r + 8, Math.PI, 0); g.lineTo(x + w + 8, y + h); g.stroke();
-  g.fillStyle = '#c9c3da'; g.beginPath(); g.moveTo(x + r - 7, y - 9); g.lineTo(x + r + 7, y - 9); g.lineTo(x + r + 4, y + 3); g.lineTo(x + r - 4, y + 3); g.closePath(); g.fill();
-  g.restore();
-}
-function seesawPaintBanner(g, x, y, len, k) {
-  const col = PCOL[k], dark = PDARK[k], w = 30;
-  g.save();
-  g.fillStyle = '#5a4630'; g.fillRect(x - w / 2 - 6, y + 4, w + 12, 4);
-  g.fillStyle = C.rope; g.beginPath(); g.arc(x - w / 2 - 6, y + 6, 3, 0, Math.PI * 2); g.arc(x + w / 2 + 6, y + 6, 3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = dark; g.beginPath(); g.moveTo(x - w / 2, y + 8); g.lineTo(x + w / 2, y + 8); g.lineTo(x + w / 2, y + len); g.lineTo(x, y + len - 10); g.lineTo(x - w / 2, y + len); g.closePath(); g.fill();
-  g.fillStyle = col; g.beginPath(); g.moveTo(x - w / 2 + 3, y + 8); g.lineTo(x + w / 2 - 3, y + 8); g.lineTo(x + w / 2 - 3, y + len - 5); g.lineTo(x, y + len - 14); g.lineTo(x - w / 2 + 3, y + len - 5); g.closePath(); g.fill();
-  g.fillStyle = C.gold; g.fillRect(x - w / 2 + 3, y + 13, w - 6, 3);
-  // the emblem: Pip's sprout or Bo's round ears
-  const ey = y + 8 + (len - 14) * 0.48;
-  g.fillStyle = 'rgba(255,255,255,0.9)';
-  if (k === 0) { g.beginPath(); g.ellipse(x + 3, ey - 3, 6, 3, -0.5, 0, Math.PI * 2); g.fill(); g.fillRect(x - 1, ey - 2, 2, 9); }
-  else { g.beginPath(); g.arc(x, ey + 2, 6, 0, Math.PI * 2); g.arc(x - 6, ey - 4, 3.2, 0, Math.PI * 2); g.arc(x + 6, ey - 4, 3.2, 0, Math.PI * 2); g.fill(); }
-  g.restore();
-}
-function seesawPaintTorch(g, x, y) {
-  g.save();
-  g.fillStyle = 'rgba(255,190,90,0.10)'; g.beginPath(); g.arc(x, y - 14, 34, 0, Math.PI * 2); g.fill();
-  g.fillStyle = SEESAW_IRON; g.fillRect(x - 7, y + 4, 14, 4); g.fillRect(x - 2, y + 4, 4, 12);
-  g.fillStyle = '#7a5230'; g.beginPath(); g.moveTo(x - 6, y - 4); g.lineTo(x + 6, y - 4); g.lineTo(x + 3, y + 6); g.lineTo(x - 3, y + 6); g.closePath(); g.fill();
-  g.fillStyle = SEESAW_IRON; g.fillRect(x - 7, y - 6, 14, 3);
-  g.restore();
-}
-function seesawPaintCrenels(g, st, solid) {
-  const grid = st.grid0;
-  const isLiftFloor = (c, r) => st.lifts.some(l => r * T === l.yBot && c * T >= l.x0 && c * T < l.x1);
-  g.save();
-  for (let r = 2; r < ROWS - 1; r++) for (let c = 1; c < COLS - 1; c++) {
-    if (grid[r][c] !== '#' || solid(c, r - 1) || isLiftFloor(c, r)) continue;
-    // only tower tops (not pit floors): stone below for at least 3 rows
-    if (!(solid(c, r + 1) && solid(c, r + 2))) continue;
-    if (st.saws.some(s => Math.abs(c * T + T / 2 - s.cx) <= SEESAW.half + 2 && r * T >= s.py && r * T <= s.py + 2 * T)) continue;
-    const x = c * T, y = r * T;
-    paStone(g, x + 3, y - 15, 14, 15, C.stoneLight, c * 7 + r, { lw: 1.2, r: 1.5, noCrack: true });
-  }
-  g.restore();
-}
-function seesawPaintFlagPole(g, x, base) {
-  g.save(); g.fillStyle = '#4a3a2a'; g.fillRect(x - 1.5, base - 56, 3, 56); g.fillStyle = C.gold; g.beginPath(); g.arc(x, base - 57, 3, 0, Math.PI * 2); g.fill(); g.restore();
-}
-function seesawDrawFlag(x, base, k) {
-  const wave = reduceMotion ? 0 : Math.sin(G.clock * 5 + x) * 3;
-  ctx.fillStyle = PCOL[k]; ctx.beginPath(); ctx.moveTo(x + 1.5, base - 54); ctx.quadraticCurveTo(x + 14, base - 50 + wave, x + 26, base - 46 + wave); ctx.quadraticCurveTo(x + 14, base - 42 + wave, x + 1.5, base - 36); ctx.closePath(); ctx.fill();
-}
-function seesawDrawTorchFlame(x, y) {
-  const f = reduceMotion ? 0 : Math.floor(G.clock * 7 + x) % 2;
-  ctx.fillStyle = 'rgba(255,170,70,0.16)'; circle(x, y - 12, f ? 24 : 21); ctx.fill();
-  ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(x - 6, y - 5); ctx.quadraticCurveTo(x - 7, y - 16, x + (f ? 1 : -1), y - (f ? 25 : 23)); ctx.quadraticCurveTo(x + 7, y - 15, x + 6, y - 5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd25e'; ctx.beginPath(); ctx.moveTo(x - 3, y - 5); ctx.quadraticCurveTo(x - 3, y - 12, x + (f ? -1 : 1), y - 16); ctx.quadraticCurveTo(x + 4, y - 11, x + 3, y - 5); ctx.closePath(); ctx.fill();
-}
-// a lever's magic wire to what it opens (dotted, faint), and the spark running along it when pulled
-function seesawWire(lv) {
-  const x0 = lv.x, y0 = lv.y - 22, x1 = lv.to.x, y1 = lv.to.y, d = Math.hypot(x1 - x0, y1 - y0);
-  return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: Math.min(y0, y1) - Math.min(70, d * 0.35) };
-}
-function seesawQuad(w, t) { const u = 1 - t; return [u * u * w.x0 + 2 * u * t * w.cx + t * t * w.x1, u * u * w.y0 + 2 * u * t * w.cy + t * t * w.y1]; }
-function seesawDrawWires(st) {
-  for (const lv of st.levers) {
-    if (!lv.to) continue;
-    const a = lv.pulled ? clamp(1 - (lv.pullT - SEESAW.sparkT) / 0.6, 0, 1) : 0.5;
-    if (a <= 0) continue;
-    const w = seesawWire(lv);
-    ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([3, 6]); ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(40,32,70,0.35)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w.x0, w.y0); ctx.quadraticCurveTo(w.cx, w.cy, w.x1, w.y1); ctx.stroke();
-    ctx.strokeStyle = C.rope; ctx.lineWidth = 2; ctx.stroke();
-    ctx.restore();
-  }
-  for (const sp of st.sparks) {
-    const w = seesawWire(sp.lv), t = clamp(sp.t / SEESAW.sparkT, 0, 1), fade = clamp(1 - (sp.t - SEESAW.sparkT) / 0.3, 0, 1);
-    for (let k = 0; k < 5; k++) {
-      const [x, y] = seesawQuad(w, clamp(t - k * 0.04, 0, 1));
-      ctx.globalAlpha = fade * (1 - k / 5); ctx.fillStyle = k ? C.gold : '#fff'; circle(x, y, k ? 4 - k * 0.5 : 5); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-function seesawDrawLift(st, l) {
-  const cx = l.pulleyX, py = l.pulleyY, locked = l.state === 'locked' || l.state === 'unlock';
-  // rope up to where the pulley hangs, the wheel, two chains down to the slab
-  ctx.strokeStyle = C.ropeDark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, l.ceil); ctx.lineTo(cx, py - 7); ctx.stroke();
-  ctx.fillStyle = SEESAW_IRON; rr(cx - 5, l.ceil, 10, 4, 2); ctx.fill();
-  ctx.lineCap = 'round';
-  for (const ex of [l.x0 + 7, l.x1 - 7]) {
-    const sx = cx + Math.sign(ex - cx) * 6;
-    ctx.strokeStyle = '#34304a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx, py); ctx.lineTo(ex, l.y); ctx.stroke();
-    ctx.strokeStyle = '#b8b5c9'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); ctx.lineDashOffset = -l.y * 0.5; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-  }
-  ctx.save(); ctx.translate(cx, py); ctx.rotate(l.y / 7);
-  ctx.fillStyle = '#34304a'; circle(0, 0, 7.5); ctx.fill(); ctx.fillStyle = '#8f8ba6'; circle(0, 0, 5.5); ctx.fill();
-  ctx.strokeStyle = '#34304a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.moveTo(0, -5); ctx.lineTo(0, 5); ctx.stroke();
-  ctx.restore();
-  // the slab: a 10 px plank with iron ends
-  const x = l.x0, y = l.y, w = l.x1 - l.x0;
-  // the slab: grained boards on a dark frame, nails, iron end caps with rivets (cached per width and lock state)
-  paStamp('seesawlift|' + (locked ? 1 : 0) + C.plank, x - 1, y - 1, w + 2, 12, 2, g => {
-    g.fillStyle = C.plankDark; paRR(g, 0, 0, w + 2, 12, 3); g.fill();
-    const col = locked ? '#8d6b4c' : C.plank;
-    for (let k = 0, bx = 2; bx < w; k++, bx += 30) paPlank(g, bx, 1, Math.min(30, w - bx) - 0.6, 8, k % 2 ? paDk(col, 0.06) : col, k * 7 + w, { r: 1, lw: 1, nails: true });
-    for (const ex of [1, w - 4]) { paMetal(g, ex, 0, 5, 12, SEESAW_IRON, { r: 1, lw: 1, rivets: false }); paNail(g, ex + 2.5, 3, '#8f8ba6', 0.9); paNail(g, ex + 2.5, 9, '#8f8ba6', 0.9); }
-  });
-  if (locked) seesawPadlock(x + w / 2, y + 5, 1);
-}
-function seesawPadlock(x, y, a) {
-  ctx.save(); ctx.globalAlpha *= a;
-  ctx.strokeStyle = '#3a3650'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 6, 4.5, Math.PI, 0); ctx.stroke();
-  ctx.strokeStyle = '#d9d5e6'; ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.fillStyle = '#3a3650'; rr(x - 7, y - 7, 14, 11, 2.5); ctx.fill();
-  ctx.fillStyle = C.gold; rr(x - 6, y - 6, 12, 9, 2); ctx.fill();
-  ctx.fillStyle = '#3a3650'; circle(x, y - 2.5, 1.6); ctx.fill(); ctx.fillRect(x - 0.7, y - 2, 1.4, 3);
-  ctx.restore();
-}
-function seesawDrawBeam(st, s) {
-  const xl = s.cx - SEESAW.half, xr = s.cx + SEESAW.half;
-  const pitY = s.py + SEESAW.pivotH;
-  // the pivot: an iron triangle on the pit floor, with its shadow
-  paShadow(s.cx, pitY + 1, 24, 3.5, 0.25);
-  ctx.fillStyle = '#34304a'; ctx.beginPath(); ctx.moveTo(s.cx - 16, pitY + 1); ctx.lineTo(s.cx, s.py - 2); ctx.lineTo(s.cx + 16, pitY + 1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#6e6a86'; ctx.beginPath(); ctx.moveTo(s.cx - 12, pitY); ctx.lineTo(s.cx, s.py + 3); ctx.lineTo(s.cx + 12, pitY); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.moveTo(s.cx - 12, pitY); ctx.lineTo(s.cx, s.py + 3); ctx.lineTo(s.cx - 3, pitY); ctx.closePath(); ctx.fill();
-  // a foot plate and rivets on the iron
-  ctx.fillStyle = '#34304a'; rr(s.cx - 19, pitY - 3, 38, 4, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(s.cx - 18, pitY - 3, 36, 1);
-  for (const [rx, ry] of [[s.cx - 15, pitY - 1], [s.cx + 15, pitY - 1], [s.cx - 6, pitY - 8], [s.cx + 6, pitY - 8]]) { ctx.fillStyle = '#25223a'; circle(rx, ry, 1.4); ctx.fill(); ctx.fillStyle = '#b8b5c9'; circle(rx - 0.4, ry - 0.4, 0.6); ctx.fill(); }
-  // the spring gauge on the pivot
-  const fill = st.cfg.spring ? st.spring / (st.bellsLow ? SEESAW.springLateMax : SEESAW.springMax) : s.aid / SEESAW.aidMax;
-  if (fill > 0) {
-    const gx = s.cx, gy = pitY - 6, pulse = s.aidShow > 0 ? 1 + 0.35 * Math.sin(s.aidShow * Math.PI) : 1;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(28,26,54,0.6)'; ctx.lineWidth = 4 * pulse; ctx.beginPath(); ctx.arc(gx, gy, 8, Math.PI, 0); ctx.stroke();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 3 * pulse; ctx.beginPath(); ctx.arc(gx, gy, 8, Math.PI, Math.PI + Math.PI * clamp(fill, 0, 1)); ctx.stroke();
-  }
-  // the beam: a plank with iron caps, and a handle near each end; it wobbles a little after a launch
-  const wob = s.wobT < 0.6 && !reduceMotion ? s.wob * Math.exp(-s.wobT * 7) * Math.sin(s.wobT * 38) * 0.07 : 0;
-  const ang0 = Math.atan2(SEESAW.rise * s.tilt, SEESAW.half), ang = ang0 + wob, len = SEESAW.half / Math.cos(ang0);
-  ctx.save(); ctx.translate(s.cx, s.py); ctx.rotate(ang);
-  for (const e of [-1, 1]) {   // handles
-    const hx = e * (len - 24);
-    ctx.fillStyle = '#34304a'; ctx.fillRect(hx - 2, -13, 4, 13); ctx.fillRect(hx - 6, -15, 12, 4);
-    ctx.fillStyle = '#8f8ba6'; ctx.fillRect(hx - 5, -14, 10, 2);
-  }
-  // the beam: a grained plank (knots, nails, a lit top) on a dark under-board, drawn once and stretched to the tilt's
-  // length (a few % at most); iron end caps with rivets
-  const L0 = SEESAW.half;
-  const bp = paSprite('seesawbeam|' + C.plank, 2 * L0 + 2, 11, 2, g => {
-    g.fillStyle = C.plankDark; paRR(g, 0, 0, 2 * L0 + 2, 11, 4); g.fill();
-    g.fillStyle = paDk(C.plankDark, 0.25); g.fillRect(2, 8, 2 * L0 - 2, 2.5);
-    paPlank(g, 2, 1.5, L0 - 1, 7, C.plank, 21, { r: 1.5, lw: 1, nails: true }); paPlank(g, L0 + 1, 1.5, L0 - 1, 7, C.plank, 22, { r: 1.5, lw: 1, nails: true });
-  });
-  ctx.drawImage(bp.c, -len - 1 - bp.pad, -1.5 - bp.pad, (2 * len + 2) + 2 * bp.pad, bp.c.height / bp.sc);
-  ctx.fillStyle = SEESAW_IRON; ctx.fillRect(-len - 1, -2, 7, 12); ctx.fillRect(len - 6, -2, 7, 12);
-  ctx.fillStyle = '#8f8ba6'; ctx.fillRect(-len, -1, 5, 2); ctx.fillRect(len - 5, -1, 5, 2);
-  ctx.fillStyle = '#25223a'; for (const ex of [-len + 2.5, len - 2.5]) { circle(ex, 3.5, 1.2); ctx.fill(); circle(ex, 7.5, 1.2); ctx.fill(); }
-  ctx.fillStyle = '#34304a'; circle(0, 4, 3.2); ctx.fill(); ctx.fillStyle = '#b8b5c9'; circle(0, 4, 1.4); ctx.fill();
-  if (s.kick) {   // the catapult: a painted arrow toward the throw, and a red pennant on the kick end
-    const k = Math.sign(s.kick);
-    ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.beginPath();
-    ctx.moveTo(k * 18, 2.2); ctx.lineTo(k * 40, 2.2); ctx.lineTo(k * 40, 0.6); ctx.lineTo(k * 48, 3.6); ctx.lineTo(k * 40, 6.6); ctx.lineTo(k * 40, 5); ctx.lineTo(k * 18, 5); ctx.closePath(); ctx.fill();
-    const px = k * (len - 3), wave = reduceMotion ? 0 : Math.sin(G.clock * 7) * 2.5;
-    ctx.fillStyle = '#34304a'; ctx.fillRect(px - 1.5, -30, 3, 30);
-    ctx.fillStyle = '#ff4f4f'; ctx.beginPath(); ctx.moveTo(px, -30); ctx.quadraticCurveTo(px + k * 10, -27 + wave, px + k * 20, -24 + wave); ctx.quadraticCurveTo(px + k * 10, -21 + wave, px, -18); ctx.closePath(); ctx.fill();
-  }
-  if (s.flash > 0) { ctx.globalAlpha = s.flash / 0.25; ctx.fillStyle = '#fff'; rr(-len - 1, -1.5, 2 * len + 2, 11, 4); ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.restore();
-  // the seat ring on an empty low end, and a "land here" chevron over the high end when someone sits
-  const low = s.target, at = Math.abs(s.tilt - s.target) < 0.01;
-  if (s.seat > 0.01) {
-    const x = s.cx + low * 46, y = seesawSurf(s, x);
-    ctx.save(); ctx.globalAlpha = s.seat * (0.55 + 0.25 * Math.sin(G.clock * 4));
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y - 1, 15, 4, Math.atan2(SEESAW.rise * s.tilt, SEESAW.half), 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-  }
-  if (at) {
-    const sitter = G.players.find(p => p.alive && st.pl[p.id].on === s && p.grounded && Math.sign(p.x + p.w / 2 - s.cx) === low && Math.abs(p.x + p.w / 2 - s.cx) >= SEESAW.zone);
-    const dropper = sitter && other(sitter);
-    if (sitter && dropper.alive && st.pl[dropper.id].on !== s) {
-      const x = s.cx - low * 46, y = seesawSurf(s, x) - 18 - Math.abs(Math.sin(G.clock * 4)) * 6;
-      ctx.fillStyle = PDARK[dropper.id]; ctx.beginPath(); ctx.moveTo(x - 10, y - 9); ctx.lineTo(x + 10, y - 9); ctx.lineTo(x, y + 3); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = PCOL[dropper.id]; ctx.beginPath(); ctx.moveTo(x - 7.5, y - 7.5); ctx.lineTo(x + 7.5, y - 7.5); ctx.lineTo(x, y + 0.5); ctx.closePath(); ctx.fill();
-    }
-  }
-}
-function seesawDrawRail(x, fy, dir) {
-  const px = x - dir * 4;
-  paStamp('seesawrail|' + dir + C.plank, px - 15, fy - 25, 30, 25, 2, g => {
-    paPlank(g, dir > 0 ? 1 : 15, 9, 14, 3.5, C.plankDark, 3, { r: 1, lw: 1 });
-    paPlank(g, 12, 4, 6, 21, C.plank, 5, { vert: true, r: 2, lw: 1.3 });
-    g.fillStyle = '#34304a'; g.fillRect(11.5, 8.5, 7, 2); g.fillRect(11.5, 19, 7, 2);
-    g.fillStyle = C.gold; paCirc(g, 15, 4, 3.2); g.fill(); g.strokeStyle = C.goldDark; g.lineWidth = 0.9; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.65)'; paCirc(g, 14, 3, 1); g.fill();
-  });
-}
-function seesawDrawLever(lv) {
-  const f = lv.pulled ? clamp(lv.pullT / 0.2, 0, 1) : 0, ease = 1 - Math.pow(1 - f, 3);
-  const a = -0.7 + 1.4 * ease + (lv.pulled && lv.pullT < 0.5 ? Math.sin(lv.pullT * 30) * 0.08 * (1 - lv.pullT / 0.5) : 0)
-    + (!lv.pulled && lv.pokeT > 0.9 ? Math.sin(lv.pokeT * 40) * 0.25 * (lv.pokeT - 0.9) / 0.6 : 0);   // poked from below: a wiggle, no pull
-  const bx = lv.x, by = lv.y;
-  paShadow(bx, by, 14, 2.5, 0.22);
-  paStamp('seesawleverbase', bx - 10, by - 7, 20, 7, 2, g => {
-    paMetal(g, 0, 0, 20, 7, '#4a4662', { r: 2, lw: 1.2, rivets: false });
-    g.fillStyle = '#25223a'; paRR(g, 6, 1.5, 8, 2.5, 1); g.fill();
-    paNail(g, 3, 4, '#8f8ba6', 0.9); paNail(g, 17, 4, '#8f8ba6', 0.9);
-  });
-  const kx = bx + Math.sin(a) * 20, ky = by - 6 - Math.cos(a) * 20;
-  ctx.strokeStyle = '#34304a'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by - 6); ctx.lineTo(kx, ky); ctx.stroke();
-  ctx.fillStyle = '#2a2640'; circle(kx, ky, 6.2); ctx.fill();
-  ctx.fillStyle = lv.pulled ? SEESAW_GREEN : '#ff4f4f'; circle(kx, ky, 5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(kx - 1.6, ky - 1.6, 1.6); ctx.fill();
-  if (lv.near > 0.01) {   // a bobbing "!" while somebody is near an unpulled lever
-    const y = by - 52 - Math.abs(Math.sin(G.clock * 4)) * 5, s = hudBig() ? 1.4 : 1;
-    ctx.save(); ctx.globalAlpha = lv.near; ctx.translate(bx, y); ctx.scale(s, s);
-    ctx.fillStyle = '#2a2640'; circle(0, 0, 10.5); ctx.fill(); ctx.fillStyle = C.gold; circle(0, 0, 9); ctx.fill();
-    text('!', 0, 0.5, 15, '#2a2640', 'center');
-    ctx.restore();
-  }
-}
-function seesawDrawBell(b, i) {
-  const top = b.y - 12, ang = Math.sin(G.time * 12 + i) * 0.4 * b.swing;
-  ctx.strokeStyle = C.ropeDark; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(b.x, b.ceil); ctx.lineTo(b.x, top); ctx.stroke();
-  ctx.strokeStyle = C.rope; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
-  ctx.save(); ctx.translate(b.x, top); ctx.rotate(ang);
-  if (b.rung) { const gl = 0.22 + 0.12 * Math.sin(G.clock * 3) + (b.ringT < 0.6 ? 0.3 * (1 - b.ringT / 0.6) : 0); ctx.fillStyle = `rgba(255,215,90,${gl})`; circle(0, 12, 24 + (b.ringT < 0.6 ? 10 * (1 - b.ringT / 0.6) : 0)); ctx.fill(); }
-  const body = b.rung ? C.gold : SEESAW_BRONZE, dark = b.rung ? C.goldDark : '#6d4f18';
-  ctx.fillStyle = dark; circle(0, 1, 3.6); ctx.fill();
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(-6.5, 2); ctx.quadraticCurveTo(-11, 4, -11, 13); ctx.lineTo(-13.5, 21); ctx.quadraticCurveTo(0, 25.5, 13.5, 21); ctx.lineTo(11, 13); ctx.quadraticCurveTo(11, 4, 6.5, 2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-5.5, 3.5); ctx.quadraticCurveTo(-9.5, 5, -9.5, 13); ctx.lineTo(-11.5, 20); ctx.quadraticCurveTo(0, 23.5, 11.5, 20); ctx.lineTo(9.5, 13); ctx.quadraticCurveTo(9.5, 5, 5.5, 3.5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-6, 7, 2.5, 11);
-  ctx.fillStyle = dark; ctx.fillRect(-10, 16, 20, 2);
-  ctx.fillStyle = '#3a2c10'; circle(Math.sin(G.time * 12 + i + 0.8) * 2.5 * b.swing, 22.5, 3); ctx.fill();
-  ctx.restore();
-}
-function seesawDrawStep(z, st) {
-  const x = z.c * T, y = z.r * T;
-  if (!st.stepsOut) {
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-    ctx.strokeRect(x + 2, y + 1, T - 4, 9); ctx.restore();
-    return;
-  }
-  if (z.out) return;   // the framework draws it as a plank now
-  const f = clamp((st.stepsT - z.delay) / SEESAW.stepT, 0, 1);
-  if (f <= 0) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.strokeRect(x + 2, y + 1, T - 4, 9); ctx.restore(); return; }
-  ctx.save(); ctx.globalAlpha = f; drawPlank(x - 30 * (1 - f), y, z.c, z.r); ctx.restore();
-}
-function seesawDrawBridge(st) {
-  const B = st.bridge;
-  if (B.state === 'none') return;
-  let a = Math.PI / 2;   // 90 deg = raised against the tower wall, 0 = down across the gap
-  if (B.state === 'swing') { const f = clamp(B.t / SEESAW.bridgeT, 0, 1); a = Math.PI / 2 * (1 - f * f); }
-  else if (B.state === 'down') a = B.t < 0.25 && !reduceMotion ? -Math.sin(B.t / 0.25 * Math.PI) * 0.04 : 0;
-  if (B.state !== 'down') {   // where it will land: a faint dashed outline
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.strokeRect(B.hx - B.len + 2, B.hy + 2, B.len - 4, T - 4); ctx.restore();
-  }
-  // (review) raised, the deck is as tall as its wall (upLen); it folds to the moat's width as it swings down
-  const L = B.len + ((B.upLen || B.len) - B.len) * clamp(a / (Math.PI / 2), 0, 1), endX = B.hx + (-L + 4) * Math.cos(a), endY = B.hy + (-L + 4) * Math.sin(a);
-  // chains from the deck's far end up to a ring on the tower
-  ctx.lineCap = 'round';
-  for (const off of [0, 3]) {
-    ctx.strokeStyle = '#34304a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(endX + off, endY + off); ctx.lineTo(B.ax, B.ay); ctx.stroke();
-    ctx.strokeStyle = '#b8b5c9'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
-  }
-  ctx.fillStyle = '#34304a'; circle(B.ax, B.ay, 4); ctx.fill(); ctx.fillStyle = '#8f8ba6'; circle(B.ax, B.ay, 2); ctx.fill();
-  ctx.save(); ctx.translate(B.hx, B.hy); ctx.rotate(a);
-  const rad = 3 + 10 * clamp(a / (Math.PI / 2), 0, 1);   // raised, its top end is rounded (no ledge to stand on: you slide off)
-  ctx.fillStyle = C.plankDark; rr(-L, 0, L, T, rad); ctx.fill(); ctx.clip();
-  // grained boards across the deck (cached once at the deck's longest, anchored at the hinge; the clip above crops it
-  // while it folds, so no new picture is made as it swings)
-  const Lr = Math.round(Math.max(B.len, B.upLen || B.len));
-  paStamp('seesawbridge|' + C.plank, -Lr + 2, 2, Lr - 4, T - 5, 0, g => {
-    for (let k = 0; k * 15 < Lr - 4; k++) { const x1 = Lr - 4 - k * 15, w = Math.min(15, x1); paPlank(g, x1 - w + 0.5, 0, w - 1, T - 5, k % 2 ? paDk(C.plank, 0.06) : C.plank, k * 5 + 3, { vert: true, r: 1, lw: 1 }); }
-  });
-  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-L + 2, 2, L - 4, 2);
-  ctx.fillStyle = SEESAW_IRON; ctx.fillRect(-L + 6, 0, 7, T); ctx.fillRect(-13, 0, 7, T);
-  ctx.fillStyle = '#b8b5c9'; for (const bx of [-L + 9.5, -9.5]) for (const by of [6, 15, 24]) { circle(bx, by, 1.4); ctx.fill(); }
-  ctx.restore();
-  ctx.fillStyle = '#34304a'; circle(B.hx, B.hy + 4, 5); ctx.fill(); ctx.fillStyle = '#8f8ba6'; circle(B.hx, B.hy + 4, 2.4); ctx.fill();
-}
-function seesawDrawGem(gm) {
-  const bob = Math.sin(G.clock * 3 + gm.ph) * 2;
-  ctx.fillStyle = 'rgba(127,240,255,0.22)'; circle(gm.x, gm.y + bob, 14 + Math.sin(G.clock * 5 + gm.ph) * 2); ctx.fill();
-  seesawGemShape(gm.x, gm.y + bob, 1);
-  const tw = (G.clock * 0.8 + gm.ph / 6) % 1;
-  if (tw < 0.25) { const k = Math.sin(tw / 0.25 * Math.PI); seesawStar(gm.x + 7, gm.y + bob - 8, 5 * k, '#ffffff'); }
-}
-function seesawStar(x, y, r, col) {
-  if (r <= 0) return;
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr2 = k % 2 ? r * 0.35 : r; ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
-  ctx.closePath(); ctx.fill();
-}
-function seesawDraw(st) {
-  if (!st.saws) return;
-  const L = G.level, deco = st.deco;
-  seesawBackdrop(st);
-  seesawDrawWires(st);
-  // the backdrop covers what the framework drew before it: signs, planks and the door go back on top
-  if (st.indoor) for (const sg of L.def.signs || []) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(sg.text, sg.x, sg.y); ctx.fillStyle = 'rgba(28,26,54,0.66)'; ctx.fillText(sg.text, sg.x, sg.y); }
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (L.grid[r][c] === '=') drawPlank(c * T, r * T, c, r);
-  if (L.door && st.indoor) drawDoor(L.door);
-  for (const t of deco.torches || []) seesawDrawTorchFlame(t[0], t[1] - 4);
-  for (const f of deco.flags || []) seesawDrawFlag(f[0], f[1], f[2]);
-  for (const l of st.lifts) seesawDrawLift(st, l);
-  for (const rl of st.cfg.rails || []) if (seesawRailOn(st, rl)) seesawDrawRail(rl[0], rl[1], rl[2]);
-  for (const s of st.saws) seesawDrawBeam(st, s);
-  for (const lv of st.levers) seesawDrawLever(lv);
-  st.bells.forEach((b, i) => seesawDrawBell(b, i));
-  for (const gm of st.gems) if (!gm.got) seesawDrawGem(gm);
-  for (const z of st.steps) seesawDrawStep(z, st);
-  seesawDrawBridge(st);
-  for (const lp of st.lockPops) { const f = lp.t / 0.7; ctx.save(); ctx.translate(lp.x + f * 18, lp.y - 40 * f + 50 * f * f); ctx.rotate(f * 2.4); seesawPadlock(0, 0, 1 - f); ctx.restore(); }
-  // speed lines under a fast flyer
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || !P.flying || p.vy > -380) continue;
-    const a = clamp((-p.vy - 380) / 500, 0, 0.7), x = p.x + p.w / 2, y = p.y + p.h;
-    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
-    for (const dx of [-8, 0, 8]) { const l = 16 + Math.abs(dx) * -0.8 + (-p.vy) / 40; ctx.moveTo(x + dx, y + 6 + Math.abs(dx) * 0.5); ctx.lineTo(x + dx, y + 6 + l); }
-    ctx.stroke();
-  }
-}
-function seesawBubble(x, y, str, col, scale) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = Math.max(36, ctx.measureText(str).width + 20);
-  ctx.fillStyle = 'rgba(28,26,54,0.55)'; rr(-w / 2, -10, w, 22, 11); ctx.fill();
-  ctx.fillStyle = col; rr(-w / 2, -12, w, 22, 11); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-5, 9); ctx.lineTo(5, 9); ctx.lineTo(0, 15); ctx.closePath(); ctx.fill();
-  text(str, 0, -1, 13, '#fff', 'center', 'body');
-  ctx.restore();
-}
-function seesawOutlined(str, x, y, size, col, font) {
-  ctx.font = (font === 'display' ? '' : '700 ') + size + 'px ' + (font === 'display' ? '"Lilita One", "Arial Rounded MT Bold", sans-serif' : '"Atkinson Hyperlegible", system-ui, sans-serif');
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(3, size * 0.24); ctx.strokeStyle = 'rgba(28,26,54,0.85)'; ctx.strokeText(str, x, y);
-  ctx.fillStyle = col; ctx.fillText(str, x, y);
-}
-function seesawDrawTop(st) {
-  if (!st.saws) return;
-  const big = hudBig(), k = big ? 1.4 : 1;
-  // the moat's front water, so a fall disappears into it
-  if (st.deco.moat && st.bridge.cells.length) {
-    const B = st.bridge, x0 = B.hx - B.len, wy = H - 22;
-    ctx.fillStyle = 'rgba(58,140,206,0.92)'; ctx.beginPath(); ctx.moveTo(x0, H);
-    for (let x = 0; x <= B.len; x += 6) ctx.lineTo(x0 + x, wy + Math.sin(x * 0.12 + G.clock * 3) * 2.5);
-    ctx.lineTo(x0 + B.len, H); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(200,236,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = 0; x <= B.len; x += 6) ctx[x ? 'lineTo' : 'moveTo'](x0 + x, wy + Math.sin(x * 0.12 + G.clock * 3) * 2.5);
-    ctx.stroke();
-    for (const s of st.splash) { const f = s.t / 0.6; ctx.strokeStyle = `rgba(255,255,255,${1 - f})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(s.x, wy, 8 + 30 * f, 3 + 6 * f, 0, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  for (const r of st.rings) { const f = r.t / 0.35; ctx.strokeStyle = `rgba(255,255,255,${0.9 * (1 - f)})`; ctx.lineWidth = 3 * (1 - f) + 1; ctx.beginPath(); ctx.ellipse(r.x, r.y, 10 + 34 * f, 3 + 8 * f, 0, 0, Math.PI * 2); ctx.stroke(); }
-  for (const s of st.stars) {
-    const a = clamp(1 - s.t / s.life, 0, 1);
-    ctx.globalAlpha = a;
-    if (s.note) seesawOutlined('♪', s.x, s.y, 18, C.gold, 'body'); else seesawStar(s.x, s.y, 4.5, C.gold);
-  }
-  ctx.globalAlpha = 1;
-  // BOING! / SUPER! / DING! pops
-  for (const f of st.pops) {
-    const t = f.t, sc = t < 0.12 ? 0.4 + (t / 0.12) * 0.8 : t < 0.2 ? 1.2 - (t - 0.12) / 0.08 * 0.2 : 1, a = clamp((0.75 - t) / 0.3, 0, 1);
-    ctx.save(); ctx.globalAlpha = a; bigText(f.text, f.x, f.y - t * 26, f.size * k, f.col, sc); ctx.restore();
-  }
-  // floats
-  for (const f of st.fx) { ctx.save(); ctx.globalAlpha = clamp(1 - (f.t - 0.6) / 0.6, 0, 1); seesawOutlined(f.text, f.x, f.y - f.t * 30, f.size * k, f.col, 'body'); ctx.restore(); }
-  // prompts over players: super "W!", "hop!", "Your turn!"
-  const pump = st.cfg.pumpHint;
-  for (const q of G.players) {
-    if (!q.alive || seesawCpu(q.id)) continue;   // (1-player mode: no key prompts over the computer's head)
-    const Q = st.pl[q.id], x = q.x + q.w / 2, bob = Math.abs(Math.sin(G.clock * 14)) * 4;
-    let shown = false;
-    if (pump) {
-      const s = Q.on, p = other(q);
-      if (s && s.cx !== undefined && p.alive && !p.grounded && p.vy > 0) {
-        const qd = q.x + q.w / 2 - s.cx, pd = p.x + p.w / 2 - s.cx;
-        if (Math.sign(qd) === s.target && Math.sign(pd) === -s.target && Math.abs(pd) <= SEESAW.half) {
-          const gap = seesawSurf(s, p.x + p.w / 2) - (p.y + p.h), tHit = (-p.vy + Math.sqrt(p.vy * p.vy + 2 * PHYS.g * Math.max(0, gap))) / PHYS.g;
-          if (tHit <= SEESAW.promptT) { seesawBubble(x, q.y - 22 * k - bob, seesawKeys(q.id) + '!', C.gold, k * 1.05); shown = true; }
-        }
-      }
-    }
-    if (!shown && Q.hopT >= SEESAW.hopT) { seesawBubble(x, q.y - 22 * k - Math.abs(Math.sin(G.clock * 5)) * 4, seesawKeys(q.id) + ' hop!', PCOL[q.id], k); shown = true; }
-    if (!shown && G.time < Q.nudgeUntil) seesawBubble(x, q.y - 22 * k - Math.abs(Math.sin(G.clock * 5)) * 4, 'Your turn!', PCOL[q.id], k);
-  }
-}
-Sfx.extra.seesawBoing = function (pitch) { this.tone(170 / pitch, 0.3, 'sine', 0.09, 620 / pitch); this.tone(340 / pitch, 0.16, 'triangle', 0.03, 900 / pitch, 0.02); };
-Sfx.extra.seesawWhump = function () { this.tone(110, 0.12, 'triangle', 0.08, 55); };
-Sfx.extra.seesawSuper = function (pitch) { [784, 988, 1319].forEach((f, i) => this.tone(f * pitch, 0.09, 'triangle', 0.05, null, i * 0.05)); };
-Sfx.extra.seesawClunk = function () { this.tone(150, 0.08, 'square', 0.05, 90); };
-Sfx.extra.seesawCreak = function () { this.tone(300, 0.15, 'sawtooth', 0.015, 240); };
-Sfx.extra.seesawChain = function () { this.tone(900, 0.04, 'square', 0.02); this.tone(760, 0.04, 'square', 0.015, null, 0.07); };
-Sfx.extra.seesawLever = function (pitch) { this.tone(400 * pitch, 0.06, 'square', 0.05, 200 * pitch); };
-Sfx.extra.seesawUnlock = function () { this.tone(1400, 0.05, 'square', 0.03); this.tone(1900, 0.06, 'triangle', 0.03, null, 0.05); };
-Sfx.extra.seesawBridge = function () { this.tone(200, 0.4, 'sawtooth', 0.03, 90); };
-Sfx.extra.seesawBridgeThud = function () { this.tone(90, 0.2, 'triangle', 0.09, 45); this.tone(160, 0.08, 'square', 0.03, 80); };
-Sfx.extra.seesawBell = function () { this.tone(1046 * seesawBellK, 0.6, 'sine', 0.07); this.tone(2093 * seesawBellK, 0.4, 'sine', 0.03); };
-Sfx.extra.seesawSteps = function () { [0, 0.15, 0.3, 0.45].forEach(d => this.tone(140, 0.12, 'sawtooth', 0.03, 90, d)); };
-Sfx.extra.seesawThud = function (pitch) { this.tone(120 * pitch, 0.07, 'triangle', 0.05, 70 * pitch); };
-Sfx.extra.seesawThrow = function () { this.tone(300, 0.35, 'sawtooth', 0.025, 900); };
-Sfx.extra.seesawGem = function (pitch) { [1319, 1760].forEach((f, i) => this.tone(f * pitch, 0.08, 'triangle', 0.05, null, i * 0.05)); };
-Sfx.extra.seesawSplash = function () { this.tone(700, 0.25, 'sawtooth', 0.02, 140); this.tone(260, 0.25, 'sine', 0.06, 70); };
-Sfx.extra.seesawCheck = function (pitch) { [660, 990].forEach((f, i) => this.tone(f * pitch, 0.1, 'triangle', 0.04, null, i * 0.07)); };
-Sfx.extra.seesawHint = function () { this.tone(880, 0.07, 'triangle', 0.03); this.tone(1175, 0.09, 'triangle', 0.03, null, 0.08); };
-Sfx.extra.seesawNudge = function (pitch) { this.tone(520 * pitch, 0.08, 'triangle', 0.03); this.tone(700 * pitch, 0.1, 'triangle', 0.03, null, 0.1); };
-// 1-player mode: the computer plays this character (it gets no key prompts or "Your turn!" nudges)
-const seesawCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-function seesawKeys(id) {   // the player's own jump key (like golfKeys)
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad'; // (each player's own device: js/controls.js)
-  return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-}
-

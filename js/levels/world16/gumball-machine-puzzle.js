@@ -1,1658 +1,457 @@
-/* Pip & Bo - Level 16-2 Gumball Machine Puzzle (team, World 16 Sugar Rush Factory). */
+/* Pip & Bo - 16-2 Gumball Machine Puzzle (rebuilt Dec 2026, team): shrunk and shut in two clear candy shells, Pip and Bo roll
+   right through a giant gumball machine, from the glass globe at the top to the little flap at the bottom.
+   They roll, hop and slam (the action: straight down, hard). The way: the globe that drains; a seesaw and a big button; the
+   sorter (two flaps, one each, eight gumballs into their own bins); the cogs and a hamster wheel that drives a lift; the
+   great marble run with a jawbreaker behind them; two bellows that blow a bubble, and the ride up on it; the crank, and out.
+   Own rules (ownStep): a hero is a ball (q.x, q.y its middle, radius GMACH.r) in a state q.s: roll, rail (in a glass tube),
+   fly (thrown along an arc), wheel, bub (on the bubble), flat. The course is gmachCourse(): rails and walls as lines, all of
+   them two sided. st.dyn holds what moves this tick. Every global is prefixed gmach / GMACH. */
 'use strict';
 
-/* ===== 16-2 Gumball Machine Puzzle (mode 'gumball', team) — Gavyn's pick =====
-   "One turns the crank to drop gumballs, the other moves flippers and gates so each colour rolls into its matching
-   cup." A giant glass gumball machine fills the screen like a marble run seen from the front. The mode owns the tick,
-   the picture and the HUD (def.ownStep + def.ownHUD); the engine grid only holds the keeper's wafer ledges and walls.
-   - The CRANKER stands at the crank by the globe. The window under the globe shows the next 3 gumballs (each colour has
-     its own pattern: red stripes, blue dots, yellow star, green swirl, purple heart, so colour-blind players can tell
-     them apart). ◀ ▶ slide the nozzle to another chute (machines with 2-3 chutes), ▼ swaps the next gumball with the
-     one after it, ▲ calls out the next colour ("Red next!") and the action turns the crank: one gumball rolls along the
-     tray to the nozzle and drops into the board. A short rest between cranks, and at most 2 gumballs on the board.
-   - The GATE KEEPER runs and hops along the wafer ledges beside the board (one-way planks: hop up through, ▼ drops) and
-     presses the action at a lever. Each lever has a picture (star, heart, moon, leaf) and works the device on the board
-     with the same picture: a flap gate (two-way switch), a seesaw (it also tips over by itself after every gumball), a
-     spinner wheel (spins left or right, and a flip mid-ride turns the gumball round), a little conveyor belt (runs
-     left or right), a timed trapdoor (opens for 3 s, then springs shut), and a pinball flipper (the gumball rests in its
-     cradle for 2.4 s: flick it in time and it flies over into the far cup, or it rolls out the back). Pressing the
-     action anywhere else shouts "Ready!".
-   - Gumballs roll with simple, readable physics on candy rails: pegs, bumpers, ramps, the spinner, the conveyor. The
-     tracks are fixed, so a gumball always ends in a cup: the right one is "Yum!", a wrong one is "Bloop! Wrong cup!"
-     and the gumball pops back up into the globe (at the back of the line). Fill every cup to clear the machine.
-   - One player alone, or with an idle partner, can never clear a machine: the cranker can't flip levers, the keeper
-     can't crank, and every machine has colours that only reach their cup after a lever flip (checked in tests).
-   - Machines (rooms), jobs swap every machine (room def crank: 0 Pip cranks, 1 Bo cranks):
-       Sweet Start (1 chute, 2 flap gates, 3 cups), Switch Tracks (2 chutes, a seesaw that tips by itself, a two-way
-       switch, 4 cups), Spinner Swirl (3 chutes, a spinner wheel and two timed trapdoors), Jackpot Machine (3 chutes, a
-       flap gate, a seesaw, a conveyor and a flipper, 5 cups, then the golden JACKPOT gumball: flick it into the gold
-       star and the globe rains gumballs).
-   - Hints: Machine 1 always shows whose job is what next; later machines show them after 8 s of waiting, after a
-     bloop of that colour, or with the gold path on. Each player's prompts use their own keys (keyboard, controller,
-     touch); in 1-player mode the computer's job card says "(computer)" and it gets no prompts.
-   - Gold help (always announced): Gold path after 2 bloops in a machine or 45 s with nothing sorted (a gold dotted line
-     shows where each gumball will roll from the current settings, with a tick or a cross on the cup it reaches), Gold
-     slow-mo after 4 bloops in a machine (gumballs roll at 65%, trapdoors stay open longer, the flipper waits longer).
-   - Machine data (pieces, cups, levers): GUMBALL_MACHINES below, named by the room def's `machine`. Piece types:
-       ramp { pts: [[x, y]...] (the gumball's centre line, always downhill), next }
-       gate { x, y, outs: [left, right], lever, state, timed (a trapdoor: outs [closed, open]) }
-       see  { x, y, outs, lever, state } a seesaw (0: left end low), tips over after every gumball
-       spin { x, y, r, outs, lever, state } (0: spins left / anticlockwise)
-       belt { x0, x1, y, outs: [left end, right end], lever, state } (0: runs left)
-       flip { x, y, outs: [roll out, flick], lever, apexY }   pegs { x, y, x2, y2, rows, w, next }   bump { x, y, apex, next }
-     outs / next name another piece or a cup ('cup:red'). A gumball moves from one piece to the next, falling in a
-     real parabola when the next piece starts somewhere else. Room def: { title, machine, crank: 0|1, tip, act, map }.
-   Every top-level name starts with gumball / GUMBALL (Sfx.extra.gumball* too); level state lives in G.mst. */
-const GUMBALL = {
-  r: 10, g: 1500, rollA: 820, drag: 0.5, vMin: 75, vMax: 330, feedV: 320,
-  pegHop: 0.12, spinW: 2.5, spinExit: 1.75, spinCap: 6, beltV: 78, beltCap: 7, seeLen: 46, seeTilt: 0.36,
-  restT: 2.4, openT: 3.0, slow: 0.65, crankCD: 0.9, crankAnim: 0.5, maxBalls: 2, popT: 1.0, cupT: 0.35,
-  reach: 22, flipCD: 0.22, callCD: 1.0, readyCD: 1.2,
-  goldPathBloops: 2, goldPathStuck: 45, slowBloops: 4, hintWait: 8,
-  introHold: 0.4, winHold: 2.2, rainT: 5.2, newsLife: 4.2,
-  globe: { x: 480, y: 68, r: 54 }, head: { x0: 404, y0: 118, x1: 556, y1: 184 }, mouthX: 480, mouthY: 186, trayY: 194, nozzleY: 204,
-  crankX: 570, crankY: 150, crankerX: 606, crankerFeet: 186, cupMouth: 452, cupBot: 506,
-  boardX0: 212, boardX1: 748, boardY0: 196,
-};
-const GUMBALL_COL = {
-  red: { fill: '#ff3d5e', dark: '#b31a37', light: '#ffb3c1', name: 'Red', pat: 'stripes' },
-  blue: { fill: '#3f86f5', dark: '#1f4fb0', light: '#b7d3ff', name: 'Blue', pat: 'dots' },
-  yellow: { fill: '#ffd23f', dark: '#c29210', light: '#fff0b0', name: 'Yellow', pat: 'star' },
-  green: { fill: '#3fcf86', dark: '#1a8a50', light: '#b8f2d2', name: 'Green', pat: 'swirl' },
-  purple: { fill: '#a874ff', dark: '#6234c0', light: '#e0ccff', name: 'Purple', pat: 'heart' },
-  gold: { fill: '#ffc53d', dark: '#b9850f', light: '#fff2b8', name: 'Jackpot', pat: 'shine' },
-};
-const GUMBALL_ICON_NAME = { star: 'star', heart: 'heart', moon: 'moon', leaf: 'leaf' };
-const GUMBALL_DEV = { gate: 1, see: 1, spin: 1, belt: 1, flip: 1 };
-// the four machines: pieces, cups and levers (lever row = the wafer ledge it stands on; feet at row * 30)
-const GUMBALL_MACHINES = {
-  // ---- Machine 1: Sweet Start (learn it: one chute, two flap gates) ----
-  start: {
-    rail: ['#ff7eb6', '#ffe4f1'], chutes: [{ x: 480, to: 'p0' }], cupW: 116, need: 2,
-    cups: [['red', 320], ['blue', 480], ['yellow', 640]],
-    order: ['red', 'blue', 'yellow', 'blue', 'red', 'yellow'],
-    pieces: {
-      p0: { t: 'pegs', x: 480, y: 226, x2: 480, y2: 266, rows: 3, w: 44, next: 'A' },
-      A: { t: 'gate', x: 480, y: 280, outs: ['a0', 'a1'], lever: 'A', state: 0 },
-      a0: { t: 'ramp', pts: [[480, 280], [362, 336]], next: 'B' },
-      B: { t: 'gate', x: 362, y: 336, outs: ['b0', 'b1'], lever: 'B', state: 0 },
-      b0: { t: 'ramp', pts: [[362, 336], [318, 356], [300, 364]], next: 'cup:red' },
-      b1: { t: 'ramp', pts: [[362, 336], [446, 376], [474, 388]], next: 'cup:blue' },
-      a1: { t: 'ramp', pts: [[480, 280], [588, 330]], next: 'K' },
-      K: { t: 'bump', x: 628, y: 362, apex: 28, next: 'cup:yellow' },
-    },
-    levers: { A: { x: 868, row: 11, icon: 'star' }, B: { x: 92, row: 14, icon: 'heart' } },
-  },
-  // ---- Machine 2: Switch Tracks (two chutes, a seesaw that tips by itself, a two-way switch) ----
-  switch: {
-    rail: ['#5fd6a4', '#e3fff2'], chutes: [{ x: 330, to: 'S' }, { x: 630, to: 'G' }], cupW: 104, need: 2,
-    cups: [['red', 300], ['blue', 420], ['yellow', 540], ['green', 660]],
-    pieces: {
-      S: { t: 'see', x: 330, y: 262, outs: ['sR', 's1'], lever: 'S', state: 0 },
-      sR: { t: 'pegs', x: 292, y: 300, x2: 300, y2: 404, rows: 6, w: 40, next: 'cup:red' },
-      s1: { t: 'ramp', pts: [[384, 284], [466, 320]], next: 'X' },
-      X: { t: 'gate', x: 480, y: 340, outs: ['x0', 'x1'], lever: 'X', state: 0, funnel: true },
-      x0: { t: 'ramp', pts: [[480, 340], [436, 364], [424, 370]], next: 'cup:blue' },
-      x1: { t: 'ramp', pts: [[480, 340], [524, 364], [536, 370]], next: 'cup:yellow' },
-      G: { t: 'gate', x: 630, y: 254, outs: ['g0', 'g1'], lever: 'G', state: 1 },
-      g0: { t: 'ramp', pts: [[630, 254], [576, 282], [494, 320]], next: 'X' },
-      g1: { t: 'ramp', pts: [[630, 254], [684, 282]], next: 'K2' },
-      K2: { t: 'bump', x: 702, y: 344, apex: 22, next: 'cup:green' },
-    },
-    levers: { S: { x: 92, row: 8, icon: 'moon' }, X: { x: 92, row: 14, icon: 'leaf' }, G: { x: 868, row: 11, icon: 'star' } },
-  },
-  // ---- Machine 3: Spinner Swirl (three chutes, a spinner wheel, two timed trapdoors) ----
-  spin: {
-    rail: ['#b98cff', '#f1e6ff'], chutes: [{ x: 300, to: 'P1' }, { x: 480, to: 'W' }, { x: 660, to: 'K3' }], cupW: 104, need: 2,
-    cups: [['red', 300], ['blue', 420], ['yellow', 540], ['green', 660]],
-    pieces: {
-      P1: { t: 'pegs', x: 300, y: 226, x2: 262, y2: 282, rows: 3, w: 40, next: 'r1' },
-      r1: { t: 'ramp', pts: [[262, 290], [300, 306]], next: 'T1' },
-      T1: { t: 'gate', timed: true, x: 300, y: 306, outs: ['t1c', 'cup:red'], lever: 'T', state: 0 },
-      t1c: { t: 'ramp', pts: [[300, 306], [392, 348], [408, 354]], next: 'cup:blue' },
-      W: { t: 'spin', x: 480, y: 286, r: 30, outs: ['w0', 'w1'], lever: 'W', state: 0 },
-      w0: { t: 'ramp', pts: [[436, 298], [420, 336]], next: 'cup:blue' },
-      w1: { t: 'ramp', pts: [[524, 298], [540, 306]], next: 'T2' },
-      T2: { t: 'gate', timed: true, x: 540, y: 306, outs: ['t2c', 'cup:yellow'], lever: 'U', state: 0 },
-      t2c: { t: 'ramp', pts: [[540, 306], [630, 346], [646, 352]], next: 'cup:green' },
-      K3: { t: 'bump', x: 690, y: 268, apex: 24, next: 'K4' },
-      K4: { t: 'bump', x: 722, y: 372, apex: 20, next: 'cup:green' },
-    },
-    levers: { T: { x: 92, row: 11, icon: 'heart' }, W: { x: 868, row: 8, icon: 'star' }, U: { x: 868, row: 14, icon: 'moon' } },
-  },
-  // ---- Machine 4: Jackpot Machine (a gate, a seesaw, a conveyor and a flipper, five cups, then the jackpot) ----
-  jackpot: {
-    rail: ['#ffb84d', '#fff3d6'], chutes: [{ x: 270, to: 'A' }, { x: 480, to: 'S' }, { x: 690, to: 'K5' }], cupW: 96, need: 2,
-    cups: [['red', 264], ['blue', 372], ['yellow', 480], ['green', 588], ['purple', 696]],
-    pieces: {
-      A: { t: 'gate', x: 270, y: 250, outs: ['a0', 'a1'], lever: 'A', state: 0 },
-      a0: { t: 'ramp', pts: [[270, 250], [234, 268]], next: 'cup:red' },
-      a1: { t: 'ramp', pts: [[270, 250], [330, 278], [372, 296]], next: 'C' },
-      C: { t: 'belt', x0: 358, x1: 494, y: 342, outs: ['cup:blue', 'cup:yellow'], lever: 'C', state: 0 },
-      S: { t: 'see', x: 480, y: 262, outs: ['C', 's1'], lever: 'S', state: 0 },
-      s1: { t: 'ramp', pts: [[532, 286], [596, 316], [626, 326]], next: 'F' },
-      F: { t: 'flip', x: 640, y: 332, outs: ['f0', 'cup:purple'], lever: 'F', apexY: 262 },
-      f0: { t: 'ramp', pts: [[640, 332], [604, 368], [594, 374]], next: 'cup:green' },
-      K5: { t: 'bump', x: 712, y: 250, apex: 18, next: 'k5r' },
-      k5r: { t: 'ramp', pts: [[734, 290], [652, 328]], next: 'F' },
-    },
-    levers: { A: { x: 92, row: 8, icon: 'star' }, C: { x: 92, row: 14, icon: 'leaf' }, S: { x: 868, row: 8, icon: 'moon' }, F: { x: 868, row: 14, icon: 'heart' } },
-    jackpot: true,
-  },
-};
-const gumballBig = () => (typeof hudBig === 'function' && hudBig());
-const gumballCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
-const gumballFont = (n, w) => (w || '700') + ' ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
+const GMACH = { W: 9100, H: 3840, r: 24, g: 1500, acc: 900, run: 330, jump: 560, slam: 980 };
+const GMACH_BIN = [['#ff4f6f', 'heart'], ['#ffc52e', 'star'], ['#4fce6a', 'leaf'], ['#2fa8ff', 'drop']];
 
-/* ---------- each player's own keys (keyboard, controller or touch) for prompts and the job cards ---------- */
-function gumballDevice(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function gumballKey(id, what) {
-  const d = gumballDevice(id), solo = typeof cpuSolo === 'function' && cpuSolo();
-  const pad = d === 'pad', touch = d === 'touch';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : solo ? 'F' : id === 0 ? 'F' : '/';
-  if (what === 'lr') return pad ? '◀ ▶' : touch ? '◀ ▶' : solo ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-  if (what === 'left') return pad || touch ? '◀' : solo ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad || touch ? '▶' : solo ? '▶' : id === 0 ? 'D' : '→';
-  if (what === 'down') return pad || touch ? '▼' : solo ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'up') return pad ? glyph('a') : touch ? '▲' : solo ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'move') return pad ? 'stick' : touch ? '◀ ▶ ▲' : solo ? 'arrows' : id === 0 ? 'WASD' : '↑←↓→';
-  return '';
+/* ---------- the course ---------- */
+function gmachSmooth(P, step = 20) { // a soft line through the points
+  const L = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)], n = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step)); for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; L.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } L.push(P[P.length - 1]); return L;
 }
-const gumballLeverName = l => 'the ' + (GUMBALL_ICON_NAME[l.icon] || 'star') + ' lever';
-
-/* ---------- a machine (room) ---------- */
-function gumballRoom(st, L) {
-  const def = L.def, k = def.roomIndex || 0, M = GUMBALL_MACHINES[def.machine] || GUMBALL_MACHINES.start;
-  st.k = k; st.M = M; st.title = def.title || ''; st.crank = def.crank || 0; st.keep = 1 - st.crank;
-  st.pc = {};
-  for (const id of Object.keys(M.pieces)) {
-    const src = M.pieces[id], pc = Object.assign({}, src, { id, state: src.state || 0, anim: src.state || 0, hit: 0, flick: 0, open: 0, rot: 0, on: 0, ball: 0 });
-    if (pc.outs) pc.outs = pc.outs.slice();
-    if (pc.t === 'spin') pc.rr = pc.r + GUMBALL.r + 2;
-    st.pc[id] = pc;
-  }
-  st.devs = Object.values(st.pc).filter(pc => GUMBALL_DEV[pc.t]);
-  st.cups = M.cups.map(([col, x]) => ({ id: 'cup:' + col, col, x, w: M.cupW, need: M.need, filled: 0, wob: 0, lid: 0, glow: 0, stack: [] }));
-  st.cupBy = {};
-  for (const c of st.cups) st.cupBy[c.id] = c;
-  st.levers = Object.keys(M.levers).map(id => {
-    const l = M.levers[id], dev = st.devs.find(d => d.lever === id) || null;
-    return { id, x: l.x, row: l.row, feet: l.row * T, icon: l.icon, dev: dev ? dev.id : null, flash: 0, near: 0, tilt: dev ? dev.state : 0 };
-  });
-  for (const lv of st.levers) { const d = st.pc[lv.dev]; if (d) d.icon = lv.icon; if (tile(Math.floor(lv.x / T), lv.row) !== '=' && tile(Math.floor(lv.x / T), lv.row) !== '#') console.warn('Gumball: lever ' + lv.id + ' has no ledge under it'); }
-  st.queue = M.order ? M.order.slice() : gumballShuffle(M);
-  st.total = st.queue.length; st.sorted = 0;
-  st.balls = []; st.bid = st.bid || 0;
-  st.chute = Math.floor((M.chutes.length - 1) / 2); st.nozX = M.chutes[st.chute].x; st.nozAnim = 0;
-  st.crankT = 0; st.crankCD = 0; st.crankRot = 0; st.swapA = 0; st.callCD = [0, 0]; st.readyCD = [0, 0]; st.flipCD = [0, 0]; st.wrongCD = [0, 0];
-  st.phase = 'play'; st.winT = 0; st.roomT = 0; st.bloopsRoom = 0; st.noSortT = 0; st.waitT = 0; st.colorBloops = {};
-  st.goldPath = false; st.slow = false; st.hintLatch = 0; st.jack = null; st.rain = [];
-  st.pops = []; st.news = null; st.calls = [null, null];
-  st.inp = [{}, {}];
-  st.needsTick = -1; st.needs = null; st.pathCache = null;
-  st.stats.roomT[k] = null; st.stats.roomTitles[k] = st.title;
-  st.inRoom = [false, false];
-  gumballPlace(st);
-  gumballActLabels(st);
-}
-// a fresh order for a machine: every cup's gumballs, shuffled, never three of a colour in a row
-function gumballShuffle(M) {
-  let q = [];
-  for (let tries = 0; tries < 40; tries++) {
-    q = [];
-    for (const [col] of M.cups) for (let i = 0; i < M.need; i++) q.push(col);
-    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-    let ok = true;
-    for (let i = 2; i < q.length; i++) if (q[i] === q[i - 1] && q[i] === q[i - 2]) ok = false;
-    if (ok) break;
-  }
-  return q;
-}
-// the cranker at the crank, the keeper on the floor at the left
-function gumballPlace(st) {
-  const ps = G.players, c = ps[st.crank], k = ps[st.keep];
-  Object.assign(c, { x: GUMBALL.crankerX - PW / 2, y: GUMBALL.crankerFeet - PH, vx: 0, vy: 0, grounded: true, alive: true, face: -1 });
-  Object.assign(k, { x: 92 - PW / 2, y: 17 * T - PH, vx: 0, vy: 0, grounded: true, alive: true, face: 1, jumping: false, jumpBuf: 0, pendingJump: false });
-  for (const p of ps) { p.pendingAct = false; p.downLatch = true; p.stun = 0; }
-}
-
-/* ---------- devices ---------- */
-// the state a device has right now (or in a look-ahead S: an override, or a trapdoor that will have shut by then)
-function gumballState(st, id, S) {
-  const pc = st.pc[id];
-  if (!pc) return 0;
-  if (S && S.over && S.over[id] != null) return S.over[id];
-  if (pc.t === 'flip') return 0;
-  if (pc.timed) return pc.open > (S ? S.t : 0) ? 1 : 0;
-  return pc.state;
-}
-const gumballSlowK = st => (st.slow ? GUMBALL.slow : 1);
-// the keeper works a lever: flip, open, reverse or flick its device
-function gumballUseLever(st, lv, p) {
-  const pc = st.pc[lv.dev];
-  if (!pc) return;
-  if (pc.t === 'see' && pc.ball > 0) {
-    if (st.wrongCD[p.id] <= 0) { st.wrongCD[p.id] = 1.2; gumballPop(st, p.x + p.w / 2, p.y - 18, 'Wait! A gumball is on it', '#ffffff', 15); Sfx.play('gumballNope', p.id); }
-    return;
-  }
-  st.flipCD[p.id] = GUMBALL.flipCD; lv.flash = 1;
-  st.stats.flips[p.id]++;
-  if (pc.t === 'flip') {
-    pc.flick = 1;
-    Sfx.play('gumballThwack', p.id);
-    const b = st.balls.find(q => q.ph === 'rest' && q.piece === pc.id);
-    if (b) gumballFlick(st, b, pc, null);
-  } else if (pc.timed) {
-    // a trapdoor: a press opens it for 3 s; a press while it is open shuts it again (not in its first 0.6 s, so a
-    // double tap doesn't undo itself)
-    const full = GUMBALL.openT / gumballSlowK(st);
-    if (pc.open > 0 && pc.open < full - 0.6) { pc.open = 0; pc.state = 0; Sfx.play('gumballShut'); }
-    else if (pc.open > 0) { st.flipCD[p.id] = 0; lv.flash = 0; st.stats.flips[p.id]--; return; }
-    else { pc.open = full; pc.state = 1; Sfx.play('gumballOpen', p.id); }
-  } else {
-    pc.state ^= 1;
-    Sfx.play(pc.t === 'belt' ? 'gumballBelt' : pc.t === 'spin' ? 'gumballSpin' : 'gumballFlip', p.id);
-  }
-  pc.hit = 1;
-  rumble(p.id, 0, 0.3, 70);
-  for (let i = 0; i < 8; i++) G.particles.push({ x: lv.x, y: lv.feet - 44, vx: (Math.random() - 0.5) * 140, vy: -Math.random() * 120, life: 0.45, max: 0.45, col: PCOL[p.id], size: 2.5 + Math.random() * 2.5, grav: 300, kind: 'dot' });
-}
-function gumballLeverAt(st, p) {
-  if (!p.alive || !p.grounded) return null;
-  const cx = p.x + p.w / 2, feet = p.y + p.h;
-  for (const lv of st.levers) if (Math.abs(cx - lv.x) <= GUMBALL.reach && Math.abs(feet - lv.feet) < 4) return lv;
-  return null;
-}
-
-/* ---------- gumballs: one piece of track after another ---------- */
-// where a gumball arriving at a piece starts on it
-function gumballEntry(st, id, b) {
-  if (id.startsWith('cup:')) {
-    const c = st.cupBy[id] || (st.jack && st.jack.cup.id === id ? st.jack.cup : null);
-    if (!c) return [b.x, GUMBALL.cupMouth];
-    return [clamp(b.x + b.vx * 0.06, c.x - c.w / 2 + 18, c.x + c.w / 2 - 18), GUMBALL.cupMouth];
-  }
-  const pc = st.pc[id];
-  if (!pc) return [b.x, b.y];
-  switch (pc.t) {
-    case 'ramp': return pc.pts[0];
-    case 'see': return [pc.x, pc.y - GUMBALL.r - 4];
-    case 'spin': return [pc.x, pc.y - pc.rr];
-    case 'belt': return [clamp(b.x, pc.x0 + 8, pc.x1 - 8), pc.y];
-    default: return [pc.x, pc.y];
-  }
-}
-// send a gumball on to piece id: straight on if it starts right here, else a fall (a real parabola) onto it
-function gumballGo(st, b, id, S) {
-  const [tx, ty] = gumballEntry(st, id, b);
-  if (Math.hypot(tx - b.x, ty - b.y) < 3 && b.apexY == null) { b.x = tx; b.y = ty; gumballArrive(st, b, id, S); return; }
-  const g = GUMBALL.g;
-  let vy0, Tt;
-  if (b.apexY != null) {
-    const ya = Math.min(b.apexY, b.y - 4, ty - 4);
-    vy0 = -Math.sqrt(2 * g * (b.y - ya)); Tt = -vy0 / g + Math.sqrt(2 * (ty - ya) / g); b.apexY = null;
-  } else if (ty > b.y + 1) {
-    vy0 = clamp(b.vy, -200, 420); Tt = (-vy0 + Math.sqrt(vy0 * vy0 + 2 * g * (ty - b.y))) / g;
-  } else {
-    const ya = Math.min(b.y, ty) - 16;
-    vy0 = -Math.sqrt(2 * g * (b.y - ya)); Tt = -vy0 / g + Math.sqrt(2 * (ty - ya) / g);
-  }
-  Tt = Math.max(0.04, Tt);
-  b.f = { x0: b.x, y0: b.y, vx: (tx - b.x) / Tt, vy0, T: Tt };
-  b.t = 0; b.ph = 'fall'; b.after = id;
-}
-// a gumball reaches piece id: devices decide which way it goes on
-function gumballArrive(st, b, id, S) {
-  if (S && S.stopAt === id) { S.done = true; S.arrived = true; return; }
-  if (id.startsWith('cup:')) { gumballInCup(st, b, id, S); return; }
-  const pc = st.pc[id];
-  if (!pc) { b.ph = 'done'; return; }
-  b.piece = id;
-  if (S && S.path) S.path.push([b.x, b.y]);
-  switch (pc.t) {
-    case 'ramp': {
-      b.ph = 'ramp'; b.seg = 0; b.s = 0;
-      const [x0, y0] = pc.pts[0], [x1, y1] = pc.pts[1], len = Math.hypot(x1 - x0, y1 - y0) || 1;
-      b.v = clamp(((b.vx || 0) * (x1 - x0) + (b.vy || 0) * (y1 - y0)) / len, GUMBALL.vMin, GUMBALL.vMax);
-      break;
-    }
-    case 'gate': {
-      const s = gumballState(st, id, S);
-      if (!S) { pc.hit = 1; Sfx.play('gumballClick'); if (b.route) b.route.push(id + ':' + s); }
-      gumballGo(st, b, pc.outs[s], S);
-      break;
-    }
-    case 'see': {
-      const s = gumballState(st, id, S);
-      b.ph = 'see'; b.dir = s; b.s = 0; b.v = 40;
-      const d = s ? 1 : -1, c = Math.cos(GUMBALL.seeTilt), sn = Math.sin(GUMBALL.seeTilt);
-      b.sx0 = pc.x; b.sy0 = pc.y - GUMBALL.r - 4; b.sx1 = pc.x + d * c * GUMBALL.seeLen; b.sy1 = pc.y + sn * GUMBALL.seeLen - GUMBALL.r - 4;
-      if (!S) { pc.ball++; pc.hit = 1; Sfx.play('gumballTok'); if (b.route) b.route.push(id + ':' + s); }
-      break;
-    }
-    case 'spin': b.ph = 'spin'; b.a = 0; b.t = 0; if (!S) { pc.hit = 1; Sfx.play('gumballTok'); } break;
-    case 'belt': b.ph = 'belt'; b.t = 0; b.y = pc.y; if (!S) { pc.hit = 1; Sfx.play('gumballTok'); } break;
-    case 'flip': {
-      b.ph = 'rest'; b.t = 0; b.x = pc.x; b.y = pc.y;
-      if (S) { if (S.over && S.over[id] === 1) gumballFlick(st, b, pc, S); }
-      else { pc.hit = 1; Sfx.play('gumballTok'); if (pc.flick > 0.75) gumballFlick(st, b, pc, null); }
-      break;
-    }
-    case 'bump': {
-      if (!S) { pc.hit = 1; Sfx.play('gumballBoing'); gumballPop(st, pc.x, pc.y - 22, 'Boing!', '#ffffff', 14); }
-      b.apexY = pc.y - (pc.apex || 20);
-      gumballGo(st, b, pc.next, S);
-      break;
-    }
-    case 'pegs': {
-      b.ph = 'peg'; b.t = 0; b.wi = 0;
-      const n = pc.rows || 3, wps = [[b.x, b.y]];
-      for (let i = 1; i <= n; i++) {
-        const u = i / n, j = i === n ? 0 : ((hash(b.id * 13 + i, pc.x | 0) % 1000) / 1000 - 0.5) * (pc.w || 40) * (1 - u * 0.6);
-        wps.push([pc.x + (pc.x2 - pc.x) * u + j, pc.y + (pc.y2 - pc.y) * u]);
-      }
-      b.wps = wps;
-      break;
-    }
-    default: b.ph = 'done';
-  }
-}
-// the flipper flicks a resting gumball up and over into the far cup
-function gumballFlick(st, b, pc, S) {
-  b.apexY = pc.apexY || pc.y - 70;
-  if (!S) {
-    pc.flick = 1; pc.ball = 0;
-    Sfx.play('gumballThwack'); gumballPop(st, pc.x, pc.y - 30, 'Thwack!', '#fff3a8', 18);
-    if (b.route) b.route.push(pc.id + ':1');
-    st.stats.flicks++;
-  }
-  b.vx = 0; b.vy = -300;
-  gumballGo(st, b, pc.outs[1], S);
-}
-// one gumball moves for dt (S: a look-ahead copy that changes nothing in the machine)
-function gumballBallStep(st, b, dt, S) {
-  const k = S ? S.sc : gumballSlowK(st), D = dt * k, R = GUMBALL;
-  b.spin = (b.spin || 0) + (b.vx || 0) * D / R.r;
-  switch (b.ph) {
-    case 'feed': {
-      b.y = R.trayY; b.x = approach(b.x, b.tx, R.feedV * D); b.vx = Math.sign(b.tx - b.x) * R.feedV;
-      if (b.x === b.tx) { b.vx = 0; b.vy = 60; b.y = R.nozzleY; if (!S) Sfx.play('gumballDrop'); gumballGo(st, b, b.to, S); }
-      break;
-    }
-    case 'fall': {
-      b.t += D;
-      const f = b.f;
-      if (b.t >= f.T) { b.x = f.x0 + f.vx * f.T; b.y = f.y0 + f.vy0 * f.T + 0.5 * R.g * f.T * f.T; b.vx = f.vx; b.vy = f.vy0 + R.g * f.T; gumballArrive(st, b, b.after, S); }
-      else { b.x = f.x0 + f.vx * b.t; b.y = f.y0 + f.vy0 * b.t + 0.5 * R.g * b.t * b.t; b.vx = f.vx; b.vy = f.vy0 + R.g * b.t; }
-      break;
-    }
-    case 'ramp': {
-      const pc = st.pc[b.piece], pts = pc.pts;
-      let [x0, y0] = pts[b.seg], [x1, y1] = pts[b.seg + 1], len = Math.hypot(x1 - x0, y1 - y0) || 1;
-      b.v += R.rollA * ((y1 - y0) / len) * D - R.drag * b.v * D;
-      b.v = clamp(b.v, R.vMin, R.vMax);
-      b.s += b.v * D;
-      while (b.s >= len) {
-        b.s -= len; b.seg++;
-        if (b.seg >= pts.length - 1) {
-          b.x = x1; b.y = y1; b.vx = b.v * (x1 - x0) / len; b.vy = b.v * (y1 - y0) / len;
-          gumballGo(st, b, pc.next, S);
-          return;
-        }
-        [x0, y0] = pts[b.seg]; [x1, y1] = pts[b.seg + 1]; len = Math.hypot(x1 - x0, y1 - y0) || 1;
-      }
-      b.x = x0 + (x1 - x0) * b.s / len; b.y = y0 + (y1 - y0) * b.s / len;
-      b.vx = b.v * (x1 - x0) / len; b.vy = b.v * (y1 - y0) / len;
-      break;
-    }
-    case 'peg': {
-      b.t += D;
-      const n = b.wps.length - 1;
-      while (b.t >= R.pegHop && b.wi < n) {
-        b.t -= R.pegHop; b.wi++;
-        if (!S) Sfx.play('gumballPlink');
-      }
-      if (b.wi >= n) {
-        const pc = st.pc[b.piece];
-        b.x = b.wps[n][0]; b.y = b.wps[n][1]; b.vx = 0; b.vy = 90;
-        gumballGo(st, b, pc.next, S);
-        return;
-      }
-      const u = b.t / R.pegHop, [ax, ay] = b.wps[b.wi], [bx, by] = b.wps[b.wi + 1];
-      b.x = ax + (bx - ax) * u; b.y = ay + (by - ay) * u - Math.sin(u * Math.PI) * 7;
-      b.vx = (bx - ax) / R.pegHop;
-      break;
-    }
-    case 'see': {
-      const pc = st.pc[b.piece], len = Math.hypot(b.sx1 - b.sx0, b.sy1 - b.sy0);
-      b.v = clamp(b.v + R.rollA * Math.sin(R.seeTilt) * D, 30, R.vMax);
-      b.s += b.v * D;
-      const u = Math.min(1, b.s / len);
-      b.x = b.sx0 + (b.sx1 - b.sx0) * u; b.y = b.sy0 + (b.sy1 - b.sy0) * u;
-      b.vx = b.v * (b.sx1 - b.sx0) / len; b.vy = b.v * (b.sy1 - b.sy0) / len;
-      if (u >= 1) {
-        if (!S) { pc.ball = Math.max(0, pc.ball - 1); pc.state ^= 1; Sfx.play('gumballTip'); }
-        gumballGo(st, b, pc.outs[b.dir], S);
-      }
-      break;
-    }
-    case 'spin': {
-      const pc = st.pc[b.piece], s = gumballState(st, b.piece, S), w = (s ? 1 : -1) * R.spinW;
-      b.t += D; b.a += w * D;
-      if (b.t > R.spinCap && Math.abs(b.a) < R.spinExit) b.a += Math.sign(b.a || 1) * R.spinW * D * 2;
-      b.x = pc.x + pc.rr * Math.sin(b.a); b.y = pc.y - pc.rr * Math.cos(b.a);
-      b.vx = pc.rr * Math.cos(b.a) * w; b.vy = pc.rr * Math.sin(b.a) * w;
-      if (Math.abs(b.a) >= R.spinExit) gumballGo(st, b, pc.outs[b.a > 0 ? 1 : 0], S);
-      break;
-    }
-    case 'belt': {
-      const pc = st.pc[b.piece], s = gumballState(st, b.piece, S);
-      let d = s ? 1 : -1;
-      b.t += D;
-      if (b.t > R.beltCap) d = b.x - pc.x0 < pc.x1 - b.x ? -1 : 1;
-      b.x += d * R.beltV * D; b.y = pc.y; b.vx = d * R.beltV; b.vy = 0;
-      if (b.x <= pc.x0) { b.vx = -R.beltV; b.vy = 20; gumballGo(st, b, pc.outs[0], S); }
-      else if (b.x >= pc.x1) { b.vx = R.beltV; b.vy = 20; gumballGo(st, b, pc.outs[1], S); }
-      break;
-    }
-    case 'rest': {
-      const pc = st.pc[b.piece];
-      b.t += D; b.vx = 0; b.vy = 0;
-      if (!S) pc.ball = 1;
-      if (b.t >= R.restT) {
-        if (!S) { pc.ball = 0; Sfx.play('gumballTok'); if (b.route) b.route.push(pc.id + ':0'); }
-        b.vx = -40; b.vy = 40;
-        gumballGo(st, b, pc.outs[0], S);
-      }
-      break;
-    }
-    case 'cup': {
-      b.t += dt;
-      b.y = Math.min(b.cupY, b.y + 260 * dt);
-      if (b.t >= R.cupT) gumballCupDone(st, b);
-      break;
-    }
-    case 'pop': {
-      b.t += dt;
-      const u = Math.min(1, b.t / R.popT), P = b.popFrom;
-      b.x = P[0] + (R.globe.x + (b.id % 5 - 2) * 9 - P[0]) * u;
-      b.y = P[1] + (R.globe.y + 10 - P[1]) * u - Math.sin(u * Math.PI) * 120;
-      b.spin += dt * 12;
-      if (u >= 1) { b.ph = 'done'; st.queue.push(b.col); Sfx.play('gumballBack'); }
-      break;
-    }
-    default: break;
-  }
-}
-// into a cup: the right colour is "Yum!", a wrong one goes "Bloop!" and back to the globe
-function gumballInCup(st, b, id, S) {
-  if (S) { S.done = true; S.end = id; if (S.path) S.path.push([b.x, b.y]); return; }
-  const c = st.cupBy[id] || (st.jack && st.jack.cup.id === id ? st.jack.cup : null);
-  b.ph = 'cup'; b.t = 0; b.cup = id; b.piece = null;
-  const right = !!c && c.col === b.col && c.filled < c.need && !c.lid;
-  b.right = right;
-  b.cupY = right ? GUMBALL.cupBot - 12 - Math.min(c.filled, 5) * 9 : GUMBALL.cupMouth + 10;
-  if (c) c.wob = 1;
-}
-function gumballCupDone(st, b) {
-  const c = st.cupBy[b.cup] || (st.jack && st.jack.cup.id === b.cup ? st.jack.cup : null), R = GUMBALL;
-  if (b.right && c) {
-    c.filled++; c.glow = 1; b.ph = 'done';
-    c.stack.push({ x: b.x - c.x, col: b.col, spin: b.spin });
-    st.sorted++; st.noSortT = 0; st.stats.sorted++;
-    if (b.first && b.col !== 'gold') st.stats.firstTry++;
-    if (c.col === 'gold') { gumballJackpotWin(st); return; }
-    Sfx.play('gumballYum'); rumble(0, 0, 0.3, 80); rumble(1, 0, 0.3, 80);
-    gumballPop(st, c.x, R.cupMouth - 20, c.filled >= c.need ? 'Full! Yum!' : 'Yum!', GUMBALL_COL[c.col].light, 20);
-    burst(c.x, R.cupMouth, GUMBALL_COL[c.col].fill, 10);
-    if (c.filled >= c.need) { c.lid = 0.01; Sfx.play('gumballFull'); }
-  } else {
-    b.ph = 'pop'; b.t = 0; b.popFrom = [b.x, b.y]; b.first = false;
-    st.bloopsRoom++; st.stats.bloops++;
-    st.colorBloops[b.col] = (st.colorBloops[b.col] || 0) + 1;
-    const lid = c && (c.lid || c.filled >= c.need) && c.col !== b.col;
-    gumballPop(st, c ? c.x : b.x, R.cupMouth - 22, b.col === 'gold' ? 'Boing! Into the gold star!' : lid ? 'Boing! That cup is full!' : 'Bloop! Wrong cup!', '#ffffff', 19);
-    Sfx.play('gumballBloop'); rumble(0, 0.2, 0.2, 90); rumble(1, 0.2, 0.2, 90);
-    gumballHelpCheck(st);
-  }
-}
-
-/* ---------- the plan: which way each gumball can go (prompts, the gold path and the computer all read it) ---------- */
-// every way from piece id to a cup: { end, req: [[device, state]...] } (each device two ways, no loops)
-function gumballRoutes(st, id) {
-  const out = [];
-  const walk = (pid, req, depth) => {
-    if (depth > 40 || !pid) return;
-    if (pid.startsWith('cup:')) { out.push({ end: pid, req }); return; }
-    const pc = st.pc[pid];
-    if (!pc) return;
-    if (GUMBALL_DEV[pc.t]) {
-      const had = req.find(r => r[0] === pid);
-      for (const s of [0, 1]) { if (had && had[1] !== s) continue; walk(pc.outs[s], had ? req : req.concat([[pid, s]]), depth + 1); }
-    } else walk(pc.next, req, depth + 1);
+const gmachArc = (x, y, r, a0, a1) => { const L = [], n = Math.ceil(Math.abs(a1 - a0) / 8); for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; L.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return L; };
+function gmachCourse() {
+  const S = [], add = (k, p, o) => { const s = Object.assign({ k, p, i: S.length }, o); S.push(s); return s; }, rail = (p, o) => add('rail', gmachSmooth(p), o), deck = (p, o) => add('deck', p, o), wall = (p, o) => add('wall', p, o);
+  // out of the globe, down to the seesaw
+  rail([[1480, 1400], [1444, 1486], [1360, 1526], [1230, 1540], [1090, 1506], [960, 1556], [860, 1562], [760, 1562]], { c: 0 }); wall([[760, 1562], [760, 1722]]); wall([[762, 1300], [762, 1500]], { post: 1 });
+  wall([[400, 1440], [400, 1800]]); deck([[230, 1440], [400, 1440]]); wall([[230, 1440], [230, 1792]]);
+  // the chute to the sorter, the sorter's floor with its two bowls
+  rail([[100, 1300], [96, 1500], [104, 1660], [140, 1790], [230, 1876], [400, 1936], [560, 1980], [680, 1968], [800, 2050], [900, 2140], [1010, 2186], [1100, 2190]], { c: 1 });
+  const bowl = x => [[x - 90, 2190], [x - 68, 2199], [x - 36, 2212], [x, 2217], [x + 36, 2212], [x + 68, 2199], [x + 90, 2190]]; deck([[1100, 2190], ...bowl(1190), ...bowl(1810), [2130, 2190]]);
+  // the cogs over the gum, the wheel and the lift
+  wall([[2130, 2190], [2130, 2640]]); add('goo', [[2130, 2640], [2990, 2640]]); wall([[2990, 2640], [2990, 2190]]); deck([[2990, 2190], [3200, 2190]]); wall([[3200, 2190], [3200, 2262]]); deck([[3200, 2262], [3400, 2262]]); wall([[3400, 2262], [3400, 1480]]); wall([[3200, 2050], [3200, 1290]]); deck([[3400, 1480], [3760, 1480]]);
+  // the marble run
+  rail([[3760, 1480], [3900, 1506], [4100, 1600], [4300, 1640], [4470, 1612], [4640, 1660], [4900, 1760], [5080, 1776], [5250, 1732]], { c: 2 }); rail([[5410, 1800], [5600, 1860], [5800, 1888], [5990, 1890]], { c: 2 });
+  rail([[6262, 1700], [6262, 1900], ...gmachArc(6090, 2000, 172, 0, 90), [5900, 2180], [5700, 2230], [5500, 2330], [5300, 2372], [5150, 2344], [5000, 2400], [4800, 2444], [4600, 2460], [4400, 2430]], { c: 3 }); rail([[4240, 2500], [4130, 2540], [4040, 2560]], { c: 3 });
+  rail([[3768, 2420], [3768, 2600], ...gmachArc(3940, 2680, 172, 180, 90), [4150, 2862], [4350, 2930], [4600, 3060], [4800, 3104], [4960, 3074], [5150, 3160], [5400, 3290], [5650, 3360], [5900, 3390], [6100, 3440], [6240, 3436], [6340, 3406]], { c: 4 });
+  // the vat, the shaft over it, the crank room
+  wall([[6460, 1960], [6460, 3160], [6360, 3240], [6360, 3290]]); wall([[6360, 3440], [6360, 3560]]); add('gum', [[6330, 3560], [7160, 3560]]); wall([[7160, 3560], [7160, 1960]]);
+  const tips = [[1, 6780, 3020], [-1, 6840, 2700], [1, 6750, 2390], [-1, 6900, 2160]].map(([d, x, y]) => ({ d, x, y })); for (const t of tips) wall([[t.d > 0 ? 6460 : 7160, t.y - 70], [t.x, t.y], [t.d > 0 ? 6460 : 7160, t.y + 70]], { tip: t.d });
+  deck([[6360, 1800], [6690, 1800]]); deck([[6930, 1800], [7560, 1800]]); wall([[6360, 1800], [6360, 1300]]); wall([[7560, 1800], [7560, 1700]], { flap: 1 });
+  deck([[8180, 2440], [9060, 2440]]); wall([[9060, 2440], [9060, 1800]]);
+  // glass tubes: [name, points]
+  const tube = P => gmachSmooth(P, 16), T = {
+    neck: tube([[1600, 1150], [1600, 1240], [1560, 1330], [1470, 1370], [1410, 1420]]), goo: tube([[2560, 2620], [2300, 2700], [2060, 2620], [2040, 2300], [2060, 2140]]),
+    up: tube([[3080, 2166], [3080, 1960], [3080, 1500], [3096, 1350], [3180, 1280], [3330, 1270], [3440, 1310], [3484, 1400]]), loop: [...tube([[4900, 2398], [4850, 2411], [4796, 2418]]), ...gmachArc(4790, 2312, 106, 96, 442), ...tube([[4770, 2419], [4700, 2427], [4620, 2434]])],
+    out: tube([[7250, 1776], [7500, 1780], [7680, 1840], [7770, 2010], [7840, 2210], [7980, 2330], [8160, 2360], [8330, 2390]]),
   };
-  walk(id, [], 0);
-  return out;
+  // where the middle of the jawbreaker goes (radius 112)
+  const jaw = gmachSmooth([[3470, 1366], [3760, 1368], [3900, 1392], [4100, 1486], [4300, 1528], [4470, 1500], [4640, 1548], [4900, 1648], [5080, 1664], [5250, 1622], [5410, 1684], [5600, 1748], [5800, 1776], [6000, 1778], [6110, 1830], [6148, 1960], [6120, 2040], [6060, 2058], [5900, 2068], [5700, 2120], [5500, 2220], [5300, 2260], [5150, 2232], [5000, 2288], [4800, 2332], [4600, 2348], [4400, 2320], [4240, 2386], [4040, 2446], [3930, 2500], [3882, 2600], [3888, 2690], [3950, 2738], [4150, 2750], [4350, 2820], [4600, 2950], [4800, 2992], [4960, 2962], [5150, 3050], [5400, 3180], [5650, 3248], [5900, 3280], [6100, 3328], [6230, 3326]], 24);
+  // golden gumballs
+  const N = [], g = (x, y, v = 1) => N.push({ x, y, v, i: N.length }), arc = (x0, y0, x1, y1, h, n) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; g(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - 4 * h * u * (1 - u)); } };
+  for (const [x, y] of [[1180, 830], [1240, 800], [1300, 830], [1760, 820], [1830, 790], [1900, 830], [1960, 860], [1600, 800]]) g(x, y); g(1980, 760, 5); arc(1300, 1500, 1120, 1470, 30, 5); arc(1060, 1480, 900, 1520, 50, 5); g(330, 1330, 5);
+  arc(130, 1560, 180, 1780, 0, 4); arc(330, 1880, 560, 1936, 8, 5); arc(660, 1930, 900, 2090, 60, 6); for (let i = 0; i < 5; i++) g(1420 + i * 40, 2150);
+  arc(2200, 2150, 2380, 2150, 60, 4); arc(2480, 2130, 2660, 2130, 60, 4); arc(2760, 2150, 2940, 2150, 60, 4); for (let i = 0; i < 12; i++) g(3300 + (Math.floor(i / 3) & 1 ? 56 : -56), 2110 - i * 48); g(3300, 1500, 5);
+  arc(3820, 1450, 4060, 1540, 0, 5); arc(4400, 1590, 4640, 1610, 70, 6); arc(5230, 1690, 5430, 1760, 80, 6); g(5330, 1600, 5); arc(5600, 1830, 5900, 1860, 0, 6); arc(5850, 2150, 5560, 2250, 0, 6); arc(5240, 2320, 5000, 2350, 70, 6); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.4; g(4790 + Math.cos(a) * 106, 2312 + Math.sin(a) * 106); } arc(4430, 2390, 4210, 2450, 80, 6);
+  arc(4100, 2822, 4400, 2910, 0, 6); arc(4880, 3040, 5160, 3110, 70, 6); arc(5300, 3200, 5700, 3330, 0, 8); g(5500, 3190, 5);
+  for (const [y, x] of [[3180, 6980], [2860, 6600], [2560, 7000], [2270, 6620]]) for (let i = 0; i < 5; i++) g(x + (i - 2) * 34, y - Math.sin(i / 4 * 3.14) * 34, i === 2 ? 5 : 1); for (let i = 0; i < 6; i++) g(6500 + i * 34, 1770); for (let i = 0; i < 6; i++) g(7010 + i * 30, 1770);
+  // buckets of lines, 160 px wide
+  const B = new Map(), put = (s, a, b) => { const e = { s, x0: a[0], y0: a[1], x1: b[0], y1: b[1] }; for (let i = Math.floor((Math.min(a[0], b[0]) - 30) / 160); i <= Math.floor((Math.max(a[0], b[0]) + 30) / 160); i++) { if (!B.has(i)) B.set(i, []); B.get(i).push(e); } }; for (const s of S) for (let i = 0; i < s.p.length - 1; i++) put(s, s.p[i], s.p[i + 1]);
+  const Jl = [0]; for (let i = 1; i < jaw.length; i++) Jl.push(Jl[i - 1] + Math.hypot(jaw[i][0] - jaw[i - 1][0], jaw[i][1] - jaw[i - 1][1]));
+  // springs and arrows sit on the rail under them
+  const seat = (x, y) => { let best = y, d = 1e9; for (const r of S) if (r.k === 'rail') for (let i = 0; i < r.p.length - 1; i++) { const [a, b] = [r.p[i], r.p[i + 1]]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { const v = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); if (Math.abs(v - y) < d) { d = Math.abs(v - y); best = v; } } } return best; };
+  return { S, B, T, tips, jaw, Jl, JL: Jl[Jl.length - 1], N, total: N.reduce((a, n) => a + n.v, 0), cogs: [[2290, 2330, 138, 0.9], [2571, 2300, 138, -0.9], [2852, 2330, 138, 0.9]], jets: [[1990, 1, 0], [1780, -1, 1.5], [1600, 1, 0.7]],
+    drops: [[4180, 1626], [4760, 1706], [5700, 1874], [5620, 2258], [4600, 2460], [4260, 2884], [4700, 3090], [5560, 3338]].map(([x, y]) => [x, seat(x, y)]), boost: [[3800, 1484, 1], [5450, 1816, 1], [5960, 2170, -1], [4180, 2524, -1], [4060, 2852, 1], [5060, 3110, 1]].map(([x, y, d]) => [x, seat(x, y), d]) };
 }
-const gumballTimedReq = (st, d, s) => s === 1 && (st.pc[d].t === 'flip' || st.pc[d].timed);
-// what a way costs the keeper: a flip for every device set the other way, a bit more for a timed press
-function gumballCost(st, req) {
-  let c = 0;
-  for (const [d, s] of req) c += gumballTimedReq(st, d, s) ? 1.2 : gumballState(st, d) !== s ? 1 : 0;
-  return c;
-}
-// the cup a gumball of colour col belongs in
-const gumballCupFor = (st, col) => (col === 'gold' && st.jack ? st.jack.cup.id : 'cup:' + col);
-// the cheapest way from piece id to the right cup that doesn't need a device another gumball is still counting on
-function gumballBest(st, id, col, lock) {
-  let best = null;
-  const want = gumballCupFor(st, col);
-  for (const r of gumballRoutes(st, id)) {
-    if (r.end !== want) continue;
-    if (lock && r.req.some(([d, s]) => lock[d] != null && lock[d] !== s)) continue;
-    const cost = gumballCost(st, r.req);
-    if (!best || cost < best.cost) best = { req: r.req, cost, end: r.end };
-  }
-  return best;
-}
-// where a gumball goes next that still matters (a device it is riding still decides)
-function gumballAhead(st, b) {
-  switch (b.ph) {
-    case 'feed': return b.to;
-    case 'fall': return b.after;
-    case 'ramp': case 'peg': return b.piece;
-    case 'see': return st.pc[b.piece].outs[b.dir];
-    case 'spin': case 'belt': case 'rest': return b.piece;
-    default: return null;
-  }
-}
-const gumballLive = b => b.ph !== 'cup' && b.ph !== 'pop' && b.ph !== 'done';
-// look ahead: how long until the gumball arrives at device dev (Infinity if it never does), with these states
-function gumballEta(st, b, dev, over) {
-  const S = { t: 0, over: over || null, stopAt: dev, sc: gumballSlowK(st), done: false, arrived: false };
-  if (b.ph === 'rest' && b.piece === dev) return 0;
-  if ((b.ph === 'spin' || b.ph === 'belt') && b.piece === dev) return 0;
-  const c = Object.assign({}, b), step = 1 / 60;
-  c.route = null;
-  while (!S.done && S.t < 9) { gumballBallStep(st, c, step, S); S.t += step; if (!gumballLive(c)) break; }
-  return S.arrived ? S.t : Infinity;
-}
-// the dotted way a gumball will roll from here with the machine as it is (the gold path)
-function gumballTrace(st, b, maxT) {
-  const S = { t: 0, over: null, stopAt: null, sc: gumballSlowK(st), done: false, path: [], end: null };
-  const c = Object.assign({}, b), step = 1 / 60;
-  c.route = null;
-  let k = 0;
-  S.path.push([c.x, c.y]);
-  while (!S.done && S.t < (maxT || 9)) {
-    gumballBallStep(st, c, step, S); S.t += step;
-    if (++k % 3 === 0) S.path.push([c.x, c.y]);
-    if (!gumballLive(c)) break;
-  }
-  return { path: S.path, end: S.end };
-}
-// the jobs right now: every gumball on the board first (in order), then the next one in the globe from the nozzle
-//   jobs: [{ dev, kind: 'flip' (set it to want) | 'time' (a trapdoor to open as it comes) | 'flick', b (null: the
-//   next gumball), lever }], next: { col, best, bestAny, chuteBest }, ready (the next gumball's way is set), busy
-//   (gumballs on the board that still pass a device)
-function gumballNeeds(st) {
-  if (st.needsTick === G.tickN && st.needs) return st.needs;
-  st.needsTick = G.tickN;
-  const jobs = [], lock = {};
-  let busy = 0;
-  const leverOf = d => st.levers.find(l => l.dev === d) || null;
-  for (const b of st.balls) {
-    if (!gumballLive(b)) continue;
-    const from = gumballAhead(st, b);
-    if (!from) continue;
-    const best = gumballBest(st, from, b.col, lock);
-    b.plan = best;
-    if (gumballRoutes(st, from).some(r => r.req.length)) busy++;
-    if (!best) continue;
-    for (const [d, s] of best.req) {
-      lock[d] = s;
-      const pc = st.pc[d];
-      if (pc.t === 'flip' && s === 1) jobs.push({ dev: d, kind: 'flick', b, lever: leverOf(d) });
-      else if (pc.timed && s === 1) jobs.push({ dev: d, kind: 'time', b, lever: leverOf(d) });
-      else if (gumballState(st, d) !== s) jobs.push({ dev: d, kind: 'flip', want: s, b, lever: leverOf(d) });
-    }
-  }
-  const col = st.queue[0];
-  let next = null, ready = false;
-  if (col && st.phase === 'play') {
-    const ch = st.M.chutes[st.chute];
-    next = { col, best: gumballBest(st, ch.to, col, lock), chuteBest: -1, bestAny: null };
-    st.M.chutes.forEach((c, i) => {
-      const bb = gumballBest(st, c.to, col, lock);
-      if (bb && (!next.bestAny || bb.cost + Math.abs(i - st.chute) * 0.3 < next.bestAny.cost + Math.abs(next.chuteBest - st.chute) * 0.3)) { next.bestAny = bb; next.chuteBest = i; }
-    });
-    if (next.best) {
-      ready = true;
-      for (const [d, s] of next.best.req) {
-        const pc = st.pc[d];
-        if (pc.t === 'flip' && s === 1) jobs.push({ dev: d, kind: 'flick', b: null, lever: leverOf(d) });
-        else if (pc.timed && s === 1) jobs.push({ dev: d, kind: 'time', b: null, lever: leverOf(d) });
-        else if (gumballState(st, d) !== s) { ready = false; jobs.push({ dev: d, kind: 'flip', want: s, b: null, lever: leverOf(d) }); }
-      }
-    }
-  }
-  st.needs = { jobs, next, ready, busy, lock };
-  return st.needs;
-}
+const gmachHeap = (st, x) => { const k = st.sink, d = Math.abs(x - 1600), w = d < 66 ? 1 : 0, y0 = 930 + 15 * Math.cos(x * 0.0698) - Math.max(0, d - 420) * 0.36, y1 = 1120 - (d - 60) * 0.72 + 9 * Math.cos(x * 0.0698); return y0 + (y1 - y0) * k * k * (3 - 2 * k) + (w && k > 0.35 ? 400 : 0); };
 
-/* ---------- the cranker and the keeper ---------- */
-function gumballCrank(st, p) {
-  const R = GUMBALL;
-  if (st.crankCD > 0 || !st.queue.length || st.phase !== 'play') return;
-  const live = st.balls.filter(gumballLive).length;
-  if (live >= R.maxBalls) {
-    if (st.wrongCD[p.id] <= 0) { st.wrongCD[p.id] = 1.4; gumballPop(st, R.crankerX, R.crankerFeet - 50, 'Wait! The board is busy', '#ffffff', 15); Sfx.play('gumballNope', p.id); }
+/* ---------- sound ---------- */
+Object.assign(Sfx, {
+  gmachHop(p) { this.tone(300 * p, 0.12, 'sine', 0.05, 480 * p); }, gmachClack(v = 1, p = 1) { this.tone(1500 * p, 0.03, 'triangle', 0.05 * v, 900); this.noise(0.03, { f: 3200, to: 1500, vol: 0.05 * v }); }, gmachSlam() { this.tone(130, 0.22, 'sine', 0.2, 48); this.noise(0.12, { f: 900, to: 160, vol: 0.13 }); },
+  gmachCoin() { this.tone(1250, 0.5, 'triangle', 0.07, 1180); this.tone(1870, 0.4, 'sine', 0.05, 1800, 0.02); this.noise(0.18, { f: 500, to: 120, vol: 0.16 }); }, gmachCrank() { for (let i = 0; i < 4; i++) { this.tone(180 + i * 14, 0.06, 'square', 0.04, 120, i * 0.13); this.noise(0.05, { f: 1200, to: 500, vol: 0.07 }); } }, gmachPour() { this.noise(1.5, { f: 2600, to: 1500, vol: 0.1 }); for (let i = 0; i < 16; i++) this.tone(900 + (i * 377 % 900), 0.03, 'triangle', 0.03, 700, i * 0.07); },
+  gmachBoing(p = 1) { this.tone(180 * p, 0.3, 'sine', 0.12, 620 * p); this.tone(360 * p, 0.24, 'triangle', 0.04, 1100 * p, 0.03); }, gmachTube(p = 1) { this.noise(0.8, { f: 500, to: 2600, vol: 0.09 }); this.tone(240 * p, 0.7, 'sine', 0.06, 780 * p); }, gmachFlap(p = 1) { this.tone(520 * p, 0.05, 'square', 0.03, 380 * p); }, gmachYes(n = 0) { [0, 4, 7].forEach((s, i) => this.tone(523 * Math.pow(2, (s + n) / 12), 0.1, 'triangle', 0.06, null, i * 0.05)); }, gmachNo() { this.tone(280, 0.18, 'triangle', 0.07, 170); this.tone(220, 0.22, 'triangle', 0.06, 130, 0.12); },
+  gmachSplat() { this.noise(0.3, { f: 500, to: 120, vol: 0.16 }); this.tone(120, 0.3, 'sine', 0.12, 60); }, gmachSteam() { this.noise(0.6, { f: 4200, to: 1800, vol: 0.09 }); }, gmachCrack() { this.noise(0.5, { f: 2200, to: 120, vol: 0.24 }); this.tone(64, 0.7, 'sine', 0.24, 34); }, gmachRoll(k) { this.noise(0.2, { f: 160 + 80 * k, to: 90, vol: 0.05 + 0.09 * k }); this.tone(52, 0.2, 'sine', 0.05 + 0.08 * k, 46); },
+  gmachPump(n) { this.noise(0.35, { f: 300, to: 1300, vol: 0.12 }); this.tone(160 + n * 26, 0.3, 'sine', 0.09, 260 + n * 40); }, gmachPop() { this.noise(0.1, { f: 3400, to: 500, vol: 0.24 }); this.tone(420, 0.12, 'square', 0.08, 90); }, gmachGold(p = 1) { this.tone(1180 * p, 0.05, 'triangle', 0.045, 1760 * p); }, gmachFizz() { this.noise(0.5, { f: 5200, to: 2600, vol: 0.05 }); },
+});
+SONGS.gumworks = {
+  bpm: 132, vol: 0.27, root: 53, scale: 'major', swing: 0.12, form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  inst: { lead: 'vibes', bass: 'bass', arp: 'musicbox', comp: 'pizz', pad: 'softpad' }, oct: { lead: 1 },
+  bass: '0 . 0 . 4 . 2 .', comp: '. x . x . x x .', arp: '0 4 2 4 0 5 2 5 0 4 2 4 1 4 2 4',
+  drums: { k: 'x...x...x...x...', w: '..x..x....x..x..', z: 'x.xxx.x.x.xxx.x.', s: '....o.......o..o' },
+  sec: {
+    A: { ch: [0, 3, 4, 0], lead: ['4 . 7 4 5 . 4 2', '5 . 7 9 7 - 5 .', '8 . 6 8 6 4 6 -', '7 5 4 2 4 - . .'] },
+    A2: { ch: [0, 5, 3, 4], lead: ['7 . 9 7 11 - 9 7', '9 . 7 5 7 - 5 .', '10 9 7 5 7 - 9 -', '8 . 9 8 6 - 4 .'] },
+    B: { ch: [5, 3, 0, 4], lead: ['9 - 7 9 12 - 9 -', '10 - 9 7 10 - 7 -', '11 9 7 4 7 - 9 -', '8 - 11 - 13 - 11 -'], drums: { k: 'x...x..xx...x..x', c: '....x.......x...', z: 'xxxxxxxxxxxxxxxx' } },
+    C: { ch: [1, 4, 0, 5], lead: ['8 . 5 8 10 . 8 5', '6 . 8 11 8 - 6 .', '4 7 4 7 9 - 7 -', '5 7 9 7 5 - . .'] },
+  },
+};
+
+(() => { // the level's own entry (js/levels/level-list.js keeps only its name)
+  const LV = LEVELS.find(l => l.name === 'Gumball Machine Puzzle'); if (!LV) return;
+  Object.assign(LV, {
+    kind: 'team', mode: 'gumball', ownStep: true, big: true, recordName: 'Gumball Machine Puzzle 2', noFalls: true, music: 'gumworks',
+    cam: { zoom: 1.2, min: 0.5, look: 0, pad: [100, 100] }, theme: { scene: 'w16shop', stoneLook: 'none', life: '', motes: '' }, act: { label: 'slam' },
+    tip: 'Shrunk, and shut in candy shells! Roll, hop and slam your way down through the giant gumball machine, and out of the little flap.',
+    switches: {}, signs: [], map: Array.from({ length: GMACH.H / 30 }, (_, y) => (y === 29 ? '.'.repeat(43) + '1..2'.padEnd(Math.ceil(GMACH.W / 30) - 43, '.') : '.'.repeat(Math.ceil(GMACH.W / 30)))),
+  });
+})();
+
+/* ---------- the rules ---------- */
+const gmachP = k => (k ? 0.84 : 1.12), gmachDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function gmachFly(q, x, y, h, T, then) { Object.assign(q, { s: 'fly', f: { x0: q.x, y0: q.y, x, y, h, T, t: 0, then }, on: 0, slam: 0, seat: null }); }
+function gmachRail(st, q, n, v, o = {}) { const P = st.C.T[n], L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); Object.assign(q, { s: 'rail', rl: Object.assign({ P, L, n, u: 0, v, d: 0 }, o), on: 0, slam: 0, seat: null, stun: 0 }); if (!o.quiet) Sfx.play('gmachTube', gmachP(q.k)); }
+function gmachSpill(st, q, n) { n = Math.min(n, st.gold); st.gold -= n; for (let i = 0; i < n; i++) st.bits.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 420, vy: -260 - Math.random() * 260, t: 0 }); }
+function gmachOuch(st, q, word, vx, vy) { if (q.safe > 0) return false; q.stun = 0.5; q.safe = 1.5; q.vx = vx; q.vy = vy; q.on = 0; st.ouch++; Sfx.play('gmachNo'); FX.hit(q.x, q.y, { k: 0.6 }); if (word) FX.word(word, q.x, q.y - 50, '#ffffff', 24); gmachSpill(st, q, 3); rumble(q.k, 0.6, 0.4, 160); return true; }
+// gumballs that lie about and roll: they only listen to the lines
+function gmachDrop(st, x, y, n, dx = 60, vy = 0) { for (let i = 0; i < n; i++) { if (st.G.length > 70) st.G.shift(); st.G.push({ x: x + (Math.random() - 0.5) * dx, y: y - i * 9, vx: (Math.random() - 0.5) * 120, vy, r: 10 + Math.random() * 5, c: Math.floor(Math.random() * 7), a: Math.random() * 6, t: 0 }); } }
+// push a circle out of the lines near it. Gives the best footing: [nx, ny]
+function gmachHit(st, b, r, e0, body) {
+  let foot = null; const test = (x0, y0, x1, y1, D, s) => {
+    const ex = x1 - x0, ey = y1 - y0, u = clamp(((b.x - x0) * ex + (b.y - y0) * ey) / (ex * ex + ey * ey || 1), 0, 1), cx = x0 + ex * u, cy = y0 + ey * u, dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy); if (d >= r || d < 0.01) return;
+    const nx = dx / d, ny = dy / d, wx = D ? D.vx || 0 : 0, wy = D ? D.vy || 0 : 0, vn = (b.vx - wx) * nx + (b.vy - wy) * ny; b.x += nx * (r - d); b.y += ny * (r - d); if (vn < 0) { const e = s && s.k === 'gum' ? 0.45 : vn < -190 ? e0 : 0; b.vx -= nx * vn * (1 + e); b.vy -= ny * vn * (1 + e); if (body) body.bump = Math.max(body.bump || 0, -vn); }
+    if (!foot || ny < foot[1]) foot = [nx, ny, D, s];
+  };
+  for (let n = 0; n < 2; n++) { const L = st.C.B.get(Math.floor(b.x / 160)); if (L) for (const e of L) { if (e.y0 > b.y + 60 && e.y1 > b.y + 60 || e.y0 < b.y - 60 && e.y1 < b.y - 60) continue; if (e.s.off) continue; test(e.x0, e.y0, e.x1, e.y1, null, e.s); } for (const d of st.dyn) if (b.x > Math.min(d.x0, d.x1) - 40 && b.x < Math.max(d.x0, d.x1) + 40) test(d.x0, d.y0, d.x1, d.y1, d, null); }
+  if (b.x > 2130 && b.x < 3000 && b.y > 2100) for (const [i, [cx, cy, R, w]] of st.C.cogs.entries()) { const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy); if (d < R + r) { const nx = dx / d, ny = dy / d; b.x = cx + nx * (R + r); b.y = cy + ny * (R + r); const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= nx * vn; b.vy -= ny * vn; } const tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty, a = clamp(w * R * 1.05 - vt, -9, 9); if (body) { b.vx += tx * a; b.vy += ty * a; b.cog = b.cog === undefined || b.cog === i ? i : 9; } if (!foot || ny < foot[1]) foot = [nx, ny, null, null]; } }
+  if (b.x > 960 && b.x < 2240 && b.y < 1220 && st.sink < 2) { // the heap in the globe
+    const y = gmachHeap(st, b.x), y2 = gmachHeap(st, b.x + 6); if (b.y > y - r && y - b.y > -200) { const m = (y2 - y) / 6, l = Math.hypot(1, m), nx = m / l, ny = -1 / l; b.y = y - r; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= nx * vn; b.vy -= ny * vn; } if (!foot || ny < foot[1]) foot = [nx, ny, null, null]; }
+    const d = Math.hypot(b.x - 1600, b.y - 640), R = 616 - r; if (d > R && b.y < 1060) { const nx = (1600 - b.x) / d, ny = (640 - b.y) / d; b.x = 1600 - nx * R; b.y = 640 - ny * R; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= nx * vn * 1.3; b.vy -= ny * vn * 1.3; } }
+    if (b.y > 1080) { if (b.x < 1540 + r) { b.x = 1540 + r; b.vx = Math.max(0, b.vx); } if (b.x > 1660 - r) { b.x = 1660 - r; b.vx = Math.min(0, b.vx); } }
+  }
+  return foot;
+}
+function gmachRoll(st, q, inp, hop, act, dt) {
+  const free = q.stun <= 0, dx = free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, sp = Math.hypot(q.vx, q.vy); if (dx) q.face = dx;
+  if (q.on > 0) { // along the ground it touches
+    let tx = -q.ny, ty = q.nx; if (Math.abs(tx) > 0.25 ? tx < 0 : ty < 0) { tx = -tx; ty = -ty; } const steep = Math.abs(tx) <= 0.25, v = q.vx * tx + q.vy * ty, d = steep ? Math.sign(v) * (dx ? 1 : 0) : dx; if (d && v * d < GMACH.run) { q.vx += tx * d * GMACH.acc * dt * (v * d < 0 ? 1.7 : 1); q.vy += ty * d * GMACH.acc * dt * (v * d < 0 ? 1.7 : 1); }
+    const k = Math.exp(-dt * (dx ? 0.12 : 1.1)); q.vx *= k; q.vy *= k; if (hop && free) { q.vy = Math.min(q.vy, 0) - GMACH.jump; q.vx += q.nx * 90; q.on = 0; q.air = 0; q.sq = 0.7; Sfx.play('gmachHop', gmachP(q.k)); }
+    else if (act && free) { q.vy = -340; q.on = 0; q.slam = -0.13; Sfx.play('gmachHop', gmachP(q.k) * 1.2); }
+  } else { if (dx && q.vx * dx < 300) q.vx += dx * 560 * dt; if (act && free && !q.slam) q.slam = 0.001; }
+  if (q.slam < 0) { q.slam += dt; if (q.slam >= 0) q.slam = 0.001; } if (q.slam > 0) { q.slam += dt; q.vx *= Math.exp(-dt * 5); q.vy = Math.max(q.vy, GMACH.slam); if (q.slam < 0.01) Sfx.play('gmachTube', 1.6); }
+  q.vy += GMACH.g * dt; const cap = 720; if (sp > cap && q.slam <= 0) { q.vx *= cap / sp; q.vy *= cap / sp; } q.x += q.vx * dt; q.y += q.vy * dt; q.bump = 0; q.land = 0; q.cog = undefined;
+  const f = gmachHit(st, q, GMACH.r, 0.18, q); q.foot = f; q.on = Math.max(0, q.on - dt); q.air += dt;
+  if (f) { q.nx = f[0]; q.ny = f[1]; if (q.ny < 0.35) { if (q.slam > 0) gmachSlammed(st, q); if (q.air > 0.16 && q.bump > 110) { q.sq = clamp(q.bump / 700, 0.2, 1); Sfx.play('gmachClack', clamp(q.bump / 500, 0.3, 1), gmachP(q.k)); q.land = q.bump; if (q.bump > 300) FX.dust(q.x, q.y + 22, 0, 4, 'rgba(255,240,250,0.7)'); } q.on = 0.07; q.air = 0; q.ax = q.x; q.ay = q.y; } else if (q.bump > 220) { Sfx.play('gmachClack', 0.8, gmachP(q.k)); q.sq = 0.5; } }
+  q.rot += (q.on > 0 ? (q.vx * -q.ny + q.vy * q.nx) : q.vx) / GMACH.r * dt;
+}
+function gmachSlammed(st, q) { // the slam lands: what was under it
+  q.slam = 0; q.sq = 1; q.vy = -120; Sfx.play('gmachSlam'); fxShake(0.12); FX.ring(q.x, q.y + 20, 60, '#ffffff', 5, 0.28); FX.dust(q.x, q.y + 22, 0, 8, 'rgba(255,240,250,0.8)'); rumble(q.k, 0.5, 0.3, 90); st.slams++;
+  for (const b of st.G) { const d = Math.hypot(b.x - q.x, b.y - q.y); if (d < 150) { b.vy -= 420 * (1 - d / 170); b.vx += Math.sign(b.x - q.x) * 180; b.t = 0; } }
+  const o = st.q[1 - q.k], w = st.saw; if (!w.up && q.foot && q.foot[2] && q.foot[2].id === 'saw' && Math.abs(q.x - 580) > 40) { const s = Math.sign(q.x - 580); w.a = w.to = s * 0.2; w.kick = 1; if (o.foot && o.foot[2] && o.foot[2].id === 'saw' && (o.x - 580) * s < -40 && o.s === 'roll') { Sfx.play('gmachBoing', 1.1); FX.word('BOING!', 580, 1630, '#ffe27a', 32); st.boings++; if (s > 0) gmachFly(o, 330, 1416, 150, 0.85); else gmachFly(o, 800, 1538, 150, 0.8); } }
+  if (!w.btn && Math.abs(q.x - 318) < 60 && Math.abs(q.y - 1416) < 30) { w.btn = 1; Sfx.play('gmachCrank'); HUD.say('The seesaw goes up like a lift!', 2.4); }
+  if (st.jaw.s === 'no' && Math.abs(q.x - 3590) < 62 && Math.abs(q.y - 1456) < 30) { st.jaw.btn = 1; Sfx.play('gmachCrank'); if (o.s !== 'rail' && o.x < 3420) gmachRail(st, o, 'up', 760, { end: [90, 0] }); }
+  const B = st.vat; if (B.s === 'pump') for (const s of [0, 1]) if (Math.abs(q.x - (s ? 7060 : 6560)) < 84 && q.y > 3440) { if (B.side === s) gmachPump(st, 1, s); else { Sfx.play('gmachNo'); FX.word('Other one!', q.x, q.y - 60, '#ffd0e4', 20); } }
+}
+function gmachPump(st, k, s) { const B = st.vat; B.n += k; B.side = 1 - s; B.kick = 1; Sfx.play('gmachPump', B.n); FX.smoke(6810, 3500, 5, 'rgba(255,190,225,0.8)', 12); if (B.n >= 7) { B.s = 'go'; B.t = 0; Sfx.play('gmachBoing', 0.7); FX.word('HOP ON!', 6810, 3240, '#ffffff', 34); for (const q of st.q) gmachFly(q, 6810 + (q.k ? 46 : -46), 3560 - 2 * B.R - 44, 90, 0.8, 'bub'); } }
+function gmachTick(st, dt) {
+  const C0 = st.C, Q = st.q, ps = G.players, w = st.saw, O = st.sort, F = st.lift, J = st.jaw, B = st.vat, K = st.crank; st.t += dt; const t = st.t;
+  // the coin drops, the crank turns, the globe drains
+  if (t > 0.9 && !st.coin) { st.coin = 0.001; Sfx.play('gmachCoin'); fxShake(0.3); FX.word('CLINK!', 1600, 420, '#ffe27a', 40); } if (st.coin) st.coin += dt; if (t > 2 && !st.open) { st.open = 1; Sfx.play('gmachCrank'); Sfx.play('gmachPour'); HUD.chapter('The Globe', 'Somebody wants a gumball'); fxShake(0.2); } if (st.open && st.sink < 1) st.sink = Math.min(1, st.sink + dt / 2.7);
+  // what moves: the seesaw on its piston, doors, the lift, the bellows
+  const D = st.dyn = [], on = (q, id) => q.s === 'roll' && q.foot && q.foot[2] && q.foot[2].id === id; let sum = 0; for (const q of Q) if (on(q, 'saw') && Math.abs(q.x - 580) > 12) sum += Math.sign(q.x - 580); if (w.btn) w.to = 0; else if (sum) w.to = Math.sign(sum) * 0.2; w.a += clamp(w.to - w.a, -2.4 * dt, 2.4 * dt); w.kick = Math.max(0, w.kick - dt * 3);
+  const ride = w.btn && !w.up && Q.some(q => q.s === 'roll' && q.x > 404 && q.x < 750 && q.y > w.y - 110 && q.y < w.y); const pv = ride ? -190 : 0; w.y += pv * dt; if (w.btn && w.y <= 1474) { w.y = 1474; if (!w.up) { w.up = 1; Sfx.play('gmachSlam'); HUD.chapter('Down the Chute'); } } if (ride && Math.floor(t * 9) !== Math.floor((t - dt) * 9)) Sfx.play('gmachFlap', 0.6);
+  if (st.t > 0) { D.push({ id: 'pist', x0: 402, y0: w.y, x1: 760, y1: w.y, vy: pv }); const c = Math.cos(w.a) * 158, s = Math.sin(w.a) * 158; D.push({ id: 'saw', x0: 580 - c, y0: w.y - 34 - s, x1: 580 + c, y1: w.y - 34 + s, vy: pv }); if (!w.up) D.push({ id: 'shut', x0: 238, y0: 1290, x1: 238, y1: 1440 }); }
+  if (O.gate < 1) D.push({ id: 'door', x0: 1985, y0: 1830 - O.gate * 330, x1: 1985, y1: 2190 - O.gate * 330 }); if (O.s === 'open' && O.gate < 1) O.gate = Math.min(1, O.gate + dt * 1.6);
+  D.push({ id: 'lift', x0: 3203, y0: F.y, x1: 3397, y1: F.y, vy: -F.v }); if (J.s === 'no' || J.s === 'drop') D.push({ id: 'gate', x0: 3764, y0: 1240, x1: 3764, y1: 1480 });
+  for (const s of [0, 1]) { const to = B.s === 'pump' && B.side === s ? 3496 : 3546, v = clamp((to - B.y[s]) / dt, -240, 320); B.y[s] += v * dt; const x = s ? 7060 : 6560; D.push({ id: 'bel' + s, x0: x - 74, y0: B.y[s], x1: x + 74, y1: B.y[s], vy: v }); D.push({ x0: x - 74, y0: B.y[s], x1: x - 74, y1: 3560 }, { x0: x + 74, y0: B.y[s], x1: x + 74, y1: 3560 }); } if (st.hatch) D.push({ id: 'hatch', x0: 6690, y0: 1800, x1: 6930, y1: 1800 });
+  // the two of them
+  for (const q of Q) {
+    const p = ps[q.k], inp = p.input, o = Q[1 - q.k], hop = p.pendingJump > 0 || (inp.up && !q.wasUp), act = p.pendingAct > 0; p.pendingJump = 0; p.pendingAct = 0; q.wasUp = inp.up; q.stun = Math.max(0, q.stun - dt); q.safe = Math.max(0, q.safe - dt); q.sq *= Math.exp(-dt * 7); q.dx = q.stun > 0 ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0); q.st += dt;
+    if (q.s === 'roll') {
+      gmachRoll(st, q, inp, hop, act, dt); q.seat = null;
+      if (q.y > 1112 && q.y < 1300 && q.x > 1530 && q.x < 1670) gmachRail(st, q, 'neck', 560, { end: [-300, 90] });
+      else if (q.foot && q.foot[3] && q.foot[3].k === 'goo') { q.s = 'stuck'; q.st = 0; q.vx = q.vy = 0; st.ouch++; Sfx.play('gmachSplat'); FX.splash(q.x, q.y + 10, 1.4, '#ff8fc4'); FX.word('SPLAT!', q.x, q.y - 50, '#ffd0e4', 24); gmachSpill(st, q, 2); }
+      else if (q.cog === 9 && q.x < 2571) { q.vy = -640; q.vx = (q.dx || 1) * 210; q.on = 0; q.sq = 1; Sfx.play('gmachBoing', 1.3); FX.word('Squish!', q.x, q.y - 40, '#ffe27a', 20); }
+      // the hamster wheel under the lift, the crank at the top
+      if (q.on > 0 && !F.top && Math.abs(q.x - 3080) < 14 && q.y > 2100 && o.x > 3206 && o.x < 3396 && o.s === 'roll') Object.assign(q, { s: 'wheel', st: 0, x: 3080, y: 2166, vx: 0, vy: 0 });
+      if (q.on > 0 && K.s === 'turn' && Math.abs(q.x - 7250) < 26 && q.y > 1700) Object.assign(q, { s: 'crank', st: 0, vx: 0, vy: 0 });
+      // springs, arrows and the loop of the marble run
+      if (q.x > 3700 && q.x < 6360 && q.y < 3500) { for (const [x, y] of C0.drops) if (Math.abs(q.x - x) < 40 && Math.abs(q.y - y) < 44 && q.vy > -120) { q.vy = -500; q.y -= 4; q.on = 0; q.sq = 1; q.slam = 0; Sfx.play('gmachBoing', 1.2 + gmachP(q.k) * 0.2); st.bump[x] = 1; } for (const [x, y, d] of C0.boost) if (q.on > 0 && Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 60 && q.vx * d < 590) { if (q.vx * d < 480) { Sfx.play('gmachTube', 1.4); FX.sparks(q.x, q.y + 16, 8, '#ffe27a', d > 0 ? 3.14 : 0, 0.6, 300); } q.vx = d * 620; } if (Math.abs(q.x - 4890) < 12 && q.y > 2300 && q.y < 2460 && q.vx < -300) gmachRail(st, q, 'loop', 720, { end: [-600, -30] }); }
+    } else if (q.s === 'rail') {
+      const R = q.rl; R.u += R.v * dt; if (R.acc) R.v = Math.min(R.acc, R.v + 300 * dt); let i = R.d; while (i < R.L.length - 2 && R.L[i + 1] < R.u) i++; R.d = i; const u = clamp((R.u - R.L[i]) / (R.L[i + 1] - R.L[i] || 1), 0, 1), x = R.P[i][0] + (R.P[i + 1][0] - R.P[i][0]) * u, y = R.P[i][1] + (R.P[i + 1][1] - R.P[i][1]) * u; q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; q.x = x; q.y = y; q.rot += R.v / GMACH.r * dt * Math.sign(q.vx || 1);
+      if (R.u >= R.L[R.L.length - 1]) { q.s = 'roll'; q.vx = R.end ? R.end[0] : q.vx; q.vy = R.end ? R.end[1] : q.vy; q.air = 0.3; q.st = 0; }
+    } else if (q.s === 'fly') {
+      const f = q.f; f.t += dt; const u = Math.min(1, f.t / f.T), x = f.x0 + (f.x - f.x0) * u, y = f.y0 + (f.y - f.y0) * u - 4 * f.h * u * (1 - u); q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; q.x = x; q.y = y; q.rot += dt * 7; if (u >= 1) { q.s = f.then || 'roll'; q.st = 0; q.vx = clamp(q.vx, -260, 260); q.vy = 0; q.air = 0.3; q.sq = 0.8; Sfx.play('gmachClack', 0.8, gmachP(q.k)); }
+    } else if (q.s === 'stuck') { if (q.st > 0.45) gmachRail(st, q, 'goo', 900, { end: [60, -160] }); }
+    else if (q.s === 'flat') { q.vx = q.vy = 0; if (q.st > 0.5) { const u = gmachPath(C0, J.u + 470); q.safe = 1.6; gmachFly(q, u[0], u[1] + 84, 90, 0.6); } }
+    else if (q.s === 'wheel') { q.rot += q.dx * 9 * dt; q.vx = q.dx * 220; if (F.top || !(o.x > 3200 && o.x < 3420) || hop && !q.dx) { if (o.s === 'roll' || o.s === 'fly') { q.s = 'roll'; q.vy = hop ? -400 : 0; q.vx = hop ? -160 : 0; if (F.top && !hop) { q.s = 'wheel'; } } } }
+    else if (q.s === 'crank') { q.rot += (K.v * 5 + q.dx * 2) * dt; q.vx = q.dx * 220; const tx = 7250 + (Q[1 - q.k].s === 'crank' ? (q.k ? 27 : -27) : 0), a = (tx - 7250) / 150; q.x += (tx + (K.v - q.dx * 0.6) * 5 - q.x) * Math.min(1, dt * 8); q.y = 1640 + Math.sqrt(136 * 136 - Math.pow(q.x - 7250, 2)); if (hop && K.v < 0.3) q.sq = 0.6; }
+    if (!Number.isFinite(q.x + q.y) || q.y > 3780) { q.x = o.x; q.y = o.y - 60; q.vx = q.vy = 0; q.s = 'roll'; }
+    // golden gumballs
+    const far = q.s === 'bub' ? 66 : 42; for (const n of C0.N) if (!n.got && Math.abs(n.x - q.x) < far && Math.abs(n.y - q.y) < far) { n.got = 1; st.gold += n.v; st.run = Math.min(12, t - st.runT < 0.6 ? st.run + 1 : 0); st.runT = t; Sfx.play('gmachGold', 1 + st.run * 0.05); FX.glint(n.x, n.y, '#ffe27a', n.v > 1 ? 16 : 9); if (n.v > 1) { FX.sparks(n.x, n.y, 10, '#ffd447'); FX.word('+5', n.x, n.y - 20, '#ffe27a', 22); } }
+    p.x = q.x - 11; p.y = q.y - 12; p.vx = q.vx; p.vy = q.vy;
+  }
+  // they nudge each other when both are slow
+  { const [a, b] = Q, d = gmachDist(a, b); if (a.s === 'roll' && b.s === 'roll' && d < 44 && d > 0.1 && Math.abs(a.vx - b.vx) < 260 && a.y > 1300) { const e = (44 - d) * Math.min(1, dt * 9) * (a.x < b.x || a.x === b.x && a.k < b.k ? -1 : 1); a.x += e; b.x -= e; } }
+  gmachSort(st, dt); gmachLift(st, dt); gmachChase(st, dt); gmachVat(st, dt); gmachCrank(st, dt);
+  // loose gumballs
+  const V = Cam.view(); st.half = !st.half; if (st.half) { const h = dt * 2; for (let i = st.G.length - 1; i >= 0; i--) { const b = st.G[i]; b.t += h; if (b.x < V.x - 500 || b.x > V.x + V.w + 500 || b.y > V.y + V.h + 500 || b.y > 3700) { if (b.t > 3) st.G.splice(i, 1); continue; } b.vy += 1400 * h; b.vx *= Math.exp(-h * 0.5); b.x += b.vx * h; b.y += b.vy * h; b.a += b.vx / b.r * h; const f = gmachHit(st, b, b.r, 0.35, null); if (f && f[3] && f[3].k === 'goo' || b.t > 0.8 && b.y > 2262 && b.y < 2420 && (Math.abs(b.x - 2430) < 34 || Math.abs(b.x - 2711) < 34)) { st.G.splice(i, 1); continue; } for (const q of Q) { const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), m = b.r + 26; if (d < m && d > 0.1) { b.x = q.x + dx / d * m; b.y = q.y + dy / d * m; b.vx += dx / d * 90 + q.vx * 0.3; b.vy += dy / d * 90 - 40; } } for (let j = i - 1; j >= Math.max(0, i - 24); j--) { const e = st.G[j], dx = b.x - e.x, dy = b.y - e.y, m = b.r + e.r; if (Math.abs(dx) < m && Math.abs(dy) < m) { const d = Math.hypot(dx, dy) || 1; if (d < m) { const s = (m - d) / 2 / d; b.x += dx * s; b.y += dy * s; e.x -= dx * s; e.y -= dy * s; const v = ((b.vx - e.vx) * dx + (b.vy - e.vy) * dy) / d; if (v < 0) { b.vx -= dx / d * v * 0.6; b.vy -= dy / d * v * 0.6; e.vx += dx / d * v * 0.6; e.vy += dy / d * v * 0.6; } } } } } }
+  for (let i = st.bits.length - 1; i >= 0; i--) { const b = st.bits[i]; b.t += dt; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.t > 1.2) st.bits.splice(i, 1); } for (const k in st.bump) st.bump[k] *= Math.exp(-dt * 6);
+  // one who is left far behind is sucked up and blown to the other
+  const ch = J.s === 'run' || J.s === 'drop'; const [a, b] = Q; if (!ch && a.s === 'roll' && b.s === 'roll' && gmachDist(a, b) > 1250) { st.apart += dt; if (st.apart > 3.5) { const back = gmachOrder(a) < gmachOrder(b) ? a : b, on2 = back === a ? b : a; Sfx.play('gmachTube'); FX.word('Whoosh!', back.x, back.y - 40, '#dff6ff', 24); gmachFly(back, on2.x, on2.y - 10, 260, 0.9); st.apart = 0; } } else st.apart = 0;
+  gmachCam(st);
+}
+// how far along somebody is, roughly
+const gmachOrder = q => (q.y < 1300 && q.x < 2300 ? 0 : q.x < 2060 ? (q.y < 1800 ? 1 : 2) : q.x < 3440 ? 3 : q.x < 6360 ? 4 + gmachLane(q) * 0.1 : q.x < 7200 && q.y > 1900 ? 5 : 6), gmachLane = q => (q.y < 2000 ? 0 : q.y < 2700 ? 1 : 2);
+function gmachPath(C0, u) { u = clamp(u, 0, C0.JL - 1); let i = 0, j = C0.Jl.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (C0.Jl[m] <= u) i = m; else j = m; } const k = (u - C0.Jl[i]) / (C0.Jl[j] - C0.Jl[i]); return [C0.jaw[i][0] + (C0.jaw[j][0] - C0.jaw[i][0]) * k, C0.jaw[i][1] + (C0.jaw[j][1] - C0.jaw[i][1]) * k]; }
+function gmachSort(st, dt) { // two flaps, eight gumballs, four bins
+  const O = st.sort, Q = st.q; for (const q of Q) if (q.s === 'roll' && O.s !== 'open') for (const s of [0, 1]) if (Math.abs(q.x - (s ? 1810 : 1190)) < 86 && q.y > 2120) { q.seat = s; if (q.dx && q.dx !== O.f[s] && O.s === 'run') { O.f[s] = q.dx; O.kick[s] = 1; Sfx.play('gmachFlap', s ? 1.3 : 1); } }
+  for (const s of [0, 1]) { O.kick[s] *= Math.exp(-dt * 8); O.fa[s] += (O.f[s] - O.fa[s]) * Math.min(1, dt * 16); }
+  if (O.s === 'wait') { if (Q.every(q => q.x > 1060 && q.x < 1980 && q.y > 2060 && q.s === 'roll')) { O.s = 'run'; O.next = 1.4; HUD.chapter('The Sorter', 'One flap each'); Sfx.play('gmachCrank'); } return; }
+  if (O.s !== 'run') return; O.next -= dt; const fly = O.b.length;
+  if (O.next <= 0 && O.n + fly < 8 && fly < 3) { if (!O.q.length) O.q.push(Math.floor(Math.random() * 4)); O.b.push({ c: O.q.shift(), t: 0 }); O.next = 3.2 - 0.17 * (O.n + fly); Sfx.play('gmachClack', 1, 0.8); }
+  for (let i = O.b.length - 1; i >= 0; i--) { const b = O.b[i], was = b.t; b.t += dt; if (was < 0.95 && b.t >= 0.95) { b.a = O.f[0]; Sfx.play('gmachClack', 0.6); } if (was < 1.75 && b.t >= 1.75) { b.b = O.f[1]; Sfx.play('gmachClack', 0.6, 1.2); }
+    if (b.t > 2.45) { const n = (b.a > 0 ? 2 : 0) + (b.b > 0 ? 1 : 0), x = 1290 + n * 140; O.b.splice(i, 1); O.puff[n] = 1; if (n === b.c) { O.n++; O.bin[n]++; Sfx.play('gmachYes', O.n); FX.word(['Yum!', 'Nice!', 'Yes!', 'Yum!'][n], x, 1970, GMACH_BIN[n][0], 24); FX.sparks(x, 2010, 10, GMACH_BIN[n][0]); st.gold += 1; if (O.n >= 8) { O.s = 'open'; O.t = 0; Sfx.play('gmachPour'); FX.word('SORTED!', 1500, 1900, '#ffe27a', 44); fxShake(0.3); for (let k = 0; k < 4; k++) gmachDrop(st, 1290 + k * 140, 2010, 9, 60, 60); HUD.chapter('The Cogs', 'Mind the gap'); } } else { O.miss++; O.q.splice(Math.min(1, O.q.length), 0, b.c); Sfx.play('gmachNo'); FX.word('Wrong bin!', x, 1970, '#ffffff', 22); } } }
+  for (let i = 0; i < 4; i++) O.puff[i] *= Math.exp(-dt * 4);
+}
+function gmachLift(st, dt) {
+  const F = st.lift, Q = st.q, run = Q.find(q => q.s === 'wheel'), r = Q.find(q => q.s === 'roll' && q.x > 3200 && q.x < 3400 && q.y < F.y && q.y > F.y - 170); F.kick = Math.max(0, F.kick - dt); if (F.top) { F.v = 0; return; }
+  const want = F.kick > 0 ? -430 : run && r ? (run.dx ? run.dx * 172 : -34) : -120; F.v += (want - F.v) * Math.min(1, dt * 7); const y0 = F.y; F.y = clamp(F.y - F.v * dt, 1480, 2190); if (F.y === y0) F.v = 0; F.a += (F.v / 60) * dt;
+  if (run && r && !F.told) { F.told = 1; HUD.chapter('The Hamster Lift', 'Stop for the steam'); } if (run && run.dx && Math.floor(st.t * 7) !== Math.floor((st.t - dt) * 7)) Sfx.play('gmachFlap', 0.7 + (2190 - F.y) / 1000);
+  for (const [y, d, ph] of st.C.jets) { const on = gmachJet(st.t, ph), was = gmachJet(st.t - dt, ph); if (on > 0 && was <= 0 && Q.some(q => Math.abs(q.y - y) < 500 && q.x > 2900 && q.x < 3500)) Sfx.play('gmachSteam'); if (on > 0.15 && r && Math.abs(r.y - y) < 34 && r.safe <= 0) { gmachOuch(st, r, 'PSSST!', d * 160, -60); F.kick = 0.3; } }
+  if (F.y <= 1480) { F.top = 1; Sfx.play('gmachSlam'); fxShake(0.15); }
+}
+const gmachJet = (t, ph) => { const u = ((t + ph) % 3 + 3) % 3; return u < 1.35 ? Math.min(1, u * 6, (1.35 - u) * 8) : 0; };
+function gmachChase(st, dt) {
+  const J = st.jaw, C0 = st.C, Q = st.q; J.t += dt; if (J.s === 'no') { if (J.btn && Q.every(q => q.x > 3400 && q.y < 1500 && q.s === 'roll')) { J.hold = (J.hold || 0) + dt; if (J.hold > 0.55) { J.s = 'drop'; J.t = 0; J.x = 3470; J.y = 700; J.vy = 0; Sfx.play('gmachCrack'); fxShake(0.5); FX.word('CRACK!', 3470, 1240, '#ffffff', 40); } } return; }
+  const beat = Math.floor(st.t * 5) !== Math.floor((st.t - dt) * 5);
+  if (J.s === 'drop') { J.vy += 1700 * dt; J.y += J.vy * dt; for (const q of Q) if (q.x < 3600 && q.s === 'roll') q.vx = Math.max(q.vx, 260); if (J.y >= 1366) { J.y = 1366; J.s = 'run'; J.u = 0; J.v = 0; J.t = 0; Sfx.play('gmachSlam'); Sfx.play('gmachCrack'); fxShake(0.8); FX.dust(3470, 1478, 0, 20, 'rgba(255,240,250,0.85)'); HUD.chapter('Jawbreaker!', 'Roll! Roll! Roll!'); gmachDrop(st, 3470, 1300, 10, 160, -200); } return; }
+  if (J.s !== 'run') return; let low = 1e9; for (const q of Q) { if (q.x > 6350) { q.pu = C0.JL + 400; } else if (q.s !== 'flat') { let bi = q.pi || 0, bd = 1e9; const scan = (a, b) => { for (let i = Math.max(0, a); i < Math.min(C0.jaw.length, b); i++) { const d = Math.hypot(C0.jaw[i][0] - q.x, C0.jaw[i][1] + 86 - q.y); if (d < bd) { bd = d; bi = i; } } }; scan(bi - 8, bi + 26); if (bd > 230) scan(0, C0.jaw.length); q.pi = bi; q.pu = C0.Jl[bi]; } low = Math.min(low, q.pu); }
+  const gap = low - J.u, to = clamp(265 + (gap - 300) * 1.15, 215, 640); J.v += (to - J.v) * Math.min(1, dt * 2.2); J.u += J.v * dt; const [x, y] = gmachPath(C0, J.u); J.a += (x - J.x) / 112; J.x = x; J.y = y; if (beat) Sfx.play('gmachRoll', clamp(1 - gap / 900, 0, 1)); if (gap < 420) fxShake(0.02);
+  for (const q of Q) if (q.s === 'roll' && q.safe <= 0 && Math.hypot(q.x - J.x, q.y - J.y) < 128) { q.s = 'flat'; q.st = 0; st.ouch++; Sfx.play('gmachSplat'); FX.word('SQUASH!', q.x, q.y - 60, '#ffffff', 34); fxShake(0.35); gmachSpill(st, q, 4); rumble(q.k, 1, 0.7, 260); }
+  for (const g of st.G) if (Math.hypot(g.x - J.x, g.y - J.y) < 118) { g.vx = (g.x - J.x) * 5; g.vy = -320; g.y -= 6; }
+  if (J.u >= C0.JL - 2) { J.s = 'stuck'; J.t = 0; Sfx.play('gmachCrack'); Sfx.play('gmachSlam'); fxShake(1); Cam.punch(0.06); FX.word('THUNK!', 6400, 3180, '#ffffff', 46); FX.shards(6370, 3340, 22, ['#ffd0e4', '#ff7ab8', '#ffffff', '#8fd8ff'], 420); for (const q of Q) if (q.x < 6470) { q.x = 6480; q.vx = 420; q.vy = -300; q.s = 'roll'; } }
+}
+function gmachVat(st, dt) {
+  const B = st.vat, Q = st.q, J = st.jaw; B.t += dt; B.kick *= Math.exp(-dt * 6); B.R += (30 + B.n * 13 - B.R) * Math.min(1, dt * 7);
+  if (B.s === 'no') { if (Q.every(q => q.x > 6380 && q.y > 3000 && q.x < 7160) && J.s === 'stuck') { B.s = 'pump'; B.t = 0; HUD.chapter('The Bubble Vat', 'Slam the high side, in turns'); } return; }
+  if (B.s === 'pump') { for (const q of Q) if (q.land > 0) { const s = q.x > 6810 ? 1 : 0; if (q.land > 330 && Math.abs(q.x - (s ? 7060 : 6560)) < 80 && B.side === s && B.kick < 0.2) gmachPump(st, 0.5, s); } if (B.n > 0 && B.kick < 0.05) B.n = Math.max(0, B.n - 0.16 * dt); return; }
+  if (B.s === 'go') { B.x = 6810; B.y0 = 3560 - B.R; if (Q.every(q => q.s === 'bub')) { B.s = 'rise'; B.vx = 0; B.vy = 0; B.hit = 0; HUD.chapter('Bubble Ride', 'Lean the same way'); } return gmachSeat(st); }
+  if (B.s === 'rise') {
+    B.hit = Math.max(0, B.hit - dt); const lean = Q[0].dx + Q[1].dx; B.vx += (lean * 104 - B.vx) * Math.min(1, dt * 2.1); B.vy += ((B.hit > 0.75 ? 70 : -114) - B.vy) * Math.min(1, dt * 3); B.x += B.vx * dt; B.y0 += B.vy * dt; const R = 121; if (B.x < 6460 + R) { B.x = 6460 + R; B.vx = Math.max(0, B.vx); } if (B.x > 7160 - R) { B.x = 7160 - R; B.vx = Math.min(0, B.vx); } B.y0 = Math.min(B.y0, 3560 - R);
+    for (const tp of st.C.tips) { const x0 = tp.d > 0 ? 6460 : 7160; for (const e of [-70, 70]) { const ex = tp.x - x0, ey = -e, u = clamp(((B.x - x0) * ex + (B.y0 - tp.y - e) * ey) / (ex * ex + ey * ey), 0, 1), dx = B.x - (x0 + ex * u), dy = B.y0 - (tp.y + e + ey * u), d = Math.hypot(dx, dy); if (d < R && d > 0.1) { B.x += dx / d * (R - d); B.y0 += dy / d * (R - d); if (B.hit <= 0) { B.hit = 1.1; B.vx = tp.d * 190; st.ouch++; Sfx.play('gmachFizz'); Sfx.play('gmachBoing', 1.5); FX.word('Pssshh!', B.x, B.y0 - 170, '#ffffff', 28); gmachSpill(st, Q[0], 3); FX.sparks(tp.x, tp.y, 10, '#dff6ff'); } } } }
+    gmachSeat(st); if (B.y0 < 2010) { B.s = 'pop'; B.t = 0; Sfx.play('gmachPop'); Sfx.play('gmachBoing', 1.4); fxShake(0.4); hitStop(0.06); FX.ring(B.x, B.y0, 190, '#ffb0d8', 12, 0.4); FX.ring(B.x, B.y0, 130, '#ffffff', 6, 0.3); FX.shards(B.x, B.y0, 26, ['#ff9acb', '#ffd0e6', '#ff6fb4'], 460); FX.word('POP!', B.x, B.y0 - 90, '#ffffff', 60); for (const q of Q) gmachFly(q, 6990 + q.k * 60, 1776, 210, 0.95); }
     return;
   }
-  const col = st.queue.shift(), ch = st.M.chutes[st.chute];
-  const b = { id: ++st.bid, col, ph: 'feed', x: R.mouthX, y: R.trayY, vx: 0, vy: 0, spin: 0, tx: ch.x, to: ch.to, chute: st.chute, route: [], first: true, born: G.time };
-  // a gumball that already bounced once doesn't count as right first time
-  const back = (st.backs[col] || 0) > 0;
-  if (back) { b.first = false; st.backs[col]--; }
-  st.balls.push(b);
-  st.crankT = R.crankAnim; st.crankCD = R.crankCD; st.waitT = 0;
-  st.stats.cranks[p.id]++;
-  Sfx.play('gumballCrank', p.id); rumble(p.id, 0.1, 0.3, 120);
-  p.sx = 1.15; p.sy = 0.88;
+  if (B.s === 'pop' && !st.hatch && Q.every(q => q.s === 'roll' && q.y < 1800)) { st.hatch = 1; st.crank.s = 'turn'; HUD.chapter('The Crank', 'Run together!'); Sfx.play('gmachSlam'); }
 }
-function gumballCranker(st, p, dt) {
-  const inp = p.input, P = st.inp[p.id], M = st.M, R = GUMBALL;
-  const edge = k => inp[k] && !P[k];
-  const feeding = st.balls.some(b => b.ph === 'feed');
-  if ((edge('left') || edge('right')) && M.chutes.length > 1) {
-    const d = edge('right') ? 1 : -1, n = clamp(st.chute + d, 0, M.chutes.length - 1);
-    if (n !== st.chute && !feeding) { st.chute = n; st.nozAnim = 1; Sfx.play('gumballSlide', p.id); st.stats.chuteMoves++; }
-    else if (n === st.chute) Sfx.play('gumballNope', p.id);
-  }
-  if (edge('down')) {
-    if (st.queue.length >= 2 && st.queue[0] !== st.queue[1]) { [st.queue[0], st.queue[1]] = [st.queue[1], st.queue[0]]; st.swapA = 1; Sfx.play('gumballSwap', p.id); st.stats.swaps++; }
-    else if (st.wrongCD[p.id] <= 0) { st.wrongCD[p.id] = 1; gumballPop(st, R.crankerX, R.crankerFeet - 50, st.queue.length >= 2 ? 'Same colour!' : 'Nothing to swap', '#ffffff', 14); }
-  }
-  if (p.pendingJump) {
-    p.pendingJump = false;
-    if (st.queue.length && st.callCD[p.id] <= 0) {
-      st.callCD[p.id] = R.callCD;
-      const c = GUMBALL_COL[st.queue[0]];
-      st.calls[p.id] = { s: c.name + ' next!', col: c.fill, t: 0, ball: st.queue[0] }; st.stats.calls++;
-      Sfx.play('gumballCall', p.id);
-    }
-  }
-  if (p.pendingAct) { p.pendingAct = false; gumballCrank(st, p); }
-  st.nozX += (M.chutes[st.chute].x - st.nozX) * Math.min(1, dt * 14);
-  for (const k of ['left', 'right', 'down']) P[k] = !!inp[k];
-  // the cranker stays at the crank
-  Object.assign(p, { x: R.crankerX - PW / 2, y: R.crankerFeet - PH, vx: 0, vy: 0, grounded: true, face: -1 });
+function gmachSeat(st) { const B = st.vat, R = B.s === 'rise' ? 121 : B.R; for (const q of st.q) if (q.s === 'bub') { const d = q.k ? 46 : -46, dip = Math.sin(st.t * 5 + q.k * 2) * 2; q.x = B.x + d; q.y = B.y0 - Math.sqrt(Math.max(0, R * R - d * d)) - 16 + dip; q.vx = B.vx || 0; q.vy = B.vy || 0; q.rot += q.dx * DT * 3; } }
+function gmachCrank(st, dt) {
+  const K = st.crank, Q = st.q; if (K.s === 'no') return; K.t += dt;
+  if (K.s === 'turn') { const I = Q.filter(q => q.s === 'crank'), sum = I.reduce((a, q) => a + q.dx, 0), to = I.length === 2 ? (Math.abs(sum) === 2 ? sum * 1.5 : sum * 0.3) : sum * 0.12; K.v += (to - K.v) * Math.min(1, dt * 2.4); if (Math.abs(K.a) < 0.4 && K.v < 0) K.v = 0; K.a = Math.max(0, K.a + K.v * dt); const n = Math.floor(K.a / 6.2832); if (n > K.n) { K.n = n; Sfx.play('gmachCoin'); Sfx.play('gmachPour'); fxShake(0.35); FX.word(['CLUNK!', 'CLUNK!', 'JACKPOT!'][n - 1] || 'CLUNK!', 7250, 1420, '#ffe27a', 40 + n * 6); gmachDrop(st, 7250, 1300, 12, 500, 100); } if (K.v > 0.4 && Math.floor(K.a * 3) !== Math.floor((K.a - K.v * dt) * 3)) Sfx.play('gmachFlap', 0.8 + K.a * 0.05); if (K.n >= 3) { K.s = 'flood'; K.t = 0; K.u = -760; Sfx.play('gmachPour'); Sfx.play('gmachCrack'); fxShake(0.7); HUD.chapter('Out Through the Flap!'); } return; }
+  if (K.s === 'flood') { K.u += (K.t < 0.9 ? 700 : 560) * dt; for (const q of Q) if (q.s === 'crank' && K.t > 0.75 + q.k * 0.12) gmachRail(st, q, 'out', 420, { acc: 700, end: [330, -260], quiet: q.k }); if (Q.some(q => q.x > 8100)) { if (!K.door) { K.door = 0.01; Sfx.play('gmachSlam'); Sfx.play('door'); fxShake(0.3); gmachDrop(st, 8260, 2360, 26, 120, -200); FX.sparks(8200, 2340, 16, '#fff2b0'); } } if (Q.every(q => q.x > 8300 && q.s === 'roll')) { K.s = 'out'; K.t = 0; st.won = 1; Sfx.play('gmachYes', 5); FX.word('FREE!', 8620, 2160, '#ffe27a', 56); } }
+  if (K.door && K.door < 1) K.door = Math.min(1, K.door + dt * 4); if (K.s === 'out') { if (Math.floor(K.t * 12) !== Math.floor((K.t - dt) * 12) && K.t < 1.4) { const x = 8300 + Math.random() * 640; FX.sparks(x, 2060 + Math.random() * 120, 6, SW.GUM[Math.floor(Math.random() * 7)]); } if (K.t > 1.9 && !st.done) { st.done = 1; levelClear(); } }
 }
-function gumballKeeper(st, p, dt) {
-  const o = G.players[1 - p.id], oa = o.alive, was = p.grounded;
-  o.alive = false;   // (the cranker is far away anyway; partners never bump here)
-  let landV = 0;
-  try {
-    control(p, dt);
-    const vy0 = p.vy;
-    moveX(p, p.vx * dt, true);
-    moveY(p, p.vy * dt, true);
-    const pr = probe(p);
-    p.tileGround = pr.tile; p.onPartner = false; p.onOneWay = pr.oneway; p.grounded = pr.tile;
-    if (p.grounded && !was) landV = vy0;
-  } finally { o.alive = oa; }
-  if (landV > 300) { p.sx = 1.2; p.sy = 0.82; puff(p.x + p.w / 2, p.y + p.h, 4, 'rgba(255,240,250,0.85)'); Sfx.play('land'); }
-  if (p.y > H + 40) { p.x = 92 - PW / 2; p.y = 17 * T - PH; p.vx = p.vy = 0; }
-  if (p.pendingAct) {
-    p.pendingAct = false;
-    const lv = gumballLeverAt(st, p);
-    if (lv) { if (st.flipCD[p.id] <= 0) gumballUseLever(st, lv, p); }
-    else if (st.readyCD[p.id] <= 0) {
-      st.readyCD[p.id] = GUMBALL.readyCD;
-      st.calls[p.id] = { s: 'Ready!', col: PCOL[p.id], t: 0 };
-      st.lastReady = G.time;
-      Sfx.play('gumballReady', p.id);
-    }
-  }
-}
-
-/* ---------- help, hints, news ---------- */
-function gumballNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || GUMBALL.newsLife }; }
-function gumballPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); }
-function gumballHelpCheck(st) {
-  if (!st.goldPath && (st.bloopsRoom >= GUMBALL.goldPathBloops || st.noSortT >= GUMBALL.goldPathStuck)) {
-    st.goldPath = true; st.stats.helps++;
-    gumballNews(st, 'Gold path! The gold line shows where each gumball goes', true);
-    Sfx.play('gumballGold');
-  }
-  if (!st.slow && st.bloopsRoom >= GUMBALL.slowBloops) {
-    st.slow = true; st.stats.helps++;
-    gumballNews(st, 'Gold slow-mo! Gumballs roll slower in this machine', true, 4.6);
-    Sfx.play('gumballGold');
-  }
-}
-// show the "what to do next" hints? (always in Machine 1; later after a wait, a bloop of that colour, or gold path)
-function gumballHintsOn(st) {
-  if (st.k === 0 || st.goldPath || st.hintLatch > 0) return true;
-  return gumballHintsWant(st);
-}
-// (once on, they stay on for a while, so a hint doesn't vanish halfway through the gumball it was about)
-function gumballHintsWant(st) {
-  const col = st.queue[0];
-  if (st.waitT > GUMBALL.hintWait) return true;
-  return !!(col && st.colorBloops[col]) || st.balls.some(b => gumballLive(b) && st.colorBloops[b.col]);
-}
-
-/* ---------- the finish: machine clear, the jackpot, the gumball rain ---------- */
-function gumballCheckDone(st) {
-  if (st.phase !== 'play') return;
-  if (st.jack) return;
-  if (!st.cups.every(c => c.filled >= c.need) || st.balls.some(b => b.ph !== 'done')) return;
-  st.stats.roomT[st.k] = st.roomT;
-  if (st.M.jackpot) {
-    // the golden jackpot gumball: flick it into the gold star
-    const pu = st.cups.find(c => c.col === 'purple') || st.cups[st.cups.length - 1];
-    st.jack = { cup: { id: 'cup:jackpot', col: 'gold', x: pu.x, w: pu.w, need: 1, filled: 0, wob: 0, lid: 0, glow: 0, stack: [] }, t: 0 };
-    st.pc.F.outs[1] = 'cup:jackpot';
-    for (const c of st.cups) c.lid = Math.max(c.lid, 0.01);
-    st.queue = ['gold']; st.total = 1; st.sorted = 0;
-    gumballNews(st, 'JACKPOT gumball! Flick it into the gold star!', true, 5);
-    Sfx.play('gumballGold');
-    return;
-  }
-  st.phase = 'won'; st.winT = 0;
-  Sfx.play('gumballClear'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) confetti(GUMBALL.globe.x, GUMBALL.globe.y + 40);
-}
-function gumballJackpotWin(st) {
-  st.phase = 'rain'; st.winT = 0; st.stats.jackpot = true;
-  st.stats.roomT[st.k] = st.roomT;
-  Sfx.play('gumballJackpot'); rumble(0, 0.5, 0.8, 500); rumble(1, 0.5, 0.8, 500);
-  for (let i = 0; i < 60; i++) confetti(st.jack.cup.x, GUMBALL.cupMouth - 20);
-  // gumballs rain out of the globe all over the machine
-  const cols = ['red', 'blue', 'yellow', 'green', 'purple', 'gold'];
-  st.rain = [];
-  for (let i = 0; i < 150; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, s = 160 + Math.random() * 420;
-    st.rain.push({ x: GUMBALL.globe.x + (Math.random() - 0.5) * 60, y: GUMBALL.globe.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, col: cols[i % cols.length], d: Math.random() * 1.6, spin: Math.random() * 6, floor: 470 + Math.random() * 34, r: 7 + Math.random() * 4 });
-  }
-}
-function gumballRainStep(st, dt) {
-  for (const q of st.rain) {
-    if (q.d > 0) { q.d -= dt; continue; }
-    q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.spin += q.vx * dt / 8;
-    if (q.x < 10 || q.x > W - 10) { q.vx = -q.vx * 0.6; q.x = clamp(q.x, 10, W - 10); }
-    if (q.y > q.floor) { q.y = q.floor; q.vy = -Math.abs(q.vy) * 0.42; q.vx *= 0.7; if (Math.abs(q.vy) < 40) q.vy = 0; }
-  }
-}
-
-/* ---------- the tick (ownStep) ---------- */
-function gumballStep(st, dt) {
-  const ps = G.players, R = GUMBALL;
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.4);
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-  for (const k of [0, 1]) { const c = st.calls[k]; if (c && (c.t += dt) > 1.6) st.calls[k] = null; }
-  gumballFx(st, dt);
-  if (st.phase === 'won' || st.phase === 'rain') {
-    st.winT += dt;
-    for (const p of ps) { p.pendingAct = false; p.pendingJump = false; }
-    if (st.phase === 'rain') {
-      gumballRainStep(st, dt);
-      if (Math.floor(st.winT * 6) !== Math.floor((st.winT - dt) * 6) && st.winT < 3.5) confetti(80 + Math.random() * 800, 120 + Math.random() * 80);
-      for (const p of ps) if (p.id === st.keep && p.grounded && Math.floor(st.winT * 2.2) !== Math.floor((st.winT - dt) * 2.2)) { p.vy = -420; p.grounded = false; }
-      gumballKeeperIdle(st, ps[st.keep], dt);
-      if (st.winT >= R.rainT) levelClear();
-      return;
-    }
-    gumballKeeperIdle(st, ps[st.keep], dt);
-    if (st.winT < 1.2 && Math.floor(st.winT * 10) !== Math.floor((st.winT - dt) * 10)) confetti(R.globe.x + (Math.random() - 0.5) * 300, 240);
-    if (st.winT >= R.winHold) { const L = G.level; if (L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear(); }
-    return;
-  }
-  if (G.introT > R.introHold) {
-    for (const p of ps) { p.pendingAct = false; p.pendingJump = false; }
-    gumballCranker(st, ps[st.crank], 0); ps[st.crank].pendingAct = false;
-    return;
-  }
-  st.roomT += dt;
-  for (const k of [0, 1]) { st.callCD[k] -= dt; st.readyCD[k] -= dt; st.flipCD[k] -= dt; st.wrongCD[k] -= dt; }
-  st.crankCD = Math.max(0, st.crankCD - dt); st.crankT = Math.max(0, st.crankT - dt);
-  gumballCranker(st, ps[st.crank], dt);
-  gumballKeeper(st, ps[st.keep], dt);
-  // devices: trapdoors shut by themselves, the wheel and the belt keep moving, flaps swing
-  for (const pc of st.devs) {
-    if (pc.timed && pc.open > 0) { pc.open -= dt; if (pc.open <= 0) { pc.open = 0; pc.state = 0; Sfx.play('gumballShut'); } }
-    if (pc.t === 'spin') pc.rot += (pc.state ? 1 : -1) * R.spinW * dt * gumballSlowK(st);
-    if (pc.t === 'belt') pc.rot += (pc.state ? 1 : -1) * R.beltV * dt * gumballSlowK(st);
-  }
-  for (const b of st.balls) gumballBallStep(st, b, dt, null);
-  // a gumball that bounced back remembers it (so the next one of its colour isn't "right first time")
-  for (const b of st.balls) if (b.ph === 'done' && !b.right && !b.counted) { b.counted = true; st.backs[b.col] = (st.backs[b.col] || 0) + 1; }
-  st.balls = st.balls.filter(b => b.ph !== 'done');
-  // waiting with the board quiet: hints come on after a while; long with nothing sorted: gold path
-  const nd = gumballNeeds(st);
-  if (st.queue.length && nd.busy === 0) st.waitT += dt; else st.waitT = 0;
-  if (st.queue.length || st.balls.length) st.noSortT += dt;
-  st.hintLatch = gumballHintsWant(st) ? 8 : Math.max(0, st.hintLatch - dt);
-  gumballHelpCheck(st);
-  gumballCheckDone(st);
-}
-// the keeper during a celebration: physics only (hops of joy), no steering
-function gumballKeeperIdle(st, p, dt) {
-  const inp = p.input; p.input = NO_INPUT;
-  try { gumballKeeper(st, p, dt); } finally { p.input = inp; }
-  p.pendingAct = false;
-}
-function gumballFx(st, dt) {
-  const R = GUMBALL;
-  for (const pc of st.devs) {
-    const want = pc.t === 'flip' ? 0 : pc.state;
-    pc.anim = approach(pc.anim, want, dt * 6);
-    pc.hit = Math.max(0, pc.hit - dt * 3); pc.flick = Math.max(0, pc.flick - dt * 3);
-  }
-  for (const pc of Object.values(st.pc)) if (pc.t === 'bump' || pc.t === 'pegs') pc.hit = Math.max(0, pc.hit - dt * 4);
-  for (const c of st.cups) { c.wob = Math.max(0, c.wob - dt * 2.5); c.glow = Math.max(0, c.glow - dt * 1.5); if (c.lid > 0 && c.lid < 1) c.lid = Math.min(1, c.lid + dt * 3); }
-  if (st.jack) { st.jack.t += dt; const jc = st.jack.cup; jc.wob = Math.max(0, jc.wob - dt * 2.5); }
-  for (const lv of st.levers) {
-    lv.flash = Math.max(0, lv.flash - dt * 2.5);
-    const d = st.pc[lv.dev];
-    lv.tilt = approach(lv.tilt, d ? (d.t === 'flip' ? (d.flick > 0.4 ? 1 : 0) : d.timed ? (d.open > 0 ? 1 : 0) : d.state) : 0, dt * 7);
-    const kp = G.players[st.keep];
-    lv.near = approach(lv.near, gumballLeverAt(st, kp) === lv ? 1 : 0, dt * 6);
-  }
-  st.swapA = Math.max(0, st.swapA - dt * 4); st.nozAnim = Math.max(0, st.nozAnim - dt * 3);
-  st.crankRot += (st.crankT > 0 ? 1 : 0) * dt * (Math.PI * 2 / R.crankAnim);
-}
-
-/* ---------- drawing ---------- */
-let gumballBack = null;
-function gumballPaintBack(c, st, L) {
-  const R = GUMBALL, g = L.grid;
-  // the candy factory wall: pink and peach stripes, a frosting trim, lollipops
-  const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffc6e2'); gr.addColorStop(1, '#ffe9d2');
-  c.fillStyle = gr; c.fillRect(0, 0, W, H);
-  for (let x = 0; x < W; x += 48) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x, 0, 24, H); }
-  // a wafer wainscot along the lower wall with a cream rail on top
-  { const wy = 372;
-    c.fillStyle = '#f7c9a0'; c.fillRect(0, wy, W, 140);
-    c.strokeStyle = 'rgba(160,90,40,0.22)'; c.lineWidth = 1.5;
-    for (let x = 0; x < W; x += 14) { c.beginPath(); c.moveTo(x, wy + 10); c.lineTo(x, wy + 140); c.stroke(); }
-    for (let y = wy + 24; y < wy + 140; y += 14) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
-    c.fillStyle = '#fff3f8'; c.fillRect(0, wy - 4, W, 12); c.fillStyle = 'rgba(200,90,140,0.25)'; c.fillRect(0, wy + 6, W, 3);
-    c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, wy - 4, W, 2);
-    const sg = c.createLinearGradient(0, wy + 80, 0, wy + 140); sg.addColorStop(0, 'rgba(120,50,30,0)'); sg.addColorStop(1, 'rgba(120,50,30,0.18)'); c.fillStyle = sg; c.fillRect(0, wy + 80, W, 60);
-    // (rich props pass) each wafer cell gets a lit top-left lip, a sunken middle and a crumb now and then
-    for (let y = wy + 24; y < wy + 140; y += 14) for (let x = 0; x < W; x += 14) {
-      c.fillStyle = 'rgba(255,240,220,0.35)'; c.fillRect(x + 1, y + 1, 12, 1); c.fillRect(x + 1, y + 1, 1, 12);
-      c.fillStyle = 'rgba(160,90,40,0.12)'; c.fillRect(x + 3, y + 3, 9, 9);
-      if (CK.r(x, y) < 0.05) { c.fillStyle = 'rgba(170,100,50,0.5)'; c.beginPath(); c.arc(x + 7, y + 8, 1.6, 0, Math.PI * 2); c.fill(); }
-    } }
-  // cotton candy clouds high up the wall
-  for (const [x, y, s] of [[60, 56, 1], [880, 50, 0.9], [130, 150, 0.7], [840, 160, 0.8]]) {
-    c.fillStyle = 'rgba(255,255,255,0.55)';
-    for (const [dx, dy, r] of [[0, 0, 16], [16, -8, 20], [36, 0, 15], [18, 6, 16]]) { c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); c.fill(); }
-  }
-  // lollipops planted along the floor
-  for (const [x, col, h] of [[30, '#ff7eb6', 60], [150, '#7fd8ff', 46], [810, '#b98cff', 52], [935, '#ffd23f', 64]]) {
-    c.fillStyle = 'rgba(90,30,50,0.2)'; c.beginPath(); c.ellipse(x, 511, 10, 3, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#e6dce6'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 1, 510); c.lineTo(x + 1, 510 - h); c.stroke();
-    c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x - 0.5, 510); c.lineTo(x - 0.5, 510 - h); c.stroke();
-    c.fillStyle = col; c.beginPath(); c.arc(x, 510 - h - 12, 14, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(80,20,60,0.35)'; c.lineWidth = 2; c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2.5; c.beginPath(); for (let a = 0; a < 9; a += 0.25) { const rr = a * 1.5; c.lineTo(x + Math.cos(a) * rr, 510 - h - 12 + Math.sin(a) * rr); } c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(x - 6, 510 - h - 18, 4, 2.5, -0.6, 0, Math.PI * 2); c.fill();
-  }
-  // the machine: a big cherry-red frame around the glass board, standing over the walkway on candy-cane legs
-  const X0 = 180, X1 = 780;
-  c.fillStyle = 'rgba(80,20,50,0.18)'; c.beginPath(); c.roundRect ? c.roundRect(X0 + 6, 116, X1 - X0, 348, 26) : c.rect(X0 + 6, 116, X1 - X0, 348); c.fill();
-  c.fillStyle = '#e8384f'; c.beginPath(); c.roundRect ? c.roundRect(X0, 110, X1 - X0, 348, 26) : c.rect(X0, 110, X1 - X0, 348); c.fill();
-  c.fillStyle = '#ff6b7f'; c.fillRect(X0 + 6, 116, 10, 330); c.fillRect(X1 - 16, 116, 10, 330);
-  // the frame's lit top lip, a darker foot, an outline and four shiny bolts
-  c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.roundRect ? c.roundRect(X0 + 20, 113, X1 - X0 - 40, 4, 2) : c.rect(X0 + 20, 113, X1 - X0 - 40, 4); c.fill();
-  c.fillStyle = 'rgba(110,10,30,0.25)'; c.fillRect(X0 + 16, 446, X1 - X0 - 32, 10);
-  c.strokeStyle = '#a81f35'; c.lineWidth = 2.5; c.beginPath(); c.roundRect ? c.roundRect(X0, 110, X1 - X0, 348, 26) : c.rect(X0, 110, X1 - X0, 348); c.stroke();
-  for (const [bx, by] of [[X0 + 22, 128], [X1 - 22, 128], [X0 + 22, 440], [X1 - 22, 440]]) { c.fillStyle = '#b8bcd6'; c.beginPath(); c.arc(bx, by, 4.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(bx - 1.3, by - 1.3, 1.6, 0, Math.PI * 2); c.fill(); }
-  // glass board
-  const gb = c.createLinearGradient(0, R.boardY0, 0, 452); gb.addColorStop(0, '#fff6fb'); gb.addColorStop(1, '#ffe3f0');
-  c.fillStyle = gb; c.beginPath(); c.roundRect ? c.roundRect(R.boardX0, R.boardY0, R.boardX1 - R.boardX0, 452 - R.boardY0 + 6, 14) : c.rect(R.boardX0, R.boardY0, R.boardX1 - R.boardX0, 256); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.moveTo(R.boardX0 + 20, R.boardY0 + 6); c.lineTo(R.boardX0 + 70, R.boardY0 + 6); c.lineTo(R.boardX0 + 20, R.boardY0 + 120); c.closePath(); c.fill();
-  // little candy dots on the frame
-  for (let y = 130; y < 450; y += 26) for (const x of [X0 + 11, X1 - 11]) { c.fillStyle = ['#fff3a8', '#bdf5ff', '#ffd1ec'][(y / 26) % 3 | 0]; c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill(); }
-  // legs over the walkway (an arch)
-  for (const x of [X0 + 2, X1 - 30]) {
-    c.fillStyle = '#fff'; c.fillRect(x, 452, 28, 58);
-    c.save(); c.beginPath(); c.rect(x, 452, 28, 58); c.clip();
-    c.strokeStyle = '#ff4f6d'; c.lineWidth = 7; for (let k = -2; k < 6; k++) { c.beginPath(); c.moveTo(x - 10, 452 + k * 16); c.lineTo(x + 40, 452 + k * 16 + 24); c.stroke(); }
-    c.restore();
-  }
-  // the static rails (devices are drawn live)
-  for (const pc of Object.values(st.pc)) if (pc.t === 'ramp') gumballRail(c, pc.pts, st.M.rail);
-  for (const pc of Object.values(st.pc)) if (pc.t === 'pegs') gumballPegField(c, pc);
-  for (const pc of Object.values(st.pc)) if (pc.funnel) {
-    c.fillStyle = st.M.rail[0]; c.strokeStyle = 'rgba(90,30,60,0.55)'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(pc.x - 30, pc.y - 26); c.lineTo(pc.x - 7, pc.y - 4); c.lineTo(pc.x - 11, pc.y); c.lineTo(pc.x - 34, pc.y - 22); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(pc.x + 30, pc.y - 26); c.lineTo(pc.x + 7, pc.y - 4); c.lineTo(pc.x + 11, pc.y); c.lineTo(pc.x + 34, pc.y - 22); c.closePath(); c.fill(); c.stroke();
-  }
-  // the tray under the head, with a little stop at every chute
-  const cx0 = Math.min(...st.M.chutes.map(q => q.x)) - 26, cx1 = Math.max(...st.M.chutes.map(q => q.x)) + 26;
-  c.fillStyle = '#c9cbe0'; c.beginPath(); c.roundRect ? c.roundRect(Math.min(cx0, 440), R.trayY + R.r - 2, Math.max(cx1, 520) - Math.min(cx0, 440), 8, 4) : c.rect(cx0, R.trayY + 8, cx1 - cx0, 8); c.fill();
-  c.fillStyle = '#8e90b0'; c.fillRect(Math.min(cx0, 440), R.trayY + R.r + 4, Math.max(cx1, 520) - Math.min(cx0, 440), 2);
-  st.M.chutes.forEach((q, i) => { c.fillStyle = 'rgba(90,30,60,0.35)'; c.beginPath(); c.arc(q.x, R.trayY + R.r + 14, 3, 0, Math.PI * 2); c.fill(); if (st.M.chutes.length > 1) { c.fillStyle = 'rgba(90,30,60,0.55)'; c.font = '700 10px "Atkinson Hyperlegible", sans-serif'; c.textAlign = 'center'; c.fillText(String(i + 1), q.x, R.trayY + R.r + 26); } });
-  // the side ledges: wafer biscuits with pink cream (one-way planks), and the floor: chocolate with frosting
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    const ch = g[r][cc], x = cc * T, y = r * T;
-    if (ch === '=') {
-      c.fillStyle = 'rgba(120,40,60,0.15)'; c.fillRect(x, y + 11, T, 5);
-      c.fillStyle = '#e7b06c'; c.fillRect(x, y, T, 11); c.fillStyle = '#ffd1ec'; c.fillRect(x, y + 4, T, 3);
-      c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x, y, T, 1.5); c.fillStyle = 'rgba(140,80,30,0.3)'; c.fillRect(x, y + 9.5, T, 1.5);
-      c.strokeStyle = 'rgba(140,80,30,0.45)'; c.lineWidth = 1; for (let k = 4; k < T; k += 7) { c.beginPath(); c.moveTo(x + k, y + 1); c.lineTo(x + k, y + 10); c.stroke(); }
-      if (g[r][cc - 1] !== '=') { c.fillStyle = '#c98c4a'; c.fillRect(x, y, 3, 11); }
-      if (g[r][cc + 1] !== '=') { c.fillStyle = '#c98c4a'; c.fillRect(x + T - 3, y, 3, 11); }
-    } else if (ch === '#' && r >= ROWS - 1) {
-      c.fillStyle = C.stone; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-      if (r > 0 && g[r - 1][cc] !== '#') { c.fillStyle = C.grassDark; c.fillRect(x, y, T, 8); c.fillStyle = C.grass; c.fillRect(x, y, T, 5); c.fillStyle = ['#ff7eb6', '#7fd8ff', '#ffd23f', '#9cf2b8'][(cc * 7) % 4]; c.fillRect(x + 6 + (cc % 3) * 5, y + 1, 4, 2); }
-    }
-  }
-  CK.on(c, () => gumballBackDetail(st, L));
-  // the head and the globe are drawn live (the crank turns, the gumballs show what is left)
-}
-// (rich props pass, Nov 2026) extra detail painted once into the cached back: wafer cells with a lit lip, the
-// machine frame's trim, panel seams and rivets, shaded candy-cane legs, waffle-textured ledges with cream oozing out
-// of the ends, and a chocolate floor of squares under a dripping frosting edge with sprinkles
-function gumballBackDetail(st, L) {
-  const g = L.grid, X0 = 180, X1 = 780;
-  // the frame: a chrome trim inside the red, a seam and a row of little rivets along the top and bottom
-  ctx.strokeStyle = 'rgba(255,220,226,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(X0 + 26, 140, X1 - X0 - 52, 302, 14) : ctx.rect(X0 + 26, 140, X1 - X0 - 52, 302); ctx.stroke();
-  ctx.strokeStyle = 'rgba(110,10,30,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X0 + 4, 300); ctx.lineTo(X0 + 26, 300); ctx.moveTo(X1 - 26, 300); ctx.lineTo(X1 - 4, 300); ctx.stroke();
-  for (let x = X0 + 44; x < X1 - 40; x += 32) for (const y of [122, 449]) {
-    ctx.fillStyle = '#a81f35'; circle(x + 0.5, y + 0.6, 2); ctx.fill(); ctx.fillStyle = '#ff9aa8'; circle(x, y, 1.6); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(110,10,30,0.22)'; ctx.fillRect(X1 - 24, 130, 6, 310);
-  // the candy-cane legs: a lit left edge, a shaded right edge, a cap and a foot
-  for (const x of [X0 + 2, X1 - 30]) {
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 1, 452, 3, 58);
-    ctx.fillStyle = 'rgba(110,10,40,0.25)'; ctx.fillRect(x + 21, 452, 7, 58);
-    ctx.fillStyle = '#a81f35'; ctx.fillRect(x - 2, 452, 32, 5); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x - 2, 452, 32, 1.2);
-    ctx.fillStyle = '#c42a43'; rr(x - 3, 504, 34, 7, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 1, 504.5, 30, 1.2);
-  }
-  // the cranker's tray rail posts and the board's glass edge
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(GUMBALL.boardX0 + 14, GUMBALL.boardY0 + 1.5); ctx.lineTo(GUMBALL.boardX1 - 14, GUMBALL.boardY0 + 1.5); ctx.stroke();
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    const ch = g[r][cc], x = cc * T, y = r * T;
-    if (ch === '=') {
-      // a waffle cross-hatch on the wafer halves, crumbs underneath
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, T, 4); ctx.rect(x, y + 7, T, 3); ctx.clip();
-      ctx.strokeStyle = 'rgba(140,80,30,0.3)'; ctx.lineWidth = 0.8; ctx.beginPath();
-      for (let k = -12; k < T + 12; k += 5) { ctx.moveTo(x + k, y); ctx.lineTo(x + k + 10, y + 11); ctx.moveTo(x + k + 10, y); ctx.lineTo(x + k, y + 11); }
-      ctx.stroke(); ctx.restore();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x, y + 4, T, 1);
-      if (CK.r(cc, r) < 0.35) { ctx.fillStyle = 'rgba(200,140,80,0.6)'; circle(x + 8 + CK.r(r, cc) * 16, y + 14, 1.2); ctx.fill(); }
-      for (const [side, open] of [[0, g[r][cc - 1] !== '='], [1, g[r][cc + 1] !== '=']]) {
-        if (!open) continue;
-        // pink cream bulging out of the end
-        const ex = side ? x + T - 1 : x + 1;
-        ctx.fillStyle = '#ffd1ec'; ctx.beginPath(); ctx.ellipse(ex, y + 5.5, 3, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(ex - 1.5, y + 4, 2, 1);
-      }
-    } else if (ch === '#' && r >= ROWS - 1) {
-      // chocolate squares below a frosting edge
-      const top = r > 0 && g[r - 1][cc] !== '#', y0 = top ? y + 8 : y;
-      for (let sx = 0; sx < T; sx += T / 2) {
-        ctx.fillStyle = 'rgba(255,220,200,0.18)'; ctx.fillRect(x + sx + 2, y0 + 3, T / 2 - 4, 1.2); ctx.fillRect(x + sx + 2, y0 + 3, 1.2, T - (y0 - y) - 5);
-        ctx.fillStyle = 'rgba(30,10,5,0.25)'; ctx.fillRect(x + sx + 2, y + T - 3, T / 2 - 4, 1.2); ctx.fillRect(x + sx + T / 2 - 3, y0 + 3, 1.2, T - (y0 - y) - 5);
-      }
-      if (top) {
-        ctx.fillStyle = C.grass;
-        const d1 = 4 + CK.r(cc, 1) * 6, d2 = 3 + CK.r(cc, 2) * 5;
-        ctx.beginPath(); ctx.ellipse(x + 9, y + 7, 3.2, d1, 0, 0, Math.PI); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(x + 24, y + 7, 2.6, d2, 0, 0, Math.PI); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(x, y, T, 1.3);
-        const sp = ['#ff7eb6', '#7fd8ff', '#ffd23f', '#9cf2b8'];
-        for (let k = 0; k < 3; k++) { const h = CK.r(cc * 3 + k, r); ctx.save(); ctx.translate(x + 4 + h * (T - 8), y + 2.5 + (k % 2)); ctx.rotate(h * 6); ctx.fillStyle = sp[(cc + k) % 4]; ctx.fillRect(-2, -0.8, 4, 1.6); ctx.restore(); }
-      }
-    }
-  }
-}
-// a candy rail under a gumball's centre line
-function gumballRail(c, pts, cols) {
-  const off = GUMBALL.r + 3;
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  const path = () => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y + off) : c.moveTo(x, y + off))); };
-  c.strokeStyle = 'rgba(90,30,60,0.5)'; c.lineWidth = 9; path(); c.stroke();
-  c.strokeStyle = cols[0]; c.lineWidth = 6; path(); c.stroke();
-  c.setLineDash([5, 6]); c.strokeStyle = cols[1]; c.lineWidth = 3; path(); c.stroke(); c.setLineDash([]);
-  // little posts holding the rail to the glass
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.floor(Math.hypot(x1 - x0, y1 - y0) / 60);
-    for (let k = 1; k <= n; k++) { const u = k / (n + 1); c.fillStyle = 'rgba(90,30,60,0.25)'; c.fillRect(x0 + (x1 - x0) * u - 1.5, y0 + (y1 - y0) * u + off + 3, 3, 8); }
-  }
-  c.lineCap = 'butt';
-}
-function gumballPegField(c, pc) {
-  const n = pc.rows || 3;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n, y = pc.y + (pc.y2 - pc.y) * u + 9, cx = pc.x + (pc.x2 - pc.x) * u, wd = (pc.w || 40) * (1 - u * 0.4) + 16;
-    for (let k = -1; k <= 1; k += (i % 2 ? 2 : 1)) {
-      const x = cx + k * wd / 2;
-      c.fillStyle = 'rgba(90,30,60,0.3)'; c.beginPath(); c.arc(x, y + 1.5, 4.5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = ['#ff7eb6', '#7fd8ff', '#ffd23f'][(i + k + 3) % 3]; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.arc(x - 1.2, y - 1.2, 1.4, 0, Math.PI * 2); c.fill();
-    }
-  }
-}
-function gumballDrawBack(st) {
-  const L = G.level, cw = canvas.width, ch = canvas.height;
-  try {
-    if (!gumballBack || gumballBack.L !== L || gumballBack.cv.width !== cw || gumballBack.cv.height !== ch) {
-      const cv = (gumballBack && gumballBack.cv) || document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      const c = cv.getContext('2d');
-      c.setTransform(cw / W, 0, 0, ch / H, 0, 0); c.clearRect(0, 0, W, H);
-      gumballPaintBack(c, st, L);
-      gumballBack = { cv, L };
-    }
-    ctx.drawImage(gumballBack.cv, 0, 0, W, H);
-  } catch (e) { gumballBack = null; gumballPaintBack(ctx, st, L); }
-}
-// a gumball: its colour, its own pattern (so colours never have to be told apart by colour alone) and a shine
-function gumballDrawBall(x, y, r, col, rot, alpha) {
-  const c = GUMBALL_COL[col] || GUMBALL_COL.red;
-  ctx.save();
-  if (alpha != null) ctx.globalAlpha *= alpha;
-  ctx.fillStyle = c.fill; circle(x, y, r); ctx.fill();
-  ctx.save(); circle(x, y, r); ctx.clip();
-  ctx.translate(x, y); ctx.rotate(rot || 0);
-  gumballPattern(c.pat, r, 'rgba(255,255,255,0.88)');
-  ctx.restore();
-  ctx.strokeStyle = c.dark; ctx.lineWidth = Math.max(1.2, r * 0.16); circle(x, y, r); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.3, r * 0.18, -0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// a pattern centred on 0,0 (the canvas already translated), size r
-function gumballPattern(pat, r, col) {
-  ctx.fillStyle = col; ctx.strokeStyle = col;
-  if (pat === 'stripes') { ctx.fillRect(-r, -r * 0.62, r * 2, r * 0.32); ctx.fillRect(-r, r * 0.22, r * 2, r * 0.32); }
-  else if (pat === 'dots') { for (const [dx, dy] of [[-0.42, -0.35], [0.4, -0.3], [-0.1, 0.42], [0.5, 0.45], [-0.62, 0.3]]) { circle(dx * r, dy * r, r * 0.18); ctx.fill(); } }
-  else if (pat === 'star') gumballStar(0, 0, r * 0.62, true);
-  else if (pat === 'swirl') { ctx.lineWidth = Math.max(1.4, r * 0.2); ctx.lineCap = 'round'; ctx.beginPath(); for (let a = 0; a < 10.5; a += 0.3) { const rr = a / 10.5 * r * 0.78; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.stroke(); ctx.lineCap = 'butt'; }
-  else if (pat === 'heart') gumballHeart(0, r * 0.08, r * 0.55, true);
-  else if (pat === 'shine') { gumballStar(0, 0, r * 0.7, true); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(r * 0.5, -r * 0.5, r * 0.16); ctx.fill(); }
-}
-function gumballStar(x, y, r, fill) {
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rad = k % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
-  ctx.closePath(); if (fill) ctx.fill(); else ctx.stroke();
-}
-function gumballHeart(x, y, s, fill) {
-  ctx.beginPath(); ctx.moveTo(x, y + s * 0.9);
-  ctx.bezierCurveTo(x - s * 1.4, y - s * 0.1, x - s * 0.7, y - s * 1.2, x, y - s * 0.45);
-  ctx.bezierCurveTo(x + s * 0.7, y - s * 1.2, x + s * 1.4, y - s * 0.1, x, y + s * 0.9);
-  ctx.closePath(); if (fill) ctx.fill(); else ctx.stroke();
-}
-// a lever's picture (white on a chocolate disc), the same on its device
-function gumballIcon(x, y, r, kind, ring) {
-  ctx.fillStyle = '#4a2a3a'; circle(x, y, r); ctx.fill();
-  ctx.strokeStyle = ring || '#fff3d6'; ctx.lineWidth = Math.max(1.5, r * 0.18); circle(x, y, r); ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  const s = r * 0.62;
-  if (kind === 'star') gumballStar(x, y + s * 0.05, s, true);
-  else if (kind === 'heart') gumballHeart(x, y + s * 0.05, s * 0.85, true);
-  else if (kind === 'moon') { ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4a2a3a'; ctx.beginPath(); ctx.arc(x + s * 0.45, y - s * 0.3, s * 0.8, 0, Math.PI * 2); ctx.fill(); }
-  else if (kind === 'leaf') { ctx.beginPath(); ctx.moveTo(x - s, y + s * 0.6); ctx.quadraticCurveTo(x - s * 0.9, y - s, x + s, y - s * 0.7); ctx.quadraticCurveTo(x + s * 0.6, y + s * 0.9, x - s, y + s * 0.6); ctx.fill(); ctx.strokeStyle = '#4a2a3a'; ctx.lineWidth = Math.max(1, r * 0.1); ctx.beginPath(); ctx.moveTo(x - s * 0.8, y + s * 0.45); ctx.lineTo(x + s * 0.5, y - s * 0.4); ctx.stroke(); }
-}
-// the globe full of what is left, the head with the next-gumballs window, the crank and the nozzle
-function gumballDrawHead(st, t) {
-  const R = GUMBALL, gl = R.globe, h = R.head;
-  // the globe: glass, gumballs inside (the colours still to come), a cap and a knob
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; circle(gl.x, gl.y, gl.r); ctx.fill();
-  ctx.save(); circle(gl.x, gl.y, gl.r - 2); ctx.clip();
-  const left = st.queue.length;
-  const n = Math.min(26, left * 2 + (st.jack ? 0 : 2));
-  for (let i = 0; i < n; i++) {
-    const col = st.queue[i % Math.max(1, left)] || 'gold', row = Math.floor(i / 6), k = i % 6;
-    const x = gl.x - 40 + k * 16 + (row % 2) * 8 + Math.sin(i * 2.3) * 2, y = gl.y + gl.r - 12 - row * 13;
-    gumballDrawBall(x, y, 8, col, i * 1.3);
-  }
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(120,60,90,0.45)'; ctx.lineWidth = 2.5; circle(gl.x, gl.y, gl.r); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(gl.x - 22, gl.y - 26, 14, 8, -0.7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e8384f'; ctx.beginPath(); ctx.ellipse(gl.x, gl.y - gl.r + 4, 24, 8, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#e8384f'; circle(gl.x, gl.y - gl.r - 2, 7); ctx.fill(); ctx.fillStyle = '#ff8a9b'; circle(gl.x - 2, gl.y - gl.r - 4, 2.5); ctx.fill();
-  // the head
-  ctx.fillStyle = '#e8384f'; rr(h.x0, h.y0, h.x1 - h.x0, h.y1 - h.y0, 16); ctx.fill();
-  ctx.fillStyle = '#c42639'; rr(h.x0, h.y1 - 12, h.x1 - h.x0, 12, 6); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(h.x0 + 6, h.y0 + 4, h.x1 - h.x0 - 12, 6, 3); ctx.fill();
-  // the window: the next three gumballs (the first one bigger)
-  const wx0 = 426, wy0 = 128, ww = 108, wh = 34;
-  ctx.fillStyle = '#4a2a3a'; rr(wx0 - 3, wy0 - 3, ww + 6, wh + 6, 12); ctx.fill();
-  ctx.fillStyle = '#fff6fb'; rr(wx0, wy0, ww, wh, 10); ctx.fill();
-  const slots = [[448, 145, 13], [484, 147, 10], [512, 147, 10]];
-  for (let i = 0; i < 3; i++) {
-    const col = st.queue[i];
-    if (!col) { ctx.strokeStyle = 'rgba(120,60,90,0.25)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; circle(slots[i][0], slots[i][1], slots[i][2] - 1); ctx.stroke(); ctx.setLineDash([]); continue; }
-    let [x, y, r] = slots[i];
-    if (st.swapA > 0 && i < 2) { const o = slots[1 - i], u = st.swapA; x += (o[0] - x) * u; y += (o[1] - y) * u - Math.sin(u * Math.PI) * 10 * (i ? -1 : 1); r += (o[2] - r) * u; }
-    gumballDrawBall(x, y, r, col, 0);
-  }
-  text('NEXT', 448, 172, 9, '#fff3d6', 'center', 'body');
-  // the crank: a hub and a handle that turns
-  const cx = R.crankX, cy = R.crankY, a = st.crankRot;
-  ctx.fillStyle = '#c9cbe0'; circle(cx, cy, 13); ctx.fill(); ctx.strokeStyle = '#8e90b0'; ctx.lineWidth = 2; circle(cx, cy, 13); ctx.stroke();
-  const hx = cx + Math.cos(a - Math.PI / 2) * 18, hy = cy + Math.sin(a - Math.PI / 2) * 18;
-  ctx.strokeStyle = '#8e90b0'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = PCOL[st.crank]; circle(hx, hy, 6); ctx.fill(); ctx.strokeStyle = PDARK[st.crank]; ctx.lineWidth = 2; circle(hx, hy, 6); ctx.stroke();
-  // the cranker's little stand
-  ctx.fillStyle = '#e7b06c'; rr(R.crankerX - 26, R.crankerFeet, 52, 9, 4); ctx.fill(); ctx.fillStyle = '#ffd1ec'; ctx.fillRect(R.crankerX - 26, R.crankerFeet + 3, 52, 2.5);
-  // the nozzle on the tray
-  const nx = st.nozX, ny = R.trayY + R.r + 2, bob = st.nozAnim * Math.sin(st.nozAnim * 12) * 2;
-  ctx.fillStyle = '#4a2a3a'; ctx.beginPath(); ctx.moveTo(nx - 15, ny - 2 + bob); ctx.lineTo(nx + 15, ny - 2 + bob); ctx.lineTo(nx + 6, ny + 12 + bob); ctx.lineTo(nx - 6, ny + 12 + bob); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PCOL[st.crank]; ctx.beginPath(); ctx.moveTo(nx - 12, ny + bob); ctx.lineTo(nx + 12, ny + bob); ctx.lineTo(nx + 5, ny + 10 + bob); ctx.lineTo(nx - 5, ny + 10 + bob); ctx.closePath(); ctx.fill();
-  // the mouth under the head where gumballs come out
-  ctx.fillStyle = '#4a2a3a'; rr(R.mouthX - 13, h.y1 - 6, 26, 10, 5); ctx.fill();
-}
-// one device, with its lever's picture on it
-function gumballDrawDevice(st, pc, t) {
-  const R = GUMBALL, rail = st.M.rail, icon = pc.icon || 'star', near = (st.levers.find(l => l.dev === pc.id) || {}).near || 0;
-  const ring = near > 0.05 ? C.gold : null, glow = Math.max(pc.hit, near * 0.6);
-  if (glow > 0.02) { ctx.save(); ctx.globalAlpha = 0.35 * glow; ctx.fillStyle = C.gold; circle(pc.t === 'belt' ? (pc.x0 + pc.x1) / 2 : pc.x, pc.y + 4, pc.t === 'spin' ? pc.r + 22 : 26); ctx.fill(); ctx.restore(); }
-  if (pc.t === 'gate' && !pc.timed) {
-    // a flap gate: a candy paddle that points the way the gumball will go
-    const ang = (-1 + 2 * pc.anim) * 0.85, len = 30;
-    ctx.save(); ctx.translate(pc.x, pc.y + R.r + 2); ctx.rotate(ang);
-    ctx.fillStyle = 'rgba(90,30,60,0.5)'; rr(-5.5, -2, 11, len + 4, 5.5); ctx.fill();
-    ctx.fillStyle = rail[0]; rr(-4, 0, 8, len, 4); ctx.fill();
-    ctx.fillStyle = rail[1]; ctx.fillRect(-1.5, 5, 3, len - 10);
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(-6, len - 2); ctx.lineTo(6, len - 2); ctx.lineTo(0, len + 7); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    gumballIcon(pc.x, pc.y + R.r + 2, 9, icon, ring);
-  } else if (pc.timed) {
-    // a trapdoor in the rail: shut, or swung open with a countdown ring
-    const open = pc.open > 0 ? 1 : 0, a = pc.anim * 1.25, y = pc.y + R.r + 3;
-    ctx.save(); ctx.translate(pc.x - 16, y); ctx.rotate(a);
-    ctx.fillStyle = 'rgba(90,30,60,0.5)'; rr(-1, -4.5, 34, 9, 4.5); ctx.fill();
-    ctx.fillStyle = open ? '#fff3a8' : rail[0]; rr(0, -3, 32, 6, 3); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = 'rgba(90,30,60,0.6)'; circle(pc.x - 16, y, 3); ctx.fill();
-    const ix = pc.x, iy = pc.y - 30;
-    gumballIcon(ix, iy, 9, icon, ring);
-    if (open) {
-      const f = clamp(pc.open / (R.openT / gumballSlowK(st)), 0, 1);
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ix, iy, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
-    }
-    text(open ? 'OPEN' : 'SHUT', ix, iy - 18, 9, open ? '#b9850f' : 'rgba(90,30,60,0.6)', 'center', 'body');
-  } else if (pc.t === 'see') {
-    // a seesaw plank on a pivot
-    const ang = (-1 + 2 * pc.anim) * R.seeTilt, L0 = R.seeLen + 8;
-    ctx.fillStyle = 'rgba(90,30,60,0.55)'; ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(pc.x - 11, pc.y + 20); ctx.lineTo(pc.x + 11, pc.y + 20); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.translate(pc.x, pc.y); ctx.rotate(ang);
-    ctx.fillStyle = 'rgba(90,30,60,0.5)'; rr(-L0 - 1, -5, 2 * L0 + 2, 10, 5); ctx.fill();
-    ctx.fillStyle = rail[0]; rr(-L0, -4, 2 * L0, 8, 4); ctx.fill();
-    ctx.fillStyle = rail[1]; for (let k = -L0 + 6; k < L0 - 4; k += 12) ctx.fillRect(k, -1.5, 6, 3);
-    ctx.fillStyle = rail[0]; rr(-L0, -12, 5, 10, 2); ctx.fill(); rr(L0 - 5, -12, 5, 10, 2); ctx.fill();
-    ctx.restore();
-    gumballIcon(pc.x, pc.y + 16, 8, icon, ring);
-    // which way it will tip the next gumball
-    const d = pc.state ? 1 : -1;
-    ctx.fillStyle = 'rgba(185,133,15,0.8)'; ctx.beginPath(); ctx.moveTo(pc.x + d * 40, pc.y + 30); ctx.lineTo(pc.x + d * 30, pc.y + 25); ctx.lineTo(pc.x + d * 30, pc.y + 35); ctx.closePath(); ctx.fill();
-  } else if (pc.t === 'spin') {
-    // the spinner wheel: candy spokes and little cups, turning left or right
-    ctx.save(); ctx.translate(pc.x, pc.y); ctx.rotate(pc.rot);
-    ctx.fillStyle = 'rgba(90,30,60,0.35)'; circle(0, 2, pc.r + 3); ctx.fill();
-    ctx.fillStyle = '#fff'; circle(0, 0, pc.r); ctx.fill();
-    for (let k = 0; k < 6; k++) { ctx.fillStyle = k % 2 ? rail[0] : '#ff9ccf'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, pc.r, k * Math.PI / 3, (k + 1) * Math.PI / 3); ctx.closePath(); ctx.fill(); }
-    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; ctx.fillStyle = '#4a2a3a'; circle(Math.cos(a) * (pc.r + 1), Math.sin(a) * (pc.r + 1), 3); ctx.fill(); }
-    ctx.restore();
-    gumballIcon(pc.x, pc.y, 10, icon, ring);
-    // a curved arrow for the way it spins
-    const d = pc.state ? 1 : -1, r2 = pc.r + 16;
-    ctx.strokeStyle = 'rgba(185,133,15,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pc.x, pc.y, r2, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.stroke();
-    const ea = -Math.PI / 2 + d * 0.5, ex = pc.x + Math.cos(ea) * r2, ey = pc.y + Math.sin(ea) * r2;
-    ctx.fillStyle = 'rgba(185,133,15,0.95)'; ctx.beginPath(); ctx.moveTo(ex + d * 6, ey + 3); ctx.lineTo(ex - d * 3, ey - 6); ctx.lineTo(ex - d * 3, ey + 7); ctx.closePath(); ctx.fill();
-  } else if (pc.t === 'belt') {
-    // a little conveyor belt: rollers and moving chevrons
-    const x0 = pc.x0 - 6, x1 = pc.x1 + 6, y = pc.y + R.r + 2;
-    ctx.fillStyle = 'rgba(90,30,60,0.55)'; rr(x0 - 2, y - 2, x1 - x0 + 4, 16, 8); ctx.fill();
-    ctx.fillStyle = '#4a2a3a'; rr(x0, y, x1 - x0, 12, 6); ctx.fill();
-    ctx.save(); ctx.beginPath(); rr(x0, y, x1 - x0, 12, 6); ctx.clip();
-    const d = pc.state ? 1 : -1, off = ((pc.rot % 18) + 18) % 18;
-    ctx.strokeStyle = rail[0]; ctx.lineWidth = 2.5;
-    for (let x = x0 - 18 + off; x < x1 + 18; x += 18) { ctx.beginPath(); ctx.moveTo(x - d * 4, y + 2); ctx.lineTo(x + d * 2, y + 6); ctx.lineTo(x - d * 4, y + 10); ctx.stroke(); }
-    ctx.restore();
-    for (const x of [x0 + 6, x1 - 6]) { ctx.fillStyle = '#c9cbe0'; circle(x, y + 6, 4); ctx.fill(); }
-    gumballIcon((x0 + x1) / 2, y + 26, 9, icon, ring);
-    ctx.fillStyle = 'rgba(185,133,15,0.9)'; const ax = (x0 + x1) / 2 + d * 22; ctx.beginPath(); ctx.moveTo(ax + d * 8, y + 26); ctx.lineTo(ax, y + 20); ctx.lineTo(ax, y + 32); ctx.closePath(); ctx.fill();
-  } else if (pc.t === 'flip') {
-    // a pinball flipper with a cradle: it kicks up when flicked
-    const ang = -0.35 - pc.flick * 0.9;
-    ctx.fillStyle = 'rgba(90,30,60,0.35)'; ctx.beginPath(); ctx.arc(pc.x, pc.y + R.r + 2, 16, 0, Math.PI); ctx.fill();
-    ctx.save(); ctx.translate(pc.x - 18, pc.y + R.r + 6); ctx.rotate(ang);
-    ctx.fillStyle = 'rgba(90,30,60,0.5)'; rr(-2, -6, 42, 12, 6); ctx.fill();
-    ctx.fillStyle = '#fff'; rr(0, -5, 38, 10, 5); ctx.fill();
-    ctx.fillStyle = rail[0]; rr(0, -5, 12, 10, 5); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#4a2a3a'; circle(pc.x - 18, pc.y + R.r + 6, 4); ctx.fill();
-    gumballIcon(pc.x + 2, pc.y + 38, 9, icon, ring);
-    const b = st.balls.find(q => q.ph === 'rest' && q.piece === pc.id);
-    if (b) {
-      // how long the gumball still waits
-      const f = clamp(1 - b.t / R.restT, 0, 1);
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pc.x, pc.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
-    }
-  }
-}
-function gumballDrawBumpers(st, t) {
-  for (const pc of Object.values(st.pc)) {
-    if (pc.t !== 'bump') continue;
-    // a bouncy marshmallow pillow (flat and mint, so it never looks like a gumball), squashed when hit
-    const sq = 1 + pc.hit * 0.3;
-    ctx.fillStyle = 'rgba(90,30,60,0.25)'; rr(pc.x - 16, pc.y + GUMBALL.r + 4, 32, 14, 7); ctx.fill();
-    ctx.save(); ctx.translate(pc.x, pc.y + GUMBALL.r + 7); ctx.scale(sq, 1 / sq);
-    ctx.fillStyle = '#4a2a3a'; rr(-16, -7.5, 32, 15, 7.5); ctx.fill();
-    ctx.fillStyle = '#7fe8cf'; rr(-14, -6, 28, 12, 6); ctx.fill();
-    ctx.fillStyle = '#ffffff'; for (const dx of [-8, 0, 8]) { ctx.beginPath(); ctx.arc(dx, 0.5, 2.2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; rr(-10, -4.5, 12, 2.5, 1.2); ctx.fill();
-    ctx.restore();
-  }
-}
-// a cup (a glass jar) with its colour, its pattern on the label, the gumballs in it and a lid when it is full
-function gumballDrawCup(st, c, t) {
-  const R = GUMBALL, col = GUMBALL_COL[c.col], x0 = c.x - c.w / 2, y0 = R.cupMouth, y1 = R.cupBot, wob = Math.sin(c.wob * 20) * c.wob * 3;
-  ctx.save(); ctx.translate(wob, 0);
-  ctx.fillStyle = 'rgba(90,30,60,0.2)'; ctx.beginPath(); ctx.ellipse(c.x, y1 + 2, c.w / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(x0 + 4, y0, c.w - 8, y1 - y0, 10); ctx.fill();
-  if (c.glow > 0) { ctx.globalAlpha = c.glow * 0.6; ctx.fillStyle = col.light; rr(x0 + 4, y0, c.w - 8, y1 - y0, 10); ctx.fill(); ctx.globalAlpha = 1; }
-  // the gumballs inside, and dotted spots for the ones still to come
-  const need = c.need, per = Math.min(need, 5), gap = Math.min(22, (c.w - 24) / per);
-  for (let i = 0; i < need; i++) {
-    const row = Math.floor(i / per), k = i % per, x = c.x + (k - (per - 1) / 2) * gap, y = y1 - 13 - row * 18;
-    if (i < c.filled) gumballDrawBall(x, y, 9.5, c.col, (c.stack[i] && c.stack[i].spin) || 0);
-    else { ctx.strokeStyle = col.dark; ctx.globalAlpha = 0.35; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; circle(x, y, 8.5); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
-  }
-  // the glass
-  ctx.strokeStyle = 'rgba(120,60,90,0.55)'; ctx.lineWidth = 2.5; rr(x0 + 4, y0, c.w - 8, y1 - y0, 10); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x0 + 10, y0 + 6, 4, y1 - y0 - 16);
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x0 + 16, y0 + 10, 1.5, y1 - y0 - 30);
-  ctx.fillStyle = 'rgba(120,60,90,0.18)'; ctx.fillRect(x0 + c.w - 14, y0 + 8, 3, y1 - y0 - 18);
-  ctx.fillStyle = 'rgba(200,220,255,0.35)'; rr(x0 + 8, y1 - 6, c.w - 16, 5, 2.5); ctx.fill();
-  // the rim in the cup's colour, and a label with the pattern
-  ctx.fillStyle = col.fill; rr(x0, y0 - 6, c.w, 10, 5); ctx.fill(); ctx.strokeStyle = col.dark; ctx.lineWidth = 2; rr(x0, y0 - 6, c.w, 10, 5); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; rr(x0 + 5, y0 - 4.5, c.w - 10, 2, 1); ctx.fill();
-  ctx.fillStyle = col.dark; for (let k = 1; k < 6; k++) { ctx.fillRect(x0 + k * c.w / 6 - 0.5, y0 - 1, 1, 3); }
-  const lx = c.x, ly = y0 + 16;
-  ctx.fillStyle = col.fill; circle(lx, ly, 11); ctx.fill(); ctx.strokeStyle = col.dark; ctx.lineWidth = 2; circle(lx, ly, 11); ctx.stroke();
-  ctx.save(); circle(lx, ly, 10); ctx.clip(); ctx.translate(lx, ly); gumballPattern(col.pat, 11, 'rgba(255,255,255,0.95)'); ctx.restore();
-  // full: a candy lid with a tick
-  if (c.lid > 0) {
-    const u = Math.min(1, c.lid), ly2 = y0 - 8 - (1 - u) * 30;
-    ctx.globalAlpha = u;
-    ctx.fillStyle = col.dark; rr(x0 - 3, ly2 - 4, c.w + 6, 10, 5); ctx.fill();
-    ctx.fillStyle = col.fill; circle(c.x, ly2 - 6, 6); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(c.x - 12, ly2 + 1); ctx.lineTo(c.x - 4, ly2 + 1 + 0.5); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(c.x + 14, ly2 - 1); ctx.lineTo(c.x + 20, ly2 + 1); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-}
-// the jackpot: a gold star funnel over the last cup
-function gumballDrawJackpot(st, t) {
-  const j = st.jack;
-  if (!j) return;
-  const c = j.cup, y = GUMBALL.cupMouth - 34, pulse = 1 + 0.08 * Math.sin(t * 6), wob = Math.sin(c.wob * 20) * c.wob * 4;
-  ctx.save(); ctx.translate(c.x + wob, y); ctx.scale(pulse, pulse);
-  ctx.fillStyle = 'rgba(255,215,90,0.35)'; circle(0, 0, 40); ctx.fill();
-  ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; ctx.lineWidth = 3; gumballStar(0, 0, 32, true); gumballStar(0, 0, 32, false);
-  ctx.fillStyle = '#4a2a3a'; circle(0, 2, 11); ctx.fill();
-  ctx.restore();
-  bigText('JACKPOT', c.x, y - 46, 18, C.gold);
-}
-function gumballLeverBox() {
-  CK.shadow(1, 0, 15, 2.2, 0.25);
-  const base = '#4a2a3a', box = '#ffe4f1';
-  ctx.fillStyle = base; rr(-12, -6, 24, 6, 3); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(-10, -6, 20, 1.2);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-11, -2, 22, 1.5);
-  for (const bx of [-9, 9]) { ctx.fillStyle = '#2a1520'; ctx.beginPath(); ctx.arc(bx + 0.4, -2.6, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#c995b3'; ctx.beginPath(); ctx.arc(bx, -3, 1.1, 0, Math.PI * 2); ctx.fill(); }
-  ctx.strokeStyle = shade(base, 0.4); ctx.lineWidth = 1; rr(-12, -6, 24, 6, 3); ctx.stroke();
-  ctx.fillStyle = box; rr(-9, -18, 18, 13, 4); ctx.fill();
-  ctx.save(); rr(-9, -18, 18, 13, 4); ctx.clip();
-  ctx.fillStyle = 'rgba(200,120,160,0.3)'; ctx.fillRect(3, -18, 6, 13);
-  ctx.fillStyle = 'rgba(200,120,160,0.35)'; ctx.fillRect(-9, -9, 18, 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(-7, -17, 12, 1.4); ctx.fillRect(-8, -16, 1.3, 7);
-  ctx.restore();
-  ctx.fillStyle = '#5a2a44'; rr(-3, -16, 6, 4, 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-2.5, -12.6, 5, 0.8);
-  for (const sx of [-6, 6]) { ctx.fillStyle = '#c995b3'; ctx.beginPath(); ctx.arc(sx, -8, 1.1, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#8a4a6a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(sx - 0.7, -8.4); ctx.lineTo(sx + 0.7, -7.6); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(110,40,75,0.75)'; ctx.lineWidth = 1.4; rr(-9, -18, 18, 13, 4); ctx.stroke();
-}
-function gumballDrawLever(st, lv, t) {
-  const x = lv.x, y = lv.feet, kp = G.players[st.keep];
-  // a candy-cane lever on a little box (art director pass: a chocolate base plate with bolts and a soft shadow, a
-  // bevelled sugar-pink box with a lit top and shady right side, a slot for the lever, screws and an outline; cached)
-  CK.pic('gblever', 34, 26, 17, 22, gumballLeverBox, x, y);
-  const a = (-1 + 2 * lv.tilt) * 0.6;
-  ctx.save(); ctx.translate(x, y - 14); ctx.rotate(a);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -22); ctx.stroke();
-  ctx.strokeStyle = '#ff3d5e'; ctx.lineWidth = 5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -22); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#ff3d5e'; circle(0, -24, 5); ctx.fill(); ctx.lineCap = 'butt';
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(-1.6, -25.6, 1.6); ctx.fill();
-  ctx.strokeStyle = '#a8213c'; ctx.lineWidth = 1; circle(0, -24, 5); ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = '#8f95a8'; circle(x, y - 14, 2.6); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(x - 0.8, y - 14.8, 0.9); ctx.fill();
-  const ring = lv.near > 0.05 || lv.flash > 0 ? C.gold : null;
-  gumballIcon(x, y - 52, 11, lv.icon, ring);
-  if (lv.flash > 0) { ctx.globalAlpha = lv.flash; ctx.strokeStyle = PCOL[st.keep]; ctx.lineWidth = 3; circle(x, y - 52, 14 + (1 - lv.flash) * 14); ctx.stroke(); ctx.globalAlpha = 1; }
-  void kp; void t;
-}
-function gumballDraw() {
-  const st = G.mst;
-  if (!st.pc) return;
-  const t = G.clock;
-  gumballDrawBack(st);
-  for (const pc of Object.values(st.pc)) if (pc.t === 'pegs' && pc.hit > 0) { /* (pegs light up when hit: drawn in the cache) */ }
-  gumballDrawBumpers(st, t);
-  for (const pc of st.devs) gumballDrawDevice(st, pc, t);
-  for (const lv of st.levers) gumballDrawLever(st, lv, t);
-  // gold path: where each gumball will roll, and the next one from the nozzle
-  if (st.goldPath && st.phase === 'play') gumballDrawPaths(st, t);
-  for (const c of st.cups) gumballDrawCup(st, c, t);
-  gumballDrawJackpot(st, t);
-  gumballDrawHead(st, t);
-  // the gumballs (popping ones fly back over everything)
-  for (const b of st.balls) if (b.ph !== 'pop') gumballDrawBall(b.x, b.y, GUMBALL.r, b.col, b.spin);
-  for (const b of st.balls) if (b.ph === 'pop') gumballDrawBall(b.x, b.y, GUMBALL.r, b.col, b.spin, 0.9);
-  for (const q of st.rain) if (q.d <= 0) gumballDrawBall(q.x, q.y, q.r, q.col, q.spin);
-}
-function gumballDrawPaths(st, t) {
-  if (!st.pathCache || st.pathCache.tick + 6 < G.tickN || st.pathCache.k !== st.k) {
-    const list = [];
-    for (const b of st.balls) if (gumballLive(b)) list.push(Object.assign({ col: b.col }, gumballTrace(st, b)));
-    const nd = gumballNeeds(st);
-    if (st.queue.length && nd.busy === 0) {
-      const ch = st.M.chutes[st.chute];
-      const ghost = { id: st.bid + 1, col: st.queue[0], ph: 'feed', x: st.nozX, y: GUMBALL.trayY, vx: 0, vy: 0, spin: 0, tx: ch.x, to: ch.to };
-      list.push(Object.assign({ col: ghost.col, ghost: true }, gumballTrace(st, ghost)));
-    }
-    st.pathCache = { tick: G.tickN, k: st.k, list };
-  }
-  for (const tr of st.pathCache.list) {
-    const pts = tr.path;
-    ctx.fillStyle = C.gold;
-    for (let i = 0; i < pts.length; i += 2) { const [x, y] = pts[i]; ctx.globalAlpha = tr.ghost ? 0.7 : 0.5; circle(x, y, 2.4); ctx.fill(); }
-    ctx.globalAlpha = 1;
-    if (tr.end) {
-      const c = st.cupBy[tr.end] || (st.jack && st.jack.cup.id === tr.end ? st.jack.cup : null);
-      if (c) {
-        const ok = c.col === tr.col && !(c.lid && c.col !== 'gold'), x = c.x + c.w / 2 - 12, y = GUMBALL.cupMouth - 22;
-        ctx.fillStyle = ok ? '#3fcf86' : '#ff3d5e'; circle(x, y, 10); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        ctx.beginPath(); if (ok) { ctx.moveTo(x - 5, y); ctx.lineTo(x - 1, y + 4); ctx.lineTo(x + 5, y - 4); } else { ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); } ctx.stroke(); ctx.lineCap = 'butt';
-      }
-    }
-  }
-}
-// a dark chip with a coloured word line (prompts over heads); returns its box
-function gumballChip(s, x, y, col, avoid, pulse, align) {
-  const big = gumballBig(), fs = Math.round(13 * (big ? 1.4 : 1)), h = fs + 12;
-  ctx.font = gumballFont(fs);
-  const w = ctx.measureText(s).width + 20;
-  let x0 = align === 'left' ? x : x - w / 2;
-  x0 = clamp(x0, 6, W - 6 - w);
-  let y0 = clamp(y - h, big ? 60 : 46, H - 6 - h);
-  for (let n = 0; n < 3; n++) for (const b of avoid || []) if (x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && y0 < b.y1 + 3 && y0 + h > b.y0 - 3) y0 = b.y0 - h - 4 >= (big ? 60 : 46) ? b.y0 - h - 4 : b.y1 + 4;
-  const sc = pulse ? 1 + 0.05 * Math.sin(G.clock * 12) : 1;
-  ctx.save(); ctx.translate(x0 + w / 2, y0 + h / 2); ctx.scale(sc, sc);
-  ctx.fillStyle = 'rgba(40,20,40,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-  text(s, 0, 0.5, fs, col, 'center', 'body');
-  ctx.restore();
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-// the prompts: what each person can do right now, in their own keys
-function gumballPrompts(st, boxes) {
-  const ps = G.players, nd = gumballNeeds(st), hints = gumballHintsOn(st), t = G.clock;
-  const C0 = ps[st.crank], K = ps[st.keep], cName = NAMES[st.crank], kName = NAMES[st.keep];
-  const big = gumballBig();
-  // the cranker: to the right of the crank, under that side's job card
-  if (!gumballCpu(st.crank)) {
-    const next = nd.next, live = st.balls.filter(gumballLive).length;
-    let s = '', col = '#fff3d6', pulse = false;
-    if (!st.queue.length) s = '';
-    else if (live >= GUMBALL.maxBalls) s = 'Wait: the board is busy';
-    else if (st.roomT < 7 && st.stats.cranks[st.crank] + st.stats.cranks[st.keep] === 0) { s = gumballKey(st.crank, 'act') + ': crank!' + (st.M.chutes.length > 1 ? '  ' + gumballKey(st.crank, 'lr') + ': chute' : ''); col = C.gold; pulse = true; }
-    else if (hints && next) {
-      if (next.chuteBest >= 0 && next.chuteBest !== st.chute && (!next.best || next.best.cost > next.bestAny.cost + 0.6)) { s = gumballKey(st.crank, next.chuteBest > st.chute ? 'right' : 'left') + ' Chute ' + (next.chuteBest + 1) + ' for ' + GUMBALL_COL[next.col].name.toLowerCase(); col = C.gold; pulse = true; }
-      else if (nd.ready && nd.busy === 0) {
-        const keeperSet = nd.jobs.filter(j => !j.b && (j.kind === 'time' || j.kind === 'flick')).every(j => j.lever && gumballLeverAt(st, K) === j.lever);
-        if (keeperSet) { s = 'Ready! ' + gumballKey(st.crank, 'act') + ': crank'; col = '#9cf2b8'; pulse = true; }
-        else s = 'Wait for ' + kName + ' at the lever';
-      } else if (nd.busy) s = 'Wait for the gumball to roll';
-      else s = 'Wait for ' + kName + '...';
-    } else if (st.k === 0 && !st.stats.calls) { s = gumballKey(st.crank, 'up') + ': call out the colour'; }
-    if (s) {
-      const x = C0.x + C0.w + 14, y = (big ? 214 : 168);
-      boxes.push(gumballChip(s, x, y, col, boxes, pulse, 'left'));
-    }
-  }
-  // the keeper: over their head
-  if (!gumballCpu(st.keep) && K.alive) {
-    const lv = gumballLeverAt(st, K), job = nd.jobs[0] || null;
-    let s = '', col = '#fff3d6', pulse = false;
-    if (hints && job && job.lever) {
-      const jl = job.lever, at = lv === jl, nm = gumballLeverName(jl);
-      const verb = st.pc[job.dev] && st.pc[job.dev].timed ? 'Shut' : 'Flip';
-      if (job.kind === 'flip') { s = at ? verb + ' it! ' + gumballKey(st.keep, 'act') : (job.b ? 'Quick! ' : '') + verb + ' ' + nm; col = C.gold; pulse = at || !!job.b; }
-      else if (job.kind === 'time') {
-        if (!at) { s = 'Go to ' + nm + (job.b ? ', quick!' : ''); col = C.gold; pulse = !!job.b; }
-        else if (job.b) { const eta = gumballEta(st, job.b, job.dev); const win = GUMBALL.openT / gumballSlowK(st) - 0.6; if (eta <= win) { s = 'NOW! ' + gumballKey(st.keep, 'act'); col = C.gold; pulse = true; } else s = 'Wait for it...'; }
-        else s = 'Wait here, open it as it comes';
-      } else if (job.kind === 'flick') {
-        if (!at) { s = 'Go to ' + nm + (job.b ? ', quick!' : ''); col = C.gold; pulse = !!job.b; }
-        else if (job.b && job.b.ph === 'rest' && job.b.piece === job.dev) { s = 'Flick it! ' + gumballKey(st.keep, 'act'); col = C.gold; pulse = true; }
-        else s = 'Flick it when it lands';
-      }
-    } else if (hints && nd.ready && nd.busy === 0 && st.queue.length) { s = 'All set! Shout: ' + gumballKey(st.keep, 'act'); col = '#9cf2b8'; }
-    else if (lv) { s = gumballKey(st.keep, 'act') + ': ' + (st.pc[lv.dev] && st.pc[lv.dev].t === 'flip' ? 'flick' : st.pc[lv.dev] && st.pc[lv.dev].timed ? (st.pc[lv.dev].open > 0 ? 'shut' : 'open') : 'flip') + ' ' + gumballLeverName(lv).replace('the ', ''); }
-    else if (st.roomT < 7 && st.k < 2) { s = 'Run to a lever: ' + gumballKey(st.keep, 'move'); }
-    if (s) boxes.push(gumballChip(s, K.x + K.w / 2, K.y - 26, col, boxes, pulse));
-    // a gold arrow over the lever that needs a hand
-    if (hints && job && job.lever && gumballLeverAt(st, K) !== job.lever) {
-      const ax = job.lever.x, ay = job.lever.feet - 76 + Math.sin(t * 6) * 4;
-      ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ax, ay + 10); ctx.lineTo(ax - 9, ay - 2); ctx.lineTo(ax + 9, ay - 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-  }
-}
-function gumballDrawTop() {
-  const st = G.mst;
-  if (!st.pc) return;
-  const t = G.clock, big = gumballBig(), boxes = (st.cardBox || []).slice();
-  // call-outs ("Red next!", "Ready!") over each player
-  for (const p of G.players) {
-    const c = st.calls[p.id];
-    if (!c) continue;
-    const a = clamp(Math.min(c.t / 0.12, (1.6 - c.t) / 0.3), 0, 1), fs = big ? 22 : 17;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.font = gumballFont(fs);
-    const w = ctx.measureText(c.s).width + (c.ball ? 44 : 22), h = fs + 14;
-    const x0 = clamp(p.x + p.w / 2 - w / 2, 6, W - 6 - w), y0 = clamp(p.y - 30 - h - c.t * 10, 40, H - h - 6);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 3; rr(x0, y0, w, h, h / 2); ctx.fill(); ctx.stroke();
-    if (c.ball) gumballDrawBall(x0 + 16, y0 + h / 2, fs * 0.5, c.ball, 0);
-    text(c.s, x0 + (c.ball ? 30 : 11), y0 + h / 2 + 0.5, fs, c.ball ? GUMBALL_COL[c.ball].dark : PDARK[p.id], 'left', 'body');
-    ctx.restore();
-    boxes.push({ x0, y0, x1: x0 + w, y1: y0 + h });
-  }
-  if (st.phase === 'play' && G.introT <= GUMBALL.introHold) gumballPrompts(st, boxes);
-  // pops (Yum!, Bloop!, Boing!)
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6), y = clamp(q.y - q.t * 26, 86, H - 20);
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.4 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-  }
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3);
-    bigText('Machine clear!', W / 2, 300, 46, C.gold, 0.6 + 0.4 * k);
-  }
-  if (st.phase === 'rain') {
-    const k = Math.min(1, st.winT / 0.3);
-    bigText('JACKPOT!', W / 2, 290, 62, C.gold, (0.6 + 0.4 * k) * (1 + 0.04 * Math.sin(t * 8)));
-  }
-}
-// the touch buttons and the top-bar legend name each player's own action this machine: crank or flip
-let gumballLabelEls = null;
-function gumballActLabels(st) {
-  try {
-    if (!gumballLabelEls || !gumballLabelEls.every(o => document.contains(o.el))) gumballLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.dataset.legp !== undefined ? +box.dataset.legp : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of gumballLabelEls) {
-      const want = o.id < 0 ? 'crank/flip' : o.id === st.crank ? 'crank' : 'flip';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-function gumballHud() {
-  const st = G.mst;
-  if (!st.stats) return;
-  const big = gumballBig(), z = big ? 1.4 : 1, play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  // top right: the clock, gumballs in their cups this machine, bloops
-  const fs = big ? 20 : 14, h = big ? 40 : 28;
-  const parts = [fmtTime(G.time), st.sorted + ' / ' + st.total, 'Bloops ' + st.stats.bloops];
-  ctx.font = gumballFont(fs);
-  const ws = parts.map(s => ctx.measureText(s).width), gap = fs, icon = fs * 1.2;
-  const w = ws[0] + ws[1] + ws[2] + gap * 2 + icon + 34, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  text(parts[0], x, cy, fs, C.paper, 'left', 'body'); x += ws[0] + gap;
-  gumballDrawBall(x + icon / 2, cy, fs * 0.5, st.jack ? 'gold' : 'red', t * 0.5); x += icon + 4;
-  text(parts[1], x, cy, fs, '#ffd1ec', 'left', 'body'); x += ws[1] + gap;
-  text(parts[2], x, cy, fs, st.stats.bloops ? '#ffb3c1' : C.paper, 'left', 'body');
-  let yy = 12 + h + 6;
-  // gold help chips
-  const chips = [];
-  if (st.goldPath) chips.push('GOLD PATH');
-  if (st.slow) chips.push('GOLD SLOW-MO');
-  if (chips.length) {
-    const s = chips.join(' · '), f2 = big ? 15 : 11;
-    ctx.font = gumballFont(f2);
-    const w2 = ctx.measureText(s).width + 20;
-    pill(W - 14, yy, w2, f2 + 10, 'right'); text(s, W - 24, yy + (f2 + 10) / 2 + 0.5, f2, C.gold, 'right', 'body');
-    yy += f2 + 16;
-  }
-  // the news line (gold help, the jackpot): under the clock, right-aligned
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1);
-    let nfs = big ? 18 : 14;
-    ctx.font = gumballFont(nfs);
-    let nw = ctx.measureText(n.s).width + 30;
-    while (nw > W - 560 + (big ? 140 : 0) && nfs > 10) { nfs--; ctx.font = gumballFont(nfs); nw = ctx.measureText(n.s).width + 30; }
-    const nh = nfs + 12;
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W - 14, yy, nw, nh, 'right');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, yy, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, px + nw / 2, yy + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-    yy += nh + 6;
-  }
-  st.hudBottom = yy;
-  if (!play) { st.cardBox = []; return; }
-  // the job cards, top corners under the pills: Pip's on the left, Bo's on the right
-  st.cardBox = [];
-  for (const id of [0, 1]) {
-    const crank = id === st.crank, cw = Math.round(176 * z), chh = Math.round(54 * z);
-    const cx = id === 0 ? 8 : W - 8 - cw, cy = id === 0 ? (big ? 98 : 80) : Math.max(big ? 98 : 80, id === 1 ? yy : 80);
-    // (faded while the keeper stands right under it)
-    const kp = G.players[st.keep], under = kp.alive && kp.x + kp.w > cx && kp.x < cx + cw && kp.y < cy + chh + 30 && kp.y + kp.h > cy;
-    ctx.save(); if (under) ctx.globalAlpha = 0.35;
-    ctx.fillStyle = 'rgba(40,20,40,0.82)'; rr(cx, cy, cw, chh, 12 * z); ctx.fill();
-    ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(cx, cy, cw, chh, 12 * z); ctx.stroke();
-    const quiet = gumballCpu(id);
-    const title = NAMES[id] + (quiet ? (crank ? ' cranks (computer)' : ' levers (computer)') : crank ? ' cranks' : ' flips the levers');
-    let tf = 13 * z;
-    ctx.font = gumballFont(tf);
-    while (tf > 8 && ctx.measureText(title).width > cw - 18 * z) { tf -= 0.5; ctx.font = gumballFont(tf); }
-    text(title, cx + 10 * z, cy + 13 * z, tf, PCOL[id], 'left', 'body');
-    const chips = crank
-      ? (st.M.chutes.length > 1 ? [['lr', 'CHUTE'], ['down', 'SWAP'], ['act', 'CRANK']] : [['up', 'CALL'], ['down', 'SWAP'], ['act', 'CRANK']])
-      : [['move', 'MOVE'], ['act', 'FLIP']];
-    const nC = chips.length, gw = (cw - 20 * z - (nC - 1) * 6 * z) / nC;
-    chips.forEach(([k, lab], i) => {
-      const bx = cx + 10 * z + i * (gw + 6 * z), by = cy + 25 * z, bh = 22 * z;
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, gw, bh, bh / 2); ctx.fill();
-      const kk = quiet ? '' : gumballKey(id, k);
-      let f = 11 * z, s = (kk ? kk + ' ' : '') + lab;
-      ctx.font = gumballFont(f);
-      while (f > 7 && ctx.measureText(s).width > gw - 6) { f -= 0.5; ctx.font = gumballFont(f); }
-      text(s, bx + gw / 2, by + bh / 2 + 0.5, f, '#f3e6ff', 'center', 'body');
-    });
-    ctx.restore();
-    st.cardBox.push({ x0: cx, y0: cy, x1: cx + cw, y1: cy + chh });
-  }
+function gmachCam(st, snap) {
+  const [a, b] = st.q, J = st.jaw, B = st.vat, K = st.crank, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; let w = 830, cx = mx, cy = my - 36, r = 3.4;
+  if (a.y < 1250 && a.x < 2300 && b.y < 1250 && b.x < 2300) { w = 1260 - 260 * clamp(st.t / 5, 0, 1); cx = 1600 + (mx - 1600) * 0.45; cy = 700 + 220 * st.sink; r = 2.2; }
+  else if (st.sort.s === 'run' || st.sort.s === 'open' && st.sort.t < 0 || (st.sort.s === 'wait' && mx > 1050 && my > 2050)) { w = 1150; cx = 1500; cy = 1914; r = 2.4; }
+  else if (mx > 2950 && mx < 3440 && my > 1470 && !(J.s === 'run')) { w = Math.max(840, (Math.abs(a.y - b.y) + 330) * W / H); cx = 3250; }
+  else if (J.s === 'drop') { w = 1040; cx = 3620; cy = 1330; }
+  else if (J.s === 'run') { const lead = [a, b].reduce((p, q) => (q.pu < (p.pu || 1e9) ? q : p), a), vx = clamp((a.vx + b.vx) * 0.25, -200, 200); w = 1040; cx = mx + vx - (Math.sign(vx) || 1) * 60; cy = my - 30; r = 4.4; if (mx > 6330) { cx = 6810; cy = 3380; } }
+  else if (B.s === 'pump' || B.s === 'go' || (J.s === 'stuck' && B.s === 'no')) { w = 1000; cx = 6810; cy = 3370; r = 2.6; }
+  else if (B.s === 'rise') { w = 1040; cx = 6810; cy = B.y0 - 80; r = 5; } else if (B.s === 'pop' && K.s === 'no') { w = 1000; cx = 6960; cy = 1740; r = 2.6; }
+  else if (K.s === 'turn') { w = 900; cx = 7220; cy = 1580; } else if (K.s === 'flood') { w = 1040; cx = mx + (K.t > 0.9 ? 120 : 0); cy = my - 50; r = 5; } else if (K.s === 'out') { w = 980 - 120 * clamp(K.t, 0, 1); cx = 8620; cy = 2250; }
+  w = clamp(Math.max(w, Math.abs(a.x - b.x) + 420, (Math.abs(a.y - b.y) + 300) * W / H), 820, 1650); const k = snap ? 1 : 1 - Math.exp(-DT * r), c = st.cam || (st.cam = { x: cx, y: cy, w }); c.x += (cx - c.x) * k; c.y += (cy - c.y) * k; c.w += (w - c.w) * (snap ? 1 : 1 - Math.exp(-DT * 1.7)); const h = c.w * H / W; Cam.show(clamp(c.x - c.w / 2, 0, GMACH.W - c.w), clamp(c.y - h / 2, 0, GMACH.H - h), c.w, h, 0.4); if (snap) { const q = Cam.want(); Cam.cx = q.cx; Cam.cy = q.cy; Cam._z = q.z; Cam.place(); }
 }
 
 MODES.gumball = {
-  // medal (js/medals.js): two computers about 2 min 15 s with no bloops; families on a first try take longer and bloop more
-  medals: { bronze: 'Fill every cup', goals: [{ key: 'time', gold: 240, silver: 420 }, { key: 'bloops', gold: 3, silver: 10, word: 'bloop' }] },
-  medalValues() { const s = G.mst.stats; return s ? { bloops: s.bloops } : {}; },
-  GUMBALL, GUMBALL_MACHINES,
-  needs: gumballNeeds, routes: gumballRoutes, best: gumballBest, eta: gumballEta, leverAt: gumballLeverAt, state: gumballState, live: gumballLive, ahead: gumballAhead, key: gumballKey, leverName: gumballLeverName,
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> roll <kbd>W</kbd> hop <kbd>F</kbd> slam', bo: '<kbd>←</kbd><kbd>→</kbd> roll <kbd>↑</kbd> hop <kbd>/</kbd> slam' },
+  scenes: ['w16shop', 'w16pipes', 'w16brass', 'w16run', 'w16gum'],
+  medals: { bronze: 'Roll all the way through the machine', goals: [{ key: 'gold', gold: 120, silver: 80, more: true, word: 'golden gumballs' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'bumps' }] },
+  medalValues() { const s = G.mst; return { gold: s.gold, ouch: s.ouch }; },
+  stats() { const s = G.mst; return [['Golden gumballs', String(s.gold)], ['Slams', String(s.slams)], ['Sorted wrong', String(s.sort.miss)], ['Bumps and squashes', String(s.ouch)]]; },
   setup(st, L) {
-    st.stats = { bloops: 0, sorted: 0, firstTry: 0, cranks: [0, 0], flips: [0, 0], flicks: 0, swaps: 0, calls: 0, chuteMoves: 0, helps: 0, jackpot: false, roomT: [], roomTitles: [] };
-    st.backs = {};
-    st.allBalls = (LEVELS[G.levelIndex].rooms || []).reduce((n, r) => { const M = GUMBALL_MACHINES[r.machine]; return n + (M ? M.cups.length * M.need : 0); }, 0);
-    gumballRoom(st, L);
+    for (const row of L.grid) row.fill('.'); const C0 = gmachCourse(); const R = Brush.rng(7 + Math.floor(Math.random() * 90)), bag = [0, 1, 2, 3, 0, 1, 2, 3]; for (let i = 7; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } for (let i = 1; i < 7; i++) if (bag[i] === bag[i - 1]) [bag[i], bag[i + 1]] = [bag[i + 1], bag[i]];
+    Object.assign(st, { C: C0, t: 0, sink: 0, gold: 0, slams: 0, boings: 0, ouch: 0, bits: [], G: [], bump: {}, dyn: [], run: 0, runT: 0, apart: 0, won: 0, done: 0, hatch: 0, cam: null, saw: { a: 0, to: 0, y: 1720, kick: 0 }, sort: { s: 'wait', f: [-1, -1], fa: [-1, -1], kick: [0, 0], q: bag, b: [], n: 0, miss: 0, next: 0, bin: [0, 0, 0, 0], puff: [0, 0, 0, 0], gate: 0, t: 0 }, lift: { y: 2190, v: 0, a: 0, kick: 0 }, jaw: { s: 'no', t: 0, a: 0, x: 3470, y: 700, u: 0, v: 0 }, vat: { s: 'no', n: 0, side: 0, R: 30, y: [3546, 3546], t: 0, kick: 0, x: 6810, y0: 3530 }, crank: { s: 'no', a: 0, v: 0, n: 0, t: 0 } });
+    st.q = [0, 1].map(k => ({ k, x: k ? 1400 : 1310, y: 890, vx: 0, vy: 0, s: 'roll', st: 0, on: 0, air: 0, nx: 0, ny: -1, rot: 0, face: 1, sq: 0, slam: 0, stun: 0, safe: 0, dx: 0, seat: null, foot: null, pu: 0, pi: 0, ax: 1310, ay: 890 }));
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); gmachCam(st, true);
   },
-  room(k, L) { const st = G.mst; st.backs = {}; gumballRoom(st, L); },
-  step(dt) { const st = G.mst; if (st.pc) gumballStep(st, dt); },
-  draw() { gumballDraw(); },
-  drawTop() { gumballDrawTop(); },
-  hud() { gumballHud(); },
-  stats() {
-    const st = G.mst, s = st.stats;
-    if (!s) return [];
-    const b = s.bloops;
-    const words = b === 0 ? 'Not one bloop! Every gumball home first time!' : b <= 3 ? 'Sweet sorting, gumball crew!' : 'Lots of bloops, and every cup filled together!';
-    const out = [
-      { label: 'Right first time', value: s.firstTry + ' of ' + (st.allBalls || s.sorted) },
-      { label: 'Bloops', value: b },
-      { label: 'Cranks', values: s.cranks.slice() },
-      { label: 'Lever flips', values: s.flips.slice() },
-      words,
-    ];
-    out.push((s.jackpot ? 'JACKPOT! ' : '') + 'Flicks: ' + s.flicks + ' · Swaps: ' + s.swaps + (s.helps ? ' · Gold help ' + s.helps + (s.helps === 1 ? ' time' : ' times') : ''));
-    return out;
-  },
+  step(dt) { gmachTick(G.mst, dt); },
+  test: { GMACH, BIN: GMACH_BIN, jet: gmachJet, heap: gmachHeap, order: gmachOrder },
+  backdrop() { return gmachBack(G.mst); },
+  draw() { gmachDraw(G.mst); },
+  drawTop() { gmachFront(G.mst); },
+  hud() { gmachHud(G.mst); },
 };
 
-/* ---------- sounds ---------- */
-Sfx.extra.gumballCrank = function (p) { [0, 0.07, 0.14, 0.21].forEach((d, i) => this.tone(300 + i * 40 * p, 0.05, 'square', 0.025, null, d)); this.tone(180 * p, 0.12, 'triangle', 0.05, 120 * p, 0.28); };
-Sfx.extra.gumballDrop = function () { this.tone(900, 0.06, 'sine', 0.035, 500); };
-Sfx.extra.gumballPlink = function () { this.tone(1500 + Math.random() * 500, 0.04, 'triangle', 0.02); };
-Sfx.extra.gumballClick = function () { this.tone(1200, 0.03, 'square', 0.02, 800); };
-Sfx.extra.gumballTok = function () { this.tone(620, 0.05, 'triangle', 0.035, 420); };
-Sfx.extra.gumballTip = function () { this.tone(330, 0.1, 'triangle', 0.04, 220); this.tone(500, 0.06, 'sine', 0.02, null, 0.06); };
-Sfx.extra.gumballBoing = function () { this.tone(180, 0.25, 'sine', 0.07, 620); };
-Sfx.extra.gumballFlip = function (p) { this.tone(700 * p, 0.05, 'square', 0.03, 1000 * p); this.tone(400 * p, 0.06, 'triangle', 0.03, null, 0.04); };
-Sfx.extra.gumballSpin = function (p) { this.tone(500 * p, 0.18, 'sine', 0.04, 900 * p); };
-Sfx.extra.gumballBelt = function (p) { this.tone(260 * p, 0.14, 'sawtooth', 0.02, 330 * p); };
-Sfx.extra.gumballOpen = function (p) { this.tone(440 * p, 0.08, 'square', 0.03, 660 * p); this.tone(880 * p, 0.08, 'triangle', 0.03, null, 0.07); };
-Sfx.extra.gumballShut = function () { this.tone(500, 0.06, 'square', 0.02, 300); };
-Sfx.extra.gumballThwack = function () { this.tone(160, 0.08, 'square', 0.05, 90); this.tone(1100, 0.06, 'triangle', 0.03, 1600, 0.03); };
-Sfx.extra.gumballYum = function () { [784, 988, 1175].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.gumballFull = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.045, null, 0.18 + i * 0.06)); };
-Sfx.extra.gumballBloop = function () { this.tone(520, 0.12, 'sine', 0.06, 200); this.tone(260, 0.2, 'sine', 0.05, 520, 0.12); };
-Sfx.extra.gumballBack = function () { this.tone(700, 0.06, 'sine', 0.03, 1000); };
-Sfx.extra.gumballNope = function (p) { this.tone(300 * p, 0.07, 'square', 0.025); this.tone(240 * p, 0.09, 'square', 0.025, null, 0.08); };
-Sfx.extra.gumballSlide = function (p) { this.tone(600 * p, 0.05, 'triangle', 0.03, 760 * p); };
-Sfx.extra.gumballSwap = function (p) { this.tone(500 * p, 0.06, 'triangle', 0.035, 800 * p); this.tone(800 * p, 0.06, 'triangle', 0.035, 500 * p, 0.07); };
-Sfx.extra.gumballCall = function (p) { [660 * p, 880 * p].forEach((f, i) => this.tone(f, 0.08, 'square', 0.025, null, i * 0.08)); };
-Sfx.extra.gumballReady = function (p) { [523 * p, 784 * p].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.04, null, i * 0.08)); };
-Sfx.extra.gumballGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.gumballClear = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.055, null, i * 0.08)); };
-Sfx.extra.gumballJackpot = function () { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.06, null, i * 0.08)); this.tone(220, 1.2, 'sine', 0.03, 880, 0.1); };
-MODES.gumball.test = { gumballRoutes, gumballBest, gumballNeeds, gumballEta, gumballTrace, gumballState, gumballUseLever, gumballLeverAt, gumballCrank };
+/* ---------- pictures ---------- */
+const GMACH_LOOKS = {
+  globe: { dayCol: '#fff4e6', sun: [700, 80], sunCol: '#ffe6b8', rays: 0.3, mist: 0.02, shadowTint: '#3a2048', vignette: 0.2, deep: 0.04, shadow: 0.3 },
+  pipes: { dayCol: '#f2fffa', sun: [700, 60], sunCol: '#ffeec8', rays: 0.16, mist: 0.04, mistCol: '#bfe8e2', shadowTint: '#123842', vignette: 0.24, deep: 0.05, shadow: 0.32 },
+  brass: { dayCol: '#fff0dc', sun: [640, 60], sunCol: '#ffd890', rays: 0.2, mist: 0.05, mistCol: '#ffc890', shadowTint: '#3a1626', vignette: 0.26, deep: 0.06, shadow: 0.34 },
+  run: { dayCol: '#eef4ff', sun: [560, 40], sunCol: '#d8ecff', rays: 0.16, mist: 0.04, mistCol: '#9fc0f0', shadowTint: '#141c44', vignette: 0.28, deep: 0.06, shadow: 0.34 },
+  gum: { dayCol: '#fff2f6', sun: [480, 40], sunCol: '#ffe0ea', rays: 0.24, mist: 0.06, mistCol: '#ffc0d8', shadowTint: '#4a1440', vignette: 0.22, deep: 0.05, shadow: 0.3 },
+};
+// the painted iron of the machine: [x, y, w, h, colour, no icing]. Its tops are the floors
+const GMACH_IRON = [
+  [880, 1150, 634, 150, '#e8415f', 1], [1686, 1150, 634, 150, '#e8415f', 1], [230, 1440, 170, 360, '#3f9a94'], [762, 1300, 30, 200, '#e0a24a', 1], [20, 1180, 72, 1700, '#2f7f86', 1], [1056, 2190, 1074, 520, '#3f9a94'], [1960, 1180, 90, 650, '#c25a48', 1], [2990, 2190, 210, 520, '#c25a48'], [3200, 2262, 200, 460, '#a84838'], [3156, 1100, 44, 950, '#c25a48', 1], [3400, 1480, 360, 1240, '#c25a48'],
+  [6262, 1500, 100, 1740, '#3f62a0', 1], [6360, 1860, 100, 1330, '#d8688f', 1], [7160, 1860, 110, 1720, '#d8688f', 1], [6300, 3560, 980, 280, '#b84878', 1], [6200, 3440, 160, 400, '#3f62a0'], [6300, 1800, 390, 62, '#c25a48'], [6930, 1800, 630, 62, '#c25a48'], [6300, 1100, 60, 760, '#c25a48', 1], [8180, 2440, 920, 420, '#dfe6f2', 2], [8160, 1500, 44, 760, '#e8415f', 1],
+];
+const GMACH_GEARS = [[1040, 1700, 86, 12, '#e0a24a', 0.5], [1168, 1766, 54, 8, '#ff8fa6', -0.76], [860, 1850, 60, 9, '#7fd0c0', 0.7], [300, 2300, 120, 14, '#e0a24a', 0.35], [520, 2240, 90, 11, '#7fd0c0', -0.48], [1890, 1640, 78, 11, '#e0a24a', -0.5], [2200, 1900, 110, 14, '#ffc45a', 0.4], [2420, 1810, 90, 12, '#e8788a', -0.5], [2700, 1880, 130, 16, '#ffc45a', 0.34], [2920, 1760, 70, 9, '#6fc0a8', -0.62], [4100, 2100, 120, 15, '#6f9fd8', 0.4], [4330, 2200, 90, 12, '#ffb02e', -0.52], [5300, 2030, 130, 16, '#6f9fd8', -0.36], [5560, 2080, 100, 13, '#ff8fa6', 0.46], [4900, 2760, 120, 15, '#6f9fd8', 0.4], [5140, 2700, 84, 11, '#ffb02e', -0.56], [5760, 2820, 140, 17, '#6f9fd8', 0.33], [6720, 1500, 100, 13, '#ffc45a', 0.4], [6900, 1420, 70, 9, '#6fc0a8', -0.58], [7640, 1560, 120, 15, '#ffc45a', -0.36], [7900, 1700, 80, 10, '#e8788a', 0.52], [7560, 2200, 130, 16, '#ffc45a', 0.3], [7700, 2420, 90, 12, '#6fc0a8', -0.44]];
+const GMART = {
+  // a riveted enamel plate with a cream rim, and icing over its top edge
+  iron(w, h, col, seed, plain) {
+    return c => {
+      const R = Brush.rng(seed + 11), D = Brush.dark(col, 0.45); c.fillStyle = Brush.dark(col, 0.6); rrOn(c, -3, -1, w + 6, h + 5, 10); c.fill(); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, Brush.lite(col, 0.16)); g.addColorStop(0.35, col); g.addColorStop(1, Brush.dark(col, 0.34)); c.fillStyle = g; rrOn(c, 0, 0, w, h, 8); c.fill(); c.save(); rrOn(c, 0, 0, w, h, 8); c.clip();
+      const nx = Math.max(1, Math.round(w / 170)), ny = Math.max(1, Math.round(h / 150)), pw = w / nx, ph = h / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = i * pw, y = j * ph, s = R(-0.08, 0.08), k = R.int(0, 6); c.fillStyle = s > 0 ? `rgba(255,255,255,${s})` : `rgba(0,0,0,${-s})`; c.fillRect(x, y, pw, ph); c.strokeStyle = 'rgba(0,0,0,0.24)'; c.lineWidth = 3; c.strokeRect(x, y, pw, ph); c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1.6; c.strokeRect(x + 3, y + 3, pw, ph);
+        for (const [a, b] of [[13, 14], [pw - 13, 14], [13, ph - 13], [pw - 13, ph - 13]]) { c.fillStyle = 'rgba(0,0,0,0.3)'; circleOn(c, x + a, y + b + 1.4, 4.4); c.fill(); c.fillStyle = Brush.lite(col, 0.45); circleOn(c, x + a, y + b, 3.4); c.fill(); }
+        if (pw > 90 && ph > 90 && plain !== 2) { const mx = x + pw / 2, my = y + ph / 2 + 8; if (k === 0) { c.fillStyle = D; for (let q = -2; q < 3; q++) { rrOn(c, mx - 34, my + q * 13 - 3, 68, 7, 3.5); c.fill(); } } else if (k === 1) { c.fillStyle = D; circleOn(c, mx, my, 34); c.fill(); c.save(); circleOn(c, mx, my, 29); c.clip(); c.fillStyle = '#2a1c34'; c.fillRect(mx - 30, my - 30, 60, 60); for (let q = 0; q < 26; q++) SW.ball(c, mx - 30 + R(0, 60), my + 32 - R(0, 1) * R(0, 58), 8.5, R.pick(SW.GUM)); c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(mx + 9, my - 14, 17, 7, 0.5, 0, 6.3); c.fill(); c.restore(); c.strokeStyle = '#ffe0a0'; c.lineWidth = 5; circleOn(c, mx, my, 31); c.stroke(); } else if (k === 2) SW.pipe(c, [[x + 10, my - 20], [mx, my - 20], [mx, my + 24], [x + pw - 10, my + 24]], 13, '#e0a24a'); else if (k === 3) { c.fillStyle = 'rgba(255,246,230,0.9)'; rrOn(c, mx - 38, my - 13, 76, 27, 5); c.fill(); c.strokeStyle = D; c.lineWidth = 2; c.stroke(); for (let q = 0; q < 4; q++) SW.ball(c, mx - 26 + q * 17, my, 7, SW.GUM[(q + seed) % 7]); } } }
+      c.restore(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(6, 2, w - 12, 2.4); if (!plain) { c.fillStyle = '#6b3a4a'; rrOn(c, -7, -2, w + 14, 17, 7); c.fill(); c.fillStyle = '#fff4ea'; rrOn(c, -6, -1, w + 12, 13, 6); c.fill(); c.save(); rrOn(c, -6, -1, w + 12, 13, 6); c.clip(); c.fillStyle = '#ff6f8f'; for (let x = -20; x < w + 20; x += 26) { c.beginPath(); c.moveTo(x, 13); c.lineTo(x + 12, 13); c.lineTo(x + 22, -2); c.lineTo(x + 10, -2); c.fill(); } c.restore(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(-2, 0.5, w + 4, 2.6); }
+    };
+  },
+  gear(r, n, col) { return c => { SW.gear(c, r, n, col); SW.ball(c, 0, 0, r * 0.13, '#fff0dc'); }; },
+  // a cog to ride on: teeth to 146, a lollipop in the middle
+  cog(col, b) { return c => { const P = k => { c.beginPath(); for (let i = 0; i < 64; i++) { const a = i / 64 * 6.2832, q = (i % 4 < 2 ? 143 : 124) * k; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); }; c.lineJoin = 'round'; P(1); c.strokeStyle = Brush.dark(col, 0.6); c.lineWidth = 9; c.stroke(); const g = c.createRadialGradient(0, 0, 60, 0, 0, 143); g.addColorStop(0, Brush.dark(col, 0.2)); g.addColorStop(0.75, col); g.addColorStop(1, Brush.lite(col, 0.35)); c.fillStyle = g; P(1); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 3; circleOn(c, 0, 0, 116); c.stroke(); c.fillStyle = Brush.dark(col, 0.5); for (let i = 0; i < 6; i++) { const a = i * 1.0472; circleOn(c, Math.cos(a) * 84, Math.sin(a) * 84, 21); c.fill(); } c.fillStyle = '#fff4ea'; for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.52; circleOn(c, Math.cos(a) * 100, Math.sin(a) * 100, 5); c.fill(); } SW.lolly(c, 0, 0, 50, b, '#fff6ee', 0); }; },
+  jaw(c) { // the jawbreaker, r 112: a bite out of it shows every layer
+    SW.ball(c, 0, 0, 112, '#f4eef2'); const R = Brush.rng(5); c.save(); circleOn(c, 0, 0, 107); c.clip(); for (let i = 0; i < 90; i++) { const a = R(0, 6.28), d = Math.sqrt(R(0, 1)) * 104; c.fillStyle = Brush.a(R.pick(['#ff7ab0', '#5fc8f0', '#ffd24a', '#7fdc8a', '#b49af0', '#ff9a5a']), 0.85); Brush.clump(c, Math.cos(a) * d, Math.sin(a) * d, R(4, 12), 7); c.fill(); }
+    for (const [r, q] of [[62, '#8a3f5c'], [57, '#ff6f9a'], [47, '#ffd24a'], [37, '#6fd89a'], [27, '#5fc0f0'], [17, '#ffffff'], [8, '#ff4f6f']]) { c.fillStyle = q; c.beginPath(); for (let i = 0; i <= 26; i++) { const a = i / 26 * 6.2832, k = r * (1 + 0.08 * Math.sin(a * 5 + 1)); c.lineTo(-52 + Math.cos(a) * k, 34 + Math.sin(a) * k * 0.92); } c.fill(); } c.strokeStyle = 'rgba(90,40,70,0.55)'; c.lineWidth = 3; c.lineJoin = 'round'; for (const P of [[[6, -14], [30, -40], [22, -66], [44, -92]], [[30, -40], [64, -44]], [[4, 70], [36, 78], [52, 98]], [[60, 10], [84, 26], [80, 52]]]) { c.beginPath(); P.forEach(([x, y]) => c.lineTo(x, y)); c.stroke(); } const g = c.createRadialGradient(34, -44, 10, 0, 0, 112); g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(70,20,70,0.42)'); c.fillStyle = g; c.fillRect(-112, -112, 224, 224); c.restore(); c.strokeStyle = '#5a2a4a'; c.lineWidth = 5; circleOn(c, 0, 0, 110); c.stroke();
+  },
+  gumdrop(col) { return c => { c.fillStyle = Brush.dark(col, 0.5); c.beginPath(); c.moveTo(-32, 4); c.bezierCurveTo(-32, -46, 32, -46, 32, 4); c.closePath(); c.fill(); const g = c.createLinearGradient(0, -36, 0, 4); g.addColorStop(0, Brush.lite(col, 0.45)); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.moveTo(-29, 2); c.bezierCurveTo(-29, -42, 29, -42, 29, 2); c.closePath(); c.fill(); const R = Brush.rng(4); c.fillStyle = 'rgba(255,255,255,0.75)'; for (let i = 0; i < 40; i++) { const x = R(-26, 26), y = R(-30, 0); if (x * x / 740 + y * y / 900 < 0.95) c.fillRect(x, y, 2, 2); } c.beginPath(); c.ellipse(9, -24, 8, 3.4, 0.4, 0, 6.3); c.fill(); }; },
+  button(down) { return c => { c.fillStyle = '#4a2434'; rrOn(c, -48, -14, 96, 18, 6); c.fill(); c.fillStyle = '#ffd05a'; rrOn(c, -45, -12, 90, 12, 5); c.fill(); c.fillStyle = 'rgba(40,20,40,0.75)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-44 + i * 16, 0); c.lineTo(-36 + i * 16, 0); c.lineTo(-30 + i * 16, -12); c.lineTo(-38 + i * 16, -12); c.fill(); } const h = down ? 9 : 24; c.fillStyle = '#7a0f28'; rrOn(c, -34, -12 - h, 68, h + 2, 12); c.fill(); const g = c.createLinearGradient(0, -12 - h, 0, -12); g.addColorStop(0, '#ff7a86'); g.addColorStop(1, '#d81f3f'); c.fillStyle = g; rrOn(c, -31, -10 - h, 62, h - 1, 10); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; rrOn(c, -20, -8 - h, 34, 3.4, 2); c.fill(); }; },
+  lift(c) { c.fillStyle = '#4a2434'; rrOn(c, -100, -3, 200, 27, 7); c.fill(); Brush.boards(c, -97, 0, 194, 20, '#d99a4e', 3, { row: 20, nails: 1 }); c.fillStyle = '#ffd05a'; for (const x of [-97, 85]) { rrOn(c, x, -2, 12, 24, 3); c.fill(); } c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(-92, 0, 184, 2.4); },
+  bin(col, ic) { return c => { c.beginPath(); c.moveTo(-47, -40); c.lineTo(-40, 42); c.quadraticCurveTo(-39, 48, -30, 48); c.lineTo(30, 48); c.quadraticCurveTo(39, 48, 40, 42); c.lineTo(47, -40); c.closePath(); c.fillStyle = 'rgba(210,240,255,0.2)'; c.fill(); c.strokeStyle = 'rgba(230,248,255,0.8)'; c.lineWidth = 3; c.stroke(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(-38, -32); c.lineTo(-30, -32); c.lineTo(-26, 38); c.lineTo(-32, 38); c.fill(); c.fillStyle = '#5a2434'; rrOn(c, -53, -52, 106, 15, 6); c.fill(); c.fillStyle = col; rrOn(c, -51, -50, 102, 10, 5); c.fill(); c.fillStyle = Brush.dark(col, 0.4); circleOn(c, 0, 14, 23); c.fill(); c.fillStyle = col; circleOn(c, 0, 13, 20); c.fill(); gmachIcon(c, ic, 0, 13, 12); }; },
+  flap(col) { return c => { c.fillStyle = Brush.dark(col, 0.55); rrOn(c, -7, -58, 14, 66, 6); c.fill(); const g = c.createLinearGradient(-5, 0, 5, 0); g.addColorStop(0, col); g.addColorStop(0.6, Brush.lite(col, 0.5)); g.addColorStop(1, col); c.fillStyle = g; rrOn(c, -4.6, -55, 9.2, 60, 4.4); c.fill(); SW.ball(c, 0, 0, 11, '#fff0dc'); }; },
+  bellow(h) { return c => { const n = 4; for (let i = 0; i < n; i++) { const y = 8 + i * (h - 10) / n, k = (h - 10) / n; c.fillStyle = '#5a1838'; c.beginPath(); c.moveTo(-62, y); c.lineTo(-76, y + k / 2); c.lineTo(-62, y + k); c.lineTo(62, y + k); c.lineTo(76, y + k / 2); c.lineTo(62, y); c.fill(); c.fillStyle = i & 1 ? '#c23a6a' : '#e0507f'; c.beginPath(); c.moveTo(-60, y + 1); c.lineTo(-72, y + k / 2); c.lineTo(72, y + k / 2); c.lineTo(60, y + 1); c.fill(); } }; },
+  bellowTop(c) { c.fillStyle = '#4a1430'; rrOn(c, -78, -2, 156, 16, 7); c.fill(); c.fillStyle = '#fff0e0'; rrOn(c, -76, 0, 152, 11, 5); c.fill(); c.save(); rrOn(c, -76, 0, 152, 11, 5); c.clip(); c.fillStyle = '#ff5f86'; for (let x = -90; x < 90; x += 24) { c.beginPath(); c.moveTo(x, 12); c.lineTo(x + 12, 12); c.lineTo(x + 20, -1); c.lineTo(x + 8, -1); c.fill(); } c.restore(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(-72, 1, 144, 2.2); },
+  shard(c, l, w) { const P = q => { c.beginPath(); q.forEach(p => c.lineTo(...p)); c.closePath(); }, h = w / 2, A = [[-10, -h], [l - w * 0.7, -h], [l, 0], [l - w * 0.7, h], [-10, h]]; c.lineJoin = 'round'; P(A); c.strokeStyle = '#4a1f58'; c.lineWidth = 6; c.stroke(); const g = c.createLinearGradient(0, -h, 0, h); g.addColorStop(0, '#e6faff'); g.addColorStop(0.5, '#8fd4f8'); g.addColorStop(1, '#4a80cc'); c.fillStyle = g; c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; P([[-10, -h], [l - w * 0.7, -h], [l - w * 0.6, -h * 0.2], [-10, -h * 0.2]]); c.fill(); c.fillStyle = 'rgba(30,50,130,0.24)'; P([[-10, h * 0.4], [l - w * 0.6, h * 0.4], [l - w * 0.7, h], [-10, h]]); c.fill(); const R = Brush.rng(l); c.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 14; i++) c.fillRect(R(0, l * 0.7), R(-h, h * 0.8), 2.2, 2.2); },
+  shell(col, front) { return c => { const r = 26; if (!front) { const g = c.createRadialGradient(-4, 6, 4, 0, 0, r); g.addColorStop(0, Brush.a(Brush.lite(col, 0.75), 0.5)); g.addColorStop(1, Brush.a(Brush.lite(col, 0.35), 0.55)); c.fillStyle = g; circleOn(c, 0, 0, r); c.fill(); return; } const g = c.createRadialGradient(0, 0, r * 0.62, 0, 0, r); g.addColorStop(0, Brush.a(col, 0)); g.addColorStop(0.72, Brush.a(col, 0.16)); g.addColorStop(1, Brush.a(Brush.dark(col, 0.1), 0.72)); c.fillStyle = g; circleOn(c, 0, 0, r); c.fill(); c.strokeStyle = Brush.dark(col, 0.5); c.lineWidth = 2.4; circleOn(c, 0, 0, r - 0.6); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, 0, r - 3.4, 0.5, 1.7); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(9, -16, 8, 3.8, 0.5, 0, 6.3); c.fill(); circleOn(c, 17.6, -7.4, 2); c.fill(); }; },
+  coin(c) { c.fillStyle = '#8a5a14'; circleOn(c, 0, 0, 120); c.fill(); const g = c.createLinearGradient(-90, 90, 90, -90); g.addColorStop(0, '#d9962e'); g.addColorStop(0.5, '#ffe08a'); g.addColorStop(1, '#f2b53c'); c.fillStyle = g; circleOn(c, 0, 0, 114); c.fill(); c.strokeStyle = '#b8781f'; c.lineWidth = 5; circleOn(c, 0, 0, 94); c.stroke(); for (let i = 0; i < 40; i++) { const a = i * 0.157; c.lineWidth = 3; c.beginPath(); c.moveTo(Math.cos(a) * 100, Math.sin(a) * 100); c.lineTo(Math.cos(a) * 111, Math.sin(a) * 111); c.stroke(); } c.fillStyle = '#c98a26'; gmachIcon(c, 'star', 0, 2, 62, '#c98a26'); gmachIcon(c, 'star', 2, -2, 56, '#ffeeb0'); },
+};
+function gmachIcon(c, k, x, y, r, col = '#ffffff') { // one mark for each colour
+  c.fillStyle = col; c.beginPath(); if (k === 'star') for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.5708, q = i & 1 ? r * 0.46 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } else if (k === 'heart') { c.moveTo(x, y + r * 0.9); c.bezierCurveTo(x - r * 1.7, y - r * 0.3, x - r * 0.6, y - r * 1.3, x, y - r * 0.35); c.bezierCurveTo(x + r * 0.6, y - r * 1.3, x + r * 1.7, y - r * 0.3, x, y + r * 0.9); } else if (k === 'leaf') { c.moveTo(x - r * 0.8, y + r * 0.8); c.quadraticCurveTo(x - r * 1.1, y - r * 0.9, x + r * 0.9, y - r * 0.9); c.quadraticCurveTo(x + r * 0.9, y + r, x - r * 0.8, y + r * 0.8); } else { c.moveTo(x, y - r); c.bezierCurveTo(x + r * 1.3, y + r * 0.4, x + r * 0.6, y + r, x, y + r); c.bezierCurveTo(x - r * 0.6, y + r, x - r * 1.3, y + r * 0.4, x, y - r); } c.closePath(); c.fill();
+}
+// a line moved d px to its side (d > 0: the right of its way, which is down for a line that runs to the right)
+function gmachSide(P, d) { return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * d, p[1] + (b[0] - a[0]) / l * d]; }); }
+const gmachLine = P => { const p = new Path2D(); P.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); return p; };
+function gmachDress(C0) { // the paths that are drawn, made once
+  const box = P => [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+  C0.rails = C0.S.filter(s => s.k === 'rail').map(s => { const d = s.c === 0 || s.c === 3 ? -1 : 1, low = gmachSide(s.p, d * 42), Z = []; for (let i = 0; i < s.p.length - 2; i += 2) Z.push(low[i], gmachSide(s.p, d * 12)[Math.min(i + 1, s.p.length - 1)]); return { s, box: box(s.p), top: gmachLine(gmachSide(s.p, d * 8)), shine: gmachLine(gmachSide(s.p, d * 3.4)), low: gmachLine(low), zig: gmachLine(Z), ends: [s.p[0], s.p[s.p.length - 1]].map((p, i) => gmachSide(s.p, d * 8)[i ? s.p.length - 1 : 0]) }; });
+  C0.tubes = Object.entries(C0.T).map(([n, Q]) => [n, n === 'up' ? Q.filter(p => p[1] < 2052) : n === 'out' ? Q.filter(p => p[0] > 7434) : Q]).map(([n, P]) => ({ n, P, box: box(P), mid: gmachLine(P), a: gmachLine(gmachSide(P, 31)), b: gmachLine(gmachSide(P, -31)), g: gmachLine(gmachSide(P, -17)), rings: P.filter((p, i) => (n === 'loop' ? i > 8 && i < 46 && i % 11 === 8 : i % 9 === 4)).map(p => { const i = P.indexOf(p), q = P[i + 1] || P[i - 1]; return [p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0])]; }) }));
+}
+function gmachBack(st) {
+  if (artPlain()) return false; const V = Cam.view(), f = (y0, y1) => V.y + V.h - 40 + 150 * (1 - clamp((V.y + V.h / 2 - y0) / (y1 - y0), 0, 1)); // the further down the place, the higher its backdrop has slid
+  JK.scene('w16shop', f(400, 1200), 700, -1e5, 2500, 1190); JK.scene('w16pipes', f(1200, 2500), -1e5, 1180, 2062, 1e5); JK.scene('w16brass', f(1200, 2700), 2062, 1000, 3420, 1e5); JK.scene('w16run', f(1300, 3500), 3420, -1e5, 6362, 1e5); JK.scene('w16gum', f(1850, 3700), 6362, 1850, 7220, 1e5); JK.scene('w16brass', f(1100, 2700), 6362, -1e5, 8190, 1850); JK.scene('w16brass', f(1100, 2700), 7220, 1840, 8190, 1e5); JK.scene('w16shop', V.y + V.h - 40, 8190, -1e5, 1e5, 1e5);
+  for (const [x0, y0, x1, y1, c] of [[-100, 1180, 2062, 4000, 'rgba(38,104,112,0.3)'], [2062, 1000, 3420, 4000, 'rgba(126,58,52,0.3)'], [3420, 0, 6362, 4000, 'rgba(34,56,112,0.42)'], [6362, 1850, 7220, 4000, 'rgba(176,72,122,0.26)'], [6362, 0, 8190, 1850, 'rgba(126,58,52,0.3)'], [7220, 1840, 8190, 4000, 'rgba(126,58,52,0.3)']]) { const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 > X0 && Y1 > Y0) { ctx.fillStyle = c; ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0); } } return true;
+}
+const gmachSp = (n, w, h, ox, oy, f, k = 1.1) => artSprite('v16g' + n, w, h, ox, oy, f, k), gmachBallSp = c => gmachSp('b' + c, 84, 84, 42, 42, g => SW.ball(g, 0, 0, 40, SW.GUM[c % 7]));
+const gmachBlit = (s, x, y, k = 1, a = 0) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (k !== 1) ctx.scale(k, k); blitSprite(s, 0, 0); ctx.restore(); };
+function gmachSortXY(b) { const L = (a, c, k) => a + (c - a) * k, s = u => u * u * (3 - 2 * u), t = b.t; if (t < 0.95) return [1500, L(1656, 1752, clamp(t / 0.95, 0, 1) ** 2)]; const x1 = b.a > 0 ? 1640 : 1360; if (t < 1.75) { const k = (t - 0.95) / 0.8; return [L(1500, x1, s(k)), L(1752, 1880, k * k * 0.5 + k * 0.5)]; } const n = (b.a > 0 ? 2 : 0) + (b.b > 0 ? 1 : 0), k = clamp((t - 1.75) / 0.7, 0, 1); return [L(x1, 1290 + n * 140, s(k)), L(1880, 2010, k * k)]; }
+function gmachGlobe(st, t, V) { // the glass ball with its heap
+  ctx.save(); ctx.beginPath(); ctx.arc(1600, 640, 640, 0, 6.3); ctx.clip(); const g = ctx.createRadialGradient(1600, 560, 260, 1600, 640, 640); g.addColorStop(0, 'rgba(210,240,255,0)'); g.addColorStop(0.8, 'rgba(190,226,250,0.12)'); g.addColorStop(1, 'rgba(120,170,220,0.5)'); ctx.fillStyle = g; ctx.fillRect(900, 0, 1400, 1280);
+  if (st.coin && st.coin < 0.6) gmachBlit(gmachSp('coin', 250, 250, 125, 125, GMART.coin), 1990, -100 + 1500 * st.coin * st.coin * 3, 1, st.coin * 5);
+  for (let r = 6; r >= 0; r--) for (let i = 0; i < 23; i++) { const x = 940 + i * 60 + (r & 1) * 30, h = gmachHeap(st, x), y = h + 37 + r * 50 + (r ? Math.sin(i * 2.7 + r) * 6 : 0); if (Math.abs(x - 1600) < 66 && st.sink > 0.35 || y > 1240 || Math.hypot(x - 1600, y - 640) > 630) continue; gmachBlit(gmachBallSp(hash(i, r) >>> 0), x + Math.sin(t * 30 + i * 3 + r) * (st.sink > 0 && st.sink < 1 ? 1.6 : 0), y, 0.97, i + r + st.sink * (x < 1600 ? 3 : -3)); }
+  if (st.sink > 0.3) for (let i = 0; i < 16; i++) { const u = (t * 1.5 + i * 0.137) % 1; if (st.sink >= 1 && t > 9) break; gmachBlit(gmachBallSp(i), 1600 + Math.sin(i * 5) * 34, 1090 + u * 170, 0.5, u * 6 + i); } ctx.restore();
+}
+function gmachGlass() { // the shine of the globe, in front
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(80,120,170,0.55)'; ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(1600, 640, 640, 2.45, 6.98); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(1600, 640, 633, 2.5, 6.9); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 40; ctx.beginPath(); ctx.arc(1600, 640, 560, 5.3, 5.95); ctx.stroke(); ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(1600, 640, 590, 6.05, 6.25); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 70; ctx.beginPath(); ctx.arc(1600, 640, 530, 2.75, 3.6); ctx.stroke(); ctx.restore();
+}
+function gmachTubeBack(q) { ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(16,24,48,0.32)'; ctx.lineWidth = 62; ctx.stroke(q.mid); ctx.strokeStyle = 'rgba(200,236,255,0.16)'; ctx.lineWidth = 56; ctx.stroke(q.mid); }
+function gmachTubeFront(q, V) { for (const [p, w, c] of [[q.a, 6, 'rgba(60,90,130,0.6)'], [q.b, 6, 'rgba(60,90,130,0.6)'], [q.a, 2.6, 'rgba(255,255,255,0.85)'], [q.b, 2.6, 'rgba(255,255,255,0.85)'], [q.g, 7, 'rgba(255,255,255,0.34)']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(p); } const s = gmachSp('ring', 26, 86, 13, 43, c => { c.fillStyle = '#5a3420'; rrOn(c, -10, -40, 20, 80, 6); c.fill(); const g = c.createLinearGradient(0, -38, 0, 38); g.addColorStop(0, '#ffe6a8'); g.addColorStop(0.4, '#e0a24a'); g.addColorStop(1, '#8a5a24'); c.fillStyle = g; rrOn(c, -7.5, -38, 15, 76, 5); c.fill(); }); for (const [x, y, a] of q.rings) if (x > V.x - 60 && x < V.x + V.w + 60 && y > V.y - 60 && y < V.y + V.h + 60) gmachBlit(s, x, y, 1, a); }
+const GMACH_CANDY = ['#ff5f86', '#ff9f3f', '#ffb02e', '#3fae8a', '#ff5f86'];
+function gmachDraw(st) {
+  const C0 = st.C, t = st.t, V = Cam.view(), see = (x, y, r = 120) => x > V.x - r && x < V.x + V.w + r && y > V.y - r && y < V.y + V.h + r, seeB = b => b[2] > V.x - 70 && b[0] < V.x + V.w + 70 && b[3] > V.y - 70 && b[1] < V.y + V.h + 70, cx = V.x + V.w / 2, cy = V.y + V.h / 2, circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); }, J = st.jaw, B = st.vat, K = st.crank, F = st.lift, O = st.sort, w = st.saw; if (!C0.rails) gmachDress(C0);
+  JK.light(st, cy < 1240 && cx < 2400 || cx > 8190 ? GMACH_LOOKS.globe : cx < 2040 ? GMACH_LOOKS.pipes : cx < 3440 || cx > 6300 && cy < 1850 || cx > 7220 ? GMACH_LOOKS.brass : cx < 6362 ? GMACH_LOOKS.run : GMACH_LOOKS.gum); Lumen.mark();
+  // turning wheels behind everything, then the painted iron
+  for (const [x, y, r, n, col, sp] of GMACH_GEARS) if (see(x, y, r)) { ctx.fillStyle = 'rgba(10,10,30,0.22)'; circ(x + 6, y + 12, r * 0.98); gmachBlit(gmachSp('gr' + r + col, r * 2 + 12, r * 2 + 12, r + 6, r + 6, GMART.gear(r, n, col), 1), x, y, 1, t * sp); }
+  if (V.y < 1300 && V.x < 2300 && V.x + V.w > 900) gmachGlobe(st, t, V);
+  if (see(1500, 1900, 420)) gmachSorter(st, t);
+  if (see(2560, 2640, 480)) gmachGoo(t, 2130, 2990, 2628, 2790);
+  GMACH_IRON.forEach(([x, y, iw, ih, col, plain], i) => { for (let yy = 0; yy < ih; yy += 600) for (let xx = 0; xx < iw; xx += 640) { const ww = Math.min(640, iw - xx), hh = Math.min(600, ih - yy); if (x + xx + ww < V.x - 20 || x + xx > V.x + V.w + 20 || y + yy + hh < V.y - 20 || y + yy > V.y + V.h + 20) continue; blitSprite(gmachSp('ir' + i + '_' + xx + '_' + yy, ww + 20, hh + 16, 10, 8, GMART.iron(ww, hh, col, i * 7 + xx + yy, plain || (yy > 0 ? 1 : 0)), 1), x + xx, y + yy); } });
+  // the rails, a truss under each
+  for (const r of C0.rails) if (seeB(r.box)) { const q = GMACH_CANDY[r.s.c]; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(30,24,50,0.85)'; ctx.lineWidth = 7; ctx.stroke(r.low); ctx.strokeStyle = 'rgba(30,24,50,0.75)'; ctx.lineWidth = 5; ctx.stroke(r.zig); ctx.strokeStyle = '#e0b060'; ctx.lineWidth = 3.4; ctx.stroke(r.low); ctx.strokeStyle = '#b8843c'; ctx.lineWidth = 2.2; ctx.stroke(r.zig); ctx.strokeStyle = '#4a1f38'; ctx.lineWidth = 20; ctx.stroke(r.top); ctx.strokeStyle = '#fff6ee'; ctx.lineWidth = 15; ctx.stroke(r.top); ctx.lineCap = 'butt'; ctx.strokeStyle = q; ctx.setLineDash([17, 17]); ctx.stroke(r.top); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.6; ctx.stroke(r.shine); for (const [x, y] of r.ends) gmachBlit(gmachBallSp(5), x, y, 0.32); }
+  for (const q of C0.tubes) if (seeB(q.box) && q.n !== 'loop') gmachTubeBack(q); if (see(1500, 2100, 420)) gmachPads(st, t);
+  // the seesaw on its piston
+  if (see(580, 1650, 330)) { const y = w.y; SW.pipe(ctx, [[580, y + 24], [580, 1830]], 44, '#cfd8ea'); blitSprite(gmachSp('pist', 380, 60, 190, 10, c => { c.fillStyle = '#4a2434'; rrOn(c, -180, -2, 360, 40, 8); c.fill(); c.fillStyle = '#e0a24a'; rrOn(c, -177, 0, 354, 34, 7); c.fill(); c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(-172, 1, 344, 3); c.fillStyle = '#8a5a24'; for (let i = 0; i < 9; i++) { circleOn(c, -160 + i * 40, 19, 4); c.fill(); } }), 580, y); blitSprite(gmachSp('foot', 90, 50, 45, 42, c => { c.fillStyle = '#5a2434'; c.beginPath(); c.moveTo(-36, 4); c.lineTo(0, -40); c.lineTo(36, 4); c.fill(); c.fillStyle = '#7fd0c0'; c.beginPath(); c.moveTo(-28, 1); c.lineTo(0, -33); c.lineTo(28, 1); c.fill(); }), 580, y); gmachBlit(gmachSp('plank', 350, 40, 175, 10, c => { c.fillStyle = '#4a1f38'; rrOn(c, -164, -2, 328, 20, 8); c.fill(); c.fillStyle = '#ff7a9a'; rrOn(c, -161, 0, 322, 14, 6); c.fill(); c.fillStyle = '#fff4ea'; for (let i = 0; i < 13; i++) { rrOn(c, -154 + i * 24, 0, 11, 14, 3); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.65)'; c.fillRect(-154, 1, 308, 2.4); for (const x of [-136, 136]) { c.fillStyle = '#ffe27a'; circleOn(c, x, 7, 7); c.fill(); } }), 580, y - 34, 1, w.a); gmachBlit(gmachBallSp(5), 580, y - 30, 0.28);
+    blitSprite(gmachSp('btn' + (w.btn ? 1 : 0), 110, 60, 55, 50, GMART.button(w.btn)), 318, 1442); if (!w.up) gmachGate(238, 1290, 1440, 0); }
+  if (O.gate < 1 && see(1985, 2000, 260)) { const y = 1830 - O.gate * 330; ctx.save(); ctx.beginPath(); ctx.rect(1940, 1828, 100, 366); ctx.clip(); blitSprite(gmachSp('door', 60, 380, 30, 5, c => { c.fillStyle = '#4a2434'; rrOn(c, -20, 0, 40, 362, 6); c.fill(); for (let i = 0; i < 9; i++) { c.fillStyle = i & 1 ? '#cfd8ea' : '#eef2fa'; rrOn(c, -17, 3 + i * 40, 34, 36, 4); c.fill(); c.fillStyle = 'rgba(60,70,110,0.35)'; c.fillRect(-17, 34 + i * 40, 34, 4); } }), 1985, y); ctx.restore(); }
+  // the cogs
+  C0.cogs.forEach(([x, y, r, sp], i) => { if (see(x, y, 170)) { ctx.fillStyle = 'rgba(30,8,20,0.28)'; circ(x + 8, y + 16, 142); gmachBlit(gmachSp('cog' + i, 310, 310, 155, 155, GMART.cog(['#ffb43a', '#4fc0a0', '#ff8f5a'][i], ['#ff4f7f', '#ff9f3f', '#3f9fe0'][i])), x, y, 1, t * sp + i * 0.1); } });
+  if (see(3180, 1850, 760)) gmachShaft(st, t, see); if (J.s === 'no' || J.s === 'drop') { if (see(3764, 1400)) gmachGate(3764, 1240, 1480, 3); }
+  // springs and arrows on the marble run
+  for (const [i, [x, y]] of C0.drops.entries()) if (see(x, y)) { const k = st.bump[x] || 0; ctx.save(); ctx.translate(x, y); ctx.scale(1 + k * 0.4, 1 - k * 0.45); blitSprite(gmachSp('gd' + i % 4, 80, 60, 40, 46, GMART.gumdrop(['#4fce6a', '#ff9f3f', '#ff5f9a', '#5fb8ff'][i % 4])), 0, 0); ctx.restore(); }
+  for (const [x, y, d] of C0.boost) if (see(x, y)) { const i = C0.rails.find(r => x > r.box[0] && x < r.box[2] && y > r.box[1] - 20 && y < r.box[3] + 20), a = i ? (() => { const P = i.s.p; let b = 0; for (let k = 0; k < P.length - 1; k++) if ((P[k][0] - x) * (P[k + 1][0] - x) <= 0 && Math.abs(P[k][1] - y) < 60) b = Math.atan((P[k + 1][1] - P[k][1]) / (P[k + 1][0] - P[k][0] || 1)); return b; })() : 0; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(d, 1); ctx.fillStyle = '#3a1f4a'; rr(-48, -3, 96, 10, 4); ctx.fill(); for (let k = 0; k < 3; k++) { const on = (t * 5 - k) % 3; ctx.fillStyle = (on + 3) % 3 < 1 ? '#fff6c0' : '#ffb02e'; ctx.beginPath(); ctx.moveTo(-36 + k * 27, 5); ctx.lineTo(-24 + k * 27, 5); ctx.lineTo(-12 + k * 27, -6 + 4); ctx.lineTo(-24 + k * 27, -9); ctx.lineTo(-36 + k * 27, -9); ctx.lineTo(-24 + k * 27, 1); ctx.fill(); } ctx.restore(); }
+  if (see(6810, 2700, 1100)) gmachVatDraw(st, t, V, see, 0); if (see(7250, 1600, 460)) gmachCrankDraw(st, t);
+  // golden gumballs, loose ones
+  const gold = gmachSp('gold', 40, 40, 20, 20, c => { SW.ball(c, 0, 0, 13, '#ffcf3a'); gmachIcon(c, 'star', 0, 1, 6.5, '#fff6c8'); }, 1.3); for (const n of C0.N) if (!n.got && see(n.x, n.y, 30)) { const y = n.y + Math.sin(t * 3 + n.i) * 2.5; gmachBlit(gold, n.x, y, n.v > 1 ? 1.75 : 1, Math.sin(t * 2 + n.i) * 0.25); if (n.v > 1) { ctx.strokeStyle = `rgba(255,236,150,${0.5 + 0.3 * Math.sin(t * 5)})`; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(n.x, y, 29 + Math.sin(t * 5) * 2, 0, 6.3); ctx.stroke(); } }
+  for (const b of st.G) if (see(b.x, b.y, 30)) gmachBlit(gmachBallSp(b.c), b.x, b.y, b.r / 40, b.a);
+  if (K.s === 'flood' || K.s === 'out') gmachFlood(st, t, see, 0);
+  for (const q of C0.tubes) if (seeB(q.box) && q.n === 'loop') gmachTubeBack(q);
+  // the jawbreaker, the two of them
+  if (J.s !== 'no' && see(J.x, J.y, 160)) { const k = J.s === 'drop' ? 1 : 0; ctx.fillStyle = 'rgba(20,10,40,0.25)'; if (!k) { ctx.beginPath(); ctx.ellipse(J.x, J.y + 114, 92, 9, 0, 0, 6.3); ctx.fill(); } gmachBlit(gmachSp('jaw', 240, 240, 120, 120, GMART.jaw), J.x, J.y, 1, J.a); if (J.s === 'stuck') for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.1; gmachIcon(ctx, 'star', J.x + Math.cos(a) * 60, J.y - 128 + Math.sin(a) * 12, 10, '#ffe27a'); } }
+  if (see(6810, 2700, 1100)) gmachVatDraw(st, t, V, see, 1); for (const q of st.q) if (q.s !== 'flat') gmachHero(st, q, t); else gmachFlat(q);
+  for (const b of st.bits) { ctx.globalAlpha = Math.min(1, (1.2 - b.t) * 3); gmachBlit(gold, b.x, b.y, 0.9, b.t * 9); } ctx.globalAlpha = 1;
+}
+function gmachGate(x, y0, y1, c) { SW.cane(ctx, x, y0, y1, 14, GMACH_CANDY[c]); gmachBlit(gmachBallSp(5), x, y0 - 6, 0.3); }
+function gmachGoo(t, x0, x1, y, y1) { const g = ctx.createLinearGradient(0, y - 8, 0, y1); g.addColorStop(0, '#ff9ccc'); g.addColorStop(0.35, '#f0609f'); g.addColorStop(1, '#a82f68'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, y1); for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.03 + t * 1.6) * 5 + Math.sin(x * 0.011 - t) * 4); ctx.lineTo(x1, y1); ctx.fill(); ctx.strokeStyle = 'rgba(255,240,248,0.85)'; ctx.lineWidth = 4; ctx.beginPath(); for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, y + 2 + Math.sin(x * 0.03 + t * 1.6) * 5 + Math.sin(x * 0.011 - t) * 4); ctx.stroke(); for (let i = 0; i < 7; i++) { const u = (t * 0.45 + i * 0.37) % 1, x = x0 + 50 + (i * 197) % (x1 - x0 - 100), r = 7 + (i % 3) * 5 + u * 9; ctx.globalAlpha = u > 0.9 ? (1 - u) * 10 : 1; ctx.fillStyle = 'rgba(255,190,222,0.9)'; ctx.beginPath(); ctx.arc(x, y + 6 - u * 6, r, 3.14, 6.29); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(x + r * 0.35, y - r * 0.5, r * 0.22, r * 0.12, 0.5, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1; }
+function gmachSorter(st, t) {
+  const O = st.sort, sp = gmachSp, A = '#ffcf4a', M = '#6fe0c0'; blitSprite(sp('board', 700, 540, 350, 60, c => { // glass case, chute, the ways down
+    SW.pipe(c, [[0, -56], [0, 6]], 74, '#e0a24a'); c.fillStyle = '#4a1f38'; rrOn(c, -318, -8, 636, 440, 34); c.fill(); c.fillStyle = '#ff6f8f'; rrOn(c, -314, -4, 628, 432, 31); c.fill(); const g = c.createLinearGradient(0, 10, 0, 420); g.addColorStop(0, '#1f4a5c'); g.addColorStop(1, '#143040'); c.fillStyle = g; rrOn(c, -298, 12, 596, 402, 20); c.fill(); c.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) { circleOn(c, -264 + i * 66, 46 + j * 66, 9); c.fill(); }
+    c.lineCap = 'round'; for (const [q, w] of [['#0c2230', 40], ['#2f6a7a', 32], ['rgba(255,255,255,0.12)', 5]]) { c.strokeStyle = q; c.lineWidth = w; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, 20); c.lineTo(0, 96); c.bezierCurveTo(s * 20, 170, s * 130, 130, s * 140, 224); c.stroke(); for (const k of [-1, 1]) { c.beginPath(); c.moveTo(s * 140, 224); c.bezierCurveTo(s * 140 + k * 8, 280, s * 140 + k * 68, 270, s * 140 + k * 70, 340); c.stroke(); } } }
+    c.fillStyle = '#ffe0a0'; for (const [x, y] of [[-306, 4], [306, 4], [-306, 420], [306, 420]]) { circleOn(c, x, y, 6); c.fill(); } }), 1500, 1656);
+  for (let i = 0; i < 8; i++) { const on = i < O.n, x = 1500 + (i - 3.5) * 62; if (Math.abs(x - 1500) < 40 && 0) continue; ctx.fillStyle = '#4a1f38'; ctx.beginPath(); ctx.arc(x, 1642, 15, 0, 6.3); ctx.fill(); ctx.fillStyle = on ? '#fff0a0' : '#7a3a50'; ctx.beginPath(); ctx.arc(x, 1642, 11, 0, 6.3); ctx.fill(); if (on) Lumen.lamp(x, 1642, 46, '#ffe08a', 0.7); }
+  // the bins with what is in them
+  GMACH_BIN.forEach(([col, ic], i) => { const x = 1290 + i * 140, y = 2046, k = O.puff[i]; ctx.save(); ctx.translate(x, y); ctx.scale(1 + k * 0.1, 1 - k * 0.08); if (O.s !== 'open') for (let j = 0; j < O.bin[i] * 3; j++) gmachBlit(gmachSp('sb' + i, 60, 60, 30, 30, c => SW.ball(c, 0, 0, 27, col)), -26 + (j % 3) * 26, 28 - Math.floor(j / 3) * 21, 0.5, j); blitSprite(sp('bin' + i, 130, 130, 65, 65, GMART.bin(col, ic)), 0, 0); ctx.restore(); });
+  // flaps, their levers' colour, and the balls
+  const flap = (x, y, k, col, n, kick) => gmachBlit(sp('fl' + n, 40, 90, 20, 68, GMART.flap(col)), x, y, 1 + kick * 0.15, -k * 0.72); flap(1500, 1792, O.fa[0], A, 0, O.kick[0]); for (const s of [-1, 1]) flap(1500 + s * 140, 1912, O.fa[1], M, 1, O.kick[1]);
+  const ball = (c, x, y, k, a) => { gmachBlit(sp('sq' + c, 64, 64, 32, 32, g => { SW.ball(g, 0, 0, 29, GMACH_BIN[c][0]); gmachIcon(g, GMACH_BIN[c][1], 0, 1, 15); }), x, y, k, a); }; if (O.s !== 'open') O.q.slice(0, 3).forEach((c, i) => ball(c, 1500, 1630 - i * 46, 0.72, 0)); for (const b of O.b) { const [x, y] = gmachSortXY(b); ball(b.c, x, y, 0.72, Math.sin(b.t * 3) * 0.4); }
+}
+function gmachPads(st, t) { // the two rocking pads in the floor, tied to their flaps
+  const O = st.sort, A = '#ffcf4a', M = '#6fe0c0';
+  for (const [s, col, x] of [[0, A, 1190], [1, M, 1810]]) { const on = st.q.some(q => q.seat === s), f = O.f[s]; ctx.strokeStyle = 'rgba(20,20,40,0.5)'; ctx.lineWidth = 9; ctx.beginPath(); const X = s ? 1722 : 1278; ctx.moveTo(x, 2226); ctx.bezierCurveTo(x, 2286, X, 2290, X, 2120); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.lineDashOffset = on ? -t * 50 : 0; ctx.stroke(); ctx.setLineDash([]); for (const d of [-1, 1]) { const lit = O.s !== 'open' && f === d; ctx.fillStyle = lit ? col : 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(x + d * 84, 2168); ctx.lineTo(x + d * 50, 2148); ctx.lineTo(x + d * 50, 2188); ctx.fill(); if (lit) { ctx.strokeStyle = '#4a1f38'; ctx.lineWidth = 3; ctx.stroke(); } } }
+}
+function gmachShaft(st, t, see) {
+  const F = st.lift, run = st.q.find(q => q.s === 'wheel'), sp = gmachSp; ctx.fillStyle = 'rgba(30,8,20,0.42)'; ctx.fillRect(3200, 1100, 200, 1162); ctx.strokeStyle = '#ffd890'; ctx.lineWidth = 3; for (const x of [3222, 3378]) { ctx.beginPath(); ctx.moveTo(x, 1120); ctx.lineTo(x, F.y + 4); ctx.stroke(); } for (const x of [3222, 3378]) gmachBlit(sp('pul', 60, 60, 30, 30, c => SW.gear(c, 26, 8, '#ffc45a')), x, 1200, 1, (2190 - F.y) / 26);
+  // the belt from the wheel to the lift
+  ctx.strokeStyle = 'rgba(40,16,24,0.8)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(3080, 2060); ctx.lineTo(3130, 1230); ctx.lineTo(3222, 1176); ctx.stroke(); ctx.strokeStyle = '#ffb05a'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -(2190 - F.y); ctx.stroke(); ctx.setLineDash([]);
+  const wx = 3080, wy = 2126; ctx.fillStyle = 'rgba(30,8,20,0.3)'; ctx.beginPath(); ctx.arc(wx, wy, 62, 0, 6.3); ctx.fill(); gmachBlit(sp('ham', 160, 160, 80, 80, c => { c.strokeStyle = '#4a1f38'; c.lineWidth = 15; circleOn(c, 0, 0, 64); c.stroke(); c.strokeStyle = '#4fc0a0'; c.lineWidth = 9; c.stroke(); c.strokeStyle = '#fff4ea'; c.setLineDash([10, 20]); c.lineWidth = 9; c.stroke(); c.setLineDash([]); c.strokeStyle = 'rgba(255,240,220,0.55)'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * 0.5236); c.beginPath(); c.moveTo(-60, 0); c.lineTo(60, 0); c.stroke(); c.restore(); } SW.ball(c, 0, 0, 9, '#ff5f86'); }), wx, wy, 1, F.a * 4); ctx.fillStyle = '#4a2434'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(wx + s * 8, wy); ctx.lineTo(wx + s * 62, 2190); ctx.lineTo(wx + s * 48, 2190); ctx.lineTo(wx, wy + 6); ctx.fill(); }
+  blitSprite(sp('lift', 220, 50, 110, 12, GMART.lift), 3300, F.y); ctx.strokeStyle = '#8a4a2a'; ctx.lineWidth = 5; for (const x of [3222, 3378]) { ctx.beginPath(); ctx.moveTo(x, F.y); ctx.lineTo(x, F.y - 26); ctx.stroke(); }
+  for (const [y, d, ph] of st.C.jets) if (see(3300, y, 160)) { const x = d > 0 ? 3200 : 3400, on = gmachJet(t, ph), soon = gmachJet(t + 0.45, ph) > 0 && !on; blitSprite(sp('noz' + d, 70, 60, 35, 30, c => { c.scale(d, 1); SW.pipe(c, [[-30, 0], [0, 0]], 24, '#e0a24a'); c.fillStyle = '#4a2434'; c.beginPath(); c.moveTo(-2, -10); c.lineTo(24, -17); c.lineTo(24, 17); c.lineTo(-2, 10); c.fill(); c.fillStyle = '#ff7a5a'; c.beginPath(); c.moveTo(0, -7); c.lineTo(21, -13); c.lineTo(21, 13); c.lineTo(0, 7); c.fill(); }), x, y); if (soon) { ctx.fillStyle = 'rgba(255,90,70,0.8)'; ctx.beginPath(); ctx.arc(x + d * 10, y - 26, 7, 0, 6.3); ctx.fill(); Lumen.lamp(x + d * 10, y - 26, 60, '#ff6a50', 0.8); } if (on > 0) { ctx.fillStyle = `rgba(255,255,255,${0.3 * on})`; ctx.beginPath(); ctx.moveTo(x + d * 20, y - 9); ctx.lineTo(x + d * 190 * on, y - 36); ctx.quadraticCurveTo(x + d * 206 * on, y, x + d * 190 * on, y + 36); ctx.lineTo(x + d * 20, y + 9); ctx.fill(); for (let i = 0; i < 26; i++) { const u = ((t * 2.6 + i / 26) % 1), r = 6 + u * 20; ctx.fillStyle = `rgba(255,255,255,${0.42 * (1 - u * 0.8) * on})`; ctx.beginPath(); ctx.arc(x + d * (22 + u * 160 * on), y + Math.sin(i * 7.3) * 30 * u, r, 0, 6.3); ctx.fill(); } } }
+  blitSprite(gmachSp('btn' + (st.jaw.btn ? 1 : 0), 110, 60, 55, 50, GMART.button(st.jaw.btn)), 3590, 1482); if (st.jaw.s === 'no') { ctx.save(); ctx.translate(3470, 1130 + Math.sin(t * 1.3) * 3); ctx.strokeStyle = '#4a2434'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, -300); ctx.lineTo(0, -100); ctx.stroke(); gmachBlit(gmachSp('jaw', 240, 240, 120, 120, GMART.jaw), 0, 0, 1, Math.sin(t * 1.3) * 0.05); ctx.restore(); }
+}
+function gmachVatDraw(st, t, V, see, front) {
+  const B = st.vat, C0 = st.C, sp = gmachSp; if (!front) {
+    for (const tp of C0.tips) if (see((tp.x + (tp.d > 0 ? 6460 : 7160)) / 2, tp.y, 260)) { const x0 = tp.d > 0 ? 6460 : 7160, len = Math.abs(tp.x - x0); ctx.save(); ctx.translate(x0, tp.y); ctx.scale(tp.d, 1); for (const [dy, a, l, w] of [[-66, -0.42, 118, 34], [70, 0.36, 96, 30], [-88, -0.12, 60, 22]]) { ctx.save(); ctx.translate(0, dy); ctx.rotate(a); blitSprite(sp('shard' + l, l + 20, w + 20, 14, w / 2 + 10, c => GMART.shard(c, l, w)), 0, 0); ctx.restore(); } blitSprite(sp('tip' + len, len + 30, 190, 14, 95, c => { const P = () => { c.beginPath(); c.moveTo(-12, -74); c.lineTo(len * 0.4, -46); c.lineTo(len, 0); c.lineTo(len * 0.45, 48); c.lineTo(-12, 74); c.closePath(); }; c.lineJoin = 'round'; P(); c.strokeStyle = '#4a1f58'; c.lineWidth = 7; c.stroke(); const g = c.createLinearGradient(0, -70, 0, 70); g.addColorStop(0, '#d8f4ff'); g.addColorStop(0.5, '#6fc0f0'); g.addColorStop(1, '#3a6fc0'); c.fillStyle = g; P(); c.fill(); c.save(); P(); c.clip(); for (const [a, q] of [[[[-12, -74], [len * 0.4, -46], [len * 0.3, -6], [-12, -14]], 'rgba(255,255,255,0.4)'], [[[len * 0.4, -46], [len, 0], [len * 0.3, -6]], 'rgba(255,255,255,0.22)'], [[[len * 0.3, -6], [len, 0], [len * 0.45, 48]], 'rgba(30,50,130,0.22)'], [[[-12, -14], [len * 0.3, -6], [len * 0.45, 48], [-12, 74]], 'rgba(30,50,130,0.34)']]) { c.fillStyle = q; c.beginPath(); a.forEach(p => c.lineTo(...p)); c.fill(); } c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(len * 0.4, -46); c.lineTo(len * 0.3, -6); c.lineTo(len, 0); c.moveTo(len * 0.3, -6); c.lineTo(-12, -14); c.stroke(); const R = Brush.rng(len); c.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 46; i++) c.fillRect(R(-10, len * 0.8), R(-60, 60), 2.4, 2.4); c.restore(); }), 0, 0); ctx.restore(); }
+    // gum that hangs from the walls
+    if (V.y + V.h > 1900) for (let i = 0; i < 9; i++) { const y = 2040 + i * 150, s = i & 1, x = s ? 7160 : 6460; if (see(x, y, 90) && !C0.tips.some(a => Math.abs(a.y - y) < 90 && (a.d > 0) !== !!s)) { ctx.fillStyle = '#ff8fbe'; ctx.beginPath(); ctx.ellipse(x, y, 13, 44, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,240,248,0.8)'; ctx.beginPath(); ctx.ellipse(x + (s ? -5 : 5), y - 14, 2.6, 13, 0, 0, 6.3); ctx.fill(); } }
+    if (V.y + V.h > 3300) { ctx.fillStyle = '#4a1430'; rr(6626, 3536, 368, 190, 26); ctx.fill(); ctx.save(); rr(6636, 3500, 348, 216, 20); ctx.clip(); gmachGoo(t, 6632, 6988, 3546, 3720); ctx.restore(); ctx.strokeStyle = '#e8b45a'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(6631, 3546); ctx.lineTo(6631, 3690); ctx.quadraticCurveTo(6631, 3721, 6662, 3721); ctx.lineTo(6958, 3721); ctx.quadraticCurveTo(6989, 3721, 6989, 3690); ctx.lineTo(6989, 3546); ctx.stroke(); for (const s of [0, 1]) { const x = s ? 7060 : 6560, h = 3560 - B.y[s]; ctx.strokeStyle = '#5a1838'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(x, 3590); ctx.quadraticCurveTo(x, 3660, 6810, 3640); ctx.stroke(); ctx.strokeStyle = '#ffd6a0'; ctx.lineWidth = 14; ctx.stroke(); ctx.save(); ctx.translate(x, B.y[s]); ctx.scale(1, h / 70); blitSprite(sp('bel', 170, 90, 85, 5, GMART.bellow(70)), 0, 0); ctx.restore(); blitSprite(sp('belt', 170, 30, 85, 8, GMART.bellowTop), x, B.y[s]); } blitSprite(sp('nozz', 120, 80, 60, 60, c => { c.fillStyle = '#4a1430'; c.beginPath(); c.moveTo(-50, 14); c.lineTo(-30, -40); c.lineTo(30, -40); c.lineTo(50, 14); c.fill(); const g = c.createLinearGradient(-40, 0, 40, 0); g.addColorStop(0, '#b8783a'); g.addColorStop(0.6, '#ffe6a8'); g.addColorStop(1, '#c98a3c'); c.fillStyle = g; c.beginPath(); c.moveTo(-45, 11); c.lineTo(-26, -37); c.lineTo(26, -37); c.lineTo(45, 11); c.fill(); }), 6810, 3560); }
+    return;
+  }
+  if (B.s === 'pump' || B.s === 'go' || B.s === 'rise') { const up = B.s === 'rise', R = up ? 121 : B.R, x = up || B.s === 'go' ? B.x : 6810, y = up ? B.y0 : 3536 - R, wob = Math.sin(t * 5) * 0.025 + (B.kick || 0) * 0.07 + (up && B.hit > 0.6 ? Math.sin(t * 40) * 0.05 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(1 + wob, 1 - wob); const g = ctx.createRadialGradient(R * 0.3, -R * 0.35, R * 0.1, 0, 0, R); g.addColorStop(0, 'rgba(255,240,248,0.55)'); g.addColorStop(0.5, 'rgba(255,150,205,0.42)'); g.addColorStop(0.88, 'rgba(255,110,180,0.62)'); g.addColorStop(1, 'rgba(214,60,140,0.92)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.3); ctx.fill(); ctx.strokeStyle = '#a82f68'; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(R * 0.42, -R * 0.5, R * 0.24, R * 0.11, 0.7, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.arc(R * 0.68, -R * 0.16, R * 0.05, 0, 6.3); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, R * 0.84, 2.2, 3.3); ctx.stroke(); if (up) { ctx.fillStyle = '#e0508f'; ctx.beginPath(); ctx.moveTo(-9, R + 12); ctx.lineTo(0, R - 3); ctx.lineTo(9, R + 12); ctx.fill(); } ctx.restore(); }
+  if (st.hatch || V.y < 1900) { ctx.save(); const k = st.hatch ? 1 : 0; if (k) { blitSprite(sp('hatch', 270, 50, 135, 8, c => { c.fillStyle = '#4a2434'; rrOn(c, -124, -2, 248, 36, 7); c.fill(); c.fillStyle = '#ffd05a'; rrOn(c, -121, 0, 242, 30, 6); c.fill(); c.save(); rrOn(c, -121, 0, 242, 30, 6); c.clip(); c.fillStyle = '#4a2434'; for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(-130 + i * 28, 32); c.lineTo(-116 + i * 28, 32); c.lineTo(-100 + i * 28, -2); c.lineTo(-114 + i * 28, -2); c.fill(); } c.restore(); }), 6810, 1800); } ctx.restore(); }
+}
+function gmachCrankDraw(st, t) { // the big wheel they run in, and the window the gumballs fall past
+  const K = st.crank, sp = gmachSp; ctx.save(); rr(6990, 1330, 520, 180, 30); ctx.fillStyle = '#4a1f38'; ctx.fill(); rr(7000, 1340, 500, 160, 24); ctx.fillStyle = '#2a2440'; ctx.fill(); ctx.clip(); const n = K.s === 'no' ? 0 : clamp((K.a % 6.2832) / 6.28 * 0.4 + K.n / 3, 0, 1); for (let i = 0; i < 60; i++) { const f = K.v > 0.4 ? (t * 260 + i * 47) % 190 : 0, x = 7016 + (i % 15) * 33 + (Math.floor(i / 15) & 1) * 16, y = 1500 - 14 - Math.floor(i / 15) * 28; if (i / 60 > n + 0.24) continue; gmachBlit(gmachBallSp(hash(i, 3) >>> 0), x, y, 0.44, i); } if (K.v > 0.4) for (let i = 0; i < 18; i++) { const u = (t * 1.6 + i * 0.173) % 1; gmachBlit(gmachBallSp(i), 7020 + (i * 83) % 470, 1320 + u * 190, 0.42, u * 5 + i); } ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.moveTo(7060, 1340); ctx.lineTo(7140, 1340); ctx.lineTo(7060, 1500); ctx.lineTo(6980, 1500); ctx.fill(); ctx.restore();
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = '#4a1f38'; ctx.beginPath(); ctx.arc(7210 + i * 40, 1306, 14, 0, 6.3); ctx.fill(); ctx.fillStyle = i < K.n ? '#fff0a0' : '#7a3a50'; ctx.beginPath(); ctx.arc(7210 + i * 40, 1306, 10, 0, 6.3); ctx.fill(); if (i < K.n) Lumen.lamp(7210 + i * 40, 1306, 60, '#ffe08a', 0.8); }
+  ctx.fillStyle = 'rgba(30,8,20,0.34)'; ctx.beginPath(); ctx.arc(7250, 1640, 158, 0, 6.3); ctx.fill(); ctx.fillStyle = '#5a2434'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(7250 + s * 14, 1640); ctx.lineTo(7250 + s * 176, 1800); ctx.lineTo(7250 + s * 146, 1800); ctx.lineTo(7250, 1656); ctx.fill(); }
+  gmachBlit(sp('crank', 420, 420, 210, 210, c => { c.strokeStyle = '#4a1f38'; c.lineWidth = 24; circleOn(c, 0, 0, 170); c.stroke(); c.strokeStyle = '#ff6f8f'; c.lineWidth = 17; c.stroke(); c.strokeStyle = '#fff4ea'; c.setLineDash([26.7, 26.7]); c.stroke(); c.setLineDash([]); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; circleOn(c, 0, 0, 175); c.stroke(); c.lineWidth = 9; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * 0.7854); c.strokeStyle = '#4a1f38'; c.lineWidth = 11; c.beginPath(); c.moveTo(-160, 0); c.lineTo(160, 0); c.stroke(); c.strokeStyle = '#ffcf6a'; c.lineWidth = 6; c.stroke(); c.restore(); } SW.ball(c, 0, 0, 26, '#ff4f6f'); gmachIcon(c, 'star', 0, 1, 13); for (let i = 0; i < 8; i++) { const a = i * 0.7854; SW.ball(c, Math.cos(a) * 170, Math.sin(a) * 170, 8, '#ffd447'); } }), 7250, 1640, 1, K.a);
+}
+function gmachFlood(st, t, see, front) { // the wave of gumballs that carries them out
+  const K = st.crank, P = st.C.T.out, L = st._ol || (st._ol = P.reduce((a, p, i) => (a.push(i ? a[i - 1] + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), a), [])), end = L[L.length - 1]; for (let i = 0; i < 150; i++) { let u = K.u + 60 - i * 7.6 - (i % 5) * 3; if (u > end + 40 || (i % 4 === 0) !== !!front) continue; let x, y, a = 0; if (u < 0) { x = 7250 + u; y = 1776; } else { let k = 0; while (k < L.length - 2 && L[k + 1] < u) k++; const q = clamp((u - L[k]) / (L[k + 1] - L[k]), 0, 1); x = P[k][0] + (P[k + 1][0] - P[k][0]) * q; y = P[k][1] + (P[k + 1][1] - P[k][1]) * q; } const h = hash(i, 9) >>> 0; y += 16 - (h % 54) * (i < 26 ? 1.25 : 1) + Math.sin(t * 9 + i) * 3; x += (h >>> 6) % 30 - 15; if (see(x, y, 40)) gmachBlit(gmachBallSp(h >>> 3), x, y, 0.36 + (h % 7) * 0.03, t * 7 + i); }
+}
+function gmachFlat(q) { ctx.save(); ctx.translate(q.x, q.y + 20); ctx.scale(1.9, 0.26); blitSprite(gmachSp('sh' + q.k, 60, 60, 30, 30, GMART.shell(PCOL[q.k], 0), 1.6), 0, -20); ctx.save(); ctx.translate(0, 0); drawPlayer(Object.assign({}, G.players[q.k], { alive: true, x: -11, y: -26, vx: 0, vy: 0, face: q.face, mood: 'dizzy', grounded: true, tileGround: true, stun: 0, noShade: true, pose: null })); ctx.restore(); blitSprite(gmachSp('shf' + q.k, 60, 60, 30, 30, GMART.shell(PCOL[q.k], 1), 1.6), 0, -20); ctx.restore(); }
+function gmachHero(st, q, t) {
+  const p = G.players[q.k], S = 1.06, run = q.s === 'wheel' || q.s === 'crank', fast = Math.abs(q.vx) + Math.abs(q.vy), up = q.on > 0 || run; if (q.safe > 0 && q.stun <= 0 && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.72;
+  if (q.s === 'roll' && fast > 440) { ctx.strokeStyle = Brush.a(PCOL[q.k], 0.32); ctx.lineCap = 'round'; for (const [d, l, w] of [[-14, 0.1, 7], [0, 0.14, 10], [14, 0.1, 7]]) { ctx.lineWidth = w; ctx.beginPath(); const n = Math.hypot(q.vx, q.vy), nx = -q.vy / n * d, ny = q.vx / n * d; ctx.moveTo(q.x + nx - q.vx * 0.03, q.y + ny - q.vy * 0.03); ctx.lineTo(q.x + nx - q.vx * l, q.y + ny - q.vy * l); ctx.stroke(); } }
+  if (q.on > 0) { ctx.fillStyle = 'rgba(20,10,40,0.28)'; ctx.save(); ctx.translate(q.x - q.nx * 23, q.y - q.ny * 23); ctx.rotate(Math.atan2(q.nx, -q.ny)); ctx.beginPath(); ctx.ellipse(0, 0, 21, 4.4, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
+  ctx.save(); ctx.translate(q.x, q.y); const a = q.slam > 0 ? 0 : 0; ctx.scale(1 + q.sq * 0.16, 1 - q.sq * 0.18); if (q.slam > 0) ctx.scale(0.9, 1.12); blitSprite(gmachSp('sh' + q.k, 60, 60, 30, 30, GMART.shell(PCOL[q.k], 0), 1.6), 0, 0);
+  let mood = null, pose = null; if (q.stun > 0) mood = 'dizzy'; else if (st.won || q.s === 'fly' && st.vat.s === 'pop') { mood = 'joy'; pose = 'cheer'; } else if (q.slam > 0) mood = 'fierce'; else if (q.s === 'rail') { mood = 'happy'; pose = 'cheer'; } else if (st.jaw.s === 'run' && q.x > 3400 && q.x < 6360) mood = 'scared'; else if (q.s === 'bub') mood = 'happy';
+  ctx.save(); ctx.translate(0, 15.5); ctx.scale(S, S); const lean = clamp(q.vx / 900, -0.35, 0.35); ctx.translate(0, -13); ctx.rotate(q.s === 'rail' || q.s === 'fly' ? Math.sin(t * 9 + q.k) * 0.5 : lean); ctx.translate(0, 13); drawPlayer(Object.assign({}, p, { alive: true, x: -11, y: -26, vx: up ? clamp(q.vx, -320, 320) : 0, vy: up ? 0 : q.vy, face: q.face, pose, mood, grounded: up || q.s === 'bub', tileGround: up || q.s === 'bub', stun: 0, noShade: true, sx: 1, sy: 1 })); ctx.restore();
+  // marks on the shell show how it rolls
+  ctx.save(); ctx.rotate(q.rot); ctx.strokeStyle = Brush.a(PCOL[q.k], 0.9); ctx.lineWidth = 3.4; ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, 21.6, i * 2.094 - 0.26, i * 2.094 + 0.26); ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 3; i++) { const b = i * 2.094 + 1.05; ctx.beginPath(); ctx.arc(Math.cos(b) * 21.4, Math.sin(b) * 21.4, 2, 0, 6.3); ctx.fill(); } ctx.restore();
+  blitSprite(gmachSp('shf' + q.k, 60, 60, 30, 30, GMART.shell(PCOL[q.k], 1), 1.6), 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+  if (q.slam > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; for (const d of [-16, 0, 16]) { ctx.beginPath(); ctx.moveTo(q.x + d, q.y - 34); ctx.lineTo(q.x + d, q.y - 78 + Math.abs(d)); ctx.stroke(); } }
+}
+function gmachFront(st) {
+  const C0 = st.C, t = st.t, V = Cam.view(), K = st.crank, see = (x, y, r = 120) => x > V.x - r && x < V.x + V.w + r && y > V.y - r && y < V.y + V.h + r, seeB = b => b[2] > V.x - 70 && b[0] < V.x + V.w + 70 && b[3] > V.y - 70 && b[1] < V.y + V.h + 70;
+  for (const q of C0.tubes) if (seeB(q.box)) gmachTubeFront(q, V); if (V.y < 1300 && V.x < 2300 && V.x + V.w > 900) gmachGlass(); if (K.s === 'flood' || K.s === 'out') gmachFlood(st, t, see, 1);
+  // the flap at the very end, and the tray under it
+  if (see(8300, 2300, 700)) { ctx.save(); ctx.translate(8182, 2262); ctx.rotate(-(K.door || 0) * 1.25 - (K.door ? Math.sin(t * 8) * 0.06 : 0)); blitSprite(gmachSp('flap', 60, 210, 30, 10, c => { c.fillStyle = '#4a2434'; rrOn(c, -14, -4, 28, 184, 7); c.fill(); const g = c.createLinearGradient(-11, 0, 11, 0); g.addColorStop(0, '#9fa8c0'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#a8b0c8'); c.fillStyle = g; rrOn(c, -11, -1, 22, 178, 6); c.fill(); c.fillStyle = '#e8415f'; rrOn(c, -8, 60, 16, 60, 5); c.fill(); }), 0, 0); ctx.restore(); }
+  for (const s of st.C.S) if (s.post && see(762, 1400)) { /* the post is painted iron */ }
+}
+function gmachHud(st) {
+  const Q = st.q, O = st.sort, w = st.saw, F = st.lift, J = st.jaw, B = st.vat, K = st.crank, at = q => ({ at: [q.x, q.y - 34] }); HUD.count(0, c => { SW.ball(c, 0, 0, 9, '#ffcf3a'); }, st.gold, 0); if (G.mode !== 'play' || st.won) return;
+  const zone = q => q.x < 1000 && q.y > 1300 && q.y < 1760, a = Q[0], b = Q[1];
+  if (!w.up && Q.some(zone)) { // the seesaw: one on the low end, one slams the high one
+    const L = Q.find(q => q.x < 560 && q.x > 404 && q.y > 1560 && q.on > 0), sh = Q.find(q => q.x < 404 && q.y < 1450); if (w.btn) HUD.point(580, w.y - 80, { text: 'Both up' }); else if (sh) { HUD.point(318, 1390, { text: 'Slam it' }); if (Math.abs(sh.x - 318) < 70) HUD.prompt(sh.k, 'act', 'Slam!', at(sh)); } else if (L) { HUD.point(700, w.y - 110, { id: 1 - L.k, text: 'Slam here' }); const m = Q[1 - L.k]; if (m.x < 900 && m.x > 600) HUD.prompt(m.k, 'act', 'Slam!', at(m)); } else HUD.point(460, w.y - 70, { text: 'One here' }); }
+  if (O.s === 'wait' && Q.some(q => q.x > 1060 && q.y > 2000) && Q.some(q => q.x < 1060)) HUD.point(1190, 2130); if (O.s === 'run') for (const s of [0, 1]) if (!Q.some(q => q.seat === s)) HUD.point(s ? 1810 : 1190, 2120, { text: 'One here' }); else { const q = Q.find(m => m.seat === s); if (O.n < 2) HUD.prompt(q.k, ['left', 'right'], 'Flip', at(q)); }
+  if (!F.top && Q.some(q => q.x > 2990 && q.x < 3400 && q.y > 1500)) { const r = Q.find(q => q.x > 3206 && q.x < 3400), g = Q.find(q => q.s === 'wheel'); if (!r) HUD.point(3300, 2130, { text: 'One here' }); else if (!g) HUD.point(3080, 2040, { id: 1 - r.k, text: 'Run in here' }); else if (F.y > 2100) HUD.prompt(g.k, 'right', 'Run!', at(g)); }
+  if (F.top && !J.btn) { HUD.point(3590, 1420, { text: 'Slam it' }); const q = Q.find(m => Math.abs(m.x - 3590) < 80); if (q) HUD.prompt(q.k, 'act', 'Slam!', at(q)); }
+  if (B.s === 'pump') { const x = B.side ? 7060 : 6560; HUD.point(x, B.y[B.side] - 76, { text: 'Slam' }); const q = Q.find(m => Math.abs(m.x - x) < 90 && m.y > 3300); if (q && B.n < 4) HUD.prompt(q.k, 'act', 'Slam!', at(q)); HUD.meter(6810, 3590, 150, B.n / 7, '#ff9acb'); }
+  if (B.s === 'rise' && B.t < 9) for (const q of Q) HUD.prompt(q.k, ['left', 'right'], 'Lean', at(q)); if (K.s === 'turn') { const I = Q.filter(q => q.s === 'crank'); if (I.length < 2) HUD.point(7250, 1700, { text: 'Both in here' }); else for (const q of I) if (K.n < 1) HUD.prompt(q.k, 'right', 'Run!', at(q)); HUD.meter(7250, 1270, 180, K.a / 18.85, '#ffd447'); }
+}

@@ -1,1819 +1,702 @@
-/* Pip & Bo - Level 17-2 River Rapids Canoe (team, World 17 Jungle Jamboree). */
+/* Pip & Bo - 17-2 River Rapids Canoe (rebuilt Dec 2026, team): down a wild river into the picture, seen from behind the canoe.
+   Pip kneels on the left with a paddle, Bo on the right. Each stroke turns the canoe away from its own side, so Pip's are
+   strong to the right and Bo's to the left (the other way is a slow back-stroke); both forward together is a sprint. The
+   action swings the paddle on your own side: crocodile noses, drifting logs, leaping fish, bats. Down ducks under what
+   hangs low and scoops water out. Bumps let water in; the third one tips the canoe over and Cappy the capybara rights it.
+   The way: the morning river, Crocodile Bend, Red Rock Rapids, the glow-worm cave, the drowned temple where King Croc
+   snaps at them, the Big Waterfall (down its face!) and the lagoon at sunset. One river, no stops, no swapping.
+   The world is in metres: z down the river, x right of its middle, y up. canoeCourse() lays it out metre by metre (bend,
+   height, width, roughness, islands) with things in it (O), fruit (F) and what stands on the banks (N). canoeEye() turns
+   that into the picture: strips from far to near. King Croc's lake is a loop of CANOE.loop metres that looks the same
+   every time round, so the fight lasts as long as it needs. Every global is prefixed canoe / CANOE. */
 'use strict';
 
-/* ===== 17-2 River Rapids Canoe (mode 'canoe', World 17 "Jungle Jamboree", team) =====
-   Gavyn's pick: "one paddles left and right, the other bails water and pushes rocks away with an oar."
-   Pip and Bo ride one canoe down a jungle river, seen from above. The river scrolls down the screen as the canoe goes
-   upstream-to-downstream (up the screen). The mode owns the tick, the picture and the HUD (def.ownStep + def.ownHUD);
-   the engine grid is empty apart from the two spawns.
-   The PADDLER sits at the back. Each press of ◀ or ▶ is a paddle stroke on that side: it pushes the canoe forward and
-   that way. Strokes on alternate sides on a steady beat (0.25-1.1 s apart) are "Swish!" strokes: they add the most
-   speed and keep the canoe straight. The same side twice only steers; mashing faster than the beat (under 0.2 s)
-   only splashes: the canoe slows, a little water comes in, and a mash stroke neither steers nor pushes off a bank. Holding ◀ or ▶ keeps turning. ▼ back-paddles (slow down: less water splashes in). The action or ▲ is a
-   straight stroke on the other side from the last one.
-   The BAILER sits at the front with a bucket and an oar. The bucket dips by itself; the action scoops: a full bucket
-   (the gold part of the bucket meter) is a big scoop, a bit early a small one, and long before it is full nothing at
-   all, so mashing bails slowly. A poke that hits nothing brings the oar back slowly (0.8 s).
-   ◀ ▶ aim the oar (5 notches, a dotted line shows where it reaches) and ▲ pokes: a wobbly rock rolls away, a floating
-   log spins aside, a branch or log in a jam is knocked loose (big logs need two pokes), a floating fruit is flicked
-   into the canoe, and a poke at a big rock shoves the canoe away from it.
-   Water: white water splashes in (more when the canoe is fast), bumps splash in too. Over 45% the canoe sits low and
-   slows down; at 100% it is a soft "Glug! Swamped!": Cappy the capybara swims over, tips the water out and takes you
-   back to the last flag. Touching a bank or an island beaches the canoe ("Bump!"): only a stroke (or a hold) away
-   from it gets you going again. A jam of branches or logs across the river stops the canoe until it is poked open.
-   So both jobs are needed: the current alone beaches the canoe at the first island, and only the oar opens a jam.
-   Four stretches, the jobs swap at the calm pool after each one (room def paddler: 0|1): Lazy Bend, Rocky Rapids, Log
-   Jam, Big Waterfall Drop (a gold gap through the rocks at the lip, a drop, a big splash, then bail to the party).
-   Gold help (announced, only for tries you both took part in): Gold bucket after 2 swamps in a stretch (big scoops
-   sooner and bigger), Calm water after 3 (half the splashes); Gold paddle after 3 beachings (stronger steering, any
-   stroke pushes off); Gold oar after 3 missed pokes at a jam or 14 s stuck at one (longer reach, a gold arrow).
-   Room def: { title, paddler: 0|1, pal, tip, act, course: [tokens] }. Course tokens (d = px down the river, offsets O
-   are px right of the river's middle there):
-     fN         move N px down the river          vN  the current eases to N px/s     cX  the river's middle eases to x X
-     wN         the river's half-width eases to N
-     b:O[:R]    a big rock                         p:O  a wobbly rock (poke it away)
-     l:O:L:A:V  a floating log: length L, angle A (degrees, 90 = across the river), drifting V px/s sideways
-     j:N[:HP]   a jam of N branches (HP 2: big logs) right across the river
-     i:O:RW:RL[:animal]  an island (sandbar), half-width RW, half-length RL, with a sleepy animal on it
-     m:O:kind   a floating fruit (mango banana berry coconut melon starfruit)
-     R:N RR:N   white water (big) for N px          F  a flag (checkpoint)       S:text  a sign ({P} {B} and key words; 'text||text' gives the words for a computer's job)
-     A:kind:L|R a jungle animal on the bank         g:O:W  a line of rocks across the river with a gold gap at O
-     W          the waterfall lip                   P  the calm pool at the end (swap)    E  the party pool (the end)
-   Every global is prefixed canoe / CANOE (and Sfx.extra.canoe*); all state lives in G.mst. */
-const CANOE = {
-  CY: 372,                                    // the canoe's middle on screen
-  half: 52, beam: 20, endW: 10,               // half length, half width, half width at bow and stern
-  bowSeat: -22, sternSeat: 26, pivot: 30,     // seats (screen px from the middle, bow up) and the oar's pivot ahead
-  boostMax: 150, boostDecay: 1.6, gGood: 34, gPlain: 16, mashKeep: 0.6, side: 46,
-  goodMin: 0.25, goodMax: 1.1, mashMax: 0.2, mashWater: 0.6, mashSlow: 0.85, pushHold: 0.35,
-  holdAfter: 0.15, holdAcc: 300, vxMax: 170, vxDamp: 2.2,
-  accUp: 130, accDown: 220, backK: 0.15,
-  dipT: 0.65, goldAt: 0.75, spillBelow: 0.4, goldAtGold: 0.55, scoop: 12, scoopGold: 1.6,
-  reach: 130, reachGold: 1.4, notchA: 0.42, jabT: 0.3, jabCd: 0.36, missCd: 0.8, aimRep: 0.22, aimHold: 0.32,
-  splash: 4.2, splashBig: 6.4, leak: 1.5, bonkWater: 9, bankWater: 3, dropWater: 38, slowFrom: 45,
-  swampT: 3.6, swapT: 2.7, finT: 5.2, tryWin: 6, hintLife: 2.8, dropLen: 300, dropT: 1.4,
-  swampHelp: 2, calmHelp: 3, beachHelp: 3, jamMissHelp: 3, jamStuck: 14,
+const CANOE = { D: 8, F: 800, H: 2.72, HY: 188, far: 128, loop: 120, acc: 15, damp: 3.1, g: 21 };
+const CANOE_ZONES = {
+  stream: { v: 11.5, title: 'The Morning River' }, swamp: { v: 11.5, title: 'Crocodile Bend' }, canyon: { v: 14.5, title: 'Red Rock Rapids' }, cave: { v: 12.5, title: 'Glow-worm Cave' },
+  temple: { v: 12.5, title: 'The Drowned Temple' }, run: { v: 17, title: 'The Big Waterfall!' }, fall: { v: 40 }, lagoon: { v: 10, title: 'Sunset Lagoon' },
 };
-const CANOE_FRUIT = {
-  mango: { col: '#ffb43d', dark: '#e07b1f' }, banana: { col: '#ffe14d', dark: '#c9a21c' }, berry: { col: '#a46be0', dark: '#6b3fa8' },
-  coconut: { col: '#8a5a34', dark: '#5a3a20' }, melon: { col: '#7fd36a', dark: '#3f8f3a' }, starfruit: { col: '#ffd84d', dark: '#d99a12' },
-};
-const CANOE_PAL = {
-  lazy: { water: '#4fb5a8', deep: '#3a9a95', ripple: 'rgba(225,255,245,0.45)', foam: '#f2fffb', bank: '#5aa84a', bankDark: '#3f8a3a',
-    sand: '#e8cf92', mud: '#a8814e', leaf: ['#4f9e3e', '#6cc04f', '#3d8a3a', '#86d65e'], trunk: '#7a5232', flower: ['#ff7aa8', '#ffd84d', '#ff9a3d'] },
-  rapids: { water: '#3fa6b8', deep: '#2f8aa6', ripple: 'rgba(230,250,255,0.5)', foam: '#ffffff', bank: '#6aa84e', bankDark: '#4a8a40',
-    sand: '#d8c4a0', mud: '#8f8576', leaf: ['#4a9a40', '#62b84c', '#3a8038', '#7fcf5a'], trunk: '#6e4e30', flower: ['#ff6b6b', '#ffe14d', '#b78cff'] },
-  logjam: { water: '#4a9f8a', deep: '#3a8676', ripple: 'rgba(220,250,230,0.42)', foam: '#effff6', bank: '#4f9444', bankDark: '#36763a',
-    sand: '#cdb27e', mud: '#8a6a44', leaf: ['#3f8a3a', '#57a848', '#2f7034', '#73c454'], trunk: '#6a4628', flower: ['#ffb43d', '#ff7aa8', '#ffffff'] },
-  falls: { water: '#47b0c0', deep: '#3592ad', ripple: 'rgba(235,252,255,0.5)', foam: '#ffffff', bank: '#78b04e', bankDark: '#558f40',
-    sand: '#ead29a', mud: '#9f8458', leaf: ['#5aa844', '#76c455', '#459440', '#94dc68'], trunk: '#7a5232', flower: ['#ff7aa8', '#ffd84d', '#ff6b4a'] },
-};
-const canoeLerp = (a, b, u) => a + (b - a) * u;
-const canoeSmooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
-/* ---------- the course: tokens -> river middle, width and current (8 px steps) and everything in the river ---------- */
-function canoeCompile(def) {
-  const pd = def.paddler || 0;
-  const c = { rocks: [], logs: [], jams: [], islands: [], fruit: [], rapids: [], flags: [], signs: [], deco: [], gaps: [], pool: null, finish: null, lip: null };
-  const ck = [{ d: -900, y: 480, r: 1 }], wk = [{ d: -900, y: 215, r: 1 }], vk = [{ d: -900, y: 40, r: 1 }];
-  const later = [];
-  let d = 0, k = 0;
-  for (const tk of def.course || []) {
-    const t = String(tk), ch = t[0], parts = t.split(':');
-    const num = i => +(parts[i] || 0);
-    if (ch === 'f' && /^f\d/.test(t)) d += parseInt(t.slice(1), 10) || 0;
-    else if (ch === 'v' && /^v\d/.test(t)) vk.push({ d, y: +t.slice(1), r: 300 });
-    else if (ch === 'c' && /^c\d/.test(t)) ck.push({ d, y: +t.slice(1).split(':')[0], r: +(parts[1] || 500) });
-    else if (ch === 'w' && /^w\d/.test(t)) wk.push({ d, y: +t.slice(1).split(':')[0], r: +(parts[1] || 400) });
-    else if (t.startsWith('RR:')) c.rapids.push({ d0: d, d1: d + num(1), big: true, k: k++ });
-    else if (ch === 'R' && t[1] === ':') c.rapids.push({ d0: d, d1: d + num(1), big: false, k: k++ });
-    else if (t === 'F') c.flags.push({ d, on: false, k: k++ });
-    else if (t === 'P') { c.pool = { d: d + 120, k: k++ }; wk.push({ d, y: 300, r: 260 }); d += 700; }
-    else if (t === 'E') { c.finish = { d: d + 140, k: k++ }; wk.push({ d, y: 330, r: 280 }); d += 900; }
-    else if (t === 'W') { c.lip = { d, k: k++ }; d += CANOE.dropLen; }
-    else if (ch === 'S' && t[1] === ':') c.signs.push({ d, text: t.slice(2), shown: false });
-    else later.push({ t, parts, d, k: k++ });   // things placed by offset: need the river's middle first
-  }
-  c.len = d + 700;
-  // sample the river's middle, half-width and current every 8 px
-  const X0 = -900, N = Math.ceil((c.len - X0) / 8) + 2;
-  const sample = (kn, xx) => {
-    let i = 0;
-    while (i + 1 < kn.length && kn[i + 1].d <= xx) i++;
-    const a = kn[i], prev = kn[i - 1];
-    if (prev && xx < a.d + a.r) return canoeLerp(prev.y, a.y, canoeSmooth((xx - a.d) / a.r));
-    return a.y;
+/* ---------- the river ---------- */
+function canoeCourse() {
+  const C0 = { cur: [], y: [], w: [], r: [], iw: [], O: [], F: [], N: [], Z: [] }; let y = 0, w = 6;
+  const zz = () => C0.cur.length, cell = (k, Y, W2, r, i) => { C0.cur.push(k); C0.y.push(Y); C0.w.push(W2); C0.r.push(r); C0.iw.push(i); };
+  // n metres of river. k bend, fall how far it drops, w width at the end, r white water, isle an island in the middle;
+  // O: [metres in, kind, x, more]; F: [metres in, how many, x0, x1, height or 'arc', gold]
+  const go = (n, o = {}, O = [], F = []) => {
+    const z0 = zz(), y0 = y, w0 = w; for (const [dz, k, x, m] of O) C0.O.push(Object.assign({ k, z: z0 + dz, x }, m));
+    for (const [dz, num, x0, x1, h = 0, gold = 0] of F) for (let i = 0; i < num; i++) { const u = num > 1 ? i / (num - 1) : 0; C0.F.push({ z: z0 + dz + i * 2.7, x: canoeL(x0, x1, u * u * (3 - 2 * u)), h: h === 'arc' ? 0.5 + Math.sin(u * 3.14) * 2 : h, gold: gold && i === num - 1, k: ['mango', 'banana', 'berry', 'melon', 'star'][(C0.F.length * 7 >> 2) % 5] }); }
+    for (let i = 0; i < n; i++) { const u = (i + 1) / n, e = u * u * (3 - 2 * u); y = y0 - (o.fall || 0) * e; w = canoeL(w0, o.w || w0, e); cell((o.k || 0) * Math.sin(u * 3.1416), y, w, o.r || 0, o.isle ? o.isle * Math.sqrt(clamp(Math.min(u * 5, (1 - u) * 4), 0, 1)) : 0); }
   };
-  c.x0 = X0; c.cx = new Float32Array(N); c.hw = new Float32Array(N); c.cur = new Float32Array(N);
-  for (let i = 0; i < N; i++) { const xx = X0 + i * 8; c.cx[i] = sample(ck, xx); c.hw[i] = sample(wk, xx); c.cur[i] = sample(vk, xx); }
-  const CX = dd => canoeArr(c, c.cx, dd), HW = dd => canoeArr(c, c.hw, dd);
-  for (const o of later) {
-    const { t, parts, d: dd } = o, ch = t[0], num = i => +(parts[i] || 0), x = CX(dd) + num(1);
-    if (ch === 'b' && t[1] === ':') c.rocks.push({ d: dd, x, r: num(2) || 26, kind: 'boulder', gone: false, k: o.k });
-    else if (ch === 'p' && t[1] === ':') c.rocks.push({ d: dd, x, r: 17, kind: 'wobble', gone: false, k: o.k, vx: 0, rot: 0 });
-    else if (ch === 'l' && t[1] === ':') c.logs.push({ d: dd, x, len: num(2) || 110, a: (num(3) || 80) * Math.PI / 180, vx: num(4), gone: false, k: o.k, spin: 0, out: 0 });
-    else if (ch === 'j' && t[1] === ':') {
-      const n = Math.max(2, num(1) || 4), hp = Math.max(1, num(2) || 1), x0 = CX(dd) - HW(dd) - 24, x1 = CX(dd) + HW(dd) + 24, w = (x1 - x0) / n;
-      c.jams.push({ d: dd, hp, k: o.k, stuck: 0, miss: 0, pieces: Array.from({ length: n }, (_, i) => ({ x0: x0 + i * w, x1: x0 + (i + 1) * w, hp, gone: false, out: 0, dir: x0 + (i + 0.5) * w < CX(dd) ? -1 : 1, wob: 0, k: i })) });
-    } else if (ch === 'i' && t[1] === ':') c.islands.push({ d: dd, x, rw: num(2) || 60, rl: num(3) || 110, animal: parts[4] || null, k: o.k });
-    else if (ch === 'm' && t[1] === ':') c.fruit.push({ d: dd, x, kind: CANOE_FRUIT[parts[2]] ? parts[2] : 'mango', got: false, fly: 0, k: o.k });
-    else if (ch === 'A' && t[1] === ':') { const side = parts[2] === 'L' ? -1 : 1; c.deco.push({ d: dd, kind: parts[1], side, x: CX(dd) + side * (HW(dd) + 34), k: o.k }); }
-    else if (ch === 'g' && t[1] === ':') {
-      const gx = CX(dd) + num(1), gw = num(2) || 110, hw = HW(dd);
-      c.gaps.push({ d: dd, x: gx, w: gw });
-      for (let xx = CX(dd) - hw + 6; xx <= CX(dd) + hw - 6; xx += 46) if (Math.abs(xx - gx) > gw / 2 + 20) c.rocks.push({ d: dd + ((xx / 46) % 2 ? 6 : -6), x: xx, r: 24, kind: 'boulder', gone: false, k: o.k + xx, lip: true });
-    }
-  }
-  // signs name the jobs and each player's own keys when they are shown (canoeSignText)
-  c.paddler = pd;
-  c.fruitN = c.fruit.length;
-  return c;
-}
-function canoeArr(c, a, d) {
-  const f = (d - c.x0) / 8, i = Math.floor(f);
-  if (i < 0) return a[0];
-  if (i >= a.length - 1) return a[a.length - 1];
-  return a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-const canoeCX = (st, d) => canoeArr(st.c, st.c.cx, d);
-const canoeHW = (st, d) => canoeArr(st.c, st.c.hw, d);
-const canoeCur = (st, d) => canoeArr(st.c, st.c.cur, d);
-// screen y of a spot d px down the river (the canoe's middle is at CANOE.CY)
-const canoeCY = () => (typeof hudBig === 'function' && hudBig() ? 330 : CANOE.CY);
-const canoeSY = (st, d) => canoeCY() - (d - st.cam);
-const canoeSD = (st, y) => st.cam + (canoeCY() - y);
-// each player's own keys, for prompts and the HUD (a player with a controller is shown its buttons)
-function canoeKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-  if (what === 'poke') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'down') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-  return pad ? 'stick ◀ ▶' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-}
-function canoeSignText(st, s) {
-  const P = st.paddler, B = st.bailer;
-  // 'words for a person||words when that job is the computer's' (1-player mode never shows keys for the computer's job)
-  const two = s.split('||');
-  if (two.length > 1) s = (/\{P/.test(two[0]) ? canoeQuiet(P) : /\{B/.test(two[0]) && canoeQuiet(B)) ? two[1] : two[0];
-  return s.replace(/\{P\}/g, NAMES[P]).replace(/\{B\}/g, NAMES[B]).replace(/\{Plr\}/g, canoeKey(P, 'lr')).replace(/\{Pdown\}/g, canoeKey(P, 'down'))
-    .replace(/\{Bact\}/g, canoeKey(B, 'act')).replace(/\{Blr\}/g, canoeKey(B, 'lr')).replace(/\{Bpoke\}/g, canoeKey(B, 'poke'));
-}
-// 1-player mode: the computer's own job gets no key hints or prompts (it knows its job)
-const canoeQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-const canoeBoth = st => G.time - st.inT[0] < CANOE.tryWin && G.time - st.inT[1] < CANOE.tryWin;
-const canoeReach = st => CANOE.reach * (st.oarGold ? CANOE.reachGold : 1);
-const canoeGoldAt = st => (st.bucketGold ? CANOE.goldAtGold : CANOE.goldAt);
+  const drop = h => { const n = Math.ceil(h * 0.7) + 1; for (let i = 0; i < n; i++) { y -= h / n; cell(0, y, w, 1, 0); } }, kick = (h = 1) => { const y0 = y; for (const u of [0.12, 0.34, 0.62, 0.88, 1]) cell(0, y0 + h * u, w, 1, 0); y = y0 - 0.5; cell(0, y, w, 1, 0); };
+  const zone = k => C0.Z.push({ z: zz(), k });
+  const low = (x0 = -20, x1 = 20, m) => Object.assign({ x0, x1 }, m);
 
-/* ---------- a stretch ---------- */
-function canoeRoom(st, L, k) {
-  const def = L.def;
-  st.k = k; st.paddler = def.paddler || 0; st.bailer = 1 - st.paddler; st.title = def.title || '';
-  st.palKey = CANOE_PAL[def.pal] ? def.pal : 'lazy'; st.pal = CANOE_PAL[st.palKey];
-  st.c = canoeCompile(def);
-  st.stats.roomT[k] = null; st.stats.roomTitles[k] = st.title;
-  st.roomSwamps = 0; st.roomBeach = 0; st.bucketGold = false; st.calmGold = false; st.paddleGold = false; st.oarGold = false;
-  const x = canoeCX(st, 0);
-  st.cn = { d: 0, x, v: 0, vx: 0, boost: 0, water: 0, beached: null, bonkT: 0, slideT: 0, state: 'go', t: 0, heading: 0,
-    lastT: -9, lastSide: 1, streak: 0, strokeA: 0, strokeSide: 1, holdT: 0, holdDir: 0,
-    dip: 0.4, scoopA: 0, scoopSide: -1, aim: 0, aimT: 0, aimDir: 0, jab: 0, jabCd: 0, jabHit: false, splashT: 0.6, slosh: 0,
-    atJam: null, swamp: null, drop: null, swap: null, fin: null, bob: 0 };
-  st.cam = 0; st.cp = { d: 0 };
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null; st.sign = null;
-  st.roomT = 0; st.segStart = G.time; st.inT = [-99, -99]; st.prevIn = [{}, {}];
-  st.plan = null; st.planTick = -1; st.needT = -1; st.need = null;
-  canoeActLabels(st);
-  canoeMirror(st);
-}
+  zone('stream');
+  go(17, {}, [], [[4, 4, 0, 0]]); drop(2.4);
+  go(44, { fall: 0.6 }, [], [[8, 6, 0.4, 2.8], [28, 6, 2.8, -2.6]]);
+  go(54, { k: 0.009, fall: 0.8 }, [[10, 'rock', 2.6, { r: 1.2 }], [27, 'rock', -2.7, { r: 1.3 }], [44, 'rock', 1.4, { r: 1 }]], [[12, 3, -2.4, -2.4], [28, 4, 1.6, 2.6], [44, 3, -2, -2]]);
+  go(40, { k: -0.008 }, [[24, 'low', 0, low()]], [[6, 4, -1.6, 0], [22, 5, 0, 1.6]]); drop(1.7);
+  go(56, { w: 8.4, isle: 2, k: 0.004 }, [[30, 'low', 0, low(-9, -1.6)], [36, 'rock', 6, { r: 1 }], [48, 'pal', 4, { p: 'frog' }]], [[4, 3, -1.5, -5], [14, 10, -5, -5, 0, 1], [18, 4, 5, 3.6]]);
+  go(30, { w: 6, k: 0.01 }, [[14, 'log', -1.4, { v: 0.9 }]], [[4, 3, 0, 0]]); kick(1.1);
+  go(48, { k: -0.009, fall: 1 }, [[26, 'rock', -3.4, { r: 1.2 }], [38, 'rock', 2.6, { r: 1.3 }]], [[-3, 6, 0, 0, 'arc', 1], [26, 4, 2.6, -1]]);
 
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function canoeStep(st, dt) {
-  if (!st.cn) return;
-  const ps = G.players, cn = st.cn;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[k].pendingJump || ps[k].pendingAct) st.inT[k] = G.time;
-  }
-  st.roomT += dt;
-  if (G.introT > 0) {
-    for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-    for (const k of [0, 1]) st.prevIn[k] = { left: ps[k].input.left, right: ps[k].input.right };
-    cn.dip = Math.min(1, cn.dip + dt / CANOE.dipT);
-  } else if (cn.state === 'swamp') canoeSwampStep(st, dt);
-  else if (cn.state === 'drop') canoeDropStep(st, dt);
-  else if (cn.state === 'swap') { if (canoeSwapStep(st, dt)) return; }
-  else if (cn.state === 'fin') { if (canoeFinStep(st, dt)) return; }
-  else canoePlay(st, dt);
-  canoeWorld(st, dt);
-  st.cam = cn.d;
-  canoeFx(st, dt);
-  canoeMirror(st);
-}
+  zone('swamp');
+  go(50, { w: 7, k: 0.007 }, [[30, 'croc', -4.6, {}]], [[4, 5, 0, -1.5], [36, 4, -1, 1.5]]);
+  go(46, { k: -0.007 }, [[14, 'croc', 4.8, {}], [34, 'fish', 0, { t: 0 }], [42, 'fish', 0, { t: 1 }]], [[4, 4, 1.5, -1], [26, 6, 0, 2]]);
+  go(44, { k: 0.01 }, [[18, 'hippo', 0.6, {}], [38, 'rock', -3, { r: 1.2 }]], [[4, 4, 1.8, 0.6], [18.5, 6, 0.6, 0.6, 'arc', 1]]);
+  go(48, { k: -0.011 }, [[12, 'croc', -4.4, {}], [26, 'log', 2.4, { v: -1 }], [40, 'croc', 4.4, {}]], [[8, 4, 1, 2.4], [24, 5, -2, 0]]);
+  go(54, { w: 8.6, isle: 1.9 }, [[22, 'low', 0, low(1.4, 9)], [30, 'croc', -6.6, {}], [38, 'pal', -5, { p: 'turtle' }], [46, 'fish', 0, { t: 0 }]], [[3, 3, 0, 4], [12, 10, 4.8, 4.8, 0, 1], [14, 4, -5, -4]]);
+  go(46, { w: 6.4, k: 0.009 }, [[10, 'hippo', -2.4, {}], [26, 'hippo', 2.2, {}], [40, 'croc', -4.4, {}]], [[10.5, 5, -2.4, 0, 'arc'], [26.5, 5, 2.2, 1, 'arc', 1]]);
+  go(36, { w: 5.6 }, [[14, 'low', 0, low(-20, 0.9, { look: 'trunk' })], [15, 'rock', 4.2, { r: 2.1, look: 'root' }]], [[6, 4, 0, -1.4], [17, 4, -1.4, 0]]); drop(3.2);
 
-function canoePlay(st, dt) {
-  const P = CANOE, cn = st.cn, ps = G.players, Pd = ps[st.paddler], Bl = ps[st.bailer], c = st.c;
-  const pi = Pd.input, bi = Bl.input;
-  const pStraight = Pd.pendingJump || Pd.pendingAct, bPoke = Bl.pendingJump, bBail = Bl.pendingAct;
-  for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-  const pPrev = st.prevIn[st.paddler], bPrev = st.prevIn[st.bailer];
-  cn.t += dt;
-  if (cn.bonkT > 0) cn.bonkT -= dt;
-  if (cn.slideT > 0) cn.slideT -= dt;
-  /* the paddler: a press of ◀ or ▶ is a stroke on that side; holding keeps turning; ▼ back-paddles */
-  const L = pi.left && !pi.right, R = pi.right && !pi.left;
-  if (L && !pPrev.left) canoeStroke(st, -1);
-  if (R && !pPrev.right) canoeStroke(st, 1);
-  if (pStraight) canoeStroke(st, -cn.lastSide || 1, true);
-  const hd = L ? -1 : R ? 1 : 0;
-  if (hd && hd === cn.holdDir) cn.holdT += dt; else { cn.holdDir = hd; cn.holdT = 0; }
-  if (hd && cn.holdT > P.holdAfter) {
-    cn.vx += hd * P.holdAcc * (st.paddleGold ? 1.35 : 1) * dt;
-    if (cn.beached && (hd === cn.beached.dir || st.paddleGold) && cn.holdT > P.pushHold) canoeUnbeach(st);
-  }
-  const back = pi.down && !hd;
-  /* the bailer: ◀ ▶ aim the oar (a hold steps on), ▲ pokes, the action scoops */
-  const aL = bi.left && !bi.right, aR = bi.right && !bi.left, ad = aL ? -1 : aR ? 1 : 0;
-  if (ad && ((ad < 0 && !bPrev.left) || (ad > 0 && !bPrev.right))) { cn.aim = clamp(cn.aim + ad, -2, 2); cn.aimT = 0; cn.aimDir = ad; Sfx.play('canoeAim', st.bailer); }
-  else if (ad && ad === cn.aimDir) { cn.aimT += dt; if (cn.aimT > P.aimHold) { cn.aimT -= P.aimRep; cn.aim = clamp(cn.aim + ad, -2, 2); } }
-  else { cn.aimDir = ad; cn.aimT = 0; }
-  if (bPoke && cn.jabCd <= 0) { cn.jab = P.jabT; cn.jabCd = P.jabCd; cn.jabHit = false; Sfx.play('canoeJab', st.bailer); }
-  if (cn.jabCd > 0) cn.jabCd -= dt;
-  if (cn.jab > 0) { cn.jab -= dt; if (!cn.jabHit && cn.jab <= P.jabT - 0.09) { cn.jabHit = true; canoePoke(st); } }
-  cn.dip = Math.min(1, cn.dip + dt / P.dipT);
-  if (bBail) canoeBail(st);
-  st.prevIn[st.paddler] = { left: pi.left, right: pi.right };
-  st.prevIn[st.bailer] = { left: bi.left, right: bi.right };
-  /* speed down the river */
-  const cur = canoeCur(st, cn.d);
-  cn.boost *= Math.exp(-dt / P.boostDecay);
-  const slowW = 1 - 0.5 * clamp((cn.water - P.slowFrom) / (100 - P.slowFrom), 0, 1);
-  let tgt = (cur + cn.boost) * slowW;
-  if (back) { tgt = cur * P.backK; cn.boost = approach(cn.boost, 0, 220 * dt); }
-  if (cn.slideT > 0) tgt = Math.min(tgt, 30);
-  if (cn.beached) { tgt = 0; cn.v = 0; }
-  cn.v = approach(cn.v, tgt, (cn.v < tgt ? P.accUp : P.accDown) * dt);
-  // sideways: a little drift in big white water, then drag
-  const rp = canoeRapidsAt(st, cn.d);
-  if (rp && rp.big && !cn.beached) cn.vx += Math.sin(cn.d * 0.011 + rp.k) * 70 * dt;
-  cn.vx *= Math.exp(-P.vxDamp * dt);
-  cn.vx = clamp(cn.vx, -P.vxMax, P.vxMax);
-  if (cn.beached) cn.vx = 0;
-  cn.x += cn.vx * dt;
-  cn.d += cn.v * dt;
-  cn.heading = approach(cn.heading, clamp(Math.atan2(cn.vx, Math.max(60, cn.v)) * 0.8, -0.38, 0.38), dt * 2.5);
-  /* water: the old canoe leaks a little while it moves, and white water splashes in (more when fast) */
-  if (cn.v > 20) cn.water = Math.min(100, cn.water + P.leak * (st.calmGold ? 0.5 : 1) * dt);
-  if (rp) {
-    cn.splashT -= dt * (0.6 + 0.4 * clamp(cn.v / 150, 0, 1.4));
-    if (cn.splashT <= 0) {
-      cn.splashT = 0.35 + Math.random() * 0.45;
-      const amt = (rp.big ? P.splashBig : P.splash) * (0.45 + 0.55 * clamp(cn.v / 140, 0, 1.3)) * (st.calmGold ? 0.5 : 1);
-      canoeAddWater(st, amt, false);
-    }
-  }
-  canoeHits(st, dt);
-  // the jam: stuck in front of it for a long time with the bailer trying (the paddler is told to wait): the gold oar
-  if (cn.atJam && cn.v <= 1) {
-    if (G.time - st.inT[st.bailer] < CANOE.tryWin) cn.atJam.stuck += dt;
-    if (cn.atJam.stuck > P.jamStuck && !st.oarGold) canoeOarGold(st);
-  }
-  // the end of the stretch
-  if (c.lip && cn.d + P.half >= c.lip.d && cn.d < c.lip.d) { canoeStartDrop(st); return; }
-  if (c.pool && cn.d >= c.pool.d) { canoeStartSwap(st); return; }
-  if (c.finish && cn.d >= c.finish.d) { canoeStartFin(st); return; }
-  if (cn.water >= 100) canoeStartSwamp(st);
-  canoeNudges(st);
-}
-// a paddle stroke on side -1 (left) or 1 (right). straight: the action / ▲ (a stroke on the other side from the last)
-function canoeStroke(st, side, straight) {
-  const P = CANOE, cn = st.cn, id = st.paddler, dtL = G.time - cn.lastT;
-  let kind;
-  if (dtL < P.mashMax) kind = 'mash';
-  else if (side !== cn.lastSide && dtL >= P.goodMin && dtL <= P.goodMax) kind = 'good';
-  else kind = 'plain';
-  // (mashing faster than the beat only splashes: the canoe loses a little speed)
-  if (kind === 'mash') { cn.boost *= P.mashKeep; cn.v *= P.mashSlow; }
-  else cn.boost = Math.min(P.boostMax, cn.boost + (kind === 'good' ? P.gGood : P.gPlain));
-  // (a mash stroke doesn't steer, and it splashes a little water into the canoe)
-  if (!straight && kind !== 'mash') cn.vx += side * P.side * (st.paddleGold ? 1.25 : 1);
-  if (kind === 'mash' && cn.state === 'go') cn.water = Math.min(99, cn.water + P.mashWater);
-  st.stats.strokes[id]++;
-  if (kind === 'good') {
-    cn.streak++; st.stats.swish[id]++;
-    if (cn.streak % 4 === 0) canoePop(st, cn.x, cn.d - 70, 'Swish x' + cn.streak + '!', '#e8fff8', 16);
-    Sfx.play('canoeSwish', id);
-  } else { cn.streak = 0; Sfx.play(kind === 'mash' ? 'canoeSplish' : 'canoeStroke', id); }
-  if (kind === 'mash') { st.mashN = (st.mashN || 0) + 1; if (st.mashN >= 10) { st.mashN = 0; canoeHintOnce(st, 'mash' + st.k, id, 'Slower! Left, right, left, right on a steady beat'); } }
-  else st.mashN = 0;
-  cn.lastT = G.time; cn.lastSide = side; cn.strokeA = 1; cn.strokeSide = side;
-  for (let i = 0; i < 4; i++) canoePart(st, cn.x + side * 34, cn.d - 26 + Math.random() * 10, side * (30 + Math.random() * 40), -40 - Math.random() * 50, 0.5, 'rgba(255,255,255,0.85)', 2.5 + Math.random() * 2, 0, 'drop');
-  if (cn.beached && kind !== 'mash' && (side === cn.beached.dir || st.paddleGold)) canoeUnbeach(st);
-}
-function canoeUnbeach(st) {
-  const cn = st.cn, b = cn.beached;
-  if (!b) return;
-  cn.beached = null; cn.vx = b.dir * 90; cn.slideT = 0.45; cn.d -= b.island ? 8 : 0; cn.v = 0;
-  canoePop(st, cn.x, cn.d + 60, 'Push off!', '#ffffff', 16);
-  Sfx.play('canoePush', st.paddler);
-}
-// the bucket: a full bucket (gold) is a big scoop, an early press a small one
-function canoeBail(st) {
-  const P = CANOE, cn = st.cn, id = st.bailer;
-  const full = cn.dip >= canoeGoldAt(st), k = st.bucketGold ? P.scoopGold : 1;
-  cn.scoopA = 1; cn.scoopSide = cn.aim > 0 ? -1 : 1;
-  if (cn.water <= 0.5) { cn.dip = 0; canoePop(st, cn.x, cn.d + 50, 'All dry!', '#e8fff8', 14); Sfx.play('canoeSplish', id); return; }
-  // (far too soon: the bucket is still empty, so nothing comes out; a bit early: a small scoop)
-  const amt = full ? P.scoop * k : cn.dip < P.spillBelow ? 0 : P.scoop * k * 0.6 * cn.dip * cn.dip;
-  cn.water = Math.max(0, cn.water - amt);
-  if (full) { st.stats.scoops[id]++; Sfx.play('canoeScoop', id); } else Sfx.play('canoeSplish', id);
-  st.stats.bails[id]++;
-  if (!full) { st.earlyN = (st.earlyN || 0) + 1; if (st.earlyN >= 6) { st.earlyN = 0; canoeHintOnce(st, 'early' + st.k, id, 'Wait for the bucket to fill (gold), then scoop!'); } }
-  else st.earlyN = 0;
-  cn.dip = 0;
-  const sx = cn.x + cn.scoopSide * 30, n = full ? 9 : 3;
-  for (let i = 0; i < n; i++) canoePart(st, sx, cn.d + 20, cn.scoopSide * (80 + Math.random() * 90), (Math.random() - 0.5) * 80, 0.55, i % 2 ? '#bff0ff' : '#ffffff', 2.5 + Math.random() * 2.5, 0, 'drop');
-}
-function canoeAddWater(st, amt, bonk) {
-  const cn = st.cn;
-  cn.water = Math.min(100, cn.water + amt);
-  cn.slosh = 1;
-  for (let i = 0; i < (bonk ? 10 : 5); i++) {
-    const s = Math.random() < 0.5 ? -1 : 1;
-    canoePart(st, cn.x + s * (18 + Math.random() * 14), cn.d + (Math.random() - 0.3) * 60, -s * (20 + Math.random() * 40), -20 - Math.random() * 40, 0.5, 'rgba(255,255,255,0.9)', 3 + Math.random() * 3, 0, 'drop');
-  }
-  if (!bonk && Math.random() < 0.3) Sfx.play('canoeSplash');
-}
-function canoeRapidsAt(st, d) { for (const r of st.c.rapids) if (d >= r.d0 && d <= r.d1) return r; return null; }
+  zone('canyon');
+  go(46, { fall: 3, r: 1, k: 0.006 }, [[14, 'rock', -2.6, { r: 1.4 }], [27, 'rock', 2.5, { r: 1.4 }], [39, 'rock', -0.6, { r: 1.2 }]], [[4, 3, 0, 1.6], [15, 4, 1.8, -1.4], [38, 3, 2.6, 2.6]]); drop(2.2);
+  go(50, { fall: 2.5, r: 1, k: -0.013 }, [[20, 'boulder', 1.8, { r: 1.3 }], [38, 'boulder', -2, { r: 1.3 }]], [[8, 5, 0, -1.8], [26, 5, 0, 2]]);
+  go(34, { r: 1, w: 5.4 }, [[22, 'arch', 0, { gap: 2.3 }]], [[8, 9, 0.6, 0]]); kick(1.2);
+  go(46, { fall: 2, r: 1, k: 0.012 }, [[3.4, 'reef', 0, {}], [30, 'rock', 2.6, { r: 1.4 }], [40, 'rock', -2.4, { r: 1.3 }]], [[-3, 6, 0, 0, 'arc', 1], [28, 5, -2.4, 1.8]]); drop(2.6);
+  go(52, { r: 0.6, w: 7.4 }, [[24, 'whirl', -1.6, {}], [28, 'pal', 5.2, { p: 'parrot' }], [44, 'rock', 2.4, { r: 1.4 }]], [[6, 7, 2.6, 5], [40, 4, -2, -2]]);
+  go(44, { fall: 3, r: 1, k: -0.012, w: 5.6 }, [[8, 'log', 0, { v: 1.2 }], [22, 'boulder', -1.8, { r: 1.3 }], [36, 'rock', 2.4, { r: 1.3 }]], [[10, 5, -2, 1.8], [34, 4, -2.4, -1]]);
+  go(30, { r: 1 }, [[14, 'arch', 0, { gap: 2 }]], [[4, 8, 0, 0]]); kick(1.3);
+  go(40, { fall: 1, r: 1, k: 0.006 }, [[3.4, 'reef', 0, {}]], [[-3, 7, 0, 0, 'arc', 1]]); drop(3);
 
-/* ---------- bumping into things ---------- */
-// distance from a spot to the canoe's middle line (a capsule from stern to bow)
-function canoeDist(cn, x, d) { return Math.hypot(x - cn.x, d - clamp(d, cn.d - 42, cn.d + 44)); }
-function canoeHits(st, dt) {
-  const P = CANOE, cn = st.cn, c = st.c;
-  // the banks: stern, middle and bow
-  for (const [dd, hw] of [[cn.d - 44, P.endW], [cn.d, P.beam], [cn.d + 46, P.endW]]) {
-    const off = cn.x - canoeCX(st, dd), lim = canoeHW(st, dd) - hw;
-    if (Math.abs(off) > lim) {
-      const side = Math.sign(off);
-      cn.x -= side * (Math.abs(off) - lim);
-      if (!cn.beached && cn.vx * side > -25) canoeBeach(st, -side, false);
-      else if (cn.vx * side > 0) cn.vx = 0;
-    }
-  }
-  // islands (sandbars)
-  for (const is of c.islands) {
-    if (Math.abs(is.d - cn.d) > is.rl + 70) continue;
-    for (const [px, pd] of [[cn.x, cn.d + 48], [cn.x - P.beam, cn.d], [cn.x + P.beam, cn.d], [cn.x, cn.d - 44]]) {
-      const u = (px - is.x) / is.rw, w = (pd - is.d) / is.rl;
-      if (u * u + w * w < 1) {
-        const dir = cn.x >= is.x ? 1 : -1;
-        if (!cn.beached) {
-          if (cn.slideT > 0) { cn.x += dir * 40 * dt; cn.d -= 20 * dt; }
-          else canoeBeach(st, dir, true);
-        }
-        break;
-      }
-    }
-  }
-  // rocks
-  for (const r of c.rocks) {
-    if (r.gone || Math.abs(r.d - cn.d) > 90) continue;
-    const dist = canoeDist(cn, r.x, r.d);
-    if (dist < r.r + P.beam - 1) {
-      const s = cn.x >= r.x ? 1 : -1;
-      cn.x += s * Math.min(4, r.r + P.beam - dist) * 0.5;
-      if (r.d > cn.d - 10) cn.d -= Math.min(3, (r.r + P.beam - dist)) * 0.5;
-      canoeBonk(st, s, r.kind === 'wobble' ? 'Bonk! Wobbly rock!' : 'Bonk!');
-    }
-  }
-  // floating logs
-  for (const lg of c.logs) {
-    if (lg.gone || Math.abs(lg.d - cn.d) > lg.len / 2 + 70) continue;
-    let best = 1e9, bx = 0;
-    for (let i = 0; i <= 6; i++) {
-      const u = i / 6 - 0.5, x = lg.x + Math.sin(lg.a) * lg.len * u, d = lg.d + Math.cos(lg.a) * lg.len * u, dd = canoeDist(cn, x, d);
-      if (dd < best) { best = dd; bx = x; }
-    }
-    if (best < 9 + P.beam) { const s = cn.x >= bx ? 1 : -1; cn.d -= 1; canoeBonk(st, s, 'Bonk! A log!'); }
-  }
-  // jams: right across the river, the canoe stops in front of a branch that is still there
-  cn.atJam = null;
-  for (const jm of c.jams) {
-    if (jm.d < cn.d - 20 || jm.d > cn.d + 120) continue;
-    const blocked = jm.pieces.some(pc => !pc.gone && pc.x1 > cn.x - P.beam + 2 && pc.x0 < cn.x + P.beam - 2);
-    if (blocked && cn.d + P.half >= jm.d - 9 && cn.d + P.half <= jm.d + 12) {
-      cn.d = jm.d - 9 - P.half; cn.v = Math.min(cn.v, 0); cn.boost *= 0.5; cn.atJam = jm;
-      if (!jm.hitOnce) { jm.hitOnce = true; canoePop(st, cn.x, cn.d + 80, 'Bump! Logs in the way!', '#ffe7a8', 18); Sfx.play('canoeThud'); }
-    } else if (blocked && cn.d + P.half >= jm.d - 60) cn.atJam = jm;
-  }
-  // fruit: the canoe floats over it
-  for (const f of c.fruit) {
-    if (f.got || Math.abs(f.d - cn.d) > 80) continue;
-    if (canoeDist(cn, f.x, f.d) < 28) canoeGetFruit(st, f, -1);
-  }
-  // flags
-  for (const fl of c.flags) if (!fl.on && cn.d >= fl.d) {
-    fl.on = true; st.cp = { d: fl.d };
-    canoePop(st, canoeCX(st, fl.d) + canoeHW(st, fl.d) - 10, fl.d + 30, 'Checkpoint!', C.gold, 18); Sfx.play('canoeFlag');
-  }
-  for (const s of c.signs) if (!s.shown && cn.d >= s.d - 240) { s.shown = true; st.sign = { text: s.text, t: 0, life: 4.4 }; }
-}
-function canoeBeach(st, dir, island) {
-  const cn = st.cn;
-  const fast = cn.v > 60;
-  cn.beached = { dir, island }; cn.v = 0; cn.boost *= 0.3; cn.vx = 0;
-  st.stats.beaches++;
-  if (fast) canoeAddWater(st, CANOE.bankWater, true);
-  canoePop(st, cn.x, cn.d + 80, island ? 'Bump! A sandbar!' : 'Bump! The bank!', '#ffe7a8', 18);
-  Sfx.play('canoeBump'); rumble(st.paddler, 0.25, 0.35, 120);
-  if (G.time - st.inT[st.paddler] < CANOE.tryWin) {
-    st.roomBeach++;
-    if (st.roomBeach >= CANOE.beachHelp && !st.paddleGold && canoeBoth(st)) {
-      st.paddleGold = true; st.stats.helps++;
-      canoeMsg(st, 'Gold paddle! Stronger steering, and any stroke pushes off', C.gold, 3.8); Sfx.play('canoeHelp');
-    }
-  }
-  canoeHint(st, st.paddler, 'Beached! ' + (dir < 0 ? canoeKey(st.paddler, 'left') : canoeKey(st.paddler, 'right')) + ' paddle away from it', 3);
-}
-function canoeBonk(st, s, words) {
-  const cn = st.cn;
-  if (cn.bonkT > 0) return;
-  cn.bonkT = 0.55; cn.v = -35; cn.boost *= 0.3; cn.vx = s * 110;
-  st.stats.bonks++;
-  canoeAddWater(st, CANOE.bonkWater * (st.calmGold ? 0.6 : 1), true);
-  canoePop(st, cn.x, cn.d + 76, words, '#ffe7a8', 20);
-  Sfx.play('canoeBonk'); rumble(0, 0.3, 0.3, 120); rumble(1, 0.3, 0.3, 120);
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.1);
-}
-function canoeGetFruit(st, f, by) {
-  if (f.got) return;
-  f.got = true; f.fly = 1; f.by = by;
-  st.stats.fruit++;
-  canoePop(st, f.x, f.d + 34, by >= 0 ? 'Flick! Yum!' : 'Yum!', '#ffe7a8', 17);
-  Sfx.play('canoeFruit', by >= 0 ? by : st.paddler);
-  for (let i = 0; i < 6; i++) canoePart(st, f.x, f.d, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, 0.6, C.gold, 3, 0, 'spark');
-}
+  zone('cave');
+  go(40, { w: 6 }, [[24, 'low', 0, low(-20, -0.1, { look: 'stal' })], [34, 'low', 0, low(0.1, 20, { look: 'stal' })]], [[6, 5, 0, 1.6], [24, 6, 1.6, -1.6]]);
+  go(44, { k: 0.012 }, [[12, 'bat', 0, { t: 1 }], [20, 'bat', 0, { t: 0 }], [36, 'rock', 2.4, { r: 1.3, look: 'crys' }]], [[8, 5, 0, -2], [28, 5, -2.4, -1.4]]);
+  go(40, { k: -0.013 }, [[8, 'low', 0, low(-20, 20, { look: 'stal' })], [22, 'rock', -2.2, { r: 1.3, look: 'crys' }], [32, 'bat', 0, { t: 0 }], [33, 'bat', 0, { t: 1 }]], [[6, 4, 0, 1.4], [20, 5, 2, 2]]); drop(4.2);
+  go(48, { w: 7.6, r: 0.5 }, [[22, 'whirl', 1.8, {}], [30, 'pal', -5, { p: 'glow' }], [42, 'low', 0, low(-20, 0.4, { look: 'stal' })]], [[-2, 5, 0, 0, 0.4], [14, 8, -2.6, -5, 0, 1]]);
+  go(44, { w: 5.8, k: 0.012, fall: 2 }, [[10, 'rock', 0, { r: 1.4, look: 'crys' }], [24, 'low', 0, low(-0.1, 20, { look: 'stal' })], [34, 'bat', 0, { t: 1 }], [40, 'bat', 0, { t: 0 }]], [[4, 5, -2.4, -2.4], [24, 6, -2, 1]]);
+  go(36, { fall: 1.5, r: 0.6 }, [[16, 'low', 0, low(-20, 20, { look: 'stal' })]], [[4, 9, 0.8, 0, 0, 1]]); drop(3.4);
 
-/* ---------- the oar ---------- */
-function canoeOarSeg(st, notch, len) {
-  const P = CANOE, cn = st.cn, a = notch * P.notchA + cn.heading;
-  const px = cn.x + Math.sin(cn.heading) * P.pivot, pd = cn.d + P.pivot;
-  return { x0: px + Math.sin(a) * 14, d0: pd + Math.cos(a) * 14, x1: px + Math.sin(a) * len, d1: pd + Math.cos(a) * len };
+  zone('temple');
+  go(52, { w: 9 }, [[24, 'rock', -4, { r: 1.3, look: 'column' }], [38, 'rock', 4.2, { r: 1.3, look: 'column' }]], [[4, 5, 0, 0], [26, 6, 2, -1.5]]);
+  C0.k0 = zz(); for (let i = 0; i < 270; i++) cell(0.0022 * Math.sin(i / 60 * 6.2832), y, 9, 0, 0); C0.k1 = zz();
+  zone('run');
+  go(44, { fall: 2, r: 1, w: 7, k: 0.006 }, [[16, 'rock', -2.8, { r: 1.5 }], [30, 'rock', 2.6, { r: 1.5 }], [35, 'pal', -3.6, { p: 'monkey' }]], [[4, 5, 0, 2], [24, 5, -1, -3]]);
+  go(50, { fall: 3, r: 1, w: 6.4, k: -0.008 }, [[12, 'boulder', -1.2, { r: 1.4 }], [26, 'log', 2, { v: -1.6 }], [38, 'rock', -3, { r: 1.5 }], [42, 'rock', 3, { r: 1.5 }]], [[8, 5, 2.4, 1], [30, 7, 0, 0]]);
+  go(34, { fall: 2, r: 1, w: 6 }, [[24, 'rock', -4.3, { r: 2 }], [24, 'rock', 4.3, { r: 2 }]], [[4, 9, 0, 0, 0, 1]]);
+  C0.lip = zz(); zone('fall');
+  go(250, { w: 8.4, r: 1 }, [[70, 'ledge', -4.4, { r: 2.6 }], [106, 'ledge', 4.2, { r: 2.8 }], [142, 'ledge', 0, { r: 2 }], [182, 'ledge', -4, { r: 2.8 }], [212, 'ledge', 4.4, { r: 2.6 }]], [[44, 5, 0, 2], [66, 7, 2.6, 0.6], [100, 7, -2, -2.4], [134, 8, -3.6, 3], [176, 8, 2.6, 0], [206, 9, -2, -1, 0, 1]]);
+  C0.foot = zz(); y -= 60; zone('lagoon');
+  go(150, { w: 13 }, [], [[24, 6, 0, -3], [44, 7, -3, 3], [66, 7, 3, 0], [90, 6, 0, 0, 0, 1]]); C0.end = zz() - 26;
+  go(120, { w: 40 });
+  C0.O.sort((a, b) => a.z - b.z); C0.F.sort((a, b) => a.z - b.z); C0.n = zz(); C0.total = C0.F.reduce((a, f) => a + (f.gold ? 5 : 1), 0); canoeDress(C0); return C0;
 }
-function canoeSegPt(s, x, d) {
-  const ax = s.x1 - s.x0, ad = s.d1 - s.d0, L2 = ax * ax + ad * ad || 1;
-  const u = clamp(((x - s.x0) * ax + (d - s.d0) * ad) / L2, 0, 1);
-  return Math.hypot(x - (s.x0 + ax * u), d - (s.d0 + ad * u));
-}
-// how far a thing is from an oar line: rocks and fruit are dots, logs and branches are lines
-function canoeObjDist(seg, o) {
-  if (o.kind === 'piece') {
-    let best = 1e9;
-    for (let i = 0; i <= 6; i++) { const x = canoeLerp(o.ref.x0 + 8, o.ref.x1 - 8, i / 6); best = Math.min(best, canoeSegPt(seg, x, o.d)); }
-    return best - 9;
-  }
-  if (o.kind === 'log') {
-    const lg = o.ref;
-    let best = 1e9;
-    for (let i = 0; i <= 8; i++) { const u = i / 8 - 0.5; best = Math.min(best, canoeSegPt(seg, lg.x + Math.sin(lg.a) * lg.len * u, lg.d + Math.cos(lg.a) * lg.len * u)); }
-    return best - 9;
-  }
-  return canoeSegPt(seg, o.x, o.d) - (o.r || 12);
-}
-// everything the oar could touch right now
-function canoePokeables(st) {
-  const cn = st.cn, c = st.c, out = [], near = d => d > cn.d - 45 && d < cn.d + 360;
-  for (const r of c.rocks) if (!r.gone && near(r.d)) out.push({ kind: r.kind === 'boulder' ? 'boulder' : 'wobble', ref: r, x: r.x, d: r.d, r: r.r });
-  for (const lg of c.logs) if (!lg.gone && Math.abs(lg.d - cn.d - 150) < 230) out.push({ kind: 'log', ref: lg, x: lg.x, d: lg.d, r: 9 });
-  for (const jm of c.jams) if (near(jm.d)) for (const pc of jm.pieces) if (!pc.gone) out.push({ kind: 'piece', ref: pc, jam: jm, x: (pc.x0 + pc.x1) / 2, d: jm.d, r: 9 });
-  for (const f of c.fruit) if (!f.got && near(f.d)) out.push({ kind: 'fruit', ref: f, x: f.x, d: f.d, r: 13 });
-  return out;
-}
-function canoePoke(st) {
-  const P = CANOE, cn = st.cn, id = st.bailer, seg = canoeOarSeg(st, cn.aim, canoeReach(st));
-  let best = null, bd = 1e9;
-  for (const o of canoePokeables(st)) {
-    const dd = canoeObjDist(seg, o) - (o.kind === 'fruit' ? 6 : 2);
-    // (along the oar: the nearest thing it meets first)
-    const along = Math.hypot(o.x - seg.x0, o.d - seg.d0);
-    if (dd < 6 && along < bd) { bd = along; best = o; }
-  }
-  const tip = { x: seg.x1, d: seg.d1 };
-  if (!best) {
-    const jm = st.c.jams.find(j => j.d > cn.d && j.d < cn.d + 220 && j.pieces.some(pc => !pc.gone));
-    if (jm && canoeBoth(st)) { jm.miss++; if (jm.miss >= P.jamMissHelp && !st.oarGold) canoeOarGold(st); }
-    for (let i = 0; i < 3; i++) canoePart(st, tip.x, tip.d, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, 0.4, 'rgba(255,255,255,0.8)', 2.5, 0, 'drop');
-    cn.jabCd = Math.max(cn.jabCd, CANOE.missCd - 0.09); // (a miss: the oar comes back slowly, so jabbing at random is slow)
-    st.missPoke = (st.missPoke || 0) + 1;
-    if (st.missPoke >= 4) { st.missPoke = 0; canoeHintOnce(st, 'aim' + st.k, id, 'Aim the oar ' + canoeKey(id, 'lr') + ' so the dotted line touches it'); }
-    return;
-  }
-  st.missPoke = 0;
-  const side = best.x >= cn.x ? 1 : -1;
-  if (best.kind === 'wobble') {
-    const r = best.ref; r.gone = true; r.vx = side * 240; r.rollD = 0;
-    st.stats.pokes[id]++;
-    canoePop(st, r.x, r.d + 30, 'Roll away!', '#ffffff', 17); Sfx.play('canoePoke', id);
-  } else if (best.kind === 'log') {
-    const lg = best.ref; lg.gone = true; lg.out = 0; lg.outDir = lg.x >= canoeCX(st, lg.d) ? 1 : -1;
-    st.stats.pokes[id]++;
-    canoePop(st, lg.x, lg.d + 30, 'Spin away!', '#ffffff', 17); Sfx.play('canoePoke', id);
-  } else if (best.kind === 'piece') {
-    const pc = best.ref; pc.hp--; pc.wob = 1;
-    if (pc.hp <= 0) {
-      pc.gone = true; pc.out = 0;
-      st.stats.pokes[id]++;
-      canoePop(st, (pc.x0 + pc.x1) / 2, best.d + 30, best.jam.hp > 1 ? 'Heave! Off it goes!' : 'Pop! Off it goes!', '#ffffff', 17); Sfx.play('canoeClunk', id);
-      if (best.jam.pieces.every(p => p.gone || p.x1 < canoeCX(st, best.d) - canoeHW(st, best.d) || p.x0 > canoeCX(st, best.d) + canoeHW(st, best.d))) Sfx.play('canoeCheer');
-    } else { canoePop(st, (pc.x0 + pc.x1) / 2, best.d + 30, 'Once more!', '#ffe7a8', 16); Sfx.play('canoeThud'); }
-  } else if (best.kind === 'fruit') {
-    canoeGetFruit(st, best.ref, id);
-  } else if (best.kind === 'boulder') {
-    cn.vx -= side * 120; cn.bonkT = Math.max(cn.bonkT, 0.15);
-    canoePop(st, best.x, best.d + 30, 'Shove!', '#ffffff', 16); Sfx.play('canoeThud');
-  }
-  for (let i = 0; i < 6; i++) canoePart(st, best.x, best.d, (Math.random() - 0.5) * 140, (Math.random() - 0.5) * 140, 0.5, 'rgba(255,255,255,0.9)', 3, 0, 'drop');
-}
-function canoeOarGold(st) {
-  st.oarGold = true; st.stats.helps++;
-  canoeMsg(st, 'Gold oar! ' + NAMES[st.bailer] + "'s oar reaches further, and a gold arrow shows what to poke", C.gold, 4);
-  Sfx.play('canoeHelp');
-}
+const canoeL = (a, b, u) => a + (b - a) * u;
+const canoeA = (A, z) => { const i = clamp(Math.floor(z), 0, A.length - 2), u = clamp(z - i, 0, 1); return A[i] + (A[i + 1] - A[i]) * u; };
+function canoeZone(C0, z) { let k = 0; for (let i = 0; i < C0.Z.length; i++) if (z >= C0.Z[i].z) k = i; return C0.Z[k]; }
+// the water's height at z now: the river's own fall, and waves where it is rough
+const canoeSurf = (st, z, t = st.t) => canoeA(st.C.y, z) + canoeA(st.C.r, z) * (Math.sin(z * 0.62 + t * 2.2) * 0.17 + Math.sin(z * 0.27 - t * 1.7) * 0.13) + Math.sin(z * 0.35 + t * 1.6) * 0.035;
+const canoeSeat = (st, k) => st.c.x + (k ? 0.52 : -0.52);
 
-/* ---------- moving things: rolling rocks, drifting logs, loose branches, flying fruit ---------- */
-function canoeWorld(st, dt) {
-  const c = st.c;
-  for (const r of c.rocks) if (r.kind === 'wobble' && r.gone && r.vx) {
-    r.x += r.vx * dt; r.rot += r.vx * dt / r.r; r.vx *= Math.exp(-2.5 * dt);
-    const off = r.x - canoeCX(st, r.d), lim = canoeHW(st, r.d) + 6;
-    if (Math.abs(off) > lim) { r.x = canoeCX(st, r.d) + Math.sign(off) * lim; r.vx = 0; }
-    if (Math.abs(r.vx) < 8) r.vx = 0;
-  }
-  for (const lg of c.logs) {
-    if (lg.gone) {
-      lg.out = Math.min(1, lg.out + dt * 1.5);
-      lg.a = canoeLerp(lg.a, 0, dt * 4); lg.x += lg.outDir * 180 * (1 - lg.out) * dt;
-      const off = lg.x - canoeCX(st, lg.d), lim = canoeHW(st, lg.d) + 4;
-      if (Math.abs(off) > lim) lg.x = canoeCX(st, lg.d) + Math.sign(off) * lim;
-      continue;
-    }
-    if (!lg.vx) continue;
-    lg.x += lg.vx * dt;
-    const reachX = Math.abs(Math.sin(lg.a)) * lg.len / 2 + 6, off = lg.x - canoeCX(st, lg.d), lim = canoeHW(st, lg.d) - reachX;
-    if (Math.abs(off) > lim) { lg.x = canoeCX(st, lg.d) + Math.sign(off) * lim; lg.vx = -Math.sign(off) * Math.abs(lg.vx); }
-  }
-  for (const jm of c.jams) for (const pc of jm.pieces) {
-    if (pc.wob > 0) pc.wob = Math.max(0, pc.wob - dt * 3);
-    if (pc.gone && pc.out < 1) pc.out = Math.min(1, pc.out + dt * 1.2);
-  }
-  for (const f of c.fruit) if (f.fly > 0) f.fly = Math.max(0, f.fly - dt * 2.2);
-}
+(() => {
+  const rows = 18, cols = 32;
+  Object.assign(LEVELS.find(l => l.name === 'River Rapids Canoe'), {
+    kind: 'team', mode: 'canoe', ownStep: true, noFalls: true, recordName: 'River Rapids Canoe 2', music: 'rapids', theme: { scene: '', stoneLook: 'none', life: '', motes: '' },
+    act: { label: 'whack' }, jobs: {
+      pip: { title: 'Left paddle', act: 'swing the paddle', legend: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck, scoop water out', howTo: ['Your strokes turn the canoe right. Bo\'s turn it left.'] },
+      bo: { title: 'Right paddle', act: 'swing the paddle', legend: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck, scoop water out', howTo: ['Your strokes turn the canoe left. Pip\'s turn it right.'] },
+    }, jobOf: ['pip', 'bo'],
+    tip: 'One canoe, one paddle each! Pull the same way for a sharp turn, and both go forward for a sprint.',
+    switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === 15 ? '..1.2'.padEnd(cols, '.') : '.'.repeat(cols))),
+  });
+})();
 
-/* ---------- swamped, the waterfall, the calm pool and the party ---------- */
-function canoeStartSwamp(st) {
-  const cn = st.cn;
-  cn.state = 'swamp'; cn.t = 0; cn.v = 0; cn.vx = 0; cn.beached = null;
-  const side = cn.x >= canoeCX(st, cn.d) ? 1 : -1;
-  cn.swamp = { t: 0, side, x0: cn.x, d0: cn.d, flipped: false };
-  st.stats.swamps++;
-  if (canoeBoth(st)) st.roomSwamps++;
-  canoePop(st, cn.x, cn.d + 90, 'Glug! Swamped!', '#ffffff', 26);
-  Sfx.play('canoeGlug'); rumble(0, 0.3, 0.5, 220); rumble(1, 0.3, 0.5, 220);
-}
-function canoeSwampStep(st, dt) {
-  const P = CANOE, cn = st.cn, sw = cn.swamp;
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  sw.t += dt;
-  if (sw.t > 1.5 && !sw.flipped) {
-    sw.flipped = true; cn.water = 0; Sfx.play('canoeTip');
-    canoePop(st, cn.x, cn.d + 90, 'Cappy tips it out!', C.gold, 18);
-    for (let i = 0; i < 18; i++) canoePart(st, cn.x + (Math.random() - 0.5) * 40, cn.d + (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 220, (Math.random() - 0.5) * 220, 0.7, i % 2 ? '#bff0ff' : '#ffffff', 3 + Math.random() * 3, 0, 'drop');
-  }
-  if (sw.t >= P.swampT) {
-    // back to the last flag
-    cn.state = 'go'; cn.d = st.cp.d; cn.x = canoeCX(st, cn.d); cn.v = 0; cn.vx = 0; cn.boost = 0; cn.water = 0; cn.dip = 1; cn.atJam = null;
-    cn.swamp = null; cn.bonkT = 0.4;
-    canoePop(st, cn.x, cn.d + 80, 'Off you go again!', '#ffffff', 18);
-    const want = st.roomSwamps >= P.calmHelp ? 2 : st.roomSwamps >= P.swampHelp ? 1 : 0;
-    if (want >= 1 && !st.bucketGold) { st.bucketGold = true; st.stats.helps++; canoeMsg(st, 'Gold bucket! Big scoops come sooner and bail more', C.gold, 3.8); Sfx.play('canoeHelp'); }
-    else if (want >= 2 && !st.calmGold) { st.calmGold = true; st.stats.helps++; canoeMsg(st, 'Calm water! Only half as much water splashes in', C.gold, 3.8); Sfx.play('canoeHelp'); }
-    canoeHint(st, st.bailer, 'Bail when the bucket is gold! ' + canoeKey(st.bailer, 'act'), 3);
-  }
-}
-function canoeStartDrop(st) {
-  const cn = st.cn;
-  cn.state = 'drop'; cn.t = 0;
-  cn.drop = { t: 0, d0: cn.d, x0: cn.x, d1: st.c.lip.d + CANOE.dropLen + 40, x1: canoeCX(st, st.c.lip.d + CANOE.dropLen + 40), splashed: false };
-  cn.beached = null; cn.atJam = null;
-  canoePop(st, cn.x, cn.d + 100, 'WHOOOSH!', '#ffffff', 30);
-  Sfx.play('canoeWhoosh'); rumble(0, 0.4, 0.6, 400); rumble(1, 0.4, 0.6, 400);
-}
-function canoeDropStep(st, dt) {
-  const P = CANOE, cn = st.cn, dr = cn.drop;
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  dr.t += dt;
-  const u = canoeSmooth(dr.t / P.dropT);
-  cn.d = canoeLerp(dr.d0, dr.d1, u); cn.x = canoeLerp(dr.x0, dr.x1, u);
-  cn.dip = Math.min(1, cn.dip + dt / P.dipT);
-  if (dr.t >= P.dropT && !dr.splashed) {
-    dr.splashed = true;
-    cn.state = 'go'; cn.v = 60; cn.vx = 0; cn.boost = 0; st.cp = { d: cn.d }; cn.drop = null;
-    canoeAddWater(st, P.dropWater * (st.calmGold ? 0.6 : 1), true);
-    for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2; canoePart(st, cn.x + Math.cos(a) * 40, cn.d + Math.sin(a) * 60, Math.cos(a) * 220, Math.sin(a) * 220, 0.8, i % 2 ? '#ffffff' : '#bff0ff', 4 + Math.random() * 4, 0, 'drop'); }
-    canoePop(st, cn.x, cn.d + 90, 'SPLASH! Bail it out!', '#ffffff', 26);
-    Sfx.play('canoeBigSplash');
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
-    if (cn.water >= 100) cn.water = 99;
-  }
-}
-function canoeStartSwap(st) {
-  const cn = st.cn, pl = st.c.pool;
-  cn.state = 'swap'; cn.t = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  cn.swap = { t: 0, d0: cn.d, x0: cn.x, d1: pl.d + 180, x1: canoeCX(st, pl.d + 180), said: false };
-  canoePop(st, cn.x, pl.d + 260, 'Calm pool! Swap jobs!', C.gold, 28);
-  Sfx.play('canoeSwap'); rumble(0, 0.1, 0.4, 120); rumble(1, 0.1, 0.4, 120);
-}
-function canoeSwapStep(st, dt) {
-  const P = CANOE, cn = st.cn, sw = cn.swap;
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  sw.t += dt;
-  const u = canoeSmooth(sw.t / 1.0);
-  cn.d = canoeLerp(sw.d0, sw.d1, u); cn.x = canoeLerp(sw.x0, sw.x1, u); cn.heading *= Math.exp(-dt * 4);
-  cn.water = Math.max(0, cn.water - dt * 30);
-  if (sw.t > 1.1 && !sw.said) { sw.said = true; Sfx.play('canoeHop', 0); Sfx.play('canoeHop', 1); }
-  if (sw.t >= P.swapT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    canoeClear(st); return true;
-  }
-  return false;
-}
-function canoeStartFin(st) {
-  const cn = st.cn, fn = st.c.finish;
-  cn.state = 'fin'; cn.t = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  cn.fin = { t: 0, d0: cn.d, x0: cn.x, d1: fn.d + 200, x1: canoeCX(st, fn.d + 200), cleared: false };
-  canoePop(st, cn.x, fn.d + 280, 'Jungle Jamboree!', C.gold, 30);
-  Sfx.play('canoeCheer'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-}
-function canoeFinStep(st, dt) {
-  const P = CANOE, cn = st.cn, fn = cn.fin;
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  fn.t += dt;
-  const u = canoeSmooth(fn.t / 1.3);
-  cn.d = canoeLerp(fn.d0, fn.d1, u); cn.x = canoeLerp(fn.x0, fn.x1, u); cn.heading *= Math.exp(-dt * 4);
-  cn.water = Math.max(0, cn.water - dt * 40);
-  if (fn.t > 1.3 && !fn.party) {
-    fn.party = true; Sfx.play('canoeParty');
-    canoePop(st, cn.x, cn.d + 150, 'Hooray! You made it!', '#ffd75e', 26);
-    for (let i = 0; i < 70; i++) confetti(cn.x, canoeCY() - 120);
-  }
-  if (fn.t >= P.finT && !fn.cleared) { fn.cleared = true; canoeClear(st); return true; }
-  return false;
-}
-function canoeClear(st) {
-  G.level.goal = { x: st.cn.x, y: canoeCY() - 60 };
-  levelClear();
-}
+Object.assign(Sfx.extra, {
+  canoeStroke(p) { this.noise(0.15, { f: 620 * p, to: 260, vol: 0.05 }); this.tone(210 * p, 0.1, 'sine', 0.035, 130); },
+  canoeSwing(p) { this.noise(0.13, { f: 800 * p, to: 2200, vol: 0.06 }); },
+  canoeWhack(p) { this.tone(190 * p, 0.12, 'square', 0.06, 90); this.noise(0.09, { f: 1800, to: 500, vol: 0.12 }); this.tone(880 * p, 0.14, 'triangle', 0.05, 1400, 0.05); },
+  canoeFruit(p) { this.tone(880 * p, 0.05, 'triangle', 0.045); this.tone(1320 * p, 0.08, 'triangle', 0.035, null, 0.04); },
+  canoeGold() { [988, 1319, 1568, 1976].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.05)); },
+  canoeBump() { this.tone(110, 0.26, 'sine', 0.17, 52); this.noise(0.2, { f: 700, to: 120, vol: 0.14 }); },
+  canoeScrape() { this.noise(0.12, { f: 420, to: 200, vol: 0.06 }); }, canoeBonk() { this.tone(320, 0.1, 'square', 0.05, 150); this.tone(150, 0.16, 'sine', 0.1, 80, 0.03); },
+  canoeSplash(p = 1) { this.noise(0.5, { f: 1000 * p, to: 160, vol: 0.15 }); this.tone(200 * p, 0.25, 'sine', 0.05, 70); },
+  canoeScoop(p) { this.noise(0.12, { f: 500 * p, to: 1200, vol: 0.05 }); this.tone(330 * p, 0.09, 'sine', 0.03, 520); },
+  canoeTip() { this.noise(0.8, { f: 700, to: 120, vol: 0.2 }); [440, 350, 280, 210].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.06, f * 0.7, 0.1 + i * 0.12)); },
+  canoeCappy() { [392, 523, 659].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.06, null, i * 0.07)); this.noise(0.3, { f: 500, to: 1400, vol: 0.08 }); },
+  canoeCroc() { this.tone(150, 0.2, 'sawtooth', 0.04, 110); }, canoeSnap() { this.noise(0.09, { f: 2400, to: 400, vol: 0.17 }); this.tone(130, 0.18, 'square', 0.06, 60); },
+  canoeRoar() { this.tone(120, 1, 'sawtooth', 0.09, 58); this.tone(84, 1.1, 'square', 0.04, 46); this.noise(0.9, { f: 600, to: 130, vol: 0.16 }); },
+  canoeHippo() { this.tone(98, 0.3, 'sine', 0.13, 180); this.tone(260, 0.22, 'triangle', 0.05, 620, 0.06); }, canoeRock() { this.tone(70, 0.6, 'sine', 0.13, 40); this.noise(0.5, { f: 400, to: 90, vol: 0.14 }); },
+  canoeWhee() { this.tone(340, 1.4, 'triangle', 0.05, 1200); this.noise(2.2, { f: 500, to: 1800, vol: 0.12 }); }, canoeLip() { this.tone(660, 0.7, 'sine', 0.05, 200); },
+  canoeBig() { this.noise(1.3, { f: 900, to: 80, vol: 0.26 }); this.tone(70, 0.9, 'sine', 0.22, 34); }, canoePal(p) { [659, 784, 1047].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.05, null, i * 0.06)); },
+  canoeFalls() { this.noise(0.5, { f: 240, to: 200, vol: 0.05 }); },
+});
 
-/* ---------- what each job needs right now (the prompts, the panels and the computer read this) ---------- */
-// the paddler's best line: the offset from the river's middle that bumps into the least in the next 420 px
-function canoePlan(st) {
-  if (st.planTick === G.tickN && st.plan) return st.plan;
-  const P = CANOE, cn = st.cn, c = st.c, d0 = cn.d;
-  const objs = [];
-  for (const r of c.rocks) if (!r.gone && r.d > d0 - 50 && r.d < d0 + 470) objs.push({ x: r.x, d: r.d, r: r.r + P.beam + 8, rd: r.r + 46, w: r.kind === 'boulder' ? 70 : 30 });
-  for (const lg of c.logs) if (!lg.gone && Math.abs(lg.d - d0 - 200) < 320) for (let i = 0; i <= 4; i++) { const u = i / 4 - 0.5; objs.push({ x: lg.x + Math.sin(lg.a) * lg.len * u + lg.vx * 0.6, d: lg.d + Math.cos(lg.a) * lg.len * u, r: 9 + P.beam + 8, rd: 9 + 46, w: 40 }); }
-  for (const is of c.islands) if (is.d + is.rl > d0 - 50 && is.d - is.rl < d0 + 470) objs.push({ island: is, w: 120 });
-  for (const jm of c.jams) if (jm.d > d0 - 20 && jm.d < d0 + 470) for (const pc of jm.pieces) if (!pc.gone) objs.push({ piece: pc, d: jm.d, w: 9 });
-  const fr = c.fruit.filter(f => !f.got && f.d > d0 + 30 && f.d < d0 + 470);
-  const curOff = cn.x - canoeCX(st, d0 + 60), prev = st.plan ? st.plan.off : curOff;
-  let best = null;
-  const hwMin = Math.min(canoeHW(st, d0 + 60), canoeHW(st, d0 + 200));
-  for (let o = -hwMin + 26; o <= hwMin - 26; o += 10) {
-    let cost = Math.abs(o - curOff) * 0.035 + Math.abs(o - prev) * 0.02 + Math.abs(o) * 0.004;
-    for (let dd = d0 - 20; dd <= d0 + 450; dd += 20) {
-      // (the canoe slides over to the line over the first 160 px, so the way there counts too)
-      const x = canoeLerp(cn.x, canoeCX(st, dd) + o, clamp((dd - d0 + 20) / 180, 0, 1)), wt = 1 + (450 - (dd - d0)) / 160;
-      if (Math.abs(x - canoeCX(st, dd)) + P.beam + 12 > canoeHW(st, dd)) cost += 6 * wt;
-      for (const ob of objs) {
-        if (ob.island) {
-          const is = ob.island, u = (x - is.x) / (is.rw + P.beam + 14), w = (dd - is.d) / (is.rl + 30);
-          if (u * u + w * w < 1) cost += 12 * wt;
-        } else if (ob.piece) {
-          if (Math.abs(dd - ob.d) < 11 && ob.piece.x1 > x - P.beam - 4 && ob.piece.x0 < x + P.beam + 4) cost += ob.w * wt;
-        } else if (Math.abs(dd - ob.d) < ob.rd && Math.abs(x - ob.x) < ob.r) cost += (ob.w / 10) * wt;
-      }
-    }
-    for (const f of fr) if (Math.abs(canoeCX(st, f.d) + o - f.x) < 24) cost -= 14;
-    if (!best || cost < best.cost) best = { off: o, cost };
-  }
-  if (!best) best = { off: 0, cost: 0 };
-  st.plan = best; st.planTick = G.tickN;
-  return best;
-}
-function canoeNeeds(st) {
-  if (st.needT === G.tickN && st.need) return st.need;
-  const P = CANOE, cn = st.cn, c = st.c;
-  const out = { laneOff: 0, laneX: cn.x, poke: null, jam: null, rapidsAhead: false, beached: cn.beached };
-  if (cn.state !== 'go') { st.need = out; st.needT = G.tickN; return out; }
-  const pl = canoePlan(st);
-  out.laneOff = pl.off; out.laneX = canoeCX(st, cn.d + 110) + pl.off;
-  out.jam = c.jams.find(j => j.d > cn.d && j.d < cn.d + 300 && j.pieces.some(pc => !pc.gone && pc.x1 > cn.x - P.beam - 30 && pc.x0 < cn.x + P.beam + 30)) || null;
-  out.rapidsAhead = c.rapids.some(r => r.d1 > cn.d && r.d0 < cn.d + 260);
-  // the oar's job: the nearest thing in the canoe's way that the oar can move, else fruit off to the side
-  const laneAt = d => canoeCX(st, d) + pl.off;
-  let tgt = null, tgD = 1e9;
-  const reach = canoeReach(st);
-  for (const o of canoePokeables(st)) {
-    if (o.kind === 'boulder') continue;
-    let inWay = false;
-    if (o.kind === 'wobble') inWay = Math.abs(o.x - laneAt(o.d)) < o.r + P.beam + 8 || Math.abs(o.x - cn.x) < o.r + P.beam + 6;
-    else if (o.kind === 'log') {
-      const lg = o.ref;
-      for (let i = 0; i <= 6 && !inWay; i++) { const u = i / 6 - 0.5, x = lg.x + Math.sin(lg.a) * lg.len * u, d = lg.d + Math.cos(lg.a) * lg.len * u; if (Math.abs(x - laneAt(d)) < P.beam + 16 || Math.abs(x - cn.x) < P.beam + 12) inWay = true; }
-    } else if (o.kind === 'piece') {
-      const pc = o.ref, gapHere = !o.jam.pieces.some(q => !q.gone && q.x1 > laneAt(o.d) - P.beam - 2 && q.x0 < laneAt(o.d) + P.beam + 2);
-      const onCanoe = pc.x1 > cn.x - P.beam - 4 && pc.x0 < cn.x + P.beam + 4, onLane = pc.x1 > laneAt(o.d) - P.beam - 4 && pc.x0 < laneAt(o.d) + P.beam + 4;
-      // (at the jam: only what is in front of the canoe, because the oar can't reach a branch off to the side from
-      // there; on the way: what is on the line unless it has a gap)
-      inWay = cn.atJam === o.jam ? onCanoe : !gapHere && (onLane || onCanoe);
-    }
-    if (!inWay) continue;
-    const dd = o.d - cn.d;
-    if (dd < tgD) { tgD = dd; tgt = o; }
-  }
-  if (!tgt) {
-    for (const o of canoePokeables(st)) {
-      if (o.kind !== 'fruit' || Math.abs(o.x - laneAt(o.d)) < 26) continue;
-      const dd = Math.hypot(o.x - cn.x, o.d - cn.d - P.pivot);
-      if (dd < reach + 12 && dd < tgD) { tgD = dd; tgt = o; }
-    }
-  }
-  if (tgt) {
-    // the notch whose oar line comes closest
-    let bn = 0, bdist = 1e9;
-    for (let n = -2; n <= 2; n++) { const dd = canoeObjDist(canoeOarSeg(st, n, reach), tgt) + Math.abs(n - cn.aim) * 0.5; if (dd < bdist) { bdist = dd; bn = n; } }
-    const exact = canoeObjDist(canoeOarSeg(st, bn, reach), tgt);
-    out.poke = { kind: tgt.kind, ref: tgt.ref, x: tgt.x, d: tgt.d, notch: bn, reachable: exact < 4, aimed: bn === cn.aim, far: tgt.d - cn.d };
-  }
-  st.need = out; st.needT = G.tickN;
-  return out;
-}
+SONGS.rapids = {
+  bpm: 146, vol: 0.27, root: 48, scale: 'mixo', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  inst: { lead: 'whistle', bass: 'bass', arp: 'marimba', pad: 'softpad', comp: 'pizz' }, oct: { lead: 1 },
+  bass: '0 . 0 . 4 0 . 6', comp: '. x . x x . x .', arp: '0 4 2 4 7 4 2 4 0 4 2 5 7 5 4 2',
+  drums: { k: 'x...x..xx...x...', D: 'x.xx.xx.x.xx.xxx', e: '..x..x....x..x.x', z: 'x.x.xxx.x.x.xxx.' },
+  sec: {
+    A: { ch: [0, 6, 3, 0], lead: ['7 . 7 9 11 . 9 7', '6 . 6 8 10 - 8 .', '5 . 7 9 10 . 9 7', '7 4 5 4 0 - . .'] },
+    A2: { ch: [0, 6, 3, [4, 0]], lead: ['11 . 9 7 9 11 14 -', '13 . 11 10 8 - 6 .', '10 12 10 9 7 5 7 -', '8 6 4 6 7 - . .'] },
+    B: { ch: [3, 4, 0, 6], lead: ['10 - 10 12 14 - 12 10', '11 - 9 11 13 - 11 8', '14 . 12 11 9 . 7 9', '10 - 8 6 8 - . .'], drums: { k: 'x...x...x...x...', D: 'xxx.xx.xxxx.xx.x', e: '..x.x.x...x.x.xx', z: 'xxxxxxxxxxxxxxxx' } },
+    C: { ch: [0, 0, 6, 6], lead: ['0 . 4 . 7 . 4 .', '0 . 4 5 7 - - .', '6 . 3 . 8 . 6 .', '6 8 10 8 6 - - .'], drums: { D: 'x..x..x.x..x..x.', t: 'x..x..x.x..x.xxx', k: 'x.......x.......' } },
+  },
+};
 
-/* ---------- prompts and hints ---------- */
-function canoeHint(st, id, text, life) { if (canoeQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || CANOE.hintLife }; }
-function canoeHintOnce(st, key, id, text) { if (st.hinted[key]) return; st.hinted[key] = true; canoeHint(st, id, text); }
-function canoeMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-// a word popping up at a spot on the river (x, d)
-function canoePop(st, x, d, s, col, size) {
-  for (let k = 0; k < 4; k++) { const o = st.pops.find(q => q.t < 0.7 && Math.abs(q.x - x) < 120 && Math.abs(q.d - d) < 24); if (!o) break; d = o.d + 26; }
-  st.pops.push({ x, d, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 12) st.pops.shift();
+/* ---------- the ride ---------- */
+const canoeAt = k => (k ? 1.12 : 1);
+// a spot of the river on the screen, from the last picture's eye: [x, y, px a metre]
+function canoePx(st, x, y, z) { const e = st.eye; if (!e) return [480, 400, 60]; const d = Math.max(1.6, z - e.z), s = CANOE.F / d; return [480 + (x + canoeOff(e, d) - e.x) * s, e.hy + (e.y - y) * s, s]; }
+const canoeOff = (e, d) => { const i = clamp(d, 0, 158), j = Math.floor(i); return e.off[j] + ((e.off[j + 1] || e.off[j]) - e.off[j]) * (i - j); };
+function canoeSpill(st, x, y, k = 1) { FX.splash(x, y, k, '#d8f6ff'); }
+function canoeBump(st, dir, o = {}) {
+  const c = st.c; if (c.safe > 0 || st.tip > 0) return false; c.safe = 1.35; c.vx = dir * (o.push || 6.5); c.v *= o.slow || 0.45; c.wob = 1; c.wobD = dir; st.bumps++; st.oops = 0.9;
+  const [X, Y] = canoePx(st, c.x, c.y, c.z + 1.4); Sfx.play('canoeBump'); FX.hit(X - dir * 60, Y - 20, { k: 0.8, col: '#ffffff' }); canoeSpill(st, X, Y, 1.4);
+  if (canoeZone(st.C, c.z).k !== 'fall') { st.water++; if (st.water >= 3) canoeTip(st); } else canoeLose(st, 3); return true;
 }
-function canoePart(st, x, d, vx, vd, life, col, size, grav, kind) {
-  if (st.parts.length > 300) st.parts.shift();
-  // (vd: px/s up the screen, i.e. down the river)
-  st.parts.push({ x, d, vx, vd, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
+function canoeLose(st, n) { const k = Math.min(n, st.fruit); st.fruit -= k; const [X, Y] = canoePx(st, st.c.x, st.c.y, st.c.z); for (let i = 0; i < k + 2; i++) fxAdd({ kind: 'dot', x: X, y: Y - 40, vx: _fxR(-200, 200), vy: _fxR(-330, -160), life: 0.9, col: ['#ffb52e', '#ff6b4a', '#ffe14d'][i % 3], size: 5, grav: 800 }); }
+function canoeTip(st) { st.tip = 2; st.water = 0; st.tips++; st.c.v = 2; canoeLose(st, 5); Sfx.play('canoeTip'); fxShake(0.4); for (const q of st.q) { q.duck = 0; q.sw = 0; q.stun = 0; } }
+function canoeStun(st, q, s, why) { if (q.stun > 0 || q.safe > 0) return; q.stun = s; q.why = why; q.safe = s + 1; st.ouch++; const [X, Y] = canoePx(st, canoeSeat(st, q.k), st.c.y + 0.8, st.c.z); Sfx.play('canoeBonk'); FX.word('Bonk!', X, Y - 40, '#fff2c4', 22); FX.sparks(X, Y - 20, 10, '#fff0a8'); fxShake(0.16); }
+// a hero's paddle meets something: stars where it was
+function canoeWhackFx(st, q, x, y, z, word) { const [X, Y] = canoePx(st, x, y, z); st.whacks++; Sfx.play('canoeWhack', canoeAt(q.k)); FX.hit(X, Y, { k: 0.75, col: '#ffe9a0', dir: q.k ? -0.7 : -2.4 }); FX.word(word || 'Bop!', X, Y - 34, PCOL[q.k], 24); q.hit = 0.25; q.joy = 1; }
+// does this hero's swing reach that spot?
+const canoeReach = (st, q, x, z) => q.sw > 0.04 && q.sw < 0.3 && z - st.c.z < 7.4 && z - st.c.z > -1.5 && (q.k ? x - st.c.x > -0.8 : x - st.c.x < 0.8) && Math.abs(x - st.c.x) < 4.8;
+function canoeTick(st, dt) {
+  const C0 = st.C, c = st.c, K = CANOE, zn = canoeZone(C0, c.z), Z = CANOE_ZONES[zn.k]; st.t += dt; st.oops = Math.max(0, st.oops - dt); st.pop = Math.max(0, st.pop - dt * 3); c.safe = Math.max(0, c.safe - dt); c.wob = Math.max(0, c.wob - dt * 1.4);
+  if (zn !== st.zn) { st.zn = zn; if (Z.title && st.t > 0.4) st.say = [Z.title, 0.35]; }
+  if (st.say && (st.say[1] -= dt) < 0) { HUD.chapter(st.say[0]); st.say = null; }
+  if (st.done) { st.done += dt; c.v = Math.max(0, c.v - dt * 7.5); c.x += (0 - c.x) * dt * 1.2; st.sprint = false; if (st.done > 0.7 && Math.floor(st.done * 5) !== Math.floor((st.done - dt) * 5)) { const x = _fxR(120, 840), y = _fxR(60, 210), q = ['#ff6b5a', '#ffd23f', '#5fcf8a', '#5b9fff', '#ff9fd0'][Math.floor(st.done * 5) % 5]; FX.ring(x, y, 70, q, 5, 0.5); FX.sparks(x, y, 22, q); FX.flash(x, y, 40, '#fff6d8'); Sfx.play('canoeFruit', _fxR(0.7, 1.3)); } c.z += c.v * dt; c.y = canoeSurf(st, c.z); if (st.done > 3.1 && !st.over) { st.over = true; levelClear(); } return; }
+  // hands and paddles
+  let turn = 0, push = 0, ups = 0; const free = st.tip <= 0 && !st.lipT && zn.k !== 'fall';
+  st.q.forEach((q, k) => {
+    const p = G.players[k], inp = p.input, tap = p.pendingAct; p.pendingAct = false; p.pendingJump = false; q.stun = Math.max(0, q.stun - dt); q.safe = Math.max(0, q.safe - dt); q.hit = Math.max(0, q.hit - dt); q.joy = Math.max(0, (q.joy || 0) - dt); q.cd -= dt; if (q.sw > 0) { q.sw += dt; if (q.sw > 0.42) q.sw = 0; }
+    const able = q.stun <= 0 && st.tip <= 0 && st.t > 0.3, L = able && inp.left && !inp.right, R = able && inp.right && !inp.left, U = able && (inp.up || inp.jump), D = able && inp.down && !(L || R || U && !inp.down) && free; q.duck = clamp(q.duck + (D ? 9 : -7) * dt, 0, 1); q.down = D;
+    if (able && tap && q.cd <= 0 && !D) { q.sw = 0.001; q.cd = 0.5; Sfx.play('canoeSwing', canoeAt(k)); }
+    const good = k ? L : R, bad = k ? R : L; let w = 0; if (q.duck < 0.5) { if (good) { turn += k ? -1 : 1; push += 0.3; w = 1; } else if (bad) { turn += k ? 0.62 : -0.62; push -= 0.55; w = -1; } if (U) { ups++; push += good || bad ? 0.4 : 1; w = w || 1; } }
+    q.w += (w - q.w) * Math.min(1, dt * 12); if (Math.abs(w) > 0 && free) { const was = Math.floor(q.ph); q.ph += dt * (U ? 2.5 : 2) * (w > 0 ? 1 : -1); if (Math.floor(q.ph) !== was) { Sfx.play('canoeStroke', canoeAt(k)); st.strokes++; q.moved = true; const [X, Y] = canoePx(st, c.x + (k ? 1.6 : -1.6), c.y, c.z + 0.6); FX.splash(X, Y, 0.3, '#e8fbff'); } }
+    // scooping water out
+    if (D && q.duck > 0.8) { q.moved2 = true; if (st.water > 0) { const was = st.water; st.water = Math.max(0, st.water - dt * 0.55); q.sc = (q.sc || 0) + dt; if (q.sc > 0.32) { q.sc = 0; Sfx.play('canoeScoop', canoeAt(k)); const [X, Y] = canoePx(st, canoeSeat(st, k), c.y + 0.6, c.z); for (let i = 0; i < 7; i++) fxAdd({ kind: 'drop', x: X, y: Y, vx: (k ? 1 : -1) * _fxR(90, 260), vy: _fxR(-260, -120), life: 0.6, col: '#bfeeff', size: _fxR(2, 4), grav: 700 }); } if (Math.ceil(was) !== Math.ceil(st.water)) Sfx.play('canoePal', 1.1); } }
+  });
+  st.sprint = ups === 2 && free; const heavy = 1 - Math.min(2, st.water) * 0.09;
+  // the current, the strokes and the bend
+  const calm = st.king && st.king.s !== 'gone' ? 12.5 : Z.v; let vt = (calm + push * 2.1 + (st.sprint ? 3.2 : 0)) * heavy; if (st.tip > 0) vt = 1.6; if (zn.k === 'fall') vt = Z.v; if (st.t < 0.9) vt = 0;
+  c.v += (vt - c.v) * Math.min(1, dt * (zn.k === 'fall' ? 1.4 : vt > c.v ? 1.7 : 1.1));
+  const bend = canoeA(C0.cur, c.z), grip = c.air > 0.35 && zn.k !== 'fall' ? 0.25 : 1; c.vx += (turn * K.acc * grip * heavy * (zn.k === 'fall' ? 1.5 : 1) - bend * c.v * c.v * 1.25) * dt; c.vx -= c.vx * K.damp * dt; if (st.tip > 0) c.vx *= 1 - dt * 3; c.x += c.vx * dt; c.lean += (turn - c.lean) * Math.min(1, dt * 7);
+  // over the edge: time holds its breath
+  if (zn.k === 'run' && c.z > C0.lip - 1.5 && !st.lipT) { st.lipT = 0.001; Sfx.play('canoeLip'); c.v = 2; } if (st.lipT) { st.lipT += dt; if (st.lipT < 1.15) { c.v = 1.1; c.x += (0 - c.x) * dt * 2; c.vx *= 0.9; } else if (!st.fell) { st.fell = true; c.v = 16; c.z = C0.lip + 0.1; Sfx.play('canoeWhee'); fxShake(0.3); Cam.punch(0.06); } }
+  const z0 = c.z; c.z += c.v * dt; c.dist += c.v * dt;
+  // banks and islands
+  const w = canoeA(C0.w, c.z) - 1.15, iw = canoeA(C0.iw, c.z) + 1.1; if (Math.abs(c.x) > w) { const s = Math.sign(c.x); if (c.vx * s > 1.2 && st.t - (st.scr || 0) > 0.3) { st.scr = st.t; Sfx.play('canoeScrape'); const [X, Y] = canoePx(st, c.x + s, c.y, c.z); FX.splash(X, Y, 0.6, '#e8fbff'); fxShake(0.05); } c.x = s * w; c.vx = -c.vx * 0.35; c.v *= 1 - dt * 0.9; }
+  if (iw > 1.2 && Math.abs(c.x) < iw) { const s = c.x < 0 || (c.x === 0 && c.vx < 0) ? -1 : 1; if (iw - Math.abs(c.x) > 0.7 && canoeA(C0.iw, c.z - 2) < 0.8) canoeBump(st, s, { push: 5 }); c.x += s * Math.min(iw - Math.abs(c.x), dt * 9); if (c.vx * s < 0) c.vx = 0; }
+  // up and down: it follows the water, and leaves it over a lip or a kicker
+  const gy = canoeSurf(st, c.z), was = c.y; if (zn.k === 'fall') { c.y = gy; c.air = 1; c.vy = 0; }
+  else if (c.air <= 0) { const vy = (gy - c.gy0) / dt; if (vy < c.vy - 26 * dt * 3 && c.vy > gy - c.gy0 && c.v > 5 && (c.vy - vy) > 3.4) { c.air = 0.001; c.y += c.vy * dt; } else { c.y = gy; c.vy += (clamp(vy, -9, 7.5) - c.vy) * Math.min(1, dt * 26); } }
+  if (c.air > 0 && zn.k !== 'fall') { c.air += dt; c.vy -= K.g * dt; c.y += c.vy * dt; if (c.y <= gy) { const hard = clamp(-c.vy / 11, 0.25, 1.3) * (c.air > 0.2 ? 1 : 0.4); c.y = gy; c.air = 0; c.vy = 0; c.sq = hard; if (hard > 0.3) { const [X, Y] = canoePx(st, c.x, c.y, c.z); for (const s of [-1, 1]) FX.splash(X + s * 90, Y, 1.1 * hard, '#ecfcff'); FX.ring(X, Y, 150 * hard, 'rgba(255,255,255,0.8)', 6, 0.4); Sfx.play('canoeSplash', 1.3 - hard * 0.3); fxShake(0.12 * hard); Cam.punch(0.03 * hard); } } }
+  c.gy0 = gy; c.sq = Math.max(0, c.sq - dt * 3.4); c.pitch += (clamp((c.air > 0 ? c.vy * 0.03 : (canoeSurf(st, c.z + 2) - gy) * 0.35), -0.5, 0.4) - c.pitch) * Math.min(1, dt * 8); void was; void z0;
+  // tipped over: a dunking, then Cappy
+  if (st.tip > 0) { const a = st.tip; st.tip -= dt; if (a > 0.95 && st.tip <= 0.95) { Sfx.play('canoeCappy'); const [X, Y] = canoePx(st, c.x, c.y, c.z); FX.splash(X, Y, 2, '#e8fbff'); } if (st.tip <= 0) { st.tip = 0; c.safe = 2.6; c.sq = 0.8; } }
+  // fruit
+  for (let i = st.fi; i < C0.F.length; i++) { const f = C0.F[i]; if (f.z < c.z - 2.5) { if (i === st.fi) st.fi++; continue; } if (f.z > c.z + 2.5) break; if (f.got || Math.abs(f.z - c.z) > 1.7 || Math.abs(f.x - c.x) > 1.75 || Math.abs(f.h - (c.y - canoeA(C0.y, c.z))) > 2) continue; canoeGet(st, f); }
+  for (let i = st.loot.length; i--;) { const f = st.loot[i]; f.t += dt; f.x += f.vx * dt; f.vx *= 1 - dt; f.h = Math.max(0, f.h + f.vh * dt); f.vh -= 18 * dt; if (f.z < c.z - 3) { st.loot.splice(i, 1); continue; } if (Math.abs(f.z - c.z) < 1.6 && Math.abs(f.x - c.x) < 1.9 && f.h < 2.6 && f.t > 0.3) { canoeGet(st, f); st.loot.splice(i, 1); } }
+  if (st.tip <= 0) for (const L of [C0.O, st.D]) for (let i = L === C0.O ? st.oi : 0; i < L.length; i++) { const o = L[i], dz = o.z - c.z; if (dz < -4) { if (L === C0.O && i === st.oi) st.oi++; else if (L === st.D) L.splice(i--, 1); continue; } if (dz > 75 && L === C0.O) break; canoeThing(st, o, dz, dt); }
+  canoeKing(st, dt);
+  // down the face of the falls and into the lagoon
+  if (zn.k === 'fall' && c.z > C0.foot - 6) { st.landed = true; c.z = C0.foot + 3; c.v = 13; c.y = canoeSurf(st, c.z) + 5.5; c.vy = -9; c.air = 0.3; c.gy0 = canoeSurf(st, c.z); c.x *= 0.5; st.white = 1; Sfx.play('canoeBig'); fxShake(0.6); st.cam = null; }
+  st.white = Math.max(0, (st.white || 0) - dt * 1.6);
+  if (c.z >= C0.end) { st.done = 0.001; st.won = true; Sfx.play('canoeGold'); HUD.chapter('Home in one piece!'); }
 }
-// gentle lessons when they first matter (once each stretch)
-function canoeNudges(st) {
-  const cn = st.cn, nd = canoeNeeds(st);
-  if (nd.poke && nd.poke.far < 200 && nd.poke.kind !== 'fruit') canoeHintOnce(st, 'poke' + st.k, st.bailer, (nd.poke.aimed ? 'Poke it! ' + canoeKey(st.bailer, 'poke') : 'Aim ' + canoeKey(st.bailer, 'lr') + ' and poke ' + canoeKey(st.bailer, 'poke')));
-  if (cn.water > 55) canoeHintOnce(st, 'water' + st.k, st.bailer, 'Lots of water! Scoop it out ' + canoeKey(st.bailer, 'act'));
-  if (cn.t > 7 && st.stats.swish[st.paddler] === 0 && cn.v < 60) canoeHintOnce(st, 'swish' + st.k, st.paddler, canoeKey(st.paddler, 'left') + ' then ' + canoeKey(st.paddler, 'right') + ', in turn: Swish! Swish!');
+function canoeGet(st, f) { f.got = true; const n = f.gold ? 5 : 1, now = st.t; st.fruit += n; st.pop = 1; st.run = now - (st.runT || -9) < 0.9 ? Math.min(14, (st.run || 0) + 1) : 0; st.runT = now; const [X, Y, s] = canoePx(st, f.x, canoeA(st.C.y, f.z) + f.h + 0.4, Math.max(f.z, st.c.z)); Sfx.play(f.gold ? 'canoeGold' : 'canoeFruit', 1 + st.run * 0.045); FX.glint(X, Y, '#fff6c8', f.gold ? 22 : 13); if (f.gold) { FX.word('+5', X, Y - 20, '#ffd23f', 28); FX.ring(X, Y, 60, '#ffe27a', 5); } void s; }
+// what lies, swims, hangs and leaps along the way
+function canoeThing(st, o, dz, dt) {
+  const c = st.c, near = Math.abs(dz) < (o.r || 1) * 0.8 + 1.25, dx = o.x - c.x, up = c.y - canoeA(st.C.y, c.z), side = dx < 0 ? 0 : 1; o.t2 = (o.t2 || 0) + dt;
+  const whacker = () => st.q.find(q => canoeReach(st, q, o.x, o.z));
+  if (o.k === 'rock' || o.k === 'boulder' || o.k === 'ledge') {
+    if (o.k === 'boulder' && !o.s && dz < 44) { o.s = 'fall'; o.t = 0; Sfx.play('canoeRock'); } if (o.s === 'fall') { o.t += dt; if (o.t > 0.85) { o.s = 'in'; const [X, Y] = canoePx(st, o.x, canoeA(st.C.y, o.z), o.z); FX.splash(X, Y, 1.6, '#ffffff'); FX.ring(X, Y, 40, '#ffffff', 4); Sfx.play('canoeSplash', 0.8); fxShake(0.12); } return; }
+    if (near && Math.abs(dx) < o.r + 0.85 && up < (o.k === 'ledge' ? 9 : 1.1)) canoeBump(st, dx > 0 ? -1 : 1); else if (!o.near && dz < 0.5 && Math.abs(dx) < o.r + 1.9 && c.safe <= 0) { o.near = true; const [X, Y] = canoePx(st, o.x - Math.sign(dx) * o.r, c.y, c.z + 1); FX.splash(X, Y, 0.7, '#ffffff'); }
+  } else if (o.k === 'arch') { if (near && Math.abs(c.x) > o.gap - 0.75) canoeBump(st, c.x > 0 ? -1 : 1); }
+  else if (o.k === 'reef') { if (Math.abs(dz) < 1.6 && up < 0.45) canoeBump(st, c.x > 0 ? -0.4 : 0.4, { slow: 0.6 }); else if (dz < -1.7 && !o.s) { o.s = 1; if (c.safe <= 0) { const [X, Y] = canoePx(st, c.x, c.y, c.z); FX.word('Over it!', X, Y - 130, '#fff2c4', 26); } } }
+  else if (o.k === 'low') { if (Math.abs(dz) < 0.9 && !o.done && up < 2.4) { for (const q of st.q) { const x = canoeSeat(st, q.k); if (x > o.x0 && x < o.x1 && q.duck < 0.55) canoeStun(st, q, 1.1, 'branch'); else if (x > o.x0 && x < o.x1 && !o['ok' + q.k]) o['ok' + q.k] = 1; } } if (dz < -1) o.done = true; }
+  else if (o.k === 'log') {
+    if (o.s === 'off') { o.x += o.vx * dt; o.h = Math.max(0, (o.h || 0) + (o.vh = (o.vh || 0) - 18 * dt) * dt); o.a = (o.a || 0) + dt * 7 * Math.sign(o.vx); return; }
+    if (o.come) o.z -= o.come * dt; if (dz < 48) { o.x += (o.v || 0) * dt; const w = canoeA(st.C.w, o.z) - 2.4; if (Math.abs(o.x) > w) { o.x = Math.sign(o.x) * w; o.v = -(o.v || 0); } }
+    const q = Math.abs(dx) < 4.4 && whacker(); if (q) { o.s = 'off'; o.vx = (q.k ? 1 : -1) * 9; o.vh = 6; canoeWhackFx(st, q, o.x, canoeA(st.C.y, o.z) + 0.4, o.z); return; }
+    if (Math.abs(dz) < 1.5 && Math.abs(dx) < 2.5 && up < 0.8) { canoeBump(st, dx > 0 ? -1 : 1, { push: 4 }); o.s = 'off'; o.vx = Math.sign(dx || 1) * 5; }
+  } else if (o.k === 'croc') {
+    if (o.s === 'out') { o.t += dt; return; } if (dz < 34 && !o.s) { o.s = 'swim'; Sfx.play('canoeCroc'); }
+    if (o.s === 'swim') { const v = 2.5; o.x += clamp(c.x + side * 0 + (dx > 0 ? 1.3 : -1.3) - o.x, -v * dt, v * dt); o.open = clamp((13 - dz) / 6, 0, 1); }
+    const q = dz < 7 && whacker(); if (q) { o.s = 'out'; o.t = 0; canoeWhackFx(st, q, o.x, canoeA(st.C.y, o.z) + 0.5, o.z); for (let i = 0; i < 2; i++) canoeLoot(st, o.x, o.z + 8 + i * 3); return; }
+    if (Math.abs(dz) < 1.7 && Math.abs(dx) < 2.1 && up < 1.2 && c.safe <= 0) { Sfx.play('canoeSnap'); canoeBump(st, dx > 0 ? -1 : 1, { push: 4 }); o.s = 'out'; o.t = 0; }
+  } else if (o.k === 'hippo') { if (dz < 60 && !o.s) o.s = 'nap'; if (Math.abs(dz) < 1.5 && Math.abs(dx) < 2.3 && up < 1 && o.s !== 'boing') { o.s = 'boing'; o.t = 0; c.vy = 8.6; c.air = 0.001; c.y += 0.3; c.v = Math.max(c.v, 12); Sfx.play('canoeHippo'); const [X, Y] = canoePx(st, c.x, c.y, c.z); FX.splash(X, Y, 1.4, '#e8fbff'); FX.word('Boing!', X, Y - 120, '#ffc4d8', 28); st.boings++; } if (o.t !== undefined) o.t += dt; }
+  else if (o.k === 'fish' || o.k === 'bat') {
+    const T = 1.05; if (!o.s && dz < 9) { o.s = 'leap'; o.t = 0; Sfx.play(o.k === 'bat' ? 'canoeSwing' : 'canoeSplash', 1.5); o.k2 = o.k === 'bat' ? 1 : 0; o.tg = o.who === undefined ? canoeWho(o) : o.who; } if (o.s === 'leap') { o.t += dt; const q = st.q[o.tg]; if (o.t > T * 0.42 && q.sw > 0.04 && q.sw < 0.32) { o.s = 'off'; o.t = 0; canoeWhackFx(st, q, c.x + (o.tg ? 1.6 : -1.6), c.y + 1.6, c.z + 0.6, 'Ping!'); canoeLoot(st, c.x, c.z + 14); return; } if (o.t > T) { if (q.duck > 0.4) { o.s = 'over'; o.t = 0; } else { o.s = 'bit'; o.t = 0; canoeStun(st, q, 1.15, o.k); if (q.stun <= 0) o.s = 'over'; } } } else if (o.s) { o.t += dt; o.z = Math.max(o.z, c.z - 1); if (o.t > 1.2) o.z = c.z - 9; }
+  } else if (o.k === 'whirl') { const d = Math.hypot(dx, dz * 0.8); if (d < 6.5 && up < 0.8 && c.safe <= 0) { c.vx += dx / Math.max(1.4, Math.abs(dx)) * (6.5 - d) * 3.1 * dt; if (d < 1.5 && !o.s) { o.s = 1; c.twirl = 1; c.safe = 1.6; c.v = 5; Sfx.play('canoeWhee'); const [X, Y] = canoePx(st, c.x, c.y, c.z); FX.word('Whoa!', X, Y - 130, '#bff4ff', 28); st.ouch++; } } }
+  else if (o.k === 'pal') { if (!o.s && Math.abs(dz) < 2 && Math.abs(dx) < 2.3) { o.s = 'on'; st.pals.push({ p: o.p, t: st.t }); st.fruit += 3; const [X, Y] = canoePx(st, o.x, c.y, c.z + 1); Sfx.play('canoePal', 1); FX.word('All aboard!', X, Y - 60, '#c4ffb0', 24); FX.ring(X, Y, 60, '#c4ffb0', 5); } }
+  else if (o.k === 'wave') { o.z -= 9 * dt; if (Math.abs(dz) < 1.2 && !o.s) { o.s = 1; const [X, Y] = canoePx(st, c.x, c.y, c.z + 1); if (st.sprint || c.v > 16.4) { c.vy = 8.4; c.air = 0.001; c.y += 0.3; Sfx.play('canoeWhee'); FX.word('Over it!', X, Y - 120, '#fff2c4', 28); FX.splash(X, Y, 1.6, '#ffffff'); } else { canoeBump(st, 0, { slow: 0.4 }); FX.splash(X, Y - 60, 3, '#ffffff'); } } }
 }
-// the touch buttons and the top-bar legend name each player's own action this stretch: paddle or bail
-let canoeLabelEls = null;
-function canoeActLabels(st) {
-  try {
-    if (!canoeLabelEls || !canoeLabelEls.every(o => document.contains(o.el))) canoeLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const ds = box && (box.dataset.p !== undefined ? box.dataset.p : box.dataset.legp);
-      const id = ds !== undefined && ds !== null ? +ds : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of canoeLabelEls) {
-      const want = o.id < 0 ? 'paddle/bail' : o.id === st.paddler ? 'paddle' : 'bail';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-function canoeFx(st, dt) {
-  const cn = st.cn;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vd -= q.grav * dt; q.x += q.vx * dt; q.d += q.vd * dt; q.r += dt * 5;
-    if (q.kind === 'drop' || q.kind === 'puff') { q.vx *= 1 - dt * 2.5; q.vd *= 1 - dt * 2.5; }
+const canoeWho = o => o.t ? 1 : 0;
+function canoeLoot(st, x, z, gold) { st.loot.push({ x, z, h: 0.4, vh: _fxR(4, 7), vx: _fxR(-1.6, 1.6), t: 0, gold, k: ['mango', 'banana', 'berry', 'melon', 'star'][Math.floor(Math.random() * 5)] }); }
+/* King Croc: swims backwards in front of them, eyes one side, opens wide and snaps. The hero on that side bops his nose as
+   he comes. In between he flicks logs at them and slaps up a wave (sprint over it). The last bite takes both paddles. */
+const CANOE_KING = ['snapL', 'snapR', 'logs', 'snapR', 'snapL', 'wave', 'snapL', 'snapR', 'big'];
+function canoeKing(st, dt) {
+  const C0 = st.C, c = st.c, K = CANOE; let k = st.king;
+  if (!k) { if (c.z < C0.k0 - 6 || c.z > C0.k1 - 20) return; k = st.king = { s: 'rise', t: 0, x: 0, d: 30, n: 0, hits: 0, open: 0, bump: 0, side: 0 }; Sfx.play('canoeRoar'); fxShake(0.4); st.say = ['King Croc!', 0.5]; }
+  if (k.s === 'gone') return; k.t += dt; k.bump = Math.max(0, k.bump - dt * 0.6); k.hurt = Math.max(0, (k.hurt || 0) - dt);
+  if (k.s !== 'flee' && c.z >= C0.k0 + K.loop + 8) { c.z -= K.loop; for (const L of [st.D, st.loot, st.wake]) for (const o of L) o.z -= K.loop; }
+  const next = () => { const a = CANOE_KING[k.n % CANOE_KING.length]; k.t = 0; k.got = [0, 0]; if (a === 'logs') { k.s = 'logs'; k.m = 0; } else if (a === 'wave') { k.s = 'wave'; k.m = 0; } else { k.s = 'aim'; k.big = a === 'big'; k.side = k.big ? 0 : a === 'snapL' ? -1 : 1; Sfx.play('canoeCroc'); } };
+  const to = (x, d, r) => { k.x += (x - k.x) * Math.min(1, dt * r); k.d += (d - k.d) * Math.min(1, dt * r); }, quick = Math.max(0.72, 1 - k.hits * 0.05);
+  if (k.s === 'rise') { k.open = Math.sin(clamp((k.t - 0.7) / 1.2, 0, 1) * 3.14); to(0, 14, 1.6); if (k.t > 2.5) next(); }
+  else if (k.s === 'aim') { const T = (k.big ? 1.5 : 1.05) * quick + 0.15; k.open += ((k.big ? 1.15 : 1) * clamp(k.t / T * 1.4, 0, 1) - k.open) * Math.min(1, dt * 9); to(c.x + k.side * 1.75, k.big ? 12.5 : 11.5, 5); if (st.tip > 0) k.t = 0; if (k.t > T) { k.s = 'lunge'; k.t = 0; Sfx.play('canoeSwing', 0.6); } }
+  else if (k.s === 'lunge') {
+    const T = k.big ? 0.8 : 0.6; to(c.x + k.side * 1.5, 4.6, 6.4); k.open = 1.1; for (const q of st.q) if (q.sw > 0.04 && q.sw < 0.32 && k.d < 9.4 && (k.big || (k.side < 0) === (q.k === 0)) && !k.got[q.k]) { k.got[q.k] = 1; canoeWhackFx(st, q, k.x + (k.big ? (q.k ? 0.7 : -0.7) : 0), c.y + 1.2, c.z + 4, k.big ? 'Bop!' : 'Bop!'); }
+    if (k.big ? k.got[0] && k.got[1] : k.got[0] || k.got[1]) { k.hits++; k.n++; k.t = 0; k.bump = 1; k.hurt = 1; for (let i = 0; i < 5; i++) canoeLoot(st, k.x + _fxR(-2.5, 2.5), c.z + 13 + i * 2.6); if (k.big) { k.s = 'beat'; Sfx.play('canoeRoar'); G.slow = 0.35; fxShake(0.6); Cam.punch(0.1); } else k.s = 'reel'; }
+    else if (k.t > T) { if (Math.abs(k.x - c.x) < 2.7) { Sfx.play('canoeSnap'); c.safe = 0; canoeBump(st, k.side ? -k.side : 0, { push: 4, slow: 0.7 }); } k.s = 'chew'; k.t = 0; }
   }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.2);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  if (st.sign && (st.sign.t += dt) >= st.sign.life) st.sign = null;
-  if (cn.strokeA > 0) cn.strokeA = Math.max(0, cn.strokeA - dt * 3);
-  if (cn.scoopA > 0) cn.scoopA = Math.max(0, cn.scoopA - dt * 3);
-  if (cn.slosh > 0) cn.slosh = Math.max(0, cn.slosh - dt * 2);
-  cn.bob += dt;
-  // a wake behind the canoe while it moves
-  if (cn.state === 'go' && cn.v > 50 && Math.random() < dt * 14) {
-    const s = Math.random() < 0.5 ? -1 : 1;
-    canoePart(st, cn.x + s * 12, cn.d - 50, s * 30, -cn.v * 0.2, 0.8, 'rgba(255,255,255,0.55)', 3 + Math.random() * 2, 0, 'wake');
-  }
+  else if (k.s === 'chew') { k.open = Math.max(0, Math.sin(k.t * 16)) * 0.35; to(c.x * 0.5, 14, 2.6); if (k.t > 1.1) { if (!k.big && !(k.n % 9 === 0)) k.n++; next(); } }
+  else if (k.s === 'reel') { k.open = 0.2; to(c.x * 0.4, 15.5, 3.4); if (k.t > 1.2) next(); }
+  else if (k.s === 'logs') { k.open = 0; to(0, 24, 2); const at = [0.9, 1.7, 2.5]; if (k.m < 3 && k.t > at[k.m]) { const x = [c.x - 1.8, c.x + 2, c.x][k.m]; st.D.push({ k: 'log', z: c.z + 32, x: clamp(x, -6, 6), v: 0, come: 3, h: 2.4, vh: 3 }); k.m++; k.flick = 1; Sfx.play('canoeSplash', 1.2); } if (k.t > 4.4) { k.n++; next(); } }
+  else if (k.s === 'wave') { k.open = 0; to(0, 26, 2); if (!k.m && k.t > 0.9) { k.m = 1; k.flick = 1; st.D.push({ k: 'wave', z: c.z + 30, x: 0 }); Sfx.play('canoeBig'); fxShake(0.3); } if (k.t > 3.2) { k.n++; next(); } }
+  else if (k.s === 'beat') { k.open = 0.5 + 0.4 * Math.sin(k.t * 30); to(0, 17, 2); if (k.t > 0.4) G.slow = 1; if (k.t > 0.5 && !k.m2) { k.m2 = 1; for (let i = 0; i < 14; i++) canoeLoot(st, Math.sin(i * 0.9) * 2.6, c.z + 14 + i * 3.4, i % 5 === 4); HUD.say('He bit off more than he could chew!', 3); st.crown = st.t; } if (k.t > 1.7) { k.s = 'flee'; k.t = 0; if (c.z - C0.k0 < 26) { c.z += K.loop; for (const L of [st.D, st.loot, st.wake]) for (const o of L) o.z += K.loop; } } }
+  // he turns round, sees where the river goes, and is first over the edge
+  else if (k.s === 'flee') { const lipD = C0.lip - c.z; k.d = Math.min(Math.max(k.d + dt * (k.t < 1.5 ? 9 : 3), 14), lipD + 6); k.x += (Math.sin(st.t * 1.4) * 2 - k.x) * dt; k.open = 0; if (k.d >= lipD + 5) { k.over = (k.over || 0) + dt; if (k.over > 0.9) { k.s = 'gone'; } } }
+  k.flick = Math.max(0, (k.flick || 0) - dt * 2); st.big2 = k.big;
 }
-// copy the seats into the engine players (screen px): name tags and bubbles read p.x / p.y
-function canoeMirror(st) {
-  const P = CANOE, cn = st.cn, ps = G.players, sy = canoeSY(st, cn.d);
-  const seat = id => (id === st.bailer ? P.bowSeat : P.sternSeat);
-  for (const p of ps) {
-    const s = seat(p.id);
-    p.x = cn.x - Math.sin(cn.heading) * s - PW / 2; p.y = sy + s + 6 - PH;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.face = 1; p.vx = 0; p.stun = 0;
-  }
-}
-
+// a canoe at the start of the river (the preview makes its own, and moves it by hand: `demo` keeps the level's lamps and light off the menu)
+function canoeFresh() { const C0 = canoeCourse(); return { C: C0, t: 0, c: { z: 6, x: 0, vx: 0, v: 0, y: C0.y[6], vy: 0, gy0: C0.y[6], air: 0, sq: 0, wob: 0, wobD: 1, lean: 0, pitch: 0, safe: 0, twirl: 0, dist: 0 }, q: [0, 1].map(k => ({ k, ph: k * 0.4, w: 0, duck: 0, sw: 0, cd: 0, stun: 0, safe: 0, hit: 0 })), water: 0, tip: 0, tips: 0, fruit: 0, bumps: 0, ouch: 0, whacks: 0, strokes: 0, boings: 0, pals: [], loot: [], D: [], wake: [], fi: 0, oi: 0, pop: 0, oops: 0, zn: C0.Z[0], say: null }; }
 MODES.canoe = {
-  CANOE,
-  // the medal (js/medals.js): Gold (by 3:50) also needs 60% of the fruit and at most 1 swamp; Silver (by 5:00) 35% and at most 4
-  // (computer pairs clear in about 3:30 with 16-19 of 26 fruit; scripted kid pairs in about 4:00 with 15-17; a random
-  // button-masher with the computer takes 5:00-5:45, so it gets Bronze)
-  medals: { bronze: 'Paddle all four stretches', goals: [{ key: 'time', gold: 230, silver: 300 },
-    { key: 'fruit', gold: 0.6, silver: 0.35, more: true, pct: true, word: 'the fruit' }, { key: 'swamps', gold: 1, silver: 4, word: 'swamp', text: n => (n === 1 ? 'At most 1 swamp' : `${n} or fewer swamps`) }] },
-  medalValues() { const s = G.mst.stats; return s ? { fruit: s.fruitAll ? s.fruit / s.fruitAll : 1, swamps: s.swamps } : {}; },
-  needs: canoeNeeds, plan: canoePlan, cx: canoeCX, hw: canoeHW, cur: canoeCur, reach: canoeReach, goldAt: canoeGoldAt, oarSeg: canoeOarSeg,
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck <kbd>F</kbd> whack', bo: '<kbd>←</kbd><kbd>→</kbd> paddle and steer <kbd>↑</kbd> forward <kbd>↓</kbd> duck <kbd>/</kbd> whack' },
+  medals: { bronze: 'Ride the river down to the lagoon', goals: [{ key: 'fruit', gold: 230, silver: 140, more: true, word: 'fruit' }, { key: 'time', gold: 210, silver: 280 }, { key: 'ouch', gold: 6, silver: 14, word: 'bumps' }] },
+  medalValues() { const s = G.mst; return { fruit: s.fruit, ouch: s.bumps + s.ouch }; },
+  stats() { const s = G.mst; return [['Fruit in the canoe', String(s.fruit)], ['Friends on board', s.pals.length + ' of 5'], ['Noses bopped', String(s.whacks)], ['Times tipped over', String(s.tips)]]; },
   setup(st, L) {
-    // how much fruit floats down all four stretches (for the medal)
-    let fruitAll = 0;
-    const rooms = (LEVELS[G.levelIndex] && LEVELS[G.levelIndex].rooms) || [L.def];
-    for (const r of rooms) for (const tk of r.course || []) { const t = String(tk); if (t[0] === 'm' && t[1] === ':') fruitAll++; }
-    st.stats = { fruit: 0, fruitAll, swamps: 0, bonks: 0, beaches: 0, swish: [0, 0], strokes: [0, 0], scoops: [0, 0], bails: [0, 0], pokes: [0, 0], helps: 0, roomT: [], roomTitles: [] };
-    canoeRoom(st, L, 0);
+    for (const row of L.grid) row.fill('.'); Object.assign(st, canoeFresh()); const C0 = st.C;
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); const at = +MODES.canoe.testZ || 0; if (at) { st.c.z = at; st.c.y = st.c.gy0 = canoeA(C0.y, at); st.c.v = 10; }
   },
-  room(k, L) { canoeRoom(G.mst, L, k); },
-  step(dt) { canoeStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then and drawn in the canoe instead
-  draw() {
-    const st = G.mst;
-    if (!st.cn) return;
-    canoeDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.cn) return;
-    canoeDrawFront(st);
-  },
-  hud() { const st = G.mst; if (st.cn) canoeHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const out = [
-      { label: 'Fruit', value: s.fruit + ' of ' + s.fruitAll },
-      { label: 'Swamped', value: s.swamps },
-      { label: 'Swish strokes', values: s.swish.slice() },
-    ];
-    let best = -1;
-    s.roomT.forEach((t, k) => { if (t == null) return; if (best < 0 || t < s.roomT[best]) best = k; });
-    const words = s.swamps === 0 ? 'Not one swamp: a dry canoe all the way!' : s.swamps <= 2 ? 'A splashy ride, and Cappy only had to help a little!' : 'Cappy the capybara was a busy helper today!';
-    out.push(words + (best >= 0 ? ' Quickest stretch: ' + s.roomTitles[best] + '.' : '') + ' Big scoops: Pip ' + s.scoops[0] + ', Bo ' + s.scoops[1] + '. Pokes: Pip ' + s.pokes[0] + ', Bo ' + s.pokes[1] + '.');
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-    return out;
-  },
+  step(dt) { const st = G.mst; canoeTick(st, dt); const c = st.c; if (c.twirl > 0) c.twirl = Math.max(0, c.twirl - dt * 1.1); st.wt = (st.wt || 0) + c.v * dt; if (st.wt > 0.7) { st.wt = 0; st.wake.push({ x: c.x, z: c.z, a: c.air > 0 ? 0 : 1 }); if (st.wake.length > 14) st.wake.shift(); } },
+  test: { CANOE, A: canoeA, zone: canoeZone, zones: CANOE_ZONES, seat: canoeSeat, eye: st => canoeEye(st) },
+  backdrop() { if (artPlain()) return false; canoeWorld(G.mst); return true; },
+  draw() { const st = G.mst; if (artPlain()) canoeWorld(st); canoeCrew(st); }, drawTop() { canoeTop(G.mst); }, hud() { canoeHud(G.mst); },
 };
 
-/* ---------- drawing ---------- */
-function canoeDrawWorld(st) {
-  canoeDrawRiver(st);
-  canoeDrawRapids(st);
-  canoeDrawPools(st);
-  canoeDrawLip(st);
-  canoeDrawIslands(st);
-  canoeDrawFlags(st);
-  canoeDrawGaps(st);
-  canoeDrawRocks(st);
-  canoeDrawLogs(st);
-  canoeDrawJams(st);
-  canoeDrawFruit(st);
-  canoeDrawBankLife(st);
+/* ---------- the picture: the eye, the river and what stands beside it ---------- */
+const CANOE_LOOKS = {
+  stream: { sky: [[0, '#2f97cf'], [0.45, '#8fd6e2'], [0.8, '#e4f4d6'], [1, '#fff6cf']], sun: [640, 92, 30, '#fff8d2'], far: ['#a8d4b4', '#6fb088'], ground: '#4f8f3c', haze: '206,238,210', fog: 0.105, water: ['#0f5f5c', '#1f9a90', '#36bfae', '#d8fff0'], bank: ['#6b5236', '#c9a56a', '#5d9d3f', '#8fcb52', '#33692f'], fl: ['#ff7f9f', '#ffd447', '#ffffff'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fffdf0', sun: [640, 92], sunCol: '#fff6c8', rays: 0.5, mist: 0.04, shadowTint: '#123a4a', vignette: 0.24 } },
+  swamp: { sky: [[0, '#5fa79a'], [0.45, '#b4d8a4'], [0.85, '#f3f0b4'], [1, '#fff3bc']], sun: [330, 120, 36, '#fff6c0'], far: ['#a9c48a', '#6f9a62'], ground: '#5a7a35', haze: '222,230,168', fog: 0.12, water: ['#1f4a3a', '#2f7a58', '#5fa368', '#f0ffd0'], bank: ['#4a3b28', '#8a6f45', '#5f8436', '#9bb84a', '#38552a'], fl: ['#ffffff', '#ffd0e4', '#ffe27a'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fffbe0', sun: [330, 120], sunCol: '#fff0a8', rays: 0.5, mist: 0.08, mistCol: '#f0f2c0', shadowTint: '#1f3a2a', vignette: 0.28 } },
+  canyon: { sky: [[0, '#1f78c8'], [0.5, '#6fbfe8'], [0.85, '#ffe4bc'], [1, '#ffd9a4']], sun: [700, 80, 32, '#fffbe0'], far: ['#e6a878', '#c47a52'], ground: '#b4683c', haze: '255,222,184', fog: 0.12, water: ['#0f5a78', '#1b8fae', '#3cbcd0', '#f2ffff'], bank: ['#7a3a22', '#c2703f', '#d98b52', '#efb27a', '#97502f'], fl: ['#8fb84a', '#b8d060', '#ffd447'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fff6ea', sun: [700, 80], sunCol: '#ffedc0', rays: 0.4, mist: 0.04, mistCol: '#ffe8d0', shadowTint: '#4a1f2a', vignette: 0.24, contrast: 1.1 } },
+  cave: { sky: [[0, '#04121c'], [0.6, '#0d3442'], [1, '#1a5a64']], far: null, ground: '#1c3a46', haze: '26,92,104', fog: 0.13, water: ['#06222f', '#0f4a5c', '#1f7f8c', '#8ff5ee'], bank: ['#0d2630', '#2a5562', '#23505c', '#3a7480', '#143640'], fl: ['#7ff0dc', '#8fd0ff', '#c0ffb0'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, day: 0.62, dayCol: '#cdeef2', rays: 0, mist: 0.06, mistCol: '#3f9aa0', shadowTint: '#04202c', vignette: 0.44, bloom: 0.36 } },
+  temple: { sky: [[0, '#2a7fc4'], [0.45, '#8fcbd8'], [0.78, '#ffe0a0'], [1, '#fff0bc']], sun: [560, 130, 38, '#fff2b8'], far: ['#c4b888', '#8a9a68'], ground: '#6a8438', haze: '255,236,190', fog: 0.085, water: ['#144f52', '#1f8078', '#4aa88c', '#fff6c8'], bank: ['#5a4a32', '#b09a68', '#6f9440', '#a4bf55', '#46642f'], fl: ['#ffb04a', '#ffffff', '#ff8f7f'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fff4dc', sun: [560, 130], sunCol: '#ffe6a0', rays: 0.44, mist: 0.05, mistCol: '#ffeec0', shadowTint: '#2a3048', vignette: 0.28 } },
+  run: { sky: [[0, '#3f5fae'], [0.4, '#c58aa0'], [0.75, '#ffb478'], [1, '#ffe0a4']], sun: [480, 196, 44, '#fff0b0'], far: ['#d8a08c', '#96707a'], ground: '#647a3a', haze: '255,220,184', fog: 0.09, water: ['#1d4a68', '#2f7f96', '#5fb2b8', '#fff4e4'], bank: ['#5a3f34', '#a87a55', '#6f8a3f', '#a8b355', '#475a30'], fl: ['#ffb04a', '#ffffff', '#ff8f7f'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fff0e2', sun: [480, 110], sunCol: '#ffd9a0', rays: 0.4, mist: 0.05, mistCol: '#ffe6d0', shadowTint: '#2f2550', vignette: 0.28 } },
+  fall: { sky: [[0, '#bfeaf0'], [1, '#e8fbff']], far: null, ground: '#5f6a52', haze: '232,250,255', fog: 0.1, water: ['#5fb0cc', '#8fd2e6', '#c4eefa', '#ffffff'], bank: ['#4f5a48', '#6f7a5c', '#5f8a48', '#8fae5c', '#3f5a3a'], fl: ['#ffffff', '#ffd447'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, dayCol: '#fff8f0', sun: [480, 40], sunCol: '#fff0d0', rays: 0.3, mist: 0.04, shadowTint: '#1f3a5a', vignette: 0.24 } },
+  lagoon: { sky: [[0, '#2b2f74'], [0.34, '#7a4f9a'], [0.62, '#ef7f7a'], [0.84, '#ffb46a'], [1, '#ffe09a']], sun: [480, 246, 50, '#fff0b4'], stars: 1, far: ['#a8688c', '#6a4a7c'], ground: '#a88a5c', haze: '255,190,150', fog: 0.07, water: ['#33306f', '#7a4a8c', '#e07f7c', '#fff0c0'], bank: ['#7a5a48', '#ecc48c', '#d9ac74', '#f4d8a4', '#7f8a4a'], fl: ['#ff9f8f', '#ffffff', '#ffe27a'],
+    light: { deep: 0.2, soft: 0.08, haze: 0.02, shadow: 0.3, day: 0.92, dayCol: '#ffe8dc', sun: [480, 150], sunCol: '#ffd092', rays: 0.3, mist: 0.03, mistCol: '#ffc8b0', shadowTint: '#2a1f58', vignette: 0.3 } },
+};
+const canoeTile = (h, y, r, fn) => { fn(y); if (y - r < 0) fn(y + h); if (y + r > h) fn(y - h); };
+const _canoeTex = new Map();
+// the painted water and banks, as seen from straight above; laid down row by row. Three sizes each, for near and far
+function canoeTex(k) {
+  let T = _canoeTex.get(k); if (T) return T; const L = CANOE_LOOKS[k], R = Brush.rng(k.length * 13 + 5), cv = (w, h) => { const q = document.createElement('canvas'); q.width = w; q.height = h; return q; };
+  const mips = a => { const out = [a]; for (const n of [2, 4]) { const b = cv(a.width / n, a.height / n), c = b.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(a, 0, 0, b.width, b.height); out.push(b); } return out; };
+  const W2 = 1024, H2 = 1024, wa = cv(W2, H2); { const c = wa.getContext('2d'), [deep, mid, lite, shine] = L.water, fall = k === 'fall', g = c.createLinearGradient(0, 0, W2, 0);
+    for (const [u, q] of [[0, Brush.dark(deep, 0.25)], [0.06, deep], [0.2, Brush.mix(deep, mid, 0.7)], [0.5, mid], [0.8, Brush.mix(deep, mid, 0.7)], [0.94, deep], [1, Brush.dark(deep, 0.25)]]) g.addColorStop(u, q); c.fillStyle = g; c.fillRect(0, 0, W2, H2); c.lineCap = 'round';
+    // dark hollows and light swells, long ones down the river
+    for (let i = 0; i < 90; i++) { const x = R(20, W2 - 20), y = R(0, H2), rx = R(18, 74), ry = R(40, 170), q = R() < 0.5; canoeTile(H2, y, ry, Y => { const s = c.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0, Brush.a(q ? lite : deep, q ? 0.4 : 0.34)); s.addColorStop(1, Brush.a(q ? lite : deep, 0)); c.save(); c.translate(x, Y); c.scale(rx, ry); c.fillStyle = s; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); c.restore(); }); }
+    // the skin of the water: short curved ripples, each with a lit and a dark side
+    for (let i = 0; i < 330; i++) { const x = R(14, W2 - 14), y = R(0, H2), l = R(16, 66), b = R(-9, 9), th = R(1.4, 4.6); canoeTile(H2, y, 16, Y => { c.strokeStyle = Brush.a(deep, 0.42); c.lineWidth = th; c.beginPath(); c.moveTo(x - l, Y + 4); c.quadraticCurveTo(x, Y - b + 4, x + l, Y + 4); c.stroke(); c.strokeStyle = Brush.a(R() < 0.24 ? shine : lite, R(0.3, 0.75)); c.lineWidth = th * 0.8; c.beginPath(); c.moveTo(x - l, Y); c.quadraticCurveTo(x, Y - b, x + l * 0.9, Y); c.stroke(); }); }
+    // threads of current, and foam that rides on them
+    for (let i = 0; i < (fall ? 420 : 70); i++) { const x = R(10, W2 - 10), y = R(0, H2), l = R(60, fall ? 340 : 210), th = R(1.5, fall ? 11 : 4.5); canoeTile(H2, y, l, Y => { c.strokeStyle = Brush.a(fall && R() < 0.3 ? deep : shine, R(0.12, fall ? 0.7 : 0.4)); c.lineWidth = th; c.beginPath(); c.moveTo(x, Y - l / 2); c.bezierCurveTo(x + 9, Y - l / 5, x - 9, Y + l / 5, x + 3, Y + l / 2); c.stroke(); }); }
+    for (let i = 0; i < 60; i++) { const x = R(30, W2 - 30), y = R(0, H2); canoeTile(H2, y, 20, Y => { for (let j = 0; j < 7; j++) { c.fillStyle = Brush.a(shine, R(0.35, 0.8)); circleOn(c, x + R(-24, 24), Y + R(-14, 14), R(1.5, 5)); c.fill(); } }); }
+    // the edges: shade under the bank, then a lace of foam
+    for (const s of [0, 1]) for (let i = 0; i < 190; i++) { const u = R() ** 2, x = s ? W2 - 6 - u * 74 : 6 + u * 74, y = R(0, H2), r = R(3, 13) * (1 - u * 0.5); canoeTile(H2, y, 14, Y => { c.fillStyle = Brush.a(shine, R(0.4, 0.85) * (1 - u * 0.55)); c.beginPath(); c.ellipse(x, Y, r * 1.2, r * 0.8, 0, 0, 6.3); c.fill(); }); } }
+  const fo = cv(W2, H2); { const c = fo.getContext('2d'), s2 = L.water[3]; for (let i = 0; i < 74; i++) { const x = R(40, W2 - 40), y = R(0, H2), n = R.int(9, 22), dx = R(26, 92); canoeTile(H2, y, 70, Y => { for (let j = 0; j < n; j++) { const u = (j / n - 0.5) * 2, q = R(5, 17) * (1 - Math.abs(u) * 0.55); c.fillStyle = Brush.a(j & 1 ? s2 : '#ffffff', R(0.4, 0.95)); circleOn(c, x + u * dx, Y + u * u * 34 + R(-8, 8), q); c.fill(); } c.strokeStyle = Brush.a('#ffffff', 0.5); c.lineWidth = R(3, 8); c.lineCap = 'round'; c.beginPath(); c.moveTo(x - dx * 0.6, Y + 30); c.lineTo(x - dx * 0.7, Y + R(50, 130)); c.moveTo(x + dx * 0.5, Y + 30); c.lineTo(x + dx * 0.6, Y + R(50, 150)); c.stroke(); }); } }
+  // the bank: the wet edge at x 0, 16 m of ground to the right of it
+  const B = 768, ba = cv(B, B); { const c = ba.getContext('2d'), [wet, sand, gr, hi, lo] = L.bank, rocky = k === 'canyon' || k === 'cave' || k === 'fall', g = c.createLinearGradient(0, 0, B, 0); for (const [u, q] of [[0, Brush.dark(wet, 0.45)], [0.022, wet], [0.05, Brush.mix(wet, sand, 0.6)], [0.085, sand], [0.12, Brush.mix(sand, gr, 0.6)], [0.16, gr], [0.5, Brush.mix(gr, lo, 0.35)], [1, lo]]) g.addColorStop(u, q); c.fillStyle = g; c.fillRect(0, 0, B, B); c.lineCap = 'round';
+    for (let i = 0; i < 130; i++) { const x = R(70, B), y = R(0, B), r = R(14, 52); canoeTile(B, y, r, Y => { c.fillStyle = Brush.a(R() < 0.5 ? hi : lo, 0.22); Brush.clump(c, x, Y, r, 9); c.fill(); }); }
+    if (rocky) for (let i = 0; i < 150; i++) { const x = R(20, B), y = R(0, B), l = R(14, 60); canoeTile(B, y, l, Y => { c.strokeStyle = Brush.a(lo, 0.7); c.lineWidth = R(1.5, 4); c.beginPath(); c.moveTo(x, Y); c.lineTo(x + R(-14, 14), Y + l * 0.5); c.lineTo(x + R(-22, 22), Y + l); c.stroke(); }); }
+    else for (let i = 0; i < 1500; i++) { const x = 70 + R() ** 1.3 * (B - 80), y = R(0, B), l = R(6, 17); canoeTile(B, y, 18, Y => { c.strokeStyle = Brush.a(R.pick([hi, hi, lo, gr, Brush.lite(hi, 0.2)]), 0.85); c.lineWidth = R(1.2, 2.8); c.beginPath(); c.moveTo(x, Y); c.lineTo(x + R(-6, 6), Y - l); c.stroke(); }); }
+    for (let i = 0; i < 46; i++) { const x = R(16, 80), y = R(0, B), r = R(3, 9); canoeTile(B, y, 10, Y => { c.fillStyle = Brush.dark(sand, 0.4); circleOn(c, x + 1, Y + 2, r); c.fill(); c.fillStyle = Brush.mix(sand, '#d8d8d0', R(0.1, 0.6)); circleOn(c, x, Y, r); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; circleOn(c, x - r * 0.3, Y - r * 0.3, r * 0.4); c.fill(); }); }
+    for (let i = 0; i < 110; i++) { const x = R(90, B), y = R(0, B); canoeTile(B, y, 6, Y => { c.fillStyle = R.pick(L.fl); circleOn(c, x, Y, R(2, 4.6)); c.fill(); }); } }
+  const flip = cv(B, B); { const c = flip.getContext('2d'); c.translate(B, 0); c.scale(-1, 1); c.drawImage(ba, 0, 0); }
+  T = { water: mips(wa), foam: mips(fo), R: mips(ba), L: mips(flip) }; _canoeTex.set(k, T); return T;
 }
-function canoeDrawFront(st) {
-  const cn = st.cn;
-  canoeDrawAimLine(st);
-  canoeDrawCanoe(st);
-  if (cn.swamp) canoeDrawCappy(st);
-  canoeDrawCanopy(st);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1), x = q.x, y = canoeSY(st, q.d);
-    if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
-    ctx.globalAlpha = q.kind === 'wake' ? a * 0.6 : a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') { canoeStar(x, y, q.size * 1.8, q.size * 0.7, q.r); ctx.fill(); }
-    else if (q.kind === 'conf') { ctx.save(); ctx.translate(x, y); ctx.rotate(q.r); ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore(); }
-    else { circle(x, y, q.size * (q.kind === 'wake' ? 1.6 - 0.6 * a : 0.6 + 0.4 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  for (const q of st.pops) {
-    const a = clamp(1.2 - q.t, 0, 1), x = clamp(q.x, 60, W - 60), y = canoeSY(st, q.d) - q.t * 30;
-    if (y < -20 || y > H + 20) continue;
-    ctx.globalAlpha = a;
-    ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, q.size * 0.2); ctx.strokeStyle = 'rgba(28,26,54,0.85)'; ctx.strokeText(q.s, x, y);
-    ctx.fillStyle = q.col; ctx.fillText(q.s, x, y);
-  }
-  ctx.globalAlpha = 1;
-  // swamped: a soft fade while Cappy carries the canoe back to the flag
-  if (cn.swamp && cn.swamp.t > CANOE.swampT - 0.7) {
-    ctx.fillStyle = 'rgba(230,255,240,' + clamp(1 - Math.abs(cn.swamp.t - (CANOE.swampT - 0.35)) / 0.35, 0, 1) * 0.85 + ')'; ctx.fillRect(0, 0, W, H);
-  }
+// where the picture is taken from: behind the canoe and above it, easing after it
+const canoeLamp = (st, ...a) => { if (!st.demo) Lumen.lamp(...a); };
+function canoeEye(st) {
+  const c = st.c, C0 = st.C, K = CANOE, now = G.clock, zn = canoeZone(C0, c.z), dt = st.eyeT === undefined ? 1 : clamp(now - st.eyeT, 0, 1); st.eyeT = now; const snap = !st.cam || dt > 0.35 || (st.cam.z !== undefined && Math.abs(st.cam.z - c.z) > 60), a = snap ? 1 : 1 - Math.exp(-dt * 5);
+  const slope = (canoeA(C0.y, c.z + 13) - canoeA(C0.y, c.z)) / 13, fallK = zn.k === 'fall' ? clamp((c.z - C0.lip) / 14, 0, 1) : 0, wantHy = K.HY + clamp(slope * 300, -74, 40) + fallK * -112 + (st.lipT && st.lipT < 1.2 ? -20 : 0);
+  const cm = st.cam || (st.cam = { x: c.x * 0.74, y: c.y, hy: wantHy, h: K.H, roll: 0 }); if (snap) { cm.y = c.y; cm.hy = wantHy; cm.x = c.x * 0.74; } cm.x += (c.x * 0.74 - cm.x) * a; cm.y += (c.y - cm.y) * (snap ? 1 : 1 - Math.exp(-dt * (c.air > 0 ? 4 : 9))); cm.y = clamp(cm.y, c.y - (c.air > 0 ? 1.7 : 0.4), c.y + 0.3); cm.hy += (wantHy - cm.hy) * (snap ? 1 : 1 - Math.exp(-dt * (fallK ? 4 : 3))); cm.z = c.z;
+  const boost = st.sprint ? 1 : 0; cm.b = (cm.b || 0) + (boost - (cm.b || 0)) * (snap ? 1 : 1 - Math.exp(-dt * 3)); const e = st.eye || (st.eye = { off: new Float32Array(170) }); e.z = c.z - K.D - cm.b * 0.7; e.x = cm.x; e.y = Math.max(cm.y, canoeA(C0.y, e.z + 6.4) + 0.2) + K.H + fallK * 0.7; e.hy = cm.hy; let h = 0, x = 0; for (let j = 0; j < 170; j++) { if (j > K.D) { h += canoeA(C0.cur, e.z + j); x += h; } e.off[j] = x; } e.turn = canoeTurn(C0, c.z); return e;
 }
-function canoeStar(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
+function canoeTurn(C0, z) { if (!C0.hd) { C0.hd = new Float32Array(C0.n + 1); for (let i = 0; i < C0.n; i++) C0.hd[i + 1] = C0.hd[i] + C0.cur[i]; } return canoeA(C0.hd, z); }
+const _canoeSky = new Map();
+function canoeSky(k) {
+  let q = _canoeSky.get(k); if (q) return q; const L = CANOE_LOOKS[k], sky = document.createElement('canvas'); sky.width = 1000; sky.height = 420; Brush.sky(sky.getContext('2d'), 1000, 300, L.sky, { sun: L.sun ? [L.sun[0] + 20, L.sun[1], L.sun[2], L.sun[3]] : null, seed: k.length }); { const c = sky.getContext('2d'); c.fillStyle = L.sky[L.sky.length - 1][1]; c.fillRect(0, 298, 1000, 122); if (L.stars) { const R = Brush.rng(5); for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${R(0.3, 0.9)})`; circleOn(c, R(0, 1000), R(0, 90), R(0.6, 1.5)); c.fill(); } } }
+  let far = null; if (L.far) { far = document.createElement('canvas'); far.width = 2400; far.height = 220; const c = far.getContext('2d'), R = Brush.rng(k.length + 40), w = 2400; const p = (x, h, fn) => Brush.wrap(w, x, h, fn);
+    if (k !== 'lagoon' && k !== 'cave') for (let i = 0; i < 9; i++) { const x = (i + R(0.1, 0.9)) / 9 * w, y = R(20, 90); p(x, 200, X => Brush.cloud(c, X, y, R(130, 260), { lite: '#ffffff', mid: Brush.mix('#ffffff', L.sky[1][1], 0.3), dark: Brush.mix(L.sky[1][1], '#8a90b0', 0.3) }, i)); }
+    for (const [n, col, top, wd] of [[9, L.far[0], 92, 210], [12, L.far[1], 66, 150]]) { const base = 214; if (k === 'canyon') for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.9)) / n * w, s = R(0.5, 1) * wd, h = R(0.55, 1) * top * 1.5; p(x, s, X => { const g = c.createLinearGradient(X - s, 0, X + s, 0); g.addColorStop(0, Brush.dark(col, 0.16)); g.addColorStop(0.7, Brush.lite(col, 0.18)); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.moveTo(X - s, base); c.lineTo(X - s * 0.72, base - h * 0.4); c.lineTo(X - s * 0.6, base - h * 0.44); c.lineTo(X - s * 0.52, base - h); c.lineTo(X + s * 0.5, base - h * 0.96); c.lineTo(X + s * 0.6, base - h * 0.46); c.lineTo(X + s * 0.75, base - h * 0.4); c.lineTo(X + s, base); c.fill(); c.fillStyle = 'rgba(120,50,30,0.18)'; for (const u of [0.25, 0.55, 0.8]) c.fillRect(X - s * 0.56, base - h * u, s * 1.1, 4); }); }
+      else { const f = Brush.ridge(n + k.length, w, base - top * 0.72, top * 0.42, 5); c.fillStyle = col; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= w; x += 6) c.lineTo(x, f(x) + (k === 'lagoon' ? 20 : 0)); c.lineTo(w, 220); c.fill(); for (let i = 0; i < 190; i++) { const x = R(0, w), r = R(5, 15); p(x, 20, X => { c.fillStyle = Brush.a(R() < 0.5 ? Brush.lite(col, 0.12) : Brush.dark(col, 0.1), 0.9); Brush.clump(c, X, f(x) + R(-3, 12) + (k === 'lagoon' ? 20 : 0), r, 8); c.fill(); }); } if (k === 'temple' && n === 9) for (const [x, s] of [[420, 200], [1130, 260], [1900, 180]]) p(x, 160, X => JK.pyramid(c, X, base - 40, s, Brush.mix(col, '#a89a70', 0.6), { n: 6 })); } }
+    const m = document.createElement('canvas'); m.width = w; m.height = 220; const mc = m.getContext('2d'); mc.fillStyle = `rgba(${L.haze},1)`; const g = mc.createLinearGradient(0, 110, 0, 216); g.addColorStop(0, `rgba(${L.haze},0)`); g.addColorStop(1, `rgba(${L.haze},0.9)`); mc.fillStyle = g; mc.fillRect(0, 0, w, 220); c.globalCompositeOperation = 'source-atop'; c.drawImage(m, 0, 0); }
+  q = { sky, far }; _canoeSky.set(k, q); return q;
 }
-// the river: jungle banks, sandy edges, the water and its ripples
-function canoeDrawRiver(st) {
-  const pal = st.pal, step = 8;
-  ctx.fillStyle = pal.bank; ctx.fillRect(0, 0, W, H);
-  // darker leafy dapples on the banks
-  const d0 = canoeSD(st, H + 40), d1 = canoeSD(st, -40);
-  ctx.fillStyle = pal.bankDark;
-  for (let k = Math.floor(d0 / 90); k <= Math.ceil(d1 / 90); k++) for (let j = 0; j < 3; j++) {
-    const h = hash(k, j + 31), y = canoeSY(st, k * 90 + (h % 90)), x = (h >> 8) % W;
-    ctx.beginPath(); ctx.ellipse(x, y, 30 + (h >> 4) % 30, 14 + (h >> 6) % 10, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  canoeDrawGrass(st, d0, d1);
-  const L = [], R = [];
-  for (let y = -16; y <= H + 16; y += step) { const d = canoeSD(st, y), cx = canoeCX(st, d), hw = canoeHW(st, d); L.push([cx - hw, y]); R.push([cx + hw, y]); }
-  // sand and mud edges
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const [col, lw] of [[pal.mud, 34], [pal.sand, 22]]) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw;
-    for (const side of [L, R]) { ctx.beginPath(); side.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
-  }
-  // the water
-  ctx.beginPath();
-  L.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, pal.deep); g.addColorStop(0.5, pal.water); g.addColorStop(1, pal.deep);
-  ctx.fillStyle = g; ctx.fill();
-  ctx.save(); ctx.clip();
-  // the banks' shadow on the water, then the bright shallow edge
-  for (const [lw, al] of [[56, 0.06], [36, 0.06], [20, 0.06]]) {
-    ctx.strokeStyle = 'rgba(10,50,60,' + al + ')'; ctx.lineWidth = lw;
-    for (const side of [L, R]) { ctx.beginPath(); side.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 10;
-  for (const side of [L, R]) { ctx.beginPath(); side.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
-  // soft patches of sunlight dancing on the water and pebbles on the bottom near the edges
-  {
-    const fl = 46 * G.clock, cl = 120;
-    const a0 = Math.floor((canoeSD(st, H + 60) - fl) / cl), a1 = Math.ceil((canoeSD(st, -60) - fl) / cl);
-    for (let k = a0; k <= a1; k++) {
-      const h = hash(k, 401), d = k * cl + fl + (h % cl), y = canoeSY(st, d), cx = canoeCX(st, d), hw = canoeHW(st, d);
-      const x = cx + (((h >> 5) % 1000) / 1000 - 0.5) * 1.4 * hw;
-      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.beginPath(); ctx.ellipse(x, y, 34 + (h >> 11) % 24, 9, 0, 0, Math.PI * 2); ctx.fill();
-      const tw = reduceMotion ? 0.6 : 0.5 + 0.5 * Math.sin(G.clock * 4 + k);
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.5 * tw) + ')'; ctx.fillRect(x + 14, y - 3, 7, 1.6); ctx.fillRect(x + 16.7, y - 5.5, 1.6, 6.6);
-    }
-  }
-  // ripples drift down the river with the current
-  const flow = 46 * G.clock, cell = 64;
-  ctx.strokeStyle = pal.ripple; ctx.lineWidth = 2.2;
-  const k0 = Math.floor((canoeSD(st, H + 30) - flow) / cell), k1 = Math.ceil((canoeSD(st, -30) - flow) / cell);
-  for (let k = k0; k <= k1; k++) for (let j = 0; j < 3; j++) {
-    const h = hash(k, j + 7), d = k * cell + flow + (h % cell), y = canoeSY(st, d), cx = canoeCX(st, d), hw = canoeHW(st, d);
-    const x = cx + (((h >> 6) % 1000) / 1000 - 0.5) * 1.7 * hw, w = 10 + (h >> 12) % 14;
-    ctx.beginPath(); ctx.moveTo(x - w, y + 3); ctx.quadraticCurveTo(x, y - 3, x + w, y + 3); ctx.stroke();
-  }
-  // lily pads near the banks
-  for (let k = Math.floor(d0 / 150); k <= Math.ceil(d1 / 150); k++) {
-    const h = hash(k, 77); if (h % 3) continue;
-    const d = k * 150 + (h >> 4) % 150, side = h & 64 ? 1 : -1, x = canoeCX(st, d) + side * (canoeHW(st, d) - 16 - (h >> 9) % 12), y = canoeSY(st, d);
-    canoeLily(x, y, 9 + (h >> 13) % 5, (h >> 3) % 6, (h & 128) !== 0);
-  }
-  ctx.restore();
+function canoeSkyDraw(st, e, k, a) {
+  const q = canoeSky(k); ctx.globalAlpha = a; ctx.drawImage(q.sky, -20 - 0, e.hy - 296 - 20, 1000, 420); if (e.hy - 316 > 0) { ctx.fillStyle = CANOE_LOOKS[k].sky[0][1]; ctx.fillRect(0, 0, 960, e.hy - 314); }
+  if (q.far) { const x = (((-e.turn * 420 - e.x * 1.5) % 2400) + 2400) % 2400; ctx.drawImage(q.far, x - 2400, e.hy - 206, 2400, 220); if (x < 960) ctx.drawImage(q.far, x, e.hy - 206, 2400, 220); } ctx.globalAlpha = 1;
 }
-// (art director pass, Nov 2026) the grassy banks were one flat green with a few dark ovals: now each dapple has a
-// sunny rim, and the grass between has tufts of two-tone blades, clover, tiny flowers and the odd pebble, placed by
-// hash() on a grid that scrolls with the river. The grass is still, so it is painted once per band of 136 px of river
-// (at the canvas's pixel scale) into a small cache of pictures and copied on whole pixels; the water covers the middle.
-const CANOE_GBAND = 136, CANOE_GPAD = 14, canoeGrassPics = new Map();
-let canoeGrassSc = 0;
-function canoeDrawGrass(st, d0, d1) {
-  const pal = st.pal;
-  // dapple rims (live: they follow the dapples drawn just before)
-  for (let k = Math.floor(d0 / 90); k <= Math.ceil(d1 / 90); k++) for (let j = 0; j < 3; j++) {
-    const h = hash(k, j + 31), y = canoeSY(st, k * 90 + (h % 90)), x = (h >> 8) % W, rx = 30 + (h >> 4) % 30, ry = 14 + (h >> 6) % 10;
-    ctx.strokeStyle = 'rgba(255,255,220,0.16)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
-    ctx.fillStyle = 'rgba(20,60,30,0.14)'; ctx.beginPath(); ctx.ellipse(x + rx * 0.12, y + ry * 0.15, rx * 0.62, ry * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+// strips of river from far to near, and everything that stands on them
+function canoeWorld(st) {
+  const e = canoeEye(st), C0 = st.C, c = st.c, t = G.clock, K = CANOE; if (canoeZone(C0, c.z).k === 'cave' || canoeZone(C0, c.z + 12).k === 'cave') { const [X, Y] = canoePx(st, c.x, c.y, c.z); canoeLamp(st, X, Y - 90, 400, '#ffd898', 1.1); canoeLamp(st, X, Y - 190, 240, '#ffe6b8', 0.7); }
+  const ahead = canoeZone(C0, c.z + 30), i0 = C0.Z.indexOf(ahead), prev = C0.Z[i0 - 1], mixK = prev ? clamp((c.z + 30 - ahead.z) / 26, 0, 1) : 1, inCave = canoeZone(C0, c.z).k;
+  ctx.save(); if (!st.demo) JK.light(st, CANOE_LOOKS[inCave === 'cave' || ahead.k !== 'cave' ? (inCave === 'cave' ? 'cave' : ahead.k === 'fall' && inCave !== 'fall' ? 'run' : ahead.k) : inCave].light);
+  const skyK = ahead.k === 'fall' && inCave !== 'fall' ? 'run' : ahead.k, L0 = CANOE_LOOKS[skyK];
+  if (inCave === 'fall') canoeFallBack(st, e); else { if (mixK < 1 && prev && skyK !== 'run' || (mixK < 1 && prev.k === 'temple')) { canoeSkyDraw(st, e, prev.k, 1); canoeSkyDraw(st, e, skyK, mixK); } else canoeSkyDraw(st, e, skyK, 1); if (skyK !== 'cave') canoeSkyLife(st, e, skyK, t); }
+  if (inCave !== 'fall' && c.z < C0.lip && c.z > C0.lip - K.far) canoeValley(st, e, t);
+  // the strips' edges, near to far
+  const far = inCave === 'fall' ? Math.min(K.far, C0.foot - e.z) : c.z < C0.lip ? Math.min(K.far, C0.lip - e.z + 0.6) : K.far, S = []; let z = Math.ceil(e.z + 5.2); const line = z => { const d = z - e.z, s = K.F / d, o = canoeOff(e, d), w = canoeA(C0.w, z), iw = canoeA(C0.iw, z), y = canoeSurf(st, z); return { z, d, s, i: 1 / d, X: 480 + (o - e.x) * s, Y: e.hy + (e.y - y) * s, W: w * s, I: iw * s, y, r: canoeA(C0.r, z), k: canoeZone(C0, z).k }; };
+  S.push(line(e.z + 5)); while (z < e.z + far) { S.push(line(z)); const d = z - e.z, q = d < 26 ? 1 : d < 60 ? 2 : 4; z = Math.floor(z / q) * q + q; }
+  // things, far to near
+  const Q = [], add = (z, f, a, b) => { const d = z - e.z; if (d > 2.6 && d < far) Q.push({ z, f, a, b }); }; const zn0 = e.z + 2.6, zn1 = e.z + far;
+  let lo = 0, hi = C0.N.length; while (lo < hi) { const m = (lo + hi) >> 1; if (C0.N[m].z < zn0) lo = m + 1; else hi = m; } for (let i = lo; i < C0.N.length && C0.N[i].z < zn1; i++) add(C0.N[i].z, 0, C0.N[i]);
+  for (let i = Math.max(0, st.oi - 6); i < C0.O.length; i++) { const o = C0.O[i]; if (o.z > zn1) break; add(o.z, 1, o); } for (const o of st.D) add(o.z, 1, o); for (let i = Math.max(0, st.fi - 2); i < C0.F.length; i++) { const f = C0.F[i]; if (f.z > e.z + 90) break; if (!f.got) add(f.z, 2, f); } for (const f of st.loot) add(f.z, 2, f);
+  const kg = st.king; if (kg && kg.s !== 'gone') add(c.z + kg.d, 3, kg); if (st.lipT || c.z > C0.lip - 130) add(C0.lip - 0.5, 4, null);
+  Q.sort((a, b) => b.z - a.z); st.nearQ = []; let qi = 0; const fogs = [104, 84, 66, 50, 37, 27, 19]; let fg = 0; while (fg < fogs.length && fogs[fg] > far) fg++;
+  for (let i = S.length - 1; i > 0; i--) {
+    const A = S[i], B = S[i - 1]; canoeStrip(st, e, A, B, t); while (fg < fogs.length && B.d < fogs[fg]) { const L = CANOE_LOOKS[B.k], yb = Math.min(540, Math.max(B.Y, A.Y)), g = ctx.createLinearGradient(0, e.hy - 150, 0, e.hy - 8); g.addColorStop(0, `rgba(${L.haze},0)`); g.addColorStop(1, `rgba(${L.haze},${L.fog})`); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, yb); fg++; }
+    while (qi < Q.length && Q[qi].z >= B.z) { const q = Q[qi++]; if (q.z - e.z < K.D - 0.6 && q.f !== 3) st.nearQ.push(q); else canoeOne(st, e, q, t); }
   }
-  const sc = Math.max(1, Math.min(3, canvas.width / W));
-  if (sc !== canoeGrassSc) { canoeGrassPics.clear(); canoeGrassSc = sc; }
-  const m = ctx.getTransform(), plain = m.b === 0 && m.c === 0 && Math.abs(m.a - sc) < 1e-6 && Math.abs(m.d - sc) < 1e-6;
-  for (let b = Math.floor((d0 - CANOE_GPAD) / CANOE_GBAND); b <= Math.floor((d1 + CANOE_GPAD) / CANOE_GBAND); b++) {
-    const key = pal.bank + '|' + b;
-    let pic = canoeGrassPics.get(key);
-    if (pic) { canoeGrassPics.delete(key); canoeGrassPics.set(key, pic); }
-    else {
-      if (canoeGrassPics.size >= 12) canoeGrassPics.delete(canoeGrassPics.keys().next().value);
-      pic = document.createElement('canvas'); pic.width = Math.ceil(W * sc); pic.height = Math.ceil((CANOE_GBAND + 2 * CANOE_GPAD) * sc);
-      const c = pic.getContext('2d'); c.scale(sc, sc);
-      const top = (b + 1) * CANOE_GBAND + CANOE_GPAD;
-      CK.on(c, () => canoeGrassPaint(pal, b, d => top - d));
-      canoeGrassPics.set(key, pic);
-    }
-    const yTop = canoeSY(st, (b + 1) * CANOE_GBAND + CANOE_GPAD);
-    if (plain) {
-      const sm = ctx.imageSmoothingEnabled;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(pic, Math.round(m.e), Math.round(m.d * yTop + m.f));
-      ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
-    } else ctx.drawImage(pic, 0, yTop, W, CANOE_GBAND + 2 * CANOE_GPAD);
+  while (qi < Q.length) st.nearQ.push(Q[qi++]);
+  ctx.restore(); void L0;
+}
+function canoeStrip(st, e, A, B, t) {
+  if (B.Y <= A.Y + 0.2 || A.Y > 540) return; const L = CANOE_LOOKS[A.k], T = canoeTex(A.k), y0 = Math.max(A.Y, 0), y1 = Math.min(B.Y, 540), dY = B.Y - A.Y, flow = A.k === 'fall' ? t * 26 : t * 5; ctx.fillStyle = L.ground; const xl = Math.max(A.X - A.W, B.X - B.W), xr = Math.min(A.X + A.W, B.X + B.W); if (xl > 0) ctx.fillRect(0, y0, xl, y1 - y0 + 0.6); if (xr < 960) ctx.fillRect(xr, y0, 960 - xr, y1 - y0 + 0.6);
+  const m = A.d > 44 ? 2 : A.d > 20 ? 1 : 0, mm = 1 << m, st2 = st.demo ? 3 : A.d > 14 ? 1.5 : 2, wt = T.water[m], ft = T.foam[m], bl = T.L[m], br = T.R[m];
+  for (let y = Math.max(0, y0 - 0.6); y < y1; y += st2) {
+    const u = clamp((y + st2 / 2 - A.Y) / dY, 0, 1), inv = A.i + (B.i - A.i) * u, d = 1 / inv, z = e.z + d, X = A.X + (B.X - A.X) * u, w = A.W + (B.W - A.W) * u, iw = A.I + (B.I - A.I) * u, s = CANOE.F * inv, dz = Math.max(0.012, d * d * (B.i - A.i) / dY * st2);
+    let v = ((z - flow) * 46.5) % 1024; if (v < 0) v += 1024; const dv = Math.min(dz * 46.5, 60); if (v + dv > 1024) v = 1024 - dv; ctx.drawImage(wt, 0, v / mm, wt.width, Math.max(0.5, dv / mm), X - w, y, w * 2, st2 + 0.7);
+    const r = A.r + (B.r - A.r) * u; if (r > 0.04) { let v2 = ((z - flow * 1.35) * 40) % 1024; if (v2 < 0) v2 += 1024; if (v2 + dv > 1024) v2 = 1024 - dv; ctx.globalAlpha = Math.min(1, r * (0.75 + 0.25 * Math.sin(z * 0.4 + t * 2))); ctx.drawImage(ft, 0, v2 / mm, ft.width, Math.max(0.5, dv / mm), X - w, y, w * 2, st2 + 0.7); ctx.globalAlpha = 1; }
+    let vb = (z * 48) % 768; if (vb < 0) vb += 768; const db = Math.min(dz * 48, 60); if (vb + db > 768) vb = 768 - db; const bw = 16 * s, hh = Math.max(0.5, db / mm);
+    if (X - w > 0) ctx.drawImage(bl, 0, vb / mm, bl.width, hh, X - w - bw, y, bw, st2 + 0.7); if (X + w < 960) ctx.drawImage(br, 0, vb / mm, br.width, hh, X + w, y, bw, st2 + 0.7);
+    if (iw > 0.5) { const sw = Math.min(br.width, iw / s * 48 / mm); ctx.drawImage(br, 0, vb / mm, sw, hh, X - iw, y, iw + 0.5, st2 + 0.7); ctx.drawImage(bl, bl.width - sw, vb / mm, sw, hh, X, y, iw, st2 + 0.7); }
   }
-}
-// the grass detail of one band of river (cells of 34 px; 4 cells to a band), at y = yOf(d)
-function canoeGrassPaint(pal, b, yOf) {
-  const cell = 34, lit = tint(pal.bank, 0.22), dk = shade(pal.bankDark, 0.12), mid = shade(pal.bank, 0.1), nx = Math.ceil(W / cell);
-  const tufts = [], lits = [], clovers = [], flowers = [], pebs = [];
-  for (let k = b * 4; k < b * 4 + 4; k++) for (let j = 0; j <= nx; j++) {
-    const h = hash(k * 131 + j, 913), r = h % 100;
-    const x = j * cell + ((h >> 7) % cell), y = yOf(k * cell + ((h >> 13) % cell));
-    if (r < 58) tufts.push(x, y, h); else if (r < 70) clovers.push(x, y, h); else if (r < 74) flowers.push(x, y, h); else if (r < 78) pebs.push(x, y, h);
-    if (r % 3 === 0) lits.push(x + 9, y + 7, h);
-  }
-  ctx.lineCap = 'round';
-  // tufts: three dark blades fanning up, then lit blades on their sunny side
-  ctx.strokeStyle = dk; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (let i = 0; i < tufts.length; i += 3) {
-    const x = tufts[i], y = tufts[i + 1], h = tufts[i + 2], s = 0.8 + ((h >> 17) % 5) * 0.1;
-    ctx.moveTo(x - 3 * s, y); ctx.lineTo(x - 5 * s, y - 6 * s); ctx.moveTo(x, y); ctx.lineTo(x + 0.5, y - 8 * s); ctx.moveTo(x + 3 * s, y); ctx.lineTo(x + 6 * s, y - 5 * s);
-  }
-  ctx.stroke();
-  ctx.strokeStyle = lit; ctx.lineWidth = 1.2; ctx.beginPath();
-  for (let i = 0; i < tufts.length; i += 3) { const x = tufts[i], y = tufts[i + 1]; ctx.moveTo(x - 1.5, y); ctx.lineTo(x - 2.5, y - 6); }
-  for (let i = 0; i < lits.length; i += 3) { const x = lits[i], y = lits[i + 1]; ctx.moveTo(x, y); ctx.lineTo(x + 1.5, y - 5); ctx.moveTo(x + 2.5, y); ctx.lineTo(x + 4.5, y - 3.5); }
-  ctx.stroke();
-  // clover: three round leaves and a lit dot
-  ctx.fillStyle = mid; ctx.beginPath();
-  for (let i = 0; i < clovers.length; i += 3) { const x = clovers[i], y = clovers[i + 1]; for (const a of [-2.3, -0.85, 1.57]) { const cx = x + Math.cos(a) * 2.6, cy = y + Math.sin(a) * 2.6; ctx.moveTo(cx + 2.4, cy); ctx.arc(cx, cy, 2.4, 0, Math.PI * 2); } }
-  ctx.fill();
-  ctx.fillStyle = lit; ctx.beginPath();
-  for (let i = 0; i < clovers.length; i += 3) { const x = clovers[i] - 2, y = clovers[i + 1] - 3; ctx.moveTo(x + 0.9, y); ctx.arc(x, y, 0.9, 0, Math.PI * 2); }
-  ctx.fill();
-  // tiny flowers: four petals round a yellow eye
-  for (let i = 0; i < flowers.length; i += 3) {
-    const x = flowers[i], y = flowers[i + 1], h = flowers[i + 2];
-    ctx.fillStyle = (h >> 9) % 3 ? '#ffffff' : pal.flower[(h >> 4) % 3];
-    ctx.beginPath(); for (let p = 0; p < 4; p++) { const a = p * 1.57 + 0.4, cx = x + Math.cos(a) * 2, cy = y + Math.sin(a) * 2; ctx.moveTo(cx + 1.6, cy); ctx.arc(cx, cy, 1.6, 0, Math.PI * 2); } ctx.fill();
-    ctx.fillStyle = '#ffc93d'; circle(x, y, 1); ctx.fill();
-  }
-  // pebbles in the grass: a soft shadow, a shaded stone and a lit dot
-  for (let i = 0; i < pebs.length; i += 3) {
-    const x = pebs[i], y = pebs[i + 1], r = 2.2 + ((pebs[i + 2] >> 5) % 3) * 0.6;
-    ctx.fillStyle = 'rgba(20,60,30,0.22)'; ctx.beginPath(); ctx.ellipse(x + 1, y + r * 0.7, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#9b958a'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6f6a62'; ctx.beginPath(); ctx.ellipse(x + r * 0.2, y + r * 0.25, r * 0.8, r * 0.45, 0, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x - r * 0.5, y - r * 0.45, r * 0.6, 0.9);
-  }
-  ctx.lineCap = 'butt';
-}
-function canoeLily(x, y, r, rot, flower) {
-  ctx.fillStyle = '#5fbf4a'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, rot + 0.35, rot + Math.PI * 2 - 0.35); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(40,110,40,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(rot + Math.PI) * r * 0.8, y + Math.sin(rot + Math.PI) * r * 0.8); ctx.stroke();
-  if (flower) { ctx.fillStyle = '#ffb3d1'; for (let i = 0; i < 5; i++) { const a = i * 1.257; circle(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3.4, 2.8); ctx.fill(); } ctx.fillStyle = '#ffe14d'; circle(x, y, 2.2); ctx.fill(); }
-}
-function canoeDrawRapids(st) {
-  const pal = st.pal;
-  for (const rp of st.c.rapids) {
-    const ya = canoeSY(st, rp.d1), yb = canoeSY(st, rp.d0);
-    if (yb < -30 || ya > H + 30) continue;
-    // white foam chevrons, rolling along
-    for (let d = Math.floor(rp.d0 / 26) * 26; d <= rp.d1; d += 26) {
-      if (d < rp.d0) continue;
-      const y = canoeSY(st, d); if (y < -20 || y > H + 20) continue;
-      const cx = canoeCX(st, d), hw = canoeHW(st, d), n = rp.big ? 6 : 4;
-      for (let j = 0; j < n; j++) {
-        const h = hash(Math.round(d / 26), j + rp.k * 13), x = cx + (((h % 1000) / 1000) - 0.5) * 1.8 * (hw - 14);
-        const wob = Math.sin(G.clock * 6 + h) * 2.5, w = 8 + (h >> 10) % (rp.big ? 12 : 8);
-        ctx.strokeStyle = pal.foam; ctx.globalAlpha = 0.55 + 0.35 * Math.sin(G.clock * 4 + j + d * 0.05); ctx.lineWidth = rp.big ? 3.2 : 2.4;
-        ctx.beginPath(); ctx.moveTo(x - w, y + 4 + wob); ctx.lineTo(x, y - 3 + wob); ctx.lineTo(x + w, y + 4 + wob); ctx.stroke();
-        if (rp.big && j % 2 === 0) { ctx.fillStyle = pal.foam; circle(x + w * 0.6, y - 6 + wob, 2 + (h >> 5) % 3); ctx.fill(); }
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-function canoeDrawPools(st) {
-  const c = st.c;
-  for (const pl of [c.pool, c.finish]) {
-    if (!pl) continue;
-    const y = canoeSY(st, pl.d + 180); if (y < -260 || y > H + 260) continue;
-    const x = canoeCX(st, pl.d + 180), fin = pl === c.finish;
-    // the calm pool: still water, lily pads, a little wooden dock with a sign
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.ellipse(x, y, 210, 150, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) { const r = ((G.clock * 20 + i * 50) % 150); ctx.globalAlpha = 1 - r / 150; ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r * 0.9, 0, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr0 = 150 + (i % 3) * 18; canoeLily(x + Math.cos(a) * rr0 * 1.2, y + Math.sin(a) * rr0 * 0.75, 11, i, i % 2 === 0); }
-    // the dock
-    const dx = x + 175, dy = y - 30;
-    ctx.fillStyle = '#b07a44'; ctx.fillRect(dx - 10, dy - 40, 90, 70);
-    ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 2; for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(dx - 10 + i * 15, dy - 40); ctx.lineTo(dx - 10 + i * 15, dy + 30); ctx.stroke(); }
-    // the sign
-    ctx.fillStyle = '#7a5228'; ctx.fillRect(dx + 30, dy - 80, 5, 44);
-    ctx.fillStyle = fin ? C.gold : '#e8c27a'; rr(dx - 10, dy - 104, 92, 30, 7); ctx.fill();
-    ctx.strokeStyle = '#7a5228'; rr(dx - 10, dy - 104, 92, 30, 7); ctx.stroke();
-    text(fin ? 'PARTY!' : 'SWAP', dx + 36, dy - 88.5, 16, '#4a3018', 'center');
-    if (fin) canoeDrawParty(st, x, y);
-  }
-}
-// the party at the end: animals dancing round the pool
-function canoeDrawParty(st, x, y) {
-  const t = G.clock;
-  const ring = [['monkey', -170, -110], ['toucan', -60, -170], ['parrot', 60, -170], ['frog', 170, -110], ['capy', -190, 40], ['tapir', 190, 60]];
-  for (const [k, ox, oy] of ring) {
-    const hop = Math.abs(Math.sin(t * 5 + ox)) * 8;
-    canoeAnimal(k, x + ox, y + oy - hop, Math.sign(ox) || 1, t, true);
-  }
-  // bunting over the pool
-  ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 220, y - 200); ctx.quadraticCurveTo(x, y - 150, x + 220, y - 200); ctx.stroke();
-  for (let i = 0; i < 11; i++) {
-    const u = i / 10, bx = canoeLerp(x - 220, x + 220, u), by = (1 - u) * (1 - u) * (y - 200) + 2 * u * (1 - u) * (y - 150) + u * u * (y - 200);
-    ctx.fillStyle = ['#ff6b4a', '#ffc53d', '#5b95ff', '#7fd36a', '#ff7aa8'][i % 5];
-    ctx.beginPath(); ctx.moveTo(bx - 8, by); ctx.lineTo(bx + 8, by); ctx.lineTo(bx, by + 14); ctx.closePath(); ctx.fill();
-  }
-}
-function canoeDrawLip(st) {
-  const lp = st.c.lip;
-  if (!lp) return;
-  const y0 = canoeSY(st, lp.d), y1 = canoeSY(st, lp.d + CANOE.dropLen);
-  if (y0 < -40 || y1 > H + 40) return;
-  // the falls: from the lip (y0) the water drops away to the pool below (y1, nearer the top of the screen)
-  const cxA = canoeCX(st, lp.d), hwA = canoeHW(st, lp.d), cxB = canoeCX(st, lp.d + CANOE.dropLen), hwB = canoeHW(st, lp.d + CANOE.dropLen);
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.15, '#bfeff7'); g.addColorStop(0.8, '#3d8fa8'); g.addColorStop(1, '#2f7f99');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(cxA - hwA - 30, y0); ctx.lineTo(cxA + hwA + 30, y0); ctx.lineTo(cxB + hwB + 30, y1); ctx.lineTo(cxB - hwB - 30, y1); ctx.closePath(); ctx.fill();
-  // rocky sides of the falls
-  ctx.fillStyle = '#7d7466';
-  for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(cxA + s * (hwA + 30), y0 + 6); ctx.lineTo(cxA + s * (hwA + 90), y0 + 6); ctx.lineTo(cxB + s * (hwB + 90), y1); ctx.lineTo(cxB + s * (hwB + 30), y1); ctx.closePath(); ctx.fill();
-  }
-  // falling streaks (they rush toward the pool below)
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3;
-  for (let i = 0; i < 16; i++) {
-    const u = ((G.clock * 1.6 + i * 0.37) % 1), x = canoeLerp(cxA - hwA, cxA + hwA, (i + 0.5) / 16), yy = canoeLerp(y0, y1, u);
-    ctx.globalAlpha = 0.8 * (1 - u); ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x, yy - 26); ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  // mist and a rainbow over the pool below
-  for (let i = 0; i < 8; i++) { const x = canoeLerp(cxB - hwB, cxB + hwB, i / 7), r = 30 + 10 * Math.sin(G.clock * 2 + i); ctx.fillStyle = 'rgba(255,255,255,0.35)'; circle(x, y1 + 10, r); ctx.fill(); }
-  ctx.lineWidth = 7;
-  ['#ff6b6b', '#ffb43d', '#ffe14d', '#7fd36a', '#5b95ff', '#b78cff'].forEach((col, i) => {
-    ctx.strokeStyle = col; ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.arc(cxB, y1 + 60, 150 - i * 7, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-  });
-  ctx.globalAlpha = 1;
-  // the foamy lip itself
-  ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.9;
-  for (let x = cxA - hwA; x <= cxA + hwA; x += 14) { circle(x, y0 + Math.sin(G.clock * 7 + x) * 2, 7); ctx.fill(); }
-  ctx.globalAlpha = 1;
-}
-function canoeDrawIslands(st) {
-  const pal = st.pal, t = G.clock;
-  for (const is of st.c.islands) {
-    const y = canoeSY(st, is.d);
-    if (y < -is.rl - 40 || y > H + is.rl + 40) continue;
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(is.x, y, is.rw + 8, is.rl + 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = pal.sand; ctx.beginPath(); ctx.ellipse(is.x, y, is.rw, is.rl, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = shade(pal.sand, 0.12); ctx.beginPath(); ctx.ellipse(is.x + 2, y + 3, is.rw - 2, is.rl - 2, 0, 0.2, Math.PI - 0.2); ctx.fill();
-    ctx.fillStyle = pal.sand; ctx.beginPath(); ctx.ellipse(is.x - 1, y - 1, is.rw - 3, is.rl - 3, 0, 0, Math.PI * 2); ctx.fill();
-    for (let k = 0; k < 8; k++) { const a = k * 0.8 + is.d * 0.01, px = is.x + Math.cos(a) * is.rw * 0.8, py = y + Math.sin(a) * is.rl * 0.8; if (k % 3 === 0) { ctx.fillStyle = '#fff1e0'; ctx.beginPath(); ctx.arc(px, py, 2.4, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#d9a88a'; ctx.lineWidth = 0.7; ctx.stroke(); } else { ctx.fillStyle = shade(pal.sand, 0.3); circle(px, py, 1.4); ctx.fill(); } }
-    ctx.fillStyle = shade(pal.bank, 0.15); ctx.beginPath(); ctx.ellipse(is.x + 1, y + 8, is.rw * 0.62, is.rl * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = pal.bank; ctx.beginPath(); ctx.ellipse(is.x, y + 6, is.rw * 0.62, is.rl * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = pal.bankDark; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, px = is.x + Math.cos(a) * is.rw * 0.62, py = y + 6 + Math.sin(a) * is.rl * 0.62; ctx.beginPath(); ctx.moveTo(px - 2, py); ctx.lineTo(px + Math.cos(a) * 5, py + Math.sin(a) * 5); ctx.lineTo(px + 2, py); ctx.fill(); }
-    // a palm tree seen from above
-    const px = is.x + is.rw * 0.2, py = y - is.rl * 0.35;
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047 + 0.3 + Math.sin(t * 1.2 + i) * 0.05;
-      ctx.fillStyle = pal.leaf[i % 4]; ctx.beginPath(); ctx.ellipse(px + Math.cos(a) * 18, py + Math.sin(a) * 18, 20, 7, a, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = shade(pal.leaf[i % 4], 0.3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * 3, py + Math.sin(a) * 3); ctx.lineTo(px + Math.cos(a) * 36, py + Math.sin(a) * 36); ctx.stroke();
-      ctx.strokeStyle = shade(pal.leaf[i % 4], 0.18); ctx.lineWidth = 0.8; ctx.beginPath();
-      for (let q = 10; q < 34; q += 6) { const bx = px + Math.cos(a) * q, by = py + Math.sin(a) * q; ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a + 1.1) * 5, by + Math.sin(a + 1.1) * 5); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - 1.1) * 5, by + Math.sin(a - 1.1) * 5); }
-      ctx.stroke();
-    }
-    ctx.fillStyle = pal.trunk; circle(px, py, 5); ctx.fill();
-    ctx.strokeStyle = shade(pal.trunk, 0.3); ctx.lineWidth = 0.8; circle(px, py, 3); ctx.stroke();
-    ctx.fillStyle = '#6b4a20'; circle(px + 4, py + 4, 2.4); ctx.fill(); circle(px - 3, py + 5, 2.2); ctx.fill();
-    if (is.animal) canoeAnimal(is.animal, is.x - is.rw * 0.15, y + is.rl * 0.3, 1, t, false);
-  }
-}
-function canoeDrawFlags(st) {
-  for (const fl of st.c.flags) {
-    const y = canoeSY(st, fl.d); if (y < -60 || y > H + 40) continue;
-    const x = canoeCX(st, fl.d) + canoeHW(st, fl.d) + 10;
-    ctx.fillStyle = 'rgba(20,60,30,0.2)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 4, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#7a5228'; ctx.fillRect(x - 3, y - 40, 6, 44);
-    ctx.fillStyle = 'rgba(255,225,180,0.35)'; ctx.fillRect(x - 3, y - 40, 1.5, 44); ctx.fillStyle = '#5a3a18'; ctx.fillRect(x + 1.5, y - 40, 1.5, 44);
-    ctx.strokeStyle = '#d9b27a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 3, y - 18); ctx.lineTo(x + 3, y - 15); ctx.moveTo(x - 3, y - 15); ctx.lineTo(x + 3, y - 12); ctx.stroke();
-    ctx.fillStyle = fl.on ? C.gold : '#ff6b4a'; ctx.beginPath(); ctx.moveTo(x - 3, y - 40); ctx.lineTo(x - 34, y - 31); ctx.lineTo(x - 3, y - 22); ctx.closePath(); ctx.fill();
-    canoeAnimal('parrot', x + 2, y - 44, -1, G.clock, fl.on);
-  }
-}
-function canoeDrawGaps(st) {
-  for (const gp of st.c.gaps) {
-    const y = canoeSY(st, gp.d); if (y < -60 || y > H + 60) continue;
-    ctx.fillStyle = 'rgba(255,197,61,' + (0.25 + 0.15 * Math.sin(G.clock * 5)) + ')';
-    rr(gp.x - gp.w / 2 + 14, y - 26, gp.w - 28, 52, 12); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); rr(gp.x - gp.w / 2 + 14, y - 26, gp.w - 28, 52, 12); ctx.stroke(); ctx.setLineDash([]);
-    // a gold arrow pointing into the gap
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(gp.x, y - 48); ctx.lineTo(gp.x - 12, y - 32); ctx.lineTo(gp.x + 12, y - 32); ctx.closePath(); ctx.fill();
-  }
-}
-function canoeRock(x, y, r, wob, rot, seed) {
-  // (rich props pass, Nov 2026) a foam ring and a wet dark line at the water, then a cached chiselled rock with moss,
-  // a wet lower half and pebbles stuck at its foot
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 3, r + 6, r * 0.9 + 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(20,60,70,0.25)'; ctx.beginPath(); ctx.ellipse(x + 1.5, y + 2.5, r * 1.08, r * 0.95, 0, 0, Math.PI * 2); ctx.fill();
-  const R0 = Math.round(r), sd = (seed | 0) % 6;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
-  CK.pic('cnrock' + R0 + '|' + (wob ? 1 : 0) + '|' + sd, R0 * 2.4 + 8, R0 * 2.2 + 8, R0 * 1.2 + 4, R0 * 1.1 + 4, () => canoeRockPaint(R0, wob, sd), 0, 0);
-  ctx.restore();
-  if (wob) {
-    // a wobbly rock has a sleepy smiley face (and rocks a little)
-    ctx.strokeStyle = 'rgba(40,30,30,0.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(x - 4, y + 2, 2, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 4, y + 2, 2, Math.PI, 0); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y + 5, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  }
-}
-function canoeRockPaint(r, wob, sd) {
-  const col = wob ? '#a59a8a' : '#8d8577';
-  CK.rock(0, 0, r * 1.05, r * 0.92, col, 400 + sd * 13 + r, { shadow: false, n: 10, j: 0.1, moss: wob ? undefined : '#6eb450' });
-  ctx.save(); CK.blob(0, 0, r * 1.05, r * 0.92, 400 + sd * 13 + r, 10, 0.1); ctx.clip();
-  ctx.fillStyle = 'rgba(30,60,70,0.22)'; ctx.fillRect(-r * 1.2, r * 0.35, r * 2.4, r);
-  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-r * 1.2, r * 0.35, r * 2.4, 1);
-  if (wob) { ctx.fillStyle = 'rgba(110,180,80,0.7)'; ctx.beginPath(); ctx.ellipse(r * 0.3, -r * 0.55, r * 0.4, r * 0.18, 0.3, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-  for (let k = 0; k < 3; k++) { const a = 0.6 + k * 0.9 + sd * 0.3; CK.pebble(Math.cos(a) * r * 1.02, Math.sin(a) * r * 0.9, 1.6 + (k % 2), '#9c9486', sd * 5 + k); }
-}
-function canoeDrawRocks(st) {
-  for (const r of st.c.rocks) {
-    const y = canoeSY(st, r.d); if (y < -40 || y > H + 40) continue;
-    const wob = r.kind === 'wobble';
-    canoeRock(r.x, y, r.r, wob, wob ? (r.rot || 0) + Math.sin(G.clock * 3 + r.k) * (r.gone ? 0 : 0.12) : 0, r.k);
-  }
-}
-function canoeLogShape(x, y, len, a, out, k) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(-a);   // (a is measured from down the river, which is up the screen)
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; rr(-12, -len / 2 - 4, 24, len + 8, 12); ctx.fill();
-  ctx.fillStyle = 'rgba(20,60,70,0.22)'; rr(-8, -len / 2 + 3, 20, len, 9); ctx.fill();
-  const L0 = Math.round(len);
-  CK.pic('cnlog' + L0 + '|' + (k % 2), 22, L0 + 4, 11, L0 / 2 + 2, () => canoeLogPaint(L0, k % 2), 0, 0);
-  ctx.restore();
-}
-// (rich props pass, Nov 2026) a floating log seen from above: plated bark with grooves, knots, a lit left edge and a
-// shaded right edge, a ringed cut end, moss and a dark outline in its own colour
-function canoeLogPaint(len, side) {
-  const y0 = -len / 2;
-  ctx.fillStyle = '#9a6a3c'; rr(-9, y0, 18, len, 9); ctx.fill();
-  ctx.save(); rr(-9, y0, 18, len, 9); ctx.clip();
-  ctx.fillStyle = '#7a5030'; ctx.fillRect(3, y0, 6, len);
-  ctx.fillStyle = 'rgba(255,225,180,0.3)'; ctx.fillRect(-8, y0, 3, len);
-  ctx.strokeStyle = '#6a4424'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) { const gx = -6 + i * 4; ctx.beginPath(); ctx.moveTo(gx, y0 + 8); for (let yy = y0 + 8; yy < len / 2 - 6; yy += 12) ctx.lineTo(gx + (CK.r(i, yy) - 0.5) * 2, yy + 12); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(255,225,180,0.25)'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-4.5 + i * 4, y0 + 10); ctx.lineTo(-4.5 + i * 4, len / 2 - 10); ctx.stroke(); }
-  for (const ky of [-0.15, 0.25]) { ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.ellipse(-1, ky * len, 3, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b8875a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(-1, ky * len, 4, 5.5, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
-  // the cut end: rings
-  ctx.fillStyle = '#d9a86a'; ctx.beginPath(); ctx.ellipse(0, y0 + 2, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#b07a44'; ctx.lineWidth = 0.8; for (const rr0 of [2, 4, 6]) { ctx.beginPath(); ctx.ellipse(0, y0 + 2, rr0, rr0 * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.fillStyle = '#8a5a2c'; circle(0, y0 + 2, 1); ctx.fill();
-  // moss
-  const my = (side ? 1 : -1) * len * 0.2;
-  ctx.fillStyle = '#4f9e3e'; ctx.beginPath(); ctx.ellipse(4, my + 1, 6.5, 4.5, 0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#6fbf4a'; ctx.beginPath(); ctx.ellipse(3.5, my, 5.5, 3.5, 0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(200,255,160,0.6)'; circle(2, my - 1, 1.2); ctx.fill(); circle(5, my + 1, 0.9); ctx.fill();
-  ctx.strokeStyle = '#4a2e14'; ctx.lineWidth = 1.4; rr(-9, y0, 18, len, 9); ctx.stroke();
-}
-function canoeDrawLogs(st) {
-  for (const lg of st.c.logs) {
-    const y = canoeSY(st, lg.d); if (y < -lg.len || y > H + lg.len) continue;
-    canoeLogShape(lg.x, y, lg.len, lg.a, lg.out, lg.k);
-    if (lg.k % 3 === 0 && !lg.gone) canoeAnimal('turtle', lg.x, y, 1, G.clock, false);
-  }
-}
-function canoeDrawJams(st) {
-  for (const jm of st.c.jams) {
-    const y = canoeSY(st, jm.d); if (y < -80 || y > H + 80) continue;
-    for (const pc of jm.pieces) {
-      const w = pc.x1 - pc.x0, cx = (pc.x0 + pc.x1) / 2 + (pc.gone ? pc.dir * pc.out * 160 : 0), yy = y - (pc.gone ? pc.out * 40 : 0);
-      if (pc.gone && pc.out >= 1) continue;
-      ctx.save(); ctx.globalAlpha = pc.gone ? 1 - pc.out : 1;
-      ctx.translate(cx + (pc.wob ? Math.sin(pc.wob * 30) * 4 * pc.wob : 0), yy); ctx.rotate((pc.k % 2 ? 0.06 : -0.06) + (pc.gone ? pc.dir * pc.out * 0.9 : 0));
-      if (jm.hp > 1) {
-        // a big log (two pokes): a crack shows after the first
-        ctx.fillStyle = 'rgba(255,255,255,0.3)'; rr(-w / 2 - 3, -14, w + 6, 28, 14); ctx.fill();
-        ctx.fillStyle = '#8f5f34'; rr(-w / 2, -11, w, 22, 11); ctx.fill();
-        ctx.fillStyle = '#6e4626'; ctx.fillRect(-w / 2 + 8, 4, w - 16, 6); ctx.fillStyle = 'rgba(255,225,180,0.28)'; ctx.fillRect(-w / 2 + 8, -10, w - 16, 3);
-        ctx.strokeStyle = '#5e3a1e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-w / 2 + 8, -3); ctx.lineTo(w / 2 - 8, -3); ctx.moveTo(-w / 2 + 12, 4); ctx.lineTo(w / 2 - 12, 4); ctx.moveTo(-w / 2 + 16, -7); ctx.lineTo(-w / 2 + w * 0.45, -7); ctx.stroke();
-        ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.ellipse(-w * 0.15, 0, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#4a2e14'; ctx.lineWidth = 1.4; rr(-w / 2, -11, w, 22, 11); ctx.stroke();
-        ctx.fillStyle = '#d9a86a'; ctx.beginPath(); ctx.ellipse(w / 2 - 3, 0, 4, 10, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#b07a44'; ctx.lineWidth = 0.8; for (const q of [1.5, 3]) { ctx.beginPath(); ctx.ellipse(w / 2 - 3, 0, q, q * 2.5, 0, 0, Math.PI * 2); ctx.stroke(); }
-        if (pc.hp < jm.hp && !pc.gone) { ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-6, -11); ctx.lineTo(2, -2); ctx.lineTo(-3, 4); ctx.lineTo(5, 11); ctx.stroke(); }
-      } else {
-        // a leafy branch
-        ctx.strokeStyle = '#7a5232'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(-w / 2 + 4, 2); ctx.quadraticCurveTo(0, -6, w / 2 - 4, 2); ctx.stroke();
-        ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-w / 6, -2); ctx.lineTo(-w / 4, -12); ctx.moveTo(w / 6, -2); ctx.lineTo(w / 4, 10); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,225,180,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-w / 2 + 6, 0); ctx.quadraticCurveTo(0, -8, w / 2 - 6, 0); ctx.stroke();
-        for (let i = 0; i < 5; i++) {
-          const lx = -w / 2 + 10 + i * (w - 20) / 4, ly = (i % 2 ? -8 : 7), lc = st.pal.leaf[(i + pc.k) % 4];
-          ctx.fillStyle = shade(lc, 0.2); ctx.beginPath(); ctx.ellipse(lx + 1, ly + 1, 9, 5, i, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = lc; ctx.beginPath(); ctx.ellipse(lx, ly, 9, 5, i, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = tint(lc, 0.4); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx - Math.cos(i) * 7, ly - Math.sin(i) * 7); ctx.lineTo(lx + Math.cos(i) * 7, ly + Math.sin(i) * 7); ctx.stroke();
-        }
-        ctx.lineCap = 'butt';
-      }
-      ctx.restore();
-    }
-    // the gold oar: a gold arrow over the branch to poke
-    if (st.oarGold) {
-      const nd = canoeNeeds(st);
-      if (nd.poke && nd.poke.kind === 'piece' && jm.pieces.includes(nd.poke.ref)) {
-        const ax = nd.poke.x, ay = y - 30 - Math.abs(Math.sin(G.clock * 5)) * 6;
-        ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(ax, ay + 14); ctx.lineTo(ax - 11, ay); ctx.lineTo(ax - 4, ay); ctx.lineTo(ax - 4, ay - 12); ctx.lineTo(ax + 4, ay - 12); ctx.lineTo(ax + 4, ay); ctx.lineTo(ax + 11, ay); ctx.closePath(); ctx.fill();
-      }
-    }
-  }
-}
-function canoeFruit(x, y, kind, s, t) {
-  const f = CANOE_FRUIT[kind] || CANOE_FRUIT.mango;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(0, 3, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
-  if (kind === 'banana') {
-    ctx.strokeStyle = f.col; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, -8, 10, 0.5, Math.PI - 0.5); ctx.stroke();
-    ctx.strokeStyle = f.dark; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -8, 13, 0.7, Math.PI - 0.7); ctx.stroke(); ctx.lineCap = 'butt';
-  } else if (kind === 'starfruit') {
-    ctx.fillStyle = f.col; canoeStar(0, 0, 10, 5, t * 0.5); ctx.fill(); ctx.strokeStyle = f.dark; ctx.lineWidth = 1.5; ctx.stroke();
-  } else {
-    const r = kind === 'melon' ? 10 : kind === 'berry' ? 6.5 : 8;
-    ctx.fillStyle = f.col; circle(0, 0, r); ctx.fill();
-    if (kind === 'melon') { ctx.strokeStyle = f.dark; ctx.lineWidth = 1.5; for (const a of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.ellipse(0, 0, r * Math.abs(Math.cos(a + 1.1)) + 1, r, 0, 0, Math.PI * 2); ctx.stroke(); } }
-    if (kind === 'berry') { ctx.fillStyle = f.col; circle(-6, 3, 5.5); ctx.fill(); circle(6, 3, 5.5); ctx.fill(); }
-    if (kind === 'coconut') { ctx.fillStyle = '#3a2412'; circle(-2.5, -1, 1.5); ctx.fill(); circle(2.5, -1, 1.5); ctx.fill(); circle(0, 3, 1.5); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; circle(-r * 0.35, -r * 0.4, r * 0.3); ctx.fill();
-    ctx.fillStyle = '#5fae3e'; ctx.beginPath(); ctx.ellipse(r * 0.4, -r - 1, 4.5, 2, -0.5, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-function canoeDrawFruit(st) {
-  const cn = st.cn;
-  for (const f of st.c.fruit) {
-    if (f.got && f.fly <= 0) continue;
-    let x = f.x, y = canoeSY(st, f.d) + Math.sin(G.clock * 2.5 + f.k) * 2.5, s = 1;
-    if (f.got) {
-      // flies into the canoe
-      const u = 1 - f.fly, tx = cn.x, ty = canoeSY(st, cn.d);
-      x = canoeLerp(f.x, tx, u); y = canoeLerp(canoeSY(st, f.d), ty, u) - Math.sin(u * Math.PI) * 50; s = 1 - u * 0.5;
-    }
-    if (y < -30 || y > H + 30) continue;
-    canoeFruit(x, y, f.kind, s, G.clock);
-    if (!f.got) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.2 * Math.sin(G.clock * 4 + f.k)) + ')'; ctx.lineWidth = 2; circle(x, y + 2, 15); ctx.stroke(); }
-  }
-}
-// a riverbank bush (centre x 0, y 0 = the old middle): a soft shadow, a few bare twigs, then 3-4 clusters of small
-// pointed leaves laid back to front (a dark back layer, the base colour, lit leaves on the upper left), each cluster
-// with a shaded underside and an outline in a dark shade of its own green; berries or blossoms on some looks
-function canoeBushPaint(v, side, pal) {
-  const TAU = Math.PI * 2, R = (a, b) => hash(a, b) / 4294967296;
-  ctx.fillStyle = 'rgba(20,60,30,0.2)'; ctx.beginPath(); ctx.ellipse(4, 15, 30, 9, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(20,60,30,0.14)'; ctx.beginPath(); ctx.ellipse(4, 15, 18, 5, 0, 0, TAU); ctx.fill();
-  const n = 3 + (v % 2), cl = [];
-  for (let i = 0; i < n; i++) cl.push({ x: (i - (n - 1) / 2) * 12 * side + (R(v, i) - 0.5) * 4, y: (i % 2 ? -8 : 5) + (R(i, v + 9) - 0.5) * 4, r: 15 - i * 1.6 + R(v + 3, i) * 2, col: pal.leaf[(v + i) % 4] });
-  // twigs
-  ctx.strokeStyle = pal.trunk; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
-  for (const k of cl) { ctx.moveTo(0, 12); ctx.quadraticCurveTo(k.x * 0.4, 6, k.x, k.y + 4); } ctx.stroke(); ctx.lineCap = 'butt';
-  const leaf = (x, y, l, a, col) => {
-    const ca = Math.cos(a), sa = Math.sin(a), w = l * 0.42;
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - ca * l / 2, y - sa * l / 2);
-    ctx.quadraticCurveTo(x - sa * w, y + ca * w, x + ca * l / 2, y + sa * l / 2); ctx.quadraticCurveTo(x + sa * w, y - ca * w, x - ca * l / 2, y - sa * l / 2); ctx.fill();
-  };
-  // outlines round each cluster first, so the leaves sit inside a dark rim of their own green
-  // a leafy, lumpy silhouette: a core and a ring of small round lobes
-  const blob = (k, ex) => { ctx.beginPath(); ctx.moveTo(k.x + k.r * 0.78 + ex, k.y); ctx.arc(k.x, k.y, k.r * 0.78 + ex, 0, TAU);
-    for (let j = 0; j < 11; j++) { const a = j / 11 * TAU + v, lr = k.r * (0.27 + R(j, v * 7 + ci0(k)) * 0.08) + ex, cx = k.x + Math.cos(a) * k.r * 0.74, cy = k.y + Math.sin(a) * k.r * 0.7; ctx.moveTo(cx + lr, cy); ctx.arc(cx, cy, lr, 0, TAU); } };
-  const ci0 = k => Math.round(k.r * 10);
-  for (const k of cl) { ctx.fillStyle = shade(k.col, 0.45); blob(k, 1.4); ctx.fill(); }
-  cl.forEach((k, ci) => {
-    // the body of the cluster, darker on its lower right
-    ctx.fillStyle = shade(k.col, 0.12); blob(k, 0); ctx.fill();
-    ctx.save(); blob(k, 0); ctx.clip();
-    ctx.fillStyle = shade(k.col, 0.28); ctx.beginPath(); ctx.ellipse(k.x + k.r * 0.25, k.y + k.r * 0.35, k.r * 0.8, k.r * 0.55, 0, 0, TAU); ctx.fill();
-    // three layers of little pointed leaves
-    for (const [layer, col, nL] of [[0, shade(k.col, 0.3), 12], [1, k.col, 16], [2, tint(k.col, 0.25), 9]]) {
-      for (let j = 0; j < nL; j++) {
-        const a = R(ci * 50 + j, v * 3 + layer) * TAU, rd = Math.sqrt(R(j, ci * 9 + v + layer * 31)) * k.r * (layer === 2 ? 0.7 : 0.92);
-        let lx = k.x + Math.cos(a) * rd, ly = k.y + Math.sin(a) * rd * 0.9;
-        if (layer === 2) { lx -= k.r * 0.22; ly -= k.r * 0.28; }
-        leaf(lx, ly, 6 + R(j, ci + 77 + layer) * 3.5, a + 0.6 + R(ci, j + layer) * 0.8, col);
-      }
-    }
-    // leaf veins on a few front leaves, and a sunny spot
-    ctx.strokeStyle = 'rgba(20,60,30,0.3)'; ctx.lineWidth = 0.7; ctx.beginPath();
-    for (let j = 0; j < 4; j++) { const a = R(j, ci + 200) * TAU, rd = R(ci, j + 210) * k.r * 0.7, lx = k.x + Math.cos(a) * rd, ly = k.y + Math.sin(a) * rd; ctx.moveTo(lx - 2.5, ly + 1); ctx.lineTo(lx + 2.5, ly - 1); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,220,0.28)'; ctx.beginPath(); ctx.ellipse(k.x - k.r * 0.35, k.y - k.r * 0.4, k.r * 0.32, k.r * 0.22, -0.5, 0, TAU); ctx.fill();
-    ctx.restore();
-  });
-  // berries or blossoms on some looks
-  if (v === 1 || v === 4) for (let j = 0; j < 6; j++) { const k = cl[j % cl.length], a = R(j, v + 300) * TAU, rd = R(v, j + 301) * k.r * 0.75, bx = k.x + Math.cos(a) * rd, by = k.y + Math.sin(a) * rd;
-    if (v === 1) { ctx.fillStyle = '#c8304a'; circle(bx, by, 2); ctx.fill(); ctx.fillStyle = '#ffb0c0'; circle(bx - 0.6, by - 0.6, 0.7); ctx.fill(); }
-    else { ctx.fillStyle = '#ffffff'; for (let p = 0; p < 5; p++) { circle(bx + Math.cos(p * 1.257) * 1.6, by + Math.sin(p * 1.257) * 1.6, 1.2); ctx.fill(); } ctx.fillStyle = '#ffd84d'; circle(bx, by, 0.9); ctx.fill(); } }
-}
-// bushes, trees, flowers and animals on the banks
-function canoeDrawBankLife(st) {
-  const pal = st.pal, t = G.clock;
-  const d0 = canoeSD(st, H + 60), d1 = canoeSD(st, -60), cell = 70;
-  for (let k = Math.floor(d0 / cell); k <= Math.ceil(d1 / cell); k++) for (const side of [-1, 1]) {
-    const h = hash(k, side + 5), d = k * cell + (h % cell), y = canoeSY(st, d), edge = canoeCX(st, d) + side * canoeHW(st, d);
-    const x = edge + side * (26 + (h >> 7) % 40);
-    if (x < -40 || x > W + 40) continue;
-    // (rich props) a bush of leaf clusters (cached, 6 looks a side): see canoeBushPaint
-    const bv = h % 6;
-    CK.pic('cnbush' + bv + '|' + side + '|' + pal.leaf.join(''), 84, 66, 42, 40, () => canoeBushPaint(bv, side, pal), x, y);
-    // (rich props pass) pebbles on the sand and a clump of reeds at the water's edge
-    const ex = edge + side * 7;
-    for (let i = 0; i < 3; i++) { const px = ex + side * (i * 3), py = y - 10 + i * 9 + (h >> (i + 3)) % 5; ctx.fillStyle = '#8d8577'; ctx.beginPath(); ctx.ellipse(px, py, 2.6 - (i % 2), 1.8, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(px - 1.2, py - 1.2, 1.4, 0.8); }
-    if (h % 3 === 0) {
-      const rx = edge + side * 16, ry = y + 18;
-      ctx.strokeStyle = pal.leaf[2]; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-      for (let i = -2; i <= 2; i++) { ctx.moveTo(rx + i * 2, ry); ctx.lineTo(rx + i * 4.5, ry - 14 - (i % 2) * 4); }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#7a5232'; ctx.beginPath(); ctx.ellipse(rx + 4.5, ry - 18, 1.8, 4, 0.2, 0, Math.PI * 2); ctx.fill();
-    }
-    if (h % 5 === 0) { ctx.fillStyle = pal.flower[(h >> 3) % 3]; for (let i = 0; i < 4; i++) { circle(x + Math.cos(i * 1.57) * 4, y - 2 + Math.sin(i * 1.57) * 4, 3); ctx.fill(); } ctx.fillStyle = '#fff6c0'; circle(x, y - 2, 2.2); ctx.fill(); }
-  }
-  for (const dc of st.c.deco) {
-    const y = canoeSY(st, dc.d); if (y < -60 || y > H + 60) continue;
-    canoeAnimal(dc.kind, dc.x, y, -dc.side, t, false);
-  }
-}
-// big tree canopies hang over the banks in front of everything (darker leaves at the screen edges)
-function canoeDrawCanopy(st) {
-  const pal = st.pal, d0 = canoeSD(st, H + 120), d1 = canoeSD(st, -120), cell = 160;
-  for (let k = Math.floor(d0 / cell); k <= Math.ceil(d1 / cell); k++) for (const side of [-1, 1]) {
-    const h = hash(k, side + 91); if (h % 2) continue;
-    const d = k * cell + (h % cell), y = canoeSY(st, d), edge = canoeCX(st, d) + side * canoeHW(st, d);
-    const x = Math.max(side < 0 ? -30 : edge + 70, Math.min(side < 0 ? edge - 70 : W + 30, edge + side * (90 + (h >> 6) % 70)));
-    ctx.fillStyle = 'rgba(20,60,30,0.18)'; circle(x + 10, y + 14, 46); ctx.fill();
-    for (let i = 0; i < 5; i++) { const a = i * 1.256 + (h % 7); ctx.fillStyle = pal.leaf[(i + h) % 4]; circle(x + Math.cos(a) * 24, y + Math.sin(a) * 20, 26); ctx.fill(); }
-    ctx.fillStyle = pal.leaf[3]; circle(x - 6, y - 6, 16); ctx.fill();
-    // sunlit leaf tips and a few leaf veins
-    ctx.fillStyle = 'rgba(255,255,210,0.2)'; circle(x - 14, y - 18, 10); ctx.fill(); circle(x + 18, y - 12, 7); ctx.fill();
-  }
-}
-// friendly jungle animals (top-down-ish cartoon): toucan monkey parrot frog tapir turtle sloth capy
-function canoeAnimal(kind, x, y, face, t, party) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face < 0 ? -1 : 1, 1);
-  const eye = (ex, ey, r) => { ctx.fillStyle = '#fff'; circle(ex, ey, r); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + r * 0.25, ey, r * 0.55); ctx.fill(); };
-  if (kind === 'toucan') {
-    const bob = Math.sin(t * 3) * 1.5;
-    ctx.strokeStyle = '#7a5232'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, 12); ctx.lineTo(18, 12); ctx.stroke();
-    ctx.fillStyle = '#1f1f2e'; ctx.beginPath(); ctx.ellipse(0, 2 + bob, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff3c0'; ctx.beginPath(); ctx.ellipse(3, -2 + bob, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.moveTo(6, -6 + bob); ctx.quadraticCurveTo(22, -8 + bob, 24, -1 + bob); ctx.quadraticCurveTo(16, 0 + bob, 6, -1 + bob); ctx.fill();
-    ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.moveTo(6, -6 + bob); ctx.quadraticCurveTo(14, -8 + bob, 16, -5 + bob); ctx.lineTo(6, -4 + bob); ctx.fill();
-    eye(3, -6 + bob, 2.4);
-  } else if (kind === 'monkey') {
-    const wave = Math.sin(t * (party ? 9 : 4)) * 0.6;
-    ctx.fillStyle = '#8a5a34';
-    ctx.save(); ctx.translate(-9, 0); ctx.rotate(-1.2 + wave); ctx.fillRect(-2, -16, 5, 16); ctx.restore();
-    ctx.save(); ctx.translate(9, 0); ctx.rotate(1.2 - wave); ctx.fillRect(-2, -16, 5, 16); ctx.restore();
-    circle(0, 6, 10); ctx.fill(); circle(0, -6, 10); ctx.fill(); circle(-10, -7, 4); ctx.fill(); circle(10, -7, 4); ctx.fill();
-    ctx.fillStyle = '#f2c99a'; ctx.beginPath(); ctx.ellipse(0, -4, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
-    eye(-3, -7, 2.2); eye(3, -7, 2.2);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, -3, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  } else if (kind === 'parrot') {
-    const flap = Math.sin(t * (party ? 12 : 2)) * (party ? 0.5 : 0.1);
-    ctx.fillStyle = '#e8463a'; ctx.beginPath(); ctx.ellipse(0, -2, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3f9be0'; ctx.save(); ctx.translate(-4, 0); ctx.rotate(0.3 + flap); ctx.beginPath(); ctx.ellipse(0, 2, 3.5, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#ffd84d'; ctx.beginPath(); ctx.moveTo(4, -9); ctx.lineTo(9, -7); ctx.lineTo(4, -5); ctx.fill();
-    ctx.fillStyle = '#7fd36a'; ctx.beginPath(); ctx.moveTo(-2, 6); ctx.lineTo(-6, 16); ctx.lineTo(1, 7); ctx.fill();
-    eye(1, -9, 2);
-  } else if (kind === 'frog') {
-    const hop = party ? 0 : Math.max(0, Math.sin(t * 2.2)) * 3;
-    canoeLily(0, 4, 14, 1, false);
-    ctx.fillStyle = '#5fcf4a'; ctx.beginPath(); ctx.ellipse(0, 2 - hop, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
-    circle(-5, -5 - hop, 4); ctx.fill(); circle(5, -5 - hop, 4); ctx.fill();
-    eye(-5, -5 - hop, 2.6); eye(5, -5 - hop, 2.6);
-    ctx.strokeStyle = '#2f7a2a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, 1 - hop, 4, 0.3, Math.PI - 0.3); ctx.stroke();
-  } else if (kind === 'tapir') {
-    ctx.fillStyle = '#3a3a48'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e8e4f0'; ctx.beginPath(); ctx.ellipse(-2, 0, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3a3a48'; ctx.beginPath(); ctx.ellipse(18, 2, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(26, 4, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#e8e4f0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(19, 0, 2.5, 0.2, Math.PI - 0.2); ctx.stroke();
-    if (!party) { const zz = (t * 0.7) % 1; ctx.globalAlpha = 1 - zz; ctx.scale(face < 0 ? -1 : 1, 1); text('z', (face < 0 ? -1 : 1) * 22 + zz * 6, -14 - zz * 14, 12 + zz * 4, '#ffffff', 'center'); }
-  } else if (kind === 'turtle') {
-    ctx.fillStyle = '#7fcf5a'; circle(11, -1, 4); ctx.fill(); circle(-7, -8, 3); ctx.fill(); circle(7, -8, 3); ctx.fill(); circle(-7, 7, 3); ctx.fill(); circle(7, 7, 3); ctx.fill();
-    ctx.fillStyle = '#4f9a3c'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#2f6a2a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, 5, 4, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = C.ink; circle(13, -2, 1); ctx.fill();
-  } else if (kind === 'sloth') {
-    const sw = Math.sin(t * 0.8) * 0.15;
-    ctx.rotate(sw);
-    ctx.strokeStyle = '#7a5232'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-26, -16); ctx.lineTo(26, -16); ctx.stroke();
-    ctx.fillStyle = '#a8896a'; ctx.beginPath(); ctx.ellipse(0, 2, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-11, -16, 5, 12); ctx.fillRect(6, -16, 5, 12);
-    ctx.fillStyle = '#e8d2b0'; ctx.beginPath(); ctx.ellipse(0, -2, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#5a4030'; ctx.beginPath(); ctx.ellipse(-4, -3, 3, 2, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(4, -3, 3, 2, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0.2, Math.PI - 0.2); ctx.stroke();
-  } else if (kind === 'capy') {
-    canoeCapy(0, 0, 1, t, party);
-  }
-  ctx.restore();
-}
-// Cappy the capybara (from above, a little side-on): a round brown friend with an orange on her head
-function canoeCapy(x, y, s, t, happy, face = 1) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s);
-  ctx.fillStyle = '#9a6a3e'; ctx.beginPath(); ctx.ellipse(-4, 2, 20, 13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#a97a4a'; ctx.beginPath(); ctx.ellipse(14, -2, 11, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7a5230'; ctx.beginPath(); ctx.ellipse(23, 0, 4, 5, 0, 0, Math.PI * 2); ctx.fill();
-  circle(9, -10, 3); ctx.fill(); circle(16, -11, 3); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
-  if (happy) { ctx.beginPath(); ctx.arc(15, -4, 2.2, Math.PI + 0.3, -0.3); ctx.stroke(); }
-  else { ctx.beginPath(); ctx.moveTo(13, -4); ctx.lineTo(18, -4); ctx.stroke(); }
-  // the orange
-  ctx.fillStyle = '#ff9a3d'; circle(10, -17, 5); ctx.fill(); ctx.fillStyle = '#5fae3e'; ctx.beginPath(); ctx.ellipse(12, -22, 3, 1.5, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// Cappy swims over to a swamped canoe and tips it out
-function canoeDrawCappy(st) {
-  const cn = st.cn, sw = cn.swamp, y = canoeSY(st, cn.d), side = sw.side;
-  const edge = canoeCX(st, cn.d) + side * (canoeHW(st, cn.d) + 30);
-  const u = canoeSmooth(sw.t / 1.3), x = canoeLerp(edge, cn.x + side * 46, u);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 30, 16, 0, 0, Math.PI * 2); ctx.fill();
-  canoeCapy(x, y + Math.sin(G.clock * 5) * 2, 1.1, G.clock, sw.t > 1.5, -side);
-  if (sw.t > 1.6) { ctx.save(); ctx.translate(x, y - 34); text('Cappy', 0, 0, 13, '#ffffff', 'center', 'body'); ctx.restore(); }
-}
-// the bailer's dotted aim line: where the oar reaches (gold with the gold oar)
-function canoeDrawAimLine(st) {
-  const cn = st.cn;
-  if (cn.state !== 'go' || G.introT > 0) return;
-  const seg = canoeOarSeg(st, cn.aim, canoeReach(st));
-  ctx.strokeStyle = st.oarGold ? C.gold : PCOL[st.bailer]; ctx.globalAlpha = 0.55; ctx.lineWidth = 2.5; ctx.setLineDash([5, 7]);
-  ctx.beginPath(); ctx.moveTo(seg.x0, canoeSY(st, seg.d0)); ctx.lineTo(seg.x1, canoeSY(st, seg.d1)); ctx.stroke(); ctx.setLineDash([]);
-  circle(seg.x1, canoeSY(st, seg.d1), 6); ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-// one player drawn by the engine's drawPlayer (a copy at the origin, feet at 0,0)
-function canoeBody(p, sx, sy, extra) {
-  drawPlayer(Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: sx || 1, sy: sy || 1, vy: 0, face: 1, stun: 0 }, extra || {}));
-}
-function canoeHull(path) {
-  ctx.beginPath();
-  ctx.moveTo(0, -CANOE.half);
-  ctx.bezierCurveTo(14, -44, CANOE.beam + 4, -20, CANOE.beam + 2, 4);
-  ctx.bezierCurveTo(CANOE.beam, 30, 12, 46, 0, CANOE.half);
-  ctx.bezierCurveTo(-12, 46, -CANOE.beam, 30, -CANOE.beam - 2, 4);
-  ctx.bezierCurveTo(-CANOE.beam - 4, -20, -14, -44, 0, -CANOE.half);
-  ctx.closePath();
-  if (path) return;
-}
-function canoeDrawCanoe(st) {
-  const P = CANOE, cn = st.cn, ps = G.players, t = G.clock;
-  let x = cn.x, y = canoeSY(st, cn.d), sc = 1, rot = cn.heading, sink = clamp(cn.water / 100, 0, 1);
-  const pd = ps[st.paddler], bl = ps[st.bailer];
-  if (cn.drop) { const u = cn.drop.t / P.dropT; sc = 1 + 0.35 * Math.sin(Math.PI * clamp(u, 0, 1)); rot += Math.sin(u * Math.PI * 2) * 0.15; }
-  if (cn.swamp) { sink = 1; const sw = cn.swamp; if (sw.t > 1.3 && sw.t < 1.9) rot += Math.sin((sw.t - 1.3) / 0.6 * Math.PI) * 1.2 * sw.side; }
-  const bob = Math.sin(cn.bob * 3) * 1.2 + (cn.slosh ? Math.sin(cn.bob * 30) * cn.slosh * 1.5 : 0);
-  ctx.save(); ctx.translate(x, y + bob); ctx.rotate(rot); ctx.scale(sc, sc);
-  // ripple ring and shadow
-  ctx.fillStyle = 'rgba(255,255,255,' + (0.18 + sink * 0.2) + ')'; ctx.beginPath(); ctx.ellipse(0, 0, P.beam + 10 + sink * 6, P.half + 8, 0, 0, Math.PI * 2); ctx.fill();
-  if (cn.drop) { ctx.fillStyle = 'rgba(20,40,60,0.25)'; ctx.beginPath(); ctx.ellipse(10 * (sc - 1) * 8, 30 * (sc - 1) * 4, P.beam + 6, P.half, 0, 0, Math.PI * 2); ctx.fill(); }
-  // the paddler's paddle (behind the hull on the stroke side)
-  const ps0 = P.sternSeat, sideP = cn.strokeSide, swing = cn.strokeA;
-  const bladeY = ps0 - 18 + (1 - swing) * 36 * (swing > 0 ? 1 : 0) + (swing > 0 ? 0 : 18);
-  ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(sideP * 6, ps0 - 6); ctx.lineTo(sideP * (P.beam + 18), bladeY); ctx.stroke();
-  ctx.fillStyle = '#d9a86a'; ctx.beginPath(); ctx.ellipse(sideP * (P.beam + 22), bladeY + 4, 6, 11, sideP * 0.2, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.lineCap = 'butt';
-  // the hull
-  const lowCol = sink > 0.75 ? '#a8693a' : '#c47a3c';
-  ctx.fillStyle = lowCol; canoeHull(true); ctx.fill();
-  ctx.strokeStyle = '#7a4420'; ctx.lineWidth = 3; ctx.stroke();
-  // the inside
-  ctx.save(); ctx.scale(0.8, 0.86); ctx.fillStyle = '#8f5428'; canoeHull(true); ctx.fill();
-  ctx.clip();
-  // water inside: fills from the stern up, sloshing
-  if (cn.water > 0.5 || cn.swamp) {
-    const fill = cn.swamp ? 1 : sink, top = P.half - fill * P.half * 2 - 4;
-    ctx.fillStyle = 'rgba(80,185,215,' + (0.55 + 0.25 * fill) + ')';
-    ctx.beginPath(); ctx.moveTo(-40, P.half + 10); ctx.lineTo(-40, top + Math.sin(t * 6) * 3 * (1 + cn.slosh)); ctx.quadraticCurveTo(0, top - 6 * Math.sin(t * 4 + 1) * (1 + cn.slosh), 40, top - Math.sin(t * 6) * 3); ctx.lineTo(40, P.half + 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 3; i++) { circle(-10 + i * 10, top + 4 + Math.sin(t * 5 + i) * 2, 1.8); ctx.fill(); }
-  }
-  ctx.restore();
-  // seats
-  ctx.fillStyle = '#d9a86a';
-  for (const sy of [P.bowSeat + 8, P.sternSeat + 8]) { rr(-P.beam + 3, sy - 3, (P.beam - 3) * 2, 6, 3); ctx.fill(); }
-  // the bailer's oar, pointing where it is aimed (out further while poking)
-  const aimA = cn.aim * P.notchA, jabU = cn.jab > 0 ? Math.sin(clamp(1 - cn.jab / P.jabT, 0, 1) * Math.PI) : 0;
-  const tipD = 26 + jabU * (canoeReach(st) - 26);
-  ctx.save(); ctx.translate(0, -P.pivot); ctx.rotate(aimA);
-  ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 22); ctx.lineTo(0, -tipD + 8); ctx.stroke();
-  ctx.fillStyle = st.oarGold ? C.gold : '#d9a86a'; ctx.beginPath(); ctx.ellipse(0, -tipD + 8, 5.5, 10, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.lineCap = 'butt';
-  ctx.restore();
-  // the crew: the bailer at the front, the paddler at the back
-  const sitting = (p, sy, extra) => { ctx.save(); ctx.translate(0, sy + 8); canoeBody(p, 0.92, 0.82, extra); ctx.restore(); };
-  if (cn.swap) {
-    // swap seats: a hop over each other
-    const u = clamp((cn.swap.t - 1.1) / 0.9, 0, 1), arc = Math.sin(u * Math.PI) * 26;
-    const yb = canoeLerp(P.bowSeat, P.sternSeat, canoeSmooth(u)), yp = canoeLerp(P.sternSeat, P.bowSeat, canoeSmooth(u));
-    ctx.save(); ctx.translate(-arc * 0.6, yb + 8 - arc); canoeBody(bl, 0.92, 0.9); ctx.restore();
-    ctx.save(); ctx.translate(arc * 0.6, yp + 8 - arc * 0.7); canoeBody(pd, 0.92, 0.9); ctx.restore();
-  } else if (cn.fin && cn.fin.t > 1.3) {
-    const j = Math.abs(Math.sin(cn.fin.t * 7)) * 10;
-    ctx.save(); ctx.translate(0, P.bowSeat + 8 - j); canoeBody(bl, 0.95, 1.05); ctx.restore();
-    ctx.save(); ctx.translate(0, P.sternSeat + 8 - Math.abs(Math.sin(cn.fin.t * 7 + 1.2)) * 10); canoeBody(pd, 0.95, 1.05); ctx.restore();
-  } else {
-    const wobble = cn.swamp ? { stun: 0, blink: 1 } : {};
-    sitting(bl, P.bowSeat, Object.assign({ sx: 1 }, wobble));
-    sitting(pd, P.sternSeat + (cn.strokeA > 0 ? -cn.strokeA * 2 : 0), wobble);
-  }
-  // the bucket in the bailer's hand: tips over the side on a scoop, gold when full
-  const bx = cn.scoopA > 0 ? cn.scoopSide * (P.beam + 6) : -cn.scoopSide * 14, byy = P.bowSeat + 4;
-  ctx.save(); ctx.translate(bx, byy); ctx.rotate(cn.scoopA > 0 ? cn.scoopSide * cn.scoopA * 1.4 : 0);
-  const full = cn.dip >= canoeGoldAt(st);
-  ctx.fillStyle = full ? C.gold : '#d0d6e0'; rr(-6, -6, 12, 12, 3); ctx.fill();
-  ctx.strokeStyle = full ? '#b9850f' : '#7c8494'; ctx.lineWidth = 1.5; rr(-6, -6, 12, 12, 3); ctx.stroke();
-  ctx.fillStyle = '#5ab8e0'; rr(-4.5, 6 - 10 * cn.dip, 9, 10 * cn.dip - 1.5, 2); if (cn.dip > 0.15) ctx.fill();
-  ctx.restore();
-  ctx.restore();
-  // beached: a little sand puff and "!"
-  if (cn.beached && cn.state === 'go') {
-    ctx.fillStyle = 'rgba(255,240,200,0.7)'; circle(x - cn.beached.dir * 26, y - 30, 8 + Math.sin(t * 6) * 2); ctx.fill();
-  }
+  // the line of foam where water meets land
+  const fk = 0.5 + 0.3 * Math.sin(A.z * 2.3 + t * 3); ctx.strokeStyle = L.water[3]; ctx.lineWidth = clamp(A.s * 0.055, 0.6, 7); ctx.globalAlpha = 0.45 + 0.3 * fk; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(A.X + s * A.W, A.Y); ctx.lineTo(B.X + s * B.W, B.Y + 0.5); if (A.I > 1 || B.I > 1) { ctx.moveTo(A.X + s * A.I, A.Y); ctx.lineTo(B.X + s * B.I, B.Y + 0.5); } } ctx.stroke(); ctx.globalAlpha = 1;
+  // the sun on the water
+  if (L.sun && A.k !== 'fall' && A.d > 12) { const R = hash(Math.round(A.z * 3), 7), sx = L.sun[0]; for (let i = 0; i < 3; i++) { const q = ((R >>> (i * 5)) % 100) / 100, a = Math.sin(t * (3 + q * 4) + R % 7 + i * 2); if (a < 0.2) continue; const wd = 26 + (540 - A.Y) * 0.05, x = sx + (q - 0.5) * (70 + (A.Y - e.hy) * 0.9); if (Math.abs(x - A.X) > A.W - 4) continue; ctx.fillStyle = `rgba(255,250,214,${a * 0.75})`; ctx.fillRect(x - wd * q * 0.5, A.Y, wd * (0.3 + q), Math.max(0.8, dY * 0.22)); } }
 }
 
-/* ---------- HUD: the clock and fruit, each job's panel on its player's side, prompts and hints ---------- */
+/* ---------- what stands along the river: 40 units to a metre, foot at 0, 0 ---------- */
+const CANOE_PAL = { stream: { leaf: '#4fae48', trunk: '#7a5a44' }, swamp: { leaf: '#7fa63f', trunk: '#6b5a48' }, canyon: { leaf: '#8fb84a', trunk: '#8a5a3c' }, cave: { leaf: '#2f8f84', trunk: '#2f5a60' }, temple: { leaf: '#7fa844', trunk: '#80603f' }, run: { leaf: '#8a9a48', trunk: '#7a5046' }, fall: { leaf: '#6fae54', trunk: '#6b5a48' }, lagoon: { leaf: '#6f8a58', trunk: '#8a5a50' } };
+const _cnP = (k, v = 0) => { const p = CANOE_PAL[k]; return { leaf: [p.leaf, Brush.lite(p.leaf, 0.12), Brush.dark(p.leaf, 0.14)][v % 3], trunk: p.trunk }; };
+function _cnRock(c, w, h, col, seed, o = {}) { // a boulder, lit from the upper right, wet and dark at the foot
+  const R = Brush.rng(seed + 3), P = []; for (let i = 0; i <= 12; i++) { const a = 3.1416 + i / 12 * 3.1416; P.push([Math.cos(a) * w / 2 * R(0.88, 1.08), Math.sin(a) * h * R(0.84, 1.06)]); } const path = () => { c.beginPath(); c.moveTo(-w * 0.52, 10); for (const [x, y] of P) c.lineTo(x, y); c.lineTo(w * 0.52, 10); c.closePath(); };
+  c.lineJoin = 'round'; path(); c.strokeStyle = Brush.dark(col, 0.7); c.lineWidth = 5; c.stroke(); const g = c.createLinearGradient(-w * 0.4, 0, w * 0.4, -h * 0.6); g.addColorStop(0, Brush.dark(col, 0.42)); g.addColorStop(0.55, col); g.addColorStop(1, Brush.lite(col, 0.32)); c.fillStyle = g; c.fill(); c.save(); path(); c.clip();
+  for (let i = 0; i < 8; i++) { const x = R(-0.5, 0.45) * w, y = -R(0.1, 0.95) * h; c.fillStyle = Brush.a(i & 1 ? Brush.lite(col, 0.4) : Brush.dark(col, 0.5), 0.3); c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(14, 44), y + R(-14, 6)); c.lineTo(x + R(10, 40), y + R(16, 40)); c.lineTo(x - R(0, 16), y + R(12, 34)); c.closePath(); c.fill(); }
+  c.strokeStyle = Brush.a(Brush.dark(col, 0.7), 0.5); c.lineWidth = 2.4; for (let i = 0; i < 3; i++) { const x = R(-0.3, 0.3) * w; c.beginPath(); c.moveTo(x, -h * R(0.5, 1)); c.lineTo(x + R(-12, 12), -h * 0.4); c.lineTo(x + R(-20, 20), 0); c.stroke(); }
+  if (o.moss) for (let i = 0; i < 26; i++) { const u = R(-0.46, 0.46); c.fillStyle = Brush.a(i & 1 ? o.moss : Brush.lite(o.moss, 0.2), 0.9); Brush.clump(c, u * w, -h * Math.sqrt(Math.max(0.05, 1 - u * u * 3.4)) + R(-2, 9), R(5, 12), 8); c.fill(); }
+  const wet = c.createLinearGradient(0, -h * 0.34, 0, 6); wet.addColorStop(0, 'rgba(8,24,34,0)'); wet.addColorStop(1, 'rgba(8,24,34,0.6)'); c.fillStyle = wet; c.fillRect(-w, -h * 0.34, w * 2, h); c.restore();
+}
+const _cnRC = { stream: '#8d8f82', swamp: '#7d7f64', canyon: '#c2714a', cave: '#3f6f7a', temple: '#a89c78', run: '#96786a', fall: '#8a8a78', lagoon: '#a8867a' };
+const CANOE_ART = {
+  giant: [620, 860, 310, 836, (c, v, z) => JK.giant(c, 0, 0, 560 + v * 44, 50 + v * 4, _cnP(z, v), v * 3 + 2)],
+  palm: [460, 480, 230, 460, (c, v, z) => Brush.tree(c, 0, 0, 420 + v * 14, _cnP(z, v), v + 4, 'palm')],
+  oak: [440, 460, 220, 444, (c, v, z) => Brush.tree(c, 0, 0, 420, _cnP(z, v), v + 2)],
+  dead: [320, 360, 160, 346, (c, v) => { Brush.tree(c, 0, 0, 330, { trunk: '#8a7a64', leaf: '#7a8a4a' }, v + 3, 'dead'); for (let i = 0; i < 9; i++) JK.vine(c, -110 + i * 27, -190 - (i * 37) % 80, -112 + i * 27, -120 - (i * 23) % 60, 0, i + v, '#9aae6a'); }],
+  bush: [170, 120, 85, 106, (c, v, z) => { Brush.bush(c, 0, 0, 96 + v * 8, _cnP(z, v), v + 1); const f = CANOE_LOOKS[z].fl, R = Brush.rng(v + 9); if (v !== 1) for (let i = 0; i < 12; i++) { c.fillStyle = f[v % 3]; circleOn(c, R(-44, 44), R(-66, -14), R(3, 5.4)); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; circleOn(c, R(-44, 44), R(-66, -14), 1.4); c.fill(); } }],
+  fern: [150, 110, 75, 100, (c, v, z) => { Brush.fern(c, 0, 0, 92, _cnP(z, v), v + 2); }],
+  leafy: [300, 210, 150, 196, (c, v, z) => { const p = _cnP(z, v), R = Brush.rng(v + 6); for (let i = 0; i < 11; i++) { const a = -2.75 + i * 0.24, l = R(80, 138); c.strokeStyle = Brush.dark(p.leaf, 0.4); c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(a) * l * 0.4, Math.sin(a) * l * 0.8, Math.cos(a) * l * 0.7, Math.sin(a) * l * 0.72); c.stroke(); Brush.leaf(c, Math.cos(a) * l * 0.5, Math.sin(a) * l * 0.62, l * 0.66, a + (a > -1.57 ? 0.5 : -0.5), [p.leaf, Brush.lite(p.leaf, 0.16), Brush.dark(p.leaf, 0.2)][i % 3], true); } }],
+  reeds: [120, 120, 60, 112, (c, v, z) => Brush.reeds(c, 0, 0, 104, _cnP(z, v), v + 2)],
+  mangrove: [520, 560, 260, 530, (c, v, z) => {
+    const R = Brush.rng(v * 7 + 2), p = _cnP(z, v), tr = p.trunk; c.lineCap = 'round'; for (let i = 0; i < 15; i++) { const a = (i / 14 - 0.5) * 2, x = a * R(110, 170), y0 = -130 - R(0, 50); for (const [w2, q] of [[15, Brush.dark(tr, 0.5)], [9, Brush.mix(tr, '#a08a6a', R(0, 0.5))]]) { c.strokeStyle = q; c.lineWidth = w2; c.beginPath(); c.moveTo(a * 16, y0); c.quadraticCurveTo(x * 0.9, y0 + 10, x, 14); c.stroke(); } }
+    for (const [w2, q] of [[56, Brush.dark(tr, 0.45)], [46, tr], [16, Brush.lite(tr, 0.2)]]) { c.strokeStyle = q; c.lineWidth = w2; c.beginPath(); c.moveTo(w2 < 20 ? 8 : 0, -140); c.quadraticCurveTo(-16 + v * 14, -230, 6, -310); c.stroke(); } Brush.tree(c, 6, -160, 380, Object.assign({ trunk: tr }, p), v + 6); for (let i = 0; i < 10; i++) { const x = R(-150, 150); JK.vine(c, x, -300 - R(0, 40), x + R(-8, 8), -210 + R(0, 90), 0, i + v * 9, Brush.lite(p.leaf, 0.1)); } }],
+  spire: [420, 900, 210, 880, (c, v, z) => { // a rock wall, red in the canyon, green and grey by the falls
+    const M = z !== 'canyon', Q = M ? ['#1f2f2c', '#4a6258', '#7f9a84', '#b8cfae', '#94ad92', '24,50,44', '226,248,214', '#5f9a44', '#93c45a'] : ['#5a2418', '#8a3f28', '#c9693f', '#f0a468', '#d9824f', '110,40,30', '255,214,150', '#7f9a3f', '#a4bc52'];
+    const R = Brush.rng(v * 11 + 4), w = 300 + v * 24, h = 610 + (v * 137) % 240, P = []; const L = [], N = 7; for (let i = 0; i <= N; i++) { const u = i / N; L.push([-w / 2 * (1 - u * 0.34) + R(-14, 14), -u * h]); P.push([w / 2 * (1 - u * 0.36) + R(-14, 14), -u * h]); } const path = () => { c.beginPath(); c.moveTo(L[0][0] - 20, 16); for (const [x, y] of L) { c.lineTo(x, y); c.lineTo(x + 7, y - 16); } for (const [x, y] of P.slice().reverse()) { c.lineTo(x - 6, y - 14); c.lineTo(x, y); } c.lineTo(P[0][0] + 20, 16); c.closePath(); };
+    path(); c.lineJoin = 'round'; c.strokeStyle = Q[0]; c.lineWidth = 6; c.stroke(); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, Q[1]); g.addColorStop(0.5, Q[2]); g.addColorStop(0.85, Q[3]); g.addColorStop(1, Q[4]); c.fillStyle = g; c.fill(); c.save(); path(); c.clip();
+    for (let y = 0; y < h; y += R(20, 46)) { const th = R(7, 26); c.fillStyle = R() < 0.5 ? `rgba(${Q[5]},0.26)` : `rgba(${Q[6]},0.24)`; c.beginPath(); c.moveTo(-w, -y); for (let x = -w; x <= w; x += 30) c.lineTo(x, -y + Math.sin(x * 0.02 + y) * 5 + R(-2, 2)); for (let x = w; x >= -w; x -= 30) c.lineTo(x, -y - th + Math.sin(x * 0.024 + y) * 5); c.fill(); }
+    for (let i = 0; i < 9; i++) { const x = R(-0.45, 0.42) * w, y = -R(0.05, 0.9) * h, l = R(60, 210); c.strokeStyle = `rgba(${Q[5]},0.6)`; c.lineWidth = R(3, 8); c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(-10, 10), y + l * 0.5); c.lineTo(x + R(-12, 12), y + l); c.stroke(); c.strokeStyle = 'rgba(255,220,170,0.4)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 5 + R(-9, 9), y + l * 0.5); c.stroke(); }
+    const wet = c.createLinearGradient(0, -70, 0, 10); wet.addColorStop(0, 'rgba(40,14,20,0)'); wet.addColorStop(1, 'rgba(40,14,20,0.55)'); c.fillStyle = wet; c.fillRect(-w, -70, w * 2, 90); c.restore();
+    for (let i = 0; i < 12; i++) { const u = R(-0.3, 0.3); c.fillStyle = i & 1 ? Q[7] : Q[8]; Brush.clump(c, u * w, -h - R(0, 12), R(10, 24), 8); c.fill(); } if (M) for (let i = 0; i < 60; i++) { c.fillStyle = Brush.a(i & 1 ? Q[7] : Q[8], 0.85); Brush.clump(c, R(-0.4, 0.4) * w * 0.9, -R(0.05, 0.98) * h, R(5, 17), 8); c.fill(); } for (let i = 0; i < (M ? 7 : 3); i++) JK.vine(c, R(-0.3, 0.3) * w, -h * (M ? R(0.5, 1) : 1), R(-0.36, 0.36) * w, -h * (M ? R(0.5, 1) : 1) + R(90, 240), 0, i + v * 5, Q[7]); if (v === 2) Brush.tree(c, 20, -h, 130, { leaf: '#8fae48', trunk: '#7a4a34' }, 3); }],
+  cascade: [150, 860, 75, 840, (c, v) => { const g = c.createLinearGradient(-50, 0, 50, 0); g.addColorStop(0, 'rgba(150,210,230,0.75)'); g.addColorStop(0.5, 'rgba(255,255,255,0.96)'); g.addColorStop(1, 'rgba(150,214,232,0.75)'); c.fillStyle = g; c.beginPath(); c.moveTo(-26, -790); c.quadraticCurveTo(-30, -400, -52, 6); c.lineTo(52, 6); c.quadraticCurveTo(28, -400, 26, -790); c.fill(); const R = Brush.rng(v + 3); for (let i = 0; i < 34; i++) { const x = R(-26, 26), y = -R(40, 760); c.strokeStyle = i & 1 ? 'rgba(90,170,200,0.5)' : 'rgba(255,255,255,0.9)'; c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(x, y); c.lineTo(x * 1.2, y + R(40, 130)); c.stroke(); } for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(255,255,255,0.7)'; circleOn(c, R(-60, 60), R(-24, 8), R(10, 24)); c.fill(); } }],
+  crag: [190, 130, 95, 112, (c, v, z) => _cnRock(c, 128 + v * 14, 70 + v * 13, _cnRC[z], v * 5 + 1, { moss: z === 'canyon' ? null : z === 'cave' ? '#3fae9a' : '#7fae4a' })],
+  column: [150, 480, 75, 460, (c, v) => { const h = [420, 300, 380, 190][v % 4]; JK.column(c, 0, -h, 6, 70, '#b8a880', v + 1, { vine: v % 2 ? 0.7 : 0.4, moss: 0.8 }); if (v % 4 === 1 || v % 4 === 3) _cnRockTop(c, -h, 70); }],
+  idol: [330, 390, 165, 370, (c, v) => { JK.idolHead(c, 260, '#a89a72', { seed: v, moss: 1 }); }],
+  steps: [520, 420, 260, 400, (c, v) => JK.pyramid(c, 0, 6, 480, '#b0a074', { n: 7, moss: '#7f9f48', v })],
+  mush: [170, 170, 85, 156, (c, v) => { const q = ['#4fe0cc', '#5fb8f0', '#a0f07f'][v % 3]; Brush.mushroom(c, 0, 0, 110, { cap: q }, v); Brush.mushroom(c, -42, 4, 62, { cap: q }, v + 1); Brush.mushroom(c, 40, 5, 50, { cap: q }, v + 2); }],
+  crys: [240, 230, 120, 210, (c, v) => { const q = ['#4fd8e8', '#7f9cff', '#5ff0c0'][v % 3]; for (const [x, h, w, a] of [[-46, 100, 34, -0.3], [48, 112, 36, 0.28], [-16, 160, 42, -0.1], [22, 184, 46, 0.08], [0, 96, 40, 0]]) { c.save(); c.translate(x * 0.7, 6); c.rotate(a); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, Brush.dark(q, 0.5)); g.addColorStop(0.48, q); g.addColorStop(0.5, Brush.lite(q, 0.55)); g.addColorStop(1, Brush.lite(q, 0.1)); c.fillStyle = g; c.strokeStyle = Brush.dark(q, 0.7); c.lineWidth = 3; c.beginPath(); c.moveTo(-w / 2, 0); c.lineTo(-w / 2, -h * 0.76); c.lineTo(0, -h); c.lineTo(w / 2, -h * 0.76); c.lineTo(w / 2, 0); c.closePath(); c.stroke(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.moveTo(-w * 0.3, -h * 0.1); c.lineTo(-w * 0.3, -h * 0.72); c.lineTo(-w * 0.14, -h * 0.8); c.lineTo(-w * 0.16, -h * 0.1); c.fill(); c.restore(); } }],
+  canopy: [1100, 420, 550, 60, (c, v, z) => { // boughs meeting over the river; 0, 0 = their middle
+    const R = Brush.rng(v * 9 + 5), p = _cnP(z, v); for (const s of [-1, 1]) for (const [w2, q] of [[34, Brush.dark(p.trunk, 0.5)], [26, p.trunk], [8, Brush.lite(p.trunk, 0.2)]]) { c.strokeStyle = q; c.lineWidth = w2; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 540, 90); c.quadraticCurveTo(s * 300, -30, s * -40, 10 + v * 6 - (w2 < 10 ? 6 : 0)); c.stroke(); } for (let i = 0; i < 15; i++) { const x = R(-500, 500); JK.vine(c, x, 0, x + R(-14, 14), R(80, 330) * (Math.abs(x) < 170 ? 0.5 : 1), 0, i + v * 11, Brush.dark(p.leaf, 0.1)); }
+    for (let i = 0; i < 70; i++) { const x = R(-540, 540), y = Math.abs(x) * 0.09 + R(-46, 34), r = R(22, 52); c.fillStyle = [Brush.dark(p.leaf, 0.46), Brush.dark(p.leaf, 0.26), p.leaf][Math.min(2, i / 24 | 0)]; Brush.clump(c, x, y - i * 0.3, r, 9); c.fill(); } for (let i = 0; i < 90; i++) Brush.leaf(c, R(-540, 540), R(-50, 60), R(16, 34), R(0, 6.28), R.pick([p.leaf, Brush.lite(p.leaf, 0.22), Brush.dark(p.leaf, 0.2)])); }],
+  bough: [1000, 250, 20, 160, (c, v, z) => { // a branch hanging low, from the left; 0, 0 = its root, along +x
+    const p = _cnP(z, v), R = Brush.rng(v + 21); for (const [w2, q] of [[46, '#2f1c14'], [36, p.trunk], [12, Brush.lite(p.trunk, 0.25)]]) { c.strokeStyle = q; c.lineWidth = w2; c.lineCap = 'round'; c.beginPath(); c.moveTo(10, w2 < 20 ? -9 : 0); c.quadraticCurveTo(460, -34, 940, w2 < 20 ? -2 : 4); c.stroke(); } for (let i = 0; i < 22; i++) { const x = 60 + i * 40; JK.vine(c, x, 6, x + R(-8, 8), R(30, 74), 0, i, p.leaf); } for (let i = 0; i < 54; i++) { const x = R(30, 960); c.fillStyle = R.pick([Brush.dark(p.leaf, 0.4), Brush.dark(p.leaf, 0.2), p.leaf]); Brush.clump(c, x, R(-46, -12), R(14, 30), 8); c.fill(); } for (let i = 0; i < 70; i++) Brush.leaf(c, R(20, 960), R(-60, 14), R(14, 30), R(0, 6.28), R.pick([p.leaf, Brush.lite(p.leaf, 0.25)])); }],
+  trunk: [1000, 230, 20, 130, (c, v) => { const g = c.createLinearGradient(0, -52, 0, 46); g.addColorStop(0, '#b08a5c'); g.addColorStop(0.4, '#8a6240'); g.addColorStop(1, '#3f281c'); c.fillStyle = '#2a1812'; rrOn(c, -6, -54, 980, 104, 44); c.fill(); c.fillStyle = g; rrOn(c, -2, -49, 971, 94, 40); c.fill(); const R = Brush.rng(3); for (let i = 0; i < 60; i++) { const x = R(0, 930), y = R(-40, 36); c.strokeStyle = R() < 0.5 ? 'rgba(40,20,14,0.5)' : 'rgba(230,190,140,0.35)'; c.lineWidth = R(2, 4); c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(20, 90), y + R(-4, 4)); c.stroke(); } for (let i = 0; i < 40; i++) { c.fillStyle = i & 1 ? '#6f9a3f' : '#9bbf55'; Brush.clump(c, R(0, 960), -48 + R(-6, 8), R(8, 20), 8); c.fill(); } for (let i = 0; i < 16; i++) { const x = 30 + i * 58; JK.vine(c, x, 40, x + 4, R(60, 96), 0, i, '#7a9a4a'); } void v; }],
+  stal: [1000, 700, 20, 640, (c, v) => { // stone teeth from the cave's roof; 0, 0 = the height they end at, along +x
+    const R = Brush.rng(v + 8), T = []; for (let i = 0; i < 17; i++) T.push([R(-10, 970), R(-150, 20), R(38, 74)]); T.sort((a, b) => a[1] - b[1]); c.lineJoin = 'round'; for (const [x, y, w] of T) { const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#12303c'); g.addColorStop(0.6, '#3f7480'); g.addColorStop(1, '#6fb0b4'); c.beginPath(); c.moveTo(x - w, -660); c.quadraticCurveTo(x - w * 0.5, -260, x, y); c.quadraticCurveTo(x + w * 0.5, -260, x + w, -660); c.closePath(); c.strokeStyle = '#06161e'; c.lineWidth = 6; c.stroke(); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(160,240,236,0.35)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + w * 0.5, -560); c.quadraticCurveTo(x + w * 0.3, -240, x + 2, y - 16); c.stroke(); } }],
+  arch: [1200, 760, 600, 740, (c, v) => { // a red rock arch; its legs leave the river's middle free (gap 2.15 m)
+    void v; const R = Brush.rng(12), path = () => { c.beginPath(); c.moveTo(-600, 20); c.lineTo(-590, -560); c.quadraticCurveTo(-320, -720, 0, -690); c.quadraticCurveTo(340, -730, 590, -540); c.lineTo(600, 20); c.lineTo(96, 20); c.quadraticCurveTo(120, -90, 128, -230); c.quadraticCurveTo(100, -430, 0, -440); c.quadraticCurveTo(-110, -430, -132, -220); c.quadraticCurveTo(-122, -90, -96, 20); c.closePath(); }; path(); c.lineJoin = 'round'; c.strokeStyle = '#4a1c14'; c.lineWidth = 7; c.stroke(); const g = c.createLinearGradient(-500, 0, 500, 0); g.addColorStop(0, '#a4502f'); g.addColorStop(0.4, '#8a3f28'); g.addColorStop(0.6, '#e8965c'); g.addColorStop(1, '#c06a40'); c.fillStyle = g; c.fill(); c.save(); path(); c.clip(); for (let y = 0; y < 740; y += R(24, 50)) { const th = R(8, 26); c.fillStyle = R() < 0.5 ? 'rgba(100,34,26,0.26)' : 'rgba(255,220,160,0.24)'; c.beginPath(); c.moveTo(-620, -y); for (let x = -620; x <= 620; x += 40) c.lineTo(x, -y + Math.sin(x * 0.012 + y) * 9); for (let x = 620; x >= -620; x -= 40) c.lineTo(x, -y - th + Math.sin(x * 0.013 + y) * 9); c.fill(); }
+    c.strokeStyle = 'rgba(60,20,16,0.55)'; c.lineWidth = 46; c.beginPath(); c.moveTo(-96, 20); c.quadraticCurveTo(-122, -90, -132, -220); c.quadraticCurveTo(-110, -430, 0, -440); c.stroke(); c.strokeStyle = 'rgba(255,224,170,0.6)'; c.lineWidth = 9; c.beginPath(); c.moveTo(96, 20); c.quadraticCurveTo(120, -90, 128, -230); c.quadraticCurveTo(104, -400, 20, -436); c.stroke(); c.restore(); for (let i = 0; i < 40; i++) { const x = R(-580, 580); c.fillStyle = i & 1 ? '#7f9a3f' : '#a4bc52'; Brush.clump(c, x, -640 - (1 - Math.abs(x) / 600) * 60 + R(-8, 14), R(12, 30), 8); c.fill(); } for (let i = 0; i < 9; i++) { const x = R(-400, 400); JK.vine(c, x, -660, x + R(-10, 10), -560 + R(0, 160), 0, i, '#7f9a3f'); } }],
+  hut: [300, 280, 150, 262, (c, v) => { for (const x of [-84, -30, 30, 84]) Brush.beam(c, x, 6, x * 0.92, -80, 11, '#8a5a3c', x + 90); Brush.boards(c, -104, -92, 208, 18, '#c08a55', 3); c.fillStyle = '#6b3f2c'; rrOn(c, -80, -160, 160, 70, 5); c.fill(); c.fillStyle = '#ffdf8a'; rrOn(c, -22, -146, 44, 54, 6); c.fill(); for (const x of [-60, 60]) { c.fillStyle = '#ffcf6a'; rrOn(c, x - 12, -142, 24, 24, 4); c.fill(); } const R = Brush.rng(v + 2); for (let i = 0; i < 90; i++) { const u = R(-1, 1), y = -150 - R() * 92; c.strokeStyle = R.pick(['#c99a55', '#e6c078', '#9a6f3c']); c.lineWidth = 5; c.lineCap = 'round'; const k = 1 - (-150 - y) / 110; c.beginPath(); c.moveTo(u * 112 * k, y); c.lineTo(u * 126 * k, y + 28); c.stroke(); } }],
+  tiki: [60, 170, 30, 160, c => { Brush.beam(c, 0, 4, 0, -118, 10, '#8a5a3c', 2); c.fillStyle = '#5a3424'; c.beginPath(); c.moveTo(-15, -138); c.lineTo(15, -138); c.lineTo(8, -108); c.lineTo(-8, -108); c.fill(); c.fillStyle = '#c99a55'; c.fillRect(-15, -140, 30, 5); }],
+  cliff: [520, 420, 260, 400, (c, v) => { _cnRock(c, 420, 330 + v * 20, '#7f8a74', v * 7 + 2, { moss: '#6fae4a' }); for (let i = 0; i < 4; i++) JK.vine(c, -120 + i * 80, -260, -124 + i * 82, -120, 0, i + v * 4, '#5f9a48'); }],
+  lily: [150, 50, 75, 25, (c, v) => { const R = Brush.rng(v + 2); for (let i = 0; i < 4; i++) { const x = [-38, 26, -4, 50][i], y = [2, 8, -9, -8][i], r = [26, 30, 20, 14][i]; c.fillStyle = '#1f5a34'; c.beginPath(); c.ellipse(x, y + 2, r, r * 0.4, 0, 0, 6.3); c.fill(); c.fillStyle = i & 1 ? '#6fb548' : '#4f9a44'; c.beginPath(); c.ellipse(x, y, r, r * 0.38, 0, 0.3, 6.1); c.lineTo(x, y); c.fill(); c.strokeStyle = 'rgba(220,255,170,0.5)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x - r * 0.8, y - 2); c.stroke(); } for (let k = 0; k < 6; k++) { c.fillStyle = k & 1 ? '#ffd0e4' : '#ff9fc4'; c.beginPath(); c.ellipse(-4 + Math.cos(k * 1.05) * 7, -15 + Math.sin(k * 1.05) * 3 - 2, 6, 3.4, k * 1.05, 0, 6.3); c.fill(); } c.fillStyle = '#ffe27a'; circleOn(c, -4, -18, 3.4); c.fill(); void R; }],
+  log: [230, 90, 115, 56, c => { c.fillStyle = '#2a1812'; rrOn(c, -104, -40, 208, 58, 28); c.fill(); const g = c.createLinearGradient(0, -38, 0, 16); g.addColorStop(0, '#c09a68'); g.addColorStop(0.45, '#8f6642'); g.addColorStop(1, '#46291c'); c.fillStyle = g; rrOn(c, -100, -36, 200, 50, 25); c.fill(); const R = Brush.rng(5); for (let i = 0; i < 16; i++) { const x = R(-80, 50), y = R(-28, 8); c.strokeStyle = 'rgba(50,26,16,0.5)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(16, 40), y + R(-2, 2)); c.stroke(); } for (const s of [-1, 1]) { c.fillStyle = '#e6c48c'; c.beginPath(); c.ellipse(s * 88, -11, 13, 23, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a87a4a'; c.lineWidth = 2.4; for (const k of [0.7, 0.35]) { c.beginPath(); c.ellipse(s * 88, -11, 13 * k, 23 * k, 0, 0, 6.3); c.stroke(); } } for (let i = 0; i < 9; i++) { c.fillStyle = i & 1 ? '#6f9a3f' : '#9bbf55'; Brush.clump(c, -60 + i * 14, -37, 8, 7); c.fill(); } Brush.leaf(c, 20, -36, 30, -1, '#7fc04a'); Brush.leaf(c, 24, -36, 24, -0.3, '#5f9a3f'); }],
+  boulder: [150, 130, 75, 112, (c, v, z) => _cnRock(c, 116, 92, _cnRC[z], v * 3 + 8, { moss: z === 'canyon' || z === 'fall' ? null : z === 'cave' ? '#3fae9a' : '#7fae4a' })],
+  root: [330, 330, 165, 300, (c, v) => { void v; c.lineCap = 'round'; for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, l = 90 + (i * 37) % 60; for (const [w2, q] of [[17, '#2a1812'], [11, i & 1 ? '#8a6240' : '#a07850']]) { c.strokeStyle = q; c.lineWidth = w2; c.beginPath(); c.moveTo(0, -110); c.quadraticCurveTo(Math.cos(a) * l * 0.7, -110 + Math.sin(a) * l * 0.4, Math.cos(a + 0.3) * l, -110 + Math.sin(a + 0.3) * l); c.stroke(); } } c.fillStyle = '#5a3a26'; circleOn(c, 0, -110, 62); c.fill(); c.fillStyle = '#7a5236'; circleOn(c, 6, -116, 48); c.fill(); for (let i = 0; i < 24; i++) { c.fillStyle = ['#4a2f20', '#96704a', '#6f9a3f'][i % 3]; circleOn(c, Math.cos(i * 2.4) * (10 + i * 2.4), -112 + Math.sin(i * 2.4) * (10 + i * 2.2), 6); c.fill(); } }],
+};
+function _cnRockTop(c, y, w) { c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.moveTo(-w, y - 40); c.lineTo(-w, y + 20); c.lineTo(-w * 0.4, y + 40); c.lineTo(-w * 0.1, y + 16); c.lineTo(w * 0.3, y + 34); c.lineTo(w, y + 8); c.lineTo(w, y - 40); c.fill(); c.globalCompositeOperation = 'source-over'; }
+// one of those at a spot of the screen, s px to the metre (a small copy when it is far)
+function canoeSpr(k, v, zk, x, y, s, f = 1, a = 1) {
+  const A = CANOE_ART[k], small = s < 15 && A[0] > 100, q = small ? 0.25 : 1, key = 'cn' + k + v + (A[4].length > 2 ? zk : '') + (small ? 's' : ''), sp = artSprite(key, A[0] * q, A[1] * q, A[2] * q, A[3] * q, c => { if (small) c.scale(0.25, 0.25); A[4](c, v, zk); }), u = s / 40, w = A[0] * u, h = A[1] * u;
+  if (x + w < -20 || x - w > 980) return; if (a < 1) ctx.globalAlpha = a; if (f < 0) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(sp, -A[2] * u, y - A[3] * u, w, h); ctx.restore(); } else ctx.drawImage(sp, x - A[2] * u, y - A[3] * u, w, h); if (a < 1) ctx.globalAlpha = 1;
+}
+// dress the banks, zone by zone; King Croc's lake repeats every CANOE.loop metres
+function canoeDress(C0) {
+  const N = C0.N, end = C0.n, zEnd = i => (C0.Z[i + 1] ? C0.Z[i + 1].z : end), add = (z, s, o, k, v, m) => N.push(Object.assign({ z, s, o, k, v, f: hash(Math.floor((z < C0.k0 - 60 ? z : ((z - C0.k0) % CANOE.loop + CANOE.loop) % CANOE.loop) * 7 + 0.01), v + 3) & 1 ? 1 : -1, q: 1 }, m));
+  C0.Z.forEach((Z, n) => {
+    const a = Z.z, b = zEnd(n), k = Z.k, R0 = (z, i) => (hash(Math.round((k === 'temple' ? ((z - C0.k0) % CANOE.loop + CANOE.loop) % CANOE.loop : z) * 5) + 11, i * 17 + 3) % 1000) / 1000, each = (step, j, fn) => { for (let z = a + step * 0.5; z < b - 1; z += step) for (const s of [-1, 1]) { const r = i => R0(z, i + j * 10 + (s > 0 ? 5 : 0)); fn(z + (r(0) - 0.5) * step * 0.7, s, r); } };
+    if (k === 'stream') { each(7, 1, (z, s, r) => add(z, s, 3.4 + r(1) * 5, r(2) < 0.7 ? 'giant' : 'oak', Math.floor(r(3) * 3), { q: 0.9 + r(4) * 0.4 })); each(11, 2, (z, s, r) => add(z, s, 1.6 + r(1) * 1.6, 'palm', Math.floor(r(2) * 3))); each(2.4, 3, (z, s, r) => add(z, s, 0.5 + r(1) * 2.4, ['bush', 'fern', 'leafy', 'bush'][Math.floor(r(2) * 4)], Math.floor(r(3) * 3), { q: 0.8 + r(4) * 0.5 })); each(19, 4, (z, s, r) => add(z, s, 0.2, 'crag', Math.floor(r(2) * 3))); }
+    if (k === 'swamp') { each(6, 1, (z, s, r) => add(z, s, 3.3 + r(1) * 3, 'mangrove', Math.floor(r(3) * 3), { q: 0.95 + r(4) * 0.4 })); each(17, 2, (z, s, r) => add(z, s, 1 + r(1) * 3, 'dead', Math.floor(r(2) * 3))); each(1.9, 3, (z, s, r) => add(z, s, r(1) * 1.6 - 0.5, r(2) < 0.6 ? 'reeds' : r(2) < 0.8 ? 'fern' : 'leafy', Math.floor(r(3) * 3), { q: 0.8 + r(4) * 0.5 })); each(7, 5, (z, s, r) => add(z, s, -0.9 - r(1) * 1.1, 'lily', Math.floor(r(2) * 2), { q: 1.1 })); each(9, 6, (z, s, r) => add(z, s, 6 + r(1) * 4, 'giant', Math.floor(r(2) * 3))); }
+    if (k === 'canyon') { each(4.6, 1, (z, s, r) => add(z, s, 3.6 + r(1) * 2.4, 'spire', Math.floor(r(3) * 4), { q: 1 + r(4) * 0.5 })); each(3, 3, (z, s, r) => add(z, s, 0.3 + r(1) * 0.9, r(2) < 0.72 ? 'crag' : 'bush', Math.floor(r(3) * 3), { q: 0.8 + r(4) * 0.7 })); each(43, 4, (z, s, r) => { if (r(1) < 0.7) add(z, s, 1.5, 'cascade', 0); }); }
+    if (k === 'cave') { each(3.4, 1, (z, s, r) => add(z, s, 0.5 + r(1) * 1.4, r(2) < 0.36 ? 'crys' : r(2) < 0.72 ? 'mush' : 'crag', Math.floor(r(3) * 3), { q: 0.7 + r(4) * 0.6 })); for (let z = a + 4; z < b - 1; z += 6) add(z, 0, 0, 'ring', Math.floor(R0(z, 9) * 5)); }
+    if (k === 'temple') { each(10, 1, (z, s, r) => add(z, s, 4 + r(1) * 4, r(2) < 0.6 ? 'giant' : 'oak', Math.floor(r(3) * 3))); each(15, 2, (z, s, r) => add(z, s, -0.6 + r(1) * 0.6, 'column', Math.floor(r(3) * 4), { q: 1.1 })); each(60, 3, (z, s, r) => add(z, s, 3.2, r(1) < 0.5 ? 'idol' : 'steps', Math.floor(r(2) * 3), { q: 1.35 })); each(3, 4, (z, s, r) => add(z, s, 0.4 + r(1) * 2.4, ['bush', 'fern', 'leafy', 'crag'][Math.floor(r(2) * 4)], Math.floor(r(3) * 3), { q: 0.8 + r(4) * 0.5 })); each(20, 5, (z, s) => add(z, s, 0.5, 'torch', 0)); each(8.5714, 6, (z, s, r) => add(z, s, -1.4 - r(1), 'lily', 0)); }
+    if (k === 'run') { each(6, 1, (z, s, r) => add(z, s, 3 + r(1) * 5, r(2) < 0.5 ? 'giant' : 'oak', Math.floor(r(3) * 3))); each(2.6, 3, (z, s, r) => add(z, s, 0.2 + r(1) * 1.8, ['crag', 'bush', 'crag', 'leafy'][Math.floor(r(2) * 4)], Math.floor(r(3) * 3), { q: 0.9 + r(4) * 0.7 })); each(16, 2, (z, s, r) => add(z, s, 1.4, 'palm', Math.floor(r(2) * 3))); }
+    if (k === 'fall') { each(4.4, 1, (z, s, r) => add(z, s, 2.2 + r(1) * 1.2, 'spire', Math.floor(r(3) * 4), { q: 0.42 + r(4) * 0.3 })); each(6, 7, (z, s, r) => add(z, 0, s * (3 + r(1) * 15), 'puff', 0, { h: 2.5 + r(2) * 11, q: 1.6 + r(3) * 2 })); each(5, 2, (z, s, r) => add(z, s, 0.5 + r(1), r(2) < 0.5 ? 'leafy' : 'fern', Math.floor(r(3) * 3), { q: 1.2 })); each(8, 3, (z, s, r) => add(z, s, 0.2, 'crag', Math.floor(r(3) * 3), { q: 1.2 })); }
+    if (k === 'lagoon') { each(8, 1, (z, s, r) => add(z, s, 1.2 + r(1) * 5, 'palm', Math.floor(r(3) * 3), { q: 1 + r(4) * 0.3 })); each(3, 3, (z, s, r) => add(z, s, 1 + r(1) * 4, ['bush', 'leafy', 'fern'][Math.floor(r(2) * 3)], Math.floor(r(3) * 3))); each(11, 5, (z, s) => add(z, s, 0.6, 'torch', 0)); each(37, 6, (z, s, r) => add(z, s, 3, 'hut', Math.floor(r(2) * 2), { q: 1.2 })); }
+  });
+  // boughs over the water, animals, the party at the end
+  const over = (k, z0, step) => { const i = C0.Z.findIndex(q => q.k === k); for (let z = C0.Z[i].z + z0; z < zEnd(i) - 8; z += step) add(z, 0, 0, 'canopy', Math.round(z) % 3, { h: 8.4 }); }; over('stream', 8, 37); over('swamp', 6, 46); C0.k0 && add(C0.k0 - 30, 0, 0, 'canopy', 1, { h: 9 });
+  const zi = k => C0.Z.find(q => q.k === k).z; [['stream', 34, 1, 'monkey'], ['stream', 96, -1, 'tapir'], ['stream', 170, 1, 'monkey'], ['stream', 250, -1, 'monkey'], ['swamp', 40, 1, 'heron'], ['swamp', 130, -1, 'heron'], ['swamp', 210, 1, 'tapir'], ['swamp', 290, -1, 'heron'], ['canyon', 60, 1, 'goat'], ['canyon', 210, -1, 'goat'], ['run', 30, -1, 'tapir'], ['run', 60, 1, 'heron']].forEach(([k, dz, s, w]) => add(zi(k) + dz, s, 0.9, w, 0));
+  const E = C0.end; add(E + 24, 0, 0, 'jetty', 0); for (const [x, w, f] of [[-3.6, 'cappy', 1], [3.7, 'tapir', 1], [1.6, 'monkey', 1], [-1.4, 'monkey', -1], [5.6, 'heron', 1]]) add(E + 23.9, 0, x, w, 0, { up: 1.05, dir: f }); add(E + 21, 0, -7.4, 'kingpal', 0);
+  N.sort((p, q) => p.z - q.z);
+}
+
+/* ---------- live things ---------- */
+const _cnE = (x, y, rx, ry, col, a = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, a, 0, 6.3); ctx.fill(); };
+// foam where the current piles up against something: x, y the foot of it, w its half width in px
+function canoeFoam(x, y, w, t, seed = 0, k = 1) { const f = 0.24; _cnE(x, y + w * 0.05, w * 1.16, w * f, 'rgba(6,40,50,0.28)'); for (let i = 0; i < 13; i++) { const a = i / 12 * 3.4 - 0.13, q = 0.5 + 0.5 * Math.sin(t * 6 + i * 1.9 + seed), r = w * (0.09 + 0.07 * q) * k; _cnE(x - Math.cos(a) * w * 1.04, y + Math.sin(a) * w * f + q * 2, r * 1.5, r, i % 3 ? 'rgba(255,255,255,0.92)' : 'rgba(214,246,250,0.8)'); } }
+/* a crocodile's head coming at us, about 110 wide; 0, 0 = the waterline under its chin. open 0..1; o: king, t, hurt 0..1, bump, look -1..1 */
+function canoeCroc(open, o = {}) {
+  const t = o.t || 0, K = o.king, G1 = K ? '#4f8f4a' : '#739a3c', G2 = K ? '#2c6240' : '#476e2e', G3 = K ? '#9acb6c' : '#b4cf62', ink = '#14281a', B = '#ece2ac', lk = (o.look || 0) * 3, jw = open * 58, gape = clamp(open, 0, 1.1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const E2 = _cnE, tooth = (x, y, h, w = 4.6, a = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#fffbe8'; ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(-w * 0.4, h * 0.7, 0, h); ctx.quadraticCurveTo(w * 0.4, h * 0.7, w, 0); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); };
+  // back plates and the neck behind the head
+  const hy = -62 - jw * 0.42; E2(0, hy + 26, 66, 40, ink); E2(0, hy + 26, 62, 36, G2); for (const [x, h] of [[-44, 14], [-25, 22], [-6, 27], [14, 26], [32, 20], [48, 12]]) { ctx.fillStyle = Brush.mix(G2, G1, 0.5); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 10, hy - 2 + Math.abs(x) * 0.18); ctx.lineTo(x + 1, hy - h); ctx.lineTo(x + 11, hy - 2 + Math.abs(x) * 0.18); ctx.closePath(); ctx.stroke(); ctx.fill(); }
+  // the lower jaw: a long tray coming towards us
+  const lo = () => { ctx.beginPath(); ctx.moveTo(-40, -44 - jw * 0.3); ctx.bezierCurveTo(-50, -20, -50, 4, -40, 14); ctx.quadraticCurveTo(-22, 25, 0, 25); ctx.quadraticCurveTo(22, 25, 40, 14); ctx.bezierCurveTo(50, 4, 50, -20, 40, -44 - jw * 0.3); ctx.closePath(); }; lo(); ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.stroke(); let g = ctx.createLinearGradient(-44, 0, 44, 0); g.addColorStop(0, Brush.dark(B, 0.34)); g.addColorStop(0.6, B); g.addColorStop(1, Brush.dark(B, 0.12)); ctx.fillStyle = g; ctx.fill();
+  if (open > 0.05) {
+    ctx.save(); ctx.beginPath(); ctx.moveTo(-34, -46 - jw); ctx.bezierCurveTo(-42, -30, -42, -8, -33, 3); ctx.quadraticCurveTo(-18, 11, 0, 11); ctx.quadraticCurveTo(18, 11, 33, 3); ctx.bezierCurveTo(42, -8, 42, -30, 34, -46 - jw); ctx.closePath(); g = ctx.createLinearGradient(0, -50 - jw, 0, 10); g.addColorStop(0, '#2f070f'); g.addColorStop(0.5, '#8f1f30'); g.addColorStop(1, '#d94f62'); ctx.fillStyle = g; ctx.fill(); ctx.clip(); E2(0, -34 - jw * 0.5, 12, 10 + jw * 0.16, '#1a0408');
+    ctx.fillStyle = '#ff93a0'; ctx.beginPath(); ctx.moveTo(-15, -30 - jw * 0.3); ctx.bezierCurveTo(-26, -8, -20, 6 + Math.sin(t * 9) * 1.4, 0, 6); ctx.bezierCurveTo(20, 6 + Math.sin(t * 9) * 1.4, 26, -8, 15, -30 - jw * 0.3); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#d9566a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(0, -26 - jw * 0.3); ctx.lineTo(0, -1); ctx.stroke(); ctx.restore();
+    for (const [x, y, a] of [[-37, -18, 0.3], [-38, -2, 0.2], [-27, 7, 0.1], [-13, 11, 0], [13, 11, 0], [27, 7, -0.1], [38, -2, -0.2], [37, -18, -0.3]]) tooth(x, y, -11 - gape * 4, 4.6, a);
+  }
+  // the head, and the long snout that comes out of it
+  ctx.save(); ctx.translate(0, -jw); const sw = 1 + (o.bump || 0) * 0.08; ctx.scale(sw, sw); const st = 1 - gape * 0.22;
+  ctx.beginPath(); ctx.moveTo(-58, -58); ctx.quadraticCurveTo(-60, -84, -34, -86); ctx.quadraticCurveTo(0, -78, 34, -86); ctx.quadraticCurveTo(60, -84, 58, -58); ctx.quadraticCurveTo(50, -40, 30, -40); ctx.lineTo(-30, -40); ctx.quadraticCurveTo(-50, -40, -58, -58); ctx.closePath(); ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.stroke(); g = ctx.createLinearGradient(-50, -40, 50, -84); g.addColorStop(0, G2); g.addColorStop(0.6, G1); g.addColorStop(1, G3); ctx.fillStyle = g; ctx.fill(); for (const [x, y] of [[-47, -60], [-40, -50], [46, -62], [39, -50], [-50, -70], [50, -72]]) E2(x, y, 4.4, 3.2, 'rgba(20,50,26,0.3)');
+  if (open < 0.86) for (const [x, y, a] of [[-35, -26, 0.25], [-39, -12, 0.2], [-29, -1, 0.1], [-14, 4, 0], [14, 4, 0], [29, -1, -0.1], [39, -12, -0.2], [35, -26, -0.25]]) tooth(x, y * st, 12, 4.4, a); else for (const [x, y, a] of [[-35, -26, 0.25], [-39, -12, 0.2], [-29, -1, 0.1], [-14, 4, 0], [0, 5, 0], [14, 4, 0], [29, -1, -0.1], [39, -12, -0.2], [35, -26, -0.25]]) tooth(x, y * st, 15, 4.8, a);
+  const sn = () => { ctx.beginPath(); ctx.moveTo(-27, -70); ctx.bezierCurveTo(-30, -46, -46 , -30 * st, -44, -13 * st); ctx.quadraticCurveTo(-36, 6 * st, -14, 7 * st); ctx.quadraticCurveTo(0, 3 * st, 14, 7 * st); ctx.quadraticCurveTo(36, 6 * st, 44, -13 * st); ctx.bezierCurveTo(46, -30 * st, 30, -46, 27, -70); ctx.closePath(); }; sn(); ctx.strokeStyle = ink; ctx.lineWidth = 5.4; ctx.stroke(); g = ctx.createLinearGradient(-36, 0, 38, -60); g.addColorStop(0, Brush.mix(G2, G1, 0.4)); g.addColorStop(0.55, G1); g.addColorStop(1, G3); ctx.fillStyle = g; ctx.fill(); ctx.save(); sn(); ctx.clip();
+  ctx.strokeStyle = 'rgba(20,50,26,0.35)'; ctx.lineWidth = 3; for (const y of [-58, -48, -38]) { ctx.beginPath(); ctx.moveTo(-22, y); ctx.quadraticCurveTo(0, y + 6, 22, y); ctx.stroke(); } for (const [x, y] of [[-26, -24], [-33, -14], [27, -26], [34, -12], [-20, -34], [19, -36], [0, -28], [0, -14]]) E2(x, y * st, 3.6, 2.6, 'rgba(20,50,26,0.26)'); E2(17, -40, 7, 22, 'rgba(236,255,180,0.3)', 0.12); ctx.restore();
+  for (const s of [-1, 1]) { E2(s * 15, -17 * st, 9.6, 7.4, ink); E2(s * 15, -18 * st, 8, 6, G3); E2(s * 14, -14.6 * st, 4.6, 3, ink); }
+  if (o.scar) { ctx.strokeStyle = '#eef6b0'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(8, -62); ctx.lineTo(26, -38); ctx.moveTo(12, -48); ctx.lineTo(20, -54); ctx.stroke(); }
+  if (o.bump > 0.02) { const r = 8 + o.bump * 11; E2(0, -28 - r * 0.6, r, r, '#a82a3f'); E2(0, -29 - r * 0.6, r - 2.4, r - 2.4, '#ff7f8f'); E2(-r * 0.3, -31 - r * 0.9, r * 0.3, r * 0.24, 'rgba(255,255,255,0.8)'); }
+  // eyes up on their knobs
+  for (const s of [-1, 1]) { const x = s * 33, y = -93; E2(x, y + 5, 21, 19, ink); E2(x, y + 5, 18, 16, G1); if (o.hurt > 0.05) { ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.8 + t * 9 * s, r = i * 0.62; ctx.lineTo(x + Math.cos(a) * r, y + 2 + Math.sin(a) * r); } ctx.stroke(); continue; } E2(x, y + 2, 11.5, 11.5, K ? '#ffd23f' : '#fff2a0'); E2(x, y + 5, 11, 8, 'rgba(255,140,40,0.3)'); if (o.scared) E2(x + lk, y + 2, 3.2, 3.2, '#1a1420'); else E2(x + lk, y + 2, 3, 8.6, '#1a1420'); E2(x + lk - 2.6, y - 2, 2.4, 2.4, '#ffffff'); if (!o.scared) { ctx.fillStyle = G2; ctx.strokeStyle = ink; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x - 15, y - (s > 0 ? -1 : 10)); ctx.lineTo(x + 15, y - (s > 0 ? 10 : -1)); ctx.lineTo(x + 14, y - 15); ctx.lineTo(x - 14, y - 15); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
+  if (K && !o.bare) { ctx.save(); ctx.translate(0, -88); ctx.rotate(-0.08 + Math.sin(t * 3) * 0.03); ctx.scale(1.1, 1.1); canoeCrown(ctx); ctx.restore(); }
+  if (o.plaster) { ctx.save(); ctx.translate(-10, -46); ctx.rotate(-0.4); ctx.fillStyle = '#f7d9b0'; rr(-15, -5, 30, 10, 4); ctx.fill(); ctx.fillStyle = '#e0b484'; rr(-5, -5, 10, 10, 1); ctx.fill(); ctx.restore(); }
+  ctx.restore();
+}
+function canoeCrown(c) { c.lineJoin = 'round'; c.beginPath(); c.moveTo(-22, 2); c.lineTo(-27, -26); c.lineTo(-13, -12); c.lineTo(0, -33); c.lineTo(13, -12); c.lineTo(27, -26); c.lineTo(22, 2); c.closePath(); c.strokeStyle = '#6b4210'; c.lineWidth = 5; c.stroke(); const g = c.createLinearGradient(-20, 0, 20, -20); g.addColorStop(0, '#d9921f'); g.addColorStop(0.6, '#ffd84a'); g.addColorStop(1, '#fff2a8'); c.fillStyle = g; c.fill(); for (const [x, y, q] of [[-12, -4, '#e8483a'], [0, -7, '#3fbf8f'], [12, -4, '#4f8fe0']]) { c.fillStyle = q; circleOn(c, x, y, 3.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.8)'; circleOn(c, x - 1.2, y - 1.4, 1.2); c.fill(); } }
+// a capybara with a mandarin on its head; 0, 0 = its feet (or the water), about 90 wide
+function canoeCappy(t, o = {}) { const b = Math.sin(t * 2.2) * 1.4, F = '#a8764a', D = '#7a5233', L = '#c99a68'; if (!o.swim) for (const x of [-24, 20]) { ctx.fillStyle = D; rr(x - 6, -16, 13, 18, 5); ctx.fill(); } _cnE(-6, -30 + b * 0.4, 40, 25, '#4a2f1f'); _cnE(-6, -30 + b * 0.4, 37, 22, F); _cnE(-10, -40 + b * 0.4, 26, 10, L); ctx.save(); ctx.translate(26, -48 + b); ctx.fillStyle = '#4a2f1f'; rr(-22, -20, 48, 40, 15); ctx.fill(); ctx.fillStyle = F; rr(-19, -17, 42, 34, 13); ctx.fill(); ctx.fillStyle = L; rr(6, -8, 17, 23, 8); ctx.fill(); _cnE(18, -4, 3, 2.2, '#3a2418'); ctx.strokeStyle = '#4a2f1f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(14, 6, 5, 0.3, 2.6); ctx.stroke(); _cnE(-14, -18, 6, 6, D); ctx.strokeStyle = '#2a1812'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(1, -6, 3.6, 3.4, 6); ctx.stroke(); _cnE(-1, -26, 10, 9, '#c45a10'); _cnE(-1.6, -27, 8.6, 7.8, '#ff9a2e'); _cnE(-4, -30, 2.4, 1.8, 'rgba(255,255,255,0.7)'); Brush.leaf(ctx, 1, -34, 10, -0.6, '#5fae48'); ctx.restore(); }
+const CANOE_LIFE = {
+  monkey(t, n, s) { ctx.scale(1.5, 1.5); ctx.translate(0, 0); JK.monkey(0, 0, 1, t + n, { arm: 0.5 + 0.5 * Math.sin(t * 5 + n), flip: s > 0 }); },
+  tapir(t, n, s) { ctx.scale(s > 0 ? -1.15 : 1.15, 1.15); const b = Math.sin(t * 1.6 + n) * 2; for (const x of [-24, -12, 12, 24]) { ctx.fillStyle = '#3a3240'; rr(x - 4, -18, 9, 19, 3); ctx.fill(); } _cnE(0, -32, 34, 20, '#2a2430'); _cnE(0, -32, 31, 17, '#4a4250'); _cnE(-8, -33, 17, 16, '#d8d0cc'); _cnE(32, -36 + b, 15, 12, '#4a4250'); ctx.strokeStyle = '#4a4250'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(40, -34 + b); ctx.quadraticCurveTo(52, -32 + b, 52, -22 + b * 2); ctx.stroke(); _cnE(28, -49 + b, 4, 7, '#d8d0cc'); _cnE(34, -39 + b, 2, 2.4, '#14101a'); },
+  heron(t, n, s) { ctx.scale(s > 0 ? -1.2 : 1.2, 1.2); const b = Math.sin(t * 1.3 + n) * 2; ctx.strokeStyle = '#e09a4a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-3, -34); ctx.moveTo(6, 0); ctx.lineTo(5, -34); ctx.stroke(); _cnE(0, -44, 20, 12, '#d84f7a', -0.2); _cnE(-6, -46, 16, 8, '#ff8fb0', -0.2); ctx.strokeStyle = '#ff8fb0'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14, -48); ctx.bezierCurveTo(34, -58, 8, -78, 22, -88 + b); ctx.stroke(); _cnE(24, -90 + b, 7, 6, '#ff9fbc'); ctx.fillStyle = '#3a2a30'; ctx.beginPath(); ctx.moveTo(28, -92 + b); ctx.quadraticCurveTo(42, -90 + b, 38, -80 + b); ctx.lineTo(29, -87 + b); ctx.fill(); _cnE(25, -91 + b, 1.4, 1.4, '#1a1420'); },
+  goat(t, n, s) { ctx.scale(s > 0 ? -1.1 : 1.1, 1.1); const b = Math.sin(t * 2 + n) * 1.6; for (const x of [-16, -7, 8, 17]) { ctx.fillStyle = '#d8c8b4'; rr(x - 3, -20, 6, 21, 2); ctx.fill(); } _cnE(0, -30, 24, 14, '#fff6ea'); _cnE(24, -44 + b, 10, 9, '#fff6ea'); _cnE(33, -40 + b, 7, 5, '#ecd8c4'); ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(20, -52 + b); ctx.quadraticCurveTo(10, -68 + b, 4, -58 + b); ctx.stroke(); _cnE(26, -46 + b, 1.8, 2, '#1a1420'); ctx.fillStyle = '#ecd8c4'; ctx.beginPath(); ctx.moveTo(28, -34 + b); ctx.lineTo(30, -24 + b); ctx.lineTo(34, -35 + b); ctx.fill(); },
+};
+// friends who ride along: a small head and shoulders, about 30 wide, 0, 0 = where they sit
+const CANOE_PALS = {
+  frog(t) { const b = Math.sin(t * 3); _cnE(0, -9, 14, 11, '#2f7a34'); _cnE(0, -9.6, 12.4, 9.4, '#6fc948'); _cnE(0, -5, 8, 5, '#d8f0a0'); for (const s of [-1, 1]) { _cnE(s * 7, -20, 6, 6, '#2f7a34'); _cnE(s * 7, -20, 4.8, 4.8, '#ffffff'); _cnE(s * 7 + 1, -20, 2.4, 3, '#1a1420'); } ctx.strokeStyle = '#2f5a24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, -13, 7 + b * 0.4, 0.5, 2.6); ctx.stroke(); },
+  turtle(t) { _cnE(0, -8, 16, 11, '#3a4a24'); _cnE(0, -9, 14, 9, '#8a9a3f'); for (const [x, y] of [[-6, -10], [2, -13], [8, -8], [-1, -6]]) _cnE(x, y, 3.4, 2.6, '#c4c86a'); const q = Math.sin(t * 2) * 2; _cnE(15, -14 + q, 7, 6.4, '#6f9a4a'); _cnE(17, -16 + q, 1.6, 2, '#1a1420'); },
+  parrot(t) { const b = Math.sin(t * 4) * 1.4; _cnE(0, -14, 9, 14, '#b8302a'); _cnE(0, -14, 7.4, 12.4, '#f0503f'); _cnE(-5, -12, 4, 10, '#2f7fd0', 0.2); _cnE(0, -29 + b, 8, 8, '#f0503f'); _cnE(2, -28 + b, 5, 5, '#fff4e4'); _cnE(3, -30 + b, 1.8, 2, '#1a1420'); ctx.fillStyle = '#ffcf3f'; ctx.beginPath(); ctx.moveTo(6, -31 + b); ctx.quadraticCurveTo(15, -29 + b, 9, -21 + b); ctx.lineTo(6, -25 + b); ctx.fill(); },
+  glow(t) { const g = 0.6 + 0.4 * Math.sin(t * 3); ctx.fillStyle = `rgba(160,255,220,${0.22 * g})`; circle(0, -14, 24); ctx.fill(); _cnE(0, -9, 9, 8, '#1f6a5c'); _cnE(0, -10, 7.6, 6.6, '#8fffd8'); _cnE(0, -20, 8, 7, '#2a5a54'); for (const s of [-1, 1]) { _cnE(s * 3.4, -20, 2.4, 3, '#ffffff'); _cnE(s * 3.4 + 0.4, -20, 1.2, 1.8, '#10202a'); ctx.strokeStyle = '#8fffd8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s * 3, -26); ctx.lineTo(s * 7, -34); ctx.stroke(); _cnE(s * 7, -35, 2, 2, '#d8fff0'); } },
+  monkey(t) { JK.monkey(0, 0, 0.9, t, { arm: 0.6 }); },
+};
+function canoeSkyLife(st, e, k, t) { // birds and a few clouds' worth of life high up
+  if (k === 'stream' || k === 'swamp' || k === 'temple') for (let i = 0; i < 3; i++) { const x = ((i * 430 + t * (34 + i * 9)) % 1240 + 1240) % 1240 - 140; JK.parrot(x, 66 + i * 30 + Math.sin(t * 1.3 + i * 2) * 14, t + i, ['#e8483a', '#3f8fe0', '#f2a02e'][i], '#ffd23f', 0.62 - i * 0.08); }
+  else BackLife.birds(t, 6, 104, 13, k === 'canyon' ? 'rgba(80,40,40,0.6)' : 'rgba(60,40,80,0.6)');
+}
+// one thing at its place: [kind of thing, itself]
+function canoeOne(st, e, q, t) {
+  const C0 = st.C, o = q.a, d = q.z - e.z, s = CANOE.F / d, cx = 480 + (canoeOff(e, d) - e.x) * s, yy = canoeA(C0.y, q.z), Y = e.hy + (e.y - yy) * s, zk = canoeZone(C0, q.z).k; if (Y > 1100 && q.f !== 0) return;
+  if (q.f === 0) {
+    if (o.k === 'puff') { const r = o.q * s, a = clamp((d - 3) / 9, 0, 1) * 0.62; if (r < 3 || a <= 0) return; const y = Y - o.h * s, gr = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1); gr.addColorStop(0, `rgba(255,250,244,${a})`); gr.addColorStop(0.6, `rgba(255,244,238,${a * 0.5})`); gr.addColorStop(1, 'rgba(255,240,236,0)'); ctx.save(); ctx.translate(cx + o.o * s, y); ctx.scale(r * 1.7, r); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.3); ctx.fill(); ctx.restore(); return; }
+    if (o.k === 'ring') { canoeRing(st, e, o, cx, Y, s, t); return; }
+    const w = canoeA(C0.w, q.z), x = cx + (o.s ? o.s * (w + o.o) : o.o) * s; if (o.k === 'canopy') { canoeSpr('canopy', o.v, zk, cx, e.hy + (e.y - yy - o.h) * s, s * (w + 4.4) / 13, o.f); return; }
+    if (o.k === 'torch') { const L = canoeZone(C0, q.z).k === 'lagoon'; canoeSpr('tiki', 0, zk, x, Y, s * 1.1); const y = Y - 3.7 * s, f = 0.85 + 0.15 * Math.sin(t * 13 + q.z); _cnE(x, y - 0.2 * s, 0.34 * s, 0.6 * s * f, 'rgba(255,130,40,0.9)'); _cnE(x, y - 0.1 * s, 0.2 * s, 0.38 * s * f, '#ffe27a'); if (L && s > 10 && s < 80) canoeLamp(st, x, y, 5 * s, '#ffae58', 0.7); return; }
+    if (CANOE_LIFE[o.k]) { if (s < 7) return; ctx.save(); ctx.translate(x, Y + (0.1 - (o.up || 0) - (o.up ? Math.abs(Math.sin(t * 5 + o.o)) * 0.3 : 0)) * s); ctx.scale(s / 46, s / 46); CANOE_LIFE[o.k](t, o.z % 7 + o.o, o.s || o.dir); ctx.restore(); return; }
+    if (o.k === 'cappy') { ctx.save(); ctx.translate(x, Y - (o.up || 0) * s); ctx.scale(s / 42, s / 42); canoeCappy(t); ctx.restore(); return; }
+    if (o.k === 'jetty') { ctx.save(); ctx.translate(cx, Y); ctx.scale(s / 40, s / 40); for (let i = 0; i < 9; i++) { ctx.fillStyle = '#5a3424'; ctx.fillRect(-184 + i * 44, -30, 14, 50); } ctx.fillStyle = '#8a5a3c'; rr(-200, -46, 400, 22, 5); ctx.fill(); ctx.fillStyle = '#c99a62'; rr(-200, -48, 400, 12, 4); ctx.fill(); for (const sx of [-1, 1]) { ctx.fillStyle = '#7a4a30'; ctx.fillRect(sx * 186 - 6, -170, 12, 130); } ctx.strokeStyle = '#5a3424'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-186, -166); ctx.quadraticCurveTo(0, -110, 186, -166); ctx.stroke(); for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9, xx = -186 + 372 * u, y2 = -166 + 4 * u * (1 - u) * 28; ctx.fillStyle = ['#ff6b5a', '#ffd23f', '#5fcf8a', '#5b9fff', '#ff9fd0'][i % 5]; ctx.beginPath(); ctx.moveTo(xx - 13, y2); ctx.lineTo(xx + 13, y2); ctx.lineTo(xx, y2 + 24 + Math.sin(t * 3 + i) * 3); ctx.fill(); } ctx.restore(); return; }
+    if (o.k === 'kingpal') { ctx.save(); ctx.translate(x, Y); ctx.scale(s / 34, s / 34); ctx.translate(0, Math.sin(t * 2) * 3); canoeCroc(0.12 + 0.1 * Math.sin(t * 5), { king: true, bare: st.crown, plaster: true, t, scared: true }); ctx.restore(); canoeFoam(x, Y + 3, 1.7 * s, t, 3, 0.7); return; }
+    if (o.k === 'lily' && s < 8) return; const wat = o.o < 0 && (o.k === 'mangrove' || o.k === 'column'); if (wat && s > 9) canoeFoam(x, Y, (o.k === 'column' ? 0.9 : 2.2) * s, t, o.z, 0.6);
+    let see = 1; if (st.clearX !== undefined && o.k !== 'lily') { const A = CANOE_ART[o.k], u = s * o.q / 40, l = A[2] * u, r = (A[0] - A[2]) * u, x0 = x - (o.f < 0 ? r : l), x1 = x + (o.f < 0 ? l : r), pen = Math.min(st.clearX + 190 - x0, x1 - st.clearX + 190); see = clamp(1 - pen / 110, 0.2, 1); } // (what would hide the canoe turns to glass)
+    canoeSpr(o.k, o.v, zk, x, Y + (o.k === 'lily' ? Math.sin(t * 2 + o.z) * 0.02 * s : 0), s * o.q, o.f, see); if (o.k === 'mush' || o.k === 'crys') if (s > 22 && s < 62) canoeLamp(st, x, Y - 1.4 * s, 3.4 * s, ['#5ff0dc', '#7fb8ff', '#9fffb0'][o.v % 3], 0.4); return;
+  }
+  if (q.f === 2) { const fl = o.gold, bob = Math.sin(t * 3 + q.z) * 0.08, x = cx + o.x * s, y = Y - (o.h + 0.62 + bob) * s, r = (fl ? 0.62 : 0.42) * s; if (o.h > 0.2 || o.h === 0) _cnE(x, Y, r * 0.9, r * 0.24, 'rgba(6,40,50,0.26)'); if (r < 2) { _cnE(x, y, r, r, '#ffc23f'); return; } if (fl) { ctx.fillStyle = `rgba(255,236,140,${0.22 + 0.1 * Math.sin(t * 5)})`; circle(x, y, r * 1.7); ctx.fill(); } ctx.save(); ctx.translate(x, y); ctx.scale(r / 9.5, r / 9.5); ctx.rotate(Math.sin(t * 2 + q.z) * 0.15); canoeFruit(ctx, o.k, fl, t); ctx.restore(); return; }
+  if (q.f === 3) { canoeKingDraw(st, e, o, cx, s, t); return; }
+  if (q.f === 4) { canoeLipMist(st, cx, Y, s, t); return; }
+  // f 1: what matters
+  const x = cx + o.x * s, w = canoeA(C0.w, q.z);
+  if (o.k === 'rock' || o.k === 'boulder') {
+    if (o.k === 'boulder' && !o.s) { return; } let y = Y; if (o.s === 'fall') { const u = o.t / 0.85; y = Y - (1 - u * u) * 15 * s; _cnE(x, Y, o.r * s * (0.5 + u * 0.5), o.r * s * 0.24, `rgba(10,30,40,${0.2 + u * 0.4})`); ctx.save(); ctx.translate(x, y - o.r * s * 0.7); ctx.rotate(o.t * 5); canoeSpr('boulder', 1, zk, 0, o.r * s * 0.7, s * o.r * 0.72); ctx.restore(); return; }
+    const L = o.look; if (L === 'column') { canoeFoam(x, Y, o.r * 0.9 * s, t, q.z); canoeSpr('column', Math.round(q.z) % 4, zk, x, Y, s * 1.35); return; } if (L === 'root') { canoeSpr('root', 0, zk, x, Y, s * 1.15); canoeFoam(x, Y, o.r * s, t, q.z, 0.8); return; } if (L === 'crys') { canoeSpr('boulder', 0, zk, x, Y + 0.1 * s, s * o.r * 0.72); canoeSpr('crys', Math.round(q.z) % 3, zk, x, Y - 0.5 * s, s * o.r * 0.5); if (s > 12 && s < 90) canoeLamp(st, x, Y - 1.3 * s, 4 * s, '#6fd8ff', 0.5); canoeFoam(x, Y, o.r * s, t, q.z); return; }
+    canoeSpr('boulder', Math.round(q.z) % 3, zk, x, Y + 0.12 * s, s * o.r * 0.72, Math.round(q.z) & 1 ? 1 : -1); canoeFoam(x, Y, o.r * s, t, q.z); return;
+  }
+  if (o.k === 'ledge') { canoeSpr('crag', 2, zk, x - o.r * 0.42 * s, Y + 0.2 * s, s * o.r * 0.52); canoeSpr('crag', Math.round(q.z) % 2, zk, x + o.r * 0.42 * s, Y + 0.3 * s, s * o.r * 0.6, -1); canoeSpr('bush', 0, zk, x - o.r * 0.3 * s, Y - 0.75 * o.r * s, s * 0.8); for (let i = 0; i < 9; i++) { const u = i / 8 - 0.5, r = (0.5 + 0.3 * Math.sin(t * 9 + i * 2)) * s; _cnE(x + u * o.r * 2 * s, Y + 0.3 * s + (i % 2) * 0.2 * s, r, r * 0.6, 'rgba(255,255,255,0.9)'); } return; }
+  if (o.k === 'arch') { canoeSpr('arch', 0, zk, cx, Y, s * o.gap / 2.15); for (const k of [-1, 1]) canoeFoam(cx + k * (o.gap + 1.7) * s, Y, 1.7 * s, t, k + q.z); return; }
+  if (o.k === 'reef') { for (let i = 0; i < 9; i++) { const X = cx + (i / 8 - 0.5) * 2 * (w - 0.6) * s; canoeSpr('crag', i % 3, zk, X, Y + 0.1 * s, s * 0.42 * (1 + (i % 2) * 0.24)); } for (let i = 0; i < 16; i++) _cnE(cx + (i / 15 - 0.5) * 2 * w * s, Y + 0.12 * s, (0.4 + 0.16 * Math.sin(t * 8 + i * 2)) * s, 0.14 * s, 'rgba(255,255,255,0.92)'); return; }
+  if (o.k === 'low') {
+    const y = e.hy + (e.y - yy - 1.75) * s, L = Math.max(o.x0, -w - 1.5), R1 = Math.min(o.x1, w + 1.5), wide = R1 - L, lk = o.look === 'stal' ? 'stal' : o.look === 'trunk' ? 'trunk' : 'bough', from = o.x0 < -15 ? 1 : -1, full = o.x0 < -15 && o.x1 > 15, k = lk === 'stal' ? 0 : Math.sin(t * 1.4 + q.z) * 0.04 * s;
+    _cnE(cx + (L + R1) / 2 * s, Y, wide / 2 * s, 0.22 * s, 'rgba(6,30,40,0.3)'); ctx.save(); const A = CANOE_ART[lk], sp = artSprite('cn' + lk + (lk === 'stal' ? 0 : zk), A[0], A[1], A[2], A[3], c => A[4](c, 0, zk)), u = s / 40, xe = cx + (from > 0 ? R1 : L) * s; ctx.translate(xe, y + k); ctx.scale(from, 1); if (full) { ctx.beginPath(); ctx.rect(-(R1 - L + 2) * s, -2000, (R1 - L + 4) * s, 2600); ctx.clip(); } ctx.drawImage(sp, -(lk === 'stal' ? 965 : 955) * u - A[2] * u, -A[3] * u, A[0] * u, A[1] * u); ctx.restore(); void full; return;
+  }
+  if (o.k === 'log') { const h = (o.h || 0) + Math.sin(t * 2.6 + q.z) * 0.05; if (o.come && o.h > 0) { o.vh = (o.vh || 0) - 0.12; o.h = Math.max(0, o.h + o.vh * 0.016); } _cnE(x, Y + 0.05 * s, 2.3 * s, 0.36 * s, 'rgba(6,30,40,0.3)'); ctx.save(); ctx.translate(x, Y - h * s); ctx.rotate(o.a || 0); canoeSpr('log', 0, zk, 0, 0.1 * s, s * 0.86); ctx.restore(); if (h < 0.3) for (let i = 0; i < 7; i++) _cnE(x + (i / 6 - 0.5) * 4 * s, Y + 0.16 * s, (0.26 + 0.1 * Math.sin(t * 7 + i * 2)) * s, 0.1 * s, 'rgba(255,255,255,0.85)'); return; }
+  if (o.k === 'croc') { const z = s / 46; if (o.s === 'out') { const u = o.t; if (u > 1.1) return; ctx.save(); ctx.translate(x, Y + u * 1.6 * s); ctx.scale(z, z); ctx.globalAlpha = clamp((1.1 - u) * 3, 0, 1); canoeCroc(0, { t, hurt: 1, bump: 1 }); ctx.restore(); ctx.globalAlpha = 1; for (let i = 0; i < 5; i++) _cnE(x + Math.sin(i * 2.3) * 1.1 * s, Y - ((u * 2 + i * 0.3) % 1.2) * s, 0.12 * s, 0.12 * s, 'rgba(255,255,255,0.7)'); canoeFoam(x, Y, 1.2 * s, t, 1); return; }
+    const swim = o.s === 'swim', open = o.open || 0, up = swim ? 0.45 + open * 0.55 : 0.12; _cnE(x, Y, 1.7 * s, 0.34 * s, 'rgba(6,30,20,0.34)'); ctx.save(); ctx.beginPath(); ctx.rect(x - 4 * s, -200, 8 * s, Y + 200 + 0.14 * s); ctx.clip(); ctx.translate(x, Y + (1 - up) * 1.5 * s + Math.sin(t * 3) * 0.04 * s); ctx.scale(z, z); canoeCroc(open, { t, look: Math.sign(st.c.x - o.x) }); ctx.restore(); canoeFoam(x, Y, 1.25 * s, t, q.z, swim ? 0.9 : 0.4); if (swim) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.07 * s; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + k * 1.2 * s, Y); ctx.quadraticCurveTo(x + k * 2.2 * s, Y - 0.06 * s, x + k * 3.4 * s, Y - 0.34 * s); ctx.stroke(); } } return; }
+  if (o.k === 'hippo') { const up = o.t !== undefined ? 0.35 + 0.4 * Math.exp(-o.t * 2) * Math.cos(o.t * 14) : 0.05 * Math.sin(t * 1.6), z = s / 44; ctx.save(); ctx.translate(x, Y - up * s * 0.4); ctx.scale(z, z); _cnE(0, 0, 106, 26, 'rgba(40,20,40,0.35)'); _cnE(0, -14, 98, 48, '#4a3444'); _cnE(0, -15, 94, 44, '#a87f94'); _cnE(18, -34, 60, 18, '#c9a0b0'); _cnE(0, 2, 66, 30, '#4a3444'); _cnE(0, 0, 62, 27, '#b88ca0'); _cnE(8, -8, 40, 12, '#d8aebc'); for (const k of [-1, 1]) { _cnE(k * 26, 4, 7, 5, '#4a3444'); _cnE(k * 44, -36, 11, 13, '#4a3444'); _cnE(k * 44, -36, 8, 10, '#e0a4b8'); ctx.strokeStyle = '#3a2434'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); if (o.t !== undefined && o.t < 1.5) { _cnE(k * 24, -22, 9, 10, '#ffffff'); _cnE(k * 24, -22, 3.4, 4, '#1a1420'); } else { ctx.arc(k * 24, -24, 8, 0.3, 2.8); ctx.stroke(); } } ctx.restore(); canoeFoam(x, Y + 0.2 * s, 2.1 * s, t, q.z, 0.5); if (o.t === undefined && s > 9) for (let i = 0; i < 3; i++) { const u = (t * 0.45 + i * 0.33) % 1; ctx.globalAlpha = Math.sin(u * 3.14); text('z', x + (0.8 + u * 1.2 + i * 0.1) * s, Y - (1.3 + u * 1.6) * s, clamp(0.55 * s * (0.7 + u * 0.6), 6, 60), '#ffffff', 'center'); ctx.globalAlpha = 1; } return; }
+  if (o.k === 'whirl') { const f = (e.y - yy) / d; for (let i = 0; i < 9; i++) { const u = i / 9, r = (5.6 - u * 5) * s; ctx.strokeStyle = i & 1 ? `rgba(255,255,255,${0.25 + u * 0.5})` : `rgba(6,60,80,${0.2 + u * 0.4})`; ctx.lineWidth = (0.3 - u * 0.1) * s; ctx.beginPath(); ctx.ellipse(x, Y + u * u * 0.9 * s, r, r * f, 0, t * (2 + u * 5) + i, t * (2 + u * 5) + i + 4.4); ctx.stroke(); } _cnE(x, Y + 0.9 * s, 0.8 * s, 0.8 * s * f, '#052a38'); return; }
+  if (o.k === 'pal') { if (o.s) return; const b = Math.sin(t * 2.4) * 0.05 * s; canoeSpr('lily', 1, zk, x, Y + b, s * 1.3); ctx.save(); ctx.translate(x, Y - 0.1 * s + b); ctx.scale(s / 24, s / 24); CANOE_PALS[o.p](t); ctx.restore(); if (s > 9) { ctx.strokeStyle = `rgba(230,255,190,${0.5 + 0.3 * Math.sin(t * 5)})`; ctx.lineWidth = 0.09 * s; ctx.beginPath(); ctx.ellipse(x, Y, 1.7 * s, 0.4 * s, 0, 0, 6.3); ctx.stroke(); } return; }
+  if (o.k === 'wave') { const h = 2.3 + 0.2 * Math.sin(t * 9); ctx.beginPath(); ctx.moveTo(cx - w * s, Y + 0.3 * s); for (let i = 0; i <= 24; i++) { const u = i / 24; ctx.lineTo(cx + (u * 2 - 1) * w * s, Y - (h + 0.35 * Math.sin(i * 1.7 + t * 8)) * s * Math.sin(0.35 + u * 2.44)); } ctx.lineTo(cx + w * s, Y + 0.3 * s); ctx.closePath(); const g = ctx.createLinearGradient(0, Y - h * s, 0, Y); g.addColorStop(0, '#e8fff6'); g.addColorStop(0.24, '#6fd8c0'); g.addColorStop(1, '#176a70'); ctx.fillStyle = g; ctx.fill(); for (let i = 0; i <= 30; i++) { const u = i / 30, r = (0.34 + 0.16 * Math.sin(t * 11 + i * 2.2)) * s; _cnE(cx + (u * 2 - 1) * w * s, Y - (h + 0.2) * s * Math.sin(0.35 + u * 2.44), r * 1.3, r, 'rgba(255,255,255,0.95)'); } return; }
+}
+function canoeFruit(c, k, gold, t) { if (gold) { c.fillStyle = '#8a5a10'; c.beginPath(); c.ellipse(0, 1, 9.4, 10, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(-7, -8, 7, 9); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffcf2e'); g.addColorStop(1, '#e8961f'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 1, 7.8, 8.6, 0, 0, 6.3); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-3, -3, 1.8, 3, 0.5, 0, 6.3); c.fill(); Brush.leaf(c, 0, -8, 9, -0.6, '#5fbf4a'); Brush.leaf(c, 0, -8, 8, -2.5, '#3f9a3f'); return; }
+  if (k === 'mango' || k === 'banana') { PICKUP_ART[k](c, t); return; } if (k === 'berry') { for (const [x, y] of [[-4, 0], [4, 0], [0, 6], [0, -4]]) { c.fillStyle = '#4a1f6a'; circleOn(c, x, y, 5); c.fill(); c.fillStyle = '#a45fe0'; circleOn(c, x - 0.4, y - 0.4, 4); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; circleOn(c, x - 1.6, y - 1.8, 1.2); c.fill(); } Brush.leaf(c, 0, -7, 8, -0.7, '#5fbf4a'); return; }
+  if (k === 'melon') { c.fillStyle = '#2f7a34'; c.beginPath(); c.arc(0, -3, 10.4, 0, 3.1416); c.fill(); c.fillStyle = '#e8ffd0'; c.beginPath(); c.arc(0, -3, 8.8, 0, 3.1416); c.fill(); c.fillStyle = '#ff5f6a'; c.beginPath(); c.arc(0, -3, 7.4, 0, 3.1416); c.fill(); c.fillStyle = '#3a1420'; for (const [x, y] of [[-3.6, -0.6], [0, 1.4], [3.6, -0.6]]) { circleOn(c, x, y, 0.9); c.fill(); } return; }
+  c.fillStyle = '#c97a10'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * 0.6283, r = i & 1 ? 4.6 : 10; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.fillStyle = '#ffe04a'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * 0.6283, r = i & 1 ? 3.6 : 8.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); }
+// a ring of cave: rock all round, open in the middle, threads of glow-worms on its roof
+function canoeRing(st, e, o, cx, Y, s, t) {
+  const w = canoeA(st.C.w, o.z), H2 = 7.2 + (o.v % 3) * 0.7, k = clamp(s / 60, 0, 1), P = [], n = 18; for (let i = 0; i <= n; i++) { const a = 3.1416 + i / n * 3.1416, j = 1 + 0.07 * Math.sin(i * 1.3 + o.v * 3) + 0.05 * Math.sin(i * 2.9 + o.v); P.push([cx + Math.cos(a) * (w + 2.8) * j * s, Y - 0.2 * s + Math.sin(a) * H2 * j * s]); }
+  const edge = (m, d) => { const f = ([x, y]) => [x + (x - cx) * m, y - d * s]; let [x, y] = f(P[0]); ctx.moveTo(x, Y + 0.6 * s); ctx.lineTo(x, y); for (let i = 1; i < n; i++) { const [a, b2] = f(P[i]), [c2, d2] = f(P[i + 1]); ctx.quadraticCurveTo(a, b2, (a + c2) / 2, (b2 + d2) / 2); } [x, y] = f(P[n]); ctx.lineTo(x, y); ctx.lineTo(x, Y + 0.6 * s); };
+  const q = 1 - k; ctx.beginPath(); ctx.rect(-10, -10, 980, Math.max(20, Y + 0.6 * s + 10)); edge(0, 0); ctx.closePath(); const g = ctx.createRadialGradient(cx, Y - 2 * s, 4 * s, cx, Y - 2 * s, 14 * s); g.addColorStop(0, Brush.mix('#3f7f88', '#246a76', q)); g.addColorStop(0.45, Brush.mix('#1d4754', '#1a5562', q)); g.addColorStop(1, Brush.mix('#081a24', '#12404e', q)); ctx.fillStyle = g; ctx.fill('evenodd');
+  ctx.lineJoin = 'round'; ctx.beginPath(); edge(0, 0); ctx.strokeStyle = Brush.a(Brush.mix('#8fd8d8', '#3f98a0', q), 0.8); ctx.lineWidth = Math.max(1, 0.09 * s); ctx.stroke(); for (const [m, d, a] of [[0.05, 0.14, 0.4], [0.13, 0.4, 0.3], [0.24, 0.8, 0.22]]) { ctx.beginPath(); edge(m, d); ctx.strokeStyle = `rgba(4,18,26,${a})`; ctx.lineWidth = Math.max(1, 0.26 * s); ctx.stroke(); }
+  if (s > 6) for (let i = 2; i < n - 1; i += 2) { const [x, y] = P[i], L = (0.7 + ((i * 5 + o.v * 3) % 4) * 0.35) * s, b2 = 0.34 * s; const g2 = ctx.createLinearGradient(x - b2, 0, x + b2, 0); g2.addColorStop(0, Brush.mix('#12323e', '#1a5562', q)); g2.addColorStop(1, Brush.mix('#5fa8ae', '#2f8088', q)); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(x - b2, y - 0.3 * s); ctx.quadraticCurveTo(x - b2 * 0.3, y + L * 0.3, x, y + L); ctx.quadraticCurveTo(x + b2 * 0.3, y + L * 0.3, x + b2, y - 0.3 * s); ctx.fill(); }
+  for (let i = 3; i < 16; i++) { const [x, y] = P[i], n = 1 + (i + o.v) % 2; for (let j = 0; j < n; j++) { const xx = x + (j - 0.5) * 0.7 * s, L = (0.8 + ((i * 7 + o.v * 3 + j * 5) % 5) * 0.36) * s; if (s > 8) { ctx.strokeStyle = 'rgba(150,255,230,0.3)'; ctx.lineWidth = Math.max(0.5, 0.02 * s); ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + L); ctx.stroke(); } const tw = 0.55 + 0.45 * Math.sin(t * 2 + i * 1.7 + o.v + j); for (const u of [0.35, 0.7, 1]) _cnE(xx, y + L * u, Math.max(0.7, 0.05 * s * (0.6 + tw * 0.6)), Math.max(0.8, 0.07 * s), `rgba(150,255,225,${0.35 + tw * 0.6})`); } }
+}
+function canoeLipMist(st, cx, Y, s, t) { // the edge of the world: spray rising where the river ends
+  const w = canoeA(st.C.w, st.C.lip) * s; for (let i = 0; i < 26; i++) { const u = (i * 0.618) % 1, q = (t * (0.35 + (i % 5) * 0.06) + i * 0.37) % 1, r = (1.3 + q * 2.6) * s; ctx.globalAlpha = (1 - q) * 0.42; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(255,248,240,1)'); g.addColorStop(1, 'rgba(255,240,230,0)'); ctx.save(); ctx.translate(cx + (u * 2 - 1) * w * 1.1, Y - q * 7 * s); ctx.scale(r, r * 0.8); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.3); ctx.fill(); ctx.restore(); } ctx.globalAlpha = 1; for (let i = 0; i < 24; i++) _cnE(cx + (i / 23 * 2 - 1) * w, Y, (0.4 + 0.2 * Math.sin(t * 9 + i * 2)) * s, 0.16 * s, 'rgba(255,255,255,0.95)');
+}
+// falling: the pool far below comes up at them between the cliffs
+// what lies beyond the edge, seen from the river above: a wide valley far below in the evening light
+function canoeValley(st, e, t) {
+  const d = Math.max(4, st.C.lip - e.z), Y = Math.min(560, e.hy + (e.y - canoeA(st.C.y, st.C.lip - 1)) * CANOE.F / d) + 14, h = Y - e.hy; if (h < 2) return; ctx.save(); ctx.beginPath(); ctx.rect(0, e.hy - 8, 960, h + 10); ctx.clip();
+  const sp = artSprite('cnvalley', 1160, 400, 580, 0, c => {
+    const R = Brush.rng(31), g = c.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, '#ffe2ae'); g.addColorStop(0.1, '#f2b48c'); g.addColorStop(0.2, '#b98a92'); g.addColorStop(0.5, '#6f8a72'); g.addColorStop(1, '#2f5f52'); c.fillStyle = g; c.fillRect(-580, 0, 1160, 400);
+    for (let i = 0; i < 90; i++) { const y = R(1, 34), w = R(8, 60) * (0.4 + y / 34), x = R(-1, 1) * (40 + y * 7) * R(0.2, 1.4); c.fillStyle = `rgba(255,246,206,${R(0.35, 0.9)})`; c.fillRect(x - w / 2, y, w, 1.4); }
+    // the coast, the lagoon with its ring of sand and lights, then jungle on jungle, nearer and darker
+    for (const [rx, ry, q] of [[190, 26, '#5f7a62'], [150, 19, '#f7d6a2'], [138, 16, '#8fd0c4'], [112, 12, '#5a9fb4'], [70, 7, '#ffd9a8']]) { c.fillStyle = q; c.beginPath(); c.ellipse(20, 58, rx, ry, 0, 0, 6.3); c.fill(); } for (let i = 0; i < 26; i++) { const a = R(0, 6.28); c.fillStyle = '#fff2b0'; circleOn(c, 20 + Math.cos(a) * 146, 58 + Math.sin(a) * 18, 1.7); c.fill(); }
+    const col = u => (u < 0.4 ? Brush.mix('#8f8a88', '#5f8468', u / 0.4) : Brush.mix('#5f8468', '#21493f', (u - 0.4) / 0.6)); for (let row = 0; row < 15; row++) { const u = row / 14, y = 52 + u * u * 330, r = 7 + u * 40; for (let x = -600; x < 600; x += r * 0.9) { const river = 20 + Math.sin(u * 7) * 90 * u + (1 - u) * 6, gap = 10 + u * 46; if (Math.abs(x - river) < gap || (y < 84 && Math.abs(x - 20) < 205 - (y - 52) * 2.4)) continue; const yy = y + R(-5, 5) * (1 + u * 2); c.fillStyle = Brush.dark(col(u), 0.28); Brush.clump(c, x + 2, yy + r * 0.28, r, 9); c.fill(); c.fillStyle = Brush.mix(col(u), R.pick(['#c0a878', '#3f7a5a', '#7fa060']), 0.16); Brush.clump(c, x, yy, r * 0.94, 9); c.fill(); c.fillStyle = Brush.a('#ffd9a0', 0.26 * (1 - u * 0.5)); Brush.clump(c, x + r * 0.2, yy - r * 0.3, r * 0.5, 8); c.fill(); } }
+    c.lineCap = 'round'; for (const [k, q] of [[1, 'rgba(110,170,190,0.95)'], [0.45, 'rgba(255,236,196,0.9)']]) for (let i = 0; i < 40; i++) { const u = i / 40, u2 = (i + 1) / 40, f = v => [20 + Math.sin(v * 7) * 90 * v + (1 - v) * 6, 64 + v * v * 330]; c.strokeStyle = q; c.lineWidth = (4 + u * 38) * k; c.beginPath(); c.moveTo(...f(u)); c.lineTo(...f(u2)); c.stroke(); }
+    for (let i = 0; i < 16; i++) { const y = 70 + R(0, 1) ** 1.5 * 260, x = R(-560, 560), w = R(90, 240), m = c.createRadialGradient(0, 0, 0, 0, 0, 1); m.addColorStop(0, 'rgba(255,232,214,0.55)'); m.addColorStop(1, 'rgba(255,226,206,0)'); c.save(); c.translate(x, y); c.scale(w, w * 0.12); c.fillStyle = m; circleOn(c, 0, 0, 1); c.fill(); c.restore(); }
+  }); blitSprite(sp, 480 - e.x * 7, e.hy - 3); for (let i = 0; i < 5; i++) { const x = ((i * 270 + t * 14) % 1340) - 190, y = e.hy + 60 + (i * 53) % 130; _cnE(x, y, 130, 11, 'rgba(255,238,224,0.3)'); } BackLife.birds(t, 5, e.hy + 70, 10, 'rgba(255,250,240,0.85)'); ctx.restore();
+}
+function canoeFallBack(st, e) {
+  const t = G.clock, d = Math.max(7, st.C.foot - e.z + 3), hy = e.hy, m = CANOE.F / d, X = 480 - e.x * m, g = ctx.createLinearGradient(0, 0, 0, hy + 10); g.addColorStop(0, '#f6a486'); g.addColorStop(0.6, '#c98a94'); g.addColorStop(1, '#7f8fae'); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 540);
+  // the lagoon from far above: jungle, a ring of sand, shallows, deep water, and the boil of foam where the falls land
+  const ring = (r, q) => { ctx.fillStyle = q; ctx.beginPath(); ctx.ellipse(X, hy + 2, r * m, r * m * 0.92, 0, 3.1416, 6.2832); ctx.fill(); }; ring(40, '#5a7a52'); for (let i = 0; i < 40; i++) { const a = 3.2 + i / 40 * 3, r = (23 + (i * 7) % 15) * m; _cnE(X + Math.cos(a) * r, hy + Math.sin(a) * r * 0.92, 2.4 * m, 2.1 * m, i % 3 ? '#466a44' : '#7f9a58'); } ring(21, '#f2d09a'); ring(19.4, '#ffe6b8'); ring(17.6, '#7fd8cc'); ring(15, '#46b0bc'); ring(11, '#2f86a8'); for (let i = 0; i < 9; i++) { const a = 3.35 + i * 0.33, r = (8 + (i * 5) % 8) * m; _cnE(X + Math.cos(a) * r, hy + Math.sin(a) * r * 0.9, 2.2 * m, 0.24 * m, 'rgba(255,240,200,0.7)'); } ctx.fillStyle = '#8a5a3c'; ctx.fillRect(X - 3 * m, hy - 14 * m, 6 * m, 0.8 * m);
+  for (let i = 0; i < 20; i++) { const u = i / 19 * 2 - 1, r = (1.5 + 0.8 * Math.sin(t * 7 + i * 2.1)) * m; _cnE(X + u * 8 * m, hy - 0.8 * m, r, r * (1.1 - Math.abs(u) * 0.4), 'rgba(255,255,255,0.75)'); }
+}
+function canoeKingDraw(st, e, k, cx, s, t) {
+  const C0 = st.C, z = e.z + CANOE.F / s, yy = canoeA(C0.y, z), x = cx + k.x * s, Y = e.hy + (e.y - yy) * s, u = k.s === 'rise' ? clamp(k.t / 1.1, 0, 1) : 1, flee = k.s === 'flee', q = s / 21.5, off = k.over ? k.over * k.over * 16 * s : 0, away = k.s === 'logs' || k.s === 'wave', bob = Math.sin(t * 2.6) * 0.06 * s;
+  _cnE(x, Y, 4 * s, 0.8 * s, 'rgba(6,34,30,0.4)');
+  // the tail far behind, up when he flicks
+  const tl = k.flick || 0, tx = x + Math.sin(t * 2.2) * 1.4 * s, ty = Y - 0.7 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; if (!flee) for (const [w2, c] of [[1.1, '#16301c'], [0.86, '#3f7a42']]) { ctx.strokeStyle = c; ctx.lineWidth = w2 * s; ctx.beginPath(); ctx.moveTo(x, Y - 0.3 * s); ctx.quadraticCurveTo(tx + 3 * s, ty - (0.4 + tl * 2) * s, tx + (2.6 - tl * 2.6) * s, ty - (1.4 + tl * 4.6) * s); ctx.stroke(); }
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 9 * s, -400, 18 * s, Y + 400 + 0.22 * s + (off ? 600 : 0)); ctx.clip(); ctx.translate(x, Y + (1 - u) * 5 * s + bob + off + (away ? 1.1 * s : 0)); if (off) ctx.rotate(0.3); ctx.scale(q * 0.86, q * 0.86); if (k.s === 'lunge' || k.s === 'aim') ctx.rotate(-k.side * 0.1 * k.open);
+  if (flee) { ctx.scale(1, 1); canoeCroc(k.t < 1.6 ? 0.5 + 0.2 * Math.sin(t * 20) : 0.1, { king: true, bare: true, t, scared: true, bump: 0.7 }); } else canoeCroc(k.open, { king: true, t, bump: Math.max(k.bump, k.hits * 0.09), hurt: k.hurt, scar: true, look: clamp((st.c.x - k.x) * 0.6, -1, 1), bare: k.s === 'beat' && k.t > 0.5 }); ctx.restore();
+  if (!off) { canoeFoam(x, Y + 0.1 * s, 2.5 * s, t, 2, 1.1); if (k.s === 'rise' && k.t < 1.6) for (let i = 0; i < 14; i++) { const a = (k.t * 1.4 + i * 0.07) % 1; _cnE(x + (i / 13 - 0.5) * 6 * s, Y - Math.sin(a * 3.14) * 4 * s, 0.3 * s, 0.4 * s, 'rgba(255,255,255,0.9)'); } }
+  if (k.s === 'beat' && k.t > 0.5) { const a = clamp((k.t - 0.5) / 1.1, 0, 1), ex = canoePx(st, st.c.x, st.c.y + 0.6, st.c.z + 2.4), X = x + (ex[0] - x) * a, y = Y - 3 * s + (ex[1] - Y + 3 * s) * a - Math.sin(a * 3.14) * 150; ctx.save(); ctx.translate(X, y); ctx.rotate(a * 12.57); ctx.scale(1 + a * 0.2, 1 + a * 0.2); canoeCrown(ctx); ctx.restore(); }
+}
+
+/* ---------- the canoe and its crew, seen from behind; 100 units to a metre, 0, 0 = the water under its middle ---------- */
+function canoeHull(st, t, under) {
+  const c = st.c, P = c.pitch, bx = clamp(c.vx * 3 + c.lean * 16, -44, 44), by = -124 - P * 90, ink = '#2a160e'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const outer = () => { ctx.beginPath(); ctx.moveTo(bx, by - 18); ctx.bezierCurveTo(bx - 10, by + 14, -104, by + 44, -114, -34); ctx.bezierCurveTo(-120, 2, -62, 40, -18, 56); ctx.quadraticCurveTo(0, 63, 18, 56); ctx.bezierCurveTo(62, 40, 120, 2, 114, -34); ctx.bezierCurveTo(104, by + 44, bx + 10, by + 14, bx, by - 18); ctx.closePath(); };
+  outer(); ctx.strokeStyle = ink; ctx.lineWidth = 8; ctx.stroke(); const g = ctx.createLinearGradient(-110, 0, 110, -20); g.addColorStop(0, '#7a4526'); g.addColorStop(0.5, '#a8653a'); g.addColorStop(0.85, '#d99355'); g.addColorStop(1, '#b8733f'); ctx.fillStyle = g; ctx.fill();
+  if (under) { ctx.save(); outer(); ctx.clip(); ctx.strokeStyle = 'rgba(50,24,14,0.5)'; ctx.lineWidth = 3; for (const k of [-0.6, -0.3, 0, 0.3, 0.6]) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(k * 210, -30, k * 90, 60); ctx.stroke(); } ctx.fillStyle = 'rgba(255,230,180,0.3)'; ctx.beginPath(); ctx.ellipse(40, -40, 30, 12, -0.5, 0, 6.3); ctx.fill(); ctx.restore(); return; }
+  // painted band round the stern: orange on Pip's side, blue on Bo's
+  ctx.save(); outer(); ctx.clip(); for (const s of [-1, 1]) { ctx.strokeStyle = s < 0 ? '#ff7a2e' : '#4f8fff'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(s * 118, -12); ctx.bezierCurveTo(s * 112, 12, s * 58, 34, 0, 50); ctx.stroke(); ctx.strokeStyle = '#fff2d8'; ctx.lineWidth = 2.6; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const u = i / 12, a = u * 1.35; ctx.lineTo(s * (1 - u) * 116 * (1 + u * 0.25), -10 + Math.pow(u, 0.72) * 60 + (i & 1 ? -5 : 5)); } ctx.stroke(); } ctx.strokeStyle = 'rgba(50,24,14,0.45)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-116, -24); ctx.bezierCurveTo(-108, 2, -58, 20, 0, 36); ctx.bezierCurveTo(58, 20, 108, 2, 116, -24); ctx.stroke(); ctx.restore();
+  // inside
+  const inner = () => { ctx.beginPath(); ctx.moveTo(bx, by - 2); ctx.bezierCurveTo(bx - 8, by + 24, -92, by + 50, -100, -36); ctx.bezierCurveTo(-98, -6, -54, 16, 0, 26); ctx.bezierCurveTo(54, 16, 98, -6, 100, -36); ctx.bezierCurveTo(92, by + 50, bx + 8, by + 24, bx, by - 2); ctx.closePath(); }; inner(); ctx.strokeStyle = '#5a2f1a'; ctx.lineWidth = 5; ctx.stroke(); const q = ctx.createLinearGradient(0, by, 0, 20); q.addColorStop(0, '#4a2818'); q.addColorStop(0.6, '#6f4126'); q.addColorStop(1, '#3a1e12'); ctx.fillStyle = q; ctx.fill(); ctx.save(); inner(); ctx.clip(); ctx.strokeStyle = 'rgba(24,10,6,0.6)'; ctx.lineWidth = 4; for (const y of [-92, -74, -54, -30, -4]) { ctx.beginPath(); ctx.ellipse(bx * (-y / 112), y - 12, 120, 22, 0, 0.1, 3.04); ctx.stroke(); }
+  const dk = ctx.createLinearGradient(0, by, 0, by + 44); dk.addColorStop(0, '#d99355'); dk.addColorStop(1, '#a8653a'); ctx.fillStyle = dk; ctx.beginPath(); ctx.moveTo(bx, by - 6); ctx.lineTo(bx * 0.8 - 46, by + 48); ctx.quadraticCurveTo(bx * 0.7, by + 34, bx * 0.8 + 46, by + 48); ctx.closePath(); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
+  for (const [y, h2] of [[-56, 10], [-20, 13]]) { const x0 = bx * (-y / 130); ctx.fillStyle = 'rgba(20,8,4,0.5)'; ctx.fillRect(-130, y + h2 - 2, 260, 9); ctx.fillStyle = '#c98a52'; ctx.fillRect(-130 + x0, y, 260, h2); ctx.fillStyle = 'rgba(255,226,170,0.55)'; ctx.fillRect(-130 + x0, y, 260, 2.6); ctx.fillStyle = 'rgba(60,28,14,0.6)'; ctx.fillRect(-130 + x0, y + h2 - 2, 260, 2); }
+  ctx.restore(); ctx.strokeStyle = 'rgba(255,220,160,0.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx + 5, by - 4); ctx.bezierCurveTo(bx + 16, by + 20, 100, by + 48, 108, -34); ctx.bezierCurveTo(106, -2, 58, 20, 8, 33); ctx.stroke();
+  // the carved bird on the bow
+  ctx.save(); ctx.translate(bx, by - 14); ctx.rotate(clamp(c.vx * 0.03, -0.3, 0.3)); ctx.strokeStyle = ink; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(0, 6); ctx.quadraticCurveTo(-2, -14, 0, -22); ctx.stroke(); ctx.strokeStyle = '#d99355'; ctx.lineWidth = 9; ctx.stroke(); _cnE(0, -28, 12, 12, ink); _cnE(0, -28, 9, 9, '#ffb84a'); ctx.fillStyle = '#e8483a'; ctx.strokeStyle = ink; ctx.lineWidth = 2.4; for (const a of [-0.7, 0, 0.7]) { ctx.save(); ctx.translate(0, -36); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -8, 4, 9, 0, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.restore(); } ctx.restore();
+}
+// Pip or Bo from behind: body units (22 x 26), feet at 0, 0
+function canoeBack(k, t, o = {}) {
+  const s = HERO_SKIN[k], w = 22 * (1 + (o.duck || 0) * 0.16), h = 26 * (1 - (o.duck || 0) * 0.42), vest = k ? '#ffd23f' : '#ff7a1e', vd = k ? '#c98f12' : '#b8480c', look = (o.look || 0);
+  const ears = () => { for (const sd of [-1, 1]) { ctx.fillStyle = s.mid; ctx.strokeStyle = s.edge; ctx.lineWidth = 1.7; circle(sd * (w / 2 - 4), -h + 0.4, 5.2); ctx.fill(); ctx.stroke(); ctx.fillStyle = s.lo; circle(sd * (w / 2 - 4), -h + 0.8, 3); ctx.fill(); } }; if (k) ears();
+  heroBodyPath(w, h); const g = ctx.createRadialGradient(w * 0.2, -h * 0.85, 1, 0, -h * 0.5, h * 0.9); g.addColorStop(0, s.hi); g.addColorStop(0.42, s.mid); g.addColorStop(1, s.lo); ctx.fillStyle = g; ctx.fill(); ctx.save(); ctx.clip();
+  // the life vest's back: two panels, a strap, a loop
+  ctx.fillStyle = vd; ctx.fillRect(-w, -h * 0.5, w * 2, h); ctx.fillStyle = vest; rr(-w * 0.46, -h * 0.48, w * 0.92, h * 0.44, 2.6); ctx.fill(); ctx.strokeStyle = vd; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(0, -h * 0.48); ctx.lineTo(0, 0); ctx.moveTo(-w / 2, -h * 0.24); ctx.lineTo(w / 2, -h * 0.24); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-w * 0.4, -h * 0.45, w * 0.8, 1.3); ctx.fillStyle = '#4a3a34'; ctx.fillRect(-w / 2, -h * 0.27, w, 1.7); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(w * 0.26, -h * 0.84, w * 0.13, h * 0.06, 0.6, 0, 6.3); ctx.fill(); ctx.restore(); heroBodyPath(w, h); ctx.strokeStyle = s.edge; ctx.lineWidth = 1.9; ctx.stroke();
+  if (k === 0) { // pith helmet, sprout on top
+    ctx.save(); ctx.translate(look * 1.2, -h + 26); ctx.lineJoin = 'round'; ctx.fillStyle = '#d6c290'; ctx.strokeStyle = '#3a2c1c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-10.4, -22); ctx.bezierCurveTo(-10, -33.4, 10, -33.4, 10.4, -22); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -21.6, 14.6, 3.6, 0, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#3fbf6a'; ctx.beginPath(); ctx.moveTo(-10.2, -24.4); ctx.quadraticCurveTo(0, -21.8, 10.2, -24.4); ctx.lineTo(9.9, -26.8); ctx.quadraticCurveTo(0, -24.2, -9.9, -26.8); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(4, -28.4, 3.4, 1.4, 0.3, 0, 6.3); ctx.fill(); ctx.translate(0, -30.4); ctx.rotate((o.sway || 0) * 0.5); ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-0.6, -4, 0.8, -7); ctx.stroke(); for (const [r, L2, q] of [[-0.38, 11, '#66cf87'], [-2.55, 7.4, '#4fb873']]) { ctx.save(); ctx.translate(0.7, -7); ctx.rotate(r + Math.sin(t * 4) * 0.12 + (o.sway || 0) * 0.5); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(L2 * 0.4, -L2 * 0.48, L2, -0.6); ctx.quadraticCurveTo(L2 * 0.5, L2 * 0.36, 0, 0); ctx.closePath(); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore(); } ctx.restore();
+  } else { // a band with feathers up the back
+    ctx.save(); ctx.translate(look * 1, -h + 26); for (const [x, a, q] of [[-3.4, -0.36, '#b28dff'], [3.4, 0.36, '#3fbf6a'], [0, 0, '#ffd23f']]) { ctx.save(); ctx.translate(x, -23); ctx.rotate(a + (o.sway || 0) * 0.4 + Math.sin(t * 5 + x) * 0.05); ctx.beginPath(); ctx.ellipse(0, -8.4, 2.8, 8, 0, 0, 6.3); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#2b1c2c'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(0, -13); ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore(); } ctx.fillStyle = '#b07a44'; ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-10.6, -23.4); ctx.quadraticCurveTo(0, -20.6, 10.6, -23.4); ctx.lineTo(10.7, -19.8); ctx.quadraticCurveTo(0, -17, -10.7, -19.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd23f'; for (const x of [-7, -2.4, 2.4, 7]) ctx.fillRect(x - 0.8, -21.4 + (Math.abs(x) < 3 ? 0.8 : 0.2), 1.7, 1.5); ctx.restore(); }
+}
+function canoeFront(k, q, o) { const p = G.players[k]; drawPlayer(Object.assign({}, p, { alive: true, x: -11, y: -26, vx: 0, vy: 0, face: o.face || (k ? -1 : 1), pose: o.pose || 'sit', mood: o.mood, stun: o.stun || 0, grounded: true, tileGround: true, noShade: true, sx: 1, sy: 1 - q.duck * 0.36, rot: o.rot || 0, hands: o.hands })); }
+const CANOE_SEAT = 57, CANOE_S = 2.9;
+function canoePaddle(k, x0, y0, x1, y1, wet, a = 1) { // from the grip to the blade
+  const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang); ctx.globalAlpha = a; ctx.lineCap = 'round'; for (const [w, q] of [[11, '#2a160e'], [6.6, '#d9a25c']]) { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(L - 22, 0); ctx.stroke(); } ctx.fillStyle = '#2a160e'; rr(-22, -8, 13, 16, 5); ctx.fill(); ctx.fillStyle = '#e6b46a'; rr(-20, -6, 9, 12, 4); ctx.fill();
+  const bl = () => { ctx.beginPath(); ctx.moveTo(L - 30, -6); ctx.quadraticCurveTo(L - 8, -23, L + 24, -15); ctx.quadraticCurveTo(L + 38, 0, L + 24, 15); ctx.quadraticCurveTo(L - 8, 23, L - 30, 6); ctx.closePath(); }; bl(); ctx.strokeStyle = '#2a160e'; ctx.lineWidth = 6; ctx.stroke(); const g = ctx.createLinearGradient(0, -18, 0, 18); g.addColorStop(0, '#ffd89a'); g.addColorStop(1, '#c08246'); ctx.fillStyle = g; ctx.fill(); ctx.save(); bl(); ctx.clip(); ctx.fillStyle = k ? '#4f8fff' : '#ff6a2e'; ctx.fillRect(L + 6, -30, 40, 60); ctx.fillStyle = '#fff4dc'; ctx.fillRect(L + 1, -30, 5, 60); ctx.restore(); ctx.restore(); if (wet > 0.02) { ctx.save(); ctx.translate(x1, y1); ctx.fillStyle = `rgba(255,255,255,${0.75 * wet})`; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(-22 + i * 8, 6 + Math.sin(i * 2.4 + G.clock * 14) * 4, 9, 5, 0, 0, 6.3); ctx.fill(); } ctx.restore(); }
+}
+function canoeSitter(st, q, t, front) {
+  const k = q.k, sd = k ? 1 : -1, c = st.c, x = sd * CANOE_SEAT, S = CANOE_S, bounce = -c.sq * 9 + (c.air > 0.1 ? -14 * clamp(c.air * 3, 0, 1) : 0), sit = -8 + bounce, sw = q.sw, pw = Math.abs(q.w), ph = ((q.ph % 1) + 1) % 1, fall = st.zn.k === 'fall', look = st.lipT && st.lipT > 0.25 && st.lipT < 1.2, stun = q.stun > 0;
+  // where the blade is
+  let bx, by, wet = 0, gx = x - sd * 12, gy = sit - 62; const sh = [x + sd * 22, sit - 40];
+  if (sw > 0) { const u = clamp((sw - 0.05) / 0.22, 0, 1), e = 1 - (1 - u) * (1 - u), a = -2.5 + e * 2.35, R2 = 128; bx = x + sd * (26 + Math.cos(a) * R2 * -0.2 + e * R2 * 0.86); by = sit - 70 + Math.sin(a) * R2 * (1 - e * 0.45) + e * 12; gx = x + sd * 14; gy = sit - 54; }
+  else if (q.duck > 0.3) { bx = x + sd * 92; by = sit + 6; gx = x - sd * 20; gy = sit - 14; }
+  else if (fall || look) { bx = x + sd * 86; by = sit - 150 + Math.sin(t * 9 + k) * 12; gx = x + sd * 30; gy = sit - 84; }
+  else { const P = ph < 0.56 ? ph / 0.56 : 0, back = ph >= 0.56 ? (ph - 0.56) / 0.44 : 0, Yb = ph < 0.56 ? -66 + P * 96 : 30 - back * 96, lift = Math.sin(back * 3.14) * 44, ix = sd * (142 + Math.sin((ph < 0.56 ? P : 1 - back) * 3.14) * 24); bx = ix * pw + sd * 152 * (1 - pw); by = (Yb - lift) * pw + (-6 + Math.sin(t * 2.4 + k) * 3) * (1 - pw); wet = ph < 0.56 ? pw : 0.25 * (1 - pw); gx = x - sd * (10 - (ph < 0.56 ? P : 1 - back) * 12 * pw); gy = sit - 64 + (ph < 0.56 ? P * 10 : (1 - back) * 10) * pw; }
+  const arm = (hx, hy, ox) => { ctx.save(); ctx.translate(0, 0); heroLimb(x + ox, sit - 34, hx, hy, HERO_SKIN[k], 8, 8.4); ctx.restore(); }, mid = 0.42, mx = gx + (bx - gx) * mid, my = gy + (by - gy) * mid;
+  const joy = (q.joy || 0) > 0 && !(sw > 0) || (c.air > 0.22 && c.vy > -7 && !fall && sw <= 0), face = front || stun || look || joy; if (sw > 0.05 && sw < 0.36) { ctx.save(); ctx.translate(x + sd * 14, sit - 56); ctx.scale(sd, 1); const u = clamp((sw - 0.05) / 0.22, 0, 1), g = ctx.createRadialGradient(0, 0, 60, 0, 0, 168); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,255,255,${0.55 * (1 - u * 0.6)})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 160, -2.1, -2.1 + u * 2, false); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  if (!stun && !joy && !st.done) { arm(gx, gy, -sd * 20); }
+  ctx.save(); ctx.translate(x, sit); const tl = clamp(c.lean * 0.1 + (sw > 0 ? sd * 0.14 : 0), -0.3, 0.3); ctx.rotate(tl); ctx.scale(S, S); if (face) canoeFront(k, q, stun ? { pose: 'sit', stun: 1, mood: 'dizzy' } : look ? { pose: 'cheer', mood: 'scared' } : { pose: 'cheer', mood: st.done || joy && (q.joy || 0) > 0 ? 'happy' : 'wow' }); else canoeBack(k, t, { duck: q.duck, sway: clamp(-c.vx * 0.06, -0.5, 0.5), look: sw > 0 ? sd : clamp(c.lean, -1, 1) }); ctx.restore();
+  if (stun) { canoePaddle(k, x - sd * 26, sit + 6, x + sd * 96, sit + 10, 0); if (q.why === 'fish' || q.why === 'bat') { ctx.save(); ctx.translate(x + sd * 8, sit - 92 + Math.sin(t * 24) * 3); ctx.rotate(Math.sin(t * 20) * 0.2); ctx.scale(1.1, 1.1); (q.why === 'fish' ? canoeFish : canoeBat)(t, 0.2); ctx.restore(); } return; }
+  if (joy) { canoePaddle(k, x - sd * 30, sit + 4, x + sd * 92, sit + 2, 0); } else if (!(face && st.done)) { canoePaddle(k, gx, gy, bx, by, wet); arm(mx, my, sd * 20); } void sh;
+}
+function canoeFish(t, open) { ctx.lineJoin = 'round'; const w = Math.sin(t * 22) * 0.3; ctx.save(); ctx.translate(-26, 0); ctx.rotate(w); ctx.fillStyle = '#c4302f'; ctx.strokeStyle = '#4a1420'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-16, -15); ctx.lineTo(-10, 0); ctx.lineTo(-16, 15); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); _cnE(0, 0, 30, 22, '#4a1420'); _cnE(0, 0, 27, 19, '#3f9a8a'); _cnE(2, 8, 22, 10, '#ff6a4a'); ctx.fillStyle = '#c4302f'; ctx.beginPath(); ctx.moveTo(-10, -17); ctx.lineTo(-2, -32); ctx.lineTo(12, -16); ctx.fill(); ctx.fillStyle = '#4a0c14'; ctx.beginPath(); ctx.moveTo(8, 4); ctx.lineTo(30, -6 - open * 12); ctx.lineTo(30, 10 + open * 10); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fffbe8'; for (const x of [14, 20, 26]) { ctx.beginPath(); ctx.moveTo(x - 3, 1 - (x - 8) * 0.4 * (0.6 + open)); ctx.lineTo(x, 7 - (x - 8) * 0.3); ctx.lineTo(x + 3, 0 - (x - 8) * 0.4 * (0.6 + open)); ctx.fill(); } _cnE(8, -8, 6, 6, '#ffffff'); _cnE(10, -7, 2.8, 2.8, '#1a1420'); ctx.strokeStyle = '#4a1420'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, -15); ctx.lineTo(14, -11); ctx.stroke(); }
+function canoeBat(t) { const f = Math.sin(t * 20); ctx.lineJoin = 'round'; for (const s of [-1, 1]) { ctx.fillStyle = '#5a4a8a'; ctx.strokeStyle = '#1a1438'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(s * 8, -4); ctx.lineTo(s * 40, -16 - f * 16); ctx.quadraticCurveTo(s * 36, 0, s * 44, 8 - f * 12); ctx.quadraticCurveTo(s * 30, 2, s * 26, 12 - f * 4); ctx.quadraticCurveTo(s * 18, 4, s * 8, 10); ctx.closePath(); ctx.stroke(); ctx.fill(); } _cnE(0, 0, 15, 15, '#1a1438'); _cnE(0, 0, 13, 13, '#7a68b0'); for (const s of [-1, 1]) { ctx.fillStyle = '#7a68b0'; ctx.beginPath(); ctx.moveTo(s * 4, -10); ctx.lineTo(s * 12, -23); ctx.lineTo(s * 12, -7); ctx.fill(); _cnE(s * 5, -2, 4.4, 4.8, '#fff6a0'); _cnE(s * 5, -1, 2, 2.6, '#1a1420'); } ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(-2, 11); ctx.lineTo(0, 6); ctx.lineTo(2, 11); ctx.lineTo(4, 6); ctx.fill(); }
+function canoeCrew(st) {
+  const e = st.eye, c = st.c, t = G.clock; if (!e) return; const d = c.z - e.z, s = CANOE.F / d, X = 480 + (c.x - e.x) * s, wy = canoeSurf(st, c.z), Yw = e.hy + (e.y - wy) * s, Y = e.hy + (e.y - c.y) * s, fall = st.zn.k === 'fall', S = s / 100; ctx.save();
+  // shadow or bow wave
+  const lift = c.y - wy; if (!fall) { _cnE(X, Yw + 8, 126 * S, 34 * S, `rgba(4,30,40,${lift > 0.1 ? 0.3 : 0.36})`); if (c.air <= 0 && st.tip <= 0) for (const sd of [-1, 1]) for (let i = 0; i < 9; i++) { const u = i / 8, w = 0.4 + 0.35 * Math.sin(t * 13 + i * 2.1 + sd), k = clamp(c.v / 12, 0.2, 1.5); _cnE(X + sd * (40 + u * 98) * S, Yw + (-74 + u * 116) * S, (13 + w * 12) * k * S, (6 + w * 6) * k * S, i & 1 ? 'rgba(255,255,255,0.92)' : 'rgba(216,246,252,0.75)'); } if (st.sprint && c.air <= 0) for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) { const u = (t * 3 + i * 0.2) % 1; _cnE(X + sd * (118 + u * 70) * S, Yw + (10 - Math.sin(u * 3.14) * 46) * S, 7 * (1 - u) + 2, 7 * (1 - u) + 2, 'rgba(255,255,255,0.85)'); } }
+  ctx.translate(X, Y + (fall ? Math.sin(t * 11) * 4 : 0) + c.sq * 8 * S); ctx.scale(S, S); const wob = c.wob > 0 ? Math.sin(c.wob * 16) * c.wob * 0.2 : 0; ctx.rotate(clamp(c.vx * 0.012, -0.14, 0.14) + wob + (c.air > 0 && !fall ? 0 : Math.sin(t * 1.9) * 0.012));
+  if (st.tip > 0) { canoeTipped(st, t); ctx.restore(); return; }
+  const tw = c.twirl > 0 ? Math.cos((1 - c.twirl) * (1 - c.twirl) * 12.57) : 1; if (c.twirl > 0) ctx.scale(Math.sign(tw) * Math.max(0.24, Math.abs(tw)), 1); const front = (tw < 0) || st.done;
+  if (c.safe > 0 && c.safe < 2.5 && c.wob <= 0 && Math.floor(t * 12) % 2 && c.twirl <= 0) ctx.globalAlpha = 0.72;
+  canoeHull(st, t);
+  // friends in the bow, the fruit between the two of them, the crown
+  st.pals.forEach((p, i) => { const x = [-19, 19, 0, -34, 34][i], y = [-70, -69, -92, -52, -52][i], n = st.t - p.t, h = n < 0.6 ? Math.sin(n / 0.6 * 3.14) * 90 : Math.max(0, Math.sin(t * 6 + i * 2)) * (c.air > 0.1 ? 14 : 3); ctx.save(); ctx.translate(x, y - h); CANOE_PALS[p.p](t + i); ctx.restore(); });
+  { const n = Math.min(17, Math.ceil(st.fruit / 9)); ctx.fillStyle = '#3a1e12'; ctx.beginPath(); ctx.ellipse(0, -10, 29, 13, 0, 0, 6.3); ctx.fill(); for (let i = 0; i < n; i++) { const r = i < 7 ? 0 : i < 13 ? 1 : 2, j = r === 0 ? i : r === 1 ? i - 7 : i - 13, m = [7, 6, 4][r], x = (j - (m - 1) / 2) * 8.4, y = -15 - r * 9 - Math.cos((j - (m - 1) / 2) * 0.5) * 4 - st.pop * 3; ctx.save(); ctx.translate(x, y); ctx.scale(0.78, 0.78); canoeFruit(ctx, ['mango', 'banana', 'berry', 'melon', 'star'][(i * 3) % 5], false, 0); ctx.restore(); } ctx.strokeStyle = '#2a160e'; ctx.lineWidth = 3; ctx.fillStyle = '#c08a4a'; ctx.beginPath(); ctx.moveTo(-31, -13); ctx.quadraticCurveTo(0, 0, 31, -13); ctx.lineTo(25, 12); ctx.quadraticCurveTo(0, 22, -25, 12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(90,50,24,0.7)'; ctx.lineWidth = 2; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 11, -9); ctx.lineTo(i * 9, 15); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-28, 0); ctx.quadraticCurveTo(0, 11, 28, 0); ctx.stroke(); }
+  if (st.crown && st.t - st.crown > 1.1) { ctx.save(); ctx.translate(0, -54); ctx.rotate(0.12); canoeCrown(ctx); ctx.restore(); }
+  for (const q of st.q) canoeSitter(st, q, t, front); ctx.globalAlpha = 1;
+  if (st.water > 0.02) { // water that came in, up to their waists
+    const k = clamp(st.water / 2.4, 0, 1), sl = clamp(c.vx * 1.4, -12, 12) + Math.sin(t * 5) * 4, wy = x => -2 - k * 44 + Math.sin(x * 0.07 + t * 7) * 2.6 + sl * x / 100; ctx.save(); ctx.beginPath(); ctx.moveTo(-100, -36); ctx.bezierCurveTo(-98, -6, -54, 16, 0, 26); ctx.bezierCurveTo(54, 16, 98, -6, 100, -36); ctx.lineTo(100, -90); ctx.lineTo(-100, -90); ctx.closePath(); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(-104, 60); for (let x = -104; x <= 104; x += 8) ctx.lineTo(x, wy(x)); ctx.lineTo(104, 60); ctx.closePath(); const g = ctx.createLinearGradient(0, -46, 0, 26); g.addColorStop(0, 'rgba(206,248,250,0.9)'); g.addColorStop(1, 'rgba(96,190,212,0.86)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4; ctx.beginPath(); for (let x = -104; x <= 104; x += 8) ctx.lineTo(x, wy(x)); ctx.stroke(); for (let i = 0; i < 7; i++) { const x = -78 + i * 26; _cnE(x, wy(x) + 9 + (i % 3) * 4, 5, 2.4, 'rgba(255,255,255,0.75)'); } ctx.restore();
+  }
+  ctx.restore();
+}
+function canoeTipped(st, t) { const u = 2 - st.tip; // over it goes, two hats in the water, then Cappy
+  const roll = clamp(u / 0.32, 0, 1), up = clamp((u - 1.05) / 0.5, 0, 1); if (u < 1.05) { ctx.save(); ctx.rotate(roll * 0.5 * (1 - roll) * 4); ctx.scale(1, 1 - roll * 1.72); ctx.translate(0, roll * 6); canoeHull(st, t, roll > 0.55); ctx.restore(); } else { ctx.save(); ctx.translate(0, -Math.sin(up * 3.14) * 120); ctx.rotate(up * 6.283); ctx.scale(1, 0.4 + 0.6 * up); canoeHull(st, t, up < 0.5); ctx.restore(); }
+  for (const q of st.q) { const sd = q.k ? 1 : -1, b = Math.sin(t * 7 + q.k * 2) * 6, back = clamp((u - 1.3) / 0.55, 0, 1); ctx.save(); ctx.translate(sd * (150 - back * 90), 10 + b - Math.sin(back * 3.14) * 120 - back * 14); ctx.scale(2.5, 2.5); canoeFront(q.k, q, { pose: back > 0 ? 'cheer' : 'swim', mood: back > 0 ? 'happy' : 'wow' }); ctx.restore(); if (back <= 0) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(sd * 150, 8, 46 + Math.sin(t * 6) * 5, 12, 0, 0, 6.3); ctx.stroke(); _cnE(sd * 150, 22, 44, 14, 'rgba(70,170,190,0.75)'); } }
+  if (u > 0.62) { const a = clamp((u - 0.62) / 0.3, 0, 1); ctx.save(); ctx.beginPath(); ctx.rect(-200, -300, 400, 326); ctx.clip(); ctx.translate(-8, 40 + (1 - a) * 90); ctx.scale(1.5, 1.5); canoeCappy(t, { swim: true }); ctx.restore(); }
+}
+// what is nearer than the canoe, spray on the lens, streaks when they sprint, and what leaps at them
+function canoeTop(st) {
+  const e = st.eye, c = st.c, t = G.clock; if (!e) return; if (!artPlain()) { st.clearX = canoePx(st, c.x, c.y, c.z)[0]; for (const q of st.nearQ || []) { ctx.save(); if (q.f === 0 && !q.a.s && q.a.k !== 'ring' && q.a.k !== 'canopy') { ctx.restore(); continue; } canoeOne(st, e, q, t); ctx.restore(); } st.clearX = undefined; }
+  const [X, Y] = canoePx(st, c.x, c.y, c.z);
+  for (const L of [st.C.O, st.D]) for (const o of L) { if ((o.k !== 'fish' && o.k !== 'bat') || !o.s || o.z < c.z - 6 || o.z > c.z + 12) continue; const sd = o.tg ? 1 : -1, hx = X + sd * 62, hy = Y - 100; let x, y, r = 0; const u = clamp(o.t / 1.05, 0, 1), bat = o.k === 'bat'; if (o.s === 'leap') { const x0 = X + sd * 400, y0 = bat ? 40 : Y + 30; x = x0 + (hx - x0) * u; y = bat ? y0 + (hy - y0) * u * u + Math.sin(t * 9) * 14 : y0 + (hy - y0) * u - Math.sin(u * 3.14) * 190; r = bat ? 0 : (u - 0.5) * 1.6 * -sd; } else if (o.s === 'off') { x = hx + sd * o.t * 760; y = hy - o.t * 620 + o.t * o.t * 500; r = o.t * 18; } else if (o.s === 'over') { x = hx - sd * o.t * 700; y = hy - 60 + o.t * o.t * 500; r = -sd * o.t * 5; } else continue; const z = 1.25 + (o.s === 'off' ? o.t * 2 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(-sd * z, z); ctx.rotate(bat && o.s === 'leap' ? 0 : r * -sd); (bat ? canoeBat : canoeFish)(t, u > 0.4 ? 0.9 : 0.2); ctx.restore(); }
+  const k = e && st.cam ? st.cam.b || 0 : 0, sp = Math.max(k * 0.6, st.zn.k === 'fall' ? 1 : 0); if (sp > 0.05 && !reduceMotion) { ctx.strokeStyle = `rgba(255,255,255,${0.34 * sp})`; ctx.lineCap = 'round'; for (let i = 0; i < 26; i++) { const a = i * 2.399 + 0.4, u = (t * 2.2 + i * 0.137) % 1, r0 = 210 + u * 420, x = 480 + Math.cos(a) * r0, y = 250 + Math.sin(a) * r0 * 0.7; ctx.lineWidth = 1 + u * 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(480 + Math.cos(a) * (r0 + 60 * u + 24), 250 + Math.sin(a) * (r0 + 60 * u + 24) * 0.7); ctx.stroke(); } }
+  if (st.white > 0) { ctx.fillStyle = `rgba(240,253,255,${clamp(st.white, 0, 1)})`; ctx.fillRect(0, 0, 960, 540); }
+}
 function canoeHud(st) {
-  const P = CANOE, cn = st.cn, big = hudBig(), play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.stats.fruit + '/' + st.stats.fruitAll;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.3, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    canoeFruit(x0 + 15 + tw + gap + icon / 2, cy + 1, 'mango', fs / 18, t);
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffe7a8', 'left', 'body');
-    timeX0 = x0;
-  }
-  if (!play) return;
-  const z = big ? 1.4 : 1;
-  // the job panels, bottom corners: Pip's on the left, Bo's on the right
-  for (const id of [0, 1]) {
-    const pad = id === st.paddler, pw = Math.round(262 * z), ph = Math.round(56 * z), py = H - ph - 8;
-    const px = id === 0 ? 10 : W - 10 - pw, cpuSeat = canoeQuiet(id);
-    ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    const gold = pad ? st.paddleGold : (st.bucketGold || st.oarGold || st.calmGold);
-    ctx.strokeStyle = gold ? C.gold : PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    text(NAMES[id] + (pad ? ' paddles' : ' bails') + (cpuSeat ? ' (computer)' : ''), px + 12 * z, py + 14 * z, 15 * z, PCOL[id], 'left');
-    if (pad) {
-      if (!cpuSeat) text((canoeKey(id, 'lr') + ' paddle · ' + canoeKey(id, 'down') + ' slow').replace(/stick /g, ''), px + pw - 10 * z, py + 14 * z, 11.5 * z, '#d9d3ef', 'right', 'body');
-      // the stroke beat: fills after each stroke; the next stroke on the other side in the gold part is a Swish
-      const bx = px + 12 * z, bw = pw - 24 * z - 64 * z, by = py + 30 * z, bh = 15 * z;
-      const since = G.time - cn.lastT, f = clamp(since / P.goodMax, 0, 1), g0 = P.goodMin / P.goodMax;
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, bw, bh, bh / 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,197,61,0.35)'; rr(bx + bw * g0, by, bw * (1 - g0), bh, bh / 2); ctx.fill();
-      const ready = since >= P.goodMin && since <= P.goodMax;
-      if (bw * f >= bh) { ctx.fillStyle = ready ? C.gold : '#ffffff'; rr(bx, by, bw * f, bh, bh / 2); ctx.fill(); }
-      const nextKey = cn.lastSide > 0 ? canoeKey(id, 'left') : canoeKey(id, 'right');
-      text(since > P.goodMax ? 'paddle!' : 'next: ' + (cpuSeat ? (cn.lastSide > 0 ? '◀' : '▶') : nextKey), bx + 8 * z, by + bh / 2 + 0.5, 10.5 * z, bw * f > 70 * z ? '#3a2a40' : '#ffffff', 'left', 'body');
-      const tx = bx + bw + 6 * z, tw2 = 56 * z;
-      ctx.fillStyle = cn.streak >= 2 ? C.gold : 'rgba(255,197,61,0.3)'; rr(tx, by - 2 * z, tw2, bh + 4 * z, (bh + 4 * z) / 2); ctx.fill();
-      text(cn.streak >= 2 ? 'Swish x' + cn.streak : 'Swish', tx + tw2 / 2, by + bh / 2 + 0.5, (cn.streak >= 10 ? 9.5 : 11) * z, cn.streak >= 2 ? C.ink : '#ffe7a8', 'center', 'body');
-    } else {
-      if (!cpuSeat) text(canoeKey(id, 'act') + ' bail · ' + canoeKey(id, 'lr') + ' aim · ' + canoeKey(id, 'poke') + ' poke', px + pw - 10 * z, py + 14 * z, 11.5 * z, '#d9d3ef', 'right', 'body');
-      // the water in the canoe, and the bucket
-      const bx = px + 12 * z, bw = pw - 24 * z - 50 * z, by = py + 30 * z, bh = 15 * z, wf = clamp(cn.water / 100, 0, 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(bx, by, bw, bh, bh / 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,120,120,0.3)'; rr(bx + bw * 0.75, by, bw * 0.25, bh, bh / 2); ctx.fill();
-      if (bw * wf >= bh) { ctx.fillStyle = wf > 0.75 ? (Math.sin(t * 12) > 0 ? '#ff8a8a' : '#5ab8e0') : '#5ab8e0'; rr(bx, by, bw * wf, bh, bh / 2); ctx.fill(); }
-      text('water ' + Math.round(cn.water) + '%', bx + 8 * z, by + bh / 2 + 0.5, 10.5 * z, '#ffffff', 'left', 'body');
-      const full = cn.dip >= canoeGoldAt(st), cx = bx + bw + 25 * z, cy = by + bh / 2;
-      ctx.fillStyle = full ? (Math.sin(t * 14) > -0.3 ? C.gold : '#ffe39a') : 'rgba(255,255,255,0.2)'; rr(cx - 23 * z, cy - 11 * z, 46 * z, 22 * z, 7 * z); ctx.fill();
-      ctx.fillStyle = '#5ab8e0'; const fh = 16 * z * cn.dip; if (fh > 2) { rr(cx - 19 * z, cy + 8 * z - fh, 38 * z, fh, 4 * z); ctx.fill(); }
-      // the button is 46 px wide; shrink the word if it would come within 6 px of its edges
-      const sw = full ? 'SCOOP' : 'fill'; let sfs = (full ? 10 : 10.5) * z;
-      ctx.font = '700 ' + sfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const smw = ctx.measureText(sw).width; if (smw > 32 * z) sfs *= 32 * z / smw;
-      text(sw, cx, cy + 0.5, sfs, full ? C.ink : '#ffffff', 'center', 'body');
-    }
-  }
-  // the message line (gold help): between the level pill and the clock when it fits, else lower down
-  const font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let signY = big ? 92 : 80;
-  if (st.msg) {
-    let fs = big ? 20 : 14;
-    const h = big ? 32 : 26;
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 40, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = signY; signY += h + 6;
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
-    }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  // the river sign: a wooden board along the top
-  if (st.sign && G.introT <= 0) {
-    const s = canoeSignText(st, st.sign.text);
-    let fs = big ? 19 : 14;
-    ctx.font = font(fs);
-    let w = ctx.measureText(s).width + 34;
-    while (w > W - 30 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(s).width + 34; }
-    const h = fs + 14, a = clamp(Math.min(st.sign.t / 0.25, (st.sign.life - st.sign.t) / 0.4), 0, 1);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#c08a4e'; rr(W / 2 - w / 2, signY, w, h, 8); ctx.fill();
-    ctx.strokeStyle = '#6a4626'; ctx.lineWidth = 2.5; rr(W / 2 - w / 2, signY, w, h, 8); ctx.stroke();
-    text(s, W / 2, signY + h / 2 + 0.5, fs, '#2e1c0c', 'center', 'body');
-    ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0 || cn.state !== 'go') return;
-  // prompts: the bailer's above the canoe, the paddler's below it. A hint bubble replaces that player's prompt
-  const fs = 14 * z, Pd = st.paddler, Bl = st.bailer, nd = canoeNeeds(st), y0 = canoeSY(st, cn.d);
-  const panelTop = H - Math.round(56 * z) - 16;
-  const box = (id, str, col, pulse, bubble) => {
-    if (canoeQuiet(id)) return;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 13 * z;
-    let x = cn.x - w / 2, y;
-    if (id === Bl) y = y0 - P.half - 34 * z - h; else y = y0 + P.half + 10;
-    x = clamp(x, 4, W - w - 4); y = clamp(y, big ? 96 : 84, panelTop - h);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = bubble ? '#ffffff' : 'rgba(28,26,54,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = bubble ? PCOL[id] : col; ctx.lineWidth = 2.5; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, bubble ? C.ink : col, 'center', 'body');
-    ctx.restore();
-  };
-  // the paddler
-  if (st.hints[Pd]) box(Pd, st.hints[Pd].text, C.ink, false, true);
-  else if (cn.beached) box(Pd, 'Paddle away! ' + canoeKey(Pd, cn.beached.dir < 0 ? 'left' : 'right'), C.gold, true);
-  else if (cn.atJam && cn.v < 5) {
-    const jm = cn.atJam, lx = nd.laneX, free = !jm.pieces.some(pc => !pc.gone && pc.x1 > lx - P.beam && pc.x0 < lx + P.beam);
-    box(Pd, free && Math.abs(lx - cn.x) > 12 ? 'Steer to the gap ' + canoeKey(Pd, lx < cn.x ? 'left' : 'right') : 'Wait for ' + NAMES[Bl] + ' to poke', '#ffe7a8', false);
-  } else if (nd.rapidsAhead && cn.water > 60) box(Pd, 'Slow down ' + canoeKey(Pd, 'down') + ' so less splashes in', '#d8f0ff', true);
-  else {
-    const e = nd.laneX - cn.x;
-    if (Math.abs(e) > 70) box(Pd, (e < 0 ? canoeKey(Pd, 'left') + ' Steer left' : 'Steer right ' + canoeKey(Pd, 'right')), '#ffe7a8', false);
-  }
-  // the bailer
-  if (st.hints[Bl]) box(Bl, st.hints[Bl].text, C.ink, false, true);
-  else if (cn.water > 60) box(Bl, (cn.dip >= canoeGoldAt(st) ? 'Scoop now! ' : 'Bail! ') + canoeKey(Bl, 'act'), cn.water > 80 ? '#ff9a9a' : '#bfefff', cn.dip >= canoeGoldAt(st));
-  else if (nd.poke && nd.poke.far < 230) {
-    const pk = nd.poke;
-    if (pk.aimed && pk.reachable) box(Bl, 'Poke it! ' + canoeKey(Bl, 'poke'), C.gold, true);
-    else if (!pk.aimed) box(Bl, 'Aim ' + (pk.notch < cn.aim ? canoeKey(Bl, 'left') : canoeKey(Bl, 'right')) + (pk.kind === 'fruit' ? ' at the fruit' : ' at it'), '#ffe7a8', false);
-  } else if (cn.water > 25 && cn.dip >= canoeGoldAt(st)) box(Bl, 'Scoop! ' + canoeKey(Bl, 'act'), '#bfefff', false);
+  HUD.count(0, c => { c.save(); c.scale(0.92, 0.92); PICKUP_ART.mango(c, 0); c.restore(); }, st.fruit, 0); if (G.mode !== 'play' || st.done || st.tip > 0) return; const c = st.c, C0 = st.C, at = k => { const [X, Y] = canoePx(st, c.x, c.y, c.z); return { at: [X + (k ? 84 : -84), Y - 128] }; }, [a, b] = st.q;
+  if (st.t > 0.6 && c.z < 74) { if (!a.moved || c.z < 40) HUD.prompt(0, ['left', 'right'], 'Paddle', at(0)); if (!b.moved || c.z < 40) HUD.prompt(1, ['left', 'right'], 'Paddle', at(1)); }
+  const near = C0.O.filter(o => o.z > c.z - 1 && o.z < c.z + 26), low = near.find(o => o.k === 'low' && !o.done); st.lows = st.lows || 0; if (low && low.z - c.z < 20 && c.z < C0.Z[2].z) for (const q of st.q) { const x = canoeSeat(st, q.k); if (x > low.x0 && x < low.x1) HUD.prompt(q.k, 'down', 'Duck!', at(q.k)); }
+  if (c.z < C0.Z[3].z) for (const o of near) { const dz = o.z - c.z; if (o.k === 'croc' && o.s === 'swim' && dz < 11 || o.k === 'log' && o.s !== 'off' && dz < 9 && Math.abs(o.x - c.x) < 3.4) HUD.prompt(o.x < c.x ? 0 : 1, 'act', o.k === 'croc' ? 'Bop his nose' : 'Push it off', at(o.x < c.x ? 0 : 1)); if (o.k === 'fish' && o.s === 'leap') HUD.prompt(o.tg, 'act', 'Swat it', at(o.tg)); if (o.k === 'reef' && dz > -1) for (const k of [0, 1]) HUD.prompt(k, 'jump', 'Forward!', at(k)); }
+  const kick = C0.O.find(o => o.k === 'reef' && o.z > c.z && o.z < c.z + 40); if (kick && c.z < C0.Z[3].z) for (const k of [0, 1]) HUD.prompt(k, 'jump', 'Forward!', at(k));
+  if (st.water > 0.7 && st.scoopTold !== 2 && !(st.king && (st.king.s === 'aim' || st.king.s === 'lunge'))) { for (const q of st.q) if (!q.moved2) HUD.prompt(q.k, 'down', 'Scoop it out', at(q.k)); if (a.moved2 && b.moved2) st.scoopTold = 2; }
+  const kg = st.king; if (kg && (kg.s === 'aim' || kg.s === 'lunge')) { for (const k of [0, 1]) if (kg.big || (kg.side < 0) === (k === 0)) HUD.prompt(k, 'act', kg.big ? 'Together!' : 'Bop his nose', at(k)); } if (kg && kg.s === 'wave' || st.D.some(o => o.k === 'wave' && !o.s)) for (const k of [0, 1]) HUD.prompt(k, 'jump', 'Forward!', at(k));
 }
-
-/* ---------- sounds ---------- */
-Sfx.extra.canoeStroke = function (p) { this.tone(300 * p, 0.12, 'sine', 0.04, 160 * p); };
-Sfx.extra.canoeSwish = function (p) { this.tone(420 * p, 0.14, 'sine', 0.05, 200 * p); this.tone(1400, 0.08, 'triangle', 0.015, 900, 0.03); };
-Sfx.extra.canoeSplish = function (p) { this.tone(600 * p, 0.05, 'sine', 0.025, 420 * p); };
-Sfx.extra.canoeScoop = function (p) { this.tone(260 * p, 0.12, 'triangle', 0.05, 520 * p); this.tone(900 * p, 0.12, 'sine', 0.025, 400 * p, 0.08); };
-Sfx.extra.canoeSplash = function () { this.tone(800, 0.12, 'sine', 0.02, 300); };
-Sfx.extra.canoeAim = function (p) { this.tone(700 * p, 0.04, 'triangle', 0.02); };
-Sfx.extra.canoeJab = function (p) { this.tone(500 * p, 0.07, 'triangle', 0.03, 800 * p); };
-Sfx.extra.canoePoke = function (p) { this.tone(240 * p, 0.1, 'triangle', 0.05, 480 * p); this.tone(720 * p, 0.08, 'sine', 0.03, null, 0.06); };
-Sfx.extra.canoeClunk = function (p) { this.tone(160 * p, 0.14, 'square', 0.04, 90 * p); [523, 659].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.04, null, 0.08 + i * 0.06)); };
-Sfx.extra.canoeThud = function () { this.tone(120, 0.15, 'triangle', 0.07, 70); };
-Sfx.extra.canoeBonk = function () { this.tone(300, 0.1, 'square', 0.035, 150); this.tone(140, 0.15, 'triangle', 0.06, 90, 0.02); };
-Sfx.extra.canoeBump = function () { this.tone(200, 0.2, 'sine', 0.07, 420); this.tone(100, 0.15, 'triangle', 0.05, 70); };
-Sfx.extra.canoePush = function (p) { this.tone(260 * p, 0.12, 'triangle', 0.05, 520 * p); };
-Sfx.extra.canoeFruit = function (p) { [784, 988, 1175].forEach((f, i) => this.tone(f * p, 0.07, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.canoeFlag = function () { this.tone(1500, 0.06, 'sine', 0.03, 2200); this.tone(1700, 0.06, 'sine', 0.03, 2400, 0.09); [523, 659, 784].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.04, null, 0.15 + i * 0.06)); };
-Sfx.extra.canoeGlug = function () { [400, 330, 260, 200].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.06, f * 0.7, i * 0.13)); };
-Sfx.extra.canoeTip = function () { this.tone(220, 0.3, 'sine', 0.06, 660); this.tone(900, 0.3, 'sawtooth', 0.015, 300, 0.1); };
-Sfx.extra.canoeWhoosh = function () { this.tone(900, 1.1, 'sawtooth', 0.018, 120); this.tone(600, 0.9, 'sine', 0.04, 160, 0.1); };
-Sfx.extra.canoeBigSplash = function () { this.tone(140, 0.4, 'triangle', 0.08, 60); this.tone(1200, 0.4, 'sawtooth', 0.02, 200, 0.02); };
-Sfx.extra.canoeSwap = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.canoeHop = function (p) { this.tone(420 * p, 0.1, 'sine', 0.05, 700 * p); };
-Sfx.extra.canoeHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.canoeCheer = function () { [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.canoeParty = function () { [392, 494, 587, 784, 988, 784, 988, 1175].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.055, null, i * 0.09)); this.tone(1568, 0.5, 'sine', 0.04, null, 0.75); };

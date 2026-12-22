@@ -1,106 +1,127 @@
-/* Pip & Bo - Computer partner brain for 17-1 Temple Doors (mode 'temple'). */
+/* Pip & Bo - Computer partner: 17-1 Temple Doors (js/levels/world17/temple-doors.js). It offers to hold the stones; a
+   person who is already holding one gets the computer to go instead. It stands still when an idol looks. */
 'use strict';
 
-/* 17-1 Temple Doors. Stone doors open while a pressure plate is held and slide down slowly when it's let go. The brain
-   plays the job the mode's own plan gives it (templePlan: the same jobs the hint chips and Mango show), worked out
-   from where both players stand, so roles swap naturally and it never cares who started:
-   - hold:  walk onto the plate and stand still on it (bubble "Go! I've got the plate!" when the person waits).
-   - wait:  stand by the door until the plan says it's open enough to run.
-   - cross: run through (the map treats a door that is too low to pass as stone, so it never runs into a shut one).
-   - via:   stand on a plate until its door is fully up, then run, but only while the door's time left beats the run
-            (Room 3's far star plate); otherwise back onto the plate.
-   - press: walk onto the next glyph plate of the Sun Door and stand there until it counts.
-   - back:  hold ▼ to go back up to the balcony (Room 4: one on each side).  drop: walk off the balcony.  exit: in.
-   Room 2 with a person running: it waits a second on the first plate ("Ready...") before hopping ("GO! Dash!").
-   In the exit it stands still (never hops about on a partner who is in it too). If the level says its job can't be
-   reached from where it fell (m.pl[id].lost), it holds ▼ back to its torch.
-   With a person partner who doesn't do their part (not on the plate), it says what to do now and then. It needs the
-   partner for every door, so it can't clear a room alone. Skill only changes how soon it reacts. */
 (() => {
-  function say(st, p, text, gap = 7) {
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap) return;
-    st.saidT = G.time; cpuSay(p, text, 2);
+  const N = q => cpuCx(q) / T, feet = q => cpuFeet(q), tap = p => !CPU.last[p.id].jump;
+  const plate = (l, x) => G.level.plates.find(p => p.letter === l && p.x === x);
+  const onPl = (q, pl) => q.alive && rectHit(q, pl.x * T + 3, pl.y * T + 18, T - 6, 12);
+  const standRow = (c, near) => { let b = null; for (let r = 8; r < 42; r++) { const ch = tile(c, r + 1); if ('#%='.includes(ch) && !'#%'.includes(tile(c, r)) && (b === null || Math.abs(r - near) < Math.abs(b - near))) b = r; } return b; };
+  function go(st, p, x, row, tol = 5) {
+    const at = N(p), near = Math.round(feet(p) / T) - 1; let w = st.way;
+    if (Math.abs(x - at) <= 13) { st.way = null; return cpuNav(st, p, x * T, (row + 1) * T, { tol }); }
+    const d = Math.sign(x - at);
+    if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 13) { w = null; for (let k = 11; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = standRow(q, near); if (r !== null && Math.abs(r - near) < 5) w = { x: q + 0.5, r, d }; } st.way = w || (w = { x, r: row, d }); }
+    return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol });
   }
-  // the map for walking (the level's own: a door too low to get under is stone)
-  const navOpts = (m, tol) => Object.assign({ tol: tol || 5 }, templeNavOpts(m));
-  const go = (st, p, m, x, feet, tol) => cpuNav(st, p, x, feet, navOpts(m, tol));
-  // a 1-tile moat between two door columns: run at it and tap jump at the edge (no high jump into a door's slab)
-  function hop(st, p, m, j) {
-    const A = m.doorBy.A, B = m.doorBy.B, cx = templeCx(p), dir = j.x > cx ? 1 : -1;
-    if (!A || !B || !p.grounded && !st.hopT) return null;
-    const x0 = Math.min(A.x, B.x) - 50, x1 = Math.max(A.x, B.x) + T + 50;
-    if (cx < x0 || cx > x1 || Math.abs(p.y + p.h - (A.top + A.h)) > 40) { st.hopT = 0; return null; }
-    const mx = (A.cx + B.cx) / 2, edge = (mx - cx) * dir;   // distance to the moat's middle, ahead
-    if (edge < -T) return null;                            // over it already: walk on
-    const out = { left: dir < 0, right: dir > 0 };
-    if (p.grounded) {
-      st.hopT = 0;
-      if (edge < 30 && edge > 2 && (Math.abs(p.vx) > 120 || edge < 14)) { out.jump = !CPU.last[p.id].jump; st.hopT = 0.01; }
-    } else { st.hopT += DT; out.jump = st.hopT < 0.09; }
+  const hold = (st, p, pl) => go(st, p, pl.x + 0.5, pl.y, 4);
+  // one holds on this side while the other goes through, then the same from the far side
+  function pair(st, p, o, dt, info, k) {
+    const L = G.level, row = k.row || 23, past = q => N(q) > k.past, me = past(p), them = !o.alive || past(o), near = plate(k.l, k.near), far = plate(k.l, k.far), open = L.sw[k.sw].on;
+    if (me && !them) { if (cpuFor(st, 'far' + k.l, onPl(p, far), dt) > 0.4) cpuSay(p, 'Come on through!', 1.6); return hold(st, p, far); }
+    if (!me && them) { if (open) return go(st, p, k.past + 1.2, row, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the stone!', 2); return go(st, p, k.wait, row, 6); }
+    cpuFor(st, 'ask', false, dt);
+    st.crossT = onPl(o, near) ? 1.5 : (st.crossT || 0) - dt;
+    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) return open ? go(st, p, k.past + 1.2, row, 8) : go(st, p, k.wait, row, 6);
+    if (cpuFor(st, 'near' + k.l, onPl(p, near), dt) > 0.7) cpuSay(p, 'Go! I’ll hold it.', 2);
+    return hold(st, p, near);
+  }
+  // over a row of movers (lily pads, slabs) from one shore (x0) to the other (x1): run, jump at each edge, land in the middle
+  function hops(st, p, list, x0, x1, row, wait) {
+    const out = {}, cx = cpuCx(p), m = p.onMover, on = m && list.includes(m), next = list.find(q => q.x + q.w / 2 > cx + 30), aim = next ? next.x + next.w / 2 : x1 * T + 24;
+    if (p.grounded) st.aim = aim;
+    if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, st.aim || aim, 6); return out; }
+    if (!on && cx < x0 * T - 80) return go(st, p, x0 - 1.4, row, 8);
+    const edge = on ? m.x + m.w : x0 * T; if (wait && !on) { cpuSteer(out, p, x0 * T - 44, 6); return out; }
+    out.right = true; if (p.x + p.w > edge - 9) out.jump = tap(p); return out;
+  }
+  // run for it: over blocks and holes
+  function run(p, stop = 1e9) {
+    const out = { right: cpuCx(p) < stop - 4, left: cpuCx(p) > stop + 8 }; if (!p.grounded) { out.jump = p.vy < 0; return out; }
+    if (!out.right) return out; const row = Math.round(feet(p) / T) - 1, a = Math.floor((p.x + p.w + 18) / T); if ('#%'.includes(tile(a, row))) out.jump = tap(p); return out;
+  }
+
+  // an idol that looks (or is about to): stand still
+  const watched = p => { const x = N(p), q = G.mst.idol.find(q => x > q.a - 0.4 && x < q.b + 0.4 && feet(p) > 15 * T && feet(p) < 25 * T); return q && q.t > 2.02 && q.t < 3.62 ? q : null; };
+  const jumpy = p => { const x = N(p), q = G.mst.idol.find(q => x > q.a - 1 && x < q.b + 0.4); return q && q.t > 1.35; };
+
+  function eyes(st, p, o, dt, info, back) {
+    if (watched(p)) { if (p.grounded) { cpuSay(p, 'Freeze!', 1); return {}; } }
+    const L = G.level; let out;
+    if (back <= 65.3) out = N(p) < 48 && N(o) < 48 && back < 38 ? null : pair(st, p, o, dt, info, { l: 'b', sw: 'B', near: 60, far: 67, wait: 62.6, past: 65.3 });
+    else if (back <= 85.2) {
+      const lo = plate('c', 72), hi = plate('c', 79), all = L.sw.C.on, me = N(p) > 85.2;
+      if (me) out = hold(st, p, plate('j', 87));
+      else if (all) out = go(st, p, 89, 23, 8);
+      else if (N(o) > 85.2) out = go(st, p, 82.6, 23, 6);
+      else { const up = onPl(o, hi) ? false : onPl(o, lo) ? true : st.up === undefined ? p.id === 0 : st.up; st.up = up; if (cpuFor(st, 'c', onPl(p, up ? hi : lo), dt) > 1) cpuSay(p, up ? 'You take the low one!' : 'You take the high one!', 2); out = hold(st, p, up ? hi : lo); }
+    } else out = go(st, p, 99.4, 23, 8);
+    if (out && out.jump && jumpy(p) && p.grounded) out.jump = false;
     return out;
   }
 
+  function slabs(st, p, o, dt, info, back) {
+    const M = G.mst, i = back < 117 ? 0 : 1, near = plate('d', [100, 119][i]), far = plate('d', [119, 139][i]), x0 = [102, 122][i], x1 = [117, 138][i], over = q => q.alive && N(q) > x1 && feet(q) < 24.5 * T, list = M.slab.slice(i * 3, i * 3 + 3), me = over(p), them = over(o);
+    if (me && !them) { if (onPl(p, far)) cpuSay(p, 'It’s still. Come over!', 2); return hold(st, p, far); }
+    const b = M.blade && M.blade[i], calm = M.held || (b && b.a < -0.55 && b.v < 0);
+    if (them || (!info.partnerCpu ? onPl(o, near) : p.id === 0) || p.onMover) { if (p.grounded && !p.onMover && !calm && N(p) > x0 - 3) { st.cw = (st.cw || 0) + dt; if (st.cw < 6) return hops(st, p, list, x0, x1, 23, true); } else st.cw = 0; return hops(st, p, list, x0, x1, 23); }
+    if (onPl(p, near)) cpuSay(p, 'Go! I’ll hold it still.', 2.4);
+    return hold(st, p, near);
+  }
+
+  function well(st, p, o, dt, info) {
+    const M = G.mst, L = G.level, out = {}, f = feet(p), cx = cpuCx(p);
+    if (M.trap === 'set' || M.trap === 'grab') return go(st, p, p.id ? 151.4 : 148.8, 23, 6);
+    if (M.trap === 'fall') return out;
+    if (M.trap === 'disc') { if (f > 24 * T + 6 || M.disc.off) return f > 24 * T + 6 ? up(st, p, 27, 24, -1) : out; cpuSteer(out, p, (p.id ? 151.2 : 149) * T, 6); if (cpuFor(st, 'dsc', M.disc.on[p.id] && !M.disc.on[o.id], dt) > 2) cpuSay(p, 'Hop on!', 2); return out; }
+    if (M.trap === 'geyser') { if (M.up || f <= 16 * T + 2) { out.right = true; if (p.onMover && cx > 152 * T) out.jump = tap(p); } return out; }
+    // climbing
+    const L0 = st.lv || (st.lv = [0, 0]), lev = q => { const n = feet(q) > 36 * T + 3 ? 0 : feet(q) > 30 * T + 3 ? 1 : feet(q) > 24 * T + 3 ? 2 : 3; if (q.grounded || n < L0[q.id]) L0[q.id] = n; return L0[q.id]; }, me = lev(p), them = o.alive ? lev(o) : me;
+    if (me === 3) { cpuSteer(out, p, 144.6 * T, 8); return out; }
+    if (me === 2 && them > 1) return up(st, p, 27, 24, -1);
+    const K = [{ l: 'h', sw: 'I', r: 36, pk: 39 }, { l: 'i', sw: 'K', r: 30, pk: 33 }], k = K[Math.min(1, me)], low = k.l === 'h' ? plate('h', 145) : plate('i', 145);
+    // the hatch under them is still open: wait on this side of it
+    if (me && f <= K[me - 1].r * T + 4 && L.sw[K[me - 1].sw].on && them >= me) { cpuSteer(out, p, (cx > 150 * T ? 152.7 : 147.1) * T, 5); return out; }
+    if (them > me) return L.sw[k.sw].on || feet(p) > k.pk * T + 4 ? up(st, p, k.pk, k.r, 1, L.sw[k.sw].on) : cpuFor(st, 'shut', true, dt) > 2.4 ? (cpuSay(p, 'Hold the hatch!', 2), out) : out;
+    if (me === 2 || them < me) { const j = K[me - 1], hi = plate(j.l, 154); if (onPl(p, hi)) cpuSay(p, 'Quick, up you come!', 2); return hold(st, p, hi); }
+    if (onPl(o, low) && !onPl(p, low) || (info.partnerCpu && p.id === 0)) return up(st, p, k.pk, k.r, 1, L.sw[k.sw].on);
+    if (onPl(p, low)) cpuSay(p, 'Climb! I’ve got the hatch.', 2.4); return hold(st, p, low);
+  }
+  // up onto the plank, then up beside the edge of the hole and over it (side: 1 right, -1 left)
+  function up(st, p, pk, top, side, open = true) {
+    const out = {}, f = feet(p), x = (side > 0 ? 151.55 : 148.45) * T;
+    if (f <= top * T + 3) { out[side > 0 ? 'right' : 'left'] = true; return out; }
+    if (f > pk * T + 4) { if (p.grounded) { cpuSteer(out, p, 150 * T, 14); if (Math.abs(cpuCx(p) - 150 * T) < 36) out.jump = tap(p); } else { out.jump = p.vy < 0; cpuSteer(out, p, 150 * T, 10); } return out; }
+    if (p.grounded) { cpuSteer(out, p, x, 4); if (Math.abs(cpuCx(p) - x) < 7 && open) out.jump = tap(p); return out; }
+    out.jump = p.vy < 0; if (f < (top + 1) * T + 16) out[side > 0 ? 'right' : 'left'] = true; else cpuSteer(out, p, x, 4); return out;   // (not before its head is through the hole)
+  }
+
+  function roof(st, p, o, dt, info) {
+    const M = G.mst, L = G.level, x = N(p), k = M.k;
+    if (M.chase === 'gold') { const d = L.door; return go(st, p, (d.x + d.w / 2 + (p.id ? 9 : -9)) / T, 15, 4); }
+    if (M.chase === 'caught') return {};
+    if (k === 0) {
+      if (L.sw.S.on || x > 180) return run(p, 183 * T);
+      const lo = plate('e', 177), hi = plate('e', 174), top = info.partnerCpu ? p.id === 0 : onPl(o, hi) ? false : onPl(o, lo) ? true : st.top === undefined ? p.id === 0 : st.top; st.top = top;
+      if (x < 171.4) return run(p, 172 * T); if (onPl(p, top ? hi : lo)) cpuSay(p, top ? 'The low stone! Quick!' : 'Get the high one!', 2); return top && feet(p) > 13 * T + 3 ? climbTo(st, p, 174.5) : hold(st, p, top ? hi : lo);
+    }
+    if (k === 1) { if (x > 194.6 && N(o) > 194.6) return run(p, 202.4 * T); return pair(st, p, o, dt, info, { l: 'f', sw: 'W', near: 183, far: 196, wait: 185.2, past: 194.6, row: 15 }); }
+    if (k === 2) { if (x < 203.4 && N(o) < 200) return run(p, 202.4 * T); const out = run(p, 217.5 * T), a = Math.floor((p.x + p.w + 6) / T); if (p.grounded && a >= 204 && a < 215 && tile(a, 16) === '.') out.jump = tap(p); return out; }
+    const a = plate('g', 222), b = plate('g', 229), mine = info.partnerCpu ? (p.id ? b : a) : onPl(o, a) ? b : onPl(o, b) ? a : st.g || (x > N(o) ? b : a); st.g = mine; if (onPl(p, mine)) cpuSay(p, 'Stand on the other sun!', 2); return hold(st, p, mine);
+  }
+  function climbTo(st, p, x) { const out = {}; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, x * T, 6); return out; } cpuSteer(out, p, x * T, 6); if (Math.abs(cpuCx(p) - x * T) < 14) out.jump = tap(p); return out; }
+
   cpuBrain('temple', {
-    reset(st) { st.viaGo = null; st.saidT = null; st.lastId = ''; st.hopWait = null; },
     think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.doors || info.intro || m.phase !== 'play' || !p.alive) return {};
-      const plan = templePlan(m), j = plan.jobs[p.id], oj = plan.jobs[o.id];
-      if (!j) return {};
-      // a short pause when the job changes (a person's reaction time; less on hard)
-      if (plan.id !== st.lastId) { st.lastId = plan.id; st.lagT = 0.1 + (1 - info.skill) * 0.35; st.viaGo = null; }
-      if (st.lagT > 0) { st.lagT -= dt; if (j.k !== 'cross') return {}; }
-      // nagging a person who isn't doing their part (1-player only: cpuSay is quiet otherwise)
-      if (!info.partnerCpu && o.alive && oj) {
-        const late = cpuFor(st, 'pLate', oj.k === 'hold' && oj.plate && !oj.plate.by[o.id] && (j.k === 'wait' || j.k === 'via'), dt);
-        if (late > 4) say(st, p, oj.plate.seq ? 'Stand on the ' + TEMPLE_GLYPH[oj.plate.seq].word + ' plate!' : 'Stand on the plate, ' + NAMES[o.id] + '!', 9);
-        const pOk = cpuFor(st, 'pOk', j.k === 'hold' && j.plate && j.plate.by[p.id] && oj.k === 'wait', dt);
-        if (pOk > 2.5) say(st, p, 'Go! I\'ve got the plate!', 10);
-        const pr = cpuFor(st, 'pPress', oj.k === 'press' && j.k !== 'press', dt);
-        if (pr > 6) say(st, p, 'Your turn: the ' + TEMPLE_GLYPH[oj.plate.seq].word + ' plate!', 10);
-        if (m.shout && m.shout.id === o.id && G.time - (st.shoutSeen || -9) > 3 && m.roomT - m.shout.t < 0.3) { st.shoutSeen = G.time; say(st, p, j.k === 'hold' ? 'I\'m holding it!' : 'On my way!', 3); }
-      }
-      // fell somewhere it can't get back from to its job: hold ▼ back to the torch
-      if (m.pl[p.id].lost) return { down: true };
-      switch (j.k) {
-        case 'hold': case 'press': {
-          const pl = j.plate;
-          if (pl.by[p.id]) { st.hopWait = null; return {}; }
-          // Room 2, with a person running: before hopping to the second plate (which starts the first door closing),
-          // a short "Ready... GO!" so they know when to dash
-          if (m.logic === 'relay' && m.relay === 'second' && !info.partnerCpu && m.plates.some(q => q.by[p.id] && q !== pl)) {
-            if (st.hopWait == null) st.hopWait = 1.0;
-            if (st.hopWait > 0) { st.hopWait -= dt; say(st, p, 'Ready...', 0); return {}; }
-            say(st, p, 'GO! Dash!', 0);
-          } else st.hopWait = null;
-          return go(st, p, m, pl.x, pl.feet, 4);
-        }
-        case 'wait': case 'idle': {
-          const out = go(st, p, m, j.x, j.feet, 8);
-          return st.nav && st.nav.status === 'arrived' ? {} : out;
-        }
-        case 'via': {
-          const d = j.door, pl = j.plate;
-          const need = Math.abs(templeCx(p) - d.cx) / 190 + 0.5;
-          if (st.viaGo !== plan.id) {
-            if (pl.by[p.id] && d.cover <= 4) st.viaGo = plan.id;
-            else if (!pl.by[p.id] && !d.want && templePassable(d) && templeTimeLeft(m, d) > need + (j.minLeft ? 0.3 : 0)) st.viaGo = plan.id;
-          } else if (!d.want && templeTimeLeft(m, d) < need - 0.6 && Math.abs(templeCx(p) - d.cx) > 50) st.viaGo = null;
-          if (st.viaGo === plan.id) return go(st, p, m, j.x, j.feet, 8);
-          if (pl.by[p.id]) return {};
-          return go(st, p, m, pl.x, pl.feet, 4);
-        }
-        case 'cross': case 'exit': case 'drop': {
-          // already standing in the exit: stay put (never hop about on a partner who is in it too)
-          if (j.k === 'exit' && m.exit && p.grounded && templeCx(p) > m.exit.x + 5 && templeCx(p) < m.exit.x + m.exit.w - 5) return {};
-          // Room 2's moat inside the low tunnel (a door slab may be coming down over it): run and hop it with a short tap
-          const moat = m.logic === 'relay' && hop(st, p, m, j);
-          if (moat) return moat;
-          return go(st, p, m, j.x, j.feet, j.k === 'exit' ? 4 : 10);
-        }
-        case 'back': return { down: true };
-      }
-      return {};
+      if (!p.alive) return {};
+      const M = G.mst, x = N(p), ox = o.alive ? N(o) : st.ox || x, back = Math.min(x, ox); st.ox = ox;
+      if (M.chase !== 'sleep') { if (x < 153.4) return { right: true, jump: p.onMover && x > 152 ? tap(p) : p.vy < 0 }; return roof(st, p, o, dt, info) || {}; }
+      if (M.trap !== 'set') return well(st, p, o, dt, info) || {};
+      if (x < 16.3) return hops(st, p, M.lily, 9, 16, 23);
+      if (back <= 37.3) return x > 37.3 && ox < 16 ? hold(st, p, plate('a', 42)) : pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 29, far: 42, wait: 35, past: 37.3 });
+      if (back <= 98.6) return eyes(st, p, o, dt, info, back) || go(st, p, 52, 23, 8);
+      if (back <= 138) return slabs(st, p, o, dt, info, back);
+      return well(st, p, o, dt, info);
     },
   });
 })();
