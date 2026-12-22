@@ -9,10 +9,13 @@
   function steer(out, h, x, y, sp = 300, dead = 26) { const dx = x - h.x, dy = y - h.y, wx = clamp(dx * 3, -sp, sp) - h.vx, wy = clamp(dy * 3, -sp, sp) - h.vy; if (wx > dead) out.right = true; else if (wx < -dead) out.left = true; if (wy > dead) out.down = true; else if (wy < -dead) out.jump = true; return out; }
   // a shield between here and there: round its nearer end
   function round(h, t) { for (const [x, y] of SPWALK.plates) { const f = q => [(q.x - x) * 0.8 - (q.y - y) * 0.6, (q.x - x) * 0.6 + (q.y - y) * 0.8], [a, c] = f(h), [b, d] = f(t); if (Math.sign(a) === Math.sign(b) && Math.abs(a) > 30) continue; const k = c + (d - c) * (a / ((a - b) || 1)); if (Math.abs(k) < 116 && Math.abs(c) < 122) { const s = c + d > 0 ? 1 : -1, e = clamp(a, -46, 46) * 0.6; return { x: x + 0.6 * 140 * s + 0.8 * e, y: y + 0.8 * 140 * s - 0.6 * e }; } } return t; }
+  // past the socket the power has to go through next, or on the far arm of its satellite, where the tether never reaches
+  // the live one: come back first
+  const past = (c, g) => { if (!c) return false; if (!MODES.spacewalk.same(g, c.b)) return g.n > c.b.n && !(c.b.s && g.s === c.b.s); return !!(c.b.s && c.a.s) && at(g, c.a.s) > TL() + at(c.a, c.a.s); };
   // the best handle for somebody whose friend holds `g`: the furthest one along the way that the tether reaches
   function goal(M, g, me) {
     const c = M.circ.find(q => !q.done), S = MODES.spacewalk.same, top = c ? c.b.n + (c.b.s ? 1 : 0) : 1e9; let b = null; const wait = M.hail > 1.5;
-    for (const q of M.grips) { const mate = q.host && q.host === g.host && (g.host === 'crane' || (g.s && g.s === q.s)); if (q.off || q === g || (q.n <= g.n && !mate) || q.n > top || at(q, g) > TL()) continue; if (M.met && q.x > 4900 && q.x < 6400 && !q.shade && wait && M.circ[2].done && !M.circ[4].done) continue; if (!b || q.n > b.n) b = q; }
+    for (const q of M.grips) { const mate = q.host && q.host === g.host && (g.host === 'crane' || (g.s && g.s === q.s)); if (q.off || q === g || (q.n <= g.n && !mate) || q.n > top || past(c, q) || at(q, g) > TL()) continue; if (M.met && q.x > 4900 && q.x < 6400 && !q.shade && wait && M.circ[2].done && !M.circ[4].done) continue; if (!b || q.n > b.n) b = q; }
     if (c && S(g, c.b)) { b = null; for (const w of M.grips) if (S(w, c.a) && at(w, g) < TL() + 6 && (!b || at(w, g) < at(b, g))) b = w; }
     return b;
   }
@@ -43,7 +46,7 @@
         if (M.crane.dir || (h.g.host === 'crane' && q.g.host === 'crane' && M.crane.u < 1)) return stay();
         if (M.wing.on && M.wing.u < 1 && h.g.host === 'wing') return stay();
         if (M.tug && M.tug.t < 1 && h.g.s === M.sats[2] && q.g.s === M.sats[2]) return stay();
-        const rank = g => (c && MODES.spacewalk.same(g, c.b) ? 1e6 : c && c.a.live && MODES.spacewalk.same(g, c.a) ? 1e5 : 0) + g.n, mine = rank(h.g), his = rank(q.g); if (mine > his) { if (human && cpuFor(st, 'go', true, dt) > 4) { cpuFor(st, 'go', false, dt); const t = goal(M, h.g, q); if (t) cpuSay(p, 'Let go, I’ll swing you on!', 2); } return stay(); }
+        const rank = g => past(c, g) ? -1 : (c && MODES.spacewalk.same(g, c.b) ? 1e6 : c && c.a.live && MODES.spacewalk.same(g, c.a) ? 1e5 : 0) + g.n, mine = rank(h.g), his = rank(q.g); if (mine > his) { if (human && cpuFor(st, 'go', true, dt) > 4) { cpuFor(st, 'go', false, dt); const t = goal(M, h.g, q); if (t) cpuSay(p, 'Let go, I’ll swing you on!', 2); } return stay(); }
         const t = goal(M, q.g, h); if (!t || t === h.g) return stay(); if (M.hail && h.x > 4880 && h.g.shade && M.hail > (t.shade ? SPWALK.hail.warn - 0.3 : 1.2)) return stay();
         out.act = h.auto ? !act : false; const dx = t.x - h.x; if (Math.abs(dx) > 20) out[dx > 0 ? 'right' : 'left'] = true; return out;
       }
