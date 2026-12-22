@@ -71,7 +71,7 @@ function brBuild() {
 }
 
 MODES.boulderrun = {
-  medals: { bronze: 'Get the egg out of the pyramid', goals: [{ key: 'time', gold: 180, silver: 290 }, { key: 'jewels', gold: 150, silver: 90, more: true, word: 'jewel' }, { key: 'oops', gold: 5, silver: 14, word: 'whoops', words: 'whoopses' }] },
+  medals: { bronze: 'Get the egg out of the pyramid', goals: [{ key: 'time', gold: 180, silver: 290 }, { key: 'jewels', gold: 150, silver: 90, more: true, word: 'jewel' }, { key: 'oops', gold: 5, silver: 14, word: 'whoops', words: 'whoops' }] },
   medalValues() { const s = G.mst; return { jewels: s.n.jewel, oops: s.n.flat + s.n.fall }; },
   stats() { const n = G.mst.n; return [['Jewels', n.jewel + ' of ' + G.mst.c.jewels], ['Throws', n.pass], ['Rolled flat', n.flat], ['Falls', n.fall], ['Big hops', n.big]]; },
   test: { BRR, build: brBuild },
