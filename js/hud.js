@@ -51,14 +51,16 @@ const HUD = {
     }
     this.pts.length = 0;
     // button prompts: a little glass tag over the hero, its tail pointing at them
-    const stack = [0, 0];
+    const stack = [0, 0], placed = [];
     for (const [k, q] of this.pr) {
       const on = G.clock - q.seen < 0.05; q.t = clamp(q.t + (on ? dt : -dt) * 7, 0, 1);
       if (q.t <= 0 && !on) { this.pr.delete(k); continue; }
       const p = G.players[q.id]; if (!p.alive && !q.o.at) continue;
       const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
-      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], h + 8, H - 12), e = q.t, z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
+      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t; let Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], h + 8, H - 12);
+      for (const b of placed) if (b.id !== q.id && Math.abs(b.x - X) < (b.w + w) / 2 + 3 && Math.abs(b.y - Y) < h + 3) Y = Math.max(h + 8, b.y - h - 5); // (two heroes close together: one tag above the other)
+      placed.push({ id: q.id, x: X, y: Y, w }); const z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
       stack[q.id] += h + 5;
       ctx.save(); ctx.globalAlpha = e; ctx.translate(X, Y); ctx.scale(z, z);
       ctx.fillStyle = 'rgba(24,26,32,0.9)'; ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
