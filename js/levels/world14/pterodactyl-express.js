@@ -41,7 +41,7 @@ const PTX = {
   lumps: [[[17728, 2760], [17752, 2590], [17786, 2552], [17826, 2556], [17850, 2610], [17874, 2760]], [[18010, 2760], [18040, 2540], [18072, 2486], [18112, 2490], [18140, 2560], [18170, 2760]], [[18310, 2760], [18334, 2600], [18364, 2562], [18404, 2568], [18424, 2620], [18446, 2760]],
     [[18470, 2010], [18560, 1980], [18660, 1996], [18690, 2030], [18600, 2060], [18480, 2070]], [[19040, 1690], [18900, 1664], [18810, 1690], [18830, 1726], [18930, 1752], [19040, 1760]], [[18460, 1390], [18600, 1364], [18690, 1392], [18664, 1430], [18560, 1456], [18460, 1460]], [[19040, 1090], [18890, 1070], [18800, 1096], [18830, 1134], [18940, 1156], [19040, 1160]]],
   // the ground's colours, from place to place
-  zone(x, y) { return x < 3900 ? 'lake' : x < 8360 && y > 1300 ? 'cave' : x < 13300 ? 'storm' : x < 16150 || y < 860 && x < 18500 ? 'red' : x < 19400 ? 'fire' : 'home'; },
+  zone(x, y) { return x < 3900 ? 'lake' : x < 8360 && y > 1300 ? 'cave' : x < 13300 ? 'storm' : x < 16150 || y < 860 && x < 18200 ? 'red' : x < 19400 ? 'fire' : 'home'; },
   pals: {
     lake: { col: '#8a6a4c', deep: '#241c30', stone: '#b89670', rim: '#fff0c0', top: '#86c04c', top2: '#3f7f3c', cover: 11 }, cave: { col: '#34506a', deep: '#0b1424', stone: '#5a7d94', rim: '#a8f0f0', top: '#3f8f86', top2: '#1f4f58', cover: 8 },
     storm: { col: '#5a6176', deep: '#161c2e', stone: '#8c93a6', rim: '#dfe8ff', top: '#6f9a72', top2: '#37584e', cover: 10 }, red: { col: '#a0553c', deep: '#30151f', stone: '#cf8a5c', rim: '#ffe0a8', top: '#e0a060', top2: '#a45a38', cover: 8 },
@@ -76,7 +76,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the mode: rules ---------- */
 MODES.ptero = {
-  medals: { bronze: 'Bring all five chicks home', goals: [{ key: 'time', gold: 210, silver: 340 }, { key: 'mangos', gold: 70, silver: 35, more: true, word: 'mangos' }, { key: 'knocks', gold: 5, silver: 14, word: 'knocks' }] },
+  medals: { bronze: 'Bring all five chicks home', goals: [{ key: 'time', gold: 195, silver: 320 }, { key: 'mangos', gold: 80, silver: 40, more: true, word: 'mangos' }, { key: 'knocks', gold: 5, silver: 14, word: 'knocks' }] },
   medalValues() { const st = G.mst; return { mangos: Pickups.got, knocks: st.knocks }; },
   stats() { const st = G.mst; return [['Mangos', Pickups.got + ' of ' + Pickups.total], ['Friends fed', st.fed + ' of ' + PTX.mouths.length], ['Best run of strong beats', st.bestRun], ['Knocks', st.knocks]]; },
   music() { const st = G.mst, x = st && st.P ? st.P.x : 0; return { song: st && st.P && (x > 8500 && x < 13250 || x > 16150 && st.phase !== 'home' && st.phase !== 'land') ? 'pterostorm' : 'pteroride' }; },
@@ -348,10 +348,10 @@ Object.assign(MODES.ptero, {
   look(k) {
     Lumen.look({
       cave: { day: 0.7, dayCol: '#c8e0ff', sun: [600, 60], sunCol: '#b8fff0', rays: 0.2, haze: 0.1, hazeCol: '#3f8f9c', shadowTint: '#0a1630', lightTint: '#dffaf0', vignette: 0.44, bloom: 0.42 },
-      storm: { day: 0.8, dayCol: '#d8e2ff', sun: [700, 60], sunCol: '#cfdcff', rays: 0.08, haze: 0.14, hazeCol: '#7d879c', shadowTint: '#141c34', lightTint: '#e8eeff', vignette: 0.44, bloom: 0.36 },
-      red: { day: 1, dayCol: '#ffe8d0', sun: [300, 372], sunCol: '#ffd07a', rays: 0.3, haze: 0.08, hazeCol: '#f09a5a', shadowTint: '#3a1c3c', lightTint: '#ffdfa8', vignette: 0.34, bloom: 0.34 },
-      fire: { day: 0.78, dayCol: '#ffc8a8', sun: [480, 620], sunCol: '#ff9a4a', rays: 0.12, haze: 0.1, hazeCol: '#c2452a', shadowTint: '#240a1a', lightTint: '#ffc890', vignette: 0.44, bloom: 0.4 },
-      home: { day: 1, dayCol: '#fff0e4', sun: [660, 372], sunCol: '#fff0b8', rays: 0.34, haze: 0.06, hazeCol: '#ffc8a0', shadowTint: '#3a2a58', lightTint: '#ffe8c0', vignette: 0.3, bloom: 0.34 },
+      storm: { day: 0.94, dayCol: '#dfe8ff', sun: [700, 60], sunCol: '#cfdcff', rays: 0.03, rim: 0.7, haze: 0.05, hazeCol: '#5f6f96', sat: 1.26, contrast: 1.14, shadowTint: '#141c34', lightTint: '#e8eeff', vignette: 0.44, bloom: 0.36 },
+      red: { day: 1, dayCol: '#fff6ee', sun: [300, 372], sunCol: '#ffd07a', rays: 0.09, rim: 0.75, haze: 0.03, sat: 1.2, contrast: 1.12, hazeCol: '#f09a5a', shadowTint: '#3a1c3c', lightTint: '#ffdfa8', vignette: 0.34, bloom: 0.34 },
+      fire: { day: 0.84, dayCol: '#ffdcc8', sun: [480, 620], sunCol: '#ff9a4a', rays: 0.05, rim: 0.7, haze: 0.04, hazeCol: '#c2452a', shadowTint: '#240a1a', lightTint: '#ffc890', vignette: 0.44, bloom: 0.4 },
+      home: { day: 1, dayCol: '#fffaf4', sun: [660, 372], sunCol: '#fff0b8', rays: 0.09, rim: 0.7, haze: 0.02, sat: 1.22, contrast: 1.12, hazeCol: '#ffc8a0', shadowTint: '#3a2a58', lightTint: '#ffe8c0', vignette: 0.3, bloom: 0.34 },
     }[k]);
   },
   story(st, dt) {
@@ -494,7 +494,7 @@ Object.assign(MODES.ptero, {
   drawTop() {
     const st = G.mst; if (!st.P) return; const E = PTX, V = Cam.view(), t = G.clock; Props.draw('front');
     // a sea of clouds
-    if (V.x + V.w > 19000 && V.x < 22060 && V.y + V.h > E.clouds - 60) { ctx.fillStyle = '#f3bfae'; ctx.fillRect(Math.max(V.x, 19060), E.clouds + 70, Math.min(V.x + V.w, 21960) - Math.max(V.x, 19060), 900); for (const [dy, sp, a, k] of [[34, 210, 1, 0], [64, 250, 1, 1]]) for (let i = Math.floor((V.x - 300) / sp); i <= (V.x + V.w + 300) / sp; i++) { const x = i * sp + Math.sin(t * 0.3 + i) * 14; if (x < 19150 || x > 21900) continue; blitSprite(this.sp('cl' + (i + k) % 3, 460, 260, 230, 170, c => Brush.cloud(c, 0, 0, 400, { lite: '#fff4e0', mid: '#ffcdb2', dark: '#d49ab0' }, ((i + k) % 3) + 4), 1), x, E.clouds + dy + Math.sin(t * 0.8 + i * 1.7) * 5); } }
+    if (st.told.out && V.x + V.w > 19000 && V.x < 22060 && V.y + V.h > E.clouds - 60) { ctx.fillStyle = '#f3bfae'; ctx.fillRect(Math.max(V.x, 19060), E.clouds + 70, Math.min(V.x + V.w, 21960) - Math.max(V.x, 19060), 900); for (const [dy, sp, a, k] of [[34, 210, 1, 0], [64, 250, 1, 1]]) for (let i = Math.floor((V.x - 300) / sp); i <= (V.x + V.w + 300) / sp; i++) { const x = i * sp + Math.sin(t * 0.3 + i) * 14; if (x < 19150 || x > 21900) continue; blitSprite(this.sp('cl' + (i + k) % 3, 580, 300, 290, 210, c => Brush.cloud(c, 0, 0, 400, { lite: '#fff4e0', mid: '#ffcdb2', dark: '#d49ab0' }, ((i + k) % 3) + 4), 1), x, E.clouds + dy + Math.sin(t * 0.8 + i * 1.7) * 5); } }
     // the wind you can see
     if (st.warnW || st.wind > 0.05) { ctx.strokeStyle = 'rgba(236,244,255,' + (st.warnW ? 0.3 : 0.6 * st.wind) + ')'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 22; i++) { const u = (t * (st.warnW ? 0.8 : 2) + i * 0.137) % 1, x = V.x + V.w * 1.1 - u * V.w * 1.3, y = V.y + (i * 97) % V.h; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 50, y - 8, x + 110 + (i % 4) * 20, y + 3); } ctx.stroke(); }
     if (st.reset) { const r = st.reset, k = r.t < 0.42 ? r.t / 0.42 : 1 - (r.t - 0.42) / 0.48, rad = Math.max(0, 1 - clamp(k, 0, 1)) * 760; ctx.save(); const dpr = canvas.width / W; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#1c0f16'; const cx = clamp(Cam.sx(st.P.x), 60, W - 60), cy = clamp(Cam.sy(st.P.y + 40), 60, H - 60); ctx.beginPath(); ctx.rect(-10, -10, W + 20, H + 20); ctx.moveTo(cx + rad, cy); ctx.arc(cx, cy, rad, 0, 6.2832, true); ctx.fill('evenodd'); ctx.restore(); }
@@ -513,7 +513,7 @@ Object.assign(MODES.ptero, {
 
 /* ---------- the music: a wide open flying tune, and its stormy sister ---------- */
 SONGS.pteroride = {
-  bpm: 132, vol: 0.26, root: 53, scale: 'major', form: ['A', 'A', 'B', 'A'],
+  bpm: 132, vol: 0.19, root: 53, scale: 'major', form: ['A', 'A', 'B', 'A'],
   inst: { lead: 'flute', bass: 'upright', comp: 'strings', arp: 'marimba' }, oct: { arp: 1, lead: 1 },
   bass: '0 . 0 . 2 . 0 .', comp: 'x . . . x . . .', arp: '0 2 1 2 0 2 1 2',
   drums: { t: 'x.....x.x.......', z: 'x.x.x.x.x.x.x.x.', w: '....o.......o...' },
@@ -523,7 +523,7 @@ SONGS.pteroride = {
   },
 };
 SONGS.pterostorm = {
-  bpm: 152, vol: 0.24, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'C'],
+  bpm: 152, vol: 0.22, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'C'],
   inst: { lead: 'brass', bass: 'tuba', arp: 'marimba', comp: 'strings' }, oct: { arp: 1 },
   bass: '0 0 . 0 0 . 0 2', arp: '0 1 2 1 0 1 2 3', comp: 'x . . x . . x .',
   drums: { T: 'x..x..x...x..x..', t: '......x.......xx', k: 'x...x...x...x...', z: 'x.xxx.xxx.xxx.xx' },
