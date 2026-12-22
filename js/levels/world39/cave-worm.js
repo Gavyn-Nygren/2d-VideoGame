@@ -104,7 +104,7 @@
     const f = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = f === st.h[0] ? st.h[1] : st.h[0]; if (st.phase === 'run' && f.x - b.x > S.leash && f.st === 'run' && b.st === 'run') { f.x = b.x + S.leash; f.vx = Math.min(f.vx, Math.max(0, b.vx)); }
     // side by side, not inside each other
     const gapX = f.x - b.x; if (st.phase === 'run' && f.st === 'run' && b.st === 'run' && b.g && gapX < 46 && b.vx > 60) b.x -= (46 - gapX) * 2.4 * dt;
-    clear(); cam(st, dt); mirror(st); K.tickFx(st, dt);
+    clear(); cam(st, dt); mirror(st); K.tickFx(st, dt); K.tickOfx(st, dt);
   }
   function clear() { for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } }
 
