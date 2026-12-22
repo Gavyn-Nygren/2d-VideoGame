@@ -1,1114 +1,338 @@
-/* Pip & Bo - Level 15-2 Gravity Flip Station (team, World 15 Orbit Outpost). */
+/* Pip & Bo - 15-2 Gravity Flip Station (rebuilt Dec 2026): one long run through a space station that is about to fall apart.
+   Your action turns your PARTNER's gravity upside down, any time, anywhere. Nobody can turn their own: you watch your friend's
+   path as closely as yours. A hero who gets zapped comes back in a bubble to the other one; both zapped = back to the last beacon.
+   1 Docking Bay      cargo and live floors on the floor and on the ceiling; a door that needs one of you on each.
+   2 Upside-Down Garden   snapping plants, robots to land on, balls of water that hold you.
+   3 Ring Line        a train that runs on two rails, one car under you and one over you. Half curtains of laser; cars break off.
+   4 The Shaft        you fall UP 2300 px past cups, live ledges and a drone.
+   5 The Core         the arms of the reactor sweep the room; three pairs of plates vent it. Too late.
+   6 Meltdown         the fire comes after you: closing doors, two decks, a stretch without gravity (your flips are your friend's
+                      engine), holes in the hull, the last door.
+   7 The pod          and the station goes up behind you.
+   Rooms, blocks and dangers are lists made by gravCourse(); GRAV has the numbers. The paintings are in gravity-flip-art.js. */
 'use strict';
 
-/* ===== 15-2 Gravity Flip Station (mode 'gravflip', team) — Gavyn's pick =====
-   "A low-gravity station where your switches flip your PARTNER's gravity, so one of you walks on the ceiling to reach
-   things the other can't." Friendly and floaty: nothing hurts, a slip is a "Whoopsie!" and a hop back to your beacon.
-   - Low gravity: jumps are floatier and longer than in other levels (GRAVFLIP.g / jumpV / maxFall stand in for PHYS
-     while the station moves anyone).
-   - Gravity switches: Pip's ORANGE switches (map x) flip Bo, Bo's BLUE switches (map y) flip Pip. Stand at one of your
-     own and press the action ('flip'). Nobody can flip themselves, and there is no free flip. A switch sits on a floor
-     or on a ceiling (a flipped player uses the ceiling ones). A flipped player falls up, walks on the ceiling (drawn
-     upside down), ◀ ▶ work as usual and jump pushes away from the ceiling. A flip in mid-air turns a jump around.
-   - Partners float through each other here (no standing on heads), whatever their gravity.
-   - Buttons (map m, on a floor or a ceiling) open the force fields (map f) while someone stands on them.
-   - Zap goo (map z) and falling out into space are a soft "Whoopsie!": back to your own last beacon (map F, lit by
-     standing near it, on the floor or the ceiling above it), right way up. Hold ▼ for 1 s to go back there yourself
-     (gravity reset), so nobody is ever stuck on a ceiling.
-   - Each room has a keycard (map K) that unlocks its exit (map E: a floor airlock, or in the last room a ceiling hatch
-     both must stand in, flipped). Stars (map S) are a bonus.
-   - Rooms: Docking Bay (over a wall on the ceiling), Hydro Garden (a gap into space, a ceiling button and a floor
-     button), Star Lab (goo on the ceiling: jump off and get flipped mid-air onto a floating island), Command Deck (run,
-     jump and get flipped up over the goo, two buttons, the ceiling hatch).
-   - Help: Blip the friendly robot shows the next job when you are stuck on a step; Gold float (announced) after 3
-     whoopsies in a room, or a long time on one step: everything drifts slower (same heights), so mid-air flips are easier.
-   Room def: { title, tip, goer: 0|1 (who goes up first, role A), style, plan: [step...], doorSay }. A plan step is
-   { A: cond, B: cond, key: true (needs the keycard), jump: [{ x, dir }] (a mid-air flip: where a jumper takes off, for the computer), say: { A: text, B: text } }; a cond is
-   { g: 0|1 (gravity: 1 = on the ceiling), zone: [col0, col1] (standing with your centre in those columns), hold: i
-   (standing on button i, in reading order), door: true }. The room's progress is the last step whose conds hold (roles
-   A and B go to whichever player fits better), worked out only while both are standing. Hints, Blip and the computer
-   all read it (gravflipPlan). The exit step is added at the end.
-   Every top-level name starts with gravflip / GRAVFLIP (Sfx.extra.gravflip* too); level state lives in G.mst. */
-const GRAVFLIP = {
-  // low gravity (normal levels: g 2000, jumpV 660, maxFall 900): jumps about 136 px high, about 1 s in the air
-  g: 1150, jumpV: 560, maxFall: 560,
-  // gold float: gravity times this (jumps keep their height, everything is slower), falls capped lower
-  floatG: 0.55, floatFall: 0.75, floatWhoops: 3, floatStuck: 70,
-  // switches: a short rest between flips, and a small nudge off the surface
-  flipCD: 0.45, flipKick: 50, swReach: 15,
-  // whoopsies and going back
-  respawn: 0.9, backHold: 1.0, backShow: 0.18, space: 36,
-  // flow
-  introHold: 0.4, exitHold: 0.35, winHold: 1.6, newsLife: 3.8, blipAfter: 24, chipT: 7, chipAgain: 16,
-};
-const gravflipBig = () => (typeof hudBig === 'function' && hudBig());
-const gravflipCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
-const gravflipIx = (c, r) => r * COLS + c;
-const gravflipSolid = (c, r) => tile(c, r) === '#';
+const GRAV = { g: 1500, run: 215, dash: 256, acc: 2100, air: 1350, jump: 505, cap: 600, cool: 0.3, HW: 11, HH: 13, WH: 3300, off: 0.95, far: 800, swim: { g: 430, cap: 215, v: 238 }, tram: { w: 440, v: 352, acc: 210 }, arm: 390 };
 
-/* ---------- each player's own keys (keyboard, controller or touch) for the hint chips ---------- */
-function gravflipDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function gravflipKey(id) {
-  const d = gravflipDev(id);
-  if (d === 'pad') return glyph('act');
-  if (d === 'touch') return 'the flip button';
-  if (typeof cpuSolo === 'function' && cpuSolo()) return 'F or /';
-  return id === 0 ? 'F' : '/';
-}
-function gravflipBackKey(id) {
-  const d = gravflipDev(id);
-  if (d === 'pad') return 'hold the stick down';
-  if (d === 'touch') return 'hold ▼';
-  if (typeof cpuSolo === 'function' && cpuSolo()) return 'hold S or ↓';
-  return id === 0 ? 'hold S' : 'hold ↓';
-}
-const gravflipColWord = id => (id === 0 ? 'orange' : 'blue');
-
-/* ---------- the room: switches, buttons, goo, keycard, stars, beacons, the exit ---------- */
-function gravflipRoom(st, L) {
-  const def = L.def, g = L.grid;
-  st.k = def.roomIndex || 0;
-  st.style = def.style || 'dock';
-  st.switches = []; st.buttons = []; st.stars = []; st.key = null; st.gooCells = [];
-  st.goo = new Uint8Array(COLS * ROWS);
-  const solid = (c, r) => r < 0 || r >= ROWS || c < 0 || c >= COLS || g[r][c] === '#';
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c], ceil = solid(c, r - 1) && !solid(c, r + 1);
-    if (ch === 'x' || ch === 'y') st.switches.push({ i: st.switches.length, owner: ch === 'x' ? 0 : 1, c, r, ceil, x: c * T + T / 2, surf: ceil ? r * T : (r + 1) * T, flash: 0, near: 0 });
-    else if (ch === 'm') st.buttons.push({ i: st.buttons.length, c, r, ceil, x: c * T + T / 2, surf: ceil ? r * T : (r + 1) * T, down: false, by: [false, false], anim: 0 });
-    else if (ch === 'z') { st.goo[gravflipIx(c, r)] = ceil ? 2 : 1; st.gooCells.push({ c, r, ceil, ph: (hash(c, r) % 100) / 15 }); }
-    else if (ch === 'S') st.stars.push({ x: c * T + T / 2, y: r * T + T / 2, got: false, ph: (hash(r, c) % 100) / 16, pop: 0 });
-    else if (ch === 'K') st.key = { x: c * T + T / 2, y: r * T + T / 2, got: false };
-    if ('xymSK'.includes(ch)) g[r][c] = '.';
-  }
-  st.keyGot = !st.key;
-  // beacons (map F, parsed by the engine as flags): checkpoints, sorted left to right
-  st.beacons = L.flags.map(f => ({ c: Math.round(f.x / T), x: f.x + T / 2, feet: f.y + T, on: [false, false] })).sort((a, b) => a.x - b.x);
-  L.flags = [];
-  for (const b of st.beacons) b.spots = [0, 1].map(id => gravflipSpot(st, b.x + (id === 0 ? -16 : 16), b.feet));
-  // the exit: a floor airlock, or a ceiling hatch when there is hull right above it
-  st.exit = L.door; L.door = null;
-  st.hatch = !!st.exit && solid(Math.floor(st.exit.x / T), Math.floor(st.exit.y / T) - 1);
-  st.grid = g; st.mgrid = g.slice().reverse();   // (the station seen upside down, for anyone whose gravity is flipped)
-  // the plan, plus the exit step
-  const dg = st.hatch ? 1 : 0;
-  st.goer = def.goer || 0;
-  st.steps = (def.plan || []).concat([{ A: { g: dg, door: true }, B: { g: dg, door: true }, key: true, exit: true, say: { A: def.doorSay || 'Both into the exit!', B: def.doorSay || 'Both into the exit!' } }]);
-  st.idx = -1; st.mapA = st.goer; st.plan = null; st.planTick = -1; st.stepT = 0;
-  // per room
-  st.grav = [0, 0];
-  st.pl = [0, 1].map(id => ({ dead: false, deadT: 0, downT: 0, cd: 0, beacon: -1, spot: { x: L.spawns[id].x, y: L.spawns[id].y }, flipFx: 0, wrongCD: 0, stillT: 0, lastX: 0 }));
-  st.roomT = 0; st.roomWhoops = 0; st.float = false; st.phase = 'play'; st.winT = 0; st.exitT = 0; st.doorIn = [false, false];
-  st.pops = []; st.news = null; st.winTick = 0;
-  st.blip = st.blip || { x: W / 2, y: -50, on: false, t: 0, say: '', face: 1 };
-  st.blip.on = false;
-  st.stats.roomT[st.k] = 0;
-  for (const p of G.players) { p.face = 1; p.downLatch = true; }
-}
-// a standing spot near x on the floor at feet: clean floor under it, no goo, no field, not on a switch or a button
-function gravflipSpot(st, x, feet) {
-  const r = Math.round(feet / T) - 1;
-  const ok = cx => {
-    const x0 = cx - PW / 2, c1 = Math.floor((x0 + 1) / T), c2 = Math.floor((x0 + PW - 1) / T);
-    for (let c = c1; c <= c2; c++) {
-      if (!gravflipSolid(c, r + 1) || tile(c, r) === '#' || tile(c, r) === 'f' || st.goo[gravflipIx(c, r)]) return false;
-      if (st.buttons.some(b => b.c === c && b.r === r) || st.switches.some(s => s.c === c && s.r === r)) return false;
-    }
-    return true;
+function gravCourse() {
+  const C = { P: [], B: [], Z: [], E: [], D: [], K: [], S: [], bits: [], at: {} }; let x = 0, r = null;
+  const X = dx => r.x0 + dx, sideY = (s, h) => (s > 0 ? r.f - h : r.c), lane = (s, d) => (s > 0 ? r.f - d : r.c + d);
+  const U = {
+    room(w, c, f, style, o) { r = Object.assign({ x0: x, x1: x + w, c, f, style, n: C.P.length }, o); C.P.push(r); x += w; return r; },
+    sec(k, title, sub) { C.S.push({ x, k, title, sub }); C.at[k] = x; },
+    ck(dx, o) { C.K.push(Object.assign({ x: X(dx), y: r.f - 13, g: 1, n: C.K.length }, o)); },
+    block(dx, s, h, w, k, o) { C.B.push(Object.assign({ x: X(dx), y: sideY(s, h), w, h, k, s, n: C.B.length }, o)); },
+    zap(dx, s, w, y) { C.Z.push({ x: X(dx), y: y === undefined ? sideY(s, 11) : s > 0 ? y - 11 : y, w, h: 11, s, n: C.Z.length }); },
+    ent(k, dx, o) { const e = Object.assign({ k, x: X(dx), n: C.E.length }, o); C.E.push(e); return e; },
+    bit(px, py) { C.bits.push([px, py]); },
+    row(dx, s, n, gap = 34, d = 16) { for (let i = 0; i < n; i++) this.bit(X(dx + i * gap), lane(s, d)); },
+    // bits along the way a hero falls from one side to the other
+    fall(dx, s, n = 5, w = 120) { for (let i = 0; i < n; i++) { const u = (i + 0.4) / n, a = lane(s, 26), b = lane(-s, 26); this.bit(X(dx + u * w), a + (b - a) * u * u * (1.6 - 0.6 * u)); } },
+    hop(dx, s, w = 110, n = 4, up = 84) { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; this.bit(X(dx + (u - 0.5) * w), lane(s, 16 + Math.sin(u * Math.PI) * up)); } },
+    door(dx, pa, pb, o) { const d = Object.assign({ x: X(dx), c: r.c, f: r.f, n: C.D.length, u: 0, t: 0, done: false, pl: [{ x: X(pa), s: 1, y: r.f }, { x: X(pb), s: -1, y: r.c }] }, o); C.D.push(d); return d; },
   };
-  for (let k = 0; k <= 90; k += 2) for (const d of [1, -1]) if (ok(x + d * k)) return { x: x + d * k - PW / 2, y: feet - PH };
-  return { x: x - PW / 2, y: feet - PH };
+
+  // ---------- 1 Docking Bay
+  U.sec('dock', 'Docking Bay', 'Your action flips your friend'); U.room(3080, 2560, 2820, 'dock'); U.ck(190);
+  U.row(270, 1, 3); U.fall(350, 1); U.block(490, 1, 150, 72, 'crate'); U.row(490, -1, 3, 36);
+  U.fall(700, -1); U.block(850, -1, 150, 72, 'crate'); U.row(850, 1, 3, 36);
+  U.zap(1080, 1, 240); U.fall(960, 1); U.row(1100, -1, 6, 38); U.fall(1330, -1); U.block(1490, -1, 170, 56, 'steel');
+  U.block(1700, 1, 46, 46, 'box'); U.block(1700, -1, 46, 46, 'box'); U.hop(1723, 1); U.hop(1723, -1);
+  U.ck(1850); U.door(2080, 1985, 1985);
+  U.block(2190, 0, 0, 0, 'shelf', { y: 2681, h: 18, w: 720 }); C.at.deck = X(2190);
+  U.zap(2310, 1, 130); U.zap(2560, -1, 130, 2699); U.zap(2790, 1, 100); U.zap(2380, 1, 130, 2681); U.zap(2640, -1, 130);
+  for (const [a, y] of [[2350, 2716], [2375, 2716], [2400, 2716], [2600, 2804], [2625, 2804], [2650, 2804], [2420, 2578], [2445, 2578], [2470, 2578], [2680, 2664], [2705, 2664], [2730, 2664]]) U.bit(X(a), y);
+
+  // ---------- 2 the garden
+  U.sec('garden', 'Upside-Down Garden', 'Mind the plants. They are hungry'); U.room(2900, 2470, 2890, 'garden'); U.ck(70, { y: 2877 });
+  U.ent('bot', 330, { x0: X(280), x1: X(470), s: 1, v: 70 }); U.ent('chomp', 640, { s: 1 }); U.fall(500, 1, 6, 150); U.row(640, -1, 4);
+  U.ent('globe', 960, { y: 2680, r: 96 }); for (const [a, b] of [[-46, 0], [0, -46], [46, 0], [0, 46], [0, 0]]) U.bit(X(960 + a), 2680 + b);
+  U.ent('chomp', 960, { s: -1 }); U.ent('bot', 1180, { x0: X(1100), x1: X(1330), s: 1, v: 82 });
+  U.block(1160, 0, 0, 0, 'planter', { y: 2664, h: 32, w: 190 }); U.row(1195, 1, 4, 38, 243); U.ent('bot', 1250, { x0: X(1130), x1: X(1370), s: -1, v: 90 });
+  U.ck(1430, { y: 2877 }); U.block(1530, 1, 262, 66, 'hedge'); U.fall(1370, 1, 6, 160); U.block(1840, -1, 262, 66, 'hedge'); U.fall(1715, -1, 5, 110); U.ent('chomp', 1680, { s: 1 }); U.row(1860, 1, 3);
+  U.ent('globe', 2070, { y: 2750, r: 84 }); U.ent('globe', 2250, { y: 2600, r: 84 }); for (const a of [-1, 0, 1]) { U.bit(X(2070 + a * 40), 2750); U.bit(X(2250 + a * 40), 2600); }
+  U.ent('bot', 2160, { x0: X(2060), x1: X(2300), s: 1, v: 95 }); U.ent('bot', 2160, { x0: X(2040), x1: X(2290), s: -1, v: 85 });
+  U.door(2720, 2480, 2600); for (const s of [1, -1]) { U.block(2790, s, s > 0 ? 45 : 65, 50, 'planter'); U.block(2840, s, s > 0 ? 90 : 130, 60, 'planter'); }
+
+  // ---------- 3 the train
+  U.sec('tram', 'Ring Line', 'All aboard, on the floor or the ceiling'); U.room(330, 2600, 2800, 'stop'); U.ck(60);
+  const tube = U.room(9300, 2560, 2840, 'tube'), T0 = tube.x0; C.tube = tube; C.Z.push({ x: T0, y: 2829, w: 9300, h: 11, s: 1, rail: true, n: 900 }, { x: T0, y: 2560, w: 9300, h: 11, s: -1, rail: true, n: 901 });
+  C.tram = { x0: T0 + 236, x1: T0 + 9300 - 226, cut: [2650, 4250, 4650, 6150].map(v => T0 + v) }; // where the top car breaks off, comes back; where the bottom car does
+  const curt = (dx, s) => { U.ent('curt', dx, { s }); for (let i = 0; i < 3; i++) U.bit(X(dx - 30 + i * 30), s > 0 ? 2618 : 2782); }, hurd = (dx, s, n = 1) => { U.ent('hurd', dx, { s, h: n > 1 ? 34 : 42 }); U.hop(dx, s, 170, 4, 74); };
+  // (hops and rows on the train sit a car's height off the rail)
+  const hop0 = U.hop; U.hop = (dx, s, w, n, up) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, d = 56 + Math.sin(u * Math.PI) * up; U.bit(X(dx + (u - 0.5) * w), s > 0 ? 2840 - d : 2560 + d); } };
+  curt(1050, 1); curt(1560, -1); curt(2050, 1); curt(2450, -1);
+  hurd(3150, 1); hurd(3480, 1); U.ent('drone', 3800, { y0: 2615, y1: 2735, per: 2.2, ph: 0.3 }); hurd(4060, 1);
+  hurd(5080, -1); hurd(5400, -1); U.ent('drone', 5720, { y0: 2665, y1: 2785, per: 2, ph: 0 }); hurd(5980, -1);
+  curt(6700, 1); curt(7080, -1); hurd(7330, 1); curt(7600, 1); curt(7980, -1); curt(8330, 1); U.hop = hop0;
+  U.room(330, 2600, 2800, 'stop'); U.ck(70);
+
+  // ---------- 4 the shaft
+  U.sec('shaft', 'The Shaft', 'Fall up!'); const sh = U.room(460, 520, 2800, 'shaft', { tall: true }), L = (y, s, w, lip, k = 'ledge') => { const lx = s < 0 ? sh.x0 : s > 0 ? sh.x1 - w : (sh.x0 + sh.x1 - w) / 2; C.B.push({ x: lx, y, w, h: 22, k, s: 0, n: C.B.length }); if (lip) for (const q of lip) C.B.push({ x: q < 0 ? lx : lx + w - 16, y: y + 22, w: 16, h: 100, k: 'lip', s: 0, n: C.B.length }); return lx; }, hot = (y, s, w) => { const lx = L(y, s, w, null, 'hot'); C.Z.push({ x: lx, y: y + 22, w, h: 11, s: -1, n: C.Z.length }); };
+  C.shaft = sh; L(2430, -1, 285); const up = (px, y0, n) => { for (let i = 0; i < n; i++) U.bit(px, y0 - i * 42); }; up(sh.x0 + 380, 2560, 6); L(2090, 1, 300, [-1]); up(sh.x0 + 80, 2300, 7); up(sh.x0 + 330, 2170, 2);
+  C.K.push({ x: sh.x1 - 150, y: 2077, g: 1, n: C.K.length, shaft: true }); hot(1690, -1, 205); up(sh.x0 + 330, 1800, 5); hot(1450, 1, 205); up(sh.x0 + 130, 1550, 5); hot(1250, 0, 130); for (const y of [1290, 1250, 1210]) { U.bit(sh.x0 + 70, y); U.bit(sh.x0 + 390, y); }
+  C.E.push({ k: 'drone', x: sh.x0 + 230, y0: 1125, y1: 1125, w: 165, per: 2.8, ph: 0, n: C.E.length }); L(1010, -1, 300, [1]); C.K.push({ x: sh.x0 + 130, y: 997, g: 1, n: C.K.length, shaft: true }); up(sh.x0 + 385, 1100, 6); L(790, 1, 150); up(sh.x0 + 150, 760, 5);
+
+  // ---------- 5 the core
+  U.sec('core', 'The Core', 'Press both plates at the same time'); U.room(420, 520, 780, 'lobby'); U.ck(70); U.row(140, 1, 4); U.row(140, -1, 4);
+  const co = U.room(1280, 450, 970, 'core'), cx = co.x0 + 640, cy = 710; C.core = { x: cx, y: cy, r: 84, x0: co.x0, x1: co.x1, pairs: [[[cx - 270, 1], [cx - 270, -1]], [[cx + 270, 1], [cx - 170, -1]], [[cx + 60, 1], [cx - 60, -1]]].map(p => p.map(([px, s]) => ({ x: px, s, y: s > 0 ? 970 : 450 }))) };
+  for (const s of [1, -1]) { U.row(330, s, 3); U.row(880, s, 3); } U.block(0, 1, 60, 46, 'steel', { step: true }); U.block(46, 1, 25, 40, 'steel', { step: true });
+  for (const s of [1]) { U.block(1196, s, 40, 40, 'steel', { step: true }); U.block(1236, s, 84, 44, 'steel', { step: true }); } C.B.push({ x: co.x1, y: 560, w: 26, h: 260, k: 'hatch', s: 0, n: C.B.length, gate: 'melt' });
+
+  // ---------- 6 the meltdown
+  U.sec('melt', 'Meltdown!', 'Run for the pod'); U.room(1560, 560, 820, 'melt'); U.ck(70, { fire: true });
+  const bulk = (dx, s) => { U.ent('bulk', dx, { s, u: 0, h: r.f - r.c - 66, w: 44, on: false }); U.fall(dx - 190, s, 5, 130); }; bulk(420, 1); bulk(790, -1); bulk(1130, 1); U.block(1330, 1, 46, 46, 'box'); U.hop(1353, 1); U.block(1330, -1, 46, 46, 'box'); U.hop(1353, -1);
+  U.room(1560, 520, 860, 'melt', { seed: 5 }); U.ck(60, { fire: true, y: 807 + 40 }); U.block(150, 0, 0, 0, 'shelf', { y: 680, h: 20, w: 1240 });
+  U.zap(330, 1, 150); U.zap(640, -1, 150, 700); U.zap(930, 1, 150); U.zap(1190, -1, 130, 700); U.zap(400, 1, 150, 680); U.zap(710, -1, 150); U.zap(1000, 1, 150, 680); U.zap(1240, -1, 110);
+  for (const [a, y] of [[380, 716], [410, 716], [690, 844], [720, 844], [980, 716], [1010, 716], [1230, 844], [450, 536], [480, 536], [760, 664], [790, 664], [1050, 536], [1080, 536], [1290, 664]]) U.bit(X(a), y);
+  const fl = U.room(2160, 430, 930, 'float', { swim: true }); C.float = fl; U.ck(50, { fire: true, y: 680, air: true }); C.Z.push({ x: fl.x0, y: 919, w: 2160, h: 11, s: 1, n: 910 }, { x: fl.x0, y: 430, w: 2160, h: 11, s: -1, n: 911 });
+  [[420, 1, 210], [780, -1, 215], [1130, 1, 240], [1470, -1, 235], [1800, 1, 215]].forEach(([dx, s, h]) => { U.block(dx, s, h, 54, 'wreck'); C.Z.push({ x: X(dx) + 4, y: s > 0 ? fl.f - h - 9 : fl.c + h, w: 46, h: 9, s, n: C.Z.length }); for (let i = -2; i < 3; i++) U.bit(X(dx + 27 + i * 42), (s > 0 ? fl.f - h - 92 : fl.c + h + 92) + s * i * i * 9); });
+  U.room(420, 560, 820, 'melt', { seed: 9 }); U.ck(80, { fire: true }); U.fall(270, 1, 5, 130);
+  U.room(460, 560, 1700, 'hole', { gap: 1, real: 820 }); U.row(60, -1, 9, 42); U.room(330, 560, 820, 'melt', { seed: 12 }); U.fall(120, -1, 5, 130); U.room(460, -400, 820, 'hole', { gap: -1, real: 560 }); U.row(60, 1, 9, 42); U.room(330, 560, 820, 'melt', { seed: 14 }); U.fall(130, 1, 5, 120); U.room(360, 560, 1700, 'hole', { gap: 1, real: 820 }); U.row(40, -1, 7, 42);
+  U.room(240, 560, 820, 'melt', { seed: 16 }); U.ck(90, { fire: true });
+  U.sec('bay', '', ''); const bay = U.room(960, 520, 860, 'bay'); C.bay = bay; U.door(560, 300, 420, { last: true }); C.pod = { x: bay.x0 + 790, y: 690 }; C.end = x;
+  for (const l of [C.P, C.K]) l.forEach((q, i) => (q.n = i)); return C;
 }
 
-/* ---------- moving: everyone in low gravity; a flipped player moves in the station seen upside down ---------- */
-function gravflipPhys(st, fn) {
-  const s0 = PHYS.g, s1 = PHYS.jumpV, s2 = PHYS.maxFall, k = st && st.float ? GRAVFLIP.floatG : 1;
-  PHYS.g = GRAVFLIP.g * k; PHYS.jumpV = GRAVFLIP.jumpV * Math.sqrt(k); PHYS.maxFall = GRAVFLIP.maxFall * (st && st.float ? GRAVFLIP.floatFall : 1);
-  try { return fn(); } finally { PHYS.g = s0; PHYS.jumpV = s1; PHYS.maxFall = s2; }
-}
-function gravflipMirror(p) { p.y = H - p.y - p.h; p.vy = -p.vy; }
-function gravflipMove(st, p, dt) {
-  const L = G.level, o = other(p), oa = o.alive, flip = st.grav[p.id] === 1, was = p.grounded, n0 = G.particles.length;
-  o.alive = false;   // (partners float through each other)
-  if (flip) { L.grid = st.mgrid; gravflipMirror(p); }
-  let landV = 0;
-  try {
-    gravflipPhys(st, () => {
-      control(p, dt);
-      const vy0 = p.vy;
-      moveX(p, p.vx * dt, true);
-      moveY(p, p.vy * dt, true);
-      const pr = probe(p);
-      p.tileGround = pr.tile; p.onPartner = false; p.onOneWay = pr.oneway; p.grounded = pr.tile;
-      if (p.grounded && !was) landV = vy0;
-    });
-  } finally {
-    if (flip) { gravflipMirror(p); L.grid = st.grid; }
-    o.alive = oa;
-  }
-  // a jump puff made in the upside-down station belongs at the real feet
-  if (flip) for (let i = n0; i < G.particles.length; i++) { const q = G.particles[i]; q.y = H - q.y; q.vy = -q.vy; q.grav = -q.grav; }
-  if (landV > 220) {
-    p.sx = 1.22; p.sy = 0.8;
-    puff(p.x + p.w / 2, flip ? p.y : p.y + p.h, 5, 'rgba(220,215,255,0.8)');
-    if (flip) for (let i = G.particles.length - 5; i < G.particles.length; i++) if (G.particles[i]) { G.particles[i].vy = -G.particles[i].vy; G.particles[i].grav = -G.particles[i].grav; }
-    Sfx.play('land');
-  }
-}
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Gravity Flip Station');
+  for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map']) delete LV[k];
+  Object.assign(LV, Land.make(1090, GRAV.WH / 30, m => { m.put(6, 93, '1'); m.put(8, 93, '2'); }), {
+    big: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Gravity Flip Station 2', act: { label: 'flip' },
+    cam: { zoom: 1.34, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
+    theme: { scene: 'giant', terrain: 'metal', skyTop: '#07101c', skyBot: '#1c3a4a', sun: 'rgba(0,0,0,0)', look: { day: 0.82, dayCol: '#eaf2ff', sun: [700, 60], sunCol: '#fff0d8', sunOff: false, rays: 0, haze: 0, shadow: 0.28, soft: 0.12, rim: 0.5, bloom: 0.26, vignette: 0.42, shadowTint: '#0a1a30', lightTint: '#fff4e2', sat: 1.12, contrast: 1.08 } },
+    tip: 'You can’t flip yourself. Watch your friend and flip them over whatever comes. Hold down to call for a flip.',
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> flip Bo’s gravity <kbd>S</kbd> ask for a flip', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> flip Pip’s gravity <kbd>↓</kbd> ask for a flip' },
+    signs: [], switches: {},
+  });
+})();
 
-/* ---------- switches, buttons, fields ---------- */
-// a body (x, y, w, h, real coordinates) standing on a surface thing at (x, surf), mounted on a ceiling or a floor
-function gravflipStandsOn(thing, box, grav, grounded, reach) {
-  if (!grounded || grav !== (thing.ceil ? 1 : 0)) return false;
-  if (Math.abs(box.x + box.w / 2 - thing.x) > reach) return false;
-  return thing.ceil ? Math.abs(box.y - thing.surf) < 3 : Math.abs(box.y + box.h - thing.surf) < 3;
-}
-function gravflipSwitchAt(st, p) {
-  if (!p.alive) return null;
-  for (const sw of st.switches) if (gravflipStandsOn(sw, p, st.grav[p.id], p.grounded, GRAVFLIP.swReach)) return sw;
-  return null;
-}
-function gravflipFlip(st, o, by, sw) {
-  const up = (st.grav[o.id] ^= 1) === 1;
-  o.grounded = false; o.tileGround = false; o.coyote = 0; o.jumping = false; o.jumpBuf = 0; o.pendingJump = false;
-  o.vy += (up ? -1 : 1) * GRAVFLIP.flipKick;
-  o.sx = 0.75; o.sy = 1.3;
-  st.pl[by.id].cd = GRAVFLIP.flipCD; st.pl[o.id].flipFx = 1;
-  if (sw) sw.flash = 1;
-  st.stats.flips[by.id]++;
-  gravflipPop(st, o.x + o.w / 2, up ? o.y + o.h + 22 : o.y - 16, up ? 'Wheee!' : 'Flip!', PCOL[by.id], 18, up ? 1 : -1);
-  Sfx.play(up ? 'gravflipUp' : 'gravflipDown', o.id); rumble(o.id, 0.2, 0.5, 120); rumble(by.id, 0, 0.25, 60);
-  for (let i = 0; i < 10; i++) G.particles.push({ x: o.x + o.w / 2, y: o.y + o.h / 2, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160, life: 0.5, max: 0.5, col: PCOL[by.id], size: 3 + Math.random() * 3, grav: 0, kind: 'dot' });
-}
-function gravflipAct(st, p) {
-  if (!p.pendingAct) return;
-  p.pendingAct = false;
-  if (!p.alive || st.phase !== 'play') return;
-  const P = st.pl[p.id], sw = gravflipSwitchAt(st, p);
-  if (!sw) {
-    if (P.wrongCD <= 0) { P.wrongCD = 2.2; gravflipPop(st, p.x + p.w / 2, st.grav[p.id] ? p.y + p.h + 20 : p.y - 14, 'Find your ' + gravflipColWord(p.id) + ' switch', PCOL[p.id], 14, st.grav[p.id] ? 1 : -1); Sfx.play('gravflipNope', p.id); }
-    return;
-  }
-  if (sw.owner !== p.id) {
-    if (P.wrongCD <= 0) { P.wrongCD = 1.2; gravflipPop(st, sw.x, sw.ceil ? sw.surf + 50 : sw.surf - 44, 'That’s ' + NAMES[sw.owner] + '’s switch!', PCOL[sw.owner], 15, sw.ceil ? 1 : -1); Sfx.play('gravflipNope', p.id); }
-    return;
-  }
-  const o = other(p);
-  if (P.cd > 0 || !o.alive) return;
-  gravflipFlip(st, o, p, sw);
-}
-function gravflipButtons(st, dt) {
-  for (const b of st.buttons) {
-    const was = b.down;
-    b.by = G.players.map(p => p.alive && gravflipStandsOn(b, p, st.grav[p.id], p.grounded, T / 2 + 2));
-    b.down = b.by[0] || b.by[1];
-    if (b.down && !was) Sfx.play('press');
-    b.anim = approach(b.anim, b.down ? 1 : 0, dt * 8);
-  }
-  const s = G.level.sw.f;
-  if (!s) return;
-  const want = st.buttons.some(b => b.down);
-  if (want !== s.on) {
-    // (a field never closes on someone)
-    const blocked = !want && s.tiles.some(t => G.players.some(p => p.alive && rectHit(p, t.x * T, t.y * T, T, T)));
-    if (!blocked) { s.on = want; Sfx.play(want ? 'gravflipFieldOff' : 'gravflipFieldOn'); }
-  }
-  s.anim = approach(s.anim, s.on ? 1 : 0, dt * 6);
-}
+PICKUP_ART.starbit = (c, t) => { c.save(); c.rotate(Math.sin(t * 1.6) * 0.3); for (const [r, q, col] of [[10.6, 0.5, '#5a3208'], [9, 0.5, '#ffb42e'], [6.2, 0.5, '#ffe27a']]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, k = i & 1 ? r * q : r; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); } c.closePath(); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-2.4, -2.6, 2.4, 1.3, -0.7, 0, 6.3); c.fill(); c.restore(); };
 
-/* ---------- keycard, stars, beacons ---------- */
-function gravflipItems(st) {
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    const k = st.key;
-    if (k && !k.got && rectHit(p, k.x - 14, k.y - 14, 28, 28)) {
-      k.got = true; st.keyGot = true;
-      Sfx.play('gravflipKey'); burst(k.x, k.y, C.gold, 18); rumble(0, 0, 0.4, 90); rumble(1, 0, 0.4, 90);
-      gravflipPop(st, k.x, k.y - 20, 'Keycard!', C.gold, 20, -1);
-      gravflipNews(st, st.hatch ? 'Keycard! The hatch is open' : 'Keycard! The airlock is open', false);
-    }
-    for (const s of st.stars) if (!s.got && rectHit(p, s.x - 13, s.y - 13, 26, 26)) {
-      s.got = true; s.pop = 1; st.stats.stars++;
-      Sfx.play('gravflipStar'); burst(s.x, s.y, '#fff3a8', 10);
-    }
-  }
-}
-// standing by beacon b: on its own floor, or (flipped) on the ceiling right above it, not under a ledge it stands on
-function gravflipByBeacon(st, p, b) {
-  if (Math.abs(p.x + p.w / 2 - b.x) > 40) return false;
-  if (!st.grav[p.id]) return Math.abs(p.y + p.h - b.feet) < 4;
-  if (p.y >= b.feet) return false;
-  for (let r = Math.floor(p.y / T); r < Math.floor(b.feet / T); r++) if (gravflipSolid(b.c, r)) return false;
-  return true;
-}
-function gravflipBeacons(st) {
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded) continue;
-    const P = st.pl[p.id];
-    st.beacons.forEach((b, i) => {
-      if (i <= P.beacon || !gravflipByBeacon(st, p, b)) return;
-      P.beacon = i; P.spot = b.spots[p.id]; b.on[p.id] = true;
-      Sfx.play('gravflipBeacon', p.id);
-      burst(b.x, b.feet - 46, PCOL[p.id], 8);
-    });
-  }
-}
-
-/* ---------- whoopsies (goo, space) and going back ---------- */
-// does a box (x, y, w, h) touch the fizzy layer of the goo (the 12 px next to the floor or the ceiling)?
-function gravflipGooHit(st, box) {
-  const c1 = Math.floor((box.x + 2) / T), c2 = Math.floor((box.x + box.w - 2) / T), r1 = Math.floor(box.y / T), r2 = Math.floor((box.y + box.h) / T);
-  for (let r = Math.max(0, r1); r <= Math.min(ROWS - 1, r2); r++) for (let c = Math.max(0, c1); c <= Math.min(COLS - 1, c2); c++) {
-    const gz = st.goo[gravflipIx(c, r)];
-    if (!gz) continue;
-    const y0 = gz === 2 ? r * T : (r + 1) * T - 12;
-    if (rectHit(box, c * T + 3, y0, T - 6, 12)) return true;
-  }
-  return false;
-}
-function gravflipHazards(st, p) {
-  if (!p.alive) return;
-  if (p.y > H + GRAVFLIP.space || p.y + p.h < -GRAVFLIP.space) { gravflipWhoops(st, p, 'space'); return; }
-  if (gravflipGooHit(st, p)) gravflipWhoops(st, p, 'goo');
-}
-function gravflipWhoops(st, p, why) {
-  if (!p.alive) return;
-  const P = st.pl[p.id], cx = p.x + p.w / 2, cy = clamp(p.y + p.h / 2, 20, H - 20);
-  p.alive = false; P.dead = true; P.deadT = GRAVFLIP.respawn;
-  st.stats.whoops[p.id]++; st.roomWhoops++;
-  gravflipPop(st, cx, clamp(cy, 110, H - 60), why === 'goo' ? 'Zap! Whoopsie!' : 'Whoopsie!', why === 'goo' ? '#b6ff8a' : '#d6ccff', 22, cy < H / 2 ? 1 : -1);
-  for (let i = 0; i < 16; i++) G.particles.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, life: 0.8, max: 0.8, col: why === 'goo' ? '#9dff6a' : PCOL[p.id], size: 3 + Math.random() * 4, grav: 0, kind: 'dot' });
-  Sfx.play(why === 'goo' ? 'gravflipZap' : 'gravflipWhoops', p.id); rumble(p.id, 0.5, 0.5, 160);
-  if (!st.float && st.roomWhoops >= GRAVFLIP.floatWhoops) gravflipFloat(st);
-}
-// back on your own beacon, the right way up
-function gravflipRespawn(st, p, tow) {
-  const P = st.pl[p.id], s = P.spot, input = p.input;
-  st.grav[p.id] = 0;
-  Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, alive: true, grounded: false, jumping: false, jumpBuf: 0, pendingJump: false, coyote: 0, stun: 0, dropT: 0, sx: 0.6, sy: 1.4, carryVx: 0, offT: 0, knockT: 0, input });
-  p.pendingAct = false; p.downLatch = true;
-  P.dead = false; P.downT = 0; st.fresh = true;   // (a fresh look at the plan: someone is back at a beacon)
-  for (let i = 0; i < 12; i++) G.particles.push({ x: p.x + p.w / 2, y: p.y + p.h / 2, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, life: 0.5, max: 0.5, col: tow ? '#9fe8ff' : 'rgba(255,255,255,0.9)', size: 3 + Math.random() * 3, grav: 0, kind: 'dot' });
-  gravflipPop(st, p.x + p.w / 2, p.y - 14, tow ? 'Tow!' : 'Boing!', '#9fe8ff', 17, -1);
-  Sfx.play('gravflipBack', p.id);
-}
-function gravflipBackStep(st, p, dt) {
-  const P = st.pl[p.id];
-  if (p.alive && p.input.down && !p.downLatch && st.phase === 'play') {
-    P.downT += dt;
-    if (P.downT >= GRAVFLIP.backHold) { P.downT = 0; st.stats.backs++; gravflipRespawn(st, p, true); }
-  } else P.downT = 0;
-}
-
-/* ---------- the plan: what the room needs next (hints, Blip and the computer all read it) ---------- */
-function gravflipCondAt(st, c, box, grav, grounded) {
-  if (!c) return true;
-  if (c.g != null && grav !== c.g) return false;
-  if (c.zone) { if (!grounded) return false; const col = Math.floor((box.x + box.w / 2) / T); if (col < c.zone[0] || col > c.zone[1]) return false; }
-  if (c.hold != null) { const b = st.buttons[c.hold]; if (!b || !gravflipStandsOn(b, box, grav, grounded, T / 2 + 2)) return false; }
-  if (c.door && !gravflipInExit(st, box)) return false;
-  return true;
-}
-const gravflipCondOk = (st, p, c) => !c || (p.alive && gravflipCondAt(st, c, p, st.grav[p.id], p.grounded));
-function gravflipInExit(st, box) {
-  const d = st.exit;
-  if (!d) return false;
-  const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-  return cx > d.x + 2 && cx < d.x + d.w - 2 && cy > d.y && cy < d.y + d.h;
-}
-function gravflipMet(st, s, A, B) { return (!s.key || st.keyGot) && gravflipCondOk(st, A, s.A) && gravflipCondOk(st, B, s.B); }
-// only the gravity part of a step (and the keycard)
-function gravflipSoftMet(st, s, A, B) {
-  const ok = (p, c) => !c || c.g == null || (p.alive && st.grav[p.id] === c.g);
-  return !!s && (!s.key || st.keyGot) && ok(A, s.A) && ok(B, s.B);
-}
-// { idx (the last step done, -1 none), si (the step to do), step, A, B (player ids in those roles), role(id) }
-function gravflipPlan(st) {
-  if (st.plan && st.planTick === G.tickN) return st.plan;
-  st.planTick = G.tickN;
-  const ps = G.players;
-  // (only while both stand: a jump or a fall in the middle of a flip doesn't count as going back)
-  if (!st.plan || ps.every(p => p.alive && p.grounded)) {
-    const prog = a => { const A = ps[a], B = ps[1 - a]; for (let i = st.steps.length - 1; i >= 0; i--) if (gravflipMet(st, st.steps[i], A, B)) return i; return -1; };
-    const pg = prog(st.goer), po = prog(1 - st.goer);
-    let a = st.mapA;
-    if (pg > po) a = st.goer; else if (po > pg) a = 1 - st.goer;
-    let idx = a === st.goer ? pg : po;
-    // on the way between two zones nothing is met: the step done stays done while its gravity still holds
-    if (a === st.mapA && !st.fresh && idx < st.idx && gravflipSoftMet(st, st.steps[st.idx], ps[a], ps[1 - a])) idx = st.idx;
-    if (idx !== st.idx || a !== st.mapA) { st.idx = idx; st.mapA = a; st.stepT = 0; }
-    st.fresh = false;
-  }
-  const si = Math.min(st.idx + 1, st.steps.length - 1), a = st.mapA;
-  st.plan = { idx: st.idx, si, step: st.steps[si], A: a, B: 1 - a, role: id => (id === a ? 'A' : 'B') };
-  return st.plan;
-}
-// what one player still has to do in the step: 'flip' (be flipped), 'flipper' (flip the partner), 'move', or ''
-function gravflipJob(st, pl, id) {
-  const p = G.players[id], o = G.players[1 - id], R = pl.role(id), Q = R === 'A' ? 'B' : 'A';
-  const cMe = pl.step[R], cQ = pl.step[Q];
-  if (cQ && cQ.g != null && st.grav[o.id] !== cQ.g) return 'flipper';
-  if (cMe && cMe.g != null && st.grav[id] !== cMe.g) return 'flip';
-  if (cMe && !gravflipCondOk(st, p, cMe)) return 'move';
-  return '';
-}
-// where a flip right now sends a standing player: straight up (or down) to the first hull, as a box; null: out into space
-function gravflipStraight(st, p) {
-  const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T);
-  const hit = r => { for (let c = c1; c <= c2; c++) if (solidFor(tile(c, r), p)) return true; return false; };
-  if (st.grav[p.id] === 0) { for (let r = Math.floor(p.y / T); r >= 0; r--) if (hit(r)) return { x: p.x, y: (r + 1) * T, w: p.w, h: p.h }; }
-  else for (let r = Math.floor((p.y + p.h - 0.01) / T); r < ROWS; r++) if (hit(r)) return { x: p.x, y: r * T - p.h, w: p.w, h: p.h };
-  return null;
-}
-// can a standing player walk along their floor (or ceiling) to column col, with no goo or hole on the way?
-function gravflipWalkable(st, p, col) {
-  const up = st.grav[p.id] === 1, sr = up ? Math.floor((p.y - 1) / T) : Math.floor((p.y + p.h + 1) / T), br = up ? sr + 1 : sr - 1;
-  const c0 = Math.floor((p.x + p.w / 2) / T), d = col >= c0 ? 1 : -1;
-  for (let c = c0; ; c += d) {
-    if (!solidFor(tile(c, sr), p) || solidFor(tile(c, br), p) || st.goo[gravflipIx(c, br)]) return false;
-    if (c === col) return true;
-  }
-}
-// a jump step's jumper may stand where a plain flip already does the job ('plain'), or where no take-off spot can be
-// walked to, like under the island ('back': go back to the beacon). '' means the jump as planned
-function gravflipRoute(st, pl, id) {
-  const step = pl.step, p = G.players[id];
-  if (!step.jump || !p.alive || !p.grounded || gravflipJob(st, pl, id) !== 'flip') return '';
-  const land = gravflipStraight(st, p);
-  if (land && !gravflipGooHit(st, land) && gravflipCondAt(st, step[pl.role(id)], land, st.grav[id] ^ 1, true)) return 'plain';
-  return step.jump.some(j => gravflipWalkable(st, p, Math.floor(j.x / T))) ? '' : 'back';
-}
-// a hint line with names and each player's own keys filled in
-function gravflipFill(st, s, pl) {
-  const a = pl.A, b = pl.B;
-  return s.replace(/\{A\}/g, NAMES[a]).replace(/\{B\}/g, NAMES[b]).replace(/\{Akey\}/g, gravflipKey(a)).replace(/\{Bkey\}/g, gravflipKey(b))
-    .replace(/\{Acol\}/g, gravflipColWord(a)).replace(/\{Bcol\}/g, gravflipColWord(b));
-}
-// each player's hint line for the step ([pip, bo], '' for none); on a jump step whose jumper stands somewhere else
-// (gravflipRoute) the lines say what works from there instead. .back is true while a jumper should go back
-function gravflipLines(st, pl) {
-  const say = pl.step.say || {}, out = [0, 1].map(id => (say[pl.role(id)] ? gravflipFill(st, say[pl.role(id)], pl) : ''));
-  out.back = false;
-  for (const j of [pl.A, pl.B]) {
-    const route = gravflipRoute(st, pl, j), o = 1 - j, way = st.grav[j] ? 'down' : 'up';
-    if (route === 'plain') {
-      out[j] = 'Wait here: ' + NAMES[o] + ' flips you ' + way + '!';
-      out[o] = 'Flip ' + NAMES[j] + ' ' + way + ': ' + gravflipKey(o) + ' at your ' + gravflipColWord(o) + ' switch!';
-    } else if (route === 'back') {
-      out[j] = 'No take-off spot from here: ' + gravflipBackKey(j) + ' to go back';
-      out[o] = 'Wait: ' + NAMES[j] + ' goes back to try again';
-      out.back = true;
-    }
-    if (route) break;
-  }
-  return out;
-}
-
-/* ---------- help: gold float, Blip the robot, news ---------- */
-function gravflipFloat(st) {
-  st.float = true;
-  gravflipNews(st, 'Gold float! Everything drifts slower in this room', true);
-  Sfx.play('gravflipGold');
-  st.blip.say = 'Floaty mode on!'; st.blip.sayT = 2.5;
-}
-function gravflipNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || GRAVFLIP.newsLife }; }
-function gravflipPop(st, x, y, s, col, size, dir) { st.pops.push({ x, y, s, col: col || C.gold, size: size || 18, t: 0, dir: dir || -1 }); }
-// where Blip points: the flipper's nearest own switch (that they can use the way up they are), or the mover's goal
-function gravflipFocus(st, pl) {
-  for (const id of [pl.A, pl.B]) {
-    const job = gravflipJob(st, pl, id), p = G.players[id];
-    if (job === 'flipper') {
-      let best = null, bd = Infinity;
-      for (const sw of st.switches) if (sw.owner === id && sw.ceil === (st.grav[id] === 1)) { const d = Math.abs(sw.x - (p.x + p.w / 2)) + Math.abs(sw.surf - p.y); if (d < bd) { bd = d; best = sw; } }
-      if (best) return { id, x: best.x, y: best.ceil ? best.surf + 70 : best.surf - 70, dir: best.ceil ? -1 : 1 };
-    }
-  }
-  for (const id of [pl.A, pl.B]) {
-    const job = gravflipJob(st, pl, id), c = pl.step[pl.role(id)];
-    if ((job === 'move' || job === 'flip') && c) {
-      const up = c.g === 1;
-      if (c.hold != null && st.buttons[c.hold]) { const b = st.buttons[c.hold]; return { id, x: b.x, y: b.ceil ? b.surf + 70 : b.surf - 70, dir: b.ceil ? -1 : 1 }; }
-      if (c.door && st.exit) return { id, x: st.exit.x + st.exit.w / 2, y: st.hatch ? st.exit.y + st.exit.h + 50 : st.exit.y - 40, dir: st.hatch ? -1 : 1 };
-      if (c.zone) return { id, x: (c.zone[0] + c.zone[1] + 1) * T / 2, y: up ? 140 : 400, dir: up ? -1 : 1 };
-    }
-  }
-  return null;
-}
-function gravflipHelp(st, pl, dt) {
-  st.stepT += dt;
-  if (!st.float && st.stepT >= GRAVFLIP.floatStuck) gravflipFloat(st);
-  const b = st.blip, f = gravflipFocus(st, pl);
-  b.t += dt; if (b.sayT > 0) b.sayT -= dt;
-  b.on = st.phase === 'play' && st.stepT >= GRAVFLIP.blipAfter && !!f;
-  if (b.on) {
-    const tx = clamp(f.x, 50, W - 50), ty = clamp(f.y, 110, H - 60);
-    b.face = tx > b.x ? 1 : -1;
-    b.x += (tx - b.x) * Math.min(1, dt * 2); b.y += (ty + Math.sin(b.t * 3) * 6 - b.y) * Math.min(1, dt * 2);
-    b.dir = f.dir;
-    if (Math.floor(b.t / 4) !== Math.floor((b.t - dt) / 4)) Sfx.play('gravflipBlip');
-  } else { b.x += (W / 2 - b.x) * Math.min(1, dt); b.y += (-60 - b.y) * Math.min(1, dt); }
-}
-
-/* ---------- the exit ---------- */
-function gravflipExitStep(st, dt) {
-  const d = st.exit;
-  if (!d) return;
-  const dg = st.hatch ? 1 : 0;
-  st.doorIn = G.players.map(p => p.alive && st.grav[p.id] === dg && gravflipInExit(st, p));
-  if (st.keyGot && st.doorIn[0] && st.doorIn[1]) { st.exitT += dt; if (st.exitT >= GRAVFLIP.exitHold) gravflipWin(st); }
-  else st.exitT = 0;
-}
-function gravflipWin(st) {
-  st.phase = 'won'; st.winT = 0;
-  st.stats.roomT[st.k] = st.roomT;
-  const d = st.exit;
-  Sfx.play('gravflipRoom'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) confetti(d.x + d.w / 2, st.hatch ? d.y + d.h : d.y + 10);
-}
-
-/* ---------- the tick (ownStep) ---------- */
-function gravflipStep(st, dt) {
-  if (st.phase === 'won') {
-    st.winT += dt; st.winTick++;
-    for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; }
-    if (st.winT < 1.0 && st.winTick % 14 === 0 && st.exit) confetti(st.exit.x + st.exit.w / 2, st.hatch ? st.exit.y + st.exit.h : st.exit.y);
-    if (st.winT >= GRAVFLIP.winHold) { const L = G.level; if (L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear(); }
-    return;
-  }
-  if (G.introT > GRAVFLIP.introHold) { for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; } return; }
-  st.roomT += dt;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    P.cd = Math.max(0, P.cd - dt); P.wrongCD -= dt; P.flipFx = Math.max(0, P.flipFx - dt * 2);
-    if (P.dead) { p.pendingAct = false; p.pendingJump = false; P.deadT -= dt; if (P.deadT <= 0) gravflipRespawn(st, p, false); continue; }
-    gravflipMove(st, p, dt);
-    gravflipHazards(st, p);
-    gravflipBackStep(st, p, dt);
-    if (p.alive && st.grav[p.id]) st.stats.ceilT[p.id] += dt;
-  }
-  for (const p of G.players) gravflipAct(st, p);
-  gravflipButtons(st, dt);
-  gravflipItems(st);
-  gravflipBeacons(st);
-  for (const sw of st.switches) { sw.flash = Math.max(0, sw.flash - dt * 2.5); sw.near = approach(sw.near, G.players.some(p => gravflipSwitchAt(st, p) === sw && p.id === sw.owner) ? 1 : 0, dt * 6); }
-  for (const s of st.stars) s.pop = Math.max(0, s.pop - dt * 2);
-  const pl = gravflipPlan(st);
-  gravflipHelp(st, pl, dt);
-  gravflipExitStep(st, dt);
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.3);
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-}
-
-/* ---------- drawing ---------- */
-let gravflipBack = null;
-const GRAVFLIP_STYLE = {
-  dock: { wall: ['#262a62', '#1a1c46'], panel: 'rgba(160,170,255,0.06)', trim: '#7fe3ff' },
-  garden: { wall: ['#1d3b4f', '#142a3a'], panel: 'rgba(150,255,210,0.06)', trim: '#8dffb8' },
-  lab: { wall: ['#2e2560', '#1d1844'], panel: 'rgba(220,170,255,0.07)', trim: '#e0a8ff' },
-  deck: { wall: ['#1f2b5a', '#151c40'], panel: 'rgba(150,200,255,0.06)', trim: '#ffd77a' },
-};
-function gravflipSpace(c, x, y, w, h, seed) {
-  c.fillStyle = '#0b0d2c'; c.fillRect(x, y, w, h);
-  c.fillStyle = '#ffffff';
-  for (let i = 0; i < w * h / 700; i++) { const sx = x + hash(i, seed) % Math.max(1, w), sy = y + hash(seed, i * 7) % Math.max(1, h), r = (hash(i, i + seed) % 10) / 10; c.globalAlpha = 0.4 + r * 0.6; c.fillRect(sx, sy, r > 0.8 ? 2 : 1.2, r > 0.8 ? 2 : 1.2); }
-  c.globalAlpha = 1;
-}
-function gravflipPaintBack(c, st, L) {
-  const S = GRAVFLIP_STYLE[st.style] || GRAVFLIP_STYLE.dock, g = L.grid;
-  // space behind everything (it shows through the holes and the windows)
-  gravflipSpace(c, 0, 0, W, H, 3);
-  // the station's inner wall
-  const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, S.wall[0]); gr.addColorStop(1, S.wall[1]);
-  c.fillStyle = gr;
-  const spaceCell = (cc, r) => g[r][cc] !== '#' && (r <= 1 || r >= ROWS - 2);
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) if (!spaceCell(cc, r)) c.fillRect(cc * T - 0.5, r * T - 0.5, T + 1, T + 1);
-  // wall panels with seams and rivets
-  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2;
-  for (let x = 60; x < W - 60; x += 120) { c.beginPath(); c.moveTo(x, 60); c.lineTo(x, H - 60); c.stroke(); }
-  c.fillStyle = S.panel;
-  for (let x = 66; x < W - 120; x += 120) for (let y = 70; y < H - 120; y += 140) c.fillRect(x, y, 108, 126);
-  // each panel is a shallow inset: lit top and left lip, shady bottom and right, a vent slot or a label plate
-  for (let x = 66; x < W - 120; x += 120) for (let y = 70; y < H - 120; y += 140) {
-    c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(x, y, 108, 2); c.fillRect(x, y, 2, 126);
-    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x, y + 124, 108, 2); c.fillRect(x + 106, y, 2, 126);
-    const h = hash(x, y);
-    if (h % 3 === 0) { c.fillStyle = 'rgba(0,0,0,0.22)'; for (let k = 0; k < 4; k++) c.fillRect(x + 34, y + 84 + k * 7, 40, 3); c.fillStyle = 'rgba(255,255,255,0.05)'; for (let k = 0; k < 4; k++) c.fillRect(x + 34, y + 87 + k * 7, 40, 1); }
-    else if (h % 3 === 1) { c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 14, y + 16, 30, 10); c.fillStyle = 'rgba(255,215,120,0.18)'; c.fillRect(x + 17, y + 19, 18, 4); }
-  }
-  // a pipe run along the wall with brackets
-  for (const py of [62, H - 74]) {
-    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(60, py + 3, W - 120, 8);
-    c.fillStyle = S.panel; c.fillRect(60, py, W - 120, 8);
-    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(60, py + 1, W - 120, 2);
-    c.fillStyle = 'rgba(0,0,0,0.3)'; for (let x = 96; x < W - 60; x += 120) c.fillRect(x, py - 2, 6, 12);
-  }
-  c.fillStyle = 'rgba(255,255,255,0.08)';
-  for (let x = 66; x < W - 120; x += 120) for (let y = 70; y < H - 120; y += 140) for (const [dx, dy] of [[5, 5], [103, 5], [5, 121], [103, 121]]) { c.beginPath(); c.arc(x + dx, y + dy, 2, 0, Math.PI * 2); c.fill(); }
-  // round windows onto space (and the ringed planet)
-  const wins = { dock: [[200, 180], [500, 160], [770, 190]], garden: [[150, 165], [420, 290], [650, 170]], lab: [[110, 180], [640, 150], [840, 270]], deck: [[300, 180], [520, 340]] }[st.style] || [];
-  wins.forEach(([x, y], i) => gravflipWindow(c, x, y, 34, i + st.k * 3));
-  if (st.style === 'deck') gravflipBigWindow(c, 610, 190);
-  gravflipDeco(c, st);
-  // the hull: metal panels, a lit walkway trim on every floor AND every ceiling (people walk on both here)
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (g[r][cc] !== '#') continue;
-    const x = cc * T, y = r * T, edge = cc <= 1 || cc >= COLS - 2 || r <= 0 || r >= ROWS - 1;
-    c.fillStyle = edge ? C.stoneEdge : C.stone; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-    c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(x + 2, y + 2, T - 4, 3);
-    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(x + 2, y + T - 4, T - 4, 2);
-    if ((cc + r) % 2 === 0) { c.fillStyle = 'rgba(255,255,255,0.12)'; for (const [dx, dy] of [[5, 6], [T - 5, 6], [5, T - 6], [T - 5, T - 6]]) { c.beginPath(); c.arc(x + dx, y + dy, 1.4, 0, Math.PI * 2); c.fill(); } }
-    const openAbove = r > 0 && g[r - 1][cc] !== '#', openBelow = r < ROWS - 1 && g[r + 1][cc] !== '#';
-    if (openAbove && !(r - 1 <= 1 && spaceCell(cc, r - 1))) { c.fillStyle = C.grassDark; c.fillRect(x, y, T, 7); c.fillStyle = C.grass; c.fillRect(x, y, T, 4); c.fillStyle = S.trim; c.globalAlpha = 0.5; c.fillRect(x + 4, y + 5, T - 8, 1.5); c.globalAlpha = 1; }
-    if (openBelow && !(r + 1 >= ROWS - 2 && spaceCell(cc, r + 1))) { c.fillStyle = C.grassDark; c.fillRect(x, y + T - 7, T, 7); c.fillStyle = C.grass; c.fillRect(x, y + T - 4, T, 4); c.fillStyle = S.trim; c.globalAlpha = 0.5; c.fillRect(x + 4, y + T - 6.5, T - 8, 1.5); c.globalAlpha = 1; }
-    // yellow and dark stripes at the edge of a hole into space
-    for (const d of [-1, 1]) {
-      const nc = cc + d;
-      if (nc < 0 || nc >= COLS || !spaceCell(nc, r)) continue;
-      if (!(r >= ROWS - 2 && openAbove) && !(r <= 1 && openBelow)) continue;
-      c.save(); c.beginPath(); c.rect(x, r >= ROWS - 2 ? y : y + T - 8, T, 8); c.clip();
-      for (let k = -2; k < 6; k++) { c.fillStyle = k % 2 ? '#2a2440' : '#ffd23f'; c.beginPath(); const sx = x + k * 8; c.moveTo(sx, y + (r >= ROWS - 2 ? 8 : T)); c.lineTo(sx + 8, y + (r >= ROWS - 2 ? 0 : T - 8)); c.lineTo(sx + 16, y + (r >= ROWS - 2 ? 0 : T - 8)); c.lineTo(sx + 8, y + (r >= ROWS - 2 ? 8 : T)); c.fill(); }
-      c.restore();
-    }
-  }
-  CK.on(c, () => gravflipHullDetail(st, L));
-}
-// (rich props pass, Nov 2026) the hull's extra detail, painted once into the cached back: each block a bevelled
-// plate with screws, panel seams, the odd vent grille, hatch or warning label, scuffs, a walkway grating on every
-// floor and ceiling, and a dark outline where the hull meets the open room
-function gravflipHullDetail(st, L) {
-  const g = L.grid, solid = (cc, r) => cc >= 0 && cc < COLS && r >= 0 && r < ROWS && g[r][cc] === '#';
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-    if (!solid(cc, r)) continue;
-    const x = cc * T, y = r * T, h = CK.r(cc, r + 3);
-    // a bevelled plate: a sheen on the upper-left half, lit top-left lip, dark bottom-right lip, a dark seam all round
-    ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + T, y); ctx.lineTo(x, y + T); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(x + 3, y + T * 0.55, T - 6, T * 0.45 - 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x + 1, y + 1, T - 2, 1.5); ctx.fillRect(x + 1, y + 1, 1.5, T - 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fillRect(x + 1, y + T - 2.5, T - 2, 1.5); ctx.fillRect(x + T - 2.5, y + 1, 1.5, T - 2);
-    ctx.strokeStyle = 'rgba(10,8,30,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
-    // screws with a slot
-    if ((cc + r) % 2 === 1) for (const [dx, dy] of [[5, 6], [T - 5, 6], [5, T - 6], [T - 5, T - 6]]) {
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(x + dx + 0.4, y + dy + 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(x + dx, y + dy, 1.6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x + dx - 1, y + dy + 0.6); ctx.lineTo(x + dx + 1, y + dy - 0.6); ctx.stroke();
-    }
-    const inner = solid(cc - 1, r) && solid(cc + 1, r) && solid(cc, r - 1) && solid(cc, r + 1);
-    if (inner && h < 0.12) {   // a vent grille
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 7, y + 8 + k * 4, T - 14, 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 7, y + 10 + k * 4, T - 14, 0.8);
-    } else if (inner && h < 0.2) {   // a small hatch with a handle
-      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 6, y + 6, T - 12, T - 12);
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 11, y + 13, T - 22, 3);
-    } else if (h > 0.975 && inner) {   // a hazard label
-      ctx.fillStyle = 'rgba(255,210,63,0.55)'; ctx.fillRect(x + 8, y + 11, 14, 8);
-      ctx.fillStyle = 'rgba(42,36,64,0.7)'; ctx.beginPath(); ctx.moveTo(x + 15, y + 12); ctx.lineTo(x + 19, y + 18); ctx.lineTo(x + 11, y + 18); ctx.closePath(); ctx.fill();
-    }
-    else if (inner && h < 0.3) {   // a riveted strap across the plate
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 1, y + T / 2 - 4, T - 2, 9);
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x + 1, y + T / 2 - 4, T - 2, 7); ctx.fillRect(x + 1, y + T / 2 - 4, T - 2, 1);
-      for (const dx of [5, T / 2, T - 5]) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(x + dx + 0.4, y + T / 2 + 0.4, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(x + dx, y + T / 2 - 0.5, 1.1, 0, Math.PI * 2); ctx.fill(); }
-    } else if (inner && h < 0.36) {   // a stencilled panel number
-      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.font = '700 7px "Atkinson Hyperlegible", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String.fromCharCode(65 + (cc % 6)) + (r % 9 + 1), x + T / 2, y + T / 2);
-    } else if (h > 0.42 && h < 0.48) {   // an oil streak running down from a seam
-      ctx.fillStyle = 'rgba(10,8,30,0.16)'; ctx.beginPath(); ctx.ellipse(x + 8 + h * 20, y + 6, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(x + 7 + h * 20, y + 6, 2, 9 + h * 10);
-    }
-    // scuffs
-    if (h > 0.5 && h < 0.7) { ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 6 + h * 10, y + 15); ctx.lineTo(x + 14 + h * 10, y + 13); ctx.moveTo(x + 8, y + 22); ctx.lineTo(x + 13, y + 21); ctx.stroke(); }
-    // walkway grating dots on a floor (top open) or a ceiling (bottom open)
-    const openA = r > 0 && !solid(cc, r - 1), openB = r < ROWS - 1 && !solid(cc, r + 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    if (openA) for (let k = 0; k < 5; k++) ctx.fillRect(x + 3 + k * 6, y + 9, 3, 2);
-    if (openB) for (let k = 0; k < 5; k++) ctx.fillRect(x + 3 + k * 6, y + T - 11, 3, 2);
-    // an outline where the hull meets the room
-    ctx.fillStyle = 'rgba(10,8,30,0.45)';
-    if (cc > 0 && !solid(cc - 1, r)) ctx.fillRect(x, y, 1.5, T);
-    if (cc < COLS - 1 && !solid(cc + 1, r)) ctx.fillRect(x + T - 1.5, y, 1.5, T);
-    if (openA) ctx.fillRect(x, y, T, 1.2);
-    if (openB) ctx.fillRect(x, y + T - 1.2, T, 1.2);
-  }
-}
-function gravflipWindow(c, x, y, r, seed) {
-  c.fillStyle = '#3a3f66'; c.beginPath(); c.arc(x, y, r + 7, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#8f95bf'; c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r + 5, Math.PI * 0.95, Math.PI * 1.7); c.stroke();
-  c.strokeStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.arc(x, y, r + 5, -0.05, Math.PI * 0.7); c.stroke();
-  c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
-  gravflipSpace(c, x - r, y - r, 2 * r, 2 * r, seed + 11);
-  if (seed % 3 === 1) { c.fillStyle = '#ff9fb8'; c.beginPath(); c.arc(x + r * 0.35, y + r * 0.2, r * 0.42, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(x + r * 0.25, y + r * 0.08, r * 0.15, 0, Math.PI * 2); c.fill(); }
-  if (seed % 3 === 2) { c.fillStyle = '#9fd6ff'; c.beginPath(); c.arc(x - r * 0.3, y - r * 0.25, r * 0.22, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.4, r * 0.35, r * 0.16, -0.6, 0, Math.PI * 2); c.fill();
-  c.restore();
-  c.fillStyle = 'rgba(255,255,255,0.35)'; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; c.beginPath(); c.arc(x + Math.cos(a) * (r + 5.5), y + Math.sin(a) * (r + 5.5), 1.4, 0, Math.PI * 2); c.fill(); }
-}
-// the Command Deck's big window with the ringed planet
-function gravflipBigWindow(c, x, y) {
-  const w = 200, h = 110;
-  c.fillStyle = '#3a3f66'; c.beginPath(); c.roundRect ? c.roundRect(x - w / 2 - 8, y - h / 2 - 8, w + 16, h + 16, 24) : c.rect(x - w / 2 - 8, y - h / 2 - 8, w + 16, h + 16); c.fill();
-  c.save(); c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - h / 2, w, h, 18) : c.rect(x - w / 2, y - h / 2, w, h); c.clip();
-  gravflipSpace(c, x - w / 2, y - h / 2, w, h, 77);
-  c.fillStyle = '#c9a7ff'; c.beginPath(); c.arc(x + 30, y + 10, 34, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(120,80,200,0.35)'; c.fillRect(x - 10, y + 2, 80, 6); c.fillRect(x - 4, y + 18, 70, 5);
-  c.strokeStyle = '#ffe2a8'; c.lineWidth = 4; c.beginPath(); c.ellipse(x + 30, y + 12, 58, 13, -0.25, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = '#ffe9a0'; c.beginPath(); c.arc(x - 60, y - 20, 9, 0, Math.PI * 2); c.fill();
-  c.restore();
-  c.strokeStyle = '#8f95bf'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y - h / 2); c.lineTo(x, y + h / 2); c.stroke();
-}
-// a terracotta pot (art director pass): a tapered body with a lit left side and shady right, a rolled rim with a lit
-// lip, a band of soil, a painted stripe and a deep-brown outline. top: the rim's top; dir 1 = stands up, -1 = hangs
-function gravflipPot(x, top, w, h, dir) {
-  const col = '#c47a4a', hw = w / 2, bw = hw * 0.72;
-  ctx.beginPath(); ctx.moveTo(x - hw + 2, top + 4); ctx.lineTo(x + hw - 2, top + 4); ctx.lineTo(x + bw, top + h); ctx.lineTo(x - bw, top + h); ctx.closePath();
-  ctx.fillStyle = col; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = shade(col, 0.22); ctx.fillRect(x + hw * 0.25, top, hw, h);
-  ctx.fillStyle = CK.lit(0.22); ctx.fillRect(x - hw, top, hw * 0.35, h);
-  ctx.fillStyle = shade(col, 0.32); ctx.fillRect(x - hw, top + h * 0.55, w, 2);
-  ctx.fillStyle = tint(col, 0.3); ctx.fillRect(x - hw, top + h * 0.55 + 2, w, 1);
-  ctx.restore();
-  ctx.strokeStyle = shade(col, 0.5); ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.fillStyle = '#5a3a26'; ctx.fillRect(x - hw + 2, top + 1, w - 4, 3);
-  ctx.fillStyle = tint(col, 0.08); rr(x - hw, top, w, 5, 2); ctx.fill();
-  ctx.fillStyle = CK.lit(0.35); ctx.fillRect(x - hw + 1, top + 0.8, w - 2, 1.2);
-  ctx.strokeStyle = shade(col, 0.5); ctx.lineWidth = 1.2; rr(x - hw, top, w, 5, 2); ctx.stroke();
-}
-function gravflipDeco(c, st) {
-  if (st.style === 'dock') {
-    // cargo crates and a parked shuttle silhouette
-    for (const [x, w, h, col] of [[100, 50, 40, '#7a6a9a'], [700, 60, 46, '#5f7aa8'], [756, 40, 30, '#8a6a7a']]) {
-      c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(x + w / 2 + 3, 480, w / 2 + 6, 4, 0, 0, Math.PI * 2); c.fill();
-      // (rich props pass) a cargo crate: ribbed metal, corner guards with bolts, a stencilled code and a hazard strip
-      CK.on(c, () => {
-        CK.metal(x, 480 - h, w, h, col, { seam: 0, rivet: false, r: 2, seed: x });
-        ctx.fillStyle = shade(col, 0.2); for (let rx = x + 8; rx < x + w - 6; rx += 8) ctx.fillRect(rx, 480 - h + 6, 2.5, h - 12);
-        ctx.fillStyle = tint(col, 0.2); for (let rx = x + 8; rx < x + w - 6; rx += 8) ctx.fillRect(rx - 1, 480 - h + 6, 1, h - 12);
-        ctx.fillStyle = shade(col, 0.35);
-        for (const [gx, gy] of [[x, 480 - h], [x + w - 8, 480 - h], [x, 472], [x + w - 8, 472]]) { ctx.fillRect(gx, gy, 8, 8); ctx.fillStyle = tint(col, 0.45); ctx.beginPath(); ctx.arc(gx + 4, gy + 4, 1.4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = shade(col, 0.35); }
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '700 8px "Atkinson Hyperlegible", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(w > 55 ? 'C-12' : w > 45 ? 'K-7' : 'X3', x + w / 2, 480 - h / 2);
-        ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + 10, 480 - h + 2, w - 20, 2.5);
-      });
-    }
-    c.fillStyle = 'rgba(255,215,120,0.18)'; c.font = '700 13px "Atkinson Hyperlegible", sans-serif'; c.textAlign = 'center'; c.fillText('DOCK 7', 560, 300);
-  } else if (st.style === 'garden') {
-    // hanging planters (they hang from the ceiling, of course) and floor pots
-    for (const x of [140, 300, 440]) {
-      c.strokeStyle = 'rgba(200,255,220,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 90); c.lineTo(x, 124); c.stroke();
-      // (art director pass) shaded terracotta planters on three wires, a rolled rim, leaves with a midrib
-      c.strokeStyle = 'rgba(200,255,220,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 104); c.lineTo(x - 12, 124); c.moveTo(x, 104); c.lineTo(x + 12, 124); c.stroke();
-      c.fillStyle = '#8f95bf'; c.beginPath(); c.arc(x, 104, 2.2, 0, Math.PI * 2); c.fill();
-      CK.on(c, () => {
-        for (let k = -2; k <= 2; k++) { ctx.fillStyle = k % 2 ? '#4fc47c' : '#5fd18a'; ctx.beginPath(); ctx.ellipse(x + k * 6, 148 + Math.abs(k) * 4, 4, 10, k * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(20,90,50,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x + k * 6 - Math.sin(k * 0.3) * 8, 148 + Math.abs(k) * 4 - 8); ctx.lineTo(x + k * 6 + Math.sin(k * 0.3) * 8, 148 + Math.abs(k) * 4 + 8); ctx.stroke(); }
-        gravflipPot(x, 124, 28, 18, -1);
-      });
-    }
-    for (const x of [90, 220]) {
-      CK.on(c, () => {
-        CK.shadow(x + 2, 480, 16, 3, 0.3);
-        for (let k = -2; k <= 2; k++) { ctx.fillStyle = k % 2 ? '#3fae6a' : '#4fc47c'; ctx.beginPath(); ctx.ellipse(x + k * 5, 452 - Math.abs(k) * 3, 4, 11, k * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(20,90,50,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x + k * 5 + Math.sin(k * 0.3) * 9, 452 - Math.abs(k) * 3 - 9); ctx.lineTo(x + k * 5 - Math.sin(k * 0.3) * 9, 452 - Math.abs(k) * 3 + 9); ctx.stroke(); }
-        ctx.fillStyle = '#ff8fc7'; ctx.beginPath(); for (let p = 0; p < 5; p++) { const a = p * 1.257; ctx.moveTo(x + Math.cos(a) * 3 + 2.6, 440 + Math.sin(a) * 3); ctx.arc(x + Math.cos(a) * 3, 440 + Math.sin(a) * 3, 2.6, 0, Math.PI * 2); } ctx.fill();
-        ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(x, 440, 1.8, 0, Math.PI * 2); ctx.fill();
-        gravflipPot(x, 462, 24, 18, 1);
-      });
-    }
-  } else if (st.style === 'lab') {
-    // screens with wiggly graphs and bubbling tubes
-    for (const [x, y] of [[250, 300], [760, 140]]) {
-      c.fillStyle = '#141236'; c.fillRect(x - 40, y - 26, 80, 52); c.strokeStyle = '#8f95bf'; c.lineWidth = 3; c.strokeRect(x - 40, y - 26, 80, 52);
-      c.strokeStyle = '#7dffb0'; c.lineWidth = 2; c.beginPath(); for (let k = 0; k <= 16; k++) c.lineTo(x - 34 + k * 4.25, y + Math.sin(k * 0.9 + x) * 12); c.stroke();
-    }
-    // (the tubes stand on a wall shelf, clear of the switches and the airlock)
-    c.fillStyle = '#4a4e7e'; c.fillRect(772, 380, 96, 5);
-    for (const x of [790, 820, 850]) {
-      c.fillStyle = 'rgba(200,220,255,0.25)'; c.fillRect(x - 6, 330, 12, 50);
-      c.fillStyle = x === 820 ? '#ff8fc7' : '#7dd6ff'; c.fillRect(x - 5, 352, 10, 27);
-    }
-  } else if (st.style === 'deck') {
-    // a control console with a blinking-light panel (the lights are drawn live)
-    for (const x of [120]) { c.fillStyle = '#3d4472'; c.fillRect(x - 40, 440, 80, 40); c.fillStyle = '#2a2f55'; c.fillRect(x - 36, 444, 72, 14); }
-  }
-}
-function gravflipDrawBack(st) {
-  const L = G.level, cw = canvas.width, ch = canvas.height;
-  try {
-    if (!gravflipBack || gravflipBack.L !== L || gravflipBack.cv.width !== cw || gravflipBack.cv.height !== ch) {
-      const cv = (gravflipBack && gravflipBack.cv) || document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      const c = cv.getContext('2d');
-      c.setTransform(cw / W, 0, 0, ch / H, 0, 0); c.clearRect(0, 0, W, H);
-      gravflipPaintBack(c, st, L);
-      gravflipBack = { cv, L };
-    }
-    ctx.drawImage(gravflipBack.cv, 0, 0, W, H);
-  } catch (e) { gravflipBack = null; gravflipPaintBack(ctx, st, L); }
-}
-function gravflipDrawField(st, t) {
-  const s = G.level.sw.f;
-  if (!s) return;
-  const a = s.anim;
-  for (const tl of s.tiles) {
-    const x = tl.x * T, y = tl.y * T;
-    if (a < 0.98) {
-      ctx.save(); ctx.globalAlpha = 0.85 * (1 - a);
-      ctx.fillStyle = 'rgba(94,240,255,0.22)'; ctx.fillRect(x + 2, y, T - 4, T);
-      for (let k = 0; k < 3; k++) {
-        const fl = reduceMotion ? 0.7 : 0.5 + 0.5 * Math.sin(t * 9 + k * 2 + tl.y);
-        ctx.fillStyle = 'rgba(160,250,255,' + (0.45 + 0.4 * fl).toFixed(2) + ')'; ctx.fillRect(x + 5 + k * 8.5, y, 3, T);
-      }
-      ctx.restore();
-    }
-    ctx.save(); ctx.globalAlpha = 0.35 + 0.25 * (1 - a); ctx.strokeStyle = '#5ef0ff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-    ctx.strokeRect(x + 2, y + 1, T - 4, T - 2); ctx.restore();
-  }
-}
-// a gravity switch: a little console in its owner's colour, with ⇅ on its screen (mirrored on a ceiling)
-function gravflipDrawSwitch(st, sw, t) {
-  const col = PCOL[sw.owner], dark = PDARK[sw.owner], lit = Math.max(sw.near, sw.flash);
-  ctx.save(); ctx.translate(sw.x, sw.surf); if (sw.ceil) ctx.scale(1, -1);
-  ctx.fillStyle = '#2b2d50'; rr(-12, -6, 24, 6, 2); ctx.fill();
-  ctx.fillStyle = '#8f95bf'; ctx.beginPath(); ctx.arc(-8.5, -3, 1.3, 0, Math.PI * 2); ctx.arc(8.5, -3, 1.3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#4a4e7e'; ctx.fillRect(-3, -20, 6, 15);
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-3, -20, 1.5, 15); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(1.5, -20, 1.5, 15);
-  ctx.fillStyle = dark; rr(-12, -34, 24, 16, 6); ctx.fill();
-  ctx.fillStyle = col; rr(-10, -32, 20, 12, 5); ctx.fill();
-  if (lit > 0) { ctx.globalAlpha = 0.5 * lit; ctx.fillStyle = '#fff'; rr(-10, -32, 20, 12, 5); ctx.fill(); ctx.globalAlpha = 1; }
-  // ⇅ arrows
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-4, -22.5); ctx.lineTo(-4, -29.5); ctx.moveTo(-6.5, -27); ctx.lineTo(-4, -29.5); ctx.lineTo(-1.5, -27);
-  ctx.moveTo(4, -29.5); ctx.lineTo(4, -22.5); ctx.moveTo(1.5, -25); ctx.lineTo(4, -22.5); ctx.lineTo(6.5, -25); ctx.stroke();
-  ctx.lineCap = 'butt';
-  if (sw.flash > 0) { ctx.globalAlpha = sw.flash; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -26, 16 + (1 - sw.flash) * 18, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
-  ctx.restore();
-}
-function gravflipDrawButton(b) {
-  ctx.save(); ctx.translate(b.x, b.surf); if (b.ceil) ctx.scale(1, -1);
-  ctx.fillStyle = '#2b2d50'; rr(-13, -5, 26, 5, 2); ctx.fill();
-  ctx.fillStyle = '#ffd23f'; for (let k = -12; k < 12; k += 6) ctx.fillRect(k, -2, 3, 2);
-  ctx.fillStyle = '#8f95bf'; ctx.beginPath(); ctx.arc(-11, -3.5, 1, 0, Math.PI * 2); ctx.arc(11, -3.5, 1, 0, Math.PI * 2); ctx.fill();
-  const h = 7 - b.anim * 4;
-  ctx.fillStyle = b.down ? '#bffaff' : '#5ef0ff'; rr(-10, -5 - h, 20, h + 1, 3); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-7, -4 - h, 14, 1.5);
-  ctx.restore();
-}
-function gravflipDrawGoo(st, t) {
-  for (const gc of st.gooCells) {
-    const x = gc.c * T, base = gc.ceil ? gc.r * T : (gc.r + 1) * T, s = gc.ceil ? 1 : -1;
-    const wob = k => (reduceMotion ? 0 : Math.sin(t * 4 + gc.ph + k) * 1.5);
-    ctx.fillStyle = '#4fd65a';
-    ctx.beginPath(); ctx.moveTo(x, base);
-    for (let k = 0; k <= 6; k++) ctx.lineTo(x + k * 5, base + s * (9 + wob(k) + (k % 2) * 2));
-    ctx.lineTo(x + T, base); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#9dff6a'; ctx.fillRect(x, gc.ceil ? base : base - 4, T, 4);
-    // fizzy bubbles drifting away from the surface
-    for (let k = 0; k < 2; k++) {
-      const ph = ((t * 0.8 + gc.ph * 0.3 + k * 0.5) % 1);
-      ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#c9ffb0';
-      circle(x + 8 + k * 13 + Math.sin(t * 3 + k) * 2, base + s * (8 + ph * 18), 2 + k * 0.6); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    if (!reduceMotion && hash(gc.c, Math.floor(t * 6)) % 9 === 0) { ctx.strokeStyle = '#ffffa0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 10, base + s * 4); ctx.lineTo(x + 15, base + s * 11); ctx.lineTo(x + 12, base + s * 12); ctx.lineTo(x + 18, base + s * 19); ctx.stroke(); }
-  }
-}
-function gravflipDrawKey(st, t) {
-  const k = st.key;
-  if (!k || k.got) return;
-  const bob = reduceMotion ? 0 : Math.sin(t * 3) * 3, x = k.x, y = k.y + bob;
-  ctx.fillStyle = 'rgba(255,215,90,0.28)'; circle(x, y, 17 + (reduceMotion ? 0 : Math.sin(t * 5) * 2)); ctx.fill();
-  ctx.save(); ctx.translate(x, y); ctx.rotate(reduceMotion ? 0 : Math.sin(t * 2) * 0.15);
-  ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; ctx.lineWidth = 2; rr(-11, -8, 22, 16, 3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#2b2d50'; ctx.fillRect(-11, -4, 22, 3);
-  ctx.fillStyle = '#7fe3ff'; rr(-7, 1, 7, 5, 1); ctx.fill();
-  ctx.restore();
-}
-function gravflipStarShape(x, y, r) {
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rad = k % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
-  ctx.closePath();
-}
-function gravflipDrawStars(st, t) {
-  for (const s of st.stars) {
-    if (s.got) { if (s.pop > 0) { ctx.save(); ctx.globalAlpha = s.pop; ctx.strokeStyle = '#fff3a8'; ctx.lineWidth = 2; circle(s.x, s.y, 8 + (1 - s.pop) * 20); ctx.stroke(); ctx.restore(); } continue; }
-    const tw = reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 4 + s.ph), y = s.y + (reduceMotion ? 0 : Math.sin(t * 2 + s.ph) * 2);
-    ctx.fillStyle = 'rgba(255,230,120,0.25)'; circle(s.x, y, 14 * tw); ctx.fill();
-    ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 1.5; gravflipStarShape(s.x, y, 9 * tw); ctx.fill(); ctx.stroke();
-  }
-}
-function gravflipDrawBeacon(b, t) {
-  const x = b.x, y = b.feet;
-  ctx.fillStyle = '#4a4e7e'; ctx.fillRect(x - 2, y - 40, 4, 40); ctx.fillStyle = '#2b2d50'; rr(x - 9, y - 5, 18, 5, 2); ctx.fill();
-  ctx.fillStyle = '#2b2d50'; rr(x - 11, y - 50, 22, 12, 5); ctx.fill();
-  for (let i = 0; i < 2; i++) {
-    const lx = x + (i ? 5 : -5), on = b.on[i], k = on ? (reduceMotion ? 1 : 0.7 + 0.3 * Math.sin(t * 5 + i)) : 0;
-    if (on) { ctx.fillStyle = PCOL[i]; ctx.globalAlpha = 0.3 * k; circle(lx, y - 44, 9); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.fillStyle = on ? PCOL[i] : '#5a5e86'; circle(lx, y - 44, 3.5); ctx.fill();
-  }
-}
-// the exit: an airlock on the floor, or the shuttle hatch on the ceiling (drawn upside down)
-function gravflipDrawExit(st, t) {
-  const d = st.exit;
-  if (!d) return;
-  const open = st.keyGot, won = st.phase === 'won';
-  ctx.save();
-  ctx.translate(d.x + d.w / 2, d.y + d.h / 2); if (st.hatch) ctx.scale(1, -1);
-  const w = d.w, h = d.h;
-  ctx.fillStyle = '#2b2d50'; rr(-w / 2 - 5, -h / 2 - 8, w + 10, h + 8, 14); ctx.fill();
-  ctx.fillStyle = C.gold; rr(-w / 2 - 2, -h / 2 - 5, w + 4, h + 5, 12); ctx.fill();
-  if (open) { const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, won ? '#ffffff' : '#fff2c4'); g.addColorStop(1, C.glow); ctx.fillStyle = g; }
-  else ctx.fillStyle = '#1c1a36';
-  rr(-w / 2 + 3, -h / 2 - 1, w - 6, h + 1, 9); ctx.fill();
-  if (!open) {
-    // hazard stripes and a card slot
-    ctx.save(); ctx.beginPath(); rr(-w / 2 + 3, -h / 2 - 1, w - 6, h + 1, 9); ctx.clip();
-    for (let k = -6; k < 6; k++) { ctx.fillStyle = k % 2 ? 'rgba(255,210,63,0.5)' : 'rgba(0,0,0,0)'; ctx.beginPath(); ctx.moveTo(k * 10, h / 2); ctx.lineTo(k * 10 + 10, h / 2); ctx.lineTo(k * 10 + 30, -h / 2); ctx.lineTo(k * 10 + 20, -h / 2); ctx.fill(); }
-    ctx.restore();
-    ctx.fillStyle = '#2b2d50'; rr(-12, -10, 24, 18, 4); ctx.fill();
-    ctx.fillStyle = C.gold; ctx.fillRect(-7, -3, 14, 3);
-  } else if (!reduceMotion) {
-    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 4); ctx.fillStyle = '#fff'; rr(-w / 2 + 8, -h / 2 + 4, w - 16, 6, 3); ctx.fill(); ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-  // who is in
-  for (let i = 0; i < 2; i++) {
-    const cx = d.x + d.w / 2 + (i === 0 ? -9 : 9), cy = st.hatch ? d.y + d.h + 14 : d.y - 16;
-    circle(cx, cy, 6);
-    if (st.doorIn[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-  if (st.hatch) text('SHUTTLE', d.x + d.w / 2, d.y + d.h + 32, gravflipBig() ? 15 : 11, C.gold, 'center');
-}
-// one player, drawn by the engine's drawPlayer; upside down when their gravity is flipped
-function gravflipDrawPlayer(st, p, t) {
-  if (!p.alive) return;
-  const up = st.grav[p.id] === 1, P = st.pl[p.id], cx = p.x + p.w / 2;
-  if (up) {
-    // a soft swirl in the partner's colour: they flipped you
-    ctx.save(); ctx.globalAlpha = 0.28 + 0.12 * (reduceMotion ? 0 : Math.sin(t * 5));
-    ctx.strokeStyle = PCOL[1 - p.id]; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(cx, p.y + p.h / 2, p.w * 0.85, p.h * 0.75, 0, t * 2, t * 2 + 4.2); ctx.stroke();
-    ctx.restore();
-    ctx.save(); ctx.translate(0, 2 * p.y + p.h); ctx.scale(1, -1);
-    drawPlayer(Object.assign({}, p, { alive: true, vy: -p.vy, stompSafe: 0 }));
-    ctx.restore();
-  } else drawPlayer(Object.assign({}, p, { alive: true, stompSafe: 0 }));
-  if (P.flipFx > 0) { ctx.save(); ctx.globalAlpha = P.flipFx; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(cx, p.y + p.h / 2, 16 + (1 - P.flipFx) * 22); ctx.stroke(); ctx.restore(); }
-  // hold ▼ ring (going back)
-  if (P.downT > GRAVFLIP.backShow) {
-    const f = clamp(P.downT / GRAVFLIP.backHold, 0, 1), rs = gravflipBig() ? 1.5 : 1, ry = up ? p.y + p.h + 14 * rs : p.y - 14 * rs;
-    ctx.lineWidth = 3 * rs; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; circle(cx, ry, 9 * rs); ctx.stroke();
-    ctx.strokeStyle = '#9fe8ff'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, ry, 9 * rs, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); ctx.lineCap = 'butt';
-  }
-}
-// Blip, the friendly helper robot: a round body, a screen face, a little antenna and a jet
-// (returns the boxes it covers, for the hint chips to keep clear of)
-function gravflipDrawBlip(b, t) {
-  if (b.y < -30) return [];
-  const s = gravflipBig() ? 1.3 : 1, x = b.x, y = b.y, boxes = [{ x0: x - 18 * s, y0: y - 28 * s, x1: x + 18 * s, y1: y + 26 * s }];
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (!reduceMotion) { ctx.fillStyle = 'rgba(255,190,90,0.8)'; ctx.beginPath(); ctx.moveTo(-5, 14); ctx.lineTo(5, 14); ctx.lineTo(0, 22 + Math.sin(t * 30) * 3); ctx.closePath(); ctx.fill(); }
-  ctx.fillStyle = '#e9ecff'; ctx.strokeStyle = '#6a6f9c'; ctx.lineWidth = 2; circle(0, 0, 15); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#23285a'; rr(-10, -7, 20, 12, 5); ctx.fill();
-  const blink = (t % 3) < 0.12;
-  ctx.fillStyle = '#7fe3ff';
-  if (blink) { ctx.fillRect(-6, -2, 4, 1.5); ctx.fillRect(2, -2, 4, 1.5); }
-  else { circle(-4 + b.face, -1.5, 2.2); ctx.fill(); circle(4 + b.face, -1.5, 2.2); ctx.fill(); }
-  ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.face, 1.5, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.strokeStyle = '#6a6f9c'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -22); ctx.stroke();
-  ctx.fillStyle = (t % 1) < 0.5 ? '#ff6b8a' : '#ffd84a'; circle(0, -24, 3); ctx.fill();
-  ctx.restore();
-  // an arrow toward the spot
-  if (b.on && b.dir) {
-    const ay = y + b.dir * 30 * s + (reduceMotion ? 0 : Math.sin(t * 6) * 3);
-    ctx.fillStyle = C.gold; ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x, ay + b.dir * 10); ctx.lineTo(x - 8, ay); ctx.lineTo(x + 8, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  const say = b.sayT > 0 ? b.say : b.on ? b.hint : '';
-  if (say) {
-    const fs = gravflipBig() ? 17 : 13;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(say).width + 18, h = fs + 10, bx = clamp(x - w / 2, 6, W - w - 6);
-    const by = b.dir < 0 ? y - 26 * s - h - 6 : y - 26 * s - h - 6;
-    ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(bx, Math.max(76, by), w, h, 9); ctx.fill(); ctx.stroke();
-    text(say, bx + w / 2, Math.max(76, by) + h / 2 + 0.5, fs, '#3a3070', 'center', 'body');
-    boxes.push({ x0: bx, y0: Math.max(76, by), x1: bx + w, y1: Math.max(76, by) + h });
-  }
-  return boxes;
-}
-// a dark chip with a coloured title and an optional key line (step hints)
-function gravflipChip(t1, t2, x, y, col, avoid, below) {
-  const z = gravflipBig() ? 1.45 : 1, f1 = Math.round(13 * z), f2 = Math.round(12 * z);
-  ctx.font = '700 ' + f1 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let w = ctx.measureText(t1).width;
-  if (t2) { ctx.font = '700 ' + f2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; w = Math.max(w, ctx.measureText(t2).width); }
-  w += 22 * z; const h = (t2 ? 38 : 22) * z;
-  const x0 = clamp(x - w / 2, 8, W - 8 - w);
-  let y0 = clamp(below ? y : y - h, 78, H - 8 - h);
-  for (const b of avoid || []) if (x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && y0 < b.y1 + 4 && y0 + h > b.y0 - 4) y0 = below ? (b.y1 + 6 + h <= H - 8 ? b.y1 + 6 : b.y0 - h - 6) : (b.y0 - h - 6 >= 78 ? b.y0 - h - 6 : b.y1 + 6);
-  ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x0, y0, w, h, 10 * z); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(x0, y0, w, h, 10 * z); ctx.stroke();
-  text(t1, x0 + w / 2, y0 + 11 * z, f1, col, 'center', 'body');
-  if (t2) text(t2, x0 + w / 2, y0 + 28 * z, f2, C.paper, 'center', 'body');
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-function gravflipDraw() {
-  const st = G.mst;
-  if (!st.switches) return;
-  const t = G.clock;
-  gravflipDrawBack(st);
-  // live bits: blinking console lights on the deck, a glow at each window
-  if (st.style === 'deck') for (const x0 of [90]) for (let k = 0; k < 6; k++) { ctx.fillStyle = ['#ff6b8a', '#7fe3ff', '#ffd84a'][(k + Math.floor(t * 2 + x0)) % 3]; ctx.globalAlpha = 0.55 + 0.45 * ((Math.floor(t * 3) + k) % 2); circle(x0 + 6 + k * 10, 451, 2.6); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  for (const b of st.beacons) gravflipDrawBeacon(b, t);
-  gravflipDrawExit(st, t);
-  gravflipDrawField(st, t);
-  for (const b of st.buttons) gravflipDrawButton(b);
-  for (const sw of st.switches) gravflipDrawSwitch(st, sw, t);
-  gravflipDrawGoo(st, t);
-  gravflipDrawKey(st, t);
-  gravflipDrawStars(st, t);
-  // the engine draws the players between draw() and drawTop(): they are hidden then, and drawn here instead
-  st.hid = G.players.map(p => p.alive);
-  for (const p of G.players) gravflipDrawPlayer(st, p, t);
-  for (const p of G.players) p.alive = false;
-}
-function gravflipDrawTop() {
-  const st = G.mst;
-  if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-  if (!st.switches) return;
-  const t = G.clock, big = gravflipBig(), z = big ? 1.4 : 1, boxes = [];
-  // (hint chips keep clear of the exit's who-is-in lights)
-  const d = st.exit;
-  if (d) boxes.push(st.hatch ? { x0: d.x - 8, y0: d.y + d.h, x1: d.x + d.w + 8, y1: d.y + d.h + 40 } : { x0: d.x - 8, y0: d.y - 26, x1: d.x + d.w + 8, y1: d.y - 6 });
-  const pl = gravflipPlan(st), line = gravflipLines(st, pl);
-  const show = st.phase === 'play' && G.introT <= GRAVFLIP.introHold && (st.k === 0 ? st.stepT < 40 : (st.stepT < GRAVFLIP.chipT || st.stepT > GRAVFLIP.chipAgain));
-  // the switch prompt under a person standing at their own switch (not while their hint says to wait)
-  for (const p of G.players) {
-    const sw = gravflipSwitchAt(st, p);
-    if (!sw || sw.owner !== p.id || gravflipCpu(p.id) || st.phase !== 'play' || G.introT > GRAVFLIP.introHold) continue;
-    if (show && line[p.id] && (line.back || gravflipJob(st, pl, p.id) !== 'flipper')) continue;
-    const s = gravflipKey(p.id) + ': flip ' + NAMES[1 - p.id], fs = Math.round(13 * z);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(s).width + 16, h = fs + 10, x0 = clamp(sw.x - w / 2, 6, W - 6 - w), y0 = sw.ceil ? sw.surf + 44 : sw.surf - 52 - h;
-    ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(x0, y0, w, h, 8); ctx.fill();
-    text(s, x0 + w / 2, y0 + h / 2 + 0.5, fs, PCOL[p.id], 'center', 'body');
-    boxes.push({ x0, y0, x1: x0 + w, y1: y0 + h });
-  }
-  // Blip first, so the hint chips keep clear of him
-  for (const q of gravflipDrawBlip(st.blip, t)) boxes.push(q);
-  if (st.blip.on) {
-    const f = gravflipFocus(st, pl);
-    st.blip.hint = f ? (gravflipJob(st, pl, f.id) === 'flipper' ? (gravflipCpu(f.id) ? NAMES[f.id] + ' flips from here!' : NAMES[f.id] + ': flip from here!') : (gravflipCpu(f.id) ? NAMES[f.id] + ' goes here!' : NAMES[f.id] + ': over here!')) : '';
-  }
-  // the step hints, over each person who has a job in it
-  if (show) {
-    ctx.save(); if (st.stepT > GRAVFLIP.chipAgain) ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 5);
-    const pa = G.players[pl.A], pb = G.players[pl.B];
-    // the same words for both people: one chip between them
-    if (line[0] && line[0] === line[1] && pa.alive && pb.alive && !gravflipCpu(0) && !gravflipCpu(1)) {
-      const up = st.grav[pa.id] === 1 && st.grav[pb.id] === 1, x = (pa.x + pb.x + PW) / 2;
-      boxes.push(gravflipChip(line[0], '', x, up ? Math.max(pa.y, pb.y) + PH + 18 : Math.min(pa.y, pb.y) - 20, C.gold, boxes, up));
-    } else for (const id of [pl.A, pl.B]) {
-      const p = G.players[id];
-      if (!p.alive || !line[id] || gravflipCpu(id)) continue;
-      // (going back only helps someone who is flipped or away from their beacon)
-      const up = st.grav[id] === 1, sp = st.pl[id].spot, away = up || Math.abs(p.x - sp.x) > 60 || Math.abs(p.y - sp.y) > 40;
-      const stuck = st.stepT > 30 && away && gravflipJob(st, pl, id) && !line.back;
-      boxes.push(gravflipChip(NAMES[id] + ': ' + line[id], stuck ? 'Stuck? ' + gravflipBackKey(id) + ' to go back' : '', p.x + p.w / 2, up ? p.y + p.h + 18 : p.y - 20, PCOL[id], boxes, up));
-    }
-    ctx.restore();
-  }
-  // pops (Wheee!, Whoopsie!, That's Bo's switch!)
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6), y = clamp(q.y + q.dir * q.t * 26, 86, H - 20);
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.3 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-  }
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3), last = G.level.def.roomIndex >= G.level.def.roomCount - 1;
-    bigText(last ? 'Station cleared!' : 'Room clear!', W / 2, 230, 44, C.gold, 0.6 + 0.4 * k);
-  }
-}
-function gravflipHud() {
-  const st = G.mst;
-  if (!st.stats) return;
-  const big = gravflipBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const wh = st.stats.whoops[0] + st.stats.whoops[1];
-  const parts = [[fmtTime(G.time), C.paper], ['★ ' + st.stats.stars, '#ffd84a'], ['Whoopsies ' + wh, wh ? '#d6ccff' : C.paper]];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(q => ctx.measureText(q[0]).width), gap = fs * 1.0, kw = st.key ? fs * 1.6 : 0;
-  const w = ws.reduce((a, b) => a + b, 0) + gap * 2 + 30 + kw, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  parts.forEach((q, i) => { text(q[0], x, cy, fs, q[1], 'left', 'body'); x += ws[i] + gap; });
-  if (st.key) {
-    // the room's keycard: grey until someone grabs it
-    const s = fs / 14;
-    ctx.save(); ctx.translate(x + 2 + 10 * s, cy); ctx.scale(s, s);
-    ctx.globalAlpha = st.keyGot ? 1 : 0.4; ctx.fillStyle = st.keyGot ? C.gold : '#b9b6cc'; rr(-10, -7, 20, 14, 3); ctx.fill();
-    ctx.fillStyle = '#2b2d50'; ctx.fillRect(-10, -3, 20, 2.5);
-    ctx.restore();
-  }
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 19 : 14, nh = big ? 34 : 26, ny = big ? 60 : 50;
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = ctx.measureText(n.s).width + 32;
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, ny, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, ny, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, ny + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-  if (st.float) {
-    const fs2 = big ? 15 : 11, s = 'GOLD FLOAT';
-    ctx.font = '700 ' + fs2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w2 = ctx.measureText(s).width + 20;
-    pill(W - 14, 12 + h + 6, w2, fs2 + 10, 'right');
-    text(s, W - 24, 12 + h + 6 + (fs2 + 10) / 2 + 0.5, fs2, C.gold, 'right', 'body');
-  }
-}
+Object.assign(Sfx.extra, {
+  gvUp(p, id) { const f = id ? 260 : 330; this.tone(f, 0.22, 'triangle', 0.075, f * 2.6); this.tone(f * 2, 0.14, 'sine', 0.03, f * 4, 0.03); this.noise(0.12, { f: 1400, to: 3200, vol: 0.02 }); },
+  gvDown(p, id) { const f = id ? 640 : 820; this.tone(f, 0.22, 'triangle', 0.075, f * 0.38); this.tone(f * 1.5, 0.12, 'sine', 0.03, f * 0.6, 0.03); this.noise(0.12, { f: 3000, to: 1100, vol: 0.02 }); },
+  gvCall() { this.tone(740, 0.07, 'square', 0.03, 990); this.tone(990, 0.09, 'square', 0.03, 1320, 0.08); },
+  gvHop(p, id) { this.tone(id ? 250 : 310, 0.11, 'triangle', 0.045, id ? 500 : 620); },
+  gvLand() { this.tone(150, 0.07, 'triangle', 0.05, 80); this.noise(0.05, { f: 900, vol: 0.025 }); },
+  gvZap() { this.noise(0.26, { f: 3400, to: 700, vol: 0.09 }); this.tone(190, 0.26, 'sawtooth', 0.07, 60); this.tone(1200, 0.08, 'square', 0.02, 300); },
+  gvPop() { this.tone(520, 0.08, 'sine', 0.07, 1250); this.noise(0.05, { f: 4000, vol: 0.03 }); },
+  gvPlate() { this.tone(392, 0.1, 'triangle', 0.06, 523); this.noise(0.04, { f: 1200, vol: 0.03 }); },
+  gvDoor() { this.noise(0.4, { f: 500, to: 1800, vol: 0.07 }); this.tone(523, 0.14, 'triangle', 0.06); this.tone(784, 0.24, 'triangle', 0.06, null, 0.12); this.tone(90, 0.3, 'sawtooth', 0.03, 140); },
+  gvSquash() { this.tone(300, 0.14, 'square', 0.05, 90); this.tone(900, 0.1, 'triangle', 0.05, 1500, 0.05); this.noise(0.08, { f: 1800, vol: 0.06 }); },
+  gvChomp() { this.tone(210, 0.08, 'sawtooth', 0.06, 420); this.noise(0.06, { f: 1600, vol: 0.06, delay: 0.1 }); this.tone(130, 0.08, 'square', 0.05, 90, 0.1); },
+  gvSplash() { this.noise(0.24, { f: 900, to: 2600, vol: 0.05 }); this.tone(420, 0.16, 'sine', 0.05, 190); },
+  gvTram() { this.tone(70, 0.9, 'sawtooth', 0.045, 190); this.noise(0.9, { f: 300, to: 1500, vol: 0.06 }); },
+  gvDing() { this.tone(988, 0.25, 'triangle', 0.06); this.tone(784, 0.4, 'triangle', 0.06, null, 0.22); },
+  gvAlarm() { this.tone(620, 0.24, 'square', 0.028, 880); this.tone(620, 0.24, 'square', 0.028, 880, 0.3); },
+  gvClank() { this.tone(180, 0.18, 'square', 0.06, 90); this.noise(0.14, { f: 1500, to: 400, vol: 0.09 }); this.tone(1400, 0.1, 'triangle', 0.03, 700); },
+  gvVent() { this.tone(196, 0.5, 'sawtooth', 0.05, 392); this.noise(0.7, { f: 2600, to: 600, vol: 0.08 }); this.tone(784, 0.3, 'triangle', 0.05, 1175, 0.2); },
+  gvBoom() { this.noise(0.7, { f: 700, to: 90, vol: 0.2 }); this.tone(90, 0.6, 'sawtooth', 0.1, 32); this.tone(240, 0.2, 'square', 0.04, 60); },
+  gvSlam() { this.tone(110, 0.2, 'square', 0.09, 50); this.noise(0.18, { f: 700, to: 200, vol: 0.12 }); },
+  gvLaunch() { this.noise(1.6, { f: 300, to: 2600, vol: 0.13 }); this.tone(80, 1.4, 'sawtooth', 0.07, 420); },
+});
 
 MODES.gravflip = {
-  // medal (js/medals.js): two computers take about 2:30 with no whoopsies; people on a first try take longer and slip now and then
-  medals: { bronze: 'Get through the station', goals: [{ key: 'time', gold: 240, silver: 420 }, { key: 'whoopsies', gold: 4, silver: 12, word: 'whoopsie' }] },
-  medalValues() { const s = G.mst.stats; return s ? { whoopsies: s.whoops[0] + s.whoops[1] } : {}; },
-  setup(st, L) {
-    const total = (LEVELS[G.levelIndex].rooms || []).reduce((n, r) => n + r.map.join('').split('S').length - 1, 0);
-    st.stats = { whoops: [0, 0], flips: [0, 0], stars: 0, starsTotal: total, ceilT: [0, 0], backs: 0, roomT: [] };
-    gravflipRoom(st, L);
-  },
-  room(k, L) { gravflipRoom(G.mst, L); },
-  step(dt) { const st = G.mst; if (st.switches) gravflipStep(st, dt); },
-  draw() { gravflipDraw(); },
-  drawTop() { gravflipDrawTop(); },
-  hud() { gravflipHud(); },
-  stats() {
-    const s = G.mst.stats, wh = s.whoops[0] + s.whoops[1];
-    const words = wh === 0 ? 'Not one whoopsie! Perfect flipping!' : wh <= 4 ? 'Smooth flipping, space cadets!' : 'Lots of whoopsies, and you made it together!';
-    return [
-      { label: 'Whoopsies', values: s.whoops.slice() },
-      { label: 'Stars', value: s.stars + ' of ' + s.starsTotal },
-      words,
-      'Flips: Pip ' + s.flips[0] + ', Bo ' + s.flips[1] + ' · On the ceiling: Pip ' + Math.round(s.ceilT[0]) + ' s, Bo ' + Math.round(s.ceilT[1]) + ' s',
-    ];
-  },
-};
+  medals: { bronze: 'Get both heroes out in the pod', goals: [{ key: 'time', gold: 215, silver: 345 }, { key: 'bits', gold: 150, silver: 80, more: true, word: 'star bit', words: 'star bits' }, { key: 'zaps', gold: 12, silver: 30, word: 'zap' }] },
+  medalValues() { return { bits: Pickups.got, zaps: G.mst.zaps }; },
+  stats() { const st = G.mst; return [['Star bits', Pickups.got + ' of ' + Pickups.total], ['Zaps', st.zaps], ['Flips', st.flips]]; },
 
-/* ---------- sounds ---------- */
-Sfx.extra.gravflipUp = function (p) { this.tone(260 * p, 0.22, 'sine', 0.06, 760 * p); this.tone(520 * p, 0.12, 'triangle', 0.03, 1040 * p, 0.06); };
-Sfx.extra.gravflipDown = function (p) { this.tone(760 * p, 0.22, 'sine', 0.06, 260 * p); this.tone(1040 * p, 0.12, 'triangle', 0.03, 520 * p, 0.06); };
-Sfx.extra.gravflipNope = function (p) { this.tone(300 * p, 0.08, 'square', 0.03); this.tone(240 * p, 0.1, 'square', 0.03, null, 0.09); };
-Sfx.extra.gravflipKey = function () { [660, 880, 1320, 1760].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.gravflipStar = function () { this.tone(1320, 0.08, 'triangle', 0.045, 1760); this.tone(1980, 0.1, 'sine', 0.03, null, 0.06); };
-Sfx.extra.gravflipBeacon = function (p) { [523 * p, 784 * p].forEach((f, i) => this.tone(f, 0.1, 'sine', 0.045, null, i * 0.07)); };
-Sfx.extra.gravflipWhoops = function (p) { this.tone(600 * p, 0.35, 'sine', 0.05, 200 * p); this.tone(900 * p, 0.2, 'triangle', 0.02, 300 * p, 0.05); };
-Sfx.extra.gravflipZap = function (p) { this.tone(1400 * p, 0.05, 'sawtooth', 0.02, 700 * p); this.tone(500 * p, 0.25, 'sine', 0.05, 180 * p, 0.04); };
-Sfx.extra.gravflipBack = function (p) { this.tone(400 * p, 0.14, 'sine', 0.05, 900 * p); this.tone(1200 * p, 0.08, 'triangle', 0.02, null, 0.1); };
-Sfx.extra.gravflipFieldOff = function () { this.tone(500, 0.14, 'sine', 0.035, 200); };
-Sfx.extra.gravflipFieldOn = function () { this.tone(200, 0.16, 'sine', 0.035, 520); this.tone(1200, 0.04, 'square', 0.012, null, 0.1); };
-Sfx.extra.gravflipGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.gravflipRoom = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.09)); };
-Sfx.extra.gravflipBlip = function () { this.tone(1500, 0.05, 'square', 0.015); this.tone(2000, 0.06, 'square', 0.012, null, 0.07); };
-MODES.gravflip.test = { GRAVFLIP, gravflipPlan, gravflipJob, gravflipLines, gravflipRoute, gravflipCondAt, gravflipCondOk, gravflipSwitchAt, gravflipStandsOn, gravflipFlip, gravflipPhys };
+  setup(st) {
+    const C = gravCourse(); C.E.sort((a, b) => a.x - b.x);
+    Object.assign(st, { C, T: 0, phase: 'run', H: [0, 1].map(i => this.fresh(i, 190 + i * 52, 2807, 1)), sec: -1, ck: C.K[0], zaps: 0, flips: 0, wipe: 0, far: 0, fire: null, melt: 0, alarm: 0, told: [0, 0], beams: [], dyn: [], shots: null, pod: null, blasts: [], bins: new Map() });
+    st.core = { a: 0.5, w: 0, u: 0, pair: 0, t: 0, dead: 0 }; this.setTram(st, C.tram.x0);
+    for (const [x, y] of C.bits) Pickups.add('starbit', x, y);
+    // everything that never moves, by the 240 px of level it stands in
+    const add = (o, k) => { for (let b = Math.floor((o.x - 16) / 240); b <= Math.floor((o.x + o.w + 16) / 240); b++) { let q = st.bins.get(b); if (!q) st.bins.set(b, q = { s: [], z: [], b: [] }); q[k].push(o); } };
+    for (const p of C.P) { const w = p.x1 - p.x0; add({ x: p.x0, y: p.f, w, h: 4000, fl: 1 }, 's'); add({ x: p.x0, y: p.c - 4000, w, h: 4000, fl: 1 }, 's'); }
+    add({ x: -400, y: 0, w: 400, h: GRAV.WH }, 's'); for (const b of C.B) if (!b.gate) add(b, 's'); for (const z of C.Z) add(z, 'z');
+    { const c = C.core; add({ x: c.x - 84, y: c.y - 40, w: 168, h: 80 }, 's'); add({ x: c.x - 54, y: c.y - 74, w: 108, h: 148 }, 's'); }
+    for (const q of Pickups.list) add(Object.assign(q, { w: 0 }), 'b'); st.gate = C.B.find(b => b.gate); this.sync(st); st.cam = null; this.camera(st, 0, true);
+  },
+  fresh: (id, x, y, g) => ({ id, x, y, vx: 0, vy: 0, g, gr: false, on: null, fx: 0, coy: 0, buf: 0, jumped: false, cut: false, face: 1, rot: g > 0 ? 0 : Math.PI, cool: 0, out: 0, lift: false, ox: 0, oy: 0, inv: 0, call: 0, sq: 0, wet: null, wetT: 0, held: false, down: false, seat: 0, flash: 0 }),
+  room(st, x) { const P = st.C.P; let i = st._ri || 0; while (i < P.length - 1 && x >= P[i].x1) i++; while (i > 0 && x < P[i].x0) i--; st._ri = i; return P[i]; },
+  // how far along somebody is (the shaft goes up, not on)
+  prog(st, h) { const s = st.C.shaft; return h.x > s.x0 && h.x < s.x1 ? s.x0 + clamp((s.f - h.y) / (s.f - 650), 0, 0.99) * 2200 : h.x >= s.x1 ? h.x + 2200 - 460 : h.x; },
+
+  // ---------- the train
+  setTram(st, x) { const c = st.C.tram, up = x < c.cut[0] || x >= c.cut[1], lo = x < c.cut[2] || x >= c.cut[3], car = (on, at) => ({ x: on ? x : at, v: 0, on, warn: 0 }); st.tram = { x, v: 0, go: x > c.x0 + 5, done: false, wait: 0, up: car(up, c.cut[1]), lo: car(lo, c.cut[3]) }; },
+  tramStep(st, dt) {
+    const q = st.tram, c = st.C.tram, H = st.H, A = GRAV.tram; if (q.done) return;
+    const aboard = h => !h.out && h.gr && h.on && h.on.car;
+    if (!q.go) { if (H.every(aboard)) { q.wait += dt; if (q.wait > 0.35) { q.go = true; Sfx.play('gvDing'); Sfx.play('gvTram'); fxShake(0.15); HUD.say('Hold on!', 1.4); } } else q.wait = 0; return; }
+    const stop = c.x1 - q.x, vmax = Math.min(A.v, Math.sqrt(Math.max(0, 2 * 240 * stop)) + 14); q.v += clamp(vmax - q.v, -420 * dt, A.acc * dt); q.x += q.v * dt;
+    if (stop < 1.2) { q.x = c.x1; q.v = 0; q.done = true; for (const k of ['up', 'lo']) { q[k].x = q.x; q[k].v = 0; } Sfx.play('gvDing'); fxShake(0.12); return; }
+    for (const [k, a, b, y] of [['up', c.cut[0], c.cut[1], 2592], ['lo', c.cut[2], c.cut[3], 2808]]) {
+      const w = q[k]; if (w.on && !(q.x >= a && q.x < b)) { w.x = q.x; w.v = q.v; const near = a - q.x; const warn = near > 0 && near < 640 ? 1 : 0; if (warn && !w.warn) { Sfx.play('gvAlarm'); HUD.say(k === 'up' ? 'The top car is breaking off!' : 'The bottom car is breaking off!', 2.2); } w.warn = warn; }
+      else if (w.on) { w.on = false; w.warn = 0; w.loose = true; Sfx.play('gvClank'); fxShake(0.3); for (let i = 0; i < 3; i++) FX.sparks(w.x - 180 + i * 180, y, 12, '#ffd98a', null, 0, 300); }
+      else if (w.loose) { w.v = Math.max(60, w.v - 330 * dt); w.x += w.v * dt; if (Math.random() < dt * 30) FX.sparks(w.x - 200 + Math.random() * 400, y, 2, '#ffd98a', Math.PI, 0.6, 260); if (q.x - w.x > 900) { w.loose = false; w.x = b; w.v = 0; } }
+      else if (q.x >= b) { w.on = true; w.x = q.x; w.v = q.v; Sfx.play('gvClank'); fxShake(0.18); FX.sparks(w.x - 215, y, 16, '#a8f4ff', null, 0, 300); FX.sparks(w.x + 215, y, 16, '#a8f4ff', null, 0, 300); }
+      else { w.x = b; w.v = 0; }
+    }
+  },
+
+  // ---------- what is solid. Moving things carry vx, vy and are asked for a moment tau from now
+  dynamics(st) {
+    const L = st.dyn; L.length = 0; const C = st.C, q = st.tram, x = Math.max(st.H[0].x, st.H[1].x), xm = Math.min(st.H[0].x, st.H[1].x);
+    if (x > C.tube.x0 - 900 && xm < C.tube.x1 + 600) for (const [w, y, s] of [[q.lo, 2800, 1], [q.up, 2584, -1]]) { const car = { x: w.x - 220, y, w: 440, h: 16, vx: w.v, car: s }; L.push(car); const by = s > 0 ? 2756 : 2600; if (!q.done) L.push({ x: w.x + 208, y: by, w: 12, h: 44, vx: w.v, bar: true }); if (q.go && !(q.x < C.tram.x0 + 60)) L.push({ x: w.x - 220, y: by, w: 12, h: 44, vx: w.v, bar: true }); }
+    for (const d of C.D) if (!d.done || d.u < 0.7) if (Math.abs(d.x - x) < 1500 || Math.abs(d.x - xm) < 1500) L.push({ x: d.x - 20, y: d.c - 40, w: 40, h: d.f - d.c + 80, door: d });
+    for (const e of C.E) if (e.k === 'bulk' && e.u > 0.02 && e.x > xm - 700 && e.x < x + 900) { const R = this.room(st, e.x), h = e.h * e.u; L.push({ x: e.x - e.w / 2, y: e.s > 0 ? R.f - h : R.c, w: e.w, h, rise: e.s }); }
+    if (st.gate && !st.melt2) L.push(st.gate);
+  },
+  // every solid near x, static and moving, each as [x, y, w, h, o]
+  each(st, x, tau, fn) { const b = st.bins.get(Math.floor(x / 240)); if (b) for (const s of b.s) fn(s, s.x); for (const s of st.dyn) fn(s, s.vx ? s.x + s.vx * tau : s.x); },
+  wetAt(st, x, y) { for (const e of st.C.E) if (e.k === 'globe' && Math.abs(e.x - x) < e.r + 20) { const d = Math.hypot(e.x - x, e.y - y); if (d < e.r + 4) return e; } return null; },
+
+  // one step of one hero. The same rules move the heroes and look ahead for the computer and the hints
+  move(st, h, inp, dt, tau) {
+    const K = GRAV, C = st.C, HW = K.HW, HH = K.HH, fl = C.float, swim = h.x > fl.x0 - 6 && h.x < fl.x1, wet = swim ? null : h.x > C.at.garden && h.x < C.tube.x0 ? this.wetAt(st, h.x, h.y) : null, sh = h.x > C.shaft.x0 && h.x < C.shaft.x1; let ev = 0;
+    if (h.gr) h.fx = h.on && h.on.vx || 0;
+    if (swim) { const w = K.swim.v + inp.dir * 70; h.vx += clamp(w - h.vx, -520 * dt, 520 * dt); h.vy = clamp(h.vy + h.g * K.swim.g * dt, -K.swim.cap, K.swim.cap); }
+    else {
+      const run = h.x > C.at.melt - 200 && h.x < C.bay.x1 && st.melt2 ? K.dash : K.run, w = h.fx + inp.dir * run * (wet ? 0.62 : 1), a = (h.gr ? K.acc : wet ? 700 : K.air) * dt; h.vx += clamp(w - h.vx, -a, a);
+      if (wet) { h.vy += h.g * 330 * dt; h.vy *= Math.exp(-2.4 * dt); h.vy = clamp(h.vy, -200, 200); }
+      else { h.vy += h.g * K.g * dt; const cap = sh && h.g < 0 ? 385 : K.cap; if (h.vy * h.g > cap) h.vy = h.g * Math.max(cap, h.vy * h.g - 2600 * dt); }
+    }
+    h.coy = h.gr ? 0.09 : h.coy - dt; h.buf = inp.press ? 0.12 : h.buf - dt; h.wetT -= dt;
+    if (h.buf > 0 && !swim) { if (wet && h.wetT <= 0) { h.vy = -h.g * 200; h.wetT = 0.32; h.buf = 0; ev |= 4; } else if (h.coy > 0) { h.vy = -h.g * K.jump; h.gr = false; h.coy = 0; h.buf = 0; h.jumped = true; h.cut = false; ev |= 1; } }
+    if (h.jumped && !h.cut && !inp.held && h.vy * h.g < -210) { h.vy *= 0.45; h.cut = true; }
+    // along
+    const x0 = h.x, y0 = h.y; let nx = x0 + h.vx * dt; this.each(st, nx, tau, (s, sx) => { if (nx + HW > sx && nx - HW < sx + s.w && y0 + HH > s.y + 0.5 && y0 - HH < s.y + s.h - 0.5) { const ox = sx - (s.vx || 0) * dt; if (x0 + HW > ox + 0.02 && x0 - HW < ox + s.w - 0.02) return; if (x0 < ox + s.w / 2) nx = Math.min(nx, sx - HW - 0.02); else nx = Math.max(nx, sx + s.w + HW + 0.02); h.vx = s.vx || 0; h.hitX = s; } }); h.x = nx;
+    // up or down
+    const was = h.gr, v0 = h.vy * h.g; let ny = y0 + h.vy * dt, on = null; const up = h.vy < 0;
+    this.each(st, nx, tau, (s, sx) => { if (nx + HW > sx && nx - HW < sx + s.w && ny + HH > s.y && ny - HH < s.y + s.h) { const top = s.rise ? s.rise > 0 : s.h > 60 && s.fl !== 1 && y0 > s.y + 20 && y0 < s.y + s.h - 20 ? null : !up; if (top === null) return; if (top) { ny = s.y - HH; if (h.g > 0) on = s; if (h.vy > 0) h.vy = 0; } else { ny = s.y + s.h + HH; if (h.g < 0) on = s; if (h.vy < 0) h.vy = 0; } } });
+    h.y = ny; h.gr = !!on; h.on = on; if (on) { h.jumped = false; if (!was) ev |= 2; } h.fall = v0; h.wet = wet; return ev;
+  },
+
+  // ---------- what hurts
+  botX(e, t) { const L = e.x1 - e.x0, u = ((t * e.v + e.n * 60) % (2 * L) + 2 * L) % (2 * L); return u < L ? [e.x0 + u, 1] : [e.x1 - (u - L), -1]; },
+  droneAt(e, t) { const a = Math.sin((t / e.per + e.ph) * 6.283); return e.w ? [e.x + a * e.w, e.y0] : [e.x, (e.y0 + e.y1) / 2 + a * (e.y1 - e.y0) / 2]; },
+  bite(e, t) { if (!(e.tr >= 0)) return 0; const q = t - e.tr; return q < 0.36 ? 0 : q < 0.48 ? (q - 0.36) / 0.12 : q < 0.82 ? 1 : q < 1.15 ? 1 - (q - 0.82) / 0.33 : 0; },
+  danger(st, h, tau, sim) {
+    const t = st.T + tau, x = h.x, y = h.y, a = 8, b = 10; const q = st.bins.get(Math.floor(x / 240)); if (q) for (const z of q.z) if (x + a > z.x && x - a < z.x + z.w && y + b > z.y && y - b < z.y + z.h) return z.rail ? 'rail' : 'zap';
+    for (const e of st.C.E) {
+      if (e.x > x + 420) break; if (e.x < x - 420) continue;
+      if (e.k === 'bot') { if (e.dead > t) continue; const [ex] = this.botX(e, t), R = st.C.P[this.roomI(st, e.x)], ey = e.s > 0 ? R.f - 15 : R.c + 15; if (Math.abs(ex - x) < 26 && Math.abs(ey - y) < 26) { if (h.g === e.s && h.fall > 130 && (ey - y) * e.s > 9) { if (sim) continue; return e; } return 'bot'; } }
+      else if (e.k === 'chomp') { const R = st.C.P[this.roomI(st, e.x)], d = e.s > 0 ? R.f - y : y - R.c; if (sim) { if (Math.abs(e.x - x) < 40 && d < 172 && !(e.tr >= 0 && t - e.tr > 0.86 && t - e.tr < 1.6)) return 'chomp'; } else { const k = this.bite(e, t); if (k > 0.3 && Math.abs(e.x - x) < 34 && d < 30 + 132 * k) return 'chomp'; } }
+      else if (e.k === 'curt') { if (Math.abs(e.x - x) < 13 && (e.s > 0 ? y > 2690 : y < 2710)) return 'laser'; }
+      else if (e.k === 'hurd') { if (Math.abs(e.x - x) < 13 && (e.s > 0 ? y + 11 > 2800 - e.h : y - 11 < 2600 + e.h)) return 'laser'; }
+      else if (e.k === 'drone') { const [ex, ey] = this.droneAt(e, t); if (Math.hypot(ex - x, ey - y) < 28) return 'drone'; }
+    }
+    const c = st.core; if (c.u > 0.9 && !st.melt) { const o = st.C.core, dx = x - o.x, dy = y - o.y, r = Math.hypot(dx, dy); if (r > 70 && r < GRAV.arm + 6) { const w = this.armW(st); let d = Math.atan2(dy, dx) - (c.a + w * tau); d = Math.abs(Math.atan2(Math.sin(d * 2), Math.cos(d * 2)) / 2); if (d * r < 15) return 'laser'; } }
+    if (st.fire && st.fire.on && x < st.fire.x + st.fire.v * tau - 14) return 'fire';
+    const R = st.C.P[this.roomI(st, x)]; if (R.gap && (R.gap > 0 ? y > R.real + 130 : y < R.real - 130)) return 'space';
+    return null;
+  },
+  roomI(st, x) { const P = st.C.P; let a = 0, b = P.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (P[m].x0 <= x) a = m; else b = m - 1; } return a; },
+  armW: st => [0.52, 0.6, 0.72, 0.72][st.core.pair],
+
+  // look ahead: hero h goes `dir` for `secs` (or walks to the place `to`: { x, v }), is flipped at the times in `flips`, jumps at
+  // `jump`. What becomes of them?
+  sim(st, h0, dir, secs, flips = [], jump = -1, to = null, dt = 1 / 40) {
+    const h = Object.assign({}, h0, { hitX: null }), o = { dead: 0, x: 0, why: null, stuck: 0, bits: 0 }, seen = this._seen = (this._seen || 0) + 1; let k = 0, t = 0; const inp = { dir, press: false, held: false }; if (jump === 0 && !h0.gr && !(h0.coy > 0)) jump = -1;
+    const p0 = this.prog(st, h);
+    while (t < secs) { if (k < flips.length && t >= flips[k] - 1e-6) { h.g *= -1; h.gr = false; k++; } if (to && dir) { const d = to.x + (to.v || 0) * t - h.x; inp.dir = Math.abs(d) < 9 ? 0 : Math.sign(d); } inp.press = jump >= 0 && t >= jump && t < jump + dt * 1.5; inp.held = jump >= 0 && t >= jump && t < jump + 0.42; h.hitX = null; this.move(st, h, inp, dt, t); t += dt; if (h.hitX && dir) o.stuck += dt; const B = st.bins.get(Math.floor(h.x / 240)); if (B) for (const q of B.b) if (!q.by && q.seen !== seen && Math.abs(q.x - h.x) < 25 && Math.abs(q.y - h.y) < 27) { q.seen = seen; o.bits++; } if (!(h0.inv > t)) { const w = this.danger(st, h, t, true); if (w) { o.dead = t; o.why = w; break; } } }
+    o.h = h; o.t = t; o.gain = this.prog(st, h) - p0; o.gr = h.gr; return o;
+  },
+
+  // ---------- things that happen to a hero
+  flip(st, by) {
+    const me = st.H[by], h = st.H[1 - by]; if (me.cool > 0 || h.out || h.seat || st.wipe || st.phase !== 'run') { return false; }
+    h.g *= -1; h.gr = false; h.on = null; h.coy = 0; h.jumped = false; h.call = 0; me.cool = GRAV.cool; st.flips++; h.flash = 0.35; h.flipBy = by; Sfx.play(h.g < 0 ? 'gvUp' : 'gvDown', by); const col = by ? '#7fb4ff' : '#ffab7a';
+    st.beams.push({ a: by, t: 0 }); FX.ring(h.x, h.y, 40, col, 4, 0.28); for (let i = 0; i < 9; i++) fxAdd({ kind: 'spark', x: h.x + (Math.random() - 0.5) * 30, y: h.y + h.g * 14, vx: h.vx * 0.4, vy: h.g * (160 + Math.random() * 220), life: 0.28 + Math.random() * 0.2, col, size: 2.4, grav: 0 }); return true;
+  },
+  zap(st, h, why) {
+    if (h.out || h.inv > 0 || st.wipe || st.phase !== 'run') return; h.out = 0.001; h.lift = false; h.ox = h.x; h.oy = h.y; st.zaps++; Sfx.play(why === 'chomp' ? 'gvChomp' : 'gvZap'); fxShake(0.28); hitStop(0.05); rumble && rumble(h.id, 0.6, 160); FX.hit(h.x, h.y, { k: 0.8, col: why === 'fire' ? '#ff9a3c' : '#ff5a7a' }); FX.shards(h.x, h.y, 10, h.id ? ['#5b95ff', '#cfe0ff'] : ['#ff7a4a', '#ffe0cc'], 240);
+    FX.word({ zap: 'ZAP!', rail: 'ZAP!', laser: 'ZAP!', bot: 'BONK!', chomp: 'CHOMP!', drone: 'BZZT!', fire: 'HOT!', space: 'Whoops!', late: 'Wait!' }[why] || 'ZAP!', h.x, h.y - h.g * 30, '#ffe27a', 26);
+    if (why === 'space') { h.oy = clamp(h.oy, 300, 1200); }
+    if (st.H[1 - h.id].out) { st.wipe = 0.001; }
+  },
+  restore(st) {
+    const k = st.ck, C = st.C; for (const h of st.H) { const s = h.id ? 26 : -26; let x = k.x + s, y = k.y, g = k.g; if (k.tram) { this.setTram(st, k.tram); st.tram.v = k.tram > C.tram.x0 + 5 ? 170 : 0; g = st.tram.lo.on ? 1 : -1; x = k.tram + s * 1.4; y = g > 0 ? 2786 : 2614; } Object.assign(h, this.fresh(h.id, x, y, g), { cool: 0, inv: 0.8 }); if (k.tram) h.vx = h.fx = st.tram.v; }
+    if (!k.tram && k.x < C.tube.x0) this.setTram(st, C.tram.x0); if (k.fire) { st.fire = { on: true, x: k.x - 560, v: 120, t: 0 }; for (const e of C.E) if (e.k === 'bulk' && e.x > k.x) { e.on = false; e.u = 0; } } for (const e of C.E) { if (e.k === 'chomp') e.tr = -1; if (e.k === 'bot') e.dead = 0; } st.far = 0; this.dynamics(st); this.camera(st, 0, true);
+  },
+
+  // ---------- the parts
+  parts(st, dt) {
+    const C = st.C, H = st.H, live = H.filter(h => !h.out); if (!live.length) return; const px = Math.max(...live.map(h => h.x)), pg = Math.max(...live.map(h => this.prog(st, h)));
+    while (st.sec < C.S.length - 1) { const s = C.S[st.sec + 1], at = s.x >= C.shaft.x1 ? s.x + 1740 : s.x; if (pg < at + 30) break; if (s.k === 'melt' && !st.melt2) break; st.sec++; if (s.title) HUD.chapter(s.title, s.sub); }
+    // beacons
+    for (const k of C.K) if (k.n > (st.ck.n === undefined ? -1 : st.ck.n) && !k.on) { const ok = k.shaft ? px > C.shaft.x0 && px < C.shaft.x1 && live.some(h => h.x > C.shaft.x0 && h.y < k.y + 30) : px > k.x && !(k.x >= C.shaft.x1 && false); if (ok) { for (const q of C.K) if (q.n <= k.n) q.on = true; st.ck = k; Sfx.play('gvPlate'); } }
+    // plates and doors
+    for (const d of C.D) { if (d.done) { d.u = Math.min(1, d.u + dt * 2.4); continue; } if (Math.abs(d.x - px) > 900) continue; let n = 0; const who = d.pl.map(p => { const h = H.find(h => this.onPlate(h, p)); if (!!h !== !!p.dn) { p.dn = !!h; if (h) { Sfx.play('gvPlate'); FX.glint(p.x, p.y - p.s * 8, '#a8f4ff'); } } return h; }); d.t = who[0] && who[1] && who[0] !== who[1] ? d.t + dt : Math.max(0, d.t - dt * 2); if (d.t > 0.3) { d.done = true; Sfx.play('gvDoor'); fxShake(0.15); hitStop(0.05); FX.ring(d.x, (d.c + d.f) / 2, 120, '#8ff7e6', 6, 0.5); FX.word(['Open!', 'Open!', 'GO!'][d.n] || 'Open!', d.x - 60, (d.c + d.f) / 2, '#a8f4ff', 30); } }
+    for (const e of C.E) {
+      if (e.x < px - 1300 || e.x > px + 900) continue; const R = C.P[this.roomI(st, e.x)];
+      if (e.k === 'chomp') { if (!(e.tr >= 0) || st.T - e.tr > 1.6) { e.tr = -1; for (const h of live) { const d = e.s > 0 ? R.f - h.y : h.y - R.c; if (Math.abs(h.x - e.x) < 118 && d < 150 && !(h.inv > 0)) { e.tr = st.T; break; } } } else if (!e.snap && this.bite(e, st.T) >= 1) { e.snap = true; Sfx.play('gvChomp'); fxShake(0.06); } if (!(e.tr >= 0)) e.snap = false; }
+      if (e.k === 'bulk') { if (!e.on && px > e.x - 460) { e.on = true; Sfx.play('gvAlarm'); } if (e.on && e.u < 1) { e.u = Math.min(1, e.u + dt / 1.05); if (e.u >= 1) { Sfx.play('gvSlam'); fxShake(0.12); FX.dust(e.x, e.s > 0 ? R.c + 66 : R.f - 66, 0, 8); } } }
+      if (e.k === 'globe') for (const h of live) { const inn = h.wet === e; if (inn !== !!(e.in && e.in[h.id])) { (e.in = e.in || [])[h.id] = inn; e.wob = 1; Sfx.play('gvSplash'); FX.splash(h.x, h.y, 0.7, '#a8e4ff'); } } if (e.wob) e.wob = Math.max(0, e.wob - dt * 0.8);
+    }
+    this.coreStep(st, dt, live); this.fireStep(st, dt, live); if (px > C.tube.x0 - 200 && Math.min(...live.map(h => h.x)) < C.tube.x1) { const q = st.tram; for (const x of [C.tram.x0 + 700, C.tram.cut[0] + 60, C.tram.cut[1] + 40, C.tram.cut[2] + 60, C.tram.cut[3] + 40]) if (q.x > x && !(st.ck.tram >= x) && live.every(h => h.on && h.on.car || !h.gr)) st.ck = { tram: x, n: st.ck.n, x, y: 0, g: 1 }; }
+    // the last door, the pod
+    if (C.D[C.D.length - 1].done) { for (const h of H) if (!h.out && !h.seat && h.x > C.pod.x - 90) { h.seat = 0.001; h.ox = h.x; h.oy = h.y; Sfx.play('gvUp', h.id); } if (H.every(h => h.seat >= 1)) this.launch(st); }
+  },
+  onPlate: (h, p) => !h.out && h.gr && h.g === p.s && Math.abs(h.x - p.x) < 36,
+  coreStep(st, dt, live) {
+    const c = st.core, o = st.C.core, H = st.H; if (!live.some(h => h.x > o.x0 - 60 && h.x < o.x1 + 900)) return;
+    if (st.melt) { st.melt += dt; if (!st.melt2 && Math.floor(st.melt * 5) !== Math.floor((st.melt - dt) * 5)) { const a = Math.random() * 6.3; FX.boom(o.x + Math.cos(a) * 70, o.y + Math.sin(a) * 70, 0.5); fxShake(0.2); Sfx.play('gvClank'); }
+      if (st.melt > 1.7 && !st.melt2) { st.melt2 = true; Sfx.play('gvBoom'); fxShake(0.8); hitStop(0.1); Lumen.flash('#ffd9a0', 0.8); FX.boom(o.x, o.y, 2.4); FX.boom(o.x1 + 10, 690, 1.3); st.fire = { on: true, x: o.x - 240, v: 90, t: 0 }; HUD.chapter('Meltdown!', 'Run for the pod'); for (const h of H) if (!h.out) { h.vx += 160; } st.sec = Math.max(st.sec, st.C.S.findIndex(s => s.k === 'melt')); } return; }
+    if (c.u < 1 && live.some(h => h.x > o.x0 + 120)) { if (!c.u) { Sfx.play('gvTram'); } c.u = Math.min(1, c.u + dt / 1.3); }
+    if (c.u > 0.9) c.a += this.armW(st) * dt; const p = o.pairs[c.pair]; if (!p) return; // (a plate stays lit for a moment after you leave it)
+    for (const q of p) { const h = H.find(k => this.onPlate(k, q)); if (h) { if (!(q.lat > 0)) { Sfx.play('gvPlate'); FX.glint(q.x, q.y - q.s * 8, '#a8f4ff'); } q.by = h.id; q.lat = 2.2; } else q.lat = Math.max(0, (q.lat || 0) - dt); q.dn = q.lat > 0; }
+    if (p[0].dn && p[1].dn && p[0].by !== p[1].by) { c.t += dt / 0.4; if (c.t >= 1) { c.t = 0; c.pair++; Sfx.play('gvVent'); fxShake(0.35); hitStop(0.06); Lumen.flash('#a8f0ff', 0.3); FX.ring(o.x, o.y, 230, '#8ff7e6', 8, 0.6); FX.smoke(o.x, o.y - 80, 14, 'rgba(230,240,255,0.7)', 18); FX.word(['Vent 1!', 'Vent 2!', 'Uh-oh.'][c.pair - 1], o.x, o.y - 120, '#a8f4ff', 34); if (c.pair >= 3) { st.melt = 0.001; Sfx.play('gvAlarm'); HUD.say('It is too late. Get out of here!', 2.6); } } } else c.t = Math.max(0, c.t - dt * 1.5);
+  },
+  fireStep(st, dt, live) {
+    const f = st.fire; if (!f || !f.on) return; const C = st.C, slow = Math.min(...live.map(h => h.x)), gap = slow - f.x; f.t += dt; const bay = slow > C.bay.x0 - 160;
+    f.v = f.t < 1.2 ? 90 : gap > 700 ? 330 : gap > 460 ? 262 : gap > 250 ? 226 : 196; if (slow > C.float.x0 && slow < C.float.x1 + 60) f.v = Math.min(f.v, gap > 460 ? 250 : 206); if (bay) f.v = Math.min(f.v, 150); f.x += f.v * dt; if (bay) f.x = Math.min(f.x, C.bay.x0 + 110 + (C.D[C.D.length - 1].done ? 260 : 0));
+    if ((f.n = (f.n || 0) - dt) <= 0) { f.n = 0.28 + Math.random() * 0.4; const R = C.P[this.roomI(st, f.x + 40)]; if (Cam.see(f.x, (R.c + R.f) / 2, 500)) { FX.boom(f.x + 30 + Math.random() * 60, R.c + Math.random() * Math.min(400, R.f - R.c), 0.6 + Math.random() * 0.5); if (Math.random() < 0.4) { Sfx.play('gvBoom'); fxShake(0.16); } } }
+    if ((st.alarm -= dt) <= 0) { st.alarm = 2.6; Sfx.play('gvAlarm'); }
+  },
+  launch(st) { if (st.phase !== 'run') return; st.phase = 'launch'; st.pod = { t: 0, x: st.C.pod.x, y: st.C.pod.y, v: 0 }; if (st.fire) st.fire.on = false; Sfx.play('gvDoor'); HUD.say('Hold on tight!', 1.6); },
+  launchStep(st, dt) {
+    const q = st.pod, t0 = q.t; q.t += dt; const at = s => t0 < s && q.t >= s; if (at(0.7)) { Sfx.play('gvLaunch'); fxShake(0.5); st.go = true; } if (q.t > 0.7) { q.v = q.t < 3.3 ? Math.min(400, q.v + 520 * dt) : q.t < 3.9 ? Math.min(480, q.v + 900 * dt) : Math.max(230, q.v - 200 * dt); q.x += q.v * dt; q.y -= Math.min(60, q.v * 0.09) * dt; }
+    for (const h of st.H) { h.x = q.x + 14 - h.id * 34; h.y = q.y + 2; h.vx = q.v; h.vy = 0; h.g = 1; h.gr = true; }
+    const E = st.C.end; if (q.t > 1 && q.t < 3.3 && Math.floor(q.t * 6) !== Math.floor(t0 * 6)) { const x = E - 1300 + (q.t - 1) * 520 + Math.random() * 160; st.blasts.push({ x, y: 690 + (Math.random() - 0.5) * 340, t: 0, r: 70 + Math.random() * 90 }); if (Math.random() < 0.6) Sfx.play('gvBoom'); fxShake(0.22); }
+    if (at(3.3)) { st.big = 0.001; Sfx.play('gvBoom'); Sfx.play('gvSlam'); fxShake(1); Lumen.flash('#fff0cc', 1); hitStop(0.12); } if (st.big) st.big += dt; for (const b of st.blasts) b.t += dt;
+    if (at(4.7)) { confetti(q.x, q.y - 40, 40); Sfx.play('gvDing'); FX.word('We made it!', q.x, q.y - 90, '#ffe27a', 36); } if (q.t > 6.3 && st.phase === 'launch') { st.phase = 'end'; levelClear(); }
+  },
+
+  // ---------- the camera: my own frame each step (rooms are of very different heights, and "up" keeps changing)
+  camera(st, dt, cut) {
+    const C = st.C, H = st.H; let cx, cy, z; if (st.phase !== 'run') { const q = st.pod, S = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, e = S((q.t - 0.5) / 1.9), g = S((q.t - 4) / 1.5); z = 1.2 - 0.62 * e + 0.5 * g; cx = (q.x + 60) * (1 - e) + (C.end + 190) * e; cx += (q.x - 40 + q.v * 0.2 - cx) * g; cy = 690 + (q.y - 690) * (1 - e + g * e); }
+    else {
+      const L = H.filter(h => !(h.out && !h.lift)), Q = L.length ? L : H, x0 = Math.min(...Q.map(h => h.x)), x1 = Math.max(...Q.map(h => h.x)), y0 = Math.min(...Q.map(h => h.y)), y1 = Math.max(...Q.map(h => h.y)), mx = (x0 + x1) / 2, R = C.P[this.roomI(st, mx)], sh = R.tall && y1 > R.c + 330, hgt = R.gap ? 260 : sh ? 420 : R.f - R.c, vx = Q.reduce((s, h) => s + h.vx, 0) / Q.length;
+      z = clamp(540 / (hgt + (R.style === 'tube' ? 150 : hgt > 300 ? 92 : 128)), 0.86, 1.36); if (sh) z = 1.02; if (R.style === 'tube' || st.fire) z = Math.min(z, 1.16); z = clamp(Math.min(z, W / (x1 - x0 + 430), 540 / (y1 - y0 + 190)), 0.6, 1.4); const vw = W / z, vh = 540 / z;
+      st.look = cut ? 0 : (st.look || 0) + (clamp(vx / GRAV.run, -1, 1.5) * vw * (R.style === 'tube' ? 0.2 : 0.13) - (st.look || 0)) * Math.min(1, dt * 1.7); cx = mx + st.look + (st.fire && st.fire.on ? -20 : 0) + vx * 0.17;
+      if (sh) { const vy = Q.reduce((s, h) => s + h.vy, 0) / Q.length; st.lookY = (st.lookY || 0) + (clamp(vy / 385, -1, 0.5) * 120 - (st.lookY || 0)) * Math.min(1, dt * 1.6); cy = clamp((y0 + y1) / 2 + st.lookY, R.c - 60 + vh / 2, R.f + 70 - vh / 2); cx = (R.x0 + R.x1) / 2 + (mx - (R.x0 + R.x1) / 2) * 0.25; }
+      else { const c0 = R.gap > 0 ? R.c : R.gap < 0 ? R.f - 260 : R.tall ? 520 : R.c, f0 = R.gap > 0 ? R.c + 260 : R.tall ? 780 : R.f; cy = (c0 + f0) / 2; if (f0 - c0 + 60 > vh) cy = clamp((y0 + y1) / 2, c0 - 40 + vh / 2, f0 + 40 - vh / 2); }
+      if (st.melt && !st.melt2) { cx = C.core.x + 40; cy = C.core.y; z = 1.15; }
+    }
+    Cam.shot = { x: cx - W / z / 2, y: cy - 540 / z / 2, w: W / z, h: 540 / z, t: 9 }; if (cut) { Cam.cx = cx; Cam.cy = cy; Cam._z = z; Cam.place(); }
+  },
+
+  sync(st) { for (const h of st.H) { const p = G.players[h.id]; p.x = h.x - GRAV.HW; p.y = h.y - GRAV.HH; p.vx = h.vx; p.vy = h.vy; p.grounded = h.gr; p.face = h.face; p.alive = true; } },
+  resetRound() {},
+  step(dt) {
+    const st = G.mst; st.T += dt; const H = st.H; for (const b of st.beams) b.t += dt; if (st.beams.length && st.beams[0].t > 0.3) st.beams.shift();
+    if (st.phase !== 'run') { if (st.phase === 'launch') this.launchStep(st, dt); else if (st.pod) { st.pod.t += dt; st.pod.x += st.pod.v * dt * 0.4; for (const h of H) { h.x += st.pod.v * dt * 0.4; } } if (st.big && st.phase === 'end') st.big += dt; this.sync(st); this.camera(st, dt); return; }
+    if (st.wipe) { const w = st.wipe; st.wipe += dt; if (w < 0.55 && st.wipe >= 0.55) this.restore(st); if (st.wipe > 0.95) st.wipe = 0; if (st.wipe < 0.55 && st.wipe) { this.sync(st); return; } }
+    this.tramStep(st, dt); this.dynamics(st); const lock = st.melt && !st.melt2;
+    for (const h of H) {
+      const p = G.players[h.id], I = p.input; h.cool -= dt; h.call = Math.max(0, h.call - dt); h.inv = Math.max(0, h.inv - dt); h.flash = Math.max(0, h.flash - dt); h.sq = Math.max(0, h.sq - dt * 5);
+      if (p.pendingAct) { p.pendingAct = false; this.flip(st, h.id); } if (I.down && !h.down && !h.out) { h.call = 1.5; Sfx.play('gvCall'); } h.down = !!I.down;
+      if (h.seat) { h.seat = Math.min(1, h.seat + dt * 2.2); const u = h.seat, e = u * u * (3 - 2 * u); h.x = h.ox + (st.C.pod.x + 14 - h.id * 34 - h.ox) * e; h.y = h.oy + (st.C.pod.y + 2 - h.oy) * e - Math.sin(u * 3.14) * 24 * 0; h.vx = h.vy = 0; h.g = 1; h.rot += (0 - h.rot) * Math.min(1, dt * 9); h.gr = true; continue; }
+      if (h.out) { const o = H[1 - h.id], u = Math.min(1, h.out / GRAV.off), e = u * u * (3 - 2 * u); h.out += dt; h.x = h.ox + (o.x - h.ox) * e; h.y = h.oy + (o.y - h.oy) * e - Math.sin(u * Math.PI) * 30 * o.g; h.vx = h.vy = 0; h.gr = false; if (u >= 1 && !o.out) { Object.assign(h, { out: 0, inv: 1.2, x: o.x, y: o.y, g: o.g, vx: o.vx, vy: o.vy, fx: o.fx, gr: o.gr, on: o.on, rot: o.g > 0 ? 0 : Math.PI, jumped: false, cut: false }); Sfx.play('gvPop'); FX.ring(h.x, h.y, 34, '#cfefff', 4, 0.25); FX.bubbles(h.x, h.y, 8); } continue; }
+      const dir = lock ? 0 : (I.right ? 1 : 0) - (I.left ? 1 : 0), inp = { dir, press: !!I.jump && !h.held && !lock, held: !!I.jump }; h.held = !!I.jump; if (dir) h.face = dir; const ev = this.move(st, h, inp, dt, 0);
+      if (ev & 1) { Sfx.play('gvHop', h.id); FX.dust(h.x, h.y + h.g * 13, 0, 3); } if (ev & 2 && h.fall > 220) { Sfx.play('gvLand'); h.sq = Math.min(1, h.fall / 600); FX.dust(h.x, h.y + h.g * 13, 0, 4); } if (ev & 4) Sfx.play('gvSplash');
+      const want = h.g > 0 ? 0 : Math.PI, d = Math.atan2(Math.sin(want - h.rot), Math.cos(want - h.rot)); h.rot += clamp(d === -Math.PI ? Math.PI : d, -11 * dt, 11 * dt);
+      const w = h.inv > 0 ? null : this.danger(st, h, 0); if (w && w.k === 'bot') { w.dead = st.T + 9; h.vy = -h.g * 430; h.gr = false; h.jumped = true; h.cut = true; st.squash = (st.squash || 0) + 1; Sfx.play('gvSquash'); FX.hit(w.px || h.x, h.y + h.g * 16, { k: 0.5, col: '#ffe27a' }); FX.word('Boing!', h.x, h.y - h.g * 34, '#ffe27a', 22); } else if (w) this.zap(st, h, w);
+    }
+    // the train is gone without them
+    { const q = st.tram; if (q.go && !q.done) for (const h of H) if (!h.out && h.x > st.C.tube.x0 + 60 && h.x < q.x - 640) this.zap(st, h, 'late'); }
+    // somebody was left behind: a lift over to the friend
+    const a = H[0], b = H[1]; if (!a.out && !b.out && !a.seat && !b.seat) { const d = this.prog(st, a) - this.prog(st, b); st.far = Math.abs(d) > GRAV.far ? st.far + dt : 0; if (st.far > 1) { const h = d > 0 ? b : a; h.out = 0.001; h.lift = true; h.ox = h.x; h.oy = h.y; st.far = 0; Sfx.play('gvPop'); FX.word('Wait for me!', h.x, h.y - 30, '#ffffff', 20); } }
+    this.parts(st, dt); this.sync(st); for (const h of H) if (h.out || h.seat) G.players[h.id].alive = false; Pickups.step(); this.sync(st); this.camera(st, dt);
+  },
+  idle(dt) { const st = G.mst; if (st && st.H) { this.sync(st); this.camera(st, dt); } },
+  // would a flip help this one right now? (the hints over the heads ask that)
+  helps(st, h) { if (h.out || h.seat || !h.gr) return false; const a = this.sim(st, h, 1, 0.75), b = this.sim(st, h, 1, 1.1, [0]); return (a.dead > 0 || a.stuck > 0.25) && !b.dead && b.stuck < 0.2; },
+};
