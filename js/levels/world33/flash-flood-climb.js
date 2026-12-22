@@ -514,7 +514,7 @@ STORMCHASE.defs.floodclimb = Object.assign({
   cam: { zoom: 1.24, min: 0.74, look: 70, pad: [170, 110], y: 0.5 },
   theme: { terrain: 'canyon', look: { dayCol: '#f1dcc6', sun: [742, 300], sunCol: '#ffc27a', rays: 0.1, haze: 0.06, mist: 0.1, mistCol: '#8fa6ad', bloom: 0.34, shadowTint: '#1c2244', lightTint: '#ffe6c4', sat: 1.15, vignette: 0.32, shadow: 0.38 } },
   act: { label: 'hook', labels: ['hook', 'kick'] },
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump, hold it to climb a rope <kbd>F</kbd> throw the hook', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump, hold it to climb a rope <kbd>/</kbd> kick, hold it to crank' },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump, climb a rope <kbd>F</kbd> throw the hook', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump, climb a rope <kbd>/</kbd> kick, hold it to crank' },
   tip: 'The water won’t stop rising! Pip hooks ropes, Bo kicks things out of the way. Get to the top of the dam!',
   medals: MODES.floodclimb.medals,
 }, FF_LAND);

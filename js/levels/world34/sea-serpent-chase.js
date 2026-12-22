@@ -465,7 +465,7 @@ VIKING.defs.serpentchase = Object.assign({
   cam: { zoom: 0.84, min: 0.84, look: 170, pad: [60, 60], y: 0.62, leash: false },
   theme: { look: Object.assign({ lightTint: '#fff0d4', vignette: 0.28, shadow: 0.34 }, { day: 1, dayCol: '#fff0d4', sun: [700, 262], sunCol: '#ffd27a' }) },
   act: { label: 'dive', labels: ['dive', 'bow'] },
-  legend: { pip: '<kbd>F</kbd> hold: race down the wave, let go: fly off the top <kbd>W</kbd> hop', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> hold and let go: shoot; next to a crab: kick' },
+  legend: { pip: '<kbd>F</kbd> hold to dive, then fly <kbd>W</kbd> hop', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> shoot, kick a crab' },
   tip: 'Pip has the sail, Bo has the bow. Something very long has noticed you.',
   medals: MODES.serpentchase.medals, switches: {}, signs: [],
 }, SS_SEA);

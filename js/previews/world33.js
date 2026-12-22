@@ -2,92 +2,12 @@
    its own BEGIN/END lines. */
 'use strict';
 
-// shared: a storm sky (with an optional lightning flash), a storm chaser in a rain jacket, a funnel cloud, the van
-const pw33TAU = Math.PI * 2;
-const pw33Sky = (v, t, o = {}) => {
-  const c = v.ctx, cols = { storm: ['#1c2620', '#4e5e52', '#7a8a72'], flood: ['#2a2420', '#5a4a3c', '#8a7a64'], snow: ['#8a98a8', '#c4ced8', '#e4eaf0'] }[o.mood || 'storm'];
-  const g = c.createLinearGradient(0, 0, 0, v.H);
-  g.addColorStop(0, cols[0]); g.addColorStop(0.6, cols[1]); g.addColorStop(1, cols[2]);
-  c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-  // rolling cloud banks
-  for (let layer = 0; layer < 2; layer++) {
-    c.fillStyle = layer ? 'rgba(30,36,34,0.55)' : 'rgba(90,100,96,0.45)';
-    if (o.mood === 'snow') c.fillStyle = layer ? 'rgba(150,160,175,0.5)' : 'rgba(210,218,228,0.5)';
-    for (let i = 0; i < 8; i++) {
-      const x = ((i * 52 - t * (8 + layer * 10)) % 420 + 420) % 420 - 50, y = 14 + layer * 16 + v.rand(i + layer * 9) * 12;
-      v.circle(x, y, 22 + v.rand(i + 3) * 10); c.fill(); v.circle(x + 22, y + 4, 18); c.fill();
-    }
-  }
-  if (o.flash) {
-    const k = v.phase(t, o.flash);
-    if (k < 0.03) { c.fillStyle = 'rgba(240,244,255,0.5)'; c.fillRect(0, 0, v.W, v.H); }
-    if (k < 0.05) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); let x = o.boltX || 250, y = 0; c.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (v.rand(s + 7) - 0.5) * 24; y += 14; c.lineTo(x, y); } c.stroke(); }
-  }
-};
-// a storm chaser: the usual Pip / Bo with a rain jacket over the body and goggles on the forehead
-const pw33Chaser = (v, id, x, y, o = {}) => {
-  const c = v.ctx, s = o.s || 0.6, face = o.face == null ? 1 : o.face;
-  v.hero(id, x, y, Object.assign({ s, face }, o));
-  if (o.alpha != null) { c.save(); c.globalAlpha *= o.alpha; }
-  const w = 22 * s * (1 + (o.sq || 0) * 0.5), h = 26 * s * (1 - (o.sq || 0) * 0.5);
-  c.save(); c.translate(x, y - h / 2); c.rotate(o.rot || 0); c.translate(0, h / 2);
-  c.fillStyle = id === 0 ? '#ffd23a' : '#ff8a2a'; c.strokeStyle = id === 0 ? '#c89a10' : '#c45a10'; c.lineWidth = 1.2;
-  v.rr(-w / 2 - 1, -h * 0.36, w + 2, h * 0.36 + 1, 3 * s); c.fill(); c.stroke();
-  c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(-w / 2 - 1, -h * 0.16, w + 2, 1.4 * s);
-  c.fillStyle = '#2a2a34'; c.fillRect(-w / 2 - 1, -h * 0.86, w + 2, 2.4 * s);
-  v.fillCircle(-3.5 * s + face * s, -h * 0.86 + 1, 2.6 * s, '#8fdcff'); v.fillCircle(3.5 * s + face * s, -h * 0.86 + 1, 2.6 * s, '#8fdcff');
-  c.restore();
-  if (o.alpha != null) c.restore();
-};
-const pw33Funnel = (v, x, y, h, w, t, o = {}) => {
-  const c = v.ctx, n = 16, foot = o.foot || 6;
-  for (let i = n; i >= 0; i--) {
-    const u = i / n, yy = y - u * h, sway = Math.sin(t * 2 + u * 4) * 6 * (1 - u) + (o.lean || 0) * u * u;
-    const ww = v.lerp(foot, w, Math.pow(u, 1.7));
-    c.fillStyle = o.col || '#4e5650'; c.globalAlpha = o.alpha || 0.92;
-    c.beginPath(); c.ellipse(x + sway, yy, ww / 2, 3 + u * 6, 0, 0, pw33TAU); c.fill();
-    c.globalAlpha = 0.35; c.strokeStyle = '#1e2420'; c.lineWidth = 1;
-    const a0 = (t * 7 + u * 9) % pw33TAU; c.beginPath(); c.ellipse(x + sway, yy, ww / 2 * 0.85, (3 + u * 6) * 0.6, 0, a0, a0 + 1.6); c.stroke();
-  }
-  c.globalAlpha = 1;
-  if (o.dust !== false) for (let k = 0; k < 8; k++) { const a = t * 5 + k * 0.8, r = 8 + (k % 3) * 5; v.fillCircle(x + Math.cos(a) * r, y - 2 + Math.sin(a) * 2 - (k % 2) * 2, 4 + (k % 3) * 2, k % 2 ? 'rgba(150,130,100,0.55)' : 'rgba(120,104,84,0.6)'); }
-};
-const pw33Van = (v, x, y, s, t, o = {}) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.scale(s, s);
-  c.fillStyle = '#f2f2ea'; v.rr(-40, -30, 80, 24, 5); c.fill();
-  c.fillStyle = '#ffd23a'; c.fillRect(-40, -18, 80, 6); c.fillStyle = '#ff8a2a'; c.fillRect(-40, -12, 80, 3);
-  c.fillStyle = '#3a4a5a'; v.rr(16, -27, 20, 10, 2); c.fill(); v.rr(-30, -27, 36, 9, 2); c.fill();
-  for (const wx of [-24, 24]) { v.fillCircle(wx, -4, 7, '#2a2a30'); v.fillCircle(wx, -4, 2.5, '#9a9aa4'); }
-  // the roof: a dish and a spinning wind gauge
-  c.fillStyle = '#c8ccd4'; c.beginPath(); c.ellipse(-20, -34, 7, 4, -0.4, 0, pw33TAU); c.fill();
-  v.line(10, -30, 10, -40, '#5a5e66', 1.5);
-  for (let k = 0; k < 3; k++) { const a = t * 12 + k * 2.1; v.fillCircle(10 + Math.cos(a) * 5, -40 + Math.sin(a) * 1.5, 1.8, '#e8e8f0'); }
-  if (o.dents) for (let k = 0; k < o.dents; k++) { c.strokeStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.arc(-30 + k * 18, -24, 3, 0, Math.PI); c.stroke(); }
-  c.restore();
-};
 // a picture from the level's own art file (made by artSprite), k times its size
 const pw33Art = (v, sp, x, y, k = 1, a = 0) => { const c = v.ctx, q = _spriteScale * (sp.k || 1); c.save(); c.translate(x, y); if (a) c.rotate(a); c.scale(k / q, k / q); c.drawImage(sp, -sp.px, -sp.py); c.restore(); };
 const pw33Rain = (v, t, n = 40, lean = 4, col = 'rgba(210,220,230,0.45)') => {
   const c = v.ctx;
   c.strokeStyle = col; c.lineWidth = 1;
   for (let i = 0; i < n; i++) { const x = (v.rand(i) * (v.W + 40) + t * 80) % (v.W + 40) - 20, y = (v.rand(i + 9) * v.H + t * 300) % v.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - lean, y + 10); c.stroke(); }
-};
-const pw33Hay = (v, x, y, s, rot) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s, s);
-  c.fillStyle = '#e8c45a'; c.strokeStyle = '#a8842a'; c.lineWidth = 1.5; v.rr(-10, -7, 20, 14, 3); c.fill(); c.stroke();
-  v.line(-10, -2, 10, -2, '#a8842a', 1); v.line(-10, 3, 10, 3, '#a8842a', 1);
-  c.restore();
-};
-const pw33Cow = (v, x, y, s, rot) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s, s);
-  c.fillStyle = '#ffffff'; v.rr(-11, -7, 22, 12, 5); c.fill();
-  v.fillCircle(-4, -3, 3, '#2a2a30'); v.fillCircle(5, 0, 2.5, '#2a2a30');
-  c.fillStyle = '#ffffff'; v.rr(9, -10, 8, 8, 3); c.fill(); v.fillCircle(16, -5, 2.4, '#f2a2a8');
-  for (const lx of [-8, -3, 4, 8]) v.line(lx, 5, lx, 9, '#2a2a30', 1.6);
-  c.restore();
 };
 
 // ----- BEGIN 33-1 Tornado Alley Run -----
@@ -198,7 +118,7 @@ const pw33Cow = (v, x, y, s, rot) => {
       if (cur - X > -30) { const x = in6(cur), y = at(cur); c.fillStyle = '#a8623c'; c.fillRect(x - 20, y - 56, 4, 58); c.fillRect(x + 16, y - 56, 4, 58); c.fillStyle = '#f4f9ff'; v.rr(x - 25, y - 62, 50, 8, 4); c.fill(); if (cur - X > 172) for (let k = 0; k < 6; k++) { c.fillStyle = k & 1 ? '#bfe6ff' : '#8fcaf4'; c.beginPath(); c.moveTo(x - 16 + k * 5.4, y - 54); c.lineTo(x - 10 + k * 5.4, y - 54); c.lineTo(x - 13 + k * 5.4, y - 8 - (k % 3) * 6); c.fill(); } else if (cur - X > 110) v.puff(x, y - 30, (172 - cur + X) / 62); }
       if (bar - X > 124) { const x = in6(bar), y = at(bar); c.fillStyle = '#c0793f'; for (let k = 0; k < 3; k++) { v.rr(x - 15, y - 12 - k * 10, 32, 8, 2); c.fill(); } c.fillStyle = '#6fb4ea'; c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x - 5, y - 40); c.lineTo(x + 2, y - 6); c.lineTo(x + 10, y - 32); c.lineTo(x + 17, y); c.fill(); }
       // the sled and its riders
-      const sx = 112, hop = v.hop(v.seg(X + sx, gap[0] - 20, gap[1] + 26), 34) + v.hop(v.seg(t, 5.45, 5.95), 10), sy = at(X + sx) + hop, tilt = 0.17 + (hop < -1 ? -0.24 + v.seg(X + sx, gap[0] - 20, gap[1] + 26) * 0.3 : 0), sw = v.seg(X + sx, bar - 60, bar - 10); c.save(); c.translate(sx, sy); c.rotate(tilt); pw33Art(v, sp('sled', 170, 90, 76, 64, cc => A().sled(cc)), 0, 0, 0.62); pw33Chaser(v, 0, -13, -12, { s: 0.62, mood: hop < -8 ? 'joy' : 'happy' }); pw33Chaser(v, 1, 10, -12, { s: 0.62, mood: sw > 0 && sw < 1 ? 'grit' : 'happy' }); BLIZ.pick(c, 21, -20, sw > 0 && sw < 1 ? -0.8 + sw * 2.6 : -0.4, 0.7); c.restore();
+      const sx = 112, hop = v.hop(v.seg(X + sx, gap[0] - 20, gap[1] + 26), 34) + v.hop(v.seg(t, 5.45, 5.95), 10), sy = at(X + sx) + hop, tilt = 0.17 + (hop < -1 ? -0.24 + v.seg(X + sx, gap[0] - 20, gap[1] + 26) * 0.3 : 0), sw = v.seg(X + sx, bar - 60, bar - 10); c.save(); c.translate(sx, sy); c.rotate(tilt); pw33Art(v, sp('sled', 170, 90, 76, 64, cc => A().sled(cc)), 0, 0, 0.62); v.hero(0, -13, -12, { s: 0.62, mood: hop < -8 ? 'joy' : 'happy' }); v.hero(1, 10, -12, { s: 0.62, mood: sw > 0 && sw < 1 ? 'grit' : 'happy' }); BLIZ.pick(c, 21, -20, sw > 0 && sw < 1 ? -0.8 + sw * 2.6 : -0.4, 0.7); c.restore();
       const fl = v.seg(X + sx, cur - 190, cur - 60); if (fl > 0 && fl < 1) { const x = v.lerp(sx, sx + 80, fl), y = sy - 26 - Math.sin(fl * 3.14) * 10; v.fillCircle(x, y, 7, 'rgba(255,170,80,0.45)'); v.fillCircle(x, y, 3.4, '#fff0b0'); } if (X + sx > bar - 14 && X + sx < bar + 60) for (let k = 0; k < 9; k++) { const u = (X + sx - bar + 14) / 74; c.fillStyle = k & 1 ? '#c0793f' : '#bfe6ff'; c.fillRect(sx + 20 + (k - 2) * 13 * u, sy - 20 - (k % 4) * 12 * Math.sin(u * 3) + u * u * 40, 5, 4); }
       // the avalanche, the yeti on top
       pw33Art(v, yeti(), 34, 92 + Math.sin(t * 5) * 3, 0.25, 0.16 + Math.sin(t * 3) * 0.08); for (let k = 0; k < 15; k++) { const u = (k / 15 + t * 0.5) % 1, a = -1.1 + u * 2.4, x = 14 + Math.cos(a) * 44 - (k % 3) * 16, y = 104 + Math.sin(a) * 44; pw33Art(v, BLIZ.billow(k % 4), x, y, 0.18 + (k % 4) * 0.04, Math.sin(t * 3 + k) * 0.4); } for (let k = 0; k < 7; k++) { const u = (t * 1.3 + k / 7) % 1; v.fillCircle(50 + u * 46, 118 - Math.sin(u * 3.1) * (16 + k * 3) + u * 8, 2.6 - u, '#ffffff'); }

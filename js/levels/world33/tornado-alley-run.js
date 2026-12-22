@@ -455,7 +455,7 @@ STORMCHASE.defs.tornadorun = Object.assign({
   cam: { zoom: 0.85, min: 0.85, look: 142, pad: [60, 60], y: 0.66, leash: false },
   theme: { look: { dayCol: '#fff4d8', sun: [860, 250], sunCol: '#ffe08a', haze: 0.03, shadowTint: '#1a2434', lightTint: '#fff0c8', sat: 1.12, vignette: 0.28, shadow: 0.36 } },
   act: { label: 'turbo', labels: ['turbo', 'bat'] },
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>W</kbd> hop <kbd>F</kbd> turbo, through anything made of wood', bo: '<kbd>←</kbd><kbd>→</kbd> run on the roof <kbd>↑</kbd> jump <kbd>/</kbd> swing the stop sign' },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>W</kbd> hop <kbd>F</kbd> turbo, smashes wood', bo: '<kbd>←</kbd><kbd>→</kbd> run on the roof <kbd>↑</kbd> jump <kbd>/</kbd> swing the stop sign' },
   tip: 'Pip drives and Bo keeps the roof clear. Bat the junk, catch the animals, and stay ahead of the tornado!',
   medals: MODES.tornadorun.medals, switches: {}, signs: [],
 }, AL_LAND);

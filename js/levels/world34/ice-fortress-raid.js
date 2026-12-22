@@ -183,9 +183,16 @@ MODES.icefort = {
   step(dt) {
     const st = G.mst, ps = G.players, [pip, bo] = ps; st.axeT -= dt; st.throwT = Math.max(0, st.throwT - dt); st.bashT = Math.max(0, st.bashT - dt); for (const b of st.blocks) b.hit = Math.max(0, b.hit - dt); Pickups.step();
     for (const a of st.axes) { a.t += dt; a.a += dt * 22; if (!a.back && a.t >= a.d) { if (a.q) { this.axeHit(st, a); if (a.stay) { a.dead = true; continue; } } else Sfx.play('ifTink'); a.back = true; a.t = 0; a.x0 = a.x1; a.y0 = a.y1; a.d = 0.3; } if (a.back) { a.x1 = pip.x + 11; a.y1 = pip.y + 8; if (a.t >= a.d) a.dead = true; } } st.axes = st.axes.filter(a => !a.dead);
-    this.partNow(st); this.volley(st, dt); this.wallStep(st, dt); this.foesStep(st, dt); this.catStep(st, dt); this.ramStep(st, dt); this.hall(st, dt); this.end(st, dt); this.mood(st, dt); this.look(st, dt); void bo;
+    this.partNow(st); if (st.part === 2) this.sniffUp(st, dt); this.volley(st, dt); this.wallStep(st, dt); this.foesStep(st, dt); this.catStep(st, dt); this.ramStep(st, dt); this.hall(st, dt); this.end(st, dt); this.mood(st, dt); this.look(st, dt); void bo;
     for (const p of ps) if (p.alive && !st.air[p.id] && !st.ram.on && !st.win && p.x > 86 * T && p.x < 118 * T && this.hOf(p) < 40.5) { Sfx.play('ifBreak'); kill(p); }
     for (const p of ps) if (!p.alive) G.spawnPts[p.id] = this.spot(st, p);
+  },
+  // one of them waits on a ledge and the other has been far below for a good while: the stone face breathes in, and up they come
+  sniffUp(st, dt) {
+    const ps = G.players, on = p => p.alive && !st.air[p.id] && (p.grounded || p.onMover === st.lift), up = ps.find(p => on(p) && this.hOf(p) > 9.6 && this.hOf(p) < 31.4 && p.x > 62 * T && p.x < 83 * T && this.hOf(p) - this.hOf(other(p)) > 7), p = up && other(up);
+    st.behind = p && p.alive && !st.air[p.id] && !(st.liftGo && !st.liftDone) ? (st.behind || 0) + dt : Math.max(0, (st.behind || 0) - dt * 3); if (!p || st.behind < 12) return;
+    st.behind = 0; Sfx.play('ifSniff', 0.8); Sfx.play('ifSniff', 1.2); fxShake(0.25); FX.word('SNIIIFF!', 70 * T, IFR.y(34), '#ffffff', 34); FX.word('Whoooa!', p.x + 11, p.y - 40, '#dff6ff', 22); FX.dust(p.x + 11, p.y + 26, 0, 14, '#ffffff');
+    this.fly(st, p.id, clamp((up.x + 11) / T - 2, 64, 79), Math.round(this.hOf(up)), 2.5, 1.4);
   },
   partNow(st) {
     const ps = G.players, any = f => ps.some(p => p.alive && (p.grounded || p.onMover) && f(p.x / T, this.hOf(p))), c = i => { if (st.cp < i) st.cp = i; }, part = (n, t, s) => { if (st.part < n) { st.part = n; HUD.chapter(t, s); } };
@@ -443,7 +450,7 @@ VIKING.defs.icefort = Object.assign({
   cam: { zoom: 1.22, min: 0.7, look: 80, pad: [170, 110], y: 0.62 },
   theme: { terrain: 'fortice', look: { dayCol: '#b9d2ee', sun: [724, 120], sunCol: '#d9f2ff', rays: 0.05, haze: 0.05, mist: 0.1, mistCol: '#5f8fb8', bloom: 0.34, shadowTint: '#0e1440', lightTint: '#dff4ff', sat: 1.16, vignette: 0.34, shadow: 0.36 } },
   act: { label: 'axe', labels: ['axe', 'shield'] },
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump <kbd>F</kbd> throw an axe', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump <kbd>/</kbd> bash, hold it to raise the shield' },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump <kbd>F</kbd> throw an axe', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump <kbd>/</kbd> bash, hold for shield' },
   tip: 'The frost giant has our kettle! Pip’s axes stick in the ice and make steps, Bo’s shield covers you both. Get it back!',
   medals: MODES.icefort.medals,
 }, IFR_LAND);
