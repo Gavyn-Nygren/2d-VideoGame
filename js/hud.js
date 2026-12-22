@@ -23,7 +23,7 @@ const HUD = {
     q.o = o; q.seen = G.clock; this.pr.set(k, q);
   },
   point(x, y, o = {}) { this.pts.push([x, y, o]); },
-  chapter(title, sub = '') { this.title = { title, sub, t: 0 }; Sfx.play('room'); },
+  chapter(title, sub = '') { this.title = { title, sub, t: 0, at: G.clock }; Sfx.play('room'); },
   say(str, secs = 3.5) { this.line = { str, t: 0, secs }; },
   count(slot, draw, v, total) { const q = this.cnt[slot] || (this.cnt[slot] = { v, pop: 0 }); if (v !== q.v) { q.pop = 1; q.v = v; } Object.assign(q, { draw, total, seen: G.clock }); },
   meter(x, y, w, k, col = C.gold) { ctx.fillStyle = 'rgba(16,18,24,0.72)'; rr(x - w / 2 - 2, y - 5, w + 4, 10, 5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x - w / 2, y - 3, w, 6, 3); ctx.fill(); if (k > 0.02) { ctx.fillStyle = col; rr(x - w / 2, y - 3, Math.max(6, w * clamp(k, 0, 1)), 6, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - w / 2 + 3, y - 2, Math.max(0, w * clamp(k, 0, 1) - 6), 1.4); } },
@@ -70,8 +70,9 @@ const HUD = {
     }
     // the part's title
     const c = this.title;
+    const gone = c ? G.clock - c.at : 0; if (c) c.at = G.clock; // (more than one picture's worth went by: a run in the tools)
     if (c && G.introT <= 0) {
-      c.t += dt; const u = c.t, T1 = 3.1;
+      c.t += gone > dt * 1.5 ? gone : dt; const u = c.t, T1 = 3.1;
       if (u > T1) this.title = null;
       else {
         const a = Math.min(1, u * 3, (T1 - u) * 2.4), e = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);

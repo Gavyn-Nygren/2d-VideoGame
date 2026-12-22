@@ -44,7 +44,7 @@ const game = path.resolve((flags.find(f => f.startsWith('--game=')) || '').slice
         if (typeof HUD !== 'undefined' && HUD.title) HUD.title.t += P.DT; // (titles fade with the drawing, which stands still here)
         if (k > n - 200 && k % 2) { if (P.heroAnim) for (const p of G.players) if (p.alive) P.heroAnim(p); if (P.updateParticles) P.updateParticles(P.DT * 2); }
       }
-      K.noRender = false; for (let r = 0; r < (d3 ? 2 : 4); r++) P.render(1 / 60);
+      K.noRender = false; for (let r = 0; r < (d3 ? 2 : 4); r++) P.render(d3 || r === 3 ? 1 / 60 : 1 / 15); // (a few long ones: prompts fade in, flashes fade out)
     }, Math.round((s - was) * 120));
     was = s;
     await page.screenshot({ path: path.join(out, code + '-t' + String(s).padStart(5, '0') + '.png') });
