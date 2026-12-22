@@ -78,7 +78,7 @@ const CragLand = {
     return (this.grown = out);
   },
   draw(o = {}) {
-    const V = Cam.view(), CH = Crag.CH, want = Math.min(2.6, Math.max(1, canvas.width / W * (this.o.zoom || (Cam.on ? Math.max(1, Cam.cfg.zoom) : 1)))), sharp = Math.ceil(want * 4) / 4;
+    const V = Cam.view(), CH = Crag.CH, want = Math.min(2.6, Math.max(1, canvas.width / W * (this.o.zoom || (Cam.on ? Math.max(1, Cam.art()) : 1)))), sharp = Math.ceil(want * 4) / 4;
     const x0 = Math.floor(V.x / CH), x1 = Math.floor((V.x + V.w) / CH), y0 = Math.floor(V.y / CH), y1 = Math.floor((V.y + V.h) / CH); let made = 0;
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const q = this.piece(x, y, sharp); if (q.fresh) { q.fresh = false; made++; } if (!q.empty) ctx.drawImage(q.cv, x * CH - 1, y * CH - 1, CH + 2, CH + 2); }
