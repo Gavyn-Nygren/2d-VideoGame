@@ -146,35 +146,30 @@ const pw37Dirt = (v, y, scroll) => {
 // ----- END 37-1 Runaway Royal Carriage -----
 
 // ----- BEGIN 37-2 Tandem Joust Run -----
-// Two squires, one horse, one very long lance. Pip rides in front, Bo behind sets the lance height and couches: it
-// threads a ring on a post, then the horse jumps a hurdle and the lance lifts.
+// The night lists: two horses at full gallop, the long lance finds the black shield, and out of the armour fly two small bandits.
 {
   definePreview('Tandem Joust Run', {
-    blurb: 'Two squires, one horse, one very long lance! One rides, jumps and ducks; one aims the lance at rings and straw knights.',
-    loop: 5, still: 1.55,
+    blurb: 'The knight overslept, so two squires ride for him! One drives the horse, one aims the lance, all the way to a joust with the Black Knight.',
+    loop: 4.6, still: 1.5,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 150;
-      pw37Sky(v, { scroll });
-      pw37Pennants(v, -10, v.W + 10, 26, 8);
-      pw37Dirt(v, 146, scroll);
-      // the ring post: passes the lance tip at 1.5
-      const px = v.lerp(380, -80, t / 3.1), took = t > 1.5;
-      c.fillStyle = '#5e3a1c'; c.fillRect(px, 70, 4, 80); c.fillRect(px - 12, 70, 16, 3);
-      if (!took) { c.strokeStyle = '#ffd23a'; c.lineWidth = 2.5; v.circle(px - 10, 82, 6); c.stroke(); }
-      // the hurdle: jumped 2.4-3.1
-      const hx = v.lerp(430, -40, (t - 1.2) / 2.6);
-      c.fillStyle = '#f6ecd0'; c.fillRect(hx - 14, 132, 28, 5); c.fillStyle = '#d8323a'; c.fillRect(hx - 4, 132, 8, 5); c.fillStyle = '#5e3a1c'; c.fillRect(hx - 14, 132, 3, 16); c.fillRect(hx + 11, 132, 3, 16);
-      const jump = v.seg(t, 2.35, 3.05), jy = v.hop(jump, 22);
-      const hp = pw37Horse(v, 130, 148 + jy, { s: 0.85, cap: ['#ffc53d', '#3a6ee8'], run: jump > 0 && jump < 1 ? 0.2 : 1 });
-      // Bo couches the lance (low before the ring, middle after); Pip in front
-      const couch = t > 1.1 && t < 1.6, ang = took ? -0.25 : -0.16;
-      pw37Hero(v, 1, hp.x - 14, hp.y + 4, 'borrowed', { s: 0.55, face: 1, arms: 'fwd', prop: 'lance', visor: 1, mood: 'grit', v: 1 });
-      pw37Lance(v, hp.x - 10, hp.y - 6, ang, 120, ['#ffc53d', '#3a6ee8']);
-      if (took) { const lx = hp.x - 10 + Math.cos(ang) * 64, ly = hp.y - 6 + Math.sin(ang) * 64; c.strokeStyle = '#ffd23a'; c.lineWidth = 2.5; v.circle(lx, ly, 6); c.stroke(); }
-      pw37Hero(v, 0, hp.x + 8, hp.y + 2, 'borrowed', { s: 0.55, face: 1, arms: 'reins', prop: 'spur', mood: jump > 0 && jump < 1 ? 'wow' : 'joy', v: 1, sq: jump > 0 && jump < 1 ? 0.2 : 0 });
-      if (couch) v.label('couch!', hp.x + 40, hp.y - 40, 10, '#ffe7a8');
-      if (t > 1.5 && t < 2.2) v.label('RING!', px + 10, 56, 11, '#ffd23a');
-      if (jump > 0 && jump < 1) v.label('jump!', hp.x, hp.y - 46, 10, '#ffffff');
+      const c = v.ctx, J = TOURNEY.joust, Q = TOURNEY.ride, k = 0.4, u = v.phase(t, 4.6) * 4.6, hit = 1.72, gy = 146, after = Math.max(0, u - hit), d = (u < hit ? u : hit + v.ease.out(Math.min(1, after / 1.4)) * 0.8) * 300, S = J.scenes[4], flat = () => 0;
+      v.pic('tj4sky', [0, 0, 960, 540], q => S.sky(q), 0, -20, 0.36); for (const n of [0, 1]) { v.pic('tj4far', [0, 0, S.far.len, 760], q => S.far.paint(q, 0, S.far.len), n * S.far.len * 0.36 - d * 0.03 - 90, -34, 0.36); }
+      for (let i = -1; i < 4; i++) { const x = i * 300 * 0.38 - (d * 0.14) % (300 * 0.38); v.pic('tj4mid' + (((i + Math.floor(d * 0.14 / 114)) % 2) + 2) % 2, [0, 0, 300, 700], q => S.mid.paint(q, 0, 300), x, -44, 0.38); }
+      const e = Math.sin(t * (after > 0 ? 12 : 6)) > 0 ? 1 : 0; for (let i = 0; i < 3; i++) v.pic('tj4cr' + e, [0, -170, 304, 24], q => J.crowd(q, 304, 4, 3, e), i * 121 - (d * 0.14) % 121, gy - 14 - e * 1.6 - (after > 0 ? Math.abs(Math.sin(t * 12 + i)) * 4 : 0), k);
+      for (let i = 0; i < 4; i++) { const x = i * 320 * k - (d * k) % (320 * k); v.pic('tj4back', [0, -150, 321, 60], q => J.back(q, 0, 320, flat, 4), x, gy, k); v.pic('tj4road', [0, -60, 321, 300], q => J.road(q, 0, 320, flat, 4), x, gy, k); }
+      const run = t * 15, mx = 92 + Math.min(u, hit) * 8, rel = u < hit ? 260 - u * 88 : 260 - hit * 88 - after * 170, rear = after > 1.1, horse = (x, o) => v.game(() => Q.horse(x, 0, o, c));
+      const bx = mx + rel; if (bx > -80) { c.save(); c.translate(bx, gy + 1); c.scale(0.5, 0.5); v.game(() => J.black(0, 0, { s: 1, face: -1, ph: run + 1, t, arm: after > 0 ? 'none' : 'lance', aim: 0.04, sh: after > 0 ? null : 0, helm: after > 0 ? 0 : 1 }, c)); c.restore(); }
+      c.save(); c.translate(mx, gy + 1); c.scale(0.5, 0.5); horse(0, { s: 1, ph: run, pose: rear ? 'rear' : 'gallop', t, coat: '#c98a4e', mane: '#f2e2c0', sock: '#fbf3e4', blaze: '#fbf3e4', cloth: ['#e8663a', '#3f7fd8'], rein: '#7a3a2a', mood: 'wild' }); c.restore();
+      const bob = Math.sin(run) * 1.2, up = rear ? -14 : 0, back = rear ? -8 : 0;
+      c.save(); c.translate(mx - 2 + back, gy - 40 + bob + up); c.scale(0.5, 0.5); v.game(() => J.lance(0, 0, rear ? 0.6 : after > 0 ? 0.14 : 0.1 - u * 0.03, after > 0 ? 130 : 178, { back: 40, bend: Math.sin(run) * 3, rings: 7, t }, c)); c.restore();
+      v.hero(1, mx - 9 + back, gy - 31 + bob + up * 0.6, { s: 0.6, face: 1, pose: 'sit', mood: after > 0 ? 'joy' : 'grit', shadow: false, rot: rear ? -0.4 : 0 }); v.hero(0, mx + 7 + back, gy - 31 + bob + up, { s: 0.6, face: 1, pose: 'sit', mood: after > 0 ? 'joy' : 'grit', shadow: false, rot: rear ? -0.4 : 0 });
+      for (let i = 0; i < 4; i++) { const x = i * 320 * k - (d * k) % (320 * k); v.pic('tj4tilt', [0, -62, 321, 6], q => { for (let X = 0; X < 320; X += 40) { q.fillStyle = (X / 40) % 2 ? '#c2323c' : '#f2e4c8'; q.fillRect(X, -44, 40.6, 24); q.fillStyle = 'rgba(30,10,20,0.28)'; q.fillRect(X, -28, 40.6, 8); } q.fillStyle = '#17131a'; q.fillRect(0, -46, 321, 2); q.fillRect(0, -20, 321, 2); for (let X = 20; X < 320; X += 80) { q.fillStyle = '#17131a'; q.fillRect(X - 7, -56, 14, 60); q.fillStyle = '#8a5a36'; q.fillRect(X - 5, -54, 10, 58); } }, x, gy + 6, k); }
+      if (after > 0) { // the armour comes apart, and look who was in it
+        const X = mx + 104, Y = gy - 62; for (let i = 0; i < 22; i++) { const a = i * 2.4, s = 60 + (i * 37) % 90, x = X + Math.cos(a) * s * after, y = Y + Math.sin(a) * s * after - 40 * after + 130 * after * after; if (y > gy + 4) continue; c.save(); c.translate(x, y); c.rotate(after * 9 + i); c.fillStyle = '#17131a'; c.fillRect(-5, -2, 10, 4); c.fillStyle = ['#5a586c', '#e8663a', '#3f7fd8', '#fff2d8', '#a81c2c'][i % 5]; c.fillRect(-4, -1.2, 8, 2.4); c.restore(); }
+        for (const q of [0, 1]) { const x = X + 6 + after * (34 + q * 26), y = Y + 14 - after * (108 + q * 34) + after * after * 92; if (y < gy - 2 || after < 0.4) { c.save(); c.translate(x, y); c.rotate(after * (q ? 7 : -6)); c.scale(0.56, 0.56); v.game(() => Q.rogue(0, 22, { kind: q ? 'nick' : 'slim', pose: 'fly', t }, c)); c.restore(); } else { c.save(); c.translate(X + 72 + q * 30, gy + 2); c.scale(0.56, 0.56); v.game(() => Q.rogue(0, 0, { kind: q ? 'nick' : 'slim', pose: 'stun', t, face: -1 }, c)); c.restore(); } }
+        if (after < 0.35) { v.glow(X, Y, 60 * (1 - after * 2), '#fff0b0', 0.9 * (1 - after / 0.35)); } if (after < 1.3) v.label('CRAAACK!', X - 6, 40 - after * 6, 20, '#ffe9a0');
+      }
+      const m = v.seg(u, 4.38, 4.6) + (1 - v.seg(u, 0, 0.2)); if (m > 0) { c.fillStyle = 'rgba(16,8,30,' + Math.min(1, m).toFixed(2) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }

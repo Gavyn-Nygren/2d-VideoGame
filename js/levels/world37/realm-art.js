@@ -9,6 +9,7 @@
      M.mouth(c, k, s)              its open end in front of the road, foot at 0, 0; s = 1 the way in (land to the left), -1 the way out
      M.foot(c, k)                  its footing under the road    M.oak(c, x, y, w, i)  one great trunk
      M.front(c, k, i)              dark shapes close to the glass, 300 x 380, foot at 0, 0 (blurred)
+     M.land(c, xa, xb, f, top, bot, rim, seed, tex)   a painted land along y = f(x) with a lit edge
      M.props.*                     what is on the road: see the names there                 M.GY = 436, the road's height at h = 0 */
 'use strict';
 
@@ -21,6 +22,8 @@ TOURNEY.realm = (() => {
     const R = B.rng(Math.round(xa) + seed); if (tex) { for (let i = 0; i < 26; i++) { const x = R(xa - 60, xb + 60), y = f(x) + R(8, 180); c.fillStyle = i % 2 ? B.a(B.lite(top, 0.35), 0.09) : B.a(bot, 0.16); c.beginPath(); c.ellipse(x, y, R(30, 110), R(5, 16), R(-0.1, 0.1), 0, TAU); c.fill(); } for (let i = 0; i < 80 * tex; i++) { const x = R(xa - 10, xb + 10), y = f(x) + 5 + Math.pow(R(), 1.6) * 110, l = R(3, 8); line(c, [[x, y], [x + 1.5, y - l]], B.a(R() < 0.5 ? rim : bot, 0.24), 1.2); } } c.restore();
     for (const [d, a, w] of [[1.2, 0.75, 2.4], [5, 0.25, 6]]) { path(d); c.strokeStyle = B.a(rim, a); c.lineWidth = w; c.stroke(); }
   };
+
+  M.land = land;
 
   /* ---------- a town house: 0 = its middle on the street, w wide, n floors ---------- */
   const TP = [['#efd9b0', '#6b3f26', '#a8432f'], ['#d9a86a', '#5a3322', '#7d3b34'], ['#c9d3c0', '#4d3a2c', '#4f6072'], ['#e8b9a0', '#6a3a2a', '#8a4a30'], ['#f2e6c8', '#5a4030', '#5b4a70'], ['#b9c9d6', '#48362e', '#a8502f']];
