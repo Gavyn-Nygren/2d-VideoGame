@@ -62,99 +62,40 @@ definePreview('Seesaw Climb', {
   },
 });
 
-// 7-3: Bo shines the lantern from the window; the hidden lasers glow only in its light, and Pip jumps, ducks and grabs the gem
+// 7-3: Pip's lamp, Bo's mirror and a red laser open the way; then both are off with the Moonstone, right through the palace guard
 definePreview('Laser Vault', {
-  blurb: 'One shines the lantern to find hidden lasers, the other sneaks past them!',
-  loop: 7, still: 3.25,
-  // where the lantern spot is at time t (0..7): it leads Pip from beam to beam, then back to the start
-  spot(v, t) {
-    const keys = [[0, 44, 132], [0.07, 112, 146], [0.3, 112, 146], [0.36, 210, 136], [0.56, 210, 136], [0.62, 286, 130], [0.9, 286, 130], [0.95, 170, 96], [1, 44, 132]];
-    const k = (((t / 7) % 1) + 1) % 1;
-    for (let q = 1; q < keys.length; q++) {
-      const [k1, x1, y1] = keys[q], [k0, x0, y0] = keys[q - 1];
-      if (k <= k1) { const u = v.ease.inOut(v.seg(k, k0, k1)); return [v.lerp(x0, x1, u), v.lerp(y0, y1, u)]; }
-    }
-    return [44, 132];
-  },
+  blurb: 'Bounce lasers with a mirror, dodge the night watch and ride a giant Moonstone out of the palace.',
+  loop: 7, still: 1.95,
   draw(v, t) {
-    const ctx = v.ctx, k = t / 7, gy = 158, R = 36;
-    Object.assign(v.c, { stone: '#4d4570', stoneLight: '#5d5484', stoneEdge: '#2e2849', grass: '#8b80b5', grassDark: '#5f558a' });
-    // the vault's bricks and floor
-    ctx.fillStyle = '#37305b'; ctx.fillRect(0, 0, v.W, v.H);
-    ctx.fillStyle = 'rgba(20,16,44,0.35)';
-    for (let y = 0; y < gy; y += 15) { ctx.fillRect(0, y + 13, v.W, 2); for (let x = (y / 15) % 2 ? 0 : 15; x < v.W; x += 30) ctx.fillRect(x, y, 2, 13); }
-    v.ground(gy);
-    // the gem on its stand, and the two hidden beams: a low one to jump, a high one to duck under
-    const got = k > 0.64 && k < 0.95, gx = 282;
-    ctx.fillStyle = '#5d5484'; v.rr(gx - 10, gy - 14, 20, 14, 3); ctx.fill(); ctx.fillStyle = '#8a82b0'; ctx.fillRect(gx - 13, gy - 17, 26, 4);
-    const beams = [[96, 150, 128, 150], [176, 132, 244, 132]];
-    v.line(176, 0, 176, 129, '#2b2744', 3); v.line(244, 0, 244, 129, '#2b2744', 3);
-    ctx.fillStyle = '#2b2744'; for (const x of [96, 128]) ctx.fillRect(x - 2, 150, 4, gy - 150);
-    // the dark, with a hole where the lantern shines
-    const [sx, sy] = this.spot(v, t);
-    const g = ctx.createRadialGradient(sx, sy, R * 0.55, sx, sy, R * 1.08);
-    g.addColorStop(0, 'rgba(12,9,30,0)'); g.addColorStop(1, 'rgba(12,9,30,0.7)');
-    ctx.fillStyle = 'rgba(12,9,30,0.7)'; ctx.beginPath(); ctx.rect(0, 0, v.W, v.H); ctx.rect(sx - R * 1.1, sy - R * 1.1, R * 2.2, R * 2.2); ctx.fill('evenodd');
-    ctx.fillStyle = g; ctx.fillRect(sx - R * 1.1, sy - R * 1.1, R * 2.2, R * 2.2);
-    // a beam glows while the light is on it, and a moment after
-    const near = (b, x, y) => { const u = v.clamp((x - b[0]) / (b[2] - b[0]), 0, 1); return Math.hypot(x - v.lerp(b[0], b[2], u), y - v.lerp(b[1], b[3], u)); };
-    for (const b of beams) {
-      let glow = 0;
-      for (let q = 0; q < 5 && t - q * 0.25 >= 0; q++) { const [px, py] = this.spot(v, t - q * 0.25); glow = Math.max(glow, (1 - q * 0.22) * v.clamp((R + 4 - near(b, px, py)) / 12, 0, 1)); }
-      if (k > 0.9) glow *= 1 - v.seg(k, 0.9, 0.93);
-      if (glow <= 0.01) continue;
-      ctx.save(); ctx.globalAlpha = glow; ctx.lineCap = 'round';
-      v.line(b[0], b[1], b[2], b[3], 'rgba(255,75,92,0.35)', 9); v.line(b[0], b[1], b[2], b[3], '#ff4b5c', 3); v.line(b[0], b[1], b[2], b[3], 'rgba(255,255,255,0.85)', 1);
-      for (const [x, y] of [[b[0], b[1]], [b[2], b[3]]]) { ctx.fillStyle = '#2b2744'; v.rr(x - 5, y - 5, 10, 10, 3); ctx.fill(); v.fillCircle(x, y, 2.5, '#ff4b5c'); }
-      ctx.restore();
+    const ctx = v.ctx, k = t / 7, gy = 156, cut = 0.47;
+    if (k < cut) {
+      pvScene(v, 'vlt73a', c => {
+        VLTK.silk(c, 0, 0, v.W, 112, '#1f6a5c', 'rgba(140,220,196,0.13)', 26); VLTK.mould(c, 0, 8, v.W, 7); c.fillStyle = '#5a2c22'; c.fillRect(0, 112, v.W, gy - 112); for (let x = 6; x < v.W; x += 44) { c.fillStyle = '#6f3a2a'; rrOn(c, x, 121, 36, 28, 2); c.fill(); c.strokeStyle = '#44201a'; c.lineWidth = 1.4; c.stroke(); } VLTK.mould(c, 0, 109, v.W, 6);
+        for (const [x, y, s, i] of [[34, 34, 0.5, 0], [212, 32, 0.52, 2]]) { c.save(); c.translate(x, y); c.scale(s, s); VLTK.frame(c, 0, 0, 86, 112, VLTK.portrait(i, '#3a3444'), i + 2); c.restore(); } VLTK.bust(c, 84, gy, 62, '#b8ccc4', 1); VLTK.armour(c, 250, gy, 66, '#d08a2c', 2);
+        VLTK.ashlar(c, 0, gy, v.W, 30, '#4a7078', 3, 13); VLTK.mould(c, 0, gy, v.W, 5); VLTK.ashlar(c, 274, 0, 46, gy, '#35565e', 5, 15); c.fillStyle = '#0c1a22'; rrOn(c, 284, 74, 40, gy - 74, 3); c.fill();
+      });
+      const walk = v.ease.inOut(v.seg(k, 0.01, 0.13)), px = v.lerp(-34, 74, walk), bx = v.lerp(-6, 152, walk), tilt = v.lerp(0, 63.5, v.ease.inOut(v.seg(k, 0.19, 0.28))) * Math.PI / 180, up = k > 0.14, my = gy - 17, cx = 106, cy = 46, open = v.ease.inOut(v.seg(k, 0.33, 0.42)), hit = k > 0.275 && k < 0.36, moving = walk > 0 && walk < 1;
+      // the gate and the gold behind it
+      v.pic('vlt73gold', [-24, -84, 24, 6], c => { vltGlow(c, 0, -30, 60, '#ffd98a', 0.75); VLTK.hoard(c, 0, 0, 74, 46, 4); }, 303, gy, 1); ctx.save(); ctx.beginPath(); ctx.rect(284, 74, 40, gy - 74); ctx.clip(); for (let i = 0; i < 5; i++) v.line(288 + i * 9, 70 - open * 84, 288 + i * 9, gy - 2 - open * 84, '#c9973f', 3); for (const y of [92, 122]) v.line(284, y - open * 84, 322, y - open * 84, '#a8772c', 3); ctx.restore();
+      v.game(() => { ctx.save(); ctx.translate(cx, cy); ctx.scale(0.72, 0.72); VLTC.crystal({ x: 0, y: 0, cx: 0, cy: -60, c: v.seg(k, 0.27, 0.285) }, t, k > 0.275); ctx.restore(); });
+      // light: Pip's cone, the laser and its way back up
+      if (k <= 0.33) { const cone = ctx.createLinearGradient(px + 12, 0, px + 120, 0); cone.addColorStop(0, 'rgba(255,232,150,0.62)'); cone.addColorStop(1, 'rgba(255,232,150,0)'); ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(px + 13, my - 2); ctx.lineTo(px + 122, my - 34); ctx.lineTo(px + 122, my + 17); ctx.lineTo(px + 13, my + 4); ctx.fill(); }
+      const mx = bx + (up ? 14 : 0), on = k < 0.345; if (on) v.game(() => { VLTA.line(276, my, up ? mx + 2 : bx + 8, my, 2.6, 1, 1); if (up && tilt > 0.03) { const dir = -2 * tilt, dx = Math.cos(dir), dy = Math.sin(dir), L = hit ? Math.hypot(cx - mx, cy - my) : 150; VLTA.line(mx + 2, my, mx + 2 + dx * L, my + dy * L, 2.6, 1, 1); } });
+      v.game(() => { ctx.save(); ctx.translate(276, my); ctx.scale(0.8, 0.8); VLTA.nozzle(0, 0, Math.PI, on); ctx.restore(); });
+      const joy = k > 0.33; v.hero(0, px, gy, { face: 1, mood: joy ? 'joy' : 'happy', run: moving, pose: joy ? 'cheer' : null }); v.hero(1, bx, gy, { face: 1, mood: joy ? 'joy' : up ? 'fierce' : 'happy', run: moving });
+      if (!joy) v.game(() => { ctx.save(); ctx.translate(px + 11, my + 1); ctx.scale(0.8, 0.8); VLTA.lamp({ x: -26, y: -9, w: PW, h: PH, face: 1 }, { tilt: 0 }, 1); ctx.restore(); });
+      v.game(() => { ctx.save(); ctx.translate(mx, my); ctx.scale(0.86, 0.86); VLTA.glass({ clock: 1.5, mir: { x: up ? 0 : -10, y: up ? 0 : -2, nx: up ? Math.cos(tilt) : -0.8, ny: up ? -Math.sin(tilt) : -0.6 } }, null, { hold: true }, 1); ctx.restore(); });
+      if (k > 0.275 && k < 0.4) { v.label('DING!', cx + 42, 40, 19, v.c.gold); v.confetti(cx, cy, v.seg(k, 0.275, 0.42)); }
+    } else {
+      // the ride: the wall slides by, the stone turns, the guards go flying
+      const s = (t - cut * 7) * 150, W2 = 320, X = 118 + Math.sin(t * 2.2) * 8, r = 29, y = gy - r - Math.abs(Math.sin(t * 5)) * 1.5;
+      for (const d of [0, 1]) { const q = -((s * 0.55) % W2) + d * W2; ctx.save(); ctx.translate(q, 0); pvScene(v, 'vlt73b', c => { VLTK.ashlar(c, 0, 0, v.W, v.H, '#2f6470', 7, 20); vltGlow(c, 80, 90, 110, '#ffd080', 0.34); vltGlow(c, 240, 90, 110, '#ffd080', 0.34); c.fillStyle = 'rgba(8,24,30,0.5)'; for (const x of [80, 240]) { c.beginPath(); c.moveTo(x - 52, gy); c.lineTo(x - 52, 74); c.arc(x, 74, 52, Math.PI, 0); c.lineTo(x + 52, gy); c.fill(); c.strokeStyle = '#c9973f'; c.lineWidth = 5; c.stroke(); } VLTK.hoard(c, 80, gy, 96, 58, 3); VLTK.hoard(c, 240, gy, 96, 50, 8); VLTK.chest(c, 214, gy, 32, 4); for (const x of [0, 160, 320]) VLTK.column(c, x, gy, 22, gy + 8, '#3f8a86'); }); ctx.restore(); }
+      ctx.fillStyle = '#c9973f'; ctx.fillRect(0, gy, v.W, 4); ctx.fillStyle = '#17323a'; ctx.fillRect(0, gy + 4, v.W, 30); for (let i = 0; i < 12; i++) { const x = ((i * 32 - s) % 384 + 384) % 384 - 32; ctx.fillStyle = '#2f5a64'; v.rr(x, gy + 7, 28, 12, 2); ctx.fill(); }
+      for (let i = 0; i < 3; i++) { const gx0 = 330 + i * 150 - s, hx = X + r + 6; if (gx0 < 350 && gx0 > hx) v.game(() => { ctx.save(); ctx.translate(gx0, gy); ctx.scale(0.72, 0.72); VLTC.watchman({ x: 0, y: 0, dir: -1, s: 'walk', t: 0, ph: t * 9, see: [0, 0], shine: 0, up: 0, seed: i }, t); ctx.restore(); }); else if (gx0 <= hx) { const u = (hx - gx0) / 150; if (u < 0.9) v.game(() => { ctx.save(); ctx.translate(hx + u * 170, gy - 20 - Math.sin(Math.min(1, u * 1.1) * Math.PI) * 92); ctx.rotate(u * 9); ctx.scale(0.72, 0.72); ctx.translate(0, 22); VLTC.watchman({ x: 0, y: 0, dir: -1, s: 'blind', t: 0, ph: 0, see: [0, 0], shine: 0, up: 0, seed: i }, t); ctx.restore(); }); if (u < 0.3) v.label(['BONK!', 'Oof!', 'BONK!'][i], hx + 34, 62, 19, v.c.gold); } }
+      v.game(() => { ctx.save(); ctx.translate(X, y); ctx.scale(r / VLT.gem.r, r / VLT.gem.r); VLTC.stone(0, 0, s / r, t); ctx.restore(); });
+      for (const i of [0, 1]) v.hero(i, X + (i ? 11 : -11), y - r + 1, { face: 1, mood: 'joy', run: true, shadow: false, s: 0.86 }); if (k > 0.5 && k < 0.66) v.label('RUN!', 66, 44, 22, '#fff');
     }
-    ctx.fillStyle = 'rgba(255,240,190,0.08)'; v.circle(sx, sy, R); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,190,0.3)'; ctx.lineWidth = 2; ctx.stroke();
-    // the lookout's lit window with Bo in goggles, and the lantern on its arm
-    const bx = 160, x0 = bx - 40, y0 = 2, w = 80, h = 52;
-    ctx.fillStyle = '#2e2849'; v.rr(x0 - 6, y0 - 4, w + 12, h + 8, 12); ctx.fill();
-    const wg = ctx.createLinearGradient(0, y0, 0, y0 + h); wg.addColorStop(0, '#fff1c9'); wg.addColorStop(1, '#f2b866');
-    ctx.fillStyle = wg; v.rr(x0, y0, w, h + 4, 16); ctx.fill();
-    const lx = bx + 32, ly = y0 + h + 10, la = Math.atan2(sy - ly, sx - lx);
-    ctx.fillStyle = 'rgba(255,236,170,0.07)'; ctx.beginPath(); ctx.moveTo(lx, ly);
-    const d = Math.hypot(sx - lx, sy - ly), off = Math.asin(Math.min(1, R / d)), tl = Math.sqrt(Math.max(0, d * d - R * R));
-    ctx.lineTo(lx + Math.cos(la - off) * tl, ly + Math.sin(la - off) * tl); ctx.arc(sx, sy, R, la - off - Math.PI / 2, la + off + Math.PI / 2); ctx.closePath(); ctx.fill();
-    const boHappy = k > 0.66 && k < 0.9;
-    v.hero(1, bx - 6, y0 + h + (boHappy ? v.hop(v.phase(t, 0.5, 0.25), 5) : 0), { face: sx > bx ? 1 : -1, shadow: false, mood: boHappy ? 'joy' : 'happy' });
-    if (!boHappy) { ctx.fillStyle = '#2b2744'; ctx.fillRect(bx - 16, y0 + h - 18, 20, 5); const gl = sx > bx ? 1.5 : -1.5; v.fillCircle(bx - 11 + gl, y0 + h - 15.5, 3.4, '#9ff0ff'); v.fillCircle(bx - 1 + gl, y0 + h - 15.5, 3.4, '#9ff0ff'); }
-    ctx.fillStyle = '#8a5833'; v.rr(x0 - 6, y0 + h, w + 12, 7, 3); ctx.fill(); ctx.fillStyle = '#c98b5a'; ctx.fillRect(x0 - 6, y0 + h, w + 12, 2.5);
-    ctx.fillStyle = '#6b4630'; ctx.fillRect(lx - 2, y0 + h + 6, 4, 6);
-    ctx.save(); ctx.translate(lx, ly); ctx.rotate(la);
-    ctx.fillStyle = '#8a5833'; v.rr(-8, -8, 14, 16, 4); ctx.fill();
-    ctx.fillStyle = '#d9a640'; ctx.beginPath(); ctx.moveTo(5, -7); ctx.lineTo(14, -10); ctx.lineTo(14, 10); ctx.lineTo(5, 7); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff4d6'; ctx.fillRect(13, -9, 2.5, 18);
-    ctx.restore();
-    // Pip sneaks: walk, jump the low beam, duck under the high one, grab the gem
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.36), 3) : 0);
-    const jump = v.seg(k, 0.18, 0.27), duck = k > 0.39 && k < 0.56;
-    let pipX = v.lerp(24, 76, v.ease.inOut(v.seg(k, 0.05, 0.18))), pipY = gy + walk(0.05, 0.18);
-    if (k > 0.18) { pipX = v.lerp(76, 146, jump); pipY = gy + v.hop(jump, 30); }
-    if (k > 0.27) { pipX = v.lerp(146, 162, v.ease.inOut(v.seg(k, 0.27, 0.36))); pipY = gy + walk(0.27, 0.36); }
-    if (k > 0.39) { pipX = v.lerp(162, 258, v.seg(k, 0.4, 0.55)); pipY = gy + (duck ? v.hop(v.phase(t, 0.3), 1.5) : 0); }
-    if (k > 0.56) { pipX = v.lerp(258, 266, v.ease.inOut(v.seg(k, 0.56, 0.63))); pipY = gy + walk(0.56, 0.63); }
-    const pipHappy = k > 0.64 && k < 0.9;
-    if (pipHappy) pipY += v.hop(v.phase(t, 0.5), 8);
-    const alpha = k < 0.9 ? 1 : k < 0.95 ? 1 - v.seg(k, 0.9, 0.95) : v.seg(k, 0.95, 1);
-    if (k >= 0.95) { pipX = 24; pipY = gy; }
-    v.hero(0, pipX, pipY, { face: 1, alpha, sq: duck ? 1.4 : 0, shadow: !(jump > 0 && jump < 1), mood: pipHappy ? 'joy' : duck || (jump > 0 && jump < 1) ? 'grit' : 'happy' });
-    // the gem: on its stand, then held up high
-    const gemX = got ? pipX : gx, gemY = got ? pipY - 40 : gy - 31 + Math.sin(t * 3) * 2;
-    ctx.save(); ctx.globalAlpha = k > 0.9 && k < 0.95 ? alpha : k >= 0.95 ? v.seg(k, 0.95, 1) : 1;
-    v.fillCircle(gemX, gemY, 16, 'rgba(255,240,170,0.22)');
-    ctx.fillStyle = '#7fe0ff'; ctx.beginPath(); ctx.moveTo(gemX, gemY - 11); ctx.lineTo(gemX + 10, gemY - 3); ctx.lineTo(gemX, gemY + 11); ctx.lineTo(gemX - 10, gemY - 3); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(28,26,54,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.moveTo(gemX - 2, gemY - 8); ctx.lineTo(gemX - 7, gemY - 3); ctx.lineTo(gemX - 1, gemY - 3); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    v.sparkle(gemX + 8, gemY - 8, v.seg(k, 0.64, 0.74), '#fff', 10);
-    if (k > 0.08 && k < 0.18) v.bubble('Jump!', x0 - 28, 44);
-    if (k > 0.33 && k < 0.44) v.bubble('Duck!', x0 - 28, 44);
-    v.star(gx - 18, 84 - v.seg(k, 0.66, 0.9) * 6, 9 * v.ease.back(v.seg(k, 0.66, 0.72)) * (1 - v.seg(k, 0.86, 0.9)));
-    v.confetti(gx - 18, 110, v.seg(k, 0.66, 0.9));
+    const f = k > 0.95 ? v.seg(k, 0.95, 0.995) : k < 0.04 ? 1 - v.seg(k, 0, 0.04) : 1 - Math.min(1, Math.abs(k - cut) / 0.025); if (f > 0) { ctx.fillStyle = `rgba(8,20,28,${f})`; ctx.fillRect(0, 0, v.W, v.H); }
   },
 });
 
