@@ -127,35 +127,34 @@ if (typeof definePreview === 'function') {
   // ----- END 26-3 Human Cannonball Tour preview -----
 
   // ----- BEGIN 26-4 Stilt Race preview -----
-  // Pip and Bo race on tall striped stilts down the midway. Bo leans too far and topples into the sawdust ("Whoa!");
-  // Pip keeps a steady lean, hops a popcorn box and wins under the finish banner.
-  const pw26sRacer = (v, id, x, y, lean, step, fall) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(fall ? fall * 1.3 : lean);
-    const sw = Math.sin(step * Math.PI) * 3;
-    for (const k of [-1, 1]) { c.fillStyle = id ? '#5b95ff' : '#ff6b4a'; c.fillRect(k * 3 - 2 + k * sw * 0.3, -46, 4, 46); c.fillStyle = '#fff'; for (let s = -42; s < 0; s += 9) c.fillRect(k * 3 - 2 + k * sw * 0.3, s, 4, 4); }
-    v.hero(id, 0, -46, { s: 0.55, mood: fall ? 'dizzy' : 'happy' });
-    c.restore();
+  // Pip grows and steps over the whale on the parade while Bo folds up under a gate; a pole that crashes in the storm; and
+  // the two of them as giants, over a castle and through the paper moon.
+  const pw26stilts = (v, k, x, g, h, step, K, o = {}) => {
+    const M = MODES.stiltrace, L = 58 + h * 0.44, s = o.s || 1, X = x / K, Y = g / K, D = { k, x: X, h, m: 'run', a: o.a || 0, F: [] }; for (let i = 0; i < 2; i++) { const ph = (((step + i) % 2) + 2) % 2, u = ph < 1 ? 0 : ph - 1; D.F.push(ph < 1 ? { x: X + L * (0.5 - ph), y: Y, lift: 0, sw: 0 } : { x: X - L * 0.5 + L * u * u * (3 - 2 * u), y: Y - (o.on || 0), lift: Math.sin(u * 3.14) * (26 + h * 0.2) * s, sw: 1 }); }
+    const hx = X + Math.sin(D.a) * h * 0.42, hy = Y - h, col = ['#f0813a', '#3f86e0'][k], lite = ['#fff0d8', '#eef4ff'][k], c = v.ctx, pa = o.pa || Math.sin(step * 3) * 0.08 - D.a * 0.8;
+    v.game(() => { ctx.save(); ctx.scale(K, K); M.leg(D, 0, hx - 4 * s, hy, s, Brush.dark(col, 0.22), Brush.dark(lite, 0.16), true); M.leg(D, 1, hx + 4 * s, hy, s, col, lite, false); ctx.restore(); });
+    v.hero(k, hx * K, (hy + 2 * s) * K, { s: 2 * s * K, shadow: false, rot: D.a * 0.7, mood: o.mood || 'happy', pose: 'none', hands: [[-10, -5], [10, -5]] });
+    v.game(() => { ctx.save(); ctx.scale(K, K); ctx.translate(hx, hy); ctx.rotate(D.a * 0.7); ctx.scale(s, s); ctx.fillStyle = lite; ctx.strokeStyle = P26.LN; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-23, -11); ctx.quadraticCurveTo(0, -5, 23, -11); ctx.lineTo(18, 12); ctx.quadraticCurveTo(0, 17, -18, 12); ctx.closePath(); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = col; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 11 - 2.8, -20, 5.6, 40); ctx.restore(); ctx.stroke(); ctx.strokeStyle = '#ffd05a'; ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(-23, -10); ctx.quadraticCurveTo(0, -4, 23, -10); ctx.stroke(); ctx.rotate(pa - D.a * 0.7); ctx.fillStyle = '#fff6e4'; ctx.strokeStyle = P26.LN; ctx.lineWidth = 2.4; rr(-84, -13.6, 168, 7.2, 3.6); ctx.fill(); ctx.stroke(); for (const e of [-1, 1]) { ctx.fillStyle = Brush.lite(col, 0.15); circle(e * 87, -10, 8); ctx.fill(); ctx.stroke(); } ctx.restore(); });
   };
   definePreview('Stilt Race', {
-    blurb: 'Race on wobbly stilts: lean to go faster, but lean too far and you topple!',
-    loop: 5.4, still: 1.8,
+    blurb: 'Race on stilts that grow and shrink: step over elephants, duck under flags, become giants.',
+    loop: 9.3, still: 1.75,
     draw(v, t) {
-      const c = v.ctx, g = c.createLinearGradient(0, 0, 0, 120);
-      g.addColorStop(0, '#4a3a90'); g.addColorStop(1, '#ffa080'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      pw26Tent(v, 70, 112, 90, 70, '#8a2a3a', '#f0d8d0'); pw26Tent(v, 250, 112, 90, 70, '#5b3a8a', '#e8d8f0');
-      c.fillStyle = '#c9a46a'; c.fillRect(0, 112, 320, 68); c.fillStyle = '#d9b47a'; c.fillRect(0, 128, 320, 8); c.fillRect(0, 160, 320, 8);
-      // the finish banner
-      c.fillStyle = v.c.gold; v.rr(268, 34, 48, 14, 4); c.fill(); v.text('FINISH', 292, 41.5, 9, '#3a2048', 'center');
-      c.fillStyle = '#c9b39a'; c.fillRect(268, 34, 3, 140); c.fillRect(313, 34, 3, 140);
-      // Pip (back lane) steady and hopping the popcorn, Bo (front lane) leaning too far and toppling
-      const px = v.lerp(30, 300, v.seg(t, 0, 4.4)), hop = v.hop(v.seg(px, 140, 180), 14);
-      if (px < 150) { c.fillStyle = '#ff5f6d'; c.fillRect(158, 124, 10, 10); v.fillCircle(163, 123, 4, '#fff6c0'); }
-      pw26sRacer(v, 0, px, 134 + hop, 0.18 + Math.sin(t * 5) * 0.05, px / 20, 0);
-      const bt = v.seg(t, 0, 1.9), bx = v.lerp(40, 190, bt), fall = t > 1.9 ? Math.min(1, (t - 1.9) / 0.3) : 0;
-      pw26sRacer(v, 1, bx, 166, 0.2 + bt * 0.6, bx / 20, fall);
-      if (t > 1.9 && t < 3) v.label('Whoa!', bx + 20, 100, 14, '#ffffff');
-      if (px > 290) { v.label('Pip wins!', 160, 60, 16, v.c.gold); v.confetti(292, 60, v.seg(t, 4.4, 5.4)); }
+      const c = v.ctx, part = t < 3.1 ? 0 : t < 6 ? 1 : 2, u = part === 0 ? t : part === 1 ? t - 3.1 : t - 6, K = part === 2 ? 0.17 : 0.34, road = 152; v.scene(['w26parade', 'w26storm', 'w26giant'][part], u * 90 + part * 200, { y: 4 });
+      const lane = (a, b, l) => { c.fillStyle = a; c.fillRect(0, road, 320, 40); c.fillStyle = b; c.fillRect(0, road - 6, 320, 6); c.fillStyle = l; c.fillRect(0, road - 1, 320, 4); }, sm = q => q * q * (3 - 2 * q);
+      if (part === 0) {
+        lane('#85716f', '#7fb85c', '#d8c8bc'); const s = u * 62, fx = 218 - s * 0.86, gx = 330 - s; v.pic('stgpb', [-40, -300, 40, 14], q => P26.gatePost(q, 280, 20, '#2f9aa6', { b: '#fff0d4' }), gx + 8, road - 6, K * 0.92); v.pic('stfl', [-75, -150, 75, 30], q => { q.fillStyle = '#e0453c'; q.beginPath(); q.moveTo(-34, -104); q.lineTo(34, -112); q.lineTo(34, -26); for (let i = 0; i < 4; i++) { const x1 = 34 - i * 17; q.lineTo(x1 - 8.5, 0); q.lineTo(x1 - 17, -24); } q.closePath(); q.fill(); P26.ink(q, 3); P26.star(q, 0, -62, 20, '#ffe07a'); }, gx, road - 150 * K, K * 1.05);
+        v.pic('stwh', [-165, -260, 165, 16], q => { P26.float(q, 230, 200, 0); q.fillStyle = '#fff'; q.beginPath(); q.ellipse(69, -133, 10, 12, 0, 0, 6.3); q.fill(); P26.ink(q, 2.4); q.fillStyle = '#1c2040'; circleOn(q, 72, -132, 5); q.fill(); }, fx, road, K); for (let i = 0; i < 10; i++) { const w = (t * 1.2 + i / 10) % 1; c.fillStyle = `rgba(235,250,255,${0.9 - w * 0.7})`; v.circle(fx + 4 + (i & 1 ? 1 : -1) * w * (6 + i), road - 200 * K - Math.sin(w * 2.7) * 20, 1.3); c.fill(); }
+        const bh = v.lerp(210, 78, sm(v.seg(u, 1.55, 2.2))) + 150 * sm(v.seg(u, 2.85, 3.1)), bx = 168 - s * 0.05; pw26stilts(v, 1, bx, road - 5, bh, u * 2.6, K, { mood: u > 1.7 ? 'wow' : 'happy' }); const ph = v.lerp(130, 318, sm(v.seg(u, 0.3, 1.2))), px = 92 + u * 9, over = Math.abs(px - fx) < 44; pw26stilts(v, 0, px, road, ph, u * 2.1 + 0.4, K, { a: 0.1, on: over ? 200 : 0, mood: 'joy' }); if (u > 0.4 && u < 1.5) v.label('Grow!', px + 4, road - ph * K - 30, 14, '#ffe27a'); if (u > 1.8 && u < 2.9) v.label('Duck!', bx + 2, 60, 14, '#c8f0ff');
+        v.pic('stgpf', [-40, -300, 40, 14], q => P26.gatePost(q, 280, 20, '#2f9aa6', { b: '#fff0d4' }), gx - 8, road + 3, K);
+      } else if (part === 1) {
+        lane('#3a3034', '#3f5c52', '#6a5a50'); const s = u * 56, mx = 262 - s, f = u < 0.9 ? 0 : Math.pow(v.seg(u, 0.9, 1.9), 2.6) * 1.5708, bolt = u > 0.8 && u < 1.2; if (bolt) { c.fillStyle = `rgba(214,236,255,${0.5 * (1.2 - u) / 0.4})`; c.fillRect(0, 0, 320, 180); v.game(() => P26.flashBolt(ctx, mx + 14, -4, road - 112, 5 + Math.floor(u * 14), Math.min(1, (1.2 - u) * 4), 3)); }
+        v.pic('sttn', [-190, -300, 190, 12], q => P26.tent(q, 0, 0, 280, 236, { n: 14, a: '#2f7a88', b: '#e8d8c0', flag: '#2f7a88' }), 60 - s * 0.9, road - 4, K); const h = v.lerp(300, 84, sm(v.seg(u, 1, 1.5))); pw26stilts(v, 0, 176 - s * 0.1, road - 5, u < 1.9 ? 230 : 250, u * 1.2, K, { a: u > 1 ? -0.22 : 0.05, mood: 'wow' }); pw26stilts(v, 1, 104 + s * 0.12, road, h, u * 2.4, K, { mood: u > 1 ? 'wow' : 'happy' });
+        v.pic('stms', [-14, -35, 366, 35], q => P26.mast(q, 326, 30), mx, road, K, { rot: -1.5708 - f }); if (u > 0.95) { const tx = mx - Math.sin(f) * 318 * K, ty = road - Math.cos(f) * 318 * K; v.glow(tx, ty, 16, '#ffb060', 0.8); if (u > 1.9) for (let i = 0; i < 4; i++) v.puff(mx - 20 - i * 24, road, v.seg(u, 1.9, 2.8)); } if (u > 1.15 && u < 2) v.label('Look out!', 150, 40, 15, '#ffe27a'); c.strokeStyle = 'rgba(214,236,246,0.55)'; c.lineWidth = 0.8; c.beginPath(); for (let i = 0; i < 46; i++) { const X = (i * 73 - t * 240 + 4000) % 340 - 10, Y = (i * 47 + t * 420) % 190 - 8; c.moveTo(X, Y); c.lineTo(X - 5, Y + 9); } c.stroke();
+      } else {
+        lane('#22243f', '#2f5a5c', '#4a6a78'); const s = u * 70, cx = 150 - s * 0.95, mx = 372 - s; c.save(); v.pic('stmo', [-320, -470, 320, 470], q => P26.moon(q, 430), mx, road - 480 * K, K); if (u > 2) { v.pic('stmt', [-320, -470, 320, 470], q => P26.moon(q, 430, true), mx, road - 480 * K, K); } c.restore(); v.glow(mx, road - 480 * K, 110, '#fff0c4', 0.35); v.pic('stfo', [-300, -590, 300, 16], q => P26.fort(q, 520, 560), cx, road, K); for (let i = 0; i < 22; i++) { const X = ((i * 61 - s) % 360 + 360) % 360 - 20; v.pic('stpi' + i % 3, [-14, -26, 14, 3], q => Brush.tree(q, 0, 0, 22, { leaf: ['#3f7a68', '#4f8a6c', '#356a62'][i % 3] }, i, i % 3 ? 'pine' : 'oak'), X, road - 2 + (i % 2) * 3, 0.8); }
+        pw26stilts(v, 1, 46 + u * 14, road - 3, 560, u * 1.3, K, { s: 1.7, a: 0.08, mood: 'fierce' }); const px = 112 + u * 62 - (u > 2 ? (u - 2) * 30 : 0); pw26stilts(v, 0, px, road, 660, u * 1.3 + 0.5, K, { s: 1.9, a: 0.1, on: Math.abs(px + 10 - cx) < 40 ? 330 : 0, mood: 'joy' }); if (u > 1.95) { v.sparkle(px + 10, 50, v.seg(u, 1.95, 2.8), v.c.gold, 14); v.confetti(px, 50, v.seg(u, 1.95, 3)); v.label('First!', px, 24, 16, '#ffe27a'); }
+      }
     },
   });
   // ----- END 26-4 Stilt Race preview -----
