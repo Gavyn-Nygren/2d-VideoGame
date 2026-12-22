@@ -324,7 +324,7 @@ MODES.kite = {
       const kx = p.x + 40, ky = p.y - 150; st.vK[0] = (kx - K.x) * 4 + (st.phase === 'ride' ? st.dr.v : 0); st.vK[1] = (ky - K.y) * 4; if (u >= 1) { st.haul = null; p.offT = 0; st.safeT = 0.8; Sfx.play('land'); } return;
     }
     const can = p.alive && st.tan <= 0 && st.phase === 'fly', up = st.inK && (st.inK.up || st.inK.jump), was = st.hang;
-    if (p.grounded) { st.lift = Math.min(KT.lift, st.lift + dt * 3.2); if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } else if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; }
+    if (p.grounded) { st.lift = Math.min(KT.lift, st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
     st.hang = can && inp.act && (!p.grounded || (up && st.lift > 0.2)) && !(p.vy < -220 && !was);
     if (!st.hang) { st.hangT = 0; return; }
     if (!was) { Sfx.play('ktGrab'); FX.ring(p.x + 11, p.y - 6, 22, '#ffe08a', 2); }
