@@ -1,107 +1,43 @@
-/* Pip & Bo - Level previews for World 31 Shrunk in the Backyard. Helpers are prefixed pw31. Each level's preview sits
-   between its own BEGIN/END lines. */
+/* Pip & Bo - Level previews for World 31 Shrunk in the Backyard. Each level's preview sits between
+   its own BEGIN/END lines and paints with the level's own art. */
 'use strict';
 
-// shared: a bug's-eye lawn (sky, huge blades, soil) and a giant grass blade
-const pw31TAU = Math.PI * 2;
-const pw31Blade = (v, x, y, h, lean, col) => {
-  const c = v.ctx;
-  c.fillStyle = col; c.beginPath(); c.moveTo(x - 5, y); c.quadraticCurveTo(x - 5 + lean * 0.35, y - h * 0.55, x + lean, y - h);
-  c.quadraticCurveTo(x + 5 + lean * 0.35, y - h * 0.55, x + 5, y); c.closePath(); c.fill();
-};
-const pw31Lawn = (v, t, gy, o = {}) => {
-  const c = v.ctx;
-  const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#6ec0f0'); g.addColorStop(1, '#e8f6dc'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-  v.fillCircle(270, 30, 26, 'rgba(255,240,170,0.45)'); v.fillCircle(270, 30, 15, '#fff6c8');
-  c.fillStyle = 'rgba(214,190,160,0.5)'; for (let x = -20; x < v.W; x += 46) { c.beginPath(); c.moveTo(x, 110); c.lineTo(x, 50); c.lineTo(x + 20, 40); c.lineTo(x + 40, 50); c.lineTo(x + 40, 110); c.fill(); }
-  for (let i = 0; i < 18; i++) pw31Blade(v, i * 20 + v.rand(i) * 14 - (o.scroll || 0) % 20, gy + 4, 70 + v.rand(i + 9) * 70, (v.rand(i + 3) - 0.5) * 30 + Math.sin(t * 1.3 + i) * 2, i % 2 ? 'rgba(96,170,80,0.7)' : 'rgba(118,186,96,0.7)');
-  c.fillStyle = '#6b4a32'; c.fillRect(0, gy, v.W, v.H - gy); c.fillStyle = '#4a3122'; c.fillRect(0, gy + 10, v.W, v.H - gy);
-  // (art pass) the soil like the level's: a lighter stratum, roots, stones with a lit cap, crumbs, blades on the turf
-  const sc = (o.scroll || 0) % 40;
-  c.fillStyle = 'rgba(255,220,170,0.12)'; c.fillRect(0, gy + 18, v.W, 4); c.fillStyle = 'rgba(20,10,5,0.2)'; c.fillRect(0, gy + 30, v.W, v.H - gy);
-  c.strokeStyle = 'rgba(200,170,130,0.45)'; c.lineWidth = 1; c.beginPath();
-  for (let i = 0; i < 12; i++) { const x = i * 34 + v.rand(i + 40) * 20 - sc; c.moveTo(x, gy + 2); c.quadraticCurveTo(x + 4, gy + 9, x - 2, gy + 16 + v.rand(i + 41) * 8); } c.stroke();
-  for (let i = 0; i < 16; i++) { const x = i * 24 + v.rand(i + 50) * 18 - sc, y = gy + 8 + v.rand(i + 51) * (v.H - gy - 10), r = 1.6 + v.rand(i + 52) * 2.4; c.fillStyle = ['#b8a58a', '#8f8678', '#d1b48c'][i % 3]; c.beginPath(); c.ellipse(x, y, r * 1.3, r, 0, 0, pw31TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(x - r * 0.3, y - r * 0.35, r * 0.5, r * 0.28, 0, 0, pw31TAU); c.fill(); }
-  c.fillStyle = 'rgba(30,15,8,0.45)'; for (let i = 0; i < 40; i++) c.fillRect(i * 9 + v.rand(i + 60) * 8 - sc % 9, gy + 4 + v.rand(i + 61) * (v.H - gy - 6), 1.2, 1.2);
-  c.fillStyle = '#5fb84a'; c.fillRect(0, gy - 2, v.W, 3);
-  c.strokeStyle = '#3c8a36'; c.lineWidth = 1.2; c.beginPath(); for (let x = -sc % 5; x < v.W; x += 5) { c.moveTo(x, gy); c.lineTo(x + (v.rand(x | 0) - 0.5) * 2, gy - 3 - v.rand((x | 0) + 7) * 3); } c.stroke();
-};
-
 // ----- BEGIN 31-1 Lawnmower Escape -----
-// A giant red mower roars in from the left. Pip chops through a clump of tall grass, Bo bends a springy grass blade
-// down at a pebble, Pip runs onto its tip and is flung up, drops a kite string, Bo climbs it, and the two of them cheer
-// on top as the mower rattles behind.
+// Three shots of the level's own art: Bo bends the grass and Pip cuts it with the Chomper's teeth right behind them;
+// the roller skate flies over the brook; the Chomper can't stop and splashes into the pool, they sit on the rubber duck.
 {
-  const pw31mwPebble = (v, x, y, w, h) => {
-    const c = v.ctx;
-    c.fillStyle = '#9a968c'; c.strokeStyle = '#6c695f'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(x - w / 2, y); c.bezierCurveTo(x - w / 2 - 2, y - h * 0.8, x - w / 4, y - h - 1, x, y - h); c.bezierCurveTo(x + w / 3, y - h - 1, x + w / 2 + 2, y - h * 0.6, x + w / 2, y); c.closePath(); c.fill(); c.stroke();
-    // (art pass) the boulder's shaded flank, speckle, a crack, moss at the foot and a ground shadow
-    c.save(); c.clip();
-    c.fillStyle = 'rgba(40,36,30,0.22)'; c.beginPath(); c.ellipse(x + w * 0.3, y - h * 0.2, w * 0.45, h * 0.8, 0, 0, pw31TAU); c.fill();
-    c.fillStyle = 'rgba(60,56,50,0.5)'; for (let i = 0; i < 26; i++) c.fillRect(x - w / 2 + v.rand(i + 70) * w, y - h + v.rand(i + 71) * h, 1.3, 1.3);
-    c.fillStyle = 'rgba(255,255,255,0.45)'; for (let i = 0; i < 10; i++) c.fillRect(x - w / 2 + v.rand(i + 90) * w * 0.6, y - h + v.rand(i + 91) * h * 0.6, 1.2, 1.2);
-    c.strokeStyle = 'rgba(50,46,40,0.6)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x + w * 0.05, y - h); c.lineTo(x + w * 0.1, y - h * 0.6); c.lineTo(x + w * 0.02, y - h * 0.3); c.stroke();
-    c.fillStyle = '#6f9a3a'; c.beginPath(); c.ellipse(x - w * 0.25, y - 1, w * 0.18, 3.5, 0, 0, pw31TAU); c.ellipse(x + w * 0.2, y - 1, w * 0.12, 3, 0, 0, pw31TAU); c.fill();
-    c.restore();
-    c.fillStyle = '#c8c4b8'; c.beginPath(); c.ellipse(x - w * 0.18, y - h * 0.72, w * 0.15, h * 0.1, -0.3, 0, pw31TAU); c.fill();
-  };
-  const pw31mwMower = (v, x, gy, t) => {
-    const c = v.ctx, sh = Math.sin(t * 40) * 1.2;
-    c.save(); c.translate(sh, 0);
-    c.fillStyle = '#d8342a'; v.rr(x - 140, gy - 46, 140, 30, 8); c.fill();
-    c.fillStyle = '#8a1e18'; c.fillRect(x - 140, gy - 18, 140, 16);
-    c.fillStyle = '#e8e8e8'; v.rr(x - 6, gy - 46, 7, 44, 3); c.fill();
-    const wx = x - 40, wy = gy - 26;
-    v.fillCircle(wx, wy, 28, '#1e1e22'); v.fillCircle(wx, wy, 14, '#3a3a40'); v.fillCircle(wx, wy, 5, '#e8e8e8');
-    c.fillStyle = '#d8342a'; v.rr(x - 140, -10, 80, gy - 40, 10); c.fill();
-    c.restore();
-    c.fillStyle = 'rgba(95,184,74,0.9)';
-    for (let k = 0; k < 6; k++) { const u = ((t * 1.7 + k * 0.17) % 1); c.fillRect(x + 4 + u * 50, gy - 10 - Math.sin(u * Math.PI) * 30 - k * 2, 4, 2); }
-  };
+  const put = (v, sp, x, y, k, r = 0, kx = 1) => { const c = v.ctx; c.save(); c.translate(x, y); if (r) c.rotate(r); c.scale(k * kx, k); v.game(() => blitSprite(sp, 0, 0)); c.restore(); }, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  const land = (v, off, gy, look = 'meadow') => v.pic('mwland' + look, [0, 0, 1800, 260], c => v.game(() => { Slope.paint(c, { f: x => 22 + Math.sin(x / 1800 * Math.PI * 4) * 6, x0: -99, x1: 1999, from: -99, to: 1999, depth: 300, t: Terra.look(look), id: 'pvm' + look }, 0, 1800, 0, 260); }), -(off % 560), gy - 11, 0.5);
+  const beast = (v, x, y, k, o) => { const c = v.ctx; c.save(); c.translate(x, y); c.scale(k, k); v.game(() => MOWA.mower(0, 0, o)); c.restore(); };
+  const thorn = (v, x, y, a) => { const c = v.ctx; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#d8485a'; c.beginPath(); c.moveTo(0, -3.4); c.quadraticCurveTo(12, -4, 20, 1.4); c.quadraticCurveTo(10, 2, 0, 3.4); c.fill(); c.strokeStyle = '#4a1028'; c.lineWidth = 0.9; c.stroke(); c.fillStyle = '#6faa48'; c.fillRect(-4, -2.4, 6, 4.8); c.restore(); };
   definePreview('Lawnmower Escape', {
-    blurb: 'Outrun the roaring mower! Chop through tall grass, spring off a bent blade and drop a kite string.',
-    loop: 6, still: 3.0,
+    blurb: 'You are tiny and the lawnmower is awake! Bend, slash, float, skate, and run for the pool.',
+    loop: 9.2, still: 1.35,
     draw(v, t) {
-      const c = v.ctx, gy = 150, e = v.ease;
-      pw31Lawn(v, t, gy);
-      // the clump of grass Pip chops (falls at 1.4)
-      const cut = v.seg(t, 1.2, 1.6);
-      for (let k = 0; k < 5; k++) {
-        const x = 128 + k * 5;
-        if (cut < 1) { c.save(); c.translate(x, gy); c.rotate(cut * 1.3); pw31Blade(v, 0, 0, 120, (k - 2) * 4, k % 2 ? '#2f7f2a' : '#378f30'); c.restore(); }
-        else { pw31Blade(v, x, gy, 8, 0, '#378f30'); c.save(); c.translate(x, gy - 3); c.rotate(1.45); pw31Blade(v, 0, 0, 90, 0, '#378f30'); c.restore(); }
+      const c = v.ctx;
+      if (t < 3.1) { // the wall of grass
+        const gy = 150, cut = 1.75, run = Math.max(0, t - cut - 0.15), off = run * 120, hits = Math.floor(Math.min(t, cut) / 0.35), jolt = Math.sin(t * 60) * 0.8, mx = 70 + Math.min(t, cut) * 22 + Math.max(0, t - cut) * 4;
+        c.save(); c.translate(0, jolt); v.scene('gdnMorning', 100 + off * 0.7, { y: 2 }); for (let i = 0; i < 5; i++) put(v, MOWA.pic.tall(i * 3 + 1), 60 + i * 74 - off % 370 + (i * 74 + 60 - off % 370 < -40 ? 370 : 0), gy + 2, 0.32, Math.sin(t * 2 + i) * 0.03); land(v, off, gy); beast(v, mx, gy + 3, 0.36, { t, turn: t * 5, shake: 1, lamp: 1 });
+        const gx = 236 - off; for (let k = 0; k < 8; k++) { const up = t < cut && k < 8 - hits * 1.4, u = t < cut ? 1 : (t - cut) / 0.5; if (gx < -60) break; const x = gx - 14 + (k * 5 % 8) * 5.4; if (up) put(v, MOWA.pic.blade(k), x, gy + 2, 0.4, 0.42 + Math.sin(t * 40) * 0.02, k & 1 ? 1 : -1); else { put(v, MOWA.pic.stub(k), x, gy + 2, 0.42); if (u < 1) { c.globalAlpha = 1 - u; put(v, MOWA.pic.blade(k), x + u * 20, gy - 6 - Math.sin(u * 3) * 10, 0.38, 0.4 + u * 1.4); c.globalAlpha = 1; } } }
+        const sw = t < cut ? (t % 0.35) / 0.35 : 1, a = t < cut ? -1.9 + Math.min(1, sw * 2) * 2.5 : -0.7, x0 = 200 + Math.min(run * 26, 40), px = x0 + 14, bx = x0 - 14; for (const [id, x] of [[1, bx], [0, px]]) v.hero(id, x, gy, { s: 0.62, face: 1, vx: run ? 260 : 0, pose: !run && id ? 'pull' : undefined, mood: run ? 'scared' : 'grit' }); if (t < cut && sw < 0.6) { c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.arc(px + 4, gy - 11, 25, a - 1.3, a); c.stroke(); } thorn(v, px + 8, gy - 10, a);
+        for (let i = 0; i < 12; i++) { const u = (t * 1.5 + i * 0.37) % 1, q = i * 0.618 % 1; c.globalAlpha = 1 - u; put(v, MOWA.clip(i), mx + 4 + u * (20 + q * 90), gy - 26 - (u * (60 + q * 70) - u * u * 90), 0.4, u * 8 + i); c.globalAlpha = 1; } c.restore(); if (t > 0.3 && t < 1.5) v.label('CHOP CHOP!', 226, 34, 14, '#d8ff9a'); if (t > cut && t < cut + 0.9) v.label('SNIP!', 232, 44 - (t - cut) * 10, 20, '#ffe07a');
+      } else if (t < 6) { // over the brook
+        const q = t - 3.1, gy = 148, off = q * 190, u = clamp((q - 0.75) / 1.25, 0, 1), sx = 176, sy = gy - Math.sin(u * Math.PI) * 36, rot = u > 0 && u < 1 ? (u - 0.45) * 0.42 : 0, g0 = 176 + 0.75 * 190 - off + 34, g1 = g0 + 190;
+        v.scene('gdnRock', 200 + off * 0.6, { y: 4 }); c.save(); c.beginPath(); c.rect(-9, 0, Math.max(0, g0 + 9), v.H); c.rect(g1, 0, 400, v.H); c.clip(); land(v, off, gy); for (let i = 0; i < 9; i++) { const X = ((i * 61 - off) % 549 + 549) % 549 - 60; if (X < g0 - 30 || X > g1 + 26) { c.fillStyle = 'rgba(60,40,50,0.4)'; c.fillRect(X, gy - 3, 58, 14); c.fillStyle = ['#c9bda9', '#b9ada4', '#d2c4aa'][i % 3]; c.fillRect(X + 1, gy - 5, 56, 12); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(X + 3, gy - 5, 52, 1.6); } } c.restore();
+        if (g1 > 0 && g0 < v.W) { const w = c.createLinearGradient(0, gy + 8, 0, v.H); w.addColorStop(0, '#8fe0e8'); w.addColorStop(1, '#1f6480'); c.fillStyle = w; c.fillRect(g0, gy + 10, g1 - g0, 40); c.strokeStyle = '#eaffff'; c.lineWidth = 1.4; c.beginPath(); for (let x = g0; x <= g1; x += 6) c.lineTo(x, gy + 10 + Math.sin(x * 0.12 + t * 6) * 1.4); c.stroke(); put(v, MOWA.pic.lily(1), (g0 + g1) / 2, gy + 12, 0.42); put(v, MOWA.pic.frog(1), (g0 + g1) / 2 - 4, gy + 11, 0.3); c.strokeStyle = '#8a5a38'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(g0 - 52, gy); c.lineTo(g0 + 2, gy - 18); c.moveTo(g0 - 4, gy - 14); c.lineTo(g0 - 4, gy + 16); c.moveTo(g1 + 2, gy + 14); c.lineTo(g1 + 2, gy - 16); c.stroke(); c.strokeStyle = '#d8a468'; c.lineWidth = 2; c.beginPath(); c.moveTo(g0 - 52, gy - 1.5); c.lineTo(g0 + 2, gy - 19.5); c.stroke(); }
+        beast(v, 74 + Math.sin(q * 2) * 8, gy + 3, 0.34, { t, turn: t * 8, shake: 1, lamp: 1 }); c.save(); c.translate(sx, sy); c.rotate(rot); c.scale(0.42, 0.42); v.game(() => { for (const x of [-92, -64, 70, 98]) { ctx.save(); ctx.translate(x, -24); ctx.rotate(t * 14); blitSprite(MOWA.pic.skwheel(), 0, 0); ctx.restore(); } }); c.restore();
+        c.save(); c.translate(sx, sy); c.rotate(rot); v.hero(1, -27, -90, { s: 0.6, face: 1, mood: 'joy', shadow: false, pose: u > 0 && u < 1 ? 'cheer' : undefined }); c.scale(0.42, 0.42); v.game(() => blitSprite(MOWA.pic.skate(), 0, 0)); c.restore(); c.save(); c.translate(sx, sy); c.rotate(rot); v.hero(0, 26, -46, { s: 0.6, face: 1, mood: 'joy', pose: 'sit', shadow: false }); thorn(v, 34, -56, -0.7); c.restore();
+        c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1.6; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const l = ((q * 420 + i * 57) % 90); c.beginPath(); c.moveTo(110 - l, sy - 16 - i * 13); c.lineTo(84 - l, sy - 16 - i * 13); c.stroke(); } if (u > 0.05 && u < 0.95) v.label('WHEEEE!', 262, 30, 19, '#ffe07a');
+      } else { // the pool
+        const q = t - 6, wl = 142, fly = clamp(q / 0.95, 0, 1), dive = clamp((q - 0.45) / 0.5, 0, 1), sunk = clamp((q - 0.95) / 1.2, 0, 1), bob = Math.sin(t * 3) * 1.6, shake = q > 0.95 && q < 1.3 ? Math.sin(q * 80) * (1.3 - q) * 9 : 0;
+        c.save(); c.translate(0, shake); v.scene('mowPool', 140, { y: 0 }); const w = c.createLinearGradient(0, wl, 0, v.H); w.addColorStop(0, '#6fd0ec'); w.addColorStop(1, '#1a6cae'); c.fillStyle = w; c.fillRect(0, wl - 3, v.W, 60); for (let i = 0; i < 27; i++) { c.fillStyle = i & 1 ? '#1f7fc0' : '#f0fbff'; c.fillRect(i * 12, wl - 11, 11.4, 7); } land(v, 0, 1200);
+        beast(v, 34 + Math.min(q, 0.95) * 128 + sunk * 6, wl - 6 + dive * dive * 40 + sunk * 24, 0.32, { t, turn: t * 8, shake: 1 - sunk, lamp: 1 - sunk * 0.8, mad: 1, rot: dive * 0.3 }); put(v, MOWA.pic.duck(), 248, wl + 6 + bob, 0.36, Math.sin(t * 2) * 0.04);
+        const x = v.lerp(60, 238, fly), y = v.lerp(120, wl - 33, fly) - Math.sin(fly * Math.PI) * 74 + (fly >= 1 ? bob : 0); for (const id of [0, 1]) v.hero(id, x + (id ? -17 : 2), y + (id && fly < 1 ? 7 : 0), { s: 0.6, face: fly < 1 || q > 1.6 ? 1 : -1, rot: fly < 1 ? q * 6 : 0, pose: q > 1.4 ? 'cheer' : fly < 1 ? undefined : 'sit', mood: q > 1 ? 'joy' : 'scared', shadow: false });
+        c.fillStyle = 'rgba(70,180,226,0.5)'; c.beginPath(); c.moveTo(0, v.H + 9); for (let i = 0; i <= v.W; i += 8) c.lineTo(i, wl + Math.sin(i * 0.07 + t * 5) * 1.8); c.lineTo(v.W, v.H + 9); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i <= v.W; i += 8) c.lineTo(i, wl + Math.sin(i * 0.07 + t * 5) * 1.8); c.stroke();
+        if (q > 0.95 && q < 2.1) { const s = q - 0.95; for (let i = 0; i < 44; i++) { const a = -1.57 + (i * 0.618 % 1 - 0.5) * 1.9, r = 90 + (i * 53 % 160), X = 150 + (i * 29 % 40 - 20) + Math.cos(a) * r * s, Y = wl + Math.sin(a) * r * s + 210 * s * s; if (Y < wl + 6) v.fillCircle(X, Y, (1.4 + i % 5 * 0.8) * (1.25 - s) + 0.4, i % 3 ? 'rgba(236,250,255,0.95)' : 'rgba(150,214,244,0.95)'); } }
+        c.restore(); if (q > 1 && q < 2) v.label('SPLASH!', 118, 58 - (q - 1) * 8, 24, '#ffffff'); if (q > 1.6) v.confetti(244, 70, q - 1.6);
       }
-      pw31mwPebble(v, 236, gy + 1, 50, 44);
-      // the springy grass blade at the pebble's foot: Bo bends it down (2.0-2.2), it flings Pip up at 2.85
-      const sx = 206, slen = 40, bend = e.inOut(v.seg(t, 2.0, 2.2)), fl = v.seg(t, 2.85, 4);
-      const ang = t < 2.85 ? -1.35 * bend + 0.04 * Math.sin(t * 2.4) : 0.45 * Math.exp(-5 * fl) * Math.sin(fl * 26) - 1.35 * Math.max(0, 1 - fl * 9);
-      c.save(); c.translate(sx, gy); c.rotate(ang); pw31Blade(v, 0, 0, slen, 0, '#4fae3a'); v.fillCircle(0, -slen, 3.2, '#ffd23a'); c.restore();
-      // Bo walks to the blade and holds it down (2.0-2.85), jumps for the kite string (3.55) and climbs it (3.7-4.15)
-      let boX = v.lerp(100, sx - 2, e.inOut(v.seg(t, 1.5, 2.2))), boY = gy, boClimb = false;
-      if (t > 3.55) { const u = v.seg(t, 3.55, 3.7); boX = v.lerp(sx - 2, 216, u); boY = gy + v.hop(u, 12); }
-      if (t > 3.7) { boX = 216; boY = v.lerp(gy - 4, gy - 40, e.inOut(v.seg(t, 3.7, 4.15))); boClimb = true; }
-      if (t > 4.15) { const u = v.seg(t, 4.15, 4.35); boX = v.lerp(216, 242, u); boY = gy - 44 + v.hop(u, 6); boClimb = false; }
-      // Pip: chops (0.6-1.4), runs onto the blade's tip (2.3-2.8), is flung up onto the pebble (2.85-3.35), drops the string
-      let pipX = v.lerp(60, 118, e.out(v.seg(t, 0.2, 0.7))), pipY = gy;
-      if (t > 2.3) { const u = v.seg(t, 2.3, 2.8); pipX = v.lerp(118, 170, e.inOut(u)); pipY = gy - 7 * v.seg(t, 2.6, 2.8); }
-      if (t > 2.85) { const u = v.seg(t, 2.85, 3.35); pipX = v.lerp(170, 224, u); pipY = v.lerp(gy - 7, gy - 44, u) + v.hop(u, 46); }
-      if (t > 4.2) { pipX = 224 + Math.sin(t * 9) * 1; }
-      const chop = t > 0.6 && t < 1.4 ? Math.abs(Math.sin(t * 12)) : 0;
-      // the thorn
-      if (t < 2.4) { c.fillStyle = '#7a2a3a'; c.save(); c.translate(pipX + 8, pipY - 12); c.rotate(-0.8 + chop * 1.4); c.beginPath(); c.moveTo(0, -2); c.lineTo(16, 0); c.lineTo(0, 2); c.fill(); c.restore(); }
-      // the kite string, dropped from the pebble's edge (3.35-3.55) and pulled up once Bo is on top
-      const strLen = 42 * (v.seg(t, 3.35, 3.55) - v.seg(t, 4.3, 4.5));
-      if (strLen > 1) { v.line(214, gy - 46, 214 + Math.sin(t * 5) * 1.2, gy - 46 + strLen, '#fdf6e6', 1.6); v.fillCircle(214 + Math.sin(t * 5) * 1.2, gy - 46 + strLen, 2.2, '#e8443a'); }
-      const bent = t > 2.15 && t < 2.85;
-      v.hero(1, boX, boY, { s: 0.6, face: 1, sq: bent ? 0.3 : 0, shadow: !boClimb, mood: t > 4.2 ? 'joy' : bent || boClimb ? 'grit' : 'happy' });
-      v.hero(0, pipX, pipY, { s: 0.6, face: t > 3.35 && t < 4.2 ? -1 : 1, mood: t > 4.2 ? 'joy' : t > 2.85 && t < 3.35 ? 'wow' : 'grit' });
-      if (t > 2.85 && t < 3.15) v.label('BOING!', 186, gy - 44, 12, v.c.gold);
-      if (t > 3.45 && t < 4.1) v.bubble('Grab the string!', 214, gy - 76, { size: 10 });
-      if (t > 1.35 && t < 1.9) v.label('Chop!', 134, gy - 50, 12, '#fff');
-      if (t > 4.3) { v.confetti(232, gy - 60, t - 4.3); v.label('Made it!', 232, gy - 78, 13, v.c.gold); }
-      // the mower creeps in from the left
-      pw31mwMower(v, v.lerp(-20, 60, v.seg(t, 0, 5.5)), gy, t);
+      const f = Math.max(1 - Math.min(Math.abs(t - 3.1), Math.abs(t - 6)) / 0.16, 1 - t / 0.2, (t - 9) / 0.2); if (f > 0) { c.fillStyle = 'rgba(236,255,214,' + Math.min(1, f) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }

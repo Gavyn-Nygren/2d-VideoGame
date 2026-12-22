@@ -63,7 +63,7 @@ const maxT = +opt('max', 600), expr = opt('expr', ''), logA = opt('log', '').spl
       P.loadLevel(i);
       const cpu = G.players[1 - hid], hp = G.players[hid];
       // where the computer really is: its run position in the scrolling levels, the crumb in Ant Hill Heist
-      const pos = () => { const st = G.mst; if (st.cr) return { x: st.cr.x, y: st.cr.y || 0 }; const r = st.run && st.run[cpu.id]; return r ? { x: r.x, y: r.y || 0 } : { x: cpu.x, y: cpu.y }; };
+      const pos = () => { const st = G.mst; if (st.cr) return { x: st.cr.x, y: st.cr.y || 0 }; const r = st.h && st.h[cpu.id]; return r ? { x: r.x, y: r.y || 0 } : { x: cpu.x, y: cpu.y }; };
       const stuck = []; let anchor = Object.assign(pos(), { t: 0 }), n = 0, flagged = false;
       const steps = Math.round(maxT / P.DT);
       while (n < steps && G.mode === 'play') {
@@ -79,7 +79,7 @@ const maxT = +opt('max', 600), expr = opt('expr', ''), logA = opt('log', '').spl
           else if (t - anchor.t > 8 && !flagged) {
             flagged = true;
             let plan = '';
-            try { const M = P.MODES[mode]; plan = M.plan ? JSON.stringify(M.plan(G.mst, cpu)).slice(0, 220) : ''; } catch (e) { plan = 'ERR ' + e.message; }
+            try { const M = P.MODES[mode]; plan = M.plan ? JSON.stringify(M.plan(G.mst, mode === 'mowrun' ? cpu.id : cpu)).slice(0, 220) : ''; } catch (e) { plan = 'ERR ' + e.message; }
             if (expr) { try { const st = G.mst; plan += ' | ' + JSON.stringify(eval(expr)); } catch (e) { plan += ' | ERR ' + e.message; } }
             stuck.push(`t=${t.toFixed(0)} room ${G.room} cpu(${['Pip', 'Bo'][cpu.id]}) at ${Math.round(q.x)},${Math.round(q.y)} scr ${Math.round(cpu.x)},${Math.round(cpu.y)}${cpu.grounded ? 'g' : 'a'} human ${Math.round(hp.x)},${Math.round(hp.y)} plan ${plan}`);
           }
