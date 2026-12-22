@@ -88,47 +88,41 @@ const pw36Prop = (v, x, y) => { const c = v.ctx; c.fillStyle = '#ffd23a'; c.fill
 const pw36Real = (v, x, y, w) => { const c = v.ctx; for (let k = 0; k < w; k += 6) { c.fillStyle = (k / 6) % 2 ? '#ffffff' : '#e8322a'; c.fillRect(x + k, y, 6, 4); } };
 
 // ----- BEGIN 36-1 Car Chase, Take One -----
-// The car speeds through a painted city. A paper flat of a DESERT scene swings up ahead: Bo claps (the clapper snaps)
-// and the backdrop rolls to desert, the flat turns to paper and the car bursts through it in a shower of scraps.
+// Two cars after the magpies' laundry van: out through the wall of the studio, through the china on the first floor of a
+// store, squeezing the van on the hill, over the roofs at night, and out of the screen of the cinema.
 {
+  const Z = 0.36, INKY = '#2c1620';
+  const car = (v, id, x, y, o = {}) => { const c = v.ctx, w = v.t * 22 % 6.283, b = o.air ? 0 : Math.sin(v.t * 31 + id * 2) * 1.2; if (!o.air) { c.fillStyle = 'rgba(20,10,34,0.3)'; c.beginPath(); c.ellipse(x + 6, y, 112, 14, 0, 0, 6.3); c.fill(); } c.save(); c.translate(x, y); c.rotate(o.rot || 0); const s = o.s || 1; c.scale(o.flip ? -s : s, s); for (const q of [-50, 66]) { c.fillStyle = '#17131f'; v.circle(q, -22, 17); c.fill(); } c.save(); c.translate(0, b); FILM.put('carB' + id, 0, 0); v.hero(id, o.up ? 0 : -8, o.up ? -76 : -41, { s: 2, face: 1, air: !!o.up, hands: o.up ? [[-13, -30], [14, -31]] : [[13, -14], [21, -17]], mood: o.mood || 'fierce', shadow: false }); FILM.put('carF' + id, 0, 0); c.restore(); for (const q of [-58, 58]) FILM.put('cwheel', q, -19, { rot: w }); c.restore(); };
+  const van = (v, x, y, k, rot = 0) => { const c = v.ctx; c.fillStyle = 'rgba(20,10,34,0.3)'; c.beginPath(); c.ellipse(x + 8, y, 150, 16, 0, 0, 6.3); c.fill(); c.save(); c.translate(x, y); c.rotate(rot); FILM.put('vanS', 0, 0); if (k < 3) FILM.put('vanB', 0, 0, k === 2 ? { sy: 0.72 } : {}); FILM.put('idol', -34, -36); FILM.put('mag0', 86, -78); FILM.put('vanF' + k, 0, 0); FILM.put(Math.sin(v.t * 14) > 0 ? 'mag1a' : 'mag1b', k ? -122 : -150, -96 + Math.sin(v.t * 11) * 3, { flip: true }); for (const q of [-82, 86]) FILM.put('cwheel', q, -22, { rot: v.t * 20 % 6.283, s: 1.2 }); c.restore(); };
+  const road = (c, y, h, col, edge, off, dash) => { c.fillStyle = col; c.fillRect(-10, y, 910, h); c.fillStyle = edge; c.fillRect(-10, y - 6, 910, 8); c.fillRect(-10, y + h, 910, 12); c.fillStyle = dash; for (let i = -1; i < 7; i++) c.fillRect(i * 170 - off % 170, y + h * 0.48, 84, 8); };
+  const spray = (v, x, y, u, n, sp, draw) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * sp * u; ctx.save(); ctx.translate(x + Math.cos(a) * r - u * 120, y + Math.sin(a) * r * 0.7 + 240 * u * u - 90 * u); ctx.rotate(a + u * 9); ctx.globalAlpha = 1 - u * u; draw(i); ctx.restore(); } };
+  const chip = cols => i => { ctx.fillStyle = cols[i % cols.length]; ctx.strokeStyle = INKY; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-15, -9); ctx.lineTo(17, -6); ctx.lineTo(8, 14); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  const stars = (v, l) => { for (const [x, y] of l) { ctx.save(); ctx.translate(x, y); ctx.scale(0.6 + 0.4 * Math.abs(Math.cos(v.t * 3 + x)), 1); FILM.star(ctx, '#7a4410', null, 23); FILM.star(ctx, '#ffd447', null, 18.5); ctx.restore(); } };
   definePreview('Car Chase, Take One', {
-    blurb: 'Film a car chase! One drives and hops, the other dials the scene and claps so the paper flats match it.',
-    loop: 6, still: 3.3,
+    blurb: 'Your own car each: chase the reel robbers out of the studio, through a store and over the roofs, and squeeze their van between you.',
+    loop: 9.6, still: 1.05,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 120, desert = t > 2.2 && t < 5.4, roll = v.seg(t, 2.0, 2.4);
-      pw36Sky(v, { dusk: desert });
-      // the painted backdrop: city, then desert (it rolls down like a blind)
-      c.fillStyle = '#6a7a9a'; for (let k = -1; k < 8; k++) { const x = k * 48 - (scroll * 0.4) % 48; c.fillRect(x, 60 - v.rand(k + Math.floor(scroll * 0.4 / 48)) * 30, 40, 70); }
-      if (roll > 0 && t < 5.4) { c.fillStyle = '#e8b878'; c.fillRect(0, 0, v.W, 130 * (desert ? 1 : roll)); c.fillStyle = 'rgba(255,240,200,0.5)'; v.circle(250, 34, 14); c.fill(); c.fillStyle = '#fff4d0'; v.circle(250, 34, 8); c.fill();
-        c.fillStyle = '#d8a060'; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(k * 80 - 50, 130); c.lineTo(k * 80 - 10, 104); c.lineTo(k * 80 + 30, 130); c.fill(); }
-        c.fillStyle = '#c88a4a'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(k * 90 - 20, 130); c.lineTo(k * 90 + 30, 90); c.lineTo(k * 90 + 80, 130); c.fill(); }
-        c.fillStyle = '#a86a36'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(k * 90 + 30, 90); c.lineTo(k * 90 + 80, 130); c.lineTo(k * 90 + 40, 130); c.fill(); } }
-      // the road
-      c.fillStyle = '#3a3a44'; c.fillRect(0, 130, v.W, 50);
-      c.fillStyle = '#8a8a96'; c.fillRect(0, 130, v.W, 3); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 133, v.W, 2); c.fillRect(0, 172, v.W, 8);
-      c.fillStyle = 'rgba(255,255,255,0.06)'; for (let k = 0; k < 14; k++) c.fillRect(((k * 41 - scroll) % 340 + 340) % 340 - 10, 140 + v.rand(k + 5) * 28, 6, 1);
-      c.fillStyle = '#ffd23a'; for (let k = 0; k < 8; k++) c.fillRect(k * 50 - (scroll % 50), 154, 24, 3);
-      // the flat: a desert scene on paper, swings up 1.2, burst at 3.2
-      const fx = 260 - v.seg(t, 1.2, 3.2) * 150, up = v.ease.out(v.seg(t, 1.2, 1.6)), burst = t > 3.2;
-      if (!burst && t > 1.2) {
-        c.save(); c.translate(fx, 150); c.rotate((1 - up) * -1.4);
-        c.fillStyle = '#e8b878'; c.fillRect(-2, -54, 30, 54); c.fillStyle = '#c88a4a'; c.beginPath(); c.moveTo(-2, 0); c.lineTo(13, -24); c.lineTo(28, 0); c.fill();
-        pw36Prop(v, 13, -46);
+      FILM.scenes(); FILM.chaseScenes(); const c = v.ctx, seg = v.seg, k = t < 2.4 ? 0 : t < 4.6 ? 1 : t < 7.2 ? 2 : 3;
+      v.scene(k === 0 ? 'w36hill' : 'w36roof', t * (k ? 30 : 60), { y: k ? 0 : 6 }); v.game(() => {
+        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
+        if (k === 0) {   // out of the studio, into the street
+          const off = t * 560, hit = seg(t, 0.7, 1.7), wx = 440 - (t - 0.7) * 560; for (let i = 0; i < 7; i++) { const x = 760 + i * 262 - off * 0.94; if (x > -160 && x < 1060) FILM.put('lady' + (i * 5 + 1) % 6, x, 268); } road(c, 262, 160, '#6f6c82', '#f4ead8', off, 'rgba(255,236,190,0.8)'); c.fillStyle = '#d8c8c0'; c.fillRect(-10, 432, 910, 80);
+          if (wx > -700) { c.fillStyle = '#3a2c40'; c.fillRect(-10, 0, wx - 20, 258); blitSprite(MODES.takeone.cloth(), wx - 1650, -290); c.fillStyle = '#5c4038'; c.fillRect(-10, 434, wx + 30, 70); c.save(); c.transform(92 / 240, 172 / 240, 0, 1, wx - 46, 256); if (hit) { c.beginPath(); c.rect(-20, -600, 280, 660); for (const u of [74, 176]) { const m = [-64, 4, -60, -40, -76, -46, -54, -66, -30, -70, -34, -110, -10, -128, 14, -112, 24, -76, 44, -90, 40, -60, 66, -50, 58, -26, 70, 0]; for (let i = m.length - 2; i >= 0; i -= 2) c[i === m.length - 2 ? 'moveTo' : 'lineTo'](u + m[i], m[i + 1]); c.closePath(); } c.clip('evenodd'); } c.fillStyle = '#b8644a'; c.fillRect(0, -600, 240, 600); for (let r = 0; r < 28; r++) for (let q = 0; q < 6; q++) { c.fillStyle = (r * 3 + q * 5) % 4 ? 'rgba(60,14,14,0.16)' : 'rgba(255,220,190,0.2)'; c.fillRect(q * 42 - (r & 1) * 21, -20 - r * 20, 38, 16); } FILM.word(c, 'STAGE', 120, -220, 58, '#fff2d8', '#4a1c14', 9); FILM.word(c, '7', 120, -110, 110, '#ffd447', '#4a1c14', 11); c.restore(); }
+          van(v, 690, 372, 0); const hop = Math.sin(seg(t, 1.35, 2) * 3.14) * 70; car(v, 0, 336 + Math.sin(t) * 10, 318 - hop, { air: hop > 3, rot: hop ? -0.1 : 0 }); car(v, 1, 226, 406 - hop * 0.7, { s: 1.08, air: hop > 3, rot: hop ? -0.08 : 0 }); spray(v, 420, 330, hit, 34, 420, chip(['#c85a40', '#e0b48a', '#fff4dc', '#5ab0dc', '#a84a34'])); FILM.put('op', 1010 - off * 0.7, 520, { s: 1.6 });
+        } else if (k === 1) {   // the store
+          const q = t - 2.4, off = q * 520, hit = seg(q, 0.62, 1.7), px = 470 - (q - 0.62) * 520; for (let i = 0; i < 3; i++) { const x = i * 900 - off * 0.94 - 40; if (x < 900) FILM.put('dept' + [0, 1, 2][i], x, 262); } road(c, 262, 170, '#f4e0cc', '#c8644a', off, 'rgba(200,100,74,0.35)'); c.fillStyle = '#c8987c'; c.fillRect(-10, 444, 910, 70); if (!hit) { FILM.put('china1', px, 312); FILM.put('china0', px + 40, 400); } FILM.put('teddy', px + 620, 330); FILM.put('hats', px + 960, 390); van(v, 700, 372, 1); car(v, 0, 330, 318, { mood: hit ? 'joy' : 'fierce' }); car(v, 1, 220, 408, { s: 1.08, mood: hit ? 'wow' : 'fierce' });
+          spray(v, 440, 320, hit, 34, 460, i => { TAG.E(c, 0, 0, 16, 16 * Math.abs(Math.cos(t * 9 + i)) + 2, '#fffaf0', '#4a5a8a', 2.6); TAG.E(c, 0, 0, 9, 9 * Math.abs(Math.cos(t * 9 + i)) + 1, null, '#6a8ac8', 2); }); for (let i = 0; i < 5; i++) FILM.put('fan' + i + (Math.sin(t * 9 + i * 2) > 0 ? 'a' : 'b'), 120 + i * 170 - off * 0.2, 500 - Math.abs(Math.sin(t * 8 + i)) * 12, { s: 1.6 });
+        } else if (k === 2) {   // from roof to roof, and the squeeze
+          const q = t - 4.6, off = q * 560, e = 620 - off * 1, hop = Math.sin(seg(q, 0.35, 1.15) * 3.14) * 140, sq = seg(q, 1.5, 1.9), cr = seg(q, 1.95, 2.6), wall = (a, b, col) => { c.fillStyle = '#5a5080'; c.beginPath(); c.moveTo(a - 40, 262); c.lineTo(b - 40, 262); c.lineTo(b + 40, 440); c.lineTo(a + 40, 440); c.fill(); c.fillStyle = col; c.fillRect(a + 40, 440, b - a, 90); c.fillStyle = '#e0c0b8'; c.fillRect(a - 44, 256, b - a, 12); c.fillRect(a + 34, 434, b - a + 12, 18); for (let x = a + 70; x < b; x += 120) { c.fillStyle = (Math.round((x - a) / 120) * 3) % 4 ? '#2c2850' : '#ffd98a'; c.fillRect(x, 470, 50, 60); } FILM.stripes(c, b - 40, 436, 74, 15); FILM.stripes(c, a + 40, 436, 74, 15); };
+          FILM.put('neon0', e + 640, 258); FILM.put('stairhut', e + 980, 258); FILM.put('wtank', e - 330, 258); wall(-300, e, '#6a3a4a'); wall(e + 260, e + 2400, '#4a4678'); const vx = v.lerp(700, 420, v.ease.inOut(sq)) + cr * 240, vh = Math.sin(seg(q, -0.25, 0.4) * 3.14) * 60; const K = cr > 0 ? 3 : 2; const a = 324 - sq * 34 - hop, b = 408 + sq * 12 - hop; car(v, 0, 336 + sq * 70, a, { air: hop > 2, rot: hop ? (q < 0.75 ? -0.2 : 0.16) : 0 }); van(v, vx, 366 - vh, K); car(v, 1, 226 + sq * 150, b, { s: 1.08, air: hop > 2, rot: hop ? (q < 0.75 ? -0.2 : 0.16) : 0 }); stars(v, [0, 1, 2, 3].map(i => [e + 10 + i * 80, 160 - Math.sin(i / 3 * 3.14) * 40]).filter(s => s[0] > 420)); spray(v, 430, 280, cr, 30, 460, chip(['#fffaf0', '#c8ced8', '#ffd447', '#e0523a', '#8ac0d4']));
+        } else {   // the cinema: out of the picture
+          const q = t - 7.2, u = seg(q, 0.55, 1.1), up = q > 1.25, R = seg(q, 0.55, 0.75); c.fillStyle = '#4a1c34'; c.fillRect(-10, -10, 920, 530); c.save(); c.beginPath(); c.rect(120, 40, 648, 300); c.clip(); blitSprite(MODES.takeone.film2(), 100 - q * 110, -120); if (R) { c.fillStyle = '#241844'; c.strokeStyle = '#fff4e0'; c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = (i & 1 ? 0.72 : 1.1) * R; c.lineTo(444 + Math.cos(a) * r * 240, 210 + Math.sin(a) * r * 130); } c.closePath(); c.fill(); c.stroke(); } c.restore(); c.strokeStyle = '#f0b83a'; c.lineWidth = 14; c.strokeRect(120, 40, 648, 300); for (let i = 0; i < 18; i++) { c.fillStyle = (i + (t * 7 | 0)) % 3 ? '#fffbe4' : '#a8601c'; v.circle(126 + i * 37.5, 40, 5); c.fill(); } for (const s of [0, 1]) { const x = s ? 890 : -4, d = s ? -1 : 1; c.fillStyle = '#b8302c'; c.strokeStyle = '#5a0f18'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, -10); c.lineTo(x + d * 130, -10); c.quadraticCurveTo(x + d * 120, 190, x + d * 40, 270); c.lineTo(x + d * 80, 430); c.lineTo(x, 430); c.closePath(); c.fill(); c.stroke(); } c.fillStyle = '#c88a5a'; c.fillRect(-10, 400, 920, 60); c.fillStyle = '#7a3a2c'; c.fillRect(-10, 452, 920, 16);
+          if (q < 0.55) { c.globalAlpha = 0.75; car(v, 0, 300 + q * 240, 240 - Math.sin(q * 3) * 60, { s: 0.5, air: 1, rot: -0.2 }); car(v, 1, 220 + q * 240, 262 - Math.sin(q * 3) * 50, { s: 0.5, air: 1, rot: -0.2 }); c.globalAlpha = 1; c.globalCompositeOperation = 'color'; c.fillStyle = '#b8a080'; c.fillRect(126, 46, 636, 288); c.globalCompositeOperation = 'source-over'; } else { const s = 0.6 + u * 0.6, y = 200 + u * u * 240 - Math.sin(u * 3.14) * 90, J = up ? Math.abs(Math.sin(q * 6)) * 3 : 0; car(v, 0, 444 - 60 - u * 150, y, { s, air: u < 1, up, mood: 'joy' }); car(v, 1, 444 + 60 + u * 150, y, { s, air: u < 1, up, mood: 'joy', flip: 1 }); const f = seg(q, 0.9, 1.35); if (f) FILM.put('idol', 444, -60 + f * f * 420 - J * 6, { s: 1.5, rot: (1 - f) * 4 }); } spray(v, 444, 210, seg(q, 0.55, 1.5), 34, 460, chip(['#fff4dc', '#e8dcc4', '#ffd447', '#5fd0b0', '#e0523a']));
+          for (let i = 0; i < 10; i++) { const x = i * 100 - 10, y = 486 - (up ? Math.abs(Math.sin(t * 8 + i * 2)) * 14 : 0); c.fillStyle = '#1c0a1e'; v.circle(x, y, 27); c.fill(); c.beginPath(); c.ellipse(x, y + 54, 48, 34, 0, 0, 6.3); c.fill(); if (up && i % 2) { c.strokeStyle = '#1c0a1e'; c.lineWidth = 15; c.beginPath(); c.moveTo(x - 32, y + 40); c.lineTo(x - 48, y - 46); c.moveTo(x + 32, y + 40); c.lineTo(x + 48, y - 46); c.stroke(); } }
+        }
         c.restore();
-      }
-      if (burst && t < 4.4) for (let k = 0; k < 10; k++) { const u = v.seg(t, 3.2, 4.4); c.fillStyle = k % 2 ? '#f6eedc' : '#e8b878'; c.fillRect(110 + k * 7 - u * 30, 120 - v.rand(k) * 40 + u * 50, 5, 4); }
-      // the car (stunt car, red stripe) with Pip driving
-      const cy = 150 + Math.sin(t * 20) * 0.6;
-      c.fillStyle = '#2a6ae8'; v.rr(70, cy - 16, 56, 16, 5); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(70, cy - 10, 56, 3);
-      c.fillStyle = '#9fd8ff'; c.fillRect(92, cy - 26, 20, 10);
-      c.fillStyle = '#2a2a34'; v.circle(82, cy, 7); c.fill(); v.circle(116, cy, 7); c.fill();
-      pw36Hero(v, 0, 98, cy - 12, 'stunt', { s: 0.42, face: 1, mood: burst && t < 4 ? 'joy' : 'grit' });
-      // Bo on the camera truck behind, with the clapper
-      c.fillStyle = '#5a5a6a'; c.fillRect(6, cy - 8, 44, 10);
-      pw36Hero(v, 1, 30, cy - 8, 'stunt', { s: 0.42, face: 1, mood: t > 2 && t < 2.6 ? 'wow' : 'happy' });
-      pw36Clapper(v, 44, cy - 30, 0.6, t > 1.7 && t < 2.0 ? 1 : 0);
-      if (t > 1.6 && t < 2.6) v.label('CLAP! Desert!', 40, cy - 46, 9, '#ffe7a8');
-      pw36Bellow(v, 290, 128, 0.7, t > 0.4 && t < 1.4 ? 'ACTION!' : null);
+      });
+      if (t > 0.75 && t < 1.7) v.label('KA-BLAM!', 160, 32, 18, '#ffe27a'); if (t > 3.1 && t < 4) v.label('Oops!', 170, 34, 15, '#ffffff'); if (t > 6.5 && t < 7.2) v.label('CRUNCH!', 170, 36, 18, '#ffe27a'); if (t > 8.5) v.label('Best picture!', 160, 26, 15, '#ffe27a');
     },
   });
 }
