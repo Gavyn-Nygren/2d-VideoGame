@@ -24,6 +24,8 @@ function pizSet() {
   // bunting over the harbour and the steps, washing between the houses, lanterns over the festival and the party
   const span = (z0, z1, kind, w, h) => { const Q = Brush.rng(z0 + 5); for (let x = z0; x < z1 - w * 0.6; x += w) { const a = [x, pizG(R, clamp(x, 0, R.len - 1)) - h - Q(0, 22)], b = [x + w, pizG(R, clamp(x + w, 0, R.len - 1)) - h - Q(0, 22)]; S.strings.push({ a, b, kind, sag: Q(24, 40), seed: Q.int(1, 99) }); } }, P = k => R.zones.find(z => z.kind === k);
   span(R.stops[0].cx - 330, R.stops[0].cx + 330, 'flags', 220, 172); span(P('steps').x0 + 60, P('steps').x1 - 60, 'mixed', 250, 188); span(P('market').x0 + 20, P('market').x1, 'lanterns', 236, 176); span(R.lift.xc + 236, R.len + 100, 'lanterns', 210, 168);
+  // an end of a string that no house holds gets a pole
+  S.poles = []; for (const q of S.strings) for (const e of [q.a, q.b]) { const x = clamp(e[0], 0, R.len - 1), g = pizG(R, x); if (!S.houses.some(h => Math.abs(h.x - e[0]) < h.D.w / 2 + 4 && h.y - h.D.h < e[1] + 6) && !S.poles.some(p => Math.abs(p.x - e[0]) < 6)) S.poles.push({ x: e[0], y0: e[1] - 5, y1: g + 2 }); }
   S.band = []; if (R.crowd.length) for (const x of [R.crowd[0].x - 76, R.crowd[7].x - 74]) S.band.push({ x, y: pizG(R, x) });
   return S;
 }
@@ -133,7 +135,7 @@ function pizMoving(st, t) { // boxes in the air, on the ground, on their way to 
 }
 // who should do what: a fat arrow at the tray's ends, and the key the first times
 function pizHelp(st, t) {
-  if (st.phase !== 'play' || G.introT > 0.2 || st.n <= 0) return; const L = st.pc[0], Q = st.pc[1], g = pizGeom(st), R = st.R, v = Math.abs(st.V), reach = st.tram && st.tram.on ? 330 : 150; let want = null;
+  if (st.pv || st.phase !== 'play' || G.introT > 0.2 || st.n <= 0) return; const L = st.pc[0], Q = st.pc[1], g = pizGeom(st), R = st.R, v = Math.abs(st.V), reach = st.tram && st.tram.on ? 330 : 150; let want = null;
   let ceil = pizCeil(R, st.X - 24, st.X + reach); for (const b of st.balls) if (b.fly && b.vy === null && b.x > st.X && b.x - st.X < 420) ceil = Math.max(ceil, b.y + PIZ.ball.r - 2); let top = 1e9; for (const d of st.dogs) if (d.x > st.X - 50 && d.x < st.X + 170) top = Math.min(top, pizG(R, d.x) - PIZ.dog.reach); for (const c of R.crowd) if (c.x > st.X - 44 && c.x < st.X + 150) top = Math.min(top, pizG(R, c.x) - PIZ.crowd.h);
   const lowest = Math.max(g.hl, g.hr), hi = pizStackTop(g.hl, g.hr, st.n); if (Math.abs(st.s) > 0.42) want = 'level'; else if (hi < ceil + 2) want = 'low'; else if (top < 1e8 && lowest > top + 1) want = 'high'; else if (Math.abs(st.tilt) > 0.17) want = 'level'; st.helpT = want === st.help && want ? (st.helpT || 0) + 1 / 60 : 0; st.help = want; if (!want || st.helpT < 0.12) return;
   const acts = [0, 0]; if (want === 'low') acts[0] = acts[1] = 1; else if (want === 'high') acts[0] = acts[1] = -1; else { const s = Math.abs(st.s) > 0.42 ? Math.sign(st.s) : Math.sign(st.tilt), up = s > 0 ? 1 : 0; acts[up] = -1; acts[1 - up] = 1; } // (the low end, where it slides to, goes up)
@@ -143,16 +145,25 @@ function pizHelp(st, t) {
 const PIZ_NOTES = [['fox', '#b8503a', 'accordion'], ['cat', '#3f6f94', 'fiddle'], ['pig', '#5a8a64', 'drum']];
 function pizBand(b, t) { PIZ_NOTES.forEach(([kind, coat, what], i) => { const x = b.x + (i - 1) * 30, y = b.y; ctx.save(); pizFolk(x, y, { kind, coat, hat: 'felt', hatCol: '#3a3a4c', pose: 'play', t, ph: i * 1.7, s: 0.96 }); ctx.translate(x, y - 17); if (what === 'accordion') { const w = 9 + Math.sin(t * 5) * 4; ctx.fillStyle = '#c9503c'; rr(-w - 5, -6, 6, 12, 1.4); ctx.fill(); rr(w - 1, -6, 6, 12, 1.4); ctx.fill(); ctx.fillStyle = '#fff2d8'; for (let q = -w; q < w; q += 3) ctx.fillRect(q, -5, 1.8, 10); } else if (what === 'fiddle') { ctx.rotate(-0.5); ctx.fillStyle = '#a8602c'; ctx.beginPath(); ctx.ellipse(0, 0, 7, 4.6, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#4a2a1c'; ctx.fillRect(5, -1.2, 13, 2.4); ctx.strokeStyle = '#f0e4cc'; ctx.lineWidth = 1.2; ctx.beginPath(); const s = Math.sin(t * 8) * 6; ctx.moveTo(-6 + s, 9); ctx.lineTo(4 + s, -10); ctx.stroke(); } else { ctx.fillStyle = '#d89a3a'; rr(-10, 0, 20, 14, 2); ctx.fill(); ctx.fillStyle = '#fff6e4'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 3, 0, 0, 6.3); ctx.fill(); } ctx.restore(); const u = (t * 0.6 + i * 0.33) % 1; ctx.globalAlpha = 1 - u; ctx.fillStyle = ['#ffd24a', '#ffffff', '#ff9a7a'][i]; ctx.font = '15px system-ui, sans-serif'; ctx.fillText('♪', x + Math.sin(u * 6 + i) * 8, y - 52 - u * 40); ctx.globalAlpha = 1; }); }
 
+// paint the town ahead a little at a time, so nothing has to be painted in the middle of the way
+function pizWarm(st) {
+  if (st.pv) return; // (a menu picture)
+  if (!pizWarm.q) { const S = pizSet(), R = st.R, q = []; for (const h of S.houses) q.push([h.x - h.D.w / 2, () => pizHouseSprite(h.D, pizHourAt(h.x))]); for (const P of pizPieces()) q.push([P.x0, () => pizPieceSprite(P)]); const B = PIZ_TOWER.box(), n = Math.ceil((B.y1 - B.y0) / PIZ_TOWER.PH); for (let j = 0; j < n; j++) q.push([B.x0 - 1400 + j * 60, () => PIZ_TOWER.sprite(j)]); q.push([B.x0 - 600, () => PIZ_TOWER.belfry()]); void R; pizWarm.q = q.sort((a, b) => a[0] - b[0]); }
+  if (pizWarm.st !== st) { pizWarm.st = st; pizWarm.i = 0; pizWarm.f = 0; } const Q = pizWarm.q, t0 = performance.now(); while (pizWarm.i < Q.length && Q[pizWarm.i][0] < st.X + 2600 && performance.now() - t0 < 3) Q[pizWarm.i++][1]();
+  for (const P of pizPieces()) if (P.x1 < st.X - 3000 && P.x1 > st.X - 3600) for (const k of _sprites.keys()) if (k.startsWith('pzland' + P.k + '|')) _sprites.delete(k); // (streets far behind give their memory back)
+}
+
 /* ---------- the hooks ---------- */
 Object.assign(MODES.pizza, {
   backdrop() { return pizBackdrop(G.mst); },
   back() {
     const st = G.mst, v = Cam.view(), S = pizSet(), t = reduceMotion ? 0 : st.clock, vis = (x, w) => x + w > v.x && x - w < v.x + v.w; for (const h of S.houses) if (vis(h.x, h.D.w / 2 + 50)) blitSprite(pizHouseSprite(h.D, pizHourAt(h.x)), h.x, h.y);
     const B = PIZ_TOWER.box(); if (B.x0 < v.x + v.w + 20) { for (let j = 0; B.y0 + j * PIZ_TOWER.PH < B.y1; j++) { const y = B.y0 + j * PIZ_TOWER.PH; if (y < v.y + v.h && y + PIZ_TOWER.PH > v.y) blitSprite(PIZ_TOWER.sprite(j), B.x0, y); } blitSprite(PIZ_TOWER.belfry(), st.R.lift.xc + 500, st.R.lift.y1 + 4); pizTowerLive(st, t); }
+    for (const p of S.poles) if (vis(p.x, 10)) { ctx.fillStyle = '#4e3844'; ctx.fillRect(p.x - 2.4, p.y0, 4.8, p.y1 - p.y0); ctx.fillStyle = 'rgba(255,226,180,0.28)'; ctx.fillRect(p.x + 0.8, p.y0, 1.2, p.y1 - p.y0); ctx.fillStyle = '#e8b84a'; circle(p.x, p.y0 - 2, 3.6); ctx.fill(); }
     for (const q of S.strings) if (vis((q.a[0] + q.b[0]) / 2, 150) && Math.abs(q.a[1] - v.y - v.h / 2) < v.h) pizString(q, t, 1);
   },
   draw() {
-    const st = G.mst, R = st.R, v = Cam.view(), S = pizSet(), t = reduceMotion ? 0 : st.clock, vis = (x, w) => x + w > v.x && x - w < v.x + v.w, n = pizNight(pizHourAt(st.X)); pizPose(st);
+    const st = G.mst, R = st.R, v = Cam.view(), S = pizSet(), t = reduceMotion ? 0 : st.clock, vis = (x, w) => x + w > v.x && x - w < v.x + v.w, n = pizNight(pizHourAt(st.X)); pizPose(st); pizWarm(st);
     for (const a of R.low) if (vis((a.x0 + a.x1) / 2, 180)) pizLow(st, a, t, false);
     for (const p of S.props) if (vis(p.x, 90)) pizProp(p.name, p.x, p.y, pizHourAt(p.x)); for (const l of S.lamps) if (vis(l.x, 140)) { const k = pizNight(pizHourAt(l.x)); if (k > 0.05) { ctx.fillStyle = 'rgba(255,236,180,' + 0.8 * k + ')'; circle(l.x, l.y, 5); ctx.fill(); Lumen.lamp(l.x, l.y, 170, '#ffc878', 0.7 * k); } }
     R.loads.forEach((l, i) => { if (vis(l.x + 100, 120)) pizCart(l.x + 104, l.y + 1, t, st.load === i + 1 && st.air > 0); }); for (const q of R.stops) if (vis(q.cx + 60, 140) && Math.abs(q.y - v.y - v.h / 2) < v.h) pizCustomer(st, q, t); for (const b of S.band) if (vis(b.x, 90)) pizBand(b, t);
@@ -171,7 +182,7 @@ Object.assign(MODES.pizza, {
     const st = G.mst, R = st.R, v = Cam.view(), t = reduceMotion ? 0 : st.clock; pizTray(st, t); for (const a of R.low) if (a.x1 > v.x - 20 && a.x0 < v.x + v.w + 20) pizLow(st, a, t, true); for (const b of st.balls) if (b.fly) pizBall(b.x, b.y, b.rot); if (st.lift.on || st.lift.done) pizWater(st, t); pizMoving(st, t); pizHelp(st, t);
     if (st.end > 0.2 && !reduceMotion && Math.random() < 0.09) { const x = v.x + v.w * (0.1 + 0.8 * Math.random()), y = v.y + v.h * (0.12 + 0.3 * Math.random()), c = ['#ffd24a', '#ff7a5a', '#8ae0d0', '#ff9ac0', '#ffffff'][Math.floor(Math.random() * 5)]; FX.sparks(x, y, 34, c, null, 0, 300); FX.ring(x, y, 60, c, 3, 0.5); Lumen.flash(c, 0.16); Sfx.tone(120, 0.24, 'triangle', 0.05, 50); }
   },
-  hud() { const st = G.mst; HUD.count(0, c => PICKUP_ART.pztip(c, 0), st.tips, Pickups.total); HUD.count(1, () => { ctx.scale(0.62, 0.62); blitSprite(pizBoxPic(), 0, 0); }, st.given, R0all()); const q = st.R.stops[st.stop]; if (q && st.phase === 'play' && Math.abs(q.cx - st.X) < 330 && !(st.lift && st.lift.on) && G.introT <= 0) HUD.point(pizCustX(q), q.y - 112, {}); },
+  hud() { const st = G.mst; HUD.count(0, c => PICKUP_ART.pztip(c, 0), st.tips, Pickups.total); HUD.count(1, () => { ctx.scale(0.5, 0.5); blitSprite(pizBoxPic(), 0, 0); }, st.given, R0all()); const q = st.R.stops[st.stop]; if (q && st.phase === 'play' && Math.abs(q.cx - st.X) < 330 && !(st.lift && st.lift.on) && G.introT <= 0) HUD.point(pizCustX(q), q.y - 112, {}); },
 });
 const R0all = () => PIZ_ROUND.R.stops.reduce((a, q) => a + q.take, 0);
 function pizBall(x, y, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); blitSprite(artSprite('pzball', 22, 22, 11, 11, c => { c.fillStyle = '#4a4458'; circleOn(c, 0, 0, 9.6); c.fill(); const g = c.createRadialGradient(3, -3, 1, 0, 0, 9); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d8ccc0'); c.fillStyle = g; circleOn(c, 0, 0, 8.8); c.fill(); c.fillStyle = '#4a4458'; for (let i = 0; i < 5; i++) { const a = i * 1.257; circleOn(c, Math.cos(a) * 6.6, Math.sin(a) * 6.6, 2); c.fill(); } circleOn(c, 0, 0, 2.6); c.fill(); }, 2), 0, 0); ctx.restore(); }

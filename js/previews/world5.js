@@ -58,136 +58,41 @@ definePreview('Two-Seat Car', {
 });
 
 /* ---------- 5-2 Pizza Delivery ---------- */
-const pw5PizzaTheme = { skyTop: '#8fd3f0', skyBot: '#fff1d6', hillFar: '#bcd9e6', hillNear: '#a5c4d6',
-  stone: '#5b5873', stoneLight: '#68657f', stoneEdge: '#3f3d55', grass: '#d9d2c3', grassDark: '#a69e8e', plank: '#c98b5a', plankDark: '#8a5833' };
-// a closed pizza box (pzBoxShape), centre (x, y), turned rot
-function pw5PizzaBox(v, x, y, rot, sc = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
-  ctx.fillStyle = '#f4e4c1'; v.rr(-20, -5, 40, 10, 2); ctx.fill();
-  ctx.strokeStyle = '#c49a5a'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#e4572e'; ctx.fillRect(-18.5, -1, 37, 3);
-  ctx.fillStyle = '#ffcf5a'; ctx.beginPath(); ctx.moveTo(-4, -3.5); ctx.lineTo(4, -3.5); ctx.lineTo(0, 3.5); ctx.closePath(); ctx.fill();
-  v.fillCircle(0, -1.5, 1.2, '#e2452b');
-  ctx.restore();
+// the round itself (js/levels/world5/pizza-delivery*.js) with the pair put at X; o: n boxes, lift [left, right] of the two
+// ends, s how far the stack has slid, tram, top (up on the tower), del; cx, cy, k the camera
+function pw5Round(v, scene, X, o, fn) {
+  const c = v.ctx, k = o.k || 0.46, keep = [G.mst, G.players, Pickups.list, Lumen.lamp, Lumen.warp, Cam.view, Cam.z, Cam.see];
+  try {
+    G.players = [0, 1].map(id => ({ id, x: 0, y: 0, w: PW, h: PH, alive: true })); Lumen.lamp = Lumen.warp = () => {}; Cam.z = 1; Cam.see = () => true;
+    let st = pw5Round.st; if (!st) { const list = Pickups.list; Pickups.list = []; st = {}; MODES.pizza.setup(st, null); st.pv = true; st.coins = Pickups.list; Pickups.list = list; pw5Round.st = st; }
+    const R = st.R, F = st.lift, Q = st.tram; G.mst = st; Pickups.list = st.coins.filter(q => Math.abs(q.x - X) < 420 && q.x > X + 20); st.clock = v.t; st.X = X; st.V = 0; st.n = o.n; st.s = o.s || 0; st.stop = o.stop || 0; st.load = 0; st.phase = o.del ? 'deliver' : 'play'; st.del = o.del || null;
+    Q.x = o.tram ? X : R.tram.x0; Q.on = !!o.tram; Q.v = 20; Q.done = !o.tram && X > R.tram.x1; F.y = o.top ? R.lift.y1 : R.lift.y0; F.done = !!o.top; F.on = false; F.ring = o.ring || 0;
+    for (const pc of st.pc) { pc.xc = X + (pc.id ? 1 : -1) * PIZ.span / 2; pc.feet = pizSupport(st, pc.xc); } const m = (st.pc[0].feet + st.pc[1].feet) / 2 + (o.low || 0), late = o.late || [0, 0]; for (const pc of st.pc) pc.lift = v.clamp(m - pc.feet + late[pc.id], PIZ.liftMin, PIZ.liftMax); const g = pizGeom(st); st.tilt = g.a;
+    const cx = o.cx || X + 40, cy = o.cy || m - 70, PX = x => v.W / 2 + (x - cx) * k, PY = y => v.H / 2 + (y - cy) * k, inG = f => v.game(() => { c.save(); c.translate(v.W / 2, v.H / 2); c.scale(k, k); c.translate(-cx, -cy); f(); c.restore(); }); Cam.view = () => ({ x: cx - v.W / 2 / k, y: cy - v.H / 2 / k, w: v.W / k, h: v.H / k });
+    v.scene(scene, (o.sx === undefined ? cx : o.sx) * k * 0.3, { y: o.sy || 0 }); inG(() => { MODES.pizza.back(); MODES.pizza.draw(); });
+    for (const pc of st.pc) { const p = G.players[pc.id], low = Math.max(0, pc.lift) / PIZ.liftMax, joy = o.joy; v.hero(pc.id, PX(pc.xc), PY(pc.feet), { s: k * 1.16, face: 1, vx: o.walk ? 140 : 0, sq: 0.2 * low, mood: joy ? 'joy' : Math.abs(st.s) > 0.45 ? 'scared' : 'happy', pose: 'none', hands: p.hands, gaze: joy ? null : p.gaze }); }
+    inG(() => MODES.pizza.drawTop()); if (fn) fn(PX, PY, st, g);
+  } finally { [G.mst, G.players, Pickups.list, Lumen.lamp, Lumen.warp, Cam.view, Cam.z, Cam.see] = keep; }
 }
-
-// they carry the tray up a hill (Pip raises the back, Bo lowers the front), over the top, down the other side where
-// the stack slides toward Bo until Bo raises his end, and deliver to number 12
+// up the harbour hill with the tray (Bo is late once, the stack slides, Bo raises); under the farm gate on the tram; and
+// the last pizzas for the party on top of the clock tower
 definePreview('Pizza Delivery', {
-  blurb: 'Keep the tray level up and down the hills: raise your end, lower your end!',
-  loop: 9, still: 2.2,
+  blurb: 'One tray, two carriers: raise or lower your end so the pizzas stay on!',
+  loop: 11, still: 6,
   draw(v, t) {
-    pw5Themed(v, pw5PizzaTheme, () => {
-      const ctx = v.ctx, k = t / 9, SPAN = 80, base = 150;
-      // the street's heights (world x): up a hill, a flat top, down again to the house
-      const cosr = (x, a, b, d) => (x <= a ? 0 : x >= b ? d : d * (1 - Math.cos(Math.PI * (x - a) / (b - a))) / 2);
-      const gy = x => base - cosr(x, 150, 330, 38) + cosr(x, 410, 560, 38);
-      // the pair's middle: walks up, pauses on the slide, walks to the door
-      const MX = k < 0.06 ? 80 : k < 0.5 ? v.lerp(80, 470, v.ease.inOut(v.seg(k, 0.06, 0.5))) : k < 0.6 ? 470 + 20 * v.ease.out(v.seg(k, 0.5, 0.6))
-        : v.lerp(490, 640, v.ease.inOut(v.seg(k, 0.62, 0.74)));
-      const walking = (k > 0.07 && k < 0.49) || (k > 0.63 && k < 0.73);
-      const cam = Math.max(0, Math.min(MX - 150, 720 - v.W));
-      v.sky(); v.sun(270, 30, 14);
-      v.cloud(40 + Math.sin(k * Math.PI * 2) * 6 - cam * 0.05, 26, 0.8); v.cloud(190 - Math.sin(k * Math.PI * 2) * 5 - cam * 0.05, 18, 0.6);
-      // far rooftops (parallax)
-      ctx.fillStyle = '#b9d3e2';
-      for (let b = 0; b < 12; b++) { const x = b * 46 - cam * 0.4, h = 20 + (b * 37 % 23); ctx.fillRect(x, 96 - h, 40, h + 60); }
-      ctx.fillStyle = 'rgba(255,241,214,0.4)'; ctx.fillRect(0, 50, v.W, 100);
-      // houses up the hillside, each on the ground under it
-      const facades = ['#f2c9b6', '#cfe3c8', '#f4e2ad', '#cbd7ec', '#ebcadf', '#e8d7bf', '#c3e2dc', '#d8cdea'], roofs = ['#b8664e', '#7d6a9e', '#4f7f80', '#a5694f'];
-      const shut = ['#4f7f80', '#c0583c', '#5b7bb5', '#8a6fb0'];
-      ctx.save(); ctx.translate(-cam, 0);
-      for (let b = 0; b < 8; b++) {
-        const x = b * 74 - 10, w = 68, g = Math.min(gy(x), gy(x + w)), topY = g - 62 - (b % 3) * 10;
-        ctx.fillStyle = facades[b]; ctx.fillRect(x, topY, w, base + 40 - topY);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, topY, w + 4, 3);
-        ctx.fillStyle = roofs[b % 4]; ctx.beginPath(); ctx.moveTo(x - 4, topY + 1); ctx.lineTo(x + 10, topY - 14); ctx.lineTo(x + w - 10, topY - 14); ctx.lineTo(x + w + 4, topY + 1); ctx.closePath(); ctx.fill();
-        for (let c = 0; c < 2; c++) for (let r = 0; r < 2; r++) {
-          const wx = x + 12 + c * 30, wy = topY + 8 + r * 24;
-          if (wy + 16 > gy(wx) - 26) continue;
-          ctx.fillStyle = shut[b % 4]; ctx.fillRect(wx - 4, wy, 3, 16); ctx.fillRect(wx + 15, wy, 3, 16);
-          ctx.fillStyle = '#ffffff'; ctx.fillRect(wx - 1, wy - 1, 16, 18); ctx.fillStyle = '#cfe6f3'; ctx.fillRect(wx, wy, 14, 16);
-        }
-      }
-      // number 12 at the end, with the customer at the window
-      const door = 640, open = v.seg(k, 0.76, 0.79) * (1 - v.seg(k, 0.95, 0.99));
-      ctx.fillStyle = '#ffd6a5'; ctx.fillRect(door - 50, 50, 110, base - 50);
-      ctx.fillStyle = '#c0583c'; ctx.beginPath(); ctx.moveTo(door - 58, 52); ctx.lineTo(door + 5, 18); ctx.lineTo(door + 68, 52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(door - 32, 60, 34, 26); ctx.fillStyle = '#ffe9a8'; ctx.fillRect(door - 30, 62, 30, 22);
-      const bob = open > 0 ? Math.sin(t * 10) * 2 : Math.sin(t * 2);
-      v.fillCircle(door - 15, 78 + bob, 7, '#b48cff'); v.fillCircle(door - 18, 76 + bob, 1.3, v.c.ink); v.fillCircle(door - 12, 76 + bob, 1.3, v.c.ink);
-      ctx.fillStyle = '#5a3a20'; v.rr(door - 17, base - 42, 34, 42, 6); ctx.fill();
-      ctx.fillStyle = open > 0 ? v.c.doorIn : '#8a5833'; v.rr(door - 14, base - 39, 28, 39, 5); ctx.fill();
-      if (open > 0) { ctx.save(); ctx.translate(door + 4, base - 22); ctx.rotate(Math.sin(t * 14) * 0.5); v.fillCircle(0, -7, 5, '#f2c29b'); ctx.restore(); }
-      ctx.fillStyle = '#fff8ea'; v.rr(door - 11, base - 57, 22, 13, 4); ctx.fill();
-      v.text('12', door, base - 50, 10, v.c.ink, 'center', true);
-      // the pavement and the stone wall under it
-      ctx.beginPath(); ctx.moveTo(cam - 10, v.H);
-      for (let x = cam - 10; x <= cam + v.W + 10; x += 4) ctx.lineTo(x, gy(x));
-      ctx.lineTo(cam + v.W + 10, v.H); ctx.closePath();
-      ctx.fillStyle = '#c4ad92'; ctx.fill();
-      ctx.save(); ctx.clip();
-      ctx.fillStyle = 'rgba(90,60,40,0.16)';
-      for (let y = 100, r = 0; y < v.H; y += 12, r++) { ctx.fillRect(cam - 10, y, v.W + 20, 1); for (let x = Math.floor(cam / 26) * 26 + (r % 2) * 13; x < cam + v.W; x += 26) ctx.fillRect(x, y, 1, 12); }
-      ctx.restore();
-      ctx.strokeStyle = '#e3d8c4'; ctx.lineWidth = 5; ctx.beginPath();
-      for (let x = cam - 10; x <= cam + v.W + 10; x += 4) { if (x === cam - 10) ctx.moveTo(x, gy(x) + 2); else ctx.lineTo(x, gy(x) + 2); }
-      ctx.stroke();
-      // the pair: hands keep the tray level; on the way down Bo is late and the stack slides his way
-      const xs = [MX - SPAN / 2, MX + SPAN / 2], feet = xs.map(x => gy(x));
-      const step = id => (walking ? v.hop(v.phase(t, 0.34, id * 0.17), 2.5) : 0);
-      const mean = (feet[0] + feet[1]) / 2 - 34;
-      const late = v.seg(k, 0.44, 0.5) * (1 - v.ease.inOut(v.seg(k, 0.52, 0.6)));   // Bo's end hangs low for a moment
-      const hand = [mean, mean + late * 14];
-      const slide = v.seg(k, 0.46, 0.53) * (1 - v.ease.inOut(v.seg(k, 0.55, 0.64)));
-      const joy = k > 0.86 && k < 0.95;
-      ctx.lineCap = 'round';
-      for (const id of [0, 1]) {
-        const x = xs[id], ft = feet[id] + step(id) + (joy ? v.hop(v.phase(t, 0.5, id * 0.25), 6) : 0);
-        const lift = hand[id] - (feet[id] - 34);            // + lowered, - raised
-        const sq = Math.max(0, lift) / 30;
-        v.hero(id, x, ft, { face: 1, sq, mood: joy ? 'joy' : slide > 0.3 ? 'wow' : lift < -6 ? 'grit' : 'happy' });
-        const topY = ft - 24 * (1 - sq * 0.3);
-        ctx.strokeStyle = id ? v.c.boDark : v.c.pipDark; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(x - 7, topY + 7); ctx.lineTo(x - 3, hand[id]); ctx.moveTo(x + 7, topY + 7); ctx.lineTo(x + 5, hand[id]); ctx.stroke();
-        v.fillCircle(x - 3, hand[id], 3, id ? v.c.bo : v.c.pip); v.fillCircle(x + 5, hand[id], 3, id ? v.c.bo : v.c.pip);
-        // raise / lower hints over their heads while they work the hill
-        if (k > 0.12 && k < 0.4 && Math.abs(lift) > 6) v.label(lift < 0 ? '▲' : '▼', x, ft - 52, 12, id ? v.c.bo : v.c.pip);
-      }
-      const a = Math.atan2(hand[1] - hand[0], SPAN);
-      ctx.save(); ctx.translate(MX, (hand[0] + hand[1]) / 2); ctx.rotate(a);
-      ctx.fillStyle = v.c.plankDark; v.rr(-SPAN / 2 - 9, -6, SPAN + 18, 6, 2); ctx.fill();
-      ctx.fillStyle = v.c.plank; v.rr(-SPAN / 2 - 9, -6, SPAN + 18, 4, 2); ctx.fill();
-      ctx.fillStyle = '#2f3142'; v.rr(-9, -5, 18, 5, 2.5); ctx.fill();
-      ctx.fillStyle = late > 0.2 ? '#ffd23f' : '#9fe870'; v.rr(-8, -4.3, 16, 3.6, 1.8); ctx.fill();
-      v.fillCircle(-a * 40, -2.5, 1.8, '#ffffff');
-      // the stack: 4 boxes, sheared toward Bo while it slides
-      const delivered = Math.floor(v.seg(k, 0.76, 0.86) * 4 + 0.0001), n = 4 - Math.min(4, delivered);
-      for (let i = 0; i < n; i++) {
-        const f = i / 3, shift = slide * (5 + 16 * f) + (walking ? Math.sin(t * 9) * 0.8 * f : 0);
-        pw5PizzaBox(v, shift, -10.5 - i * 10, slide * 0.15 * f, 1.0);
-      }
-      ctx.restore();
-      if (slide > 0.35) {
-        const bx = MX + 30, by = (hand[0] + hand[1]) / 2 - 52 + Math.sin(t * 14) * 1.5;
-        v.fillCircle(bx, by, 8, '#e4572e'); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.stroke();
-        v.text('!', bx, by + 1, 12, '#ffffff');
-      }
-      // delivered boxes fly in through the door
-      for (let i = 0; i < 4; i++) {
-        const f = v.seg(k, 0.76 + i * 0.025, 0.79 + i * 0.025);
-        if (f <= 0 || f >= 1) continue;
-        const y0 = mean - 12 - (3 - i) * 10;
-        pw5PizzaBox(v, v.lerp(MX, door, f), v.lerp(y0, base - 22, f) - 36 * Math.sin(Math.PI * f), f * 2.4, 1.0 * (1 - 0.4 * f));
-      }
-      ctx.restore();
-      if (k > 0.14 && k < 0.38) v.bubble('Keep it level!', MX - cam, Math.max(26, mean - 70));
-      if (k > 0.47 && k < 0.57) v.label('Raise it, Bo!', MX - cam, Math.max(22, mean - 72), 14, v.c.gold);
-      if (k > 0.86 && k < 0.95) v.bubble('Thanks!', door - cam - 15, 46);
-      v.confetti(door - cam, base - 50, v.seg(k, 0.86, 0.97));
-      pw5Veil(v, k < 0.04 ? 1 - v.seg(k, 0, 0.04) : v.seg(k, 0.95, 1), v.c.skyBot);
-    });
+    const E = v.ease.inOut;
+    if (t < 4) {
+      const X = v.lerp(930, 1500, v.seg(t, 0, 4)), late = v.seg(t, 1.3, 1.6) * (1 - E(v.seg(t, 2.1, 2.5))), s = 0.72 * E(v.seg(t, 1.45, 2.1)) * (1 - E(v.seg(t, 2.35, 3)));
+      pw5Round(v, 'pizza1', X, { n: 5, walk: true, late: [0, 24 * late], s, sy: 10 }, (PX, PY, st) => { const y = PY((st.pc[0].feet + st.pc[1].feet) / 2 - 125); if (t > 1.6 && t < 2.9) v.label('Raise your end, Bo!', v.clamp(PX(X), 80, 240), y, 13, '#8ec8ff'); });
+    } else if (t < 7.4) {
+      const u = t - 4, X = v.lerp(9960, 10720, u / 3.4), low = 26 * E(v.seg(u, 1.0, 1.6)) * (1 - E(v.seg(u, 2.75, 3.1)));
+      pw5Round(v, 'pizza2', X, { n: 5, tram: true, low, k: 0.44, sy: 4 }, (PX, PY, st) => { if (u > 0.9 && u < 2.1) v.label('Both lower!', PX(X), PY(st.pc[0].feet - 190), 14, v.c.gold); });
+    } else {
+      const u = t - 7.4, R = PIZ_ROUND.R, q = R.stops[R.stops.length - 1], X = v.lerp(q.cx - 130, q.cx, E(v.seg(u, 0, 0.9))), out = Math.min(q.take, Math.max(0, Math.floor((u - 1.1) / 0.13) + 1)), fly = [];
+      for (let i = 0; i < out; i++) { const f = (u - 1.1 - i * 0.13); if (f < 0.36) fly.push({ x: X, y: q.y - 60 - (q.take - i) * 9, t: f }); }
+      pw5Round(v, 'pizza5', X, { n: q.take - out, top: true, walk: u < 0.85, stop: R.stops.length - 1, del: u > 1.05 ? { q, n: q.take, out, in: out, fly, done: u > 2.4 } : null, joy: u > 2.3, ring: v.clamp(1 - v.seg(u, 2.1, 3.6), 0, 0.999) * (u > 2.1 ? 1 : 0), cx: q.cx + 46, cy: q.y - 92, k: 0.5, sx: 0, sy: 6 }, (PX, PY) => { v.confetti(PX(q.cx + 60), PY(q.y - 130), v.seg(u, 2.2, 3.5)); if (u > 2.2) v.label('Grazie!', PX(q.cx + 78), PY(q.y - 96), 15, v.c.gold); });
+    }
+    const cut = (a, q = 0.14) => v.seg(t, a - q, a) * (t < a ? 1 : 0) + (t >= a ? 1 - v.seg(t, a, a + 0.18) : 0); pw5Veil(v, cut(4) + cut(7.4) + cut(11) + (t < 0.18 ? 1 - t / 0.18 : 0), '#ffe2b0');
   },
 });
 

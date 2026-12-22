@@ -29,8 +29,9 @@ const kinds = (args.find(a => !a.startsWith('--')) || 'good,slow,kid').split(','
         const ride = m.tram && m.tram.on, far = ride ? 330 : 170; let want = 0, top = MODES.pizza.stackTop(MODES.pizza.hand(m.pc[0]), MODES.pizza.hand(m.pc[1]), m.n);
         for (const a of R.low) if (a.x1 > m.X - 20 && a.x0 - m.X < far && !skip(a) && top < a.y + 5) want = 1;
         for (const b of m.balls) if (b.fly && b.vy === null && b.x > m.X && !skip(b) && b.y + Z.ball.r > top) want = 1;
-        for (const d of m.dogs) if (Math.abs(d.x - m.X - 40) < 110 && !skip(d)) want = me.lift > -23 ? -1 : 0;
-        for (const c of R.crowd) if (Math.abs(c.x - m.X - 40) < 90 && !skip(Math.floor(c.k / 3) + 'c')) want = me.lift > -19 ? -1 : 0;
+        const under = R.low.some(a => a.x1 > m.X - 26 && a.x0 < m.X + 40) && !!want;   // (first out from under the lanterns, then up over the hats)
+        for (const d of m.dogs) if (!under && Math.abs(d.x - m.X - 40) < 110 && !skip(d)) want = me.lift > -23 ? -1 : 0;
+        for (const c of R.crowd) if (!under && Math.abs(c.x - m.X - 40) < 90 && !skip(Math.floor(c.k / 3) + 'c')) want = me.lift > -19 ? -1 : 0;
         if (m.bird && m.bird.state === 'sit' && (m.bird.side > 0) === (p.id === 1) && m.bird.t > 0.7) want = Math.sin(G.time * 9) > 0 ? -1 : 1;
         if (M.press > 0) { M.press -= dt; if (M.dir < 0) o.jump = true; else o.down = true; }
         else if (M.rest > 0) M.rest -= dt;

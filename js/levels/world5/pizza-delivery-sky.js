@@ -103,7 +103,7 @@ Backdrop.scene('pizza3', {
 
 /* ---------- 4 a sea of roofs under the moon ---------- */
 Backdrop.scene('pizza4', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#0a1538'], [0.34, '#1c3568'], [0.62, '#3f6090'], [0.8, '#7f8aa4'], [1, '#a89a9c']], { stars: 260, moon: [250, 118, 40, '#fff2d0'], streaks: 5, seed: 21 }); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#0a1538'], [0.34, '#1c3568'], [0.62, '#3f6090'], [0.8, '#7f8aa4'], [1, '#a89a9c']], { stars: 260, moon: [196, 150, 50, '#fff2d0'], streaks: 5, seed: 21 }); },
   clouds: { n: 5, y: [120, 260], w: [140, 340], pal: { lite: '#8fa2c8', mid: '#5a709e', dark: '#2f4474' }, speed: 5, par: 0.03 },
   layers: [
     { par: 0.05, w: 1.5, blur: 0.7, paint(c, w, h, R) { Brush.range(c, w, h, { base: 332, amp: 96, n: 6, col: '#33507f', lite: '#7f98c0', dark: '#243c6a', haze: '#5f7aa4', seed: 31 }); for (let i = 0; i < 90; i++) { c.fillStyle = Brush.a(R.pick(['#ffd27a', '#ffe6b0']), R(0.4, 0.9)); c.fillRect(R(0, w), R(326, 360), 1.6, 1.6); } } },
