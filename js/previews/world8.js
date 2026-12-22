@@ -1,58 +1,6 @@
 /* Pip & Bo - Level previews for World 8 (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
-// World 8 colours (the levels' own: plinko felt, roulette velvet, the pink prize ticket)
-const pw8Col = {
-  felt: '#2c1f5e', felt2: '#3a2a78', frame: '#7a2a6e', frameHi: '#a63c8f', pink: '#ff5fa2', ticket: '#ff8fc7', ticketInk: '#7a1f4a',
-  bulb: '#fff3b0', bulbOff: 'rgba(255,214,120,0.45)', peg: '#f3e2b0', red: '#e8344e', redDk: '#9c1730',
-};
-
-// draw scene(v, t) and, over the last `fade` seconds of the loop, fade into the opening frame (scene at t - loop).
-// The fading-in copy gets over = true: it may skip whatever looks the same in both frames (it is already there),
-// so the fade frames stay cheap; it must still cover everything that differs with something opaque.
-function pw8Fade(v, t, loop, fade, scene) {
-  scene(v, t, false);
-  if (t > loop - fade) {
-    v.ctx.save(); v.ctx.globalAlpha = v.ease.inOut(v.seg(t, loop - fade, loop)); scene(v, t - loop, true); v.ctx.restore();
-  }
-}
-// the backdrop only inside the box (x, y, w, h): paint(v) draws the full backdrop, the clip keeps it small
-function pw8Patch(v, x, y, w, h, paint) {
-  v.ctx.save(); v.ctx.beginPath(); v.ctx.rect(x, y, w, h); v.ctx.clip(); paint(v); v.ctx.restore();
-}
-// many circles in one fill: a = [x, y, r, x, y, r, ...]
-function pw8Dots(v, a, col) {
-  const ctx = v.ctx;
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let i = 0; i < a.length; i += 3) { ctx.moveTo(a[i] + a[i + 2], a[i + 1]); ctx.arc(a[i], a[i + 1], a[i + 2], 0, Math.PI * 2); }
-  ctx.fill();
-}
-// a row of chasing bulbs from (x0, y) to (x1, y)
-function pw8Bulbs(v, x0, x1, y, gap, t, r = 2.6) {
-  const ph = Math.floor(t * 6), on = [], off = [];
-  for (let x = x0, k = 0; x <= x1; x += gap, k++) ((k + ph) % 3 === 0 ? on : off).push(x, y, (k + ph) % 3 === 0 ? r + 0.8 : r);
-  pw8Dots(v, on, pw8Col.bulb); pw8Dots(v, off, pw8Col.bulbOff);
-}
-// a pink pretend ticket centred on (x, y)
-function pw8Ticket(v, x, y, s = 1, rot = -0.15) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
-  ctx.fillStyle = pw8Col.ticket; v.rr(-9, -6, 18, 12, 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(-2, -5, 1.5, 10);
-  v.fillCircle(4, 0, 2.5, v.c.gold);
-  ctx.restore();
-}
-// an arcade star token (never a money coin); sx squashes it sideways (spinning in the air)
-function pw8Token(v, x, y, r = 6, sx = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(Math.max(0.2, sx), 1);
-  v.fillCircle(0, 0, r, v.c.goldDark);
-  v.fillCircle(0, -0.6, r - 1.3, v.c.gold);
-  v.fillCircle(-r * 0.35, -r * 0.4, r * 0.25, 'rgba(255,255,255,0.55)');
-  v.star(0, -0.5, r * 0.55, 'rgba(185,133,15,0.85)');
-  ctx.restore();
-}
-
 /* ---------- 8-1 Plinko Drop ---------- */
 
 // Pip in the chip, as in the level (js/levels/world8/plinko-tower-art.js plkDrawChip)
@@ -176,125 +124,38 @@ definePreview('Slot Machine Run', {
 
 /* ---------- 8-4 Coin Pusher ---------- */
 
-// 8-4: the fountain sprays star tokens, Pip and Bo drop them in on their own colour, the pusher shoves the pile off
-// each side into that player's tube, and Bo's tube reaches the gold line first; then the tubes clear for the next
-// round, so the loop needs no fade (the pusher's 3 s sweep fits the 6 s loop twice)
+// 8-4: the real coins (coinWorld) under two heroes who follow a script; worked out once, 30 pictures a second
+function pw8Coins() {
+  if (pw8Coins.f) return pw8Coins.f; const P = Object.assign({}, COIN), W = coinWorld(P), R = Brush.rng(5), F = [], M = COIN.mid, B = COIN.bed, push = { kind: 'push', x0: M - P.hw, x1: M + P.hw, y0: B - P.ph, y1: B + 1, vx: 0 };
+  W.boxes.push({ kind: 'bed', x0: P.L, x1: P.R, y0: B, y1: B + 400 }, { kind: 'lip', x0: P.L, x1: P.L + 7, y0: B - P.lip, y1: B + 1 }, { kind: 'lip', x0: P.R - 7, x1: P.R, y0: B - P.lip, y1: B + 1 }, push);
+  for (let i = 0; i < 74; i++) { const x = 344 + (i * 47) % 156 + R() * 3, y = B - 12 - Math.floor(i / 74 * 6) * 18; for (const d of [-1, 1]) W.add(M + d * (M - x), y, P.r); } for (let i = 0; i < 120; i++) W.step(1 / 120); const H2 = [0, 1].map(k => W.add(k ? 700 : 585, B - 120, P.hr, { kind: 'hero', m: P.hm, k, dir: k ? 1 : -1, st: 'run', t: 0 })); for (let i = 0; i < 60; i++) W.step(1 / 120); for (const q of W.b) q.vx = q.vy = 0;
+  // [time, who, what, way]
+  const S = [[0.5, 0, 'dash', -1], [1.1, 0, 'dash', -1], [0.7, 1, 'jump', 0], [1.02, 1, 'stomp', 1], [1.75, 1, 'dash', 1], [1.7, 0, 'run', 1], [2.35, 1, 'run', -1], [2.5, 0, 'jump', 1], [2.85, 0, 'stomp', -1], [3.35, 0, 'dash', -1], [3.7, 1, 'dash', -1], [4.2, 1, 'dash', -1], [4.3, 0, 'run', 1], [4.8, 1, 'jump', 1], [5.12, 1, 'stomp', 1], [5.5, 0, 'dash', -1], [5.9, 1, 'dash', 1], [6.2, 0, 'dash', -1]].sort((a, b) => a[0] - b[0]);
+  const n = [0, 0]; let drop = 0; for (let i = 0; i < 840; i++) {
+    const t = i / 120, x = M + Math.sin(t / 5.4 * 6.2832) * -P.amp; push.vx = (x - (push.x0 + P.hw)) * 120; push.x0 = x - P.hw; push.x1 = x + P.hw; if ((drop += 1 / 120) > 0.17) { drop = 0; W.add(M + Math.sin(t * 2) * 100, 60, P.r, { vy: 200 }); }
+    while (S.length && S[0][0] <= t) { const [, k, what, d] = S.shift(), s = H2[k]; if (s.st === 'stun') continue; s.t = 0; s.want = d; if (d) s.dir = d; s.st = what === 'jump' ? 'run' : what; if (what === 'jump') s.vy = -575; s.m = what === 'dash' ? P.dashM : what === 'stomp' ? 30 : P.hm; }
+    for (const s of H2) { s.t += 1 / 120; const land = s.sup && s.t > 0.1; if (s.st === 'dash') { s.vx = s.dir * P.dashV; if (s.t > 0.22) { s.st = 'run'; s.want = 0; s.m = P.hm; } } else if (s.st === 'stomp') { s.vy = s.t < 0.08 ? -60 : P.stompV; if (land) { s.st = 'run'; s.m = P.hm; s.vy = -100; const w = s.want; s.want = 0; s.boom = i; for (const q of W.b) { const dx = q.x - s.x, dy = q.y - s.y - 6, d = Math.hypot(dx, dy); if (q.kind === 'hero' || d > P.stompR) continue; const f = 1 - d / P.stompR; q.vx += (dx / (d || 1) * 230 + w * 330) * (0.25 + f * 0.8); q.vy -= 130 + 290 * f; } } } else if (s.st === 'stun') { if (s.t > 0.55) s.st = 'run'; } else s.vx += clamp((s.want || 0) * 200 - s.vx, -16, 16); s.x = clamp(s.x, P.L + 26, P.R - 26); }
+    W.step(1 / 120); const [a, b] = H2, dx = b.x - a.x; if (Math.abs(dx) < 32 && Math.abs(b.y - a.y) < 26) for (const [s, o] of [[a, b], [b, a]]) if (s.st === 'dash' && (o.x - s.x) * s.dir > 0 && o.st !== 'dash') { o.st = 'stun'; o.t = 0; o.m = P.hm; o.vx = s.dir * 330; o.vy = -300; s.st = 'run'; s.want = 0; s.m = P.hm; o.bonk = i; }
+    for (const q of W.b.slice()) if (q.kind !== 'hero' && q.y > B + 90) { n[q.x < M ? 0 : 1]++; W.drop(q); } if (i % 4 === 0) F.push({ x, c: W.b.filter(q => q.kind === 'coin').map(q => [q.x, q.y, q.a, q.id]), h: H2.map(s => ({ x: s.x, y: s.y + P.hr, st: s.st, dir: s.dir, air: !s.sup, boom: i - (s.boom === undefined ? -999 : s.boom), bonk: i - (s.bonk === undefined ? -999 : s.bonk) })), n: n.slice() });
+  }
+  return (pw8Coins.f = F);
+}
 definePreview('Coin Pusher', {
-  blurb: 'Drop star tokens on your colour so the pusher shoves them into your tube!',
-  loop: 6, still: 2.7,
+  blurb: 'Stand on the shelf and shove an avalanche of coins over your own edge!',
+  loop: 7, still: 2.95,
   draw(v, t) {
-    const ctx = v.ctx, roof = 96, bed = 150, eL = 50, eR = 270, hw = 32, ph = 16, ap = 6, cr = 6;
-    const pusher = tt => 160 + 56 * Math.sin(tt * Math.PI * 2 / 3);
-    const c = pusher(t), split = v.clamp(pusher(t + 0.4), eL, eR);
-    const pipX = 104, boX = 216, sway = Math.sin(t * Math.PI / 3), reset = v.seg(t, 5.45, 5.85);
-    v.sky(); v.cloud(34 + sway * 10, 30, 0.9); v.cloud(214 - sway * 8, 24, 0.7);
-    // the cabinet, the window, the felt bed and its coloured lips, the front panel
-    ctx.fillStyle = '#2b1b52'; ctx.fillRect(0, roof, v.W, v.H - roof);
-    ctx.fillStyle = '#3b2670'; v.rr(3, roof + 2, v.W - 6, v.H - roof, 10); ctx.fill();
-    const g = ctx.createLinearGradient(0, roof + 6, 0, bed); g.addColorStop(0, '#1c2d5e'); g.addColorStop(1, '#2c4f88');
-    ctx.fillStyle = g; v.rr(eL - 4, roof + 6, eR - eL + 8, bed - roof, 6); ctx.fill();
-    ctx.fillStyle = '#2f8f62'; ctx.fillRect(eL, bed, eR - eL, 4); ctx.fillStyle = '#226b49'; ctx.fillRect(eL, bed + 4, eR - eL, 3);
-    ctx.fillStyle = v.c.pip; ctx.fillRect(eL - 4, bed, 4, 7); ctx.fillStyle = v.c.bo; ctx.fillRect(eR, bed, 4, 7);
-    ctx.fillStyle = '#211544'; v.rr(62, 160, 196, 18, 6); ctx.fill();
-    v.text('COIN PUSHER', 160, 169.5, 11, v.c.gold);
-    // the pile on each side of the pusher: it packs tighter as the pusher's face comes at it
-    const faceL = c - hw, faceR = c + hw, pile = [];
-    const row = (from, to, n, y) => { for (let i = 0; i < n; i++) pile.push(v.lerp(from, to, n > 1 ? i / (n - 1) : 0), y); };
-    row(eL + 6, Math.max(eL + 26, faceL - 7), 5, bed - cr);
-    row(eL + 12, Math.max(eL + 22, faceL - 14), 2, bed - cr * 2.6);
-    row(eR - 6, Math.min(eR - 26, faceR + 7), 5, bed - cr);
-    row(eR - 12, Math.min(eR - 22, faceR + 14), 2, bed - cr * 2.6);
-    // the tokens Pip and Bo dropped in ride on top of the pile toward the edge
-    const dropIn = (x0, tA, side, face, tOff) => {
-      const u = v.seg(t, tA, tA + 0.45);
-      if (u <= 0 || t > tOff) return;   // from tOff they are the ones tumbling off the edge
-      for (let j = 0; j < 2; j++) {
-        const xx = side < 0 ? Math.min(x0 - j * 11, face - 8 - j * 11) : Math.max(x0 + j * 11, face + 8 + j * 11);
-        if (u < 1) pile.push(x0 - side * j * 11 * u, v.lerp(roof - 34 - j * 6, bed - cr * 2.6, v.ease.in(u)));
-        else pile.push(xx, bed - cr * 2.6);
-      }
-    };
-    // the pusher: candy stripes, a tent top, each half tinted for the side it shoves to
-    const ys = bed - ph, ya = ys - ap;
-    ctx.save(); ctx.beginPath(); ctx.moveTo(c - hw, bed); ctx.lineTo(c - hw, ys); ctx.lineTo(c, ya); ctx.lineTo(c + hw, ys); ctx.lineTo(c + hw, bed); ctx.closePath();
-    ctx.fillStyle = '#f6efdf'; ctx.fill(); ctx.clip();
-    ctx.fillStyle = '#e8445a'; ctx.beginPath();
-    for (let q = -4; q < 4; q++) { const sx = c + q * 9; ctx.moveTo(sx, bed); ctx.lineTo(sx + 4.5, bed); ctx.lineTo(sx + 16, ya); ctx.lineTo(sx + 11.5, ya); ctx.closePath(); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,107,74,0.3)'; ctx.fillRect(c - hw, ya, hw, ph + ap); ctx.fillStyle = 'rgba(91,149,255,0.3)'; ctx.fillRect(c, ya, hw, ph + ap);
-    ctx.restore();
-    ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(c - hw, bed); ctx.lineTo(c - hw, ys); ctx.lineTo(c, ya); ctx.lineTo(c + hw, ys); ctx.lineTo(c + hw, bed); ctx.stroke();
-    // Pip drops at 1.3 s (left of the pusher), Bo at 2.6 s (right of it)
-    dropIn(pipX, 1.3, -1, faceL, 2.05); dropIn(boX, 2.6, 1, faceR, 3.45);
-    for (let i = 0; i < pile.length; i += 2) pw8Token(v, pile[i], pile[i + 1], cr);
-    // tokens shoved off the edges tumble into the tubes: two for Pip, three for Bo
-    const tubes = [{ x: 8, col: v.c.pip, n0: 5, add: 2, tA: 2.05 }, { x: 280, col: v.c.bo, n0: 6, add: 3, tA: 3.45 }];
-    const slot = (tb, i) => ({ x: tb.x + 10 + (i % 2) * 12 + (Math.floor(i / 2) % 2) * 2, y: 170 - Math.floor(i / 2) * 9 });
-    const lineY = 170 - 4 * 9 + 4, win = t > 4.15;
-    tubes.forEach((tb, k) => {
-      let n = tb.n0;
-      for (let q = 0; q < tb.add; q++) if (t > tb.tA + 0.15 * q + 0.5) n++;
-      const glow = k === 1 && win ? (0.5 + 0.5 * Math.sin(t * 10)) * (1 - reset) : 0;
-      if (glow) { ctx.save(); ctx.globalAlpha = 0.25 + glow * 0.4; ctx.strokeStyle = v.c.gold; ctx.lineWidth = 6; v.rr(tb.x, roof + 4, 32, v.H - roof - 6, 8); ctx.stroke(); ctx.restore(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; v.rr(tb.x, roof + 4, 32, v.H - roof - 6, 8); ctx.fill();
-      ctx.setLineDash([4, 3]); v.line(tb.x + 3, lineY, tb.x + 29, lineY, v.c.gold, 1.6); ctx.setLineDash([]);
-      // the next round: the new tokens fade away and the count goes back
-      for (let i = 0; i < n; i++) {
-        const s = slot(tb, i), a = i < tb.n0 ? 1 : 1 - reset;
-        if (a < 1) { ctx.save(); ctx.globalAlpha = a; pw8Token(v, s.x, s.y, 5.5); ctx.restore(); } else pw8Token(v, s.x, s.y, 5.5);
-      }
-      ctx.strokeStyle = tb.col; ctx.lineWidth = 2.5; v.rr(tb.x, roof + 4, 32, v.H - roof - 6, 8); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(tb.x + 4, roof + 10, 3, v.H - roof - 20);
-      if (reset <= 0) v.label(String(n), tb.x + 16, roof + 13, 13, tb.col);
-      else {
-        ctx.save(); ctx.globalAlpha = 1 - reset; v.label(String(n), tb.x + 16, roof + 13, 13, tb.col);
-        ctx.globalAlpha = reset; v.label(String(tb.n0), tb.x + 16, roof + 13, 13, tb.col); ctx.restore();
-      }
-      for (let q = 0; q < tb.add; q++) { // the flight from the edge into the tube
-        const u = v.seg(t, tb.tA + 0.15 * q, tb.tA + 0.15 * q + 0.5);
-        if (u <= 0 || u >= 1) continue;
-        const ex = k ? eR - 4 : eL + 4, s = slot(tb, tb.n0 + q);
-        pw8Token(v, v.lerp(ex, s.x, u), v.lerp(bed - cr, s.y, u) + v.hop(u, 26), cr, 0.3 + 0.7 * Math.abs(Math.cos(u * 12)));
-      }
-      const pop = v.seg(t, tb.tA + 0.4, tb.tA + 1.2);
-      if (pop > 0 && pop < 1) v.label('+' + tb.add, tb.x + 16 + (k ? -30 : 30), 118 - pop * 10, 15, tb.col);
-    });
-    // the glass the players stand on: orange where a token would go to Pip, blue where it would go to Bo
-    ctx.fillStyle = 'rgba(255,107,74,0.85)'; ctx.fillRect(46, roof, split - 46, 5);
-    ctx.fillStyle = 'rgba(91,149,255,0.85)'; ctx.fillRect(split, roof, 274 - split, 5);
-    ctx.fillStyle = '#fff'; ctx.fillRect(split - 1.5, roof, 3, 5);
-    for (const [fx, tA] of [[pipX, 1.3], [boX, 2.6]]) {
-      const u = v.seg(t, tA, tA + 0.4);
-      if (u > 0 && u < 1) { ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = '#fff'; v.rr(fx - 8 - 18 * u, roof, 16 + 36 * u, 5, 2.5); ctx.fill(); ctx.restore(); }
-    }
-    // the fountain and its spray: two tokens to each player
-    ctx.fillStyle = v.c.goldDark; ctx.fillRect(154, 0, 12, 20); ctx.fillStyle = v.c.gold; ctx.fillRect(157, 0, 5, 20);
-    ctx.fillStyle = v.c.goldDark; v.rr(146, 18, 28, 10, 4); ctx.fill(); ctx.fillStyle = v.c.gold; v.rr(148, 19, 24, 6, 3); ctx.fill();
-    v.star(160, 22, 3.2, v.c.goldDark);
-    const carry = [0, 0];
-    [[pipX, 0.1], [boX, 0.3]].forEach(([hx, t0], id) => {
-      for (let j = 0; j < 2; j++) {
-        const u = v.seg(t, t0 + j * 0.25, t0 + j * 0.25 + 0.55), held = (id ? 2.6 : 1.3);
-        if (u >= 1 && t < held) carry[id]++;
-        else if (u > 0 && u < 1) pw8Token(v, v.lerp(160, hx, u), v.lerp(28, roof - 32 - j * 6, u) + v.hop(u, 26), 6, 0.3 + 0.7 * Math.abs(Math.cos(u * 10)));
-      }
-    });
-    // Pip and Bo on the glass, each holding their tokens up, hopping to catch, a little dip to drop them in
-    const pose = (id, x, tCatch, tDrop) => {
-      const catching = t > tCatch && t < tCatch + 0.6, dropping = t > tDrop - 0.1 && t < tDrop + 0.15;
-      const y = roof + (catching ? v.hop(v.seg(t, tCatch, tCatch + 0.6), 6) : 0);
-      const cheer = id === 1 && win && t < 5.5;   // Bo's last cheer hop lands at 5.5 s
-      const mood = cheer ? 'joy' : id === 0 && win && t < 4.8 ? 'wow' : dropping ? 'grit' : 'happy';
-      v.hero(id, x, y + (cheer ? v.hop(v.phase(t, 0.5), 9) : 0), { face: id ? -1 : 1, mood, sq: dropping ? 0.15 : 0 });
-      for (let j = 0; j < carry[id]; j++) pw8Token(v, x, y - 32 - j * 6, 6);
-    };
-    pose(0, pipX, 0.4, 1.3); pose(1, boX, 0.6, 2.6);
-    // Bo's tube passes the gold line first
-    if (win) {
-      const a = v.ease.back(v.seg(t, 4.15, 4.45)) * (1 - v.ease.in(reset));
-      if (a > 0.01) { ctx.save(); ctx.translate(250, 60); ctx.scale(a, a); v.label('WIN!', 0, 0, 20, v.c.gold); ctx.restore(); }
-      v.star(296, 82 - v.seg(t, 4.15, 5.5) * 6, 8 * v.seg(t, 4.15, 4.3) * (1 - reset), v.c.gold);
-    }
-    v.confetti(296, 96, v.seg(t, 4.15, 5.4));
+    const c = v.ctx, F = pw8Coins(), f = F[Math.min(F.length - 1, Math.floor(t * 30))], k = 0.5, X = x => (x - 280) * k, Y = y => (y - 118) * k, L = COIN_LOOK.palace;
+    v.pic('cback', [0, 0, 1200, 690], q => { for (const s of COINA.set.palace) { q.save(); s(q); q.restore(); } q.fillStyle = 'rgba(16,8,20,0.72)'; q.fillRect(200, 424, 130, 190); q.fillRect(870, 424, 130, 190); }, X(0), Y(0), k);
+    for (const [x, kind] of [[380, 'pig'], [404, 'cat'], [796, 'sheep'], [820, 'fox']]) { c.save(); c.beginPath(); c.rect(X(x < 600 ? 356 : 772), Y(184), 72 * k, 82 * k); c.clip(); v.pic('g' + kind, [-30, -60, 30, 6], q => YARD.critter(q, kind, { mood: 'joy', scarf: null, arms: [[-19, -33], [21, -33]] }), X(x), Y(272) - Math.abs(Math.sin(t * 5 + x)) * 3, k * 0.9); c.restore(); }
+    for (const x of [392, 808]) v.pic('rail', [-46, -4, 46, 24], q => { LUCKY.brass(q, -43, 0, 86, 22, 5); LUCKY.bulbs(q, [[-28, 11], [0, 11], [28, 11]], 3.6); }, X(x), Y(266), k);
+    const g = c.createLinearGradient(0, Y(300), 0, Y(404)); g.addColorStop(0, 'rgba(24,10,24,0)'); g.addColorStop(1, 'rgba(24,10,24,0.42)'); c.fillStyle = g; c.fillRect(0, Y(300), 320, 104 * k);
+    v.pic('cfront', [0, 0, 1200, 690], q => { q.save(); COINA.frame(q, 'palace'); q.restore(); COINA.base(q, 'palace'); }, X(0), Y(0), k);
+    v.pic('cpush', [-90, -38, 90, 6], q => { const w = COIN.hw * 2, h = COIN.ph; q.fillStyle = '#1c0d16'; rrOn(q, -w / 2 - 1.5, -h - 1.5, w + 3, h + 3, 6); q.fill(); q.fillStyle = L.wood; rrOn(q, -w / 2, -h, w, h, 5); q.fill(); for (let i = -5; i < 5; i++) { q.fillStyle = i & 1 ? '#ffe2a0' : Brush.dark(L.wood, 0.5); q.beginPath(); q.moveTo(i * 13 + 2, -3); q.lineTo(i * 13 + 10, -h + 8); q.lineTo(i * 13 + 17, -h + 8); q.lineTo(i * 13 + 9, -3); q.fill(); } LUCKY.brass(q, -w / 2, -h, w, 6, 3, L.trim); LUCKY.brass(q, -w / 2, -h, 8, h, 3, L.trim); LUCKY.brass(q, w / 2 - 8, -h, 8, h, 3, L.trim); }, X(f.x), Y(404), k);
+    for (const q of f.c) if (q[1] > 250) v.pic('c3', [-11, -11, 11, 11], z => { z.fillStyle = '#6a3a14'; circleOn(z, 0, 0, 9); z.fill(); z.fillStyle = '#a8681e'; circleOn(z, 0, 0, 8); z.fill(); }, X(q[0] + 4.5), Y(q[1] - 5.5), k);
+    f.h.forEach((s, id) => v.hero(id, X(s.x), Y(s.y), { s: 0.82, face: s.dir, air: s.air, mood: s.st === 'stun' ? 'dizzy' : s.st === 'dash' || s.st === 'stomp' ? 'grit' : 'happy', pose: s.st === 'dash' ? 'push' : undefined, tilt: s.st === 'dash' ? s.dir * 0.3 : 0, rot: s.st === 'stun' ? Math.sin(t * 14) * 0.6 : 0 }));
+    for (const q of f.c) v.pic('c' + (q[3] % 7 === 1 ? 1 : 0), [-11, -11, 11, 11], z => LUCKY.coin(z, 8.1), X(q[0]), Y(q[1]), k, { rot: q[2] });
+    for (const s of f.h) { if (s.boom < 36) { const u = s.boom / 36; c.strokeStyle = `rgba(255,236,180,${1 - u})`; c.lineWidth = 3 * (1 - u) + 0.5; v.circle(X(s.x), Y(s.y), 8 + u * 42); c.stroke(); } if (s.bonk < 60) { c.save(); c.translate(X(s.x), Y(s.y) - 38 - s.bonk * 0.1); const z = 1 + Math.max(0, 1 - s.bonk / 12) * 0.5; c.scale(z, z); v.label('BONK!', 0, 0, 17, '#fff3dc'); c.restore(); } }
+    const old = F[Math.max(0, Math.floor(t * 30) - 34)]; for (const i of [0, 1]) { const d = f.n[i] - old.n[i]; if (d > 2) v.label('+' + d, i ? 301 : 19, 138, Math.min(26, 13 + d * 0.6), d > 14 ? '#ffe27a' : Brush.lite(SLOT_COL[i], 0.35)); }
+    const dark = Math.max(v.seg(t, 6.75, 7), 1 - v.seg(t, 0, 0.2)); if (dark > 0) { c.fillStyle = `rgba(20,8,16,${dark})`; c.fillRect(0, 0, 320, 180); }
   },
 });

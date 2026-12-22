@@ -1684,33 +1684,8 @@ const LEVELS = [
   { name: 'Plinko Drop', world: 7, kind: 'team', mode: 'plinko' },   // (the rest is in js/levels/world8/plinko-drop.js)
   { name: 'Roulette Wheel', world: 7, kind: 'versus', mode: 'roulette' },   // (the rest is in js/levels/world8/roulette-wheel.js)
   { name: 'Slot Machine Run', world: 7, kind: 'team', mode: 'slots' },   // (the rest is in js/levels/world8/slot-machine-run.js)
-  {
-    name: 'Coin Pusher', world: 7, kind: 'versus', mode: 'coin',
-    match: { bestOf: 5, roundTime: 60 },
-    act: { label: 'coin', labels: ['put a coin in', 'put a coin in'] },
-    tip: 'Grab coins, then put them in on your color of glass. The pusher shoves them into your tube!',
-    switches: {}, signs: [],
-    map: [
-      '................................', // 0
-      '................................', // 1
-      '................................', // 2
-      '...............f................', // 3  f = Coin Fountain nozzle (bottom right corner of the tile: x 480, y 120)
-      '................................', // 4
-      '......=====..........=====......', // 5  high planks y 150
-      '................................', // 6
-      '................................', // 7
-      '..=====....==========....=====..', // 8  low planks y 240
-      '................................', // 9
-      '.1............................2.', // 10 spawns on the tube tops
-      '#########$$$$$$$$$$$$$$#########', // 11 cabinet top = floor y 330; $ = glass coin strip x 270..690 (solid)
-      '................................', // 12 the cabinet below is drawn by the mode (opaque); nothing ever goes below y 330,
-      '................................', // 13 so these rows stay empty and the framework draws no hidden tiles
-      '................................', // 14
-      '................................', // 15
-      '................................', // 16
-      '................................', // 17
-    ],
-  },
+  { name: 'Coin Pusher', world: 7, kind: 'versus', mode: 'coin' },   // (the rest is in js/levels/world8/coin-pusher.js)
+
   /* ===== World 9 (Great Escapes, team): historic natural disasters, kept light and cartoony. Levels in order
      9-1 Pompeii Escape, 9-2 San Francisco 1906 Quake, 9-3 Ice Age Glacier, 9-4 Krakatoa Ash Run (Gavyn's picks and order).
      Each level's def sits between its own BEGIN/END lines. world: 8 ===== */

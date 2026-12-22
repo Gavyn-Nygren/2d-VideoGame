@@ -203,35 +203,3 @@ MODES.slots = {
   backdrop() { return SLOTA.backdrop(G.mst); }, back() { SLOTA.back(G.mst); }, draw() { SLOTA.draw(G.mst); }, drawTop() { SLOTA.top(G.mst); }, hud() { SLOTA.hud(G.mst); },
 };
 /* ===== end of the rules ===== */
-
-function paCasinoCity(groundY, seed, haze, tall) {
-  haze = haze === undefined ? 0.5 : haze; tall = tall || 1;
-  return paLayer('casino|' + groundY + '|' + seed + '|' + haze + '|' + tall + '|' + C.skyBot, W, H, g => {
-    const hz = c => mixCol(c, C.skyBot, haze), neon = ['#ff5fa2', '#ffc53d', '#5bd3ff', '#7cf0b0'];
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0, x = -20 + pass * 50; x < W + 20; i++) {
-        const h = hash(i * 7 + seed + pass * 50, 13 + pass), w = 60 + h % 50, ht = ((pass ? 70 : 120) + (h >> 6) % (pass ? 60 : 90)) * tall, y = groundY - ht;
-        const body = pass ? hz('#5a3a7a') : mixCol(hz('#5a3a7a'), C.skyBot, 0.35);
-        g.fillStyle = body; g.fillRect(x, y, w, ht + 40);
-        g.fillStyle = 'rgba(20,10,40,0.18)'; g.fillRect(x + w - 10, y, 10, ht + 40);
-        if (h % 3 === 0) { g.fillStyle = body; g.beginPath(); g.moveTo(x + 6, y); g.lineTo(x + w / 2, y - 26); g.lineTo(x + w - 6, y); g.closePath(); g.fill(); }
-        // windows: a few lit warm, the rest dim
-        for (let wy = y + 12; wy < groundY - 8; wy += 16) for (let wx = x + 8; wx < x + w - 14; wx += 13) {
-          const q = hash(wx, wy + seed); g.fillStyle = q % 4 === 0 ? hz('#ffe9a8') : 'rgba(20,10,40,0.18)'; g.fillRect(wx, wy, 6, 8);
-        }
-        // a neon trim along the roof and, on some, a shape sign
-        const nc = neon[(i + seed) % 4];
-        g.fillStyle = mixCol(nc, C.skyBot, haze * 0.6); g.fillRect(x, y, w, 3);
-        if (!pass && h % 2 === 0) {
-          const sx = x + w / 2, sy = y - 20 - (h % 3 === 0 ? 26 : 0);
-          g.strokeStyle = mixCol(nc, C.skyBot, haze * 0.5); g.lineWidth = 3; g.beginPath();
-          if (h % 4 === 0) { for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 6 : 14; g.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); } g.closePath(); }
-          else { g.moveTo(sx, sy - 12); g.lineTo(sx + 10, sy); g.lineTo(sx, sy + 12); g.lineTo(sx - 10, sy); g.closePath(); }
-          g.stroke(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.stroke();
-          g.fillStyle = hz('#3c2a58'); g.fillRect(sx - 1.5, sy + 12, 3, y - sy - 12);
-        }
-        x += w + 6 + (h >> 12) % 20;
-      }
-    }
-  });
-}
