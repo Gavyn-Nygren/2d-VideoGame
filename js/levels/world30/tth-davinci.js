@@ -340,7 +340,7 @@ function tthVinciShoo(st, S) {
   for (const f of ph.c.flocks) {
     if (f.state !== 2 || f.wx < g.x - 40 || f.wx > g.x + K.flock.shoo) continue;
     f.state = 3; f.t = 0; tthStats(st).shoos++;
-    tthPop(st, f.wx, f.y - 50, 'Shoo!', C.gold, 22); Sfx.play('tthVinciBirds');
+    tthPop(st, f.wx, f.y - 50, 'Shoo!', C.gold, 22); Sfx.play('tthVinciBirds'); FX.ring(f.wx, f.y, 80, '#ffffff', 5, 0.35);
     tthVinciFeathers(ph, f.wx, f.y, 5, '#e9edf5');
   }
 }
@@ -349,6 +349,7 @@ function tthVinciGroundBump(st, land) {
   const ph = st.ph, K = TTHVINCI, g = ph.g, wet = land === 'water';
   tthBump(st, { word: wet ? 'Splash!' : 'Bump!', x: g.x + 10, y: g.y - 44, kind: wet ? 'water' : 'ground' });
   Sfx.play(wet ? 'splash' : 'tthVinciCrash');
+  if (wet) FX.splash(g.x + 6, g.y + 12, 1.6); else { FX.hit(g.x, g.y + 14, { k: 1 }); FX.dust(g.x, g.y + 14, -1, 8); }
   if (wet) for (let i = 0; i < 8; i++) tthVinciFxAdd(ph, 'drop', g.x + i * 6 - 20, g.y + 10, (i - 4) * 28, -260 - (i % 3) * 60, 0.7, '#bfe8ff');
   else tthVinciFeathers(ph, g.x, g.y, 6);
   g.vy = -K.groundPop; g.liftT = Math.max(g.liftT, 0.75); g.v *= K.groundSlow; g.air = 0; g.spin = 0.25;
@@ -365,6 +366,7 @@ function tthVinciCrash(st, ob) {
   tthBump(st, { word, x: g.x + 10, y: g.y - 44, kind: ob.kind });
   Sfx.play(ob.kind === 'cloud' ? 'tthVinciZap' : 'tthVinciCrash');
   tthVinciFeathers(ph, g.x + 16, g.y, 9, ob.kind === 'wash' ? '#ff8fc7' : null);
+  FX.hit(g.x + 30, g.y, { k: 1.4, col: ob.kind === 'cloud' ? '#d8c8ff' : '#fff0c0' }); FX.shards(g.x + 30, g.y, 12, ob.kind === 'tower' || ob.kind === 'dome' ? ['#e07a4c', '#f8dcae', '#c8583c'] : ['#ffffff', '#ff8fc7', '#ffd24a'], 300);
   let x1 = Math.min(g.x - 70, ob.x0 - K.back);
   const y1 = clamp(g.y, K.top + 10, tthVinciGround(c, x1) - 70);
   for (let n = 0; n < 3; n++) {   // never back into another tower or banner
@@ -649,7 +651,7 @@ function tthVinciSnatch(st) {
   ph.mode = 'won'; ph.wonT = 0; g.has = true; b.item = null; ph.chase.phase = 'done'; ph.chase.in = false;
   tthStats(st).stretch.push(Math.round((st.phT - ph.stageT0) * 10) / 10);
   tthReact(st, 'shocked', 'MY plans! Give them back!', 1.5); b.pose = 'shock'; b.hitT = 0.6;
-  tthPop(st, g.x + 20, g.y - 70, 'Got the plans!', C.gold, 28);
+  tthPop(st, g.x + 20, g.y - 70, 'Got the plans!', C.gold, 28); FX.hit(g.x + 30, g.y - 20, { k: 1.6, col: '#ffe27a' }); FX.ring(g.x + 30, g.y - 20, 140, '#ffe27a', 9, 0.5);
   Sfx.play('tthVinciSnatch'); tthCelebrate(st, 1.5);
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.25);
   for (let n = 0; n < 10; n++) tthVinciFxAdd(ph, 'page', g.x + 30, g.y, 60 + n * 22, -120 + n * 20, 1.6, '#f0deb0');
@@ -744,6 +746,7 @@ function tthVinciSetup(st, L) {
   Object.assign(b, { x: K.start.x + 590, y: 0, s: 0.55, face: -1, pose: 'laugh', jet: true, item: st.era.loot, claw: 0.45, flame: 0.6 });
   b.y = tthVinciPath(ph.c, b.x) + 50;
   st.cam.x = 0; st.cam.y = 0;
+  if (Cam.on) Cam.lead = { x: 756, y: 300 };               // (the picture looks ahead along the flight)
   tthVinciSeat(st);
 }
 function tthVinciStep(st, dt) {
@@ -784,9 +787,9 @@ TTH_PHASES.davinci = {
   hide: () => true,
   busy: () => true,
   backdrop(st) { return tthVinciBackdrop(st); },
-  drawBack(st) { tthScreen(st, () => tthVinciDrawSky(st)); tthVinciDrawGround(st); tthVinciDrawObs(st); },
-  draw(st) { tthVinciDrawBirds(st); tthVinciDrawMachine(st); tthVinciDrawFx(st); },
-  drawTop(st) { tthVinciDrawMeter(st); },
+  drawBack(st) { tthVinciDrawBack(st); },
+  draw(st) { tthVinciDraw(st); },
+  drawTop(st) { tthVinciDrawTop(st); },
   hud(st) { tthVinciHud(st); },
   hudText(st) { const s = tthStats(st); return 'Pages ' + (s.pages || 0) + '/' + (s.of || 0); },
   progress(st) { return { n: st.ph.mode === 'won' ? 3 : st.ph.stage, of: 3 }; },
@@ -812,5 +815,5 @@ tthRoom('davinci', {
   tip: 'One flaps the wings with a steady beat. One steers: up climbs, down dives. Follow the pages and catch him!',
   act: { label: 'flap', labels: ['shoo', 'flap'] },
   legend: { pip: '<kbd>W</kbd> climb <kbd>S</kbd> dive', bo: 'a steady beat:', pad: 'steerer: stick up climbs, down dives; flapper: a steady beat of' },
-  map: TTH_EMPTY_MAP, noTiles: true,
+  map: TTH_EMPTY_MAP, noTiles: true, cam: { zoom: 1.14, min: 1, look: 0, pad: [50, 0], leash: false, y: 0.5 },
 });
