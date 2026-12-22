@@ -27,7 +27,7 @@ IRON_ART.heartWall = (k = 0) => {
       const ya = row * 180 - 2160 - Y0, yb = ya + 180, off = (row % 2) * 60;
       for (let x = -60 + off; x < 1000; x += 120) {
         const pts = [[x, ya], [x + 120, ya], [x + 121, yb], [x - 1, yb]];
-        d.wash(pts, (row + Math.round(x / 120)) % 2 ? '#352e2b' : '#3b332f', { alpha: 0.5, off: 1.2, spread: 1.2, blooms: 1 });
+        d.wash(pts, IRON_LIGHT.plate('heart', Math.max(0, Math.min(7, (1900 - row * 180) / 250 + ((row + Math.round(x / 120)) % 2 ? 0.25 : -0.25)))), { alpha: 0.6, off: 1.2, spread: 1.2, blooms: 2 });
         d.hatch(pts, { a: 75 + (row % 3) * 6, gap: 4.2, w: 0.5, alpha: 0.2, tone: (xx, yy) => 1 - (yy - ya) / 180 });
         d.outline(pts, { w: 1, corner: 40, alpha: 0.32 });
         d.rivets(x + 8, ya + 7, x + 112, ya + 7, 7, { r: 1.2, rust: 0.15 });
@@ -42,8 +42,8 @@ IRON_ART.heartWall = (k = 0) => {
       d.outline(band, { w: 1.2, curve: true, alpha: 0.35 });
     }
     // pipes and a gauge column on each side, a ladder now and then
-    H.ironPipe(d, [[34, -10], [36, 270], [32, 550]], 7, { flanges: [0.25, 0.75], col: '#6b7d70', alpha: 0.5 });
-    H.ironPipe(d, [[928, -10], [925, 270], [930, 550]], 7, { flanges: [0.4, 0.9], col: '#7a5a48', alpha: 0.5 });
+    H.ironPipe(d, [[34, -10], [36, 270], [32, 550]], 7, { flanges: [0.25, 0.75], col: '#5fa08c', alpha: 0.75 });
+    H.ironPipe(d, [[928, -10], [925, 270], [930, 550]], 7, { flanges: [0.4, 0.9], col: '#c0703c', alpha: 0.75 });
     H.ironStencil(d, ['TICK TOCK', 'MIND THE GAP', 'NO RIDING THE PENDULUM', 'HEART ROOM'][k], k % 2 ? 300 : 640, 120 + k * 30, 13);
     // a clock face set in the wall
     const cx = k % 2 ? 760 : 200, cy = 300;

@@ -182,11 +182,11 @@ function ironLampLeap(st) {
   if (ph.n >= K.top) return;
   const dash = G.players[1 - ph.holder], k = ph.n + 1;
   if (dash.alive && dash.grounded && ironLampFloorOf(dash) === k && Math.abs(dash.x + dash.w / 2 - ironLampRodX(k)) < 34) {
-    ph.n = k; ph.holder = dash.id; ironSwap(st); ironCelebrate(st, 0.3);
+    ph.n = k; ph.holder = dash.id; ironNext(st); ironCelebrate(st, 0.3);
     ph.claw = { st: 'wait', t: 0, k: 0 };
     if (k === K.top) { ironNews(st, 'The top! Hold rod 9 so the bulb goes dead. ' + NAMES[1 - dash.id] + ': climb the chair!'); ironSay(st, 'NOT THE CHAIR. NOBODY SITS IN THE CHAIR.', 2.4, { caption: false }); }
     else if (k === 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
-    else ironNews(st, 'Rod ' + (k + 1) + ' of 9. Swap: now ' + NAMES[dash.id] + ' holds.');
+    else ironNews(st, 'Rod ' + (k + 1) + ' of 9! ' + NAMES[dash.id] + ' holds it, ' + NAMES[1 - dash.id] + ' runs up.');
   }
 }
 /* --- Tick's attacks: spanners, the swap lever, the claw --- */

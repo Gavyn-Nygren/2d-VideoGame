@@ -10,7 +10,7 @@
    in a CRUSHER (it closes on the next tick: a Clang, back to the dock) and one is a DEAD END (the carriage runs back
    to the dock with the rider on it). The two junctions want different rails, so the controller must switch the lever
    between them while the rider is out on the rails (no one can do this leg alone).
-   When the rider reaches level k+1 the jobs swap: the rider becomes the controller at booth k+1 and the old
+   When the rider reaches level k+1 they leapfrog: the rider works the lever at booth k+1 and the old
    controller takes the booth's chain LIFT up (it only runs once the carriage got there) and rides the next leg.
    Legs 1-3 have a PENDULUM over the route (it swings through at 0.7 past each tick, once the carriage has stopped: jump it). From leg 2 Tick flips
    a master switch now and then: REVERSE (1 s warning, then the carriage runs backwards for 3 ticks).
@@ -208,8 +208,8 @@ function ironHeartArrive(st) {
   ph.leg++; c.mode = 'board'; c.ahead = []; c.hist = []; c.at = null; ph.fresh = true;
   ironCelebrate(st, 0.4); Sfx.play('ironheartLeverNotch');
   if (ph.leg >= 4) { ph.core.st = 'on'; ironNews(st, 'The gear heart! One on the pedal, one on the nut.'); return; }
-  ironSwap(st);
-  ironNews(st, 'Booth ' + (ph.leg + 1) + ' of 4. Swap: ' + NAMES[c.rider] + ' works the lever, ' + NAMES[1 - c.rider] + ' takes the lift up.');
+  ironNext(st);
+  ironNews(st, 'Booth ' + (ph.leg + 1) + ' of 4! ' + NAMES[c.rider] + ' works the lever, ' + NAMES[1 - c.rider] + ' takes the lift up.');
 }
 /* --- who is aboard --- */
 function ironHeartAboard(st) {
@@ -361,11 +361,21 @@ function ironHeartDrawBack(st) {
   const ph = st.ph, K = IRONHEART, cy = st.cam.y;
   ironScreen(st, () => SKETCH.paper(ctx, 'dark'));
   for (let k = 0; k < 4; k++) { const y = 60 - 540 * (k + 1); if (y > cy + H || y + 540 < cy) continue; SKETCH.blit(ctx, IRON_ART.heartWall(k), 0, y); }
-  // the big gears behind, turning a notch each tick
-  const notch = ph.tickN + Math.min(1, ph.tickT / 0.25);
+  // the heart beats once a tick: the light behind the gears swells with it, redder the higher you are
+  const notch = ph.tickN + Math.min(1, ph.tickT / 0.25), beat = 0.6 + 0.4 * Math.exp(-ph.tickT * 4), up = clamp((-60 - cy) / 1500, 0, 1);
+  const mix = (a, b) => Math.round(a + (b - a) * up), hot = mix(120, 255) + ',' + mix(176, 128) + ',' + mix(168, 62);
+  SKETCH.glow(ctx, 480, cy + 40, 560, hot, 0.3 * beat);
+  for (const [x, y, s] of [[960, -760, -1], [0, -1400, 1], [960, -240, -1]]) if (y > cy - 420 && y < cy + H + 60) IRON_LIGHT.shaft(ctx, [[x, y - 90], [x + s * 6, y - 20], [x + s * 520, y + 330], [x + s * 330, y + 330]], '176,208,226', 0.3);
+  // far gears, dim and slow, for depth
+  for (const [x, y, r, n, s] of [[330, -520, 120, 22, -1], [900, -940, 120, 22, 1], [420, -1240, 120, 22, 1], [120, -1720, 120, 22, -1], [560, -140, 70, 14, 1], [300, -1560, 70, 14, 1]]) {
+    if (y + r * 1.4 < cy || y - r * 1.4 > cy + H) continue;
+    SKETCH.blit(ctx, IRON_ART.gear(r, n), x, y, { rot: s * G.clock * 0.05, sx: 1.4, sy: 1.4, alpha: 0.22 });
+  }
+  // the big gears behind, turning a notch each tick, each with warm light behind it
   for (const [x, y, r, n, s] of [[120, -300, 120, 22, 1], [840, -620, 70, 14, -1], [700, -980, 120, 22, 1], [160, -1300, 70, 14, -1], [620, -1680, 120, 22, -1], [860, -1200, 46, 10, 1], [60, -820, 46, 10, -1]]) {
     if (y + r < cy || y - r > cy + H) continue;
-    SKETCH.blit(ctx, IRON_ART.gear(r, n), x, y, { rot: s * notch * (Math.PI * 2 / n), alpha: 0.75 });
+    SKETCH.glow(ctx, x, y, r * 1.9, '255,190,96', 0.34 * beat);
+    SKETCH.blit(ctx, IRON_ART.gear(r, n), x, y, { rot: s * notch * (Math.PI * 2 / n), alpha: 0.9 });
   }
   for (let k = 0; k < 4; k++) { const g = ironHeartLeg(k); if (g.y0 - 420 > cy + H || g.y0 + 60 < cy) continue; SKETCH.blit(ctx, IRON_ART.heartRails(k), 0, g.y0 - 480); }
 }

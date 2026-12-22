@@ -60,7 +60,7 @@
      Words       ironWord(st, text, x, y, size, o)  a hand-lettered sound word on the page (world coords; o.grow, o.life,
                  o.rot, o.col, o.fill, o.screen).   ironImpact(st, word)  one white-on-black impact frame (at most one a
                  second, none under reduced motion).
-     Jobs        ironSwap(st)  ironShowBadges(st, s)  ironActLabels(st)
+     Jobs        ironNext(st)  ironShowBadges(st, s)  ironActLabels(st)
      Clangs      ironClang(st, p, o) a soft fail: "Clang!", counted, pop-back to o.to { x, y } (feet) or a knock.
                  o: { kind, word, to, still, flat (squashed like paper first), safe }.   ironTeamClang(st, o).
      Gold help   ironMiss(st, part) -> the Clangs in that stretch so far (+1).  ironGoldOnce(st, key, text, o).
@@ -89,7 +89,7 @@ const IRON = {
   introHold: 0.6,              // a part's step waits while G.introT is above this (the part card)
   idleAfter: 10,               // s with no input from any person: the giant's key slows and stops
   celebT: 1.6, leaveT: 4.4,    // calm after a big moment; the page turn between parts
-  badgeT: 5, swapT: 2.2, hintLife: 3, newsLife: 3.2, sayLife: 2.8, arriveT: 1.0,
+  badgeT: 5, hintLife: 3, newsLife: 3.2, sayLife: 2.8, arriveT: 1.0,
   clang: { vx: 230, vy: 300, stun: 0.6, slide: 0.3, safe: 1.5, popV: 300, flatT: 0.45 },
   goldAfter: 3,                // Clangs inside one stretch of a part before its gold helper
   lift: { w: 60, gap: 34, valveR: 22, up: 190, down: 150 },   // the steam lift: plate width, valve distance, speeds
@@ -191,7 +191,7 @@ function ironImpact(st, word) {
 }
 function ironWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function ironShowBadges(st, t = IRON.badgeT) { st.badgeT = t; }
-function ironSwap(st) { st.swapT = IRON.swapT; st.badgeT = IRON.badgeT; Sfx.play('ironSwapJobs'); ironActLabels(st); }
+function ironNext(st) { st.badgeT = IRON.badgeT; Sfx.play('ironNextStep'); ironActLabels(st); }   // (Gavyn: no job swaps announced in the middle)
 function ironCelebrate(st, s = IRON.celebT) { st.celebT = Math.max(st.celebT, s); }
 function ironMiss(st, part) { st.miss[part] = (st.miss[part] || 0) + 1; return st.miss[part]; }
 const ironMissN = (st, part) => st.miss[part] || 0;
@@ -548,7 +548,7 @@ function ironStartPhase(st, L) {
   st.phase = def.phase; st.phaseNo = def.roomIndex || 0; st.part = IRON_PARTS[st.phase] || IRON_PARTS.chase;
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 }; st.miss = {}; st.goldGot = {}; st.trk = [null, null];
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.hints = [null, null]; st.words = []; st.stars = []; st.flat = [null, null];
-  st.badgeT = 0; st.badgeArm = true; st.swapT = 0; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.impact = null; st.impactAt = -9; st.rivStreak = 0; st.rivStreakT = 0; st.lineSaid = false;
   st.arriveT = st.phaseNo > 0 ? IRON.arriveT : 0;
   st.tick = ironNewTick();
@@ -591,7 +591,6 @@ function ironTick(st, dt) {
   for (const q of st.stars) q.t += dt;
   if (st.stars.length && st.stars[0].t > 0.6) st.stars = st.stars.filter(q => q.t <= 0.6);
   if (st.impact && (st.impact.t += dt) > 0.09) st.impact = null;
-  if (st.swapT > 0) st.swapT = Math.max(0, st.swapT - dt);
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
   ironTickStep(st, dt);
   if (st.cut) { ironCutStep(st, dt); if (G.mst === st && st.cut && st.cut.kind === 'leave') ironCoastPhase(st, dt); return; }
@@ -642,7 +641,7 @@ const IRON_END = { draw: null };
 function ironEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, line: o.say || null, flecks: [] };
-  st.cam = { x: 0, y: 0 }; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.swapT = 0; st.warn = [0, 0];
+  st.cam = { x: 0, y: 0 }; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0];
   Sfx.play('ironCrowning');
   return true;
 }
@@ -997,12 +996,6 @@ function ironHud(st) {
   if (st.say && G.introT <= 0) ironDrawSay(st, y, z);
   if (!end) ironCall(ph, 'hud', st);
   ironAtView(st, () => ironDrawHeads(st, z));
-  if (st.swapT > 0 && G.introT <= 0) {
-    const k = 1 - st.swapT / IRON.swapT, a = clamp(st.swapT / 0.4, 0, 1);
-    ctx.save(); ctx.globalAlpha = a;
-    SKETCH.live(ctx, 333, SKETCH.boil()).word('SWAP JOBS!', W / 2, 160, (30 + Math.min(1, k * 6) * 6) * z, { align: 'center', fill: SKETCH.PAL.core, col: ironDark(st) ? SKETCH.CHALK : SKETCH.INK, w: 3.4, rot: -0.04 });
-    ctx.restore();
-  }
   if (st.idle && !st.cut) ironTextPill(ctx, W / 2, H - 52 * z, 'The Colossus is winding down... press anything to wind it up', Math.round(13 * z), { alpha: 0.95 });
 }
 // Tick's line: a brass megaphone bubble by Tick (or top centre), jagged letters; a caption pill in Parts 1-2
@@ -1122,7 +1115,7 @@ Sfx.extra.ironClang = function (p) { this.tone(392 * p, 0.5, 'triangle', 0.05, 3
 Sfx.extra.ironPopBack = function () { this.tone(300, 0.12, 'sine', 0.04, 700); };
 Sfx.extra.ironRivetTing = function (p, n) { const f = 1320 * Math.pow(1.06, (n || 1) - 1); this.tone(f, 0.08, 'triangle', 0.045); this.tone(f * 1.5, 0.14, 'sine', 0.025, null, 0.05); };
 Sfx.extra.ironGoldHelp = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.ironSwapJobs = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); this.noise(0.12, { f: 3000, q: 1, vol: 0.012, delay: 0.1 }); };
+Sfx.extra.ironNextStep = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); this.noise(0.12, { f: 3000, q: 1, vol: 0.012, delay: 0.1 }); };
 // Tick's tune on bells (a part cleared)
 Sfx.extra.ironPartClear = function () { [659, 784, 880, 784, 1047].forEach((f, i) => { this.tone(f, 0.22, 'sine', 0.045, null, i * 0.11); this.tone(f * 2, 0.12, 'triangle', 0.015, null, i * 0.11); }); };
 // the megaphone: a brassy squawk and a gabble
