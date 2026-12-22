@@ -327,35 +327,7 @@ const LEVELS = [
   /* ===== World 4 (Rumble Park, versus): add the level defs here, in order 4-1, 4-2, 4-3, 4-4 =====
      { name: 'King of the Hill', world: 3, kind: 'versus', mode: 'hill', match: { bestOf: 5 }, act: { label: 'punch' }, tip: '...', switches: {}, map: [...] },
      See API.md. */
-  {
-    name: 'King of the Hill', world: 3, kind: 'versus', mode: 'koth',
-    match: { bestOf: 5, roundTime: 70 },
-    act: { label: 'punch' },
-    tip: 'Stand alone on top of the hill to score. Tap punch to jab, hold it for a MEGA punch!',
-    signs: [{ x: 480, y: 104, text: 'Hold punch to charge a MEGA punch!' }],
-    theme: { stone: '#6d5643', stoneLight: '#806650', stoneEdge: '#4e3d30', grass: '#8fe071', grassDark: '#52aa46' },
-    switches: {},
-    map: [
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#.....g.................g......#',
-      '#....====....hhhhhh....====....#',
-      '#............######............#',
-      '#..........##########..........#',
-      '#===.....##############.....===#',
-      '#......##################......#',
-      '#.1.J######################J.2.#',
-      '################################',
-      '################################',
-    ],
-  },
+  { name: 'King of the Hill', world: 3, kind: 'versus' }, // js/levels/world4/king-of-the-hill-arenas.js
   {
     name: 'Snowball Fight', world: 3, kind: 'versus', mode: 'snow',
     match: { bestOf: 7, roundTime: 60 }, act: { label: 'throw' }, stomp: false,

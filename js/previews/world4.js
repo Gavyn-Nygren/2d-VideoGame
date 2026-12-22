@@ -49,155 +49,72 @@ function pw4Bars(v, fp, fb, o = {}) {
 }
 
 /* ----- 4-1 King of the Hill ----- */
-// a cartoon boxing glove (js/levels/world4/king-of-the-hill.js kothDrawGlove), centred on (x, y), pointing face
-function pw4Glove(v, x, y, sc, face, id, o = {}) {
-  const ctx = v.ctx, sx = o.sx || 1, sy = o.sy || 1;
-  ctx.save(); ctx.translate(x, y); ctx.scale(face * sc * sx, sc * sy);
-  const lw = 2 / sc, base = o.gold ? v.c.gold : pw4Dark(v, id), light = o.gold ? '#fff0b0' : pw4Col(v, id), line = o.gold ? v.c.goldDark : 'rgba(28,26,54,0.65)';
-  if (o.glow > 0) v.fillCircle(0, 0, 17, 'rgba(255,197,61,' + o.glow + ')');
-  ctx.fillStyle = '#fff3e0'; v.rr(-16, -6.5, 10, 13, 3); ctx.fill();
-  ctx.fillStyle = o.gold ? v.c.goldDark : pw4Col(v, id); ctx.fillRect(-12.5, -6.5, 2.6, 13);
-  ctx.strokeStyle = line; ctx.lineWidth = lw * 0.8; v.rr(-16, -6.5, 10, 13, 3); ctx.stroke();
-  ctx.fillStyle = base; ctx.beginPath(); ctx.ellipse(0, 0.5, 10.5, 9.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.globalAlpha *= 0.6; ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(-1, -2.5, 7.5, 5.5, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(0, 0.5, 10.5, 9.5, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = base; ctx.beginPath(); ctx.ellipse(1.5, -7.5, 5.5, 3.4, -0.15, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = lw * 0.85; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-3.5, -3.5, 2.6, 1.6, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// a hero with a glove: o.punch 0..1 (o.reach px), o.charge 0..1 (wound up behind and puffing up), plus the hero's options
-function pw4Boxer(v, id, x, y, t, o = {}) {
-  const ctx = v.ctx, face = o.face, ch = o.charge || 0, pu = o.punch || 0;
-  ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  if (ch > 0) { // the charge ring round the body
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,26,54,0.35)'; v.circle(x, y - 12, 19); ctx.stroke();
-    ctx.strokeStyle = ch >= 1 ? v.c.gold : pw4Col(v, id);
-    ctx.beginPath(); ctx.arc(x, y - 12, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ch); ctx.stroke();
+// the level's own hill, sun wheel and lava (js/levels/world4/king-of-the-hill-view.js), k = its size; the spot (cx, cy) of
+// the map in the middle. o: what the match is at (round, state, meter, heroes for the eyes to follow); over(X, Y, k) then
+// draws the heroes: X and Y turn map places into preview places
+const PW4_ZONES = { classic: [600, 780, 420], mitts: [600, 780, 420], gold: [570, 750, 480], shrink: [600, 780, 360] };
+function pw4Hill(v, n, arena, cx, cy, k, o, over) {
+  const c = v.ctx, [x0, x1, top] = o.zone || PW4_ZONES[arena], X = x => 160 + (x - cx) * k, Y = y => 90 + (y - cy) * k, lavaY = o.lava || 584, pl = (o.at || [[x0, top], [x1, top]]).map(([x, y], id) => Object.assign(makePlayer(id), { id, x: x - PW / 2, y: y - PH, w: PW, h: PH, alive: true, grounded: true }));
+  const st = Object.assign({ round: n, arena, twist: arena, zoneX0: x0, zoneX1: x1, sumTop: top, hx: (x0 + x1) / 2, zx: 0, meter: [0, 0], target: 10, state: -1, sites: arena === 'gold' ? [1, 2, 3] : [1], sunFly: 0, sunT: 0, fans: [0, 0], springs: [], bombs: [], falls: [], fallN: 0, lavaY, vent: { t: 9, on: 0 }, pl: [kothPl(), kothPl()] }, o.st);
+  const m = G.mst, gm = G.match, gp = G.players, lamp = Lumen.lamp;
+  const vx = cx / 3 + 60, vy = (430 - cy) * 0.16, off = (vx * 0.5) % 480; v.scene('koth' + n, vx, { y: vy });
+  try {
+    G.mst = st; G.match = { roundT: o.roundT || 0, phase: 'live' }; G.players = pl; Lumen.lamp = () => {};
+    v.game(() => { kothFans(v.t, (x, y) => { let u = x / 3 - off; if (u < -40) u += 480; return { x: u, y: y / 3 + vy, s: 1 / 3, on: u < 360 }; }, KOTH_SKIES[n - 1]); c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); kothWheel(st); kothDrawHill(st); kothDrawZone(st); c.restore(); });
+  } finally { G.mst = m; G.match = gm; G.players = gp; Lumen.lamp = lamp; }
+  over(X, Y, k);
+  for (const [a, b] of arena === 'shrink' ? [[-200, 1700]] : arena === 'mitts' ? [[40, 212], [598, 782], [1168, 1340]] : [[40, 212], [1168, 1340]]) {
+    const l = X(a), r = X(b), y = Y(lavaY); if (r < 0 || l > v.W || y > v.H) continue; const g = c.createLinearGradient(0, y, 0, y + 60); g.addColorStop(0, '#ffb63c'); g.addColorStop(0.4, '#f2761f'); g.addColorStop(1, '#a8301c');
+    c.fillStyle = g; c.beginPath(); c.moveTo(l, v.H + 2); for (let x = l; x < r; x += 5) c.lineTo(x, y + Math.sin(x * 0.09 + v.t * 3) * 1.4); c.lineTo(r, y + Math.sin(r * 0.09 + v.t * 3) * 1.4); c.lineTo(r, v.H + 2); c.fill(); c.strokeStyle = '#ffe58a'; c.lineWidth = 1.6; c.beginPath(); for (let x = l; x < r; x += 5) c.lineTo(x, y + Math.sin(x * 0.09 + v.t * 3) * 1.4); c.stroke();
   }
-  ctx.restore();
-  v.hero(id, x, y, o);
-  ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  const restX = x + face * 15, restY = y - 10 + Math.sin(t * 9 + id) * 1;
-  let gx = restX, gy = restY, sc = 0.72, sx = 1, sy = 1, glow = 0;
-  if (ch > 0) {
-    sc = 0.72 * (1 + 0.45 * ch); gx = x - face * (12 + 5 * ch); gy = y - 15;
-    const w = 0.05 + 0.08 * ch; sx = 1 + w * Math.sin(t * (10 + 16 * ch)); sy = 1 - w * Math.sin(t * (10 + 16 * ch));
-    if (ch >= 1) { glow = 0.4 + 0.3 * Math.sin(t * 40); gx += Math.sin(t * 57) * 1.2; }
-  } else if (pu > 0) {
-    sc = o.mega ? 1.1 : 0.72; gx = restX + face * (o.reach || 14) * pu; sx = 1 + 0.25 * pu; sy = 1 - 0.12 * pu;
-    const x0 = x + face * 8, x1 = gx - face * 11 * sc, len = x1 - x0;
-    if (Math.abs(len) > 3) { // the spring arm
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const [lw, col] of [[4.5, 'rgba(28,26,54,0.55)'], [2.2, '#e9e6f5']]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, gy);
-        for (let i = 1; i < 6; i++) ctx.lineTo(x0 + len * i / 6, gy + (i % 2 ? -4 : 4));
-        ctx.lineTo(x1, gy); ctx.stroke();
-      }
-    }
-    if (o.mega) { // speed lines
-      ctx.strokeStyle = v.c.gold; ctx.lineWidth = 2.5; ctx.globalAlpha *= 0.85 * pu;
-      for (const dy of [-8, 0, 8]) v.line(gx - face * 16, gy + dy, gx - face * (30 + Math.abs(dy)), gy + dy, v.c.gold, 2.5);
-    }
-  }
-  pw4Glove(v, gx, gy, sc, face, id, { gold: o.mega || ch >= 1, glow, sx, sy });
-  if (ch >= 0.5) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; v.sparkle(gx + Math.cos(a) * 15, gy + Math.sin(a) * 12, v.phase(t, 0.5, i * 0.33), '#fff', 4); }
-  ctx.restore();
 }
-// the summit: zone band, posts and the flag (orange or blue for one scorer, flickering stripes when both stand on it)
-function pw4HillTop(v, t, x0, x1, top, state) {
-  const ctx = v.ctx, hx = (x0 + x1) / 2, flick = Math.floor(t * 8) % 2;
-  const col = state === 0 || state === 1 ? pw4Col(v, state) : state === 2 ? pw4Col(v, flick) : '#e9e4f5';
-  ctx.save(); ctx.globalAlpha *= state === -1 ? 0.45 : 0.75; ctx.fillStyle = col; ctx.fillRect(x0, top, x1 - x0, 4); ctx.restore();
-  for (const x of [x0, x1]) {
-    ctx.fillStyle = '#fff3e0'; v.rr(x - 2, top - 14, 4, 14, 2); ctx.fill();
-    v.fillCircle(x, top - 15, 2.6, v.c.gold);
-  }
-  const pt = top - 56;
-  ctx.fillStyle = '#fff3e0'; ctx.fillRect(hx - 1.5, pt, 3, 56);
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.fillRect(hx + 0.5, pt, 1, 56);
-  v.fillCircle(hx, pt - 1, 3.5, v.c.gold);
-  const wv = q => Math.sin(t * 6 + q * 3) * 2.2;
-  ctx.beginPath(); ctx.moveTo(hx + 1.5, pt + 2);
-  for (let i = 1; i <= 6; i++) ctx.lineTo(hx + 1.5 + i * 5, pt + 2 + wv(i) * i / 6);
-  for (let i = 6; i >= 0; i--) ctx.lineTo(hx + 1.5 + i * 5, pt + 22 + wv(i) * i / 6);
-  ctx.closePath();
-  if (state === 2) {
-    ctx.save(); ctx.clip();
-    for (let i = 0; i < 8; i++) { ctx.fillStyle = pw4Col(v, (i + flick) % 2); ctx.fillRect(hx + i * 4, pt - 2, 4, 30); }
-    ctx.restore();
-  } else { ctx.fillStyle = col; ctx.fill(); }
-  if (state === 0 || state === 1) pw4Crown(v, hx + 17, pt + 12 + wv(3) * 0.5, 0.5);
+// a boxer: the hero and the level's glove. o: charge 0..1 (wound up behind the back), punch 0..1 (reach px), gold
+function pw4Boxer(v, id, x, y, o = {}) {
+  const c = v.ctx, f = o.face || 1, ch = o.charge || 0, pu = o.punch || 0, s = o.s || 0.86; v.hero(id, x, y, Object.assign({}, o, { s }));
+  if (ch > 0) { c.lineWidth = 2.4; c.strokeStyle = 'rgba(28,26,54,0.35)'; v.circle(x, y - 11 * s, 17 * s); c.stroke(); c.strokeStyle = ch >= 1 ? v.c.gold : pw4Col(v, id); c.beginPath(); c.arc(x, y - 11 * s, 17 * s, -1.57, -1.57 + 6.283 * ch); c.stroke(); }
+  const q = s * 0.86, big = q * (1 + 0.55 * Math.max(ch, o.gold ? pu : 0)), gx = ch > 0 ? x - f * (13 + 6 * ch) * s : x + f * (13 * s + (o.reach || 12) * pu), gy = y - (ch > 0 ? 14 : 10) * s, w = ch > 0 ? 0.09 * Math.sin(v.t * (10 + 14 * ch)) : 0;
+  if (pu > 0.05) { const a = x + f * 8 * s; for (const [lw, col] of [[3.6, 'rgba(28,26,54,0.55)'], [1.8, '#e9e6f5']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let i = 0; i <= 6; i++) c.lineTo(a + (gx - a) * i / 6, gy + (i % 6 ? (i & 1 ? 2.6 : -2.6) : 0)); c.stroke(); } if (o.gold) for (const d of [-6, 0, 6]) v.line(gx - f * 12, gy + d, gx - f * (24 + Math.abs(d)), gy + d, v.c.gold, 1.8); }
+  v.game(() => kothDrawGlove(gx, gy, big, f, id, { gold: o.gold || ch >= 1, star: false, glow: ch >= 1 ? 0.4 : 0, white: 0, rot: o.rot || 0, sx: 1 + w + 0.2 * pu, sy: 1 - w - 0.1 * pu }));
 }
-
-// 4-1: Pip holds the hill, Bo climbs up and charges a MEGA punch, Pip bounces off, and Bo fills the meter to win
+// 4-1: Pip holds the hill at dawn; Bo's MEGA punch sends Pip into the lava, which spits Pip out again with smoking
+// trousers; a scuffle on the rope bridge, a race after the sun by night, and the last stone of an erupting hill
+const PW4_CUT = [0, 3.35, 4.45, 5.6];
+function pw4KothScene(v, i, t) {
+  const E = v.ease, c = v.ctx, pop = (str, x, y, a, size, col) => { const q = E.back(v.seg(t, a, a + 0.12)); if (t < a) return; c.save(); c.translate(x, y); c.rotate(-0.07); c.scale(q, q); v.label(str, 0, 0, size, col); c.restore(); };
+  if (i === 0) {
+    const hit = 1.35, fall = 2.0, up = 2.75, on = t > hit; let bx = 760, by = 420, px = 676, py = 420, rot = 0; const J = [[880, 480], [812, 450], [752, 420]];
+    if (t < 0.62) { const s = Math.min(1.999, t / 0.31), j = Math.floor(s), u = s - j; bx = v.lerp(J[j][0], J[j + 1][0], u); by = v.lerp(J[j][1], J[j + 1][1], u) + v.hop(u, 26); } else bx = 752;
+    if (on) { const u = v.seg(t, hit, fall); px = v.lerp(676, 160, u); py = v.lerp(420, 590, u) + v.hop(u, 130); rot = -u * 9; } if (t > fall) { const u = v.seg(t, fall, up); px = v.lerp(160, 268, u); py = v.lerp(590, 540, u) + v.hop(u, 190); rot = u * 6.28; }
+    const cam = on ? E.inOut(v.seg(t, hit + 0.06, fall)) : 0, shake = t > hit && t < hit + 0.2 ? Math.sin(t * 90) * 5 : t > fall && t < fall + 0.2 ? Math.sin(t * 90) * 4 : 0;
+    pw4Hill(v, 1, 'classic', v.lerp(690, 300, cam) + shake, v.lerp(372, 470, cam), 0.6, { at: [[px, py], [bx, by]], st: { state: t < 0.55 ? 0 : t < hit ? 2 : 1, meter: [3 + Math.min(t, 0.55) * 3, on ? (t - hit) * 2 : 0], fans: on ? [0.1, 0.65] : [0.5, 0.1] } }, (X, Y) => {
+      const p = t - hit; pw4Boxer(v, 1, X(bx), Y(by), { face: -1, mood: on ? 'joy' : 'fierce', charge: t > 0.66 && !on ? E.out(v.seg(t, 0.66, 1.2)) : 0, punch: p > 0 && p < 0.26 ? 1 - v.seg(p, 0.1, 0.26) : 0, reach: 26, gold: p > 0 && p < 0.26 });
+      if (t > fall) { for (let q = 0; q < 7; q++) { const u = v.seg(t, fall, fall + 0.5), a = -1.57 + (q - 3) * 0.32; if (u < 1) v.fillCircle(X(160) + Math.cos(a) * 40 * u, Y(584) + Math.sin(a) * 46 * u + 40 * u * u, 3.4 * (1 - u), q & 1 ? '#ffd45c' : '#ff8a3c'); } for (let q = 1; q < 6; q++) { const u = v.seg(t - q * 0.05, fall, up); v.fillCircle(X(v.lerp(160, 268, u)), Y(v.lerp(590, 540, u) + v.hop(u, 190)) - 4, 4.6 - q * 0.6, ['#ffd45c', '#ff9a3c', '#e8503a', '#7a4450', '#4a3a44'][q - 1]); } }
+      pw4Boxer(v, 0, X(px), Y(py), { face: 1, mood: on ? (t > up ? 'dizzy' : 'wow') : t > 0.9 ? 'wow' : 'happy', rot, air: on && t < up, shadow: !on });
+      if (t < hit + 0.7) pop('POW!', X(700), Y(330), hit, 26, v.c.gold); pop('HOT HOT HOT!', X(300), Y(372), fall + 0.12, 15, '#ffb04a');
+    });
+  } else if (i === 1) {
+    const u = t - PW4_CUT[1], s = v.phase(u, 0.36), who = Math.floor(u / 0.36) & 1, h = v.hop(s, 5); pw4Hill(v, 2, 'mitts', 690, 400, 0.72, { at: [[654, 420], [726, 420]], st: { state: 2, meter: [4.2, 5.1], fans: [0.6, 0.6] } }, (X, Y) => {
+      const back = q => (who === q ? 0 : 7 * Math.sin(s * 3.14)); pw4Boxer(v, 0, X(652) - back(0), Y(424) + (who ? h : 0), { face: 1, mood: 'fierce', punch: who ? 0 : Math.sin(s * 3.14), reach: 16 }); pw4Boxer(v, 1, X(728) + back(1), Y(424) + (who ? 0 : h), { face: -1, mood: 'fierce', punch: who ? Math.sin(s * 3.14) : 0, reach: 16 });
+      if (s > 0.35) v.star(X(690), Y(404), 5 + 4 * Math.sin(s * 3.14), '#fff2b0');
+    });
+  } else if (i === 2) {
+    const u = t - PW4_CUT[2], fly = v.seg(u, 0.1, 1.05), run = (a, d) => { const q = v.seg(u, a, a + d) * 3, P = [[690, 480], [785, 450], [845, 420], [935, 390]], j = Math.min(2, Math.floor(q)), w = q - j; return [v.lerp(P[j][0], P[j + 1][0], w), v.lerp(P[j][1], P[j + 1][1], w) + v.hop(w, 36)]; }, A = run(0.22, 0.85), B = run(0.1, 0.8);
+    pw4Hill(v, 4, 'gold', v.lerp(740, 850, E.inOut(fly)), 390, 0.56, { zone: [870, 1050, 390], at: [A, B], st: { state: -1, meter: [6.4, 7], sunFly: (1 - fly) * KOTH_EV.sun.fly, sunAt: [660, 480, 960, 390], fans: [0.3, 0.3] } }, (X, Y) => { pw4Boxer(v, 0, X(A[0]), Y(A[1]), { face: 1, mood: 'happy' }); pw4Boxer(v, 1, X(B[0]), Y(B[1]), { face: 1, mood: 'grit' }); });
+  } else {
+    const u = t - PW4_CUT[3], hit = 0.62, win = 1.15, lava = v.lerp(570, 486, v.seg(u, 0, 1.6)), z = [660, 720, 360], f = v.seg(u, hit, 1.35); let bx = 716, by = 360, rot = 0; if (u > hit) { bx = v.lerp(716, 1010, f); by = v.lerp(360, 520, f) + v.hop(f, 90); rot = f * 8; }
+    pw4Hill(v, 5, 'shrink', 700, 372, 0.62, { at: [[676, 360], [bx, by]], lava, roundT: 40, st: { state: u < hit ? 2 : 0, fallN: 2, zx: 60, meter: [v.lerp(9.2, 10, v.seg(u, hit, win)), 9.4], fans: u > hit ? [0.69, 0] : [0.3, 0.3] } }, (X, Y) => {
+      const p = u - hit; pw4Boxer(v, 0, X(676), Y(360) + (u > win ? v.hop(v.phase(u - win, 0.42), 9) : 0), { face: 1, mood: u > hit ? 'joy' : 'fierce', charge: u < hit ? E.out(v.seg(u, 0, 0.5)) : 0, punch: p > 0 && p < 0.26 ? 1 - v.seg(p, 0.1, 0.26) : 0, reach: 24, gold: p > 0 && p < 0.26 });
+      pw4Boxer(v, 1, X(bx), Y(by), { face: -1, mood: u > hit ? 'wow' : 'fierce', rot, air: u > hit, shadow: u < hit }); if (u < win + 0.1) pop('POW!', X(790), Y(300), PW4_CUT[3] + hit, 26, v.c.gold);
+      if (u > win) { pw4Crown(v, X(676), Y(360) - 34, 0.8 * E.back(v.seg(u, win, win + 0.2))); v.confetti(X(676), Y(330), v.seg(u, win, win + 1)); }
+    });
+  }
+}
 definePreview('King of the Hill', {
-  blurb: 'Stand alone on top of the hill to score. Punch your rival off!',
-  loop: 7, still: 3.62,
+  blurb: 'Stand alone on the volcano shrine to score. Punch your rival into the lava!',
+  loop: 7.9, still: 1.42,
   draw(v, t) {
-    pw4Theme(v, 'koth');
-    const ctx = v.ctx, gy = 160, k = t / 7, top = 88;
-    v.sky(); v.sun(); v.clouds(t); v.hills(gy - 30); v.ground(gy);
-    // the stepped hill, widest step first
-    const tiers = [[70, 250, 142], [88, 232, 124], [106, 214, 106], [124, 196, 88]];
-    for (const [a, b, y] of tiers) v.block(a, y, b - a, gy - y + 2);
-    const reset = k >= 0.95, alpha = k < 0.91 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.91, 0.95);
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.34), 3) : 0);
-    // Pip: on top, jabs, then gets MEGA-punched off to the left, sits dizzy, gets up and walks back
-    const pip = { x: 146, y: top, face: 1, mood: 'happy', rot: 0, air: false, punch: 0 };
-    if (k > 0.33 && k < 0.4) pip.punch = Math.sin(v.seg(k, 0.33, 0.4) * Math.PI);
-    if (k > 0.3) pip.mood = 'grit';
-    if (k > 0.5) {
-      const s = v.seg(k, 0.5, 0.62);
-      pip.x = v.lerp(146, 42, v.ease.out(s)); pip.y = v.lerp(top, gy, s) + v.hop(s, 34); pip.rot = -s * Math.PI * 2; pip.air = s < 1; pip.mood = 'wow';
-    }
-    if (k > 0.62) pip.mood = 'dizzy';
-    if (k > 0.72) { pip.x = v.lerp(42, 60, v.ease.inOut(v.seg(k, 0.72, 0.8))); pip.y = gy + walk(0.72, 0.8); pip.mood = 'grit'; }
-    if (k > 0.84) pip.mood = 'wow';
-    // Bo: walks in, hops up the steps, charges, MEGA punch, then stands alone on top
-    const bo = { x: v.lerp(292, 260, v.ease.inOut(v.seg(k, 0.02, 0.09))), y: gy + walk(0.02, 0.09), face: -1, mood: 'grit', air: false, charge: 0, punch: 0 };
-    const steps = [[260, gy], [241, 142], [223, 124], [205, 106], [184, top]];
-    for (let i = 0; i < 4; i++) {
-      const a = 0.09 + i * 0.05, s = v.seg(k, a, a + 0.05);
-      if (k > a) { const [x0, y0] = steps[i], [x1, y1] = steps[i + 1]; bo.x = v.lerp(x0, x1, s); bo.y = v.lerp(y0, y1, s) + v.hop(s, 12); bo.air = s < 1; }
-    }
-    if (k > 0.33 && k < 0.4) { bo.x = 184 + 4 * Math.sin(v.seg(k, 0.35, 0.4) * Math.PI); bo.mood = 'wow'; }
-    if (k > 0.4 && k < 0.5) bo.charge = v.ease.out(v.seg(k, 0.4, 0.48));
-    if (k > 0.5 && k < 0.58) bo.punch = k < 0.52 ? v.seg(k, 0.5, 0.52) : 1 - v.seg(k, 0.54, 0.58);
-    if (k > 0.58) { bo.x = v.lerp(184, 142, v.ease.inOut(v.seg(k, 0.58, 0.66))); bo.y = top + walk(0.58, 0.66); bo.mood = 'happy'; }
-    const win = k > 0.84 && !reset;
-    if (win) { bo.mood = 'joy'; bo.y = top + v.hop(v.phase(t, 0.5), 7); }
-    if (reset) { pip.x = 146; pip.y = top; pip.rot = 0; pip.mood = 'happy'; pip.air = false; bo.x = 292; bo.y = gy; bo.mood = 'grit'; bo.air = false; bo.charge = bo.punch = 0; }
-    // who is scoring: Pip alone, both (nobody scores), Bo alone
-    const pipOn = !reset && (k < 0.5), boOn = !reset && k > 0.3;
-    const state = reset ? 0 : pipOn && boOn ? 2 : pipOn ? 0 : boOn ? 1 : -1;
-    pw4HillTop(v, t, 124, 196, top, state);
-    const reach = 26;
-    pw4Boxer(v, 0, pip.x, pip.y, t, { face: pip.face, mood: pip.mood, rot: pip.rot, shadow: !pip.air, punch: pip.punch, reach: 10, alpha });
-    pw4Boxer(v, 1, bo.x, bo.y, t, { face: bo.face, mood: bo.mood, shadow: !bo.air, charge: bo.charge, punch: bo.punch, reach, mega: bo.punch > 0, alpha });
-    if (k > 0.5 && k < 0.64) { const s = v.ease.back(v.seg(k, 0.5, 0.53)); ctx.save(); ctx.translate(222, 48); ctx.rotate(-0.08); ctx.scale(s, s); v.label('POW!', 0, 0, 24, v.c.gold); ctx.restore(); }
-    if (k > 0.5 && k < 0.6) v.sparkle(138, top - 14, v.seg(k, 0.5, 0.6), '#fff', 12);
-    // knock-out stars: the hit knocks a little hill time out of Pip
-    if (k > 0.51 && k < 0.62) {
-      const u = v.seg(k, 0.51, 0.62);
-      ctx.save(); ctx.globalAlpha *= 1 - v.ease.in(u);
-      for (let i = 0; i < 3; i++) {
-        const sx = 136 - (4 + i * 18) * u, sy = top - 18 + v.hop(u, 32 - i * 9);
-        pw4StarPath(v, sx, sy, 6, 2.6); ctx.fillStyle = v.c.gold; ctx.fill(); ctx.strokeStyle = v.c.goldDark; ctx.lineWidth = 1.5; ctx.stroke();
-      }
-      ctx.restore();
-    }
-    if (k > 0.24 && k < 0.33) v.bubble('My hill!', bo.x, bo.y - 30);
-    // meters: Pip scores first, loses a bit to the MEGA hit, Bo fills his to the top
-    const pf = reset ? 0 : 0.45 * v.seg(k, 0, 0.3) - 0.12 * v.seg(k, 0.52, 0.56);
-    const bf = reset ? 0 : v.seg(k, 0.6, 0.84);
-    pw4Bars(v, pf, bf, { alpha: k < 0.91 ? 1 : reset ? 1 : 1 - v.seg(k, 0.91, 0.95), icon: (x, y) => pw4Crown(v, x, y + 1, 0.42) });
-    if (win) {
-      ctx.save(); ctx.globalAlpha *= alpha;
-      pw4Crown(v, bo.x, bo.y - 40, 0.75 * v.ease.back(v.seg(k, 0.84, 0.88)));
-      v.confetti(bo.x, bo.y - 30, v.seg(k, 0.84, 1));
-      ctx.restore();
-    }
+    let i = 3; while (t < PW4_CUT[i]) i--; const k = v.seg(t, PW4_CUT[i], PW4_CUT[i] + 0.2);
+    if (k < 1 && (i || t > 0)) { pw4KothScene(v, i ? i - 1 : 3, i ? PW4_CUT[i] - 0.001 : 7.89); v.ctx.save(); v.circle(160, 90, 4 + 190 * k); v.ctx.clip(); pw4KothScene(v, i, t); v.ctx.restore(); v.ctx.strokeStyle = v.c.gold; v.ctx.lineWidth = 4 * (1 - k); v.circle(160, 90, 4 + 190 * k); v.ctx.stroke(); } else pw4KothScene(v, i, t);
   },
 });
 
