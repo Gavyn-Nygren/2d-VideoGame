@@ -1,1014 +1,313 @@
-/* Pip & Bo - Level 11-4 Javelin Throw (versus, World 11 Summer Games). */
+/* Pip & Bo - 11-4 Javelin Throw (rebuilt Dec 2026, versus, best of 5): throw it, hang on, and fly it further than the other.
+   Run-up: ▶ runs, ▲ on the gold strip throws; the run and the timing make the launch speed. Then each rides their own
+   javelin: ▲ noses up (height for speed), ▼ noses down (speed for height), like a glider. Gold rings and balloons give
+   speed, warm air and twisters lift, wind streams push, tucking in behind the other pulls you along. Feathers (up to three)
+   are gusts: the action button spends one to shoot ahead and blow the other back. Shallow and fast touches skip off the
+   ground, a steep or slow one sticks. The longer flight wins; the golden target at the far end stops everybody.
+   Every round flies over another place: 1 the stadium and the park, 2-4 (shuffled) rooftops, harbour, storm, 5 the canyon.
+   Behind by a round or more: one more feather to start with. Own step on games-kit.js. Rule randomness: MODES.javelin.rand. */
 'use strict';
 
-/* ===== 11-4 Javelin Throw (mode 'javelin', versus, best of 5) =====
-   A side view of a stadium field. Pip runs on the far runway, Bo on the near one, both at the same time, and both
-   javelins land on the same measured field, so the marks sit side by side.
-   Each round is 3 throws each (the "Last throw" round and sudden death: 1). Every throw:
-     run      hold ▶ to run (◀ brakes). A power meter rises and falls from "go" (starting at a random point of its swing
-              every throw, so pressing at the same spot on the runway is no trick); its swing is as tall as your speed
-              lets it be, so full speed + pressing throw at the top = full power ("Perfect!"). A press before you run
-              doesn't count ("Run first!").
-     aim      the press locks the power; keep holding throw and the angle needle rises (12° up to 75°); let go to throw.
-              You keep sliding forward while you aim, so press early enough.
-     foul     the front foot over the line while you still hold the javelin = whistle, red flag, no mark (the line glows
-              red as you get close; ◀ while aiming digs in). A javelin that comes down behind the line is "Too short!".
-     flight   a real arc with gravity, a little drag and the wind's push (+ = tailwind). The flags, windsock, clouds and
-              the torch flame all show the wind honestly. Slow motion for the first moment after a release (per javelin,
-              so it never slows the other runner), then it sticks with a thunk and the distance pops up.
-   The longer best mark wins the round. Round 1 is a calm day; rounds 2-4 are a shuffle of Big Tailwind, Swirling Gusts
-   and Target Ring (land in the gold ring for +4 m); round 5 and sudden death are "Last throw" (one throw each).
-   Catch-up (gold, announced on the round card and at "go"): 1 round behind = a gold steady meter (it swings slower and
-   its gold top counts as full), 2+ behind = also a gold angle mark on the dial (the best angle for the wind right now).
-   The players' platformer bodies are hidden (def.ownStep); the mode draws the athletes. Everything is prefixed
-   jav / JAV, sounds are Sfx.extra.javelin*. Rule randomness only from MODES.javelin.rand (winds, twists, ring spot, meter start). */
-const JAV = {
-  x0: -26,                                 // where each run-up starts (m; the foul line is x = 0, toward the field is +)
-  runAcc: 7.5, runMax: 9, coast: 3.5, brake: 14, aimDecel: 6, followDecel: 16,   // (an athlete's x is its front toe: a foul is x > 0)
-  period: 1.1, steadyPeriod: 1.45, steadyTop: 0.93, speedBase: 0.45, perfect: 0.95,
-  ang0: 12, angRate: 46, angMax: 75,
-  vMin: 12, vMax: 30, g: 9.8, drag: 0.02, kw: 0.22, h0: 2.0, hand: -0.5,
-  shot: 10, setT: 1.0, showT: 1.5, foulT: 1.1, noneT: 0.9,
-  attempts: 3, ringR: 4, ringBonus: 4,
-  ringBack: 3,                             // a stuck javelin's shaft (and its shadow) lies about 3 m behind its tip: it counts in
-                                           // the ring when any of that is in it, so a throw that looks in the ring always scores
-  ringNear: 4,                             // a miss by less than this (m) says "Just missed the ring!"
-  slowT: 0.45, slowK: 0.22,
-  idlePause: 40,                           // nobody pressed anything for 40 s of live play: pause (family touch, like 8-4)
+const JV = {
+  G: 1560, X0: 900, M: 40, goal: 10400, len: 12000, // ground line, foul line (px), px in a metre, the target (px from the line), map length
+  g: 420, drag: 0.00027, turn: 2.0, vmax: 900, skip: 300, run: [170, 345], back: 560,
 };
-const JAV_GY = [359, 464];                 // ground line (screen y) of Pip's far lane and Bo's near lane (the far lane sits
-                                           // low enough that Pip's meter and dial stay on the grass, under the banner)
-// the athletes are drawn this much bigger than the platformer bodies (more on phones, like the HUD); looks only
-const javS = () => (hudBig() ? 1.7 : 1.35);
-const JAV_JL = 58;                         // a javelin's drawn length (px)
-const JAV_RUN = [-31, 40];                 // camera framing while both run (world m at the screen's left and right edges)
-const JAV_FIELD = [-30, 106];              // camera framing once a javelin flies (widens for a very long throw)
-const JAV_TWISTS = {
-  calm: { name: 'Calm Day', hint: 'Run fast, press at the top, aim, let go!' },
-  tail: { name: 'Big Tailwind', hint: 'The wind is with you: aim a bit higher!' },
-  gusts: { name: 'Swirling Gusts', hint: 'Watch the flags: throw when the wind helps!' },
-  ring: { name: 'Target Ring', hint: 'Land in the gold ring for +4 m!' },
-  last: { name: 'Last Throw', hint: 'One throw each. Make it count!' },
-};
-// looks-only randomness (crowd, sparkles): never MODES.javelin.rand
-let javVS = 9137;
-const javVR = () => { javVS = (Math.imul(javVS, 1664525) + 1013904223) >>> 0; return javVS / 4294967296; };
-const javCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-const javSX = xm => (xm - G.mst.cam.x0) * G.mst.cam.s;
-const javSY = (k, hm) => JAV_GY[k] - hm * G.mst.cam.s;
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Javelin Throw');
+  Object.assign(LV, {
+    big: true, cam: { zoom: 1.2, min: 0.5, leash: false }, map: GAMES.field(400, 60), recordName: 'Javelin Throw 2', match: { bestOf: 5, roundTime: 48 }, act: { label: 'gust' },
+    theme: { look: { rays: 0.2, vignette: 0.28 } },
+    tip: 'Throw it, hang on, and fly your javelin further than the other one!',
+    howTo: ['Diving makes speed, speed makes height.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],
+    legend: { pip: '<kbd>D</kbd> run <kbd>W</kbd> throw, nose up <kbd>S</kbd> nose down', bo: '<kbd>→</kbd> run <kbd>↑</kbd> throw, nose up <kbd>↓</kbd> nose down' },
+  });
+})();
+Object.assign(Sfx.extra, {
+  jvThrow(k) { this.noise(0.4, { f: 500, to: 3200, vol: 0.12 }); this.tone(220 + 160 * (k || 0), 0.3, 'triangle', 0.08, 720); },
+  jvRing(p) { const k = 1 + Math.min(7, p || 0) * 0.09; this.tone(620 * k, 0.12, 'triangle', 0.06); this.tone(930 * k, 0.22, 'sine', 0.05, null, 0.05); this.noise(0.25, { f: 900, to: 3000, vol: 0.05 }); },
+  jvGust() { this.noise(0.5, { f: 300, to: 2600, vol: 0.13 }); this.tone(300, 0.25, 'sine', 0.06, 900); },
+  jvSkip(w) { this.noise(0.2, { f: w ? 1700 : 700, to: 300, vol: 0.12 }); this.tone(w ? 420 : 180, 0.12, 'triangle', 0.07, 90); },
+  jvStick() { this.tone(110, 0.25, 'square', 0.07, 60); this.tone(330, 0.5, 'triangle', 0.05, 280); this.tone(345, 0.5, 'triangle', 0.04, 300); this.noise(0.12, { f: 500, to: 120, vol: 0.14 }); },
+  jvBonk() { this.tone(200, 0.2, 'square', 0.05, 85); this.noise(0.14, { f: 900, to: 260, vol: 0.1 }); },
+  jvZap() { this.noise(0.5, { f: 5200, to: 160, vol: 0.18 }); this.tone(60, 0.5, 'sawtooth', 0.07, 34); },
+  jvBoing() { this.tone(260, 0.24, 'triangle', 0.08, 620); },
+});
 
-/* ---------- rules ---------- */
-// one javelin's flight step (shared with the computer's planning, so its guesses use the game's own numbers)
-function javFlyStep(j, wind, dt) {
-  j.vx += (-JAV.drag * j.vx + JAV.kw * wind) * dt;
-  j.vh += (-JAV.g - JAV.drag * j.vh) * dt;
-  j.x += j.vx * dt; j.h += j.vh * dt;
-}
-// where a throw lands (m from the line) in a steady wind
-function javFly(x, v, angDeg, wind) {
-  const a = angDeg * Math.PI / 180, j = { x, h: JAV.h0, vx: v * Math.cos(a), vh: v * Math.sin(a) };
-  for (let i = 0; i < 2000; i++) {
-    const px = j.x, ph = j.h;
-    javFlyStep(j, wind, 1 / 60);
-    if (j.h <= 0) return px + (j.x - px) * ph / (ph - j.h);
+/* ---------- the places. x and h (height) in px from the foul line and the ground ---------- */
+const JV_PLACES = {
+  stadium: { title: 'The Long Field', sub: 'Out of the stadium and over the park', make(c) {
+    c.ring(820, 520); c.ring(1160, 440); c.gem(1500, 330); c.bal(1720, 420); c.gull(2050, 330, 70, 1.6); c.ring(2300, 260); c.solid(2760, 250, 330, 'score'); c.therm(2480, 190, 720); c.ring(3140, 640); c.globe(3560, 470); c.gem(3700, 300); c.ring(3960, 200); c.solid(4300, 200, 210, 'tree'); c.jet(4500, 900, 470, 590, 170); c.bal(4700, 360); c.solid(5200, 220, 250, 'tree'); c.gem(5440, 520);
+    c.ring(5750, 330); c.therm(6050, 200, 820); c.globe(6420, 430); c.globe(6760, 690); c.ring(6640, 560); c.ring(7100, 420); c.gull(7450, 300, 90, 1.9); c.gem(7600, 200); c.solid(7950, 240, 260, 'tree'); c.bal(8250, 380); c.ring(8500, 250); c.therm(8820, 190, 760); c.solid(9150, 220, 240, 'tree'); c.ring(9480, 460); c.bal(9800, 300);
+  } },
+  roofs: { title: 'Rooftop Row', sub: 'Chimneys are warm. Washing lines are bouncy', make(c) {
+    const H = [230, 330, 270, 420, 300, 210, 360, 480, 300, 250, 400, 320, 240, 360]; let x = 640; H.forEach((h, i) => { const w = [420, 360, 460, 340][i % 4]; c.solid(x, w, h, 'house' + i); if (i % 3 === 1) c.therm(x + w * 0.62, 130, h + 470); if (i % 3 === 2) c.line(x + w - 10, 250, h - 20); x += w + (i % 3 === 2 ? 240 : 270); });
+    c.ring(700, 600); c.ring(1150, 540); c.gem(1530, 260); c.gull(2050, 520, 80, 1.7); c.ring(2370, 380); c.bal(2700, 610); c.ring(3080, 640); c.gem(3420, 260); c.ring(3850, 460); c.gull(4300, 420, 90, 1.5); c.ring(4550, 330); c.gem(4850, 620); c.jet(5000, 900, 700, 820, 170); c.bal(5450, 640); c.ring(6050, 620); c.gull(6400, 560, 90, 2); c.gem(6700, 300); c.ring(7000, 460); c.ring(7600, 560); c.bal(8050, 540); c.gull(8350, 480, 100, 1.8); c.gem(8500, 250); c.ring(8900, 480); c.ring(9500, 520); c.bal(9900, 420);
+  } },
+  harbour: { title: 'Kite Harbour', sub: 'Skim the water like a stone', water: true, skip: 215, make(c) {
+    c.ring(760, 540); c.ring(1120, 420); c.kite(1500, 400, 120); c.gem(1650, 160); c.solid(1950, 330, 150, 'tug'); c.ring(2250, 90); c.therm(2520, 150, 700); c.ring(2820, 560); c.kite(3080, 420, 150); c.solid(3300, 620, 260, 'cargo'); c.gem(3600, 440); c.bal(4050, 330); c.ring(4260, 100); c.gull(4500, 260, 90, 1.7); c.ring(4800, 330); c.solid(5120, 110, 480, 'light'); c.ring(5170, 620); c.therm(5480, 160, 760);
+    c.kite(5850, 500, 150); c.kite(6100, 300, 130); c.gem(6250, 120); c.ring(6500, 90); c.solid(6780, 330, 170, 'tug'); c.jet(6900, 900, 430, 560, 180); c.bal(7250, 320); c.gull(7600, 330, 110, 2); c.ring(7850, 110); c.therm(8150, 150, 740); c.ring(8450, 540); c.solid(8650, 560, 230, 'cargo'); c.gem(8900, 420); c.kite(9400, 330, 160); c.ring(9550, 100); c.ring(9950, 240);
+  } },
+  storm: { title: 'Thunder Fields', sub: 'Twisters lift. Lightning does not', dark: true, make(c) {
+    c.ring(760, 560); c.jet(900, 800, 380, 520, 190); c.bolt(1500, 640, 0); c.gem(1750, 240); c.ring(1980, 330); c.twist(2350, 150); c.ring(2750, 620); c.bolt(3080, 700, 1.1); c.solid(3300, 170, 300, 'mill'); c.ring(3650, 260); c.gem(3850, 480); c.jet(3950, 800, 520, 660, 190); c.bolt(4300, 760, 0.4); c.bolt(4620, 600, 1.7); c.ring(4900, 300); c.solid(5200, 300, 190, 'barn'); c.twist(5650, 170); c.ring(6050, 640); c.gem(6250, 380); c.bolt(6450, 720, 0.8);
+    c.solid(6700, 170, 320, 'mill'); c.ring(7000, 250); c.jet(7150, 850, 400, 540, 200); c.bolt(7450, 700, 0.2); c.bolt(7800, 700, 1.4); c.gem(8000, 200); c.twist(8300, 160); c.ring(8700, 560); c.solid(8950, 300, 200, 'barn'); c.bolt(9250, 720, 0.9); c.ring(9500, 330); c.ring(9950, 260);
+  } },
+  canyon: { title: 'Eagle Canyon', sub: 'The last one: through the arches', make(c) {
+    c.ring(740, 560); c.ring(1080, 480); c.solid(1450, 260, 300, 'mesa'); c.gem(1560, 470); c.solid(2150, 200, 210, 'pillar'); c.hang(2120, 260, 480, 'arch'); c.ring(2240, 345); c.therm(2560, 170, 820); c.ring(2900, 660); c.gull(3200, 480, 120, 1.6); c.solid(3400, 340, 380, 'mesa'); c.ring(3950, 300); c.gem(4100, 160); c.solid(4500, 220, 180, 'pillar'); c.hang(4470, 280, 420, 'arch'); c.ring(4600, 300); c.jet(4850, 800, 480, 620, 180); c.bal(5100, 380); c.solid(5600, 300, 330, 'mesa'); c.therm(6000, 170, 860);
+    c.ring(6350, 620); c.gull(6600, 420, 130, 1.9); c.gem(6750, 260); c.solid(7050, 220, 240, 'pillar'); c.hang(7020, 280, 500, 'arch'); c.ring(7150, 370); c.bal(7500, 300); c.ring(7800, 230); c.solid(8150, 340, 400, 'mesa'); c.gem(8300, 560); c.gull(8650, 420, 120, 1.7); c.therm(8850, 160, 760); c.ring(9200, 480); c.solid(9450, 200, 200, 'pillar'); c.hang(9420, 260, 470, 'arch'); c.ring(9540, 335); c.ring(9950, 300);
+  } },
+};
+const jvBuild = P => {
+  const it = [], X = JV.X0, G = JV.G, add = o => it.push(Object.assign({ got: [0, 0] }, o));
+  P.make({
+    ring: (x, h) => add({ k: 'ring', x: X + x, y: G - h, r: 44 }), gem: (x, h) => add({ k: 'gem', x: X + x, y: G - h, r: 26 }), bal: (x, h) => add({ k: 'bal', x: X + x, y: G - h, r: 32 }),
+    gull: (x, h, a, w) => add({ k: 'gull', x: X + x, y: G - h, y0: G - h, a, w, r: 24 }), kite: (x, h, a) => add({ k: 'kite', x: X + x, y: G - h, x0: X + x, y0: G - h, a, r: 28 }), globe: (x, h) => add({ k: 'globe', x: X + x, y: G - h, y0: G - h, r: 74 }),
+    therm: (x, w, h) => add({ k: 'therm', x: X + x, w, y: G - h }), jet: (x, w, h0, h1, f) => add({ k: 'jet', x: X + x, w, y0: G - h1, y1: G - h0, f }), twist: (x, w) => add({ k: 'twist', x: X + x, x0: X + x, w }),
+    bolt: (x, h, ph) => add({ k: 'bolt', x: X + x, y: G - h, ph, r: 46 }), solid: (x, w, h, art) => add({ k: 'solid', x: X + x, w, y: G - h, art }), hang: (x, w, h, art) => add({ k: 'hang', x: X + x, w, y: G - h, art }), line: (x, w, h) => add({ k: 'line', x: X + x, w, y: G - h }),
+  });
+  return it.sort((a, b) => a.x - b.x);
+};
+// a storm cloud: 0..1.6 s quiet, then 0.8 s of warning, then the flash
+const jvBolt = (q, t) => { const u = (t + q.ph) % 2.7; return u < 1.6 ? 0 : u < 2.4 ? (u - 1.6) / 0.8 : u < 2.62 ? 2 : 0; };
+
+// one step of a javelin in the air. The same numbers for the game and for the computer's look ahead (dry: nothing happens)
+function jvAir(f, up, down, st, dt, t) {
+  const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.1 - f.a) * 0.55) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
+  f.a = clamp(f.a, -1.45, 1.35); f.v += (-JV.g * Math.sin(f.a) - JV.drag * f.v * f.v - (s ? 26 : 0)) * dt;
+  for (const q of st.zones) {
+    if (f.x < q.x - 120 || f.x > q.x + q.w + 40) continue;
+    if (q.k === 'therm') { if (f.x > q.x && f.x < q.x + q.w && f.y > q.y) { f.y -= 215 * dt; f.a += (0.5 - f.a) * 1.1 * dt; f.v += 40 * dt; } }
+    else if (q.k === 'jet') { if (f.x > q.x && f.x < q.x + q.w && f.y > q.y0 && f.y < q.y1) f.v += q.f * dt; }
+    else if (q.k === 'twist') { const c = q.x0 + Math.sin(t * 0.8 + q.x0) * 90; if (Math.abs(f.x - c) < q.w * 0.5) { f.y -= 330 * dt; f.a += (0.6 - f.a) * 1.6 * dt; f.v += 70 * dt; f.spin = 0.3; } }
   }
-  return j.x;
-}
-// the best angle for this launch speed and wind (whole degrees)
-function javBestAngle(v, wind) {
-  let best = -1e9, ba = 40;
-  for (let a = 20; a <= 65; a++) { const d = javFly(0, v, a, wind); if (d > best) { best = d; ba = a; } }
-  return ba;
-}
-const javSpeedF = v => JAV.speedBase + (1 - JAV.speedBase) * clamp(v / JAV.runMax, 0, 1);
-const javPeriod = k => (G.mst.gold && G.mst.gold[k] >= 1 ? JAV.steadyPeriod : JAV.period);
-// the power meter (0..1, before the speed cap): a triangle wave that swings from "go", starting at a random point of
-// its swing every throw (so pressing at the same spot on the runway every time doesn't always hit the top)
-function javMeter(a) { const f = (a.meterT / javPeriod(a.k)) % 1; return 1 - Math.abs(f * 2 - 1); }
-function javMeterEff(a) { const m = javMeter(a); return G.mst.gold[a.k] >= 1 && m >= JAV.steadyTop ? 1 : m; }
-function javWindTarget(st) {
-  const R = MODES.javelin.rand, tw = st.twist;
-  if (tw === 'tail') return 4.5 + R() * 1.5;
-  if (tw === 'gusts') return -4 + R() * 9;
-  if (tw === 'ring') return -2 + R() * 4;
-  if (tw === 'last') return -2.5 + R() * 5.5;
-  return -1.5 + R() * 3.5;
-}
-function javMakeAth(k) {
-  return { k, phase: 'ready', x: JAV.x0, v: 0, meterT: 0, running: false, clock: 0, ang: JAV.ang0, power: 0, meterAt: 0, speedAt: 0,
-    pt: 0, stride: 0, done: false, jav: null, guide: null, stepT: 0, lastTick: 99, whoa: 0, cheer: 0 };
-}
-// a pop-up word at world x (m) in lane k, dy px over the ground (ox: px to the right, for words beside an athlete)
-function javPop(xm, k, dy, text, col, size, life, ox) { G.mst.pops.push({ xm, k, dy, text, col, size: size || 18, t: 0, life: life || 1.2, ox: ox || 0 }); }
-function javStartAttempt(st, first) {
-  st.aphase = first ? 'go' : 'set'; st.at = 0; st.attId++;
-  st.ath = [0, 1].map(javMakeAth);
-  for (const a of st.ath) a.meterT = MODES.javelin.rand() * javPeriod(a.k);
-  if (!first && st.twist !== 'gusts') st.wind = clamp(st.windBase + (MODES.javelin.rand() - 0.5) * 1.2, -6, 7);
-  st.judge = { flag: null, t: 0 };
-  if (!first) Sfx.play('javelinSet');
-}
-function javFoul(st, a, why) {
-  a.phase = 'foul'; a.pt = 0; a.whoa = 1;
-  st.marks[a.k][st.att] = { foul: true, why };
-  st.stat.fouls[a.k]++;
-  st.judge = { flag: 'red', t: 0 };
-  javPop(a.x, a.k, 70, why, '#ff5a5a', 22, 1.3);
-  // the first couple of fouls a match also say how to avoid them (never over the computer)
-  if (!javCpu(a.k) && (st.foulHint[a.k] || 0) < 2) { st.foulHint[a.k] = (st.foulHint[a.k] || 0) + 1; javPop(a.x, a.k, 44, 'Let go before the line!', '#ffffff', 15, 1.8, 40); }
-  Sfx.play('javelinWhistle', a.k);
-  rumble(a.k, 0.25, 0.4, 160);
-}
-function javRelease(st, a) {
-  const ang = a.ang, v = JAV.vMin + (JAV.vMax - JAV.vMin) * a.power, r = ang * Math.PI / 180;
-  const j = { k: a.k, x: a.x + JAV.hand, h: JAV.h0, vx: v * Math.cos(r), vh: v * Math.sin(r), t: 0, slow: JAV.slowT, stuck: false,
-    ang: -r, wob: 0, stickT: 0, trail: [], dist: 0, bonus: 0, att: st.att, v, angDeg: ang, hx: 0, hy: 0 };
-  // the javelin leaves the athlete's hand (drawn in px), then eases onto its true path
-  const hp = javHandPx(a, 'aim');
-  j.hx = hp.x - javSX(j.x); j.hy = hp.y - javSY(a.k, j.h);
-  st.jv.push(j); a.jav = j;
-  a.phase = 'thrown'; a.pt = 0;
-  st.stat.throws[a.k]++;
-  st.flash.push({ k: a.k, xm: j.x, t: 0 });
-  Sfx.play('javelinWhoosh', a.k);
-  rumble(a.k, 0.15, 0.45, 110);
-  // a quick tap throws it flat: when it lands, say how to aim higher (a couple of times a match, never for the computer)
-  j.flat = ang < 22 && !javCpu(a.k);
-}
-function javStick(st, j, xl) {
-  j.stuck = true; j.x = xl; j.h = 0; j.stickT = 0; j.wob = 1;
-  const imp = Math.atan2(-j.vh, j.vx);   // (screen angle: down is +)
-  j.ang = clamp(imp, 0.35, 1.25);
-  const a = st.ath[j.k];
-  if (j.flat && (st.flatHint[j.k] || 0) < 2) { st.flatHint[j.k]++; javPop(a.x, j.k, 70, 'Hold throw longer to aim higher!', C.gold, 16, 2.2, 130); }
-  if (xl < 0.5) { // it came down behind the line (a feeble lob into a headwind): no mark
-    j.dist = 0; j.short = true;
-    st.marks[j.k][j.att] = { foul: true, why: 'Too short' };
-    javPop(Math.max(xl, JAV.x0 + 4), j.k, 40, 'Too short!', '#ffffff', 20, 1.3);
-    st.dust.push({ xm: xl, k: j.k, t: 0 });
-    Sfx.play('javelinThunk', j.k);
-    if (a && a.jav === j) a.done = true;
-    return;
-  }
-  let d = Math.max(0, Math.round(xl * 10) / 10);
-  // the ring: the tip or the shaft lying behind it on the ground is in the gold ring (what the player sees)
-  let ringMiss = 0;
-  if (st.twist === 'ring') {
-    const lo = st.ringX - JAV.ringR, hi = st.ringX + JAV.ringR + JAV.ringBack;
-    if (xl >= lo && xl <= hi) { j.bonus = JAV.ringBonus; st.stat.rings[j.k]++; st.ringFx.push({ k: j.k, t: 0 }); }
-    else ringMiss = xl < lo ? lo - xl : xl - hi;
-  }
-  j.dist = Math.round((d + j.bonus) * 10) / 10;
-  st.marks[j.k][j.att] = { d: j.dist, bonus: j.bonus };
-  const prevBest = st.best[j.k];
-  if (prevBest == null || j.dist > prevBest) st.best[j.k] = j.dist;
-  if (j.dist > st.stat.longest[j.k]) st.stat.longest[j.k] = j.dist;
-  st.stat.total[j.k] += j.dist; st.stat.marksN[j.k]++; st.matchDist[j.k] += j.dist;
-  javPop(xl, j.k, 34, j.dist.toFixed(1) + ' m', PCOL[j.k], 24, 1.6);
-  if (j.bonus) javPop(xl, j.k, 64, 'Ring bonus +' + j.bonus + ' m!', C.gold, 17, 1.6);
-  else if (ringMiss && ringMiss < JAV.ringNear) javPop(xl, j.k, 64, 'Just missed the ring!', '#ffffff', 15, 1.4);
-  else if (prevBest != null && j.dist > prevBest) javPop(xl, j.k, 64, 'New best!', '#ffffff', 15, 1.3);
-  st.dust.push({ xm: xl, k: j.k, t: 0 });
-  if (st.judge.flag !== 'red') st.judge = { flag: 'white', t: 0 };
-  Sfx.play('javelinThunk', j.k);
-  if (j.bonus) Sfx.play('javelinRing', j.k);
-  if (j.dist >= 80) { st.cheer = 1; Sfx.play('javelinCheer'); }
-  G.shake = Math.max(G.shake, 0.06);
-  rumble(j.k, 0.3, 0.3, 120);
-  if (a && a.jav === j) { a.done = true; a.cheer = j.dist >= (prevBest || 0) ? 1 : 0; }
-}
-function javAthStep(st, a, p, dt) {
-  const fresh = !!(p.pendingAct || p.pendingJump), held = !!(p.input.act || p.input.jump);
-  p.pendingAct = false; p.pendingJump = false;
-  a.clock += dt;
-  const inp = p.input;
-  if (a.phase === 'ready' || a.phase === 'run') {
-    if (inp.right && !inp.left) { a.v = Math.min(JAV.runMax, a.v + JAV.runAcc * dt); if (!a.running) { a.running = true; a.phase = 'run'; } }
-    else if (inp.left) a.v = Math.max(0, a.v - JAV.brake * dt);
-    else a.v = Math.max(0, a.v - JAV.coast * dt);
-    a.x += a.v * dt;
-    a.meterT += dt;
-    if (fresh && !a.running) {
-      // a press before the run-up would only be a feeble lob: it doesn't count (the hint says why)
-      if (a.clock - (a.runHint || -9) > 1.2) { a.runHint = a.clock; javPop(a.x, a.k, 70, 'Run first!', '#ffffff', 18, 1.0, 74); }
-    } else if (fresh) {
-      const m = javMeterEff(a), sf = javSpeedF(a.v);
-      a.meterAt = m; a.speedAt = a.v; a.power = clamp(m * sf, 0, 1);
-      a.phase = 'aim'; a.ang = JAV.ang0; a.pt = 0;
-      Sfx.play('javelinAim', a.k);
-      if (a.power >= JAV.perfect) { st.stat.perfect[a.k]++; javPop(a.x, a.k, 64, 'Perfect!', C.gold, 20, 1.0, 40); Sfx.play('javelinPerfect', a.k); }   // (the word over the angle dial)
-      if (st.gold[a.k] >= 2) a.guide = javBestAngle(JAV.vMin + (JAV.vMax - JAV.vMin) * a.power, st.wind);
-    } else if (a.x > 0) javFoul(st, a, 'Foul!');
-    else if (a.clock >= JAV.shot) {
-      a.phase = 'none'; a.pt = 0; st.marks[a.k][st.att] = { foul: true, why: 'No throw' };
-      javPop(a.x, a.k, 70, 'Time!', '#ffffff', 20, 1.1); Sfx.play('javelinWhistle', a.k);
-    }
-    if (a.running && a.v > 1) { a.stepT -= dt * a.v; if (a.stepT <= 0) { a.stepT = 1.6; Sfx.play('javelinStep', a.k); } }
-    a.stride += a.v * dt * 2.2;
-  } else if (a.phase === 'aim') {
-    a.pt += dt;
-    a.v = Math.max(0, a.v - JAV.aimDecel * dt - (inp.left ? JAV.brake * dt : 0));
-    a.x += a.v * dt; a.stride += a.v * dt * 1.4;
-    if (held) a.ang = Math.min(JAV.angMax, a.ang + JAV.angRate * dt);
-    if (a.x > 0) javFoul(st, a, 'Foul!');
-    else if (!held || a.clock >= JAV.shot) javRelease(st, a);
-  } else if (a.phase === 'thrown') {
-    a.pt += dt;
-    a.v = Math.max(0, a.v - JAV.followDecel * dt); a.x = Math.min(a.x + a.v * dt, 0); a.stride += a.v * dt * 1.4;
-  } else if (a.phase === 'foul') {
-    a.pt += dt; a.v = Math.max(0, a.v - JAV.followDecel * dt); a.x += a.v * dt;
-    if (a.pt >= JAV.foulT) a.done = true;
-  } else if (a.phase === 'none') {
-    a.pt += dt; if (a.pt >= JAV.noneT) a.done = true;
-  }
-  // the shot clock's last seconds tick
-  if ((a.phase === 'ready' || a.phase === 'run' || a.phase === 'aim') && !javCpu(a.k)) {
-    const left = Math.ceil(JAV.shot - a.clock);
-    if (left !== a.lastTick) { a.lastTick = left; if (left <= 3 && left > 0) Sfx.play('javelinTick', a.k); }
-  }
-}
-function javJavStep(st, dt) {
-  for (const j of st.jv) {
-    if (j.stuck) { j.stickT += dt; j.wob = Math.max(0, j.wob - dt * 1.4); continue; }
-    let f = 1;
-    if (j.slow > 0) { const q = j.slow / JAV.slowT; f = JAV.slowK + (1 - JAV.slowK) * (1 - q) * (1 - q); j.slow = Math.max(0, j.slow - dt); }
-    const d = dt * f, px = j.x, ph = j.h;
-    j.t += d;
-    javFlyStep(j, st.wind, d);
-    if (!j.stuck) j.ang = Math.atan2(-j.vh, j.vx);
-    if ((G.tickN & 3) === 0) { j.trail.push({ x: j.x, h: j.h }); if (j.trail.length > 14) j.trail.shift(); }
-    if (j.h <= 0) javStick(st, j, px + (j.x - px) * ph / (ph - j.h));
-  }
-}
-function javWindStep(st, dt) {
-  if (st.twist === 'gusts') {
-    st.gustT -= dt;
-    if (st.gustT <= 0) { st.gustT = 1.6 + MODES.javelin.rand() * 1.0; st.windGoal = javWindTarget(st); }
-    st.wind = approach(st.wind, st.windGoal, 2.5 * dt);
-  }
-}
-function javEndRound(st) {
-  const b = st.best, s0 = b[0] == null ? -1 : b[0], s1 = b[1] == null ? -1 : b[1];
-  st.over = true;
-  if (s0 < 0 && s1 < 0) { matchRoundEnd(-1, 'No marks at all!'); return; }
-  if (s0 === s1) { matchRoundEnd(-1, 'Dead heat: ' + s0.toFixed(1) + ' m each!'); return; }
-  const w = s0 > s1 ? 0 : 1, lose = w ? s0 : s1;
-  st.winMark = w;
-  matchRoundEnd(w, lose < 0 ? 'The only mark: ' + b[w].toFixed(1) + ' m!' : 'Longest throw: ' + b[w].toFixed(1) + ' m!');
-  for (let i = 0; i < 18; i++) confetti(clamp(javSX(b[w]), 30, W - 30), JAV_GY[w] - 30);
-}
-function javVis(st, dt) {
-  st.vt += dt;
-  // camera: the run-up close-up, or the whole field once a javelin flies (and while marks show)
-  const flying = st.aphase === 'show' || st.over || st.jv.some(j => j.att === st.att);
-  let far = 0; for (const j of st.jv) far = Math.max(far, j.x);
-  const tx0 = flying ? JAV_FIELD[0] : JAV_RUN[0], tx1 = flying ? Math.max(JAV_FIELD[1], far + 10) : JAV_RUN[1];
-  const ts = W / (tx1 - tx0), c = st.cam, k = 1 - Math.exp(-dt * 3.2);
-  c.s += (ts - c.s) * k; c.x0 += (tx0 - c.x0) * k;
-  st.windShow += (st.wind - st.windShow) * (1 - Math.exp(-dt * 4));
-  st.cheer = Math.max(0, st.cheer - dt * 0.45);
-  st.judge.t += dt;
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < q.life);
-  for (const d of st.dust) d.t += dt;
-  st.dust = st.dust.filter(d => d.t < 0.8);
-  for (const f of st.flash) f.t += dt;
-  st.flash = st.flash.filter(f => f.t < 0.5);
-  for (const r of st.ringFx) r.t += dt;
-  st.ringFx = st.ringFx.filter(r => r.t < 1.2);
-  for (const c2 of st.clouds) { c2.x += st.windShow * 8 * dt; if (c2.x > W + 120) c2.x = -140; if (c2.x < -140) c2.x = W + 120; }
-  for (const a of st.ath) { a.whoa = Math.max(0, a.whoa - dt * 0.8); a.cheer = Math.max(0, a.cheer - dt * 0.6); }
+  if (f.y < JV.G - 1120) f.a -= 2.6 * dt; f.v = clamp(f.v, 90, JV.vmax); f.x += Math.cos(f.a) * f.v * dt; f.y -= Math.sin(f.a) * f.v * dt;
 }
 
 MODES.javelin = {
   rand: Math.random,
-  setup(st, L) {
-    for (const row of L.grid) row.fill('.');
-    st.stat = { longest: [0, 0], fouls: [0, 0], perfect: [0, 0], throws: [0, 0], rings: [0, 0], total: [0, 0], marksN: [0, 0] };
-    st.matchDist = [0, 0]; st.flatHint = [0, 0]; st.foulHint = [0, 0];
-    const mix = ['tail', 'gusts', 'ring'];
-    for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
-    st.order = ['calm', ...mix, 'last'];
-    st.cam = { x0: JAV_RUN[0], s: W / (JAV_RUN[1] - JAV_RUN[0]) };
-    st.vt = 0; st.idleT = 0;
-    st.clouds = [0, 1, 2, 3].map(i => ({ x: 60 + i * 250 + javVR() * 80, y: 46 + (i % 2) * 34 + javVR() * 14, s: 0.7 + javVR() * 0.5 }));
-    st.crowd = [];
-    // (nobody sits on the stairs or in front of the scoreboard)
-    for (let row = 0; row < 4; row++) for (let x = 14 + row * 7; x < W; x += 17 + (row % 2) * 2) {
-      if ([190, 470, 750].some(sx => x > sx - 6 && x < sx + 24) || (row <= 2 && x > 576 && x < 760)) continue;
-      st.crowd.push({ x, row, c: (javVR() * 6) | 0, ph: javVR() * 6.28, sk: (javVR() * 4) | 0 });
-    }
-    st.ath = [0, 1].map(javMakeAth); st.jv = []; st.pops = []; st.dust = []; st.flash = []; st.ringFx = [];
-    st.wind = 0; st.windShow = 0; st.judge = { flag: null, t: 0 }; st.gold = [0, 0]; st.best = [null, null]; st.marks = [[], []];
+  setup(st) {
+    const mid = ['roofs', 'harbour', 'storm']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; } st.order = ['stadium', ...mid, 'canyon'];
+    st.stat = { best: [0, 0], rings: [0, 0], skips: [0, 0], gusts: [0, 0] }; st.T = 0; this.place(st, 'stadium', [0, 0]);
   },
-  resetRound(n, info) {
-    const st = G.mst;
-    st.twist = info.suddenDeath ? 'last' : st.order[Math.min(n, st.order.length) - 1];
-    st.attN = st.twist === 'last' ? 1 : JAV.attempts;
-    st.att = 0; st.attId = 0; st.over = false; st.winMark = -1;
-    st.marks = [[], []]; st.best = [null, null]; st.jv = []; st.pops = []; st.dust = []; st.flash = []; st.ringFx = [];
-    st.windBase = javWindTarget(st); st.wind = st.windBase; st.windGoal = st.wind; st.gustT = 1.2; st.windShow = st.wind;
-    st.ringX = st.twist === 'ring' ? 74 + Math.round(MODES.javelin.rand() * 10) : 0;
-    st.gold = [0, 1].map(k => (info.suddenDeath ? 0 : Math.max(0, info.wins[1 - k] - info.wins[k])));
-    st.cheer = 0;
-    javStartAttempt(st, true);
-    st.cam = { x0: JAV_RUN[0], s: W / (JAV_RUN[1] - JAV_RUN[0]) };
-    // the athletes are the players: hide the platformer bodies every round (matchResetPlayers revives them)
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
+  place(st, id, wins) {
+    const P = JV_PLACES[id]; Object.assign(st, { id, P, items: jvBuild(P), over: 0, look: null, wake: 0, cheer: 0 }); st.zones = st.items.filter(q => q.k === 'therm' || q.k === 'jet' || q.k === 'twist'); st.solids = st.items.filter(q => q.k === 'solid' || q.k === 'hang' || q.k === 'line');
+    st.f = [0, 1].map(k => ({ id: k, ph: 'run', x: JV.X0 - JV.back, y: JV.G + (k ? 10 : -58), v: JV.run[0], a: 0, gems: 1 + (wins[k] < wins[1 - k] ? 1 : 0), n: 0, bonk: 0, gust: 0, cd: 0, tail: [], d: 0, wob: 0, spin: 0, free: 0, dr: 0 })); GAMES.hide(); this.cam(st, Infinity);
   },
-  go() {
-    const st = G.mst;
-    if (st.gold[0] || st.gold[1]) {
-      for (const k of [0, 1]) if (st.gold[k]) { javPop(JAV.x0, k, 40, st.gold[k] >= 2 ? 'Gold meter + angle mark!' : 'Gold steady meter!', C.gold, 17, 2.2, 150); Sfx.play('javelinGold', k); }
-    }
-  },
+  resetRound(n, info) { const st = G.mst, id = info.suddenDeath ? 'canyon' : st.order[Math.min(n, 5) - 1]; if (!info.first || st.id !== id) this.place(st, id, info.wins); else GAMES.hide(); G.slow = 1; HUD.chapter(st.P.title, st.P.sub); },
+  stats() { const s = G.mst.stat; return [{ label: 'Longest flight', values: s.best.map(v => v.toFixed(1) + ' m') }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
+  dist: f => Math.max(0, (f.x - JV.X0) / JV.M),
+  timeUp() { const st = G.mst; return this.verdict(st); },
+  verdict(st) { const [a, b] = st.f.map(f => (f.goal ? 1e6 - f.goal : f.d || this.dist(f))); return { winner: Math.abs(a - b) < 0.02 ? -1 : a > b ? 0 : 1, reason: st.f.some(f => f.goal) ? 'First into the golden target!' : 'The longer flight: ' + this.metres(st.f[a > b ? 0 : 1]) }; },
+  tiebreak() { const s = G.mst.stat; return s.best[0] === s.best[1] ? -1 : { winner: s.best[0] > s.best[1] ? 0 : 1, reason: 'Longest flight of the match!' }; },
+  metres: f => (f.d || Math.max(0, (f.x - JV.X0) / JV.M)).toFixed(1) + ' m',
+
+  idle(dt) { const st = G.mst; if (!st.f) return; st.T += dt; st.cheer = G.match && G.match.phase === 'end' ? 1 : 0; for (const f of st.f) { f.wob = Math.max(0, f.wob - dt); GAMES.at(f.id, f.x, f.y); } this.cam(st, 4); },
   step(dt) {
-    const st = G.mst;
-    javWindStep(st, dt);
-    if (st.aphase === 'set') {
-      st.at += dt;
-      for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; }
-      if (st.at >= JAV.setT) { st.aphase = 'go'; st.at = 0; Sfx.play('javelinGo'); }
-    } else if (st.aphase === 'go') {
-      for (const a of st.ath) javAthStep(st, a, G.players[a.k], dt);
-      if (st.ath.every(a => a.done)) { st.aphase = 'show'; st.at = 0; }
-    } else if (st.aphase === 'show') {
-      for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; }
-      st.at += dt;
-      if (st.at >= JAV.showT) {
-        if (st.att + 1 < st.attN) { st.att++; javStartAttempt(st, false); }
-        else { javEndRound(st); }
-      }
+    const st = G.mst; st.T += dt; st.cheer = Math.max(0, st.cheer - dt * 0.6);
+    for (const q of st.items) { if (q.k === 'gull') q.y = q.y0 + Math.sin(st.T * q.w + q.x) * q.a; else if (q.k === 'kite') { q.x = q.x0 + Math.sin(st.T * 1.1 + q.y0) * q.a; q.y = q.y0 + Math.sin(st.T * 2.2 + q.y0) * q.a * 0.36; } else if (q.k === 'globe') q.y = q.y0 + Math.sin(st.T * 0.7 + q.x) * 26; else if (q.k === 'bolt') { const u = jvBolt(q, st.T); if (u === 2 && !q.on) { q.on = true; if (Math.abs(q.x - Cam.x - W / Cam.z / 2) < 900) { Sfx.play('jvZap'); Lumen.flash('#dfe6ff', 0.35); fxShake(0.12); } } else if (u !== 2) q.on = false; } }
+    st.f.forEach((f, k) => { const p = G.players[k], o = st.f[1 - k]; f.wob = Math.max(0, f.wob - dt); if (f.ph === 'run') this.run(st, f, p, dt); else if (f.ph === 'fly') this.fly(st, f, o, p, dt); if (st.T % 0.03 < dt && f.ph === 'fly') { f.tail.push([f.x - Math.cos(f.a) * 54, f.y + Math.sin(f.a) * 54]); if (f.tail.length > 34) f.tail.shift(); } else if (f.ph === 'stuck' && f.tail.length) f.tail.shift(); GAMES.at(k, f.x, f.y); p.vx = p.vy = 0; p.pendingJump = p.pendingAct = false; });
+    this.clash(st);
+    // decided: both down, or the one still up has long passed the other's mark
+    const [a, b] = st.f, up = st.f.find(f => f.ph === 'fly' || f.ph === 'run'), down = st.f.find(f => f.ph === 'stuck'); if (a.ph === 'stuck' && b.ph === 'stuck') st.over += dt; else if (up && down && (down.goal || this.dist(up) > down.d + 1)) { if (!st.said) { st.said = true; if (!down.goal) { FX.word('Further!', up.x, up.y - 60, PCOL[up.id], 26); st.cheer = 1; } } st.pass = (st.pass || 0) + dt; if (st.pass > (down.goal ? 0.9 : 2.6)) { up.d = this.dist(up); st.stat.best[up.id] = Math.max(st.stat.best[up.id], up.d); st.over = 1; } }
+    if (st.over >= 0.9 && isLive()) { const r = this.verdict(st); matchRoundEnd(r.winner, r.reason); st.said = false; st.pass = 0; }
+    this.cam(st, 5);
+  },
+  run(st, f, p, dt) {
+    f.rt = (f.rt || 0) + dt; f.v = approach(f.v, p.input.right ? JV.run[1] : JV.run[0] + 40, dt * (p.input.right ? 230 : 160)); f.x += f.v * dt; const left = JV.X0 - f.x; f.y = JV.G + (f.id ? 10 : -58);
+    if ((p.pendingJump || p.pendingAct) && left < 175) { const q = clamp(1 - Math.abs(left - 34) / 120, 0, 1); this.launch(st, f, q); } else if ((p.pendingJump || p.pendingAct) && !f.early) { f.early = true; FX.word('On the gold strip!', f.x, f.y - 50, '#fff', 17); } else if (left < -6) this.launch(st, f, -1);
+  },
+  launch(st, f, q) {
+    const run = clamp((f.v - JV.run[0]) / (JV.run[1] - JV.run[0]), 0, 1); f.ph = 'fly'; f.v = 560 + 130 * run + 160 * Math.max(0, q); f.a = 0.72; f.y = JV.G - 46; f.free = 0.25; st.cheer = 1;
+    FX.word(q > 0.86 ? 'Perfect throw!' : q > 0.5 ? 'Good throw!' : q >= 0 ? 'Early!' : 'Whoops!', f.x, f.y - 60, q > 0.5 ? '#ffe08a' : '#ffffff', q > 0.86 ? 28 : 22); FX.dust(f.x, JV.G, -1, 8); FX.ring(f.x, f.y, 70, PCOL[f.id], 6, 0.35); Sfx.play('jvThrow', Math.max(0, q)); rumble(f.id, 0.4, 0.7, 160); if (q > 0.86) Cam.punch(0.05);
+  },
+  fly(st, f, o, p, dt) {
+    const i = p.input; f.bonk = Math.max(0, f.bonk - dt); f.gust = Math.max(0, f.gust - dt); f.cd = Math.max(0, f.cd - dt); f.free = Math.max(0, f.free - dt); f.spin = Math.max(0, f.spin - dt); f.wall = Math.max(0, (f.wall || 0) - dt);
+    if (p.pendingAct && f.gems > 0 && f.cd <= 0) { f.gems--; f.cd = 0.5; f.gust = 0.5; f.v = Math.min(JV.vmax, f.v + 190); f.a = Math.max(f.a, -0.1) + 0.12; st.stat.gusts[f.id]++; Sfx.play('jvGust'); FX.ring(f.x - 30, f.y, 130, '#e6fbff', 9, 0.4); FX.smoke(f.x - 50, f.y, 10, 'rgba(230,250,255,0.7)', 12); Cam.punch(0.025); if (o.ph === 'fly' && Math.hypot(o.x - f.x, o.y - f.y) < 300) { o.v = Math.max(200, o.v - 130); o.a -= 0.25; o.spin = 0.5; FX.word('Whoosh!', o.x, o.y - 40, '#ffffff', 20); rumble(o.id, 0.4, 0.4, 200); } }
+    // tucked in behind the other: pulled along
+    const bx = o.x - f.x; f.dr = o.ph === 'fly' && bx > 60 && bx < 520 && Math.abs(o.y - f.y) < 90 ? Math.min(1, f.dr + dt * 3) : Math.max(0, f.dr - dt * 3); if (f.dr) f.v += 95 * f.dr * dt;
+    jvAir(f, (i.up || i.jump) && !f.bonk, i.down && !f.bonk, st, dt, st.T); if (f.bonk) f.a += (0.2 - f.a) * dt;
+    for (const q of st.items) {
+      if (q.x > f.x + 460) break; const dx = q.x - f.x, dy = q.y - f.y;
+      if (q.k === 'ring') { if (!q.got[f.id] && f.x > q.x - 8 && dx > -60) { if (Math.abs(dy) < q.r + 14) { q.got[f.id] = st.T; f.v = Math.min(JV.vmax, f.v + 135); f.n++; st.stat.rings[f.id]++; FX.ring(q.x, q.y, 90, '#ffd76a', 7, 0.35); FX.sparks(q.x, q.y, 12, '#ffd76a', 0, 1.2, 320); Sfx.play('jvRing', f.n); rumble(f.id, 0.15, 0.3, 80); } else q.got[f.id] = -1; } }
+      else if (q.k === 'gem') { if (!q.got[f.id] && Math.hypot(dx, dy) < q.r + 24) { q.got[f.id] = st.T; if (f.gems < 3) f.gems++; FX.glint(q.x, q.y); FX.word('Feather!', q.x, q.y - 26, PCOL[f.id], 18); Sfx.play('coin'); } }
+      else if (q.k === 'bal') { if (!q.pop && Math.hypot(dx, dy) < q.r + 22) { q.pop = 1; f.v = Math.min(JV.vmax, f.v + 80); FX.shards(q.x, q.y, 14, ['#ff6b8a', '#ffd447', '#7fd0ff'], 260); FX.word('Pop!', q.x, q.y - 26, '#fff', 20); Sfx.play('pop'); } }
+      else if ((q.k === 'gull' || q.k === 'kite') && !f.bonk && Math.hypot(dx, dy) < q.r + 16) this.bonk(st, f, 0.7, -0.25, q.k === 'kite' ? 'Tangled!' : 'Squawk!');
+      else if (q.k === 'globe' && !f.wall && Math.hypot(dx, dy) < q.r + 12) { f.wall = 0.5; f.a = f.y < q.y ? 0.9 : -0.5; f.v = Math.max(360, f.v * 0.95); f.y += f.y < q.y ? -8 : 8; q.sq = st.T; FX.word('Boing!', f.x, f.y - 34, '#fff', 22); Sfx.play('jvBoing'); }
+      else if (q.k === 'bolt' && !f.bonk && jvBolt(q, st.T) === 2 && Math.abs(dx) < 34 && f.y > q.y) { this.bonk(st, f, 0.55, -0.3, 'Zapped!'); FX.sparks(f.x, f.y, 26, '#bfe0ff', null, 0, 380); f.zap = st.T; }
     }
-    javJavStep(st, dt);
-    javVis(st, dt);
-    // nobody has pressed anything for a long time: pause the game
-    if (G.players.some(p => { const i = p.input; return i.left || i.right || i.jump || i.down || i.up || i.act; })) st.idleT = 0;
-    else { st.idleT += dt; if (st.idleT >= JAV.idlePause && G.mode === 'play') { st.idleT = 0; pause(); } }
+    for (const q of st.solids) {
+      if (f.x < q.x - 40 || f.x > q.x + q.w + 20) continue; const inn = f.x > q.x - 10 && f.x < q.x + q.w;
+      if (q.k === 'line') { if (inn && Math.abs(f.y - q.y) < 20 && f.a < 0 && !f.wall) { f.wall = 0.4; f.a = 0.85; f.v = Math.max(420, f.v * 1.02); q.sq = st.T; q.sx = f.x; FX.word('Boing!', f.x, f.y - 34, '#fff', 22); Sfx.play('jvBoing'); } }
+      else if (q.k === 'hang') { if (inn && f.y < q.y && !f.wall) { f.wall = 0.4; f.y = q.y + 6; this.bonk(st, f, 0.75, 0, 'Bonk!'); f.a = -0.5; } }
+      else if (inn && f.y > q.y - 4) { if (f.y < q.y + 34 + f.v * 0.06 && f.a <= 0.12 && !f.climb) this.touch(st, f, q.y, true); else { if (!f.climb) { this.bonk(st, f, 0.62, 0, 'Bonk!'); FX.shards(f.x, f.y, 10, ['#c9b8a0', '#8f7f78'], 240); } f.climb = true; f.a = 1.3; f.v = Math.max(f.v, 390); f.x = Math.min(f.x, q.x - 8); } }
+    }
+    if (f.climb && !st.solids.some(q => q.k === 'solid' && f.x > q.x - 34 && f.x < q.x + q.w && f.y > q.y - 26)) { f.climb = false; f.a = 0.55; f.v = Math.max(f.v, 330); }
+    if (f.y > JV.G - 4 && f.free <= 0) this.touch(st, f, JV.G, false);
+    if (f.ph === 'fly' && f.x > JV.X0 + JV.goal) { f.x = JV.X0 + JV.goal; f.goal = st.T; f.ph = 'stuck'; f.d = JV.goal / JV.M; f.wob = 1.4; f.wallHit = true; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, f.y, { k: 1.6, col: '#ffd76a' }); FX.word('Bullseye!', f.x - 40, f.y - 60, '#ffe08a', 34); Sfx.play('jvStick'); for (let n = 0; n < 40; n++) confetti(f.x, f.y); st.cheer = 1; }
   },
-  idle(dt) {
-    const st = G.mst; if (!st.cam) return;
-    javJavStep(st, dt);
-    javVis(st, dt);
+  bonk(st, f, k, da, word) { if (f.bonk > 0) return; f.bonk = 0.55; f.v = Math.max(230, f.v * k); f.a += da; f.spin = 0.5; FX.hit(f.x, f.y, { k: 0.7, col: PCOL[f.id] }); FX.word(word, f.x, f.y - 40, '#ffffff', 21); Sfx.play('jvBonk'); rumble(f.id, 0.4, 0.6, 180); },
+  // coming down: flat and fast skips, anything else sticks
+  touch(st, f, y, roof) {
+    const lim = !roof && st.P.skip ? st.P.skip : JV.skip, w = st.P.water && !roof; f.y = y - 4;
+    if (f.v > lim && f.a > -0.72) { f.a = 0.24 + Math.abs(f.a) * 0.55; f.v *= w ? 0.86 : 0.78; f.free = 0.12; st.stat.skips[f.id]++; f.sk = (f.sk || 0) + 1; if (w) FX.splash(f.x, y, 1.4, '#d6f4ff'); else { FX.dust(f.x, y, -1, 8); FX.sparks(f.x, y, 10, '#ffe0a0', -0.6, 0.6, 300); } FX.word(f.sk > 2 ? 'Skip x' + f.sk + '!' : 'Skip!', f.x, y - 46, PCOL[f.id], 20); Sfx.play('jvSkip', w); rumble(f.id, 0.2, 0.4, 100); return; }
+    f.ph = 'stuck'; f.d = this.dist(f); f.wob = 1.4; f.a = Math.min(-0.5, f.a); f.gust = 0; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, y, { k: 1, col: PCOL[f.id] }); if (w) FX.splash(f.x, y, 3, '#d6f4ff'); else FX.dust(f.x, y, 0, 14); FX.word(f.d.toFixed(1) + ' m', f.x, y - 90, PCOL[f.id], 32); Sfx.play('jvStick'); rumble(f.id, 0.6, 0.6, 260);
   },
-  tiebreak() {
-    // a second tied round in a row: the longer second-best mark of this round, then the most metres this match
-    const st = G.mst, sec = k => { const d = st.marks[k].filter(m => m && !m.foul).map(m => m.d).sort((a, b) => b - a); return d.length > 1 ? d[1] : -1; };
-    const a = sec(0), b = sec(1);
-    if (a !== b) return { winner: a > b ? 0 : 1, reason: 'Longer second-best throw!' };
-    const m = st.matchDist; if (Math.abs(m[0] - m[1]) < 0.05) return -1;
-    return { winner: m[0] > m[1] ? 0 : 1, reason: 'More metres this match!' };
+  clash(st) { const [a, b] = st.f; st.wake = Math.max(0, st.wake - DT); if (a.ph !== 'fly' || b.ph !== 'fly' || st.wake > 0 || Math.hypot(a.x - b.x, a.y - b.y) > 46 || a.x < JV.X0 + 500) return; const top = a.y < b.y ? a : b, low = top === a ? b : a; st.wake = 1; top.a = Math.max(top.a, 0.35); top.v = Math.min(JV.vmax, top.v + 50); low.a -= 0.45; low.v *= 0.86; low.spin = 0.5; low.bonk = 0.2; FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2, { k: 0.8 }); FX.word('Bump!', (a.x + b.x) / 2, Math.min(a.y, b.y) - 40, PCOL[top.id], 24); Sfx.play('jvBonk'); rumble(0, 0.3, 0.5, 140); rumble(1, 0.3, 0.5, 140); },
+
+  cam(st, k) {
+    const [a, b] = st.f; let list = st.f.filter(f => f.ph !== 'stuck'); if (!list.length) list = [a.x > b.x ? a : b]; const e = G.match && G.match.phase === 'end' && G.match.end; if (e && e.winner >= 0) list = [st.f[e.winner]]; if (list.length === 2 && Math.abs(a.x - b.x) > 1500) list = [a.x > b.x ? a : b];
+    const x0 = Math.min(...list.map(f => f.x)), x1 = Math.max(...list.map(f => f.x)), y0 = Math.min(...list.map(f => f.y)), y1 = Math.max(...list.map(f => f.y)), fly = list.some(f => f.ph === 'fly'), one = list.length === 1;
+    let z = clamp(Math.min(fly ? 1.08 : 1.3, 760 / (x1 - x0 + 420), 430 / (y1 - y0 + 220)), 0.5, 1.3); const lead = fly ? 190 / z : 120; let x = (x0 + x1) / 2 + lead, y = (y0 + y1) / 2 - (fly ? 10 : 70); if (!fly && list[0].ph === 'stuck') { x = list[0].x - 60; y = list[0].y - 40; z = 1.25; } y = Math.min(y, JV.G + 62 - 270 / z + (one ? 0 : 0)); GAMES.look(x, y, z, k);
   },
-  draw() { javDrawWorld(); },
-  drawTop() { javDrawTop(); },
-  hud() { javHud(); },
-  stats() {
-    // (the unit goes in the value, as the tile labels are upper-cased and "(m)" would read "(M)"; a no-break space keeps
-    // it with its number when the two values wrap onto two lines in a narrow tile)
-    const s = G.mst.stat, mt = v => v.toFixed(1) + '\u00a0m', avg = k => (s.marksN[k] ? mt(s.total[k] / s.marksN[k]) : '–');
-    const out = [
-      { label: 'Longest throw', values: s.longest.map(v => (v ? mt(v) : '–')) },
-      { label: 'Average throw', values: [avg(0), avg(1)] },
-      { label: 'Perfect meters', values: s.perfect.slice() },
-      s.rings[0] + s.rings[1] ? { label: 'Ring hits', values: s.rings.slice() } : { label: 'Fouls', values: s.fouls.slice() },
-    ];
-    const L = s.longest, w = L[0] === L[1] ? -1 : L[0] > L[1] ? 0 : 1;
-    if (w >= 0 && L[w] > 0) out.push('Longest of the match: ' + NAMES[w] + ', ' + L[w].toFixed(1) + ' m!');
-    return out;
-  },
-  // test access for bots and the computer player (read-only helpers)
-  test: { JAV, JAV_GY, fly: javFly, bestAngle: javBestAngle, meter: a => javMeter(a), meterEff: a => javMeterEff(a), speedF: javSpeedF, period: javPeriod,
-    sx: xm => javSX(xm), sy: (k, h) => javSY(k, h), toePx: k => javToePx(k) },
 };
 
-/* ---------- drawing ---------- */
-const JAV_COL = { track: '#d0603f', trackDk: '#a9472d', trackHi: '#e27a57', grassA: '#86d468', grassB: '#78c75c', grassDk: '#4f9a45', line: 'rgba(255,255,255,0.85)',
-  seat: ['#2fb3a6', '#ff9a52', '#ffd34d', '#8a7cf0'], stand: '#5c6ea8', standDk: '#3f4f86', roof: '#e9eef8', roofDk: '#b7c0d6',
-  crowd: ['#ffd166', '#ff8fc7', '#b28dff', '#8fe3b0', '#ffffff', '#7fd4ff'], skin: ['#f6d2b0', '#e0a97c', '#b97a53', '#8a5636'],
-  flags: [['#ff6f91', '#ffe066'], ['#3ec7a8', '#ffffff'], ['#8a7cf0', '#ffd34d'], ['#ff9a52', '#2fb3a6']] };
-const javCache = { s: 0, stands: null, lab: '' };
-// the stands (everything about them that never moves) drawn once per screen size
-function javStandsLayer() {
-  const s = Math.max(0.1, canvas.width / W), st = G.mst, m = G.match;
-  // the scoreboard names the round ("FINAL" only for the last throw round and sudden death)
-  const lab = 'JAVELIN  ·  ' + (st.twist === 'last' ? 'FINAL' : 'ROUND ' + (m ? m.round : 1));
-  if (javCache.s !== s || !javCache.stands || javCache.lab !== lab) {
-    javCache.s = s; javCache.lab = lab;
-    const y0 = 118, h = 300 - y0, c = document.createElement('canvas');
-    c.width = Math.ceil(W * s); c.height = Math.ceil(h * s);
-    const g = c.getContext('2d'); g.setTransform(c.width / W, 0, 0, c.height / h, 0, -y0 * c.height / h);
-    // back wall and tiers
-    g.fillStyle = JAV_COL.standDk; g.fillRect(0, 128, W, 172);
-    for (let row = 0; row < 4; row++) {
-      const ty = 146 + row * 30;
-      g.fillStyle = row % 2 ? '#5468a2' : '#4b5e98'; g.fillRect(0, ty, W, 30);
-      // seat backs, in blocks of made-up colours
-      for (let x = 0; x < W; x += 15) { g.fillStyle = JAV_COL.seat[((x / 120) | 0) % 4]; g.globalAlpha = 0.55; g.fillRect(x + 2, ty + 18, 11, 8); }
-      g.globalAlpha = 1;
-      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, ty + 27, W, 3);
-    }
-    // stairs
-    for (const sx of [190, 470, 750]) { g.fillStyle = '#6b7db6'; g.fillRect(sx, 146, 18, 122); g.fillStyle = 'rgba(255,255,255,0.2)'; for (let y = 150; y < 268; y += 8) g.fillRect(sx, y, 18, 2); }
-    // roof canopy
-    g.fillStyle = JAV_COL.roofDk; g.fillRect(0, 128, W, 12);
-    g.fillStyle = JAV_COL.roof; g.fillRect(0, 124, W, 8);
-    for (let x = 30; x < W; x += 120) { g.fillStyle = '#c9d1e4'; g.fillRect(x, 140, 4, 8); }
-    // the front wall: a long banner with made-up colours
-    g.fillStyle = '#2e3b6b'; g.fillRect(0, 268, W, 32);
-    const bands = ['#ff6f91', '#ffd34d', '#3ec7a8', '#8a7cf0', '#ff9a52'];
-    for (let i = 0; i < 10; i++) {
-      g.fillStyle = bands[i % 5]; g.fillRect(i * 96 + 4, 272, 88, 22);
-      g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(i * 96 + 4, 272, 88, 2); g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(i * 96 + 4, 292, 88, 2);
-    }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let i = 0; i < 10; i++) {   // each word shrinks to fit its panel, with air either side
-      const word = i % 2 ? 'JAVELIN' : 'SUMMER GAMES';
-      let fs = 15; g.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-      while (fs > 9 && g.measureText(word).width > 76) { fs -= 0.5; g.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; }
-      g.fillStyle = i % 5 === 1 ? '#5a3a00' : '#ffffff'; g.fillText(word, i * 96 + 48, 283.5);
-    }
-    // the scoreboard
-    g.fillStyle = '#1c1a36'; javRR(g, 584, 150, 168, 58, 8); g.fill();
-    g.strokeStyle = '#ffd34d'; g.lineWidth = 3; javRR(g, 584, 150, 168, 58, 8); g.stroke();
-    g.fillStyle = '#ffd34d'; g.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; g.fillText('SUMMER GAMES', 668, 166);
-    g.fillStyle = '#f6efdf'; g.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; g.fillText(lab, 668, 186);
-    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#ff6f91' : '#3ec7a8'; g.fillRect(596 + i * 17, 198, 9, 3); }
-    g.fillStyle = '#3b4672'; g.fillRect(660, 208, 16, 20);
-    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(660, 208, 4, 20);
-    // the stand's shadow falling on the tiers under the roof
-    const rs = g.createLinearGradient(0, 140, 0, 175); rs.addColorStop(0, 'rgba(10,16,40,0.35)'); rs.addColorStop(1, 'rgba(10,16,40,0)');
-    g.fillStyle = rs; g.fillRect(0, 140, 584, 35); g.fillRect(752, 140, W - 752, 35);
-    javCache.stands = c;
-  }
-  ctx.drawImage(javCache.stands, 0, 118, W, 182);
-}
-function javRR(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-// a flag on a pole that streams with the wind (it droops when calm): honest for the wind right now
-function javFlag(x, y, pole, cols, wind, ph, sc = 1) {
-  ctx.strokeStyle = '#e8ecf4'; ctx.lineWidth = 2 * sc; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - pole); ctx.stroke();
-  ctx.fillStyle = '#ffd34d'; circle(x, y - pole, 2.2 * sc); ctx.fill();
-  const d = wind >= 0 ? 1 : -1, str = clamp(Math.abs(wind) / 6, 0, 1), L = 20 * sc, hgt = 12 * sc;
-  const droop = (1 - str) * 1.2, t = G.clock * (5 + str * 9) + ph;
-  const pt = (u, v) => {
-    // u along the flag (0 pole .. 1 tip), v across (0 top .. 1 bottom)
-    const ang = droop * u * 0.9 + 0.08, wave = Math.sin(t - u * 4) * (1.5 + 3 * str) * u * sc;
-    const ax = Math.cos(ang) * L * u * d, ay = Math.sin(ang) * L * u;
-    return [x + ax, y - pole + 1 + ay + v * hgt * (1 - 0.25 * u * droop) + wave];
-  };
-  for (let band = 0; band < 2; band++) {
-    ctx.fillStyle = cols[band]; ctx.beginPath();
-    for (let i = 0; i <= 6; i++) { const [px, py] = pt(i / 6, band * 0.5); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
-    for (let i = 6; i >= 0; i--) { const [px, py] = pt(i / 6, band * 0.5 + 0.5); ctx.lineTo(px, py); }
-    ctx.closePath(); ctx.fill();
-  }
-}
-// the big windsock by the runways: it fills out and points where the wind blows
-function javWindsock(x, y, wind) {
-  // a steel pole on a weighted base, with a lit stripe, a band and a shadow
-  ctx.fillStyle = 'rgba(20,60,20,0.25)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 1, 10, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#8f97ab'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 46); ctx.stroke();
-  ctx.strokeStyle = '#e4e7ef'; ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 0.7, y - 1); ctx.lineTo(x - 0.7, y - 45); ctx.stroke();
-  ctx.fillStyle = '#ff8a3d'; ctx.fillRect(x - 2, y - 24, 4, 3);
-  ctx.fillStyle = '#4d5470'; rr(x - 6, y - 3, 12, 4, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 5, y - 3, 10, 1);
-  const d = wind >= 0 ? 1 : -1, str = clamp(Math.abs(wind) / 6, 0, 1), droop = (1 - str) * 1.1 + 0.05, L = 30, t = G.clock * (6 + 8 * str);
-  ctx.save(); ctx.translate(x, y - 44); ctx.scale(d, 1); ctx.rotate(droop);
-  for (let i = 0; i < 4; i++) {
-    const u0 = i / 4, u1 = (i + 1) / 4, r0 = 7 - 3.5 * u0 * (1 - str * 0.4), r1 = 7 - 3.5 * u1 * (1 - str * 0.4), wv = Math.sin(t - i) * 1.2 * str;
-    ctx.fillStyle = i % 2 ? '#ffffff' : '#ff8a3d';
-    ctx.beginPath(); ctx.moveTo(u0 * L, -r0 + wv * u0); ctx.lineTo(u1 * L, -r1 + wv * u1); ctx.lineTo(u1 * L, r1 + wv * u1); ctx.lineTo(u0 * L, r0 + wv * u0); ctx.closePath(); ctx.fill();
-    // the cloth's shaded underside and a lit top fold
-    ctx.fillStyle = i % 2 ? 'rgba(120,130,160,0.3)' : 'rgba(150,50,10,0.3)';
-    ctx.beginPath(); ctx.moveTo(u0 * L, r0 * 0.35 + wv * u0); ctx.lineTo(u1 * L, r1 * 0.35 + wv * u1); ctx.lineTo(u1 * L, r1 + wv * u1); ctx.lineTo(u0 * L, r0 + wv * u0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    ctx.beginPath(); ctx.moveTo(u0 * L, -r0 + wv * u0); ctx.lineTo(u1 * L, -r1 + wv * u1); ctx.lineTo(u1 * L, -r1 * 0.7 + wv * u1); ctx.lineTo(u0 * L, -r0 * 0.7 + wv * u0); ctx.closePath(); ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(120,60,20,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(L, -3.5 * (1 + 0.4 * str) + Math.sin(t - 3) * 1.2 * str); ctx.moveTo(0, 7); ctx.lineTo(L, 3.5 * (1 + 0.4 * str) + Math.sin(t - 3) * 1.2 * str); ctx.stroke();
-  ctx.fillStyle = '#9aa3b5'; ctx.fillRect(-2, -8, 4, 16);
-  ctx.restore();
-}
-function javTorch(x, y, wind) {
-  ctx.fillStyle = '#b9850f'; ctx.beginPath(); ctx.moveTo(x - 16, y - 18); ctx.lineTo(x + 16, y - 18); ctx.lineTo(x + 8, y); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffc53d'; ctx.fillRect(x - 18, y - 22, 36, 5);
-  ctx.fillStyle = '#8a6420'; ctx.fillRect(x - 4, y, 8, 10);
-  const lean = clamp(wind / 6, -1, 1) * 0.7, t = G.clock;
-  for (const [col, sc] of [['#ff6b4a', 1], ['#ffb347', 0.72], ['#fff1a8', 0.42]]) {
-    ctx.fillStyle = col; ctx.beginPath();
-    const hgt = (34 + Math.sin(t * 9) * 4) * sc, wob = Math.sin(t * 13) * 2 * sc;
-    ctx.moveTo(x - 13 * sc, y - 21); ctx.quadraticCurveTo(x - 14 * sc + lean * hgt * 0.4, y - 21 - hgt * 0.55, x + lean * hgt * 0.95 + wob, y - 21 - hgt);
-    ctx.quadraticCurveTo(x + 14 * sc + lean * hgt * 0.4, y - 21 - hgt * 0.5, x + 13 * sc, y - 21); ctx.closePath(); ctx.fill();
-  }
-}
-function javDrawCrowd(st) {
-  const cheer = st.cheer;
-  for (const q of st.crowd) {
-    const ty = 146 + q.row * 30, hop = Math.max(0, Math.sin(G.clock * (cheer > 0.05 ? 12 : 1.5) + q.ph)) * (1.2 + cheer * 7);
-    const y = ty + 14 - hop;
-    ctx.fillStyle = JAV_COL.crowd[q.c]; rr(q.x - 5, y, 10, 10, 4); ctx.fill();
-    ctx.fillStyle = JAV_COL.skin[q.sk]; circle(q.x, y - 3, 4); ctx.fill();
-    if (cheer > 0.3 && (q.c & 1)) { ctx.strokeStyle = JAV_COL.skin[q.sk]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x - 4, y + 2); ctx.lineTo(q.x - 7, y - 7); ctx.moveTo(q.x + 4, y + 2); ctx.lineTo(q.x + 7, y - 7); ctx.stroke(); }
-  }
-}
-function javDrawWorld() {
-  const st = G.mst; if (!st.cam || !st.ath) return;
-  const sky = ctx.createLinearGradient(0, 0, 0, 300);
-  sky.addColorStop(0, C.skyTop); sky.addColorStop(1, C.skyBot);
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 300);
-  ctx.fillStyle = C.sunGlow; circle(860, 70, 58); ctx.fill(); ctx.fillStyle = C.sun; circle(860, 70, 38); ctx.fill();
-  for (const c of st.clouds) drawCloud(c.x, c.y, c.s);
-  // roof flags and the torch
-  for (let i = 0; i < 8; i++) javFlag(60 + i * 120, 124, 26, JAV_COL.flags[i % 4], st.windShow, i * 1.3);
-  javStandsLayer();
-  javTorch(360, 124, st.windShow);
-  javDrawCrowd(st);
-  // the field
-  const gr = ctx.createLinearGradient(0, 300, 0, H);
-  gr.addColorStop(0, '#79c95e'); gr.addColorStop(1, '#8edb6d');
-  ctx.fillStyle = gr; ctx.fillRect(0, 300, W, H - 300);
-  ctx.fillStyle = 'rgba(20,60,20,0.18)'; ctx.fillRect(0, 300, W, 8);   // the stands' shadow on the grass
-  const c = st.cam, xL = c.x0, xR = c.x0 + W / c.s;
-  // mowing stripes every 5 m
-  // (dark and light bands like a mown pitch, each with a faint mower seam along its edge)
-  for (let m = Math.floor(xL / 5) * 5; m < xR; m += 5) {
-    const odd = ((m / 5) | 0) % 2 !== 0, sx = javSX(m);
-    ctx.fillStyle = odd ? 'rgba(40,110,40,0.15)' : 'rgba(255,255,230,0.07)'; ctx.fillRect(sx, 300, 5 * c.s + 0.5, H - 300);
-    ctx.fillStyle = odd ? 'rgba(30,90,30,0.14)' : 'rgba(255,255,230,0.12)'; ctx.fillRect(sx, 300, 1.2, H - 300);
-  }
-  // a dense layer of small blade pairs in two tones (one path each), moving with the field
-  for (const [tone, sk] of [['rgba(40,110,40,0.42)', 0], ['rgba(210,255,180,0.3)', 1]]) {
-    ctx.strokeStyle = tone; ctx.lineWidth = 1.1; ctx.beginPath();
-    for (let m = Math.floor(xL); m < xR; m++) for (let j = 0; j < 3; j++) {
-      const hh = hash(m * 3 + j + 5000, 11 + sk); if (hh % 2) continue;
-      const x = javSX(m) + (hh >>> 3) % 12, y = 316 + (hh >>> 8) % (H - 322);
-      if (y > JAV_GY[0] - 16 && y < JAV_GY[0] + 14 && m < 1) continue;
-      if (y > JAV_GY[1] - 16 && y < JAV_GY[1] + 14 && m < 1) continue;
-      ctx.moveTo(x, y + 3); ctx.lineTo(x - 1.5, y - 1); ctx.moveTo(x + 1, y + 3); ctx.lineTo(x + 2.5, y - 0.5);
-    }
-    ctx.stroke();
-  }
-  // little tufts and clover in the grass (they move with the field)
-  for (let m = Math.floor(xL / 2) * 2; m < xR; m += 2) {
-    const hh = hash(m + 1000, 3); if (hh % 3) continue;
-    const x = javSX(m) + (hh >> 4) % 10, y = 318 + (hh >> 9) % (H - 330);
-    ctx.fillStyle = hh % 2 ? 'rgba(40,110,40,0.28)' : 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, 1.5, 3); ctx.fillRect(x + 2.5, y + 1, 1.5, 2);
-    // two-tone blade tufts, clover and the odd daisy or divot
-    const kk = (hh >>> 13) % 7;
-    if (kk === 0) { ctx.strokeStyle = 'rgba(40,110,40,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + 4, y); ctx.moveTo(x + 7, y + 6); ctx.lineTo(x + 8, y - 1); ctx.moveTo(x + 8, y + 6); ctx.lineTo(x + 11, y + 1); ctx.stroke(); ctx.strokeStyle = 'rgba(200,255,170,0.35)'; ctx.beginPath(); ctx.moveTo(x + 7, y + 6); ctx.lineTo(x + 6, y + 1); ctx.stroke(); }
-    else if (kk === 1) { ctx.fillStyle = 'rgba(60,140,60,0.55)'; for (const [dx, dy] of [[-1.6, 0], [1.6, 0], [0, -1.6]]) { circle(x + 8 + dx, y + 4 + dy, 1.7); ctx.fill(); } }
-    else if (kk === 2 && (hh >>> 17) % 3 === 0) { ctx.fillStyle = '#ffffff'; for (let p = 0; p < 5; p++) { const a = p * 1.256; ctx.fillRect(x + 8 + Math.cos(a) * 1.8 - 0.7, y + 4 + Math.sin(a) * 1.8 - 0.7, 1.4, 1.4); } ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + 7.3, y + 3.3, 1.4, 1.4); }
-    else if (kk === 3 && (hh >>> 17) % 4 === 0) { ctx.fillStyle = 'rgba(120,90,50,0.3)'; ctx.beginPath(); ctx.ellipse(x + 8, y + 5, 4, 1.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x + 5, y + 3, 4, 1); }
-  }
-  // runways
-  for (const k of [0, 1]) {
-    const gy = JAV_GY[k], x0 = javSX(-28), x1 = javSX(0);
-    ctx.fillStyle = 'rgba(20,60,20,0.2)'; ctx.fillRect(x0, gy + 9, x1 - x0, 3);
-    ctx.fillStyle = JAV_COL.trackDk; ctx.fillRect(x0, gy - 9, x1 - x0, 20);
-    ctx.fillStyle = JAV_COL.track; ctx.fillRect(x0, gy - 11, x1 - x0, 18);
-    ctx.fillStyle = JAV_COL.trackHi; ctx.fillRect(x0, gy - 11, x1 - x0, 3);
-    // a worn run-up line down the middle, rubber granules, roll seams every 7 m
-    ctx.fillStyle = 'rgba(90,20,10,0.1)'; ctx.fillRect(x0, gy - 4, x1 - x0, 6);
-    for (let m = -28; m < 0; m += 0.5) {
-      const hh = hash((m * 2) | 0, 77 + k), x = javSX(m) + (hh % 5);
-      ctx.fillStyle = hh % 3 === 0 ? 'rgba(255,230,210,0.22)' : hh % 3 === 1 ? 'rgba(80,10,5,0.22)' : 'rgba(255,255,255,0.1)';
-      ctx.fillRect(x, gy - 8 + (hh >>> 5) % 14, 1.4, 1.4); ctx.fillRect(x + 2 + (hh >>> 9) % 4, gy - 8 + (hh >>> 12) % 14, 1.2, 1.2);
-    }
-    ctx.fillStyle = 'rgba(90,20,10,0.22)'; for (let m = -21; m < 0; m += 7) ctx.fillRect(javSX(m), gy - 9, 1, 16);
-    ctx.fillStyle = 'rgba(60,10,10,0.25)'; ctx.fillRect(x0, gy - 10, x1 - x0, 1.2); ctx.fillRect(x0, gy + 9, x1 - x0, 1.2);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x0, gy - 12, x1 - x0, 2); ctx.fillRect(x0, gy + 7, x1 - x0, 2);
-    // metre ticks along the edge
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let m = -26; m < 0; m += 2) ctx.fillRect(javSX(m), gy + 4, 1, 3);
-    // start mark
-    ctx.fillRect(javSX(JAV.x0) - 1, gy - 10, 3, 17);
-    // lane colour chevrons
-    ctx.fillStyle = k ? 'rgba(91,149,255,0.5)' : 'rgba(255,107,74,0.5)';
-    for (let m = -24; m < -2; m += 6) { const x = javSX(m); ctx.beginPath(); ctx.moveTo(x, gy - 7); ctx.lineTo(x + 7, gy - 2); ctx.lineTo(x, gy + 3); ctx.lineTo(x + 3, gy - 2); ctx.closePath(); ctx.fill(); }
-  }
-  // distance lines and boards (with a wind flag every 20 m)
-  const big = hudBig();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (let m = 10; m < xR + 10; m += 10) {
-    const x = javSX(m); if (x < -20 || x > W + 20) continue;
-    ctx.fillStyle = 'rgba(20,60,20,0.16)'; ctx.fillRect(x + 1, 312, 1.2, H - 312);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x - 1, 312, 2, H - 312);
-    ctx.font = '700 ' + (big ? 15 : 11) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const bw2 = Math.max(big ? 42 : 30, ctx.measureText(m + ' m').width + (big ? 14 : 12)), bh2 = big ? 20 : 15;
-    ctx.fillStyle = 'rgba(20,60,20,0.25)'; rr(x - bw2 / 2 + 1.5, 301.5, bw2, bh2, 4); ctx.fill();
-    ctx.fillStyle = '#ffffff'; rr(x - bw2 / 2, 300, bw2, bh2, 4); ctx.fill();
-    ctx.strokeStyle = 'rgba(28,26,54,0.25)'; ctx.lineWidth = 1; rr(x - bw2 / 2, 300, bw2, bh2, 4); ctx.stroke();
-    ctx.fillStyle = C.ink; ctx.fillText(m + ' m', x, 300 + bh2 / 2 + 0.8);
-    if (m % 20 === 0) javFlag(x + 14, 312, 24, JAV_COL.flags[(m / 20) % 4], st.windShow, m * 0.37, 0.8);
-  }
-  // the foul line, across both lanes
-  const fx = javSX(0);
-  // (a painted board: a soft shadow on the grass, chalky white with a lit left edge and a shaded right edge)
-  ctx.fillStyle = 'rgba(20,60,20,0.22)'; ctx.fillRect(fx + 3, 312, 2, H - 312);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(fx - 2, 312, 5, H - 312);
-  ctx.fillStyle = 'rgba(150,170,150,0.5)'; ctx.fillRect(fx + 2, 312, 1, H - 312);
-  ctx.fillStyle = '#ff5a5a'; ctx.fillRect(fx - 2, JAV_GY[0] - 12, 5, 21); ctx.fillRect(fx - 2, JAV_GY[1] - 12, 5, 21);
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(fx - 2, JAV_GY[0] - 12, 1.2, 21); ctx.fillRect(fx - 2, JAV_GY[1] - 12, 1.2, 21);
-  ctx.fillStyle = '#b8343a'; ctx.fillRect(fx + 2, JAV_GY[0] - 12, 1, 21); ctx.fillRect(fx + 2, JAV_GY[1] - 12, 1, 21);
-  // chalk dust scuffed along the line
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
-  for (let i = 0; i < 26; i++) { const hh = hash(i, 515), y = 316 + (hh % (H - 320)); ctx.fillRect(fx - 4 + (hh >>> 9) % 10, y, 1.3, 1.3); }
-  // the line glows red in a lane whose athlete is close to it and still has the javelin
-  for (const a of st.ath) {
-    if (!(a.phase === 'run' || a.phase === 'aim') || a.x < -4) continue;
-    const q = clamp((a.x + 4) / 4, 0, 1) * (0.55 + 0.45 * Math.sin(st.vt * 18)), gy = JAV_GY[a.k];
-    ctx.globalAlpha = 0.25 + 0.55 * q; ctx.fillStyle = '#ff3b3b'; rr(fx - 5, gy - 15, 11, 27, 4); ctx.fill(); ctx.globalAlpha = 1;
-  }
-  // the gold ring (Target Ring round)
-  if (st.twist === 'ring') for (const k of [0, 1]) {
-    const x = javSX(st.ringX), gy = JAV_GY[k], rx = JAV.ringR * c.s, pulse = 1 + Math.sin(st.vt * 4) * 0.04;
-    ctx.fillStyle = 'rgba(255,197,61,0.22)'; ctx.beginPath(); ctx.ellipse(x, gy, rx * pulse, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, gy, rx * pulse, 9, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, gy, rx * 0.5, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
-    if (k === 0) { ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.fillStyle = '#7a5200'; ctx.fillText('+4 m', x, gy - 16); }
-  }
-  // the windsock by the runways, and the judge by the line
-  javWindsock(javSX(-15), (JAV_GY[0] + JAV_GY[1]) / 2 + 22, st.windShow);
-  javDrawJudge(fx + 20, (JAV_GY[0] + JAV_GY[1]) / 2 + 26, st.judge);
-  // stuck javelins and dust, back lane first
-  for (const k of [0, 1]) {
-    for (const d of st.dust) if (d.k === k) { const q = d.t / 0.8, x = javSX(d.xm); ctx.globalAlpha = 1 - q; ctx.fillStyle = '#c9b48a'; for (let i = 0; i < 5; i++) { circle(x + (i - 2) * (6 + 14 * q), JAV_GY[k] - 2 - q * 10 * (i % 2 + 1), 3 + 3 * q); ctx.fill(); } ctx.globalAlpha = 1; }
-    for (const j of st.jv) if (j.k === k && j.stuck) javDrawStuck(j, st);
-    javDrawAthlete(st.ath[k]);
-  }
-}
-function javDrawJav(x, y, ang, k, len = 46, alpha = 1) {
-  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(ang);
-  const h = len / 2;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#4d5470'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h - 6, 0); ctx.stroke();
-  ctx.strokeStyle = '#f3f5fa'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h - 6, 0); ctx.stroke();
-  ctx.fillStyle = '#7d869c'; ctx.beginPath(); ctx.moveTo(h + 3, 0); ctx.lineTo(h - 8, -2.6); ctx.lineTo(h - 8, 2.6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PCOL[k]; ctx.fillRect(-5, -2.4, 10, 4.8);
-  ctx.fillStyle = PDARK[k]; ctx.fillRect(-5, -2.4, 2, 4.8); ctx.fillRect(3, -2.4, 2, 4.8);
-  ctx.restore();
-}
-function javDrawStuck(j, st) {
-  const L = JAV_JL, a = j.ang + Math.sin(j.stickT * 38) * 0.22 * j.wob * j.wob;
-  const tx = javSX(j.x), ty = JAV_GY[j.k] + 3;
-  // the best mark of this round (the first throw that reached it) stays bright; older throws fade
-  const isBest = st.best[j.k] != null && j.dist === st.best[j.k] && !st.jv.some(q => q !== j && q.k === j.k && q.stuck && q.dist === j.dist && q.att < j.att);
-  const old = j.att < st.att && !isBest;
-  const cx = tx - Math.cos(a) * (L / 2 - 4), cy = ty - Math.sin(a) * (L / 2 - 4);
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(tx - 14, ty, 14, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-  javDrawJav(cx, cy, a, j.k, L, old ? 0.45 : 1);
-  // the best mark gets a little flag with its distance
-  if (isBest && j.stickT > 0.35) {
-    const big = hudBig(), fs = big ? 15 : 11, label = j.dist.toFixed(1);
-    const px = tx + 6, py = ty - 2;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - (big ? 34 : 26)); ctx.stroke();
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(label).width + 10, fh = big ? 19 : 15;
-    ctx.fillStyle = PCOL[j.k]; rr(px, py - (big ? 34 : 26), w, fh, 3); ctx.fill();
-    text(label, px + w / 2, py - (big ? 34 : 26) + fh / 2 + 0.5, fs, '#ffffff', 'center', 'body');
-    if (st.over && st.winMark === j.k) { // the round's winning mark: a gold star on top
-      ctx.fillStyle = C.gold; ctx.beginPath();
-      const sx2 = px + w / 2, sy2 = py - (big ? 34 : 26) - 10, r = 7 + Math.sin(st.vt * 6);
-      for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(sx2 + Math.cos(an) * q, sy2 + Math.sin(an) * q); }
-      ctx.closePath(); ctx.fill();
-    }
-  }
-}
-function javDrawJudge(x, y, jd) {
-  ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(x, y, 13, 3, 0, 0, Math.PI * 2); ctx.fill();
-  const up = jd.flag ? Math.min(1, jd.t / 0.15) * (jd.t < 1.8 ? 1 : Math.max(0, 1 - (jd.t - 1.8) / 0.3)) : 0;
-  // the flag arm
-  const fcol = jd.flag === 'red' ? '#ff4d4d' : '#ffffff';
-  const ax = x + 9, ay = y - 18, hx = ax + 6 - 2 * up, hy = ay + 6 - 22 * up;
-  ctx.strokeStyle = '#7a5cc0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke();
-  ctx.strokeStyle = '#8a6420'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 1, hy - 16); ctx.stroke();
-  if (jd.flag || up === 0) {
-    const wv = Math.sin(G.clock * 14) * 2 * up;
-    ctx.fillStyle = up > 0 ? fcol : '#e8e8e8'; ctx.strokeStyle = 'rgba(28,26,54,0.35)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(hx + 1, hy - 16); ctx.lineTo(hx + 14, hy - 13 + wv); ctx.lineTo(hx + 1, hy - 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  // body, face, cap
-  ctx.fillStyle = '#7a5cc0'; ctx.strokeStyle = '#4b3486'; ctx.lineWidth = 2; rr(x - 10, y - 26, 20, 26, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 20, 4, 12);
-  ctx.fillStyle = '#f6d2b0'; circle(x, y - 32, 8); ctx.fill();
-  ctx.fillStyle = C.ink; circle(x - 3, y - 33, 1.4); ctx.fill(); circle(x + 3, y - 33, 1.4); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.beginPath();
-  if (jd.flag === 'red' && up > 0) { ctx.arc(x, y - 27, 2.5, Math.PI * 1.1, Math.PI * 1.9); } else ctx.arc(x, y - 30, 2.6, 0.2, Math.PI - 0.2);
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y - 38, 9, 4, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 2, y - 39, 13, 3);
-  if (jd.flag === 'red' && up > 0) { ctx.strokeStyle = '#c0c0c0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, y - 29); ctx.lineTo(x - 8, y - 26); ctx.stroke(); ctx.fillStyle = '#c9c9c9'; circle(x - 9, y - 25, 2); ctx.fill(); } // the whistle
-}
-// where an athlete's front toe is on screen this frame
-function javToePx(k) { const a = G.mst.ath[k]; return { x: javSX(a.x), y: JAV_GY[k] }; }
-// the javelin hand (screen px) for a pose: raised behind the head, so the javelin passes over the head and the face shows
-// (local: in the athlete's own unscaled drawing space, see javDrawAthlete)
-function javHandPx(a, pose, local) {
-  const tx = javSX(a.x), gy = JAV_GY[a.k], S = local ? 1 : javS();
-  return pose === 'aim' ? { x: tx - 26 * S, y: gy - 31 * S } : { x: tx - 18 * S, y: gy - 33 * S };
-}
-function javDrawAthlete(a) {
-  const tx = javSX(a.x), gy = JAV_GY[a.k];
-  ctx.save(); ctx.translate(tx, gy); ctx.scale(javS(), javS()); ctx.translate(-tx, -gy);
-  javDrawAthleteBody(a);
-  ctx.restore();
-}
-function javDrawAthleteBody(a) {
-  const st = G.mst, k = a.k, col = PCOL[k], dark = PDARK[k];
-  const tx = javSX(a.x), gy = JAV_GY[k], w = 22, h = 26;
-  let cx = tx - 9, lean = 0, bob = 0, pose = 'stand';
-  if (a.phase === 'run' || (a.phase === 'ready' && a.v > 0.3)) { pose = 'run'; lean = 0.1 + 0.08 * a.v / JAV.runMax; bob = Math.abs(Math.sin(a.stride)) * 2.5 * Math.min(1, a.v / 3); }
-  else if (a.phase === 'aim') { pose = 'aim'; lean = -0.2; }
-  else if (a.phase === 'thrown') { pose = a.pt < 0.45 ? 'throw' : 'watch'; lean = a.pt < 0.45 ? 0.28 * (1 - a.pt / 0.45) + 0.06 : 0; if (a.cheer > 0) { pose = 'cheer'; bob = Math.abs(Math.sin(st.vt * 9)) * 7 * a.cheer; } }
-  else if (a.phase === 'foul') { pose = 'whoa'; lean = Math.sin(st.vt * 14) * 0.25 * a.whoa + 0.15; }
-  else if (a.phase === 'none') pose = 'sad';
-  ctx.save();
-  ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(cx, gy, 13, 3, 0, 0, Math.PI * 2); ctx.fill();
-  // feet (a run cycle)
-  const ph = a.stride, run = pose === 'run' || (pose === 'aim' && a.v > 0.5);
-  for (const f of [0, 1]) {
-    const q = ph + f * Math.PI, fx = run ? Math.cos(q) * 7 : (f ? 5 : -4) + (pose === 'aim' ? (f ? 4 : -3) : 0), lift = run ? Math.max(0, Math.sin(q)) * 5 : 0;
-    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(cx + fx + 2, gy - 2 - lift, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + fx + 1, gy - 4.5 - lift, 4, 1.4);
-  }
-  ctx.translate(cx, gy - 3 - bob); ctx.rotate(lean);
-  // ears (Bo)
-  if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2; for (const ex of [-w / 2 + 4, w / 2 - 4]) { circle(ex, -h + 1, 5); ctx.fill(); ctx.stroke(); } }
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2.5; rr(-w / 2, -h, w, h, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-w / 2 + 3, -h + 3, w * 0.35, h * 0.4, 5); ctx.fill();
-  // the bib with a number
-  ctx.fillStyle = '#ffffff'; rr(-6, -11, 12, 9, 2); ctx.fill();
-  ctx.font = '700 8px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = dark; ctx.fillText(String(k + 1), 0, -6.3);
-  // headband with tails that stream behind while running
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(-w / 2 + 1, -h + 5, w - 2, 3.5);
-  const tail = Math.min(1, a.v / 6), tw = Math.sin(st.vt * 18) * 2 * tail;
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-w / 2 + 1, -h + 5.5); ctx.lineTo(-w / 2 - 8 - 4 * tail, -h + 4 + tw - 3 * (1 - tail) + 6 * (1 - tail)); ctx.lineTo(-w / 2 - 6 - 3 * tail, -h + 8 + tw + 6 * (1 - tail)); ctx.closePath(); ctx.fill();
-  // Pip's sprout
-  if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(1, -h - 6); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5 - 2 * tail, -h - 8, 6, 3, -0.5 - 0.3 * tail, 0, Math.PI * 2); ctx.fill(); }
-  // face
-  const ey = -h * 0.55, look = 2.5;
-  if (pose === 'whoa') {
-    for (const ex of [-5, 5]) { ctx.fillStyle = '#fff'; circle(ex + look, ey, 4.2); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + look, ey, 1.5); ctx.fill(); }
-    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(look, ey + 7, 2.6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (pose === 'sad') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; for (const ex of [-5, 5]) { ctx.beginPath(); ctx.moveTo(ex - 3 + look, ey + 1); ctx.lineTo(ex + 3 + look, ey - 0.5); ctx.stroke(); }
-  } else if (pose === 'cheer') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; for (const ex of [-5, 5]) { ctx.beginPath(); ctx.arc(ex + look, ey + 1.5, 3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
-    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(look, ey + 5, 3.5, 0, Math.PI); ctx.fill();
-  } else {
-    const squint = pose === 'aim' || pose === 'throw';
-    for (const ex of [-5, 5]) {
-      if (squint) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + look, ey, 3.6, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + look + 1.2, ey + 0.3, 1.7); ctx.fill(); }
-      else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + look, ey, 3.6, 4.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + look + 1.2, ey + 0.8, 2); ctx.fill(); }
-    }
-  }
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-8 + look * 0.5, ey + 6, 2.4); ctx.fill(); circle(8 + look * 0.5, ey + 6, 2.4); ctx.fill();
-  // arms and the javelin
-  const holding = a.phase === 'ready' || a.phase === 'run' || a.phase === 'aim';
-  ctx.lineCap = 'round'; ctx.lineWidth = 4;
-  const arm = (x0, y0, x1, y1) => { ctx.strokeStyle = dark; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.fillStyle = col; circle(x1, y1, 3); ctx.fill(); };
-  // a point of the unrotated drawing space (dx, dy from the body's pivot) in the leaning body's own frame, for the hand
-  const toBody = (dx, dy) => ({ x: dx * Math.cos(lean) + dy * Math.sin(lean), y: -dx * Math.sin(lean) + dy * Math.cos(lean) });
-  if (pose === 'aim') {
-    const r = a.ang * Math.PI / 180;
-    ctx.restore(); ctx.save();
-    const hp = javHandPx(a, 'aim', true);
-    javDrawJav(hp.x + Math.cos(-r) * 4, hp.y + Math.sin(-r) * 4, -r, k);
-    ctx.translate(cx, gy - 3); ctx.rotate(lean);
-    const bh = toBody(hp.x - cx, hp.y - gy + 3);
-    arm(-8, -h + 14, bh.x, bh.y);   // (up the back of the head, clear of the eyes)
-    arm(6, -h + 13, 13, -h + 16);
-  } else if (holding) {
-    ctx.restore(); ctx.save();
-    const hp = javHandPx(a, 'run', true), r = 0.16 + Math.sin(a.stride) * 0.04 * Math.min(1, a.v / 3);
-    javDrawJav(hp.x + 2, hp.y - bob, -r, k);
-    ctx.translate(cx, gy - 3 - bob); ctx.rotate(lean);
-    const bh = toBody(hp.x - cx, hp.y - gy + 3);
-    arm(-8, -h + 14, bh.x, bh.y);
-    arm(6, -h + 14, 11 + Math.sin(a.stride) * 3, -h + 21);
-  } else if (pose === 'throw') {
-    arm(9, -h + 13, 18, -h - 2); arm(-5, -h + 13, -12, -h + 18);
-  } else if (pose === 'cheer') {
-    arm(-7, -h + 12, -12, -h - 6); arm(7, -h + 12, 12, -h - 6);
-  } else if (pose === 'whoa') {
-    const sw = Math.sin(st.vt * 16) * 6;
-    arm(-7, -h + 12, -15, -h + 2 + sw); arm(7, -h + 12, 15, -h + 2 - sw);
-    if (a.pt < 0.6) javDrawJav(20 + a.pt * 30, -h + 4 + a.pt * 34, 0.6 + a.pt * 2, k, 40);   // (tumbling away over the head)
-  } else {
-    arm(-6, -h + 13, -10, -h + 22); arm(6, -h + 13, 10, -h + 22);
-  }
-  ctx.restore();
-}
-function javDrawMeter(a, big) {
-  // (it stands on the runway beside the athlete: the same in both lanes, and the far lane's top stays under the banner)
-  const st = G.mst, k = a.k, tx = javSX(a.x), gy = JAV_GY[k], sc = big ? 1.3 : 1;
-  const bw = big ? 15 : 11, bh = big ? 60 : 56, x = Math.max(8, tx - 12 * javS() - 26 * sc - bw / 2), y = gy + 4 - bh;
-  const gold = st.gold[k] >= 1;
-  const cap = javSpeedF(a.v), m = a.phase === 'aim' || a.phase === 'thrown' ? a.power : javMeter(a) * cap;
-  ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(x - 3, y - 3, bw + 6, bh + 6, 5); ctx.fill();
-  if (gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x - 3, y - 3, bw + 6, bh + 6, 5); ctx.stroke(); }
-  // the speed cap: the meter can't swing above it
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y + bh * (1 - cap), bw, bh * cap);
-  // the gold top band (steady meter): anything in it counts as full
-  if (gold) { ctx.fillStyle = 'rgba(255,197,61,0.5)'; ctx.fillRect(x, y + bh * (1 - cap), bw, bh * cap * (1 - JAV.steadyTop)); }
-  const fh = bh * clamp(m, 0, 1), hue = m < 0.5 ? '#5bd36a' : m < 0.85 ? '#ffd34d' : '#ff7b4a';
-  const gr = ctx.createLinearGradient(0, y + bh, 0, y);
-  gr.addColorStop(0, '#5bd36a'); gr.addColorStop(0.6, '#ffd34d'); gr.addColorStop(1, '#ff6b4a');
-  ctx.fillStyle = gr; ctx.fillRect(x, y + bh - fh, bw, fh);
-  ctx.fillStyle = hue; ctx.fillRect(x - 2, y + bh - fh - 1.5, bw + 4, 3);
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + bh * (1 - JAV.perfect)); ctx.lineTo(x + bw, y + bh * (1 - JAV.perfect)); ctx.stroke();
-}
-// where the angle dial's pivot is: just ahead of the athlete, on the grass above its runway (the same in both lanes; it
-// stays clear of the banner over the far lane and of the foul line's red glow on the runway)
-function javDialPos(a, big) { const R = big ? 40 : 32; return { x: javSX(a.x) + 12 * javS(), y: JAV_GY[a.k] - 16, R }; }
-function javDrawDial(a, big) {
-  const k = a.k, { x, y, R } = javDialPos(a, big);
-  ctx.fillStyle = 'rgba(28,26,54,0.88)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R + 4, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
-  for (let d = 0; d <= 90; d += 15) { const r = -d * Math.PI / 180; ctx.beginPath(); ctx.moveTo(x + Math.cos(r) * (R - 6), y + Math.sin(r) * (R - 6)); ctx.lineTo(x + Math.cos(r) * R, y + Math.sin(r) * R); ctx.stroke(); }
-  if (a.guide) { const r = -a.guide * Math.PI / 180; ctx.strokeStyle = C.gold; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + Math.cos(r) * (R - 10), y + Math.sin(r) * (R - 10)); ctx.lineTo(x + Math.cos(r) * (R + 3), y + Math.sin(r) * (R + 3)); ctx.stroke(); }
-  const r = -a.ang * Math.PI / 180;
-  ctx.strokeStyle = PCOL[k]; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(r) * (R - 2), y + Math.sin(r) * (R - 2)); ctx.stroke();
-  const fs = big ? 17 : 13;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  // the degrees, right of the dial's foot
-  const lab = Math.round(a.ang) + '°', lw = ctx.measureText(lab).width + 12, lx = x + R + 8, lh = fs + 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(lx, y - lh, lw, lh, 6); ctx.fill();
-  text(lab, lx + lw / 2, y - lh / 2 + 0.5, fs, '#ffffff', 'center', 'body');
-}
-// the key reminder over an athlete (rounds 1-2, before the run): each player's own device; nothing over the computer
-function javKeyChip(a, big, line, side) {
-  if (javCpu(a.k)) return;
-  let how = 'kb'; try { how = actKey(a.k); } catch (e) { how = 'kb'; }
-  let label = line;
-  if (!label) {
-    const solo = typeof cpuSolo === 'function' && cpuSolo();
-    if (how === 'pad') label = 'Hold ▶ to run · ' + glyph('act') + ' throw';
-    else if (how === 'touch') label = 'Hold ▶ to run · tap throw';
-    else label = solo ? 'Hold D or → to run · F or / throw' : a.k === 0 ? 'Hold D to run · F throw' : 'Hold → to run · / throw';
-  }
-  const fs = big ? 18 : 13, h = big ? 30 : 22;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(label).width + (big ? 26 : 20), tx = javSX(a.x), dp = javDialPos(a, big);
-  // (side: the aim reminder, right of the angle dial and its degrees)
-  const x = clamp(side ? dp.x + dp.R + (big ? 76 : 64) + w / 2 : tx + 40, 8 + w / 2, W - 8 - w / 2), y = side ? dp.y - (dp.R + 4) / 2 : JAV_GY[a.k] - (big ? 96 : 84);
-  ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = PCOL[a.k]; ctx.lineWidth = 2; rr(x - w / 2, y - h / 2, w, h, h / 2); ctx.stroke();
-  text(label, x, y + 0.5, fs, C.gold, 'center', 'body');
-}
-function javDrawTop() {
-  const st = G.mst, m = G.match; if (!st.cam || !st.ath) return;
-  const big = hudBig();
-  // release flashes
-  for (const f of st.flash) { const q = f.t / 0.5, x = javSX(f.xm), y = javSY(f.k, JAV.h0); ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * (1 - q) + 1; circle(x, y, 8 + 30 * q); ctx.stroke(); ctx.globalAlpha = 1; }
-  // flying javelins with their whoosh trails (back lane first)
-  for (const k of [0, 1]) for (const j of st.jv) {
-    if (j.k !== k || j.stuck) continue;
-    const ease = Math.max(0, 1 - j.t / 0.35), ox = j.hx * ease, oy = j.hy * ease;
-    if (j.trail.length > 1) { // a whoosh streak behind it
-      ctx.lineCap = 'round';
-      for (let i = 1; i < j.trail.length; i++) { const q0 = j.trail[i - 1], q1 = j.trail[i], f = i / j.trail.length; ctx.globalAlpha = f * 0.55; ctx.strokeStyle = i % 2 ? '#ffffff' : PCOL[k]; ctx.lineWidth = 1 + f * 3; ctx.beginPath(); ctx.moveTo(javSX(q0.x), javSY(k, q0.h)); ctx.lineTo(javSX(q1.x), javSY(k, q1.h)); ctx.stroke(); }
-      ctx.lineCap = 'butt';
-    }
-    ctx.globalAlpha = 1;
-    javDrawJav(javSX(j.x) + ox, javSY(k, j.h) + oy, j.ang, k, JAV_JL);
-    // a little shadow on the grass under it
-    ctx.fillStyle = 'rgba(28,26,54,0.15)'; ctx.beginPath(); ctx.ellipse(javSX(j.x), JAV_GY[k] + 1, 12, 2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // meters, dials, the shot clock
-  const live = m && m.phase === 'live';
-  for (const a of st.ath) {
-    if (m && m.phase !== 'end' && m.phase !== 'over' && (a.phase === 'ready' || a.phase === 'run' || a.phase === 'aim' || (a.phase === 'thrown' && a.pt < 0.5))) javDrawMeter(a, big);
-    if (a.phase === 'aim') javDrawDial(a, big);
-    if (live && st.aphase === 'go' && (a.phase === 'ready' || a.phase === 'run' || a.phase === 'aim')) {
-      const left = JAV.shot - a.clock;
-      if (left <= 3.5) {
-        const x = Math.max(24, javSX(a.x) - 12 * javS()), y = JAV_GY[a.k] - (big ? 108 : 96), R = big ? 15 : 12;
-        ctx.fillStyle = 'rgba(28,26,54,0.82)'; circle(x, y, R); ctx.fill();
-        ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / 3.5, 0, 1)); ctx.stroke();
-        text(String(Math.max(1, Math.ceil(left))), x, y + 1, big ? 18 : 14, '#ffffff', 'center');
-      }
-    }
-  }
-  // ring bonus sparkle
-  for (const r of st.ringFx) { const q = r.t / 1.2, x = javSX(st.ringX), y = JAV_GY[r.k]; ctx.globalAlpha = 1 - q; ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, JAV.ringR * st.cam.s * (1 + q), 9 * (1 + q * 2), 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
-  // pop-up words
-  for (const q of st.pops) {
-    const f = q.t / q.life, x = clamp(javSX(q.xm) + q.ox * (hudBig() ? 1.3 : 1), 70, W - 70), y = JAV_GY[q.k] - q.dy - 18 * Math.min(1, f * 3);
-    ctx.globalAlpha = f < 0.75 ? 1 : 1 - (f - 0.75) / 0.25;
-    bigText(q.text, x, y, q.size * (big ? 1.25 : 1), q.col, f < 0.12 ? 0.6 + f / 0.12 * 0.5 : 1.1 - Math.min(0.1, f * 0.2));
-    ctx.globalAlpha = 1;
-  }
-  // "Throw 2!" between throws
-  if (st.aphase === 'set' && live) {
-    const f = st.at / JAV.setT, lab = st.att + 1 === st.attN ? (st.attN > 1 ? 'Last throw!' : 'Throw!') : 'Throw ' + (st.att + 1) + '!';
-    ctx.globalAlpha = f < 0.8 ? 1 : 1 - (f - 0.8) / 0.2;
-    bigText(lab, W / 2, 228, big ? 56 : 46, C.gold, 0.8 + 0.3 * Math.min(1, f * 4));
-    ctx.globalAlpha = 1;
-  }
-  // key reminders (rounds 1-2, first throw, until the athlete starts running) and the aim reminder
-  const chipA = m && (m.phase === 'ready' || m.phase === 'count') ? 1 : live && st.aphase === 'go' ? 1 : 0;
-  if (chipA && m.round <= 2) for (const a of st.ath) {
-    if (st.att === 0 && (a.phase === 'ready' && !a.running)) javKeyChip(a, big);
-    else if (m.round === 1 && st.att <= 1 && a.phase === 'aim' && a.ang < 30) javKeyChip(a, big, 'Hold to aim higher, let go to throw!', true);
-  }
-  // name tags through the intro, "Round N" and 3-2-1 (the framework draws none for hidden players)
-  const tagA = G.introT > 0 || (m && (m.phase === 'intro' || m.phase === 'ready' || m.phase === 'count')) ? 1 : 0;
-  if (tagA > 0) for (const a of st.ath) {
-    const x = Math.max(32, javSX(a.x) - 12 * javS()), y = JAV_GY[a.k] - 34 * javS() - 14, cpu = javCpu(a.k), hw = cpu ? 30 : 18;
-    ctx.globalAlpha = tagA; ctx.fillStyle = PCOL[a.k]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 4, y + 7); ctx.lineTo(x + 4, y + 7); ctx.lineTo(x, y + 11); ctx.fill();
-    text(cpu ? NAMES[a.k] + ' · CPU' : NAMES[a.k], x, y - 1.5, 12, '#fff', 'center', 'body'); ctx.globalAlpha = 1;
-  }
-}
-function javHud() {
-  const st = G.mst, m = G.match; if (!st.cam || !st.ath || !m) return;
-  const big = hudBig(), sc = big ? 1.35 : 1;
-  // wind pill, top right: an arrow (→ tailwind, ← headwind) and the speed
-  {
-    const wv = st.windShow, fs = 14 * sc, h = 28 * sc, lab = (Math.abs(wv) < 0.05 ? '0.0' : Math.abs(wv).toFixed(1)) + ' m/s', word = Math.abs(wv) < 0.5 ? 'calm' : wv > 0 ? 'tail' : 'head';
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(lab).width, ww = ctx.measureText(word).width, w = tw + ww + 74 * sc, box = G.matchHudBox;
-    let y = 12; if (box && W - 14 - w < box.x1 + 6) y = box.y1 + 6;
-    const x0 = pill(W - 14, y, w, h, 'right'), cy = y + h / 2;
-    // a tiny windsock icon
-    ctx.save(); ctx.translate(x0 + 16 * sc, cy); ctx.scale(sc, sc);
-    const d = wv >= 0 ? 1 : -1, s2 = clamp(Math.abs(wv) / 6, 0, 1);
-    ctx.strokeStyle = '#d9dde8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6 * d, 9); ctx.lineTo(-6 * d, -8); ctx.stroke();
-    ctx.translate(-6 * d, -6); ctx.scale(d, 1); ctx.rotate((1 - s2) * 1.0);
-    ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(16, -2); ctx.lineTo(16, 2); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(6, -3.2, 4, 6.4);
-    ctx.restore();
-    const ax = x0 + 38 * sc, col = word === 'tail' ? '#8fe3b0' : word === 'head' ? '#ffb38a' : C.paper;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5 * sc; ctx.lineCap = 'round';
-    if (word !== 'calm') { ctx.beginPath(); ctx.moveTo(ax - d * 7 * sc, cy); ctx.lineTo(ax + d * 4 * sc, cy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax + d * 9 * sc, cy); ctx.lineTo(ax + d * 2 * sc, cy - 5 * sc); ctx.lineTo(ax + d * 2 * sc, cy + 5 * sc); ctx.closePath(); ctx.fill(); }
-    else { circle(ax, cy, 3 * sc); ctx.fill(); }
-    ctx.lineCap = 'butt';
-    text(lab, ax + 14 * sc, cy + 0.5, fs, '#ffffff', 'left', 'body');
-    text(word, ax + 14 * sc + tw + 6 * sc, cy + 0.5, fs * 0.86, col, 'left', 'body');
-  }
-  // twist pill under the level pill (not in the plain round)
-  if (st.twist && st.twist !== 'calm') {
-    const tw = JAV_TWISTS[st.twist], fs = big ? 20 : 13, h = big ? 36 : 26, y0 = 46;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const name = st.twist === 'ring' ? tw.name + ' at ' + st.ringX + ' m' : tw.name;   // (the ring is off screen during the run-up)
-    const w = ctx.measureText(name).width + (big ? 36 : 28); pill(14, y0, w, h); text(name, 14 + (big ? 18 : 14), y0 + h / 2 + 0.5, fs, C.gold, 'left', 'body');
-  }
-  // throw counter under the match pill
-  if (m.phase === 'live' || m.phase === 'end') {
-    const box = G.matchHudBox, y = box ? box.y1 + 6 : 50, fs = big ? 18 : 12, h = big ? 28 : 22;
-    const lab = st.attN === 1 ? 'One throw each' : 'Throw ' + Math.min(st.att + 1, st.attN) + ' of ' + st.attN;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(lab).width + 26; pill(W / 2, y, w, h, 'center'); text(lab, W / 2, y + h / 2 + 0.5, fs, C.paper, 'center', 'body');
-  }
-  // each player's marks, bottom left (Pip) and bottom right (Bo)
-  for (const k of [0, 1]) {
-    const right = k === 1, best = st.best[k], gold = st.gold[k] >= 1;
-    const bestTxt = best == null ? 'no mark' : best.toFixed(1) + ' m';
-    const fs = 14 * sc, nfs = 16 * sc, h = 30 * sc, dotW = 18 * sc;
-    ctx.font = nfs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const nw = ctx.measureText(NAMES[k]).width;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; const bw = ctx.measureText(bestTxt).width;
-    const goldW = gold ? 24 * sc : 0, w = 14 * sc + nw + 10 * sc + bw + 12 * sc + st.attN * dotW + goldW + 10 * sc;
-    const y = H - 12 - h, x0 = pill(right ? W - 14 : 14, y, w, h, right ? 'right' : 'left'), cy = y + h / 2;
-    if (gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y, w, h, h / 2); ctx.stroke(); }
-    let x = x0 + 14 * sc;
-    text(NAMES[k], x, cy + 0.5, nfs, PCOL[k], 'left'); x += nw + 10 * sc;
-    text(bestTxt, x, cy + 0.5, fs, best == null ? '#b9b4d6' : '#ffffff', 'left', 'body'); x += bw + 12 * sc;
-    for (let i = 0; i < st.attN; i++) {
-      const mk = st.marks[k][i], dx = x + dotW / 2 + i * dotW, r = 6 * sc;
-      if (!mk) { ctx.strokeStyle = i === st.att && m.phase === 'live' ? '#ffffff' : 'rgba(246,239,223,0.4)'; ctx.lineWidth = 2; circle(dx, cy, r - 1); ctx.stroke(); }
-      else if (mk.foul) { ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2.5 * sc; ctx.beginPath(); ctx.moveTo(dx - r * 0.7, cy - r * 0.7); ctx.lineTo(dx + r * 0.7, cy + r * 0.7); ctx.moveTo(dx + r * 0.7, cy - r * 0.7); ctx.lineTo(dx - r * 0.7, cy + r * 0.7); ctx.stroke(); }
-      else { ctx.fillStyle = mk.d === best ? C.gold : PCOL[k]; circle(dx, cy, r); ctx.fill(); }
-    }
-    if (gold) { // the gold steady meter is on: a little gold meter icon
-      const gx = x + st.attN * dotW + 12 * sc;
-      ctx.fillStyle = 'rgba(255,197,61,0.3)'; circle(gx, cy, 10 * sc); ctx.fill();
-      ctx.fillStyle = C.gold; rr(gx - 3 * sc, cy - 7 * sc, 6 * sc, 14 * sc, 2); ctx.fill();
-      ctx.fillStyle = '#7a5200'; ctx.fillRect(gx - 3 * sc, cy - 1 * sc, 6 * sc, 2 * sc);
-    }
-  }
-  // the twist card, every round, while it gets ready
-  if (m.phase === 'ready' || m.phase === 'count') {
-    const tw = JAV_TWISTS[st.twist] || JAV_TWISTS.calm, nf = big ? 30 : 26, hf = big ? 19 : 14;
-    // the catch-up help is announced here too, in gold
-    const gk = st.gold[0] ? 0 : st.gold[1] ? 1 : -1, gl = gk < 0 ? '' : (st.gold[gk] >= 2 ? 'Gold meter + angle mark for ' : 'Gold steady meter for ') + NAMES[gk] + '!';
-    const ch = (big ? 78 : 60) + (gl ? (big ? 26 : 20) : 0), cy = (big ? 380 : 386) - (gl ? (big ? 16 : 10) : 0);
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const hw = Math.max(ctx.measureText(tw.hint).width, ctx.measureText(gl).width), w = Math.max(big ? 380 : 300, hw + 48), a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(W / 2 - w / 2, cy, w, ch, 16); ctx.fill();
-    if (gl) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(W / 2 - w / 2, cy, w, ch, 16); ctx.stroke(); }
-    text(tw.name, W / 2, cy + (big ? 25 : 21), nf, C.gold, 'center'); text(tw.hint, W / 2, cy + (big ? 57 : 46), hf, C.paper, 'center', 'body');
-    if (gl) text(gl, W / 2, cy + (big ? 83 : 66), hf, C.gold, 'center', 'body');
-    ctx.globalAlpha = 1;
-  }
-}
+/* ---------- paintings ---------- */
+const JV_PAL = {
+  stadium: { id: 'jw', lite: '#ffffff', mid: '#e4eefb', dark: '#a9c2e6' }, roofs: { id: 'jr', lite: '#ffe2b8', mid: '#f79a86', dark: '#a85a94' }, harbour: { id: 'jh', lite: '#ffffff', mid: '#dcf1fa', dark: '#98c8de' },
+  storm: { id: 'js', lite: '#7f86a8', mid: '#4d5478', dark: '#262a4a' }, canyon: { id: 'jc', lite: '#ffd9a0', mid: '#ff9a6a', dark: '#b8527a' },
+};
+const JV_LOOKS = {
+  stadium: { day: 1, dayCol: '#fff6e6', sun: [720, 100], sunCol: '#fff0c0', rays: 0.3, mist: 0, shadowTint: '#22386a' }, roofs: { day: 1, dayCol: '#ffe4d2', sun: [690, 300], sunCol: '#ffb066', rays: 0.3, mist: 0, shadowTint: '#4a1f50' },
+  harbour: { day: 1, dayCol: '#f2fbff', sun: [240, 90], sunCol: '#fff8dc', rays: 0.22, mist: 0, shadowTint: '#0e3a5c' }, storm: { day: 0.84, dayCol: '#c8d2ee', sun: [500, 60], sunCol: '#aab8e8', rays: 0, mist: 0.22, mistCol: '#7f8ab8', shadowTint: '#141636' }, canyon: { day: 1, dayCol: '#ffe6d0', sun: [560, 250], sunCol: '#ffc27a', rays: 0.36, mist: 0, shadowTint: '#5a1f3f' },
+};
+const JVart = {
+  javelin(c, id) { // 132 long, the tip at the right, its middle at 0, 0
+    const col = PCOL[id], g = c.createLinearGradient(0, -4, 0, 4); g.addColorStop(0, '#fff6e0'); g.addColorStop(0.45, '#e8c890'); g.addColorStop(1, '#9a6a3a'); c.strokeStyle = '#3a2434'; c.lineWidth = 1.6; c.fillStyle = g; rrOn(c, -62, -3, 112, 6, 3); c.fill(); c.stroke(); for (const [x, w] of [[-40, 11], [-22, 5], [16, 5], [28, 11]]) { c.fillStyle = col; c.fillRect(x, -3, w, 6); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x, -2.6, w, 1.8); }
+    c.fillStyle = '#4a3a44'; for (let i = 0; i < 6; i++) c.fillRect(-12 + i * 3.6, -3.4, 2.4, 6.8); const t = c.createLinearGradient(0, -5, 0, 5); t.addColorStop(0, '#ffffff'); t.addColorStop(1, '#8a9ab8'); c.fillStyle = t; c.beginPath(); c.moveTo(48, -4.6); c.quadraticCurveTo(62, -4, 74, 0); c.quadraticCurveTo(62, 4, 48, 4.6); c.closePath(); c.fill(); c.stroke();
+    for (const s of [-1, 1]) { c.fillStyle = s < 0 ? Brush.lite(col, 0.25) : Brush.dark(col, 0.15); c.beginPath(); c.moveTo(-42, s * 3); c.lineTo(-60, s * 14); c.lineTo(-72, s * 13); c.lineTo(-62, s * 3); c.closePath(); c.fill(); c.stroke(); }
+  },
+  tree(c, w, h, i) { Brush.tree(c, w / 2, h, h * 0.99, { leaf: ['#5fae4c', '#7cbc4a', '#3f9a5a'][i % 3] }, i + 3, 'oak'); },
+  score(c, w, h) { for (const x of [26, w - 26]) Brush.beam(c, x, h, x, 90, 14, '#7d8aa8', x); for (let i = 0; i < 3; i++) Brush.beam(c, 26, h - 20 - i * 60, w - 26, h - 70 - i * 60, 6, '#5f6c8c', i); c.fillStyle = '#26304e'; rrOn(c, 0, 0, w, 120, 8); c.fill(); c.strokeStyle = '#ffc53d'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#ffd76a'; c.font = '34px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.fillText('SUMMER GAMES', w / 2, 44, w - 30); for (let i = 0; i < 5; i++) GAMES.star5(c, w / 2 + (i - 2) * 38, 82, 14, i & 1 ? '#ff8fa0' : '#8fd8ff'); for (let i = 0; i < 13; i++) { c.fillStyle = '#fff6d0'; circleOn(c, 12 + i * (w - 24) / 12, 7, 2.6); c.fill(); } },
+  house(c, w, h, i) { // a town house: a flat roof to skid on, and what stands on it
+    const R = Brush.rng(i * 7 + 5), col = ['#b8604e', '#8a6aa0', '#c98a5c', '#6a7aa8', '#a85a72', '#d0a070', '#7a8a78'][i % 7]; Brush.stones(c, 0, 14, w, h - 14, col, i + 3, { row: 15 }); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(30,14,60,0.45)'); g.addColorStop(0.7, 'rgba(30,14,60,0.05)'); g.addColorStop(1, 'rgba(255,190,120,0.25)'); c.fillStyle = g; c.fillRect(0, 14, w, h);
+    const nx = Math.floor(w / 58), ny = Math.floor((h - 30) / 62); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = (x + 0.5) * w / nx - 14, Y = 38 + y * 62, on = R() < 0.3; c.fillStyle = Brush.lite(col, 0.4); c.fillRect(X - 4, Y - 4, 36, 45); c.fillStyle = on ? '#ffd98a' : '#3a3a66'; c.fillRect(X, Y, 28, 36); c.fillStyle = on ? 'rgba(120,60,40,0.5)' : 'rgba(255,190,150,0.22)'; if (on) c.fillRect(X, Y, 8, 36); else { c.beginPath(); c.moveTo(X + 4, Y + 36); c.lineTo(X + 18, Y); c.lineTo(X + 26, Y); c.lineTo(X + 12, Y + 36); c.fill(); } c.fillStyle = Brush.lite(col, 0.5); c.fillRect(X + 13, Y, 2, 36); c.fillRect(X, Y + 17, 28, 2); c.fillRect(X - 6, Y + 38, 40, 4); if (R() < 0.3) for (let k = 0; k < 5; k++) { c.fillStyle = ['#ff8fa8', '#7cc05a', '#ffd76a'][k % 3]; circleOn(c, X + k * 7, Y + 35, 4.4); c.fill(); } }
+    c.fillStyle = Brush.lite(col, 0.28); c.fillRect(-6, 0, w + 12, 16); c.fillStyle = 'rgba(255,220,170,0.6)'; c.fillRect(-6, 0, w + 12, 3); c.fillStyle = 'rgba(20,10,40,0.35)'; c.fillRect(-6, 13, w + 12, 4); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(20,10,40,0.22)'; c.fillRect(x, 5, 2, 8); }
+  },
+  rooftop(c, i, w) { // stands on the roof, baseline 0: passes behind the riders
+    const R = Brush.rng(i + 40); const k = i % 4; if (k === 0) { const x = w * 0.3; for (const d of [-22, 22]) Brush.beam(c, x + d, 0, x + d * 0.8, -48, 6, '#6b4a36', d); Brush.boards(c, x - 30, -104, 60, 58, '#a06a44', i, { up: true, row: 10 }); c.fillStyle = '#b8503f'; c.beginPath(); c.moveTo(x - 37, -103); c.lineTo(x, -136); c.lineTo(x + 37, -103); c.fill(); } else if (k === 1) { const x = w * 0.62 + 65; Brush.stones(c, x - 24, -74, 48, 76, '#a85a4a', i, { row: 11 }); c.fillStyle = '#5a3a4a'; c.fillRect(x - 28, -80, 56, 9); c.fillStyle = '#c98a5c'; rrOn(c, x - 13, -96, 12, 18, 3); c.fill(); rrOn(c, x + 2, -96, 12, 18, 3); c.fill(); } else if (k === 2) { for (let j = 0; j < 5; j++) { const x = 30 + j * 34; Brush.crate(c, x, 0, 24, {}, j + i); Brush.bush(c, x, -20, 24, { leaf: ['#5fae4c', '#7cbc4a'][j & 1], berry: '#ff8f6a' }, j + i); } } else { const x = w * 0.4; c.fillStyle = '#7f8ab0'; rrOn(c, x, -40, 74, 42, 4); c.fill(); c.fillStyle = '#4b5480'; circleOn(c, x + 37, -19, 15); c.fill(); c.strokeStyle = '#a8b4d8'; c.lineWidth = 3; for (let j = 0; j < 4; j++) { const a = j * 0.785; c.beginPath(); c.moveTo(x + 37 - Math.cos(a) * 13, -19 - Math.sin(a) * 13); c.lineTo(x + 37 + Math.cos(a) * 13, -19 + Math.sin(a) * 13); c.stroke(); } c.strokeStyle = '#5a5070'; c.beginPath(); c.moveTo(x + 120, 0); c.lineTo(x + 120, -86); c.moveTo(x + 104, -76); c.lineTo(x + 136, -76); c.moveTo(x + 108, -62); c.lineTo(x + 132, -62); c.stroke(); }
+  },
+  tug(c, w, h, i) { const B = h; c.fillStyle = '#e8ecf6'; rrOn(c, w * 0.3, 26, w * 0.34, 62, 6); c.fill(); c.fillStyle = '#c9d4e8'; c.fillRect(w * 0.28, 24, w * 0.38, 8); for (let j = 0; j < 3; j++) { c.fillStyle = '#2f5a8a'; rrOn(c, w * 0.33 + j * w * 0.1, 42, w * 0.07, 22, 4); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(w * 0.34 + j * w * 0.1, 44, 4, 18); } c.fillStyle = '#e2574c'; c.fillRect(w * 0.7, 0, 34, 86); c.fillStyle = '#26304e'; c.fillRect(w * 0.7, 0, 34, 14); c.fillStyle = '#fff'; c.fillRect(w * 0.7, 26, 34, 8); const g = c.createLinearGradient(0, 80, 0, B + 20); g.addColorStop(0, i & 1 ? '#3fa07a' : '#e08a3a'); g.addColorStop(1, i & 1 ? '#1c5a50' : '#8a4024'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 74); c.lineTo(w, 66); c.quadraticCurveTo(w - 8, B, w - 40, B + 22); c.lineTo(34, B + 22); c.quadraticCurveTo(6, B - 10, 0, 74); c.fill(); c.fillStyle = '#fff4dc'; c.fillRect(4, 82, w - 12, 6); c.fillStyle = '#26202c'; for (let j = 0; j < 7; j++) { circleOn(c, 40 + j * (w - 90) / 6, 104, 12); c.fill(); c.fillStyle = '#6a5a5c'; circleOn(c, 40 + j * (w - 90) / 6, 104, 5); c.fill(); c.fillStyle = '#26202c'; } },
+  cargo(c, w, h, i) { const R = Brush.rng(i + 3), cols = ['#e2574c', '#3f8fd0', '#ffb93d', '#4fa878', '#b86fd0', '#e8ecf6']; for (let y = 0; y < 4; y++) for (let x = 0; x < 7; x++) { const X = 40 + x * (w - 150) / 7, Y = y * 30, cw = (w - 150) / 7 - 3, col = R.pick(cols); const g = c.createLinearGradient(0, Y, 0, Y + 28); g.addColorStop(0, Brush.lite(col, 0.2)); g.addColorStop(1, Brush.dark(col, 0.25)); c.fillStyle = g; c.fillRect(X, Y, cw, 28); c.fillStyle = 'rgba(20,16,50,0.2)'; for (let k = 4; k < cw; k += 7) c.fillRect(X + k, Y + 3, 2.4, 22); c.strokeStyle = 'rgba(20,16,50,0.5)'; c.lineWidth = 1.2; c.strokeRect(X, Y, cw, 28); } c.fillStyle = '#eef2fa'; c.fillRect(w - 108, 4, 78, h - 80); c.fillStyle = '#c4d0e6'; c.fillRect(w - 114, 0, 90, 9); c.fillStyle = '#2f5a8a'; for (let k = 0; k < 4; k++) { c.fillRect(w - 98 + k * 17, 18, 12, 13); c.fillRect(w - 98 + k * 17, 46, 12, 13); } c.fillStyle = '#e2574c'; c.fillRect(w - 60, -26, 26, 30); const T = 120, g = c.createLinearGradient(0, T, 0, h + 24); g.addColorStop(0, '#2f4a80'); g.addColorStop(0.55, '#223766'); g.addColorStop(0.56, '#c4483f'); g.addColorStop(1, '#7a2a30'); c.fillStyle = g; c.beginPath(); c.moveTo(0, T - 16); c.lineTo(w, T - 4); c.quadraticCurveTo(w - 4, h, w - 34, h + 24); c.lineTo(30, h + 24); c.quadraticCurveTo(14, h - 30, 0, T - 16); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(8, T + 6, w - 20, 3); for (let k = 0; k < 9; k++) { c.fillStyle = '#ffd98a'; circleOn(c, 60 + k * (w - 160) / 8, T + 34, 6); c.fill(); } },
+  light(c, w, h) { for (let i = 0; i < 6; i++) { const y0 = 76 + i * (h - 110) / 6, y1 = 76 + (i + 1) * (h - 110) / 6, a = 22 + (y0 / h) * 16, b = 22 + (y1 / h) * 16, g = c.createLinearGradient(w / 2 - 38, 0, w / 2 + 38, 0), col = i & 1 ? '#fbf6ee' : '#e2574c'; g.addColorStop(0, Brush.dark(col, 0.32)); g.addColorStop(0.65, col); g.addColorStop(1, Brush.lite(col, 0.3)); c.fillStyle = g; c.beginPath(); c.moveTo(w / 2 - a, y0); c.lineTo(w / 2 + a, y0); c.lineTo(w / 2 + b, y1 + 1); c.lineTo(w / 2 - b, y1 + 1); c.fill(); if (i % 2) { c.fillStyle = '#3a4a78'; rrOn(c, w / 2 - 6, y0 + 16, 12, 20, 6); c.fill(); } } c.fillStyle = '#3a4668'; c.fillRect(w / 2 - 34, 68, 68, 10); c.fillStyle = '#ffe9a0'; c.fillRect(w / 2 - 17, 32, 34, 38); c.strokeStyle = '#3a4668'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(w / 2 - 17 + i * 11.3, 32); c.lineTo(w / 2 - 17 + i * 11.3, 70); c.stroke(); } c.fillStyle = '#c4483f'; c.beginPath(); c.moveTo(w / 2 - 25, 33); c.quadraticCurveTo(w / 2, -6, w / 2 + 25, 33); c.fill(); Brush.rock(c, w / 2 - 26, h + 14, 70, { mid: '#7a8496', moss: '#5fae7c' }, 4); Brush.rock(c, w / 2 + 30, h + 14, 60, { mid: '#7a8496', moss: '#5fae7c' }, 7); },
+  mill(c, w, h) { Brush.stones(c, 34, 90, w - 68, h - 90, '#8f8496', 5, { row: 14 }); c.fillStyle = '#6a4a4e'; c.beginPath(); c.moveTo(22, 94); c.lineTo(w / 2, 22); c.lineTo(w - 22, 94); c.fill(); c.fillStyle = '#ffd98a'; rrOn(c, w / 2 - 12, 120, 24, 30, 12); c.fill(); rrOn(c, w / 2 - 16, h - 56, 32, 56, 8); c.fillStyle = '#4a3440'; c.fill(); },
+  sails(c) { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * 1.5708); Brush.beam(c, 0, 0, 0, -150, 7, '#7a5a44', i); c.fillStyle = '#e8dcc8'; c.fillRect(4, -146, 34, 110); c.strokeStyle = '#7a5a44'; c.lineWidth = 2; for (let k = 0; k < 6; k++) { c.beginPath(); c.moveTo(4, -146 + k * 22); c.lineTo(38, -146 + k * 22); c.stroke(); } c.strokeRect(4, -146, 34, 110); c.restore(); } c.fillStyle = '#5a4038'; circleOn(c, 0, 0, 10); c.fill(); },
+  barn(c, w, h) { Brush.boards(c, 10, 70, w - 20, h - 70, '#a84a3f', 4, { up: true, row: 16 }); c.fillStyle = '#5a4a5a'; c.beginPath(); c.moveTo(-8, 76); c.lineTo(34, 16); c.lineTo(w / 2, 0); c.lineTo(w - 34, 16); c.lineTo(w + 8, 76); c.closePath(); c.fill(); c.fillStyle = 'rgba(200,210,255,0.25)'; c.beginPath(); c.moveTo(34, 16); c.lineTo(w / 2, 0); c.lineTo(w - 34, 16); c.lineTo(w - 38, 22); c.lineTo(w / 2, 7); c.lineTo(38, 22); c.fill(); c.fillStyle = '#f0e6d8'; c.fillRect(w / 2 - 44, h - 88, 88, 88); c.fillStyle = '#8a3830'; c.fillRect(w / 2 - 38, h - 82, 76, 82); c.strokeStyle = '#f0e6d8'; c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2 - 38, h - 82); c.lineTo(w / 2 + 38, h); c.moveTo(w / 2 + 38, h - 82); c.lineTo(w / 2 - 38, h); c.stroke(); c.fillStyle = '#ffd98a'; rrOn(c, w / 2 - 14, 34, 28, 26, 5); c.fill(); },
+  rock(c, w, h, i, arch) { // a mesa or a pillar: bands of red stone, a flat top. arch: hangs from above, its underside at h
+    const R = Brush.rng(i * 11 + 7), e = (y, s) => Math.sin(y * 0.05 + i * 2 + s) * 7 + Math.sin(y * 0.13 + s * 3) * 4; c.beginPath(); if (arch) { c.moveTo(0, 0); for (let y = 0; y <= h - 30; y += 10) c.lineTo(8 + e(y, 0), y); c.quadraticCurveTo(w * 0.2, h, w / 2, h + 2); c.quadraticCurveTo(w * 0.8, h, w - 8, h - 30); for (let y = h - 30; y >= 0; y -= 10) c.lineTo(w - 8 + e(y, 2), y); } else { c.moveTo(4, 5); c.quadraticCurveTo(w / 2, -4, w - 4, 5); for (let y = 10; y <= h + 6; y += 10) c.lineTo(w - 6 + e(y, 2) + y * 0.03, y); for (let y = h + 6; y >= 10; y -= 10) c.lineTo(6 + e(y, 0) - y * 0.03, y); } c.closePath(); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#7a3048'); g.addColorStop(0.55, '#c85c48'); g.addColorStop(1, '#ffa060'); c.fillStyle = g; c.fill(); c.save(); c.clip(); for (let y = 0; y < h + 10; y += R(14, 30)) { c.fillStyle = R() < 0.5 ? 'rgba(90,24,60,' + R(0.12, 0.3) + ')' : 'rgba(255,200,140,' + R(0.12, 0.28) + ')'; c.beginPath(); c.moveTo(-10, y); for (let x = -10; x <= w + 10; x += 24) c.lineTo(x, y + Math.sin(x * 0.03 + y) * 3); const q = R(4, 12); for (let x = w + 10; x >= -10; x -= 24) c.lineTo(x, y + q + Math.sin(x * 0.03 + y) * 3); c.fill(); } for (let k = 0; k < w / 26; k++) { const x = R(0, w), y = R(0, h); c.strokeStyle = 'rgba(70,16,50,0.35)'; c.lineWidth = R(1.5, 3); c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(-10, 10), y + R(30, 80)); c.stroke(); } c.restore(); c.strokeStyle = 'rgba(70,16,50,0.6)'; c.lineWidth = 2; c.stroke();
+    if (!arch) { c.strokeStyle = '#ffd9a0'; c.lineWidth = 3; c.beginPath(); c.moveTo(6, 6); c.quadraticCurveTo(w / 2, -3, w - 6, 6); c.stroke(); for (let k = 0; k < w / 60; k++) { const x = R(20, w - 20); Brush.grass(c, x - 12, x + 12, () => 3, 10, ['#b8a84a', '#8a9a4a', '#d8c86a'], k + i); } } else for (let k = 0; k < 6; k++) { const x = R(w * 0.2, w * 0.8); c.strokeStyle = ['#6a9a4a', '#8ab85a'][k & 1]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h - 12); c.quadraticCurveTo(x + R(-9, 9), h + 12, x + R(-7, 7), h + R(16, 40)); c.stroke(); }
+  },
+  cactus(c, x, y, s) { c.lineCap = 'round'; for (const [col, k] of [['#2f5a40', 1], ['#4f8a54', 0.72]]) { c.strokeStyle = col; c.lineWidth = s * 0.2 * k; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - s); c.moveTo(x, y - s * 0.4); c.lineTo(x - s * 0.3, y - s * 0.42); c.lineTo(x - s * 0.3, y - s * 0.72); c.moveTo(x, y - s * 0.55); c.lineTo(x + s * 0.28, y - s * 0.57); c.lineTo(x + s * 0.28, y - s * 0.86); c.stroke(); } c.fillStyle = '#ff8fb0'; circleOn(c, x, y - s * 1.08, s * 0.07); c.fill(); },
+  target(c, w, h) { for (const x of [w - 30, w - 6]) Brush.beam(c, x, 0, x, h, 14, '#8a5a35', x); for (let y = 40; y < h; y += 90) Brush.beam(c, w - 34, y, w, y + 50, 7, '#6b4426', y); for (const [cy, r] of [[h * 0.2, 118], [h * 0.52, 118], [h * 0.84, 118]]) { for (const [k, col] of [[1, '#c98a1a'], [0.95, '#ffcb3d'], [0.72, '#fff6e0'], [0.5, '#ff7a5c'], [0.28, '#ffcb3d'], [0.1, '#fff6e0']]) { c.fillStyle = col; c.beginPath(); c.ellipse(w - 56, cy, r * k * 0.36, r * k, 0, 0, 6.3); c.fill(); } c.strokeStyle = '#6b3a14'; c.lineWidth = 3; c.beginPath(); c.ellipse(w - 56, cy, r * 0.36, r, 0, 0, 6.3); c.stroke(); } },
+  globe(c, i) { const cols = [['#ff7f6a', '#ffd76a'], ['#6fb0ff', '#ffffff'], ['#b58fff', '#ffe08a']][i % 3]; c.save(); c.beginPath(); c.moveTo(0, 96); c.bezierCurveTo(-24, 74, -76, 50, -76, 0); c.bezierCurveTo(-76, -100, 76, -100, 76, 0); c.bezierCurveTo(76, 50, 24, 74, 0, 96); c.clip(); c.fillStyle = cols[0]; c.fillRect(-90, -110, 180, 220); for (let k = -4; k <= 4; k++) { c.fillStyle = cols[(k + 8) & 1]; c.beginPath(); c.ellipse(0, 6, Math.abs(k) * 17 + 9, 104, 0, k < 0 ? 1.57 : -1.57, k < 0 ? 4.71 : 1.57); if (k) { c.ellipse(0, 6, Math.max(0.1, Math.abs(k) * 17 - 9), 104, 0, k < 0 ? 4.71 : 1.57, k < 0 ? 1.57 : -1.57, true); } c.fill(); } const g = c.createRadialGradient(26, -34, 8, 0, 0, 100); g.addColorStop(0, 'rgba(255,255,255,0.6)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,20,80,0.45)'); c.fillStyle = g; c.fillRect(-90, -100, 180, 210); c.restore(); c.strokeStyle = '#6b4a36'; c.lineWidth = 1.6; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 16, 84); c.lineTo(s * 11, 112); c.stroke(); } Brush.boards(c, -13, 110, 26, 20, '#c98b4e', 3, { row: 6 }); },
+  kite(c, i) { const col = ['#ff7f48', '#4f9fe8', '#ffd447', '#e86fa8'][i % 4]; c.strokeStyle = '#4a2a44'; c.lineWidth = 2; const P = [[0, -38], [28, -4], [0, 42], [-28, -4]]; for (let k = 0; k < 4; k++) { c.fillStyle = [Brush.lite(col, 0.3), col, Brush.dark(col, 0.18), Brush.lite(col, 0.12)][k]; c.beginPath(); c.moveTo(0, -4); c.lineTo(...P[k]); c.lineTo(...P[(k + 1) & 3]); c.closePath(); c.fill(); } c.beginPath(); P.forEach(p => c.lineTo(...p)); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(0, -38); c.lineTo(0, 42); c.moveTo(-28, -4); c.lineTo(28, -4); c.stroke(); c.fillStyle = '#20182c'; circleOn(c, -9, -10, 3); c.fill(); circleOn(c, 9, -10, 3); c.fill(); c.beginPath(); c.arc(0, 2, 7, 0.2, 2.94); c.stroke(); },
+  feather(c, id) { c.save(); c.rotate(0.6); c.fillStyle = '#8fd8f4'; c.strokeStyle = '#2f6a9a'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, 20); c.bezierCurveTo(-16, 8, -13, -16, 2, -24); c.bezierCurveTo(14, -10, 12, 10, 0, 20); c.fill(); c.stroke(); c.fillStyle = '#e2f8ff'; c.beginPath(); c.moveTo(1, 14); c.bezierCurveTo(9, 4, 9, -10, 3, -19); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, 26); c.quadraticCurveTo(2, 0, 2, -20); c.stroke(); c.restore(); },
+};
 
-Sfx.extra.javelinStep = function (p) { this.tone(170 * p, 0.035, 'triangle', 0.03, 120 * p); };
-Sfx.extra.javelinAim = function (p) { this.tone(520 * p, 0.09, 'triangle', 0.035, 820 * p); };
-Sfx.extra.javelinWhoosh = function (p) { this.tone(260 * p, 0.38, 'sawtooth', 0.022, 980 * p); this.tone(1400 * p, 0.3, 'sine', 0.018, 420 * p, 0.05); };
-Sfx.extra.javelinThunk = function (p) { this.tone(120 * p, 0.14, 'square', 0.06, 55 * p); this.tone(460 * p, 0.06, 'triangle', 0.04, 220 * p); this.tone(300 * p, 0.16, 'triangle', 0.02, 330 * p, 0.06); };
-Sfx.extra.javelinWhistle = function () { for (let i = 0; i < 6; i++) this.tone(i % 2 ? 2350 : 2100, 0.06, 'square', 0.022, null, i * 0.055); this.tone(2250, 0.28, 'square', 0.022, 2150, 0.33); };
-Sfx.extra.javelinPerfect = function (p) { [1319, 1760, 2093].forEach((f, i) => this.tone(f * p, 0.09, 'triangle', 0.04, null, i * 0.05)); };
-Sfx.extra.javelinCheer = function () { [392, 494, 587, 659, 523].forEach((f, i) => this.tone(f, 0.45, 'sawtooth', 0.008, f * 1.35, i * 0.04)); this.tone(880, 0.3, 'triangle', 0.02, 1175, 0.2); };
-Sfx.extra.javelinGold = function (p) { [784, 1046, 1318].forEach((f, i) => this.tone(f * p, 0.12, 'triangle', 0.045, null, i * 0.08)); };
-Sfx.extra.javelinRing = function (p) { [988, 1319, 1760, 2349].forEach((f, i) => this.tone(f * p, 0.09, 'triangle', 0.04, null, 0.1 + i * 0.05)); };
-Sfx.extra.javelinTick = function (p) { this.tone(1100 * p, 0.04, 'square', 0.025); };
-Sfx.extra.javelinSet = function () { this.tone(660, 0.09, 'triangle', 0.04); };
-Sfx.extra.javelinGo = function () { this.tone(2200, 0.12, 'square', 0.025, 2350); };
-/* ===== end of 11-4 Javelin Throw ===== */
+Object.assign(MODES.javelin, {
+  backdrop() {
+    const st = G.mst, id = st.id, t = reduceMotion ? 0 : st.T; if (st.look !== id) { st.look = id; Lumen.look(JV_LOOKS[id]); } if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const cy = JV.G - 150, pal = JV_PAL[id];
+    if (id === 'stadium') {
+      GAMES.sky('jv0', [[0, '#4f9fe8'], [0.45, '#9fd4f8'], [0.75, '#ffeccc'], [1, '#ffe0b0']], { sun: [720, 100, 34, '#ffe9a8'], seed: 3 }); GAMES.clouds(pal, 6, 60, 250, 0.05, 420, 0.95, t, { cy, seed: 5 });
+      GAMES.strip('jvHills', { par: 0.07, w: 1500, h: 300, y: 120, vy: 0.14, cy, seed: 3, below: '#8fc0b0' }, (c, w, h) => { Brush.range(c, w, h, { base: 190, amp: 110, n: 4, col: '#8ab4d0', lite: '#c8e0ea', dark: '#6a98bc', snow: '#ffffff', seed: 8 }); const f = Brush.ridge(5, w, 220, 40, 3); Brush.hill(c, w, h, f, { top: '#9ad0a0', bot: '#8fc0b0', rim: '#c8eab0', tex: 'field', seed: 4 }); });
+      GAMES.strip('jvTown', { par: 0.16, w: 1700, h: 270, y: 178, vy: 0.26, cy, seed: 6, below: '#7fb86a' }, (c, w, h, R, p) => { GAMES.city(c, w, 210, R, p, { col: '#b8c4dc', min: 40, max: 150, k: 0.12, lit: ['#ffffff', '#e8f4ff'], haze: '#cfe8e0', n: 24 }); const f = Brush.ridge(9, w, 206, 26, 3); Brush.hill(c, w, h, f, { top: '#8fca6a', bot: '#7fb86a', rim: '#c8ea8a', tex: 'grass', seed: 5 }); for (let i = 0; i < 40; i++) { const x = R(0, w), s = R(30, 62), q = i; p(x, 40, X => Brush.tree(c, X, f(x) + 8, s, { leaf: ['#5fae4c', '#7cbc4a', '#4a9a58', '#e8a84a'][q & 3] }, q, ['oak', 'poplar', 'birch', 'pine'][(q >> 2) & 3])); } });
+      if (Cam.cx < 5200) { const [X, Y, z] = GAMES.far(JV.X0 - 900, JV.G - 430, 0.62), s = z * 0.86; if (X + 2300 * s > 0) { ctx.save(); ctx.translate(X, Y); ctx.scale(s, s); GAMES.crowd('jvStand', 0, 0, 2300, 440, st.T, st.cheer, (c, up) => { c.fillStyle = '#5a6690'; c.fillRect(0, 50, 2300, 400); Brush.boards(c, 0, 36, 2300, 16, '#e8ecf6', 3, { row: 16 }); for (let i = 0; i < 14; i++) GAMES.bunting(c, i * 164, 36, (i + 1) * 164, 36, 13, ['#ff7f48', '#ffd447', '#639cff', '#f4f1ea', '#5fb56b'], 9); GAMES.stand(c, 0, 56, 2300, { rows: 11, rh: 30, s: 1.15, up, seed: 9, step: '#6f7cac' }); c.fillStyle = '#3f4c78'; c.fillRect(0, 386, 2300, 56); for (let i = 0; i < 18; i++) { c.fillStyle = ['#ff7f48', '#ffd447', '#4f86d8', '#5fb56b'][i & 3]; rrOn(c, i * 128 + 6, 392, 116, 40, 5); c.fill(); for (let j = 0; j < 3; j++) GAMES.star5(c, i * 128 + 36 + j * 28, 412, 9, 'rgba(255,255,255,0.85)'); } }, 0.8); ctx.restore(); const y1 = Y + 440 * s; if (y1 < H) { ctx.fillStyle = '#7fb86a'; ctx.fillRect(0, y1 - 1, W, H); } } }
+      GAMES.strip('jvPark', { par: 0.55, w: 1800, h: 230, y: 268, vy: 0.62, cy, seed: 16, below: '#5fa04a', x: 900 }, (c, w, h, R, p) => { const f = Brush.ridge(3, w, 160, 26, 3); Brush.hill(c, w, h, f, { top: '#78bc52', bot: '#5fa04a', rim: '#b8e070', tex: 'grass', seed: 7 }); for (let i = 0; i < 13; i++) { const x = R(0, w), s = R(80, 150), q = i; p(x, 90, X => Brush.tree(c, X, f(x) + 12, s, { leaf: ['#4f9f45', '#6fb84a', '#f0a8c0'][q % 3] }, q + 30, ['oak', 'birch', 'blossom'][q % 3])); } for (let i = 0; i < 4; i++) { const x = (i + 0.5) * w / 4, q = i; p(x, 60, X => Brush.tent(c, X, f(x) + 16, 60, { mid: ['#e2574c', '#4f86d8', '#f0b53d', '#5fb56b'][q] }, q)); } Brush.flowers(c, 0, w, x => f(x) + 14, ['#ffffff', '#ffd447', '#ff9ab0'], 4, 30); });
+    } else if (id === 'roofs') {
+      GAMES.sky('jv1', [[0, '#453a8c'], [0.35, '#a8589c'], [0.62, '#ff8a72'], [0.82, '#ffc47a'], [1, '#ffe4a4']], { sun: [690, 306, 52, '#ffd98a'], streaks: 14, seed: 6 }); GAMES.clouds(pal, 7, 50, 280, 0.05, 460, 0.9, t, { cy, seed: 9 });
+      GAMES.strip('jvR0', { par: 0.08, w: 1500, h: 360, y: 96, vy: 0.14, cy, seed: 13, below: '#c86a84' }, (c, w, h, R, p) => GAMES.city(c, w, h, R, p, { col: '#c0709a', min: 80, max: 220, k: 0.2, haze: '#ff9a84', n: 28 })); GAMES.strip('jvR1', { par: 0.2, w: 1700, h: 380, y: 130, vy: 0.3, cy, seed: 23, below: '#7a4078' }, (c, w, h, R, p) => GAMES.city(c, w, h, R, p, { col: '#7a4486', min: 90, max: 260, k: 0.26, haze: '#b85a84', n: 25 })); GAMES.strip('jvR2', { par: 0.45, w: 1900, h: 400, y: 196, vy: 0.55, cy, seed: 33, below: '#3f2a5c' }, (c, w, h, R, p) => GAMES.city(c, w, h, R, p, { col: '#4a3370', min: 70, max: 240, k: 0.27, haze: '#6a3a70', n: 21 }));
+    } else if (id === 'harbour') {
+      GAMES.sky('jv2', [[0, '#2f8fd8'], [0.5, '#7fd0f4'], [0.8, '#e2f8f4'], [1, '#fff4d8']], { sun: [240, 90, 34, '#fff0b8'], seed: 9 }); GAMES.clouds(pal, 7, 60, 290, 0.05, 470, 0.95, t, { cy, seed: 12 });
+      GAMES.strip('jvIsles', { par: 0.08, w: 1500, h: 260, y: 152, vy: 0.14, cy, seed: 5, below: '#4fb8d8' }, (c, w, h, R, p) => { Brush.range(c, w, h, { base: 200, amp: 100, n: 4, col: '#7fb8c8', lite: '#c8ecec', dark: '#5f9cb8', seed: 12 }); const f = Brush.ridge(7, w, 214, 34, 4); Brush.hill(c, w, h, f, { top: '#8fd0a0', bot: '#5fa890', rim: '#d8f4b0', tex: 'grass', seed: 3 }); for (let i = 0; i < 16; i++) { const x = R(0, w), q = i; p(x, 30, X => Brush.house(c, X, f(x) + 6, 30, { wall: ['#fff4e4', '#ffd9c0', '#cfe8ff'][q % 3], roof: ['#e2574c', '#4f86d8', '#f0a03d'][q % 3] }, q)); } c.fillStyle = '#4fb8d8'; c.fillRect(0, 236, w, 24); });
+      const y0 = GAMES.far(0, JV.G, 0.35)[1]; GAMES.strip('jvFleet', { par: 0.35, w: 1900, h: 170, y: 244, vy: 0.4, cy, seed: 9, below: '#2f9ccc' }, (c, w, h, R, p) => { const g = c.createLinearGradient(0, 96, 0, 170); g.addColorStop(0, '#5fc4e0'); g.addColorStop(1, '#2f9ccc'); c.fillStyle = g; c.fillRect(0, 104, w, 70); for (let i = 0; i < 11; i++) { const x = (i + R(0.1, 0.9)) * w / 11, s = R(0.6, 1), k = i % 3, sd = R.int(1, 900); p(x, 80, X => MODES.dive.boat(c, X, 118, s, k, sd)); } c.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 60; i++) c.fillRect(R(0, w), R(112, 168), R(14, 50), 1.8); });
+    } else if (id === 'storm') {
+      GAMES.sky('jv3', [[0, '#1c1f3f'], [0.45, '#3a4270'], [0.75, '#6a7a98'], [1, '#a8b88a']], { seed: 9, streaks: 16 }); const fl = (Math.floor(t / 2.3) % 2 ? 0 : Math.max(0, 1 - (t % 2.3) * 5)); if (fl > 0) { ctx.fillStyle = `rgba(200,214,255,${fl * 0.35})`; ctx.fillRect(0, 0, W, H); const x = 130 + hash(Math.floor(t / 2.3), 5) % 700; ctx.strokeStyle = `rgba(240,246,255,${fl})`; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x, 90); for (let i = 1; i < 8; i++) ctx.lineTo(x + (hash(i, Math.floor(t / 2.3)) % 60 - 30), 90 + i * 34); ctx.stroke(); }
+      GAMES.clouds(pal, 8, 0, 150, 0.06, 620, 0.95, t * 3, { cy, seed: 14, v: 9 }); GAMES.strip('jvS0', { par: 0.08, w: 1500, h: 280, y: 156, vy: 0.14, cy, seed: 5, below: '#4a5a5a' }, (c, w, h) => { Brush.range(c, w, h, { base: 200, amp: 80, n: 4, col: '#4a5580', lite: '#7482a8', dark: '#343d64', seed: 15 }); const f = Brush.ridge(7, w, 214, 30, 3); Brush.hill(c, w, h, f, { top: '#5a6e64', bot: '#4a5a5a', rim: '#8a9c7a', tex: 'field', seed: 5 }); }); GAMES.clouds({ id: 'jt', lite: '#a0a8c8', mid: '#6a7298', dark: '#3a4064' }, 5, -30, 90, 0.16, 760, 0.85, t * 3, { cy, seed: 24, v: 14 });
+      GAMES.strip('jvS1', { par: 0.3, w: 1800, h: 240, y: 220, vy: 0.4, cy, seed: 8, below: '#5a6a3c' }, (c, w, h, R, p) => { const f = Brush.ridge(4, w, 130, 34, 3); Brush.hill(c, w, h, f, { top: '#a8a050', bot: '#5a6a3c', rim: '#e0d480', tex: 'field', seed: 6 }); for (let i = 0; i < 5; i++) { const x = (i + 0.4) * w / 5, q = i; p(x, 80, X => (q % 2 ? Brush.windmill(c, X, f(x) + 8, 110, {}, q) : Brush.house(c, X, f(x) + 10, 54, { wall: '#b8a898', roof: '#6a4a5a' }, q))); } for (let i = 0; i < 22; i++) { const x = R(0, w), q = i; p(x, 50, X => Brush.tree(c, X, f(x) + 8, R.int(40, 76) * 0 + 40 + (q * 13) % 40, { leaf: '#4a6a4a' }, q, ['poplar', 'oak'][q & 1])); } });
+    } else {
+      GAMES.sky('jv4', [[0, '#4a3a8c'], [0.35, '#c85a8a'], [0.62, '#ff8a5c'], [0.84, '#ffc870'], [1, '#fff0b0']], { sun: [560, 256, 60, '#ffe09a'], streaks: 16, seed: 8 }); GAMES.clouds(pal, 6, 40, 240, 0.05, 480, 0.85, t, { cy, seed: 17 });
+      for (const [i, par, y, vy, col, lite, bel] of [[0, 0.08, 120, 0.14, '#c06a8a', '#e89a92', '#b8608a'], [1, 0.2, 150, 0.3, '#a04a6c', '#e07a6a', '#8a3a60'], [2, 0.42, 200, 0.54, '#7a3050', '#d0604c', '#6a2848']]) GAMES.strip('jvC' + i, { par, w: 1700, h: 340, y, vy, cy, seed: 41 + i * 7, below: bel }, (c, w, h, R, p) => { for (let k = 0; k < 9; k++) { const x = (k + R(0, 0.8)) * w / 9, bw = R(90, 260), bh = R(70, 250), sd = R.int(1, 999); p(x, bw, X => { const Q = Brush.rng(sd), g = c.createLinearGradient(X - bw / 2, 0, X + bw / 2, 0); g.addColorStop(0, Brush.dark(col, 0.25)); g.addColorStop(0.6, col); g.addColorStop(1, lite); c.fillStyle = g; c.beginPath(); c.moveTo(X - bw * 0.62, h); c.lineTo(X - bw * 0.5, h - bh * 0.4); c.lineTo(X - bw * 0.42, h - bh * 0.45); c.lineTo(X - bw * 0.38, h - bh); c.lineTo(X + bw * 0.36, h - bh - 4); c.lineTo(X + bw * 0.4, h - bh * 0.5); c.lineTo(X + bw * 0.5, h - bh * 0.44); c.lineTo(X + bw * 0.62, h); c.fill(); c.save(); c.clip(); for (let y = h - bh; y < h; y += Q(12, 26)) { c.fillStyle = Q() < 0.5 ? 'rgba(80,16,60,0.18)' : 'rgba(255,210,150,0.16)'; c.fillRect(X - bw, y, bw * 2, Q(4, 10)); } c.restore(); }); } const g = c.createLinearGradient(0, h - 50, 0, h); g.addColorStop(0, Brush.a(bel, 0)); g.addColorStop(1, bel); c.fillStyle = g; c.fillRect(0, h - 50, w, 50); });
+    }
+    return true;
+  },
+  see(x, m = 220) { return x > Cam.x - m && x < Cam.x + W / Cam.z + m; },
+  ground(st, t) {
+    const G0 = JV.G, id = st.id, L = JV.X0, x0 = 0, x1 = JV.len;
+    if (id === 'harbour') {
+      const X0 = Cam.x, X1 = Cam.x + W / Cam.z, f = x => G0 + Math.sin(x * 0.018 + t * 1.7) * 4 + Math.sin(x * 0.043 - t * 2.4) * 2.5; const g = ctx.createLinearGradient(0, G0 - 6, 0, G0 + 110); g.addColorStop(0, '#4fc8e0'); g.addColorStop(0.3, '#2a94c4'); g.addColorStop(1, '#145a90'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X0, G0 + 160); for (let x = X0; x <= X1 + 12; x += 12) ctx.lineTo(x, f(x)); ctx.lineTo(X1 + 12, G0 + 160); ctx.closePath(); ctx.fill(); for (let j = 0; j < 4; j++) { ctx.strokeStyle = `rgba(220,250,255,${0.5 - j * 0.1})`; ctx.lineWidth = 2.4; ctx.setLineDash([50 + j * 20, 60 + j * 30]); ctx.lineDashOffset = -t * 30 * (j & 1 ? 1 : -1) + X0 % 1; ctx.beginPath(); for (let x = Math.floor(X0 / 20) * 20; x <= X1 + 20; x += 20) ctx.lineTo(x, f(x + j * 90) + 12 + j * 17); ctx.stroke(); } ctx.setLineDash([]); ctx.beginPath(); for (let x = X0; x <= X1 + 12; x += 12) ctx.lineTo(x, f(x)); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+      GAMES.band('jvPier', G0 - 14, 300, 120, 0, L + 10, (c, w, h) => { for (const x of [40, 190]) Brush.beam(c, x, 20, x, 120, 18, '#6b4a3a', x); Brush.boards(c, 0, 4, w, 26, '#b8825a', 3, { row: 26 }); c.fillStyle = '#e8c08a'; c.fillRect(0, 4, w, 3); }); return;
+    }
+    const D = { stadium: ['#78c04a', '#5a9a3c', '#a8e060', '#3f7a34'], roofs: ['#5a4a70', '#3a2f54', '#8a749c', '#2a2040'], storm: ['#8a9048', '#5a6636', '#c8c070', '#3a4428'], canyon: ['#d8784a', '#a84a48', '#ffb070', '#7a3048'] }[id];
+    GAMES.band('jvGr' + id, G0 - 34, 1600, 190, x0, x1, (c, w, h, R, p) => {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, D[0]); g.addColorStop(0.35, D[0]); g.addColorStop(1, D[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      if (id === 'stadium') { for (let i = 0; i < 8; i++) { c.fillStyle = i & 1 ? 'rgba(255,255,255,0.09)' : 'rgba(20,60,20,0.1)'; c.beginPath(); c.moveTo(i * 200, 0); c.lineTo(i * 200 + 200, 0); c.lineTo(i * 200 + 140, h); c.lineTo(i * 200 - 60, h); c.fill(); if (i === 7) { c.save(); c.translate(-w, 0); c.fill(); c.restore(); } } Brush.grass(c, 0, w, () => 3, 9, ['#a8e060', '#6ab044', '#c8f080'], 5); Brush.grass(c, 0, w, () => 70, 13, ['#8fd050', '#5a9a3c', '#b8e870'], 6); Brush.flowers(c, 0, w, () => 60, ['#ffffff', '#ffe070'], 5, 46); }
+      else if (id === 'roofs') { c.fillStyle = D[2]; c.fillRect(0, 0, w, 12); c.fillStyle = D[3]; c.fillRect(0, 12, w, 4); for (let x = 0; x < w; x += 40) { c.fillStyle = 'rgba(30,20,50,0.4)'; c.fillRect(x, 0, 1.5, 12); } c.fillStyle = '#ffd98a'; for (let x = 20; x < w; x += 160) c.fillRect(x, 74, 80, 5); for (let i = 0; i < 9; i++) { const x = (i + 0.5) * w / 9, col = R.pick(['#e2574c', '#4f86d8', '#f0b53d', '#e8ecf6', '#5fb56b']); if (i % 2) { c.fillStyle = col; rrOn(c, x - 36, 24, 72, 22, 7); c.fill(); rrOn(c, x - 20, 10, 42, 18, 7); c.fill(); c.fillStyle = '#2a2a4a'; rrOn(c, x - 14, 13, 14, 12, 3); c.fill(); rrOn(c, x + 3, 13, 14, 12, 3); c.fill(); for (const d of [-20, 20]) { c.fillStyle = '#1c1630'; circleOn(c, x + d, 46, 8); c.fill(); c.fillStyle = '#a8a4b8'; circleOn(c, x + d, 46, 3.4); c.fill(); } c.fillStyle = '#fff2c4'; circleOn(c, x + 35, 33, 3.4); c.fill(); } else Brush.lamp(c, x, 14, 60, {}, i); } }
+      else if (id === 'storm') { for (let k = 0; k < 3; k++) Brush.grass(c, 0, w, x => 10 + k * 26, 26, [['#d8c868', '#b0a448', '#f0e08a'], ['#b8ac50', '#98903c', '#d8cc70'], ['#9a9440', '#7a7a34', '#c0b858']][k], k + 4); for (let i = 0; i < 9; i++) { const x = i * w / 9 + 40; Brush.beam(c, x, 60, x, 12, 8, '#7a6450', i); } Brush.beam(c, 0, 26, w, 26, 6, '#8a7058', 1); Brush.beam(c, 0, 44, w, 44, 6, '#8a7058', 2); }
+      else { for (let i = 0; i < 80; i++) { c.fillStyle = R() < 0.5 ? 'rgba(255,214,150,0.4)' : 'rgba(110,30,60,0.28)'; c.beginPath(); c.ellipse(R(0, w), R(10, h), R(8, 46), R(1.5, 4), 0, 0, 6.3); c.fill(); } c.fillStyle = 'rgba(255,230,170,0.7)'; c.fillRect(0, 0, w, 3); for (let i = 0; i < 8; i++) { const x = R(40, w - 40), q = i; if (q % 3 === 0) Brush.rock(c, x, 30, R(30, 60), { mid: '#b8584a', moss: '#d8a84a' }, q); else JVart.cactus(c, x, 34 + (q % 2) * 30, R(30, 60)); } }
+    });
+    // the runway
+    const rw = (y, h, a, b) => { ctx.fillStyle = a; ctx.fillRect(0, y, L, h); ctx.fillStyle = b; ctx.fillRect(0, y, L, 2.5); for (let i = 0; i < 4; i++) ctx.fillRect(0, y + 21 + i * 20, L, 1.6); }; rw(G0 - 76, 104, id === 'canyon' ? '#a8443c' : '#c8584a', 'rgba(255,255,255,0.65)');
+  },
+  draw() {
+    const st = G.mst, t = reduceMotion ? 0 : st.T, L = JV.X0, G0 = JV.G;
+    for (const q of st.items) if (q.k === 'therm' && this.see(q.x + q.w / 2, 300)) this.warm(st, q, t); else if (q.k === 'jet' && this.see(q.x + q.w / 2, 900)) this.stream(q, t); else if (q.k === 'twist' && this.see(q.x, 300)) this.twister(q, t);
+    if (st.id !== 'harbour') this.solids(st, t); this.ground(st, t); if (st.id === 'harbour') { this.solids(st, t); const X0 = Cam.x; ctx.fillStyle = 'rgba(42,148,196,0.55)'; ctx.fillRect(X0, G0 + 3, W / Cam.z, 14); ctx.fillStyle = 'rgba(20,90,144,0.75)'; ctx.fillRect(X0, G0 + 17, W / Cam.z, 140); }
+    // the strip to throw from, the marks along the field
+    if (this.see(L, 900)) { const p = 0.6 + 0.4 * Math.sin(t * 8); ctx.fillStyle = `rgba(255,205,80,${0.35 + p * 0.2})`; ctx.fillRect(L - 120, G0 - 76, 120, 104); ctx.fillStyle = `rgba(255,230,140,${0.6 + p * 0.35})`; ctx.fillRect(L - 56, G0 - 76, 44, 104); ctx.fillStyle = '#ffffff'; ctx.fillRect(L - 4, G0 - 76, 7, 104); }
+    for (let m = 10; m <= 260; m += 10) { const x = L + m * JV.M; if (!this.see(x, 60)) continue; const big = m % 50 === 0; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x - (big ? 2 : 1), G0 - 4, big ? 4 : 2, big ? 26 : 12); if (big || m % 20 === 0) { GAMES.put(GAMES.art('jvM' + m, 90, 74, c => { Brush.beam(c, 45, 74, 45, 34, 6, '#7a5a44', m); c.fillStyle = big ? '#ffc53d' : '#fff6e2'; rrOn(c, 10, 6, 70, 32, 6); c.fill(); c.strokeStyle = '#4a3040'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#3a2434'; c.font = '20px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m + ' m', 45, 23); }), x - 45, G0 - 72, 90, 74); } }
+    const gx = L + JV.goal; if (this.see(gx, 300)) { ctx.drawImage(GAMES.pic('jvTarget', 160, 900, 1, c => JVart.target(c, 160, 900)), gx - 62, G0 - 900, 160, 900); for (const h of [180, 470, 756]) Lumen.lamp(gx, G0 - h, 260, '#ffd98a', 0.5 + 0.2 * Math.sin(t * 5)); }
+    for (const q of st.items) if (this.see(q.x, 200)) this.item(st, q, t, -1);
+    // the longer mark so far, a flag of light in that hero's colour
+    for (const f of st.f) if (f.ph === 'stuck' && !f.goal) { const c = PCOL[f.id], g = ctx.createLinearGradient(0, G0 - 900, 0, G0); g.addColorStop(0, rgbaOf(c, 0)); g.addColorStop(1, rgbaOf(c, 0.6)); ctx.fillStyle = g; ctx.fillRect(f.x - 3, G0 - 900, 6, 900); ctx.fillStyle = rgbaOf(c, 0.14); ctx.fillRect(f.x - 16, G0 - 700, 32, 700); }
+    for (const f of [...st.f].sort((a, b) => a.y - b.y)) this.rider(st, f, t);
+  },
+  solids(st, t) {
+    let i = -1; for (const q of st.solids) {
+      i++; if (!this.see(q.x + q.w / 2, q.w / 2 + 160)) continue; const h = JV.G - q.y;
+      if (q.k === 'solid') {
+        const k = q.art.replace(/\d+$/, ''), pad = 30, key = 'jvSo' + st.id + i; if (k === 'house') { ctx.drawImage(GAMES.pic(key + 'r', q.w + 60, 150, 1.2, c => { c.translate(30, 146); JVart.rooftop(c, i, q.w); }), q.x - 30, q.y - 146, q.w + 60, 150); }
+        if (k === 'mill') { ctx.save(); ctx.translate(q.x + q.w / 2, q.y + 70); ctx.rotate(t * 0.9); GAMES.put(GAMES.art('jvSails', 320, 320, c => { c.translate(160, 160); JVart.sails(c); }), -160, -160, 320, 320); ctx.restore(); }
+        ctx.drawImage(GAMES.pic(key, q.w + pad * 2, h + 70, 1.2, c => { c.translate(pad, 40); const f = JVart[k] || ((d, w, hh) => JVart.rock(d, w, hh, i)); f.call(JVart, c, q.w, h, i); }), q.x - pad, q.y - 40, q.w + pad * 2, h + 70); if (k === 'light') { Lumen.lamp(q.x + q.w / 2, q.y + 50, 260, '#ffe9a0', 1); GAMES.beam && 0; }
+        if (k === 'house' && (i & 1)) Lumen.lamp(q.x + q.w * 0.3, q.y + 60, 150, '#ffd08a', 0.4);
+      } else if (q.k === 'hang') { const top = Math.max(0, q.y - 760); ctx.drawImage(GAMES.pic('jvHa' + st.id + i, q.w + 40, 820, 1, c => { c.translate(20, 0); JVart.rock(c, q.w, 760, i, true); }), q.x - 20, q.y - 760, q.w + 40, 820); const sd = st.solids[i - 1]; }
+      else { const u = st.T - (q.sq || -9), s = u < 0.6 ? Math.sin(u * 26) * 20 * (0.6 - u) : 0, m = q.sx || q.x + q.w / 2; ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.quadraticCurveTo(m, q.y + 30 + s * 2, q.x + q.w, q.y); ctx.stroke(); for (let k = 0; k < 7; k++) { const v = (k + 0.7) / 7.4, X = q.x + q.w * v, Y = q.y + 4 * v * (1 - v) * (15 + s), sw = Math.sin(t * 3 + k) * 0.12; ctx.save(); ctx.translate(X, Y); ctx.rotate(sw); ctx.fillStyle = ['#ff8f6a', '#f4f1ea', '#7fb8ff', '#ffd76a', '#a8dc8a'][(k + i) % 5]; if (k % 3 === 0) { ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(17, 10); ctx.lineTo(11, 13); ctx.lineTo(10, 34); ctx.lineTo(-10, 34); ctx.lineTo(-11, 13); ctx.lineTo(-17, 10); ctx.fill(); } else if (k % 3 === 1) { ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.lineTo(11, 32); ctx.lineTo(3, 32); ctx.lineTo(0, 12); ctx.lineTo(-3, 32); ctx.lineTo(-11, 32); ctx.fill(); } else { rr(-13, 0, 26, 30, 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-13, 20, 26, 4); } ctx.restore(); } }
+    }
+  },
+  warm(st, q, t) { const y1 = JV.G - 6, w = q.w, h = y1 - q.y, col = st.id === 'harbour' ? '210,244,255' : '255,232,190', g = ctx.createLinearGradient(0, q.y, 0, y1); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},0.2)`); g.addColorStop(1, `rgba(${col},0.42)`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q.x + w * 0.2, y1); ctx.quadraticCurveTo(q.x, (q.y + y1) / 2, q.x - 8, q.y); ctx.lineTo(q.x + w + 8, q.y); ctx.quadraticCurveTo(q.x + w, (q.y + y1) / 2, q.x + w * 0.8, y1); ctx.fill(); ctx.lineCap = 'round'; for (let i = 0; i < 7; i++) { const u = ((t * 0.42 + i / 7) % 1), y = y1 - u * h, x = q.x + w * (0.5 + 0.32 * Math.sin(i * 2.3 + u * 5)); ctx.strokeStyle = `rgba(255,255,255,${0.75 * Math.sin(u * 3.14)})`; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x - 13, y + 12); ctx.lineTo(x, y); ctx.lineTo(x + 13, y + 12); ctx.stroke(); } if (st.id === 'harbour') { for (let i = 0; i < 5; i++) { const s = Math.sin(t * 7 + i); ctx.fillStyle = 'rgba(240,252,255,0.8)'; circle(q.x + w / 2 + (i - 2) * 16, y1 - 20 - Math.abs(s) * 30, 7 - Math.abs(i - 2)); ctx.fill(); } GAMES.put(GAMES.art('jvWhaleB', 220, 70, c => { c.fillStyle = '#2f5a9a'; c.beginPath(); c.ellipse(105, 58, 92, 42, 0, 3.14, 6.28); c.fill(); c.fillStyle = 'rgba(190,220,255,0.4)'; for (let i = 0; i < 9; i++) { circleOn(c, 40 + i * 15, 34 + (i * 7) % 12, 3); c.fill(); } c.fillStyle = '#fff'; circleOn(c, 170, 46, 6); c.fill(); c.fillStyle = '#16203e'; circleOn(c, 171, 46, 3); c.fill(); }), q.x + w / 2 - 105, y1 - 54 + Math.sin(t * 2) * 3, 220, 70); } Lumen.warp(q.x, q.y, w, h, 1.6, 'heat'); },
+  stream(q, t) { const h = q.y1 - q.y0, g = ctx.createLinearGradient(q.x, 0, q.x + q.w, 0); g.addColorStop(0, 'rgba(190,240,255,0)'); g.addColorStop(0.15, 'rgba(190,240,255,0.26)'); g.addColorStop(0.85, 'rgba(190,240,255,0.26)'); g.addColorStop(1, 'rgba(190,240,255,0)'); ctx.fillStyle = g; ctx.fillRect(q.x, q.y0, q.w, h); ctx.lineCap = 'round'; for (let i = 0; i < 13; i++) { const k = hash(i, 8), u = ((k % 100) / 100 + t * 0.7) % 1, x = q.x + u * q.w, y = q.y0 + 12 + (k >>> 7) % Math.max(1, h - 24), a = Math.sin(u * 3.14); ctx.strokeStyle = `rgba(255,255,255,${a * 0.8})`; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x - 60, y); ctx.lineTo(x, y); if (i % 3 === 0) { ctx.moveTo(x - 11, y - 9); ctx.lineTo(x, y); ctx.lineTo(x - 11, y + 9); } ctx.stroke(); } },
+  twister(q, t) { const c = q.x0 + Math.sin((reduceMotion ? 0 : G.mst.T) * 0.8 + q.x0) * 90, y1 = JV.G, h = 860; ctx.lineCap = 'round'; for (let i = 0; i < 26; i++) { const u = i / 25, w = (0.16 + u * u * 0.9) * q.w, y = y1 - u * h, x = c + Math.sin(u * 7 - t * 3) * 16 * (0.3 + u); ctx.fillStyle = `rgba(${150 + u * 50},${156 + u * 50},${190 + u * 40},${0.3})`; ctx.beginPath(); ctx.ellipse(x, y, w, 15 + u * 12, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = 'rgba(240,244,255,0.55)'; ctx.lineWidth = 2; const a = t * 9 + i * 1.3; ctx.beginPath(); ctx.ellipse(x, y, w * 0.94, 11 + u * 9, 0, a, a + 1.7); ctx.stroke(); } for (let i = 0; i < 8; i++) { const a = t * 5 + i, u = 0.05 + (i % 4) * 0.14; ctx.fillStyle = ['#c8b868', '#8a7058', '#7cbc4a'][i % 3]; ctx.save(); ctx.translate(c + Math.cos(a) * q.w * (0.25 + u), y1 - u * h - 10); ctx.rotate(a * 2); ctx.fillRect(-7, -3, 14, 6); ctx.restore(); } },
+  item(st, q, t, half) {
+    const T = st.T;
+    if (q.k === 'ring') { const age = q.got.map(g => (g > 0 ? T - g : 9)), pop = Math.min(...age), all = q.got[0] && q.got[1], s = pop < 0.4 ? 1 + pop * 0.7 : 1; GAMES.hoop(q.x, q.y, (q.r + 8) * s, '#ffcb3d', half, t, { tall: true, a: all ? 0.35 : 1 }); if (half < 0 && !all) Lumen.lamp(q.x, q.y, 150, '#ffd98a', 0.4); }
+    else if (half > 0) return;
+    else if (q.k === 'gem') { if (q.got[0] && q.got[1]) return; ctx.globalAlpha = q.got[0] || q.got[1] ? 0.6 : 1; const y = q.y + Math.sin(t * 3 + q.x) * 6; ctx.drawImage(softPuff('#c8f4ff'), q.x - 38, y - 38, 76, 76); ctx.save(); ctx.translate(q.x, y); ctx.rotate(Math.sin(t * 2 + q.x) * 0.25); GAMES.put(GAMES.art('jvFea', 60, 64, c => { c.translate(30, 32); JVart.feather(c); }), -34, -36, 68, 72); ctx.restore(); ctx.globalAlpha = 1; Lumen.lamp(q.x, y, 110, '#c8f4ff', 0.4); }
+    else if (q.k === 'bal') { if (!q.pop) GAMES.put(GAMES.art('dvBalloons', 80, 110, c => { c.translate(40, 42); DVart.balloons(c); }), q.x - 48, q.y - 50 + Math.sin(t * 2 + q.x) * 4, 96, 132); }
+    else if (q.k === 'gull') { const f = Math.floor(t * 14 + q.x) % 8, bat = st.id === 'storm'; GAMES.put(GAMES.art('dv' + (bat ? 'bats' : 'gull') + f, 90, 70, c => { c.translate(45, 36); DVart.gull(c, f / 8 * 6.283 / (bat ? 17 : 8), bat); }), q.x - 54, q.y - 44, 108, 84); }
+    else if (q.k === 'kite') { const a = Math.cos(st.T * 1.1 + q.y0) * 0.5; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(q.x, q.y + 30); ctx.quadraticCurveTo(q.x0 - 80, q.y0 + 240, q.x0 - 160, JV.G); ctx.stroke(); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(a); GAMES.put(GAMES.art('jvKite' + (Math.floor(q.x0) & 3), 76, 96, c => { c.translate(38, 46); JVart.kite(c, Math.floor(q.x0) & 3); }), -44, -52, 88, 110); for (let i = 1; i < 6; i++) { ctx.fillStyle = ['#ffd447', '#ff7f9a', '#8fd8ff'][i % 3]; const x = Math.sin(t * 6 - i) * i * 3, y = 42 + i * 13; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 9, y - 5); ctx.lineTo(x - 9, y + 5); ctx.moveTo(x, y); ctx.lineTo(x + 9, y - 5); ctx.lineTo(x + 9, y + 5); ctx.fill(); } ctx.restore(); }
+    else if (q.k === 'globe') { const u = T - (q.sq || -9), s = u < 0.5 ? Math.sin(u * 22) * 0.16 * (0.5 - u) * 2 : 0; ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1 + s, 1 - s); const i = Math.floor(q.x / 100) % 3; ctx.drawImage(GAMES.pic('jvGlobe' + i, 190, 250, 1.3, c => { c.translate(95, 104); JVart.globe(c, i); }), -95, -104, 190, 250); ctx.restore(); }
+    else if (q.k === 'bolt') { const u = jvBolt(q, st.T), y = q.y; if (u > 0 && u <= 1) { ctx.fillStyle = `rgba(255,240,170,${0.08 + u * 0.2})`; ctx.fillRect(q.x - 34, y, 68, JV.G - y); ctx.strokeStyle = `rgba(255,240,170,${0.4 + 0.5 * Math.abs(Math.sin(st.T * 22))})`; ctx.lineWidth = 2; ctx.setLineDash([10, 9]); ctx.beginPath(); for (const d of [-34, 34]) { ctx.moveTo(q.x + d, y); ctx.lineTo(q.x + d, JV.G); } ctx.stroke(); ctx.setLineDash([]); } if (u === 2) { for (const [w, c] of [[16, 'rgba(170,200,255,0.45)'], [7, '#e8f2ff'], [3, '#ffffff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(q.x, y); const n = Math.ceil((JV.G - y) / 46); for (let i = 1; i <= n; i++) ctx.lineTo(q.x + (i === n ? 0 : (hash(i + Math.floor(q.x), Math.floor(st.T * 14)) % 44) - 22), y + (JV.G - y) * i / n); ctx.stroke(); } for (let i = 0; i < 3; i++) Lumen.lamp(q.x, y + 120 + i * 220, 330, '#cfe0ff', 1.5); } const cv = GAMES.pic('jvStorm', 300, 160, 1, c => Brush.cloud(c, 150, 104, 270, { lite: '#8a90b4', mid: '#4c5278', dark: '#23264a' }, 6)); ctx.drawImage(cv, q.x - 128 + Math.sin(t * 1.3 + q.x) * 4, y - 86, 256, 136); if (u > 0) { ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.moveTo(q.x + 6, y - 40); ctx.lineTo(q.x - 14, y - 8); ctx.lineTo(q.x - 1, y - 8); ctx.lineTo(q.x - 8, y + 18); ctx.lineTo(q.x + 15, y - 16); ctx.lineTo(q.x + 2, y - 16); ctx.fill(); Lumen.lamp(q.x, y - 10, 170, '#ffe98a', 0.4 + u * 0.4); } }
+  },
+  rider(st, f, t) {
+    const S = 1.18, col = PCOL[f.id], jav = GAMES.art('jvJav' + f.id, 160, 40, c => { c.translate(80, 20); JVart.javelin(c, f.id); }, 2); if (st.id === 'storm' || st.id === 'roofs') Lumen.lamp(f.x, f.y - 10, 150, '#fff0d8', 0.5);
+    const n = f.tail.length; if (n > 2) { ctx.lineCap = 'round'; const hot = f.gust > 0 || f.v > 620, tc = hot ? '#ffffff' : col; for (const [w, c, al] of [[15, tc, 0.18], [6, tc, 0.55], [2, '#ffffff', 0.55]]) { ctx.strokeStyle = c; for (let i = 1; i < n; i++) { const u = i / n; ctx.globalAlpha = al * u * u; ctx.lineWidth = w * u * (hot ? 1.5 : 1); ctx.beginPath(); ctx.moveTo(f.tail[i - 1][0], f.tail[i - 1][1]); ctx.lineTo(f.tail[i][0], f.tail[i][1]); ctx.stroke(); } } ctx.globalAlpha = 1; }
+    if (f.ph === 'run') { const m = (G.match && G.match.phase === 'live') ? f.v : 0; ctx.save(); ctx.translate(f.x + 4, f.y - 38 * S); ctx.rotate(-0.2 + Math.sin(f.x * 0.05) * 0.03); GAMES.put(jav, -80, -20, 160, 40); ctx.restore(); GAMES.hero(f.id, f.x, f.y, { s: S, vx: m, face: 1, mood: m ? 'fierce' : 'happy', hands: [[-8, -34], [11, -17 + Math.sin(f.x * 0.05) * 3]] }); return; }
+    const spin = f.spin > 0 ? Math.sin(f.spin * 28) * 0.5 * f.spin : 0, wob = f.ph === 'stuck' && !f.goal ? Math.sin(f.wob * 26) * 0.16 * Math.min(1, f.wob) : 0, a = -f.a + spin + wob;
+    ctx.save(); if (f.ph === 'stuck') { ctx.translate(f.x, f.y); ctx.rotate(a); GAMES.put(jav, -148, -20, 160, 40); ctx.translate(-88, 0); } else { ctx.translate(f.x, f.y); ctx.rotate(a); GAMES.put(jav, -80, -20, 160, 40); ctx.translate(-10, 0); } ctx.restore();
+    // the rider: lying flat in a dive, sitting up in a climb, swinging from the shaft once it stuck
+    const c = Math.cos(a), s = Math.sin(a); if (f.ph === 'stuck') { const bx = f.x - 92 * c, by = f.y - 92 * s, lose = G.match && G.match.phase === 'end' && G.match.end.winner !== f.id; GAMES.hero(f.id, bx, by + 36 * S, { s: S, rot: Math.sin(st.T * 3 + f.id) * 0.22, face: 1, pose: 'hang', air: true, vy: 0, mood: lose ? 'sad' : 'happy' }); return; }
+    const k = -10, bx = f.x + k * c + 3 * s, by = f.y + k * s - 3 * c + 3; GAMES.hero(f.id, bx, by, { s: S, rot: a * 0.86, face: 1, pose: 'sit', air: true, vx: 260, vy: 0, stun: f.bonk > 0.2, mood: f.bonk ? 'scared' : f.zap && st.T - f.zap < 0.6 ? 'wow' : f.a < -0.35 ? 'fierce' : f.v > 600 ? 'happy' : f.v < 290 ? 'scared' : null, hands: f.a > 0.5 && f.v > 420 ? [[15, -4], [-6, -30]] : [[15, -4], [12, -3]] });
+    if (f.dr > 0.3) { ctx.strokeStyle = 'rgba(230,250,255,' + 0.6 * f.dr + ')'; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { const q = ((t * 3 + i / 4) % 1), y = f.y - 26 + i * 17; ctx.beginPath(); ctx.moveTo(f.x + 90 + q * 60, y); ctx.lineTo(f.x + 60 + q * 60, y); ctx.stroke(); } }
+  },
+  drawTop() {
+    const st = G.mst, t = reduceMotion ? 0 : st.T; for (const q of st.items) if (q.k === 'ring' && this.see(q.x, 120)) this.item(st, q, t, 1);
+    const v = Math.max(...st.f.map(f => (f.ph === 'fly' ? f.v : 0))); if (v > 380 && !reduceMotion) { const a = clamp((v - 380) / 500, 0, 0.4), X0 = Cam.x, Y0 = Cam.y, vw = W / Cam.z, vh = H / Cam.z; ctx.fillStyle = '#ffffff'; for (let i = 0; i < 18; i++) { const h = hash(i, 71), sp = vw + 300, x = ((((h >>> 8) % 1500) - X0 * (1.4 + (h % 5) * 0.12)) % sp + sp) % sp; ctx.globalAlpha = a * (0.3 + (h >>> 20) % 50 / 90); ctx.fillRect(X0 + x - 150, Y0 + (h % 1000) / 1000 * vh, 60 + v * 0.12, 1.5); } ctx.globalAlpha = 1; }
+    if (st.id === 'storm' && !reduceMotion) { const X0 = Cam.x, Y0 = Cam.y, vw = W / Cam.z, vh = H / Cam.z; ctx.strokeStyle = 'rgba(200,214,250,0.36)'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = 0; i < 110; i++) { const h = hash(i, 17), x = X0 + ((((h % 1700) - X0 * 1.1 - t * 420) % (vw + 200)) + vw + 200) % (vw + 200) - 100, y = Y0 + ((((h >>> 9) % 1100) - Y0 * 1.05 + t * 1150) % (vh + 80) + vh + 80) % (vh + 80) - 40; ctx.moveTo(x, y); ctx.lineTo(x - 11, y + 28); } ctx.stroke(); }
+    // names over the riders while they are small
+    for (const f of st.f) if (f.ph === 'fly' && f.gems) for (let i = 0; i < f.gems; i++) { ctx.save(); ctx.translate(f.x - (f.gems - 1) * 9 + i * 18, f.y - 58); ctx.scale(0.42, 0.42); JVart.feather(ctx); ctx.restore(); }
+  },
+  hud() {
+    const st = G.mst, L = JV.X0; if (!st.f || G.mode !== 'play') return;
+    // the field at the bottom: both marks on their way to the target
+    const x0 = 250, w = 460, y = H - 26; ctx.fillStyle = 'rgba(16,18,24,0.74)'; rr(x0 - 104, y - 17, w + 208, 34, 17); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(x0, y - 2.5, w, 5, 2.5); ctx.fill(); for (let m = 50; m < 260; m += 50) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x0 + w * m / 260 - 1, y - 7, 2, 14); } GAMES.star5(ctx, x0 + w, y, 9, '#ffcb3d');
+    st.f.forEach((f, i) => { const d = f.d || this.dist(f), u = clamp(d / 260, 0, 1), X = x0 + w * u; ctx.fillStyle = rgbaOf(PCOL[i], 0.55); rr(x0, y + (i ? 1 : -4), Math.max(4, w * u), 3, 1.5); ctx.fill(); ctx.fillStyle = PCOL[i]; ctx.strokeStyle = '#14161c'; ctx.lineWidth = 2; circle(X, y + (i ? 6 : -6), 7); ctx.fill(); ctx.stroke(); text(d.toFixed(0) + ' m', i ? x0 + w + 92 : x0 - 90, y + 1, 18, PCOL[i], i ? 'right' : 'left'); });
+    if (G.match && G.match.phase === 'live') st.f.forEach((f, i) => { if (f.ph === 'run') { const left = L - f.x, at = { at: [f.x - (i ? 96 : 0), f.y - (i ? 0 : 40)] }; if (left > 150) HUD.prompt(i, 'right', 'Run!', at); else HUD.prompt(i, 'jump', 'Throw!', at); } else if (f.ph === 'fly') { const far = f.x - L; if (far < 1500) HUD.prompt(i, ['jump', 'down'], 'Nose'); else if (f.gems && !st.stat.gusts[i] && far < 3600) HUD.prompt(i, 'act', 'Gust!'); } });
+  },
+});

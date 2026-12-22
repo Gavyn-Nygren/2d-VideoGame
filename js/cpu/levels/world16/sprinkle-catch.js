@@ -146,6 +146,7 @@
         if (Math.abs(tx - cx) < 50) tx = cx;
       }
       tx = clamp(tx, P.wallL + p.w / 2 + 1, P.wallR - p.w / 2 - 1);
+      if (goal && goal.kind === 'pin') { if (!st.pin) S.goal = null; else { tx = st.pin.x; if (p.grounded && mySurf === ts && Math.abs(tx - cx) < 22) { out.jump = true; S.jumping = true; } } }
       nav(S, st, p, me, out, tx, ts, mySurf, sk);
       // bump the other player when it's right there with candy
       const dx = o.x + o.w / 2 - cx, same = Math.abs(o.y + o.h - feet) < 14;
@@ -206,6 +207,12 @@
         if (Math.random() < sk.chase + 0.3 && ot < pr.t) { if (ot + 0.12 < t) val *= 0.3; else if (ot < t + 0.08) val *= 0.7; }
         opts.push({ id: c.id, kind: 'catch', c, x: pr.x, surf: q.i, t: pr.t, val });
       }
+    }
+    // the piñata: get under it and jump into it (a person sees it hanging there just as well)
+    const pin = st.pin;
+    if (pin && pin.u >= 1 && pin.up <= 0) {
+      const ps = T().surfBelow(st, pin.x, pin.y + 24);
+      if (ps >= 0 && S.g.d[mySurf][ps] < Infinity) { const t = cost(pin.x, ps, mySurf, cx); opts.push({ id: 'pin', kind: 'pin', c: null, x: pin.x, surf: ps, t, val: (sk === SK.easy ? 1.6 : 3.4) / (0.5 + t) }); }
     }
     if (!opts.length) {
       // chase the other one for a bump (Normal and Hard), when it has candy and isn't shielded

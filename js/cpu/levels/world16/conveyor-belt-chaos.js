@@ -1,354 +1,49 @@
-/* Pip & Bo - Computer partner brain for 16-1 Conveyor Belt Chaos. */
+/* Pip & Bo - Computer partner: 16-1 Conveyor Belt Chaos (js/levels/world16/conveyor-belt-chaos.js). It collects the sweets
+   of its own colour and throws them at the ball, tosses the partner theirs when its own half is done, goes to the levers in
+   time, keeps out of the way of the presses, the sour ones and the ball, and on the roofs it hops with its partner and ducks.
+   The way from belt to belt comes from a small map of which surface can be reached from which (cbeltRoads). */
 'use strict';
 
-(() => {
-  /* 16-1 Conveyor Belt Chaos (MODES.conveyor): the level says who sorts (G.mst.sorter) and who works the levers
-     (G.mst.op); the computer does the job it has, reading only what a person can see on screen (candy, belts, the lift,
-     the trapdoor, the bins and the order board).
-     OPERATOR: works out what every device should do right now, then walks to the lever that is most out of step and
-     presses it like a person (one press at a time). Belts the sorter can reach bring the best useful candy toward the
-     sorter (fast when far, slow when near, stopped when it's in reach) and park their candy while the sorter is busy
-     carrying; a belt with a chute and nothing useful on it runs slow to get more candy out, and pushes useless candy
-     off the end. The high belt the sorter can't reach routes useful candy to a drop: the trapdoor (opened as it passes
-     over), the end above the low belt, or the lift; a toffee goes through the wrapper on SLOW first. The lift goes up
-     when the sorter stands on it holding a candy for the high shelf, and comes down otherwise.
-     SORTER: holding a candy, it takes it to its bin (riding the lift up for the high shelf) and tosses it once the toss
-     aims into that bin; an unwrapped toffee is just dropped (it goes back to the wrapper). Not holding one, it picks the nearest useful
-     candy it can reach (on the floor, a slow or stopped belt, the lift, in the air), runs under it, jumps up through
-     the belt and grabs it.
-     With a person partner it says what it needs in short bubbles ("Slow the belt down, please!", "Lift up, please!",
-     "Stand on the lift, I'll take you up!"). A person who does the other job's work first is simply followed: the
-     computer only ever does its own job, so an idle person means no candy (computer sorter) or no sorting (computer
-     operator). */
-  const M = () => MODES.conveyor;
-  const K = () => MODES.conveyor.CONVEYOR;
-  const cx = p => p.x + p.w / 2;
-  const feet = p => p.y + p.h;
-  const high = p => feet(p) < K().floorY - 150;
-
-  /* ---------- shared: candy and where it can go ---------- */
-  const isUseful = (st, c) => c.st !== 'gone' && c.st !== 'held' && !(c.st === 'air' && c.aim) && (c.kind !== 'toffee' || c.st !== 'air') && M().candyUseful(st, c);
-  // can a sorter on the floor (or on the low belt) get at this candy? (the high belt only from up high)
-  function reachable(st, c, sorter) {
-    if (c.st === 'belt') return c.belt.y >= 300 || high(sorter);
-    if (c.st === 'rest' && c.surf === 'lift') return Math.abs(st.lift.y - st.lift.lo) < 4 || (high(sorter) && Math.abs(st.lift.y - st.lift.hi) < 4);
-    if (c.st === 'rest' && c.surf === 'shelf') return true;
-    return c.st === 'rest' || c.st === 'air';
-  }
-  // the drops on the high belt that send candy to the sorter: the trapdoor, the end over the low belt, the lift
-  function drops(st, b) {
-    const out = [];
-    if (b.trap) out.push({ x: (b.trap.x0 + b.trap.x1) / 2, kind: 'trap' });
-    const lf = st.lift;
-    for (const side of [0, 1]) {
-      if (b.ends[side] !== 'fall') continue;
-      const ex = side ? b.x1 : b.x0, d = side ? 1 : -1;
-      const lower = st.belts.some(o => o !== b && o.y > b.y && ex + d * 20 > o.x0 && ex + d * 20 < o.x1);
-      if (lower) out.push({ x: ex + d * 30, kind: 'end' });
-      else if (lf && ex + d * 30 > lf.x0 && ex + d * 30 < lf.x1) out.push({ x: ex + d * 30, kind: 'lift' });
-    }
-    return out;
-  }
-
-  /* ---------- the operator ---------- */
-  function desired(st, S, info) {
-    const want = new Map(), sorter = G.players[st.sorter], scx = cx(sorter), lf = st.lift;
-    const busy = !!st.held || !!(lf && sorter.onLift && Math.abs(lf.y - lf.lo) > 4);
-    const sorterHigh = high(sorter);
-    // the candy the sorter is (probably) going for: the nearest useful one it can reach
-    let goal = null, gd = 1e9;
-    for (const c of st.candies) {
-      if (!isUseful(st, c) || !reachable(st, c, sorter)) continue;
-      const d = Math.abs(c.x - scx) + Math.abs(c.y - feet(sorter)) * 0.6;
-      if (d < gd) { gd = d; goal = c; }
-    }
-    for (const b of st.belts) {
-      const reach = b.y >= 300 || sorterHigh;
-      const mine = st.candies.filter(c => c.st === 'belt' && c.belt === b);
-      const good = mine.filter(c => isUseful(st, c) && !(c.kind === 'toffee' && c.wrapSeen));
-      const junk = mine.filter(c => !good.includes(c));
-      const chute = st.chutes.some(ch => ch.belt === b);
-      let w = null;
-      if (reach && b.y >= 300) {
-        if (good.length) {
-          if (busy) w = { dir: b.dir, spd: 0 };
-          else {
-            // bring the nearest good one to the sorter
-            const tx = clamp(scx, b.x0 + 16, b.x1 - 16);
-            let T = good[0];
-            for (const c of good) if (Math.abs(c.x - tx) < Math.abs(T.x - tx)) T = c;
-            const dx = tx - T.x;
-            if (Math.abs(dx) < 26 || (goal && goal !== T && goal.st !== 'belt')) w = { dir: b.dir, spd: 0 };
-            else w = { dir: Math.sign(dx), spd: Math.abs(dx) > 170 ? 2 : 1 };
-            // (never send it off a falling end at the sorter's far side)
-            S.goalOn = S.goalOn || {};
-          }
-        } else if (junk.length) {
-          // push useless candy off the nearest end that isn't a wall
-          const c = junk[0], left = b.ends[0] !== 'wall', right = b.ends[1] !== 'wall';
-          const d = left && right ? (c.x - b.x0 < b.x1 - c.x ? -1 : 1) : left ? -1 : 1;
-          w = { dir: d, spd: 2 };
-        } else if (chute) w = { dir: b.dir, spd: 1 };
-        else w = { dir: b.dir, spd: 0 };
-      } else {
-        // the high belt: route good candy to a drop (through the wrapper first for a toffee)
-        const ds = drops(st, b).filter(q => q.kind !== 'lift' || (lf && Math.abs(lf.y - lf.hi) < 4 && lf.target === lf.hi && sorterHigh));
-        let best = null;
-        for (const c of good) {
-          let tx = null, slowAt = null;
-          if (c.kind === 'toffee' && st.wrap && st.wrap.belt === b && !c.wrapSeen) { tx = st.wrap.x + Math.sign(st.wrap.x - c.x || 1) * 30; slowAt = st.wrap.x; }
-          else {
-            let bd = 1e9;
-            for (const q of ds) { const d = Math.abs(q.x - c.x); if (d < bd) { bd = d; tx = q.x; } }
-            // (a candy past every drop to the far side: the nearest still works)
-          }
-          if (tx == null) continue;
-          const d = Math.abs(tx - c.x);
-          if (!best || d < best.d) best = { c, tx, d, slowAt };
-        }
-        if (best) {
-          const c = best.c, dir = Math.sign(best.tx - c.x) || b.dir;
-          let spd = best.d > 140 ? 2 : 1;
-          if (best.slowAt != null && Math.abs(c.x - best.slowAt) < 130) spd = 1;
-          if (b.trap && Math.abs(c.x - (b.trap.x0 + b.trap.x1) / 2) < 120 && best.slowAt == null) spd = 1;
-          // the wrapper needs slow while a toffee goes through
-          if (st.wrap && st.wrap.belt === b && mine.some(q => q.kind === 'toffee' && !q.wrapSeen && Math.abs(q.x - st.wrap.x) < 70 && isUseful(st, q))) spd = 1;
-          // too many candies sitting about: don't hold the high belt back for long
-          w = { dir, spd };
-          S.trapFor = b.trap && best.slowAt == null ? c : null;
-        } else if (junk.length) {
-          const c = junk[0];
-          const ends = [0, 1].filter(s => b.ends[s] !== 'wall');
-          const d = ends.length === 2 ? (c.x - b.x0 < b.x1 - c.x ? -1 : 1) : ends[0] === 0 ? -1 : 1;
-          w = { dir: d, spd: 2 };
-          // (junk on the high belt never goes down the trapdoor)
-        } else if (chute) w = { dir: b.dir, spd: 1 };
-        else w = { dir: b.dir, spd: 0 };
-        // a toffee about to go through the wrapper: slow (even when it isn't the best candy)
-        if (st.wrap && st.wrap.belt === b && w.spd === 2 && mine.some(q => q.kind === 'toffee' && !q.wrapSeen && isUseful(st, q) && Math.abs(q.x - st.wrap.x) < 90)) w.spd = 1;
-      }
-      // hysteresis: a slow belt doesn't flip back and forth for a candy right beside its target
-      want.set(b, w);
-    }
-    // the lift
-    let liftUp = false;
-    if (lf) {
-      const heldBin = st.held && M().binFor(st, st.held.kind);
-      const hb = heldBin && heldBin.high;
-      if (sorter.onLift && hb) liftUp = true;
-      else if (high(sorter) && hb && !sorter.onLift) liftUp = true;   // (up there already: no need to come down)
-      want.set(lf, liftUp ? lf.hi : lf.lo);
-    }
-    // the trapdoor: open as a good candy passes over it
-    if (st.trap) {
-      const tp = st.trap, b = tp.belt;
-      const over = st.candies.some(c => c.st === 'belt' && c.belt === b && isUseful(st, c) && !(c.kind === 'toffee') && c.x > tp.x0 + 2 && c.x < tp.x1 - 2);
-      const soon = st.candies.some(c => c.st === 'belt' && c.belt === b && isUseful(st, c) && c.kind !== 'toffee' && b.spd && (((tp.x0 + tp.x1) / 2 - c.x) * Math.sign(b.v)) > -10 && (((tp.x0 + tp.x1) / 2 - c.x) * Math.sign(b.v)) < 90);
-      want.set(tp, over ? 'open' : soon ? 'ready' : 'shut');
-    }
-    void info;
-    return want;
-  }
-  function operate(st, S, p, o, dt, info) {
-    const out = {}, human = !info.partnerCpu, want = desired(st, S, info), sorter = o;
-    S.cd = Math.max(0, (S.cd || 0) - dt);
-    // which lever is out of step, and how urgent
-    let job = null;
-    const consider = (sta, pri, press) => { if (!job || pri > job.pri || (pri === job.pri && Math.abs(sta.x - cx(p)) < Math.abs(job.sta.x - cx(p)))) job = { sta, pri, press }; };
-    for (const sta of st.stations) {
-      if (sta.kind === 'belt') {
-        const b = sta.ref, w = want.get(b);
-        if (!w) continue;
-        const sameDir = w.spd === 0 || w.dir === b.dir;
-        if (sameDir && w.spd === b.spd) continue;
-        const press = !sameDir ? 'act' : w.spd > b.spd ? 'up' : 'down';
-        // urgency: a stop for a grab or a useful candy about to fall off counts most
-        const goodOn = st.candies.some(c => c.st === 'belt' && c.belt === b && isUseful(st, c));
-        const pri = (goodOn ? 3 : 1) + (w.spd === 0 && b.spd ? 0.5 : 0) + (b.spd === 0 && st.chutes.some(ch => ch.belt === b) && !goodOn ? 0.8 : 0);
-        consider(sta, pri, press);
-      } else if (sta.kind === 'lift') {
-        const lf = sta.ref, w = want.get(lf);
-        if (w === lf.target) continue;
-        consider(sta, w === lf.hi ? 4 : 1.5, w === lf.hi ? 'up' : 'down');
-      } else if (sta.kind === 'trap') {
-        const w = want.get(sta.ref);
-        if (w === 'open') consider(sta, sta.ref.open ? 0 : 6, sta.ref.open ? 'hold' : 'act');
-        else if (w === 'ready') consider(sta, 2.5, 'wait');
-      }
-    }
-    if (!job) {
-      // nothing to change: wait by the lever that is most likely next (the sorter's nearest belt)
-      let best = null;
-      for (const sta of st.stations) { const d = Math.abs(sta.x - cx(sorter)); if (!best || d < best.d) best = { sta, d }; }
-      if (best) cpuSeek(out, p, best.sta.x, 8);
-      return talk(st, S, p, o, out, info, human);
-    }
-    const at = Math.abs(job.sta.x - cx(p)) < K().stationR - 6;
-    if (!at) { cpuSeek(out, p, job.sta.x, 6); return talk(st, S, p, o, out, info, human); }
-    cpuSeek(out, p, job.sta.x, 6);
-    if (job.press === 'hold') { out.act = true; return out; }
-    if (job.press === 'wait' || S.cd > 0) return talk(st, S, p, o, out, info, human);
-    if (job.press === 'act') out.act = 'tap';
-    else if (job.press === 'up') out.jump = 'tap';
-    else if (job.press === 'down') { if (!S.downWas) { out.down = true; } }
-    S.downWas = !!out.down;
-    S.cd = 0.14;
-    return talk(st, S, p, o, out, info, human);
-  }
-  // with a person sorting: say what they need (only after the prompt over their head has had its go)
-  function talk(st, S, p, o, out, info, human) {
-    if (!human || info.partnerIdle > 15) return out;
-    const lf = st.lift;
-    if (st.held) {
-      const bn = M().binFor(st, st.held.kind);
-      S.heldT = (S.heldT || 0) + 1 / 120;
-      if (bn && bn.high && lf && !o.onLift && !high(o) && S.heldT > 2.5) cpuSay(p, 'Stand on the lift, I\'ll take you up!', 2.2);
-      else if (bn && S.heldT > 6) cpuSay(p, 'That one goes in the ' + M().KINDS[bn.kind].bin + ' bin!', 2.2);
-    } else S.heldT = 0;
-    return out;
-  }
-
-  /* ---------- the sorter ---------- */
-  // run toward x on the level of `surfY` (450 the floor, a belt's y, or 240 up high); returns true when there
-  function go(st, S, p, out, x, surfY, dead) {
-    const fy = feet(p), lf = st.lift;
-    const onLevel = Math.abs(fy - surfY) < 3 && p.grounded;
-    if (surfY < 300 && fy > 300) {
-      // up high: only the lift goes there
-      if (!lf) return false;
-      const lx = (lf.x0 + lf.x1) / 2;
-      if (p.onLift) { cpuSeek(out, p, lx, 10); S.wantLift = true; return false; }
-      if (Math.abs(lf.y - lf.lo) > 4 && cx(p) > lf.x0 - 30 && cx(p) < lf.x1 + 30) { cpuSeek(out, p, lf.x0 - 40, 8); S.wantLift = true; return false; }
-      if (fy < K().floorY - 3) { if (p.grounded && p.onOneWay) out.down = true; cpuSeek(out, p, lx, 10); return false; }
-      cpuSeek(out, p, lx, 10); S.wantLift = true;
-      return false;
-    }
-    S.wantLift = false;
-    if (onLevel) return cpuSeek(out, p, x, dead || 6);
-    if (fy < surfY - 3) {
-      // higher than wanted: drop through a belt, or walk off where nothing is below
-      if (p.grounded && p.onOneWay && !p.onLift) out.down = true;
-      else if (p.grounded && (p.onLift || fy < 300)) {
-        // off the high level: step off the lift's or shelf's edge toward the open floor
-        const edge = p.onLift ? lf.x0 - 30 : lf ? lf.x0 + 10 : x;
-        cpuSeek(out, p, Math.abs(x - edge) < 60 ? edge : (x < cx(p) ? Math.min(edge, x) : edge), 4);
-        return false;
-      }
-      cpuSeek(out, p, x, dead || 6);
-      return false;
-    }
-    // lower than wanted (a belt above): get under the spot and jump up through it
-    const b = st.belts.find(q => Math.abs(q.y - surfY) < 3);
-    const tx = b ? clamp(x, b.x0 + 14, b.x1 - 14) : x;
-    cpuSeek(out, p, tx, 30);
-    if (p.grounded && Math.abs(tx - cx(p)) < 40) out.jump = 'tap';
-    else if (!p.grounded && p.vy < 0) out.jump = true;
-    return false;
-  }
-  function sort(st, S, p, o, dt, info) {
-    const out = {}, human = !info.partnerCpu, lf = st.lift, C0 = K();
-    // keep going up while jumping for something
-    if (st.held) {
-      const c = st.held, bn = M().binFor(st, c.kind);
-      if (!bn || c.kind === 'toffee') {
-        // an unwrapped toffee: drop it (it goes back to the wrapper by itself)
-        out.down = true; out.act = 'tap';
-        return out;
-      }
-      const tgt = M().tossTarget(st, p);
-      if (tgt === bn && p.grounded) { out.act = 'tap'; return out; }
-      // stand a little way in front of the bin, facing it
-      const side = cx(p) < bn.x ? -1 : 1;
-      let sx = bn.x + side * 70;
-      if (bn.high) sx = Math.min(bn.x - 60, sx);
-      sx = clamp(sx, 20, W - 20);
-      if (bn.high) {
-        if (!high(p)) { go(st, S, p, out, sx, 240, 8); if (S.wantLift && p.onLift && human && info.partnerIdle < 15) cpuSay(p, 'Lift up, please!', 2); return out; }
-        // up there: walk toward the bin until the toss aims in (the lift or the shelf)
-        cpuSeek(out, p, sx, 10);
-        if (Math.abs(sx - cx(p)) < 12) { out.right = bn.x > cx(p); out.left = !out.right; }
-        return out;
-      }
-      const there = go(st, S, p, out, sx, bn.y, 10);
-      if (there || Math.abs(sx - cx(p)) < 14) { out.left = bn.x < cx(p); out.right = !out.left; if (Math.abs(sx - cx(p)) < 30) { out.left = out.left && Math.abs(p.vx) < 20; out.right = out.right && Math.abs(p.vx) < 20; } }
-      return out;
-    }
-    // not holding: grab what's in reach
-    const want = c => isUseful(st, c) && !(c.kind === 'toffee' && c.wrapSeen);
-    const r = M().inReach(st, p, want);
-    if (r.best) { out.act = 'tap'; return out; }
-    // pick a useful candy to go for (stick with it for a bit)
-    let T = S.target && st.candies.includes(S.target) && isUseful(st, S.target) && reachable(st, S.target, p) ? S.target : null;
-    if (!T || (S.retarget = (S.retarget || 0) - dt) <= 0) {
-      let best = null;
-      for (const c of st.candies) {
-        if (!isUseful(st, c) || !reachable(st, c, p) || c.inWrap) continue;
-        if (c.kind === 'toffee' && c.wrapSeen) continue;
-        let d = Math.abs(c.x - cx(p)) + Math.abs(c.y - feet(p)) * 0.8;
-        if (c.st === 'belt' && c.belt.spd === 2 && !st.gold.grab) d += 120;
-        if (c === S.target) d -= 60;
-        if (!best || d < best.d) best = { c, d };
-      }
-      T = best ? best.c : null; S.target = T; S.retarget = 0.5;
-    }
-    if (!T) {
-      // nothing to grab yet: wait under where candy comes down to
-      let wx = 480;
-      const low = st.belts.filter(b => b.y >= 300);
-      if (low.length) { const b = low[0]; wx = clamp(cx(p), b.x0 + 40, b.x1 - 40); }
-      if (high(p)) go(st, S, p, out, wx, C0.floorY, 20); else cpuSeek(out, p, wx, 40);
-      return askOp(st, S, p, o, out, info, human, null);
-    }
-    // where it will be in a moment
-    let tx = T.x, ty = T.y;
-    if (T.st === 'belt') tx = clamp(T.x + T.belt.v * 0.35, T.belt.x0 + 10, T.belt.x1 - 10);
-    if (T.st === 'air') { tx = T.x + T.vx * 0.3; ty = Math.max(T.y, T.y + T.vy * 0.3); }
-    const surfY = T.st === 'belt' ? T.belt.y : T.st === 'rest' && T.surf === 'lift' ? lf.y : T.st === 'rest' && T.surf === 'shelf' ? 240 : C0.floorY;
-    if (T.st === 'belt' && T.belt.y < 300) {
-      // the high belt, from up high
-      go(st, S, p, out, tx, 240, 8);
-    } else if (T.st === 'belt') {
-      // a low belt: from the floor jump up and grab on the way (or stand on the belt)
-      const fy = feet(p);
-      if (Math.abs(fy - T.belt.y) < 3) cpuSeek(out, p, tx, 4);
-      else if (fy < T.belt.y - 3) go(st, S, p, out, tx, T.belt.y, 6);
-      else {
-        cpuSeek(out, p, tx, 6);
-        if (p.grounded && Math.abs(tx - cx(p)) < 30 && (T.belt.spd < 2 || st.gold.grab)) out.jump = 'tap';
-        else if (!p.grounded && p.vy < 0) out.jump = true;
-      }
-    } else if (T.st === 'air') {
-      if (high(p) && ty > 300) go(st, S, p, out, tx, C0.floorY, 10); else cpuSeek(out, p, tx, 6);
-    } else {
-      go(st, S, p, out, tx, surfY, 4);
-    }
-    // in the air near it: grab
-    if (!p.grounded) { const r2 = M().inReach(st, p, want); if (r2.best) out.act = 'tap'; }
-    return askOp(st, S, p, o, out, info, human, T);
-  }
-  // with a person on the levers: ask for what's needed
-  function askOp(st, S, p, o, out, info, human, T) {
-    if (!human || info.partnerIdle > 15) return out;
-    const lf = st.lift;
-    if (S.wantLift && p.onLift && lf && Math.abs(lf.y - lf.lo) < 4) { cpuSay(p, 'Lift up, please!', 2); return out; }
-    if (S.wantLift && !p.onLift && lf && lf.target !== lf.lo && st.held) { cpuSay(p, 'Lift down, please!', 2); return out; }
-    if (!st.belts.some(b => b.spd) && !st.candies.some(c => isUseful(st, c))) { cpuFor(S, 'still', true, 1 / 120) > 3 && cpuSay(p, 'Start the belt, please!', 2.2); return out; }
-    cpuFor(S, 'still', false, 0);
-    if (T && T.st === 'belt' && T.belt.spd === 2 && !st.gold.grab && Math.abs(T.x - cx(p)) < 160) { cpuSay(p, 'Slow the belt down, please!', 2); return out; }
-    if (T && T.st === 'belt' && T.belt.y < 300 && !high(p) && st.trap && T.belt === st.trap.belt) { if (Math.abs(T.x - (st.trap.x0 + st.trap.x1) / 2) < 60) cpuSay(p, 'Open the trapdoor!', 2); return out; }
-    if (T && T.st === 'belt' && T.belt.y >= 300 && T.belt.spd) {
-      const d = Math.sign(T.belt.v), endX = d > 0 ? T.belt.x1 : T.belt.x0;
-      if ((endX - T.x) * d < 140 && (cx(p) - T.x) * d < -60 && T.belt.ends[d > 0 ? 1 : 0] !== 'wall') cpuSay(p, 'Flip the belt this way!', 2);
-    }
-    return out;
-  }
-
-  cpuBrain('conveyor', {
-    reset(S) { S.target = null; S.cd = 0; },
-    think(S, p, o, dt, info) {
-      const st = info.mst;
-      if (!st || !st.belts || info.intro || st.phase !== 'play') return {};
-      return p.id === st.op ? operate(st, S, p, o, dt, info) : sort(st, S, p, o, dt, info);
-    },
-  });
-})();
+let _cbeltRoads = null;
+function cbeltRoads(C0) { // for every surface: where you can get to from it, and between which x
+  if (_cbeltRoads) return _cbeltRoads; const R = C0.S.map(() => []), S = C0.S.filter(s => s.k === 'belt' || s.k === 'deck'), at = (s, x) => s.y0 + (s.y1 - s.y0) * clamp((x - s.x0) / (s.x1 - s.x0), 0, 1);
+  for (const a of S) for (const b of S) { if (a === b || b.x0 > a.x1 + 400 || b.x1 < a.x0 - 400) continue; const x0 = Math.max(a.x0, b.x0), x1 = Math.min(a.x1, b.x1), m = (x0 + x1) / 2, dy = at(a, clamp(m, a.x0, a.x1)) - at(b, clamp(m, b.x0, b.x1));
+    if (x1 - x0 > 34) { if (dy > 10 && dy < 172) R[a.id].push({ k: 'up', to: b.id, x0: x0 + 14, x1: x1 - 14, c: 0.6 }); else if (dy > 172 && a.floor) for (const n of C0.N) if (n.y === a.y0 && n.x > x0 - 70 && n.x < x1 + 70 && dy < 316) R[a.id].push({ k: 'spring', to: b.id, x0: n.x - 12, x1: n.x + 12, c: 0.9, tx: clamp(n.x, x0 + 20, x1 - 20) }); if (dy < -10 && !a.floor) R[a.id].push({ k: 'down', to: b.id, x0: x0 + 14, x1: x1 - 14, c: 0.3 - dy / 1500 }); }
+    else if (Math.abs(dy) < 130) { const right = b.x0 >= a.x1 - 40, gap = right ? b.x0 - a.x1 : a.x0 - b.x1; if (gap < 190 && gap > -40) R[a.id].push({ k: gap < 6 && Math.abs(dy) < 14 ? 'walk' : 'gap', to: b.id, right, x0: right ? a.x1 - 26 : a.x0, x1: right ? a.x1 : a.x0 + 26, c: 0.5, tx: right ? b.x0 + 30 : b.x1 - 30 }); } }
+  return (_cbeltRoads = R);
+}
+function cbeltRoad(C0, from, to, x) { // the first step on the way from one surface to another
+  if (from === to) return null; const R = cbeltRoads(C0), best = new Map([[from, 0]]), first = new Map(), open = [[0, from, x]]; for (let n = 0; n < 60 && open.length; n++) { open.sort((a, b) => a[0] - b[0]); const [c, s, sx] = open.shift(); if (s === to) return first.get(s); if (c > best.get(s)) continue; for (const e of R[s]) { const ex = clamp(sx, e.x0, e.x1), k = c + e.c + Math.abs(ex - sx) / 270; if (k < (best.has(e.to) ? best.get(e.to) : 6)) { best.set(e.to, k); first.set(e.to, s === from ? e : first.get(s)); open.push([k, e.to, ex]); } } } return first.get(to) || undefined;
+}
+cpuBrain('conveyor', {
+  think(st, p, o, dt, info) {
+    const M = G.mst, X = MODES.conveyor.test, k = p.id, q = M.q[k], mate = M.q[1 - k], B = M.b, C0 = M.C, out = {}, last = CPU.last[k], lag = (1 - info.skill) * 0.14, solo = !cpuOn(1 - k), me = (M.brain = M.brain || [{ t: 0 }, { t: 0 }])[k];
+    if (M.done || q.stun > 0 || q.s === 'fly' || q.s === 'roll' || q.s === 'flat') return out; me.t -= dt;
+    if (B.s === 'ride' || B.s === 'leap') { // on the roofs
+      if (B.s === 'leap') return out; for (const w of C0.O) { if (w.x < B.x - 160) continue; if (w.x > B.x + 420) break;
+        if (w.duck && !M.ob[w.id + 'h' + k]) { const d = w.x - q.x; if (d < 150 - lag * 260 && d > -26) out.down = true; }
+        const e = w.k === 'gap' ? w.x - 46 : w.hop ? w.x - B.R * 0.62 - 62 : 0; if (e && !(w.hop && M.ob[w.id]) && B.x > e + lag * 160 && B.x < e + (w.k === 'gap' ? 60 : 110) && !B.both && q.h < 4 && !last.jump && !out.down) out.jump = true; }
+      if (M.t - (mate.hopT || -9) < 0.3 && M.t - mate.hopT > 0.05 + lag * 0.6 && !B.both && q.h < 4 && !last.jump && !out.down) out.jump = true; return out; }
+    // ---- what to do
+    const near = (l, slack = 0) => Math.abs(l.x - q.x) + Math.abs(l.y - q.y) * 1.5 <= Math.abs(l.x - mate.x) + Math.abs(l.y - mate.y) * 1.5 + (k ? -1 : 1) + slack; let goal = null; const need = CBELT.need[B.layer], mine = B.layer > 2 || B.n[k] < need, his = B.layer < 3 && B.n[1 - k] < need;
+    const lever = C0.L.find(l => { if (!X.use(M, l, k)) return false; if (l.k === 'start' || l.k === 'lift') return true; if (l.k === 'flap') return B.x > C0.V[l.ref].x0 - 1250 + lag * 1500; const late = solo ? 0 : 0; void late; if (l.k === 'flip') return near(l) && (l.ref === 1 ? M.lift[1].s !== 'low' || B.y < 1100 : true); const x = C0.P[l.ref].x; return B.x > x - 420 && M.press[l.ref].hold < 0.8 && near(l); });
+    if (lever) goal = { x: lever.x, y: lever.y, lever };
+    const reach = i => Math.abs(i.x - q.x) + Math.abs(i.y - q.y) * 1.7; if (!goal) { if (q.stack.length < CBELT.most) { let bd = 900; for (const i of M.I) { if (i.dead || i.c === 2 || i.c === 1 - k || i.s === null) continue; const s = C0.S[i.s], v = X.v(M, s), end = v > 0 ? s.x1 - i.x : i.x - s.x0; if (B.layer < 3 && s.side && end < 60) continue; const back = B.layer === 3 && i.x < B.x - 200 ? 400 : 0, d = reach(i) + back + (i === me.item ? -60 : 0); if (d < bd) { bd = d; goal = { x: i.x + v * Math.min(0.8, Math.abs(i.x - q.x) / 300) * 0.4, y: i.y, item: i, s: i.s }; } } } if (!goal || q.stack.length >= 3 && Math.hypot(B.x - q.x, B.y - q.y) > 540) goal = { x: B.x + (k ? 170 : 90) * (B.vx < -20 ? -1 : 1), y: B.y + B.R - 165, ball: 1 }; if (B.layer === 3 && !goal.lever && q.x < B.x + 40) goal = { x: B.x + 300, y: B.y - 80, ball: 1 }; }
+    me.item = goal.item; const thr = q.stack.length && Math.hypot(B.x - q.x, B.y - q.y) < CBELT.reach - 20 && (mine || his || q.stack.length > 2);
+    if (goal.lever && q.lvr === goal.lever) { const l = goal.lever; if (l.k === 'start' || l.k === 'lift') out.act = true; else if (l.k === 'press') { if (B.x > C0.P[l.ref].x - 215 + lag * 260 && !last.act) out.act = true; } else if (!last.act) out.act = true; return Math.abs(l.x - q.x) > 24 ? Object.assign(out, l.x > q.x ? { right: true } : { left: true }) : out; }
+    if (thr && !q.lvr && q.cd <= 0 && Math.random() < 0.5 - lag * 1.6) out.act = !last.act || q.stack.length > 0;
+    else if (!q.stack.length && !mine && his && !last.act && q.cd <= 0 && mate.stack.length < 3 && M.I.some(i => i.c === 1 - k && Math.hypot(i.x - q.x, i.y - q.y) < 52)) out.act = true;
+    // ---- how to get there
+    const dirTo = (x, slack = 8) => { if (x > q.x + slack) out.right = true; else if (x < q.x - slack) out.left = true; };
+    if (q.s === 'ball') { const up = goal.y < q.y - 30; if (goal.ball || (thr && q.t < 0.8)) return out; if (q.t > 0.25) { dirTo(goal.x, 4); if (up && !last.jump) out.jump = true; } return out; }
+    if (q.s === 'air') { const e = me.e; if (last.jump && q.vy < 0) out.jump = true; if (e) { const s = C0.S[e.to], a = s.x0 + 16, z = s.x1 - 16; if (e.k === 'gap') dirTo(e.tx, 6); else dirTo(clamp(goal.x, Math.max(a, q.x - 60), Math.min(z, q.x + 60)), 10); if (q.x < a) { delete out.left; out.right = true; } else if (q.x > z) { delete out.right; out.left = true; } } else dirTo(goal.x, 14); return out; }
+    const s = C0.S[q.on]; let to = goal.s; if (to === undefined) { let bd = 1e9; for (const t of C0.S) { if ((t.k !== 'belt' && t.k !== 'deck') || goal.x < t.x0 - 40 || goal.x > t.x1 + 40) continue; const d = Math.abs(X.y(M, t, goal.x) - goal.y) + (t.m ? 30 : 0); if (d < bd) { bd = d; to = t.id; } } }
+    if (me.t <= 0 || me.from !== q.on || me.to !== to) { me.t = 0.35; me.from = q.on; me.to = to; me.e = to === undefined || !s ? null : cbeltRoad(C0, q.on, to, q.x); if (me.e === undefined) { me.e = null; me.lost = 1; } else me.lost = 0; } const e = me.e, ov = X.v(M, s);
+    if (!e) dirTo(goal.x, goal.lever ? 12 : 7); else if (q.x < e.x0) out.right = true; else if (q.x > e.x1) out.left = true; else if (e.k === 'up' || e.k === 'gap') { if (!last.jump) out.jump = true; if (e.k === 'gap') { if (e.right) out.right = true; else out.left = true; } } else if (e.k === 'walk') { if (e.right) out.right = true; else out.left = true; } else if (e.k === 'down') { if (!last.down) out.down = true; }
+    // ---- what to keep clear of
+    for (const i of M.I) if (i.c === 2 && !i.dead && Math.abs(i.y - q.y) < 40) { const d = i.x - q.x, close = d * ((out.right ? 1 : out.left ? -1 : 0) * 270 + ov - (i.s === null ? 0 : X.v(M, C0.S[i.s]))); if (Math.abs(d) < 74 - lag * 120 && close > 0 && !last.jump) { out.jump = true; delete out.down; } }
+    if (s.m || s.floor) { for (const [i, P] of C0.P.entries()) { const r = M.press[i], d = P.x - q.x, v = out.right ? 1 : out.left ? -1 : 0; if (Math.abs(q.y - P.y) < 30 && r.hold < 0.4) { if (Math.abs(d) < 80) { if (r.s === 'warn') { delete out.left; delete out.right; out[d > 0 ? 'left' : 'right'] = true; } } else if (Math.abs(d) < 125 && v === Math.sign(d) && (r.s === 'warn' || r.s === 'slam' || r.t > 0.9)) { delete out.left; delete out.right; } } }
+      const d = q.x - B.x, m = B.vx * Math.sign(d); if (s.m && Math.abs(d) < B.R + 62 && Math.abs(q.y - B.y - B.R) < 40 && (m > 14 || (d < 0 ? out.right : out.left)) && !last.jump) { out.jump = true; delete out.down; } }
+    void st; void o; return out;
+  },
+});

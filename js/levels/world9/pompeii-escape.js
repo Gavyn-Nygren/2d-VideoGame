@@ -1,1701 +1,449 @@
-/* Pip & Bo - Level 9-1 Pompeii Escape (team). */
+/* Pip & Bo - 9-1 Pompeii Escape (rebuilt Dec 2026, team): one run through the whole town, with the ash cloud behind you.
+   A sunny market morning; then the mountain blows its top and the street cracks open. From there a wall of ash rolls
+   after the pair (st.cloud, a place in px): it keeps up but waits for whoever is behind, and only pushes back who dawdles.
+     1 The Market      stalls to bounce on, cracks to jump
+     2 Over the Wall   a crane: one holds the winch, the other rides the deck up, then winds from the top (needs both)
+     3 The Rooftops    gaps over streets of lava, an awning, a footbridge whose planks drop away, falling rocks
+     4 The Forum       a wobbly column: push it together, and all four fall in a row, a way over the lava that slowly sinks
+     5 The Aqueduct    a second crane, then a sprint: it comes down arch by arch behind them. The big blast is here
+     6 The Flood       off the end, onto a sail that throws them over the town, then down the flooded street on a big door:
+                       hop what sticks out of the water; at a dam both go to the back, the nose comes up and it leaps over
+     7 The Harbour     both cut a rope and the ship is away
+   Nobody gets hurt: lava is a "Hot foot!", the cloud leaves them sooty and sneezing a little further on.
+   Built from the shared kits (Land, Movers, Pools, Pickups, Props); buildings are '%' (solid, painted here: PMPart.house). */
 'use strict';
 
-/* ===== MODES.pompeii — 9-1 Pompeii Escape (World 9 "Great Escapes", team) =====
-   Gavyn's idea: ash falls and lava creeps in, and you help each other climb the rooftops to the harbor boat.
-   A cartoony Pompeii, 79 AD, with Vesuvius puffing on the left. Every teamwork wall (4 or 5 tiles, more than a
-   jump) has two wooden helpers (Gavyn, 2026-11-15: no more head boosts and hand-ups):
-   - THE CRANE LIFT: a plank deck at the foot of the wall, hung from a crane arm on the roof, with a lever beside
-     it. One stands on the deck, the other presses the action ('use') at the lever: the deck hoists the rider up
-     and they step onto the roof. (Nobody can ride it alone: the lever is out of reach of the deck.)
-   - THE ROPE LADDER, rolled up at the top: the one up there presses 'use' at the edge and it unrolls down the
-     wall. The one below takes hold with jump (or ▲), climbs with jump / ▲ held, goes down with ▼.
-   Partners pass through each other here (def.passPartners), so nobody can skip the lift off a head. Roles swap at
-   every wall (def.leads: who rides the lift). The lava creeps in sideways along the street from the volcano side. It waits for the room
-   card, stops short of the next teamwork wall (def.lava.caps) and never closer than stopGap behind the rearmost
-   player (so it can't cut anyone off), backs off and slows down after a "Hot foot!", and a hot foot only pops you
-   back to your own last banner. Falling ash makes you sneeze (a little hop), never fall.
-   Map chars (parsed here, the rest of the game never sees them):
-     h q v  house walls (three plaster colours)   m  marble   j  amphora crates   d  quay planks   B  ship hull
-     K  the wobbly column   Y  the cargo cart (2 x 2)                          -> solid '#' cells, drawn here
-     ~  lava pool (always hot)   A  market awning (bounces you def.awnB[i] px)   N  banner (checkpoint)
-     !  teamwork spot, on the cell above a roof's end (the open end is the drop side)   y  the cart's stop column
-     E  the exit arch (the engine's door, taken over: drawn and checked here)
-   Room def: { title, tip, bg: 'town'|'forum'|'harbor', leads: [who climbs first at each spot], awnB, exitLabel,
-     lava: { delay, speed, caps: [tiles per stage, or 'cart'] }, ash: { every, aim }, boards: [{ x, y, text, ... }] }
-   Every top-level name starts with pompeii / POMPEII (Sfx.extra.pompeii* too); all level state lives in G.mst. */
-const POMPEII = {
-  // teamwork
-  liftW: 30, leverOff: 52, leverR: 18, liftV: 150, sinkV: 120, stepT: 0.35, unrollT: 0.45, climbV: 150,
-  zoneW: 44, edgeNear: 14,
-  // lava (the street band and the pools)
-  lavaTop: 466, hotLine: 469, heatGap: 70, stopGap: 56, backOff: 90, backWait: 2.5, assistStep: 0.85, assistMin: 0.5,
-  catchGap: 300, catchMul: 2.2, breezeAt: 2, breezeMul: 0.7, hotV: 520, hotT: 0.6, cartLag: 4,
-  // ash
-  ashR: 9, ashV: 165, sneezeT: 0.45, sneezeV: 230, sneezeCD: 3.0,
-  // the world's moving bits
-  awnB: 70, colBoth: 0.35, creakT: 0.5, fallT: 0.7, colNoJump: 0.15,
-  heaveT: 0.28, slideT: 0.18, aloneT: 0.5, boardT: 0.3, sailT: 3.6,
-  // help for stuck players (gold help is always announced)
-  backHold: 1.0, backShow: 0.15, sepHint: 2.5, sepAuto: 8, exitHold: 0.35,
-  badgeT: 5, hintGap: 6, hintLife: 3, upHint: 2.5,
+const PMP = {
+  gy: 28 * T, forum: 26 * T, cols: 476, rows: 40, lava: 25.4 * T,
+  cranes: [{ x: 49.4 * T, y0: 28 * T, y1: 19 * T, lo: 45.6 * T, hi: 55.4 * T, v: 165 }, { x: 179.4 * T, y0: 26 * T, y1: 13 * T, lo: 175.4 * T, hi: 185.6 * T, v: 215 }], deck: 92,
+  // roofs: [first column, last column, the roof's row]
+  roofs: [[53, 60, 19], [64, 71, 20], [76, 84, 16], [89, 99, 19], [113, 121, 21], [122, 125, 23], [126, 129, 25]],
+  drums: [143, 151, 159, 167], lake: [144, 172], spans: [[189, 194], [195, 200], [204, 209], [210, 215], [219, 224], [225, 230], [234, 239]], aq: 13 * T,
+  awn: [{ x: 8 * T, y: 24.4 * T, w: 118, v: 820, col: 0 }, { x: 28.2 * T, y: 24.6 * T, w: 108, v: 860, col: 1 }, { x: 72.1 * T, y: 22 * T, w: 108, v: 1010, col: 2 }, { x: 241.6 * T, y: 16.4 * T, w: 260, v: 1160, col: 3, fly: 405 }],
+  // the flood: how high the raft's deck rides (rows, from a column on), what sticks out of the water, the dams
+  flood: { x0: 269, x1: 400, w: 7.4 * T, v: 235, lv: [[269, 19], [301, 22], [344, 25]], hop: [[279, 1], [286, 1], [293, 2], [309, 1], [315, 1], [331, 1], [337, 2], [353, 1], [359, 1], [365, 2], [381, 1], [388, 1]], dam: [324, 374] },
+  ship: { x: 413 * T, y: 26 * T, w: 17 * T }, pier: [400, 412], parts: [0, 43, 60.6, 130, 173, 188, 256, 270.5, 400],
 };
-const POMPEII_SOLID = 'hqvmjdBKY';
-// wall, trim, shade per house letter
-const POMPEII_HOUSE = { h: ['#f2c784', '#c98b4c', '#e3b26e'], q: ['#f0a487', '#bf6a52', '#e2917a'], v: ['#f5e2b6', '#c4a46c', '#e8d2a0'] };
+PMP.deckRow = c => { let r = 19; for (const [x, y] of PMP.flood.lv) if (c >= x) r = y; return r; };
+// how high the deck rides at x (px): flat stretches with a fall of water between them
+PMP.deckY = x => { const L = PMP.flood.lv; let y = L[0][1]; for (let i = 1; i < 3; i++) { const u = clamp((x / T - L[i][0] + 1.5) / 4.5, 0, 1); y += (L[i][1] - L[i - 1][1]) * u * u * (3 - 2 * u); } return y * T; };
+const PMP_LAND = Land.make(PMP.cols, PMP.rows, m => {
+  m.ground(0, 52, 28); m.fill(17, 27, 1, 1, '%'); m.fill(40, 26, 2, 2, '%');
+  m.fill(53, 19, 5, 19, '%'); m.fill(58, 19, 3, 19, '%'); for (const [a, b, r] of PMP.roofs.slice(1)) m.fill(a, r, b - a + 1, PMP.rows - r, '%');
+  m.fill(94, 17, 1, 2, '%'); m.fill(80, 15, 1, 1, '%'); m.fill(116, 20, 1, 1, '%'); m.ground(61, 112, 34);
+  m.ground(130, 143, 26); m.fill(143, 20, 1, 6, '%'); m.ground(144, 171, 34); for (const c of PMP.drums.slice(1)) m.fill(c - 1, 26, 2, 12, '#'); m.ground(172, 182, 26);
+  m.fill(183, 13, 6, 25, '%'); for (const [a, b] of PMP.spans) m.fill(a, 13, b - a + 1, 2, '%'); for (const c of [192, 207, 222]) m.fill(c, 12, 1, 1, '%');
+  m.ground(189, 255, 37); m.ground(256, 268, 18); m.ground(269, 399, 37); for (const [c, w] of PMP.flood.hop) m.fill(c, PMP.deckRow(c) - 1, w, 1, '%'); m.fill(PMP.pier[0], 26, PMP.pier[1] - PMP.pier[0] + 1, 1, '='); m.ground(400, 475, 37); m.put(3, 27, '1'); m.put(5, 27, '2');
+});
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Pompeii Escape'); for (const k of ['rooms', 'legend', 'ownHUD', 'noFalls', 'switches', 'roomWord']) delete LV[k];
+  Object.assign(LV, PMP_LAND, {
+    big: true, passPartners: true, respawn: 'safe', recordName: 'Pompeii Escape 2', ownArt: '=', act: { label: 'wind' }, switches: {}, signs: [],
+    cam: { zoom: 1.24, min: 0.74, look: 120, pad: [190, 100], y: 0.66 },
+    theme: { terrain: { base: 'castle', col: '#b39a86', col2: '#94796a', deep: '#3a2630', stone: '#d0b8a0', top: 'slab', grass: '#d8c6ae', grass2: '#a58b78', under: '' }, look: { rays: 0.2, haze: 0.02, mist: 0, soft: 0.2, vignette: 0.28 } },
+    tip: 'Vesuvius is awake! Get each other over the walls and down to the ship.',
+    howTo: ['At a crane, one holds the winch and the other rides.', 'Heavy things need two to push.'],
+    legend: { jump: 'jump', pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', act: 'wind or cut' },
+  }); delete LV.legend; LV.act = { label: 'wind or cut' };
+})();
+POOL_KINDS.pmpSea = { top: '#ffcfae', mid: '#b56f86', deep: '#3b2656', foam: '#fff1e0', drop: '#ffd8c0', a: 0.86 };
+Object.assign(Sfx.extra, {
+  pmpBoom() { this.noise(1.8, { f: 260, to: 50, vol: 0.32 }); this.tone(62, 1.4, 'sawtooth', 0.12, 28); this.noise(0.5, { f: 1600, to: 200, vol: 0.18 }); }, pmpRumble() { this.noise(0.7, { f: 150, to: 70, vol: 0.09 }); }, pmpWind() { this.noise(0.05, { f: 900, to: 500, vol: 0.05 }); this.tone(260, 0.05, 'square', 0.025, 200); }, pmpBounce() { this.tone(210, 0.24, 'triangle', 0.11, 620); this.noise(0.1, { f: 700, to: 1500, vol: 0.05 }); },
+  pmpFall() { this.noise(0.7, { f: 700, to: 90, vol: 0.2 }); this.tone(95, 0.4, 'square', 0.06, 40); }, pmpCrack() { this.noise(0.16, { f: 2200, to: 500, vol: 0.1 }); }, pmpHeave() { this.noise(0.24, { f: 320, to: 180, vol: 0.09 }); }, pmpCut() { this.noise(0.08, { f: 3000, to: 900, vol: 0.12 }); this.tone(500, 0.12, 'square', 0.05, 180); }, pmpAchoo() { this.noise(0.22, { f: 2500, to: 700, vol: 0.13 }); this.tone(520, 0.2, 'triangle', 0.08, 180); }, pmpHorn() { this.tone(196, 0.9, 'sawtooth', 0.05, 200); this.tone(294, 0.9, 'triangle', 0.07, 296); },
+});
 
-// the player's own key for hint bubbles: keyboard (F / '/', W / ↑, S / ↓), controller or touch
-function pompeiiKey(id, what) {
-  const how = actKey(id);
-  if (what === 'act') return how === 'pad' ? glyph('act') : how === 'touch' ? 'the round button' : id === 0 ? 'F' : '/';
-  if (what === 'jump') return how === 'pad' ? glyph('a') : how === 'touch' ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'right') return how === 'pad' ? 'stick ▶' : how === 'touch' ? '▶' : id === 0 ? 'D' : '→';
-  return how === 'pad' ? 'stick ▼' : how === 'touch' ? '▼' : id === 0 ? 'S' : '↓';
-}
-
-/* ---------- the room: parse the map, set up the lava, ash and helpers ---------- */
-// the standable run on row r through column c: cells solid on row r with open air above
-function pompeiiRun(L, r, c) {
-  const g = L.grid, ok = x => x >= 0 && x < COLS && g[r][x] === '#' && (r === 0 || g[r - 1][x] !== '#');
-  let c0 = c, c1 = c;
-  while (ok(c0 - 1)) c0--;
-  while (ok(c1 + 1)) c1++;
-  return { c0, c1, x0: c0 * T, x1: (c1 + 1) * T };
-}
-function pompeiiBox(cells) {
-  const xs = cells.map(k => k.c), ys = cells.map(k => k.r);
-  return { c0: Math.min(...xs), c1: Math.max(...xs), r0: Math.min(...ys), r1: Math.max(...ys) };
-}
-function pompeiiRoom(st, L) {
-  const def = L.def, g = L.grid, cfg = POMPEII;
-  st.sty = [];
-  for (let r = 0; r < ROWS; r++) st.sty.push(new Array(COLS).fill(null));
-  const marks = [], flags = [], cells = { K: [], Y: [], B: [] };
-  st.pools = []; st.awnings = []; st.stopCol = -1;
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c];
-    if (POMPEII_SOLID.includes(ch)) { st.sty[r][c] = ch; g[r][c] = '#'; if (cells[ch]) cells[ch].push({ c, r }); }
-    else if (ch === '~') { st.pools.push({ c, r }); g[r][c] = '.'; }
-    else if (ch === 'A') {
-      const a = st.awnings[st.awnings.length - 1];
-      if (a && a.r === r && a.c1 === c - 1) a.c1 = c; else st.awnings.push({ r, c0: c, c1: c });
-      g[r][c] = '.';
-    } else if (ch === 'N') { flags.push({ c, r }); g[r][c] = '.'; }
-    else if (ch === '!') { marks.push({ c, r }); g[r][c] = '.'; }
-    else if (ch === 'y') { st.stopCol = c; g[r][c] = '.'; }
-  }
-  st.awnings.forEach((a, i) => Object.assign(a, { x0: a.c0 * T, x1: (a.c1 + 1) * T, top: a.r * T + 8, b: (def.awnB && def.awnB[i]) || cfg.awnB, sq: 0 }));
-  // teamwork spots, left to right; roles from def.leads
-  const leads = def.leads || [0, 1];
-  marks.sort((a, b) => a.c - b.c);
-  st.spots = marks.map((m, i) => {
-    const run = pompeiiRun(L, m.r + 1, m.c), dir = m.c === run.c1 && m.c !== run.c0 ? 1 : -1, under = st.sty[m.r + 1][m.c];
-    const edgeX = dir < 0 ? run.x0 : run.x1;
-    return { i, kind: under === 'K' ? 'column' : under === 'B' ? 'ship' : 'spot', dir, edgeX, top: (m.r + 1) * T, run,
-      lead: leads[i % leads.length], done: false, key: edgeX };
-  });
-  for (const s of st.spots) pompeiiLiftGeo(st, s);
-  st.banners = flags.sort((a, b) => a.c - b.c).map(f => ({ c: f.c, r: f.r, x: f.c * T + 15, feet: (f.r + 1) * T, run: pompeiiRun(L, f.r + 1, f.c), pop: [0, 0] }));
-  st.column = null; st.cart = null; st.ship = null;
-  if (cells.K.length) {
-    const b = pompeiiBox(cells.K);
-    st.column = { ...b, x: b.c0 * T, y: b.r0 * T, w: (b.c1 - b.c0 + 1) * T, h: (b.r1 - b.r0 + 1) * T, px: (b.c1 + 1) * T, py: (b.r1 + 1) * T,
-      phase: 'stand', t: 0, both: 0, riders: null };
-    // where the riders hop off: the bank at the far end of the fallen column
-    const far = pompeiiRun(L, (st.column.py - st.column.w) / T, (st.column.px + st.column.h) / T);
-    st.column.land = [far.x0 + 4, Math.max(far.x0 + PW + 8, far.x1 - 4 - PW)];
-    st.column.landFeet = st.column.py - st.column.w;
-  }
-  if (cells.Y.length) {
-    const b = pompeiiBox(cells.Y);
-    st.cart = { kind: 'cart', c: b.c0, r: b.r0, w: b.c1 - b.c0 + 1, h: b.r1 - b.r0 + 1, heave: 0, alone: 0, slide: 0, done: false, key: b.c0 * T, wheel: 0 };
-  }
-  if (cells.B.length) {
-    const b = pompeiiBox(cells.B);
-    st.ship = { x: b.c0 * T, top: b.r0 * T, off: 0, board: 0, sail: null, wag: 0 };
-  }
-  // the painted and carved words (no windows behind them)
-  st.boardBox = (def.boards || []).map(b => { const sz = b.size || 16, hw = b.text.length * sz * 0.36 + 8;
-    return [b.x - Math.max(hw, b.dog ? 34 : 0), b.y - sz, b.x + Math.max(hw, b.dog ? 34 : 0), b.y + sz + (b.dog ? 54 : 0)]; });
-  st.objs = st.spots.concat(st.cart ? [st.cart] : []).sort((a, b) => a.key - b.key);
-  st.stage = 0;
-  st.exit = L.door ? { ...L.door } : null; L.door = null; st.exitT = 0; st.inExit = [false, false];
-  pompeiiPoolCols(st);
-  // lava, ash
-  const lv = def.lava || {};
-  st.lava = { front: 0, wait: lv.delay == null ? 3 : lv.delay, speed: lv.speed || 12, caps: lv.caps || [COLS], assist: 1, breeze: 1, roomHot: 0, started: false, t: 0 };
-  st.ashCfg = Object.assign({ every: 2, aim: 0.5 }, def.ash || {});
-  st.ash = []; st.ashT = st.ashCfg.every; st.piles = [];
-  // players: their own banner, locks, hints
-  st.spawns = L.spawns.map(s => ({ ...s }));
-  st.pl = [0, 1].map(k => ({ lock: null, lockT: 0, banner: -1, sneezeCD: 0, downT: 0, sepT: 0, sepHinted: false,
-    climb: null, prevFeet: st.spawns[k].y + PH, hint: null, hintCD: 0, saved: null, heat: false,
-    colT: 9, sayCD: 0, cartT: 0 }));
-  st.badgeT = 0; st.badgeWait = 0; st.badgeArmed = true; st.stuckT = 0; st.upT = 0;
-  st.news = null; st.newsNext = null; st.pops = []; st.embers = []; st.embT = 0; st.swapT = 0; st.roomStart = G.time; st.shake = 0;
-  const first = st.objs[0];
-  st.lastLead = first && first.lead != null ? first.lead : null;
-}
-// per pool column: the lava surface (the top open pool cell) and its bottom
-function pompeiiPoolCols(st) {
-  const by = {};
-  for (const pc of st.pools) {
-    if (G.level.grid[pc.r][pc.c] === '#') continue;   // covered (the fallen column)
-    const o = by[pc.c] || (by[pc.c] = { c: pc.c, top: pc.r * T, bot: (pc.r + 1) * T });
-    o.top = Math.min(o.top, pc.r * T); o.bot = Math.max(o.bot, (pc.r + 1) * T);
-  }
-  st.poolCols = Object.values(by).sort((a, b) => a.c - b.c);
-}
-
-/* ---------- small rules ---------- */
-const pompeiiCx = p => p.x + p.w / 2;
-// the floor at the foot of a teamwork wall, right now (the cart can be there)
-function pompeiiBaseY(s) {
-  const c = s.dir < 0 ? Math.floor(s.edgeX / T) - 1 : Math.floor(s.edgeX / T);
-  for (let r = Math.floor(s.top / T); r < ROWS; r++) if (tile(c, r) === '#') return r * T;
-  return H;
-}
-// the spot whose edge p stands at (on its top, within edgeNear of the drop)
-function pompeiiEdge(st, p) {
-  if (!p.alive || !p.grounded || !p.tileGround) return null;
-  const feet = p.y + p.h;
-  for (const s of st.spots) {
-    if (Math.abs(feet - s.top) > 1.5) continue;
-    if (s.kind === 'column' && (!st.column || st.column.phase !== 'stand')) continue;
-    if (s.dir < 0 ? p.x + p.w > s.edgeX && p.x <= s.edgeX + POMPEII.edgeNear : p.x < s.edgeX && p.x + p.w >= s.edgeX - POMPEII.edgeNear) return s;
-  }
-  return null;
-}
-// q waits below this wall (near its foot)
-function pompeiiNear(q, s) {
-  const zw = POMPEII.zoneW + 40, zx = s.dir < 0 ? s.edgeX - zw : s.edgeX;
-  return q.alive && q.y + q.h > s.top + 4 && q.y + q.h <= pompeiiBaseY(s) + 2 && rectHit(q, zx, s.top, zw, H);
-}
-// q stands at the foot of the wall, by the deck
-function pompeiiAtFoot(q, s) {
-  const zx = s.dir < 0 ? s.edgeX - POMPEII.zoneW : s.edgeX;
-  return q.alive && q.grounded && q.tileGround && Math.abs(q.y + q.h - pompeiiBaseY(s)) < 2 && q.x + q.w > zx && q.x < zx + POMPEII.zoneW;
-}
-// p is on top of (or past) the spot's wall
-function pompeiiUp(p, s) {
-  return p.alive && p.y + p.h <= s.top + 2 && (s.dir < 0 ? pompeiiCx(p) > s.edgeX : pompeiiCx(p) < s.edgeX);
-}
-function pompeiiOnColumn(st, p) {
-  const col = st.column;
-  return !!col && col.phase === 'stand' && p.alive && p.grounded && p.tileGround && Math.abs(p.y + p.h - col.y) < 1.5 && p.x + p.w > col.x && p.x < col.x + col.w;
-}
-// in the middle of teamwork (on the deck, at the lever, the lift moving): ash doesn't make you sneeze
-function pompeiiBusy(st, p) {
-  const s = pompeiiCurSpot(st);
-  return !!s && (s.lift.phase !== 'down' || pompeiiOnDeck(st, p, s) || pompeiiAtLever(st, p, s));
-}
-function pompeiiStage(st) {
-  for (let i = 0; i < st.objs.length; i++) if (!st.objs[i].done) return i;
-  return st.objs.length;
-}
-// how far the lava may creep right now (px): short of the next teamwork spot, or behind the cart
-function pompeiiCap(st) {
-  const caps = st.lava.caps, cv = caps[Math.min(st.stage, caps.length - 1)];
-  if (cv === 'cart') return st.cart ? Math.max(0, (st.cart.c - POMPEII.cartLag) * T) : 0;
-  return (+cv || 0) * T;
-}
-// where p comes back: their own last banner (or the room's start)
-function pompeiiSpawnFor(st, id) {
-  const P = st.pl[id], b = st.banners[P.banner];
-  if (!b) return { ...st.spawns[id] };
-  const x0 = b.run.x0 + 4, x1 = b.run.x1 - 4;
-  const x = id === 0 ? clamp(b.x - 30, x0, x1 - 2 * PW - 6) : clamp(b.x + 8, x0 + PW + 6, x1 - PW);
-  return { x, y: b.feet - PH };
-}
-function pompeiiToBanner(st, p) {
-  G.spawnPts[p.id] = pompeiiSpawnFor(st, p.id);
-  puff(pompeiiCx(p), p.y + p.h / 2, 8, 'rgba(255,255,255,0.9)');
-  Sfx.play('pompeiiPoof', p.id);
-  respawn(p);
-}
-
-/* ---------- words over heads, news, pops ---------- */
-// a hint bubble over p (hints repeat at most every hintGap; force = say it now)
-function pompeiiSay(st, p, text, force) {
-  if (!force && cpuSolo() && cpuOn(p.id)) return;   // (1-player mode: no key hints over the computer's head)
-  const P = st.pl[p.id];
-  if (!force && P.hintCD > 0) return;
-  if (P.hint && P.hint.text === text && P.hint.t < P.hint.life - 0.4) return;
-  P.hint = { text, t: 0, life: POMPEII.hintLife };
-  P.hintCD = POMPEII.hintGap;
-}
-// the news pill at the top; gold help is never cut short by plain news (that waits its turn)
-function pompeiiNews(st, text, gold, life = 3) {
-  const n = { text, gold: !!gold, t: 0, life };
-  if (!gold && st.news && st.news.gold && st.news.t < st.news.life - 0.3) { st.newsNext = n; return; }
-  st.news = n;
-  if (gold) Sfx.play('pompeiiGold');
-}
-function pompeiiPop(st, x, y, text, col, size = 18) {
-  // a fresh pop steps up over any young one in the same place (Boost! then Hand-up! a moment later)
-  for (let n = 0; n < 3; n++) {
-    const q = st.pops.find(o => o.t < 0.8 && Math.abs(o.x - x) < 80 && Math.abs(o.y - o.t / o.life * 26 - y) < 24);
-    if (!q) break;
-    y = q.y - q.t / q.life * 26 - 26;
-  }
-  st.pops.push({ x, y, text, col, size, t: 0, life: 1.1 });
-}
-
-/* ---------- the crane lift and the rope ladder ---------- */
-// every teamwork wall has a wooden crane lift at its foot (a plank deck hung from a crane arm on the roof) with a
-// lever beside it, and a rope ladder rolled up at the top. One pulls the lever: the deck hoists the partner up onto
-// the roof. Up there the partner kicks the ladder down, and the lever-puller climbs it.
-function pompeiiLiftGeo(st, s) {
-  const cfg = POMPEII, x0 = s.dir < 0 ? s.edgeX - cfg.liftW : s.edgeX, leverX = s.edgeX + s.dir * cfg.leverOff;
-  s.lift = { x0, x1: x0 + cfg.liftW, leverX, h: 0, phase: 'down', rider: -1, t: 0, pullT: 0, empty: false };
-  s.ladder = { k: 0, down: false };
-}
-// the deck's floor right now (it rises from the foot of the wall)
-const pompeiiDeckY = s => pompeiiBaseY(s) - s.lift.h;
-// p stands on the deck at the foot (ready to be hoisted)
-function pompeiiOnDeck(st, p, s) {
-  const L = s.lift, cx = pompeiiCx(p);
-  return p.alive && !st.pl[p.id].lock && p.grounded && p.tileGround && Math.abs(p.y + p.h - pompeiiBaseY(s)) < 2 && cx > L.x0 - 2 && cx < L.x1 + 6;
-}
-// p stands at the lever (on the floor beside the deck)
-function pompeiiAtLever(st, p, s) {
-  const L = s.lift;
-  if (!p.alive || !p.grounded || !p.tileGround || Math.abs(pompeiiCx(p) - L.leverX) > POMPEII.leverR) return false;
-  return Math.abs(p.y + p.h - pompeiiGroundY(st, L.leverX, true)) < 2 && p.y + p.h > s.top + 4;
-}
-// p can take hold of the ladder: below the top, beside the wall where it hangs
-function pompeiiAtLadder(p, s) {
-  const L = s.lift, cx = pompeiiCx(p);
-  return s.ladder.down && p.alive && cx > L.x0 - 8 && cx < L.x1 + 8 && p.y + p.h > s.top + 4 && p.y + p.h <= pompeiiBaseY(s) + 2;
-}
-// the current wall (only it has a working lift and ladder)
-function pompeiiCurSpot(st) {
-  const ob = st.objs[st.stage];
-  if (!ob || ob.kind === 'cart' || ob.done) return null;
-  if (ob.kind === 'column' && st.column && st.column.phase !== 'stand') return null;
-  return ob;
-}
-function pompeiiPress(st, p) {
-  const P = st.pl[p.id];
-  if (P.lock || !p.alive) return;
-  const s = pompeiiCurSpot(st);
-  if (!s) return;
-  const L = s.lift, o = other(p);
-  // up top at the edge: kick the ladder down
-  if (pompeiiEdge(st, p) === s) {
-    if (!s.ladder.down) {
-      s.ladder.down = true; s.ladder.k = 0; st.stats.ladders[p.id]++;
-      Sfx.play('pompeiiLadder');
-      pompeiiPop(st, s.edgeX + s.dir * 16, s.top - 20, 'Ladder down!', PCOL[p.id], 16);
-      rumble(p.id, 0.15, 0.3, 80);
-    }
-    return;
-  }
-  // at the lever: send the lift up (with whoever stands on its deck)
-  if (pompeiiAtLever(st, p, s)) {
-    if (L.phase !== 'down') return;
-    L.phase = 'up'; L.t = 0; L.pullT = 0.5; L.rider = -1; L.puller = p.id;
-    if (!pompeiiUp(o, s) && pompeiiOnDeck(st, o, s)) {
-      L.rider = o.id; const Q = st.pl[o.id];
-      Q.lock = 'lift'; o.vx = 0; o.vy = 0;
-      pompeiiPop(st, pompeiiCx(o), o.y - 16, 'Going up!', PCOL[p.id], 15);
-      rumble(o.id, 0.2, 0.4, 90);
-    } else if (!pompeiiUp(o, s)) pompeiiSay(st, o, 'Stand on the lift!', true);
-    Sfx.play('pompeiiLever', p.id);
-    return;
-  }
-  // below a wall with the ladder still rolled up and the partner on top: call for it
-  if (!pompeiiUp(p, s) && pompeiiUp(o, s) && !s.ladder.down && P.sayCD <= 0) {
-    P.sayCD = 0.8;
-    pompeiiSay(st, p, 'Drop the ladder!', true);
-    Sfx.play('pompeiiCall', p.id);
-  }
-}
-function pompeiiLiftStep(st, dt) {
-  const cfg = POMPEII;
-  for (const s of st.spots) {
-    const L = s.lift;
-    if (!L) continue;
-    L.pullT = Math.max(0, L.pullT - dt);
-    if (s.ladder.down) s.ladder.k = Math.min(1, s.ladder.k + dt / cfg.unrollT);
-    if (L.phase === 'down') continue;
-    const full = Math.max(0, pompeiiBaseY(s) - s.top);
-    L.t += dt;
-    if (L.phase === 'up') {
-      L.h = Math.min(full, L.h + cfg.liftV * dt);
-      if (L.h >= full) { L.phase = 'top'; L.t = 0; Sfx.play('pompeiiThunk'); }
-    } else if (L.phase === 'top') {
-      if (L.rider < 0 && L.t >= 0.6) { L.phase = 'sink'; L.t = 0; }   // (a rider steps off first: see below)
-    } else if (L.phase === 'sink') {
-      L.h = Math.max(0, L.h - cfg.sinkV * dt);
-      if (L.h <= 0) { L.phase = 'down'; L.t = 0; }
-    }
-    // the rider: carried up, then steps off onto the roof
-    if (L.rider >= 0) {
-      const q = G.players[L.rider], Q = st.pl[q.id];
-      const sx = L.x0 + (L.x1 - L.x0) / 2 - PW / 2;
-      if (L.phase === 'up' || (L.phase === 'top' && L.t <= 0)) { q.x = sx; q.y = pompeiiDeckY(s) - PH; }
-      else if (L.phase === 'top') {
-        const lx = s.dir < 0 ? s.edgeX + 4 : s.edgeX - 4 - PW, k = clamp(L.t / cfg.stepT, 0, 1), e = k * k * (3 - 2 * k);
-        q.x = sx + (lx - sx) * e; q.y = s.top - PH - Math.sin(Math.PI * k) * 10;
-        if (k >= 1) {
-          q.x = lx; q.y = s.top - PH; q.sx = 0.8; q.sy = 1.2; Q.lock = null; Q.prevFeet = s.top;
-          st.stats.lifts[L.puller]++; L.rider = -1;
-          Sfx.play('pompeiiPull');
-          pompeiiPop(st, pompeiiCx(q), s.top - PH - 20, 'Up you go!', C.gold, 18);
-          for (let n = 0; n < 10; n++) confetti(pompeiiCx(q), s.top - 6);
-          L.phase = 'sink'; L.t = 0;
-        }
-      }
-      if (L.rider >= 0) { q.vx = 0; q.vy = 0; q.jumping = false; q.face = -s.dir; }
-    }
-  }
-}
-// the ladder: press jump (or ▲) beside it to take hold; hold jump / ▲ to climb, ▼ to go down. At the top you step
-// onto the roof. (A climber is locked out of normal moves; the level moves them.)
-function pompeiiLadderGrab(st, p) {
-  const P = st.pl[p.id], s = pompeiiCurSpot(st);
-  if (!s || P.lock || pompeiiUp(p, s) || !pompeiiAtLadder(p, s) || s.ladder.k < 1) return false;
-  if (!(p.pendingJump || p.jumpBuf > 0 || p.input.up)) return false;
-  P.lock = 'climb'; P.climb = { s, y: p.y, off: 0 };
-  p.pendingJump = false; p.jumpBuf = 0; p.vx = 0; p.vy = 0;
-  Sfx.play('pompeiiRung', p.id);
-  return true;
-}
-function pompeiiClimbStep(st, dt) {
-  const cfg = POMPEII;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (P.lock !== 'climb' || !P.climb) continue;
-    const c = P.climb, s = c.s, L = s.lift, inp = p.input, base = pompeiiBaseY(s);
-    const lx = L.x0 + (L.x1 - L.x0) / 2 - PW / 2;
-    if (c.off > 0) {   // stepping off at the top
-      c.off += dt;
-      const tx = s.dir < 0 ? s.edgeX + 4 : s.edgeX - 4 - PW, k = clamp(c.off / cfg.stepT, 0, 1), e = k * k * (3 - 2 * k);
-      p.x = lx + (tx - lx) * e; p.y = s.top - PH - Math.sin(Math.PI * k) * 8;
-      if (k >= 1) { p.x = tx; p.y = s.top - PH; P.lock = null; P.climb = null; P.prevFeet = s.top; p.sx = 0.85; p.sy = 1.15; Sfx.play('pompeiiPull'); }
-      p.vx = 0; p.vy = 0; continue;
-    }
-    const up = inp.jump || inp.up, dn = inp.down && !up;
-    const y0 = c.y;
-    if (up) c.y -= cfg.climbV * dt;
-    else if (dn) c.y += cfg.climbV * dt;
-    if (Math.floor(y0 / 14) !== Math.floor(c.y / 14)) Sfx.play('pompeiiRung', p.id);
-    c.y = Math.min(c.y, base - PH);
-    p.x = lx; p.y = c.y; p.vx = 0; p.vy = 0; p.jumping = false; p.face = -s.dir;
-    if (c.y + PH <= s.top + 6) { c.off = 0.0001; continue; }
-    // down at the bottom: let go
-    if (dn && c.y >= base - PH - 0.5) { P.lock = null; P.climb = null; p.y = base - PH; }
-  }
-}
-
-/* ---------- awnings, the wobbly column, the cart, the ship ---------- */
-function pompeiiAwnings(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || p.vy <= 0 || (P.lock && P.lock !== 'sneeze')) continue;
-    const feet = p.y + p.h;
-    for (const a of st.awnings) {
-      if (P.prevFeet <= a.top + 0.5 && feet >= a.top && p.x + p.w > a.x0 + 2 && p.x < a.x1 - 2) {
-        p.y = a.top - p.h; p.vy = -Math.sqrt(2 * PHYS.g * a.b); p.jumping = false; p.grounded = false;
-        p.sx = 0.8; p.sy = 1.25; a.sq = 1;
-        Sfx.play('pompeiiBounce', p.id);
-        break;
-      }
-    }
-  }
-}
-// the wobbly column: both on top -> it creaks, then tips over the lava river and lies there as a bridge
-function pompeiiColRider(col, r, a) {
-  const c = Math.cos(a), s = Math.sin(a), d = col.h;
-  return { x: col.px + r.rx * c + d * s, y: col.py + r.rx * s - d * c };
-}
-function pompeiiColumnStep(st, dt) {
-  const col = st.column, cfg = POMPEII;
-  if (!col || col.phase === 'down') return;
-  const ps = G.players, g = G.level.grid;
-  if (col.phase === 'stand') {
-    // both up there, side by side
-    const on = ps.every(p => pompeiiOnColumn(st, p) && !st.pl[p.id].lock);
-    col.both = on ? col.both + dt : 0;
-    if (col.both < cfg.colBoth) return;
-    col.phase = 'creak'; col.t = 0;
-    const order = ps.slice().sort((a, b) => a.x - b.x);
-    col.riders = order.map((p, k) => ({ id: p.id, rx: pompeiiCx(p) - col.px, lx: col.land[k] }));
-    for (const p of ps) { const P = st.pl[p.id]; P.lock = 'ride'; P.colT = 9; P.hint = null; }
-    Sfx.play('pompeiiCreak');
-    pompeiiPop(st, col.x + col.w / 2, col.y - 48, 'Wobble wobble!', '#fff3df', 16);
-    return;
-  }
-  col.t += dt;
-  let a = 0, u = 0;
-  if (col.phase === 'creak') {
-    a = reduceMotion ? 0.02 * (col.t / cfg.creakT) : Math.sin(col.t * 38) * 0.02 * (col.t / cfg.creakT);
-    if (col.t >= cfg.creakT) {
-      col.phase = 'fall'; col.t = 0;
-      for (let r = col.r0; r <= col.r1; r++) for (let c = col.c0; c <= col.c1; c++) { g[r][c] = '.'; st.sty[r][c] = null; }
-      Sfx.play('whoosh');
-    }
-  } else {
-    u = clamp(col.t / cfg.fallT, 0, 1); a = Math.PI / 2 * u * u;
-  }
-  col.a = a;
-  for (const r of col.riders) {
-    const p = ps[r.id];
-    let { x, y } = pompeiiColRider(col, r, a);
-    if (u > 0.55) {   // hop off onto the far bank
-      const k = (u - 0.55) / 0.45, e = k * k * (3 - 2 * k);
-      x += (r.lx + PW / 2 - x) * e; y += (col.landFeet - y) * e; y -= Math.sin(Math.PI * k) * 46;
-    }
-    p.x = x - PW / 2; p.y = y - PH; p.vx = 0; p.vy = 0; p.face = 1;
-  }
-  if (col.phase === 'fall' && u >= 1) {
-    col.phase = 'down'; col.a = Math.PI / 2;
-    const c0 = col.px / T, c1 = (col.px + col.h) / T - 1, r0 = (col.py - col.w) / T, r1 = col.py / T - 1;
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { g[r][c] = '#'; st.sty[r][c] = 'K'; }
-    pompeiiPoolCols(st);
-    for (const r of col.riders) {
-      const p = ps[r.id];
-      p.x = r.lx; p.y = col.landFeet - PH; p.vx = 0; p.vy = 0; p.sx = 1.25; p.sy = 0.78;
-      st.pl[r.id].lock = null; st.pl[r.id].prevFeet = col.landFeet;
-    }
-    for (const s of st.spots) if (s.kind === 'column') s.done = true;
-    Sfx.play('pompeiiThud');
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
-    for (let k = 0; k < 5; k++) puff(col.px + 20 + k * 28, col.py - 4, 4, 'rgba(240,232,220,0.9)');
-    pompeiiPop(st, (col.land[0] + col.land[1]) / 2 + PW / 2, col.landFeet - 50, 'What a ride!', C.gold, 20);
-    rumble(0, 0.5, 0.4, 200); rumble(1, 0.5, 0.4, 200);
-  }
-}
-// the cart rolls one tile per heave, and only when both push it (one behind the other)
-function pompeiiCartStep(st, dt) {
-  const cart = st.cart;
-  if (!cart) return;
-  cart.slide = Math.max(0, cart.slide - dt);
-  if (cart.done) return;
-  const g = G.level.grid, x0 = cart.c * T, floor = (cart.r + cart.h) * T;
-  const pushing = p => p.alive && !st.pl[p.id].lock && p.grounded && p.tileGround && p.input.right && !p.input.left && Math.abs(p.y + p.h - floor) < 2;
-  const front = G.players.find(p => pushing(p) && Math.abs(p.x + p.w - x0) < 1.5);
-  const back = front && other(front), chain = !!back && pushing(back) && back.x + back.w > x0 - PW - 8;   // (partners pass through each other here)
-  if (front && chain) {
-    cart.heave += dt; cart.alone = 0; cart.wheel += dt * 2;
-    const nc = cart.c + cart.w;
-    let free = nc <= st.stopCol && !G.players.some(p => rectHit(p, nc * T, cart.r * T, T, cart.h * T));
-    for (let k = 0; k < cart.h; k++) if (g[cart.r + k][nc] !== '.') free = false;
-    if (cart.heave >= POMPEII.heaveT && free) {
-      for (let k = 0; k < cart.h; k++) { g[cart.r + k][cart.c] = '.'; st.sty[cart.r + k][cart.c] = null; g[cart.r + k][nc] = '#'; st.sty[cart.r + k][nc] = 'Y'; }
-      cart.c++; cart.heave = 0; cart.slide = POMPEII.slideT; cart.wheel += 1;
-      Sfx.play('pompeiiHeave');
-      puff(cart.c * T + 8, floor - 2, 4, 'rgba(230,215,190,0.9)');
-      if (cart.c + cart.w - 1 >= st.stopCol) {
-        cart.done = true;
-        Sfx.play('pompeiiPull');
-        pompeiiPop(st, cart.c * T + cart.w * T / 2, cart.r * T - 40, 'Ready to board!', C.gold, 20);
-      }
-    }
-  } else {
-    cart.heave = Math.max(0, cart.heave - dt * 2);
-    if (front) {
-      cart.alone += dt;
-      if (cart.alone > POMPEII.aloneT) { cart.alone = -1.5; pompeiiSay(st, front, 'Too heavy! Push together!', true); Sfx.play('pompeiiHeavy', front.id); }
-    } else cart.alone = 0;
-  }
-  if (G.introT > 0 || cart.done) return;
-  // the one who isn't pushing gets told how to help: off the crates, off the cart, back behind it, or push too
-  for (const p of G.players) {
-    const P = st.pl[p.id], o = other(p), feet = p.y + p.h, cw = cart.w * T;
-    // (someone who fell back behind the crates gets the "Fell down?" help instead)
-    if (!p.alive || P.lock || !p.grounded || st.spots.some(s2 => s2.done && pompeiiBehind(pompeiiCx(p), feet, s2))) { P.cartT = 0; continue; }
-    const onTop = Math.abs(feet - cart.r * T) < 2 && p.x + p.w > x0 && p.x < x0 + cw;
-    const ahead = p.x >= x0 + cw - 4 && Math.abs(feet - floor) < 2;
-    const high = !onTop && feet < floor - 2;   // still up on the crates (or on a head)
-    const idle = !onTop && !ahead && !high && front === o && !p.input.right && p.x + p.w <= o.x + 1;
-    if (!(onTop || ahead || high || idle)) { P.cartT = 0; continue; }
-    P.cartT += dt;
-    if (P.cartT < 2.5) continue;
-    P.cartT = -4;
-    if (cpuSolo() && cpuOn(p.id)) continue;   // (1-player mode: no key hints over the computer's head)
-    pompeiiSay(st, p, onTop ? 'Hop down behind the cart!' : ahead ? 'Hop back behind the cart!' : high ? 'Hop down and push the cart!'
-      : 'Push ' + NAMES[o.id] + ' and the cart! (' + pompeiiKey(p.id, 'right') + ')', true);
-  }
-}
-// both on the deck: all aboard, the ship sails off (the clock stops at boarding)
-function pompeiiShipStep(st, dt) {
-  const sh = st.ship;
-  if (!sh || sh.sail) return false;
-  const deck = p => p.grounded && p.tileGround && Math.abs(p.y + p.h - sh.top) < 1.5 && p.x >= sh.x - 4;
-  const on = p => p.alive && !st.pl[p.id].lock && deck(p);
-  sh.board = G.players.every(on) ? sh.board + dt : 0;
-  if (sh.board < POMPEII.boardT) return false;
-  for (const s of st.spots) if (s.kind === 'ship') s.done = true;
-  sh.sail = { t: 0, at: G.time, base: G.players.map(p => p.x), barks: 0 };
-  for (const p of G.players) { const P = st.pl[p.id]; P.lock = 'sail'; P.hint = null; }
-  Sfx.play('pompeiiBark');
-  pompeiiNews(st, 'All aboard! Bye bye, Vesuvius!', false, 4);
-  pompeiiPop(st, sh.x + 300, sh.top - 50, 'Woof!', '#fff3df', 18);
-  rumble(0, 0.3, 0.5, 200); rumble(1, 0.3, 0.5, 200);
-  return true;
-}
-function pompeiiSail(st, dt) {
-  const sh = st.ship, sl = sh.sail;
-  sl.t += dt; G.time = sl.at;
-  sh.off = sl.t > 0.9 ? 95 * (sl.t - 0.9) * (sl.t - 0.9) : 0;
-  G.players.forEach((p, k) => { p.x = sl.base[k] + sh.off; p.y = sh.top - PH; p.vx = 0; p.vy = 0; p.face = 1; });
-  if (sl.barks === 0 && sl.t > 0.45) { sl.barks = 1; Sfx.play('pompeiiBark'); pompeiiPop(st, sh.x + 300 + sh.off, sh.top - 50, 'Woof woof!', '#fff3df', 18); }
-  if (sl.barks === 1 && sl.t > 0.9) { sl.barks = 2; Sfx.play('pompeiiHorn'); }
-  if (sl.t >= POMPEII.sailT) { st.stats.roomT.push(sl.at - st.roomStart); levelClear(); }
-}
-
-/* ---------- banners, lava, hot foots, ash ---------- */
-function pompeiiBanners(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.lock || !p.grounded || !p.tileGround) continue;
-    const feet = p.y + p.h;
-    for (let i = st.banners.length - 1; i > P.banner; i--) {
-      const b = st.banners[i];
-      if (Math.abs(feet - b.feet) < 1.5 && p.x + p.w > b.run.x0 && p.x < b.run.x1) {
-        P.banner = i; b.pop[p.id] = 1;
-        G.spawnPts[p.id] = pompeiiSpawnFor(st, p.id);
-        Sfx.play('pompeiiBanner', p.id);
-        break;
-      }
-    }
-  }
-}
-function pompeiiLavaStep(st, dt) {
-  const lv = st.lava, cfg = POMPEII;
-  lv.t += dt;
-  if (G.introT <= 0) {
-    if (lv.wait > 0) lv.wait -= dt;
-    else {
-      // short of the next teamwork wall, and never closer than stopGap behind the rearmost player:
-      // it pushes you on, it never cuts anyone off (a hot foot only comes from walking back into it, or a pool)
-      let rear = W;
-      for (const p of G.players) if (p.alive) rear = Math.min(rear, p.x);
-      const cap = Math.min(pompeiiCap(st), Math.max(0, rear - cfg.stopGap));
-      if (!lv.started && cap > lv.front + 1) { lv.started = true; pompeiiNews(st, 'Here comes the lava! Climb, climb!', false, 2.5); Sfx.play('pompeiiRumble'); }
-      let v = lv.speed * lv.assist * lv.breeze;
-      if (rear - lv.front > cfg.catchGap) v *= cfg.catchMul;
-      if (lv.started && lv.front < cap) lv.front = Math.min(cap, lv.front + v * dt);
-    }
-  }
-  // heat warnings and the closest call
-  for (const p of G.players) {
-    const P = st.pl[p.id], feet = p.y + p.h, cx = pompeiiCx(p);
-    const street = p.alive && !P.lock && feet >= cfg.hotLine && feet <= cfg.hotLine + 20;
-    P.heat = lv.started && street && cx >= lv.front - 4 && cx - lv.front < cfg.heatGap;
-    if (lv.started && street) {
-      const d = Math.max(0, cx - lv.front);
-      if (d < st.stats.closest) { st.stats.closest = d; st.stats.closeWho = p.id; }
-    }
-  }
-}
-function pompeiiHotCheck(st) {
-  const lv = st.lava, cfg = POMPEII;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.lock) continue;
-    const feet = p.y + p.h, cx = pompeiiCx(p);
-    let hot = feet >= cfg.hotLine && cx < lv.front - 4;
-    if (!hot) for (const pc of st.poolCols) if (cx >= pc.c * T && cx < pc.c * T + T && feet > pc.top + 8) { hot = true; break; }
-    if (hot) pompeiiHot(st, p);
-  }
-}
-// "Hot foot!": a hop with smoke, then a poof back to your own banner. The lava backs off and slows a little.
-function pompeiiHot(st, p) {
-  const P = st.pl[p.id], cfg = POMPEII, lv = st.lava;
-  P.lock = 'hot'; P.lockT = cfg.hotT; P.downT = 0;
-  p.vy = -cfg.hotV; p.vx = 0; p.jumping = false; p.grounded = false; p.offT = 0.05;
-  st.stats.hot[p.id]++; st.stats.closest = 0; st.stats.closeWho = p.id;
-  pompeiiPop(st, pompeiiCx(p), p.y - 18, 'Hot foot!', '#ffcf6b', 20);
-  Sfx.play('pompeiiHot', p.id);
-  rumble(p.id, 0.5, 0.3, 180);
-  for (let k = 0; k < 3; k++) puff(pompeiiCx(p), p.y + p.h, 5, 'rgba(120,110,115,0.8)');
-  const sp = pompeiiSpawnFor(st, p.id);
-  lv.front = Math.max(0, Math.min(lv.front - cfg.backOff, sp.x - 40));
-  lv.wait = Math.max(lv.wait, cfg.backWait);
-  lv.assist = Math.max(cfg.assistMin, lv.assist * cfg.assistStep);
-  lv.roomHot++;
-  if (lv.roomHot === cfg.breezeAt) { lv.breeze = cfg.breezeMul; pompeiiNews(st, 'Cool breeze! The lava slows down', true, 3.5); }
-  else if (lv.started) pompeiiNews(st, 'Phew! The lava backs off a bit', false, 2.5);
-}
-function pompeiiGroundY(st, x, noAwn) {
-  const c = clamp(Math.floor(x / T), 0, COLS - 1), g = G.level.grid;
-  let y = H;
-  for (let r = 0; r < ROWS; r++) if (g[r][c] === '#') { y = r * T; break; }
-  if (!noAwn) for (const a of st.awnings) if (x >= a.x0 && x < a.x1 && a.top < y) y = a.top;
-  for (const pc of st.poolCols) if (pc.c === c && pc.top + 6 < y) y = pc.top + 6;
-  if (x < st.lava.front && y > POMPEII.lavaTop) y = POMPEII.lavaTop + 3;
-  return y;
-}
-function pompeiiSneeze(st, p) {
-  const P = st.pl[p.id], cfg = POMPEII;
-  P.lock = 'sneeze'; P.lockT = cfg.sneezeT; P.sneezeCD = cfg.sneezeCD + cfg.sneezeT; P.downT = 0;
-  p.vy = -cfg.sneezeV; p.vx = 0; p.grounded = false; p.jumping = false; p.offT = 0.05; p.carryVx = 0;
-  st.stats.sneezes[p.id]++;
-  pompeiiPop(st, pompeiiCx(p), p.y - 18, 'Ah-choo!', '#e9e6f2', 18);
-  Sfx.play('pompeiiSneeze', p.id);
-  rumble(p.id, 0.15, 0.3, 90);
-  puff(pompeiiCx(p) + p.face * 10, p.y + 10, 8, 'rgba(205,203,210,0.95)');
-}
-function pompeiiAshStep(st, dt) {
-  const cfg = POMPEII, R = MODES.pompeii.rand, ac = st.ashCfg;
-  if (G.introT <= 0) {
-    st.ashT -= dt;
-    if (st.ashT <= 0) {
-      st.ashT = ac.every * (0.75 + R() * 0.5);
-      const tg = G.players.filter(p => p.alive && !st.pl[p.id].lock && !pompeiiBusy(st, p));   // (not at someone mid-teamwork)
-      let x = 30 + R() * (W - 60);
-      if (tg.length && R() < ac.aim) { const p = tg[Math.floor(R() * tg.length) % tg.length]; x = pompeiiCx(p) + (R() - 0.5) * 40; }
-      x = clamp(x, 12, W - 12);
-      st.ash.push({ x, x0: x, y: -16, ph: R() * 6, rot: R() * 6, r: cfg.ashR * (0.85 + R() * 0.3), land: pompeiiGroundY(st, x) });
-    }
-  }
-  for (let i = st.ash.length - 1; i >= 0; i--) {
-    const a = st.ash[i];
-    a.y += cfg.ashV * dt; a.ph += dt; a.rot += dt * 1.4;
-    a.x = a.x0 + Math.sin(a.ph * 2.2) * 5;
-    a.land = pompeiiGroundY(st, a.x);
-    let hit = false;
-    for (const p of G.players) {
-      if (!p.alive) continue;
-      const nx = clamp(a.x, p.x, p.x + p.w), ny = clamp(a.y, p.y, p.y + p.h);
-      if ((a.x - nx) * (a.x - nx) + (a.y - ny) * (a.y - ny) > a.r * a.r) continue;
-      hit = true;
-      const P = st.pl[p.id];
-      if (!P.lock && p.grounded && P.sneezeCD <= 0 && !pompeiiBusy(st, p)) pompeiiSneeze(st, p);
-      else puff(a.x, a.y, 6, 'rgba(205,203,210,0.9)');
-      break;
-    }
-    if (hit) { st.ash.splice(i, 1); continue; }
-    if (a.y + a.r * 0.5 >= a.land) {
-      const lava = a.land < H && (a.land === POMPEII.lavaTop + 3 || st.poolCols.some(pc => a.land === pc.top + 6));
-      puff(a.x, a.land - 3, 4, lava ? 'rgba(255,190,110,0.8)' : 'rgba(200,198,205,0.85)');
-      if (!lava && a.land < H) st.piles.push({ x: a.x, y: a.land, t: 0, life: 6, w: 7 + a.r * 0.6 });
-      st.ash.splice(i, 1);
-    }
-  }
-  for (const pl of st.piles) pl.t += dt;
-  st.piles = st.piles.filter(pl => pl.t < pl.life && Math.abs(pompeiiGroundY(st, pl.x) - pl.y) < 1);   // (gone when the lava or the cart gets there)
-  if (st.piles.length > 24) st.piles.splice(0, st.piles.length - 24);
-}
-
-/* ---------- locks, hop back, the player who went too far, objectives and hints ---------- */
-function pompeiiLocks(st, dt) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    P.sneezeCD = Math.max(0, P.sneezeCD - dt); P.sayCD = Math.max(0, P.sayCD - dt); P.hintCD = Math.max(0, P.hintCD - dt);
-    if (P.hint) { P.hint.t += dt; if (P.hint.t >= P.hint.life) P.hint = null; }
-    if (P.lock === 'sneeze') { P.lockT -= dt; if (P.lockT <= 0) P.lock = null; }
-    else if (P.lock === 'hot') {
-      P.lockT -= dt;
-      if (Math.floor(P.lockT * 20) % 3 === 0) puff(pompeiiCx(p), p.y + p.h, 1, 'rgba(110,100,105,0.7)');
-      if (P.lockT <= 0) { P.lock = null; pompeiiToBanner(st, p); }
-    }
-  }
-}
-function pompeiiHelpers(st, dt) {
-  const cfg = POMPEII, ob = st.objs[st.stage], s = ob && ob.kind !== 'cart' ? ob : null;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    // hold down: hop back to your banner
-    if (!P.lock && p.alive && p.input.down && !p.downLatch && p.grounded) {
-      P.downT += dt;
-      if (P.downT >= cfg.backHold) { P.downT = 0; pompeiiPop(st, pompeiiCx(p), p.y - 16, 'Hop back!', PCOL[p.id], 15); pompeiiToBanner(st, p); continue; }
-    } else P.downT = 0;
-    // went on past a wall while the partner still waits below it (away), or fell back down below a wall you both
-    // already climbed, with your banner up there (fell): a hint, then (gold, announced) back to your banner
-    if (P.lock === 'sneeze') continue;   // (a sneeze doesn't reset the wait)
-    const o = other(p);
-    const far = q => s.dir < 0 ? pompeiiCx(q) > s.edgeX : pompeiiCx(q) < s.edgeX;
-    const away = !!s && p.alive && !P.lock && far(p) && p.y + p.h > s.top + 4 && o.alive && !far(o);
-    const sp = pompeiiSpawnFor(st, p.id);
-    const fell = !away && p.alive && !P.lock && st.spots.some(s2 => s2.done && s2.kind === 'spot' &&
-      pompeiiBehind(pompeiiCx(p), p.y + p.h, s2) && !pompeiiBehind(sp.x + PW / 2, sp.y + PH, s2));
-    if (!away && !fell) { P.sepT = 0; P.sepHinted = false; continue; }
-    P.sepT += dt;
-    if (P.sepT >= cfg.sepHint && !P.sepHinted) {
-      P.sepHinted = true;
-      if (!(cpuSolo() && cpuOn(p.id))) pompeiiSay(st, p, (away ? 'Too far! Hold ' : 'Fell down? Hold ') + pompeiiKey(p.id, 'down') + (away ? ' to hop back' : ' to hop back up'), true);
-    }
-    if (P.sepT >= cfg.sepAuto) {
-      P.sepT = 0; P.sepHinted = false;
-      pompeiiPop(st, pompeiiCx(p), p.y - 16, away ? 'Back you go!' : 'Back up you go!', C.gold, 15);
-      pompeiiNews(st, away ? NAMES[p.id] + ' hops back to wait for ' + NAMES[o.id] : NAMES[p.id] + ' hops back up to the banner', true, 2.5);
-      pompeiiToBanner(st, p);
-    }
-  }
-}
-// a point (centre x, feet) on the low side of a teamwork wall: before its edge and below its top
-function pompeiiBehind(cx, feet, s) { return (s.dir < 0 ? cx < s.edgeX : cx > s.edgeX) && feet > s.top + 4; }
-function pompeiiObjectives(st, dt) {
-  const cfg = POMPEII, ps = G.players;
-  for (const s of st.spots) {
-    if (s.done || s.kind !== 'spot') continue;
-    if (ps.every(p => !st.pl[p.id].lock && p.grounded && pompeiiUp(p, s))) s.done = true;
-  }
-  const stage = pompeiiStage(st);
-  if (stage !== st.stage) {
-    st.stage = stage; st.stuckT = 0; st.upT = 0;
-    for (const P of st.pl) P.hint = null;   // (hints were about the last job)
-    const nx = st.objs[stage];
-    if (nx) { st.badgeT = G.introT > 0 ? 0 : cfg.badgeT - 0.2; st.badgeWait = 0.8; }
-    if (nx && nx.lead != null) {
-      if (st.lastLead != null && nx.lead !== st.lastLead) { st.swapT = 2.2; Sfx.play('pompeiiSwap'); }
-      st.lastLead = nx.lead;
-    }
-  }
-  if (st.badgeArmed && G.introT <= 0) { st.badgeArmed = false; st.badgeT = cfg.badgeT; }
-  st.badgeT = Math.max(0, st.badgeT - dt); st.badgeWait = Math.max(0, st.badgeWait - dt);
-  st.swapT = Math.max(0, st.swapT - dt);
-  pompeiiHints(st, dt);
-}
-function pompeiiHints(st, dt) {
-  const cfg = POMPEII, s = pompeiiCurSpot(st);
-  if (G.introT > 0 || !s || s.lift.phase !== 'down') { st.stuckT = 0; st.upT = 0; return; }
-  const ps = G.players, lead = ps[s.lead], step = ps[1 - s.lead];
-  const up = ps.filter(p => pompeiiUp(p, s));
-  if (up.length === 0) {
-    st.upT = 0; st.stuckT += dt;
-    if (st.stuckT < cfg.hintGap) return;
-    const where = s.kind === 'ship' ? ', on the cart' : '';
-    if (!pompeiiOnDeck(st, lead, s)) pompeiiSay(st, lead, 'Stand on the lift' + where + '!');
-    if (!pompeiiAtLever(st, step, s)) pompeiiSay(st, step, 'Go to the lever' + where + '!');
-    else if (pompeiiOnDeck(st, lead, s)) pompeiiSay(st, step, 'Pull the lever! (' + pompeiiKey(step.id, 'act') + ')');
-    else pompeiiSay(st, lead, 'Hop on the lift! ' + NAMES[step.id] + ' pulls the lever');
-  } else if (up.length === 1) {
-    st.stuckT = 0; st.upT += dt;
-    if (st.upT < cfg.upHint) return;
-    const U = up[0], D = other(U);
-    if (st.pl[D.id].lock === 'climb') return;
-    if (!s.ladder.down) {
-      if (pompeiiEdge(st, U) !== s) pompeiiSay(st, U, 'Go to the edge, by ' + NAMES[D.id] + '!');
-      else pompeiiSay(st, U, 'Press ' + pompeiiKey(U.id, 'act') + ' to drop the ladder!');
-    }
-    const onBase = D.grounded && D.tileGround && Math.abs(D.y + D.h - pompeiiBaseY(s)) < 2;
-    if (s.kind === 'ship' && D.grounded && !onBase && !pompeiiUp(D, s)) pompeiiSay(st, D, 'Hop on the cart, by the ship!');
-    else if (!pompeiiNear(D, s)) pompeiiSay(st, D, s.kind === 'column' ? 'Come to the column!' : 'Come to the wall!');
-    else if (s.ladder.down && !pompeiiAtLadder(D, s)) pompeiiSay(st, D, 'Go to the ladder!');
-    else if (s.ladder.down) pompeiiSay(st, D, 'Climb the ladder! (' + pompeiiKey(D.id, 'jump') + ')');
-  } else { st.stuckT = 0; st.upT = 0; }
-}
-function pompeiiExitStep(st, dt) {
-  const d = st.exit;
-  if (!d) return false;
-  st.inExit = G.players.map(p => {
-    if (!p.alive || st.pl[p.id].lock) return false;
-    const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-    return cx > d.x + 2 && cx < d.x + d.w - 2 && cy > d.y && cy < d.y + d.h;
-  });
-  if (!(st.inExit[0] && st.inExit[1])) { st.exitT = 0; return false; }
-  st.exitT += dt;
-  if (st.exitT < POMPEII.exitHold) return false;
-  st.stats.roomT.push(G.time - st.roomStart);
-  nextRoom();
-  return true;
-}
-function pompeiiFx(st, dt) {
-  const R = MODES.pompeii.rand;
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < q.life);
-  if (st.news) { st.news.t += dt; if (st.news.t >= st.news.life) { st.news = st.newsNext || null; st.newsNext = null; } }
-  for (const a of st.awnings) a.sq = Math.max(0, a.sq - dt * 4);
-  for (const b of st.banners) for (let k = 0; k < 2; k++) b.pop[k] = Math.max(0, b.pop[k] - dt * 2);
-  // embers off the lava
-  const lv = st.lava;
-  st.embT -= dt;
-  if (st.embT <= 0) {
-    st.embT = reduceMotion ? 0.5 : 0.16;
-    const spots = [];
-    if (lv.front > 20) spots.push([R() * lv.front, POMPEII.lavaTop]);
-    for (const pc of st.poolCols) spots.push([pc.c * T + R() * T, pc.top + 6]);
-    if (spots.length) {
-      const [x, y] = spots[Math.floor(R() * spots.length) % spots.length];
-      st.embers.push({ x, y, vx: (R() - 0.5) * 20, vy: -30 - R() * 40, life: 0.9 + R() * 0.6, max: 1.5, size: 2 + R() * 2 });
-    }
-  }
-  for (const e of st.embers) { e.life -= dt; e.x += e.vx * dt; e.y += e.vy * dt; }
-  st.embers = st.embers.filter(e => e.life > 0);
-  if (st.ship) st.ship.wag += dt;
-}
-
-/* ---------- the mode ---------- */
 MODES.pompeii = {
-  // medal goals (js/medals.js): time and hot foots (toes touching the lava)
-  medals: { bronze: 'Reach the harbor boat', goals: [
-    { key: 'time', gold: 180, silver: 300 },
-    { key: 'hot', gold: 1, silver: 5, word: 'hot foot', text: n => `${n} or fewer hot foots` },
-  ] },
-  medalValues() { const s = G.mst.stats; return s ? { hot: s.hot[0] + s.hot[1] } : {}; },
-  rand: Math.random,   // cosmetic and ash randomness; tests swap in a seeded one
-  setup(st, L) {
-    st.stats = { lifts: [0, 0], ladders: [0, 0], hot: [0, 0], sneezes: [0, 0], closest: 1e9, closeWho: 0, roomT: [] };
-    pompeiiRoom(st, L);
+  medals: { bronze: 'Both aboard the ship', goals: [{ key: 'coins', gold: 58, silver: 34, more: true, word: 'coin' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medalValues() { return { coins: Pickups.got }; }, stats() { return [['Coins', Pickups.got + ' of ' + Pickups.total]]; },
+  setup(st) {
+    Object.assign(st, { T: 0, part: -1, boom: 0, cloud: -900, sky: 0, fall: 0, rocks: [], decal: [], planks: [], push: 0, pushT: 0, drums: PMP.drums.map((c, i) => ({ x: (c + 0.5) * T, ph: 'up', a: 0, v: 0, y: 0, load: 0, m: null, i })), spans: PMP.spans.map((s, i) => ({ x0: s[0] * T, x1: (s[1] + 1) * T, ph: 'up', y: 0, v: 0, t: 0, i })), run: 0, fly: [0, 0], cut: [0, 0], away: 0, air: [0, 0], blast: 0, dust: 0 });
+    st.cranes = PMP.cranes.map(q => ({ q, m: Movers.add({ kind: 'deck', x: q.x, y: q.y0, w: PMP.deck, h: 10 }), v: 0, wind: 0, by: -1 }));
+    st.awn = PMP.awn.map(q => ({ q, m: Movers.add({ kind: 'awn', x: q.x, y: q.y, w: q.w, h: 10, thin: true }), dip: 0, dv: 0, was: [false, false] }));
+    for (const d of st.drums) d.m = Movers.add({ kind: 'drum', x: d.x + 0.5 * T, y: PMP.forum, w: 6 * T + 4, h: 24, off: true }); st.drums[3].m.w = 4 * T + 6; st.ship = Movers.add({ kind: 'ship', x: PMP.ship.x, y: PMP.ship.y, w: PMP.ship.w, h: 14 });
+    st.raft = Movers.add({ kind: 'raft', x: 269 * T + 2, y: 19 * T, w: PMP.flood.w, h: 14 }); Object.assign(st.raft, { v: 0, tilt: 0, go: 0, dam: 0, hop: 0, back: 0, ride: [false, false] });
+    Pools.add({ kind: 'lava', x: 61 * T - 4, y: PMP.lava, w: 52 * T + 8, h: 330 }); Pools.add({ kind: 'lava', x: 144 * T - 2, y: 27.3 * T, w: 28 * T + 4, h: 250 }); Pools.add({ kind: 'lava', x: 189 * T - 4, y: 29 * T, w: 67 * T + 8, h: 260 }); Pools.add({ kind: 'pmpSea', x: 400 * T - 4, y: 27.6 * T, w: 76 * T + 8, h: 330 });
+    st.pits = [[23, 25], [34, 37]];
+    const A = (n, x0, y0, x1, y1, up, o) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; Pickups.add('coin', (x0 + (x1 - x0) * u) * T, (y0 + (y1 - y0) * u) * T - Math.sin(u * Math.PI) * (up || 0), o); } };
+    A(4, 9, 21.4, 11, 21.4, 34); A(3, 22.6, 26, 26.4, 26, 46); A(4, 28.8, 21.2, 31.4, 21.2, 40); A(3, 33.8, 26, 38.4, 26, 50); A(3, 56, 17.6, 59, 17.6); A(3, 61, 18, 64, 18, 34); A(3, 72.6, 16.4, 75, 13.8); A(3, 77, 14.6, 79, 14.6); A(3, 85, 14.6, 88.4, 17, 26); A(2, 90.6, 17.6, 92.4, 17.6); A(3, 100, 17.4, 103, 18.4, 30); A(5, 105, 18.6, 111, 18.6); A(2, 118, 19.6, 120, 19.6);
+    A(4, 133, 24.6, 138, 24.6); A(3, 146, 24.4, 149, 24.4); A(3, 154, 23, 157, 23, 20); A(3, 162, 24.4, 165, 24.4); A(2, 169, 23.4, 171, 23.4); A(4, 190, 11.6, 196, 11.6); A(3, 201, 11, 204, 11, 34); A(3, 206, 11.6, 209, 11.6); A(3, 216, 11, 219, 11, 34); A(3, 231, 11, 234, 11, 34); A(9, 246, 12, 261, 15, 170); for (const [c, w] of PMP.flood.hop) { const r = PMP.deckRow(c) - 2.6; A(3, c - 1.4, r + 0.9, c + w + 1.4, r + 0.9, 34); } for (const c of PMP.flood.dam) A(4, c - 1, PMP.deckRow(c) - 4.4, c + 5, PMP.deckRow(c) - 4.4, 44); A(4, 402, 24.6, 410, 24.6);
+    this.dress(st);
   },
-  room(k, L) { const st = G.mst; if (st.stats) pompeiiRoom(st, L); },
+
+  // ----- the day goes from blue to copper to fire to a red dusk over the sea
   pre(dt) {
-    const st = G.mst;
-    if (!st.pl) return;
-    for (const p of G.players) {
-      const P = st.pl[p.id];
-      P.prevFeet = p.y + p.h;
-      if (!P.lock) pompeiiLadderGrab(st, p);   // (a jump beside a dropped ladder takes hold of it instead)
-      if (P.lock) {
-        // locked (on the lift or the ladder, sneezing, hot foot, riding): nothing you press moves you the usual way
-        P.saved = { ...p.input };
-        for (const k in p.input) p.input[k] = false;
-        p.pendingJump = false; p.jumpBuf = 0; p.pendingAct = false;
-        if (P.lock !== 'hot' && P.lock !== 'sneeze') { p.vx = 0; p.vy = 0; }
-        continue;
-      }
-      P.saved = null;
-      // the wobbly column: too wobbly to jump off its top
-      P.colT = pompeiiOnColumn(st, p) ? 0 : P.colT + dt;
-      if (P.colT < POMPEII.colNoJump && (p.pendingJump || p.jumpBuf > 0)) {
-        p.pendingJump = false; p.jumpBuf = 0;
-        if (P.sayCD <= 0) { P.sayCD = 1.2; pompeiiSay(st, p, 'Too wobbly to jump!', true); Sfx.play('pompeiiCreak'); }
-      }
-    }
+    const st = G.mst, ps = G.players; st.T += dt;
+    for (const k of st.cranes) this.crane(st, k, dt); for (const a of st.awn) this.awning(st, a, dt); this.drumStep(st, dt);
+    ps.forEach((p, i) => { if (st.fly[i] > 0 && p.alive) { st.fly[i] -= dt; p.vx = 405; p.face = 1; if (p.grounded && p.vy >= 0 && st.fly[i] < 1.2) st.fly[i] = 0; } });
+    this.raftStep(st, dt);
+    if (st.away) { st.away += dt; const v = Math.min(210, st.away * 90); Movers.to(st.ship, st.ship.x + v * dt, PMP.ship.y + Math.sin(st.away * 2.4) * 3); } else Movers.to(st.ship, st.ship.x, PMP.ship.y + (st.ship.on[0] ? 1.5 : 0) + (st.ship.on[1] ? 1.5 : 0) + Math.sin(st.T * 1.7) * 1.6);
   },
+  // a crane: whoever holds the winch, below or on the roof, winds the deck up; it sinks by itself
+  crane(st, k, dt) {
+    const q = k.q, m = k.m, ps = G.players, near = (p, x, y) => p.alive && p.input.act && Math.abs(p.x + p.w / 2 - x) < 38 && Math.abs(p.y + p.h - y) < 14; 
+    k.by = ps.findIndex(p => !m.on[p.id] && (near(p, q.lo, q.y0) || near(p, q.hi, q.y1))); 
+    const wind = k.by >= 0, rider = m.on[0] || m.on[1], top = m.y <= q.y1 + 0.5;
+    const want = wind && rider ? -q.v : rider ? (top ? 0 : 46) : 260;
+    k.v = approach(k.v, want, 900 * dt); 
+    const y = clamp(m.y + k.v * dt, q.y1, q.y0); if (y === q.y1 || y === q.y0) k.v = 0;
+    if (Math.abs(y - m.y) > 0.2 && wind) { k.wind += dt * 9; if (Math.floor(k.wind) !== k.tick) { k.tick = Math.floor(k.wind); Sfx.play('pmpWind'); } }
+    k.a = (y - q.y0) / 14; Movers.to(m, m.x, y);
+  },
+  // the door that carries them down the flooded street: off when both are on it; whoever jumps keeps its speed
+  raftStep(st, dt) {
+    const m = st.raft, F = PMP.flood, ps = G.players, both = m.on[0] && m.on[1], end = F.x1 * T - m.w - 2; let y;
+    if (!m.go) { if (both) { m.go = 0.001; HUD.chapter('The Flood!', 'Hop whatever sticks out'); Sfx.play('pmpCut'); FX.splash(m.x, m.y + 10, 2, '#e8dcc8'); } } else m.go += dt;
+    const dam = F.dam[m.dam], at = dam ? dam * T - m.w : 1e9, slope = PMP.deckY(m.x + m.w / 2 + 20) - PMP.deckY(m.x + m.w / 2 - 20), done = m.x >= end;
+    // at a dam: both at the back, the nose comes up, over it goes
+    const wait = !m.hop && m.x >= at - 1, aft = p => p.alive && p.onMover === m && p.x + 11 < m.x + m.w * 0.4; if (wait) { const n = ps.filter(aft).length; m.back = n === 2 ? m.back + dt : Math.max(0, m.back - dt * 2); if (m.back > 0.45) { m.hop = 0.001; m.back = 0; FX.word('HUP!', m.x + 60, m.y - 80, '#ffe08a', 34); Sfx.play('pmpBounce'); FX.splash(m.x + 20, m.y + 12, 2, '#e8dcc8'); } }
+    m.wait = wait; const want = !m.go || done || wait ? 0 : m.hop ? 330 : F.v + Math.max(0, slope) * 9; m.v = approach(m.v, want, (want < m.v ? 1400 : 420) * dt); let nx = m.x + m.v * dt; if (!m.hop) nx = Math.min(nx, at); nx = Math.min(nx, end);
+    let up = 0; if (m.hop) { m.hop += dt; const u = m.hop / 0.95; up = Math.sin(Math.min(1, u) * Math.PI) * 74; if (u >= 1) { m.hop = 0; m.dam++; Sfx.play('splash'); fxShake(0.3); FX.splash(m.x + m.w, m.y + 10, 2.4, '#e8dcc8'); FX.splash(m.x, m.y + 10, 1.6, '#e8dcc8'); } }
+    const load = (m.on[0] ? (ps[0].x + 11 - m.x) / m.w - 0.5 : 0) + (m.on[1] ? (ps[1].x + 11 - m.x) / m.w - 0.5 : 0); m.tilt += ((m.hop ? -0.24 + m.hop * 0.42 : clamp(slope * 0.012, 0, 0.17) + load * 0.06 - m.back * 0.3) - m.tilt) * Math.min(1, dt * 9);
+    y = PMP.deckY(nx + m.w / 2) - up + (m.go && !up ? Math.sin(st.T * 3.1) * 1.4 : 0); const dx = nx - m.x;
+    ps.forEach((p, i) => { if (!p.alive || p.grounded && p.onMover !== m) m.ride[i] = false; else if (p.onMover === m) m.ride[i] = true; else if (m.ride[i]) moveX(p, dx, true); });
+    Movers.to(m, nx, y); if (m.go && m.v > 80 && st.T % 0.07 < dt) { FX.splash(m.x + m.w + 4, m.y + 12, 0.2, '#e8dcc8'); if (slope > 8) FX.splash(m.x + Math.random() * m.w, m.y + 14, 0.35, '#ffffff'); }
+    if (slope > 14 && !m.whee) { m.whee = 1; FX.word('Wheee!', m.x + m.w / 2, m.y - 90, '#fff0b0', 32); Sfx.play('pmpBounce'); } else if (slope < 4) m.whee = 0;
+    // whoever goes in is back aboard in a moment
+    if (m.go && !(st.pierT > 0)) ps.forEach((p, i) => { if (p.x < F.x1 * T && p.x > 268 * T) G.safe[i] = { x: m.x + m.w * (i ? 0.62 : 0.34), y: m.y - PH - 26 }; if (p.alive && p.x + 11 > F.x0 * T && p.x + 11 < F.x1 * T && p.y + 12 > PMP.deckY(p.x + 11) + 9) { FX.splash(p.x + 11, PMP.deckY(p.x + 11) + 9, 1.4, '#e8dcc8'); FX.word('Splash!', p.x + 11, p.y - 40, '#dff4ff', 24); Sfx.play('splash'); kill(p); } });
+  },
+  awning(st, a, dt) { const q = a.q; a.dv += (-a.dip * 260 - a.dv * 9) * dt; a.dip += a.dv * dt; G.players.forEach((p, i) => { if (a.m.on[i] && !a.was[i] && p.alive) { a.dip = 16; a.dv = -60; p.vy = -q.v; p.y -= 2; p.grounded = false; p.onMover = null; p.jumping = false; p.coyote = 0; Sfx.play('pmpBounce'); FX.dust(p.x + 11, q.y, 0, 6, '#fff0d0'); FX.word(q.fly ? 'WHEEEE!' : 'Boing!', p.x + 11, q.y - 40, '#fff0b0', q.fly ? 34 : 22); rumble(i, 0.4, 0.4, 120); if (q.fly) { st.fly[i] = 2.2; Cam.punch(-0.03); } } a.was[i] = a.m.on[i]; }); },
+  // the columns of the forum
+  drumStep(st, dt) {
+    const ps = G.players, d0 = st.drums[0]; if (d0.ph === 'up') { const face = 143 * T, at = ps.filter(p => p.alive && p.grounded && p.input.right && Math.abs(p.x + p.w - face) < 4); st.push = at.length; if (at.length === 2) { st.pushT += dt; if (st.T % 0.3 < dt) { Sfx.play('pmpHeave'); fxShake(0.08); FX.dust(face + 15, PMP.forum, 0, 3); } } else st.pushT = Math.max(0, st.pushT - dt * 0.6); d0.a = Math.min(0.13, st.pushT * 0.12) + (at.length === 1 ? Math.sin(st.T * 30) * 0.004 : 0); if (st.pushT > 0.95) this.topple(st, 0); }
+    st.drums.forEach((d, i) => {
+      const m = d.m; if (d.ph === 'fall') { d.v += (1.4 + Math.sin(d.a) * 7) * dt; d.a += d.v * dt; if (d.a >= Math.PI / 2) { d.a = Math.PI / 2; d.ph = 'lie'; m.off = false; Sfx.play('pmpFall'); fxShake(0.45); Cam.kick(0, 8); const X = d.x + 90; for (let j = 0; j < 5; j++) FX.dust(d.x + 30 + j * 36, PMP.forum, j & 1 ? 1 : -1, 5, '#f0e4d0'); FX.shards(X + 60, PMP.forum, 12, ['#f4ece0', '#c8b8a4'], 340); Pools.wave(X, 420); if (i < 3) this.topple(st, i + 1); else { FX.word('Clear!', d.x + 60, PMP.forum - 90, '#ffe08a', 34); Sfx.play('roundWin'); } } }
+      if (d.ph !== 'lie') return; const on = m.on[0] || m.on[1], last = Math.min(...ps.filter(p => p.alive).map(p => p.x), 1e9), gone = last > m.x + m.w + 6; d.load = on ? d.load + dt : Math.max(0, d.load - dt); const want = gone && last < 1e9 ? 90 : on && d.load > 2.2 ? Math.min(60, (d.load - 2.2) * 20) : 0; d.y = approach(d.y, want, (want > d.y ? 26 : 60) * dt); m.off = d.y > 62; Movers.to(m, m.x, PMP.forum + d.y + (on ? Math.sin(st.T * 5) * 1.2 : 0));
+    });
+  },
+  topple(st, i) { const d = st.drums[i], L = G.level; d.ph = 'fall'; d.v = 0.35; if (!i) { for (let r = 20; r < 26; r++) L.grid[r][143] = '.'; Cam.show(141 * T, 14 * T, 34 * T, 17 * T, 2.6); FX.word('HEAVE!', d.x, PMP.forum - 210, '#ffe08a', 36); } Sfx.play('pmpCrack'); },
+
   step(dt) {
-    const st = G.mst;
-    if (!st.pl) return;
-    for (const p of G.players) { const P = st.pl[p.id]; if (P.saved) { Object.assign(p.input, P.saved); P.saved = null; } }
-    if (st.ship && st.ship.sail) { pompeiiFx(st, dt); pompeiiSail(st, dt); return; }
-    pompeiiAwnings(st);
-    pompeiiLiftStep(st, dt);
-    pompeiiClimbStep(st, dt);
-    pompeiiColumnStep(st, dt);
-    for (const p of G.players) if (p.pendingAct) { p.pendingAct = false; pompeiiPress(st, p); }
-    { // the action's word: the ladder for whoever is up top at the wall, else the lever
-      const s = pompeiiCurSpot(st);
-      setActWords(G.players.map(p => (s && pompeiiUp(p, s) ? 'ladder' : 'lever')));
-    }
-    pompeiiCartStep(st, dt);
-    pompeiiBanners(st);
-    pompeiiLavaStep(st, dt);
-    pompeiiHotCheck(st);
-    pompeiiAshStep(st, dt);
-    pompeiiLocks(st, dt);
-    pompeiiHelpers(st, dt);
-    pompeiiObjectives(st, dt);
-    pompeiiFx(st, dt);
-    if (pompeiiShipStep(st, dt)) return;
-    pompeiiExitStep(st, dt);
+    const st = G.mst, ps = G.players, live = ps.filter(p => p.alive), last = Math.min(...(live.length ? live : ps).map(p => p.x)), far = Math.max(...ps.map(p => p.x)); Pickups.step();
+    Pools.step({ onIn: (p, q) => { if (q.kind === 'lava') { FX.word('Hot foot!', p.x + 11, p.y - 30, '#ffd76a', 26); FX.sparks(p.x + 11, q.y, 14, '#ffb347'); } Pools.splash(p.x + 11, q, 1.4); kill(p); } });
+    const n = [['The Market', 'A sunny morning in Pompeii'], ['Over the Wall', 'One winds, the other rides'], ['The Rooftops', ''], ['The Forum', 'Push it over, together'], ['The Aqueduct', 'One more crane'], ['It is coming down!', 'Run!'], ['Over the Town', 'Get on the raft, both of you'], null, ['The Harbour', 'Cut both ropes']];
+    for (let i = st.part + 1; i < 9; i++) if (far > PMP.parts[i] * T) { st.part = i; if (n[i]) HUD.chapter(...n[i]); }
+    // the mountain wakes up
+    if (!st.boom && (far > 15.5 * T || st.T > 9)) this.erupt(st); if (st.boom) st.boom += dt; const want = !st.boom ? 0 : far > 396 * T ? 3 : far > 183 * T ? 2 : 1; st.sky = approach(st.sky, want, dt * 0.55); st.blast = Math.max(0, st.blast - dt * 0.5);
+    if (st.boom && st.T % 5.3 < dt) { Sfx.play('pmpRumble'); fxShake(0.12); }
+    // the cloud: quick when far behind, gentle when close, and it waits where two have to work
+    if (st.boom > 1.6) { const gap = last - st.cloud, stop = last < 60 * T ? 38 * T : last < 143 * T ? 126 * T : last < 189 * T && !st.run ? 166 * T : last < 269 * T ? 238 * T : last < 402 * T ? 372 * T : 386 * T, v = gap > 900 ? 330 : gap > 560 ? 200 : gap > 330 ? 120 : 62; st.cloud = Math.min(stop, st.cloud + (st.cloud < stop ? v * dt : 0)); if (st.cloud > stop) st.cloud = Math.max(stop, st.cloud - 40 * dt);
+      for (const p of ps) if (p.alive && p.x + 11 < st.cloud - 24) { FX.word('Ah... CHOO!', p.x + 40, p.y - 34, '#ffffff', 28); Sfx.play('pmpAchoo'); FX.smoke(p.x + 11, p.y + 10, 12, 'rgba(120,104,110,0.9)', 14); kill(p); st.soot = [st.soot && st.soot[0] || 0, st.soot && st.soot[1] || 0]; st.soot[p.id] = 4; } }
+    if (st.soot) st.soot = st.soot.map(v => Math.max(0, v - dt));
+    this.rockStep(st, dt, far); this.plankStep(st, dt); this.spanStep(st, dt, live);
+    // both ropes, and away
+    if (!st.away) { ps.forEach(p => { if (p.alive && p.onMover === st.ship) for (const j of [0, 1]) if (st.cut[j] < 1 && p.input.act && Math.abs(p.x + 11 - this.rope(st, j)) < 34) { st.cut[j] = Math.min(1, st.cut[j] + dt / 0.9); if (st.T % 0.18 < dt) { Sfx.play('pmpCut'); FX.shards(this.rope(st, j), st.ship.y - 26, 3, ['#e8d0a0', '#b08a54'], 160); } if (st.cut[j] >= 1) { FX.word('Snip!', this.rope(st, j), st.ship.y - 70, '#ffe08a', 28); Sfx.play('pmpBounce'); } } });
+      if (st.cut[0] >= 1 && st.cut[1] >= 1 && ps.every(p => p.onMover === st.ship || !p.grounded && p.x > st.ship.x)) { st.away = 0.001; Sfx.play('pmpHorn'); this.blastNow(st, 1.4); HUD.chapter('Away!', 'All aboard'); for (let i = 0; i < 3; i++) confetti(st.ship.x + 120 + i * 140, st.ship.y - 160); } }
+    else { for (const p of ps) p.mood = 'happy'; if (st.away > 1 && st.away % 0.9 < dt) confetti(st.ship.x + 80 + Math.random() * 360, st.ship.y - 200); if (st.away > 4.6 && G.mode === 'play') levelClear(); }
+    if (!st.away) ps.forEach((p, i) => { p.mood = !p.alive ? null : st.fly[i] > 0 ? 'wow' : st.boom && st.boom < 2.4 ? 'wow' : st.boom && p.x - st.cloud < 300 || st.run && p.x < 240 * T && p.x > 188 * T ? 'scared' : null; });
   },
-  onRespawn(p) {
-    const st = G.mst;
-    if (!st.pl) return;
-    const P = st.pl[p.id];
-    Object.assign(P, { lock: null, lockT: 0, climb: null, downT: 0, heat: false, prevFeet: p.y + p.h, colT: 9 });
-    for (const s of st.spots) if (s.lift && s.lift.rider === p.id) s.lift.rider = -1;
+  rope: (st, j) => st.ship.x + (j ? 13.6 : 3) * T,
+  erupt(st) { st.boom = 0.001; this.blastNow(st, 1); st.cloud = -700; HUD.chapter('Vesuvius!', 'Run for the harbour'); const L = G.level; for (const [a, b] of st.pits) { for (let c = a; c <= b; c++) for (let r = 28; r < PMP.rows; r++) L.grid[r][c] = r > 33 ? '#' : '.'; Pools.add({ kind: 'lava', x: a * T - 3, y: 29 * T, w: (b - a + 1) * T + 6, h: 160 }); FX.shards((a + b + 1) / 2 * T, 28 * T, 20, ['#d8c6ae', '#94796a', '#ffb347'], 420); } for (const p of G.players) { if (p.grounded) p.vy = -200; const c = Math.floor((p.x + 11) / T); for (const [a, b] of st.pits) if (c >= a - 1 && c <= b + 1) p.x = (a - 2) * T; } },
+  blastNow(st, k) { st.blast = k; Sfx.play('pmpBoom'); fxShake(0.7 * k); Lumen.flash('#ffb070', 0.42 * k); for (const i of [0, 1]) rumble(i, 0.8, 1, 500); },
+
+  // rocks from the sky: a shadow first, then the bang. A knock, never a fall by itself
+  rockStep(st, dt, far) {
+    st.rockT = (st.rockT === undefined ? 5 : st.rockT) - dt; const zone = far > 62 * T && far < 128 * T || far > 190 * T && far < 236 * T; if (st.boom && zone && st.rockT <= 0) { st.rockT = 1.5; const p = G.players[Math.random() < 0.5 ? 0 : 1], x = p.x + 60 + Math.random() * 260, y = this.floorAt(x, p.y - 160); if (y !== null && p.alive) st.rocks.push({ x, y, t: 0, r: 11 + Math.random() * 7, s: Math.random() * 9 }); }
+    for (const q of st.rocks) { q.t += dt; if (q.t >= 1.15 && !q.hit) { q.hit = 1; FX.boom(q.x, q.y - 6, 0.5); FX.shards(q.x, q.y, 9, ['#5a4048', '#ffb347', '#8a6a66'], 300); Sfx.play('pmpCrack'); fxShake(0.18); st.decal.push({ x: q.x, y: q.y, t: 0 }); if (st.decal.length > 14) st.decal.shift(); G.players.forEach((p, i) => { if (p.alive && Math.hypot(p.x + 11 - q.x, p.y + 20 - q.y) < 44) { p.vy = -260; p.vx = p.x + 11 < q.x ? -160 : 160; p.stun = Math.max(p.stun, 0.3); FX.word('Oof!', p.x + 11, p.y - 24, '#ffffff', 20); Sfx.play('bonk'); rumble(i, 0.6, 0.6, 160); } }); } } st.rocks = st.rocks.filter(q => !q.hit); for (const d of st.decal) d.t += dt;
   },
-  draw() { pompeiiDraw(G.mst); },
-  drawTop() { pompeiiDrawTop(G.mst); },
-  hud() { pompeiiHud(G.mst); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const hot = s.hot[0] + s.hot[1], sn = s.sneezes[0] + s.sneezes[1];
-    // (distances in steps: one step is one tile)
-    const steps = Math.round(s.closest / T);
-    const closest = hot > 0 ? 'Closest call: ' + NAMES[s.closeWho] + '’s toes touched the lava. Hot foot!'
-      : s.closest >= 999 ? 'The lava never even got close. Cool!'
-      : steps <= 1 ? 'Closest call: ' + NAMES[s.closeWho] + ', just one step from the lava!'
-      : 'The lava never got closer than ' + steps + ' steps. Cool!';
-    const words = hot === 0 ? 'Not one toe toasted!' : hot <= 3 ? 'Warm toes, cool heads!' : 'Hot stuff, and you made it together!';
-    return [
-      { label: 'Lifts', values: s.lifts.slice() },
-      { label: 'Ladders', values: s.ladders.slice() },
-      { label: 'Hot foots', value: hot },
-      { label: 'Ash sneezes', value: sn },
-      closest,
-      words,
-    ];
+  floorAt(x, y0) { const c = Math.floor(x / T); for (let r = Math.max(0, Math.floor(y0 / T)); r < 30; r++) if ('#%='.includes(tile(c, r))) return r * T; return null; },
+  // the footbridge between two houses: a plank drops half a second after the first foot, and is put back once they are gone
+  plankStep(st, dt) { const L = G.level; if (!st.pl) { st.pl = []; for (let c = 103; c <= 112; c++) st.pl.push({ c, t: 0, y: 0, v: 0, ph: 0 }); } for (const q of st.pl) { const x = q.c * T; if (q.ph === 0) { if (L.grid[20][q.c] !== '=') L.grid[20][q.c] = '='; if (G.players.some(p => p.alive && p.grounded && Math.abs(p.y + PH - 20 * T) < 3 && p.x + 18 > x && p.x + 4 < x + T)) { q.ph = 1; q.t = 0; Sfx.play('pmpCrack'); } } else if (q.ph === 1) { q.t += dt; if (q.t > 0.85) { q.ph = 2; q.t = 0; q.v = 0; L.grid[20][q.c] = '.'; } } else { q.t += dt; q.v += 900 * dt; q.y += q.v * dt; if (q.y > 200 && !q.wet) { q.wet = 1; Pools.splash(x + 15, Pools.list[0], 0.5); } if (q.t > 2.6 && !G.players.some(p => p.alive && Math.abs(p.x - x) < 40 && p.y > 18 * T)) Object.assign(q, { ph: 0, y: 0, v: 0, wet: 0 }); } } },
+  // the aqueduct comes down behind them, one arch after the other
+  spanStep(st, dt, live) {
+    const L = G.level; if (!st.run && live.some(p => p.x > 190.5 * T) && live.length === 2 && live.every(p => p.x > 187 * T && p.y < 14 * T)) { st.run = 0.001; this.blastNow(st, 1.2); HUD.chapter('It is coming down!', 'Run!'); }
+    if (!st.run) return; st.run += dt; const last = Math.min(...G.players.map(p => p.x)); for (const s of st.spans) { if (s.ph === 'up') { const due = 1.3 + s.i * 1.05; if (st.run > due && (s.i === 0 || st.spans[s.i - 1].ph !== 'up') && (last > s.x0 - 40 || st.run > due + 1.5)) { s.ph = 'shake'; s.t = 0; Sfx.play('pmpRumble'); } } else if (s.ph === 'shake') { s.t += dt; if (Math.random() < dt * 24) FX.dust(s.x0 + Math.random() * (s.x1 - s.x0), PMP.aq + 50, 0, 2, '#e8d8c4'); if (s.t > 0.85) { s.ph = 'down'; s.v = 0; for (let c = Math.round(s.x0 / T); c < Math.round(s.x1 / T); c++) for (let r = 12; r < 15; r++) L.grid[r][c] = '.'; Sfx.play('pmpFall'); fxShake(0.3); } } else if (s.y < 700) { s.v += 1000 * dt; s.y += s.v * dt; if (s.y > 380 && !s.wet) { s.wet = 1; Pools.splash((s.x0 + s.x1) / 2, Pools.list[2], 2.4); } } }
   },
+  // back on something that is still there, ahead of the cloud, beside the other one if they are further on
+  onKill(p) {
+    if (p.x > 268 * T && p.x < PMP.flood.x1 * T) return; const st = G.mst, o = other(p), firm = (x, y) => { const c = Math.floor((x + 11) / T), r = Math.round((y + PH) / T); return '#%='.includes(tile(c, r)) && !'#%'.includes(tile(c, r - 1)); }; let s = G.safe[p.id]; const bad = s => !s || !firm(s.x, s.y) || s.x < st.cloud + 190 || s.x > 102.6 * T && s.x < 113 * T || st.spans.some(q => q.ph !== 'up' && s.x + 11 > q.x0 && s.x + 11 < q.x1);
+    if (bad(s)) { s = null; const t = o.alive && G.safe[o.id]; if (t && !bad(t)) s = { x: t.x, y: t.y }; else for (let c = Math.ceil(Math.max(st.cloud + 230, p.x - 60) / T); c < 269 && !s; c++) { if (c > 142 && c < 172 || c > 102 && c < 113) continue; const y = this.floorAt(c * T + 15, (c > 182 && c < 241 ? 9 : 10) * T); if (y !== null && !Pools.at(c * T + 15, y - 6)) { const q = { x: c * T + 4, y: y - PH }; if (!bad(q)) s = q; } } if (!s) s = { x: 258 * T, y: 18 * T - PH }; G.safe[p.id] = s; }
+    if (s.x < st.cloud + 330) st.cloud = s.x - 330; if (st.run && p.x > 188 * T && p.x < 241 * T) st.run -= 1.4;
+  },
+  onRespawn(p) { p.downLatch = false; },
 };
 
-/* ---------- drawing ---------- */
-// cached canvas gradients (the canvas and its context never change)
-let pompeiiSkyG = null, pompeiiSeaG = null, pompeiiBandG = null, pompeiiGlowG = null, pompeiiArchG = null;
-const pompeiiPoolG = {};
-function pompeiiDrawBack(st, t) {
-  const bg = G.level.def.bg || 'town';
-  if (!pompeiiSkyG) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#d98d88'); g.addColorStop(0.4, '#f5b88c'); g.addColorStop(0.72, '#ffd9ab'); g.addColorStop(1, '#ffe8c4');
-    pompeiiSkyG = g;
-  }
-  ctx.fillStyle = pompeiiSkyG; ctx.fillRect(0, 0, W, H);
-  // a hazy sun and soft clouds
-  ctx.fillStyle = 'rgba(255,236,190,0.28)'; circle(770, 110, 64); ctx.fill();
-  ctx.fillStyle = 'rgba(255,242,205,0.85)'; circle(770, 110, 38); ctx.fill();
-  ctx.fillStyle = 'rgba(255,245,235,0.55)';
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 271 + t * (5 + i * 2)) % (W + 260)) - 130, y = 60 + i * 37;
-    ctx.beginPath(); ctx.ellipse(x, y, 54, 13, 0, 0, Math.PI * 2); ctx.ellipse(x + 30, y - 9, 30, 12, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  pompeiiDrawVolcano(t);
-  if (bg === 'harbor') pompeiiDrawSea(t);
-  else pompeiiDrawSkyline(bg);
-}
-function pompeiiDrawVolcano(t) {
-  // Vesuvius, far left: a big friendly cone with a glowing top
-  ctx.fillStyle = '#a4808a';
-  ctx.beginPath(); ctx.moveTo(-80, 440); ctx.lineTo(96, 168); ctx.quadraticCurveTo(112, 152, 128, 160); ctx.quadraticCurveTo(150, 170, 172, 158);
-  ctx.quadraticCurveTo(190, 150, 204, 166); ctx.lineTo(430, 440); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#b8949a';
-  ctx.beginPath(); ctx.moveTo(150, 168); ctx.quadraticCurveTo(178, 160, 204, 166); ctx.lineTo(430, 440); ctx.lineTo(250, 440); ctx.closePath(); ctx.fill();
-  // the glowing crater and two lazy lava streaks
-  ctx.fillStyle = '#ff9b52'; ctx.beginPath(); ctx.ellipse(150, 163, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(150, 162, 24, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.lineCap = 'round';
-  for (const [w, col] of [[10, 'rgba(255,150,80,0.3)'], [4, 'rgba(255,176,100,0.9)']]) {
-    ctx.strokeStyle = col; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(130, 168); ctx.quadraticCurveTo(116, 200, 108, 236); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(172, 168); ctx.quadraticCurveTo(186, 192, 196, 214); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-  // puffs of smoke drifting away
-  const sp = reduceMotion ? 0.03 : 0.075;
-  for (let i = 0; i < 7; i++) {
-    const ph = (t * sp + i / 7) % 1, x = 150 + ph * 190 + Math.sin(ph * 6 + i) * 10, y = 150 - ph * 140, r = 14 + ph * 44;
-    ctx.fillStyle = 'rgba(118,106,116,' + (0.55 * (1 - ph)).toFixed(3) + ')';
-    circle(x, y, r); ctx.fill();
-    ctx.fillStyle = 'rgba(160,150,158,' + (0.35 * (1 - ph)).toFixed(3) + ')';
-    circle(x - r * 0.3, y - r * 0.35, r * 0.55); ctx.fill();
-  }
-}
-function pompeiiDrawSkyline(bg) {
-  if (bg === 'forum') {
-    // a long colonnade and a temple far away, soft in the haze
-    ctx.fillStyle = '#f3cdb2';
-    ctx.fillRect(240, 372, 720, 9); ctx.fillRect(240, 424, 720, 20);
-    for (let x = 250; x < W; x += 24) ctx.fillRect(x, 381, 8, 43);
-    ctx.beginPath(); ctx.moveTo(470, 340); ctx.lineTo(560, 314); ctx.lineTo(650, 340); ctx.closePath(); ctx.fill();
-    ctx.fillRect(470, 340, 180, 32);
-    ctx.fillStyle = '#eabda0'; for (let x = 480; x < 650; x += 20) ctx.fillRect(x, 342, 4, 30);
-    ctx.fillStyle = '#9aa57e'; for (const x of [300, 690, 905]) { ctx.beginPath(); ctx.ellipse(x, 400, 8, 34, 0, 0, Math.PI * 2); ctx.fill(); }
-    return;
-  }
-  // the town: rows of small houses with red roofs, a few cypress trees
-  for (let k = 0, x = 240; x < W + 40; k++) {
-    const h = hash(k, 7), w = 38 + (h % 34), ht = 34 + ((h >> 5) % 46), y = 430 - ht;
-    ctx.fillStyle = (h >> 9) % 2 ? '#efc3a4' : '#e7b596'; ctx.fillRect(x, y, w, ht + 10);
-    ctx.fillStyle = '#d0806a'; ctx.beginPath(); ctx.moveTo(x - 4, y + 2); ctx.lineTo(x + w / 2, y - 10); ctx.lineTo(x + w + 4, y + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(120,70,60,0.3)'; if (h % 3) ctx.fillRect(x + w / 2 - 4, y + 12, 8, 9);
-    if (h % 5 === 0) { ctx.fillStyle = '#7f9c74'; ctx.beginPath(); ctx.ellipse(x + w + 6, 392, 8, 36, 0, 0, Math.PI * 2); ctx.fill(); }
-    x += w + 6 + ((h >> 13) % 10);
-  }
-}
-function pompeiiDrawSea(t) {
-  if (!pompeiiSeaG) {
-    const g = ctx.createLinearGradient(0, 350, 0, H);
-    g.addColorStop(0, '#8cc3d0'); g.addColorStop(1, '#3f7fa3');
-    pompeiiSeaG = g;
-  }
-  // hills across the bay, then the sea
-  ctx.fillStyle = '#c2a3a2';
-  ctx.beginPath(); ctx.moveTo(330, 352); ctx.quadraticCurveTo(520, 318, 700, 340); ctx.quadraticCurveTo(840, 326, 960, 344); ctx.lineTo(960, 356); ctx.lineTo(330, 356); ctx.fill();
-  ctx.fillStyle = pompeiiSeaG; ctx.fillRect(300, 352, W - 300, H - 352);
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const y = 372 + i * 17, x = 340 + ((i * 113 + t * (reduceMotion ? 2 : 9)) % 560);
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 9, y - 4, x + 18, y); ctx.stroke();
-  }
-  // little boats far away
-  for (const [bx, by, s] of [[470, 360, 1], [760, 356, 0.8]]) {
-    const x = bx + Math.sin(t * 0.3 + bx) * 6;
-    ctx.fillStyle = '#7a5640'; ctx.beginPath(); ctx.moveTo(x - 12 * s, by); ctx.lineTo(x + 12 * s, by); ctx.lineTo(x + 8 * s, by + 5 * s); ctx.lineTo(x - 8 * s, by + 5 * s); ctx.fill();
-    ctx.fillStyle = '#fff3df'; ctx.beginPath(); ctx.moveTo(x, by - 20 * s); ctx.lineTo(x + 10 * s, by - 3 * s); ctx.lineTo(x, by - 3 * s); ctx.fill();
-  }
-}
-// one solid cell in its style
-function pompeiiCell(st, ch, c, r) {
-  const x = c * T, y = r * T, solid = (cc, rr2) => tile(cc, rr2) === '#';
-  const top = !solid(c, r - 1), lft = !solid(c - 1, r), rgt = !solid(c + 1, r), h = hash(c, r);
-  const topSame = top || !st.sty[r - 1] || st.sty[r - 1][c] !== ch;   // (the street and the quay: their own top row, even under a house)
-  if (ch === 'h' || ch === 'q' || ch === 'v') {
-    const [wall, trim, shade] = POMPEII_HOUSE[ch];
-    ctx.fillStyle = wall; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-    if (h % 4 === 1) { ctx.fillStyle = shade; ctx.fillRect(x + 4 + (h >> 3) % 12, y + 6 + (h >> 7) % 14, 8, 4); }
-    // (polish) plaster: a few specks, now and then a hairline crack, the shade side of the house darker
-    ctx.fillStyle = 'rgba(120,70,30,0.12)'; ctx.fillRect(x + (h >> 4) % 26, y + (h >> 9) % 26, 2, 2); ctx.fillRect(x + (h >> 11) % 26, y + (h >> 15) % 26, 1.5, 1.5);
-    if (h % 11 === 3) { ctx.strokeStyle = 'rgba(110,60,30,0.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 6, y + 4); ctx.lineTo(x + 10, y + 12); ctx.lineTo(x + 8, y + 19); ctx.stroke(); }
-    if (rgt) { ctx.fillStyle = 'rgba(90,40,20,0.12)'; ctx.fillRect(x + T - 9, y, 9, T); }
-    const below = tile(c, r + 1) === '#' && st.sty[r + 1] && st.sty[r + 1][c] !== ch;
-    if (below || r === ROWS - 1) { ctx.fillStyle = '#b8463a'; ctx.fillRect(x, y + T - 11, T, 11); ctx.fillStyle = '#8f3229'; ctx.fillRect(x, y + T - 12, T, 2); }
-    else if (!top && h % 5 === 0 && !lft && !rgt && !(st.boardBox || []).some(k => x + T > k[0] && x < k[2] && y + T > k[1] && y < k[3])) {   // a window with shutters
-      ctx.fillStyle = '#6f9e86'; ctx.fillRect(x + 3, y + 7, 6, 15); ctx.fillRect(x + 21, y + 7, 6, 15);
-      ctx.fillStyle = 'rgba(40,60,50,0.35)'; ctx.fillRect(x + 3, y + 14, 6, 1.5); ctx.fillRect(x + 21, y + 14, 6, 1.5);
-      ctx.fillStyle = '#5a3426'; rr(x + 9, y + 6, 12, 16, 6); ctx.fill();
-      ctx.fillStyle = trim; ctx.fillRect(x + 5, y + 22, 20, 3);
-      if ((h >> 6) % 3 === 0) {   // a little pot of flowers on the sill
-        ctx.fillStyle = '#5fa65a'; circle(x + 12, y + 20, 2.6); ctx.fill(); circle(x + 18, y + 20, 2.6); ctx.fill();
-        ctx.fillStyle = '#ff6f61'; circle(x + 11, y + 19, 2); ctx.fill(); circle(x + 15, y + 18, 2); ctx.fill(); circle(x + 19, y + 19, 2); ctx.fill();
-      }
-    }
-    if (lft) { ctx.fillStyle = trim; ctx.fillRect(x, y, 3, T); }
-    if (rgt) { ctx.fillStyle = trim; ctx.fillRect(x + T - 3, y, 3, T); }
-    if (top) {   // terracotta roof tiles along the top
-      ctx.fillStyle = '#9e3f2c'; ctx.fillRect(x - (lft ? 3 : 0), y, T + (lft ? 3 : 0) + (rgt ? 3 : 0), 10);
-      // (rich props) curved clay tiles: each one lit on top, shaded at its foot, outlined in dark terracotta
-      for (let k = 0; k < 3; k++) {
-        ctx.fillStyle = '#d65f3f'; rr(x + k * 10 + 0.5, y + 1, 9, 7, 3); ctx.fill();
-        ctx.fillStyle = '#b84a30'; ctx.fillRect(x + k * 10 + 1.5, y + 5.5, 7, 2);
-        ctx.fillStyle = 'rgba(255,230,200,0.55)'; ctx.fillRect(x + k * 10 + 2, y + 2, 2, 4);
-        ctx.strokeStyle = '#7e2e1c'; ctx.lineWidth = 0.8; rr(x + k * 10 + 0.5, y + 1, 9, 7, 3); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,220,190,0.5)'; ctx.fillRect(x, y + 1, T, 2);
-      ctx.fillStyle = 'rgba(90,40,20,0.18)'; ctx.fillRect(x, y + 10, T, 4);   // the eave's shadow on the wall
-    }
-    return;
-  }
-  if (ch === 'm') {
-    // (rich props, cached per look) a dressed marble block: veins, specks, a lit top-left bevel, a shaded foot and joint,
-    // a chipped corner now and then; a bright coping with a lit lip and a shadow on the open top; trims on open sides
-    const odd = (c + r) % 2, v = h % 7;
-    paStamp('pomm|' + (top ? 1 : 0) + (lft ? 1 : 0) + (rgt ? 1 : 0) + odd + v, x, y, T, T, 1, g => {
-      g.fillStyle = '#ece1cf'; g.fillRect(-0.5, -0.5, T + 1, T + 1);
-      const sg = g.createLinearGradient(0, 0, 0, T); sg.addColorStop(0, 'rgba(255,255,255,0.12)'); sg.addColorStop(1, 'rgba(150,130,100,0.12)');
-      g.fillStyle = sg; g.fillRect(0, 0, T, T);
-      if (v % 3 === 0) {
-        g.strokeStyle = 'rgba(170,160,150,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(3, 8 + v * 2); g.quadraticCurveTo(15, 4 + v * 2, 27, 14 + v); g.stroke();
-        g.strokeStyle = 'rgba(170,160,150,0.3)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(12, 6 + v * 2.2); g.quadraticCurveTo(16, 16, 22, 24 - v); g.stroke();
-      }
-      for (let i = 0; i < 6; i++) { const q = hash(v * 13 + i, 977); g.fillStyle = (q >>> 9) % 3 ? 'rgba(150,130,100,0.35)' : 'rgba(255,255,255,0.7)'; g.fillRect(2 + q % 26, 2 + (q >>> 5) % 26, 1.3, 1.1); }
-      g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, 0, T, 1.2); g.fillRect(0, 0, 1.2, T);
-      g.fillStyle = '#cfc0aa'; g.fillRect(0, T - 1.5, T, 1.5); if (odd) g.fillRect(T - 1.5, 0, 1.5, T);
-      g.fillStyle = 'rgba(120,100,80,0.25)'; g.fillRect(0, T - 2.5, T, 1); if (odd) g.fillRect(T - 2.5, 0, 1, T);
-      if (v === 4) { g.fillStyle = '#d4c6b0'; g.beginPath(); g.moveTo(T - 1.5, T - 1.5); g.lineTo(T - 6, T - 1.5); g.lineTo(T - 1.5, T - 6); g.closePath(); g.fill(); }
-      if (lft) { g.fillStyle = '#bfae96'; g.fillRect(0, 0, 3, T); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, 1, T); g.fillStyle = '#9f8e78'; g.fillRect(-0.5, 0, 0.8, T); }
-      if (rgt) { g.fillStyle = '#bfae96'; g.fillRect(T - 3, 0, 3, T); g.fillStyle = '#9f8e78'; g.fillRect(T - 0.3, 0, 0.8, T); }
-      if (top) {
-        g.fillStyle = 'rgba(120,100,80,0.18)'; g.fillRect(0, 6.5, T, 3);
-        g.fillStyle = '#fffaf2'; g.fillRect(0, 0, T, 5); g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, 1.5);
-        g.fillStyle = '#bfae96'; g.fillRect(0, 5, T, 1.5);
-        g.fillStyle = '#a8977f'; g.fillRect(0, -0.5, T, 0.8);
-      }
-    });
-    return;
-  }
-  if (ch === 'j') {   // a wooden crate of amphorae
-    // (rich props, cached) a slatted crate with grain, a brace and nails; amphora shoulders in the straw on the top crate
-    paStamp('pomj|' + (top ? 1 : 0) + (h % 3), x, y, T, T, 1, g => {
-      paCrate(g, -0.5, -0.5, T + 1, T + 1, '#c48a52', 990 + h % 3, { lw: 1.4 });
-      if (top) {
-        g.fillStyle = '#e8c27a'; for (let k = 0; k < 7; k++) g.fillRect(3 + k * 3.6, 1, 2.4, 2.4);
-        for (const ax of [8, 21]) {
-          g.fillStyle = '#8f4a2a'; g.beginPath(); g.ellipse(ax + 0.6, 7.6, 4.6, 4.1, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#b8643c'; g.beginPath(); g.ellipse(ax, 7, 4.5, 4, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = 'rgba(255,220,180,0.55)'; g.beginPath(); g.ellipse(ax - 1.5, 5.6, 1.6, 1.1, -0.5, 0, Math.PI * 2); g.fill();
-          g.strokeStyle = '#6e341c'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(ax, 7, 4.5, 4, 0, 0, Math.PI * 2); g.stroke();
-          g.fillStyle = '#8f4a2a'; g.fillRect(ax - 1.5, 1.5, 3, 2.5);
-        }
-        g.fillStyle = '#e8a36a'; g.fillRect(0, 0, T, 2); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, T, 0.8);
-      }
-    });
-    return;
-  }
-  if (ch === 'd') {   // the quay: planks on top, water and posts under them
-    // (rich props, cached) the quay: grained deck boards with nails and a lit edge over water, round shaded piles with
-    // a weed line and iron bands, glints on the water
-    const odd = c % 2, v = h % 4;
-    paStamp('pomd|' + (topSame ? 1 : 0) + odd + v, x, y, T, T, 1, g => {
-      const wy = topSame ? 10 : 0;
-      g.fillStyle = topSame ? '#3f7898' : '#386f8e'; g.fillRect(-0.5, wy - (topSame ? 0 : 0.5), T + 1, T - wy + 1);
-      g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(2, wy + 8 + v * 2); g.lineTo(9, wy + 8 + v * 2); g.moveTo(20, wy + 14 - v); g.lineTo(26, wy + 14 - v); g.stroke();
-      if (!odd) {
-        const pg = g.createLinearGradient(12, 0, 19, 0); pg.addColorStop(0, '#8a6444'); pg.addColorStop(0.4, '#6b4a30'); pg.addColorStop(1, '#4a3020');
-        g.fillStyle = pg; g.fillRect(12, wy, 7, T - wy);
-        g.strokeStyle = '#3a2416'; g.lineWidth = 0.8; g.strokeRect(12, wy - 0.5, 7, T - wy + 1);
-        g.fillStyle = 'rgba(90,140,90,0.55)'; g.fillRect(12, wy + (topSame ? 10 : 4), 7, 2.5);
-        if (topSame) { g.fillStyle = '#5d5872'; g.fillRect(11.5, wy + 2, 8, 2); }
-      }
-      if (topSame) {
-        const sx = odd ? 14 : 4;
-        paPlank(g, -0.5, 0, sx + 0.5, 10, '#b37b4c', 1000 + v * 3 + odd, { r: 0.5, lw: 0.9, edge: 0.4 });
-        paPlank(g, sx + 1.5, 0, T - sx - 1, 10, '#b37b4c', 1010 + v * 3 + odd, { r: 0.5, lw: 0.9, edge: 0.4 });
-        paNail(g, sx + 4, 5, '#b37b4c', 0.9); paNail(g, sx - 3, 5, '#b37b4c', 0.9);
-        g.fillStyle = '#e1b07e'; g.fillRect(0, 0, T, 1.5);
-        g.fillStyle = 'rgba(30,20,10,0.35)'; g.fillRect(0, 10, T, 2);
-      }
-    });
-    return;
-  }
-  // the street: cobbles
-  // (rich props, cached) basalt paving: a dark bed, each stone shaded with a lit top and an outline, ruts and specks;
-  // a worn kerb on the top row
-  const vr = r % 2, vh = h % 3;
-  paStamp('pomc|' + (topSame ? 1 : 0) + vr + vh, x, y, T, T, 1, g => {
-    const bed = topSame ? '#ad9a86' : '#8e7c6b', sc = topSame ? '#c5b29c' : '#9f8c7a';
-    g.fillStyle = paDk(bed, 0.15); g.fillRect(-0.5, -0.5, T + 1, T + 1);
-    for (let k = 0; k < 5; k++) {
-      const ox = (k * 11 + vr * 5 + vh) % 26, oy = k < 3 ? 8 + (k % 2) * 11 : (k === 3 ? 24 : 2), cx = 3 + (k < 3 ? ox : (ox + 13) % 26), rx = k < 3 ? 5 : 4, ry = k < 3 ? 3.5 : 2.8;
-      g.fillStyle = paDk(sc, 0.22); g.beginPath(); g.ellipse(cx + 0.5, oy + 0.8, rx, ry, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = sc; g.beginPath(); g.ellipse(cx, oy, rx, ry, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.ellipse(cx - rx * 0.3, oy - ry * 0.35, rx * 0.45, ry * 0.3, 0, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = paDk(sc, 0.4); g.lineWidth = 0.7; g.beginPath(); g.ellipse(cx, oy, rx, ry, 0, 0, Math.PI * 2); g.stroke();
-    }
-    for (let i = 0; i < 5; i++) { const q = hash(vr * 7 + vh + i, 911); g.fillStyle = 'rgba(60,45,35,0.4)'; g.fillRect(q % 28, (q >>> 6) % 28, 1, 1); }
-    if (topSame) { g.fillStyle = '#d8c7b0'; g.fillRect(0, 0, T, 3); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, 0, T, 1); g.fillStyle = 'rgba(80,60,45,0.3)'; g.fillRect(0, 3, T, 1); }
-  });
-}
-const pompeiiColG = {};   // (rich props) the column shaft's shading, made once per width
-function pompeiiColumnShape(col, a, crack) {
-  ctx.save(); ctx.translate(col.px, col.py); ctx.rotate(a);
-  const w = col.w, h = col.h;
-  // (rich props) a soft shadow at the foot, a rounded shaft lit on the left and shaded on the right, drum joints
-  if (!a) { ctx.fillStyle = 'rgba(80,50,30,0.22)'; ctx.beginPath(); ctx.ellipse(-w / 2, 0, w / 2 + 6, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = '#e7dfd1'; ctx.strokeStyle = '#b9ad9a'; ctx.lineWidth = 1.5;
-  rr(-w, -14, w, 14, 3); ctx.fill(); ctx.stroke();                    // base
-  ctx.fillStyle = '#d6cbb8'; ctx.fillRect(-w + 1, -5, w - 2, 4); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-w + 2, -13, w - 4, 1.5);
-  let cg = pompeiiColG[w];
-  if (!cg) { cg = pompeiiColG[w] = ctx.createLinearGradient(-w + 8, 0, -8, 0); cg.addColorStop(0, '#fbf7f0'); cg.addColorStop(0.35, '#f4eee4'); cg.addColorStop(1, '#d6cbb8'); }
-  ctx.fillStyle = cg; ctx.fillRect(-w + 8, -h + 18, w - 16, h - 32);   // shaft
-  ctx.fillStyle = 'rgba(160,145,120,0.25)'; ctx.fillRect(-14, -h + 18, 6, h - 32);
-  ctx.strokeStyle = '#b9ad9a'; ctx.lineWidth = 1; ctx.strokeRect(-w + 8, -h + 18, w - 16, h - 32);
-  ctx.strokeStyle = 'rgba(150,135,115,0.45)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let jy = -h + 18 + (h - 32) / 3; jy < -16; jy += (h - 32) / 3) { ctx.moveTo(-w + 8, jy); ctx.lineTo(-8, jy); }
-  ctx.stroke();
-  ctx.strokeStyle = '#d4c9b8'; ctx.lineWidth = 1.5;
-  for (let fx = -w + 15; fx < -12; fx += 7) { ctx.beginPath(); ctx.moveTo(fx, -h + 20); ctx.lineTo(fx, -16); ctx.stroke(); }
-  ctx.fillStyle = '#ebe3d6'; ctx.strokeStyle = '#b9ad9a';
-  rr(-w - 2, -h, w + 4, 10, 2); ctx.fill(); ctx.stroke();            // abacus (the top you stand on)
-  rr(-w + 2, -h + 9, w - 4, 9, 3); ctx.fill(); ctx.stroke();          // echinus
-  for (const vx of [-w + 6, -6]) { ctx.fillStyle = '#f4eee4'; circle(vx, -h + 15, 6); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(vx, -h + 15, 2.5, 0, Math.PI * 1.5); ctx.stroke(); }
-  if (crack > 0) {
-    ctx.strokeStyle = 'rgba(110,95,80,' + (0.4 + 0.6 * crack).toFixed(2) + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-w + 10, -30); ctx.lineTo(-w + 22, -42); ctx.lineTo(-w + 18, -52); ctx.lineTo(-w + 30, -64); ctx.stroke();
-  }
-  ctx.restore();
-}
-function pompeiiCartShape(cart, t) {
-  const x = cart.c * T - T * (cart.slide / POMPEII.slideT), y = cart.r * T, w = cart.w * T, hgt = cart.h * T;
-  const wob = cart.heave > 0 && !reduceMotion ? Math.sin(t * 50) * 0.8 : 0;
-  ctx.save(); ctx.translate(x + wob, y);
-  // (rich props, cached body) boards with grain and nails in a dark frame, a lit top rail, a shaded underside
-  paStamp('pomcart', 0, 0, w, hgt - 16, 3, g => {
-    const bh = hgt - 16;
-    g.fillStyle = 'rgba(60,35,20,0.25)'; g.beginPath(); g.ellipse(w / 2, bh + 16, w / 2 + 4, 3, 0, 0, Math.PI * 2); g.fill();
-    for (let y2 = 5, i = 0; y2 < bh; y2 += 9.5, i++) paPlank(g, 3, y2, w - 6, Math.min(9.5, bh - y2), '#b5763f', 1030 + i, { r: 0.5, lw: 0.8, edge: 0.35 });
-    g.fillStyle = '#8a5833'; g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 4, bh); g.fillRect(w - 4, 0, 4, bh);
-    g.fillStyle = '#d99a5c'; g.fillRect(4, 5, w - 8, 2); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(0, 0, w, 1.2);
-    g.fillStyle = '#6e4428'; g.fillRect(0, bh - 3, w, 3);
-    for (const [nx, ny] of [[2, 2.5], [w - 2, 2.5], [2, bh - 4], [w - 2, bh - 4]]) paNail(g, nx, ny, '#8a5833', 1.1);
-    g.strokeStyle = '#4a2e1c'; g.lineWidth = 1.5; paRR(g, 0, 0, w, bh, 4); g.stroke();
-  });
-  // an amphora painted on the side
-  ctx.fillStyle = '#c0603a'; ctx.beginPath(); ctx.ellipse(w / 2, 24, 7, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(w / 2 - 2.5, 11, 5, 6);
-  for (const wx of [14, w - 14]) {
-    const cy = hgt - 11, ang = cart.wheel * 3 + (cart.slide > 0 ? (1 - cart.slide / POMPEII.slideT) * 2 : 0);
-    ctx.fillStyle = '#3a3440'; circle(wx, cy, 11.5); ctx.fill();
-    ctx.fillStyle = '#5b3b28'; circle(wx, cy, 10); ctx.fill();
-    ctx.fillStyle = '#a7703f'; circle(wx, cy, 7.5); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(wx, cy, 10.8, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-    ctx.strokeStyle = '#5b3b28'; ctx.lineWidth = 2;
-    for (let k = 0; k < 3; k++) { const aa = ang + k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(wx + Math.cos(aa) * 7, cy + Math.sin(aa) * 7); ctx.lineTo(wx - Math.cos(aa) * 7, cy - Math.sin(aa) * 7); ctx.stroke(); }
-    paStud(ctx, wx, cy, 2.6, '#8e88a8', { collar: false });
-  }
-  ctx.restore();
-}
-function pompeiiShipShape(st, t) {
-  const sh = st.ship, x0 = sh.x + sh.off, top = sh.top, sl = sh.sail;
-  const bob = reduceMotion ? 0 : Math.sin(t * 1.6) * 1.2 * (sl ? 1 : 0.4);
-  ctx.save(); ctx.translate(0, bob);
-  // mast, yard and sail (rolled up until everyone is aboard)
-  const mx = x0 + 200;
-  ctx.fillStyle = '#6b4630'; ctx.fillRect(mx - 4, 64, 8, top - 64);
-  ctx.fillRect(mx - 96, 84, 192, 6);
-  const k = sl ? clamp((sl.t - 0.25) / 0.6, 0, 1) : 0;
-  if (k > 0) {
-    const sh2 = 150 * k, bulge = 18 * k;
-    ctx.fillStyle = '#f5ead2';
-    ctx.beginPath(); ctx.moveTo(mx - 92, 90); ctx.lineTo(mx + 92, 90); ctx.quadraticCurveTo(mx + 92 + bulge, 90 + sh2 / 2, mx + 90, 90 + sh2);
-    ctx.lineTo(mx - 90, 90 + sh2); ctx.quadraticCurveTo(mx - 92 + bulge, 90 + sh2 / 2, mx - 92, 90); ctx.fill();
-    ctx.fillStyle = '#c9473a';
-    ctx.fillRect(mx - 91, 90 + sh2 * 0.3, 182, 10 * k); ctx.fillRect(mx - 91, 90 + sh2 * 0.62, 182, 10 * k);
-  }
-  ctx.fillStyle = '#eee0c2'; rr(mx - 92, 86, 184, 9 * (1 - k) + 2, 4); ctx.fill();
-  const fw = Math.sin(t * 6) * 3;
-  ctx.fillStyle = '#c9473a'; ctx.beginPath(); ctx.moveTo(mx + 4, 64); ctx.lineTo(mx + 30, 70 + fw); ctx.lineTo(mx + 4, 76); ctx.fill();
-  // ropes
-  ctx.strokeStyle = 'rgba(70,45,30,0.7)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(mx, 66); ctx.lineTo(x0 + 24, top); ctx.moveTo(mx, 66); ctx.lineTo(x0 + 380, top); ctx.stroke();
-  // the hull
-  ctx.fillStyle = '#8b5a3c';
-  ctx.beginPath(); ctx.moveTo(x0 - 6, top - 14); ctx.quadraticCurveTo(x0 + 2, top - 6, x0, top); ctx.lineTo(x0 + 420, top); ctx.lineTo(x0 + 420, H + 4);
-  ctx.lineTo(x0 + 40, H + 4); ctx.quadraticCurveTo(x0 + 4, 440, x0, top + 20); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#6e4429'; ctx.fillRect(x0 + 2, top + 30, 418, 12);
-  ctx.strokeStyle = 'rgba(60,35,20,0.45)'; ctx.lineWidth = 1.5;
-  for (let y = top + 56; y < 470; y += 16) { ctx.beginPath(); ctx.moveTo(x0 + (y > 420 ? 20 : 4), y); ctx.lineTo(x0 + 420, y); ctx.stroke(); }
-  // (rich props) strakes with a lit upper edge, treenail dots along each, a shaded waterline, oar ports with rims
-  ctx.fillStyle = 'rgba(255,220,170,0.12)'; for (let y = top + 57; y < 470; y += 16) ctx.fillRect(x0 + (y > 420 ? 20 : 4), y, 416, 1.5);
-  ctx.fillStyle = 'rgba(40,24,14,0.4)'; for (let y = top + 64; y < 470; y += 16) for (let ox = x0 + 30 + ((y / 16) % 2) * 23; ox < x0 + 416; ox += 46) ctx.fillRect(ox, y, 1.6, 1.6);
-  ctx.fillStyle = 'rgba(30,18,10,0.25)'; ctx.fillRect(x0 + 4, 455, 416, 25);
-  ctx.fillStyle = '#c4935f'; for (let ox = x0 + 40; ox < x0 + 420; ox += 46) { circle(ox, top + 70, 6.5); ctx.fill(); }
-  ctx.fillStyle = '#4a2c1b'; for (let ox = x0 + 40; ox < x0 + 420; ox += 46) { circle(ox, top + 70, 5); ctx.fill(); }
-  ctx.fillStyle = '#c4935f'; ctx.fillRect(x0, top, 420, 4);
-  ctx.fillStyle = '#e9c08a'; ctx.fillRect(x0, top, 420, 1.5);
-  // the dog on deck, wagging
-  const dx = x0 + 300, dy = top, wag = Math.sin(sh.wag * (sl ? 22 : 8)) * 4;
-  ctx.fillStyle = '#a0683f'; ctx.beginPath(); ctx.ellipse(dx, dy - 9, 13, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(dx - 10, dy - 6, 3, 6); ctx.fillRect(dx + 7, dy - 6, 3, 6);
-  circle(dx - 13, dy - 17, 7); ctx.fill();
-  ctx.strokeStyle = '#a0683f'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(dx + 12, dy - 12); ctx.lineTo(dx + 18, dy - 20 + wag); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = '#6d4126'; ctx.beginPath(); ctx.ellipse(dx - 9, dy - 21, 3, 5, 0.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; circle(dx - 16, dy - 18, 1.6); ctx.fill(); circle(dx - 20, dy - 15, 1.8); ctx.fill();
-  ctx.restore();
-  // the water line over the hull
-  ctx.fillStyle = 'rgba(66,142,188,0.84)'; ctx.fillRect(Math.max(0, x0 - 10), 478, W, H - 478);
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; for (let k = 0; k < 4; k++) ctx.fillRect(x0 + 40 + ((k * 97 + t * 12) % 360), 496 + (k % 2) * 18, 22, 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
-  ctx.beginPath(); for (let x = Math.max(0, x0 - 10); x <= W; x += 10) ctx.lineTo(x, 478 + Math.sin(x / 14 + t * 2) * 1.5); ctx.stroke();
-}
-function pompeiiArchShape(st, d, label, t) {
-  const x = d.x - 14, w = d.w + 28, top = d.y - 34, base = d.y + d.h;
-  ctx.fillStyle = '#d9c3a3'; ctx.fillRect(x, top, w, base - top);
-  ctx.fillStyle = '#c3aa86'; ctx.fillRect(x, top, w, 12); ctx.fillRect(x, top, 6, base - top); ctx.fillRect(x + w - 6, top, 6, base - top);
-  ctx.strokeStyle = 'rgba(140,115,85,0.5)'; ctx.lineWidth = 1;
-  for (let y = top + 22; y < base; y += 12) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y); ctx.moveTo(x + w - 12, y); ctx.lineTo(x + w, y); ctx.stroke(); }
-  if (!pompeiiArchG) {
-    pompeiiArchG = ctx.createLinearGradient(0, 0, 0, 60);
-    pompeiiArchG.addColorStop(0, '#fff6d6'); pompeiiArchG.addColorStop(1, '#ffd77a');
-  }
-  ctx.save(); ctx.translate(0, d.y);
-  ctx.fillStyle = pompeiiArchG;
-  ctx.beginPath(); ctx.moveTo(d.x + 2, d.h); ctx.lineTo(d.x + 2, 14); ctx.arc(d.x + d.w / 2, 14, d.w / 2 - 2, Math.PI, 0); ctx.lineTo(d.x + d.w - 2, d.h); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = '#a98d6c'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(d.x + d.w / 2, d.y + 14, d.w / 2 - 1, Math.PI, 0); ctx.stroke();
-  if (label) {
-    ctx.font = '700 9px "Atkinson Hyperlegible", system-ui, sans-serif';
-    text(label, x + w / 2, top + 6.5, Math.min(10, 9 * (w - 10) / Math.max(1, ctx.measureText(label).width)), '#6d5338', 'center', 'body');
-  }
-  // who is in: one dot each
-  for (let i = 0; i < 2; i++) {
-    const cx = x + w / 2 + (i === 0 ? -9 : 9), cy = top - 12;
-    circle(cx, cy, 6);
-    if (st.inExit[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-}
-function pompeiiAwningShape(a, t) {
-  const dip = a.sq * 6, x0 = a.x0 - 4, x1 = a.x1 + 4, y = a.top + dip;
-  const ground = pompeiiGroundY(G.mst, a.x0 + 4, true);
-  ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 2;
-  if (G.mst.poolCols.some(pc => pc.c * T <= a.x0 + 4 && pc.c * T + T > a.x0 + 4)) {   // over a lava stream: hung on ropes
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 - 34, y - 46); ctx.moveTo(x1, y); ctx.lineTo(x1 + 34, y - 46); ctx.stroke();
-  } else {
-    ctx.fillStyle = '#6b4630'; ctx.fillRect(a.x0 + 1, y + 4, 4, Math.max(0, ground - y - 4)); ctx.fillRect(a.x1 - 5, y + 4, 4, Math.max(0, ground - y - 4));
-  }
-  const n = Math.max(2, Math.round((x1 - x0) / 12)), sw = (x1 - x0) / n;
-  for (let k = 0; k < n; k++) {
-    ctx.fillStyle = k % 2 ? '#fff1dc' : '#d9483b';
-    ctx.fillRect(x0 + k * sw, y - 3, sw + 0.5, 9);
-    circle(x0 + k * sw + sw / 2, y + 6, sw / 2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(80,30,20,0.25)'; ctx.fillRect(x0, y - 3, x1 - x0, 2);
-}
-function pompeiiBannerShape(st, b, i, t) {
-  const x = b.x, base = b.feet, wave = reduceMotion ? 0 : Math.sin(t * 3 + i) * 1.5;
-  ctx.fillStyle = '#5b3b28'; ctx.fillRect(x - 1.5, base - 60, 3, 60);
-  ctx.fillStyle = C.gold; circle(x, base - 62, 3.5); ctx.fill();
-  ctx.fillStyle = '#5b3b28'; ctx.fillRect(x - 14, base - 56, 28, 3);
-  const any = st.pl.some(P => P.banner >= i), pp = Math.max(b.pop[0], b.pop[1]), s = 1 + 0.25 * pp;
-  ctx.save(); ctx.translate(x, base - 53); ctx.scale(s, s);
-  ctx.fillStyle = any ? '#c0352c' : '#9a6d68';
-  ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(12 + wave, 20); ctx.lineTo(0, 25); ctx.lineTo(-12 + wave, 20); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.6; circle(0, 10, 5.5); ctx.stroke();
-  ctx.restore();
-  for (let k = 0; k < 2; k++) {   // a ribbon for each player whose banner this is
-    const on = st.pl[k].banner >= i, rx = x + (k === 0 ? -9 : 9);
-    ctx.fillStyle = on ? PCOL[k] : 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.moveTo(rx - 2, base - 30); ctx.lineTo(rx + 2, base - 30); ctx.lineTo(rx + 2.5 + wave, base - 16); ctx.lineTo(rx - 2.5 + wave, base - 18); ctx.closePath(); ctx.fill();
-  }
-}
-function pompeiiBoards(st) {
-  for (const b of G.level.def.boards || []) {
-    const sz = b.size || 16;
-    if (b.paint) { ctx.save(); ctx.globalAlpha = 0.82; text(b.text, b.x, b.y, sz, '#a3342a', 'center', 'display'); ctx.restore(); }
-    else if (b.carve) { text(b.text, b.x + 1, b.y + 1.5, sz, 'rgba(255,255,255,0.8)', 'center', 'display'); text(b.text, b.x, b.y, sz, '#a8977f', 'center', 'display'); }
-    else if (b.sign) {
-      ctx.font = sz + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-      const tw = ctx.measureText(b.text).width + 18;
-      ctx.fillStyle = '#8a5833'; rr(b.x - tw / 2 - 2, b.y - sz * 0.75 - 2, tw + 4, sz * 1.5 + 4, 4); ctx.fill();
-      ctx.fillStyle = '#d9a46a'; rr(b.x - tw / 2, b.y - sz * 0.75, tw, sz * 1.5, 3); ctx.fill();
-      text(b.text, b.x, b.y + 0.5, sz, '#5b3b28', 'center', 'display');
-    }
-    if (b.dog) {   // CAVE CANEM: a little mosaic dog, waving its tail
-      const dx = b.x, dy = b.y + 34;
-      ctx.fillStyle = '#f3ead6'; ctx.fillRect(dx - 30, dy - 18, 60, 34);
-      ctx.strokeStyle = '#3a2a24'; ctx.lineWidth = 2; ctx.strokeRect(dx - 30, dy - 18, 60, 34);
-      ctx.fillStyle = '#3a2a24'; ctx.beginPath(); ctx.ellipse(dx + 2, dy + 2, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
-      circle(dx - 13, dy - 5, 6); ctx.fill(); ctx.fillRect(dx - 8, dy + 4, 3, 9); ctx.fillRect(dx + 10, dy + 4, 3, 9);
-      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx + 15, dy - 1); ctx.lineTo(dx + 22, dy - 8 + Math.sin(G.clock * 6) * 2); ctx.stroke();
-      ctx.fillStyle = '#c0352c'; ctx.fillRect(dx - 9, dy + 1, 4, 2);
-    }
-  }
-}
-function pompeiiLavaFill(x0, x1, top, bot, t, key) {
-  let g = pompeiiPoolG[key];
-  if (!g) {
-    g = ctx.createLinearGradient(0, top, 0, bot);
-    g.addColorStop(0, '#ffb347'); g.addColorStop(Math.min(0.5, 24 / Math.max(1, bot - top)), '#ff6a2a'); g.addColorStop(1, '#c8391c');
-    pompeiiPoolG[key] = g;
-  }
-  const amp = reduceMotion ? 0.5 : 1.4, wv = x => top + amp * Math.sin(x / 13 + t * 2.4) + amp * 0.5 * Math.sin(x / 7 - t * 3.3);
-  let gl = pompeiiPoolG[key + 'g'];
-  if (!gl) { gl = pompeiiPoolG[key + 'g'] = ctx.createLinearGradient(0, top - 22, 0, top); gl.addColorStop(0, 'rgba(255,140,60,0)'); gl.addColorStop(1, 'rgba(255,140,60,0.3)'); }
-  ctx.fillStyle = gl; rr(x0 + 1, top - 22, x1 - x0 - 2, 30, 8); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x0, bot);
-  for (let x = x0; x <= x1; x += 6) ctx.lineTo(x, wv(x));
-  ctx.lineTo(x1, wv(x1)); ctx.lineTo(x1, bot); ctx.closePath();
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let x = x0; x <= x1; x += 6) { if (x === x0) ctx.moveTo(x, wv(x) + 1); else ctx.lineTo(x, wv(x) + 1); }
-  ctx.stroke();
-  ctx.fillStyle = '#ffd27a';
-  for (let k = 0; k < 3; k++) {
-    const bx = x0 + ((k * 37 + t * 16) % Math.max(1, x1 - x0)), by = top + 10 + k * 8 + Math.sin(t * 2 + k) * 3;
-    if (by < bot - 3) { circle(bx, by, 2.5 + (k % 2)); ctx.fill(); }
-  }
-  if (bot - top > 22) pompeiiLavaDetail(x0 + 2, x1 - 2, top, bot, t, Math.max(2, Math.round((x1 - x0) / 60)));
-}
-function pompeiiDrawPools(st, t) {
-  const pcs = st.poolCols;
-  for (let i = 0; i < pcs.length;) {
-    let j = i;
-    while (j + 1 < pcs.length && pcs[j + 1].c === pcs[j].c + 1 && pcs[j + 1].top === pcs[i].top) j++;
-    let bot = 0;
-    for (let k = i; k <= j; k++) bot = Math.max(bot, pcs[k].bot);
-    pompeiiLavaFill(pcs[i].c * T, (pcs[j].c + 1) * T, pcs[i].top + 6, bot, t, pcs[i].top + ':' + bot);
-    i = j + 1;
-  }
-}
-function pompeiiDrawBand(st, t) {
-  const fx = st.lava.front, y0 = POMPEII.lavaTop;
-  if (fx <= 2) return;
-  if (!pompeiiBandG) {
-    pompeiiBandG = ctx.createLinearGradient(0, y0 - 4, 0, H);
-    pompeiiBandG.addColorStop(0, '#ffb347'); pompeiiBandG.addColorStop(0.3, '#ff6a2a'); pompeiiBandG.addColorStop(1, '#b8301c');
-    pompeiiGlowG = ctx.createLinearGradient(0, y0 - 44, 0, y0);
-    pompeiiGlowG.addColorStop(0, 'rgba(255,140,60,0)'); pompeiiGlowG.addColorStop(1, 'rgba(255,140,60,0.32)');
-  }
-  const amp = reduceMotion ? 0.6 : 1.8;
-  const wave = x => y0 + amp * Math.sin(x / 26 + t * 2.2) + amp * 0.6 * Math.sin(x / 11 - t * 3.1);
-  ctx.fillStyle = pompeiiGlowG; rr(-40, y0 - 44, fx + 62, 60, 28); ctx.fill();
-  const nose = Math.max(0, fx - 16);
-  ctx.beginPath(); ctx.moveTo(-10, H + 2); ctx.lineTo(-10, wave(-10));
-  for (let x = 0; x <= nose; x += 8) ctx.lineTo(x, wave(x));
-  ctx.lineTo(nose, wave(nose));
-  ctx.quadraticCurveTo(fx + 6, y0 - 3, fx + 9, y0 + 16); ctx.lineTo(fx + 12, H + 2); ctx.closePath();
-  ctx.fillStyle = pompeiiBandG; ctx.fill();
-  ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
-  for (let x = 0; x <= nose; x += 8) { if (x === 0) ctx.moveTo(x, wave(x) + 1.5); else ctx.lineTo(x, wave(x) + 1.5); }
-  ctx.quadraticCurveTo(fx + 5, y0 - 1, fx + 8, y0 + 14);
-  ctx.stroke();
-  // glowing veins in the deep melt, then plates of cooled crust drifting along (dark rock with a hot orange rim and
-  // cracks), and bubbles that swell and pop
-  pompeiiLavaDetail(0, fx - 14, y0, H, t, 8);
-}
-// detail for a lava surface from x0 to x1 (top y0, bottom bot): veins, drifting crust plates, bubbles
-function pompeiiLavaDetail(x0, x1, y0, bot, t, n) {
-  const span = x1 - x0; if (span < 20) return;
-  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 + 4, span, bot - y0 - 4); ctx.clip();
-  ctx.strokeStyle = 'rgba(255,214,110,0.5)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let k = 0; k < n; k++) {
-    const vx = x0 + (k * 97 + t * 6) % span, vy = y0 + 30 + (k * 37) % Math.max(10, bot - y0 - 40);
-    ctx.moveTo(vx, vy); ctx.quadraticCurveTo(vx + 12, vy - 5 + (k % 3) * 3, vx + 26, vy + 2); ctx.quadraticCurveTo(vx + 34, vy + 6, vx + 44, vy + 3);
-  }
-  ctx.stroke();
-  // (all the plates go in one path per colour: one fill and a few strokes a frame, whatever their number)
-  const plate = new Path2D(), shine = new Path2D(), crk = new Path2D();
-  for (let k = 0; k < n; k++) {
-    const h = hash(k, 517), w = 14 + (k % 3) * 6, bx = x0 + (k * 131 + t * 9) % span, by = y0 + 18 + (k % 3) * 14 + (h % 5);
-    if (bx > x1 - 6 || by > bot - 4) continue;
-    for (let v = 0; v < 7; v++) { const a = v / 7 * Math.PI * 2, r = 0.75 + ((h >>> (v * 3)) % 6) / 20; const px = bx + Math.cos(a) * w * r, py = by + Math.sin(a) * w * 0.32 * r; v ? plate.lineTo(px, py) : plate.moveTo(px, py); }
-    plate.closePath();
-    shine.moveTo(bx - w * 0.2 + w * 0.4, by - w * 0.1); shine.ellipse(bx - w * 0.2, by - w * 0.1, w * 0.4, w * 0.08, 0, 0, Math.PI * 2);
-    crk.moveTo(bx - w * 0.4, by + 1); crk.lineTo(bx - w * 0.05, by - 1); crk.lineTo(bx + w * 0.35, by + 1.5);
-  }
-  ctx.fillStyle = '#7a2a18'; ctx.fill(plate);
-  ctx.strokeStyle = 'rgba(255,170,70,0.85)'; ctx.lineWidth = 1.6; ctx.stroke(plate);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(shine);
-  ctx.strokeStyle = 'rgba(255,190,90,0.7)'; ctx.lineWidth = 1; ctx.stroke(crk);
-  const bub = new Path2D(), glint = new Path2D();
-  for (let k = 0; k < Math.ceil(n / 2); k++) {
-    const per = 1.6 + (k % 3) * 0.5, ph = ((t + k * 0.73) % per) / per, bx = x0 + (k * 173 + 40) % span, by = y0 + 10 + (k * 29) % 26;
-    if (by > bot - 6) continue;
-    const r = 1.5 + ph * 4.5;
-    if (ph < 0.85) { bub.moveTo(bx + r, by); bub.arc(bx, by, r, 0, Math.PI * 2); glint.moveTo(bx - r * 0.35 + r * 0.3, by - r * 0.35); glint.arc(bx - r * 0.35, by - r * 0.35, r * 0.3, 0, Math.PI * 2); }
-    else { ctx.strokeStyle = 'rgba(255,226,138,' + (1 - (ph - 0.85) / 0.15) + ')'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(bx, by, r + 3, (r + 3) * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  ctx.fillStyle = '#ffb347'; ctx.fill(bub); ctx.strokeStyle = '#c8391c'; ctx.lineWidth = 1; ctx.stroke(bub);
-  ctx.fillStyle = 'rgba(255,245,200,0.8)'; ctx.fill(glint);
-  ctx.restore();
-}
-function pompeiiDraw(st) {
-  if (!st.pl) return;
-  const t = G.clock, g = G.level.grid, def = G.level.def;
-  pompeiiDrawBack(st, t);
-  if (st.ship) pompeiiShipShape(st, t);
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (g[r][c] !== '#') continue;
-    const ch = st.sty[r][c];
-    if (ch === 'K' || ch === 'Y' || ch === 'B') continue;
-    pompeiiCell(st, ch, c, r);
-  }
-  pompeiiBoards(st);
-  if (st.exit) pompeiiArchShape(st, st.exit, def.exitLabel || '', t);
-  for (const a of st.awnings) pompeiiAwningShape(a, t);
-  st.banners.forEach((b, i) => pompeiiBannerShape(st, b, i, t));
-  pompeiiDrawPools(st, t);
-  if (st.column) pompeiiColumnShape(st.column, st.column.phase === 'stand' ? 0 : st.column.a || 0, st.column.phase === 'creak' ? st.column.t / POMPEII.creakT : st.column.phase === 'stand' ? 0 : 1);
-  if (st.cart) pompeiiCartShape(st.cart, t);
-  for (const s of st.spots) if (!s.done || s.kind === 'spot') pompeiiLiftShape(st, s, t);
-  pompeiiDrawBand(st, t);
-  // ash piles and the shadows of falling ash
-  for (const pl of st.piles) {
-    const a = clamp(Math.min(pl.t / 0.2, (pl.life - pl.t) / 1.2), 0, 1);
-    ctx.fillStyle = 'rgba(186,184,192,' + (0.9 * a).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(pl.x, pl.y, pl.w, 4, 0, Math.PI, 0); ctx.fill();
-  }
-  for (const a of st.ash) {
-    if (a.land >= H) continue;
-    const k = clamp(1 - (a.land - a.y) / 420, 0.12, 1);
-    ctx.fillStyle = 'rgba(40,30,40,' + (0.1 + 0.3 * k).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(a.x, a.land - 1, 4 + 9 * k, 2 + 1.6 * k, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  for (const e of st.embers) {
-    ctx.globalAlpha = clamp(e.life / e.max, 0, 1); ctx.fillStyle = '#ffb347';
-    ctx.fillRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
-  }
-  ctx.globalAlpha = 1;
-}
-// the crane lift: a crane arm out over the edge of the roof, two ropes down to a plank deck, and the lever at the
-// foot; the rope ladder hangs from two pegs at the top (rolled up until it is kicked down)
-function pompeiiLiftShape(st, s, t) {
-  const L = s.lift, cur = s === pompeiiCurSpot(st), base = pompeiiBaseY(s), dy = pompeiiDeckY(s);
-  const cx = (L.x0 + L.x1) / 2, armY = s.top - 44, wood = '#8a5a35', dark = '#4a2e1c';
-  ctx.lineCap = 'round';
-  // the crane: a post on the roof and an arm out over the deck, with a pulley
-  const px = s.edgeX - s.dir * 8;
-  ctx.strokeStyle = dark; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(px, s.top); ctx.lineTo(px, armY); ctx.lineTo(cx, armY); ctx.stroke();
-  ctx.strokeStyle = wood; ctx.lineWidth = 3.5; ctx.stroke();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, armY + 14); ctx.lineTo(px + (cx - px) * 0.5, armY); ctx.stroke();
-  ctx.fillStyle = '#c9a36b'; ctx.strokeStyle = dark; ctx.lineWidth = 1.5; circle(cx, armY + 3, 4.5); ctx.fill(); ctx.stroke();
-  // the ropes and the deck
-  ctx.strokeStyle = '#d8c39a'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(cx - 1, armY + 6); ctx.lineTo(L.x0 + 3, dy - 1); ctx.moveTo(cx + 1, armY + 6); ctx.lineTo(L.x1 - 3, dy - 1); ctx.stroke();
-  // (rich props, cached) the deck: three grained boards with nails, a lit top, a dark outline, rope lashings at the ends
-  const dw = L.x1 - L.x0 + 2;
-  paStamp('pomdeck', L.x0 - 1, dy - 1, dw, 7, 3, g => {
-    for (let k = 0; k < 3; k++) paPlank(g, k * dw / 3, 0, dw / 3, 7, wood, 1050 + k, { r: 1.5, lw: 1, edge: 0.45, nails: true });
-    g.strokeStyle = dark; g.lineWidth = 2; paRR(g, 0, 0, dw, 7, 2); g.stroke();
-    g.strokeStyle = '#d8c39a'; g.lineWidth = 1.2; for (const lx2 of [3, dw - 3]) { g.beginPath(); g.moveTo(lx2 - 1.5, -0.5); g.lineTo(lx2 + 1.5, 7.5); g.moveTo(lx2 + 1.5, -0.5); g.lineTo(lx2 - 1.5, 7.5); g.stroke(); }
-  });
-  if (cur && L.phase === 'down') {   // a soft glow on the waiting deck
-    ctx.fillStyle = 'rgba(255,197,61,' + (0.18 + 0.12 * Math.sin(t * 4)).toFixed(3) + ')'; rr(L.x0 - 2, base - 4, L.x1 - L.x0 + 4, 6, 3); ctx.fill();
-  }
-  // the lever: a post with a handle that swings toward the wall when pulled
-  const lg = pompeiiGroundY(st, L.leverX, true), lean = (L.pullT > 0 ? 0.5 : -0.5) * -s.dir;
-  paStamp('pomlever', L.leverX - 8, lg - 7, 16, 7, 3, g => {
-    g.fillStyle = 'rgba(60,35,20,0.25)'; g.beginPath(); g.ellipse(8, 7.5, 10, 2, 0, 0, Math.PI * 2); g.fill();
-    paMetal(g, 0, 0, 16, 7, '#6d6a73', { r: 2, lw: 1.5, rivets: false });
-    paNail(g, 3, 3.5, '#6d6a73', 1); paNail(g, 13, 3.5, '#6d6a73', 1);
-  });
-  const hx = L.leverX + Math.sin(lean) * 24, hy = lg - 5 - Math.cos(lean) * 24;
-  ctx.strokeStyle = dark; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(L.leverX, lg - 5); ctx.lineTo(hx, hy); ctx.stroke();
-  ctx.strokeStyle = wood; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = cur && L.phase === 'down' ? '#e5322d' : '#9b3b2e'; ctx.strokeStyle = dark; ctx.lineWidth = 1.5; circle(hx, hy, 4.5); ctx.fill(); ctx.stroke();
-  // the rope ladder: rolled up on its pegs, or hanging down the wall
-  const lx0 = L.x0 + 5, lx1 = L.x1 - 5, k = s.ladder.k, bot = s.top + (base - s.top) * k;
-  ctx.fillStyle = dark; circle(lx0, s.top + 2, 2.5); ctx.fill(); circle(lx1, s.top + 2, 2.5); ctx.fill();
-  if (!s.ladder.down) {
-    ctx.fillStyle = '#c8a46a'; ctx.strokeStyle = dark; ctx.lineWidth = 1.5; rr(lx0 - 3, s.top - 2, lx1 - lx0 + 6, 9, 4.5); ctx.fill(); ctx.stroke();
-  } else {
-    ctx.strokeStyle = '#c8a46a'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(lx0, s.top + 2); ctx.lineTo(lx0, bot); ctx.moveTo(lx1, s.top + 2); ctx.lineTo(lx1, bot); ctx.stroke();
-    ctx.strokeStyle = '#a07a44'; ctx.lineWidth = 2.6;
-    for (let y = s.top + 12; y < bot - 2; y += 14) { ctx.beginPath(); ctx.moveTo(lx0, y); ctx.lineTo(lx1, y); ctx.stroke(); }
-    if (k < 1) { ctx.fillStyle = '#c8a46a'; ctx.strokeStyle = dark; ctx.lineWidth = 1.5; rr(lx0 - 3, bot - 4, lx1 - lx0 + 6, 9, 4.5); ctx.fill(); ctx.stroke(); }
-  }
-  ctx.lineCap = 'butt';
-}
-function pompeiiDrawTop(st) {
-  if (!st.pl) return;
-  const t = G.clock, big = hudBig();
-  // falling ash: soft grey clumps
-  for (const a of st.ash) {
-    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot);
-    ctx.fillStyle = '#8f8c96'; circle(0, 1, a.r); ctx.fill();
-    ctx.fillStyle = '#b4b1bb'; circle(-a.r * 0.35, -a.r * 0.15, a.r * 0.75); ctx.fill(); circle(a.r * 0.4, -a.r * 0.3, a.r * 0.55); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; circle(-a.r * 0.45, -a.r * 0.45, a.r * 0.3); ctx.fill();
-    ctx.restore();
-  }
-  // over heads: the go-back ring and the heat "!"
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    const hs = pompeiiHead(st, p), cx = p.x + p.w / 2, P = st.pl[p.id];
-    if (hs.ring) {
-      const f = clamp(P.downT / POMPEII.backHold, 0, 1);
-      ctx.lineWidth = 3 * hs.rs; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; circle(cx, hs.ringY, hs.ringR); ctx.stroke();
-      ctx.lineWidth = 3.5 * hs.rs; ctx.lineCap = 'round'; ctx.strokeStyle = PCOL[p.id];
-      ctx.beginPath(); ctx.arc(cx, hs.ringY, hs.ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); ctx.lineCap = 'butt';
-      text('↓', cx, hs.ringY + 0.5, 10 * hs.rs, C.ink, 'center', 'body');
-    }
-    if (hs.heat) {
-      const s = big ? 1.4 : 1;
-      ctx.fillStyle = '#ffffff'; rr(cx - 9 * s, hs.heatY - 9 * s, 18 * s, 18 * s, 6); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(cx - 3, hs.heatY + 8 * s); ctx.lineTo(cx + 3, hs.heatY + 8 * s); ctx.lineTo(cx, hs.heatY + 12 * s); ctx.fill();
-      text('!', cx, hs.heatY + 1, 15 * s, '#e5322d', 'center', 'display');
-    }
-  }
-  // floating words: Up you go!, Hot foot!, Ah-choo!
-  // (polish) a pop never sits on a role badge or hint bubble (their boxes from the last frame): it steps up over them
-  const busy = (st.wordBoxes || []).slice();
-  for (const q of st.pops) {
-    const k = q.t / q.life, a = clamp((1 - k) / 0.3, 0, 1), s = (big ? 1.25 : 1) * (0.8 + 0.2 * Math.min(1, q.t / 0.12));
-    const x = clamp(q.x, 60, W - 60), hw = q.text.length * q.size * 0.3 * s, hh = q.size * 0.6 * s;
-    let y = q.y - k * 26;
-    for (let n = 0; n < 6; n++) { const r = busy.find(b => x - hw < b[0] + b[2] && x + hw > b[0] && y - hh < b[1] + b[3] && y + hh > b[1]); if (!r) break; y = r[1] - hh - 3; }
-    busy.push([x - hw, y - hh, hw * 2, hh * 2]);   // (later pops step over this one too)
-    ctx.save(); ctx.globalAlpha = a;
-    bigText(q.text, x, y, q.size, q.col, s);
-    ctx.restore();
-  }
-}
-// what sits above a head, bottom up: the go-back ring, the heat "!", then badges and hint bubbles
-function pompeiiHead(st, p) {
-  const P = st.pl[p.id], rs = hudBig() ? 1.5 : 1;
-  let y = p.y - 8;
-  const ring = P.downT >= POMPEII.backShow, ringR = 9 * rs, ringY = y - ringR;
-  if (ring) y -= ringR * 2 + 4;
-  const heat = P.heat, heatY = y - 11 * rs;
-  if (heat) y -= 24 * rs;
-  return { ring, ringR, ringY, heat, heatY, top: y, rs };
-}
-function pompeiiLadderIcon(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = C.gold;
-  rr(-7, -9, 2.8, 18, 1.4); ctx.fill(); rr(4.2, -9, 2.8, 18, 1.4); ctx.fill();
-  for (let k = 0; k < 3; k++) { rr(-6, -6 + k * 5.5, 12, 2.4, 1.2); ctx.fill(); }
-  ctx.restore();
-}
-function pompeiiHud(st) {
-  if (!st.pl) return;
-  const big = hudBig(), fs = big ? 20 : 14, h = big ? 40 : 28, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  // top right: time and walls climbed (lifts)
-  const tm = fmtTime(G.time), hn = String(st.stats.lifts[0] + st.stats.lifts[1]);
-  ctx.font = font(fs);
-  const tw = ctx.measureText(tm).width, nw = ctx.measureText(hn).width, icon = fs * 1.2, gap = fs;
-  const rw = 15 + tw + gap + icon + fs * 0.35 + nw + 15, rx = pill(W - 14, 12, rw, h, 'right'), cy = 12 + h / 2 + 0.5;
-  text(tm, rx + 15, cy, fs, C.paper, 'left', 'body');
-  pompeiiLadderIcon(rx + 15 + tw + gap + icon / 2, cy, fs / 14);
-  text(hn, rx + 15 + tw + gap + icon + fs * 0.35, cy, fs, C.gold, 'left', 'body');
-  // top centre: lava news, gold help
-  const n = st.news;
-  let newsBox = null;
-  if (n && G.mode === 'play' && G.introT <= 0) {
-    const nfs = big ? 19 : 14, nh = big ? 36 : 28;
-    ctx.font = font(nfs);
-    const w = Math.min(ctx.measureText(n.text).width + 34, rx - 260);
-    const x = clamp(W / 2, 250 + w / 2, rx - 10 - w / 2), y = 12;
-    newsBox = [x - w / 2, x + w / 2, y + nh];
-    const a = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1);
-    ctx.save(); ctx.globalAlpha = a;
-    pill(x, y, w, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x - w / 2, y, w, nh, nh / 2); ctx.stroke(); }
-    const fsz = Math.min(nfs, nfs * (w - 30) / Math.max(1, ctx.measureText(n.text).width));
-    text(n.text, x, y + nh / 2 + 0.5, fsz, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-  if (G.mode !== 'play' || G.introT > 0) return;
-  // "Swap jobs!"
-  if (st.swapT > 0) {
-    const k = 1 - st.swapT / 2.2, a = clamp(st.swapT / 0.4, 0, 1), s = 0.8 + 0.25 * Math.min(1, k * 6);
-    ctx.save(); ctx.globalAlpha = a; bigText('Swap jobs!', W / 2, 128, big ? 46 : 36, C.gold, s); ctx.restore();
-  }
-  // role badges, then hint bubbles, over each player: stacked so the two players' words never overlap,
-  // and under the feet instead when a top pill is in the way
-  const ob = st.objs[st.stage];
-  const clearTop = (x0, x1) => {
-    let y = 4;
-    if (x0 < 272) y = 78;                                   // the level and room pills (top left)
-    if (x1 > rx - 6) y = Math.max(y, 12 + h + 6);           // time and lifts (top right)
-    if (newsBox && x1 > newsBox[0] - 6 && x0 < newsBox[1] + 6) y = Math.max(y, newsBox[2] + 6);
-    return y;
-  };
-  const placed = st.wordBoxes = [];
-  const hit = (x0, y0, w, hh) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + hh > r[1] - 3);
-  const place = (x0, w, hh, k) => {   // a w x hh box over k's head (or under the feet): its top y
-    let y = k.by - hh, under = false;
-    for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, hh); if (!r) break; y = r[1] - hh - 4; }
-    if (y < clearTop(x0, x0 + w)) {
-      under = true; y = Math.min(k.below, H - hh - 4);
-      for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, hh); if (!r) break; y = r[1] + r[3] + 4; }
-      k.below = y + hh + 4;
-    } else k.by = y - 4;
-    placed.push([x0, y, w, hh]);
-    return { y, under };
-  };
-  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: p.x + p.w / 2, by: pompeiiHead(st, p).top, below: p.y + p.h + 10 }));
-  if (st.badgeT > 0 && st.badgeWait <= 0 && ob) for (const k of heads) {
-    const p = k.p;
-    if (st.pl[p.id].lock) continue;
-    const word = ob.kind === 'cart' ? 'Push the cart!' : ob.lead === p.id ? 'Ride the lift!' : 'Pull the lever!';
-    const bfs = big ? 17 : 11, bh = bfs + (big ? 10 : 8), a = clamp(st.badgeT / 0.4, 0, 1);
-    ctx.font = font(bfs);
-    const bw = ctx.measureText(word).width + 16, bx = clamp(k.px, bw / 2 + 4, W - bw / 2 - 4);
-    const y0 = place(bx - bw / 2, bw, bh, k).y;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = PCOL[p.id]; rr(bx - bw / 2, y0, bw, bh, bh / 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-    text(word, bx, y0 + bh / 2 + 0.5, bfs, '#ffffff', 'center', 'body');
-    ctx.restore();
-  }
-  for (const k of heads) {
-    const p = k.p, px = k.px, hn2 = st.pl[p.id].hint;
-    if (!hn2) continue;
-    const a = clamp(Math.min(hn2.t, hn2.life - hn2.t) / 0.2, 0, 1), hfs = big ? 20 : 12;
-    ctx.font = font(hfs);
-    const tw2 = ctx.measureText(hn2.text).width + (big ? 22 : 16), th = hfs + (big ? 14 : 10);
-    const cx = clamp(px, tw2 / 2 + 4, W - tw2 / 2 - 4);
-    const pl = place(cx - tw2 / 2, tw2, th + 6, k), top = pl.under ? pl.y + 6 : pl.y;   // (6 px for the tail)
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2;
-    rr(cx - tw2 / 2, top, tw2, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    if (pl.under) { ctx.moveTo(px - 5, top + 1); ctx.lineTo(px + 5, top + 1); ctx.lineTo(px, top - 5); }
-    else { ctx.moveTo(px - 5, top + th - 1); ctx.lineTo(px + 5, top + th - 1); ctx.lineTo(px, top + th + 5); }
-    ctx.closePath(); ctx.fill();
-    text(hn2.text, cx, top + th / 2 + 0.5, hfs, C.ink, 'center', 'body');
-    ctx.restore();
-  }
-}
-MODES.pompeii.test = { POMPEII, pompeiiRun, pompeiiBaseY, pompeiiEdge, pompeiiOnDeck, pompeiiAtLever, pompeiiAtLadder, pompeiiCurSpot, pompeiiNear, pompeiiAtFoot, pompeiiUp, pompeiiStage, pompeiiCap, pompeiiSpawnFor, pompeiiGroundY };
+/* ---------- the paintings: morning, copper, fire, dusk over the sea ---------- */
+const PMP_TONE = [
+  { sky: [[0, '#3c8ad4'], [0.42, '#8ccbee'], [0.72, '#fbe6c6'], [1, '#ffd49c']], sun: [742, 128, 27, '#ffe39a'], haze: '#f6dfc2', ridge: '#a9bccb', hill: '#93ad84', wall: ['#f7e4c4', '#f0c890', '#e6a878', '#f3d9cb', '#d98a68'], roof: '#cf6f48', tree: '#4d8a52', glass: '#66708e', lit: 0, sea: '#62b6da', mtn: '#8696ae', mlit: '#c8cdca', vine: '#7da268', puff: ['#fff6e8', '#c9bdb8', '#8c8290'], fade: 0.42, look: { day: 1, dayCol: '#fff3e0' } },
+  { sky: [[0, '#4a3f5e'], [0.36, '#a2685c'], [0.68, '#efa35e'], [1, '#ffd08a']], sun: [742, 150, 27, '#ffb75a'], haze: '#e8a878', ridge: '#a67a74', hill: '#8b7a5e', wall: ['#ecc49a', '#e2a472', '#cf8058', '#e0b09a', '#b8644c'], roof: '#a8503a', tree: '#4c5f42', glass: '#4a3c56', lit: 0.12, sea: '#c98a6c', mtn: '#6b5264', mlit: '#d08a60', vine: '#6c6450', puff: ['#f2c89a', '#8d6a68', '#4c3c4c'], fade: 0.46, look: { day: 0.96, dayCol: '#ffdcb4' } },
+  { sky: [[0, '#170d1c'], [0.34, '#4a1a28'], [0.66, '#a83426'], [1, '#f08438']], haze: '#8e3430', ridge: '#5e2832', hill: '#4a2830', wall: ['#a8685a', '#94503f', '#7e3f38', '#9a5f58', '#6e3434'], roof: '#5e2a2c', tree: '#2a2430', glass: '#2a1826', lit: 0.27, sea: '#7a2c30', mtn: '#2e1826', mlit: '#a2382a', vine: '#38222a', puff: ['#c2583a', '#4a2a34', '#1e141e'], fade: 0.4, look: { day: 0.88, dayCol: '#ffc6a8' } },
+  { sky: [[0, '#2a2452'], [0.34, '#7a4478'], [0.64, '#e0766a'], [1, '#ffc47c']], sun: [800, 352, 36, '#ffc070'], haze: '#c97a78', ridge: '#6e4a70', hill: '#5a4462', wall: ['#d8a090', '#c4806e', '#a8645e', '#c08c8c', '#8e5258'], roof: '#7a3e46', tree: '#3a3a50', glass: '#352a4a', lit: 0.27, sea: '#a8647e', mtn: '#43304e', mlit: '#c0607a', vine: '#4c3a52', puff: ['#f0a07c', '#6a4660', '#33243e'], fade: 0.4, look: { day: 0.94, dayCol: '#ffd6c4' } },
+];
 
-Sfx.extra.pompeiiLever = function (pitch) { this.tone(180 * pitch, 0.08, 'square', 0.035, 120 * pitch); this.tone(320 * pitch, 0.12, 'triangle', 0.04, 520 * pitch, 0.06); };
-Sfx.extra.pompeiiThunk = function () { this.tone(140, 0.12, 'triangle', 0.06, 90); this.noise(0.05, { f: 900, vol: 0.02 }); };
-Sfx.extra.pompeiiLadder = function () { [392, 330, 262].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.04, null, i * 0.07)); };
-Sfx.extra.pompeiiRung = function (pitch) { this.tone(300 * pitch, 0.04, 'triangle', 0.025, 360 * pitch); };
-Sfx.extra.pompeiiPull = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.pompeiiBounce = function (pitch) { this.tone(260 * pitch, 0.16, 'triangle', 0.06, 560 * pitch); };
-Sfx.extra.pompeiiHot = function () { this.tone(1300, 0.25, 'sawtooth', 0.02, 300); this.tone(880, 0.08, 'square', 0.03, null, 0.05); this.tone(1175, 0.1, 'square', 0.03, null, 0.13); };
-Sfx.extra.pompeiiSneeze = function (pitch) { this.tone(700 * pitch, 0.08, 'sine', 0.04, 900 * pitch); this.tone(1600, 0.16, 'sawtooth', 0.02, 400, 0.12); };
-Sfx.extra.pompeiiPoof = function (pitch) { this.tone(500 * pitch, 0.14, 'sine', 0.05, 1100 * pitch); };
-Sfx.extra.pompeiiBanner = function (pitch) { this.tone(660 * pitch, 0.07, 'triangle', 0.045); this.tone(990 * pitch, 0.1, 'triangle', 0.045, null, 0.06); };
-Sfx.extra.pompeiiCreak = function () { this.tone(140, 0.4, 'sawtooth', 0.03, 90); this.tone(180, 0.3, 'square', 0.015, 120, 0.15); };
-Sfx.extra.pompeiiThud = function () { this.tone(90, 0.35, 'triangle', 0.1, 45); this.tone(220, 0.12, 'square', 0.03, 80); };
-Sfx.extra.pompeiiHeave = function () { this.tone(150, 0.12, 'square', 0.04, 110); this.tone(300, 0.06, 'triangle', 0.03, null, 0.05); };
-Sfx.extra.pompeiiHeavy = function (pitch) { this.tone(200 * pitch, 0.12, 'square', 0.03, 160 * pitch); };
-Sfx.extra.pompeiiBark = function () { this.tone(520, 0.06, 'square', 0.05, 380); this.tone(560, 0.07, 'square', 0.05, 400, 0.12); };
-Sfx.extra.pompeiiHorn = function () { this.tone(196, 0.6, 'sawtooth', 0.035); this.tone(247, 0.6, 'triangle', 0.04); };
-Sfx.extra.pompeiiRumble = function () { [0, 0.08, 0.16, 0.24].forEach((d, i) => this.tone(70 - i * 5, 0.1, 'square', 0.035, 50, d)); };
-Sfx.extra.pompeiiGold = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.pompeiiCall = function (pitch) { this.tone(700 * pitch, 0.07, 'triangle', 0.045, 900 * pitch); this.tone(900 * pitch, 0.09, 'triangle', 0.04, 1100 * pitch, 0.09); };
-Sfx.extra.pompeiiSwap = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
-/* ===== end of MODES.pompeii ===== */
+const PMPart = {
+  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
+  poly(c, p, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); },
+  box(c, x, y, w, h, col, r = 0) { c.fillStyle = col; if (r) { rrOn(c, x, y, w, h, r); c.fill(); } else c.fillRect(x, y, w, h); },
+  // a small house of the town behind, standing on (x, y). kind 0 gable, 1 flat, 2 loggia, 3 temple, 4 tower, 5 dome
+  small(c, x, y, w, h, P, seed, kind) {
+    const R = Brush.rng(seed), wall = P.wall[R.int(0, 4)], x0 = x - w / 2, ink = Brush.dark(wall, 0.5), glow = '#ffd27a', win = (a, b, ww, hh) => { const l = R() < P.lit; this.box(c, a, b, ww, hh, l ? glow : P.glass, ww * 0.2); if (l) this.box(c, a - 1, b - 1, ww + 2, hh + 2, 'rgba(255,200,110,0.25)', 2); else this.box(c, a, b, ww, hh * 0.22, 'rgba(0,0,0,0.25)'); };
+    if (kind === 3) { // a temple
+      const n = 6, base = h * 0.12; for (let i = 0; i < 3; i++) this.box(c, x0 - 6 + i * 3, y - (i + 1) * base / 3, w + 12 - i * 6, base / 3 + 1, Brush.mix(P.wall[0], '#000000', 0.18 - i * 0.05));
+      this.box(c, x0 + 4, y - h * 0.68, w - 8, h * 0.58, Brush.dark(P.wall[4], 0.35)); for (let i = 0; i < n; i++) { const X = x0 + 3 + i * (w - 6 - w * 0.075) / (n - 1), W2 = w * 0.075; c.fillStyle = this.g(c, X, 0, X + W2, 0, Brush.dark(P.wall[0], 0.3), P.wall[0], Brush.lite(P.wall[0], 0.3)); c.fillRect(X, y - h * 0.68, W2, h * 0.57); this.box(c, X - 2, y - h * 0.7, W2 + 4, h * 0.035, P.wall[0]); }
+      this.box(c, x0 - 4, y - h * 0.77, w + 8, h * 0.08, Brush.lite(P.wall[0], 0.12)); this.box(c, x0 - 4, y - h * 0.705, w + 8, h * 0.02, ink); this.poly(c, [x0 - 8, y - h * 0.77, x, y - h, x0 + w + 8, y - h * 0.77], P.roof); this.poly(c, [x0 + 6, y - h * 0.785, x, y - h * 0.955, x0 + w - 6, y - h * 0.785], Brush.dark(P.wall[1], 0.12)); this.box(c, x - 4, y - h * 0.87, 8, 8, Brush.lite(P.wall[0], 0.3), 4); return;
+    }
+    const bh = h * (kind === 4 ? 0.9 : kind === 5 ? 0.62 : 0.76); c.fillStyle = this.g(c, x0, 0, x0 + w, 0, Brush.dark(wall, 0.26), wall, Brush.lite(wall, 0.14)); c.fillRect(x0, y - bh, w, bh); this.box(c, x0, y - h * 0.15, w, h * 0.15, Brush.a(Brush.mix(wall, '#8c2a22', 0.6), 0.8));
+    c.fillStyle = Brush.a(ink, 0.12); for (let i = 0; i < 5; i++) c.fillRect(x0 + R(0, w * 0.9), y - R(0.1, 0.7) * h, R(4, 12), R(3, 9));
+    const n = Math.max(2, Math.round(w / 15)), rows = Math.max(1, Math.floor(bh / 24)); if (kind === 2) { this.box(c, x0 + 3, y - bh + 4, w - 6, 15, Brush.dark(wall, 0.45)); for (let i = 0; i <= n; i++) this.box(c, x0 + 2 + i * (w - 7) / n, y - bh + 4, 3, 15, Brush.lite(wall, 0.3)); this.box(c, x0, y - bh + 18, w, 2.6, Brush.lite(wall, 0.25)); }
+    for (let r = kind === 2 ? 1 : 0; r < rows; r++) for (let i = 0; i < n; i++) if (R() < 0.8) win(x0 + (i + 0.5) * w / n - 3, y - bh + 7 + r * 23, 6, 9);
+    this.box(c, x0 + w * R(0.2, 0.7), y - 15, 9, 15, Brush.dark(P.roof, 0.45), 2);
+    if (kind === 1) { this.box(c, x0 - 3, y - bh - 4, w + 6, 6, Brush.lite(wall, 0.2)); if (R() < 0.6) { this.box(c, x0 + 5, y - bh - 13, w * 0.3, 10, Brush.dark(wall, 0.12)); this.box(c, x0 + 3, y - bh - 15, w * 0.3 + 4, 3, P.roof); } }
+    else if (kind === 5) { c.fillStyle = this.g(c, x0, 0, x0 + w, 0, Brush.dark(P.roof, 0.35), P.roof, Brush.lite(P.roof, 0.25)); c.beginPath(); c.ellipse(x, y - bh, w * 0.46, h * 0.36, 0, 3.1416, 6.283); c.fill(); this.box(c, x0 - 2, y - bh - 3, w + 4, 5, Brush.lite(wall, 0.25)); this.box(c, x - 3, y - bh - h * 0.39, 6, 8, wall, 2); }
+    else { const rh = kind === 4 ? h * 0.16 : h * 0.26; this.poly(c, [x0 - 5, y - bh, x0 + w * 0.13, y - bh - rh, x0 + w * 0.87, y - bh - rh, x0 + w + 5, y - bh], P.roof); this.poly(c, [x0 + w * 0.5, y - bh, x0 + w * 0.5, y - bh - rh, x0 + w * 0.87, y - bh - rh, x0 + w + 5, y - bh], Brush.a(Brush.lite(P.roof, 0.35), 0.5)); c.strokeStyle = Brush.a(Brush.dark(P.roof, 0.5), 0.45); c.lineWidth = 1; c.beginPath(); for (let i = 1; i < w / 5; i++) { const u = i / (w / 5); c.moveTo(x0 - 5 + u * (w + 10), y - bh); c.lineTo(x0 + w * (0.13 + 0.74 * u), y - bh - rh); } c.stroke(); this.box(c, x0 - 5, y - bh - 1, w + 10, 2.6, Brush.dark(P.roof, 0.35)); }
+  },
+  pine(c, x, y, h, col, seed) { const R = Brush.rng(seed); c.strokeStyle = Brush.dark(col, 0.45); c.lineWidth = h * 0.05; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + h * 0.05, y - h * 0.4, x, y - h * 0.72); c.moveTo(x + h * 0.02, y - h * 0.5); c.lineTo(x - h * 0.16, y - h * 0.74); c.moveTo(x + h * 0.02, y - h * 0.5); c.lineTo(x + h * 0.18, y - h * 0.74); c.stroke(); for (const [k, d] of [[Brush.dark(col, 0.3), 0], [col, -0.04], [Brush.lite(col, 0.18), -0.09]]) { c.fillStyle = k; c.beginPath(); for (let i = 0; i < 9; i++) { const a = (i - 4) / 4, r = h * (0.13 - Math.abs(a) * 0.04) * (d < -0.06 ? 0.6 : 1); c.moveTo(x + a * h * 0.32 + r, y - h * (0.8 - Math.abs(a) * 0.05) + d * h); c.arc(x + a * h * 0.32, y - h * (0.8 - Math.abs(a) * 0.05) + d * h + R(-2, 2), r, 0, 6.3); } c.fill(); } },
+  cypress(c, x, y, h, col) { c.fillStyle = this.g(c, x - h * 0.1, 0, x + h * 0.1, 0, Brush.dark(col, 0.4), col, Brush.lite(col, 0.2)); c.beginPath(); c.moveTo(x, y - h); c.bezierCurveTo(x + h * 0.13, y - h * 0.5, x + h * 0.12, y - h * 0.1, x, y); c.bezierCurveTo(x - h * 0.12, y - h * 0.1, x - h * 0.13, y - h * 0.5, x, y - h); c.fill(); },
+
+  // the mountain, 1100 x 420, its top at (550, 60)
+  mountain(k) {
+    const P = PMP_TONE[k]; return GAMES.pic('pmpMt' + k, 1100, 420, 1, c => {
+      const R = Brush.rng(4), L = [], Q = [], edge = (s, u) => 550 + s * (46 + Math.pow(u, 0.72) * 470 + Math.sin(u * 13 + s) * 7 * u), Y = u => 62 + Math.pow(u, 1.0) * 340; for (let i = 0; i <= 30; i++) { const u = i / 30; L.push(edge(-1, u), Y(u) + R(-2, 2)); Q.push([edge(1, u), Y(u) + R(-2, 2)]); }
+      const rim = k ? [596, 70, 582, 84, 566, 78, 552, 92, 536, 80, 520, 88, 508, 66] : [592, 58, 574, 66, 552, 60, 530, 67, 508, 58]; c.beginPath(); for (let i = L.length - 2; i >= 0; i -= 2) c.lineTo(L[i], L[i + 1]); for (let i = rim.length - 2; i >= 0; i -= 2) c.lineTo(rim[i], rim[i + 1]); for (const q of Q) c.lineTo(q[0], q[1]); c.closePath();
+      c.save(); c.fillStyle = this.g(c, 0, 60, 0, 400, P.mtn, Brush.mix(P.mtn, P.vine, 0.7), Brush.mix(P.vine, P.haze, 0.55)); c.fill(); c.clip();
+      for (let i = 0; i < 70; i++) { const a = R(-1, 1), u0 = R(0, 0.5), len = R(0.12, 0.4), lit = a > 0.05 || R() < 0.2, w = R(3, 13); c.strokeStyle = Brush.a(lit ? P.mlit : Brush.dark(P.mtn, 0.35), R(0.1, 0.34)); c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); for (let j = 0; j <= 6; j++) { const u = u0 + len * j / 6; c.lineTo(550 + a * (40 + Math.pow(u, 0.72) * 470) + Math.sin(j * 1.7 + i) * 4, Y(u)); } c.stroke(); }
+      for (let i = 0; i < 240; i++) { const u = R(0.42, 1), a = R(-1, 1), x = 550 + a * (40 + Math.pow(u, 0.72) * 470); c.fillStyle = Brush.a(R() < 0.5 ? Brush.dark(P.vine, 0.25) : Brush.lite(P.vine, 0.14), 0.5); c.beginPath(); c.ellipse(x, Y(u), R(5, 15) * u, R(2, 5) * u, 0, 0, 6.3); c.fill(); }
+      if (k) for (const [a0, sw, len] of [[0.25, 1, 0.8], [-0.4, 1.4, 0.55], [0.75, 0.8, 0.45], [-0.05, 1.1, 0.32]]) for (const [col, w] of [['rgba(255,96,40,0.25)', 24], ['rgba(255,120,44,0.5)', 11], ['#ff9a3c', 5], ['#ffe9a0', 1.8]]) { if (k === 1 && len < 0.5) continue; c.strokeStyle = col; c.lineWidth = w * sw; c.lineJoin = 'round'; c.beginPath(); for (let j = 0; j <= 22; j++) { const u = j / 22 * len; c.lineTo(550 + a0 * (40 + Math.pow(u, 0.72) * 470) + Math.sin(j * 0.9 + a0 * 9) * 8 * Math.min(1, u * 6), Y(u) + 12); } c.stroke(); }
+      if (k) { const g = c.createRadialGradient(552, 80, 0, 552, 80, 130); g.addColorStop(0, 'rgba(255,220,140,0.95)'); g.addColorStop(0.3, 'rgba(255,130,50,0.6)'); g.addColorStop(1, 'rgba(255,90,40,0)'); c.fillStyle = g; c.fillRect(400, 0, 300, 230); }
+      c.fillStyle = this.g(c, 0, 250, 0, 410, Brush.a(P.haze, 0), Brush.a(P.haze, 0.75)); c.fillRect(0, 250, 1100, 170); c.restore();
+    });
+  },
+  // a boiling lump of ash, lit by tone k; n is one of three shapes
+  puff(k, n) {
+    return GAMES.art('pmpPuff' + k + n, 200, 200, c => {
+      const P = PMP_TONE[k].puff, R = Brush.rng(n * 7 + 3), B = []; for (let i = 0; i < 26; i++) { const a = R(0, 6.28), d = Math.sqrt(R()) * 58; B.push([100 + Math.cos(a) * d, 100 + Math.sin(a) * d * 0.86, R(17, 33) * (1 - d / 170)]); } B.sort((a, b) => a[1] - b[1]);
+      for (const [x, y, r] of B) { const g = c.createRadialGradient(x + r * 0.32, y - r * 0.36, r * 0.1, x, y, r); g.addColorStop(0, P[0]); g.addColorStop(0.42, Brush.mix(P[0], P[1], 0.75)); g.addColorStop(1, P[2]); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
+      c.globalCompositeOperation = 'destination-in'; const m = c.createRadialGradient(100, 100, 50, 100, 100, 98); m.addColorStop(0, '#000'); m.addColorStop(0.75, 'rgba(0,0,0,0.92)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(0, 0, 200, 200);
+    }, 1);
+  },
+  // three layers of town; L: 0 the hills and the far town, 1 the town on its slope, 2 the near streets
+  strip(L, k) {
+    const P = PMP_TONE[k], o = [{ par: 0.05, vy: 0.05, w: 1500 }, { par: 0.15, vy: 0.11, w: 1600 }, { par: 0.34, vy: 0.22, w: 1700, blur: 0.8 }][L]; const far = Brush.mix(P.haze, P.ridge, 0.7);
+    return GAMES.strip('pmpT' + L + k, Object.assign({ h: H, seed: 11 + L, cy: 23 * T, y: [0, 14, 60][L], below: [Brush.mix(P.hill, P.haze, 0.4), Brush.dark(P.hill, 0.2), Brush.dark(P.hill, 0.45)][L] }, o), (c, w, h, R, p) => {
+      const Q = Object.assign({}, P, { wall: P.wall.map(q => Brush.mix(q, P.haze, [0.5, 0.26, 0.08][L])), roof: Brush.mix(P.roof, P.haze, [0.45, 0.22, 0.04][L]), tree: Brush.mix(P.tree, P.haze, [0.45, 0.2, 0][L]) });
+      if (L === 0) { const f = Brush.ridge(5, w, 372, 34, 3), f2 = Brush.ridge(8, w, 398, 16, 4); Brush.hill(c, w, h, f, { top: far, bot: P.haze, seed: 3 }); c.fillStyle = this.g(c, 0, 400, 0, 460, Brush.lite(P.sea, 0.35), P.sea); c.fillRect(0, 404, w, 140); for (let i = 0; i < 90; i++) { c.fillStyle = Brush.a('#fff6e0', R(0.1, 0.5)); c.fillRect(R(0, w), 407 + R(0, 1) * R(0, 1) * 60, R(6, 30), 1.4); } Brush.hill(c, w, h, x => f2(x) + 14 + Math.max(0, Math.sin(x / w * 6.283 * 2)) * 40, { top: Brush.mix(P.hill, P.haze, 0.45), bot: P.haze, tex: 'grass', seed: 4 }); }
+      // houses in rows down the slope
+      const rows = [[[392, 26, 0.9], [410, 32, 1]], [[372, 44, 1], [404, 56, 1], [446, 70, 1]], [[420, 96, 1], [492, 128, 1]]][L];
+      if (L) Brush.hill(c, w, h, Brush.ridge(20 + L, w, rows[0][0] - 8, 16, 3), { top: Brush.mix(P.hill, P.haze, L === 1 ? 0.25 : 0.05), bot: Brush.dark(P.hill, 0.3), tex: 'grass', seed: 6 + L });
+      rows.forEach(([y, s, d], j) => {
+        for (let x = R(0, s); x < w - s * 0.4;) { const u = R(), kind = u < 0.36 ? 0 : u < 0.56 ? 1 : u < 0.72 ? 2 : u < 0.8 ? 3 : u < 0.9 ? 4 : 5, W2 = s * (kind === 3 ? 1.5 : kind === 4 ? 0.5 : R(0.75, 1.35)), H2 = s * (kind === 4 ? 1.6 : kind === 3 ? 1.15 : R(0.85, 1.35)), X = x + W2 / 2, sd = R.int(1, 9999), Y = y + R(-5, 7) * (L + 1) * 0.6, tr = R(), th = s * R(0.9, 1.5), tx = x + W2 + s * 0.13;
+          p(X, W2, q => this.small(c, q, Y, W2, H2, Q, sd, kind)); if (tr < 0.55) p(tx, s, q => (tr < 0.33 ? this.cypress(c, q, Y + 4, th, Q.tree) : this.pine(c, q, Y + 4, th * 1.1, Q.tree, sd))); x += W2 + (tr < 0.55 ? s * R(0.25, 0.5) : R(0, 4)); if (d < 0) break; }
+        c.fillStyle = this.g(c, 0, y - 14, 0, y + 26, Brush.a(Q.tree, 0), Brush.a(Brush.dark(Q.hill, 0.18), 0.92)); c.fillRect(0, y - 4, w, 40); for (let i = 0; i < w / 16; i++) { const x = R(0, w), r = R(5, 11) * (0.5 + L * 0.4), a = R.pick([Brush.dark(Q.tree, 0.25), Q.tree, Brush.lite(Q.tree, 0.12)]), yy = y + R(2, 14); p(x, 20, q => { c.fillStyle = a; Brush.clump(c, q, yy, r, 9); c.fill(); }); } void j;
+      });
+      c.fillStyle = this.g(c, 0, rows[rows.length - 1][0] + 24, 0, h, Brush.a(P.haze, 0), Brush.a(P.haze, [0.7, 0.3, 0.05][L])); c.fillRect(0, rows[rows.length - 1][0] + 24, w, h);
+    });
+  },
+};
+// what stands in the level: painted once each, 0, 0 is the left end of the roof or the foot
+Object.assign(PMPart, {
+  // plaster with stains, a red band at the foot, a crack where the bricks show
+  wall(c, x, y, w, h, col, seed, o = {}) {
+    const R = Brush.rng(seed); this.box(c, x, y, w, h, this.g(c, x, 0, x + w, 0, Brush.dark(col, 0.3), Brush.dark(col, 0.06), col, Brush.lite(col, 0.16))); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    for (let i = 0; i < w * h / 1500; i++) { c.fillStyle = Brush.a(R() < 0.5 ? Brush.lite(col, 0.35) : Brush.dark(col, 0.35), R(0.04, 0.11)); c.beginPath(); c.ellipse(x + R(0, w), y + R(0, h), R(8, 34), R(4, 16), R(-0.3, 0.3), 0, 6.3); c.fill(); }
+    for (let i = 0; i < w / 26; i++) { const X = x + R(0, w), l = R(16, 70); c.fillStyle = this.g(c, 0, y, 0, y + l, 'rgba(60,30,40,0.22)', 'rgba(60,30,40,0)'); c.fillRect(X, y, R(2, 5), l); }
+    for (let i = 0; i < (o.brick === undefined ? w * h / 26000 : o.brick); i++) { const X = x + R(10, w - 40), Y = y + R(40, Math.max(60, h - 40)), r = R(14, 26); c.save(); c.beginPath(); for (let a = 0; a < 9; a++) c.lineTo(X + Math.cos(a * 0.7) * r * R(0.7, 1.2), Y + Math.sin(a * 0.7) * r * 0.7 * R(0.7, 1.2)); c.closePath(); c.fillStyle = '#7a4438'; c.fill(); c.clip(); for (let j = -4; j < 5; j++) for (let k = -3; k < 4; k++) this.box(c, X + k * 13 + (j & 1) * 6, Y + j * 6, 12, 5, Brush.mix('#b8674a', '#e0a070', R(0, 0.5)), 1); c.restore(); }
+    c.fillStyle = this.g(c, 0, y, 0, y + 30, 'rgba(50,24,40,0.42)', 'rgba(50,24,40,0)'); c.fillRect(x, y, w, 30); c.restore();
+  },
+  // the edge of a roof: tiles with round ends, flat on top (y is where feet stand)
+  tiles(c, x, y, w, col = '#cc6a44', seed = 1) {
+    const R = Brush.rng(seed + 5); this.box(c, x, y + 1, w, 13, Brush.dark(col, 0.5)); for (let i = 0; i * 12 < w; i++) { const X = x + i * 12, ww = Math.min(12, x + w - X), q = Brush.mix(col, R() < 0.5 ? '#f0a468' : '#8c3c34', R(0, 0.35)); c.fillStyle = this.g(c, X, 0, X + ww, 0, Brush.dark(q, 0.34), q, Brush.lite(q, 0.3), Brush.dark(q, 0.12)); c.beginPath(); c.moveTo(X, y); c.lineTo(X + ww, y); c.lineTo(X + ww, y + 11); c.arc(X + ww / 2, y + 11, ww / 2, 0, 3.1416); c.closePath(); c.fill(); c.fillStyle = Brush.a(Brush.dark(q, 0.6), 0.75); c.beginPath(); c.arc(X + ww / 2, y + 11.4, ww * 0.26, 0, 6.3); c.fill(); }
+    this.box(c, x, y - 0.5, w, 3, Brush.lite(col, 0.42)); this.box(c, x, y + 2.5, w, 1.2, Brush.a(Brush.dark(col, 0.5), 0.6));
+  },
+  window(c, x, y, w, h, kind, seed, lit) {
+    const R = Brush.rng(seed), sh = R.pick(['#3f7f86', '#8a3a30', '#5a7a4a', '#b9893f']); this.box(c, x - 4, y - 4, w + 8, h + 8, '#efdcc0', 2); this.box(c, x - 4, y + h + 2, w + 8, 4, '#c9ac8c', 1); this.box(c, x, y, w, h, lit ? this.g(c, 0, y, 0, y + h, '#ffb655', '#ffe9a6') : this.g(c, 0, y, 0, y + h, '#2c2036', '#4b3a55'));
+    if (kind === 0) for (const s of [0, 1]) { const X = s ? x + w + 1 : x - w * 0.5 - 1; this.box(c, X, y - 1, w * 0.5, h + 2, Brush.dark(sh, 0.3), 1); for (let i = 0; i < h / 5; i++) this.box(c, X + 1.5, y + i * 5, w * 0.5 - 3, 3.4, Brush.mix(sh, '#ffffff', 0.12 + s * 0.1)); }
+    else if (kind === 1) { c.strokeStyle = '#6b4434'; c.lineWidth = 1.6; c.beginPath(); for (let i = 1; i < 4; i++) { c.moveTo(x + i * w / 4, y); c.lineTo(x + i * w / 4, y + h); } for (let i = 1; i < 4; i++) { c.moveTo(x, y + i * h / 4); c.lineTo(x + w, y + i * h / 4); } c.stroke(); }
+    else { this.box(c, x - 3, y + h - 3, w + 6, 8, '#a5583c', 2); for (let i = 0; i < 11; i++) { c.fillStyle = i % 3 ? '#5b9350' : R.pick(['#ff8fa6', '#ffd35c', '#ffffff']); circleOn(c, x - 2 + i * (w + 4) / 10, y + h - 5 - R(0, 6), R(2, 4)); c.fill(); } }
+  },
+  column(c, x, y, w, h, col = '#efe2d0', o = {}) { // foot at y, x is its middle
+    const b = w * 0.62, k = h * 0.07 + 4; this.box(c, x - b, y - 5, b * 2, 5, Brush.dark(col, 0.16), 1); this.box(c, x - b * 0.9, y - 9, b * 1.8, 5, Brush.lite(col, 0.12), 2); c.fillStyle = this.g(c, x - w / 2, 0, x + w / 2, 0, Brush.dark(col, 0.42), Brush.dark(col, 0.1), Brush.lite(col, 0.34), Brush.dark(col, 0.08)); c.beginPath(); c.moveTo(x - w * 0.5, y - 9); c.lineTo(x - w * 0.42, y - h + k); c.lineTo(x + w * 0.42, y - h + k); c.lineTo(x + w * 0.5, y - 9); c.closePath(); c.fill();
+    c.strokeStyle = Brush.a(Brush.dark(col, 0.5), 0.4); c.lineWidth = Math.max(0.8, w * 0.04); c.beginPath(); for (let i = 1; i < 6; i++) { const u = i / 6 - 0.5; c.moveTo(x + u * w, y - 10); c.lineTo(x + u * w * 0.84, y - h + k); } c.stroke(); if (o.red) { c.fillStyle = 'rgba(170,44,34,0.72)'; c.beginPath(); c.moveTo(x - w * 0.5, y - 9); c.lineTo(x - w * 0.47, y - h * 0.36); c.lineTo(x + w * 0.47, y - h * 0.36); c.lineTo(x + w * 0.5, y - 9); c.fill(); }
+    this.box(c, x - w * 0.46, y - h + k - 3, w * 0.92, 3, Brush.dark(col, 0.25)); this.box(c, x - w * 0.62, y - h + 3, w * 1.24, k - 5, Brush.lite(col, 0.08), 3); for (const s of [-1, 1]) { c.strokeStyle = Brush.dark(col, 0.35); c.lineWidth = 1.4; c.beginPath(); c.arc(x + s * w * 0.48, y - h + k * 0.6, k * 0.22, 0, 5); c.stroke(); } this.box(c, x - w * 0.7, y - h, w * 1.4, 4, Brush.lite(col, 0.28), 1);
+  },
+  fresco(c, x, y, w, h, seed) { // a wall painting: red or black, a garden, birds
+    const R = Brush.rng(seed + 60), bg = R.pick(['#a8322a', '#2c2430', '#c98a2e', '#2f6f7a']); this.box(c, x - 3, y - 3, w + 6, h + 6, '#e8c98a'); this.box(c, x, y, w, h, bg); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.strokeStyle = '#ecc873'; c.lineWidth = 1; c.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    const mx = x + w / 2; for (let i = 0; i < 26; i++) { const a = R(-2.9, -0.2), d = R(4, h * 0.42); c.fillStyle = Brush.a(R.pick(['#79a85a', '#4f8250', '#a9c46a']), 0.95); c.beginPath(); c.ellipse(mx + Math.cos(a) * d * w / h, y + h * 0.78 + Math.sin(a) * d, 4.4, 1.9, a, 0, 6.3); c.fill(); } for (let i = 0; i < 7; i++) { c.fillStyle = R.pick(['#ffb03c', '#ffe9c8', '#ef6a4c']); circleOn(c, mx + R(-0.3, 0.3) * w, y + h * R(0.34, 0.7), 2.4); c.fill(); }
+    for (const s of [-1, 1]) { const bx = mx + s * w * 0.3, by = y + h * 0.3; c.fillStyle = '#e9e2f2'; c.beginPath(); c.ellipse(bx, by, 5, 3, s * 0.4, 0, 6.3); c.fill(); circleOn(c, bx - s * 4, by - 3, 2); c.fill(); c.beginPath(); c.moveTo(bx + s * 3, by); c.lineTo(bx + s * 10, by + 3); c.lineTo(bx + s * 4, by + 3); c.fill(); } this.box(c, mx - 6, y + h * 0.76, 12, h * 0.16, '#d9a058', 2); c.restore();
+  },
+  door(c, x, y, w, h, col = '#7c3f2c', o = {}) { this.box(c, x - 6, y - h - 6, w + 12, h + 6, '#ead6b8', 2); this.box(c, x - 10, y - h - 11, w + 20, 7, '#f6e8d0', 1); if (o.open) this.box(c, x, y - h, w, h, this.g(c, 0, y - h, 0, y, '#1d1526', '#4b3040')); else { this.box(c, x, y - h, w, h, Brush.dark(col, 0.3)); for (const s of [0, 1]) { Brush.boards(c, x + s * w / 2 + 1, y - h + 1, w / 2 - 2, h - 1, col, 3 + s, { up: true, row: 8 }); c.fillStyle = '#e8b84c'; circleOn(c, x + w / 2 + (s ? 5 : -5), y - h * 0.48, 2.2); c.fill(); } } },
+  amphora(c, x, y, s, col = '#c8754a') { c.strokeStyle = Brush.dark(col, 0.25); c.lineWidth = s * 0.07; c.beginPath(); c.ellipse(x, y - s * 0.8, s * 0.24, s * 0.15, 0, 0, 6.3); c.stroke(); c.fillStyle = this.g(c, x - s * 0.3, 0, x + s * 0.3, 0, Brush.dark(col, 0.4), col, Brush.lite(col, 0.38), Brush.dark(col, 0.1)); c.beginPath(); c.moveTo(x - s * 0.1, y - s); c.quadraticCurveTo(x - s * 0.07, y - s * 0.78, x - s * 0.27, y - s * 0.62); c.quadraticCurveTo(x - s * 0.34, y - s * 0.3, x - s * 0.06, y); c.lineTo(x + s * 0.06, y); c.quadraticCurveTo(x + s * 0.34, y - s * 0.3, x + s * 0.27, y - s * 0.62); c.quadraticCurveTo(x + s * 0.07, y - s * 0.78, x + s * 0.1, y - s); c.closePath(); c.fill(); this.box(c, x - s * 0.13, y - s * 1.03, s * 0.26, s * 0.07, Brush.lite(col, 0.2), 1); c.strokeStyle = '#5a2a28'; c.lineWidth = s * 0.05; c.beginPath(); c.moveTo(x - s * 0.27, y - s * 0.5); c.lineTo(x + s * 0.27, y - s * 0.5); c.stroke(); },
+  statue(c, x, y, s, col = '#e9e0d6', kind = 0) {
+    this.box(c, x - s * 0.24, y - s * 0.28, s * 0.48, s * 0.28, Brush.dark(col, 0.18), 1); this.box(c, x - s * 0.28, y - s * 0.31, s * 0.56, s * 0.05, Brush.lite(col, 0.2), 1); this.box(c, x - s * 0.28, y - s * 0.05, s * 0.56, s * 0.05, Brush.dark(col, 0.3), 1); const g = this.g(c, x - s * 0.18, 0, x + s * 0.18, 0, Brush.dark(col, 0.42), col, Brush.lite(col, 0.4)); c.fillStyle = g; c.beginPath(); c.moveTo(x - s * 0.13, y - s * 0.31); c.quadraticCurveTo(x - s * 0.17, y - s * 0.55, x - s * 0.13, y - s * 0.78); c.lineTo(x + s * 0.13, y - s * 0.78); c.quadraticCurveTo(x + s * 0.16, y - s * 0.52, x + s * 0.12, y - s * 0.31); c.closePath(); c.fill();
+    c.strokeStyle = Brush.a(Brush.dark(col, 0.5), 0.5); c.lineWidth = s * 0.014; c.beginPath(); for (let i = -2; i < 3; i++) { c.moveTo(x + i * s * 0.05 - s * 0.03, y - s * 0.74); c.quadraticCurveTo(x + i * s * 0.05 + s * 0.05, y - s * 0.55, x + i * s * 0.045, y - s * 0.32); } c.stroke(); c.fillStyle = g; circleOn(c, x, y - s * 0.87, s * 0.085); c.fill(); c.strokeStyle = col; c.lineWidth = s * 0.055; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + s * 0.11, y - s * 0.74); if (kind) c.lineTo(x + s * 0.3, y - s * 0.96); else { c.lineTo(x + s * 0.24, y - s * 0.6); c.lineTo(x + s * 0.12, y - s * 0.52); } c.moveTo(x - s * 0.11, y - s * 0.74); c.lineTo(x - s * 0.19, y - s * 0.52); c.stroke(); c.strokeStyle = '#8fae5c'; c.lineWidth = s * 0.024; c.beginPath(); c.arc(x, y - s * 0.9, s * 0.08, 3.3, 6.1); c.stroke();
+  },
+  // a house you run over: w wide, from its roof (y 0) down h. o: col, lit, gate (a town wall), shops
+  house(c, w, h, seed, o = {}) {
+    const R = Brush.rng(seed), col = o.col || R.pick(['#e9b878', '#d98a5e', '#e8c9a0', '#c96a4c', '#d9a0a0']);
+    if (o.gate) { Brush.stones(c, 0, 8, w, h, '#b79f8a', seed, { row: 20, moss: 0.4 }); this.box(c, -5, -1, w + 10, 13, '#d8c4a8', 1); this.box(c, -5, 11, w + 10, 3, '#8c7463'); for (let i = 0; i < w / 46; i++) this.box(c, 8 + i * 46, 44, 7, 26, '#2c2032', 3); if (o.sign) { this.box(c, w * 0.2, 90, w * 0.6, 34, '#efe0c8', 2); c.fillStyle = '#9c3a2e'; c.font = '700 20px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(o.sign, w / 2, 114); } return; }
+    this.wall(c, 4, 8, w - 8, h, col, seed); this.box(c, 0, 14, w, 8, Brush.lite(col, 0.4), 1); for (let i = 0; i < w / 13; i++) this.box(c, 5 + i * 13, 21, 6, 5, Brush.dark(col, 0.22)); const n = Math.max(1, Math.floor((w - 24) / 64)), g = (w - 16) / n;
+    for (let fl = 0; fl * 128 + 44 < h; fl++) { const Y = 44 + fl * 128; for (let i = 0; i < n; i++) { const X = 8 + (i + 0.5) * g, q = R(); if (q < 0.2 && w > 120) this.fresco(c, X - 21, Y - 2, 42, 58, seed + i + fl * 7); else if (q < 0.34 && fl) this.door(c, X - 14, Y + 74, 28, 66, R.pick(['#7c3f2c', '#2f6f7a', '#4f6a3a'])); else this.window(c, X - 12, Y, 24, 38, R.int(0, 2), seed * 3 + i + fl, R() < 0.24); }
+      if (fl) { this.box(c, 0, Y - 32, w, 7, Brush.lite(col, 0.35), 1); this.box(c, 0, Y - 25, w, 3, Brush.dark(col, 0.35)); } else if (R() < 0.6 && w > 100) { const bx = 8 + (R.int(0, n - 1) + 0.5) * g; this.box(c, bx - 30, Y + 46, 60, 6, '#8a5638', 1); for (let i = 0; i < 9; i++) this.box(c, bx - 29 + i * 7, Y + 30, 2.4, 17, '#8a5638'); this.box(c, bx - 31, Y + 28, 62, 3, '#a86c44', 1); } }
+    for (let i = 0; i < w / 60; i++) { const X = R(8, w - 8), l = R(30, 90); for (let j = 0; j < l / 4; j++) { c.fillStyle = Brush.a(R.pick(['#5e9048', '#46743e', '#86ae5a']), 0.95); circleOn(c, X + Math.sin(j * 0.6) * 6 + R(-6, 6), 16 + j * 4, R(2, 4.6)); c.fill(); } }
+    this.tiles(c, -4, 0, w + 8, o.roof || '#cc6a44', seed);
+  },
+  // a shop on the street, its foot at y 0: a counter with pots, a striped cloth, a word on the wall
+  shop(c, w, h, seed, word) {
+    const R = Brush.rng(seed), col = R.pick(['#e6b27c', '#dd9468', '#ecd0aa', '#cf7a58', '#dbaea2']); this.wall(c, -w / 2, -h, w, h, col, seed); this.box(c, -w / 2, -58, w, 58, Brush.a('#96302a', 0.8)); this.box(c, -w / 2, -61, w, 4, '#f2d9ae'); this.box(c, -w / 2 - 6, -h - 2, w + 12, 8, Brush.lite(col, 0.4), 1); this.poly(c, [-w / 2 - 14, -h - 2, -w / 2 + 18, -h - 40, w / 2 - 18, -h - 40, w / 2 + 14, -h - 2], '#b85a3c'); for (let i = 0; i < w / 11; i++) { const u = (i + 0.5) / (w / 11), X0 = -w / 2 + 18 + u * (w - 36), X1 = -w / 2 - 14 + u * (w + 28); c.strokeStyle = i & 1 ? '#d97e56' : '#98462f'; c.lineWidth = 5; c.beginPath(); c.moveTo(X0, -h - 38); c.lineTo(X1, -h - 4); c.stroke(); }
+    const n = Math.max(1, Math.round((w - 80) / 62)); for (let i = 0; i < n; i++) this.window(c, -w / 2 + (i + 0.5) * w / n - 12, -h + 26, 24, 34, R.int(0, 2), seed + i, false); if (word) { c.fillStyle = '#8c2a22'; c.font = '700 17px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(word, 0, -h + 92); }
+    this.box(c, -w * 0.4, -78, w * 0.44, 78, this.g(c, 0, -78, 0, 0, '#2a1c30', '#6a4048')); for (let i = 0; i < 4; i++) this.amphora(c, -w * 0.36 + i * w * 0.115, -44, 22, i & 1 ? '#b0623e' : '#c98a58'); this.box(c, -w * 0.38, -46, w * 0.4, 3, '#7c4a30'); this.box(c, -w * 0.42, -32, w * 0.48, 32, '#d9c2a2', 1); for (let i = 0; i < 12; i++) this.box(c, -w * 0.41 + i * w * 0.039, -26 + (i % 2) * 11, w * 0.036, 10, R.pick(['#b8553c', '#5f8f94', '#e0b25c', '#efe6d4'])); this.box(c, -w * 0.43, -36, w * 0.5, 6, '#f4e6cf', 1); this.door(c, w * 0.17, 0, w * 0.2, 66, R.pick(['#7c3f2c', '#2f6f7a', '#4f6a3a']));
+  },
+  stall(c, kind) { // a market table, foot at 0
+    const R = Brush.rng(kind + 40); for (const s of [-1, 1]) this.box(c, s * 44 - 3, -34, 6, 34, '#7a4a30'); Brush.boards(c, -52, -38, 104, 8, '#a8703f', kind); for (let i = 0; i < 4; i++) { const x = -38 + i * 25; this.box(c, x - 11, -48, 22, 11, '#b98a52', 3); const q = R.pick([['#e8473c', '#f0705c'], ['#f0a02c', '#ffd05c'], ['#8fb84c', '#b8d86c'], ['#7c4a9a', '#a474c4'], ['#e9d9b8', '#fff3da']]); for (let j = 0; j < 9; j++) { c.fillStyle = q[j & 1]; circleOn(c, x - 8 + (j % 5) * 4, -49 - (j > 4 ? 4 : 0), 3.6); c.fill(); } } this.amphora(c, -58, 0, 34); this.amphora(c, 60, 0, 28, '#b0623e');
+  },
+});
+Object.assign(PMPart, {
+  temple(c, w, h) { // its foot at 0, 0, middle
+    const col = '#ecdcc6'; for (let i = 0; i < 4; i++) this.box(c, -w / 2 - 16 + i * 9, -(i + 1) * 10, w + 32 - i * 18, 11, Brush.mix(col, '#7d6470', 0.4 - i * 0.09)); this.box(c, -w / 2 + 16, -h * 0.72, w - 32, h * 0.72 - 40, this.g(c, 0, -h * 0.72, 0, -40, '#5a3240', '#a4543c')); this.door(c, -26, -40, 52, h * 0.42, '#6b3a2c'); for (const s of [-1, 1]) this.fresco(c, s * w * 0.27 - 24, -h * 0.5, 48, 74, 4 + s);
+    for (let i = 0; i < 6; i++) this.column(c, -w / 2 + 14 + i * (w - 28) / 5, -40, w * 0.062, h * 0.7 - 40, col, { red: true }); this.box(c, -w / 2 - 4, -h * 0.75, w + 8, h * 0.07, Brush.lite(col, 0.2)); for (let i = 0; i < w / 22; i++) this.box(c, -w / 2 + 4 + i * 22, -h * 0.745, 9, h * 0.045, '#b0654a'); this.box(c, -w / 2 - 10, -h * 0.765, w + 20, 5, Brush.lite(col, 0.4)); this.poly(c, [-w / 2 - 16, -h * 0.765, 0, -h, w / 2 + 16, -h * 0.765], '#c06042'); this.poly(c, [-w / 2 + 12, -h * 0.78, 0, -h * 0.955, w / 2 - 12, -h * 0.78], '#8c3a34'); for (const [x, s] of [[0, 1], [-46, 0.7], [46, 0.7]]) { c.fillStyle = '#f0dcae'; circleOn(c, x, -h * 0.82, 9 * s + 2); c.fill(); this.box(c, x - 6 * s, -h * 0.82, 12 * s, 12 * s, '#f0dcae', 3); } for (const s of [-1, 0, 1]) this.poly(c, [s * (w / 2 + 10) - 7, -h * (s ? 0.77 : 1), s * (w / 2 + 10), -h * (s ? 0.77 : 1) - 18, s * (w / 2 + 10) + 7, -h * (s ? 0.77 : 1)], '#e8b45c');
+  },
+  portico(c, w, h, seed) { const R = Brush.rng(seed), n = Math.round(w / 74); this.box(c, 0, -h * 0.8, w, h * 0.8, this.g(c, 0, -h * 0.8, 0, 0, '#5c3646', '#9c5240')); for (let i = 0; i < n; i++) if (R() < 0.7) this.fresco(c, (i + 0.5) * w / n - 19, -h * 0.6, 38, 54, seed + i); for (let i = 0; i <= n; i++) this.column(c, 10 + i * (w - 20) / n, 0, 17, h * 0.8, '#ead9c2', { red: true }); this.box(c, -8, -h * 0.86, w + 16, h * 0.07, '#f0e2cc'); c.save(); c.translate(0, -h * 0.98); this.tiles(c, -14, 0, w + 28, '#c9663f', seed); c.restore(); this.box(c, -8, -h * 0.9, w + 16, h * 0.05, '#c8a78c'); },
+  arch(c, w, h) { // one arch of the aqueduct, its top at 0
+    c.save(); c.beginPath(); c.rect(0, 0, w, h); c.moveTo(w * 0.2, h); c.lineTo(w * 0.2, 170); c.arc(w / 2, 170, w * 0.3, 3.1416, 0); c.lineTo(w * 0.8, h); c.closePath(); c.clip('evenodd'); Brush.stones(c, 0, 0, w, h, '#c4a68c', 21, { row: 19, moss: 0.5 }); c.restore();
+    c.save(); c.translate(w / 2, 170); for (let i = 0; i < 13; i++) { const a = 3.1416 + (i + 0.5) / 13 * 3.1416; c.save(); c.rotate(a + 1.5708); this.box(c, -7, -w * 0.3 - 20, 13, 20, i % 2 ? '#dcc3a6' : '#cdb096', 2); c.restore(); } c.restore(); c.fillStyle = 'rgba(50,24,40,0.3)'; c.fillRect(w * 0.2 - 8, 178, 8, h); c.fillRect(0, 170, 4, h); this.box(c, 0, 0, w, 11, '#dcc8ac', 1); this.box(c, 0, 10, w, 4, 'rgba(60,30,44,0.5)'); this.box(c, 0, 62, w, 8, '#d8bfa2', 1); this.box(c, 0, 70, w, 4, 'rgba(60,30,44,0.4)'); for (let i = 0; i < w / 30; i++) this.box(c, 7 + i * 30, 24, 16, 26, 'rgba(70,40,54,0.22)', 2);
+  },
+  velum(c, w) { for (let i = 0; i < 12; i++) { c.fillStyle = i & 1 ? '#fff1d8' : '#c8402f'; c.beginPath(); c.moveTo(i * w / 12, 0); c.lineTo((i + 1) * w / 12, 0); c.lineTo((i + 1) * w / 12, 18 + Math.sin(i * 2.4) * 3); c.quadraticCurveTo((i + 0.5) * w / 12, 27, i * w / 12, 18 + Math.sin(i * 2.4) * 3); c.fill(); } },
+  raft(c, w) { // a big town door, afloat: 0, 0 is its left top corner
+    this.box(c, 4, 10, w - 8, 14, '#4a2a24', 4); Brush.boards(c, 0, 0, w, 15, '#a5633a', 5, { row: 8 }); for (const x of [14, w * 0.36, w * 0.64, w - 26]) { this.box(c, x, -2, 12, 19, '#4a4256', 2); this.box(c, x + 1.5, -1, 9, 3, '#8a8298', 1); } c.strokeStyle = '#e8b84c'; c.lineWidth = 4; c.beginPath(); c.arc(w * 0.5, 9, 7, 0, 6.3); c.stroke(); for (const x of [2, w - 12]) this.box(c, x, -5, 10, 24, '#c9a05c', 4);
+  },
+  ship(c) { // deck at y 0, from x 0 (stern) to 510 (bow)
+    const hull = '#9a4a32'; c.fillStyle = this.g(c, 0, -20, 0, 120, '#c9693f', hull, '#4a2230'); c.beginPath(); c.moveTo(-46, -78); c.quadraticCurveTo(-30, -8, 6, -4); c.lineTo(470, -4); c.quadraticCurveTo(520, -12, 560, -58); c.quadraticCurveTo(552, 40, 470, 112); c.lineTo(50, 112); c.quadraticCurveTo(-30, 70, -46, -78); c.fill(); c.save(); c.clip(); for (let i = 0; i < 9; i++) { c.strokeStyle = 'rgba(60,20,30,0.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-60, 14 + i * 13); c.quadraticCurveTo(260, 26 + i * 13, 580, 4 + i * 13); c.stroke(); } this.box(c, -60, 20, 660, 9, '#e8b84c'); this.box(c, -60, 29, 660, 4, 'rgba(60,20,30,0.4)'); c.restore();
+    for (let i = 0; i < 9; i++) { const x = 70 + i * 40; c.fillStyle = '#5a2030'; circleOn(c, x, 10, 15); c.fill(); c.fillStyle = i & 1 ? '#3f7f86' : '#e8dcc4'; circleOn(c, x, 9, 13); c.fill(); c.fillStyle = '#e8b84c'; circleOn(c, x, 9, 4.5); c.fill(); } c.fillStyle = '#fff6e6'; c.beginPath(); c.ellipse(506, 6, 17, 10, -0.3, 0, 6.3); c.fill(); c.fillStyle = '#2c2036'; circleOn(c, 509, 5, 6.5); c.fill(); Brush.boards(c, 0, -4, 482, 12, '#c08a52', 7); c.strokeStyle = '#e8b84c'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(-46, -72); c.bezierCurveTo(-60, -130, -10, -140, -16, -104); c.stroke(); this.box(c, 540, -92, 10, 44, '#e8b84c', 4); c.fillStyle = '#e8b84c'; circleOn(c, 545, -98, 11); c.fill();
+    this.box(c, 238, -330, 12, 330, this.g(c, 238, 0, 250, 0, '#5a3428', '#b5794a')); this.box(c, 110, -316, 268, 8, '#8a5638', 3);
+  },
+  sail(c) { c.fillStyle = this.g(c, 0, 0, 250, 0, '#e2c6a4', '#fff4de', '#f0d8b6'); c.beginPath(); c.moveTo(0, 0); c.lineTo(250, 0); c.quadraticCurveTo(284, 100, 244, 196); c.quadraticCurveTo(130, 222, 8, 196); c.quadraticCurveTo(40, 100, 0, 0); c.fill(); c.save(); c.clip(); for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(196,58,44,0.9)'; c.fillRect(16 + i * 88, 0, 40, 230); } c.fillStyle = 'rgba(70,30,50,0.14)'; for (let i = 0; i < 5; i++) c.fillRect(0, 26 + i * 42, 300, 5); c.restore(); c.fillStyle = '#e8b84c'; circleOn(c, 140, 100, 34); c.fill(); c.strokeStyle = '#e8b84c'; c.lineWidth = 6; for (let i = 0; i < 12; i++) { const a = i * 0.5236; c.beginPath(); c.moveTo(140 + Math.cos(a) * 40, 100 + Math.sin(a) * 40); c.lineTo(140 + Math.cos(a) * 52, 100 + Math.sin(a) * 52); c.stroke(); } c.fillStyle = '#c8402f'; circleOn(c, 140, 100, 22); c.fill(); },
+  light(c) { Brush.stones(c, -46, -120, 92, 120, '#c8b09a', 3, { row: 16, moss: 0.3 }); Brush.stones(c, -34, -220, 68, 100, '#d8c2a8', 4, { row: 14, moss: 0 }); Brush.stones(c, -22, -292, 44, 74, '#e4d2b8', 5, { row: 12, moss: 0 }); for (const [y, w] of [[-120, 104], [-220, 80], [-292, 56]]) this.box(c, -w / 2, y - 6, w, 8, '#f2e4cc', 1); for (const s of [-1, 1]) this.box(c, s * 16 - 3, -322, 6, 26, '#b0654a'); this.poly(c, [-28, -320, 0, -346, 28, -320], '#c06042'); for (let i = 0; i < 3; i++) this.box(c, -5, -92 - i * 88, 10, 22, '#3a2a40', 4); },
+  // what sticks out of the flood: w tiles wide, its top at y 0
+  stump(c, w, k) {
+    const W2 = w * T, m = W2 / 2; if (w > 1) { if (k & 1) { this.box(c, 2, 0, W2 - 4, 110, '#8a5638'); Brush.boards(c, 0, 4, W2, 26, '#a8703f', k); this.tiles(c, -5, 0, W2 + 10, '#c9663f', k); } else { Brush.stones(c, 0, 4, W2, 110, '#cdb79e', k, { row: 14 }); this.box(c, -5, 0, W2 + 10, 9, '#f0e2cc', 2); this.box(c, 8, 13, W2 - 16, 13, '#b0654a', 2); } }
+    else if (k % 3 === 0) { this.column(c, m, 130, 25, 130, '#eadbc6'); } else if (k % 3 === 1) { this.box(c, 3, 6, W2 - 6, 110, this.g(c, 0, 0, W2, 0, '#7c5a50', '#c9a58c')); for (let i = 0; i < 5; i++) this.box(c, 4, 14 + i * 14, W2 - 8, 2, 'rgba(60,30,44,0.4)'); this.box(c, -2, 0, W2 + 4, 9, '#d9bda0', 2); } else { this.box(c, 4, 14, W2 - 8, 100, '#a86c44'); Brush.barrel(c, m, 44, 42, {}); this.box(c, 0, 0, W2, 5, '#c08a52', 2); }
+  },
+  wreck(c) { const R = Brush.rng(9); for (let i = 0; i < 17; i++) { const x = R(0, 120), y = 40 - Math.sin((x + 5) / 130 * 3.14) * R(20, 88), l = R(50, 104), a = R(-0.7, 0.7); Brush.beam(c, x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, R(7, 13), R.pick(['#8a5638', '#a8703f', '#6b4434', '#b5794a']), i); } this.amphora(c, 34, -18, 32); Brush.barrel(c, 84, -8, 34, {}); c.save(); c.translate(62, -46); c.rotate(-0.5); this.box(c, -20, -8, 40, 14, '#c8402f', 3); this.box(c, -20, -4, 40, 3, '#fff1d8'); c.restore(); },
+  winch(x, y, a, on, col) { // live: a drum with handles, on the ground at y
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#5a3428'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 20 - 4, 0); ctx.lineTo(s * 5 - 2, -34); ctx.lineTo(s * 5 + 3, -34); ctx.lineTo(s * 20 + 5, 0); ctx.fill(); } ctx.translate(0, -28); ctx.rotate(a); ctx.strokeStyle = '#7c4a30'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * 1.571) * 23, Math.sin(i * 1.571) * 23); } ctx.stroke(); ctx.fillStyle = col; for (let i = 0; i < 4; i++) { circle(Math.cos(i * 1.571) * 23, Math.sin(i * 1.571) * 23, 4); ctx.fill(); } ctx.fillStyle = '#c9a05c'; circle(0, 0, 12); ctx.fill(); ctx.strokeStyle = '#8a6a34'; ctx.lineWidth = 1.6; for (let i = 0; i < 3; i++) { circle(0, 0, 4 + i * 3); ctx.stroke(); } ctx.fillStyle = on ? '#ffe08a' : '#6b4434'; circle(0, 0, 4); ctx.fill(); ctx.restore();
+  },
+});
+const PMP_HOUSE = ['#d98a5e', '#ecd0a2', '#c5654a', '#86a8a2', '#e6b070', '#d6a0a0'];
+
+Object.assign(MODES.pompeii, {
+  dress(st) {
+    const A = PMPart, gy = 28 * T, add = (l, x, y, b, k, f, o) => Props.add(l, x * T, y, b, 'pmp' + k, f, o);
+    for (const [i, [a, b, r]] of PMP.roofs.entries()) { const w = (b - a + 1) * T, gate = i === 0; add('mid', a, r * T, [-10, -8, w + 10, (PMP.rows - r) * T], 'H' + i, c => A.house(c, w, (PMP.rows - r) * T, 5 + i * 3, { gate, sign: gate ? 'PORTA' : '', col: PMP_HOUSE[(i + 5) % 6] })); }
+    // the market street
+    for (const [x, w, h, word] of [[1.5, 230, 196, 'THERMAE'], [10.2, 250, 236, 'PANIS'], [19.2, 236, 182, ''], [29.6, 270, 226, 'MACELLUM'], [39.2, 240, 188, 'VINUM']]) add('back', x, gy, [-w / 2 - 20, -h - 46, w / 2 + 20, 4], 'S' + x, c => A.shop(c, w, h, Math.round(x * 3), word)); add('back', 48.8, gy, [-150, -330, 150, 4], 'wallA', c => { Brush.stones(c, -140, -300, 280, 300, '#b79f8a', 8, { row: 20, moss: 0.5 }); for (let i = 0; i < 5; i++) A.box(c, -140 + i * 60, -322, 40, 24, '#c4ac94', 2); A.door(c, -40, 0, 80, 130, '#6b3a2c'); });
+    st.awn.forEach((a, i) => { if (i < 2) add('mid', (a.q.x + a.q.w / 2) / T, gy, [-80, -60, 80, 2], 'st' + i, c => A.stall(c, i)); }); for (const [x, k] of [[14.4, 0], [21, 1], [32.6, 0], [38, 1]]) add('mid', x, gy, [-30, -80, 34, 2], 'lp' + k, c => { if (k) A.statue(c, 0, 0, 76, '#e9e0d6', 1); else { A.amphora(c, -10, 0, 40); A.amphora(c, 14, 0, 32, '#b0623e'); } });
+    add('mid', 17, 27 * T, [-2, -2, 32, 32], 'crA', c => Brush.crate(c, 15, 30, 30)); add('mid', 40, 26 * T, [-2, -4, 62, 62], 'crB', c => { Brush.crate(c, 15, 60, 30); Brush.crate(c, 45, 60, 30, { wood: '#a5743f' }); Brush.crate(c, 30, 30, 30); Brush.barrel(c, 46, 30, 30); Brush.barrel(c, 14, 30, 30); });
+    for (const [x, y, h] of [[94, 17, 60], [80, 15, 30], [116, 20, 30]]) add('mid', x, y * T, [-6, -10, 36, h + 2], 'ch' + h, c => { Brush.stones(c, 1, 2, 28, h, '#c07a58', 4, { row: 9, moss: 0 }); A.tiles(c, -4, 0, 38, '#b9583a', 2); });
+    // houses across the street from the roofs, and behind the forum
+    for (const [i, [x, y, w]] of [[60.4, 18.4, 210], [71.4, 13.4, 190], [84.2, 14.6, 200], [99.6, 15.4, 250], [107.2, 17.4, 210], [126, 18.4, 190]].entries()) add('back', x, y * T, [-10, -8, w + 10, 620], 'B' + i, c => { A.house(c, w, 620, 30 + i * 5, { col: Brush.mix(PMP_HOUSE[i], '#8a5a68', 0.3), roof: '#a5533c' }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(96,52,72,0.3)'; c.fillRect(-20, -20, w + 40, 700); });
+    add('back', 136.4, PMP.forum, [-230, -330, 230, 4], 'tem', c => A.temple(c, 400, 310)); add('mid', 131.6, PMP.forum, [-40, -110, 50, 2], 'sA', c => A.statue(c, 0, 0, 104)); add('back', 145.4, 27.6 * T, [-20, -260, 820, 4], 'por', c => A.portico(c, 790, 240, 3)); for (const [x, k] of [[173.4, 0], [177.4, 1]]) add('back', x, PMP.forum, [-40, -130, 50, 2], 'sB' + k, c => A.statue(c, 0, 0, 122, '#d9cdc6', k));
+    add('mid', 183, PMP.aq, [-10, -8, 190, 27 * T], 'tow', c => { A.house(c, 6 * T, 27 * T, 9, { gate: true }); for (let i = 0; i < 4; i++) A.box(c, 60, 130 + i * 150, 60, 80, '#3a2840', 30); });
+    for (const [i, [x, y, w]] of [[188.6, 20, 240], [198, 23, 210], [207, 19, 260], [217.4, 22, 230], [227, 20.4, 250], [237, 23, 230], [247, 20.6, 260]].entries()) add('back', x, y * T, [-10, -8, w + 10, 430], 'C' + i, c => { A.house(c, w, 430, 50 + i * 7, { col: Brush.mix(PMP_HOUSE[(i * 2 + 1) % 6], '#7a3a48', 0.36), roof: '#94442f' }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(110,40,48,0.34)'; c.fillRect(-20, -20, w + 40, 700); });
+    add('back', 262.4, 18 * T, [-220, -250, 220, 4], 'gym', c => { c.save(); c.translate(-200, 0); A.portico(c, 400, 210, 12); c.restore(); for (const x of [-130, 0, 130]) A.statue(c, x, -204, 60, '#e9e0d6', x ? 0 : 1); });
+    // the drowned street: six fronts, used over and over
+    for (let i = 0, x = 268.6; x < 394; i++) { const k = i % 6, w = [250, 196, 284, 170, 232, 210][k], y = PMP.deckRow(Math.min(398, x + 5)) - [6.6, 8.2, 5.6, 9, 7.2, 6.2][k]; add('back', x, y * T, [-10, -8, w + 10, 430], 'F' + k, c => { A.house(c, w, 430, 80 + k * 11, { col: Brush.mix(PMP_HOUSE[k], '#7a3a50', 0.25), roof: '#a04c36' }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(90,40,60,0.26)'; c.fillRect(-20, -20, w + 40, 700); }); x += w / T + [0.4, 2.2, 0.3, 1.6, 0.5, 2.6][k]; }
+    PMP.flood.hop.forEach(([c, w], i) => add('mid', c, (PMP.deckRow(c) - 1) * T, [-10, -14, w * T + 10, 116], 'O' + w + (w > 1 ? i & 1 : i % 3), k => A.stump(k, w, i)));
+    add('back', 444, 28 * T, [-60, -350, 60, 10], 'lig', A.light.bind(A)); for (const x of [400.6, 405, 409.4]) add('back', x, 26 * T, [-10, -92, 30, 92], 'post', c => { A.box(c, 0, -76, 7, 166, A.g(c, 0, 0, 7, 0, '#4a2a28', '#a8703f'), 2); A.box(c, 0, -78, 24, 5, '#6b4434', 2); });
+  },
+
+  // ----- behind everything: the bay, the mountain and what comes out of it, three layers of town
+  backdrop() {
+    const st = G.mst, A = PMPart, s = st.sky || 0, k = Math.min(2, Math.floor(s)), f = s - k, t = reduceMotion ? 0 : G.clock, two = fn => { fn(k); if (f > 0.004) { ctx.globalAlpha = f; fn(k + 1); ctx.globalAlpha = 1; } }, q = Math.round(s); if (st.look !== q) { st.look = q; Lumen.look(PMP_TONE[q].look); }
+    two(i => { const P = PMP_TONE[i]; GAMES.sky('pmp' + i, P.sky, { sun: P.sun, seed: 4 + i, stars: i === 3 ? 90 : 0, streaks: i === 2 ? 4 : 12 }); });
+    const fn2 = (i, L, a) => { ctx.globalAlpha = a; A.strip(L, i); }, mx = 610 - Cam.x * 0.02, my = 52 - (Cam.y - 500) * 0.05, z = 1 + (Cam.z - 1) * 0.12, cx = mx, cy = my + 66 * z;
+    if (s < 0.9 && !st.boom) for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.5 - i * 0.1; ctx.drawImage(softPuff('#ffffff'), cx - 14 + Math.sin(t * 0.6 + i) * 6 + i * 9, cy - 26 - i * 19, 26 + i * 12, 22 + i * 9); ctx.globalAlpha = 1; }
+    if (st.boom) this.plume(st, cx, cy, z, t);
+    two(i => { const m = A.mountain(i); ctx.drawImage(m, mx - 550 * z, my, 1100 * z, 420 * z); }); if (st.boom) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = 0.5 + 0.2 * Math.sin(t * 3) + st.blast * 0.4; ctx.globalAlpha = Math.min(1, g); ctx.drawImage(softPuff('#ff8a3c'), cx - 90, cy - 60, 180, 130); ctx.restore(); Lumen.lamp(cx, cy, 260, '#ff9a4c', 0.6 + st.blast * 0.5); }
+    // down at the harbour the town ends and the bay is open
+    const sea = clamp((Cam.x + W / Cam.z / 2 - 398 * T) / (9 * T), 0, 1); two(i => A.strip(0, i)); if (sea < 1) for (const L of [1, 2]) { fn2(k, L, (1 - sea)); if (f > 0.004) fn2(k + 1, L, f * (1 - sea)); } ctx.globalAlpha = 1; return true;
+  },
+  // the column over the mountain: it rises, then spreads out flat like a pine tree. Lightning in it once the sky is dark
+  plume(st, cx, cy, z, t) {
+    const A = PMPart, k = clamp(Math.round(st.sky), 1, 3), n = 54, L = []; for (let i = 0; i < n; i++) { const u = (t * 0.022 + i / n) % 1; if (u < st.boom * 0.2) L.push([u, i]); } L.sort((a, b) => b[0] - a[0]);
+    const at = (u, i) => { const v = Math.min(1, u / 0.5), w = Math.max(0, (u - 0.42) / 0.58), sd = Math.sin(i * 12.9) , y = -Math.pow(v, 0.7) * 215 * (1 + st.blast * 0.06) - Math.sin(i * 5.1) * 26 * w - w * 16; return [cx + (sd * (12 + v * 44) + sd * w * 620 - w * 60) * z, cy + 14 + y * z, (54 + v * 96 + w * 150) * z]; };
+    for (const [u, i] of L) { const [x, y, r] = at(u, i); ctx.globalAlpha = Math.min(1, (1 - u) * 5) * 0.96; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(i * 3.7) * 0.7 + t * 0.03 * (i & 1 ? 1 : -1)); ctx.drawImage(A.puff(k, i % 3), -r, -r * 0.92, r * 2, r * 1.84); ctx.restore(); } ctx.globalAlpha = 1;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.34 - i * 0.05; const r = 60 + i * 18; ctx.drawImage(softPuff('#ff7a34'), cx - r, cy - 20 - i * 34 - r * 0.8, r * 2, r * 1.6); }
+    const b = Math.floor(t / 1.9), u = t / 1.9 - b; if (st.sky > 1.4 && u < 0.14 && !reduceMotion && hash(b, 3) % 3) { let x = cx + (hash(b, 5) % 300 - 150) * z, y = cy - 200 * z; ctx.globalAlpha = 1 - u * 6; ctx.strokeStyle = '#ffe2f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 0; j < 8; j++) { x += (hash(b, 20 + j) % 44) - 22; y += 18 * z; ctx.lineTo(x, y); } ctx.stroke(); ctx.globalAlpha *= 0.3; ctx.lineWidth = 9; ctx.stroke(); } ctx.restore();
+    // glowing stones thrown out of it
+    for (let i = 0; i < 16; i++) { const p = (t * 0.32 + i * 0.137) % 1, a = -1.57 + Math.sin(i * 7.7) * 0.75, v = 190 + hash(i, 9) % 130, x = cx + Math.cos(a) * v * p * z * 1.3, y = cy + (Math.sin(a) * v * p + 230 * p * p) * z; ctx.globalAlpha = Math.min(1, (1 - p) * 2.4); ctx.fillStyle = i & 1 ? '#ffb347' : '#ffe9a0'; circle(x, y, 2.6 - p); ctx.fill(); } ctx.globalAlpha = 1;
+  },
+  back() { Props.draw('back'); },
+});
+Object.assign(MODES.pompeii, {
+  sp: (k, b, f) => artSprite('pmpx' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f, Math.max(1.01, Cam.art())),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  draw() {
+    const st = G.mst, A = PMPart, t = reduceMotion ? 0 : G.clock, see = (x, y, r) => Cam.see(x, y, r); if (!st.cranes) return;
+    // the columns and the arches: they fall behind the fronts of the houses
+    for (const s of st.spans) if (s.y < 700 && see((s.x0 + s.x1) / 2, PMP.aq + 250, 420)) { const w = s.x1 - s.x0, j = s.ph === 'shake' ? Math.sin(t * 60 + s.i) * 1.8 : 0, m = (s.x0 + s.x1) / 2; this.put(this.sp('arch', [-w / 2 - 2, -2, w / 2 + 2, 600], c => { c.translate(-w / 2, 0); A.arch(c, w, 600); }), m + j, PMP.aq + s.y, s.y * 0.0007 * (s.i & 1 ? 1 : -1)); for (const c of [192, 207, 222]) if (c * T >= s.x0 && c * T < s.x1) this.put(this.sp('rub', [-4, -4, 34, 34], c => { Brush.stones(c, 0, 0, 30, 30, '#d2b69a', 7, { row: 14, moss: 0 }); A.box(c, -2, -2, 34, 5, '#e8d4b8', 1); }), c * T + j, PMP.aq - T + s.y); }
+    Props.draw('mid');
+    for (const d of st.drums) if (see(d.x + 60, PMP.forum, 320)) { const spr = this.sp('col', [-26, -190, 26, 4], c => A.column(c, 0, 0, 30, 6 * T + 4, '#f0e3d0', { red: true })); if (d.ph === 'up') { this.put(spr, d.x, PMP.forum, d.a); if (!d.i && st.push === 1) HUD.meter(d.x, PMP.forum - 200, 60, 0.3, '#ff8f5c'); } else if (d.y < 86) { ctx.save(); ctx.translate(d.x + 15, PMP.forum + 28 * Math.sin(d.a) + d.y); ctx.rotate(d.a); ctx.translate(-15, 0); blitSprite(spr, 0, 0); ctx.restore(); } }
+    for (const p of st.pits) if (st.boom) for (const s of [0, 1]) { const x = (s ? p[1] + 1 : p[0]) * T; ctx.fillStyle = '#5a3a3c'; ctx.beginPath(); ctx.moveTo(x, 28 * T); for (let i = 0; i < 6; i++) ctx.lineTo(x + (s ? -1 : 1) * (i & 1 ? 2 : 8 - i), 28 * T + i * 9); ctx.lineTo(x, 28 * T + 60); ctx.fill(); }
+    for (const k of st.cranes) if (see(k.q.x, (k.q.y0 + k.q.y1) / 2, 560)) this.crane2(k);
+    for (const a of st.awn) if (see(a.q.x + a.q.w / 2, a.q.y, 260)) this.awn2(a);
+    // the footbridge, the pier
+    const plank = this.sp('pl', [0, -2, 30, 12], c => { Brush.boards(c, 1, 0, 28, 8, '#a8703f', 6, { row: 8 }); A.box(c, 0, -1, 30, 2, '#d8a468'); }); if (see(108 * T, 20 * T, 420)) { ctx.strokeStyle = '#6b4434'; ctx.lineWidth = 2.4; for (const dy of [-26, 4]) { ctx.beginPath(); ctx.moveTo(103 * T, 20 * T + dy); ctx.quadraticCurveTo(108 * T, 20 * T + dy + (dy < 0 ? 10 : 7), 113 * T, 20 * T + dy); ctx.stroke(); } for (const q of st.pl || []) if (q.ph < 2 || q.y < 300) this.put(plank, q.c * T + (q.ph === 1 ? Math.sin(t * 50) * 1.4 : 0), 20 * T + (q.ph === 1 ? 2 : 0) + q.y, q.ph === 2 ? q.y * 0.006 : 0); }
+    if (see(406 * T, 26 * T, 420)) for (let c = PMP.pier[0]; c <= PMP.pier[1]; c++) this.put(plank, c * T, 26 * T);
+    this.shipDraw(st, t); Pickups.draw(); this.flood(st, t); for (const m of [st.raft]) if (see(m.x + 100, m.y, 300)) this.raftDraw(st, m, t); Pools.draw(); if (see(st.ship.x + 250, 30 * T, 700)) this.wake(st, t); this.lighthouse(t);
+    for (const d of st.decal) if (see(d.x, d.y, 60)) { ctx.fillStyle = 'rgba(40,20,34,0.5)'; ctx.beginPath(); ctx.ellipse(d.x, d.y + 2, 22, 5, 0, 0, 6.3); ctx.fill(); const g = Math.max(0, 1 - d.t / 3); if (g) { ctx.fillStyle = rgbaOf('#ff8a3c', g * 0.8); ctx.beginPath(); ctx.ellipse(d.x, d.y + 1, 13, 3, 0, 0, 6.3); ctx.fill(); } }
+    for (const q of st.rocks) { const u = q.t / 1.15; ctx.strokeStyle = rgbaOf('#fff0b0', 0.35 + 0.4 * u); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y - 1, 40 - 14 * u, 8 - 3 * u, 0, 0, 6.3); ctx.stroke(); ctx.fillStyle = 'rgba(40,10,24,' + 0.42 * u + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y - 1, 24 * u, 5 * u, 0, 0, 6.3); ctx.fill(); }
+  },
+  crane2(k) {
+    const q = k.q, m = k.m, A = PMPart, mx = m.x + m.w / 2, ty = q.y1 - 104, on = k.by >= 0; const beam = this.sp('beam', [-60, -10, 230, 122], c => { Brush.beam(c, 112, 110, 112, 0, 12, '#8a5638', 1); Brush.beam(c, 60, 108, 112, 12, 8, '#7c4a30', 2); Brush.beam(c, 164, 108, 112, 12, 8, '#7c4a30', 3); Brush.beam(c, -40, 2, 200, 2, 12, '#a8703f', 4); Brush.beam(c, 40, 2, 108, 54, 7, '#7c4a30', 5); });
+    this.put(beam, mx + 26 - 26, ty); const post = this.sp('post', [-16, -230, 16, 2], c => { Brush.beam(c, 0, 0, 0, -220, 11, '#8a5638', 6); }); this.put(post, q.lo - 30, q.y0);
+    ctx.strokeStyle = '#d8b884'; ctx.lineWidth = 2.6; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(mx, m.y - 46); ctx.lineTo(mx + s * (m.w / 2 - 6), m.y); } ctx.moveTo(mx, m.y - 46); ctx.lineTo(mx, ty + 8); ctx.moveTo(mx - 6, ty + 2); ctx.quadraticCurveTo((mx + q.lo) / 2, ty + 60, q.lo - 30, q.y0 - 216); ctx.lineTo(q.lo - 4, q.y0 - 40); ctx.moveTo(mx + 30, ty + 2); ctx.lineTo(mx + 190, ty + 4); ctx.lineTo(q.hi, q.y1 - 40); ctx.stroke();
+    for (const [x, y] of [[mx, ty + 6], [q.lo - 30, q.y0 - 216], [mx + 190, ty + 4]]) { ctx.fillStyle = '#4a3040'; circle(x, y, 10); ctx.fill(); ctx.fillStyle = '#e0b25c'; circle(x, y, 7); ctx.fill(); ctx.save(); ctx.translate(x, y); ctx.rotate(k.a || 0); ctx.fillStyle = '#7c4a30'; ctx.fillRect(-1.3, -6, 2.6, 12); ctx.fillRect(-6, -1.3, 12, 2.6); ctx.restore(); }
+    this.put(this.sp('deck', [-4, -4, 96, 22], c => { Brush.boards(c, 0, 0, 92, 11, '#b5793f', 3, { row: 6 }); for (const x of [3, 80]) A.box(c, x, -2, 9, 16, '#4a4256', 2); A.box(c, 0, 11, 92, 4, '#6b4434', 2); }), m.x, m.y); ctx.fillStyle = '#4a3040'; circle(mx, m.y - 46, 5); ctx.fill();
+    A.winch(q.lo, q.y0, k.a || 0, on, '#ff8f5c'); A.winch(q.hi, q.y1, k.a || 0, on, '#ff8f5c');
+  },
+  awn2(a) {
+    const q = a.q, d = a.dip, big = !!q.fly, foot = big ? q.y + 330 : q.col === 2 ? q.y - 8 : 28 * T; ctx.fillStyle = '#7c4a30'; for (const x of [q.x + 3, q.x + q.w - 8]) if (q.col === 2) { ctx.strokeStyle = '#6b4434'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x + 2, q.y); ctx.lineTo(x < q.x + 40 ? q.x - 12 : q.x + q.w + 14, q.y - 34); ctx.stroke(); } else { ctx.fillRect(x, q.y - (big ? 40 : 10), big ? 9 : 5, foot - q.y + 10); if (big) { ctx.fillStyle = '#e8b84c'; circle(x + 4, q.y - 44, 7); ctx.fill(); ctx.fillStyle = '#7c4a30'; } }
+    const n = big ? 14 : 8, cols = [['#d9503f', '#fff1d8'], ['#3f8f96', '#fff1d8'], ['#e0a03c', '#fff1d8'], ['#c8402f', '#ffe9c4']][q.col], Y = u => q.y + Math.sin(u * Math.PI) * (d * 1.6 + (big ? 7 : 4)); for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, h = big ? 26 : 17; ctx.fillStyle = cols[i & 1]; ctx.beginPath(); ctx.moveTo(q.x + u * q.w, Y(u)); ctx.lineTo(q.x + v * q.w, Y(v)); ctx.lineTo(q.x + v * q.w, Y(v) + h); ctx.quadraticCurveTo(q.x + (u + v) / 2 * q.w, (Y(u) + Y(v)) / 2 + h + 8, q.x + u * q.w, Y(u) + h); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(60,20,40,0.16)'; ctx.fillRect(q.x + u * q.w, Y(u) + h * 0.55, q.w / n + 0.5, h * 0.5); } ctx.strokeStyle = '#fff6e2'; ctx.lineWidth = 2.4; ctx.beginPath(); for (let i = 0; i <= 20; i++) ctx.lineTo(q.x + i / 20 * q.w, Y(i / 20) + 1); ctx.stroke();
+  },
+  // the street under water: brown, quick, with foam wherever it falls
+  flood(st, t) {
+    const V = Cam.view(), a = Math.max(V.x - 20, PMP.flood.x0 * T - 4), b = Math.min(V.x + V.w + 20, PMP.flood.x1 * T + 4); if (a >= b) return; const Y = x => PMP.deckY(x) + 10 + Math.sin(x * 0.045 - t * 7) * 2 + Math.sin(x * 0.017 - t * 3.1) * 2.2, bot = V.y + V.h + 30, y0 = PMP.deckY(a);
+    const band = (d0, d1, col) => { ctx.fillStyle = col; ctx.beginPath(); for (let x = a; x <= b + 7; x += 8) ctx.lineTo(x, Y(x) + d0); if (d1 === null) { ctx.lineTo(b + 8, bot); ctx.lineTo(a, bot); } else for (let x = b + 8; x >= a - 7; x -= 8) ctx.lineTo(x, Y(x) + d1 + Math.sin(x * 0.03 - t * 5 + d0) * 3); ctx.closePath(); ctx.fill(); };
+    band(0, null, PMPart.g(ctx, 0, y0, 0, y0 + 260, 'rgba(178,120,92,0.94)', 'rgba(124,70,68,0.97)', '#4a2436')); for (let i = 0; i < 4; i++) band(12 + i * 20, 17 + i * 21, `rgba(255,214,170,${0.2 - i * 0.04})`); band(0, 6, 'rgba(255,232,204,0.92)');
+    for (let i = 0; i < 26; i++) { const sp = 260 + hash(i, 4) % 120, x = a + ((hash(i, 2) % 900 + t * sp) % (b - a + 60)), s = PMP.deckY(x + 14) - PMP.deckY(x - 14), dy = 10 + hash(i, 6) % 70; ctx.fillStyle = `rgba(255,244,226,${s > 4 ? 0.7 : 0.34})`; ctx.save(); ctx.translate(x, Y(x) + dy); ctx.rotate(Math.atan2(s, 28)); rrOn(ctx, 0, 0, 20 + i % 4 * 9, s > 4 ? 3 : 2, 1); ctx.fill(); ctx.restore(); }
+    for (const [c] of PMP.flood.lv.slice(1)) { const x = c * T + 90; if (x > a - 60 && x < b + 60) for (let i = 0; i < 14; i++) { const u = (t * 1.7 + i / 14) % 1, r = 9 + u * 20; ctx.globalAlpha = (1 - u) * 0.75; ctx.drawImage(softPuff('#fff4e6'), x + Math.sin(i * 5) * 42 + u * 46 - r, PMP.deckY(x) + 8 - Math.sin(u * 3.14) * 30 - r, r * 2, r * 2); } } ctx.globalAlpha = 1;
+    for (const [c, w] of PMP.flood.hop) { const x = c * T; if (x < a - 80 || x > b) continue; for (let i = 0; i < 7; i++) { const u = (t * 2.4 + i / 7) % 1, r = 5 + u * 8; ctx.globalAlpha = (1 - u) * 0.8; ctx.drawImage(softPuff('#ffffff'), x - 6 - u * 10 + (i & 1 ? w * T + 8 + u * 26 : 0) - r, Y(x) - 2 - Math.sin(u * 3.14) * 9 - r, r * 2, r * 2); } } ctx.globalAlpha = 1;
+    // what the water carries along, and where it pours into the harbour
+    for (let i = 0; i < 34; i++) { const x = PMP.flood.x0 * T + ((hash(i, 31) % 3900) + t * (150 + hash(i, 32) % 60)) % 3900; if (x < a - 30 || x > b + 30) continue; const k = i % 4, dy = 12 + hash(i, 33) % 54, s = 0.8 + dy / 110; this.put(this.sp('fl' + k, [-26, -40, 26, 16], c => { if (k === 0) Brush.barrel(c, 0, 12, 32, {}); else if (k === 1) { c.rotate(1.2); PMPart.amphora(c, 0, 16, 36); } else if (k === 2) { Brush.crate(c, 0, 12, 24); PMPart.poly(c, [-9, -12, -9, -24, -5, -19, 1, -19, 5, -24, 5, -12], '#e8923c'); c.fillStyle = '#2c2036'; circleOn(c, -5, -15, 1.2); c.fill(); circleOn(c, 1, -15, 1.2); c.fill(); c.strokeStyle = '#e8923c'; c.lineWidth = 3; c.beginPath(); c.moveTo(6, -13); c.quadraticCurveTo(14, -16, 11, -26); c.stroke(); } else { c.rotate(-0.12); Brush.boards(c, -24, -4, 48, 9, '#a8703f', 5); } }), x, Y(x) + dy, Math.sin(t * 2.3 + i) * 0.16, s, s); ctx.fillStyle = 'rgba(150,96,78,0.96)'; ctx.beginPath(); ctx.ellipse(x, Y(x) + dy + 12 * s, 24 * s, 7 * s, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = 'rgba(255,236,210,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(x, Y(x) + dy + 6 * s, 20 * s, 3.4 * s, 0, 0, 3.14); ctx.stroke(); }
+    if (b > PMP.flood.x1 * T - 10) { const x = PMP.flood.x1 * T, y = Y(x), z = 27.8 * T + 10; for (const [w, col] of [[74, 'rgba(150,92,80,0.96)'], [58, 'rgba(196,140,112,0.9)'], [30, 'rgba(255,232,204,0.5)']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.quadraticCurveTo(x + w * 0.8, y + 2, x + w, z); ctx.lineTo(x - 2, z + 60); ctx.closePath(); ctx.fill(); } for (let i = 0; i < 16; i++) { const u = (t * 1.3 + i / 16) % 1, r = 10 + u * 22; ctx.globalAlpha = (1 - u) * 0.85; ctx.drawImage(softPuff('#fff4e6'), x + 30 + Math.sin(i * 5) * 40 + u * 26 - r, z - Math.sin(u * 3.14) * 26 - r, r * 2, r * 2); } ctx.globalAlpha = 1; }
+    PMP.flood.dam.forEach((c, i) => { const x = c * T; if (x > a - 160 && x < b + 20) this.put(this.sp('wreck', [-20, -110, 150, 92], k => PMPart.wreck(k)), x + 4, PMP.deckRow(c) * T + 14 + Math.sin(t * 2 + i) * 1.5); });
+  },
+  raftDraw(st, m, t) {
+    const A = PMPart; ctx.save(); ctx.translate(m.x + m.w / 2, m.y + 6); ctx.rotate(m.tilt || 0); this.put(this.sp('raft', [-8, -10, m.w + 8, 30], c => A.raft(c, m.w)), -m.w / 2, -6);
+    // the end to stand on when the nose has to come up
+    if (m.wait || !m.go) { const w = m.wait ? m.w * 0.4 : m.w, a = 0.3 + 0.2 * Math.sin(t * 7); ctx.fillStyle = rgbaOf('#ffe08a', a); rr(-m.w / 2, -9, w, 5, 2); ctx.fill(); if (m.wait) { ctx.fillStyle = '#ffe08a'; for (let i = 0; i < 3; i++) { const x = m.w * 0.36 - i * 34 - ((t * 40) % 34); ctx.globalAlpha = 0.85 - i * 0.2; ctx.beginPath(); ctx.moveTo(x, -46); ctx.lineTo(x - 13, -36); ctx.lineTo(x, -26); ctx.lineTo(x - 5, -36); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1; } } ctx.restore();
+  },
+  shipDraw(st, t) {
+    const m = st.ship, A = PMPart; if (!Cam.see(m.x + 250, m.y - 100, 640)) return; const x = m.x, y = m.y; ctx.strokeStyle = '#a5643c'; ctx.lineWidth = 7; ctx.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = 1.05 + Math.sin(t * (st.away ? 5 : 1.2) + i * 0.25) * (st.away ? 0.4 : 0.06); ctx.beginPath(); ctx.moveTo(x + 90 + i * 46, y + 40); ctx.lineTo(x + 90 + i * 46 - Math.cos(a) * 130, y + 40 + Math.sin(a) * 96); ctx.stroke(); }
+    const bl = st.away ? Math.min(1, st.away) : 0.25 + Math.sin(t) * 0.05; this.put(this.sp('sail', [-4, -4, 290, 226], c => A.sail(c)), x + 118, y - 310, 0, 0.92 + bl * 0.16, 0.86 + bl * 0.1); this.put(this.sp('ship', [-66, -340, 580, 126], c => A.ship(c)), x, y);
+    ctx.strokeStyle = 'rgba(80,44,40,0.8)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x + 244, y - 326); ctx.lineTo(x - 30, y - 60); ctx.moveTo(x + 244, y - 326); ctx.lineTo(x + 548, y - 60); ctx.stroke(); ctx.fillStyle = '#e8402f'; ctx.beginPath(); ctx.moveTo(x + 244, y - 346); ctx.quadraticCurveTo(x + 270, y - 354 + Math.sin(t * 6) * 5, x + 300, y - 340 + Math.sin(t * 6 + 1) * 5); ctx.lineTo(x + 244, y - 328); ctx.fill();
+    // the two ropes
+    for (const j of [0, 1]) { const X = this.rope(st, j), left = 1 - st.cut[j]; ctx.fillStyle = '#6b4434'; rr(X - 6, y - 40, 12, 40, 3); ctx.fill(); ctx.fillStyle = '#e8b84c'; rr(X - 8, y - 43, 16, 6, 2); ctx.fill(); if (left > 0) { ctx.strokeStyle = '#f0d8a4'; ctx.lineWidth = 2 + left * 5; ctx.beginPath(); ctx.moveTo(X, y - 26); ctx.quadraticCurveTo(X - 60, y + 34 - left * 20, X - (j ? 0 : 120) - 30, y + 110); ctx.stroke(); ctx.strokeStyle = '#f0d8a4'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(X - 8, y - 32 + i * 6); ctx.lineTo(X + 8, y - 30 + i * 6); ctx.stroke(); } if (st.cut[j] > 0) HUD.meter(X, y - 62, 50, st.cut[j]); } }
+  },
+  lighthouse(t) { const x = 444 * T, y = 28 * T - 312, a = t * 0.7; if (!Cam.see(x, y, 700)) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = Math.cos(a), w = 460 * k; ctx.fillStyle = PMPart.g(ctx, x, 0, x + w, 0, 'rgba(255,226,150,0.5)', 'rgba(255,226,150,0)'); ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + w, y - 54); ctx.lineTo(x + w, y + 54); ctx.lineTo(x, y + 4); ctx.fill(); ctx.globalAlpha = 0.9; ctx.drawImage(softPuff('#ffd27a'), x - 40, y - 40, 80, 80); ctx.restore(); Lumen.lamp(x, y, 260, '#ffc870', 1); },
+  wake(st, t) { const m = st.ship, y = 27.7 * T; ctx.fillStyle = 'rgba(255,244,230,0.8)'; for (let i = 0; i < 18; i++) { const u = (t * (st.away ? 1.5 : 0.4) + i / 18) % 1, x = m.x + 520 - u * 640, r = 5 + 9 * Math.sin(u * 3.14); ctx.globalAlpha = Math.sin(u * 3.14) * (st.away ? 0.8 : 0.35); ctx.beginPath(); ctx.ellipse(x, y + Math.sin(i * 3) * 4, r * 2.4, r * 0.45, 0, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1; },
+
+  drawTop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, V = Cam.view(), A = PMPart; if (!st.cranes) return; const tone = clamp(Math.round(st.sky), 1, 3);
+    for (const q of st.rocks) { const u = 1 - q.t / 1.15, x = q.x + u * 270, y = q.y - q.r - u * 640; for (let i = 6; i > 0; i--) { const r = q.r * (1.7 - i * 0.12); ctx.globalAlpha = 0.6 - i * 0.08; ctx.drawImage(softPuff(i < 3 ? '#ffc85c' : '#e8643c'), x + i * 9 - r, y - i * 21 - r, r * 2, r * 2); } ctx.globalAlpha = 1; ctx.save(); ctx.translate(x, y); ctx.rotate(q.s + q.t * 7); ctx.fillStyle = '#4a2c38'; ctx.beginPath(); for (let i = 0; i < 8; i++) ctx.lineTo(Math.cos(i * 0.785) * q.r * (0.85 + (i * 7 % 5) * 0.06), Math.sin(i * 0.785) * q.r * (0.85 + (i * 3 % 5) * 0.06)); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); Lumen.lamp(x, y, 120, '#ff9a4c', 0.8); }
+    // sooty for a moment after the cloud
+    if (st.soot) G.players.forEach((p, i) => { if (st.soot[i] > 0 && p.alive) { ctx.globalAlpha = Math.min(0.55, st.soot[i] * 0.3); for (let j = 0; j < 5; j++) ctx.drawImage(softPuff('#4a4048'), p.x - 4 + (j * 7) % 19, p.y - 2 + (j * 11) % 21, 13, 11); ctx.globalAlpha = 1; } });
+    if (st.boom && st.cloud > V.x - 130) this.cloudDraw(st, V, t, tone); Props.draw('front');
+    // ash like snow, and sparks once the sky burns
+    GAMES.front(); if (st.boom && !reduceMotion) { const n = Math.round(26 + st.sky * 16); for (let i = 0; i < n; i++) { const d = 0.5 + (hash(i, 2) % 100) / 100, x = ((hash(i, 3) % 1000 - t * 26 * d - Cam.x * 0.4 * d + Math.sin(t * d + i) * 16) % 1000 + 1000) % 1000 - 20, y = ((hash(i, 4) % 600 + t * 46 * d - Cam.y * 0.3 * d) % 600 + 600) % 600 - 20; ctx.globalAlpha = 0.28 + d * 0.22; ctx.fillStyle = '#e8dcd8'; circle(x, y, d * 1.7); ctx.fill(); } if (st.sky > 1.3 && st.sky < 2.7) for (let i = 0; i < 26; i++) { const x = ((hash(i, 13) % 1000 + t * 60 - Cam.x * 0.6) % 1000 + 1000) % 1000 - 20, u = (t * 0.17 + i * 0.137) % 1; ctx.globalAlpha = Math.sin(u * 3.14) * 0.9; ctx.fillStyle = i & 1 ? '#ffb347' : '#ff7a3c'; circle(x + Math.sin(t * 2 + i) * 12, 560 - u * 420, 1.8); ctx.fill(); } ctx.globalAlpha = 1; }
+  },
+  // the wall of ash behind them, boiling, with fire at its foot
+  cloudDraw(st, V, t, k) {
+    const X = st.cloud - 40, A = PMPart, P = PMP_TONE[k].puff, y0 = V.y - 40, y1 = V.y + V.h + 60; ctx.fillStyle = PMPart.g(ctx, V.x - 10, 0, Math.max(V.x, X), 0, P[2], P[2], rgbaOf(P[2], 0.9)); if (X > V.x) ctx.fillRect(V.x - 10, y0, X - V.x + 10, y1 - y0);
+    for (let j = 2; j >= 0; j--) for (let i = Math.floor(y0 / 84); i * 84 < y1; i++) { const h = hash(i, j), r = 92 + h % 34 + Math.sin(t * 1.4 + h) * 7, x = X - j * 62 + Math.sin(t * 0.9 + i * 1.9 + j) * 13 + 22 - ((h >> 6) % 30) - 20, y = i * 84 + (j & 1) * 42 + Math.sin(t * 1.1 + h) * 8; if (x < V.x - 130) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(t * (0.22 + (h % 5) * 0.03) + h); ctx.drawImage(A.puff(k, h % 3), -r, -r, r * 2, r * 2); ctx.restore(); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const y = V.y + V.h * (0.5 + i * 0.11), r = 60 + Math.sin(t * 3 + i * 2) * 14; ctx.globalAlpha = 0.17 + i * 0.05; ctx.drawImage(softPuff('#ff7a34'), X - 40 - r, y - r, r * 2.2, r * 2); } ctx.restore(); Lumen.lamp(X - 20, V.y + V.h * 0.8, 260, '#ff8a4c', 0.6);
+  },
+  hud() {
+    const st = G.mst, ps = G.players; if (!st.cranes) return; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.coin(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
+    for (const k of st.cranes) { const q = k.q, up = p => p.alive && p.y + PH < q.y1 + 6 && p.x > q.x + 70; ps.forEach((p, i) => { const o = ps[1 - i]; if (!p.alive || p.x < q.lo - 260 || p.x > q.hi + 160 || p.y + PH > q.y0 + 20 || p.y + PH < q.y1 - 120) return; const at = up(p) ? q.hi : q.lo, y = up(p) ? q.y1 : q.y0; if (up(p) && up(o) || k.m.on[i]) return; if (Math.abs(p.x + 11 - at) < 38) { if (!p.input.act) HUD.prompt(i, 'act', 'Hold: wind'); } else if (k.m.on[1 - i] || up(p)) HUD.point(at, y - 62, { id: i }); }); if (ps.every(p => !up(p) && Math.abs(p.x - q.x) < 280 && p.alive && p.y + PH > q.y1 + 40) && !k.m.on[0] && !k.m.on[1]) HUD.point(q.x + PMP.deck / 2, k.m.y - 8, { text: 'Hop on' }); }
+    if (st.drums[0].ph === 'up' && ps.some(p => Math.abs(p.x - 142 * T) < 200)) HUD.point(142.4 * T, PMP.forum - 70, { text: st.push ? 'Both push!' : 'Push' }); const m = st.raft; if (!m.go && ps.some(p => p.x > 262 * T && p.x < 280 * T)) HUD.point(m.x + m.w / 2, m.y - 30, { text: 'Both aboard' }); if (m.wait) HUD.point(m.x + m.w * 0.2, m.y - 46, { text: 'Both to the back' });
+    if (!st.away) for (const j of [0, 1]) if (st.cut[j] < 1 && ps.some(p => p.onMover === st.ship)) { const X = this.rope(st, j); let near = false; ps.forEach((p, i) => { if (p.alive && Math.abs(p.x + 11 - X) < 34) { near = true; if (!p.input.act) HUD.prompt(i, 'act', 'Hold: cut'); } }); if (!near) HUD.point(X, st.ship.y - 62, {}); }
+  },
+});

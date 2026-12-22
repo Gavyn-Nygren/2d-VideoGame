@@ -1,1549 +1,436 @@
-/* Pip & Bo - Level 9-3 Ice Age Glacier (team). */
+/* Pip & Bo - 9-3 Ice Age Glacier (rebuilt Dec 2026, team): a whole evening down a breaking glacier, tied together with one rope.
+     1 The long slide   from the camp on the top down the ice: jump the cracks, belly slide under the icicles
+     2 The herd         the plain breaks up behind a running mammoth herd: along their backs, before the last one tires
+     3 The blue cave    through the inside of the glacier, two roads and a rope between them, falling icicles
+     4 The ice fall     over the edge and down, a long way, side by side between the towers of ice
+     5 The whale        something big comes up under them: jump together and it jumps too, all the way to the fire on the beach
+   The rope is the level: whatever it touches is theirs (one high and one low sweeps up a whole column of crystals), and who
+   drops into a crack hangs on it until the other one holds the action and pulls. Medals: crystals, and falls (nobody pulled).
+   Own step on js/levels/world11/games-kit.js. The ice is one height line, ICE.y(x), built from ICE.track; st.part picks the
+   rules: 'slide' (parts 1 and 3), 'herd', 'fall', 'whale'. */
 'use strict';
 
-/* ===== Ice Age Glacier (mode 'glacier', World 9 "Great Escapes", team) =====
-   Pip and Bo ride ONE ice floe down a long, cracking glacier. Side-on: the mode owns the tick, the scrolling camera, the
-   whole picture and the HUD (def.ownStep + def.ownHUD); the engine grid is empty apart from the two spawns.
-   The STEERER (back seat, holds a pole) leans ◀ to brake and ▶ to push, and picks the high road ▲ or the low road ▼ at a
-   fork. The HOPPER (front seat, the lookout) hops the floe over crevasses (▲) and ducks you both under icicle arches (▼).
-   Snow bumps need SLOW and wide crevasses need FAST, so both jobs matter every few seconds. At the end of each stretch the
-   glacier CRACKS: the floe splits, you swap seats in mid-air, and the next room swaps the jobs.
-   Soft failure only: a bonk spins the floe and slows it; a crevasse "Oops!" gets a snowball POP a little way back; after
-   a few tries at one crevasse Mammo (gold, announced) packs it smaller, then builds a snow bridge.
-   Room def: { title, tip, steer: 0|1, course: [tokens], herd?, map (spawns only) }. Course tokens (lengths in px):
-     rN sN lN  a run of N px: normal / steep / level slope       gN GN  a narrow / wide crevasse N px across
-     mN  N snow bumps        a  an icicle arch        fN  N snowflakes along the ice      hN  N snowflakes in a hop arc
-     o  a gold snowflake     S:text  a sign ({S} = the steerer's name, {H} = the hopper's)     D:kind  scenery
-     { up: [...], down: [...] }  a fork: the high road and the low road     X  the crack (room end)     E  the finish
-   Every global is prefixed glacier / GLACIER (and Sfx.extra.glacier*); all state lives in G.mst. */
-const GLACIER = {
-  FL: 128, FT: 22, seatX: [-32, 32],          // floe length and thickness; the back (steerer) and front (hopper) seats
-  vMin: 110, cruise: 215, vMax: 360,          // speeds (px/s); with no lean the floe drifts back to cruise (190-245 by slope)
-  push: 260, brake: 340, brakeTo: 165, drift: 150, slopeK: 160, cruiseLo: 190, cruiseHi: 245,
-  slowMax: 170, fastMin: 270, tol: 5,         // SLOW and FAST zones; bumps and wide gaps check them with this slack
-  slopes: { r: 0.17, s: 0.3, l: 0.07 },
-  hopV: 520, g: 1900,                         // a plain hop: 0.55 s in the air, 71 px high
-  airMin: 0.42, airMax: 1.15,                 // a hop in a crevasse's zone is steered to land just past the far rim
-  zone: 150, zoneT: 0.62, zoneExtra: 0.25,    // the zone: the arrows (150 px, or 0.62 s) plus a hidden 0.25 s
-  coyote: 12, land: 28, hopBuf: 0.16,
-  duckRate: 10, duckMax: 2.5, archW: 110, archClear: 44, mogW: 64, mogH: 15,
-  spinT: 1.0, spinLock: 0.75, bonkV: 15,       // a bonk spins you nearly to a stop: braking for bumps beats bonking through them
-  fallT: 0.75, resetBack: 460, popLock: 0.35,
-  forkOff: 170, forkRamp: 420, forkLock: 30, forkWin: 820, shelfTh: 38,
-  pushWait: 3, afkT: 10, tryWin: 5,           // a fall counts as a try (for Mammo) if each player it needed pressed something in the last 5 s
-  flakeR: 14, flakeLow: 40, goldH: 112, goldVal: 5, softStop: 5,
-  leadSlow: 300, leadFast: 205, camY: 335,
-  crackAt: 250, splitT: 2.1, finT: 2.2,
-  sayFast: 2.4, sayHop: 1.3, sayDuck: 1.05, hintLife: 2.8,
+const ICE = {
+  S: 1.2, G: 1500, jump: 590, rope: 300, lean: 85, belly: 26, tall: 50,
+  parts: [['The long slide', 'Tied together, all the way down'], ['The herd!', 'Along their backs'], ['The blue cave', 'One high, one low'], ['The ice fall', 'Hold on to your hats'], ['The whale', 'Jump together']],
 };
-const glacierLerp = (a, b, u) => a + (b - a) * u;
-
-/* ---------- the course: tokens -> ground arrays (2 px steps), hazards, snowflakes, signs and scenery ---------- */
-function glacierForkOff(fk, x) {
-  const R = GLACIER.forkRamp;
-  if (x <= fk.x0 || x >= fk.x1) return 0;
-  const u = x < fk.x0 + R ? (x - fk.x0) / R : x > fk.x1 - R ? (fk.x1 - x) / R : 1;
-  return GLACIER.forkOff * u * u * (3 - 2 * u);
-}
-function glacierCompile(def) {
-  const Gc = GLACIER, X0 = -900, steer = def.steer || 0;
-  const c = { x0: X0, gaps: [[], []], mogs: [[], []], arches: [[], []], flakes: [], signs: [], deco: [], forks: [], crack: null, finish: null };
-  const name = s => s.replace(/\{S\}/g, NAMES[steer]).replace(/\{H\}/g, NAMES[1 - steer]);
-  const knots = [{ x: X0, s: Gc.slopes.r }];
-  const walk = (toks, path, x, fork) => {
-    for (const tk of toks) {
-      if (tk && typeof tk === 'object') {   // a fork (never inside another fork)
-        const fk = { i: c.forks.length, x0: x, x1: 0 };
-        c.forks.push(fk);
-        knots.push({ x, s: Gc.slopes.r });
-        const xu = walk(tk.up || [], 1, x + Gc.forkRamp, fk), xd = walk(tk.down || [], 0, x + Gc.forkRamp, fk);
-        fk.x1 = Math.max(xu, xd) + Gc.forkRamp;
-        c.signs.push({ x: x - 430, path: 0, icon: 'fork' });
-        x = fk.x1;
-        continue;
-      }
-      const t = String(tk), ch = t[0], n = parseInt(t.slice(1), 10) || 0;
-      if (ch === 'r' || ch === 's' || ch === 'l') { if (!fork) knots.push({ x, s: Gc.slopes[ch] }); x += n; }
-      else if (ch === 'g' || ch === 'G') {
-        c.gaps[path].push({ kind: 'gap', x0: x, x1: x + n, ox0: x, ox1: x + n, wide: ch === 'G', big: ch === 'G', path, fails: 0, tries: 0, help: 0, done: false });
-        x += n;
-      } else if (ch === 'm') {
-        const crests = [];
-        for (let k = 0; k < n; k++) crests.push(x + (k + 0.5) * Gc.mogW);
-        c.mogs[path].push({ kind: 'mog', x0: x, x1: x + n * Gc.mogW, n, crests, path, bonked: false, done: false });
-        x += n * Gc.mogW;
-      } else if (ch === 'a') { c.arches[path].push({ kind: 'arch', x0: x, x1: x + Gc.archW, path, broken: false, hit: false, done: false, shake: 0 }); x += Gc.archW; }
-      else if (ch === 'f') { for (let k = 0; k < n; k++) c.flakes.push({ x: x + k * 36, path, h: Gc.flakeLow, gold: false, got: false, ph: k * 0.7 }); }
-      else if (ch === 'h') { for (let k = 0; k < n; k++) c.flakes.push({ x: x + k * 36, path, h: 82 + 24 * Math.sin(Math.PI * (k + 0.5) / n), gold: false, got: false, ph: k * 0.9 }); }
-      else if (ch === 'o') c.flakes.push({ x, path, h: Gc.goldH, gold: true, got: false, ph: 0 });
-      else if (ch === 'S') c.signs.push({ x, path, text: name(t.slice(2)) });
-      else if (ch === 'D') c.deco.push({ x, path, kind: t.slice(2) });
-      else if (ch === 'X') c.crack = { x };
-      else if (ch === 'E') c.finish = { x };
-    }
-    return x;
+// the way down: d(length, drop) a slope, gap(width) a crack, and what stands on it. Each call goes on where the last one ended
+ICE.track = (() => {
+  const K = [[-500, 500]], gaps = [], rocks = [], ici = [], drops = [], high = [], cr = []; let x = 420, y = 500; K.push([x, y]);
+  const Y = X => { let i = K.length - 2; while (i > 0 && K[i][0] > X) i--; const [a, b] = [K[i], K[i + 1]], m = j => (j <= 0 || j >= K.length - 1 ? 0 : (K[j + 1][1] - K[j - 1][1]) / (K[j + 1][0] - K[j - 1][0])), w = b[0] - a[0], u = clamp((X - a[0]) / w, 0, 1), u2 = u * u, u3 = u2 * u; return a[1] * (2 * u3 - 3 * u2 + 1) + m(i) * w * (u3 - 2 * u2 + u) + b[1] * (3 * u2 - 2 * u3) + m(i + 1) * w * (u3 - u2); }, late = [], B = {
+    d(l, h) { x += l; y += h; K.push([x, y]); return B; }, gap(w, h = w * 0.16) { gaps.push([x, x + w]); x += w; y += h; K.push([x, y]); return B; },
+    rock(dx = 0, k = 0) { rocks.push({ x: x + dx, k }); return B; }, ici(dx = 0, w = 120) { ici.push([x + dx, x + dx + w]); return B; }, drop(dx = 0) { drops.push({ x: x + dx }); return B; },
+    row(dx, n, h = 30, st = 44) { const a = x + dx; late.push(() => { for (let i = 0; i < n; i++) cr.push([a + i * st, Y(a + i * st) - h]); }); return B; }, // along the ice
+    col(dx, n = 5, h = 26) { const a = x + dx; late.push(() => { for (let i = 0; i < n; i++) cr.push([a, Y(a) - h - i * 34]); }); return B; },           // straight up: for the rope
+    arc(dx, w, n, h) { const a = x + dx; late.push(() => { const y0 = Y(a), y1 = Y(a + w); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; cr.push([a + u * w, y0 + (y1 - y0) * u - 34 - Math.sin(u * 3.1416) * h]); } }); return B; },
+    high(dx, l, h) { const a = x + dx; late.push(() => { high.push({ x0: a, x1: a + l, h, y: X => { const u = clamp((X - a) / l, 0, 1); return Y(a) + (Y(a + l) - Y(a)) * u - h * (0.62 + 0.38 * Math.min(1, u * 4)); } }); }); return B; },
+    at: n => { B[n] = x; return B; },
   };
-  const end = walk(def.course || [], 0, 0, null);
-  knots.push({ x: end, s: Gc.slopes.r });
-  c.len = end + 1700;
-  // ground: the base line from the slopes, then the forks (the low road dips, the high road rises), then the bumps
-  const N = Math.ceil((c.len - X0) / 2) + 2, base = new Float32Array(N);
-  let y = 0, ki = 0;
-  for (let i = 0; i < N; i++) {
-    const x = X0 + i * 2;
-    while (ki + 1 < knots.length && knots[ki + 1].x <= x) ki++;
-    base[i] = y; y += knots[ki].s * 2;
-  }
-  c.gy = [new Float32Array(base), new Float32Array(base)];
-  for (const fk of c.forks) for (let i = Math.max(0, Math.floor((fk.x0 - X0) / 2)); i < N && X0 + i * 2 <= fk.x1; i++) {
-    const off = glacierForkOff(fk, X0 + i * 2);
-    c.gy[0][i] += off / 2; c.gy[1][i] -= off / 2;
-  }
-  for (const p of [0, 1]) for (const m of c.mogs[p]) for (let i = Math.max(0, Math.floor((m.x0 - X0) / 2)); i < N && X0 + i * 2 <= m.x1; i++) {
-    const u = ((X0 + i * 2 - m.x0) % Gc.mogW) / Gc.mogW;
-    c.gy[p][i] -= Gc.mogH * Math.sin(Math.PI * u);
-  }
-  // hazards per path, in order (prompts and the bot read these)
-  c.haz = [0, 1].map(p => [].concat(c.gaps[p], c.mogs[p], c.arches[p]).sort((a, b) => a.x0 - b.x0));
-  // speed signs before bumps (SLOW) and wide crevasses (FAST), unless a text sign already says it. A sign stands where
-  // nothing that needs the other speed comes between it and its hazard, never in a hole or under an arch, and inside a
-  // fork only where the roads are apart (the prompts over the heads warn anyway when there is no room for a sign)
-  const forkOf = x => c.forks.find(fk => x >= fk.x0 && x <= fk.x1) || null;
-  const inHaz = (p, x) => c.gaps[p].some(g => x > g.x0 - 40 && x < g.x1 + 40) || c.arches[p].some(a => x > a.x0 - 70 && x < a.x1 + 70);
-  for (const p of [0, 1]) for (const h of c.haz[p]) {
-    if (h.kind !== 'mog' && !(h.kind === 'gap' && h.wide)) continue;
-    if (c.signs.some(s => s.text && s.path === p && s.x > h.x0 - 760 && s.x < h.x0)) continue;
-    const fk = forkOf(h.x0), slow = h.kind === 'mog';
-    const other = c.haz[p].filter(o => o.x1 <= h.x0 && (slow ? o.kind === 'gap' && o.wide : o.kind === 'mog'));
-    let sx = null;
-    for (let x = h.x0 - (slow ? 470 : 520); x <= h.x0 - 140 && sx === null; x += 10) {
-      if (other.some(o => o.x1 + 30 > x) || inHaz(p, x)) continue;
-      const xf = forkOf(x);
-      if (fk ? x < fk.x0 + Gc.forkRamp || x > fk.x1 - Gc.forkRamp : xf) continue;
-      sx = x;
-    }
-    if (sx !== null) c.signs.push({ x: sx, path: fk ? p : 0, icon: slow ? 'slow' : 'fast' });
-  }
-  for (const s of c.signs) for (let k = 0; k < 6; k++) {
-    const g = c.gaps[s.path].find(g => s.x > g.x0 - 30 && s.x < g.x1 + 30) || c.arches[s.path].find(a => s.x > a.x0 - 60 && s.x < a.x1 + 60);
-    if (!g) break;
-    s.x = g.x0 - (g.kind === 'arch' ? 70 : 40);
-  }
-  // the most snowflakes one run can get (each fork: the better road)
-  const val = fl => (fl.gold ? Gc.goldVal : 1);
-  c.maxFlakes = c.flakes.filter(fl => !forkOf(fl.x)).reduce((s, fl) => s + val(fl), 0)
-    + c.forks.reduce((s, fk) => s + Math.max(...[0, 1].map(p => c.flakes.filter(fl => fl.path === p && fl.x >= fk.x0 && fl.x <= fk.x1).reduce((t, fl) => t + val(fl), 0))), 0);
-  return c;
-}
-function glacierGY(st, path, x) {
-  const c = st.c, a = c.gy[path] || c.gy[0], f = (x - c.x0) / 2, i = Math.floor(f);
-  if (i < 0) return a[0] + (x - c.x0) * GLACIER.slopes.r;
-  if (i >= a.length - 1) return a[a.length - 1] + (x - (c.x0 + (a.length - 1) * 2)) * GLACIER.slopes.r;
-  return a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-const glacierSlopeAt = (st, path, x, d = 24) => (glacierGY(st, path, x + d) - glacierGY(st, path, x - d)) / (2 * d);
-// the crevasse under x on this road (grounded: past the near rim by more than the coyote slack), if it is not bridged
-function glacierHoleAt(st, path, x, grounded) {
-  for (const g of st.c.gaps[path]) if (g.help < 2 && x > g.x0 + (grounded ? GLACIER.coyote : 0) && x < g.x1 - (grounded ? 2 : 0)) return g;
-  return null;
-}
-// which road a point ahead is on: the floe's own road in the fork it is in, else the road the steerer picked
-function glacierPathAt(st, x) {
-  const f = st.f;
-  for (const fk of st.c.forks) {
-    if (x < fk.x0 || x > fk.x1) continue;
-    if (f.x >= fk.x0 + GLACIER.forkLock && f.x <= fk.x1) return f.path;
-    return st.forkChoice[fk.i];
-  }
-  return 0;
-}
-// the hazards ahead of the floe (on the roads it will take), nearest first
-function glacierAhead(st, maxD, kinds) {
-  const f = st.f, out = [];
-  for (const p of [0, 1]) for (const h of st.c.haz[p]) {
-    if (h.x1 < f.x - GLACIER.FL / 2 || h.x0 > f.x + maxD) continue;
-    if (kinds && !kinds.includes(h.kind)) continue;
-    if (glacierPathAt(st, h.x0) !== p) continue;
-    out.push(h);
-  }
-  return out.sort((a, b) => a.x0 - b.x0);
-}
-function glacierForkNear(st) {
-  const f = st.f;
-  return st.c.forks.find(fk => f.x > fk.x0 - GLACIER.forkWin && f.x < fk.x0 + GLACIER.forkLock) || null;
-}
-function glacierCruise(st) {
-  const Gc = GLACIER, f = st.f, s = glacierSlopeAt(st, f.path, f.x, 48);
-  return clamp(Gc.cruise + (s - Gc.slopes.r) * Gc.slopeK, Gc.cruiseLo, Gc.cruiseHi);
-}
-// a player's feet on the floe (world): the steerer sits at the back, the hopper at the front
-function glacierFeet(st, id) {
-  const f = st.f, Gc = GLACIER, lx = Gc.seatX[id === st.steer ? 0 : 1], a = f.tilt;
-  return { x: f.x + lx * Math.cos(a) + Gc.FT * Math.sin(a), y: f.y + lx * Math.sin(a) - Gc.FT * Math.cos(a) };
-}
-// each player's own keys, for bubbles and the HUD
-// (the same choice as the engine's actKey: a player with a controller is shown its buttons, so with one player on a
-// controller and one on the keyboard, neither prompt flickers between the two)
-function glacierKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'hop' || what === 'up') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'duck' || what === 'down') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'left') return pad ? 'stick ◀' : touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad ? 'stick ▶' : touch ? '▶' : id === 0 ? 'D' : '→';
-  return pad ? 'stick' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-}
-
-/* ---------- a room ---------- */
-function glacierRoom(st, L, k) {
-  const Gc = GLACIER, def = L.def;
-  st.k = k; st.steer = def.steer || 0; st.hop = 1 - st.steer; st.title = def.title || '';
-  st.c = glacierCompile(def);
-  st.stats.maxFlakes[k] = st.c.maxFlakes; st.stats.segBonks[k] = 0; st.stats.segTitles[k] = st.title;
-  const x = 150;
-  st.f = { x, y: glacierGY(st, 0, x), vy: 0, air: false, path: 0, v: 0, tilt: Math.atan(Gc.slopes.r), lean: 0, leanIn: 0, duck: 0, duckHold: 0, duckTired: false,
-    spin: 0, spinDir: 1, lock: 0, state: 'wait', t: 0, g: Gc.g, vAir: 0, hopGap: null, hopBuf: 0, fallGap: null, tumble: 0, appear: 0, dmg: 0, landT: 0, hopT: 0 };
-  st.cam = { x: x - Gc.leadSlow, y: st.f.y - Gc.camY }; st.cam0 = { x: st.cam.x, y: st.cam.y }; st.lead = Gc.leadSlow;
-  st.forkChoice = st.c.forks.map(() => 0); st.forkSaid = st.c.forks.map(() => false);
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null;
-  st.idle = 0; st.afk = false; st.waitT = 0; st.roomT = 0; st.segStart = G.time; st.wrongT = [0, 0]; st.wrongN = [0, 0];
-  st.prevDown = [true, true]; st.prevUp = [true, true]; st.short = null; st.split = null; st.fin = null; st.crackT = -1;
-  st.streak = 0; st.streakT = 0; st.sprayT = 0; st.zone = 'ok'; st.scrapeT = 0;
-  st.inT = [-99, -99];   // when each player last pressed anything (Mammo only helps a fall that both needed players tried)
-  glacierMirror(st);
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function glacierStep(st, dt) {
-  const f = st.f;
-  if (!f) return;
-  const ps = G.players;
-  const press = [ps[0].pendingJump, ps[1].pendingJump];
-  ps[0].pendingJump = false; ps[1].pendingJump = false;
-  const downP = ps.map(p => p.input.down && !st.prevDown[p.id]), upP = ps.map(p => p.input.up && !st.prevUp[p.id]);
-  st.prevDown = ps.map(p => p.input.down); st.prevUp = ps.map(p => p.input.up);
-  const busy = ps.map((p, k) => press[k] || p.input.left || p.input.right || p.input.jump || p.input.down || p.input.up);
-  for (const k of [0, 1]) if (busy[k]) st.inT[k] = G.time;
-  st.idle = busy[0] || busy[1] ? 0 : st.idle + dt;
-  st.roomT += dt;
-  if (f.state === 'wait') glacierWait(st, dt);
-  else if (f.state === 'slide' || f.state === 'crack') glacierSlide(st, dt, press, downP, upP);
-  else if (f.state === 'fall') glacierFall(st, dt);
-  else if (f.state === 'split') { if (glacierSplitStep(st, dt)) return; }
-  else if (f.state === 'finish') { if (glacierFinStep(st, dt)) return; }
-  glacierCam(st, dt);
-  glacierFx(st, dt);
-  glacierMirror(st);
-}
-// the top of a stretch: the floe waits for the card, then the steerer pushes off (or it goes by itself)
-function glacierWait(st, dt) {
-  const Gc = GLACIER, f = st.f, S = G.players[st.steer];
-  if (G.introT > 0) { st.waitT = 0; return; }
-  st.waitT += dt;
-  if (st.waitT > 0.5 && !st.hinted.push) { st.hinted.push = true; glacierHint(st, st.steer, 'Hold ' + glacierKey(st.steer, 'right') + ' to push off!'); }
-  if (S.input.right || st.waitT >= Gc.pushWait) {
-    f.state = 'slide'; f.v = S.input.right ? 120 : 70; st.idle = 0; st.segStart = G.time;
-    glacierPop(st, f.x, f.y - 70, 'Wheee!', '#ffffff', 22);
-    Sfx.play('glacierPush'); rumble(st.steer, 0.1, 0.35, 90);
-    st.hints[st.steer] = null;
-  }
-}
-function glacierSlide(st, dt, press, downP, upP) {
-  const Gc = GLACIER, f = st.f, ps = G.players, S = ps[st.steer], Hp = ps[st.hop], si = S.input, hi = Hp.input, c = st.c;
-  f.lock = Math.max(0, f.lock - dt);
-  if (f.spin > 0) f.spin = Math.max(0, f.spin - dt);
-  if (f.appear > 0) f.appear = Math.max(0, f.appear - dt);
-  const locked = f.lock > 0;
-  // nobody has pressed anything for a long time: the floe brakes to a stop and waits
-  const chilly = 'Brrr, chilly! Press any button to slide on';
-  if (!st.afk && st.idle > Gc.afkT && !f.air && f.state === 'slide') st.afk = true;
-  if (st.afk && st.idle === 0) { st.afk = false; if (st.msg && st.msg.text === chilly) st.msg = null; }
-  if (st.afk && !st.msg) glacierMsg(st, chilly, '#c8f1ff', 999);
-  // the steerer: lean (back = brake, forward = push); at a fork ▲ / ▼ pick the road
-  const lean = locked || st.afk ? 0 : (si.right ? 1 : 0) - (si.left ? 1 : 0);
-  f.leanIn = lean;
-  const fk = f.state === 'slide' ? glacierForkNear(st) : null;
-  if (fk) {
-    const pick = press[S.id] || upP[S.id] ? 1 : downP[S.id] ? 0 : -1;
-    if (pick >= 0 && pick !== st.forkChoice[fk.i]) {
-      st.forkChoice[fk.i] = pick;
-      const fe = glacierFeet(st, S.id);
-      glacierPop(st, fe.x - 30, fe.y - 90, pick ? 'High road!' : 'Low road!', PCOL[S.id], 17);
-      Sfx.play('glacierFork', S.id); rumble(S.id, 0, 0.25, 50);
-    } else if (pick >= 0) Sfx.play('glacierFork', S.id);
-    st.forkSaid[fk.i] = true;
-  } else if (press[S.id] && f.state === 'slide') glacierWrong(st, S.id, 1);
-  // the hopper's ◀ ▶ do nothing (a hint says who steers)
-  if ((hi.left || hi.right) && f.state === 'slide') { st.wrongT[Hp.id] += dt; if (st.wrongT[Hp.id] > 0.8) glacierWrong(st, Hp.id, 0); } else st.wrongT[Hp.id] = 0;
-  // speed (only on the ice)
-  if (!f.air) {
-    let target, rate;
-    if (f.spin > Gc.spinT - Gc.spinLock) { target = Gc.bonkV; rate = 900; }   // a bonk spins you nearly to a stop
-    else if (st.afk) { target = 0; rate = 220; }
-    else if (lean > 0) { target = Gc.vMax; rate = Gc.push; }
-    else if (lean < 0) { target = Gc.brakeTo; rate = Gc.brake; }
-    else { target = glacierCruise(st); rate = Gc.drift; }
-    if (f.state === 'crack') target = Math.min(target, 200);
-    const v0 = f.v;
-    f.v = approach(f.v, target, rate * dt);
-    // speed-zone sounds: a whoosh into FAST, a scrape braking out of it
-    const zone = f.v >= Gc.fastMin ? 'fast' : f.v <= Gc.slowMax ? 'slow' : 'ok';
-    if (zone !== st.zone) { if (zone === 'fast') Sfx.play('glacierFast'); else if (zone === 'slow' && v0 > f.v) Sfx.play('glacierSlow'); st.zone = zone; }
-    if (lean < 0 && f.v > Gc.brakeTo + 15) { st.scrapeT -= dt; if (st.scrapeT <= 0) { st.scrapeT = 0.35; Sfx.play('glacierScrape'); } } else st.scrapeT = 0;
-  }
-  f.lean = approach(f.lean, lean, dt * 6);
-  // the hopper: duck (both of you) and hop
-  if (hi.down && !f.duckTired) {
-    if (f.duckHold === 0) Sfx.play('glacierDuck', Hp.id);
-    f.duckHold += dt;
-    if (f.duckHold >= Gc.duckMax) { f.duckTired = true; glacierHint(st, Hp.id, 'Legs tired! Duck just under the icicles', 2); }
-  }
-  if (!hi.down) { f.duckHold = 0; f.duckTired = false; }
-  f.duck = approach(f.duck, hi.down && !f.duckTired && f.state !== 'crack' ? 1 : 0, Gc.duckRate * dt);
-  f.hopBuf = Math.max(0, f.hopBuf - dt);
-  if (press[Hp.id]) f.hopBuf = Gc.hopBuf;
-  if (f.hopBuf > 0 && !f.air && !locked && f.state === 'slide') { f.hopBuf = 0; glacierHop(st); }
-  // move along
-  const xPrev = f.x, vx = f.air && f.vAir ? f.vAir : f.v;
-  f.x += vx * dt;
-  for (const k of c.forks) {
-    if (xPrev < k.x0 + Gc.forkLock && f.x >= k.x0 + Gc.forkLock) {
-      f.path = st.forkChoice[k.i];
-      if (!st.forkSaid[k.i]) { const fe = glacierFeet(st, S.id); glacierPop(st, fe.x - 30, fe.y - 90, f.path ? 'High road!' : 'Low road!', PCOL[S.id], 17); }
-      st.stats.forks[f.path]++;
-    }
-    if (xPrev < k.x1 && f.x >= k.x1) f.path = 0;
-  }
-  const gy = glacierGY(st, f.path, f.x);
-  if (f.air) {
-    f.vy += f.g * dt; f.y += f.vy * dt;
-    const hole = glacierHoleAt(st, f.path, f.x, false);
-    if (hole) { if (f.y > gy + 26) { glacierStartFall(st, hole); if (f.state === 'fall') return; } }
-    else if (f.vy > 0 && f.y >= gy) glacierLand(st, gy);
-    f.tilt = approach(f.tilt, Math.atan(glacierSlopeAt(st, f.path, f.x)) * 0.5 + clamp(f.vy / 2600, -0.12, 0.2), dt * 3);
-  } else {
-    const hole = glacierHoleAt(st, f.path, f.x, true);
-    if (hole) { glacierStartFall(st, hole); if (f.state === 'fall') return; }
-    else { f.y = gy; f.tilt = approach(f.tilt, Math.atan(glacierSlopeAt(st, f.path, f.x)), dt * 4); }
-  }
-  // bumps: every crest at more than SLOW speed is a bonk (hopping over them doesn't dodge it)
-  for (const m of c.mogs[f.path]) {
-    if (f.x < m.x0 - 10 || xPrev > m.x1 + 10) continue;
-    if (!m.bonked) for (const cx of m.crests) if (xPrev < cx && f.x >= cx && f.v > Gc.slowMax + Gc.tol) { m.bonked = true; glacierBonk(st, 'mog'); break; }
-    if (xPrev < m.x1 && f.x >= m.x1 && !m.done) {
-      m.done = true;
-      if (!m.bonked) { if (!m.scored) st.stats.smooth[st.steer]++; m.scored = true; const fe = glacierFeet(st, S.id); glacierPop(st, fe.x - 30, fe.y - 90, 'Smooth!', '#8fe3b0', 17); Sfx.play('glacierGood'); }
-    }
-  }
-  // icicle arches: anyone's head up in the icicles is a bonk (the icicles break, so you pass anyway)
-  const airH = Math.max(0, glacierGY(st, f.path, f.x) - f.y), head = airH + Gc.FT + PH * (1 - 0.42 * f.duck);
-  for (const a of c.arches[f.path]) {
-    const lo = a.x0 - Gc.FL / 2 + 14, hiX = a.x1 + Gc.FL / 2 - 14;
-    if (f.x < lo - 4 || xPrev > hiX + 4) continue;
-    if (!a.broken && f.x >= lo && f.x <= hiX && head > Gc.archClear) { a.broken = true; a.hit = true; a.shake = 0.4; glacierShatter(st, a); glacierBonk(st, 'arch'); }
-    if (xPrev < hiX && f.x >= hiX && !a.done) {
-      a.done = true;
-      if (!a.hit && !a.broken) { if (!a.scored) st.stats.ducks[st.hop]++; a.scored = true; const fe = glacierFeet(st, Hp.id); glacierPop(st, fe.x + 30, fe.y - 90, 'Ducked!', '#bfeaff', 17); Sfx.play('glacierGood'); }
-    }
-  }
-  // crevasses passed
-  for (const gp of c.gaps[f.path]) {
-    if (!(xPrev < gp.x1 && f.x >= gp.x1) || gp.done) continue;
-    gp.done = true;
-    if (gp.help >= 2) continue;
-    // (a retry after a snowball pop cheers again but counts each crevasse, bump set and arch once in the stats)
-    if (!gp.scored) { st.stats.hops[st.hop]++; if (gp.wide) { st.stats.smooth[st.steer]++; st.stats.bigHops++; } }
-    gp.scored = true;
-    const fe = glacierFeet(st, Hp.id);
-    if (gp.wide) { glacierPop(st, fe.x, fe.y - 94, 'WHOOSH! Big hop!', C.gold, 20); Sfx.play('glacierBig'); }
-    else { glacierPop(st, fe.x + 30, fe.y - 90, 'Nice hop!', '#ffffff', 17); Sfx.play('glacierGood'); }
-  }
-  glacierFlakes(st);
-  // the end of the stretch: the crack, or the finish snowbank
-  if (c.crack && f.state === 'slide' && f.x >= c.crack.x - Gc.crackAt) {
-    f.state = 'crack'; st.crackT = 0;
-    Sfx.play('glacierCrack'); rumble(0, 0.6, 0.6, 350); rumble(1, 0.6, 0.6, 350);
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
-    glacierPop(st, c.crack.x, glacierGY(st, 0, c.crack.x) - 120, 'CRRRACK!', '#ffffff', 34);
-  }
-  if (f.state === 'crack' && f.x >= c.crack.x - 6 && !f.air) glacierSplit(st);
-  if (c.finish && (f.state === 'slide' || f.state === 'crack') && f.x + Gc.FL / 2 >= c.finish.x - 70) glacierFinish(st);
-}
-function glacierHop(st) {
-  const Gc = GLACIER, f = st.f;
-  let g = Gc.g, vAir = 0, gap = null;
-  const range = Math.max(Gc.zone, f.v * Gc.zoneT) + f.v * Gc.zoneExtra;
-  for (const gp of st.c.gaps[f.path]) {
-    if (gp.help >= 2) continue;
-    const d = gp.x0 - f.x;
-    if (d < -Gc.coyote || d > range) continue;
-    if (gp.wide && f.v < Gc.fastMin - Gc.tol) { st.short = gp; break; }   // too slow for a big one: a plain hop falls short
-    const xl = gp.x1 + Gc.land, dist = xl - f.x;
-    let T = dist / Math.max(1, f.v);
-    if (T > Gc.airMax) { vAir = dist / Gc.airMax; T = Gc.airMax; }
-    T = Math.max(T, Gc.airMin);
-    const dy = glacierGY(st, f.path, f.x + (vAir || f.v) * T) - f.y;
-    g = clamp(2 * (dy + Gc.hopV * T) / (T * T), 700, 4200);
-    gap = gp;
-    break;
-  }
-  f.air = true; f.vy = -Gc.hopV; f.g = g; f.vAir = vAir; f.hopGap = gap; f.hopT = 0.25;
-  const H = G.players[st.hop], S = G.players[st.steer];
-  H.sx = 0.8; H.sy = 1.25; S.sx = 0.85; S.sy = 1.18;
-  Sfx.play('glacierHop', st.hop); rumble(st.hop, 0, 0.3, 60);
-  for (let i = 0; i < 6; i++) glacierPart(st, f.x + (Math.random() - 0.5) * Gc.FL, f.y, (Math.random() - 0.5) * 80, -Math.random() * 90, 0.45, '#ffffff', 3 + Math.random() * 3, 300);
-}
-function glacierLand(st, gy) {
-  const f = st.f, ps = G.players;
-  const hard = f.vy > 300;
-  f.y = gy; f.air = false; f.vy = 0; f.vAir = 0; f.g = GLACIER.g; f.hopGap = null; f.landT = 0.2;
-  for (const p of ps) { p.sx = 1.2; p.sy = 0.8; }
-  Sfx.play('glacierLand'); if (hard) { rumble(0, 0.15, 0.3, 60); rumble(1, 0.15, 0.3, 60); }
-  for (let i = 0; i < 10; i++) glacierPart(st, f.x + (Math.random() - 0.5) * GLACIER.FL, gy, (Math.random() - 0.5) * 160, -40 - Math.random() * 90, 0.5, '#ffffff', 3 + Math.random() * 3, 350);
-}
-function glacierBonk(st, why) {
-  const Gc = GLACIER, f = st.f, S = st.stats;
-  f.spin = Gc.spinT; f.spinDir = why === 'arch' ? -1 : 1; f.lock = Math.max(f.lock, Gc.spinLock); f.dmg++;
-  S.bonks++; S.segBonks[st.k]++;
-  const fe = glacierFeet(st, st.hop);
-  glacierPop(st, fe.x - 20, fe.y - 94, why === 'mog' ? 'Bumpy! Bonk!' : 'Brrr! Bonk!', '#ffffff', 22);
-  Sfx.play('glacierBonk'); Sfx.play('glacierBrrr');
-  rumble(0, 0.7, 0.5, 220); rumble(1, 0.7, 0.5, 220);
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.18);
-  for (const p of G.players) { p.sx = 1.3; p.sy = 0.7; }
-  if (why === 'mog') glacierHintOnce(st, 'slow', st.steer, 'Bumps: hold ' + glacierKey(st.steer, 'left') + ' to go SLOW!');
-  if (why === 'arch') glacierHintOnce(st, 'duck', st.hop, 'Hold ' + glacierKey(st.hop, 'duck') + ' to duck the icicles!');
-  for (let i = 0; i < 12; i++) glacierPart(st, f.x + (Math.random() - 0.5) * Gc.FL, f.y - 20, (Math.random() - 0.5) * 240, -60 - Math.random() * 160, 0.6, i % 3 ? '#ffffff' : '#bfeaff', 3 + Math.random() * 3, 500);
-}
-function glacierShatter(st, a) {
-  const y = glacierGY(st, a.path, (a.x0 + a.x1) / 2) - 52;
-  for (let i = 0; i < 16; i++) glacierPart(st, a.x0 + Math.random() * (a.x1 - a.x0), y, (Math.random() - 0.5) * 220, -40 - Math.random() * 120, 0.7, i % 2 ? '#e9faff' : '#9fd8f5', 2.5 + Math.random() * 3, 700, 'shard');
-  Sfx.play('glacierTink');
-}
-function glacierStartFall(st, gap) {
-  const f = st.f, S = st.stats;
-  gap.fails++;
-  S.bonks++; S.segBonks[st.k]++;
-  const slow = st.short === gap;
-  st.short = null;
-  // Mammo only counts a try that both needed players took part in (the hopper always, the steerer too at a big gap),
-  // so one player can't get every crevasse bridged alone; whoever sat it out gets a friendly nudge instead
-  const idle = (gap.wide ? [st.hop, st.steer] : [st.hop]).filter(k => G.time - st.inT[k] > GLACIER.tryWin);
-  if (!idle.length) gap.tries++;
-  if (gap.path === 1) {
-    // a hole in the high road: down to the low road below (it lands on its own, or in a crevasse there)
-    f.path = 0; f.air = true; f.hopGap = null; f.vAir = 0; f.g = GLACIER.g; f.vy = Math.max(0, f.vy);
-    glacierPop(st, f.x, f.y - 70, 'Oops! Low road!', '#ffffff', 20);
-    Sfx.play('glacierOops');
-    glacierHintOnce(st, slow ? 'fast' : 'hop', slow ? st.steer : st.hop, slow ? 'Big gaps: hold ' + glacierKey(st.steer, 'right') + ' for FAST!' : 'Press ' + glacierKey(st.hop, 'hop') + ' on the arrows!');
-    return;
-  }
-  f.state = 'fall'; f.t = 0; f.fallGap = gap; f.air = true; f.vy = Math.max(0, f.vy); f.g = GLACIER.g; f.tumble = 0; f.hopGap = null; f.vAir = 0; f.duck = 0;
-  glacierPop(st, f.x, glacierGY(st, gap.path, gap.x0) - 80, slow ? 'Oops! Too slow!' : 'Oops!', '#ffffff', 24);
-  Sfx.play('glacierOops'); rumble(0, 0.4, 0.5, 200); rumble(1, 0.4, 0.5, 200);
-  if (slow) glacierHintOnce(st, 'fast', st.steer, 'Big gaps: hold ' + glacierKey(st.steer, 'right') + ' for FAST!');
-  else glacierHintOnce(st, 'hop', st.hop, 'Press ' + glacierKey(st.hop, 'hop') + ' on the arrows!');
-  if (idle.length) {
-    for (const k of idle) glacierHint(st, k, k === st.hop ? 'Your turn! Press ' + glacierKey(k, 'hop') + ' to hop' : 'Your turn! Hold ' + glacierKey(k, 'right') + ' for FAST', 3.4);
-    if (!st.afk) glacierMsg(st, 'Mammo can help once you both try!', '#c8f1ff', 3.2);
-  }
-}
-function glacierFall(st, dt) {
-  const f = st.f;
-  f.t += dt; f.vy += GLACIER.g * dt; f.y += f.vy * dt;
-  f.x = Math.min(f.x + f.v * 0.4 * dt, f.fallGap.x1 - 30);
-  f.tumble += dt * (reduceMotion ? 1 : 3.2);
-  if (f.t >= GLACIER.fallT) glacierPopBack(st);
-}
-// a big snowball pops the floe back onto the ice a little way before the crevasse (and Mammo may help)
-function glacierPopBack(st) {
-  const Gc = GLACIER, f = st.f, gap = f.fallGap, c = st.c;
-  let help = 0;
-  if (gap.big && gap.help === 0 && gap.tries >= 2) {
-    help = 1; gap.help = 1; gap.wide = false;
-    const w = gap.x1 - gap.x0, cut = Math.max(0, (w - 80) / 2);
-    gap.x0 += cut; gap.x1 -= cut;
-  } else if (gap.help < 2 && gap.tries >= (gap.big ? 3 : 2)) { help = 2; gap.help = 2; }
-  if (help) {
-    st.stats.helps++;
-    glacierMsg(st, help === 1 ? 'Mammo the mammoth packed the gap smaller: just hop!' : 'Mammo the mammoth built a snow bridge!', C.gold, 3.2);
-    Sfx.play('glacierHelp');
-  }
-  // the spot: 460 px back, clear of every hazard on that road
-  const fk = c.forks.find(k => gap.x0 >= k.x0 && gap.x0 <= k.x1);
-  let xr = gap.x0 - Gc.resetBack;
-  const path = fk && xr >= fk.x0 + Gc.forkLock + 20 ? gap.path : 0;
-  for (let n = 0; n < 20; n++) {
-    const h = c.haz[path].find(h => xr > h.x0 - 90 && xr < h.x1 + 60);
-    if (!h) break;
-    xr = h.x0 - 100;
-  }
-  for (const p of [0, 1]) for (const h of c.haz[p]) if (h.x0 > xr) { h.done = false; if (h.kind === 'mog') h.bonked = false; if (h.kind === 'arch') h.hit = false; }
-  f.x = xr; f.path = path; f.y = glacierGY(st, path, xr); f.air = false; f.vy = 0; f.v = Gc.cruise; f.state = 'slide';
-  f.lock = Gc.popLock; f.appear = 0.45; f.tumble = 0; f.spin = 0; f.duck = 0; f.tilt = Math.atan(glacierSlopeAt(st, path, xr)); f.fallGap = null;
-  st.stats.pops++;
-  glacierPop(st, xr, f.y - 76, 'POP!', '#ffffff', 26);
-  Sfx.play('glacierPop'); rumble(0, 0.2, 0.4, 100); rumble(1, 0.2, 0.4, 100);
-  for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 200; glacierPart(st, xr, f.y - 24, Math.cos(a) * s, Math.sin(a) * s - 60, 0.7, '#ffffff', 4 + Math.random() * 4, 300); }
-}
-// the glacier cracks: the floe splits, both are tossed up and swap seats in mid-air
-function glacierSplit(st) {
-  const Gc = GLACIER, f = st.f, cx = st.c.crack.x;
-  f.state = 'split'; f.t = 0;
-  const from = [0, 1].map(id => glacierFeet(st, id));
-  const nx = cx + 160, ny = glacierGY(st, 0, nx), a = Math.atan(glacierSlopeAt(st, 0, nx));
-  const to = [0, 1].map(id => {
-    const lx = Gc.seatX[id === st.steer ? 1 : 0];
-    return { x: nx + lx * Math.cos(a) + Gc.FT * Math.sin(a), y: ny + lx * Math.sin(a) - Gc.FT * Math.cos(a) };
+  // 1
+  B.d(260, 26).d(420, 130).row(-330, 6).d(330, 70).d(300, 20).gap(130).arc(-150, 170, 5, 60).d(420, 150).row(-300, 5).d(280, 60).rock(-40).arc(-150, 220, 5, 70).d(360, 130).col(-60).d(330, 40).gap(170).arc(-190, 210, 5, 70)
+    .d(380, 160).ici(-200, 150).row(-190, 4, 16).d(300, 80).d(300, 60).col(-270).rock(70, 1).d(360, 110).d(240, -26).gap(230, 90).arc(-270, 310, 8, 90).d(420, 170).row(-260, 5).d(260, 50).ici(-90, 130).d(330, 90).rock(-60).col(80).d(420, 150).gap(180).arc(-200, 220, 5, 76).d(460, 120).col(-160).d(420, 60).at('bowl').d(560, 0).at('herd');
+  // 2: the plain
+  B.d(7000, 0).at('mouth').d(300, 0);
+  // 3
+  B.d(420, 120).row(-300, 6).d(330, 60).drop(-60).d(300, 70).ici(-160, 150).row(-150, 4, 16).d(320, 40).gap(170).arc(-190, 210, 5, 70).d(360, 130).high(-60, 900, 138).d(500, 60).col(-420, 4, 30).col(-240, 4, 30).col(-60, 4, 30).d(420, 90).col(-300, 4, 30).col(-120, 4, 30).drop(60).d(380, 120).rock(-90, 2).d(330, 40).gap(210, 60).arc(-240, 280, 7, 84)
+    .d(360, 140).ici(-140, 140).drop(120).d(420, 70).col(-120).rock(60, 2).d(360, 100).gap(180).arc(-200, 220, 5, 70).d(400, 120).high(-40, 860, 142).col(80, 4, 30).col(260, 4, 30).d(480, 70).col(-40, 4, 30).col(140, 4, 30).drop(300).d(480, 100).ici(-60, 150).d(420, 120).row(-330, 7).d(380, -46).at('edge').d(60, 6);
+  const end = [x, y]; for (const f of late) f(); return { K, Y, gaps, rocks, ici, drops, high, cr, bowl: B.bowl, herd: B.herd, mouth: B.mouth, edge: B.edge, end };
+})();
+ICE.y = ICE.track.Y;
+Object.assign(ICE, {
+  // the fall: places in it are measured from its middle and from the edge. Towers [x, y, half width, height], crystals in rows
+  fall: { x: ICE.track.edge + 620, y: ICE.track.end[1] - 60, d: 6900, w: 470, iced: [[-330, 900, 150, 220], [330, 1300, 170, 240], [0, 1900, 90, 170], [-380, 2450, 190, 260], [180, 2950, 80, 150], [400, 3350, 150, 230], [-120, 3750, 100, 190], [-400, 4350, 130, 240], [380, 4550, 160, 240], [0, 5150, 110, 190], [-300, 5750, 110, 180], [310, 5800, 110, 180]],
+    rows: [[620, -140, 140], [1050, 40, 330], [1420, -300, 40], [1760, -330, -130], [1860, 130, 330], [2260, -120, 240], [2660, 60, 330], [3150, -300, 40], [3560, -20, 240], [4040, 60, 320], [4180, -330, -60], [4620, -140, 140], [4980, -320, -140], [5000, 140, 320], [5480, -160, 160], [6050, -150, 150]] },
+  sea: ICE.track.end[1] - 60 + 7300, whale: { v: 330, bergs: [1500, 2750, 4000], end: 5600 }, herd: { n: 7, gap: 262, h: 150, w: 176, v: 340, tire: [4.4, 7.2, 10, 12.8, 15.6] },
+});
+ICE.shore = ICE.fall.x + ICE.whale.end + 236; ICE.camp = ICE.shore + 270; // where the ice of the beach begins, and the fire on it
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Ice Age Glacier'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches', 'noFalls', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
+  Object.assign(LV, {
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Ice Age Glacier 2', act: { label: 'hold to pull' },
+    legend: { jump: 'jump', down: 'belly slide', pip: '', bo: '' },
+    theme: { look: { day: 1, dayCol: '#fff0ea', rays: 0.16, bloom: 0.34, vignette: 0.26, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
+    tip: 'One rope, two friends and a glacier that is breaking up. Bring the little mammoth home!',
+    howTo: ['The rope picks up every crystal it touches: one jumps, one stays low.', 'Who drops into a crack hangs on the rope. Hold to pull them out.'],
   });
-  st.split = { t: 0, from, to, nx, ny, a, landed: false,
-    halves: [-1, 1].map(s => ({ x: f.x + s * Gc.FL / 4, y: f.y - Gc.FT / 2, vx: s * 60 + f.v * 0.2, vy: -160, r: f.tilt, vr: s * 3 })) };
-  st.stats.segT[st.k] = G.time - st.segStart;
-  glacierPop(st, f.x, f.y - 90, 'SPLIT!', '#ffffff', 30);
-  Sfx.play('glacierSplit'); rumble(0, 0.5, 0.7, 300); rumble(1, 0.5, 0.7, 300);
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.25);
-  for (let i = 0; i < 20; i++) glacierPart(st, cx + (Math.random() - 0.5) * 30, f.y - 10, (Math.random() - 0.5) * 260, -80 - Math.random() * 220, 0.8, i % 2 ? '#ffffff' : '#9fd8f5', 3 + Math.random() * 4, 600, 'shard');
-}
-function glacierSplitStep(st, dt) {
-  const sp = st.split;
-  sp.t += dt;
-  for (const h of sp.halves) { h.vy += 1300 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.r += h.vr * dt; }
-  if (!sp.landed && sp.t >= 1.05) {
-    sp.landed = true;
-    const ns = st.hop;
-    glacierPop(st, sp.nx, sp.ny - 96, 'Swap! ' + NAMES[ns] + ' steers!', PCOL[ns], 24);
-    Sfx.play('glacierSwap'); rumble(0, 0.1, 0.4, 100); rumble(1, 0.1, 0.4, 100);
-    for (let i = 0; i < 14; i++) glacierPart(st, sp.nx + (Math.random() - 0.5) * GLACIER.FL, sp.ny, (Math.random() - 0.5) * 160, -40 - Math.random() * 100, 0.6, '#ffffff', 3 + Math.random() * 3, 350);
-  }
-  if (sp.t >= GLACIER.splitT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    glacierClear(st); return true;
-  }
-  return false;
-}
-// the finish: into the big snowbank by the mammoth family
-function glacierFinish(st) {
-  const Gc = GLACIER, f = st.f, bx = st.c.finish.x;
-  const soft = f.v <= Gc.slowMax + 10;
-  f.state = 'finish'; f.t = 0;
-  const from = [0, 1].map(id => glacierFeet(st, id));
-  const top = glacierGY(st, 0, bx + 40) - 118;
-  st.fin = { t: 0, soft, from, to: [0, 1].map(id => ({ x: bx + 10 + (id === st.steer ? -26 : 26), y: top + 4 })), bx, cleared: false };
-  st.stats.segT[st.k] = G.time - st.segStart;
-  if (soft) { st.stats.flakes += Gc.softStop; st.stats.softStop = true; }
-  glacierPop(st, bx + 20, top - 150, soft ? 'Gentle stop! +' + Gc.softStop : 'WHUMPF!', soft ? C.gold : '#ffffff', 26);
-  Sfx.play('glacierPoof'); Sfx.play('glacierTrumpet');
-  rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) { const a = -Math.PI * Math.random(), s = 80 + Math.random() * 260; glacierPart(st, bx - 40, glacierGY(st, 0, bx) - 40, Math.cos(a) * s, Math.sin(a) * s, 0.9, '#ffffff', 4 + Math.random() * 5, 400); }
-}
-function glacierFinStep(st, dt) {
-  const f = st.f, fin = st.fin;
-  fin.t += dt;
-  f.v = approach(f.v, 0, 900 * dt); f.x += f.v * dt;
-  if (fin.t >= 1.2 && !fin.toot) { fin.toot = true; Sfx.play('glacierTrumpet'); }
-  if (fin.t >= GLACIER.finT && !fin.cleared) { fin.cleared = true; glacierClear(st); return true; }
-  return false;
-}
-function glacierClear(st) {
-  const bx = st.fin ? st.fin.bx : st.f.x;
-  G.level.goal = { x: bx - st.cam.x, y: glacierGY(st, 0, bx) - 140 - st.cam.y };
-  levelClear();
-}
-function glacierFlakes(st) {
-  const Gc = GLACIER, f = st.f, S = st.stats;
-  const feet = [0, 1].map(id => glacierFeet(st, id)), bodyH = PH * (1 - 0.42 * f.duck);
-  for (const fl of st.c.flakes) {
-    if (fl.got || Math.abs(fl.x - f.x) > 120 || fl.path !== glacierPathAt(st, fl.x)) continue;
-    if (fl.path !== f.path && f.x >= fl.x - 120) {
-      // the other road: never
-      const fk = st.c.forks.find(k => fl.x >= k.x0 && fl.x <= k.x1);
-      if (fk && f.x >= fk.x0) continue;
-    }
-    const fy = glacierGY(st, fl.path, fl.x) - fl.h;
-    for (const fe of feet) {
-      const nx = clamp(fl.x, fe.x - 13, fe.x + 13), ny = clamp(fy, fe.y - bodyH - 6, fe.y);
-      if (Math.hypot(fl.x - nx, fy - ny) > Gc.flakeR) continue;
-      fl.got = true;
-      S.flakes += fl.gold ? Gc.goldVal : 1;
-      st.streak = st.streakT > 0 ? st.streak + 1 : 0; st.streakT = 1.2;
-      if (fl.gold) { S.gold++; glacierPop(st, fl.x, fy - 20, '+' + Gc.goldVal, C.gold, 22); Sfx.play('glacierGold'); rumble(0, 0, 0.3, 80); rumble(1, 0, 0.3, 80); }
-      else Sfx.play('glacierFlake');
-      for (let i = 0; i < (fl.gold ? 14 : 7); i++) { const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 110; glacierPart(st, fl.x, fy, Math.cos(a) * s, Math.sin(a) * s, 0.5, fl.gold ? C.gold : '#ffffff', 2 + Math.random() * 2.5, 80, 'spark'); }
-      break;
-    }
-  }
-}
-// pressing the other job's buttons: a friendly nudge (once in a while)
-function glacierWrong(st, id, steerer) {
-  if (steerer) { st.wrongN[id]++; if (st.wrongN[id] < 2) return; }
-  st.wrongN[id] = 0; st.wrongT[id] = 0;
-  const key = 'wrong' + id, now = G.time;
-  if (st.hinted[key] && now - st.hinted[key] < 9) return;
-  st.hinted[key] = now;
-  if (steerer) glacierHint(st, id, NAMES[st.hop] + ' hops! You steer ' + glacierKey(id, 'lr'));
-  else glacierHint(st, id, NAMES[st.steer] + ' steers! You hop ' + glacierKey(id, 'hop') + ' and duck ' + glacierKey(id, 'duck'));
-}
-// 1-player mode: the computer's own seat gets no key hints or prompts (it knows its job; the person might think the
-// keys were meant for them)
-const glacierQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-function glacierHint(st, id, text, life) { if (glacierQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || GLACIER.hintLife }; }
-function glacierHintOnce(st, key, id, text) { if (st.hinted[key]) return; st.hinted[key] = true; glacierHint(st, id, text); }
-function glacierMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function glacierPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 14) st.pops.shift(); }
-function glacierPart(st, x, y, vx, vy, life, col, size, grav, kind) {
-  if (st.parts.length > 320) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-}
-function glacierCam(st, dt) {
-  const Gc = GLACIER, f = st.f, cam = st.cam;
-  let tx, ty;
-  if (f.state === 'split') { tx = st.split.nx - Gc.leadSlow; ty = st.split.ny - Gc.camY; }
-  else if (f.state === 'finish') { tx = st.fin.bx - 420; ty = glacierGY(st, 0, st.fin.bx) - Gc.camY - 40; }
-  else {
-    const u = clamp((f.v - Gc.vMin) / (Gc.vMax - Gc.vMin), 0, 1);
-    st.lead = approach(st.lead, glacierLerp(Gc.leadSlow, Gc.leadFast, u), dt * 120);
-    tx = f.x - st.lead;
-    ty = (f.state === 'fall' ? glacierGY(st, f.fallGap.path, f.fallGap.x0) : glacierGY(st, f.path, f.x)) - Gc.camY;
-  }
-  cam.x += (tx - cam.x) * Math.min(1, dt * 7);
-  cam.y += (ty - cam.y) * Math.min(1, dt * 5);
-}
-function glacierFx(st, dt) {
-  const Gc = GLACIER, f = st.f;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 6;
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.1);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  if (st.streakT > 0) st.streakT -= dt;
-  if (st.crackT >= 0) st.crackT += dt;
-  if (f.landT > 0) f.landT -= dt;
-  if (f.hopT > 0) f.hopT -= dt;
-  for (const a of st.c.arches[0].concat(st.c.arches[1])) if (a.shake > 0) a.shake -= dt;
-  // snow spray: braking digs in the pole, FAST leaves sparkly streaks
-  if ((f.state === 'slide' || f.state === 'crack') && !f.air && f.v > 20) {
-    st.sprayT -= dt;
-    if (st.sprayT <= 0) {
-      st.sprayT = 0.045;
-      const bx = f.x - Gc.FL / 2, by = f.y;
-      if (f.leanIn < 0 && f.v > Gc.brakeTo + 5) glacierPart(st, bx - 10, by - 2, -40 - Math.random() * 60 + f.v * 0.6, -80 - Math.random() * 90, 0.45, '#ffffff', 3 + Math.random() * 3, 420);
-      else if (f.v >= Gc.fastMin) glacierPart(st, bx + Math.random() * 20, by - 3 - Math.random() * 6, -60, -20 - Math.random() * 30, 0.35, 'rgba(255,255,255,0.9)', 2 + Math.random() * 2, 120);
-      else if (Math.random() < 0.35) glacierPart(st, bx + 6, by - 2, -30, -30 - Math.random() * 30, 0.3, 'rgba(255,255,255,0.8)', 2 + Math.random() * 2, 200);
-    }
-  }
-}
-// copy the floe into the engine players: name tags, bubbles and drawPlayer read p.x / p.y (screen pixels)
-function glacierMirror(st) {
-  const f = st.f, cam = st.cam;
-  for (const p of G.players) {
-    let fe = glacierFeet(st, p.id);
-    if (st.split) fe = glacierArc(st.split.from[p.id], st.split.to[p.id], clamp((st.split.t - 0.12) / 0.93, 0, 1), 120);
-    else if (st.fin) fe = glacierArc(st.fin.from[p.id], st.fin.to[p.id], clamp(st.fin.t / 0.7, 0, 1), 90);
-    p.x = fe.x - cam.x - PW / 2; p.y = fe.y - cam.y - PH; p.vx = f.v; p.vy = f.air ? f.vy : 0;
-    p.alive = true; p.grounded = !f.air; p.face = 1; p.stompSafe = 0;
-    p.stun = f.state === 'slide' && f.spin > 0 ? f.spin : f.state === 'fall' ? 0.5 : 0;
-  }
-}
-function glacierArc(a, b, u, h) {
-  const e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
-  return { x: glacierLerp(a.x, b.x, e), y: glacierLerp(a.y, b.y, u) - h * 4 * u * (1 - u), u };
-}
-
+})();
+Object.assign(Sfx.extra, {
+  iceCrack() { this.noise(0.5, { f: 3200, to: 300, vol: 0.2 }); this.tone(90, 0.7, 'sawtooth', 0.1, 34); this.tone(1900, 0.12, 'triangle', 0.05, 700, 0.03); }, iceBoom() { this.noise(1.6, { f: 700, to: 50, vol: 0.32 }); this.tone(60, 1.3, 'sawtooth', 0.12, 26); }, iceGem(n) { const k = Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n || 0)] / 12); this.tone(880 * k, 0.16, 'sine', 0.07, 890 * k); this.tone(1760 * k, 0.1, 'triangle', 0.025, 1770 * k, 0.02); },
+  iceSlide() { this.noise(0.16, { f: 2600, to: 1500, vol: 0.025 }); }, iceTug() { this.tone(210, 0.18, 'triangle', 0.09, 120); this.noise(0.1, { f: 700, to: 300, vol: 0.08 }); }, icePop() { this.tone(240, 0.26, 'triangle', 0.12, 720); this.noise(0.16, { f: 900, to: 2600, vol: 0.07 }); }, iceTrumpet() { this.tone(330, 0.5, 'sawtooth', 0.07, 520); this.tone(335, 0.6, 'square', 0.03, 540, 0.02); this.tone(500, 0.4, 'sawtooth', 0.05, 300, 0.42); }, iceStomp() { this.tone(74, 0.14, 'sine', 0.12, 40); this.noise(0.08, { f: 300, to: 90, vol: 0.06 }); },
+  iceWhale() { this.tone(150, 1.6, 'sine', 0.12, 330); this.tone(302, 1.4, 'triangle', 0.05, 180, 0.3); }, iceSplash() { this.noise(1.1, { f: 1500, to: 200, vol: 0.28 }); this.tone(110, 0.5, 'sine', 0.12, 46); }, iceSpout() { this.noise(0.8, { f: 1200, to: 4200, vol: 0.1 }); },
+});
 MODES.glacier = {
-  // medal goals (js/medals.js): bonks, and for Gold three quarters of the snowflakes (the soft stop counts too)
-  medals: { bronze: 'Slide down the glacier', goals: [
-    { key: 'bonks', gold: 2, silver: 10, word: 'bonk' },
-    { key: 'flakes', gold: 0.75, more: true, pct: true, word: 'the snowflakes' },
-  ] },
-  medalValues() {
-    const s = G.mst.stats;
-    if (!s) return {};
-    const max = s.maxFlakes.reduce((a, b) => a + (b || 0), 0) + GLACIER.softStop;
-    return { bonks: s.bonks, flakes: max > 0 ? s.flakes / max : 0 };
+  medals: { bronze: 'Everyone home by the fire', goals: [{ key: 'gems', gold: 160, silver: 100, more: true, word: 'crystal' }, { key: 'falls', gold: 3, silver: 7, word: 'fall' }] },
+  medalValues() { return { gems: G.mst.got }; }, stats() { return [['Crystals', G.mst.got + ' of ' + G.mst.gems.length], ['Pulled out', String(G.mst.saves)]]; },
+  setup(st) {
+    GAMES.hide(); const K = ICE.track, F = ICE.fall, H = ICE.herd, W0 = ICE.whale;
+    Object.assign(st, { T: 0, part: 'slide', ch: -1, crack: 0, got: 0, falls: 0, saves: 0, row: 0, rowT: 0, back: -700, gems: [], rocks: K.rocks.map(r => ({ x: r.x, k: r.k, hit: 0 })), drops: K.drops.map(d => ({ x: d.x, t: -1, y: 0 })), end: 0, rope: 0, taut: 0, cave: 0, look: 0 });
+    for (const [x, y] of K.cr) st.gems.push({ x, y, t: 0 }); // on the plain: columns between the backs. They run with the herd
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) st.gems.push({ x: 0, y: -H.h - 44 - j * 32, t: 0, m: i, dx: i < 5 ? -H.gap / 2 + 6 : -H.gap / 2 });
+    for (const [y, a, b] of F.rows) for (let i = 0, n = Math.max(3, Math.round((b - a) / 50)); i <= n; i++) st.gems.push({ x: F.x + a + (b - a) * i / n, y: F.y + y, t: 0 });
+    for (const b of W0.bergs) for (let i = 0; i < 7; i++) st.gems.push({ x: F.x + b - 150 + i * 50, y: ICE.sea - 130 - Math.sin(i / 6 * 3.1416) * 165, t: 0, big: 1 });
+    // the herd waits on its knees in the bowl; the last one goes first
+    st.ms = Array.from({ length: H.n }, (_, i) => ({ i, x: K.herd + 60 + i * H.gap, y: ICE.y(K.herd), top: 74, v: 0, ph: i * 1.9, tired: 0, x0: 0, x1: 0 })); st.run = 0;
+    st.whale = { x: F.x - 700, y: ICE.sea + 420, a: 0, up: 0, vy: 0, go: 0, k: 0, ask: 0, press: [9, 9], leap: 0 };
+    st.h = [0, 1].map(i => ({ id: i, x: 200 + i * -70, y: 500, vx: 0, vy: 0, g: 'ice', run: 0, face: 1, co: 0, buf: 0, belly: 0, tum: 0, hang: 0, pull: 0, stun: 0, rot: 0, ph: 0, hot: 0, s: 0, m: null, safe: 200, up: false })); st.kid = { x: 330, y: 500, vy: 0, air: 0, rot: 0 }; this.cam(st, Infinity);
   },
-  rand: Math.random,
-  GLACIER,
-  compile: glacierCompile, gy: glacierGY, ahead: glacierAhead, key: glacierKey, feet: glacierFeet,
-  setup(st, L) {
-    st.stats = { flakes: 0, gold: 0, maxFlakes: [], bonks: 0, segBonks: [], segT: [], segTitles: [], hops: [0, 0], ducks: [0, 0], smooth: [0, 0],
-      bigHops: 0, pops: 0, helps: 0, forks: [0, 0], softStop: false };
-    glacierRoom(st, L, 0);
+
+  // ----- the ground: ice (none over a crack), the high roads, the backs of the herd, the whale
+  gapAt: x => ICE.track.gaps.find(g => x > g[0] && x < g[1]),
+  top(st, h, x, y0) { // the highest thing at x that is not above y0 (a hero's feet a moment ago): [y, what]
+    let best = [1e9, null]; const K = ICE.track, add = (y, k, m) => { if (y >= y0 - 9 && y < best[0]) best = [y, k, m]; }; if (st.part === 'whale') { const w = st.whale; if (Math.abs(x - w.x) < 215) add(this.whaleTop(w, x), 'whale'); return best; }
+    if (st.part === 'herd') { for (const m of st.ms) if (Math.abs(x - m.x) < ICE.herd.w / 2) add(m.y - m.top, 'back', m); } if (!this.gapAt(x) && !(st.part === 'herd' && st.run && !st.home)) add(ICE.y(x), 'ice'); if (st.part === 'slide') for (const q of K.high) if (x > q.x0 && x < q.x1 && h.dropT <= 0) add(q.y(x), 'high'); return best;
   },
-  room(k, L) { glacierRoom(G.mst, L, k); },
-  step(dt) { glacierStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden for that moment and drawn on the floe
-  // in drawTop instead (tilted and spinning with it)
-  draw() {
-    const st = G.mst;
-    if (!st.f) return;
-    glacierDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.f) return;
-    glacierDrawFront(st);
-  },
-  hud() { const st = G.mst; if (st.f) glacierHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const max = s.maxFlakes.reduce((a, b) => a + (b || 0), 0) + GLACIER.softStop;   // the gentle stop in the snowbank is worth 5 too
-    const out = [
-      { label: 'Snowflakes', value: s.flakes + ' of ' + max },
-      { label: 'Bonks', value: s.bonks },
-      { label: 'Hops & ducks', values: [s.hops[0] + s.ducks[0], s.hops[1] + s.ducks[1]] },
-      { label: 'Smooth steering', values: s.smooth.slice() },
-    ];
-    let best = -1;
-    s.segBonks.forEach((b, k) => { if (s.segT[k] == null) return; if (best < 0 || b < s.segBonks[best] || (b === s.segBonks[best] && s.segT[k] < s.segT[best])) best = k; });
-    if (best >= 0) {
-      const b = s.segBonks[best];
-      out.push('Smoothest stretch: ' + s.segTitles[best] + (b === 0 ? ', not one bonk!' : b === 1 ? ', just 1 bonk' : ', ' + b + ' bonks'));
+  whaleTop: (w, x) => { const u = Math.abs(x - w.x) / 215; return w.y - 74 + 17 * u * u * u + Math.sin(w.a) * (x - w.x); },
+  hurt(st, h, word) { if (h.hang || h.hot > 0) return; h.tum = 0.75; h.hot = 1.4; h.belly = 0; FX.word(word, h.x, h.y - 60, '#ffffff', 24); FX.smoke(h.x, h.y - 16, 8, 'rgba(255,255,255,0.9)', 14); Sfx.play('bonk'); rumble(h.id, 0.6, 0.5, 160); fxShake(0.08); st.row = 0; },
+  // into a crack or off a back: on the rope if the other one still stands, else both start again a little way back
+  drop(st, h) { const o = st.h[1 - h.id]; if (h.hang) return; h.hang = 0.001; h.pull = 0; h.g = null; h.tum = 0; h.belly = 0; if (o.hang) return this.lost(st); Sfx.play('iceTug'); rumble(1 - h.id, 0.7, 0.3, 160); FX.word('Whoa!', h.x, h.y - 40, PCOL[h.id], 26); },
+  lost(st) { st.falls++; G.falls++; Sfx.play('die'); const x = Math.min(...st.h.map(h => h.safe)); st.h.forEach((h, i) => { Object.assign(h, { hang: 0, x: x - i * 60, run: 200, vx: 200, vy: -100, tum: 0, stun: 0, hot: 1.2, g: null, m: null }); if (st.part === 'herd') { const m = this.firm(st); Object.assign(h, { x: m.x + (i ? -30 : 30), y: m.y - m.top - 60, vx: m.v }); } else h.y = ICE.y(h.x) - 40; FX.glint(h.x, h.y - 20); burst(h.x, h.y - 16, 'rgba(255,255,255,0.9)', 10); }); },
+  firm(st) { const L = st.ms.filter(m => !m.tired && m.x > Cam.cx - 400); return L[Math.min(1, L.length - 1)] || st.ms[st.ms.length - 1]; },
+
+  hero(st, h, dt) {
+    const p = G.players[h.id], n = p.input, o = st.h[1 - h.id]; h.hot = Math.max(0, h.hot - dt); h.tum = Math.max(0, h.tum - dt); h.dropT = (h.dropT || 0) - dt; if (p.pendingJump) { h.buf = 0.14; p.pendingJump = false; } else h.buf -= dt; if (h.hang) return this.hang(st, h, o, n, dt);
+    const lean = h.tum ? 0 : (n.right ? 1 : 0) - (n.left ? 1 : 0), walk = st.part === 'herd' || st.part === 'whale' || !st.crack; h.co = h.g ? 0.1 : h.co - dt; if (walk && lean) h.face = lean; else if (!walk) h.face = 1;
+    const base = h.m ? h.m.v : h.g === 'whale' ? st.whale.vx || 0 : 0; h.belly += ((n.down && h.g && !walk && !h.tum ? 1 : 0) - h.belly) * Math.min(1, dt * 16);
+    if (h.g) {
+      let want; if (walk) want = lean * 235; else { const sl = (ICE.y(h.x + 10) - ICE.y(h.x - 10)) / 20; want = 318 + sl * 330 + lean * ICE.lean + h.belly * 55; if (h.tum) want *= 0.62; if (o.hang) want = 0; } h.run += clamp(want - h.run, -(o.hang ? 2600 : walk ? 1700 : 620) * dt, (walk ? 1700 : 420) * dt); h.vx = base + h.run; h.x += h.vx * dt; h.ph += Math.abs(h.run) * dt;
+      const [y, k, m] = this.top(st, h, h.x, h.y - 26), vy = (k ? y - h.y : 0) / dt, free = h.y + h.gv * dt + 0.5 * ICE.G * dt * dt; if (k && (y <= free + 2.5 || k !== 'ice' && k !== 'high')) { h.gv = (k === 'back' || k === 'whale') ? 0 : clamp(vy, -400, 900); h.y = y; h.g = k; h.m = m || null; if (k === 'ice' && !this.gapAt(h.x + 60)) h.safe = h.x; } else { h.vy = clamp(h.gv || 0, -420, 700); h.g = null; h.m = null; }
     }
-    const words = s.bonks === 0 ? 'Cool as ice!' : s.bonks <= 4 ? 'Slick sliding!' : 'Brrr-illiant, you made it together!';
-    out.push(words);
-    return out;
+    if (h.buf > 0 && h.co > 0 && !h.tum && !o.hang && !(h.g === 'whale' && st.whale.leap)) { h.buf = 0; h.co = 0; h.vy = Math.min(0, (h.gv || 0) * 0.35) - ICE.jump * (walk ? 0.98 : 1); h.g = null; h.m = null; h.up = true; h.belly = 0; h.spin = 0; Sfx.play('jump'); FX.dust(h.x, h.y, -1, 4, '#ffffff'); if (st.part === 'whale') st.whale.press[h.id] = 0; }
+    if (!h.g) {
+      if (h.up && !n.jump && h.vy < -160) h.vy *= 0.9; if (h.vy >= 0) h.up = false; h.vy = Math.min(980, h.vy + ICE.G * (n.down && !h.tum ? 1.9 : 1) * dt); if (walk) { const v = this.wind(st, h) + lean * 235; h.vx += clamp(v - h.vx, -1500 * dt, 1500 * dt); } else h.vx = clamp(h.vx + lean * 190 * dt, 120, 640); const y0 = h.y; h.x += h.vx * dt; h.y += h.vy * dt; const [y, k, m] = this.top(st, h, h.x, y0);
+      if (k && h.y >= y && h.vy >= -20) { h.y = y; h.g = k; h.m = m || null; const v = h.vy; h.gv = 0; h.run = walk ? clamp(h.vx - (m ? m.v : k === 'whale' ? st.whale.vx || 0 : 0), -260, 260) : h.vx; if (m) { m.dip = 1; } if (v > 240) { Sfx.play('land'); for (let i = 0; i < 3; i++) FX.dust(h.x - 8 + i * 8, h.y, i - 1, 4, '#ffffff'); } }
+      const g = this.gapAt(h.x); if (g && st.part === 'slide') { const Y1 = ICE.y(g[1]); if (h.x > g[1] - 16 && h.y > Y1 && h.y < Y1 + 42) { h.x = g[1] + 6; h.y = Y1; h.g = 'ice'; h.run = 240; h.gv = 0; FX.word('Phew!', h.x, h.y - 50, '#dff4ff', 20); } else if (h.x > g[1] - 14 && h.y >= Y1 + 42) { h.x = g[1] - 14; h.vx = 0; } else if (h.x < g[0] + 14 && h.y > ICE.y(g[0]) + 20) h.x = g[0] + 14; if (h.y > Y1 + 120) this.drop(st, h); }
+      if (st.part === 'herd' && h.y > ICE.y(h.x) + 4 && st.run) this.drop(st, h); if (st.part === 'whale' && h.y > ICE.sea + 20) { h.y = this.whaleTop(st.whale, st.whale.x) - 80; h.x = st.whale.x; h.vy = -200; FX.splash(h.x, ICE.sea, 2); Sfx.play('iceSpout'); }
+    }
+    if (st.part !== 'slide') return; // what stands on the ice, and what hangs from the roof
+    const tall = h.belly > 0.5 ? ICE.belly : ICE.tall; for (const r of st.rocks) if (Math.abs(r.x - h.x) < 30 && !r.hit) { const top = ICE.y(r.x) - (r.k === 1 ? 44 : 36); if (h.y > top + 9) { r.hit = 0.001; this.hurt(st, h, ['Poff!', 'Boing!', 'Crack!'][r.k]); FX.shards(r.x, top + 10, 14, r.k === 2 ? ['#8fe0f0', '#ffffff'] : ['#ffffff', '#dfeefb'], 300); } }
+    for (const [a, b] of ICE.track.ici) if (h.x > a - 6 && h.x < b + 6 && h.g && tall > 36) this.hurt(st, h, 'Bonk!'); if (h.g && h.belly > 0.5 && Math.random() < dt * 26) FX.dust(h.x - 16, h.y, -1, 2, '#ffffff');
+  },
+  // in the air over the herd or the whale you are carried along with it
+  wind(st, h) { return st.part === 'whale' ? st.whale.vx || 0 : st.run ? ICE.herd.v : 0; },
+  // hanging on the rope: the other one digs in, holds the action, and up you come
+  hang(st, h, o, n, dt) {
+    h.hang += dt; const pulling = G.players[o.id].input.act && !o.hang; if (o.hang) return this.lost(st); h.pull = Math.max(0, h.pull + (pulling ? dt / 0.55 : -dt * 0.6)); if (pulling && G.time % 0.18 < dt) Sfx.play('iceTug');
+    const g = st.part === 'slide' && ICE.track.gaps.find(q => Math.abs((q[0] + q[1]) / 2 - h.x) < 260), side = g ? (o.x < (g[0] + g[1]) / 2 ? 0 : 1) : 0, sw = Math.sin(h.hang * 5) * 16 * Math.max(0.2, 1 - h.hang * 0.3), X = g ? (side ? g[1] - 22 - Math.abs(sw) : g[0] + 22 + Math.abs(sw)) : o.x - 130, Y = g ? ICE.y(g[side]) + 96 - h.pull * 60 : ICE.y(X) + 2; const k = 1 - Math.exp(-dt * 12); h.x += (X - h.x) * k; h.y += (Y - h.y) * k; h.vx = 0; if (st.part === 'herd' && Math.random() < dt * 30) FX.dust(h.x, h.y, -1, 3, '#ffffff');
+    if (h.pull >= 1) { st.saves++; h.hang = 0; h.hot = 1; Sfx.play('icePop'); FX.word('Got you!', h.x, h.y - 60, '#ffe08a', 26); FX.sparks(h.x, h.y - 10, 10, '#dff4ff', null, 0, 260); if (g) { for (const q of [h, o]) { q.run = 330; q.vx = 330; q.gv = 0; } h.x = side ? g[1] + 30 : g[0] - 250; if (!side) { o.x = Math.min(o.x, g[0] - 210); o.y = ICE.y(o.x); o.g = 'ice'; } h.y = ICE.y(h.x) - 30; h.vy = -260; } else { h.x = o.x - 26; h.y = o.y - 40; h.vy = -260; h.vx = this.wind(st, h); } h.g = null; return; }
+    if (h.hang > 4.2) { st.falls++; G.falls++; h.hang = 0; h.hot = 1.2; if (g) { h.x = side ? g[1] + 40 : g[0] - 260; o.x = side ? o.x : Math.min(o.x, g[0] - 200); o.y = side || !o.g ? o.y : ICE.y(o.x); h.y = ICE.y(h.x) - 40; } else { h.x = o.x; h.y = o.y - 50; } h.vy = -120; h.run = h.vx = this.wind(st, h) + 200 * !!g; o.run = Math.max(o.run, 200 * !!g); burst(h.x, h.y - 16, 'rgba(255,255,255,0.9)', 10); }
+  },
+  // the rope: it keeps them together, and what it touches is theirs
+  ropeStep(st, dt) {
+    const [a, b] = st.h, d = Math.hypot(a.x - b.x, a.y - b.y), over = d - ICE.rope; st.taut += (clamp((d - 200) / 100, 0, 1) - st.taut) * Math.min(1, dt * 10); if (over > 0 && !a.hang && !b.hang) { const s = Math.sign(b.x - a.x) || 1, f = Math.min(over * 14, 900) * dt; if (st.part === 'fall') { const q = Math.min(1, over / d); for (const [h, k] of [[a, 1], [b, -1]]) { h.x += (b.x - a.x) * q * 0.5 * k; h.y += (b.y - a.y) * q * 0.5 * k; } } else for (const [h, k] of [[a, s], [b, -s]]) { h.run += k * f; h.vx += k * f; if (over > 60) h.x += k * (over - 60) * 0.5 * Math.min(1, dt * 20); } }
+    for (const q of st.gems) { if (q.t) { q.t += dt; continue; } if (q.m !== undefined) { const m = st.ms[q.m]; if (!m || !st.run || st.part !== 'herd') continue; q.X = m.x + q.dx; q.Y = ICE.y(q.X) + q.y; if (m.tired) continue; } else { q.X = q.x; q.Y = q.y; } if (Math.abs(q.X - a.x) > 400 || Math.abs(q.Y - a.y) > 420) continue; const r = q.big ? 34 : 18; let hit = false; for (const h of st.h) if (!h.hang && Math.abs(q.X - h.x) < r + 8 && q.Y > h.y - 50 - r * 0.6 && q.Y < h.y + r * 0.6) hit = true; if (!hit && !a.hang && !b.hang) { const ux = b.x - a.x, uy = b.y - a.y, l2 = ux * ux + uy * uy || 1, u = clamp(((q.X - a.x) * ux + (q.Y + 18 - a.y) * uy) / l2, 0, 1); hit = Math.hypot(a.x + ux * u - q.X, a.y - 18 + uy * u - q.Y) < r - 2; } if (hit) { q.t = 0.001; st.got++; st.row = st.T - st.rowT < 0.7 ? st.row + 1 : 0; st.rowT = st.T; Sfx.play('iceGem', st.row); FX.glint(q.X, q.Y); if (st.row === 7) FX.word('Sweet!', q.X, q.Y - 30, '#bff4ff', 24); } }
+  },
+
+  step(dt) {
+    const st = G.mst, K = ICE.track, sky = st.part === 'whale' ? 4 : st.part === 'fall' ? 3 : st.cave ? (st.h[0].x > K.mouth + 900 ? 3 : 1) : st.part === 'herd' ? 1 : 0; st.T += dt; st.look += clamp(sky - st.look, -dt / 1.7, dt / 1.7); const [a, b] = st.h, mx = (a.x + b.x) / 2;
+    if (!st.crack && (Math.max(a.x, b.x) > 400 || st.T > 5)) { st.crack = 0.001; Sfx.play('iceCrack'); Sfx.play('iceBoom'); fxShake(0.7); Lumen.flash('#ffffff', 0.3); this.chap(st, 0); for (const h of st.h) { h.run = 260; h.gv = 0; } st.kid.go = 1; } if (st.crack) st.crack += dt;
+    if (st.part === 'slide' && st.crack) { const v = mx - st.back > 1000 ? 520 : 300; st.back = Math.min(st.back + v * dt, Math.min(a.x, b.x) - 130); if (!st.cave && Math.min(a.x, b.x) > K.bowl + 40) { st.part = 'herd'; st.board = 0; this.chap(st, 1); for (const h of st.h) h.run *= 0.3; } if (st.cave && Math.max(a.x, b.x) > K.edge + 36) this.jumpOff(st); }
+    if (st.part === 'herd') this.herdStep(st, dt); if (st.part === 'fall') this.fallStep(st, dt); else if (!st.dive) { for (const h of st.h) this.hero(st, h, dt); } if (st.part === 'whale') this.whaleStep(st, dt);
+    for (const r of st.rocks) if (r.hit) r.hit += dt; for (const d of st.drops) this.icicle(st, d, dt); this.ropeStep(st, dt); this.kidStep(st, dt);
+    st.h.forEach((h, i) => { const p = G.players[i]; GAMES.at(i, h.x, h.y); p.vx = h.vx; p.vy = h.vy; p.grounded = !!h.g; p.alive = true; }); this.cam(st, 5);
+  },
+  chap(st, i) { if (st.ch >= i) return; st.ch = i; HUD.chapter(...ICE.parts[i]); },
+  // an icicle lets go when they come near: it rattles, then drops
+  icicle(st, d, dt) { const x = d.x, near = Math.max(st.h[0].x, st.h[1].x); if (d.t < 0) { if (st.part === 'slide' && near > x - 420) { d.t = 0; Sfx.play('iceCrack'); } return; } if (d.t > 3) return; d.t += dt; if (d.t > 0.75 && !d.done) { d.vy = (d.vy || 0) + 1500 * dt; d.y += d.vy * dt; const gy = ICE.y(x) - this.roof(x) - 70; for (const h of st.h) if (Math.abs(h.x - x) < 24 && this.roof(x) + 70 + d.y > h.y - 46 && this.roof(x) + d.y < h.y) { this.hurt(st, h, 'Bonk!'); d.done = 1; } if (d.y > gy) d.done = 1; if (d.done) { FX.shards(x, this.roof(x) + 70 + d.y, 16, ['#8fe0f0', '#ffffff', '#5fb8e0'], 340); Sfx.play('iceCrack'); fxShake(0.12); } } },
+  // the cave's roof over x
+  roof: x => ICE.y(x) - 330 - Math.sin(x * 0.004) * 40 - Math.sin(x * 0.011) * 16,
+
+  // the herd: they kneel, both climb on, they run. The last one tires and falls back, every few seconds
+  herdStep(st, dt) {
+    const H = ICE.herd, K = ICE.track, L = st.ms; if (!st.run) { const on = st.h.every(h => h.g === 'back'); st.board = on ? st.board + dt : 0; if (st.h.some(h => h.x > L[H.n - 1].x + 160)) for (const h of st.h) h.x = Math.min(h.x, L[H.n - 1].x + 160); if (st.board > 0.3) { st.run = 0.001; st.x0 = L[0].x; Sfx.play('iceTrumpet'); fxShake(0.3); FX.word('Here we go!', L[1].x, L[1].y - 190, '#ffe08a', 28); } for (const m of L) { m.v = 0; m.top += (74 - m.top) * dt * 4; } return; }
+    st.run += dt; const end = K.mouth + 60, lead = L[H.n - 1]; if (!st.home && lead.x > end - 60) { st.home = 0.001; Sfx.play('iceTrumpet'); } if (st.home) st.home += dt;
+    for (const m of L) { const old = m.x; m.top += (H.h - m.top) * dt * 2.4; if (!m.tired && m.i < H.tire.length && st.run > H.tire[m.i]) { m.tired = 0.001; Sfx.play('iceTrumpet'); FX.word('Phew...', m.x, m.y - 190, '#dfe8ff', 20); } if (m.tired) m.tired += dt; const goal = end - 60 - (H.n - 1 - m.i) * 185; let v = H.v * Math.min(1, st.run * 0.9) + Math.cos(st.run * (0.9 + m.i * 0.13) + m.ph) * 34; if (m.tired) v = Math.max(120, H.v - 230 * Math.min(1, m.tired / 1.6)); if (st.home && !m.tired) v = clamp((goal - m.x) * 1.6, 0, H.v); m.v += (v - m.v) * Math.min(1, dt * 5); m.x += m.v * dt; m.gait = (m.gait || 0) + m.v * dt * 0.022; m.dip = Math.max(0, (m.dip || 0) - dt * 4); m.y = ICE.y(m.x) + Math.abs(Math.sin(m.gait)) * -9 + Math.sin(m.dip * 3.14) * 7; if (Math.floor(m.gait / 3.1416) !== Math.floor((m.gait - m.v * dt * 0.022) / 3.1416) && Math.abs(m.x - Cam.cx) < 420) Sfx.play('iceStomp'); m.v2 = (m.x - old) / dt; }
+    st.back = Math.max(st.back, L[0].x - 1100, Math.min(...st.h.map(h => h.x)) - 340); // the plain goes down behind them
+    if (st.home > 0.5) { for (const h of st.h) if (!h.hang && h.x > end - 280 && h.g === 'back' && !st.toss) h.near = 1; if (st.h.every(h => h.g === 'back' && h.m && h.m.i >= 5) || st.home > 9 && st.h.every(h => !h.hang)) { st.part = 'slide'; st.cave = 1; this.chap(st, 2); Sfx.play('iceTrumpet'); FX.word('Off you go!', end, ICE.y(end) - 230, '#ffe08a', 28); st.h.forEach((h, i) => { h.x = end - 40 - i * 80; h.vx = 420; h.vy = -430; h.g = null; h.m = null; h.up = false; h.hang = 0; h.safe = K.mouth + 120; }); st.back = K.mouth - 600; } }
+  },
+
+  // ----- down the ice fall
+  jumpOff(st) { st.part = 'fall'; st.off = 0; this.chap(st, 3); Sfx.play('iceBoom'); fxShake(0.4); st.h.forEach((h, i) => { h.g = null; h.m = null; h.hang = 0; h.tum = 0; h.belly = 0; h.vx = 380; h.vy = -520; }); },
+  fallStep(st, dt) {
+    const F = ICE.fall; st.off += dt; for (const h of st.h) {
+      const p = G.players[h.id], n = p.input, ax = (n.right ? 1 : 0) - (n.left ? 1 : 0), dy = (n.down ? 1 : 0) - (n.jump || n.up ? 1 : 0); p.pendingJump = false; h.stun = Math.max(0, h.stun - dt); h.hot = Math.max(0, h.hot - dt); if (ax) h.face = ax; if (st.off < 0.9) { h.vy += ICE.G * 0.8 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.vx *= Math.exp(-dt * 0.5); continue; }
+      const vy = 640 + dy * 150; h.vy += (vy - h.vy) * Math.min(1, dt * 3.4); h.vx += clamp((h.stun ? 0 : ax * 330) - h.vx, -1500 * dt, 1500 * dt); h.x += h.vx * dt; h.y += h.vy * dt; const X = clamp(h.x, F.x - F.w, F.x + F.w); if (X !== h.x) { h.x = X; h.vx *= -0.3; } h.rot += ((h.vx / 900) - h.rot) * Math.min(1, dt * 6);
+      for (const q of F.iced) { const cx = F.x + q[0], cy = F.y + q[1], w = q[2] * clamp((h.y - cy + 12) / q[3] * 0.8 + 0.2, 0.2, 1); if (h.y > cy - 6 && h.y < cy + q[3] && Math.abs(h.x - cx) < w + 14) { const s = Math.sign(h.x - cx) || 1; if (!h.hot) { this.hurt(st, h, 'Bonk!'); h.tum = 0; h.stun = 0.35; h.vy = 160; } h.x = cx + s * (w + 15); h.vx = s * 260; } }
+    }
+    const [a, b] = st.h, d = b.y - a.y; if (Math.abs(d) > 170) { const s = Math.sign(d); a.y += s * (Math.abs(d) - 170) * 0.5 * Math.min(1, dt * 14); b.y -= s * (Math.abs(d) - 170) * 0.5 * Math.min(1, dt * 14); }
+    if (st.off % 2.4 < dt) Sfx.play('iceSlide'); if (Math.max(a.y, b.y) > ICE.sea + 8) { st.part = 'whale'; st.dive = 0.001; Sfx.play('iceSplash'); fxShake(0.5); Lumen.flash('#bfe8ff', 0.4); for (const h of st.h) { FX.splash(h.x, ICE.sea, 4); h.vy = 420; h.g = null; h.stun = 0; h.rot = 0; } st.whale.x = (a.x + b.x) / 2; st.whale.y = ICE.sea + 560; }
+  },
+
+  // ----- the whale: up from below, along the sea; when both jump together, it jumps
+  whaleStep(st, dt) {
+    const w = st.whale, S = ICE.sea, F = ICE.fall, W0 = ICE.whale; w.press[0] += dt; w.press[1] += dt;
+    if (st.dive) { st.dive += dt; if (st.dive < 1.5) { for (const h of st.h) { h.g = null; h.vy = 0; h.y = Math.min(S + 330, h.y) + Math.sin(st.dive * 5 + h.id) * 0.3; h.y += (S + 230 - h.y) * dt * 2.2; h.x += (w.x + (h.id ? -56 : 56) - h.x) * dt * 6; } w.y += (S + 330 - w.y) * dt * 2; if (st.dive > 0.7 && !st.sang) { st.sang = 1; Sfx.play('iceWhale'); } } else { w.y += (S + 34 - w.y) * dt * 4.5; st.h.forEach(h => { h.g = 'whale'; h.y = this.whaleTop(w, h.x); h.run = 0; }); if (w.y < S + 60) { st.dive = 0; w.go = 0.001; this.chap(st, 4); Sfx.play('iceSplash'); Sfx.play('iceSpout'); FX.splash(w.x - 160, S, 5); FX.splash(w.x + 180, S, 5); st.h.forEach(h => { h.g = null; h.vy = -420; h.vx = 0; }); } } return; }
+    w.go += dt; const X = w.x - F.x, end = X > W0.end - 700; w.vx = (w.vx || 0) + ((end ? Math.max(0, (W0.end - X) * 0.9) : W0.v) - (w.vx || 0)) * Math.min(1, dt * 1.6); w.x += w.vx * dt; const next = W0.bergs.find(b => b > X + 60), d = next ? next - X : 9999; st.next = d < 620 && !w.leap ? next : 0;
+    if (w.leap) { w.leap += dt; w.vy += 900 * dt; w.y += w.vy * dt; w.a = clamp(w.vy / 900, -0.5, 0.55); if (w.y > S + 34 && w.vy > 0) { w.leap = 0; w.y = S + 70; w.vy = 0; Sfx.play('iceSplash'); fxShake(0.4); FX.splash(w.x - 170, S, 5); FX.splash(w.x + 180, S, 6); FX.word('SPLASH!', w.x, S - 170, '#dff4ff', 34); } }
+    else { w.a += (Math.sin(w.go * 1.3) * 0.035 - w.a) * dt * 4; w.y += (S + 34 + Math.sin(w.go * 1.7) * 9 - w.y) * dt * 4; if (st.next && !w.arm && d < 600 && d > 120 && w.press[0] < 0.4 && w.press[1] < 0.4) { w.arm = next; Sfx.play('iceWhale'); FX.word('TOGETHER!', w.x, S - 210, '#ffe08a', 34); Cam.punch(0.04); } if (w.arm && d < 238) { w.leap = 0.001; w.vy = -640; w.did = next; w.arm = 0; Sfx.play('iceSplash'); FX.splash(w.x + 60, S, 5); fxShake(0.25); st.leaps = (st.leaps || 0) + 1; for (const h of st.h) { h.g = 'whale'; h.run *= 0.3; h.y = this.whaleTop(w, h.x); } } else if (next && d < 190 && w.did !== next) { w.did = next; w.bump = 1; Sfx.play('iceCrack'); fxShake(0.35); FX.shards(F.x + next - 60, S - 60, 26, ['#ffffff', '#bfe8ff', '#7fc4e8'], 420); FX.word('Crunch!', F.x + next - 60, S - 120, '#ffffff', 28); (st.broke = st.broke || {})[next] = 1; for (const h of st.h) if (h.g) { h.vy = -260; h.g = null; } w.vx *= 0.35; } }
+    if (end && w.vx < 40 && !st.end) { st.end = 0.001; Sfx.play('iceTrumpet'); Sfx.play('iceWhale'); for (let i = 0; i < 4; i++) confetti(w.x + i * 120, S - 300); } if (st.end) { st.end += dt; if (st.end % 0.9 < dt) confetti(w.x + 100 + Math.random() * 400, S - 320); st.h.forEach((h, i) => { const u = clamp((st.end - 0.5 - i * 0.18) / 0.95, 0, 1), X1 = ICE.camp + (i ? -72 : 78), Y1 = S - 41; if (u > 0 && !h.x0) { h.x0 = h.x; h.y0 = h.y; Sfx.play('jump'); } if (h.x0) { h.x = h.x0 + (X1 - h.x0) * u; h.y = h.y0 + (Y1 - h.y0) * u - Math.sin(u * 3.1416) * 130; h.g = u < 1 ? null : 'camp'; h.vx = h.run = 0; h.vy = 0; h.face = i ? 1 : -1; if (u >= 1 && !h.home) { h.home = 1; Sfx.play('land'); FX.smoke(h.x, h.y, 6, 'rgba(255,255,255,0.9)', 12); } } }); if (st.end > 4.6 && G.mode === 'play') levelClear(); }
+  },
+  // the little mammoth: in front of them on its tummy, with its own people on the plain, and at the fire
+  kidStep(st, dt) { const k = st.kid, lead = Math.max(st.h[0].x, st.h[1].x); if (!k.go) return; if (st.part === 'slide' && !st.cave) { const x0 = k.x; k.x += (lead + 215 + Math.max(st.h[0].vx, st.h[1].vx) * 0.4 - k.x) * Math.min(1, dt * 2.5); if (k.x < x0) k.x = x0; k.x = Math.min(k.x, ICE.track.herd + 20); const g = this.gapAt(k.x + 50); if (g && !k.air) { k.air = 1; k.vy = -470; } } else if (st.part === 'herd') k.x = st.run ? st.ms[ICE.herd.n - 1].x + 190 : k.x + (ICE.track.herd + 60 + ICE.herd.n * ICE.herd.gap - k.x) * dt; const y = ICE.y(k.x); if (k.air) { k.vy += 1400 * dt; k.y += k.vy * dt; if (k.y >= y && !this.gapAt(k.x)) { k.y = y; k.air = 0; FX.dust(k.x, y, 0, 5, '#ffffff'); } } else k.y = y; },
+
+  cam(st, k) {
+    const [a, b] = st.h, x = (a.x + b.x) / 2, K = ICE.track, F = ICE.fall, gy = h => (h.g || h.hang || k === Infinity ? h.y : Math.min(h.y + 60, h.cy === undefined ? h.y : h.cy)); for (const h of st.h) if (h.g && !h.hang) h.cy = h.y; else if (h.hang) h.cy = ICE.y(h.x); const y = (Math.min(a.y, gy(a)) + Math.min(b.y, gy(b))) / 2, d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * 1.5); Cam.box = { x: 0, y: -400, w: ICE.shore + 1400, h: ICE.sea + 1400 };
+    if (st.part === 'whale') { if (st.dive) return GAMES.look(st.whale.x, ICE.sea + (st.dive < 1.5 ? 210 : 0), 1, 3); const w = st.whale; return GAMES.look(st.end ? ICE.camp - 60 : w.x + 150, Math.min(ICE.sea - 110, w.y - 190), st.end ? 1 : 0.8, st.end ? 2 : 4); }
+    if (st.part === 'fall') return GAMES.look(F.x + (x - F.x) * 0.35, (a.y + b.y) / 2 + (st.off < 0.9 ? 60 : 190), 0.86, st.off < 1.2 ? 3 : 9); if (st.part === 'herd') { const m = st.run ? 90 : 160; return GAMES.look(x + m, ICE.y(x) - 128, st.run ? 0.86 : 0.9, 3.5); }
+    const v = Math.max(a.vx, b.vx, 0); GAMES.look(x + 90 + v * 0.28, y + (st.crack ? 34 : -70), clamp(W / (d + 780), 0.72, st.cave ? 1.08 : st.crack ? 1.02 : 1.25), 6);
+  },
+  idle(dt) { const st = G.mst; if (!st.h) return; st.T += dt; if (st.end) { st.end += dt; } this.cam(st, 4); },
+};
+// ----- the painters. 0, 0 is the foot (or the left end) of each
+const ICEPart = {
+  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
+  poly(c, p, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); },
+  dot(c, x, y, r, col) { c.fillStyle = col; circleOn(c, x, y, r); c.fill(); },
+  oval(c, x, y, a, b, col, r = 0) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, r, 0, 6.3); c.fill(); },
+  // a body of long wool: a shape, then rows of locks that follow its lower edge
+  wool(c, path, x0, x1, y0, y1, cols, seed, len = 26) {
+    const R = Brush.rng(seed); c.save(); path(); c.fillStyle = this.g(c, 0, y0, 0, y1, cols[0], cols[1], cols[2]); c.fill(); c.clip(); c.lineCap = 'round'; for (let i = 0; i < (x1 - x0) * (y1 - y0) / 95; i++) { const x = R(x0, x1), y = R(y0, y1), k = (y - y0) / (y1 - y0), l = R(0.5, 1) * len; c.strokeStyle = Brush.a(R() < 0.45 ? cols[3] : cols[2], R(0.16, 0.5)); c.lineWidth = R(1.6, 4); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - l * 0.3, y + l * 0.5, x - l * (0.5 - k * 0.3), y + l); c.stroke(); } c.restore();
+  },
+  fringe(c, x0, x1, f, len, cols, seed) { const R = Brush.rng(seed); for (let r = 0; r < 3; r++) for (let x = x0; x < x1; x += R(3, 6.5)) { const l = len * R(0.75, 1.25) * (1 - r * 0.2), y = f(x) - l * R(0.55, 0.9) + (2 - r) * 3, w = R(2.6, 4.6), d = -l * R(0.05, 0.22); c.fillStyle = cols[(r + (R() < 0.3 ? 1 : 0)) % cols.length]; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w, y + l * 0.6, x + d, y + l * 1.2); c.quadraticCurveTo(x - w, y + l * 0.6, x, y); c.fill(); } },
+  MAM: ['#a8704a', '#7c4a36', '#4c2a2c', '#d9a06c'], KID: ['#d09262', '#a86a46', '#7a4636', '#f2c493'],
+  // a mammoth without legs, trunk and tail: its back is flat enough to stand on, 0, 0 is the middle of the back. Looks right
+  mammoth(c, C2, seed) {
+    const [a, b, d, lt] = C2, body = () => { c.beginPath(); c.moveTo(-104, 34); c.bezierCurveTo(-104, 2, -84, -1, -58, 0); c.lineTo(40, 0); c.bezierCurveTo(56, -4, 62, -26, 88, -27); c.bezierCurveTo(118, -26, 128, 0, 126, 30); c.bezierCurveTo(124, 58, 104, 74, 84, 78); c.quadraticCurveTo(40, 98, -20, 94); c.quadraticCurveTo(-92, 92, -104, 34); c.closePath(); };
+    this.wool(c, body, -106, 130, -28, 98, [a, b, d, lt], seed, 28); this.fringe(c, -96, 84, x => 86 - Math.pow((x + 6) / 100, 2) * 26, 32, [d, Brush.mix(d, b, 0.5), b], seed + 1);
+    this.oval(c, 58, 24, 17, 24, Brush.dark(b, 0.12), 0.25); this.oval(c, 60, 24, 11, 17, '#c98a78', 0.25); this.fringe(c, 46, 74, () => 38, 14, [d, b], seed + 5); // the ear
+    c.save(); body(); c.clip(); const g = this.g(c, 0, -28, 0, 22, 'rgba(255,232,196,0.55)', 'rgba(255,232,196,0)'); c.fillStyle = g; c.fillRect(-110, -30, 240, 54); c.restore(); const Q = Brush.rng(seed + 6); for (let i = 0; i < 26; i++) { const x = 88 + Q(-17, 17), k = (x - 88) / 17, l = Q(13, 24); c.fillStyle = [b, a, Brush.mix(a, C2[3], 0.5)][i % 3]; c.beginPath(); c.moveTo(x - 4, -22 + Math.abs(k) * 5); c.quadraticCurveTo(x - 3 - k * 2, -28 - l * 0.5, x + k * 11 - 6, -24 - l + Math.abs(k) * 8); c.quadraticCurveTo(x + 5, -26 - l * 0.3, x + 5, -20 + Math.abs(k) * 5); c.fill(); }
+    this.oval(c, 98, 16, 5.4, 6.4, '#fff6ea'); this.dot(c, 100, 17, 3.6, '#2a1c28'); this.dot(c, 101.4, 15.4, 1.3, '#ffffff'); c.strokeStyle = d; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(91, 7); c.quadraticCurveTo(98, 4, 105, 8); c.stroke(); this.oval(c, 96, 32, 7, 4, 'rgba(240,140,110,0.35)');
+  },
+  tusk(c) { for (const [w, col] of [[13, '#b89a80'], [10, '#fbeed6'], [4, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, w === 4 ? -3 : 0); c.bezierCurveTo(8, 42, 54, 52, 66, 12); c.stroke(); } },
+  // live: a trunk from (x, y) that swings by a (-1..1), up lifts it
+  trunk(x, y, a, up, C2, k = 1) { ctx.lineCap = 'round'; let q = 1.45 - up * 1.9, px = x, py = y; for (let i = 0; i < 9; i++) { q += (i < 5 ? 0.02 : 0.24) * (1 - up * 2.2) + a * 0.1; const nx = px + Math.cos(q) * 11.5 * k, ny = py + Math.sin(q) * 11.5 * k, w = (25 - i * 1.75) * k; ctx.strokeStyle = C2[2]; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); ctx.strokeStyle = i & 1 ? C2[1] : Brush.mix(C2[1], C2[0], 0.22); ctx.lineWidth = w - 5 * k; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); px = nx; py = ny; } },
+  leg(c, C2) { const [, b, d] = C2; this.poly(c, [-17, -6, 17, -6, 14, 60, -14, 60], this.g(c, -16, 0, 16, 0, d, b, d)); this.fringe(c, -14, 15, () => 34, 20, [d, b], 4); this.oval(c, 1, 60, 17, 7, d); for (const x of [-9, 0, 9]) this.oval(c, x + 2, 62, 3.6, 3, '#d9c2a8'); },
+  // the ice under everything: a texture 1200 px wide that is cut in thin slices along the height line
+  body(c, w, h, k) {
+    const [t0, t1, t2, t3] = k ? ['#58b4d0', '#2c78a4', '#1c447a', '#121c44'] : ['#d4f2f6', '#7cc2dc', '#3f7fb8', '#22397c'], R = Brush.rng(5 + k), wrap = (x, half, f) => Brush.wrap(w, x, half, f); c.fillStyle = this.g(c, 0, 0, 0, h * 0.86, t0, t1, t2, t3); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16; i++) { const x = R(0, w), q = R(16, 70), l = R(180, 520); wrap(x, 260, X => { c.fillStyle = this.g(c, 0, 0, 0, l, 'rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'); c.beginPath(); c.moveTo(X, 0); c.lineTo(X + q, 0); c.lineTo(X + q * 0.7 - l * 0.3, l); c.lineTo(X - q * 0.5 - l * 0.3, l); c.fill(); }); } // light that comes in from above
+    for (let i = 0; i < 7; i++) { const y = 70 + i * 74 + R(-14, 14), a = R(6, 15), ph = R(0, 6), f = R.int(1, 3) * 6.283 / w, hh = R(12, 30), F = x => y + Math.sin(x * f + ph) * a + Math.sin(x * f * 3 + ph * 2) * a * 0.3; c.fillStyle = Brush.a(i & 1 ? '#ffffff' : '#132460', i & 1 ? 0.1 : 0.14); c.beginPath(); for (let x = 0; x <= w; x += 10) c.lineTo(x, F(x)); for (let x = w; x >= 0; x -= 10) c.lineTo(x, F(x) + hh * (0.7 + 0.3 * Math.sin(x * f * 2 + ph))); c.fill(); c.strokeStyle = Brush.a('#ffffff', i & 1 ? 0.24 : 0.1); c.lineWidth = 1.6; c.beginPath(); for (let x = 0; x <= w; x += 10) c.lineTo(x, F(x)); c.stroke(); }
+    for (let i = 0; i < 20; i++) { const x = R(0, w), y = R(40, h * 0.72), l = R(50, 170), a = R(-0.5, 0.5) + (R() < 0.5 ? 0.9 : -0.9), dx = Math.cos(a) * l, dy = Math.sin(a) * l, d = R(16, 60); wrap(x, 200, X => { c.fillStyle = this.g(c, X, 0, X + d, 0, 'rgba(255,255,255,0.26)', 'rgba(255,255,255,0)'); c.beginPath(); c.moveTo(X, y); c.lineTo(X + dx, y + dy); c.lineTo(X + dx * 0.8 + d, y + dy * 0.9); c.lineTo(X + d * 0.7, y + dy * 0.1 + 8); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(X, y); c.lineTo(X + dx, y + dy); c.stroke(); }); } // planes where it broke once
+    for (let i = 0; i < 15; i++) { const x = R(0, w), y = R(10, 160), s = R.int(1, 9999); wrap(x, 150, X => { const Q = Brush.rng(s); const go = (x, y, a, n, lw) => { c.strokeStyle = `rgba(255,255,255,${0.2 + lw * 0.16})`; c.lineWidth = lw; c.beginPath(); c.moveTo(x, y); const K = []; for (let j = 0; j < n; j++) { x += Math.cos(a) * Q(9, 22); y += Math.sin(a) * Q(9, 22); a += Q(-0.6, 0.6); c.lineTo(x, y); K.push([x, y, a]); } c.stroke(); if (lw > 1) for (const [x, y, a] of K) if (Q() < 0.34) go(x, y, a + (Q() < 0.5 ? 0.9 : -0.9), 4, lw * 0.6); }; go(X, y, Q(1, 2.1), 9, 2.4); }); }
+    for (let i = 0; i < 11; i++) { const x = R(0, w), y = R(150, h * 0.76), n = R.int(6, 14); wrap(x, 30, X => { const Q = Brush.rng(i + 40); for (let j = 0; j < n; j++) { const r = Q(1.4, 5.4), bx = X + Q(-9, 9), by = y - j * 13 + Q(-4, 4); this.dot(c, bx, by, r, 'rgba(255,255,255,0.22)'); c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1; circleOn(c, bx, by, r); c.stroke(); } }); }
+    // what the ice kept: shells, a fish, a fern, bones, a tusk
+    const col = k ? 'rgba(160,232,246,0.5)' : 'rgba(40,84,150,0.34)', L = [0, 1, 2, 3, 4, 0, 1, 2]; L.forEach((kind, i) => { const x = (i + R(0.25, 0.75)) * w / L.length, y = R(110, 330), a = R(-0.6, 0.6), s = R(0.8, 1.35); wrap(x, 60, X => { c.save(); c.translate(X, y); c.rotate(a); c.scale(s, s); c.strokeStyle = c.fillStyle = col; c.lineWidth = 3; c.lineCap = 'round'; if (kind === 0) { c.beginPath(); for (let j = 0; j < 46; j++) { const q = j * 0.33, r = 2 + j * 0.5; c.lineTo(Math.cos(q) * r, Math.sin(q) * r); } c.stroke(); for (let j = 0; j < 17; j++) { const q = j * 0.37; c.lineWidth = 1.6; c.beginPath(); c.moveTo(Math.cos(q) * 15, Math.sin(q) * 15); c.lineTo(Math.cos(q + 0.1) * 24, Math.sin(q + 0.1) * 24); c.stroke(); } }
+      else if (kind === 1) { c.beginPath(); c.moveTo(-34, 0); c.lineTo(30, 0); c.stroke(); for (let j = 0; j < 8; j++) { const q = 13 - Math.abs(j - 3) * 2; c.beginPath(); c.moveTo(-20 + j * 6, -q); c.quadraticCurveTo(-13 + j * 6, 0, -20 + j * 6, q); c.stroke(); } c.beginPath(); c.ellipse(-34, 0, 12, 9, 0, 0, 6.3); c.stroke(); this.dot(c, -37, -2, 2.4, col); this.poly(c, [28, 0, 44, -13, 40, 0, 44, 13], col); } else if (kind === 2) { c.beginPath(); c.moveTo(-40, 12); c.quadraticCurveTo(0, 10, 42, -16); c.stroke(); for (let j = 0; j < 10; j++) { const u = j / 10, px = -34 + u * 74, py = 12 - u * u * 26, l = 20 * (1 - u) + 5; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + l * 0.5, py + s * l * 0.4, px + l * 0.7, py + s * l); c.stroke(); } } } else if (kind === 3) { c.lineWidth = 8; c.beginPath(); c.moveTo(-24, 0); c.lineTo(24, 0); c.stroke(); for (const [x, y] of [[-27, -5], [-27, 5], [27, -5], [27, 5]]) this.dot(c, x, y, 7, col); } else { c.lineWidth = 11; c.beginPath(); c.moveTo(-40, -16); c.quadraticCurveTo(-10, 34, 44, 6); c.stroke(); } c.restore(); }); });
+  },
+  fossil(c, k) { // who sleeps in the ice: 0 a great fish, 1 a sabre-tooth, 2 a long-necked skeleton
+    c.lineCap = c.lineJoin = 'round'; const q = '#1b4a88', q2 = '#2a62a4'; if (k === 0) { c.fillStyle = q; c.beginPath(); c.moveTo(-96, 2); c.quadraticCurveTo(-40, -48, 46, -14); c.lineTo(96, -44); c.quadraticCurveTo(80, 0, 98, 38); c.lineTo(48, 12); c.quadraticCurveTo(-34, 46, -96, 2); c.fill(); this.poly(c, [-24, -30, 18, -62, 22, -22], q); this.poly(c, [-20, 22, 8, 50, 14, 16], q); for (let r = 0; r < 3; r++) for (let i = 0; i < 9 - r; i++) { c.strokeStyle = q2; c.lineWidth = 2.6; c.beginPath(); c.arc(-34 + i * 11 + r * 3, -9 + r * 9, 7, -1.2, 1.2); c.stroke(); } this.dot(c, -66, -6, 7, '#bff2fa'); this.dot(c, -67, -6, 3, q); c.strokeStyle = '#bff2fa'; c.lineWidth = 2; c.beginPath(); c.moveTo(-94, 6); c.lineTo(-74, 10); c.stroke(); }
+    else if (k === 1) { c.fillStyle = q; c.beginPath(); c.moveTo(-74, -12); c.bezierCurveTo(-50, -44, -10, -20, 22, -38); c.bezierCurveTo(40, -48, 54, -44, 62, -40); c.lineTo(66, -60); c.lineTo(78, -48); c.lineTo(92, -50); c.lineTo(98, -64); c.lineTo(108, -40); c.quadraticCurveTo(128, -30, 122, -16); c.quadraticCurveTo(110, -2, 88, -6); c.quadraticCurveTo(70, 16, 60, 18); c.lineTo(66, 42); c.lineTo(84, 60); c.lineTo(80, 68); c.lineTo(58, 66); c.lineTo(40, 36); c.lineTo(30, 24); c.quadraticCurveTo(0, 34, -26, 18); c.lineTo(-44, 38); c.lineTo(-36, 62); c.lineTo(-42, 68); c.lineTo(-62, 66); c.lineTo(-66, 36); c.lineTo(-62, 12); c.quadraticCurveTo(-84, 6, -74, -12); c.fill(); c.strokeStyle = q; c.lineWidth = 9; c.beginPath(); c.moveTo(-70, -8); c.bezierCurveTo(-104, -6, -96, -44, -122, -42); c.stroke(); c.strokeStyle = q2; c.lineWidth = 5; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-50 + i * 15, -24 - i * 1.4); c.lineTo(-46 + i * 15, -6); c.stroke(); } for (const x of [98, 112]) this.poly(c, [x - 4, -10, x + 4, -10, x + 1, 16], '#d8f8fc'); this.dot(c, 102, -28, 5, '#bff2fa'); this.dot(c, 103, -28, 2.2, q); }
+    else { const q = '#a8e4f2'; c.strokeStyle = q; c.lineWidth = 8; c.beginPath(); c.moveTo(-180, 26); c.bezierCurveTo(-90, -10, -60, -30, 0, -26); c.bezierCurveTo(50, -24, 80, -70, 130, -104); c.stroke(); for (let i = 0; i < 9; i++) { c.lineWidth = 5; c.beginPath(); c.moveTo(-58 + i * 13, -27); c.quadraticCurveTo(-66 + i * 13, 10, -48 + i * 12, 34 - Math.abs(i - 4) * 4); c.stroke(); } for (let i = 0; i < 20; i++) { const u = i / 19; this.dot(c, -170 + u * 170, 23 - Math.sin(u * 1.57) * 50, 5.4, q); } c.fillStyle = q; c.beginPath(); c.moveTo(122, -112); c.quadraticCurveTo(140, -128, 156, -118); c.lineTo(180, -104); c.lineTo(150, -98); c.quadraticCurveTo(130, -94, 122, -112); c.fill(); this.dot(c, 146, -113, 4.4, '#1b4a88'); for (const [x, d] of [[-50, 0], [-34, 10], [40, 0], [56, 8]]) { c.lineWidth = 9; c.beginPath(); c.moveTo(x, -14); c.lineTo(x - 10 + d, 36); c.lineTo(x + 4 + d, 82); c.lineTo(x + 16 + d, 84); c.stroke(); } }
+  },
+  gem(c, col) { const s = 13; for (const [r, a] of [[24, 0.24], [17, 0.3]]) { const g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, Brush.a(col, a * 2)); g.addColorStop(1, Brush.a(col, 0)); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); } this.poly(c, [0, -s, s * 0.6, -s * 0.4, s * 0.6, s * 0.45, 0, s, -s * 0.6, s * 0.45, -s * 0.6, -s * 0.4], Brush.mix(col, '#12306a', 0.25)); this.poly(c, [0, -s, s * 0.6, -s * 0.4, 0, -s * 0.15, -s * 0.6, -s * 0.4], '#ffffff'); this.poly(c, [-s * 0.6, -s * 0.4, 0, -s * 0.15, 0, s, -s * 0.6, s * 0.45], Brush.mix(col, '#ffffff', 0.45)); this.poly(c, [s * 0.6, -s * 0.4, 0, -s * 0.15, 0, s, s * 0.6, s * 0.45], col); },
+  icicle(c, w, h, k) { const [a, b, d] = k ? ['#8fe6f4', '#4aa6cc', '#eafcff'] : ['#dff6fa', '#8fcbe2', '#ffffff']; c.fillStyle = this.g(c, -w / 2, 0, w / 2, 0, b, a, d, b); c.beginPath(); c.moveTo(-w / 2, 0); c.quadraticCurveTo(-w * 0.2, h * 0.5, 0, h); c.quadraticCurveTo(w * 0.24, h * 0.45, w / 2, 0); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-w * 0.16, 3); c.quadraticCurveTo(-w * 0.06, h * 0.5, 0, h * 0.86); c.stroke(); },
+  cluster(c, s, col, seed) { const R = Brush.rng(seed); for (let i = 0; i < 7; i++) { const a = -1.571 + (i - 3) * 0.27 + R(-0.08, 0.08), l = s * R(0.55, 1) * (1 - Math.abs(i - 3) * 0.12), w = s * R(0.13, 0.2); c.save(); c.translate((i - 3) * s * 0.11, 2); c.rotate(a + 1.571); this.poly(c, [-w, 0, -w, -l * 0.8, 0, -l, 0, 0], Brush.mix(col, '#ffffff', 0.5)); this.poly(c, [w, 0, w, -l * 0.8, 0, -l, 0, 0], Brush.mix(col, '#10245c', 0.18)); this.poly(c, [-w, -l * 0.8, 0, -l, w, -l * 0.8, 0, -l * 0.7], '#ffffff'); c.restore(); } },
+  mound(c) { c.fillStyle = this.g(c, 0, -44, 0, 0, '#ffffff', '#d5e2f6', '#a5b8e2'); c.beginPath(); c.moveTo(-46, 4); c.bezierCurveTo(-38, -26, -18, -46, 4, -42); c.bezierCurveTo(28, -40, 34, -16, 48, 4); c.fill(); this.oval(c, -8, -30, 13, 6, '#ffffff', -0.4); this.poly(c, [14, -8, 24, -30, 32, -6], '#9fd4e8'); this.poly(c, [24, -30, 32, -6, 25, -6], '#6fb0d4'); },
+  rhino(c) { // a woolly rhino, fast asleep in the snow
+    const [a, b, d, l] = ['#8f6a58', '#6a4a48', '#422c38', '#c09a7c'], p = () => { c.beginPath(); c.moveTo(-50, 2); c.bezierCurveTo(-58, -34, -30, -48, 0, -46); c.bezierCurveTo(24, -46, 34, -30, 54, -20); c.quadraticCurveTo(66, -10, 58, 2); c.closePath(); }; this.wool(c, p, -56, 64, -48, 4, [a, b, d, l], 9, 13); this.fringe(c, -50, 36, () => 2, 10, [d, b], 12); this.poly(c, [50, -18, 66, -38, 60, -12], '#f0e2cc'); this.poly(c, [40, -26, 48, -38, 50, -22], '#f0e2cc'); this.oval(c, 20, -40, 6, 9, b, 0.4); c.strokeStyle = '#2a1c28'; c.lineWidth = 2; c.beginPath(); c.arc(42, -14, 4, 0.2, 2.9); c.stroke(); this.oval(c, -16, -42, 24, 6, '#ffffff', -0.1); this.oval(c, 8, -45, 10, 4, '#ffffff');
+  },
+  // a tower in the ice fall: w half its width at the foot, h high, 0, 0 the middle of its top
+  tower(c, w, h, seed) {
+    const R = Brush.rng(seed), L = [], N = 7; for (let i = 0; i <= N; i++) { const u = i / N, q = clamp(u * 0.8 / 0.8 * 1 + 0.2, 0.2, 1); L.push([-w * q * R(0.92, 1.03), u * h]); } const Q = []; for (let i = N; i >= 0; i--) { const u = i / N; Q.push([w * clamp(u + 0.2, 0.2, 1) * R(0.92, 1.03), u * h]); } const all = [...L, ...Q, [0, -16]]; c.beginPath(); for (const p of all) c.lineTo(p[0], p[1]); c.closePath(); c.fillStyle = this.g(c, -w, 0, w, 0, '#4f93c4', '#a4dcec', '#e6fafc', '#7ab8dc', '#3f78b4'); c.fill(); c.save(); c.clip(); for (let i = 0; i < 26; i++) { const x = R(-w, w), y = R(-10, h), r = R(20, 70); c.fillStyle = Brush.a(R() < 0.5 ? '#ffffff' : '#2c5fa4', R(0.08, 0.24)); c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * R(0.2, 0.6), y + r * 0.2); c.lineTo(x - r * 0.1, y + r); c.lineTo(x - r * R(0.2, 0.5), y); c.closePath(); c.fill(); } c.fillStyle = this.g(c, 0, h * 0.4, 0, h, 'rgba(30,40,110,0)', 'rgba(36,30,96,0.65)'); c.fillRect(-w - 9, 0, w * 2 + 18, h); c.restore();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-w * 0.42, 34); c.quadraticCurveTo(-w * 0.2, -14, 0, -20); c.quadraticCurveTo(w * 0.2, -14, w * 0.42, 34); c.quadraticCurveTo(w * 0.2, 16, 0, 26); c.quadraticCurveTo(-w * 0.2, 16, -w * 0.42, 34); c.fill(); for (let i = 0; i < 5; i++) { c.save(); c.translate(-w * 0.86 + i * w * 0.42, h - 6); this.icicle(c, w * 0.26, R(40, 90), 0); c.restore(); }
+  },
+  whale(c) { // 0, 0 is where the feet stand in the middle; it looks right
+    const top = () => { c.beginPath(); c.moveTo(-300, 40); c.bezierCurveTo(-230, 10, -160, 2, 0, 0); c.bezierCurveTo(120, 0, 230, 14, 282, 60); c.bezierCurveTo(300, 84, 290, 108, 262, 122); c.bezierCurveTo(150, 170, -40, 176, -160, 118); c.bezierCurveTo(-220, 88, -270, 66, -300, 40); c.closePath(); }; top(); c.fillStyle = this.g(c, 0, 0, 0, 150, '#6fa6c4', '#3f6f9c', '#2a4a7c'); c.fill(); c.save(); c.clip();
+    c.fillStyle = this.g(c, 0, 84, 0, 160, '#e6f2f6', '#a4c2dc'); c.beginPath(); c.moveTo(-180, 126); c.bezierCurveTo(-60, 100, 90, 96, 200, 96); c.quadraticCurveTo(262, 98, 300, 80); c.lineTo(300, 190); c.lineTo(-180, 190); c.fill(); c.strokeStyle = 'rgba(70,110,160,0.5)'; c.lineWidth = 2.6; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(-90 + i * 8, 116 + i * 7); c.quadraticCurveTo(110, 104 + i * 9, 268 - i * 6, 100 + i * 7); c.stroke(); } const R = Brush.rng(3); for (let i = 0; i < 60; i++) this.dot(c, R(-280, 240), R(6, 90), R(1.4, 5), Brush.a(R() < 0.6 ? '#a9d4e4' : '#24406e', R(0.16, 0.4))); c.fillStyle = this.g(c, 0, 0, 0, 34, 'rgba(230,250,255,0.6)', 'rgba(230,250,255,0)'); c.fillRect(-300, -4, 600, 40); c.restore();
+    c.strokeStyle = '#24406e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(284, 82); c.quadraticCurveTo(236, 104, 178, 88); c.stroke(); this.oval(c, 176, 66, 10, 9, '#f6fbff'); this.dot(c, 179, 67, 6, '#1a2444'); this.dot(c, 181, 64.6, 2.2, '#ffffff'); c.lineWidth = 3; c.beginPath(); c.moveTo(162, 56); c.quadraticCurveTo(174, 50, 188, 56); c.stroke(); for (const [x, y] of [[236, 34], [250, 44], [224, 26], [-120, 14], [-134, 20], [-108, 19]]) { this.dot(c, x, y, 5.4, '#d9e6e4'); this.dot(c, x, y, 2.4, '#7a94a4'); }
+  },
+  fluke(c) { c.fillStyle = this.g(c, 0, -60, 0, 60, '#5f94b8', '#2a4a7c'); c.beginPath(); c.moveTo(30, -10); c.quadraticCurveTo(-20, -8, -44, -66); c.quadraticCurveTo(-96, -60, -104, -30); c.quadraticCurveTo(-70, -20, -62, 0); c.quadraticCurveTo(-76, 20, -100, 40); c.quadraticCurveTo(-70, 56, -40, 44); c.quadraticCurveTo(-16, 14, 30, 16); c.closePath(); c.fill(); },
+  fin(c) { c.fillStyle = this.g(c, 0, 0, -60, 90, '#4a7ca8', '#e6f2f6'); c.beginPath(); c.moveTo(-14, 0); c.quadraticCurveTo(-60, 40, -86, 100); c.quadraticCurveTo(-50, 104, -10, 60); c.quadraticCurveTo(14, 34, 22, 4); c.closePath(); c.fill(); },
+  berg(c, seed, s = 1) { const R = Brush.rng(seed), n = 9, P = [-130 * s, 60]; for (let i = 0; i <= n; i++) P.push((-118 + i * 26) * s, -(18 + Math.sin((i + 0.5) / n * 3.14) * R(60, 128)) * s); P.push(130 * s, 60); this.poly(c, P, this.g(c, -120 * s, -120 * s, 120 * s, 60, '#ffffff', '#b8dcee', '#6a9ccc', '#4a6fb0')); c.save(); c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); c.closePath(); c.clip(); for (let i = 0; i < 16; i++) { const x = R(-120, 120) * s, y = R(-120, 40) * s, r = R(16, 50) * s; this.poly(c, [x, y - r, x + r * 0.5, y, x - r * 0.1, y + r, x - r * 0.5, y + r * 0.1], Brush.a(R() < 0.5 ? '#ffffff' : '#3f6cb0', R(0.1, 0.32))); } c.restore(); },
+  pine(c, s, seed, snow = true) { const R = Brush.rng(seed); c.fillStyle = '#4a3040'; c.fillRect(-s * 0.03, -s * 0.2, s * 0.06, s * 0.2); for (let i = 0; i < 5; i++) { const y = -s * (0.12 + i * 0.17), w = s * (0.3 - i * 0.052), h = s * 0.27; this.poly(c, [-w, y, 0, y - h, w, y, w * 0.4, y - 3, 0, y + 3, -w * 0.4, y - 3], Brush.mix('#2f5a66', '#1f3a54', R(0, 0.5))); if (snow) this.poly(c, [-w * 0.7, y - h * 0.24, 0, y - h, w * 0.56, y - h * 0.34, w * 0.2, y - h * 0.3, 0, y - h * 0.44, -w * 0.3, y - h * 0.22], '#f2f6ff'); } },
+  tent(c) { this.poly(c, [-62, 0, -4, -96, 10, -96, 66, 0], this.g(c, -60, 0, 60, 0, '#7a4a3c', '#c08a5c', '#8f5a44')); this.poly(c, [-20, 0, 2, -66, 22, 0], '#3a2234'); for (const [x, y] of [[-34, -26], [38, -30], [26, -60]]) this.oval(c, x, y, 7, 4.4, '#5a342e', 0.4); for (const s of [-1, 1]) { c.strokeStyle = '#f0e2cc'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 4, -90); c.quadraticCurveTo(s * 16, -112, s * 30, -114); c.stroke(); } this.oval(c, -30, -58, 22, 7, '#ffffff', -1); },
+  painted(c) { // a rock with their own cave paintings on it: the pair, the rope, the herd
+    c.fillStyle = this.g(c, 0, -190, 0, 0, '#a88a9a', '#7a5f7c', '#4a3a60'); c.beginPath(); c.moveTo(-150, 6); c.quadraticCurveTo(-160, -120, -90, -168); c.quadraticCurveTo(-10, -212, 70, -176); c.quadraticCurveTo(156, -128, 152, 6); c.fill(); const q = '#5c1f2c'; c.lineCap = 'round'; const man = (x, y, s) => { this.dot(c, x, y - 15 * s, 4.6 * s, q); c.strokeStyle = q; c.lineWidth = 3 * s; c.beginPath(); c.moveTo(x, y - 11 * s); c.lineTo(x, y); c.lineTo(x - 5 * s, y + 9 * s); c.moveTo(x, y); c.lineTo(x + 5 * s, y + 9 * s); c.moveTo(x - 8 * s, y - 11 * s); c.lineTo(x + 8 * s, y - 6 * s); c.stroke(); }; man(-86, -96, 1.1); man(-26, -104, 1.1); c.strokeStyle = '#e8b86a'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-78, -100); c.quadraticCurveTo(-56, -84, -34, -108); c.stroke(); for (const [x, y, s] of [[30, -110, 1], [88, -92, 0.8], [58, -52, 0.6]]) { this.oval(c, x, y, 22 * s, 13 * s, q); this.dot(c, x + 22 * s, y - 6 * s, 9 * s, q); c.strokeStyle = q; c.lineWidth = 4 * s; for (const d of [-13, -5, 7, 14]) { c.beginPath(); c.moveTo(x + d * s, y + 6 * s); c.lineTo(x + d * s, y + 22 * s); c.stroke(); } c.beginPath(); c.moveTo(x + 30 * s, y - 4 * s); c.quadraticCurveTo(x + 38 * s, y + 12 * s, x + 28 * s, y + 18 * s); c.stroke(); } for (const [x, y] of [[-110, -40], [-64, -36]]) { this.oval(c, x, y, 8, 9, '#d9785a'); for (let i = 0; i < 5; i++) this.oval(c, x + (i - 2) * 4.6, y - 13 + Math.abs(i - 2) * 2, 2, 6, '#d9785a', (i - 2) * 0.24); }
   },
 };
+Object.assign(MODES.glacier, {
+  sp: (k, b, f) => artSprite('ice9' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f, Math.max(1.01, Cam.art())),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  draw() {
+    const st = G.mst; if (!st.h) return; const t = reduceMotion ? 0 : G.clock, V = Cam.view(), a = V.x - 30, b = V.x + V.w + 30, K = ICE.track;
+    if (b > K.mouth - 260 && a < K.edge + 60) this.caveBack(st, t, V, a, b); if (b > K.edge - 40 && st.part !== 'slide' || a > K.edge - 500) this.fallBack(st, t, V); this.behind(st, t, a, b); Lumen.mark();
+    if (st.part !== 'whale' && st.part !== 'fall' || a < K.edge) this.ice(st, t, V, a, b); if (st.part === 'whale' || V.y + V.h > ICE.sea - 60) this.sea(st, t, V); if (st.part === 'fall') this.fallFront(st, t, V);
+    if (st.part === 'herd' || a < K.mouth + 200 && b > K.herd - 300) for (const m of st.ms) if (m.x > a - 220 && m.x < b + 220) this.mammoth(m.x, ICE.y(m.x), m.y - m.top, m.gait || 0, t + m.ph, ICEPart.MAM, 1, { knees: !st.run ? 1 : clamp(1 - st.run, 0, 1), tired: m.tired, call: st.home || st.run < 1.2 && st.run ? 1 : st.run ? 0 : 0.62 + Math.sin(t * 1.3 + m.ph) * 0.12, k: m.i % 3 });
+    if (st.kid.go || st.part === 'slide') this.kid(st, t); for (const q of st.gems) if (!q.t && q.X > a && q.X < b && Math.abs(q.Y - V.y - V.h / 2) < V.h) { const s = Math.sin(t * 3 + q.X * 0.01) * 0.1 + (q.big ? 1.5 : 1); this.put(this.sp('gem' + (q.big ? 2 : (q.X / 260 | 0) % 2), [-26, -26, 26, 26], c => ICEPart.gem(c, ['#5fdcf6', '#ff9ad4', '#ffd76a'][q.big ? 2 : (q.X / 260 | 0) % 2])), q.X, q.Y + Math.sin(t * 2.4 + q.X * 0.02) * 2.4, 0, s, s); }
+    if (st.part === 'whale') this.whaleDraw(st, t); this.ropeDraw(st, t); this.heroes(st, t); if (st.dive) this.under(st, t, V);
+  },
 
-/* ---------- drawing ---------- */
-let glacierSkyG = null, glacierCrevG = null, glacierPeaks = null;
-function glacierDrawWorld(st) {
-  glacierDrawSky(st);
-  glacierDrawHills(st);
-  glacierDrawDeco(st);
-  glacierDrawTrack(st);
-  glacierDrawMarks(st);
-  glacierDrawSigns(st);
-  glacierDrawArches(st, false);
-  glacierDrawFlakes(st);
-  glacierDrawCrack(st);
-  glacierDrawShadow(st);
-}
-function glacierDrawFront(st) {
-  glacierDrawFinish(st);
-  glacierDrawFloe(st);
-  glacierDrawArches(st, true);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1), x = q.x - st.cam.x, y = q.y - st.cam.y;
-    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-    ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'shard') { ctx.save(); ctx.translate(x, y); ctx.rotate(q.r); ctx.beginPath(); ctx.moveTo(0, -q.size * 1.6); ctx.lineTo(q.size * 0.7, q.size); ctx.lineTo(-q.size * 0.7, q.size); ctx.closePath(); ctx.fill(); ctx.restore(); }
-    else if (q.kind === 'spark') { glacierStar(x, y, q.size * 1.8, q.size * 0.6, q.r); ctx.fill(); }
-    else { circle(x, y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  const big = hudBig();
-  for (const q of st.pops) {
-    const x = clamp(q.x - st.cam.x, 70, W - 70), y = q.y - st.cam.y - q.t * 34;
-    ctx.globalAlpha = clamp((1.1 - q.t) / 0.3, 0, 1);
-    bigText(q.s, x, y, q.size * (big ? 1.3 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-    ctx.globalAlpha = 1;
-  }
-}
-function glacierStar(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) { const a = rot + i * Math.PI / 6, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
-}
-function glacierDrawSky(st) {
-  if (!glacierSkyG) { glacierSkyG = ctx.createLinearGradient(0, 0, 0, H); glacierSkyG.addColorStop(0, '#7ec8f7'); glacierSkyG.addColorStop(0.55, '#c9ecff'); glacierSkyG.addColorStop(1, '#eef9ff'); }
-  ctx.fillStyle = glacierSkyG; ctx.fillRect(0, 0, W, H);
-  // a pale sun and slow clouds
-  ctx.fillStyle = 'rgba(255,253,235,0.95)'; circle(800, 92, 38); ctx.fill();
-  ctx.fillStyle = 'rgba(255,253,235,0.35)'; circle(800, 92, 58); ctx.fill();
-  for (let i = 0; i < 5; i++) {
-    const x = ((i * 271 - st.cam.x * 0.04 + G.clock * (5 + i * 2)) % (W + 260) + W + 260) % (W + 260) - 130, y = 60 + ((i * 53) % 110);
-    drawCloud(x, y, 0.75 + (i % 2) * 0.4);
-  }
-  // far snowy peaks (parallax)
-  if (!glacierPeaks) {
-    glacierPeaks = [];
-    for (let i = 0; i < 9; i++) glacierPeaks.push({ x: i * 210 + (hash(i, 3) % 90), h: 120 + (hash(i, 7) % 110), w: 150 + (hash(i, 11) % 90) });
-  }
-  const RW = 9 * 210, off = ((st.cam.x * 0.07) % RW + RW) % RW, hy = 300 - clamp((st.cam.y - st.cam0.y) * 0.035, -40, 60);
-  for (const layer of [0, 1]) for (const pk of glacierPeaks) for (const rep of [-1, 0, 1]) {
-    if ((pk.x + layer) % 2 && layer) continue;
-    const x = pk.x - off + rep * RW + layer * 105, h = pk.h * (layer ? 0.7 : 1), w = pk.w * (layer ? 0.8 : 1), y = hy + layer * 26;
-    if (x + w < -20 || x - w > W + 20) continue;
-    ctx.fillStyle = layer ? '#a5cbe9' : '#b9d6ef';
-    ctx.beginPath(); ctx.moveTo(x - w, y + 40); ctx.lineTo(x - w * 0.18, y - h + 10); ctx.quadraticCurveTo(x, y - h - 6, x + w * 0.18, y - h + 10); ctx.lineTo(x + w, y + 40); ctx.closePath(); ctx.fill();
-    // (polish) the shaded east face and a few rock ribs
-    ctx.fillStyle = layer ? 'rgba(70,110,160,0.16)' : 'rgba(70,110,160,0.13)';
-    ctx.beginPath(); ctx.moveTo(x + w * 0.02, y - h + 2); ctx.quadraticCurveTo(x + w * 0.1, y - h + 4, x + w * 0.18, y - h + 10); ctx.lineTo(x + w, y + 40); ctx.lineTo(x + w * 0.12, y + 40); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = layer ? 'rgba(90,130,175,0.35)' : 'rgba(90,130,175,0.28)'; ctx.lineWidth = 2; ctx.beginPath();
-    ctx.moveTo(x - w * 0.3, y - h * 0.45); ctx.lineTo(x - w * 0.42, y - h * 0.1); ctx.moveTo(x + w * 0.3, y - h * 0.4); ctx.lineTo(x + w * 0.46, y - h * 0.05); ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(x - w * 0.32, y - h * 0.6); ctx.lineTo(x - w * 0.18, y - h + 10); ctx.quadraticCurveTo(x, y - h - 6, x + w * 0.18, y - h + 10); ctx.lineTo(x + w * 0.32, y - h * 0.6);
-    ctx.lineTo(x + w * 0.16, y - h * 0.52); ctx.lineTo(x + w * 0.04, y - h * 0.64); ctx.lineTo(x - w * 0.1, y - h * 0.5); ctx.lineTo(x - w * 0.22, y - h * 0.62); ctx.closePath(); ctx.fill();
-  }
-}
-// rolling snowy hills with pine trees (and a mammoth herd in Mammoth Meadow)
-function glacierDrawHills(st) {
-  const off = st.cam.x * 0.28, hy = 372 - clamp((st.cam.y - st.cam0.y) * 0.08, -60, 110);
-  const yAt = sx => hy + Math.sin((sx + off) * 0.0045) * 22 + Math.sin((sx + off) * 0.011 + 2) * 9;
-  ctx.fillStyle = '#e3f3fc';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let sx = 0; sx <= W; sx += 16) ctx.lineTo(sx, yAt(sx));
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#c4e2f4'; ctx.lineWidth = 3;
-  ctx.beginPath(); for (let sx = 0; sx <= W; sx += 16) { const y = yAt(sx) + 2; if (sx) ctx.lineTo(sx, y); else ctx.moveTo(sx, y); } ctx.stroke();
-  // (polish) snow sparkles that twinkle on the hills, fixed to the ground as it scrolls
-  if (!reduceMotion) for (let k = Math.floor(off / 37); k < Math.floor(off / 37) + W / 37 + 1; k++) {
-    const h = hash(k, 77), sx = k * 37 - off + (h % 30), tw = Math.sin(G.clock * 3 + h % 7);
-    if (tw < 0.6) continue;
-    ctx.fillStyle = 'rgba(255,255,255,' + ((tw - 0.6) * 2).toFixed(2) + ')'; const y = yAt(sx) + 14 + (h >> 6) % 40, r = 2.2;
-    ctx.beginPath(); ctx.moveTo(sx, y - r * 2); ctx.lineTo(sx + r * 0.5, y); ctx.lineTo(sx, y + r * 2); ctx.lineTo(sx - r * 0.5, y); ctx.closePath(); ctx.moveTo(sx - r * 2, y); ctx.lineTo(sx, y + r * 0.5); ctx.lineTo(sx + r * 2, y); ctx.lineTo(sx, y - r * 0.5); ctx.closePath(); ctx.fill();
-  }
-  // pines
-  const TW = 150;
-  for (let k = Math.floor(off / TW) - 1; k < Math.floor(off / TW) + W / TW + 2; k++) {
-    const h = hash(k, 21);
-    if (h % 3 === 0) continue;
-    const sx = k * TW - off + (h % 60), s = 0.6 + ((h >> 4) % 50) / 100;
-    glacierPine(sx, yAt(sx) + 6, s);
-  }
-  if (G.level && G.level.def.herd) {
-    // the herd walks along the hills (a family: two grown-ups, a teen, a baby)
-    const walk = G.clock * 14;
-    ctx.globalAlpha = 0.88;
-    [[0, 0.4], [70, 0.36], [130, 0.28], [176, 0.21]].forEach(([dx, s], i) => {
-      const wx = 600 + dx + walk - off * 0.4, sx = ((wx % 1400) + 1400) % 1400 - 200;
-      glacierMammoth(sx, yAt(sx) + 3, s, 1, G.clock + i, { bob: true, fur: '#9b6a4a' });
+  // ----- the ice: one texture cut into thin slices along the height line. Behind them it breaks up and goes down
+  ice(st, t, V, a, b) {
+    const K = ICE.track, dark = x => (x > K.mouth + 60 && x < K.edge + 200 ? 1 : 0), mix = x => clamp((x - K.mouth + 90) / 330, 0, 1), A = ICEPart, bot = V.y + V.h + 40, end = b > K.edge - 40; b = Math.min(b, K.edge + 130);
+    if (end) { ctx.save(); ctx.beginPath(); ctx.moveTo(a - 200, V.y - 400); this.endLine(V.y - 400, bot + 40); ctx.lineTo(a - 200, bot + 40); ctx.closePath(); ctx.clip(); }
+    const texs = [0, 1].map(k => GAMES.pic('iceBody' + k, 1200, 720, 1, (c, w, h) => A.body(c, w, h, k))), herd = x => x > K.herd + 330 && x < K.mouth + 40;
+    const fallen = x => Math.max(0, st.back - x), B = 96; for (let i = Math.floor(a / B); i * B < b; i++) {
+      const x0 = i * B, h = hash(i, 7), d = fallen(x0 + B), dy = d > 0 ? d * d * 0.0016 * (0.7 + (h % 60) / 100) : 0; if (dy > 900) continue; const tex = texs[dark(x0)], sx = tex.width / 1200; ctx.save(); if (dy) { ctx.translate(x0 + B / 2, ICE.y(x0) + dy); ctx.rotate(((h % 9) - 4) * 0.0011 * Math.min(260, d)); ctx.translate(-x0 - B / 2, -ICE.y(x0)); }
+      const shake = st.run && herd(x0) && d < 1 && x0 < st.back + 420 ? Math.sin(t * 46 + i) * 1.4 : 0; if (shake) ctx.translate(0, shake); const top = [];
+      for (let x = x0; x < x0 + B; x += 12) { const X = x + 6, y = ICE.y(X), ya = ICE.y(x), sl = (ICE.y(x + 12) - ya) / 12; const m = mix(X); if (this.gapAt(X)) { if (top.length) { this.snow(top, dark(x0), dy); top.length = 0; } continue; } const hh = Math.min(720, bot - y + 260); if (y < bot + 60) { ctx.transform(1, sl, 0, 1, x, ya); const slice = q => ctx.drawImage(q, ((x % 1200) + 1200) % 1200 * sx, 0, 12 * sx, hh * sx, 0, 1, 12.5, hh); if (m > 0 && m < 1) { slice(texs[0]); ctx.globalAlpha = m; slice(texs[1]); ctx.globalAlpha = 1; } else slice(texs[m]); ctx.transform(1, -sl, 0, 1, -x, sl * x - ya); }
+        if (m > 0 && m < 1) { ctx.globalAlpha = Math.min(1, 2 - m * 2); this.snow([x, x + 12], 0, dy); ctx.globalAlpha = Math.min(1, m * 2); this.snow([x, x + 12], 1, dy); ctx.globalAlpha = 1; continue; } if (!top.length) top.push(x); top[1] = x + 12; } if (top.length) this.snow(top, mix(x0 + B / 2) > 0.5 ? 1 : 0, dy); ctx.restore();
+    }
+    if (end) { ctx.restore(); ctx.strokeStyle = 'rgba(236,252,255,0.8)'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; ctx.beginPath(); this.endLine(K.end[1] + 8, bot + 40); ctx.stroke(); }
+    for (const g of K.gaps) if (g[1] > a - 40 && g[0] < b + 40) this.crackArt(g, t, bot, dark(g[0]));
+    for (const q of K.high) if (q.x1 > a && q.x0 < b) this.highRoad(q, t); for (const [x0, x1] of K.ici) if (x1 > a - 60 && x0 < b + 60) this.arch(x0, x1, dark(x0));
+    for (const r of st.rocks) if (r.x > a - 60 && r.x < b + 60) { if (r.hit > 0) { if (r.k !== 1) continue; } const y = ICE.y(r.x) + 3, s = Math.atan2(ICE.y(r.x + 20) - ICE.y(r.x - 20), 40), br = r.k === 1 ? Math.sin(t * 1.8) * 0.02 : 0; this.put(this.sp('rock' + r.k, [-70, -66, 72, 14], c => (r.k === 0 ? A.mound(c) : r.k === 1 ? A.rhino(c) : A.cluster(c, 50, '#5fd8f0', 5))), r.x, y - (r.hit && r.hit < 0.5 ? Math.sin(r.hit * 6.28) * 22 : 0), s, 1 + br, 1 - br); if (r.k === 1 && !r.hit) for (let i = 0; i < 2; i++) { const u = (t * 0.5 + i / 2) % 1; ctx.globalAlpha = 1 - u; ctx.fillStyle = '#ffffff'; ctx.font = `700 ${12 + u * 9}px Fredoka, sans-serif`; ctx.fillText('z', r.x + 52 + u * 22, y - 34 - u * 34); ctx.globalAlpha = 1; } if (r.k === 2) Lumen.lamp(r.x, y - 24, 120, '#5fd8f0', 0.6); }
+  },
+  // where the glacier ends: a lip of ice, then the broken wall under it
+  endLine(y0, y1) { const F = ICE.fall, e = ICE.track.edge + 62, top = ICE.track.end[1]; for (const [x, y] of [[e, y0], [e, top + 26], [e - 9, top + 40]]) if (y >= y0 && y <= y1) ctx.lineTo(x, y); for (let y = Math.max(top + 52, Math.ceil(y0 / 12) * 12); y <= y1; y += 12) ctx.lineTo(F.x - this.wallAt(y, -1), y); },
+  snow([x0, x1], dark, dy) { const P = []; for (let x = x0; x <= x1 + 0.1; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 12))) P.push(x, ICE.y(x)); const run = (d, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i] + (i === 0 ? -0.6 : i === P.length - 2 ? 0.6 : 0), P[i + 1] + d); ctx.stroke(); }; if (dark) { run(17, 'rgba(20,40,96,0.4)', 10); run(8, '#8fd0e6', 17); run(4, '#c4f0f8', 8); run(0.6, '#f0ffff', 3); } else { run(27, 'rgba(70,96,170,0.25)', 13); run(13, '#cfdcf4', 26); run(7, '#eff3fd', 15); run(1, '#fffaf2', 4.4); } },
+  // a crack: shining walls that go down into the dark
+  crackArt(g, t, bot, dark) {
+    const [x0, x1] = g, y0 = ICE.y(x0), y1 = ICE.y(x1), A = ICEPart; ctx.fillStyle = A.g(ctx, 0, Math.min(y0, y1), 0, Math.min(y0, y1) + 420, dark ? 'rgba(16,30,84,0)' : 'rgba(70,110,190,0)', dark ? 'rgba(14,24,70,0.8)' : 'rgba(34,54,124,0.85)', '#0c1236'); ctx.beginPath(); ctx.moveTo(x0, y0 + 4); ctx.lineTo(x1, y1 + 4); ctx.lineTo(x1, bot); ctx.lineTo(x0, bot); ctx.fill(); for (const s of [0, 1]) { const X = s ? x1 : x0, Y = s ? y1 : y0, d = s ? -1 : 1; ctx.fillStyle = A.g(ctx, X, 0, X + d * 34, 0, dark ? '#a4ecf8' : '#ffffff', dark ? 'rgba(80,180,220,0)' : 'rgba(150,210,240,0)'); ctx.beginPath(); ctx.moveTo(X, Y); for (let i = 0; i < 12; i++) ctx.lineTo(X + d * (8 + (hash(i, x0 | 0) % 24)), Y + 16 + i * 34); ctx.lineTo(X, Y + 420); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + d * 5, Y + 60); ctx.lineTo(X - d, Y + 130); ctx.stroke(); this.put(this.sp('ic' + dark, [-13, -2, 13, 62], c => A.icicle(c, 20, 58, dark)), X + d * 9, Y + 12, 0, 1, 0.9 + s * 0.3); }
+    Lumen.lamp((x0 + x1) / 2, Math.max(y0, y1) + 190, 190, dark ? '#4fc8f4' : '#7fc8ff', 0.4);
+  },
+  highRoad(q, t) { const w = 900 / 1; const P = []; for (let x = q.x0; x <= q.x1; x += 15) P.push([x, q.y(x)]); const A = ICEPart; ctx.fillStyle = A.g(ctx, 0, P[0][1], 0, P[0][1] + 60, '#9fe0f0', '#3f86b8', '#2a5a98'); ctx.beginPath(); for (const p of P) ctx.lineTo(p[0], p[1]); for (let i = P.length - 1; i >= 0; i--) ctx.lineTo(P[i][0], P[i][1] + 20 + Math.sin(i * 0.8) * 6 + Math.sin(i / P.length * 3.14) * 9); ctx.closePath(); ctx.fill(); for (const [d, col, lw] of [[7, '#a9e4f2', 12], [3, '#d9f8fc', 6], [0.6, '#ffffff', 2.6]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (const p of P) ctx.lineTo(p[0], p[1] + d); ctx.stroke(); } const s = this.sp('ic1', [-13, -2, 13, 62], c => A.icicle(c, 20, 58, 1)); for (let i = 2; i < P.length - 1; i += 3) this.put(s, P[i][0], P[i][1] + 22, 0, 0.8, 0.34 + (hash(i, 3) % 40) / 100); for (const u of [0.02, 0.98]) { const x = q.x0 + (q.x1 - q.x0) * u; Lumen.lamp(x, q.y(x) - 10, 90, '#8fecff', 0.35); } },
+  // a low place: belly down
+  arch(x0, x1, dark) {
+    const A = ICEPart, w = x1 - x0, y = ICE.y((x0 + x1) / 2), s = Math.atan2(ICE.y(x1) - ICE.y(x0), w), spr = this.sp('arch' + dark + Math.round(w), [-60, -230, w + 60, 6], c => { const [q0, q1, q2] = dark ? ['#8fdcec', '#3f86b8', '#24508c'] : ['#ffffff', '#a4d8ec', '#6aa6d4'], R = Brush.rng(4); c.fillStyle = A.g(c, 0, -210, 0, -40, q0, q1, q2); c.beginPath(); c.moveTo(-50, 0); c.lineTo(-44, -120); c.quadraticCurveTo(-30, -206, w * 0.4, -200 - (dark ? 20 : 0)); c.quadraticCurveTo(w + 30, -200, w + 44, -110); c.lineTo(w + 50, 0); c.lineTo(w + 22, 0); c.quadraticCurveTo(w + 20, -56, w - 2, -62); c.lineTo(2, -62); c.quadraticCurveTo(-20, -56, -22, 0); c.closePath(); c.fill(); c.save(); c.clip(); for (let i = 0; i < 20; i++) { const x = R(-50, w + 50), Y = R(-200, -20), r = R(14, 44); A.poly(c, [x, Y - r, x + r * 0.6, Y, x, Y + r, x - r * 0.4, Y], Brush.a(R() < 0.5 ? '#ffffff' : '#2c5fa4', R(0.08, 0.26))); } c.restore(); if (!dark) { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-46, -118); c.quadraticCurveTo(-34, -216, w * 0.4, -210); c.quadraticCurveTo(w + 34, -208, w + 46, -108); c.quadraticCurveTo(w + 14, -176, w * 0.5, -172); c.quadraticCurveTo(-8, -176, -46, -118); c.fill(); } for (let i = 0; i < w / 15; i++) { c.save(); c.translate(6 + i * 15, -64); A.icicle(c, 15, 18 + (i * 7) % 11, dark); c.restore(); } });
+    ctx.save(); ctx.translate(x0, ICE.y(x0) + 2); ctx.rotate(s); blitSprite(spr, 0, 0); ctx.restore();
+  },
+
+  // ----- the herd
+  mammoth(x, gy, by, gait, t, C2, s, o = {}) {
+    const A = ICEPart, kid = C2 === A.KID, id = (kid ? 'k' : 'm') + (o.k || 0), kn = o.knees || 0, legH = (gy - by) / Math.abs(s) - 84, sw = o.sit ? 0 : 1; ctx.save(); ctx.translate(x, by); ctx.scale(s, Math.abs(s)); if (o.rot) ctx.rotate(o.rot); const leg = this.sp('leg' + (kid ? 'k' : ''), [-22, -10, 24, 68], c => A.leg(c, C2)), L = [[-70, 0, 1], [54, 2.2, 1], [-44, 3.1, 0], [80, 5.3, 0]];
+    ctx.lineCap = 'round'; const tl = Math.sin(t * 5) * 10; ctx.strokeStyle = C2[2]; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-100, 24); ctx.quadraticCurveTo(-120, 40, -118 + tl * 0.4, 66); ctx.stroke(); this.put(this.sp('tuft' + (kid ? 'k' : ''), [-10, -4, 10, 26], c => A.fringe(c, -6, 7, () => 12, 14, [C2[2], C2[1]], 3)), -118 + tl * 0.4, 64);
+    for (const [lx, ph, far] of L) { const g = Math.sin(gait + ph), lift = Math.max(0, Math.cos(gait + ph)) * 13; if (far) ctx.globalAlpha = 1; this.put(leg, lx + (far ? 6 : 0), 78 + (kn ? 4 : 0) - lift - (far ? 4 : 0), sw * g * 0.42, 1, Math.max(0.12, (legH + (far ? 4 : 8)) / 66)); } blitSprite(this.sp('mam' + id, [-124, -66, 142, 138], c => A.mammoth(c, C2, 3 + (o.k || 0) * 4)), 0, 0);
+    if (o.tired) { ctx.fillStyle = 'rgba(190,226,255,0.95)'; for (let i = 0; i < 2; i++) { const u = (t * 1.3 + i / 2) % 1; ctx.beginPath(); ctx.ellipse(70 - u * 26, -30 - u * 20, 3.4, 5.4, 0.6, 0, 6.3); ctx.fill(); } } A.trunk(119, 40, Math.sin(t * 2.2 + gait * 0.5) * 0.7, o.call ? o.call * 0.9 + (o.call === 1 ? Math.sin(t * 14) * 0.06 : 0) : 0, C2); if (!kid) this.put(this.sp('tusk', [-10, -10, 80, 56], c => A.tusk(c)), 98, 46); else this.put(this.sp('tusk', [-10, -10, 80, 56], c => A.tusk(c)), 102, 46, 0, 0.42, 0.42); ctx.restore();
+  },
+  kid(st, t) { const k = st.kid, s = 0.42, slide = st.part === 'slide' && !st.cave && st.crack, y = k.y, a = slide ? Math.atan2(ICE.y(k.x + 14) - ICE.y(k.x - 14), 28) : 0; if (st.cave || st.part === 'fall' || st.part === 'whale') return; if (!Cam.see(k.x, y, 120)) return; if (slide) { ctx.save(); ctx.translate(k.x, y - (k.air ? 0 : 0)); ctx.rotate(a + (k.air ? -0.25 : Math.sin(t * 7) * 0.04)); this.mammoth(0, 0, -45, 1.2 + Math.sin(t * 9) * 0.2, t, ICEPart.KID, s, { knees: 1, call: 1, sit: 1 }); ctx.restore(); if (!k.air) for (let i = 0; i < 2; i++) if (Math.random() < 0.3) FX.dust(k.x - 40, y, -1, 1, '#ffffff'); } else this.mammoth(k.x, y, y - 62, st.run ? t * 13 : 0, t, ICEPart.KID, s, { call: st.run && st.run < 2 ? 1 : 0 }); },
+  behind(st, t, a, b) { // things on the snow behind the way: the camp, pines, bones, other tents
+    if (a < 700) { this.put(this.sp('tent', [-72, -122, 72, 6], c => ICEPart.tent(c)), 60, 502); this.put(this.sp('tent', [-72, -122, 72, 6], c => ICEPart.tent(c)), 330, 498, 0, -0.8, 0.8); this.fire(140, 500, t, 0.8); } const K = ICE.track; for (let i = Math.floor(a / 170); i * 170 < b; i++) { const h = hash(i, 11), x = i * 170 + h % 110; if (x < 420 || x > K.mouth - 80 || x < st.back + 120 || this.gapAt(x) || this.gapAt(x + 40) || this.gapAt(x - 40)) continue; const y = ICE.y(x) + 8, k = h % 7; if (k < 4) this.put(this.sp('pine' + (k & 1), [-60, -190, 60, 6], c => ICEPart.pine(c, 170, 3 + (k & 1))), x, y, 0, 0.7 + (h >>> 5) % 40 / 70, 0.7 + (h >>> 5) % 40 / 70); else if (k === 4) this.put(this.sp('ribs', [-80, -96, 80, 6], c => { c.strokeStyle = '#e8dcd0'; c.lineCap = 'round'; for (let j = 0; j < 6; j++) { c.lineWidth = 7 - j * 0.5; c.beginPath(); c.moveTo(-58 + j * 20, 4); c.bezierCurveTo(-78 + j * 20, -50, -50 + j * 20, -84 + j * 5, -26 + j * 20, -72 + j * 6); c.stroke(); } }), x, y); else if (k === 5) this.put(this.sp('berg0', [-90, -110, 90, 50], c => ICEPart.berg(c, 4, 0.62)), x, y - 10); }
+  },
+  fire(x, y, t, s = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round'; for (const [a, b] of [[-26, 24], [24, -26], [-8, 10]]) { ctx.strokeStyle = '#5a342e'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(b, -13); ctx.stroke(); } for (const [w, h, c, p] of [[25, 62, '#ff7a34', 0], [17, 44, '#ffb545', 1], [9, 25, '#fff0b0', 2]]) { const q = Math.sin(t * 11 + p) * 5; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-w, -6); ctx.quadraticCurveTo(-w * 0.9, -h * 0.5, q, -h - Math.sin(t * 17 + p) * 5); ctx.quadraticCurveTo(w * 0.9, -h * 0.5, w, -6); ctx.quadraticCurveTo(0, 5, -w, -6); ctx.fill(); } for (let i = 0; i < 6; i++) { const u = (t * 0.7 + i / 6) % 1; ctx.fillStyle = `rgba(255,190,90,${1 - u})`; ctx.fillRect(Math.sin(i * 3 + u * 5) * 20, -50 - u * 80, 3, 3); } ctx.restore(); Lumen.lamp(x, y - 34 * s, 260 * s, '#ffa050', 1); },
+
+  // ----- the heroes on their pieces of bark, and the rope
+  heroes(st, t) {
+    st.h.forEach((h, i) => {
+      const o = st.h[1 - i], S = ICE.S; let rot = 0, pose = '', hands = null, mood = null, y = h.y, face = h.face; const sl = h.g === 'ice' || h.g === 'high' ? Math.atan2((h.g === 'high' ? (st.part === 'slide' && ICE.track.high.find(q => h.x > q.x0 && h.x < q.x1) || { y: ICE.y }).y(h.x + 9) - (ICE.track.high.find(q => h.x > q.x0 && h.x < q.x1) || { y: ICE.y }).y(h.x - 9) : ICE.y(h.x + 9) - ICE.y(h.x - 9)), 18) : 0, board = st.crack && st.part === 'slide' && !h.hang;
+      if (board) { h.rot = h.g ? h.rot + (sl - h.rot) * 0.4 : h.rot + (clamp(h.vy / 900, -0.4, 0.5) - h.rot) * 0.12; rot = h.rot; const bs = this.sp('bark', [-26, -4, 28, 10], c => { c.fillStyle = ICEPart.g(c, 0, -3, 0, 8, '#e8c49a', '#a86a48', '#6a3c34'); c.beginPath(); c.moveTo(-22, 0); c.lineTo(16, 0); c.quadraticCurveTo(24, -1, 26, -5); c.quadraticCurveTo(26, 6, 14, 7); c.lineTo(-18, 7); c.quadraticCurveTo(-25, 6, -22, 0); c.fill(); }); if (h.belly > 0.4) { rot += 1.2 * h.belly; y += 1; hands = [[-7, -36], [8, -38]]; } else hands = h.g ? [[-15, -17 + Math.sin(t * 6 + i) * 2], [15, -20 - Math.sin(t * 6 + i) * 2]] : [[-15, -30], [15, -32]]; if (h.tum) { rot = h.tum * 16; mood = 'sad'; const r = 21; ctx.fillStyle = '#ffffff'; circle(h.x, h.y - 18, r + 3); ctx.fill(); ctx.fillStyle = '#d5e2f6'; circle(h.x + 5, h.y - 13, r - 6); ctx.fill(); } this.put(bs, h.x, h.y - 4, h.rot, 1.15, 1.15); y -= 6; pose = ''; }
+      if (h.hang) { pose = 'hang'; mood = 'scared'; rot = Math.sin(t * 6) * 0.22; hands = [[-3, -40], [4, -42]]; if (st.part === 'herd') { rot = -1.25; } } else if (o.hang) { rot = -0.35 * (o.x > h.x ? -1 : 1); face = o.x > h.x ? 1 : -1; hands = [[face * 9, -16 + Math.sin(t * 13) * 2], [face * 14, -14 + Math.sin(t * 13) * 2]]; mood = 'fierce'; }
+      if (st.part === 'fall') { rot = st.off < 0.9 ? h.vy / 900 : h.rot * 1.6 + Math.sin(t * 5 + i * 2) * 0.1; hands = [[-15, -31 + Math.sin(t * 19 + i) * 3], [15, -31 - Math.sin(t * 19 + i) * 3]]; mood = h.stun ? 'sad' : 'wow'; for (let k = 0; k < 4; k++) { const X = h.x + (k - 1.5) * 13, Y = h.y - 70 - ((t * 700 + k * 40) % 70); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 36); ctx.stroke(); } } if (st.dive && st.dive < 1.5) { pose = 'swim'; rot = Math.sin(t * 3 + i) * 0.2; } if (st.whale.leap) { hands = [[-13, -34], [13, -36]]; mood = 'happy'; } if (st.end) { pose = 'cheer'; mood = 'happy'; hands = null; }
+      if (!h.out) GAMES.hero(i, h.x, y, { s: S, rot, face, pose, hands, mood, vx: board ? 0 : h.g && st.part !== 'fall' ? h.run : 0, vy: h.vy, air: !h.g || board, stun: h.stun > 0, shade: !!h.g });
     });
-    ctx.globalAlpha = 1;
-  }
-}
-function glacierPine(x, y, s) {
-  ctx.fillStyle = '#6f4a32'; ctx.fillRect(x - 3 * s, y - 10 * s, 6 * s, 12 * s);
-  for (let i = 0; i < 3; i++) {
-    const w = (26 - i * 6) * s, ty = y - 10 * s - i * 14 * s;
-    ctx.fillStyle = '#3f8a6e';
-    ctx.beginPath(); ctx.moveTo(x - w, ty); ctx.lineTo(x, ty - 26 * s); ctx.lineTo(x + w, ty); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#2f6e57'; ctx.beginPath(); ctx.moveTo(x, ty - 26 * s); ctx.lineTo(x + w, ty); ctx.lineTo(x, ty); ctx.closePath(); ctx.fill();   // (polish) shaded side
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(x - w * 0.55, ty - 11 * s); ctx.lineTo(x, ty - 26 * s); ctx.lineTo(x + w * 0.55, ty - 11 * s); ctx.quadraticCurveTo(x, ty - 7 * s, x - w * 0.55, ty - 11 * s); ctx.fill();
-  }
-}
-// the glacier: the low road (and the main ice) as solid runs between the crevasses, then each fork's high-road shelf
-function glacierDrawTrack(st) {
-  const c = st.c, cam = st.cam, Gc = GLACIER, xa = cam.x - 30, xb = cam.x + W + 30, bottom = cam.y + H + 20;
-  const runs = (path, a, b) => {
-    const out = [];
-    let x = a;
-    const holes = c.gaps[path].filter(g => g.x1 > a && g.x0 < b).sort((p, q) => p.x0 - q.x0);
-    for (const g of holes) { if (g.x0 > x) out.push([x, Math.min(g.x0, b)]); x = Math.max(x, g.x1); }
-    if (x < b) out.push([x, b]);
-    return { out, holes };
-  };
-  const line = (path, a, b, dy, back) => {
-    const pts = [];
-    for (let x = a; x < b; x += 8) pts.push(x);
-    pts.push(b);
-    if (back) pts.reverse();
-    for (const x of pts) ctx.lineTo(x - cam.x, glacierGY(st, path, x) + (typeof dy === 'function' ? dy(x) : dy) - cam.y);
-  };
-  // the ice canyon wall behind the low road inside a fork (the far side, paler)
-  for (const fk of c.forks) {
-    if (fk.x1 < xa || fk.x0 > xb) continue;
-    const a = Math.max(fk.x0, xa), b = Math.min(fk.x1, xb);
-    ctx.fillStyle = '#b8def3';
-    ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 1, a) - cam.y); line(1, a, b, 0, false); line(0, a, b, 0, true); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-    for (let x = Math.ceil(a / 46) * 46; x < b; x += 46) {
-      const y1 = glacierGY(st, 1, x) + 30, y2 = glacierGY(st, 0, x) - 10;
-      if (y2 - y1 < 20) continue;
-      ctx.beginPath(); ctx.moveTo(x - cam.x, y1 - cam.y); ctx.lineTo(x - cam.x + 6, y2 - cam.y); ctx.stroke();
-    }
-  }
-  const { out, holes } = runs(0, xa, xb);
-  for (const [a, b] of out) {
-    ctx.fillStyle = '#93d3f3';
-    ctx.beginPath(); ctx.moveTo(a - cam.x, bottom - cam.y); line(0, a, b, 0, false); ctx.lineTo(b - cam.x, bottom - cam.y); ctx.closePath(); ctx.fill();
-    // ice layers
-    for (const [d, col, lw] of [[34, 'rgba(255,255,255,0.35)', 4], [92, 'rgba(110,185,230,0.55)', 6], [170, 'rgba(110,185,230,0.45)', 10]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 0, a) + d - cam.y); line(0, a, b, d, false); ctx.stroke();
-    }
-    glacierIceDetail(st, 0, a, b, 0);
-    // snow on top: a blue shadow line under the lip, the snow, its lit crest, lumps and glints along it
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(70,140,200,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 0, a) + 12 - cam.y); line(0, a, b, 12, false); ctx.stroke();
-    ctx.strokeStyle = '#d6eefb'; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 0, a) + 5 - cam.y); line(0, a, b, 5, false); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 0, a) + 2 - cam.y); line(0, a, b, 2, false); ctx.stroke();
-    ctx.lineCap = 'butt';
-    glacierSnowLumps(st, 0, a, b);
-  }
-  for (const g of holes) glacierDrawCrevasse(st, g, bottom, false);
-  // the high road: a thick ice shelf with icicles under it
-  for (const fk of c.forks) {
-    if (fk.x1 < xa || fk.x0 > xb) continue;
-    const { out: rs, holes: hs } = runs(1, Math.max(fk.x0, xa), Math.min(fk.x1, xb));
-    const th = x => Math.min(Gc.shelfTh, glacierForkOff(fk, x) * 0.55);
-    for (const [a, b] of rs) {
-      ctx.fillStyle = '#aee2fa';
-      ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 1, a) - cam.y); line(1, a, b, 0, false); line(1, a, b, th, true); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#6fb8e2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 1, a) + th(a) - cam.y); line(1, a, b, th, false); ctx.stroke();
-      ctx.fillStyle = '#e6f8ff';
-      for (let x = Math.ceil(a / 22) * 22; x < b - 6; x += 22) {
-        const t = th(x);
-        if (t < 18) continue;
-        const y = glacierGY(st, 1, x) + t - cam.y, l = 8 + (hash(x, 5) % 9);
-        ctx.beginPath(); ctx.moveTo(x - cam.x - 5, y - 1); ctx.lineTo(x - cam.x + 5, y - 1); ctx.lineTo(x - cam.x, y + l); ctx.closePath(); ctx.fill();
-      }
-      glacierIceDetail(st, 1, a, b, fk);
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(a - cam.x, glacierGY(st, 1, a) + 2 - cam.y); line(1, a, b, 2, false); ctx.stroke();
-      ctx.lineCap = 'butt';
-      glacierSnowLumps(st, 1, a, b);
-    }
-    for (const g of hs) glacierDrawCrevasse(st, g, 0, true);
-  }
-}
-// (rich props) what is frozen in the ice, placed by world x so it scrolls with the track (hashed, never random):
-// air bubbles, hairline fractures, buried stones (shaded, outlined), a lit glaze band just under the snow. On the high
-// shelf (fk) everything stays inside its thickness.
-function glacierIceDetail(st, p, a, b, fk) {
-  const cam = st.cam, th = fk ? (x => Math.min(GLACIER.shelfTh, glacierForkOff(fk, x) * 0.55)) : null;
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.beginPath();
-  for (let x = Math.ceil(a / 40) * 40; x < b; x += 40) {
-    const gy = glacierGY(st, p, x) - cam.y, sl = glacierSlopeAt(st, p, x);
-    ctx.moveTo(x - cam.x, gy + 13); ctx.lineTo(x - cam.x + 40, gy + 13 + sl * 40); ctx.lineTo(x - cam.x + 40, gy + 17 + sl * 40); ctx.lineTo(x - cam.x, gy + 17);
-  }
-  ctx.fill();
-  const bub = new Path2D(), frac = new Path2D();
-  for (let x = Math.ceil(a / 26) * 26; x < b; x += 26) {
-    const h = hash(x, 4031 + p), gy = glacierGY(st, p, x), lim = th ? th(x) - 6 : 220, d = 22 + h % Math.max(1, lim - 22);
-    if (th && th(x) < 22) continue;
-    const bx = x - cam.x + (h >>> 8) % 20, by = gy + d - cam.y, br = 1.4 + (h >>> 12) % 3;
-    bub.moveTo(bx + br, by); bub.arc(bx, by, br, 0, Math.PI * 2);
-    if ((h >>> 14) % 3 === 0) { const b2 = br * 0.6; bub.moveTo(bx + 5 + b2, by - 4); bub.arc(bx + 5, by - 4, b2, 0, Math.PI * 2); }
-    if (!th && (h >>> 16) % 4 === 0) {
-      let fx = x - cam.x + (h >>> 18) % 26, fy = gy + 40 + (h >>> 20) % 90 - cam.y;
-      frac.moveTo(fx, fy); for (let k = 0; k < 3; k++) { fx += 5 + (hash(x + k, 4049) % 6); fy += ((hash(x + k, 4051) % 13) - 6); frac.lineTo(fx, fy); }
-    }
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.fill(bub);
-  ctx.strokeStyle = 'rgba(70,140,200,0.35)'; ctx.lineWidth = 1; ctx.stroke(bub);
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.stroke(frac);
-  if (!th) for (let x = Math.ceil(a / 150) * 150; x < b; x += 150) {
-    const h = hash(x, 4057 + p);
-    if (h % 3) continue;
-    const gy = glacierGY(st, p, x), px = x - cam.x + (h >>> 6) % 60, py = gy + 60 + (h >>> 12) % 100 - cam.y;
-    ctx.globalAlpha = 0.55; paPebble(ctx, px, py, 5 + (h >>> 18) % 5, 3.5 + (h >>> 22) % 3, ['#8a93a8', '#7d8aa0', '#9aa0b2'][(h >>> 24) % 3], ((h >>> 26) % 5 - 2) * 0.2); ctx.globalAlpha = 1;
-  }
-}
-// snow lumps and glints along the crest (hashed by world x)
-function glacierSnowLumps(st, p, a, b) {
-  const cam = st.cam, lumps = new Path2D(), glint = new Path2D();
-  for (let x = Math.ceil(a / 34) * 34; x < b; x += 34) {
-    const h = hash(x, 4061 + p), lx = x + (h % 20), gy = glacierGY(st, p, lx) - cam.y, r = 4 + (h >>> 6) % 4;
-    if ((h >>> 9) % 3 === 0) continue;
-    lumps.moveTo(lx - cam.x + r, gy - 1); lumps.ellipse(lx - cam.x, gy - 1, r, r * 0.6, 0, Math.PI, 0);
-    if ((h >>> 12) % 2) { glint.moveTo(lx - cam.x - 2, gy - 2); glint.arc(lx - cam.x - 2, gy - 2, 1, 0, Math.PI * 2); }
-  }
-  ctx.fillStyle = '#ffffff'; ctx.fill(lumps);
-  ctx.strokeStyle = 'rgba(120,180,225,0.45)'; ctx.lineWidth = 1; ctx.stroke(lumps);
-  ctx.fillStyle = 'rgba(160,220,255,0.9)'; ctx.fill(glint);
-}
-// a crevasse: a deep blue crack with jagged walls and snowy lips (a gap in the shelf is just a break in the ice)
-function glacierDrawCrevasse(st, g, bottom, shelf) {
-  const cam = st.cam, p = g.path, a = g.x0, b = g.x1, ya = glacierGY(st, p, a), yb = glacierGY(st, p, b);
-  if (!shelf) {
-    if (!glacierCrevG) { glacierCrevG = ctx.createLinearGradient(0, 0, 0, 260); glacierCrevG.addColorStop(0, '#3d80c4'); glacierCrevG.addColorStop(1, '#1b3d6c'); }
-    ctx.fillStyle = '#6fb3e3';
-    ctx.beginPath(); ctx.moveTo(a - cam.x, ya - cam.y); ctx.lineTo(b - cam.x, yb - cam.y); ctx.lineTo(b - cam.x, bottom - cam.y); ctx.lineTo(a - cam.x, bottom - cam.y); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.translate(0, Math.min(ya, yb) - cam.y);
-    ctx.fillStyle = glacierCrevG;
-    ctx.beginPath(); ctx.moveTo(a - cam.x, ya - Math.min(ya, yb));
-    const depth = bottom - Math.min(ya, yb);
-    for (let k = 1; k <= 6; k++) ctx.lineTo(a - cam.x + (k % 2 ? 9 : 2) + k * (b - a) * 0.04, (ya - Math.min(ya, yb)) + depth * k / 6);
-    for (let k = 6; k >= 1; k--) ctx.lineTo(b - cam.x - (k % 2 ? 9 : 2) - k * (b - a) * 0.04, (yb - Math.min(ya, yb)) + depth * k / 6);
-    ctx.lineTo(b - cam.x, yb - Math.min(ya, yb)); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = '#6aaee0'; ctx.lineWidth = 3;
-    for (const [x, y, s] of [[a, ya, 1], [b, yb, -1]]) { ctx.beginPath(); ctx.moveTo(x - cam.x, y - cam.y + 6); ctx.lineTo(x - cam.x + 8 * s, y - cam.y + 30); ctx.lineTo(x - cam.x + 3 * s, y - cam.y + 58); ctx.lineTo(x - cam.x + 12 * s, y - cam.y + 90); ctx.stroke(); }
-  }
-  // snowy lips
-  ctx.fillStyle = '#ffffff';
-  for (const [x, y, s] of [[a, ya, 1], [b, yb, -1]]) { ctx.beginPath(); ctx.ellipse(x - cam.x - 2 * s, y - cam.y + 2, 9, 6, 0, 0, Math.PI * 2); ctx.fill(); }
-}
-// hop arrows before each crevasse, Mammo's gold snow (packed edges, bridges)
-function glacierDrawMarks(st) {
-  const c = st.c, cam = st.cam, f = st.f, t = G.clock;
-  for (const p of [0, 1]) for (const g of c.gaps[p]) {
-    if (g.ox1 < cam.x - 40 || g.ox0 > cam.x + W + 40) continue;
-    if (p === 1 && !c.forks.some(fk => g.x0 >= fk.x0 && g.x0 <= fk.x1)) continue;
-    const near = g.help < 2 && glacierPathAt(st, g.x0) === p && g.x0 - f.x < 520 && g.x0 - f.x > -20;
-    if (g.help < 2) for (let k = 0; k < 4; k++) {
-      const x = g.x0 - 18 - k * 34, y = glacierGY(st, p, x) + 1, a = near ? 0.65 + 0.35 * Math.sin(t * 10 - k * 1.2) : 0.45;
-      ctx.save(); ctx.translate(x - cam.x, y - cam.y); ctx.rotate(Math.atan(glacierSlopeAt(st, p, x)));
-      ctx.globalAlpha = a; ctx.fillStyle = g.wide ? '#ff8a3d' : '#2f86e8';
-      ctx.beginPath(); ctx.moveTo(-9, -7); ctx.lineTo(0, -7); ctx.lineTo(9, 0); ctx.lineTo(0, 7); ctx.lineTo(-9, 7); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    if (g.help >= 1) {   // packed gold snow where the edges grew
-      ctx.fillStyle = '#ffe8a3'; ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5;
-      for (const [x0, x1] of [[g.ox0, g.x0], [g.x1, g.ox1]]) {
-        if (x1 - x0 < 2) continue;
-        const y0 = glacierGY(st, p, x0), y1 = glacierGY(st, p, x1);
-        ctx.beginPath(); ctx.moveTo(x0 - cam.x, y0 - cam.y); ctx.lineTo(x1 - cam.x, y1 - cam.y); ctx.lineTo(x1 - cam.x - 6, y1 - cam.y + 46); ctx.lineTo(x0 - cam.x + 6, y0 - cam.y + 46); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-    }
-    if (g.help >= 2) {   // a snow bridge
-      const ya = glacierGY(st, p, g.x0) - cam.y, yb = glacierGY(st, p, g.x1) - cam.y, xa = g.x0 - cam.x - 6, xb = g.x1 - cam.x + 6;
-      ctx.fillStyle = '#fff6d6'; ctx.strokeStyle = C.gold; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb, yb + 12); ctx.quadraticCurveTo((xa + xb) / 2, (ya + yb) / 2 + 34, xa, ya + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,197,61,0.9)';
-      for (let k = 0; k < 3; k++) { glacierStar(xa + (xb - xa) * (k + 0.5) / 3, (ya + yb) / 2 - 8 - Math.abs(Math.sin(t * 3 + k)) * 6, 4, 1.6, t + k); ctx.fill(); }
-    }
-    if (g.help >= 1) {   // Mammo the mammoth, who helped, waits by the far rim
-      const mx = g.ox1 + 74;
-      glacierMammoth(mx - cam.x, glacierGY(st, p, mx) - cam.y + 4, 0.42, -1, t, { toot: Math.sin(t * 2.2) > 0.4 });
-    }
-  }
-}
-function glacierDrawShadow(st) {
-  const f = st.f;
-  if (!f.air || f.state !== 'slide' && f.state !== 'crack') return;
-  if (glacierHoleAt(st, f.path, f.x, false)) return;
-  const gy = glacierGY(st, f.path, f.x), h = gy - f.y;
-  ctx.fillStyle = 'rgba(40,90,140,' + clamp(0.28 - h / 400, 0.06, 0.28) + ')';
-  ctx.beginPath(); ctx.ellipse(f.x - st.cam.x, gy - st.cam.y + 1, GLACIER.FL * 0.5 * clamp(1 - h / 300, 0.5, 1), 5, Math.atan(glacierSlopeAt(st, f.path, f.x)), 0, Math.PI * 2); ctx.fill();
-}
-function glacierDrawSigns(st) {
-  const big = hudBig(), cam = st.cam;
-  for (const s of st.c.signs) {
-    const x = s.x - cam.x;
-    if (x < -150 || x > W + 150) continue;
-    const y = glacierGY(st, s.path, s.x) - cam.y + 4;
-    // (rich props, cached) a grained post with a snow cap at its foot and a lit edge
-    paStamp('glpost', x - 3, y - 50, 6, 50, 4, g => {
-      paPlank(g, 0, 0, 6, 50, '#8a5833', 1101, { r: 1.5, lw: 1.2, vert: true });
-      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(3, 48, 8, 3.5, 0, Math.PI, 0); g.fill();
-      g.strokeStyle = 'rgba(120,180,225,0.6)'; g.lineWidth = 0.8; g.stroke();
-    });
-    if (s.icon) {
-      const col = s.icon === 'slow' ? '#3d8fe0' : s.icon === 'fast' ? '#ff7a2e' : '#c98b5a', bw = big ? 104 : 84, bh = big ? 48 : 40;
-      // (rich props, cached) an enamel plate: lit top band, shaded foot, a white inner rim, bolts, a cap of snow
-      paStamp('glplate|' + col, x - bw / 2, y - 50 - bh, bw, bh, 5, g => {
-        g.fillStyle = 'rgba(28,26,54,0.25)'; paRR(g, 2, 3, bw, bh, 8); g.fill();
-        g.fillStyle = col; paRR(g, 0, 0, bw, bh, 8); g.fill();
-        g.save(); paRR(g, 0, 0, bw, bh, 8); g.clip();
-        g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, 0, bw, bh * 0.35);
-        g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, bh * 0.72, bw, bh);
-        g.restore();
-        g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.2; paRR(g, 3.5, 3.5, bw - 7, bh - 7, 5); g.stroke();
-        g.strokeStyle = paDk(col, 0.5); g.lineWidth = 2; paRR(g, 0, 0, bw, bh, 8); g.stroke();
-        for (const bx of [7, bw - 7]) paStud(g, bx, bh / 2, 1.6, '#d9dbe8', { collar: false });
-        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(6, 1); g.quadraticCurveTo(bw * 0.3, -6, bw * 0.55, -1); g.quadraticCurveTo(bw * 0.75, -5, bw - 6, 1); g.closePath(); g.fill();
-        g.strokeStyle = 'rgba(120,180,225,0.6)'; g.lineWidth = 0.8; g.stroke();
-      });
-      if (s.icon === 'fork') {
-        text('▲ high', x, y - 50 - bh * 0.7, big ? 16 : 13, '#ffffff', 'center', 'body');
-        text('▼ low', x, y - 50 - bh * 0.28, big ? 16 : 13, '#ffffff', 'center', 'body');
-      } else text(s.icon === 'slow' ? '◀◀ SLOW' : 'FAST ▶▶', x, y - 50 - bh / 2 + 1, big ? 18 : 15, '#ffffff', 'center');
-    } else {
-      ctx.font = '700 ' + (big ? 16 : 13) + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const tw = ctx.measureText(s.text).width + 22, bh = big ? 32 : 26;
-      // (rich props, cached per size) a board of two grained planks with nails, an outline, snow lying on top
-      paStamp('glboard', x - tw / 2, y - 50 - bh, tw, bh, 5, g => {
-        g.fillStyle = 'rgba(28,26,54,0.22)'; paRR(g, 2, 3, tw, bh, 7); g.fill();
-        g.save(); paRR(g, 0, 0, tw, bh, 7); g.clip();
-        paPlank(g, -2, 0, tw + 4, bh / 2, '#e2b07a', 1111, { r: 0, lw: 0.8, edge: 0.35 });
-        paPlank(g, -2, bh / 2, tw + 4, bh / 2, '#dca672', 1113, { r: 0, lw: 0.8, edge: 0.35 });
-        g.fillStyle = 'rgba(255,236,210,0.28)'; g.fillRect(8, 3, tw - 16, bh - 6);   // (keeps the words easy to read)
-        g.restore();
-        for (const nx of [5, tw - 5]) { paNail(g, nx, bh * 0.25, '#e2b07a', 1); paNail(g, nx, bh * 0.75, '#e2b07a', 1); }
-        g.strokeStyle = '#8a5833'; g.lineWidth = 2.5; paRR(g, 0, 0, tw, bh, 7); g.stroke();
-        g.fillStyle = '#ffffff'; paRR(g, 3, -3, tw - 6, 6, 3); g.fill();
-        g.strokeStyle = 'rgba(120,180,225,0.6)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(5, 3); g.lineTo(tw - 5, 3); g.stroke();
-      });
-      text(s.text, x, y - 50 - bh / 2 + 1, big ? 16 : 13, '#5a3416', 'center', 'body');
-    }
-  }
-}
-// icicle arches: the legs behind the floe, the top with its icicles in front of it
-function glacierDrawArches(st, front) {
-  const cam = st.cam;
-  for (const p of [0, 1]) for (const a of st.c.arches[p]) {
-    if (a.x1 + 40 < cam.x || a.x0 - 40 > cam.x + W) continue;
-    const g0 = glacierGY(st, p, a.x0), g1 = glacierGY(st, p, a.x1), sh = a.shake > 0 && !reduceMotion ? Math.sin(a.shake * 60) * 2 : 0;
-    const X0 = a.x0 - cam.x + sh, X1 = a.x1 - cam.x + sh, Y0 = g0 - cam.y, Y1 = g1 - cam.y;
-    if (!front) {
-      // (rich props) faceted ice legs: a lit face, a shaded face, a crack, a snow drift at the foot, an outline
-      for (const [L0, Lt0, Lt1, L1, gy] of [[X0 - 16, X0 - 6, X0 + 8, X0 + 4, Y0], [X1 - 4, X1 - 8, X1 + 6, X1 + 16, Y1]]) {
-        const mx = (Lt0 + Lt1) / 2, mb = (L0 + L1) / 2;
-        ctx.fillStyle = '#a9dcf5'; ctx.beginPath(); ctx.moveTo(L0, gy + 3); ctx.lineTo(Lt0, gy - 70); ctx.lineTo(Lt1, gy - 70); ctx.lineTo(L1, gy + 3); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#d4f1ff'; ctx.beginPath(); ctx.moveTo(L0, gy + 3); ctx.lineTo(Lt0, gy - 70); ctx.lineTo(mx, gy - 70); ctx.lineTo(mb - 2, gy + 3); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(70,140,200,0.25)'; ctx.beginPath(); ctx.moveTo(mb + 3, gy + 3); ctx.lineTo(mx + 3, gy - 70); ctx.lineTo(Lt1, gy - 70); ctx.lineTo(L1, gy + 3); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx - 1, gy - 50); ctx.lineTo(mx + 2, gy - 38); ctx.lineTo(mx - 1, gy - 26); ctx.stroke();
-        ctx.strokeStyle = '#6fb8e2'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(L0, gy + 3); ctx.lineTo(Lt0, gy - 70); ctx.lineTo(Lt1, gy - 70); ctx.lineTo(L1, gy + 3); ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(mb, gy + 2, 14, 5, 0, Math.PI, 0); ctx.fill();
-      }
-      continue;
-    }
-    // the top: a thick curved band of ice, snow on top
-    ctx.fillStyle = '#c8eeff'; ctx.strokeStyle = '#5faedd'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(X0 - 20, Y0 - 64); ctx.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 116, X1 + 20, Y1 - 64);
-    ctx.lineTo(X1 + 20, Y1 - 58); ctx.lineTo(X0 - 20, Y0 - 58); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X0 - 14, Y0 - 63); ctx.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 104, X1 + 14, Y1 - 63); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (const u of [0.22, 0.5, 0.78]) { const bx = X0 + (X1 - X0) * u, by = (Y0 + (Y1 - Y0) * u) - 62 - 52 * 4 * u * (1 - u) * 0.9; circle(bx, by + 3, 1.6); ctx.fill(); }
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(X0 - 22, Y0 - 66); ctx.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 120, X1 + 22, Y1 - 66); ctx.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 104, X0 - 22, Y0 - 66); ctx.fill();
-    // icicles down to the "duck" line (archClear above the ice); broken ones are stumps
-    for (let x = a.x0 - 12, k = 0; x <= a.x1 + 12; x += 13, k++) {
-      const u = (x - a.x0) / (a.x1 - a.x0), gy = glacierGY(st, p, x), top = gy - 58, tip = gy - GLACIER.archClear - (k % 2 ? 6 : 0);
-      const len = a.broken ? 4 + (k % 3) : tip - top;
-      const sx = x - cam.x + sh, sy = top - cam.y;
-      ctx.fillStyle = '#eafaff'; ctx.strokeStyle = '#8acdf0'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(sx - 5, sy); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx + 0.5 * Math.sin(u * 9), sy + len); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-  }
-}
-function glacierFlake(x, y, r, gold, rot) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = gold ? 'rgba(255,214,90,0.35)' : 'rgba(255,255,255,0.45)'; circle(0, 0, r * 1.35); ctx.fill();
-  ctx.strokeStyle = gold ? '#b9850f' : '#5aa9e6'; ctx.lineWidth = gold ? 5 : 4.5; ctx.lineCap = 'round';
-  const arms = () => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, cx = Math.cos(a), sy = Math.sin(a); ctx.moveTo(0, 0); ctx.lineTo(cx * r, sy * r); ctx.moveTo(cx * r * 0.55 + sy * r * 0.22, sy * r * 0.55 - cx * r * 0.22); ctx.lineTo(cx * r * 0.75, sy * r * 0.75); ctx.lineTo(cx * r * 0.55 - sy * r * 0.22, sy * r * 0.55 + cx * r * 0.22); } ctx.stroke(); };
-  arms();
-  ctx.strokeStyle = gold ? C.gold : '#ffffff'; ctx.lineWidth = gold ? 2.6 : 2.2; arms();
-  ctx.lineCap = 'butt';
-  ctx.restore();
-}
-function glacierDrawFlakes(st) {
-  const cam = st.cam, t = G.clock;
-  for (const fl of st.c.flakes) {
-    if (fl.got) continue;
-    const x = fl.x - cam.x;
-    if (x < -30 || x > W + 30) continue;
-    const y = glacierGY(st, fl.path, fl.x) - fl.h - cam.y + Math.sin(t * 2.5 + fl.ph) * 3;
-    glacierFlake(x, y, fl.gold ? 12 : 9, fl.gold, t * 0.8 + fl.ph);
-    if (fl.gold) { ctx.fillStyle = '#ffffff'; const sp = (t * 1.3 + fl.ph) % 1; if (sp < 0.4) { glacierStar(x + 10, y - 10, 5 * Math.sin(sp / 0.4 * Math.PI), 1.5, 0); ctx.fill(); } }
-  }
-}
-function glacierDrawCrack(st) {
-  const c = st.c, cam = st.cam;
-  if (!c.crack) return;
-  const x = c.crack.x, y = glacierGY(st, 0, x);
-  if (x - cam.x < -60 || x - cam.x > W + 60) return;
-  // small cracks foreshadow it; once it goes, a big zigzag runs down through the ice
-  const grow = st.crackT >= 0 ? clamp(st.crackT / 0.45, 0, 1) : 0;
-  const pts = [[0, 0], [10, 24], [-6, 50], [12, 86], [-8, 128], [10, 176], [-4, 230], [8, 300]];
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#1f4f86'; ctx.lineWidth = grow > 0 ? 7 : 3;
-  ctx.beginPath();
-  const n = grow > 0 ? Math.max(2, Math.ceil(pts.length * grow)) : 3;
-  for (let i = 0; i < n; i++) { const [dx, dy] = pts[i]; if (i) ctx.lineTo(x + dx - cam.x, y + dy - cam.y); else ctx.moveTo(x + dx - cam.x, y + dy - cam.y); }
-  ctx.stroke();
-  if (grow > 0) {
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x - cam.x - 40, y - cam.y + 1); ctx.lineTo(x - cam.x - 12, y - cam.y + 4); ctx.lineTo(x - cam.x + 14, y - cam.y - 1); ctx.lineTo(x - cam.x + 44, y - cam.y + 3); ctx.stroke();
-  }
-  ctx.lineJoin = 'miter';
-}
-// scenery on the ice: the history sign, pines, a mammoth, the sloth, the napping sabre-tooth cat, an owl
-function glacierDrawDeco(st) {
-  const cam = st.cam, t = G.clock, big = hudBig();
-  for (const d of st.c.deco) {
-    const x = d.x - cam.x;
-    if (x < -220 || x > W + 220) continue;
-    const y = glacierGY(st, d.path, d.x) - cam.y + 4;
-    if (d.kind === 'tree') glacierPine(x, y, 1.15);
-    else if (d.kind === 'hist') {
-      ctx.fillStyle = '#8a5833'; ctx.fillRect(x - 40, y - 58, 7, 58); ctx.fillRect(x + 33, y - 58, 7, 58);
-      const bw = big ? 230 : 190, bh = big ? 70 : 58;
-      ctx.fillStyle = '#e2b07a'; rr(x - bw / 2, y - 58 - bh, bw, bh, 9); ctx.fill();
-      ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 3; rr(x - bw / 2, y - 58 - bh, bw, bh, 9); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; rr(x - bw / 2 + 4, y - 58 - bh - 4, bw - 8, 8, 4); ctx.fill();
-      text('ICE AGE', x, y - 58 - bh * 0.64, big ? 28 : 24, '#5a3416', 'center');
-      text('20,000 years ago', x, y - 58 - bh * 0.24, big ? 16 : 13, '#5a3416', 'center', 'body');
-    // the animals by the track stand a little way back on the far side of the ice, so the floe slides past in front of them
-    } else if (d.kind === 'mammoth') glacierMammoth(x, y - 18, 0.66, -1, t, { toot: Math.sin(t * 1.3 + d.x) > 0.55 });   // a friendly toot now and then
-    else if (d.kind === 'owl') {
-      ctx.fillStyle = '#8a5833'; ctx.fillRect(x - 3, y - 46, 6, 46);
-      const by = y - 46, blink = Math.sin(t * 1.7 + d.x) > 0.96;
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#b8c7d6'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(x, by - 14, 13, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#dde8f2'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + s * 9, by - 26); ctx.lineTo(x + s * 13, by - 34); ctx.lineTo(x + s * 4, by - 28); ctx.fill(); }
-      for (const s of [-1, 1]) { ctx.fillStyle = '#ffc53d'; circle(x + s * 5.5, by - 18, 4.5); ctx.fill(); ctx.fillStyle = C.ink; if (blink) ctx.fillRect(x + s * 5.5 - 3, by - 18.5, 6, 1.6); else { circle(x + s * 5.5, by - 18, 2); ctx.fill(); } }
-      ctx.fillStyle = '#e8a23a'; ctx.beginPath(); ctx.moveTo(x - 2.5, by - 13); ctx.lineTo(x + 2.5, by - 13); ctx.lineTo(x, by - 8); ctx.fill();
-    } else if (d.kind === 'sloth') glacierSloth(x, y, t);
-    else if (d.kind === 'cat') { ctx.save(); ctx.translate(x, y - 16); ctx.scale(0.85, 0.85); glacierCat(0, 0, t); ctx.restore(); }
-  }
-}
-// a friendly woolly mammoth (x, y = between the feet; s = size; dir 1 faces right)
-function glacierMammoth(x, y, s, dir, t, o = {}) {
-  ctx.save(); ctx.translate(x, y + (o.bob ? Math.abs(Math.sin(t * 3)) * -2 * s : 0)); ctx.scale(s * dir, s);
-  const fur = o.fur || '#8b5a3c', dark = '#5e3a24', light = '#b07b55';
-  // legs
-  ctx.fillStyle = dark;
-  for (const lx of [-38, -18, 14, 32]) { const sw = o.bob ? Math.sin(t * 6 + lx) * 3 : 0; rr(lx - 8 + sw, -34, 16, 34, 6); ctx.fill(); }
-  // body
-  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-4, -54, 54, 36, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(-8, -40, 40, 14, 0, 0, Math.PI); ctx.fill();
-  ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) { const fx = -44 + i * 15; ctx.beginPath(); ctx.moveTo(fx, -30); ctx.lineTo(fx + 3, -20); ctx.stroke(); }
-  // tail
-  ctx.beginPath(); ctx.moveTo(-56, -62); ctx.quadraticCurveTo(-68, -52, -64, -40); ctx.stroke();
-  // head with a hump
-  ctx.fillStyle = fur; circle(40, -74, 28); ctx.fill(); circle(30, -96, 16); ctx.fill();
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(22, -74, 10, 15, -0.3, 0, Math.PI * 2); ctx.fill();   // ear
-  // trunk (swings; up when trumpeting)
-  const sw = o.toot ? -1 : Math.sin(t * 2) * 0.3;
-  ctx.strokeStyle = fur; ctx.lineWidth = 13;
-  ctx.beginPath(); ctx.moveTo(60, -68);
-  if (o.toot) ctx.bezierCurveTo(78, -78, 84, -104, 76, -122);
-  else ctx.bezierCurveTo(72, -50, 70 + sw * 20, -26, 82 + sw * 14, -20);
-  ctx.stroke();
-  // tusks
-  ctx.strokeStyle = '#fffbe9'; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(56, -60); ctx.quadraticCurveTo(76, -38, 92, -54); ctx.stroke();
-  ctx.lineCap = 'butt';
-  // eye and a smile
-  ctx.fillStyle = '#ffffff'; circle(48, -82, 6); ctx.fill();
-  ctx.fillStyle = C.ink; circle(50, -82, 3.4); ctx.fill();
-  ctx.fillStyle = '#ffffff'; circle(51, -84, 1.3); ctx.fill();
-  ctx.fillStyle = 'rgba(255,140,150,0.5)'; circle(52, -70, 4); ctx.fill();
-  ctx.restore();
-  if (o.toot) {   // musical notes from the trunk
-    for (let i = 0; i < 3; i++) {
-      const u = ((t * 0.8 + i / 3) % 1), nx = x + dir * (76 + u * 30) * s, ny = y - 124 * s - u * 50;
-      ctx.globalAlpha = 1 - u; text('♪', nx, ny, 22 * s + 6, '#ffffff', 'center'); ctx.globalAlpha = 1;
-    }
-  }
-}
-// a giant ground sloth hanging from a dead tree, waving
-function glacierSloth(x, y, t) {
-  ctx.strokeStyle = '#8c7a68'; ctx.lineWidth = 12; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y - 150); ctx.stroke();
-  ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x - 3, y - 128); ctx.quadraticCurveTo(x + 40, y - 150, x + 86, y - 136); ctx.stroke();
-  ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 4, y - 150); ctx.lineTo(x - 22, y - 172); ctx.moveTo(x + 50, y - 143); ctx.lineTo(x + 58, y - 162); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; rr(x + 20, y - 150, 50, 7, 3); ctx.fill();
-  // the sloth hangs under the branch by one arm and waves with the other
-  const bx = x + 58, by = y - 92, wave = Math.sin(t * 4) * 0.5;
-  ctx.strokeStyle = '#9a8060'; ctx.lineWidth = 9;
-  ctx.beginPath(); ctx.moveTo(bx - 8, by - 26); ctx.lineTo(bx - 14, y - 138); ctx.stroke();
-  ctx.save(); ctx.translate(bx + 12, by - 20); ctx.rotate(-1.2 + wave); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -30); ctx.stroke(); ctx.restore();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = '#a58a68'; ctx.beginPath(); ctx.ellipse(bx, by, 22, 30, 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d8c4a4'; ctx.beginPath(); ctx.ellipse(bx + 2, by - 30, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#6a5440'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(bx + 2 + s * 6, by - 31, 4.5, 3, s * 0.4, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = C.ink; for (const s of [-1, 1]) { circle(bx + 2 + s * 6, by - 31, 1.8); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bx + 2, by - 26, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.fillStyle = '#4a3a2c'; circle(bx + 2, by - 27, 2); ctx.fill();
-}
-// a sabre-tooth cat napping on a rock (Zzz)
-function glacierCat(x, y, t) {
-  ctx.fillStyle = '#8d97a8'; ctx.beginPath(); ctx.ellipse(x, y - 14, 58, 26, 0, Math.PI, 0); ctx.lineTo(x + 58, y); ctx.lineTo(x - 58, y); ctx.fill();
-  ctx.fillStyle = '#a6afbf'; ctx.beginPath(); ctx.ellipse(x - 14, y - 26, 26, 9, -0.2, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x - 4, y - 38, 44, 5, 0, Math.PI, 0); ctx.fill();
-  const by = y - 46, br = Math.sin(t * 1.6) * 1.5;
-  // tail, body, head
-  ctx.strokeStyle = '#d99a50'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 34, by + 4); ctx.quadraticCurveTo(x - 58, by + 2, x - 50, by - 14); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = '#e8ad62'; ctx.beginPath(); ctx.ellipse(x - 6, by, 34, 14 + br, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#b97a3a'; ctx.lineWidth = 3; for (const sx of [-22, -10, 2]) { ctx.beginPath(); ctx.moveTo(x + sx, by - 12); ctx.lineTo(x + sx + 4, by - 4); ctx.stroke(); }
-  const hx = x + 30, hy = by - 4;
-  ctx.fillStyle = '#e8ad62'; circle(hx, hy, 15); ctx.fill();
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + s * 6 - 5, hy - 10); ctx.lineTo(hx + s * 9, hy - 20); ctx.lineTo(hx + s * 12 + 2, hy - 8); ctx.fill(); }
-  ctx.fillStyle = '#f6dcb4'; ctx.beginPath(); ctx.ellipse(hx + 4, hy + 4, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + s * 6, hy - 3, 3.2, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  ctx.fillStyle = '#ffffff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + 4 + s * 3 - 1.6, hy + 6); ctx.lineTo(hx + 4 + s * 3 + 1.6, hy + 6); ctx.lineTo(hx + 4 + s * 3, hy + 15); ctx.closePath(); ctx.fill(); }
-  ctx.fillStyle = '#d35a6a'; circle(hx + 4, hy + 2, 2); ctx.fill();
-  for (let i = 0; i < 3; i++) {
-    const u = (t * 0.45 + i / 3) % 1;
-    ctx.globalAlpha = Math.sin(u * Math.PI); text('z', hx + 12 + u * 26 + i * 2, hy - 18 - u * 40, 12 + i * 4, '#ffffff', 'center');
-  }
-  ctx.globalAlpha = 1;
-}
-// the finish: a huge soft snowbank and the mammoth family cheering beside it
-function glacierDrawFinish(st) {
-  const c = st.c;
-  if (!c.finish) return;
-  const cam = st.cam, bx = c.finish.x, sx = bx - cam.x;
-  if (sx < -400 || sx > W + 400) return;
-  const gy = glacierGY(st, 0, bx + 40) - cam.y, t = G.clock, toot = !!st.fin;
-  glacierMammoth(sx + 250, glacierGY(st, 0, bx + 250) - cam.y + 4, 1, -1, t, { toot });
-  glacierMammoth(sx + 360, glacierGY(st, 0, bx + 360) - cam.y + 4, 0.92, -1, t + 1, { toot, fur: '#9a6644' });
-  glacierMammoth(sx + 175, glacierGY(st, 0, bx + 175) - cam.y + 4, 0.5, -1, t + 2, { toot: toot && Math.sin(t * 3) > 0, fur: '#a8734d' });
-  // the floe, nose-first in the bank, and the bunting poles (the bank covers their feet)
-  if (st.fin) {
-    const fx = bx - 92;
-    ctx.save(); ctx.translate(fx - cam.x, glacierGY(st, 0, fx) - cam.y - 6); ctx.rotate(-0.42); glacierDrawFloeShape(GLACIER.FL, GLACIER.FT, st.f.dmg); ctx.restore();
-  }
-  ctx.fillStyle = '#8a5833'; ctx.fillRect(sx - 84, gy - 196, 5, 150); ctx.fillRect(sx + 122, gy - 196, 5, 160);
-  ctx.fillStyle = '#ffffff'; circle(sx - 81.5, gy - 198, 5); ctx.fill(); circle(sx + 124.5, gy - 198, 5); ctx.fill();
-  // the bank
-  ctx.fillStyle = '#e4f4fd';
-  ctx.beginPath(); ctx.moveTo(sx - 110, gy + 30); ctx.quadraticCurveTo(sx - 80, gy - 120, sx + 20, gy - 122); ctx.quadraticCurveTo(sx + 120, gy - 124, sx + 150, gy + 30); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.moveTo(sx - 96, gy - 10); ctx.quadraticCurveTo(sx - 70, gy - 116, sx + 20, gy - 118); ctx.quadraticCurveTo(sx + 100, gy - 120, sx + 128, gy - 30); ctx.quadraticCurveTo(sx + 20, gy - 70, sx - 96, gy - 10); ctx.fill();
-  // bunting
-  ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(sx - 80, gy - 192); ctx.quadraticCurveTo(sx + 22, gy - 162, sx + 124, gy - 192); ctx.stroke();
-  const cols = [C.pip, C.bo, C.gold, '#8fe3b0'];
-  for (let i = 0; i < 9; i++) {
-    const u = (i + 0.5) / 9, px = glacierLerp(sx - 80, sx + 124, u), py = gy - 192 + 15 * 4 * u * (1 - u) + 1;
-    ctx.fillStyle = cols[i % 4]; ctx.beginPath(); ctx.moveTo(px - 7, py); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 14); ctx.closePath(); ctx.fill();
-  }
-  text('FINISH', sx + 22, gy - 216, hudBig() ? 26 : 22, '#5a3416', 'center');
-}
-function glacierDrawFloeShape(w, h, dmg) {
-  // (rich props, cached) a slab of sea ice: a darker underside, facets (lit left, shaded right), frozen bubbles, a
-  // fracture line, a snow cap with lumps and a glint, a lit sheen, an outline in deep ice blue
-  paStamp('glfloe', -w / 2, -h, w, h, 7, g => {
-    g.fillStyle = '#7cc4ec'; paRR(g, 0, 0, w, h, 8); g.fill();
-    g.fillStyle = '#bfeaff'; paRR(g, 0, 0, w, h - 6, 8); g.fill();
-    g.save(); paRR(g, 0, 0, w, h - 6, 8); g.clip();
-    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w * 0.28, 0); g.lineTo(w * 0.18, h); g.lineTo(0, h); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(79,159,214,0.22)'; g.beginPath(); g.moveTo(w * 0.72, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(w * 0.8, h); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(79,159,214,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(w * 0.28, 0); g.lineTo(w * 0.18, h); g.moveTo(w * 0.72, 0); g.lineTo(w * 0.8, h); g.stroke();
-    g.restore();
-    g.fillStyle = 'rgba(0,40,90,0.12)'; g.fillRect(4, h - 6, w - 8, 2);
-    for (const [fx, fy, fr] of [[0.2, 15, 2], [0.24, 12, 1.2], [0.55, 17, 2.2], [0.8, 14, 1.8], [0.84, 18, 1.1], [0.4, 20, 1.3]]) {
-      g.fillStyle = 'rgba(255,255,255,0.55)'; paCirc(g, w * fx, fy, fr); g.fill();
-      g.strokeStyle = 'rgba(79,159,214,0.5)'; g.lineWidth = 0.7; g.stroke();
-    }
-    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(w * 0.62, 6); g.lineTo(w * 0.66, 11); g.lineTo(w * 0.63, 16); g.lineTo(w * 0.68, h - 8); g.stroke();
-    g.fillStyle = '#ffffff'; paRR(g, 2, -3, w - 4, 9, 5); g.fill();
-    for (const [lx, lr] of [[0.15, 6], [0.45, 5], [0.78, 7]]) { g.beginPath(); g.ellipse(w * lx, -2, lr, 3.5, 0, Math.PI, 0); g.fill(); }
-    g.strokeStyle = 'rgba(120,180,225,0.6)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(6, 6); g.lineTo(w - 6, 6); g.stroke();
-    g.fillStyle = 'rgba(160,220,255,0.9)'; paCirc(g, w * 0.3, 1, 1.1); g.fill(); paCirc(g, w * 0.66, 0, 1); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.7)'; paRR(g, 10, 9, w * 0.3, 4, 2); g.fill();
-    g.strokeStyle = '#4f9fd6'; g.lineWidth = 2.5; paRR(g, 0, 0, w, h, 8); g.stroke();
-  });
-  if (dmg > 0) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.8;
-    for (let k = 0; k < Math.min(3, dmg); k++) { const cx = -w / 2 + 24 + k * 36; ctx.beginPath(); ctx.moveTo(cx, -h + 3); ctx.lineTo(cx + 6, -h + 10); ctx.lineTo(cx + 1, -h + 16); ctx.stroke(); }
-  }
-}
-// one player on the floe: drawn with the engine's drawPlayer (a copy at the origin), tilted with the floe
-function glacierDrawRider(st, p, lean, duck) {
-  const sy = 1 - 0.42 * duck, sx = 1 + 0.18 * duck;
-  ctx.save(); ctx.rotate(lean);
-  drawPlayer(Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: p.sx * sx, sy: p.sy * sy, vy: 0, face: 1 }));
-  ctx.restore();
-}
-function glacierDrawFloe(st) {
-  const Gc = GLACIER, f = st.f, cam = st.cam, ps = G.players;
-  if (f.state === 'split') {
-    const sp = st.split;
-    for (const h of sp.halves) { if (h.y - cam.y > H + 80) continue; ctx.save(); ctx.translate(h.x - cam.x, h.y - cam.y); ctx.rotate(h.r); ctx.translate(0, Gc.FT / 2); glacierDrawFloeShape(Gc.FL / 2 - 4, Gc.FT, 0); ctx.restore(); }
-    const grow = clamp((sp.t - 0.55) / 0.3, 0, 1);
-    if (grow > 0) {
-      ctx.save(); ctx.translate(sp.nx - cam.x, sp.ny - cam.y); ctx.rotate(sp.a); ctx.scale(0.6 + 0.4 * grow + 0.12 * Math.sin(grow * Math.PI), grow);
-      glacierDrawFloeShape(Gc.FL, Gc.FT, 0); ctx.restore();
-    }
-    for (const p of ps) { ctx.save(); ctx.translate(p.x + PW / 2, p.y + PH); glacierDrawRider(st, p, Math.sin(clamp((sp.t - 0.12) / 0.93, 0, 1) * Math.PI) * 0.9 * (p.id === st.steer ? 1 : -1), 0); ctx.restore(); }
-    return;
-  }
-  if (f.state === 'finish') {
-    const fin = st.fin, u = clamp(fin.t / 0.7, 0, 1);
-    for (const p of ps) {
-      const hop = u >= 1 ? Math.abs(Math.sin((fin.t - 0.7) * 7 + p.id * 1.5)) * 14 : 0;
-      ctx.save(); ctx.translate(p.x + PW / 2, p.y + PH - hop); glacierDrawRider(st, p, 0, 0); ctx.restore();
-    }
-    return;
-  }
-  const sx = f.x - cam.x, sy = f.y - cam.y;
-  if (sx < -200 || sx > W + 200) return;
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(f.tilt + (f.state === 'fall' ? f.tumble * 0.35 : 0));
-  if (f.spin > 0) {
-    const u = 1 - f.spin / Gc.spinT, a = reduceMotion ? Math.sin(u * Math.PI * 4) * 0.12 * (1 - u) : f.spinDir * Math.PI * 2 * (1 - Math.pow(1 - u, 2.2));
-    ctx.translate(0, -30); ctx.rotate(a); ctx.translate(0, 30);
-  }
-  if (f.appear > 0) { const u = 1 - f.appear / 0.45, s = 0.4 + 0.6 * u + 0.15 * Math.sin(u * Math.PI); ctx.translate(0, -20); ctx.scale(s, s); ctx.translate(0, 20); }
-  // the steerer's pole: pushing strokes, digging in to brake, or held up
-  const S = ps[st.steer], Hp = ps[st.hop], hx = Gc.seatX[0] - 6, hy = -Gc.FT - 15;
-  let tipX, tipY;
-  if (f.leanIn > 0 && !f.air) { const ph = (G.clock * 3.2) % 1; tipX = -Gc.FL / 2 - 34 + ph * 30; tipY = 3; }
-  else if (f.leanIn < 0 && !f.air) { tipX = -Gc.FL / 2 + 4; tipY = 6; }
-  else { tipX = -Gc.FL / 2 - 22; tipY = -Gc.FT - 52; }
-  ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(hx + 18, hy - 8); ctx.lineTo(tipX, tipY); ctx.stroke();
-  ctx.strokeStyle = '#c98b5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx + 18, hy - 8); ctx.lineTo(tipX, tipY); ctx.stroke();
-  ctx.lineCap = 'butt';
-  glacierDrawFloeShape(Gc.FL, Gc.FT, f.dmg);
-  // riders: the steerer leans with the push / brake, the hopper ducks you both
-  for (const p of [S, Hp]) {
-    ctx.save(); ctx.translate(Gc.seatX[p.id === st.steer ? 0 : 1], -Gc.FT + 1);
-    glacierDrawRider(st, p, p.id === st.steer ? f.lean * 0.24 : 0, f.duck);
-    ctx.restore();
-  }
-  ctx.restore();
-  // speed streaks at FAST
-  if (f.v >= Gc.fastMin && !f.air && f.state === 'slide') {
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (let i = 0; i < 4; i++) {
-      const ph = (G.clock * 4 + i * 0.27) % 1, lx = sx - Gc.FL / 2 - 20 - ph * 90, ly = sy - 16 - i * 13;
-      ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx - 26, ly); ctx.stroke();
-    }
-    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-  }
-}
+  },
+  ropeDraw(st, t) {
+    const [a, b] = st.h, ax = a.x, ay = a.y - (a.belly > 0.5 ? 12 : 21), bx = b.x, by = b.y - (b.belly > 0.5 ? 12 : 21), d = Math.hypot(ax - bx, ay - by), slack = clamp(1 - d / ICE.rope, 0, 1), tau = st.taut, wob = Math.sin(t * 34) * tau * 2.6, mx = (ax + bx) / 2, my = (ay + by) / 2 + slack * 62 * (st.part === 'fall' ? -1 : 1) + wob, lit = st.T - st.rowT < 0.25; let X = [ax, ay]; const pt = u => { const v = 1 - u; return [v * v * ax + 2 * u * v * mx + u * u * bx, v * v * ay + 2 * u * v * (my * 2 - (ay + by) / 2) + u * u * by]; }, lim = x => (st.part === 'slide' || st.part === 'herd') && !this.gapAt(x) ? ICE.y(x) - 2 : 1e9; const P = []; for (let i = 0; i <= 18; i++) { const p = pt(i / 18); p[1] = Math.min(p[1], lim(p[0])); P.push(p); }
+    const hung = a.hang || b.hang, line = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); for (const p of P) ctx.lineTo(p[0], p[1]); ctx.stroke(); }; if (lit) line(13, 'rgba(160,240,255,0.4)'); line(6, '#5a3430'); line(3.6, tau > 0.6 || hung ? '#ffcf8a' : '#e0a868'); ctx.strokeStyle = 'rgba(110,60,44,0.8)'; ctx.lineWidth = 1.3; ctx.beginPath(); for (let i = 0; i < 18; i++) for (const k of [0.25, 0.75]) { const x = P[i][0] + (P[i + 1][0] - P[i][0]) * k, y = P[i][1] + (P[i + 1][1] - P[i][1]) * k; ctx.moveTo(x - 1.6, y - 2); ctx.lineTo(x + 1.6, y + 2); } ctx.stroke(); if (X && lit) Lumen.lamp(mx, my, 150, '#9ff0ff', 0.6);
+  },
+});
+Object.assign(MODES.glacier, {
+  // ----- the evening: gold, orange, crimson, night. st.look goes from 0 to 4 with the parts
+  peaks(c, w, base, n, hMin, hMax, [lit, shade, foot], R, p) { // snowy mountains with the low sun on their right side
+    for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.9)) * w / n, h = R(hMin, hMax), b = h * R(0.72, 1.05), s = R.int(1, 9999); p(x, b + 10, X => { const Q = Brush.rng(s), L = [], M = [], S = []; for (let k = 0; k <= 8; k++) { const u = k / 8; L.push(X - b * u * Q(0.94, 1.03), base - h * (1 - Math.pow(u, 0.9)) + Q(-5, 5)); S.push(X + b * u * Q(0.94, 1.03), base - h * (1 - Math.pow(u, 0.86)) + Q(-5, 5)); M.push(X + (Q(-0.13, 0.05) + u * 0.12) * b * (k ? 1 : 0), base - h * (1 - u)); } const rev = P => { const q = []; for (let k = P.length - 2; k >= 0; k -= 2) q.push(P[k], P[k + 1]); return q; };
+      ICEPart.poly(c, [X, base - h, ...L.slice(2), X, base + 40, ...rev(M)], ICEPart.g(c, 0, base - h, 0, base, shade, Brush.mix(shade, foot, 0.7))); ICEPart.poly(c, [X, base - h, ...S.slice(2), X, base + 40, ...rev(M)], ICEPart.g(c, 0, base - h, 0, base, lit, Brush.mix(lit, foot, 0.7))); for (let k = 0; k < 9; k++) { const u = Q(0.12, 0.8), d = Q(0.1, 0.8), x0 = X + b * u * d, y0 = base - h * (1 - u); ICEPart.poly(c, [x0, y0 - h * 0.05, x0 + b * 0.09, y0 + h * 0.13, x0 + b * 0.02, y0 + h * 0.08, x0 - b * 0.03, y0 + h * 0.12], Brush.a(shade, 0.5)); const x1 = X - b * u * d; ICEPart.poly(c, [x1, y0 - h * 0.05, x1 + b * 0.04, y0 + h * 0.1, x1 - b * 0.02, y0 + h * 0.07, x1 - b * 0.07, y0 + h * 0.12], Brush.a(lit, 0.32)); } }); }
+  },
+  SKY: [[[0, '#4f7fc0'], [0.3, '#93a9dc'], [0.52, '#e0bcdc'], [0.68, '#ffc9bc'], [0.84, '#ffdf9e']], [[0, '#4a4a94'], [0.24, '#8a5c9c'], [0.44, '#dc7c88'], [0.62, '#ff9f68'], [0.8, '#ffcf72']], [[0, '#2c2560'], [0.26, '#6a2f72'], [0.48, '#c23f62'], [0.66, '#f86c50'], [0.82, '#ffb35c']], [[0, '#2c2560'], [0.26, '#6a2f72'], [0.48, '#c23f62'], [0.66, '#f86c50'], [0.82, '#ffb35c']], [[0, '#0b1038'], [0.34, '#1a2464'], [0.6, '#33408c'], [0.8, '#6a5aa4'], [1, '#a4709c']]],
+  backdrop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, A = ICEPart; if (!st.h) return true; const L = st.look || 0, i0 = Math.min(4, Math.floor(L)), f = L - i0; GAMES.sky('ice9' + i0, this.SKY[i0], { streaks: i0 < 4 ? 16 : 5, seed: 3 + i0 }); if (f > 0.01 && i0 < 4) { ctx.globalAlpha = f; GAMES.sky('ice9' + (i0 + 1), this.SKY[i0 + 1], { streaks: 14, seed: 4 + i0 }); ctx.globalAlpha = 1; }
+    const night = clamp(L - 3.15, 0, 0.85) / 0.85, land = 1 - clamp((L - 1.4) / 0.5, 0, 1), hz = st.part === 'whale' || st.part === 'fall' ? clamp((ICE.sea - Cam.y) * Cam.z - 34, 210, 500) : 470;
+    if (night > 0) { ctx.globalAlpha = night; for (let i = 0; i < 90; i++) { const h = hash(i, 5), x = (h % 997) / 997 * W, y = ((h >>> 10) % 331) / 331 * 330, s = 0.8 + (h >>> 20) % 10 / 7; ctx.fillStyle = `rgba(236,240,255,${0.45 + 0.4 * Math.sin(t * (1 + i % 3) + i)})`; ctx.fillRect(x, y, s, s); } this.aurora(t); ctx.globalAlpha = night * 0.3; ctx.drawImage(softPuff('#bcd0ff'), 170 - 110, 96 - 110, 220, 220); ctx.globalAlpha = night; ctx.fillStyle = '#f4f4ea'; circle(170, 96, 27); ctx.fill(); for (const [x, y, r] of [[162, 90, 5], [178, 102, 7], [174, 84, 3]]) { ctx.fillStyle = 'rgba(190,196,220,0.6)'; circle(x, y, r); ctx.fill(); } ctx.globalAlpha = 1; }
+    if (night < 1) { const g = Math.min(L, 3), sx = 690 - g * 70, sy = L > 2 ? hz + 4 - clamp((ICE.sea - Cam.cy) / 7300, 0, 1) * 70 + night * 90 : 236 + g * 40, r = 27 + g * 9, s = 190 + g * 40; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.3 + g * 0.05) * (1 - night); ctx.drawImage(softPuff(g > 1.5 ? '#ff7a4a' : '#ffb870'), sx - s * 1.4, sy - s * 1.4, s * 2.8, s * 2.8); ctx.restore(); ctx.globalAlpha = 1 - night; ctx.fillStyle = L > 2 ? '#ffe9ae' : '#fff8e4'; circle(sx, sy, r); ctx.fill(); ctx.globalAlpha = 1; }
+    if (!this._pal) this._pal = [{ id: 'iceA', lite: '#fff0e6', mid: '#f0b8c4', dark: '#a792c4' }, { id: 'iceB', lite: '#ffc08a', mid: '#d9687a', dark: '#75427c' }]; ctx.save(); GAMES.clouds(this._pal[L > 0.6 ? 1 : 0], 7, 40, 210, 0.03, 230, 0.75 * (1 - night), t, { cy: Cam.cy, v: 5 }); ctx.restore();
+    if (L > 1.9) this.farSea(st, t, hz, night); if (land <= 0) return true; ctx.globalAlpha = land; const dusk = L > 0.02 ? clamp(L, 0, 1) : 0, cy = 1500, set = (k, a) => {
+      ctx.globalAlpha = a * land; const [far, mid, near, end] = k ? [['#ff9d78', '#7c4a86', '#e88a84'], ['#f07f6c', '#5c3a78', '#b8607c'], ['#8a4a7a', '#4a2f66'], '#4a2f66'] : [['#fff0e4', '#a9aede', '#f2cdd6'], ['#fbdcdc', '#8092cc', '#cdb8dc'], ['#a9b8e4', '#7f93cc'], '#7f93cc'], c2 = k ? 2700 : cy;
+      GAMES.strip('ice9far' + k, { par: 0.03, vy: 0.012, cy: c2, w: 1600, h: 330, y: 176, seed: 5 + k, below: far[2] }, (c, w, h, R, p) => { this.peaks(c, w, 230, 9, 90, 176, far, R, p); this.peaks(c, w, 262, 12, 50, 104, far.map(q => Brush.mix(q, far[2], 0.3)), R, p); });
+      GAMES.strip('ice9mid' + k, { par: 0.1, vy: 0.03, cy: c2, w: 1700, h: 420, y: 258, seed: 9 + k, below: mid[2] }, (c, w, h, R, p) => { this.peaks(c, w, 190, 8, 70, 150, mid, R, p); const q = Brush.ridge(7 + k, w, 170, 26, 3); c.fillStyle = A.g(c, 0, 130, 0, 330, Brush.mix(mid[0], mid[2], 0.4), mid[2]); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, q(x)); c.lineTo(w, h); c.fill(); for (let i = 0; i < 130; i++) { const x = R(0, w), s = R(12, 27), y = q(((x % w) + w) % w) + R(2, 60); p(x, 16, X => A.poly(c, [X - s * 0.27, y, X, y - s, X + s * 0.27, y], Brush.mix(k ? '#5c3468' : '#5a6fa8', mid[2], R(0.1, 0.6)))); } });
+      if (!k) GAMES.strip('ice9near', { par: 0.3, vy: 0.1, cy: c2, w: 1900, h: 620, y: 300, seed: 21, below: end }, (c, w, h, R, p) => { const q = Brush.ridge(12, w, 150, 44, 3); c.fillStyle = A.g(c, 0, 100, 0, 420, '#f2ecfa', '#b6c2ea', end); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, q(x)); c.lineTo(w, h); c.fill();
+        for (let i = 0; i < 9; i++) { const x = (i + R(0.2, 0.8)) * w / 9, s = R(0.35, 0.8); if (i % 3 === 0) p(x, 130, X => { c.save(); c.translate(X, q(((X % w) + w) % w) + 26); A.berg(c, 3 + i, s); c.restore(); }); else for (let j = 0; j < 6; j++) { const x2 = x + R(-90, 90), s2 = R(54, 108); p(x2, 60, X => { c.save(); c.translate(X, q(((X % w) + w) % w) + 14 + j * 5); A.pine(c, s2, j + i); c.restore(); }); } } // a frozen waterfall, a stone arch
+        p(w * 0.38, 150, X => { const y = q(w * 0.38); c.fillStyle = '#8fa4d8'; c.beginPath(); c.moveTo(X - 120, y + 160); c.quadraticCurveTo(X - 110, y - 120, X, y - 126); c.quadraticCurveTo(X + 110, y - 120, X + 124, y + 160); c.lineTo(X + 64, y + 160); c.quadraticCurveTo(X + 60, y - 54, X, y - 56); c.quadraticCurveTo(X - 60, y - 54, X - 62, y + 160); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 11; c.beginPath(); c.moveTo(X - 100, y - 40); c.quadraticCurveTo(X - 76, y - 122, X, y - 126); c.quadraticCurveTo(X + 76, y - 122, X + 102, y - 36); c.stroke(); for (let i = 0; i < 9; i++) { c.save(); c.translate(X - 50 + i * 12, y - 52 + Math.abs(i - 4) * 5); A.icicle(c, 11, 24 + (i * 13) % 30, 0); c.restore(); } });
+        c.globalCompositeOperation = 'source-atop'; c.fillStyle = A.g(c, 0, 0, 0, 460, 'rgba(238,196,216,0.36)', end); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+      else { const q = GAMES.strip('ice9plain', { par: 0.3, vy: 0.1, cy: c2 - 120, w: 1800, h: 520, y: 336, seed: 22, below: end }, (c, w, h, R, p) => { const q = Brush.ridge(5, w, 96, 14, 2); c.fillStyle = A.g(c, 0, 80, 0, 300, '#f8a48a', '#a8587c', end); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, q(x)); c.lineTo(w, h); c.fill(); for (let i = 0; i < 26; i++) { const x = R(0, w), s = R(50, 118); p(x, 50, X => { c.save(); c.translate(X, q(((X % w) + w) % w) + 10); A.pine(c, s, i); c.restore(); }); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = A.g(c, 0, 0, 0, 260, 'rgba(150,64,104,0.55)', Brush.a(end, 0.92)); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+        // the rest of the plain runs too: deer and rhinos in the evening light
+        if (q && st.run) for (let i = 0; i < 9; i++) { const X = ((st.run * 26 + i * 137 + 900) % 1300) - 160, Y = q.y + 92 + (i % 3) * 13, hop = Math.abs(Math.sin(t * 7 + i * 1.7)) * 9; ctx.save(); ctx.translate(X, Y - hop); ctx.scale(1, 1); ctx.fillStyle = ctx.strokeStyle = '#5c2f66'; if (i % 3 === 2) { ctx.beginPath(); ctx.ellipse(0, -14, 19, 11, 0, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(14, -18); ctx.lineTo(32, -20); ctx.lineTo(27, -8); ctx.lineTo(14, -6); ctx.fill(); } else { ctx.beginPath(); ctx.ellipse(0, -21, 14, 7, 0, 0, 6.3); ctx.fill(); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(11, -23); ctx.lineTo(18, -36); ctx.lineTo(25, -35); ctx.stroke(); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(18, -37); ctx.lineTo(12, -50); ctx.lineTo(18, -56); ctx.moveTo(13, -48); ctx.lineTo(6, -52); ctx.stroke(); } ctx.lineWidth = 3; const g = t * 7 + i * 1.7; for (const [lx, ph] of [[-10, 0], [-6, 0.7], [8, 3], [11, 3.7]]) { ctx.beginPath(); ctx.moveTo(lx, -12); ctx.lineTo(lx + Math.sin(g + ph) * 11, 2 + hop * 0.4); ctx.stroke(); } ctx.restore(); } }
+      const s2 = ctx.globalAlpha; ctx.globalAlpha = s2;
+    }; if (dusk < 1) set(0, 1); if (dusk > 0) set(1, dusk); ctx.globalAlpha = 1; return true;
+  },
+  aurora(t) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const top = ['#7a5cff', '#3f8cff', '#e060d0'][k], col = ['#46f0b0', '#4fe0d0', '#7a8cff'][k]; for (let i = 0; i < 66; i++) { const u = i / 65, x = 140 + u * 900 - k * 70, y = 190 + k * 44 + Math.sin(u * 5 + t * 0.22 + k * 2) * 46 + Math.sin(u * 13 - t * 0.3) * 12, h = 130 + Math.sin(u * 9 + t * 0.7 + k) * 46 + Math.sin(u * 47 + t) * 16; const a = [0.42, 0.3, 0.24][k] * Math.sin(u * 3.14) * (0.72 + 0.28 * Math.sin(t * 1.3 + i * 0.9 + k)); const g = ctx.createLinearGradient(0, y - h, 0, y + 10); g.addColorStop(0, Brush.a(top, 0)); g.addColorStop(0.5, Brush.a(top, a * 0.5)); g.addColorStop(0.92, Brush.a(col, a)); g.addColorStop(1, Brush.a(col, 0)); ctx.fillStyle = g; ctx.fillRect(x, y - h, 14.6, h + 10); } } ctx.restore(); },
+  farSea(st, t, hz, night) { // to the horizon, with the sun (or the moon) lying on it, far ice and a far coast
+    const A = ICEPart, on = clamp(((st.look || 0) - 1.9) * 4, 0, 1); ctx.globalAlpha = on; ctx.fillStyle = A.g(ctx, 0, hz, 0, H, '#ffa870', '#c04a68', '#4a2560'); ctx.fillRect(0, hz, W, H - hz); if (night > 0) { ctx.globalAlpha = on * night; ctx.fillStyle = A.g(ctx, 0, hz, 0, H, '#8a6fb0', '#2f4a94', '#16225a'); ctx.fillRect(0, hz, W, H - hz); } ctx.globalAlpha = on;
+    for (const [k, a] of [[0, 1 - night], [1, night]]) if (a > 0) { ctx.globalAlpha = on * a; const cv = GAMES.pic('ice9coast' + k, 1500, 130, 1, (c, w, h) => { const R = Brush.rng(8), p = (x, b, f) => Brush.wrap(w, x, b, f), q = k ? ['#7a80c4', '#2f3a7c', '#5a5a9c'] : ['#ffb488', '#8a3f70', '#e0787c']; this.peaks(c, w * 1, 112, 9, 30, 96, q, R, p); }); const x = -((Cam.cx * 0.02) % 1500 + 1500) % 1500; for (let i = 0; i < 2; i++) ctx.drawImage(cv, x + i * 1500, hz - 111, 1501, 130); }
+    ctx.globalAlpha = on; const lx = night > 0.5 ? 170 : 480; for (let i = 0; i < 26; i++) { const u = i / 26, y = hz + 3 + u * u * (H - hz), w = (14 + u * 90) * (0.6 + 0.4 * Math.sin(t * 2 + i * 1.7)), x = lx + Math.sin(t * 0.8 + i * 2.3) * (4 + u * 26); ctx.fillStyle = night > 0.5 ? `rgba(226,234,255,${0.5 - u * 0.3})` : `rgba(255,226,150,${0.6 - u * 0.35})`; ctx.fillRect(x - w / 2, y, w, 1.6 + u * 2); } ctx.globalAlpha = 1;
+  },
 
-/* ---------- HUD: time and snowflakes, each job's panel on its player's side, prompts and hints over the heads ---------- */
-function glacierNeeds(st) {
-  const Gc = GLACIER, f = st.f, out = { speed: null, hop: false, duck: false, hopNow: false, fork: null };
-  if (f.state !== 'slide') return out;
-  const ahead = glacierAhead(st, Math.max(520, f.v * Gc.sayFast) + 10);
-  for (const h of ahead) {
-    const d = h.x0 - f.x;
-    if (!out.speed && h.kind === 'mog' && !h.done && h.x1 > f.x) out.speed = { need: 'slow', d, h };
-    if (!out.speed && h.kind === 'gap' && h.wide && h.help < 2 && d > -20) out.speed = { need: 'fast', d, h };
-    if (h.kind === 'gap' && h.help < 2 && d > -Gc.coyote && d < f.v * Gc.sayHop + 20 && !out.hop) { out.hop = true; out.hopNow = d <= Math.max(Gc.zone, f.v * Gc.zoneT); out.hopD = d; }
-    if (h.kind === 'arch' && !h.broken && !h.done && d < f.v * Gc.sayDuck + 40 && !out.duck) { out.duck = true; out.duckNow = d < f.v * 0.45 + 40; }
-  }
-  out.fork = glacierForkNear(st);
-  return out;
-}
-function glacierHud(st) {
-  const Gc = GLACIER, f = st.f, big = hudBig(), ps = G.players, play = G.mode === 'play' || G.mode === 'paused';
-  // top right: the clock and the snowflakes
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = String(st.stats.flakes);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.3, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    glacierFlake(x0 + 15 + tw + gap + icon / 2, cy, fs * 0.5, false, 0.3);
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#c8f1ff', 'left', 'body');
-    timeX0 = x0;
-  }
-  if (!play || !f) return;
-  const nd = glacierNeeds(st), z = big ? 1.4 : 1, t = G.clock;
-  // the job panels, bottom corners: Pip's on the left, Bo's on the right
-  const steerId = f.state === 'split' && st.split.landed ? st.hop : st.steer;   // the panels swap with the seats
-  for (const id of [0, 1]) {
-    const steer = id === steerId, pw = Math.round((steer ? 262 : 222) * z), ph = Math.round(56 * z), py = H - ph - 10;
-    const px = id === 0 ? 12 : W - 12 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    const cpuSeat = glacierQuiet(id);   // 1-player mode: the computer's panel names no keys
-    text(NAMES[id] + (steer ? ' steers' : ' hops') + (cpuSeat ? ' (computer)' : ''), px + 12 * z, py + 15 * z, 15 * z, PCOL[id], 'left');
-    if (steer) {
-      if (!cpuSeat) text(glacierKey(id, 'left') + ' slow · ' + glacierKey(id, 'right') + ' fast', px + pw - 12 * z, py + 15 * z, 11 * z, '#d9d3ef', 'right', 'body');
-      const bx = px + 12 * z, bw = pw - 24 * z, by = py + 30 * z, bh = 16 * z, X = v => bx + bw * clamp(v / 380, 0, 1);
-      const zones = [[0, Gc.slowMax, '#5aa9e6', 'SLOW', 'slow'], [Gc.slowMax, Gc.fastMin, '#e8f4ff', 'OK', null], [Gc.fastMin, 380, '#ff8a3d', 'FAST', 'fast']];
-      for (const [a, b, col, , key] of zones) {
-        const want = nd.speed && nd.speed.need === key;
-        ctx.fillStyle = col; ctx.globalAlpha = want ? 1 : 0.55; rr(X(a) + 1, by, X(b) - X(a) - 2, bh, bh / 2); ctx.fill(); ctx.globalAlpha = 1;
-        if (want) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5 + 1.5 * Math.abs(Math.sin(t * 8)); rr(X(a) - 1, by - 2, X(b) - X(a) + 2, bh + 4, bh / 2 + 2); ctx.stroke(); }
-      }
-      // the speed needle, then the zone words on top of it (so it never hides "OK"), then its pointer
-      const mx = X(f.v);
-      ctx.fillStyle = PCOL[id]; ctx.fillRect(mx - 1.5, by - 2, 3, bh + 4);
-      for (const [a, b, , lab, key] of zones) text(lab, (X(a) + X(b)) / 2, by + bh / 2 + 0.5, 10 * z, key ? '#ffffff' : '#3a4a66', 'center', 'body');
-      ctx.fillStyle = PCOL[id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(mx, by + bh + 1); ctx.lineTo(mx - 6 * z, by + bh + 8 * z); ctx.lineTo(mx + 6 * z, by + bh + 8 * z); ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else {
-      const chips = [['hop', 'HOP', nd.hop, nd.hopNow], ['duck', 'DUCK', nd.duck, nd.duckNow]];
-      const cw = (pw - 34 * z) / 2;
-      chips.forEach(([k, lab, on, now], i) => {
-        const cx = px + 12 * z + i * (cw + 10 * z), cy = py + 26 * z, chh = 24 * z;
-        ctx.fillStyle = on ? (now && Math.sin(t * 14) > -0.3 ? C.gold : 'rgba(255,197,61,0.55)') : 'rgba(255,255,255,0.12)';
-        rr(cx, cy, cw, chh, chh / 2); ctx.fill();
-        text((cpuSeat ? '' : glacierKey(id, k) + ' ') + lab, cx + cw / 2, cy + chh / 2 + 0.5, 13 * z, on ? C.ink : '#d9d3ef', 'center', 'body');
-      });
+  // ----- the blue cave: a deep hall with its own layers, seen between the mouth and the edge
+  caveBack(st, t, V, a, b) {
+    const K = ICE.track, A = ICEPart, x0 = Math.max(a, K.mouth + 60), x1 = Math.min(b, K.edge - 30); if (x1 > x0) {
+      ctx.save(); ctx.beginPath(); for (let x = x0; x <= x1 + 20; x += 20) ctx.lineTo(Math.min(x, x1), this.roof(x) - 6); for (let x = x1; x >= x0 - 20; x -= 20) ctx.lineTo(Math.max(x, x0), Math.max(ICE.y(x) + 60, V.y + V.h + 20)); ctx.closePath(); ctx.clip(); ctx.save(); GAMES.front(); const cy = 3200;
+      GAMES.strip('ice9cave', { par: 0.16, vy: 0.05, cy, w: 1800, h: 760, y: -110, seed: 4, below: '#123064' }, (c, w, h, R, p) => { c.fillStyle = A.g(c, 0, 0, 0, h, '#0f2a66', '#1f62a0', '#2f8fc0', '#1d5a94', '#123064'); c.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { const x = R(0, w), r = R(90, 200); p(x, r, X => { const g = c.createRadialGradient(X, 330, 10, X, 330, r); g.addColorStop(0, 'rgba(150,236,250,0.5)'); g.addColorStop(1, 'rgba(150,236,250,0)'); c.fillStyle = g; c.fillRect(X - r, 330 - r, r * 2, r * 2); }); } for (let i = 0; i < 46; i++) { const x = R(0, w), y = R(0, h), r = R(40, 130); p(x, r, X => A.poly(c, [X, y - r, X + r * 0.6, y - r * 0.1, X + r * 0.2, y + r, X - r * 0.5, y + r * 0.3], Brush.a(R() < 0.5 ? '#8fe4f4' : '#0f2a66', 0.12))); }
+        for (let k = 0; k < 3; k++) { const x = [260, 840, 1420][k]; p(x, 240, X => { c.save(); c.translate(X, 350 + (k & 1) * 60); const g = c.createRadialGradient(0, 0, 30, 0, 0, 230); g.addColorStop(0, 'rgba(176,244,252,0.75)'); g.addColorStop(1, 'rgba(120,220,244,0)'); c.fillStyle = g; c.fillRect(-240, -240, 480, 480); c.scale(1.5, 1.5); A.fossil(c, k); c.restore(); }); } for (let i = 0; i < 15; i++) { const x = (i + R(0, 0.8)) * w / 15, q = R(26, 60); p(x, q * 2, X => { c.fillStyle = A.g(c, X - q, 0, X + q, 0, '#1c4a88', '#4aa8d0', '#1c4a88'); c.beginPath(); c.moveTo(X - q * 1.5, 0); c.quadraticCurveTo(X - q * 0.5, 150, X - q * 0.4, 330); c.quadraticCurveTo(X - q * 0.5, 520, X - q * 1.7, 700); c.lineTo(X + q * 1.7, 700); c.quadraticCurveTo(X + q * 0.5, 520, X + q * 0.35, 330); c.quadraticCurveTo(X + q * 0.5, 150, X + q * 1.5, 0); c.globalAlpha = 0.55; if (i % 2) c.fill(); c.globalAlpha = 1; }); } });
+      const q = GAMES.strip('ice9cave2', { par: 0.42, vy: 0.2, cy, w: 1700, h: 900, y: -240, seed: 6 }, (c, w, h, R, p) => { c.translate(0, 120); for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) * w / 6, q = R(34, 60); p(x, 160, X => { c.fillStyle = A.g(c, X - q, 0, X + q, 0, '#143a7c', '#5fc0de', '#2f7fb4', '#143a7c'); c.beginPath(); c.moveTo(X - q * 3, -120); c.quadraticCurveTo(X - q * 0.6, 130, X - q * 0.5, 340); c.quadraticCurveTo(X - q * 0.6, 560, X - q * 2.4, 780); c.lineTo(X + q * 2.4, 780); c.quadraticCurveTo(X + q * 0.6, 560, X + q * 0.45, 340); c.quadraticCurveTo(X + q * 0.6, 130, X + q * 3, -120); c.fill(); c.strokeStyle = 'rgba(210,250,255,0.55)'; c.lineWidth = 3; for (let j = -1; j < 2; j++) { c.beginPath(); c.moveTo(X + j * q * 1.5, -110); c.quadraticCurveTo(X + j * q * 0.3, 180, X + j * q * 0.24, 360); c.quadraticCurveTo(X + j * q * 0.3, 560, X + j * q * 1.2, 760); c.stroke(); } }); } for (let i = 0; i < 26; i++) { const x = R(0, w), l = R(60, 200) + 180; p(x, 40, X => { c.save(); c.translate(X, -120 + Math.sin(x * 0.01) * 20); A.icicle(c, l * 0.15, l, 1); c.restore(); }); } for (let i = 0; i < 9; i++) { const x = (i + R(0.1, 0.9)) * w / 9; p(x, 90, X => { c.save(); c.translate(X, 610 + R(-14, 20)); A.cluster(c, R(60, 120), ['#5fd8f0', '#f08ad0', '#8f9cff'][i % 3], i + 3); c.restore(); }); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(22,66,128,0.26)'; c.fillRect(0, -120, w, h); c.globalCompositeOperation = 'source-over'; });
+      if (q && !reduceMotion) for (let i = 0; i < 26; i++) { const h = hash(i, 9), X = (((h % 1000) - Cam.cx * 0.3 + t * 6) % 1000 + 1000) % 1000 - 20, Y = (h >>> 10) % 520 + Math.sin(t + i) * 12; ctx.fillStyle = `rgba(200,250,255,${0.35 + 0.35 * Math.sin(t * 2 + i * 1.3)})`; ctx.fillRect(X, Y, 2.2, 2.2); } ctx.restore();
+      if (a < K.mouth + 620) { ctx.fillStyle = A.g(ctx, K.mouth + 60, 0, K.mouth + 620, 0, 'rgba(255,180,140,0.5)', 'rgba(255,150,150,0.12)', 'rgba(255,150,130,0)'); ctx.fillRect(K.mouth + 60, V.y, 560, V.h); } if (b > K.edge - 700) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = A.g(ctx, K.edge - 700, 0, K.edge - 30, 0, 'rgba(200,40,80,0)', 'rgba(210,50,80,0.16)', 'rgba(230,80,70,0.42)'); ctx.fillRect(K.edge - 700, V.y, 670, V.h); ctx.globalCompositeOperation = 'source-over'; } ctx.restore();
+      for (let i = Math.floor(x0 / 420); i * 420 < x1; i++) { const x = i * 420 + hash(i, 3) % 160; if (x < K.mouth + 200 || x > K.edge - 160 || this.gapAt(x) || this.gapAt(x + 60) || this.gapAt(x - 60)) continue; const k = hash(i, 8) % 3, s = 0.8 + hash(i, 4) % 50 / 90; this.put(this.sp('clus' + k, [-70, -100, 70, 8], c => A.cluster(c, 86, ['#5fd8f0', '#f08ad0', '#8f9cff'][k], k + 4)), x, ICE.y(x) + 9, 0, s, s); Lumen.lamp(x, ICE.y(x) - 46, 210, ['#5fe0f8', '#ff8ad4', '#98a4ff'][k], 0.75); }
     }
-  }
-  // the message line (gold help, "chilly"): in the top row between the level pill and the clock when it fits there,
-  // otherwise centred under the room pill (phones, where the HUD is bigger)
-  if (st.msg) {
-    let fs = big ? 20 : 14;
-    const h = big ? 32 : 26, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 40, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = 80;
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
+    for (const [x, s] of [[K.mouth + 50, 1], [K.edge - 34, -1]]) if (x > a - 200 && x < b + 200) { // the rim of the hole in the ice
+      const yr = this.roof(x) - 30, yf = ICE.y(x) + 6, h = yf - yr, w = [120, 62, 34, 26, 30, 46, 84], P = w.map((q, i) => [x + s * q, yr + h * i / 6]); ctx.fillStyle = A.g(ctx, x, 0, x + s * 90, 0, '#e8fbff', '#8fd6ea', '#3f8fc0', '#2a6aa4'); ctx.beginPath(); ctx.moveTo(x - s * 18, yr); ctx.quadraticCurveTo(x + s * 4, yr + h * 0.5, x - s * 14, yf); ctx.lineTo(P[6][0], yf); for (let i = 5; i > 0; i--) ctx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2); ctx.lineTo(P[0][0], yr); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - s * 18, yr); ctx.quadraticCurveTo(x + s * 4, yr + h * 0.5, x - s * 14, yf); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x + s * 34, yr); ctx.quadraticCurveTo(x + s * 14, yr + h * 0.5, x + s * 20, yf); ctx.stroke();
     }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0) return;
-  // prompts over the heads: the steerer's open to the left, the hopper's to the right, so they never overlap
-  const S = ps[st.steer], Hp = ps[st.hop], fs = 14 * z;
-  const yMax = H - Math.round(56 * z) - 18;   // above the job panels, even while the floe tips into a crevasse
-  const say = (p, str, col, left, lift, pulse) => {
-    if (glacierQuiet(p.id)) return 0;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, hx = p.x + PW / 2, y = clamp(p.y - 12 * z - lift - h, 4, yMax - lift - h);
-    let x = left ? hx + 14 * z - w : hx - 14 * z;
-    x = clamp(x, 4, W - w - 4);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, col, 'center', 'body');
-    ctx.restore();
-    return h + 6;
-  };
-  const bubble = (p, str, left, lift) => {
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 14 * z, hx = p.x + PW / 2, y = clamp(p.y - 12 * z - lift - h, 4, yMax - lift - h);
-    const x = clamp(left ? hx + 18 * z - w : hx - 18 * z, 4, W - w - 4);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2.5;
-    rr(x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
-    text(str, x + w / 2, y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
-  };
-  let liftS = 0, liftH = 0;
-  if (f.state === 'slide' && !st.afk) {
-    if (nd.fork) {
-      const ch = st.forkChoice[nd.fork.i];
-      const hi = glacierKey(S.id, 'up') + (ch ? ' HIGH ✓' : ' high'), lo = glacierKey(S.id, 'down') + (ch ? ' low' : ' LOW ✓');
-      liftS += say(S, hi + '  ·  ' + lo, '#ffe28a', true, liftS, false);
-    } else if (nd.speed && nd.speed.d < f.v * Gc.sayFast) {
-      const sp = nd.speed;
-      if (sp.need === 'slow') liftS += f.v > Gc.slowMax ? say(S, glacierKey(S.id, 'left') + ' Slow down!', '#8fd3ff', true, liftS, sp.d < f.v * 1.2) : say(S, 'Good! Stay slow', '#8fe3b0', true, liftS, false);
-      else liftS += f.v < Gc.fastMin ? say(S, 'Faster! ' + glacierKey(S.id, 'right'), '#ffb347', true, liftS, sp.d < f.v * 1.2) : say(S, 'Good speed!', '#8fe3b0', true, liftS, false);
-    }
-    if (nd.duck) liftH += say(Hp, 'DUCK! ' + glacierKey(Hp.id, 'duck'), '#bfeaff', false, liftH, nd.duckNow);
-    else if (nd.hop && !f.air) liftH += say(Hp, 'HOP! ' + glacierKey(Hp.id, 'hop'), C.gold, false, liftH, nd.hopNow);
-  }
-  if (f.state === 'wait' && st.hints[st.steer] == null && st.waitT > 0) liftS += say(S, 'Push off! ' + glacierKey(S.id, 'right'), '#ffb347', true, liftS, true);
-  for (const p of ps) {
-    const h = st.hints[p.id];
-    if (!h || !p.alive) continue;
-    bubble(p, h.text, p.id === st.steer, p.id === st.steer ? liftS : liftH);
-  }
-}
+    // the roof: the glacier itself, up to the sky
+    const r0 = Math.max(a, K.mouth + 24), r1 = Math.min(b, K.edge - 56), tex = GAMES.pic('iceBody1', 1200, 720, 1, (c, w, h) => A.body(c, w, h, 1)), sx = tex.width / 1200; if (r1 <= r0) return; const top = x => Math.min(V.y - 60, this.roof(x) - 30) + 0; ctx.save(); ctx.beginPath(); ctx.moveTo(r0, this.roof(r0)); if (r0 < K.mouth + 160) { ctx.lineTo(K.mouth + 24, this.roof(K.mouth + 24) - 50); ctx.lineTo(K.mouth + 90, this.roof(K.mouth) - 230); ctx.lineTo(K.mouth + 160, this.roof(K.mouth) - 640); } ctx.lineTo(r0, top(r0)); ctx.lineTo(r1, top(r1)); for (let x = r1; x > r0; x -= 14) ctx.lineTo(x, this.roof(x)); ctx.closePath(); ctx.clip();
+    for (let x = Math.floor(r0 / 15) * 15; x < r1; x += 15) { const y = this.roof(x), sl = (this.roof(x + 15) - y) / 15, hh = Math.min(720, y - V.y + 80); if (hh < 4) continue; ctx.save(); ctx.transform(1, sl, 0, -1, x, y); ctx.drawImage(tex, ((x % 1200) + 1200) % 1200 * sx, 0, 15 * sx, hh * sx, 0, 0, 15.6, hh); ctx.restore(); } ctx.fillStyle = 'rgba(12,24,74,0.34)'; ctx.fillRect(r0, V.y - 10, r1 - r0, V.h); ctx.restore();
+    const line = (d, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let x = r0; x <= r1; x += 14) ctx.lineTo(x, this.roof(x) + d); ctx.stroke(); }; line(-9, 'rgba(120,214,238,0.4)', 18); line(-2, '#9fe6f4', 5); line(1, '#e6fcff', 2); const ic = this.sp('ic1', [-13, -2, 13, 62], c => A.icicle(c, 20, 58, 1)); for (let i = Math.floor(r0 / 37); i * 37 < r1; i++) { const x = i * 37 + hash(i, 6) % 22, k = 0.5 + (hash(i, 2) % 90) / 70; if (x > r0 && x < r1 && !st.drops.some(d => Math.abs(d.x - x) < 26)) this.put(ic, x, this.roof(x) - 2, 0, 0.7 + k * 0.4, k); }
+    for (const [x, s] of [[K.mouth + 24, 1], [K.edge - 60, -1]]) if (x > a - 200 && x < b + 200) for (let i = 0; i < 6; i++) this.put(ic, x + s * i * 21, this.roof(x + s * i * 21) - 4, 0, 1.7 - i * 0.12, 2.6 - i * 0.3 - (i % 2) * 0.5);
+  },
 
-/* ---------- sounds ---------- */
-Sfx.extra.glacierPush = function () { this.tone(220, 0.25, 'triangle', 0.05, 440); this.tone(660, 0.12, 'sine', 0.03, 990, 0.12); };
-Sfx.extra.glacierHop = function (p) { this.tone(300 * p, 0.16, 'sine', 0.07, 760 * p); this.tone(600 * p, 0.06, 'triangle', 0.025, null, 0.02); };
-Sfx.extra.glacierLand = function () { this.tone(150, 0.08, 'triangle', 0.06, 80); this.tone(900, 0.05, 'sawtooth', 0.008, 300); };
-Sfx.extra.glacierDuck = function (p) { this.tone(520 * p, 0.09, 'triangle', 0.035, 300 * p); };
-Sfx.extra.glacierFlake = function () { const n = Math.min(12, (G.mst && G.mst.streak) || 0); this.tone(1319 * Math.pow(2, n / 12), 0.08, 'triangle', 0.04); this.tone(2637 * Math.pow(2, n / 12), 0.06, 'sine', 0.015, null, 0.03); };
-Sfx.extra.glacierGold = function () { [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.05)); };
-Sfx.extra.glacierGood = function () { this.tone(880, 0.08, 'triangle', 0.045); this.tone(1175, 0.1, 'triangle', 0.04, null, 0.06); };
-Sfx.extra.glacierBig = function () { this.tone(330, 0.3, 'sawtooth', 0.02, 990); [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, 0.1 + i * 0.06)); };
-Sfx.extra.glacierBonk = function () { this.tone(330, 0.06, 'triangle', 0.07, 200); this.tone(160, 0.18, 'square', 0.04, 90, 0.03); };
-Sfx.extra.glacierBrrr = function () { for (let i = 0; i < 7; i++) this.tone(i % 2 ? 470 : 540, 0.045, 'square', 0.022, null, 0.1 + i * 0.045); };
-Sfx.extra.glacierOops = function () { this.tone(760, 0.55, 'sine', 0.06, 180); };
-Sfx.extra.glacierPop = function () { this.tone(180, 0.12, 'sine', 0.08, 900); this.tone(1200, 0.08, 'triangle', 0.035, null, 0.08); };
-Sfx.extra.glacierCrack = function () { this.tone(2200, 0.05, 'square', 0.05, 400); this.tone(160, 0.45, 'sawtooth', 0.05, 50, 0.02); [0.1, 0.18, 0.27].forEach((d, i) => this.tone(1400 - i * 300, 0.04, 'square', 0.03, 300, d)); };
-Sfx.extra.glacierSplit = function () { this.play('crumble'); this.tone(300, 0.4, 'sine', 0.05, 1100, 0.1); };
-Sfx.extra.glacierSwap = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.glacierFast = function () { this.tone(300, 0.2, 'sawtooth', 0.02, 640); };
-Sfx.extra.glacierSlow = function () { this.tone(500, 0.16, 'triangle', 0.03, 330); };
-Sfx.extra.glacierScrape = function () { this.tone(420, 0.12, 'sawtooth', 0.012, 260); };
-Sfx.extra.glacierFork = function (p) { this.tone(660 * p, 0.05, 'square', 0.035); this.tone(990 * p, 0.06, 'triangle', 0.03, null, 0.04); };
-Sfx.extra.glacierHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.glacierTrumpet = function () { this.tone(233, 0.35, 'sawtooth', 0.045, 466); this.tone(349, 0.4, 'sawtooth', 0.035, 698, 0.3); };
-Sfx.extra.glacierPoof = function () { this.tone(320, 0.35, 'triangle', 0.07, 70); this.tone(1100, 0.25, 'sawtooth', 0.01, 200); };
-Sfx.extra.glacierTink = function () { [2093, 2637, 3136, 2349].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.035, null, i * 0.04)); };
-/* ===== end of MODES.glacier ===== */
+  // ----- over the edge: walls of frozen water, blocks that fall with them, the sea coming up
+  fallBack(st, t, V) {
+    if (V.x + V.w < ICE.track.edge) return; const F = ICE.fall, A = ICEPart, y0 = ICE.track.end[1], night = clamp((st.look || 0) - 3.15, 0, 1); if (V.x > F.x + 1500) return; const paint = (k, s) => (c, w, h, R, p) => { const cols = k ? ['#7a3f78', '#b8587c', '#5c2f6c'] : ['#5c5aa4', '#c890b8', '#4a4a94']; for (let i = 0; i < 26; i++) { const x = (i + 0.5) * w / 26, q = R(w / 34, w / 16); c.fillStyle = A.g(c, x - q, 0, x + q, 0, cols[2], cols[1], cols[0]); c.fillRect(x - q, 0, q * 2, h); } for (let i = 0; i < 90; i++) { const y = R(0, h), x = R(0, w), l = R(30, 130), q = R(5, 20); p(y, l, Y => { c.save(); c.translate(x, Y); A.icicle(c, q, l, 0); c.restore(); }); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = k ? 'rgba(130,60,110,0.62)' : 'rgba(150,100,170,0.42)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000000'; const X = this.tiers(3 + k * 2 + s); c.beginPath(); c.moveTo(s < 0 ? w : 0, 0); for (let y = 0; y <= h; y += 6) c.lineTo(s < 0 ? w - X(y) : X(y), y); c.lineTo(s < 0 ? w : 0, h); c.fill(); c.globalCompositeOperation = 'source-atop'; c.strokeStyle = k ? 'rgba(255,150,140,0.5)' : 'rgba(255,206,214,0.55)'; c.lineWidth = 9; c.beginPath(); for (let y = -6; y <= h + 6; y += 6) c.lineTo(s < 0 ? w - X(y) : X(y), y); c.stroke(); c.globalCompositeOperation = 'source-over'; };
+    const on = st.part === 'fall' ? clamp(st.off / 0.9, 0, 1) : st.dive && st.dive < 0.5 ? 1 : 0, bot = (ICE.sea - Cam.y) * Cam.z; if (on > 0) { ctx.save(); GAMES.front(); if (bot < H) { ctx.beginPath(); ctx.rect(0, 0, W, Math.max(0, bot)); ctx.clip(); } ctx.globalAlpha = on; for (const [k, par, off, w] of [[1, 0.35, 215, 330], [0, 0.62, 330, 300]]) for (const s of [-1, 1]) GAMES.vstrip('ice9v' + k + s, { par, px: par, w, h: 900, seed: 3 + k * 2 + s, x: F.x * par + (s < 0 ? -off - w : off) }, paint(k, s)); ctx.restore(); }
+    this.wall(st, V, 1, night);
+  },
+  // how far the frozen water stands out: curtains, one above the other (they repeat every 900 px)
+  tiers(seed) { const R = Brush.rng(seed + 20), L = []; let y = 0; while (y < 900) { const l = Math.min(R(90, 190), 900 - y); L.push([y, 900 - y - l < 60 ? 900 - y : l, R(4, 26), R(34, 64)]); y += L[L.length - 1][1]; } return Y => { const q = ((Y % 900) + 900) % 900, [y0, l, a, b] = L.find(e => q < e[0] + e[1]) || L[0], u = (q - y0) / l; return a + b * Math.pow(u, 1.5) + Math.sin(q * 0.21) * 2; }; },
+  // the walls right beside them: the glacier's own edge on the left, one more on the right until they are in the sea
+  // how far the wall of the ice fall stands from the middle at y (s: -1 the left one, 1 the right one)
+  wallAt(y, s) { const F = ICE.fall, X = this._tier || (this._tier = this.tiers(5)), d = y - (s < 0 ? ICE.track.end[1] + 34 : F.y + 330); return F.w + 24 + X(y) * 0.7 + (s < 0 ? Math.max(0, 66 - d * 0.4) - 22 : Math.max(0, 60 - d * 0.6)); },
+  wall(st, V, s, night) {
+    const F = ICE.fall, A = ICEPart, y0 = ICE.track.end[1], top = s < 0 ? y0 + 34 : F.y + 330, y1 = Math.min(ICE.sea + 30, V.y + V.h + 20), ya = Math.max(top, V.y - 20); if (ya > y1 || (s > 0 && (st.part === 'whale' && !(st.dive && st.dive < 0.4)))) return; const pic = f => GAMES.pic('ice9wall' + f, 420, 900, 1, (c, w, h) => { const R = Brush.rng(6), p = (y, b, f) => Brush.wrap(h, y, b, f); c.fillStyle = A.g(c, 0, 0, w, 0, '#3f5fae', '#6fa4d8', '#a4d4ee'); c.fillRect(0, 0, w, h); for (let i = 0; i < 17; i++) { const x = (i + 0.5) * w / 17, q = R(9, 22); c.fillStyle = A.g(c, x - q, 0, x + q, 0, 'rgba(60,90,170,0.5)', 'rgba(230,248,255,0.55)', 'rgba(60,90,170,0.4)'); c.fillRect(x - q, 0, q * 2, h); } for (let i = 0; i < 80; i++) { const y = R(0, h), l = R(50, 190), x = R(0, w), q = R(8, 26); p(y, l, Y => { c.save(); c.translate(x, Y); A.icicle(c, q, l, R() < 0.3 ? 1 : 0); c.restore(); }); } c.fillStyle = A.g(c, w, 0, w - 200, 0, 'rgba(255,120,110,0.14)', 'rgba(70,40,110,0.6)'); c.fillRect(0, 0, w, h); if (f) { c.globalCompositeOperation = 'destination-in'; c.fillStyle = A.g(c, 0, 0, 0, 260, 'rgba(0,0,0,0)', '#000000'); c.fillRect(0, 0, w, h); } });
+    const E = y => this.wallAt(y, s); ctx.save(); ctx.beginPath(); for (let y = ya; y < y1 + 12; y += 12) ctx.lineTo(F.x + s * E(Math.min(y, y1)), Math.min(y, y1)); ctx.lineTo(F.x + s * (F.w + 840), y1); ctx.lineTo(F.x + s * (F.w + 840), ya); ctx.closePath(); ctx.save(); ctx.clip();
+    for (let k = Math.max(0, Math.floor((ya - top) / 900)); top + k * 900 < y1; k++) for (let i = 0; i < 2; i++) { ctx.save(); ctx.translate(F.x + s * (F.w + i * 420), top + k * 900); ctx.scale(-s, 1); ctx.drawImage(pic(s < 0 && !k ? 1 : 0), -420, 0, 421, 901); ctx.restore(); } if (night > 0.4) { ctx.fillStyle = A.g(ctx, F.x + s * F.w, 0, F.x + s * (F.w + 190), 0, 'rgba(50,60,150,0.25)', 'rgba(20,24,80,0.7)'); ctx.fillRect(F.x - 1400, ya, 2800, y1 - ya); } ctx.restore(); ctx.restore();
+    ctx.strokeStyle = night > 0.4 ? 'rgba(200,220,255,0.5)' : 'rgba(255,240,240,0.75)'; ctx.lineWidth = 3; ctx.beginPath(); for (let y = Math.max(ya, top + 120); y < y1; y += 12) ctx.lineTo(F.x + s * E(y), y); ctx.stroke(); const X0 = F.x + F.w; if (s > 0 && V.y < top + 60) { ctx.fillStyle = '#fff4f0'; ctx.beginPath(); ctx.moveTo(X0 + 70, top + 34); ctx.quadraticCurveTo(X0 + 110, top - 34, X0 + 260, top - 40); ctx.lineTo(X0 + 840, top - 40); ctx.lineTo(X0 + 840, top + 40); ctx.quadraticCurveTo(X0 + 240, top + 10, X0 + 70, top + 34); ctx.fill(); }
+  },
+  fallFront(st, t, V) {
+    const F = ICE.fall, A = ICEPart; this.wall(st, V, -1, 0); F.iced.forEach((q, i) => { const x = F.x + q[0], y = F.y + q[1]; if (y > V.y + V.h + 90 || y + q[3] < V.y - 120) return; const wob = Math.sin(t * 1.4 + i) * 4; for (let k = 0; k < 7; k++) { const u = (t * 1.6 + k / 7) % 1, r = 14 + u * 26; ctx.globalAlpha = (1 - u) * 0.7; ctx.drawImage(softPuff('#ffe6ea'), x + (k - 3) * q[2] * 0.16 - r, y - 6 - u * 120 - r, r * 2, r * 2); } ctx.globalAlpha = 1; this.put(this.sp('tw' + i, [-q[2] - 14, -40, q[2] + 14, q[3] + 96], c => A.tower(c, q[2], q[3], 3 + i)), x, y + wob); });
+    if (st.off < 0.6) return; for (let i = 0; i < 9; i++) { const h = hash(i, 31), sp = 0.25 + (h % 50) / 100, y = V.y + ((((h >>> 6) % 1300) - V.y * sp) % 1300 + 1300) % 1300 - 120, x = F.x - F.w + (h >>> 9) % (F.w * 2), s = 6 + (h >>> 4) % 18; ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + i % 3) + i); A.poly(ctx, [-s, -s * 0.5, s * 0.2, -s, s, s * 0.2, 0, s * 0.8], '#c4ecf6'); A.poly(ctx, [-s, -s * 0.5, s * 0.2, -s, 0, 0], '#ffffff'); ctx.restore(); }
+  },
+});
+Object.assign(MODES.glacier, {
+  // ----- the sea, the whale, the fire on the beach
+  wave: (x, t) => Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.1) * 3,
+  sea(st, t, V) {
+    const S = ICE.sea, A = ICEPart, n = clamp((st.look || 0) - 3.1, 0, 0.9) / 0.9, a = V.x - 20, b = V.x + V.w + 20, bot = V.y + V.h + 20, mix = (p, q) => Brush.mix(p, q, n); if (bot < S - 30) return; const deep = st.dive ? 1 : 0;
+    for (let k = 0; k < 2; k++) { const y = S - 20 + k * 11; ctx.fillStyle = mix(['#d9626c', '#b84a68'][k], ['#4a5cac', '#38509c'][k]); ctx.beginPath(); ctx.moveTo(a, bot); for (let x = a; x <= b; x += 16) ctx.lineTo(x, y + this.wave(x * (1.4 - k * 0.2) + k * 90, t * 0.8)); ctx.lineTo(b, bot); ctx.fill(); }
+    ctx.fillStyle = A.g(ctx, 0, S, 0, S + (deep ? 620 : 380), mix('#a83f68', '#2f62a8'), mix('#5c2a66', deep ? '#1d5a94' : '#1c3278'), mix('#2a1a50', deep ? '#123064' : '#0d1744')); ctx.beginPath(); ctx.moveTo(a, bot); for (let x = a; x <= b; x += 14) ctx.lineTo(x, S + this.wave(x, t)); ctx.lineTo(b, bot); ctx.fill(); ctx.strokeStyle = mix('#ffc4a4', '#cfe2ff'); ctx.lineWidth = 2.4; ctx.globalAlpha = 0.8; ctx.beginPath(); for (let x = a; x <= b; x += 14) ctx.lineTo(x, S + this.wave(x, t)); ctx.stroke(); ctx.globalAlpha = 1;
+    if (n < 0.5) for (let i = 0; i < 22; i++) { const u = i / 22, y = S + 8 + u * 230, wd = (60 + u * 170) * (0.55 + 0.45 * Math.sin(t * 2.4 + i * 1.9)), x = ICE.fall.x - 40 + Math.sin(t + i * 2.3) * (8 + u * 40); ctx.fillStyle = `rgba(255,${200 - u * 60 | 0},130,${0.6 - u * 0.5})`; ctx.beginPath(); ctx.ellipse(x, y, wd / 2, 2.6 + u * 2.4, 0, 0, 6.3); ctx.fill(); }
+    for (let i = Math.floor(a / 74); i * 74 < b; i++) { const h = hash(i, 13), x = i * 74 + h % 60, y = S + 12 + (h >>> 7) % 120, w = 16 + (h >>> 4) % 34; ctx.fillStyle = Brush.a(mix('#ffcfa8', '#9fc0f4'), 0.2 + 0.16 * Math.sin(t * 1.7 + i)); ctx.fillRect(x + Math.sin(t * 0.8 + i) * 8, y + this.wave(x, t), w, 2.2); }
+    for (let i = Math.floor(a / 190); i * 190 < b; i++) { const h = hash(i, 19), x = i * 190 + h % 140, k = 0.24 + (h >>> 6) % 40 / 160; if (st.part === 'whale' && ICE.whale.bergs.some(q => Math.abs(ICE.fall.x + q - x) < 170)) continue; ctx.save(); ctx.globalAlpha = 0.95; ctx.translate(x, S + 2 + this.wave(x, t)); ctx.rotate(Math.sin(t * 1.1 + i) * 0.06); if (h % 3) { ctx.fillStyle = mix('#ffd9d0', '#cfe0fa'); ctx.beginPath(); ctx.moveTo(-40 * k * 2, 0); ctx.lineTo(-30 * k * 2, -9); ctx.lineTo(28 * k * 2, -11); ctx.lineTo(42 * k * 2, 0); ctx.lineTo(20 * k * 2, 9); ctx.lineTo(-24 * k * 2, 8); ctx.fill(); ctx.fillStyle = mix('#c8748c', '#6f94d4'); ctx.beginPath(); ctx.moveTo(-40 * k * 2, 0); ctx.lineTo(42 * k * 2, 0); ctx.lineTo(20 * k * 2, 9); ctx.lineTo(-24 * k * 2, 8); ctx.fill(); } else this.put(this.sp('bergW', [-140, -140, 140, 70], c => A.berg(c, 6)), 0, 4, 0, k, k); ctx.restore(); }
+    if (deep) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const x = st.whale.x - 620 + i * 150 + Math.sin(t * 0.5 + i) * 30; ctx.fillStyle = A.g(ctx, 0, S, 0, S + 480, 'rgba(150,220,255,0.24)', 'rgba(150,220,255,0)'); ctx.beginPath(); ctx.moveTo(x, S); ctx.lineTo(x + 46, S); ctx.lineTo(x - 60, S + 500); ctx.lineTo(x - 150, S + 500); ctx.fill(); } ctx.restore(); for (let i = 0; i < 22; i++) { const h = hash(i, 17), d = i % 2 ? 1 : -1, x = st.whale.x + (((h % 1300) + t * 70 * d) % 1300 + 1300) % 1300 - 650, y = S + 120 + (h >>> 8) % 330 + Math.sin(t * 2 + i) * 6, s = 0.7 + (h >>> 5) % 10 / 12; ctx.fillStyle = ['#8fdcf0', '#ffb48a', '#c4b4ff'][i % 3]; ctx.beginPath(); ctx.ellipse(x, y, 11 * s, 5 * s, 0, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - d * 8 * s, y); ctx.lineTo(x - d * 17 * s, y - 6 * s); ctx.lineTo(x - d * 17 * s, y + 6 * s); ctx.fill(); ctx.fillStyle = '#17244c'; circle(x + d * 6 * s, y - 1, 1.3); ctx.fill(); } }
+    if (st.part === 'whale' && b > ICE.fall.x + ICE.whale.end + 200) this.shore(st, t);
+  },
+  shore(st, t) { // the fire on the snow by the sea, and everybody who ran with them
+    const S = ICE.sea, x0 = ICE.shore, A = ICEPart, s = this.sp('shore', [-40, -70, 1100, 420], c => { c.fillStyle = A.g(c, 0, -46, 0, 260, '#cfe0fa', '#6f9cd8', '#2c4a94'); c.beginPath(); c.moveTo(-30, 400); c.lineTo(-26, 60); c.quadraticCurveTo(-24, -30, 30, -40); c.bezierCurveTo(300, -54, 700, -46, 1090, -62); c.lineTo(1090, 400); c.fill(); c.save(); c.clip(); const R = Brush.rng(4); for (let i = 0; i < 40; i++) { const x = R(0, 1090), y = R(20, 380), r = R(20, 70); A.poly(c, [x, y - r, x + r * 0.5, y, x, y + r, x - r * 0.5, y], Brush.a(R() < 0.5 ? '#ffffff' : '#2c4a94', R(0.08, 0.2))); } c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.moveTo(-20, -4); c.quadraticCurveTo(-14, -34, 34, -37); c.bezierCurveTo(300, -50, 700, -42, 1084, -58); c.stroke(); }); this.put(s, x0, S + 4);
+    const y = S - 40, hop = st.end ? 1 : 0; for (const [x, k, sc] of [[430, 'tent', 1], [680, 'pine1', 0.9], [900, 'pine0', 1.2], [990, 'pine1', 1]]) this.put(k === 'tent' ? this.sp('tent', [-72, -122, 72, 6], c => A.tent(c)) : this.sp(k, [-60, -190, 60, 6], c => A.pine(c, 170, k === 'pine0' ? 3 : 4)), x0 + x, y, 0, sc, sc);
+    for (const [x, sc, k] of [[790, 0.92, 0], [560, 1, 1]]) this.mammoth(x0 + x, y + 2, y - 146 * sc - Math.abs(Math.sin(t * 5 + x)) * 9 * hop, 0, t + x, A.MAM, -sc, { k, call: hop }); this.fire(ICE.camp, y - 2, t, 1.25); const j = Math.abs(Math.sin(t * 7)) * 26 * hop; this.mammoth(x0 + 84, y + 2 - j, y - 60 - j, 0, t, A.KID, 0.42, { call: 1 }); Lumen.lamp(ICE.camp, y - 60, 480, '#ffa858', 0.8);
+  },
+  whaleDraw(st, t) {
+    const w = st.whale, S = ICE.sea, A = ICEPart, F = ICE.fall; for (const b of ICE.whale.bergs) { const x = F.x + b, br = st.broke && st.broke[b], spr = this.sp('bergW', [-140, -140, 140, 70], c => A.berg(c, 6)); if (!Cam.see(x, S, 260)) continue; if (br) { st.brokeT = st.brokeT || {}; const u = Math.min(1, (st.T - (st.brokeT[b] = st.brokeT[b] || st.T)) * 0.7); for (const s of [-1, 1]) { ctx.save(); ctx.translate(x + s * u * 90, S + 14 + u * 60); ctx.rotate(s * u * 0.6); ctx.beginPath(); ctx.rect(s < 0 ? -150 : 0, -150, 150, 230); ctx.clip(); blitSprite(spr, 0, 0); ctx.restore(); } } else this.put(spr, x, S + 12 + Math.sin(t * 1.2 + b) * 4, Math.sin(t * 0.9 + b) * 0.02); }
+    ctx.save(); ctx.translate(w.x, w.y - 74); ctx.rotate(w.a); const sw = Math.sin(t * (w.leap ? 9 : 3)); this.put(this.sp('fluke', [-108, -70, 36, 62], c => A.fluke(c)), -286, 42, sw * 0.24, 1, 1); this.put(this.sp('fin', [-90, -6, 26, 108], c => A.fin(c)), 70, 104, 0.5 + sw * 0.2, 0.7, 0.8); blitSprite(this.sp('whale', [-304, -8, 300, 172], c => A.whale(c)), 0, 0); this.put(this.sp('fin', [-90, -6, 26, 108], c => A.fin(c)), 110, 100, -0.1 - sw * 0.3, 1, 1); const bl = Math.sin(t * 0.7) > 0.97 ? 1 : 0; if (bl) { ctx.fillStyle = '#4a7ca4'; ctx.beginPath(); ctx.ellipse(176, 66, 11, 10, 0, 0, 6.3); ctx.fill(); }
+    const sp = (t * 0.36) % 1; if (!st.dive && !w.leap && sp < 0.5) for (let i = 0; i < 46; i++) { const u = sp * 3.2 - i / 46 * 0.62, h = hash(i, 47); if (u <= 0 || u >= 1) continue; const vx = ((h % 100) / 50 - 1) * 46, vy = 250 + (h >>> 8) % 90, x = 150 + vx * u, y = -vy * u + 270 * u * u, r = 2 + (h >>> 5) % 4; ctx.globalAlpha = Math.min(1, (1 - u) * 2) * 0.9; ctx.fillStyle = i % 3 ? '#e8f6ff' : '#a9d8f4'; circle(x, y, r); ctx.fill(); if (i % 5 === 0) { ctx.globalAlpha *= 0.4; ctx.drawImage(softPuff('#e8f6ff'), x - 20, y - 20, 40, 40); } } ctx.globalAlpha = 1; ctx.restore();
+    if (st.dive && st.dive < 1.5) return; const V = Cam.view(), a = V.x - 10, b = V.x + V.w + 10; ctx.globalAlpha = st.dive ? clamp(1 - (w.y - S - 50) / 150, 0, 1) : 1; ctx.fillStyle = A.g(ctx, 0, S, 0, S + 240, 'rgba(56,112,186,0.6)', 'rgba(20,40,104,0.93)', 'rgba(12,22,66,0.98)'); ctx.beginPath(); ctx.moveTo(a, V.y + V.h + 10); for (let x = a; x <= b; x += 14) ctx.lineTo(x, S + 12 + this.wave(x + 50, t * 1.1)); ctx.lineTo(b, V.y + V.h + 10); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(214,232,255,0.75)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let x = a; x <= b; x += 14) ctx.lineTo(x, S + 12 + this.wave(x + 50, t * 1.1)); ctx.stroke(); if (!w.leap && w.y < S + 90) { ctx.fillStyle = 'rgba(240,248,255,0.85)'; for (let i = 0; i < 15; i++) { const u = i / 14, x = w.x - 270 + u * 556 - ((t * 60 + i * 37) % 40), y = S + 13 + this.wave(x + 50, t * 1.1); ctx.beginPath(); ctx.ellipse(x, y, 17 + Math.sin(t * 5 + i) * 6, 4.4, 0, 0, 6.3); ctx.fill(); } const v = clamp((w.vx || 0) / 330, 0, 1); for (let i = 0; i < 10; i++) { const u = (t * 1.6 + i / 10) % 1; ctx.globalAlpha = (1 - u) * v; ctx.beginPath(); ctx.arc(w.x + 286 - u * 40, S + 4 - Math.sin(u * 3.14) * 40 * (0.5 + (i % 3) / 3), 5 - u * 3, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1; }
+    if (w.arm || st.next) { const q = st.next || w.arm, X = F.x + q; for (let i = 0; i < 9; i++) { const u = i / 8, x = w.x + 180 + u * (X + 130 - w.x), y = S - 60 - Math.sin(u * 3.14) * 190; if (x < w.x + 180) continue; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 9 - i); ctx.fillStyle = '#ffffff'; circle(x, y, 3.4); ctx.fill(); } ctx.globalAlpha = 1; }
+  },
+  under(st, t, V) { if (st.dive >= 1.5) return; const k = clamp(st.dive * 3, 0, 1); ctx.fillStyle = `rgba(30,96,170,${0.2 * k})`; ctx.fillRect(V.x, ICE.sea, V.w, V.h); for (let i = 0; i < 34; i++) { const h = hash(i, 23), u = (t * (0.4 + (h % 40) / 100) + i / 34) % 1, x = st.whale.x + (i < 20 ? (i % 2 ? 50 : -50) + (h % 60) - 30 : (h % 700) - 350) + Math.sin(u * 9 + i) * 7, y = ICE.sea + 260 - u * 250, r = 2 + (h >>> 6) % 5; ctx.strokeStyle = 'rgba(224,246,255,0.85)'; ctx.lineWidth = 1.5; circle(x, y, r); ctx.stroke(); ctx.fillStyle = 'rgba(200,236,255,0.25)'; ctx.fill(); } },
+
+  // ----- close to the eye: the icicles that let go, powder snow, snowflakes
+  drawTop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, A = ICEPart; if (!st.h) return; for (const d of st.drops) { if (d.done || !Cam.see(d.x, this.roof(d.x), 300)) continue; const sh = d.t >= 0 && d.t < 0.75 ? Math.sin(t * 70) * 2.6 : 0; if (d.t >= 0) { const gy = ICE.y(d.x); ctx.fillStyle = `rgba(10,20,70,${0.24 + 0.14 * Math.sin(t * 20)})`; ctx.beginPath(); ctx.ellipse(d.x, gy - 1, 24, 5, 0, 0, 6.3); ctx.fill(); if (d.t < 0.75 && Math.random() < 0.3) FX.dust(d.x, this.roof(d.x) + 6, 0, 1, '#dff6ff'); } this.put(this.sp('ice1big', [-24, -4, 24, 84], c => A.icicle(c, 40, 78, 1)), d.x + sh, this.roof(d.x) - 4 + d.y, 0, 1, 1); if (d.t >= 0 && d.t < 0.75) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 24); ctx.fillStyle = '#ffffff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d.x + s * 24, this.roof(d.x) + 40); ctx.lineTo(d.x + s * 32, this.roof(d.x) + 30); ctx.lineTo(d.x + s * 34, this.roof(d.x) + 46); ctx.fill(); } ctx.globalAlpha = 1; } }
+    if (st.crack && st.part !== 'fall' && st.part !== 'whale' && !reduceMotion) { const x = st.back, V = Cam.view(); if (x > V.x - 260 && x < V.x + V.w) for (let i = 0; i < 16; i++) { const u = (t * 0.7 + i / 16) % 1, h = hash(i, 9), r = 34 + u * 74; ctx.globalAlpha = Math.sin(u * 3.14) * 0.62; ctx.drawImage(softPuff(st.cave ? '#8fd0ea' : st.part === 'herd' ? '#ffd0b4' : '#ffffff'), x + (h % 150) - 90 - u * 60 - r, ICE.y(x) + 40 - u * 190 + (h >>> 7) % 60 - r, r * 2, r * 2); } ctx.globalAlpha = 1; }
+    if (st.part === 'herd' && st.run && !reduceMotion) for (const m of st.ms) for (let i = 0; i < 4; i++) { const u = (t * 1.5 + i / 4 + m.ph) % 1, r = 12 + u * 24; ctx.globalAlpha = (1 - u) * 0.5; ctx.drawImage(softPuff('#ffdcc4'), m.x - 60 + (i % 2) * 110 - u * 70 - r, m.y - 4 - u * 26 - r, r * 2, r * 2); } ctx.globalAlpha = 1; if (reduceMotion) return; GAMES.front();
+    if (st.part === 'fall') { ctx.lineCap = 'round'; for (let i = 0; i < 26; i++) { const h = hash(i, 41), sp = 1.2 + (h % 60) / 80, y = ((((h >>> 5) % 700) - Cam.cy * sp) % 700 + 700) % 700 - 80, x = (h >>> 9) % W, l = 40 + (h >>> 3) % 60; ctx.strokeStyle = `rgba(255,240,240,${0.1 + (h % 20) / 120})`; ctx.lineWidth = 1.4 + (h % 3) * 0.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + l); ctx.stroke(); } return; } if (st.cave && Cam.cx > ICE.track.mouth + 400 && st.part === 'slide') { // dark ice right at the glass
+      const cv = this.sp('nearC', [-150, -10, 150, 260], c => { for (const [x, l, w] of [[-90, 150, 52], [-30, 230, 74], [40, 130, 48], [92, 190, 60]]) { c.fillStyle = '#0d2256'; c.beginPath(); c.moveTo(x - w / 2, 0); c.quadraticCurveTo(x - w * 0.14, l * 0.5, x, l); c.quadraticCurveTo(x + w * 0.2, l * 0.5, x + w / 2, 0); c.fill(); } }); for (let i = 0; i < 3; i++) { const X = ((i * 760 - Cam.cx * 1.5) % 2280 + 2280) % 2280 - 240; if (X < W + 200) { ctx.globalAlpha = 0.8 * clamp((ICE.track.edge - 420 - Cam.cx) / 300, 0, 1); blitSprite(cv, X, -30 - (i % 2) * 40); ctx.globalAlpha = 1; } } return; } if (st.dive) return; const n = st.part === 'whale' ? 26 : 54, v = st.part === 'herd' ? 330 : 190; for (let i = 0; i < n; i++) { const h = hash(i, 3), d = 0.4 + (h % 60) / 60, x = ((((h >>> 4) % 1000) - Cam.cx * 0.5 * d - t * (st.crack && st.part !== 'whale' ? v * d : 20)) % 1000 + 1000) % 1000 - 20, y = ((((h >>> 12) % 600) + t * 60 * d - Cam.cy * 0.5 * d) % 600 + 600) % 600 - 20; ctx.fillStyle = `rgba(255,255,255,${0.35 + d * 0.35})`; circle(x + Math.sin(t * 2 + i) * 6, y, 1 + d * 1.9); ctx.fill(); }
+  },
+  hud() {
+    const st = G.mst; if (!st.h) return; HUD.count(0, c => { c.save(); c.scale(0.86, 0.86); ICEPart.gem(c, '#5fdcf6'); c.restore(); }, st.got, st.gems.length); if (G.mode !== 'play') return; const w = st.whale;
+    st.h.forEach((h, i) => { const o = st.h[1 - i]; if (o.hang && !h.hang) { HUD.prompt(i, 'act', 'Hold: pull!'); HUD.meter(o.x, o.y - 66, 54, o.pull, '#ffe08a'); } if (st.part === 'slide' && st.crack && h.g && !o.hang) { const K = ICE.track, g = K.gaps.findIndex(q => q[0] > h.x && q[0] - h.x < 170), q = K.ici.findIndex(q => q[0] > h.x && q[0] - h.x < 250 || h.x > q[0] - 1 && h.x < q[1]); if (g >= 0 && g < 3) HUD.prompt(i, 'jump', 'Jump'); if (q >= 0 && q < 3) HUD.prompt(i, 'down', 'Lie down'); } if (st.part === 'herd' && !st.run && h.g !== 'back') HUD.prompt(i, 'jump', 'Climb on'); if (st.part === 'whale' && st.next && !w.arm && w.press[i] > 0.4 && st.next - (w.x - ICE.fall.x) < 600) HUD.prompt(i, 'jump', 'Together!'); });
+    if (st.part === 'herd' && !st.run) { const on = st.h.filter(h => h.g === 'back').length, m = st.ms[2]; if (on < 2) HUD.point(m.x, m.y - m.top - (on ? 70 : 30), { text: on ? 'Both on!' : 'Climb on!' }); }
+  },
+});

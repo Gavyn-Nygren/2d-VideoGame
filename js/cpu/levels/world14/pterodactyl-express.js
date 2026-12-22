@@ -1,182 +1,59 @@
-/* Pip & Bo - Computer partner brain for 14-2 Pterodactyl Express (mode 'ptero'). */
+/* Pip & Bo - Computer partner brain for 14-2 Pterodactyl Express (mode 'ptero', rebuilt Dec 2026). */
 'use strict';
 
-/* 14-2 Pterodactyl Express. Petra carries both: the room def says who flies (m.flyer) and the jobs swap every route, so
-   the brain plays the job it has this route. It reads what the prompts and panels show (MODES.ptero.needs: the next
-   fruit, rock pillar, nest or switch for the hanger, and the safe height band under the roof and over the ground), the
-   wing meter, the winds and the smoke puffs, and presses keys like a person.
-   - Flyer: picks a height (where the hanger can reach the next thing; higher before a downdraft; over or under a smoke
-     puff in the way) and flaps only when the wings are at the gold TOP and Petra would sink below that height. It dives
-     (▼) when far too high, slows down (◀) when the hanger is about to grab or drop something and isn't lined up yet,
-     waits out a headwind that is about to blow, and speeds up (▶) on empty stretches. On the ground it waits for the
-     TOP and flaps to take off. With a person hanging, it keeps the bob of its flaps centred on the height of the fruit
-     or rock coming up (the usual rule keeps her above it, and a person's hand then sweeps past over the top).
-   - Hanger: swings (◀ ▶) toward the next fruit or rock as it comes up and grabs it once it's in reach; with something
-     in hand it keeps the swing calm and lets go when the dotted drop line ends in a hungry nest or on the switch.
-   Waiting for a slow person: it never does the person's job. As the flyer it slows down by fruit and rocks the person
-   hasn't grabbed yet, and as the hanger it asks for the height it needs. With a person it says what it needs in a short
-   bubble ("Grab the rock!", "Lower, please!"), not too often. Skill only changes how quickly it reacts to the TOP and
-   how calm its swing is; it plays well at every skill. */
+/* Pip flies Petra, Bo hangs from the vine. The pilot has a line to fly (the way through the open parts, the middle of the
+   cave, a spot to hover at) and gives a wingbeat when the wings are up and she is under that line. He waits for lightning
+   and jets, flies up a little when a rascal dashes (so that Bo's kick meets it), and lowers Bo to the chicks.
+   The hanger keeps still, grabs the ring, kicks what comes near and brings melons to the hungry when it is on the way. */
 (() => {
-  const P = () => PTERO;
-  const BOB = 40;   // (with a person hanging: flap once she is this far below the height wanted, so the bob is centred on it)
-  function say(st, p, text, gap = 6) {
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0, all = st.sayAll || 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3) + Math.floor(all / 8))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; st.sayAll = all + 1; cpuSay(p, text, 1.8);
-  }
-
-  // the height the flyer aims for: the job's height, kept clear of smoke puffs and ready for a downdraft
-  function aimY(m, nd) {
-    const Pc = P(), pt = m.pt;
-    let y = nd.wantY;
-    const lo = nd.minY, hi = nd.maxY;
-    // a downdraft just ahead: get high first
-    for (const z of m.c.zones) if (z.kind === 'down' && pt.x > z.x0 - 360 && pt.x < z.x1) y = Math.min(y, lo + 30);
-    // an updraft lifts anyway: no need to aim high there
-    // smoke puffs (and vents about to puff) ahead: pass over or under them
-    const band = [];
-    for (const q of m.puffs) if (!q.pop && q.x - pt.x > -90 && q.x - pt.x < 330) band.push({ a: q.ty - q.max - Pc.feetY - 6, b: q.ty + q.max + Pc.top + 6 });
-    for (const v of m.c.vents) if (v.warn && v.x - pt.x > 0 && v.x - pt.x < 300) {
-      const lanes = [190, 330, 250, 300, 210], ty = lanes[((v.n || 0) + 1 + Math.round(v.x / 97)) % lanes.length], r = Pc.puffR * (m.puffGold ? 0.7 : 1);
-      band.push({ a: ty - r - Pc.feetY - 6, b: ty + r + Pc.top + 6 });
-    }
-    for (const bd of band) {
-      if (y > bd.a && y < bd.b) {
-        const up = bd.a, dn = bd.b, okUp = up >= lo, okDn = dn <= hi;
-        if (okUp && (!okDn || Math.abs(y - up) <= Math.abs(dn - y))) y = up; else if (okDn) y = dn; else y = lo;
-      }
-    }
-    return clamp(y, lo, hi);
-  }
-
-  // how far up a flap of strength J lifts her before she starts to sink again
-  function riseOf(J, vy, rock) {
-    const Pc = P(), g = Pc.g * (rock ? Pc.rockG : 1), d = 1 / 60;
-    let v = Math.max(-340, Math.min(vy, Pc.flapKeep) - J), y = 0;
-    for (let k = 0; k < 200 && v < 0; k++) { v += g * d; v -= v * Pc.drag * d; y += v * d; }
-    return -y;
-  }
-
-  /* ---------- the flyer ---------- */
-  function flyer(st, p, o, m, nd, dt, info) {
-    const Pc = P(), pt = m.pt, out = {};
-    const lag = 0.05 + (1 - info.skill) * 0.1;
-    if (pt.state === 'landed') {
-      // take off on the gold TOP (a person hanger: once they're ready to go)
-      if (pt.wst === 'top' && pt.wt >= lag) out.act = 'tap';
-      return out;
-    }
-    const want = aimY(m, nd);
-    st.want = want;
-    const low = pt.y > nd.maxY - 6, wc = MODES.ptero.wingCfg(m), good = wc.good;
-    // a PERFECT flap lifts her about 60 px and she sinks back: flap when she is a little below the height we want, or at
-    // the end of the TOP when skipping it would sink her too far before the next one
-    // (room for a PERFECT flap: how high it would lift her against the roof just ahead)
-    const rock = m.hg.item && m.hg.item.kind === 'rock';
-    let roof = 0;
-    for (let x = pt.x - 30; x <= pt.x + 170; x += 20) roof = Math.max(roof, MODES.ptero.cy(m, x));
-    const roomUp = roof <= Pc.ceil0 + 2 || pt.y - riseOf(Pc.jPerfect * wc.j, pt.vy, rock) - Pc.top - 6 > roof, yNow = pt.y + pt.vy * 0.25;
-    const closing = pt.wst === 'top' && pt.wt >= Pc.topWin * wc.win - 0.04 - lag * 0.5;
-    // fruit or a rock coming up: a PERFECT flap bobs her about 70 px, so keep that bob centred on the height the hanger
-    // needs (flapping by the usual rule keeps her above it, and a person's hand would sweep past over the top)
-    const hcG = MODES.ptero.hangPos(m), tkG = nd.task;
-    const grabNear = !info.partnerCpu && tkG && (tkG.kind === 'fruit' || tkG.kind === 'rock') && tkG.x - hcG.x > -25 && tkG.x - hcG.x < 260;
-    const wantFlap = grabNear ? (yNow > want + BOB || low) : (yNow > want + 15 || low || (closing && pt.y + 85 > want + 45));
-    // the hanger is about to drop something: hold steady (no flaps unless we're sinking too low)
-    const hc0 = MODES.ptero.hangPos(m), tk0 = nd.task, aiming = tk0 && (tk0.kind === 'switch' || tk0.kind === 'nest') && tk0.x - hc0.x > -30 && tk0.x - hc0.x < 200;
-    const inUp = m.c.zones.some(z => z.kind === 'up' && pt.x > z.x0 - 30 && pt.x < z.x1 + 30);
-    if (aiming && !low && pt.y < nd.maxY - 24 && pt.vy < 110) { /* steady */ }
-    else if (wantFlap) {
-      // (under a low roof a PERFECT flap would bonk it: then a small "good" flap just before the top)
-      if (pt.wst === 'top' && pt.wt >= lag && (roomUp || low || (closing && pt.y > want + 25))) out.act = 'tap';
-      else if (pt.wst === 'rise' && pt.wing >= good + 0.03 && pt.vy > 40) {
-        // near the ground: a small flap now only if waiting for the TOP would let her touch down
-        const toTop = (1 - pt.wing) * Pc.riseT, room = nd.maxY + 14 - pt.y;
-        if (!roomUp || (low && pt.vy * toTop > room)) out.act = 'tap';
-      }
-    }
-    // far too high: fold the wings and dive
-    if ((pt.y < want - 70 || (inUp && pt.y < want - 20)) && pt.vy < 120 && !low && !aiming) out.down = true;
-    // speed
-    const hc = MODES.ptero.hangPos(m), tk = nd.task;
-    let slow = false, fast = false;
-    if (tk && tk.kind !== 'drop') {
-      const ahead = tk.x - hc.x, off = Math.abs(pt.y - (tk.kind === 'switch' ? pt.y : nd.wantY));
-      if (ahead > -20 && ahead < 260 && off > 30) slow = true;
-      if ((tk.kind === 'switch' || tk.kind === 'nest') && ahead > -20 && ahead < 220) slow = true;
-      // a person hanger: give them time to grab
-      if (!info.partnerCpu && (tk.kind === 'fruit' || tk.kind === 'rock') && ahead > -10 && ahead < 140) slow = true;
-      if (ahead > 700) fast = true;
-    } else if (!nd.gate || nd.gate.x - pt.x > 700) fast = true;
-    // a headwind about to blow (or blowing) ahead: wait it out
-    for (const z of m.c.zones) if (z.kind === 'wind' && z.state !== 'calm' && pt.x > z.x0 - 260 && pt.x < z.x0) slow = true;
-    // puffs we can't get around yet: hang back
-    for (const q of m.puffs) if (!q.pop && q.x - pt.x > 60 && q.x - pt.x < 230) { const a = q.ty - q.max - Pc.feetY, b = q.ty + q.max + Pc.top; if (pt.y > a && pt.y < b) slow = true; }
-    if (pt.state === 'back') { slow = false; fast = false; }
-    out.left = slow; out.right = !slow && fast;
-    // a person hanger: say what they should do
-    if (!info.partnerCpu && tk) {
-      const d = Math.hypot(tk.x - hc.x, tk.y - hc.y);
-      if ((tk.kind === 'fruit' || tk.kind === 'rock') && d < MODES.ptero.reach(m) + 20) say(st, p, tk.kind === 'rock' ? 'Grab the rock!' : 'Grab the fruit!');
-      else if (tk.kind === 'switch' && Math.abs(tk.x - hc.x) < 150) say(st, p, 'Drop it on the switch!');
-      else if (tk.kind === 'nest' && Math.abs(tk.x - hc.x) < 150) say(st, p, 'Drop it in the nest!');
-    }
-    if (!info.partnerCpu && pt.state === 'back') say(st, p, 'We need a rock on the switch!');
-    return out;
-  }
-
-  /* ---------- the hanger ---------- */
-  function hanger(st, p, o, m, nd, dt, info) {
-    const Pc = P(), pt = m.pt, hg = m.hg, out = {}, M = MODES.ptero;
-    if (pt.state === 'landed') return out;
-    const hc = M.hangPos(m), pv = M.pivot(m), tk = nd.task;
-    let thWant = 0;
-    if (tk && (tk.kind === 'fruit' || tk.kind === 'rock')) {
-      // swing to meet it as it comes by, grab once it's in reach (a fruit goes into the basket with any already there)
-      const dx = tk.x - pv.x, dy = tk.y - pv.y;
-      if (Math.abs(dx) < 120 && dy > -10) thWant = clamp(Math.atan2(dx, Math.max(10, dy)), -1.05, 1.05);
-      else if (dx >= 120 && dx < 320) thWant = 0.25;
-      const d = Math.hypot(tk.x - hc.x, tk.y - hc.y);
-      if (d < M.reach(m) * 0.82) out.act = 'tap';
-      // a person flyer: ask for the height we need
-      if (!info.partnerCpu && Math.abs(dx) < 300 && dx > 0) {
-        if (tk.y - hc.y > 55) say(st, p, 'Lower, please!');
-        else if (hc.y - tk.y > 55) say(st, p, 'Higher! Flap at the top!');
-      }
-    } else if (hg.item) {
-      // let go when the dotted line ends in the hungry nest or on the switch
-      const pts = M.predict(m, hc, M.hangVel(m), 50), h2 = M.pathHit(m, pts);
-      if (tk && tk.kind === 'drop') out.act = 'tap';
-      else if (h2 && tk && h2.ref === tk.ref) out.act = cpuFor(st, 'aim', true, dt) > 0.02 + (1 - info.skill) * 0.06 ? 'tap' : false;
-      else cpuFor(st, 'aim', false, dt);
-      // keep the swing calm so the drop line holds still
-      thWant = 0;
-    }
-    // swing toward thWant: a little PD controller on the pendulum
-    const omWant = (thWant - hg.th) * 4.5, dead = 0.25 + (1 - info.skill) * 0.25;
-    if (hg.om < omWant - dead) out.right = true;
-    else if (hg.om > omWant + dead) out.left = true;
-    if (!info.partnerCpu && pt.vy > 100 && pt.y > nd.maxY - 30 && pt.state === 'fly') say(st, p, 'Flap at the gold top!');
-    if (!info.partnerCpu && pt.state === 'landed') say(st, p, 'Flap to take off!');
-    return out;
-  }
-
+  const E = PTX, WAY = [[300, 1880], [700, 2090], [1000, 2160], [1180, 2120], [1550, 2060], [1900, 2160], [2250, 2255], [2620, 2140], [2820, 2090], [3160, 2110], [3420, 1950], [3990, 1990], [8700, 950], [9180, 930], [9420, 740], [9760, 760], [10150, 980], [10740, 1000], [10960, 580], [11330, 610], [11700, 850], [13000, 860], [13450, 910], [14100, 880], [14750, 860], [15400, 900], [15800, 850], [16180, 880], [19100, 330], [19600, 520], [20200, 760], [20850, 660], [21600, 670], [22420, 700]];
+  const line = x => { let i = 1; while (i < WAY.length - 1 && WAY[i][0] < x) i++; const [a, b] = WAY[i - 1], [c, d] = WAY[i], u = clamp((x - a) / (c - a), 0, 1); return b + (d - b) * u; };
+  const UP = [[2700, 18740], [2140, 18840], [1900, 18840], [1830, 18660], [1570, 18650], [1500, 18850], [1270, 18850], [1200, 18655], [960, 18660], [780, 18740], [0, 18750]];
+  const upX = y => { let i = 1; while (i < UP.length - 1 && UP[i][0] > y) i++; const [a, b] = UP[i - 1], [c, d] = UP[i], u = clamp((a - y) / (a - c), 0, 1); return b + (d - b) * u; };
+  const say = (st, p, text, gap = 8) => { if (G.time - (st.saidT === undefined ? -99 : st.saidT) < gap * (1 + (st.sayN || 0) * 0.3)) return; st.saidT = G.time; st.sayN = (st.sayN || 0) + 1; cpuSay(p, text, 1.8); };
+  // a danger that sits at x: is it a good moment to pass?
+  const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return true; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return true; } return false; };
   cpuBrain('ptero', {
-    reset(st) { st.want = null; },
-    bubblePos(p) {
-      const m = G.mst;
-      if (!m || !m.pt) return null;
-      if (p.id === m.flyer) return { x: m.pt.x - m.cam.x, y: m.pt.y - 96 };
-      const hc = MODES.ptero.hangPos(m);
-      return { x: hc.x - m.cam.x, y: Math.min(H - 70, hc.y + 76) };
-    },
+    reset(st) { st.wait = 0; st.act = 0; },
     think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.pt || info.intro) return {};
-      if (m.pt.state !== 'fly' && m.pt.state !== 'back' && m.pt.state !== 'landed') return {};
-      const nd = MODES.ptero.needs(m);
-      return p.id === m.flyer ? flyer(st, p, o, m, nd, dt, info) : hanger(st, p, o, m, nd, dt, info);
+      const m = info.mst, out = {}; if (!m || !m.P || info.intro || m.reset || m.lock > 0 || m.phase === 'land') return out;
+      const q = m.P, b = m.B, held = CPU.last[p.id] || {}, person = !info.partnerCpu, slack = (1 - info.skill) * 0.05, R = m.ring; st.wait = Math.max(0, st.wait - dt);
+      const wall = m.walls.find(w => w.R.length > 1 && w.x > q.x - 40 && w.x - q.x < 420), chick = m.chicks.filter(c => c.m === 'wait').sort((a, z) => a.x - z.x)[0];
+      const foe = m.rascals.find(r => r.m === 'aim' && r.t > 0.4 || r.m === 'dash' && Math.sign(q.x - r.x) === -r.side), K = m.king, king = K.m === 'aim' && K.t > 0.55 / (1 + (3 - K.hp) * 0.16) || K.m === 'dash' && Math.sign(q.x - K.x) === -K.side ? K : null;
+      if (p.id === 0) {
+        // where she should be
+        let tx = q.x + 200, ty = line(q.x + 60 + q.vx * 0.3), hover = false, dive = false, hard = false;
+        const cave = q.x > 3985 && q.y > 1500 && q.x < 8330; if (cave) { const X = q.x + 70, f = Math.min(m.land.y(X), m.land.y(q.x)), r = Math.max(m.land.top(X), m.land.top(q.x)); ty = Math.max(r + 66, Math.min(f - b.L - 66, (r + f) / 2 - 40)); if (q.x > 7900) { tx = 8130; hover = true; } }
+        if (q.x > 7880 && q.x < 8420 && q.y < 1500) { ty = 940; if (q.y < 1090) { tx = 8700; hover = false; } else { tx = 8130; hover = true; } }
+        if (!R.open && q.x > 3300) { tx = R.x - 14; ty = R.y - 24 - b.L; hover = true; if (R.held) { ty = R.y - 260; hard = true; } }
+        else if (cave && wall) { const near = wall.x - 47 - 27 - 24; if (q.x > near - 160) { tx = near; hover = true; ty = wall.y0 - 137 - b.L - 26; } }
+        if (closed(m, q.x)) { tx = q.x - 10; hover = true; }
+        if (K.m !== 'away' && K.m !== 'gone' && K.m !== 'flee') { tx = 12350; hover = true; ty = 900; }
+        if (foe || king) { const f = foe || king; if (f.y - q.y < b.L + 24) { ty = q.y - 90; hard = true; } }
+        if (q.x > E.tunnel[0] - 40 && q.x < E.lavaIn && q.y > 800 && m.phase !== 'lake' && m.phase !== 'rise') { const X = q.x + 50, f = m.land.y(X); ty = f - 150; tx = q.x + 200; dive = q.y < f - 190 && q.x > 16280; }
+        if (m.phase === 'lake') { if (chick) { tx = chick.x; ty = chick.y + 14 - 29 - b.L; hover = true; if (Math.abs(tx - q.x) < 26 && Math.abs(q.vx) < 40) tx = q.x; } else { tx = 18750; ty = 2350; hover = true; } }
+        if (m.phase === 'rise') { tx = upX(q.y - 40); hover = true; ty = q.y - 200; hard = true; }
+        if (person && !hover && b.hold === null) { const h = m.T.find(h => h.m === 'hang' && h.k !== 'glow' && h.x - q.x > -20 && h.x - q.x < 260 && m.fed < 5); if (h) ty = Math.min(ty, h.y - 34 - b.L); }
+        // steer
+        const d = tx - q.x, stop = q.vx * Math.abs(q.vx) / 900; if (hover) { const e = d - stop; if (e > 9) out.right = true; else if (e < -9) out.left = true; } else out.right = true;
+        if (R.held) out.left = out.right = false;
+        // beat: when the wings are up, and she is (or will soon be) under the line
+        const low = q.y + q.vy * 0.16 > ty, up = q.bt > E.beat * 0.87 + slack; if (q.on || up && (hard || low)) { if (!held.act) out.act = true; }
+        if (dive || q.y < ty - 210 && !hover && q.y > 0 && m.phase === 'fly') out.down = true; if (out.down && out.act) out.act = false;
+        if (person) { if (R.held) say(m, p, 'Hold on tight!', 9); else if (wall && hover && Math.abs(d) < 40) say(m, p, 'Kick it!', 7); }
+        return out;
+      }
+      // ---- Bo
+      const press = () => { if (!held.act && st.wait <= 0) { out.act = true; st.wait = 0.2 + slack * 3; } };
+      if (!R.open && q.x > 3300) { if (R.held) return out; const d = Math.hypot(R.x - b.x, R.y - b.y); if (d < 56) press(); else if (d < 260) { if (R.x - b.x > 14) out.right = true; else if (R.x - b.x < -14) out.left = true; if (Math.abs(R.x - b.x) < 50) { if (b.y < R.y - 20) out.down = true; else if (b.y > R.y + 24) out.jump = true; } if (person && d < 200) say(m, p, 'A little closer!', 9); } return out; }
+      if (b.hold && b.hold.k !== 'glow') { const f = m.mouths.find(f => !f.fed && Math.abs(f.x - b.x) < 420); if (f) { const h = f.y - 22 - b.hold.y, vy = clamp(b.vy, -420, 420), T1 = h > 0 ? (-vy + Math.sqrt(vy * vy + 1800 * h)) / 900 : 0, X = b.hold.x + clamp(b.vx * 1.12, -620, 620) * T1; if (h > -30 && Math.abs(X - f.x) < 30) press(); } else if (q.x > 4000 && q.x < 13000 || m.phase !== 'fly') press(); }
+      const fight = foe || king; if (fight) { if (b.hold) { press(); return out; } const d = Math.hypot(fight.x - b.x, fight.y - b.y), v = Math.hypot(fight.vx - b.vx, fight.vy); if (d - v * 0.09 < E.kickR + (king ? 34 : 16) && b.cd <= 0 && !held.act) out.act = true; if (Math.abs(b.th) > 0.3) out[b.th > 0 ? 'left' : 'right'] = true; return out; }
+      const w = wall; if (w && w.x - b.x < 240) { const r = w.R.reduce((a, z) => (Math.abs(z.y - b.y) < Math.abs(a.y - b.y) ? z : a)); if (b.hold) { press(); return out; } if (Math.hypot(w.x - b.x, r.y - b.y) < E.kickR + 47 - 5) { if (b.cd <= 0) press(); } else if (w.x - b.x < 170) out[b.om > 0.1 || Math.abs(b.om) < 0.1 && b.th < 0 ? 'right' : 'left'] = true; return out; }
+      const bomb = m.bombs.find(z => !z.off && z.t > 0.5 && Math.hypot(z.x - b.x, z.y - b.y) < E.kickR + 34); if (bomb && b.cd <= 0 && !b.hold) { press(); return out; }
+      if (m.phase === 'lake' && chick) { const c = chick; if (Math.abs(c.x - b.x) < 60 && c.y - b.y > 40) out.down = true; if (Math.abs(b.om) > 0.35) out[b.om > 0 ? 'left' : 'right'] = true; if (person && Math.abs(c.x - q.x) < 160 && b.y < c.y - 90) say(m, p, 'Lower, please!', 8); return out; }
+      if (!b.hold && m.fed < 5) { const h = m.T.find(h => h.m === 'hang' && h.k !== 'glow' && Math.hypot(h.x - b.x, h.y - b.y - 8) < 44); if (h) press(); }
+      // hang quietly, on a middling vine
+      if (b.L > E.L0 + 8) out.jump = true; else if (b.L < E.L0 - 8 && m.phase !== 'rise') out.down = true; if (Math.abs(b.om) > 1.1) out[b.om > 0 ? 'left' : 'right'] = true; return out;
     },
   });
 })();

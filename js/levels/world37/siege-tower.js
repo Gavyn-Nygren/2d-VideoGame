@@ -1,1100 +1,692 @@
-/* Pip & Bo - Level 37-3 Siege Tower Push (team, World 37 Medieval Tournament). */
+/* Pip & Bo - Level 37-3 Siege Tower Push (team, World 37 Medieval Tournament). Rebuilt December 2026: one night, one road. */
 'use strict';
 
-/* ===== 37-3 Siege Tower Push (mode 'siegetower', team, player-paced scrolling, Gavyn's pick) =====
-   The rival baron stole the tournament trophy and shut himself in his castle. Push the squeaky four-storey siege tower
-   up the hill to his wall while the castle throws everything at it, then drop the bridge and climb in. Jobs swap
-   every stretch.
-   Side view; the camera follows the tower (screen x = world x - st.cx) and the tower only moves when pushed. World x
-   is along the road; the road climbs where a stretch has slope (height(x) is the climb so far, drawn as a real hill).
-   The tower (about 300 px tall): wheels and a push bar at the back on the ground, a deck at 1, 2 and 3 (the top, open,
-   with the hide roof panel), a ladder at the back and the front between every two levels, and a drawbridge folded at
-   the front. The castle wall grows on the right. The mode owns the tick, the picture and the HUD.
-   THE PUSHER (G.mst.push, at the bar): ▶ held = push (60 px/s on the flat, slower uphill: the strain meter), ◀ held =
-     brake (holds the tower on a slope). Action = HEAVE: 0.8 s at double force, 4 s cooldown (over ruts). ▼ = duck
-     behind the bar's shield board (safe from arrows and barrels, can't push). Jump = let go of the bar (to walk and pick
-     up a dropped shield on the ground); walk back into the bar to take it again. Nobody on the bar on a slope: the tower
-     rolls back, slowly at first; a runaway back to the last chock is a ROLLBACK.
-   THE TOWER HERO: ◀ ▶ walk a deck (or the ground), ▲ / ▼ at a ladder climb (0.5 s a level). The action does the job at
-     hand: on the top deck HOLD = raise the roof panel over the tower front and the bar (can't move while holding);
-     beside a fire, tap 3 times; at the winch (deck 2, middle) HOLD 1.2 s to haul up a water bucket for a big fire; at a
-     wheel on the ground, kick out a jammed stone; on deck 1 at the front, drop a trench plank or swing the ram plank
-     at a barrel; on deck 1 at the back, drop a chock behind the wheels (the checkpoint: the tower can't roll back past
-     it). On the ground at the bar the hero can push too (the mud needs both).
-   THE CASTLE (each with a tell):
-     ARROW VOLLEYS: a horn and archers standing up on the wall 1 s before a 1.2 s rain. The raised roof covers the tower
-       and the bar. An uncovered pusher who isn't ducking, or a hero on the open top deck, is KNOCKED (60 px back in a
-       heap, 1.5 s; the tower starts to roll on a slope).
-     FIRE ARROWS: stick in a deck (the raised roof blocks them) and start a fire that grows through 3 sizes over 5 s.
-       Small and middle: 3 taps. Big: a bucket. Left 10 s, it burns through that deck's floor: a BURN, and the ladder
-       up to it on that side is gone for the stretch (the long way round).
-     CATAPULT BOULDERS: the arm winds back (creak) and a shadow slides to where it lands in 1.6 s. Don't let the tower
-       (or the pusher) be under it: a hit knocks a wall panel off (4 a stretch); the fourth is a SMASH that rolls the
-       tower back to the last chock.
-     ROLLING BARRELS and HAY-FIRE WHEELS down the hill: the tower shrugs them off but they knock a standing pusher down
-       (duck); a hay-fire wheel sets deck 1 alight. The ram plank splits them first.
-     GROUND: ruts (heave), stones that jam a wheel (kick it out), mud (both push), a trench (drop two planks first),
-       and in the last stretch boiling porridge from the gatehouse spouts (time the push past it).
-   SHIELDS: 20 stolen tournament shields: on the ground (only someone NOT on the bar picks them up) and hung on the
-     outer works at deck heights (the tower hero grabs those from that deck as the tower passes).
-   THE END (stretch 4): at the wall the tower hero holds the action 1.5 s on the top deck to drop the drawbridge while
-     the pusher holds the tower against the wall (▶); then both climb to the top deck and cross within 8 s (the bridge
-     creaks back up otherwise: drop it again). The baron hands back the trophy with very bad grace.
-   STRETCHES (rooms): The Meadow, The Hill Road, The Ditches, Under the Wall.
-   GOLD HELP (only while both are playing, announced, counted): 3 bad events (Knock, Burn, Smash, Rollback) in a
-     stretch = gold wheels: the tower doesn't roll back on slopes and the heave has no cooldown for the rest of it.
-   IDLE: no person presses anything for 12 s: "Taking a break", the castle and the clock wait.
-   MEDAL (MODES.siegetower.medals, js/medals.js): by time. Gold <= 200 s, Silver <= 340 s.
-   OUTFITS (Gavyn's rule): siege engineers (TOURNEY_OUTFITS 'engineer'). Pip a leather apron, rolled sleeves, kettle
-     hat and a mallet; Bo a hooded mantle, mail collar, fire gloves and a rope coil. The pusher wears the padded
-     shoulder straps, the tower hero carries the wet hide; soot builds up through the level; a Knocked hero has a
-     dented hat with stars; arrows that hit the raised roof stay stuck in it.
-   MODES.siegetower.plan(st) says what each job should do now (the prompts, the HUD chips and the brain read it).
-   Everything lives inside this block; sounds are Sfx.extra.siegetower*. */
+/* ===== 37-3 Siege Tower Push (mode 'siegetower', team, a long road from left to right) =====
+   The baron stole the tournament trophy and shut himself in his castle. The squires bring a siege tower. Side view, one
+   continuous road (world x to the right; GY - h(x) is the ground), painted by js/levels/world37/siege-art.js. The rooms
+   are only stretches of that road: the tower rolls from one into the next.
+   FIXED JOBS for the whole level:
+   PIP, THE TOWER HERO: walks the decks and climbs the ladders (▲ ▼). The action does what is at hand: beats a fire out (3
+     taps), bonks a boarder, swings the ram on deck 1 (hay wheels, barrels), shoots the ballista at the front of the top deck
+     (tap as the sight crosses the mark), and HELD on the top deck swings the wet-hide roof over the tower (arrows, porridge).
+     Shields hang at deck height: be on that deck as the tower passes.
+   BO, THE PUSHER: ▶ push, ◀ brake (holds it on a hill), action = HEAVE (a lunge: smashes barricades, gains speed; every 1.5 s),
+     ▼ duck behind the shield board (arrows, barrels) and scoop up shields from the road.
+   THE ROAD
+     1 The Camp        fire arrows, a barricade, the first volley, a watchtower that bars the road until the ballista fells it
+     2 The Burning Hill  uphill: let go and it rolls back. Burning hay wheels (ram), barrels (duck), a second watchtower,
+                       a trebuchet on the crest (stop short of the shadows)
+     3 Runaway!        over the crest it goes by itself, a giant stone behind it. Bo's heels are the brake (◀ before a log), Pip runs
+                       from side to side to keep it upright and ducks under the toll beams; at the broken bridge both press
+                       at the lip: it FLIES over the moat (G.slow). Then out of the mud: heave in turns while the oil fire creeps up
+     4 Under the Wall  porridge spouts, boarders from the wall, a turret that comes down, the gate: Pip lets the bridge fall while Bo
+                       holds the tower; a rope hoists Bo up; both chase the baron along the battlements
+   THE TOWER takes 6 hits (the hides on its front; two are nailed back at every checkpoint). None left: it falls apart and starts
+     again from the last checkpoint (1.2 s, a round shutter). After three times in one part: gold wheels (it takes 10 hits, tilts less).
+   MEDAL: time, hits, shields. IDLE: 12 s without a person pressing anything = a break.
+   MODES.siegetower.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
 (() => {
-  const K = TOURNEY, TAU = Math.PI * 2;
+  const K = TOURNEY, TAU = Math.PI * 2, A = () => TOURNEY.art, V = () => TOURNEY.siege, GY = 436;
   const S = {
-    push: 70, slopeK: 2.6, heaveT: 0.8, heaveCd: 4, roll: 110, rollMax: 90, runaway: 40, walk: 110, climbT: 0.5,
-    tell: 1, rain: 1.2, knockT: 1.5, knockBack: 60, fireGrow: 3, burnT: 10, taps: 3, winchT: 1.2, bridgeT: 1.5,
-    crossT: 8, boulderT: 1.6, boulderR: 46, barrelV: 140, spoutOn: 1.4, spoutOff: 2.4, raise: 0.15,
-    pace: 0.9, idleWait: 12, goldT: 200, silverT: 340, shields: 20, panels: 4,
+    push: 108, heaveV: 214, heaveT: 0.55, heaveCd: 1.5, walk: 172, climbT: 0.34, tell: 1, rain: 1.1, knockT: 1.0, burnT: 9, taps: 3, raise: 0.14,
+    hits: 6, boulderT: 1.7, boulderR: 48, barrelV: 170, hayV: 140, spoutOn: 1.3, spoutOff: 2.1, idleWait: 12, shields: 24, goldT: 190, silverT: 320,
+    roll: 300, drag: 165, giant: 236, tilt: 0.5, reload: 0.75, sight: 2.5,
   };
-  // the tower in its own frame (x from its middle, y up from the ground): decks, ladders, bar, wheels, stations
-  const T = { half: 64, deck: [0, 86, 168, 250], lad: [-46, 46], bar: -84, wheel: [-42, 42], winch: 0, chock: -34, plank: 38, top: 286 };
-  const SCR = { x: 430, gy: 436 };
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  // the tower in its own frame: x from its middle, y up from the road
+  const T = { half: 72, deck: [0, 86, 168, 250], lad: [-46, 46], bar: -106, wheel: [-46, 46], ball: 30, ram: 38, chock: -34, top: 308, rope: 118 };
+  const PART = [140, 2150, 4760, 9760], LIP = 8840, BANK = 9200, MUD = 9330, OUT = 9750, WALL = 9930, GATE = 12100, STOP = GATE - 74 - T.half, END = 13120, HOLES = [[12440, 12530], [12800, 12904]], WALK = 250;
+  const CP = [{ x: 140, k: 0 }, { x: 1200, k: 0 }, { x: 2150, k: 1 }, { x: 3420, k: 1 }, { x: 4790, k: 2, s: 'roll' }, { x: 6900, k: 2, s: 'roll' }, { x: MUD, k: 2, s: 'ditch' }, { x: 9800, k: 3 }, { x: 10860, k: 3 }, { x: 11420, k: 3 }];
+  const rnd = (a, b) => a + Math.random() * (b - a), L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u);
 
-  /* ---------- the script: world x of everything in a stretch ---------- */
-  function script(k) {
-    const L = [], pc = S.pace;
-    const add = (x, kind, o) => { const it = Object.assign({ x: x * pc, kind, done: false }, o || {}); if (it.len) it.len *= pc; L.push(it); return it; };
-    const slopes = [];
-    const slope = (x0, x1, s) => slopes.push({ x0: x0 * pc, x1: x1 * pc, s });
-    const shG = x => add(x, 'shield', { lvl: 0 });
-    const shH = (x, lvl) => add(x, 'shield', { lvl });
-    const volley = x => add(x, 'volley');
-    const fire = (x, lvl, side) => add(x, 'firearrow', { lvl, side: side || (Math.random() < 0.5 ? -1 : 1) });
-    let end;
-    if (k === 0) {
-      // The Meadow: flat; learn push, heave, roof, small fires
-      shG(330); volley(520); shH(720, 2); fire(900, 2); add(1080, 'rut'); shH(1260, 1); volley(1440); fire(1560, 1, 1);
-      shG(1700); fire(1880, 3, -1); shH(1990, 3); end = 2150;
-    } else if (k === 1) {
-      // The Hill Road: slope, chocks, ruts, barrels, the first boulders
-      slope(150, 1050, 0.12); slope(1350, 2000, 0.14);
-      shH(300, 1); add(420, 'rut'); add(560, 'barrel'); volley(720); shH(860, 3); add(980, 'boulder');
-      shG(1180); fire(1300, 2); add(1420, 'rut'); add(1600, 'barrel', { hay: true }); add(1800, 'boulder'); volley(1940); shH(1080, 3); shH(1990, 2);
-      end = 2200;
-    } else if (k === 2) {
-      // The Ditches: mud, trench planks, jammed wheels, big fires and buckets
-      shG(260); add(380, 'stone', { w: 1 }); fire(520, 1, 1); add(640, 'mud', { len: 260 }); shH(190, 2);
-      add(1020, 'trench'); fire(1100, 3, -1); volley(1420); add(1340, 'stone', { w: 0 }); shH(1240, 2); shH(1500, 1);
-      add(1560, 'boulder'); shG(1700); fire(1820, 2); end = 2050;
-      for (const it of L) if (it.kind === 'firearrow' && it.x > 1000 * pc) it.big = true;
-    } else {
-      // Under the Wall: everything, porridge spouts, then the drawbridge
-      slope(200, 1300, 0.1);
-      shH(260, 3); volley(400); add(520, 'barrel'); fire(640, 2); add(760, 'rut'); add(980, 'boulder');
-      shH(1100, 2); add(1180, 'stone', { w: 1 }); volley(1300); shG(1380); add(1480, 'spout'); add(1610, 'spout'); shH(1700, 1); shH(1890, 2);
-      fire(1660, 3); add(1780, 'boulder'); end = 1980;
-      add(end, 'wall');
-    }
-    return { L, len: end * pc, slopes };
+  /* ---------- the road ---------- */
+  const KN = [[-1200, 0], [2060, 0], [2340, 26], [4250, 326], [4560, 350], [4830, 350], [5060, 326], [8480, -400], [8690, -412], [8840, -362], [8841, -470], [9760, -470], [9960, -430], [15000, -430]];
+  const raw = x => { let i = 1; while (i < KN.length - 1 && x > KN[i][0]) i++; const [a, b] = [KN[i - 1], KN[i]]; return a[1] + (b[1] - a[1]) * L01((x - a[0]) / (b[0] - a[0])); };
+  const HT = []; for (let x = -1000; x <= 14600; x += 10) { let s = 0, n = 0; const w = x > 8560 && x < 9560 ? 0 : 90; for (let q = -w; q <= w; q += 30) { s += raw(x + q); n++; } HT.push(s / n); }
+  const h = x => { const q = clamp((x + 1000) / 10, 0, HT.length - 2), i = Math.floor(q); return HT[i] + (HT[i + 1] - HT[i]) * (q - i); };
+  const slope = x => (h(x + 24) - h(x - 24)) / 48, gyAt = x => GY - h(x);
+
+  /* ---------- what is on it ---------- */
+  function script() {
+    const L = [], add = (x, kind, o) => L.push(Object.assign({ x, kind, done: false }, o || {})), sh = (x, lvl) => add(x, 'shield', { lvl });
+    // 1 the camp
+    sh(430, 3); add(440, 'arrow', { lvl: 2, side: 1 }); add(700, 'barricade'); sh(900, 0); add(1000, 'volley'); sh(1130, 2); add(1210, 'barrel'); sh(1330, 1); add(1370, 'arrow', { lvl: 1, side: -1 });
+    add(1480, 'barricade', { v: 1 }); sh(1690, 3); add(1990, 'target', { t: 'watch', hp: 2, y: 214, from: 520, gap: 3.6, n: 1 }); add(1900, 'boom', { of: 1990 });
+    // 2 the hill
+    sh(2360, 2); add(2470, 'barrel'); add(2620, 'hay'); sh(2760, 0); add(2900, 'volley'); sh(3060, 1); add(3420, 'target', { t: 'watch', hp: 2, y: 214, from: 520, gap: 3, n: 2 }); add(3330, 'boom', { of: 3420 });
+    add(3580, 'hay'); add(3690, 'barrel'); sh(3790, 3); add(3900, 'arrow', { lvl: 2, side: -1 }); sh(4200, 2); add(4590, 'target', { t: 'treb', hp: 3, y: 120, from: 640, gap: 4.4, n: 0 }); sh(4680, 0);
+    // 3 the runaway
+    [5230, 5560, 5880, 6220, 6560, 6960, 7300, 7650, 7980, 8290].forEach((x, i) => add(x, 'log', { dir: i % 3 === 1 ? 1 : -1 })); [5400, 6050, 6730, 7470, 8130].forEach(x => add(x, 'arch'));
+    ['fence', 'rick', 'privy', 'fence', 'stall', 'rick', 'privy', 'stall', 'fence', 'rick', 'stall'].forEach((w, i) => add(5110 + i * 306, 'smash', { w })); sh(5480, 3); sh(6500, 3); sh(7860, 3); for (const [x, y] of [[8960, 176], [9060, 206], [9160, 190]]) add(x, 'shield', { lvl: 9, y });
+    // 4 under the wall
+    sh(9950, 1); add(10080, 'volley'); add(10200, 'barricade'); add(10250, 'boarder', { side: 1 }); add(10400, 'spout'); sh(10500, 0); add(10560, 'boarder', { side: -1 }); add(10640, 'spout', { ph: 1.2 }); sh(10730, 2); add(10800, 'barrel');
+    add(11310, 'target', { t: 'turret', hp: 3, y: 330, from: 520, gap: 3.2, n: 1 }); add(11190, 'boom', { of: 11310 }); add(11480, 'boarder', { side: 1 }); sh(11560, 1); add(11640, 'spout'); add(11700, 'volley'); sh(11760, 3); add(11800, 'boarder', { side: -1 });
+    sh(12485, 8); sh(12852, 8);
+    return L.sort((a, b) => a.x - b.x);
   }
 
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.push = def.pusher || 0; st.tw = 1 - st.push; st.title = def.title || '';
-    st.goldUsed = false; st.gold = false; st.rc = { bad: 0 };
-    st.shAtStart = st.shields;
-    labels(st);
-    const sc = script(k);
-    st.items = sc.L; st.len = sc.len; st.slopes = sc.slopes; st.last = k === 3;
-    st.tx = 120; st.v = 0; st.chockX = 120; st.panels = S.panels; st.burned = {};
-    st.heave = 0; st.heaveCd = 0; st.roof = 0; st.roofArrows = st.roofArrows || 0;
-    st.fires = []; st.boulders = []; st.barrels = []; st.volley = null; st.planks = 0; st.bucketT = 0; st.jam = null;
-    st.pu = { at: true, x: T.bar, duck: false, knock: 0, letT: 0, face: 1, v: 0 };
-    st.he = climber(3, 0);
-    st.bridge = { down: false, hold: 0, t: 0, open: 0 };
-    st.state = 'go'; st.endT = 0; st.prevIn = [{}, {}]; st.cleared = false; st.party = false;
-    st.segStart = G.time; st.rollFrom = null;
-    K.fx(st);
+  /* ---------- a stretch begins ---------- */
+  function room(st, def, k) {
+    const on = st.items && Math.abs(st.tx - PART[k]) < 260 && k > 0; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); words(st);
+    if (!on) { st.sh = new Set(); st.shields = st.shields || 0; fresh(st, PART[k]); st.cp = CP.findIndex(c => c.k === k); place(st); frame(st, 0, true); if (k === 0) Lens.cut(1.8, 400, 330); }
+    st.irisIn = on ? 0 : 1;
   }
-  const climber = (lvl, x) => ({ lvl, x, climb: null, face: 1, act: 0, bucket: false, knock: 0, hold: 0, across: false, beat: 0 });
-  function labels(st) { const w = []; w[st.push] = 'heave'; w[st.tw] = heroWord(st); K.actLabels(w, w[st.tw]); setActWords(w); }
-  // the tower hero's action word where they stand now (what a press or a hold would do there)
-  function heroWord(st) {
-    const c = st.he;
-    if (!c) return 'roof';
-    if (st.fires && st.fires.some(f => f.lvl === c.lvl && Math.abs(f.x - c.x) < 22)) return 'douse';
-    if (c.lvl === 3) return st.state === 'bridge' ? 'bridge' : 'roof';
-    if (c.lvl === 2) return 'winch';
-    if (c.lvl === 1) return c.x < (T.chock + T.plank) / 2 ? 'chock' : 'plank';
-    return 'kick';
+  function fresh(st, from) { // the road ahead as it was; behind us it stays as we left it
+    st.items = script(); for (const it of st.items) { if (it.x < from - 30 || it.kind === 'shield' && st.sh.has(it.x)) it.done = it.gone = true; if (it.kind === 'target' && it.x < from + 30) { it.hp = 0; it.fall = 9; } if (it.kind === 'boom' && it.x < from) it.gone = true; }
   }
-  // the slope and the climb so far at world x
-  function slopeAt(st, x) { for (const s of st.slopes) if (x >= s.x0 && x < s.x1) return s.s; return 0; }
-  function height(st, x) { let h = 0; for (const s of st.slopes) { if (x <= s.x0) continue; h += (Math.min(x, s.x1) - s.x0) * s.s; } return h; }
+  function place(st) { // at the last checkpoint, whole again
+    const c = CP[st.cp]; Object.assign(st, { tx: c.x, v: 0, tilt: 0, tv: 0, hits: S.hits + (st.gold ? 4 : 0), heave: 0, heaveCd: 0, roof: 0, stuck: [], fires: [], stones: [], rollers: [], arrows: [], bolts: [], bits: [], boards: [], volley: null, reload: 0, wheelA: st.wheelA || 0, state: 'go', sT: 0, fly: null, ditch: null, giant: null, hop: {}, bridge: { hold: 0, open: 0, pushT: -9 }, dash: null, strain: 0, ramT: 0, slowT: 0, wall: 0 });
+    st.pu = { off: 0, duck: false, knock: 0, up: null }; st.he = { lvl: 3, x: 0, climb: null, face: 1, act: 0, knock: 0, duck: false, vx: 0 }; G.slow = 1; st.prevIn = [{}, {}];
+    if (c.s === 'roll') startRoll(st); if (c.s === 'ditch') startDitch(st);
+  }
+  const WORD = { fire: 'douse', bonk: 'bonk', ram: 'ram', shoot: 'shoot', pull: 'pull', roof: 'roof' };
+  function words(st) { const w = [st.he ? WORD[here(st)] || 'roof' : 'roof', st.state === 'ditch' || st.state === 'go' || !st.state ? 'heave' : 'jump']; if (st.state === 'dash') w[0] = w[1] = 'jump'; if (w.join() === st.lastW) return; st.lastW = w.join(); K.actLabels(w, w[0]); setActWords(w); }
+  // what Pip's action does where they stand now
+  function here(st) {
+    const c = st.he; if (st.state === 'ditch') return 'pull'; if (fireAt(st, c)) return 'fire'; if (c.lvl === 3 && st.boards.some(b => b.on && Math.abs(b.x - c.x) < 40)) return 'bonk'; if (c.lvl === 1 && c.x > 0) return 'ram';
+    return c.lvl === 3 && c.x > 6 && !st.volley && target(st) ? 'shoot' : 'roof';
+  }
+  const fireAt = (st, c) => st.fires.find(f => !f.out && f.lvl === c.lvl && Math.abs(f.x - c.x) < 28);
+  const target = st => st.items.find(it => it.kind === 'target' && !it.done && it.hp > 0 && it.x - (st.tx + T.half) < it.from && it.x > st.tx);
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
     if (!st.items) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && (st.state === 'go' || st.state === 'bridge');
-    st.clock += dt;
-    const P = G.players;
-    const edge = (id, k) => { const i = P[id].input, on = k === 'jump' ? (i.jump || i.up || P[id].pendingJump) : i[k]; const was = st.prevIn[id][k]; st.prevIn[id][k] = !!on; return on && !was; };
+    K.track(st); st.waiting = ['go', 'roll', 'ditch', 'bridge', 'dash'].includes(st.state) && K.idle(st, dt, S.idleWait); st.clock += dt; st.sT += dt; st.irisIn = Math.max(0, st.irisIn - dt * 1.9);
+    const P = G.players, edge = (id, k) => { const i = P[id].input, on = k === 'jump' ? (i.jump || i.up || P[id].pendingJump) : i[k], was = st.prevIn[id][k]; st.prevIn[id][k] = !!on; return on && !was; };
     st.edges = [0, 1].map(id => ({ jump: edge(id, 'jump'), down: edge(id, 'down'), act: P[id].pendingAct || edge(id, 'act') }));
-    if (live) {
-      st.T += dt;
-      // (at the wall the pusher still works the bar until the bridge is down: a pusher who let go, or was knocked,
-      // as the tower rolled up to the wall must be able to take the bar again, or the bridge could never drop)
-      if (st.state === 'go' || !st.pu2) { pusher(st, dt); }
-      else climberStep(st, st.pu2, st.push, dt);
-      climberStep(st, st.he, st.tw, dt);
-      tower(st, dt);
-      castle(st, dt);
-      if (st.state === 'bridge') bridgeStep(st, dt);
-      else if (!st.last && st.tx >= st.len) endStretch(st);
-    } else if (st.state === 'end') endStep(st, dt);
+    if (G.introT <= 0 && !st.waiting) {
+      if (st.state === 'go' || st.state === 'roll' || st.state === 'ditch' || st.state === 'bridge') { st.T += dt; pip(st, dt); bo(st, dt); }
+      if (st.state === 'go') { rollOn(st, dt); castle(st, dt); } else if (st.state === 'roll') runaway(st, dt); else if (st.state === 'fly') flyStep(st, dt); else if (st.state === 'ditch') { ditchStep(st, dt); fires(st, dt); }
+      else if (st.state === 'bridge') { bridgeStep(st, dt); fires(st, dt); } else if (st.state === 'drop') dropStep(st, dt); else if (st.state === 'dash') dashStep(st, dt); else if (st.state === 'end') endStep(st, dt); else if (st.state === 'smash') smashStep(st, dt);
+    }
     for (const p of P) { p.pendingJump = false; p.pendingAct = false; }
-    if (st.he) labels(st);
-    K.tickFx(st, dt);
-    st.cx = st.tx - SCR.x;
-    mirror(st);
+    for (const it of st.items) if (it.kind === 'target' && it.hp <= 0) it.fall += dt; words(st); K.tickFx(st, dt); bits(st, dt); frame(st, dt); mirror(st);
+    if (st.state === 'go' && st.k < 3 && st.tx >= PART[st.k + 1] - 4) nextRoom();
   }
 
-  /* ---------- the pusher ---------- */
-  function pusher(st, dt) {
-    const u = st.pu, id = st.push, i = G.players[id].input, e = st.edges[id];
-    if (st.heaveCd > 0) st.heaveCd -= dt;
-    if (st.heave > 0) st.heave -= dt;
+  /* ---------- Pip in the tower ---------- */
+  function pip(st, dt) {
+    const c = st.he, i = G.players[0].input, e = st.edges[0], roll = st.state === 'roll'; c.vx = 0; if (st.reload > 0) st.reload -= dt; if (st.ramT > 0) st.ramT -= dt; if (c.act > 0) c.act -= dt; let hold = false;
+    if (c.knock > 0) { c.knock -= dt; c.duck = false; }
+    else if (c.climb) { c.climb.t += dt; if (c.climb.t >= S.climbT) { c.lvl = c.climb.to; c.climb = null; Sfx.play('siegetowerStep'); } }
+    else {
+      const job = here(st), dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); c.duck = roll && !!i.down; if (dir) c.face = dir;
+      hold = !!i.act && c.lvl === 3 && job === 'roof' && !roll && st.state === 'go'; const lo = -T.half + 14, hi = c.lvl === 0 ? T.rope : T.half - 14;
+      if (!hold && !c.duck) { c.x = clamp(c.x + dir * S.walk * (roll ? 1.25 : 1) * dt, lo, hi); c.vx = dir * S.walk; }
+      if (!hold && !roll) { const s = Math.abs(c.x - T.lad[0]) < 15 ? 0 : Math.abs(c.x - T.lad[1]) < 15 ? 1 : -1; const to = e.jump && c.lvl < 3 ? c.lvl + 1 : e.down && c.lvl > (st.state === 'ditch' ? 0 : 1) ? c.lvl - 1 : -1; if (to >= 0 && s >= 0) { c.climb = { from: c.lvl, to, t: 0 }; c.x = T.lad[s]; Sfx.play('siegetowerClimb'); } }
+      if (e.act && !roll) act(st, c, job);
+    }
+    const was = st.roof; st.roof = clamp(st.roof + (hold ? dt : -dt) / S.raise, 0, 1); if (was < 1 && st.roof >= 1) { Sfx.play('siegetowerClunk'); Lens.kick(0, 3); }
+    const wx = st.tx + c.x; if (c.lvl > 0 && !c.climb && c.knock <= 0 && !c.duck) for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl === c.lvl && Math.abs(it.x - wx) < 30) got(st, it, it.x, gyAt(it.x) - T.deck[it.lvl] - 34);
+  }
+  function got(st, it, x, y) { it.done = it.gone = true; st.sh.add(it.x); st.shields++; Sfx.play('tourneyPop', 1 + st.shields * 0.02); A().fx(st, x, y, (X, Y) => { FX.glint(X, Y, '#ffe9a0', 16); FX.sparks(X, Y, 9, '#ffd76a'); }); }
+  function act(st, c, job) {
+    c.act = 0.24; const x = st.tx + c.x, y = gyAt(st.tx) - T.deck[c.lvl];
+    if (job === 'fire') { const f = fireAt(st, c); f.taps++; f.hit = 0.16; Sfx.play('siegetowerSlap'); A().fx(st, st.tx + f.x, y - 12, (X, Y) => { FX.smoke(X, Y, 4, 'rgba(190,195,205,0.7)', 9); FX.sparks(X, Y, 5, '#ffb04a'); }); if (f.taps >= S.taps) { f.out = true; st.stats.fires++; Sfx.play('siegetowerHiss'); A().fx(st, st.tx + f.x, y - 14, (X, Y) => { FX.smoke(X, Y, 12, 'rgba(205,210,220,0.8)', 14); FX.word('Out!', X, Y - 26, '#d9ffd0', 17); }); } return; }
+    if (job === 'bonk') { const b = st.boards.find(b => b.on && Math.abs(b.x - c.x) < 40); b.on = false; b.st = 'off'; b.t = 0; b.vx = (b.x < 0 ? -1 : 1) * 210 || 210; b.vy = -330; c.face = Math.sign(b.x - c.x) || 1; st.stats.bonks++; Sfx.play('siegetowerBonk'); hitStop(0.06); rumble(0, 0.5, 90); A().fx(st, st.tx + b.x, y - 34, (X, Y) => { FX.hit(X, Y, { k: 0.7, dir: b.x < 0 ? -2.4 : -0.7 }); FX.word('BONK!', X, Y - 24, '#ffe9a0', 22); }); return; }
+    if (job === 'ram') { if (st.ramT > 0) return; st.ramT = 0.42; Sfx.play('siegetowerSwing'); const r = st.rollers.find(r => !r.out && r.x - (st.tx + T.half) < 128 && r.x > st.tx + 20); if (r) burstRoller(st, r, true); return; }
+    if (job === 'shoot') { shoot(st); return; }
+  }
+  const aim = st => Math.sin(st.T * S.sight), onMark = st => Math.abs(aim(st)) < 0.44;
+  function shoot(st) {
+    if (st.reload > 0) return; const g = target(st); if (!g) return; const a = aim(st), hit = Math.abs(a) < 0.44, x0 = st.tx + T.ball + 24, y0 = gyAt(st.tx) - T.deck[3] - 30, x1 = g.x, y1 = gyAt(g.x) - g.y + a * 74 * (hit ? 0.4 : 1); st.reload = S.reload; st.recoil = 1;
+    st.bolts.push({ t: 0, T: Math.hypot(x1 - x0, y1 - y0) / 1250, x0, y0, x1, y1, g, hit }); st.stats.shots++; Sfx.play('siegetowerTwang'); Lens.kick(-6, 0); rumble(0, 0.4, 70); A().fx(st, x0, y0, (X, Y) => FX.dust(X, Y, -1, 4, 'rgba(230,220,200,0.6)'));
+  }
+
+  /* ---------- Bo at the bar ---------- */
+  function bo(st, dt) {
+    const u = st.pu, i = G.players[1].input, e = st.edges[1]; if (st.heaveCd > 0) st.heaveCd -= dt; if (st.heave > 0) st.heave -= dt;
     if (u.knock > 0) { u.knock -= dt; u.duck = false; return; }
-    u.duck = !!i.down;
-    if (u.at) {
-      u.x = T.bar;
-      if (e.jump) { u.at = false; u.away = false; u.offT = 0; u.letT = 0.4; K.hint(st, id, 'Walk back into the bar to grab it', 1.4); return; }
-      if (st.edges[id].act) {
-        if (st.heaveCd <= 0 || st.gold) { st.heave = S.heaveT; st.heaveCd = S.heaveCd; Sfx.play('siegetowerHeave'); K.pop(st, scrX(st, T.bar) , SCR.gy - 80, 'HEAVE!', PCOL[id], 20); st.stats.heaves++; }
-        else K.hint(st, id, 'Catch your breath... ' + Math.ceil(st.heaveCd) + ' s', 1);
-      }
-    } else {
-      if (u.letT > 0) u.letT -= dt;
-      const dir = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      if (dir) u.face = dir;
-      if (!u.duck) u.x = clamp(u.x + dir * S.walk * dt, -260, 220);
-      // (walk away and back into the bar to take it again; after a knock the pusher is already away)
-      u.offT = (u.offT || 0) + dt;
-      if (Math.abs(u.x - T.bar) > 12 || u.offT > 1.2) u.away = true;
-      if (u.letT <= 0 && u.away && Math.abs(u.x - T.bar) < 8) { u.at = true; u.away = false; Sfx.play('siegetowerGrip'); }
-      grabGround(st, st.tx + u.x);
-    }
+    if (u.off < 0) { u.off = Math.min(0, u.off + 190 * dt); u.duck = false; if (u.off === 0) Sfx.play('siegetowerGrip'); return; }
+    u.duck = !!i.down && st.state === 'go';
+    if (st.state === 'go' && e.act && !u.duck) { if (st.heaveCd <= 0) { st.heave = S.heaveT; st.heaveCd = S.heaveCd; st.stats.heaves++; Sfx.play('siegetowerHeave'); rumble(1, 0.35, 90); A().fx(st, st.tx + T.bar - 8, gyAt(st.tx + T.bar), (X, Y) => FX.dust(X, Y, -1, 7, 'rgba(190,160,130,0.7)')); } }
+    if (u.duck) for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl === 0 && Math.abs(it.x - (st.tx + T.bar)) < 34) got(st, it, it.x, gyAt(it.x) - 16);
   }
-  // someone off the bar walking over a dropped shield on the ground picks it up
-  function grabGround(st, wx) {
-    for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl === 0 && Math.abs(it.x - wx) < 20) gotShield(st, it, wx, SCR.gy - 30);
-  }
-  function gotShield(st, it, wx, sy) {
-    it.done = true; st.shields++; st.stats.shields++;
-    Sfx.play('tourneyPop', 1 + st.shields * 0.02);
-    K.spark(st, wx - st.cx, sy, 8, ['#ffd23a', '#ffffff']);
-    K.pop(st, wx - st.cx, sy - 30, 'Shield!', '#ffe7a8', 16);
-  }
+  const atBar = st => st.pu.knock <= 0 && st.pu.off === 0;
 
-  /* ---------- a climber: the tower hero (and, after the bridge drops, the pusher too) ---------- */
-  function ladderOK(st, side, toLvl) { return !st.burned[toLvl + ':' + side]; }
-  function climberStep(st, c, id, dt) {
-    if (!c) return;
-    const i = G.players[id].input, e = st.edges[id];
-    if (c.knock > 0) { c.knock -= dt; c.hold = 0; return; }
-    if (c.beat > 0) c.beat -= dt;
-    if (c.climb) {
-      c.climb.t += dt;
-      if (c.climb.t >= S.climbT) { c.lvl = c.climb.to; c.climb = null; Sfx.play('siegetowerStep'); }
-      return;
-    }
-    if (c.across) return;
-    const dir = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (dir) c.face = dir;
-    // holding the roof panel up: can't move
-    const roofing = id === st.tw && c.lvl === 3 && i.act && st.state === 'go' && !st.fires.some(f => f.lvl === 3 && Math.abs(f.x - c.x) < 22);
-    // on the ground at the bar, ▶ pushes instead of walking (▲ lets go of it)
-    const atBar = c.lvl === 0 && id === st.tw && st.state === 'go' && Math.abs(c.x - T.bar) < 10 && !(c.barLet > 0);
-    if (c.barLet > 0) c.barLet -= dt;
-    if (atBar && e.jump) { c.barLet = 0.8; c.x = T.bar + 11; return; }
-    if (!roofing && !(atBar && dir > 0)) {
-      const lo = c.lvl === 0 ? -260 : -T.half + 8, hi = c.lvl === 0 ? 220 : st.state === 'bridge' && c.lvl === 3 && st.bridge.down ? 130 : T.half - 8;
-      c.x = clamp(c.x + dir * S.walk * dt, lo, hi);
-      // ladders: ▲ / ▼ near one
-      const side = Math.abs(c.x - T.lad[0]) < 12 ? 0 : Math.abs(c.x - T.lad[1]) < 12 ? 1 : -1;
-      if (e.jump && side >= 0 && c.lvl < 3 && c.beat <= 0) {
-        if (ladderOK(st, side, c.lvl + 1)) { c.climb = { from: c.lvl, to: c.lvl + 1, t: 0 }; c.x = T.lad[side]; Sfx.play('siegetowerClimb'); return; }
-        K.hint(st, id, 'That ladder burned! Use the other one', 1.4);
-      } else if (e.jump && side < 0 && c.lvl < 3) K.hintOnce(st, id, 'ladder', 'Climb at a ladder (the back or the front of the tower)', 1.8);
-      if (e.down && side >= 0 && c.lvl > 0) {
-        if (ladderOK(st, side, c.lvl)) { c.climb = { from: c.lvl, to: c.lvl - 1, t: 0 }; c.x = T.lad[side]; Sfx.play('siegetowerClimb'); return; }
-        K.hint(st, id, 'That ladder burned! Use the other one', 1.4);
-      }
-    }
-    if (c.lvl === 0 && st.state === 'go') grabGround(st, st.tx + c.x);
-    if (c.lvl > 0) for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl === c.lvl && Math.abs(it.x - (st.tx + c.x)) < 26) gotShield(st, it, st.tx + c.x, deckY(st, c.lvl) - 30);
-    if (st.state === 'bridge' && c.lvl === 3 && c.x > T.half + 20 && st.bridge.down) { c.across = true; Sfx.play('siegetowerStep'); return; }
-    if (id !== st.tw) return;
-    jobs(st, c, id, dt, i, e);
-  }
-  function jobs(st, c, id, dt, i, e) {
-    // the roof panel (but beside a fire on the top deck the action is for the fire)
-    const fireHere = st.fires.find(f => f.lvl === c.lvl && Math.abs(f.x - c.x) < 22);
-    if (c.lvl === 3 && i.act && !fireHere) { st.roof = Math.min(1, st.roof + dt / S.raise); c.hold = 1; return; }
-    if (c.hold) { c.hold = 0; c.beat = 0.1; }
-    // the winch: hold 1.2 s
-    if (c.lvl === 2 && Math.abs(c.x - T.winch) < 14 && i.act && !c.bucket) {
-      st.bucketT += dt;
-      if (Math.random() < dt * 6) Sfx.play('siegetowerCreak');
-      if (st.bucketT >= S.winchT) { c.bucket = true; st.bucketT = 0; Sfx.play('siegetowerSplash'); K.pop(st, scrX(st, c.x), deckY(st, 2) - 40, 'Bucket!', '#bfe8ff', 16); }
-      return;
-    } else st.bucketT = 0;
-    if (!e.act) return;
-    c.act = 0.2;
-    // a fire on this deck within reach
-    const f = st.fires.find(f => f.lvl === c.lvl && Math.abs(f.x - c.x) < 22);
-    if (f) {
-      if (f.size >= 3 && !c.bucket) { K.hint(st, id, 'Too big! Haul a bucket at the winch (deck 2)', 1.6); Sfx.play('siegetowerHiss'); return; }
-      if (c.bucket) { c.bucket = false; f.out = true; }
-      else { f.taps++; Sfx.play('siegetowerSlap'); if (f.taps >= S.taps) f.out = true; }
-      if (f.out) { st.stats.fires++; Sfx.play('siegetowerHiss'); K.pop(st, scrX(st, f.x), deckY(st, f.lvl) - 40, 'Out!', '#d9ffd0', 16); for (let n = 0; n < 8; n++) K.part(st, scrX(st, f.x), deckY(st, f.lvl) - 10, rnd(-40, 40), rnd(-120, -40), 0.9, 'rgba(200,200,210,0.7)', 6, -40); }
-      return;
-    }
-    if (c.lvl === 0) {
-      // kick a jammed stone out of a wheel
-      if (st.jam && Math.abs(c.x - T.wheel[st.jam.w]) < 18) { st.jam = null; Sfx.play('siegetowerKick'); K.pop(st, scrX(st, c.x), SCR.gy - 60, 'Kicked out!', '#ffffff', 16); st.stats.kicks++; return; }
-      return;
-    }
-    if (c.lvl === 1 && c.x > T.plank - 16) {
-      // drop a trench plank, or swing the ram plank at a barrel
-      const tr = st.items.find(it => it.kind === 'trench' && !it.done && it.x - (st.tx + T.half) < 160 && it.x - (st.tx + T.half) > -20);
-      if (tr && st.planks < 2) { st.planks++; Sfx.play('tourneyThump'); K.pop(st, scrX(st, T.half + 40), SCR.gy - 50, 'Plank ' + st.planks + ' of 2', '#ffffff', 16); return; }
-      const b = st.barrels.find(b => !b.split && b.x - (st.tx + T.half) < 200 && b.x > st.tx);
-      if (b) { b.split = true; b.t = 0; Sfx.play('siegetowerCrack'); K.pop(st, b.x - st.cx, SCR.gy - 60, 'Smashed!', '#ffffff', 16); st.stats.rams++; for (let n = 0; n < 10; n++) K.part(st, b.x - st.cx, b.y || SCR.gy - 20, rnd(-120, 120), rnd(-200, -60), 0.8, b.hay ? '#f2cf5a' : '#8a5a32', 4, 600); return; }
-      Sfx.play('siegetowerSwing');
-      return;
-    }
-    if (c.lvl === 1 && c.x < T.chock + 16) {
-      st.chockX = st.tx; Sfx.play('siegetowerClunk'); st.stats.chocks++;
-      K.pop(st, scrX(st, T.wheel[0]), SCR.gy - 50, 'Chocked! (checkpoint)', '#ffe7a8', 16);
-    }
-  }
-
-  /* ---------- the tower ---------- */
-  function pushers(st) {
-    // who is pushing on the bar this tick: the pusher, and the hero if on the ground at the bar
-    let n = 0, brake = false;
-    const u = st.pu, ip = G.players[st.push].input;
-    if (st.state === 'go' && u.at && u.knock <= 0 && !u.duck) { if (ip.right) n += st.heave > 0 ? 2 : 1; else if (ip.left) brake = true; }
-    const h = st.he, ih = G.players[st.tw].input;
-    if (h.lvl === 0 && !h.climb && h.knock <= 0 && Math.abs(h.x - T.bar) < 10) { if (ih.right) n += 1; else if (ih.left) brake = true; }
-    return { n, brake };
-  }
-  function tower(st, dt) {
-    if (st.state === 'bridge') { st.v = 0; return; }
-    const { n, brake } = pushers(st), s = slopeAt(st, st.tx), mud = inMud(st);
-    let fwd = n > 0 ? S.push * Math.min(n, 2) * Math.max(0.3, 1 - s * S.slopeK) : 0;
-    if (mud) fwd = n >= 2 ? S.push * 0.75 : n > 0 ? 6 : 0;
-    // blockers in front: a rut (heave over it), a jammed wheel, a trench without planks, the wall
-    const front = st.tx + T.wheel[1];
+  /* ---------- the tower rolls ---------- */
+  function rollOn(st, dt) {
+    const i = G.players[1].input, up = slope(st.tx), can = atBar(st) && !st.pu.duck, push = can && i.right, brake = can && i.left, front = st.tx + T.half, k = 1 - Math.max(0, up) * 2.1 + Math.max(0, -up) * 0.8;
+    let goal = can && st.heave > 0 ? S.heaveV * Math.max(0.7, k) : push ? S.push * k : 0, stop = null;
     for (const it of st.items) {
-      if (it.done) continue;
-      if (it.kind === 'rut' && it.x > front - 4 && it.x - front < 4 && !(st.heave > 0)) fwd = 0;
-      if (it.kind === 'trench' && st.planks < 2 && it.x - (st.tx + T.half) < 8 && it.x > st.tx) fwd = 0;
-      if (it.kind === 'wall' && st.tx + T.half >= it.x - 2) fwd = 0;
+      if (it.gone || it.x < st.tx) continue; if (it.x - front > 140) break;
+      if (it.kind === 'barricade' && it.x - 44 - front < 5) { if (st.heave > 0) smashIt(st, it); else stop = it; }
+      if (it.kind === 'boom' && it.x - 10 - front < 4) stop = it;
+      if (it.kind === 'target' && it.t === 'treb' && it.hp > 0 && it.x - 128 - front < 4) stop = it;
     }
-    if (st.jam) fwd = 0;
-    // (it's heavy: it takes a moment to get rolling and coasts a little when let go)
-    if (fwd > 0) st.v = approach(st.v, fwd, 220 * dt);
-    else if (brake || st.jam) st.v = approach(st.v, 0, 260 * dt);
-    else if (s > 0 && !st.gold) st.v = Math.max(-S.rollMax, st.v - s * S.roll * dt);
-    else st.v = approach(st.v, 0, (mud ? 200 : 45) * dt);
-    if (st.v < -S.runaway && !st.rollFrom) { st.rollFrom = st.tx; Sfx.play('siegetowerCreak'); K.msg(st, 'It\'s rolling back! Grab the bar and brake (◀)!', '#ffd0c8', 2.2); }
-    if (st.v > -10) st.rollFrom = null;
-    st.tx += st.v * dt;
-    if (st.tx < st.chockX) {
-      if (st.v < -S.runaway) { rollback(st); }
-      st.tx = st.chockX; st.v = 0;
-    }
-    st.strain = n > 0 ? clamp(s * S.slopeK + (mud ? 0.5 : 0) + (fwd === 0 ? 1 : 0), 0, 1) : 0;
-    if (st.v > 5) { st.wheelA = (st.wheelA || 0) + st.v * dt / 22; if (Math.random() < dt * 3) Sfx.play('siegetowerSqueak'); }
-    if (st.v < -5) st.wheelA = (st.wheelA || 0) + st.v * dt / 22;
-    // things the tower rolls over: a rut done, a stone that jams a wheel, the end of a trench
-    for (const it of st.items) {
-      if (it.done) continue;
-      if (it.kind === 'rut' && st.tx + T.wheel[0] > it.x + 6) { it.done = true; st.stats.ruts++; }
-      if (it.kind === 'shield' && it.x < st.tx - 260 && !it.missed) { it.missed = true; it.done = true; st.stats.missed.push(st.k + ':' + Math.round(it.x) + ':L' + it.lvl); }
-      if (it.kind === 'stone' && !it.jammed && st.tx + T.wheel[1] >= it.x - 10) { it.jammed = true; st.jam = { w: it.w }; it.done = true; Sfx.play('siegetowerClunk'); K.msg(st, 'A stone jammed the ' + (it.w ? 'front' : 'back') + ' wheel! Kick it out (tower hero, on the ground)', '#ffd0c8', 3); }
-      if (it.kind === 'trench' && st.tx + T.wheel[0] > it.x + 30) { it.done = true; st.planks = 0; }
-      if (it.kind === 'wall' && st.last && st.tx + T.half >= it.x - 4 && st.state === 'go') atWall(st);
-    }
+    if (stop) { goal = Math.min(goal, 0); if (st.v > 30) { Lens.kick(5, 0); Sfx.play('tourneyThump'); A().fx(st, front, gyAt(front) - 30, (X, Y) => FX.dust(X, Y, 0, 5)); } st.v = Math.min(st.v, 0); }
+    if (goal > 0) st.v = approach(st.v, goal, (st.heave > 0 ? 620 : 260) * dt); else if (brake || stop && can && i.right) st.v = approach(st.v, 0, 320 * dt); else if (up > 0.03) st.v = Math.max(-74, st.v - up * 330 * dt); else st.v = approach(st.v, 0, 80 * dt);
+    st.strain = push ? L01(up * 3 + (stop ? 1 : 0)) : 0; st.tx += st.v * dt; const lo = CP[st.cp].x; if (st.tx < lo) { st.tx = lo; if (st.v < -30) { Sfx.play('siegetowerClunk'); Lens.kick(-4, 2); } st.v = 0; }
+    turn(st, dt); st.tilt += (Math.sin(st.tx * 0.05) * 0.008 * Math.min(1, Math.abs(st.v) / 60) - st.tilt) * Math.min(1, dt * 8);
+    const c = CP[st.cp + 1]; if (c && c.k === st.k && !c.s && st.tx >= c.x) checkpoint(st);
+    if (st.state === 'go' && st.k === 2 && st.tx < 5000) { st.cp = 4; startRoll(st, true); }
+    if (st.k === 3 && st.tx >= STOP) { st.tx = STOP; st.v = 0; st.state = 'bridge'; st.sT = 0; st.fires.forEach(f => { f.out = true; }); Sfx.play('tourneyThump'); Lens.kick(8, 0); }
   }
-  function inMud(st) { return st.items.some(it => it.kind === 'mud' && st.tx + T.half > it.x && st.tx - T.half < it.x + it.len); }
+  function turn(st, dt) { st.wheelA += st.v * dt / 23; if (Math.abs(st.v) > 20 && Math.random() < dt * Math.abs(st.v) / 34) Sfx.play('siegetowerSqueak'); if (Math.abs(st.v) > 60 && Math.random() < dt * Math.abs(st.v) / 16) A().fx(st, st.tx - 60, gyAt(st.tx - 60), (X, Y) => FX.dust(X, Y, -Math.sign(st.v), 2, 'rgba(170,145,125,0.55)')); }
+  function checkpoint(st) { st.cp++; const max = S.hits + (st.gold ? 4 : 0); st.hits = Math.min(max, st.hits + 2); st.mend = 1; st.rc.bad = 0; Sfx.play('siegetowerCheck'); A().fx(st, st.tx + 72, gyAt(st.tx) - 160, (X, Y) => { FX.glint(X, Y, '#d9ffd0', 18); FX.word('Mended!', X, Y - 20, '#d9ffd0', 18); }); }
+  function smashIt(st, it) {
+    it.done = it.gone = true; const y = gyAt(it.x); st.stats.smashed++; hitStop(0.07); Lens.kick(9, 0); Lens.punch(0.05); rumble(1, 0.8, 160); Sfx.play('siegetowerSmash'); A().fx(st, it.x - 20, y - 34, (X, Y) => { FX.hit(X, Y, { k: 1.1, dir: -0.3 }); FX.shards(X, Y, 18, ['#8a5a32', '#c99c66', '#5e3a22'], 420); FX.dust(X, Y + 30, 0, 12); });
+    for (let i = 0; i < 9; i++) bit(st, 'beam', it.x + rnd(-40, 30), y - rnd(10, 70), rnd(60, 360), rnd(-420, -140), rnd(20, 44));
+  }
 
-  /* ---------- the castle ---------- */
+  /* ---------- the castle answers ---------- */
+  const ahead = (st, it, d) => st.tx + T.half >= it.x - d;
   function castle(st, dt) {
-    const tx = st.tx;
     for (const it of st.items) {
-      if (it.done || it.fired) continue;
-      const near = tx + T.half >= it.x - 240;
-      if (it.kind === 'volley' && near && !st.volley) { it.fired = true; it.done = true; st.volley = { t: 0 }; Sfx.play('siegetowerHorn'); K.msg(st, 'Archers! Roof up (top deck, hold the action) or duck!', '#ffd0c8', 2); }
-      else if (it.kind === 'firearrow' && tx + T.half >= it.x - 120) { it.fired = true; it.done = true; fireArrow(st, it); }
-      else if (it.kind === 'boulder' && tx + T.half >= it.x - 260) { it.fired = true; it.done = true; st.boulders.push({ x: tx + T.half + 70 + S.boulderR, t: 0 }); Sfx.play('tourneyCreak'); }
-      else if (it.kind === 'barrel' && tx + T.half >= it.x - 420) { it.fired = true; it.done = true; st.barrels.push({ x: tx + 560, t: 0, hay: !!it.hay, split: false, rot: 0 }); Sfx.play('tourneyRattle'); K.msg(st, it.hay ? 'A burning hay wheel! Ram it (deck 1 front) or duck!' : 'Barrel! Ram it (deck 1 front) or duck!', '#ffd0c8', 2); }
+      if (it.done || it.x > st.tx + 1200) continue;
+      if (it.kind === 'volley' && !st.volley && ahead(st, it, 170)) { it.done = true; volley(st, 2, it.x + 300); }
+      else if (it.kind === 'arrow' && ahead(st, it, 60)) { it.done = true; fireArrow(st, it.lvl, it.side * 30, st.tx + 640, gyAt(st.tx) - 330); }
+      else if (it.kind === 'barrel' && ahead(st, it, 330)) { it.done = true; st.rollers.push({ k: 'barrel', x: st.tx + 560, r: 17, a: 0, t: 0 }); Sfx.play('tourneyRattle'); }
+      else if (it.kind === 'hay' && ahead(st, it, 330)) { it.done = true; st.rollers.push({ k: 'hay', x: st.tx + 620, r: 36, a: 0, t: 0 }); Sfx.play('siegetowerFoom'); Sfx.play('siegetowerHorn'); }
+      else if (it.kind === 'boarder' && ahead(st, it, 60)) { it.done = true; st.boards.push({ side: it.side, x: it.side * 40, st: 'in', t: 0, on: false, sx: st.tx + it.side * 170 }); Sfx.play('siegetowerYell'); }
     }
-    // the volley: 1 s tell, 1.2 s rain
-    if (st.volley) {
-      const v = st.volley; v.t += dt;
-      if (v.t >= S.tell && !v.rain) { v.rain = true; Sfx.play('siegetowerVolley'); }
-      if (v.rain) {
-        const covered = st.roof >= 1;
-        if (covered && Math.random() < dt * 8) { st.roofArrows = Math.min(12, st.roofArrows + 1); Sfx.play('tourneyThunk'); }
-        const u = st.pu;
-        if (!covered && st.state === 'go' && !u.duck && u.knock <= 0 && (u.at || Math.abs(u.x) < T.half + 30)) knock(st, 'pu', 'Arrows! Duck (▼) or get the roof up!');
-        const h = st.he;
-        if (!covered && h.lvl === 3 && !h.climb && h.knock <= 0 && !h.hold) knock(st, 'he', 'Arrows on the top deck! Raise the roof!');
-        if (h.lvl === 0 && !h.climb && h.knock <= 0 && !covered && Math.abs(h.x) > T.half + 20) knock(st, 'he', 'Arrows! Get under cover!');
-        if (v.t >= S.tell + S.rain) { st.volley = null; st.stats.volleys++; }
-      }
+    // a watchtower's archers, the trebuchet, the turret: they shoot for as long as they stand
+    const g = target(st); if (g) {
+      g.t2 = (g.t2 === undefined ? 1.6 : g.t2) + dt; g.wind = 0; if (g.t === 'treb') { const far = g.x - st.tx > 330, W0 = g.gap - 1.1; g.wind = far ? L01((g.t2 - W0) / 1.1) : 0; if (g.t2 >= g.gap) { g.t2 = 0; g.throwT = 0.7; if (far) { g.n++; st.stones.push({ x: st.tx + (g.n % 3 === 0 ? -10 : T.half + 62), t: 0, x0: g.x, y0: gyAt(g.x) - 260 }); Sfx.play('siegetowerThrow'); Sfx.play('tourneyCreak'); } } }
+      else { g.wind = L01((g.t2 - g.gap + 1) / 1); if (g.wind > 0 && !g.told) { g.told = true; Sfx.play('siegetowerDraw'); } if (g.t2 >= g.gap) { g.t2 = 0; g.told = false; const y0 = gyAt(g.x) - g.y - 20; for (let i = 0; i < g.n; i++) { g.q = (g.q || 0) + 1; fireArrow(st, 1 + (g.q * 2) % 3, (g.q % 2 ? 1 : -1) * 30, g.x - 30 + i * 30, y0); } } }
+      if (g.throwT > 0) g.throwT -= dt;
     }
-    if (!st.he.hold) st.roof = Math.max(0, st.roof - dt / S.raise);
-    // fires grow; at 10 s one burns through its deck's floor
-    for (const f of st.fires) {
-      f.t += dt; f.size = f.big ? 3 : Math.min(3, 1 + Math.floor(f.t / S.fireGrow));
-      if (f.t >= S.burnT && !f.out) {
-        f.out = true; st.burned[f.lvl + ':' + (f.x < 0 ? 0 : 1)] = true; st.stats.burns++;
-        bad(st, 'Burned through deck ' + f.lvl + '! That ladder is gone: go round the other way');
-        Sfx.play('siegetowerCrack');
-        const h = st.he; if (h.lvl === f.lvl && Math.abs(h.x - f.x) < 30 && h.lvl > 0) { h.climb = { from: h.lvl, to: h.lvl - 1, t: 0 }; }
-      }
-    }
-    st.fires = st.fires.filter(f => !f.out);
-    // boulders: the shadow slides in for 1.6 s, then the boulder lands
-    for (const b of st.boulders) {
-      b.t += dt;
-      if (b.t >= S.boulderT && !b.landed) {
-        b.landed = true; Sfx.play('tourneyThump'); G.shake = 0.3;
-        const hitT = st.tx + T.half > b.x - S.boulderR && st.tx - T.half < b.x + S.boulderR;
-        const pux = st.tx + st.pu.x;
-        if (st.state === 'go' && st.pu.knock <= 0 && Math.abs(pux - b.x) < S.boulderR) knock(st, 'pu', 'Squashed under a boulder! Watch the shadow');
-        if (hitT) { st.panels--; st.stats.panels++; Sfx.play('siegetowerCrack'); if (st.panels <= 0) smash(st); else K.msg(st, 'A boulder knocked a panel off! (' + st.panels + ' left)', '#ffd0c8', 2.2); }
-        else K.pop(st, b.x - st.cx, SCR.gy - 60, 'Missed us!', '#ffffff', 16);
-      }
-    }
-    st.boulders = st.boulders.filter(b => b.t < S.boulderT + 1.2);
-    // barrels roll down the hill under the tower
-    for (const b of st.barrels) {
-      b.t += dt;
-      if (b.split) continue;
-      b.x -= (S.barrelV + Math.max(0, st.v)) * dt * 0 + S.barrelV * dt; b.rot -= dt * 8;
-      if (b.hay && !b.lit && b.x < st.tx + T.half) { b.lit = true; st.fires.push({ lvl: 1, x: 20, t: 0, size: 1, taps: 0 }); Sfx.play('siegetowerFoom'); K.msg(st, 'The hay wheel set deck 1 alight!', '#ffd0c8', 2); }
-      const pux = st.tx + st.pu.x;
-      if (!b.hitPu && st.state === 'go' && Math.abs(b.x - pux) < 18) { b.hitPu = true; if (!st.pu.duck && st.pu.knock <= 0) knock(st, 'pu', 'Knocked flat by a barrel! Duck (▼)'); }
-      if (b.x < st.tx - 400) b.split = true;
-    }
-    st.barrels = st.barrels.filter(b => !(b.split && b.t > 1.5));
-    // porridge spouts (a narrow column on a cycle)
-    for (const it of st.items) if (it.kind === 'spout') {
-      const ph = (st.T + it.x * 0.01) % (S.spoutOn + S.spoutOff); it.on = ph < S.spoutOn; it.ph = ph;
-      const pux = st.tx + st.pu.x;
-      if (it.on && st.state === 'go' && st.pu.knock <= 0 && Math.abs(pux - it.x) < 16) knock(st, 'pu', 'SPLAT! Boiling porridge! Time the push past the spout');
-      if (it.on && st.he.lvl === 0 && st.he.knock <= 0 && Math.abs(st.tx + st.he.x - it.x) < 16) knock(st, 'he', 'SPLAT! Porridge!');
-    }
+    if (st.volley) { const q = st.volley; q.t += dt; if (q.t >= S.tell && !q.rain) { q.rain = true; Sfx.play('siegetowerVolley'); } if (q.rain) { while (q.n < 22 && q.t > S.tell + q.n * 0.045) { q.n++; const tx = st.tx + rnd(-190, 190), up = Math.abs(tx - st.tx) < 96; st.arrows.push({ x0: tx + 560, y0: gyAt(st.tx) - 620, x1: tx, y1: up ? gyAt(st.tx) - T.top - 4 : gyAt(tx), t: 0, T: 0.42, up, lit: q.n % 3 === 0 }); } if (!q.done && q.t > S.tell + 0.42) { q.done = true; rainHits(st); } if (q.t > S.tell + S.rain + 0.4) { st.volley = null; st.stats.volleys++; } } }
+    flights(st, dt); fires(st, dt); rollers(st, dt); boarders(st, dt); spouts(st, dt);
   }
-  function fireArrow(st, it) {
-    Sfx.play('tourneyThunk');
-    if (st.roof >= 1) { st.roofArrows = Math.min(12, st.roofArrows + 1); K.pop(st, scrX(st, 0), deckY(st, 3) - 60, 'Blocked!', '#ffffff', 16); return; }
-    const x = it.side > 0 ? rnd(14, 40) : rnd(-40, -14);
-    st.fires.push({ lvl: it.lvl, x, t: 0, size: 1, taps: 0 });
-    if (it.big) { st.fires[st.fires.length - 1].big = true; st.fires[st.fires.length - 1].size = 3; }
-    Sfx.play('siegetowerFoom');
-    K.msg(st, 'Fire on deck ' + it.lvl + '!' + (it.big ? ' A big one: fetch a bucket (winch, deck 2)' : ' Beat it out (3 taps)'), '#ffd0c8', 2.4);
+  function volley(st, n, x) { st.volley = { t: 0, n: 0, x }; Sfx.play('siegetowerHorn'); }
+  function rainHits(st) {
+    if (st.roof >= 1) { st.stats.blocked++; for (let i = 0; i < 7; i++) stick(st); Lens.kick(0, 5); A().fx(st, st.tx, gyAt(st.tx) - T.top - 20, (X, Y) => FX.word('Blocked!', X, Y, '#ffffff', 20)); return; }
+    if (st.he.lvl === 3 && !st.he.climb) knock(st, 0); light(st, 3, -30); light(st, 2, 32); if (!st.pu.duck && atBar(st)) knock(st, 1);
   }
-  function knock(st, who, text) {
-    const c = who === 'pu' ? st.pu : st.he;
-    if (who === 'pu') { c.knock = S.knockT; c.at = false; c.x = Math.max(-260, c.x - S.knockBack); c.dent = 3; }
-    else { c.knock = S.knockT; c.climb = null; c.hold = 0; c.dent = 3; }
-    st.stats.knocks++;
-    Sfx.play('siegetowerOof');
-    bad(st, text);
+  const stick = st => { st.stuck.push([rnd(8, 168), rnd(-0.5, 0.2)]); if (st.stuck.length > 26) st.stuck.shift(); Sfx.play('tourneyThunk'); };
+  function fireArrow(st, lvl, x, x0, y0) { st.arrows.push({ x0, y0, x1: null, fx: x, lvl, t: 0, T: 0.8, lit: true, fire: true }); Sfx.play('siegetowerWhistle'); }
+  function light(st, lvl, x) { if (st.fires.filter(f => !f.out).length >= 4) return; st.fires.push({ lvl, x, t: 0, taps: 0 }); Sfx.play('siegetowerFoom'); A().fx(st, st.tx + x, gyAt(st.tx) - T.deck[lvl], (X, Y) => { FX.flash(X, Y - 10, 40, '#ffb04a'); FX.sparks(X, Y - 8, 10, '#ffb04a', -1.57, 0.9, 220); }); }
+  function flights(st, dt) {
+    for (const a of st.arrows) { a.t += dt; if (a.t >= a.T && !a.in) { a.in = true; a.end = 0.5; if (a.fire) { if (st.roof >= 1) { stick(st); a.end = 0; A().fx(st, st.tx + a.fx, gyAt(st.tx) - T.top - 14, (X, Y) => { FX.sparks(X, Y, 8, '#ffb04a'); FX.word('Blocked!', X, Y - 14, '#ffffff', 17); }); } else { light(st, a.lvl, a.fx); a.end = 0; if (st.he.lvl === a.lvl && !st.he.climb && Math.abs(st.he.x - a.fx) < 14) st.he.x += a.fx > 0 ? -18 : 18; } } else if (a.up) { a.end = 0; if (st.roof >= 0.8 && Math.random() < 0.5) stick(st); } } if (a.in) a.end -= dt; }
+    st.arrows = st.arrows.filter(a => !a.in || a.end > 0);
+    for (const b of st.bolts) { b.t += dt; if (b.t >= b.T && !b.in) { b.in = true; const g = b.g; if (b.hit && g.hp > 0) { g.hp--; g.jolt = 1; st.stats.marks++; Sfx.play('siegetowerSmash'); hitStop(0.05); Lens.kick(5, -2); A().fx(st, b.x1, b.y1, (X, Y) => { FX.hit(X, Y, { k: 1, dir: -0.2 }); FX.shards(X, Y, 14, g.t === 'turret' ? ['#8a92a8', '#5b627c'] : ['#8a5a32', '#c99c66'], 360); }); if (g.hp <= 0) fell(st, g); } else { A().fx(st, b.x1 + 40, b.y1, (X, Y) => FX.word('Miss', X, Y, '#cdd6e4', 16)); } } }
+    st.bolts = st.bolts.filter(b => !b.in);
+    for (const q of st.stones) { q.t += dt; if (q.t >= S.boulderT && !q.in) { q.in = true; q.end = 0.05; const y = gyAt(q.x); Sfx.play('siegetowerBoom'); Lens.kick(0, 10); rumble(0, 0.6, 160); rumble(1, 0.6, 160); A().fx(st, q.x, y, (X, Y) => { FX.hit(X, Y - 8, { k: 1.3, dir: -1.57 }); FX.dust(X, Y, 0, 16); FX.shards(X, Y - 6, 12, ['#7c869c', '#4a5166', '#5e4838'], 340); }); for (let i = 0; i < 5; i++) bit(st, 'stone', q.x, y - 10, rnd(-220, 220), rnd(-380, -160), rnd(5, 11)); if (st.tx + T.half > q.x - S.boulderR && st.tx - T.half < q.x + S.boulderR) hurt(st, 1, q.x, y - 60); } }
+    st.stones = st.stones.filter(q => !q.in);
   }
-  function smash(st) {
-    st.stats.smashes++;
-    bad(st, 'SMASH! The fourth panel is gone: the tower rolls back to the last chock');
-    Sfx.play('siegetowerCrack'); G.shake = 0.5;
-    st.panels = S.panels; st.tx = st.chockX; st.v = 0; st.fires = []; st.boulders = []; st.barrels = [];
-    for (const it of st.items) if (it.x > st.tx + T.half && (it.kind === 'boulder' || it.kind === 'volley' || it.kind === 'firearrow' || it.kind === 'barrel')) { it.done = false; it.fired = false; }
+  function fell(st, g) { // a watchtower, the trebuchet or the turret comes down
+    g.fall = 0; st.stats.felled++; const y = gyAt(g.x), b = st.items.find(it => it.kind === 'boom' && it.of === g.x); if (b) { b.done = b.gone = true; } Sfx.play('siegetowerFell'); hitStop(0.1); Lens.punch(0.07); rumble(0, 0.8, 300); rumble(1, 0.8, 300); if (!G.manual) st.slowT = 0.5;
+    const n = g.t === 'turret' ? 26 : 16; for (let i = 0; i < n; i++) bit(st, g.t === 'turret' ? 'stone' : 'beam', g.x + rnd(-46, 46), y - g.y + rnd(-60, 120), rnd(-150, 170), rnd(-300, 40), g.t === 'turret' ? rnd(7, 19) : rnd(22, 58)); for (let i = 0; i < 2; i++) bit(st, 'guard', g.x - 20 + i * 40, y - g.y - 10, rnd(90, 230), rnd(-460, -300), 1);
+    A().fx(st, g.x, y - g.y, (X, Y) => { FX.boom(X, Y, 0.9); FX.word('Timber!', X, Y - 60, '#ffe9a0', 26); }); A().fx(st, g.x, y, (X, Y) => { FX.dust(X, Y, 0, 22); FX.smoke(X, Y - 20, 14, 'rgba(120,110,120,0.6)', 24); });
   }
-  function rollback(st) {
-    st.stats.rollbacks++;
-    bad(st, 'ROLLBACK! All the way back to the chock. Keep someone on the bar on a slope');
-    Sfx.play('tourneyThump');
+  function fires(st, dt) { for (const f of st.fires) { f.t += dt; if (f.hit > 0) f.hit -= dt; if (f.t >= S.burnT && !f.out) { f.out = true; hurt(st, 1, st.tx + f.x, gyAt(st.tx) - T.deck[f.lvl] - 20); } } st.fires = st.fires.filter(f => !f.out); }
+  function rollers(st, dt) {
+    for (const r of st.rollers) { r.t += dt; const v = r.k === 'hay' ? S.hayV : S.barrelV; r.x -= v * dt; r.a -= v * dt / r.r; if (r.out) continue;
+      if (r.k === 'hay' && r.x - 30 < st.tx + T.half) { burstRoller(st, r, false); hurt(st, 1, st.tx + T.half, gyAt(st.tx) - 60); light(st, 1, 28); }
+      if (r.k === 'barrel' && Math.abs(r.x - (st.tx + T.bar + 14)) < 20 && !r.hit) { r.hit = true; if (st.pu.duck) { burstRoller(st, r, false); st.stats.ducks++; A().fx(st, r.x, gyAt(r.x) - 40, (X, Y) => FX.word('Clonk!', X, Y, '#ffffff', 18)); } else if (atBar(st)) { knock(st, 1); burstRoller(st, r, false); } } if (r.x < st.tx - 700) r.out = true; }
+    st.rollers = st.rollers.filter(r => !r.out);
   }
-  function bad(st, text) {
-    st.rc.bad++;
-    if (text) K.msg(st, text, '#ffd0c8', 2.6);
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.gold = true;
-      K.goldHelp(st, 'Gold wheels! The tower won\'t roll back and the heave has no wait for this stretch');
+  function burstRoller(st, r, ram) { r.out = true; const y = gyAt(r.x) - r.r, hay = r.k === 'hay'; if (ram) { st.stats.rams++; hitStop(0.07); Lens.kick(8, 0); rumble(0, 0.7, 120); } Sfx.play(hay ? 'siegetowerFoom' : 'siegetowerCrack'); Sfx.play('siegetowerSmash'); A().fx(st, r.x, y, (X, Y) => { if (hay) { FX.boom(X, Y, 0.55); FX.leaves(X, Y, 16, ['#ffcf6a', '#e09a3a', '#8a5a1e']); FX.sparks(X, Y, 20, '#ffb04a'); } else { FX.hit(X, Y, { k: 0.8 }); FX.shards(X, Y, 14, ['#8a5a32', '#5b616e', '#c99c66'], 320); } if (ram) FX.word('Smash!', X, Y - 44, '#ffe9a0', 22); }); }
+  function boarders(st, dt) {
+    for (const b of st.boards) { b.t += dt; if (b.st === 'in' && b.t >= 0.62) { b.st = 'work'; b.t = 0; b.on = true; Lens.kick(0, 4); Sfx.play('siegetowerStep'); }
+      else if (b.st === 'work') { if (Math.random() < dt * 4) A().fx(st, st.tx + b.x + 16, gyAt(st.tx) - 262, (X, Y) => FX.shards(X, Y, 3, ['#c99c66'], 160)); if (b.t > 5) { b.on = false; b.st = 'off'; b.t = 0; b.vx = b.side * 150; b.vy = -260; b.laugh = true; hurt(st, 1, st.tx + b.x, gyAt(st.tx) - 260); } }
+      else if (b.st === 'off') { b.vy += 900 * dt; b.x += b.vx * dt; b.y = (b.y || 0) + b.vy * dt; } }
+    st.boards = st.boards.filter(b => !(b.st === 'off' && b.t > 2));
+  }
+  function spouts(st, dt) {
+    for (const it of st.items) { if (it.kind !== 'spout' || Math.abs(it.x - st.tx) > 700) continue; const ph = (st.T + (it.ph || 0)) % (S.spoutOn + S.spoutOff), was = it.on; it.on = ph < S.spoutOn; it.p = ph; if (it.on && !was) Sfx.play('siegetowerPour'); if (!it.on) continue;
+      const over = Math.abs(it.x - st.tx) < T.half + 10; if (over && st.roof < 0.9 && st.he.lvl === 3 && !st.he.climb && st.he.knock <= 0 && Math.abs(st.tx + st.he.x - it.x) < 30) knock(st, 0, '#f0dfae'); if (atBar(st) && Math.abs(st.tx + T.bar - it.x) < 19 && !st.pu.duck) knock(st, 1, '#f0dfae'); }
+  }
+  function knock(st, id, col) { const c = id ? st.pu : st.he; if (c.knock > 0) return; c.knock = S.knockT; if (id) { c.off = -64; } else c.climb = null; st.stats.knocks++; Sfx.play('siegetowerOof'); rumble(id, 0.7, 200); const x = st.tx + (id ? T.bar : c.x), y = gyAt(x) - (id ? 0 : T.deck[c.lvl]) - 24; A().fx(st, x, y, (X, Y) => { FX.hit(X, Y, { k: 0.8, col: col || '#ffe9b0' }); if (col) FX.splash(X, Y, 1, col); }); }
+  function hurt(st, n, x, y) {
+    if (st.state === 'smash') return; for (let i = 0; i < n; i++) { if (st.hits > 0) { st.hits--; bit(st, 'hide', st.tx + 78, gyAt(st.tx) - 62 - (st.hits % 6) * 44, rnd(80, 200), rnd(-240, -80), st.hits); } } st.stats.hurt += n; st.hurtT = 0.5; Sfx.play('siegetowerCrack'); Lens.kick(rnd(-8, 8), 6); Lens.punch(0.04); rumble(0, 0.6, 180); rumble(1, 0.6, 180);
+    A().fx(st, x, y, (X, Y) => { FX.hit(X, Y, { k: 1 }); FX.shards(X, Y, 16, ['#8a5a32', '#c99c66', '#a8794e'], 330); }); if (st.hits <= 0) smashed(st);
+  }
+  function smashed(st) { // it falls to pieces: again from the last checkpoint
+    st.state = 'smash'; st.sT = 0; st.stats.smashes++; G.slow = 1; const y = gyAt(st.tx); Sfx.play('siegetowerFell'); Sfx.play('siegetowerOof'); hitStop(0.12); for (let i = 0; i < 26; i++) bit(st, i % 4 ? 'beam' : 'hide', st.tx + rnd(-70, 70), y - rnd(10, 300), rnd(-240, 240), rnd(-420, -40), rnd(24, 64)); A().fx(st, st.tx, y - 130, (X, Y) => { FX.boom(X, Y, 1); FX.dust(X, Y + 120, 0, 26); });
+    if (++st.rc.bad >= 3 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The tower takes more hits and tips less'); }
+  }
+  function smashStep(st, dt) { if (st.sT > 1.15) { fresh(st, CP[st.cp].x); place(st); st.irisIn = 1; frame(st, 0, true); } }
+
+  /* ---------- the runaway ---------- */
+  function startRoll(st, live) { st.state = 'roll'; st.sT = 0; st.v = Math.max(st.v, live ? 90 : 150); st.giant = { x: st.tx - (live ? 560 : 400), a: 0 }; st.fires = []; st.boards = []; st.volley = null; st.hop = {}; if (live) { Sfx.play('siegetowerFell'); Sfx.play('tourneyGasp'); } }
+  function runaway(st, dt) {
+    const c = st.he, i = G.players[1].input, brake = atBar(st) && i.left, gold = st.gold ? 0.55 : 1, goal = brake ? S.drag : S.roll; st.v = approach(st.v, goal, (st.v > goal ? 330 : 170) * dt); st.tx += st.v * dt; turn(st, dt); st.brake = brake && st.v > 100;
+    if (st.brake && Math.random() < dt * 26) A().fx(st, st.tx + T.bar - 6, gyAt(st.tx + T.bar), (X, Y) => { FX.dust(X, Y, -1, 2, 'rgba(190,170,150,0.7)'); FX.sparks(X, Y, 2, '#ffcf8a', 3.4, 0.4, 200); });
+    // the stone behind
+    const g = st.giant, d = st.tx + T.bar - 70 - g.x; g.x += (S.giant + clamp((d - 260) * 0.9, -30, 150) + (st.sT < 1.6 ? 60 : 0)) * dt; g.a += S.giant * dt / 78; if (Math.random() < dt * 5) { Sfx.play('siegetowerRumble'); Lens.kick(rnd(-2, 2), rnd(-3, 3)); } if (d < 26) { g.x -= 170; st.v += 150; st.tv += 0.9 * gold; hurt(st, 1, st.tx - 60, gyAt(st.tx) - 60); if (st.state !== 'roll') return; }
+    // it tips: Pip's weight holds it
+    st.tv += (2.5 * st.tilt * gold + (c.knock > 0 ? 0 : c.x / 58 * 2.5) - 1.5 * st.tv) * dt; st.tilt += st.tv * dt; if (Math.abs(st.tilt) > S.tilt) { smashed(st); return; }
+    if (Math.abs(st.tilt) > 0.3 && Math.random() < dt * 8) Sfx.play('siegetowerCreak');
+    for (const it of st.items) {
+      if (it.gone || it.x > st.tx + 200) continue;
+      if (it.kind === 'log' && st.tx + 46 >= it.x) { it.done = it.gone = true; const k = L01((st.v - 175) / 115); st.tv += it.dir * (0.34 + 1.02 * k) * gold; Lens.kick(0, 5 + 9 * k); rumble(0, 0.3 + k * 0.5, 120); rumble(1, 0.3 + k * 0.5, 120); Sfx.play('siegetowerBump'); if (k > 0.6) st.stats.bumps++; const y = gyAt(it.x); bit(st, 'log', it.x, y - 10, rnd(-60, 60), rnd(-240, -120), 1); A().fx(st, it.x, y - 6, (X, Y) => { FX.dust(X, Y, 0, 8 + 10 * k); if (k > 0.4) FX.sparks(X, Y, 10, '#ffcf8a'); }); }
+      if (it.kind === 'smash' && st.tx + T.half >= it.x - 30) { it.done = it.gone = true; const y = gyAt(it.x); st.stats.smashed++; Sfx.play('siegetowerSmash'); Lens.kick(6, 0); for (let i = 0; i < 6; i++) bit(st, 'beam', it.x + rnd(-30, 30), y - rnd(10, 60), rnd(120, 420), rnd(-420, -140), rnd(16, 38)); A().fx(st, it.x, y - 30, (X, Y) => { FX.hit(X, Y, { k: 0.8, dir: -0.4 }); if (it.w === 'rick') FX.leaves(X, Y, 26, ['#e8bf64', '#b98434', '#ffe09a']); else FX.shards(X, Y, 16, it.w === 'stall' ? ['#d1602c', '#7a9a3c', '#c23a34', '#dccfae'] : ['#8a6a4a', '#5f4c44'], 420); }); if (it.w === 'privy') bit(st, 'guard', it.x, y - 30, rnd(120, 220), -520, 1); }
+      if (it.kind === 'arch' && !it.done && st.tx + c.x >= it.x - 14) { it.done = true; if (c.duck || c.lvl < 3 || c.knock > 0) { st.stats.ducks++; Sfx.play('siegetowerSwing'); } else { knock(st, 0); st.tv += 0.35; } }
     }
+    for (const id of [0, 1]) if (st.edges[id].act && st.tx > LIP - T.half - 250 && !st.hop[id]) { st.hop[id] = true; Sfx.play('siegetowerGrip'); A().fx(st, st.tx + (id ? T.bar : c.x), gyAt(st.tx) - (id ? 40 : 290), (X, Y) => FX.glint(X, Y, PCOL[id], 16)); }
+    const cp = CP[st.cp + 1]; if (cp.s === 'roll' && st.tx >= cp.x) { checkpoint(st); }
+    if (st.tx >= LIP - T.half) { st.state = 'fly'; st.sT = 0; const both = st.hop[0] && st.hop[1]; st.fly = { x0: st.tx, y0: h(st.tx), both, up: both ? 250 : 170, t: 0, T: 1.5 }; st.tilt = -0.16; Sfx.play('siegetowerFlight'); if (!G.manual) G.slow = 0.55; A().fx(st, st.tx, gyAt(st.tx), (X, Y) => { FX.dust(X, Y, 1, 20); if (both) FX.word('FLY!', X, Y - 330, '#ffe9a0', 34); }); }
+  }
+  function flyStep(st, dt) {
+    const F = st.fly; F.t += dt; const u = L01(F.t / F.T); st.tx = F.x0 + (MUD - F.x0) * u; st.fh = F.y0 + (h(MUD) - F.y0) * u + Math.sin(u * Math.PI) * F.up * 0.62 + (1 - u) * u * 60; st.tilt = -0.16 + u * 0.34; st.wheelA += dt * 9;
+    for (const it of st.items) if (it.lvl === 9 && !it.done && st.tx + 20 > it.x) { if (F.both) got(st, it, it.x, GY - h(MUD) - it.y - 60); else it.done = it.gone = true; }
+    const g = st.giant; if (g) { g.x += 300 * dt; g.a += dt * 3; if (g.x > LIP + 10) { g.vy = (g.vy || 0) + 900 * dt; g.y = (g.y || 0) + g.vy * dt; } if (g.y > 150 && !g.wet) { g.wet = true; Sfx.play('siegetowerSplashBig'); Lens.kick(0, 12); A().fx(st, g.x, GY + 486, (X, Y) => { for (let i = 0; i < 4; i++) FX.splash(X + (i - 1.5) * 34, Y, 2.4, '#9fd0ea'); FX.ring(X, Y, 150, '#cfeaff', 6, 0.7); }); } }
+    if (!G.manual) G.slow = u < 0.12 ? 0.8 : u < 0.8 ? 0.5 : 1;
+    if (u >= 1) { G.slow = 1; st.fh = null; if (st.cp < 6) st.cp = 6; startDitch(st); Lens.kick(0, 22); Lens.punch(0.1); hitStop(0.1); rumble(0, 1, 400); rumble(1, 1, 400); Sfx.play('siegetowerBoom'); Sfx.play('siegetowerSplashBig'); const y = gyAt(st.tx); A().fx(st, st.tx, y, (X, Y) => { for (let i = 0; i < 6; i++) FX.splash(X + (i - 2.5) * 44, Y, 1.8, '#7c6a5a'); FX.smoke(X, Y, 16, 'rgba(120,105,95,0.6)', 24); }); for (let i = 0; i < 8; i++) bit(st, 'beam', st.tx + rnd(-60, 60), y - rnd(20, 200), rnd(-240, 240), rnd(-360, -120), rnd(16, 34)); if (!F.both) hurt(st, 1, st.tx, y - 80); }
   }
 
-  /* ---------- the end: the wall and the drawbridge ---------- */
-  function atWall(st) {
-    st.state = 'bridge'; st.v = 0;
-    K.msg(st, 'At the wall! Tower hero: hold the action on the top deck to drop the bridge. Pusher: hold the tower (▶)', '#ffe7a8', 4);
+  /* ---------- the ditch: out of the mud, turn by turn ---------- */
+  function startDitch(st) { st.state = 'ditch'; st.sT = 0; st.v = 0; st.tilt = 0.05; st.tv = 0; st.giant = null; st.ditch = { goal: st.tx, oil: BANK + 20, last: -1, lt: -9, cd: [0, 0], n: 0 }; }
+  function ditchStep(st, dt) {
+    const D = st.ditch, c = st.he, ready = [c.lvl === 0 && !c.climb && c.x > T.half + 14 && c.knock <= 0, atBar(st)];
+    for (const id of [0, 1]) { if (D.cd[id] > 0) D.cd[id] -= dt; if (!st.edges[id].act || !ready[id] || D.cd[id] > 0) continue; const turnOk = D.last !== id && st.T - D.lt < 1.2 || D.last === -1; D.goal = Math.min(OUT + 6, D.goal + (turnOk ? 46 : 12)); D.n = turnOk ? D.n + 1 : 0; D.last = id; D.lt = st.T; D.cd[id] = 0.42; st['pull' + id] = 0.34; rumble(id, 0.4, 80); Sfx.play('siegetowerHeave', 1 + D.n * 0.04); const x = st.tx + (id ? T.bar : T.rope); A().fx(st, x, gyAt(x) - 6, (X, Y) => { FX.splash(X, Y, 0.7, '#6a5a4e'); if (turnOk && D.n > 1) FX.word(id ? 'Ho!' : 'Heave!', X, Y - 50, PCOL[id], 17 + Math.min(8, D.n)); }); }
+    for (const id of [0, 1]) st['pull' + id] = Math.max(0, (st['pull' + id] || 0) - dt); const was = st.tx; st.tx += (D.goal - st.tx) * Math.min(1, dt * 6); st.v = (st.tx - was) / Math.max(dt, 0.001); st.wheelA += (st.tx - was) / 23; if (st.T - D.lt > 0.9) D.goal = Math.max(MUD - 20, D.goal - 9 * dt); st.tilt = 0.05 * (1 - L01((st.tx - MUD) / 380)) + Math.sin(st.T * 5) * 0.004;
+    const back = st.tx - 130; D.oil += (D.oil < back - 150 ? 30 : 13) * dt; if (D.oil > back) { D.oil -= 120; hurt(st, 1, st.tx - 60, gyAt(st.tx) - 40); if (st.state !== 'ditch') return; light(st, 1, -30); }
+    if (st.tx >= OUT - 6) { st.state = 'go'; st.v = 60; st.tilt = 0; st.ditch = null; Sfx.play('tourneyCheer'); if (c.lvl === 0) { c.x = T.lad[1]; c.climb = { from: 0, to: 1, t: 0 }; } A().fx(st, st.tx, gyAt(st.tx) - 200, (X, Y) => FX.word('Out!', X, Y, '#ffe9a0', 26)); }
   }
+
+  /* ---------- the bridge falls, the chase along the wall ---------- */
   function bridgeStep(st, dt) {
-    const B = st.bridge, h = st.he, ih = G.players[st.tw].input;
-    if (!B.down) {
-      // (pushing within the last 0.4 s counts: a hand slipping off for a moment doesn't undo the bridge)
-      if (st.pu.at && G.players[st.push].input.right) B.pushT = st.T;
-      const pushing = st.pu2 ? true : st.pu.at && st.T - (B.pushT || -9) < 0.4;
-      if (h.lvl === 3 && !h.climb && ih.act && pushing) { B.hold += dt; if (Math.random() < dt * 5) Sfx.play('siegetowerCreak'); }
-      else B.hold = Math.max(0, B.hold - dt);
-      B.open = clamp(B.hold / S.bridgeT, 0, 1) * 0.3;
-      if (B.hold >= S.bridgeT) {
-        B.down = true; B.t = 0; B.open = 1; Sfx.play('tourneyThump'); Sfx.play('tourneyRoar');
-        K.msg(st, 'The bridge is down! Both climb to the top deck and cross (▶) within 8 s!', '#ffe7a8', 3);
-        if (!st.pu2) { st.pu2 = climber(0, T.bar); st.pu2.face = 1; }
-      }
-      return;
-    }
-    B.t += dt;
-    if (st.he.across && st.pu2.across) {
-      st.state = 'end'; st.endT = 0; st.stats.roomT[st.k] = G.time - st.segStart;
-      Sfx.play('tourneyFanfare'); Sfx.play('tourneyRoar');
-      return;
-    }
-    if (B.t >= S.crossT) {
-      B.down = false; B.hold = 0; B.open = 0; Sfx.play('siegetowerCreak');
-      for (const c of [st.he, st.pu2]) if (c.across) { c.across = false; c.x = T.half - 10; }
-      K.msg(st, 'Too slow! The defenders winched the bridge back up. Drop it again (hold the action on the top deck)', '#ffd0c8', 3.2);
-    }
+    const B = st.bridge, c = st.he; if (atBar(st) && G.players[1].input.right) B.pushT = st.T; const push = st.T - B.pushT < 0.4, hold = c.lvl === 3 && !c.climb && c.knock <= 0 && c.x > 0 && G.players[0].input.act; st.shove = push ? 0 : Math.min(1, (st.shove || 0) + dt * 2);
+    if (hold && push) { B.hold += dt; if (Math.random() < dt * 6) Sfx.play('siegetowerCreak'); } else B.hold = Math.max(0, B.hold - dt * 0.7); B.open = L01(B.hold / 1.5) * 0.2;
+    if (B.hold >= 1.5) { st.state = 'drop'; st.sT = 0; Sfx.play('siegetowerCreak'); Sfx.play('siegetowerFlight'); if (!G.manual) G.slow = 0.6; }
   }
-  function endStretch(st) {
-    st.state = 'end'; st.endT = 0;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('tourneyFanfare');
-    K.pop(st, W / 2, 160, (G.level.def.done || 'Stretch done!') + ' Swap jobs!', '#ffffff', 24);
+  function dropStep(st, dt) {
+    const B = st.bridge, u = L01(st.sT / 0.62); B.open = 0.2 + 0.8 * u * u * u;
+    if (u >= 1 && !B.down) { B.down = true; G.slow = 1; hitStop(0.12); Lens.kick(0, 18); Lens.punch(0.09); rumble(0, 1, 300); rumble(1, 1, 300); Sfx.play('siegetowerBoom'); Sfx.play('tourneyRoar'); const y = gyAt(GATE) - WALK; A().fx(st, GATE + 10, y, (X, Y) => { FX.hit(X, Y, { k: 1.8, dir: -1 }); FX.dust(X, Y, 0, 24); FX.shards(X, Y, 20, ['#8a92a8', '#c99c66'], 420); }); for (let i = 0; i < 3; i++) bit(st, 'guard', GATE + 30 + i * 34, y - 20, rnd(120, 320), rnd(-560, -380), 1); for (let i = 0; i < 9; i++) bit(st, 'stone', GATE + rnd(0, 60), y - 6, rnd(-200, 260), rnd(-420, -180), rnd(5, 12)); }
+    // a sandbag drops, a rope whips Bo up to the top deck
+    st.pu.up = L01((st.sT - 1.0) / 0.75); if (st.pu.up > 0 && !st.upS) { st.upS = true; Sfx.play('siegetowerFlight'); }
+    if (st.sT > 1.95) { const y = 0; st.state = 'dash'; st.sT = 0; st.dash = { r: [mk(st.tx + st.he.x), mk(st.tx - 26)], b: { x: GATE + 230, y: 0, jump: 0, vy: 0 }, rol: [], next: 0.9, y }; HUD.chapter('Get that trophy!', ''); }
+  }
+  const mk = x => ({ x, y: 0, vx: 0, vy: 0, g: true, face: 1, trip: 0, safe: x, inv: 0 });
+  const hole = x => HOLES.find(q => x > q[0] && x < q[1]);
+  function dashStep(st, dt) {
+    const D = st.dash, lead = Math.max(D.r[0].x, D.r[1].x), b = D.b;
+    D.r.forEach((a, id) => {
+      const i = G.players[id].input, e = st.edges[id], dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (a.inv > 0) a.inv -= dt;
+      if (a.back > 0) { a.back -= dt; if (a.back <= 0) { a.x = a.safe; a.y = 60; a.vy = 0; a.vx = 0; a.g = false; a.inv = 1.2; } return; }
+      if (a.trip > 0) { a.trip -= dt; a.vx = approach(a.vx, 0, 500 * dt); } else { a.vx = approach(a.vx, dir * 232, (a.g ? 1500 : 900) * dt); if (dir) a.face = dir; }
+      if ((e.jump || e.act) && a.g && a.trip <= 0) { a.vy = 452; a.g = false; Sfx.play('jump'); A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 4)); }
+      a.x = clamp(a.x + a.vx * dt, STOP - 40, END - 46); if (!a.g) { a.vy -= 1240 * dt; a.y += a.vy * dt; }
+      const o = hole(a.x); if (a.g && o) a.g = false; if (a.y <= 0 && a.vy <= 0 && !o && a.y > -26) { if (!a.g) { a.g = true; if (a.vy < -200) A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 5)); } a.y = 0; a.vy = 0; if (!hole(a.x - 30) && !hole(a.x + 30)) a.safe = a.x; }
+      if (a.y < -150) { a.back = 0.55; st.stats.falls++; const q = HOLES.find(q => a.safe < q[0] + 5) || HOLES[0]; a.safe = Math.min(a.safe, q[0] - 40); Sfx.play('tourneyBoing'); A().fx(st, a.x, gyAt(GATE) - 90, (X, Y) => { FX.leaves(X, Y, 14, ['#e8bf64', '#b98434']); }); }
+      for (const it of st.items) if (it.lvl === 8 && !it.done && Math.abs(it.x - a.x) < 28 && Math.abs(a.y - 62) < 44) got(st, it, it.x, gyAt(GATE) - WALK - 78);
+      for (const r of D.rol) if (!r.out && Math.abs(r.x - a.x) < 22 && a.y < 22 && a.inv <= 0) { a.trip = 0.7; a.inv = 1.4; a.vx = -120; st.stats.knocks++; r.out = true; rumble(id, 0.6, 140); Sfx.play('siegetowerOof'); A().fx(st, a.x, gyAt(GATE) - WALK - 20, (X, Y) => { FX.hit(X, Y, { k: 0.7 }); FX.shards(X, Y, 12, ['#7ab04a', '#a8d070', '#4e7d32'], 300); }); }
+    });
+    // the baron keeps his distance and has cabbages thrown
+    const gap = b.x - lead, bv = b.x >= END ? 0 : gap < 170 ? 236 : gap > 380 ? 120 : 190; b.x = Math.min(END, b.x + bv * dt); b.v = bv; const o = hole(b.x + 26); if (o && b.y <= 0) b.vy = 400; if (b.vy || b.y > 0) { b.vy -= 1100 * dt; b.y = Math.max(0, b.y + b.vy * dt); if (b.y === 0) b.vy = 0; }
+    D.next -= dt; if (D.next <= 0 && b.x < END - 60 && b.x > GATE + 200) { D.next = 1.15; D.rol.push({ x: b.x - 10, y: 0, a: 0 }); Sfx.play('siegetowerYell'); } for (const r of D.rol) { r.x -= 128 * dt; r.a -= dt * 9; const q = hole(r.x); if (q || r.y < 0) { r.vy = (r.vy || 0) - 1100 * dt; r.y += r.vy * dt; } if (r.x < STOP || r.y < -300) r.out = true; } D.rol = D.rol.filter(r => !r.out);
+    if (b.x >= END && D.r.every(a => a.x > END - 130 && !(a.back > 0))) { st.state = 'end'; st.sT = 0; st.fin = { x: END - 22, y: 40 }; Sfx.play('tourneyFanfare'); Sfx.play('tourneyRoar'); hitStop(0.08); }
   }
   function endStep(st, dt) {
-    st.endT += dt;
-    if (!st.last) { if (st.endT > 2.2) nextRoom(); return; }
-    if (st.endT > 0.6 && !st.party) { st.party = true; Sfx.play('tourneyCheer'); K.confetti(st, W / 2, 140, 60); K.pop(st, W / 2, 130, 'The baron hands back the trophy... very grumpily!', '#ffffff', 24); }
-    if (st.endT > 3.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
+    const D = st.dash, t = st.sT, mid = END - 100; for (const [id, a] of D.r.entries()) { a.x += (mid + (id ? 26 : -26) - a.x) * Math.min(1, dt * 7); a.y = Math.max(0, a.y - 500 * dt); a.g = true; a.vx = 0; a.trip = 0; a.back = 0; a.face = id ? -1 : 1; }
+    const u = L01(t / 0.7); st.fin = { x: END - 22 + (mid - END + 22) * u, y: 46 + Math.sin(u * 3.14) * 90 + u * 16, u }; if (t > 0.35 && !st.off) { st.off = true; Sfx.play('siegetowerYell'); D.b.vy = 330; }
+    if (st.off) { D.b.vy -= 900 * dt; if (D.b.vy < 0 && D.b.y < -34) { D.b.y = -34; D.b.vy = 0; D.b.hang = true; } else D.b.y += D.b.vy * dt; D.b.x = Math.min(END + 58, D.b.x + 90 * dt); }
+    if (t > 0.7 && !st.party) { st.party = true; Sfx.play('tourneyCheer'); A().fx(st, mid, gyAt(GATE) - WALK - 80, (X, Y) => { FX.ring(X, Y, 110, '#ffe08a', 7, 0.6); FX.sparks(X, Y, 34, '#ffd76a'); }); for (let i = 0; i < 40; i++) A().fx(st, mid + rnd(-200, 200), gyAt(GATE) - WALK - 190, (X, Y) => confetti(X, Y)); }
+    if (t > 0.9 && Math.random() < dt * 5) A().fx(st, mid + rnd(-330, 330), gyAt(GATE) - WALK - rnd(150, 290), (X, Y) => { const c = ['#ffd76a', '#ff8a5a', '#8fd0ff', '#b8f0a0'][Math.random() * 4 | 0]; FX.ring(X, Y, 40, c, 3, 0.5); FX.sparks(X, Y, 20, c, null, 0, 260); Sfx.play('siegetowerPopFar'); });
+    if (t > 3.9 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
   }
 
-  /* ---------- where things are on screen ---------- */
-  const scrX = (st, rx) => st.tx + rx - st.cx;
-  function groundY(st, wx) { return SCR.gy - (height(st, wx) - height(st, st.tx)); }
-  function deckY(st, lvl) { return SCR.gy - T.deck[lvl]; }
-  function climberPos(st, c) {
-    if (c.climb) { const u = clamp(c.climb.t / S.climbT, 0, 1); return { x: scrX(st, c.x), y: K.lerp(deckY(st, c.climb.from), deckY(st, c.climb.to), u) }; }
-    if (c.across) return { x: scrX(st, T.half + 60 + (c === st.he ? 0 : 26)), y: deckY(st, 3) };
-    return { x: scrX(st, c.x), y: c.lvl === 0 ? groundY(st, st.tx + c.x) : deckY(st, c.lvl) };
-  }
-  function mirror(st) {
-    const pp = st.pu2 ? climberPos(st, st.pu2) : { x: scrX(st, st.pu.x), y: groundY(st, st.tx + st.pu.x) };
-    const hp = climberPos(st, st.he);
-    K.place(st.push, pp.x, pp.y); K.place(st.tw, hp.x, hp.y);
-    st.run = [0, 1].map(id => (id === st.push ? { x: st.tx + (st.pu2 ? st.pu2.x : st.pu.x), y: pp.y } : { x: st.tx + st.he.x, y: hp.y - (st.he.lvl * 40) }));
-  }
+  /* ---------- pieces that fly about (paint only) ---------- */
+  function bit(st, k, x, y, vx, vy, s) { st.bits.push({ k, x, y, vx, vy, s, a: rnd(0, 6), va: rnd(-7, 7), t: 0, seed: (Math.random() * 6) | 0 }); if (st.bits.length > 110) st.bits.shift(); }
+  function bits(st, dt) { for (const b of st.bits) { b.t += dt; if (b.rest) continue; b.vy += 980 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; const g = (b.x > LIP && b.x < BANK ? GY + 520 : b.x > GATE && b.y < gyAt(GATE) - WALK + 30 && b.k !== 'guard' ? gyAt(GATE) - WALK : gyAt(b.x)) + 6 + b.seed * 3; if (b.k !== 'guard' && b.y > g && b.vy > 0) { b.y = g; if (b.vy > 160) { b.vy *= -0.32; b.vx *= 0.55; b.va *= 0.5; } else { b.rest = true; if (b.k === 'beam') b.a = Math.round(b.a / Math.PI) * Math.PI + slope(b.x) * -1 + (b.seed - 2.5) * 0.09; } } } st.bits = st.bits.filter(b => b.t < (b.k === 'guard' ? 2.6 : 5) && b.x > st.tx - 900); }
 
-  /* ---------- what to do next (the prompts, the HUD chips and the computer brain all read this) ---------- */
-  function plan(st) {
-    if (st.planMemo && st.planMemo.n === G.tickN && st.planMemo.k === st.k) return st.planMemo.p;
-    const p = planNow(st);
-    st.planMemo = { n: G.tickN, k: st.k, p };
-    return p;
+  /* ---------- the camera ---------- */
+  function frame(st, dt, cut) {
+    if (st.slowT > 0) { st.slowT -= dt; G.slow = st.slowT > 0 ? 0.45 : 1; }
+    Lens.free = true; const dash = st.state === 'dash' || st.state === 'end' || st.state === 'drop' && st.sT > 1; let X, Y; if (dash) { const D = st.dash; X = D ? (D.r[0].x + D.r[1].x) / 2 + 60 : st.tx + 60; Y = h(GATE) + WALK - 86; } else { X = st.tx; Y = st.fh != null ? st.fh : h(st.tx); }
+    if (cut || st.camX === undefined) { st.camX = X - 430; st.camY = -Y; } else if (dash) { const k = Math.min(1, dt * 4.5); st.camX += (X - 430 - st.camX) * k; st.camY += (-Y - st.camY) * k; } else { st.camX = X - 430; st.camY += (-Y - st.camY) * Math.min(1, dt * 9); if (Math.abs(-Y - st.camY) < 0.3) st.camY = -Y; }
+    let z = 1.08, x = 494, y = 262, r = 2.2; const g = st.state === 'go' && target(st);
+    if (st.state === 'go') { if (g) { z = clamp(880 / (g.x - st.tx + 330), 0.92, 1.05); x = 430 + (g.x - st.tx) / 2 - 20; y = 250; } if (st.k === 0 && st.tx < 230 && st.sT < 3) { z = 1.22; x = 440; y = 288; r = 1.1; } if (st.k === 3 && !g) { y = 254; z = 1.04; } }
+    else if (st.state === 'roll') { z = 0.86; x = 520; y = 262; r = 1.9; if (st.sT < 1.7 && st.cp === 4) { z = 0.98; x = 330; y = 300; r = 4; } if (st.tx > LIP - 620) { z = 0.8; x = 600; y = 290; } } else if (st.state === 'fly') { z = 0.76; x = 500; y = 300; r = 3; } else if (st.state === 'ditch') { z = 1.14; x = 440; y = 300; }
+    else if (st.state === 'bridge') { z = 1.12; x = 520; y = 246; } else if (st.state === 'drop') { z = 1.24; x = 560; y = 232; if (st.sT > 1) { z = 1.3; x = 440; y = 330; } } else if (st.state === 'dash') { z = 1.26; x = 500; y = 340; } else if (st.state === 'end') { z = 1.6; x = 400; y = 340; r = 1.4; } else if (st.state === 'smash') { z = 1.16; x = 440; y = 290; }
+    if (cut) Lens.cut(z, x, y); else Lens.to(dt, z, x, y, r);
   }
-  // how to get a climber to (lvl, x): walk, or go to a usable ladder and climb
+  const towerY = st => GY - (st.fh != null ? st.fh : h(st.tx)), towerA = st => -Math.atan(slope(st.tx)) * (st.state === 'fly' ? 0 : 0.8) + st.tilt;
+  // a spot of the tower's own frame in the land
+  function spot(st, x, y) { const a = towerA(st), c = Math.cos(a), s = Math.sin(a); return [st.tx + x * c + y * s, towerY(st) + x * s - y * c]; }
+  function heroAt(st, id) {
+    if (st.dash && (st.state === 'dash' || st.state === 'end')) { const a = st.dash.r[id]; return [a.x, gyAt(GATE) - WALK - a.y]; }
+    if (id === 0) { const c = st.he, y = c.climb ? K.lerp(T.deck[c.climb.from], T.deck[c.climb.to], L01(c.climb.t / S.climbT)) : T.deck[c.lvl]; if (c.lvl === 0 && !c.climb) return [st.tx + c.x, gyAt(st.tx + c.x)]; return spot(st, c.x, y); }
+    const u = st.pu; if (u.up > 0) { const k = ease(u.up); return [st.tx + T.bar + (T.bar * -1 - 26) * k, gyAt(st.tx) - k * (T.deck[3] + Math.sin(k * 3.14) * 60)]; } if (st.state === 'fly') return spot(st, T.bar - 14, 18); const x = st.tx + T.bar + u.off; return [x, gyAt(x)];
+  }
+  function mirror(st) { for (const id of [0, 1]) { const [x, y] = heroAt(st, id); K.place(id, Lens.sx(x - st.camX), Lens.sy(y - st.camY)); } st.run = [0, 1].map(id => { const [x, y] = heroAt(st, id); return { x, y }; }); }
+
+  /* ---------- what to do next ---------- */
+  function plan(st) { if (st.memo && st.memo.n === G.tickN && st.memo.k === st.k && st.memo.s === st.state) return st.memo.p; const p = planNow(st); st.memo = { n: G.tickN, k: st.k, s: st.state, p }; return p; }
   function nav(st, c, lvl, x) {
-    if (c.climb || c.across) return {};
-    // holding the bar: let go first (▲) unless the bar is where it should be
-    if (c === st.he && st.state === 'go' && c.lvl === 0 && Math.abs(c.x - T.bar) < 10 && !(c.barLet > 0) && !(lvl === 0 && Math.abs(x - T.bar) < 10) && (lvl > 0 || x > c.x)) return { up: true };
-    if (c.lvl === lvl) { const dx = x - c.x; return Math.abs(dx) > 5 ? { dir: Math.sign(dx) } : { at: true }; }
-    const up = lvl > c.lvl, to = up ? c.lvl + 1 : c.lvl;
-    // the ladder side: one that isn't burned, nearer the target x when both are fine
-    let sides = [0, 1].filter(s => ladderOK(st, s, to));
-    if (!sides.length) sides = [0, 1];
-    sides.sort((a, b) => Math.abs(T.lad[a] - c.x) + Math.abs(T.lad[a] - x) * 0.5 - Math.abs(T.lad[b] - c.x) - Math.abs(T.lad[b] - x) * 0.5);
-    const lx = T.lad[sides[0]], dx = lx - c.x;
-    if (Math.abs(dx) > 6) return { dir: Math.sign(dx) };
-    return up ? { up: true } : { down: true };
+    if (c.climb || c.knock > 0) return {}; if (c.lvl === lvl) { const dx = x - c.x; return Math.abs(dx) > 7 ? { dir: Math.sign(dx) } : { at: true }; }
+    const s = Math.abs(T.lad[0] - c.x) + Math.abs(T.lad[0] - x) * 0.5 < Math.abs(T.lad[1] - c.x) + Math.abs(T.lad[1] - x) * 0.5 ? 0 : 1, dx = T.lad[s] - c.x; if (Math.abs(dx) > 9) return { dir: Math.sign(dx) }; return lvl > c.lvl ? { up: true } : { down: true };
   }
   function planNow(st) {
-    const u = st.pu, h = st.he, s = slopeAt(st, st.tx), front = st.tx + T.half;
-    const out = { pu: { push: false, brake: false, heave: false, duck: false, letGo: false, walkTo: null, why: 'push' }, he: { lvl: 3, x: 0, act: false, hold: false, why: 'roof', bar: false } };
-    const Pu = out.pu, He = out.he;
-    const vol = st.volley, volNow = vol && (vol.t > S.tell - 0.55 || vol.rain);
-    const roofUp = st.roof >= 1, heTop = h.lvl === 3 && !h.climb;
-    // ---- the tower hero: the soonest job first
-    const exposed = st.state === 'go' && (u.at || Math.abs(u.x) < T.half + 30);
-    let job = null;
-    const volleyNext = st.items.find(it => it.kind === 'volley' && !it.done && it.x - 240 - front < 170);
-    // a volley: the roof (held anywhere on the top deck); in the rain, someone not up there yet stays below
-    if (vol && !(vol.t >= S.tell + S.rain)) job = heTop || h.climb && h.climb.to === 3 ? { lvl: 3, x: heTop ? h.x : 0, hold: true, why: 'roof' } : vol.rain ? { lvl: h.lvl, x: h.x, why: 'shelter' } : { lvl: 3, x: 0, hold: true, why: 'roof' };
+    const c = st.he, u = st.pu, front = st.tx + T.half, he = { lvl: 3, x: 0, why: 'ready' }, pu = { why: 'push', push: true, brake: false, duck: false, heave: false }, out = { he, pu };
+    if (st.state === 'roll') {
+      const w = st.tilt + 0.5 * st.tv, ar = st.items.find(it => it.kind === 'arch' && !it.done && it.x > st.tx + c.x - 20); he.why = 'balance'; he.dir = Math.abs(w) < 0.035 ? (Math.abs(c.x) > 12 ? -Math.sign(c.x) : 0) : -Math.sign(w); he.lean = Math.abs(w) > 0.09; const d = ar ? ar.x - (st.tx + c.x) : 1e9; he.duck = c.lvl === 3 && d < st.v * 0.26 + 16; he.soon = d < st.v * 0.75;
+      const lg = st.items.find(it => it.kind === 'log' && !it.gone && it.x > st.tx + 40), dl = lg ? lg.x - (st.tx + 46) : 1e9, gap = st.tx + T.bar - 70 - st.giant.x; pu.brake = dl < Math.max(30, (st.v - S.drag) * 0.9 + 60) && gap > 60; pu.why = pu.brake ? 'drag' : 'run'; pu.push = false; if (st.tx > LIP - T.half - 215) { he.hop = !st.hop[0]; pu.hop = !st.hop[1]; pu.brake = false; pu.why = 'hop'; } return out;
+    }
+    if (st.state === 'ditch') { he.lvl = 0; he.x = T.rope - 4; he.why = 'pull'; he.nav = nav(st, c, 0, he.x); const D = st.ditch, ok = id => D.cd[id] <= 0 && (D.last !== id || st.T - D.lt > 1.25); he.act = !!he.nav.at && ok(0); pu.push = false; pu.why = 'pull'; pu.heave = ok(1) && (c.lvl === 0 && !c.climb && he.nav.at || st.T - D.lt > 1.25); return out; }
+    if (st.state === 'bridge') { he.x = 30; he.why = 'bridge'; he.nav = nav(st, c, 3, 30); he.hold = !!he.nav.at || c.lvl === 3 && c.x > 8; pu.why = 'hold'; return out; }
+    if (st.state === 'dash') { const D = st.dash; [he, pu].forEach((q, id) => { const a = D.r[id]; q.why = 'dash'; q.right = a.x < END - 60; const o = HOLES.find(z => z[0] > a.x - 4), r = D.rol.find(r => r.x > a.x - 8 && r.x - a.x < 74); q.jump = a.g && (o && o[0] - a.x < 26 || r && r.x - a.x < 62); q.soon = o && o[0] - a.x < 120 || !!r; }); return out; }
+    // ---- Pip: the soonest thing first
+    const g = target(st), on3 = c.lvl === 3 && !c.climb, inFlight = st.arrows.some(a => a.fire && !a.in), wind = g && g.t !== 'treb' && g.wind > 0.35, sp = st.items.find(it => it.kind === 'spout' && Math.abs(it.x - st.tx) < T.half + 26 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.5)), fs = st.fires.filter(f => !f.out).sort((a, b) => b.t - a.t), bd = st.boards.find(b => b.on || b.st === 'in'), ro = st.rollers.find(r => !r.out && r.k === 'hay' && r.x > front - 20) || st.items.find(it => it.kind === 'hay' && !it.done && it.x - front < 420), rx = ro ? ro.x : 0;
+    const nextV = st.items.find(it => it.kind === 'volley' && !it.done && it.x - 170 - front < 150); let job;
+    if (st.volley && !st.volley.done && (on3 || st.volley.t < 0.9)) job = { lvl: 3, x: on3 ? c.x : 0, hold: true, why: 'roof' };
+    else if (ro && (!st.rollers.includes(ro) || rx - front < 480)) job = { lvl: 1, x: T.ram, why: 'ram', tap: st.rollers.includes(ro) && rx - front < 112 && st.ramT <= 0 };
+    else if (on3 && (wind || inFlight || sp) && !(bd && bd.on)) job = { lvl: 3, x: g && c.x > 6 ? 0 : c.x, hold: true, why: 'roof' };
+    else if (bd) job = { lvl: 3, x: clamp(bd.x - Math.sign(bd.x) * 24, -50, 50), why: 'bonk', tap: bd.on };
+    else if (fs.length && (fs[0].t > 1.2 || !g)) job = { lvl: fs[0].lvl, x: fs[0].x - Math.sign(fs[0].x) * 12, tap: true, why: 'fire', f: fs[0] };
+    else if (g) job = { lvl: 3, x: T.ball, why: 'shoot', tap: st.reload <= 0 && Math.abs(aim(st)) < 0.36 };
+    else if (fs.length) job = { lvl: fs[0].lvl, x: fs[0].x - Math.sign(fs[0].x) * 12, tap: true, why: 'fire', f: fs[0] };
+    else { const s = st.items.find(it => it.kind === 'shield' && !it.done && it.lvl > 0 && it.lvl < 4 && it.x - st.tx < 210 && it.x - st.tx > -66); job = s ? { lvl: s.lvl, x: clamp(s.x - st.tx, -56, 56), why: 'shield' } : { lvl: 3, x: 0, why: nextV ? 'ready' : 'ready' }; }
+    Object.assign(he, job); he.nav = nav(st, c, he.lvl, he.x); he.act = !!(he.tap && (he.nav.at || he.why === 'fire' && c.lvl === he.lvl && Math.abs(he.f.x - c.x) < 24 || he.why === 'bonk' && on3 && Math.abs(st.boards.find(b => b.on).x - c.x) < 36 || he.why === 'ram' && c.lvl === 1 && !c.climb && c.x > 8 || he.why === 'shoot' && on3 && c.x > 10)); if (he.hold && on3 && he.why === 'roof' && here(st) === 'roof') he.nav = { at: true };
+    // ---- Bo
+    const bx = st.tx + T.bar, ba = st.rollers.find(r => r.k === 'barrel' && !r.out && r.x > bx - 6 && r.x - bx < 78), vol = st.volley, roofed = st.roof >= 1 || vol && !vol.rain && on3 && c.knock <= 0;
+    if (u.knock > 0 || u.off < 0) { pu.push = false; pu.why = 'knocked'; return out; }
+    const gs = st.items.find(it => it.kind === 'shield' && !it.done && it.lvl === 0 && Math.abs(it.x - bx) < 34);
+    if (ba || vol && vol.t > S.tell - 0.25 && !vol.done && !roofed || gs) { pu.duck = true; pu.push = false; pu.why = gs && !ba ? 'scoop' : 'duck'; return out; }
+    const stop = st.stones.find(q => q.x - S.boulderR - front < 46 && q.x - S.boulderR > front - 8) || st.items.find(it => it.kind === 'spout' && it.x - bx > 14 && it.x - bx < 58 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.55)); if (stop) { pu.push = false; pu.brake = true; pu.why = 'stop'; return out; }
+    const wall = st.items.find(it => !it.gone && it.x > st.tx && (it.kind === 'boom' || it.kind === 'target' && it.t === 'treb' && it.hp > 0) && it.x - (it.kind === 'boom' ? 10 : 128) - front < 14); if (wall) { pu.why = 'wait'; return out; }
+    const bar = st.items.find(it => it.kind === 'barricade' && !it.gone && it.x - 44 - front < 60 && it.x > st.tx); pu.heave = st.heaveCd <= 0 && (!bar || bar.x - 44 - front < 30) && !st.stones.length && (!!bar || st.v > 20); pu.bar = !!bar; return out;
+  }
 
-    if (!job && st.fires.length) {
-      const f = st.fires.slice().sort((a, b) => b.t - a.t)[0];
-      if (f.size >= 3 && !h.bucket) job = { lvl: 2, x: T.winch, hold: true, why: 'bucket' };
-      else job = { lvl: f.lvl, x: f.x + (f.x > 0 ? -10 : 10), tap: true, why: 'fire', f };
+  /* ---------- drawing: the land ---------- */
+  const zone = x => { const q = [[2000, 2800], [4560, 5250], [9300, 9950]]; for (let i = 2; i >= 0; i--) if (x > q[i][0]) return [i, i + 1, L01((x - q[i][0]) / (q[i][1] - q[i][0]))]; return [0, 1, 0]; };
+  const NP = 0.68, nearY = X => V().nearLine(X) - h((X - 430) / NP + 430);
+  let glowPic = null; // one soft light, stretched where it is wanted
+  function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ff9a3c', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
+  const put = (key, x, y, box, paint, k) => Lens.pic('sg' + key, x, y, box, paint, k || 1.3);
+  function backdrop(st) {
+    const [a, b, m] = zone(st.tx), t = st.clock, art = V(), box = [-60, -60, 1020, 600]; ctx.save(); ctx.translate(Lens.kx * 0.05, Lens.ky * 0.05);
+    if (m < 1) put('sky' + a, 0, 0, box, c => art.sky(c, a), 1); if (m > 0) { ctx.globalAlpha = m; put('sky' + b, 0, 0, box, c => art.sky(c, b), 1); ctx.globalAlpha = 1; } ctx.restore();
+    if (st.state === 'end') { const u = L01(st.sT / 3); ctx.save(); ctx.globalAlpha = u * 0.5; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,140,90,0.1)'); g.addColorStop(1, '#ffb070'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const p = L01(st.tx / 11600), far = p => 0.34 + 0.85 * p * p;
+    Lens.layer(0.1, st.camX, st.camY, () => Lens.strip('sgfar', 0, 0, 640, 2400, 480, (c, xa, xb) => art.far(c, xa, xb), { top: 170, k: 1 }), 0.05);
+    { const s = far(p) * (st.k === 3 ? 1.35 : 1), x = K.lerp(770, 640, p), y = 398 - st.camY * 0.05 - (st.k === 3 ? 24 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); Lens.pic('sgkeep', 0, 0, [-210, -300, 210, 12], c => A().keep(c, 0, 0, 1, { col: '#343c5e', seed: 9 }), Math.max(1, s) * 1.1); ctx.restore(); }
+    if (st.tx < 10600) Lens.layer(0.34, st.camX, st.camY, v => {
+      Lens.strip('sgmid', 0, 0, 800, 5200, 420, (c, xa, xb) => art.mid(c, xa, xb), { top: 190, k: 1 });
+      for (const [x, dy, s] of art.lights.mid) if (x > v.x - 60 && x < v.x + v.w + 60) { const y = art.midLine(x) + dy; shine(x, y - 12 * s, 58 * s + 16, 0.55 + Math.sin(t * 9 + x) * 0.07); A().flame(x, y, s * 0.56, t, x); }
+      if (st.k === 1 || st.k === 0) { const x = 2330, y = art.midLine(x) - 130; if (x > v.x - 100 && x < v.x + v.w + 100) { ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5); ctx.fillStyle = '#2a1c24'; for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-2, 0, 4, 70); ctx.fillStyle = i % 2 ? '#8a5a48' : '#a86a4c'; ctx.fillRect(2, 18, 15, 50); ctx.fillStyle = '#2a1c24'; } ctx.restore(); A().flame(x + 6, y + 26, 0.9, t, 5); } }
+    }, 0.16);
+    if (st.tx < 10500) Lens.layer(NP, st.camX, st.camY, v => {
+      const w = 300, i0 = Math.max(0, Math.floor(v.x / w)), i1 = Math.floor((v.x + v.w) / w); for (let i = i0; i <= i1 + 1; i++) nearPiece(i, w, i > i1);
+      for (const [x, s] of art.lights.near) if (x > v.x - 60 && x < v.x + v.w + 60) { const y = nearY(x) + 4; shine(x, y - 20, 90 * s, 0.6); A().flame(x, y, s * 0.8, t, x); }
+      // the camp cheers them on
+      for (const [i, x] of [210, 262, 690, 742, 1100, 1160, 1300].entries()) if (x > v.x - 40 && x < v.x + v.w + 40) { const y = nearY(x) + 8; A().guard(x, y, { t, seed: i, s: 0.92, face: i % 2 ? 1 : -1, pose: 'cheer', hat: i % 3 ? 'cap' : 'kettle', a: ['#a23a34', '#2f5f9a', '#c0862c'][i % 3], b: '#e8dcc0', hatCol: ['#8a3a34', '#30588a', '#a87428'][i % 3] }); }
+    }, 1);
+    const em = (a === 1 ? 1 - m : 0) + (b === 1 ? m : 0); if (em > 0.05) for (let i = 0; i < 46; i++) { // embers on the wind
+      const q = (i * 0.618) % 1, u = (t * (0.05 + q * 0.07) + q) % 1, x = (((i * 97 + t * (26 + q * 40) - st.camX * (0.3 + q * 0.7)) % 1040) + 1040) % 1040 - 40, y = 520 - u * 560 + Math.sin(t * 2 + i) * 9, k = em * Math.sin(u * Math.PI) * (0.6 + 0.4 * Math.sin(t * 9 + i)); ctx.fillStyle = q < 0.4 ? 'rgba(255,214,130,' + k.toFixed(2) + ')' : 'rgba(255,130,50,' + k.toFixed(2) + ')'; circle(x, y, 0.9 + q * 1.5); ctx.fill(); }
+    if (st.camX + 1400 > WALL) wallBack(st, t);
+    return true;
+  }
+  function nearPiece(i, w, ahead) { const xa = i * w, key = 'near' + i; if (ahead) { if (Lens._pics.has('sg' + key) || st0.did === G.clock || xa > 7400) return; st0.did = G.clock; } const m = nearY(xa + w / 2); put(key, 0, 0, [xa, Math.floor(m - 230), xa + w + 0.7, Math.floor(m + 420)], c => V().near(c, xa, xa + w, nearY), 1); }
+  const st0 = { did: -1 };
+  function wallBack(st, t) {
+    const art = V(), top = art.FL - 262; Lens.layer(1, st.camX, st.camY, v => {
+      // guards on the wall, each busy with his own thing
+      Lens.strip('sgwall', 0, 0, art.FL + 40, GATE + 20, 360, (c, xa, xb) => { art.wall(c, xa, xb, WALL); }, { top: top - 40, k: 1.15 });
+      { const x = WALL - 6; put('corner', x, art.FL, [-62, -400, 64, 40], c => { c.save(); A().stone(c, -52, -330, 104, 370, '#565d78', 8, { row: 25, moss: '#4a6a4a' }); c.fillStyle = A().lg(c, -52, 0, 52, 0, ['rgba(6,8,24,0.62)', 'rgba(6,8,24,0)', 'rgba(170,190,255,0.12)', 'rgba(6,8,24,0.4)']); c.fillRect(-52, -330, 104, 370); A().stone(c, -60, -342, 120, 16, '#666e8a', 4, { row: 15, stain: 0 }); for (let i = 0; i < 4; i++) A().stone(c, -60 + i * 32, -368, 24, 28, '#5a627c', i, { row: 14, stain: 0 }); c.restore(); }); }
+      const boo = st.volley, n = Math.floor((GATE - WALL) / 126); for (let i = 0; i < n; i++) { const x = WALL + 110 + i * 126; if (x < v.x - 40 || x > v.x + v.w + 40 || Math.abs(x - 11310) < 60) continue; const near = Math.abs(x - st.tx) < 260, fallen = st.items.some(q => q.t === 'turret' && q.hp <= 0 && q.fall < 3), pose = fallen ? 'panic' : boo ? 'bow' : near ? ['wave', 'panic', 'wave', 'throw'][i % 4] : ['stand', 'wave', 'stand'][i % 3]; A().guard(x, top + 6 - (near && i % 2 ? Math.abs(Math.sin(t * 7 + i)) * 5 : 0), { t, seed: i, s: 0.95, face: x > st.tx ? -1 : 1, pose, lit: true, draw: boo ? L01(boo.t) : 0.5, aim: -0.7, hat: i % 4 === 2 ? 'hood' : 'kettle', beard: i % 5 === 1 ? '#8a5a2c' : i % 5 === 3 ? '#d8d2c8' : null }); if (pose === 'throw') { ctx.fillStyle = '#7ab04a'; circle(x, top - 50, 7); ctx.fill(); } }
+      Lens.strip('sgmer', 0, 0, art.FL, GATE + 20, 360, (c, xa, xb) => art.merlons(c, xa, xb, WALL + 50, GATE), { top: top - 40, k: 1.15 });
+      for (let x = WALL + 150; x < GATE - 40; x += 210) if (x > v.x - 60 && x < v.x + v.w + 60) { shine(x, top + 66, 74, 0.5); A().torch(x, top + 70, 1, t, x); Lumen.lamp(x, top + 62, 130, '#ffa650', 0.55 + 0.06 * Math.sin(t * 11 + x)); }
+      for (const g of st.items) if (g.t === 'turret') drawTurret(st, g, t, top);
+      for (const it of st.items) if (it.kind === 'spout' && it.x > v.x - 60 && it.x < v.x + v.w + 60) put('spout', it.x, top + 30, [-24, -34, 24, 18], c => art.things.spout(c), 1.5);
+    });
+  }
+  function drawTurret(st, g, t, top) {
+    if (g.hp <= 0) { put('turrub', g.x, top + 8, [-80, -60, 80, 20], c => { V().things.rubble(c, 130, 7); }); if (g.fall < 5) { shine(g.x, top - 20, 60, 0.3); A().flame(g.x - 14, top + 2, 0.6, t, 3); } return; }
+    const j = g.jolt > 0 ? Math.sin(t * 60) * 4 * g.jolt : 0; ctx.save(); ctx.translate(g.x + j, top); ctx.rotate((g.hp0 - g.hp) * 0.03); put('tur0', 0, 0, [-62, -100, 62, 8], c => V().things.turret(c, 0)); for (const [i, x] of [-24, 22].entries()) A().guard(x, -92, { t, seed: i + 7, s: 0.95, face: -1, pose: g.wind > 0.05 ? 'bow' : 'wave', draw: g.wind, aim: -0.25, lit: true }); put('tur1', 0, -96, [-66, -40, 66, 6], c => V().things.turret(c, 1)); if (g.hp < g.hp0) cracks(0, -60, 40, g.hp0 - g.hp); ctx.restore(); Lumen.lamp(g.x, top - 50, 110, '#ffa650', 0.6);
+  }
+  function cracks(x, y, r, n) { ctx.strokeStyle = 'rgba(10,8,14,0.85)'; ctx.lineWidth = 2.2; for (let i = 0; i < n * 3; i++) { let a = i * 2.3 + 0.4, px = x, py = y; ctx.beginPath(); ctx.moveTo(px, py); for (let k = 0; k < 4; k++) { a += Math.sin(i * 7 + k * 3) * 0.7; px += Math.cos(a) * r * 0.3; py += Math.sin(a) * r * 0.3; ctx.lineTo(px, py); } ctx.stroke(); } }
+
+  /* ---------- drawing: the road and what is on it ---------- */
+  function road(st, v) {
+    const w = 320, i0 = Math.floor(v.x / w), i1 = Math.floor((v.x + v.w) / w), piece = i => { const xa = i * w, xb = xa + w, f = x => gyAt(x), lo = Math.min(f(xa), f(xb), f(xa + w / 2)) - 40, hi = Math.max(f(xa), f(xb), f(xa + w / 2)) + 340; if (xa >= LIP && xb <= BANK) return; put('road' + i, 0, 0, [xa, Math.floor(Math.min(lo, hi - 700)), xb + 0.7, Math.ceil(hi)], c => { const cut = (x0, x1) => { c.save(); c.beginPath(); c.rect(x0 === xa ? xa - 9 : x0, lo - 400, (x1 === xb ? xb + 9 : x1) - (x0 === xa ? xa - 9 : x0), 2400); c.clip(); V().road(c, x0, x1, f, zone); if (x1 > BANK + 20 && x0 < OUT) V().mud(c, x0 - 6, x1 + 6, f, BANK + 4, OUT + 60); c.restore(); }; if (xa < LIP && xb > LIP) { cut(xa, LIP - 4); if (xb > BANK) cut(BANK, xb); } else if (xa < BANK && xb > BANK) cut(BANK, xb); else cut(xa, xb); }, 1.2); };
+    for (let i = i0; i <= i1; i++) piece(i); const n = i1 + 1; if (!Lens._pics.has('sgroad' + n) && st0.did !== G.clock) { st0.did = G.clock; ctx.save(); ctx.globalAlpha = 0; piece(n); ctx.restore(); }
+  }
+  const WY = GY + 486;
+  function moat(st, v, t) {
+    if (v.x > BANK + 200 || v.x + v.w < LIP - 400) return; const g = ctx.createLinearGradient(0, WY, 0, WY + 260); g.addColorStop(0, '#2f6a88'); g.addColorStop(0.2, '#173f5e'); g.addColorStop(1, '#071426'); ctx.fillStyle = g; ctx.fillRect(LIP - 330, WY, BANK - LIP + 400, 420);
+    for (let i = 0; i < 26; i++) { const x = LIP - 40 + (i * 53 % (BANK - LIP + 60)), y = WY + 3 + (i * 37 % 60), w = 14 + (i * 13 % 26); ctx.fillStyle = i % 3 ? 'rgba(190,225,245,0.28)' : 'rgba(255,190,120,0.35)'; ctx.fillRect(x + Math.sin(t * 1.6 + i) * 8, y, w, 1.5); }
+    if (st.tx > LIP - 1500) { put('bankL', LIP - 4, gyAt(LIP - 5), [-12, -4, 60, 332], c => V().bank(c, 1), 1.2); put('bankR', BANK, gyAt(BANK), [-60, -4, 12, 332], c => V().bank(c, -1), 1.2); }
+    if (st.tx > LIP - 1500) put('ramp', LIP, gyAt(LIP - 4), [-340, -60, 60, 330], c => V().ramp(c), 1.2);
+    put('stub', BANK + 4, gyAt(BANK), [-40, -60, 110, 60], c => { const Ar = A(); for (const [x, y, a, l] of [[-24, 2, 0.1, 90], [-30, 12, -0.12, 70]]) { c.save(); c.translate(x, y); c.rotate(a); Ar.wood(c, 0, -5, l, 10, '#6d452b', l); c.restore(); } Ar.wood(c, 10, -50, 8, 56, '#6d452b', 4, true); Ar.wood(c, 60, -42, 8, 50, '#6d452b', 5, true); });
+  }
+  function oilFire(st, v, t) { const D = st.ditch; if (!D) return; const x1 = D.oil; for (let x = LIP + 30; x < x1; x += 24) { if (x < v.x - 30 || x > v.x + v.w + 30) continue; const y = x < BANK + 6 ? WY + 6 : gyAt(x) + 8, s = 0.62 + 0.3 * Math.sin(x * 1.7) + (x > x1 - 60 ? 0.3 : 0); A().flame(x, y, s, t, x); } shine(x1 - 40, gyAt(x1) - 20, 150, 0.7); Lumen.lamp(x1 - 20, gyAt(x1) - 24, 220, '#ff8a3a', 0.9); }
+  function shieldAt(st, it, t) {
+    const y = gyAt(it.x), k = ['star', 'moon', 'cross', 'sun'][(it.x / 10 | 0) % 4], col = ['#c23a34', '#2f66b0', '#2f8a5a', '#c9802a'][(it.x / 10 | 0) % 4], pic = (X, Y, r, q) => { ctx.save(); ctx.translate(X, Y); ctx.rotate(r); put('shield' + k + col, 0, 0, [-17, -17, 17, 21], c => A().crestShield(c, 0, 0, 13, col, '#f7e3a8', k), 1.8); ctx.restore(); if (Math.sin(t * 2.2 + it.x) > 0.94) FXglint(X + 6, Y - 7); };
+    if (it.lvl === 0) pic(it.x, y - 12, -0.32 + Math.sin(t * 3 + it.x) * 0.04);
+    else if (it.lvl < 4) { const H1 = T.deck[it.lvl] + 34, sy = y - H1; if (st.k !== 3) { put('post' + it.lvl, it.x + 16, y + 6, [-10, -H1 - 40, 10, 4], c => { A().wood(c, -4, -H1 - 28, 8, H1 + 30, '#6a4a34', it.lvl, true); A().strap(c, -6, -H1 - 20, 12, 7); }); } else { ctx.strokeStyle = '#15161c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(it.x + 16, sy - 22); ctx.lineTo(it.x, sy - 22); ctx.stroke(); } ctx.strokeStyle = '#a98a58'; ctx.lineWidth = 1.8; const r = Math.sin(t * 2 + it.x) * 0.13; ctx.beginPath(); ctx.moveTo(it.x + 12, sy - 21); ctx.lineTo(it.x - 1 + r * 10, sy - 10); ctx.stroke(); pic(it.x, sy, r); }
+    else { const by = it.lvl === 9 ? GY - h(MUD) - it.y - 60 : gyAt(GATE) - WALK - 66, Y = by + Math.sin(t * 1.7 + it.x) * 5; pic(it.x, Y + 8, Math.sin(t * 2) * 0.1); ctx.strokeStyle = 'rgba(230,210,170,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 7, Y - 24); ctx.lineTo(it.x, Y - 5); ctx.lineTo(it.x + 7, Y - 24); ctx.stroke(); put('lantern', it.x, Y - 24, [-20, -40, 20, 4], c => { c.fillStyle = A().lg(c, 0, -36, 0, 0, ['#c2542c', '#ffb65a', '#fff0b8']); c.beginPath(); c.moveTo(-9, 0); c.quadraticCurveTo(-18, -18, -11, -32); c.quadraticCurveTo(0, -40, 11, -32); c.quadraticCurveTo(18, -18, 9, 0); c.closePath(); c.fill(); c.strokeStyle = 'rgba(110,40,20,0.5)'; c.lineWidth = 1; for (const q of [-5, 0, 5]) { c.beginPath(); c.moveTo(q, 0); c.quadraticCurveTo(q * 2, -18, q * 1.2, -36); c.stroke(); } }, 1.8); Lumen.lamp(it.x, Y - 38, 90, '#ffb65a', 0.7); }
+  }
+  function FXglint(x, y) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#fffbe6'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 1.6 : 8, a = i * Math.PI / 4; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); }
+  function watch(st, g, t) {
+    const y = gyAt(g.x) + 2; if (g.hp <= 0) { const f = g.fall; put('wreckw', g.x + 20, y + 10, [-110, -80, 110, 16], c => V().things.wreck(c, 150, 5)); if (f < 0.75) { const u = f / 0.75; ctx.save(); ctx.translate(g.x, y); ctx.rotate(u * u * 1.35); ctx.globalAlpha = 1 - Math.max(0, u - 0.7) / 0.3; put('wtl', 0, 0, [-50, -186, 50, 10], c => V().things.wtLegs(c)); ctx.translate(0, -176 + u * 20); ctx.rotate(-u * 0.6); put('wth', 0, 0, [-56, -80, 56, 8], c => V().things.wtHut(c)); ctx.translate(u * 30, -76 - u * 24); ctx.rotate(u * 1.2); put('wtr', 0, 0, [-70, -58, 70, 6], c => V().things.wtRoof(c)); ctx.restore(); } if (f < 12) { shine(g.x + 20, y - 26, 80, 0.4); A().flame(g.x - 10, y - 4, 0.9, t, 2); A().flame(g.x + 44, y - 2, 0.7, t, 6); Lumen.lamp(g.x + 10, y - 26, 150, '#ff9a40', 0.7); } return; }
+    const j = (g.jolt || 0) * Math.sin(t * 55) * 0.02 + (g.hp0 - g.hp) * 0.045 + Math.sin(t * 1.4) * 0.004; ctx.save(); ctx.translate(g.x, y); ctx.rotate(j); put('wtl', 0, 0, [-50, -186, 50, 10], c => V().things.wtLegs(c)); ctx.translate(0, -176);
+    put('wtback', 0, 0, [-50, -82, 50, 6], c => { c.fillStyle = '#1a1118'; c.fillRect(-40, -76, 80, 72); A().glow(c, 0, -34, 44, '#ff8a2c', 0.55); }); for (const [i, x] of [-20, 18].entries()) A().guard(x, -8, { t, seed: i + 3, s: 0.95, face: -1, pose: g.wind > 0.05 ? 'bow' : i ? 'stand' : 'wave', draw: g.wind, aim: -0.35, lit: true, hat: i ? 'hood' : 'kettle' });
+    put('wthf', 0, 0, [-56, -40, 56, 8], c => { c.save(); c.beginPath(); c.rect(-60, -36, 120, 50); c.clip(); V().things.wtHut(c); c.restore(); }); put('wtposts', 0, 0, [-56, -82, 56, 0], c => { for (const x of [-46, 39]) A().wood(c, x, -78, 7, 50, '#6d452b', x + 80, true); }); ctx.translate(0, -76); put('wtr', 0, 0, [-70, -58, 70, 6], c => V().things.wtRoof(c)); ctx.restore(); Lumen.lamp(g.x, y - 215, 120, '#ffa650', 0.75); shine(g.x, y - 215, 60, 0.35);
+  }
+  function treb(st, g, t) {
+    const y = gyAt(g.x) + 2; if (g.hp <= 0) { put('wreckt', g.x + 10, y + 12, [-120, -90, 130, 18], c => { V().things.wreck(c, 200, 9); const w = V().wheelPic; w(c, -70, -14, 19, '#6d452b', 0.4); w(c, 60, -10, 19, '#6d452b', 1); }); if (g.fall < 0.8) { const u = g.fall / 0.8; ctx.save(); ctx.globalAlpha = 1 - u; ctx.translate(g.x, y - u * 10); ctx.rotate(u * 0.7); put('trf', 0, 0, [-110, -180, 110, 12], c => V().things.trebFrame(c)); ctx.restore(); } if (g.fall < 14) { A().flame(g.x + 20, y - 8, 1, t, 4); shine(g.x + 20, y - 30, 90, 0.4); Lumen.lamp(g.x + 20, y - 30, 160, '#ff9a40', 0.7); } return; }
+    const an = g.throwT > 0 ? K.lerp(0.75, 3.72, ease(g.throwT / 0.7)) : g.t2 < g.gap - 1.1 ? K.lerp(0.75, 3.72, ease(L01((g.t2 - 0.7) / Math.max(0.4, g.gap - 2)))) : 3.72 + g.wind * 0.14 + Math.sin(t * 30) * 0.01 * g.wind; const X = g.x + (g.jolt || 0) * Math.sin(t * 60) * 5; ctx.save(); ctx.translate(X, y); ctx.rotate((g.hp0 - g.hp) * -0.03); ctx.save(); ctx.translate(0, -162); ctx.rotate(an); put('tra', 0, 0, [-140, -14, 90, 52], c => V().things.trebArm(c)); if (!(g.throwT > 0) && g.t2 > 1.6) { ctx.translate(-134, 0); ctx.rotate(-an); ctx.strokeStyle = '#a98a58'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(4, 18); ctx.stroke(); put('stoneS', 4, 30, [-26, -26, 26, 26], c => V().things.stone(c, 22, 5)); } ctx.restore(); put('trf', 0, 0, [-110, -180, 110, 12], c => V().things.trebFrame(c)); ctx.restore();
+    A().guard(g.x + 104, y + 2, { t, seed: 2, face: -1, pose: g.wind > 0 ? 'wave' : 'hammer', beard: '#b0803a' }); A().guard(g.x - 86, y + 6, { t, seed: 5, face: -1, pose: g.hp < g.hp0 ? 'panic' : g.throwT > 0 ? 'cheer' : 'wave', hat: 'hood' }); Lumen.lamp(g.x - 120, y - 40, 120, '#ffa650', 0.7); A().flame(g.x - 124, y + 2, 0.7, t, 9);
+  }
+  function behind(st, v, t) {
+    for (const it of st.items) {
+      if (it.x < v.x - 260 || it.x > v.x + v.w + 200) continue; const y = gyAt(it.x);
+      if (it.kind === 'target') { if (it.t === 'watch') watch(st, it, t); else if (it.t === 'treb') treb(st, it, t); }
+      else if (it.kind === 'shield' && !it.done && !(it.lvl === 8)) shieldAt(st, it, t);
+      else if (it.gone) continue;
+      else if (it.kind === 'barricade') put('barr' + (it.v || 0), it.x, y + 6, [-70, -96, 70, 14], c => V().things.barricade(c, it.v || 0));
+      else if (it.kind === 'boom') { const g = st.items.find(q => q.kind === 'target' && q.x === it.of), ty = g.t === 'turret' ? V().FL - 300 : gyAt(g.x) - 176; ctx.strokeStyle = '#14151b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(it.x + 4, y - 104); ctx.quadraticCurveTo((it.x + g.x) / 2, (y - 104 + ty) / 2 + 26, g.x - 20, ty); ctx.stroke(); ctx.strokeStyle = '#7b8292'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]); ctx.save(); ctx.translate(it.x + 24, y + 6); ctx.scale(1.32, 1.32); put('barr5', 0, 0, [-70, -96, 70, 14], c => V().things.barricade(c, 5)); ctx.restore(); }
+      else if (it.kind === 'smash') put('sm' + it.w, it.x, y + 6, [-66, -106, 74, 14], c => V().things[it.w](c));
+      else if (it.kind === 'log') put('log', it.x, y + 8, [-16, -28, 16, 6], c => V().things.log(c));
+      else if (it.kind === 'arch') { put('gallows', it.x, y + 6, [-30, -390, 40, 10], c => { A().wood(c, 12, -372, 14, 380, '#5a3a28', 5, true); A().strap(c, 10, -300, 18, 9); A().strap(c, 10, -140, 18, 9); }); }
     }
-    if (!job && st.jam) job = { lvl: 0, x: T.wheel[st.jam.w] + (st.jam.w ? -8 : 8), tap: true, why: 'wheel' };
-    const tr = st.items.find(it => it.kind === 'trench' && !it.done && it.x - front < 220);
-    if (!job && tr && st.planks < 2) job = { lvl: 1, x: T.plank + 6, tap: tr.x - front < 160 && tr.x - front > -20, why: 'planks' };
-    const br = st.barrels.find(b => !b.split && b.x > front - 20);
-    if (!job && br) job = { lvl: 1, x: T.plank + 6, tap: br.x - front < 190, why: 'ram' };
-    const mud = st.items.find(it => it.kind === 'mud' && !it.done && it.x - front < 90 && it.x + it.len > st.tx - T.half - 20);
-    if (!job && mud) job = { lvl: 0, x: T.bar, bar: true, why: 'mud' };
-    // a high shield passing soon, then getting ready on the top deck for a coming volley
-    const shSoon = st.items.filter(it => it.kind === 'shield' && !it.done && it.lvl > 0 && it.x - st.tx < 110 && it.x - st.tx > -T.half).sort((a, b) => a.x - b.x)[0];
-    if (!job && shSoon && !(vol && !vol.rain)) job = { lvl: shSoon.lvl, x: clamp(shSoon.x - st.tx, -T.half + 10, T.half - 10), why: 'shield', sh: shSoon };
-    if (!job && volleyNext) job = { lvl: 3, x: heTop ? h.x : 0, why: 'ready' };
-    if (!job && st.last && st.state === 'bridge') job = st.bridge.down ? { lvl: 3, x: T.half + 40, why: 'cross' } : { lvl: 3, x: 20, hold: true, why: 'bridge' };
-    // a chock on a slope, when it's been a while
-    if (!job && s > 0 && !st.gold && st.tx - st.chockX > 260 && !st.items.some(it => it.kind === 'volley' && !it.done && it.x - front < 200)) job = { lvl: 1, x: T.chock - 6, tap: true, why: 'chock' };
-    if (!job) {
-      // high shields the tower will pass in the next few seconds
-      const sh = st.items.filter(it => it.kind === 'shield' && !it.done && it.lvl > 0 && it.x - st.tx < 240 && it.x - st.tx > -T.half).sort((a, b) => a.x - b.x)[0];
-      if (sh) job = { lvl: sh.lvl, x: clamp(sh.x - st.tx, -T.half + 10, T.half - 10), why: 'shield', sh };
-    }
-    if (!job) job = { lvl: 3, x: 0, why: 'ready' };
-    Object.assign(He, job);
-    He.nav = nav(st, h, He.lvl, He.x);
-    He.act = !!(He.nav.at && (job.tap || job.hold));
-    // ---- the pusher
-    if (st.state === 'bridge') {
-      if (st.pu2) { Pu.why = 'cross'; Pu.nav = nav(st, st.pu2, 3, T.half + 40); }
-      else if (u.at) { Pu.push = !st.bridge.down; Pu.why = 'hold'; }
-      else { Pu.walkTo = T.bar; Pu.why = 'bar'; }
-      return out;
-    }
-    if (u.knock > 0) { Pu.why = 'knocked'; return out; }
-    // dangers: arrows (unless the roof is up or the hero is on the top deck about to raise it), barrels, porridge, boulders
-    const roofComing = roofUp || heTop && !h.knock && (job.why === 'roof');
-    if (volNow && !roofUp) Pu.duck = true;
-    const bar = st.barrels.find(b => !b.split && b.x - (st.tx + u.x) < 90 && b.x - (st.tx + u.x) > -10);
-    if (bar) Pu.duck = true;
-    // stopping: a boulder shadow ahead (stop with a margin), a porridge spout about to fire where the pusher will be,
-    // a jammed wheel, a trench without planks, the hero kicking a wheel
-    let stop = false;
-    for (const b of st.boulders) if (!b.landed && b.x - S.boulderR - front < 60) stop = true;
-    for (const it of st.items) if (it.kind === 'spout') {
-      const px = st.tx + u.x, dx = it.x - px;
-      const cyc = S.spoutOn + S.spoutOff, ph = it.ph || 0, tillOn = it.on ? 0 : cyc - ph;
-      // walking into the column: only go when it has just switched off (time to get through it)
-      // (already in the column: keep going through it)
-      if (dx > 16 && dx < 50 && (it.on || tillOn < 1.2)) stop = true;
-    }
-    if (st.jam || tr && st.planks < 2 && tr.x - front < 30) stop = true;
-    // a high shield about to pass out of the hero's reach: wait (up to 4 s) for the hero to get there
-    for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl > 0 && it.x - st.tx < -T.half + 34 && it.x - st.tx > -T.half - 20 && !(h.lvl === it.lvl && !h.climb) && (it.waitT || 0) < 4) { stop = true; it.waitT = (it.waitT || 0) + 1 / 120; }
-    // a rut right in front: heave
-    const rut = st.items.find(it => it.kind === 'rut' && !it.done && it.x - (st.tx + T.wheel[1]) < 10 && it.x - (st.tx + T.wheel[1]) > -6);
-    if (rut && (st.heaveCd <= 0 || st.gold)) Pu.heave = true;
-    // ground shields: let go and fetch them (flat ground, nothing coming)
-    const calm = !vol && !st.boulders.length && !st.barrels.length && s === 0 && !st.jam;
-    const gsh = st.items.find(it => it.kind === 'shield' && !it.done && it.lvl === 0 && it.x - st.tx < 200 && it.x - st.tx > -200);
-    if (u.at) {
-      if (gsh && calm && gsh.x - st.tx < 120) { Pu.letGo = true; Pu.why = 'shield'; }
-      else if (Pu.duck) Pu.why = 'duck';
-      else if (stop) { Pu.brake = true; Pu.why = 'stop'; }
-      else if (job.why === 'mud' && !(h.lvl === 0 && Math.abs(h.x - T.bar) < 10)) { Pu.brake = false; Pu.push = true; Pu.why = 'wait'; }
-      else { Pu.push = true; Pu.why = rut ? 'heave' : 'push'; }
+  }
+  function arches(st, v, t) { for (const it of st.items) if (it.kind === 'arch' && it.x > v.x - 200 && it.x < v.x + v.w + 200) { const y = gyAt(it.x) - 280 - 0, sw = Math.sin(t * 2 + it.x) * 0.02; ctx.save(); ctx.translate(it.x, y); ctx.rotate(sw); ctx.strokeStyle = '#1b1c22'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-40, -24); ctx.lineTo(14, -86); ctx.moveTo(56, -24); ctx.lineTo(20, -86); ctx.stroke(); put('arch', 0, 0, [-96, -32, 96, 42], c => V().things.arch(c)); ctx.restore(); } }
+
+  /* ---------- drawing: the tower and the heroes ---------- */
+  function tower(st, t, part) {
+    const TW = V().tower, D = T.deck, y = towerY(st); ctx.save(); ctx.translate(st.tx, y); ctx.rotate(towerA(st));
+    if (part === 0) {
+      ctx.save(); ctx.rotate(-towerA(st) * 0.3); ctx.fillStyle = 'rgba(4,4,14,0.45)'; if (st.fh == null) { ctx.beginPath(); ctx.ellipse(6, 5, 116, 10, 0, 0, TAU); ctx.fill(); } ctx.restore();
+      put('twb', 0, 0, [-90, -312, 90, 4], c => TW.back(c, D)); for (const [x, hh, yy] of [[-46, 52, 30], [46, 82, 86], [-46, 82, 86], [46, 82, 168], [-46, 82, 168]]) put('lad' + hh, x, -yy, [-14, -hh - 2, 14, 2], c => TW.ladder(c, hh)); put('lad52', 46, -30, [-14, -54, 14, 2], c => TW.ladder(c, 52)); for (const k of [1, 2, 3]) put('deck', 0, -D[k], [-70, -2, 70, 14], c => TW.deck(c, 66));
+      for (const [x, yy, i] of [[-26, D[2] - 14, 0], [22, D[3] - 14, 1]]) lantern(x, -yy, t, i); const ram = st.ramT > 0 ? Math.sin((0.42 - st.ramT) / 0.42 * Math.PI) * 58 : Math.sin(t * 1.6) * 1.5; ctx.strokeStyle = '#a98a58'; ctx.lineWidth = 2.4; for (const q of [14, 52]) { ctx.beginPath(); ctx.moveTo(q, -D[2] + 12); ctx.lineTo(q + ram, -D[1] - 26); ctx.stroke(); } put('ram', 34 + ram, -D[1] - 20, [-62, -14, 74, 16], c => TW.ram(c));
     } else {
-      if (gsh && (calm || s === 0)) { Pu.walkTo = gsh.x - st.tx; Pu.why = 'shield'; }
-      else { Pu.walkTo = T.bar; Pu.why = 'bar'; }
+      put('twf', 0, 0, [-90, -316, 90, 4], c => TW.front(c, D));
+      const F = st.volley || st.k === 3 ? 1 : 0.8; ctx.globalAlpha = 1; for (let i = 0; i < 6; i++) if (st.hits > i) { const sw = Math.sin(t * 3 + i) * 0.02 + (st.hurtT > 0 ? Math.sin(t * 50 + i) * 0.05 : 0); ctx.save(); ctx.translate(74, -62 - i * 44); ctx.rotate(sw); put('hide' + i, 0, 0, [-12, -30, 16, 32], c => TW.hide(c, i), 1.6); ctx.restore(); } if (st.hits > 6) { ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.strokeRect(64, -302, 22, 264); }
+      for (const x of T.wheel) { ctx.save(); ctx.translate(x, -22); ctx.rotate(st.wheelA); put('whl' + (st.gold ? 'g' : ''), 0, 0, [-26, -26, 26, 26], c => V().wheelPic(c, 0, 0, 23, st.gold ? '#d8a43a' : '#7a5034'), 1.6); ctx.restore(); }
+      put('bar', T.bar + 20, 0, [-18, -66, 42, 2], c => TW.bar(c), 1.5);
+      // the banner on its mast, the ballista, the roof
+      A().flagCloth(-62, -360, 66, 40, '#c23a34', '#f0e2c0', t * (1 + Math.min(1.5, Math.abs(st.v) / 160)), ctx, 'star'); ctx.fillStyle = '#5a3a26'; ctx.fillRect(-66, -366, 4, 62); ctx.fillStyle = '#ffd76a'; circle(-64, -368, 4); ctx.fill();
+      const g = target(st), rec = st.recoil || 0; { const gx = g ? g.x - (st.tx + 54) : 400, gy = g ? (gyAt(g.x) - g.y) - (y - D[3] - 30) + aim(st) * 74 : -40, an = g ? Math.atan2(gy, gx) : -0.12; ctx.save(); ctx.translate(40, -D[3] - 2); put('bstand', 0, 0, [-20, -30, 22, 4], c => { A().wood(c, -4, -24, 8, 26, '#6d452b', 2, true); A().wood(c, -14, -4, 28, 6, '#6d452b', 3); }); ctx.translate(0, -26); ctx.rotate(an - towerA(st)); ctx.translate(-rec * 8, 0); put('bal', 0, 0, [-32, -12, 40, 10], c => TW.ballista(c), 1.6); put('bow', 16, 0, [-14, -40, 24, 40], c => TW.ballistaBow(c), 1.6); const pull = st.reload > 0 ? 0 : 1; ctx.strokeStyle = '#efe2c8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(14, -31); ctx.lineTo(14 - 28 * pull, 0); ctx.lineTo(14, 31); ctx.stroke(); if (pull) put('bolt', 10, -6, [-30, -10, 34, 10], c => TW.bolt(c), 1.6); ctx.restore(); }
+      const B0 = st.bridge; if (st.k === 3) { ctx.save(); ctx.translate(66, -D[3] + 4); ctx.rotate(-Math.PI / 2 * (1 - B0.open) + (B0.down ? 0.06 : 0)); put('bridge', 0, 0, [-6, -14, 134, 14], c => TW.bridge(c)); ctx.restore(); }
+      const an = K.lerp(-1.72, -0.03, ease(st.roof)); ctx.save(); ctx.translate(-64, -304); ctx.rotate(an + Math.sin(t * 2.4) * 0.008); put('roof', 0, 0, [-10, -46, 186, 40], c => TW.roof(c)); for (const [x, a] of st.stuck) { ctx.save(); ctx.translate(x, -14); ctx.rotate(a - 0.6); ctx.strokeStyle = '#1a0f0a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24); ctx.stroke(); ctx.strokeStyle = '#caa06a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#e8dcc0'; ctx.fillRect(-3, -28, 6, 8); ctx.restore(); } ctx.restore();
+      for (const f of st.fires) { const s = 0.62 + Math.min(1, f.t / 6) * 0.75 - (f.hit > 0 ? 0.25 : 0), X = f.x, Y = -D[f.lvl] + 1; shine(X, Y - 20, 66 * s, 0.6); A().flame(X, Y, s, t, f.x + f.lvl); Lumen.lamp(X, Y - 18, 130, '#ff9038', 0.85 + 0.1 * Math.sin(t * 13 + X)); if (f.t > S.burnT - 3 && Math.sin(t * 12) > 0) { ctx.fillStyle = '#ff5a3a'; ctx.beginPath(); ctx.moveTo(X, Y - 74); ctx.lineTo(X + 9, Y - 58); ctx.lineTo(X - 9, Y - 58); ctx.fill(); } }
+      if (st.mend > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = st.mend * 0.7; for (let i = 0; i < Math.min(6, st.hits); i++) put('hide' + i, 74, -62 - i * 44, [-12, -30, 16, 32], c => V().tower.hide(c, i), 1.6); ctx.restore(); }
     }
-    return out;
+    ctx.restore();
   }
+  function lantern(x, y, t, i) { const r = Math.sin(t * 2.2 + i * 2) * 0.16; ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.strokeStyle = '#17181e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 10); ctx.stroke(); ctx.fillStyle = '#17181e'; rr(-6, 9, 12, 17, 2); ctx.fill(); ctx.fillStyle = '#ffd078'; rr(-4, 12, 8, 11, 1.5); ctx.fill(); ctx.fillStyle = '#fff3cc'; rr(-2, 14, 4, 7, 1.5); ctx.fill(); shine(0, 18, 34, 0.55); Lumen.lamp(0, 18, 116, '#ffb45c', 0.8 + 0.05 * Math.sin(t * 9 + i)); ctx.restore(); }
+  function pipDraw(st, t) {
+    const c = st.he, [x, y] = heroAt(st, 0), roll = st.state === 'roll' || st.state === 'fly', o = { s: 1.2, face: c.face, vx: c.vx * 0.9, rot: c.lvl > 0 ? towerA(st) : 0, mood: roll ? 'scared' : st.fires.length ? 'fierce' : '' };
+    if (c.knock > 0) { o.rot += Math.sin(c.knock * 9) * 0.3; o.mood = 'dizzy'; o.vx = 0; o.pose = 'crouch'; } else if (c.climb) { o.pose = 'climb'; o.vy = -80; o.air = true; } else if (c.duck) { o.pose = 'crouch'; o.sy = 0.66; o.sx = 1.18; o.vx = 0; } else if (st.roof > 0.2 && st.state === 'go') { o.pose = 'carry'; o.gaze = [0, -1]; o.vx = 0; o.mood = 'fierce'; } else if (st.state === 'fly') { o.pose = 'cheer'; o.air = true; o.mood = 'wow'; } else if (st.state === 'bridge' && G.players[0].input.act && c.lvl === 3) { o.pose = 'push'; o.face = 1; o.vx = 0; } else if (c.lvl === 0 && c.x > T.half) { const k = st.pull0 || 0; o.pose = 'pull'; o.face = -1; o.rot = 0.25 + k * 1.2; o.mood = 'fierce'; o.vx = 0; } else if (roll && Math.abs(c.vx) < 1) o.hands = [[-14, -26], [14, -26]];
+    else if (c.act > 0) o.hands = [[c.face * 15, -20 + Math.sin(c.act * 26) * 8], [c.face * 12, -14 + Math.sin(c.act * 26) * 8]];
+    Lens.hero(0, x, y, o); if (c.act > 0 && fireAt(st, c)) { ctx.save(); ctx.translate(x + c.face * 18, y - 24); ctx.rotate(c.face * (0.4 + Math.sin(c.act * 26) * 1.1)); ctx.scale(0.9, 0.9); put('hide2', 0, 8, [-12, -30, 16, 32], q => V().tower.hide(q, 2), 1.6); ctx.restore(); }
+    if (c.act > 0 && st.boards.length) { ctx.save(); ctx.translate(x + c.face * 14, y - 22); ctx.rotate(c.face * (-0.9 + (0.24 - c.act) * 9)); ctx.fillStyle = '#2a1a10'; ctx.fillRect(-2.5, -30, 5, 32); ctx.fillStyle = '#a4743f'; ctx.fillRect(-1.4, -29, 2.8, 30); A().poly(ctx, [[-9, -42], [9, -42], [9, -28], [-9, -28]], '#17181e'); A().poly(ctx, [[-7.6, -40.6], [7.6, -40.6], [7.6, -29.4], [-7.6, -29.4]], '#8a5a34'); ctx.restore(); }
+  }
+  function boDraw(st, t) {
+    const u = st.pu, [x, y] = heroAt(st, 1), o = { s: 1.2, face: 1, vx: st.v }; let X = x + 3;
+    if (u.up > 0) { o.pose = 'hang'; o.air = true; o.mood = 'wow'; o.vx = 0; ctx.strokeStyle = '#c9a268'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 40); ctx.lineTo(st.tx - 30, towerY(st) - 330); ctx.stroke(); }
+    else if (u.knock > 0) { o.rot = -1.2; o.mood = 'dizzy'; o.air = true; o.vx = 0; X -= 6; } else if (u.off < 0) { o.vx = 190; o.mood = 'fierce'; } else if (u.duck) { o.pose = 'crouch'; o.sy = 0.68; o.sx = 1.16; o.vx = 0; X += 6; }
+    else if (st.state === 'fly') { o.pose = 'hang'; o.rot = -1.1; o.air = true; o.mood = 'wow'; X += 8; } else if (st.state === 'roll') { o.hands = [[15, -26], [16, -20]]; o.rot = st.brake ? -0.72 : -0.38 + Math.sin(t * 16) * 0.08; o.mood = st.brake ? 'fierce' : 'scared'; o.vx = st.brake ? 0 : st.v; o.air = st.brake; }
+    else if (st.state === 'ditch') { const k = st.pull1 || 0; o.pose = 'push'; o.rot = 0.18 + k * 1.1; o.mood = 'fierce'; o.vx = k > 0 ? 160 : 0; X += k * 14; } else if (st.heave > 0) { o.pose = 'push'; o.rot = 0.42; o.mood = 'fierce'; X += 5; } else { const i = G.players[1].input; if (i.right) { o.pose = 'push'; o.rot = 0.14 + (st.strain || 0) * 0.14; if (st.strain > 0.6) o.mood = 'fierce'; if (Math.abs(st.v) < 12) o.vx = 90; } else if (i.left && st.state === 'go') { o.pose = 'pull'; o.rot = -0.24; o.vx = 0; o.mood = 'fierce'; } else o.hands = [[13, -22], [12, -17]]; }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; if (!u.up && st.fh == null) { ctx.beginPath(); ctx.ellipse(X, y + 2, 17, 3.6, 0, 0, TAU); ctx.fill(); } Lens.hero(1, X, y, o);
+  }
+  function movers(st, v, t) {
+    for (const r of st.rollers) { const y = gyAt(r.x) - r.r + 4; ctx.save(); ctx.translate(r.x, y); ctx.rotate(r.a); put(r.k, 0, 0, r.k === 'hay' ? [-42, -42, 42, 42] : [-20, -20, 20, 20], c => V().things[r.k](c), 1.5); ctx.restore(); if (r.k === 'hay') { for (let i = 0; i < 5; i++) { const a = r.a + i * 1.257; A().flame(r.x + Math.cos(a) * 24, y + Math.sin(a) * 24 + 6, 0.62, t, i); } shine(r.x, y, 110, 0.75); Lumen.lamp(r.x, y - 10, 210, '#ff8a34', 1); if (Math.random() < 0.4) A().fx(st, r.x + rnd(-10, 26), y - 20, (X, Y) => FX.smoke(X, Y, 1, 'rgba(60,48,52,0.55)', 12)); } }
+    for (const q of st.stones) { const u = L01(q.t / S.boulderT), y1 = gyAt(q.x) - 20, x = K.lerp(q.x0, q.x, u), y = K.lerp(q.y0, y1, u) - Math.sin(u * Math.PI) * 190, gy = gyAt(q.x) + 6; ctx.fillStyle = 'rgba(6,4,14,' + (0.2 + 0.45 * u) + ')'; ctx.beginPath(); ctx.ellipse(q.x, gy, S.boulderR * (1.15 - 0.4 * u), 9, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,' + (120 - 60 * u | 0) + ',70,' + (0.55 + 0.4 * Math.sin(t * 20)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.beginPath(); ctx.ellipse(q.x, gy, S.boulderR, 10, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.save(); ctx.translate(x, y); ctx.rotate(-t * 5); put('stoneS', 0, 0, [-26, -26, 26, 26], c => V().things.stone(c, 22, 5)); ctx.restore(); }
+    for (const a of st.arrows) { const x1 = a.fire ? st.tx + a.fx : a.x1, y1 = a.fire ? gyAt(st.tx) - T.deck[a.lvl] - (st.roof >= 1 ? 60 + T.top - T.deck[a.lvl] - 60 : 16) : a.y1, u = L01(a.t / a.T), at = q => [K.lerp(a.x0, x1, q), K.lerp(a.y0, y1, q) - (a.fire ? Math.sin(q * Math.PI) * 90 : 0)], [x, y] = at(u), [px, py] = at(Math.max(0, u - 0.09)), an = Math.atan2(y - py, x - px); if (a.lit && !a.in) { const g = ctx.createLinearGradient(px, py, x, y), [bx, by] = at(Math.max(0, u - 0.22)); g.addColorStop(0, 'rgba(255,140,50,0)'); g.addColorStop(1, 'rgba(255,200,110,0.85)'); ctx.strokeStyle = g; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(px, py); ctx.lineTo(x, y); ctx.stroke(); shine(x, y, 26, 0.8); Lumen.lamp(x, y, 90, '#ffa040', 0.8); } ctx.save(); ctx.translate(x, y); ctx.rotate(an); ctx.fillStyle = '#1a0f0a'; ctx.fillRect(-26, -1.6, 28, 3.2); ctx.fillStyle = '#d9b87e'; ctx.fillRect(-25, -0.8, 25, 1.6); ctx.fillStyle = '#efe6d2'; ctx.fillRect(-27, -3, 7, 6); ctx.fillStyle = '#cfd8e4'; ctx.beginPath(); ctx.moveTo(1, -3); ctx.lineTo(8, 0); ctx.lineTo(1, 3); ctx.fill(); ctx.restore(); }
+    for (const b of st.bolts) { const u = L01(b.t / b.T), x = K.lerp(b.x0, b.x1, u), y = K.lerp(b.y0, b.y1, u) - Math.sin(u * 3.14) * 16, an = Math.atan2(b.y1 - b.y0, b.x1 - b.x0) - 0.1 + u * 0.2; ctx.strokeStyle = 'rgba(255,240,210,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(an) * 70, y - Math.sin(an) * 70); ctx.lineTo(x, y); ctx.stroke(); ctx.save(); ctx.translate(x, y); ctx.rotate(an); put('bolt', 0, 0, [-30, -10, 34, 10], c => V().tower.bolt(c), 1.6); ctx.restore(); }
+    if (st.giant) { const g = st.giant, y = (g.x > LIP ? gyAt(LIP - 6) - 74 + (g.y || 0) : gyAt(g.x) - 74); if (!g.wet || g.y < 190) { ctx.fillStyle = 'rgba(4,4,14,0.4)'; if (!(g.x > LIP)) { ctx.beginPath(); ctx.ellipse(g.x, y + 78, 76, 10, 0, 0, TAU); ctx.fill(); } ctx.save(); ctx.translate(g.x, y); ctx.rotate(g.a); put('giant', 0, 0, [-88, -88, 88, 88], c => { V().things.stone(c, 80, 11); c.fillStyle = '#12141d'; for (const q of [-26, 24]) { c.beginPath(); c.ellipse(q, -14, 13, 17, 0, 0, TAU); c.fill(); } c.beginPath(); c.moveTo(-34, 24); c.quadraticCurveTo(0, 12, 34, 24); c.quadraticCurveTo(0, 48, -34, 24); c.fill(); c.strokeStyle = 'rgba(230,236,255,0.25)'; c.lineWidth = 2; for (const q of [-26, 24]) { c.beginPath(); c.arc(q, -14, 15, 0.4, 2.2); c.stroke(); } }, 1.3); ctx.restore(); if (!(g.x > LIP) && Math.random() < 0.7) A().fx(st, g.x - 30, y + 76, (X, Y) => FX.dust(X, Y, -1, 3, 'rgba(150,140,140,0.6)')); } }
+  }
+  function spoutsDraw(st, v, t) {
+    for (const it of st.items) { if (it.kind !== 'spout' || it.x < v.x - 40 || it.x > v.x + v.w + 40) continue; const y0 = V().FL - 262 + 34, over = Math.abs(it.x - st.tx) < T.half + 34, y1 = over ? gyAt(st.tx) - (st.roof > 0.8 ? T.top + 16 : T.deck[3]) : gyAt(it.x) + 6, warn = !it.on && it.p > S.spoutOn + S.spoutOff - 0.7;
+      if (it.on) { const u = L01(it.p / 0.24), end = K.lerp(y0, y1, u), w = 13 * L01((S.spoutOn - it.p) / 0.2), g = ctx.createLinearGradient(it.x - w, 0, it.x + w, 0); g.addColorStop(0, '#a98a52'); g.addColorStop(0.4, '#f6e8bd'); g.addColorStop(0.75, '#e8d294'); g.addColorStop(1, '#9a7a44'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(it.x - 6, y0); for (let q = 0; q <= 8; q++) ctx.lineTo(it.x - w - Math.sin(t * 14 + q) * 2, K.lerp(y0, end, q / 8)); for (let q = 8; q >= 0; q--) ctx.lineTo(it.x + w + Math.sin(t * 13 + q * 1.4) * 2, K.lerp(y0, end, q / 8)); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,0.6)'; for (let q = 0; q < 6; q++) { const yy = y0 + ((t * 420 + q * 60) % Math.max(20, end - y0)); ctx.beginPath(); ctx.ellipse(it.x - 3 + (q % 3) * 4, yy, 2.4, 7, 0, 0, TAU); ctx.fill(); } if (u >= 1 && Math.random() < 0.8) A().fx(st, it.x, end, (X, Y) => { FX.splash(X, Y, 0.35, '#f0dfae'); FX.smoke(X, Y - 6, 1, 'rgba(255,248,230,0.4)', 14); }); }
+      else if (warn) { for (let q = 0; q < 3; q++) { ctx.fillStyle = '#f0dfae'; circle(it.x - 5 + q * 5, y0 + ((t * 160 + q * 20) % 40), 2.6); ctx.fill(); } if (Math.random() < 0.3) A().fx(st, it.x, y0, (X, Y) => FX.smoke(X, Y, 1, 'rgba(255,248,230,0.5)', 10)); } }
+  }
+  function boardersDraw(st, t) { for (const b of st.boards) { let x, y, o = { t, seed: 4, face: b.x < 0 ? 1 : -1, hat: 'kettle', beard: b.side > 0 ? '#8a5a2c' : null }; if (b.st === 'in') { const u = L01(b.t / 0.62), [x1, y1] = spot(st, b.x, T.deck[3]), x0 = b.sx, y0 = V().FL - 262; x = K.lerp(x0, x1, u); y = K.lerp(y0, y1, u) - Math.sin(u * 3.14) * 90; o.pose = 'cheer'; o.mood = 'grim'; o.face = Math.sign(x1 - x0) || 1; } else if (b.st === 'work') { [x, y] = spot(st, b.x, T.deck[3]); o.pose = 'hammer'; o.face = b.x < 0 ? -1 : 1; } else { [x, y] = spot(st, b.x, T.deck[3]); y += b.y || 0; o.pose = b.laugh ? 'cheer' : 'panic'; o.mood = b.laugh ? 'happy' : 'dizzy'; o.rot = b.laugh ? 0 : b.t * 9 * Math.sign(b.vx); } A().guard(x, y, o); } }
+  function bitsDraw(st, t) {
+    for (const b of st.bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = Math.min(1, (b.k === 'guard' ? 2.6 : 5) - b.t); if (b.k === 'guard') { ctx.restore(); A().guard(b.x, b.y, { t, seed: b.seed, pose: 'panic', mood: 'dizzy', rot: b.a, hat: b.seed % 2 ? 'kettle' : 'hood' }); continue; } ctx.rotate(b.a); if (b.k === 'beam') { const w = b.s; put('bb' + b.seed, 0, 0, [-32, -6, 32, 6], c => A().wood(c, -30, -4.4, 60, 8.8, ['#8a5c38', '#6d452b', '#a06c42'][b.seed % 3], b.seed), 1); } else if (b.k === 'stone') { ctx.scale(b.s / 14, b.s / 14); put('bs' + b.seed, 0, 0, [-18, -18, 18, 18], c => V().things.stone(c, 14, b.seed + 3), 1.2); } else if (b.k === 'hide') put('hide' + b.seed % 6, 0, 0, [-12, -30, 16, 32], c => V().tower.hide(c, b.seed % 6), 1.6); else if (b.k === 'log') put('log', 0, 10, [-16, -28, 16, 6], c => V().things.log(c)); ctx.restore(); }
+  }
+  function sight(st, t) { // where the ballista points: a dashed arc, bright on the mark
+    const g = target(st); if (!g || st.he.lvl !== 3 || st.he.climb || st.state !== 'go' || st.volley) return; const [x0, y0] = spot(st, T.ball + 40, T.deck[3] + 32), a = aim(st), on = onMark(st) && st.reload <= 0, x1 = g.x, ym = gyAt(g.x) - g.y, y1 = ym + a * 74; ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([2, 13]); ctx.lineDashOffset = -t * 60; ctx.lineWidth = on ? 5 : 3.4; ctx.strokeStyle = on ? '#ffe9a0' : 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - 24, x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    const r = 25 + Math.sin(t * 5) * 1.5; ctx.strokeStyle = 'rgba(20,10,10,0.6)'; ctx.lineWidth = 7; circle(x1, ym, r); ctx.stroke(); ctx.strokeStyle = on ? '#ffe9a0' : '#ff6a4a'; ctx.lineWidth = 3.6; circle(x1, ym, r); ctx.stroke(); for (let i = 0; i < 4; i++) { const q = i * TAU / 4 + t; ctx.beginPath(); ctx.moveTo(x1 + Math.cos(q) * (r - 7), ym + Math.sin(q) * (r - 7)); ctx.lineTo(x1 + Math.cos(q) * (r + 8), ym + Math.sin(q) * (r + 8)); ctx.stroke(); } ctx.fillStyle = on ? '#ffe9a0' : '#ffffff'; circle(x1, y1, on ? 8 : 6); ctx.fill(); ctx.restore();
+  }
+  function gate(st, v, t) {
+    if (v.x + v.w < GATE - 60) return; const art = V(), top = art.FL - WALK, i0 = Math.floor((Math.max(v.x, GATE - 40)) / 320), i1 = Math.floor(Math.min(v.x + v.w, END + 60) / 320);
+    // behind the walk: towers of the inner castle, merlons, banners, torches
+    for (let i = i0; i <= i1; i++) put('gmer' + i, 0, 0, [i * 320, top - 46, i * 320 + 320.7, top + 6], c => { const Ar = A(); c.save(); c.beginPath(); c.rect(GATE + 30, top - 60, END - GATE - 40, 80); c.clip(); for (let x = Math.floor(i * 320 / 46) * 46 - 46; x < i * 320 + 360; x += 46) { Ar.stone(c, x, top - 34, 30, 36, '#444b63', x, { row: 17, stain: 0 }); c.fillStyle = '#7a829c'; c.fillRect(x - 1, top - 36, 32, 3); } Ar.stone(c, GATE - 10, top - 13, END - GATE + 60, 16, '#3f465e', 3, { row: 15 }); c.restore(); });
+    for (let x = GATE + 120; x < END; x += 230) { if (hole(x)) continue; ctx.fillStyle = '#15161c'; ctx.fillRect(x - 2, top - 84, 4, 84); shine(x, top - 90, 66, 0.5); A().flame(x, top - 82, 0.62, t, x); Lumen.lamp(x, top - 90, 170, '#ffa650', 0.75); }
+    for (let i = i0; i <= i1; i++) put('gate' + i, 0, 0, [i * 320, top - 12, i * 320 + 320.7, top + 430], c => art.gate(c, i * 320, i * 320 + 320, GATE, END + 30, HOLES), 1.15);
+    for (const [a, b] of HOLES) { const m = (a + b) / 2; put('cart', m, top + 176, [-70, -50, 70, 30], c => { V().things.rick(c); A().wood(c, -58, 0, 116, 12, '#6d452b', 4); }); }
+    // the flagpole at the end, where the baron's cloak will catch
+    ctx.fillStyle = '#3a2a20'; ctx.save(); ctx.translate(END + 24, top + 34); ctx.rotate(-0.42); ctx.fillRect(0, -3, 66, 6); ctx.fillStyle = '#ffd76a'; circle(67, 0, 5); ctx.fill(); ctx.restore(); const fall = st.state === 'end' && st.sT > 1; ctx.fillStyle = '#5a3a26'; ctx.fillRect(END - 6, top - 190, 5, 192); ctx.fillStyle = '#ffd76a'; circle(END - 3.5, top - 192, 5); ctx.fill(); if (fall) A().flagCloth(END - 1, top - 188, 96, 60, '#c23a34', '#f0e2c0', t, ctx, 'star'); else A().flagCloth(END - 1, top - 188, 96, 60, '#26232e', '#d8a43a', t, ctx, 'boar');
+    if (st.state !== 'dash' && st.state !== 'end' && st.state !== 'drop' || st.state === 'drop' && !st.bridge.down) for (let i = 0; i < 4; i++) A().guard(GATE + 34 + i * 38, top, { t, seed: i, face: -1, pose: st.state === 'bridge' ? (i % 2 ? 'panic' : 'wave') : 'stand', beard: i === 2 ? '#8a5a2c' : null });
+    const D = st.dash; if (D) {
+      for (const it of st.items) if (it.lvl === 8 && !it.done) shieldAt(st, it, t);
+      for (const r of D.rol) { ctx.save(); ctx.translate(r.x, top - 14 - r.y); ctx.rotate(r.a); put('cabbage', 0, 0, [-18, -18, 18, 18], c => { for (const [q, col] of [[16, '#1f3a18'], [15, '#5a8a36'], [11, '#86b84c'], [6, '#b8d977']]) { c.fillStyle = col; Brush.clump(c, 0, 0, q, 7); c.fill(); } c.strokeStyle = 'rgba(240,255,210,0.6)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(i) * 8, Math.sin(i) * 8, Math.cos(i * 1.05) * 14, Math.sin(i * 1.05) * 14); c.stroke(); } }, 1.8); ctx.restore(); }
+      const b = D.b, run = b.v > 0 && st.state === 'dash'; A().baron(b.x, top - b.y - (b.hang ? -60 : 0), { t, s: 1.05, face: st.state === 'end' && !st.off ? -1 : 1, pose: b.hang ? 'hang' : run ? 'run' : st.off ? 'hang' : 'fist', trophy: st.state === 'dash', mood: b.hang || run ? 'scared' : 'grim', rot: b.hang ? Math.sin(t * 3) * 0.12 : 0 });
+      D.r.forEach((a, id) => { if (a.back > 0) return; const end = st.state === 'end', o = { s: 1.24, face: a.face, vx: a.vx, vy: -a.vy, air: !a.g, mood: a.trip > 0 ? 'dizzy' : end ? 'happy' : 'fierce', rot: a.trip > 0 ? 1.1 * a.face : 0 }; if (end) { o.pose = 'cheer'; o.hands = st.fin && st.fin.u >= 1 ? (id ? [[-15, -38], [-10, -42]] : [[15, -38], [10, -42]]) : null; if (!o.hands) delete o.hands; } ctx.fillStyle = 'rgba(0,0,0,0.35)'; if (a.y > -5 && !hole(a.x)) { ctx.beginPath(); ctx.ellipse(a.x, top + 1, 16, 3.4, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = a.inv > 0 && Math.floor(t * 16) % 2 ? 0.5 : 1; Lens.hero(id, a.x, top - Math.max(a.y, -200), o); ctx.globalAlpha = 1; });
+      if (st.fin) { const F = st.fin; shine(F.x, top - F.y - 26, 70, 0.4); put('trophy', F.x, top - F.y, [-34, -60, 34, 6], c => A().trophy(c, 0, 0, 1.1), 2); Lumen.lamp(F.x, top - F.y - 30, 170, '#ffe0a0', 0.9); }
+    }
+  }
+  function frontLayer(st) { Lens.layer(1.4, st.camX, st.camY, v => { const w = 980; for (let i = Math.floor((v.x - 330) / w); i * w < v.x + v.w; i++) { const x = i * w + 380 + (i * 137) % 260, wx = (x - 330) / 1.4 + 330; if (i < 0 || wx > LIP - 500 && wx < BANK + 300 || wx > GATE - 260) continue; const [a, b, m] = zone(wx), k = m < 0.5 ? a : b, dy = -h(wx) + 26; put('fr' + k + (i % 2), x, dy + 6, [0, 280, 330, 700], c => V().front(c, 0, 330, k), 0.7); } }, 1); }
 
-  /* ---------- drawing ---------- */
   function draw(st) {
-    const t = st.clock, cx = st.cx;
-    K.sky(cx, t, { grey: st.k === 3 ? 0.25 : st.k === 2 ? 0.15 : 0 });
-    K.hills(cx, { base: 320, castle: false, dim: 0.1 });
-    drawCastle(st, t);
-    drawGround(st, t);
-    for (const it of st.items) { const sx = it.x - cx; if (sx < -120 || sx > W + 120) continue; drawItem(st, it, sx, t); }
-    for (const b of st.boulders) drawShadow(st, b, t);
-    drawTower(st, t);
-    for (const b of st.barrels) drawBarrel(st, b, t);
-    for (const b of st.boulders) drawBoulder(st, b, t);
-    drawPusher(st, t);
-    if (st.pu2) drawClimber(st, st.pu2, st.push, t);
-    drawClimber(st, st.he, st.tw, t);
-    drawVolley(st, t);
-    K.drawParts(st, 0);
+    const t = st.clock; Lens.flow(st.camX, st.camY); Lens.layer(1, st.camX, st.camY, v => {
+      moat(st, v, t); road(st, v); behind(st, v, t); if (st.state !== 'smash') { tower(st, t, 0); if (!st.dash) { if (st.he.lvl > 0 || st.he.climb) pipDraw(st, t); } boardersDraw(st, t); tower(st, t, 1); if (!st.dash) { if (st.he.lvl === 0 && !st.he.climb) { const [px, py] = heroAt(st, 0); ctx.strokeStyle = '#c9a268'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px - 10, py - 22); ctx.lineTo(st.tx + 74, gyAt(st.tx) - 34); ctx.stroke(); pipDraw(st, t); } boDraw(st, t); } }
+      else for (const id of [0, 1]) Lens.hero(id, st.tx - 70 + id * 130, gyAt(st.tx - 70 + id * 130), { s: 1.2, mood: 'dizzy', pose: 'sit', face: id ? -1 : 1 });
+      arches(st, v, t); spoutsDraw(st, v, t); oilFire(st, v, t); movers(st, v, t); gate(st, v, t); bitsDraw(st, t); sight(st, t);
+      const g = st.tx - 130, y = gyAt(st.tx) - 200; Lumen.lamp(st.tx + 20, y + 60, 300, '#ffcf9a', 0.24);
+    }); frontLayer(st);
+    if (st.state === 'roll' && st.v > 200) { ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 13; i++) { const q = (i * 0.618) % 1, x = 1100 - ((t * (1100 + q * 700) + i * 233) % 1500), y = 40 + ((i * 71) % 420), k = L01((st.v - 200) / 90) * (0.1 + q * 0.12); ctx.strokeStyle = 'rgba(214,236,255,' + k.toFixed(3) + ')'; ctx.lineWidth = 1 + q * 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 90 + q * 130, y - (90 + q * 130) * 0.3); ctx.stroke(); } ctx.restore(); } for (const g of st.items) if (g.kind === 'target' && g.jolt > 0) g.jolt = Math.max(0, g.jolt - 0.05); st.recoil = Math.max(0, (st.recoil || 0) - 0.08); if (st.hurtT > 0) st.hurtT -= 1 / 60; if (st.mend > 0) st.mend = Math.max(0, st.mend - 0.02);
   }
-  let wallPat = null;
-  function drawCastle(st, t) {
-    // the baron's wall grows from a far silhouette to the right edge as the tower nears it (the last stretch)
-    const prog = st.last ? clamp((st.tx) / st.len, 0, 1) : 0.15 + st.k * 0.1 + clamp(st.tx / st.len, 0, 1) * 0.1;
-    const wx = st.last ? st.items.find(it => it.kind === 'wall').x - st.cx : W - 160 + (1 - prog) * 120;
-    const top = K.lerp(250, 40, prog), base = st.last ? groundY(st, st.items.find(it => it.kind === 'wall').x) : 330;
-    ctx.fillStyle = st.last ? K.COL.stone : 'rgba(110,108,100,0.7)';
-    ctx.fillRect(wx, top, W + 200, base - top + 20);
-    // the wall face: courses of stone, a lit left edge, a darker foot
-    {
-      const sh = Math.max(14, (base - top) / 9), ink = st.last ? 'rgba(80,78,70,0.55)' : 'rgba(70,68,60,0.35)';
-      if (st.last) {
-        // (art pass) real coursed stone with chips, cracks and moss, from a cached tile (RICH.stone), anchored to the wall
-        if (!wallPat) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 176; const c = cv.getContext('2d'); RICH.stone(c, 0, 0, 192, 176, { col: K.COL.stone, course: 22, len: 48, seed: 37, edge: false, mortar: '#7a786e' }); wallPat = ctx.createPattern(cv, 'repeat'); }
-        ctx.save(); ctx.translate(Math.round(wx), Math.round(top)); ctx.fillStyle = wallPat; ctx.fillRect(0, 0, W + 200, base - top + 20); ctx.restore();
-      } else {
-        ctx.fillStyle = ink;
-        for (let y = top + sh, r = 0; y < base; y += sh, r++) { ctx.fillRect(wx, y, W + 200, 1.2); for (let x = wx + (r % 2) * sh; x < W + 40; x += sh * 2) ctx.fillRect(x, y - sh, 1.2, sh); }
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(wx, top, 4, base - top + 20);
-      const fg = ctx.createLinearGradient(0, base - 60, 0, base + 20); fg.addColorStop(0, 'rgba(40,40,50,0)'); fg.addColorStop(1, 'rgba(40,40,50,0.25)'); ctx.fillStyle = fg; ctx.fillRect(wx, base - 60, W + 200, 80);
-      // ivy on the old stones
-      ctx.fillStyle = st.last ? 'rgba(62,138,52,0.75)' : 'rgba(62,110,60,0.45)';
-      for (let k = 0; k < 4; k++) { const ix = wx + 40 + k * 130; for (let q = 0; q < 6; q++) { circ(ix + Math.sin(q * 1.7 + k) * 8, base - 6 - q * 12, 6 - q * 0.6); ctx.fill(); } }
-    }
-    ctx.fillStyle = st.last ? K.COL.stoneDark : 'rgba(90,88,80,0.7)';
-    if (st.last) for (let k = 0; k < 14; k++) K.stoneBlock(wx + k * 32, top - 18, 20, 18, { col: K.COL.stoneDark });
-    else for (let k = 0; k < 14; k++) ctx.fillRect(wx + k * 32, top - 18, 20, 18);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; for (let k = 0; k < 14; k++) ctx.fillRect(wx + k * 32, top - 18, 20, 3);
-    ctx.fillStyle = 'rgba(40,38,34,0.35)'; ctx.fillRect(wx, top, W + 200, 4);
-    // the defenders: helmets and arms over the wall; they stand up for a volley
-    const up = st.volley ? clamp(st.volley.t / 0.4, 0, 1) : 0;
-    for (let k = 0; k < 8; k++) {
-      const hx = wx + 14 + k * 32 + 6, hy = top - 18 - up * 14 + Math.sin(t * 3 + k) * 1.5;
-      ctx.fillStyle = '#8a8a96'; ctx.beginPath(); ctx.arc(hx, hy, 8, Math.PI, TAU); ctx.fill(); ctx.fillRect(hx - 9, hy - 1, 18, 3);
-      if (up > 0.5) { ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx - 6, hy + 6, 9, -1.2, 1.2); ctx.stroke(); }
-      else if ((k + Math.floor(t * 0.7)) % 3 === 0) { ctx.fillStyle = '#f2c8a0'; ctx.fillRect(hx + 6, hy - 6 - Math.abs(Math.sin(t * 6 + k)) * 6, 4, 8); }
-    }
-    // the catapult arm on the wall (winds back when a boulder is coming)
-    const wind = st.boulders.some(b => b.t < 0.5) ? 1 : 0;
-    ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(wx + 150, top - 18); ctx.lineTo(wx + 150 + Math.cos(-1.2 - wind * 1.2) * 60, top - 18 + Math.sin(-1.2 - wind * 1.2) * 60); ctx.stroke();
-    K.heraldShield(wx + 80, top + 30, 14, { col: '#5a1a6a', charge: 'tower', chargeCol: '#c8c0b0' });
-    if (st.last) {
-      // the gatehouse spouts and the baron
-      for (const it of st.items) if (it.kind === 'spout') { const sx = it.x - st.cx; ctx.fillStyle = '#4a4a50'; ctx.fillRect(sx - 10, top + 10, 20, 12); }
-    }
-  }
-  function drawGround(st, t) {
-    const cx = st.cx, grass = st.k === 2 ? '#7a8a4a' : K.COL.grass;
-    ctx.fillStyle = grass;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = -10; x <= W + 10; x += 20) ctx.lineTo(x, groundY(st, cx + x) - 6);
-    ctx.lineTo(W + 10, H); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = tint(grass, 0.3); ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = -10; x <= W + 10; x += 20) { const y = groundY(st, cx + x) - 5; x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-    ctx.stroke();
-    ctx.fillStyle = shade(grass, 0.18);
-    for (let k = 0; k < 26; k++) { const x = ((k * 43 - cx) % (W + 60) + W + 60) % (W + 60) - 30, y = groundY(st, cx + x) - 6; ctx.beginPath(); ctx.moveTo(x - 5, y + 2); ctx.lineTo(x - 2, y - 6); ctx.lineTo(x, y); ctx.lineTo(x + 3, y - 7); ctx.lineTo(x + 5, y + 2); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = K.COL.dirt;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = -10; x <= W + 10; x += 20) ctx.lineTo(x, groundY(st, cx + x));
-    ctx.lineTo(W + 10, H); ctx.closePath(); ctx.fill();
-    // (art pass) the track's dirt (grains, strata, pebbles, hoof prints, straw) in the ground's shape, scrolling with it
-    { let y0 = H; for (let x = -10; x <= W + 10; x += 40) y0 = Math.min(y0, groundY(st, cx + x)); y0 = Math.floor(y0 / 20) * 20 - 20;
-      ctx.save(); ctx.clip(); K.ground(cx, y0, H - y0, { key: 'siege' + st.k }); ctx.restore(); }
-    // a darker band deeper down, wheel ruts, pebbles
-    ctx.fillStyle = 'rgba(100,70,30,0.18)';
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = -10; x <= W + 10; x += 20) ctx.lineTo(x, groundY(st, cx + x) + 40);
-    ctx.lineTo(W + 10, H); ctx.closePath(); ctx.fill();
-    // the tower's wheel ruts, following the slope: a dark groove with a lit lower lip
-    for (const ry of [18, 44]) for (const [dy, col, lw] of [[0, 'rgba(110,80,40,0.35)', 4], [2.6, 'rgba(255,240,200,0.3)', 1.2]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let x = -10; x <= W + 10; x += 20) { const y = groundY(st, cx + x) + ry + dy; x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
-    }
-    // the last chock
-    const chx = st.chockX + T.wheel[0] - 28 - cx;
-    if (chx > -20 && chx < W) { const y = groundY(st, st.chockX + T.wheel[0] - 28); chock(chx, y); }
-  }
-  // (art pass) small painted props, each painted once (RICH.pic)
-  function chock(x, y) {
-    RICH.pic('w37chock', 24, 18, c => {
-      c.translate(12, 16); RICH.shadow(c, 2, 0, 12, 2, 0.2);
-      c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.lineTo(10, -14); c.closePath(); c.save(); c.clip(); RICH.wood(c, -10, -14, 20, 14, { col: '#5e3a1c', vert: true, bw: 7, seed: 4, edge: false }); c.restore();
-      c.strokeStyle = 'rgba(255,220,170,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-9, -0.5); c.lineTo(10, -13.5); c.stroke();
-      c.strokeStyle = '#2a1608'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.lineTo(10, -14); c.closePath(); c.stroke();
-    }, x - 12, y - 16);
-  }
-  function drawItem(st, it, sx, t) {
-    const y = groundY(st, it.x);
-    if (it.kind === 'shield' && !it.done) {
-      if (it.lvl === 0) { ctx.save(); ctx.translate(sx, y - 6); ctx.rotate(-1.2); K.heraldShield(0, 0, 11, { col: K.BANNER[Math.floor(it.x) % 7], charge: 'star' }); ctx.restore(); }
-      else {
-        // hung on a post of the outer works at the deck's height
-        const sy = SCR.gy - T.deck[it.lvl] - 26 - (height(st, it.x) - height(st, st.tx));
-        K.post(sx + 8, y, 6, y - sy + 6, { col: '#5e3a1c' });
-        K.heraldShield(sx, sy, 12, { col: K.BANNER[Math.floor(it.x) % 7], charge: 'star', rot: Math.sin(t * 2 + it.x) * 0.1 });
-      }
-    } else if (it.kind === 'rut' && !it.done) RICH.pic('w37rut', 44, 22, c => {
-      // a deep rut: a dark trough with wet mud, a broken lip of turf thrown up behind it
-      c.translate(20, 10);
-      c.fillStyle = '#7a5a34'; c.beginPath(); c.ellipse(0, 2, 20, 8, 0, 0, TAU); c.fill();
-      c.fillStyle = '#4a3018'; c.beginPath(); c.ellipse(0, 2.5, 17, 6, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(140,170,200,0.35)'; c.beginPath(); c.ellipse(-2, 4, 9, 2, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(255,240,200,0.35)'; c.beginPath(); c.ellipse(0, 8, 17, 1.4, 0, 0, Math.PI); c.fill();
-      c.fillStyle = '#8a6a40'; c.beginPath(); c.moveTo(8, 0); c.lineTo(10, -8); c.lineTo(16, -9); c.lineTo(21, -6); c.lineTo(20, 0); c.closePath(); c.fill();
-      c.fillStyle = '#5ea83e'; c.fillRect(10, -10, 9, 2.5); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(10, -8, 2, 6);
-      c.strokeStyle = '#4a3018'; c.lineWidth = 1; c.beginPath(); c.moveTo(8, 0); c.lineTo(10, -8); c.lineTo(16, -9); c.lineTo(21, -6); c.lineTo(20, 0); c.stroke();
-    }, sx - 20, y - 10);
-    else if (it.kind === 'stone' && !it.done) { RICH.pebble(ctx, sx, y - 6, 11, '#8a8880', 77); RICH.pebble(ctx, sx + 11, y - 1, 3, '#a09e96', 78); }
-    else if (it.kind === 'mud') {
-      const mw = Math.round(it.len);
-      RICH.pic('w37mud|' + mw, mw + 10, 32, c => {
-        // a sticky mud wallow: a raised rim, dark wet mud, wheel and boot marks, puddles with a glint
-        c.translate(5, 8);
-        c.fillStyle = '#7a5a34'; c.beginPath(); c.ellipse(mw / 2, 6, mw / 2 + 4, 14, 0, 0, TAU); c.fill();
-        c.fillStyle = '#5a3a1e'; c.beginPath(); c.ellipse(mw / 2, 6, mw / 2, 12, 0, 0, TAU); c.fill();
-        c.fillStyle = 'rgba(30,16,4,0.35)'; c.beginPath(); c.ellipse(mw / 2, 3, mw / 2 - 6, 5, 0, Math.PI, TAU); c.fill();
-        c.strokeStyle = 'rgba(30,16,4,0.45)'; c.lineWidth = 1.4; for (let k = 0; k < mw / 26; k++) { c.beginPath(); c.ellipse(12 + k * 26, 6 + (k % 3) * 3, 4, 2.5, 0, Math.PI * 0.1, Math.PI * 1.9); c.stroke(); }
-        c.fillStyle = 'rgba(160,190,210,0.4)'; for (let k = 0; k < 3; k++) { c.beginPath(); c.ellipse(mw * (0.25 + k * 0.25), 10 - (k % 2) * 4, 12, 2.4, 0, 0, TAU); c.fill(); }
-        c.fillStyle = 'rgba(255,255,255,0.45)'; for (let k = 0; k < 3; k++) c.fillRect(mw * (0.25 + k * 0.25) - 6, 9.5 - (k % 2) * 4, 5, 1);
-      }, sx - 5, y - 8);
-      if (!it.done) text('MUD: both push', sx + it.len / 2, y + 30, 12, '#ffffff', 'center', 'body');
-    }
-    else if (it.kind === 'trench') {
-      RICH.pic('w37trench', 44, 42, c => {
-        // the trench: dark earth walls with strata and roots, a muddy bottom, crumbled edges
-        c.fillStyle = '#3a2614'; c.fillRect(2, 0, 40, 40);
-        const g = c.createLinearGradient(0, 0, 0, 40); g.addColorStop(0, 'rgba(120,80,40,0.45)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,5,0,0.4)'); c.fillStyle = g; c.fillRect(2, 0, 40, 40);
-        c.fillStyle = 'rgba(90,60,30,0.6)'; c.fillRect(2, 0, 6, 40); c.fillStyle = 'rgba(20,10,0,0.4)'; c.fillRect(36, 0, 6, 40);
-        c.strokeStyle = 'rgba(140,100,60,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(4, 4); c.lineTo(9, 12); c.lineTo(7, 18); c.moveTo(38, 6); c.lineTo(34, 14); c.stroke();
-        c.fillStyle = '#4a3a2a'; c.fillRect(2, 34, 40, 6); c.fillStyle = 'rgba(140,170,200,0.35)'; c.fillRect(10, 35, 20, 1.5);
-        c.fillStyle = '#8a6a40'; for (const [px, py] of [[1, 0], [6, 1], [36, 0], [40, 1.5]]) { c.beginPath(); c.arc(px, py, 2.5, 0, Math.PI * 2); c.fill(); }
-      }, sx - 2, y - 2);
-      for (let k = 0; k < Math.min(2, st.planks) && !it.done; k++) K.timber(sx - 8, y - 6 + k * 3, 56, 6, {});
-      if (it.done) K.timber(sx - 8, y - 6, 56, 6, {});
-    } else if (it.kind === 'spout') {
-      const top = 60;
-      if (it.on) { const g = ctx.createLinearGradient(sx - 14, 0, sx + 14, 0); g.addColorStop(0, 'rgba(240,230,200,0.6)'); g.addColorStop(0.5, '#f6ecd0'); g.addColorStop(1, 'rgba(240,230,200,0.6)'); ctx.fillStyle = g; ctx.fillRect(sx - 12, top, 24, y - top); for (let k = 0; k < 4; k++) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(sx + Math.sin(t * 9 + k) * 18, y - 10 - k * 6, 6); ctx.fill(); } }
-      else { const warn = it.ph > S.spoutOn + S.spoutOff - 0.8; ctx.fillStyle = warn ? '#ffd23a' : 'rgba(240,230,200,0.5)'; for (let k = 0; k < 3; k++) { circ(sx, top + 14 + ((t * 80 + k * 20) % 60), 3); ctx.fill(); } text(warn ? '!' : '', sx, top + 90, 20, '#ffd23a', 'center', 'display'); }
-    }
-  }
-  function drawShadow(st, b, t) {
-    if (b.landed) return;
-    const u = clamp(b.t / S.boulderT, 0, 1), sx = b.x - st.cx, y = groundY(st, b.x);
-    ctx.fillStyle = 'rgba(20,10,30,' + (0.15 + u * 0.3) + ')'; ctx.beginPath(); ctx.ellipse(sx, y, S.boulderR * (0.5 + u * 0.5), 9, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,90,74,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.ellipse(sx, y, S.boulderR, 10, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  }
-  function drawBoulder(st, b, t) {
-    const u = clamp(b.t / S.boulderT, 0, 1), sx = b.x - st.cx, y = groundY(st, b.x);
-    if (b.landed) { const k = clamp((b.t - S.boulderT) / 1.2, 0, 1); ctx.globalAlpha = 1 - k; ctx.fillStyle = '#7a7870'; circ(sx, y - 20, 22); ctx.fill(); ctx.globalAlpha = 1; return; }
-    if (u < 0.35) return;
-    const by = K.lerp(-40, y - 22, (u - 0.35) / 0.65);
-    const bx = sx + (1 - u) * 160;
-    RICH.pic('w37boulder', 48, 48, c => {
-      // a catapult boulder: a rough-cut stone with facets, cracks, lichen and a hard lit edge
-      c.translate(24, 24);
-      c.beginPath(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU, r = 22 * (0.9 + RICH.r(5, k) * 0.12); k ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath();
-      c.save(); c.clip(); RICH.rock(c, -24, -24, 48, 48, { col: '#7a7870', seed: 37 });
-      c.fillStyle = 'rgba(40,38,34,0.4)'; c.beginPath(); c.arc(4, 6, 22, -0.3, Math.PI * 0.9); c.lineTo(0, 0); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(-8, -9, 8, 5, -0.5, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(150,170,90,0.55)'; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(-12 + RICH.r(6, k) * 10, -14 + RICH.r(7, k) * 12, 1.6 + RICH.r(8, k) * 1.6, 0, TAU); c.fill(); }
-      c.restore();
-      c.strokeStyle = '#3e3c38'; c.lineWidth = 2; c.stroke();
-    }, bx - 24, by - 24);
-  }
-  function drawBarrel(st, b, t) {
-    if (b.split && b.t > 0.2) return;
-    const sx = b.x - st.cx, y = groundY(st, b.x) - 16;
-    b.y = y;
-    ctx.save(); ctx.translate(sx, y); ctx.rotate(b.rot);
-    if (b.hay) { ctx.fillStyle = K.COL.hay; circ(0, 0, 18); ctx.fill(); ctx.fillStyle = '#ff7a2a'; for (let k = 0; k < 5; k++) { const a = k * TAU / 5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); ctx.lineTo(Math.cos(a + 0.3) * 26, Math.sin(a + 0.3) * 26); ctx.lineTo(Math.cos(a + 0.6) * 14, Math.sin(a + 0.6) * 14); ctx.fill(); } }
-    else RICH.pic('w37barrelend', 34, 34, c => {
-      // the barrel's end as it rolls: staves round a lid, an iron hoop with rivets, a bung, a lit rim
-      c.translate(17, 17);
-      c.fillStyle = '#3a2010'; c.beginPath(); c.arc(0, 0, 16.5, 0, TAU); c.fill();
-      c.fillStyle = '#6a6a74'; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(0, 0, 16, Math.PI * 1.05, Math.PI * 1.6); c.lineTo(0, 0); c.fill();
-      c.save(); c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.clip(); RICH.wood(c, -13, -13, 26, 26, { col: '#8a5a32', boards: 4, seed: 12, knots: 0.4, edge: false }); c.restore();
-      for (let k = 0; k < 8; k++) RICH.rivet(c, Math.cos(k * TAU / 8) * 14.5, Math.sin(k * TAU / 8) * 14.5, 0.9, '#8a8a96');
-      c.fillStyle = '#3a2010'; c.beginPath(); c.arc(5, 4, 2.4, 0, TAU); c.fill();
-      c.strokeStyle = '#3a2010'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.stroke();
-    }, -17, -17);
-    ctx.restore();
-  }
-  function drawTower(st, t) {
-    const x0 = scrX(st, 0), gy = SCR.gy, s = slopeAt(st, st.tx), ang = -Math.atan(s);
-    ctx.save(); ctx.translate(x0, gy); ctx.rotate(ang * 0.8); ctx.translate(-x0, -gy);
-    const L = x0 - T.half, Rr = x0 + T.half, gold = st.gold;
-    ctx.fillStyle = 'rgba(30,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(x0, gy + 2, T.half + 30, 8, 0, 0, TAU); ctx.fill();
-    // the frame: four corner posts (grain, a lit side), the decks, cross-braces
-    for (const px of [L, L + 8, Rr - 16, Rr - 8]) RICH.pic('w37towerpost' + ((px - L) % 16 ? 'b' : 'a'), 8, T.top - 18, c => {
-      // (art pass) a squared timber post: grain and knots, a lit side, a dark side, iron straps with bolts at each deck
-      RICH.wood(c, 0, 0, 8, T.top - 18, { col: '#7a4e2a', vert: true, bw: 8, seed: (px - L) % 16 ? 7 : 3, knots: 1.2, edge: false });
-      c.fillStyle = 'rgba(255,220,170,0.22)'; c.fillRect(0, 0, 2, T.top - 18); c.fillStyle = 'rgba(40,20,5,0.32)'; c.fillRect(6, 0, 2, T.top - 18);
-      for (const dy of [T.top - T.deck[1] - 6, T.top - T.deck[2] - 6, T.top - T.deck[3] - 6]) { c.fillStyle = '#4a4a54'; c.fillRect(0, dy, 8, 10); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, dy, 8, 1); }
-    }, px, gy - T.top);
-    ctx.fillStyle = '#3a2a1a'; for (let l = 1; l <= 3; l++) for (const px of [L + 4, L + 12, Rr - 12, Rr - 4]) { circ(px, gy - T.deck[l] + 4, 1.4); ctx.fill(); }
-    for (let l = 1; l <= 3; l++) {
-      const y = gy - T.deck[l];
-      for (const side of [0, 1]) {
-        if (st.burned[l + ':' + side]) { ctx.fillStyle = '#2a1a10'; ctx.fillRect(side ? x0 + 4 : L, y, T.half - 4, 4); for (let k = 0; k < 3; k++) { ctx.fillStyle = 'rgba(60,60,70,0.5)'; circ((side ? x0 + 30 : L + 30) + Math.sin(t * 2 + k) * 6, y - 20 - ((t * 20 + k * 12) % 40), 6); ctx.fill(); } }
-        else RICH.pic('w37deck' + side, T.half, 10, c => {
-          // a deck of planks seen edge-on: board ends, grain, nails, a dark joist under it
-          RICH.wood(c, 0, 0, T.half, 8, { col: K.COL.woodHi, boards: 1, seam: 21, seed: 30 + side, knots: 0.8, edge: false });
-          c.fillStyle = 'rgba(255,240,200,0.35)'; c.fillRect(0, 0, T.half, 1.2);
-          c.fillStyle = K.COL.woodDark; c.fillRect(0, 8, T.half, 2);
-        }, side ? x0 : L, y);
-      }
-    }
-    ctx.strokeStyle = 'rgba(94,58,28,0.8)'; ctx.lineWidth = 4;
-    for (let l = 0; l < 3; l++) { const y0 = gy - T.deck[l] - (l ? 0 : 18), y1 = gy - T.deck[l + 1] + 8; ctx.beginPath(); ctx.moveTo(L + 8, y0); ctx.lineTo(Rr - 8, y1); ctx.stroke(); }
-    // ladders (gone where a floor burned)
-    for (let l = 0; l < 3; l++) for (const side of [0, 1]) {
-      if (st.burned[(l + 1) + ':' + side]) continue;
-      const lx = x0 + T.lad[side], y0 = gy - T.deck[l] - (l ? 0 : 14), y1 = gy - T.deck[l + 1];
-      ctx.strokeStyle = '#c8a46a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx - 7, y0); ctx.lineTo(lx - 7, y1); ctx.moveTo(lx + 7, y0); ctx.lineTo(lx + 7, y1); ctx.stroke();
-      ctx.lineWidth = 2; for (let y = y1 + 8; y < y0; y += 12) { ctx.beginPath(); ctx.moveTo(lx - 7, y); ctx.lineTo(lx + 7, y); ctx.stroke(); }
-    }
-    // hide wall panels on the front (a boulder knocks one off)
-    for (let k = 0; k < S.panels; k++) {
-      if (k >= st.panels) continue;
-      const py = gy - T.deck[3] + 10 + k * 56;
-      RICH.pic('w37hide', 16, 52, c => {
-        // a wet ox-hide panel: shaded round, blotches, laced edges, scratches from the last volley
-        c.translate(1, 1);
-        RICH.rr(c, 0, 0, 14, 50, 4); const g = c.createLinearGradient(0, 0, 14, 0); g.addColorStop(0, '#d0aa6a'); g.addColorStop(0.5, '#b8945a'); g.addColorStop(1, '#8a6a3a'); c.fillStyle = g; c.fill();
-        c.save(); RICH.rr(c, 0, 0, 14, 50, 4); c.clip(); c.fillStyle = 'rgba(110,70,30,0.35)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(3 + RICH.r(41, k) * 8, 6 + RICH.r(42, k) * 38, 2 + RICH.r(43, k) * 2, 3 + RICH.r(44, k) * 3, 0, 0, TAU); c.fill(); } c.restore();
-        c.strokeStyle = '#7a5a2a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(4, 8); c.lineTo(10, 16); c.moveTo(4, 30); c.lineTo(10, 38); c.stroke();
-        c.strokeStyle = '#4a3010'; c.lineWidth = 1; c.setLineDash([2, 2.5]); c.beginPath(); c.moveTo(1.5, 4); c.lineTo(1.5, 46); c.stroke(); c.setLineDash([]);
-        c.strokeStyle = '#6a4a1a'; c.lineWidth = 1.2; RICH.rr(c, 0, 0, 14, 50, 4); c.stroke();
-      }, Rr - 7, py - 1);
-    }
-    // the winch on deck 2 and the chock lever on deck 1
-    RICH.pic('w37winch', 24, 24, c => {
-      // the winch: a timber frame, a rope drum with turns of rope, a crank handle
-      c.translate(2, 2);
-      RICH.wood(c, 0, 0, 20, 20, { col: '#5e3a1c', boards: 2, seed: 5, knots: 0.4 });
-      c.fillStyle = '#c8a46a'; c.beginPath(); c.arc(10, 6, 6, 0, TAU); c.fill(); c.strokeStyle = '#8a6a3a'; c.lineWidth = 1; c.beginPath(); for (let k = -4; k <= 4; k += 2) { c.moveTo(10 + k, 1); c.lineTo(10 + k + 1, 11); } c.stroke();
-      c.fillStyle = '#5a5a64'; c.beginPath(); c.arc(10, 6, 2, 0, TAU); c.fill(); c.strokeStyle = '#5a5a64'; c.lineWidth = 2; c.beginPath(); c.moveTo(10, 6); c.lineTo(17, 0); c.stroke(); c.fillStyle = '#3a2010'; c.fillRect(16, -2, 3, 4);
-    }, x0 + T.winch - 12, gy - T.deck[2] - 22);
-    if (st.bucketT > 0) { ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 + T.winch, gy - T.deck[2] - 14); ctx.lineTo(x0 + T.winch, gy - T.deck[2] + 10 + (1 - st.bucketT / S.winchT) * 80); ctx.stroke(); ctx.fillStyle = '#6a8ab0'; ctx.fillRect(x0 + T.winch - 6, gy - T.deck[2] + 10 + (1 - st.bucketT / S.winchT) * 80, 12, 10); }
-    ctx.fillStyle = '#3a2010'; ctx.fillRect(x0 + T.chock - 2, gy - T.deck[1] - 22, 4, 22); ctx.fillStyle = '#d8323a'; circ(x0 + T.chock, gy - T.deck[1] - 24, 4); ctx.fill();
-    // the drawbridge folded up at the front of the top deck (or down onto the wall)
-    const ob = st.bridge.open, bx = Rr, by = gy - T.deck[3];
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(-Math.PI / 2 * (1 - ob));
-    K.timber(0, -6, 92, 10, { dark: true }); ctx.restore();
-    // the roof panel (raised when held), arrows stuck in it
-    const ru = st.roof, ry = gy - T.top;
-    ctx.save(); ctx.translate(L - 10, ry + 14); ctx.rotate(-0.06 - ru * 0.3);
-    RICH.pic('w37roof' + (gold ? 'g' : ''), T.half * 2 + 70, 12, c => {
-      RICH.wood(c, 0, 0, T.half * 2 + 70, 12, { col: gold ? '#e8c060' : '#a8784a', boards: 2, r: 5, seed: 8, knots: 0.6 });
-      c.strokeStyle = '#6a4a2a'; c.lineWidth = 2; for (let k = 1; k < 6; k++) { c.beginPath(); c.moveTo(k * 30, 0); c.lineTo(k * 30, 12); c.stroke(); RICH.nail(c, k * 30 - 4, 3, 1); RICH.nail(c, k * 30 - 4, 9, 1); }
-    }, 0, -10);
-    for (let k = 0; k < st.roofArrows; k++) { const ax = 16 + (k * 37) % (T.half * 2 + 40); ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, -10); ctx.lineTo(ax + 6, -26); ctx.stroke(); ctx.fillStyle = '#f6ecd0'; ctx.fillRect(ax + 4, -30, 4, 6); }
-    ctx.restore();
-    ctx.fillStyle = '#7a4e2a'; ctx.fillRect(L - 2, ry + 10, 6, 30); ctx.fillRect(Rr - 4, ry + 10, 6, 30);
-    // wheels and the push bar
-    for (const wx of T.wheel) wheel(x0 + wx, gy - 18, 18, st.wheelA || 0, gold, st.jam && T.wheel[st.jam.w] === wx);
-    K.timber(x0 + T.bar - 4, gy - 52, 6, 40, { dark: true }); K.timber(x0 + T.bar - 4, gy - 52, L - (x0 + T.bar) + 10, 6, { dark: true });
-    ctx.fillStyle = '#8a8a96'; rr(x0 + T.bar - 6, gy - 50, 14, 22, 3); ctx.fill();
-    ctx.restore();
-    // fires on the decks
-    for (const f of st.fires) drawFire(st, f, t);
-  }
-  function wheel(x, y, r, a, gold, jam) {
-    ctx.fillStyle = '#4a4a54'; circ(x, y, r + 1); ctx.fill();
-    ctx.fillStyle = '#3a2010'; circ(x, y, r - 1); ctx.fill();
-    ctx.strokeStyle = 'rgba(220,220,230,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = gold ? '#ffd23a' : '#a0683a'; circ(x, y, r - 4); ctx.fill();
-    ctx.fillStyle = gold ? 'rgba(160,110,10,0.35)' : 'rgba(70,40,15,0.35)'; ctx.beginPath(); ctx.arc(x, y, r - 4, -0.3, Math.PI * 0.8); ctx.lineTo(x, y); ctx.fill();
-    ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let k = 0; k < 4; k++) { const b = a + k * Math.PI / 4; ctx.moveTo(x - Math.cos(b) * (r - 4), y - Math.sin(b) * (r - 4)); ctx.lineTo(x + Math.cos(b) * (r - 4), y + Math.sin(b) * (r - 4)); } ctx.stroke();
-    ctx.fillStyle = '#6a6a74'; circ(x, y, 4); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circ(x - 1, y - 1, 1.4); ctx.fill();
-    if (jam) { ctx.fillStyle = '#8a8880'; ctx.beginPath(); ctx.ellipse(x + 10, y + 10, 10, 7, 0, 0, TAU); ctx.fill(); text('!', x, y - r - 12, 18, '#ff5a4a', 'center', 'display'); }
-  }
-  function drawFire(st, f, t) {
-    const x = scrX(st, f.x), y = deckY(st, f.lvl), s = 0.6 + f.size * 0.4, burn = f.t / S.burnT;
-    for (let k = 0; k < 3; k++) {
-      ctx.fillStyle = ['#ff5a2a', '#ffa83a', '#ffe07a'][k];
-      ctx.beginPath(); const fh = (24 - k * 6) * s * (1 + Math.sin(t * 14 + k) * 0.12);
-      ctx.moveTo(x - (12 - k * 3) * s, y); ctx.quadraticCurveTo(x - 4 * s, y - fh * 0.6, x + Math.sin(t * 9) * 3, y - fh); ctx.quadraticCurveTo(x + 4 * s, y - fh * 0.6, x + (12 - k * 3) * s, y); ctx.closePath(); ctx.fill();
-    }
-    // how close it is to burning through
-    ctx.strokeStyle = burn > 0.6 ? '#ff5a4a' : '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 44 * s, 7, -Math.PI / 2, -Math.PI / 2 + TAU * burn); ctx.stroke();
-    if (f.size >= 3) text('🪣', x + 16, y - 40 * s, 12, '#ffffff', 'center', 'body');
-  }
-  function drawPusher(st, t) {
-    if (st.pu2) return;
-    const u = st.pu, id = st.push, x = scrX(st, u.x), y = groundY(st, st.tx + u.x);
-    const o = { outfit: 'engineer', face: u.at ? 1 : u.face, prop: 'straps', soot: soot(st), dent: u.knock > 0, arms: u.at && !u.duck ? 'push' : null, sq: u.duck ? 0.5 : 0, rot: u.knock > 0 ? -1.3 : (u.at && st.v > 5 ? 0.25 : 0), v: Math.abs(st.v) / 60, stun: u.knock > 0 };
-    K.squire(id, x - (u.at ? 6 : 0), y, o);
-    if (st.heave > 0) text('!!', x + 10, y - 50, 14, PCOL[id], 'center', 'display');
-  }
-  function drawClimber(st, c, id, t) {
-    const p = climberPos(st, c);
-    const roofing = id === st.tw && c.lvl === 3 && G.players[id].input.act && !c.climb && st.state === 'go';
-    const o = { outfit: 'engineer', face: c.face, prop: id === st.tw ? 'hide' : 'straps', soot: soot(st), dent: c.knock > 0, arrows: 0, arms: roofing ? 'up' : c.climb ? 'up' : c.act > 0 ? 'fwd' : null, stun: c.knock > 0, rot: c.knock > 0 ? 0.3 : 0 };
-    if (c.act > 0) c.act -= 1 / 60;
-    K.squire(id, p.x, p.y, o);
-    if (c.bucket) { ctx.fillStyle = '#6a8ab0'; ctx.fillRect(p.x + c.face * 10 - 5, p.y - 16, 10, 10); ctx.fillStyle = '#bfe8ff'; ctx.fillRect(p.x + c.face * 10 - 4, p.y - 16, 8, 3); }
-  }
-  const soot = st => clamp((st.k + clamp(st.tx / st.len, 0, 1)) / 4, 0, 1) * 0.9;
-  function drawVolley(st, t) {
-    const v = st.volley;
-    if (!v) return;
-    if (!v.rain) {
-      const u = v.t / S.tell;
-      text('📯 VOLLEY!', W - 220, 120 + Math.sin(t * 20) * 2, 22, '#ff5a4a', 'center', 'display');
-      ctx.strokeStyle = 'rgba(255,90,74,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(W - 220, 150, 12, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
-      return;
-    }
-    // the rain of arrows
-    ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2;
-    for (let k = 0; k < 34; k++) {
-      const ax = ((k * 53 + st.T * 600) % (W + 200)) - 100, ay = ((k * 91 + st.T * 700) % 520) - 40;
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 10, ay + 14); ctx.stroke();
-    }
-  }
-  const circ = (x, y, r) => circle(x, y, r);
-  function drawTop(st) { K.drawPops(st, 0, 0); }
 
   /* ---------- HUD ---------- */
+  const icShield = c => A().crestShield(c, 0, -1, 7.4, '#c23a34', '#f7e3a8', 'star'), icHide = c => { c.scale(0.4, 0.4); c.translate(-2, 0); V().tower.hide(c, 0); };
   function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '⛉ ' + st.shields + ' / ' + S.shields;
-      ctx.font = K.FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffe08a', 'right', 'body');
-      timeX0 = x0;
+    Lens.time(st.waiting); HUD.count(0, icShield, st.shields, S.shields); if (!st.dash) HUD.count(1, icHide, st.hits, S.hits + (st.gold ? 4 : 0)); if (st.waiting) HUD.say(K.BREAK, 0.4); if (st.msg && st.msg.gold) K.drawMsg(st, st.msg, W); K.drawControl && K.drawControl(st);
+    const X = x => Lens.sx(x - st.camX), Y = y => Lens.sy(y - st.camY), out = st.state === 'smash' ? L01((st.sT - 0.75) / 0.36) : 0, k = Math.max(ease(st.irisIn), ease(out)); if (k > 0) Lens.iris(k, X(st.tx), Y(towerY(st) - 130));
+    if (st.state === 'bridge' && st.bridge.hold > 0) { const [x, y] = heroAt(st, 0); HUD.meter(X(x), Y(y - 62), 74, st.bridge.hold / 1.5); } if (st.volley && st.state === 'go' && !st.volley.rain) { const u = st.volley.t / S.tell; ctx.save(); for (let i = 0; i < 9; i++) { const x = W - 26 - i * 13, y = 226 - u * 60 + Math.sin(i * 2) * 8; shine(x, y, 15, u); ctx.fillStyle = '#ffd08a'; circle(x, y, 2.6 * u + 0.6); ctx.fill(); } ctx.restore(); }
+    if (st.waiting || k > 0.3 || G.introT > 0) return; const P = plan(st), he = P.he, pu = P.pu, c = st.he, say = (id, w, s, up = 46) => { const [x, y] = heroAt(st, id); A().prompt(st, id, x, y - up, w, s); };
+    if (st.state === 'roll') { if (he.hop) say(0, 'act', 'Jump!'); else if (he.soon) say(0, 'down', 'Duck'); else if (he.lean) say(0, he.dir < 0 ? 'left' : 'right', ''); if (pu.hop) say(1, 'act', 'Jump!'); else if (pu.why === 'drag' && st.v > 190) say(1, 'left', 'Brake'); return; }
+    if (st.state === 'ditch') { const n = he.nav || {}; if (he.act) say(0, 'act', 'Pull'); else if (n.dir) say(0, n.dir < 0 ? 'left' : 'right', ''); else if (n.down) say(0, 'down', 'Down'); if (pu.heave && st.ditch.last !== 1) say(1, 'act', 'Push'); return; }
+    if (st.state === 'bridge') { if (he.hold) { if (!G.players[0].input.act) say(0, 'act', 'Hold'); } else if (he.nav.dir) say(0, he.nav.dir < 0 ? 'left' : 'right', ''); else if (he.nav.up) say(0, 'jump', 'Climb'); if (!G.players[1].input.right) say(1, 'right', 'Hold it there'); return; }
+    if (st.state === 'dash') { for (const [id, q] of [[0, he], [1, pu]]) if (q.soon && st.dash.r[id].g) say(id, 'jump', ''); else if (st.sT < 1.4) say(id, 'right', 'Run!'); return; }
+    if (st.state !== 'go') return;
+    if (c.knock <= 0 && he.why !== 'ready') {
+      const n = he.nav || {}, w = { fire: 'Beat it', bonk: 'Bonk', ram: 'Ram', shoot: 'Shoot', roof: 'Hold: roof' }[he.why]; if (he.why === 'roof' && c.lvl === 3 && !c.climb && here(st) === 'roof') { if (!G.players[0].input.act) say(0, 'act', w); }
+      else if (n.up) say(0, 'jump', w ? { fire: 'Fire!', bonk: 'Boarder!', shoot: 'Ballista', roof: 'Arrows!' }[he.why] || '' : ''); else if (n.down) say(0, 'down', { fire: 'Fire!', ram: 'Ram' }[he.why] || ''); else if (n.dir && he.why !== 'shield') say(0, n.dir < 0 ? 'left' : 'right', ''); else if (w && he.why !== 'roof' && !c.climb && (he.why !== 'shoot' || st.reload <= 0) && (he.why !== 'ram' || st.rollers.some(r => r.k === 'hay' && r.x - st.tx - T.half < 200))) say(0, 'act', w);
     }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play || !st.pu) return;
-    // the strain meter and panels left
-    {
-      const w = 180 * z, h = 13 * z, x = W / 2 - w / 2, y = H - 40 * z;
-      // a dark panel behind the gauge, so its words read on the pale dirt
-      ctx.fillStyle = 'rgba(20,22,52,0.86)'; rr(x - 16 * z, y - 19 * z, w + 32 * z, 51 * z, 13 * z); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1; rr(x - 16 * z + 0.5, y - 19 * z + 0.5, w + 32 * z - 1, 51 * z - 1, 13 * z); ctx.stroke();
-      text(st.state === 'bridge' ? 'Drawbridge' : 'Strain', x + w / 2, y - 9 * z, 11 * z, '#ffffff', 'center', 'body');
-      if (st.state === 'bridge') K.meter(x, y, w, h, st.bridge.down ? 1 - st.bridge.t / S.crossT : st.bridge.hold / S.bridgeT, st.bridge.down ? '#ffb04a' : '#8fe3b0');
-      else K.meter(x, y, w, h, st.strain || 0, (st.strain || 0) > 0.7 ? '#ff5a4a' : '#ffb04a');
-      text('panels ' + st.panels + ' · ' + (slopeAt(st, st.tx) > 0 ? 'uphill' : 'flat'), x + w / 2, y + h + 9 * z, 10 * z, '#e8dcc8', 'center', 'body');
-    }
-    const pl = plan(st), Pn = st.push, Hn = st.tw, u = st.pu, h = st.he;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(Pn, 'pusher', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 12 * z) / 3, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, pl.pu.brake ? kk(Pn, 'left') + 'HOLD' : kk(Pn, 'right') + 'PUSH', (pl.pu.push || pl.pu.brake) && u.at && !G.players[Pn].input[pl.pu.brake ? 'left' : 'right'], u.at && st.v > 5, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, st.heaveCd > 0 && !st.gold ? 'heave ' + Math.ceil(st.heaveCd) : kk(Pn, 'act') + 'HEAVE', pl.pu.heave, st.heave > 0, z);
-      K.chip(x0 + (cw + 6 * z) * 2, cy, cw, chh, kk(Pn, 'down') + 'DUCK', pl.pu.duck && !u.duck, u.duck, z);
-    }
-    {
-      const bx = K.panel(Hn, 'tower', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      const jobName = { roof: 'ROOF', ready: 'ROOF', fire: 'FIRE', bucket: 'WINCH', wheel: 'KICK', planks: 'PLANK', ram: 'RAM', mud: 'PUSH', bridge: 'BRIDGE', cross: 'CROSS', chock: 'CHOCK', shield: 'SHIELD' }[pl.he.why] || 'JOB';
-      K.chip(x0, cy, cw, chh, 'deck ' + (h.climb ? '…' : h.lvl === 0 ? 'ground' : h.lvl), !!(pl.he.nav && (pl.he.nav.up || pl.he.nav.down)), false, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(Hn, 'act') + jobName, pl.he.act && pl.he.why !== 'ready', h.hold > 0 || st.roof > 0, z);
-    }
-    if (G.introT > 0 || (st.state !== 'go' && st.state !== 'bridge') || st.waiting) return;
-    const P = K.prompter(st);
-    {
-      let s = null, col = C.gold, pulse = false;
-      const pp = st.pu2 ? climberPos(st, st.pu2) : { x: scrX(st, u.x), y: groundY(st, st.tx + u.x) };
-      if (st.state === 'bridge') s = st.pu2 ? 'Climb to the top and cross! ' + K.key(Pn, 'up') : u.knock > 0 ? null : !u.at ? 'Back to the bar ' + K.key(Pn, u.x > T.bar ? 'left' : 'right') : 'Hold it against the wall ' + K.key(Pn, 'right');
-      else if (u.knock > 0) s = null;
-      else if (pl.pu.duck && !u.duck) { s = 'DUCK! ' + K.key(Pn, 'down'); pulse = true; }
-      else if (!u.at) s = pl.pu.walkTo === T.bar ? 'Back to the bar ' + K.key(Pn, u.x > T.bar ? 'left' : 'right') : 'Grab the shield!';
-      else if (pl.pu.heave) { s = 'Heave! ' + K.key(Pn, 'act'); pulse = true; }
-      else if (pl.pu.brake) { s = 'Hold it! ' + K.key(Pn, 'left'); pulse = true; }
-      else if (pl.pu.letGo) { s = 'A shield! Let go ' + K.key(Pn, 'up'); }
-      P.say(Pn, s, pp.x, pp.y - 50, col, pulse);
-    }
-    {
-      let s = null, col = C.gold, pulse = false;
-      const hp = climberPos(st, h), why = pl.he.why, n = pl.he.nav || {};
-      const where = n.up ? 'Climb ' + K.key(Hn, 'up') : n.down ? 'Climb down ' + K.key(Hn, 'down') : null;
-      if (h.knock > 0) s = null;
-      else if (why === 'roof') { s = h.lvl === 3 ? 'Hold ' + K.key(Hn, 'act') + ': roof up!' : 'Volley! Up to the top! ' + (where || ''); pulse = true; }
-      else if (why === 'fire') s = pl.he.act ? 'Beat it out! ' + K.key(Hn, 'act') : 'Fire on deck ' + pl.he.lvl + '! ' + (where || '');
-      else if (why === 'bucket') s = pl.he.act ? 'Hold ' + K.key(Hn, 'act') + ' at the winch' : 'Big fire: fetch a bucket (deck 2) ' + (where || '');
-      else if (why === 'wheel') s = pl.he.act ? 'Kick it out! ' + K.key(Hn, 'act') : 'Wheel jammed! Down to the ground ' + (where || '');
-      else if (why === 'planks') s = pl.he.act ? 'Drop a plank! ' + K.key(Hn, 'act') : 'Trench ahead! Deck 1, front ' + (where || '');
-      else if (why === 'ram') s = pl.he.act ? 'Ram it! ' + K.key(Hn, 'act') : 'Barrel! Deck 1, front ' + (where || '');
-      else if (why === 'mud') s = 'Mud! Help push at the bar ' + K.key(Hn, 'right');
-      else if (why === 'bridge') s = h.lvl === 3 ? 'Hold ' + K.key(Hn, 'act') + ' to drop the bridge' : 'Top deck! ' + (where || '');
-      else if (why === 'cross') s = 'Cross! ' + K.key(Hn, 'right');
-      if (s) pulse = pulse || !!pl.he.act;
-      P.say(Hn, s, hp.x, hp.y - 50, col, pulse);
-    }
+    if (pu.duck && !st.pu.duck) say(1, 'down', pu.why === 'scoop' ? 'Scoop' : 'Duck'); else if (pu.brake && st.v > 6) say(1, 'left', 'Stop'); else if (pu.heave && (pu.bar || st.stats.heaves < 3)) say(1, 'act', 'Heave'); else if (pu.push && !G.players[1].input.right && st.v < 30) say(1, 'right', st.v < -8 ? 'Hold it!' : 'Push');
   }
+
   MODES.siegetower = {
-    S, T, plan, nav, 
-    medals: { bronze: 'Win the trophy back', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }] },
-    medalValues() { return {}; },
+    S, T, plan, nav, heroAt, aim, CP, PART,
+    medals: { bronze: 'Win the trophy back', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'hits', gold: 2, silver: 6, text: n => 'The tower is hit ' + n + ' times at most', gap: (v, n) => Math.ceil(v - n) + ' fewer hits' }, { key: 'shields', gold: 18, silver: 10, more: true, text: n => 'At least ' + n + ' of the ' + S.shields + ' shields', gap: (v, n) => Math.ceil(n - v) + ' more shields' }] },
+    medalValues() { const st = G.mst; return { hits: st.stats.hurt, shields: st.shields }; },
+    music() { const st = G.mst; if (!st || !st.items) return null; return { song: ['roll', 'fly', 'ditch', 'dash'].includes(st.state) || st.state === 'smash' && CP[st.cp].s ? 'siegerun' : st.state === 'end' ? 'medieval' : 'siegenight' }; },
     setup(st, L) {
-      st.stats = { knocks: 0, burns: 0, smashes: 0, rollbacks: 0, fires: 0, shields: 0, heaves: 0, kicks: 0, rams: 0, chocks: 0, missed: [], panels: 0, ruts: 0, volleys: 0, helps: 0, roomT: [] };
-      st.shields = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0; st.roofArrows = 0; st.pu2 = null;
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
+      st.stats = { knocks: 0, fires: 0, bonks: 0, shots: 0, marks: 0, felled: 0, rams: 0, ducks: 0, heaves: 0, smashed: 0, hurt: 0, smashes: 0, blocked: 0, volleys: 0, bumps: 0, falls: 0, helps: 0, roomT: [] };
+      st.shields = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0; st.stuck = []; for (const row of L.grid) row.fill('.'); room(st, L.def, 0);
     },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; st.pu2 = null; for (const row of L.grid) row.fill('.'); room(st, L, k); },
+    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L.def, k); },
     step(dt) { tick(G.mst, dt); },
+    backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.items) drawTop(st); },
+    drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Shields', value: st.shields + ' of ' + S.shields },
-        { label: 'Fires put out', value: String(s.fires) },
-        { label: 'Knocks', value: String(s.knocks) },
-      ];
-      out.push('Burns: ' + s.burns + '. Smashes: ' + s.smashes + '. Rollbacks: ' + s.rollbacks + '. The trophy is back where it belongs!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
+      const st = G.mst, s = st.stats; if (!s) return [];
+      const out = [{ label: 'Shields', value: st.shields + ' of ' + S.shields }, { label: 'Hits on the tower', value: String(s.hurt) }, { label: 'Fires beaten out', value: String(s.fires) }];
+      out.push('Towers felled: ' + s.felled + '. Boarders bonked: ' + s.bonks + '. Things smashed: ' + s.smashed + '. The trophy is going home!'); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out;
     },
   };
 
   /* ---------- the level ---------- */
-  const acts = d => ({ label: 'roof', labels: d === 0 ? ['heave', 'roof'] : ['roof', 'heave'] });
   TOURNEY.defs.siegetower = {
-    name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'none', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
+    name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
+    theme: { look: { day: 0.94, dayCol: '#ffeede', rays: 0, haze: 0, soft: 0.14, shadow: 0.45, rim: 0.3, bevel: 0.2, deep: 0.1, bloom: 0.36, vignette: 0.36, shadowTint: '#161634', lightTint: '#ffe6c8', sat: 1.12, contrast: 1.07 } },
     jobs: {
-      pusher: { title: 'Pusher', act: 'heave', legend: '<kbd>D</kbd> hold to push <kbd>A</kbd> hold to brake <kbd>S</kbd> duck',
-        howTo: ['Heave over ruts: double force for a moment.'] },
-      tower: { title: 'Tower hero', act: ['roof', 'douse', 'winch', 'chock', 'plank', 'kick', 'bridge'], legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb a ladder',
-        howTo: ['Top deck: hold to raise the roof. Tap at a fire 3 times.', 'The action word shows the job where you stand.'] },
+      tower: { title: 'Tower hero', act: 'fight', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb the ladders <kbd>F</kbd> hold up the roof on top',
+        howTo: ['Hold the roof up when the arrows come.', 'Beat out fires, bonk boarders, shoot the ballista.'] },
+      pusher: { title: 'Pusher', act: 'heave', legend: '<kbd>D</kbd> push <kbd>A</kbd> brake <kbd>S</kbd> duck, scoop up shields',
+        howTo: ['Heave through the barricades.', 'Never let go on a hill.'] },
     },
-    jobOf: 'pusher', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Push the siege tower up to the baron\'s wall! The pusher pushes, brakes and heaves; the tower hero climbs to raise the roof, beat out fires and fix the wheels.',
-    act: acts(0),
+    job: ['tower', 'pusher'],
+    tip: 'Roll the tower to the castle and win the trophy back.',
+    howTo: ['Six hits and the tower falls apart. Checkpoints mend it.'],
+    act: { label: 'roof' },
     map: K.stubMap(),
     rooms: [
-      { title: 'The Meadow', pusher: 0, done: 'Across the meadow!', act: acts(0),
-        tip: 'Pip pushes (▶), brakes (◀), heaves over ruts (action) and ducks (▼). Bo in the tower: ▲ ▼ climb at a ladder, HOLD the action on the top deck for the roof, tap it at a fire.' },
-      { title: 'The Hill Road', pusher: 1, done: 'Up the hill!', act: acts(1),
-        tip: 'Swap jobs! Uphill: keep someone on the bar or it rolls back. Chock it (deck 1, back) as a checkpoint. Stop short of boulder shadows; ram the barrels (deck 1, front).' },
-      { title: 'The Ditches', pusher: 0, done: 'Through the ditches!', act: acts(0),
-        tip: 'Mud needs both on the bar. Drop two planks over the trench (deck 1, front). Big fires need a bucket from the winch on deck 2.' },
-      { title: 'Under the Wall', pusher: 1, done: 'Over the wall!', act: acts(1),
-        tip: 'Time the push past the porridge spouts! At the wall: drop the bridge from the top deck while the pusher holds the tower, then both climb up and cross.' },
+      { title: 'The Camp', sub: 'Roll out at dusk' },
+      { title: 'The Burning Hill', sub: 'Don\'t let go' },
+      { title: 'Runaway!', sub: 'Hold on' },
+      { title: 'Under the Wall', sub: 'Drop the bridge' },
     ],
   };
 
+  /* ---------- what they wear: a kettle hat and leather, an archer's hood and mail ---------- */
+  defineOutfitPart('siegeKettle', { layer: 'head', lift: 5, draw(c, o, k) {
+    const g = c.g, col = k(o.col || '#9aa4b4', c); g.beginPath(); g.moveTo(-9.6, -24); g.bezierCurveTo(-9.6, -36, 9.6, -36, 9.6, -24); g.closePath(); ofFillStroke(g, col, OF_INK, 1.2); g.beginPath(); g.ellipse(0, -23.6, 15, 3.5, 0, 0, TAU); ofFillStroke(g, col, OF_INK, 1.2);
+    g.fillStyle = 'rgba(20,24,44,0.35)'; g.beginPath(); g.ellipse(0, -22.8, 13, 1.8, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(-3.8, -29.6, 1.5, 3.4, 0.35, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -33); g.lineTo(0, -25); g.stroke(); g.fillStyle = '#e8c05a'; for (const x of [-11, -6, 6, 11]) { ofCircle(g, x, -23.8, 0.8); g.fill(); }
+  } });
+  defineOutfitPart('siegeJerkin', { draw(c, o, k) {
+    const g = c.g; g.save(); ofBodyClip(g); g.fillStyle = k(o.col || '#8a5430', c); g.fillRect(-12, -11, 24, 13); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(-12, -3, 24, 4); g.strokeStyle = 'rgba(40,20,10,0.7)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 1); g.stroke(); g.strokeStyle = '#f0d9a8'; g.lineWidth = 0.8; for (let y = -9.4; y < -4; y += 2.2) { g.beginPath(); g.moveTo(-1.8, y); g.lineTo(1.8, y + 1.4); g.moveTo(1.8, y); g.lineTo(-1.8, y + 1.4); g.stroke(); }
+    g.fillStyle = '#d9b25a'; for (const x of [-9, -6, 6, 9]) for (const y of [-9, -6]) { ofCircle(g, x, y, 0.55); g.fill(); } g.restore();
+  } });
+  defineOutfitPart('siegeMail', { draw(c, o, k) {
+    const g = c.g; g.save(); ofBodyClip(g); g.fillStyle = k(o.col || '#8792a6', c); g.fillRect(-12, -10, 24, 12); g.strokeStyle = 'rgba(30,36,56,0.55)'; g.lineWidth = 0.6; for (let y = -9; y < 2; y += 1.9) for (let x = -12; x < 12; x += 2.4) { g.beginPath(); g.arc(x + (Math.round(y / 1.9) % 2) * 1.2, y, 1.2, 0, Math.PI); g.stroke(); } g.fillStyle = k(o.tabard || '#c23a34', c); g.fillRect(-5, -10, 10, 12); g.fillStyle = '#f7e3a8'; A().charge(g, 0, -5, 2.9, 'star', '#f7e3a8'); g.restore();
+  } });
+  defineOutfitPart('siegeRope', { layer: 'front', draw(c) { const g = c.g; g.strokeStyle = OF_INK; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-10.5, -13); g.quadraticCurveTo(0, -4, 10.8, -4.4); g.stroke(); g.strokeStyle = '#d3ac6a'; g.lineWidth = 2.1; g.stroke(); g.strokeStyle = 'rgba(90,60,30,0.7)'; g.lineWidth = 0.6; for (let i = 0; i < 8; i++) { const u = i / 8, x = -10 + u * 20, y = -12.6 + u * 8 + Math.sin(u * 3.1) * 1.6; g.beginPath(); g.moveTo(x - 0.6, y - 1); g.lineTo(x + 0.8, y + 1); g.stroke(); } } });
+  defineOutfit('siege', { pip: [['siegeJerkin', {}], ['belt', { col: '#3a2416', buckle: '#e8c05a' }], ['siegeKettle', {}]], bo: [['siegeMail', {}], ['belt', { col: '#4a2c18', buckle: '#e8c05a' }], ['hood', { col: '#2f5f4a' }], ['siegeRope', {}]] });
+
+  /* ---------- music: a night march with a low drum, and the same tune at a gallop ---------- */
+  SONGS.siegenight = {
+    bpm: 96, vol: 0.36, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', arp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bass: '0 . 0 . 2 . 0 .', arp: '0 . 2 1 . 2 0 .', drums: { t: 'x...x.x.x...x.xx', k: 'x.......x.......', j: '....x.......x...' },
+    sec: { A: { ch: [0, 5, 6, 0], lead: ['0 - - 2 4 - 2 -', '5 - 4 2 0 - - .', '1 - - 3 6 - 4 3', '4 - 2 - 0 - - .'], lead2: ['. . . . . . . .', '. . . . 7 6 4 .', '. . . . . . . .', '. . . . 4 6 7 .'] }, B: { ch: [3, 0, 5, 4], lead: ['3 - 5 - 7 - 5 -', '4 - 2 - 0 - 2 4', '5 - 7 - 9 - 7 5', '6 - - 4 6 - - .'] } },
+  };
+  SONGS.siegerun = {
+    bpm: 168, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bass: '0 0 2 0 0 0 2 0', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x.x.x.x.' },
+    sec: { A: { ch: [0, 5, 6, 0], lead: ['0 . 0 2 4 - 2 .', '5 . 4 2 0 - . .', '1 . 1 3 6 - 4 3', '4 . 2 . 0 - . .'], lead2: ['. . . .', '7 6 4 5', '. . . .', '4 6 7 9'] }, B: { ch: [3, 0, 5, 4], lead: ['3 . 5 . 7 . 5 .', '4 . 2 . 0 . 2 4', '5 . 7 . 9 . 7 5', '6 - 4 - 6 - 8 -'] } },
+  };
+
   /* ---------- sounds ---------- */
-  Sfx.extra.siegetowerHeave = function () { this.tone(160, 0.25, 'sawtooth', 0.04, 90); this.tone(320, 0.12, 'square', 0.015, 200, 0.05); };
-  Sfx.extra.siegetowerGrip = function () { this.tone(500, 0.04, 'square', 0.02, 700); };
-  Sfx.extra.siegetowerStep = function () { this.tone(200, 0.05, 'square', 0.02, 140); };
-  Sfx.extra.siegetowerClimb = function () { [0, 0.1, 0.2].forEach(d => this.tone(260, 0.04, 'square', 0.015, 200, d)); };
-  Sfx.extra.siegetowerCreak = function () { this.tone(170 + Math.random() * 40, 0.25, 'sawtooth', 0.012, 230); };
-  Sfx.extra.siegetowerSqueak = function () { this.tone(900 + Math.random() * 300, 0.12, 'sine', 0.008, 700); };
-  Sfx.extra.siegetowerSplash = function () { for (let k = 0; k < 4; k++) this.tone(1400 - k * 220, 0.06, 'sine', 0.02, 500, k * 0.03); };
-  Sfx.extra.siegetowerHiss = function () { this.tone(3000, 0.3, 'sawtooth', 0.006, 1200); };
-  Sfx.extra.siegetowerSlap = function () { this.tone(240, 0.06, 'square', 0.03, 120); };
-  Sfx.extra.siegetowerKick = function () { this.tone(140, 0.08, 'square', 0.04, 80); this.tone(700, 0.1, 'triangle', 0.02, 1100, 0.04); };
-  Sfx.extra.siegetowerCrack = function () { this.tone(1200, 0.05, 'square', 0.03, 300); this.tone(160, 0.2, 'sawtooth', 0.04, 60, 0.02); };
-  Sfx.extra.siegetowerSwing = function () { this.tone(500, 0.12, 'sawtooth', 0.008, 200); };
-  Sfx.extra.siegetowerClunk = function () { this.tone(120, 0.1, 'square', 0.05, 80); };
-  Sfx.extra.siegetowerHorn = function () { this.tone(220, 0.5, 'sawtooth', 0.03, 230); this.tone(330, 0.4, 'square', 0.01, 330, 0.05); };
-  Sfx.extra.siegetowerVolley = function () { for (let k = 0; k < 6; k++) this.tone(2400 - k * 200, 0.05, 'square', 0.006, 800, k * 0.05); };
-  Sfx.extra.siegetowerFoom = function () { this.tone(90, 0.35, 'sawtooth', 0.04, 200); this.tone(600, 0.2, 'triangle', 0.01, 300, 0.05); };
-  Sfx.extra.siegetowerOof = function () { this.tone(300, 0.12, 'square', 0.03, 120); this.tone(1100, 0.2, 'triangle', 0.015, 1500, 0.08); };
+  const X = Sfx.extra, N = (s, d, type, f, vol, o) => s.noise(d, Object.assign({ type, f, vol }, o || {}));
+  X.siegetowerHeave = function (p) { p = p || 1; this.tone(170 * p, 0.22, 'sawtooth', 0.04, 96 * p); this.tone(340 * p, 0.12, 'triangle', 0.03, 220 * p, 0.03); N(this, 0.18, 'bandpass', 500, 0.05, { q: 1 }); };
+  X.siegetowerGrip = function () { this.tone(210, 0.06, 'triangle', 0.05, 150); N(this, 0.05, 'highpass', 1800, 0.03); };
+  X.siegetowerStep = function () { this.tone(150, 0.06, 'triangle', 0.05, 90); };
+  X.siegetowerClimb = function () { [0, 0.1, 0.2].forEach(d => { this.tone(230 + d * 300, 0.05, 'triangle', 0.035, 160, d); N(this, 0.03, 'bandpass', 900, 0.03, { q: 2, delay: d }); }); };
+  X.siegetowerCreak = function () { this.tone(150 + Math.random() * 40, 0.3, 'sawtooth', 0.014, 220); };
+  X.siegetowerSqueak = function () { this.tone(820 + Math.random() * 260, 0.13, 'sine', 0.008, 660); };
+  X.siegetowerHiss = function () { N(this, 0.5, 'highpass', 2600, 0.07); };
+  X.siegetowerSlap = function () { N(this, 0.09, 'lowpass', 900, 0.16); this.tone(200, 0.07, 'triangle', 0.05, 90); };
+  X.siegetowerCrack = function () { N(this, 0.16, 'bandpass', 1500, 0.16, { q: 0.8 }); this.tone(150, 0.2, 'sawtooth', 0.045, 60, 0.02); };
+  X.siegetowerSwing = function () { N(this, 0.22, 'bandpass', 600, 0.07, { q: 1.4 }); };
+  X.siegetowerClunk = function () { this.tone(120, 0.12, 'square', 0.045, 78); N(this, 0.07, 'lowpass', 700, 0.12); };
+  X.siegetowerHorn = function () { this.tone(196, 0.6, 'sawtooth', 0.032, 206); this.tone(294, 0.55, 'sawtooth', 0.018, 300, 0.04); this.tone(98, 0.6, 'square', 0.016, 100); };
+  X.siegetowerVolley = function () { for (let k = 0; k < 7; k++) N(this, 0.12, 'bandpass', 3200 - k * 260, 0.04, { q: 3, delay: k * 0.05 }); };
+  X.siegetowerFoom = function () { N(this, 0.4, 'lowpass', 800, 0.13); this.tone(80, 0.35, 'sawtooth', 0.03, 170); };
+  X.siegetowerOof = function () { this.tone(300, 0.13, 'triangle', 0.06, 130); N(this, 0.08, 'lowpass', 900, 0.1); };
+  X.siegetowerBonk = function () { this.tone(520, 0.1, 'triangle', 0.09, 190); this.tone(1040, 0.16, 'sine', 0.03, 760, 0.02); N(this, 0.05, 'highpass', 2000, 0.06); };
+  X.siegetowerTwang = function () { this.tone(190, 0.26, 'sawtooth', 0.04, 120); this.tone(95, 0.2, 'square', 0.03, 70); N(this, 0.14, 'bandpass', 2400, 0.09, { q: 1.2 }); };
+  X.siegetowerCheck = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.045, null, i * 0.07)); N(this, 0.05, 'bandpass', 1500, 0.09, { q: 2 }); N(this, 0.05, 'bandpass', 1500, 0.09, { q: 2, delay: 0.14 }); };
+  X.siegetowerSmash = function () { N(this, 0.3, 'lowpass', 2200, 0.22); N(this, 0.12, 'bandpass', 900, 0.16, { q: 1, delay: 0.05 }); this.tone(110, 0.25, 'triangle', 0.09, 45); };
+  X.siegetowerYell = function () { this.tone(330, 0.16, 'sawtooth', 0.022, 440); this.tone(440, 0.2, 'sawtooth', 0.018, 300, 0.14); };
+  X.siegetowerThrow = function () { N(this, 0.5, 'bandpass', 420, 0.13, { q: 1.2 }); this.tone(70, 0.4, 'triangle', 0.07, 130); };
+  X.siegetowerDraw = function () { this.tone(260, 0.5, 'sawtooth', 0.008, 420); };
+  X.siegetowerWhistle = function () { N(this, 0.6, 'bandpass', 2600, 0.05, { q: 5 }); this.tone(1500, 0.6, 'sine', 0.008, 900); };
+  X.siegetowerBoom = function () { this.tone(74, 0.5, 'sine', 0.16, 34); N(this, 0.5, 'lowpass', 500, 0.24); N(this, 0.12, 'bandpass', 1400, 0.09, { q: 1 }); };
+  X.siegetowerFell = function () { this.tone(180, 0.7, 'sawtooth', 0.02, 60); N(this, 0.9, 'lowpass', 700, 0.18); for (let k = 0; k < 5; k++) N(this, 0.09, 'bandpass', 700 + k * 260, 0.12, { q: 1.4, delay: 0.12 + k * 0.12 }); this.tone(60, 0.5, 'sine', 0.12, 32, 0.6); };
+  X.siegetowerPour = function () { N(this, 1.0, 'lowpass', 1100, 0.07); for (let k = 0; k < 4; k++) this.tone(240 + Math.random() * 200, 0.12, 'sine', 0.025, 130, k * 0.2); };
+  X.siegetowerRumble = function () { N(this, 0.5, 'lowpass', 140, 0.2); };
+  X.siegetowerBump = function () { this.tone(96, 0.2, 'sine', 0.14, 44); N(this, 0.1, 'lowpass', 1100, 0.16); };
+  X.siegetowerFlight = function () { N(this, 1.0, 'bandpass', 700, 0.13, { q: 0.8 }); [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.035, null, i * 0.08)); };
+  X.siegetowerSplashBig = function () { N(this, 0.9, 'lowpass', 1500, 0.24); N(this, 0.5, 'highpass', 2200, 0.08, { delay: 0.1 }); this.tone(90, 0.4, 'sine', 0.1, 40); };
+  X.siegetowerPopFar = function () { N(this, 0.25, 'lowpass', 600, 0.09); for (let k = 0; k < 4; k++) N(this, 0.03, 'highpass', 3000, 0.04, { delay: 0.12 + k * 0.05 }); };
 })();

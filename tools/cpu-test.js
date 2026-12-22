@@ -19,6 +19,7 @@
 //   --max        simulated seconds before giving up (default 600)
 //   --seeds      runs every level once per seed, with Math.random made repeatable (default: one run, seed 1)
 //   --trace=S    print where both players are every S simulated seconds (for debugging one run)
+//   --show="E"   with --trace: also print this expression, with st (G.mst) and G in it, e.g. --show="st.h.map(h => h.x)"
 // Prints one line per level: code, name, how it ended, simulated time, and any errors the page logged.
 'use strict';
 const path = require('path');
@@ -31,7 +32,7 @@ const levelsArg = args.find(a => !a.startsWith('--')) || 'all';
 const who = opt('who', 'pair'), skill = opt('skill', 'normal'), maxT = +opt('max', 600);
 const seeds = opt('seeds', opt('seed', '1')).split(',').map(Number);
 const skills = (opt('skills', '') || skill + ',' + skill).split(',');
-const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
+const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0), show = (args.find(a => a.startsWith('--show=')) || '').slice(7);
 
 (async () => {
   const browser = await chromium.launch();
@@ -56,7 +57,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
   for (const lv of want) for (const seed of seeds) {
     errors.length = 0;
     const t0 = Date.now();
-    const r = await page.evaluate(async ({ i, who, skills, maxT, seed, clumsy, trace }) => {
+    const r = await page.evaluate(async ({ i, who, skills, maxT, seed, clumsy, trace, show }) => {
       const P = window.__pipbo, G = P.G;
       window.__seed(seed * 7919);
       window.__inStep = true;
@@ -101,7 +102,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
       };
       const steps = Math.round(maxT / P.DT);
       let n = 0, rooms = 0, lastRoom = 0;
-      const lines = [], every = trace ? Math.max(1, Math.round(trace / P.DT)) : 0;
+      const more = show ? new Function('st', 'G', 'return ' + show) : null, lines = [], every = trace ? Math.max(1, Math.round(trace / P.DT)) : 0;
       const where = q => `${Math.round(q.x + q.w / 2)},${Math.round(q.y + q.h)}${q.grounded ? 'g' : 'a'}${q.alive ? '' : 'X'}`;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 600 && n < steps && G.mode === 'play'; k++, n++) {
@@ -110,7 +111,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
           else if (who === 'idle') { for (const key in pip.input) pip.input[key] = false; }
           P.step(P.DT);
           window.__inStep = false;
-          if (every && n % every === 0) lines.push(`${(n * P.DT).toFixed(1)}s room ${G.room || 0}  Pip ${where(G.players[0])}  Bo ${where(G.players[1])}  ${P.CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(' ')}`);
+          if (every && n % every === 0) lines.push(`${(n * P.DT).toFixed(1)}s room ${G.room || 0}  Pip ${where(G.players[0])}  Bo ${where(G.players[1])}  ${P.CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(' ')}` + (more ? '  ' + JSON.stringify(more(G.mst, G)) : ''));
           if (G.room !== lastRoom) { rooms++; lastRoom = G.room; }
         }
         await new Promise(r => setTimeout(r, 0));
@@ -126,7 +127,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0);
       if (lines.length) out.trace = lines;
       if (G.match) out.match = { round: G.match.round, wins: G.match.wins, phase: G.match.phase };
       return out;
-    }, { i: lv.i, who, skills, maxT, seed, clumsy, trace });
+    }, { i: lv.i, who, skills, maxT, seed, clumsy, trace, show });
     r.seed = seed; r.code = lv.code; r.name = lv.name; r.levelKind = lv.kind; r.errors = errors.slice(0, 5); r.wallS = Math.round((Date.now() - t0) / 100) / 10;
     results.push(r);
     if (r.trace && !flag('json')) console.log(r.trace.join('\n'));

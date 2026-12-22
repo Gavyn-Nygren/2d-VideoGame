@@ -1,1954 +1,540 @@
-/* Pip & Bo - Level 13-1 Pumpkin Patch Roll (team, World 13 Spooky Hollow). */
+/* Pip & Bo - Level 13-1 Pumpkin Patch Roll (team, World 13 Spooky Hollow). Rebuilt December 2026: one long roll through the night. */
 'use strict';
 
-/* ===== 13-1 Pumpkin Patch Roll (mode 'pumpkin', World 13 "Spooky Hollow", team) =====
-   Roll one GIANT pumpkin over the hilly pumpkin patch to the hayride wagon. Side-on and scrolling: the mode owns the
-   tick, the camera, the whole picture and the HUD (def.ownStep + def.ownHUD); the engine grid is empty apart from the
-   two spawns.
-   The PUSHER walks on the ground. Walking into the pumpkin (or holding the action, push) pushes it from behind (it
-   fades out at a brisk walk); from in front the same press holds it back to a slow walk. Jump while touching the
-   pumpkin = LEAPFROG right over it (and over the rider's head) to its other side; only when it is rolling slower than
-   frogV and not from behind on a climb (there a jump is just a hop). Rocks block the pusher's feet: hop them (▲).
-   The RIDER stands on top and balances like a log-roll. The pumpkin's roll carries the rider's feet the way it rolls,
-   and off the flat spot on top you slowly slide on down the side (faster in the red), so the rider keeps stepping
-   against it (◀ ▶ walk at a steady pace; nothing holds you in place). Where you stand is your lean: forward of the top
-   (LEAN) adds roll force, fading out above vLean; behind it (BRAKE) slows a forward roll and never rolls it backward.
-   ▼ or the action (hug) grabs the stem: half the carry, no sliding, much less jolt from a rock, but no lean and no
-   walking, and the arms tire after hugMax s (let go and rest). Off the end of the balance bar is a "Whoa!" tumble.
-   Both jobs are needed: steep climbs are too much for the pusher alone (push + lean gets it up), and a steep downhill
-   into a pond or a mud ditch is too fast unless the pusher leapfrogs in front and holds AND the rider leans back; a
-   bridge only holds a slow pumpkin ("Sploosh!"). Fails are soft: a puff of purple smoke and back to the last hay bale
-   (its jack-o'-lantern lights up when you pass it); a tumble on level ground climbs straight back on where it happened.
-   Rolling back down a hill stops at the bale.
-   Rooms swap the jobs at the corn gate ("Swap jobs!"). Room 3 has gusts that blow the rider (weaker on each replay);
-   room 4 ends with a ramp onto the hayride wagon, where the pumpkin gets its big goofy carved smile and rides off.
-   Gold help (announced, only for tries you both took part in): Gold planks on a bridge after 2 splashes there, super
-   gold planks after 3, and after 5 Mister Straw piles hay on it (any speed); Mister Straw the scarecrow pushes too on a
-   climb you have both been stuck on for a while; Sticky boots after 3 tumbles in a room, super sticky boots after 6.
-   Room def: { title, pusher: 0|1, tip, act, course: [tokens], map (spawns only) }. Course tokens (lengths in px):
-     fN uN UN dN DN   flat / gentle up / steep up / gentle down / steep down for N px
-     pN mN            a pond / mud ditch N px wide with a plank bridge (put it right at the foot of a steep down)
-     k   a rock (a bump for the rider)    b   a hay bale checkpoint    g> g<   a gust (blows the rider ▶ / ◀)
-     S:text  a sign ({P} the pusher's name, {R} the rider's)    D:kind  scenery    X  the swap gate (room end)
-     E   the hayride: a plank ramp up onto the wagon (the finish)
-   Every global is prefixed pumpkin / PUMPKIN (and Sfx.extra.pumpkin*); all state lives in G.mst. */
-const PUMPKIN = {
-  R: 46, D: 50, touch: 10,                     // pumpkin radius; pusher centre to pumpkin centre when touching (+ slack)
-  Kg: 1000, fr: 45, vMax: 280,                 // gravity along the slope (x slope), rolling friction, top speed (px/s)
-  push: 320, vPush: 160, pushFade: 30,         // a push: force, and the speed where it fades out (a brisk walk)
-  block: 270, vBack: 80, blockFade: 25,        // holding it back from the front: force, and the slow walk it allows
-  lean: 150, vLean: 110, leanFade: 30,         // the rider standing forward of the top: roll force (full from leanFull), fading out above vLean
-  brake: 230, leanFull: 0.3, leanDead: 0.1,    // standing behind the top: a brake (it never rolls the pumpkin backward)
-  // the balance (phi: the rider's angle off the top, + = forward). The roll carries the feet (carry x the pumpkin's
-  // spin), off the flat spot on top you slide further (tip, faster in the red), and ◀ ▶ walk at a steady pace
-  carry: 0.11, walk: 0.75, redWalk: 0.35, tip: 0.2, redTip: 0.4, flat: 0.1, phiMax: 1.1, red: 0.8,
-  hugCarry: 0.5, hugMax: 1.2, hugOk: 0.4,      // a hug (▼): less carry, no slide, no lean; arms tire after hugMax s (rest to hugOk)
-  jolt: 0.34, gustPush: 0.62, gustT: 0.95, gustWarn: 1.3,
-  slopes: { f: 0, u: -0.14, U: -0.36, d: 0.14, D: 0.36 }, blend: 50,
-  vSafe: 130, vSafeGold: 205, vSafeGold2: 250, // the most a bridge holds (gold planks: more; after more shared splashes, much more; then anything)
-  run: 200, acc: 2200, fric: 2600, hopV: 430, g: 1900, frogT: 0.62, frogH: 150, frogReach: 22, frogD: 240, frogV: 110, leash: 430, rockW: 13,
-  tryWin: 5, bridgeTries: 2, bridgeTries2: 3, bridgeTries3: 5, climbStuck: 22, tumbleHelp: 3, tumbleHelp2: 6, helpPush: 60,
-  sticky: [null, { carry: 0.6, tip: 0.5, lim: 1.3 }, { carry: 0.35, tip: 0, lim: 1.5 }],   // sticky boots, then super sticky boots
-  splashT: 1.55, tumbleT: 1.3, swapT: 1.7, finT: 4.6, hintLife: 2.8, boardT: 0.45,
-  camLead: 380, camY: 300, introDrop: 50,
-};
-const pumpkinLerp = (a, b, u) => a + (b - a) * u;
-const pumpkinSmooth = u => u * u * (3 - 2 * u);
+/* ===== 13-1 Pumpkin Patch Roll (mode 'pumpkin', team, scrolls right with the pumpkin) =====
+   Great Jack, a jack-o'-lantern twice as tall as a barn door, has to be on the gate of the Midnight Parade by twelve. He rolls: off the farm,
+   through the corn with a harvester behind, into a talking tree and over giant mushrooms, down the Long Hill in front of an avalanche of
+   pumpkins, over the roofs of the town and across the moon. Everything is painted by patch-art.js (SPOOK.patch) and spooky-kit.js.
+   World px, y down; gy(x) = the ground. st.x, st.y = the middle of Jack (R = 78), st.v = how fast he rolls, st.vy up and down, st.air.
+   FIXED JOBS for the whole level:
+   PIP, THE PUSHER (on the ground, a vine round his waist): ▶ run and push, ◀ dig in his heels (Jack brakes), ▲ hop, action = the spade: it
+     sends scarecrows and spooks flying, and a smack on Jack makes him go. Too fast for his legs? The vine pulls him along (st.r = how far
+     behind Jack's middle he is, at most S.vine). Rakes and roots trip him.
+   BO, THE RIDER (on top): ▲ Jack leaps (holes, ploughs, thorns), ▼ duck (signs, branches, washing), action = the broom: crows and spiders,
+     ◀ ▶ lean: ▶ helps up a hill. Knocked off he is rolled flat, goes round once and is back on top.
+   THE CANDLE: five flames. A crash, a dip in a hole, a hole pecked in his skin, or being caught costs one; checkpoints light two again. None
+     left: splat, and on from the last checkpoint (1.2 s). After three splats in one part a golden Jack with nine flames.
+   ITEMS script(): 'pit' hop (wide ones need a run-up), 'spike' hop, 'limb' Bo ducks, 'smash' just roll through it, 'trip' Pip hops, 'crow' Bo
+     swats, 'foe' Pip whacks, 'mill' the sails of a windmill sweep the road (brake or run), 'candy'.
+   SET PIECES the harvester (HARV), Old Gnarl's mouth (WEDGE: both heave together, three times), the mushrooms over the ravine (SHROOMS: a
+     leap timed with the bounce goes higher), the harvest tower and its avalanche (CRIB), the roofs (ROOFS), the moon, the gate.
+   MEDAL: time, flames lost, sweets. IDLE: 12 s without a person pressing anything = a break.
+   MODES.pumpkin.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
+(() => {
+  const TAU = Math.PI * 2, A = () => SPOOK.patch, K = () => SHRUNK, R = 78, LOW = 198, PH2 = 1.46;
+  const S = { g: 1500, hop: 560, kg: 800, drag: 0.5, push: 118, lean: 46, brake: 230, smack: 46, smackCd: 0.72, run: 372, vine: 250, near: R + 16, whack: 96, cd: 0.36, phv: 520, phg: 1650, peck: 1.9, hold: 2.6, flames: 5, splatT: 1.0, idleWait: 12, goldT: 190, silverT: 300 };
+  const PART = [0, 7600, 15800, 24200, 29100], WEDGE = 17700, LOG = 19260, RAV = [19700, 21230], CRIB = 24960, HARV = [10800, 14950], LIP = 35020, LAND = 36130, GATE = 36760, STREET = 150;
+  const SHROOMS = [19880, 20210, 20540, 20870, 21130].slice(0, 4).map((x, i) => ({ x, y: -218 + [0, 16, -14, 6][i] })), CP = [0, 3300, 6050, 7700, 10350, 13100, 15400, 18000, 21500, 24300, 27000, 29300, 32500];
+  const ROOFS = [[29190, 700, 60], [30040, 620, 90], [30810, 760, 34], [31720, 560, 80], [32440, 760, 120], [33360, 600, 66], [34120, 900, 60]];
+  const L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
 
-/* ---------- the course: tokens -> ground (2 px steps), the pumpkin's centre line, hazards, scenery ---------- */
-function pumpkinCompile(def) {
-  const P = PUMPKIN, X0 = -900, pusher = def.pusher || 0;
-  const name = s => s.replace(/\{P\}/g, NAMES[pusher]).replace(/\{R\}/g, NAMES[1 - pusher]);
-  const c = { x0: X0, rocks: [], bales: [], bridges: [], signs: [], deco: [], gusts: [], ups: [], downs: [], swap: null, wagon: null };
-  const knots = [{ x: X0, s: 0 }];
-  let x = 0;
-  for (const tk of def.course || []) {
-    const t = String(tk), ch = t[0], n = parseInt(t.slice(1), 10) || 0;
-    if ('fuUdD'.includes(ch) && !t.includes(':')) {
-      knots.push({ x, s: P.slopes[ch] });
-      if (ch === 'U') c.ups.push({ x0: x, x1: x + n, t: 0, help: false });
-      if (ch === 'D' || ch === 'd') c.downs.push({ x0: x, x1: x + n, wet: false, gentle: ch === 'd' });
-      x += n;
-    } else if ((ch === 'p' || ch === 'm') && n) {
-      knots.push({ x, s: 0 });
-      c.bridges.push({ x0: x, x1: x + n, kind: ch === 'p' ? 'pond' : 'mud', fails: 0, tries: 0, gold: false, broke: 0, wob: 0 });
-      x += n;
-    } else if (ch === 'k') c.rocks.push({ x, ph: c.rocks.length });
-    else if (ch === 'b') c.bales.push({ x, lit: false, litT: 0 });
-    else if (ch === 'g') c.gusts.push({ x, dir: t[1] === '<' ? -1 : 1, state: 'wait', t: 0 });
-    else if (ch === 'S') c.signs.push({ x, text: name(t.slice(2)) });
-    else if (ch === 'D') c.deco.push({ x, kind: t.slice(2), t: 0, gone: 0, seen: false });
-    else if (ch === 'X') c.swap = { x };
-    else if (ch === 'E') {
-      // the hayride: a short flat, a plank ramp up onto the wagon bed, then the bed
-      knots.push({ x, s: -0.4 });
-      c.wagon = { ramp0: x, bed0: x + 110, bedX: x + 110 + 120, x1: x + 110 + 250 };
-      c.ups.push({ x0: x, x1: x + 110, t: 0, help: false, ramp: true });
-      x += 110;
-      knots.push({ x, s: 0 });
-      x += 250;
-    }
-  }
-  knots.push({ x, s: 0 });
-  c.len = x + 1400;
-  // the bale behind the start is checkpoint 0
-  c.bales.unshift({ x: -118, lit: true, litT: 1, start: true });
-  // a steep down that ends at a bridge is "wet": the pusher holds it back in front
-  for (const d of c.downs) d.wet = !d.gentle && c.bridges.some(b => Math.abs(b.x0 - d.x1) < 40);
-  // ground y every 2 px: the slope of each stretch, blended over P.blend px at each change
-  const N = Math.ceil((c.len - X0) / 2) + 2, gy = new Float32Array(N);
-  const slopeAt = xx => {
-    let k = 0;
-    while (k + 1 < knots.length && knots[k + 1].x <= xx) k++;
-    let s = knots[k].s;
-    const B = P.blend / 2;
-    if (k + 1 < knots.length && knots[k + 1].x - xx < B) s = pumpkinLerp(s, knots[k + 1].s, pumpkinSmooth((xx - (knots[k + 1].x - B)) / (2 * B)));
-    else if (k > 0 && xx - knots[k].x < B) s = pumpkinLerp(knots[k - 1].s, s, pumpkinSmooth((xx - (knots[k].x - B)) / (2 * B)));
-    return s;
+  /* ---------- the way ---------- */
+  const KN = [[-1500, 170], [60, 170], [800, 20], [1500, 20], [2100, 100], [2500, 100], [3200, 0], [3950, 0], [4600, 90], [5100, 90], [5700, 10], [6500, 10], [7100, 70], [7600, 70], [8300, 130], [9000, 90], [9800, 170], [10300, 170], [11000, 110], [11800, 120], [12600, 190], [13400, 180], [14200, 250], [14900, 250], [15300, 240], [15800, 240], [16400, 180], [17200, 230], [21240, 230], [21900, 320], [22600, 410], [23200, 390], [24100, 560], [24600, 600], [25040, 600], [28300, 60], [28700, 46], [29000, 84], [29100, 84]];
+  const raw = x => { let i = 1; while (i < KN.length - 1 && x > KN[i][0]) i++; const [a, b] = [KN[i - 1], KN[i]]; return a[1] + (b[1] - a[1]) * L01((x - a[0]) / (b[0] - a[0])); };
+  const X0 = -1500, HT = []; for (let x = X0; x <= 29110; x += 10) { let s = 0; for (let q = -100; q <= 100; q += 20) s += raw(Math.min(29000, x + q)); HT.push(s / 11); }
+  const h = x => {
+    if (x < 29100) { const q = clamp((x - X0) / 10, 0, HT.length - 2), i = Math.floor(q); return HT[i] + (HT[i + 1] - HT[i]) * (q - i); }
+    if (x > LIP + 30) return -STREET; let r = ROOFS[0]; for (const q of ROOFS) if (x >= q[0] - 80) r = q; const u = L01((x - r[0]) / r[1]); return r === ROOFS[6] ? r[2] - 42 * Math.pow(L01(1 - u * 2), 5) + 170 * Math.pow(L01((u - 0.12) / 0.88), 1.7) : r[2] - 42 * Math.pow(Math.abs(u * 2 - 1), 5);
   };
-  let y = 0;
-  for (let i = 0; i < N; i++) { gy[i] = y; y += slopeAt(X0 + i * 2) * 2; }
-  c.gy = gy;
-  // the pumpkin's centre: the circle resting on the ground under it (the highest touch point wins, so crests are round)
-  const R = P.R, pc = new Float32Array(N), gAt = xx => { const f = (xx - X0) / 2, i = clamp(Math.floor(f), 0, N - 2); return gy[i] + (gy[i + 1] - gy[i]) * (f - i); };
-  for (let i = 0; i < N; i++) {
-    const cx = X0 + i * 2;
-    let best = Infinity;
-    for (let dx = -R + 2; dx <= R - 2; dx += 4) best = Math.min(best, gAt(cx + dx) - Math.sqrt(R * R - dx * dx));
-    pc[i] = best;
-  }
-  c.pc = pc;
-  // the vines along the patch (little pumpkins, leaves, curls), placed once
-  c.patch = [];
-  for (let xx = -600; xx < c.len - 400; xx += 46) {
-    const h = hash(xx, 13);
-    if (h % 5 === 0) continue;
-    if (c.bridges.some(b => xx > b.x0 - 30 && xx < b.x1 + 30)) continue;
-    c.patch.push({ x: xx + (h % 30), kind: h % 7 === 0 ? 'pump' : h % 3 === 0 ? 'leaf' : 'curl', s: 0.6 + ((h >> 5) % 50) / 100, h });
-  }
-  return c;
-}
-function pumpkinGY(st, x) {
-  const c = st.c, a = c.gy, f = (x - c.x0) / 2, i = Math.floor(f);
-  if (i < 0) return a[0];
-  if (i >= a.length - 1) return a[a.length - 1];
-  return a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-function pumpkinPC(st, x) {
-  const c = st.c, a = c.pc, f = (x - c.x0) / 2, i = Math.floor(f);
-  if (i < 0) return a[0];
-  if (i >= a.length - 1) return a[a.length - 1];
-  return a[i] + (a[i + 1] - a[i]) * (f - i);
-}
-const pumpkinSlope = (st, x) => (pumpkinPC(st, x + 4) - pumpkinPC(st, x - 4)) / 8;
-const pumpkinGSlope = (st, x) => (pumpkinGY(st, x + 6) - pumpkinGY(st, x - 6)) / 12;
-// a small rock under x: its height there (px), for a pusher who lands on top of one
-function pumpkinRockH(st, x) {
-  for (const r of st.c.rocks) { const d = Math.abs(x - r.x); if (d < 16) return 11 * Math.cos(d / 16 * Math.PI / 2); }
-  return 0;
-}
-// a rock the pusher walked into going from xa to xb on the ground (rocks are hopped over, never walked through)
-function pumpkinRockHit(st, xa, xb) {
-  const w = PUMPKIN.rockW;
-  for (const r of st.c.rocks) {
-    if (xb > xa && xa <= r.x - w + 0.01 && xb > r.x - w) return { r, x: r.x - w };
-    if (xb < xa && xa >= r.x + w - 0.01 && xb < r.x + w) return { r, x: r.x + w };
-  }
-  return null;
-}
-// a rock just ahead of the pusher's feet (dir: the way they walk), so ▲ hops it instead of leapfrogging
-function pumpkinRockAhead(st, x, dir, reach) {
-  const w = PUMPKIN.rockW;
-  return st.c.rocks.find(r => { const d = dir > 0 ? r.x - w - x : x - (r.x + w); return d > -2 && d < reach; }) || null;
-}
-// the balance limits: where the red starts and where you tip off (sticky boots make it wider)
-const pumpkinBoots = st => PUMPKIN.sticky[st.sticky || 0] || { carry: 1, tip: 1, lim: PUMPKIN.phiMax };
-const pumpkinLim = st => pumpkinBoots(st).lim;
-// each player's own keys, for prompts and the HUD (a player with a controller is shown its buttons)
-function pumpkinKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'jump') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'down') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'left') return pad ? '◀' : touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad ? '▶' : touch ? '▶' : id === 0 ? 'D' : '→';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-  return pad ? 'stick' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-}
-// 1-player mode: the computer's own job gets no key hints or prompts (it knows its job)
-const pumpkinQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
+  const gyAt = x => -h(x), slope = x => (h(x + 26) - h(x - 26)) / 52, part = x => { let k = 0; while (k < 4 && x >= PART[k + 1]) k++; return k; };
 
-/* ---------- a room ---------- */
-function pumpkinRoom(st, L, k) {
-  const P = PUMPKIN, def = L.def;
-  st.k = k; st.pusher = def.pusher || 0; st.rider = 1 - st.pusher; st.title = def.title || '';
-  st.c = pumpkinCompile(def);
-  st.stats.roomT[k] = null; st.stats.roomFails[k] = 0; st.stats.roomTitles[k] = st.title;
-  st.cp = 0; st.roomTumbles = 0; st.sticky = 0;
-  pumpkinPlace(st, 0);
-  st.rd.board = -1;   // the rider waits beside the pumpkin during the room card, then hops on
-  st.cam = { x: st.pk.x - P.camLead, y: st.pk.y - P.camY - P.introDrop };
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null;
-  st.roomT = 0; st.segStart = G.time; st.inT = [-99, -99]; st.swap = null; st.fin = null; st.wrongT = [0, 0];
-  st.rollSnd = 0; st.dustT = 0; st.gustNow = null;
-  pumpkinActLabels(st);
-  pumpkinMirror(st);
-}
-// put the pumpkin (and both players) at checkpoint bale i, standing still
-function pumpkinPlace(st, i, atX) {
-  const P = PUMPKIN, b = st.c.bales[i], x = atX != null ? atX : b.x + 118, pu0 = atX != null && st.pu;
-  st.pk = { x, y: pumpkinPC(st, x), v: 0, ang: (st.pk && st.pk.ang) || 0, state: 'roll', t: 0, bob: 0, lock: 0.35, appear: 0.5, drop: 0, splashB: null, wob: 0 };
-  st.rd = { phi: 0, lean: 0, hug: 0, hugT: 0, tired: false, hopT: 0, fly: null, wob: 0, board: st.rd && st.rd.board };
-  if (pu0) { pu0.vx = 0; pu0.vy = 0; pu0.frog = null; pu0.air = false; pu0.y = pumpkinGY(st, pu0.x); return; }   // (a tumble on the level: the pusher stays put)
-  const px = x - P.D - 6;
-  st.pu = { x: px, y: pumpkinGY(st, px), vx: 0, vy: 0, air: false, side: -1, face: 1, frog: null, act: 0, actVis: 0, step: 0, stun: 0, shove: 0 };
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function pumpkinStep(st, dt) {
-  if (!st.pk) return;
-  const ps = G.players;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.act || ps[k].pendingJump) st.inT[k] = G.time;
+  /* ---------- what is on it ---------- */
+  const HI = { plough: 50, bramble: 48, stump: 52, spikes: 56, vane: 74 }, WD = { plough: 40, bramble: 46, stump: 34, spikes: 46, vane: 34 };
+  function script() {
+    const L = [], add = (x, k, o) => L.push(Object.assign({ x, k }, o || {})), sweet = (x, up) => add(x, 'candy', { up }), low = (x, n = 4) => { for (let i = 0; i < n; i++) sweet(x + i * 52, 34); }, top = (x, n = 4) => { for (let i = 0; i < n; i++) sweet(x + i * 58, 196); }, arc = (x, w = 54) => [-1, 0, 1].forEach(i => sweet(x + i * w, i ? 264 : 282));
+    const pit = (x, w) => { add(x, 'pit', { w }); arc(x + w / 2); }, spike = (x, w, c) => { add(x, 'spike', { w }); if (c) arc(x); }, limb = (x, w) => add(x, 'limb', { w }), smash = (x, w) => add(x, 'smash', { w }), trip = (x, w = 'rake') => add(x, 'trip', { w }), crow = (x, phi = 0.4, o) => add(x, 'crow', Object.assign({ phi }, o || {})), foe = (x, w = 'straw', d = 0) => add(x, 'foe', { w, d });
+    // 1 the old patch
+    top(360, 5); smash(1060, 'fence'); smash(1330, 'hay'); low(1480); crow(1640, 0.42); spike(2290, 'plough', 1); smash(2560, 'crates'); limb(2960, 'sign'); trip(3260); pit(3560, 140); smash(3990, 'fence'); crow(3900, 0.4); crow(4020, -0.42); trip(4440); low(4200, 3); spike(4840, 'plough', 1); foe(4960); smash(5290, 'pile'); top(5420, 4); limb(5780, 'sign'); spike(6170, 'plough'); foe(6000); trip(6380); add(6830, 'mill', { T: 2.5 }); crow(7080, 0.42); smash(7330, 'cart');
+    // 2 the corn
+    foe(7900); foe(7900, 'straw', 1); limb(8190, 'beam'); spike(8620, 'plough', 1); crow(8700, 0.42); crow(8820, -0.42); trip(9120); pit(9420, 150); smash(9900, 'hay'); foe(9960); low(9560, 4); add(10180, 'mill', { T: 2.3 }); limb(10640, 'beam');
+    smash(11240, 'crates'); top(11360, 4); spike(11680, 'plough'); trip(12020); pit(12320, 150); crow(12420, 0.42); crow(12520, -0.42); limb(13010, 'beam'); smash(13290, 'fence'); spike(13560, 'plough', 1); trip(13840); low(13640, 3); pit(14290, 150); foe(14150); spike(14640, 'plough'); pit(HARV[1], 180); crow(15180, 0.42); top(15420, 4);
+    // 3 Old Gnarl's wood
+    limb(15980, 'limb'); spike(16400, 'stump', 1); crow(16460, -0.42); crow(16580, 0.42); foe(16500, 'spook'); limb(16820, 'limb'); trip(16760, 'root'); spike(17200, 'bramble', 1); trip(17400, 'root');
+    limb(18090, 'root'); crow(18220, 0.4, { w: 'spider' }); spike(18560, 'bramble'); trip(18400, 'root'); crow(18700, -0.4, { w: 'spider' }); crow(18760, 0.4, { w: 'spider' }); smash(19060, 'web'); low(18860, 4); add(RAV[0], 'pit', { w: RAV[1] - RAV[0], rav: true });
+    SHROOMS.forEach((m, i) => { const n = i < 3 ? SHROOMS[i + 1] : { x: RAV[1] + 90 }; for (const u of [0.32, 0.5, 0.68]) { sweet(mix(m.x, n.x, u), 330 + (u === 0.5 ? 34 : 0)); } sweet(mix(m.x, n.x, 0.5), 470); });
+    foe(21480, 'spook'); foe(21480, 'spook', 1); limb(21700, 'limb'); spike(22080, 'stump', 1); crow(22200, 0.42); crow(22320, -0.42); trip(22420, 'root'); pit(22760, 150); limb(23080, 'limb'); spike(23460, 'bramble', 1); foe(23380, 'spook'); trip(23740, 'root'); low(23900, 4); crow(24000, 0.42);
+    // 4 the Long Hill
+    pit(25560, 200); spike(26170, 'bramble', 1); add(25800, 'ball'); limb(26520, 'limb'); smash(26760, 'stall'); top(26840, 4); pit(27170, 220); add(27000, 'ball'); spike(27790, 'spikes', 1); smash(28010, 'fence'); add(27600, 'ball'); limb(28270, 'limb'); smash(28560, 'cart'); add(28560, 'ball');
+    // 5 the roofs
+    add(29000, 'pit', { w: ROOFS[0][0] - 29000 }); arc(29095); ROOFS.forEach((r, i) => { if (i) { const a = ROOFS[i - 1][0] + ROOFS[i - 1][1]; add(a, 'pit', { w: r[0] - a, roof: true }); arc(a + 75); } });
+    smash(29480, 'chimney'); crow(29420, 0.42); spike(30350, 'vane'); limb(31080, 'sheets'); smash(31340, 'tub'); crow(31060, -0.42); spike(32000, 'vane'); smash(32640, 'chimney'); limb(32830, 'sheets'); crow(32900, 0.42); low(32700, 3); spike(33660, 'vane'); top(34260, 6); smash(34420, 'chimney');
+    [0.24, 0.38, 0.5, 0.62, 0.76].forEach(u => add(mix(LIP, LAND, u), 'candy', { up: 0, moon: u }));
+    return L.sort((a, b) => a.x - b.x);
   }
-  st.roomT += dt;
-  const pk = st.pk, rd = st.rd;
-  if (pk.appear > 0) pk.appear = Math.max(0, pk.appear - dt);
-  // after the room card the rider hops up onto the pumpkin
-  if (rd.board < 0 && G.introT <= 0) { rd.board = 0; pk.lock = Math.max(pk.lock, PUMPKIN.boardT + 0.1); Sfx.play('pumpkinHop', st.rider); }
-  else if (rd.board >= 0 && rd.board < PUMPKIN.boardT) rd.board = Math.min(PUMPKIN.boardT, rd.board + dt);
-  if (G.introT > 0) { for (const p of ps) { p.pendingJump = false; p.pendingAct = false; } }
-  else if (pk.state === 'roll') pumpkinRoll(st, dt);
-  else if (pk.state === 'splash') pumpkinSplashStep(st, dt);
-  else if (pk.state === 'tumble') pumpkinTumbleStep(st, dt);
-  else if (pk.state === 'swap') { if (pumpkinSwapStep(st, dt)) return; }
-  else if (pk.state === 'finish') { if (pumpkinFinStep(st, dt)) return; }
-  pumpkinCam(st, dt);
-  pumpkinFx(st, dt);
-  pumpkinMirror(st);
-}
-function pumpkinRoll(st, dt) {
-  const P = PUMPKIN, pk = st.pk, rd = st.rd, pu = st.pu, ps = G.players, c = st.c;
-  const R = ps[st.rider], U = ps[st.pusher], ri = R.input, ui = U.input;
-  pk.lock = Math.max(0, pk.lock - dt);
-  const locked = pk.lock > 0;
-  const rJump = R.pendingJump, uJump = U.pendingJump;
-  R.pendingJump = false; U.pendingJump = false; R.pendingAct = false; U.pendingAct = false;
+  const ALL = script(), SWEETS = ALL.filter(i => i.k === 'candy').length, PITS = ALL.filter(i => i.k === 'pit').map(i => [i.x, i.x + i.w]), inPit = (x, m = 0) => PITS.find(q => x > q[0] + m && x < q[1] - m), rest = x => gyAt(x) - R * Math.sqrt(1 + slope(x) ** 2);
+  // the way without its holes: pieces of land that Slope paints [from, to, look, straight left, straight right]
+  const LANDS = (() => { const out = []; let a = -Infinity, cut = false; const ev = [...PITS.filter(q => q[0] < 29000).map(q => [q[0], q[1], 0]), ...[7600, 15800, 24200].map(x => [x, x, 1])].sort((p, q) => p[0] - q[0]); for (const [p, q, seam] of ev) { out.push([a, p, part(p - 5), cut, !!seam]); a = q; cut = !!seam; } out.push([a, 29000, 3, cut, false]); return out; })(), BLEND = 210;
 
-  /* -- the pusher: walk, hop, leapfrog -- */
-  if (pu.stun > 0) pu.stun -= dt;
-  const touching = Math.abs(pu.x - (pk.x + pu.side * P.D)) <= P.frogReach && !pu.frog && !pu.air;   // (a leapfrog works from a step away too)
-  let pushing = 0;
-  if (pu.frog) {
-    const fr = pu.frog;
-    fr.t += dt;
-    const u = clamp(fr.t / P.frogT, 0, 1);
-    pu.x = pk.x + pumpkinLerp(fr.from, fr.to, pumpkinSmooth(u));
-    pu.y = pumpkinLerp(fr.y0 - pk.y, pumpkinGY(st, pu.x) - pk.y, u) + pk.y - P.frogH * 4 * u * (1 - u);
-    if (u >= 1) {
-      pu.frog = null; pu.side = Math.sign(fr.to); pu.y = pumpkinGY(st, pu.x); pu.air = false; pu.vx = 0; pu.vy = 0;
-      U.sx = 1.25; U.sy = 0.78; Sfx.play('pumpkinLand', st.pusher);
+  /* ---------- a part begins ---------- */
+  function begin(st, def) { st.got = new Set(); st.sweets = 0; st.cp = 0; st.k = 0; st.splats = 0; K().fx(st); place(st); st.state = 'start'; st.irisIn = 1; frame(st, 0, true); }
+  function place(st) {
+    const x = CP[st.cp], n = S.flames + (st.gold ? 4 : 0);
+    Object.assign(st, { x, y: rest(x), v: x ? 200 : 0, vy: 0, air: false, rot: 0, sq: 0, sqv: 0, flames: n, state: 'go', sT: 0, r: S.near, items: script(), bad: [], loose: [], ball: null, harv: null, ava: null, wedge: null, crib: 0, lift: null, hurtT: 0, mend: 0, path: {}, c1: 0, c2: 0, buf: 0, coy: 0 });
+    st.pip = { y: gyAt(x - S.near), vy: 0, air: false, act: 0, cd: 0, smack: 0, down: 0, tow: false, face: 1, push: false, dig: false, hang: false }; st.bo = { phi: 0, y: 0, vy: 0, duck: false, act: 0, cd: 0, out: 0, a: 0, lean: 0, dir: 1 };
+    for (const it of st.items) { const past = it.x < x + (it.k === 'candy' ? -60 : 330); if (past || it.k === 'candy' && st.got.has(key(it))) it.done = it.gone = true; } if (x >= HARV[0] - 500 && x < HARV[1]) st.harv = { D: 640, t: 1, on: true }; if (x > CRIB && x < LIP) { st.ava = { D: 700, t: 2 }; st.crib = 3; } if (x > WEDGE) st.wedge = { done: true, t: 9, n: 3 }; st.k = part(x); st.prevIn = [{}, {}]; G.slow = 1; cam0(st);
+  }
+  const key = it => it.x + ',' + it.up;
+  const fx = (x, y, fn) => Lens.fx(x, y, fn), word = (x, y, s, col = '#ffe9a0', size = 22) => fx(x, y, (X, Y) => FX.word(s, X, Y, col, size)), snd = (n, p) => Sfx.play('pumpkin' + n, p);
+  const words = st => { const w = st.wedge && !st.wedge.done ? ['heave', 'heave'] : ['spade', 'broom']; if (w.join() === st.lastW) return; st.lastW = w.join(); K().actLabels(w, w[0]); };
+
+  /* ---------- the tick ---------- */
+  function tick(st, dt) {
+    if (!st.items) return; K().track(st); st.waiting = st.state === 'go' && K().idle(st, dt, S.idleWait); st.clock += dt; if (!st.waiting) st.sT += dt; st.irisIn = Math.max(0, st.irisIn - dt * 1.9);
+    const P = G.players, edge = (id, k) => { const i = P[id].input, on = k === 'jump' ? (i.jump || i.up || P[id].pendingJump) : i[k], was = st.prevIn[id][k]; st.prevIn[id][k] = !!on; return on && !was; };
+    st.edges = [0, 1].map(id => ({ jump: edge(id, 'jump'), act: P[id].pendingAct || edge(id, 'act') }));
+    if (G.introT <= 0 && !st.waiting) {
+      if (st.state === 'start') startStep(st, dt); else if (st.state === 'go') { st.T += dt; bo(st, dt); roll(st, dt); if (st.state === 'go') { pip(st, dt); road(st, dt); birds(st, dt); foes(st, dt); chase(st, dt); } }
+      else if (st.state === 'splat') splatStep(st, dt); else if (st.state === 'moon' || st.state === 'end') endStep(st, dt);
     }
-  } else {
-    const dir = locked || pu.stun > 0 ? 0 : (ui.right ? 1 : 0) - (ui.left ? 1 : 0);
-    if (dir) pu.face = dir;
-    if (uJump && !locked && !pu.air) {
-      const rockNear = pumpkinRockAhead(st, pu.x, dir || pu.face, 26);
-      // (a pumpkin rolling by at full speed is too quick to leapfrog, and on a climb you'd let go of it: those are just hops)
-      const frogOk = Math.abs(pk.v) < P.frogV && !(pu.side < 0 && pumpkinSlope(st, pk.x) < -0.05);
-      if (touching && !rockNear && frogOk) {
-        pu.frog = { t: 0, from: pu.x - pk.x, to: -pu.side * (P.D + 4), y0: pu.y };
-        pu.face = -pu.side; pu.side = 0;
-        st.stats.frogs[st.pusher]++;
-        U.sx = 0.75; U.sy = 1.3;
-        pumpkinPop(st, pk.x, pk.y - P.R - 96, 'Leapfrog!', PCOL[st.pusher], 20);
-        Sfx.play('pumpkinFrog', st.pusher); rumble(st.pusher, 0, 0.3, 70);
-        st.hints[st.pusher] = null;
-      } else { pu.air = true; pu.vy = -P.hopV; U.sx = 0.8; U.sy = 1.25; Sfx.play('jump', st.pusher); }
+    for (const p of P) { p.pendingJump = false; p.pendingAct = false; }
+    words(st); K().tickFx(st, dt); bits(st, dt); frame(st, dt); mirror(st);
+    const k = part(st.x); if (k > st.k && st.state === 'go') { st.k = k; st.splats = 0; if (st.gold) { st.gold = false; st.flames = Math.min(st.flames, S.flames); } HUD.chapter(NAMES2[k][0], NAMES2[k][1]); }
+  }
+  const NAMES2 = [['The Old Patch', 'Midnight is close'], ['The Cornfield', 'Something is awake in there'], ['Old Gnarl\'s Wood', 'Do not feed the trees'], ['The Long Hill', 'All the way down'], ['The Rooftops', 'Mind the washing']];
+  const on = (st, n, at, fn) => { if (st.sT >= at && !st['e' + n]) { st['e' + n] = true; fn(); } };
+  function startStep(st, dt) { // Jack yawns and lights up, a shove, and he is off
+    on(st, 'a', 0.15, () => { snd('Light'); st.sqv = -3; }); on(st, 'b', 0.95, () => { snd('Heave'); st.pip.push = true; }); st.r = S.near + (st.sT < 0.95 ? 26 * (1 - ease(L01((st.sT - 0.6) / 0.35))) : 0); on(st, 'c', 1.5, () => { st.state = 'go'; st.sT = 0; st.v = 95; snd('Roll'); Lens.kick(6, 0); HUD.chapter(NAMES2[0][0], NAMES2[0][1]); }); st.sq += (0 - st.sq) * dt * 6; void dt;
+  }
+
+  /* ---------- Jack ---------- */
+  function hurt(st, n = 1, why = '') { if (st.hurtT > 0.5 || st.state !== 'go') return false; st.flames -= n; st.stats.hurt += n; st.hurtT = 1.3; snd('Crack'); rumble(0, 0.6, 160); rumble(1, 0.6, 160); void why; if (st.flames <= 0) { st.state = 'splat'; st.sT = 0; st.stats.splats++; st.splats++; } return true; }
+  function leap(st, big) { st.air = true; st.vy = Math.min(0, st.vy * 0.4) - S.hop * (big || 1); st.sqv = 5.4; st.buf = 0; st.coy = 0; st.stats.hops++; snd('Hop'); fx(st.x, st.y + R, (X, Y) => FX.dust(X, Y, 0, 9, 'rgba(230,200,190,0.5)')); }
+  function roll(st, dt) {
+    const p = st.pip, b = st.bo, i1 = G.players[1].input, w = st.wedge; if (st.hurtT > 0) st.hurtT -= dt; if (st.mend > 0) st.mend -= dt; st.sqv += (-st.sq * 260 - st.sqv * 13) * dt; st.sq = clamp(st.sq + st.sqv * dt, -0.3, 0.3);
+    if (st.lift) return liftStep(st, dt); if (w && !w.done) return wedgeStep(st, dt); if (st.crib === 1) return cribStep(st, dt);
+    st.buf = st.edges[1].jump && !(b.out > 0) ? 0.14 : st.buf - dt; st.coy = st.air ? st.coy - dt : 0.09;
+    const s = slope(st.x), rav = st.x > RAV[0] - 60 && st.x < RAV[1] + 40; let a = -S.kg * s / Math.sqrt(1 + s * s) - S.drag * st.v;
+    if (!st.air) { if (p.push) a += S.push; if (p.dig) a -= S.brake; if (b.out <= 0) a += b.lean * S.lean * (b.lean < 0 ? 2 : 1); a -= 62 * st.bad.filter(q => q.k === 'foe' && q.st === 'hold').length; if (st.ava) a += st.x < 28600 ? 74 : 26; } else a = 0;
+    if (!rav) st.v = clamp(st.v + a * dt, p.push ? 34 : -120, 560); const x0 = st.x; st.x += st.v * dt; st.rot += (st.x - x0) / R;
+    if (st.x < CP[0] - 160) { st.x = CP[0] - 160; st.v = Math.max(0, st.v); }
+    const g = rest(st.x), hole = inPit(st.x, 20);
+    if (!st.air) { const gv = (g - st.y) / dt; if (hole || gv > st.vy + S.g * dt + 40) st.air = true; else { st.vy = gv; st.y = g; } if (st.buf > 0) leap(st); }
+    else {
+      if (st.buf > 0 && st.coy > 0 && !hole) leap(st); st.vy += S.g * dt; st.y += st.vy * dt;
+      const m = rav && SHROOMS.find(q => Math.abs(st.x - q.x) < 96 && st.vy > 0 && st.y + R >= q.y - 56 && st.y + R < q.y + 20); if (m) bounce(st, m);
+      else if (!hole && st.y >= g) { const hard = st.vy; st.y = g; st.air = false; st.vy = (rest(st.x + st.v * dt) - g) / dt; if (hard > 260) { st.sqv = -hard * 0.008; Lens.kick(0, hard * 0.012); snd('Land'); rumble(1, 0.3, 80); fx(st.x, g + R, (X, Y) => { FX.dust(X, Y, 0, 12, 'rgba(225,195,190,0.55)'); if (hard > 500) FX.ring(X, Y, 60, 'rgba(255,220,170,0.7)', 5, 0.3); }); } if (b.y < 1 && hard > 320) b.vy = hard * 0.34; if (rav) st.v = Math.max(st.v, 280); if (st.buf > 0) leap(st); }
+      else if (st.y > (hole ? gyAt(hole[0] - 4) : g) + R * 0.7 + (rav ? 260 : 0)) sink(st, hole);
     }
-    if (!pu.frog) {
-      const target = dir * P.run, a = pu.air ? P.acc * 0.6 : dir ? P.acc : P.fric;
-      pu.vx = approach(pu.vx, target, a * dt);
-      const xa = pu.x;
-      pu.x += pu.vx * dt;
-      // a rock blocks your feet: hop it (▲)
-      const hit = !pu.air && pumpkinRockHit(st, xa, pu.x);
-      if (hit) {
-        pu.x = hit.x; pu.vx = 0; pu.rockT = (pu.rockT || 0) + dt;
-        if (pu.rockT > 0.25) pumpkinHintOnce(st, 'rock' + st.k, st.pusher, 'A rock! Hop over it: ' + pumpkinKey(st.pusher, 'jump'));
-      } else if (!pu.air) pu.rockT = 0;
-      if (pu.air) {
-        pu.vy += P.g * dt; pu.y += pu.vy * dt;
-        const gy = pumpkinGY(st, pu.x) - pumpkinRockH(st, pu.x);
-        if (pu.vy > 0 && pu.y >= gy) { pu.y = gy; pu.air = false; pu.vy = 0; U.sx = 1.2; U.sy = 0.82; }
-      } else pu.y = pumpkinGY(st, pu.x) - pumpkinRockH(st, pu.x);
-      // which side of the pumpkin, and is the pusher pressing into it?
-      if (pu.side === 0) pu.side = pu.x < pk.x ? -1 : 1;
-      const into = pu.side < 0 ? (ui.right || ui.act) : (ui.left || ui.act);
-      const near = Math.abs(pu.x - (pk.x + pu.side * P.D)) <= P.touch + 1;
-      if (near && into && !locked && pu.stun <= 0 && !pu.air) pushing = pu.side < 0 ? 1 : -1;
+    for (let x = Math.floor(x0 / 12); x <= st.x / 12; x++) st.path[x] = st.y + R; delete st.path[Math.floor((st.x - 900) / 12)];
+    if (!st.air && Math.random() < dt * Math.abs(st.v) / 16) fx(st.x - 20, st.y + R, (X, Y) => FX.dust(X, Y, -1, 1, ['rgba(210,170,150,0.45)', 'rgba(235,200,120,0.5)', 'rgba(150,210,180,0.4)', 'rgba(170,180,230,0.4)', 'rgba(230,200,190,0.45)'][part(st.x)])); if (!st.air) { st.rumT = (st.rumT || 0) - dt * Math.abs(st.v) / 90; if (st.rumT < 0) { st.rumT = 1; snd('Rumble', 0.8 + st.v / 900); } }
+    if (st.x >= WEDGE && !w) { st.wedge = { n: 0, t: 0, last: [-9, -9], shake: 0 }; st.x = WEDGE; st.v = 0; st.sqv = -5; Lens.kick(9, 0); snd('Gulp'); word(st.x, st.y - 190, 'GULP!', '#c8f07a', 34); } if (st.x >= CRIB && !st.crib) { st.crib = 1; st.sT = 0; st.v = 0; st.x = CRIB; Lens.kick(12, 0); snd('Smash'); st.sqv = -6; hitStop(0.08); } if (st.x >= LIP) { st.state = 'moon'; st.sT = 0; st.eT = 0; }
+  }
+  function bounce(st, m) { // a mushroom throws him on to the next one; a leap pressed just now goes higher
+    const i = SHROOMS.indexOf(m), n = SHROOMS[i + 1] || { x: RAV[1] + 84, y: gyAt(RAV[1] + 84) + 56 }, big = st.buf > 0, dy = n.y - 56 - (st.y + R), H2 = big ? 262 : 158, up = Math.sqrt(2 * S.g * H2), t = up / S.g + Math.sqrt(2 * Math.max(10, H2 + dy) / S.g); st.vy = -up; st.v = (n.x - st.x) / t; m.sq = 1; st.sqv = 6; st.buf = 0; st.stats.boings++; snd(big ? 'Boing2' : 'Boing', 1 + i * 0.12); rumble(0, 0.4, 120); rumble(1, 0.4, 120); Lens.kick(0, 8); word(m.x, m.y - 60, big ? 'BOING!' : 'Boing', big ? '#ffe07a' : '#ffd8f0', big ? 34 : 24); fx(m.x, m.y - 50, (X, Y) => { FX.ring(X, Y, big ? 120 : 80, '#ffb0e8', 6, 0.35); FX.sparks(X, Y, big ? 26 : 12, '#ffd8f8', -1.57, 1, 380); });
+  }
+  function sink(st, hole) { // into the hole: a splash, and four little ghosts carry him over
+    const h2 = hole || [st.x, st.x + 60]; if (st.hurtT <= 0.5) snd('Splash'); fx(st.x, st.y + R * 0.6, (X, Y) => { FX.splash(X, Y, 2, '#bfe0ff'); FX.ring(X, Y, 90, '#cfeaff', 6, 0.4); }); st.stats.dips++; st.hurtT = 0; const alive = st.flames > 1; hurt(st); if (alive) { st.lift = { t: 0, x0: st.x, y0: st.y + 40, x1: h2[1] + 70 }; st.lift.y1 = rest(st.lift.x1) - 60; st.v = 0; st.air = true; if (st.harv) st.harv.D = Math.max(st.harv.D, 560); if (st.ava) st.ava.D = Math.max(st.ava.D, 560); }
+  }
+  function liftStep(st, dt) { const l = st.lift; l.t += dt; const u = ease(L01((l.t - 0.25) / 1.15)); st.x = mix(l.x0, l.x1, u); st.y = mix(l.y0, l.y1, L01(u * 1.5)) - Math.sin(u * Math.PI) * 90; st.rot += dt * 0.6; st.path[Math.floor(st.x / 12)] = st.y + R; if (l.t > 0.3 && !l.s) { l.s = 1; snd('Ghosts'); } if (l.t > 1.45) { st.lift = null; st.air = true; st.vy = 0; st.v = 220; } }
+  function wedgeStep(st, dt) { // stuck between Old Gnarl's teeth: a push and a stamp at the same time
+    const w = st.wedge, act = [st.edges[0].act || st.edges[0].jump, st.edges[1].act || st.edges[1].jump]; w.t += dt; w.shake = Math.max(0, w.shake - dt * 3); st.x = WEDGE + w.n * 14 + Math.sin(st.clock * 40) * w.shake * 5; st.y = rest(WEDGE); st.v = 0;
+    act.forEach((e, i) => { if (!e || w.t < 0.35) return; w.last[i] = st.clock; w.shake = Math.max(w.shake, 0.4); if (i) { st.bo.vy = 300; st.sqv = -3; } else st.pip.act = 0.26; snd('Heave', i ? 1.2 : 1); });
+    if (Math.abs(w.last[0] - w.last[1]) < 0.42 && w.last[0] > 0 && w.last[1] > 0) { w.last = [-9, -99]; w.n++; w.shake = 1; st.sqv = -6; Lens.kick(8, 0); rumble(0, 0.6, 160); rumble(1, 0.6, 160); snd('Crunch', 0.9 + w.n * 0.15); word(st.x, st.y - 170, ['', 'Heave!', 'HEAVE!', 'POP!'][w.n], '#ffe07a', 24 + w.n * 6); fx(st.x + 60, st.y - 40, (X, Y) => FX.shards(X, Y, 10 + w.n * 6, ['#ffeccc', '#8a6c68', '#5a4450'], 320)); if (w.n >= 3) { w.done = true; w.t = 0; st.v = 380; snd('Pop'); Lens.punch(0.08); hitStop(0.08); } }
+  }
+  function cribStep(st, dt) { // the harvest tower: a bump, a long creak, and then everything
+    st.v = 0; const t = st.sT; void dt; if (t > 0.5 && !st.c1) { st.c1 = 1; snd('Creak'); } if (t > 1.0 && !st.c2) { st.c2 = 1; word(CRIB + 60, gyAt(CRIB) - 330, 'Uh oh', '#ffe9a0', 34); } if (t > 1.75) { st.crib = 2; st.ava = { D: 500, t: 0 }; st.v = 330; snd('Avalanche'); snd('Smash'); Lens.kick(0, 16); rumble(0, 1, 500); rumble(1, 1, 500); fx(CRIB + 130, gyAt(CRIB) - 240, (X, Y) => { FX.shards(X, Y, 34, ['#d9a06c', '#8a5a3c', '#ff8a2a', '#c98f5e'], 560); FX.dust(X, Y + 160, 0, 30, 'rgba(230,200,180,0.6)'); FX.ring(X, Y, 180, '#ffd08a', 10, 0.45); }); hitStop(0.1); }
+  }
+  function splatStep(st, dt) { on(st, 'x' + st.stats.splats, 0.01, () => { snd('Splat'); G.slow = 1; Lens.kick(0, 14); fx(st.x, st.y, (X, Y) => { for (let i = 0; i < 3; i++) FX.splash(X + (i - 1) * 40, Y + 30, 2, ['#ff9a2e', '#ffd06a', '#e0701a'][i]); FX.shards(X, Y, 30, ['#f08a24', '#c25a14', '#ffd08a', '#8a9a44'], 520); FX.ring(X, Y, 130, '#ffc64a', 9, 0.4); }); }); void dt; if (st.sT >= S.splatT) { st.state = 'go'; if (st.splats >= 3 && !st.gold) { st.gold = true; } place(st); st.irisIn = 1; if (st.gold && st.splats === 3) K().goldHelp(st, 'A golden Jack! Nine flames in this part.'); } }
+
+  /* ---------- Pip: legs, heels, spade ---------- */
+  const pipX = st => st.x - st.r, pathY = (st, x) => { const y = st.path[Math.floor(x / 12)]; return y === undefined ? gyAt(x) : y; };
+  function pip(st, dt) {
+    const p = st.pip, i = G.players[0].input, e = st.edges[0]; if (p.act > 0) p.act -= dt; if (p.cd > 0) p.cd -= dt; if (p.smack > 0) p.smack -= dt; if (p.down > 0) p.down -= dt;
+    const x0 = pipX(st), held = st.bad.filter(q => q.k === 'foe' && q.st === 'hold').length, up = p.down <= 0 && !st.lift, right = !!i.right && !i.left && up, left = !!i.left && !i.right && up;
+    // his own speed: running, digging in, or trotting along
+    let v = right ? Math.max(S.run - held * 90, st.v + 34 - held * 60) : left ? st.v * 0.72 : p.down > 0 || st.lift ? st.v : Math.min(st.v, S.run * 0.62); if (right && st.v > S.run) v = Math.min(v, st.v + 26); st.r += (st.v - v) * dt; p.tow = false; if (st.r >= S.vine) { st.r = S.vine; p.tow = st.v > 60; } const touch = st.r <= S.near + 1.5; if (st.r < S.near) st.r = S.near;
+    p.push = right && touch && !p.air && !st.air; p.dig = left && !p.air && !st.air; p.face = left && !p.tow ? 1 : 1; const x = pipX(st), hole = inPit(x, 6), g = gyAt(x), rav = x > RAV[0] && x < RAV[1]; p.v = (x - x0) / dt;
+    if (hole || st.lift) { const ty = st.lift ? Math.min(st.y + 60, g + 40) : Math.min(pathY(st, x), rav ? 9e9 : gyAt(hole[0]) + 6); p.y += (ty - p.y) * Math.min(1, dt * 16); p.vy = 0; p.air = p.hang = true; }
+    else { p.hang = false; if (p.air) { p.vy += S.phg * dt; p.y += p.vy * dt; if (p.y >= g) { p.y = g; p.air = false; p.vy = 0; fx(x, g, (X, Y) => FX.dust(X, Y, 0, 4, 'rgba(230,200,190,0.5)')); } } else if (p.y < g - 14) { p.air = true; p.vy = 0; } else p.y = g; if (e.jump && !p.air && up) { p.air = true; p.vy = -S.phv; snd('Step', 1.2); st.stats.steps++; } }
+    if (p.dig && st.v > 90 || p.tow && !p.air) { if (Math.random() < dt * 60) fx(x + 6, g, (X, Y) => { FX.dust(X, Y, p.dig ? 1 : -1, 1, 'rgba(230,205,190,0.55)'); if (p.dig) FX.sparks(X, Y, 1, '#ffd98a', -0.6, 0.6, 200); }); p.skT = (p.skT || 0) - dt; if (p.skT < 0) { p.skT = 0.16; snd('Skid'); } }
+    if (e.act && p.cd <= 0 && up) {
+      p.act = 0.26; p.cd = S.cd; snd('Swing'); const f = st.bad.filter(q => q.k === 'foe' && !['off', 'fall'].includes(q.st) && Math.abs(q.x - x) < S.whack).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0], b = st.ball && !st.ball.hit && Math.abs(st.ball.x - x) < 120 ? st.ball : null;
+      if (f) { f.st = 'off'; f.t = 0; f.vx = f.x < x ? -190 - Math.random() * 60 : 160; f.vy = -430; st.stats.foes++; snd(f.w === 'spook' ? 'Boo' : 'Bonk'); hitStop(0.05); fx(f.x, f.y - 50, (X, Y) => { FX.hit(X, Y, { k: 0.8, dir: -2.4 }); if (f.w === 'straw') FX.leaves(X, Y, 14, ['#ffe08a', '#d9a53c', '#fff0b0']); else FX.smoke(X, Y, 8, 'rgba(225,238,255,0.8)', 10); }); word(f.x, f.y - 90, ['Thwack!', 'Bonk!', 'Whap!'][st.stats.foes % 3]); p.dir = f.x < x ? -1 : 1; }
+      else if (b) { b.hit = 0.001; b.vx = -260; b.vy = -420; st.stats.balls++; snd('Bonk', 0.8); hitStop(0.05); fx(b.x, b.y, (X, Y) => { FX.hit(X, Y, { k: 1, dir: 3 }); FX.shards(X, Y, 10, ['#f08a24', '#ffd08a'], 300); }); word(b.x, b.y - 60, 'Home run!'); p.dir = -1; }
+      else if (st.r < S.near + 34 && p.smack <= 0 && !st.air) { p.smack = S.smackCd; p.dir = 1; st.v = Math.min(480, st.v + S.smack); st.sqv = -2.4; st.stats.smacks++; snd('Smack'); fx(st.x - R * 0.9, st.y + 6, (X, Y) => { FX.sparks(X, Y, 8, '#ffd98a', 3.1, 0.9, 240); FX.ring(X, Y, 26, '#ffe9b0', 4, 0.2); }); } else p.dir = 1;
     }
   }
-  pu.act = pushing;
-  pu.actVis = approach(pu.actVis, pushing ? 1 : 0, dt * 8);
 
-  /* -- the rider: balance like a log-roll (walk against the roll), lean, hug for a moment, hop -- */
-  const hugKey = !locked && (ri.down || ri.act);
-  // arms tire: a hug lasts hugMax s, then you must let go and rest (so hugging is for rocks, not for the whole ride)
-  if (hugKey && !rd.tired) { rd.hugT += dt; if (rd.hugT >= P.hugMax) { rd.tired = true; pumpkinHint(st, st.rider, 'Arms tired! Let go and balance ' + pumpkinKey(st.rider, 'lr'), 2.2); } }
-  else { rd.hugT = Math.max(0, rd.hugT - dt); if (rd.tired && !hugKey && rd.hugT <= P.hugOk) rd.tired = false; }
-  const hug = hugKey && !rd.tired;
-  rd.hug = approach(rd.hug, hug ? 1 : 0, dt * 8);
-  if (rJump && !locked && rd.hopT <= 0) { rd.hopT = 0.34; Sfx.play('pumpkinHop', st.rider); R.sx = 0.85; R.sy = 1.2; }
-  if (rd.hopT > 0) rd.hopT = Math.max(0, rd.hopT - dt);
-  const boots = pumpkinBoots(st), sticky = boots.carry, omega = pk.v / P.R, lim = boots.lim, red = lim * P.red;
-  // the pumpkin turning under your feet carries you the way it rolls
-  let dphi = P.carry * omega * (hug ? P.hugCarry : 1) * sticky;
-  if (st.gustNow) dphi += st.gustNow.dir * P.gustPush * (st.gustNow.str || 1) * (hug ? 0.5 : 1) * sticky;
-  // off the flat spot on top you slide on down the side (faster in the red), unless you hug
-  const off = Math.abs(rd.phi);
-  if (!hug && off > P.flat) dphi += Math.sign(rd.phi) * (P.tip * (off - P.flat) + (off > red ? P.redTip * (off - red) : 0)) * boots.tip;
-  // ◀ ▶ walk (hugging, you hold still)
-  const rdir = locked || hug ? 0 : (ri.right ? 1 : 0) - (ri.left ? 1 : 0);
-  dphi += rdir * P.walk * (rdir * rd.phi > red ? P.redWalk : 1);   // (stepping further out in the red is slow)
-  rd.phi += dphi * dt;
-  if (locked) rd.phi = approach(rd.phi, 0, dt);
-  // where you stand is your lean: forward of the top rolls it on, behind the top brakes
-  const L = hug || off < P.leanDead ? 0 : clamp((rd.phi - Math.sign(rd.phi) * P.leanDead) / (P.leanFull - P.leanDead), -1, 1);
-  rd.lean = approach(rd.lean, L, dt * 6);
-  if (rdir || hug) { st.stats.leanT[st.rider] += dt; }
-  if (pushing) st.stats.pushT[st.pusher] += dt;
+  /* ---------- Bo: on top of it all ---------- */
+  const boAt = st => { const b = st.bo, a = b.phi, q = R * (1 - st.sq * 0.6) + b.y; return [st.x + Math.sin(a) * (R + 2 + b.y * 0.3), st.y - Math.cos(a) * q - 1]; };
+  function bo(st, dt) {
+    const b = st.bo, i = G.players[1].input, e = st.edges[1]; if (b.act > 0) b.act -= dt; if (b.cd > 0) b.cd -= dt;
+    if (b.out > 0) { b.a += Math.max(7.4, st.v / R) * dt; if (b.a >= TAU) { b.out = 0; b.phi = 0; b.y = 0; b.vy = 210; b.flat = 0.5; snd('Pop'); } return; } if (b.flat > 0) b.flat -= dt;
+    const held = !st.lift && !!i.down; b.duck = held && b.y < 4; const d = b.duck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0); b.phi = clamp(b.phi + d * 1.7 * dt - (d ? 0 : b.phi * 0.5 * dt), -0.62, 0.62); b.lean = clamp(b.phi / 0.4, -1, 1); if (d) b.dir = d; b.vy -= 1500 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; b.vy = 0; }
+    if (e.jump && st.buf > 0 && b.y < 2) b.vy = 230;
+    if (e.act && b.cd <= 0 && !b.duck) { b.act = 0.28; b.cd = S.cd; snd('Swing', 1.3); const [x, y] = boAt(st), q = st.bad.filter(c => c.k === 'crow' && ['in', 'peck'].includes(c.st) && Math.hypot(c.x - x, c.y - (y - 30)) < 104).sort((c, f) => Math.hypot(c.x - x, c.y - y) - Math.hypot(f.x - x, f.y - y))[0]; if (q) { q.st = 'off'; q.t = 0; q.vx = (q.x < x ? -1 : 1) * 330 + st.v; q.vy = -260; b.dir = q.x < x ? -1 : 1; st.stats.crows++; snd(q.w === 'spider' ? 'Squish' : 'Caw'); hitStop(0.04); fx(q.x, q.y, (X, Y) => { FX.hit(X, Y, { k: 0.7 }); FX.leaves(X, Y, 8, ['#474d8c', '#33366a', '#8a93d8']); }); word(q.x, q.y - 30, ['Shoo!', 'Whap!', 'Bye!'][st.stats.crows % 3], '#d9e0ff', 21); } }
+  }
+  function knock(st) { const b = st.bo; b.out = 1; b.a = 0.25; b.act = 0; st.stats.knocks++; snd('Oof'); rumble(1, 0.5, 130); }
 
-  /* -- the pumpkin -- */
-  const s = pumpkinSlope(st, pk.x);
-  // leaning forward pushes the roll on; leaning back is a brake (it slows a forward roll, it never rolls it backward)
-  let F = P.Kg * s + (L > 0 ? P.lean * L * clamp((P.vLean - pk.v) / P.leanFade, 0, 1) : P.brake * L * clamp(pk.v / 20, 0, 1));
-  if (pushing > 0) {
-    F += P.push * clamp((P.vPush - pk.v) / P.pushFade, 0, 1);
-    const up = c.ups.find(u => u.help && pk.x > u.x0 - 60 && pk.x < u.x1 + 20);
-    if (up) F += P.helpPush * clamp((P.vPush - pk.v) / P.pushFade, 0, 1);
-  }
-  if (pushing < 0) F -= P.block * clamp((pk.v - P.vBack) / P.blockFade, 0, 1);
-  if (Math.abs(pk.v) < 3 && Math.abs(F) <= P.fr) pk.v = 0;
-  else { pk.v += F * dt; pk.v = approach(pk.v, 0, P.fr * dt); }
-  pk.v = clamp(pk.v, -P.vMax, P.vMax);
-  const x0 = pk.x;
-  pk.x += pk.v * dt; pk.ang += pk.v / P.R * dt;
-  // the checkpoint bale stops a pumpkin rolling back down the hill
-  const bale = c.bales[st.cp];
-  if (pk.x < bale.x + 72 && pk.v <= 0) {
-    pk.x = bale.x + 72;
-    if (pk.v < -30) { pumpkinPop(st, pk.x - 40, pk.y - 60, 'Bump!', '#ffe7a8', 18); Sfx.play('pumpkinBale'); }
-    pk.v = -pk.v * 0.2;
-  }
-  pk.y = pumpkinPC(st, pk.x);
-  // keep the pusher out of the pumpkin (it shoves them along), and near it
-  if (!pu.frog) {
-    const xs = pu.x;
-    if (pu.side < 0 && pu.x > pk.x - P.D) { pu.shove = Math.max(pu.shove, (pu.x - (pk.x - P.D)) / dt); pu.x = pk.x - P.D; pu.vx = Math.min(pu.vx, pk.v); }
-    else if (pu.side > 0 && pu.x < pk.x + P.D) { pu.shove = Math.max(pu.shove, ((pk.x + P.D) - pu.x) / dt); pu.x = pk.x + P.D; pu.vx = Math.max(pu.vx, pk.v); }
-    // shoved into a rock by the pumpkin: a little trip-hop over it
-    if (!pu.air && pu.x !== xs && pumpkinRockHit(st, xs, pu.x)) {
-      pu.air = true; pu.vy = -P.hopV * 0.8; U.sx = 0.85; U.sy = 1.2;
-      pumpkinPop(st, pu.x, pu.y - 50, 'Oops! Hop!', '#ffe7a8', 16); Sfx.play('jump', st.pusher);
+  /* ---------- what the way does ---------- */
+  const lift = (st, x) => gyAt(x) - (st.y + R);
+  function road(st, dt) {
+    const [bx, by] = boAt(st), b = st.bo, p = st.pip, px = pipX(st);
+    for (const it of st.items) {
+      if (it.x > st.x + 1500) break; if (it.phew) it.phew += dt;
+      if (it.k === 'candy') { if (it.done) continue; const y = candyY(it); if (Math.abs(it.x - st.x) < 62 && y > by - 78 && y < st.y + 34 || Math.abs(it.x - px) < 32 && Math.abs(y - (p.y - 26)) < 46) take(st, it, y); continue; }
+      if (it.k === 'mill') { mill(st, it, dt); continue; } if (it.done) continue;
+      if (it.k === 'crow') { if (st.x >= it.x - 420) { it.done = true; st.bad.push({ k: 'crow', w: it.w || 'crow', st: 'in', t: 0, phi: it.phi, x: st.x + 900, y: st.y - 260, seed: it.x % 7 }); if (it.w !== 'spider') snd('Caw', 1.2); } }
+      else if (it.k === 'foe') { if (px >= it.x + it.d * 90) { it.done = true; st.bad.push({ k: 'foe', w: it.w, st: 'wake', t: 0, x: it.x - 40, y: gyAt(it.x - 40), seed: (it.x / 10 | 0) + it.d }); snd(it.w === 'spook' ? 'Boo' : 'Wake'); } }
+      else if (it.k === 'ball') { if (st.x >= it.x && !st.ball) { it.done = true; st.ball = { x: px - 420, y: 0, vx: st.v + 250, vy: 0, t: 0, a: 0, h: 0 }; snd('Rumble', 1.5); } }
+      else if (it.k === 'spike') { if (Math.abs(it.x - st.x) < WD[it.w] * 0.75 + 8 && !st.lift) { if (lift(st, it.x) < HI[it.w] - 22) { it.done = it.gone = true; if (hurt(st)) { st.v *= 0.5; fx(it.x, gyAt(it.x) - 30, (X, Y) => { FX.hit(X, Y, { k: 1.4, dir: 3 }); FX.shards(X, Y, 16, ['#c8d2ea', '#8a5a3c', '#ff8a2a', '#5a6078'], 360); }); word(it.x, st.y - 120, 'Ouch!', '#ff9a8a', 26); } } } else if (st.x > it.x + WD[it.w] + 8) { it.done = true; st.stats.cleared++; } }
+      else if (it.k === 'smash') { if (st.x + R * 0.72 >= it.x && lift(st, it.x) < 90) smash(st, it); else if (st.x > it.x + 90) it.done = true; }
+      else if (it.k === 'limb') { if (Math.abs(it.x - bx) < 30 && b.out <= 0) { const low = gyAt(it.x) - LOW; if (by - (b.duck ? 20 : 58) < low && by > low - 120) { it.done = true; it.hit = 1; snd('Bonk', 0.9); Lens.kick(-5, 0); fx(bx, by - 40, (X, Y) => FX.hit(X, Y, { k: 0.9, dir: 3 })); word(bx, by - 90, 'Bonk!', '#ffd0a0', 24); knock(st); } } else if (bx > it.x + 34) { it.done = true; it.phew = 0.01; if (b.duck) st.stats.ducks++; } }
+      else if (it.k === 'trip') { if (px > it.x - 6 && px < it.x + 26) { if (p.y > gyAt(it.x) - 15 && p.down <= 0 && !p.hang) { it.done = true; it.up = 0.001; p.down = 0.85; p.act = 0; st.stats.trips++; snd('Rake'); rumble(0, 0.5, 120); fx(px + 10, p.y - 40, (X, Y) => FX.hit(X, Y, { k: 0.7, dir: 3 })); word(px, p.y - 80, it.w === 'rake' ? 'Clonk!' : 'Oof!', '#ffd0a0', 24); } } else if (px >= it.x + 26) it.done = true; }
+      if (it.k === 'pit' && !it.seen && st.x > it.x + it.w + 20) { it.seen = it.done = true; st.stats.cleared++; }
     }
-    if (pu.x < pk.x - P.leash) { pu.x = pk.x - P.leash; pu.vx = Math.max(0, pu.vx); pumpkinHintOnce(st, 'leash', st.pusher, 'Stay with your pumpkin!'); }
-    if (pu.x > pk.x + P.leash) { pu.x = pk.x + P.leash; pu.vx = Math.min(0, pu.vx); pumpkinHintOnce(st, 'leash', st.pusher, 'Stay with your pumpkin!'); }
-    // the screen edges stop the pusher too (Gavyn, Nov 2026): the leash alone let them walk out of the picture while the pumpkin rolled on
-    if (st.cam) {
-      const ex0 = st.cam.x + PW / 2 + 4, ex1 = st.cam.x + W - PW / 2 - 4;
-      // (never across the pumpkin: after a poof back to the bale the camera is still easing over, and the old edge used to
-      // put the pusher on the far side of the pumpkin for a moment)
-      const lim0 = pu.side < 0 ? Math.min(ex0, pk.x - P.D) : ex0, lim1 = pu.side > 0 ? Math.max(ex1, pk.x + P.D) : ex1;
-      if (pu.x < lim0) { pu.x = lim0; pu.vx = Math.max(0, pu.vx); } else if (pu.x > lim1) { pu.x = lim1; pu.vx = Math.min(0, pu.vx); }
-    }
-    if (!pu.air) pu.y = pumpkinGY(st, pu.x) - pumpkinRockH(st, pu.x);
+    for (const it of st.items) if (it.up > 0 && it.k === 'trip') it.up += dt; const c = CP[st.cp + 1]; if (c && st.x >= c && !st.lift) { st.cp++; st.flames = Math.min(S.flames + (st.gold ? 4 : 0), st.flames + 2); st.mend = 1; snd('Light'); fx(c, gyAt(c) - 150, (X, Y) => { FX.ring(X, Y, 70, '#ffd98a', 6, 0.4); FX.sparks(X, Y, 16, '#ffd98a'); }); }
   }
-  pu.shove = approach(pu.shove, 0, dt * 400);
-  pu.step += Math.abs(pu.vx) * dt * 0.06 + (pushing ? dt * 7 : 0);
+  const candyY = it => it.moon ? moonAt(it.moon)[1] - 100 : gyAt(it.x) - it.up;
+  function take(st, it, y) { it.done = it.gone = true; if (st.got.has(key(it))) return; st.got.add(key(it)); st.sweets++; snd('Sweet', 1 + (st.sweets % 8) * 0.06); fx(it.x, y, (X, Y) => { FX.glint(X, Y, '#ffe9a0', 16); FX.sparks(X, Y, 6, '#ffb04a'); }); }
+  const BITS = { fence: ['#e0a870', '#8a5a3c', '#c98f5e'], hay: ['#ffdf7a', '#e0a53c', '#fff0b0'], crates: ['#c98a54', '#8a5a3c', '#ff8a2a'], pile: ['#ff9a2e', '#c25a14', '#8aa04a'], stall: ['#8a4fd0', '#ffe9c8', '#c98a54'], cart: ['#c08050', '#7a4a30', '#ff9a2e'], chimney: ['#a8685a', '#c97a5a', '#6a4650'], tub: ['#d99a68', '#7a9a44', '#a85a8a'], web: ['#e2eaff', '#b8c4f0', '#ffffff'] };
+  function smash(st, it) {
+    it.done = it.gone = true; st.stats.smashed++; st.combo = st.clock - (st.comboT || -9) < 3 ? (st.combo || 0) + 1 : 1; st.comboT = st.clock; st.v = Math.max(60, st.v - 16); st.sqv = -3; const y = gyAt(it.x) - 60; snd('Smash', 0.95 + Math.random() * 0.2); hitStop(0.045); Lens.kick(8, 3); Lens.punch(0.03); rumble(0, 0.4, 90); rumble(1, 0.4, 90);
+    fx(it.x, y, (X, Y) => { FX.shards(X, Y, 20, BITS[it.w], 470); FX.dust(X, Y + 50, 1, 12, 'rgba(230,205,190,0.55)'); FX.ring(X, Y, 80, '#fff0d0', 6, 0.26); }); word(it.x + 120, y - 120, ['SMASH!', 'CRUNCH!', 'KA-POW!', 'BLAM!'][st.stats.smashed % 4], ['#ffd76a', '#ffb04a', '#ff9ad0', '#c8f07a'][st.stats.smashed % 4], 28);
+    if (it.w === 'pile' || it.w === 'cart') for (let i = 0; i < 6; i++) st.loose.push({ x: it.x + i * 12 - 30, y: y - i * 8, vx: st.v + 60 + i * 46, vy: -220 - (i * 97 % 190), a: i, r: 17 + (i * 5 % 9), k: i % 6, t: 0 });
+  }
+  // the sails of a windmill sweep the road: hub at 330 over it, four sails 300 long
+  const HUB = 332, SAIL = 296, sailHit = (it, a, x, y, m) => { const X = x - it.x, Y = y - gyAt(it.x) + HUB; for (let i = 0; i < 4; i++) { const q = a + i * TAU / 4, dx = Math.sin(q), dy = Math.cos(q), u = clamp(X * dx + Y * dy, 0, SAIL); if (Math.hypot(X - dx * u, Y - dy * u) < R + m) return true; } return false; };
+  function mill(st, it, dt) {
+    if (it.x < st.x - 900 || it.x > st.x + 1400) return; it.ang = (it.ang || 0.3) + dt * (TAU / 4) / it.T; if (st.x > it.x + 380) { it.done = true; return; }
+    if (sailHit(it, it.ang, st.x, st.y, 2) && hurt(st)) { st.v = st.x < it.x + 40 ? -90 : 240; st.vy = -200; st.air = true; it.bang = 0.4; fx(st.x + 40, st.y - 50, (X, Y) => { FX.hit(X, Y, { k: 1.4, dir: 3 }); FX.shards(X, Y, 14, ['#fff0d8', '#8a5a3c'], 380); }); word(st.x, st.y - 130, 'Whack!', '#ff9a8a', 28); }
+  }
 
-  /* -- rocks: a bump under the rider's feet -- */
-  for (const r of c.rocks) {
-    if ((x0 < r.x && pk.x >= r.x) || (x0 > r.x && pk.x <= r.x)) {
-      const j = P.jolt * Math.sign(pk.v || 1) * clamp(Math.abs(pk.v) / 90, 0.35, 1.3) * (hug ? 0.25 : 1);
-      rd.phi += j; pk.bob = 0.28; rd.wob = 0.4;
-      Sfx.play('pumpkinBump');
-      pumpkinPop(st, r.x, pumpkinGY(st, r.x) - 30, hug ? 'Hugged it!' : 'Bump!', hug ? '#8fe3b0' : '#ffe7a8', 17);
-      if (!hug && Math.abs(pk.v) > 50) pumpkinHintOnce(st, 'hug', st.rider, 'Rocks! Hug the stem with ' + pumpkinKey(st.rider, 'down'));
-      R.sx = 1.15; R.sy = 0.85;
+  /* ---------- crows and spiders, scarecrows and spooks ---------- */
+  function birds(st, dt) {
+    for (const q of st.bad) {
+      if (q.k !== 'crow') continue; q.t += dt; const a = q.phi, tx = st.x + Math.sin(a) * (R + 16), ty = st.y - Math.cos(a) * (R + 16);
+      if (q.st === 'in') { const T = q.w === 'spider' ? 1.2 : 1.5, u = L01(q.t / T), v = ease(u); if (q.w === 'spider') { q.x = tx; q.y = mix(ty - 420, ty, v); } else { const s = q.phi > 0 ? 1 : -1; q.x = tx + s * 560 * (1 - v); q.y = ty - 230 * (1 - v) - Math.sin(u * Math.PI) * 60; } if (u >= 1) { q.st = 'peck'; q.t = 0; } }
+      else if (q.st === 'peck') { q.x = tx; q.y = ty; q.pk = (q.pk || 0) - dt; if (q.pk < 0) { q.pk = 0.38; snd('Peck'); st.sqv -= 0.6; } if (q.t > S.peck && st.hurtT <= 0) { q.st = 'off'; q.t = 0; q.vx = st.v + (q.phi > 0 ? 260 : -260); q.vy = -300; if (hurt(st)) word(q.x, q.y - 40, 'Pecked!', '#ff9a8a', 24); } if (st.sq < -0.24 && st.v < 0) q.st = 'off'; }
+      else { q.vy += (q.w === 'spider' ? 900 : -120) * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.t > 1.6) q.gone = true; }
+    }
+    st.bad = st.bad.filter(q => !q.gone);
+  }
+  function foes(st, dt) {
+    const px = pipX(st); let n = 0;
+    for (const q of st.bad) {
+      if (q.k !== 'foe') continue; q.t += dt; const slot = n++; if (q.st === 'off') { q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a = (q.a || 0) - dt * 9; if (q.t > 1.4) q.gone = true; continue; } if (q.st === 'fall') { q.vy += 1300 * dt; q.y += q.vy * dt; q.x += 60 * dt; q.a = (q.a || 0) + dt * 5; if (q.t > 1.3) q.gone = true; continue; }
+      if (q.st === 'wake') { q.y = gyAt(q.x); if (q.t > 0.45) { q.st = 'run'; q.t = 0; } }
+      else if (q.st === 'run') { q.x += Math.max(210, st.v + 110) * dt; q.y = gyAt(q.x); if (q.w === 'straw' && inPit(q.x, 10)) { q.st = 'fall'; q.t = 0; q.vy = -120; snd('Aah'); continue; } if (q.x >= px - 46 - slot * 22) { q.st = 'hold'; q.t = 0; snd('Grab'); } }
+      else if (q.st === 'hold') { q.x = px - 46 - slot * 22; const p = inPit(q.x, 4); q.y = p ? pathY(st, q.x) : gyAt(q.x); if (q.t > S.hold) { q.t = 0; if (st.pip.down <= 0) { st.pip.down = 0.7; snd('Oof'); word(px, st.pip.y - 80, 'Tug!', '#ffd0a0', 22); } } }
     }
   }
-  if (pk.bob > 0) pk.bob = Math.max(0, pk.bob - dt);
-  if (rd.wob > 0) rd.wob = Math.max(0, rd.wob - dt);
 
-  /* -- gusts (Scarecrow Ridge) -- */
-  st.gustNow = null;
-  for (const gu of c.gusts) {
-    if (gu.state === 'wait' && pk.x > gu.x - 330) { gu.state = 'warn'; gu.t = 0; Sfx.play('pumpkinGustWarn'); }
-    else if (gu.state === 'warn') { gu.t += dt; if (gu.t >= P.gustWarn) { gu.state = 'blow'; gu.t = 0; gu.str = [1, 0.75, 0.5][Math.min(2, gu.n || 0)]; gu.n = (gu.n || 0) + 1; Sfx.play('pumpkinGust'); pumpkinPop(st, pk.x, pk.y - P.R - 110, gu.dir > 0 ? 'WHOOSH! →' : '← WHOOSH!', '#d8f0ff', 22); } }
-    else if (gu.state === 'blow') { gu.t += dt; st.gustNow = gu; if (gu.t >= P.gustT) { gu.state = 'done'; } }
+  /* ---------- the harvester, and the avalanche ---------- */
+  function chase(st, dt) {
+    if (st.x > HARV[0] && !st.harv && st.x < HARV[1] - 600) { st.harv = { D: 700, t: 0, on: true }; snd('Harvester'); Lens.kick(0, 8); rumble(0, 0.7, 500); rumble(1, 0.7, 500); word(st.x - 40, st.y - 210, 'RRRAAAR!', '#ff9a6a', 40); }
+    const q = st.harv; if (q && !q.gone) { q.t += dt; q.a = (q.a || 0) + dt * 9; const X = st.x - q.D; if (q.on) { q.D += (st.v - clamp(st.v * 0.92 + (q.D - 400) * 0.9, 224, 520)) * dt; q.sn = (q.sn || 0) - dt; if (q.sn < 0) { q.sn = 0.34; snd('Chug', q.D < 330 ? 1.2 : 1); } if (q.D < 296 && st.hurtT <= 0 && !st.lift) { q.D = 560; if (hurt(st)) { st.v = Math.max(st.v, 330); snd('Chomp'); fx(st.x - R, st.y, (X2, Y) => { FX.hit(X2, Y, { k: 1.4, dir: 0 }); FX.shards(X2, Y, 14, ['#ff9a2e', '#ffd08a'], 380); }); word(st.x - 60, st.y - 130, 'CHOMP!', '#ff9a8a', 30); } } if (X > HARV[1] - 70) { q.on = false; q.t = 0; q.X = X; snd('Fall'); } } else { q.X += 150 * dt * Math.max(0, 1 - q.t); if (q.t > 0.75 && !q.boom) { q.boom = 1; snd('Boom'); Lens.kick(0, 12); fx(HARV[1] + 90, gyAt(HARV[1]) - 20, (X2, Y) => { FX.boom(X2, Y, 1.2); FX.leaves(X2, Y, 30, ['#ffe08a', '#d9a53c', '#ff9a4a']); }); } if (q.t > 6) q.gone = true; } }
+    const v = st.ava; if (v) { v.t += dt; const base = st.x < 28800 ? 290 : 226; v.D += (st.v - clamp(st.v * 0.92 + (v.D - 350) * 1.1, base, 620)) * dt; v.D = Math.min(v.D, 760); v.sn = (v.sn || 0) - dt; if (v.sn < 0) { v.sn = 0.5; snd('Roar', v.D < 300 ? 1.2 : 1); } if (st.x < 28800 && !reduceMotion) Lens.ky += Math.sin(st.clock * 50) * 0.5; if (v.D < 190 && st.hurtT <= 0 && !st.lift) { v.D = 470; if (hurt(st)) { st.v = Math.max(st.v, 380); snd('Thump'); word(st.x - 40, st.y - 130, 'Thump!', '#ff9a8a', 28); } } }
+    const b = st.ball; if (b) { b.t += dt; b.a += b.vx * dt / 24; if (b.hit) { b.hit += dt; b.vy += 1300 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.hit > 1.4) st.ball = null; } else { b.x += (st.v + 210 - b.x * 0) * dt; b.h = Math.abs(Math.sin(b.t * 5.4)) * 26; b.y = (inPit(b.x) ? pathY(st, b.x) : gyAt(b.x)) - 25 - b.h; const px = pipX(st); if (b.x > px - 34 && !b.past) { b.past = true; if (st.pip.y > gyAt(px) - 34 && !st.pip.hang) { st.pip.down = 0.85; st.stats.trips++; b.hit = 0.001; b.vx = 120; b.vy = -380; snd('Oof'); fx(px, st.pip.y - 30, (X, Y) => FX.hit(X, Y, { k: 0.8, dir: 0 })); word(px, st.pip.y - 80, 'Bowled!', '#ffd0a0', 22); } else { b.hit = 0.001; b.vx = st.v + 120; b.vy = -260; st.stats.balls++; } } } }
   }
 
-  /* -- checkpoints -- */
-  for (let i = st.cp + 1; i < c.bales.length; i++) {
-    const b = c.bales[i];
-    if (pk.x > b.x + 128) {
-      st.cp = i; b.lit = true; b.litT = 0;
-      pumpkinPop(st, b.x, pumpkinGY(st, b.x) - 76, 'Checkpoint!', '#ffd27a', 18);
-      Sfx.play('pumpkinCheck');
-      for (let n = 0; n < 12; n++) { const a = Math.random() * Math.PI * 2; pumpkinPart(st, b.x, pumpkinGY(st, b.x) - 46, Math.cos(a) * 90, Math.sin(a) * 90 - 40, 0.6, n % 2 ? '#ffd27a' : '#ff9a3d', 3, 60, 'spark'); }
+  /* ---------- over the moon, and on to the gate ---------- */
+  const moonAt = u => [mix(LIP, LAND, u), mix(-h(LIP) - R, STREET - R - 30, u) - 4 * u * (1 - u) * 330];
+  function endStep(st, dt) {
+    const T = st.sT, e = (n, at, fn) => { if (T >= at && !st['m' + n]) { st['m' + n] = 1; fn(); } }; st.sqv += (-st.sq * 260 - st.sqv * 13) * dt; st.sq = clamp(st.sq + st.sqv * dt, -0.3, 0.3); const b = st.bo; b.out = 0; b.duck = false; b.vy -= 1500 * dt; b.y = Math.max(0, b.y + b.vy * dt); if (b.y === 0) b.vy = 0; b.phi *= 1 - dt * 3; if (b.act > 0) b.act -= dt; if (st.pip.act > 0) st.pip.act -= dt;
+    if (st.state === 'moon') {
+      e('a', 0, () => { snd('Fly'); st.bad = []; st.ball = null; G.slow = reduceMotion ? 1 : 0.62; b.vy = 260; }); const u = L01(T / 1.9); [st.x, st.y] = moonAt(u); st.rot += dt * 2.6; st.r = mix(st.r, 150, dt * 2); const [px, py] = moonAt(L01(u - 0.13)); st.pip.y = py + R + 34; st.pip.hang = st.pip.air = true; if (u > 0.78) G.slow = 1; for (const it of st.items) if (it.moon && !it.done && u >= it.moon) take(st, it, candyY(it)); void px;
+      if (u >= 1) { st.state = 'end'; st.sT = 0; st.y = STREET - R; st.sqv = -9; snd('Boom'); snd('Smash'); Lens.kick(0, 18); rumble(0, 0.9, 300); rumble(1, 0.9, 300); fx(st.x, STREET, (X, Y) => { FX.ring(X, Y, 200, '#ffe0a0', 10, 0.45); FX.dust(X, Y, 0, 30, 'rgba(240,210,200,0.6)'); FX.shards(X, Y - 20, 26, ['#ff9a2e', '#ffd08a', '#8aa04a'], 520); }); b.vy = 420; st.v = 330; st.heap = 0; }
+      return;
     }
+    // the square: he rolls to the gate, the avalanche pours in under him and lifts him up to the throne
+    const rollT = 1.25, x1 = GATE - 6; if (T < rollT) { const u = T / rollT, x0 = st.x; st.x = mix(LAND, x1, 1 - (1 - u) * (1 - u)); st.rot += (st.x - x0) / R; st.y = STREET - R - Math.abs(Math.sin(u * Math.PI * 2)) * 46 * (1 - u); st.pip.y += (STREET - st.pip.y) * Math.min(1, dt * 10); st.pip.air = st.pip.hang = st.pip.y < STREET - 8; } else { st.x = x1; }
+    st.r = mix(st.r, S.near + 6, Math.min(1, dt * 3)); st.heap = ease(L01((T - 1.3) / 2.5)); if (T >= rollT) { const top = GATE_TOP - 24 - R; st.y = mix(STREET - R, top, st.heap) + (st.heap > 0 && st.heap < 1 ? Math.sin(T * 16) * 3 : 0); const goal = Math.ceil((st.rot - 0.6) / TAU) * TAU; st.rot += (goal - st.rot) * Math.min(1, dt * 1.6); }
+    if (T > 1.4) { const top = heapY(st, pipX(st)); st.pip.y = Math.min(st.pip.y + 600 * dt, top); st.pip.air = false; if (T > 3.9) st.pip.y = GATE_TOP - Math.abs(Math.sin(T * 7)) * 20; if (T > 3.9 && b.y === 0) b.vy = 290; }
+    e('b', 1.2, () => { snd('Avalanche'); rumble(0, 0.8, 900); rumble(1, 0.8, 900); }); e('c', 3.85, () => { snd('Throne'); Lens.kick(0, 10); st.lit = 0.01; fx(st.x, st.y, (X, Y) => { FX.ring(X, Y, 260, '#ffd98a', 14, 0.7); FX.sparks(X, Y, 50, '#ffe9a0', null, 0, 620); }); Lumen.flash('#ffd98a', 0.5); }); for (let i = 0; i < 6; i++) e('bell' + i, 4.0 + i * 0.62, () => { snd('Bell'); st.bell = 1; }); if (st.lit) st.lit += dt; if (st.bell > 0) st.bell -= dt * 2;
+    if (T > 3.9) { st.fwT = (st.fwT || 0) - dt; if (st.fwT < 0) { st.fwT = 0.3; st.fw = st.fw || []; const i = st.fwN = (st.fwN || 0) + 1; st.fw.push({ x: 90 + (i * 271) % 800, y: 60 + (i * 97) % 210, t: 0, s: 0.75 + (i * 37 % 50) / 90, c: ['#ffb04a', '#c87aff', '#8af0c0', '#ff7a9a', '#ffe88a'][i % 5], k: i % 4 === 0 }); snd('Firework'); } }
+    e('win', 6.6, () => { G.level.goal = { x: Lens.sx(st.x), y: Lens.sy(st.y) }; G.slow = 1; levelClear(); });
   }
-  /* -- climbs: help when you have both been stuck on one for a while -- */
-  const both = G.time - st.inT[0] < P.tryWin && G.time - st.inT[1] < P.tryWin;
-  for (const u of c.ups) {
-    if (pk.x > u.x0 - 50 && pk.x < u.x1 && both) u.t += dt;
-    if (!u.help && u.t > P.climbStuck) {
-      u.help = true; st.stats.helps++;
-      pumpkinMsg(st, 'Mister Straw the scarecrow helps you push!', C.gold, 3.4);
-      Sfx.play('pumpkinHelp');
-    }
-  }
-  /* -- the rider's balance -- */
-  if (Math.abs(rd.phi) > lim) { pumpkinStartTumble(st); return; }
-  if (Math.abs(rd.phi) > lim * P.red) pumpkinHintOnce(st, 'wobble' + (rd.phi > 0 ? 1 : 0), st.rider, rd.phi > 0 ? 'Wobbly! Walk back ' + pumpkinKey(st.rider, 'left') : 'Wobbly! Walk forward ' + pumpkinKey(st.rider, 'right'));
-  /* -- bridges -- */
-  for (const b of c.bridges) {
-    if (pk.x < b.x0 - 4 || pk.x > b.x1 + 4) continue;
-    const safe = pumpkinSafe(b);
-    b.wob = Math.max(b.wob, clamp(Math.abs(pk.v) / safe, 0, 1));
-    if (pk.x > b.x0 + 10 && pk.x < b.x1 - 10 && Math.abs(pk.v) > safe) { pumpkinStartSplash(st, b); return; }
-    st.creakT = (st.creakT || 0) - dt;
-    if (st.creakT <= 0 && Math.abs(pk.v) > 15) { st.creakT = 0.5; Sfx.play('pumpkinCreak'); }
-  }
-  /* -- scenery wakes up as you pass -- */
-  for (const d of c.deco) if (!d.seen && Math.abs(d.x - pk.x) < (d.kind === 'crows' ? 170 : 120)) {
-    d.seen = true;
-    if (d.kind === 'crows') { Sfx.play('pumpkinCaw'); pumpkinPop(st, d.x, pumpkinGY(st, d.x) - 70, 'Caw!', '#ffffff', 16); }
-    else if (d.kind === 'ghost') { Sfx.play('pumpkinBoo'); pumpkinPop(st, d.x, pumpkinGY(st, d.x) - 150, 'Boo! Hee hee!', '#ffffff', 18); }
-    else if (d.kind === 'frog') Sfx.play('pumpkinRibbit');
-  }
-  /* -- the room end: the swap gate, or the wagon -- */
-  if (c.swap && pk.x >= c.swap.x) { pumpkinStartSwap(st); return; }
-  if (c.wagon && pk.x >= c.wagon.bedX) { pumpkinStartFinish(st); return; }
-  /* -- sounds and nudges -- */
-  st.rollSnd -= Math.abs(pk.v) * dt;
-  if (st.rollSnd <= 0) { st.rollSnd = 72; if (Math.abs(pk.v) > 12) Sfx.play('pumpkinRoll'); }
-  if (pushing && !st.pushSnd) Sfx.play('pumpkinPush', st.pusher);
-  st.pushSnd = !!pushing;
-  if (rJump) pumpkinWrong(st, st.rider, 'hop');
-  // the rider holding ◀ ▶ uphill while the pusher is in front: that's fine. A pusher pressing ▼ does nothing: say what it does
-  if (ui.down && !ui.left && !ui.right) { st.wrongT[st.pusher] += dt; if (st.wrongT[st.pusher] > 0.7) pumpkinWrong(st, st.pusher, 'down'); } else st.wrongT[st.pusher] = 0;
-  pumpkinNudges(st);
-}
-// pressing the other job's keys: a friendly word, now and then
-function pumpkinWrong(st, id, what) {
-  const key = 'wrong' + id + what, now = G.time;
-  if (st.hinted[key] && now - st.hinted[key] < 14) return;
-  if (what === 'hop') { st.hopN = (st.hopN || 0) + 1; if (st.hopN < 3) return; st.hopN = 0; }
-  st.hinted[key] = now;
-  if (what === 'hop') pumpkinHint(st, id, 'Wheee! Your job: ' + pumpkinKey(id, 'lr') + ' to balance');
-  else pumpkinHint(st, id, 'Push: walk into the pumpkin ' + pumpkinKey(id, 'right'));
-}
-// the gentle lessons, once each room, when they first matter
-function pumpkinNudges(st) {
-  const nd = pumpkinNeeds(st), pk = st.pk;
-  if (nd.pusher === 'front') pumpkinHintOnce(st, 'front', st.pusher, 'Downhill! Leapfrog in front: ' + pumpkinKey(st.pusher, 'jump'));
-  if (nd.pusher === 'hold' && pk.v > PUMPKIN.vBack + 25) pumpkinHintOnce(st, 'hold', st.pusher, 'Hold it back: ' + pumpkinKey(st.pusher, 'left') + ' into it');
-  if (nd.rider === 'fwd' && nd.onUp && pk.v < 10 && st.pu.act > 0) pumpkinHintOnce(st, 'fwd', st.rider, 'Too steep! Lean forward ' + pumpkinKey(st.rider, 'right'));
-  if (nd.rider === 'back' && nd.onDown && pk.v > 90) pumpkinHintOnce(st, 'back', st.rider, 'Too fast! Lean back ' + pumpkinKey(st.rider, 'left'));
-}
+  const GATE_TOP = STREET - 470, heapY = (st, x) => STREET - (st.heap || 0) * 470 * Math.max(0, 1 - Math.pow(Math.abs(x - GATE) / 640, 1.5));
 
-/* ---------- what each job needs right now (the prompts, the panels and the computer read this) ---------- */
-function pumpkinNeeds(st) {
-  const P = PUMPKIN, pk = st.pk, pu = st.pu, c = st.c, out = { rider: 'center', pusher: 'push', onUp: false, onDown: false, downD: 9999, rockD: 9999, bridge: null, gust: null };
-  if (!pk || pk.state !== 'roll') { out.rider = out.pusher = null; return out; }
-  const x = pk.x, v = pk.v;
-  const up = c.ups.find(u => x > u.x0 - 40 && x < u.x1 + 10);
-  out.onUp = !!up;
-  // the next steep down into water (or mud), and whether we're on it or the bridge at its foot
-  let dn = null;
-  for (const d of c.downs) {
-    if (!d.wet) continue;
-    const br = c.bridges.find(b => Math.abs(b.x0 - d.x1) < 40);
-    const end = br ? br.x1 + 10 : d.x1 + 10;
-    if (x < end) { dn = { d, br, end }; break; }
+  /* ---------- small moving things ---------- */
+  function bits(st, dt) {
+    for (const m of SHROOMS) if (m.sq > 0) m.sq = Math.max(0, m.sq - dt * 2.2); for (const q of st.loose) { q.t += dt; q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.vx * dt / q.r; const g = inPit(q.x) ? 1e9 : gyAt(q.x) - q.r; if (q.y > g) { q.y = g; q.vy = -Math.abs(q.vy) * 0.5; q.vx *= 0.92; } } st.loose = st.loose.filter(q => q.t < 5 && q.x > st.x - 900);
+    if (st.fw) { for (const f of st.fw) f.t += dt; st.fw = st.fw.filter(f => f.t < 1.6); }
   }
-  if (dn) { out.downD = dn.d.x0 - x; out.onDown = x > dn.d.x0 - 12 && x < dn.end; out.bridge = dn.br; }
-  const dry = c.downs.find(d => !d.wet && x > d.x0 - 20 && x < d.x1);
-  // the rider
-  const rock = c.rocks.find(r => (v >= 0 ? r.x - x : x - r.x) > -8 && (v >= 0 ? r.x - x : x - r.x) < Math.abs(v) * 0.45 + 34 && Math.abs(v) > 25);
-  if (rock) out.rockD = Math.abs(rock.x - x);
-  const slope = pumpkinSlope(st, x);
-  if (out.onUp) out.rider = 'fwd';
-  else if (pu.side <= 0 && dn && !out.onDown && out.downD < P.frogD && v > P.frogV - 20) out.rider = 'back';   // slow it on the crest, so the pusher can leapfrog in front
-  else if (pu.side > 0 && dn && out.downD > -30 && out.downD < P.frogD + 60 && slope < 0.1 && v < (out.downD > 70 ? 70 : 40)) out.rider = out.downD > 70 ? 'fwd' : 'nudge';   // the pusher waits in front: roll it to the edge, then tip it over gently
-  else if (out.onDown && dn.br && x > dn.d.x1 - 6) out.rider = v < 70 ? 'fwd' : v > 108 ? 'back' : 'center';   // on the bridge: roll it across at a steady walk
-  else if (out.onDown || out.downD < 20 + Math.max(0, v) * 0.35) out.rider = v < 40 && slope < 0.12 && pu.side > 0 ? 'nudge' : 'back';   // (at the very top it still needs tipping over)
-  else if (dry && v > 135) out.rider = 'back';   // a dry hill: brake when it gets too fast to stand on
-  else if (rock && !out.onUp) out.rider = 'hug';
-  for (const g of c.gusts) if (g.state === 'warn' || g.state === 'blow') out.gust = g;
-  // the pusher
-  if (pu.side < 0 || pu.frog && pu.frog.to < 0) out.pusher = dn && out.downD < P.frogD && !out.onUp ? 'front' : 'push';
-  else out.pusher = dn && (out.onDown || out.downD < P.frogD + 60) ? 'hold' : 'behind';
-  return out;
-}
+  // the engine's own bodies follow (name tags, bubbles)
+  function mirror(st) { const [bx, by] = boAt(st); [[pipX(st), st.pip.y], [bx, by]].forEach(([x, y], id) => { const p = G.players[id]; p.x = Lens.sx(x) - PW / 2; p.y = Lens.sy(y) - PH; p.alive = true; p.grounded = true; p.vy = 0; p.stun = 0; }); }
 
-/* ---------- fails: a sploosh at a bridge, a tumble off the top ---------- */
-const pumpkinSafe = b => (b.gold === 3 ? Infinity : b.gold === 2 ? PUMPKIN.vSafeGold2 : b.gold ? PUMPKIN.vSafeGold : PUMPKIN.vSafe);
-// did each player press something lately? (gold help only counts tries you both took part in)
-const pumpkinBoth = st => G.time - st.inT[0] < PUMPKIN.tryWin && G.time - st.inT[1] < PUMPKIN.tryWin;
-function pumpkinStartSplash(st, b) {
-  const pk = st.pk, rd = st.rd, P = PUMPKIN;
-  pk.state = 'splash'; pk.t = 0; pk.splashB = b; pk.v0 = pk.v;
-  b.fails++; b.broke = 1;
-  if (pumpkinBoth(st)) b.tries++;
-  st.stats.splashes++; st.stats.roomFails[st.k]++;
-  const pond = b.kind === 'pond';
-  pumpkinPop(st, pk.x, pk.y - 90, pond ? 'SPLOOSH!' : 'SQUELCH!', pond ? '#9fe0ff' : '#e0b27a', 34);
-  Sfx.play(pond ? 'pumpkinSploosh' : 'pumpkinSquelch'); rumble(0, 0.5, 0.6, 260); rumble(1, 0.5, 0.6, 260);
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
-  const feet = pumpkinRiderFeet(st);
-  rd.fly = { t: 0, x0: feet.x, y0: feet.y, x1: b.x0 - 40, y1: pumpkinGY(st, b.x0 - 40), spin: 1 };
-  // what went wrong, said to whoever can fix it (each splash)
-  const pu = st.pu, U = st.pusher, Rr = st.rider;
-  if (pu.side <= 0 && !pu.frog) pumpkinHint(st, U, 'Leapfrog in front first! ' + pumpkinKey(U, 'jump') + ' next to it', 3.2);
-  else if (pu.act >= 0) pumpkinHint(st, U, 'Hold it back: walk ' + pumpkinKey(U, 'left') + ' into it', 3.2);
-  if (rd.lean > -0.5) pumpkinHint(st, Rr, 'Lean back ' + pumpkinKey(Rr, 'left') + ' all the way down!', 3.2);
-  if (!pumpkinBoth(st)) {
-    const lazy = [0, 1].filter(k => G.time - st.inT[k] >= P.tryWin);
-    for (const k of lazy) pumpkinHint(st, k, k === st.pusher ? 'Your turn! Hold it back from in front' : 'Your turn! Lean back to brake', 3.4);
+  /* ---------- the camera ---------- */
+  function cam0(st) { st.cam = null; }
+  function frame(st, dt, cut) {
+    const fast = L01((st.v - 260) / 220), T = st.sT; let z = 1.04 - fast * 0.17, ox = 180 + fast * 40, gy = gyAt(st.x + 120), wy = gy;
+    const pit = inPit(st.x); if (pit && !(st.x > RAV[0] && st.x < RAV[1])) wy = (gyAt(pit[0] - 10) + gyAt(pit[1] + 10)) / 2; if (st.x > RAV[0] - 200 && st.x < RAV[1] + 60) { z = 0.8; wy = -212; } if (st.harv && st.harv.on && !st.harv.gone) { z = Math.min(z, 0.8); ox = -70; } if (st.ava && st.state === 'go') { z = Math.min(z, st.x < 28800 ? 0.8 : 0.86); ox = st.x < 28800 ? -20 : 40; }
+    if (st.wedge && !st.wedge.done) { z = 0.92; ox = 40; } if (st.crib === 1) { z = 0.84; ox = 90; } if (st.x > WEDGE + 200 && st.x < LOG) z = 1.12; if (st.state === 'start') { z = 1.32; ox = 60; }
+    let cy = wy - (H / z) * 0.285; if (st.state === 'moon') { z = 0.96; ox = 80 + 0 * T; cy = st.y + 56 / z; } else if (st.state === 'end') { const u = ease(L01((T - 1.1) / 2.4)); z = mix(0.96, 0.86, u); if (T > 4.4) z = mix(0.86, 1.02, ease(L01((T - 4.4) / 1.6))); ox = mix(120, 0, u); cy = mix(STREET - 150, st.y + 70, u); } else if (st.y < cy - H / z * 0.2) cy = mix(cy, st.y + H / z * 0.2, 0.7);
+    const c = st.cam; if (!c || cut) st.cam = { z, ox, cy }; else { const k = Math.min(1, dt * 2.6); c.z += (z - c.z) * k; c.ox += (ox - c.ox) * k; c.cy += (cy - c.cy) * Math.min(1, dt * (st.state === 'moon' ? 7 : 4.2)); } const q = st.cam; if (cut) { Lens.cut(1, 480, 270); } Lens.free = true; Lens.to(dt, q.z, st.x + q.ox, q.cy, 1e4);
   }
-}
-function pumpkinSplashStep(st, dt) {
-  const P = PUMPKIN, pk = st.pk, b = pk.splashB, rd = st.rd;
-  pk.t += dt;
-  // the pumpkin plops into the water with a big splash and bobs there
-  const bottomY = pumpkinGY(st, (b.x0 + b.x1) / 2) + 38 - P.R * 0.35;
-  pk.x = approach(pk.x, clamp(pk.x, b.x0 + P.R * 0.7, b.x1 - P.R * 0.7), dt * 200);
-  if (pk.t < 0.35) pk.y = pumpkinLerp(pumpkinPC(st, pk.x), bottomY, pumpkinSmooth(pk.t / 0.35));
-  else pk.y = bottomY + Math.sin((pk.t - 0.35) * 8) * 3;
-  pk.ang += (pk.v0 || 0) * 0.002 * dt;
-  if (pk.t > 0.3 && !pk.splashed) {
-    pk.splashed = true;
-    const pond = b.kind === 'pond';
-    for (let i = 0; i < 34; i++) { const a = -Math.PI * (0.1 + 0.8 * Math.random()), s = 120 + Math.random() * 280; pumpkinPart(st, pk.x + (Math.random() - 0.5) * 60, bottomY - 10, Math.cos(a) * s, Math.sin(a) * s, 0.9, pond ? (i % 3 ? '#9fe0ff' : '#ffffff') : (i % 3 ? '#8a5a34' : '#b07a48'), 3 + Math.random() * 4, 700); }
-  }
-  pumpkinRiderFly(st, dt, 0.9);
-  if (pk.t >= P.splashT) pumpkinPoofBack(st);
-}
-function pumpkinStartTumble(st) {
-  const pk = st.pk, rd = st.rd;
-  pk.state = 'tumble'; pk.t = 0; pk.v0 = pk.v;
-  st.stats.tumbles++; st.stats.roomFails[st.k]++;
-  if (G.time - st.inT[st.rider] < PUMPKIN.tryWin) st.roomTumbles++;   // (sticky boots only count falls while the rider was trying)
-  const dir = Math.sign(rd.phi) || 1, feet = pumpkinRiderFeet(st);
-  rd.fly = { t: 0, x0: feet.x, y0: feet.y, x1: pk.x + dir * 120, y1: pumpkinGY(st, pk.x + dir * 120), spin: dir };
-  pumpkinPop(st, feet.x, feet.y - 60, 'Whoa!', '#ffffff', 30);
-  Sfx.play('pumpkinWhoa'); rumble(st.rider, 0.4, 0.5, 220);
-  pumpkinHintOnce(st, 'tumble', st.rider, dir > 0 ? 'Walk back ' + pumpkinKey(st.rider, 'left') + ' as it rolls!' : 'Walk forward ' + pumpkinKey(st.rider, 'right') + ' as it rolls back!');
-  const want = st.roomTumbles >= PUMPKIN.tumbleHelp2 ? 2 : st.roomTumbles >= PUMPKIN.tumbleHelp ? 1 : 0;
-  if (want > st.sticky) {
-    st.sticky = want; st.stats.helps++;
-    pumpkinMsg(st, want === 1 ? 'Sticky boots! Balancing is easier now' : 'Super sticky boots! No more sliding off', C.gold, 3.4);
-    Sfx.play('pumpkinHelp');
-  }
-}
-function pumpkinTumbleStep(st, dt) {
-  const P = PUMPKIN, pk = st.pk;
-  pk.t += dt;
-  pk.v = approach(pk.v, 0, 500 * dt);
-  pk.x += pk.v * dt; pk.ang += pk.v / P.R * dt;
-  const bale = st.c.bales[st.cp];
-  if (pk.x < bale.x + 72) { pk.x = bale.x + 72; pk.v = 0; }
-  pk.y = pumpkinPC(st, pk.x);
-  pumpkinRiderFly(st, dt, 0.75);
-  if (pk.t >= P.tumbleT) pumpkinPoofBack(st);
-}
-function pumpkinRiderFly(st, dt, dur) {
-  const fl = st.rd.fly;
-  if (!fl) return;
-  fl.t += dt;
-  if (fl.t >= dur && !fl.landed) { fl.landed = true; Sfx.play('pumpkinFlop'); const p = G.players[st.rider]; p.sx = 1.4; p.sy = 0.6; }
-}
-// a puff of purple smoke, and you're back at the last bale
-function pumpkinPoofBack(st) {
-  const pk = st.pk, b = pk.splashB;
-  if (b) {
-    b.broke = 0;
-    const P = PUMPKIN, want = b.tries >= P.bridgeTries3 ? 3 : b.tries >= P.bridgeTries2 ? 2 : b.tries >= P.bridgeTries ? 1 : 0;
-    if (want > (b.gold || 0)) {
-      b.gold = want; st.stats.helps++;
-      pumpkinMsg(st, ['', 'Gold planks! This bridge holds a faster pumpkin now', 'Super gold planks! Extra strong for you two', 'Mister Straw piled hay on the bridge! Nothing sinks now'][want], C.gold, 3.6);
-      Sfx.play('pumpkinHelp');
-    }
-  }
-  for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 150; pumpkinPart(st, pk.x, pk.y, Math.cos(a) * s, Math.sin(a) * s - 30, 0.8, i % 2 ? '#b48cff' : '#d9c2ff', 8 + Math.random() * 8, -40, 'smoke'); }
-  // a tumble on level ground: the rider just climbs back on right there. Anything else: back to the last bale
-  const here = !b && pk.x > st.c.bales[st.cp].x + 100 && [-60, -30, 0, 30, 60].every(d => Math.abs(pumpkinSlope(st, pk.x + d)) < 0.05)
-    && !st.c.bridges.some(br => pk.x > br.x0 - 60 && pk.x < br.x1 + 60) && Math.abs(st.pu.x - pk.x) < 120 && !st.pu.frog;
-  pumpkinPlace(st, st.cp, here ? pk.x : null);
-  const np = st.pk;
-  for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 150; pumpkinPart(st, np.x, np.y, Math.cos(a) * s, Math.sin(a) * s - 30, 0.8, i % 2 ? '#b48cff' : '#d9c2ff', 8 + Math.random() * 8, -40, 'smoke'); }
-  pumpkinPop(st, np.x, np.y - 100, 'Poof!', '#d9c2ff', 26);
-  Sfx.play('pumpkinPoof');
-  for (const gu of st.c.gusts) if (gu.x > np.x) { gu.state = 'wait'; gu.t = 0; }
-  st.gustNow = null;
-}
 
-/* ---------- the swap gate and the hayride ---------- */
-function pumpkinRiderFeet(st) {
-  const P = PUMPKIN, pk = st.pk, rd = st.rd, hop = rd.hopT > 0 ? Math.sin(rd.hopT / 0.34 * Math.PI) * 16 : 0;
-  return { x: pk.x + P.R * Math.sin(rd.phi), y: pk.y - P.R * Math.cos(rd.phi) - hop - (pk.bob > 0 ? Math.sin(pk.bob / 0.28 * Math.PI) * 7 : 0) };
-}
-function pumpkinStartSwap(st) {
-  const pk = st.pk;
-  pk.state = 'swap'; pk.t = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  const feet = pumpkinRiderFeet(st);
-  st.swap = { t: 0, r0: feet, u0: { x: st.pu.x, y: st.pu.y }, said: false };
-  pumpkinPop(st, pk.x, pk.y - 175, 'Swap jobs!', C.gold, 30);
-  Sfx.play('pumpkinSwap'); rumble(0, 0.1, 0.4, 120); rumble(1, 0.1, 0.4, 120);
-  for (let i = 0; i < 24; i++) { const a = -Math.PI * Math.random(); pumpkinPart(st, st.c.swap.x, pumpkinGY(st, st.c.swap.x) - 90, Math.cos(a) * 200, Math.sin(a) * 200, 0.9, ['#ff9a3d', '#b48cff', '#8fe3b0', C.gold][i % 4], 4, 400, 'conf'); }
-}
-function pumpkinSwapStep(st, dt) {
-  const P = PUMPKIN, pk = st.pk, sw = st.swap;
-  sw.t += dt;
-  pk.v = approach(pk.v, 0, 260 * dt); pk.x += pk.v * dt; pk.ang += pk.v / P.R * dt; pk.y = pumpkinPC(st, pk.x);
-  if (sw.t > 0.55 && !sw.said) { sw.said = true; Sfx.play('pumpkinFrog', 0); Sfx.play('pumpkinFrog', 1); }
-  if (sw.t >= P.swapT) {
-    const L = G.level;
-    if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-    pumpkinClear(st); return true;
-  }
-  return false;
-}
-function pumpkinStartFinish(st) {
-  const pk = st.pk, w = st.c.wagon;
-  pk.state = 'finish'; pk.t = 0;
-  st.stats.roomT[st.k] = G.time - st.segStart;
-  st.fin = { t: 0, r0: pumpkinRiderFeet(st), u0: { x: st.pu.x, y: st.pu.y }, carved: false, drive: 0, cleared: false, bedX: w.bedX };
-  pumpkinPop(st, pk.x, pk.y - 175, 'All aboard the hayride!', C.gold, 28);
-  Sfx.play('pumpkinToot'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-}
-function pumpkinFinStep(st, dt) {
-  const P = PUMPKIN, pk = st.pk, fin = st.fin;
-  fin.t += dt;
-  // it rolls to a stop on the wagon bed, then rides along with the wagon when it drives off
-  pk.v = approach(pk.v, 0, 400 * dt);
-  fin.restX = Math.min((fin.restX == null ? pk.x : fin.restX) + pk.v * dt, fin.bedX + 30);
-  pk.x = fin.restX + (fin.driveX || 0);
-  // the pumpkin turns stem-up, then: chop chop, a big goofy smile, lit from inside
-  const want = Math.round(pk.ang / (Math.PI * 2)) * Math.PI * 2;
-  pk.ang = approach(pk.ang, want, dt * 3);
-  pk.y = pumpkinPC(st, fin.restX);
-  if (fin.t > 1.0 && !fin.chop) { fin.chop = true; Sfx.play('pumpkinChop'); }
-  if (fin.t > 1.55 && !fin.carved) {
-    fin.carved = true;
-    pumpkinPop(st, pk.x, pk.y - 140, 'Ta-da! A happy jack-o\'-lantern!', '#ffd75e', 26);
-    Sfx.play('pumpkinCarve');
-    for (let i = 0; i < 60; i++) confetti(pk.x - st.cam.x, pk.y - st.cam.y - 60);
-  }
-  if (fin.t > 2.6) fin.drive = Math.min(160, fin.drive + dt * 90);
-  if (fin.t > 2.6 && !fin.toot) { fin.toot = true; Sfx.play('pumpkinToot'); }
-  if (fin.t >= P.finT && !fin.cleared) { fin.cleared = true; pumpkinClear(st); return true; }
-  return false;
-}
-function pumpkinClear(st) {
-  const pk = st.pk;
-  G.level.goal = { x: pk.x - st.cam.x, y: pk.y - 80 - st.cam.y };
-  levelClear();
-}
-
-/* ---------- small helpers ---------- */
-function pumpkinHint(st, id, text, life) { if (pumpkinQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || PUMPKIN.hintLife }; }
-function pumpkinHintOnce(st, key, id, text) { if (st.hinted[key]) return; st.hinted[key] = true; pumpkinHint(st, id, text); }
-function pumpkinMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function pumpkinPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 12) st.pops.shift(); }
-function pumpkinPart(st, x, y, vx, vy, life, col, size, grav, kind) {
-  if (st.parts.length > 300) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-}
-// the touch buttons and the top-bar legend name each player's own action this room: the pusher pushes, the rider hugs
-let pumpkinLabelEls = null;
-function pumpkinActLabels(st) {
-  try {
-    if (!pumpkinLabelEls || !pumpkinLabelEls.every(o => document.contains(o.el))) pumpkinLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of pumpkinLabelEls) {
-      const want = o.id < 0 ? 'push/hug' : o.id === st.pusher ? 'push' : 'hug';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-function pumpkinCam(st, dt) {
-  const P = PUMPKIN, pk = st.pk, cam = st.cam;
-  let tx = pk.x - P.camLead + clamp(pk.v * 0.4, -60, 90);
-  // look a little down the hill ahead (or up it), so a steep down and its bridge stay above the job panels
-  let ty = pk.y * 0.55 + pumpkinPC(st, Math.min(pk.x + 320, st.c.len)) * 0.45 - P.camY;
-  // a bridge coming up: keep its planks above the job panels (but the rider and the prompts stay on screen)
-  if (pk.state === 'roll') {
-    const b = st.c.bridges.find(br => br.x1 > pk.x - 20 && br.x0 < pk.x + 620);
-    if (b) { const panel = Math.round(56 * (hudBig() ? 1.4 : 1)) + 10; ty = Math.min(Math.max(ty, pumpkinGY(st, b.x0) + 40 - (H - panel - 30)), pk.y - 240); }
-  }
-  if (pk.state === 'splash') ty = pumpkinPC(st, pk.x) - P.camY;
-  if (G.introT > 0) ty -= P.introDrop;   // (during the room card the pumpkin sits lower, under the card)
-  if (pk.state === 'finish') { tx = st.fin.bedX - 420 + (st.fin.driveX || 0) * 0.6; ty = pumpkinPC(st, st.fin.bedX) - P.camY - 10; }
-  cam.x += (tx - cam.x) * Math.min(1, dt * 5);
-  cam.y += (ty - cam.y) * Math.min(1, dt * 4);
-}
-function pumpkinFx(st, dt) {
-  const pk = st.pk;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 5;
-    if (q.kind === 'smoke') { q.vx *= 1 - dt * 2.5; q.vy *= 1 - dt * 2.5; }
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.2);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  for (const b of st.c.bales) if (b.lit) b.litT += dt;
-  for (const b of st.c.bridges) b.wob = Math.max(0, b.wob - dt * 2);
-  for (const d of st.c.deco) if (d.seen) d.t += dt;
-  if (st.fin && st.fin.drive) st.fin.driveX = (st.fin.driveX || 0) + st.fin.drive * dt;
-  // dust when the pusher digs in, soil flicks from a fast roll
-  if (pk.state === 'roll') {
-    st.dustT -= dt;
-    if (st.dustT <= 0) {
-      st.dustT = 0.06;
-      const pu = st.pu;
-      if (pu.act && Math.abs(pk.v) > 5) pumpkinPart(st, pu.x - pu.side * 8, pu.y - 2, -pu.side * (30 + Math.random() * 40), -30 - Math.random() * 30, 0.4, 'rgba(190,150,110,0.8)', 3 + Math.random() * 2, 200);
-      if (Math.abs(pk.v) > 140) pumpkinPart(st, pk.x - Math.sign(pk.v) * 20, pk.y + PUMPKIN.R - 3, -pk.v * 0.3, -40 - Math.random() * 60, 0.4, 'rgba(120,85,60,0.9)', 2 + Math.random() * 2, 500);
-    }
-  }
-}
-// copy the job positions into the engine players (screen px): name tags, bubbles and drawPlayer read p.x / p.y
-function pumpkinMirror(st) {
-  const P = PUMPKIN, pk = st.pk, cam = st.cam, ps = G.players;
-  const feet = [null, null];
-  const rf = pumpkinRiderFeet(st);
-  feet[st.rider] = rf; feet[st.pusher] = { x: st.pu.x, y: st.pu.y };
-  if (st.rd.fly && (pk.state === 'splash' || pk.state === 'tumble')) feet[st.rider] = pumpkinFlyPos(st);
-  if (pumpkinBoarding(st)) {
-    const gx = pk.x + 62, ground = { x: gx, y: pumpkinGY(st, gx) };
-    feet[st.rider] = st.rd.board < 0 ? ground : pumpkinArc(ground, rf, st.rd.board / P.boardT, 46);
-  }
-  if (pk.state === 'swap') {
-    const u = clamp((st.swap.t - 0.45) / 0.8, 0, 1), sw = st.swap;
-    feet[st.rider] = pumpkinArc(sw.r0, { x: pk.x - P.D - 6, y: pumpkinGY(st, pk.x - P.D - 6) }, u, 90);
-    feet[st.pusher] = pumpkinArc(sw.u0, { x: pk.x, y: pk.y - P.R }, u, 130);
-  }
-  if (pk.state === 'finish') {
-    const fin = st.fin, u = clamp((fin.t - 0.3) / 0.7, 0, 1), dx = fin.driveX || 0, bedY = pumpkinGY(st, fin.bedX);
-    const rx = fin.restX == null ? pk.x : fin.restX;
-    feet[st.rider] = pumpkinArc(fin.r0, { x: rx + 70, y: bedY }, u, 70);
-    feet[st.pusher] = pumpkinArc(fin.u0, { x: rx - 70, y: bedY }, u, 110);
-    for (const k of [0, 1]) { feet[k].x += dx; if (u >= 1) feet[k].y -= Math.abs(Math.sin((fin.t - 1) * 7 + k * 1.4)) * 12; }
-  }
-  for (const p of ps) {
-    const f = feet[p.id];
-    p.x = f.x - cam.x - PW / 2; p.y = f.y - cam.y - PH;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0;
-    p.face = p.id === st.pusher ? st.pu.face : 1;
-    p.vx = pk.v;
-    p.stun = (pk.state === 'tumble' || pk.state === 'splash') && p.id === st.rider ? 0.5 : 0;
-  }
-}
-const pumpkinBoarding = st => st.rd.board != null && st.rd.board < PUMPKIN.boardT && st.pk.state === 'roll';
-function pumpkinFlyPos(st) {
-  const fl = st.rd.fly, dur = st.pk.state === 'splash' ? 0.9 : 0.75, u = clamp(fl.t / dur, 0, 1);
-  return pumpkinArc({ x: fl.x0, y: fl.y0 }, { x: fl.x1, y: fl.y1 }, u, 80);
-}
-function pumpkinArc(a, b, u, h) {
-  const e = pumpkinSmooth(u);
-  return { x: pumpkinLerp(a.x, b.x, e), y: pumpkinLerp(a.y, b.y, u) - h * 4 * u * (1 - u), u };
-}
-
-MODES.pumpkin = {
-  // medal goals (js/medals.js): time and slips (splashes plus tumbles)
-  medals: { bronze: 'Roll the pumpkin home', goals: [
-    { key: 'time', gold: 240, silver: 390 },
-    { key: 'fails', gold: 2, silver: 8, word: 'splash or tumble', text: n => `${n} or fewer splashes and tumbles`,
-      gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return d + ' fewer ' + (d === 1 ? 'splash or tumble' : 'splashes and tumbles'); } },
-  ] },
-  medalValues() { const s = G.mst.stats; return s ? { fails: s.splashes + s.tumbles } : {}; },
-  PUMPKIN,
-  compile: pumpkinCompile, gy: pumpkinGY, pc: pumpkinPC, needs: pumpkinNeeds, key: pumpkinKey, riderFeet: pumpkinRiderFeet, lim: pumpkinLim, boots: pumpkinBoots, rockAhead: pumpkinRockAhead, slope: pumpkinSlope,
-  setup(st, L) {
-    st.stats = { splashes: 0, tumbles: 0, frogs: [0, 0], pushT: [0, 0], leanT: [0, 0], helps: 0, roomT: [], roomFails: [], roomTitles: [] };
-    pumpkinRoom(st, L, 0);
-  },
-  room(k, L) { pumpkinRoom(G.mst, L, k); },
-  step(dt) { pumpkinStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then, and drawn by the mode instead
-  draw() {
-    const st = G.mst;
-    if (!st.pk) return;
-    pumpkinDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.pk) return;
-    pumpkinDrawFront(st);
-  },
-  hud() { const st = G.mst; if (st.pk) pumpkinHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const fails = s.splashes + s.tumbles;
-    const out = [
-      { label: 'Splashes', value: s.splashes },
-      { label: 'Tumbles', value: s.tumbles },
-      { label: 'Leapfrogs', values: s.frogs.slice() },
-    ];
-    let best = -1;
-    s.roomFails.forEach((f, k) => { if (s.roomT[k] == null) return; if (best < 0 || f < s.roomFails[best] || (f === s.roomFails[best] && s.roomT[k] < s.roomT[best])) best = k; });
-    const words = fails === 0 ? 'Not one splash or tumble. Gourd-geous!' : fails <= 3 ? 'Smooth rolling, pumpkin pals!' : 'Wobbly, splashy, and you made it together!';
-    out.push(best >= 0 && fails > 0 ? words + ' Smoothest stretch: ' + s.roomTitles[best] + '.' : words);
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
+  /* ---------- what to do now ---------- */
+  function plan(st) {
+    const p = { dir: 0, jump: false, act: false, why: '' }, o = { jump: false, duck: false, act: false, dir: 0, why: '', soon: 0 }, out = { p, o }; if (!st.items || st.state !== 'go') return out; const w = st.wedge;
+    if (w && !w.done) { if (w.t > 0.35) { const turn = st.clock % 0.9 < 0.1; p.act = o.act = turn; p.why = o.why = 'heave'; } return out; } if (st.lift || st.crib === 1) return out;
+    const v = Math.max(120, st.v), px = pipX(st), pv = Math.max(100, st.pip.v || st.v), hang = 2 * S.hop / S.g; p.dir = 1; p.why = 'push';
+    const near = st.items.filter(it => !it.done && it.x > st.x - 700 && it.x < st.x + 900);
+    // Jack: the next thing to leap, and from where
+    const n = near.find(it => (it.k === 'pit' ? it.x + 10 > st.x : it.k === 'spike' ? it.x > st.x - 10 : false)); if (n) { const from = n.k === 'pit' ? Math.min(n.x - 6, n.x + n.w / 2 - v * hang / 2) : n.x - v * hang / 2; o.from = from; o.soon = (from - st.x) / v; o.what = n.k; if (!st.air && st.x >= from - v * 0.02 && st.x < n.x + 14) o.jump = true; if (n.k === 'pit' && n.w > 145 && v < 285 && n.x - st.x < 420) p.fast = true; }
+    if (st.x > RAV[0] && st.x < RAV[1]) { const m = SHROOMS.find(q => q.x > st.x - 40); o.dir = 0; if (m && st.vy > 0 && m.y - 56 - (st.y + R) < st.vy * 0.1) o.jump = true; o.why = 'boing'; }
+    // Bo: duck, swat, lean
+    const [bx, by] = boAt(st), l = near.find(it => it.k === 'limb' && it.x > bx - 36); if (l && (l.x - bx) / v < 0.34) o.duck = true; if (l && (l.x - bx) / v < 1.1) o.limb = (l.x - bx) / v;
+    const c = st.bad.filter(q => q.k === 'crow' && ['in', 'peck'].includes(q.st)).sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0]; if (c) { const d = Math.hypot(c.x - bx, c.y - (by - 30)); o.bird = d; if (d < 92) o.act = true; else if (d < 200) o.dir = c.phi > 0 ? 1 : -1; } if (!o.dir) o.dir = slope(st.x + 40) > 0.03 || st.ava || st.harv && st.harv.on ? 1 : 0;
+    // Pip: hop, whack, mind the mill
+    const t = near.find(it => it.k === 'trip' && it.x > px - 4); if (t && (t.x - px) / pv < 0.2 && t.x - px > 2) p.jump = true; if (t) p.trip = (t.x - px) / pv; const b = st.ball; if (b && !b.hit && px - b.x < 118) p.act = true;
+    const f = st.bad.find(q => q.k === 'foe' && ['run', 'hold'].includes(q.st) && Math.abs(q.x - px) < S.whack - 12); if (f) { p.act = true; p.foe = f; } else if (st.r < S.near + 20 && st.pip.smack <= 0 && !st.air && st.v < 420) { p.act = true; p.smack = true; }
+    const m = near.find(it => it.k === 'mill' && it.x > st.x - 60); if (m && m.x - st.x < 760) { p.mill = true; if (!millOK(st, m) && m.x - st.x > 215) { const room = m.x - st.x - 262 - Math.max(0, st.v) ** 2 / 440; p.act = false; o.dir = 0; p.dir = room < 0 ? st.v > 14 ? -1 : st.v < -14 ? 1 : 0 : st.v < 130 ? 1 : 0; } }
     return out;
-  },
-};
+  }
+  function millOK(st, it) { const w = (TAU / 4) / it.T; let x = st.x, v = st.v; for (let t = 0; t < 8; t += 0.05) { v += (S.push + S.lean + 30 - S.drag * v - S.kg * slope(x)) * 0.05; x += v * 0.05; if (x > it.x + 300) return true; if (x < it.x - 300) continue; if (sailHit(it, (it.ang || 0.3) + w * t, x, gyAt(x) - R, 14)) return false; } return true; }
 
-/* ---------- drawing ---------- */
-let pumpkinSkyG = null, pumpkinStars = null, pumpkinWaterG = null;
-function pumpkinDrawWorld(st) {
-  pumpkinDrawSky(st);
-  pumpkinDrawFar(st);
-  pumpkinDrawMid(st);
-  pumpkinDrawBack(st);      // scenery standing behind the track (scarecrows, trees, signs, gate posts, wagon)
-  pumpkinDrawGround(st);
-  pumpkinDrawPatch(st);
-  pumpkinDrawBales(st);
-  pumpkinDrawRocks(st);
-}
-function pumpkinDrawFront(st) {
-  const pk = st.pk;
-  pumpkinDrawGusts(st);
-  if (pk.state === 'finish') pumpkinDrawWagon(st, true);
-  pumpkinDrawHelper(st);
-  pumpkinDrawPusher(st);
-  pumpkinDrawPumpkin(st);
-  pumpkinDrawRider(st);
-  if (pk.state === 'finish') pumpkinDrawWagon(st, false);
-  pumpkinDrawGate(st, true);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1), x = q.x - st.cam.x, y = q.y - st.cam.y;
-    if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
-    ctx.globalAlpha = q.kind === 'smoke' ? a * 0.8 : a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') { pumpkinStar(x, y, q.size * 1.8, q.size * 0.7, q.r); ctx.fill(); }
-    else if (q.kind === 'conf') { ctx.save(); ctx.translate(x, y); ctx.rotate(q.r); ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore(); }
-    else if (q.kind === 'smoke') { circle(x, y, q.size * (1.4 - 0.6 * a)); ctx.fill(); }
-    else { circle(x, y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
+  /* ---------- drawing: the places ---------- */
+  const put = (k, x, y, bx, fn, q) => A().put(k, x, y, bx, fn, q), at = (...a) => A().at(...a), shine = (...a) => A().shine(...a);
+  const zone = x => { for (let i = 1; i < 5; i++) if (Math.abs(x - PART[i]) < 340) return [i - 1, i, (x - PART[i] + 340) / 680]; const k = part(x); return [k, k, 0]; };
+  let didAt = 0;
+  function pieces(key, v, w, up, down, a, b, paint, k = 1.1) {
+    const one = i => { const xa = i * w, y = Math.round(gyAt(xa + w / 2)); put(key + i, 0, 0, [xa, y - up, xa + w + 0.8, y + down], c => paint(c, xa, xa + w), k); }, i0 = Math.max(Math.floor(a / w), Math.floor(v.x / w)), i1 = Math.min(Math.floor((b - 1) / w), Math.floor((v.x + v.w) / w)); for (let i = i0; i <= i1; i++) one(i);
+    for (const n of [i1 + 1, i1 + 2]) if (i1 >= i0 && n * w < b && !Lens._pics.has('pp' + key + n) && didAt !== G.clock) { didAt = G.clock; ctx.save(); ctx.globalAlpha = 0; one(n); ctx.restore(); }
   }
-  ctx.globalAlpha = 1;
-  const big = hudBig();
-  for (const q of st.pops) {
-    const x = clamp(q.x - st.cam.x, 90, W - 90), y = clamp(q.y - st.cam.y - q.t * 34, 70, H - 90);
-    ctx.globalAlpha = clamp((1.2 - q.t) / 0.3, 0, 1);
-    bigText(q.s, x, y, q.size * (big ? 1.3 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-    ctx.globalAlpha = 1;
+  function layer(q, key, qy) { Lens.layer(q.p, 0, 0, v => { for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) Lens.strip('pp' + key, n * q.len, 0, 900, q.len, q.len / 5, q.paint, { top: -160, k: 0.9 }); }, qy); }
+  function backdrop(st) {
+    const [a, b, m] = zone(st.state === 'moon' || st.state === 'end' ? 33000 : st.x), t = st.clock, two = fn => { fn(a); if (m > 0) { ctx.save(); ctx.globalAlpha *= ease(m); fn(b); ctx.restore(); } }; let dx = 0, dy = 0; if (st.state === 'moon' || st.state === 'end') { dx = 0; dy = st.state === 'end' ? 40 * ease(L01(st.sT)) : 0; }
+    two(k => put('sky' + k, dx, dy - 20, [-60, -60, 1020, 640], c => A().sky(c, k), 1)); for (let i = 0; i < 5; i++) { const s = 0.5 + (i * 37 % 10) / 14, x = ((i * 290 + t * (5 + i) - st.x * 0.018) % 1400 + 1400) % 1400 - 220; two(k => { if (k !== 2) { ctx.save(); ctx.globalAlpha *= 0.85; at(x, 110 + (i * 67) % 160, () => put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1), 0, s); ctx.restore(); } }); }
+    if (st.fw) for (const f of st.fw) firework(f);
+    if (st.x > WEDGE + 700 && st.x < LOG - 700) return true;
+    two(k => layer(A().far[k], 'far' + k, 0.02)); two(k => layer(A().mid[k], 'mid' + k, 0.05)); two(k => layer(A().near[k], 'near' + k, 0.1));
+    const mist = [[190, 90, 110], [230, 190, 130], [130, 220, 190], [140, 150, 230], [230, 130, 110]][m > 0.5 ? b : a]; const g = ctx.createLinearGradient(0, 250, 0, H); g.addColorStop(0, 'rgba(' + mist + ',0)'); g.addColorStop(1, 'rgba(' + mist + ',0.34)'); ctx.fillStyle = g; ctx.fillRect(0, 250, W, H - 250); return true;
   }
-}
-function pumpkinStar(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
-}
-function pumpkinDrawSky(st) {
-  if (!pumpkinSkyG) {
-    pumpkinSkyG = ctx.createLinearGradient(0, 0, 0, H);
-    pumpkinSkyG.addColorStop(0, '#241b4d'); pumpkinSkyG.addColorStop(0.45, '#5a3a86'); pumpkinSkyG.addColorStop(0.78, '#c46a7a'); pumpkinSkyG.addColorStop(1, '#f0915a');
+  function firework(f) {
+    const u = f.t / 1.6, r = 118 * f.s * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)), al = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45, n = 30; ctx.save(); ctx.globalAlpha *= al; if (u < 0.3) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 190 * f.s); g.addColorStop(0, 'rgba(255,220,170,' + (0.4 * (1 - u / 0.3)).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = g; ctx.fillRect(f.x - 200, f.y - 200, 400, 400); ctx.globalCompositeOperation = 'source-over'; }
+    const dot = (x, y, a, q = 1) => { ctx.strokeStyle = f.c; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(f.x + x * 0.8, f.y + y * 0.8 + u * u * 20); ctx.lineTo(f.x + x, f.y + y + u * u * 34); ctx.stroke(); ctx.fillStyle = '#fffbe6'; circle(f.x + x, f.y + y + u * u * 34, 2.3 * q * (0.6 + 0.4 * Math.sin(f.t * 30 + a * 5))); ctx.fill(); };
+    if (f.k) { for (let i = 0; i < 26; i++) { const a = i * TAU / 26, q = 1 - 0.1 * Math.abs(Math.sin(a * 2.5)); dot(Math.cos(a) * r * 0.95 * q, Math.sin(a) * r * 0.8 * q, i); } for (const s of [-1, 1]) for (let i = 0; i < 3; i++) dot(s * r * (0.2 + i * 0.13), -r * (0.12 + (i === 1 ? 0.2 : 0)), i, 1.3); for (let i = 0; i < 7; i++) { const a = 0.35 + i * 0.41; dot(Math.cos(a) * r * 0.52, r * 0.1 + Math.sin(a) * r * 0.34, i, 1.2); } } // a pumpkin's grin
+    else for (let i = 0; i < n; i++) { const a = i * TAU / n; dot(Math.cos(a) * r, Math.sin(a) * r, i); if (i % 2) dot(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, i, 0.7); } ctx.restore();
   }
-  ctx.fillStyle = pumpkinSkyG; ctx.fillRect(0, 0, W, H);
-  if (!pumpkinStars) { pumpkinStars = []; for (let i = 0; i < 46; i++) pumpkinStars.push({ x: hash(i, 3) % W, y: 8 + hash(i, 5) % 210, s: 0.8 + (hash(i, 9) % 10) / 8, ph: (hash(i, 7) % 100) / 16 }); }
-  for (const s of pumpkinStars) {
-    const x = ((s.x - st.cam.x * 0.02) % W + W) % W;
-    ctx.globalAlpha = 0.45 + 0.4 * Math.sin(G.clock * 1.7 + s.ph);
-    ctx.fillStyle = '#fff4d8'; circle(x, s.y, s.s); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // the big orange harvest moon
-  const mx = 742, my = 104;
-  ctx.fillStyle = 'rgba(255,170,90,0.16)'; circle(mx, my, 98); ctx.fill();
-  ctx.fillStyle = 'rgba(255,186,100,0.28)'; circle(mx, my, 74); ctx.fill();
-  ctx.fillStyle = '#ffc86e'; circle(mx, my, 58); ctx.fill();
-  ctx.fillStyle = '#f5b357';
-  for (const [dx, dy, r] of [[-20, -14, 11], [16, 10, 8], [-6, 24, 6], [24, -22, 5], [-30, 12, 4]]) { circle(mx + dx, my + dy, r); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,240,200,0.35)'; circle(mx - 18, my - 20, 20); ctx.fill();
-  // a few friendly bats flap across now and then
-  for (let i = 0; i < 3; i++) {
-    const per = 19 + i * 7, u = ((G.clock + i * 6.3) % per) / per;
-    if (u > 0.55) continue;
-    const bx = pumpkinLerp(-60, W + 60, u / 0.55) , by = 60 + i * 46 + Math.sin(G.clock * 2 + i) * 18;
-    pumpkinBat(i % 2 ? W - bx : bx, by, 0.75 + i * 0.12, G.clock * 11 + i, i % 2 ? -1 : 1);
-  }
-  // wisps of cloud across the moon
-  ctx.globalAlpha = 0.55;
-  for (let i = 0; i < 3; i++) {
-    const x = ((i * 380 - st.cam.x * 0.03 + G.clock * (4 + i * 2)) % (W + 300) + W + 300) % (W + 300) - 150;
-    ctx.fillStyle = '#7d5a9e'; ctx.beginPath(); ctx.ellipse(x, 70 + i * 52, 90, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x + 30, 63 + i * 52, 50, 8, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
-// a friendly bat: little body, smile, flapping wings
-function pumpkinBat(x, y, s, ph, dir) {
-  const f = Math.sin(ph) * 0.8;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = '#3b2a5c';
-  for (const sd of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(sd * 12, -10 - f * 12, sd * 24, -4 - f * 14);
-    ctx.quadraticCurveTo(sd * 18, 0, sd * 16, 4); ctx.quadraticCurveTo(sd * 10, 2, sd * 7, 6); ctx.closePath(); ctx.fill();
-  }
-  ctx.beginPath(); ctx.ellipse(0, 1, 7, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(-3, -11); ctx.lineTo(-1, -6); ctx.moveTo(5, -5); ctx.lineTo(3, -11); ctx.lineTo(1, -6); ctx.fill();
-  ctx.fillStyle = '#ffe08a'; circle(-2.5, -1, 1.6); ctx.fill(); circle(2.5, -1, 1.6); ctx.fill();
-  ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 2, 2.4, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.restore();
-}
-// far hills: a farmhouse, a barn with a lit window, a windmill
-function pumpkinDrawFar(st) {
-  const off = st.cam.x * 0.1, hy = 330 - clamp((st.cam.y + 200) * 0.03, -30, 40);
-  const yAt = sx => hy + Math.sin((sx + off) * 0.004) * 26 + Math.sin((sx + off) * 0.009 + 1) * 10;
-  ctx.fillStyle = '#5a3f78';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let sx = 0; sx <= W; sx += 16) ctx.lineTo(sx, yAt(sx));
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(230,170,200,0.22)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let sx = 0; sx <= W; sx += 16) sx ? ctx.lineTo(sx, yAt(sx) + 1) : ctx.moveTo(sx, yAt(sx) + 1);
-  ctx.stroke();
-  // fields in rows on the far hills
-  ctx.strokeStyle = 'rgba(40,24,64,0.28)'; ctx.lineWidth = 1.5;
-  for (let k = 1; k <= 3; k++) { ctx.beginPath(); for (let sx = 0; sx <= W; sx += 16) { const y = yAt(sx) + k * 14 + Math.sin((sx + off) * 0.01 + k) * 3; sx ? ctx.lineTo(sx, y) : ctx.moveTo(sx, y); } ctx.stroke(); }
-  const RW = 1700;
-  for (const [bx0, kind] of [[260, 'barn'], [900, 'house'], [1350, 'mill']]) for (const rep of [-1, 0, 1, 2]) {
-    const sx = bx0 - (off % RW) + rep * RW;
-    if (sx < -120 || sx > W + 120) continue;
-    const gy = yAt(sx) + 4;
-    ctx.fillStyle = '#3f2c5a';
-    if (kind === 'barn') {
-      ctx.beginPath(); ctx.moveTo(sx - 34, gy); ctx.lineTo(sx - 34, gy - 34); ctx.lineTo(sx - 20, gy - 52); ctx.lineTo(sx + 20, gy - 52); ctx.lineTo(sx + 34, gy - 34); ctx.lineTo(sx + 34, gy); ctx.fill();
-      ctx.fillStyle = 'rgba(230,170,200,0.2)'; ctx.fillRect(sx - 34, gy - 34, 3, 34);
-      ctx.strokeStyle = '#4f3970'; ctx.lineWidth = 1.5; ctx.strokeRect(sx - 12, gy - 22, 24, 22); ctx.beginPath(); ctx.moveTo(sx - 12, gy - 22); ctx.lineTo(sx + 12, gy); ctx.moveTo(sx + 12, gy - 22); ctx.lineTo(sx - 12, gy); ctx.stroke();
-      ctx.fillStyle = '#ffcf6e'; ctx.fillRect(sx - 6, gy - 40, 12, 9);
-      ctx.fillStyle = 'rgba(255,207,110,0.25)'; circle(sx, gy - 36, 14); ctx.fill();
-    } else if (kind === 'house') {
-      ctx.fillRect(sx - 22, gy - 30, 44, 30); ctx.beginPath(); ctx.moveTo(sx - 28, gy - 28); ctx.lineTo(sx, gy - 50); ctx.lineTo(sx + 28, gy - 28); ctx.fill();
-      ctx.fillRect(sx + 10, gy - 52, 6, 14);
-      ctx.fillStyle = '#ffcf6e'; ctx.fillRect(sx - 14, gy - 22, 8, 8); ctx.fillRect(sx + 6, gy - 22, 8, 8);
-    } else {
-      ctx.fillRect(sx - 3, gy - 64, 6, 64);
-      ctx.save(); ctx.translate(sx, gy - 64); ctx.rotate(G.clock * 0.5);
-      for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-2, 0, 4, 26); ctx.fillRect(-6, 8, 12, 16); }
-      ctx.restore();
-    }
-  }
-}
-// the nearer layer: dark rolling hills with bare trees and corn rows
-function pumpkinDrawMid(st) {
-  const off = st.cam.x * 0.3, hy = 392 - clamp((st.cam.y + 200) * 0.08, -60, 80);
-  const yAt = sx => hy + Math.sin((sx + off) * 0.0052 + 2) * 20 + Math.sin((sx + off) * 0.013) * 7;
-  ctx.fillStyle = '#44305f';
-  ctx.beginPath(); ctx.moveTo(0, H);
-  for (let sx = 0; sx <= W; sx += 16) ctx.lineTo(sx, yAt(sx));
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(200,150,220,0.2)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let sx = 0; sx <= W; sx += 16) sx ? ctx.lineTo(sx, yAt(sx) + 1) : ctx.moveTo(sx, yAt(sx) + 1);
-  ctx.stroke();
-  const TW = 120;
-  for (let k = Math.floor(off / TW) - 1; k < Math.floor(off / TW) + W / TW + 2; k++) {
-    const h = hash(k, 31), sx = k * TW - off + (h % 50), gy = yAt(sx) + 4;
-    ctx.strokeStyle = '#35244c'; ctx.fillStyle = '#35244c';
-    if (h % 4 === 0) {   // a bare twisty tree
-      ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(sx, gy); ctx.quadraticCurveTo(sx + 4, gy - 30, sx - 2, gy - 54); ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(sx, gy - 36); ctx.quadraticCurveTo(sx + 16, gy - 44, sx + 22, gy - 58); ctx.moveTo(sx - 1, gy - 46); ctx.quadraticCurveTo(sx - 14, gy - 52, sx - 18, gy - 64); ctx.stroke();
-      ctx.lineCap = 'butt';
-    } else if (h % 4 === 1) {   // corn stalks
-      for (let j = 0; j < 5; j++) { const cx = sx + j * 9; ctx.fillRect(cx - 1.5, gy - 34 - (j % 2) * 6, 3, 36); ctx.beginPath(); ctx.ellipse(cx + 4, gy - 22, 6, 2, -0.5, 0, Math.PI * 2); ctx.fill(); }
-    } else if (h % 4 === 2) {   // a far jack-o'-lantern on a fence post, glowing
-      ctx.fillRect(sx - 2, gy - 22, 4, 22);
-      ctx.fillStyle = '#ff9a3d'; circle(sx, gy - 28, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,200,100,' + (0.25 + 0.1 * Math.sin(G.clock * 6 + k)) + ')'; circle(sx, gy - 28, 14); ctx.fill();
-      ctx.fillStyle = '#ffe48a'; ctx.fillRect(sx - 4, gy - 30, 2.5, 2.5); ctx.fillRect(sx + 1.5, gy - 30, 2.5, 2.5); ctx.fillRect(sx - 3, gy - 26, 6, 1.6);
-    }
-  }
-}
-// the ground: dark soil and a grassy top, cut away into a pond (or mud) under each bridge
-function pumpkinDrawGround(st) {
-  const c = st.c, cam = st.cam, xa = cam.x - 20, xb = cam.x + W + 20, bot = H + 10;
-  const basin = x => { for (const b of c.bridges) if (x > b.x0 - 2 && x < b.x1 + 2) { const u = (x - b.x0) / (b.x1 - b.x0); return 70 * Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.6); } return 0; };
-  // ponds first (behind the soil front edge)
-  for (const b of c.bridges) {
-    if (b.x1 < xa || b.x0 > xb) continue;
-    const y0 = pumpkinGY(st, b.x0) - cam.y, wy = y0 + 22;
-    if (b.kind === 'pond') {
-      if (!pumpkinWaterG) { pumpkinWaterG = ctx.createLinearGradient(0, 0, 0, 80); pumpkinWaterG.addColorStop(0, '#3b6fa8'); pumpkinWaterG.addColorStop(1, '#1f3460'); }
-      ctx.save(); ctx.translate(0, wy); ctx.fillStyle = pumpkinWaterG;
-      ctx.fillRect(b.x0 - cam.x, 0, b.x1 - b.x0, 80); ctx.restore();
-      // the moon's reflection, ripples and lily pads
-      ctx.fillStyle = 'rgba(255,200,120,0.35)';
-      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse((b.x0 + b.x1) / 2 - cam.x + Math.sin(G.clock * 1.5 + k) * 4, wy + 8 + k * 9, 22 - k * 4, 2, 0, 0, Math.PI * 2); ctx.fill(); }
-      for (let k = 0; k < 3; k++) {
-        const lx = b.x0 + (b.x1 - b.x0) * (0.2 + k * 0.3) - cam.x, ly = wy + 4 + (k % 2) * 3;
-        ctx.fillStyle = '#4f9a54'; ctx.beginPath(); ctx.ellipse(lx, ly, 12, 4, 0, 0.3, Math.PI * 2 - 0.1); ctx.lineTo(lx, ly); ctx.fill();
-        if (k === 1) { ctx.fillStyle = '#ffb3d1'; circle(lx + 3, ly - 2, 3); ctx.fill(); }
-      }
-    } else {
-      // mud: a glossy dark surface, a lighter scum band, sticks and leaves stuck in it, popping bubbles with rings
-      const mx0 = b.x0 - cam.x, mw = b.x1 - b.x0;
-      ctx.fillStyle = '#6b4226'; ctx.fillRect(mx0, wy, mw, 80);
-      ctx.fillStyle = '#5a361f'; ctx.fillRect(mx0, wy + 10, mw, 70);
-      ctx.fillStyle = 'rgba(30,14,8,0.3)'; ctx.fillRect(mx0, wy + 26, mw, 54);
-      ctx.fillStyle = '#86593a'; ctx.fillRect(mx0, wy, mw, 3);
-      ctx.fillStyle = 'rgba(255,220,170,0.22)';
-      for (let k = 0; k < 6; k++) { const h = hash(b.x0 | 0, k + 3); ctx.beginPath(); ctx.ellipse(mx0 + 8 + (h % Math.max(1, mw - 16)), wy + 5 + (h >>> 7) % 14, 6 + (h >>> 3) % 8, 1.2, 0, 0, Math.PI * 2); ctx.fill(); }
-      ctx.strokeStyle = '#4a2e1a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
-      for (let k = 0; k < 2; k++) { const h = hash(b.x0 | 0, k + 11), sx = mx0 + 14 + (h % Math.max(1, mw - 40)); ctx.moveTo(sx, wy + 2); ctx.lineTo(sx + 16, wy - 3 - (h >>> 6) % 4); }
-      ctx.stroke();
-      ctx.strokeStyle = '#8a6040'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let k = 0; k < 2; k++) { const h = hash(b.x0 | 0, k + 11), sx = mx0 + 14 + (h % Math.max(1, mw - 40)); ctx.moveTo(sx, wy + 1.4); ctx.lineTo(sx + 16, wy - 3.6 - (h >>> 6) % 4); }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      for (let k = 0; k < 5; k++) {
-        const bx = b.x0 + (b.x1 - b.x0) * ((k * 0.23 + G.clock * 0.05) % 1) - cam.x; const r = 2 + ((G.clock * 1.3 + k * 0.4) % 1) * 4;
-        ctx.fillStyle = '#7d5030'; circle(bx, wy + 6, r); ctx.fill();
-        ctx.strokeStyle = '#4a2e1a'; ctx.lineWidth = 0.8; circle(bx, wy + 6, r); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,230,190,0.45)'; circle(bx - r * 0.35, wy + 6 - r * 0.4, r * 0.3); ctx.fill();
-        ctx.strokeStyle = 'rgba(140,95,60,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(bx, wy + 6 + r * 0.6, r * 1.8, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
-  }
-  const pts = [];
-  for (let x = Math.floor(xa / 4) * 4; x <= xb; x += 4) pts.push(x);
-  ctx.fillStyle = '#4a2f2a';
-  ctx.beginPath(); ctx.moveTo(xa - cam.x, bot);
-  for (const x of pts) ctx.lineTo(x - cam.x, pumpkinGY(st, x) + basin(x) - cam.y);
-  ctx.lineTo(xb - cam.x, bot); ctx.closePath(); ctx.fill();
-  // soil layers (darker the deeper), roots and pebbles
-  const band = (dy, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((x, i) => { const y = pumpkinGY(st, x) + basin(x) + dy - cam.y; if (i) ctx.lineTo(x - cam.x, y); else ctx.moveTo(x - cam.x, y); }); ctx.stroke(); };
-  const deep = (dy, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((x, i) => { const y = pumpkinGY(st, x) + dy - cam.y; if (i) ctx.lineTo(x - cam.x, y); else ctx.moveTo(x - cam.x, y); }); ctx.stroke(); };
-  deep(190, 160, 'rgba(24,12,22,0.35)'); deep(100, 14, 'rgba(24,12,22,0.18)');
-  band(44, 8, 'rgba(30,18,20,0.35)'); band(14, 6, 'rgba(110,70,55,0.22)');
-  ctx.strokeStyle = 'rgba(130,90,70,0.45)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-  for (let x = Math.floor(xa / 53) * 53; x < xb; x += 53) {
-    const h = hash(x, 13); if (basin(x) > 0 || h % 3) continue;
-    const sx = x - cam.x, y = pumpkinGY(st, x) + 10 - cam.y;
-    ctx.beginPath(); ctx.moveTo(sx, y); ctx.quadraticCurveTo(sx - 6, y + 10, sx + 2, y + 20); ctx.moveTo(sx - 2, y + 9); ctx.lineTo(sx - 9, y + 14); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-  // wavy darker strata and lighter seams, following the hill
-  const wave = (dy, amp, k, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); let on = false; for (const x of pts) { if (basin(x) > 0) { on = false; continue; } const y = pumpkinGY(st, x) + dy + Math.sin(x * 0.021 + k) * amp + Math.sin(x * 0.057 + k * 2) * amp * 0.5 - cam.y; if (on) ctx.lineTo(x - cam.x, y); else { ctx.moveTo(x - cam.x, y); on = true; } } ctx.stroke(); };
-  wave(30, 4, 1, 5, 'rgba(24,12,22,0.16)'); wave(62, 5, 2, 7, 'rgba(24,12,22,0.18)'); wave(96, 6, 3, 9, 'rgba(24,12,22,0.16)');
-  wave(27, 4, 1, 1, 'rgba(255,220,190,0.10)'); wave(58, 5, 2, 1, 'rgba(255,220,190,0.08)');
-  // soil grains: dark and light specks in two batched paths
-  const grains = (seed, col, n) => {
-    ctx.fillStyle = col; ctx.beginPath();
-    for (let x = Math.floor(xa / n) * n; x < xb; x += n) {
-      const h = hash(x, seed); if (basin(x) > 0) continue;
-      const px = x - cam.x + (h % n), py = pumpkinGY(st, x) + 12 + ((h >>> 6) % 120) - cam.y, s = 0.9 + ((h >>> 3) % 3) * 0.5;
-      ctx.rect(px, py, s, s * 0.8);
-    }
-    ctx.fill();
-  };
-  grains(23, 'rgba(20,8,14,0.4)', 5); grains(29, 'rgba(255,215,180,0.16)', 7); grains(31, 'rgba(150,100,80,0.35)', 9);
-  // worm holes
-  ctx.fillStyle = 'rgba(16,6,12,0.5)';
-  for (let x = Math.floor(xa / 71) * 71; x < xb; x += 71) {
-    const h = hash(x, 37); if (basin(x) > 0 || h % 2) continue;
-    const px = x - cam.x + (h % 30), py = pumpkinGY(st, x) + 30 + ((h >>> 5) % 70) - cam.y;
-    ctx.beginPath(); ctx.ellipse(px, py, 1.7, 1.1, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(200,150,120,0.3)'; ctx.fillRect(px - 1.6, py + 1.2, 3.2, 0.8); ctx.fillStyle = 'rgba(16,6,12,0.5)';
-  }
-  // pebbles and stones: shaded, outlined, half-buried; bigger ones deeper down
-  const stones = ['#8e8399', '#9a8b7e', '#7d7590', '#a8968a'];
-  for (let x = Math.floor(xa / 37) * 37; x < xb; x += 37) {
-    const h = hash(x, 7); if (basin(x) > 0) continue;
-    const px = x - cam.x + (h % 20), py = pumpkinGY(st, x) + 20 + (h % 60) - cam.y, r = 2 + (h % 3);
-    rkPebble(ctx, px, py, r * 1.25, r * 0.85, stones[(h >>> 4) % 4], ((h >>> 7) % 10) / 10 - 0.5);
-  }
-  for (let x = Math.floor(xa / 97) * 97; x < xb; x += 97) {
-    const h = hash(x, 43); if (basin(x) > 0 || h % 3 === 0) continue;
-    const px = x - cam.x + (h % 40), py = pumpkinGY(st, x) + 70 + ((h >>> 6) % 60) - cam.y, r = 5 + (h % 4);
-    rkPebble(ctx, px, py, r * 1.3, r * 0.8, stones[(h >>> 3) % 4], ((h >>> 8) % 10) / 20 - 0.25);
-    ctx.strokeStyle = 'rgba(40,20,30,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(px - r * 0.2, py - r * 0.7); ctx.lineTo(px + r * 0.1, py - r * 0.1); ctx.lineTo(px - r * 0.1, py + r * 0.4); ctx.stroke();
-  }
-  // a dark lip of turf just under the grass
-  band(9, 3, 'rgba(24,12,22,0.28)');
-  // the grass (not over the water)
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const grass = (lw, col, dy) => {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-    let on = false;
-    for (const x of pts) {
-      if (basin(x) > 3) { on = false; continue; }
-      const y = pumpkinGY(st, x) + dy - cam.y;
-      if (on) ctx.lineTo(x - cam.x, y); else { ctx.moveTo(x - cam.x, y); on = true; }
-    }
-    ctx.stroke();
-  };
-  grass(12, '#3f7a3c', 5); grass(6, '#6fae55', 1); grass(2, '#a3d97a', -1);
-  ctx.lineCap = 'butt';
-  // grass tufts
-  ctx.strokeStyle = '#6fae55'; ctx.lineWidth = 2;
-  for (let x = Math.floor(xa / 23) * 23; x < xb; x += 23) {
-    if (basin(x) > 0) continue;
-    const h = hash(x, 19), y = pumpkinGY(st, x) - cam.y, sx = x - cam.x;
-    if (h % 3) continue;
-    ctx.beginPath(); ctx.moveTo(sx - 3, y); ctx.lineTo(sx - 5, y - 7); ctx.moveTo(sx, y); ctx.lineTo(sx + 1, y - 9); ctx.moveTo(sx + 3, y); ctx.lineTo(sx + 6, y - 6); ctx.stroke();
-  }
-  // dense blades along the top edge in two greens, then fallen autumn leaves and a few clover heads
-  for (const [seed, col, step] of [[47, '#3f7a3c', 3], [53, '#8cc96a', 5]]) {
-    ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.beginPath();
-    for (let x = Math.floor(xa / step) * step; x < xb; x += step) {
-      if (basin(x) > 0) continue;
-      const h = hash(x, seed), y = pumpkinGY(st, x) - cam.y + 1, sx = x - cam.x + (h % step), l = 3 + (h >>> 4) % 5, lean = ((h >>> 8) % 7) - 3;
-      ctx.moveTo(sx, y); ctx.quadraticCurveTo(sx + lean * 0.3, y - l * 0.6, sx + lean * 0.8, y - l);
-    }
-    ctx.stroke();
-  }
-  const leafCols = ['#e8762a', '#c94a2a', '#f0b23a', '#a8552a'];
-  for (let x = Math.floor(xa / 41) * 41; x < xb; x += 41) {
-    const h = hash(x, 61); if (basin(x) > 0 || h % 3 === 0) continue;
-    const sx = x - cam.x + (h % 24), y = pumpkinGY(st, x + (h % 24)) - cam.y + 2 + (h >>> 5) % 4, a = ((h >>> 7) % 20) / 10 - 1, col = leafCols[(h >>> 3) % 4];
-    ctx.save(); ctx.translate(sx, y); ctx.rotate(a);
-    ctx.fillStyle = shade(col, 0.4); ctx.beginPath(); ctx.ellipse(0.6, 0.8, 4.4, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 4.4, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = shade(col, 0.45); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-4.8, 0); ctx.lineTo(4, 0); ctx.stroke();
-    ctx.restore();
-  }
-  for (let x = Math.floor(xa / 67) * 67; x < xb; x += 67) {
-    const h = hash(x, 71); if (basin(x) > 0 || h % 2) continue;
-    const sx = x - cam.x + (h % 30), y = pumpkinGY(st, x + (h % 30)) - cam.y - 3;
-    ctx.fillStyle = '#2f6a2e'; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2.2]]) { circle(sx + dx, y + dy, 2); ctx.fill(); }
-    ctx.fillStyle = '#7fbf5c'; for (const [dx, dy] of [[-2.3, -0.3], [1.7, -0.3], [-0.3, -2.5]]) { circle(sx + dx, y + dy, 1.2); ctx.fill(); }
-  }
-  // bridges
-  for (const b of c.bridges) if (!(b.x1 < xa || b.x0 > xb)) pumpkinDrawBridge(st, b);
-}
-// bridge parts (still, cached): a post with grain, a rope lashing and a round cap; a plank with grain and a peg
-function pumpkinPaintPost(g, gold) {
-  const col = gold ? '#c9952a' : '#6b4630';
-  rkShadow(g, 2, 34, 8, 2, 0.2);
-  rkBoard(g, -4, -30, 8, 64, col, gold ? 5 : 4, { vert: true, nails: false, r: 1.5, lw: 1.2, grain: 2 });
-  g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-4, -30, 2, 64);
-  // rope lashing under the cap
-  g.strokeStyle = gold ? '#a77b15' : '#a8865a'; g.lineWidth = 2; g.beginPath();
-  for (let k = 0; k < 3; k++) { g.moveTo(-4.5, -23 + k * 3); g.lineTo(4.5, -21 + k * 3); }
-  g.stroke();
-  g.strokeStyle = gold ? '#ffe9a0' : '#e0c79a'; g.lineWidth = 0.8; g.beginPath();
-  for (let k = 0; k < 3; k++) { g.moveTo(-4, -23.6 + k * 3); g.lineTo(3, -22 + k * 3); }
-  g.stroke();
-  const cap = gold ? C.gold : '#8a5c3a';
-  g.fillStyle = shade(cap, 0.45); g.beginPath(); g.arc(0.6, -30.4, 5.3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = cap; g.beginPath(); g.arc(0, -31, 5, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(-1.6, -32.6, 1.8, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.arc(0, -31, 5, 0.1, Math.PI - 0.1); g.fill();
-}
-function pumpkinPaintPlank(g, w, col, gold, seed) {
-  // a soft shadow on the rope stringers below, the plank with grain, a split at one end and a nail at each end
-  g.fillStyle = 'rgba(20,10,0,0.22)'; rkRR(g, 1, 3, w, 8, 2); g.fill();
-  rkBoard(g, 0, 0, w, 9, col, seed, { vert: false, nails: false, r: 2, lw: 1.1, grain: 3 });
-  g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(2, 2, w - 4, 1.2);
-  g.strokeStyle = shade(col, 0.45); g.lineWidth = 0.7; g.beginPath();
-  const sx = seed % 2 ? w - 2 : 2, sd = seed % 2 ? -1 : 1; g.moveTo(sx, 4); g.lineTo(sx + sd * (3 + seed % 4), 4.6); g.stroke();
-  for (const nx of [3.2, w - 3.2]) rkNail(g, nx, 4.4, 1, gold ? '#e8c36a' : '#9a8a7a');
-  // the rope lashing that ties it to the stringer, wrapped round the middle
-  g.strokeStyle = gold ? '#a77b15' : '#7a5c38'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(w / 2 - 2.2, -0.5); g.lineTo(w / 2 - 0.8, 9.5); g.moveTo(w / 2 + 0.8, -0.5); g.lineTo(w / 2 + 2.2, 9.5); g.stroke();
-  g.strokeStyle = gold ? '#ffe9a0' : '#d9bc8a'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(w / 2 - 2.4, 0); g.lineTo(w / 2 - 1.4, 7); g.moveTo(w / 2 + 0.6, 0); g.lineTo(w / 2 + 1.6, 7); g.stroke();
-  g.fillStyle = 'rgba(20,10,0,0.25)'; g.fillRect(1, 8, w - 2, 1);
-}
-function pumpkinDrawBridge(st, b) {
-  const cam = st.cam, t = G.clock, gold = b.gold, n = Math.max(4, Math.round((b.x1 - b.x0) / 18));
-  const sag = x => 5 * Math.sin(Math.PI * clamp((x - b.x0) / (b.x1 - b.x0), 0, 1)) * (1 + b.wob * (1 + Math.sin(t * 30)));
-  // posts and rope rails
-  for (const x of [b.x0, b.x1]) {
-    const y = pumpkinGY(st, x) - cam.y;
-    rkPut('ppPost|' + (gold ? 1 : 0), x - cam.x, y, 20, 76, 10, 38, g => pumpkinPaintPost(g, gold));
-  }
-  const rope = (lw, col, dash) => {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash);
-    ctx.beginPath(); ctx.moveTo(b.x0 - cam.x, pumpkinGY(st, b.x0) - 28 - cam.y); ctx.quadraticCurveTo((b.x0 + b.x1) / 2 - cam.x, pumpkinGY(st, b.x0) - 12 - cam.y, b.x1 - cam.x, pumpkinGY(st, b.x1) - 28 - cam.y); ctx.stroke();
-    if (dash) ctx.setLineDash([]);
-  };
-  rope(3.5, gold ? '#a77b15' : '#8a6a42');
-  rope(2.5, gold ? C.gold : '#d7b07a');
-  rope(1.2, gold ? '#a77b15' : '#a8865a', [2, 3]);
-  if (b.broke) {   // snapped planks dangling
-    for (const s of [-1, 1]) {
-      const x = s < 0 ? b.x0 : b.x1, y = pumpkinGY(st, x) - cam.y;
-      ctx.save(); ctx.translate(x - cam.x, y); ctx.rotate(s * 1.1);
-      ctx.fillStyle = '#c98b5a'; ctx.fillRect(0, -3, -s * 26, 7);
-      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(0, -3, -s * 26, 1.2);
-      ctx.fillStyle = '#8a5833'; ctx.fillRect(0, 2.6, -s * 26, 1.4);
-      ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-s * 4, 0); ctx.lineTo(-s * 22, 0.6); ctx.stroke();
-      // a splintered end
-      ctx.fillStyle = '#c98b5a'; ctx.beginPath(); ctx.moveTo(-s * 26, -3); ctx.lineTo(-s * 30, -1); ctx.lineTo(-s * 27, 0.5); ctx.lineTo(-s * 31, 2.5); ctx.lineTo(-s * 26, 4); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    return;
-  }
-  const pw = Math.max(4, Math.round((b.x1 - b.x0) / n - 2));
-  for (let k = 0; k < n; k++) {
-    const x = b.x0 + (k + 0.5) * (b.x1 - b.x0) / n, y = pumpkinGY(st, x) + sag(x) - cam.y;
-    const col = gold ? (k % 2 ? '#ffd76a' : '#f5c242') : (k % 2 ? '#c98b5a' : '#b87b4c'), v = k % 3;
-    rkPut('ppPlank|' + pw + '|' + col + '|' + v, x - cam.x - pw / 2, y - 2, pw + 2, 11, 0, 0, g => pumpkinPaintPlank(g, pw, col, gold, 13 + v * 7));
-  }
-  if (gold === 3) {   // Mister Straw's hay piled along it
-    for (let k = 0; k < n; k += 2) {
-      const x = b.x0 + (k + 1) * (b.x1 - b.x0) / n, y = pumpkinGY(st, x) + sag(x) - cam.y;
-      ctx.fillStyle = '#e8bd55'; rr(x - cam.x - 15, y - 9, 30, 9, 4); ctx.fill();
-      ctx.fillStyle = '#c99a3a'; rr(x - cam.x + 5, y - 9, 10, 9, 4); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x - cam.x - 12, y - 9, 22, 1.4);
-      ctx.strokeStyle = '#b8862a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - cam.x - 8, y - 8); ctx.lineTo(x - cam.x - 6, y - 1); ctx.moveTo(x - cam.x + 5, y - 8); ctx.lineTo(x - cam.x + 7, y - 1); ctx.stroke();
-      ctx.strokeStyle = '#f5d98a'; ctx.lineWidth = 0.8; ctx.beginPath();
-      for (let j = 0; j < 4; j++) { const hx = x - cam.x - 12 + j * 7; ctx.moveTo(hx, y - 9); ctx.lineTo(hx - 2 + (j % 2) * 4, y - 12); }
-      ctx.stroke();
-    }
-  }
-  // the SLOW turtle sign before it
-  const sx = b.x0 - 150, sy = pumpkinGY(st, sx) - cam.y;
-  if (sx - cam.x > -60 && sx - cam.x < W + 60) {
-    rkPut('ppSlow|' + (gold ? 1 : 0), sx - cam.x, sy, 50, 90, 25, 86, g => pumpkinPaintSlow(g, gold));
-    text(gold === 3 ? 'HAY!' : gold ? 'GOLD' : 'SLOW', sx - cam.x, sy - 88, 13, '#ffe7a8', 'center', 'body');
-  }
-}
-// the turtle sign: a post with grain, a diamond board with a frame, nails and a little shaded turtle
-function pumpkinPaintSlow(g, gold) {
-  rkShadow(g, 3, 1, 9, 2, 0.2);
-  rkBoard(g, -3, -52, 6, 52, '#6b4630', 9, { vert: true, nails: false, r: 1.2, lw: 1, grain: 2 });
-  const face = gold ? C.gold : '#ffd36e';
-  g.save(); g.translate(0, -64); g.rotate(Math.PI / 4);
-  g.fillStyle = 'rgba(20,10,30,0.25)'; rkRR(g, -13, -13, 30, 30, 4); g.fill();
-  g.fillStyle = face; rkRR(g, -15, -15, 30, 30, 4); g.fill();
-  rkBevel(g, -15, -15, 30, 30, 4, face, { foot: 0.8, side: 0.8, lit: 0.35 });
-  g.strokeStyle = '#6b4630'; g.lineWidth = 3; rkRR(g, -15, -15, 30, 30, 4); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; rkRR(g, -11.5, -11.5, 23, 23, 3); g.stroke();
-  rkNail(g, -11, -11, 1.1); rkNail(g, 11, 11, 1.1);
-  g.restore();
-  // the turtle: shell with plates, head and feet
-  g.fillStyle = '#2f6a2e'; g.beginPath(); g.ellipse(0, -63, 8.6, 6, 0, Math.PI, 0); g.fill();
-  g.fillStyle = '#3f7a3c'; g.beginPath(); g.ellipse(0, -63, 8, 5.5, 0, Math.PI, 0); g.fill();
-  g.strokeStyle = '#7fbf5c'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-3, -63); g.lineTo(-2, -67); g.lineTo(2, -67); g.lineTo(3, -63); g.stroke();
-  g.fillStyle = '#3f7a3c'; g.beginPath(); g.arc(9, -64, 3, 0, Math.PI * 2); g.fill();
-  g.fillRect(-7, -63, 3, 4); g.fillRect(4, -63, 3, 4);
-  g.fillStyle = C.ink; g.fillRect(9.6, -65, 1, 1);
-}
-// the patch: vines, leaves and little pumpkins along the ground
-function pumpkinDrawPatch(st) {
-  const cam = st.cam;
-  for (const v of st.c.patch) {
-    const sx = v.x - cam.x;
-    if (sx < -40 || sx > W + 40) continue;
-    const y = pumpkinGY(st, v.x) - cam.y + 2;
-    ctx.strokeStyle = '#4f8a44'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx - 22, y); ctx.quadraticCurveTo(sx - 6, y - 8 * v.s, sx + 10, y - 1); ctx.quadraticCurveTo(sx + 18, y + 2, sx + 24, y - 2); ctx.stroke();
-    if (v.kind === 'curl') { ctx.beginPath(); ctx.arc(sx + 4, y - 9 * v.s, 4 * v.s, 0, Math.PI * 1.6); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-    ctx.fillStyle = '#5f9a4c';
-    ctx.beginPath(); ctx.ellipse(sx - 8, y - 5 * v.s, 7 * v.s, 4 * v.s, -0.5, 0, Math.PI * 2); ctx.fill();
-    if (v.kind === 'leaf') { ctx.beginPath(); ctx.ellipse(sx + 12, y - 6 * v.s, 8 * v.s, 5 * v.s, 0.4, 0, Math.PI * 2); ctx.fill(); }
-    if (v.kind === 'pump') pumpkinMini(sx + 6, y - 1, 9 + (v.h % 5), v.h % 2 ? '#ff9a3d' : '#f07a24');
-  }
-}
-// a small pumpkin sitting on the ground (y = its bottom): shaded lobes, a lit cheek, a curled stem and a leaf (cached)
-function pumpkinPaintMini(g, r, col) {
-  const cy = -r * 0.8;
-  rkShadow(g, 1, 0, r * 1.05, r * 0.22, 0.25);
-  g.fillStyle = col; g.beginPath(); g.ellipse(0, cy, r, r * 0.8, 0, 0, Math.PI * 2); g.fill();
-  g.save(); g.beginPath(); g.ellipse(0, cy, r, r * 0.8, 0, 0, Math.PI * 2); g.clip();
-  g.fillStyle = shade(col, 0.22); g.beginPath(); g.ellipse(r * 0.45, cy + r * 0.2, r * 0.8, r * 0.75, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = col; g.beginPath(); g.ellipse(-r * 0.1, cy - r * 0.05, r * 0.62, r * 0.62, 0, 0, Math.PI * 2); g.fill();
-  g.restore();
-  g.strokeStyle = 'rgba(160,60,10,0.6)'; g.lineWidth = 1.5;
-  for (const k of [-0.45, 0, 0.45]) { g.beginPath(); g.ellipse(k * r, cy, r * 0.35, r * 0.78, 0, 0, Math.PI * 2); g.stroke(); }
-  g.fillStyle = 'rgba(255,240,200,0.45)'; g.beginPath(); g.ellipse(-r * 0.42, cy - r * 0.38, r * 0.2, r * 0.12, -0.5, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = shade(col, 0.5); g.lineWidth = 1; g.beginPath(); g.ellipse(0, cy, r, r * 0.8, 0, 0, Math.PI * 2); g.stroke();
-  // stem, curl and leaf
-  g.fillStyle = '#3f5a1e'; g.fillRect(-1.5, -r * 1.75, 3.4, r * 0.4);
-  g.fillStyle = '#5b7a2a'; g.fillRect(-1.5, -r * 1.75, 3, r * 0.4);
-  g.fillStyle = '#8aa84a'; g.fillRect(-1.5, -r * 1.75, 1, r * 0.4);
-  g.strokeStyle = '#5b7a2a'; g.lineWidth = 1; g.beginPath(); g.arc(3.6, -r * 1.62, 2, Math.PI, Math.PI * 2.6); g.stroke();
-  g.fillStyle = '#4f8a44'; g.beginPath(); g.ellipse(-4.5, -r * 1.55, 3.6, 1.8, 0.5, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#2f6a2e'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-7.4, -r * 1.55 - 1.6); g.lineTo(-1.8, -r * 1.55 + 1.4); g.stroke();
-}
-function pumpkinMini(x, y, r, col) {
-  rkPut('ppMini|' + r + '|' + col, x, y, r * 2 + 16, r * 2 + 8, r + 8, r * 2 + 4, g => pumpkinPaintMini(g, r, col));
-}
-// a hay bale (still, cached; origin = middle of its foot): straw texture in three tones, twine bands, loose wisps
-function pumpkinPaintBale(g) {
-  g.fillStyle = 'rgba(20,10,30,0.25)'; g.beginPath(); g.ellipse(4, 0, 34, 5, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#d9a63a'; rkRR(g, -26, -36, 52, 36, 7); g.fill();
-  g.save(); rkRR(g, -26, -36, 52, 36, 7); g.clip();
-  g.fillStyle = '#b9862a'; rkRR(g, 8, -36, 18, 36, 7); g.fill();
-  g.fillStyle = '#e8bd55'; rkRR(g, -26, -36, 52, 12, 7); g.fill();
-  g.fillStyle = 'rgba(90,50,10,0.18)'; g.fillRect(-26, -7, 52, 7);
-  // straw strands: short strokes in three tones
-  for (const [seed, col] of [[3, '#a8761e'], [5, '#f5d98a'], [7, '#c8922e']]) {
-    g.strokeStyle = col; g.lineWidth = 1; g.beginPath();
-    for (let k = 0; k < 46; k++) {
-      const h = hash(k, seed), x = -25 + (h % 50), y = -35 + ((h >>> 6) % 34), l = 3 + (h >>> 3) % 5, a = 1.2 + ((h >>> 9) % 8) / 10;
-      g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l);
-    }
-    g.stroke();
-  }
-  g.strokeStyle = 'rgba(255,240,190,0.45)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-22, -35); g.lineTo(4, -35); g.stroke();
-  g.restore();
-  g.strokeStyle = '#8a5a1a'; g.lineWidth = 1.8; rkRR(g, -26, -36, 52, 36, 7); g.stroke();
-  g.strokeStyle = '#a8761e'; g.lineWidth = 1.5;
-  for (let k = -18; k <= 18; k += 6) { g.beginPath(); g.moveTo(k, -33); g.lineTo(k + 3, -4); g.stroke(); }
-  // twine bands: a dark cord with a twisted light stripe and a knot
-  for (const bx of [-14, 14]) {
-    g.strokeStyle = '#8a5a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, -36); g.lineTo(bx, 0); g.stroke();
-    g.strokeStyle = '#c99a5a'; g.lineWidth = 1; g.beginPath();
-    for (let y = -35; y < -1; y += 4) { g.moveTo(bx - 1.2, y); g.lineTo(bx + 1.2, y + 2.4); }
-    g.stroke();
-    g.fillStyle = '#7a4c14'; g.beginPath(); g.ellipse(bx, -18, 2.4, 1.8, 0, 0, Math.PI * 2); g.fill();
-  }
-  // loose wisps poking out of the top and sides
-  g.strokeStyle = '#e8bd55'; g.lineWidth = 1; g.beginPath();
-  for (const [x, y, dx, dy] of [[-20, -36, -2, -4], [-8, -36, 1, -5], [6, -36, 3, -3], [19, -35, 4, -4], [-26, -20, -4, -1], [26, -14, 4, 1]]) { g.moveTo(x, y); g.lineTo(x + dx, y + dy); }
-  g.stroke();
-}
-// hay bales: the checkpoints, each with a little jack-o'-lantern that lights up when you pass
-function pumpkinDrawBales(st) {
-  const cam = st.cam, t = G.clock;
-  st.c.bales.forEach((b, i) => {
-    const sx = b.x - cam.x;
-    if (sx < -60 || sx > W + 60) return;
-    const y = pumpkinGY(st, b.x) - cam.y + 3, a = Math.atan(pumpkinGSlope(st, b.x));
-    ctx.save(); ctx.translate(sx, y); ctx.rotate(a);
-    rkPut('ppBale', 0, 0, 80, 50, 36, 44, pumpkinPaintBale);
-    // its jack-o'-lantern
-    const lit = b.lit, fl = lit ? 0.75 + 0.25 * Math.sin(t * 9 + i) : 0, pop = lit && b.litT < 0.4 ? 1 + 0.4 * Math.sin(b.litT / 0.4 * Math.PI) : 1;
-    ctx.save(); ctx.translate(0, -46); ctx.scale(pop, pop);
-    if (lit) { ctx.fillStyle = 'rgba(255,190,90,' + (0.25 * fl) + ')'; circle(0, 0, 24); ctx.fill(); }
-    ctx.fillStyle = lit ? '#ff9a3d' : '#b9783c'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 10.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(90,30,0,0.25)'; ctx.beginPath(); ctx.ellipse(4, 2, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = lit ? '#c4581a' : '#8a5428'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 5, 10, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 13, 10.5, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,240,200,0.35)'; ctx.beginPath(); ctx.ellipse(-7, -5, 3, 1.6, -0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3f5a1e'; ctx.fillRect(-1.5, -14, 3.4, 5); ctx.fillStyle = '#5b7a2a'; ctx.fillRect(-1.5, -14, 3, 5);
-    ctx.fillStyle = lit ? 'rgba(255,236,140,' + fl + ')' : '#6a3e1a';
-    ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(-5, -7); ctx.lineTo(-2, -2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(5, -7); ctx.lineTo(8, -2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-7, 2); ctx.quadraticCurveTo(0, 9, 7, 2); ctx.lineTo(3, 3.5); ctx.lineTo(1.5, 1.5); ctx.lineTo(-1.5, 3.5); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    ctx.restore();
-  });
-}
-// a rock (still, cached per shape): a dome with facets, specks, a crack, a lit top and a tuft of moss
-function pumpkinPaintRock(g, v) {
-  const base = ['#7a7390', '#80778a', '#736d8c'][v], dk = '#4e4866';
-  g.fillStyle = 'rgba(20,10,30,0.25)'; g.beginPath(); g.ellipse(3, 0, 19, 4, 0, 0, Math.PI * 2); g.fill();
-  const dome = () => { g.beginPath(); g.ellipse(0, -6, 15, 10, 0, Math.PI, 0); g.lineTo(15, 0); g.lineTo(-15, 0); g.closePath(); };
-  g.fillStyle = base; dome(); g.fill();
-  g.save(); dome(); g.clip();
-  g.fillStyle = '#655e7e'; g.beginPath(); g.ellipse(7, -4, 7, 5, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(30,20,50,0.25)'; g.fillRect(-15, -3, 30, 3);
-  g.fillStyle = '#958eab'; g.beginPath(); g.ellipse(-4, -10, 7, 4, -0.3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-6, -12, 3.5, 1.4, -0.3, 0, Math.PI * 2); g.fill();
-  // facet edges and specks
-  g.strokeStyle = 'rgba(40,30,70,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-2, -16); g.lineTo(2, -8); g.lineTo(10, -6); g.moveTo(2, -8); g.lineTo(-6, -2); g.stroke();
-  for (let k = 0; k < 12; k++) { const h = hash(k, 80 + v); g.fillStyle = h % 3 ? 'rgba(30,20,50,0.3)' : 'rgba(255,255,255,0.35)'; g.fillRect(-13 + (h % 26), -14 + ((h >>> 5) % 13), 1, 1); }
-  g.restore();
-  if (v !== 1) { g.strokeStyle = 'rgba(30,20,50,0.55)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-9, -12); g.lineTo(-7, -7); g.lineTo(-9, -3); g.stroke(); }
-  g.strokeStyle = dk; g.lineWidth = 1.8; dome(); g.stroke();
-  g.fillStyle = '#5f9a4c'; g.beginPath(); g.ellipse(7, -13, 4, 2.4, 0.4, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#7fbf5c'; g.beginPath(); g.ellipse(6, -14, 2, 1, 0.4, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#4f8a44'; g.beginPath(); g.ellipse(-11, -2, 3, 1.6, -0.3, 0, Math.PI * 2); g.fill();
-}
-function pumpkinDrawRocks(st) {
-  const cam = st.cam;
-  for (const r of st.c.rocks) {
-    const sx = r.x - cam.x;
-    if (sx < -30 || sx > W + 30) continue;
-    const y = pumpkinGY(st, r.x) - cam.y + 2, v = hash(r.x | 0, 5) % 3;
-    rkPut('ppRock|' + v, sx, y, 48, 30, 22, 24, g => pumpkinPaintRock(g, v));
-  }
-}
-// scenery behind the track: signs, scarecrows, crows, the ghost, frogs, cattails, the willow, the swap gate, the wagon
-function pumpkinDrawBack(st) {
-  const cam = st.cam, c = st.c, t = G.clock;
-  for (const s of c.signs) {
-    const sx = s.x - cam.x;
-    if (sx < -260 || sx > W + 260) continue;
-    const y = pumpkinGY(st, s.x) - cam.y;
-    ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = Math.max(70, ctx.measureText(s.text).width + 22);
-    const wr = Math.round(w);
-    rkPut('ppSign|' + wr, sx, y, wr + 12, 96, wr / 2 + 6, 90, g => pumpkinPaintSign(g, wr));
-    text(s.text, sx, y - 69.5, 13, '#3a2210', 'center', 'body');
-  }
-  for (const d of c.deco) {
-    const sx = d.x - cam.x;
-    if (sx < -160 || sx > W + 160) continue;
-    const y = pumpkinGY(st, d.x) - cam.y;
-    if (d.kind === 'scarecrow') pumpkinScarecrow(sx, y + 2, t, Math.abs(d.x - st.pk.x) < 240, false);
-    else if (d.kind === 'crows') pumpkinCrows(st, d, sx, y);
-    else if (d.kind === 'ghost') pumpkinGhost(sx, y, t, d);
-    else if (d.kind === 'frog') pumpkinFrog(sx, y, t, d);
-    else if (d.kind === 'cattails') pumpkinCattails(sx, y, t);
-    else if (d.kind === 'willow') pumpkinWillow(sx, y, t);
-    else if (d.kind === 'jacks') { for (let k = 0; k < 3; k++) pumpkinJack(sx - 30 + k * 30, pumpkinGY(st, d.x - 30 + k * 30) - cam.y + 2, 12 - (k % 2) * 3, t + k); }
-  }
-  pumpkinDrawGate(st, false);
-  if (c.wagon && st.pk.state !== 'finish') pumpkinDrawWagon(st, true);
-}
-// a wooden sign (still, cached; origin = foot of the post): a post with grain, a two-plank board with nails
-function pumpkinPaintSign(g, w) {
-  rkShadow(g, 2, 1, 9, 2, 0.22);
-  rkBoard(g, -3, -58, 6, 58, '#6b4630', 21, { vert: true, nails: false, r: 1.2, lw: 1, grain: 2 });
-  g.fillStyle = 'rgba(20,10,30,0.25)'; rkRR(g, -w / 2 + 2, -82, w, 28, 5); g.fill();
-  rkBoard(g, -w / 2, -84, w, 28, '#c98b5a', 17 + w, { vert: false, planks: 2, nails: true, r: 5, lw: 2, grain: 4, knots: false, metal: '#b8a890' });
-}
-// the crows' fence (still, cached): a rail and three posts, all grained wood with nails
-function pumpkinPaintFence(g) {
-  rkShadow(g, 0, 1, 42, 2.5, 0.2);
-  rkBoard(g, -40, -34, 80, 5, '#6b4630', 31, { vert: false, nails: false, r: 1, lw: 1, grain: 1 });
-  for (const px of [-36, -2, 31]) {
-    rkBoard(g, px, -40, 5, 40, '#6b4630', 33 + px, { vert: true, nails: false, r: 1, lw: 1, grain: 2 });
-    rkNail(g, px + 2.5, -31.5, 1);
-    g.fillStyle = 'rgba(255,255,255,0.15)'; g.beginPath(); g.moveTo(px, -40); g.lineTo(px + 2.5, -42); g.lineTo(px + 5, -40); g.closePath(); g.fill();
-  }
-  rkTuft(g, -33, 0, 6, '#4f8a44', 3); rkTuft(g, 34, 0, 7, '#4f8a44', 5);
-}
-// a goofy scarecrow (gold when it is helping push)
-function pumpkinScarecrow(x, y, t, wave, gold) {
-  const sw = Math.sin(t * (wave ? 6 : 1.5)) * (wave ? 0.35 : 0.08);
-  ctx.save(); ctx.translate(x, y);
-  const wood = gold ? '#c9952a' : '#6b4630';
-  ctx.fillStyle = 'rgba(20,10,30,0.22)'; ctx.beginPath(); ctx.ellipse(2, 0, 10, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = wood; ctx.fillRect(-3, -96, 6, 96); ctx.fillRect(-34, -72, 68, 5);
-  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-3, -96, 1.5, 96); ctx.fillRect(-34, -72, 68, 1.2);
-  ctx.fillStyle = 'rgba(20,10,20,0.3)'; ctx.fillRect(1.5, -96, 1.5, 96); ctx.fillRect(-34, -68.2, 68, 1.2);
-  ctx.strokeStyle = 'rgba(20,10,20,0.25)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-0.5, -60); ctx.lineTo(0, -20); ctx.moveTo(-30, -70.4); ctx.lineTo(-20, -70); ctx.stroke();
-  // shirt
-  ctx.fillStyle = gold ? '#ffd75e' : '#5b8fc9'; ctx.beginPath(); ctx.moveTo(-18, -74); ctx.lineTo(18, -74); ctx.lineTo(14, -40); ctx.lineTo(-14, -40); ctx.closePath(); ctx.fill();
-  const shirt = gold ? '#ffd75e' : '#5b8fc9';
-  ctx.fillStyle = shade(shirt, 0.2); ctx.beginPath(); ctx.moveTo(6, -74); ctx.lineTo(18, -74); ctx.lineTo(14, -40); ctx.lineTo(4, -40); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-14, -45, 28, 5);
-  ctx.strokeStyle = shade(shirt, 0.35); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-2, -74); ctx.lineTo(-1, -42); ctx.moveTo(-17, -72); ctx.lineTo(-13, -42); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; for (const by of [-66, -56, -48]) { circle(-1.5, by, 1.3); ctx.fill(); }
-  ctx.fillStyle = gold ? '#f5c242' : '#e86a5a'; ctx.fillRect(-8, -64, 8, 8);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.setLineDash([1.4, 1.4]); ctx.strokeRect(-7.2, -63.2, 6.4, 6.4); ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-8, -64, 8, 1.2);
-  ctx.strokeStyle = shade(shirt, 0.5); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-18, -74); ctx.lineTo(18, -74); ctx.lineTo(14, -40); ctx.lineTo(-14, -40); ctx.closePath(); ctx.stroke();
-  // arms with straw hands (one waves)
-  for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(s * 16, -71); ctx.rotate(s < 0 ? -sw : 0);
-    ctx.fillStyle = gold ? '#ffd75e' : '#5b8fc9'; ctx.fillRect(s < 0 ? -22 : 0, -4, 22, 9);
-    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(s < 0 ? -22 : 0, 2, 22, 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(s < 0 ? -22 : 0, -4, 22, 1.2);
-    ctx.fillStyle = gold ? '#e0a82a' : '#3f6fa8'; ctx.fillRect(s < 0 ? -22 : 19, -4, 3, 9);
-    ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 2;
-    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(s * 22, 0); ctx.lineTo(s * 30, k * 5); ctx.stroke(); }
-    ctx.restore();
-  }
-  // head: a sack with button eyes and a stitched smile, a floppy hat
-  ctx.fillStyle = '#e8d3a0'; circle(0, -86, 13); ctx.fill();
-  ctx.fillStyle = 'rgba(120,80,30,0.2)'; ctx.beginPath(); ctx.arc(0, -86, 13, -0.6, 1.9); ctx.fill();
-  ctx.strokeStyle = 'rgba(150,110,60,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(-11, -86 + k * 4); ctx.lineTo(11, -86 + k * 4 + 0.6); } ctx.stroke();
-  ctx.strokeStyle = '#a8865a'; ctx.lineWidth = 1; circle(0, -86, 13); ctx.stroke();
-  ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 1.4; ctx.beginPath(); for (const k of [-6, -2, 3, 7]) { ctx.moveTo(k, -74); ctx.lineTo(k * 1.3, -71); } ctx.stroke();
-  ctx.fillStyle = '#3a2a40'; circle(-5, -88, 2.4); ctx.fill(); circle(5, -88, 2.4); ctx.fill();
-  ctx.strokeStyle = '#3a2a40'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -84, 6, 0.3, Math.PI - 0.3); ctx.stroke();
-  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 2.6, -80); ctx.lineTo(k * 2.6, -77); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,120,120,0.5)'; circle(-8, -83, 2.5); ctx.fill(); circle(8, -83, 2.5); ctx.fill();
-  ctx.fillStyle = gold ? '#e0a82a' : '#8a6a3a'; ctx.beginPath(); ctx.ellipse(0, -97, 22, 5, -0.08, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-11, -98); ctx.lineTo(-7, -114); ctx.lineTo(8, -113); ctx.lineTo(11, -98); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.moveTo(3, -98); ctx.lineTo(5, -113.2); ctx.lineTo(8, -113); ctx.lineTo(11, -98); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(-6, -98.5, 12, 1.6, -0.08, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#e86a5a'; ctx.fillRect(-10, -103, 21, 4);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(-10, -100, 21, 1);
-  ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-19, -96); ctx.lineTo(-23, -94); ctx.moveTo(-17, -95); ctx.lineTo(-19, -91); ctx.moveTo(18, -97); ctx.lineTo(22, -95); ctx.stroke();
-  ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 2;
-  for (const k of [-12, -6, 6, 12]) { ctx.beginPath(); ctx.moveTo(k * 0.8, -42); ctx.lineTo(k, -32); ctx.stroke(); }
-  ctx.restore();
-}
-// crows on a fence: they flap off when the pumpkin rolls near
-function pumpkinCrows(st, d, x, y) {
-  rkPut('ppFence', x, y, 92, 50, 46, 44, pumpkinPaintFence);
-  for (let k = 0; k < 3; k++) {
-    const u = d.seen ? Math.min(3, d.t * (1 + k * 0.3)) : 0, bx = x - 26 + k * 26 + u * 60 * (k - 0.6), by = y - 40 - u * 90 - (k % 2) * u * 30;
-    if (by < -40) continue;
-    const flap = d.seen ? Math.sin(G.clock * 22 + k) : 0;
-    ctx.save(); ctx.translate(bx, by);
-    ctx.fillStyle = '#2a2236';
-    ctx.beginPath(); ctx.ellipse(0, -6, 8, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    circle(6, -12, 5); ctx.fill();
-    if (d.seen) { for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-2, -8); ctx.lineTo(-6 + s * 4, -8 - 12 * flap * s - 6); ctx.lineTo(4, -6); ctx.fill(); } }
-    else { ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-14, -2); ctx.lineTo(-6, -2); ctx.fill(); }
-    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(10, -13); ctx.lineTo(15, -11); ctx.lineTo(10, -10); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(7.5, -13.5, 1.8); ctx.fill(); ctx.fillStyle = C.ink; circle(8, -13.5, 0.9); ctx.fill();
-    ctx.restore();
-  }
-}
-// a cute sheet ghost peeking out from behind a tree, waving
-function pumpkinGhost(x, y, t, d) {
-  ctx.fillStyle = '#35244c'; ctx.fillRect(x - 9, y - 120, 18, 120);
-  ctx.beginPath(); ctx.ellipse(x, y - 128, 44, 30, 0, 0, Math.PI * 2); ctx.fill();
-  const peek = d.seen ? clamp(d.t / 0.4, 0, 1) : 0.35 + 0.1 * Math.sin(t * 2);
-  const gx = x + 8 + peek * 30, gy = y - 54 + Math.sin(t * 2.4) * 5;
-  ctx.fillStyle = 'rgba(240,236,255,0.95)';
-  ctx.beginPath(); ctx.moveTo(gx - 16, gy + 22); ctx.lineTo(gx - 16, gy - 6); ctx.arc(gx, gy - 6, 16, Math.PI, 0); ctx.lineTo(gx + 16, gy + 22);
-  for (let k = 0; k < 4; k++) ctx.quadraticCurveTo(gx + 12 - k * 8, gy + 16 + (k % 2) * 10, gx + 8 - k * 8, gy + 22);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(gx - 5, gy - 7, 2.6, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(gx + 6, gy - 7, 2.6, 3.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,140,170,0.6)'; circle(gx - 9, gy, 2.6); ctx.fill(); circle(gx + 10, gy, 2.6); ctx.fill();
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(gx + 1, gy + 2, 3, d.seen ? 3.5 : 1.6, 0, 0, Math.PI * 2); ctx.fill();
-  if (d.seen) {   // a waving arm
-    ctx.fillStyle = 'rgba(240,236,255,0.95)'; ctx.save(); ctx.translate(gx + 15, gy + 2); ctx.rotate(-0.6 + Math.sin(t * 8) * 0.5); ctx.beginPath(); ctx.ellipse(6, 0, 8, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-}
-function pumpkinFrog(x, y, t, d) {
-  const hop = d.seen ? Math.max(0, Math.sin(clamp(d.t * 3, 0, Math.PI))) * 30 : 0, fx = x + (d.seen ? Math.min(40, d.t * 40) : 0);
-  ctx.save(); ctx.translate(fx, y - hop);
-  ctx.fillStyle = '#5fb04a'; ctx.beginPath(); ctx.ellipse(0, -7, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
-  circle(-5, -14, 4); ctx.fill(); circle(5, -14, 4); ctx.fill();
-  ctx.fillStyle = '#ffffff'; circle(-5, -15, 2.6); ctx.fill(); circle(5, -15, 2.6); ctx.fill();
-  ctx.fillStyle = C.ink; circle(-5, -15, 1.3); ctx.fill(); circle(5, -15, 1.3); ctx.fill();
-  ctx.strokeStyle = '#2f6a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -8, 5, 0.3, Math.PI - 0.3); ctx.stroke();
-  ctx.fillStyle = '#4a9a3a'; ctx.beginPath(); ctx.ellipse(-10, -2, 6, 3, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(10, -2, 6, 3, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  if (!d.seen && Math.sin(t * 1.3) > 0.9) text('ribbit', x, y - 32, 11, '#d8ffd0', 'center', 'body');
-}
-function pumpkinCattails(x, y, t) {
-  for (let k = 0; k < 5; k++) {
-    const cx = x - 16 + k * 8, sw = Math.sin(t * 1.6 + k) * 3, h = 40 + (k % 3) * 10;
-    ctx.strokeStyle = '#4f8a44'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, y); ctx.quadraticCurveTo(cx, y - h / 2, cx + sw, y - h); ctx.stroke();
-    ctx.fillStyle = '#7a4a2a'; rr(cx + sw - 3, y - h - 2, 6, 14, 3); ctx.fill();
-  }
-}
-function pumpkinWillow(x, y, t) {
-  ctx.fillStyle = '#35244c'; ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.quadraticCurveTo(x - 2, y - 60, x - 10, y - 110); ctx.lineTo(x + 8, y - 110); ctx.quadraticCurveTo(x + 4, y - 60, x + 10, y); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(x, y - 122, 60, 30, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#4a3a6a'; ctx.lineWidth = 2;
-  for (let k = 0; k < 10; k++) { const sx = x - 54 + k * 12, sw = Math.sin(t * 1.2 + k) * 4; ctx.beginPath(); ctx.moveTo(sx, y - 112); ctx.quadraticCurveTo(sx + sw, y - 80, sx + sw * 1.5, y - 56 - (k % 3) * 8); ctx.stroke(); }
-  // an owl
-  ctx.fillStyle = '#8a6a5a'; ctx.beginPath(); ctx.ellipse(x + 26, y - 124, 9, 11, 0, 0, Math.PI * 2); ctx.fill();
-  const bl = Math.sin(t * 0.9) > 0.95;
-  ctx.fillStyle = '#ffe08a'; circle(x + 22, y - 127, 3.5); ctx.fill(); circle(x + 30, y - 127, 3.5); ctx.fill();
-  if (!bl) { ctx.fillStyle = C.ink; circle(x + 22, y - 127, 1.6); ctx.fill(); circle(x + 30, y - 127, 1.6); ctx.fill(); }
-  ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(x + 24, y - 123); ctx.lineTo(x + 28, y - 123); ctx.lineTo(x + 26, y - 120); ctx.fill();
-}
-// a carved jack-o'-lantern on the ground (y = its bottom), glowing
-function pumpkinJack(x, y, r, t) {
-  const fl = 0.75 + 0.25 * Math.sin(t * 8);
-  ctx.fillStyle = 'rgba(255,190,90,' + (0.22 * fl) + ')'; circle(x, y - r, r * 2.1); ctx.fill();
-  ctx.fillStyle = '#ff8a1f'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.85, r * 1.15, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5b7a2a'; ctx.fillRect(x - 1.5, y - r * 1.85, 3, r * 0.4);
-  ctx.fillStyle = 'rgba(255,236,140,' + fl + ')';
-  ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r); ctx.lineTo(x - r * 0.35, y - r * 1.35); ctx.lineTo(x - r * 0.1, y - r); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x + r * 0.1, y - r); ctx.lineTo(x + r * 0.35, y - r * 1.35); ctx.lineTo(x + r * 0.6, y - r); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.65); ctx.quadraticCurveTo(x, y - r * 0.05, x + r * 0.6, y - r * 0.65); ctx.closePath(); ctx.fill();
-}
-// the swap gate: two corn-stalk posts and a banner (the front post is drawn over the players)
-function pumpkinDrawGate(st, front) {
-  const g = st.c.swap;
-  if (!g) return;
-  const cam = st.cam, sx = g.x - cam.x;
-  if (sx < -200 || sx > W + 200) return;
-  const y = pumpkinGY(st, g.x) - cam.y;
-  const post = (px, py) => {
-    ctx.fillStyle = '#c9a24a'; ctx.fillRect(px - 5, py - 150, 10, 150);
-    ctx.fillStyle = '#8fbf5a';
-    for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.ellipse(px + (k % 2 ? 10 : -10), py - 30 - k * 20, 12, 3.5, k % 2 ? 0.6 : -0.6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#ffd36e'; ctx.beginPath(); ctx.ellipse(px + 7, py - 70, 4, 9, 0.3, 0, Math.PI * 2); ctx.fill();
-  };
-  if (!front) {
-    post(sx - 90, pumpkinGY(st, g.x - 90) - cam.y);
-    const by = y - 160;
-    ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(sx - 90, by + 8); ctx.quadraticCurveTo(sx, by + 20, sx + 90, by + 8); ctx.stroke();
-    ctx.fillStyle = '#7a3fa0'; rr(sx - 82, by - 14, 164, 34, 8); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(sx - 82, by - 14, 164, 34, 8); ctx.stroke();
-    text('SWAP JOBS!', sx, by + 3.5, 20, '#ffd36e', 'center');
-    const cols = ['#ff9a3d', '#b48cff', '#8fe3b0', C.gold];
-    for (let k = 0; k < 8; k++) {
-      const u = (k + 0.5) / 8, px = pumpkinLerp(sx - 88, sx + 88, u), py = by + 24 + 14 * 4 * u * (1 - u);
-      ctx.fillStyle = cols[k % 4]; ctx.beginPath(); ctx.moveTo(px - 7, py); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 13); ctx.closePath(); ctx.fill();
-    }
-  } else post(sx + 90, pumpkinGY(st, g.x + 90) - cam.y);
-}
-// the hayride wagon at the top of Hayride Hill: hay, lanterns, a little tractor with a scarecrow driver
-function pumpkinDrawWagon(st, back) {
-  const w = st.c.wagon;
-  if (!w) return;
-  const cam = st.cam, dx = st.fin ? st.fin.driveX || 0 : 0, bx = w.bed0 - cam.x + dx, by = pumpkinGY(st, w.bed0) - cam.y, bw = w.x1 - w.bed0;
-  if (bx > W + 300 || bx + bw < -300) return;
-  const t = G.clock;
-  if (back) {
-    // the ramp (it stays behind when the wagon drives off)
-    const rx = w.ramp0 - cam.x, ry = pumpkinGY(st, w.ramp0) - cam.y;
-    ctx.fillStyle = '#b87b4c'; ctx.strokeStyle = '#7a4c2c'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(w.bed0 - cam.x, by); ctx.lineTo(w.bed0 - cam.x, by + 8); ctx.lineTo(rx, ry + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // a banner and a string of lanterns over the wagon
-    ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 3;
-    ctx.fillStyle = '#6b4630'; ctx.fillRect(bx - 4, by - 140, 6, 140); ctx.fillRect(bx + bw - 2, by - 140, 6, 140);
-    ctx.beginPath(); ctx.moveTo(bx, by - 136); ctx.quadraticCurveTo(bx + bw / 2, by - 110, bx + bw, by - 136); ctx.stroke();
-    for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7, px = pumpkinLerp(bx, bx + bw, u), py = by - 136 + 26 * 4 * u * (1 - u) + 12; pumpkinJack(px, py + 10, 7, t + k); }
-    text('HAYRIDE', bx + bw / 2, by - 154, 22, '#ffd36e', 'center');
-    // the bed and hay
-    ctx.fillStyle = '#d9a63a'; rr(bx + 4, by - 26, 46, 26, 6); ctx.fill(); rr(bx + bw - 50, by - 26, 46, 26, 6); ctx.fill();
-    ctx.fillStyle = '#e8bd55'; rr(bx + 4, by - 26, 46, 8, 6); ctx.fill(); rr(bx + bw - 50, by - 26, 46, 8, 6); ctx.fill();
-    return;
-  }
-  // the front of the wagon (over the pumpkin's bottom): its side boards and wheels, and the tractor
-  ctx.fillStyle = '#b8423a'; rr(bx - 6, by, bw + 12, 26, 4); ctx.fill();
-  ctx.fillStyle = '#d65a4a'; ctx.fillRect(bx - 6, by + 3, bw + 12, 5);
-  ctx.strokeStyle = '#8a2a24'; ctx.lineWidth = 2; for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(bx - 6 + k * (bw + 12) / 6, by + 8); ctx.lineTo(bx - 6 + k * (bw + 12) / 6, by + 26); ctx.stroke(); }
-  const spin = dx / 18;
-  for (const wx of [bx + 34, bx + bw - 34]) {
-    ctx.fillStyle = '#3a2a40'; circle(wx, by + 34, 16); ctx.fill();
-    ctx.fillStyle = '#e8c36a'; circle(wx, by + 34, 6); ctx.fill();
-    ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 2;
-    for (let k = 0; k < 4; k++) { const a = spin + k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(wx + Math.cos(a) * 6, by + 34 + Math.sin(a) * 6); ctx.lineTo(wx + Math.cos(a) * 14, by + 34 + Math.sin(a) * 14); ctx.stroke(); }
-  }
-  // the tractor
-  const tx = bx + bw + 30, ty = by + 50;
-  ctx.strokeStyle = '#3a2a40'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx + bw + 6, by + 16); ctx.lineTo(tx, by + 16); ctx.stroke();
-  ctx.fillStyle = '#ff8a1f'; rr(tx, ty - 58, 70, 32, 6); ctx.fill(); rr(tx + 40, ty - 82, 30, 28, 4); ctx.fill();
-  ctx.fillStyle = '#ffe9b0'; rr(tx + 46, ty - 78, 18, 12, 3); ctx.fill();
-  ctx.fillStyle = '#3a2a40'; ctx.fillRect(tx + 12, ty - 76, 5, 20);
-  if (st.fin && st.fin.toot) { for (let i = 0; i < 3; i++) { const u = (t * 1.5 + i / 3) % 1; ctx.globalAlpha = 1 - u; ctx.fillStyle = '#cfc6e6'; circle(tx + 14 + u * 10, ty - 80 - u * 40, 4 + u * 6); ctx.fill(); } ctx.globalAlpha = 1; }
-  ctx.fillStyle = '#ffe48a'; circle(tx + 72, ty - 44, 5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,228,138,0.3)'; circle(tx + 76, ty - 44, 12); ctx.fill();
-  ctx.fillStyle = '#3a2a40'; circle(tx + 14, ty - 18, 22); ctx.fill(); circle(tx + 58, ty - 12, 13); ctx.fill();
-  ctx.fillStyle = '#e8c36a'; circle(tx + 14, ty - 18, 8); ctx.fill(); circle(tx + 58, ty - 12, 5); ctx.fill();
-  // the driver: a little scarecrow in the cab, waving
-  ctx.save(); ctx.translate(tx + 54, ty - 84); ctx.scale(0.55, 0.55);
-  ctx.fillStyle = '#e8d3a0'; circle(0, 0, 13); ctx.fill();
-  ctx.fillStyle = '#3a2a40'; circle(-5, -2, 2.4); ctx.fill(); circle(5, -2, 2.4); ctx.fill();
-  ctx.strokeStyle = '#3a2a40'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 2, 6, 0.3, Math.PI - 0.3); ctx.stroke();
-  ctx.fillStyle = '#8a6a3a'; ctx.beginPath(); ctx.ellipse(0, -11, 20, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-10, -26, 20, 15);
-  ctx.restore();
-}
-// gust warning: leaves streaming in, then the blow
-function pumpkinDrawGusts(st) {
-  const cam = st.cam, pk = st.pk;
-  for (const g of st.c.gusts) {
-    if (g.state !== 'warn' && g.state !== 'blow') continue;
-    const n = g.state === 'blow' ? 14 : 5, t = G.clock;
-    for (let i = 0; i < n; i++) {
-      const u = ((t * (g.state === 'blow' ? 1.6 : 0.8) + i / n) % 1), x = g.dir > 0 ? u * W : W - u * W, y = pk.y - cam.y - 120 + ((i * 53) % 160);
-      ctx.globalAlpha = Math.sin(u * Math.PI) * (g.state === 'blow' ? 0.9 : 0.6);
-      if (i % 2) { ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - g.dir * 40, y); ctx.stroke(); }
-      else { ctx.fillStyle = i % 4 ? '#ff9a3d' : '#d9a63a'; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + i); ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-// the gold helper scarecrow behind the pumpkin on a climb it helps with
-function pumpkinDrawHelper(st) {
-  const pk = st.pk, cam = st.cam;
-  if (pk.state !== 'roll') return;
-  const up = st.c.ups.find(u => u.help && pk.x > u.x0 - 60 && pk.x < u.x1 + 20);
-  if (!up) return;
-  const hx = pk.x - PUMPKIN.D - 40, hy = pumpkinGY(st, hx);
-  ctx.save(); ctx.globalAlpha = 0.95;
-  ctx.fillStyle = 'rgba(255,197,61,0.25)'; circle(hx - cam.x, hy - cam.y - 60, 46); ctx.fill();
-  ctx.translate(hx - cam.x, hy - cam.y); ctx.rotate(0.25); pumpkinScarecrow(0, 0, G.clock, false, true);
-  ctx.restore();
-}
-// one player drawn by the engine's drawPlayer (a copy at the origin)
-function pumpkinDrawBody(p, rot, sx, sy) {
-  ctx.save(); ctx.rotate(rot || 0);
-  drawPlayer(Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: p.sx * (sx || 1), sy: p.sy * (sy || 1), vy: 0 }));
-  ctx.restore();
-}
-function pumpkinDrawPusher(st) {
-  const pk = st.pk, pu = st.pu, p = G.players[st.pusher], cam = st.cam;
-  if (pk.state === 'swap' || pk.state === 'finish') { ctx.save(); ctx.translate(p.x + PW / 2, p.y + PH); pumpkinDrawBody(p, 0); ctx.restore(); return; }
-  const x = pu.x - cam.x, y = pu.y - cam.y;
-  ctx.save(); ctx.translate(x, y);
-  if (pu.frog) {
-    const u = clamp(pu.frog.t / PUMPKIN.frogT, 0, 1);
-    ctx.translate(0, -PH / 2); ctx.rotate((pu.frog.to > 0 ? 1 : -1) * Math.PI * 2 * pumpkinSmooth(u)); ctx.translate(0, PH / 2);
-    pumpkinDrawBody(p, 0);
-  } else {
-    const lean = pu.actVis * 0.32 * -pu.side * -1;   // lean into the pumpkin
-    const bob = pu.act ? Math.abs(Math.sin(pu.step * 1.3)) * 2 : 0;
-    ctx.translate(0, -bob);
-    pumpkinDrawBody(p, pu.side < 0 ? pu.actVis * 0.32 : -pu.actVis * 0.32);
-    // arms out against the pumpkin when pushing / holding
-    if (pu.actVis > 0.3) {
-      ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-      const s = -pu.side;
-      ctx.beginPath(); ctx.moveTo(s * 6, -16); ctx.lineTo(s * 16, -20 + Math.sin(pu.step) * 1.5); ctx.moveTo(s * 6, -10); ctx.lineTo(s * 16, -12 - Math.sin(pu.step) * 1.5); ctx.stroke();
-      ctx.lineCap = 'butt';
-      void lean;
-    }
-  }
-  ctx.restore();
-}
-function pumpkinDrawRider(st) {
-  const pk = st.pk, rd = st.rd, p = G.players[st.rider];
-  if (pk.state === 'swap' || pk.state === 'finish' || ((pk.state === 'splash' || pk.state === 'tumble') && rd.fly) || pumpkinBoarding(st)) {
-    ctx.save(); ctx.translate(p.x + PW / 2, p.y + PH);
-    if (rd.fly && !rd.fly.landed) ctx.rotate(rd.fly.spin * rd.fly.t * 9);
-    pumpkinDrawBody(p, 0, rd.fly && rd.fly.landed ? 1.2 : 1, rd.fly && rd.fly.landed ? 0.8 : 1);
-    ctx.restore();
-    return;
-  }
-  const f = pumpkinRiderFeet(st), cam = st.cam;
-  const wob = rd.wob > 0 ? Math.sin(rd.wob * 40) * 0.15 : 0, danger = Math.abs(rd.phi) / (pumpkinLim(st));
-  ctx.save(); ctx.translate(f.x - cam.x, f.y - cam.y);
-  // arms flail when wobbly
-  if (danger > 0.65 && rd.hug < 0.5) {
-    ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-    const a = Math.sin(G.clock * 22) * 0.6;
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 8, -18); ctx.lineTo(s * 20, -26 + s * a * 8); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  const rot = rd.phi * 0.55 + rd.lean * 0.22 + wob;
-  pumpkinDrawBody(p, rot, 1 + rd.hug * 0.15, 1 - rd.hug * 0.35);
-  ctx.restore();
-}
-function pumpkinDrawPumpkin(st) {
-  const P = PUMPKIN, pk = st.pk, cam = st.cam, R = P.R, t = G.clock;
-  const x = pk.x - cam.x, y = pk.y - cam.y + (pk.bob > 0 ? -Math.sin(pk.bob / 0.28 * Math.PI) * 7 : 0);
-  if (x < -120 || x > W + 120) return;
-  ctx.save(); ctx.translate(x, y);
-  if (pk.appear > 0) { const u = 1 - pk.appear / 0.5, s = 0.3 + 0.7 * u + 0.15 * Math.sin(u * Math.PI); ctx.scale(s, s); }
-  // shadow
-  if (pk.state !== 'splash') { ctx.fillStyle = 'rgba(20,10,30,0.3)'; ctx.beginPath(); ctx.ellipse(0, R - 1, R * 0.85, 6, 0, 0, Math.PI * 2); ctx.fill(); }
-  const fin = st.fin, carved = fin && fin.carved;
-  if (carved) { const fl = 0.8 + 0.2 * Math.sin(t * 9); ctx.fillStyle = 'rgba(255,200,90,' + (0.28 * fl) + ')'; circle(0, 0, R * 1.9); ctx.fill(); }
-  ctx.rotate(pk.ang);
-  // body: lobes seen from the side, around the stem axis
-  ctx.fillStyle = '#f07a1e'; circle(0, 0, R); ctx.fill();
-  ctx.fillStyle = '#ff9233'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.72, R * 0.98, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffa547'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.36, R * 0.96, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#c4581a'; ctx.lineWidth = 2.5;
-  for (const k of [0.36, 0.72]) { ctx.beginPath(); ctx.ellipse(0, 0, R * k, R * 0.98, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.strokeStyle = '#a8460f'; ctx.lineWidth = 3; circle(0, 0, R - 1); ctx.stroke();
-  // a shine
-  ctx.fillStyle = 'rgba(255,230,170,0.45)'; ctx.beginPath(); ctx.ellipse(-R * 0.5, -R * 0.35, R * 0.12, R * 0.3, 0.4, 0, Math.PI * 2); ctx.fill();
-  // the stem and a curly vine
-  ctx.fillStyle = '#6b7a2a'; ctx.beginPath(); ctx.moveTo(-6, -R + 4); ctx.lineTo(-4, -R - 12); ctx.quadraticCurveTo(2, -R - 18, 8, -R - 14); ctx.lineTo(6, -R + 4); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#5f9a4c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(6, -R - 8); ctx.quadraticCurveTo(18, -R - 14, 16, -R - 4); ctx.arc(12, -R - 4, 4, 0, Math.PI * 1.5); ctx.stroke();
-  ctx.fillStyle = '#5f9a4c'; ctx.beginPath(); ctx.ellipse(-12, -R - 6, 9, 4.5, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  if (fin && fin.t > 1.0) {
-    // the carved face, always facing you: triangle eyes, a nose and a big goofy grin with one tooth
-    ctx.save(); ctx.translate(x, y);
-    const u = clamp((fin.t - 1.0) / 0.55, 0, 1), fl = 0.8 + 0.2 * Math.sin(t * 9);
-    if (!carved) { for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffffff'; pumpkinStar(Math.cos(t * 20 + i * 1.6) * R * 0.6 * u, Math.sin(t * 17 + i) * R * 0.4, 7, 3, t * 5); ctx.fill(); } }
-    else {
-      ctx.fillStyle = '#5a2208';
-      const face = () => {
-        ctx.beginPath(); ctx.moveTo(-26, -6); ctx.lineTo(-15, -24); ctx.lineTo(-5, -6); ctx.closePath();
-        ctx.moveTo(5, -6); ctx.lineTo(15, -24); ctx.lineTo(26, -6); ctx.closePath();
-        ctx.moveTo(-4, 2); ctx.lineTo(0, -5); ctx.lineTo(4, 2); ctx.closePath();
-        ctx.moveTo(-30, 8); ctx.quadraticCurveTo(0, 44, 30, 8); ctx.quadraticCurveTo(14, 18, 6, 16); ctx.lineTo(6, 24); ctx.lineTo(-2, 24); ctx.lineTo(-2, 17); ctx.quadraticCurveTo(-16, 18, -30, 8); ctx.closePath();
-      };
-      face(); ctx.fill();
-      ctx.save(); ctx.translate(0, 2); ctx.scale(0.9, 0.88); ctx.fillStyle = 'rgba(255,226,120,' + fl + ')'; face(); ctx.fill(); ctx.restore();
-    }
-    ctx.restore();
-  }
-  // the balance arc over the rider: where the rider stands, green middle, gold lean zones, red edges
-  if (pk.state === 'roll' && G.introT <= 0) pumpkinDrawArc(st, x, y);
-}
-function pumpkinDrawArc(st, x, y) {
-  const P = PUMPKIN, rd = st.rd, lim = pumpkinLim(st), r = P.R + 6;
-  const seg = (a0, a1, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2 + a0, -Math.PI / 2 + a1); ctx.stroke(); };
-  ctx.globalAlpha = 0.85;
-  seg(-lim, -lim * P.red, '#ff6b6b', 5); seg(lim * P.red, lim, '#ff6b6b', 5);
-  seg(-lim * P.red, -P.leanFull, 'rgba(255,197,61,0.9)', 5); seg(P.leanFull, lim * P.red, 'rgba(255,197,61,0.9)', 5);
-  seg(-P.leanFull, P.leanFull, 'rgba(143,227,176,0.85)', 5);
-  ctx.globalAlpha = 1;
-  // the needed lean glows
-  const nd = pumpkinNeeds(st);
-  if (nd.rider === 'fwd' || nd.rider === 'back') {
-    const s = nd.rider === 'fwd' ? 1 : -1;
-    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(G.clock * 7));
-    seg(s > 0 ? P.leanFull : -lim * P.red, s > 0 ? lim * P.red : -P.leanFull, C.gold, 9);
-    ctx.globalAlpha = 1;
-  }
-  // the rider's marker
-  const a = -Math.PI / 2 + clamp(rd.phi, -lim, lim);
-  ctx.fillStyle = PCOL[st.rider]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-  circle(x + Math.cos(a) * r, y + Math.sin(a) * r, 5.5); ctx.fill(); ctx.stroke();
-}
 
-/* ---------- HUD: the clock, each job's panel on its player's side, prompts and hints over the heads ---------- */
-function pumpkinHud(st) {
-  const P = PUMPKIN, pk = st.pk, big = hudBig(), ps = G.players, play = G.mode === 'play' || G.mode === 'paused';
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = String(st.stats.splashes + st.stats.tumbles);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.3, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    // a little splash drop: the fails so far
-    const ix = x0 + 15 + tw + gap + icon / 2;
-    ctx.fillStyle = '#9fe0ff'; ctx.beginPath(); ctx.moveTo(ix, cy - fs * 0.55); ctx.quadraticCurveTo(ix + fs * 0.45, cy, ix + fs * 0.3, cy + fs * 0.3); ctx.arc(ix, cy + fs * 0.18, fs * 0.32, 0.4, Math.PI - 0.4); ctx.quadraticCurveTo(ix - fs * 0.45, cy, ix, cy - fs * 0.55); ctx.fill();
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#d9c2ff', 'left', 'body');
-    timeX0 = x0;
+  /* ---------- drawing: the ground and what is on it ---------- */
+  let lands = null;
+  function ground(st, v) {
+    if (!lands) lands = LANDS.flatMap((q, i) => {
+      const L = A().LOOKS, k = q[2], a = q[3] ? q[0] + BLEND : q[0], b = q[4] ? q[1] - BLEND : q[1], one = (x0, x1, l, r, look, n) => ({ a: x0, b: x1, land: Slope.make({ f: gyAt, x0: l ? -Infinity : x0, x1: r ? Infinity : x1, from: l ? x0 : -Infinity, to: r ? x1 : Infinity, look, depth: 420, id: 'pk' + i + '_' + n, deco: (c, x, y, m) => deco(c, x, y, m, k) }) });
+      const mixed = u => { const p = L[k], z = L[k + 1], o = Object.assign({}, u < 0.5 ? p : z); for (const c of ['col', 'col2', 'deep', 'stone', 'grass', 'grass2']) o[c] = tMix(p[c], z[c], u); return o; }, out = [one(a, b, q[3], q[4], L[k], 0)];
+      if (q[4]) for (let n = 0; n < 9; n++) out.push(one(b + n * BLEND * 2 / 9, b + (n + 1) * BLEND * 2 / 9, true, true, mixed((n + 0.5) / 9), n + 1)); return out;
+    }); const vw = { x: v.x, y: v.y, w: v.w, h: v.h };
+    for (let i = 0; i < PITS.length; i++) { const [a, b] = PITS[i]; if (a > 28990 || b < v.x || a > v.x + v.w) continue; const y = gyAt(a), rav = a === RAV[0], g = ctx.createLinearGradient(0, y + 10, 0, y + (rav ? 560 : 300)); g.addColorStop(0, rav ? 'rgba(10,40,50,0.1)' : 'rgba(24,14,44,0.3)'); g.addColorStop(1, rav ? 'rgba(4,20,30,0.96)' : 'rgba(10,6,24,0.97)'); ctx.fillStyle = g; ctx.fillRect(a - 14, y - (rav ? 0 : 4), b - a + 28, 900); if (!rav && part(a) < 3) { const wy = y + 92; ctx.fillStyle = '#28406e'; ctx.fillRect(a - 14, wy, b - a + 28, 700); ctx.fillStyle = 'rgba(150,190,240,0.55)'; for (let k = 0; k < 5; k++) { const X = a + ((k * 53 + st.clock * 26) % (b - a)); ctx.fillRect(X - 14, wy + 4 + k * 11, 30, 2.4); } ctx.fillStyle = '#7aa6dc'; ctx.fillRect(a - 14, wy - 2, b - a + 28, 3.4); } }
+    for (const q of lands) if (q.b > v.x - 30 && q.a < v.x + v.w + 30) q.land.draw(vw, 1.1);
   }
-  if (!play) return;
-  const nd = pumpkinNeeds(st), z = big ? 1.4 : 1, t = G.clock;
-  // the job panels, bottom corners: Pip's on the left, Bo's on the right
-  for (const id of [0, 1]) {
-    const rider = id === st.rider, pw = Math.round((rider ? 250 : 262) * z), ph = Math.round(56 * z), py = H - ph - 10;
-    const px = id === 0 ? 12 : W - 12 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    const cpuSeat = pumpkinQuiet(id);
-    text(NAMES[id] + (rider ? ' rides' : ' pushes') + (cpuSeat ? ' (computer)' : ''), px + 12 * z, py + 15 * z, 15 * z, PCOL[id], 'left');
-    if (rider) {
-      if (!cpuSeat) text(pumpkinKey(id, 'lr') + ' balance · ' + pumpkinKey(id, 'down') + (st.rd.tired ? ' hug: resting' : ' hug'), px + pw - 12 * z, py + 15 * z, 11 * z, st.rd.tired ? '#ff9a9a' : '#d9d3ef', 'right', 'body');
-      // the balance bar: back ... forward
-      const lim = pumpkinLim(st), bx = px + 12 * z, bw = pw - 24 * z, by = py + 30 * z, bh = 16 * z;
-      const X = a => bx + bw * (0.5 + 0.5 * clamp(a / lim, -1, 1));
-      const zones = [[-lim, -lim * P.red, '#ff6b6b', '', null], [-lim * P.red, -P.leanFull, '#ffc53d', 'BRAKE', 'back'], [-P.leanFull, P.leanFull, '#8fe3b0', 'OK', 'center'], [P.leanFull, lim * P.red, '#ffc53d', 'LEAN', 'fwd'], [lim * P.red, lim, '#ff6b6b', '', null]];
-      for (const [a, b, col, , key] of zones) {
-        const want = key && nd.rider === key && key !== 'center';
-        ctx.fillStyle = col; ctx.globalAlpha = want ? 1 : 0.55; rr(X(a) + 1, by, X(b) - X(a) - 2, bh, bh / 2); ctx.fill(); ctx.globalAlpha = 1;
-        if (want) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 + 1.5 * Math.abs(Math.sin(t * 8)); rr(X(a) - 1, by - 2, X(b) - X(a) + 2, bh + 4, bh / 2 + 2); ctx.stroke(); }
-      }
-      const mx = X(st.rd.phi);
-      ctx.fillStyle = PCOL[id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(mx, by + bh + 1); ctx.lineTo(mx - 6 * z, by + bh + 8 * z); ctx.lineTo(mx + 6 * z, by + bh + 8 * z); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillRect(mx - 1.5, by - 2, 3, bh + 4);
-      // (the labels go over the marker's line, so OK stays readable when it sits right in the middle)
-      for (const [a, b, , lab] of zones) if (lab) text(lab, (X(a) + X(b)) / 2, by + bh / 2 + 0.5, 10 * z, '#3a2a40', 'center', 'body');
-    } else {
-      const chips = [['right', 'PUSH', nd.pusher === 'push' && (nd.onUp || Math.abs(pk.v) < 40)], ['jump', 'LEAPFROG', nd.pusher === 'front' || nd.pusher === 'behind'], ['left', 'HOLD', nd.pusher === 'hold']];
-      // each chip as wide as its words need (LEAPFROG is the long one)
-      const kw = chips.map(([k, lab]) => { const kk = cpuSeat ? '' : pumpkinKey(id, k); ctx.font = '700 ' + (lab.length > 6 ? 11 : 12.5) * z + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; return ctx.measureText((kk ? kk + ' ' : '') + lab).width + 16 * z; });
-      const room = pw - 24 * z - 16 * z, sum = kw.reduce((a, b) => a + b, 0), cws = kw.map(v => v + (room - sum) / 3);
-      chips.forEach(([k, lab, on], i) => {
-        const cw = cws[i], cx = px + 12 * z + cws.slice(0, i).reduce((a, b) => a + b, 0) + i * 8 * z, cy = py + 26 * z, chh = 24 * z;
-        const doing = (k === 'right' && st.pu.act > 0) || (k === 'left' && st.pu.act < 0) || (k === 'jump' && st.pu.frog);
-        ctx.fillStyle = doing ? '#8fe3b0' : on ? (Math.sin(t * 12) > -0.3 ? C.gold : 'rgba(255,197,61,0.55)') : 'rgba(255,255,255,0.12)';
-        rr(cx, cy, cw, chh, chh / 2); ctx.fill();
-        const kk = cpuSeat ? '' : pumpkinKey(id, k), word = (kk ? kk + ' ' : '') + lab;
-        let fs = (lab.length > 6 ? 11 : 12.5) * z;
-        ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-        while (fs > 8 && ctx.measureText(word).width > cw - 14 * z) { fs -= 0.5; ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; }
-        text(word, cx + cw / 2, cy + chh / 2 + 0.5, fs, on || doing ? C.ink : '#d9d3ef', 'center', 'body');
-      });
-    }
+  const small = (c, x, y, q, n) => { SPOOK.pumpkin(c, x, y, q, { face: -1, seed: n % 60 }); c.fillStyle = 'rgba(58,22,84,0.42)'; c.beginPath(); c.ellipse(x, y, q * 1.24, q, 0, 0, TAU); c.fill(); };
+  const dusk = (c, a) => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = a; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); };
+  function deco(c, x, y, n, k) {
+    const B = Brush, r = n % 9; if (k === 0) { if (r === 0) small(c, x, y - 6, 8 + n % 4, n); else if (r < 4) { c.strokeStyle = '#6a8a3c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 14, y - 1); c.quadraticCurveTo(x, y - 9, x + 14, y - 1); c.stroke(); B.leaf(c, x, y - 5, 16, -0.8 - r * 0.4, '#7f9a44'); } else if (r < 7) B.grass(c, x - 12, x + 12, () => y + 2, 12, ['#6a8a3c', '#8aa84a', '#a8b85a'], n); }
+    else if (k === 1) { if (r < 5) for (let i = 0; i < 5; i++) { c.strokeStyle = ['#e8c070', '#b8843f', '#ffe08a'][i % 3]; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 10 + i * 5, y + 2); c.lineTo(x - 13 + i * 6, y - 9 - (n >> i) % 7); c.stroke(); } else if (r === 6) A().el(c, x, y - 4, 4.6, 10, 1.3, '#ffd24a', 1.6); }
+    else if (k === 2) { if (r < 3) B.fern(c, x, y + 3, 20 + n % 10, { leaf: '#3f9a6a' }, n % 30 + 1); else if (r < 5) B.mushroom(c, x, y + 2, 13 + n % 8, { cap: ['#5ad8c0', '#e07ab8', '#b88af0'][n % 3] }, n % 7); else if (r < 8) B.grass(c, x - 14, x + 14, () => y + 2, 11, ['#3f9a6a', '#7ad89a', '#2a7a5a'], n); }
+    else { if (r < 4) B.grass(c, x - 14, x + 14, () => y + 2, 12, ['#5a74b0', '#8aa4e0', '#3f5494'], n); else if (r === 5) small(c, x, y - 6, 8 + n % 4, n); else if (r === 6) B.rock(c, x, y + 4, 22, { mid: '#7a84b8', moss: '#5a74b0' }, n % 20); }
   }
-  // the speed gauge over a bridge ahead: SLOW is safe
-  // (it sits at the top, under the pills, so it never covers the bridge it warns about)
-  let gaugeBot = 0;
-  if (nd.bridge && pk.state === 'roll' && (nd.onDown || nd.downD < 420)) {
-    const b = nd.bridge, safe = pumpkinSafe(b), gw = 150 * z, gh = 14 * z, gx = W / 2 - gw / 2, gy = (big ? 52 : 44) + 18 * z;
-    gaugeBot = gy + gh + 6 * z + 6;
-    const X = v => gx + gw * clamp(v / 280, 0, 1);
-    ctx.fillStyle = 'rgba(28,26,54,0.75)'; rr(gx - 8 * z, gy - 18 * z, gw + 16 * z, gh + 24 * z, 10); ctx.fill();
-    text(b.gold === 3 ? 'Hay bridge: any speed!' : b.kind === 'pond' ? 'Bridge: go SLOW' : 'Mud ditch: go SLOW', W / 2, gy - 9 * z, 11 * z, b.gold ? C.gold : '#d9d3ef', 'center', 'body');
-    ctx.fillStyle = b.gold ? C.gold : '#8fe3b0'; rr(gx, gy, X(safe) - gx, gh, gh / 2); ctx.fill();
-    ctx.fillStyle = '#ff6b6b'; rr(X(safe), gy, gx + gw - X(safe), gh, gh / 2); ctx.fill();
-    const mx = X(Math.abs(pk.v));
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(mx - 2, gy - 3, 4, gh + 6);
+  // the inside of the hollow tree
+  function hollow(c, xa, xb) {
+    const y = gyAt(18500), L = A().line; c.fillStyle = A().lg(c, 0, y - 260, 0, y, '#2a1a24', '#6a4640', '#4a2f34'); c.fillRect(xa, y - 270, xb - xa + 1, 280); const r = Brush.rng(xa + 7); for (let i = 0; i < 9; i++) { const Y = y - 250 + i * 29; L(c, [[xa - 4, Y + r(-3, 3)], [(xa + xb) / 2, Y + Math.sin(i * 2) * 9, xb + 4, Y + r(-3, 3)]], i % 2 ? 'rgba(20,8,20,0.4)' : 'rgba(220,160,130,0.16)', 4); }
+    for (let i = 0; i < 2; i++) { const X = xa + 60 + i * 170 + r(-20, 20), Y = y - r(100, 190); for (const [k, col] of [[1, 'rgba(24,10,22,0.7)'], [0.74, '#7a5248'], [0.5, '#3a2430'], [0.26, '#8a6052']]) A().el(c, X, Y, 30 * k, 21 * k, 0.1, col); } if ((xa / 320 | 0) % 2) { const X = xa + 200; A().el(c, X, y - 176, 40, 32, 0, '#1a0e18', 5); A().el(c, X, y - 176, 33, 26, 0, A().rg(c, X, y - 176, 2, 34, '#bff0d8', '#4aa08a')); }
+    // roof of the tunnel, thick, with roots and glowing caps
+    c.beginPath(); c.moveTo(xa - 2, y - 700); c.lineTo(xa - 2, y - 262); for (let x = xa; x <= xb + 4; x += 10) c.lineTo(x, y - 262 + Math.sin(x * 0.03) * 9 + Math.sin(x * 0.11) * 4); c.lineTo(xb + 4, y - 700); c.closePath(); c.fillStyle = A().lg(c, 0, y - 420, 0, y - 256, '#0e0a14', '#33222e'); c.fill(); c.strokeStyle = 'rgba(230,180,150,0.5)'; c.lineWidth = 3; c.beginPath(); for (let x = xa - 4; x <= xb + 4; x += 10) c.lineTo(x, y - 262 + Math.sin(x * 0.03) * 9 + Math.sin(x * 0.11) * 4); c.stroke();
+    for (let i = 0; i < 7; i++) { const X = xa + r(0, xb - xa), l = r(14, 46); L(c, [[X, y - 264], [X + r(-6, 6), y - 264 + l * 0.6, X + r(-12, 12), y - 260 + l]], '#5a3c3c', r(3, 7)); } for (let i = 0; i < 3; i++) { const X = xa + 40 + i * 100 + r(-20, 20); c.save(); c.translate(X, y - 258); c.scale(1, -1); Brush.mushroom(c, 0, 0, r(18, 30), { cap: ['#5ad8c0', '#c87ae8', '#7af0a0'][i] }, i + 2); c.restore(); }
   }
-  // the message line (gold help): between the level pill and the clock when it fits, else under the room pill
-  if (st.msg) {
-    let fs = big ? 20 : 14;
-    const h = big ? 32 : 26, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2 + 40, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else {
-      cx = W / 2; y = Math.max(big ? 96 : 80, gaugeBot);
-      while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; }
-    }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
+  function behind(st, v, t) {
+    if (v.x < 7640) pieces('bk0', v, 320, 330, 40, -1500, 7600, (c, a, b) => { A().back(c, a, b, gyAt, 0); dusk(c, 'rgba(62,20,92,0.34)'); }); if (v.x + v.w > 7600 && v.x < 15900) pieces('bk1', v, 320, 330, 40, 7680, 15800, (c, a, b) => { c.save(); c.beginPath(); c.rect(7640, -9999, 8160, 20000); c.clip(); A().back(c, a, b, gyAt, 1); c.restore(); }); if (v.x + v.w > 15800 && v.x < 17600) pieces('bk2', v, 320, 460, 40, 15840, 17600, (c, a, b) => A().back(c, a, b, gyAt, 2)); if (v.x + v.w > LOG && v.x < 24200) for (const [a0, b0] of [[LOG + 60, RAV[0] - 60], [RAV[1] + 90, 24160]]) pieces('bk2', v, 320, 460, 40, a0, b0, (c, a, b) => { c.save(); c.beginPath(); c.rect(a0 - 40, -9999, b0 - a0 + 80, 20000); c.clip(); A().back(c, a, b, gyAt, 2); c.restore(); });
+    if (v.x + v.w > 24200 && v.x < 28500) pieces('bk3', v, 320, 330, 40, 24240, 28480, (c, a, b) => { A().back(c, a, b, gyAt, 3); dusk(c, 'rgba(24,20,84,0.36)'); }); if (v.x + v.w > 28400 && v.x < 29000) pieces('bk4', v, 320, 470, 40, 28480, 28900, (c, a, b) => A().back(c, a, b, gyAt, 4));
+    if (v.x < 500) { const y = gyAt(-190); put('barn', -330, y + 6, [-150, -270, 150, 10], c => A().barn(c, 0, 0, 1), 1.4); shine(-330, y - 50, 150, '255,170,70', 0.5); }
+    for (const it of st.items) if (it.k === 'mill' && it.x > v.x - 420 && it.x < v.x + v.w + 420) { const y = gyAt(it.x); put('mtw', it.x, y, [-96, -440, 96, 12], millTower, 1.1); shine(it.x, y - 170, 60, '255,190,90', 0.6); }
+    // the lantern keepers
+    for (let i = 1; i < CP.length; i++) { const x = CP[i]; if (x < v.x - 80 || x > v.x + v.w + 80 || x > WEDGE && x < LOG) continue; const y = gyAt(x) + 4, lit = i <= st.cp; put('keep', x, y, [-12, -160, 46, 8], c => A().things.keeper(c), 1.3); at(x + 32, y - 150 + 6, () => put('klan' + (lit ? 1 : 0), 0, 0, [-22, -8, 22, 46], c => { c.translate(0, 36); SPOOK.lantern(c, 0, 0, 1.25, lit ? '#ffcf6a' : '#5a5474'); }, 1.6), Math.sin(t * 2 + i) * 0.1); if (lit) { shine(x + 32, y - 132, 110, '255,190,90', 0.6); Lumen.lamp(x + 32, y - 132, 190, '#ffc070', 0.8); } A().folk(x - 30, y, { k: ['bone', 'witch', 'mummy', 'frank'][i % 4], t, seed: i, face: lit ? 1 : -1, pose: lit && st.x - x < 700 ? 'cheer' : 'wave', s: 1.15 }); }
   }
-  if (G.introT > 0 || pk.state !== 'roll') return;
-  // prompts over the heads: the rider's sits right above the rider, the pusher's opens away from the pumpkin (so the
-  // two never cover each other or the balance arc). A hint bubble replaces that player's prompt while it shows.
-  const Rp = ps[st.rider], Up = ps[st.pusher], fs = 14 * z;
-  const yMax = H - Math.round(56 * z) - 18, uSide = st.pu.side > 0 ? 'r' : 'l';
-  const place = (p, w, h, at, lift) => {
-    const hx = p.x + PW / 2, rider = p.id === st.rider;
-    const y = clamp(p.y - (rider ? 26 : 12) * z - lift - h, Math.max(46, gaugeBot), yMax - lift - h);
-    const x = at === 'c' ? hx - w / 2 : at === 'l' ? hx + 6 * z - w : hx - 6 * z;
-    return { x: clamp(x, 4, W - w - 4), y };
-  };
-  const say = (p, str, col, lift, pulse) => {
-    if (pumpkinQuiet(p.id) || st.hints[p.id]) return 0;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, at = p.id === st.rider ? 'c' : uSide, o = place(p, w, h, at, lift);
-    const s = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, col, 'center', 'body');
-    ctx.restore();
-    return h + 6;
-  };
-  const bubble = (p, str) => {
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 14 * z, o = place(p, w, h, p.id === st.rider ? 'c' : uSide, 0);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2.5;
-    rr(o.x, o.y, w, h, h / 2); ctx.fill(); ctx.stroke();
-    text(str, o.x + w / 2, o.y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
-  };
-  const R = Rp.id, U = Up.id, lim = pumpkinLim(st), phi = st.rd.phi;
-  // the rider
-  if (Math.abs(phi) > lim * P.red) say(Rp, phi > 0 ? pumpkinKey(R, 'left') + ' Wobbly!' : 'Wobbly! ' + pumpkinKey(R, 'right'), '#ff8a8a', 0, true);
-  else if (nd.gust && nd.gust.state === 'warn') say(Rp, nd.gust.dir > 0 ? pumpkinKey(R, 'left') + ' Gust coming!' : 'Gust coming! ' + pumpkinKey(R, 'right'), '#d8f0ff', 0, true);
-  else if (nd.rider === 'fwd' && phi < P.leanFull) say(Rp, (nd.onUp ? 'Lean forward! ' : 'Roll it on! ') + pumpkinKey(R, 'right'), nd.onUp ? C.gold : '#ffe7a8', 0, nd.onUp);
-  else if (nd.rider === 'back' && phi > -P.leanFull && (nd.onDown || Math.abs(pk.v) > 60)) say(Rp, pumpkinKey(R, 'left') + ' Lean back!', C.gold, 0, true);
-  else if (nd.rider === 'nudge' && phi < P.leanDead) say(Rp, 'Tip it over: a little ' + pumpkinKey(R, 'right'), '#ffe7a8', 0, false);
-  else if (nd.rider === 'hug' && st.rd.hug < 0.5 && !st.rd.tired) say(Rp, 'Rock! Hug ' + pumpkinKey(R, 'down'), '#ffe7a8', 0, true);
-  else if (nd.rider === 'center' && Math.abs(phi) > P.leanFull) say(Rp, phi > 0 ? pumpkinKey(R, 'left') + ' Walk back to the top' : 'Walk back to the top ' + pumpkinKey(R, 'right'), '#ffe7a8', 0, false);
-  // the pusher
-  if (!st.pu.frog) {
-    if ((st.pu.rockT || 0) > 0.25) say(Up, 'Hop the rock! ' + pumpkinKey(U, 'jump'), '#ffe7a8', 0, true);
-    else if (nd.pusher === 'front') say(Up, 'Leapfrog in front! ' + pumpkinKey(U, 'jump'), C.gold, 0, true);
-    else if (nd.pusher === 'hold' && st.pu.act >= 0 && (nd.onDown || pk.v > 20)) say(Up, pumpkinKey(U, 'left') + ' Hold it back!', C.gold, 0, true);
-    else if (nd.pusher === 'behind' && Math.abs(pk.v) < 40) say(Up, 'Leapfrog back! ' + pumpkinKey(U, 'jump'), '#ffe7a8', 0, false);
-    else if (nd.pusher === 'push' && st.pu.act <= 0 && (nd.onUp || Math.abs(pk.v) < 20)) say(Up, 'Push! ' + pumpkinKey(U, 'right'), '#ffe7a8', 0, nd.onUp);
+  function millTower(c) { const a = A(); a.poly(c, [[-66, 4], [-44, -330], [44, -330], [66, 4]], a.lg(c, -60, 0, 60, 0, '#6a4a5a', '#d9b090', '#a07a70'), 4); Brush.stones(c, -60, -70, 120, 74, '#8f8298', 6, { row: 16 }); for (const [y, on] of [[-250, 1], [-170, 1], [-100, 0]]) SPOOK.window(c, 0, y, 26, 34, !!on, { arch: true }); a.poly(c, [[-58, -326], [-34, -392], [8, -424], [46, -386], [60, -326]], a.lg(c, -58, 0, 60, 0, '#3a2450', '#7a4a80'), 4); for (const y of [-340, -358, -378]) a.line(c, [[-50 + (y + 340) * -0.5, y], [50 + (y + 340) * 0.4, y]], 'rgba(20,8,30,0.4)', 2.4); }
+  function millSails(st, it, v) {
+    if (it.x < v.x - 420 || it.x > v.x + v.w + 420) return; const y = gyAt(it.x) - HUB; if (it.bang > 0) it.bang -= 0.016; at(it.x, y, () => { for (let i = 0; i < 4; i++) at(0, 0, () => put('sail', 0, 0, [-34, -8, 40, 312], c => { const a = A(); a.rod(c, [[0, 0], [0, 302]], '#7a5038', 8, 2.4); a.poly(c, [[4, 60], [36, 66], [34, 300], [4, 300]], a.lg(c, 0, 0, 36, 0, '#c8b8b0', '#fff4e0'), 3); for (let k = 0; k < 8; k++) a.line(c, [[3, 76 + k * 30], [35, 80 + k * 30]], '#7a5038', 3); a.line(c, [[20, 62], [19, 300]], '#7a5038', 3); a.poly(c, [[6, 200], [34, 204], [34, 240], [6, 238]], '#ff8a2a'); }, 1.2), -(it.ang || 0.3) - i * TAU / 4); put('mhub', 0, 0, [-24, -24, 24, 24], c => { A().el(c, 0, 0, 17, 17, 0, '#5d4034', 4); SPOOK.pumpkin(c, 0, 0, 12, { face: 1, seed: 4 }); }, 1.4); });
   }
-  for (const p of ps) if (st.hints[p.id]) bubble(p, st.hints[p.id].text);
-}
 
-/* ---------- sounds ---------- */
-Sfx.extra.pumpkinPush = function (p) { this.tone(140 * p, 0.12, 'triangle', 0.05, 110 * p); };
-Sfx.extra.pumpkinRoll = function () { this.tone(90, 0.07, 'triangle', 0.035, 70); };
-Sfx.extra.pumpkinFrog = function (p) { this.tone(300 * p, 0.22, 'sine', 0.07, 900 * p); this.tone(600 * p, 0.1, 'triangle', 0.03, 1200 * p, 0.12); };
-Sfx.extra.pumpkinLand = function () { this.tone(150, 0.07, 'triangle', 0.05, 90); };
-Sfx.extra.pumpkinHop = function (p) { this.tone(420 * p, 0.1, 'sine', 0.05, 700 * p); };
-Sfx.extra.pumpkinBump = function () { this.tone(220, 0.06, 'square', 0.035, 140); this.tone(110, 0.12, 'triangle', 0.06, 70, 0.02); };
-Sfx.extra.pumpkinBale = function () { this.tone(180, 0.12, 'triangle', 0.06, 120); this.tone(900, 0.04, 'sawtooth', 0.01, 400); };
-Sfx.extra.pumpkinCheck = function () { this.tone(200, 0.18, 'sine', 0.05, 520); [784, 988, 1175].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.045, null, 0.08 + i * 0.06)); };
-Sfx.extra.pumpkinSploosh = function () { this.tone(1200, 0.35, 'sawtooth', 0.02, 160); this.tone(260, 0.45, 'sine', 0.08, 60); this.tone(700, 0.2, 'sine', 0.04, 1400, 0.25); };
-Sfx.extra.pumpkinSquelch = function () { this.tone(180, 0.3, 'sawtooth', 0.04, 60); this.tone(90, 0.35, 'square', 0.03, 50, 0.05); this.tone(500, 0.1, 'sine', 0.03, 260, 0.3); };
-Sfx.extra.pumpkinWhoa = function () { this.tone(900, 0.5, 'sine', 0.06, 260); };
-Sfx.extra.pumpkinFlop = function () { this.tone(160, 0.12, 'triangle', 0.06, 80); this.tone(520, 0.08, 'sine', 0.03, 380, 0.08); };
-Sfx.extra.pumpkinPoof = function () { this.tone(240, 0.3, 'sine', 0.05, 900); this.tone(1200, 0.2, 'triangle', 0.02, 600, 0.05); };
-Sfx.extra.pumpkinCreak = function () { this.tone(320 + Math.random() * 80, 0.12, 'sawtooth', 0.012, 240); };
-Sfx.extra.pumpkinCaw = function () { this.tone(700, 0.08, 'sawtooth', 0.025, 520); this.tone(680, 0.1, 'sawtooth', 0.02, 480, 0.12); };
-Sfx.extra.pumpkinBoo = function () { this.tone(330, 0.4, 'sine', 0.05, 520); [988, 880, 988].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.025, null, 0.42 + i * 0.08)); };
-Sfx.extra.pumpkinRibbit = function () { this.tone(260, 0.07, 'square', 0.025, 200); this.tone(260, 0.07, 'square', 0.025, 190, 0.1); };
-Sfx.extra.pumpkinGustWarn = function () { this.tone(500, 0.3, 'sine', 0.02, 800); };
-Sfx.extra.pumpkinGust = function () { this.tone(300, 0.6, 'sawtooth', 0.018, 900); this.tone(600, 0.5, 'sine', 0.025, 300, 0.1); };
-Sfx.extra.pumpkinSwap = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.pumpkinHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.pumpkinChop = function () { [0, 0.14, 0.28].forEach(d => { this.tone(1400, 0.04, 'square', 0.035, 500, d); this.tone(220, 0.06, 'triangle', 0.05, 120, d + 0.01); }); };
-Sfx.extra.pumpkinCarve = function () { [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.08)); this.tone(1568, 0.4, 'sine', 0.04, null, 0.45); };
-Sfx.extra.pumpkinToot = function () { this.tone(330, 0.18, 'square', 0.035); this.tone(330, 0.3, 'square', 0.035, null, 0.24); };
-/* ===== end of MODES.pumpkin ===== */
+  const BOX = { fence: [-64, -78, 64, 12], hay: [-64, -100, 64, 12], crates: [-66, -140, 66, 12], pile: [-76, -122, 76, 14], stall: [-90, -176, 90, 14], cart: [-72, -122, 108, 12], chimney: [-40, -112, 40, 16], tub: [-52, -78, 52, 12], web: [-60, -272, 60, 10], plough: [-98, -86, 62, 12], bramble: [-80, -92, 88, 14], stump: [-54, -96, 58, 14], spikes: [-58, -68, 58, 12], vane: [-48, -96, 52, 12], rake: [-54, -28, 50, 8], root: [-46, -44, 46, 12] }, LBOX = { sign: [-74, -200, 74, 8], beam: [-110, -190, 110, 16], limb: [-80, -340, 190, 20], root: [-60, -110, 60, 14], sheets: [-200, -106, 200, 12] };
+  function things(st, v, t) {
+    const T = A().things;
+    for (const it of st.items) {
+      if (it.x < v.x - 260 || it.x > v.x + v.w + 260) continue; const y = gyAt(it.x) + 6;
+      if (it.k === 'smash' && !it.gone || it.k === 'spike' && !it.gone) { ctx.fillStyle = 'rgba(16,6,24,0.3)'; ctx.beginPath(); ctx.ellipse(it.x + 4, y, 58, 8, 0, 0, TAU); if (it.w !== 'web') ctx.fill(); at(it.x, y, () => put('t' + it.w, 0, 0, BOX[it.w], c => T[it.w](c), 1.3), Math.atan(-slope(it.x)) * 0.8); if (it.w === 'plough') { shine(it.x - 78, y - 66, 44, '255,80,50', 0.5 + 0.3 * Math.sin(t * 6)); } }
+      else if (it.k === 'trip') { const u = it.w === 'rake' && it.up ? Math.min(1, it.up * 7) - Math.max(0, it.up - 0.5) * 1.6 : 0; at(it.x + (u ? 26 : 0), y - 1, () => { if (it.w === 'rake') { ctx.translate(u ? 0 : 0, 0); put('trake', 0, 0, BOX.rake, c => T.rake(c), 1.5); } else put('troot', 0, 0, BOX.root, c => T.root(c), 1.4); }, u > 0 ? u * 1.35 : -Math.atan(slope(it.x)) * (it.w === 'rake' ? 1 : 1)); }
+      else if (it.k === 'limb') { const low = gyAt(it.x) - LOW, sw = it.hit ? Math.sin(t * 14) * 0.08 : 0, posts = it.w === 'sign' || it.w === 'beam'; if (posts) { for (const s of [-1, 1]) A().rod(ctx, [[it.x + s * (it.w === 'sign' ? 96 : 112), y], [it.x + s * (it.w === 'sign' ? 92 : 108), low - 196]], '#6a4634', 11, 2.6); A().rod(ctx, [[it.x - 116, low - 190], [it.x + 116, low - 194]], '#7a5038', 12, 2.6); at(it.x - 96, low - 176, () => A().pump(2, 0, 0, 15)); at(it.x + 96, low - 176, () => A().pump(3, 0, 0, 15)); } if (it.w === 'sheets') for (const s of [-1, 1]) A().rod(ctx, [[it.x + s * 190, gyAt(it.x + s * 190) + 4], [it.x + s * 190, low - 100]], '#6a4634', 8, 2.4); at(it.x, low, () => put('l' + it.w, 0, 0, LBOX[it.w], c => (it.w === 'root' ? T.hang(c) : T[it.w](c)), 1.2), sw + Math.sin(t * 1.7 + it.x) * (it.w === 'limb' ? 0.05 : 0.02)); }
+      else if (it.k === 'candy' && !it.done) { const Y = candyY(it) + Math.sin(t * 3 + it.x) * 3; at(it.x, Y, () => put('candy', 0, 0, [-20, -18, 20, 18], c => T.candy(c), 1.8), Math.sin(t * 2.2 + it.x) * 0.2, 1.24); if (Math.sin(t * 2.2 + it.x) > 0.95) at(it.x + 7, Y - 7, () => A().poly(ctx, [[0, -9], [1.8, -1.8], [9, 0], [1.8, 1.8], [0, 9], [-1.8, 1.8], [-9, 0], [-1.8, -1.8]], '#fffbe6')); }
+    }
+    for (const q of st.loose) A().pump(q.k, q.x, q.y, q.r, q.a);
+  }
+
+  /* ---------- drawing: the heroes and those who bother them ---------- */
+  const halo = st => { const dim = st.state === 'splat' ? 0 : 0.55 + 0.45 * L01(st.flames / S.flames), big = st.lit ? 1.7 : 1; shine(st.x, st.y, 235 * big, st.gold ? '255,220,110' : '255,160,60', 0.42 * dim); };
+  function jack(st, t) {
+    const [x, y] = [st.x, st.y], f = st.flames, dim = st.state === 'splat' ? 0 : 0.55 + 0.45 * L01(f / S.flames), fl = 0.9 + Math.sin(t * 17) * 0.06 + Math.sin(t * 29) * 0.04, sx = 1 + st.sq * 0.7, sy = 1 - st.sq;
+    if (!st.air && st.state !== 'end' || st.state === 'end' && !(st.heap > 0)) { ctx.fillStyle = 'rgba(14,4,22,0.4)'; ctx.beginPath(); ctx.ellipse(x + 6, gyAt(x) + 5, 66, 9, -Math.atan(slope(x)), 0, TAU); ctx.fill(); }
+    const big = st.lit ? 1 + ease(L01(st.lit * 2)) * 0.8 : 1; Lumen.lamp(x, y, 430 * big, st.gold ? '#ffe08a' : '#ffa850', 0.95 * dim * fl); if (st.hurtT > 0.9) shine(x, y, 200, '255,60,40', 0.5);
+    ctx.save(); ctx.translate(x, y + R); ctx.scale(sx, sy); ctx.translate(0, -R); if (st.state === 'start' && st.sT < 0.2) ctx.globalAlpha = 1; ctx.save(); ctx.rotate(st.rot); put('stem', 0, 0, [-60, -128, 60, -40], c => A().stem(c, R), 1.6); put('jack', 0, 0, [-R - 3, -R - 3, R + 3, R + 3], c => A().jack(c, R), 1.7); const n = clamp(S.flames - f, 0, 4); for (let i = 0; i < n; i++) put('crk' + i, 0, 0, [-R - 3, -R - 3, R + 3, R + 3], c => A().crack(c, R, i), 1.7); ctx.restore();
+    if (st.gold) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = '#ffe87a'; circle(0, 0, R); ctx.fill(); ctx.restore(); } put('shade', 0, 0, [-R - 3, -R - 3, R + 3, R + 3], c => A().shade(c, R), 1.7); if (st.mend > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,130,' + (st.mend * 0.2).toFixed(2) + ')'; circle(0, 0, R); ctx.fill(); } ctx.restore();
+  }
+  function vine(st, t) {
+    if (st.state === 'end' && st.sT > 1.3 || st.state === 'splat') return; const p = st.pip, x = pipX(st) + 10, y = p.y - 24, X = st.x - R * 0.8, Y = st.y + R * 0.3, d = Math.hypot(X - x, Y - y), sag = Math.max(0, S.vine * 0.62 - d) * 0.32 + (p.tow ? 0 : 6), mx = (x + X) / 2, my = (y + Y) / 2 + sag; for (const [w, col] of [[8.4, '#17101f'], [5, '#5f8a3a'], [1.8, '#a8cc6a']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, X, Y); ctx.stroke(); }
+    for (const u of [0.25, 0.5, 0.75]) { const a = 1 - u, lx = a * a * x + 2 * a * u * mx + u * u * X, ly = a * a * y + 2 * a * u * my + u * u * Y; at(lx, ly, () => put('vlf', 0, 0, [-4, -14, 30, 14], c => Brush.leaf(c, 0, 0, 24, 0, '#6f9a3c'), 1.6), (u > 0.4 && u < 0.6 ? 0.9 : -0.8) + Math.sin(t * 9 + u * 9) * 0.25); }
+  }
+  function spade(x, y, a, s = 1) { at(x, y, () => put('spade', 0, 0, [-14, -12, 84, 12], c => { A().rod(c, [[-8, 0], [44, 0]], '#c9925a', 5, 2); A().poly(c, [[42, -9], [62, -10], [80, 0], [62, 10], [42, 9]], A().lg(c, 0, -10, 0, 10, '#eef4ff', '#8a96b0'), 2.6); A().line(c, [[48, 0], [70, 0]], 'rgba(60,70,100,0.5)', 2); }, 1.6), a, s); }
+  const shade = (x, y, r) => at(x, y, () => put('dim', 0, 0, [-60, -60, 60, 60], c => { c.fillStyle = A().rg(c, 0, 0, 14, 60, 'rgba(34,8,48,0.62)', 'rgba(34,8,48,0)'); c.fillRect(-60, -60, 120, 120); }, 1), 0, r / 60);
+  function pipDraw(st, t) {
+    const p = st.pip, x = pipX(st), y = p.y + 1, u = p.act > 0 ? 1 - p.act / 0.26 : -1, s = PH2; if (!p.air) { ctx.fillStyle = 'rgba(14,4,22,0.36)'; ctx.beginPath(); ctx.ellipse(x, gyAt(x) + 5, 19, 4.6, 0, 0, TAU); ctx.fill(); }
+    shade(x, y - 26, 58); const heave = st.wedge && !st.wedge.done, o = { s, face: 1, vx: 0 }; const d = p.dir || 1; let sp = [x + 6, y - 34, 2.3];
+    if (p.down > 0) { Object.assign(o, { mood: 'dizzy', rot: 1.25 + Math.sin(t * 20) * 0.08, hands: [[10, -30], [14, -26]] }); sp = [x - 20, y - 10, 2.9]; }
+    else if (p.hang) { Object.assign(o, { air: true, mood: 'wow', rot: 0.55 + Math.sin(t * 9) * 0.14, hands: [[13, -36], [9, -38]], vy: -100 }); sp = [x - 6, y - 26, 2.5]; }
+    else if (u >= 0) { const a = d > 0 ? -2.6 + 3.1 * ease(u) : Math.PI + 2.6 - 3.1 * ease(u); Object.assign(o, { face: d, mood: 'fierce', rot: d * (-0.12 + 0.3 * u), hands: [[Math.cos(a) * 12 * d, -24 + Math.sin(a) * 9], [Math.cos(a) * 15 * d, -22 + Math.sin(a) * 9]], vx: Math.abs(p.v || 0) > 40 ? 250 * d : 0, air: p.air }); sp = [x + Math.cos(a) * 18, y - 30 + Math.sin(a) * 14, a]; }
+    else if (p.dig || p.tow) { const w = Math.sin(t * 24) * 0.03; Object.assign(o, { rot: (p.dig ? -0.5 : -0.34) + w, mood: p.dig ? 'fierce' : 'wow', hands: [[15, -24], [15, -19]] }); sp = [x - 8, y - 30, 2.5]; }
+    else if (p.air) { Object.assign(o, { air: true, vy: p.vy, vx: 200, mood: '' }); }
+    else if (p.push || heave || st.state === 'start' && st.sT > 0.9) Object.assign(o, { vx: heave ? 90 : Math.max(120, p.v || 0), rot: 0.34, mood: 'fierce', hands: [[17, -26], [17, -18]] });
+    else Object.assign(o, { vx: Math.max(0, p.v || 0), rot: 0.1 });
+    if (u < 0) spade(...sp, 0.9); Lens.hero(0, x, y, o); if (u >= 0) { ctx.save(); ctx.globalAlpha = 0.6 * (1 - u); ctx.strokeStyle = '#fff2d0'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); const a1 = sp[2]; ctx.arc(x, y - 32, 66, d > 0 ? Math.max(-2.6, a1 - 1.2) : a1, d > 0 ? a1 : Math.min(Math.PI + 2.6, a1 + 1.2)); ctx.stroke(); ctx.restore(); spade(...sp, 1.05); }
+  }
+  function broom(x, y, a, s = 1) { at(x, y, () => put('broom', 0, 0, [-66, -22, 54, 22], c => SPOOK.broom(c, 92), 1.6), a, s); }
+  function boDraw(st, t, part2) {
+    const b = st.bo, [x, y] = boAt(st), s = PH2; if (b.out > 0) { const a = b.a, up = Math.cos(a); if ((up > -0.72) === !!part2) { const X = st.x + Math.sin(a) * (R + 1), Y = st.y - Math.cos(a) * (R + 1); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.scale(1.34, 0.42); Lens.hero(1, 0, 4, { s, mood: 'dizzy', hands: [[-15, -22], [15, -22]], face: 1 }); ctx.restore(); } return; } if (part2 === false) return;
+    const u = b.act > 0 ? 1 - b.act / 0.28 : -1, d = b.dir || 1, v = st.v, o = { s, face: 1, rot: b.phi * 0.55, vx: st.air || b.y > 3 ? 0 : v > 30 ? Math.max(130, v * 0.8) : 0 }; let br = [x - 4, y - 30, -2.2];
+    if (st.lift) { Object.assign(o, { pose: 'sit', mood: 'scared', vx: 0 }); }
+    else if (b.duck) Object.assign(o, { pose: 'duck', sy: 0.62, sx: 1.18, vx: 0, mood: 'fierce' }), br = [x + 4, y - 9, 0.05];
+    else if (u >= 0) { const a = d > 0 ? -2.7 + 3.3 * ease(u) : Math.PI + 2.7 - 3.3 * ease(u); Object.assign(o, { face: d, mood: 'fierce', hands: [[Math.cos(a) * 13 * d, -25 + Math.sin(a) * 10], [Math.cos(a) * 16 * d, -23 + Math.sin(a) * 10]] }); br = [x + Math.cos(a) * 44, y - 34 + Math.sin(a) * 40, a + Math.PI]; }
+    else if (st.air || b.y > 3) Object.assign(o, { air: true, vy: st.vy, mood: st.vy < 0 ? 'joy' : 'wow', hands: [[-15, -34], [14, -36]] }), br = [x + 17, y - 50, -0.5];
+    else if (st.wedge && !st.wedge.done) Object.assign(o, { mood: 'fierce' });
+    ctx.save(); if (b.flat > 0) ctx.globalAlpha = 1; if (u < 0) broom(...br, 0.9); Lens.hero(1, x, y - (b.duck ? 0 : 0), o); if (u >= 0) { ctx.save(); ctx.globalAlpha = 0.5 * (1 - u); ctx.strokeStyle = '#d8e0ff'; ctx.lineWidth = 13; ctx.lineCap = 'round'; const a1 = br[2] - Math.PI; ctx.beginPath(); ctx.arc(x, y - 34, 78, d > 0 ? Math.max(-2.7, a1 - 1.2) : a1, d > 0 ? a1 : Math.min(Math.PI + 2.7, a1 + 1.2)); ctx.stroke(); ctx.restore(); broom(...br, 1.05); } ctx.restore();
+  }
+  function gang(st, t, birdsToo) {
+    for (const q of st.bad) {
+      if (q.k === 'foe' && !birdsToo) { const o = { t: t + q.x % 3, seed: q.seed, face: 1, s: 0.98 }; if (q.st === 'wake') o.pose = 'wake'; else if (q.st === 'hold') { o.pose = 'grab'; } else o.pose = 'run'; if (q.a) o.rot = q.a; if (q.w === 'spook') { ctx.save(); if (q.a) { ctx.translate(q.x, q.y - 40); ctx.rotate(q.a * 0.5); ctx.translate(-q.x, 40 - q.y); } SPOOK.ghost(ctx, q.x, q.y - 40 - (q.st === 'wake' ? (1 - q.t / 0.45) * -30 : 0), 56, t, { mood: q.st === 'off' ? 'sad' : 'boo', a: q.st === 'wake' ? q.t / 0.45 : q.st === 'off' ? 1 - q.t / 1.4 : 0.92, col: '#e2f6ff', col2: '#86c8d8' }); ctx.restore(); shine(q.x, q.y - 40, 70, '160,220,255', 0.35); if (q.st === 'hold') A().rod(ctx, [[q.x + 14, q.y - 40], [q.x + 44, q.y - 34 + Math.sin(t * 20) * 3]], '#cfeaff', 6, 1.6); } else A().straw(q.x, q.y + 2, o); }
+      else if (q.k === 'crow' && birdsToo) { if (q.w === 'spider') { if (q.st !== 'off') { ctx.strokeStyle = 'rgba(230,238,255,0.7)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(q.x, q.y - 14); ctx.lineTo(q.x, gyAt(q.x) - 262); ctx.stroke(); } at(q.x, q.y - 4, () => spider(t + q.seed, q.st === 'peck'), q.st === 'off' ? q.t * 8 : 0, 1.15); } else A().crow(q.x, q.y - 8, { t, seed: q.seed, s: 1.4, pose: q.st === 'peck' ? 'peck' : 'fly', face: q.st === 'off' ? (q.vx > st.v ? 1 : -1) : q.phi > 0 ? -1 : 1, rot: q.st === 'off' ? q.t * 6 : 0 }); if (q.st === 'peck') { const u = q.t / S.peck; ctx.strokeStyle = u > 0.6 ? '#ff6a4a' : '#ffd06a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y - 40, 11, -1.57, -1.57 + TAU * (1 - u)); ctx.stroke(); } }
+    }
+    const b = st.ball; if (b && !birdsToo) { ctx.fillStyle = 'rgba(14,4,22,0.35)'; if (!b.hit) { ctx.beginPath(); ctx.ellipse(b.x, gyAt(b.x) + 4, 22, 5, 0, 0, TAU); ctx.fill(); } A().pump(3, b.x, b.y, 27, b.a); }
+  }
+  function spider(t, near) { const a = A(), w = Math.sin(t * 9) * 3; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) a.rod(ctx, [[s * 9, -1 + i * 3], [s * (20 + i * 2), -16 + i * 9 + w * (i % 2 ? 1 : -1), s * (25 + i), 4 + i * 6 + w]], '#6a3f8a', 3, 1.4); a.el(ctx, 0, 3, 17, 15, 0, a.rg(ctx, 5, -4, 1, 20, '#b88af0', '#5f3a8a'), 2.4); a.poly(ctx, [[-4, -2], [4, -2], [0, 6], [5, 13], [-5, 13], [0, 6]], '#ff7ab0'); a.el(ctx, 0, 15, 10, 8.4, 0, '#7a4fb0', 2.2); for (const s of [-1, 1]) { a.el(ctx, s * 4, 15, 3.6, 4, 0, '#fff6c0', 1.2); a.el(ctx, s * 4, 16 + (near ? 1 : 0), 1.6, 2, 0, '#17101f'); } }
+
+  /* ---------- drawing: the big ones ---------- */
+  function harvester(st, t) {
+    const q = st.harv; if (!q || q.gone) return; const T = A().things, X = q.on ? st.x - q.D : q.X; let y = gyAt(X - 120), a = -Math.atan((h(X) - h(X - 240)) / 240) + Math.sin(t * 30) * 0.008; if (!q.on) { a += Math.min(1.1, q.t * q.t * 2); y += Math.min(260, q.t * q.t * 260); if (q.t > 2.4) return; } const jig = q.on ? Math.sin(t * 38) * 1.6 : 0;
+    ctx.save(); ctx.translate(X - 60, y + jig); ctx.rotate(a); const beam = ctx.createLinearGradient(40, 0, 620, 0); beam.addColorStop(0, 'rgba(255,240,170,0.42)'); beam.addColorStop(1, 'rgba(255,240,170,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(30, -276); ctx.lineTo(620, -400); ctx.lineTo(620, -20); ctx.lineTo(30, -256); ctx.fill(); ctx.restore();
+    put('harv', 0, 0, [-350, -362, 204, 12], c => T.harvester(c), 1.1); at(150, -72, () => put('reel', 0, 0, [-108, -108, 108, 108], c => T.reel(c, 78), 1.2), q.a); at(-262, -76, () => put('hw1', 0, 0, [-82, -82, 82, 82], c => T.wheel(c, 78), 1.1), q.a * 0.5); at(-40, -48, () => put('hw2', 0, 0, [-54, -54, 54, 54], c => T.wheel(c, 50), 1.1), q.a * 0.8); ctx.restore();
+    Lumen.lamp(X - 40, y - 266, 420, '#ffe9a0', 1.1); shine(X - 80, y - 266, 90, '255,240,170', 0.7); if (q.on && !st.waiting && Math.random() < 0.5) fx(X - 322, y - 356, (x2, y2) => { FX.smoke(x2, y2, 1, 'rgba(70,58,80,0.7)', 15); if (Math.random() < 0.3) FX.sparks(x2, y2, 2, '#ff9a4a', -1.6, 0.4, 260); }); if (q.on && Math.random() < 0.5) fx(X + 110, y - 60, (x2, y2) => FX.leaves(x2, y2, 1, ['#ffe08a', '#d9a53c', '#8a9a4a']));
+  }
+  // the wave: rows of pumpkins that tumble over one another
+  function wave(st, v, t, front, base, hi) {
+    const spin = st.clock * 5 + st.x / 30; for (let i = 0; i < 118; i++) { const q = (i * 0.618034) % 1, w = (i * 0.754877) % 1, back = Math.pow(w, 0.8) * 760, x = front - back + Math.sin(t * 3 + i) * 12; if (x < v.x - 40 || x > v.x + v.w + 40) continue; const pile = hi * Math.min(1, 0.24 + back / 300), r = 17 + (i * 7 % 17), y = base(x) - r - q * pile - Math.abs(Math.sin(t * (4 + q * 3) + i * 2)) * (10 + (1 - Math.min(1, back / 200)) * 34); A().pump(i % 8, x, y, r, spin * (26 / r) + i); }
+    shine(front - 160, base(front - 160) - hi * 0.6, 260, '255,150,60', 0.2); Lumen.lamp(front - 120, base(front - 120) - 90, 420, '#ff9a4a', 0.55); if (Math.random() < 0.6) fx(front - Math.random() * 200, base(front) - 10, (X, Y) => FX.dust(X, Y, 1, 2, 'rgba(230,190,180,0.5)'));
+  }
+  function gnarl(st, v, t, front) {
+    const X = WEDGE, y = gyAt(X) + 4; if (X < v.x - 300 || X > v.x + v.w + 300) return; const w = st.wedge, sh = w && !w.done ? Math.sin(t * 40) * w.shake * 4 : 0, box = [-270, -760, 280, 44];
+    if (!front) { const g = ctx.createRadialGradient(X, y - 90, 10, X, y - 90, 170); g.addColorStop(0, '#4a2430'); g.addColorStop(1, '#0e0614'); ctx.fillStyle = g; ctx.fillRect(X - 118, y - 226, 236, 236); put('gnarl', X + sh, y, box, c => A().things.gnarl(c), 1.1); const [bx, by] = [st.x, st.y]; for (const s of [-1, 1]) { const ex = X + sh + s * 74, ey = y - 346, a = Math.atan2(by - ey, bx - ex), d = Math.min(16, Math.hypot(bx - ex, by - ey) * 0.1); put('geye', ex + Math.cos(a) * d, ey + Math.sin(a) * d * 0.7, [-14, -20, 14, 20], c => A().things.gnarlEye(c), 1.5); shine(ex, ey, 70, '200,255,130', 0.5); } Lumen.lamp(X, y - 346, 240, '#c8ff8a', 0.8); }
+    else { ctx.save(); ctx.beginPath(); ctx.rect(X + 100, y - 800, 260, 860); ctx.clip(); put('gnarl', X + sh, y, box, c => A().things.gnarl(c), 1.1); ctx.restore(); const n = w ? w.n : 0, op = w && w.done ? L01(w.t * 4) : 0; for (let i = 0; i < 4; i++) { const s = i < 2 ? 1 : -1, tx = X + (i % 2 ? 50 : -50) + sh; at(tx, y + (s > 0 ? -214 - op * 60 : 8 + op * 50), () => put('tooth', 0, 0, [-20, -8, 20, 56], c => A().things.tooth(c), 1.5), (s > 0 ? 0 : Math.PI) + (i % 2 ? 0.12 : -0.12) * (1 + n), 1.15); } }
+  }
+  function crib(st, v, t) {
+    if (CRIB + 130 < v.x - 200 || CRIB > v.x + v.w + 200) return; const y = gyAt(CRIB + 130) + 6; if (st.crib < 2) { const k = st.crib === 1 ? st.sT : 0, a = k ? Math.sin(t * 26) * 0.012 * Math.min(1, k) - Math.pow(L01(k / 1.75), 3) * 0.3 : 0; at(CRIB + 178, y, () => put('crib', 0, 0, [-150, -556, 150, 12], c => A().things.crib(c), 1.1), a); }
+    else { for (const s of [0, 1]) A().rod(ctx, [[CRIB + 90 + s * 130, y], [CRIB + 60 + s * 170, y - 70 - s * 30]], '#6a4634', 13, 3); }
+  }
+  function roofs(st, v) { ROOFS.forEach((r, i) => { if (r[0] + r[1] < v.x - 20 || r[0] > v.x + v.w + 20) return; put('rf' + i, r[0], -r[2], [-8, i === 6 ? -180 : -8, r[1] + 8, 640], c => { if (i < 6) A().roof(c, r[1], i + 1); else { const keep = A().roofY; A().roofY = u => gyAt(r[0] + u * r[1]) + r[2]; A().roof(c, r[1], 7, { lamps: 0 }); A().roofY = keep; } }, 1.05); }); if (v.x < 29010 && v.x + v.w > 28900) put('wall', 29000, gyAt(29000), [-46, -8, 10, 560], c => { Brush.stones(c, -40, 2, 44, 550, '#8a7f98', 3, { row: 26 }); A().line(c, [[4, 0], [4, 552]], '#17101f', 4); A().box(c, -46, -6, 54, 14, 3, '#a89ab0', 3); }, 1); }
+  // the square, the crowd, the gate and the mountain of lanterns
+  function square(st, v, t) {
+    if (v.x + v.w < LIP + 20) return; pieces('sq', v, 320, 8, 420, LIP + 40, 38600, (c, a, b) => { Brush.stones(c, a, STREET, b - a, 26, '#a294b4', a, { row: 13 }); Brush.stones(c, a, STREET + 26, b - a, 400, '#6f6388', a + 1, { row: 30 }); c.fillStyle = A().lg(c, 0, STREET, 0, STREET + 300, 'rgba(20,8,40,0)', 'rgba(20,8,40,0.8)'); c.fillRect(a, STREET, b - a + 1, 420); c.fillStyle = 'rgba(255,220,180,0.7)'; c.fillRect(a, STREET, b - a + 1, 2.4); }, 1); 
+  }
+  function party(st, v, t) {
+    if (v.x + v.w < LIP + 20) return; for (let i = 0; i < 9; i++) { const x = LIP + 360 + i * 380; if (Math.abs(x - GATE) < 330) continue; put('shs' + i % 4, x, STREET + 6, [-150, -500, 150, 10], c => SPOOK.house(c, 0, 0, 236, 440, { wall: ['#b08a72', '#8a7a9a', '#c0a07a', '#a8706a'][i % 4], roof: ['#4a2f5a', '#3a3c6a', '#6a3a44', '#3f3a5a'][i % 4], seed: i * 7 + 3, jack: true, rim: 'rgba(255,220,170,0.85)' }), 1); }
+    put('gate', GATE, STREET + 4, [-280, -812, 280, 14], c => A().gate(c), 1.1); const up = L01((st.state === 'end' ? st.sT - 3.6 : 0) / 0.4); at(GATE, STREET - 366, () => { put('clock', 0, 0, [-52, -52, 52, 52], c => A().clock(c), 1.4); A().line(ctx, [[0, 0], [Math.sin(-0.1 * (1 - up)) * 20, -Math.cos(0.1 * (1 - up)) * 20]], '#17101f', 5); A().line(ctx, [[0, 0], [Math.sin(-0.5 * (1 - up)) * 29, -Math.cos(0.5 * (1 - up)) * 29]], '#17101f', 3); }, st.bell > 0 ? Math.sin(t * 40) * 0.05 * st.bell : 0); for (const s of [-1, 1]) for (const d of [-22, 0, 22]) { SPOOK.flame(ctx, GATE + s * 118 + d, STREET - 570, 15, t + d); } shine(GATE - 118, STREET - 580, 80, '255,200,110', 0.6); shine(GATE + 118, STREET - 580, 80, '255,200,110', 0.6);
+    ctx.lineCap = 'round'; for (let i = 0; i < 6; i++) { const x0 = LIP + 330 + i * 380, x1 = x0 + 380, y0 = STREET - 330; if (x0 > GATE - 560 && x0 < GATE + 200) continue; A().line(ctx, [[x0, y0], [(x0 + x1) / 2, y0 + 96, x1, y0]], '#17101f', 3); for (let k = 1; k < 8; k++) { const u = k / 8, x = mix(x0, x1, u), y = y0 + 4 * u * (1 - u) * 48; A().pump(k % 6, x, y + 15, 12, Math.sin(t * 2 + k + i) * 0.14); } }
+    const kinds = ['ghost', 'bone', 'witch', 'mummy', 'vamp', 'frank', 'cat'], near = st.state === 'end' ? st.sT : 0; for (let i = 0; i < 30; i++) { const x = LIP + 240 + i * 92 + (i * 37) % 40; if (x < v.x - 50 || x > v.x + v.w + 50) continue; const flee = near > 0 && near < 1.6 && x > LAND - 160 && x < GATE - 60, off = near > 0 && x > LAND - 120 && x < GATE + 520; if (off && near > 0.9) continue; A().folk(x + (flee ? near * 260 : 0), STREET + 4, { k: kinds[(i * 5) % 7], t, seed: i, s: 1.2, face: x < GATE ? 1 : -1, pose: flee ? 'run' : i % 3 ? 'cheer' : 'wave' }); }
+  }
+  const rnd = (i, k) => hash(i * 7 + k * 131, 77 + k) % 1000 / 1000;
+  function heap(st, v, t) {
+    const k = st.heap || 0; if (st.state !== 'end' || st.sT < 1.15) return; const lit = st.lit ? ease(L01(st.lit * 2.4)) : 0; if (k > 0.02) { const g = ctx.createLinearGradient(0, STREET - 470 * k, 0, STREET); g.addColorStop(0, '#c2561c'); g.addColorStop(1, '#5a2026'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(GATE - 600, STREET); for (let x = -600; x <= 600; x += 24) ctx.lineTo(GATE + x, Math.min(STREET, heapY(st, GATE + x * 1.05) + 26)); ctx.lineTo(GATE + 600, STREET); ctx.fill(); } for (let i = 0; i < 260; i++) { const q = rnd(i, 1), w = rnd(i, 2), side = w * 2 - 1, x = GATE + side * 640, top = heapY(st, x), hh = STREET - top, r = 22 + (i * 7 % 15), come = L01((st.sT - 1.15 - (side + 1) * 0.3 - q * 1.1) / 0.55); if (come <= 0) continue; const y1 = STREET - r - Math.pow(q, 0.74) * Math.max(0, hh - r) + 6; const u = ease(come), x2 = mix(x - 420, x, u), y2 = Math.min(STREET - r, y1) - Math.sin(u * Math.PI) * 60 - (k >= 1 ? Math.max(0, Math.sin(t * 7 + i)) * 2.5 : 0); if (x2 < v.x - 40 || x2 > v.x + v.w + 40) continue; A().pump(i % 6, x2, y2, r, (1 - u) * -9 + ((i * 13 % 10) - 5) * 0.06); }
+    if (lit) { for (let i = 0; i < 7; i++) shine(GATE + (i - 3) * 170, STREET - 80 - (3 - Math.abs(i - 3)) * 90, 190, '255,170,70', 0.1 * lit); Lumen.lamp(GATE, STREET - 200, 620, '#ffb45a', 0.45 * lit); for (let i = 0; i < 26; i++) { const u = (t * 0.22 + i * 0.137) % 1, x = GATE + ((i * 97) % 1000 - 500) + Math.sin(t + i) * 20, y = STREET - 60 - u * 720; ctx.save(); ctx.globalAlpha = lit * Math.sin(u * Math.PI); shine(x, y, 12, '255,200,110', 0.9); ctx.fillStyle = '#fff0b0'; circle(x, y, 2.4); ctx.fill(); ctx.restore(); } }
+  }
+
+  /* ---------- drawing: all of it ---------- */
+  function draw(st) {
+    const t = st.clock; Lens.flow(0, 0); Lumen.mark(); ctx.save(); Lens.apply(); const v = Lens.view(), end = st.state === 'end' || st.state === 'moon'; v.x -= 6; v.w += 12; warm(st);
+    behind(st, v, t); if (v.x + v.w > WEDGE + 100 && v.x < LOG + 40) { ctx.save(); ctx.beginPath(); ctx.rect(WEDGE + 100, -2000, LOG - WEDGE - 100, 3000); ctx.clip(); pieces('hol', v, 320, 640, 20, WEDGE + 60, LOG, (c, a, b) => hollow(c, a, b), 1.25); ctx.restore(); for (let i = 0; i < 3; i++) { const X = WEDGE + 480 + i * 420; if (X > v.x - 200 && X < v.x + v.w + 200) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const y = gyAt(X), g = ctx.createLinearGradient(X, y - 260, X - 80, y); g.addColorStop(0, 'rgba(190,255,220,0.4)'); g.addColorStop(1, 'rgba(190,255,220,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X - 22, y - 262); ctx.lineTo(X + 26, y - 262); ctx.lineTo(X - 20, y); ctx.lineTo(X - 140, y); ctx.fill(); ctx.restore(); Lumen.lamp(X - 20, y - 150, 170, '#b8ffe0', 0.5); } } }
+    for (const m of SHROOMS) if (m.x > v.x - 160 && m.x < v.x + v.w + 160) { const q = m.sq || 0, i = SHROOMS.indexOf(m); at(m.x, m.y + 8 * Math.sin(q * 9) * q + q * 26, () => put('shr' + i, 0, 0, [-116, -78, 116, 640], c => A().things.shroom(c, { col: ['#c23f8a', '#7a4fd0', '#2f9a9a', '#d0603a'][i] }), 1), 0, 1 + q * 0.12, 1 - q * 0.22); shine(m.x, m.y - 20, 130, ['255,130,210', '180,140,255', '120,240,230', '255,170,110'][i], 0.4); Lumen.lamp(m.x, m.y - 40, 230, ['#ff9ad8', '#b89aff', '#8af0e8', '#ffb888'][i], 0.7); }
+    square(st, v, t); party(st, v, t); if (st.ava && st.crib >= 2 && st.state === 'go') { const fall = Math.min(1, st.ava.t * 1.6); wave(st, v, t, st.x - st.ava.D + 60, x => { const p = inPit(x); return p ? (gyAt(p[0] - 12) + gyAt(p[1] + 12)) / 2 + 8 : gyAt(x); }, 40 + 170 * fall); } else if (st.state === 'moon') { wave(st, v, t, LIP - 60, gyAt, 170); }
+    ground(st, v); roofs(st, v); harvester(st, t); crib(st, v, t); gnarl(st, v, t, false); if (LOG > v.x - 80 && LOG < v.x + v.w + 80) put('loge', LOG, gyAt(LOG) + 4, [-60, -310, 50, 54], c => A().things.logEnd(c), 1.2);
+    for (const it of st.items) if (it.k === 'mill') millSails(st, it, v); things(st, v, t); heap(st, v, t);
+    gang(st, t, false); if (st.state !== 'splat') { halo(st); boDraw(st, t, false); vine(st, t); jack(st, t); if (!(end && st.sT > 3.9)) pipDraw(st, t); if (st.lift) for (let i = 0; i < 4; i++) { const a = -0.9 + i * 0.6; SPOOK.ghost(ctx, st.x + Math.sin(a) * (R + 26), st.y + 34 - Math.cos(a) * 30, 44, t + i, { mood: 'happy', look: i < 2 ? 1 : -1 }); } boDraw(st, t, true); if (st.state === 'end' && st.sT > 3.9) shade(st.x - R - 34, st.pip.y - 26, 56), Lens.hero(0, st.x - R - 34, st.pip.y, { s: 1.4, mood: 'joy', air: st.pip.y < GATE_TOP - 3, hands: [[-15, -37], [15, -37]] }); } else for (const id of [0, 1]) { const u = L01(st.sT / 0.6); Lens.hero(id, st.x + (id ? 60 : -90) * (0.4 + u), gyAt(st.x) - Math.sin(u * Math.PI) * 130, { s: PH2, mood: 'dizzy', air: u < 1, pose: u < 1 ? '' : 'sit', rot: u < 1 ? u * 6 : 0, face: id ? -1 : 1 }); }
+    gang(st, t, true); gnarl(st, v, t, true); ctx.restore(); front(st); air(st, t);
+  }
+  const WARM = [[0, 'gnarl', [-270, -760, 280, 44], c => A().things.gnarl(c), 1.1], [2000, 'harv', [-350, -362, 204, 12], c => A().things.harvester(c), 1.1], [2600, 'reel', [-108, -108, 108, 108], c => A().things.reel(c, 78), 1.2], [18000, 'shr0', [-116, -78, 116, 640], c => A().things.shroom(c, { col: '#c23f8a' }), 1], [18100, 'shr1', [-116, -78, 116, 640], c => A().things.shroom(c, { col: '#7a4fd0' }), 1], [18200, 'shr2', [-116, -78, 116, 640], c => A().things.shroom(c, { col: '#2f9a9a' }), 1], [18300, 'shr3', [-116, -78, 116, 640], c => A().things.shroom(c, { col: '#d0603a' }), 1], [21500, 'crib', [-150, -556, 150, 12], c => A().things.crib(c), 1.1], [33000, 'gate', [-280, -812, 280, 14], c => A().gate(c), 1.1]];
+  function warm(st) { // the next scene and the big pictures are painted ahead of time, one now and then
+    st.wt = (st.wt || 0) + 1; if (st.wt % 24) return; ctx.save(); ctx.globalAlpha = 0; try { for (const w of WARM) if (st.x >= w[0] && st.x < w[0] + 9000 && !Lens._pics.has('pp' + w[1])) { put(w[1], 0, 0, w[2], w[3], w[4]); return; } const i = ROOFS.findIndex((r, n) => r[0] > st.x && r[0] < st.x + 2600 && !Lens._pics.has('pprf' + n)); if (i >= 0) { roofs(st, { x: ROOFS[i][0], w: 40 }); return; } const k = part(st.x + 2600); if (!Lens._pics.has('ppsky' + k)) { put('sky' + k, 0, 0, [-60, -60, 1020, 640], c => A().sky(c, k), 1); put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1); } } finally { ctx.restore(); }
+  }
+  // close to the glass: corn, fern and fence tops along the very bottom
+  function front(st) { if (st.x > LIP - 400 || st.x > WEDGE - 500 && st.x < LOG + 300) return; Lens.layer(1.35, 0, 0, v => { const w = 560; for (let i = Math.floor((v.x - 300) / w); i * w < v.x + v.w; i++) { const x = i * w + (i * 137) % 260, wx = x / 1.35 + 125, k = part(wx); if (k !== 1) continue; put('ft' + k + (i % 2), x, v.y + v.h + 58, [-150, -150, 170, 10], c => { const r = Brush.rng(k * 9 + i % 2 + 2); for (let q = 0; q < 12; q++) A().corn(c, -130 + q * 24, 14, r(84, 132), r, ['#2f1f1c', '#3a2620', '#251818']); }, 0.8); } }, 1); }
+  function air(st, t) {
+    const k = part(st.x), end = st.state === 'end' || st.state === 'moon'; ctx.save(); ctx.lineCap = 'round'; const cols = [['#e0803a', '#c25a34', '#e8b04a'], ['#ffe08a', '#d9a53c', '#fff0b8'], ['#7ae0b0', '#c8ffd8', '#5ac8a0'], ['#c8d4ff', '#8a9ae0', '#e8ecff'], ['#ffb04a', '#ff8a5a', '#ffd98a']][k];
+    if (k === 2) for (let i = 0; i < 26; i++) { const q = (i * 0.618) % 1, x = ((i * 91 - st.x * (0.3 + q * 0.6)) % 1060 + 1060) % 1060 - 40, y = 80 + ((i * 47) % 420) + Math.sin(t * 1.3 + i) * 22, a = 0.35 + 0.5 * Math.sin(t * 3 + i * 1.7); if (a > 0) { ctx.globalAlpha = a; ctx.fillStyle = cols[i % 3]; circle(x, y, 1.4 + q * 2); ctx.fill(); } }
+    else for (let i = 0; i < 22; i++) { const q = (i * 0.618) % 1, x = ((i * 113 - t * 50 * (0.5 + q) - st.x * (0.5 + q * 0.7)) % 1080 + 1080) % 1080 - 50, y = ((i * 71 + t * (30 + q * 50)) % 600) - 20 + Math.sin(t * 2 + i) * 14; ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + q * 2) + i); ctx.globalAlpha = 0.75; ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.ellipse(0, 0, k === 1 ? 7 + q * 5 : 5 + q * 4, k === 1 ? 1.3 : 2 + q * 2, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+    const f = end ? 0 : L01((st.v - 330) / 130); if (f > 0) for (let i = 0; i < 16; i++) { const q = (i * 0.618) % 1, x = 1150 - ((t * (1300 + q * 900) + i * 233) % 1500), y = 30 + ((i * 71) % 460); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(255,240,220,' + (f * (0.1 + q * 0.14)).toFixed(3) + ')'; ctx.lineWidth = 1 + q * 1.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 100 + q * 160, y - 8); ctx.stroke(); } ctx.restore();
+  }
+
+  /* ---------- HUD ---------- */
+  function hud(st) {
+    const X = x => Lens.sx(x), Y = y => Lens.sy(y); Lens.time(st.waiting); HUD.count(0, c => { c.scale(0.78, 0.78); A().things.candy(c); }, st.sweets, SWEETS); HUD.count(1, c => { c.scale(0.92, 0.92); A().things.flame(c); }, Math.max(0, st.flames), S.flames + (st.gold ? 4 : 0)); if (st.waiting) HUD.say(K().BREAK, 0.4); if (st.msg && st.msg.gold) K().drawMsg(st, st.msg, W);
+    const out = st.state === 'splat' ? L01((st.sT - 0.66) / 0.32) : 0, k = Math.max(ease(st.irisIn), ease(out)); if (k > 0) Lens.iris(k, X(st.x), Y(st.y)); if (st.waiting || k > 0.3 || G.introT > 0 || st.state !== 'go') return;
+    const P = plan(st), p = P.p, o = P.o, b = st.bo, i0 = G.players[0].input, i1 = G.players[1].input, [bx, by] = boAt(st), px = pipX(st), say = (id, w, s) => HUD.prompt(id, w, s, { at: id ? [X(bx), Y(by - 62)] : [X(px - 8), Y(st.pip.y - 58)] });
+    if (o.why === 'heave') { say(0, 'act', 'Together!'); say(1, 'act', 'Together!'); return; } if (st.crib === 1 || st.lift) return;
+    if (st.pip.down <= 0) { if (p.mill && p.dir < 0) say(0, 'left', 'Brake!'); else if (p.trip !== undefined && p.trip < 0.75 && !st.pip.air) say(0, 'jump', ''); else if (p.foe || st.ball && !st.ball.hit && px - st.ball.x < 200) say(0, 'act', 'Whack!'); else if (p.fast) say(0, 'act', 'Faster!'); else if (st.v < 150 && !i0.right) say(0, 'right', 'Push'); else if (st.T < 12 && p.smack) say(0, 'act', 'Smack him'); }
+    if (b.out > 0) return; if (o.limb !== undefined && o.limb < 0.95 && !b.duck) say(1, 'down', 'Duck'); else if (o.bird !== undefined && o.bird < 260) say(1, 'act', 'Shoo!'); else if (o.soon < 0.85 && o.soon > -0.1 && o.what && !st.air) say(1, 'jump', o.soon < 0.12 ? 'Now!' : 'Leap'); else if (o.why === 'boing' && st.vy > 0) say(1, 'jump', 'Boing!'); else if (slope(st.x + 60) > 0.13 && st.v < 210 && !i1.right) say(1, 'right', 'Lean');
+  }
+
+  MODES.pumpkin = {
+    S, plan, CP, PART, SWEETS, SHROOMS, script, gyAt, pipX, boAt, from(st, cp) { st.cp = cp; place(st); },   // from: start at a checkpoint (for the tools)
+    medals: { bronze: 'Bring Great Jack to the Midnight Parade', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'hurt', gold: 4, silver: 11, text: n => 'Jack loses ' + n + ' flames at most', gap: (v, n) => Math.ceil(v - n) + ' fewer flames lost' }, { key: 'sweets', gold: Math.round(SWEETS * 0.66), silver: Math.round(SWEETS * 0.42), more: true, text: n => 'At least ' + n + ' of the ' + SWEETS + ' sweets', gap: (v, n) => Math.ceil(n - v) + ' more sweets' }] },
+    medalValues() { const st = G.mst; return { hurt: st.stats.hurt, sweets: st.sweets }; },
+    music() { const st = G.mst; if (!st || !st.items) return null; if (st.state === 'end' || st.state === 'moon') return { song: 'patchparade' }; return { song: st.ava || st.harv && st.harv.on && !st.harv.gone ? 'patchchase' : st.k === 2 ? 'patchwood' : 'patchroll' }; },
+    setup(st, L) {
+      st.stats = { hops: 0, steps: 0, smacks: 0, foes: 0, crows: 0, balls: 0, hurt: 0, dips: 0, splats: 0, knocks: 0, trips: 0, ducks: 0, cleared: 0, smashed: 0, boings: 0, helps: 0 };
+      st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0; st.sT = 0; for (const row of L.grid) row.fill('.'); begin(st, L.def);
+    },
+    room(k, L) { const st = G.mst; for (const row of L.grid) row.fill('.'); if (!st.items) begin(st, L.def); },
+    step(dt) { tick(G.mst, dt); },
+    backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
+    draw() { const st = G.mst; if (!st.items) return; draw(st); K().hide(st); },
+    drawTop() { K().unhide(G.mst); },
+    hud() { const st = G.mst; if (st.items) hud(st); },
+    stats() {
+      const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Sweets', value: st.sweets + ' of ' + SWEETS }, { label: 'Flames lost', value: String(s.hurt) }, { label: 'Things smashed', value: String(s.smashed) }];
+      out.push('Crows and spiders shooed: ' + s.crows + '. Scarecrows and spooks whacked: ' + s.foes + '. Rolled flat: ' + (s.knocks === 1 ? 'once' : s.knocks + ' times') + '.'); const hl = K().helpLine(s.helps); if (hl) out.push(hl); return out;
+    },
+  };
+
+  /* ---------- music ---------- */
+  SONGS.patchroll = {
+    bpm: 148, vol: 0.33, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bass: '0 . 4 . 0 . 4 .', comp: '. x . x . x . x', drums: { k: 'x...x...', s: '..x...x.', t: 'x.x.x.xx', j: '....x...' },
+    sec: { A: { ch: [0, 0, 3, 4], lead: ['0 . 2 . 4 . 2 .', '7 . 6 . 4 - . .', '5 . 3 . 5 . 7 .', '6 . 4 . 1 - . .'], lead2: ['. . . . 7 . 7 .', '. . . . 9 7 4 .', '. . . . 8 . 7 .', '. . . . 6 4 6 .'] }, B: { ch: [5, 2, 3, 4], lead: ['7 . 5 . 7 . 9 .', '6 . 4 . 2 - . .', '5 . 7 . 8 . 7 .', '6 7 6 4 1 . . .'] } },
+  };
+  SONGS.patchwood = {
+    bpm: 132, vol: 0.32, root: 47, scale: 'minor', form: ['A', 'B', 'A', 'B'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
+    bass: '0 . . 0 . 4 . .', comp: 'x . . x . . x .', drums: { k: 'x.....x.', t: '..x...x.', j: 'x...x...' },
+    sec: { A: { ch: [0, 5, 0, 4], lead: ['0 . 4 . 7 . 4 .', '2 . 5 . 9 . 5 .', '0 . 4 . 7 8 7 4', '1 . 4 . 6 . . .'], lead2: ['4 - - - . . 2 -', '5 - - - . . . .', '7 - - - 4 - - -', '6 - - - . . . .'] }, B: { ch: [3, 0, 5, 4], lead: ['3 . 7 . 10 . 7 .', '0 . 4 . 7 . 4 .', '5 . 9 . 7 . 5 .', '4 6 8 6 4 . . .'], lead2: ['7 - 5 - 3 - . .', '4 - - - . . . .', '9 - 7 - 5 - . .', '6 - - - 4 - - -'] } },
+  };
+  SONGS.patchchase = {
+    bpm: 176, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bass: '0 0 0 4 0 0 0 4', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x...x...' },
+    sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 0 2 4 - 2 0', '0 . 0 2 4 - 7 .', '5 . 5 7 9 - 7 5', '4 - 6 - 8 - . .'], lead2: ['7 . 7 . 7 . 7 .', '4 . 4 . 7 . 4 .', '9 . 7 . 9 . 7 .', '8 . 6 . 8 . 4 .'] }, B: { ch: [3, 5, 0, 4], lead: ['7 - 7 5 3 - 5 7', '9 - 9 7 5 - . .', '7 . 4 . 2 . 0 .', '1 2 4 6 8 - . .'] } },
+  };
+  SONGS.patchparade = {
+    bpm: 150, vol: 0.34, root: 50, scale: 'major', form: ['A', 'B', 'A', 'B'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bass: '0 . 4 . 0 . 4 .', comp: 'x . x . x . x x', drums: { k: 'x...x...', s: '..x...xx', t: 'x.x.x.x.', j: 'x.x.x.x.' },
+    sec: { A: { ch: [0, 3, 4, 0], lead: ['0 . 2 . 4 - 4 5', '7 - 5 - 3 - . .', '6 . 4 . 6 . 8 .', '7 - - - . . . .'], lead2: ['4 . 7 . 4 . 7 .', '5 . 7 . 5 . 7 .', '4 . 6 . 8 . 6 .', '7 . 9 . 11 - . .'] }, B: { ch: [5, 3, 4, 0], lead: ['9 - 7 - 5 . 7 .', '5 . 3 . 5 . 7 .', '8 - 6 - 4 . 6 .', '7 . 4 . 0 - . .'] } },
+  };
+
+  /* ---------- sounds ---------- */
+  const X = Sfx.extra, N = (s, d, type, f, vol, o) => s.noise(d, Object.assign({ type, f, vol }, o || {})), snds = {
+    Light() { N(this, 0.35, 'bandpass', 900, 0.09, { q: 0.8 }); [523, 659, 880].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.035, null, i * 0.07)); }, Heave(p) { this.tone(150 * (p || 1), 0.18, 'triangle', 0.09, 250 * (p || 1)); N(this, 0.12, 'lowpass', 700, 0.12); }, Roll() { N(this, 0.8, 'lowpass', 340, 0.2); this.tone(70, 0.7, 'sine', 0.12, 46); },
+    Rumble(p) { N(this, 0.16, 'lowpass', 190 * (p || 1), 0.085); this.tone(58 * (p || 1), 0.1, 'sine', 0.05, 42); }, Hop() { this.tone(170, 0.2, 'triangle', 0.08, 420); N(this, 0.16, 'lowpass', 900, 0.1); }, Land() { this.tone(92, 0.2, 'sine', 0.16, 40); N(this, 0.16, 'lowpass', 620, 0.18); this.tone(210, 0.07, 'triangle', 0.04, 120, 0.02); },
+    Step(p) { this.tone(300 * (p || 1), 0.1, 'triangle', 0.045, 520); }, Skid() { N(this, 0.14, 'bandpass', 1300, 0.04, { q: 1.6 }); }, Swing(p) { N(this, 0.15, 'bandpass', 620 * (p || 1), 0.08, { q: 1.2 }); }, Smack() { N(this, 0.07, 'bandpass', 1500, 0.16, { q: 1 }); this.tone(190, 0.14, 'triangle', 0.1, 95); }, Bonk(p) { this.tone(470 * (p || 1), 0.12, 'triangle', 0.1, 170); N(this, 0.1, 'highpass', 1800, 0.08); this.tone(930, 0.14, 'sine', 0.03, 700, 0.02); },
+    Boo() { this.tone(520, 0.34, 'sine', 0.06, 280); this.tone(660, 0.3, 'sine', 0.03, 330, 0.05); }, Wake() { this.tone(140, 0.3, 'sawtooth', 0.022, 300); N(this, 0.25, 'bandpass', 2400, 0.05, { q: 0.9 }); }, Grab() { N(this, 0.1, 'bandpass', 900, 0.1, { q: 1 }); this.tone(240, 0.12, 'triangle', 0.05, 180); }, Aah() { this.tone(620, 0.6, 'triangle', 0.04, 160); }, Oof() { this.tone(290, 0.15, 'triangle', 0.06, 130); }, Rake() { this.tone(820, 0.1, 'square', 0.03, 420); N(this, 0.06, 'highpass', 2400, 0.12); this.tone(1240, 0.3, 'sine', 0.022, 1180, 0.03); },
+    Caw(p) { [0, 0.13].forEach(d => { this.tone(720 * (p || 1), 0.1, 'sawtooth', 0.026, 440, d); N(this, 0.09, 'bandpass', 1900, 0.035, { q: 2, delay: d }); }); }, Squish() { N(this, 0.16, 'lowpass', 1200, 0.16); this.tone(700, 0.18, 'sine', 0.04, 220); }, Peck() { this.tone(900, 0.04, 'square', 0.022, 500); N(this, 0.03, 'highpass', 2600, 0.05); }, Crack() { N(this, 0.22, 'lowpass', 1900, 0.24); this.tone(150, 0.26, 'triangle', 0.11, 52); this.tone(980, 0.3, 'sine', 0.026, 240, 0.04); },
+    Smash(p) { N(this, 0.3, 'lowpass', 2500 * (p || 1), 0.24); N(this, 0.14, 'bandpass', 900, 0.16, { q: 1, delay: 0.04 }); this.tone(130 * (p || 1), 0.2, 'triangle', 0.1, 50); for (let k = 0; k < 4; k++) this.tone(500 + k * 170, 0.05, 'triangle', 0.018, 300, 0.05 + k * 0.045); }, Splash() { N(this, 0.5, 'lowpass', 1300, 0.24); N(this, 0.6, 'highpass', 2400, 0.06, { delay: 0.08 }); this.tone(230, 0.3, 'sine', 0.08, 70); }, Ghosts() { [392, 494, 587, 740].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.03, f * 1.12, i * 0.1)); }, Sweet(p) { this.tone(880 * (p || 1), 0.08, 'triangle', 0.045, 1180 * (p || 1)); this.tone(1320 * (p || 1), 0.1, 'sine', 0.025, null, 0.05); },
+    Gulp() { this.tone(260, 0.3, 'sine', 0.14, 70); N(this, 0.2, 'lowpass', 500, 0.2, { delay: 0.05 }); this.tone(90, 0.6, 'sawtooth', 0.03, 60, 0.2); }, Crunch(p) { N(this, 0.2, 'lowpass', 1500 * (p || 1), 0.24); this.tone(120 * (p || 1), 0.24, 'sawtooth', 0.045, 60); }, Pop() { this.tone(260, 0.16, 'sine', 0.13, 900); N(this, 0.08, 'highpass', 1800, 0.12); }, Boing(p) { this.tone(180 * (p || 1), 0.4, 'sine', 0.12, 620 * (p || 1)); this.tone(270 * (p || 1), 0.3, 'triangle', 0.04, 800 * (p || 1), 0.04); }, Boing2(p) { this.tone(160 * (p || 1), 0.5, 'sine', 0.13, 940 * (p || 1)); [660, 880, 1175].forEach((f, i) => this.tone(f * (p || 1), 0.16, 'triangle', 0.035, null, 0.06 + i * 0.05)); },
+    Creak() { this.tone(190, 0.9, 'sawtooth', 0.035, 120); this.tone(310, 0.7, 'sawtooth', 0.02, 170, 0.3); }, Avalanche() { N(this, 1.6, 'lowpass', 420, 0.26); this.tone(60, 1.3, 'sine', 0.16, 34); for (let k = 0; k < 12; k++) this.tone(120 + Math.random() * 120, 0.08, 'triangle', 0.05, 60, k * 0.09); }, Roar(p) { N(this, 0.6, 'lowpass', 300 * (p || 1), 0.12); for (let k = 0; k < 5; k++) this.tone(90 + Math.random() * 90, 0.07, 'triangle', 0.035, 50, k * 0.1); }, Thump() { this.tone(100, 0.24, 'sine', 0.17, 40); N(this, 0.2, 'lowpass', 800, 0.2); },
+    Harvester() { this.tone(80, 1.1, 'sawtooth', 0.07, 150); this.tone(122, 1.0, 'sawtooth', 0.04, 210, 0.1); N(this, 1.0, 'lowpass', 700, 0.16); [350, 440].forEach(f => this.tone(f, 0.6, 'square', 0.022, f * 0.96, 0.4)); }, Chug(p) { N(this, 0.1, 'lowpass', 420 * (p || 1), 0.13); this.tone(66 * (p || 1), 0.12, 'sawtooth', 0.045, 50); this.tone(1500, 0.05, 'square', 0.007, 1100, 0.08); }, Chomp() { N(this, 0.12, 'bandpass', 1200, 0.2, { q: 1 }); this.tone(170, 0.16, 'square', 0.06, 70); this.tone(150, 0.14, 'square', 0.05, 60, 0.12); }, Fall() { this.tone(500, 0.9, 'sawtooth', 0.035, 90); }, Boom() { this.tone(74, 0.5, 'sine', 0.18, 32); N(this, 0.5, 'lowpass', 560, 0.26); },
+    Splat() { N(this, 0.45, 'lowpass', 1000, 0.28); this.tone(200, 0.34, 'sine', 0.13, 54); this.tone(430, 0.2, 'triangle', 0.045, 130, 0.05); }, Fly() { N(this, 1.4, 'bandpass', 700, 0.12, { q: 0.8 }); [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.035, null, i * 0.1)); }, Throne() { [294, 370, 440, 587, 740, 880].forEach((f, i) => { this.tone(f, 1.1, 'triangle', 0.045, null, i * 0.06); this.tone(f, 0.8, 'sawtooth', 0.012, null, i * 0.06); }); }, Bell() { this.tone(220, 1.6, 'sine', 0.1, 218); this.tone(440, 1.2, 'sine', 0.04, 437); this.tone(607, 0.8, 'sine', 0.025, 603); }, Firework() { N(this, 0.2, 'lowpass', 800, 0.09); for (let k = 0; k < 4; k++) N(this, 0.03, 'highpass', 3000, 0.03, { delay: 0.12 + k * 0.05 }); },
+  }; for (const k in snds) X['pumpkin' + k] = snds[k];
+})();
