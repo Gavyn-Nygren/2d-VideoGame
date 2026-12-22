@@ -17,7 +17,7 @@ const IFR = {
   steps: [[60, 2.5], [63.4, 5], [60.4, 7.5], [63.4, 23.5], [60.2, 25.9], [62.6, 28.3]], // soft ice an axe sticks in
   lift: { x: 77 * T + 3, w: 5 * T - 6, h0: 10, h1: 21, knot: [83.4, 14.2] },
   icicles: [[63.4, 38], [60.2, 38], [68, 27.6]],
-  stache: { x0: 65, x1: 75, h: 30 }, nose: [70, 33.2], top: [80, 44],
+  stache: { x0: 65, x1: 75, h: 30 }, nose: [70, 33.2], top: [82, 44],
   gaps: [[92, 94], [107, 109]],
   foes: [['bow', 89.5, 44], ['bow', 98.5, 44], ['brute', 104, 44], ['bow', 114.6, 46], ['brute', 118, 44]],
   spoon: { x: 129.4 * T, w: 4 * T, h: 21.3 }, tie: [137.4, 21.9], hill: [156, 42],
@@ -112,7 +112,16 @@ MODES.icefort = {
   // knocked over, not out
   ouch(st, p, dir, v = 170, up = 260) { if (!p.alive || (p.safeT || 0) > G.time || st.air[p.id]) return false; st.hits++; p.safeT = G.time + 1.5; if (!st.ram.on) { p.vx = dir * v; p.vy = -up; p.jumping = false; p.knockT = 0.3; } p.stun = 0.55; FX.hit(p.x + p.w / 2, p.y + p.h / 2, { k: 0.8, col: '#dff6ff' }); hitStop(0.05); Sfx.play('bonk'); return true; },
   // a flight from here to there along an arc that nobody can fall out of
-  fly(st, k, x, h, up, d, end) { const p = G.players[k]; st.air[k] = { x0: p.x, y0: p.y, x1: x * T - p.w / 2, y1: IFR.y(h) - p.h, up, d, t: 0, end }; st.up = 0; p.jumping = false; p.grounded = false; p.onMover = null; p.offT = 0.1; p.coyote = 0; },
+  fly(st, k, x, h, up, d, end) {
+    const p = G.players[k], a = st.air[k] = { x0: p.x, y0: p.y, x1: x * T - p.w / 2, y1: IFR.y(h) - p.h, up, d, t: 0, end };
+    for (let i = 0; i < 24 && this.grazes(p, a); i++) a.up += 0.75;   // (higher, until the arc clears the stones in between)
+    st.up = 0; p.jumping = false; p.grounded = false; p.onMover = null; p.offT = 0.1; p.coyote = 0;
+  },
+  arc(a, u) { return [a.x0 + (a.x1 - a.x0) * u, a.y0 + (a.y1 - a.y0) * u - a.up * T * 4 * u * (1 - u)]; },
+  grazes(p, a) {
+    for (let u = 0.04; u < 0.97; u += 0.01) { const [x, y] = this.arc(a, u); for (const c of [x, x + p.w]) for (const r of [y, y + p.h]) if (solidFor(tile(Math.floor(c / T), Math.floor(r / T)), p)) return true; }
+    return false;
+  },
 
   // ---------- Pip's axes
   targets(st) {
@@ -161,7 +170,7 @@ MODES.icefort = {
   // ---------- before the heroes move
   pre(dt) {
     const st = G.mst, ps = G.players, [pip, bo] = ps;
-    for (const p of ps) { const a = st.air[p.id]; if (!a || !p.alive) continue; a.t += dt; const u = Math.min(1, a.t / a.d); p.x = a.x0 + (a.x1 - a.x0) * u; p.y = a.y0 + (a.y1 - a.y0) * u - a.up * T * 4 * u * (1 - u); p.vx = 0; p.vy = -PHYS.g * dt; p.stun = 0.02; if (Math.abs(a.x1 - a.x0) > 4) p.face = a.x1 > a.x0 ? 1 : -1; if (u >= 1) { st.air[p.id] = null; p.stun = 0; p.vy = 0; p.safeT = G.time + 1; Sfx.play('stomp'); FX.dust(p.x + p.w / 2, p.y + p.h, 0, 12, '#ffffff'); fxShake(0.2); if (a.end && p.id === 0) a.end(); } }
+    for (const p of ps) { const a = st.air[p.id]; if (!a || !p.alive) continue; a.t += dt; const u = Math.min(1, a.t / a.d); [p.x, p.y] = this.arc(a, u); p.vx = 0; p.vy = -PHYS.g * dt; p.stun = 0.02; if (Math.abs(a.x1 - a.x0) > 4) p.face = a.x1 > a.x0 ? 1 : -1; if (u >= 1) { st.air[p.id] = null; p.stun = 0; p.vy = 0; p.safeT = G.time + 1; Sfx.play('stomp'); FX.dust(p.x + p.w / 2, p.y + p.h, 0, 12, '#ffffff'); fxShake(0.2); if (a.end && p.id === 0) a.end(); } }
     if (pip.pendingAct) { pip.pendingAct = false; if (pip.alive && st.axeT <= 0 && !(pip.stun > 0.1) && !st.air[0]) this.throwAxe(st, pip); }
     if (bo.pendingAct) { bo.pendingAct = false; if (bo.alive && st.bashT <= 0 && !(bo.stun > 0.1) && !st.air[1] && !st.ket.in[1]) this.bash(st, bo); }
     // the shield comes up a moment after the bash and slows Bo down
@@ -187,10 +196,10 @@ MODES.icefort = {
     for (const p of ps) if (p.alive && !st.air[p.id] && !st.ram.on && !st.win && p.x > 86 * T && p.x < 118 * T && this.hOf(p) < 40.5) { Sfx.play('ifBreak'); kill(p); }
     for (const p of ps) if (!p.alive) G.spawnPts[p.id] = this.spot(st, p);
   },
-  // one of them waits on a ledge and the other has been far below for a good while: the stone face breathes in, and up they come
+  // one of them waits on a ledge and the other has been far below for a good while (sooner when out of the picture): the stone face breathes in, and up they come
   sniffUp(st, dt) {
     const ps = G.players, on = p => p.alive && !st.air[p.id] && (p.grounded || p.onMover === st.lift), up = ps.find(p => on(p) && this.hOf(p) > 9.6 && this.hOf(p) < 31.4 && p.x > 62 * T && p.x < 83 * T && this.hOf(p) - this.hOf(other(p)) > 7), p = up && other(up);
-    st.behind = p && p.alive && !st.air[p.id] && !(st.liftGo && !st.liftDone) ? (st.behind || 0) + dt : Math.max(0, (st.behind || 0) - dt * 3); if (!p || st.behind < 12) return;
+    st.behind = p && p.alive && !st.air[p.id] && !(st.liftGo && !st.liftDone) ? (st.behind || 0) + dt * (p.y > Cam.y + H / Cam.z ? 2.5 : 1) : Math.max(0, (st.behind || 0) - dt * 3); if (!p || st.behind < 12) return;
     st.behind = 0; Sfx.play('ifSniff', 0.8); Sfx.play('ifSniff', 1.2); fxShake(0.25); FX.word('SNIIIFF!', 70 * T, IFR.y(34), '#ffffff', 34); FX.word('Whoooa!', p.x + 11, p.y - 40, '#dff6ff', 22); FX.dust(p.x + 11, p.y + 26, 0, 14, '#ffffff');
     this.fly(st, p.id, clamp((up.x + 11) / T - 2, 64, 79), Math.round(this.hOf(up)), 2.5, 1.4);
   },
@@ -233,9 +242,9 @@ MODES.icefort = {
     const near = live.some(p => p.x > 57 * T && p.x < 77 * T && this.hOf(p) > 20.5 && this.hOf(p) < 31) && !st.face.tickle;
     for (const d of st.drops) { if (d.fall) { d.vy += 1500 * dt; d.y += d.vy * dt; for (const p of live) if (Math.abs(p.x + 11 - d.x) < 21 && d.y + 40 > p.y && d.y < p.y + p.h) { d.fall = 0; if (this.safe(st, p)) { Sfx.play('ifClang'); } else this.ouch(st, p, p.x < d.x ? -1 : 1, 120, 100); } if (d.y > this.ground(d.x, IFR.y(d.h)) - 36) d.fall = 0; if (!d.fall) { Sfx.play('ifBreak'); FX.shards(d.x, d.y + 30, 14, ['#dff8ff', '#8fd8f0', '#ffffff'], 260); d.t = 2.4 + d.i * 0.5; d.y = IFR.y(d.h); d.vy = 0; d.grow = 0; } } else { d.grow = Math.min(1, (d.grow === undefined ? 1 : d.grow) + dt * 0.8); if (near) d.t -= dt; if (d.t <= 0) { d.fall = 1; Sfx.play('ifTink'); } } }
     // ah ... ah ... choo
-    const f = st.face; if (f.tickle && !f.done) { const was = f.tickle; f.tickle += dt; if (was < 0.7 && f.tickle >= 0.7) { Sfx.play('ifSniff', 1.2); FX.word('Ah...', 74 * T, IFR.y(36), '#dff6ff', 26); } if (was < 1.45 && f.tickle >= 1.45) { Sfx.play('ifSniff', 1.6); FX.word('AAH...', 75 * T, IFR.y(37), '#dff6ff', 34); } if (f.tickle > 2.15) { f.done = true; f.t = 0.01; Sfx.play('ifChoo'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', 70 * T, IFR.y(35), '#ffffff', 54); Lumen.flash('#e8fbff', 0.35); for (let i = 0; i < 26; i++) { FX.dust(70 * T + (Math.random() - 0.5) * 200, IFR.y(31), 0, 2, '#ffffff'); } FX.shards(70 * T, IFR.y(31), 40, ['#ffffff', '#dff8ff', '#8fd8f0'], 700); G.players.forEach((p, k) => { if (p.alive) this.fly(st, k, IFR.top[0] + k * 1.6 - 0.8, IFR.top[1], 9.5, 1.5 + k * 0.06); }); if (!G.manual) st.slowT = 0.9; } }
+    const f = st.face; if (f.tickle && !f.done) { const was = f.tickle; f.tickle += dt; if (was < 0.7 && f.tickle >= 0.7) { Sfx.play('ifSniff', 1.2); FX.word('Ah...', 74 * T, IFR.y(36), '#dff6ff', 26); } if (was < 1.45 && f.tickle >= 1.45) { Sfx.play('ifSniff', 1.6); FX.word('AAH...', 75 * T, IFR.y(37), '#dff6ff', 34); } if (f.tickle > 2.15) { f.done = true; f.t = 0.01; Sfx.play('ifChoo'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', 70 * T, IFR.y(35), '#ffffff', 54); Lumen.flash('#e8fbff', 0.35); for (let i = 0; i < 26; i++) { FX.dust(70 * T + (Math.random() - 0.5) * 200, IFR.y(31), 0, 2, '#ffffff'); } FX.shards(70 * T, IFR.y(31), 40, ['#ffffff', '#dff8ff', '#8fd8f0'], 700); G.players.forEach((p, k) => { if (p.alive) this.fly(st, k, IFR.top[0] + k * 1.6 - 0.8, IFR.top[1], 12, 1.5 + k * 0.06); }); if (!G.manual) st.slowT = 0.9; } }
     // whoever tumbled back down: the lift goes up again by itself and the nose is still ticklish
-    if (f.t) { f.t += dt; const low = live.find(p => !st.air[p.id] && f.t > 3 && this.hOf(p) > 29 && this.hOf(p) < 31.4 && p.x > 64 * T && p.x < 77 * T), l = st.lift; f.again = low ? (f.again || 0) + dt : 0; if (low && f.again > 1) { f.again = 0; Sfx.play('ifChoo'); fxShake(0.5); FX.word('CHOO!', 70 * T, IFR.y(34), '#ffffff', 40); FX.dust(70 * T, IFR.y(31), 0, 20, '#ffffff'); this.fly(st, low.id, IFR.top[0], IFR.top[1], 9.5, 1.5); } }
+    if (f.t) { f.t += dt; const low = live.find(p => !st.air[p.id] && f.t > 3 && this.hOf(p) > 29 && this.hOf(p) < 31.4 && p.x > 64 * T && p.x < 77 * T), l = st.lift; f.again = low ? (f.again || 0) + dt : 0; if (low && f.again > 1) { f.again = 0; Sfx.play('ifChoo'); fxShake(0.5); FX.word('CHOO!', 70 * T, IFR.y(34), '#ffffff', 40); FX.dust(70 * T, IFR.y(31), 0, 20, '#ffffff'); this.fly(st, low.id, IFR.top[0], IFR.top[1], 12, 1.5); } }
     this.arrowsStep(st, dt);
   },
 
@@ -285,7 +294,7 @@ MODES.icefort = {
       ps.forEach((p, i) => { if (p.alive && !k.in[i] && Math.abs(p.x + 11 - k.x) < 44 && this.hOf(p) < 15.4 && !(st.ice[i] > 0)) { k.in[i] = true; Sfx.play('ifClang'); FX.word(i ? 'Mine!' : 'In!', k.x, k.y - 90, '#ffe08a', 20); } if (k.in[i]) this.sit(st, p, i); });
       if (k.in[0] && k.in[1]) { k.go = (k.go || 0) + dt; if (k.go - dt < 0.5 && k.go >= 0.5) { Sfx.play('ifSniff', 1.4); FX.word('Ah... AAH...', IFR.seat * T - 60, IFR.y(29), '#dff6ff', 30); } if (k.go > 1.7) { st.win = 0.01; Sfx.play('ifChoo'); Sfx.play('roundWin'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', IFR.seat * T - 90, IFR.y(26), '#ffffff', 56); for (let i = 0; i < 20; i++) FX.dust(k.x + 60 + Math.random() * 100, k.y - Math.random() * 90, -1, 2, '#ffffff'); if (!G.manual) st.slowT = 0.7; } } return;
     }
-    st.win += dt; const u = Math.min(1, st.win / 3.6), e = 1 - (1 - u) ** 2; k.x = (IFR.kettle + (286 - IFR.kettle) * Math.min(1, u * 5) - Math.max(0, u - 0.2) * 9) * T; k.y = IFR.y(12) - e * 46 * T; k.a = Math.sin(st.win * 2.2) * 0.3 * Math.min(1, st.win); ps.forEach((p, i) => { if (!p.alive) return; this.sit(st, p, i); }); if (Math.random() < dt * 40) FX.glint(k.x + (Math.random() - 0.5) * 70, k.y - 20 + Math.random() * 60, '#dff8ff', 8); if (st.win > 1 && !st.sky) { st.sky = true; Sfx.play('vikingCheer'); HUD.chapter('SKOL!', 'The feast is saved'); } if (st.win > 4.4 && !st.over) { st.over = true; G.slow = 1; levelClear(); } void g;
+    st.win += dt; const u = Math.min(1, st.win / 3.6), e = 1 - (1 - u) ** 2; k.x = (IFR.kettle + (286.5 - IFR.kettle) * Math.min(1, u * 5) - Math.max(0, u - 0.56) ** 2 * 38) * T; k.y = IFR.y(12) - e * 46 * T; k.a = Math.sin(st.win * 2.2) * 0.3 * Math.min(1, st.win); ps.forEach((p, i) => { if (!p.alive) return; this.sit(st, p, i); }); if (Math.random() < dt * 40) FX.glint(k.x + (Math.random() - 0.5) * 70, k.y - 20 + Math.random() * 60, '#dff8ff', 8); if (st.win > 1 && !st.sky) { st.sky = true; Sfx.play('vikingCheer'); HUD.chapter('SKOL!', 'The feast is saved'); } if (st.win > 4.4 && !st.over) { st.over = true; G.slow = 1; levelClear(); } void g;
   },
   sit(st, p, i) { const k = st.ket, a = k.a || 0, dx = i ? 19 : -19, dy = -74; p.x = k.x + dx * Math.cos(a) - dy * Math.sin(a) - p.w / 2; p.y = k.y + dx * Math.sin(a) + dy * Math.cos(a) - 8; p.vx = 0; p.vy = 0; p.grounded = true; p.stun = 0.05; p.jumping = false; p.pendingJump = false; p.safeT = G.time + 1; },
 
@@ -294,6 +303,7 @@ MODES.icefort = {
     const ps = G.players, g = st.gi, pt = st.part; ps.forEach((p, k) => { p.pose = null; p.hands = null; if (st.air[k]) p.pose = 'cheer'; else if (k === 1 && st.up > 0.3) p.pose = this.overhead(st) ? 'carry' : 'push'; else if (st.win || st.ket.in[k]) p.pose = 'cheer'; if (p.pose) p._poseT = undefined; p.mood = st.win ? 'happy' : st.air[k] ? 'wow' : st.ice[k] > 0 ? 'dizzy' : k === 1 && st.up > 0.3 ? 'fierce' : st.vol.on || st.vol.horn || st.ram.on || g.mode === 'aim' || g.mode === 'inhale' || st.face.tickle ? 'scared' : null; });
     const c = Cam.cfg, live = ps.filter(p => p.alive); let z = 1.22, y = 0.62, look = 80; Cam.lead = null; if (!live.length) return; const mx = live.reduce((a, p) => a + p.x, 0) / live.length, h = live.reduce((a, p) => a + this.hOf(p), 0) / live.length;
     if (st.win) { z = st.win > 1 ? 1.24 : 0.9; y = 0.52; Cam.lead = { x: st.ket.x - 60, y: st.ket.y - 150 }; } else if (st.air[0] || st.air[1]) { const a = st.air[0] || st.air[1]; if (a.up > 20) { z = 0.72; y = 0.42; } else z = 0.96; } else if (pt === 2) { z = 1.02; y = 0.7; look = 0; Cam.lead = { x: 70 * T, y: live[0].y - 190 }; if (h > 22 || st.face.tickle) { z = 0.92; Cam.lead = { x: 72 * T, y: IFR.y(39) }; } } else if (st.ram.on) { z = 0.92; y = 0.66; look = 0; Cam.lead = { x: IFR.x0 + st.ram.d + 640, y: IFR.at(st.ram.d + 400) - 90 }; } else if (pt === 4) { z = 1; Cam.lead = { x: 136 * T, y: IFR.y(27) }; } else if (pt === 6) { z = 0.92; y = 0.56; look = 0; Cam.lead = { x: 290 * T, y: IFR.y(29) }; } else if (pt === 3 && h < 43 && mx > 120 * T) { z = 1; y = 0.4; } else if (pt === 3) { z = 1.12; look = 110; } else if (mx > 150 * T) { z = 1.05; Cam.lead = { x: 166 * T, y: IFR.y(46) }; } else if (pt === 1) { z = 1.14; look = 100; y = 0.71; }
+    if (Cam.lead && !st.win && !st.ram.on && live.some(p => Math.abs(p.x - Cam.lead.x) > 900)) Cam.lead = null;   // (someone is still far behind: the picture stays with the two of them)
     c.zoom += (z - c.zoom) * Math.min(1, dt * 1.7); c.y += (y - c.y) * Math.min(1, dt * 1.7); c.look += (look - c.look) * Math.min(1, dt * 2);
   },
   // is the danger above (or in front)?

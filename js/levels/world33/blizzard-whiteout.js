@@ -300,7 +300,7 @@ MODES.whiteout = {
   ride(st, dt) {
     const q = st.sled, ps = G.players; st.press = st.press || [0, 0];
     ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] && q.d < BZ.ramp[1]) q.armed[k] = true; } });
-    if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
+    if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, a: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
     if (ps[1].pendingAct) { ps[1].pendingAct = false; if (st.pickT <= 0) { st.pickT = 0.36; st.swing = 0.34; q.pick = 0.3; Sfx.play('whoosh'); } }
     // (they sit: the usual running and jumping is switched off, their places come in step)
     for (const p of ps) { p.stun = 0.02; p.vx = 0; p.vy = 0; p.jumpBuf = 0; }
