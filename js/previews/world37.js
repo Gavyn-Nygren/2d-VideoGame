@@ -210,38 +210,33 @@ const pw37Dirt = (v, y, scroll) => {
 // ----- END 37-3 Siege Tower Push -----
 
 // ----- BEGIN 37-4 Grand Joust -----
-// The tournament final. Pip and Bo in champion's plate charge down the tilt, lances couched; at the clash Bo's shield
-// is at the wrong height, Pip's lance strikes High and Bo's helm spins off.
+// The final in the summer yard: the picture is split, the halves become one, the lances splinter, and Bo flies into the hay.
 {
   definePreview('Grand Joust', {
-    blurb: 'The tournament final! Gallop on the hoofbeats, aim where their shield isn\'t, guard where their lance is, and strike on time.',
-    loop: 5, still: 1.75,
+    blurb: 'The final: Pip against Bo! Aim your lance where the shield is not, and send the other one flying. Every round is in a new place.',
+    loop: 5, still: 1.86,
     draw(v, t) {
-      const c = v.ctx;
-      pw37Sky(v, { base: 70 });
-      // the stand and crowd
-      c.fillStyle = '#7a4e2a'; c.fillRect(0, 62, v.W, 46);
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 26; k++) { const cheer = t > 1.8 && t < 3.4 ? Math.abs(Math.sin(t * 9 + k)) * 2 : 0; c.fillStyle = ['#ffd8b0', '#c8945a', '#8a5a32', '#f2c8a0'][(k + r) % 4]; v.circle(8 + k * 12 + (r % 2) * 6, 72 + r * 13 - cheer, 4); c.fill(); }
-      c.fillStyle = '#d8323a'; for (let k = 0; k < 20; k++) { c.beginPath(); c.arc(8 + k * 16, 62, 8, 0, Math.PI); c.fill(); }
-      pw37Pennants(v, -10, v.W + 10, 20, 10);
-      pw37Dirt(v, 108, 0);
-      // the riders close: contact at 1.8
-      const u = v.ease.in(v.seg(t, 0, 1.8)), after = v.seg(t, 1.8, 3.2);
-      const bx = v.lerp(290, 170, u) - after * 40, px = v.lerp(30, 150, u) + after * 40;
-      const bo = pw37Horse(v, bx, 128, { s: 0.75, face: -1, cap: ['#3a6ee8', '#dfe6f2'], coat: '#3a2a20', coatDark: '#22180e', mane: '#1a1210', run: t < 3.2 ? 1 : 0.2 });
-      pw37Lance(v, bo.x + 4, bo.y + 2, Math.PI + 0.12 + after * 0.9, 90, ['#3a6ee8', '#dfe6f2']);
-      const helmOff = t > 1.8;
-      pw37Hero(v, 1, bo.x, bo.y + 10, 'champion', { s: 0.55, face: -1, arms: 'fwd', visor: 1, helmOff, mood: helmOff ? 'wow' : 'grit', v: 1 });
-      pw37Shield(v, bo.x - 6, bo.y + 6, 6, '#3a6ee8', '#dfe6f2', true);
-      if (helmOff && t < 3.4) { const k = v.seg(t, 1.8, 3.0); TOURNEY_OUTFITS.helm(c, 1, bo.x + 10 + k * 40, bo.y - 12 - Math.sin(k * Math.PI) * 30, 0.55, k * 14, { face: -1 }); }
-      // the barrier
-      for (let x = 0; x < v.W; x += 24) { c.fillStyle = (x / 24) % 2 ? '#d8323a' : '#f6ecd0'; c.fillRect(x, 126, 24, 9); }
-      const pip = pw37Horse(v, px, 160, { s: 0.85, face: 1, cap: ['#ff7a2a', '#ffc53d'], mane: '#f2e6c8', run: t < 3.2 ? 1 : 0.2 });
-      pw37Lance(v, pip.x - 4, pip.y + 2, -0.3 - after * 0.6, 100, ['#ff7a2a', '#ffc53d']);
-      pw37Hero(v, 0, pip.x, pip.y + 10, 'champion', { s: 0.62, face: 1, arms: 'fwd', visor: t < 3.2 ? 1 : 0.3, mood: 'grit', laurel: t > 3.4, v: 1 });
-      pw37Shield(v, pip.x + 8, pip.y + 8, 7, '#ff7a2a', '#ffc53d', false);
-      if (t > 1.8 && t < 2.0) { c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, 0, v.W, v.H); }
-      if (t > 1.8 && t < 3.6) v.label('PERFECT! High strike!', v.W / 2, 40, 11, '#ffd23a');
+      const c = v.ctx, T = TOURNEY.lists, J = TOURNEY.joust, Q = TOURNEY.ride, A = TOURNEY.art, P = T.places[0], k = 0.4, u = v.phase(t, 5) * 5, hit = 1.8, after = Math.max(0, u - hit), gy = 158, fy = gy - 13, near = v.seg(u, 0.5, 1.25), slow = u < 1.3 ? u : 1.3 + (Math.min(u, hit) - 1.3) * 0.55, run = t * 15, wild = after > 0 ? 1 : 0;
+      const box = { back: [0, -190, 321, 440], ground: [0, 418, 321, 640], rail: [0, 360, 321, 470] }, loop = (n, cam) => { for (let i = Math.floor(cam / 320); i * 320 * k < cam * k + v.W; i++) { const j = ((i % 6) + 6) % 6, b = box[n]; v.pic('tl' + n + j, b, q => { q.save(); q.beginPath(); q.rect(0, b[1], 321, b[3] - b[1]); q.clip(); q.translate(-j * 320, 0); P[n](q, j * 320, j * 320 + 320); q.restore(); }, (i * 320 - cam) * k, gy - T.NEAR * k, k); } };
+      const COAT = [{ coat: '#c07a42', mane: '#4a2418', sock: '#fbf0e0', blaze: '#fbf0e0', cloth: ['#f0702e', '#ffd26a'], plume: '#f0702e', rein: '#7a3420' }, { coat: '#eceaf2', mane: '#7f88a8', sock: '#c8cce0', cloth: ['#2f6fd8', '#dcecff'], plume: '#2f6fd8', rein: '#2a3a6a' }];
+      const rider = (id, x, o) => { const y = id ? fy : gy, dir = id ? -1 : 1, rear = o.rear, bob = Math.sin(run + id) * 1.1; c.save(); c.fillStyle = 'rgba(10,8,24,0.3)'; c.beginPath(); c.ellipse(x, y + 1.5, 30, 3.6, 0, 0, 7); c.fill(); c.translate(x, y); c.scale(dir * k, k); v.game(() => Q.horse(0, 0, Object.assign({ s: 1.3, ph: run + id, pose: rear ? 'rear' : 'gallop', t, mood: 'wild' }, COAT[id]), c)); if (!o.gone) v.game(() => J.lance(rear ? -18 : 16, rear ? -162 : -128, o.aim, o.broke ? 96 : 250, { back: 62, t, cols: [T.COL[id].a, T.COL[id].b, id ? '#eaf2ff' : '#fff4dc'], bend: Math.sin(run) * 2 }, c)); c.restore();
+        if (o.gone) return; v.hero(id, x + dir * (rear ? -14 : 0), y - (rear ? 58 : 41.6) + bob, { s: 0.8, face: dir, pose: 'sit', mood: o.mood, shadow: false, rot: rear ? -0.5 : 0 }); c.save(); c.translate(x + dir * (rear ? 0 : 13), y - (rear ? 74 : 0) - (o.up ? 68 : 46) + (rear ? 46 : 0) + bob); c.scale(dir, 1); v.pic('tlsh' + id, [-38, -40, 38, 46], q => T.shield(q, id, 0), 0, 0, 0.34); c.restore(); };
+      const scene = (cam, x0, x1) => {
+        v.pic('tlsky', [-90, -60, 1050, 620], q => P.sky(q), 0, -20, 0.36); for (const n of ['far', 'mid']) { const L = P[n], w = L.len * 0.38, X = (cam * L.p * 0.38) % w; for (let i = -1; i < 3; i++) if (i * w - X < v.W && (i + 1) * w - X > 0) { v.pic('tl' + n, [0, -160, L.len, 600], q => L.paint(q, 0, L.len), i * w - X, gy - T.NEAR * 0.38, 0.38); } }
+        const e = Math.sin(t * (wild ? 12 : 6)) > 0 ? 1 : 0; for (let i = Math.floor(cam * P.mid.p / 320); (i * 320 - cam * P.mid.p) * 0.38 < v.W; i++) v.pic('tlcr' + e, [0, -170, 322, 24], q => J.crowd(q, 320, 4, 3, e), (i * 320 - cam * P.mid.p) * 0.38, gy - 6 - (wild ? Math.abs(Math.sin(t * 11 + i)) * 4 : 1), 0.38);
+        loop('back', cam); loop('ground', cam); if (after > 0) wagon(cam, 0); if (x1 !== null) rider(1, x1, { aim: after > 0 ? 0.5 : 0.1, mood: after > 0 ? 'happy' : 'grit', gone: after > 0 }); loop('rail', cam); if (after > 0) wagon(cam, 1); if (x0 !== null) rider(0, x0, { aim: after > 0 ? (rears ? 0.9 : 0.4) : 0.16, mood: after > 0 ? 'joy' : 'grit', broke: after > 0, rear: rears });
+      };
+      const rears = after > 1.5, sep = v.lerp(238, 112, near) - (slow > 1.25 ? (slow - 1.25) * 24 : 0), d = after > 0 ? v.ease.out(Math.min(1, after / 1.5)) * 70 : 0, camB = 700 + u * 60, off = v.lerp(900, 0, near), wx = v.W / 2 + 92, flyT = v.seg(after, 0, 1.15), fx = v.lerp(v.W / 2 + 44, wx, flyT), fly = [fx, v.lerp(gy - 62, gy - 34, flyT) - Math.sin(flyT * Math.PI) * 62];
+      function wagon(cam, front) { v.pic('tlwag', [-86, -112, 86, 8], q => T.props.wagon(q), wx, gy - 1, k); if (!front || flyT < 1) return; v.hero(1, wx, gy - 32, { s: 0.8, face: -1, pose: 'sit', mood: 'dizzy', shadow: false }); c.save(); c.beginPath(); c.rect(wx - 36, gy - 34, 72, 36); c.clip(); v.pic('tlwag', [-86, -112, 86, 8], q => T.props.wagon(q), wx, gy - 1, k); c.restore(); }
+      if (near < 1) for (const id of [0, 1]) { c.save(); c.beginPath(); const m = v.W / 2; if (id) { c.moveTo(m + 18, 0); c.lineTo(v.W, 0); c.lineTo(v.W, v.H); c.lineTo(m - 18, v.H); } else { c.moveTo(0, 0); c.lineTo(m + 18, 0); c.lineTo(m - 18, v.H); c.lineTo(0, v.H); } c.closePath(); c.clip(); scene(camB + (id ? off : -off), id ? null : m - sep / 2, id ? m + sep / 2 : null); c.restore(); }
+      else scene(camB, v.W / 2 - sep / 2 + (after > 0 ? d : 0), v.W / 2 + sep / 2 - (after > 0 ? after * 150 : 0));
+      if (near < 1) { c.globalAlpha = 1 - near * near; for (const [w, col] of [[7, '#17131a'], [4, '#e8c05a'], [1.6, '#fff4d0']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(v.W / 2 + 18, -4); c.lineTo(v.W / 2 - 18, v.H + 4); c.stroke(); } c.globalAlpha = 1; }
+      if (after > 0) {
+        const X = v.W / 2 + 26, Y = gy - 66; for (let i = 0; i < 26; i++) { const a = i * 2.4, s = 50 + (i * 37) % 90, x = X + Math.cos(a) * s * after, y = Y + Math.sin(a) * s * after - 50 * after + 130 * after * after; if (y > gy + 8) continue; c.save(); c.translate(x, y); c.rotate(after * 9 + i); c.fillStyle = '#17131a'; c.fillRect(-6, -2.2, 12, 4.4); c.fillStyle = ['#f0702e', '#fff4dc', '#2f6fd8', '#dcecff'][i % 4]; c.fillRect(-5, -1.3, 10, 2.6); c.restore(); }
+        if (flyT < 1) v.hero(1, fly[0], fly[1], { s: 0.8, face: -1, mood: 'scared', shadow: false, air: true, rot: after * 6 }); else for (let i = 0; i < 14; i++) { const q = after - 1.15, a = -0.3 - i * 0.19, x = wx + Math.cos(a) * q * 74, y = gy - 40 + Math.sin(a) * q * 90 + q * q * 90; if (y > gy) continue; c.strokeStyle = i % 2 ? '#ffe490' : '#d8a040'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 5, y + (i % 3) * 2 - 2); c.stroke(); }
+        if (after < 0.35) v.glow(X, Y, 60 * (1 - after * 2), '#fff0b0', 0.9 * (1 - after / 0.35)); if (after < 1.2) v.label('CLONK!', X, 34 - after * 6, 20, '#ffe9a0');
+      }
+      const m = v.seg(u, 4.78, 5) + (1 - v.seg(u, 0, 0.2)); if (m > 0) { c.fillStyle = 'rgba(16,18,30,' + Math.min(1, m).toFixed(2) + ')'; c.fillRect(0, 0, v.W, v.H); } void A;
     },
   });
 }

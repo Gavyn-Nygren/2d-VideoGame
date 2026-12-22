@@ -8,7 +8,7 @@
      J.front(c, k, i)              dark shapes close to the glass
      J.props.*                     what stands on the road: see the names there. J.mill(c) the giant tower, J.sail(c, r, big) one sail
      J.crowd(c, w, rows, seed, k)  a stand full of heads; k = 0 / 1: every other head, so two pictures can bob in turn
-   Live: J.lance(x, y, a, len, o)  J.beast(x, y, { kind: 'bull' 'ram', pose })  J.black(x, y, o) the Black Knight on his horse
+   Live: J.lance(x, y, a, len, o: back, bend, rings, glow, cols [a, b, wood])  J.beast(x, y, { kind: 'bull' 'ram', pose })  J.black(x, y, o) the Black Knight on his horse
          J.snore(x, y, t) the knight who overslept    J.quintain  J.straw  J.ball */
 'use strict';
 
@@ -195,7 +195,7 @@ TOURNEY.joust = (() => {
   // the lance far too long for them: from the hand at x, y along the angle a, len to its point; o: back, bend, rings [n], glow
   J.lance = (x, y, a, len, o = {}, c = ctx) => {
     c.save(); c.translate(x, y); c.rotate(-a); const bk = o.back === undefined ? 54 : o.back, bend = o.bend || 0, at = u => [len * u, bend * u * u], side = (g, t0 = -bk) => { c.beginPath(); c.moveTo(t0, -5.4 - g); for (let i = 0; i <= 12; i++) { const u = i / 12, [X, Y] = at(u); c.lineTo(X, Y - (5.4 * (1 - u) + 2.2 * u) - g); } for (let i = 12; i >= 0; i--) { const u = i / 12, [X, Y] = at(u); c.lineTo(X, Y + (5.4 * (1 - u) + 2.2 * u) + g); } c.lineTo(t0, 5.4 + g); c.closePath(); };
-    side(2); c.fillStyle = INK; c.fill(); c.save(); side(0); c.clip(); c.fillStyle = '#fff2d8'; c.fillRect(-bk, -30 - Math.abs(bend), len + bk + 10, 60 + Math.abs(bend) * 2); for (let i = 0; i < 16; i++) { const X = -bk + i * 26; c.fillStyle = i % 2 ? '#e8663a' : '#3f7fd8'; c.beginPath(); c.moveTo(X, -20 + Math.min(0, bend)); c.lineTo(X + 12, -20 + Math.min(0, bend)); c.lineTo(X + 20, 20 + Math.max(0, bend)); c.lineTo(X + 8, 20 + Math.max(0, bend)); c.fill(); } side(-3.2); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fill(); c.restore();
+    side(2); c.fillStyle = INK; c.fill(); c.save(); side(0); c.clip(); const co = o.cols || ['#e8663a', '#3f7fd8', '#fff2d8']; c.fillStyle = co[2]; c.fillRect(-bk, -30 - Math.abs(bend), len + bk + 10, 60 + Math.abs(bend) * 2); for (let i = 0; i < 16; i++) { const X = -bk + i * 26; c.fillStyle = i % 2 ? co[0] : co[1]; c.beginPath(); c.moveTo(X, -20 + Math.min(0, bend)); c.lineTo(X + 12, -20 + Math.min(0, bend)); c.lineTo(X + 20, 20 + Math.max(0, bend)); c.lineTo(X + 8, 20 + Math.max(0, bend)); c.fill(); } side(-3.2); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fill(); c.restore();
     const [tx, ty] = at(1); poly(c, [[tx - 5, ty - 5.6], [tx + 17, ty], [tx - 5, ty + 5.6]], INK); poly(c, [[tx - 3, ty - 3.8], [tx + 13, ty], [tx - 3, ty + 3.8]], '#e8eef6'); if (o.glow > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = o.glow; A.glow(c, tx + 4, ty, 34, '#ffe08a', 0.9); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     poly(c, [[14, -4], [38, -17], [43, 0], [38, 17], [14, 4]], INK); poly(c, [[17, -3.4], [36, -13.6], [40, 0], [36, 13.6], [17, 3.4]], lg(c, 0, -14, 0, 14, ['#f2f6fc', '#9aa8ba', '#5a6678'])); if (o.rings) for (let i = 0; i < Math.min(o.rings, 11); i++) { const u = 0.26 + i * 0.05, [X, Y] = at(u); J.ringAt(X, Y, 0.8, 0.32 + Math.sin((o.t || 0) * 9 + i) * 0.08, c); } c.restore();
   };
