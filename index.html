@@ -37,6 +37,20 @@
   </main>
 </div>
 
+<!-- what shows while the game loads (css/style.css .boot; js/main.js takes it away with the first picture) -->
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-name"><span>Pip</span> &amp; <span>Bo</span></div>
+  <div class="boot-duo">
+    <svg viewBox="0 0 60 76" width="60" height="76"><path d="M30 19Q29 10 31 6M31 9Q18 11 14 2Q27 -2 31 9ZM31 9Q43 12 49 4Q37 -1 31 9Z" fill="#6cc04a" stroke="#1c1a36" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 21Q30 13 47 21Q53 42 48 64Q30 71 12 64Q7 42 13 21Z" fill="#ff6b4a" stroke="#1c1a36" stroke-width="3"/><path d="M16 26Q26 19 38 21" fill="none" stroke="#ffb59f" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#1c1a36" stroke-width="2.4"><circle cx="23" cy="37" r="8"/><circle cx="40" cy="37" r="8"/></g><g fill="#1c1a36"><circle cx="25" cy="38" r="3.8"/><circle cx="42" cy="38" r="3.8"/><path d="M25 51Q32 58 39 51Z"/><path d="M15 66h12v6H15zM34 66h12v6H34z"/></g></svg>
+    <svg viewBox="0 0 60 76" width="60" height="76"><g fill="#4a86ff" stroke="#1c1a36" stroke-width="3"><circle cx="15" cy="17" r="8"/><circle cx="45" cy="17" r="8"/><path d="M12 19Q30 13 48 19Q53 42 48 64Q30 71 12 64Q7 42 12 19Z"/></g><path d="M16 25Q26 18 38 20" fill="none" stroke="#a9c6ff" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#1c1a36" stroke-width="2.4"><circle cx="21" cy="37" r="8"/><circle cx="38" cy="37" r="8"/></g><g fill="#1c1a36"><circle cx="19" cy="38" r="3.8"/><circle cx="36" cy="38" r="3.8"/><path d="M22 51Q29 58 36 51Z"/><path d="M15 66h12v6H15zM34 66h12v6H34z"/></g></svg>
+  </div>
+  <div class="boot-bar"><i id="bootBar"></i></div>
+</div>
+<script>
+'use strict';
+// how far the loading is: the scripts the page has reached so far, out of all of them (about 700)
+(() => { const bar = document.getElementById('bootBar'), go = () => { if (!document.getElementById('boot') || !bar) return; bar.style.width = Math.min(97, 4 + document.scripts.length / 7) + '%'; setTimeout(go, 60); }; go(); })();
+</script>
 <script src="js/core.js"></script>
 <script src="js/outfits.js"></script>
 <script src="js/outfits-worlds.js"></script>
@@ -644,6 +658,10 @@
 <script src="js/levels/world16/candy-kit.js"></script>
 <script src="js/levels/world17/jungle-kit.js"></script>
 <script src="js/levels/world18/pirate-kit.js"></script>
+<script src="js/levels/world4/paint-the-floor-paint.js"></script>
+<script src="js/levels/world4/paint-the-floor-shows.js"></script>
+<script src="js/levels/world4/paint-the-floor-places.js"></script>
+<script src="js/levels/world4/paint-the-floor-places2.js"></script>
 <script src="js/hero.js"></script>
 <script src="js/lumen.js"></script>
 <!-- scenery kits of Worlds 26-28 (backdrops, ground looks, painters): after the shared kits they build on -->
@@ -710,6 +728,7 @@
 <script src="js/previews/world2.js"></script>
 <script src="js/previews/world3.js"></script>
 <script src="js/previews/world4.js"></script>
+<script src="js/previews/world4-paint.js"></script>
 <script src="js/previews/world5.js"></script>
 <script src="js/previews/world6.js"></script>
 <script src="js/previews/world7.js"></script>
@@ -764,9 +783,11 @@
 <script src="js/levels/world35/wiz-art.js"></script>
 <script src="js/levels/world35/art-broom.js"></script>
 <script src="js/levels/world35/art-duel.js"></script>
+<script src="js/levels/world35/art-frostflame.js"></script>
 <script src="js/levels/world35/art-lift.js"></script>
 <script src="js/levels/world35/art-glow.js"></script>
 <script src="js/levels/world35/art-beast.js"></script>
+<script src="js/levels/world35/art-size.js"></script>
 <script src="js/title-scene.js"></script>
 <script src="js/home.js"></script>
 <script src="js/settings.js"></script>
