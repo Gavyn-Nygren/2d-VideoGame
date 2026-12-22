@@ -139,7 +139,7 @@ MODES.lava = {
     st.startY = S.floorR * T + cfg.startGap; st.capY = S.topR * T + cfg.capGap; st.lavaY = first ? st.startY : Math.max(st.lavaY, st.startY); st.beatT = 0; st.ouchTimes = []; st.rockT = 5; st.rocks = [];
     st.near = [999, 999]; for (const p of G.players) { st.best[p.id] = p.y + p.h; st.sinceUp[p.id] = 0; }
     if (cfg.chase && !first) { Sfx.play('lavaRumble'); rumble(0, 0.6, 0.6, 600); rumble(1, 0.6, 0.6, 600); if (!reduceMotion) G.shake = Math.max(G.shake, 0.5); }
-    const f = Cam.cfg; if (f) { f.zoom = cfg.chase ? 0.9 : 0.96; f.y = cfg.chase ? 0.5 : 0.54; }
+    const f = Cam.cfg; if (f) { f.zoom = cfg.chase ? 1.06 : 1.22; f.y = cfg.chase ? 0.5 : 0.54; }
     void M;
   },
 

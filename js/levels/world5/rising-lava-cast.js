@@ -183,6 +183,8 @@ Object.assign(MODES.lava, {
   drawTop() {
     const st = G.mst, M = MODES.lava, t = G.clock, ps = G.players, R = st.ride; if (!st.secs) return; if (R && R.mode === 'fly') { M.flyTop(R); return; }
     for (const m of st.masks) LAVA_CAST.fire(m);
+    // the lamps on their helmets: a warm pool of light round each of them
+    const pool = (R || st.lift ? 0.2 : 0.44) * (Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) < 110 ? 0.62 : 1); for (const p of ps) if (p.alive) Lumen.lamp(p.x + PW / 2 + 14 * (p.face || 1), p.y - 6, 250, '#ffb870', pool);
     // falling rocks: a mark where one comes down, then the rock with its smoke
     for (const q of st.rocks) { const k = clamp(q.t / st.cfg.rockWarn, 0, 1); ctx.strokeStyle = `rgba(255,90,50,${0.5 + 0.4 * Math.sin(t * 22)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(q.x, q.land - 2, 30 - 14 * k, 6 - 2 * k, 0, 0, 6.3); ctx.stroke(); ctx.fillStyle = `rgba(30,10,16,${0.45 * k})`; ctx.beginPath(); ctx.ellipse(q.x, q.land - 2, 16 * k, 3.4 * k, 0, 0, 6.3); ctx.fill(); if (q.y !== null) { for (let i = 5; i > 0; i--) { ctx.fillStyle = `rgba(${200 - i * 20},${110 - i * 10},${80},${0.42 - i * 0.07})`; circle(q.x + Math.sin(i + t * 8) * 4, q.y - i * 17, 6 + i * 2.6); ctx.fill(); } LAVA_CAST.rock(q.x, q.y, q.r, q.t * 6); Lumen.lamp(q.x, q.y, 110, '#ff8a3c', 0.8); } }
     for (const b of st.bits) LAVA_CAST.slab(b.q, b.x, b.y, b.a || 0.001);

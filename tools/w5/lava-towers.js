@@ -238,7 +238,7 @@ function writeMapFile() {
   out.push('];');
   out.push('');
   out.push("Object.assign(LEVELS.find(l => l.name === 'Rising Lava'), {");
-  out.push("  ownStep: true, big: true, noTiles: true, ownArt: '=ou', cam: { zoom: 0.96, min: 0.8, look: 0, pad: [40, 100], leash: false, y: 0.54 }, passPartners: true, recordName: 'Rising Lava 2',");
+  out.push("  ownStep: true, big: true, noTiles: true, ownArt: '=ou', cam: { zoom: 1.22, min: 0.8, look: 0, pad: [60, 96], leash: false, y: 0.54 }, passPartners: true, recordName: 'Rising Lava 2',");
   out.push("  theme: { scene: 'lava1', terrain: 'castle', grass: '#c9a274', grassDark: '#8a6548', stone: '#5b4148', stoneLight: '#7a5a58', stoneEdge: '#2b1d28' },");
   out.push("  scenes: ['lava1', 'lava2', 'lava3', 'lava4', 'lava5', 'lava6', 'lava7'],");
   out.push("  legend: { down: 'drop · hold: hop back', padDown: 'down drops, hold: back' },");

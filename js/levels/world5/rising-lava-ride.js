@@ -29,7 +29,7 @@ Object.assign(MODES.lava, {
     for (let k = 0; k < D.w; k++) st.tall[D.r][D.c + k] = '.';
     for (const p of G.players) { p.jumpBuf = 0; MODES.lava.nearDone(st, p.id); st.hints[p.id] = null; }
     Sfx.play('lavaRumble'); rumble(0, 0.7, 0.7, 900); rumble(1, 0.7, 0.7, 900);
-    const f = Cam.cfg; if (f) { f.zoom = 1; f.y = 0.6; }
+    const f = Cam.cfg; if (f) { f.zoom = 1.1; f.y = 0.6; }
   },
   // the top of the stone under x
   rideY(R, x) { return R.Y + Math.tan(R.a) * (x - R.X); },
