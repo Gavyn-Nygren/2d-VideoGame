@@ -49,7 +49,7 @@ function pw9Stage(v, name, cam, go, heroes) {
     let q = pw9Stages[name]; if (!q) { const def = LEVELS.find(l => l.name === name); G.level = { def, grid: def.map.map(r => r.split('')), cols: def.map[0].length, rows: def.map.length, sw: {}, plates: [] }; for (const k of kits) k.list = []; G.mst = {}; M.setup(G.mst, G.level); q = pw9Stages[name] = { L: G.level, st: G.mst, lists: kits.map(k => k.list) }; }
     G.level = q.L; G.mst = q.st; kits.forEach((k, i) => { k.list = q.lists[i]; }); go(q.st);
     Object.assign(Cam, { on: true, z: cam.z, x: cam.x - W / cam.z / 2, y: cam.y - H / cam.z / 2, cx: cam.x, cy: cam.y, _art: 1, cfg: Object.assign({}, q.L.def.cam) });
-    c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); M.back(); M.draw(); heroes(q.st); c.save(); M.drawTop(); c.restore(); c.restore();
+    c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); if (M.back) M.back(); M.draw(); heroes(q.st); c.save(); M.drawTop(); c.restore(); c.restore();
   } finally { kits.forEach((k, i) => { k.list = old[i]; }); [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total] = keep; [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg] = cam0; } });
   c.restore();
 }
@@ -79,140 +79,22 @@ definePreview('Pompeii Escape', {
 });
 
 /* ---------- 9-2 San Francisco 1906 Quake ---------- */
-// a plank bridge balanced on its middle: centre cx, top y, half length hl, tilt th
-function pw9Plank(v, cx, y, hl, th) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(cx, y); ctx.rotate(th);
-  ctx.fillStyle = v.c.plankDark; v.rr(-hl, 0, 2 * hl, 7, 3); ctx.fill();
-  ctx.fillStyle = v.c.plank; v.rr(-hl, 0, 2 * hl, 5, 2.5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-hl + 3, 1, 2 * hl - 6, 1.2);
-  ctx.fillStyle = v.c.plankDark; ctx.fillRect(-hl * 0.33, 0, 1.5, 5); ctx.fillRect(hl * 0.33, 0, 1.5, 5);
-  ctx.restore();
-}
-// a crack in the street: a dark jagged hole from x0 to x1, y0 down to y1
-function pw9Crack(v, x0, x1, y0, y1) {
-  const ctx = v.ctx, n = 4;
-  ctx.beginPath(); ctx.moveTo(x0, y0);
-  for (let i = 1; i <= n; i++) ctx.lineTo(x0 + (i % 2 ? 6 : 1) + i * 2, y0 + (y1 - y0) * i / n);
-  for (let i = n; i >= 1; i--) ctx.lineTo(x1 - (i % 2 ? 5 : 1) - i * 2, y0 + (y1 - y0) * i / n);
-  ctx.lineTo(x1, y0); ctx.closePath();
-  ctx.fillStyle = pw9Grad(v, y0, y1 + 10, ['#4a3550', '#1c1a36']); ctx.fill();
-  ctx.strokeStyle = '#5e3d28'; ctx.lineWidth = 2; ctx.stroke();
-}
-// the balance gauge over a holder: keep the ball (b -1..1) in the green
-function pw9Gauge(v, x, y, b, a) {
-  if (a <= 0) return;
-  const ctx = v.ctx, hw = 30, h = 10;
-  ctx.save(); ctx.globalAlpha *= a;
-  ctx.fillStyle = 'rgba(28,26,54,0.85)'; v.rr(x - hw - 5, y - h / 2 - 4, 2 * hw + 10, h + 8, (h + 8) / 2); ctx.fill();
-  ctx.save(); v.rr(x - hw, y - h / 2, 2 * hw, h, h / 2); ctx.clip();
-  ctx.fillStyle = '#ff7a6b'; ctx.fillRect(x - hw, y - h / 2, 2 * hw, h);
-  ctx.fillStyle = '#ffd36b'; ctx.fillRect(x - hw * 0.7, y - h / 2, hw * 1.4, h);
-  ctx.fillStyle = '#7ee0a0'; ctx.fillRect(x - hw * 0.35, y - h / 2, hw * 0.7, h);
-  ctx.restore();
-  const bx = x + v.clamp(b, -1, 1) * (hw - h / 2);
-  ctx.fillStyle = '#fff'; v.circle(bx, y, h / 2 + 1.2); ctx.fill();
-  ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.restore();
-}
-// Bo cranks the winch to hold Pip's plank, Pip tiptoes over through a rumble, then Pip props up Bo's plank
+// three pieces: the street breaks under them, the hotel goes over with both on top, the quilt on the cable car
 definePreview('San Francisco 1906 Quake', {
-  blurb: 'Hold the wobbly bridge steady so your partner can cross the crack.',
-  loop: 7.5, still: 2.05,
-  draw(v, t) { pw9Loop(v, t / 7.5, k => this.scene(v, k, k * 7.5)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, up = 74, band = 96, lo = 146, W = v.W;
-    const rum = v.seg(k, 0.2, 0.23) * (1 - v.seg(k, 0.3, 0.33)), rum2 = 0.55 * v.seg(k, 0.66, 0.68) * (1 - v.seg(k, 0.72, 0.75));
-    const quake = Math.max(rum, rum2), shake = Math.sin(t * 55) * 2.2 * quake;
-    // sky and far hills
-    ctx.fillStyle = pw9Grad(v, 0, v.H, ['#86cdf0', '#ffe6c8']); ctx.fillRect(0, 0, W, v.H);
-    ctx.fillStyle = '#b8c9e8'; ctx.beginPath(); ctx.moveTo(0, 60); ctx.quadraticCurveTo(90, 18, 190, 42); ctx.quadraticCurveTo(260, 26, 320, 40); ctx.lineTo(320, 80); ctx.lineTo(0, 80); ctx.fill();
-    ctx.save(); ctx.translate(shake, 0);
-    // painted-lady houses along the upper street
-    const HS = [['#f7b8c8', '#d97f98', '#8f5a8c'], ['#bfe6cf', '#7fbf9c', '#4f7f8f'], ['#ffe39a', '#e0b453', '#b06a4a'], ['#c9d8ff', '#8ea6e6', '#5d5a9a'], ['#ffd0a8', '#e09a68', '#9a5a46']];
-    for (let i = 0; i < 5; i++) {
-      const [face, trim, roofC] = HS[i], x = -6 + i * 68, w = 62, top = 34 + (i % 2) * 6, sw = Math.sin(t * 40 + i) * quake * 0.03;
-      ctx.save(); ctx.translate(x + w / 2, up); ctx.rotate(sw); ctx.translate(-x - w / 2, -up);
-      ctx.fillStyle = roofC; ctx.beginPath(); ctx.moveTo(x - 3, top + 1); ctx.lineTo(x + w / 2, top - 15); ctx.lineTo(x + w + 3, top + 1); ctx.fill();
-      ctx.fillStyle = face; ctx.fillRect(x, top, w, up - top);
-      ctx.fillStyle = trim; ctx.fillRect(x, top, w, 3); ctx.fillRect(x, top, 3, up - top); ctx.fillRect(x + w - 3, top, 3, up - top);
-      ctx.fillStyle = '#fff6e6'; v.rr(x + 9, top + 8, 16, 18, 3); ctx.fill(); v.rr(x + w - 25, top + 8, 16, 18, 3); ctx.fill();
-      ctx.fillStyle = '#9fd3ef'; v.rr(x + 11, top + 10, 12, 14, 2); ctx.fill(); v.rr(x + w - 23, top + 10, 12, 14, 2); ctx.fill();
-      ctx.fillStyle = '#fff6e6'; v.circle(x + w / 2, top - 4, 4); ctx.fill();
-      ctx.restore();
+  blurb: 'The street breaks, the hotel tips over, and the cable car won’t stop. Catch everyone!',
+  loop: 9, still: 7.3,
+  draw(v, t) {
+    const n = Math.min(2, Math.floor(t / 3)), u = t - n * 3, M = MODES.quake, name = 'San Francisco 1906 Quake', H = SFQ.hotel;
+    // both run at x with a hop over every crack; y comes from the slabs
+    if (n === 0) {
+      const at = (st, x) => { const q = st.slabs.find(z => x >= z.x0 - 4 && x <= z.x1 + 4), e = st.slabs.find(z => Math.abs(z.x1 - x) < 62 || Math.abs(z.x0 - x) < 62), k = e ? 1 - Math.min(Math.abs(e.x1 - x), Math.abs(e.x0 - x)) / 62 : 0; return { y: (q ? M.top(q, clamp(x, q.x0, q.x1)) : sfqHill(x) + 6) - Math.sin(k * 1.57) * 52, air: k > 0.05 }; };
+      const X = 1180 + u * 230; pw9Stage(v, name, { x: X + 60, y: sfqHill(X) - 70, z: 1.25 }, st => { Object.assign(st, { T: t, quake: 9, shake: 1, tear: X - 330, fall: 0, sail: 0, blanket: 0 }); st.car.go = 0; for (const q of st.slabs) { const b = q.i % 2 ? 1 : -1, s = Math.max(0, st.tear - q.x1) / 230; Object.assign(q, { ph: 'broken', dy: ((q.i * 7) % 5 - 2) * 11 + s * s * 420, da: b * 0.05 + Math.sin(t * 5 + q.i) * 0.02 + s * b * 0.3 }); } M.place(st, 0); st.h.forEach(h => { h.out = 1; }); }, st => { for (const [id, d] of [[1, 64], [0, 0]]) { const x = X - d, a = at(st, x); v.hero(id, x, a.y, { s: SFQ.S, face: 1, vx: 230, air: a.air, vy: a.air ? -60 : 0, mood: 'scared' }); } });
+    } else if (n === 1) {
+      const a = 1.571 * Math.pow(clamp((u - 0.3) / 2, 0, 1), 2.2); pw9Stage(v, name, { x: SFQ.foot[0] + 40 + a * 90, y: 400, z: 0.56 }, st => { Object.assign(st, { T: t, quake: 40, shake: 0, fall: 2, turn: a, down: a > 1.57 ? u - 2.3 : 0, face: 1, blanket: 0, tear: 3300 }); st.car.go = 0; M.place(st, 0); st.h.forEach(h => { h.out = 1; }); }, st => { for (const id of [1, 0]) { const w = a < 0.5 ? M.at(st, 60 + id * 46 - a * 90, SFQ.roof) : M.at(st, 0, SFQ.roof + 14 + (a - 0.5) * (60 + id * 50) + id * 34), j = a > 1.57 ? Math.abs(Math.sin(u * 9 + id)) * 22 : 0; v.hero(id, w[0], w[1] - j, { s: 1.5, face: a < 0.5 ? -1 : 1, vx: a > 0.02 && a < 1.5 ? -160 : 0, mood: a > 1.57 ? 'joy' : 'scared' }); } });
+    } else {
+      const x = 7480 + u * 330; pw9Stage(v, name, { x: x + 70, y: sfqHill2(x) - 130, z: 1.16 }, st => { Object.assign(st, { T: t, quake: 60, shake: 0, fall: 2, turn: 1.571, down: 5, blanket: 1, sat: ['lady', 'cop', 'kid', 'goat', 'granny'], sag: Math.max(0, 1 - Math.abs(u - 1.62) * 3) }); const c = st.car; Object.assign(c, { x, go: 3, ph: x / 15, fly: 0 }); for (let i = 0; i < 9; i++) M.place(st, 0.03); const S = c.seg; st.drops.forEach(q => { q.t = -1; q.done = q.x < x - 300 ? 1 : 0; }); const q = st.drops[6], k = u / 1.45; if (k < 1) { const X1 = (S.x0 + S.x1) / 2 + 30, Y1 = (S.y0 + S.y1) / 2 - 27; Object.assign(q, { t: Math.max(0.01, k * 1.35), done: 0, px: q.bx + (X1 - q.bx) * k, py: q.by + (Y1 - q.by) * k * k - Math.sin(k * 3.14) * 34 }); } else q.done = 1; st.h.forEach((h, i) => { const s = 180 + (i ? -52 : 52), f = s / 300; Object.assign(h, { out: 0, g: S, s, run: 0, hold: 0, push: 0, x: S.x0 + (S.x1 - S.x0) * f, y: S.y0 + (S.y1 - S.y0) * f, vy: 0 }); }); }, () => {});
     }
-    // the upper street: cobbles on top, earth below, a crack through it
-    ctx.fillStyle = '#a49fb9'; ctx.fillRect(0, up, W, 7);
-    ctx.fillStyle = '#8e88a8'; for (let x = 0; x < W; x += 11) { v.rr(x + 1, up + 1.5 + (x / 11 % 2), 9, 4, 2); ctx.fill(); }
-    ctx.fillStyle = '#6d6789'; ctx.fillRect(0, up + 7, W, 2);
-    ctx.fillStyle = pw9Grad(v, up + 9, band, ['#b0825a', '#8a5c3b']); ctx.fillRect(0, up + 9, W, band - up - 9);
-    ctx.fillStyle = '#5e3d28'; ctx.fillRect(0, band - 3, W, 3);
-    // the stone wall between the streets, with ivy
-    ctx.fillStyle = '#dcc7a2'; ctx.fillRect(0, band, W, lo - band);
-    ctx.strokeStyle = '#c3aa82'; ctx.lineWidth = 1.2;
-    for (let y = band, r = 0; y < lo; y += 12, r++) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      for (let x = (r % 2) * 14; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 12); ctx.stroke(); }
-    }
-    ctx.fillStyle = 'rgba(40,30,60,0.22)'; ctx.fillRect(0, band, W, 6);
-    for (const ix of [30, 290]) for (let j = 0; j < 4; j++) v.fillCircle(ix + (j % 2) * 7 - 3, band + 6 + j * 7, 5.5, j % 2 ? '#6fbf73' : '#5aa862');
-    pw9Crack(v, 196, 250, up, band + 16);
-    // the lower street, with its own crack
-    ctx.fillStyle = '#a49fb9'; ctx.fillRect(0, lo, W, 7);
-    ctx.fillStyle = '#8e88a8'; for (let x = 5; x < W; x += 11) { v.rr(x + 1, lo + 1.5 + ((x - 5) / 11 % 2), 9, 4, 2); ctx.fill(); }
-    ctx.fillStyle = '#6d6789'; ctx.fillRect(0, lo + 7, W, 2);
-    ctx.fillStyle = pw9Grad(v, lo + 9, v.H, ['#9c6e48', '#6f4a30']); ctx.fillRect(0, lo + 9, W, v.H - lo - 9);
-    pw9Crack(v, 92, 148, lo, v.H + 4);
-    // who is where: Pip tiptoes over the lower plank, walks to the prop jack; Bo leaves the winch and crosses the upper plank
-    const tip = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.24), 2.5) : 0), walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.3), 4) : 0);
-    const pipX = k < 0.42 ? v.lerp(64, 174, v.seg(k, 0.12, 0.4)) : v.lerp(174, 223, v.ease.inOut(v.seg(k, 0.42, 0.5)));
-    const boX = k < 0.42 ? 108 : k < 0.58 ? v.lerp(108, 180, v.ease.inOut(v.seg(k, 0.42, 0.52))) : v.lerp(180, 270, v.seg(k, 0.58, 0.8));
-    // plank 1 (lower street, worked by Bo's winch) and plank 2 (upper street, propped by Pip's jack)
-    const on1 = Math.abs(pipX - 120) < 36 && k < 0.42, on2 = Math.abs(boX - 223) < 36 && k > 0.56;
-    const b1 = v.clamp((on1 ? (pipX - 120) / 34 * 0.25 : 0) + 0.85 * rum * Math.sin((k - 0.2) * 48), -0.9, 0.9);
-    const b2 = v.clamp((on2 ? (boX - 223) / 34 * 0.25 : 0) + 0.85 * rum2 * Math.sin((k - 0.66) * 60), -0.9, 0.9);
-    const up1 = v.ease.inOut(v.seg(k, 0.04, 0.11)), up2 = v.ease.inOut(v.seg(k, 0.51, 0.57));
-    const p1y = lo - 1 + 10 * (1 - up1), p1th = 0.24 * (1 - up1) + b1 * 0.12;
-    const p2y = up - 1 + 10 * (1 - up2), p2th = -0.24 * (1 - up2) + b2 * 0.12;
-    // the winch on the upper street and its rope down to plank 1
-    const wx = 128, ang = t * (k > 0.04 && k < 0.42 ? 1.5 : 0) + b1 * 2;
-    for (const [c, w] of [[v.c.ropeDark, 3.5], [v.c.rope, 1.8]]) v.line(wx, band + 7, 120, p1y - 2, c, w);
-    v.fillCircle(wx, band + 7, 4.5, '#8e88a8'); v.fillCircle(wx, band + 7, 1.6, '#3b3550');
-    ctx.fillStyle = v.c.bo; ctx.beginPath(); ctx.ellipse(wx - 12, up + 1.5, 13, 3, 0, 0, Math.PI * 2); ctx.fill();
-    v.line(wx - 9, up, wx - 3, up - 18, '#6b4630', 3.5); v.line(wx + 9, up, wx + 3, up - 18, '#6b4630', 3.5);
-    ctx.fillStyle = '#8a5833'; v.rr(wx - 8, up - 25, 16, 9, 3.5); ctx.fill();
-    ctx.fillStyle = v.c.rope; for (let q = -5; q <= 5; q += 4) ctx.fillRect(wx + q - 0.8, up - 24, 1.6, 7);
-    const kx = wx + Math.cos(ang) * 9, ky = up - 20.5 + Math.sin(ang) * 9;
-    v.line(wx, up - 20.5, kx, ky, '#3b3550', 2.2); v.fillCircle(kx, ky, 2.6, v.c.gold);
-    // the jack on the lower street and its prop pole up to plank 2
-    const jx = 223;
-    ctx.fillStyle = v.c.pip; ctx.beginPath(); ctx.ellipse(jx, lo + 1.5, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#8a5833'; ctx.fillRect(jx - 3.5, p2y + 6, 7, lo - 6 - p2y - 6);
-    ctx.fillStyle = '#b57a4a'; ctx.fillRect(jx - 1.8, p2y + 6, 3, lo - 6 - p2y - 6);
-    ctx.fillStyle = '#5d5872'; ctx.fillRect(jx - 7, p2y + 5, 14, 3); ctx.fillRect(jx - 4.5, 112, 9, 3);
-    v.rr(jx - 11, lo - 6, 22, 6, 2); ctx.fill();
-    pw9Plank(v, 120, p1y, 34, p1th);
-    pw9Plank(v, jx, p2y, 34, p2th);
-    // bolts once a plank has been crossed
-    if (k > 0.4) for (const x of [88, 152]) v.fillCircle(x, lo + 2, 2.4, '#5d5872');
-    if (k > 0.8) for (const x of [191, 255]) v.fillCircle(x, up + 2, 2.4, '#5d5872');
-    v.sparkle(152, lo - 4, v.seg(k, 0.4, 0.48), '#fff', 9);
-    v.sparkle(255, up - 4, v.seg(k, 0.8, 0.88), '#fff', 9);
-    // the heroes: feet on the plank while on it
-    const surf = (cx, y, th, x) => y + (x - cx) * Math.tan(th);
-    const pipY = (on1 ? surf(120, p1y, p1th, pipX) : lo) + (k < 0.42 ? tip(0.12, 0.4) : walk(0.42, 0.5));
-    const boY = (on2 ? surf(jx, p2y, p2th, boX) : up) + (k < 0.58 ? walk(0.42, 0.52) : tip(0.58, 0.8));
-    const happy = k > 0.82, hold1 = k > 0.04 && k < 0.42, hold2 = k > 0.51 && k < 0.82;
-    if (hold1) { v.line(boX + 6, up - 12, kx, ky, v.c.boDark, 5.5); v.line(boX + 6, up - 12, kx, ky, v.c.bo, 3); }
-    v.hero(1, boX, boY, { face: 1, sq: hold1 ? 0.08 : 0, mood: happy ? 'joy' : hold1 && rum > 0.2 ? 'grit' : rum2 > 0.2 && on2 ? 'wow' : 'happy' });
-    v.hero(0, pipX, pipY, { face: 1, sq: hold2 ? 0.1 : 0, mood: happy ? 'joy' : on1 && rum > 0.2 ? 'wow' : hold2 && rum2 > 0.2 ? 'grit' : 'happy' });
-    ctx.restore();
-    pw9Gauge(v, boX, up - 38, b1, v.seg(k, 0.05, 0.1) * (1 - v.seg(k, 0.4, 0.44)));
-    pw9Gauge(v, jx, lo - 38, b2, v.seg(k, 0.52, 0.56) * (1 - v.seg(k, 0.8, 0.84)));
-    if (quake > 0.05) { ctx.save(); ctx.globalAlpha *= Math.min(1, quake * 2); v.label('RUMBLE!', 160 + Math.sin(t * 40) * 2, 14, 15, '#ffd36b'); ctx.restore(); }
-    if (k > 0.41 && k < 0.5) v.bubble('Phew!', pipX, lo - 28);
-    v.confetti(160, 70, v.seg(k, 0.82, 0.99));
-    v.star(160, 40, 9 * v.ease.back(v.seg(k, 0.82, 0.88)) * (k < 0.99 ? 1 : 0));
+    pw9Cut(v, u, 3);
   },
 });
 
