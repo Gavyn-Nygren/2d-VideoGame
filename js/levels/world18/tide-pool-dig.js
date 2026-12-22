@@ -276,7 +276,8 @@ MODES.tidedig = {
     const ps = G.players, W0 = st.wave, P0 = st.pit, gy = TIDE.gy; W0.t -= dt; W0.foam = Math.max(0, W0.foam - dt * 0.8);
     // the first hole: every wave runs into it
     if (st.at === 0) {
-      if (W0.t <= 0) { W0.t = 5.2; W0.foam = 1; Sfx.play('tpWave'); if (P0.floor > 20 && !st.chest) { P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + 26); FX.splash(15.4 * T, gy, 0.8); } } if (P0.floor > 20 && !st.chest) P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + dt * (9 + 8 * (P0.floor - 20)));
+      if (P0.floor > 20) P0.t = (P0.t || 0) + dt; const ease = clamp(1 - ((P0.t || 0) - 16) / 26, 0.22, 1); // the tide goes out: a slow bucket gets there too
+      if (W0.t <= 0) { W0.t = 5.2; W0.foam = 1; Sfx.play('tpWave'); if (P0.floor > 20 && !st.chest) { P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + 26 * ease); FX.splash(15.4 * T, gy, 0.8); } } if (P0.floor > 20 && !st.chest) P0.d = Math.min((P0.floor - 20) * T - 6, P0.d + dt * ease * (9 + 8 * (P0.floor - 20)));
       let left = 0; for (let x = 15; x < 18; x++) for (let y = 20; y < 23; y++) if (tile(x, y) === '%') left++; if (left <= 1 && !st.chest) { for (let x = 15; x < 18; x++) for (let y = 20; y < 23; y++) G.level.grid[y][x] = '.'; P0.floor = 23; st.chest = { x: 16.5 * T, y: 23 * T, t: 0, open: 0 }; Sfx.play('tpWin'); FX.word('TREASURE!', 16.5 * T, 17 * T, '#ffd447', 30); }
       const q = st.chest; if (q && !q.held) { q.t += dt; const u = Math.min(1, q.t / 0.7); q.y = 23 * T - u * 5.4 * T + Math.sin(u * 3.14) * -26; P0.d = Math.min(3 * T - 8, P0.d + dt * 60); if (q.t > 1.3) { q.held = true; const k = st.k; k.s = 'steal'; k.t = 0; Sfx.play('tpSlam'); fxShake(0.4); Cam.show(12 * T, 9 * T, 18 * T, 13 * T, 2.6); } }
     } else if (P0.floor && st.at > 0) P0.d = Math.max(P0.d, 3 * T - 8);

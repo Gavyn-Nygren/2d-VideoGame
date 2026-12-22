@@ -17,7 +17,8 @@
   // everything ahead that could be hit: { ds: px ahead now, l, w: half its width, vs: how fast it comes towards us }
   function hazards(m, c) {
     const L = [], near = 420, fast = Math.max(60, Math.abs(c.v));
-    for (const v of m.cars) if (v.on && !v.gone) { if (v.cross) { const q = tripAt(v.cross.s), ds = v.cross.s - c.s; if (ds > -30 && ds < 260) { const t = ds / fast, y = v.u + v.v * t; if (Math.abs(y) < 150) L.push({ ds, l: 0, w: 200, vs: 0, cross: 1 }); } continue; } const ds = v.s - c.s; if (ds > -50 && ds < near + 200) L.push({ ds, l: v.l, w: 34 + (v.long ? 4 : 0), vs: v.dir < 0 ? v.v : -v.v, len: v.long ? 62 : 32 }); }
+    for (const v of m.cars) if (v.on && !v.gone) { if (v.cross) { const q = tripAt(v.cross.s), ds = v.cross.s - c.s; if (ds > -30 && ds < 260 && !(ds < 74 && v.v < 25)) { // (on the crossroads already and they wait for us: go)
+      const t = ds / fast, y = v.u + v.v * t; if (Math.abs(y) < 150) L.push({ ds, l: 0, w: 200, vs: 0, cross: 1 }); } continue; } const ds = v.s - c.s; if (ds > -50 && ds < near + 200) L.push({ ds, l: v.l, w: 34 + (v.long ? 4 : 0), vs: v.dir < 0 ? v.v : -v.v, len: v.long ? 62 : 32 }); }
     for (const b of m.mobs) if (b.go && !b.done && Math.abs(b.s - c.s) < near) for (const a of b.list) if (a.x !== undefined && Math.abs(a.l) < 130) { const t = Math.max(0, (b.s + a.ds - c.s) / fast); L.push({ ds: b.s + a.ds - c.s, l: a.l - b.side * b.v * Math.min(t, 1.2) * (b.run > 0 ? 3.4 : 1), w: 28, vs: 0, mob: 1 }); }
     for (const r of m.rocks) if (r.t >= 0 && !r.gone) { const n = tripAt(r.s), ds = r.s - c.s, t = Math.max(0, ds / fast); if (ds > -30 && ds < near) L.push({ ds, l: (r.y + r.v * t - n.y) * Math.sign(Math.cos(n.a)), w: 48, vs: 0, rock: 1 }); }
     for (const b of m.bales) if (!b.gone) L.push({ ds: b.s - c.s, l: b.l, w: 32, vs: b.v });
@@ -48,6 +49,7 @@
     const F = m.ferry, H = hazards(m, c), nose = wrap(c.a - tripAt(c.s + 30).a), human = !info.partnerCpu; let vT = 236;
     // the deck: roll back to its middle
     if (F.state === 'sail') { const dy = c.y - F.y, want = clamp(-dy * 1.6 - F.pitch * 0.25, -70, 70) * Math.sign(Math.sin(c.a) || 1); if (Math.abs(dy) < 16 && Math.abs(c.v) < 9) { out.down = true; if (Math.abs(F.pitch) > 40) out.up = false; } else if (c.v < want - 7) out.up = true; else if (c.v > want + 7) out.down = true; if (c.v < 1 && out.down && want > -8) out.down = Math.abs(c.v) < 1 ? true : out.down; return; }
+    if (F.state === 'wait' && c.y > F.y + 90 && c.s > S('pier') && c.sink <= 0) { out.down = true; return; } // too far: back onto the deck
     // bends
     for (let d = 40; d < 60 + Math.abs(c.v) * 1.1; d += 30) { const k = Math.abs(tripAt(c.s + d).k); if (k > 0.0025) vT = Math.min(vT, Math.max(120, 1.5 / k)); }
     // what is in front of the nose

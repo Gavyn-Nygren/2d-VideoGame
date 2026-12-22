@@ -206,6 +206,8 @@ function tripDrive(st, dt, steer, gas, brake) {
   c.wheel = approach(c.wheel, wheelT, dt * 5);
   // the tyres hold, but not at once: at speed the tail swings out
   const dva = tripWrap(c.a - c.va), grip = (c.boost > 0 ? 5 : TRIP.grip) * (Math.abs(v) > 260 ? 0.62 : 1) * (Math.abs(v) < 60 ? 3 : 1); if (c.spin <= 0) c.va = tripWrap(c.va + dva * Math.min(1, dt * grip)); c.slip = dva;
+  // turned round against a wall it rolls backwards; without this it slid on, tail first, with the gas down
+  if (c.spin <= 0 && Math.cos(c.va - c.a) < -0.1) { c.va = tripWrap(c.va + Math.PI); c.v = v = -v; }
   c.x += Math.cos(c.va) * v * dt; c.y += Math.sin(c.va) * v * dt;
   if (deck) c.x += st.ferry.roll * 0.35 * dt;
   tripHold(st, dt); tripFx(st, dt, gas, brake, onRoad);
@@ -230,7 +232,7 @@ function tripHold(st, dt) {
   // the first and last metre of the road
   if (n.s < 40) { c.x += Math.cos(n.a) * (40 - n.s); c.y += Math.sin(n.a) * (40 - n.s); if (c.v < 0) c.v = 0; } const e = TP.end - 60; if (n.s > e) { c.x -= Math.cos(n.a) * (n.s - e); c.y -= Math.sin(n.a) * (n.s - e); if (c.v > 0) c.v = 0; }
   c.i = n.i; c.s = n.s; c.l = n.l; c.ra = n.a;
-  if (F.state === 'sail') { const d = c.y - F.y; if (Math.abs(d) > TRIP.deck.h + 6) tripSplash(st); }
+  if (F.state === 'sail' && Math.abs(c.y - F.y) > TRIP.deck.h + 6 || F.state === 'wait' && c.s < tripS('ferryOut') && c.y - F.y > TRIP.deck.h + 6 && c.s > tripS('pier')) tripSplash(st); // (waiting: only over its far end)
 }
 function tripSplash(st) {
   const c = st.car; c.sink = 1e-6; c.v = 0; c.boost = 0; c.air = 0; G.falls++; FX.splash(c.x, c.y, 2.2, '#cdefff'); FX.ring(c.x, c.y, 90, '#e6f7ff', 5, 0.6); Sfx.play('splash'); fxShake(0.3); hitStop(0.05); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); tripWord(st, 'SPLASH!', '#c4f0ff', 26);
@@ -238,6 +240,7 @@ function tripSplash(st) {
 function tripBack(st) {
   const F = st.ferry; let q;
   if (F.state === 'sail') { q = tripCar(tripNear(TP.X[st.car.i], F.y, st.car.i).s); q.x = 8430; q.y = F.y - 20; q.a = q.va = Math.PI / 2; }
+  else if (F.state === 'wait') q = tripCar(tripS('pier', -40), 0);
   else { q = tripCar(tripS('bridge', -560), 26); st.fuel = 1; st.bridgeTries++; }
   Object.assign(st.car, q); const n = tripNear(st.car.x, st.car.y, null); if (F.state !== 'sail') { st.car.i = n.i; } else { const m = tripNear(8430, F.y - 20, Math.round((tripS('ferryIn') + F.y - 2420) / TRIP.ds)); st.car.i = m.i; st.car.s = m.s; st.car.l = m.l; }
   FX.smoke(st.car.x, st.car.y, 10, 'rgba(255,255,255,0.8)', 12); Sfx.play('pop');
@@ -306,7 +309,7 @@ function tripPlace(st, dt) {
   if (st.brk === 'ok' && !st.fixed && c.s > tripS('snap', 60)) { st.brk = 'gone'; hitStop(0.12); Sfx.play('tripSnap'); fxShake(0.35); FX.shards(c.x, c.y, 14, ['#c9ced8', '#8b93a3', '#ffd76a'], 340); FX.word('SNAP!', c.x, c.y - 50, '#ff7f6a', 34); rumble(1, 1, 0.6, 400); }
   st.sand = c.s > tripS('harbor', -40) && c.s < tripS('harbor', 230) && st.brk === 'gone' ? 1 : 0;
   if (st.brk === 'gone' && c.s > tripS('harbor', 205)) { st.brk = 'ok'; st.fixed = true; c.v = Math.min(c.v, 120); Sfx.play('carParked'); tripWord(st, 'Brakes fixed!', '#9be08a', 26); FX.sparks(c.x, c.y - 6, 26, '#ffe08a'); }
-  if (F.state === 'wait' && Math.abs(c.y - F.y) < TRIP.deck.h - 78 && Math.abs(c.v) < 14) { F.hold += dt; if (F.hold > 0.35) { F.state = 'sail'; F.t = 0; F.y0 = F.y; Sfx.play('tripShip'); HUD.say('Rough sea! Keep the car on the deck', 3.4); } }
+  if (F.state === 'wait' && Math.abs(c.y - F.y) < TRIP.deck.h - 48 && Math.abs(c.v) < 14) { F.hold += dt; if (F.hold > 0.35) { F.state = 'sail'; F.t = 0; F.y0 = F.y; Sfx.play('tripShip'); HUD.say('Rough sea! Keep the car on the deck', 3.4); } }
   const b0 = tripS('bridge'); if (!st.bell && c.s > b0 - 900) { st.bell = true; st.bridgeT = 0; HUD.chapter('The bridge is opening!', 'Turbo!'); Sfx.play('carBell'); Cam.show(5310 - 520, 3560 - 290, 1040, 580, 1.2); }
   const ramp = c.s - b0; c.z = st.landed ? (c.s < b0 + TRIP.gap ? tripLeafZ(st, b0 + TRIP.gap - c.s) : 0) : ramp > 0 ? tripLeafZ(st, ramp) : 0;
   if (!st.landed && ramp > tripLeafW(st)) tripLaunch(st);
@@ -343,7 +346,7 @@ function tripWorld(st, dt) {
   // red and green
   for (const L of st.lights) {
     if (Math.abs(L.s - c.s) > 900) continue; L.t += dt; const was = L.red, u = L.t % 10.4; L.red = u < 4.6; L.amber = u > 9.2; if (L.red && !was) L.n = 0;
-    if (L.red && (L.n || 0) < 3 && u > 0.7 + (L.n || 0) * 1.35) { L.n = (L.n || 0) + 1; const kind = ['bus', 'sedan', 'taxi'][L.n % 3], dir = L.n % 2 ? 1 : -1; st.cars.push({ kind, cross: L, dir, s: L.s, u: -430, v: 250, v0: 250, on: true, long: kind === 'bus' ? 1 : 0, l: 0, col: st.cars.length, pull: 0, x: 0, y: 0, a: 0 }); }
+    if (L.red && (L.n || 0) < 3 && u > 0.7 + (L.n || 0) * 1.35 && !st.cars.some(o => o.cross === L && !o.gone && o.v < 60)) { L.n = (L.n || 0) + 1; const kind = ['bus', 'sedan', 'taxi'][L.n % 3], dir = L.n % 2 ? 1 : -1; st.cars.push({ kind, cross: L, dir, s: L.s, u: -430, v: 250, v0: 250, on: true, long: kind === 'bus' ? 1 : 0, l: 0, col: st.cars.length, pull: 0, x: 0, y: 0, a: 0 }); }
   }
   for (const g of st.gates) g.a = approach(g.a, g.open ? 1 : 0, dt * 2.4);
   tripFerry(st, dt);
@@ -352,7 +355,9 @@ function tripWorld(st, dt) {
 function tripTraffic(st, v, dt) {
   const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt);
   if (v.cross) { // over the crossroads, never through the car
-    const q = tripAt(v.cross.s), x = q.x - v.dir * 28, near = Math.abs(c.x - x) < 46 && (c.y - (q.y + v.dir * v.u)) * v.dir > 0 && Math.abs(c.y - (q.y + v.dir * v.u)) < 96; v.v = approach(v.v, near || v.stop > 0 ? 0 : v.v0, dt * 640); v.u += v.v * dt; v.x = x; v.y = q.y + v.dir * v.u; v.a = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2; if (v.u > 460) v.gone = true; return;
+    const q = tripAt(v.cross.s), x = q.x - v.dir * 28, dx = Math.abs(c.x - x), dy = (c.y - (q.y + v.dir * v.u)) * v.dir, len = v.long ? 62 : 32;
+    // it waits for our car, unless it is past its nose already; the ones behind wait in a row
+    const near = dx < 46 && dy > 0 && dy < 96 && (dx < 34 || dy > len + 8) || st.cars.some(o => o !== v && o.cross === v.cross && !o.gone && o.dir === v.dir && o.u > v.u && o.u - v.u < len + (o.long ? 62 : 32) + 16 && o.v < 200); v.v = approach(v.v, near || v.stop > 0 ? 0 : v.v0, dt * 640); v.u += v.v * dt; v.x = x; v.y = q.y + v.dir * v.u; v.a = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2; if (v.u > 460) v.gone = true; return;
   }
   if (!v.on) { if (Math.abs(v.s - c.s) < v.wake) v.on = true; const q = tripPos(v.s, v.l); v.x = q.x; v.y = q.y; v.a = v.dir > 0 ? q.a : tripWrap(q.a + Math.PI); if (!v.on) return; }
   if (v.dir < 0 ? v.s < c.s - 760 : v.s < c.s - 900) { v.gone = true; return; }

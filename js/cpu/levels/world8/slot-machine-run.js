@@ -7,7 +7,8 @@
   const S = SLOT, cx = q => slotCx(q), feet = q => slotFeet(q), tap = p => !CPU.last[p.id].jump;
   // the way: ledges of firm ground (x0, x1, row) and the parts between them (numbers in st.parts)
   const WAY = [{ p: [28, 37, 22] }, { m: 0 }, { p: [43, 49, 22] }, { m: 1 }, { p: [55, 61, 19] }, { m: 2 }, { m: 3 }, { p: [72, 81, 19] }, { m: 5, up: 1 }, { m: 6, up: 1 }, { p: [92, 103, 6] }, { m: 7 }, { p: [113, 146, 9] }, { m: 13 }, { m: 14 }, { p: [166, 172, 5] }, { p: [172, 175, 8] }, { p: [175, 178, 11] }, { p: [178, 181, 14] }, { p: [181, 208, 17] }, { m: 16 }, { p: [214, 235, 17] }, { m: 19 }, { m: 20 }, { p: [246, 253, 15] }];
-  const node = (st, q, was) => { const m = q.onMover && q.onMover.part; if (m) { const i = WAY.findIndex(w => w.m === m.i); if (i >= 0) return i; } if (!q.grounded) return was; const x = cx(q) / T; const i = WAY.findIndex(w => w.p && x > w.p[0] - 0.5 && x < w.p[1] + 0.5 && Math.abs(feet(q) - w.p[2] * T) < 8); return i < 0 ? was : i; };
+  const node = (st, q, was) => { const m = q.onMover && q.onMover.part; if (m) { const i = WAY.findIndex(w => w.m === m.i); if (i >= 0) return i; } if (!q.grounded) return was; const x = cx(q) / T, o = G.players[1 - q.id], f = feet(q) + (Math.abs(feet(q) - o.y) < 5 && Math.abs(o.x - q.x) < 24 && !o.hide ? PH : 0); // (carried on the other one's head: where they stand)
+    const i = WAY.findIndex(w => w.p && x > w.p[0] - 0.5 && x < w.p[1] + 0.5 && Math.abs(f - w.p[2] * T) < 8); return i < 0 ? was : i; };
   // can a jump from here land on a ledge whose middle is x (half as wide as hw), top y, moving with vy?
   function reach(q, x, y, hw, vy, fx = cx(q), fy = feet(q)) { const d = Math.max(0, Math.abs(x - fx) - hw + 14), t = Math.max(0.36, d / 205 + 0.06), up = fy - (y + vy * t); return d < 126 && up < 660 * t - 1000 * t * t - 8 && up > -150; }
   const alive = q => !q.off && q.pic !== 'cherry', vyOf = q => q.vy || 0, near = 1e9;
@@ -24,7 +25,8 @@
     for (const q of ps) {
       if (!q.alive || q.hide) continue; const i = idx[q.id], w = WAY[i]; if (!w) continue; const x = cx(q);
       for (const m of st.parts) { if (m.who !== k || m.ride) continue; if ((m.type === 'crush' || m.type === 'gate') && x > m.x - 150 && x < m.x + 58 && feet(q) > m.y0 && feet(q) < m.y1 + 40) return true; if (m.type === 'belt' && x > m.x0 - 70 && x < m.x1 + 8 && Math.abs(feet(q) - m.y) < 60) return true; }
-      const n = WAY[i + 1], on = w.m !== undefined && q.onMover && st.parts[w.m], next = n && n.m !== undefined ? st.parts[n.m] : null;
+      const n = WAY[i + 1], on = w.m !== undefined && (q.onMover || w.up && Math.abs(x - st.parts[w.m].x) < 95) && st.parts[w.m], // (up the shaft: also while hopping)
+        next = n && n.m !== undefined ? st.parts[n.m] : null;
       if (on && on.who === k) { if (w.up) return true; if (n.p ? exitOk(q, n) : ledge(st, q, next, st.brk[next.who].on)) return true; }
       if (next && next.who === k && (w.p ? x > w.p[1] * T - 74 : !!q.onMover) && ledge(st, q, next, true)) return true;
     }
@@ -47,8 +49,10 @@
       // the three sevens
       if (j.state === 'spin') { const r = j.reels[k * 2], u = ((r.pos % S.jack.n) + S.jack.n) % S.jack.n, b = st.brk[k]; if (M.miss === undefined) M.miss = 0; if (r.on) { if (r.pic === 'seven') out.act = true; } else if (!b.hot && b.lin > 0.7 && j.t > 0.8 && (u > 4.74 || u < 0.2)) out.act = true; return out; }
       if (WAY[M.i].p && M.i === 19 && !st.flood) {
-        const B = st.ball; if (j.state === 'won') { cpuSteer(out, p, (196.6 + k * 1.6) * T, 8); return out; } if (o.x < 180 * T && !info.partnerCpu && x > 186 * T) return out; if (p.onMover === B) { cpuSteer(out, p, B.x + 24 + k * 24, 4); if (cpuFor(M, 'ball', true, dt) > 1.6 && o.onMover !== B) cpuSay(p, 'Jump on, it takes two!', 2.4); return out; } cpuFor(M, 'ball', false, dt);
-        if (!p.grounded) return air(p, B.x + 24 + k * 24, true); if (x < B.x - 34) { cpuSteer(out, p, B.x - 26, 5); return out; } cpuSteer(out, p, B.x + 24 + k * 24, 6); out.jump = tap(p) && p.grounded; return out;
+        const B = st.ball; if (j.state === 'won') { cpuSteer(out, p, (196.6 + k * 1.6) * T, 8); return out; } if (o.x < 180 * T && !info.partnerCpu && x > 186 * T) return out;
+        const seat = B.x + (o.onMover === B ? (cx(o) > B.x + 36 ? 13 : 59) : k ? 57 : 15); // (beside the other one, not on their head)
+        if (p.onMover === B) { cpuSteer(out, p, seat, 4); if (cpuFor(M, 'ball', true, dt) > 1.6 && o.onMover !== B) cpuSay(p, 'Jump on, it takes two!', 2.4); return out; } cpuFor(M, 'ball', false, dt);
+        if (!p.grounded) return air(p, seat, true); if (x < B.x - 34) { cpuSteer(out, p, B.x - 26, 5); return out; } cpuSteer(out, p, seat, 6); out.jump = tap(p) && p.grounded; return out;
       }
       const w = WAY[M.i], n = WAY[M.i + 1];
       if (!p.grounded) { const g = M.goal; if (!g) return done(air(p, x + 40, false)); const gx = g.l ? g.l.x + g.l.w / 2 + (g.l.vx || 0) * 0.1 : g.x; return done(air(p, gx, g.hold)); }
