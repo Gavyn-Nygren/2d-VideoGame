@@ -24,8 +24,8 @@
      race      Portal Race Home                           (versus inside the boss level; laps in different eras)
 
    FILES. This file is the CORE: the world and level entries, MODES.timethief, the TTH_PHASES registry (with a working
-   stub per phase), the Thief's drawing and poses, time portals, the stolen things (loot), soft fails, badges and job
-   swaps, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, phase changes (the portal
+   stub per phase), the Thief's drawing and poses, time portals, the stolen things (loot), soft fails, job badges,
+   news / hint / speech bubbles, per-role act labels, gold help, the idle wait, phase changes (the portal
    cutscene), checkpoints, the HUD, the ending, stats and the test hook. Each era lives in its own file and REPLACES
    its stub by assigning TTH_PHASES.<phase> = { ... }:
      js/levels/world30/tth-dino.js  tth-henge.js  tth-troy.js  tth-olympics.js  tth-vikings.js  tth-davinci.js
@@ -47,7 +47,7 @@
    era's two jobs as in js/controls.js: title, keys in Pip's keys, act word, howTo; the phase's jobKeys says who has
    which; the room card, the pause card and the top bar show them), map, theme
    (extra colours for C), look (a world index whose colours to use first), first (who takes job A first, 0 Pip / 1 Bo:
-   it alternates by era; swap jobs about halfway through your era so both players do both jobs).
+   it alternates by era, so over the whole chase both players get both kinds of job; no swaps inside an era).
    The default map is empty air with the two spawns on a floor two tiles thick at the bottom (TTH_FLOOR_MAP); an era
    that draws its own world can use TTH_EMPTY_MAP (spawns only, no tiles) and paint everything in drawBack.
    Map chars: parseLevel takes 1 2 a b c E k F * G T H J R L M O Q U V @ and w s X ^ = o u # before you see the grid.
@@ -96,7 +96,7 @@
                           keep the last ones. The cards and the top bar show each player only their own job's buttons.
      legend(st)        -> a setLegend object when the keys change with the job (read when the labels change).
      roles(st)         -> [pip badge, bo badge] ('Carry!', 'Clear!') or null: shown over heads at the phase start and
-                       on tthSwap(st).
+                       on tthNext(st).
      busy(st, p)       -> true while p is mid-teamwork (carried, on a ladder...): tthBonk never hits p then.
      present(st, p)    -> true while p is doing its job right without pressing anything (a lookout who stays up the
                        mast): it counts like a key press for the idle wait, so the Thief never "waits" for a person
@@ -124,7 +124,8 @@
                  tthKey(id, 'act'|'jump'|'down'|'up'|'left'|'right'|'move')  that player's own key / button / touch
                  name for hint texts (keyboard, controller or touch).   tthPop(st, x, y, text, col, size)  a pop word
                  (world coords).   tthWarn(st, id, s)   a red "!" over player id for s seconds.
-     Jobs        tthSwap(st)  "Swap jobs!" + the badges again + the new act words (your roles()/labels() decide them)
+     Jobs        tthNext(st)  the next stretch of your era begins: a chime and the job badges again (roles() / labels()).
+                 Everybody keeps one job for the whole era (Gavyn: no job swaps in the middle).
                  tthShowBadges(st, s)   tthActLabels(st) (refresh the act words now; the core also does it every tick)
      Gold help   tthHelp(st, text, { id, hint, life })  gold news + chime, kept in st.stats.help. Catch-up help is gold
                  and announced, never hidden: give it when a pair keeps failing the same spot (2-3 misses).
@@ -201,7 +202,7 @@ const TTH = {
   idleAfter: 15,               // s with no input from any person: the Thief waits (no hazards). (Not 10: jobs done
                                // right go 9-11 s without a key: the Olympics grabber, the race, the Viking lookout.)
   celebT: 1.6, leaveT: 4.4,    // calm after a big moment; the portal cutscene between eras
-  badgeT: 5, swapT: 2.2, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
+  badgeT: 5, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
   bonk: { vx: 230, vy: 300, stun: 0.7, slide: 0.3, safe: 1.4, popV: 320 },
   // the medal goals (MODES.timethief.medals): play time (s, idle waits not counted) and bumps (players' and the team's; race hits are no bumps).
   // PLACEHOLDER until the whole level is tuned with bots.
@@ -256,7 +257,7 @@ LEVELS.push(
     tip: 'Chase the Time Thief through history! Every era has two jobs, so work together.',
     act: { label: 'go' },
     map: TTH_FLOOR_MAP,
-    rooms: TTH_ORDER.map((phase, k) => ({ phase, title: TTH_ERAS[phase].title, ownStep: true, first: k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'go' }, map: TTH_FLOOR_MAP,
+    rooms: TTH_ORDER.map((phase, k) => ({ phase, title: TTH_ERAS[phase].title, ownStep: true, first: phase === 'finale' ? 1 : k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'go' }, map: TTH_FLOOR_MAP,
       tip: phase === 'race' ? 'Race to the portal on the right! First one there wins.' : 'Walk to the portal together to chase the Time Thief!' })),
   },
   // ----- END 30-1 The Time Thief -----
@@ -285,7 +286,7 @@ function tthHint(st, id, text, o = {}) {
 function tthPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
 function tthWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function tthShowBadges(st, t = TTH.badgeT) { st.badgeT = t; }
-function tthSwap(st) { st.swapT = TTH.swapT; st.badgeT = TTH.badgeT; Sfx.play('tthSwap'); tthActLabels(st); }
+function tthNext(st) { st.badgeT = TTH.badgeT; Sfx.play('tthNext'); tthActLabels(st); }
 function tthCelebrate(st, s = TTH.celebT) { st.celebT = Math.max(st.celebT, s); }
 // the ids people play (both, when the computer plays both: bot tests)
 function tthHumanIds() {
@@ -536,7 +537,7 @@ function tthStartPhase(st, L) {
   setOutfit(TTH_OUTFITS[st.phase] || null); // Pip and Bo dress for the era (js/outfits-worlds.js)
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 };
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.hints = [null, null]; st.pops = []; st.fly = null;
-  st.badgeT = 0; st.badgeArm = true; st.swapT = 0; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? TTH.arriveT : 0;
   st.thief = tthNewThief();
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
@@ -569,7 +570,6 @@ function tthTick(st, dt) {
   for (const q of st.pops) q.t += dt;
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
-  if (st.swapT > 0) st.swapT = Math.max(0, st.swapT - dt);
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
   tthThiefTick(st, dt);
   if (st.cut) { tthCutStep(st, dt); if (G.mst === st && st.cut && st.cut.kind === 'leave') tthCoastPhase(st, dt); return; }
@@ -640,7 +640,7 @@ function tthCutStep(st, dt) {
 function tthEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, fw: [], fwT: 0, line: o.say || null };
-  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.swapT = 0; st.warn = [0, 0]; st.fly = null;
+  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0]; st.fly = null;
   const c = st.thief, gy = TTH.endGround;
   Object.assign(c, { x: W / 2, y: gy, s: 1.05, face: 1, pose: 'cheer', mood: 'happy', baseMood: 'happy', moodT: 0, jet: false, item: null, hidden: false, alpha: 1, sayAt: null, look: null });
   G.players.forEach((p, k) => Object.assign(p, { alive: true, respawnT: 0, x: W / 2 + (k ? 170 : -170) - p.w / 2, y: gy - p.h, vx: 0, vy: 0, stun: 0, knockT: 0, grounded: true, face: k ? -1 : 1, sx: 1, sy: 1 }));
@@ -1035,7 +1035,6 @@ function tthDrawHeads(st, rightBox, newsBox) {
   };
   const placed = [], sb = tthSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
-  if (st.swapT > 0) { const fs = big ? 46 : 36; ctx.font = tthLilita(fs); const w = ctx.measureText('Swap jobs!').width * 1.1; placed.push([W / 2 - w / 2, 150 - fs * 0.65, w, fs * 1.3]); }
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
   const place = (x0, w, h, k) => {
     let y = k.top - h, under = false;
@@ -1134,17 +1133,13 @@ function tthHud(st) {
   }
   tthDrawTalk(st);
   tthDrawHeads(st, rightBox, tthTopBox(st));
-  if (st.swapT > 0 && G.introT <= 0) {
-    const k = 1 - st.swapT / TTH.swapT, a = clamp(st.swapT / 0.4, 0, 1);
-    ctx.save(); ctx.globalAlpha = a; bigText('Swap jobs!', W / 2, 150, big ? 46 : 36, C.gold, 0.8 + 0.25 * Math.min(1, k * 6)); ctx.restore();
-  }
   if (st.idle && !st.cut) { ctx.save(); ctx.globalAlpha = 0.85; bigText('The Time Thief is waiting...', W / 2, H - 40, big ? 26 : 18, '#f6d37a', 1); ctx.restore(); }
 }
 
 /* --- sounds --- */
 Sfx.extra.tthTalk = function () { for (let k = 0; k < 3; k++) this.tone(330 + Math.random() * 220, 0.05, 'square', 0.014, null, k * 0.06); };
 Sfx.extra.tthGold = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.tthSwap = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
+Sfx.extra.tthNext = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
 Sfx.extra.tthBonk = function (p) { this.tone(420 * p, 0.06, 'square', 0.05, 220 * p); this.tone(1400, 0.1, 'triangle', 0.03, 1800, 0.05); };
 Sfx.extra.tthPhase = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.09)); };
 Sfx.extra.tthGot = function () { [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.05, null, i * 0.08)); };

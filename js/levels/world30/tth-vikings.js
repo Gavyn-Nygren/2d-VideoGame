@@ -10,7 +10,7 @@
    st.cam stays 0, 0). The sea has 3 LANES (far, middle, near). Pip and Bo ride the ship: the era draws them itself
    (hide() is true) and keeps p.x / p.y on them for hints and bubbles.
 
-   THE TWO JOBS (room field `first` rows first; jobs swap at the two marker buoys, so both do both)
+   THE TWO JOBS (one each for the whole era; room field `first` says who rows)
      ROWER    sits at the oars. A drum beats (a drum sound, the drum on deck, and the beat track at the bottom left:
               notes slide into the ring). Press the ACTION on the beat: "Perfect!" (within 0.085 s) or "Good!" (0.19 s)
               is a strong stroke; off the beat is a weak splash that also uses up that beat, and a second press on the
@@ -31,12 +31,12 @@
                        then rains 4.6 s) and makes JET WAVES: he dips to the ship's lane, a "!" blinks there for
                        1.15 s, then a wave rolls down that lane (about 1.5 s more). Steer out of the lane or it is a
                        "Splash!" (team bump: lots of water, the ship slows).
-     buoy: a gust fills the sail and carries the ship for 2.6 s while the jobs swap ("Swap jobs!").
+     buoy: a gust fills the sail and carries the ship for 2.2 s, a breather.
      2 Iceberg Field   packs of iceberg rows in the fog (every row leaves one lane free, rows are 450+ px apart so a
                        lane change always fits). From the deck the fog shows 240 px ahead of the bow (about 1 s);
                        from the mast top 900 px. Hitting one is a "Crunch!": the berg crumbles, the ship bounces back
                        a little and takes on water. Rain clouds now and then.
-     buoy: swap again.
+     buoy: another gust.
      3 Serpent Strait  a friendly sea serpent lies across the lanes: each of its loops has a tall HOOP in one lane
                        (thread it: "Threaded!") and coils in the other two ("Boing!", the coil ducks, the ship bounces
                        back). The open lane moves one lane at a time. A jet wave between its passes, rain clouds.
@@ -91,7 +91,7 @@ const TTHVIK = {
   // the course (px of sea): stretch 1, then generated packs of iceberg rows and serpent passes
   len1: 6200, lead: 820, tail: 620, rowGap: [450, 490], packGap: [900, 1000], packs2: [2, 3, 4, 4], packs3: [3, 4, 4, 3],
   bergW: [62, 82], gateW: 46, jetGap: 550,
-  swapT: 2.6, gustV: 165, seatT: 0.7, watchMax: 45,
+  gustT: 2.2, gustV: 165, watchMax: 45,
   // the Thief's mischief per stretch: R rain cloud, J jet wave
   ev: [{ first: 5, every: 6.4, pat: 'RJRJJ' }, { first: 9, every: 14, pat: 'R' }, { first: 8, every: 12, pat: 'R' }],
   rain: { in: 1.0, on: 4.6, out: 0.8 },
@@ -186,14 +186,9 @@ function tthVikPt(ph, lx, ly) {
   const K = TTHVIK, c = Math.cos(ph.rot), s = Math.sin(ph.rot), dx = lx - K.len / 2;
   return { x: K.sternX + K.len / 2 + dx * c - ly * s, y: ph.sy + dx * s + ly * c };
 }
-// where each player is drawn (ship-local feet spot): the rower on the bench, the lookout on deck or up the mast,
-// and the hop to the bench while the jobs swap
+// where each player is drawn (ship-local feet spot): the rower on the bench, the lookout on deck or up the mast
 function tthVikSpot(ph, id) {
   const K = TTHVIK, L = ph.L;
-  if (ph.seat && ph.seat.id === id) {
-    const k = tthVikEase(clamp(ph.seat.t, 0, 1));
-    return { x: ph.seat.x0 + (K.benchX - ph.seat.x0) * k, y: ph.seat.y0 + (K.deckY - ph.seat.y0) * k - Math.sin(k * Math.PI) * 34, air: true };
-  }
   if (id === ph.rower) return { x: K.benchX, y: K.deckY, air: false };
   return { x: L.onMast ? K.mastX + 7 : L.x, y: K.deckY - (L.onMast ? L.h : 0), air: false };
 }
@@ -239,7 +234,6 @@ function tthVikBeat(st, dt) {
 }
 function tthVikStroke(st, p) {
   const ph = st.ph, K = TTHVIK, id = p.id, S = tthStats(st);
-  if (ph.seat && ph.seat.id === id) return;
   const n = Math.round(ph.beatT / ph.P), off = ph.beatT - n * ph.P, a = Math.abs(off), lvl = ph.gold.drum[id];
   let q;
   if (n <= ph.claim) q = 'mash';
@@ -276,10 +270,10 @@ function tthVikStroke(st, p) {
   }
 }
 function tthVikRower(st, p, dt) {
-  const ph = st.ph, K = TTHVIK, seated = !(ph.seat && ph.seat.id === p.id);
+  const ph = st.ph, K = TTHVIK;
   const up = tthUp(p), dn = !!p.input.down, dir = up && !dn ? -1 : dn && !up ? 1 : 0;
   if (ph.steerLock) { if (!dir) ph.steerLock = false; }
-  else if (seated) {
+  else {
     let go = 0;
     if (dir) { if (dir !== ph.steerDir) { go = dir; ph.steerT = K.laneRepeat; } else if ((ph.steerT -= dt) <= 0) { go = dir; ph.steerT = K.laneRepeat; } }
     if (go && ph.state === 'finale') tthVikTip(st, p.id, 'norow', 'No steering now: row up the big waves!', 'I row up the waves!', 8);
@@ -289,7 +283,7 @@ function tthVikRower(st, p, dt) {
     }
   }
   ph.steerDir = dir;
-  if (p.pendingAct && seated && ph.state !== 'won') tthVikStroke(st, p);
+  if (p.pendingAct && ph.state !== 'won') tthVikStroke(st, p);
   p.pendingAct = false;
 }
 
@@ -382,12 +376,12 @@ function tthVikSail(st, dt) {
   const ph = st.ph, K = TTHVIK;
   if (ph.laneK < 1) { ph.laneK = Math.min(1, ph.laneK + dt / K.laneT); ph.lanePos = ph.laneFrom + (ph.lane - ph.laneFrom) * tthVikEase(ph.laneK); }
   if (ph.strokeA > 0 && (ph.strokeA += dt / K.strokeT) >= 1) ph.strokeA = 0;
-  if (ph.state === 'swap' || ph.state === 'won') ph.v = approach(ph.v, Math.max(ph.v, K.gustV), 260 * dt);
+  if (ph.state === 'gust' || ph.state === 'won') ph.v = approach(ph.v, Math.max(ph.v, K.gustV), 260 * dt);
   ph.v -= ph.v * (ph.v < 0 ? 3 : K.drag) * dt;
   if (ph.swamped) ph.v = approach(ph.v, 0, 500 * dt);
   ph.dist = Math.max(ph.floor, ph.dist + ph.v * dt);
   // the hull fills (never in a calm moment), is swamped at 100%, and floats again once bailed down
-  if (ph.state !== 'swap' && ph.state !== 'won' && !ph.swamped && !tthCalm(st)) {
+  if (ph.state !== 'gust' && ph.state !== 'won' && !ph.swamped && !tthCalm(st)) {
     ph.water += ((ph.fin && ph.fin.gold ? 0 : K.seep[ph.k]) + (ph.rain && ph.rain.state === 'on' ? K.rainFill : 0)) * dt;   // (golden waves: the hull stays dry)
     if (ph.water >= 1) tthVikSwamp(st);
   }
@@ -571,7 +565,7 @@ function tthVikHazards(st, dt) {
   }
 }
 
-/* ---------- the buoys (jobs swap), the grab, the win ---------- */
+/* ---------- the buoys, the grab, the win ---------- */
 const tthVikNewLookout = x => ({ x, vx: 0, h: 0, onMast: false, face: 1, cd: 0, scoopT: 0, grabT: 0, gripT: 0, stillT: 0 });
 function tthVikLeg(st) { const ph = st.ph; tthStats(st).legs.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.legT0 = st.phT; }
 function tthVikJobTips(st) {
@@ -579,19 +573,17 @@ function tthVikJobTips(st) {
   tthVikTip(st, row, 'job', 'Row: press ' + tthKey(row, 'act') + ' on the drum beat. Steer: ' + tthVikUD(row), 'I row on the beat and steer!', 2, { force: true, life: 5 });
   tthVikTip(st, look, 'job', ph.k === 0 ? 'Bail at the bucket: ' + tthKey(look, 'act') : 'Bail: ' + tthKey(look, 'act') + ' at the bucket. Climb the mast: ' + tthKey(look, 'up'), ph.k === 0 ? 'I bail the water out!' : 'I bail and watch from the mast!', 2, { force: true, life: 5 });
 }
-function tthVikSwap(st) {
-  const ph = st.ph, K = TTHVIK, now = 1 - ph.rower, sp = tthVikSpot(ph, now);
+function tthVikBuoy(st) {
+  const ph = st.ph, K = TTHVIK;
   tthVikLeg(st);
-  ph.seat = { id: now, t: 0, x0: sp.x, y0: sp.y };      // the lookout hops to the bench...
-  ph.rower = now; ph.L = tthVikNewLookout(K.benchX + 24);   // ...and the rower stands up
-  ph.state = 'swap'; ph.stT = 0; ph.k++; ph.P = K.beat[ph.k]; ph.beatT = 0; ph.claim = 0; ph.combo = 0; ph.steerLock = true; ph.steerDir = 0;
+  ph.state = 'gust'; ph.stT = 0; ph.k++; ph.P = K.beat[ph.k]; ph.beatT = 0; ph.claim = 0; ph.combo = 0; ph.steerLock = true; ph.steerDir = 0;
   ph.evT = K.ev[ph.k].first; ph.evI = 0; ph.crashN = 0; ph.floor = ph.dist; ph.sailTo = 1; ph.swellTo = 1 + ph.k * 0.15;
   if (ph.rain && ph.rain.state !== 'out') { ph.rain.state = 'out'; ph.rain.t = 0; }
-  tthSwap(st); Sfx.play('tthVikHorn');
+  tthNext(st); Sfx.play('tthVikHorn');
   tthVikJobTips(st);
   tthNews(st, ph.k === 1 ? 'A gust fills the sail! Longships had both oars AND a sail.' : 'Vikings told tales of a giant sea serpent...', false, 4.4);
 }
-function tthVikSwapDone(st) {
+function tthVikGustDone(st) {
   const ph = st.ph;
   ph.state = 'sail'; ph.stT = 0; ph.sailTo = 0;
   tthSay(st, ph.k === 1 ? 'Icebergs ahead! Mind the bumps!' : 'Meet my wiggly friend! Hee hee!', 2.4);
@@ -674,9 +666,9 @@ function tthVikFlow(st, dt) {
   const ph = st.ph, K = TTHVIK;
   ph.stT += dt;
   if (ph.state === 'sail') {
-    if (ph.k < 2 && ph.dist >= ph.marks[ph.k]) tthVikSwap(st);
+    if (ph.k < 2 && ph.dist >= ph.marks[ph.k]) tthVikBuoy(st);
     else if (ph.k === 2 && ph.dist >= ph.marks[2]) tthVikFinale(st);
-  } else if (ph.state === 'swap') { if (ph.stT >= K.swapT) tthVikSwapDone(st); }
+  } else if (ph.state === 'gust') { if (ph.stT >= K.gustT) tthVikGustDone(st); }
   else if (ph.state === 'finale') tthVikFin(st, dt);
   else if (ph.state === 'won') {
     tthVikRoll(ph, dt);
@@ -721,7 +713,6 @@ function tthVikCoast(st, dt) {
   ph.dist = Math.max(ph.floor, ph.dist + ph.v * dt);
   if (ph.laneK < 1) { ph.laneK = Math.min(1, ph.laneK + dt / K.laneT); ph.lanePos = ph.laneFrom + (ph.lane - ph.laneFrom) * tthVikEase(ph.laneK); }
   if (ph.strokeA > 0 && (ph.strokeA += dt / K.strokeT) >= 1) ph.strokeA = 0;
-  if (ph.seat && (ph.seat.t += dt / K.seatT) >= 1) ph.seat = null;
   ph.drumT = Math.max(0, ph.drumT - dt); ph.slosh += dt * 2;
   tthVikRoll(ph, dt);
   if (go) { ph.rain = null; ph.jet = null; }
@@ -781,7 +772,7 @@ TTH_PHASES.vikings = {
   setup(st, L) {
     const K = TTHVIK, ph = st.ph, c = st.thief, first = L.def.first ? 1 : 0, course = tthVikCourse();
     Object.assign(ph, {
-      t: 0, state: 'sail', stT: 0, k: 0, rower: first, L: tthVikNewLookout(K.bucketX - 10), seat: null,
+      t: 0, state: 'sail', stT: 0, k: 0, rower: first, L: tthVikNewLookout(K.bucketX - 10),
       dist: 0, floor: 0, v: 0, lane: 1, laneFrom: 1, lanePos: 1, laneK: 1, steerDir: 0, steerT: 0, steerLock: true,
       P: K.beat[0], beatT: 0, claim: 0, combo: 0, drumT: 0, strokeA: 0, strokeQ: '', strokeN: 0, lastOff: 0, lastQ: '', lastStrokeT: 0, fb: null, rowLog: [[], []],
       water: 0.12, swamped: false, swampN: 0, slosh: 0, crashN: 0,
@@ -810,7 +801,6 @@ TTH_PHASES.vikings = {
     }
     if (ph.hello && st.thief.pose === 'laugh' && !st.say) st.thief.pose = 'idle';
     tthVikBeat(st, dt);
-    if (ph.seat && (ph.seat.t += dt / K.seatT) >= 1) ph.seat = null;
     const n0 = ph.strokeN;
     tthVikRower(st, ps[ph.rower], dt);
     if (ph.strokeN !== n0) ph.lastStrokeT = ph.t;

@@ -9,7 +9,7 @@
    The course is built fresh every start (tthMoonBuild, all randomness through tthRand): 3 stretches, about 8300 px
    from orbit to the ground. A computer pair takes about 2:15, a good pair of people 2-3 minutes.
 
-   THE TWO JOBS (they swap at both hover beacons: each player flies and fuels; room field `first` flies first)
+   THE TWO JOBS (one each for the whole era; room field `first` says who flies)
    - The PILOT flies. Left / right fire the side jets (free), up (the jump button; the action button does the same,
      so touch players steer with one thumb and burn with the other) burns the main engine to slow the fall. The
      engine only burns from the small READY tank (TTHMOON.ready.cap = 3.2 s of burn). Empty = it sputters and the
@@ -39,8 +39,7 @@
                      down on the pad at 75 px/s or slower, not sliding (60 px/s) and level. Too fast, off the pad or
                      lopsided = a floaty bounce back up ("Too fast!", "Missed the pad!", "Lopsided!") to try again.
    Between the stretches a HOVER BEACON (the checkpoint and the breather): fly through its ring slowly (under
-   60 px/s for 0.8 s; the ring fills). The lander docks for 2.6 s, the pods are topped up to half, and the jobs swap
-   ("Swap jobs!"). Falling past the ring to the red line under it = "Too fast!" and a pop-back to 240 px above it.
+   60 px/s for 0.8 s; the ring fills). The lander docks for 1.9 s and the pods are topped up to half. Falling past the ring to the red line under it = "Too fast!" and a pop-back to 240 px above it.
 
    SOFT FAILS (nobody is hurt; all are team bumps, tthBump)
    - Hitting a rock, a satellite or a wall faster than 105 px/s: "Bonk!", a bounce (95 px/s) off it. Slower touches
@@ -113,7 +112,7 @@ const TTHMOON = {
     { name: 'Crater canyon', rows: 7, gap: 300, w: [250, 220], shift: [110, 230], lead: 280, geysers: [2, 4, 6] },
     { name: 'Boulder field', rows: 6, gap: 285, w: [280, 250], shift: [120, 250], lead: 470, nudgeEvery: 2 },
   ],
-  beacon: { after: 400, zoneX: 100, zoneY: 70, v: 60, goldX: 150, goldY: 110, goldV: 115, holdT: 0.8, dockT: 2.6, gate: 185, back: 240, gold: 2,
+  beacon: { after: 400, zoneX: 100, zoneY: 70, v: 60, goldX: 150, goldY: 110, goldV: 115, holdT: 0.8, dockT: 1.9, gate: 185, back: 240, gold: 2,
     beam: 4, beamBack: 150, beamV: 42, beamUp: 26 },   // (the gold tractor beam after 4 misses)
   gey: { rest: 3, sleepy: 5, warn: 1, blow: 1.1, firstRest: 1.2, h: 44, range: 520, gold: 3, upV: 125, sideV: 120 },
   nudge: { warn: 0.9, move: 1.2, dx: [60, 0, 50], first: 7, every: [9, 0, 6.5] },
@@ -582,7 +581,7 @@ function tthMoonHazards(st, dt) {
   }
 }
 
-/* ---------- the hover beacons (checkpoints: the jobs swap) and the landing ---------- */
+/* ---------- the hover beacons (checkpoints) and the landing ---------- */
 function tthMoonBeacon(st, dt) {
   const K = TTHMOON, ph = st.ph, L = ph.L, b = ph.beacons[ph.stretch], B = K.beacon;
   if (!b || b.got) return;
@@ -616,7 +615,7 @@ function tthMoonBeacon(st, dt) {
 }
 function tthMoonDockStart(st, b) {
   const K = TTHMOON, ph = st.ph, F = ph.F, s = tthStats(st);
-  b.got = true; ph.mode = 'dock'; ph.dock = { b, t: 0, x0: ph.L.x, y0: ph.L.y, swapped: false };
+  b.got = true; ph.mode = 'dock'; ph.dock = { b, t: 0, x0: ph.L.x, y0: ph.L.y, said: false };
   s.t[ph.stretch] = Math.round((ph.t - ph.sT0) * 10) / 10; ph.sT0 = ph.t;
   F.pod[0] = Math.max(F.pod[0], K.pod.beacon); F.pod[1] = Math.max(F.pod[1], K.pod.beacon);
   ph.L.vx = 0; ph.L.vy = 0; ph.nudge = null;
@@ -632,11 +631,9 @@ function tthMoonDockStep(st, dt) {
   L.x = d.x0 + (b.x - d.x0) * k; L.y = d.y0 + (b.y - d.y0) * k + Math.sin(d.t * 3) * 2 * k;
   L.burn = approach(L.burn, 0.25, dt * 4); L.jet = 0; L.tilt *= 1 - Math.min(1, 3 * dt); L.bank = 0;
   ph.F.strokeT = 0; tthMoonArm(ph);
-  if (!d.swapped && d.t >= 0.8) {
-    d.swapped = true; ph.pilot = 1 - ph.pilot;
-    tthSwap(st);
-    tthHint(st, ph.pilot, 'You fly now: ' + tthKey(ph.pilot, 'jump') + ' burns, ' + tthKey(ph.pilot, 'move') + ' steers', { cpu: 'My turn to fly!', life: 3.6 });
-    tthHint(st, 1 - ph.pilot, 'You pump now: tap ' + tthKey(1 - ph.pilot, 'act') + ', aim ' + tthKey(1 - ph.pilot, 'move'), { cpu: 'My turn at the pump!', life: 3.6 });
+  if (!d.said && d.t >= 0.8) {
+    d.said = true;
+    tthNext(st);
   }
   if (d.t >= K.beacon.dockT) {
     ph.mode = 'fly'; ph.dock = null; ph.stretch++; L.top = b.y - 70; L.vy = 24;

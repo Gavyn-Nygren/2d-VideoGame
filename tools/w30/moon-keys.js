@@ -6,8 +6,8 @@
 //   - the touch buttons at 844x390 (hasTouch): arrows and the round buttons, their words ("pump" / "burn", then
 //     "plant"), a landing, moon hops and planting the flag with both round buttons held;
 //   - the hint bubbles name each device's own keys (F / ↑, the controller glyphs, "the round button" / ▲);
-//   - the jobs swap at a beacon and the same keys then do the other job.
-// Bo flies first (the room's `first` is 1). Screenshots go to build/w30/moon/keys-*.png.
+//   - at a beacon the ship is filled up and both keep their jobs.
+// Bo flies (the room's `first` is 1). Screenshots go to build/w30/moon/keys-*.png.
 // Usage: node tools/w30/moon-keys.js
 'use strict';
 const path = require('path');
@@ -107,7 +107,7 @@ const { chromium } = require('playwright');
       check(r.keys.every(k => k && !/^[F/W↑]$/.test(plain(k))) && r.hints[0].includes(plain(r.keys[0])) && r.hints[1].includes(plain(r.keys[1])) && /stick/.test(r.hints[1]),
         `${tag} controller hints name the controller: Pip "${r.hints[0]}" / Bo "${r.hints[1]}"`);
       await page.evaluate(() => { window.__pads[0].on = window.__pads[1].on = false; window.__run(4); window.__start(); });
-      /* ---- a beacon: the jobs swap, and the same keys now do the other job ---- */
+      /* ---- a beacon: a filled tank, and both keep their jobs ---- */
       await page.evaluate(() => {
         const G = window.__pipbo.G, ph = G.mst.ph, b = ph.beacons[0];
         ph.L.x = b.x; ph.L.y = b.y - 20; ph.L.vx = 0; ph.L.vy = 10; ph.F.ready = 3;
@@ -116,14 +116,13 @@ const { chromium } = require('playwright');
       for (let i = 0; i < 8; i++) { await page.keyboard.down('ArrowUp'); await run(26); await page.keyboard.up('ArrowUp'); await run(34); if ((await st()).mode === 'dock') break; }
       a = await st(); check(a.mode === 'dock', `${tag} hovering in the ring docks at the beacon (mode ${a.mode})`);
       await run(Math.round(3 / (1 / 120)));
-      a = await st(); check(a.mode === 'fly' && a.pilot === 0, `${tag} after the beacon the jobs swap: Pip flies now (pilot ${a.pilot})`);
+      a = await st(); check(a.mode === 'fly' && a.pilot === 1, `${tag} after the beacon Bo still flies (pilot ${a.pilot})`);
       const labels = await page.evaluate(() => window.__pipbo.G.level.def.act.labels.join(','));
-      check(labels === 'burn,pump', `${tag} action words after the swap: "${labels}"`);
-      check(/\bW\b/.test(a.hints[0]) && /\//.test(a.hints[1]), `${tag} swap hints: Pip "${a.hints[0]}" / Bo "${a.hints[1]}"`);
+      check(labels === 'pump,burn', `${tag} the same action words: "${labels}"`);
       await page.evaluate(() => { const ph = window.__pipbo.G.mst.ph; ph.L.vy = 0; ph.L.vx = 0; ph.F.ready = 1.6; ph.arm.a = 0; });
-      b = await hold('KeyW', 60); check(b.burn > 0.8, `${tag} keyboard W burns now`);
-      a = await st(); await page.keyboard.press('Slash'); await run(4); b = await st(); check(b.pumps === a.pumps + 1, `${tag} keyboard / pumps now`);
-      b = await hold('ArrowRight', 40); check(b.arm > 0.6, `${tag} keyboard → swings the arm now (${b.arm.toFixed(2)} rad)`);
+      b = await hold('ArrowUp', 60); check(b.burn > 0.8, `${tag} keyboard ↑ still burns`);
+      a = await st(); await page.keyboard.press('KeyF'); await run(4); b = await st(); check(b.pumps === a.pumps + 1, `${tag} keyboard F still pumps`);
+      b = await hold('KeyD', 40); check(b.arm > 0.6, `${tag} keyboard D still swings the arm (${b.arm.toFixed(2)} rad)`);
     } else {
       /* ---- touch: ◀ ▶ ▲ and one round button per player ---- */
       const press = async (sel, steps, id = 7) => {

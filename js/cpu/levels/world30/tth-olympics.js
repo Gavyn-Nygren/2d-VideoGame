@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 30-1 The Time Thief, era 'olympics' (The First Olympics, 776 BC). */
 'use strict';
 
-/* The plan (a helpful teammate at full skill, either job; the game says who drives: S.ph.driver, swapped every lap).
+/* The plan (a helpful teammate at full skill, either job; the game says who drives: S.ph.driver).
    It reads only what a person can see: things on screen (plus a discus's "!" at the edge), the chariot's speed and
    lane, the hook, the swinging wreath, the Thief's lane arrow, the gold help that was announced.
    - DRIVER. For each lane it works out the free run: how far the chariot can go before something solid (amphora,

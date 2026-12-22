@@ -10,7 +10,7 @@
    null) and the era is won when the horse stands in the square with every guard's lantern on it: far too watched
    to steal.
 
-   THE TWO JOBS (they swap at the end of stretch 1 and 2, tthSwap; room field `first` rolls first):
+   THE TWO JOBS (one each for the whole era; room field `first` says who rolls):
    - The ROLLER works the wheels in the belly: hold RIGHT to roll (up to 135 px/s), hold DOWN to tiptoe (62 px/s:
      quiet over loose planks and slow enough for the narrow gates), hold LEFT or the action ("brake") to brake. The
      horse is heavy: letting go only coasts (about 200 px from full speed), so braking early matters. It never rolls
@@ -31,7 +31,7 @@
      guard trots up, wheels it back 130 px (never past the last safe spot), shrugs "Just a horse..." and leaves;
      about 4 s in all. The guards then rest a full nap, so there is always a gap to go on.
 
-   THE COURSE (TTHTROY_STRETCHES; each stretch adds something new, with a safe breather and a job swap between):
+   THE COURSE (TTHTROY_STRETCHES; each stretch adds something new, with a safe breather between):
      1 The Plain        one slow guard on a watchtower, a hill (ramp up, ramp down: "Wheee!"), a second watchtower
                         whose beam goes back and forth, a safe spot, the wall guard, then the Great Gate (a narrow
                         gate: tiptoe through).
@@ -72,7 +72,7 @@
    FAIRNESS: every beam is telegraphed 0.8 s and moves at most 210 px/s (braking from full speed takes 0.5 s); the
    red "!" (tthWarn) shows over the roller when a beam will reach the moving horse within 0.7 s and over the lookout
    when one will reach the head within 0.6 s with the hatch open. Nothing can catch the horse during cards,
-   cutscenes, the swap breather, the claw, a catch, or for 1.1 s after any of them; guards rest and the clock stops
+   cutscenes, the breather, the claw, a catch, or for 1.1 s after any of them; guards rest and the clock stops
    while nobody plays (tthCalm). Ramps, gates, claws and the stretch ends lie outside every beam.
    LENGTH (tools/w30/play.js): a computer pair takes about 2:10 (stretches about 33 / 37 / 57 s), a clumsy partner
    2:25 to 3:05, a young kid 2:50 to 4:25; with one player idle nothing moves (the era starts lit for a first look at
@@ -94,7 +94,7 @@ const TTHTROY = {
   slow: 82, slowGold: 125, gateLen: 120, gateBounce: 46, gateV: 420, rollBackV: 250, steep: 0.16, stallV: 22, stallT: 0.3,
   patrol: { v: 100, reach: 130, knock: 1.1, spawn: 650 },
   claw: { tele: 1.3, pull: 70, slack: 170, drain: 0.5, goldT: 14 },
-  bellTele: 1.2, park: [-50, 70], swapT: 2.6,
+  bellTele: 1.2, park: [-50, 70], restT: 1.9,
   goldMiss: 2, goldMiss2: 4, restK: [1, 1.6, 2.4], stuckT: 22,
 };
 // The course. All x are px from the stretch's start; len is the stretch's length (the last one ends on the gold star).
@@ -177,10 +177,7 @@ function tthTroyTerrain(ph) {
 // where each player sits (horse units): the roller at the crank in the belly, the lookout on the ladder in the neck
 function tthTroySeat(ph, id) {
   const roll = { x: -16 - 26 * ph.lean, y: -100 }, look = { x: 80, y: -198 - 42 * ph.peek };
-  const mine = id === ph.roller ? roll : look;
-  if (ph.seatU >= 1) return mine;
-  const from = id === ph.roller ? look : roll, u = ph.seatU, e = u * u * (3 - 2 * u);
-  return { x: from.x + (mine.x - from.x) * e, y: from.y + (mine.y - from.y) * e - Math.sin(u * Math.PI) * 22 };
+  return id === ph.roller ? roll : look;
 }
 // keep p.x / p.y on the heroes (hints, badges, name tags and the computer's bubbles sit over p)
 function tthTroySeats(st) {
@@ -191,7 +188,7 @@ function tthTroySeats(st) {
     p.face = p.id === ph.roller ? (ph.lean > 0.5 ? -1 : 1) : 1;
   }
 }
-const tthTroyEvent = ph => !!(ph.caught || ph.swap || ph.done || ph.claw);
+const tthTroyEvent = ph => !!(ph.caught || ph.rest || ph.done || ph.claw);
 // seconds until a spot (moving at s.v) reaches the strip [a0, a1] of a horse moving at hv (0 = on it, Infinity = never)
 function tthTroyEta(s, a0, a1, hv) {
   if (s.x1 > a0 && s.x0 < a1) return 0;
@@ -205,9 +202,9 @@ function tthTroySetup(st, L) {
   Object.assign(ph, {
     c: tthTroyCompile(), t: 0, t0: 0, k: 0, roller: L.def.first ? 1 : 0,
     h: { x: K.startX, v: 0, y: K.ground, tilt: 0, rot: 0 },
-    peek: 0, light: 1, glowT: 3, force: 0, lean: 0, seatU: 1,
+    peek: 0, light: 1, glowT: 3, force: 0, lean: 0,
     spots: [], lit: false, lit0: 0, lit1: 0, leak0: 0, leak1: 0, frz: 0, movedT: 0, seenT: 0, grace: 2, hush: 0, wasCalm: true,
-    caught: null, pusher: null, patrol: null, claw: null, bell: null, swap: null, done: null, kick: null, kickV: 0, parkT: 0,
+    caught: null, pusher: null, patrol: null, claw: null, bell: null, rest: null, done: null, kick: null, kickV: 0, parkT: 0,
     cpX: K.startX, cpN: 0, patMiss: 0, fw0: K.startX + K.wheel,
     bestX: K.startX, stuckT: 0, stuckN: 0, hintT: 0.8, darkTry: 0, tauntT: 5, tauntN: 0, laughT: 0, dustT: 0, creakT: 0, stepT: 0,
     rolled: false, peeked: false, taught: 0, whee: false,
@@ -586,13 +583,13 @@ function tthTroyTriggers(st, dt, calm) {
     return;
   }
   if (ph.k < 2 && h.x >= c.ends[ph.k]) {
-    // a safe breather: the jobs swap
+    // a safe breather
     const hd = c.hides.find(q => q.end && !q.got);
     if (hd) hd.got = true;
     ph.cpX = c.ends[ph.k]; ph.cpN++;
     tthStats(st).stretchT[ph.k] = Math.round((st.phT - ph.t0) * 10) / 10; ph.t0 = st.phT;
-    ph.swap = { t: 0, did: false };
-    tthCelebrate(st, K.swapT);
+    ph.rest = { t: 0, did: false };
+    tthCelebrate(st, K.restT);
     tthPop(st, h.x, h.y - 290, 'Safe!', C.gold, 28); Sfx.play('tthTroySafe');
     for (let k = 0; k < 12; k++) confetti(h.x - 80 + tthRand() * 160, h.y - 200);
     return;
@@ -609,21 +606,16 @@ function tthTroyTriggers(st, dt, calm) {
     } else ph.parkT = 0;
   }
 }
-function tthTroySwapStep(st, dt) {
-  const ph = st.ph, K = TTHTROY, sw = ph.swap;
+function tthTroyRestStep(st, dt) {
+  const ph = st.ph, K = TTHTROY, sw = ph.rest;
   sw.t += dt; ph.force = 0.3;
   if (!sw.did && sw.t >= 0.6 && Math.abs(ph.h.v) < 2) {
-    sw.did = true; ph.roller = 1 - ph.roller; ph.k++; ph.seatU = 0; ph.lean = 0;
-    tthSwap(st);
+    sw.did = true; ph.k++; ph.lean = 0;
+    tthNext(st);
     tthNews(st, TTHTROY_FACTS[ph.k - 1] || '', false, 6);
   }
-  if (sw.did) ph.seatU = Math.min(1, ph.seatU + dt / 0.9);
-  if (sw.did && sw.t >= K.swapT) {
-    ph.swap = null; ph.grace = 1.2; ph.hush = 0.5; ph.stuckT = 0; ph.hintT = 0;
-    const rl = ph.roller, lk = 1 - rl;
-    tthHint(st, rl, 'Your turn to roll: hold ' + tthKey(rl, 'right'), { life: 3.2, cpu: 'My turn to roll!' });
-    tthHint(st, lk, 'Your turn to peek: hold ' + tthKey(lk, 'act'), { life: 3.2, cpu: 'My turn to peek!' });
-    ph.hintT = 3.2;
+  if (sw.did && sw.t >= K.restT) {
+    ph.rest = null; ph.grace = 1.2; ph.hush = 0.5; ph.stuckT = 0; ph.hintT = 0;
   }
 }
 // the happy end: the horse stands on the star, every lantern swings onto it, far too watched to steal
@@ -742,11 +734,11 @@ function tthTroyStep(st, dt) {
   if (!calm && ph.wasCalm) ph.grace = Math.max(ph.grace, 1.1);   // back from a card, a breather or an away person
   ph.wasCalm = calm;
   const w = { roll: R.input.right && !R.input.left, creep: !!R.input.down, brake: !!(R.input.left || R.input.act), peek: !!(L.input.act || tthUp(L)) };
-  tthTroyHatch(st, dt, w.peek && !ph.caught && !ph.swap && !ph.done);
-  ph.lean = approach(ph.lean, w.brake && ph.seatU >= 1 ? 1 : 0, dt / 0.12);
+  tthTroyHatch(st, dt, w.peek && !ph.caught && !ph.rest && !ph.done);
+  ph.lean = approach(ph.lean, w.brake ? 1 : 0, dt / 0.12);
   if (ph.caught) tthTroyCaughtStep(st, dt);
   else {
-    if (ph.swap) tthTroySwapStep(st, dt);
+    if (ph.rest) tthTroyRestStep(st, dt);
     if (ph.done) tthTroyDoneStep(st, dt);
     if (st.cut) { tthTroySeats(st); return; }
     if (ph.claw) tthTroyClawStep(st, dt, w);
@@ -779,7 +771,6 @@ function tthTroyCoast(st, dt) {
   ph.force = 0.3;
   tthTroyHatch(st, dt, false);
   ph.lean = approach(ph.lean, 0, dt / 0.12);
-  if (ph.seatU < 1) ph.seatU = Math.min(1, ph.seatU + dt / 0.9);
   h.v = approach(h.v, 0, K.brake * dt); h.x += h.v * dt; h.rot += h.v * dt / (20 * K.hs);
   tthTroyTerrain(ph);
   tthTroyGuards(st, dt, true);

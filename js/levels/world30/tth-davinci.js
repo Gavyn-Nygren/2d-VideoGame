@@ -7,7 +7,7 @@
    take the real thing: Leonardo's wood-and-canvas flying machine with flapping wings. The era scrolls right; both
    ride the machine (hide(st) is true: this file draws them in their seats and keeps p.x / p.y on them).
 
-   THE TWO JOBS (they swap seats twice, so both do both):
+   THE TWO JOBS (one each for the whole era):
      FLAPPER  (back seat, action word "flap"): every press of the action is ONE wingbeat. A beat pushes the machine
               forward and holds it up for TTHVINCI.beat.lift s. A steady beat of about 2 a second flies best: a
               beat is only full strength when the wing has had beat.full s to swing back up, and every beat costs
@@ -35,7 +35,7 @@
        the machine sits on the ground, so a pair with a slow flapper catches him too. A MISSED dive is flying
        past him without the plans, or a bump during the dive: he laughs, zips ahead and the dive starts again.)
    Between the stretches the machine lands by itself on a tower top with a gold flag (the checkpoint and the
-   breather): "Swap seats!" (tthSwap), then the new flapper's first beat takes off. Room field `first` flaps first.
+   breather); the flapper's next beat takes off again. Room field `first` says who flaps.
 
    HAZARDS, all soft (nobody is hurt, nothing breaks), all seen at least 0.6 s ahead:
      towers, washing, the dome   fixed, on screen about 2.5 s before you reach them. Side on: tthBump ("Bonk!",
@@ -84,7 +84,7 @@ const TTHVINCI = {
   page: { rx: 44, ry: 40, gap: 250, en: 0.05 },
   up: 135, down: 78,                                // updraft and storm gust (px/s added to the climb / sink)
   flock: { lead: 700, warn: 1.0, v: 150, r: 46, goldR: 30, hw: 64, shoo: 430, cd: 1.0, slow: 0.55 },
-  perch: { reach: 430, v: 200, swapAt: 0.35, ready: 1.5 },
+  perch: { reach: 430, v: 200, sayAt: 0.35, ready: 0.9 },
   chase: { near: 70, far: 320, tol: 58, need: 7, drain: 0.05, v: 218, gap: 250, pull: 40, weaveA: 44, weaveT: 3.6, maxVy: 115, open: 7150,
     diveV: 150, diveSlow: 70, diveFade: 14, diveHold: 4, diveY: 345, diveGap: 330, grab: 46, goldGrab: 80, goldGrab2: 130, magnet: 56, goldAfter: 24, goldTol: 92 },
   gold: { hits: 2, shrink: 45, ground: 3, tired: 3, tired2: 7, birds: 2, dive: 2, dive2: 4, dive3: 6 },
@@ -289,10 +289,9 @@ function tthVinciNewMachine() {
 }
 // both players in their seats (world coords inside the tick; called at the end of every hook that moves the machine)
 function tthVinciSeat(st) {
-  const ph = st.ph, g = ph.g, a = g.pitch + g.spin, ca = Math.cos(a), sa = Math.sin(a), k = ph.swapA, e = k * k * (3 - 2 * k);
+  const ph = st.ph, g = ph.g, a = g.pitch + g.spin, ca = Math.cos(a), sa = Math.sin(a);
   for (const p of G.players) {
-    const now = p.id === ph.flap ? -13 : 13, was = k < 1 ? -now : now;
-    const lx = was + (now - was) * e, ly = -4 - (k < 1 ? Math.sin(Math.PI * k) * (p.id === ph.flap ? 34 : 16) : 0);
+    const lx = p.id === ph.flap ? -13 : 13, ly = -4;
     ph.seat[p.id].x = lx; ph.seat[p.id].y = ly;
     p.x = g.x + lx * ca - ly * sa - p.w / 2; p.y = g.y + lx * sa + ly * ca - p.h;
     if (G.introT > 0 && p.id === ph.flap) p.y -= 20;         // (the era card: the two name tags, one over the other)
@@ -396,16 +395,15 @@ function tthVinciPerch(st, dt) {
   const ph = st.ph, K = TTHVINCI, g = ph.g, P = ph.perch, c = ph.c;
   P.t += dt;
   g.v = 0; g.vy = 0; g.landed = true; g.pitch = approach(g.pitch, 0, dt * 2); g.x = P.x; g.y = P.y - K.hh;
-  if (P.swap && !P.swapped && P.t >= K.perch.swapAt) {
-    P.swapped = true; ph.flap = 1 - ph.flap; ph.swapA = 0;
-    tthSwap(st);
+  if (P.rest && !P.said && P.t >= K.perch.sayAt) {
+    P.said = true;
+    tthNext(st);
     if (ph.stage === 1) { tthNews(st, 'True: Leonardo drew flying machines around 1490, 400 years before aeroplanes!', false, 6); tthSay(st, 'Florence! So many towers to bump into!', 2.6); }
     else { tthNews(st, 'True: Leonardo\'s flying machine never really flew... until today!', false, 6); tthSay(st, 'That old thing was never meant to fly!', 2.6); }
   }
-  if (ph.swapA < 1) ph.swapA = Math.min(1, ph.swapA + dt / 0.8);
   const F = G.players[ph.flap], S = G.players[1 - ph.flap];
   S.pendingAct = false;
-  if (P.t < (P.swap ? K.perch.ready : 0.15)) { F.pendingAct = false; return; }
+  if (P.t < (P.rest ? K.perch.ready : 0.15)) { F.pendingAct = false; return; }
   P.ready = true;
   if (ph.stage === 0 && !ph.said.hello) { ph.said.hello = true; tthSay(st, 'Leonardo\'s plans are MINE now! Ha ha!', 2.8); tthNews(st, 'Leonardo: "My plans! Take my flying machine and catch him!"', false, 5); }
   tthVinciTip(st, F.id, 'go', 'Tap ' + tthKey(F.id, 'act') + ' to flap the wings!', { cpu: 'I flap the wings!' }, 5);
@@ -428,10 +426,10 @@ function tthVinciToPerch(st, dt) {
   g.pitch = approach(g.pitch, u < 0.7 ? -0.12 : 0.1, dt * 1.5); g.v = 0; g.vy = 0; g.wingT += dt;
   if ((A.beat -= dt) <= 0) { A.beat = 0.6; g.wingT = 0; }   // slow, easy beats on the way in
   if (u < 1) return;
-  // landed on the tower: the checkpoint, and the seats swap
+  // landed on the tower: the checkpoint and a breather
   const P = ph.c.perches[ph.stage];
   tthStats(st).stretch.push(Math.round((st.phT - ph.stageT0) * 10) / 10);
-  ph.stage++; ph.mode = 'perch'; ph.perch = { x: P.x, y: P.y, t: 0, swap: true, swapped: false, ready: false };
+  ph.stage++; ph.mode = 'perch'; ph.perch = { x: P.x, y: P.y, t: 0, rest: true, said: false, ready: false };
   ph.groundHits = 0; g.landed = true; g.pitch = 0; g.en = 1; g.tired = 0;
   Sfx.play('tthVinciLand'); Sfx.play('tthDing'); puff(g.x - 20, g.y + K.hh, 6, 'rgba(255,255,255,0.8)'); puff(g.x + 20, g.y + K.hh, 6, 'rgba(255,255,255,0.8)');
   tthCelebrate(st, 0.8);
@@ -736,8 +734,8 @@ function tthVinciSetup(st, L) {
   ph.g = tthVinciNewMachine();
   ph.t = 0; ph.mode = 'perch'; ph.stage = 0; ph.stageT0 = 0;
   ph.flap = L && L.def && L.def.first ? 1 : 0;                  // room field `first`: who flaps first
-  ph.perch = { x: K.start.x, y: K.start.y, t: 0, swap: false, swapped: true, ready: false };
-  ph.app = null; ph.chase = null; ph.swapA = 1; ph.seat = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+  ph.perch = { x: K.start.x, y: K.start.y, t: 0, rest: false, said: true, ready: false };
+  ph.app = null; ph.chase = null; ph.seat = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   ph.tips = {}; ph.said = {}; ph.fx = [];
   ph.tiredN = 0; ph.beatGold = false; ph.wingGold = false; ph.liftK = 1; ph.groundHits = 0; ph.birdHits = 0; ph.flockR = K.flock.r;
   ph.shooCd = 0; ph.tootT = 0; ph.pointT = 0; ph.looseT = 0; ph.leoT = 0; ph.wonT = 0;
