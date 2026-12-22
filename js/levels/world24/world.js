@@ -17,54 +17,20 @@ WORLDS[23] = { name: 'Toy Box Town', blurb: 'Ride a wind-up train, pop out of a 
 const W24_STUB_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 24-1 Wind-Up Train Ride (mode 'windtrain', js/levels/world24/wind-up-train-ride.js) -----
-  // 24-1 Wind-Up Train Ride (mode 'windtrain', team, Gavyn's pick: "one cranks the key, the other switches the tracks
-  // across the floor"). The winder rides the engine and winds its key with the action on the beat (▼ brakes); the
-  // switcher runs ahead and flips levers, kicks blocks off the rails, lowers the drawbridge book, helps toy passengers on
-  // and rings the bell at the end of each stretch, then they swap. The map is only the two spawns; the mode builds each
-  // stretch from its course (tokens: see the top of the level file).
-  { name: 'Wind-Up Train Ride', world: 23, kind: 'team', mode: 'windtrain', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
+  // Gavyn's pick: "one cranks the key, the other switches the tracks across the floor". One ride through the whole room:
+  // Pip winds the engine, Bo lays the track in front of it. RAIL has the room; the map is only its size and two spawns.
+  Object.assign({ name: 'Wind-Up Train Ride', world: 23, kind: 'team', mode: 'windtrain', recordName: 'Wind-Up Train Ride 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['rail-rug', 'rail-block', 'rail-book', 'rail-sofa', 'rail-night', 'rail-quilt', 'rail-dawn'],
+    cam: { zoom: 1, min: 0.4, look: 0, pad: [100, 100], y: 0.55, leash: false },
     jobs: {
-      winder: { title: 'Winder', act: 'wind', legend: '<kbd>F</kbd> wind on the gold ring <kbd>S</kbd> hold to brake',
-        howTo: ['Wind with steady presses, not mashing.'] },
-      switcher: { title: 'Switcher', act: 'switch', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> drop down',
-        howTo: ['Switch flips levers and kicks blocks off the track.'] },
+      winder: { title: 'Driver', act: 'wind', legend: '<kbd>A</kbd><kbd>D</kbd> run along the roofs <kbd>W</kbd> jump <kbd>S</kbd> duck',
+        howTo: ['Hold wind beside the key. A full spring is fast!'] },
+      layer: { title: 'Track layer', act: 'loop', legend: '<kbd>W</kbd><kbd>S</kbd> bend the track up and down',
+        howTo: ['The railway goes wherever you go. Fly it along the marbles.'] },
     },
-    jobOf: 'wind', jobSwap: 'You swap jobs every stretch.',
-    tip: 'The winder winds the train, the switcher runs ahead to flip levers and kick blocks!',
-    act: { label: 'switch', labels: ['wind', 'switch'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Rug Run', wind: 0, look: 'rug', act: { label: 'switch', labels: ['wind', 'switch'] },
-        tip: 'Pip winds the key on the beat, Bo runs ahead: flip the lever away from the dead end, kick the block off!',
-        course: ['f450', 'S:{W}: wind the key on the gold ring!', 'f100', '*:40:5:60', 'f400', 'S:{R}: run ahead and do the track jobs!', 'f250',
-          '*:150:3:60', 'f300', 'b', 'f350', '*:40:4:60', 'f250', 'S:Flip the lever away from the dead end', 'f200', 'W:780:up', 'f250',
-          '*:150:2:70', 'f200', 'P:Teddy', 'f300', '*:40:4:60', 'f250', 'O:ball', 'f300', 'd', 'f300', '*:150:3:60', 'f200',
-          'S:Bonus stars up top!', 'f100', 'W:780:both:up', 'f300', '*:40:4:60', 'f250', 'E'],
-      },
-      {
-        title: 'Under the Bed', wind: 1, look: 'bed', act: { label: 'switch', labels: ['switch', 'wind'] },
-        tip: 'Swap! Bo winds, Pip switches. Shoo the dust bunnies, mind the yo-yo, and pick up Duck!',
-        course: ['f400', 'S:Swap! {W} winds, {R} switches', 'f100', '*:40:4:60', 'f250', 'Z:700', 'S:Dust bunnies! Jump over them', 'f400', 'u',
-          'f400', '*:150:3:60', 'f250', 'K', 'f300', 'O:yoyo', 'f300', '*:40:4:60', 'f200', 'W:780:low', 'f300', 'P:Duck', 'f300',
-          'Z:500', 'f250', '*:150:3:60', 'f300', 'u', 'f300', 'd', 'f300', '*:40:4:60', 'f250', 'E'],
-      },
-      {
-        title: 'Bookshelf Bridge', wind: 0, look: 'shelf', act: { label: 'switch', labels: ['wind', 'switch'] },
-        tip: 'Pip winds again! Bo jumps the gap and pulls the bookmark to lower the drawbridge book. Wait for the metronome!',
-        course: ['f400', 'S:Up on the bookshelf!', 'f52', 'r220:70', '*:40:4:60', 'f300', 'r220:0', 'f250', '*:150:3:60', 'f200', 'b', 'f300',
-          'S:Jump the gap, pull the bookmark', 'f200', 'D:130', 'f300', '*:40:4:60', 'f200', 'O:metro', 'f300', 'W:780:both:low', 'f300',
-          'P:Robot', 'f300', 'r200:60', '*:40:3:60', 'f240', 'r200:0', 'f200', 'd', 'f300', '*:40:4:60', 'f250', 'E'],
-      },
-      {
-        title: 'Toy Box Station', wind: 1, look: 'box', finale: true, act: { label: 'switch', labels: ['switch', 'wind'] },
-        tip: 'Bo winds, Pip switches, all the way to the toy box! Stop at the station and ring the bell.',
-        course: ['f400', 'S:Last stretch to the toy box!', 'f100', '*:40:4:60', 'f250', 'b', 'f300', 'W:760:low', 'f250', '*:150:3:60', 'f200',
-          'O:ball', 'f300', 'Z:500', 'f250', 'd', 'f300', '*:40:4:60', 'f200', 'P:Bunny', 'f300', 'W:760:up', 'f300', '*:40:4:60', 'f250',
-          'b', 'f300', '*:150:3:60', 'f250', 'E'],
-      },
-    ],
-  },
+    act: { label: 'wind', labels: ['wind', 'loop'] },
+    tip: 'Bo builds the track right in front of the train, Pip winds the key. Do not run out of railway!',
+  }, Land.make(RAIL.COLS, RAIL.ROWS, m => { m.put(16, 83, '1'); m.put(28, 83, '2'); })),
   // ----- END 24-1 Wind-Up Train Ride -----
   //
   //

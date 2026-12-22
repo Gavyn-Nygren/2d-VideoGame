@@ -9,92 +9,46 @@ if (typeof definePreview === 'function') {
   const pw24pics = new Map();
   const pw24pic = (c, key, w, h, ox, oy, x, y, s, paint, rot) => { let cv = pw24pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw24pics.set(key, cv); } if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(cv, -ox * s, -oy * s, w * s, h * s); c.restore(); } else c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
   // ----- BEGIN 24-1 Wind-Up Train Ride preview -----
-  // Pip rides the wind-up engine and winds the brass key on the beat (gold ring, "Click!"). Bo runs ahead to the lever:
-  // the track splits into a low line that ends at a wall of toy blocks and a high line up a book ramp onto a deck. Bo
-  // flips the lever, the train climbs to the deck, picks up a star, and confetti.
-  const pw24wF = 150, pw24wSw = 148, pw24wTop = 118, pw24wDeck = 236, pw24wLever = 186;
-  const pw24wRailY = (x, up) => !up || x < pw24wSw ? pw24wF : x < pw24wDeck ? pw24wSmooth(pw24wF, pw24wTop, (x - pw24wSw) / (pw24wDeck - pw24wSw)) : pw24wTop;
-  const pw24wSmooth = (a, b, u) => { u = Math.max(0, Math.min(1, u)); return a + (b - a) * u * u * (3 - 2 * u); };
-  // the train's nose x at time t: creeps while Pip winds, waits a moment, then rolls up onto the deck
-  const pw24wNose = (v, t) => v.lerp(92, 128, v.ease.out(v.seg(t, 0, 1.7))) + (316 - 128) * v.ease.inOut(v.seg(t, 2.0, 4.6));
-  const pw24wCar = (v, x, up, w, h, col, dark, draw) => {
-    const c = v.ctx, y = pw24wRailY(x, up), a = Math.atan2(pw24wRailY(x + 6, up) - pw24wRailY(x - 6, up), 12);
-    c.save(); c.translate(x, y); c.rotate(a);
-    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 1.6; v.rr(-w / 2, -h - 5, w, h, 3); c.fill(); c.stroke();
-    for (const wx of [-w / 2 + 7, w / 2 - 7]) { v.fillCircle(wx, -4, 5, '#3c3a5c'); v.fillCircle(wx, -4, 2, '#ffd36b'); }
-    if (draw) draw(c);
-    c.restore();
-    return { y, a };
+  // Bo's track layer runs ahead over the rug hills, planks fly out and the rails grow behind it, Pip rides on the roof of
+  // the train; round the loop everybody goes. Then it is night and a very big puppy wants to play. The way repeats after
+  // pw24wP px, so the loop has no seam.
+  const pw24wP = 1500, pw24wK = 0.4, pw24wR = 74;
+  const pw24wY = x => -58 - 42 * Math.sin(x / pw24wP * 6.2832) - 24 * Math.sin(x / pw24wP * 12.566 + 0.8), pw24wG = x => 34 - 26 * Math.sin(x / pw24wP * 6.2832 + 0.25) - 12 * Math.sin(x / pw24wP * 18.85);
+  let pw24wT = null; // the way, a point every 6 px: [x, y, angle]
+  const pw24wWay = () => {
+    if (pw24wT) return pw24wT; const T = [], L = 640, y0 = pw24wY(L), a0 = Math.atan2(pw24wY(L + 2) - y0, 2); let x = 0, looped = false;
+    while (x < pw24wP) { if (!looped && x >= L) { looped = true; const n = Math.round(6.2832 * pw24wR / 6); for (let i = 0; i < n; i++) { const a = a0 - i / n * 6.2832; T.push([L + pw24wR * (Math.sin(a0) - Math.sin(a)) + i / n * 10, y0 - pw24wR * (Math.cos(a0) - Math.cos(a)), a]); } x = L + 10; } const y = pw24wY(x), a = Math.atan2(pw24wY(x + 2) - y, 2); T.push([x, y, a]); x += 6 * Math.cos(a); } return pw24wT = T;
   };
+  const pw24wAt = s => { const T = pw24wWay(), n = T.length, q = s / 6, i = Math.floor(q), u = q - i, g = k => { const m = ((k % n) + n) % n; return [T[m][0] + Math.floor(k / n) * pw24wP, T[m][1], T[m][2]]; }, a = g(i), b = g(i + 1); let d = b[2] - a[2]; d -= Math.round(d / 6.2832) * 6.2832; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + d * u]; };
   definePreview('Wind-Up Train Ride', {
-    blurb: 'One winds the toy train on the beat, the other runs ahead and flips the tracks. Then swap!',
-    loop: 6.4, still: 4.9,
+    blurb: 'Bo builds the railway right in front of the train while Pip winds the key: over the rug, round the loops and away from a very big puppy.',
+    loop: 6, still: 1.75,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, ink = v.c.ink;
-      // the bedroom wall and a lilac rug
-      c.fillStyle = '#fbe6cf'; c.fillRect(0, 0, 320, 180);
-      c.fillStyle = 'rgba(255,170,190,0.18)'; for (let i = 0; i < 9; i++) c.fillRect(i * 40 + 10, 0, 14, 128);
-      c.fillStyle = '#e6c49a'; c.fillRect(0, 124, 320, 6);
-      c.fillStyle = '#c9b6f0'; c.fillRect(0, 130, 320, 50);
-      c.fillStyle = '#ffd86b'; c.fillRect(0, 160, 320, 4); c.fillStyle = '#ffb3d0'; c.fillRect(0, 170, 320, 4);
-      // the high line: book ramp and a deck on ABC blocks
-      const books = ['#4fb5ff', '#ff8a6a', '#6fd88a', '#ffc43d'];
-      for (let i = 0; i < 7; i++) { const bx = pw24wSw + 6 + i * 12, top = pw24wRailY(bx + 6, true) + 4; c.fillStyle = books[i % 4]; c.strokeStyle = 'rgba(28,26,54,0.45)'; c.lineWidth = 1; v.rr(bx, top, 12, pw24wF - top, 1); c.fill(); c.stroke(); }
-      for (const bx of [240, 298]) for (let k = 0; k < 2; k++) {
-        const by = pw24wTop + 4 + k * 14; c.fillStyle = books[(k + bx) % 4]; c.strokeStyle = ink; c.lineWidth = 1.2; v.rr(bx, by, 16, 14, 2); c.fill(); c.stroke();
-        v.text('ABC'[(k + (bx > 250 ? 1 : 0)) % 3], bx + 8, by + 7.5, 9, '#fff');
-      }
-      // the track (wooden, two rails): low line ends at a block wall, high line up the ramp
-      const rail = (x0, x1, up) => {
-        c.strokeStyle = '#c98a52'; c.lineWidth = 5; c.beginPath();
-        for (let x = x0; x <= x1; x += 4) { const y = pw24wRailY(x, up) + 2; if (x === x0) c.moveTo(x, y); else c.lineTo(x, y); }
-        c.stroke(); c.strokeStyle = '#8d5a2b'; c.lineWidth = 1.2; c.stroke();
-      };
-      rail(0, 268, false); rail(pw24wSw, 320, true);
-      for (let i = 0; i < 2; i++) { c.fillStyle = i ? '#ffffff' : '#ff5f6d'; c.strokeStyle = ink; c.lineWidth = 1.2; v.rr(266, pw24wF + 2 - (i + 1) * 13, 18, 13, 2); c.fill(); c.stroke(); }
-      v.text('×', 275, pw24wF - 17, 13, '#ff5f6d');
-      // the star on the deck
-      const nose = pw24wNose(v, t), got = nose > 282;
-      if (!got) v.star(282, pw24wTop - 30 + Math.sin(t * 3) * 2, 8, v.c.gold);
-      v.sparkle(282, pw24wTop - 30, v.seg(nose, 282, 316) * (t > 3 ? 1 : 0), '#ffffff', 10);
-      // the lever (beside the switch): points at the dead end, then flipped
-      const flip = e.back(v.seg(t, 1.25, 1.55)), la = v.lerp(0.55, -0.55, flip);
-      c.fillStyle = '#8e939e'; v.rr(pw24wLever - 8, 162, 16, 6, 2); c.fill();
-      const kx = pw24wLever + Math.sin(la) * 18, ky = 164 - Math.cos(la) * 18;
-      v.line(pw24wLever, 164, kx, ky, '#5d6170', 3); v.fillCircle(kx, ky, 4.5, flip > 0.5 ? v.c.gold : '#ff5f6d');
-      // the arrow over the switch: where the train will go
-      if (flip < 0.5) v.arrow(pw24wSw - 6, pw24wF - 12, pw24wSw + 30, pw24wF - 12, 'rgba(255,95,109,0.85)');
-      else if (t < 4.2) v.arrow(pw24wSw - 6, pw24wF - 12, pw24wSw + 26, pw24wF - 30, v.c.gold);
-      // the train: caboose, wagon, engine (up = it took the high line)
-      const up = flip > 0.5;
-      pw24wCar(v, nose - 104, up, 32, 22, '#ffc43d', '#b88a14', cc => { c.fillStyle = '#fff6d8'; v.rr(-8, -22, 16, 8, 2); cc.fill(); });
-      pw24wCar(v, nose - 67, up, 32, 15, '#ff5f6d', '#b13a46');
-      const eng = pw24wCar(v, nose - 24, up, 46, 26, '#4caf6a', '#2e7a46', cc => {
-        cc.fillStyle = '#2e7a46'; cc.fillRect(12, -44, 8, 14);
-        cc.fillStyle = '#3d9a5a'; v.rr(-23, -44, 20, 14, 3); cc.fill();
-        cc.fillStyle = '#fff'; v.circle(18, -18, 4); cc.fill(); cc.fillStyle = ink; v.circle(19, -18, 1.8); cc.fill();
+      const c = v.ctx, D = RAILdraw, N = pw24wWay().length * 6, night = v.ease.inOut(v.seg(t, 3.2, 3.8)) * (1 - v.ease.inOut(v.seg(t, 5.4, 6))), s = 700 + t / 6 * N, bs = s + 215, dog = v.ease.out(v.seg(t, 3.7, 4.3)) * (1 - v.ease.inOut(v.seg(t, 5.1, 5.7)));
+      // the camera keeps the train in the middle, also when it goes round a loop
+      let mx = 0; for (let i = -6; i <= 6; i++) mx += pw24wAt(s + i * 60)[0] / 13; const cx = mx - 330;
+      v.scene('rail-rug', 200 + (t < 3.5 ? t : t - 6) * 60, { y: -14 }); if (night > 0) { c.save(); c.globalAlpha = night; v.scene('rail-night', 60 + t * 60, { y: -14 }); c.restore(); }
+      v.game(() => {
+        c.save(); c.translate(0, 122); c.scale(pw24wK, pw24wK); c.translate(-cx, 0); const x0 = cx - 20, x1 = cx + 820;
+        // the puppy, behind the hills
+        if (dog > 0) { c.save(); c.translate(cx - 60 + dog * 150, -150 - Math.abs(Math.sin(t * 8)) * 16); D.face(t, { s: 1.2, open: 0.5 + 0.3 * Math.sin(t * 9), ear: 0.35 + 0.25 * Math.sin(t * 16), look: [0.9, 0.3] }); c.restore(); }
+        // toys that hold the track up
+        for (let i = Math.floor(x0 / 125); i <= x1 / 125; i++) { const x = i * 125 + 40, q = ((x % pw24wP) + pw24wP) % pw24wP, y = pw24wY(q) + 6, g = pw24wG(q) + 6, bx = pw24wAt(bs - 30)[0], u = v.seg(bx, x, x + 60), n = Math.max(1, Math.round((g - y) / 48)), kind = ((i % 4) + 4) % 4; if (u <= 0 || g - y < 16) continue; c.save(); c.translate(x, g); c.scale(1, v.ease.out(u)); for (let j = 0; j < n; j++) { c.save(); c.translate(0, -j * (g - y) / n); c.scale(1, (g - y) / n / 48); D.pic('pl' + kind + (kind * 3 + j) % 8, 64, 56, 32, 52, 0, 0, z => D.post(z, kind, (kind * 3 + j) % 8)); c.restore(); } c.restore(); }
+        // the rug, striped, with flowers in it
+        const hill = o => { c.beginPath(); c.moveTo(x0, 400); for (let x = x0; x <= x1; x += 14) c.lineTo(x, pw24wG(x) + o); c.lineTo(x1, 400); c.closePath(); }; c.fillStyle = '#1f4a30'; hill(0); c.fill(); ['#5fbf5a', '#3f9a4c', '#55b254', '#38904a', '#4ca850', '#2f8244'].forEach((m, i) => { c.fillStyle = m; hill(4 + i * 24); c.fill(); }); c.strokeStyle = '#a8e08a'; c.lineWidth = 3; c.beginPath(); for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) { const y = pw24wG(x); c.moveTo(x, y + 4); c.lineTo(x - 3, y - 6); } c.stroke(); for (let i = Math.floor(x0 / 90); i < x1 / 90; i++) v.fillCircle(i * 90 + 30, pw24wG(i * 90 + 30) + 40 + (i & 1) * 24, 5, i % 3 ? '#fff6d8' : '#ffd23f'); if (night > 0) { c.fillStyle = `rgba(26,24,90,${0.42 * night})`; hill(-8); c.fill(); }
+        // the rails, up to the layer
+        const seg = (w, m, o, on) => { c.strokeStyle = m; c.lineWidth = w; c.beginPath(); for (let k = Math.ceil((s - 620) / 6); k * 6 < bs + 14; k++) { const [x, y, a] = pw24wAt(k * 6), X = x - Math.sin(a) * o, Y = y + Math.cos(a) * o; if (on(k)) c.lineTo(X, Y); else c.moveTo(X, Y); } c.stroke(); };
+        c.lineCap = 'round'; c.lineJoin = 'round'; for (let k = Math.ceil((s - 620) / 24); k * 24 < bs; k++) { const [x, y, a] = pw24wAt(k * 24); c.strokeStyle = '#3a2238'; c.lineWidth = 8; c.beginPath(); c.moveTo(x - Math.sin(a) * 6, y + Math.cos(a) * 6); c.lineTo(x - Math.sin(a) * 13, y + Math.cos(a) * 13); c.stroke(); } seg(12.6, '#3a2238', 5, () => 1); seg(8, '#e8b878', 5, () => 1); c.lineCap = 'butt'; seg(8, '#c88a50', 5, k => ((Math.floor(k / 8) % 2) + 2) % 2); seg(1.8, '#fffaf0', 2.4, () => 1);
+        // the wagons, the engine, Pip on the roof with the key
+        const lift = (a, x, y, fn) => { c.save(); c.translate(x, y); c.rotate(a); fn(); c.restore(); }, rot = s * 0.12; ['dino', 'duck', 'ball'].forEach((k, j) => { const i = 3 - j, [x, y, a] = pw24wAt(s - 32 - i * 70); lift(a, x, y, () => { c.strokeStyle = '#2a1a30'; c.lineWidth = 4; c.beginPath(); c.moveTo(28, -9); c.lineTo(44, -9); c.stroke(); D.rider({ k }, i, t, null, Math.sin(t * 9 + i)); D.wagon(k, i); for (const X of [-18, 18]) D.wheel(X, -7, 7.4, rot, ['#ffd23f', '#e8584a', '#4fa8f0', '#5fc86a'][i % 4]); }); });
+        const [x, y, a] = pw24wAt(s - 32), key = Math.sin(t * 9); lift(a, x, y, () => { D.engine({ tr: { v: 0 }, pip: {}, keyR: t * 7 }, t); for (const [X, R] of [[-19, 10.5], [4, 7.6], [22, 7.6]]) D.wheel(X, -R, R, rot * 9 / R, '#ffd23f'); });
+        const top = Math.abs(((a % 6.2832) + 9.4248) % 6.2832 - 3.1416) > 1.4, [px, py, pa] = pw24wAt(s - 82); lift(pa, px, py, () => v.hero(0, 0, -32, { s: 1.06, face: 1, shadow: false, mood: top ? 'wow' : dog > 0.3 ? 'scared' : 'happy', hands: top || dog > 0.3 ? [[-13, -30], [13, -30]] : [[13 + key * 4, -20], [13 - key * 4, -16]] }));
+        // Bo and the planks
+        const [bx, by, ba] = pw24wAt(bs); lift(ba, bx, by, () => { D.pic('lay', 110, 90, 58, 74, 0, 0, z => D.layArt(z)); for (const X of [-34, -10, 16]) D.wheel(X, -6, 7, bs * 0.1, '#ffd23f'); v.hero(1, -2, -16, { s: 1.06, face: 1, shadow: false, mood: dog > 0.3 ? 'wow' : 'happy', hands: [[13, -17], [15, -13]] }); }); for (let i = 0; i < 3; i++) { const u = (t * 2.5 + i / 3) % 1; D.pic('plank', 40, 14, 20, 7, bx + 28 - u * 8 + i * 3, by - 48 + u * 44 - Math.sin(u * 3.14) * 24, z => D.plank(z), { rot: ba + (1 - u) * 5, s: 0.85 }); }
+        c.restore();
       });
-      // Pip on the cab roof winding the key; the beat ring turns gold on each wind
-      const ex = nose - 24, ang = eng.a, ey = eng.y;
-      const winding = t < 3.6, beat = winding ? v.phase(t, 0.5) : 1, gold = beat < 0.35;
-      c.save(); c.translate(ex, ey); c.rotate(ang);
-      const keyA = Math.floor(t / 0.5) * 1.1 + e.out(Math.min(1, beat * 3)) * 1.1;
-      c.save(); c.translate(-2, -36); c.rotate(keyA);
-      c.fillStyle = '#f2c14e'; c.strokeStyle = '#b8901a'; c.lineWidth = 1.6;
-      for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 6, 0, 5.5, 3.6, 0, 0, Math.PI * 2); c.fill(); c.stroke(); }
-      c.restore();
-      if (winding) { c.strokeStyle = gold ? v.c.gold : 'rgba(255,255,255,0.75)'; c.lineWidth = gold ? 2.6 : 1.6; v.circle(-2, -36, 13 + (gold ? 2 * (1 - beat / 0.35) : 0)); c.stroke(); }
-      v.hero(0, -14, -44, { s: 0.72, shadow: false, mood: winding ? (gold ? 'grit' : 'happy') : 'joy', sq: gold ? 0.12 : 0 });
-      c.restore();
-      if (winding && gold && t % 0.5 < 0.25) v.label('Click!', ex - 8, ey - 76 - (t % 0.5) * 30, 11, v.c.gold);
-      // Bo runs ahead to the lever, flips it, then cheers
-      const run = e.inOut(v.seg(t, 0, 1.1)), bx = v.lerp(132, pw24wLever - 16, run);
-      const step = run > 0 && run < 1 ? Math.abs(Math.sin(t * 16)) * 3 : 0;
-      const cheer = t > 4.6 ? Math.abs(Math.sin((t - 4.6) * 7)) * 8 : 0;
-      v.hero(1, bx, 176 - step - cheer, { s: 0.85, face: t > 1.6 && t < 4.6 ? -1 : 1, mood: t > 4.6 ? 'joy' : t > 1.2 && t < 1.7 ? 'grit' : 'happy' });
-      if (t > 1.15 && t < 2.0) v.bubble('Flip!', pw24wLever + 6, 120);
-      if (t > 0.2 && t < 1.0) v.bubble('Wind!', 70, 70);
-      if (got && t > 4.5) { v.confetti(250, pw24wTop - 20, v.seg(t, 4.5, 6.2), 18); v.label('This way!', 160, 40, 18, v.c.gold); }
+      if (night > 0) v.glow(...(() => { const [x, y] = pw24wAt(s + 40); return [(x - cx) * pw24wK, 122 + (y - 24) * pw24wK]; })(), 46, '#ffe6a8', 0.5 * night);
+      if (dog > 0.3 && t < 4.9) v.label('WOOF!', 118, 30, 18, '#ffffff'); if (t > 1.2 && t < 2.1) v.label('WHEEE!', 196, 42 - v.seg(t, 1.2, 2.1) * 8, 18, '#ffd23f');
     },
   });
   // ----- END 24-1 Wind-Up Train Ride preview -----
