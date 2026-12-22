@@ -46,7 +46,7 @@
       if (feet(p) > 20.4 * T) { const out = { left: true }; out.jump = p.vy < 0 && was(p).jump || !was(p).jump; return out; }
       const q = M.leaks.slice().sort((a, b) => (a.fix || 0) - (b.fix || 0))[0]; if (Math.abs(x - q.x) > 0.6) return mv(st, p, q.x, 8); if (!(q.fix > 0)) { cpuSay(p, 'Board that up!', 4); return { act: true }; } return {};
     }
-    if (feet(p) > 20.4 * T) { return { left: true, jump: !was(p).jump }; } if (H0.d < 20 && !M.bucket) return mv(st, p, 100.2, 4); if (Math.abs(x - 100.2) > 0.3) return mv(st, p, 100.2, 4); return M.bucket ? pour(p, -1) : tap(p, {});
+    if (feet(p) > 20.4 * T) return { left: true, jump: !was(p).jump || p.vy < 0 }; if (H0.d < 20 && !M.bucket) return mv(st, p, 100.2, 4); if (Math.abs(x - 100.2) > 0.3) return mv(st, p, 100.2, 4); return M.bucket ? pour(p, -1) : tap(p, {});
   }
   function grotto(st, p, o, M) {
     const x = N(p), m = M.boat; if (p.onMover === m) { cpuFor(st, 'brd', true, DT) > 2 && cpuSay(p, 'All aboard!', 3); return mv(st, p, p.id ? 138 : 136, 8); }

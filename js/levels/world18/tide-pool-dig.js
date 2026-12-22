@@ -26,7 +26,7 @@ const TIDE_LAND = Land.make(218, 48, m => {
   m.fill(61, 14, 2, 6, '%'); for (const x of TIDE.rocks) m.fill(x, 17, 2, 3); m.clear(69, 20, 3, 1); m.clear(78, 20, 3, 1);
   // 4 the wreck
   m.ground(92, 146, 12); m.clear(92, 8, 18, 22); m.fill(92, 8, 18, 2, 'W'); m.fill(92, 10, 2, 7, 'W'); m.ground(92, 100, 20); m.fill(94, 20, 7, 1, 'W'); m.fill(100, 21, 1, 9, 'W'); m.fill(108, 10, 2, 20, 'W');
-  m.ground(101, 107, 27); m.fill(103, 27, 3, 3, '%'); m.fill(106, 24, 2, 1, '='); m.fill(101, 22, 1, 1, '=');
+  m.ground(101, 107, 27); m.fill(103, 27, 3, 3, '%'); m.fill(106, 24, 2, 1, '='); m.fill(101, 22, 1, 1, '='); m.fill(101, 24, 1, 1, '=');
   // 5 the grotto
   m.clear(103, 30, 3, 4); m.clear(97, 34, 43, 8); m.fill(97, 34, 3, 3); m.fill(97, 40, 2, 2); m.fill(113, 41, 2, 1); m.fill(119, 41, 1, 1); m.fill(121, 41, 1, 1); m.fill(128, 34, 6, 3);
   // 6 the shaft
