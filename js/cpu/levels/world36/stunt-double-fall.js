@@ -33,6 +33,8 @@ cpuBrain('stuntfall', {
     if (st.lift && st.lift.on && !st.lift.stop && !h.on && h.y - st.lift.y < 190 && r && Math.abs(to) < plan.d * 0.45 && !(r.k === 'g' && !L)) out.down = true;
     // too far apart: the lower one spreads
     if (!L && !h.on && !out.down && h.y > q.y + 150 && !(h.y - (st.lift ? st.lift.y : -9e9) < 420)) out.up = true; if (!L && glass && !h.on && q.y - h.y > 60) out.down = true;
+    // right in front of the other one: the upper of the two (or Bo) hangs back a little, so that both can be seen
+    if (!L && !glass && !out.down && !out.act && !h.on && !q.on && Math.abs(q.x - h.x) < 34 && Math.abs(q.y - h.y) < 46 && (h.y < q.y - 2 || Math.abs(h.y - q.y) <= 2 && h.id === 1) && !(h.y - (st.lift && st.lift.on ? st.lift.y : -9e9) < 300)) out.up = true;
     return out;
   },
 });
