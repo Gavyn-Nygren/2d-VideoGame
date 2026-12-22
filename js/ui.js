@@ -111,8 +111,9 @@ function extendArm() {
   const q = Math.min(Pads.armCap || 0, G.clock + 0.35);
   for (const ix in Pads.prev) Pads.quiet[ix] = Math.max(Pads.quiet[ix] || 0, q);
 }
-function showOverlay(html) {
-  overlay.innerHTML = html;
+// cast: true puts Pip and Bo beside the card (js/cast.js)
+function showOverlay(html, cast) {
+  overlay.innerHTML = html + (cast ? Cast.html() : '');
   overlay.hidden = false;
   overlayOpenedAt = performance.now();
   document.documentElement.classList.add('in-menu');
@@ -122,6 +123,7 @@ function showOverlay(html) {
   const b = overlay.querySelector('[data-primary]');
   if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
   refreshGlyphs();
+  if (cast) mountPreviews(overlay);
 }
 function hideOverlay() {
   overlay.hidden = true; overlay.innerHTML = '';
@@ -165,7 +167,7 @@ function showPauseCard() {
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
       ${cpuCfgHTML()}
-    </div>`);
+    </div>`, true);
 }
 // the pause card's "You play Pip..." note and action keys (redrawn when the Players setting changes on the card)
 function pauseWhoHTML() {
@@ -275,7 +277,7 @@ function showResult() {
         : `<button class="primary" type="button" data-act="next" data-primary>${nextLabel}</button>
         <button class="ghost" type="button" data-act="replay">Play it again</button>`}
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 
@@ -337,7 +339,7 @@ function showWorldDone(w) {
           : '<button class="primary" type="button" data-act="final" data-primary>See your results</button>'}
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 function showFinal() {
@@ -373,7 +375,7 @@ function showFinal() {
         <button class="primary" type="button" data-act="start" data-primary>Play again</button>
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 
