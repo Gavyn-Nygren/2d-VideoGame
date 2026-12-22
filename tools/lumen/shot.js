@@ -47,7 +47,7 @@ const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); 
         const P = window.__pipbo, G = P.G; let k = 0;
         for (; k < n && G.mode === 'play'; k++) { P.step(P.DT); G.clock += P.DT; if (k > n - 40 && k % 2) for (const p of G.players) p.alive && P.heroAnim && P.heroAnim(p); if (k > n - 160 && k % 2) P.updateParticles && P.updateParticles(P.DT * 2); }
         if (ev) (0, eval)(ev);
-        for (let r = 0; r < 4; r++) P.render(1 / 60);
+        for (let r = 0; r < 4; r++) P.render(r === 3 ? 1 / 60 : 1 / 15); // (a few long ones: prompts fade in, flashes fade out)
         return { mode: G.mode, room: G.room, t: +(G.time || 0).toFixed(1) };
       }, { n: Math.round((s - was) * 120), ev: opt('eval', '') });
       was = s;
