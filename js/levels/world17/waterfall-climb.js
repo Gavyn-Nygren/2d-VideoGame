@@ -450,7 +450,7 @@ function vfallHud(st) {
 
 MODES.waterfall = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> climb <kbd>F</kbd> hold tight', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> climb <kbd>/</kbd> hold tight' },
-  medals: { bronze: 'Climb to the top of the falls', goals: [{ key: 'fruit', gold: 135, silver: 90, more: true, word: 'fruit' }, { key: 'time', gold: 160, silver: 260 }, { key: 'falls', gold: 5, silver: 14, word: 'tumble' }] },
+  medals: { bronze: 'Climb to the top of the falls', goals: [{ key: 'fruit', gold: 135, silver: 90, more: true, word: 'fruit', words: 'fruit' }, { key: 'time', gold: 160, silver: 260 }, { key: 'falls', gold: 5, silver: 14, word: 'tumble' }] },
   medalValues() { const s = G.mst; return { fruit: s.fruit, falls: s.falls }; },
   stats() { const s = G.mst; return [['Fruit picked', String(s.fruit)], ['Held on tight', String(s.held)], ['Monkeys bonked', s.bonk + ' of 3'], ['Tumbles', String(s.falls)]]; },
   setup(st, L) {

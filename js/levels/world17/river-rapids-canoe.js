@@ -257,7 +257,7 @@ function canoeKing(st, dt) {
 function canoeFresh() { const C0 = canoeCourse(); return { C: C0, t: 0, c: { z: 6, x: 0, vx: 0, v: 0, y: C0.y[6], vy: 0, gy0: C0.y[6], air: 0, sq: 0, wob: 0, wobD: 1, lean: 0, pitch: 0, safe: 0, twirl: 0, dist: 0 }, q: [0, 1].map(k => ({ k, ph: k * 0.4, w: 0, duck: 0, sw: 0, cd: 0, stun: 0, safe: 0, hit: 0 })), water: 0, tip: 0, tips: 0, fruit: 0, bumps: 0, ouch: 0, whacks: 0, strokes: 0, boings: 0, pals: [], loot: [], D: [], wake: [], fi: 0, oi: 0, pop: 0, oops: 0, zn: C0.Z[0], say: null }; }
 MODES.canoe = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck <kbd>F</kbd> whack', bo: '<kbd>←</kbd><kbd>→</kbd> paddle and steer <kbd>↑</kbd> forward <kbd>↓</kbd> duck <kbd>/</kbd> whack' },
-  medals: { bronze: 'Ride the river down to the lagoon', goals: [{ key: 'fruit', gold: 230, silver: 140, more: true, word: 'fruit' }, { key: 'time', gold: 210, silver: 280 }, { key: 'ouch', gold: 6, silver: 14, word: 'bump' }] },
+  medals: { bronze: 'Ride the river down to the lagoon', goals: [{ key: 'fruit', gold: 230, silver: 140, more: true, word: 'fruit', words: 'fruit' }, { key: 'time', gold: 210, silver: 280 }, { key: 'ouch', gold: 6, silver: 14, word: 'bump' }] },
   medalValues() { const s = G.mst; return { fruit: s.fruit, ouch: s.bumps + s.ouch }; },
   stats() { const s = G.mst; return [['Fruit in the canoe', String(s.fruit)], ['Friends on board', s.pals.length + ' of 5'], ['Noses bopped', String(s.whacks)], ['Times tipped over', String(s.tips)]]; },
   setup(st, L) {
