@@ -25,7 +25,7 @@ const fxShake = s => { if (!reduceMotion) G.shake = Math.max(G.shake, s); };
 const FX = {
   smoke(x, y, n, col = 'rgba(255,255,255,0.8)', size = 9) { for (let i = 0; i < n; i++) fxAdd({ kind: 'soft', x: x + _fxR(-4, 4), y: y + _fxR(-3, 3), vx: _fxR(-46, 46), vy: _fxR(-50, 6), life: _fxR(0.4, 0.9), col, size: size * _fxR(0.6, 1.2), grow: size * 1.4, grav: -26, drag: 2.6, rot: _fxR(0, 6), vr: _fxR(-1.5, 1.5) }); },
   dust(x, y, dir = 0, n = 5, col) {
-    const t = Terra.look(), c = col || rgbaOf(tTint(t.top === 'none' ? t.col : tMix(t.col, t.grass2, 0.25), 0.55), 0.75);
+    const t = Terra.zone(Terra.look(), Math.floor(x / T / Terra.CW)), c = col || rgbaOf(tTint(t.top === 'none' ? t.col : tMix(t.col, t.grass2, 0.25), 0.55), 0.75);
     for (let i = 0; i < n; i++) { const s = dir || (i & 1 ? 1 : -1); fxAdd({ kind: 'soft', x: x + _fxR(-3, 3), y: y - _fxR(1, 4), vx: s * _fxR(22, 96), vy: -_fxR(6, 42), life: _fxR(0.28, 0.55), col: c, size: _fxR(3, 6), grow: 7, grav: -10, drag: 4.5 }); }
     for (let i = 0; i < n / 2; i++) fxAdd({ kind: 'dot', x, y: y - 2, vx: (dir || _fxR(-1, 1)) * _fxR(40, 120), vy: -_fxR(60, 150), life: _fxR(0.25, 0.45), col: t.col, size: _fxR(1, 2), grav: 700 });
   },

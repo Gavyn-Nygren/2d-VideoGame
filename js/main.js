@@ -5,13 +5,13 @@
 const G = {
   mode: 'title', levelIndex: 0, level: null, players: [makePlayer(0), makePlayer(1)],
   time: 0, falls: 0, doorHold: 0, doorIn: [false, false], clearT: 0, introT: 0,
-  crown: null, vs: null, results: [], particles: [], shake: 0, clock: 0, taut: false, spawnPts: [],
+  results: [], particles: [], shake: 0, clock: 0, taut: false, spawnPts: [],
   mst: {}, lmode: null, match: null, // level mode state (G.mst), the level's MODES entry, best-of-N match state
   cpuOn: [false, false], // where the computer plays that character (1-player mode, js/cpu/cpu-core.js)
 };
 function parseLevel(def) {
   const grid = def.map.map(r => r.split(''));
-  const L = { def, grid, spawns: [], plates: [], door: null, key: null, flags: [], crownSpawn: null, goal: null, sw: {},
+  const L = { def, grid, spawns: [], plates: [], door: null, key: null, flags: [], goal: null, sw: {},
     pads: [], spinners: [], portals: [], rings: [] };
   // a level is one screen (COLS wide) unless it sets `wide` (any width, G.camX scrolls: World 3's Portal Park) or `big`
   // (any width and height, with the moving camera: js/camera.js)
@@ -27,7 +27,6 @@ function parseLevel(def) {
       else if (ch === 'E') { L.door = { x: x * T, y: (y - 1) * T, w: 2 * T, h: 2 * T }; grid[y][x] = '.'; }
       else if (ch === 'k') { L.key = { x: x * T + T / 2, y: y * T + T / 2, got: false }; grid[y][x] = '.'; }
       else if (ch === 'F') { L.flags.push({ x: x * T, y: y * T, on: false }); grid[y][x] = '.'; }
-      else if (ch === '*') { L.crownSpawn = { x: (x + 1) * T, y: y * T + T / 2 }; grid[y][x] = '.'; }
       else if (ch === 'G') { L.goal = { x: x * T, y: y * T }; grid[y][x] = '.'; }
       else if (ch === 'T') { L.tee = { x: x * T + T / 2, y: (y + 1) * T - GOLF.r }; grid[y][x] = '.'; }
       else if (ch === 'H') { L.cup = { tx: x, ty: y, x0: x * T, y0: y * T, x: x * T + T / 2 }; grid[y][x] = '.'; }
@@ -71,11 +70,9 @@ function loadLevel(i, mode = 'play', opts = {}) {
     Object.assign(p, makePlayer(k), { x: L.spawns[k].x, y: L.spawns[k].y });
     p.prevJump = true;
   });
-  G.crown = null; G.vs = null; G.build = null; G.activeSet = null; G.golf = null; G.pong = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0; G.slow = 1;
+  G.build = null; G.activeSet = null; G.golf = null; G.camX = 0; G.safe = [null, null]; G.freeze = 0; G.slow = 1;
   G.mst = {}; G.match = null; G.matchHudBox = null; G.lmode = L.def.mode ? MODES[L.def.mode] || null : null;
   if (L.def.mode && !G.lmode) console.warn('Level "' + L.def.name + '": no MODES.' + L.def.mode);
-  if (L.def.pong) setupPong();
-  document.documentElement.classList.toggle('lr-off', !!(L.def.pong && mode === 'play')); // ◀ ▶ do nothing in Pong
   if (L.def.golf) {
     G.golf = { hole: 0, golfer: 0, ball: 1, strokes: [0, 0], pars: L.def.rooms.map(h => h.par), bumps: {} };
     setupGolfHole(0);
@@ -84,10 +81,6 @@ function loadLevel(i, mode = 'play', opts = {}) {
   if (L.def.build) {
     G.build = { round: 0, rounds: L.def.build.rounds || 2, builder: 0, climber: 1, times: [null, null], squashes: [0, 0], pops: [0, 0], t: 0, piece: null, next: null, bag: [], phase: 'play', swapT: 0, spawnWait: 0, placed: 0, das: { dir: 0, t: 0, r: 0 } };
     setupBuildRound();
-  }
-  if (L.def.kind === 'versus' && !L.def.mode) { // Crown Keep
-    G.crown = { x: L.crownSpawn.x, y: L.crownSpawn.y, holder: null, invuln: 0 };
-    G.vs = { time: L.def.timeLimit, score: [0, 0], target: L.def.target, lastTick: Math.ceil(L.def.timeLimit) };
   }
   if (L.def.match) {
     if (opts.rematch && mode === 'play') G.introT = 0;
@@ -120,7 +113,6 @@ function step(dt) {
   if (G.introT > 0) G.introT -= dt;
   if (G.build) { buildStep(dt); if (G.mode !== 'play') return; }
   if (G.golf) { golfStep(dt); return; }
-  if (G.pong) { pongStep(dt); return; }
   // level modes and best-of-N matches (nothing here runs for the older levels)
   const LM = G.lmode, live = G.match ? matchTick(dt) : true;
   if (G.mode !== 'play') return;
@@ -243,32 +235,6 @@ function step(dt) {
     }
     else G.doorHold = 0;
   }
-  // crown
-  if (G.crown) {
-    const c = G.crown, vs = G.vs;
-    c.invuln -= dt;
-    if (c.holder === null) {
-      const touching = ps.filter(p => p.alive && p.stun <= 0 && rectHit(p, c.x - 13, c.y - 10, 26, 20));
-      let taker = touching[0] || null;
-      if (touching.length === 2) {
-        const dist = p => Math.hypot(p.x + p.w / 2 - c.x, p.y + p.h / 2 - c.y);
-        const d0 = dist(touching[0]), d1 = dist(touching[1]);
-        taker = d0 === d1 ? touching[G.tickN & 1] : (d0 < d1 ? touching[0] : touching[1]);
-      }
-      if (taker) { c.holder = taker.id; c.invuln = 0.6; Sfx.play('crown'); burst(c.x, c.y, C.gold, 14); }
-    } else {
-      vs.score[c.holder] += dt;
-      if (vs.score[c.holder] >= vs.target) { vs.score[c.holder] = vs.target; versusEnd(c.holder); return; }
-    }
-    vs.time -= dt;
-    const sec = Math.ceil(vs.time);
-    if (sec !== vs.lastTick) { vs.lastTick = sec; if (sec <= 10 && sec > 0) Sfx.play('tick'); }
-    if (vs.time <= 0) {
-      vs.time = 0;
-      const s0 = Math.round(vs.score[0] * 10), s1 = Math.round(vs.score[1] * 10);
-      versusEnd(s0 === s1 ? -1 : (s0 > s1 ? 0 : 1));
-    }
-  }
 }
 
 function nextRoom() {
@@ -319,12 +285,7 @@ function levelClear() {
   const i = G.levelIndex;
   const rec = { kind: 'team', time: G.time, falls: G.falls };
   if (G.build) { rec.build = { times: G.build.times.slice(), squashes: G.build.squashes.slice(), pops: G.build.pops.slice(), tower: isTower(), climbs: G.build.rounds / 2 }; rec.time = (G.build.times[0] || 0) + (G.build.times[1] || 0); }
-  if (G.pong) {
-    const P = G.pong;
-    rec.pong = { score: P.score.slice(), won: P.score[0] > P.score[1], hits: P.hits.slice(), longest: P.longest };
-    const prev = G.results[i] && G.results[i].pong; // a rematch you lose doesn't undo beating Robo earlier
-    if (!rec.pong.won && prev) rec.pong.beaten = prev.won ? prev.score : prev.beaten;
-  } else if (G.golf) {
+  if (G.golf) {
     rec.golf = { strokes: G.golf.strokes.slice(), pars: G.golf.pars.slice() };
     const total = rec.golf.strokes[0] + rec.golf.strokes[1], best = levelRecord('golf', i);
     rec.best = best; rec.newBest = best == null || total < best;
@@ -340,15 +301,13 @@ function levelClear() {
   rec.medal = medalAtClear(i, rec); // js/medals.js (null for a level without medal goals)
   G.results[i] = rec;
   if (G.lmode && hook('quietClear')) return; // the mode ended in a loss (e.g. an endless level): no party
-  if (rec.pong && !rec.pong.won) { Sfx.play('pointRobo'); return; } // Robo won: no party this time
   Sfx.play('clear'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  if (rec.pong) { for (let k = 0; k < 70; k++) confetti(W / 2, 140); return; }
   const Lv = G.level;
   const d = Lv.door || (Lv.goal ? { x: Lv.goal.x - 15, y: Lv.goal.y, w: 30 } : Lv.cup ? { x: Lv.cup.x0, y: Lv.cup.y0 - 20, w: T } : { x: W / 2, y: H / 2, w: 0 });
   for (let k = 0; k < 70; k++) confetti(d.x + d.w / 2, d.y + 10);
 }
 
-// The end of a versus level. Crown Keep calls it directly; a best-of-N match calls it after the final round's banner
+// The end of a versus level. A best-of-N match calls it after the final round's banner
 // (which already played the fanfare), and its record also has the rounds: { rounds: [pip, bo], bestOf, history, stats }.
 // A versus mode without def.match can call versusEnd(winner) itself.
 function versusEnd(winner) {
@@ -359,7 +318,7 @@ function versusEnd(winner) {
     G.results[G.levelIndex] = { kind: 'versus', winner, rounds: m.wins.slice(), bestOf: m.bestOf, history: m.history.map(h => ({ ...h })), stats: modeStats() };
     return;
   }
-  const rec = G.vs ? { kind: 'versus', winner, score: G.vs.score.slice() } : { kind: 'versus', winner };
+  const rec = { kind: 'versus', winner };
   if (G.lmode) rec.stats = modeStats();
   G.results[G.levelIndex] = rec;
   Sfx.play('win');
@@ -496,7 +455,7 @@ try { new ResizeObserver(fit).observe(stageWrap); } catch (e) { /* older browser
 
 // testing hook: lets automated playtests read and drive the game.
 // Set G.manual = true to stop the live loop from reading the keyboard and stepping, then call step(DT) yourself.
-window.__pipbo = { PONG, G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, parseLevel, PHYS, T, DT, showTitle, pause, resume,
+window.__pipbo = { G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, parseLevel, PHYS, T, DT, showTitle, pause, resume,
   // versus framework
   MODES, WORLDS, MATCH, C, Sfx, matchRoundEnd, versusEnd, levelClear, showResult, knock, rumble, burst, puff, confetti, applyTheme,
   pollInput, readPad, fit, liveWorlds, worldLevels, levelCode, makePlayer, NO_INPUT, keys,
