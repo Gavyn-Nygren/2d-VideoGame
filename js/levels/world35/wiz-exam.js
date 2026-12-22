@@ -26,7 +26,7 @@
                         from inside the bubble. Hit outside it: back to the gate's start (both inside 5 s: an Oops).
      7 Portal Class     a broken stair: the DRAWER stamps an IN door down here and an OUT door up on the landing; the
                         JUMPER walks through and drops the ladder for the DRAWER.
-     8 Broom Flying     out of the window onto one broom (wizBroomKick, wizBroomDrawRide): the STEERER climbs and dives
+     8 Broom Flying     out of the window onto one broom (wizBroomKick, WZBROOM.ride): the STEERER climbs and dives
                         under ink curtains, over ink geysers and through the Great Hall's window; the KICKER kicks.
    Fails: falling into ink (or the moat as the wrong animal three times) is that player's Oops, back to the gate's start.
    Caught by the Blot: "GLOOP!", both swallowed and spat out at the gate's start looking inky, the Blot backs off, a
@@ -982,8 +982,8 @@ const WIZEX_BROOM = {
       else if (o.kind === 'pillar') { ctx.fillStyle = WIZEXAM_C.ink; ctx.beginPath(); ctx.moveTo(x0, F); for (let k = 0; k <= 6; k++) ctx.lineTo(x0 + k * o.w / 6, o.top + Math.sin(t * 7 + k * 1.3) * 8 + (k % 2 ? 0 : 10)); ctx.lineTo(x0 + o.w, F); ctx.closePath(); ctx.fill(); ctx.fillStyle = WIZEXAM_C.inkHi; for (let k = 0; k < 3; k++) { circle(o.x + Math.sin(t * 5 + k) * 14, o.top - 10 - ((t * 120 + k * 30) % 60), 4); ctx.fill(); } }
       else { ctx.fillStyle = '#3a2a4a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(x0, 0, o.w + 400, o.gap0); ctx.fillRect(x0, o.gap1, o.w + 400, F - o.gap1); ctx.strokeRect(x0, -4, o.w, o.gap0 + 4); ctx.strokeRect(x0, o.gap1, o.w, F - o.gap1); ctx.fillStyle = 'rgba(255,233,168,0.18)'; ctx.fillRect(x0, o.gap0, o.w, o.gap1 - o.gap0); }
     }
-    if (b.mode !== 'mount') wizExWith(st, b, () => wizBroomDrawRide(st));
-    else { ctx.save(); ctx.translate(b.x, b.y + Math.sin(t * 4) * 4); ctx.strokeStyle = WIZBROOM_C.stick; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-58, 0); ctx.lineTo(62, -4); ctx.stroke(); ctx.fillStyle = WIZBROOM_C.straw; ctx.beginPath(); ctx.moveTo(-58, -4); ctx.lineTo(-96, -14); ctx.lineTo(-96, 14); ctx.lineTo(-58, 5); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    if (b.mode !== 'mount') wizExWith(st, b, () => WZBROOM.ride(st));
+    else WZBROOM.bare(b.x, b.y + Math.sin(t * 4) * 4);
   },
 };
 const WIZEXAM_GATES = [WIZEX_FF, WIZEX_LIFT, WIZEX_GLOW, WIZEX_SIZE, WIZEX_MORPH, WIZEX_SHIELD, WIZEX_DOOR, WIZEX_BROOM];
