@@ -132,6 +132,7 @@ const PLKA = {
     else { const h = 104 * op; c.fillStyle = '#3a1020'; c.beginPath(); c.ellipse(x, my + h / 2, 50 + op * 4, h / 2 + 5, 0, 0, 6.3); c.fill(); const g = c.createRadialGradient(x, my + h * 0.55, 4, x, my + h * 0.55, 56); g.addColorStop(0, '#ffd873'); g.addColorStop(0.5, '#e8743a'); g.addColorStop(1, '#7a1c30'); c.fillStyle = g; c.beginPath(); c.ellipse(x, my + h / 2, 45, h / 2, 0, 0, 6.3); c.fill(); c.save(); c.beginPath(); c.ellipse(x, my + h / 2, 45, h / 2, 0, 0, 6.3); c.clip(); c.fillStyle = '#ff7a8a'; c.beginPath(); c.ellipse(x, my + h * 1.02, 34, h * 0.3, 0, 0, 6.3); c.fill(); c.restore(); c.fillStyle = '#ffffff'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 34, my + 6); c.lineTo(x + s * 18, my + 1); c.lineTo(x + s * 25, my + 22); c.fill(); } }
   },
 };
+KEPT.push(PLKA.kept);
 
 /* ---------- painters the sections share ---------- */
 function plkWalk(c, x0, x1, y, col) { // the bellhop's walk: a polished rail with a carpet on it, feet on y

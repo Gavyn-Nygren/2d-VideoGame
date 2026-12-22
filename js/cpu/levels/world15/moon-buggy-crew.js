@@ -40,6 +40,7 @@
       } else { const r = M.sim(st, free, 1.6); plan = free; if (r.dead && b.tank >= 1 && b.burn <= 0) { const q = M.sim(st, { dir: 1, hop: -1, burn: 0 }, 1.8); if (!q.dead || q.gain > r.gain + 150) plan = { dir: 1, hop: -1, burn: 0 }; } else if (r.dead) { const q = M.sim(st, { dir: -1, hop: -1, burn: -1 }, 1.6); if (!q.dead) plan = { dir: -1, hop: -1, burn: -1 }; } }
       S.plan = { ...plan, t: 0 };
     }
+    S.still = S.plan && S.plan.dir > 0 && b.on && Math.abs(b.vx) < 24 ? (S.still || 0) + dt : 0; if (S.still > 1.4) { S.still = 0; S.t = 0.8; S.plan = { dir: 1, hop: 0, burn: b.tank >= 1 ? 0.15 : -1, t: 0 }; } // (full throttle and going nowhere: over it)
     const q = S.plan; if (q) { out.right = q.dir > 0; out.left = q.dir < 0; if (q.hop >= 0 && q.t >= q.hop) { if (!CPU.last[0].jump) { out.jump = true; S.hold = 0.34; } q.hop = -1; } if (q.burn >= 0 && q.t >= q.burn) { out.act = !CPU.last[0].act; q.burn = -1; } q.t += dt; } if (S.hold > 0) { S.hold -= dt; out.jump = true; }
     return out;
   }
