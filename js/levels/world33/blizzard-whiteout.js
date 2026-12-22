@@ -299,7 +299,7 @@ MODES.whiteout = {
   board(st) { const q = st.sled; q.on = true; q.v = 60; q.t = 0; q.d = BZ.sledX - BZ.x0; q.air = false; q.lead = 520; q.cp = 0; Object.assign(Cam.cfg, { zoom: 0.98, min: 0.8, look: 0, y: 0.56, leash: false }); Cam.lock(null); HUD.chapter('The Sled Run', 'Jump alone to hop, together to leap'); Sfx.play('go'); FX.dust(BZ.sledX, BZ.y0, -1, 14, '#ffffff'); },
   ride(st, dt) {
     const q = st.sled, ps = G.players; st.press = st.press || [0, 0];
-    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] && q.d < BZ.ramp[1]) q.armed[k] = true; } });
+    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] && q.d < BZ.ramp[1]) q.armed[k] = true; } });
     if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
     if (ps[1].pendingAct) { ps[1].pendingAct = false; if (st.pickT <= 0) { st.pickT = 0.36; st.swing = 0.34; q.pick = 0.3; Sfx.play('whoosh'); } }
     // (they sit: the usual running and jumping is switched off, their places come in step)
@@ -316,10 +316,12 @@ MODES.whiteout = {
     q.v += clamp((slow ? 60 + Math.max(0, end + 40 - q.d) * 0.62 : top) - q.v, -900 * dt, (q.d < 700 ? 300 : 210) * dt); q.spin = Math.max(0, q.spin - dt);
     const d0 = q.d; q.d += q.v * dt; const gap = BZ.gapAt(q.d), gy = BZ.at(q.d), sl = (BZ.at(q.d + 6) - BZ.at(q.d - 6)) / 12;
     // hops: one press is a small one, a second within a blink makes it a leap
-    const fresh = [0, 1].filter(k => q.t - q.press[k] < 0.24);
+    // (whoever has missed three times since the last flag is helped: it hops by itself, but not for a sled where nobody plays)
+    const kind = (q.tries || 0) > 2 && q.t - (q.seen === undefined ? -99 : q.seen) < 14, help = kind && gap && !q.air && gap[2] !== 2;
+    const fresh = help ? (gap[2] ? [0, 1] : [0]) : [0, 1].filter(k => q.t - q.press[k] < 0.24 + Math.min(3, q.tries || 0) * 0.05);
     if (!q.air) {
-      if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
-      else if (fresh.length && !gap && !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+      if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = kind ? 2 : q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
+      else if (fresh.length && (!gap || help) && !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
       else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; }
       else { q.y = gy; q.a += (Math.atan(sl) - q.a) * Math.min(1, dt * 16); if (Math.random() < dt * 60) { FX.dust(X0 + q.d - 58, gy, -1, 1, '#ffffff'); } }
     }
@@ -339,7 +341,7 @@ MODES.whiteout = {
     // the avalanche: always a little faster than somebody who keeps crashing
     q.lead += clamp((q.d > 17770 ? 900 : 430) - q.lead, -60 * dt, 34 * dt); if (q.d > 17770) q.lead += 420 * dt; if (q.lead < 120 && q.d < 17000) return this.lose(st, 'snow');
     st.rumT = (st.rumT || 0) - dt; if (st.rumT <= 0 && q.d < 17800) { st.rumT = 0.5; Sfx.play('bzRumble'); if (q.lead < 330) fxShake(0.1); }
-    if (q.cp < BZ.stops.length - 1 && q.d > BZ.stops[q.cp + 1]) { q.cp++; Sfx.play('checkpoint'); FX.word('Checkpoint', X0 + q.d, q.y - 80, '#ffe08a', 18); }
+    if (q.cp < BZ.stops.length - 1 && q.d > BZ.stops[q.cp + 1]) { q.cp++; q.tries = 0; Sfx.play('checkpoint'); FX.word('Checkpoint', X0 + q.d, q.y - 80, '#ffe08a', 18); }
     if (q.d > BZ.tunnel[0] && this.say(st, 'tunnel')) HUD.chapter('The Blue Tunnel'); if (q.d > BZ.pond[0] && this.say(st, 'pond')) { Sfx.play('bzWhale'); }
     this.seat(st);
     if (q.d >= end - 6 || (q.d > end - 200 && q.v < 70)) { // the end: into the drift in front of the station
@@ -349,7 +351,7 @@ MODES.whiteout = {
   },
   seat(st) { const q = st.sled, X = BZ.x0 + q.d, L = Math.min(BZ.len, q.d + 330); Cam.lead = { x: BZ.x0 + L, y: BZ.at(L) - 60 }; const c = Math.cos(q.a), s = Math.sin(q.a); G.players.forEach((p, k) => { const lx = k ? 17 : -17, ly = -24 + q.sq * 4; p.x = X + lx * c - ly * s - p.w / 2; p.y = q.y + lx * s + ly * c - p.h + (k ? 0 : -1); p.vx = q.on ? q.v : 0; p.vy = 0; p.stun = 0; p.grounded = true; p.face = 1; }); },
   crash(st, d) { const q = st.sled, X = BZ.x0 + d; q.v *= 0.42; q.lead -= 190; q.spin = 0.7; hitStop(0.09); fxShake(0.5); Sfx.play('bzBreak'); Sfx.play('bonk'); FX.boom(X, BZ.at(d) - 40, 0.8); FX.shards(X, BZ.at(d) - 50, 30, ['#dff3ff', '#8fcaf4', '#ffffff'], 480); FX.word('OUCH!', X, BZ.at(d) - 120, '#ffb0a0', 28); st.crashes = (st.crashes || 0) + 1; },
-  lose(st, why) { const q = st.sled; q.stop = 0.75; q.dead = why === 'gap'; q.v = 0; G.falls++; G.slow = 1; q.slowT = 0; Sfx.play('die'); fxShake(0.4); FX.word(why === 'gap' ? 'Whoops!' : 'Swallowed!', BZ.x0 + q.d, q.y - 90, '#ffffff', 28); },
+  lose(st, why) { const q = st.sled; q.stop = 0.75; q.dead = why === 'gap'; q.v = 0; q.tries = (q.tries || 0) + 1; G.falls++; G.slow = 1; q.slowT = 0; Sfx.play('die'); fxShake(0.4); FX.word(why === 'gap' ? 'Whoops!' : 'Swallowed!', BZ.x0 + q.d, q.y - 90, '#ffffff', 28); },
 
   // ---------- 6 the beacon
   lightBeacon(st) {
