@@ -319,7 +319,7 @@
   }
 
   MODES.punchout = {
-    plan, PO, ARENAS, POWERS,
+    plan, PO, ARENAS, POWERS, arena, fighter: (st, F, t) => drawFighter(st, F, t), // (the last two: the preview uses them)
     setup(st, L) {
       for (const row of L.grid) row.fill('.');
       st.stat = { wins: [0, 0], hits: [0, 0], swings: [0, 0], outs: [0, 0], blocks: [0, 0], pows: [0, 0], bonks: [0, 0] };
