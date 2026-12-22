@@ -61,6 +61,7 @@ const Crag = {
   },
   tmp(i, w, h) { const a = this._t || (this._t = []), cv = a[i] || (a[i] = document.createElement('canvas')); cv.width = w; cv.height = h; return cv; },
 };
+KEPT.push(Crag.cache);
 const CRAG_PAL = { col: '#8a7466', deep: '#2a2236', stone: '#a8917c', rim: '#ffe9c0', top: '#e8cf94', top2: '#c9a566', cover: 9 };
 const CragLand = {
   hit(x, y, r) {

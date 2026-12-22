@@ -92,7 +92,8 @@ MODES.javelin = {
     const P = JV_PLACES[id]; Object.assign(st, { id, P, items: jvBuild(P), over: 0, look: null, wake: 0, cheer: 0 }); st.zones = st.items.filter(q => q.k === 'therm' || q.k === 'jet' || q.k === 'twist'); st.solids = st.items.filter(q => q.k === 'solid' || q.k === 'hang' || q.k === 'line');
     st.f = [0, 1].map(k => ({ id: k, ph: 'run', x: JV.X0 - JV.back, y: JV.G + (k ? 10 : -58), v: JV.run[0], a: 0, gems: 1 + (wins[k] < wins[1 - k] ? 1 : 0), n: 0, bonk: 0, gust: 0, cd: 0, tail: [], d: 0, wob: 0, spin: 0, free: 0, dr: 0 })); GAMES.hide(); this.cam(st, Infinity);
   },
-  resetRound(n, info) { const st = G.mst, id = info.suddenDeath ? 'canyon' : st.order[Math.min(n, 5) - 1]; if (!info.first || st.id !== id) this.place(st, id, info.wins); else GAMES.hide(); G.slow = 1; HUD.chapter(st.P.title, st.P.sub); },
+  resetRound(n, info) { const st = G.mst, id = info.suddenDeath ? 'canyon' : st.order[Math.min(n, 5) - 1]; if (!info.first || st.id !== id) this.place(st, id, info.wins); else GAMES.hide(); G.slow = 1; },
+  roundLines() { const st = G.mst, w = G.match.wins, k = w[0] === w[1] ? -1 : w[0] < w[1] ? 0 : 1; return st.P ? [st.P.title, st.P.sub, k < 0 || !st.f ? '' : NAMES[k] + ' starts with two feathers', k] : null; },
   stats() { const s = G.mst.stat; return [{ label: 'Longest flight', values: s.best.map(v => v.toFixed(1) + ' m') }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
   dist: f => Math.max(0, (f.x - JV.X0) / JV.M),
   timeUp() { const st = G.mst; return this.verdict(st); },

@@ -832,7 +832,7 @@ MODES.sumo = {
     sumoDrawVfx(true); if (m && (m.phase === 'ready' || m.phase === 'count')) for (const b of st.b) HUD.point(b.x, b.y - b.r - 20, { col: PCOL[b.id], id: b.id });
     if (m && m.phase === 'live' && st.b.some(b => b.glove > 0)) for (const b of st.b) if (b.glove > 0) HUD.prompt(b.id, 'act', 'Punch!', { at: [b.x, b.y - b.r - 6] });
   },
-  hud() { const st = G.mst; if (st.twist) YARD.card(SUMO_TWISTS[st.twist].name, SUMO_TWISTS[st.twist].hint); },
+  roundLines() { const st = G.mst, w = SUMO_TWISTS[st.twist], k = st.gold && st.gold[1] > 0 ? 1 : st.gold && st.gold[0] > 0 ? 0 : -1; return w ? [w.name, w.hint, k < 0 ? '' : NAMES[k] + (st.gold[k] > 1 ? ' gets extra gold rings' : ' gets an extra gold ring'), k] : null; },
   stats() {
     const s = G.mst.stat, tiles = [{ label: 'Knock-offs', values: s.offs.slice() }, { label: 'Big bumps', values: s.bumps.slice() }, { label: 'Super boings', values: s.full.slice() }, { label: 'Toys', values: s.toys.slice() }, { label: 'Slams', values: s.slams.slice() }];
     const out = tiles.filter((t, i) => i < 2 || t.values[0] + t.values[1] > 0).slice(0, 4); out.push('Swim rings lost: Pip ' + s.saves[0] + ' · Bo ' + s.saves[1]); return out;

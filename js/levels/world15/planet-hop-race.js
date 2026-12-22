@@ -156,8 +156,9 @@ MODES.planethop = {
   resetRound(n, info) {
     const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = phopBuild(k, () => this.rand());
     st.R = [0, 1].map(i => this.runner(c, i, n)); for (const r of st.R) { r.gold = Math.max(0, m.wins[1 - r.id] - m.wins[r.id]); if (r.gold) r.jets = r.jetMax = 2; }
-    Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; HUD.chapter(PHOP_SYS[k].name, PHOP_SYS[k].hint); PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
+    Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
   },
+  roundLines() { const st = G.mst, w = PHOP_SYS[st.k], r = st.R && st.R.find(q => q.gold); return w ? [w.name, w.hint, r ? NAMES[r.id] + ' gets a second jet' : '', r ? r.id : -1] : null; },
   put(st) { for (const r of st.R) { const p = G.players[r.id]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.mode === 'ground' ? r.s : 0, vy: r.mode === 'ground' ? 0 : -60, grounded: r.mode === 'ground', alive: true, face: r.face, stun: 0 }); } },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('phGo'); fxShake(0.12); for (const r of st.R) if (r.gold) this.word(r, 'TWO JETS!', '#ffd36a', 22); },
   word(r, s, col, size = 22) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; r.w = fxAdd({ kind: 'word', str: s, x: r.x, y: r.y - 46, vx: r.vx * 0.12, vy: -46, life: 0.85, col, size: size / Math.max(0.7, Cam.z || 1), grav: 20, drag: 1 }); },

@@ -96,6 +96,7 @@
   /* ---------- the cut-away: a round's rocks and tunnels in the painting ---------- */
   const cv = (w, h) => { const q = document.createElement('canvas'); q.width = Math.ceil(w); q.height = Math.ceil(h); return q; };
   let keep = null; // { q, earth: [], back: [], front, shade, grid, id }
+  KEPT.push(() => { keep = null; });
   function sheets(k) {
     const q = Math.min(2, canvas.width / W * 1.3); if (!keep || keep.q !== q) keep = { q, earth: [], back: [], front: cv((X1 - X0) * q, (Y1 - Y0) * q), shade: cv((X1 - X0) * q / 2, (Y1 - Y0) * q / 2), id: null };
     const S = keep, make = paint => { const s = cv((X1 - X0) * q, (Y1 - Y0) * q), c = s.getContext('2d'); c.scale(q, q); c.translate(-X0, -Y0); c.lineJoin = 'round'; paint(c); return s; };

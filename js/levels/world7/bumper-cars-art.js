@@ -238,7 +238,6 @@ function bumperHud() {
     ctx.fillStyle = 'rgba(20,22,28,0.72)'; rr(x, y, w + n * 21 * big, 36 * big, 14 * big); ctx.fill(); ctx.strokeStyle = c.gold > 0 ? '#ffd23f' : Brush.a(PCOL[c.id], 0.8); ctx.lineWidth = 2; ctx.stroke(); text(NAMES[c.id], x + 27 * big, y + 18.5 * big, 15 * big, PCOL[c.id], 'center');
     for (let i = 0; i < n; i++) { const gone = i === c.flags, fx = x + w + i * 21 * big, k = gone ? 1 - lost : 1; if (k <= 0) continue; ctx.save(); ctx.globalAlpha = k; ctx.translate(fx, y + 8 * big + (gone ? lost * 18 : 0)); ctx.scale(big, big); ctx.strokeStyle = '#e8e4f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(0, 21); ctx.stroke(); bumperFlagShape(0, 0, 0.94, (gone ? c.lostFlag.gold : i < c.gold) ? '#ffd23f' : BUMPER_LIV[c.id].body, t, i); ctx.restore(); }
   }
-  YARD.card(tw.name, tw.hint);
   if (st.alert && m.phase === 'live') { const a = Math.min(1, st.alert.t * 6, (2.2 - st.alert.t) * 4), y = H - 78 * big; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.font = `700 ${16 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(st.alert.text).width + 44; ctx.fillStyle = 'rgba(20,22,28,0.8)'; rr(W / 2 - w / 2, y, w, 32 * big, 16 * big); ctx.fill(); text(st.alert.text, W / 2, y + 16.5 * big, 16 * big, '#ffd873', 'center', 'body'); ctx.restore(); }
 }
 

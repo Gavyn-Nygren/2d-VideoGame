@@ -123,6 +123,7 @@ const POOL = {
     sea(c) { c.fillStyle = '#7a4024'; circleOn(c, 0, 0, 12.6); c.fill(); c.strokeStyle = '#f6d88a'; c.lineWidth = 4; circleOn(c, 0, 0, 9); c.stroke(); c.strokeStyle = '#c98a3c'; c.lineWidth = 4; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]); c.fillStyle = '#ff5f6d'; circleOn(c, 0, 0, 4.4); c.fill(); },
   },
 };
+KEPT.push(POOL.cache);
 
 /* ---------- the skies ---------- */
 Backdrop.scene('sumogarden', {

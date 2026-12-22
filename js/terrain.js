@@ -407,6 +407,7 @@ const Terra = {
     }
   },
 };
+KEPT.push(() => { Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
 // '#rrggbb' of any colour mixCol / shade / tint gave (they return 'rgb(r,g,b)')
 function hexOf(c) { if (c[0] === '#') return c; const m = /(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : '#808080'; }
 // mixes that give '#rrggbb' back, so they can be mixed again
