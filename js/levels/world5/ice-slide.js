@@ -8,7 +8,7 @@
    post of your colour, the ice cube or your partner), and you stop in the middle of that tile. On ice you can only hop
    straight up (through an ice shelf above you) or drop (▼, down through the shelf you stand on). Snow ('n') is grippy:
    normal walking. Thin ice ('~') cracks behind whoever slides over it and falls into the water; it freezes over again after
-   ICE.freeze s. Nobody can stand on it. The ice cube ('q'): bump it and it slides on until something stops it, falls
+   ISLIDE.freeze s. Nobody can stand on it. The ice cube ('q'): bump it and it slides on until something stops it, falls
    through open floor, holds buttons down and floats when it lands in water. Splashing into icy water puts you back where
    you last stood still. Two of you sliding head-on into each other: "Boing!", you both bounce back to where your slides
    began (so a slide only ever ends where a standing partner would stop you, and timing never matters). Hold ▼ for 1 s (on
@@ -23,7 +23,7 @@
    On the last ride a yeti comes after you (iceYeti*): whoever it catches is thrown on ahead.
 
    def.ownStep: step() is the whole tick (it copies the engine's buttons and gates). Drawing: ice-slide-view.js. */
-const ICE = {
+const ISLIDE = {
   slideV: 300,      // px/s top slide speed (10 tiles a second)
   startV: 120,      // px/s speed a slide starts at
   slideAcc: 3000,   // px/s^2 push-off ramp (0.06 s from startV to slideV)
@@ -119,7 +119,7 @@ function iceHeldDir(p, s, dt) {
   const d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
   if (!d || s.dirLock) { s.heldT = 0; return false; } // (a direction held through a respawn or a room change: let go first)
   s.heldT += dt;
-  return s.heldT >= ICE.holdRepeat;
+  return s.heldT >= ISLIDE.holdRepeat;
 }
 function iceRest(p, s) {
   s.heldT = 0;
@@ -152,7 +152,7 @@ function iceSplash(p) {
   Sfx.play('splash', p.id); rumble(p.id, 0.6, 0.6, 200);
   FX.splash(p.x + p.w / 2, p.y + p.h - 4, 1.1, '#c4f0ff'); Cam.kick(0, 4);
   st.ps[p.id].splashAt = { x: p.x + p.w / 2, y: p.y + p.h, t: 0.9 };
-  p.alive = false; p.respawnT = ICE.respawn; p.vx = 0; p.vy = 0;
+  p.alive = false; p.respawnT = ISLIDE.respawn; p.vx = 0; p.vy = 0;
 }
 // a head-on crash (both sliding, towards each other): "Boing!" Both fly back to where their slides began (the respawn
 // machinery: out of play for boingT, then iceRespawnAt(false) at the last resting spot). The two slides still count.
@@ -166,7 +166,7 @@ function iceBoing(p, o) {
     const s = st.ps[q.id], to = s.rest || st.sp[q.id];
     s.boing = { x0: q.x, y0: q.y, x1: to.x, y1: to.y, t: 0, face: s.dir || q.face };
     s.mode = 'hop'; s.dir = 0; s.v = 0; s.walk = 0; s.trail.length = 0;
-    q.alive = false; q.respawnT = ICE.boingT; q.vx = 0; q.vy = 0;
+    q.alive = false; q.respawnT = ISLIDE.boingT; q.vx = 0; q.vy = 0;
   }
 }
 // back to your start spot (toStart) or your last resting spot (a splash). Your start spot always wins: if your partner
@@ -227,7 +227,7 @@ function iceCubeHome() {
 function iceCubeStep(dt) {
   const q = G.mst.cube; if (!q) return;
   if (!q.go) { if (!q.wet && !iceHeroAt(q.c, q.r + 1) && !'='.includes(tile(q.c, q.r + 1)) && !solidFor(tile(q.c, q.r + 1), G.players[0])) iceCubeMove(q, 0); return; }
-  let s = ICE.cubeV * dt; if (q.vy) { q.vy += PHYS.g * dt; s = q.vy * dt; }
+  let s = ISLIDE.cubeV * dt; if (q.vy) { q.vy += PHYS.g * dt; s = q.vy * dt; }
   while (s > 0 && q.go.length) {
     const [c, r] = q.go[0], dx = c * T - q.x, dy = r * T - q.y; if (dy > 0.01 && !q.vy) { q.vy = 60; s = q.vy * dt; } const d = Math.abs(dx) + Math.abs(dy), m = Math.min(s, d);
     if (dx) q.x += Math.sign(dx) * m; else q.y += Math.sign(dy) * m; s -= m; if (d - m < 0.01) { q.go.shift(); q.x = c * T; q.y = r * T; q.c = c; q.r = r; }
@@ -244,7 +244,7 @@ function iceThinStep(dt) {
   for (const q of G.mst.thin) {
     if (q.broken > 0) { q.broken -= dt; if (q.broken <= 0) { if (G.players.some(p => p.alive && rectHit(p, q.x * T, q.y * T, T, T))) q.broken = 0.2; else { q.broken = 0; q.t = q.stood = 0; q.on = false; G.level.grid[q.y][q.x] = '%'; Sfx.play('iceHint'); } } q.now = false; continue; }
     if (q.now) { q.on = true; q.stood += dt; } else if (q.on) q.t += dt;
-    if (q.t > ICE.crack || q.stood > ICE.creak) { q.broken = ICE.freeze; q.at = G.clock; G.level.grid[q.y][q.x] = 'w'; Sfx.play('iceBreak'); FX.shards(q.x * T + 15, q.y * T + 4, 9, ['#f0fbff', '#bfe6fa', '#8fcdf0']); FX.splash(q.x * T + 15, q.y * T + 8, 0.7, '#c4f0ff'); Cam.kick(0, 3); }
+    if (q.t > ISLIDE.crack || q.stood > ISLIDE.creak) { q.broken = ISLIDE.freeze; q.at = G.clock; G.level.grid[q.y][q.x] = 'w'; Sfx.play('iceBreak'); FX.shards(q.x * T + 15, q.y * T + 4, 9, ['#f0fbff', '#bfe6fa', '#8fcdf0']); FX.splash(q.x * T + 15, q.y * T + 8, 0.7, '#c4f0ff'); Cam.kick(0, 3); }
     q.now = false;
   }
 }
@@ -406,7 +406,7 @@ MODES.ice = {
   medals: { bronze: 'Get to the lake', goals: [{ key: 'time', gold: 210, silver: 320 }, { key: 'fish', gold: 80, silver: 55, more: true, word: 'fish', text: n => `At least ${n} fish`, gap: (v, n) => `${n - v} more fish` }, { key: 'tumbles', gold: 6, silver: 15, word: 'tumble' }] },
   medalValues() { const s = G.mst.stats; return s ? { fish: s.fish, tumbles: s.tumbles[0] + s.tumbles[1] + s.splashes[0] + s.splashes[1] } : {}; },
   rand: Math.random,
-  K: ICE,          // (tests read the numbers)
+  K: ISLIDE,          // (tests read the numbers)
   setup(st, L) {
     st.cols = L.cols; st.stats = { slides: [0, 0], partnerStops: [0, 0], hops: [0, 0], drops: [0, 0], splashes: [0, 0], resets: [0, 0], jumps: [0, 0], tumbles: [0, 0], caught: [0, 0], boings: 0, bumps: 0, bells: 0, men: 0, shoves: 0, big: 0, fish: 0, roomMoves: [], roomTimes: [] };
     // snow: solid like rock (the engine doesn't know 'n'), grippy on top; thin ice is solid while it is whole
@@ -418,7 +418,7 @@ MODES.ice = {
     const st = G.mst, L = G.level, ps = G.players; if (!st.ps) return; iceCam(dt);
     if (st.mode === 'ride') { iceRideStep(dt); return; }
     st.roomT += dt;
-    const locked = G.introT > ICE.introLock; // the level's card is up: moves wait (held keys must be let go or held on)
+    const locked = G.introT > ISLIDE.introLock; // the level's card is up: moves wait (held keys must be let go or held on)
 
   // 1. input: fresh presses, the ▼-hold go-back
   for (const p of ps) {
@@ -434,13 +434,13 @@ MODES.ice = {
       if (inp.left || inp.right) s.dirLock = true; // (pressed while the card is up: let go first)
       continue;
     }
-    if (freshL) { s.qDir = -1; s.qDirT = ICE.buffer; }
-    if (freshR) { s.qDir = 1; s.qDirT = ICE.buffer; }
+    if (freshL) { s.qDir = -1; s.qDirT = ISLIDE.buffer; }
+    if (freshR) { s.qDir = 1; s.qDirT = ISLIDE.buffer; }
     if (s.mode === 'free' && p.alive && (freshL || freshR)) { s.walk = freshR ? 1 : -1; s.walkBlockT = 0; } // snow: a tap walks you on
-    if (freshJ && s.mode !== 'free') { s.qJump = ICE.buffer; p.pendingJump = false; }
+    if (freshJ && s.mode !== 'free') { s.qJump = ISLIDE.buffer; p.pendingJump = false; }
     // pressing while sliding: "I heard you, but you're sliding!"
     if (s.mode === 'slide' && p.alive && (freshL || freshR || (freshJ && s.mode !== 'free'))) {
-      s.wobbleT = ICE.wobble;
+      s.wobbleT = ISLIDE.wobble;
       if (s.wobbleSnd <= 0) { Sfx.play('iceWobble', p.id); s.wobbleSnd = 0.3; }
     }
     // go back: hold ▼ 1 s, standing still, not on a shelf (▼ drops you there) or a button; the press must start here
@@ -451,7 +451,7 @@ MODES.ice = {
     s.prevD = inp.down;
     if (s.downOk) {
       s.resetT += dt;
-      if (s.resetT >= ICE.resetHold) {
+      if (s.resetT >= ISLIDE.resetHold) {
         s.resetT = 0; s.downOk = false; st.stats.resets[p.id]++;
         Sfx.play('iceReset', p.id); rumble(p.id, 0, 0.3, 80);
         burst(p.x + p.w / 2, p.y + p.h / 2, 'rgba(255,255,255,0.9)', 10);
@@ -509,21 +509,21 @@ MODES.ice = {
             if (s.blockT <= 0) { s.blockT = 0.35; p.sx = 0.9; p.sy = 1.06; }
           } else {
             s.qDir = 0; s.qDirT = 0; s.heldT = 0;
-            s.mode = 'slide'; s.dir = s.lastDir = d; s.v = ICE.startV; s.slideT = 0; p.face = d;
+            s.mode = 'slide'; s.dir = s.lastDir = d; s.v = ISLIDE.startV; s.slideT = 0; p.face = d;
             st.stats.slides[p.id]++; st.moves++;
             Sfx.play('iceGo', p.id); p.sx = 0.85; p.sy = 1.12;
             puff(p.x + p.w / 2 - d * 10, p.y + p.h - 3, 4, 'rgba(230,248,255,0.9)');
           }
         } else if (s.qJump > 0) {
           s.qJump = 0; s.mode = 'hop'; st.stats.hops[p.id]++; st.moves++;
-          jump(p, ICE.hopV); p.jumping = false; // full height: no jump-cut on ice
+          jump(p, ISLIDE.hopV); p.jumping = false; // full height: no jump-cut on ice
         } else if (p.input.down && !s.dropLock && p.onOneWay && !p.onPartner) {
           s.mode = 'hop'; p.dropT = 0.2; p.grounded = false; st.stats.drops[p.id]++; st.moves++;
           Sfx.play('iceDrop', p.id); puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(230,248,255,0.9)');
         }
       }
     }
-    if (s.mode === 'slide') { s.v = Math.min(ICE.slideV, s.v + ICE.slideAcc * dt); p.vx = s.dir * s.v; }
+    if (s.mode === 'slide') { s.v = Math.min(ISLIDE.slideV, s.v + ISLIDE.slideAcc * dt); p.vx = s.dir * s.v; }
     else p.vx = 0;
     p.vy = Math.min(p.vy + PHYS.g * dt, PHYS.maxFall);
   }
@@ -558,7 +558,7 @@ MODES.ice = {
       else if (partnerSlides && os.dir === -s.dir) iceBoing(p, o);
       else iceStopSlide(p, s, byPartner ? 'partner' : 'wall');
     } else if (s.mode === 'free') {
-      if (Math.abs(got - want) > 0.001) { p.vx = 0; if (s.walk && (s.walkBlockT += dt) >= ICE.walkBlock) s.walk = 0; }
+      if (Math.abs(got - want) > 0.001) { p.vx = 0; if (s.walk && (s.walkBlockT += dt) >= ISLIDE.walkBlock) s.walk = 0; }
       else s.walkBlockT = 0;
     }
   }
@@ -586,8 +586,8 @@ MODES.ice = {
     } else if (s.mode === 'hop') {
       if (p.grounded && p.vy >= 0) iceRest(p, s);
     } else if (s.mode === 'free' && p.grounded && surf === 'ice') {
-      if (Math.abs(p.vx) >= ICE.walkOn) { // walked (or jumped) off the snow onto ice: off you go
-        s.mode = 'slide'; s.dir = s.lastDir = Math.sign(p.vx); s.v = Math.max(Math.abs(p.vx), ICE.startV); s.slideT = 0; p.face = s.dir;
+      if (Math.abs(p.vx) >= ISLIDE.walkOn) { // walked (or jumped) off the snow onto ice: off you go
+        s.mode = 'slide'; s.dir = s.lastDir = Math.sign(p.vx); s.v = Math.max(Math.abs(p.vx), ISLIDE.startV); s.slideT = 0; p.face = s.dir;
         s.qDir = 0; s.heldT = 0; st.stats.slides[p.id]++; st.moves++; Sfx.play('iceGo', p.id);
       } else iceRest(p, s);
     }
@@ -615,7 +615,7 @@ MODES.ice = {
     // 7. the way out: both of you there and standing still
     const D = st.room, inn = ps.every(p => { const c = Math.floor((p.x + p.w / 2) / T); return p.alive && p.grounded && c >= D.exit[0] && c <= D.exit[1] && Math.abs(p.y + p.h - D.exit[2] * T) < 2 && Math.abs(p.vx) < 1; });
     G.doorIn = ps.map(p => { const c = Math.floor((p.x + p.w / 2) / T); return p.alive && c >= D.exit[0] && c <= D.exit[1] && Math.abs(p.y + p.h - D.exit[2] * T) < 2; });
-    st.goT = inn ? st.goT + dt : 0; if (inn && st.goT >= ICE.exitHold) { iceGo(st.k); return; }
+    st.goT = inn ? st.goT + dt : 0; if (inn && st.goT >= ISLIDE.exitHold) { iceGo(st.k); return; }
 
     // 8. cosmetics
     if (st.cheerT > 0) st.cheerT -= dt;
@@ -629,7 +629,7 @@ MODES.ice = {
     // "who moves next" arrows, once the cave has taken a while: only while both of you stand still
     st.guideNow = null;
     const solver = typeof CPU !== 'undefined' && CPU.brains.ice && CPU.brains.ice.model;
-    if (solver && st.roomT >= ICE.arrowAfter && G.introT <= 0 && !st.thin.some(q => q.broken) && ps.every((p, k) => p.alive && p.grounded
+    if (solver && st.roomT >= ISLIDE.arrowAfter && G.introT <= 0 && !st.thin.some(q => q.broken) && ps.every((p, k) => p.alive && p.grounded
       && (st.ps[k].mode === 'rest' || (st.ps[k].mode === 'free' && Math.abs(p.vx) < 1)))) {
       const g = solver.guide(); // { id, a } (a: L R U D or B = hold ▼ to go back), or null while it is still thinking
       if (g) { st.guideNow = g; if (!st.guideOn) { st.guideOn = true; Sfx.play('iceHint'); } }
