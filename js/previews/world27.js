@@ -4,45 +4,6 @@
 'use strict';
 
 if (typeof definePreview === 'function') {
-  // the factory backdrop every World 27 preview shares
-  const pw27Hall = (v, t, scroll = 0) => {
-    const c = v.ctx;
-    const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#4b5d86'); g.addColorStop(1, '#a8b8d8');
-    c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-    // tall factory windows far behind, then the girders
-    for (let x = -((scroll * 0.12) % 160) + 30; x < 330; x += 160) {
-      c.fillStyle = 'rgba(220,232,255,0.28)'; c.fillRect(x, 30, 60, 90);
-      c.fillStyle = 'rgba(75,93,134,0.45)'; for (let k = 1; k < 3; k++) c.fillRect(x + k * 20 - 1, 30, 2, 90); for (let k = 1; k < 4; k++) c.fillRect(x, 30 + k * 22.5 - 1, 60, 2);
-    }
-    c.fillStyle = '#3c4a6e';
-    for (let x = -((scroll * 0.3) % 120); x < 330; x += 120) { c.fillStyle = '#3c4a6e'; c.fillRect(x, 0, 8, 180); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x, 0, 2, 180); }
-    c.save(); c.globalAlpha = 0.3;
-    const gear = (x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#6f86b6'; c.beginPath(); for (let k = 0; k < 20; k++) { const rr = k % 2 ? r * 0.8 : r, a0 = k / 20 * Math.PI * 2; c.lineTo(Math.cos(a0) * rr, Math.sin(a0) * rr); } c.closePath(); c.fill(); c.restore(); };
-    gear(70 - (scroll * 0.4) % 400, 60, 34, t * 0.6); gear(250 - (scroll * 0.4) % 400 + 400 * (scroll > 0 ? 1 : 0), 50, 26, -t * 0.8);
-    c.restore();
-    c.fillStyle = '#6f86b6'; c.fillRect(0, 12, 320, 6);
-    c.fillStyle = Math.sin(t * 5) > 0 ? '#ffb84d' : '#5a4a3a'; v.circle(160, 24, 3.5); c.fill();
-  };
-  const pw27Stripes = (v, x, y, w, h) => {
-    const c = v.ctx; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-    c.fillStyle = '#ffc53d'; c.fillRect(x, y, w, h); c.fillStyle = '#2a2a3a';
-    for (let k = -h; k < w + h; k += 10) { c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + 5, y + h); c.lineTo(x + k + 5 + h, y); c.lineTo(x + k + h, y); c.closePath(); c.fill(); }
-    c.restore();
-  };
-  const pw27Floor = (v, x, y, w) => {
-    const c = v.ctx; c.fillStyle = '#56607e'; c.fillRect(x, y, w, 180 - y); c.fillStyle = '#8a96b4'; c.fillRect(x, y, w, 6);
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x, y, w, 1.2); c.fillStyle = 'rgba(28,26,54,0.25)'; c.fillRect(x, y + 6, w, 2);
-    c.fillStyle = 'rgba(28,26,54,0.3)'; for (let k = x + 6; k < x + w; k += 16) { v.circle(k, y + 3, 1); c.fill(); }
-    for (let k = x + 30; k < x + w; k += 40) c.fillRect(k, y + 10, 1.5, 180 - y - 10);
-  };
-  const pw27Crate = (v, x, y, s, kind) => {
-    const c = v.ctx, pal = kind === 'wood' ? ['#d39a5c', '#8e5a2e'] : kind === 'gold' ? ['#ffd36b', '#b9850f'] : ['#9aa8c8', '#5d6a8e'];
-    c.fillStyle = pal[0]; c.strokeStyle = pal[1]; c.lineWidth = 1.6; v.rr(x, y, s, s, 2); c.fill();
-    c.fillStyle = 'rgba(28,26,54,0.16)'; c.fillRect(x + 1, y + s - 4, s - 2, 3); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x + 2, y + 2, s - 4, 1.5);
-    c.stroke();
-    if (kind === 'wood') { c.beginPath(); c.moveTo(x + 3, y + 3); c.lineTo(x + s - 3, y + s - 3); c.moveTo(x + s - 3, y + 3); c.lineTo(x + 3, y + s - 3); c.stroke(); }
-    else { c.fillStyle = pal[1]; c.fillRect(x + 3, y + 3, s - 6, 2); }
-  };
   // ----- BEGIN 27-1 Mech Suit Duo preview -----
   // Two pictures. The yard at sunrise: the giant suit strides up to a blast door, Pip kicks the orange ring, Bo punches the
   // blue one, and it bursts. Then BRUTE in the reactor hall: duck under its hook, and one on the ring that lights up.
@@ -55,8 +16,8 @@ if (typeof definePreview === 'function') {
     c.save(); c.translate(0, hy * K); c.rotate(lean); P('pack', [-124, -226, -20, 0], (q, d) => P27.mkPack(q, d), 0, 0); c.restore(); if (!f) { c.fillStyle = '#ffb43c'; c.beginPath(); c.moveTo(-64 * K, (hy - 206) * K); c.quadraticCurveTo(-90 * K, (hy - 206 + Math.sin(v.t * 9) * 8) * K, -118 * K, (hy - 196) * K); c.lineTo(-64 * K, (hy - 180) * K); c.fill(); }
     leg(20, 28 + s1 * 44, up(w + 3.1416), 0); if (o.kick) leg(-14, v.lerp(-28, 122, o.kick), -44 * o.kick, -0.5 * o.kick); else leg(-14, -28 + s0 * 44, up(w), 0);
     c.save(); c.translate(0, hy * K); c.rotate(lean); P('hips', [-60, -22, 64, 38], (q, d) => P27.mkHips(q, d), 0, 0); if (f) { P('pil', [-25, -58, 25, 12], q => P27.mkPilot(q), 2, -128); P('hor', [-80, -206, 90, -116], q => P27.mkHorns(q, 0), 0, 0); P('tor', [-92, -142, 108, 18], q => P27.mkTorso(q, 1), 0, 0); c.fillStyle = o.dizzy ? '#ffb84a' : '#b8ff4a'; c.beginPath(); for (const [X, Y] of o.dizzy ? [[18, -94], [80, -86], [80, -83], [18, -90]] : [[14, -104], [82, -88], [84, -81], [24, -84]]) c.lineTo(X * K, Y * K); c.fill(); } else {
-      v.fillCircle(2 * K, -30 * K, 31 * K, '#4a3024'); c.save(); v.circle(2 * K, -30 * K, 30 * K); c.clip(); v.hero(0, 0, -6 * K, { s: 1.42 * K, face: 1, mood: o.mood || 'joy' }); c.restore(); P('tor', [-92, -132, 92, 18], q => P27.mkTorso(q, 0), 0, 0); P('gl0', [-32, -32, 32, 32], q => P27.mkGlass(q, 0), 2, -30); for (const [X, r] of [[30, 11.5], [62, 9]]) { v.fillCircle(X * K, -86 * K, r * K, '#fff6cc'); v.fillCircle((X + 3) * K, -86 * K, r * 0.5 * K, '#e07a1c'); v.fillCircle((X + 3) * K, -86 * K, r * 0.28 * K, '#2c2430'); }
-      v.hero(1, 6 * K, -114 * K, { s: 1.62 * K, face: 1, mood: o.mood || 'joy' }); P('col', [-58, -12, 58, 14], q => P27.mkCollar(q), 4, -120); P('gl1', [-50, -72, 50, 4], q => P27.mkGlass(q, 1), 4, -124); } c.restore(); arm((f ? -44 : -30) + lean * 90, hy - (f ? 108 : 96), H1[0], H1[1], true); c.restore();
+      v.fillCircle(2 * K, -30 * K, 31 * K, '#4a3024'); c.save(); v.circle(2 * K, -30 * K, 30 * K); c.clip(); v.hero(0, 0, -6 * K, { s: 1.42 * K, face: 1, mood: o.mood || 'happy' }); c.restore(); P('tor', [-92, -132, 92, 18], q => P27.mkTorso(q, 0), 0, 0); P('gl0', [-32, -32, 32, 32], q => P27.mkGlass(q, 0), 2, -30); for (const [X, r] of [[30, 11.5], [62, 9]]) { v.fillCircle(X * K, -86 * K, r * K, '#fff6cc'); v.fillCircle((X + 3) * K, -86 * K, r * 0.5 * K, '#e07a1c'); v.fillCircle((X + 3) * K, -86 * K, r * 0.28 * K, '#2c2430'); }
+      v.hero(1, 6 * K, -114 * K, { s: 1.62 * K, face: 1, mood: o.mood || 'happy' }); P('col', [-58, -12, 58, 14], q => P27.mkCollar(q), 4, -120); P('gl1', [-50, -72, 50, 4], q => P27.mkGlass(q, 1), 4, -124); } c.restore(); arm((f ? -44 : -30) + lean * 90, hy - (f ? 108 : 96), H1[0], H1[1], true); c.restore();
   };
   definePreview('Mech Suit Duo', {
     blurb: 'One giant robot, two pilots! Pip is the legs, Bo is the arms. Kick, punch, climb and catch BRUTE.',
@@ -68,7 +29,7 @@ if (typeof definePreview === 'function') {
         const go = e.inOut(v.seg(u, 0, 1.35)) * 116 + v.seg(u, 2.75, 4.2) * 120, walk = u < 1.35 || u > 2.75 ? go * 0.095 : 0, X = go; v.scene('mkyard', 700 + X * 1.6, { y: 0 }); floor('yard', X); const dx = 330 - X, k1 = 1.75, k2 = 2.3, burst = u > k2 + 0.1; if (dx > -40 && !burst) v.pic('mkdoor', [-65, -470, 65, 6], q => P27.mkDoor(q, 46, 420), dx, gy, K);
         const ring = (k, y, done) => { if (burst || dx < -40) return; v.pic('mktg' + k + (done ? 'd' : ''), [-37, -37, 37, 37], q => P27.mkTarget(q, k, done), dx - 27 * K, gy - y * K, K); if (!done) { const r = (t * 1.3 + k * 0.4) % 1; c.strokeStyle = k ? '#8ac0ff' : '#ffb06a'; c.globalAlpha = 1 - r; c.lineWidth = 1.8; v.circle(dx - 27 * K, gy - y * K, 13 + r * 9); c.stroke(); c.globalAlpha = 1; } }; ring(0, 56, u > k1); ring(1, 192, u > k2);
         for (let i = 0; i < 6; i++) { const bx = 380 + i * 24 - X; if (bx > 128) v.pic('mkbolt', [-20, -20, 20, 20], q => P27.mkBolt(q, 14), bx, gy - 60 - Math.sin(i * 0.63) * 16, 0.42 * (0.8 + 0.2 * Math.cos(t * 4 + i)), { rot: t + i }); }
-        const kick = Math.max(0, 1 - Math.abs(u - k1) / 0.24), pu = Math.max(0, 1 - Math.abs(u - k2) / 0.2); pw27mSuit(v, 150, gy, K, { walk, kick: kick > 0 ? e.out(kick) : 0, lean: u < 1.35 || u > 2.75 ? 0.08 : pu * 0.1, hand: pu > 0 ? [v.lerp(-60, 142, e.out(pu)), v.lerp(-130, -196, pu)] : undefined, big: 1.08 + pu * 0.2, bob: Math.abs(Math.sin(walk)) * 5, mood: u > 1.5 && u < 2.5 ? 'grit' : 'joy' });
+        const kick = Math.max(0, 1 - Math.abs(u - k1) / 0.24), pu = Math.max(0, 1 - Math.abs(u - k2) / 0.2); pw27mSuit(v, 150, gy, K, { walk, kick: kick > 0 ? e.out(kick) : 0, lean: u < 1.35 || u > 2.75 ? 0.08 : pu * 0.1, hand: pu > 0 ? [v.lerp(-60, 142, e.out(pu)), v.lerp(-130, -196, pu)] : undefined, big: 1.08 + pu * 0.2, bob: Math.abs(Math.sin(walk)) * 5, mood: u > 1.5 && u < 2.5 ? 'fierce' : 'happy' });
         if (u > k1 && u < k1 + 0.5) v.sparkle(dx - 14, gy - 22, v.seg(u, k1, k1 + 0.4)); if (burst) { const k = v.seg(u, k2 + 0.1, k2 + 1.15); if (k < 1) for (let i = 0; i < 22; i++) { const a = -0.9 + (i * 0.618 % 1) * 1.7, s = 60 + (i * 37) % 90, px = dx + Math.cos(a) * s * k * 1.5, py = gy - 10 - (i * 29) % 150 + Math.sin(a) * s * k + k * k * 130; c.save(); c.translate(px, py); c.rotate(i + k * 9); c.fillStyle = ['#8ea2b4', '#5f7488', '#c8d2dc'][i % 3]; c.fillRect(-5, -3, 10 - (i % 3) * 2, 6); c.restore(); } if (k < 1) { v.puff(dx, gy - 40, k); v.label('SMASH!', dx + 6, 62 - k * 12, 24, v.c.gold); } }
       } else {
         // the reactor hall: duck, then one on the ring
@@ -76,7 +37,7 @@ if (typeof definePreview === 'function') {
         pw27mSuit(v, bx, gy, K * 1.08, { foe: true, lean: open ? -0.08 + Math.sin(t * 6) * 0.05 : hook > 0 && back < 1 ? 0.16 : -kb * 0.22 * (1 - v.seg(u, 3, 3.6)), dizzy: u > 1.6, hand: wind > 0 ? [v.lerp(46, -92, wind), v.lerp(-146, -284, wind)] : hook > 0 && back < 1 ? [v.lerp(v.lerp(-92, 176, hook), 40, back), v.lerp(-196, -96, back)] : [38, -88], hand0: u > 1.6 ? [70, -92] : [84, -168], big: 1.08 + wind * 0.3 });
         if (hook > 0 && u < 1.35) { c.strokeStyle = 'rgba(255,226,200,0.7)'; c.lineWidth = 9 * (1 - v.seg(u, 0.95, 1.35)); c.lineCap = 'round'; c.beginPath(); c.moveTo(bx + 10, gy - 112); c.quadraticCurveTo(bx - 40, gy - 108, v.lerp(bx, bx - 78, hook), gy - 84); c.stroke(); }
         const rx = bx - 30, ry = gy - 84; if (open) { v.pic('mktg1', [-37, -37, 37, 37], q => P27.mkTarget(q, 1, false), rx, ry, K * 1.25); const r = (t * 2) % 1; c.strokeStyle = '#8ac0ff'; c.globalAlpha = 1 - r; c.lineWidth = 2; v.circle(rx, ry, 15 + r * 10); c.stroke(); c.globalAlpha = 1; }
-        const mx = 104 + e.inOut(v.seg(u, 1.65, 2.2)) * 16; pw27mSuit(v, mx, gy, K, { duck, walk: u > 1.65 && u < 2.2 ? (u - 1.65) * 11 : 0, lean: pu * 0.14, hand: pu > 0 ? [v.lerp(-60, 168, e.out(pu)), v.lerp(-130, -206, pu)] : undefined, big: 1.08 + pu * 0.3, mood: u > hit ? 'joy' : 'grit' });
+        const mx = 104 + e.inOut(v.seg(u, 1.65, 2.2)) * 16; pw27mSuit(v, mx, gy, K, { duck, walk: u > 1.65 && u < 2.2 ? (u - 1.65) * 11 : 0, lean: pu * 0.14, hand: pu > 0 ? [v.lerp(-60, 168, e.out(pu)), v.lerp(-130, -206, pu)] : undefined, big: 1.08 + pu * 0.3, mood: u > hit ? 'happy' : 'fierce' });
         if (u > 1.05 && u < 1.75) v.label('Duck!', mx, 52, 18, '#a8f0a0'); if (u > hit && u < hit + 1.2) { const k = v.seg(u, hit, hit + 0.5); v.sparkle(rx, ry, k); v.glow(rx, ry, 30 * (1 - k), '#fff2c0', 1); v.label('POW!', rx + 4, 46 - e.out(k) * 8, 30, v.c.gold); for (let i = 0; i < 9; i++) { const k2 = v.seg(u, hit, hit + 0.9), a = -0.6 + i * 0.35; if (k2 < 1) { c.save(); c.translate(rx + Math.cos(a) * 80 * k2, ry + Math.sin(a) * 60 * k2 + k2 * k2 * 80); c.rotate(i + k2 * 8); c.fillStyle = i % 2 ? '#a82c30' : '#5a4650'; c.fillRect(-4, -3, 8, 6); c.restore(); } } }
       }
     },
@@ -168,55 +129,36 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 27-4 Robot Rumble preview -----
-  // Parts ride the belt, Pip and Bo snap them onto their robots, then the two robots face off on the platform over the
-  // foam: Pip's robot charges (gold glow), lunges, KA-POW, Bo's robot tumbles into the pink foam.
-  const pw27rBot = (v, x, feet, id, face, o = {}) => {
-    const c = v.ctx, col = id ? '#4fa8ff' : '#ff6b5a';
-    c.fillStyle = '#2a2f4f'; v.rr(x - 15, feet - 10, 30, 10, 5); c.fill();
-    c.fillStyle = '#9aa8c8'; c.strokeStyle = '#2a2f4f'; c.lineWidth = 1.6; v.rr(x - 14, feet - 34, 28, 24, 5); c.fill(); c.stroke();
-    c.fillStyle = col; c.fillRect(x - 12, feet - 16, 24, 3);
-    v.hero(id, x, feet - 16, { s: 0.5, face, mood: o.mood || 'grit' });
-    c.fillStyle = '#c4cee6'; v.rr(x - 9, feet - 48, 18, 14, 4); c.fill(); c.stroke();
-    const reach = o.lunge ? 18 : 0, fx = x + face * (20 + reach);
-    v.line(x + face * 12, feet - 26, fx, feet - 24, '#5d6a8e', 4);
-    v.fillCircle(fx, feet - 24, 6, '#e8574a');
-    if (o.charge) { c.strokeStyle = o.charge >= 1 ? v.c.gold : 'rgba(255,255,255,0.8)'; c.lineWidth = 2; v.circle(fx, feet - 24, 8 + o.charge * 3); c.stroke(); }
-  };
+  // Three pictures, drawn by the level itself (its robots, parts and arenas) at 0.42: building in the Pit, a big punch
+  // against a shield and then against a robot, and the Giant's tray.
+  const pw27rRun = (v, st, x, y, K, fn) => { const lamp = Lumen.lamp; Lumen.lamp = () => {}; try { v.game(() => { ctx.save(); ctx.scale(K, K); ctx.translate(-x, -y); fn(MODES.robotrumble, { x, y, w: v.W / K, h: v.H / K }); ctx.restore(); }); } finally { Lumen.lamp = lamp; } };
+  const pw27rBot = (v, k, o) => Object.assign({ k, x: 900, y: RUM.F, vx: 0, vy: 0, face: k ? -1 : 1, leg: '', arm: '', hp: 18, max: 18, m: 'go', on: { slope: 0 }, atk: null, ch: 0, duck: 0, dT: 1, gs: 1, stun: 0, inv: 0, flash: 0, burn: 0, zap: 0, flat: 0, mega: 0, jet: 0, roll: 0, walk: 0, lean: 0, sq: 0, bolt: {}, moodT: 1, mood: 'happy', head: m => v.hero(k, 0, -1, { s: 1.12, face: 1, vx: 0, air: false, mood: m, shadow: false }) }, o);
   definePreview('Robot Rumble', {
-    blurb: 'Grab parts off the belt to build your robot fast, then wrestle! Push the other robot off the platform.',
-    loop: 6, still: 4.0,
+    blurb: 'Grab wheels, springs, hammers and fire, bolt them on and knock the other robot to bits!',
+    loop: 10.4, still: 5.32,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw27Hall(v, t);
-      if (t < 2.4) {
-        // build: parts slide along the belt toward each pad, the heroes run them home
-        pw27Floor(v, 0, 150, 320);
-        c.fillStyle = '#2a2f4f'; v.rr(100, 112, 120, 9, 4); c.fill();
-        c.fillStyle = '#5a6488'; c.beginPath(); c.moveTo(140, 70); c.lineTo(180, 70); c.lineTo(168, 92); c.lineTo(152, 92); c.closePath(); c.fill();
-        for (const d of [-1, 1]) for (let k = 0; k < 2; k++) { const px = 160 + d * (8 + ((t * 40 + k * 45) % 60)); c.fillStyle = 'rgba(28,26,54,0.8)'; v.rr(px - 7, 99, 14, 13, 3); c.fill(); v.fillCircle(px, 105, 3, k ? '#e8574a' : '#c4cee6'); }
-        for (const id of [0, 1]) {
-          const padX = id ? 290 : 30;
-          c.fillStyle = id ? '#4fa8ff' : '#ff6b5a'; v.rr(padX - 22, 146, 44, 5, 2); c.fill();
-          c.strokeStyle = 'rgba(255,255,255,0.5)'; c.setLineDash([3, 3]); v.rr(padX - 14, 104, 28, 40, 5); c.stroke(); c.setLineDash([]);
-          const k = v.pingpong(v.phase(t, 1.2)), hx = v.lerp(id ? 290 : 30, id ? 236 : 84, k);
-          v.hero(id, hx, 150, { s: 0.8, face: (k < 0.5 ? 1 : -1) * (id ? -1 : 1), mood: 'joy' });
-        }
-        v.pill('Build your robot!', 160, 22, { size: 10 });
+      const c = v.ctx, e = v.ease, K = 0.42, F = RUM.F, S = (a, b) => v.seg(t, a, b); v.t = t;
+      if (t < 6.6) {
+        // the Pit: parts come down, each robot drives into two of them
+        const hit = 5.2, fight = t > 3.1, zoom = K + 0.06 * e.inOut(S(3.1, 3.6)), vw = 320 / zoom, camX = 900 - vw / 2, camY = F + 78 - 180 / zoom, st = { pv: true, t, a: {}, A: { look: 'pit' }, crowd: 0 }; v.scene('rbpit', 500, { y: -8 });
+        for (let r = 0; r < 4; r++) for (let i = 0; i < 27; i++) { const n = hash(i, r) % 8, up = t > hit && hash(i, r + 7) % 3 ? 1 : 0; v.pic('rbfan' + n + up, [-17, -48, 17, 4], q => P27.fan(q, n, up), -4 + i * 12.6 + (r % 2) * 6, 116 + r * 9 - Math.max(0, Math.sin(t * (6 + i % 4) + i)) * (t > hit ? 4 : 1), 0.42 + r * 0.03, { a: 0.55 + r * 0.1 }); }
+        const px = v.lerp(640, 735, e.inOut(S(0.4, 1))) + e.inOut(S(1.2, 1.9)) * 60 + e.inOut(S(3.7, 4.2)) * 40, bx = v.lerp(1160, 1065, e.inOut(S(0.6, 1.2))) - e.inOut(S(1.5, 2.2)) * 60 - e.inOut(S(3.2, 3.6)) * 50, pop = u => Math.max(0, 1 - Math.abs(t - u) / 0.35);
+        const A = pw27rBot(v, 0, { x: px, vx: t > 0.4 && t < 1.9 || t > 3.7 && t < 4.2 ? 150 : 0, walk: px * 0.09, roll: px / 30, leg: t > 1 ? 'wheel' : '', arm: t > 1.9 ? 'glove' : '', bolt: { leg: pop(1), arm: pop(1.9) }, mood: fight && t < hit ? 'fierce' : 'happy' }), hop = v.seg(t, 3.25, 3.75), B = pw27rBot(v, 1, { x: bx, vx: t > 0.6 && t < 2.2 ? -150 : 0, walk: bx * 0.09, y: F - Math.sin(hop * 3.1416) * 90, on: hop > 0 && hop < 1 ? null : { slope: 0 }, vy: hop < 0.5 ? -100 : 100, leg: t > 1.2 ? 'spring' : '', arm: t > 2.2 ? 'hammer' : '', bolt: { leg: pop(1.2), arm: pop(2.2) }, mood: 'fierce', hp: 9 });
+        // Bo's hammer comes down on the shield; then Pip winds up the big glove
+        const sw = t - 3.55; if (sw > 0 && sw < 0.8) B.atk = { s: { wind: 0.3, act: 0.16, rest: 0.34, r: 120 }, t: sw, big: false }; A.duck = e.out(S(3.55, 3.72)) * (1 - e.inOut(S(4.15, 4.35))); A.dT = Math.max(0, t - 3.86); A.ch = v.seg(t, 4.4, 5.0) * RUM.charge * (t < 5.02 ? 1 : 0); A.full = t > 4.96 && t < 5.02; const gl = t - 5.02; if (gl > 0 && gl < 0.75) A.atk = { s: { wind: 0.14, act: 0.24, rest: 0.4, r: 215 }, t: gl, big: true };
+        const boom = t - hit, e2 = Math.max(0, boom); st.R = [A, B];
+        pw27rRun(v, st, camX, camY, zoom, (M, V) => { const lamp = 0; M.tiles('pit', 0, 1800, V); blitSprite(M.sp('slot', 460, 20, 12, 5, q => P27.rbSlot(q, 430)), 330, F - 1); blitSprite(M.sp('slot', 460, 20, 12, 5, q => P27.rbSlot(q, 430)), 1040, F - 1); for (const x of [560, 1250]) { const fire = v.seg(t, 2.4, 2.6) * (1 - v.seg(t, 3.2, 3.4)); blitSprite(M.sp('vent', 88, 20, 44, 5, q => P27.rbVent(q)), x, F); if (fire > 0) M.fireColumn(x, F + 2, 240 * fire, 32, t); }
+          for (const [kind, slot, x, got] of [['wheel', 'leg', 735, 1], ['glove', 'arm', 795, 1.9], ['hammer', 'arm', 1005, 2.2], ['spring', 'leg', 1065, 1.2]]) if (t < got) M.thing(st, { kind, slot, x, y: v.lerp(F - 330, F - 34, Math.min(1, e.in(v.seg(t, 0, 0.55)))), m: t < 0.55 ? 'fall' : 'rest', t, r: 0, life: 9 }, t);
+          if (boom < 0) M.robot(st, B, t); else { B.eject = { x: B.x + 60 + e2 * 40, y: F - 90 - 120 * Math.min(1, e2 * 1.9) * (1 - 0.35 * v.seg(e2, 0.6, 1.4)), t: e2 }; for (let i = 0; i < 20; i++) { const a = -1.5 + (i * 0.618 % 1) * 2.4, s = 170 + (i * 53) % 260; M.put(M.sp('bt' + ['plate', 'cog', 'spring', 'nut'][i % 4] + 1 + i % 3, 40, 44, 20, 22, q => P27.rbBit(q, ['plate', 'cog', 'spring', 'nut'][i % 4], 1, i % 3), 1.3), B.x + Math.cos(a) * s * e2, Math.min(F - 8, F - 60 + Math.sin(a) * s * e2 * 1.6 + e2 * e2 * 620), i + e2 * 9, 1); } M.ejected(st, B, t); } M.robot(st, A, t); });
+        if (t > 1 && t < 1.7) v.label('Wheel!', (px - camX) * zoom, 74, 13, v.c.gold); if (t > 1.9 && t < 2.6) v.label('Boxer!', (px - camX) * zoom, 74, 13, v.c.gold); if (t > 2.2 && t < 2.9) v.label('Hammer!', (bx - camX) * zoom, 74, 13, '#a8d4ff');
+        if (t > 3.88 && t < 4.4) { v.label('CLONK!', 158, 72, 18, '#e8f0ff'); v.sparkle(162, 112, S(3.88, 4.2)); } if (boom > 0 && boom < 1.2) { const k = v.seg(boom, 0, 0.4); v.glow(196, 104, 60 * (1 - k), '#fff0b0', 1); v.sparkle(196, 104, k); v.label('KA-POW!', 160, 50 - e.out(k) * 6, 32, v.c.gold); }
       } else {
-        // rumble on the platform over the foam
-        c.fillStyle = '#ff9fd6'; c.fillRect(0, 150, 320, 30);
-        for (let x = 6; x < 320; x += 16) v.fillCircle(x, 152 + Math.sin(t * 2 + x) * 2, 8, '#ffc3e6');
-        c.fillStyle = '#8a96b4'; c.fillRect(60, 120, 200, 10); pw27Stripes(v, 60, 120, 6, 10); pw27Stripes(v, 254, 120, 6, 10);
-        c.fillStyle = '#4a5270'; c.fillRect(145, 130, 30, 22);
-        const ch = v.seg(t, 2.6, 3.6), lunge = t > 3.6 && t < 3.85, hit = t > 3.7;
-        const kb = e.out(v.seg(t, 3.7, 4.6)), fall = v.seg(t, 4.3, 5.0);
-        const bx = 190 + kb * 90, by = 120 + fall * fall * 50, ax = 130 + (lunge ? 14 : 0);
-        pw27rBot(v, ax, 120, 0, 1, { charge: t < 3.6 ? ch : 0, lunge, mood: hit ? 'joy' : 'grit' });
-        c.save(); if (hit) { c.translate(bx, by - 20); c.rotate(kb * 0.6); c.translate(-bx, -(by - 20)); }
-        pw27rBot(v, bx, by, 1, -1, { mood: hit ? 'dizzy' : 'grit' });
-        c.restore();
-        if (t > 3.7 && t < 4.4) v.label('KA-POW!', 170, 72, 16, v.c.gold);
-        if (t > 4.9) v.label('Sploosh!', 280, 140, 13, '#ff6bb5');
+        // the Giant holds the tray, and slaps it
+        const u = t - 6.6, slap = 1.85, k = K, camX = 900 - 160 / k, camY = F + 74 - 180 / k, near = u < slap ? v.seg(u, 0.7, slap) : 0, d = u < slap ? 0 : u < slap + 0.1 ? (u - slap) / 0.1 : 1 - e.inOut(v.seg(u, slap + 0.6, slap + 1.2)), J = Math.sin(v.seg(u, slap - 0.22, slap + 0.5) * 3.1416); v.scene('rbgiant', 520, { y: 0 });
+        const st = { pv: true, t, rt: 9, crowd: 0, hot: 0, A: { look: 'giant' }, a: { S: [{ x0: 330, x1: 1470, cx: 900, slope: Math.sin(t * 2) * 0.03, y: F + d * 16 }], ev: u > slap ? 'slapR' : '', p: 1, next: u < slap ? 'slapR' : '', near, warn: near, palm: near > 0 || d > 0 ? { x: 1240, d, side: 'slapR' } : null } }, s = st.a.S[0], top = x => s.y + (x - 900) * s.slope;
+        const ax = 720 + e.inOut(v.seg(u, 0.1, 0.8)) * 70, bx = v.lerp(1230, 1010, e.inOut(v.seg(u, slap - 0.75, slap - 0.05))), fire = u > 2.6 && u < 3.7, A = pw27rBot(v, 0, { x: ax, y: top(ax) - J * 90, vx: 120, on: J > 0.02 ? null : s, vy: -10, jet: J > 0.02 ? 1 : 0, leg: 'jet', arm: 'flame', mood: 'fierce', atk: fire ? { s: { wind: 0.05, act: 2, rest: 0.3, r: 180 }, t: 0.1, big: false } : null }), B = pw27rBot(v, 1, { x: bx, y: top(bx) - J * 60, on: J > 0.02 ? null : s, vx: -90, roll: bx / 30, leg: 'tread', arm: 'saw', hp: 12, mood: u < slap ? 'scared' : 'fierce', duck: e.out(v.seg(u, 2.5, 2.65)), dT: Math.max(0, u - 2.7) }); st.R = [A, B];
+        pw27rRun(v, st, camX, camY, k, (M, V) => { M.giant(st, t, V); M.robot(st, B, t); M.robot(st, A, t); const q = st.a.palm; if (q) blitSprite(M.sp('gpalm', 430, 920, 215, 910, z => P27.gPalm(z), 1), q.x, top(q.x) - (q.d > 0 ? 430 * (1 - q.d) : 430 + 160 * (1 - near))); });
+        if (u > 0.9 && u < slap) v.label('Look out!', 160, 58, 18, '#ffd0a0'); if (u > slap + 0.04 && u < slap + 0.8) v.label('SLAP!', 226, 60, 28, v.c.gold);
       }
     },
   });
