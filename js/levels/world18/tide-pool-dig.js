@@ -129,6 +129,7 @@ MODES.tidedig = {
     const B = (n, x0, y0, x1, y1, up = 0) => Pickups.line('doubloon', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
     B(3, 9, 18.8, 12, 18.8, 20); B(2, 26.6, 18.6, 28.4, 18.6); B(3, 30.6, 16.4, 35, 13.6, 24); B(4, 49, 15.5, 49, 18.5); B(4, 51, 11.8, 55.6, 11.8, 16); B(2, 61.5, 18.6, 62.5, 18.6); for (const x of TIDE.rocks) B(2, x + 0.5, 15.8, x + 1.5, 15.8); B(3, 86, 18.8, 90, 18.8); B(2, 95.4, 18.8, 97.4, 18.8); B(3, 104.5, 28, 104.5, 32); B(3, 109, 40.8, 111.6, 40.8); B(3, 115.8, 40.6, 118, 40.6); B(3, 123, 40.8, 127, 40.8); for (const y of [30, 24, 18]) B(3, 135.4, y, 138.6, y); B(4, 142, 6.4, 151, 6.4, 60);
     st.crabs = [[51, 56, 13], [68, 73, 20], [76.6, 81.6, 20], [85, 91, 20], [196, 203, 20], [198, 206, 20]].map(([a, b, y], i) => ({ a: a * T, b: b * T, x: (a + b) / 2 * T, y: y * T, d: i & 1 ? 1 : -1, s: 'walk', t: 0, friend: i > 3, coin: i > 3 ? null : (Pickups.add('doubloon', 0, 0), Pickups.list[Pickups.list.length - 1]) }));
+    Pickups.total += 6; // (what the king will spill, two each time he goes over)
     this.dress(gy);
   },
   dress(gy) {
@@ -259,7 +260,7 @@ MODES.tidedig = {
     if (st.at === 4 && !st.whoosh && [103, 104, 105].some(x => [27, 28, 29].every(y => tile(x, y) !== '%'))) { st.whoosh = 1; for (let x = 103; x < 106; x++) for (let y = 27; y < 30; y++) if (tile(x, y) === '%') L.grid[y][x] = '.'; Sfx.play('tpWave'); fxShake(0.35); FX.word('WHOOOSH!', 104.5 * T, 25 * T, '#bff0ff', 30); }
     if (st.at === 5) this.tiptoe(st, dt); if (st.at === 8) { const k = st.k; if (k.s === 'wait' && k.t > 0.9 || (k.s === 'wait' && (k.t += dt) > 0.9)) { k.s = 'rise'; k.t = 0; k.x = 176 * T; k.y = gy; k.sink = 1; HUD.chapter('King Pinch', 'Bo: splash his face! Pip: dig under him!'); } }
     if (st.at === 8) for (const p of ps) if (p.x < 151.3 * T) { p.x = 151.3 * T; p.vx = Math.max(0, p.vx); }
-    if (st.rain) { st.rain--; for (let i = 0; i < 2; i++) { const q = Pickups.list.length; Pickups.line('doubloon', 1, st.k.x + (i ? 90 : -90), gy - 40, st.k.x + (i ? 90 : -90), gy - 40); } }
+    if (st.rain) { st.rain--; Pickups.total -= 2; for (let i = 0; i < 2; i++) { const q = Pickups.list.length; Pickups.line('doubloon', 1, st.k.x + (i ? 90 : -90), gy - 40, st.k.x + (i ? 90 : -90), gy - 40); } }
     if (st.done) { if (st.done < 0.5) Cam.shot = null; st.done += dt; st.gateU = Math.min(1, st.gateU + dt); }
     ps.forEach((p, i) => { const k = st.k, fl = st.at === 6; p.mood = !p.alive ? null : p.stun > 0 ? 'wow' : st.done ? 'happy' : fl ? (st.flood.leak > 0.7 || st.flood.stop > 4 ? 'scared' : 'fierce') : st.at === 7 ? 'happy' : k.s === 'steal' ? 'wow' : ['raise', 'burrow'].includes(k.s) && Math.abs(p.x - (k.tx || k.x)) < 120 ? 'scared' : null; if (st.at === 5 && !(p.vy < -20) && p.grounded && Math.abs(p.vx) < 130 && N(p) > 110) p.pose = p.pose || 'crouch'; });
   },
