@@ -19,14 +19,16 @@
      Brush.boards(c, x, y, w, h, col, seed, { up, row })              planking;  Brush.beam(c, x0, y0, x1, y1, thick, col)
      Brush.leaf(c, x, y, len, ang, col), Brush.frond(c, x, y, len, ang, pal, seed)   for leaves close to the lens
      Brush.blur(cv, r)                    the canvas, out of focus (no ctx.filter: Safari has none)
-     Brush.wrap(w, x, half, fn)           for a strip that repeats every w px: calls fn(x), and fn(x -+ w) near its ends
+     Brush.wrap(w, x, half, fn, R)        for a strip that repeats every w px: calls fn(x), and fn(x -+ w) near its ends
+                                         (give it the R that fn rolls, so the copies come out the same)
    To add a painter, keep to the same shape and add it to the sheet: node tools/lumen/brushes.js <out.png> */
 'use strict';
 
 const Brush = {
   rng(seed) {
     let s = (seed * 2654435761) >>> 0 || 1;
-    const f = (a, b) => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; const u = s / 4294967296; return a === undefined ? u : a + (b - a) * u; };
+    const f = (a, b) => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; f.n++; const u = s / 4294967296; return a === undefined ? u : a + (b - a) * u; };
+    f.n = 0; f.at = v => { if (v !== undefined) s = v; return s; };   // how many numbers it gave; its place in the row, to go back to
     f.int = (a, b) => Math.floor(f(a, b + 1)); f.pick = l => l[Math.floor(f() * l.length)]; f.sign = () => (f() < 0.5 ? -1 : 1);
     for (let i = 0; i < 4; i++) f();
     return f;
@@ -36,7 +38,11 @@ const Brush = {
     const R = this.rng(seed), k = []; for (let i = 1; i <= n + 4; i++) k.push([i, R(0, 6.28), i <= n ? R(0.5, 1) / Math.sqrt(i) : R(0.1, 0.35) / i]);
     const q = 6.283185 / w; return x => { let v = 0; for (const [f, p, a] of k) v += Math.sin(x * q * f + p) * a; return base - v * amp * 0.6; };
   },
-  wrap(w, x, half, fn) { fn(x); if (x - half < 0) fn(x + w); if (x + half > w) fn(x - w); },
+  // With R given, the copies past the ends roll the same numbers as the first, so both halves of a prop at the seam fit together.
+  wrap(w, x, half, fn, R) {
+    const was = R && R.at(), n0 = R && R.n, more = X => { if (!R) { fn(X); return; } const s = R.at(), n = R.n; R.at(was); fn(X); R.at(s); R.n = n; for (let i = 0; i < n1; i++) R(); };
+    fn(x); const n1 = R && R.n - n0; if (x - half < 0) more(x + w); if (x + half > w) more(x - w);
+  },
   pal(p) { const m = p.leaf || p.mid || '#5fae4c'; return Object.assign({ lite: this.lite(m, 0.28), mid: m, dark: this.dark(m, 0.34), deep: this.dark(m, 0.56), trunk: '#6b4a36' }, p); },
 
   sky(c, w, h, stops, o = {}) {
