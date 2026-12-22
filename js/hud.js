@@ -36,8 +36,8 @@ const HUD = {
       if (!q || q.seen !== G.clock) return;
       q.pop = Math.max(0, q.pop - dt * 3.4);
       const s = String(q.v) + (q.total ? ' / ' + q.total : ''); ctx.font = `${16 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
-      const w = ctx.measureText(s).width + 48 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - this.right, y, w, h, 'right'), z = 1 + 0.5 * Math.sin(q.pop * Math.PI);
-      ctx.save(); ctx.translate(x + 18 * big, y + h / 2); ctx.scale(z * big, z * big); q.draw(ctx, 0, 0); ctx.restore();
+      const w = ctx.measureText(s).width + 58 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - this.right, y, w, h, 'right'), z = 1 + 0.3 * Math.sin(q.pop * Math.PI);
+      ctx.save(); ctx.translate(x + 20 * big, y + h / 2); ctx.scale(z * big, z * big); q.draw(ctx, 0, 0); ctx.restore();
       text(s, W - this.right - 14 * big, y + h / 2 + 0.5, 16 * big, q.pop > 0 ? C.gold : C.paper, 'right');
     });
     // arrows over places
@@ -58,8 +58,8 @@ const HUD = {
       const p = G.players[q.id]; if (!p.alive && !q.o.at) continue;
       const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
-      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t; let Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], h + 8, H - 12);
-      for (const b of placed) if (b.id !== q.id && Math.abs(b.x - X) < (b.w + w) / 2 + 3 && Math.abs(b.y - Y) < h + 3) Y = Math.max(h + 8, b.y - h - 5); // (two heroes close together: one tag above the other)
+      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t, box = G.match && G.matchHudBox, top = box && X + w / 2 > box.x0 - 4 && X - w / 2 < box.x1 + 4 ? box.y1 + 36 * big : 0; let Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], top + h + 8, H - 12);
+      for (const b of placed) if (b.id !== q.id && Math.abs(b.x - X) < (b.w + w) / 2 + 3 && Math.abs(b.y - Y) < h + 3) Y = b.y - h - 5 < top + h + 8 ? b.y + h + 5 : b.y - h - 5; // (two heroes close together: one tag above the other)
       placed.push({ id: q.id, x: X, y: Y, w }); const z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
       stack[q.id] += h + 5;
       ctx.save(); ctx.globalAlpha = e; ctx.translate(X, Y); ctx.scale(z, z);
@@ -82,7 +82,7 @@ const HUD = {
         ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.66)'); g.addColorStop(0.55, 'rgba(14,16,22,0.4)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
         bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
         ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
-        if (c.sub) text(c.sub, 0, 41, 14, '#f0e6cf', 'center', 'body');
+        if (c.sub) { ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(14,16,22,0.85)'; ctx.strokeText(c.sub, 0, 43); text(c.sub, 0, 43, 16, '#fff3d8', 'center', 'body'); }
         ctx.restore();
       }
     }
