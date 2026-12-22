@@ -1,58 +1,38 @@
-/* Pip & Bo - Computer partner brain for 36-3 Stunt Double Fall (mode 'stuntfall'). */
+/* Pip & Bo - Computer partner for 36-3 Stunt Double Fall (js/levels/world36/stunt-double-fall.js, mode 'stuntfall').
+   It asks MODES.stuntfall.plan(st, id) what the next row wants: steer over the spot, hold hands for sugar glass (and
+   whenever the other one reaches out and there is room for it), let go in good time for a gap, dive through planks and away
+   from the lift. On the slope it hops, ducks and holds hands for the big things; in the great flight it takes the other's
+   hand and pulls the other way, so that they spin. With nothing to do it goes for a star. */
 'use strict';
 
-(() => {
-  /* 36-3 Stunt Double Fall (MODES.stuntfall): no roles, both heroes fall. Reads MODES.stuntfall.plan(st), the same plan
-     the prompts and the HUD chips read.
-     For glass it steers to meet its partner (with a person partner it does the travelling: it goes to them) and taps
-     the action to link as soon as they are in reach; linked, it steers the way the person steers (it adds its input to
-     theirs, never against), otherwise to the plan's line (a foam box, a clear space, a star). For a beam it lets go
-     0.6 s ahead (not earlier, so a person who wants the slow fall keeps it) and takes the gap the plan gives it (the
-     other one from the person's). It tucks to catch up and spreads to wait. Stars only with 1.5 s to spare.
-     Steering has a start and a stop distance (6 px and 2 px) so it never flips on the edge of one deadband.
-     Link flapping guard: no new hand tap for 0.35 s after a link or a let-go (the plan's), and one tap a beat here.
-     It can't finish alone: the level takes a break after 12 s with no person pressing anything. */
-  const M = () => MODES.stuntfall;
-  cpuBrain('stuntfall', {
-    reset(s) { s.tapT = 0; s.dir = 0; },
-    think(s, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.hs || info.intro || st.state !== 'go' || st.waiting || st.intro > 1.0) return out;
-      const m = M(), S = m.S, pl = m.plan(st), h = st.hs[p.id], q = st.hs[o.id], P = pl.h[p.id];
-      s.tapT = Math.max(0, s.tapT - dt);
-      if (h.landed || h.chute > 0) return out;
-      let tx = P.tx, chase = false;
-      const person = !info.partnerCpu, oi = o.input || {};
-      if (person && !st.link && pl.next && pl.next.need === 'link' && q.chute <= 0 && !q.landed) {
-        // the computer does the travelling
-        tx = q.x + (h.x < q.x ? -1 : 1) * S.gap / 2; chase = true;
-        if (Math.abs(h.y - q.y) > 30) { if (h.y < q.y) out.down = true; else out.up = true; }
-      }
-      // a beam with a person partner: the plan's gap (the one the person is further from) if it can still be reached,
-      // otherwise the nearest one (a person who stays by the wall used to send it to a gap too far to make)
-      if (person && !st.link && pl.next && pl.next.need === 'apart' && pl.next.r.gaps) {
-        const tB = (pl.next.r.y - h.y) / Math.max(80, h.vy), can = g => Math.abs(g - h.x) / S.steer < tB - 0.12;
-        if (!can(tx)) tx = pl.next.r.gaps.slice().sort((g1, g2) => Math.abs(g1 - h.x) - Math.abs(g2 - h.x))[0];
-      }
-      const tap = () => { if (s.tapT <= 0) { out.act = 'tap'; s.tapT = 0.2; } };
-      if (P.link && !st.link) tap();
-      if (P.release && st.link) tap();
-      if (st.link && person && (oi.left || oi.right)) {
-        // linked with a person who is steering: steer with them
-        if (oi.left) out.left = true; else out.right = true;
-      } else {
-        // steer until nearly there, start again only when well off (a plain deadband flipped the key every other
-        // step on its edge when a linked pair crept along at half speed)
-        // (and it lets go one stopping distance early, so it doesn't sail past a gap and come back)
-        // (chasing a person, the speed that counts is the closing speed)
-        const dx = tx - h.x, rv = h.vx - (chase ? q.vx : 0), toward = dx * rv > 0, coast = toward ? rv * rv / (2 * S.acc) : 0;
-        if (Math.abs(dx) <= Math.max(2, coast) || (s.dir && Math.sign(dx) !== s.dir)) s.dir = 0;
-        else if (Math.abs(dx) > 6 + coast) s.dir = Math.sign(dx);
-        if (s.dir > 0) out.right = true; else if (s.dir < 0) out.left = true;
-      }
-      if (P.tuck && !out.up) out.down = true; else if (P.spread && !out.down) out.up = true;
-      if (person && pl.next && pl.next.need === 'link' && !st.link && pl.next.eta < 1.4) cpuSay(p, 'Hold hands for the glass!', 1.2);
-      return out;
-    },
-  });
-})();
+cpuBrain('stuntfall', {
+  reset(S) { S.wait = 0; S.was = null; S.held = 0; },
+  think(S, p, o, dt, info) {
+    const st = info.mst, out = {}; if (!st || !st.P || st.cut || info.frozen) return out; const M = MODES.stuntfall, h = st.P[p.id], q = st.P[1 - p.id], L = st.link, plan = M.plan(st, p.id), r = plan.r; S.wait = Math.max(0, S.wait - dt);
+    if (r !== S.was) { S.was = r; S.wait = 0.06 + Math.random() * 0.12; }
+    const go = (x, m = 10) => { if (x > m) out.right = true; else if (x < -m) out.left = true; };
+    if (!st.act) { if (st.t > 0.7) out.act = 'hold'; return out; }
+
+    if (st.flow === 'slope') {
+      if (h.hole) return out; const near = r && r.t === 'b' && plan.d < 760; if (near || q.reach && !(r && r.t !== 'b' && plan.d < 60)) out.act = 'hold';
+      if (plan.hop && h.z <= 0 && !(S.jumped > 0)) { out.jump = true; S.jumped = 0.2; } S.jumped = Math.max(0, (S.jumped || 0) - dt); if (plan.duck) out.down = true; if (!L && !near && h.u < q.u - 130) out.right = true; if (near && !L) { if (q.u - h.u > 60) out.right = true; else if (q.u - h.u < -60) out.left = true; } return out;
+    }
+    if (st.flow === 'fly') { out.act = 'hold'; if (L && L.y < SF.GY - 900 && st.crash > 1.2) { if (h.id === L.left) out.left = true; else out.right = true; } return out; }
+    if (st.flow !== 'fall') return out;
+
+    // hands: for the glass, or because the other one wants to and it does no harm
+    const tight = r && r.k === 's' && plan.d < 520, glass = plan.link && (plan.d < 700 || h.on); if (glass || q.reach && !tight && !(h.on && h.on.k === 's')) { if (S.wait <= 0 || L) out.act = 'hold'; } if (tight || h.on && h.on.k !== 'g') out.act = undefined;
+    let x = plan.x, by = plan.d;
+    // what else is in the way: round the ball, the pole, the flock
+    for (const e of st.ob) { const d = e.y - h.y; if (d < -30 || d > 420) continue; if (e.t === 'wreck') { const T = clamp((e.y + 330 - h.y) / 420, 0, 1.4), at = e.x + Math.sin(Math.sin((st.t + T) * 1.5) * 0.95) * e.n; if (d < 420 && Math.abs(at - x) < 170) x = at + (at > SF.C ? -300 : 300); } if (e.t === 'geese' && Math.abs(h.x - e.x) < 240 && !e.hit) { x = h.x + (h.x > e.x ? 200 : -200); } }
+    const we = L ? L.x : h.x; let to = x - we;
+    // a star on the way
+    if (!(r && plan.d < 330 && r.k !== 't')) { let best = null, bd = 1e9; for (const s of st.so) { if (s.got || s.k !== 'w') continue; const d = s.y - h.y + 28; if (d < 10 || d > 330 || r && s.y > r.y) continue; const c = Math.abs(s.x - we), mine = L || Math.abs(s.x - h.x) <= Math.abs(s.x - q.x) + (h.id ? -4 : 4); if (!mine || c > d * 0.95 + 40) continue; const k = d + c * 0.4; if (k < bd) { bd = k; best = s; } } if (best && (!r || Math.abs(best.x - x) < (by - (best.y - h.y)) * 0.95 + 60)) to = best.x - we; }
+    if (h.stun <= 0) go(to, h.on ? 5 : 12); if (plan.dive && !L) out.down = true;
+    // the lift: hurry when the way is clear
+    if (st.lift && st.lift.on && !st.lift.stop && !h.on && h.y - st.lift.y < 190 && r && Math.abs(to) < plan.d * 0.45 && !(r.k === 'g' && !L)) out.down = true;
+    // too far apart: the lower one spreads
+    if (!L && !h.on && !out.down && h.y > q.y + 150 && !(h.y - (st.lift ? st.lift.y : -9e9) < 420)) out.up = true; if (!L && glass && !h.on && q.y - h.y > 60) out.down = true;
+    return out;
+  },
+});

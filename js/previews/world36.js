@@ -182,44 +182,36 @@ const pw36Real = (v, x, y, w) => { const c = v.ctx; for (let k = 0; k < w; k += 
 // ----- END 36-2 Backlot Tram Runaway -----
 
 // ----- BEGIN 36-3 Stunt Double Fall -----
-// Pip and Bo, in agent suits and sunglasses, fall hand in hand past a building face, smash a sheet of sugar glass in a
-// burst of shards, a camera drone alongside, and a steel beam with a gap coming up below.
+// Hand in hand through a ballroom and its floor of sugar glass, down the shaft with the lift on their heels, along the
+// front of the toppling tower through a water tank, and into the airbag in the middle of the set.
 {
+  const Z = 0.36, STARS = (v, l) => { for (const [x, y] of l) { v.ctx.save(); v.ctx.translate(x, y); v.ctx.scale(0.8 + 0.2 * Math.sin(v.t * 6 + x), 1); FILM.star(v.ctx, '#ffd447', '#7a4410', 17); v.ctx.restore(); } };
+  // the two of them, holding hands (or not: gap), turned by rot round the middle
+  const pair = (v, x, y, o = {}) => { const c = ctx, d = o.gap || 34, w = Math.sin(v.t * 13) * 3; c.save(); c.translate(x, y - 28); c.rotate(o.rot || 0); c.translate(0, 28); if (o.gap > 60) { c.strokeStyle = 'rgba(255,240,200,0.8)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-d, -26); c.quadraticCurveTo(0, -12, d, -26); c.stroke(); } for (const id of [0, 1]) { const s = id ? 1 : -1; v.hero(id, s * d, 0, { s: 2, face: -s, air: o.air !== false, hands: o.gap > 60 ? [[-14, -26 + w], [14, -26 - w]] : id ? [[-13, -17], [13, -27 + w]] : [[-13, -27 - w], [13, -17]], mood: o.mood || 'joy', shadow: false }); } c.restore(); };
+  const shards = (v, x, y, u, cols, n = 22, sp = 300) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * sp * u; ctx.save(); ctx.translate(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7 + 200 * u * u - 60 * u); ctx.rotate(a + u * 9); ctx.globalAlpha = 1 - u * u; ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(15, -4); ctx.lineTo(-2, 12); ctx.fill(); ctx.restore(); } };
+  const wind = (v, k) => { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 18; i++) { const x = v.rand(i) * 890, y = 560 - ((v.rand(i + 9) * 560 + v.t * k) % 620); ctx.moveTo(x, y); ctx.lineTo(x, y + 44); } ctx.stroke(); };
   definePreview('Stunt Double Fall', {
-    blurb: 'Fall off a skyscraper! Hold hands to smash the sugar glass, let go to slip through the gaps in the real steel.',
-    loop: 5, still: 2.1,
+    blurb: 'One long fall from an airship to an airbag: hold hands to smash the sugar glass, let go to slip through the steel.',
+    loop: 9.4, still: 1.25,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 70;
-      pw36Sky(v);
-      // the building face scrolls up
-      c.fillStyle = '#8a7a9a'; c.fillRect(40, 0, 240, v.H);
-      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(40, 0, 4, v.H); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(272, 0, 8, v.H);
-      c.fillStyle = 'rgba(60,40,80,0.18)'; for (let y = -(scroll % 10); y < v.H; y += 10) c.fillRect(40, y, 240, 1);
-      for (let r = -1; r < 5; r++) for (let k = 0; k < 4; k++) { const y = r * 50 - (scroll % 50), wx = 56 + k * 58;
-        const wg = c.createLinearGradient(wx, y + 10, wx + 34, y + 44); wg.addColorStop(0, '#4a5e86'); wg.addColorStop(1, '#2e3a58');
-        c.fillStyle = wg; c.fillRect(wx, y + 10, 34, 34);
-        c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(wx + 4, y + 40); c.lineTo(wx + 16, y + 14); c.lineTo(wx + 22, y + 14); c.lineTo(wx + 10, y + 40); c.fill();
-        c.strokeStyle = '#ece4f4'; c.lineWidth = 2; c.strokeRect(wx, y + 10, 34, 34);
-        c.fillStyle = '#b8aac8'; c.fillRect(wx - 3, y + 45, 40, 3); c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(wx - 3, y + 48, 40, 2); }
-      c.fillStyle = '#5a3a1a'; c.fillRect(36, 0, 4, v.H); c.fillRect(280, 0, 4, v.H);
-      // the glass at y 100 - scroll, smashed at 1.8
-      const gy = 160 - v.seg(t, 0, 1.8) * 60, smash = t > 1.8;
-      if (!smash) { c.fillStyle = 'rgba(200,232,255,0.7)'; c.fillRect(40, gy - 3, 240, 6); c.fillStyle = '#f6eedc'; c.fillRect(40, gy + 3, 240, 2); pw36Prop(v, 110, gy - 10); pw36Prop(v, 220, gy - 10); }
-      else if (t < 3.2) for (let k = 0; k < 18; k++) { const u = v.seg(t, 1.8, 3.2); c.fillStyle = k % 3 ? 'rgba(210,240,255,0.9)' : '#ffffff'; c.fillRect(60 + k * 12 + (v.rand(k) - 0.5) * 40 * u, 96 - u * 60 + v.rand(k + 9) * 20, 4, 3); }
-      // the beam with a gap below
-      const by = 200 - v.seg(t, 2.6, 5) * 70;
-      if (t > 2.6) { c.fillStyle = '#7a828e'; c.fillRect(40, by, 110, 10); c.fillRect(176, by, 104, 10); pw36Real(v, 60, by + 10, 40); pw36Real(v, 220, by + 10, 40); }
-      // the heroes, hand in hand
-      const hx = 160, hy = 92 + Math.sin(t * 3) * 3;
-      v.line(hx - 14, hy - 8, hx + 14, hy - 8, '#ffd23a', 3);
-      pw36Hero(v, 0, hx - 18, hy, 'agent', { s: 0.5, face: 1, mood: smash && t < 2.6 ? 'joy' : 'wow' });
-      pw36Hero(v, 1, hx + 18, hy, 'agent', { s: 0.5, face: -1, mood: smash && t < 2.6 ? 'joy' : 'wow' });
-      if (smash && t < 2.8) v.label('SMASH!', hx, hy - 34, 12, '#e8f6ff');
-      // the drone's frame
-      const dx = 160 + Math.sin(t * 1.3) * 20;
-      c.strokeStyle = 'rgba(255,90,90,0.9)'; c.lineWidth = 2;
-      for (const [x, y, sx, sy] of [[dx - 60, 50, 1, 1], [dx + 60, 50, -1, 1], [dx - 60, 130, 1, -1], [dx + 60, 130, -1, -1]]) { c.beginPath(); c.moveTo(x + sx * 10, y); c.lineTo(x, y); c.lineTo(x, y + sy * 10); c.stroke(); }
-      c.fillStyle = '#2a2a34'; c.fillRect(dx - 8, 38, 16, 6); v.fillCircle(dx + 5, 41, 1.5, Math.sin(t * 8) > 0 ? '#ff3a3a' : '#5a1a1a');
+      FILM.scenes(); FILM.fallScenes(); const c = v.ctx, seg = v.seg, WOOD = ['#e8b878', '#a8703e', '#6a4428'];
+      v.scene(t < 4.9 ? 'w36gold' : t < 7.2 ? 'w36blaze' : 'w36night', t < 4.9 ? 30 : t * 30, { y: t < 4.9 ? -8 : 6 }); v.game(() => {
+        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
+        if (t < 2.7) { // the ballroom, the glass, the kitchen
+          const y = t * 400, hit = seg(t, 1.12, 2.1), Y = q => q - y + 60, x = 444 - Math.sin(t * 1.3) * 30; for (const [i, n] of [[1, 0], [3, 1], [5, 2]]) { c.fillStyle = '#2c1a24'; c.fillRect(4, Y(n * 640 - 40), 880, 46); FILM.put('room' + i, 4, Y(n * 640)); } for (let i = 0; i < 4; i++) { FILM.put('cut', 4, Y(i * 640 - 44)); FILM.put('cut', 884, Y(i * 640 - 44), { flip: true }); }
+          FILM.slab(4, 884, Y(596), 'g', { seed: 2, hole: hit ? [x, 150] : null }); FILM.slab(4, 330, Y(1236), 's', { seed: 3 }); FILM.slab(560, 884, Y(1236), 's', { seed: 4 }); STARS(v, [[x, Y(300)], [x, Y(420)], [440, Y(860)], [440, Y(980)], [440, Y(1100)]].filter(q => q[1] > 270)); wind(v, 900); pair(v, x, 226 + (hit ? Math.sin(hit * 3.14) * -22 : 0), { rot: Math.sin(t * 2) * 0.08, mood: hit && hit < 1 ? 'joy' : 'wow' }); shards(v, x, Y(596), hit, ['#e8fbff', '#bfeaf6', '#ffffff', '#9adcee'], 30, 420);
+        } else if (t < 4.9) { // the shaft
+          const q = t - 2.7, y = q * 440, Y = n => n - y + 60, w = 1 - seg(q, 1.3, 1.6) + seg(q, 0.1, 0.4) - 1, g = v.lerp(34, 176, v.ease.inOut(w)); for (let i = 0; i < 4; i++) { FILM.put('shaft' + (i & 1), 4, Y(i * 640 - 260)); FILM.put('cut', 4, Y(i * 640 - 260)); FILM.put('cut', 884, Y(i * 640 - 260), { flip: true }); } const b = Y(660), k = seg(q, 1.42, 2.1); for (const [l, r] of [[194, 214], [326, 562], [676, 694]]) FILM.slab(l, r, b, 's', {}); const p = Y(836); FILM.slab(194, 694, p, 'w', { hole: k ? [444, 118] : null }); STARS(v, [[268, Y(480)], [620, Y(480)], [268, Y(590)], [620, Y(590)], [444, Y(980)], [444, Y(1080)]].filter(s => s[1] > 300)); wind(v, 1000); pair(v, 444, 262, { gap: g, mood: q < 0.7 ? 'scared' : 'joy' }); shards(v, 444, p, k, WOOD, 20, 330); const ly = 96 + Math.sin(q * 3) * 34 - (1 - v.ease.out(seg(q, 0, 0.5))) * 260; FILM.put('lift', 444 + Math.sin(t * 60) * 2, ly); for (let i = 0; i < 16; i++) { const u = (t * 3 + v.rand(i)) % 1, s = i & 1 ? 1 : -1; c.fillStyle = `rgba(255,${200 - u * 90 | 0},110,${1 - u})`; v.circle(444 + s * (236 - u * 70 * v.rand(i + 5)), ly - 100 + u * 150, 4 - u * 2); c.fill(); }
+        } else if (t < 7.2) { // down the front of the tower as it falls over
+          const q = t - 4.9, a = 0.52 - q * 0.13, u = q * 620, hit = seg(q, 1.18, 2), hop = Math.sin(seg(q, 0.12, 0.72) * Math.PI) * 120, sn = Math.sin(a), cs = Math.cos(a), at = (d, z) => [350 + d * cs + z * sn, 268 + d * sn - z * cs]; for (let i = -1; i < 4; i++) { const [x, y] = at(i * 640 - u, 0); c.save(); c.transform(sn, -cs, cs, sn, x - 902 * sn, y + 902 * cs); FILM.put('face' + (i * 2 + 4) % 3, 0, 0); c.restore(); } c.save(); c.translate(350, 268); c.rotate(a); c.fillStyle = '#e0b890'; c.strokeStyle = '#3a1c24'; c.lineWidth = 4; c.beginPath(); c.rect(-700, 0, 1800, 34); c.fill(); c.stroke(); c.lineWidth = 2; c.beginPath(); for (let x = -700 - u % 80; x < 1100; x += 80) { c.moveTo(x, 2); c.lineTo(x, 32); } c.stroke(); FILM.put('chim', 260 - u, 2); if (!hit) FILM.put('tank2', 830 - u, 2, { s: 1.06 }); c.restore();
+          pair(v, 350, 266 - hop, { rot: a * 0.6, air: hop > 4, mood: hit && hit < 0.6 ? 'fierce' : 'joy' }); const [x, y] = at(80, 90); shards(v, x, y, hit, [...WOOD, '#bff0ff'], 30, 420); const P = softPuff('rgba(206,150,120,0.8)'); for (let i = 0; i < 14; i++) { const [X, Y] = at(-430 + v.rand(i) * 150 + Math.sin(t * 3 + i) * 20, 180 - i * 46), s = 200 + v.rand(i + 7) * 140; c.drawImage(P, X - s / 2, Y - s / 2, s, s); } STARS(v, [[350 + 620 - q * 420, 250 + 60], [350 + 760 - q * 420, 330]].filter(s => s[0] > 430));
+        } else { // the bag
+          const q = t - 7.2, f = seg(q, 0, 0.72), e = Math.max(0, q - 0.72), sq = e ? Math.exp(-e * 2.6) * Math.cos(e * 11) : 0, hop = e < 0.24 ? 0 : e < 1 ? Math.sin((e - 0.24) / 0.76 * Math.PI) * 130 : Math.max(0, Math.sin(e * 9)) * 18; c.fillStyle = '#2c3458'; c.fillRect(0, 440, 900, 140); c.strokeStyle = '#8a96c0'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 440); c.lineTo(900, 440); c.stroke(); FILM.stand(-20, 330, 420, t, { rows: 3, joy: 1, view: { x: 0, y: 0, w: 900, h: 560 } }); FILM.stand(560, 910, 420, t, { rows: 3, joy: 1, view: { x: 0, y: 0, w: 900, h: 560 } }); for (const [x, A, col] of [[60, -1.25, '#cfe4ff'], [840, -1.9, '#fff2c8']]) FILM.beam(x, 440, A + Math.sin(t) * 0.16, 700, col, 0.1, 0.24); for (let i = 0; i < 5; i++) { const u = (q * 0.7 + i * 0.2) % 1, X = 90 + (i * 331) % 760, Y = 70 + (i * 97) % 120; for (let k = 0; k < 16; k++) { const A = k * 0.393, R = 110 * Math.sqrt(u); c.strokeStyle = ['#ff8a6a', '#ffe27a', '#8affc8', '#8ad0ff', '#ffa0e0'][i]; c.globalAlpha = 1 - u; c.lineWidth = 4; c.beginPath(); c.moveTo(X + Math.cos(A) * R, Y + Math.sin(A) * R + 40 * u * u); c.lineTo(X + Math.cos(A) * R * 0.8, Y + Math.sin(A) * R * 0.8 + 40 * u * u); c.stroke(); } c.globalAlpha = 1; }
+          FILM.put('op', 130, 500, { s: 1.4 }); FILM.put('boss', 800, 512, { s: 1.6, flip: true }); c.save(); c.translate(444, 524); c.scale(1 + Math.max(0, sq) * 0.07, 1 - Math.max(0, sq) * 0.36); FILM.put('cushion', 0, 0); c.restore(); pair(v, 444, f < 1 ? -80 + f * f * 500 : 424 + Math.max(0, sq) * 40 - hop, { rot: f < 1 ? f * 6.283 : 0, mood: 'joy' });
+        }
+        c.restore();
+      });
+      if (t > 1.15 && t < 2.1) v.label('CRASH!', 160, 32, 17, '#e8fbff'); if (t > 6.1 && t < 6.9) v.label('SMASH!', 176, 40, 17, '#ffffff'); if (t > 8.2) v.label('CUT! That’s a wrap!', 160, 40, 16, '#ffe27a');
     },
   });
 }
