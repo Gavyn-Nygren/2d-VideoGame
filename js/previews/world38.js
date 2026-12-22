@@ -66,30 +66,24 @@ const pw38Goon = (v, x, y, o) => SPY.art.goon(x, y, o, v.ctx);
 
 // ===== BEGIN 38-1 Skyscraper Window Climb =====
 definePreview('Skyscraper Window Climb', {
-  blurb: 'Climb the glass tower together: clamp when the searchlight passes, swing across the gaps.',
-  loop: 5, still: 2.2,
+  blurb: 'Up the glass tower on suction cups: one holds the rope, the other swings across the neon sign.',
+  loop: 5.2, still: 1.55,
   draw(v, t) {
-    const c = v.ctx;
-    pw38Night(v, { mx: 40, my: 30 });
-    pw38City(v, 180, 0.5);
-    // the tower: two glass columns with a gap (the neon "0") between
-    for (const [x0, w] of [[40, 110], [196, 110]]) {
-      c.fillStyle = '#1d4b5c'; c.fillRect(x0, 0, w, v.H);
-      c.strokeStyle = '#9fb6be'; c.lineWidth = 1; for (let x = x0; x <= x0 + w; x += 22) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, v.H); c.stroke(); } for (let y = 6; y < v.H; y += 26) { c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + w, y); c.stroke(); }
-      c.fillStyle = 'rgba(255,207,106,0.35)'; c.fillRect(x0 + 44, 58, 21, 25);
-    }
-    const ng = 0.6 + 0.4 * Math.sin(t * 6); c.strokeStyle = 'rgba(255,60,90,' + ng + ')'; c.lineWidth = 3; c.beginPath(); c.ellipse(173, 40, 12, 18, 0, 0, pw38TAU); c.stroke();
-    // the searchlight sweeping across the left column
-    const sx = 40 + 110 * v.pingpong(v.phase(t, 5)), on = Math.abs(sx - 92) < 26;
-    c.fillStyle = 'rgba(255,250,210,0.18)'; c.beginPath(); c.moveTo(160, v.H + 20); c.lineTo(sx - 18, 95); c.lineTo(sx + 18, 95); c.fill();
-    c.fillStyle = 'rgba(255,250,210,0.28)'; c.beginPath(); c.ellipse(sx, 100, 20, 14, 0, 0, pw38TAU); c.fill();
-    // Pip clamped flat under it
-    v.hero(0, 92, 116, { s: 1.1, face: 1, mood: on ? 'grit' : 'happy', sq: on ? 0.2 : 0 });
-    if (on) v.pill('clamp!', 92, 82, { size: 9 });
-    // Bo swinging across the gap on the rope
-    const a = Math.sin(t * 1.26) * 0.9, ax = 150, ay = 70, L = 54, bx = ax + Math.sin(a) * L + 20, by = ay + Math.cos(a) * L;
-    c.strokeStyle = '#d8a640'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(96, 104); c.quadraticCurveTo(130, 110, ax, ay); c.lineTo(bx, by - 26); c.stroke();
-    v.hero(1, bx, by, { s: 1.1, face: 1, rot: -a * 0.5, mood: 'joy' });
+    const c = v.ctx, P = SPY.tower, k = 0.42, X = x => 154 + x * k, Y = h => 164 - (h - 2800) * k, u = v.phase(t, 5.2) * 5.2, go = v.ease.inOut(v.seg(u, 0.7, 1.9)) - v.ease.inOut(v.seg(u, 3.3, 4.5)), q0 = -0.02 + go * 1.1, L = 222;
+    v.pic('tw1pan', [0, -620, 1280, 200], q => P.panorama(q), -70, 118, 0.33); v.glow(286, 42, 40, '#bfe8ff', 0.5); c.fillStyle = '#f3ead0'; v.circle(286, 42, 14); c.fill(); c.fillStyle = 'rgba(176,164,150,0.45)'; for (const [x, y, r] of [[281, 44, 3], [290, 38, 2.2], [291, 47, 3.4]]) { v.circle(x, y, r); c.fill(); }
+    for (let i = -1; i < 2; i++) v.pic('tw1cl' + (i & 1), [-60, -90, 760, 170], q => P.cloud(q, 700, 3 + (i & 1)), i * 190 + (t * 4) % 190, 152, 0.27);
+    // the tower with its rooms, the glass, the stone bands and the neon sign
+    for (let f = 19; f < 23; f++) { v.pic('tw1fl' + f, [-320, -144, 320, 0], q => P.floor(q, 320, 'x', f - 8), X(0), Y(f * 144), k); v.pic('tw1gl' + f, [-320, -146, 320, 2], q => P.glass(q, 320, f - 18), X(0), Y(f * 144), k); for (const s of [-1, 1]) v.pic('tw1ed' + s, [-24, -144, 50, 0], q => P.edge(q, 144, s), X(s > 0 ? 320 : -346), Y(f * 144), k); }
+    for (const [x0, h1] of [[75, 2910], [-320, 3156]]) v.pic('tw1ba', [-6, -6, 251, 72], q => P.band(q, 245, 60, 'stone'), X(x0), Y(h1), k); c.fillStyle = '#17131a'; c.fillRect(X(-13), 0, 26 * k, 180);
+    [['O', 2676], ['R', 2916], ['E', 3156]].forEach(([ch, h], i) => { const on = !(i === 1 && u > 1.96 && u < 2.12); v.pic('tw1L' + ch + on, [-110, -146, 110, 150], q => P.letter(q, ch, 150, 232, on), X(0), Y(h), k); if (on) v.glow(X(0), Y(h), 84, '#ff4a78', 0.3); });
+    // the searchlight over the glass
+    const lx = X(-150 + Math.sin(t * Math.PI * 2 / 5.2 + 0.6) * 190), ly = Y(3010), near = Math.abs(lx - X(-112)) < 34; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(20, 210, lx, ly); g.addColorStop(0, 'rgba(210,236,255,0.04)'); g.addColorStop(1, 'rgba(226,244,255,0.24)'); c.save(); c.beginPath(); c.rect(0, 0, v.W, v.H); c.ellipse(lx, ly, 34, 30, 0, 0, Math.PI * 2); c.clip('evenodd'); c.fillStyle = g; c.beginPath(); c.moveTo(14, 220); c.lineTo(lx - 30, ly - 8); c.lineTo(lx + 30, ly + 10); c.lineTo(30, 220); c.fill(); c.restore(); c.fillStyle = 'rgba(226,244,255,0.26)'; c.beginPath(); c.ellipse(lx, ly, 34, 30, 0, 0, Math.PI * 2); c.fill(); c.restore(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(lx, ly, 34, 30, 0, 0, Math.PI * 2); c.stroke();
+    // Pip holds, Bo swings on the rope to the other side and back
+    const ax = X(-112), ay = Y(3030), bx = ax + Math.sin(q0) * L * k, by = ay + Math.cos(q0) * L * k, off = go > 0.02 && go < 0.98, cup = (x, y, r) => { c.fillStyle = '#17131a'; v.circle(x, y, r + 0.9); c.fill(); c.fillStyle = '#eef4f4'; v.circle(x, y, r); c.fill(); c.fillStyle = 'rgba(90,110,120,0.4)'; v.circle(x, y, r * 0.45); c.fill(); };
+    for (const [w, col] of [[3, '#17131a'], [1.7, '#f0d080']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(ax, ay + 2); c.lineTo(bx, by - 2); c.stroke(); }
+    v.hero(0, ax, ay + 14, { s: 0.92, face: 1, pose: 'climb', air: true, hands: [[13, -30], [-13, -30]], mood: near ? 'fierce' : 'happy', shadow: false }); for (const s of [-1, 1]) cup(ax + s * 12, ay - 14, 3.8);
+    v.hero(1, bx, by + 14, { s: 0.92, face: go > 0.5 && u > 3 ? -1 : 1, pose: off ? 'hang' : 'climb', air: true, rot: off ? -q0 * 0.7 : 0, hands: off ? [[3, -42], [-3, -46]] : [[13, -30], [-13, -30]], mood: off ? 'joy' : 'happy', shadow: false }); if (!off) for (const s of [-1, 1]) cup(bx + s * 12, by - 14, 3.8);
+    if (near) { c.strokeStyle = 'rgba(255,233,160,0.9)'; c.lineWidth = 1.4; v.circle(ax, ay, 20); c.stroke(); } if (off) { c.strokeStyle = 'rgba(230,246,255,0.5)'; c.lineWidth = 1.2; for (let i = 1; i < 4; i++) { const p = q0 - i * 0.12 * (u < 2.6 ? 1 : -1); c.beginPath(); c.moveTo(ax + Math.sin(p) * L * k * (0.9 + i * 0.05), ay + Math.cos(p) * L * k * (0.9 + i * 0.05)); c.lineTo(ax + Math.sin(p - 0.08 * (u < 2.6 ? 1 : -1)) * L * k * (0.9 + i * 0.05), ay + Math.cos(p - 0.08 * (u < 2.6 ? 1 : -1)) * L * k * (0.9 + i * 0.05)); c.stroke(); } }
   },
 });
 // ===== END 38-1 Skyscraper Window Climb =====
