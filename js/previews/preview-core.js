@@ -207,12 +207,12 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     if (live) { q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; } else if (dt !== 0) { q.vx = q.vy = 0; q.a = heroState(); }
     q.t = v.t; q.x = x; q.y = y;
     const vx = o.vx !== undefined ? o.vx : clamp(q.vx / K * 0.9, -330, 330), air = o.air !== undefined ? o.air : Math.abs(q.vy) > 34 && Math.abs(q.vy) > Math.abs(q.vx) * 0.7;
-    // the previewed level's outfit (js/outfits.js); o.outfit: a name to force one, or false for none
+    // the previewed level's outfit (js/outfits.js); o.outfit: a name to force one, 'now' for the level being played, or false for none
     const of = o.outfit === false ? null : o.outfit || (v.level ? outfitNameFor(v.level) : outfitNameFor({ world: v.world }));
     const pose = o.pose !== undefined ? o.pose : mood === 'joy' && !air && Math.abs(vx) < 60 ? 'cheer' : '';
     const p = {
       id, x: -PW / 2, y: -PH, w: PW, h: PH, vx: pose === 'sit' ? 0 : vx, vy: air ? (o.vy !== undefined ? o.vy : q.vy * 2.4) : 0, face: o.face == null ? (id === 0 ? 1 : -1) : o.face, grounded: !air, sx: 1 + (o.sq || 0) * 0.35, sy: 1 - (o.sq || 0) * 0.3,
-      stun: mood === 'dizzy' ? 1 : 0, blink: mood === 'blink' || (v.t + id * 1.3) % 3.1 < 0.11 ? 1 : 0, pose, hands: o.hands || null, tilt: o.tilt || 0, rot: o.rot || 0, noShade: o.shadow === false, alive: true, anim: q.a, outfit: of && OUTFITS[of] ? OUTFITS[of] : null,
+      stun: mood === 'dizzy' ? 1 : 0, blink: mood === 'blink' || (v.t + id * 1.3) % 3.1 < 0.11 ? 1 : 0, pose, hands: o.hands || null, tilt: o.tilt || 0, rot: o.rot || 0, noShade: o.shadow === false, alive: true, anim: q.a, outfit: of === 'now' ? undefined : of && OUTFITS[of] ? OUTFITS[of] : null,
       mood: { joy: 'happy', grit: 'fierce', dizzy: '', blink: '' }[mood] !== undefined ? { joy: 'happy', grit: 'fierce', dizzy: '', blink: '' }[mood] : mood, gaze: o.gaze || [(o.face == null ? (id === 0 ? 1 : -1) : o.face) * 0.9, 0.1],
     };
     ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha; ctx.translate(x, y); ctx.scale(K, K);
@@ -344,7 +344,7 @@ function pvDrawLevel(v, i, t) {
 const pvStill = i => { const s = previewFor(i); return s && s.still != null ? s.still : 2; };
 
 /* ---------- live previews in the menu: every canvas[data-pv] in the overlay ---------- */
-// data-pv = "level:<i>" | "world:<w>" | "hero". "hero" is the title: a copy of the view over the worlds for boxes of
+// data-pv = "level:<i>" | "world:<w>" | "cast:<0|1>" | "hero". "cast" is Pip or Bo beside a card (js/cast.js). "hero" is the title: a copy of the view over the worlds for boxes of
 // another shape than the game's (js/title-scene.js). Level previews always move; a world tile plays its levels'
 // previews in turn only while it is focused or under the mouse, and otherwise shows its first level's still frame.
 const PV = { list: [], raf: 0, last: 0 };
@@ -352,7 +352,7 @@ function mountPreviews(root) {
   PV.list = Array.from(root.querySelectorAll('canvas[data-pv]')).map(cv => {
     const [kind, n] = cv.dataset.pv.split(':');
     const ctx = cv.getContext('2d');
-    return { cv, ctx, kind, n: +n, v: pvKit(ctx, PV_W, PV_H), size: '', still: '', t0: performance.now() / 1000, on: 0 };
+    return { cv, ctx, kind, n: +n, v: kind === 'cast' ? pvKit(ctx, CAST_W, CAST_H) : pvKit(ctx, PV_W, PV_H), size: '', still: '', t0: performance.now() / 1000, on: 0 };
   });
   if (PV.list.length) { pvFrame(performance.now(), true); }
 }
@@ -380,7 +380,8 @@ function pvFrame(now, force) {
     PV.busy = false;
     p.ctx.setTransform(W2 / p.v.W, 0, 0, H2 / p.v.H, 0, 0);
     p.ctx.clearRect(0, 0, p.v.W, p.v.H);
-    if (p.kind === 'level') pvDrawLevel(p.v, p.n, live ? t : pvStill(p.n));
+    if (p.kind === 'cast') Cast.draw(p, live ? t : 0.9);
+    else if (p.kind === 'level') pvDrawLevel(p.v, p.n, live ? t : pvStill(p.n));
     else if (p.kind === 'world') pvDrawWorldTile(p, live, t);
     p.still = live || PV.busy ? '' : size;
   }
