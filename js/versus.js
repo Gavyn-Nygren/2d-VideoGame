@@ -204,7 +204,12 @@ function matchTick(dt) {
 // the round-banner lines under "Round N"
 function matchSubtitles() {
   const m = G.match, mp = [0, 1].filter(k => m.wins[k] === m.need - 1), out = [];
-  if (m.need === 1) out.push(['Winner takes all!', C.gold]);
+  // a mode with a new place or rule every round says so here: roundLines() gives [name, what is new]; the second line stays
+  // up through 3-2-1
+  const own = G.lmode && G.lmode.roundLines ? hook('roundLines') : null;
+  if (own) out.push([own[0], C.gold], [own[1], C.paper]);
+  if (own && !mp.length && m.need > 1) { /* the pill at the top says best of how many */ }
+  else if (m.need === 1) out.push(['Winner takes all!', C.gold]);
   else if (mp.length === 2) out.push(['Final round!', C.gold]);
   else if (mp.length === 1) out.push(['Match point, ' + NAMES[mp[0]] + '!', PCOL[mp[0]]]);
   else out.push(['Best of ' + m.bestOf + '  ·  first to ' + m.need + ' wins', '#d9d3ef']);

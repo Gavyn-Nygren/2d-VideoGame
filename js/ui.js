@@ -207,15 +207,8 @@ function showResult() {
   let body;
   if (r.kind === 'versus' && r.rounds) {
     body = matchResultBody(r);
-  } else if (r.kind === 'versus' && !r.score) {
-    body = `<h2>${r.winner < 0 ? 'It’s a draw!' : nameSpan(r.winner) + ' wins!'}</h2>${statsHTML(r.stats)}`;
   } else if (r.kind === 'versus') {
-    const head = r.winner < 0 ? 'It’s a draw!' : `<span class="nm-${r.winner === 0 ? 'pip' : 'bo'}">${NAMES[r.winner]}</span> takes the crown!`;
-    body = `<h2>${head}</h2>
-      <div class="stats">
-        <div class="stat"><span class="k">Pip held it</span><span class="v">${r.score[0].toFixed(1)}s</span></div>
-        <div class="stat"><span class="k">Bo held it</span><span class="v">${r.score[1].toFixed(1)}s</span></div>
-      </div>`;
+    body = `<h2>${r.winner < 0 ? 'It’s a draw!' : nameSpan(r.winner) + ' wins!'}</h2>${statsHTML(r.stats)}`;
   } else if (r.pong) {
     const pg = r.pong;
     body = `<h2>${pg.won ? 'You beat Robo!' : 'Robo wins this time!'}</h2>
