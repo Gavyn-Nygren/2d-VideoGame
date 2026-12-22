@@ -13,14 +13,16 @@ const VINE = { g: 1500, G: 1150, RY: 960, pump: 2.5, whip: 1.05, S: 1.35, cols: 
 const VINE_TWISTS = {
   plain: { name: 'Morning Swing', sub: 'Let go on the way up, catch the next vine', look: 'day' },
   creaky: { name: 'Creaky Vines', sub: 'They snap! Don’t hang about', look: 'dusk', snap: 3.1 },
-  monkey: { name: 'Monkey Mail', sub: 'Fly into a monkey and it throws you on', look: 'day' },
+  monkey: { name: 'Monkey Mail', sub: 'Fly into a monkey and it throws you on', look: 'bloom' },
   storm: { name: 'Firefly Storm', sub: 'Fly with the gusts', look: 'night', wind: true },
-  bungee: { name: 'Bungee Vines', sub: 'Stretchy! Bounce up high', look: 'dusk', stretch: true },
+  bungee: { name: 'Bungee Vines', sub: 'Stretchy! Bounce up high', look: 'mist', stretch: true },
   falls: { name: 'The Great Falls', sub: 'The long way down. Winner takes the match!', look: 'falls', long: 3 },
 };
 const VINE_LOOKS = {
   day: { scene: 'w17canopy', trunk: '#80603f', leaf: ['#2c8443', '#3c9f47', '#5bbb4a'], rim: 'rgba(238,255,150,0.5)', vine: ['#2f6a34', '#6fc04c', '#a6e06a'], water: ['#7fe0d0', '#2f9fae', '#12586e'], light: { dayCol: '#fff8dc', sun: [700, 110], sunCol: '#fff2b8', rays: 0.5, mist: 0.1, mistCol: '#dff6d0', shadowTint: '#143a3a', vignette: 0.24 } },
   dusk: { scene: 'w17canopyDusk', trunk: '#7a4a48', leaf: ['#7a4a3a', '#a0673a', '#c98a3c'], rim: 'rgba(255,226,140,0.55)', vine: ['#6a3f2c', '#b98a40', '#f0c468'], water: ['#ffc98a', '#c9688a', '#5a2f6e'], light: { dayCol: '#ffe6cc', sun: [660, 250], sunCol: '#ffc88a', rays: 0.55, mist: 0.14, mistCol: '#ffb98a', shadowTint: '#3a1a4a', vignette: 0.28 } },
+  bloom: { scene: 'w17canopyBloom', trunk: '#8a5f58', leaf: ['#d8648f', '#ee8fb0', '#fbc3d4'], rim: 'rgba(255,250,240,0.6)', vine: ['#3f7f4a', '#8fcf6a', '#d4f0a0'], water: ['#a8e4f4', '#4fa4d8', '#2a5a9a'], light: { dayCol: '#fffaf4', sun: [250, 96], sunCol: '#fff2e0', rays: 0.42, mist: 0.1, mistCol: '#ffe0ea', shadowTint: '#3a2a5a', vignette: 0.2 } },
+  mist: { scene: 'w17canopyMist', trunk: '#5a6a58', leaf: ['#1f5f50', '#2f7f62', '#58a97a'], rim: 'rgba(240,255,236,0.45)', vine: ['#23564a', '#58a070', '#b4e8a8'], water: ['#b4dcd4', '#4f9aa0', '#1f5560'], light: { dayCol: '#eaf6ee', sun: [480, 120], sunCol: '#f6ffe8', rays: 0.6, mist: 0.24, mistCol: '#e2f4ea', shadowTint: '#0f3338', vignette: 0.3 } },
   night: { scene: 'w17canopyNight', trunk: '#364258', leaf: ['#163f46', '#1f5a56', '#2a7566'], rim: 'rgba(160,226,255,0.36)', vine: ['#15404a', '#2f8a7a', '#8fe6b8'], water: ['#5fb0c0', '#245a80', '#0c1f48'], light: { day: 0.62, dayCol: '#b8d0ff', sun: [690, 104], sunCol: '#d8e8ff', rays: 0.22, mist: 0.16, mistCol: '#4a86a0', shadowTint: '#060f30', vignette: 0.42, bloom: 0.36 } },
   falls: { scene: 'w17gorge', trunk: '#7a6048', leaf: ['#2a8048', '#3a9c4c', '#66bf54'], rim: 'rgba(240,255,170,0.5)', vine: ['#2f6a34', '#6fc04c', '#b4ea72'], water: ['#bff2f8', '#3fa8cc', '#14608e'], light: { dayCol: '#fdfcf0', sun: [250, 90], sunCol: '#fff6d0', rays: 0.45, mist: 0.16, mistCol: '#e4fbff', shadowTint: '#12384a', vignette: 0.22 } },
 };
