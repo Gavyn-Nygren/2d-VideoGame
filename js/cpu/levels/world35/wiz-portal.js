@@ -1,39 +1,30 @@
 /* Pip & Bo - Computer partner: 35-1 Moonwick Academy, class 'portal' (Portal Class). */
 'use strict';
 
-/* The plan (rules: js/levels/world35/wiz-portal.js). The jobs swap on ledges 4 and 6 (S.ph.dr draws, S.ph.jp jumps);
-   the computer plays its player's job, reading the class's plan(st).
-   - DRAWER: walks until the right plate is in reach, moves the chalk ring one press at a time and stamps the IN door,
-     then the OUT door (on the clock-hand ledge only when the hand is well away); once the rope is pulled it climbs the
-     ladder (holding up).
-   - JUMPER: waits beside the IN door until both doors are up (and the pendulum is out of the way), then walks in; for
-     a pad it walks off the ledge and steers onto the low pad; on the new ledge it pulls the rope. */
-function wizPoBrainGo(out, p, tx, dead = 5) {
-  const cx = p.x + p.w / 2;
-  if (Math.abs(tx - cx) > dead) { if (tx > cx) out.right = true; else out.left = true; }
-}
+/* The plan (rules: js/levels/world35/wiz-portal.js). The jobs never change (S.ph.dr draws, S.ph.jp dives); the computer
+   plays its player's job, reading the class's plan(st).
+   - DRAWER: flies to the frame the plan names and draws; behind the dial it waits while the clock hand is about to pass;
+     in the belfry it hovers by the wall door until the tube is full.
+   - JUMPER: waits beside the frame that will get a door, dives in when both doors are open, steers a little towards the
+     chime in the air; in the endless fall it stays over the hole, dodges pigeons and dives near the floor for speed. */
 WIZ_BRAINS.portal = {
   think(bst, p, o, dt, info, S) {
     const out = {}, ph = S.ph;
-    if (!ph.steps || ph.swapT > 0 || ph.done) return out;
-    const P = wizPoPlan(S)[p.id];
+    if (!ph.frames || ph.mode !== 'play') return out;
+    const P = wizPoPlan(S)[p.id], cx = p.x + p.w / 2, cy = p.y + p.h / 2;
     if (!P) return out;
     if (p.id === ph.dr) {
-      wizPoBrainGo(out, p, P.x, P.why === 'climb' ? 3 : 6);
-      if (P.why === 'climb') { out.up = true; if (P.up) { delete out.left; delete out.right; } return out; }   // (up held all the way: it grabs the ladder in passing)
-      // one press at a time, then wait to see it take (the ring move or the door) before the next
-      const seen = (ph.selQ ? ph.selQ.k : -1) + ':' + (ph.inD ? ph.inD.q.k : -1) + ':' + (ph.outD ? ph.outD.q.k : -1);
-      if (bst.hold > 0) { bst.hold -= DT; out[bst.key] = true; if (bst.hold <= 0) bst.wait = { seen: bst.seen0, t: 1.0 }; return out; }
-      if (bst.wait) { bst.wait.t -= DT; if (bst.wait.seen === seen && bst.wait.t > 0) return out; bst.wait = null; }
-      if (P.tap === 'act') { out.act = 'tap'; bst.wait = { seen, t: 1.0 }; }
-      else if (P.tap) { bst.key = P.tap; bst.hold = 0.1; bst.seen0 = seen; out[P.tap] = true; }
+      if (P.x == null) return out;
+      const dx = P.x - cx, dy = P.y - cy, brake = v => Math.abs(v) / 14;   // (let go early: the chalk glides on)
+      if (Math.abs(dx) > 14 + brake(ph.dv.x)) out[dx > 0 ? 'right' : 'left'] = true;
+      if (Math.abs(dy) > 14 + brake(ph.dv.y)) out[dy > 0 ? 'down' : 'up'] = true;
+      if (P.f && ph.pick === P.f && !P.hold && wizBrainTap(bst, 'draw', 0.35)) out.act = 'tap';
       return out;
     }
     // the JUMPER
-    if (P.why === 'fly') return out;
-    wizPoBrainGo(out, p, P.x, P.why === 'through' ? 3 : 6);
-    if (P.tap === 'act' && wizBrainTap(bst, 'rope', 0.4)) out.act = 'tap';
-    if (P.why === 'drop') wizBrainSay(bst, p, 'drop', 'Geronimo!', 20);
+    if (P.x != null && Math.abs(P.x - cx) > (P.why === 'fall' ? 8 : P.why === 'dive' ? 5 : 9)) out[P.x > cx ? 'right' : 'left'] = true;
+    if (P.tap && wizBrainTap(bst, 'dive', 0.3)) out.act = 'tap';
+    if (P.why === 'dive' && P.tap) wizBrainSay(bst, p, 'dive', 'Geronimo!', 25);
     return out;
   },
 };
