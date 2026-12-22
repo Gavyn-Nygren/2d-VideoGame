@@ -1,17 +1,15 @@
 #!/usr/bin/env node
-// 29-2 Shadow Sneak through the real input paths: two scripted people who follow the prompts (the brain's rules) play
-// the whole level, pressing through pollInput instead of writing p.input.
-//   A 960x540: Pip on a stubbed controller (stick, A hops, X is the action, stick down), Bo on the keyboard.
-//   B 844x390 with touch: both on the on-screen touch pads (move bar, ▲ ▼, the round action button).
-// Jobs swap every stretch, so each input type drives both jobs. Also prints the touch action words per stretch.
-// Usage: node tools/w29/shadowsneak-input.js
+// Plays a World 29 team level to the end through the real input paths: node tools/w29/pads.js <mode>
+// Two scripted people do what the computer's brain would do, but press it through pollInput:
+//   960x540: Pip on a stubbed controller (stick, A hops, X is the action, stick down), Bo on the keyboard.
+//   844x390 with touch: both on the on-screen touch pads.
 'use strict';
-const path = require('path');
+const path = require('path'), MODE = process.argv[2] || 'shadowsneak';
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  for (const [vw, vh, touch] of [[960, 540, 0], [844, 390, 1]]) {
+  await Promise.all([[960, 540, 0], [844, 390, 1]].map(async ([vw, vh, touch]) => {
     const co = { viewport: { width: vw, height: vh }, deviceScaleFactor: 1 };
     if (touch) co.hasTouch = true;
     const page = await browser.newPage(co);
@@ -24,11 +22,11 @@ const { chromium } = require('playwright');
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
     if (touch) await page.evaluate(() => { document.documentElement.classList.add('has-touch'); window.dispatchEvent(new Event('resize')); });
-    const r = await page.evaluate(async touch => {
-      const P = window.__pipbo, G = P.G, DT = P.DT, brain = P.CPU.brains.shadowsneak;
+    const r = await page.evaluate(async ([touch, MODE]) => {
+      const P = window.__pipbo, G = P.G, DT = P.DT, brain = P.CPU.brains[MODE];
       P.CPU.cfg.players = 2; P.cpuApplyCfg(); G.cpuOn = [false, false]; G.manual = true;
-      P.loadLevel(P.LEVELS.findIndex(l => l.mode === 'shadowsneak'));
-      const labels = [], bs = [{}, {}], prev = [{}, {}];
+      P.loadLevel(P.LEVELS.findIndex(l => l.mode === MODE));
+      const bs = [{}, {}], prev = [{}, {}]; for (const b of bs) if (brain.reset) brain.reset(b);
       const want = id => brain.think(bs[id], G.players[id], G.players[1 - id], DT, { mst: G.mst, intro: G.introT > 0, partnerCpu: true, time: G.time }) || {};
       const down = (id, o) => {
         const d = { left: !!o.left, right: !!o.right, down: !!o.down };
@@ -51,24 +49,18 @@ const { chromium } = require('playwright');
         tstate[id].dir = dir;
       };
       const tp = (id, d) => { tmove(id, d.left ? -1 : d.right ? 1 : 0); tbtn(id, 'jump', d.jump); tbtn(id, 'down', d.down); tbtn(id, 'act', d.act); };
-      let n = 0, lastRoom = -1;
+      let n = 0;
       while (G.mode === 'play' && n < 120 * 600) {
         const d0 = down(0, want(0)), d1 = down(1, want(1));
         if (touch) { tp(0, d0); tp(1, d1); } else { pad(d0); kb(d1); }
         P.pollInput(DT); P.step(DT); n++;
-        if ((G.room || 0) !== lastRoom && G.mst && G.mst.c) {
-          lastRoom = G.room || 0;
-          const st = G.mst;
-          labels.push('stretch ' + (lastRoom + 1) + ' sneaker ' + ['Pip', 'Bo'][st.sneak] + ': ' + Array.from(document.querySelectorAll(touch ? '.tbtn-act' : '[data-actlabel]')).map(e => e.textContent + (touch ? (e.offsetParent ? '' : '(hidden)') : '')).join(' / '));
-        }
         if (n % 600 === 0) await new Promise(res => setTimeout(res, 0));
       }
-      const s = G.mst.stats;
-      return { mode: G.mode, time: Math.round(G.time), room: G.room + 1, spotted: s.spotted, caught: s.caught, pebbles: s.pebbles, slides: s.slides, medal: G.mode === 'play' ? '-' : P.MODES.shadowsneak.medal(G.time, s.spotted, s.caught), labels };
-    }, touch);
-    console.log(vw + 'x' + vh + (touch ? ' touch (both pads)' : ' controller Pip + keyboard Bo'), JSON.stringify(r, null, 1));
+      return { mode: G.mode, time: Math.round(G.time), stats: G.mst.stats };
+    }, [touch, MODE]);
+    console.log(vw + 'x' + vh + (touch ? ' touch (both pads)' : ' controller Pip + keyboard Bo'), JSON.stringify(r));
     await page.close();
-  }
+  }));
   console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 8).join('\n') : 'no page errors');
   await browser.close();
 })();
