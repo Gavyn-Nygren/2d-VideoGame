@@ -104,6 +104,11 @@ function fxInside(q, V) {
   if (Cam.roll || q.x < V.x || q.x > V.x + V.w) return q.x;
   const w = ctx.measureText(q.str).width / 2 + 6; return w * 2 > V.w ? q.x : clamp(q.x, V.x + w, V.x + V.w - w);
 }
+// ... and below the match pill (js/render.js), which is drawn over it
+function fxBelow(q, V, x) {
+  const box = G.match && G.matchHudBox, z = V.w / W; if (!box || Cam.roll || q.y < V.y || q.y > V.y + V.h) return q.y;
+  const w = ctx.measureText(q.str).width / 2; return x + w < V.x + (box.x0 - 6) * z || x - w > V.x + (box.x1 + 6) * z ? q.y : Math.max(q.y, V.y + (box.y1 + 4) * z + q.size * 0.62);
+}
 function drawParticles() {
   if (artPlain()) return drawParticlesPlain();
   const V = Cam.view();
@@ -117,7 +122,7 @@ function drawParticles() {
     else if (k === 'flash') { const r = q.size * (0.7 + 0.5 * (1 - u)); ctx.globalAlpha = u; ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); }
     else if (k === 'shard') { ctx.globalAlpha = Math.min(1, u * 2.5); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); const s = q.size; ctx.beginPath(); ctx.moveTo(-s, -s * q.a * 0.6); ctx.lineTo(s * q.b, -s * 0.7); ctx.lineTo(s, s * q.a * 0.6); ctx.lineTo(-s * q.a * 0.5, s * 0.7); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.moveTo(-s, -s * q.a * 0.6); ctx.lineTo(s * q.b, -s * 0.7); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill(); ctx.restore(); }
     else if (k === 'star') { const r = q.size * Math.sin(u * Math.PI); ctx.globalAlpha = 1; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r); ctx.fill(); ctx.restore(); }
-    else if (k === 'word') { const a = 1 - u, s = a < 0.16 ? 0.5 + a / 0.16 * 0.72 : Math.max(1, 1.22 - (a - 0.16) * 2.4); ctx.globalAlpha = Math.min(1, u * 3); ctx.save(); ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.translate(fxInside(q, V), q.y); if (Cam.roll) ctx.rotate(-Cam.roll); ctx.scale(s, s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = q.size * 0.24; ctx.strokeStyle = C.ink; ctx.strokeText(q.str, 0, 0); ctx.fillText(q.str, 0, 0); ctx.restore(); }
+    else if (k === 'word') { const a = 1 - u, s = a < 0.16 ? 0.5 + a / 0.16 * 0.72 : Math.max(1, 1.22 - (a - 0.16) * 2.4); ctx.globalAlpha = Math.min(1, u * 3); ctx.save(); ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const X = fxInside(q, V); ctx.translate(X, fxBelow(q, V, X)); if (Cam.roll) ctx.rotate(-Cam.roll); ctx.scale(s, s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = q.size * 0.24; ctx.strokeStyle = C.ink; ctx.strokeText(q.str, 0, 0); ctx.fillText(q.str, 0, 0); ctx.restore(); }
     else if (k === 'leaf') { ctx.globalAlpha = Math.min(1, u * 2.5); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(q.life * 6 + q.sway))); ctx.beginPath(); ctx.moveTo(-q.size, 0); ctx.quadraticCurveTo(0, -q.size * 0.8, q.size, 0); ctx.quadraticCurveTo(0, q.size * 0.8, -q.size, 0); ctx.fill(); ctx.restore(); }
     else if (k === 'drop') { ctx.globalAlpha = Math.min(1, u * 2); const v = Math.hypot(q.vx, q.vy) || 1, l = Math.min(9, v * 0.02); ctx.strokeStyle = q.col; ctx.lineWidth = q.size; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx / v * l, q.y - q.vy / v * l); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(q.x - q.size * 0.2, q.y - q.size * 0.2, q.size * 0.25); ctx.fill(); }
     else if (k === 'bub') { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; circle(q.x, q.y, q.size); ctx.stroke(); circle(q.x - q.size * 0.3, q.y - q.size * 0.3, q.size * 0.25); ctx.fill(); }
