@@ -78,7 +78,7 @@ Object.assign(Sfx.extra, {
 MODES.ptero = {
   medals: { bronze: 'Bring all five chicks home', goals: [{ key: 'time', gold: 195, silver: 320 }, { key: 'mangos', gold: 80, silver: 40, more: true, word: 'mangos' }, { key: 'knocks', gold: 5, silver: 14, word: 'knocks' }] },
   medalValues() { const st = G.mst; return { mangos: Pickups.got, knocks: st.knocks }; },
-  stats() { const st = G.mst; return [['Mangos', Pickups.got + ' of ' + Pickups.total], ['Friends fed', st.fed + ' of ' + PTX.mouths.length], ['Best run of strong beats', st.bestRun], ['Knocks', st.knocks]]; },
+  stats() { const st = G.mst; return [['Mangos', String(Pickups.got)], ['Friends fed', st.fed + ' of ' + PTX.mouths.length], ['Best run of strong beats', st.bestRun], ['Knocks', st.knocks]]; },
   music() { const st = G.mst, x = st && st.P ? st.P.x : 0; return { song: st && st.P && (x > 8500 && x < 13250 || x > 16150 && st.phase !== 'home' && st.phase !== 'land') ? 'pterostorm' : 'pteroride' }; },
 
   setup(st) {
@@ -500,7 +500,7 @@ Object.assign(MODES.ptero, {
     if (st.reset) { const r = st.reset, k = r.t < 0.42 ? r.t / 0.42 : 1 - (r.t - 0.42) / 0.48, rad = Math.max(0, 1 - clamp(k, 0, 1)) * 760; ctx.save(); const dpr = canvas.width / W; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#1c0f16'; const cx = clamp(Cam.sx(st.P.x), 60, W - 60), cy = clamp(Cam.sy(st.P.y + 40), 60, H - 60); ctx.beginPath(); ctx.rect(-10, -10, W + 20, H + 20); ctx.moveTo(cx + rad, cy); ctx.arc(cx, cy, rad, 0, 6.2832, true); ctx.fill('evenodd'); ctx.restore(); }
   },
   hud() {
-    const st = G.mst; if (!st.P) return; const E = PTX, q = st.P, b = st.B, R = st.ring, T = st.told; HUD.count(0, c => PICKUP_ART.mango(c, 0), Pickups.got, Pickups.total); HUD.count(1, c => { c.save(); c.scale(0.62, 0.62); DINO.chick(c, { hue: 0, flap: 0.2 }); c.restore(); }, st.saved, 5); if (G.mode !== 'play' || st.reset || st.lock > 0 || st.phase === 'land') return;
+    const st = G.mst; if (!st.P) return; const E = PTX, q = st.P, b = st.B, R = st.ring, T = st.told; HUD.count(0, c => PICKUP_ART.mango(c, 0), Pickups.got, 0); HUD.count(1, c => { c.save(); c.scale(0.62, 0.62); DINO.chick(c, { hue: 0, flap: 0.2 }); c.restore(); }, st.saved, 5); if (G.mode !== 'play' || st.reset || st.lock > 0 || st.phase === 'land') return;
     if (st.beats < 4 && q.x < 700) HUD.prompt(0, 'act', q.on ? 'Take off!' : 'Beat when the wings are up'); else if (q.x < 1100 && Math.abs(q.vx) < 60) HUD.prompt(0, 'right', 'Fly!');
     if (!R.open && q.x > 3350) { if (R.held) { HUD.prompt(0, 'act', 'Pull!'); HUD.meter(R.x - 40, R.y + 78, 74, R.pull); } else { HUD.point(R.x, R.y - 24, { id: 1, text: 'The ring' }); if (Math.hypot(R.x - b.x, R.y - b.y) < 170) HUD.prompt(1, 'act', 'Grab it!'); } }
     const m = st.mouths[0]; if (!m.fed && q.x < 2300 && b.hold) HUD.point(m.x + 10, m.y - 60, { id: 1, text: 'Drop it here' }); else if (!m.fed && !b.hold && q.x < 1500 && st.fed === 0 && Math.hypot(st.T[0].x - b.x, st.T[0].y - b.y) < 190) HUD.prompt(1, 'act', 'Grab the melon');

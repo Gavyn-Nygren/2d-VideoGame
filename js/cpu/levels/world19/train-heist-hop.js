@@ -1,272 +1,102 @@
 /* Pip & Bo - Computer partner brain for 19-1 Train Heist Hop. */
 'use strict';
 
-/* How the computer plays Train Heist Hop
-   It works in train coordinates (p.x + camX) and reads the stretch's cars, gaps and crates (G.mst, all on screen), the
-   sack, and the hazards that have been announced (the whistle sign) or are in sight. Its plan, every step:
-   - Safety first: a low bridge, arch, spout or tunnel mouth about to pass over it -> hold ▼ (duck) and stand still; it
-     never starts a jump that a beam would hit. A tumbleweed rolling at it -> stop and hop it at the right moment.
-   - The team's job comes from the wide gap the team is working on (MODES.heist.front, the same one the hint chips use):
-       carrying the sack -> walk to the gap's edge; once the partner stands on the far roof, face them and toss with
-                            just the hold time that lands the sack on them (it tries the same flight the game uses);
-                            until then wait a little back from the edge ("Jump over, I'll toss it!").
-       free, before the gap -> back up for a run-up, run and jump at the very edge, steer onto the far roof.
-       free, past the gap   -> stand 40 px past the edge, ready to catch; when the sack flies it moves under it.
-   - A sack lying on a roof: the nearer one fetches it (with a person it goes after 2.5 s if the person doesn't).
-   - Small gaps are hopped on the way; crates and the caboose's cupola are jumped. No wide gap left: both to the flag
-     car, or into the engine cab, where it holds the action on the brake lever (the lever needs both, so it can never
-     finish alone).
-   With a person it waits for them and says short things in 1-player mode only ("Jump over, I'll toss it!", "Catch!",
-   "Toss it to me!", "Duck!", "Hold the brake with me!"). The leash ("Wait for me!") stops it running far ahead. */
-const HEIST_BOT = { runUp: 80, duckAt: 0.24, beamSafe: 0.95, weedLo: 14, weedHi: 36, weedNear: 140 };
+(() => {
+  /* How the computer plays Train Heist Hop (MODES.heist). It reads the level's own helpers: top() the floor under a spot,
+     wide() the next wide gap, beamIn() the next low beam, aim() a throw that reaches the friend, potIn() the boiling pots.
+       always    duck under a beam, hop a tumbleweed, never start a jump a beam would catch
+       carrying  walk on; at a wide gap wait at the edge until the friend stands across, then toss. A raccoon close by: toss it
+                 to the friend if they are free, or hop over
+       free      jump on raccoons near by, fetch a lying sack, jump the wide gap first and wait just past it, press the button
+                 that only free hands reach
+       Rex       the carrier keeps away and tosses when he is in the middle; the free one stays on his far side and jumps on
+                 him when he lies on his face
+     With a person it stays within reach of them and lets them take the lead. */
+  const M = () => MODES.heist, SOLID = '%';
+  const leap = (S, out, x) => { out.jump = 'tap'; S.hold = 0.36; S.aim = x; };
+  const feet = p => p.y + p.h;
+  // how far ahead the floor ends (px from the middle), or null
+  function edge(x, fy, d, far = 150) { for (let k = 0; k <= far; k += 6) if (M().top(x + d * k, fy - 44) > 700) return k; return null; }
+  function across(x, fy, d, from) { for (let k = from; k < from + 260; k += 6) if (M().top(x + d * k, fy - 100) < 700) return x + d * (k + 26); return x + d * 200; }
+  // walk or hop to tx over crates, steps and small gaps. Stops short of wide gaps it may not take
+  function go(S, p, tx, out, carry, dead = 6) {
+    const x = cpuCx(p), fy = feet(p), dx = tx - x, d = Math.sign(dx) || 1, b = M().beamIn(x), beam = b !== null && b > -0.1 && b < 0.85;
+    if (Math.abs(dx) <= dead) { cpuSeek(out, p, tx, dead); return true; }
+    const c = Math.floor((x + d * 27) / T), r = Math.floor((fy - 4) / T); let wall = 0; while (wall < 5 && (SOLID.includes(tile(c, r - wall)) || (tile(c, r - wall) === 'Z' && !G.level.sw.Z.on))) wall++;
+    if (wall) { if (wall > (carry ? 1 : 3) || beam) { cpuSeek(out, p, x, 4); return false; } out[d > 0 ? 'right' : 'left'] = true; if (!SOLID.includes(tile(Math.floor(x / T), r - 1 - wall))) leap(S, out, x + d * 44); return false; }
+    const e = edge(x, fy, d), v = Math.abs(p.vx);
+    if (e !== null && e < Math.abs(dx) + 30) {
+      const land = across(x, fy, d, e + 6), gap = Math.abs(land - x) - e - 26; if ((carry && gap > 92) || (!carry && gap > 158)) { cpuSeek(out, p, x + d * (e - 26), 6); return false; }
+      if (beam && e < 90) { cpuSeek(out, p, x + d * (e - 74), 8); return false; }
+      if (gap > 92 && e < 40 && v < 120) S.back = 0.3; if (S.back > 0 && !beam) { out[d > 0 ? 'left' : 'right'] = true; return false; }
+      out[d > 0 ? 'right' : 'left'] = true; if (e <= 5 + v * 0.02) leap(S, out, land + d * 8); return false;
+    }
+    cpuSeek(out, p, tx, dead); return false;
+  }
 
-function heistBotMe(st, p) {
-  return { cx: p.x + p.w / 2 + st.camX, top: p.y, feet: p.y + p.h, vx: p.vx, vy: p.vy, grounded: p.grounded, face: p.face };
-}
-// the nearest duck hazard: seconds until its box reaches a body centred at cx, and whether one is over it now
-function heistBotBeam(st, cx) {
-  let eta = Infinity, over = false;
-  const sp = HEIST.hz * Math.max(0.05, st.speedK);
-  for (const h of st.hz) {
-    if (!HEIST_DUCK[h.k]) continue;
-    const w = h.k === 'bridge' ? 70 : h.k === 'tower' ? 30 : h.k === 'arch' ? 90 : 80;
-    if (h.phase === 'warn') { eta = Math.min(eta, h.t + (st.camX + W + 40 - (cx + 12)) / sp); continue; }
-    if (h.x + w < cx - 13) continue;
-    if (h.x <= cx + 13) { over = true; eta = 0; continue; }
-    eta = Math.min(eta, (h.x - (cx + 12)) / sp);
-  }
-  return { eta, over };
-}
-// a tumbleweed rolling toward cx: its distance ahead (or null)
-function heistBotWeed(st, cx) {
-  let best = null;
-  for (const h of st.hz) {
-    if (h.k !== 'weed' || h.phase !== 'go') continue;
-    const d = h.x - cx;
-    if (d > -16 && d < HEIST_BOT.weedNear && (best === null || d < best)) best = d;
-  }
-  return best;
-}
-// steer toward train x (cpuSeek works on screen x, which is the same thing shifted)
-function heistBotSeek(out, st, p, tx, dead = 3) { return cpuSeek(out, p, tx - st.camX, dead); }
-// a solid low thing (crate, hay bale, cupola) on the roof just ahead in direction dir
-function heistBotBlock(st, me, dir, upTo) {
-  for (const s of st.solids) {
-    if (s.kind === 'wall' || s.kind === 'plate') continue;
-    if (me.feet < s.y0 + 1 || me.feet > s.y0 + 60) continue;   // (a step up: crates, the cupola, the cab from the boiler)
-    const d = dir > 0 ? s.x0 - (me.cx + 11) : (me.cx - 11) - s.x1;
-    if (d >= -2 && d < 44 && (dir > 0 ? s.x0 < upTo : s.x1 > upTo)) return { s, d };
-  }
-  return null;
-}
-// walk / hop / jump toward train x tx on the roofs; true when there
-function heistBotGo(S, st, p, me, tx, out, carry, bm) {
-  const d = tx - me.cx, dir = Math.sign(d);
-  if (Math.abs(d) <= 5) { heistBotSeek(out, st, p, tx, 4); S.run = false; return Math.abs(me.vx) < 40; }
-  // the first open gap between here and there
-  let g = null;
-  if (dir > 0) { for (const q of st.gaps) if (!q.plank && q.x0 >= me.cx - 6 && q.x0 < tx) { g = q; break; } }
-  else { for (let i = st.gaps.length - 1; i >= 0; i--) { const q = st.gaps[i]; if (!q.plank && q.x1 <= me.cx + 6 && q.x1 > tx) { g = q; break; } } }
-  const stopAt = g ? (dir > 0 ? g.x0 : g.x1) : tx;
-  // a crate in the way: jump it (or onto it)
-  const bl = heistBotBlock(st, me, dir, stopAt);
-  if (bl && bm.eta > 0.7) {
-    out.left = dir < 0; out.right = dir > 0;
-    if (bl.d < (carry ? 40 : 34)) { out.jump = true; S.air = { dir, land: null, tx }; }
-    return false;
-  }
-  if (!g) { heistBotSeek(out, st, p, tx, 4); return false; }
-  const edge = dir > 0 ? g.x0 : g.x1, dEdge = (edge - me.cx) * dir, wide = g.kind === 'wide';
-  if (wide && carry) { heistBotSeek(out, st, p, edge - dir * 44, 4); return false; }
-  // a beam would catch us mid-jump: wait for it a little way back from the edge
-  if (bm.eta < (wide ? 1.05 : 0.8) && dEdge < 90) { heistBotSeek(out, st, p, edge - dir * 70, 6); S.run = false; return false; }
-  if (wide && !S.run) {
-    // the run-up: up to HEIST_BOT.runUp px, less when a crate stands behind (full speed takes only about 10 px)
-    let room = HEIST_BOT.runUp;
-    for (const q of st.solids) {
-      if (q.kind === 'wall' || q.kind === 'car' || q.kind === 'plate' || q.y0 >= HEIST.roof) continue;
-      const back = dir > 0 ? edge - q.x1 : q.x0 - edge;
-      if (back > 0 && back - 14 < room) room = Math.max(30, back - 14);
-    }
-    const car = MODES.heist.carAt(st, me.cx);
-    if (car) room = Math.min(room, (dir > 0 ? edge - car.x0 : car.x1 - edge) - 14);
-    // (and never so far back that the leash would hold us: a partner already over there is the limit)
-    if (S.oX != null && (S.oX - edge) * dir > 0) room = Math.min(room, HEIST.maxSep - 24 - Math.abs(S.oX - edge));
-    room = Math.max(room, 12);
-    if (dEdge < room - 10) {
-      const spot = edge - dir * room;
-      if (heistBotSeek(out, st, p, spot, 5) || Math.abs(spot - me.cx) < 6) S.run = true;
-      return false;
-    }
-    S.run = true;
-  }
-  out.left = dir < 0; out.right = dir > 0;
-  // take off: at the very edge for a wide gap (full speed), a bit before it for a small one
-  if (dEdge <= (wide ? -3 : 8)) {
-    if (wide && Math.abs(me.vx) < 90) { S.run = false; return false; }   // too slow: back up and try again (a standing jump makes it too)
-    out.jump = true; S.run = false;
-    S.air = { dir, land: dir > 0 ? g.x1 + 26 : g.x0 - 26, tx };
-  }
-  return false;
-}
-// where a flying sack comes down to height y (train x), or null
-function heistBotLanding(st, y) {
-  const s = st.sack;
-  let x = s.x, yy = s.y, vx = s.vx, vy = s.vy;
-  for (let i = 0; i < 240; i++) {
-    const dt = 1 / 120;
-    vy += HEIST.sackG * dt; x += vx * dt; yy += vy * dt;
-    if (vy > 0 && yy >= y) return x;
-  }
-  return null;
-}
-// the hold time (0..1 of chargeMax) whose toss lands on train x tx, from p
-function heistBotTossK(st, p, me, tx) {
-  let best = 0, bestErr = Infinity;
-  for (let k = 0; k <= 1.0001; k += 0.05) {
-    const v = MODES.heist.tossV(k, 1);
-    let x = me.cx - 3, y = p.y + 5, vx = v.vx, vy = v.vy;
-    for (let i = 0; i < 240; i++) { const dt = 1 / 120; vy += HEIST.sackG * dt; x += vx * dt; y += vy * dt; if (vy > 0 && y >= HEIST.roof - 14) break; }
-    const err = Math.abs(x - tx);
-    if (err < bestErr) { bestErr = err; best = k; }
-  }
-  return best;
-}
+  cpuBrain('heist', {
+    reset(S) { S.hold = 0; S.back = 0; S.aim = null; },
+    think(S, p, o, dt, info) {
+      const st = info.mst, out = {}; if (!st || !p.alive || info.intro) return out; const m = M(), x = cpuCx(p), ox = cpuCx(o), carry = m.held() === p.id, theirs = m.held() === o.id, s = st.sack, solo = cpuSolo(), up = o.alive && !st.down[o.id];
+      S.back = Math.max(0, (S.back || 0) - dt); if (S.hold > 0) { S.hold -= dt; if (p.vy < 0) out.jump = true; }
+      if (!p.grounded) { if (p.vy < -470 && !(S.hold > 0)) { const c = m.car(x); S.aim = c ? Math.min(x + 70, c.x1 - 40) : null; } const a = S.aim; if (a !== null && a !== undefined) { const d = a - x - p.vx * 0.1; out.left = d < -5; out.right = d > 5; } else out.right = true; return out; }
+      if (!(S.hold > 0.26)) S.aim = null;
+      if (st.brake) return out;
+      // the horses
+      if (p.onMover && p.onMover.kind === 'horse') { if (st.t < 1.6 + p.id * 0.5) return out; if (p.onMover.x > 19.9 * T) leap(S, out, 23 * T); else out.right = true; return out; }
+      const b = m.beamIn(x), q = m.beamIn(x + 14); if ((b !== null && b < 0.26 && b > -0.1) || (q !== null && q < 0.2 && q > -0.1)) { out.down = true; return out; }
+      const w = st.weeds.find(w => w.x > x - 6 && w.x - x < 62 + Math.max(0, p.vx) * 0.22 && Math.abs(w.y - p.y) < 60); if (w && !(b !== null && b < 0.8)) { const e = edge(x, feet(p), 1, 130); leap(S, out, e !== null ? x + Math.min(0, e - 60) : x + 40); return out; }
+      const pot = x < 206 * T && m.potIn(x + 34); if (pot && pot.x > x + 12 && !(st.gang.length && st.gang.some(e => e.sack))) { const clear = !pot.on && pot.left > 0.55; if (!clear) { cpuSeek(out, p, pot.x - 48, 6); return out; } out.right = true; return out; }
 
-cpuBrain('heist', {
-  reset(S) { S.air = null; S.run = false; S.tossK = 0; S.waitT = 0; S.fetchT = 0; S.edgeT = 0; S.stillT = 0; },
-  think(S, p, o, dt, info) {
-    dt = dt || 1 / 120;
-    const st = info.mst, out = {};
-    if (!st || !st.cars || info.intro || G.introT > HEIST.introHold || st.state !== 'play') { S.air = null; return out; }
-    const P = st.pl[p.id], O = st.pl[o.id];
-    if (!p.alive || P.whoops) { S.air = null; S.run = false; return out; }
-    const me = heistBotMe(st, p), human = !info.partnerCpu, s = st.sack;
-    const carry = s.state === 'held' && s.who === p.id, oCarry = s.state === 'held' && s.who === o.id;
-    const oX = MODES.heist.tx(st, o), oOk = o.alive && !O.whoops;
-    S.oX = oOk ? oX : null;
-    // in the air: finish the jump we started (hold jump to the top, keep going until over the far roof)
-    if (!me.grounded) {
-      if (S.air) {
-        const a = S.air;
-        out.jump = me.vy < 0;
-        if (a.land != null && (a.dir > 0 ? me.cx < a.land : me.cx > a.land)) { out.left = a.dir < 0; out.right = a.dir > 0; }
-        else if (a.tx != null) heistBotSeek(out, st, p, a.tx, 4);
-      } else if (Math.abs(me.vx) > 20 && !MODES.heist.carAt(st, me.cx)) {
-        // (in the air over a gap with no plan, after a bonk or a late jump: keep going the way we were)
-        out.left = me.vx < 0; out.right = me.vx > 0; out.jump = me.vy < 0;
-      }
-      return out;
-    }
-    S.air = null;
-    // a toss being wound up: hold until the strength we want, then let go
-    if (P.charging) { out.act = P.chargeT < S.tossK * HEIST.chargeMax - 0.003; return out; }
-    // ducking: something low is about to pass over
-    const bm = heistBotBeam(st, me.cx);
-    if (bm.over || bm.eta < HEIST_BOT.duckAt) {
-      out.down = true;
-      if (human && oOk && !O.duck && bm.eta < 0.9) cpuSay(p, 'Duck!');
-      return out;
-    }
-    if (human && oOk && bm.eta < 1.2 && !O.duck) { const ob = heistBotBeam(st, oX); if (ob.eta < 0.6) cpuSay(p, 'Duck! Hold down!'); }
-    // a tumbleweed rolling at us: wait for it and hop it
-    const wd = heistBotWeed(st, me.cx);
-    if (wd !== null && wd < HEIST_BOT.weedNear) {
-      const lo = HEIST_BOT.weedLo, hi = carry ? HEIST_BOT.weedHi - 2 : HEIST_BOT.weedHi + 6;
-      if (wd <= hi && wd >= lo && bm.eta > 0.7) { out.jump = true; S.air = { dir: 0, land: null, tx: me.cx }; }
-      else if (Math.abs(me.vx) > 30) heistBotSeek(out, st, p, me.cx, 3);
-      return out;
-    }
-    // what to do
-    const g = MODES.heist.front(st);
-    if (s.state === 'fly') {
-      if (s.from === p.id) return out;
-      const lx = heistBotLanding(st, me.top + 10);
-      const car = MODES.heist.carAt(st, me.cx);
-      if (lx != null && car) heistBotSeek(out, st, p, clamp(lx, car.x0 + 13, car.x1 - 13), 3);
-      return out;
-    }
-    if (s.state === 'ret') return out;
-    if (s.state === 'roof') {
-      // the nearer one fetches it (a person gets a moment to go first); a sack I threw over a wide gap is the partner's
-      const iMay = MODES.heist.mayGrab(st, p), oMay = MODES.heist.mayGrab(st, o);
-      const mine = iMay && (!oMay || !oOk || Math.abs(s.x - me.cx) <= Math.abs(s.x - oX));
-      S.fetchT = (S.fetchT || 0) + dt;
-      if (mine || (iMay && human && S.fetchT > 2.5) || (iMay && !human && !oOk)) {
-        if (human && !mine) cpuSay(p, 'I’ll get the sack!');
-        const above = s.y < me.feet - 12;
-        heistBotGo(S, st, p, me, s.x, out, false, bm);
-        if (above && Math.abs(s.x - me.cx) < 26 && bm.eta > 0.7) { out.jump = true; S.air = { dir: 0, land: null, tx: s.x }; }
-        return out;
-      }
-      if (human) cpuSay(p, 'Grab the gold sack!');
-      // a sack I threw over a wide gap: go over to its side too (next to it, not onto it), so nobody is held back by the leash
-      if (!iMay) {
-        const side = me.cx < s.x ? -1 : 1, car = MODES.heist.carAt(st, s.x);
-        let tx = s.x + side * 50;
-        if (car) tx = clamp(tx, car.x0 + 16, car.x1 - 16);
-        if (Math.abs(tx - s.x) < 20) tx = s.x - side * 50;
-        heistBotGo(S, st, p, me, tx, out, false, bm);
-      }
-      return out;
-    }
-    S.fetchT = 0;
-    if (!g) {
-      // every wide gap is behind us: the flag car, or the engine cab and its brake
-      if (st.final && st.cab) {
-        const spot = st.cab.lever + (p.id === 0 ? -24 : 24);
-        const inCab = MODES.heist.inCab(st, p);
-        const there = heistBotGo(S, st, p, me, spot, out, carry, bm) || (inCab && Math.abs(me.cx - spot) < 20);
-        if (inCab && there) {
-          const oIn = MODES.heist.inCab(st, o);
-          out.left = out.right = false;
-          out.act = oIn && s.state === 'held';
-          if (human && !oIn) cpuSay(p, 'Come into the cab!');
-          else if (human && oIn && !o.input.act) cpuSay(p, 'Hold the brake with me!');
+      // ---------- Ringtail Rex
+      const R = st.rex; if (R && R.st !== 'gone') {
+        const rx = R.x + R.w / 2, d = Math.abs(rx - x), od = Math.abs(rx - ox), lo = R.x0 + 26, hi = R.x1 - 26, mean = st.gang.find(e => e.st === 'run' && Math.abs(e.x - x) < 120);
+        const on = R.st === 'dizzy' || R.sack; if (s.s === 'fly' && s.from >= 0 && s.from !== p.id) { cpuSeek(out, p, clamp(s.x + s.vx * 0.3, x - 30, x + 30), 6); return out; } if (on && !carry) { if (d < 74 && Math.abs(p.vx) < 400) leap(S, out, rx); else cpuSeek(out, p, rx + Math.sign(x - rx) * 58, 8); return out; }
+        if (carry) {
+          const a = m.aim(p), danger = R.st === 'wind' || R.st === 'dash' || d < 150; if (a && up && od > 78 && d + od > 210 && d / (d + od) > (danger ? 0.24 : 0.33) && d / (d + od) < 0.68 && (danger || d < 215) && (rx - x) * (rx - ox) < 0 && ['walk', 'wind', 'dash'].includes(R.st) && o.stun <= 0) { if (cpuFor(S, 'thr', true, dt) > 0.1) out.act = 'tap'; return out; } cpuFor(S, 'thr', false, dt);
+          if (mean && a && od > 100 && Math.abs(mean.x - x) < 60) { out.act = 'tap'; return out; }
+          if (['roar', 'drop', 'hurt', 'dizzy'].includes(R.st)) { cpuSeek(out, p, clamp((x < rx ? rx > lo + 150 : rx > hi - 150) ? rx - 230 : rx + 230, lo, hi), 12); return out; }
+          const away = Math.sign(x - rx) || -1; cpuSeek(out, p, clamp(x + away * 80, lo, hi), 10); if (x < lo + 20 && d < 60 || x > hi - 20 && d < 60) out.jump = 'tap'; return out;
         }
-        return out;
+        if (s.s === 'lie' || s.s === 'fly') { if (s.s === 'lie' ? (Math.abs(s.x - x) < Math.abs(s.x - ox) || !up) : s.from !== p.id) { cpuSeek(out, p, s.s === 'lie' ? s.x : x, 4); return out; } }
+        if (mean && Math.abs(mean.x - x) < 70 && !carry) { leap(S, out, mean.x + 10); return out; }
+        // on his far side, a throw away from the friend
+        const side = ox < rx ? 1 : -1; let t = clamp(rx + side * 165, lo, hi); if (Math.abs(t - ox) > 410) t = ox + side * 400; if ((x - rx) * side < 0 && d < 90) { leap(S, out, rx + side * 70); return out; } cpuSeek(out, p, clamp(t, lo, hi), 14); return out;
       }
-      if (st.goal) {
-        const spot = st.goal.x0 + (st.goal.x1 - st.goal.x0) * (p.id === 0 ? 0.36 : 0.64);
-        const there = heistBotGo(S, st, p, me, spot, out, carry, bm);
-        if (there && human && oX < st.goal.x0) cpuSay(p, 'Come to the flag car!');
+      if (st.part >= 6) { // on to the brake
+        if (st.rex && st.rex.st === 'gone') { const lane = 360 * T + (p.id ? 20 : -20); if (m.inCab(p)) { cpuSeek(out, p, lane, 8); if (Math.abs(x - lane) < 26) out.act = true; if (solo && cpuFor(S, 'wait', !up || !m.inCab(o), dt) > 3) cpuSay(p, 'Help me pull!'); return out; } if (s.s === 'lie' && !carry && !theirs && Math.abs(s.x - x) < Math.abs(s.x - ox)) { go(S, p, s.x, out, false); return out; } go(S, p, lane, out, carry); return out; }
       }
-      return out;
-    }
-    if (carry) {
-      const oReady = oOk && oX > g.x1 + 4 && (o.grounded || !!MODES.heist.carAt(st, oX));   // (a partner hopping about on the far roof counts)
-      const edge = g.x0 - 13;
-      if (!oReady) {
-        S.edgeT = 0;
-        heistBotGo(S, st, p, me, g.x0 - 46, out, true, bm);
-        if (human && g.x0 - me.cx < 120 && oX < g.x0) cpuSay(p, 'Jump over, I’ll toss it!', 2.2);
-        return out;
+
+      // ---------- raccoons
+      const foes = st.gang.filter(e => ['run', 'climb'].includes(e.st) && Math.abs(e.x + 10 - x) < (e.sack ? 700 : 240) && Math.abs(e.y - p.y) < 90 && !(e.sack === false && e.x > x + 200)), thief = foes.find(e => e.sack), foe = thief || foes.sort((a, c) => Math.abs(a.x - x) - Math.abs(c.x - x))[0];
+      if (foe && !(b !== null && b < 0.8)) {
+        const fx = foe.x + 10 + foe.vx * 0.22, d = fx - x;
+        if (carry && Math.abs(d) < 92) { const a = m.aim(p); if (a && up && Math.abs(ox - fx) > 40 && Math.abs(ox - x) > 60) { out.act = 'tap'; return out; } if (Math.abs(d) < 52) { leap(S, out, fx); return out; } cpuSeek(out, p, x - Math.sign(d) * 40, 6); return out; }
+        const same = m.car(x) && m.car(foe.x + 10) === m.car(x); if (!carry && (same || foe.sack)) { if (Math.abs(d) < 66) { leap(S, out, fx); return out; } go(S, p, fx, out, false); return out; }
       }
-      if (Math.abs(me.cx - edge) > 6 || Math.abs(me.vx) > 30) { heistBotGo(S, st, p, me, edge, out, true, bm); return out; }
-      if (me.face !== 1) { out.right = true; return out; }
-      S.edgeT += dt;
-      // a short beat so a person sees it coming; never into a beam
-      if (S.edgeT < (human ? 0.5 : 0.15) || bm.eta < 1.0) return out;
-      S.tossK = heistBotTossK(st, p, me, oX);
-      out.act = 'tap';
-      S.edgeT = 0;
-      return out;
-    }
-    // free: cross the gap first, then stand ready to catch
-    if (me.cx < g.x0 + 6) {
-      heistBotGo(S, st, p, me, g.x1 + 44, out, false, bm);
-      if (human && oCarry && oX < g.x0 - 280 && g.x0 - me.cx < 160) cpuSay(p, 'Bring the sack this way!');
-      if (human && !oCarry && oX > g.x1 && s.state === 'held') cpuSay(p, 'My turn to jump!');
-      return out;
-    }
-    const spot = g.x1 + 40;
-    heistBotGo(S, st, p, me, spot, out, false, bm);
-    if (Math.abs(me.cx - spot) < 8 && me.face !== -1 && Math.abs(me.vx) < 20) out.left = true;   // (face the thrower)
-    if (human && oCarry) {
-      if (g.x0 - oX < 70) cpuSay(p, 'Toss it to me!', 2.2);
-      else if (g.x0 - oX > 200) cpuSay(p, 'Bring the sack to the edge!', 2.2);
-    }
-    if (human && !oCarry && s.state === 'held' && oX < g.x0) cpuSay(p, 'Your turn: jump across!', 2.2);
-    return out;
-  },
-});
+      // ---------- a sack that nobody has
+      if (s.s === 'hang' || s.s === 'lie') { const mine = s.s === 'hang' ? p.id === (solo ? cpuHuman() === 0 ? 1 : 0 : 0) || cpuFor(S, 'hang', true, dt) > 5 : Math.abs(s.x - x) <= Math.abs(s.x - ox) || !up || cpuFor(S, 'lie', true, dt) > 2.5; if (mine) { if (s.s === 'lie' && s.y < feet(p) - 40 && Math.abs(s.x - x) < 26) leap(S, out, s.x); else go(S, p, s.x, out, false, 5); return out; } if (s.s === 'hang') { go(S, p, 27.4 * T, out, false, 8); return out; } } else { cpuFor(S, 'lie', false, dt); }
+      if (s.s === 'fly' && s.from >= 0 && s.from !== p.id) { const F = 0.3; cpuSeek(out, p, clamp(s.x + s.vx * F, x - 30, x + 30), 6); return out; }
+
+      // ---------- the button only free hands reach
+      if (x > 200 * T && x < 219 * T && !G.level.sw.Z.on) { if (carry) { go(S, p, 210.5 * T, out, true, 8); return out; } if (feet(p) < 20 * T + 4) { cpuSeek(out, p, (TH.button + 0.5) * T, 5); return out; } if (x > 212.4 * T && x < 213.8 * T && Math.abs(p.vx) < 60) { leap(S, out, 215.2 * T); return out; } if (x >= 213.8 * T) { cpuSeek(out, p, 213 * T, 6); return out; } go(S, p, 213 * T, out, false, 6); return out; }
+      // ---------- the giraffe: step on her head, ride up, off at the top
+      if (p.onMover && p.onMover.kind === 'neck') { const h = st.head, mid = h.x + h.w / 2 + (p.id ? 15 : -15); if (h.y < 13 * T - 4) { out.right = true; if (x > h.x + h.w - 12) leap(S, out, 158.4 * T); } else cpuSeek(out, p, mid, 6); return out; }
+      if (x > 148.6 * T && x < 157 * T && feet(p) > 15 * T && !(b !== null && b < 0.8)) { const h = st.head; if (h.y < st.top - 40) { cpuSeek(out, p, h.x - 34, 6); return out; } if (x < h.x + 4) { if (x > h.x - 40) leap(S, out, h.x + 40); else out.right = true; } else if (x > h.x + h.w - 4) { if (x < h.x + h.w + 40) leap(S, out, h.x + 40); else out.left = true; } else leap(S, out, x); return out; }
+      // ---------- all aboard the flat car
+      if (x > 238 * T && x < 250.4 * T && (!st.cut.s || st.cut.s === 'wait')) { cpuSeek(out, p, (carry ? 246 : 248) * T, 8); return out; }
+
+      // ---------- the run
+      const g = m.wide(x), chase = st.front > 0;
+      if (g && x < g.x1) {
+        if (carry) { const over = up && ox > g.x1 - 6 && o.grounded; if (g.x0 - x < 330) { if (over && x > g.x0 - 250 && m.aim(p) && !(st.beams.length && b !== null && b < 0.35)) { if (cpuFor(S, 'thr', true, dt) > 0.12) out.act = 'tap'; return out; } cpuFor(S, 'thr', false, dt); go(S, p, g.x0 - 34, out, true, 8); if (solo && cpuFor(S, 'yours', !over && x > g.x0 - 60, dt) > 2.4) cpuSay(p, 'You jump first!'); return out; } }
+        else if (s.s !== 'ret' && !theirs && g.x0 - x < 200 && s.s === 'fly' && s.from === p.id) { cpuSeek(out, p, x, 5); return out; }
+      }
+      if (!carry && theirs) { // free: ahead of the friend, but in reach. Past a wide gap: wait for the sack there
+        const h = m.wide(ox); if (h && x > h.x1 - 4 && ox < h.x1) { cpuSeek(out, p, h.x1 + 50, 8); if (solo && cpuFor(S, 'toss', ox > h.x0 - 130, dt) > 2.6) cpuSay(p, 'Toss it here!'); return out; }
+        const ahead = x - ox, lim = h && h.x0 - ox < 260 ? 900 : 190; if (ahead > lim && !chase) { cpuSeek(out, p, x, 6); return out; }
+      } else if (carry && x - ox > 210 && !chase && up) { cpuSeek(out, p, x, 6); return out; } else if (carry && !up && !chase) { cpuSeek(out, p, x, 6); return out; }
+      go(S, p, x + 160, out, carry); return out;
+    },
+  });
+})();

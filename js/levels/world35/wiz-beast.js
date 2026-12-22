@@ -317,7 +317,7 @@ function wizBeastHints(st) {
     else if (R.why === 'charge') wizHint(st, ph.rider, 'Charge! ' + wizKey(ph.rider, 'act'), { cpu: 'Hup! Hup!', life: 1.2 });
   }
   if (!st.hints[ph.feeder]) {
-    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! Make it sneeze at the gate! ' + wizKey(ph.feeder, 'act'), { cpu: 'Pepper time!', life: 1.4 });
+    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! A sneeze! ' + wizKey(ph.feeder, 'act'), { cpu: 'Pepper time!', life: 1.4 });
     else if (ph.hunger < 40 && Fd.why === 'toss') wizHint(st, ph.feeder, 'It\'s hungry! Toss the snack: ' + wizKey(ph.feeder, 'act'), { cpu: 'Snack time!', life: 1.4 });
     else if (Fd.why === 'pet' && ph.static > 80) wizHint(st, ph.feeder, 'Too much static! Pet the tail: hold ' + wizKey(ph.feeder, 'down'), { cpu: 'Petting the tail!', life: 1.4 });
   }

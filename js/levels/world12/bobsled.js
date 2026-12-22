@@ -208,6 +208,7 @@ const sldDeco = T => { // built once: lists of what stands at every 4 m, and how
 
 /* ---------- small pictures, each also in four steps of haze ---------- */
 const SLDpics = new Map();
+KEPT.push(SLDpics);
 const sldPic = (key, w, h, paint, fog, fc) => { // w, h in px of the painting; origin: middle of its foot
   const K = key + (fog ? '|' + fog + fc : ''); let cv = SLDpics.get(K); if (cv) return cv; if (fog) { const b = sldPic(key, w, h, paint), c2 = document.createElement('canvas'); c2.width = b.width; c2.height = b.height; const c = c2.getContext('2d'); c.drawImage(b, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = fog * 0.2; c.fillStyle = fc; c.fillRect(0, 0, c2.width, c2.height); cv = c2; }
   else { cv = document.createElement('canvas'); cv.width = Math.ceil(w * 1.5); cv.height = Math.ceil(h * 1.5); const c = cv.getContext('2d'); c.scale(1.5, 1.5); c.translate(w / 2, h); paint(c); } if (SLDpics.size > 420) SLDpics.clear(); SLDpics.set(K, cv); return cv;

@@ -73,6 +73,7 @@ const RIK = (() => {
   const sky = k => keep('s' + k, () => { const cv = document.createElement('canvas'); cv.width = SW * 1.25; cv.height = SH * 1.25; const c = cv.getContext('2d'); c.scale(1.25, 1.25); SKIES[PLACES[k].key](c); return cv; });
   let left = null;
   const step = () => { if (!left) { left = []; PLACES.forEach((P, k) => { left.push(() => sky(k), () => road(k)); if (P.wall) { const h = P.fh || FH; for (let s = 0; s < P.wall; s++) left.push(() => { const id = 'w' + k + (P.wall > 1 ? s : 0); keep(id, () => STREET.tex(FL, h + (P.fh ? 14 : 0), P.fh ? 1 : 1.05, c => { if (P.fh) c.translate(0, 14); WALLS[P.key](s)(c); })); }); } }); } if (!left.length) return true; left.shift()(); return false; };
+  KEPT.push(() => { for (const k in kept) delete kept[k]; left = null; });
   return { PLACES, road, wall, sky, step, SW, SH, HZ, umbrella, cloth, awning, face, pic: {} };
 })();
 
