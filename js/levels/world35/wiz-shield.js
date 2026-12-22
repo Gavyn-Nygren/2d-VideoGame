@@ -206,7 +206,7 @@ function wizShStep(st, dt) {
     if (p.x < st.cam.x) p.x = st.cam.x; else if (p.x > st.cam.x + W - p.w) p.x = st.cam.x + W - p.w;
   }
   if (!wizShWon(ph)) { if (ph.gal === 1) wizShDragon(st, dt); else if (ph.gal === 2) wizShAlley(st, dt); if (ph.gal === 3) wizShCaptain(st, dt); else wizShArmors(st, dt); } else for (const a of ph.armors) a.fall = Math.min(1, a.fall + dt * 3 * (a.down ? 1 : 0));
-  wizShShots(st, dt);
+  wizShTumble(ph, dt); wizShShots(st, dt);
   // the way on
   if (wizShWon(ph) && !ph.done && ps.every(p => wizShCx(p) > ph.gates[ph.gal].x1 + (ph.gal === 3 ? 90 : 60))) {
     if (ph.gal === 3) { ph.done = true; wizPhaseDone(st, { say: 'Not a scratch on either of you. The Shield Charm is yours!' }); } else wizShHall(st, ph.gal + 1);
@@ -266,13 +266,21 @@ function wizShRow(ph, n) {
   const v = ph.alley; v.row = n; v.knights = v.knights.filter(k => k.down && k.t < 3);
   for (let i = 0; i < WIZSH.rows[n]; i++) v.knights.push({ x: v.x - 60 + i * 34 + (i % 2) * 8, y: 0, down: false, t: i * 0.07, vx: 0, vy: 0, rot: 0, poke: 0.4, stop: 0, i });
 }
+// the ones who were hit fly, bounce and lie down (also after the hall is won)
+function wizShTumble(ph, dt) {
+  for (const k of ph.alley.knights) {
+    if (!k.down) continue;
+    k.t += dt; k.vy += 1500 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.vr * dt; 
+    if (k.y > 0 && k.vy > 0) { k.y = 0; k.vy *= -0.4; k.vx *= 0.6; k.vr *= 0.5; if (Math.abs(k.vy) < 60) { k.vy = 0; k.vx = 0; k.vr = 0; k.rot = Math.round((k.rot - 1.571) / 3.1416) * 3.1416 + 1.571; } }
+  }
+}
 function wizShAlley(st, dt) {
   const ph = st.ph, K = WIZSH, v = ph.alley, ps = G.players, c = wizShC(ph), F = K.floor, front = Math.max(...ps.map(wizShCx));
   v.flash = Math.max(0, v.flash - dt); v.kick = Math.max(0, v.kick - dt * 3);
   if (v.row < 0) { if (front > ph.base + 200) { wizShRow(ph, 0); Sfx.play('wizShMarch'); } return; }
   for (const k of v.knights) {
+    if (k.down) continue;
     k.t += dt;
-    if (k.down) { k.vy += 1500 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.vr * dt; if (k.y > 0 && k.vy > 0) { k.y = 0; k.vy *= -0.4; k.vx *= 0.6; k.vr *= 0.5; if (Math.abs(k.vy) < 60) { k.vy = 0; k.vx = 0; k.vr = 0; k.rot = Math.round((k.rot - 1.571) / 3.1416) * 3.1416 + 1.571; } } continue; }
     k.stop = Math.max(0, k.stop - dt); k.duck = Math.max(0, (k.duck || 0) - dt);
     const hitB = ph.on && k.x - c.x < K.r + 12 && k.x > c.x, p = ps.find(q => Math.abs(k.x - 16 - wizShCx(q)) < 18), ahead = v.knights.some(q => !q.down && q !== k && q.x < k.x && k.x - q.x < 26);
     if (hitB) { if ((k.poke -= dt) <= 0) { k.poke = K.knight.poke; k.jab = 0.25; wizShCost(st, K.knight.hurt); Sfx.play('wizShBlock'); } }
