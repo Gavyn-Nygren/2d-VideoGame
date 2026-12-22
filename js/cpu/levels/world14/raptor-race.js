@@ -1,267 +1,74 @@
-/* Pip & Bo - Computer partner brain for 14-4 Raptor Race (mode 'raptor'). */
+/* Pip & Bo - Computer brain for 14-4 Raptor Race (mode 'raptor').
+   It rides like a person with the keys: a few times a second it imagines a handful of things it could do next (run on, duck, hop now
+   or in a moment, a long hop with a glide, a dive), follows each one second into the course it can see, and takes the one that gets
+   farthest without a bump, with the most eggs and berries on the way. Dashes go into the rival, through something it can't clear, or
+   into the last stretch. It never reads the other player's keys. Easy looks less often, overlooks things and saves its eggs. */
 'use strict';
 
 (() => {
-  /* The computer is the other racer. It rides like a person with the keys: ▶ to run fast, ◀ to slow down, jump to hop,
-     ▼ to duck, and the action to dash with a speed egg. A few times a second (its reaction time) it looks at what is on
-     the screen ahead of its raptor and makes a plan:
-       hops       logs, rocks, compies, puddles and treetop gaps: where to take off so the hop clears it (it works the hop
-                  out from its speed and any low ceiling, like a person who has hopped a few logs); a floating egg it
-                  wants is a hop target too
-       ducks      low branches, vines and roots: hold ▼ from just before until just after
-       forks      which path to take (Hard and most Normal: the quickest one counting mud, eggs and its own egg; Easy
-                  mostly keeps to the trail or picks one at random), then jumps or holds ▼ by the sign
-       timing     trike herds and geysers: it works out whether it would arrive while the way is blocked and runs slow
-                  (or fast) to slip past (Hard always, Normal often, Easy hardly ever: it just gets "Boop!"ed and waits)
-       the dash   Hard dashes at once unless it is saving the egg for mud just ahead or the way is about to be blocked,
-                  and always frees its paws before the next egg; Normal after a short wait; Easy whenever it remembers
-     What it reads: the course's obstacles, gaps, eggs, mud, forks, and the herds' and geysers' fixed timings, only as far
-     ahead as the screen shows. It never reads the other player's keys. Each obstacle gets one look: Easy misses about a
-     quarter of them and its take-off spot is off by up to about 50 px; Hard sees them all and is off by a few px. Easy
-     holds ▶ less than half the time, Normal about three quarters, Hard all the time. */
   const SK = {
-    easy: { react: 0.42, see: 0.7, err: 52, duckErr: 44, fastP: 0.4, egg: 0.5, dashMin: 2, dashMax: 5.5, fork: 0, time: 0.2, wander: 0.06 },
-    normal: { react: 0.24, see: 0.9, err: 24, duckErr: 18, fastP: 0.74, egg: 0.85, dashMin: 0.5, dashMax: 2.2, fork: 0.65, time: 0.6, wander: 0.02 },
-    hard: { react: 0.1, see: 1, err: 5, duckErr: 3, fastP: 1, egg: 1, dashMin: 0, dashMax: 0.25, fork: 1, time: 1, wander: 0 },
+    easy: { react: 0.26, miss: 0.3, fast: 0.35, look: 0.8, late: 0.16, dash: 0.25, dive: 0, road: 2 },
+    normal: { react: 0.14, miss: 0.1, fast: 0.75, look: 1, late: 0.07, dash: 0.6, dive: 0.4, road: 8 },
+    hard: { react: 0.07, miss: 0.01, fast: 1, look: 1.15, late: 0, dash: 1, dive: 1, road: 12 },
   };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
-  const T = () => MODES.raptor.test;
-  const JUMPS = { log: 1, rock: 1, compy: 1, puddle: 1 }, DUCKS = { branch: 1, vine: 1, root: 1 };
+  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), DT = 1 / 30;
 
-  // a full hop from the ground on this lane at x: when the feet first get above height oh, when they drop back under it,
-  // and when they land (seconds), with the low ceiling there (the branch walk over the bridge, the bridge over the creek)
-  function hopTimes(c, lane, x, oh) {
-    const P = T().RAPTOR, ceil = T().ceilAt(c, lane, x), maxH = ceil < -1e8 ? 1e9 : P.laneY[lane] - (ceil + P.bodyH);
-    let h = 0, vy = P.jumpV, t = 0, up = null, down = null;
-    const dt = 1 / 120;
-    while (t < 1.4) {
-      t += dt; vy -= P.g * dt; h += vy * dt;
-      if (h > maxH) { h = maxH; if (vy > 0) vy = 0; }
-      if (up == null && h >= oh) up = t;
-      if (up != null && down == null && h < oh && vy < 0) down = t;
-      if (h <= 0 && vy < 0) break;
-    }
-    return { up: up == null ? t : up, down: down == null ? t : down, land: t, maxH: Math.min(maxH, P.jumpV * P.jumpV / (2 * P.g)) };
-  }
-  // the foot x to take off from to clear [a, b] (the span the feet must stay above oh) at speed v; null if it can't be done
-  // (v is the speed in the air: a raptor's own hop drifts at airMul of its running speed)
-  function takeoffFor(c, lane, a, b, oh, v) {
-    const ht = hopTimes(c, lane, (a + b) / 2, oh);
-    if (ht.maxH < oh) return null;
-    const lo = b - v * ht.down, hi = a - v * ht.up; // take off after lo and before hi
-    return { x: (lo + hi) / 2, lo, hi };
-  }
-  // a rough time cost of a fork's path for a raptor running at v holding `hand` eggs (lower is better)
-  function laneCost(st, f, lane, v, hand, sk, id) {
-    const P = T().RAPTOR, c = st.c, L = f.x1 - f.x0;
-    let t = L / (v * (lane === 0 ? P.highMul : 1));
-    const dashV = P.dashAdd * P.dashT / v, ev = [];
-    for (const e of c.eggs) if (e.lane === lane && !e.got[id] && e.x > f.x0 && e.x < f.x1) ev.push({ x: e.x, k: 'egg' });
-    for (const m of c.muds) if (m.lane === lane && m.x0 > f.x0 && m.x0 < f.x1) ev.push({ x: m.x0, k: 'mud', len: m.x1 - m.x0 });
-    ev.sort((a, b) => a.x - b.x);
-    for (const e of ev) {
-      if (e.k === 'egg') { if (hand) { t -= dashV; } else hand = 1; } // (holding one: dash it first, then pick this one up)
+  // follow one plan: { wait, jump: seconds held (0 = no jump), duck: seconds, dive: true }. Returns a score
+  function follow(S, st, me, sk, P) {
+    const M = MODES.raptor, R = RAPT, c = st.c; let x = me.x, y = me.y, vy = me.vy, on = me.on, gl = me.glide, t = 0, sc = 0, base = me.base, burst = me.burst + (me.dash > 0 ? 200 : 0), held = on ? 0 : P.jump, jumped = !on, coy = me.coy, low = false, cut = !on && me.cut; const seen = new Set();
+    while (t < sk.look) {
+      t += DT; low = !!on && P.duck > t; const v = Math.max(200, on && on.k === 'trike' ? Math.max(on.v, base) : base + burst + me.hill * Math.exp(-t * 2)); base += clamp((low ? 262 : R.fast) - base, -R.dec * DT, R.acc * DT); burst *= 0.97; const px = x; x += v * DT;
+      if (P.jump && !jumped && t > P.wait && (on || coy > 0)) { vy = -R.jump; on = null; jumped = true; held = P.jump; gl = R.glideT; }
+      if (on) { const yy = M.yOf(st, on, x); if (yy === null) { vy = on.k === 'kick' ? -790 : 0; if (on.k === 'kick') { burst += 190; held = 0.5; jumped = true; } on = null; gl = R.glideT; } else { y = yy; for (const p of c.plats) if (p !== on && p.ramp && p.x0 >= px - 1 && p.x0 < x && !low) { const q = p.at(x); if (q !== null && Math.abs(q - y) < 44) { on = p; y = q; } } if (on !== 'g') { const g = c.g(x); if (g < y - 2) { on = 'g'; y = g; } } } }
       else {
-        const slow = 1 / (v * P.mudMul) - 1 / v;
-        if (hand) { const cover = (v + P.dashAdd) * P.dashT; t += Math.max(0, e.len - cover) * slow; t -= dashV * 0.4; hand = 0; }
-        else t += e.len * slow;
+        held -= DT; const h = held > 0; if (!h && vy < -200 && jumped && !P.free && !cut) { vy *= R.cut; cut = true; } const fl = h && vy > 0 && gl > 0; if (fl) gl -= DT; vy = Math.min(vy + (R.g + (P.dive ? R.dive : 0)) * DT, fl ? R.glide : P.dive ? 1050 : 820); const y0 = y, y1 = y + vy * DT; let b = null;
+        if (vy > -30) for (const [s, yy] of M.roads(st, x)) { const w = M.yOf(st, s, px), q = w === null ? yy : w; if (y0 <= q + 9 && y1 >= yy - 1 && (!b || yy < b[1])) b = [s, yy]; } y = y1;
+        if (b) { on = b[0]; y = b[1]; if (P.dive && vy > 420) { const a = (M.yOf(st, on, x + 9) || y) - (M.yOf(st, on, x - 9) || y); sc += a > 2.6 ? 9 : vy > 640 ? -6 : 0; } vy = 0; if (P.once) P = { wait: 9, jump: 0, duck: 0 }; }
+        else { const q = c.gapAt(x); if (q && y > R.B + 120 || !q && y > c.land.y(x) + 24) return sc + t * 100 - 90; }
       }
-    }
-    if (hand) t -= dashV * 0.5; // an egg carried out of the fork is still worth something
-    // a little risk for the jumpy paths (a slow rider stumbles more)
-    const nHops = (lane === 0 ? c.gaps.filter(g => g.x > f.x0 && g.x < f.x1).length * 1.4 : 0) + c.obs.filter(o => o.lane === lane && o.x > f.x0 && o.x < f.x1 && (JUMPS[o.k] || DUCKS[o.k])).length;
-    t += nHops * (1 - sk.see * 0.95) * 0.7;
-    return t;
-  }
-  // will the way at [a, b] be blocked (a trike on the trail, a geyser blowing) while we cross it, arriving in tA seconds?
-  function blockedAt(st, thing, tA, tC) {
-    const t0 = st.t + tA;
-    for (let s = 0; s <= tC; s += 0.04) {
-      if (thing.kind === 'herd' ? T().herdBlocks(thing.o, t0 + s) : T().geyserState(thing.o, t0 + s).s === 'blow') return true;
-    }
-    return false;
-  }
-
-  function plan(S, me, st, sk, info) {
-    const P = T().RAPTOR, c = st.c, hard = info.skill >= 0.9;
-    const v = Math.max(150, me.v), look = Math.min(640, st.cam.x + W - me.x + 20);
-    // how fast it will drift through a hop of its own (P.airMul of its running speed; a dash's push isn't slowed)
-    const vAir = me.air && me.hopAir ? v : me.dashT > 0 ? v - (v - me.dashAdd) * (1 - P.airMul) : v * P.airMul;
-    const seen = o => { if (!S.dec.has(o)) S.dec.set(o, { see: Math.random() < sk.see, err: (Math.random() * 2 - 1) * sk.err, derr: (Math.random() * 2 - 1) * sk.duckErr, want: Math.random() < sk.egg, smart: Math.random() < sk.time }); return S.dec.get(o); };
-    // which lane we'll be on (a fork pick ahead counts)
-    let lane = me.trans ? me.trans.lane : me.lane;
-    // a. the fork ahead: pick a path once
-    S.fork = null;
-    for (const f of c.forks) {
-      if (f.x0 < me.x - 10 || f.x0 > me.x + look + 200) continue;
-      if (S.picks[f.i] == null) {
-        if (Math.random() < sk.fork) {
-          const hand = me.egg ? 1 : 0, cs = [0, 1, 2].map(l => laneCost(st, f, l, hard ? P.fast : v, hand, sk, me.id) + (hard ? 0 : (Math.random() - 0.5) * 0.5));
-          S.picks[f.i] = cs.indexOf(Math.min(...cs));
-        } else S.picks[f.i] = Math.random() < 0.5 ? 1 : Math.random() < 0.5 ? 0 : 2;
+      const top = y - (low ? R.low : R.tall);
+      if (!(me.inv > t)) {
+        for (const o of c.obs) { if (o.x > x + 80) break; if (o.dead || o.x < x - 70 || S.miss.get(o)) continue; const ox = o.k === 'compy' ? o.x - 70 * t : o.x, gy = o.k === 'compy' ? o.y || c.land.y(o.x) : M.under(st, o); if (Math.abs(ox - x - 8) < o.w / 2 + (o.k === 'compy' ? 18 : 17) && y > gy - o.h + 5 && top < gy) return sc + t * 100 - (o.k === 'compy' ? 10 : 40); }
+        for (const b of c.bars) { if (b.x0 > x + 60) break; if (b.dead || b.x1 < x - 60 || S.miss.get(b)) continue; const gy = M.under(st, { x: (b.x0 + b.x1) / 2, up: b.up }), y1 = gy - b.h; if (x + 24 > b.x0 && x - 14 < b.x1 && top < y1 + 2 && y > y1 - 120 && y < gy + 40) return sc + t * 100 - 40; }
+        for (const w of c.vents) if (Math.abs(w.x - x) < 34 && !S.miss.get(w)) { const u = (st.t + t + w.ph) % w.per > w.per - 0.9, gy = c.land.y(w.x); if (u && w.kind === 'fire' && y > gy - 154) return sc + t * 100 - 40; if (u && w.kind !== 'fire' && y > gy - 40 && vy > -300) { vy = -960; on = null; held = 0.5; jumped = true; gl = R.glideT; sc += sk.road; } }
+        for (const b of st.balls) if (!S.miss.get(b)) { const bx = b.x + b.v * t, by = c.land.y(bx) - b.r; if (Math.hypot(bx - x, by - y + (low ? 18 : 34)) < b.r + 28) return sc + t * 100 - 40; }
+        for (const f of c.falls) if (f.t >= 0 && !f.done && Math.abs(f.t + t - 1.15) < 0.05 && Math.abs(f.x - x) < 66 && y > f.gy - 96) return sc + t * 100 - 40;
+        for (const f of c.ices) if (f.t >= 0 && !f.done && f.t + t > 0.55 && f.t + t < 0.86 && Math.abs(f.x - x) < 34 && Math.abs(f.gy - y) < 90) return sc + t * 100 - 30;
       }
-      S.fork = { f, lane: S.picks[f.i] };
-      break;
+      for (const s of c.springs) if (Math.abs(s.x - x) < 24 && vy >= 0 && !low && Math.abs(y - c.land.y(s.x)) < 20 && !seen.has(s)) { seen.add(s); vy = -s.v; on = null; held = 0.9; jumped = true; gl = R.glideT; sc += sk.road; }
+      for (const p of c.plats) if (p.k === 'mammoth' && on === 'g' && p.toss > 1.2 && Math.abs(x - p.x + 150 * p.s) < 20 && !low) { vy = -860; on = null; held = 0.9; jumped = true; gl = R.glideT; sc += sk.road; }
+      const my = y - (low ? 26 : 44); for (const e of c.eggs) { if (e.x > x + 40) break; if (!e.got[me.id] && Math.abs(e.x - x) < 30 && Math.abs(e.y - my) < 46 && !seen.has(e)) { seen.add(e); sc += me.eggs < R.dashMax ? 16 : 3; } } for (const b of c.ber) { if (b.x > x + 40) break; if (!b.got[me.id] && Math.abs(b.x - x) < 22 && Math.abs(b.y - my) < 42 && !seen.has(b)) { seen.add(b); sc += 1.4; } }
     }
-    // b. the next thing to hop over or duck under on our lane
-    S.jump = null; S.duck = null;
-    const ferns = c.obs.filter(o => o.k === 'fern' && o.lane === lane && o.x > me.x);
-    for (const o of c.obs) {
-      if (o.lane !== lane || o.x + o.w < me.x - 20) continue;
-      if (o.x > me.x + look) break;
-      const d = seen(o);
-      if (JUMPS[o.k]) {
-        if (o.gone || o.hit[me.id] || o.passed[me.id] || !d.see) continue;
-        if (o.k === 'compy' && o.hop > 0) continue;
-        // a fern before it will boing us over it
-        if (ferns.some(fn => fn.x < o.x && o.x - fn.x < 420 && !c.obs.some(b => b.k === 'branch' && Math.abs(b.x - fn.x) < 30))) continue;
-        let a = o.x - 22, b = o.x + o.w + 16, oh = o.h + 2;
-        if (o.k === 'compy') { const tA = Math.max(0, (o.x - me.x) / v), cx = T().compyX(o, st.t + tA); a = cx - 13 - 22; b = cx + 13 + 16; }
-        if (o.k === 'puddle') { a = o.x + 4; b = o.x + o.w - 4; oh = 1; }
-        if (S.jump == null || a < S.jump.a) { const to = takeoffFor(c, lane, a, b, oh, vAir); if (to) S.jump = { a, x: to.x + d.err * (o.k === 'puddle' ? 0.4 : 1), lo: to.lo, k: o.k, o }; }
-      } else if (DUCKS[o.k]) {
-        if (o.hit[me.id] || o.passed[me.id] || !d.see) continue;
-        if (S.duck == null) S.duck = { a: o.x - 30 - v * 0.12 + d.derr, b: o.x + o.w + 20, o };
-      }
-    }
-    // treetop gaps
-    if (lane === 0) for (const g of c.gaps) {
-      if (g.x + g.w < me.x || g.x > me.x + look) continue;
-      const d = seen(g); if (!d.see) continue;
-      const ht = hopTimes(c, 0, g.x, 1), mid = g.x + g.w / 2, x0 = mid - vAir * ht.land / 2 + 6;
-      if (S.jump == null || g.x - 4 < S.jump.a) S.jump = { a: g.x - 4, x: Math.min(x0 + d.err * 0.7, g.x + 4), lo: g.x + g.w + 6 - vAir * ht.land, k: 'gap', o: g };
-      break;
-    }
-    // a floating egg we want (and our paws are free): hop for it
-    if (!me.egg) for (const e of c.eggs) {
-      if (e.got[me.id] || e.lane !== lane || e.h < 40 || e.x < me.x + 20 || e.x > me.x + look) continue;
-      const d = seen(e); if (!d.want) continue;
-      const ht = hopTimes(c, lane, e.x, 1), apex = ht.land / 2, x0 = e.x - 6 - vAir * apex * 0.8;
-      if (S.jump == null || x0 < S.jump.x - 40) S.jump = { a: e.x - 30, x: x0 + d.err * 0.5, lo: x0 - 40, k: 'egg', o: e };
-      break;
-    }
-    // c. herds and geysers ahead on our lane: will we arrive while it's blocked? then run slow (or fast) to slip past
-    S.speed = null;
-    const things = [];
-    for (const h of c.herds) if (lane === 1 && h.x1 > me.x - 10 && h.x0 < me.x + look) things.push({ kind: 'herd', o: h, a: h.x0 - 24, b: h.x1 + 20 });
-    for (const o of c.obs) if (o.k === 'geyser' && o.lane === lane && o.x + o.w > me.x - 10 && o.x < me.x + look) things.push({ kind: 'geyser', o, a: o.x - 22, b: o.x + o.w + 16 });
-    for (const th of things) {
-      const d = seen(th.o); if (!d.smart) continue;
-      const options = [[P.fast, 'fast'], [P.cruise, 'cruise'], [P.slow, 'slow']];
-      if (me.egg && hard) options.unshift([P.fast + P.dashAdd * 0.85, 'dash']);
-      let pickOpt = null;
-      for (const [sp, name] of options) {
-        const tA = Math.max(0, (th.a - me.x) / sp), tC = (th.b - Math.max(me.x, th.a)) / sp;
-        if (!blockedAt(st, th, tA, tC)) { pickOpt = name; break; }
-      }
-      S.speed = pickOpt || 'slow';
-      S.speedFor = th;
-      break;
-    }
-    // d. speed: fast part of the time (Easy and Normal re-roll now and then)
-    if (S.fastRoll === undefined || Math.random() < 0.12) S.fastRoll = Math.random() < sk.fastP;
-  }
-
-  // should we dash now?
-  function wantDash(S, me, st, sk, info) {
-    const P = T().RAPTOR, c = st.c, hard = info.skill >= 0.9, v = Math.max(150, me.v);
-    if (me.stumble > 0 || me.trans || me.dashT > 0) return false;
-    const lane = me.lane, reach = (v + P.dashAdd) * P.dashT;
-    // never right into a herd or a geyser that will block us
-    if (S.speed === 'slow' || S.speed === 'cruise') return false;
-    if (S.zoomAt == null) S.zoomAt = me.holdT + sk.dashMin + Math.random() * (sk.dashMax - sk.dashMin);
-    if (!hard) return me.holdT >= S.zoomAt;
-    // Hard: free the paws before the next egg; use it in mud; save it for mud just ahead; otherwise go at once
-    const nextEgg = c.eggs.find(e => !e.got[me.id] && e.lane === lane && e.x > me.x + 10 && e.x < me.x + reach + 120);
-    if (nextEgg) return true;
-    const mud = T().mudAt(c, lane, me.x + 30);
-    if (mud && mud.x1 - me.x > 120) return true;
-    const mudAhead = c.muds.find(m => m.lane === lane && m.x0 > me.x + 30 && m.x0 < me.x + 700);
-    const forkAhead = S.fork && S.fork.lane === 2 && S.fork.f.x0 > me.x && S.fork.f.x0 - me.x < 600;
-    if ((mudAhead || forkAhead) && me.holdT < 6) return false;
-    if (c.len - me.x < reach + 40) return true;
-    return me.holdT >= S.zoomAt;
+    if (on && on !== 'g' && on.k !== 'slab') sc += sk.road * 0.6; if (on && on.k === 'trike') sc += sk.road; if (c.mud.some(m => on === 'g' && x > m.x0 && x < m.x1)) sc -= 5; return sc + t * 100 + (x - me.x) * 0.03;
   }
 
   cpuBrain('raptor', {
-    // raptors run on by themselves: a person who walked away still finishes the match, so the computer keeps racing
     noIdleStop: true,
-    bubbleHidden: true,
-    // above the raptor, and above its floating word while one shows ("Speed egg!"), so the two never sit on top of each
-    // other; under its feet when a high hop would put the bubble on the round pill at the top
-    bubblePos(p) {
-      const st = G.mst, r = st && st.riders && st.riders[p.id]; if (!r || !st.cam) return null;
-      const x = r.x - st.cam.x, bh = typeof hudBig === 'function' && hudBig() ? 30 : 22, box = G.matchHudBox;
-      const clear = y => !box || y - 22 - bh >= box.y1 + 4 || x < box.x0 - 70 || x > box.x1 + 70;
-      const y0 = r.y - (r.egg ? 104 : 84), y1 = r.y - 132;
-      const y = r.popT < 0.9 && r.pop ? y1 : y0;
-      return { x, y: clear(y) ? y : r.y + 74 + bh };
-    },
-    reset(S) { S.dec = new Map(); S.picks = {}; },
+    bubblePos(p) { const st = G.mst, r = st && st.R && st.R[p.id]; return r ? { x: r.x, y: r.y - 122 } : null; },
+    reset(S) { S.miss = new Map(); S.P = null; S.t = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.riders || !st.c || !st.cam || !MODES.raptor) return out;
-      if (!S.dec) { S.dec = new Map(); S.picks = {}; }
-      const me = st.riders[p.id], op = st.riders[o.id], m = G.match;
-      if (info.frozen) {
-        if (m && m.phase === 'end' && m.end && !S.saidEnd) { S.saidEnd = true; if (m.end.winner === p.id) cpuSay(p, 'Rawr! I win!'); else if (m.end.winner === o.id) cpuSay(p, 'Good race!'); }
-        if (!S.wasFrozen) { S.dec = new Map(); S.picks = {}; } // a new course next round
-        S.wasFrozen = true; S.lastJ = false; return out;
+      const st = info.mst, out = {}; if (!st || !st.c || !st.R.length) return out; const me = st.R[p.id], op = st.R[o.id], sk = skOf(info.skill), c = st.c;
+      if (info.frozen) { S.miss = new Map(); S.P = null; S.t = info.skill >= 0.9 ? 0 : 0.2; S.fast = undefined; return out; } if (me.fin !== null || me.save || me.stun > 0) { S.P = null; S.t = 0; return out; }
+      const ahead = q => { if (S.miss.get(q) === undefined) S.miss.set(q, Math.random() < sk.miss); }; for (const L of [c.obs, c.vents]) for (const q of L) if (q.x > me.x && q.x < me.x + 620) ahead(q); for (const q of c.bars) if (q.x0 > me.x && q.x0 < me.x + 620) ahead(q); for (const q of st.balls) ahead(q);
+      const air = !me.on; if (S.air !== air) { S.air = air; S.t = Math.min(S.t, sk.late); }
+      if ((S.t = (S.t || 0) - dt) <= 0 || S.P && S.P.jump && !air && S.P.wait <= 0 && S.pressed) {
+        S.t = sk.react * (0.75 + Math.random() * 0.5); S.pressed = false; if (S.fast === undefined || Math.random() < 0.1) S.fast = Math.random() < sk.fast; let L;
+        if (air) L = [{ wait: 0, jump: 0, duck: 0, free: me.cut }, { wait: 0, jump: 0.35, duck: 0 }, { wait: 0, jump: 1.2, duck: 0 }].concat(sk.dive > 0 ? [{ wait: 0, jump: 0, duck: 0, dive: true, once: true, free: me.cut }] : []);
+        else { L = [{ wait: 9, jump: 0, duck: 0 }, { wait: 9, jump: 0, duck: 0.35 }, { wait: 9, jump: 0, duck: 0.7 }]; for (const w of [0, 0.1, 0.2, 0.32, 0.46]) for (const j of [0.06, 0.36, 1.1]) L.push({ wait: w, jump: j, duck: 0, cost: 2 + j }); }
+        let best = null, bs = -1e9, free = 0; for (const P of L) { const s = follow(S, st, me, sk, P) - (P.cost || 0); if (s > bs) { bs = s; best = P; } if (s >= sk.look * 100 - 2) free++; } S.P = best; S.bad = free === 0 && bs < 45; S.hold = best.jump; S.go = best.wait + (best.jump ? sk.late * Math.random() : 0);
+        if (window.RPT) window.RPT(p.id, me, best, bs, S);
+        // downhill with nothing in the way: slide
+        if (!air && best.wait > 5 && !best.duck && me.a > 0.12 && Math.random() < sk.dive) { const d = follow(S, st, me, sk, L[2]); if (d > bs - 12) S.P = L[2]; }
       }
-      if (S.wasFrozen) { S.wasFrozen = false; S.saidEnd = false; S.planT = 0; S.pauseT = 0.04 + Math.random() * 0.14 + (1 - info.skill) * 0.3; S.zoomAt = null; S.jHold = false; if (cpuChance(2, 1)) cpuSay(p, 'Go go go!'); }
-      if ((S.pauseT = (S.pauseT || 0) - dt) > 0) return out;
-      if (me.finT != null) return out;
-      const sk = skOf(info.skill), P = T().RAPTOR, c = st.c;
-      // things a person would say (1-player mode only; cpuSay checks)
-      if (me.stumble > 0.3 && me.stumbleKind !== 'whoosh') cpuSay(p, me.stumbleKind === 'peep' ? 'Peep! Sorry!' : me.stumbleKind === 'boop' ? 'Boop! Big trike!' : 'Oof!');
-      if (me.tail > P.tailShow && !S.saidTail) { S.saidTail = true; cpuSay(p, 'Zoomies!'); }
-      if (me.tail <= 0) S.saidTail = false;
-      if (me.x - op.x > 360 && cpuChance(0.12, dt)) cpuSay(p, 'Catch me!');
-      // replan a few times a second (reaction time)
-      S.planT = (S.planT || 0) - dt;
-      if (S.planT <= 0) { S.planT = sk.react * (0.7 + Math.random() * 0.6); plan(S, me, st, sk, info); }
-      const grounded = !me.air && !me.trans;
-      // ducking
-      let duck = false;
-      if (S.duck && me.x + 22 >= S.duck.a && me.x - 16 <= S.duck.b && grounded) duck = true;
-      if (S.duck && me.x - 16 > S.duck.b) S.duck = null;
-      // the fork: jump by the sign for the Treetops, hold ▼ for the Creek
-      let jumpNow = false;
-      if (S.fork && me.lane === 1 && !me.trans) {
-        const f = S.fork.f, z0 = f.x0 - P.forkZone;
-        if (me.x >= z0 + 40 && me.x < f.x0) {
-          if (S.fork.lane === 2) duck = true;
-          else if (S.fork.lane === 0 && me.pick !== 0 && grounded) jumpNow = true;
-        }
+      const P = S.P; if (P) { if (air) { if (P.dive) out.down = true; else if (P.jump > 0) out.jump = out.up = true; if (S.hold > 0 && (S.hold -= dt) <= 0 && P.jump) S.t = 0; } else { S.go -= dt; if (P.duck > 0) out.down = true; if (P.jump && S.go <= 0 && !S.held) { out.jump = out.up = true; S.pressed = true; } } } S.held = !!out.jump;   // (a press needs a release first)
+      if (S.fast || me.x > c.len - 1500) out.right = true;
+      // dashes
+      if (me.eggs > 0 && me.dash <= 0 && !CPU.last[p.id].act && (S.dt = (S.dt || 0) - dt) <= 0) {
+        S.dt = 0.12; const dx = op.x - me.x, near = dx > -10 && dx < 170 && Math.abs(op.y - me.y) < 50 && !op.save && op.inv <= 0 && op.fin === null, left = c.len - me.x, clear = !c.gaps.some(q => q.x0 - me.x < 360 && q.x1 > me.x && c.g(me.x) < 1e8 && !c.plats.some(b => b.x0 <= q.x0 + 10 && b.x1 >= q.x1 - 10));
+        let go = false; if (S.bad && Math.random() < sk.dash) go = true; else if (near && Math.random() < sk.dash * 0.5) go = true; else if (left < 420 * me.eggs + 200 && clear && Math.random() < sk.dash) go = true; else if (me.eggs >= 3 && clear && me.on && Math.random() < sk.dash * 0.4) go = true; else if (dx > 420 && clear && me.on && Math.random() < sk.dash * 0.15) go = true;
+        if (go) { out.act = true; if (near) cpuSay(p, 'Coming through!'); }
       }
-      if (me.pick != null && S.fork && S.saidPick !== S.fork.f.i) { S.saidPick = S.fork.f.i; cpuSay(p, me.pick === 0 ? 'Treetops!' : 'Creek time!'); }
-      // hops
-      if (S.jump && grounded && !duck) {
-        const j = S.jump;
-        if (me.x >= j.x && me.x < j.a + 10) jumpNow = true;
-        else if (me.x >= j.a + 10) S.jump = null;
-      }
-      // pressing jump like a person: a fresh press, then hold it for a full hop
-      if (jumpNow && grounded && !S.lastJ) { out.jump = true; S.jHold = true; S.jump = null; }
-      else if (S.jHold && (me.air || me.trans) && me.vy < 0) out.jump = true;
-      else S.jHold = false;
-      if (jumpNow && S.lastJ) out.jump = false;
-      S.lastJ = !!out.jump;
-      if (duck) out.down = true;
-      // speed
-      if (S.speed === 'slow') out.left = true;
-      else if (S.speed === 'fast' || S.speed === 'dash') out.right = true;
-      else if (S.speed === 'cruise') { /* neither */ }
-      else if (S.fastRoll && me.stumble <= 0) out.right = true;
-      // Easy daydreams now and then: lets go of ▶ for a moment
-      if ((S.wanderT || 0) > 0) { S.wanderT -= dt; out.right = false; }
-      else if (cpuChance(sk.wander, dt)) S.wanderT = 0.6 + Math.random() * 1.2;
-      // the dash
-      if (me.egg) {
-        if (wantDash(S, me, st, sk, info) || (S.speed === 'dash' && grounded)) { out.act = 'tap'; S.zoomAt = null; cpuSay(p, 'Egg dash!'); }
-      } else S.zoomAt = null;
-      if (me.air && me.vy < -900 && !S.saidBoing) { S.saidBoing = true; cpuSay(p, 'Wheee!'); }
-      if (!me.air) S.saidBoing = false;
+      if (me.on && me.on.k === 'trike' && !S.said) { S.said = true; cpuSay(p, 'Giddy up!'); }
       return out;
     },
   });
