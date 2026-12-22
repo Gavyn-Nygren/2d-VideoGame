@@ -52,22 +52,22 @@ const SSP_LAND = Land.make(192, 74, m => {
   m.fill(32, L - 9, 3, 9);
   m.clear(21, L, 10, F2 - L); m.fill(21, L, 10, 2, '%'); m.fill(20, L, 1, F2 - L);
   // 2 the hall of pictures
-  m.clear(21, F2 - 14, 63, 14); m.fill(31, F2 - 14, 4, 4); m.wall(19, L + 1, 13, 24, 't'); m.wall(20, F2 - 15, 66, 16, 't');
+  m.clear(21, F2 - 14, 63, 14); m.fill(31, F2 - 14, 4, 4); m.wall(19, L + 1, 13, 24, 'Z'); m.wall(20, F2 - 15, 66, 16, 'V');
   m.fill(22, F2 - 1, 8, 1); m.fill(24, F2 - 2, 4, 1); m.put(33, F2 - 1, 'F');
   m.text(72, F2 - 5, '======='); m.fill(81, F2 - 2, 2, 2);
   m.fill(84, F2 - 14, 2, 14, 'W');
   // 3 the sunbeam
-  m.clear(86, F2 - 18, 39, 18); m.wall(85, F2 - 19, 42, 20, 'u'); m.put(87, F2 - 1, 'F');
-  m.text(87, F2 - 3, '=='); m.fill(90, F2 - 6, 12, 1); m.clear(92, F2, 6, 5); m.fill(92, F2 + 4, 6, 1, '^'); m.wall(92, F2, 6, 5, 'u');
+  m.clear(86, F2 - 18, 39, 18); m.wall(85, F2 - 19, 42, 20, 'U'); m.put(87, F2 - 1, 'F');
+  m.text(87, F2 - 3, '=='); m.fill(90, F2 - 6, 12, 1); m.clear(92, F2, 6, 5); m.fill(92, F2 + 4, 6, 1, '^'); m.wall(92, F2, 6, 5, 'U');
   m.text(103, F2 - 4, '=='); m.fill(108, F2 - 6, 10, 1); m.text(111, F2 - 6, '=='); m.clear(93, F2 - 19, 2, 1); m.text(119, F2 - 3, '==');
   m.fill(125, F2 - 10, 2, 10, 'V');
   // 4 the sand shaft
-  m.clear(127, F2 - 10, 4, 10); m.clear(131, F4, 27, F2 - F4); m.clear(130, F4 - 4, 28, 4); m.wall(126, F4 - 5, 33, F2 - F4 + 6, 'q'); m.put(128, F2 - 1, 'F');
+  m.clear(127, F2 - 10, 4, 10); m.clear(131, F4, 27, F2 - F4); m.clear(130, F4 - 4, 28, 4); m.wall(126, F4 - 5, 33, F2 - F4 + 6, 'Q'); m.put(128, F2 - 1, 'F');
   m.fill(131, F2 - 5, 7, 2); m.fill(140, F2 - 5, 15, 1, '='); m.fill(155, F2 - 7, 3, 1); m.fill(143, F2 - 10, 11, 2); m.fill(143, F2 - 22, 2, 12, '%');
   m.fill(131, F2 - 15, 3, 1); m.fill(136, F2 - 17, 3, 1, '='); m.fill(141, F2 - 20, 4, 1, '='); m.fill(149, F2 - 18, 3, 1, '=');
   m.fill(130, F4, 11, 1); m.fill(145, F4, 13, 1);
   // 5 the pharaoh's chamber
-  m.clear(124, F5 - 17, 51, 17); m.wall(123, F5 - 18, 53, 19, 't'); m.put(166, ROOF - 1, 'E');
+  m.clear(124, F5 - 17, 51, 17); m.wall(123, F5 - 18, 53, 19, 'N'); m.put(166, ROOF - 1, 'E');
 });
 const SSP_DEF = Object.assign({
   name: 'Sliding Stone Puzzle', world: 27, kind: 'team', mode: 'stonepuzzle', big: true, respawn: 'safe', recordName: 'Sliding Stone Puzzle 2', passPartners: false, ownArt: 'WV',

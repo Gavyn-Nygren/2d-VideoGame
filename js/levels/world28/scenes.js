@@ -9,7 +9,11 @@ TERRAINS.w28tomb = { body: 'w28blocks', col: '#c4935a', col2: '#9c6b3b', deep: '
 TERRAINS.w28red = { body: 'w28blocks', col: '#b5744c', col2: '#8a4f38', deep: '#28121c', stone: '#e0a878', top: 'slab', grass: '#e6b98a', grass2: '#a96c48', flowers: [], under: '', round: 4 };
 TERRAINS.w28blue = { body: 'w28blocks', col: '#6f7f98', col2: '#4f5c78', deep: '#141a30', stone: '#9fb2c8', top: 'slab', grass: '#b8c6d6', grass2: '#6f7f98', flowers: [], under: '', round: 4 };
 TERRAINS.w28dune = { body: 'sand', col: '#dfa25a', col2: '#c1793c', deep: '#6b332e', stone: '#f3cb8a', top: 'sand', grass: '#f8d999', grass2: '#e0a75c', flowers: [], under: '' };
-TERRAIN_BACKS.t = 'w28tomb'; TERRAIN_BACKS.q = 'w28red'; TERRAIN_BACKS.u = 'w28blue';
+// painted plaster over the blocks: the river green of the picture hall, and night blue with gold stars for the treasure room
+TERRAINS.w28green = Object.assign({}, TERRAINS.w28tomb, { col: '#4f9088', col2: '#35686a', deep: '#0c2028', stone: '#8cc0ae' });
+TERRAINS.w28wine = Object.assign({}, TERRAINS.w28tomb, { col: '#7d5a74', col2: '#5a3e5a', deep: '#1c1026', stone: '#b48aa0' });
+TERRAINS.w28stars = Object.assign({}, TERRAINS.w28tomb, { body: 'w28stars', col: '#3f62a4', col2: '#2c4480', deep: '#0c1234', stone: '#7c9ad0' });
+TERRAIN_BACKS.Z = 'w28tomb'; TERRAIN_BACKS.V = 'w28green'; TERRAIN_BACKS.Q = 'w28wine'; TERRAIN_BACKS.U = 'w28blue'; TERRAIN_BACKS.N = 'w28stars';
 // big cut blocks, two tiles by one, each course shifted; now and then a carved one
 TERRAIN_BODIES.w28blocks = (c, t, each) => {
   each(2, 1, (x, y, h, tx, ty) => {
@@ -23,6 +27,11 @@ TERRAIN_BODIES.w28blocks = (c, t, each) => {
     if (h % 9 === 2) { c.strokeStyle = rgbaOf(hexOf(t.deep), 0.42); c.lineWidth = 1.1; c.beginPath(); c.moveTo(X + 16 + h % 20, y + 1); c.lineTo(X + 20 + h % 20, y + 10); c.lineTo(X + 14 + h % 24, y + 18); c.lineTo(X + 18 + h % 24, y + 27); c.stroke(); }
     if (h % 11 === 5 && !split) P28.glyph(c, P28.G[(h >>> 7) % P28.G.length], X + 30, y + 15.5, 0.74, rgbaOf(hexOf(t.deep), 0.4), 2);
   });
+};
+// the same blocks under a painted night sky: rows of little gold stars, some worn away
+TERRAIN_BODIES.w28stars = (c, t, each) => {
+  TERRAIN_BODIES.w28blocks(c, t, each);
+  each(2, 1, (x, y, h, tx, ty) => { if (h % 5 === 0) return; const X = x + (ty & 1 ? 45 : 15), Y = y + 15, r = 4.6 + (h >>> 4) % 3 * 0.5; c.strokeStyle = rgbaOf('#f0c65a', 0.5 + (h >>> 8) % 4 * 0.11); c.lineWidth = 1.7; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.5708; c.moveTo(X, Y); c.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } c.stroke(); });
 };
 
 /* ---------- painters ---------- */
