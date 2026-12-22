@@ -1,107 +1,37 @@
-/* Pip & Bo - Computer partner brain for 11-2 Tandem Velodrome (mode 'tandem'). */
+/* Pip & Bo - Computer partner: 11-2 Tandem Velodrome (rebuilt Dec 2026, fixed jobs: Pip steers in front, Bo pedals behind).
+     as Pip   about eight times a second it weighs a fan of lines across the road: what lies there within 1.7 s
+              (tdmRisk), stars and bottles, a place in a rival's slipstream, and how far it is from here. It steers for the
+              best one, leaning against the bend, and hops the low things it cannot get round
+     as Bo    it presses left and right in turn on the beat, a little early or late like anybody, tucks on the way down,
+              and keeps the last turbo for the bridge; elsewhere it fires one when the road ahead is clear
+   Alone it never finishes: no pedalling, no speed; no steering, and the first bend puts the bike on the rail. */
 'use strict';
 
-/* 11-2 Tandem Velodrome. Both ride one tandem; the race (room) says who pedals (m.ped) and who leans (m.lean), and the
-   jobs swap every race, so the brain just plays the seat it sits in.
-   - Pedaler: presses ◀ and ▶ in turn on the drum beats it can see and hear (the beat lane in its panel and Bongo's
-     drum), aiming each press at a beat with a small timing error (Hard about 18 ms, Normal 30 ms, Easy 45 ms, so even
-     Easy lands nearly every press as Good or Perfect), one press per beat, never mashing. It starts on the GO beat. On
-     the rail it stops pressing (the pedals do nothing there) and asks for a lean.
-   - Leaner: holds ▲ (jump) to lean in or ▼ to sit up so the lean stays inside the gold wedge, aiming at the wedge a
-     little ahead along the track (where the bike will be in a few hundredths of a second, a little more on Easy), so it is already leaning
-     as a turn starts and sitting up as it ends. Off the line it leans a touch more (high on the bank) or less (on the
-     apron) inside the wedge; on the rail it leans in until the bike pushes off.
-   - With a person: the computer's seat helps from its own side only (it never presses the other job's keys). It waits
-     for a slow pedaler (the lean follows whatever speed the bike has) and talks only when it helps: a leaner who left
-     the bike on the rail ("Lean in!", only while the level's own hint pill is not up), a pedaler who stopped ("Pedal on the beat!"), mashes ("One press a beat!") or
-     keeps pressing the same foot, a leaner leaning far too much ("Sit up a bit!"). At most one bubble every few seconds, less often when repeated.
-   Reads only what is on screen: the beat lane and drum, the lean gauge and its wedge (the bank and speed), the bike. */
 (() => {
-  const K = () => TANDEM;
-  // a short bubble for the person, at most one every few seconds (less and less often for the same words)
-  function say(st, p, text, gap = 5) {
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; cpuSay(p, text, 1.8);
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
+  // how good is lane d for the next second and a half?
+  function value(st, b, d) {
+    const v = Math.max(200, b.v); let s = -tdmRisk(st, b.x, b.d, d, v, 1.7) * 10 - Math.abs(d - b.d) * 2.2 - Math.abs(d - 0.5) * 0.8;
+    for (const q of st.items) { if (q.x < b.x + 20) continue; if (q.x > b.x + v * 1.5) break; if (q.got || (q.k !== 'star' && q.k !== 'fizz' && !q.ramp)) continue; const T = (q.x - b.x) / v, e = b.d + clamp(d - b.d, -0.7 * T, 0.7 * T); if (Math.abs(e - q.d) < 0.1) s += (q.k === 'fizz' ? (b.fuel < 0.95 ? 5 : 1) : q.ramp ? 2 : q.z > 20 ? 0.2 : 0.7) * (1.3 - T * 0.5); }
+    for (const r of st.riv) { const dx = r.x - b.x; if (dx > -90 && dx < 330 && Math.abs(r.d - d) < 0.16) { if (dx > 120 && r.v > b.v - 25 && b.turbo <= 0) s += 1.6; else if (b.turbo > 0) s += 0.5; else s -= (dx < 130 ? 5 : 2.4); } }
+    return s;
   }
-  // the level is showing (or about to show) the leaner a hint pill (on the rail it shows two in a row)
-  const leanHint = m => !!(m.hints[m.lean] || m.hintPend || (m.bike.rail && !m.hinted['rail' + m.k]));
-  const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += Math.random(); return (u - 2) / 0.577; };
-
-  /* ---------- the pedaler ---------- */
-  function pedal(st, p, o, m, dt, info) {
-    const out = {}, bt = m.beat, b = m.bike;
-    if (m.phase !== 'count' && m.phase !== 'race') { st.plan = null; return out; }
-    if (st.hold > 0) { st.hold -= dt; out[st.holdKey] = true; return out; }
-    if (b.rail) {
-      st.plan = null;
-      // (not while the level's own hint pill for the leaner is up or about to show: one message at a time)
-      if (!info.partnerCpu && b.railT > 0.8 && !leanHint(m)) say(st, p, 'Lean in!', 4);
-      return out;
-    }
-    // the next beat to aim at: from the GO beat on, one after the last press
-    const first = K().count - 1, sd = 0.018 + (1 - info.skill) * 0.042;
-    if (!st.plan || st.plan.P !== bt.P || st.plan.base !== bt.base || st.plan.k <= bt.judged) {
-      let k = Math.max(first, bt.judged + 1, Math.ceil((m.rt - bt.base) / bt.P - 0.1));
-      // (a beat already too close to reach in time: the one after)
-      if (bt.base + k * bt.P - m.rt < 0.02) k++;
-      st.plan = { k, P: bt.P, base: bt.base, at: bt.base + k * bt.P + clamp(gauss() * sd, -0.12, 0.12) };
-    }
-    if (m.rt >= st.plan.at) {
-      const foot = b.lastFoot === 0 ? 'right' : 'left';
-      st.hold = 3 / 120; st.holdKey = foot; out[foot] = true;
-      st.plan = { k: st.plan.k + 1, P: bt.P, base: bt.base, at: bt.base + (st.plan.k + 1) * bt.P + clamp(gauss() * sd, -0.12, 0.12) };
-    }
-    // a person leaner who is way off: say so (now and then)
-    if (!info.partnerCpu && m.phase === 'race') {
-      const need = tandemNeed(tandemWrap(b.s0 + b.d), b.v), tol = m.helpLean ? K().tolHelp : K().tol;
-      if (b.lean - need > tol + 0.25 && b.apron) say(st, p, 'Sit up a bit!');
-      // (no "Lean in!" before the rail: the level's own gold "Lean in! ↑" prompt is already over the leaner's head)
-    }
-    return out;
-  }
-
-  /* ---------- the leaner ---------- */
-  function lean(st, p, o, m, dt, info) {
-    const out = {}, b = m.bike, Kk = K();
-    if (m.phase === 'wait' || m.phase === 'podium') return out;
-    const s = tandemWrap(b.s0 + b.d);
-    if (b.rail) { out.jump = true; return out; }
-    if (b.done) return out;
-    // aim at the wedge a little ahead (reaction plus the time the lean takes to move)
-    const look = 0.03 + (1 - info.skill) * 0.05;
-    const vLag = cpuLag(st, 'v', b.v, 0.08 + (1 - info.skill) * 0.1);
-    let target = tandemNeed(s + b.v * look, vLag);
-    const tol = m.helpLean ? Kk.tolHelp : Kk.tol;
-    // off the racing line: a touch more lean when high on the bank, less when low (still inside the wedge)
-    if (b.pos > Kk.line + 0.15) target += tol * 0.45;
-    if (b.pos < Kk.line - 0.15) target -= tol * 0.45;
-    target = clamp(target, 0, Kk.leanMax);
-    const dead = 0.035 + (1 - info.skill) * 0.03;
-    if (b.lean < target - dead) out.jump = true;
-    else if (b.lean > target + dead) out.down = true;
-    // a person pedaler who stopped or keeps pressing one foot: say so
-    if (!info.partnerCpu && m.phase === 'race') {
-      if (m.rt - m.lastStroke > 2.5 && b.v < 150) say(st, p, 'Pedal on the beat!');
-      // (a masher: the pedal panel just said "Easy! One press a beat")
-      else if (m.uiPop && m.uiPop.t < 0.1 && /One press/.test(m.uiPop.s)) say(st, p, 'One press a beat!', 6);
-      else if (m.grade && m.grade.word === 'Other foot!' && m.grade.t < 0.1) {
-        st.sameN = (st.sameN || 0) + 1;
-        if (st.sameN >= 3) { st.sameN = 0; say(st, p, 'Left, right, left!', 6); }
-      }
-    }
-    return out;
-  }
-
   cpuBrain('tandem', {
-    bubbleHidden: true,
-    // over the rider's head on the bike (the level puts p.x / p.y there)
-    bubblePos(p) { return { x: p.x + PW / 2, y: p.y - 4 }; },
-    reset(st) { st.plan = null; st.hold = 0; },
-    think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.bike) return {};
-      return p.id === m.ped ? pedal(st, p, o, m, dt, info) : lean(st, p, o, m, dt, info);
+    reset(b) { b.next = 0; b.d = 0.6; b.n = -1; b.err = 0; b.hold = 0; b.side = 0; },
+    think(b, p, o, dt) { const st = G.mst, out = {}; if (!st.b || st.end || st.b.fall > 0) return out; return p.id ? this.legs(b, st, out, dt) : this.bars(b, st, out, dt); },
+    bars(b, st, out, dt) {
+      const q = st.b; b.next -= dt; if (b.next <= 0) { b.next = 0.12; let best = -1e9; for (let i = 0; i <= 12; i++) { const d = 0.08 + i * 0.07, s = value(st, q, d) + (Math.abs(d - b.d) < 0.04 ? 0.8 : 0); if (s > best) { best = s; b.want = d; } } if (q.x > 47300 && q.x < TDM.gap[0] + 200) b.want = clamp(b.want, 0.3, 0.7); b.d = b.want; }
+      const push = tdmBend(q.x) * 0.3 * clamp(q.v / 430, 0, 1.25), e = b.d - q.d, need = e * 5 - push - q.vd * 0.35; if (need > 0.12) out.down = true; else if (need < -0.12) out.up = true;
+      if (q.z <= 0.5 && q.crash <= 0) for (const i of st.items) { if (i.x < q.x) continue; if (i.x > q.x + 420) break; if (i.got || i.gone || i.soft || i.slip || i.ramp || !i.w || i.h > 40) continue; const T = (i.x - q.x - i.w - 40) / Math.max(120, q.v - i.v), D = tdmAt(i, T)[1]; if (T > 0.02 && T < 0.13 && Math.abs(D - q.d) < i.dw + 0.07) { out.act = true; break; } }
+      return out;
     },
+    legs(b, st, out, dt) {
+      const q = st.b, l = st.p, sl = tdmSlope(q.x); if (q.crash > 0) return out; if (b.hold > 0) { b.hold -= dt; out[b.side ? 'right' : 'left'] = true; }
+      const down = sl > 0.12 && q.z < 4; if (down) out.down = true;
+      const n = Math.round(l.ph), off = (l.ph - n) * l.P; if (!down && n !== b.n && b.hold <= 0 && off > b.err - 0.02 && off < 0.14) { b.n = n; b.side = l.foot === 1 ? 0 : 1; b.hold = 0.09; b.err = gauss() * 0.045; out[b.side ? 'right' : 'left'] = true; }
+      if (q.turbo <= 0 && q.fuel > 0.334) { const toGap = TDM.gap[0] - q.x; if (toGap > 0 && toGap < 330) out.act = true; else { const keep = q.x > 40000 && toGap > 0 ? 0.95 : 0.6, late = q.x > 65500; if ((q.fuel > keep || late) && !(toGap > 0 && toGap < 1500) && q.z < 4 && sl < 0.1 && tdmRisk(st, q.x, q.d, q.d, 690, 0.9) < 0.5) out.act = true; } }
+      return out;
+    },
+    bubblePos() { const q = G.mst.b; return q ? { x: q.x + 10, y: q.y - q.z - 150 } : null; },
   });
 })();
