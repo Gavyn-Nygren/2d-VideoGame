@@ -80,7 +80,10 @@
     if (right && b.t < -0.5 && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
       cpuSteer(out, p, col(1), 5); const hop = b.on[p.id] ? cpuFor(st, 'hop', onB(b, o, -1), dt) > 0.3 : p.grounded; out.jump = p.grounded ? hop && tap(p) : p.vy < 0; return out;
     }
-    if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, col(1), 5); if (cpuFor(st, 'sit', true, dt) > 2) cpuSay(p, 'Jump on the high end!', 2.4); return out; } cpuFor(st, 'sit', false, dt); return go(st, p, col(1) / T, 39, 6); }
+    if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) {
+      cpuSteer(out, p, col(1), 5); const by = cpuCx(o) - x; // the partner stands in the way: hop over
+      if (o.alive && by > 0 && by < 60 && Math.abs(o.y - p.y) < 40 && x < b.x) out.jump = p.grounded ? by < 34 && tap(p) : p.vy < 0;
+      if (cpuFor(st, 'sit', true, dt) > 2) cpuSay(p, 'Jump on the high end!', 2.4); return out; } cpuFor(st, 'sit', false, dt); return go(st, p, col(1) / T, 39, 6); }
     if (b.on[p.id] && flying) { cpuSteer(out, p, col(st.side), 5); return out; }
     // fell off the ledge onto the hall floor: no way back up on this side, so hop on the high end instead
     if (x > 40 * T + 8 && feet(p) > 37 * T) {
