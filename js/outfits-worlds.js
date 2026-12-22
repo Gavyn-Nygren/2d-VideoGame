@@ -360,7 +360,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Tethered Spacewalk': 'space-nohat', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
   'Conveyor Belt Chaos': 'candy', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
-  'Runaway Ship': 'pirates-nohat', 'Tide Pool Dig': 'pirates',
+  'Runaway Ship': 'pirates-nohat', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
   'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
@@ -376,7 +376,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'shrunk', 'Bird Attack Dash': 'shrunk', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'none', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
-  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Grapple & Zip': 'none', 'Plank Duel': 'none', 'Quick-Draw Showdown': 'none',
+  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Grapple & Zip': 'none', 'Quick-Draw Showdown': 'none',
   'Paper Plane Race': 'none', 'Dolphin Race': 'none',
 });
 

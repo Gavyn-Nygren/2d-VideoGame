@@ -417,68 +417,10 @@ A sunny tropical cove with friendly cartoon pirates: turquoise sea, striped sail
   - **Parts (`st.at`):** 0 the X on the beach (the sea seeps in; Pip can't dig under 24 px of water), then the crab King Pinch takes the chest; 2 rock pools (6 buckets float the raft up the cliff); 3 tide flats (a wave every 7 s: behind or on a rock); 4 the wreck (board up 2 leaks, bail the hold, dig out the bottom); 5 the grotto (King Pinch sleeps; hard landings fill the noise meter); 6 the flood (the peak: Pip digs 4 sand ceilings, Bo keeps the gold boat afloat, claws from below; sinking or 9 s stuck restarts the ride); 7 the blowhole; 8 King Pinch (bucket in his face, dig under him, three times).
   - **Heroes pass through each other** here (`passPartners`), the boat and the shaft are too tight otherwise. Water is Pools + a small float in `pre()`; the raft and the boat are Movers.
   - **Bot times:** pair 100 s; noisy pairs 112-131 s. Gold <= 2:50, 48 doubloons, 4 knocks.
-- **18-4 Plank Duel** (versus, best of 5, mode `plankduel`, `ownStep`; js/levels/world18/plank-duel.js, brain js/cpu/levels/world18/plank-duel.js). Gavyn's pitch: a foam-sword fight on a plank over a splash pool. You attack high or low and block high or low. Each hit pushes the other player back, and whoever goes off the end gets a splash.
-  - **Scene:** side view of a sunny lagoon. One long plank rests on a barrel on a little rock, with posts in the water. Behind it are two friendly pirate ships with star sails (Pip's has the orange flag, Bo's the blue one). A crab, a seagull and a parrot cheer on each rail. Captain Polly the parrot, in a captain's hat, is the referee on a post. She squawks a short word: "En garde!", "Clang! Squawk!", "Thwack!", "Splash! Arr!". The water has fish, bubbles, seaweed and a duck float. Pip and Bo wear tricorn hats with a gold star (Pip's sprout pokes out of the top) and carry foam swords (Pip orange, Bo blue). The platformer bodies are hidden and the mode draws the duellists, like 17-4.
-  - **Controls:**
-    - Stand = HIGH guard. Hold ▼ = LOW guard (a crouch). A bright bracket in front of you shows your guard.
-    - ◀ ▶ take small steps, slower while crouched. Walking always stops at the plank's end, and walking into the other player never pushes them: whoever walks in is stopped. Only swords push.
-    - The action (`swing`) swings at your stance height after a 0.42 s wind-up. The sword goes back, an arc fills in at that height, and a ▲/▼ badge shows over your head.
-    - Changing stance during the wind-up is a FEINT, once per swing: the height changes, but at least 0.26 s of wind-up stays left so it can still be read. Later stance changes don't change that swing.
-    - Jump hops (about 0.5 s). A low swing misses a hopper ("Hop! Missed me!"), but you can't block in the air, so a high swing bonks you further.
-    - Hold the action past the wind-up to charge (glowing sword, no guard, can't move). Let go after 0.45 s to LUNGE: a dash plus a big push (100 px).
-    - Act labels: `swing` everywhere. The round card shows each person's own keys before rounds 1-2 (touch: "round button swings"). The legend and pad line are set in the def.
-  - **Rules:**
-    - **Block:** a swing that meets the same guard is "Clack! Block!". Both slide apart 8 px. The attacker wobbles for 0.3 s (no guard, can't swing; 0.7 s after a lunge). The blocker's next swing within 0.45 s is a quick 0.32 s riposte.
-    - **Bonk:** a swing that meets the wrong guard, or anyone winding up, charging or wobbling, is a "Bonk!". The defender slides back 50 px, 25% further for each bonk already taken this round (up to 4), and their swing is cancelled.
-    - **Clang:** swings that land within 0.07 s of each other at the same height are "Clang!" and both bounce apart. At different heights both land ("Double bonk!").
-    - **Edge:** pushed just past the end, you teeter ("Whoa! Step back!" for 0.8 s). Step toward the middle for "Phew!", or fall.
-  - **Rounds:** round 1 is Calm Cove (half-plank 300 px, 45 s). Then come 4 shuffled twists:
-    - Short Plank (215 px, 40 s).
-    - Rocking Plank: tilts ±6° on the barrel every 7 s, and you slide downhill. The HUD shows "downhill ◀/▶".
-    - Slippery Plank: wet sheen. Bonks push 1.3x and slide further, and steps slide.
-    - Breezy Cove: gusts every 3.5-6.5 s with a 1.2 s flag warning, blowing both players along, less so when crouched.
-    - The round time is set per plank by overriding `G.match.timeLeft` in resetRound; def.match.roundTime is 45.
-  - **Ending a round:**
-    - Off the end is "SPLASH!": a fish jumps and you bob up laughing in the duck float. The round ends 0.8 s later with "Bo took a splash!".
-    - At time up, whoever landed more bonks this round wins ("Time's up! More bonks for Pip!"; the ★ count in the HUD). Next, whoever has more plank behind them wins (by 8 px or more). Otherwise it is a tie and replayed.
-    - A second tie in a row goes to the most bonks this match. Otherwise the framework's sudden death is "Last Clash" (240 px, 30 s, first bonk wins; a double bonk is a tie).
-  - **Soft fails:** foam swords only. "Bonk!", "Swish!" (a whiff), "Whoa!", "Splash!", "Whoopsie!". Nobody is hurt.
-  - **Gold help** (announced on the round card, at GO and with a gold HUD edge):
-    - 1 round behind: Gold boots (bonks push you 25% less, teeter 1.25 s).
-    - 2+ rounds behind: also Polly's call, a gold "Polly: ▲ High!" / "▼ Low!" chip over your head while a swing comes at you.
-    - Off in Last Clash.
-  - **HUD:**
-    - Bottom corners: each player's guard icon and word (High / Low / Open / Hop! / Charging / Whoa! / Splash!), a bar of plank left behind them, and a gold ★ with bonks landed this round.
-    - The twist chip sits under the level pill.
-    - Hint chips for people only (never the computer) in rounds 1-2 or with gold: "Hold S: block low!", "Let go of S: block high!", "F swing! (S + F = low)", "▶ step closer". In any round, "D step back!" shows when teetering.
-  - **Results:** tiles are Bonks landed, Blocks, Hop dodges and Splashes. Lines: clangs · feints · lunges · "Phew!" saves, and "Big lunge bonks: Pip N!". No medal (versus).
-  - **Brain** (`plankduel`, `noIdleStop`, `bubbleHidden`):
-    - What it reads (all visible on screen), via cpuLag at its reaction time: positions, plank left behind each player, the other's stance, wind-up height and state, charge, lunge, wobble, hop and teeter. Reaction time is Easy 0.5 s (slower than a wind-up, so it mostly guesses), Normal 0.33 s, Hard 0.15 s.
-    - It knows at once when a swing has landed (the clack or bonk anyone hears), so it stops guarding against it.
-    - Defending: it guards the seen height, misreads sometimes (Easy 30%, Normal 25%, Hard 6%) and hops some low swings. It never starts a swing into a visible wind-up, and it punishes a charger.
-    - Attacking: just inside reach it swings at the height the other isn't guarding (Easy 30% of the time, Normal 45%, Hard 88%; otherwise a random height). It punishes wobbles and hops (high), and ripostes after a block once its own reaction time has passed.
-    - Normal and Hard feint: start at one height and switch once the other has matched it. They lunge at someone near their end or wobbling.
-    - In the last 10 s of a round where it isn't ahead on bonks, it swings more often.
-    - Between swings it mirrors the other's stance (Easy holds a guess), steps to just inside reach, backs off only when it has more than 150 px of plank behind it, and leaves a teeter after its reaction time. Easy also dawdles.
-    - Bubbles only in 1-player mode ("En garde!", "Arr! That round's mine!", "Nice sword work!", "Whoopsie! Splash!").
-  - **Bot results** (tools/w18/plankduel-sim.js, sim seconds):
-    - Equal skills, over 60-100 seeds:
-      | Match | Pip wins | Bo wins | Rounds (Pip-Bo) | Median match |
-      |---|---|---|---|---|
-      | Normal vs Normal (100 seeds) | 40 | 60 | 197-228 | 159 s |
-      | Hard vs Hard (60 seeds) | 32 | 28 | 130-131 | 187 s |
-      | Easy vs Easy (60 seeds) | 29 | 31 | 114-126 | 169 s |
-      Per-seed results are noisy: the builder's code gave 59-41 the other way at Normal vs Normal over the same 100 seeds. Taking the round counts with that, there is no clear side bias.
-    - Hard beats Easy 20/20 from both sides (about 65 s). Normal beats Easy 20/20 and Hard beats Normal 20/20, from both sides.
-    - About half of all rounds end in a splash.
-    - A kid-like script (0.35 s reaction, 15% misreads, random-height swings, no feints, lunges or hops) beats Easy 20/20 as Pip and 18/20 as Bo. A slower kid (0.5 s, 25% misreads) beats Easy 8/20. The same kid loses to Normal 0/20, even when it targets the open height or swings more often. It mostly gets bonked during its own wind-up, and it doesn't hop or feint.
-  - **Break tests** (tools/w18/plankduel-break.js, as Pip and as Bo vs Easy, Normal and Hard): an idle player, one who walks forward or backward, mashers, hop spam, crouch, holding the action, random keys and a perfect blocker who never swings all lose every match. Every match finishes, with no errors.
-    - Lunge spam and feint spam (mashing ▼ while swinging) beat Easy 4/4; feint spam also takes the odd match off Normal or Hard (1/4 each, by more bonks at time up).
-  - **Tested:**
-    - Real keyboard (both players), a stubbed Xbox controller (stick down = low, X swings, A hops) and touch on a phone at 844x390 (the round button reads "swing", ▲ hops); tools/w18/plankduel-input.js passes.
-    - Screenshots at 1280x800 and 844x390 with touch, in 1-player mode as Pip and as Bo (tools/w18/plankduel-shots.js, plankduel-scenes.js).
-    - Leaving to another level and coming back starts fresh; R restarts; pause stops the clock (tools/w18/plankduel-leak.js). No console errors.
-    - Preview `pw18p` runs at 2.7 ms/frame.
+- **18-4 Plank Duel** (versus, best of 5, mode `plankduel`, `ownStep`; rebuilt Dec 2026): a sword fight all over a sinking treasure ship, the Golden Gull, between Pip's and Bo's pirate ships. Gavyn's pitch is still its heart: swing high or low, block by guarding the same height, bonks push you back, off the end is a splash.
+  - **Moves:** stand = high guard, hold ▼ = low guard; the swing comes down at the height you hold (you can change it early in the 0.34 s wind-up). A block makes the swinger wobble and gives you one quick swing. Hop over a low swing or over the other's head; a swing in the air chops down. Hold the swing to charge, let go to lunge. Two equal swings at once lock the swords: tap to shove. Pushed off the first time you catch the edge (hop to climb, a low swing knocks you off); who is behind in rounds gets a second grab and 16% less push. After 40 s the swords turn gold and pushes are 1.8x, so a round always ends (no time-up, no ties).
+  - **Places** (`PDUEL_PLACES`, always in this order, the sea climbs with them): 1 The Shark Plank (bites shorten it; it tips under their weight), 2 Cannon Alley (hop low balls, duck high ones, bat them back), 3 The Cargo Swing (swings further and further), 4 Hot Kegs (bat the lit kegs over), 5 The Last Mast (it rolls, lightning marks its spot 1.35 s ahead). `pduelHazard` holds their rules.
+  - The ship is one painting in the world's own px (`PDART.hull`, `pduelShip`), backdrops `w18noon`, `w18gold`, `w18dusk`, `w18fire`, `w18tempest` (`_pseaBattle` in pirate-kit.js, good for other sea fights). Bots: about 20 s a round; Hard beats Normal beats Easy about 3 rounds to 1. `MODES.plankduel.testPlace = 'kegs'` plays every round in one place.
 
 ### World 19: Tumbleweed Gulch (mixed)
 The Wild West: a sunny desert with red mesas, a train, a gold mine and a main street at high noon. Nothing scary, nobody gets hurt (cork popguns only). World name is Claude's pick. Gavyn picked these four from eight ideas (Nov 2026); he skipped Cattle Roundup, Tightrope Canyon, Bucking Bronco and Barrel Race.
@@ -1054,7 +996,7 @@ Gavyn asked for Pip and Bo to wear outfits unique to each level where it fits, a
 - **Rules**: Pip must still read as orange and Bo as blue at a glance: keep most of the body in their own colour, Pip wears no blue (navy counts) and Bo wears no orange or red (the Fable review recoloured about 25 outfits for this; purple, green, yellow, teal, white and dark ink are safe for both; a clown's red nose is the one exception). A level that puts its own prop on the head (Sprinkle Catch's baskets) gets an outfit with no hat; Pip and Bo never wear the same hat (a different hat, or the same hat in different colours); keep the eyes visible; keep it small and bold (the bodies are 22 x 26 px on screen).
 - **Heroes a level draws itself** (vehicles, close-ups, custom poses): call `outfitBehind(id, x, y, w, h, o)` before the body and `outfitOver(...)` after the face, or `drawOutfit(id, layer, ...)` per layer, where (x, y) is the middle of the feet and w x h the body in the current transform; `outfitSproutLift(id)` says how far up to draw Pip's sprout (17-4 Vine Swing and 23-4 Pie-Eating Contest do this). Levels that call `drawPlayer` (most do, even for copies in vehicles) get outfits for free.
 - **Previews**: `v.hero()` wears the previewed level's outfit by itself (`o.outfit` forces one, `false` none); `OUTFIT_BY_WORLD` holds each world's look.
-- **Levels left as they were**: World 1 (their everyday look, so new players meet the real Pip and Bo); Worlds 32-35 and the custom-drawn versus levels that were already dressed for the job when outfits came (superhero suits, storm-chaser raincoats, Viking helmets, wizard robes; and 13-4 Broomstick Race, 14-4 Raptor Race, 15-4 Planet Hop Race, 18-2 Grapple & Zip, 18-4 Plank Duel, 19-4 Quick-Draw Showdown, 21-4 Paper Plane Race, 22-4 Dolphin Race), and the levels where Pip and Bo are a ball, a chip, a paddle or a car. Outfits there would double up the hats.
+- **Levels left as they were**: World 1 (their everyday look, so new players meet the real Pip and Bo); Worlds 32-35 and the custom-drawn versus levels that were already dressed for the job when outfits came (superhero suits, storm-chaser raincoats, Viking helmets, wizard robes; and 13-4 Broomstick Race, 14-4 Raptor Race, 15-4 Planet Hop Race, 18-2 Grapple & Zip, 19-4 Quick-Draw Showdown, 21-4 Paper Plane Race, 22-4 Dolphin Race), and the levels where Pip and Bo are a ball, a chip, a paddle or a car. Outfits there would double up the hats.
 - **Checking**: `node tools/outfits/sheet.js [names|all]` draws every outfit big (both players, facing both ways, standing and running, plus the preview look) into `build/outfits/`. Then look at the level itself and its preview.
 
 ### Home screens (Nov 2026)
@@ -1239,7 +1181,6 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - 18-1 Runaway Ship takes a good pair about 3:40, the longest in World 18. Trim a hazard group per stretch (about 3:00)? Prompt-following kids get Gold; should Gold also need 4 of 6 big waves met? After 20 s at the cove a gold anchor lets a button-masher with the computer finish (Bronze), like 17-2.
 - 18-1: a missed wave throws a deckhand who isn't holding on (▼) overboard; Dot the dolphin brings them back in 2.4 s. Keep it?
 - 18-2 Grapple & Zip: 4 fleets take 2.5-4 minutes. Gold needs time, 65% of the coins and few misses, so most people with the computer get Silver. Is the capstan beat (0.3-1.15 s apart) too forgiving?
-- 18-4 Plank Duel: at time-up the round goes to more sword bonks, then plank kept (not "nearer the middle", which walking forward would win). Standing is high guard and holding ▼ is low guard, since ▲ is jump. Check that Normal isn't too hard for kids; feint-spamming ▼ beats Easy.
 - World 19 is called "Tumbleweed Gulch" (Claude's pick). Keep it or rename it?
 - 19-1 Train Heist Hop: the thrower can't carry their own sack over a wide gap ("Let Bo grab it!"), and a sack left lying for 8 s goes to the partner. Clear enough for kids? Gold is ≤3:45 with ≤4 whoopses: too generous for two people?
 - 19-2 Handcar Hustle: pushing at the same moment as your partner (within 0.11 s) jams the handle. Keep that? Is the curve's tip-then-Whoa grace right for young kids?

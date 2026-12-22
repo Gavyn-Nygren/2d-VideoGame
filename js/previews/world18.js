@@ -318,200 +318,37 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 18-4 Plank Duel preview -----
-  // Pip swings high and Bo blocks (Clack!), Bo swings low and Pip hops over it, Pip bonks Bo back, then a charged lunge
-  // sends Bo teetering off the end: SPLASH! Bo bobs up laughing in the duck float, a fish jumps, Pip wins.
-  const pw18pPY = 118, pw18pSea = 140, pw18pE0 = 52, pw18pE1 = 268;
-  // the moments of the loop (seconds)
-  const pw18pT = { wind1: 0.5, hit1: 0.95, wind2: 1.4, hit2: 1.85, wind3: 2.4, hit3: 2.8, charge: 3.15, lunge: 3.75, hit4: 3.95, fall: 4.45, splash: 4.75, win: 5.0 };
-  // where each stands at time t (x of the feet)
-  const pw18pX = (v, t) => {
-    const T = pw18pT, e = v.ease.out;
-    let pip = 132, bo = 186;
-    // a block pushes both apart a little
-    const kb = e(v.seg(t, T.hit1, T.hit1 + 0.25)); pip -= 5 * kb; bo += 5 * kb;
-    // the high bonk sends Bo back, and Pip steps in
-    const k3 = e(v.seg(t, T.hit3, T.hit3 + 0.35)); bo += 42 * k3;
-    pip += 32 * v.ease.inOut(v.seg(t, T.hit3 + 0.15, T.charge));
-    // the lunge: Pip dashes, Bo slides to the end and teeters
-    pip += 30 * v.seg(t, T.lunge, T.hit4);
-    const k4 = e(v.seg(t, T.hit4, T.hit4 + 0.4)); bo += (pw18pE1 + 4 - 233) * k4;
-    return { pip, bo };
-  };
-  const pw18pSword = (v, x, y, ang, id, glow) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-    if (glow) { ctx.fillStyle = 'rgba(255,230,120,' + (0.3 + 0.4 * glow).toFixed(2) + ')'; v.rr(0, -6, 26, 12, 6); ctx.fill(); }
-    ctx.fillStyle = '#5a3a1e'; v.rr(-4, -1.5, 5, 3, 1.5); ctx.fill();
-    ctx.fillStyle = v.c.gold; v.rr(0.5, -4, 2, 8, 1); ctx.fill();
-    ctx.fillStyle = id ? '#7fb8ff' : '#ffa25a'; ctx.strokeStyle = id ? v.c.boDark : v.c.pipDark; ctx.lineWidth = 1;
-    v.rr(2.5, -2.2, 20, 4.4, 2.2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  };
-  const pw18pHat = (v, x, y, s, id) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = '#2b2a4a'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(-9, -13, 0, -10); ctx.quadraticCurveTo(9, -13, 14, 0); ctx.quadraticCurveTo(0, -4, -14, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = id ? v.c.bo : v.c.pip; ctx.fillRect(-11, -4, 22, 2.2);
-    ctx.restore();
-    v.star(x, y - 7 * s, 3 * s, v.c.gold);
-  };
-  // a hero with a pirate hat and a foam sword (feet at x, y); ang: the sword (0 ahead, negative up)
-  const pw18pFighter = (v, id, x, y, o) => {
-    const s = 0.95, face = id ? -1 : 1, ctx = v.ctx;
-    ctx.save();
-    if (o.rot) { ctx.translate(x, y - 12); ctx.rotate(o.rot * face); ctx.translate(-x, -(y - 12)); }
-    v.hero(id, x, y, { s, face, mood: o.mood, sq: o.sq || 0, shadow: o.shadow !== false && !o.rot });
-    pw18pHat(v, x, y - 24 * s * (1 - (o.sq || 0) * 0.3) - 1, 0.9, id);
-    pw18pSword(v, x + face * 8, y - 11, face > 0 ? o.ang : Math.PI - o.ang, id, o.glow || 0);
-    ctx.restore();
-  };
-  const pw18pDuck = (v, x, y, s) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = '#ffd34d'; ctx.strokeStyle = '#d9a32a'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(0, 1, 18, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2aa3c4'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd34d'; v.circle(16, -7, 5.5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(20.5, -8); ctx.lineTo(26, -6); ctx.lineTo(20.5, -4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = v.c.ink; v.circle(18, -9, 1); ctx.fill();
-    ctx.restore();
-  };
-  const pw18pFish = (v, x, y, s, face, rot) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s * face, s);
-    ctx.fillStyle = '#ffb03a'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-14, -5); ctx.lineTo(-14, 5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; v.circle(4.5, -1.3, 2); ctx.fill(); ctx.fillStyle = v.c.ink; v.circle(5, -1.3, 1); ctx.fill();
-    ctx.restore();
-  };
-  const pw18pScene = (v, t) => {
-    const ctx = v.ctx;
-    const g = ctx.createLinearGradient(0, 0, 0, 100);
-    g.addColorStop(0, '#46b8ec'); g.addColorStop(1, '#fff2cf');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, 100);
-    v.sun(282, 28, 13);
-    v.cloud(((t * 5) % 380) - 40, 26, 0.8); v.cloud(((t * 3 + 200) % 380) - 40, 46, 0.6);
-    // far sea and an island
-    const sg = ctx.createLinearGradient(0, 96, 0, pw18pSea);
-    sg.addColorStop(0, '#3fb7cf'); sg.addColorStop(1, '#2aa3c4');
-    ctx.fillStyle = sg; ctx.fillRect(0, 96, v.W, pw18pSea - 96);
-    ctx.fillStyle = '#7fd0b8'; ctx.beginPath(); ctx.ellipse(110, 99, 46, 8, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#f2d68c'; ctx.beginPath(); ctx.ellipse(110, 99, 42, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-    v.line(104, 99, 106, 76, '#a8743f', 2.5);
-    ctx.fillStyle = '#3f9e46';
-    for (let i = 0; i < 5; i++) { const a = i * 1.3 - 2.6; ctx.beginPath(); ctx.ellipse(106 + Math.cos(a) * 7, 76 + Math.sin(a) * 3, 8, 2.5, a, 0, Math.PI * 2); ctx.fill(); }
-    for (let i = 0; i < 9; i++) { const x = (i * 41 + t * 6) % v.W, y = 104 + (i * 13) % 30; ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(t * 3 + i)).toFixed(2) + ')'; ctx.fillRect(x, y, 7, 1.2); }
-    // two ships at the sides, flags for Pip and Bo
-    for (const id of [0, 1]) {
-      const sx = id ? 304 : 16, f = id ? -1 : 1, by = 112 + Math.sin(t * 1.4 + id * 2) * 1.2;
-      ctx.fillStyle = '#7d5030'; ctx.fillRect(sx + f * 6 - 1.5, by - 62, 3, 52);
-      ctx.fillStyle = '#fbf3e0'; ctx.beginPath(); ctx.moveTo(sx + f * 4, by - 58); ctx.quadraticCurveTo(sx - f * 12, by - 40, sx + f * 4, by - 22); ctx.closePath(); ctx.fill();
-      v.star(sx - f * 2, by - 40, 5, id ? v.c.bo : v.c.pip);
-      ctx.fillStyle = id ? v.c.bo : v.c.pip; ctx.beginPath(); ctx.moveTo(sx + f * 6, by - 62); ctx.lineTo(sx + f * 18, by - 58 + Math.sin(t * 6) * 1.5); ctx.lineTo(sx + f * 6, by - 54); ctx.fill();
-      ctx.fillStyle = '#9a6136'; ctx.beginPath(); ctx.moveTo(sx - f * 30, by - 12); ctx.lineTo(sx + f * 34, by - 14); ctx.lineTo(sx + f * 24, by + 6); ctx.lineTo(sx - f * 22, by + 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = id ? v.c.bo : v.c.pip; ctx.fillRect(Math.min(sx - f * 30, sx + f * 34), by - 15, 64, 2.5);
-    }
-    // Captain Polly on her post
-    v.line(160, pw18pPY, 160, 58, '#7d5030', 3);
-    const pol = 54 + Math.sin(t * 2.4) * 0.8;
-    ctx.fillStyle = '#ff4f5f'; ctx.beginPath(); ctx.ellipse(160, pol - 4, 4.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); v.circle(161.5, pol - 12, 4); ctx.fill();
-    ctx.fillStyle = '#3d8bff'; ctx.beginPath(); ctx.ellipse(158, pol - 4, 2.5, 5, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f2e3b0'; ctx.beginPath(); ctx.moveTo(165, pol - 12); ctx.lineTo(169, pol - 10); ctx.lineTo(165, pol - 8); ctx.fill();
-    ctx.fillStyle = '#2b2a4a'; ctx.beginPath(); ctx.moveTo(156, pol - 15); ctx.quadraticCurveTo(161, pol - 22, 166, pol - 15); ctx.fill();
-    // rock, barrel, posts and the plank
-    ctx.fillStyle = '#7a7f8e'; ctx.beginPath(); ctx.ellipse(160, pw18pSea + 2, 40, 12, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#c98e57'; v.rr(150, pw18pPY + 4, 20, pw18pSea - pw18pPY - 6, 4); ctx.fill();
-    ctx.fillStyle = '#5a5a6a'; ctx.fillRect(150, pw18pPY + 7, 20, 1.5); ctx.fillRect(150, pw18pSea - 7, 20, 1.5);
-    for (const px of [92, 228]) { ctx.fillStyle = '#7d5030'; ctx.fillRect(px - 2.5, pw18pPY + 4, 5, pw18pSea - pw18pPY); }
-    ctx.fillStyle = '#7d5030'; v.rr(pw18pE0 - 6, pw18pPY, pw18pE1 - pw18pE0 + 12, 6, 2); ctx.fill();
-    ctx.fillStyle = '#c98e57'; v.rr(pw18pE0 - 6, pw18pPY, pw18pE1 - pw18pE0 + 12, 4, 2); ctx.fill();
-    ctx.fillStyle = '#fbf3e0'; for (const e of [pw18pE0 - 3, pw18pE1 + 1]) ctx.fillRect(e, pw18pPY, 2, 4);
-    // the lagoon
-    const lg = ctx.createLinearGradient(0, pw18pSea, 0, v.H);
-    lg.addColorStop(0, '#2aa3c4'); lg.addColorStop(1, '#136b93');
-    ctx.fillStyle = lg; ctx.fillRect(0, pw18pSea, v.W, v.H - pw18pSea);
-    ctx.fillStyle = '#e8c97f'; ctx.fillRect(0, v.H - 9, v.W, 9);
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = 0; x <= v.W; x += 6) ctx.lineTo(x, pw18pSea + Math.sin(x / 9 + t * 3) * 1.2);
-    ctx.stroke();
-    for (let i = 0; i < 3; i++) pw18pFish(v, (i * 120 + t * (14 + i * 4)) % 360 - 20, 152 + i * 9, 0.8, 1, 0);
-  };
+  // Two rounds in one: the Shark Plank by day (the swords meet, Bo gets one low, a shark bites off the end under Pip's
+  // hop), then the Last Mast in the storm, where Bo's golden sword sends Pip into the sea and home on a shark's back.
+  const pw18pPic = (key, w, h, ox, oy, paint, k = 1.5) => (ctx, x, y, s, rot = 0, fx = 1) => { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(s * fx, s); ctx.drawImage(pw18Pic('duel' + key, w, h, c => { c.translate(ox, oy); paint(c); }, k), -ox, -oy, w, h); ctx.restore(); };
+  const pw18pSea = (v, y, t, col, a) => { const ctx = v.ctx, f = x => y + Math.sin(x * 0.03 + t * 1.6) * 2.4 + Math.sin(x * 0.07 - t * 2) * 1.2, g = ctx.createLinearGradient(0, y - 3, 0, 180); g.addColorStop(0, col[0]); g.addColorStop(0.3, col[1]); g.addColorStop(1, col[2]); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 180); for (let x = 0; x <= 320; x += 6) ctx.lineTo(x, f(x)); ctx.lineTo(320, 180); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.1; ctx.beginPath(); for (let x = 0; x <= 320; x += 6) ctx.lineTo(x, f(x)); ctx.stroke(); ctx.globalAlpha = 1; };
+  // a duellist with a sword; ang is the blade's angle with the hero facing right
+  const pw18pMan = (v, id, x, y, face, o = {}) => { const ctx = v.ctx, blade = () => { ctx.save(); ctx.translate(x + face * (o.hx === undefined ? 12 : o.hx) * 0.86, y + (o.hy === undefined ? -14 : o.hy) * 0.86); ctx.scale(face * 0.92, 0.92); ctx.rotate(o.ang === undefined ? -0.95 : o.ang); ctx.drawImage(pw18Pic('duelsw' + id + (o.gold ? 'g' : ''), 50, 16, c => { c.translate(8, 8); PDART.sword(c, id ? '#4a8cff' : '#ff7a3a', o.gold); }, 5), -8, -8, 50, 16); ctx.restore(); }, back = Math.cos(o.ang || 0) < 0 && !o.none; if (back) blade(); v.hero(id, x, y, { s: 0.86, face, mood: o.mood, pose: o.pose, rot: o.rot || 0, air: o.air, vx: o.vx || 0, walk: o.walk || 0, shadow: false }); if (!back && !o.none) blade(); };
   definePreview('Plank Duel', {
-    blurb: 'Swing high or low, block, hop, then bonk them off the plank. SPLASH!',
-    loop: 6.4,
-    still: 4.0,
+    blurb: 'A sword fight all over a sinking treasure ship! Swing high or low, block, hop, and bonk the other one into the sea.',
+    loop: 8, still: 1.95,
     draw(v, t) {
-      const ctx = v.ctx, T = pw18pT, D = Math.PI / 180;
-      pw18pScene(v, t);
-      const xs = pw18pX(v, t);
-      // Pip: wind high, strike, hop over the low swing, wind and bonk, charge and lunge, cheer
-      let pa = -72 * D, pMood = 'happy', pY = pw18pPY, pGlow = 0, pRot = 0;
-      if (t >= T.wind1 && t < T.hit1) { pa = -150 * D; pMood = 'grit'; }
-      else if (t >= T.hit1 && t < T.hit1 + 0.2) pa = -8 * D;
-      else if (t >= T.hit2 - 0.3 && t < T.hit2 + 0.25) { pY += v.hop(v.seg(t, T.hit2 - 0.3, T.hit2 + 0.25), 16); pa = -40 * D; pMood = 'joy'; }
-      else if (t >= T.wind3 && t < T.hit3) { pa = -150 * D; pMood = 'grit'; }
-      else if (t >= T.hit3 && t < T.hit3 + 0.2) pa = -8 * D;
-      else if (t >= T.charge && t < T.lunge) { pa = -165 * D; pMood = 'grit'; pGlow = v.seg(t, T.charge, T.lunge); pRot = -0.12; }
-      else if (t >= T.lunge && t < T.hit4 + 0.3) { pa = -4 * D; pMood = 'grit'; pRot = 0.22; }
-      else if (t >= T.win) { pa = -120 * D + Math.sin(t * 9) * 0.3; pMood = 'joy'; pY += v.hop(v.phase(t - T.win, 0.5), 7); }
-      // Bo: guards high (blocks), winds low and strikes, gets bonked (dizzy), teeters, splashes, bobs in the duck float
-      let ba = -72 * D, bMood = 'happy', bSq = 0, bRot = 0, bY = pw18pPY;
-      if (t >= T.hit1 && t < T.wind2) bMood = 'joy';
-      if (t >= T.wind2 && t < T.hit2) { ba = 150 * D; bSq = 0.25; bMood = 'grit'; }
-      else if (t >= T.hit2 && t < T.hit2 + 0.25) { ba = 30 * D; bSq = 0.25; }
-      else if (t >= T.hit2 + 0.25 && t < T.hit3) { ba = 40 * D; bSq = 0.25; }
-      else if (t >= T.hit3 && t < T.charge + 0.2) { ba = 30 * D; bMood = 'dizzy'; }
-      else if (t >= T.charge + 0.2 && t < T.hit4) ba = -72 * D;
-      else if (t >= T.hit4 && t < T.fall) { ba = -90 * D + Math.sin(t * 22) * 1.2; bMood = 'wow'; bRot = -(0.28 + Math.sin(t * 16) * 0.16); }
-      let bx = xs.bo;
-      if (t >= T.fall && t < T.splash) { const k = v.seg(t, T.fall, T.splash); bx += 14 * k; bY = pw18pPY + (pw18pSea + 4 - pw18pPY) * k * k - 10 * Math.sin(k * Math.PI); bRot = -(0.4 + k * 2.6); bMood = 'wow'; }
-      const inFloat = t >= T.splash;
-      // the wind-up badges over the head (▲ high, ▼ low)
-      const badge = (x, y, up, k) => { ctx.globalAlpha = 0.5 + 0.5 * k; v.fillCircle(x, y, 6.5, 'rgba(28,26,54,0.85)'); v.text(up ? '▲' : '▼', x, y + 0.5, 8, '#fff3a0', 'center', true); ctx.globalAlpha = 1; };
-      if (t >= T.wind1 && t < T.hit1) badge(xs.pip, pw18pPY - 40, true, v.seg(t, T.wind1, T.hit1));
-      if (t >= T.wind3 && t < T.hit3) badge(xs.pip, pw18pPY - 40, true, v.seg(t, T.wind3, T.hit3));
-      if (t >= T.charge && t < T.hit4) badge(xs.pip, pw18pPY - 40, true, 1);
-      if (t >= T.wind2 && t < T.hit2) badge(xs.bo, pw18pPY - 36, false, v.seg(t, T.wind2, T.hit2));
-      // the fighters
-      pw18pFighter(v, 0, xs.pip, pY, { ang: pa, mood: pMood, glow: pGlow, rot: pRot, shadow: pY === pw18pPY });
-      if (!inFloat) pw18pFighter(v, 1, bx, bY, { ang: ba, mood: bMood, sq: bSq, rot: bRot });
-      // strike swooshes
-      const swoosh = (x, y, k, f) => { if (k <= 0 || k >= 1) return; ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + f * 8, y, 18, f > 0 ? -0.6 : Math.PI - 0.6, f > 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); };
-      swoosh(xs.pip, pw18pPY - 22, v.seg(t, T.hit1, T.hit1 + 0.25), 1);
-      swoosh(xs.bo, pw18pPY - 8, v.seg(t, T.hit2, T.hit2 + 0.25), -1);
-      swoosh(xs.pip, pw18pPY - 22, v.seg(t, T.hit3, T.hit3 + 0.25), 1);
-      swoosh(xs.pip, pw18pPY - 18, v.seg(t, T.hit4, T.hit4 + 0.3), 1);
-      // words
-      const pop = (str, x, y, a, b, col, size) => { const k = v.seg(t, a, b); if (k <= 0 || k >= 1) return; ctx.globalAlpha = 1 - k * k; v.label(str, x, y - 10 * k, size || 13, col); ctx.globalAlpha = 1; };
-      pop('Clack!', 160, 70, T.hit1, T.hit1 + 0.5, '#ffffff');
-      if (t >= T.hit1 && t < T.hit1 + 0.3) v.sparkle(xs.pip + 26, pw18pPY - 24, v.seg(t, T.hit1, T.hit1 + 0.3), '#fff', 8);
-      pop('Hop!', xs.pip, 74, T.hit2, T.hit2 + 0.5, '#c9ff8a');
-      pop('Bonk!', 214, 70, T.hit3, T.hit3 + 0.5, '#ffd2c4');
-      pop('LUNGE!', xs.pip + 6, 66, T.lunge - 0.1, T.hit4 + 0.4, v.c.gold, 14);
-      pop('Whoa!', 248, 72, T.hit4 + 0.1, T.fall + 0.1, '#ffe6a8');
-      // the splash, a friendly fish, and Bo bobbing up in the duck float
-      if (inFloat) {
-        const k = v.seg(t, T.splash, T.splash + 0.6), sx = pw18pE1 + 22;
-        if (k < 1) {
-          ctx.globalAlpha = 1 - k;
-          for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.28; v.fillCircle(sx + Math.cos(a) * 26 * k, pw18pSea + Math.sin(a) * 30 * k + 30 * k * k, 2.4, i % 2 ? '#bfe8ff' : '#fff'); }
-          ctx.globalAlpha = 1;
-        }
-        pop('SPLASH!', sx - 14, 84, T.splash, T.splash + 0.8, '#bfe8ff', 16);
-        const fk = v.seg(t, T.splash + 0.2, T.splash + 1.2);
-        if (fk > 0 && fk < 1) pw18pFish(v, sx - 40 + fk * 30, pw18pSea - Math.sin(fk * Math.PI) * 30, 1, 1, -0.8 + fk * 1.6);
-        const up = v.ease.back(v.seg(t, T.splash + 0.1, T.splash + 0.5)), by = pw18pSea + 6 - 4 * up + Math.sin(t * 4) * 1;
-        v.hero(1, sx, by, { s: 0.9, face: -1, mood: 'joy', shadow: false });
-        pw18pHat(v, sx, by - 23, 0.85, 1);
-        pw18pDuck(v, sx, by + 1, 1);
-      } else pw18pDuck(v, 30 + Math.sin(t * 0.6) * 6, pw18pSea + Math.sin(t * 2) * 1, 0.8);
-      if (t > T.win) {
-        v.confetti(xs.pip, pw18pPY - 30, v.seg(t, T.win, 6.2));
-        v.label('Pip wins!', 160, 30, 18, v.c.pip);
+      const ctx = v.ctx, E = v.ease.inOut, two = t >= 4.3, L = PDUEL_LOOKS[two ? 'storm' : 'noon'], rival = s => pw18pPic('riv' + s, 640, 600, 320, 540, c => PSEA.ship(c, 0, 0, 560, { wood: s ? '#4a5a78' : '#8a4f32', sail: s ? '#7fb0ff' : '#ff9a5c', trim: '#ffcf5a', flag: s ? '#2f6fe0' : '#e8532b' }), 0.95), swing = (t0, lo) => { const u = t - t0; return u < 0 || u > 0.62 ? null : u < 0.34 ? (lo ? { ang: -3.2, hx: -9, hy: -8, mood: 'fierce' } : { ang: -2.4, hx: -4, hy: -26, mood: 'fierce' }) : lo ? { ang: 0.05, hx: 15, hy: -8, mood: 'fierce' } : { ang: 0.2, hx: 15, hy: -14, mood: 'fierce' }; };
+      ctx.drawImage(pw18Scene(L.scene), 0, 0, 320, 180); rival(0)(ctx, 34 + Math.sin(t) * 1.5, 150, 0.34, Math.sin(t * 0.8) * 0.02, 1); rival(1)(ctx, 288 - Math.sin(t) * 1.5, 150, 0.34, Math.sin(t * 0.8 + 1) * 0.02, -1);
+      if (!two) {
+        const bit = t > 2.7, X1 = bit ? 236 : 256, a = 0.03 * Math.sin(t * 1.6), Y = 118 + Math.sin(t * 1.7) * 1.2, at = x => Y + (x - 160) * Math.tan(a), hit = v.seg(t, 1.94, 2.35), hop = v.seg(t, 2.62, 3.4), bx0 = 196 + 34 * E(hit), bx = v.lerp(bx0, 206, hop), lock = t > 0.95 && t < 1.35, px = 150 + 8 * E(v.seg(t, 0.2, 0.7)) + 26 * E(v.seg(t, 2.7, 3.2)) * 0;
+        ctx.save(); ctx.translate(160, Y); ctx.rotate(a); pw18pPic('boat', 520, 190, 260, 20, PDART.boat)(ctx, 0, 11, 0.42); for (let x = 64; x < X1; x += 9.6) pw18pPic('pl' + (Math.round(x / 9.6) & 3), 26, 26, 2, 4, c => PDART.plank(c, 22.4, Math.round(x / 9.6) & 3))(ctx, x - 160, 0, 0.42); ctx.restore();
+        let b = swing(0.62, false) || {}, p = swing(0.62, false) || swing(1.6, true) || {}; if (lock) { p = { ang: -0.85 + Math.sin(t * 50) * 0.06, mood: 'fierce', hx: 14 }; b = p; } if (hit > 0 && t < 2.5) b = { ang: -2.9, hx: -12, hy: -11, mood: 'dizzy', rot: 0 }; if (hop > 0 && hop < 1) b = { ang: -1.1, hy: -22, mood: 'wow', air: true }; if (t > 3.4) { b.mood = 'happy'; } if (t > 2.5 && t < 3.3) p.mood = 'wow';
+        const by = at(bx) - Math.sin(hit * 3.14) * 9 - Math.sin(hop * 3.14) * 40; pw18pMan(v, 0, px, at(px), 1, p); pw18pMan(v, 1, lock ? 184 : v.lerp(212, t < 1.94 ? 192 : bx, E(v.seg(t, 0.2, 0.7))), by, -1, b);
+        if (lock) { v.glow && v.glow(171, 100, 16, 'rgba(255,240,180,0.9)'); v.star(171, 100, 5 + Math.random() * 3, '#fffbe0'); v.label('Clang!', 171, 72, 14, '#fff3b0'); } if (t > 1.94 && t < 2.5) v.label('Bonk!', bx0, 72, 15, '#ffffff');
+        const bite = v.seg(t, 2.4, 3.3), up = Math.sin(bite * 3.14159); if (up > 0) { pw18pPic('shark' + (t < 2.75 ? 1 : 0), 270, 260, 135, 155, c => PDART.shark(c, t < 2.75))(ctx, 254, 196 - up * 66, 0.42, 0.1, -1); if (t > 2.7) for (let i = 0; i < 8; i++) { const u = v.seg(t, 2.7, 3.3); if (u < 1) { ctx.fillStyle = i & 1 ? '#d9a066' : '#8a5230'; ctx.save(); ctx.translate(248 + Math.cos(i * 2.2) * 46 * u, 116 - Math.abs(Math.sin(i * 1.7)) * 50 * u + 70 * u * u); ctx.rotate(u * 9 + i); ctx.fillRect(-3, -1.4, 6, 2.8); ctx.restore(); } } } else { const fx = 80 + ((t * 40) % 260); pw18pPic('fin', 80, 74, 40, 60, PDART.fin)(ctx, t < 2.4 ? 300 - t * 20 : fx, 156, 0.36, 0, -1); }
+        if (t > 2.7 && t < 3.4) v.label('Chomp!', 262, 66, 15, '#ffd22e'); pw18pSea(v, 150, t, L.sea, 0.8);
+      } else {
+        const u = t - 4.3, a = 0.12 * Math.sin(u * 2 + 0.6), at = x => 112 + (x - 160) * Math.tan(a), hit = u - 1.62, down = hit > 0.75; ctx.save(); ctx.translate(160, 112); ctx.rotate(a); pw18pPic('mastT', 70, 260, 35, 250, c => { c.translate(0, -240); PDART.mast(c, 250, 42, 7); }, 1.4)(ctx, 0, 0, 0.42); pw18pPic('torn', 560, 260, 280, 10, c => PDART.sail(c, 440, 500, 190, '#efd9b4', { seed: 9, torn: 1 }))(ctx, 0, 11, 0.42); pw18pPic('spar', 640, 40, 320, 6, c => PDART.yard(c, 600), 1.4)(ctx, 0, 5, 0.42); ctx.restore();
+        ctx.fillStyle = '#2f2a4c'; ctx.beginPath(); const fx = 160 + 34 * a * -8, fy = 14; ctx.moveTo(fx, fy); for (let i = 0; i <= 6; i++) ctx.lineTo(fx + i * 7, fy + Math.sin(t * 7 - i * 0.7) * 2); for (let i = 6; i >= 0; i--) ctx.lineTo(fx + i * 7, fy + 24 + Math.sin(t * 7 - i * 0.7) * 2); ctx.fill(); v.fillCircle(fx + 20, fy + 11 + Math.sin(t * 7 - 2) * 2, 5, '#fff6e2');
+        const zap = v.seg(u, 0.55, 0.8); if (zap > 0 && zap < 1) { ctx.fillStyle = `rgba(230,242,255,${0.5 * (1 - zap)})`; ctx.fillRect(0, 0, 320, 180); ctx.strokeStyle = '#f2f8ff'; ctx.lineWidth = 3 * (1 - zap) + 0.6; ctx.beginPath(); ctx.moveTo(96, 0); for (const [x, y] of [[88, 24], [102, 44], [84, 66], [98, 86], [92, at(92)]]) ctx.lineTo(x, y); ctx.stroke(); }
+        const charge = u > 0.9 && u < 1.42, dash = v.seg(u, 1.42, 1.62), bx = v.lerp(216, 172, dash), px = hit > 0 ? 142 - hit * 150 : v.lerp(120, 142, v.seg(u, 0.3, 0.9)), py = hit > 0 ? at(142) - hit * 150 + hit * hit * 250 : at(px);
+        pw18pMan(v, 1, bx, at(bx), -1, hit > 0.2 ? { ang: -1.57, hx: 9, hy: -30, mood: 'joy', gold: true } : { ang: charge ? -2.6 : dash > 0 ? 0 : -0.95, hx: charge ? -6 : 14, hy: charge ? -26 : -14, mood: 'fierce', gold: true }); if (charge) v.glow && v.glow(bx + 8, at(bx) - 28, 18, 'rgba(255,220,110,0.8)'); if (!down) pw18pMan(v, 0, px, py, 1, hit > 0 ? { none: true, mood: 'scared', rot: -hit * 7, air: true } : { mood: charge ? 'scared' : null });
+        if (hit > 0 && hit < 0.7) v.label('THWACK!', 132, 58, 18, '#ffd22e'); pw18pSea(v, 146, t, L.sea, 0.78); if (hit > 0.7 && hit < 1.2) for (let i = 0; i < 9; i++) { const k = (hit - 0.7) / 0.5; v.fillCircle(30 + Math.cos(-1.57 + (i - 4) * 0.25) * 40 * k, 148 + Math.sin(-1.57 + (i - 4) * 0.25) * 50 * k + 60 * k * k, 2.6 * (1 - k * 0.6), '#e8f6ff'); }
+        if (hit > 1.05) { const k = hit - 1.05, x = 26 + k * 74, y = 152 - Math.min(1, k * 5) * 6 + Math.sin(t * 6) * 1.6; pw18pPic('fin', 80, 74, 40, 60, PDART.fin)(ctx, x + 20, y + 4, 0.34, 0, 1); ctx.fillStyle = '#4f7698'; ctx.beginPath(); ctx.ellipse(x + 4, y + 4, 34, 9, 0, 0, 6.3); ctx.fill(); v.hero(0, x - 4, y + 1, { s: 0.8, face: 1, mood: 'wow', pose: 'sit', shadow: false }); pw18pSea(v, 157, t, L.sea, 0.8); }
+        ctx.strokeStyle = 'rgba(214,232,255,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (let i = 0; i < 40; i++) { const x = (i * 97 - t * 60 + 9000) % 330, y = (i * 53 + t * 420) % 200 - 10; ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 12); } ctx.stroke();
       }
-      // a soft fade at the seam
-      const fade = Math.max(v.seg(t, 6.1, 6.4), 0.6 * (1 - v.seg(t, 0, 0.2)));
-      if (fade > 0) { ctx.fillStyle = 'rgba(191,233,246,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
+      const cut = Math.max(1 - Math.abs(t - 4.3) / 0.22, 1 - t / 0.2, (t - 7.8) / 0.2); if (cut > 0) { ctx.fillStyle = `rgba(20,24,48,${Math.min(1, cut).toFixed(3)})`; ctx.fillRect(0, 0, 320, 180); }
     },
   });
   // ----- END 18-4 Plank Duel preview -----

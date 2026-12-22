@@ -7,7 +7,8 @@
      PSEA.lantern(x, y, k)          a hanging ship's lantern, lit (live)   PSEA.gull(x, y, s, t)     a gull (live)
      PSEA.crab(x, y, s, t, o)       a small crab (live)                    PSEA.cannon, PSEA.net, PSEA.palm
      PSEA.scene(name, floorY, x0, y0, x1, y1) / PSEA.near(name, floorY)     a backdrop in a part of a big map (like JK.scene)
-   Backdrops: w18shore (bright morning bay), w18hold (inside a wreck), w18grotto (treasure cave), w18sunset. */
+   Backdrops: w18shore (bright morning bay), w18hold (inside a wreck), w18grotto (treasure cave), w18sunset, and a sea battle through a day: w18noon, w18gold,
+   w18dusk, w18fire, w18tempest (_pseaBattle). */
 'use strict';
 
 const PSEA = {
@@ -109,6 +110,34 @@ Backdrop.scene('w18grotto', {
   ],
   live(t, k) { if (k !== 1) return; ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 26; i++) { const u = (t * 0.05 + i * 0.137) % 1; ctx.fillStyle = `rgba(170,255,236,${0.6 * Math.sin(u * 3.14)})`; circle((i * 137 + Math.sin(t * 0.4 + i) * 40) % W, 460 - u * 380, 1.2 + (i % 3) * 0.5); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; },
 });
+
+/* ---------- a sea battle at five times of the day (18-4; also good for 18-1) ----------
+   o: sky stops, sun, clouds, sea (far to near), isle, ship [wood, sail], fire (burning ships), foam, swell (height), crest */
+const _pseaBattle = (name, o) => Backdrop.scene(name, {
+  sky(c, w, h) { Brush.sky(c, w, h, o.sky, { sun: o.sun, seed: o.seed }); if (o.stars) { const R = Brush.rng(5); for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${R(0.2, 0.9)})`; circleOn(c, R(0, w), R(0, 260), R(0.5, 1.5)); c.fill(); } } if (o.moon) { const [x, y, r] = o.moon, g = c.createRadialGradient(x, y, r * 0.6, x, y, r * 5); g.addColorStop(0, 'rgba(210,230,255,0.5)'); g.addColorStop(1, 'rgba(210,230,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#eaf2ff'; circleOn(c, x, y, r); c.fill(); c.fillStyle = 'rgba(150,175,215,0.5)'; for (const [a, b, q] of [[-0.3, -0.2, 0.24], [0.25, 0.3, 0.3], [0.35, -0.35, 0.14], [-0.35, 0.4, 0.16]]) { circleOn(c, x + a * r, y + b * r, q * r); c.fill(); } } },
+  clouds: o.clouds,
+  layers: [
+    { par: 0.05, w: 1.7, blur: 0.8, paint(c, w, h, R, p) {
+      for (const [u, s] of [[0.1, 100], [0.4, 70], [0.83, 130]]) p(u * w, s, X => _isle(c, X, 392, s, o.isle, u * 9 | 0)); _seaBand(c, w, h, 390, o.sea, R, o.glint);
+      for (const [u, s, b] of [[0.2, 84, 1], [0.32, 60, 0], [0.55, 96, 0], [0.66, 58, 1], [0.92, 74, 1]]) p(u * w, 80, X => { if (b && o.fire) { const g = c.createRadialGradient(X, 366, 4, X, 366, s * 0.9); g.addColorStop(0, 'rgba(255,190,90,0.85)'); g.addColorStop(1, 'rgba(255,120,60,0)'); c.fillStyle = g; c.fillRect(X - s, 366 - s, s * 2, s * 1.4); } PSEA.ship(c, X, 398, s, { sail: o.ship[1], wood: o.ship[0], flag: b ? '#e8483a' : '#3f7fe0' }); if (b) for (let i = 0; i < 16; i++) { c.fillStyle = Brush.a(o.smoke, 0.34 - i * 0.017); Brush.clump(c, X + i * 7 + R(-6, 6), 360 - i * 13, 10 + i * 3.4, 9); c.fill(); } }); } },
+    { par: 0.14, w: 1.8, blur: 0.4, paint(c, w, h, R, p) {
+      // the sunken ones: masts and ribs that stick out of the water
+      for (const [u, k] of [[0.16, 0], [0.5, 1], [0.84, 0]]) p(u * w, 150, X => { const D = o.wreck; c.save(); c.translate(X, 470); c.rotate(k ? -0.2 : 0.16); c.strokeStyle = D; c.lineCap = 'round'; if (k) { c.lineWidth = 11; c.beginPath(); c.moveTo(0, 30); c.lineTo(0, -170); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(-62, -128); c.lineTo(66, -120); c.stroke(); c.fillStyle = Brush.a(o.ship[1], 0.75); c.beginPath(); c.moveTo(-52, -124); c.quadraticCurveTo(-34, -60, -46, -40); c.lineTo(-20, -56); c.lineTo(-4, -30); c.quadraticCurveTo(18, -70, 34, -46); c.quadraticCurveTo(30, -90, 50, -118); c.fill(); c.lineWidth = 2; c.beginPath(); c.moveTo(0, -165); c.lineTo(-90, 20); c.moveTo(0, -165); c.lineTo(90, 20); c.stroke(); } else { for (let i = 0; i < 7; i++) { c.lineWidth = 9 - i * 0.5; c.beginPath(); c.moveTo(-90 + i * 28, 30); c.quadraticCurveTo(-116 + i * 28, -30 - (i % 3) * 14, -84 + i * 28, -74 - i * 7); c.stroke(); } c.lineWidth = 12; c.beginPath(); c.moveTo(-120, 16); c.lineTo(110, -30); c.stroke(); } c.restore(); });
+      const f = X => 452 + Math.sin(X / w * 6.2832 * 5) * o.swell * 0.4 + Math.sin(X / w * 6.2832 * 11 + 1) * o.swell * 0.16; const g = c.createLinearGradient(0, 440, 0, h); g.addColorStop(0, o.near[0]); g.addColorStop(1, o.near[1]); c.fillStyle = g; c.beginPath(); c.moveTo(0, h); for (let X = 0; X <= w; X += 6) c.lineTo(X, f(X)); c.lineTo(w, h); c.fill(); c.strokeStyle = o.foam; c.lineWidth = 2.6; c.beginPath(); for (let X = 0; X <= w; X += 6) c.lineTo(X, f(X)); c.stroke(); for (let i = 0; i < 70; i++) { const x = R(0, w), y = f(x) + 6 + R(0, 70); c.fillStyle = Brush.a(o.crest, R(0.1, 0.34)); rrOn(c, x, y, R(14, 60), R(1.4, 3), 1.4); c.fill(); }
+    } },
+  ],
+  live(t, at) {
+    // far guns flash now and then
+    for (let i = 0; i < 4; i++) { const u = (t * 0.37 + i * 0.29) % 1; if (u < 0.12) { const x = 90 + ((i * 263 + Math.floor(t * 0.37 + i * 0.29) * 177) % 780), g = ctx.createRadialGradient(x, 380, 1, x, 380, 34); g.addColorStop(0, `rgba(255,236,170,${0.9 * (1 - u / 0.12)})`); g.addColorStop(1, 'rgba(255,170,80,0)'); ctx.fillStyle = g; ctx.fillRect(x - 36, 344, 72, 72); } }
+    if (o.gulls) for (let i = 0; i < 4; i++) PSEA.gull(((i * 300 + t * 24) % 1200) - 120, 110 + (i * 57) % 120, 7 + i % 2 * 2, t + i * 1.7);
+    if (o.bolts) { const n = Math.floor(t * 0.8), u = t * 0.8 - n, h = hash(n, 7) >>> 0; if (u < 0.16 && h % 3) { ctx.fillStyle = `rgba(200,220,255,${0.3 * (1 - u / 0.16)})`; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(240,246,255,0.95)'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath(); let x = 80 + h % 800, y = 40; ctx.moveTo(x, y); for (let i = 0; i < 9; i++) { x += ((h >>> i) % 7 - 3) * 9; y += 38; ctx.lineTo(x, y); } ctx.stroke(); } }
+  },
+});
+_pseaBattle('w18noon', { seed: 4, sky: [[0, '#3f8fd0'], [0.42, '#9fd4ea'], [0.7, '#ffe9c0'], [1, '#fff3d6']], sun: [690, 120, 34, '#fff4c8'], clouds: { n: 7, y: [60, 210], w: [170, 380], speed: 8, par: 0.04, pal: { lite: '#ffffff', mid: '#f3e6dc', dark: '#b8c4d8' } }, isle: '#8fb6b8', sea: ['#7fd0d8', '#3a9fc0', '#1f6f9f'], glint: 'rgba(255,248,210,0.55)', ship: ['#7a5a5c', '#fff4de'], smoke: '#8a8894', wreck: '#6a5a68', near: ['#3aa6c0', '#1c6c98'], foam: 'rgba(240,255,255,0.8)', crest: '#dff8ff', swell: 16, gulls: 1 });
+_pseaBattle('w18gold', { seed: 8, sky: [[0, '#4a4a9a'], [0.34, '#d0708f'], [0.6, '#ffa866'], [0.78, '#ffdc92'], [1, '#fff0c0']], sun: [250, 320, 54, '#fff0b0'], clouds: { n: 8, y: [70, 240], w: [170, 400], speed: 7, par: 0.04, pal: { lite: '#ffe6c0', mid: '#f59a86', dark: '#8f5590' } }, isle: '#8a5a7c', sea: ['#ffb07a', '#c9688a', '#5f4288'], glint: 'rgba(255,240,180,0.75)', ship: ['#5a3452', '#ffd6a0'], smoke: '#7a5470', wreck: '#5a3a5c', near: ['#c8708a', '#5a4488'], foam: 'rgba(255,236,206,0.8)', crest: '#ffe6c8', swell: 18, gulls: 1, fire: 1 });
+_pseaBattle('w18dusk', { seed: 3, sky: [[0, '#241f5c'], [0.38, '#6a3f8c'], [0.62, '#d9607e'], [0.78, '#ff9d6a'], [1, '#ffc98a']], sun: [610, 372, 44, '#ffd9a0'], stars: 1, clouds: { n: 8, y: [90, 260], w: [180, 420], speed: 9, par: 0.04, pal: { lite: '#ffb08a', mid: '#a8557f', dark: '#46306c' } }, isle: '#5a3a6c', sea: ['#ff8f70', '#94487f', '#38296a'], glint: 'rgba(255,200,150,0.7)', ship: ['#3c2448', '#e89a86'], smoke: '#4c3658', wreck: '#3a2850', near: ['#8c4a84', '#332a66'], foam: 'rgba(255,206,190,0.7)', crest: '#ffc8b8', swell: 22, fire: 1 });
+_pseaBattle('w18fire', { seed: 6, sky: [[0, '#0f1238'], [0.4, '#2a2560'], [0.66, '#7a3a5c'], [0.8, '#d9643f'], [1, '#ffa85a']], stars: 1, moon: [180, 96, 26], clouds: { n: 9, y: [60, 270], w: [200, 440], speed: 12, par: 0.05, pal: { lite: '#d97a52', mid: '#5a3560', dark: '#1f1a40' } }, isle: '#38284c', sea: ['#e87a4a', '#6a3458', '#1c1f4a'], glint: 'rgba(255,170,90,0.7)', ship: ['#231a34', '#b8604a'], smoke: '#3a2c44', wreck: '#241c3a', near: ['#5a3560', '#1a1e4a'], foam: 'rgba(255,180,140,0.6)', crest: '#ff9f70', swell: 26, fire: 1 });
+_pseaBattle('w18tempest', { seed: 11, sky: [[0, '#0c1430'], [0.4, '#22355e'], [0.68, '#4a6a8c'], [0.8, '#7f9cae'], [1, '#a8bcc0']], moon: [700, 128, 44], clouds: { n: 12, y: [20, 250], w: [240, 560], speed: 34, par: 0.06, pal: { lite: '#7f98b8', mid: '#3a4c70', dark: '#141c3a' } }, isle: '#2f4462', sea: ['#6f8fa4', '#2f5070', '#122440'], glint: 'rgba(220,236,255,0.5)', ship: ['#1c2740', '#8fa4bc'], smoke: '#2a3650', wreck: '#1a2640', near: ['#3a5f7c', '#122642'], foam: 'rgba(230,244,255,0.85)', crest: '#cfe6f4', swell: 46, bolts: 1 });
 
 SONGS.shanty = {
   bpm: 126, vol: 0.27, root: 50, scale: 'dorian', swing: 0.12, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
