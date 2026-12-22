@@ -39,7 +39,12 @@ TAG.sc = y => 0.82 + 0.28 * clamp((y - TAG.Y0) / (TAG.Y1 - TAG.Y0), 0, 1);
     // the storm's shelf: rows of heavy cloud, darkest overhead
     for (let row = 0; row < 5; row++) { const y = h * (0.72 - row * 0.15), u = row / 4; for (let i = 0; i < 6; i++) Brush.cloud(c, (i + R(-0.1, 1.1)) * w / 6, y + R(-26, 26), R(210, 520) * (1 + u * 0.4), { lite: Brush.mix(S.cl[0], S.cl[1], u * 0.8), mid: Brush.mix(S.cl[1], S.cl[2], u), dark: Brush.dark(S.cl[2], u * 0.3) }, S.seed * 10 + row * 7 + i); }
     c.fillStyle = lg(c, 0, 0, 0, h * 0.5, A(Brush.dark(S.cl[2], 0.4), 0.85), A(S.cl[2], 0)); c.fillRect(0, 0, w, h * 0.5);
-    if (S.twister) for (const [x, k] of S.twister) { c.save(); c.translate(0, h * 0.1); c.fillStyle = A(Brush.dark(S.cl[2], 0.2), 0.75); c.beginPath(); c.moveTo(x - 46 * k, h * 0.42); c.bezierCurveTo(x - 10 * k, h * 0.6, x - 14 * k, h * 0.7, x - 2 * k, h * 0.9); c.lineTo(x + 3 * k, h * 0.9); c.bezierCurveTo(x + 2 * k, h * 0.7, x + 22 * k, h * 0.6, x + 40 * k, h * 0.42); c.fill(); c.restore(); }
+    // small twisters far off: they grow out of the cloud with a flared, soft top
+    if (S.twister) for (const [x, k] of S.twister) {
+      const col = Brush.dark(S.cl[2], 0.2), g = c.createLinearGradient(0, h * 0.36, 0, h * 0.62); g.addColorStop(0, A(col, 0)); g.addColorStop(0.45, A(col, 0.45)); g.addColorStop(1, A(col, 0.78));
+      c.save(); c.translate(0, h * 0.1); c.fillStyle = g; c.beginPath(); c.moveTo(x - 130 * k, h * 0.36); c.bezierCurveTo(x - 40 * k, h * 0.44, x - 14 * k, h * 0.62, x - 2 * k, h * 0.9); c.lineTo(x + 3 * k, h * 0.9); c.bezierCurveTo(x + 4 * k, h * 0.7, x + 34 * k, h * 0.46, x + 120 * k, h * 0.36); c.fill();
+      c.strokeStyle = A(S.cl[1], 0.35); c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const u = 0.48 + i * 0.065, r = (1 - (u - 0.42) / 0.5) * 34 * k; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x + 6 * k * (1 - i / 6), h * u, r, r * 0.22, 0, 0.2, 2.7); c.stroke(); } c.restore();
+    }
   };
   const paintFar = (c, w, h, S) => {
     const f = Brush.ridge(S.seed + 3, w, h * 0.72, 22, 4), g = Brush.ridge(S.seed + 5, w, h * 0.88, 14, 3), R = Brush.rng(S.seed + 9);
