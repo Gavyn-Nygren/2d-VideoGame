@@ -147,40 +147,27 @@ definePreview('Air Vent Crawl', {
 
 // ===== BEGIN 38-4 Speedboat Getaway =====
 definePreview('Speedboat Getaway', {
-  blurb: 'One steers, one works the gadgets: smoke, oil and Boost to shake Count Zero\'s fleet.',
-  loop: 4, still: 1.6,
+  blurb: 'Pip drives Count Zero\'s own speedboat, Bo fires fireworks at everyone who wants it back.',
+  loop: 5, still: 2.9,
   draw(v, t) {
-    const c = v.ctx, wy = 112;
-    pw38Night(v, { mx: 280, my: 26 });
-    pw38City(v, wy, 0.45, t * 20);
-    // Zero Tower, small in the distance
-    c.fillStyle = '#081c24'; c.fillRect(30, wy - 60, 10, 60); c.fillStyle = '#ff3a4a'; c.fillRect(34, wy - 64, 2, 3);
-    const g = c.createLinearGradient(0, wy, 0, v.H); g.addColorStop(0, '#0f3a48'); g.addColorStop(1, '#05151c');
-    c.fillStyle = g; c.fillRect(0, wy, v.W, v.H - wy);
-    for (let i = 0; i < 24; i++) { const x = ((v.rand(i) * 400 - t * 160) % 400 + 400) % 400 - 40; c.fillStyle = 'rgba(160,210,230,0.12)'; c.fillRect(x, wy + 6 + v.rand(i + 9) * 60, 14, 1); }
-    // the helicopter's light on the water
-    const hx = 250 + Math.sin(t * 1.5) * 10;
-    c.fillStyle = 'rgba(255,250,210,0.14)'; c.beginPath(); c.moveTo(hx, 26); c.lineTo(hx - 50, 150); c.lineTo(hx + 10, 150); c.fill();
-    c.fillStyle = 'rgba(255,250,220,0.22)'; c.beginPath(); c.ellipse(hx - 20, 150, 32, 7, 0, 0, pw38TAU); c.fill();
-    c.fillStyle = '#1a1c20'; c.beginPath(); c.ellipse(hx, 22, 18, 8, 0, 0, pw38TAU); c.fill(); c.fillRect(hx + 12, 19, 26, 3);
-    const r = Math.sin(t * 40) * 26; c.strokeStyle = '#3a3e44'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx - r, 12); c.lineTo(hx + r, 12); c.stroke();
-    pw38Zero(v, hx - 8, 30, { s: 0.4, face: -1, fist: true });
-    // the smoke cloud and a spinning black boat behind
-    for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(206,210,216,0.6)'; v.circle(40 + i * 14 + Math.sin(t * 2 + i) * 3, 132 - (i % 3) * 7, 12 + (i % 2) * 4); c.fill(); }
-    c.save(); c.translate(30, 152); c.rotate(t * 5); c.fillStyle = '#121418'; c.beginPath(); c.moveTo(-22, 0); c.lineTo(20, 0); c.lineTo(24, -6); c.lineTo(-20, -6); c.fill(); c.restore();
-    // the speedboat in mid-air off the ramp
-    c.fillStyle = '#5a4a3a'; c.beginPath(); c.moveTo(100, 150); c.lineTo(140, 132); c.lineTo(140, 150); c.fill();
-    const k = v.phase(t, 4), air = Math.sin(k * Math.PI), bx = 168, by = 140 - air * 34;
-    c.save(); c.translate(bx, by); c.rotate(-0.2 + 0.3 * k);
-    c.save(); c.beginPath(); c.rect(-40, -60, 90, 54); c.clip();
-    v.hero(1, 8, 0, { s: 1, face: 1, mood: 'joy', vx: 260 });
-    v.hero(0, -16, 0, { s: 1, face: -1, mood: 'grit', vx: 260 });
-    c.restore();
-    pw38Case(v, -4, -6, 0.6);
-    c.fillStyle = '#7a1e24'; c.beginPath(); c.moveTo(-30, 0); c.lineTo(26, 0); c.lineTo(38, -10); c.lineTo(-28, -10); c.fill();
-    c.fillStyle = '#f4f2ea'; c.fillRect(-28, -11, 64, 2);
-    c.restore();
-    for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(220,240,255,0.8)'; v.circle(bx - 34 - i * 5, by + 4 + Math.sin(t * 12 + i) * 3, 1.5); c.fill(); }
+    const u = v.phase(t, 5) * 5, S = SPY.sea, V = S.V, keep = Object.assign({}, V), d = u * 1050, TAU = Math.PI * 2;
+    // the boat: a run, a jet ski on its right that a rocket hits, a ramp and a jump over the footbridge
+    const R0 = 2150, len = 430, R1 = R0 + len, up = d > R0 && d < R1, a = (d - R1) / 1050, y = up ? 125 * (d - R0) / len : a > 0 ? Math.max(0, 125 + 640 * a - 750 * a * a) : 0, air = a > 0 && y > 0, x = Math.sin(u * 1.25) * 70, st = Math.cos(u * 1.25), hit = 1.15, ski = { x: x + 250, z: 90 };
+    v.game(() => {
+      ctx.save(); ctx.scale(v.W / 960, v.W / 960); ctx.beginPath(); ctx.rect(0, 0, 960, 540); ctx.clip(); Object.assign(V, { d, x: x * 0.7, H: 236 + y * 0.72, D: 520, hor: 196 + y * 0.1, yaw: 0 }); S.sky('town', 1, 0); S.begin();
+      const put = (k, bx, fn, at, X, Y, o) => S.put('pv4' + k, bx, fn, at, X, Y, o); for (const [at, X] of [[1300, -300], [1300, 300], [3900, -300], [3900, 300]]) put('pole', [-40, -192, 40, 16], c => S.pole(c, 1), at, X, 0); put('gon', [-100, -172, 76, 18], c => S.gondola(c, 1), 1750, -230, 0, { k: 1.25 });
+      put('arch', [-428, -468, 430, 16], c => S.arch(c, 360, 1), 4700, 0, 0); put('low', [-416, -138, 406, 14], c => S.lowBridge(c, 360, 1), R1 + 230, 0, 0); for (let i = 0; i < 3; i++) if (R1 + 100 + i * 230 > d + 60) put('btl', [-62, -88, 62, 36], S.bottle, R1 + 100 + i * 230, 0, [225, 275, 215][i], { k: 1.5 });
+      for (let i = 0; i < 7; i++) { const p = R0 + i * len / 7, q = p + len / 7, h = e => 125 * (e - R0) / len; S.add(q, () => { S.quad([[-150, h(p), p], [150, h(p), p], [150, h(q), q], [-150, h(q), q]], i % 2 ? '#c08a58' : '#a8744a', '#1a1220', 4); S.quad([[-60, h(p) + 1, p], [0, h(q) + 1, q], [60, h(p) + 1, p], [20, h(p) + 1, p], [0, h((p + q) / 2) + 1, (p + q) / 2], [-20, h(p) + 1, p]], '#f0c890'); }); }
+      if (u < hit) S.add(d + ski.z, z => S.at(z, ski.x, 0, () => S.ski({ t, roll: -st * 0.1, hot: u > 0.7 }), 1.25)); else if (u < hit + 0.8) { S.add(d + 200, z => S.at(z, ski.x + 40, 90, () => S.burst((u - hit) / 0.8, 210, ['#ff5a7a', '#ffd25a', '#fff2c0'], 1))); S.add(d + 60, z => S.at(z, ski.x + (u - hit) * 160, 90 + 620 * (u - hit) - 700 * (u - hit) * (u - hit), () => { ctx.rotate((u - hit) * 5); SPY.art.goon(0, 40, { s: 1.6, t, pose: 'startle' }); })); }
+      S.add(d + 2, () => { for (const s of [-1, 1]) for (const [w, al] of [[22, 0.3], [9, 0.6]]) { ctx.globalAlpha = al * (air || up ? 0 : 1); S.quad([[x + s * 84 - w, 1, d], [x + s * 84 + w, 1, d], [x + s * 240 + w * 1.4, 1, d - 380], [x + s * 240 - w * 1.4, 1, d - 380]], '#f4fbff'); } ctx.globalAlpha = 1; });
+      S.add(d - 1, z => S.at(z, x, y, () => {
+        if (!air && !up) for (const s of [-1, 1]) { ctx.fillStyle = 'rgba(246,252,255,0.92)'; for (let i = 0; i < 9; i++) { const q = i / 8; ctx.beginPath(); ctx.arc(s * (76 + q * 95), 9 - Math.sin(q * 2.5) * 30 + Math.sin(t * 29 + i * 1.9 + s) * 3, 15 - q * 9, 0, TAU); ctx.fill(); } }
+        const shot = u > 0.85 && u < hit ? 1 - (u - 0.85) / 0.3 : 0; S.boat({ t, jet: d > 1700 && u < 3.9 ? 1 : 0.35, steer: st * 0.7, roll: air ? Math.sin(a * 4) * 0.08 : st * 0.09, paint() { if (air) { v.hero(0, -46, -60, { s: 2.2, face: 1, mood: 'joy', air: true, shadow: false }); v.hero(1, 47, -58, { s: 2.2, face: -1, mood: 'joy', air: true, shadow: false }); } else { S.hero(0, -46, -62, { s: 2.25, look: st, hands: [[-13, -20 - st * 4], [13, -20 + st * 4]], wind: 0.3 }); const an = u < 1.6 ? 0.95 : 0.2; S.launcher(76, -120, an, shot, 1.06); S.hero(1, 47, -58, { s: 2.25, look: u < 1.6 ? 1 : 0, hands: [[4, -24], [14, -27]], wind: 0.3 }); } } });
+      }));
+      S.scene({ w: () => 360, c: () => 0, walls: [{ off: 0, h: 432, res: 1, tex: (i, side) => { const n = Math.floor(S.hash(i + 3, side) * 8); return { key: 'h' + n, paint: c => S.house(c, n) }; } }], sea: { far: '#3c4066', mid: '#1c2a52', near: '#0c1636', crest: '#8fb0ff', glint: '#ffd9a0' }, haze: '#6a5a8a', hz: 0.2, wave: null, foam: 0, moon: [810, 0.7, '#ffe6b8'] });
+      ctx.restore();
+    });
+    Object.assign(V, keep);
   },
 });
 // ===== END 38-4 Speedboat Getaway =====

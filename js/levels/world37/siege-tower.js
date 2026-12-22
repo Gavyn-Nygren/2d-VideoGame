@@ -611,7 +611,7 @@
     name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
     theme: { look: { day: 0.94, dayCol: '#ffeede', rays: 0, haze: 0, soft: 0.14, shadow: 0.45, rim: 0.3, bevel: 0.2, deep: 0.1, bloom: 0.36, vignette: 0.36, shadowTint: '#161634', lightTint: '#ffe6c8', sat: 1.12, contrast: 1.07 } },
     jobs: {
-      tower: { title: 'Tower hero', act: 'fight', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb the ladders <kbd>F</kbd> hold on top: the roof',
+      tower: { title: 'Tower hero', act: 'fight', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb the ladders <kbd>F</kbd> hold up the roof on top',
         howTo: ['Hold the roof up when the arrows come.', 'Beat out fires, bonk boarders, shoot the ballista.'] },
       pusher: { title: 'Pusher', act: 'heave', legend: '<kbd>D</kbd> push <kbd>A</kbd> brake <kbd>S</kbd> duck, scoop up shields',
         howTo: ['Heave through the barricades.', 'Never let go on a hill.'] },
