@@ -18,37 +18,9 @@ WORLDS[27] = { name: 'Pyramid Sands', blurb: 'Outrun the rolling boulder, light 
 const W28_SPAWN_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 28-1 Rolling Boulder Run (mode 'boulderrun', js/levels/world28/rolling-boulder-run.js) -----
-  // 28-1 Rolling Boulder Run (mode 'boulderrun', team, Gavyn's pick: "a giant boulder chases you down a tomb corridor.
-  // One player pulls levers to open doors ahead, the other clears rubble"). Scrolls right; three runs, the jobs swap
-  // every run. The map is only the two spawns; the mode builds each run from its course (tokens: see the level file).
-  { name: 'Rolling Boulder Run', world: 27, kind: 'team', mode: 'boulderrun', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Run',
-    jobs: {
-      puller: { title: 'Lever puller', act: 'pull', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> hold at a lever' },
-      smasher: { title: 'Smasher', act: 'smash', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
-        howTo: ['Smash a rubble pile three times.'] },
-    },
-    jobOf: 'puller', jobSwap: 'You swap jobs every run.',
-    tip: 'RUN! One holds the action at levers to open doors, the other smashes rubble. Jump the gaps!',
-    act: { label: 'pull', labels: ['pull', 'smash'] },
-    map: W28_SPAWN_MAP,
-    rooms: [
-      {
-        title: 'The Long Hall', puller: 0, act: { label: 'pull', labels: ['pull', 'smash'] },
-        tip: 'Pip holds the action at levers to open doors. Bo smashes rubble. Keep running!',
-        course: ['f700', 'D', 'f260', 'R', 'f220', 'g', 'f300', 'D', 'f200', 'S', 'f160', 'R', 'f240', 'X', 'f200', 'g', 'f240', 'D', 'f300', 'R', 'f300', 'E'],
-      },
-      {
-        title: 'Crumbling Bridge', puller: 1, act: { label: 'smash', labels: ['smash', 'pull'] },
-        tip: 'Swap! Bo pulls levers, Pip smashes rubble. The floor is crumbling: don\'t stop!',
-        course: ['f600', 'c240', 'f180', 'R', 'f160', 'D', 'f160', 'c300', 'f200', 'X', 'g', 'f200', 'R', 'f120', 'c180', 'f160', 'D', 'f200', 'X', 'f160', 'S', 'g', 'f240', 'R', 'c240', 'f260', 'E'],
-      },
-      {
-        title: 'The Great Escape', puller: 0, act: { label: 'pull', labels: ['pull', 'smash'] },
-        tip: 'Pip pulls, Bo smashes, all the way out! Rocks fall, floors crumble. Jump the last chasm!',
-        course: ['f560', 'R', 'f140', 'D', 'c240', 'f160', 'X', 'g', 'f200', 'R', 'f120', 'S', 'D', 'f160', 'c300', 'f160', 'X', 'f120', 'R', 'g', 'f200', 'D', 'f120', 'c180', 'X', 'f160', 'R', 'f200', 'D', 'f300', 'E'],
-      },
-    ],
-  },
+  // 28-1 Rolling Boulder Run (mode 'boulderrun', team, Gavyn's pick: "a giant boulder chases you down a tomb corridor").
+  // Rebuilt in Dec 2026 as one long escape; its def (BR_DEF) and course are in its level file.
+  BR_DEF,
   // ----- END 28-1 Rolling Boulder Run -----
   //
   //

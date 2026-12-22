@@ -21,51 +21,46 @@ if (typeof definePreview === 'function') {
   };
 
   // ----- BEGIN 28-1 Rolling Boulder Run preview -----
-  // A tomb corridor. The giant boulder rumbles in from the left (dust, shaking screen). Bo yanks a lever and the stone
-  // door ahead slides up; Pip smashes a rubble pile; both dash through and the boulder thunders behind. "RUN!"
+  // Three pictures, drawn by the level itself (its halls, its egg and its boulder): Bo pulls the lever and Pip throws the
+  // egg over a floor that falls away, the boulder grows legs, and the coffin ride with the beetle right behind.
+  let pw28bC = null;
+  const pw28bRun = (v, st, x, y, K, fn) => { const lamp = Lumen.lamp; Lumen.lamp = () => {}; try { v.game(() => { ctx.save(); ctx.scale(K, K); ctx.translate(-x, -y); fn(MODES.boulderrun, { x, y, w: v.W / K, h: v.H / K }); ctx.restore(); }); } finally { Lumen.lamp = lamp; } };
+  const pw28bStones = (M, x, y, u, n, dir) => { for (let i = 0; i < n; i++) { const a = -0.4 - (i * 0.618 % 1) * 2, s = 170 + (i * 67) % 260, X = x + (Math.cos(a) * s + dir * 190) * u, Y = Math.min(y - 7, y - 90 + Math.sin(a) * s * 1.5 * u + 620 * u * u), r = 8 + i % 4 * 4; ctx.save(); ctx.translate(X, Y); ctx.rotate(i + u * 8 * dir); ctx.fillStyle = '#5a2a20'; ctx.fillRect(-r, -r * 0.8, r * 2, r * 1.6); ctx.fillStyle = i % 2 ? '#e8bc80' : '#c0834e'; ctx.fillRect(-r + 2, -r * 0.8 + 2, r * 2 - 4, r * 1.6 - 4); ctx.restore(); } };
   definePreview('Rolling Boulder Run', {
-    blurb: 'A giant boulder is coming! Pull the levers, smash the rubble, and RUN!',
-    loop: 5, still: 2.6,
+    blurb: 'Grab the golden egg and RUN! A giant boulder wants it back.',
+    loop: 10.2, still: 2.42,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, shake = t > 0.6 ? Math.sin(t * 47) * 1.4 : 0;
-      c.save(); c.translate(shake, Math.cos(t * 39) * shake * 0.6);
-      // walls, floor, ceiling and a glyph band
-      pw28Blocks(v, -4, 0, 330, 150, true);
-      c.fillStyle = 'rgba(255,214,140,0.16)'; c.fillRect(-4, 44, 330, 18);
-      for (let i = 0; i < 9; i++) { c.strokeStyle = 'rgba(255,220,150,0.35)'; c.lineWidth = 1.3; c.beginPath(); c.arc(16 + i * 38, 53, 4, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(24 + i * 38, 47); c.lineTo(30 + i * 38, 59); c.stroke(); }
-      pw28Blocks(v, -4, 0, 330, 20, false);
-      pw28Blocks(v, -4, 150, 330, 34, false);
-      // torches
-      for (const tx of [70, 250]) { c.fillStyle = '#5a3a1e'; c.fillRect(tx - 2, 82, 4, 14); const f = 1 + Math.sin(t * 20 + tx) * 0.15; c.fillStyle = '#ffb02e'; c.beginPath(); c.ellipse(tx, 76, 4 * f, 8 * f, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff2a8'; c.beginPath(); c.ellipse(tx, 78, 2, 4, 0, 0, Math.PI * 2); c.fill(); }
-      // the door Bo opens (slides up after the lever) and the rubble Pip smashes
-      const pull = e.back(v.seg(t, 0.7, 1.0)), up = e.inOut(v.seg(t, 0.9, 1.6)) * 64;
-      c.fillStyle = '#9a7048'; c.fillRect(214, 86 - up, 22, 64); c.strokeStyle = '#5a3a1e'; c.lineWidth = 1.5; c.strokeRect(214, 86 - up, 22, 64);
-      c.fillStyle = '#5a3a1e'; c.fillRect(196, 120, 10, 30);
-      const la = v.lerp(-0.6, 0.6, pull); v.line(201, 122, 201 + Math.sin(la) * 16, 122 - Math.cos(la) * 16, '#3a2a1a', 3); v.fillCircle(201 + Math.sin(la) * 16, 122 - Math.cos(la) * 16, 3.5, pull > 0.5 ? v.c.gold : '#ff5f6d');
-      const smash = v.seg(t, 1.0, 1.25);
-      if (smash < 1) for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#8a6a4a' : '#a58060'; c.beginPath(); c.arc(140 + (i % 3) * 9 + smash * (i - 2) * 30, 146 - Math.floor(i / 3) * 8 - smash * 30 * (1 + i % 2), 6, 0, Math.PI * 2); c.fill(); }
-      else v.puff(146, 140, v.seg(t, 1.25, 1.8));
-      // the heroes: Bo at the lever, Pip at the rubble, then both run right
-      const run = e.in(v.seg(t, 1.6, 3.6));
-      const bx = 188 + run * 160, px = 128 + run * 210, step = run > 0 ? Math.abs(Math.sin(t * 16)) * 3 : 0;
-      v.hero(1, bx, 150 - step, { s: 0.8, mood: t < 1.6 ? 'grit' : 'wow', face: t < 1.0 ? 1 : 1 });
-      v.hero(0, px, 150 - step, { s: 0.8, mood: t < 1.3 ? 'grit' : 'wow', sq: t > 1.0 && t < 1.2 ? 0.15 : 0 });
-      if (t > 0.7 && t < 1.4) v.bubble('Pull!', 200, 74);
-      if (t > 1.0 && t < 1.6) v.label('Smash!', 140, 110, 12, v.c.gold);
-      // the boulder: rolls in from the left, faster and faster
-      const bxr = -70 + e.in(v.seg(t, 0.2, 4.6)) * 380, rot = bxr / 36;
-      c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(bxr, 152, 40, 5, 0, 0, Math.PI * 2); c.fill();
-      c.save(); c.translate(bxr, 112); c.rotate(rot);
-      c.fillStyle = '#9c7a58'; c.beginPath(); c.arc(0, 0, 40, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#5e4630'; c.lineWidth = 2.5; c.stroke();
-      c.strokeStyle = 'rgba(70,50,30,0.6)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, 14 + i * 6, i, i + 1.3); c.stroke(); }
-      c.restore();
-      for (let i = 0; i < 4; i++) v.line(bxr - 50 - i * 8, 90 + i * 14, bxr - 66 - i * 8, 90 + i * 14, 'rgba(255,230,190,0.5)', 2);
-      v.puff(bxr - 30, 146, v.phase(t, 0.5));
-      // falling grit from the ceiling
-      for (let i = 0; i < 6; i++) { const k = v.phase(t + i * 0.37, 0.9); c.fillStyle = 'rgba(220,190,140,0.8)'; c.fillRect(30 + i * 52 + v.rand(i) * 20, 20 + k * 130, 2, 3); }
-      c.restore();
-      if (t > 0.3 && t < 1.2) v.label('RUN!', 160, 34, 22, '#ff5f6d');
+      const e = v.ease, S = (a, b) => v.seg(t, a, b), c = pw28bC || (pw28bC = brBuild()), K = 0.5, hs = 1.45, up5 = [[-9, -33], [9, -33]]; v.t = t;
+      if (t < 3.9) {
+        // the long hall: the door goes up, the egg flies over the falling floor, the boulder comes through the wall
+        const F = 1000, hit = 2.15, run = Math.max(0, t - 1.25) * 262, px = Math.min(3040, 2790 + t * 330) + run, bx = t < 1.15 ? 2925 : 2925 + (t - 1.15) * 268, camX = v.lerp(2640, 3150, e.inOut(S(0.9, 3.7))), sh = S(1.2, 2.1) * 3 + Math.max(0, 1 - Math.abs(t - hit) * 4) * 9, camY = F - 298 + Math.sin(t * 61) * sh * 0.5, X = t < hit ? 2300 + t * 318 : 2984 + (t - hit) * 262, thr = S(1.95, 2.6);
+        const door = c.T.find(q => q.kind === 'door' && q.part === 2), L = door.lever, J = S(2.36, 3.0) * (1 - S(2.999, 3)), jy = Math.sin(J * 3.1416) * 96, J2 = S(2.62, 3.24) * (1 - S(3.239, 3.24)), jy2 = Math.sin(J2 * 3.1416) * 90; L.k = e.out(S(0.35, 0.75)); door.up = e.inOut(S(0.6, 1.25)); door.gone = t > hit; const st = { pv: true, part: 2, c, H: [{ x: px }, { x: bx }] };
+        v.scene('brhall', (camX - 2640) * K * 0.9 + 60, { y: -6 });
+        pw28bRun(v, st, camX + Math.sin(t * 47) * sh, camY, K, (M, V) => {
+          M.gateArt(st, door, t); for (const s of c.S) if (s.part === 2 && s.y0 === F && s.x1 > V.x && s.x0 < V.x + V.w && s.kind !== 'ledge') { if (s.kind !== 'crumb') { M.floorArt(s, V); continue; } const w = Math.max(0, t - 2.5 - (s.x0 - 3303) / 92 * 0.2), y = s.y0; s.sk = w > 0 && w < 0.3 ? w : 0; ctx.save(); ctx.translate(0, w > 0.3 ? 900 * (w - 0.3) ** 2 : 0); M.crumbArt(s, t); ctx.restore(); } M.leverArt(st, L, t);
+          const B = { x: X, y: F - BRR.r - Math.sin(S(2.95, 3.9) * 3.1416) * 60, a: X / BRR.r, d: 1, eyes: 1, mood: 'mad', m: 'roll' }; M.ballArt(st, B, t); if (t > hit) pw28bStones(M, 3123, F, t - hit, 16, 1);
+          v.hero(1, bx, F - jy2, { s: hs, face: 1, vx: t < 1.15 ? 0 : 290, air: jy2 > 2, mood: t < 1.15 ? 'fierce' : 'scared', hands: t < 0.95 ? [[clamp((L.x + Math.sin(-0.62 + L.k * 1.3) * 40 - bx) / 1.3, -16, 16), -20], [clamp((L.x + Math.sin(-0.62 + L.k * 1.3) * 40 - bx) / 1.3 + 4, -16, 16), -22]] : thr >= 1 ? up5 : null, shadow: false });
+          v.hero(0, px, F - jy, { s: hs, face: 1, vx: t > 0.76 && t < 1.25 ? 0 : 290, air: jy > 2, mood: t < 1.25 ? 'happy' : 'scared', hands: thr <= 0 ? up5 : null, shadow: false });
+          const ex = v.lerp(px, bx, thr), ey = F - 57 - (thr < 1 ? jy * (1 - thr) : 0) - jy2 * thr - Math.sin(thr * 3.1416) * 90; M.eggArt(ex, ey, thr > 0 && thr < 1 ? thr * 6.28 : 0, 1, t); });
+        if (t > 1.2 && t < 2.1) v.label('RUN!', 160, 46 + Math.sin(t * 30) * 1.5, 30, '#ffb84a'); if (t > hit && t < hit + 0.6) { v.label('CRASH!', Math.max(64, (3123 - camX) * K), 40, 24, '#ffe0a0'); v.puff((3123 - camX) * K, 134, v.seg(t, hit, hit + 0.6)); } if (t > 0.45 && t < 1.1) v.label('Pull!', (L.x - camX) * K, 84, 12, '#a8d4ff');
+      } else if (t < 6.7) {
+        // the old tombs: the boulder has legs, and the mummy runs too
+        const u = t - 3.9, F = c.tomb.y, wake = 1.15, k = Math.max(0, u - wake), cx = 8092 - Math.min(u, wake) * 10 - k * k * 40 - k * 175, camX = cx - 452, camY = F - 298 + (k > 0 ? Math.sin(t * 50) * 1.6 : 0), hx = cx - 262 - S(4.9, 6.6) * 46 + Math.min(u, wake) * 10, st = { pv: true, part: 4, c: Object.assign({}, c, { foot: { y: F } }), H: [{ x: hx }, { x: hx }] }, turn = u < 0.9;
+        const B = { x: cx, y: F - BRR.r, a: -1.2, d: -1, eyes: 1, jaw: k > 0 ? 0.35 : 0, mood: 'mad', legs: Math.min(6, Math.floor(u / 0.14)), open: v.seg(u, 0.9, wake), m: u < wake ? 'wake' : 'crawl', walk: (8092 - cx) * 1.25 }; v.scene('brtombs', 700 + (cx - 8092) * K * 0.5, { y: -4 });
+        const mx = 7990 - Math.max(0, u - 0.75) * 330;
+        pw28bRun(v, st, camX, camY, K, (M, V) => {
+          for (const q of c.T) if (q.kind === 'coffin' && q.part === 4 && q.x > V.x - 80 && q.x < V.x + V.w + 80) M.coffinArt(st, Object.assign({}, q, { st: 0, mum: false }), t); for (const s of c.S) if (s.part === 4 && s.kind === 'floor' && s.x1 > V.x && s.x0 < V.x + V.w) M.floorArt(s, V);
+          if (u < wake) B.y -= Math.max(0, Math.sin(v.seg(u, 0.15, 0.9) * 3.1416)) * 12; else B.y = F - 96; M.beast({ B, c: st.c }, t);
+          if (u > 0.75) M.mummyArt({ x: mx, y: F, d: -1, s: 0.95, vy: 0, t: 1, id: 3 }, t);
+          const wx = u < 0.95 ? 0 : 240; for (const [id, dx] of [[0, 0], [1, -58]]) v.hero(id, hx + dx, F, { s: hs, face: turn ? 1 : -1, vx: wx, air: false, mood: u > 0.4 ? 'scared' : 'happy', hands: id ? up5 : null, shadow: false }); M.eggArt(hx - 58, F - 57, 0, 1, t); });
+        if (u > 0.35 && u < 1.3) v.label('It has LEGS?!', 116, 50, 20, '#d8ffb0'); if (u > 1.4 && u < 2.1) v.label('Eeek!', (mx - camX) * K, 100, 13, '#fff4d0');
+      } else {
+        // the coffin ride: both hop together over the gap, then duck, with the beetle right behind
+        const u = t - 6.7, x = 8600 + u * 372, T = X => c.track(X), arc = (X, a, b, h) => (X > a && X < b ? Math.sin((X - a) / (b - a) * 3.1416) * h : 0), hy = arc(x, 8750, 9235, 150), y = T(x) - hy, slope = Math.atan((T(x + 20) - T(x - 20)) / 40), air = hy > 1, rot = slope + (air ? (x < 8992 ? -0.24 : 0.2) * Math.min(1, hy / 70) : 0), low = x > 9560 && x < 9790, S1 = { x, y, rot, m: 'ride', t: 0 }, camX = x - 330, camY = T(x + 70) - 214 - hy * 0.72;
+        const st = { pv: true, part: 6, c, sl: S1, H: [] }, bX = x - 292 + Math.sin(u * 3) * 12, bJ = arc(bX, 8740, 9260, 170), B = { x: bX, y: T(bX) - 96 - bJ, rot: Math.atan((T(bX + 60) - T(bX - 60)) / 120), d: 1, eyes: 1, jaw: 0.3 + 0.4 * Math.max(0, Math.sin(u * 5)), mood: 'mad', m: 'crawl', walk: bX * 1.2 }, C1 = Math.cos(rot), S0 = Math.sin(rot); v.scene('brcaves', 300 + u * 90, { y: -2 });
+        pw28bRun(v, st, camX, camY, K, (M, V) => { M.railway(st, V, t); M.beast({ B, c }, t); M.sledArt(S1, t, 0); for (const [id, f] of [[1, 4], [0, -46]]) { ctx.save(); ctx.translate(x + f * C1 + 21 * S0, y + f * S0 - 21 * C1 + (low ? 5 : 0)); ctx.rotate(rot); if (low) ctx.scale(1, 0.62); v.hero(id, 0, 0, { s: hs, face: 1, pose: 'sit', vx: 0, air: false, mood: low ? 'fierce' : air ? 'wow' : 'happy', hands: air ? [[-13, -29], [13, -29]] : null, shadow: false }); ctx.restore(); } M.eggArt(x + S0 * 36 + 46 * C1, y - 38 + 46 * S0, rot, 1, t); M.sledArt(S1, t, 1); });
+        if (air && x < 9150) v.label('BIG HOP!', 196, 158, 26, '#ffd86a'); if (low) v.label('Duck!', (x - camX) * K, 62, 15, '#a8d4ff');
+      }
     },
   });
   // ----- END 28-1 Rolling Boulder Run preview -----
