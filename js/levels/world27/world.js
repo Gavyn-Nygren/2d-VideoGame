@@ -65,54 +65,8 @@ LEVELS.push(
   //
   //
   //
-  // ----- BEGIN 27-2 Runaway Assembly Line (mode 'runbelt', js/levels/world27/runaway-assembly-line.js) -----
-  // 27-2 Runaway Assembly Line (team, Gavyn's pick): the screen scrolls with a conveyor belt that keeps speeding up. The
-  // runner rides the belt, jumps broken pieces and dodges stampers; the fixer runs the catwalk above and hits the switch
-  // box before each broken piece to fix it (wide ones stop the line until fixed). They swap every stretch; Pip runs first.
-  { name: 'Runaway Assembly Line', world: 26, kind: 'team', mode: 'runbelt', ownStep: true, ownHUD: true, noFalls: true, noTime: true, roomWord: 'Stretch',
-    jobs: {
-      runner: { title: 'Runner', act: 'jump', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump' },
-      fixer: { title: 'Fixer', act: 'fix', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
-        howTo: ['Press fix at a switch box to mend the belt ahead.'] },
-    },
-    jobOf: 'runner', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Runner: ride the belt, jump the gaps, dodge the stampers. Fixer: run the catwalk and hit the switch boxes!',
-    act: { label: 'fix', labels: ['jump', 'fix'] },
-    map: W27_MAP,
-    rooms: [
-      {
-        title: 'Bolt Line', runner: 0, look: 'bolts', speed: [80, 115], act: { label: 'fix', labels: ['jump', 'fix'] },
-        tip: 'Pip rides the belt and jumps the gaps. Bo runs the catwalk and hits each switch box to fix the belt!',
-        news: 'The belt is running! Red lights mean a WIDE gap: fix it!',
-        course: [['gears', 4], ['belt', 900], ['gap', 70], ['gears', 3], ['belt', 520], ['stamp', 2.6, 0], ['belt', 520], ['gap', 170], ['gears', 5],
-          ['belt', 560], ['gap', 80], ['belt', 420], ['stamp', 2.4, 0.9], ['belt', 380], ['gears', 4], ['belt', 420], ['gap', 160], ['belt', 500]],
-        walk: [1000, -70, ['gears', 3], 700, -80, 820, [380, -50], -60, 900, ['gears', 4], 700, -90, 1200],
-      },
-      {
-        title: 'Paint Shop', runner: 1, look: 'paint', speed: [95, 130], act: { label: 'fix', labels: ['fix', 'jump'] },
-        tip: 'Swap! Bo rides the belt, Pip fixes. Two stampers in a row: wait for them to lift!',
-        course: [['gears', 4], ['belt', 760], ['gap', 80], ['belt', 400], ['stamp', 2.4, 0], ['belt', 200], ['stamp', 2.4, 1.2], ['belt', 480], ['gap', 170], ['gears', 5],
-          ['belt', 480], ['gap', 90], ['gears', 3], ['belt', 420], ['gap', 180], ['belt', 380], ['stamp', 2.2, 0.4], ['gears', 4], ['belt', 600]],
-        walk: [900, -80, ['gears', 3], 600, [500, -60], -70, 700, -80, ['gears', 4], 800, -70, 1300],
-      },
-      {
-        title: 'Spring Press', runner: 0, look: 'spring', speed: [105, 145], act: { label: 'fix', labels: ['jump', 'fix'] },
-        tip: 'Pip rides again and the belt is faster! Bo, keep ahead of the line on the catwalk.',
-        course: [['gears', 4], ['belt', 700], ['gap', 170], ['belt', 420], ['stamp', 2.2, 0.3], ['gears', 3], ['belt', 420], ['gap', 80], ['belt', 360], ['gap', 90],
-          ['gears', 4], ['belt', 460], ['stamp', 2.0, 0.7], ['belt', 400], ['gap', 180], ['gears', 5], ['belt', 500], ['gap', 80], ['belt', 520]],
-        walk: [800, -80, 600, [400, -60], -60, ['gears', 4], 700, -90, 600, -70, ['gears', 3], 1500],
-      },
-      {
-        title: 'Final Inspection', runner: 1, look: 'test', speed: [120, 160], act: { label: 'fix', labels: ['fix', 'jump'] },
-        tip: 'The fastest belt of all! Bo rides, Pip fixes. Get every robot to the packing bay!',
-        course: [['gears', 4], ['belt', 700], ['gap', 90], ['belt', 380], ['stamp', 2.2, 0], ['belt', 380], ['gap', 180], ['gears', 4], ['belt', 460],
-          ['stamp', 2.0, 0.6], ['belt', 200], ['stamp', 2.0, 1.4], ['belt', 420], ['gap', 80], ['gears', 3], ['belt', 380], ['gap', 170], ['belt', 400],
-          ['gap', 90], ['gears', 5], ['belt', 700]],
-        walk: [800, -80, ['gears', 3], 700, [450, -60], -70, 700, -80, ['gears', 4], 800, -70, 600, -70, 1400],
-      },
-    ],
-  },
-  // ----- END 27-2 Runaway Assembly Line -----
+  // 27-2 Runaway Assembly Line (rebuilt Dec 2026, js/levels/world27/runaway-assembly-line.js)
+  ALINE_DEF,
   //
   //
   //
