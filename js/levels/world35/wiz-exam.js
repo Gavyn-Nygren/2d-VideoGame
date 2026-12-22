@@ -78,7 +78,7 @@ const WIZEXAM = {
   steps: [[470, 600, 90], [550, 680, 180], [630, 760, 270]],
   plates: { reach: 640, life: 10, sway: 20, period: 5 },
   pie: { first: 2, every: 2.6, warn: 1.25, r: 30 },
-  clash: { at: [180, 262], cool: 0.42, creep: 0.05, back: 0.15, both: 1.1 },
+  clash: { at: [180, 262], cool: 0.62, creep: 0.05, back: 0.17, both: 1.2 },
   puff: { v: 270, charge: 470, leapAt: 640, leapV: 720, g: 1800, leapVx: 120, arms: 520, win: [260, 50], tumble: 1.1 },
 };
 const WIZEXAM_FIN = [{ key: 'flame', word: 'FLAME!' }, { key: 'door', word: 'DOOR!' }, { key: 'brew', word: 'BREW!' }];
@@ -512,7 +512,7 @@ const WIZEX_SHIELD = {
     Object.assign(p, { x: back - p.w / 2, y: WIZEXAM.floor - p.h - 2, vx: 0, vy: -220, grounded: false, inked: 1.5 });
   },
   step(st, g, dt, A, B) {
-    const K = WIZSH, F = WIZEXAM.floor, drainT = K.drain * 1.6 * (g.gold ? 1.6 : 1);
+    const K = WIZSH, F = WIZEXAM.floor, drainT = K.drain * 1.9 * (g.gold ? 1.6 : 1);
     const want = !!A.input.act && !g.popped && !this.open(g);
     if (want && !g.on) Sfx.play('wizShUp');
     g.on = want;
@@ -904,7 +904,7 @@ function wizExPlan(st) {
 function wizExShot(st, x, y, w) { if (Cam.on) Cam.shot = { x: clamp(x - w / 2, 0, W - w), y: clamp(y - w * H / W / 2, 0, H - w * H / W), w, h: w * H / W, t: 0.2, min: 1 }; }
 function wizExCam(st, dt) {
   const ph = st.ph, ps = G.players, K = WIZEXAM, k = Math.min(1, (dt || 0) * 3);
-  if (ph.mode === 'intro') { st.cam.x = 0; const u = clamp((ph.modeT - 1.9) / 1.2, 0, 1), e = u * u * (3 - 2 * u); wizExShot(st, 330 + e * 90, 262, 560 + e * 340); }
+  if (ph.mode === 'intro') { st.cam.x = 0; const u = clamp((ph.modeT - 1.9) / 1.2, 0, 1), e = u * u * (3 - 2 * u); wizExShot(st, 330 + e * 90, 288 - e * 26, 560 + e * 340); }
   else if (ph.part === 2) {
     const mid = (ps[0].x + ps[1].x) / 2 + 11, want = clamp(mid - W / 2 + 80, ph.hx, ph.hx + K.hall.camMax);
     st.cam.x += (want - st.cam.x) * (ph.mode === 'hallIn' ? 1 : k);
@@ -912,7 +912,7 @@ function wizExCam(st, dt) {
     if (ph.mode === 'hallIn') wizExShot(st, 480, 270, 960);
     else if (ph.strikeT > 0) wizExShot(st, ex - 40, ph.eye.y + 60, 520);
     else if (ph.mode === 'clash') { const c = ph.cl, u = clamp(c.n / 10 + c.both * 0.4, 0, 1.4); wizExShot(st, 520, 280, 940 - u * 110); }
-    else if (ph.mode === 'shrink' || ph.mode === 'done') { const u = clamp((ph.jarT || 0) / 1.4, 0, 1); wizExShot(st, 480 + u * 60, 270 + u * 50, 960 - u * 300); }
+    else if (ph.mode === 'shrink' || ph.mode === 'done') { const u = clamp((ph.jarT || 0) / 1.4, 0, 1); wizExShot(st, 500 + u * 150, 270 + u * 50, 930 - u * 290); }
     else wizExShot(st, 490, 262, 930);
   } else {
     const g = ph.gates[ph.gate], b = g && g.kind === WIZEX_BROOM && g.sub.mode !== 'mount' ? g.sub : null, dash = g && g.kind === WIZEX_DASH;
@@ -925,6 +925,7 @@ function wizExCam(st, dt) {
   // Thimblewick floats inside the Blot from the moment it swallows her chair (drawn by this class, inside it)
   const c = st.hm;
   if (ph.mode === 'intro') return;
+  if (ph.j3) return;   // (free again: beside the jar)
   c.hidden = true;
   const at = wizExHmAt(st);
   c.x = at.x; c.y = at.y; c.s = at.s; c.face = at.face; c.pose = 'wobble'; c.mood = 'shocked';
@@ -932,7 +933,7 @@ function wizExCam(st, dt) {
 }
 function wizExHmAt(st) {
   const ph = st.ph, F = WIZEXAM.floor;
-  if (ph.part === 2) { const sh = ph.mode === 'shrink' || ph.mode === 'done' ? clamp((ph.jarT || 0) / 1.2, 0, 1) : 0; return { x: ph.hx + 1010 - sh * 300, y: F - 170 + Math.sin(ph.t * 2) * 10 + sh * 100, s: 0.6, face: -1 }; }
+  if (ph.part === 2) { const sh = ph.mode === 'shrink' || ph.mode === 'done' ? clamp((ph.jarT || 0) / 1.2, 0, 1) : 0; return { x: ph.hx + 912 - sh * 200, y: F - 96 + Math.sin(ph.t * 2) * 7 + sh * 30, s: 0.55, face: -1 }; }
   return { x: ph.blot - 190, y: 300 + Math.sin(ph.t * 2) * 12, s: 0.55, face: 1 };
 }
 function wizExGloop(st, word) {
@@ -1115,11 +1116,11 @@ function wizExHall(st, dt) {
   else if (ph.mode === 'eye') wizExEyeStep(st, dt);
   else if (ph.mode === 'clash') wizExClash(st, dt);
   else {
-    for (const p of ps) { p.pendingAct = false; p.shield = false; wizBody(p, dt, wizExHallSolids(ph), { still: true }); }
+    { const R = wizExRoles(ph); [R.a, R.b].forEach((id, i) => { const p = ps[id]; p.pendingAct = p.pendingJump = p.shield = false; wizExWalk(p, dt, wizExHallSolids(ph), ph.mode !== 'shrink' || ph.jarT > 1 ? H0 + 560 + i * 62 : wizExCx(p)); }); }   // (they run up to look into the jar)
     if (ph.mode === 'shrink') {
       ph.jarT += dt;
       if (ph.jarT > 1.0 && !ph.j1) { ph.j1 = true; wizSay(st, 'Well! You\'re just a little puddle, aren\'t you.', 2.4); Sfx.play('wizExPop'); }
-      if (ph.jarT > 2.2 && !ph.j3) { ph.j3 = true; st.hm.hidden = false; st.hm.sayAt = null; Object.assign(st.hm, { x: H0 + 700, y: F - 120, s: 0.7, face: -1, pose: 'cheer', mood: 'happy' }); Sfx.play('wizExPop'); }
+      if (ph.jarT > 2.2 && !ph.j3) { ph.j3 = true; st.hm.hidden = false; st.hm.sayAt = null; Object.assign(st.hm, { x: H0 + 830, y: F - 104, s: 0.72, face: -1, pose: 'cheer', mood: 'happy', alpha: 1 }); Sfx.play('wizExPop'); }
       if (ph.jarT > 3.6 && !ph.j2) { ph.j2 = true; ph.mode = 'done'; wizPhaseDone(st, { say: 'Into the jar. It can be the school pet. You PASSED!' }); }
     }
   }
@@ -1363,7 +1364,7 @@ function wizExR3(st, dt, S, sol) {
       else wizPop(st, u.x, F - 140, 'Not yet: at the arms!', '#ffffff', 14);
     } else if (u.mode === 'leap' && u.bottle) {
       u.bottle = false;
-      ph.toss = { t: 0, x0: u.x + 20, y0: u.y - 110, ok: ph.eyeOpen };
+      ph.toss = { t: 0, x0: u.x + 20, y0: u.y - 110, ok: false };
       Sfx.play('wizCaulToss');
     }
   }
@@ -1384,7 +1385,7 @@ function wizExR3(st, dt, S, sol) {
     case 'tumble': u.tt -= dt; u.x = Math.max(H0 + 70, u.x - 200 * dt); if (u.tt <= 0) { u.mode = 'back'; u.face = -1; } break;
   }
   if (ph.toss) {
-    ph.toss.t += dt;
+    ph.toss.t += dt; if (ph.eyeOpen) ph.toss.ok = true;   // (open at any moment of the flight counts)
     if (ph.toss.t >= 0.4) { const ok = ph.toss.ok; ph.toss = null; if (ok) wizExStrike(st, S); else { burst(ph.eye.x, ph.eye.y + 40, '#7ee07a', 12); wizPop(st, ph.eye.x, ph.eye.y - 56, 'Splash! Its eye was shut!', '#ffffff', 15); Sfx.play('wizCaulSplish'); } return; }
   }
   if (u.rider) Object.assign(S, { x: u.x + 8 * u.face - S.w / 2, y: u.y - WIZBEAST.body.h + 14 - S.h, vx: 0, vy: 0, grounded: true, ground: null });
@@ -1415,15 +1416,19 @@ function wizExClashStart(st) {
   wizNews(st, 'One last wave! ALL TEN SPELLS, and take turns!', true, 3.6); Sfx.play('wizExRoar'); ph.roar = 1.4;
   wizSay(st, 'Everything I taught you, dears! One after the other!', 3);
 }
+// a player walks to x by itself; true once there
+function wizExWalk(p, dt, sol, x) {
+  const d = x - wizExCx(p), far = Math.abs(d) > 8;
+  wizBody(p, dt, sol, { ctl: (q, dd) => { const real = q.input; q.input = Object.assign({}, NO_INPUT, { left: far && d < 0, right: far && d > 0 }); q.pendingJump = false; try { control(q, dd); } finally { q.input = real; } } });
+  if (!far) { p.face = 1; p.vx = 0; }
+  return !far;
+}
 function wizExClash(st, dt) {
   const ph = st.ph, K = WIZEXAM.clash, F = WIZEXAM.floor, ps = G.players, R = wizExRoles(ph), c = ph.cl, sol = wizExHallSolids(ph), H0 = ph.hx;
   c.cool = Math.max(0, c.cool - dt); c.castT += dt;
   let there = true;
   [R.a, R.b].forEach((id, i) => {   // (they walk to their places by themselves)
-    const p = ps[id], tx = H0 + K.at[i], d = tx - wizExCx(p), far = Math.abs(d) > 8;
-    if (far) there = false;
-    wizBody(p, dt, sol, { ctl: (q, dd) => { const real = q.input; q.input = Object.assign({}, NO_INPUT, { left: far && d < 0, right: far && d > 0 }); q.pendingJump = false; try { control(q, dd); } finally { q.input = real; } } });
-    if (!far) { p.face = 1; p.vx = 0; }
+    if (!wizExWalk(ps[id], dt, sol, H0 + K.at[i])) there = false;
     c.fizz[id] = Math.max(0, c.fizz[id] - dt);
   });
   if (!there && ph.modeT < 3) { for (const p of ps) p.pendingAct = false; return; }
@@ -1437,7 +1442,7 @@ function wizExClash(st, dt) {
       if (c.cool > 0) continue;
       const key = WIZEXAM_TEN[c.n];
       Object.assign(c, { n: c.n + 1, turn: 1 - c.turn, cool: K.cool, key, id: p.id, castT: 0, push: Math.max(0, c.push - K.back) });
-      ph.flinch = 0.35; wizCastSound(key); if (key === 'frost') wizCastSound('flame'); wizPop(st, H0 + 690, F - 330 + (c.n % 2) * 40, WIZEXAM_WORD[key], WIZ_SPELLS[key].col, 26);
+      ph.flinch = 0.35; wizCastSound(key); if (key === 'frost') wizCastSound('flame'); st.hints[0] = st.hints[1] = null; wizPop(st, H0 + 600 + (c.n % 2) * 70, F - 270 + (c.n % 2) * 34, WIZEXAM_WORD[key], WIZ_SPELLS[key].col, 26);
       if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
       if (c.n === 10) { Sfx.play('wizExRoar'); ph.roar = 1; wizNews(st, 'NOW TOGETHER! Both hold the action!', true, 4); wizSay(st, 'Together now, dears! TOGETHER!', 2.6); }
       break;
@@ -1449,7 +1454,7 @@ function wizExClash(st, dt) {
     if (both) c.push = Math.max(0, c.push - 0.3 * dt);
     if (both && Math.floor(was * 6) !== Math.floor(c.both * 6)) wizCastSound(WIZEXAM_TEN[Math.floor(c.both * 9)]);
     if (c.both >= 1) {
-      Object.assign(ph, { mode: 'shrink', modeT: 0, jarT: 0, flinch: 0 }); Lumen.flash('#fff4d0', 0.8); if (!reduceMotion) G.shake = 0.6; Cam.punch(0.08);
+      st.hints[0] = st.hints[1] = null; Object.assign(ph, { mode: 'shrink', modeT: 0, jarT: 0, flinch: 0 }); Lumen.flash('#fff4d0', 0.8); if (!reduceMotion) G.shake = 0.6; Cam.punch(0.08);
       for (const k of WIZEXAM_TEN) wizSparks(H0 + 640 + Math.random() * 200, F - 80 - Math.random() * 260, k, 10);
       Sfx.play('wizExCrash'); Sfx.play('wizExPop'); Sfx.play('wizExRoar'); wizNews(st, 'The Blot shrinks!', false, 2); return;
     }
