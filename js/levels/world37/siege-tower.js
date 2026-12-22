@@ -67,7 +67,7 @@
   /* ---------- a stretch begins ---------- */
   function room(st, def, k) {
     const on = st.items && Math.abs(st.tx - PART[k]) < 260 && k > 0; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); words(st);
-    if (!on) { st.sh = new Set(); st.shields = st.shields || 0; fresh(st, PART[k]); st.cp = CP.findIndex(c => c.k === k); place(st); if (k === 0) Lens.cut(1.8, 400, 330); else frame(st, 0, true); }
+    if (!on) { st.sh = new Set(); st.shields = st.shields || 0; fresh(st, PART[k]); st.cp = CP.findIndex(c => c.k === k); place(st); frame(st, 0, true); if (k === 0) Lens.cut(1.8, 400, 330); }
     st.irisIn = on ? 0 : 1;
   }
   function fresh(st, from) { // the road ahead as it was; behind us it stays as we left it
