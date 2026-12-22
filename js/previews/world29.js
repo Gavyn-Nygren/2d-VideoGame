@@ -3,121 +3,37 @@
 'use strict';
 
 // ----- BEGIN 29-1 Rooftop Moonlight Run -----
-// Under a big moon Pip throws the grappling hook onto a lantern post over a wide gap, Bo swings across on the rope and
-// leaps onto the far roof, then heaves Pip up and over. Both cheer.
+// Three shots of the level's own art: hook to hook over the lantern street, lighting the town; the firework works go up
+// behind them; and the moon pagoda tips over with both of them on the spire.
 {
-  const pw29rrTAU = Math.PI * 2;
-  // a tiled roof with curled eaves and its house: top from x to x + w at y
-  const pw29rrRoof = (v, x, y, w) => {
-    const c = v.ctx;
-    c.fillStyle = '#3a3566'; c.fillRect(x + 6, y + 6, w - 12, 180 - y);
-    c.fillStyle = '#2b2750'; c.fillRect(x + 6, y + 6, w - 12, 5);
-    c.fillStyle = '#ffd98a'; for (let wx = x + 16; wx + 10 < x + w - 10; wx += 26) c.fillRect(wx, y + 20, 10, 12);
-    c.fillStyle = '#c8474a'; c.fillRect(x + 3, y + 6, w - 6, 2);
-    c.fillStyle = '#46507f'; c.strokeStyle = '#1f2244'; c.lineWidth = 1.2; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.quadraticCurveTo(x + w + 5, y, x + w + 8, y - 5); c.quadraticCurveTo(x + w + 5, y + 6, x + w - 3, y + 7);
-    c.lineTo(x + 3, y + 7); c.quadraticCurveTo(x - 5, y + 6, x - 8, y - 5); c.quadraticCurveTo(x - 5, y, x, y); c.closePath(); c.fill(); c.stroke();
-    c.strokeStyle = '#8090c8'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 1, y + 0.8); c.lineTo(x + w - 1, y + 0.8); c.stroke();
-  };
-  // ninja Pip / Bo: the hero plus a headband tail. hang: x, y is the grip and rot swings the body under it
-  const pw29rrNinja = (v, id, x, y, o = {}) => {
-    const c = v.ctx, s = 0.6, f = o.face || 1, t = o.t || 0;
-    c.save(); c.translate(x, y);
-    if (o.hang) { c.rotate(o.rot || 0); c.translate(0, 19); }
-    c.strokeStyle = id ? '#d4e6ff' : '#ffd9c2'; c.lineWidth = 1.6; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-f * 6, -11.5); c.quadraticCurveTo(-f * 11, -12 + Math.sin(t * 9 + id) * 1.5, -f * 15, -9 + Math.sin(t * 9 + id + 1) * 2.5); c.stroke();
-    v.hero(id, 0, 0, { s, face: f, mood: o.mood, rot: o.hang ? 0 : o.rot, sq: o.sq, shadow: !o.hang && !o.air });
-    c.fillStyle = id ? '#d4e6ff' : '#ffd9c2'; c.fillRect(-6.4, -12.6, 12.8, 2.2);
-    if (o.hang) { c.strokeStyle = id ? '#5b95ff' : '#ff6b4a'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-4, -14); c.lineTo(-1, -19); c.moveTo(4, -14); c.lineTo(1, -19); c.stroke(); }
-    c.restore();
-  };
-  const pw29rrRope = (v, x0, y0, x1, y1, sag) => {
-    const c = v.ctx;
-    c.strokeStyle = '#4a3a2a'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + (sag || 0), x1, y1); c.stroke();
-    c.strokeStyle = '#e8d8b0'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + (sag || 0), x1, y1); c.stroke();
-  };
-  const pw29rrHook = (v, x, y, rot) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(rot);
-    for (const [col, lw] of [['#1c1a36', 3.4], ['#dfe4f5', 1.6]]) {
-      c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(8, 0); c.quadraticCurveTo(12, -1, 10, -5); c.moveTo(8, 0); c.quadraticCurveTo(12, 1, 10, 5); c.stroke();
-    }
-    c.restore();
-  };
+  const put = (v, sp, x, y, k, r = 0) => { const c = v.ctx; c.save(); c.translate(x, y); c.rotate(r); c.scale(k, k); v.game(() => blitSprite(sp, 0, 0)); c.restore(); }, man = (v, id, x, y, o) => v.game(() => NJA.hero(id, x, y, Object.assign({ s: 0.62, face: 1 }, o))), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  const rope = (v, id, x0, y0, x1, y1) => { const c = v.ctx; c.lineCap = 'round'; for (const [w, col] of [[2.6, id ? '#17305f' : '#6a1f10'], [1.3, id ? '#a8d4ff' : '#ffc89a']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } };
+  const D = 176, HY = 28, L = 66, at = u => { const i = Math.floor(u), f = u - i; if (f < 0.58) { const a = -0.95 + 1.9 * ease(f / 0.58); return { x: i * D + Math.sin(a) * L, y: HY + Math.cos(a) * L, a, i }; } const k = (f - 0.58) / 0.42, X = Math.sin(0.95) * L; return { x: i * D + X + (D - 2 * X) * k, y: HY + Math.cos(0.95) * L - Math.sin(k * Math.PI) * 20, spin: k * 6.283 }; };
   definePreview('Rooftop Moonlight Run', {
-    blurb: 'One throws the grappling hook, the other swings over the gap and pulls them across.',
-    loop: 6.4, still: 2.75,
+    blurb: 'Hook from roof to roof, light the whole town, and jump off the falling pagoda!',
+    loop: 9, still: 1.05,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, ry = 122, HX = 160, HY = 46;
-      // night sky, stars, a big moon, far pagodas
-      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#0e1434'); g.addColorStop(0.6, '#2b2a68'); g.addColorStop(1, '#5a4a86');
-      c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      c.fillStyle = '#ffffff'; for (let i = 0; i < 26; i++) { c.globalAlpha = 0.45 + 0.4 * Math.sin(t * (pw29rrTAU / 3.2) * (1 + i % 2) + i); c.fillRect(v.rand(i * 3 + 1) * 320, v.rand(i * 3 + 2) * 90, 1.4, 1.4); }
-      c.globalAlpha = 1;
-      v.fillCircle(248, 44, 34, 'rgba(210,216,255,0.12)'); v.fillCircle(248, 44, 23, '#faf4d6');
-      v.fillCircle(241, 38, 4.5, 'rgba(196,190,170,0.5)'); v.fillCircle(256, 47, 3, 'rgba(196,190,170,0.5)');
-      c.fillStyle = '#2c2a58';
-      for (const [px, pw, ph] of [[30, 30, 44], [118, 22, 30], [196, 26, 38], [292, 30, 48]]) {
-        c.fillRect(px - pw * 0.3, 150 - ph, pw * 0.6, ph);
-        for (let k = 0; k < 3; k++) { const yy = 150 - ph + k * ph * 0.3, ww = pw * (0.9 - k * 0.12); c.beginPath(); c.moveTo(px - ww, yy + 5); c.lineTo(px, yy - 4); c.lineTo(px + ww, yy + 5); c.closePath(); c.fill(); }
+      const c = v.ctx;
+      if (t < 3.2) { // over the lantern street
+        const u = 0.12 + t * 0.78, off = at(u).x * 0.25 + u * D * 0.75 - 150; v.scene('rfTown', off * 0.7, { y: 4 }); c.save(); c.translate(-off, 0);
+        for (let i = -1; i < 5; i++) { put(v, ROOF.house({ k: 'ridge', w: 480, h: 14, part: 0, v: (i + 6) % 3 }), i * 260 - 40, 150, 0.42); }
+        for (let i = 0; i < 5; i++) { put(v, ROOF.mast(i), i * D, HY - 2, 0.42); const on = u > i + 0.04; put(v, ROOF.big(on, ['#ff7a4a', '#ffb03a', '#ff5a6a'][i % 3]), i * D, HY, 0.42); if (on) v.glow(i * D, HY + 22, 40, '#ff9a5a', 0.35); }
+        for (let i = 0; i < 34; i++) { const q = i / 7, p = at(q), lit = u - q, up = lit > 0 ? lit * lit * 26 + lit * 16 : 0; if (lit > 3) continue; put(v, ROOF.lamp(lit > 0, i), p.x, p.y - 4 - up, 0.5, Math.sin(t * 2 + i) * 0.1); if (lit > 0) v.glow(p.x, p.y - 6 - up, 15, '#ffb05a', 0.3); }
+        for (const id of [1, 0]) { const p = at(u - id * 0.17); if (p.a !== undefined) { const hx = p.x - Math.sin(p.a) * 13, hy = p.y - Math.cos(p.a) * 13; rope(v, id, hx, hy, p.i * D, HY); man(v, id, p.x, p.y + 8, { pose: 'hang', grounded: false, rot: -p.a, mood: 'wow', tails: 0.8 }); } else man(v, id, p.x, p.y + 8, { grounded: false, rot: p.spin, mood: 'joy', tails: 1, vx: 300 }); } c.restore();
+      } else if (t < 6) { // the firework works
+        const q = t - 3.2, off = q * 172, gy = 134, jit = Math.sin(t * 60) * Math.max(0, 0.5 - (q % 0.9)) * 5; c.save(); c.translate(0, jit); v.scene('rfWorks', 200 + off * 0.7, { y: 4 });
+        v.game(() => { for (let i = 0; i < 7; i++) { const f = (q * 0.7 + i / 7) % 1; NJA.firework(f, 24 + ((i * 53) % 150), 24 + (i * 37) % 60, 34, ['#ff6a4a', '#ffc24a', '#6ad0ff', '#ff7fb8', '#8af08a'][i % 5], i); } });
+        for (let i = 0; i < 4; i++) put(v, ROOF.house({ k: 'ridge', w: 480, h: 14, part: 3, v: i % 3 }), i * 246 - off - 20, gy, 0.46);
+        for (let i = 0; i < 26; i++) { const f = (t * 1.3 + i * 0.173) % 1, x = 34 - (i % 6) * 16 + f * 16, y = 170 - (i * 29) % 150 - f * 34; c.globalAlpha = 0.6 * Math.sin(f * Math.PI); v.glow(x, y, 24 + (i % 4) * 7, ['#ff8a3a', '#ffb04a', '#ff5a3a'][i % 3], 0.6); } c.globalAlpha = 1;
+        for (const id of [0, 1]) { const f = (q * 1.35 + id * 0.24) % 1.5, j = f < 0.62 ? Math.sin(f / 0.62 * Math.PI) * 30 : 0; man(v, id, 196 - id * 40 + Math.sin(q * 2 + id) * 6, gy + 1 - j, { vx: 330, vy: j ? (f < 0.3 ? -200 : 200) : 0, grounded: !j, mood: id ? 'scared' : 'grit', tails: 1 }); } c.restore();
+        if (q < 1.5) v.label('RUN!', 214, 46, 26, '#ffcf5a');
+      } else { // the moon pagoda
+        const q = t - 6, u = clamp((q - 0.5) / 1.5, 0, 1), a = 0.03 + Math.sin(q * 9) * 0.012 * (1 - u) + 1.4 * Math.pow(u, 2.4), k = 0.27, px = 96, py = 164, go = clamp((q - 1.42) / 0.95, 0, 1); v.scene('rfMoon', 700 + q * 6, { y: 0 });
+        c.save(); c.translate(px + 34, py + 12); c.rotate(a); c.translate(-34, 0); for (let i = 2; i >= 0; i--) { if (i === 2) put(v, ROOF.spire(), 0, -(i * 150 + 112) * k, k); put(v, ROOF.tier(4 + i, 448 - i * 48), 0, -i * 150 * k, k); } const S = [0, -(2 * 150 + 152) * k]; if (!go) for (const id of [1, 0]) man(v, id, S[0] + (id ? 9 : -9), S[1] + 4 - (id ? 0 : 20), { pose: 'hang', grounded: false, mood: 'scared', rot: a * 0.2, tails: 0.6 }); c.restore();
+        put(v, ROOF.house({ k: 'ridge', w: 480, h: 14, part: 4, v: 1 }), 262, 146, 0.42); if (go) for (const id of [1, 0]) { const g = clamp(go * 1.12 - id * 0.12, 0, 1), x = v.lerp(172, 284 + (id ? -8 : 12), g), y = v.lerp(84, 146, g * g) - Math.sin(g * Math.PI) * 46; man(v, id, x, y, g < 1 ? { grounded: false, rot: g * 6.283, mood: 'wow', tails: 1 } : { pose: 'cheer', mood: 'joy' }); }
+        if (u > 0.45 && q < 2.1) v.label('JUMP!', 160, 40, 28, '#ffe07a'); if (q > 2.35) v.game(() => { for (let i = 0; i < 3; i++) NJA.firework(clamp((q - 2.35) * 1.4 - i * 0.12, 0, 1), 70 + i * 74, 44 + (i & 1) * 22, 36, ['#ffc24a', '#6ad0ff', '#ff7fb8'][i], i); });
       }
-      c.fillStyle = '#211d48'; c.fillRect(0, 150, 320, 30);
-      // the lantern post over the gap, and a hay cart below
-      c.fillStyle = '#5a3824'; c.fillRect(HX - 2, HY + 3, 4, 140); c.fillRect(HX - 14, HY + 8, 28, 2.5);
-      for (const lx of [HX - 12, HX + 12]) { v.fillCircle(lx, HY + 18, 9, 'rgba(255,190,110,0.16)'); c.fillStyle = '#ff7a4a'; c.beginPath(); c.ellipse(lx, HY + 18, 4.2, 5.4, 0, 0, pw29rrTAU); c.fill(); }
-      c.fillStyle = '#e8c860'; c.beginPath(); c.ellipse(HX, 164, 20, 10, 0, Math.PI, 0); c.fill(); c.fillStyle = '#8a5a3a'; v.rr(HX - 20, 163, 40, 8, 2); c.fill();
-      v.fillCircle(HX - 12, 172, 5, '#3c2634'); v.fillCircle(HX + 12, 172, 5, '#3c2634');
-      pw29rrRoof(v, -10, ry, 116); pw29rrRoof(v, 214, ry, 120);
-      // a moon star in the swing's path
-      const got = t > 2.3 && t < 5.9;
-      if (!got) v.star(HX, HY + 96, 5, '#eaf2ff'); else if (t < 2.7) v.sparkle(HX, HY + 96, (t - 2.3) / 0.4, '#eaf2ff', 8);
-      c.strokeStyle = '#dfe4f5'; c.lineWidth = 1.6; v.circle(HX, HY, 3.4); c.stroke();
-      // the beats: aim and throw (0-1.3), swing (1.7-2.9), leap (2.9-3.3), the pull (3.7-4.9), cheers
-      const pipX = 78, hooked = t >= 1.3 && t < 5.9, gx = 104, gy = ry - 20, L = Math.hypot(gx - HX, gy - HY), th0 = Math.atan2(gx - HX, gy - HY);
-      const hand = { x: pipX + 9, y: ry - 9 };
-      if (t < 0.9) {
-        // the aim line sweeps, the ring waits
-        // the aim sweeps and crosses the ring (about 0.74 rad from the hand) just as it turns green
-        const a = 0.74 + 0.45 * Math.sin((t - 0.85) * 5.2);
-        c.fillStyle = '#ffffff'; for (let d = 12; d < 84; d += 11) v.fillCircle(hand.x + Math.cos(a) * d, hand.y - Math.sin(a) * d, 1.3, '#ffffff');
-        c.strokeStyle = t > 0.72 ? '#8fe3b0' : 'rgba(255,255,255,0.8)'; c.lineWidth = 1.6; c.setLineDash(t > 0.7 ? [] : [3, 3]); v.circle(HX, HY, 11); c.stroke(); c.setLineDash([]);
-      }
-      // the swinger's state
-      let bo = null, zipU = v.seg(t, 3.7, 4.9);
-      if (t >= 1.7 && t < 2.9) {
-        const u = v.seg(t, 1.7, 2.9), th = v.lerp(th0, 0.92, e.inOut(u));
-        bo = { hang: true, x: HX + Math.sin(th) * L, y: HY + Math.cos(th) * L, rot: -th };
-      } else if (t >= 2.9 && t < 3.3) {
-        const u = v.seg(t, 2.9, 3.3), x0 = HX + Math.sin(0.92) * L, y0 = HY + Math.cos(0.92) * L + 19;
-        bo = { x: v.lerp(x0, 260, u), y: v.lerp(y0, ry, u) + v.hop(u, 16), air: true };
-      } else if (t >= 3.3) bo = { x: 260, y: ry };
-      // ropes
-      if (t >= 0.9 && t < 1.3) {
-        const u = v.seg(t, 0.9, 1.3), hx = v.lerp(hand.x, HX, u), hy = v.lerp(hand.y, HY, u);
-        pw29rrRope(v, hand.x, hand.y, hx, hy, 3); pw29rrHook(v, hx, hy, Math.atan2(HY - hand.y, HX - hand.x));
-      }
-      const zp = (() => { const u = e.inOut(zipU), w = 1 - u, ax = 92, ay = ry - 20, bx = 226, by = ry - 20; return { x: w * w * ax + 2 * w * u * HX + u * u * bx, y: w * w * ay + 2 * w * u * (ry - 70) + u * u * by }; })();
-      if (hooked) {
-        if (t < 3.7) pw29rrRope(v, hand.x, hand.y, HX, HY, 2); else if (zipU < 1) pw29rrRope(v, zp.x, zp.y, HX, HY, 0);
-        if (bo && bo.hang) pw29rrRope(v, HX, HY, bo.x, bo.y, 0);
-        else if (bo && zipU < 1) pw29rrRope(v, HX, HY, bo.x - 8, bo.y - (bo.air ? 14 : 9), bo.air ? 6 : 0);
-        else if (t < 1.7) pw29rrRope(v, HX, HY, gx, gy, 5);
-        if (zipU < 1) pw29rrHook(v, HX, HY + 2, -Math.PI / 2);
-      }
-      // Bo
-      if (!bo) pw29rrNinja(v, 1, 96 + v.lerp(-30, 0, e.out(v.seg(t, 0, 0.8))), ry, { face: 1, t });
-      else if (bo.hang) pw29rrNinja(v, 1, bo.x, bo.y, { hang: true, rot: bo.rot, face: 1, t, mood: 'wow' });
-      else if (t < 4.9) pw29rrNinja(v, 1, bo.x, bo.y, { face: -1, t, air: bo.air, rot: t >= 3.7 ? 0.2 + 0.18 * Math.sin(t * 16) : 0, mood: t >= 3.7 ? 'grit' : 'happy' });
-      else pw29rrNinja(v, 1, bo.x, ry + v.hop(v.phase(t, 0.5), 9), { face: -1, t, mood: 'joy', air: true });
-      // Pip
-      if (t < 3.7) pw29rrNinja(v, 0, pipX, ry, { face: 1, t, rot: t >= 0.9 && t < 1.15 ? 0.3 : 0 });
-      else if (zipU < 1) pw29rrNinja(v, 0, zp.x, zp.y, { hang: true, rot: -0.15 + Math.sin(t * 9) * 0.12, face: 1, t, mood: 'wow' });
-      else pw29rrNinja(v, 0, 226, ry + v.hop(v.phase(t, 0.5, 0.25), 9), { face: 1, t, mood: 'joy', air: true });
-      // words and sparkle
-      if (t >= 1.3 && t < 1.9) { v.label('Hooked!', HX, HY - 18, 13, '#ffffff'); v.sparkle(HX, HY, (t - 1.3) / 0.6, '#ffffff', 10); }
-      if (t >= 3.7 && t < 4.9) v.label(v.phase(t, 0.6) < 0.5 ? 'Heave!' : 'Ho!', 262, ry - 34, 12, '#ffffff');
-      if (t >= 4.9) { v.label('Across!', 236, 78, 15, '#ffffff'); v.confetti(236, 84, v.seg(t, 4.9, 6.4)); }
+      const f = Math.max(1 - Math.min(Math.abs(t - 3.2), Math.abs(t - 6)) / 0.16, 1 - t / 0.2, (t - 8.8) / 0.2); if (f > 0) { c.fillStyle = 'rgba(16,14,44,' + Math.min(1, f) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }
