@@ -198,6 +198,14 @@ defineOutfit('pirates', {
   bo: [['bandana', { col: '#1f9f8f', dots: '#fff' }], ['shirt', { col: '#fff', top: -9, stripes: '#2f5fc4' }]],
 });
 defineOutfit('pirates-nohat', { from: 'pirates', noHats: true }); // Runaway Ship draws captain and deckhand hats itself
+// Grapple & Zip: riggers, a coil of rope over the shoulder for the hook
+defineOutfitPart('ropecoil', { layer: 'body', draw(c, o) {
+  const g = c.g; g.lineCap = 'round'; for (const [w, q] of [[6, '#5a3230'], [4, '#dcb074']]) { g.lineWidth = w; g.strokeStyle = q; g.beginPath(); g.moveTo(-9.6, -8.8); g.quadraticCurveTo(-1, -7.4, 8.4, -1.6); g.stroke(); } g.lineWidth = 1; g.strokeStyle = '#8a5a35'; g.beginPath(); for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, x = -9.4 + u * 17.8, y = -8.8 + u * u * 5 + u * 2.2; g.moveTo(x - 0.9, y + 1.9); g.lineTo(x + 0.9, y - 1.9); } g.stroke(); g.lineWidth = 2; g.strokeStyle = '#2b2840'; g.beginPath(); g.arc(7.4, -1.8, 2.1, 0, 6.3); g.stroke(); g.lineWidth = 1; g.strokeStyle = o.ring || '#c4cce0'; g.stroke();
+} });
+defineOutfit('riggers', {
+  pip: [['headband', { col: '#3fbf6a', tails: true, stripe: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#3fbf6a' }], ['ropecoil', { ring: '#ffd23f' }]],
+  bo: [['bandana', { col: '#ffd23f', dots: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#2f5fc4' }], ['ropecoil', {}]],
+});
 
 /* ---------- World 19 Tumbleweed Gulch ---------- */
 defineOutfit('cowboys', {
@@ -360,7 +368,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Tethered Spacewalk': 'space-nohat', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
   'Conveyor Belt Chaos': 'candy', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
-  'Runaway Ship': 'pirates-nohat', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
+  'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
   'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
@@ -376,7 +384,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'shrunk', 'Bird Attack Dash': 'shrunk', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'none', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
-  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Grapple & Zip': 'none', 'Quick-Draw Showdown': 'none',
+  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Quick-Draw Showdown': 'none',
   'Paper Plane Race': 'none', 'Dolphin Race': 'none',
 });
 

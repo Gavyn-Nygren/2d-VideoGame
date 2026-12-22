@@ -27,10 +27,10 @@ cpuBrain('runship', {
     if (kr && kr.grab) { const g = M.cn[kr.grab.i]; if (Math.abs(g.u - q.u) < 58 && (g.u - q.u) * q.face > -20) act = true; else if (Math.abs(g.u - q.u) < 58) out[g.u > q.u ? 'right' : 'left'] = true; }
     const d = want - q.u, tol = urgent ? 14 : busy ? 14 : 16; if (Math.abs(d) > tol && !(out.left || out.right)) out[d > 0 ? 'right' : 'left'] = true;
     // over what rolls and sweeps
-    for (const B of M.barrels) { if (B.off || B.h > 40 || B.t < 0.2) continue; const dx = B.u - q.u, v = q.vu - B.vu, T = Math.abs(v) > 20 ? dx / v : 9; if (Math.abs(dx) < 64 && !B.gun && (dx * q.face > 0) && Math.abs(dx) > 20 && q.h < 4 && p.id === (Math.floor(B.t) % 2 ? 0 : 1)) act = true; if (q.h < 2 && ((T > 0 && T < 0.17 + (B.gun ? 0.05 : 0)) || Math.abs(dx) < 30)) out.up = true; }
-    for (const a of M.arms) if (a.k === 'sweep' && a.s === 'go' && (q.u - a.u) * a.d > 0 && (q.u - a.u) * a.d < 62 + lag * 60 && q.h < 2) { out.up = true; delete out.left; delete out.right; }
-    if (q.h > 0 && last.up && q.vh > 0) out.up = true;
-    if (M.sky && M.loot.some(c => c.fly && Math.abs(c.u - q.u) < 90 && c.h > q.h + 30) && q.h < 2) out.up = true;
+    for (const B of M.barrels) { if (B.off || B.h > 40 || B.t < 0.2) continue; const dx = B.u - q.u, v = q.vu - B.vu, T = Math.abs(v) > 20 ? dx / v : 9; if (Math.abs(dx) < 64 && !B.gun && (dx * q.face > 0) && Math.abs(dx) > 20 && q.h < 4 && p.id === (Math.floor(B.t) % 2 ? 0 : 1)) act = true; if (q.h < 2 && ((T > 0 && T < 0.17 + (B.gun ? 0.05 : 0)) || Math.abs(dx) < 30)) out.jump = true; }
+    for (const a of M.arms) if (a.k === 'sweep' && a.s === 'go' && (q.u - a.u) * a.d > 0 && (q.u - a.u) * a.d < 62 + lag * 60 && q.h < 2) { out.jump = true; delete out.left; delete out.right; }
+    if (q.h > 0 && last.jump && q.vh > 0) out.jump = true;
+    if (M.sky && M.loot.some(c => c.fly && Math.abs(c.u - q.u) < 90 && c.h > q.h + 30) && q.h < 2) out.jump = true;
     // hang on when the wave comes over
     if (M.wash && M.wash.t > 0.55 + lag && M.wash.t < 2.5) return { down: true }; if (kr && kr.s === 'gulp' && Math.abs(d) < 10) out.down = true;
     // hammer, fire
