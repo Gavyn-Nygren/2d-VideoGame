@@ -1,176 +1,31 @@
 /* Pip & Bo - Level previews for World 7 (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
-/* the game's castle props (js/levels/world7/cannon-crew.js), drawn at preview size */
-// a keg of powder centred on (x, y)
-function pw7Keg(v, x, y, s = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = '#9a6232'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.5; v.rr(-8, -9, 16, 18, 5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(-5, -7, 3, 14);
-  ctx.fillStyle = '#2a2f4f'; ctx.fillRect(-8, -5, 16, 3); ctx.fillRect(-8, 2, 16, 3);
-  v.fillCircle(0, -10, 2.4, v.c.gold);
-  ctx.restore();
-}
-// an iron cannonball centred on (x, y)
-function pw7Ball(v, x, y, r = 8) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#3c4260'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.5; v.circle(x, y, r); ctx.fill(); ctx.stroke();
-  v.fillCircle(x - r * 0.35, y - r * 0.35, r * 0.3, 'rgba(255,255,255,0.32)');
-}
-// a wooden castle cube (top left at x, y)
-function pw7Cube(v, x, y, sz) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#d9a066'; ctx.fillRect(x, y, sz, sz);
-  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x, y, sz, 3);
-  ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.fillRect(x, y + sz - 3, sz, 3);
-  ctx.strokeStyle = 'rgba(28,26,54,0.2)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let q = 1; q < 3; q++) { ctx.moveTo(x + 3, y + sz * q / 3); ctx.lineTo(x + sz - 3, y + sz * q / 3 + 1); }
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(28,26,54,0.6)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, sz - 1.5, sz - 1.5);
-}
-// a pointed roof on top of a cube (base from x to x + w at y); pw7Flag is the gold flag on its tip
-function pw7Roof(v, x, y, w, h, col) {
-  const ctx = v.ctx;
-  ctx.fillStyle = col; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + w / 2, y - h); ctx.lineTo(x + w + 3, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.moveTo(x + 2, y - 2); ctx.lineTo(x + w / 2 - 1, y - h + 5); ctx.lineTo(x + w / 2 + 1, y - h + 9); ctx.lineTo(x + 7, y - 2); ctx.closePath(); ctx.fill();
-}
-function pw7Flag(v, x, y, t, pole = 26) {
-  const ctx = v.ctx, top = y - pole, wave = Math.sin(t * 6 + x) * 2;
-  ctx.fillStyle = '#e9e4f5'; ctx.strokeStyle = 'rgba(28,26,54,0.5)'; ctx.lineWidth = 1;
-  ctx.fillRect(x - 1.5, top, 3, pole); ctx.strokeRect(x - 1.5, top, 3, pole);
-  v.fillCircle(x, top - 1, 2.5, v.c.gold);
-  ctx.fillStyle = v.c.gold; ctx.beginPath(); ctx.moveTo(x + 1.5, top + 1);
-  ctx.quadraticCurveTo(x + 11, top + 4 + wave * 0.5, x + 20, top + 7 + wave); ctx.quadraticCurveTo(x + 11, top + 10 + wave * 0.5, x + 1.5, top + 13);
-  ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(28,26,54,0.45)'; ctx.stroke();
-}
-
-// 7-1: Pip brings powder and a ball to the cannon and shouts FIRE, Bo aims and fires, the tower tips and its flag falls
+// 7-1: Bo feeds the funnel, Pip aims and fires from Shelly's back, and the tower of the geese comes down stone by stone
 definePreview('Cannon Crew', {
-  blurb: 'One brings powder and balls, the other aims the cannon. Knock the flags down!',
-  loop: 6.5, still: 3.36,
+  blurb: 'Fire the cannon on a giant tortoise and bring the castles of Lord Honk down stone by stone.',
+  loop: 7, still: 3.3,
   draw(v, t) {
-    const ctx = v.ctx, gy = 150, k = t / 6.5, top = 112, cx = 136, sz = 22, tx = 251;
-    v.sky(); v.sun(40, 30, 14); v.clouds(t); v.hills(gy - 30);
-    // the yard, the moat, the castle's island
-    ctx.fillStyle = v.c.stoneEdge; ctx.fillRect(164, gy, 52, 40);
-    v.water(164, gy + 8, 52, 30, t);
-    v.ground(gy, -2, 166); v.ground(gy, 214, 108);
-    for (const [x, y] of [[18, -9], [40, -9], [29, -27]]) pw7Keg(v, x, gy + y);
-    for (const [x, y] of [[54, -8], [70, -8], [62, -22]]) pw7Ball(v, x, gy + y, 7.5);
-    // the gunner's stone platform with battlements
-    v.block(68, top, 94, gy - top + 2, false);
-    ctx.fillStyle = v.c.stoneLight; ctx.fillRect(68, top, 94, 3);
-    // Pip: picks up powder and a ball, hops up past Bo, drops them in, then hops back down to the yard
-    let pipX = 34, pipY = gy, pipFace = 1;
-    const walk1 = v.ease.inOut(v.seg(k, 0.1, 0.17)), jump1 = v.seg(k, 0.17, 0.27), jump2 = v.seg(k, 0.86, 0.93), walk2 = v.ease.inOut(v.seg(k, 0.93, 0.99));
-    if (k > 0.1) pipX = v.lerp(34, 52, walk1);
-    if (k > 0.17) { pipX = v.lerp(52, 108, v.ease.out(jump1)); pipY = v.lerp(gy, top, jump1) + v.hop(jump1, 46); }
-    if (k > 0.86) { pipX = v.lerp(108, 54, jump2); pipY = v.lerp(top, gy, jump2) + v.hop(jump2, 48); pipFace = -1; }
-    if (k > 0.93) { pipX = v.lerp(54, 34, walk2); pipY = gy + (walk2 < 1 ? v.hop(v.phase(t, 0.36), 3) : 0); }
-    if (k > 0.99) pipFace = 1;
-    if (k > 0.1 && k < 0.17) pipY += v.hop(v.phase(t, 0.36), 4);
-    // the cannon: aims from 20 to 42 degrees, kicks back when it fires, and settles again for the next shot
-    const ang = (20 + 22 * v.ease.inOut(v.seg(k, 0.34, 0.46)) - 22 * v.ease.inOut(v.seg(k, 0.88, 0.98))) * Math.PI / 180;
-    const fireK = v.seg(k, 0.48, 0.56), kick = fireK > 0 && fireK < 1 ? Math.sin(fireK * Math.PI) * 6 : 0;
-    const py = top - 18, mx = cx + Math.cos(ang) * 36, my = py - Math.sin(ang) * 36;
-    const kegIn = k > 0.31 && k < 0.48, ballIn = k > 0.35 && k < 0.48;
-    // the hopper on the breech with its two lights (powder, ball)
-    const hx = cx - 12, hy = py - 14;
-    ctx.save(); ctx.translate(cx, py); ctx.rotate(-ang); ctx.translate(-kick, 0);
-    ctx.fillStyle = '#3c4260'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2;
-    v.rr(-16, -9, 50, 18, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2a2f4f'; v.rr(28, -11, 9, 22, 3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; v.rr(-12, -7, 40, 4, 2); ctx.fill();
-    ctx.fillStyle = v.c.gold; ctx.fillRect(4, -9, 3, 18);
-    ctx.restore();
-    ctx.fillStyle = '#8a5833'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx - 22, top - 4); ctx.lineTo(cx - 6, py - 6); ctx.lineTo(cx + 8, py - 2); ctx.lineTo(cx + 18, top - 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    for (const wx of [cx - 12, cx + 10]) { ctx.fillStyle = '#c98b5a'; v.circle(wx, top - 8, 8); ctx.fill(); ctx.stroke(); v.fillCircle(wx, top - 8, 2.5, v.c.ink); }
-    ctx.fillStyle = kegIn && ballIn ? v.c.gold : '#c98b5a';
-    ctx.beginPath(); ctx.moveTo(hx - 12, hy - 12); ctx.lineTo(hx + 12, hy - 12); ctx.lineTo(hx + 4, hy); ctx.lineTo(hx - 4, hy); ctx.closePath(); ctx.fill(); ctx.stroke();
-    [kegIn, ballIn].forEach((lit, q) => { v.circle(hx - 7 + q * 14, hy - 21, 4.5); ctx.fillStyle = lit ? v.c.gold : 'rgba(28,26,54,0.3)'; ctx.fill(); ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2; ctx.stroke(); });
-    // a curved arrow at the muzzle and aim dots while Bo turns the dial
-    const turnA = v.seg(k, 0.33, 0.36) * (1 - v.seg(k, 0.45, 0.48));
-    if (turnA > 0) {
-      ctx.save(); ctx.globalAlpha = turnA; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx, py, 50, -0.25, -0.9, true); ctx.stroke();
-      const ax = cx + Math.cos(-0.95) * 50, ay = py + Math.sin(-0.95) * 50;
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(ax - 6, ay - 3); ctx.lineTo(ax + 4, ay - 4); ctx.lineTo(ax + 1, ay + 6); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    const aimA = v.seg(k, 0.36, 0.4) * (1 - v.seg(k, 0.47, 0.49));
-    if (aimA > 0) {
-      ctx.save(); ctx.globalAlpha = aimA;
-      for (let q = 1; q <= 5; q++) { const u = q * 0.14; v.fillCircle(v.lerp(mx, tx, u), v.lerp(my, 117, u) + v.hop(u, 46), 2.2, '#fff'); }
-      ctx.restore();
-    }
-    // the castle: a base cube, the middle cube the ball breaks, and a top cube with a roof and the flag, which tips over
-    const hit = k > 0.6, rebuild = v.ease.out(v.seg(k, 0.9, 1));
-    pw7Cube(v, tx - 22, gy - sz, sz); pw7Cube(v, tx - 22, gy - 2 * sz, sz);
-    pw7Roof(v, tx - 22, gy - 2 * sz, sz, 14, '#5b95ff');
-    pw7Cube(v, tx, gy - sz, sz);
-    const drawTop = (fall, tip, alpha, flag) => {
-      ctx.save(); ctx.globalAlpha *= alpha;
-      ctx.translate(tx + sz, gy - 2 * sz + fall); ctx.rotate(tip); ctx.translate(-(tx + sz), -(gy - 2 * sz));
-      pw7Cube(v, tx, gy - 3 * sz, sz); pw7Roof(v, tx, gy - 3 * sz, sz, 18, '#ff6b6b');
-      if (flag) pw7Flag(v, tx + sz / 2, gy - 3 * sz - 18, t);
-      ctx.restore();
-    };
-    if (!hit) { pw7Cube(v, tx, gy - 2 * sz, sz); drawTop(0, 0, 1, true); }
-    else {
-      const fall = v.ease.in(v.seg(k, 0.6, 0.65)) * sz + v.ease.in(v.seg(k, 0.71, 0.75)) * sz, roll = v.ease.in(v.seg(k, 0.75, 0.84));
-      const tip = v.ease.in(v.seg(k, 0.64, 0.71)) * Math.PI / 2;
-      // it lands on its side, then skids off the island to the right
-      if (roll < 1) { ctx.save(); ctx.translate(roll * 80, v.hop(roll, 8)); drawTop(fall, tip, 1, k < 0.66); ctx.restore(); }
-      if (k > 0.9) { ctx.save(); ctx.translate(0, -150 * (1 - rebuild)); pw7Cube(v, tx, gy - 2 * sz, sz); drawTop(0, 0, 1, true); ctx.restore(); }
-      // the flag falls off and fades, like in the game
-      const fk = v.seg(k, 0.66, 0.84);
-      if (fk > 0 && fk < 1) {
-        ctx.save(); ctx.globalAlpha = 1 - v.seg(fk, 0.5, 1);
-        ctx.translate(v.lerp(tx + sz / 2 + 3, tx + sz + 34, fk), v.lerp(gy - 3 * sz - 18 + sz, gy - 4, v.ease.in(fk))); ctx.rotate(0.13 + fk * 1.7);
-        pw7Flag(v, 0, 0, t); ctx.restore();
-      }
-      // splinters from the broken cube
-      const sk = v.seg(k, 0.6, 0.75);
-      if (sk > 0 && sk < 1) {
-        ctx.save(); ctx.globalAlpha = 1 - sk; ctx.fillStyle = '#d9a066'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1;
-        for (let q = 0; q < 5; q++) {
-          const a = -2.6 + q * 0.55, sp = 30 + v.rand(q + 3) * 20;
-          ctx.save(); ctx.translate(tx + sz / 2 + Math.cos(a) * sp * sk, gy - 1.5 * sz + Math.sin(a) * sp * sk + 60 * sk * sk); ctx.rotate(q + sk * 8);
-          ctx.fillRect(-4, -2, 8, 4); ctx.strokeRect(-4, -2, 8, 4); ctx.restore();
-        }
-        ctx.restore();
-      }
-      v.puff(tx + sz / 2, gy - 1.5 * sz + 6, v.seg(k, 0.6, 0.72));
-    }
-    // the shot
-    const fly = v.seg(k, 0.49, 0.6);
-    if (fly > 0 && fly < 1) pw7Ball(v, v.lerp(mx, tx + 2, fly), v.lerp(my, 117, fly) + v.hop(fly, 46), 7.5);
-    v.puff(mx + 6, my - 2, v.seg(k, 0.48, 0.6), 'rgba(255,255,255,0.95)');
-    if (k > 0.48 && k < 0.58) v.label('BOOM!', mx + 26, my - 30, 16, v.c.gold);
-    // Bo the gunner and Pip the loader
-    const happy = k > 0.67 && k < 0.88, cheer = happy ? v.hop(v.phase(t, 0.5), 8) : 0;
-    v.hero(1, 82, top + (happy ? v.hop(v.phase(t, 0.5, 0.25), 8) : 0), { face: 1, mood: happy ? 'joy' : k > 0.34 && k < 0.6 ? 'grit' : 'happy' });
-    const flying = (k > 0.17 && k < 0.27) || (k > 0.86 && k < 0.93);
-    v.hero(0, pipX, pipY + (k > 0.27 && k < 0.86 ? cheer : 0), { face: k > 0.27 && k < 0.36 ? 1 : pipFace, shadow: !flying, mood: happy ? 'joy' : flying ? 'grit' : 'happy' });
-    // what Pip carries: the keg and the ball over the head, then tossed into the hopper
-    const keg = v.seg(k, 0.03, 0.06), ball = v.seg(k, 0.06, 0.09), kegT = v.seg(k, 0.28, 0.31), ballT = v.seg(k, 0.32, 0.35);
-    if (keg > 0 && kegT < 1) {
-      const ux = kegT > 0 ? v.lerp(pipX - 6, hx, kegT) : pipX - 6, uy = kegT > 0 ? v.lerp(pipY - 34, hy - 8, kegT) + v.hop(kegT, 14) : pipY - 34 - (1 - keg) * -10;
-      pw7Keg(v, ux, uy, 0.8);
-    }
-    if (ball > 0 && ballT < 1) {
-      const ux = ballT > 0 ? v.lerp(pipX + 7, hx, ballT) : pipX + 7, uy = ballT > 0 ? v.lerp(pipY - 32, hy - 8, ballT) + v.hop(ballT, 14) : pipY - 32 - (1 - ball) * -10;
-      pw7Ball(v, ux, uy, 6);
-    }
-    v.sparkle(hx, hy - 10, v.seg(k, 0.35, 0.45), v.c.gold, 10);
-    if (k > 0.38 && k < 0.5) v.bubble('FIRE!', pipX, top - 32, { size: 11 });
-    // a star for the fallen flag
-    const starK = v.ease.back(v.seg(k, 0.7, 0.76)) * (1 - v.seg(k, 0.86, 0.9));
-    v.star(tx + 30, 52 - v.seg(k, 0.7, 0.9) * 6, 10 * starK);
-    v.confetti(tx + 30, gy - 50, v.seg(k, 0.7, 0.92));
+    const ctx = v.ctx, k = t / 7, gy = 160, S = 0.6, ox = -92, tx = 238, fire = 0.34, hit = 0.42, deck = gy - 176 * S, on = (a, b) => k > a && k < b;
+    v.scene('siegemorning', 40, { y: 4 }); v.ground(gy);
+    // the tower: rows of stones, each on its way since the ball came by
+    const W4 = 13, H4 = 9, fl = Math.max(0, (k - hit) * 7), stone = (i, r) => { const u = v.rand(i * 7 + r * 13), low = r < 5, d = low ? 0 : 0.03 + (r - 5) * 0.035 + u * 0.05, q = fl - d; if (k < hit || q < 0) return [tx + i * W4 + (r % 2 ? 3 : 0), gy - (r + 1) * H4, 0]; const x = tx + i * W4 + (r % 2 ? 3 : 0) + (24 + u * 62) * q, y = gy - (r + 1) * H4 - (low ? 34 : 44) * u * q + 130 * q * q; const rest = gy - 7 - v.rand(i + r * 5) * 15; return [Math.min(x, tx + 24 + u * 62), Math.min(y, rest), y >= rest ? u * 2 : q * (2 + u * 4)]; };
+    for (let r = 0; r < 11; r++) for (let i = 0; i < 4; i++) { const [x, y, a] = stone(i, r); if (k > hit + 0.02 && r < 3 && a === 0) continue; v.pic('siege71s' + (i + r) % 5, [0, 0, 44, 30], c => Brush.stones(c, 1, 1, 42, 28, ['#cbbfa6', '#bfb299', '#d6cbb4', '#c4b496', '#cfc2ac'][(i + r) % 5], i + r, { row: 26, moss: 0.4 }), x, y, 0.31, { rot: a }); }
+    const up = k < hit ? 0 : fl, ry = gy - 99, top = Math.min(gy - 22, ry - 20 * up + 130 * up * up), rx = tx + 27 + Math.min(34, up * 40), ra = Math.min(1.5, up * 1.7);
+    ctx.save(); ctx.translate(rx, top); ctx.rotate(ra); v.game(() => { ctx.save(); ctx.scale(0.62, 0.62); SIEGEA.flag(0, -52, 40, 0, t); ctx.restore(); }); ctx.fillStyle = '#2f5f5a'; ctx.strokeStyle = '#1f3f42'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-34, 2); ctx.lineTo(0, -34); ctx.lineTo(34, 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.save(); ctx.clip(); for (let y = 0; y < 5; y++) for (let x = -5; x < 6; x++) { ctx.fillStyle = ['#4f9a8c', '#5fae9c', '#458a80'][(x + y + 9) % 3]; v.circle(x * 7 + (y % 2 ? 3.5 : 0), -30 + y * 7.4, 4.4); ctx.fill(); } ctx.restore(); ctx.restore();
+    // the geese: one on the roof, Lord Honk behind
+    v.game(() => { const g = up > 0 ? Math.min(1.6, up) : 0; GEESE.honk(292 + g * 6, gy - 4, { s: 0.62, scared: k > hit && k < 0.9, call: k < hit && Math.sin(t * 5) > 0.2 }); GEESE.draw(tx + 27 + g * 30, ry - 22 - g * 66, { s: 0.74, fly: g > 0, shock: g > 0 && g < 0.5 ? 1 : 0, face: g > 0 ? 1 : -1, seed: 1 }); });
+    // Shelly, with the gun on her back
+    const a = k < 0.24 ? v.lerp(20, -4, v.ease.inOut(v.seg(k, 0.12, 0.22))) : k > 0.8 ? v.lerp(-4, 20, v.ease.inOut(v.seg(k, 0.8, 0.95))) : -4, kick = k > fire ? Math.max(0, 1 - (k - fire) * 14) : 0, load = k > 0.2 && k < fire ? ['iron'] : k > 0.78 && k < 0.98 ? ['bomb'] : [];
+    v.game(() => { ctx.save(); ctx.translate(ox, gy); ctx.scale(S, S); ctx.translate(-60, -776); SHELLY.draw({ tor: { x: 60, y: 776, v: 0, ph: 0, rec: kick, mood: k > hit && k < 0.75 ? 'happy' : on(fire, hit) ? 'ouch' : 'calm', tilt: 0, duck: v.clamp((8 - a) / 30, 0, 0.6), pv: true }, gun: { a, load, kick, pop: 0, eat: Math.max(0, 1 - Math.abs(k - 0.2) * 30) }, clock: t, stop: 0, phase: 'fight', racks: 0, seat: 0, bridge: {} }); ctx.restore(); });
+    const boX = k < 0.2 ? v.lerp(4, 32, v.ease.inOut(v.seg(k, 0.02, 0.19))) : k < 0.5 ? 32 : k < 0.62 ? v.lerp(32, 4, v.seg(k, 0.5, 0.62)) : v.lerp(4, 32, v.ease.inOut(v.seg(k, 0.64, 0.78))), has = k < 0.2 ? 'iron' : on(0.6, 0.78) ? 'bomb' : null, joy = on(hit + 0.02, 0.54);
+    v.hero(1, boX, deck + (joy ? v.hop(v.phase(t, 0.42), 9) : 0), { face: on(0.5, 0.63) ? -1 : 1, mood: joy ? 'joy' : 'happy', pose: has ? 'carry' : joy ? 'cheer' : null, shadow: false, s: 0.86 }); if (has) v.game(() => THINGS.draw(has, boX, deck - 36, 0.7, t));
+    v.hero(0, 284 * S + ox, deck, { face: 1, mood: joy ? 'joy' : on(fire, hit) ? 'grit' : 'happy', pose: joy ? 'cheer' : 'sit', shadow: false, s: 0.86 });
+    // the ball
+    const m = [152, 38], u = v.seg(k, fire, hit); if (u > 0 && u < 1) { const x = v.lerp(m[0], tx, u), y = m[1] + 58 * u * u; v.line(x - 20, y - 6 * u - 1, x, y, 'rgba(255,255,255,0.7)', 5); v.game(() => THINGS.draw('iron', x, y, 0.62, t)); }
+    if (on(fire, fire + 0.09)) for (let i = 0; i < 5; i++) v.puff(m[0] + 6 + i * 8, m[1] + i * 1.5 - 2, v.seg(k, fire, fire + 0.05 + i * 0.01)); if (on(hit, hit + 0.12)) for (let i = 0; i < 6; i++) v.puff(tx + i * 11, 92 + (i % 3) * 18, v.seg(k, hit, hit + 0.07 + i * 0.01));
+    if (on(fire, fire + 0.07)) v.label('BOOM!', 196, 24, 20, v.c.gold); if (on(hit + 0.01, hit + 0.16)) v.label('HONK!', 262, 36, 20, '#fff'); if (k > 0.5 && k < 0.66) v.confetti(248, 60, v.seg(k, 0.5, 0.66));
+    const f = k > 0.94 ? v.seg(k, 0.94, 0.99) : 1 - v.seg(k, 0, 0.04); if (f > 0) { ctx.fillStyle = `rgba(24,18,34,${f})`; ctx.fillRect(0, 0, v.W, v.H); }
   },
 });
 
