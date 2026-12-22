@@ -43,8 +43,13 @@ const Movers = {
     for (const p of riders) {
       const o = other(p), top = o.alive && o.onPartner && !o.tileGround && !o.onMover && Math.abs(o.y + o.h - p.y) < 3;
       if (dx) { moveX(p, dx, true); if (top) moveX(o, dx, true); }
-      if (dy) { const was = p.y; p.vy = 0; if (dy < 0) moveY(p, m.y - p.h - p.y, true); else p.y = m.y - p.h; if (top) o.y += p.y - was; }
+      if (dy) { const was = p.y; p.vy = 0; if (dy < 0) this.raise(p, m); else p.y = m.y - p.h; if (top) o.y += p.y - was; }
     }
+  },
+  // lifts a rider; one who stands half under a ledge is slid in under the open part instead of being scraped off
+  raise(p, m) {
+    const up = () => { moveY(p, m.y - p.h - p.y, true); return p.y + p.h - m.y < 0.5; }, x0 = p.x, dir = m.x + m.w / 2 > p.x + p.w / 2 ? 3 : -3;
+    for (let k = 0; !up(); k++) { if (k * 3 > p.w) { moveX(p, x0 - p.x, true); return; } moveX(p, dir, true); }
   },
   mark() { for (const m of this.list) for (const p of G.players) m.on[p.id] = p.alive && p.onMover === m; },
 };
