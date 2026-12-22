@@ -265,6 +265,10 @@ defineOutfit('toys', {
   pip: [['propeller', { cols: ['#e8483a', '#ffd23f', '#3fbf6a', '#b28dff'] }], ['overalls', { col: '#ffd23f', button: '#e8483a' }]],
   bo: [['tophat', { col: '#2b2840', band: '#ffd23f', tall: 9 }], ['shirt', { col: '#2b3a8a', top: -9, belt: '#fff' }], ['buttons', { col: '#ffd23f' }]],
 });
+defineOutfit('slinky', { // Slinky Stairs: the coil sits on their heads, so no hats: rainbow jumpers and scarves
+  pip: [['shirt', { col: '#fff6e2', top: -9, stripes: '#ff8a2c' }], ['neckerchief', { col: '#ffd23f' }]],
+  bo: [['shirt', { col: '#fff6e2', top: -9, stripes: '#7a4fe0' }], ['neckerchief', { col: '#3fd0b0' }]],
+});
 defineOutfit('pyjamas', { // Pillow Fort Battle
   pip: [['nightcap', { col: '#ffc53d', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#ffc53d', top: -9, stripes: '#fff' }]],
   bo: [['nightcap', { col: '#7dd89f', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#7dd89f', top: -9, stripes: '#fff' }]],
@@ -382,7 +386,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
   'Submarine Duo': 'scuba', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',
   'Tractor & Trailer': 'farmers', 'Runaway Pigs': 'farmers', 'Hot Dog Stand Rush': 'hotdogs', 'Pie-Eating Contest': 'pieeaters',
-  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'toys', 'Pillow Fort Battle': 'pyjamas',
+  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'slinky', 'Pillow Fort Battle': 'pyjamas',
   'Defend the Heart': 'zombiefort',
   'Trapeze Catch': 'acrobats', 'Clown Car Getaway': 'clowns', 'Human Cannonball Tour': 'cannonball', 'Stilt Race': 'clowns',
   'Mech Suit Duo': 'factory', 'Runaway Assembly Line': 'factory', 'Magnet Crane Crew': 'factory', 'Robot Rumble': 'factory',

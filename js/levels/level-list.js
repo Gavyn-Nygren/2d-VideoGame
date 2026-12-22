@@ -3786,131 +3786,25 @@ const LEVELS = [
   //
   //
   // ----- BEGIN 22-3 Shipwreck Lights (mode 'shipwreck', js/levels/world22/shipwreck-lights.js) -----
-  // 22-3 Shipwreck Lights (mode 'shipwreck', team, Gavyn's pick): inside a dark (cosy) sunken ship. One carries Glimmer
-  // the lantern fish, whose light shows the hidden levers, wheels, keys, treasure and prickly coral (the action is a big
-  // flash that wakes sleepy anemones and shoos grumpy pufferfish); the other swims with the grabby claw and opens doors,
-  // pushes crates and grabs treasure, but only in the light. Jobs swap every section (Pip lights 1 and 3). The map is
-  // only the two spawns; the mode builds each section from its items (see the top of the level file). Ceiling y 104,
-  // floor y 476.
-  { name: 'Shipwreck Lights', world: 21, kind: 'team', mode: 'shipwreck', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Section',
+  // 22-3 Shipwreck Lights (team, Gavyn's pick; rebuilt December 2026): one long swim up through a pitch-dark ship. Pip
+  // carries Glimmer the lantern fish and flashes, Bo works the grabby claw, all the way. WRECK is the plan of the ship.
+  // The map is only its size and the two starts.
+  { name: 'Shipwreck Lights', world: 21, kind: 'team', mode: 'shipwreck', recordName: 'Shipwreck Lights 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['sea-wreck'],
+    cam: { zoom: 1.25, min: 0.5, look: 0, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
-      lantern: { title: 'Lantern', act: 'flash', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim',
-        howTo: ['Things only show in your light. Flash wakes sleepy anemones.'] },
-      grabber: { title: 'Grabber', act: 'grab', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim',
-        howTo: ['Tap grab at a lever; hold it to turn a wheel. Only in the light!'] },
+      lantern: { title: 'Lantern', act: 'flash', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim', howTo: ['Bo can only grab what your fish lights up.'] },
+      grabber: { title: 'Claw', act: 'grab', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim', howTo: ['Tap to pop jars and tickle arms. Hold to pull and wind.'] },
     },
-    jobOf: 'lantern', jobSwap: 'You swap jobs every section.',
-    tip: 'One carries Glimmer the lantern fish (flash!), one grabs. Levers, keys and treasure only show in the light!',
-    act: { label: 'flash', labels: ['flash', 'grab'] },
-    map: [...Array(9).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), ...Array(8).fill('.'.repeat(32))],
-    rooms: [
-      {
-        title: 'Cargo Hold', lantern: 0, look: 'hold', len: 2800, exit: 2600, act: { label: 'flash', labels: ['flash', 'grab'] },
-        tip: 'Pip carries Glimmer: light the way! Bo grabs: levers and treasure only work in the light.',
-        news: 'Pip lights the way, Bo opens the doors!',
-        items: [
-          ['decor', 'net', 250, 0], ['decor', 'barrel', 270, 476], ['decor', 'sacks', 480, 476], ['port', 380, 200],
-          ['sign', 250, 150, '{L} carries Glimmer the lantern fish!'],
-          ['gems', 340, 410, 3, 40, -22, 'coin'], ['gem', 600, 300, 'pearl'],
-          ['coral', 560, 0, 24, 'floor'], ['coral', 650, 0, 22, 'ceil'],
-          ['sign', 640, 200, '{G}: find the lever in the light!', 'A lever hides in the dark...'],
-          ['lever', 'l1', 762, 200], ['bulk', 800, 250, 476, { door: 'd1', need: ['l1'] }],
-          ['urchin', 960, 250, { dy: 70, per: 4 }], ['coral', 1030, 0, 22, 'ceil'],
-          ['gems', 890, 430, 3, 32, 0, 'coin'],
-          ['sign', 1000, 380, 'A crate! {G} pushes it', 'A crate in the tunnel!'],
-          ['wall', 1100, 74, 220, 318, 'crates'], ['crate', 1130, 1390],
-          ['gems', 1430, 300, 3, 40, 0, 'pearl'],
-          ['decor', 'crab', 1560, 476], ['port', 1700, 200],
-          ['urchin', 1720, 452, { dx: 100, per: 5 }], ['urchin', 1930, 452, { dx: 90, per: 4.5, ph: 2 }],
-          ['gems', 1650, 230, 4, 50, 15, 'coin'],
-          ['coral', 2020, 0, 26, 'ceil'], ['coral', 2100, 0, 26, 'floor'], ['coral', 2190, 0, 24, 'ceil'], ['gem', 2140, 290, 'gem'],
-          ['decor', 'hermit', 2200, 476, { span: 150 }], ['decor', 'barrel', 2330, 476],
-          ['gems', 2290, 200, 2, 44, 0, 'coin'],
-          ['wheel', 'w1', 2390, 410], ['bulk', 2450, 140, 476, { door: 'd2', need: ['w1'] }],
-        ],
-      },
-      {
-        title: 'Galley', lantern: 1, look: 'galley', len: 2950, exit: 2760, act: { label: 'flash', labels: ['grab', 'flash'] },
-        tip: 'Swap! Bo carries Glimmer, Pip grabs. Flash the grumpy pufferfish away, then find the key!',
-        news: 'Swap! Bo lights, Pip grabs',
-        items: [
-          ['sign', 220, 150, 'Swap! {L} carries Glimmer now'],
-          ['decor', 'pots', 80, 0], ['decor', 'stove', 560, 476], ['port', 430, 210],
-          ['wall', 300, 392, 160, 14, 'table'], ['gems', 330, 450, 3, 40, 0, 'coin'],
-          ['sign', 470, 170, 'Grumpy pufferfish! {L}: flash it with {La}', 'Grumpy pufferfish! Flash it away'],
-          ['bulk', 680, 240, 340], ['puffer', 698, 290, 880, 160],
-          ['decor', 'plates', 880, 330], ['coral', 920, 0, 24, 'floor'], ['coral', 1010, 0, 24, 'ceil'],
-          ['gems', 800, 200, 3, 0, 60, 'coin'], ['gem', 1110, 250, 'pearl'],
-          ['decor', 'barrel', 1190, 476], ['key', 'k1', 1260, 450],
-          ['sign', 1300, 170, 'A locked door! Find the key', 'A locked door!'],
-          ['bulk', 1450, 104, 476, { door: 'd1', need: ['k1'], lock: true }],
-          ['urchin', 1650, 290, { dy: 100, per: 4.4 }], ['urchin', 1830, 290, { dy: 100, per: 4.4, ph: 2.1 }], ['urchin', 2010, 290, { dy: 100, per: 4.4, ph: 4.2 }],
-          ['decor', 'crab', 1740, 476], ['gems', 1740, 200, 3, 0, 90, 'coin'], ['gems', 1920, 200, 3, 0, 90, 'coin'],
-          ['decor', 'pots', 2080, 0],
-          ['lever', 'l1', 2250, 220], ['bulk', 2300, 270, 476, { door: 'd2', need: ['l1'] }],
-          ['wall', 2500, 74, 120, 256, 'pipe'], ['wall', 2500, 420, 120, 80, 'pipe'], ['puffer', 2560, 375, 2720, 170],
-          ['gems', 2400, 400, 2, 40, 0, 'coin'], ['gem', 2680, 300, 'gem'],
-        ],
-      },
-      {
-        title: "Captain's Cabin", lantern: 0, look: 'cabin', len: 3050, exit: 2880, act: { label: 'flash', labels: ['flash', 'grab'] },
-        tip: 'Pip carries Glimmer again! Sleepy anemones need a flash. Mind the prickly coral in the dark!',
-        news: 'Swap back! Pip lights, Bo grabs',
-        items: [
-          ['sign', 220, 150, 'Swap back! {L} has Glimmer'], ['decor', 'portrait', 330, 230], ['decor', 'hat', 460, 200],
-          ['gems', 360, 420, 3, 40, 0, 'coin'],
-          ['glow', 'g1', 540, 470], ['sign', 560, 290, 'A sleepy anemone! Flash to wake it'],
-          ['lever', 'l1', 670, 180], ['bulk', 720, 230, 476, { door: 'd1', need: ['g1', 'l1'] }],
-          ['wall', 880, 74, 40, 256], ['urchin', 900, 352, {}],
-          ['coral', 980, 0, 24, 'floor'], ['gem', 990, 300, 'pearl'],
-          ['wall', 1060, 250, 40, 250], ['urchin', 1080, 228, {}],
-          ['coral', 1160, 0, 24, 'ceil'], ['gem', 1170, 330, 'pearl'],
-          ['wall', 1240, 74, 40, 256], ['urchin', 1260, 352, { dy: 8, per: 3 }],
-          ['decor', 'bed', 1420, 476],
-          ['wall', 1560, 74, 200, 318, 'crates'], ['crate', 1590, 1830],
-          ['gems', 1820, 220, 3, 34, 0, 'coin'],
-          ['decor', 'shelf', 1920, 476], ['key', 'k1', 1920, 300], ['decor', 'map', 2010, 210],
-          ['bulk', 2100, 104, 476, { door: 'd2', need: ['k1'], lock: true }],
-          ['urchin', 2300, 452, { dx: 80, per: 4 }], ['coral', 2420, 0, 26, 'ceil'], ['urchin', 2520, 170, { dx: 60, per: 3.5 }],
-          ['decor', 'crab', 2380, 476], ['decor', 'hermit', 2460, 476, { span: 120 }],
-          ['gems', 2240, 250, 3, 50, -20, 'coin'], ['gem', 2660, 200, 'gem'],
-          ['glow', 'g2', 2600, 470], ['wheel', 'w1', 2740, 330],
-          ['bulk', 2800, 104, 476, { door: 'd3', need: ['g2', 'w1'] }],
-        ],
-      },
-      {
-        title: 'Treasure Room', lantern: 1, look: 'treasure', len: 3100, act: { label: 'flash', labels: ['grab', 'flash'] },
-        tip: 'Bo carries Glimmer to the Treasure Room! Pip opens the way and the big chest at the end.',
-        news: 'Last section! Bo lights, Pip grabs',
-        items: [
-          ['sign', 240, 150, 'Last section! The Treasure Room'], ['decor', 'gold', 440, 476], ['port', 330, 210],
-          ['gems', 250, 410, 4, 40, -16, 'coin'],
-          ['bulk', 600, 270, 370], ['puffer', 618, 320, 780, 170],
-          ['gems', 700, 200, 3, 50, 0, 'gem'],
-          ['wall', 900, 74, 200, 318, 'crates'], ['crate', 930, 1170],
-          ['gems', 1180, 300, 2, 0, -70, 'coin'], ['decor', 'anchor', 1200, 476],
-          ['glow', 'g1', 1250, 470], ['lever', 'l1', 1340, 170], ['bulk', 1400, 240, 476, { door: 'd1', need: ['g1', 'l1'] }],
-          ['coral', 1520, 0, 24, 'floor'], ['coral', 1600, 0, 24, 'ceil'], ['decor', 'gold', 1650, 476],
-          ['urchin', 1710, 290, { dy: 100, per: 4.2 }], ['coral', 1800, 0, 26, 'floor'], ['urchin', 1900, 290, { dy: 100, per: 4.2, ph: 3 }],
-          ['coral', 1980, 0, 24, 'ceil'], ['gems', 1560, 300, 3, 110, 0, 'pearl'], ['gem', 1850, 200, 'gem'],
-          ['key', 'k1', 2050, 440], ['bulk', 2150, 104, 476, { door: 'd2', need: ['k1'], lock: true }],
-          ['wall', 2350, 74, 40, 236], ['wall', 2350, 400, 40, 100], ['puffer', 2370, 355, 2480, 170],
-          ['gems', 2250, 420, 3, 30, 0, 'coin'], ['decor', 'gold', 2500, 476],
-          ['wheel', 'w1', 2620, 400], ['bulk', 2700, 104, 476, { door: 'd3', need: ['w1'] }],
-          ['decor', 'gold', 2800, 476], ['decor', 'gold', 3040, 476], ['chest', 2920],
-        ],
-      },
-    ],
-  },
+    act: { label: 'grab', labels: ['flash', 'grab'] },
+    tip: 'It is pitch dark in there. Pip lights the way, Bo opens it!' },
   // ----- END 22-3 Shipwreck Lights -----
   //
   //
   //
   // ----- BEGIN 22-4 Dolphin Race (mode 'dolphinrace', js/levels/world22/dolphin-race.js) -----
-  // 22-4 Dolphin Race (mode 'dolphinrace', versus, best of 5, Gavyn's pick): ride a dolphin along a side-scrolling sea
-  // course: ▲ ▼ swim up and dive, the action leaps high out of the water, leap through gold hoops for a speed boost,
-  // dodge seaweed, buoys, rocks, sleepy turtles, boats and gulls (bumps slow you). First through the coral arch wins.
-  // The map is only the two spawns: the mode draws the whole course (MODES.dolphinrace).
+  // 22-4 Dolphin Race (mode 'dolphinrace', versus, best of 5, Gavyn's pick): ride a dolphin through five seas, leaping,
+  // flipping and swimming through rings. Its rules, map and legend are in the level's own file, which replaces what is here.
   { name: 'Dolphin Race', world: 21, kind: 'versus', mode: 'dolphinrace', ownStep: true,
     match: { bestOf: 5, roundTime: 70 },
     act: { label: 'leap' },
@@ -3945,264 +3839,62 @@ const LEVELS = [
   //   Each level's def sits between its own BEGIN/END lines. world: 22 =====
   //
   // ----- BEGIN 23-1 Tractor & Trailer (mode 'haytractor', js/levels/world23/tractor-trailer.js) -----
-  // 23-1 Tractor & Trailer (mode 'haytractor', team, Gavyn's pick): one little red tractor pulls a hay wagon across rolling
-  // farmland, scrolling right. One drives (▶ gas, ◀ slow / back up, ▼ brake, the action honks at sheep, geese and crows),
-  // the other stands on the wagon and catches the hay bales, pumpkins and golden corn tossed from the fields (◀ ▶ walk,
-  // ▲ jumps, holding the action steadies the stack). Hard bumps fill the load's wobble meter and too many spill it. Each
-  // field ends at a barn where the load is counted, then they swap jobs. The map is only the two spawns; the mode builds
-  // each field from its course (tokens: see the top of the level file).
-  { name: 'Tractor & Trailer', world: 22, kind: 'team', mode: 'haytractor', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Field',
+  // One ride to the fair: Pip drives, Bo keeps a real, wobbling load on the wagon. RIDE.course() lays it all out.
+  { name: 'Tractor & Trailer', world: 22, kind: 'team', mode: 'haytractor', recordName: 'Tractor & Trailer 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['ride-gold', 'ride-pump', 'ride-corn', 'ride-storm', 'ride-night'],
+    cam: { zoom: 0.8, min: 0.5, look: 0, pad: [200, 100], y: 0.7, leash: false }, theme: { motes: '', life: '' },
     jobs: {
-      driver: { title: 'Driver', act: 'honk', legend: '<kbd>D</kbd> gas <kbd>A</kbd> brake, back up',
-        howTo: ['Slow down over bumps or the load wobbles.'] },
-      catcher: { title: 'Catcher', act: 'hold', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump',
-        howTo: ['Walk under the tosses. Hold the action to steady the load.'] },
+      driver: { title: 'Driver', act: 'horn', legend: '<kbd>D</kbd> gas <kbd>A</kbd> brake <kbd>W</kbd> hop',
+        howTo: ['Hop over logs and mud, honk at sheep.'] },
+      loader: { title: 'Loader', act: 'fork', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> hold the load tight',
+        howTo: ['Fork back what flies past. Hold on when it shakes!'] },
     },
-    jobOf: 'drive', jobSwap: 'You swap jobs every field.',
-    tip: 'One drives the tractor, one catches the tosses on the wagon. Don\'t spill the load!',
-    act: { label: 'honk', labels: ['honk', 'hold'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Hay Meadow', drive: 0, look: 'meadow', pace: 145, y0: 405, act: { label: 'honk', labels: ['honk', 'hold'] },
-        tip: 'Pip drives, Bo catches! Keep a steady pace by the farmers, slow down for bumps, then drive up to the barn.',
-        course: ['f210', 'Y:{D} drives! ▶ is the gas', 'f290', 'T:farmer:bbb', 'f250', 'Y:{C} catches the hay!', 'f210', 'u', 'f290', 'T:farmer:bbbb',
-          'f210', 'g300:390', 'r', 'f150', 'Y:Sheep! Honk to shoo them', 'f170', 'S:2', 'f170', 'g300:415', 'T:kid:cbc', 'f380', 'u', 'f150',
-          'Y:High bales! Jump to catch', 'f250', 'T:baler:bBB', 'f210', 'g250:395', 'r', 'f340', 'T:farmer:bbbb', 'f500', 'E'],
-      },
-      {
-        title: 'Pumpkin Patch', drive: 1, look: 'patch', pace: 150, y0: 400, act: { label: 'honk', labels: ['hold', 'honk'] },
-        tip: 'Swap! Bo drives, Pip catches. Pumpkins are heavy: they make the load wobble more. Honk at the crow!',
-        course: ['f210', 'Y:Swap! {D} drives now', 'f290', 'T:farmer:bbbb', 'f210', 'g250:385', 'r', 'f150', 'Y:Pumpkins are heavy!', 'f210',
-          'T:catapult:ppp', 'f420', 'u', 'f250', 'R', 'f150', 'g250:410', 'T:farmer:bpbp', 'f150', 'Y:A crow! Honk it away', 'f210', 'C:1', 'f250', 'r',
-          'f340', 'T:catapult:pppp', 'f380', 'u', 'f290', 'T:kid:cpc', 'f340', 'R', 'f150', 'g250:395', 'T:baler:bBB', 'f500', 'E'],
-      },
-      {
-        title: 'Bumpy Hills', drive: 0, look: 'hills', pace: 155, y0: 410, act: { label: 'honk', labels: ['honk', 'hold'] },
-        tip: 'Pip drives again! Big humps and a little bridge: slow down, or hold on tight. Honk the geese off the road!',
-        course: ['f210', 'Y:Big humps! Slow down or hold on', 'f150', 'g300:370', 'T:farmer:bbbb', 'f250', 'H', 'f250', 'g400:425', 'H', 'f250',
-          'T:catapult:ppp', 'f170', 'g250:395', 'Y:Geese! Honk honk', 'f210', 'G:3', 'f340', 'T:farmer:bpbb', 'f100', 'Y:A little bridge', 'f250',
-          'B:150', 'f250', 'g350:360', 'T:kid:ccb', 'f250', 'H', 'f150', 'g350:410', 'T:baler:bBBb', 'f290', 'L', 'f290', 'T:farmer:bbbb', 'f500', 'E'],
-      },
-      {
-        title: 'Sunset Lane', drive: 1, look: 'sunset', pace: 160, y0: 400, act: { label: 'honk', labels: ['hold', 'honk'] },
-        tip: 'Bo drives to the Big Barn at the fair! Crows, sheep, bumps and lots of hay. Bring home all you can!',
-        course: ['f210', 'Y:To the Big Barn!', 'f290', 'T:farmer:bbbb', 'f210', 'C:2', 'f250', 'r', 'f100', 'g250:385', 'T:catapult:pppp', 'f380', 'u',
-          'f210', 'H', 'f250', 'S:3', 'f380', 'T:farmer:bcbp', 'f340', 'R', 'f150', 'g300:410', 'C:2', 'T:baler:bBBb', 'f380', 'B:140', 'f300',
-          'T:kid:cpc', 'f290', 'L', 'f150', 'g250:395', 'T:farmer:bbbbb', 'f550', 'E:big'],
-      },
-    ],
-  },
+    act: { label: 'horn', labels: ['horn', 'fork'] },
+    tip: 'Bring as much as you can to the fair, and never lose the king!' },
   // ----- END 23-1 Tractor & Trailer -----
   //
   //
   //
   //
   // ----- BEGIN 23-2 Runaway Pigs (mode 'pigherd', js/levels/world23/runaway-pigs.js) -----
-  // 23-2 Runaway Pigs (mode 'pigherd', team, Gavyn's pick): greased pigs escape across the farm, seen from above. One
-  // herds (the action is a big clap: the pigs run away from the herder); the other keeps the gates (the action opens
-  // forward gates, shuts side gates so curious pigs don't trot into the corn, the pond or the pie tent, flips the fork
-  // levers, pulls the barn door rope and opens and shuts the pen). Jobs swap every chase (Pip herds 1 and 3). The map is
-  // only the two spawns; the mode builds each chase from its items (see the top of the level file). Field y 104 to 492.
-  { name: 'Runaway Pigs', world: 22, kind: 'team', mode: 'pigherd', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Chase',
-    jobs: {
-      herder: { title: 'Herder', act: 'clap', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk',
-        howTo: ['Clap: every pig nearby dashes away from you.'] },
-      gatekeeper: { title: 'Gatekeeper', act: 'gate', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk',
-        howTo: ['Press gate at a gate or lever to open or shut it.'] },
-    },
-    jobOf: 'herder', jobSwap: 'You swap jobs every chase.',
-    tip: 'One herds the slippery pigs (clap!), one opens and shuts the gates. Get every pig into the pen!',
-    act: { label: 'clap', labels: ['clap', 'gate'] },
-    map: [...Array(9).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), ...Array(8).fill('.'.repeat(32))],
-    rooms: [
-      {
-        title: 'Barnyard', herder: 0, look: 'farm', len: 2700, keeperY: 390, act: { label: 'clap', labels: ['clap', 'gate'] },
-        tip: 'Pip herds: the pigs run away from you! Bo opens the gate ahead and shuts the side gate.',
-        news: 'Pip herds the pigs, Bo keeps the gates!',
-        pigs: ['Rosie', 'Peanut', 'Truffle', 'Biscuit'], spots: [1, 3],
-        items: [
-          ['solid', 30, 104, 230, 80, 'barn'], ['decor', 'chickens', 330, 160], ['decor', 'flowers', 560, 450],
-          ['route', [[120, 300], [820, 298], [1400, 300], [1900, 300], [2300, 300], [2440, 300]]],
-          ['pigs', 440, 300],
-          ['sign', 300, 440, '{H}: walk behind the pigs, clap with {Ha}', 'Walk behind the pigs: they run away!'],
-          ['sign', 640, 140, '{K}: open the gate with {Ka}', '{K} opens the gate'],
-          ['fence', 820, 104, 820, 240], ['gate', 'g1', 820, 240, 820, 360, { kind: 'fwd' }], ['fence', 820, 360, 820, 492],
-          ['solid', 1020, 150, 70, 60, 'haystack'], ['solid', 1080, 404, 70, 60, 'haystack'],
-          ['mud', 1230, 330, 46], ['sign', 1230, 410, 'Mud! Clap close by to get a pig out', 'Mud! Clap close by'],
-          ['fence', 1420, 104, 1420, 210], ['fence', 1420, 210, 1560, 210], ['gate', 's1', 1560, 210, 1680, 210, { kind: 'side', open: true, zone: 'veg1', swing: -1 }],
-          ['fence', 1680, 210, 1820, 210], ['fence', 1820, 104, 1820, 210],
-          ['zone', 'veg1', 'veg', 1426, 104, 1814, 204, 1620, 268],
-          ['sign', 1500, 440, '{K}: shut the side gate!', 'Shut the side gate!'],
-          ['decor', 'cow', 1980, 450, { f: 1 }], ['decor', 'chickens', 2100, 150],
-          ['fence', 2300, 104, 2300, 190], ['fence', 2300, 410, 2300, 492],
-          ['pen', 2300, 190, 2620, 410],
-        ],
-      },
-      {
-        title: 'Duck Pond', herder: 1, look: 'pond', len: 3200, keeperY: 200, act: { label: 'clap', labels: ['gate', 'clap'] },
-        tip: 'Swap! Bo herds, Pip keeps the gates. Shut the pond gates, and roll the hay into the broken fence!',
-        news: 'Swap! Bo herds, Pip keeps the gates',
-        pigs: ['Daisy', 'Pickles', 'Waffles', 'Button', 'Muffin'], spots: [0, 3],
-        items: [
-          ['route', [[120, 260], [700, 240], [1300, 240], [1520, 280], [2000, 260], [2400, 290], [2700, 300], [2860, 300]]],
-          ['pigs', 430, 260], ['decor', 'flowers', 300, 150], ['decor', 'chickens', 520, 440],
-          ['sign', 300, 420, 'Swap! {H} herds now'],
-          ['fence', 640, 360, 760, 360], ['gate', 's1', 760, 360, 870, 360, { kind: 'side', open: true, zone: 'pondA', swing: 1 }],
-          ['fence', 870, 360, 1080, 360], ['gate', 's2', 1080, 360, 1190, 360, { kind: 'side', open: true, zone: 'pondB', swing: 1 }],
-          ['fence', 1190, 360, 1320, 360], ['fence', 640, 360, 640, 492], ['fence', 1320, 360, 1320, 492],
-          ['zone', 'pondA', 'pond', 646, 366, 980, 492, 815, 296], ['zone', 'pondB', 'pond', 980, 366, 1314, 492, 1135, 296],
-          ['sign', 700, 150, '{K}: shut both pond gates!', 'Two pond gates to shut!'],
-          ['fence', 1450, 104, 1450, 220], ['gate', 'g1', 1450, 220, 1450, 340, { kind: 'fwd' }], ['fence', 1450, 340, 1450, 492],
-          ['fence', 1456, 380, 1740, 380], ['fence', 1810, 380, 2100, 380], ['fence', 2100, 380, 2100, 492],
-          ['zone', 'reeds', 'pond', 1462, 386, 2094, 492, 1700, 318],
-          ['hay', 1775, 236, [1740, 374, 1810, 386], 'reeds'],
-          ['sign', 1610, 160, '{K}: push the hay into the gap', 'The hay fills the gap'],
-          ['mud', 2060, 220, 44],
-          ['fence', 2400, 104, 2400, 230], ['gate', 'g2', 2400, 230, 2400, 350, { kind: 'fwd' }], ['fence', 2400, 350, 2400, 492],
-          ['decor', 'cow', 2580, 160, { f: -1 }], ['decor', 'flowers', 2560, 440],
-          ['fence', 2750, 104, 2750, 180], ['fence', 2750, 420, 2750, 492],
-          ['pen', 2750, 180, 3100, 420],
-        ],
-      },
-      {
-        title: 'Cornfield Maze', herder: 0, look: 'corn', len: 3500, keeperY: 390, act: { label: 'clap', labels: ['clap', 'gate'] },
-        tip: 'Pip herds again! At the fork, Bo pulls the lever: the top way is a dead end in the corn.',
-        news: 'Swap back! Pip herds, Bo keeps the gates',
-        pigs: ['Penny', 'Hamlet', 'Noodle', 'Clover', 'Sprout'], spots: [2, 4],
-        items: [
-          ['route', [[120, 300], [840, 300], [900, 420], [1560, 420], [1800, 300], [2500, 290], [2750, 290], [3050, 300], [3200, 300]]],
-          ['pigs', 440, 300], ['decor', 'chickens', 300, 160],
-          ['sign', 600, 440, 'A fork! {K}: pull the lever with {Ka}', 'A fork in the corn!'],
-          ['solid', 920, 250, 640, 100, 'corn'],
-          ['gate', 'gU', 920, 104, 920, 250, { kind: 'fork' }], ['gate', 'gL', 920, 492, 920, 350, { kind: 'fork' }],
-          ['lever', 'lv', 880, 300, ['gU', 'gL']],
-          ['zone', 'maze', 'corn', 1300, 104, 1560, 244, 840, 200], ['fence', 1566, 104, 1566, 250],
-          ['mud', 1250, 430, 42],
-          ['fence', 1900, 104, 1900, 200], ['fence', 1900, 200, 2040, 200], ['gate', 's1', 2040, 200, 2160, 200, { kind: 'side', open: true, zone: 'corn2', swing: -1 }],
-          ['fence', 2160, 200, 2300, 200], ['fence', 2300, 104, 2300, 200],
-          ['zone', 'corn2', 'corn', 1906, 104, 2294, 194, 2100, 262],
-          ['mud', 2250, 390, 44],
-          ['fence', 2500, 104, 2500, 230], ['gate', 'g1', 2500, 230, 2500, 350, { kind: 'fwd' }], ['fence', 2500, 350, 2500, 492],
-          ['fence', 2620, 390, 2700, 390], ['gate', 's2', 2700, 390, 2810, 390, { kind: 'side', open: true, zone: 'veg3', swing: 1 }],
-          ['fence', 2810, 390, 2900, 390], ['fence', 2620, 390, 2620, 492], ['fence', 2900, 390, 2900, 492],
-          ['zone', 'veg3', 'veg', 2626, 396, 2894, 492, 2755, 326],
-          ['decor', 'flowers', 2950, 150],
-          ['fence', 3050, 104, 3050, 180], ['fence', 3050, 420, 3050, 492],
-          ['pen', 3050, 180, 3400, 420],
-        ],
-      },
-      {
-        title: 'Fairground', herder: 1, look: 'fair', len: 3700, keeperY: 390, barnLen: 280, act: { label: 'clap', labels: ['gate', 'clap'] },
-        tip: 'Bo herds to the county fair! Pip pulls the barn door rope when the pigs come, then picks the way.',
-        news: 'Last chase! Bo herds, Pip keeps the gates',
-        pigs: ['Buttercup', 'Pudding', 'Jellybean', 'Marshmallow', 'Pumpkin', 'Wiggles'], spots: [1, 4],
-        items: [
-          ['route', [[120, 300], [1000, 300], [1260, 300], [1640, 180], [1720, 180], [2200, 180], [2400, 260], [3000, 300], [3200, 300], [3360, 300]]],
-          ['pigs', 460, 300], ['decor', 'bunting', 200, 120, { w: 500 }], ['decor', 'balloons', 760, 440],
-          ['sign', 640, 150, 'The barn door shuts again by itself!', 'The barn door shuts by itself!'],
-          ['solid', 1000, 104, 260, 141, 'barn'], ['solid', 1000, 355, 260, 137, 'barn'],
-          ['gate', 'b1', 1000, 245, 1000, 355, { kind: 'barn' }],
-          ['solid', 1400, 110, 80, 56, 'tent'], ['solid', 1460, 432, 80, 56, 'stall'],
-          ['solid', 1700, 255, 500, 90, 'stall'],
-          ['gate', 'gU', 1700, 104, 1700, 255, { kind: 'fork' }], ['gate', 'gL', 1700, 492, 1700, 345, { kind: 'fork' }],
-          ['lever', 'lv', 1660, 300, ['gL', 'gU']],
-          ['zone', 'splash', 'pond', 2000, 351, 2200, 492, 1640, 410], ['fence', 2206, 345, 2206, 492],
-          ['sign', 1560, 440, 'The top way goes to the fair!', 'Top way to the fair!'],
-          ['mud', 2380, 200, 44],
-          ['fence', 2450, 400, 2540, 400], ['gate', 's1', 2540, 400, 2650, 400, { kind: 'side', open: true, zone: 'pie', swing: 1 }],
-          ['fence', 2650, 400, 2750, 400], ['fence', 2450, 400, 2450, 492], ['fence', 2750, 400, 2750, 492],
-          ['zone', 'pie', 'pie', 2456, 406, 2744, 492, 2595, 336],
-          ['mud', 2880, 330, 42], ['decor', 'balloons', 2900, 150],
-          ['decor', 'ribbonstage', 3000, 128],
-          ['fence', 3200, 104, 3200, 160], ['fence', 3200, 440, 3200, 492],
-          ['pen', 3200, 160, 3600, 440, true],
-        ],
-      },
-    ],
-  },
+  // Eight greased pigs, each with its own trick: a pig is caught with one hero on each side. PIG.course() builds it all.
+  { name: 'Runaway Pigs', world: 22, kind: 'team', mode: 'pigherd', recordName: 'Runaway Pigs 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['farm-dawn', 'farm-corn', 'farm-mud', 'farm-town', 'farm-fair'],
+    cam: { zoom: 1.3, min: 0.6, look: 110, pad: [150, 100], y: 0.72, leash: false },
+    act: { label: 'belly flop' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run, <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run, <kbd>↑</kbd> jump', pad: 'stick ◀ ▶ run, A jump,' },
+    tip: 'Greased pigs slip out of one pair of arms. Close in with one of you on each side!' },
   // ----- END 23-2 Runaway Pigs -----
   //
   //
   //
   //
   // ----- BEGIN 23-3 Hot Dog Stand Rush (mode 'hotdog', js/levels/world23/hot-dog-stand-rush.js) -----
-  // 23-3 Hot Dog Stand Rush (mode 'hotdog', team, Gavyn's pick): one screen inside a striped hot dog stand at the county
-  // fair. The cook (kitchen, left) grills sausages, puts them in buns, adds the toppings the order tickets show and puts
-  // them on the pass shelf; the server (counter, right) takes the fairgoers' orders, carries the hot dogs over and pours
-  // lemonade, before patience runs out. Each shift runs on its own clock with a goal of happy customers; jobs swap every
-  // shift (Pip cooks 1 and 3). The map is only the two spawns; the mode builds the stand (see the top of the level file).
-  // Room fields: cook, len (s), goal, tops, topMin/topMax, two/three (chance of 2/3 hot dogs), maxDogs, bigAt (line
-  // length that adds a hot dog), lemon (chance), every (s between fairgoers), first, patience, extraPat, bus.
-  { name: 'Hot Dog Stand Rush', world: 22, kind: 'team', mode: 'hotdog', ownStep: true, ownHUD: true, noFalls: true, noTime: true, roomWord: 'Shift',
-    jobs: {
-      cook: { title: 'Cook', act: 'cook', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> hop',
-        howTo: ['Cook at the grill, the buns and the toppings.'] },
-      server: { title: 'Server', act: 'serve', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> hop',
-        howTo: ['Serve takes orders and hands out food.', 'Lemonade: hold, let go in the green.'] },
-    },
-    jobOf: 'cook', jobSwap: 'You swap jobs every shift.',
-    tip: 'One cooks the hot dogs, one serves the fairgoers. Follow the arrow, then press the action!',
-    act: { label: 'cook', labels: ['cook', 'serve'] },
-    map: [...Array(9).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), ...Array(8).fill('.'.repeat(32))],
-    rooms: [
-      {
-        title: 'Morning', cook: 0, len: 40, goal: 4, act: { label: 'cook', labels: ['cook', 'serve'] },
-        tops: 'km', topMin: 0, topMax: 1, two: 0, maxDogs: 1, lemon: 0, every: 7, first: 1.0, patience: 40, extraPat: 8,
-        tip: 'Pip cooks: grill, bun, topping, then the pass shelf. Bo takes the orders and hands them over!',
-        news: 'Morning shift: Pip cooks, Bo serves!',
-      },
-      {
-        title: 'Lunch Rush', cook: 1, len: 44, goal: 5, act: { label: 'serve', labels: ['serve', 'cook'] },
-        tops: 'kmr', topMin: 1, topMax: 2, two: 0.2, maxDogs: 2, bigAt: 2, lemon: 0.4, every: 6.5, first: 1.0, patience: 42, extraPat: 8,
-        tip: 'Swap! Bo cooks now. Pip serves and pours lemonade: hold the action, let go in the green!',
-        news: 'Lunch Rush: Bo cooks, Pip serves (and pours lemonade)!',
-      },
-      {
-        title: 'Afternoon', cook: 0, len: 44, goal: 4, act: { label: 'cook', labels: ['cook', 'serve'] },
-        tops: 'kmro', topMin: 0, topMax: 2, two: 0.4, three: 0.05, maxDogs: 3, bigAt: 2, lemon: 0.35, every: 8.5, first: 1.0, patience: 46, extraPat: 8,
-        tip: 'Bigger orders now! Every hot dog on a ticket has its own toppings. Onions are here too.',
-        news: 'Afternoon: Pip cooks, Bo serves. Bigger orders!',
-      },
-      {
-        title: 'County Fair Finale', cook: 1, len: 50, goal: 6, act: { label: 'serve', labels: ['serve', 'cook'] },
-        tops: 'kmroc', topMin: 1, topMax: 2, two: 0.3, three: 0, maxDogs: 3, bigAt: 2, lemon: 0.35, every: 8, first: 1.0, patience: 46, extraPat: 8,
-        bus: { at: 16, n: 4 },
-        tip: 'The County Fair Finale! A hay-ride bus brings a crowd, and there is cheese now. Go go go!',
-        news: 'The Finale: Bo cooks, Pip serves. Here comes the crowd!',
-      },
-    ],
-  },
+  // 23-3 Hot Dog Stand Rush (team, Gavyn's pick; rebuilt December 2026): one night with a hot dog wagon that rolls through
+  // the fair. Pip's hot dogs get ketchup, Bo's get mustard; whoever wants both needs a throw to the partner first. The big
+  // wheel, a power cut, a runaway wagon, and the biggest hot dog in the world. The map is only its size and the two starts.
+  { name: 'Hot Dog Stand Rush', world: 22, kind: 'team', mode: 'hotdog', recordName: 'Hot Dog Stand Rush 2',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fair-night', 'fair-dark', 'fair-lake', 'fair-gala'],
+    cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
+    act: { label: 'grab, throw' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run, <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run, <kbd>↑</kbd> jump', pad: 'stick ◀ ▶ run, A jump,' },
+    tip: 'Pip adds ketchup, Bo adds mustard. Both on one? Throw it to your partner!' },
   // ----- END 23-3 Hot Dog Stand Rush -----
   //
   //
   //
   //
   // ----- BEGIN 23-4 Pie-Eating Contest (mode 'pieeat', js/levels/world23/pie-eating-contest.js) -----
-  // 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, Gavyn's pick): Pip and Bo sit at the judges' table on the
-  // fair stage, hands behind their backs. The action takes a bite (cheeks hold 6), ▲ gulps: a gulp on the crowd's clap is
-  // a GULP! (all of it plus two bonus bites), off the beat only a third. Eating too fast fills the hiccup jar: full = HIC! and
-  // no eating for a moment. First to finish every pie wins the round. The map is only the two spawns: the mode draws
-  // the whole stage (MODES.pieeat).
-  { name: 'Pie-Eating Contest', world: 22, kind: 'versus', mode: 'pieeat', ownStep: true,
+  // 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, Gavyn's pick; rebuilt December 2026): hold the action to put
+  // your face in the pie and ride your breath, spit cherry stones at a face that is up. Five different rounds: four pies
+  // each, pies kicked in by goats, one giant pie to dig in, a turning table and two towers. The map is only the two starts.
+  { name: 'Pie-Eating Contest', world: 22, kind: 'versus', mode: 'pieeat',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['pie-noon', 'farm-corn', 'pie-barn', 'pie-ride', 'farm-fair', 'fair-gala'],
     match: { bestOf: 5, roundTime: 60 },
-    act: { label: 'bite' },
-    legend: {
-      pip: '<kbd>W</kbd> gulp on the clap',
-      bo: '<kbd>↑</kbd> gulp on the clap',
-      pad: '<span data-glyph="a"></span> or stick ▲ gulp on the clap,',
-    },
-    tip: 'The action takes a bite, ▲ gulps. Gulp when the crowd claps! Eat too fast and you get the hiccups.',
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '........1...........2...........', '................................', '................................',
-    ],
-  },
+    cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
+    act: { label: 'hold to munch' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slide, <kbd>W</kbd> spit a stone', bo: '<kbd>←</kbd><kbd>→</kbd> slide, <kbd>↑</kbd> spit a stone', pad: 'stick ◀ ▶ slide, A spit a stone,' },
+    tip: 'Hold to dive in, come up before your breath is gone. Spit stones at a face that is up!' },
   // ----- END 23-4 Pie-Eating Contest -----
   //
   //
