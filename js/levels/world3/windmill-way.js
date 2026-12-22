@@ -15,7 +15,7 @@ const WM_WHEELS = [
   { x: 2140, y: 860, R: 200, om: 0.62, fast: 2.7, arms: 4, kind: 1, foot: 1204, to: [2570, 700, 90] },
   { x: 5420, y: 985, R: 128, om: 0.5, fast: 2.1, mesh: [4, -0.87] },
   { x: 5577, y: 797, R: 113, om: -0.57, fast: -2.38, mesh: [5, -2.18] },
-  { x: 5451, y: 617, R: 104, om: 0.62, fast: 2.6, to: [6060, 1180, 80], out: [-1.9, -1.2] },
+  { x: 5451, y: 617, R: 104, om: 0.62, fast: 2.6, to: [6060, 1180, 80], out: [-2.05, -1.3] },
   { x: 6810, y: 900, R: 185, om: 1, fast: 2.75, arms: 4, kind: 3, foot: 1246, to: [7170, 775, 45] },
   { x: 7290, y: 900, R: 185, om: 1, fast: 2.75, arms: 4, kind: 3, foot: 1246, to: [7650, 775, 45] },
   { x: 7770, y: 900, R: 185, om: 1, fast: 2.75, arms: 4, kind: 3, foot: 1246, to: [8370, 1190, 70] },
@@ -28,7 +28,7 @@ const wmBarge = (w, k) => { const [x, s] = WM_BARGES[k], d = w.v[1 + WM_WHEELS.l
 // the houses round the market square on the last hole: their roofs (x0, eaves; ridge; x1), bumped and rolled over
 const WM_ROOFS = [[9990, 930, 10070, 800, 10150], [10150, 900, 10225, 760, 10300], [10300, 960, 10370, 840, 10440]];
 // the inside of the old mill (hole 4): the wall's line on both sides, from its foot to its cap
-const WM_MILL = { x: 5455, l: y => 5120 + (1180 - y) * 0.166, r: y => 5800 - (1180 - y) * 0.166, top: 400, y: 1180, win: [520, 706] };
+const WM_MILL = { x: 5455, l: y => 5120 + (1180 - y) * 0.166, r: y => 5800 - (1180 - y) * 0.166, top: 400, y: 1180, win: [500, 772] };
 
 linksCourse('Windmill Way', {
   golfer: 0, w: WMW.w, h: WMW.h, sea: wmSea, cart: 'tandem', suit: 'cheese', spinFrom: 1, golferSays: 'I call the wind, you hold on!',
@@ -96,22 +96,23 @@ linksCourse('Windmill Way', {
       if (c.trick && b.ht < 9) return true; const top = C.topAt(b.x, b.y - 60); b.vx *= WM_FLING; b.vy *= WM_FLING; if (b.y + LK.r > top) b.y = top - LK.r; b.last = b.hold; b.hold = null; b.hcd = 0.4; b.top = 0; b.dir = b.vx < 0 ? -1 : 1; if (ev) C.onFling(b, q); return 1;
     }
     if (c.trick) for (const q of WM_WHEELS) {
-      if (b.hcd > 0 && b.last === q.i + 1) continue; const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), wide = b.hcd > 0 ? 58 : 34; if (d > q.R + wide || d < q.R * 0.3) continue; const t = Math.atan2(dy, dx), a = w.v[1 + q.i]; let ha = t - a, hr = d;
+      if ((b.hcd > 0 && b.last === q.i + 1) || (b.last === 5 && q.mesh)) continue; const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), wide = b.hcd > 0 ? 58 : 34; if (d > q.R + wide || d < q.R * 0.3) continue; const t = Math.atan2(dy, dx), a = w.v[1 + q.i]; let ha = t - a, hr = d;
       if (q.arms) { let best = 1e9; for (let k = 0; k < q.arms; k++) { const s = lkNorm(t - a - k * 6.2832 / q.arms), off = Math.abs(d * Math.sin(s)); if (Math.cos(s) > 0 && off < best) { best = off; ha = k * 6.2832 / q.arms; hr = Math.min(q.R - 4, d * Math.cos(s)); } } if (best > wide) continue; } else if (Math.abs(d - q.R) > wide) continue; else hr = q.R + 4;
       b.hold = q.i + 1; b.ha = ha; b.hr = hr; b.ht = 0; b.hx = b.x - q.x - Math.cos(a + ha) * hr; b.hy = b.y - q.y - Math.sin(a + ha) * hr; if (ev) C.onGrab(b, q); return true;
     }
     return 1;
   },
-  // how the computer rides. 0: grab what comes along, call the wind, let go when the fling would land well; 1: just fly;
+  // how the computer rides. 0: grab what comes along (never a wheel it has had, it would go round for ever), call the wind, let go when the fling would land well; 1: just fly;
   // 2: just fly, with the wind called (the barges run, the sails turn out of the way)
   modes: [0, 1, 2],
   auto(c, b, w, H, mode) {
     if (b.hold) { c.mach = true; c.trick = mode === 0 && !wmGood(b, w, WM_WHEELS[b.hold - 1]); return; }
     if (mode === 1) return; if (mode === 2) { c.mach = true; return; }
-    for (const q of WM_WHEELS) { const dx = b.x - q.x, d = Math.hypot(dx, b.y - q.y); if (d < q.R + 180 && b.last !== q.i + 1 && (H.cup - q.x) * (H.cup - b.x) > 0) { c.mach = d < q.R + 70; c.trick = d > q.R * 0.55 && d < q.R + 60; return; } }
+    for (const q of WM_WHEELS) { const dx = b.x - q.x, d = Math.hypot(dx, b.y - q.y); if (d < q.R + 180 && !(b.last > q.i) && (H.cup - q.x) * (H.cup - b.x) > 0) { c.mach = d < q.R + 70; c.trick = d > q.R * 0.55 && d < q.R + 60; return; } }
   },
+  backwards: st => st.hole === 3 && st.b.x > 5470 && st.b.x < 5800,   // (past the first cog, on the mill's floor)
   value(H, x, y) { // how much is left from here, in hits (the roofs and the dyke are no shortcut)
-    if (H.i === 1 && x < 2300) return 3.4 - (x > 2050 ? 0.3 : 0); if (H.i === 3 && x < 5800) return 2.6; if (H.i === 4 && x < 8200) return 3.2 - (x - 6400) / 1900; if (H.i === 5 && x < 9980) return 3 - clamp((x - 8785) / 1400, 0, 0.6) + (x > 9900 ? 0.5 : 0);
+    if (H.i === 1 && x < 2300) return 3.4 - (x > 2050 ? 0.3 : 0); if (H.i === 3 && x < 5800) return 2.6 + clamp((x - 5420) / 380, 0, 1) * 0.4; if (H.i === 4 && x < 8200) return 3.2 - (x - 6400) / 1900; if (H.i === 5 && x < 9980) return 3 - clamp((x - 8785) / 1400, 0, 0.6) + (x > 9900 ? 0.5 : 0);
   },
   onGrab(b, q) { const st = lkS(); Sfx.play('wmGrab'); FX.ring(b.x, b.y, 34, '#fff2b8', 4, 0.3); rumble(1, 0.35, 0.5, 90); st.grabs = (st.grabs || 0) + 1; st.squash = 0.5; st.sqA = Math.atan2(b.y - q.y, b.x - q.x); },
   onFling(b, q) { const v = Math.hypot(b.vx, b.vy); Sfx.play('wmFling', clamp(v / 800, 0.2, 1)); for (let i = 0; i < 10; i++) fxAdd({ kind: 'soft', x: b.x, y: b.y, vx: -b.vx * _fxR(0.1, 0.5) + _fxR(-60, 60), vy: -b.vy * _fxR(0.1, 0.5) + _fxR(-60, 60), life: _fxR(0.25, 0.5), col: 'rgba(255,255,255,0.7)', size: 4, grow: 10, grav: 0, drag: 3 }); if (v > 420) { FX.word(v > 700 ? 'WHEEE!' : 'Whee!', b.x, b.y - 34, '#ffffff', v > 700 ? 28 : 20); Cam.punch(0.05); } rumble(1, 0.5, 0.6, 130); },
@@ -125,7 +126,7 @@ linksCourse('Windmill Way', {
   backdrop: st => wmBackdrop(st), back: st => wmBack(st), behind: st => wmBehind(st), mid: st => wmMid(st), front: st => wmFront(st), ballOver: (st, b) => wmHold(st, b), remote: (st, d) => wmHorn(st, d),
   hud(st, at) {
     const b = st.b; if (st.phase !== 'fly') return; if (b.hold) { if (!st.w.on && b.ht > 0.3 && (st.hole < 2 || b.ht > 1.6)) HUD.prompt(0, 'act', 'Hold: wind!', { at: [st.golfer.x, st.golfer.y - 46] }); if (st.hole < 2 && b.ht > 0.9 || b.ht > 4) HUD.prompt(1, 'act', 'Let go!', at); return; }
-    if (st.hole > 1 && st.hole !== 3) return; for (const q of WM_WHEELS) { const d = Math.hypot(b.x - q.x, b.y - q.y); if (d < q.R + 150 && b.last !== q.i + 1) HUD.prompt(1, 'act', 'Hold: grab!', at); }
+    if (st.hole > 1 && st.hole !== 3) return; for (const q of WM_WHEELS) { const d = Math.hypot(b.x - q.x, b.y - q.y); if (d < q.R + 150 && b.last !== q.i + 1 && !(b.last === 5 && q.mesh)) HUD.prompt(1, 'act', 'Hold: grab!', at); }
   },
 });
 // would letting go now land well? (for the computer: where the fling comes down, or whether the next cog is at hand)
