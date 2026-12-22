@@ -24,7 +24,7 @@ const NO_INPUT = Object.freeze({ left: false, right: false, jump: false, down: f
 const KNOCK_FRICTION = 0.25; // ground/air friction is this much weaker while a knock() slide lasts
 // match timing (seconds): "Round N" banner, each 3-2-1 beat, "GO!" flash, round-end banner, final banner,
 // tick sounds in the last `warn` seconds of a timed round, tied rounds in a row before the match is called
-const MATCH = { ready: 0.9, beat: 0.65, go: 0.7, end: 2.1, endFinal: 2.6, warn: 5, maxTies: 4 };
+const MATCH = { ready: 0.9, place: 1.5, beat: 0.65, go: 0.7, end: 2.1, endFinal: 2.6, warn: 5, maxTies: 4 };
 const matchFrozen = () => !!(G.match && G.match.phase !== 'live');
 const isLive = () => !G.match || G.match.phase === 'live';
 // Runs the level mode's hook `name` (if it has one) and returns its result. A hook that throws is logged once
@@ -168,7 +168,7 @@ function matchTick(dt) {
       if (G.introT <= 0) { m.phase = 'ready'; m.t = 0; Sfx.play('roundStart'); }
       return false;
     case 'ready':
-      if (m.t >= MATCH.ready) { m.phase = 'count'; m.t = 0; m.lastBeat = 3; Sfx.play('beep'); }
+      if (m.t >= (matchPlace() ? MATCH.place : MATCH.ready)) { m.phase = 'count'; m.t = 0; m.lastBeat = 3; Sfx.play('beep'); }
       return false;
     case 'count': {
       const n = 3 - Math.floor(m.t / MATCH.beat);
@@ -201,19 +201,22 @@ function matchTick(dt) {
   }
 }
 
-// the round-banner lines under "Round N"
-function matchSubtitles() {
+// A mode with a new place or rule every round says so in one hook, roundLines(), and draws no card of its own:
+//   [name of the place, what is new, the catch-up gift ('' if none), whose gift (0 or 1)]
+// The round card shows the name as its title, and what is new stays up through 3-2-1.
+function matchPlace() {
+  const r = G.lmode && G.lmode.roundLines ? hook('roundLines') : null;
+  return r ? { name: r[0], what: r[1] || '', gift: r[2] || '', who: r[3] === undefined ? -1 : r[3] } : null;
+}
+// the round-banner lines under "Round N" (under the place's name, where a round has one)
+function matchSubtitles(own = matchPlace()) {
   const m = G.match, mp = [0, 1].filter(k => m.wins[k] === m.need - 1), out = [];
-  // a mode with a new place or rule every round says so here: roundLines() gives [name, what is new]; the second line stays
-  // up through 3-2-1
-  const own = G.lmode && G.lmode.roundLines ? hook('roundLines') : null;
-  if (own) out.push([own[0], C.gold], [own[1], C.paper]);
   if (own && !mp.length && m.need > 1) { /* the pill at the top says best of how many */ }
   else if (m.need === 1) out.push(['Winner takes all!', C.gold]);
   else if (mp.length === 2) out.push(['Final round!', C.gold]);
   else if (mp.length === 1) out.push(['Match point, ' + NAMES[mp[0]] + '!', PCOL[mp[0]]]);
-  else out.push(['Best of ' + m.bestOf + '  ·  first to ' + m.need + ' wins', '#d9d3ef']);
-  if (m.replay) out.push([m.ties >= 2 ? 'Tied again! One more try' : 'Replay: that round was a tie', '#d9d3ef']);
+  else out.push(['Best of ' + m.bestOf + '  ·  first to ' + m.need + ' wins', '#d6dae2']);
+  if (m.replay) out.push([m.ties >= 2 ? 'Tied again! One more try' : 'Replay: that round was a tie', '#d6dae2']);
   return out;
 }
 
