@@ -2,42 +2,6 @@
 'use strict';
 
 /* ---------- shared bits for World 9 (every top-level name starts with pw9) ---------- */
-// draws scene(k) and, at the end of the loop, fades the opening frame in over it, so the loop has no seam
-function pw9Loop(v, k, scene, from = 0.93) {
-  scene(k);
-  if (k > from) { v.ctx.save(); v.ctx.globalAlpha *= v.ease.inOut(v.seg(k, from, 1)); scene(0); v.ctx.restore(); }
-}
-// a vertical gradient from y0 to y1 through the given colours
-function pw9Grad(v, y0, y1, cols) {
-  const g = v.ctx.createLinearGradient(0, y0, 0, y1);
-  cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
-  return g;
-}
-// a friendly volcano cone with a glowing top and fluffy grey puffs (x = crater, base = foot line, s = size)
-function pw9Volcano(v, x, base, s, t, body, shade) {
-  const ctx = v.ctx, top = base - 100 * s, w = 110 * s;
-  ctx.fillStyle = body;
-  ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w * 0.4, base - 60 * s, x - 18 * s, top); ctx.lineTo(x + 18 * s, top);
-  ctx.quadraticCurveTo(x + w * 0.4, base - 60 * s, x + w, base); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = shade;
-  ctx.beginPath(); ctx.moveTo(x + 6 * s, top); ctx.lineTo(x + 18 * s, top); ctx.quadraticCurveTo(x + w * 0.4, base - 60 * s, x + w, base); ctx.lineTo(x + 34 * s, base); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ff9a4a'; ctx.beginPath(); ctx.ellipse(x, top, 19 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(x, top - 0.5, 12 * s, 2.4 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,150,80,0.8)'; ctx.lineWidth = 3 * s; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 8 * s, top + 3 * s); ctx.quadraticCurveTo(x - 15 * s, top + 22 * s, x - 11 * s, top + 38 * s);
-  ctx.moveTo(x + 8 * s, top + 3 * s); ctx.quadraticCurveTo(x + 13 * s, top + 18 * s, x + 18 * s, top + 30 * s); ctx.stroke();
-  for (let i = 0; i < 6; i++) {
-    const f = v.phase(t, 6, i), y = top - 6 * s - f * 90 * s, r = (8 + f * 20) * s, px = x + Math.sin(f * 5 + i) * 8 * s + f * 30 * s;
-    v.fillCircle(px, y, r, 'rgba(150,140,160,' + (0.75 - f * 0.45).toFixed(3) + ')');
-    v.fillCircle(px - r * 0.3, y - r * 0.3, r * 0.55, 'rgba(205,198,212,' + (0.6 - f * 0.35).toFixed(3) + ')');
-  }
-}
-// a fluffy grey ash clump
-function pw9Clump(v, x, y, r) {
-  v.fillCircle(x, y, r, '#8e8598');
-  v.fillCircle(x - r * 0.3, y - r * 0.3, r * 0.5, '#b9b1c2');
-}
-
 // a piece of the real level: its own rules set it up once (movers, scenery, coins), after that each frame puts everything
 // where it should be for the picture and the level draws itself. go(st, on) does that; heroes(st) draws the pair
 const pw9Stages = {};
@@ -122,155 +86,21 @@ definePreview('Ice Age Glacier', {
 });
 
 /* ---------- 9-4 Krakatoa Ash Run ---------- */
-// a palm tree with its foot at (x, y)
-function pw9Palm(v, x, y, s, t) {
-  const ctx = v.ctx, sway = Math.sin(t * 1.3) * 0.06;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.strokeStyle = '#9b6a3e'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -50, 4 + sway * 120, -96); ctx.stroke();
-  ctx.translate(4 + sway * 120, -96);
-  for (let q = 0; q < 6; q++) {
-    ctx.save(); ctx.rotate(-Math.PI / 2 + (q - 2.5) * 0.62 + sway * 2);
-    ctx.fillStyle = q % 2 ? '#3fa45a' : '#2e7f45';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(26, -14, 52, 8); ctx.quadraticCurveTo(26, 0, 0, 0); ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
-}
-// Pip fans the ash away, Bo follows the glowing footprints, floats over the gap on Pip's gust and drops the rope bridge
+// three pieces of the way out: Bo's wind carries Pip over the gorge, the cooled road over the lava, their boat on the great wave
 definePreview('Krakatoa Ash Run', {
-  blurb: 'One fans the ash away, the other finds the path and pulls the levers.',
-  loop: 7.5, still: 3.0,
-  draw(v, t) { pw9Loop(v, t / 7.5, k => this.scene(v, k, k * 7.5)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, W = v.W, gy = 148, gap0 = 174, gap1 = 230, lever = 280;
-    // sky, sea at the horizon, Krakatoa puffing on the right
-    ctx.fillStyle = pw9Grad(v, 0, v.H, ['#f29a7c', '#ffc49a', '#ffe3bb', '#fff0d6']); ctx.fillRect(0, 0, W, v.H);
-    v.fillCircle(56, 30, 18, 'rgba(255,240,200,0.4)'); v.fillCircle(56, 30, 11, 'rgba(255,246,214,0.95)');
-    ctx.fillStyle = pw9Grad(v, 112, v.H, ['#6cc6cf', '#2f8fb0']); ctx.fillRect(0, 112, W, v.H - 112);
-    pw9Volcano(v, 238, 114, 0.62, t, '#8f6f7d', '#7a5c6b');
-    ctx.fillStyle = 'rgba(70,130,90,0.55)'; ctx.beginPath(); ctx.moveTo(0, 130); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 122 + Math.sin(x * 0.03 + 2) * 4); ctx.lineTo(W, 130); ctx.fill();
-    pw9Palm(v, 18, gy, 0.62, t); pw9Palm(v, 306, gy, 0.55, t + 1);
-    // the jungle ground with a gap, sea down in the gap
-    for (const [a, b] of [[-4, gap0], [gap1, W + 4]]) {
-      ctx.fillStyle = '#7a5236'; ctx.fillRect(a, gy, b - a, v.H - gy);
-      ctx.fillStyle = '#8c6142'; for (let x = a + 8; x < b - 10; x += 26) { v.rr(x, gy + 14 + (x % 3) * 4, 9, 5, 2.5); ctx.fill(); }
-      ctx.fillStyle = '#5c3c26'; ctx.fillRect(a === -4 ? b - 3 : a, gy, 3, v.H - gy);
-      ctx.fillStyle = '#4c9a38'; ctx.fillRect(a, gy, b - a, 7);
-      ctx.fillStyle = '#6cc04a'; ctx.fillRect(a, gy, b - a, 4.5);
-      for (let x = a + 5; x < b; x += 10) v.fillCircle(x, gy + 5, 2.8, '#6cc04a');
+  blurb: 'Pip has the light and a big leaf, Bo has the wind. Out from under the volcano, and away on the great wave!',
+  loop: 9, still: 7.2,
+  draw(v, t) {
+    const n = Math.min(2, Math.floor(t / 3)), u = t - n * 3, name = 'Krakatoa Ash Run', part = [1, 2, 4][n], show = (id, x, y, o) => v.hero(id, x, y, Object.assign({}, o, { mood: { fierce: 'grit', wow: 'joy' }[o.mood] || o.mood || 'happy' }));
+    const base = { T: 60 + t, part, show, ashT: 30, fog: 0, blast: 0, end: 0, bolt: 0, holes: [], swarm: [], rains: null, surf: null, winch: 0, glow: 0, got: 150, wave: { x: -9e9, v: 0 } }, put = (st, P) => st.h.forEach((h, i) => Object.assign(h, { vx: 0, vy: 0, face: 1, tool: 0, aim: 0, ride: 0, out: 0, stun: 0, burn: 0, g: 'land', ph: t * 260 }, P[i]));
+    const bugs = (st, x, y) => { st.swarm = Array.from({ length: 5 }, (_, i) => ({ t: 1, ph: i, x: x + Math.cos(t * 3 + i * 1.3) * (16 + i * 5), y: y + Math.sin(t * 3.4 + i * 1.7) * (12 + i * 4), vx: Math.cos(t * 3 + i) * 90, vy: Math.sin(t * 3 + i) * 90 })); };
+    if (n === 0) {
+      const x = 6040 + u * 190, y = 92 + Math.sin(u * 2.4) * 12; pw9Stage(v, name, { x: 6120 + u * 50, y: 130, z: 1.12 }, st => { Object.assign(st, base, { sk: { a: 2, b: 2, u: 1, T: 60 + t }, look: 2 }); st.bridges[1].k = 0; put(st, [{ x, y, g: null, ride: 1, tool: 1, vx: 300 }, { x: 5950, y: ASH.y(5950), tool: 1 }]); bugs(st, x + 60, y - 10); }, () => {});
+    } else if (n === 1) {
+      const x = 9470 + u * 150; pw9Stage(v, name, { x: x + 40, y: 340, z: 1.2 }, st => { Object.assign(st, base, { sk: { a: 3, b: 3, u: 1, T: 60 + t }, look: 3, rains: [{ x0: 9330, x1: 9980, on: 1, warn: 0 }] }); st.lava[2].c = st.lava[2].c.map((c, i) => clamp((x + 260 - 9330 - i * ASH.cell) / 90, 0, 1)); put(st, [{ x: x - 26, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }, { x: x + 32, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }]); }, () => {});
+    } else {
+      const s = 7330 + u * 430, w = Math.sin(u * 2 + 0.6), S = { t: 20 + u, s, u: 0.12, v: 0.52 + w * 0.12, vv: Math.cos(u * 2 + 0.6) * 0.5, vu: 0, spin: 0, X: 0, sp: 430, curl: -0.95 + u * 0.1 }; pw9Stage(v, name, { x: s + 60, y: ASH.ride.y - 190, z: 0.94 }, st => { Object.assign(st, base, { surf: S, look: 'r' }); const [x, y] = MODES.ash.boatAt(st); S.x = x; S.y = y; put(st, [{ x: x + 30, y, g: 'boat' }, { x: x - 38, y, g: 'boat', tool: 1 }]); st.items.forEach(q => { q.t = q.k === 'bug' && MODES.ash.itemAt(st, q)[0] < x + 60 ? 1 : 0; q.hit = 0; }); }, () => {});
     }
-    ctx.fillStyle = '#4fb9dc'; ctx.fillRect(gap0, 166, gap1 - gap0, v.H - 166);
-    ctx.fillStyle = 'rgba(210,240,255,0.95)'; ctx.beginPath(); ctx.moveTo(gap0, 169);
-    for (let i = 0; i <= 8; i++) ctx.lineTo(gap0 + i * 7, 166 + Math.sin(t * 3 + i) * 1.5);
-    ctx.lineTo(gap1, 170); ctx.lineTo(gap0, 170); ctx.fill();
-    // the rope bridge drops in, plank by plank, once Bo pulls the lever
-    const drop = v.seg(k, 0.6, 0.67);
-    if (drop > 0) {
-      const n = 6, pw = (gap1 - gap0) / n;
-      for (const x of [gap0 + 2, gap1 - 2]) v.line(x, gy, x, gy - 12, '#a07a45', 2);
-      ctx.strokeStyle = '#e8cf95'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(gap0 + 2, gy - 12); ctx.quadraticCurveTo((gap0 + gap1) / 2, gy - 4, gap1 - 2, gy - 12); ctx.stroke();
-      for (let i = 0; i < n; i++) {
-        const u = v.clamp(drop * (n + 2) - i, 0, 1);
-        if (u <= 0) continue;
-        const x = gap0 + i * pw, y = gy - 20 * (1 - u);
-        ctx.save(); ctx.globalAlpha *= u;
-        ctx.fillStyle = '#8a5833'; v.rr(x + 0.5, y, pw - 1, 6, 2); ctx.fill();
-        ctx.fillStyle = '#d39a62'; v.rr(x + 1, y - 0.5, pw - 2, 4, 2); ctx.fill();
-        ctx.restore();
-      }
-    }
-    // the windsock at the gap: it streams out while the fan's gust blows
-    const gust = v.seg(k, 0.3, 0.34) * (1 - v.seg(k, 0.5, 0.55));
-    const sx = gap0 - 8;
-    ctx.fillStyle = '#8a5833'; ctx.fillRect(sx - 1.5, gy - 40, 3, 40);
-    ctx.save(); ctx.translate(sx + 1, gy - 37); ctx.rotate((1 - gust) * (0.9 + Math.sin(t * 2) * 0.15));
-    for (let q = 0; q < 3; q++) {
-      const fl = Math.sin(t * (gust > 0.5 ? 14 : 4)) * (q + 1) * 0.5, h0 = 6 - q * 1.2, h1 = 6 - (q + 1) * 1.2;
-      ctx.fillStyle = q % 2 ? '#fff' : '#ff7a3d';
-      ctx.beginPath(); ctx.moveTo(q * 8, -h0 + fl); ctx.lineTo(q * 8 + 8, -h1 + fl); ctx.lineTo(q * 8 + 8, h1 + fl); ctx.lineTo(q * 8, h0 + fl); ctx.fill();
-    }
-    ctx.restore();
-    // the lever on the far side: red until pulled, then green
-    const pulled = k > 0.57, la = pulled ? 0.75 * v.seg(k, 0.57, 0.6) : -0.6;
-    ctx.fillStyle = '#5c3a20'; v.rr(lever - 10, gy - 7, 20, 7, 3); ctx.fill();
-    ctx.save(); ctx.translate(lever, gy - 6); ctx.rotate(la); v.line(0, 0, 0, -22, '#d9c7a0', 4); v.fillCircle(0, -24, 5.5, pulled ? '#5fd17a' : '#e8344e'); ctx.restore();
-    // glowing footprints: the trail only the leader knows
-    for (const x of [96, 134, 254]) {
-      ctx.fillStyle = 'rgba(255,215,90,0.35)'; ctx.beginPath(); ctx.ellipse(x, gy - 1, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd75e';
-      for (const [dx, dy] of [[-4, 0], [4, -2]]) { ctx.beginPath(); ctx.ellipse(x + dx, gy - 1 + dy, 2.8, 1.8, 0, 0, Math.PI * 2); ctx.fill(); }
-    }
-    // where everyone is
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.32), 4) : 0);
-    const fanOn = k > 0.06 && k < 0.58;
-    let pipX = v.lerp(28, 78, v.ease.inOut(v.seg(k, 0.08, 0.28))), pipY = gy + walk(0.08, 0.28);
-    if (k > 0.66) { pipX = v.lerp(78, 214, v.ease.inOut(v.seg(k, 0.66, 0.82))); pipY = gy + walk(0.66, 0.82); }
-    let boX = v.lerp(70, 160, v.ease.inOut(v.seg(k, 0.1, 0.3))), boY = gy + walk(0.1, 0.3), boFace = 1;
-    const fly = v.seg(k, 0.34, 0.5);
-    if (k > 0.34) { boX = v.lerp(160, 250, v.ease.inOut(fly)); boY = gy + v.hop(fly, 46); }
-    if (k > 0.5) { boX = v.lerp(250, 266, v.seg(k, 0.5, 0.55)); boY = gy; }
-    if (k > 0.62) boFace = -1;
-    // the ash cloud: fluffy grey clumps, blown away in a cone in front of Pip's fan
-    // (clumps are gathered into 5 see-through steps and each step is filled in one go: about 110 clumps stay cheap)
-    const ox = pipX + 12, oy = gy - 14, reachR = 270 * v.ease.out(v.seg(k, 0.06, 0.3)), a0 = ctx.globalAlpha;
-    const steps = [[], [], [], [], []];
-    for (let cy = 50, row = 0; cy < gy + 2; cy += 20, row++) {
-      for (let cx = -4 + (row % 2) * 13, col = 0; cx < W + 14; cx += 26, col++) {
-        const x = cx + (v.rand(row * 41 + col) - 0.5) * 8, y = cy + (v.rand(row * 67 + col * 3) - 0.5) * 6;
-        const dx = x - ox, half = 26 + Math.max(0, dx) * 0.6;
-        // how far inside the cleared space this clump sits (bigger = more cleared); behind Pip stays clear too
-        let inside = dx < 0 ? 60 - Math.abs(y - oy) : Math.min(reachR - dx, half - Math.abs(y - oy));
-        inside = Math.max(inside, 92 - x);   // the clear pocket where Pip and Bo start
-        const d = v.clamp(0.6 - inside / 18, 0, 1);
-        if (d <= 0.04) continue;
-        const r = (15 + v.rand(row * 13 + col * 7) * 6) * (0.55 + 0.45 * d), bx = Math.sin(t * 0.6 + row + col) * 1.5;
-        steps[Math.min(4, Math.floor(d * 1.3 * 5))].push(x + bx, y, r);
-      }
-    }
-    steps.forEach((s, i) => {
-      if (!s.length) return;
-      ctx.globalAlpha = a0 * (i + 1) / 5;
-      for (const [col, f, o] of [['#8e8598', 1, 0], ['#b9b1c2', 0.5, -0.3]]) {
-        ctx.fillStyle = col; ctx.beginPath();
-        for (let j = 0; j < s.length; j += 3) { const r = s[j + 2] * f, x = s[j] + s[j + 2] * o, y = s[j + 1] + s[j + 2] * o; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
-        ctx.fill();
-      }
-    });
-    ctx.globalAlpha = a0;
-    // wind streaks out of the fan, and swirls over the gap while the gust carries Bo
-    if (fanOn) {
-      for (let q = 0; q < 4; q++) {
-        const u = v.phase(t, 0.6, q * 0.25), lx = ox + 10 + u * 120, ly = oy - 8 + (q - 1.5) * 9 + Math.sin(u * 8 + q) * 3;
-        ctx.save(); ctx.globalAlpha *= Math.sin(u * Math.PI) * 0.85; v.line(lx, ly, lx + 16, ly - 1, '#fff', 2.5); ctx.restore();
-      }
-    }
-    if (gust > 0) {
-      ctx.save(); ctx.globalAlpha *= gust; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-      for (let q = 0; q < 3; q++) { const u = v.phase(t, 1, q / 3), x = gap0 + u * (gap1 - gap0), y = gy - 30 - Math.sin(u * Math.PI) * 30; ctx.beginPath(); ctx.arc(x, y, 6, Math.PI * 0.2, Math.PI * 1.5); ctx.stroke(); }
-      ctx.restore();
-    }
-    const happy = k > 0.83, lost = k < 0.1;
-    // Bo, the leader, in an explorer hat
-    v.hero(1, boX, boY, { face: boFace, mood: happy ? 'joy' : fly > 0 && fly < 1 ? 'wow' : k > 0.54 && k < 0.6 ? 'grit' : 'happy', shadow: fly <= 0 || fly >= 1 });
-    const hy = boY - 25;
-    ctx.fillStyle = '#c9a66b'; ctx.beginPath(); ctx.ellipse(boX, hy + 2, 13, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e0c48a'; ctx.beginPath(); ctx.ellipse(boX, hy + 1, 8, 7, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#8a5833'; ctx.fillRect(boX - 8, hy - 1, 16, 2.2);
-    if (k > 0.54 && k < 0.6) { v.line(boX + 6, boY - 12, lever + Math.sin(la) * 22, gy - 6 - Math.cos(la) * 22, v.c.boDark, 5); v.line(boX + 6, boY - 12, lever + Math.sin(la) * 22, gy - 6 - Math.cos(la) * 22, v.c.bo, 2.8); }
-    // Pip, the fanner, with a big palm-leaf fan
-    v.hero(0, pipX, pipY, { face: 1, mood: happy ? 'joy' : fanOn && k > 0.3 && k < 0.5 ? 'grit' : 'happy' });
-    const wave = fanOn ? Math.sin(t * 16) * 0.35 : Math.sin(t * 2) * 0.05;
-    ctx.save(); ctx.translate(pipX + 9, pipY - 9); ctx.rotate(-0.55 + wave);
-    v.line(0, 0, 9, -7, '#8a5833', 2.5); ctx.translate(9, -7);
-    ctx.fillStyle = fanOn ? '#58c46e' : '#4caf5c'; ctx.strokeStyle = '#2e7f45'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 15, -1.25, 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    // words
-    if (lost) v.label('?', boX + 14, gy - 36, 16, '#fff');
-    if (k > 0.13 && k < 0.27) v.bubble('This way!', boX, gy - 34);
-    if (k > 0.36 && k < 0.5) v.label('WHOOSH!', 202, 52, 16, '#fff');
-    if (k > 0.53 && k < 0.6) v.bubble('Pull!', boX, gy - 34);
-    if (k > 0.83) { v.confetti(232, gy - 30, v.seg(k, 0.83, 0.99)); v.star(232, 72 - 6 * v.seg(k, 0.84, 0.95), 9 * v.ease.back(v.seg(k, 0.83, 0.9)) * (k < 0.99 ? 1 : 0)); }
+    pw9Cut(v, u, 3);
   },
 });
