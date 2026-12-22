@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 35-1 Moonwick Academy, class 'lift' (Levitation). */
 'use strict';
 
-/* The plan (rules: js/levels/world35/wiz-lift.js). The jobs are S.ph.lift and S.ph.ride (they swap at floors 3 and 5);
+/* The plan (rules: js/levels/world35/wiz-lift.js). The jobs are S.ph.lift and S.ph.ride (the same all class);
    both read the class's plan(st), the same plan the hints use.
    - LIFTER: holds the wand while the slab is below the plan's height or off its x (sliding it with left / right), lets
      go when it is above (it sinks slowly), rests at 15 % focus when the rider is safe on a ledge, and never lifts a
@@ -62,6 +62,10 @@ function wizLiftRiderLedge(bst, p, out, S, P) {
     if (Math.abs(P.x - cx) < 26 && P.y < feet - 34 && wizBrainTap(bst, 'hop', 0.5)) out.jump = true;
     return true;
   }
+  // the target is under this ledge, with another ledge below that: drop down through this one
+  if (P.y > feet + 10 && g.one && ph.solids.some(r => r.kind === 'ledge' && !r.off && r !== g && r.y0 > feet + 10 && r.y0 < feet + 160 && P.x > r.x0 - 34 && P.x < r.x1 + 34)) {
+    const tx = clamp(P.x, g.x0 + 20, g.x1 - 20); wizLiftWalk(out, cx, tx, 8); if (Math.abs(tx - cx) < 10) out.down = true; return true;
+  }
   // a one-way ledge above, toward the target: under it, then jump up through it
   let up = null;
   if (P.y < feet - 20) for (const r of ph.solids) {
@@ -83,7 +87,8 @@ function wizLiftRiderBoard(bst, p, out, S) {
   if (!p.grounded) return out;
   const over = cx > sx0 + 4 && cx < sx1 - 4;
   if (!over && top > feet + 8 && feet < wizLiftBase(k) - 4) return out;   // the slab is still below this ledge: wait
-  if (top > feet - 95 && top < feet + 34 && cx > sx0 - 220 && cx < sx1 + 220) {
+  if (cx > sx0 - 14 && cx < sx1 + 14 && top < feet - 20) return out;   // it hangs overhead: wait till it has slid aside
+  if (top > feet - 95 && top < feet + 34 && cx > sx0 - 340 && cx < sx1 + 340) {
     const want = (sx0 + sx1) / 2;
     wizLiftWalk(out, cx, want, 4);
     const gap = Math.max(sx0 - cx, cx - sx1);   // > 0: beside the slab, <= 0: over it

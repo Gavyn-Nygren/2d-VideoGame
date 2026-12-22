@@ -12,7 +12,8 @@
      WZA.hm(c, g)                   Headmistress Thimblewick: c = st.hm, g = wizHmGeo(c)
      WZA.hat(id, x, y, s, n, t)     a first-year hat on its own (brim centre at x, y)     the outfit 'moonwick' is in here
      WZA.cast(p, ang, key, k)       this frame p points the wand that way, its tip burning in the spell's colour; returns
-                                    the tip (p's own coordinates)
+                                    the tip in p's own coordinates. While a class draws, the players' x, y are SCREEN
+                                    coordinates (the core took st.cam away): add st.cam.x, st.cam.y to get the class's space
      WZA.beam(x0, y0, x1, y1, key, t, k)   a spell in the air     WZA.sigil(x, y, r, key, t, a)   a turning magic circle
      WZA.motes(x, y, r, key, t, n)  sparks drifting round a spot  WZA.glow(x, y, r, col, a)  a soft light, painted (cheap)
      WZA.tower(c, x, y, w, h, o)    one of the school's crooked towers    WZA.castle(c, x, y, s, o)  the whole school
