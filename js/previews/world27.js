@@ -1,6 +1,6 @@
 /* Pip & Bo - Level previews for World 27 Robot Factory (see js/previews/preview-core.js for how to write one).
    Every top-level name starts with pw27. Each level's preview sits between its own BEGIN/END lines
-   (helpers pw27m = mech, pw27a = assembly line, pw27r = rumble). */
+   (helpers pw27m = mech, pw27r = rumble). */
 'use strict';
 
 if (typeof definePreview === 'function') {
@@ -44,50 +44,41 @@ if (typeof definePreview === 'function') {
     else { c.fillStyle = pal[1]; c.fillRect(x + 3, y + 3, s - 6, 2); }
   };
   // ----- BEGIN 27-1 Mech Suit Duo preview -----
-  // The big mech walks right (Bo in the chest window works the legs, Pip in the dome works the arm). A wall with a
-  // glowing spot: the arm swings to the spot and punches three times, the wall bursts, the mech strides through.
-  const pw27mMech = (v, x, feet, t, walk, armA, punch) => {
-    const c = v.ctx, step = Math.sin(walk * 6);
-    // legs
-    for (const k of [-1, 1]) { const lx = x + k * 12 + (k * step * 5); c.fillStyle = '#5d6a8e'; v.rr(lx - 6, feet - 30, 12, 30, 4); c.fill(); c.fillStyle = '#2a2f4f'; v.rr(lx - 9, feet - 6, 18, 6, 3); c.fill(); }
-    // body with the chest window (Bo) and the dome (Pip)
-    c.fillStyle = '#9aa8c8'; c.strokeStyle = '#2a2f4f'; c.lineWidth = 2; v.rr(x - 28, feet - 74, 56, 46, 10); c.fill(); c.stroke();
-    pw27Stripes(v, x - 24, feet - 36, 48, 5);
-    c.fillStyle = 'rgba(190,240,255,0.5)'; v.rr(x - 14, feet - 68, 28, 24, 7); c.fill();
-    v.hero(1, x, feet - 45, { s: 0.75, face: 1, mood: 'grit' });
-    c.fillStyle = 'rgba(190,240,255,0.5)'; v.circle(x - 4, feet - 82, 14); c.fill(); c.strokeStyle = '#2a2f4f'; c.stroke();
-    v.hero(0, x - 4, feet - 72, { s: 0.65, face: 1, mood: 'joy' });
-    // the arm (angle armA, reaching out on a punch)
-    const sx = x + 24, sy = feet - 62, len = 30 + punch * 18, ex = sx + Math.cos(armA) * len, ey = sy + Math.sin(armA) * len;
-    v.line(sx, sy, ex, ey, '#5d6a8e', 7);
-    v.fillCircle(ex, ey, 8, '#ff8a5a'); c.strokeStyle = '#2a2f4f'; c.lineWidth = 1.5; v.circle(ex, ey, 8); c.stroke();
-    return { ex, ey };
+  // Two pictures. The yard at sunrise: the giant suit strides up to a blast door, Pip kicks the orange ring, Bo punches the
+  // blue one, and it bursts. Then BRUTE in the reactor hall: duck under its hook, and one on the ring that lights up.
+  // The suit is built from the level's own painters: feet at x, y; K = its size; foe = BRUTE, looking left.
+  const pw27mSuit = (v, x, y, K, o) => {
+    const c = v.ctx, f = o.foe ? 1 : 0, M = MODES.mechduo, P = (k, box, fn, X, Y, rot = 0, s = 1) => v.pic('mk' + k + f, box, q => fn(q, f), X * K, Y * K, K * s, { rot }), duck = o.duck || 0, hy = -(120 - 82 * duck) + (o.bob || 0), lean = o.lean || 0, w = o.walk || 0;
+    c.save(); c.translate(x, y); if (f) c.scale(-1, 1); const arm = (sx, sy, hx, hy2, near) => { const an = o.fistA !== undefined && near ? o.fistA : Math.atan2(hy2 - sy, hx - sx), wx = hx - Math.cos(an) * 34, wy = hy2 - Math.sin(an) * 34, [ex, ey] = M.joint(sx, sy, wx, wy, 58, 74, 1), a2 = Math.atan2(wy - ey, wx - ex); c.lineCap = 'round'; for (const [q, col] of [[27, '#141828'], [21, f ? '#241c26' : '#2c3040']]) { c.strokeStyle = col; c.lineWidth = q * K; c.beginPath(); c.moveTo(sx * K, sy * K); c.lineTo(ex * K, ey * K); c.stroke(); } P('fore', [-16, -44, 94, 32], (q, d) => P27.mkFore(q, 78, d), wx - Math.cos(a2) * 72, wy - Math.sin(a2) * 72, a2); P('elb', [-20, -20, 20, 20], (q, d) => P27.mkBall(q, 15, d ? '#6a6470' : '#c8d0dc'), ex, ey); P('fist', [-42, -42, 58, 42], (q, d) => P27.mkFist(q, d), hx, hy2, an, near && o.big || 1.08); if (f) P('spk', [-55, -62, 55, 38], q => P27.mkSpikes(q), sx, sy); else P('sho', [-32, -32, 32, 32], q => P27.mkBall(q, 27, '#4486e8'), sx, sy); };
+    const leg = (hx, fx, fy, r) => { const ax = fx + Math.sin(r) * 34, ay = fy - Math.cos(r) * 34, h0 = hy + 8, [k0, k1] = M.joint(hx, h0, ax, ay, 51, 53, -1), low = Math.max(0, k1 + 26), kx = k0 + low * 0.7, ky = k1 - low; P('thi', [-30, -16, 30, 74], (q, d) => P27.mkThigh(q, 56, d), hx, h0, Math.atan2(ky - h0, kx - hx) - 1.571, 0.94); P('shi', [-40, -16, 40, 74], (q, d) => P27.mkShin(q, 58, d), kx, ky, Math.atan2(ay - ky, ax - kx) - 1.571, 0.94); P('kne', [-22, -22, 22, 22], (q, d) => P27.mkBall(q, 17, d ? '#6a6470' : '#c8d0dc'), kx, ky); P('boo', [-48, -54, 76, 12], (q, d) => P27.mkBoot(q, d), fx, fy, r); };
+    const s0 = Math.sin(w), s1 = Math.sin(w + 3.1416), up = q => -Math.max(0, Math.cos(q)) * 30 * (w ? 1 : 0), H1 = o.hand || [-100 - s0 * 16, hy + 2], H0 = o.hand0 || [104 + s0 * 14, hy - 44]; arm(44 + lean * 90, hy - 98, H0[0], H0[1], false);
+    c.save(); c.translate(0, hy * K); c.rotate(lean); P('pack', [-124, -226, -20, 0], (q, d) => P27.mkPack(q, d), 0, 0); c.restore(); if (!f) { c.fillStyle = '#ffb43c'; c.beginPath(); c.moveTo(-64 * K, (hy - 206) * K); c.quadraticCurveTo(-90 * K, (hy - 206 + Math.sin(v.t * 9) * 8) * K, -118 * K, (hy - 196) * K); c.lineTo(-64 * K, (hy - 180) * K); c.fill(); }
+    leg(20, 28 + s1 * 44, up(w + 3.1416), 0); if (o.kick) leg(-14, v.lerp(-28, 122, o.kick), -44 * o.kick, -0.5 * o.kick); else leg(-14, -28 + s0 * 44, up(w), 0);
+    c.save(); c.translate(0, hy * K); c.rotate(lean); P('hips', [-60, -22, 64, 38], (q, d) => P27.mkHips(q, d), 0, 0); if (f) { P('pil', [-25, -58, 25, 12], q => P27.mkPilot(q), 2, -128); P('hor', [-80, -206, 90, -116], q => P27.mkHorns(q, 0), 0, 0); P('tor', [-92, -142, 108, 18], q => P27.mkTorso(q, 1), 0, 0); c.fillStyle = o.dizzy ? '#ffb84a' : '#b8ff4a'; c.beginPath(); for (const [X, Y] of o.dizzy ? [[18, -94], [80, -86], [80, -83], [18, -90]] : [[14, -104], [82, -88], [84, -81], [24, -84]]) c.lineTo(X * K, Y * K); c.fill(); } else {
+      v.fillCircle(2 * K, -30 * K, 31 * K, '#4a3024'); c.save(); v.circle(2 * K, -30 * K, 30 * K); c.clip(); v.hero(0, 0, -6 * K, { s: 1.42 * K, face: 1, mood: o.mood || 'joy' }); c.restore(); P('tor', [-92, -132, 92, 18], q => P27.mkTorso(q, 0), 0, 0); P('gl0', [-32, -32, 32, 32], q => P27.mkGlass(q, 0), 2, -30); for (const [X, r] of [[30, 11.5], [62, 9]]) { v.fillCircle(X * K, -86 * K, r * K, '#fff6cc'); v.fillCircle((X + 3) * K, -86 * K, r * 0.5 * K, '#e07a1c'); v.fillCircle((X + 3) * K, -86 * K, r * 0.28 * K, '#2c2430'); }
+      v.hero(1, 6 * K, -114 * K, { s: 1.62 * K, face: 1, mood: o.mood || 'joy' }); P('col', [-58, -12, 58, 14], q => P27.mkCollar(q), 4, -120); P('gl1', [-50, -72, 50, 4], q => P27.mkGlass(q, 1), 4, -124); } c.restore(); arm((f ? -44 : -30) + lean * 90, hy - (f ? 108 : 96), H1[0], H1[1], true); c.restore();
   };
   definePreview('Mech Suit Duo', {
-    blurb: 'Drive one big robot together: one works the legs, the other the arms. Punch walls, grab ledges!',
-    loop: 6, still: 2.6,
+    blurb: 'One giant robot, two pilots! Pip is the legs, Bo is the arms. Kick, punch, climb and catch BRUTE.',
+    loop: 8.4, still: 6.72,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      const walk1 = e.inOut(v.seg(t, 0, 1.6)), walk2 = e.inOut(v.seg(t, 3.6, 5.6));
-      const scroll = walk1 * 60 + walk2 * 120;
-      pw27Hall(v, t, scroll);
-      pw27Floor(v, 0, 150, 320);
-      // the wall with three glowing spots: the middle one glows
-      const wallX = 220 - scroll + 60, hits = [2.0, 2.5, 3.0].filter(k => t > k + 0.12).length, burst = t > 3.15;
-      if (!burst) {
-        c.fillStyle = '#8a7a6a'; c.strokeStyle = '#4a3a2a'; c.lineWidth = 2; v.rr(wallX, 60, 26, 90, 3); c.fill(); c.stroke();
-        for (let k = 0; k < 3; k++) { c.fillStyle = k === 1 ? (Math.sin(t * 10) > 0 ? '#ffd36b' : '#ffb84d') : '#6a5a4a'; v.circle(wallX + 13, 78 + k * 26, 6); c.fill(); }
-        for (let k = 0; k < hits; k++) v.line(wallX + 6 + k * 6, 92, wallX + 12 + k * 5, 112, '#2a1a0a', 1.5);
+      const c = v.ctx, e = v.ease, two = t > 4.2, u = two ? t - 4.2 : t, K = 0.4, gy = 150; v.t = t;
+      const floor = (look, X) => { for (let i = Math.floor(X / 72) - 1; i * 72 - X < 330; i++) v.pic('mkfl' + look + ((i % 3) + 3) % 3, [0, -22, 240, 130], q => P27.mkFloor(q, look, ((i % 3) + 3) % 3), i * 72 - X, gy, 0.3); };
+      if (!two) {
+        const go = e.inOut(v.seg(u, 0, 1.35)) * 116 + v.seg(u, 2.75, 4.2) * 120, walk = u < 1.35 || u > 2.75 ? go * 0.095 : 0, X = go; v.scene('mkyard', 700 + X * 1.6, { y: 0 }); floor('yard', X); const dx = 330 - X, k1 = 1.75, k2 = 2.3, burst = u > k2 + 0.1; if (dx > -40 && !burst) v.pic('mkdoor', [-65, -470, 65, 6], q => P27.mkDoor(q, 46, 420), dx, gy, K);
+        const ring = (k, y, done) => { if (burst || dx < -40) return; v.pic('mktg' + k + (done ? 'd' : ''), [-37, -37, 37, 37], q => P27.mkTarget(q, k, done), dx - 27 * K, gy - y * K, K); if (!done) { const r = (t * 1.3 + k * 0.4) % 1; c.strokeStyle = k ? '#8ac0ff' : '#ffb06a'; c.globalAlpha = 1 - r; c.lineWidth = 1.8; v.circle(dx - 27 * K, gy - y * K, 13 + r * 9); c.stroke(); c.globalAlpha = 1; } }; ring(0, 56, u > k1); ring(1, 192, u > k2);
+        for (let i = 0; i < 6; i++) { const bx = 380 + i * 24 - X; if (bx > 128) v.pic('mkbolt', [-20, -20, 20, 20], q => P27.mkBolt(q, 14), bx, gy - 60 - Math.sin(i * 0.63) * 16, 0.42 * (0.8 + 0.2 * Math.cos(t * 4 + i)), { rot: t + i }); }
+        const kick = Math.max(0, 1 - Math.abs(u - k1) / 0.24), pu = Math.max(0, 1 - Math.abs(u - k2) / 0.2); pw27mSuit(v, 150, gy, K, { walk, kick: kick > 0 ? e.out(kick) : 0, lean: u < 1.35 || u > 2.75 ? 0.08 : pu * 0.1, hand: pu > 0 ? [v.lerp(-60, 142, e.out(pu)), v.lerp(-130, -196, pu)] : undefined, big: 1.08 + pu * 0.2, bob: Math.abs(Math.sin(walk)) * 5, mood: u > 1.5 && u < 2.5 ? 'grit' : 'joy' });
+        if (u > k1 && u < k1 + 0.5) v.sparkle(dx - 14, gy - 22, v.seg(u, k1, k1 + 0.4)); if (burst) { const k = v.seg(u, k2 + 0.1, k2 + 1.15); if (k < 1) for (let i = 0; i < 22; i++) { const a = -0.9 + (i * 0.618 % 1) * 1.7, s = 60 + (i * 37) % 90, px = dx + Math.cos(a) * s * k * 1.5, py = gy - 10 - (i * 29) % 150 + Math.sin(a) * s * k + k * k * 130; c.save(); c.translate(px, py); c.rotate(i + k * 9); c.fillStyle = ['#8ea2b4', '#5f7488', '#c8d2dc'][i % 3]; c.fillRect(-5, -3, 10 - (i % 3) * 2, 6); c.restore(); } if (k < 1) { v.puff(dx, gy - 40, k); v.label('SMASH!', dx + 6, 62 - k * 12, 24, v.c.gold); } }
       } else {
-        const k = v.seg(t, 3.15, 4.2);
-        for (let i = 0; i < 8; i++) { c.fillStyle = '#8a7a6a'; c.fillRect(wallX + 10 + Math.cos(i) * k * 50, 100 + Math.sin(i * 2) * 30 + k * k * 60, 9, 9); }
-        v.puff(wallX + 13, 104, k);
+        // the reactor hall: duck, then one on the ring
+        v.scene('mkreactor', 2060, { y: 0 }); floor('reactor', 20); const hook = v.seg(u, 0.9, 1.12), wind = e.inOut(v.seg(u, 0.25, 0.85)) * (1 - hook), back = v.seg(u, 1.3, 1.6), hit = 2.35, pu = Math.max(0, 1 - Math.abs(u - hit) / 0.22), duck = e.out(v.seg(u, 0.62, 0.86)) * (1 - e.inOut(v.seg(u, 1.35, 1.65))), kb = e.out(v.seg(u, hit, hit + 0.4)), bx = 214 + kb * 26, open = u > 1.6 && u < hit;
+        pw27mSuit(v, bx, gy, K * 1.08, { foe: true, lean: open ? -0.08 + Math.sin(t * 6) * 0.05 : hook > 0 && back < 1 ? 0.16 : -kb * 0.22 * (1 - v.seg(u, 3, 3.6)), dizzy: u > 1.6, hand: wind > 0 ? [v.lerp(46, -92, wind), v.lerp(-146, -284, wind)] : hook > 0 && back < 1 ? [v.lerp(v.lerp(-92, 176, hook), 40, back), v.lerp(-196, -96, back)] : [38, -88], hand0: u > 1.6 ? [70, -92] : [84, -168], big: 1.08 + wind * 0.3 });
+        if (hook > 0 && u < 1.35) { c.strokeStyle = 'rgba(255,226,200,0.7)'; c.lineWidth = 9 * (1 - v.seg(u, 0.95, 1.35)); c.lineCap = 'round'; c.beginPath(); c.moveTo(bx + 10, gy - 112); c.quadraticCurveTo(bx - 40, gy - 108, v.lerp(bx, bx - 78, hook), gy - 84); c.stroke(); }
+        const rx = bx - 30, ry = gy - 84; if (open) { v.pic('mktg1', [-37, -37, 37, 37], q => P27.mkTarget(q, 1, false), rx, ry, K * 1.25); const r = (t * 2) % 1; c.strokeStyle = '#8ac0ff'; c.globalAlpha = 1 - r; c.lineWidth = 2; v.circle(rx, ry, 15 + r * 10); c.stroke(); c.globalAlpha = 1; }
+        const mx = 104 + e.inOut(v.seg(u, 1.65, 2.2)) * 16; pw27mSuit(v, mx, gy, K, { duck, walk: u > 1.65 && u < 2.2 ? (u - 1.65) * 11 : 0, lean: pu * 0.14, hand: pu > 0 ? [v.lerp(-60, 168, e.out(pu)), v.lerp(-130, -206, pu)] : undefined, big: 1.08 + pu * 0.3, mood: u > hit ? 'joy' : 'grit' });
+        if (u > 1.05 && u < 1.75) v.label('Duck!', mx, 52, 18, '#a8f0a0'); if (u > hit && u < hit + 1.2) { const k = v.seg(u, hit, hit + 0.5); v.sparkle(rx, ry, k); v.glow(rx, ry, 30 * (1 - k), '#fff2c0', 1); v.label('POW!', rx + 4, 46 - e.out(k) * 8, 30, v.c.gold); for (let i = 0; i < 9; i++) { const k2 = v.seg(u, hit, hit + 0.9), a = -0.6 + i * 0.35; if (k2 < 1) { c.save(); c.translate(rx + Math.cos(a) * 80 * k2, ry + Math.sin(a) * 60 * k2 + k2 * k2 * 80); c.rotate(i + k2 * 8); c.fillStyle = i % 2 ? '#a82c30' : '#5a4650'; c.fillRect(-4, -3, 8, 6); c.restore(); } } }
       }
-      // the mech: arm swings to the middle spot, punches
-      const armA = v.lerp(0.9, 0, e.out(v.seg(t, 1.5, 1.9))) * (t < 3.4 ? 1 : 0) + (t >= 3.4 ? 0.7 : 0);
-      const pk = [2.0, 2.5, 3.0].reduce((m, k) => Math.max(m, t > k && t < k + 0.3 ? Math.sin((t - k) / 0.3 * Math.PI) : 0), 0);
-      pw27mMech(v, 110, 150, t, t < 1.6 || t > 3.6 ? t : 0, armA, pk);
-      if (pk > 0.8) v.label(hits >= 3 ? 'KRAK!' : 'Bonk!', wallX + 13, 50, 14, v.c.gold);
     },
   });
   // ----- END 27-1 Mech Suit Duo preview -----

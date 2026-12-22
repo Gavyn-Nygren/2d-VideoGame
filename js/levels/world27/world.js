@@ -16,51 +16,9 @@ WORLDS[26] = { name: 'Robot Factory', blurb: 'Pilot a giant mech, ride the runaw
 const W27_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 27-1 Mech Suit Duo (mode 'mechduo', js/levels/world27/mech-suit-duo.js) -----
-  // 27-1 Mech Suit Duo (team, Gavyn's pick): both drive one big mech through four factory zones. The legs pilot walks,
-  // jumps and ducks; the arms pilot raises and lowers the arm, punches walls at their glowing spot, grabs ledges and
-  // holds the arm up to block falling crates. They swap every zone; Pip works the legs first.
-  { name: 'Mech Suit Duo', world: 26, kind: 'team', mode: 'mechduo', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Zone',
-    jobs: {
-      legs: { title: 'Legs', act: 'jump', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump <kbd>S</kbd> hold to duck' },
-      arms: { title: 'Arms', act: 'punch', legend: '<kbd>W</kbd><kbd>S</kbd> arm up, down',
-        howTo: ['Punch the glowing spot. With the arm high, punch at a ledge to grab it.'] },
-    },
-    jobOf: 'legs', jobSwap: 'You swap jobs every zone.',
-    tip: 'Legs walk, jump and duck. Arms move the big arm, punch glowing spots, grab ledges and block crates!',
-    act: { label: 'punch', labels: ['jump', 'punch'] },
-    map: W27_MAP,
-    rooms: [
-      {
-        title: 'Bolt Alley', legs: 0, look: 'bolts', act: { label: 'punch', labels: ['jump', 'punch'] },
-        tip: 'Pip walks the legs, Bo works the arms. Jump the gaps, punch the wall at its glowing spot!',
-        course: [['sign', '{L}: walk and jump. {A}: move the arm and punch!'], ['f', 420], ['bolts', 4, 60], ['f', 220], ['g', 104], ['f', 260],
-          ['bolts', 3, 150], ['f', 260], ['sign', 'Punch the glowing spot!'], ['f', 120], ['wall', 1, 3], ['f', 380], ['bolts', 3, 70], ['f', 120],
-          ['up', 80, 300], ['bolts', 4, 60], ['f', 120], ['sign', 'Too tall! Arm up high, then grab'], ['f', 60], ['up', 160, 420],
-          ['bolts', 4, 70], ['f', 200], ['g', 100], ['f', 240], ['bolts', 3, 60], ['f', 200], ['end']],
-      },
-      {
-        title: 'Crate Drop', legs: 1, look: 'paint', act: { label: 'punch', labels: ['punch', 'jump'] },
-        tip: 'Swap! Bo walks, Pip works the arms. Hold the arm up high to bonk the falling crates away!',
-        course: [['sign', 'Swap! {L} walks, {A} works the arms'], ['f', 360], ['sign', 'Crates! Arm up high to block them'], ['crates', 700, 1.6], ['bolts', 6, 60], ['f', 700],
-          ['f', 160], ['wall', 2, 3], ['f', 300], ['sign', 'Low beam! Duck!'], ['f', 100], ['beam', 300], ['bolts', 4, 40], ['f', 400], ['f', 140],
-          ['g', 100], ['f', 220], ['crates', 520, 1.5], ['bolts', 5, 60], ['f', 520], ['f', 120], ['wall', 0, 3], ['f', 300], ['bolts', 3, 140], ['f', 200], ['end']],
-      },
-      {
-        title: 'Steam Pipes', legs: 0, look: 'spring', act: { label: 'punch', labels: ['jump', 'punch'] },
-        tip: 'Pip walks again! Duck under the steam pipes, grab the tall ledge, mind the crates.',
-        course: [['f', 320], ['beam', 260], ['bolts', 4, 40], ['f', 380], ['f', 100], ['up', 90, 260], ['bolts', 3, 60], ['down', 90, 160], ['g', 110], ['f', 260],
-          ['wall', 1, 3], ['f', 260], ['f', 60], ['up', 180, 300], ['beam', 220], ['bolts', 3, 40], ['f', 420], ['g', 100], ['f', 240],
-          ['crates', 440, 1.5], ['bolts', 5, 60], ['f', 440], ['f', 100], ['wall', 2, 3], ['f', 260], ['end']],
-      },
-      {
-        title: 'Big Bay Door', legs: 1, look: 'test', act: { label: 'punch', labels: ['punch', 'jump'] },
-        tip: 'Last zone! Bo walks, Pip works the arms. Smash the triple wall: low, middle, then high!',
-        course: [['f', 300], ['wall', 0, 3], ['f', 220], ['g', 100], ['f', 220], ['crates', 640, 1.4], ['bolts', 5, 60], ['f', 260], ['beam', 200], ['f', 380],
-          ['f', 100], ['up', 170, 320], ['bolts', 4, 60], ['f', 160], ['wall', 2, 3], ['f', 240], ['g', 110], ['f', 260], ['sign', 'The triple wall: low, middle, high!'],
-          ['f', 120], ['wall', 0, 2], ['f', 90], ['wall', 1, 2], ['f', 90], ['wall', 2, 2], ['f', 340], ['bolts', 4, 60], ['f', 200], ['end']],
-      },
-    ],
-  },
+  // One huge robot suit with two pilots: Pip is the legs (stride, jump, crouch, kick), Bo is the arms (punch, aim, rocket fist).
+  // They chase the red suit BRUTE through a hangar, a yard, up a shaft and over the rooftops, and beat it at the reactor.
+  MECH_DEF,
   // ----- END 27-1 Mech Suit Duo -----
   //
   //
