@@ -19,7 +19,7 @@
 //   --max        simulated seconds before giving up (default 600)
 //   --seeds      runs every level once per seed, with Math.random made repeatable (default: one run, seed 1)
 //   --trace=S    print where both players are every S simulated seconds (for debugging one run)
-//   --show=JS    with --trace: also print what this expression gives (st = G.mst), e.g. --show="st.part"
+//   --show="E"   with --trace: also print this expression, with st (G.mst) and G in it, e.g. --show="st.h.map(h => h.x)"
 // Prints one line per level: code, name, how it ended, simulated time, and any errors the page logged.
 'use strict';
 const path = require('path');
@@ -102,8 +102,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0), show = (args.find(a 
       };
       const steps = Math.round(maxT / P.DT);
       let n = 0, rooms = 0, lastRoom = 0;
-      const lines = [], every = trace ? Math.max(1, Math.round(trace / P.DT)) : 0;
-      const peek = show ? new Function('st', 'return ' + show) : () => '';
+      const more = show ? new Function('st', 'G', 'return ' + show) : null, lines = [], every = trace ? Math.max(1, Math.round(trace / P.DT)) : 0;
       const where = q => `${Math.round(q.x + q.w / 2)},${Math.round(q.y + q.h)}${q.grounded ? 'g' : 'a'}${q.alive ? '' : 'X'}`;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 600 && n < steps && G.mode === 'play'; k++, n++) {
@@ -112,7 +111,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0), show = (args.find(a 
           else if (who === 'idle') { for (const key in pip.input) pip.input[key] = false; }
           P.step(P.DT);
           window.__inStep = false;
-          if (every && n % every === 0) lines.push(`${(n * P.DT).toFixed(1)}s room ${G.room || 0}  Pip ${where(G.players[0])}  Bo ${where(G.players[1])}  ${P.CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(' ')}${show ? '  ' + peek(G.mst) : ''}`);
+          if (every && n % every === 0) lines.push(`${(n * P.DT).toFixed(1)}s room ${G.room || 0}  Pip ${where(G.players[0])}  Bo ${where(G.players[1])}  ${P.CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(' ')}` + (more ? '  ' + JSON.stringify(more(G.mst, G)) : ''));
           if (G.room !== lastRoom) { rooms++; lastRoom = G.room; }
         }
         await new Promise(r => setTimeout(r, 0));
