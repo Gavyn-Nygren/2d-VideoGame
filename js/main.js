@@ -473,4 +473,5 @@ fit();
 cpuLoadCfg();
 showTitle();
 if (/[?&]k3dproof\b/.test(location.search)) K3D.startProof(); // the 3D look proof (World 41), never reached from a menu
-requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+// the first picture is there: the loading screen (#boot, index.html) fades away
+requestAnimationFrame(t => { last = t; requestAnimationFrame(u => { frame(u); const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 500); } }); });
