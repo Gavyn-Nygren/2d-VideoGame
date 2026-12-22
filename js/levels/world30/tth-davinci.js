@@ -746,7 +746,6 @@ function tthVinciSetup(st, L) {
   Object.assign(b, { x: K.start.x + 590, y: 0, s: 0.55, face: -1, pose: 'laugh', jet: true, item: st.era.loot, claw: 0.45, flame: 0.6 });
   b.y = tthVinciPath(ph.c, b.x) + 50;
   st.cam.x = 0; st.cam.y = 0;
-  if (Cam.on) Cam.lead = { x: 756, y: 300 };               // (the picture looks ahead along the flight)
   tthVinciSeat(st);
 }
 function tthVinciStep(st, dt) {
@@ -782,7 +781,9 @@ function tthVinciCoast(st, dt) {
 }
 TTH_PHASES.davinci = {
   setup(st, L) { tthVinciSetup(st, L); },
-  step(st, dt) { tthVinciStep(st, dt); },
+  step(st, dt) {
+    if (Cam.on) Cam.lead = { x: 756, y: 300 };   // (the picture looks ahead)
+    tthVinciStep(st, dt); },
   coast(st, dt) { tthVinciCoast(st, dt); },
   hide: () => true,
   busy: () => true,

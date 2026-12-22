@@ -794,10 +794,11 @@ TTH_PHASES.vikings = {
     Object.assign(tthStats(st), { strokes: 0, perfect: 0, good: 0, weak: 0, scoops: 0, spotted: 0, threads: 0, crashes: 0, splashes: 0, swamps: 0, grabs: 0, waves: 0, legs: [], gold: [] });
     Object.assign(c, { x: K.thief.x, y: K.thief.y, s: K.thief.s, face: -1, pose: 'idle', jet: true, item: st.era.loot, claw: 0.3 });
     st.cam = { x: 0, y: 0 };
-    if (Cam.on) Cam.lead = { x: 809, y: 520 };
     tthVikPose(ph, 1); tthVikPlace(st);
   },
   step(st, dt) {
+    if (Cam.on) Cam.lead = { x: 809, y: 520 };   // (the picture looks ahead)
+   
     const ph = st.ph, K = TTHVIK, ps = G.players;
     if (st.idle) { tthVikCoast(st, dt); return; }
     ph.t += dt;
