@@ -19,6 +19,8 @@
        long drive). For a high pop it stands under the potato and hits it at first reach; for a long or middle shot it
        stands a little to the net side of where the potato comes down (contactSpot) and waits until the potato has
        dropped to the right height beside it (or is about to get away) before it swings.
+     - The courts: the wind on the pier is in the flight it works out (and worked out again when the wind turns), the
+       crabs' net is as high as it is right now, and with two spuds it goes for the one that comes down first.
      Skill: easy sees late, often notices a potato coming over the net a moment late (like a kid looking elsewhere),
      misjudges where it comes down (and fixes it late), swings too early now and then, stumbles while chasing, mostly
      bumps and never aims or plays the fuse; hard sees quickly, picks the shot that is

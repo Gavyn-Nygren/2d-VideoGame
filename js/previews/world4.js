@@ -7,7 +7,6 @@ const PW4_THEME = {
   koth: { stone: '#6d5643', stoneLight: '#806650', stoneEdge: '#4e3d30', grass: '#8fe071', grassDark: '#52aa46' },
   snow: { skyTop: '#bcdcf2', skyBot: '#e6f0f9', hillFar: '#d5e5f2', hillNear: '#b9d0e4', stone: '#56688c', stoneLight: '#667aa0',
     stoneEdge: '#3b4a6c', grass: '#f8fcff', grassDark: '#c4d8ec', sun: 'rgba(255, 252, 238, 0.95)', sunGlow: 'rgba(255, 252, 238, 0.35)' },
-  potato: { grass: '#f3d68f', grassDark: '#d9ae5c' },
   paint: { grass: '#f3ead8', grassDark: '#d6c8ad' },
 };
 const pw4Theme = (v, key) => { v.c = Object.assign({}, v.c, PW4_THEME[key]); };
@@ -286,165 +285,64 @@ definePreview('Snowball Fight', {
 });
 
 /* ----- 4-3 Hot Potato Volleyball ----- */
-// a hex colour mix a -> b by k (potMix)
-function pw4Mix(a, b, k) {
-  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-  const ch = s => Math.round(((pa >> s) & 255) + ((((pb >> s) & 255) - ((pa >> s) & 255)) * k));
-  return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
+// one of the level's own courts (js/levels/world4/hot-potato-volleyball-court.js), k = its size, the spot (cx, cy) of the map
+// in the middle. o: pots (x, y, fuse, kind, vx, vy, hover), netH, wind, st (fans, booms, dent, mash); over(X, Y, k) then draws the players
+let PW4_LAY = null;
+function pw4Court(v, n, cx, cy, k, o, over) {
+  const c = v.ctx, X = x => 160 + (x - cx) * k, Y = y => 90 + (y - cy) * k, vx = cx / 3 + 60, vy = (440 - cy) * 0.12, q = POT_SKIES[n - 1], t = v.t; if (!PW4_LAY) PW4_LAY = POT_SKIES.map((a, i) => POT_LAYERS[i](a).map(l => [l.par, l.w * 320]));
+  const pots = (o.pots || []).map(a => Object.assign(potMake(a.x, a.y, a.fuse, a.kind || 'classic'), { hover: false, trailCol: 0 }, a, a.kind ? { kind: a.kind } : {})), P = n === 5 ? 'two' : ['classic', 'light', 'bouncy', 'big'][n - 1];
+  const st = Object.assign({ court: n, twist: n === 5 ? 'classic' : P, pots, booms: [], mash: [], wind: { v: o.wind || 0 }, windShow: o.wind || 0, wallHit: [-9, -9], wallY: 400, net: { t: 0 }, fans: [0.1, 0.1], sw: [{ s: 'idle' }, { s: 'idle' }], help: [0, 0], pops: [], soot: -1 }, o.st);
+  const m = G.mst, gm = G.match, gp = G.players, lamp = Lumen.lamp, cv = Cam.view, cz = Cam.z, camx = Cam.x, nh = POT.netH, hb = POT.wind;
+  v.scene('pot' + n, vx, { y: vy });
+  try {
+    G.mst = st; G.match = { phase: 'live', round: n, roundT: 9 }; G.players = []; Lumen.lamp = () => {}; Cam.view = () => ({ x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k }); Cam.z = 1; Cam.x = cx - 160 / k; POT.netH = o.netH || 96;
+    v.game(() => {
+      PW4_LAY[n - 1].forEach(([par, w], L) => { if (L === 0 && n !== 3) return; const off = (vx * par) % w; c.save(); if (L === 0) c.scale(1 / 3, 1 / 3); potLive(n - 1, t, L, (x, y) => { let u = x / 3 - off; if (u < -60) u += w; return { x: u, y: y / 3 + vy * par * 2, s: 1 / 3, on: u < 380 }; }, q); c.restore(); });
+      if (n === 5) { c.save(); c.scale(1 / 3, 1 / 3); potFireworks(t); c.restore(); }
+      c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); const fl = POT.floorY; potUmpire(st, G.match); for (const a of [0, 1]) potSideNet(a, st); if (n === 2 || n === 3) potWater(fl + 45, q); blitSprite(potGroundArt(n), 0, fl); if (n === 2 || n === 3) potWater(fl + 60, q);
+      if (st.dent) { const u = st.dent.u; c.strokeStyle = 'rgba(255,255,255,' + 0.9 * (1 - u) + ')'; c.lineWidth = 3; c.beginPath(); c.ellipse(st.dent.x, fl + 1, 16 + 50 * u, 4 + 8 * u, 0, 0, 6.3); c.stroke(); }
+      for (const a of pots) potLanding(a, st); if (n === 4) { potCrab(POT.netX - 42, 1, st); potCrab(POT.netX + 42, -1, st); } potNet(st); c.restore();
+    });
+    over(X, Y, k);
+    v.game(() => { c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); for (const a of pots) potDrawPotato(a, st, G.match); for (const a of st.mash) potBlob(a, a.wet); for (const b of st.booms) potDrawBoom(b); c.restore(); c.save(); c.scale(1 / 3, 1 / 3); c.translate(0, 8); potFrontRow(st); c.restore(); });
+  } finally { G.mst = m; G.match = gm; G.players = gp; Lumen.lamp = lamp; Cam.view = cv; Cam.z = cz; Cam.x = camx; POT.netH = nh; POT.wind = hb; }
 }
-// the potato bomb (potDrawPotato): a lumpy spud that reddens as the fuse burns (warm 0..1), a face, a wick of wick px with a spark
-function pw4Potato(v, x, y, r, warm, spin, wick, t) {
-  const ctx = v.ctx, hot = warm >= 0.85;
-  if (hot) v.fillCircle(x, y, r + 5 + Math.sin(t * 28), 'rgba(255,90,60,' + (0.4 + 0.2 * Math.sin(t * 14)) + ')');
-  else if (warm > 0) v.fillCircle(x, y, r + 4, 'rgba(255,140,80,' + 0.2 * warm + ')');
-  ctx.save(); ctx.translate(x, y);
-  ctx.save(); ctx.rotate(spin); ctx.beginPath();
-  for (let i = 0; i <= 22; i++) {
-    const a = i / 22 * Math.PI * 2, q = 1 + 0.06 * Math.sin(3 * a + 1) + 0.04 * Math.sin(5 * a + 2);
-    ctx.lineTo(Math.cos(a) * r * 1.12 * q, Math.sin(a) * r * 0.95 * q);
+// a player with oven mitts, feet at map place (x, y). o: swing 0..1 (the net-side mitt sweeps up), up (both arms in the air), soot
+function pw4Mitts(v, id, x, y, k, o = {}) {
+  const f = id ? -1 : 1, s = k * 1.12, sw = o.swing || 0, a = 0.9 - 2.8 * Math.min(1, sw * 1.4), c = v.ctx, w = Math.sin(v.t * 14) * (o.run ? 2.4 : 0.6), hy = -14 * s; v.hero(id, x, y, Object.assign({ face: f, s }, o));
+  let L = [-15, -12 + w, -0.2], R = [15, -12 - w, 0.2]; if (o.up) { L = [-13, -36 + w, -0.3]; R = [13, -36 - w, 0.3]; } if (sw > 0) { const M = [f * Math.cos(a) * 25, -17 + Math.sin(a) * 25, f * (a + 1.57)]; if (id) L = M; else R = M; c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,' + 0.9 * (1 - sw * 0.6) + ')'; c.lineWidth = 3 * k; c.beginPath(); if (f > 0) c.arc(x, y - 17 * s, 27 * s, 0.9, a, true); else c.arc(x, y - 17 * s, 27 * s, Math.PI - 0.9, Math.PI - a, false); c.stroke(); }
+  if (o.soot) { c.fillStyle = 'rgba(38,32,42,0.62)'; for (const [a2, b, r] of [[-7, -9, 5], [5, -14, 5.4], [0, -5, 4.4], [9, -7, 3.4], [-9, -18, 4], [2, -21, 4.4]]) { v.circle(x + a2 * s, y + b * s, r * s); c.fill(); } }
+  v.game(() => { for (const [mx, my, r] of [L, R]) potMitt(x + mx * s, y + my * s, s * 0.95, r, id, false, false); if (o.soot) { c.save(); c.translate(x, y - 26 * s); c.scale(s, s); potBlob({ x: 0, y: 1, s: 7, a: 0.2, t: 0, wet: true }, true); potBlob({ x: 1, y: -4, s: 4.5, a: 0, t: 0, wet: true }, true); c.restore(); } });
+}
+// 4-3: a rally on the beach, a gust on the pier that turns the light spud round, a bounce off the float into a SPIKE, and
+// the last seconds of the big spud over the crabs' net: BOOM
+const PW4_POT = [0, 2.5, 4.5, 6.05], PW4_POT_END = 9;
+function pw4PotScene(v, i, t) {
+  const E = v.ease, F = POT.floorY, fly = (t0, t1, a, b, h) => { const u = v.seg(t, t0, t1); return { x: v.lerp(a[0], b[0], u), y: v.lerp(a[1], b[1], u) + v.hop(u, h), vx: (b[0] - a[0]) / (t1 - t0), vy: ((b[1] - a[1]) - 4 * h * (1 - 2 * u)) / (t1 - t0) }; }, legs = L => { let p = null; for (const l of L) if (t >= l[0] || !p) p = fly(...l); return p; }, sw = h => { const u = v.seg(t, h - 0.05, h + 0.22); return u > 0 && u < 1 ? u : 0; }, run = (a, b, x0, x1) => v.lerp(x0, x1, E.inOut(v.seg(t, a, b)));
+  const pop = (str, x, y, a, size, col) => { const q = E.back(v.seg(t, a, a + 0.12)), c = v.ctx; if (t < a || t > a + 0.7) return; c.save(); c.translate(x, y); c.rotate(-0.07); c.scale(q, q); v.label(str, 0, 0, size, col); c.restore(); };
+  if (i === 0) {
+    const p = legs([[0, 0.9, [455, 486], [838, 494], 150], [0.9, 1.8, [838, 494], [520, 490], 120], [1.8, 2.6, [520, 490], [800, 430], 150]]), px = run(0.95, 1.6, 442, 508), bx = run(0.1, 0.7, 800, 852);
+    pw4Court(v, 1, v.lerp(610, 690, E.inOut(v.seg(t, 0, 2.4))), 430, 0.62, { pots: [Object.assign(p, { fuse: 14 - t, spin: t * 4 })], st: { fans: [0.2, 0.2] } }, (X, Y, k) => { pw4Mitts(v, 0, X(px), Y(F), k, { swing: sw(t < 1 ? 0.02 : 1.8), mood: 'happy', run: t > 0.95 && t < 1.6 }); pw4Mitts(v, 1, X(bx), Y(F), k, { swing: sw(0.9), mood: 'grit', run: t > 0.1 && t < 0.7 }); });
+  } else if (i === 1) {
+    const u = t - PW4_POT[1], w = v.lerp(20, 80, v.seg(u, 0.1, 0.5)) * (u < 0 ? 0 : 1), k0 = v.seg(u, 0.1, 1.85), p = { x: 800 - 330 * Math.sin(k0 * 2.45) + 230 * k0 * k0, y: v.lerp(480, 470, k0) + v.hop(k0, 190), vx: 60, vy: 40 }, bx = run(PW4_POT[1] + 0.75, PW4_POT[1] + 1.75, 812, Math.min(900, 830 + 60));
+    pw4Court(v, 2, 720, 425, 0.6, { wind: w, pots: [Object.assign(p, { kind: 'light', fuse: 12, spin: Math.sin(t * 3) * 0.5 })], st: { fans: [0.5, 0.1] } }, (X, Y, k) => { pw4Mitts(v, 0, X(520), Y(F), k, { mood: u > 0.9 ? 'joy' : 'grit' }); pw4Mitts(v, 1, X(bx), Y(F), k, { swing: sw(PW4_POT[1] + 0.12), mood: u > 0.8 ? 'wow' : 'grit', run: u > 0.75 });
+      const c = v.ctx; c.lineCap = 'round'; for (let q = 0; q < 9; q++) { const h = potH(q, 7), z = v.phase(t + h * 2, 0.8), x = -40 + z * 400, y = 24 + potH(q, 8) * 90; c.strokeStyle = 'rgba(255,255,255,' + 0.7 * Math.sin(z * 3.14) + ')'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 14, y + 3, x - 34, y); c.stroke(); } });
+  } else if (i === 2) {
+    const z = PW4_POT[2], u = t - z, hit = z + 0.78, p = legs([[z, hit, [500, 420], [748, 372], 60], [hit, hit + 0.34, [748, 372], [540, 522], 0], [hit + 0.34, hit + 1.1, [540, 522], [450, 440], 60]]), bx = run(z, z + 0.4, 880, 780), by = u > 0.24 ? F + v.hop(v.seg(u, 0.24, 1.5), 178) : F + v.hop(v.seg(u, 0, 0.24), 20);
+    pw4Court(v, 3, 670, 425, 0.6, { pots: [Object.assign(p, { kind: 'bouncy', fuse: 11, spin: t * 6, squash: t > hit + 0.32 && t < hit + 0.42 ? 0.16 : 0 })], st: { fans: [0.2, u > 0.8 ? 0.68 : 0.2], dent: u > 0.24 && u < 0.7 ? { x: 790, u: v.seg(u, 0.24, 0.7) } : null } }, (X, Y, k) => { pw4Mitts(v, 0, X(540), Y(F), k, { mood: t > hit ? 'wow' : 'grit' }); pw4Mitts(v, 1, X(bx), Y(by), k, { swing: sw(hit), mood: 'fierce', air: u > 0.26, shadow: u < 0.24 }); pop('SPIKE!', X(800), Y(300), hit, 22, v.c.bo); });
+  } else {
+    const z = PW4_POT[3], u = t - z, boom = 1.5, p = legs([[z, z + 0.62, [820, 486], [545, 488], 170], [z + 0.62, z + boom, [545, 488], [838, 470], 176]]), on = u > boom, b = u - boom, flyB = v.seg(b, 0, 0.7), bx = on ? v.lerp(846, 960, flyB) : run(z + 0.8, z + 1.4, 806, 846), M = []; if (on) for (let q = 0; q < 12; q++) { const h = potH(q, 3), a = -0.3 - 2.5 * potH(q, 4), sp = 190 + 220 * h, x = 838 + Math.cos(a) * sp * b, y0 = 470 + Math.sin(a) * sp * b + 420 * b * b, wet = y0 > F; M.push({ x: wet ? 838 + Math.cos(a) * sp * Math.min(b, 0.9) : x, y: Math.min(F, y0), s: 6 + 5 * potH(q, 5), a: q, t: b, wet }); }
+    const sh = on && b < 0.3 ? Math.sin(t * 90) * 9 * (1 - b / 0.3) : 0; pw4Court(v, 4, v.lerp(690, on ? 760 : 700, E.inOut(v.seg(b, 0, 0.5))) + sh, 430, 0.6, { netH: v.lerp(70, 140, E.inOut(v.seg(u, 0.1, 0.55))), pots: on ? [] : [Object.assign(p, { kind: 'big', fuse: Math.max(0.05, 2.9 - u * 1.9), hot: true, spin: t * 3, pulse: 0.05 })], st: { fans: on ? [0.69, 0.05] : [0.3, 0.3], booms: on ? [{ x: 838, y: 470, r: 20, t: b, seed: 3 }] : [], mash: M } }, (X, Y, k) => {
+      pw4Mitts(v, 0, X(520), Y(F) + (on ? v.hop(v.phase(b, 0.42), 10) : 0), k, { swing: sw(z + 0.62), up: on, mood: on ? 'joy' : 'fierce' }); pw4Mitts(v, 1, X(bx), Y(F) + (on ? v.hop(flyB, 46) : 0), k, { mood: on ? 'dizzy' : 'wow', rot: on && flyB < 1 ? flyB * 6.28 : 0, soot: on && b > 0.05, air: on && flyB < 1, run: !on && u > 0.8 });
+      if (b > 0.35) { pw4Crown(v, X(520), Y(F) - 34 + v.hop(v.phase(b, 0.42), 10), 0.8 * E.back(v.seg(b, 0.35, 0.55))); v.confetti(X(520), Y(480), v.seg(b, 0.35, 1.45)); } });
   }
-  ctx.closePath();
-  ctx.fillStyle = pw4Mix('#c99a5b', '#ff5a3c', warm); ctx.fill();
-  ctx.strokeStyle = pw4Mix('#7a5530', '#a8321e', warm); ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = pw4Mix('#a07440', '#c83a22', warm);
-  for (const [ex, ey] of [[-0.62, 0.42], [0.66, 0.3], [0.18, 0.66]]) { v.circle(ex * r, ey * r, 1.5 * r / 11); ctx.fill(); }
-  ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(-r * 0.45, -r * 0.42, r * 0.32, r * 0.18, -0.5, 0, Math.PI * 2); ctx.fill();
-  const s = r / 11;
-  ctx.fillStyle = v.c.ink;
-  for (const ex of [-3.6, 3.6]) { v.circle(ex * s, -1.2 * s, (hot ? 1.9 : 1.6) * s); ctx.fill(); }
-  ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.4 * s; ctx.lineCap = 'round';
-  if (hot) { ctx.beginPath(); ctx.ellipse(0, 4 * s, 2 * s, 2.6 * s, 0, 0, Math.PI * 2); ctx.fill(); }
-  else { ctx.beginPath(); ctx.arc(0, 2.2 * s, 2.8 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  ctx.restore();
-  // the wick and its spark
-  const top = y - r * 0.95, tx = x + 3 + Math.sin(t * 3) * 1.2, ty = top - wick;
-  ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x, top + 2); ctx.quadraticCurveTo(x - 3, top - wick * 0.5, tx, ty); ctx.stroke();
-  const fl = 3 + 0.8 * Math.sin(t * 37);
-  v.fillCircle(tx, ty, fl + 3, warm > 0.5 ? 'rgba(255,120,60,0.45)' : 'rgba(255,200,90,0.4)');
-  ctx.fillStyle = '#fff3a0'; pw4StarPath(v, tx, ty, fl + 1, fl * 0.45); ctx.fill();
-  v.fillCircle(tx, ty, 1.2, '#ffffff');
 }
-// an oven mitt (potMitt) centred on (x, y), fingers along ang (0 = up)
-function pw4OvenMitt(v, x, y, ang, id) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-  ctx.lineWidth = 1.4; ctx.strokeStyle = v.c.ink; ctx.fillStyle = v.c.paper;
-  v.rr(-4.5, -6.5, 9, 10, 4.5); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(-5, -0.5, 2.2, 3.2, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = pw4Col(v, id); v.rr(-4.5, 2.5, 9, 3.5, 1.5); ctx.fill(); ctx.stroke();
-  ctx.restore();
-}
-// a sand castle with a flag in the player's colour (potDrawBeach), feet at (x, y)
-function pw4Castle(v, x, y, id, t) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#e6bf74'; ctx.strokeStyle = '#b98a43'; ctx.lineWidth = 1.5;
-  v.rr(x - 16, y - 13, 32, 13, 3); ctx.fill(); ctx.stroke();
-  v.rr(x - 7, y - 25, 14, 13, 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#b98a43'; for (let i = 0; i < 3; i++) ctx.fillRect(x - 7 + i * 5.5, y - 28, 3, 3);
-  ctx.fillStyle = '#7a5530'; v.rr(x - 2.5, y - 7, 5, 7, 2.5); ctx.fill();
-  ctx.fillStyle = v.c.ink; ctx.fillRect(x - 0.75, y - 40, 1.5, 13);
-  const wv = Math.sin(t * 5 + id) * 1.5;
-  ctx.fillStyle = pw4Col(v, id); ctx.beginPath(); ctx.moveTo(x + 0.75, y - 40); ctx.lineTo(x + (id ? -10 : 10), y - 36 + wv); ctx.lineTo(x + 0.75, y - 32); ctx.closePath(); ctx.fill();
-}
-
-// 4-3: a rally over the net while the fuse burns down; red-hot, Bo spikes it onto Pip's sand: BOOM! Bo wins
-// (in the game a red-hot potato that touches the sand goes BOOM at once)
 definePreview('Hot Potato Volleyball', {
   blurb: 'Hit the potato over the net. Don’t let it go BOOM on your side!',
-  loop: 7, still: 3.85,
+  loop: PW4_POT_END, still: 7.2,
   draw(v, t) {
-    pw4Theme(v, 'potato');
-    const ctx = v.ctx, gy = 150, k = t / 7, net = 160, nTop = 98;
-    v.sky(); v.sun(); v.clouds(t); v.hills(gy - 30); v.ground(gy);
-    // each half faintly in its player's colour
-    ctx.fillStyle = 'rgba(255,107,74,0.07)'; ctx.fillRect(0, 0, net, gy);
-    ctx.fillStyle = 'rgba(91,149,255,0.07)'; ctx.fillRect(net, 0, v.W - net, gy);
-    pw4Castle(v, 22, gy, 0, t); pw4Castle(v, 298, gy, 1, t);
-    for (const [x, id] of [[46, 0], [252, 1]]) for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#fff6e6' : pw4Col(v, id); ctx.fillRect(x + i * 6, gy - 2, 6, 3); }
-    const reset = k >= 0.96, alpha = k < 0.92 ? 1 : reset ? v.seg(k, 0.96, 1) : 1 - v.seg(k, 0.92, 0.96);
-    const boom = 0.6, gone = k >= boom && !reset;
-    // the potato's path: serve, bump, bump, set to the net, SPIKE, lands on Pip's side
-    const legs = [[0.05, 0.22, 92, 118, 228, 118, 60], [0.22, 0.38, 228, 118, 92, 118, 60], [0.38, 0.54, 92, 118, 176, 74, 40], [0.54, 0.6, 176, 74, 130, gy - 8, 0]];
-    let px = 92, py = 104 + Math.sin(t * 3) * 3, spin = 0;
-    for (const [a, b, x0, y0, x1, y1, h] of legs) if (k >= a) { const s = v.seg(k, a, b); px = v.lerp(x0, x1, s); py = v.lerp(y0, y1, s) + v.hop(s, h); spin += s * 5; }
-    if (reset) { px = 92; py = 104; spin = 0; }
-    // the fuse: 9 s down to 2 s at the BOOM; red-hot from 3 s, just before the spike
-    const fuse = reset ? 9 : 9 - 7 * v.seg(k, 0, boom), fk = 1 - fuse / 9, warm = v.ease.in(v.clamp((9 - fuse) / 6, 0, 1)), wick = 3 + 17 * (1 - fk);
-    // the net: tape, mesh and pole
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(net - 6, nTop, 12, gy - nTop);
-    ctx.save(); ctx.beginPath(); ctx.rect(net - 6, nTop, 12, gy - nTop); ctx.clip();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1;
-    for (let y = nTop - 12; y < gy + 12; y += 7) { ctx.beginPath(); ctx.moveTo(net - 6, y); ctx.lineTo(net + 6, y + 12); ctx.moveTo(net + 6, y); ctx.lineTo(net - 6, y + 12); ctx.stroke(); }
-    ctx.restore();
-    ctx.fillStyle = v.c.ink; ctx.fillRect(net - 1.5, nTop - 3, 3, gy - nTop + 3);
-    ctx.fillStyle = v.c.paper; v.rr(net - 7, nTop - 4, 14, 5, 2); ctx.fill();
-    // shadow under the potato
-    if (!gone) { const hh = v.clamp((gy - py) / 120, 0, 1); ctx.fillStyle = 'rgba(20,16,40,' + (0.3 - 0.15 * hh) + ')'; ctx.beginPath(); ctx.ellipse(px, gy - 1, 9 * (1.1 - 0.5 * hh), 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
-    // red-hot: a red ring on the sand where it will come down (touching the sand now means BOOM)
-    if (k > 0.54 && k < boom) { ctx.strokeStyle = 'rgba(255,70,50,' + (0.6 + 0.3 * Math.sin(t * 30)) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(130, gy - 1, 13, 3.5, 0, 0, Math.PI * 2); ctx.stroke(); }
-    // the players, and their swings
-    const swing = hk => (k > hk - 0.03 && k < hk + 0.05 ? v.seg(k, hk - 0.03, hk + 0.03) : -1);
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.3), 3) : 0);
-    // Pip: bumps twice, dives for the spike and misses, then gets a sooty face
-    let pipX = 84, pipY = gy, pipRot = 0, pipMood = 'grit', pipSw = Math.max(swing(0.05), swing(0.22 + 0.16));
-    if (k > 0.54) { const s = v.seg(k, 0.54, 0.6); pipX = v.lerp(84, 102, v.ease.out(s)); pipY = gy + v.hop(s, 10); pipRot = 0.4 * s; pipMood = 'wow'; }
-    if (k > boom) { const s = v.seg(k, boom, boom + 0.06); pipX = v.lerp(102, 82, s); pipY = gy + v.hop(s, 14); pipRot = 0; pipMood = 'dizzy'; }
-    // Bo: bumps, runs to the net, jumps and SPIKES, then cheers
-    let boX = 236, boY = gy, boMood = 'grit', boSw = Math.max(swing(0.22), swing(0.54));
-    if (k > 0.4) { boX = v.lerp(236, 184, v.ease.inOut(v.seg(k, 0.4, 0.48))); boY = gy + walk(0.4, 0.48); }
-    if (k > 0.48) boY = gy + v.hop(v.seg(k, 0.48, 0.6), 44);
-    if (k > 0.62) { boX = v.lerp(184, 226, v.ease.inOut(v.seg(k, 0.62, 0.72))); boY = gy + walk(0.62, 0.72); }
-    const win = k > boom + 0.02 && !reset;
-    if (win) { boMood = 'joy'; boY = gy + v.hop(v.phase(t, 0.5), 8); }
-    if (reset) { pipX = 84; pipY = gy; pipRot = 0; pipMood = 'grit'; boX = 236; boY = gy; pipSw = boSw = -1; }
-    for (const [id, x, y, f, sw, mood, rot] of [[0, pipX, pipY, 1, pipSw, pipMood, pipRot], [1, boX, boY, -1, boSw, boMood, 0]]) {
-      ctx.save(); ctx.globalAlpha *= alpha;
-      v.hero(id, x, y, { face: f, mood, rot, shadow: y > gy - 2 });
-      if (id === 0 && k > boom && !reset) { // a sooty face after the BOOM
-        ctx.fillStyle = 'rgba(45,40,48,0.5)';
-        for (const [ox, oy, r0] of [[-5, -3, 4.5], [4, -1, 4], [0, 3, 3.5], [6, 5, 2.5]]) { v.circle(x + ox, y - 13 + oy, r0); ctx.fill(); }
-      }
-      pw4OvenMitt(v, x - f * 13, y - 11, -0.2 * f, id);
-      if (sw >= 0) { // the net-side mitt sweeps up over the head
-        const a = 0.7 - 2.6 * Math.min(1, sw * 1.3), sx = x, sy = y - 16;
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        ctx.beginPath(); if (f > 0) ctx.arc(sx, sy, 19, 0.7, a, true); else ctx.arc(sx, sy, 19, Math.PI - 0.7, Math.PI - a, false); ctx.stroke();
-        pw4OvenMitt(v, sx + f * Math.cos(a) * 15, sy + Math.sin(a) * 15, f * (a + Math.PI / 2), id);
-      } else pw4OvenMitt(v, x + f * 13, y - 11, 0.2 * f, id);
-      ctx.restore();
-    }
-    // the potato (fades back in for the next serve)
-    if (!gone) { ctx.save(); ctx.globalAlpha *= reset ? alpha : 1; pw4Potato(v, px, py, 10, warm, spin, wick, t); ctx.restore(); }
-    if (k < 0.05 || reset) v.pill('serve!', 92, 76, { size: 10, col: v.c.pip });
-    // red-hot: 3 · 2 · 1 over the potato, the same seconds as the fuse timer
-    const secs = Math.ceil(fuse);
-    if (!gone && secs <= 3) v.label(String(secs), px > 150 ? px - 22 : px, Math.max(40, py - 36), 18, v.c.gold);
-    if (k > 0.54 && k < boom) { const s = v.ease.back(v.seg(k, 0.54, 0.57)); ctx.save(); ctx.translate(214, 56); ctx.scale(s, s); v.label('SPIKE!', 0, 0, 17, '#fff'); ctx.restore(); }
-    // the BOOM: a flash, a ring, and the comic star
-    if (gone) {
-      const bt = (k - boom) * 7;
-      if (bt < 0.12) v.fillCircle(132, gy - 8, 16 + bt * 160, 'rgba(255,255,240,' + 0.9 * (1 - bt / 0.12) + ')');
-      if (bt < 0.5) { ctx.strokeStyle = 'rgba(255,150,60,' + 0.85 * (1 - bt / 0.5) + ')'; ctx.lineWidth = 5 * (1 - bt / 0.5) + 1; v.circle(132, gy - 8, 10 + bt * 90); ctx.stroke(); }
-      if (bt < 1.1) {
-        const a = bt < 0.8 ? 1 : 1 - (bt - 0.8) / 0.3, sc = bt < 0.12 ? 0.4 + 5 * bt : 1;
-        ctx.save(); ctx.globalAlpha *= v.clamp(a, 0, 1); ctx.translate(132, gy - 64); ctx.scale(sc * 0.8, sc * 0.8); ctx.rotate(-0.08);
-        ctx.fillStyle = '#ffe08a'; ctx.strokeStyle = '#d0472a'; ctx.lineWidth = 3; ctx.beginPath();
-        for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2, q = i % 2 ? 22 : 38; ctx.lineTo(Math.cos(an) * q * 1.35, Math.sin(an) * q * 0.85); }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        v.label('BOOM!', 0, 1, 22, '#ff5a3c');
-        ctx.restore();
-      }
-      v.puff(132, gy - 4, v.seg(k, boom, boom + 0.12), 'rgba(90,80,90,0.6)');
-      if (win) { ctx.save(); ctx.globalAlpha *= alpha; pw4Crown(v, boX, boY - 40, 0.75 * v.ease.back(v.seg(k, boom + 0.04, boom + 0.08))); v.confetti(boX, boY - 30, v.seg(k, boom + 0.04, 1)); ctx.restore(); }
-    }
-    // the fuse timer: a burning rope and the seconds left
-    ctx.fillStyle = 'rgba(28,26,54,0.75)'; v.rr(118, 6, 84, 20, 10); ctx.fill();
-    if (!gone) { ctx.fillStyle = '#5a3d22'; ctx.fillRect(126, 15, 46 * (1 - fk), 3); }
-    if (!gone) { ctx.fillStyle = '#fff3a0'; pw4StarPath(v, 126 + 46 * (1 - fk), 16.5, 4.5, 2); ctx.fill(); }
-    if (gone) v.text('BOOM!', 196, 16.5, 13, '#ffe08a', 'right');
-    else v.text(String(secs), 188, 16.5, 13, warm > 0.6 ? '#ff8a6a' : '#fff');
+    let i = 3; while (t < PW4_POT[i]) i--; const k = v.seg(t, PW4_POT[i], PW4_POT[i] + 0.2);
+    if (k < 1 && (i || t > 0)) { pw4PotScene(v, i ? i - 1 : 3, i ? PW4_POT[i] - 0.001 : PW4_POT_END - 0.01); v.ctx.save(); v.circle(160, 90, 4 + 190 * k); v.ctx.clip(); pw4PotScene(v, i, t); v.ctx.restore(); v.ctx.strokeStyle = v.c.gold; v.ctx.lineWidth = 4 * (1 - k); v.circle(160, 90, 4 + 190 * k); v.ctx.stroke(); } else pw4PotScene(v, i, t);
   },
 });
 
