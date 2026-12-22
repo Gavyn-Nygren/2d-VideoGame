@@ -118,11 +118,13 @@ function fxBelow(q, V, x) {
   const z = V.w / W; if (Math.abs(Cam.roll) > 0.2 || q.y < V.y - 150 * z || q.y > V.y + V.h) return q.y;
   const w = ctx.measureText(q.str).width / 2, half = q.size * 0.62, top = V.y + half + 4 * z, meets = (b, y) => x + w > V.x + (b.x0 - 6) * z && x - w < V.x + (b.x1 + 6) * z && y - half < V.y + (b.y1 + 4) * z && y + half > V.y + b.y0 * z;
   let y = Math.max(q.y, top); const box = G.match && G.matchHudBox;
-  for (const b of [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, box && box.clock, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }]) if (b && meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
-  for (const b of HUD.tags) if (meets(b, y)) { const up = V.y + (b.y0 - 3) * z - half; if (up > top) y = up; }
+  const fixed = [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, box && box.clock, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }].filter(Boolean);
+  for (const b of fixed) if (meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
+  const free = up => up > top && !fixed.some(b => meets(b, up)); // (never back up into a title it has just made room for)
+  for (const b of HUD.tags) if (meets(b, y)) { const up = V.y + (b.y0 - 3) * z - half; if (free(up)) y = up; }
   // (words of this picture that were placed before it, in picture px)
   const plus = q.str[0] === '+';
-  for (const b of HUD.words) if (!(plus && b.plus) && meets(b, y)) { const up = V.y + (b.y0 - 2) * z - half; y = up > top ? up : V.y + (b.y1 + 2) * z + half; }
+  for (const b of HUD.words) if (!(plus && b.plus) && meets(b, y)) { const up = V.y + (b.y0 - 2) * z - half; y = free(up) ? up : V.y + (b.y1 + 2) * z + half; }
   HUD.words.push({ plus, x0: (x - w - V.x) / z, x1: (x + w - V.x) / z, y0: (y - half - V.y) / z, y1: (y + half - V.y) / z });
   const d = y - q.y; q.low = q.low === undefined ? d : q.low + (d - q.low) * 0.25; return q.y + q.low;
 }
