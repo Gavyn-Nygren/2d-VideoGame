@@ -524,7 +524,7 @@ const WIZ_CLASSES = {
   morph:      { title: 'Shape Shifting',   spell: 'morph',  where: 'The Obstacle Garden' },
   size:       { title: 'Shrink and Grow',  spell: 'size',   where: 'The Great Storeroom' },
   frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat, the Greenhouse and the Snow' },
-  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Practice Range' },
+  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Armour Gallery' },
   portal:     { title: 'Portal Class',     spell: 'door',   where: 'The Clock Tower' },
   beast:      { title: 'Beast Taming',     spell: 'tame',   where: 'The Cloud Paddock' },
   exam:       { title: 'The Big Mistake',  spell: null,     where: 'Final Exam' },
