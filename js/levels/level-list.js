@@ -6,7 +6,6 @@
    1  Pip start        2  Bo start        E  exit door (2 wide, 2 tall, this is its bottom-left)
    a b c  buttons      k  key (unlocks the door)          F  checkpoint flag
    o  orange block: only Pip can stand on it   u  blue block: only Bo can stand on it
-   *  crown spawn (sits on the right edge of its tile so it can center between columns)
    T  golf tee (the ball starts here)   H  golf cup (a one-tile pocket in the ground)   w  water   s  sand (stops a golf ball)
    J  bounce pad (straight up)   R / L  bounce pad (up and to the right / left)   X  bumper block (very bouncy)
    M  windmill (spinning sails, see the hole's `windmill` settings)   O-Q and U-V  portal pairs   @  boost ring (refills the ball's boost)
@@ -292,32 +291,8 @@ const LEVELS = [
     ],
   },
   {
-    name: 'Crown Keep', world: 1, kind: 'versus', target: 15, timeLimit: 90,
-    tip: 'Hold the crown for 15 seconds. It’s heavy: you run slower and jump lower. Stomp the holder to steal it!',
-    switches: {},
-    signs: [
-      { x: 480, y: 110, text: 'Hold the crown 15 seconds. Stomp the holder to steal it!' },
-    ],
-    map: [
-      '################################',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#..............................#',
-      '#======..................======#',
-      '#..............................#',
-      '#....=======........=======....#',
-      '#..............*...............#',
-      '#.........============.........#',
-      '#..............................#',
-      '#.....======........======.....#',
-      '#..............................#',
-      '#.======......####......======.#',
-      '#.1...........####...........2.#',
-      '################################',
-      '################################',
-    ],
+    name: 'Crown Keep', world: 1, kind: 'versus', // (js/levels/world2/crown-keep.js)
+    map: ['.12.'],
   },
   {
     name: 'Tee for Two', world: 2, kind: 'team', golf: true, legend: GOLF_LEGEND,

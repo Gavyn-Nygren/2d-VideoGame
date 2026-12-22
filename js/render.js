@@ -1275,20 +1275,6 @@ function drawCrownShape(x, y, s) {
   ctx.fillStyle = '#7fd8ff'; circle(-7, 3, 2); ctx.fill(); circle(7, 3, 2); ctx.fill();
   ctx.restore();
 }
-function drawCrown() {
-  const c = G.crown;
-  if (!c) return;
-  if (c.holder === null) {
-    const bob = Math.sin(G.clock * 3) * 4;
-    ctx.fillStyle = 'rgba(255,215,90,0.28)'; circle(c.x, c.y + bob, 20 + Math.sin(G.clock * 5) * 2); ctx.fill();
-    drawCrownShape(c.x, c.y + bob, 1.1);
-  } else {
-    const p = G.players[c.holder];
-    if (!p.alive) return;
-    const flash = c.invuln > 0 && Math.floor(G.clock * 16) % 2 === 0;
-    if (!flash) drawCrownShape(p.x + p.w / 2, p.y + p.h - p.h * p.sy - 10, 0.85);
-  }
-}
 function drawRope() {
   const [a, b] = G.players;
   if (!a.alive || !b.alive) return;
@@ -1661,20 +1647,6 @@ function drawHUD() {
   } else if (G.match) {
     // (a level that draws its own score, like 42-4's flags, sets def.ownMatchHUD)
     if (!L.def.ownMatchHUD) drawMatchHUD();
-  } else if (L.def.kind === 'versus' && G.vs) {
-    const vs = G.vs, bw = 150;
-    pill(W / 2, 10, 440, 34, 'center');
-    for (let k = 0; k < 2; k++) {
-      const bx = k === 0 ? W / 2 - 205 : W / 2 + 55;
-      text(NAMES[k], k === 0 ? bx : bx + bw, 27, 16, PCOL[k], k === 0 ? 'left' : 'right');
-      const barX = k === 0 ? bx + 34 : bx, barW = bw - 34;
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(barX, 22, barW, 10, 5); ctx.fill();
-      const f = clamp(vs.score[k] / vs.target, 0, 1);
-      ctx.fillStyle = PCOL[k];
-      if (f > 0) { if (k === 0) rr(barX, 22, Math.max(10, barW * f), 10, 5); else rr(barX + barW - Math.max(10, barW * f), 22, Math.max(10, barW * f), 10, 5); ctx.fill(); }
-    }
-    if (vs.time <= 10) text(String(Math.ceil(vs.time)), W / 2, 27.5, 20, C.gold, 'center');
-    else text('First to ' + vs.target + 's', W / 2, 27.5, 13, C.paper, 'center', 'body');
   } else if (!L.def.ownHUD && L.def.kind !== 'versus') {
     const s = L.def.noFalls ? fmtTime(G.time) : `${fmtTime(G.time)}   Falls ${G.falls}`;
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
@@ -1782,7 +1754,7 @@ function drawMatchOverlay() {
     } else {
       // a small reminder of the round, and the number popping in on every beat
       ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const lab = 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
+      const own = G.lmode && G.lmode.roundLines, lab = own ? subs[1][0] : 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
       pill(W / 2, 128, lw, 30, 'center');
       text(lab, W / 2, 143.5, 14, subs[0][1], 'center', 'body');
       const n = Math.max(1, 3 - Math.floor(m.t / MATCH.beat)), f = (m.t % MATCH.beat) / MATCH.beat;
@@ -2018,7 +1990,6 @@ function render(dt) {
   drawHook('draw');
   if (G.mode !== 'title') for (const p of G.players) drawPlayer(p);
   if (G.golf && G.mode !== 'title') { drawGolfClub(); drawGolfBall(); }
-  drawCrown();
   if (chunked && !L.def.noTiles) Terra.live();
   drawHook('drawTop');
   cpuDraw();

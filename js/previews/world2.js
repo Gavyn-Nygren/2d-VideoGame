@@ -80,88 +80,28 @@ definePreview('Robo Pong', {
   },
 });
 
-// the crown (render.js drawCrownShape), centred on (x, y)
-function pw2Crown(v, x, y, s = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.75, s * 0.75);
-  ctx.fillStyle = v.c.gold; ctx.strokeStyle = v.c.goldDark; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-12, 7); ctx.lineTo(-13, -6); ctx.lineTo(-6, 0); ctx.lineTo(0, -9); ctx.lineTo(6, 0); ctx.lineTo(13, -6); ctx.lineTo(12, 7); ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  v.fillCircle(0, 2, 2.6, '#ff5f7e'); v.fillCircle(-7, 3, 2, '#7fd8ff'); v.fillCircle(7, 3, 2, '#7fd8ff');
-  ctx.restore();
-}
-
-// 2-4: Pip grabs the crown, Bo stomps Pip and steals it, Pip stomps back and fills the crown meter first
+// 2-4: the crown goes from head to head in the yard, the castle's doors shut, and up on the roof the dragon comes by
 definePreview('Crown Keep', {
-  blurb: 'Grab the crown and keep it! Stomp on whoever has it to steal it.',
-  loop: 8, still: 3.2,
+  blurb: 'One crown, five castle rooms. Keep it on your head while cannons, a giant cuckoo and a dragon want it off!',
+  loop: 8.6, still: 2.1,
   draw(v, t) {
-    const ctx = v.ctx, gy = 160, k = t / 8, pl = 112;
-    v.backdrop(gy);
-    v.block(142, gy - 20, 36, 22, false); // the stone lump in the middle of the floor
-    v.plank(118, pl, 84); v.plank(22, 86, 60); v.plank(238, 86, 60);
-    v.plank(58, 136, 46); v.plank(216, 136, 46); // the low steps: every plank is a short hop up, even with the heavy crown
-    for (const px of [122, 194]) { ctx.fillStyle = v.c.plankDark; ctx.fillRect(px, pl + 5, 3, 6); }
-    const reset = k >= 0.95, fade = k < 0.9 ? 1 : reset ? v.seg(k, 0.95, 1) : 1 - v.seg(k, 0.9, 0.95);
-    const run = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.34), 3) : 0);
-    const pip = { x: 40, y: gy, face: 1, mood: 'grit', sq: 0, air: false }, bo = { x: 280, y: gy, face: -1, mood: 'grit', sq: 0, air: false };
-    const arc = (h, a, b, x0, y0, x1, y1, hh) => { const s = v.seg(k, a, b); h.x = v.lerp(x0, x1, s); h.y = v.lerp(y0, y1, s) + v.hop(s, hh); h.air = s > 0 && s < 1; };
-    // Pip: runs in, hops up, grabs the crown; gets stomped; stomps Bo back and wins
-    pip.x = v.lerp(40, 108, v.ease.inOut(v.seg(k, 0.02, 0.12))); pip.y += run(0.02, 0.12);
-    if (k > 0.12) arc(pip, 0.12, 0.19, 108, gy, 148, pl, 18);
-    if (k > 0.38 && k < 0.5) { pip.mood = 'dizzy'; pip.sq = 0.3 * (1 - v.seg(k, 0.38, 0.44)); }
-    if (k > 0.52) { pip.x = v.lerp(148, 190, v.ease.inOut(v.seg(k, 0.52, 0.6))); pip.y = pl + run(0.52, 0.6); pip.face = 1; }
-    if (k > 0.61) arc(pip, 0.61, 0.69, 190, pl, 248, gy - 25, 14);
-    if (k > 0.69) arc(pip, 0.69, 0.77, 248, gy - 25, 280, gy, 16);
-    // Bo: runs in under the plank, hops onto its end, jumps on Pip's head, bounces off and runs off with the crown
-    bo.x = v.lerp(280, 216, v.ease.inOut(v.seg(k, 0.03, 0.15))); bo.y += run(0.03, 0.15);
-    if (k > 0.2) arc(bo, 0.2, 0.27, 216, gy, 192, pl, 16);
-    if (k > 0.3) arc(bo, 0.3, 0.38, 192, pl, 150, pl - 25, 20);
-    if (k > 0.38) arc(bo, 0.38, 0.46, 150, pl - 25, 180, pl, 16);
-    if (k > 0.46) { bo.face = 1; }
-    if (k > 0.47) arc(bo, 0.47, 0.54, 180, pl, 222, gy, 10);
-    if (k > 0.54) { bo.x = v.lerp(222, 248, v.ease.inOut(v.seg(k, 0.54, 0.6))); bo.y = gy + run(0.54, 0.6); }
-    if (k > 0.69 && k < 0.82) { bo.mood = 'dizzy'; bo.sq = 0.3 * (1 - v.seg(k, 0.69, 0.75)); bo.face = 1; }
-    if (k > 0.82) { bo.mood = 'wow'; bo.face = 1; }
-    if (reset) { pip.x = 40; pip.y = gy; bo.x = 280; bo.y = gy; bo.face = -1; bo.mood = pip.mood = 'grit'; pip.sq = bo.sq = 0; }
-    const win = k > 0.82 && !reset;
-    if (win) { pip.mood = 'joy'; pip.y = gy + v.hop(v.phase(t, 0.5), 8); pip.face = -1; }
-    // who holds the crown: nobody, Pip (0.19), Bo (0.38 stomp), Pip (0.69 stomp)
-    const head = h => [h.x, h.y - 24 * (1 - h.sq * 0.3) - 8];
-    let cx = 160, cy = 92 + Math.sin(t * 3) * 3, holder = null;
-    if (k > 0.19) holder = pip;
-    if (k > 0.38) holder = bo;
-    if (k > 0.69) holder = pip;
-    if (reset) holder = null;
-    if (holder) [cx, cy] = head(holder);
-    // the stolen crown flies across in a little arc
-    const fly = (a, b, from, to) => { const s = v.seg(k, a, b), [x0, y0] = head(from), [x1, y1] = head(to); cx = v.lerp(x0, x1, s); cy = v.lerp(y0, y1, s) + v.hop(s, 30); };
-    if (k > 0.38 && k < 0.45) fly(0.38, 0.45, pip, bo);
-    if (k > 0.69 && k < 0.75) fly(0.69, 0.75, bo, pip);
-    if (!holder) v.fillCircle(cx, cy, 14 + Math.sin(t * 5) * 1.5, 'rgba(255,215,90,0.3)');
-    v.hero(0, pip.x, pip.y, { face: pip.face, mood: pip.mood, sq: pip.sq, shadow: !pip.air, alpha: fade });
-    v.hero(1, bo.x, bo.y, { face: bo.face, mood: bo.mood, sq: bo.sq, shadow: !bo.air, alpha: fade });
-    ctx.save(); ctx.globalAlpha *= fade; pw2Crown(v, cx, cy, holder ? 0.9 : 1.1); ctx.restore();
-    v.sparkle(160, 92, v.seg(k, 0.19, 0.3), v.c.gold, 12);
-    // the shout goes beside the stomp, so it never hides the heroes or the crown
-    for (const [a, x, y] of [[0.38, 92, pl - 50], [0.69, 200, gy - 66]]) {
-      if (k > a && k < a + 0.09) { const s = v.ease.back(v.seg(k, a, a + 0.03)); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); v.label('STOMP!', 0, 0, 15, '#fff'); ctx.restore(); }
+    const c = v.ctx, W2 = v.W, H = v.H, A = CKart, cut = 4.3, S = 0.52, put = (sp, x, y, s = S, a = 0) => v.game(() => A.put(sp, x, y, a, s)), key = (L, q) => { let i = 0; while (i < L.length - 2 && q > L[i + 1][0]) i++; return v.lerp(L[i][1], L[i + 1][1], v.clamp((q - L[i][0]) / (L[i + 1][0] - L[i][0]), 0, 1)); }, hop = (q, a, b, h) => (q > a && q < b ? Math.sin((q - a) / (b - a) * Math.PI) * h : 0), crown = (k, x, y, a = 0, s = 0.78) => put(A.crownPic(k), x, y, s, a);
+    if (t < cut) {
+      v.scene('gateyard', 520); put(A.ground(0, 690, 1200), -30, 152); put(A.ground(0, 0, 510), 234, 152); for (const x of [98, 208]) { c.fillStyle = '#8f7a6a'; c.fillRect(x, 104, 4, 48); } put(A.plank(0, 8, 0), 92, 92); put(A.plank(0, 4, 2), 262, 112);
+      const steal = 1.75, boom = 3.35, px = key([[0, 300], [1.75, 128], [2, 120], [3.4, 78], [4.3, 40]], t), bx = key([[0, 104], [0.9, 176], [1.2, 176], [1.75, 130], [2, 146], [3.35, 262], [3.8, 226], [4.3, 214]], t), F = 152, by = t < 1.2 ? 92 : t < steal ? v.lerp(92, 126, v.ease.in((t - 1.2) / 0.55)) - hop(t, 1.2, 1.75, 22) : t < 2.15 ? v.lerp(126, F, (t - steal) / 0.4) - hop(t, steal, 2.15, 34) : F - hop(t, boom, 3.9, 44), won = t > steal;
+      v.hero(0, px, F, { s: 0.98, face: -1, vx: t > 1.7 && t < 2.1 ? 0 : -190, mood: won ? 'fierce' : 'happy', squash: t > steal && t < 2 ? 0.6 : 1 }); v.hero(1, bx, by, { s: 0.98, face: t < 1.2 ? 1 : t < steal ? -1 : 1, vx: t < 0.9 || won ? 180 : 0, air: by < F - 2 && Math.abs(by - 92) > 1, vy: t > 1.5 && t < steal ? 300 : 0, mood: won ? (t > boom ? 'scared' : 'happy') : 'fierce' });
+      const lift = v.clamp((t - boom) / 0.8, 0, 1), cx = !won ? px : t < boom ? bx : bx + 8 + lift * 6, cy = !won ? F - 27 : t < boom ? by - 27 : F - 30 - Math.sin(lift * Math.PI) * 66; crown('gold', cx, cy, t > boom ? lift * 5 : Math.sin(t * 9) * 0.06); if (t > steal && t < steal + 0.6) { v.puff(128, 128, (t - steal) / 0.6); v.label('STOLEN!', 132, 82 - (t - steal) * 18, 18, '#9fc4ff'); }
+      if (t > 2.3 && t < boom) { const u = (t - 2.3) / (boom - 2.3); c.save(); c.translate(262, F); c.scale(1, 0.26); c.strokeStyle = '#ffffff'; c.lineWidth = 4; v.circle(0, 0, 30 - u * 5); c.stroke(); c.strokeStyle = '#e83c3c'; v.circle(0, 0, 18 - u * 3); c.stroke(); c.restore(); if (u > 0.5) { const q = (u - 0.5) * 2; v.fillCircle(v.lerp(60, 262, q), v.lerp(-10, F - 8, q) - Math.sin(q * 3.14) * 26, 7.5, '#2a3150'); v.fillCircle(v.lerp(60, 262, q) - 2, v.lerp(-10, F - 8, q) - Math.sin(q * 3.14) * 26 - 2.4, 2.6, '#9aa4c8'); } }
+      if (t > boom && t < boom + 0.5) { const u = (t - boom) / 0.5; v.fillCircle(262, F - 8, 34 * v.ease.out(u), `rgba(255,190,90,${0.8 * (1 - u)})`); for (let i = 0; i < 12; i++) { const a = -v.rand(i) * 3.14; v.fillCircle(262 + Math.cos(a) * 62 * u, F - 8 + Math.sin(a) * 58 * u + u * u * 30, 3 * (1 - u * 0.6), BlockKit.cols[i % 8]); } v.label('BOOM!', 262, 88 - u * 10, 20, '#fff1c8'); }
+    } else {
+      const q = t - cut, F = 150, pass = v.clamp((q - 1.5) / 1.15, 0, 1), Y = 92; v.scene('royalroof', 260); put(A.ground(4, 120, 1080), -80, F); for (const x of [72, 250]) { c.fillStyle = '#4f4080'; c.fillRect(x, Y + 10, 5, F - Y - 10); } const front = -60 + pass * 480, burnt = pass > 0 && front > 170;
+      if (!burnt) put(A.plank(4, 13, 1), 62, Y); else { c.setLineDash([5, 4]); c.strokeStyle = 'rgba(210,190,255,0.5)'; c.lineWidth = 1.4; c.strokeRect(62, Y, 203, 10); c.setLineDash([]); }
+      if (q < 1.5) { c.fillStyle = `rgba(255,122,60,${0.1 + 0.1 * Math.sin(t * 18)})`; c.fillRect(0, Y - 34, W2, 36); c.fillStyle = 'rgba(255,150,80,0.7)'; for (let x = -30 + (t * 90 % 34); x < W2 + 20; x += 34) { c.beginPath(); c.moveTo(x, Y - 23); c.lineTo(x + 7, Y - 16); c.lineTo(x, Y - 9); c.lineTo(x + 5, Y - 9); c.lineTo(x + 12, Y - 16); c.lineTo(x + 5, Y - 23); c.fill(); } }
+      const px = key([[0, 92], [1.3, 214], [2, 236], [4.3, 216]], q), fall = v.clamp((q - 1.5) / 0.4, 0, 1), py = v.lerp(Y, F, fall * fall) - hop(q, 1.3, 1.9, 24), bx = key([[0, 296], [1.4, 246], [2.4, 150], [3.2, 176], [4.3, 176]], q), by = F - hop(q, 2.5, 3.2, 52), loose = q > 1.65, got = q > 2.95; for (let i = 0; i < 4; i++) { const fx = px - 16 - i * 17; if (q < 1.5 && fx > 66) v.game(() => RPart.flame(fx, Y, 10 - i * 1.6, '#ff8a3c', -1.57)); }
+      v.hero(0, px, py, { s: 0.98, face: q < 2 ? 1 : -1, vx: q < 1.9 ? 170 : 0, air: py < F - 2 && Math.abs(py - Y) > 1, mood: q < 1 ? 'happy' : got ? 'fierce' : 'scared' }); v.hero(1, bx, by, { s: 0.98, face: q > 2.4 ? 1 : -1, vx: q < 3.2 ? 160 : 0, air: by < F - 2, mood: got ? 'happy' : 'fierce', pose: got && q > 3.2 ? 'cheer' : undefined });
+      const u = v.clamp((q - 1.65) / 1.3, 0, 1); crown('dragon', got ? bx : loose ? v.lerp(px, 166, u) : px, got ? by - 27 : loose ? v.lerp(py - 27, F - 72, u) - Math.sin(u * 3.14) * 46 : py - 27, loose && !got ? u * 6.28 : Math.sin(t * 9) * 0.06);
+      if (pass > 0 && pass < 1) { v.game(() => { ctx.save(); ctx.translate(front, Y - 22); ctx.scale(0.62, 0.62); A.dragon(t, true); ctx.restore(); }); for (let i = 0; i < 12; i++) { const k = (t * 3 + i / 12) % 1; v.fillCircle(front + 38 + k * 66, Y - 18 + Math.sin(i * 5 + t * 20) * 8 * k, 4 + k * 12, `rgba(255,${200 - k * 110 | 0},${90 - k * 50 | 0},${0.75 * (1 - k)})`); } v.glow(front + 60, Y - 18, 60, '#ff9a4a', 0.5); }
     }
-    // crown meters: Pip's fills from the left, Bo's from the right
-    const pipM = 0.5 * v.seg(k, 0.19, 0.38) + 0.5 * v.seg(k, 0.72, 0.82), boM = 0.45 * v.seg(k, 0.44, 0.69);
-    const mf = 1 - v.seg(k, 0.9, 0.95);
-    for (const [id, x0, m] of [[0, 18, pipM], [1, 182, boM]]) {
-      ctx.fillStyle = 'rgba(28,26,54,0.55)'; v.rr(x0, 9, 120, 12, 6); ctx.fill();
-      const fw = 116 * m * mf;
-      if (fw > 1) { ctx.fillStyle = id ? v.c.bo : v.c.pip; v.rr(id ? x0 + 118 - fw : x0 + 2, 11, fw, 8, 4); ctx.fill(); }
-    }
-    pw2Crown(v, 160, 15, 0.8);
-    if (win) {
-      const s = v.ease.back(v.seg(k, 0.82, 0.86));
-      ctx.save(); ctx.globalAlpha *= fade; ctx.translate(160, 54); ctx.scale(s, s); v.label('WIN!', 0, 0, 24, v.c.gold); ctx.restore();
-      v.confetti(pip.x, pip.y - 30, v.seg(k, 0.82, 1));
-      v.star(78, 15, 8 * s);
-    }
+    const shut = Math.max(v.seg(t, cut - 0.4, cut - 0.08) * (t < cut ? 1 : 0), t >= cut ? 1 - v.seg(t, cut + 0.1, cut + 0.5) : 0, v.seg(t, 8.2, 8.52), 1 - v.seg(t, 0, 0.35)); if (shut > 0) for (const k of [0, 1]) { c.save(); if (k) { c.translate(W2, 0); c.scale(-1, 1); } c.translate((shut - 1) * W2 / 2, 0); for (let i = 0; i < 4; i++) { c.fillStyle = i & 1 ? '#a86a48' : '#b87850'; c.fillRect(i * 40, 0, 40, H); c.fillStyle = 'rgba(40,14,30,0.35)'; c.fillRect(i * 40 + 37, 0, 3, H); } for (const y of [24, 86, 148]) { c.fillStyle = '#23263e'; c.fillRect(0, y - 1, 160, 13); c.fillStyle = '#5a6286'; c.fillRect(0, y, 160, 11); for (let x = 10; x < 160; x += 20) v.fillCircle(x, y + 5.5, 2.2, '#e8ecf6'); } c.fillStyle = '#ffcf5a'; c.fillRect(157, 0, 3, H); c.restore(); }
   },
 });
