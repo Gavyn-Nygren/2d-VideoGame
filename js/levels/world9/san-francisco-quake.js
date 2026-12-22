@@ -28,7 +28,7 @@ const sfqHill2 = x => { const n = clamp((x - 5320) / 900, 0, 9), i = Math.floor(
 (() => {
   const LV = LEVELS.find(l => l.name === 'San Francisco 1906 Quake'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches']) delete LV[k];
   Object.assign(LV, {
-    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(440, 60), recordName: 'San Francisco 1906 Quake 2', act: { label: 'hold: rope' },
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(440, 60), recordName: 'San Francisco 1906 Quake 2', act: { label: 'hold the rope' },
     theme: { look: { day: 0.98, dayCol: '#ffe9dc', rays: 0.12, bloom: 0.36, vignette: 0.26, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
     tip: 'The ground is waking up. Hold on to each other’s planks, and catch everyone you can!',
     howTo: ['A crack too wide? One holds the rope, the other crosses.', 'On the cable car you carry a blanket between you. Stay close.'],

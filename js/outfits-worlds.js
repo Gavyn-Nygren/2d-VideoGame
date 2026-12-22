@@ -166,20 +166,28 @@ defineOutfit('space', {
   bo: [['spacesuit', { stripe: 'own' }], ['spacehelmet', { ring: '#e8eef8', light: '#5bd0ff' }], ['tank', { col: '#e8eef8', jet: true, flame: false }]],
 });
 
-defineOutfit('space-nohat', { from: 'space', noHats: true }); // Tethered Spacewalk and Moon Buggy Crew draw their own bubble helmets
+defineOutfit('space-nohat', { from: 'space', noHats: true }); // Moon Buggy Crew draws its own bubble helmets
 
 /* ---------- World 16 Sugar Rush Factory ---------- */
 defineOutfit('candy', {
   pip: [['chef', { band: '#ff8fc7' }], ['apron', { col: '#fff', trim: '#ff8fc7', pocket: '#ff8fc7' }]],
   bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['apron', { col: '#ffe0f0', trim: '#b28dff', stain: '#8a5a32' }]],
 });
+defineOutfitPart('paperhat', { layer: 'head', lift: 6, draw(c, o, k) { // a sweet maker's folded paper hat: flat, so sweets can ride on it
+  const g = c.g, ink = o.ink || OF_INK; g.beginPath(); g.moveTo(-12.4, -22.6); g.lineTo(-10.2, -31.4); g.quadraticCurveTo(0, -29, 10.2, -31.4); g.lineTo(12.4, -22.6); g.quadraticCurveTo(0, -20.4, -12.4, -22.6); g.closePath(); ofFillStroke(g, k(o.col || '#fff8ee', c), ink, 1.4);
+  g.save(); g.clip(); g.fillStyle = k(o.stripe || '#ff8fc7', c); for (let x = -13; x < 13; x += 5.2) g.fillRect(x, -33, 2.4, 13); g.fillStyle = 'rgba(40,10,40,0.16)'; g.fillRect(-13, -24.4, 26, 5); g.restore();
+} });
+defineOutfit('sweetworks', { // Conveyor Belt Chaos
+  pip: [['paperhat', { stripe: '#ff8fc7' }], ['overalls', { col: '#ffe6a0', button: '#d8405f', pocket: true }], ['bowtie', { col: '#d8405f' }]],
+  bo: [['paperhat', { stripe: '#8a5ad0' }], ['overalls', { col: '#fff1dc', button: '#8a5ad0' }], ['bowtie', { col: '#8a5ad0' }]],
+});
 defineOutfit('candyraft', { // Chocolate River Raft
   from: 'candy', pip: [['chef', { band: '#ff8fc7' }], ['lifevest', { col: '#ff8fc7' }]],
   bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['lifevest', { col: '#ffd23f' }]],
 });
-defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so bibs and bow ties only
-  pip: [['bib', { col: '#fff', check: '#ff8fc7' }], ['bowtie', { col: '#ff8fc7' }]],
-  bo: [['bib', { col: '#fff', check: '#7dd8ff' }], ['bowtie', { col: '#7dd8ff' }]],
+defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so shop aprons and bow ties only
+  pip: [['apron', { col: '#fff1dc', trim: '#3fae5a', pocket: '#3fae5a' }], ['bowtie', { col: '#3fae5a' }]],
+  bo: [['apron', { col: '#fff1dc', trim: '#c9428a', pocket: '#c9428a' }], ['bowtie', { col: '#c9428a' }]],
 });
 
 /* ---------- World 17 Jungle Jamboree ---------- */
@@ -198,6 +206,14 @@ defineOutfit('pirates', {
   bo: [['bandana', { col: '#1f9f8f', dots: '#fff' }], ['shirt', { col: '#fff', top: -9, stripes: '#2f5fc4' }]],
 });
 defineOutfit('pirates-nohat', { from: 'pirates', noHats: true }); // Runaway Ship draws captain and deckhand hats itself
+// Grapple & Zip: riggers, a coil of rope over the shoulder for the hook
+defineOutfitPart('ropecoil', { layer: 'body', draw(c, o) {
+  const g = c.g; g.lineCap = 'round'; for (const [w, q] of [[6, '#5a3230'], [4, '#dcb074']]) { g.lineWidth = w; g.strokeStyle = q; g.beginPath(); g.moveTo(-9.6, -8.8); g.quadraticCurveTo(-1, -7.4, 8.4, -1.6); g.stroke(); } g.lineWidth = 1; g.strokeStyle = '#8a5a35'; g.beginPath(); for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, x = -9.4 + u * 17.8, y = -8.8 + u * u * 5 + u * 2.2; g.moveTo(x - 0.9, y + 1.9); g.lineTo(x + 0.9, y - 1.9); } g.stroke(); g.lineWidth = 2; g.strokeStyle = '#2b2840'; g.beginPath(); g.arc(7.4, -1.8, 2.1, 0, 6.3); g.stroke(); g.lineWidth = 1; g.strokeStyle = o.ring || '#c4cce0'; g.stroke();
+} });
+defineOutfit('riggers', {
+  pip: [['headband', { col: '#3fbf6a', tails: true, stripe: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#3fbf6a' }], ['ropecoil', { ring: '#ffd23f' }]],
+  bo: [['bandana', { col: '#ffd23f', dots: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#2f5fc4' }], ['ropecoil', {}]],
+});
 
 /* ---------- World 19 Tumbleweed Gulch ---------- */
 defineOutfit('cowboys', {
@@ -361,10 +377,10 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Curling': 'curlers', 'Bobsled': 'sledders', 'Ski Jump': 'sledders', 'Ice Hockey': 'hockey',
   'Pumpkin Patch Roll': 'halloween', 'Graveyard Bone Hunt': 'halloween', 'Haunted Mansion': 'ghosthunters',
   'Egg Rescue': 'dinos', 'Pterodactyl Express': 'dinos', 'Tar Pit Pull': 'dinos',
-  'Tethered Spacewalk': 'space-nohat', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
-  'Conveyor Belt Chaos': 'candy', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
+  'Tethered Spacewalk': 'space', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
+  'Conveyor Belt Chaos': 'sweetworks', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
-  'Runaway Ship': 'pirates-nohat', 'Tide Pool Dig': 'pirates',
+  'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
   'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
@@ -380,7 +396,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'shrunk', 'Bird Attack Dash': 'shrunk', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'none', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
-  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Grapple & Zip': 'none', 'Plank Duel': 'none', 'Quick-Draw Showdown': 'none',
+  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Quick-Draw Showdown': 'none',
   'Paper Plane Race': 'none', 'Dolphin Race': 'none',
 });
 

@@ -9,7 +9,7 @@
    the bottom of its own level file as CAVE.defs.<mode>; this file only sets the order.
    Crystal Caverns: the lamps of Glimmer Gulch have gone out and the deep mine is rumbling. Old Mabel, the last miner,
    sends Pip and Bo down. Gavyn picked the theme and these four levels on 2026-11-14. */
-WORLDS[38] = { name: 'Crystal Caverns', blurb: 'Ride a creaky mine lift into the deep, climb a sleeping golem, run from a cave worm and dig for gems!',
+WORLDS[38] = { name: 'Crystal Caverns', blurb: 'Drop down the old mine, climb a giant that wakes up, outrun a crystal-eating worm and race for the gems!',
   theme: { skyTop: '#10222c', skyBot: '#2c5a62', hillFar: '#2a4652', hillNear: '#1c3440', sun: 'rgba(120,240,220,0.85)', sunGlow: 'rgba(80,230,210,0.3)',
     stone: '#5a6472', stoneLight: '#7d8896', stoneEdge: '#363d48', grass: '#4fe8d6', grassDark: '#1f8a7e', plank: '#8a5e36', plankDark: '#553818', rope: '#e8d8b0', ropeDark: '#9a8460' } };
 
