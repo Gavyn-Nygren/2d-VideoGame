@@ -62,6 +62,7 @@ const clumsy = +opt('clumsy', 0), trace = +opt('trace', 0), show = (args.find(a 
       window.__seed(seed * 7919);
       window.__inStep = true;
       G.manual = true;
+      P.K3D.noRender = true; // (the 3D levels play the same without their pictures, minutes faster and with no wait for them)
       P.CPU.skillOf = skills.slice();
       P.CPU.errs.clear();
       G.cpuOn = who === 'pair' || who === 'noisy' ? [true, true] : [false, true];

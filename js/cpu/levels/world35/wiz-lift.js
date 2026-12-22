@@ -87,7 +87,11 @@ function wizLiftRiderBoard(bst, p, out, S) {
   if (!p.grounded) return out;
   const over = cx > sx0 + 4 && cx < sx1 - 4;
   if (!over && top > feet + 8 && feet < wizLiftBase(k) - 4) return out;   // the slab is still below this ledge: wait
-  if (cx > sx0 - 14 && cx < sx1 + 14 && top < feet - 20) return out;   // it hangs overhead: wait till it has slid aside
+  if (cx > sx0 - 14 && cx < sx1 + 14 && top < feet - 20) {   // it hangs overhead: out from under it, or wait till it has slid aside
+    const l = p.ground;
+    if (l && !l.slab) { if (sx1 + 24 < l.x1 - 8) out.right = true; else if (sx0 - 24 > l.x0 + 8) out.left = true; }
+    return out;
+  }
   if (top > feet - 95 && top < feet + 34 && cx > sx0 - 340 && cx < sx1 + 340) {
     const want = (sx0 + sx1) / 2;
     wizLiftWalk(out, cx, want, 4);
@@ -119,12 +123,11 @@ function wizLiftBrainRider(bst, p, out, S, P) {
   const V = P.via || ((P.kind === 'switch' || P.kind === 'roof') ? { y: P.y, x0: P.x - 40, x1: P.x + 40 } : null);
   const reachV = V && (V.x0 > cx ? V.x0 - (onSlab.x + K.slab.w) : onSlab.x - V.x1) < 100;   // (no wall between: the gap is a hop)
   if (V && reachV && Math.abs(onSlab.y - V.y) < 26) {
-    const side = (V.x0 + V.x1) / 2 > cx ? 1 : -1, edge = side > 0 ? V.x0 - (p.x + p.w) : p.x - V.x1;
+    const side = (V.x0 + V.x1) / 2 > cx ? 1 : -1;
     // walk to the slab's end (its rails stop us), then hop across
     const toEnd = side > 0 ? onSlab.x + K.slab.w - (p.x + p.w) : p.x - onSlab.x;
-    if (toEnd < 14) { if (!wizBrainTap(bst, 'hop', 0.4)) return out; out.jump = true; }
-    void edge;
     if (side > 0) out.right = true; else out.left = true;
+    if (toEnd < 14 && wizBrainTap(bst, 'hop', 0.4)) out.jump = true;
     return out;
   }
   // floor 4: walk off the first slab onto the second when it waits beside and below
