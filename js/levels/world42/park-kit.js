@@ -436,12 +436,13 @@ const PARK = (function () {
       K.groundAll = g.allAt = (x, z, r, kind) => { if (g.kindAt(x, z) !== kind) return false; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; if (g.kindAt(x + Math.cos(a) * r, z + Math.sin(a) * r) !== kind) return false; } return true; }; }
     const mat = K3D.toon('#ffffff');
     const U = { uPave: { value: P.cobbles() }, uGrass: { value: P.lawnTex() }, uGravel: { value: P.gravelTex() }, uNoise: { value: P.noiseTex() }, uMask: { value: mask },
-      uMaskO: { value: new T.Vector2(cx, cz) }, uMaskS: { value: size }, uMoonDir: { value: new T.Vector3(-0.1, 0.25, -0.96).normalize() }, uMoonCol: { value: new T.Color('#dfe6ff') }, uT: { value: 0 } };
+      uMaskO: { value: new T.Vector2(cx, cz) }, uMaskS: { value: size }, uMoonDir: { value: new T.Vector3(-0.1, 0.25, -0.96).normalize() }, uMoonCol: { value: new T.Color('#dfe6ff') }, uT: { value: 0 }, uLit: { value: new T.Color(0, 0, 0) } };
+    g.lit = U.uLit.value; // extra moonlight of the ground's own (a colour; black = none), for when the scene's lights are down
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vGW; uniform sampler2D uPave, uGrass, uGravel, uNoise, uMask; uniform vec2 uMaskO; uniform float uMaskS, uT; uniform vec3 uMoonDir, uMoonCol;
+        varying vec3 vGW; uniform sampler2D uPave, uGrass, uGravel, uNoise, uMask; uniform vec2 uMaskO; uniform float uMaskS, uT; uniform vec3 uMoonDir, uMoonCol, uLit;
         float gWet, gPave;`).replace('#include <map_fragment>', `
         vec2 wp = vGW.xz;
         vec4 mk = texture2D(uMask, (wp - uMaskO) / uMaskS + 0.5);
@@ -467,6 +468,7 @@ const PARK = (function () {
           float rm = max(dot(Rf, uMoonDir), 0.0);
           float rip = texture2D(uNoise, wp / 2.3 + vec2(uT * 0.01, 0.0)).b;
           float sharp = pow(rm, 700.0) * smoothstep(0.45, 0.8, rip) * 1.6, soft = pow(rm, 30.0);
+          gl_FragColor.rgb += col * uLit;
           gl_FragColor.rgb += uMoonCol * (gWet * (sharp * 2.2 + soft * 0.12) + gPave * soft * 0.035) * 1.0;
           // puddles mirror the night sky a little
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.08, 0.09, 0.22), gWet * 0.25 * (1.0 - V.y));

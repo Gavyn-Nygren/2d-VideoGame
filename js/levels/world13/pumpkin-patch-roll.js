@@ -504,22 +504,22 @@
 
   /* ---------- music ---------- */
   SONGS.patchroll = {
-    bpm: 148, vol: 0.33, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 148, vol: 0.23, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 . 4 . 0 . 4 .', comp: '. x . x . x . x', drums: { k: 'x...x...', s: '..x...x.', t: 'x.x.x.xx', j: '....x...' },
     sec: { A: { ch: [0, 0, 3, 4], lead: ['0 . 2 . 4 . 2 .', '7 . 6 . 4 - . .', '5 . 3 . 5 . 7 .', '6 . 4 . 1 - . .'], lead2: ['. . . . 7 . 7 .', '. . . . 9 7 4 .', '. . . . 8 . 7 .', '. . . . 6 4 6 .'] }, B: { ch: [5, 2, 3, 4], lead: ['7 . 5 . 7 . 9 .', '6 . 4 . 2 - . .', '5 . 7 . 8 . 7 .', '6 7 6 4 1 . . .'] } },
   };
   SONGS.patchwood = {
-    bpm: 132, vol: 0.32, root: 47, scale: 'minor', form: ['A', 'B', 'A', 'B'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
+    bpm: 132, vol: 0.22, root: 47, scale: 'minor', form: ['A', 'B', 'A', 'B'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
     bass: '0 . . 0 . 4 . .', comp: 'x . . x . . x .', drums: { k: 'x.....x.', t: '..x...x.', j: 'x...x...' },
     sec: { A: { ch: [0, 5, 0, 4], lead: ['0 . 4 . 7 . 4 .', '2 . 5 . 9 . 5 .', '0 . 4 . 7 8 7 4', '1 . 4 . 6 . . .'], lead2: ['4 - - - . . 2 -', '5 - - - . . . .', '7 - - - 4 - - -', '6 - - - . . . .'] }, B: { ch: [3, 0, 5, 4], lead: ['3 . 7 . 10 . 7 .', '0 . 4 . 7 . 4 .', '5 . 9 . 7 . 5 .', '4 6 8 6 4 . . .'], lead2: ['7 - 5 - 3 - . .', '4 - - - . . . .', '9 - 7 - 5 - . .', '6 - - - 4 - - -'] } },
   };
   SONGS.patchchase = {
-    bpm: 176, vol: 0.34, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 176, vol: 0.26, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 0 0 4 0 0 0 4', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x...x...' },
     sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 0 2 4 - 2 0', '0 . 0 2 4 - 7 .', '5 . 5 7 9 - 7 5', '4 - 6 - 8 - . .'], lead2: ['7 . 7 . 7 . 7 .', '4 . 4 . 7 . 4 .', '9 . 7 . 9 . 7 .', '8 . 6 . 8 . 4 .'] }, B: { ch: [3, 5, 0, 4], lead: ['7 - 7 5 3 - 5 7', '9 - 9 7 5 - . .', '7 . 4 . 2 . 0 .', '1 2 4 6 8 - . .'] } },
   };
   SONGS.patchparade = {
-    bpm: 150, vol: 0.34, root: 50, scale: 'major', form: ['A', 'B', 'A', 'B'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 150, vol: 0.22, root: 50, scale: 'major', form: ['A', 'B', 'A', 'B'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . 4 . 0 . 4 .', comp: 'x . x . x . x x', drums: { k: 'x...x...', s: '..x...xx', t: 'x.x.x.x.', j: 'x.x.x.x.' },
     sec: { A: { ch: [0, 3, 4, 0], lead: ['0 . 2 . 4 - 4 5', '7 - 5 - 3 - . .', '6 . 4 . 6 . 8 .', '7 - - - . . . .'], lead2: ['4 . 7 . 4 . 7 .', '5 . 7 . 5 . 7 .', '4 . 6 . 8 . 6 .', '7 . 9 . 11 - . .'] }, B: { ch: [5, 3, 4, 0], lead: ['9 - 7 - 5 . 7 .', '5 . 3 . 5 . 7 .', '8 - 6 - 4 . 6 .', '7 . 4 . 0 - . .'] } },
   };

@@ -66,7 +66,7 @@ Object.assign(Sfx.extra, {
   rshipPolly() { [900, 1250, 820].forEach((f, i) => this.tone(f, 0.08, 'square', 0.028, f * 1.25, i * 0.08)); }, rshipBell() { [1320, 2640, 3300].forEach(f => this.tone(f, 0.9, 'sine', 0.05, f * 0.995)); }, rshipFlag() { [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)); }, rshipSand() { this.noise(0.6, { f: 2200, to: 700, vol: 0.14 }); }, rshipWind() { this.noise(1.2, { f: 300, to: 900, vol: 0.05 }); },
 });
 SONGS.runaway = {
-  bpm: 152, vol: 0.27, root: 50, scale: 'dorian', swing: 0.08, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
+  bpm: 152, vol: 0.22, root: 50, scale: 'dorian', swing: 0.08, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
   inst: { lead: 'fiddle', bass: 'bass', arp: 'banjo', comp: 'pizz', pad: 'softpad' }, oct: { lead: 1 },
   bass: '0 . 4 . 0 4 . 6', comp: '. x . x x . x x', arp: '0 2 4 2 7 4 2 4 0 2 4 7 9 7 4 2',
   drums: { k: 'x...x...x..xx...', s: '....x.......x.xx', z: 'x.xxx.xxx.xxx.xx' },

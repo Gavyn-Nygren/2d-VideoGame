@@ -96,7 +96,7 @@
     const m = new T.MeshToonMaterial({ color: new T.Color(color), gradientMap: gradient(), map: o.map || null,
       side: o.side != null ? o.side : T.FrontSide, transparent: !!o.transparent, opacity: o.opacity != null ? o.opacity : 1,
       alphaTest: o.alphaTest || 0, depthWrite: o.depthWrite != null ? o.depthWrite : true });
-    if (o.emissive) { m.emissive = new T.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity != null ? o.emissiveIntensity : 1; }
+    if (o.emissive) { m.emissive = new T.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity != null ? o.emissiveIntensity : 1; if (o.emissiveMap) m.emissiveMap = o.emissiveMap; }
     if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = o.polygonOffset; m.polygonOffsetUnits = o.polygonOffset; }
     return own(m);
   };

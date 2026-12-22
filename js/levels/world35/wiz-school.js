@@ -35,7 +35,7 @@
 
    FILES. This file is the CORE: the world and level entries, MODES.wizschool, the WIZ_PHASES registry (with a working
    stub per class), Thimblewick's drawing and poses, the spell kit (colours, icons, rings, sounds), the hats, soft fails,
-   badges and job swaps, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, class changes (the
+   badges, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, class changes (the
    school-bell cutscene), checkpoints, the HUD, the ending, stats and the test hook. Each class lives in its own file and
    REPLACES its stub by assigning WIZ_PHASES.<phase> = { ... }:
      js/levels/world35/wiz-broom.js  wiz-lift.js  wiz-cauldron.js  wiz-glow.js  wiz-morph.js  wiz-size.js
@@ -67,7 +67,7 @@
                  both hats and its strip slot ("Spell learned: Zoom!"), the school bell rings, the corridor doors close,
                  the next class starts after WIZ.leaveT s. got (default true) false skips the star.
      Talk        wizSay(st, text, life)  her bubble.  wizNews  wizHint  wizKey  wizPop  wizWarn  (as in 30-1)
-     Jobs        wizSwap(st)  wizShowBadges(st, s)  wizActLabels(st)
+     Jobs        wizShowBadges(st, s)  wizActLabels(st)
      Soft fails  wizOops(st, p, o) = wizBonk with "Oops!" (a fizzle sound): o as tthBonk's ({ kind, word, fromX, to,
                  safe, still, at }).   wizTeamOops(st, o) a team soft fail (= tthBump).
      Gold help   wizHelp(st, text, o)  gold news + chime.   wizMiss(st, part) -> the Oops count of that part of the
@@ -487,12 +487,12 @@ const WIZ = {
   introHold: 0.6,              // phase.step waits while G.introT is above this (the room card)
   idleAfter: 12,               // s with no input from any person: Thimblewick sips her tea (no hazards, the clock stops)
   celebT: 1.6, leaveT: 4.6,    // calm after a big moment; the school-bell cutscene between classes
-  badgeT: 5, swapT: 2.2, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
+  badgeT: 5, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
   bonk: { vx: 230, vy: 300, stun: 0.7, slide: 0.3, safe: 1.4, popV: 320 },
   goldAfter: 3,                // Oops inside one part of a section before its gold helper
   // the trophy: play time (s, idle waits not counted) and Oops (players' and the team's; duel hits are no Oops).
   // Tuned from bot runs (see GAME_NOTES): Gold about 1.25x the computer pair's time, Silver about 1.9x.
-  medal: { gold: { t: 1400, oops: 20 }, silver: { t: 2100, oops: 60 } },   // (computer pair about 1120 s, 0 Oops; noisy pair 1400-1560 s, about 14)
+  medal: { gold: { t: 1500, oops: 20 }, silver: { t: 2200, oops: 60 } },   // (computer pair about 1240 s, a few Oops; noisy pair about 1730 s)
   hm: { s: 0.9 },
   endT: 9.2,                   // the ending, then levelClear()
   endGround: 456,
@@ -567,7 +567,7 @@ LEVELS.push(
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
     // the backdrops in the order of the day (js/backdrop.js paints the next one ahead of time)
-    scenes: ['mwLawns', 'mwRoofs', 'mwMoat', 'mwPantry', 'mwWine', 'mwBoiler', 'mwDeep', 'mwPotions', 'mwStore', 'mwMaze', 'mwAttic', 'mwAurora', 'mwGlass', 'mwIce', 'mwPeaks', 'mwArms', 'mwHearth', 'mwAlley', 'mwThrone', 'mwDawn', 'mwRidge', 'mwThunder', 'mwCourtA', 'mwCourtB', 'mwCourtC'],
+    scenes: ['mwLawns', 'mwRoofs', 'mwMoat', 'mwPantry', 'mwWine', 'mwBoiler', 'mwDeep', 'mwPotions', 'mwGarden', 'mwHedge', 'mwValley', 'mwStore', 'mwMaze', 'mwAttic', 'mwAurora', 'mwGlass', 'mwIce', 'mwPeaks', 'mwArms', 'mwHearth', 'mwAlley', 'mwThrone', 'mwMidnight', 'mwDawn', 'mwRidge', 'mwThunder', 'mwInk', 'mwCourtA', 'mwCourtB', 'mwCourtC'],
     rooms: WIZ_ORDER.map((phase, k) => ({ phase, title: WIZ_CLASSES[phase].title, ownStep: true, first: k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'cast' }, map: WIZ_FLOOR_MAP,
       tip: phase === 'duel' ? 'The graduation duel: best of three!' : 'Walk to the classroom door together!' })),
   },
@@ -608,7 +608,6 @@ function wizHint(st, id, text, o = {}) {
 function wizPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function wizShowBadges(st, t = WIZ.badgeT) { st.badgeT = t; }
-function wizSwap(st) { st.swapT = WIZ.swapT; st.badgeT = WIZ.badgeT; Sfx.play('wizSwap'); wizActLabels(st); }
 function wizCelebrate(st, s = WIZ.celebT) { st.celebT = Math.max(st.celebT, s); }
 // the ids people play (both, when the computer plays both: bot tests)
 function wizHumanIds() {
@@ -909,7 +908,7 @@ function wizStartPhase(st, L) {
   st.phase = def.phase; st.phaseNo = def.roomIndex || 0; st.cls = WIZ_CLASSES[st.phase] || WIZ_CLASSES.broom;
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 }; st.miss = {}; st.goldGot = {};
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.hints = [null, null]; st.pops = []; st.fly = null;
-  st.badgeT = 0; st.badgeArm = true; st.swapT = 0; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? WIZ.arriveT : 0;
   st.hm = wizNewHm();
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
@@ -941,7 +940,6 @@ function wizTick(st, dt) {
   for (const q of st.pops) q.t += dt;
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
-  if (st.swapT > 0) st.swapT = Math.max(0, st.swapT - dt);
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
   wizHmTick(st, dt);
   if (st.cut) { wizCutStep(st, dt); if (G.mst === st && st.cut && st.cut.kind === 'leave') wizCoastPhase(st, dt); return; }
@@ -996,7 +994,7 @@ function wizCutStep(st, dt) {
 function wizEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, fw: [], fwT: 0, line: o.say || null, hats: null };
-  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.swapT = 0; st.warn = [0, 0]; st.fly = null;
+  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0]; st.fly = null;
   const c = st.hm, gy = WIZ.endGround;
   Object.assign(c, { x: W / 2, y: gy - 150, s: 1, face: 1, pose: 'cheer', mood: 'happy', baseMood: 'happy', moodT: 0, hidden: false, alpha: 1, sayAt: null, look: null });
   G.players.forEach((p, k) => Object.assign(p, { alive: true, respawnT: 0, x: W / 2 + (k ? 170 : -170) - p.w / 2, y: gy - p.h, vx: 0, vy: 0, stun: 0, knockT: 0, grounded: true, face: k ? -1 : 1, sx: 1, sy: 1 }));
@@ -1411,7 +1409,6 @@ function wizDrawHeads(st, rightBox, newsBox) {
   };
   const placed = [], sb = wizSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
-  if (st.swapT > 0) { const fs = big ? 46 : 36; ctx.font = wizLilita(fs); const w = ctx.measureText('Swap jobs!').width * 1.1; placed.push([W / 2 - w / 2, 150 - fs * 0.65, w, fs * 1.3]); }
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
   const place = (x0, w, h, k) => {
     let y = k.top - h, under = false;
@@ -1508,17 +1505,12 @@ function wizHud(st) {
   }
   wizDrawTalk(st);
   wizDrawHeads(st, rightBox, wizTopBox(st));
-  if (st.swapT > 0 && G.introT <= 0) {
-    const k = 1 - st.swapT / WIZ.swapT, a = clamp(st.swapT / 0.4, 0, 1);
-    ctx.save(); ctx.globalAlpha = a; bigText('Swap jobs!', W / 2, 150, big ? 46 : 36, C.gold, 0.8 + 0.25 * Math.min(1, k * 6)); ctx.restore();
-  }
   if (st.idle && !st.cut) { ctx.save(); ctx.globalAlpha = 0.85; bigText('Thimblewick sips her tea...', W / 2, H - 40, big ? 26 : 18, '#f6d37a', 1); ctx.restore(); }
 }
 
 /* --- sounds --- */
 Sfx.extra.wizTalk = function () { for (let k = 0; k < 3; k++) this.tone(520 + Math.random() * 260, 0.05, 'triangle', 0.014, null, k * 0.07); };
 Sfx.extra.wizGold = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.wizSwap = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
 // an Oops: a sad little fizzle (a wand spluttering)
 Sfx.extra.wizBonk = function (p) { this.tone(700 * p, 0.18, 'sawtooth', 0.025, 160 * p); this.tone(220, 0.12, 'square', 0.02, 110, 0.12); };
 Sfx.extra.wizPhase = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.09)); };

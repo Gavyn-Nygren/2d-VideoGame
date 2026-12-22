@@ -293,8 +293,8 @@ const AMBIENCE_LEVEL = {
   '17-1': 'dust|', '17-3': 'pollen|', '19-3': 'dust|',
   '22-1': 'bubbles|', '22-3': 'bubbles|', '22-4': '|gulls', '23-3': '|',
   '26-2': 'glow|', '26-3': 'pollen|birds', '26-4': 'glow|', '28-4': 'dust|birds', '29-4': 'dust|',
-  '31-2': 'dust|', '33-3': '|', '34-1': 'snow|gulls', '34-3': 'dust|', '34-4': 'snow|gulls',
-  '36-1': 'dust|birds', '39-1': 'dust|', '39-4': '|',
+  '31-2': 'dust|', '33-3': '|', '34-1': '|', '34-3': 'dust|', '34-4': '|',
+  '36-1': '|', '36-2': '|', '36-3': '|', '36-4': '|', '39-1': 'dust|', '39-4': '|',
 };
 function ambience() {
   const d = G.level && G.level.def; if (!d || artPlain() || G.mode === 'title') return ['', ''];

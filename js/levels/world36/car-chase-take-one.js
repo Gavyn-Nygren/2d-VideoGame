@@ -1,1109 +1,486 @@
-/* Pip & Bo - Level 36-1 Car Chase, Take One (team, World 36 Movie Studio). */
+/* Pip & Bo - Level 36-1 Car Chase, Take One (World 36 Movie Studio, team, mode 'takeone', ownStep).
+   Every car chase there ever was, in one shot. Two magpies have the Golden Reel in the back of a laundry van; Pip and Bo each
+   drive a stunt car after it. It starts in a studio, on a rolling road in front of a rolling painted street, until the director
+   shouts "Faster!" and both cars leave through the wall of the studio. Then: the hill town, the tunnel, the harbour and its
+   opening bridge, a department store with six kinds of breakable things, the roofs by night, a helicopter with a magnet, and
+   out through the screen of the cinema where the film is being shown.
+   DRIVING: ◀ ▶ slower and faster, ▲ ▼ over the road, action = the car hops (springs, by the special effects people); keep it
+   down and it goes on two wheels, thin enough for a narrow gap.
+   Fakes (a PROP tag, cardboard, paper, china, teddies) are there to be driven through: each gives stars. What is real has red
+   and white stripes: a crash. The van is the health bar: every crash lets it get further ahead (st.far 0..1, at 1 it is gone:
+   "Cut!"), clean driving wins it back. Twice in the streets and once on the roofs it falls back between them (SQ): one car on
+   each side, both steer into it, and a piece of the van comes off.
+   A car that misses a roof comes back on a parachute; both at once is a cut as well.
+   Places: x runs along the road, z 0..1 across it (0 = far), y is height (small = high). On the picture z moves a thing down
+   (FILM.DZ) and to the right (FILM.SK). CH.road(x) is the road, CH.O what stands on it, CH.GAPS, CH.RAMPS, CH.SQ, CH.CPS.
+   Paintings: chase-art.js (FILM). Computer partner: js/cpu/levels/world36/car-chase-take-one.js, which reads plan(st, id). */
 'use strict';
 
-/* ===== 36-1 Car Chase, Take One (mode 'takeone', team, scrolls right down the studio backlot, Gavyn's pick) =====
-   Filming a car chase. One hero drives the stunt car; the other stands in the back with the scene dial and decides which
-   movie you are in. Painted scenery walls (flats) block the road: the ones that match the current scene are paper and
-   you burst through them, the rest are plywood. Jobs swap every take.
-   Side view with depth; everything is in screen px with st.dist = how far the camera has come. The road has 3 lanes
-   (depth bands S.laneY, 0 = far, 2 = near). The car sits left of centre and moves inside a window (S.winL..S.winR).
-   The mode owns the tick, the picture and the HUD (ownStep + ownHUD + noFalls).
-   THE DRIVER (G.mst.drv): ▲ / ▼ change lane (0.2 s; 0.45 s in SNOW, with a little drift), ◀ ▶ ease back or forward in
-     the window. Action = "Stunt!": a hop (0.9 s in the air) that clears LOW things (cones, cables, a steam jet, a
-     tumbleweed). Pressed while the car is on a RAMP it becomes a long jump (1.6 s) that clears anything on the road,
-     even a row of prop buses. Driving over a ramp without pressing is a little bump. No lane changes in the air.
-   THE SCENE HERO (G.mst.dial): ◀ ▶ turn the scene dial through this take's scenes (the next one shows as a picture over
-     the dial). Action = "Clap!": the clapperboard snaps and the backdrop rolls over to that scene in S.rollT s; the
-     scene changes when the roll ends. S.cd s cooldown from the clap (gold help: S.goldCd), so call it ahead.
-   THE SCENES: CITY (prop taxis parked in lanes: steer round; manhole steam: hop), DESERT (tumbleweeds roll toward the
-     car: hop or dodge; sand-dune ramps), SNOW (lane changes are slow and drift, but snow covers every cone and cable),
-     NIGHT (dark except the headlight cone; reels and paper flats glow; no traffic). PREMIERE only appears for the very
-     last flat of Take 4. A scene's hazards are props: they puff away when the scene changes, and a switch never drops a
-     new prop into the road less than S.dropT s ahead of the car. REAL hazards (a steel light stand, a generator truck,
-     a hole with a red barrier: glossy, rivets, the red REAL stripe) stay in every scene.
-   FLATS: a painted wall across 1, 2 or 3 lanes. It swings up S.showT s before the car gets there (gold help: + S.goldShow)
-     with its scene's picture over it. Matching scene when the car's middle reaches it: paper, a great rip (+1 Burst).
-     Otherwise plywood: a crash. Partial flats can be steered round.
-   REELS: 20 gold film reels (5 a take): on the road behind paper flats and in free lanes, and high over ramps (only a
-     long jump reaches those).
-   TAKE METER (st.meter 0..100): a crash costs S.crashCost and dents the car (bumper hanging, door flapping, smoke).
-     Clean driving and Bursts win it back. Empty: "CUT! From the top!", the rewind, the clapper, and the take restarts
-     (a Retake). No game over.
-   TAKES (rooms, about 38 s each; each take's layout is the same on every retake): Downtown (city and desert, one-lane
-     flats), Location Shoot (+ snow, two-lane flats, ramps), Night Shoot (+ night, full-width flats, REAL hazards), The
-     Big Finish (rows of three full-width flats of different scenes S.rowGap s apart, a ramp jump over a row of prop
-     buses, and THE END: clap to PREMIERE and Stunt! through it onto the red carpet).
-   GOLD HELP (only while both are playing, announced, counted): 3 crashes in a take = a gold clapper: cooldown
-     S.goldCd s and flats show S.goldShow s earlier, for the rest of the take.
-   IDLE: no person presses anything for 12 s: "Taking a break", the clock stops.
-   MEDAL (MODES.takeone.medals, js/medals.js): by time. Gold <= 185 s, Silver <= 310 s.
-   MODES.takeone.plan(st) says what each job should do now (the prompts, HUD chips and the computer brain read it).
-   Everything lives inside this block; sounds are Sfx.extra.takeone*. */
-(() => {
-  const K = STUDIO, TAU = Math.PI * 2;
-  const S = {
-    laneY: [330, 376, 422], laneSc: [0.84, 0.92, 1], winL: 220, winR: 440, carX: 300, half: 54, laneT: 0.2, snowLaneT: 0.45,
-    ease: 130, hopT: 0.9, longT: 1.6, bumpT: 0.45, rollT: 0.5, cd: 1.5, goldCd: 0.8, showT: 1.6, goldShow: 0.6, dropT: 1.0,
-    crashCost: 26, burstGain: 5, regen: 3, weedV: 70, rowGap: 1.8, idleWait: 12, goldT: 185, silverT: 310,
-  };
-  const SCN = [
-    { name: 'CITY', word: 'City' }, { name: 'DESERT', word: 'Desert' }, { name: 'SNOW', word: 'Snow' }, { name: 'NIGHT', word: 'Night' }, { name: 'PREMIERE', word: 'Premiere' },
+const CH = (() => {
+  // the road as a line: from corner to corner, the corners a little rounded
+  const K = [
+    [0, 1500], [8000, 1500], [8560, 1330], [9200, 1630], [10000, 1630], [10560, 1450], [11200, 1760], [12000, 1760], [12560, 1580], [13200, 1900], [14100, 1900], [14600, 1740], [15050, 1930], [15500, 1780], [16150, 2100], [17100, 2100], [17660, 1920], [18300, 2230], [19200, 2230], [22300, 2280], [22500, 2280], [23060, 2110], [23800, 2400],
+    [39300, 2400], [40080, 2190], [40540, 2210], [41300, 2400], [46200, 2400], [47100, 2060], [50600, 2060], [51500, 1720], [54700, 1720],
   ];
-  const TAKES = [
-    { title: 'Downtown', scenes: [0, 1], v: 200, dur: 38, flatLanes: [1, 1], beat: [2.7, 3.3], ramps: 2, real: false },
-    { title: 'Location Shoot', scenes: [0, 1, 2], v: 210, dur: 38, flatLanes: [1, 2], beat: [2.5, 3.0], ramps: 3, real: false },
-    { title: 'Night Shoot', scenes: [0, 1, 2, 3], v: 215, dur: 38, flatLanes: [1, 3], beat: [2.4, 2.9], ramps: 2, real: true },
-    { title: 'The Big Finish', scenes: [0, 1, 2, 3], v: 222, dur: 40, rows: true, ramps: 1, real: true },
-  ];
-  const BLOCK = { taxi: 1, stand: 1, gen: 1, hole: 1, buses: 1 }, LOW = { cone: 1, cable: 1, steam: 1, weed: 1 };
-  const SC_OF = { taxi: 0, steam: 0, weed: 1, dune: 1 };
-  const W_OF = { flat: 24, taxi: 96, steam: 30, weed: 34, dune: 74, ramp: 74, cone: 22, cable: 30, stand: 30, gen: 120, hole: 70, buses: 300, reel: 20, end: 30 };
-  const laneY = l => K.lerp(S.laneY[0], S.laneY[2], l / 2);
-  const laneSc = l => K.lerp(S.laneSc[0], S.laneSc[2], l / 2);
-  function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-
-  /* ---------- a take's layout (the same on every retake of it) ----------
-     Items: { k: kind, x: world x of its middle (the car's middle reaches it at t s at the take's speed), lane or lanes,
-     sc: the scene it belongs to (props) or needs (flats), high (a reel over a ramp) }. */
-  function layout(k, seed) {
-    const T = TAKES[k], R = seeded(seed + k * 7717), v = T.v, items = [];
-    const xAt = t => S.carX + t * v;
-    const pick = a => a[Math.floor(R() * a.length)];
-    const add = (t, kind, o) => { const it = Object.assign({ k: kind, t, x: xAt(t), w: W_OF[kind] }, o || {}); if (kind === 'weed') it.x = S.carX + t * (v + S.weedV); items.push(it); return it; };
-    // which lanes are taken by blocking things around time t (so a row never closes every lane)
-    const busy = (t, span) => { const b = new Set(); for (const it of items) if (Math.abs(it.t - t) < span && (BLOCK[it.k] || it.k === 'flat' || it.k === 'dune' || it.k === 'ramp')) for (const l of (it.lanes || [it.lane])) b.add(l); return b; };
-    let reels = 0, lastSc = T.scenes[0], t = 3.2;
-    const reelAt = (tt, lane, high) => { if (reels >= 5) return; add(tt, 'reel', { lane, high: !!high }); reels++; };
-    if (!T.rows) {
-      let n = 0;
-      while (t < T.dur - 3) {
-        // a flat: its scene is usually not the one before, so the dial keeps turning
-        const others = T.scenes.filter(s => s !== lastSc), sc = R() < 0.78 ? pick(others) : pick(T.scenes);
-        let nl = T.flatLanes[0] + Math.floor(R() * (T.flatLanes[1] - T.flatLanes[0] + 1));
-        if (k === 2 && n < 2) nl = Math.min(nl, 2);
-        const start = Math.floor(R() * (4 - nl)), lanes = [];
-        for (let l = start; l < start + nl; l++) lanes.push(l);
-        add(t, 'flat', { lanes, sc });
-        // a reel tucked right behind a paper flat (burst through to get it)
-        if (R() < 0.5 || n === 0) reelAt(t + 0.35, pick(lanes));
-        lastSc = sc;
-        const gap = T.beat[0] + R() * (T.beat[1] - T.beat[0]);
-        // between flats: one or two rows of hazards, never closing every lane
-        const rows = gap > 2.8 ? [0.42, 0.75] : [0.55];
-        for (const u of rows) {
-          const tt = t + gap * u, b = busy(tt, 0.7), free = [0, 1, 2].filter(l => !b.has(l));
-          if (free.length < 2) continue;
-          const roll = R();
-          let kind, lane = pick(free);
-          if (T.real && roll < 0.3) kind = pick(['stand', 'gen', 'hole']);
-          else if (roll < 0.55) kind = sc === 0 ? pick(['taxi', 'steam']) : sc === 1 ? 'weed' : pick(['cone', 'cable']);
-          else kind = pick(['cone', 'cable', sc === 0 ? 'taxi' : 'weed']);
-          const o = { lane };
-          if (SC_OF[kind] !== undefined) o.sc = SC_OF[kind];
-          add(tt, kind, o);
-          // a free lane next to it sometimes gets a reel
-          const fl = free.filter(l => l !== lane);
-          if (fl.length && R() < 0.3) reelAt(tt + 0.15, pick(fl));
-        }
-        n++;
-        t += gap;
-      }
-      // ramps (dune ramps belong to the desert), each with a reel high over it, where the lane is clear for 2 s
-      let placed = 0;
-      for (let tries = 0; tries < 60 && placed < T.ramps; tries++) {
-        const tt = 4 + R() * (T.dur - 9), lane = Math.floor(R() * 3);
-        const clash = items.some(it => (it.lanes ? it.lanes.includes(lane) : it.lane === lane) && it.t > tt - 0.8 && it.t < tt + 2.1);
-        const near = items.some(it => (it.k === 'ramp' || it.k === 'dune') && Math.abs(it.t - tt) < 5);
-        if (clash || near) continue;
-        const desert = T.scenes.includes(1) && (k === 0 || R() < 0.45);
-        add(tt, desert ? 'dune' : 'ramp', Object.assign({ lane }, desert ? { sc: 1 } : {}));
-        if (reels < 5) { add(tt + 0.75, 'reel', { lane, high: true }); reels++; }
-        placed++;
-      }
-    } else {
-      // The Big Finish: rows of three full-width flats of three different scenes, hazards between the rows
-      for (const t0 of [3.5, 13.5]) {
-        let prev = lastSc;
-        for (let j = 0; j < 3; j++) {
-          const sc = pick(T.scenes.filter(s => s !== prev)); prev = sc;
-          add(t0 + j * S.rowGap, 'flat', { lanes: [0, 1, 2], sc });
-          if (j === 1 && t0 < 5) reelAt(t0 + j * S.rowGap + 0.4, Math.floor(R() * 3));
-        }
-        lastSc = prev;
-        // after the row: a squeeze of hazards
-        const tt = t0 + 3 * S.rowGap + 0.4;
-        const lanes = [0, 1, 2].sort(() => R() - 0.5);
-        add(tt, pick(['stand', 'gen']), { lane: lanes[0] });
-        add(tt + 0.2, lastSc === 0 ? 'taxi' : lastSc === 1 ? 'weed' : 'cone', Object.assign({ lane: lanes[1] }, lastSc <= 1 ? { sc: lastSc } : {}));
-        if (t0 < 5) reelAt(tt + 0.5, lanes[2]);
-        add(tt + 1.6, 'ramp', { lane: lanes[2] });
-        reelAt(tt + 2.35, lanes[2], true);
-      }
-      // two single flats with a hazard squeeze, then the bus jump and THE END
-      add(23.5, 'flat', { lanes: [0, 1, 2], sc: pick(T.scenes.filter(s => s !== lastSc)) });
-      add(24.7, 'hole', { lane: 1 }); add(25.0, 'cone', { lane: 0 });
-      add(26.5, 'flat', { lanes: [0, 1, 2], sc: pick(T.scenes) });
-      add(29.0, 'ramp', { lanes: [0, 1, 2], full: true });
-      add(29.85, 'buses', { lanes: [0, 1, 2] });
-      reelAt(29.85, 1, true);
-      add(T.dur - 3.5, 'end', { lanes: [0, 1, 2], sc: 4 });
-    }
-    // ramps cover their lanes; a full ramp covers all three
-    for (const it of items) if ((it.k === 'ramp' || it.k === 'dune') && !it.lanes) it.lanes = [it.lane];
-    items.forEach((it, i) => { it.i = i; if (!it.lanes) it.lanes = [it.lane]; });
-    return items.sort((a, b) => a.x - b.x);
-  }
-
-  /* ---------- a take (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.drv = def.drv || 0; st.hero = 1 - st.drv; st.title = def.title || '';
-    st.T = TAKES[k];
-    st.goldUsed = false; st.gold = false; st.reelsTake = 0;
-    labels(st);
-    startTake(st);
-    K.fx(st);
-    st.intro = 1.6;
-  }
-  function startTake(st) {
-    const T = st.T;
-    // a retake lays the take's reels out again, so the ones picked up in the cut take don't count twice
-    if (st.reelsTake) { st.reels -= st.reelsTake; if (st.stats) st.stats.reels = st.reels; }
-    st.items = layout(st.k, st.seed);
-    st.car = { x: S.carX, lane: 1, ly: 1, vx: 0, air: 0, airMax: 0, big: false, bump: false, hitT: 0, dents: 0, drift: 0, prevLane: 1 };
-    st.dist = 0; st.scene = T.scenes[0]; st.roll = null; st.cdT = 0; st.dial = 0; st.dialRep = 0; st.dialHeld = 0; st.lastClapT = -9;
-    st.meter = 100; st.lastHit = -9; st.state = 'go'; st.endT = 0; st.cut = null;
-    st.rc = { bad: 0 }; st.segStart = G.time; st.clapAnim = 0; st.prevDown = [false, false];
-    st.party = false; st.cleared = false; st.reelsTake = 0; st.planMemo = null;
-  }
-  function labels(st) { const w = []; w[st.drv] = 'stunt'; w[st.hero] = 'clap'; K.actLabels(w, 'clap'); }
-  const avail = st => {
-    const a = st.T.scenes.slice();
-    if (st.items.some(it => it.k === 'end' && !it.done && it.shown)) a.push(4);
-    return a;
+  const ROOFS = [[54700, 57200, 1800], [57500, 59900, 1880], [60240, 62700, 1840], [63000, 65000, 1900], [65480, 69000, 1860], [69340, 71200, 1920], [71560, 73500, 1880]];
+  const line = x => { if (x <= 0) return K[0][1]; for (let i = 1; i < K.length; i++) if (x <= K[i][0]) { const [a, b] = K[i - 1], [p, q] = K[i]; return b + (q - b) * (x - a) / (p - a); } return K[K.length - 1][1]; };
+  const road = x => { if (x > 54700) { for (let i = 0; i < ROOFS.length; i++) { const [, b, y] = ROOFS[i]; if (x <= b || i === ROOFS.length - 1) return y; const n = ROOFS[i + 1]; if (x < n[0]) return y + (n[2] - y) * (x - b) / (n[0] - b); } } return (line(x - 34) + line(x) + line(x + 34)) / 3; };
+  const GAPS = [[40080, 40540]]; for (let i = 1; i < ROOFS.length; i++) GAPS.push([ROOFS[i - 1][1], ROOFS[i][0]]);
+  // [where it starts, where it is at the top, where it ends, how high, z from, z to, what it is]
+  const RAMPS = [[27600, 27980, 28900, 150, 0.24, 0.76, 'trans'], [64560, 65000, 65000, 90, -0.1, 1.1, 'ramp'], [72640, 73500, 73500, 260, -0.1, 1.1, 'ramp']];
+  // w = half of how much of the road it takes, l = length, h = height; f = stars when it is a fake, r = real
+  const T = {
+    cow: { f: 1, w: 0.12, l: 90, h: 120 }, cop: { f: 1, w: 0.1, l: 50, h: 140 }, boxes: { f: 1, w: 0.14, l: 100, h: 110 }, stall: { f: 2, w: 0.18, l: 150, h: 150 }, coop: { f: 1, w: 0.13, l: 110, h: 90 }, pumpkins: { f: 1, w: 0.13, l: 110, h: 60 }, glass: { f: 2, w: 0.3, l: 20, h: 170 }, wall: { f: 2, w: 0.6, l: 20, h: 999 },
+    china0: { f: 2, w: 0.12, l: 80, h: 110 }, china1: { f: 2, w: 0.12, l: 80, h: 140 }, hats: { f: 1, w: 0.12, l: 70, h: 140 }, teddy: { f: 1, w: 0.14, l: 100, h: 120 }, gnomes: { f: 1, w: 0.14, l: 110, h: 80 }, scent: { f: 1, w: 0.14, l: 100, h: 110 }, dummy: { f: 1, w: 0.09, l: 50, h: 140 }, wash: { f: 1, w: 0.6, l: 20, h: 230 }, pigeons: { f: 1, w: 0.18, l: 120, h: 60 }, wtank: { f: 2, w: 0.14, l: 100, h: 200 },
+    bed: { w: 0.17, l: 170, h: 40 }, oil: { r: 1, w: 0.12, l: 110, h: 5 }, post: { r: 1, w: 0.05, l: 20, h: 68 }, posts: { r: 1, w: 0.6, l: 20, h: 68 }, works: { r: 1, w: 0.17, l: 130, h: 60 }, barrel: { r: 1, w: 0.09, l: 56, h: 66 }, mixer: { r: 1, w: 0.2, l: 330, h: 200 }, cable: { r: 1, w: 0.17, l: 300, h: 230 }, cont: { r: 1, w: 0.16, l: 260, h: 130 }, hook: { r: 1, w: 0.12, l: 150, h: 190 }, pillar: { r: 1, w: 0.07, l: 60, h: 400 }, chims: { r: 1, w: 0.1, l: 100, h: 74 }, hut: { r: 1, w: 0.17, l: 190, h: 170 }, gate: { r: 1, w: 0.6, l: 230, h: 200 },
   };
-  const showT = st => S.showT + (st.gold ? S.goldShow : 0);
-  const carW = st => st.dist + st.car.x;
-  const vNow = st => st.T.v;
-  // seconds until the car's middle reaches this item (weeds roll toward the car)
-  const eta = (st, it) => (it.x - carW(st)) / Math.max(40, vNow(st) + st.car.vx + (it.k === 'weed' ? S.weedV : 0));
-  // is a prop of scene sc on the road when the scene is `scene`?
-  const active = (it, scene) => {
-    if (it.gone || it.done) return false;
-    if (it.k === 'cone' || it.k === 'cable') return scene !== 2;
-    if (it.sc !== undefined && SC_OF[it.k] !== undefined) return it.sc === scene && !it.blocked;
-    return true;
+  const O = [], put = (x, ...L) => L.forEach(([t, z, o]) => O.push(Object.assign({ x, t, z: z === undefined ? 0.5 : z }, T[t], o)));
+  // the studio: cardboard on strings
+  put(1500, ['cow', 0.26], ['cow', 0.76]); put(2150, ['boxes', 0.5]); put(2700, ['cop', 0.2], ['cop', 0.8]); put(3250, ['post', 0.24], ['boxes', 0.74]); put(3800, ['boxes', 0.26], ['post', 0.76]); put(4450, ['posts']); put(5000, ['stall', 0.24], ['cow', 0.8]); put(5560, ['wall', 0.5, { n: 0 }]); put(7150, ['wall', 0.5, { n: 9 }]);
+  // the hill town
+  put(7650, ['stall', 0.2], ['stall', 0.8]); put(9380, ['coop', 0.26], ['boxes', 0.76]); put(9860, ['cable', 0.5]); put(11330, ['glass', 0.5]); put(11780, ['works', 0.2], ['works', 0.8]); put(13330, ['wall', 0.5, { n: 1 }]); put(13800, ['mixer', 0.2], ['stall', 0.76]); put(16780, ['gate', 0.5, { g: [0.28, 0.72], n: 'truck' }]); put(17180, ['pumpkins', 0.26], ['boxes', 0.74]); put(18480, ['coop', 0.2], ['cow', 0.86]); put(18620, ['cable', 0.52]); put(19080, ['posts']);
+  put(20100, ['boxes', 0.06], ['boxes', 0.94]); put(21000, ['pumpkins', 0.06], ['cow', 0.94]); put(22420, ['stall', 0.24], ['stall', 0.76]);
+  // the harbour
+  put(25500, ['boxes', 0.26], ['boxes', 0.76]); put(25960, ['cont', 0.1], ['oil', 0.6, { th: 1 }]); put(26420, ['cont', 0.9], ['oil', 0.34, { th: 1 }]); put(27020, ['wall', 0.5, { n: 2 }]); put(27700, ['cont', 0.02], ['cont', 0.98]); put(29420, ['boxes', 0.3], ['stall', 0.76]); put(29900, ['hook', 0.5, { ph: 0 }]); put(30400, ['posts']); put(30860, ['hook', 0.5, { ph: 2.4 }]); put(31340, ['stall', 0.24], ['coop', 0.74]); put(31900, ['barrel', 0.26, { th: 1 }]); put(32160, ['barrel', 0.72, { th: 1 }]); put(32420, ['barrel', 0.46, { th: 1 }]); put(33040, ['gate', 0.5, { g: [0.3, 0.7], n: 'cont' }]); put(33560, ['boxes', 0.2], ['oil', 0.5, { th: 1 }], ['boxes', 0.8]); put(34060, ['cont', 0.5]); put(34600, ['coop', 0.24], ['pumpkins', 0.76]);
+  put(36000, ['boxes', 0.06], ['stall', 0.95]); put(36900, ['coop', 0.05], ['boxes', 0.95]); put(38540, ['boxes', 0.5]); put(38900, ['wall', 0.5, { n: 3 }]); put(41480, ['pumpkins', 0.28], ['boxes', 0.74]); put(42300, ['wall', 0.5, { n: 8 }]);
+  // the store
+  put(42760, ['china0', 0.22], ['china1', 0.72]); put(43160, ['china1', 0.46], ['china0', 0.9]); put(43600, ['pillar', 0.5]); put(43960, ['teddy', 0.24], ['teddy', 0.76]); put(44400, ['dummy', 0.5]); put(44800, ['pillar', 0.3]); put(45180, ['hats', 0.2], ['hats', 0.5], ['hats', 0.8]); put(45700, ['posts', 0.5, { rope: 1 }]); put(46600, ['dummy', 0.3], ['dummy', 0.7]);
+  put(47360, ['gnomes', 0.24], ['gnomes', 0.76]); put(47860, ['pillar', 0.5]); put(48200, ['scent', 0.26], ['scent', 0.72]); put(48760, ['gate', 0.5, { g: [0.28, 0.72], n: 'shelf' }]); put(49260, ['pumpkins', 0.2], ['scent', 0.5], ['gnomes', 0.82]); put(49760, ['pillar', 0.7]); put(50160, ['posts', 0.5, { rope: 1 }]);
+  put(51760, ['bed', 0.26], ['bed', 0.74]); put(52700, ['china1', 0.24], ['china1', 0.76]); put(53160, ['pillar', 0.5]); put(53520, ['dummy', 0.2], ['teddy', 0.52], ['dummy', 0.84]); put(54100, ['hats', 0.3], ['china0', 0.72]); put(54690, ['wall', 0.5, { n: 8 }]);
+  // the roofs
+  put(55400, ['chims', 0.26]); put(55760, ['wash']); put(56140, ['pigeons', 0.34], ['chims', 0.78]); put(56560, ['wtank', 0.3]); put(58060, ['hut', 0.14], ['pigeons', 0.7]); put(58520, ['wtank', 0.76]); put(58980, ['oil', 0.34, { th: 1 }], ['chims', 0.8]); put(59380, ['wash']);
+  put(60760, ['chims', 0.5]); put(61140, ['pigeons', 0.24], ['wtank', 0.8]); put(61640, ['gate', 0.5, { g: [0.28, 0.72], n: 'chim' }]); put(62200, ['wash']); put(63480, ['hut', 0.86], ['wtank', 0.3]); put(63940, ['chims', 0.3], ['pigeons', 0.74]);
+  put(69800, ['wash']); put(70180, ['chims', 0.26], ['wtank', 0.76]); put(70620, ['pigeons', 0.5]); put(72060, ['wash']); put(72360, ['pigeons', 0.3], ['pigeons', 0.72]);
+  O.sort((a, b) => a.x - b.x);
+  return {
+    K, ROOFS, road, line, GAPS, RAMPS, O, T, g: 2000, hop: 720, START: 700, BURST: 5950, WALL: 7150, TUN: [23620, 25260], SHOP: [42300, 54700], LEAP: 73500, SHOW: 77000,
+    SQ: [[19350, 22000], [35100, 38100], [65900, 68500]], CPS: [700, 7300, 12100, 17000, 24200, 29000, 34300, 41500, 47150, 51550, 55000, 60300, 65600, 69400], MAG: 68700,
+    v: x => (x < 5950 ? 520 : x < 23700 ? 600 : x < 42300 ? 640 : x < 54700 ? 560 : 660),
+    part: x => (x < 7150 ? 0 : x < 24400 ? 1 : x < 42300 ? 2 : x < 54700 ? 3 : 4),
+    // how high a ramp makes the road at x, z
+    up(x, z) { for (const [a, b, c, h, p, q] of RAMPS) if (x > a && x <= c && z > p && z < q) return x < b ? h * (x - a) / (b - a) : h; return 0; },
+    gap: x => GAPS.find(q => x > q[0] && x < q[1]),
+    at: (x, z, y) => [x + (z - 0.5) * 80, y + z * 150],
   };
-
-  /* ---------- the tick ---------- */
-  function tick(st, dt) {
-    if (!st.car) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    if (st.intro > 0 && G.introT <= 0) { const i0 = st.intro; st.intro -= dt; if (i0 > 1.0 && st.intro <= 1.0) { Sfx.play('studioClap'); Sfx.play('studioAction'); K.pop(st, W / 2, 200, 'ACTION!', '#ffffff', 34); } }
-    if (live) {
-      const v = vNow(st);
-      st.dist += v * dt;
-      if (st.cdT > 0) st.cdT -= dt;
-      dial(st, dt); drive(st, dt);
-      if (st.roll) { st.roll.t += dt; if (st.roll.t >= S.rollT) switchScene(st, st.roll.to); }
-      items(st, dt);
-      if (G.time - st.lastHit > 2.5) st.meter = Math.min(100, st.meter + S.regen * dt);
-      if (st.meter <= 0) { st.state = 'cut'; st.stats.retakes++; K.retake(st); }
-      if (st.k < 3 && st.dist > st.T.dur * st.T.v && st.items.every(it => it.done || it.x < carW(st) - 60)) endTake(st);
-    } else if (st.state === 'cut') {
-      if (K.cutStep(st, dt) === 'done') { const d = st.stats; startTake(st); st.stats = d; K.msg(st, 'Take ' + (st.k + 1) + ' again: ' + st.title + '. Action!', '#ffffff', 2.5); Sfx.play('studioAction'); }
-    } else if (st.state === 'end') endStep(st, dt);
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (st.clapAnim > 0) st.clapAnim -= dt;
-    K.tickFx(st, dt);
-    mirror(st);
-  }
-  function dial(st, dt) {
-    const p = G.players[st.hero], i = p.input, a = avail(st);
-    if (st.dial >= a.length) st.dial = a.length - 1;
-    const want = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (want) {
-      if (st.dialRep <= 0) { st.dial = (st.dial + want + a.length) % a.length; st.dialRep = st.dialHeld ? 0.22 : 0.32; Sfx.play('takeoneTick'); }
-      st.dialRep -= dt; st.dialHeld = 1;
-    } else { st.dialRep = 0; st.dialHeld = 0; }
-    if (p.pendingAct) {
-      const to = a[st.dial], now = st.roll ? st.roll.to : st.scene;
-      if (st.cdT > 0) K.hint(st, st.hero, 'Clapper resetting... ' + st.cdT.toFixed(1) + ' s', 1);
-      else if (to === now) { K.hint(st, st.hero, 'Already ' + SCN[to].word + '! Turn the dial ' + K.key(st.hero, 'lr'), 1.4); }
-      else {
-        st.roll = { from: now, to, t: 0 }; st.cdT = st.gold ? S.goldCd : S.cd; st.clapAnim = 0.35; st.lastClapT = G.time;
-        st.stats.claps++;
-        Sfx.play('studioClap'); Sfx.play('takeoneRoll');
-        K.pop(st, st.car.x - 20, laneY(st.car.ly) - 110, SCN[to].name + '!', '#ffffff', 22);
-      }
-    }
-  }
-  function switchScene(st, to) {
-    const from = st.scene; st.scene = to; st.roll = null;
-    const cw = carW(st);
-    for (const it of st.items) {
-      if (it.done || it.gone || it.x < cw - 120) continue;
-      const was = active(it, from), now = active(it, to);
-      if (was && !now && it.x - st.dist < W + 60 && it.k !== 'flat') K.poof(st, it.x - st.dist, laneY(it.lanes[0]) - 20, 8);
-      // a prop of the new scene that would land right in front of the car stays off the road
-      if (!was && SC_OF[it.k] !== undefined && it.sc === to && eta(st, it) < S.dropT) it.blocked = true;
-      if (!was && now) it.drop = 0.35;
-    }
-  }
-  function drive(st, dt) {
-    const c = st.car, p = G.players[st.drv], i = p.input, snow = st.scene === 2;
-    if (c.hitT > 0) c.hitT -= dt;
-    const downEdge = i.down && !st.prevDown[st.drv];
-    st.prevDown[st.drv] = i.down;
-    if (c.air <= 0) {
-      if (p.pendingJump && c.lane > 0) { c.lane--; Sfx.play('takeoneLane', 1.1); }
-      if (downEdge && c.lane < 2) { c.lane++; Sfx.play('takeoneLane', 0.9); }
-    }
-    const lt = snow ? S.snowLaneT : S.laneT;
-    if (c.ly !== c.lane) {
-      c.ly = approach(c.ly, c.lane, dt / lt);
-      if (c.ly === c.lane && snow) { c.drift = (Math.random() < 0.5 ? -1 : 1) * 70; st.stats.drifts = (st.stats.drifts || 0) + 1; }
-    }
-    // Stunt!: a hop, or a long jump off a ramp
-    if (p.pendingAct) {
-      if (c.air > 0) K.hint(st, st.drv, 'Already in the air!', 0.8);
-      else {
-        const ramp = st.items.find(it => (it.k === 'ramp' || it.k === 'dune') && active(it, st.scene) && it.lanes.includes(Math.round(c.ly)) && Math.abs(it.x - carW(st)) <= it.w / 2 + 14);
-        if (ramp) { c.air = c.airMax = S.longT; c.big = true; ramp.used = true; st.stats.jumps++; Sfx.play('takeoneJump'); K.pop(st, c.x, laneY(c.ly) - 140, 'BIG JUMP!', C.gold, 26); }
-        else { c.air = c.airMax = S.hopT; c.big = false; Sfx.play('takeoneHop'); }
-        st.stats.hops++;
-      }
-    }
-    if (c.air > 0) { c.air -= dt; if (c.air <= 0) { c.air = 0; c.big = false; c.bump = false; Sfx.play('takeoneLand'); K.dust(st, c.x - 30, laneY(c.ly) + 4, 'rgba(120,110,100,0.6)', 6); } }
-    const want = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    c.vx = approach(c.vx, want * S.ease + c.drift, 700 * dt);
-    c.drift = approach(c.drift, 0, 140 * dt);
-    c.x = clamp(c.x + c.vx * dt, S.winL, S.winR);
-  }
-  function crash(st, it, why) {
-    const c = st.car;
-    if (c.hitT > 0) return;
-    c.hitT = 0.7; c.dents++; st.rc.bad++; st.stats.crashes++;
-    st.meter = Math.max(0, st.meter - S.crashCost); st.lastHit = G.time;
-    c.x = Math.max(S.winL, c.x - 36); c.vx = 0;
-    G.shake = Math.max(G.shake || 0, 0.35);
-    const y = laneY(c.ly);
-    K.pop(st, c.x + 40, y - 120, why === 'flat' ? 'PLYWOOD! CRUNCH!' : why === 'real' ? 'CLANG! That was REAL!' : 'CRASH!', '#ffb0a0', 24);
-    K.poof(st, c.x + 50, y - 20, 12);
-    Sfx.play('studioCrash'); Sfx.play('studioGroan');
-    if (st.rc.bad === 1) K.msg(st, why === 'flat' ? 'Plywood! A flat only tears when the scene matches its picture.' : 'Crash! Steer round blocks, Stunt! over low things.', '#ffd0c8', 3.2);
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.gold = true;
-      K.goldHelp(st, 'Gold clapper! A quicker clapper and the flats show earlier, for the rest of this take');
-    }
-  }
-  function items(st, dt) {
-    const c = st.car, cw = carW(st), lane = Math.round(c.ly), sh = showT(st);
-    for (const it of st.items) {
-      if (it.k === 'weed' && active(it, st.scene)) it.x -= S.weedV * dt;
-      if (it.drop > 0) it.drop -= dt;
-      if (it.done || it.gone) continue;
-      if ((it.k === 'flat' || it.k === 'end') && !it.shown && eta(st, it) <= sh) { it.shown = true; it.rise = 0; Sfx.play('takeoneFlat'); }
-      if (it.rise !== undefined && it.rise < 1) it.rise = Math.min(1, it.rise + dt / 0.25);
-      if (it.x > cw) continue;
-      // the car's middle has reached it
-      const on = active(it, st.scene);
-      it.done = true;
-      const inLane = it.lanes.includes(lane);
-      if (it.k === 'reel') {
-        if (inLane && (it.high ? c.big : !c.big)) { st.reels++; st.reelsTake++; st.stats.reels = st.reels; Sfx.play('studioReel'); Sfx.play('studioPop', 1 + (st.reels % 5) * 0.08); K.pop(st, c.x, laneY(c.ly) - (it.high ? 170 : 100), 'Reel ' + st.reels + '!', C.gold, 20); }
-        else it.missed = true;
-        continue;
-      }
-      if (!inLane || !on) continue;
-      if (it.k === 'flat' || it.k === 'end') {
-        const ok = st.scene === it.sc && (it.k !== 'end' || c.air > 0);
-        if (ok) burst(st, it);
-        else if (it.k === 'end') {
-          crash(st, it, 'flat'); it.done = false; it.x = cw + vNow(st) * 2.4; it.shown = false; it.rise = undefined;
-          K.msg(st, st.scene !== 4 ? 'Clap to PREMIERE, then Stunt! through THE END!' : 'Stunt! through it: the car has to fly!', '#ffe7a8', 3);
-        } else { crash(st, it, 'flat'); it.smashed = true; }
-      } else if (it.k === 'ramp' || it.k === 'dune') {
-        if (c.air <= 0) { c.air = c.airMax = S.bumpT; c.bump = true; c.big = false; Sfx.play('takeoneHop'); }
-      } else if (BLOCK[it.k]) {
-        if (!c.big) { crash(st, it, it.k === 'taxi' || it.k === 'buses' ? 'block' : 'real'); it.smashed = true; } else { st.stats.cleared++; }
-      } else if (LOW[it.k]) {
-        if (c.air <= 0) { crash(st, it, 'low'); it.smashed = true; } else { st.stats.cleared++; if (it.k === 'weed' || it.k === 'cone') K.pop(st, c.x, laneY(c.ly) - 110, 'Hup!', '#d9ffd0', 16); }
-      }
-    }
-  }
-  function burst(st, it) {
-    const c = st.car, y = laneY(c.ly);
-    it.torn = true; st.stats.bursts++; st.meter = Math.min(100, st.meter + S.burstGain);
-    K.scraps(st, it.x - st.dist + 10, y - 50, 18);
-    Sfx.play('studioRip'); Sfx.play('studioCheer');
-    if (it.k === 'end') {
-      st.state = 'end'; st.endT = 0; st.lastRoom = true; st.stats.roomT[st.k] = G.time - st.segStart;
-      K.confetti(st, c.x + 40, y - 80, 60); K.pop(st, W / 2, 150, 'THE END! What a take!', C.gold, 32);
-      return;
-    }
-    K.pop(st, c.x + 30, y - 120, ['RIIIP!', 'Burst!', 'Through!', 'Paper!'][st.stats.bursts % 4], '#ffffff', 22);
-  }
-  function endTake(st) {
-    st.state = 'end'; st.endT = 0; st.lastRoom = false;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('studioClap'); Sfx.play('studioCheer');
-    K.pop(st, W / 2, 160, 'That\'s a wrap on ' + st.title + '! Swap jobs!', '#ffffff', 24);
-  }
-  function endStep(st, dt) {
-    st.endT += dt;
-    st.dist += vNow(st) * dt * (st.lastRoom ? Math.max(0, 1 - st.endT / 2) : 1);
-    if (st.lastRoom) {
-      if (st.endT > 0.8 && !st.party) { st.party = true; Sfx.play('takeoneFanfare'); K.confetti(st, W / 2, 140, 50); }
-      if (st.endT > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
-    } else if (st.endT > 2.2) nextRoom();
-  }
-  function geom(st) {
-    const c = st.car, y = laneY(c.ly), sc = laneSc(c.ly), u = c.airMax > 0 ? 1 - c.air / c.airMax : 0;
-    const z = c.air > 0 ? Math.sin(u * Math.PI) * (c.big ? 110 : c.bump ? 22 : 44) : 0;
-    return { x: c.x, y, sc, z, top: y - z - 26 * sc };
-  }
-  function mirror(st) {
-    const g = geom(st);
-    K.place(st.drv, g.x + 18 * g.sc, g.top - 4);
-    K.place(st.hero, g.x - 30 * g.sc, g.top - 14);
-    st.runPos = [0, 1].map(id => ({ x: st.dist + g.x + (id === st.drv ? 18 : -30), y: g.top }));
-  }
-
-  /* ---------- what to do next ----------
-     plan(st): { hero: { target, dial (-1/0/1), clap, why, act (the scene that will be on at time tau: sceneAt) },
-                 drv: { lane, x, hop, why }, flats: [{ it, ta, sc, full }] }
-     The scene hero claps for the first flat it can see so the backdrop has finished rolling S.margin s before the car
-     gets there; when no flat is coming it holds. It does not clap to NIGHT with a REAL hazard inside 1.5 s unless a
-     full-width flat forces it, and it holds a desert scene while the car is inside 1 s of a dune ramp or a reel unless a
-     crash would follow. The driver plans from the scene that will be showing when it gets there (from this plan when its
-     partner is the computer; from what is on screen when a person has the dial, steering round a partial flat whose
-     scene has not changed 0.7 s out), picks the lane with the longest clear run, moves at least 0.5 s early, hops low
-     things and takes ramps for reels or buses when the landing is clear. */
-  const MARGIN = 0.45;
-  function plan(st, opt) {
-    const cpuHero = !opt || opt.cpuHero !== false;
-    const key = G.tickN + ':' + st.k + ':' + cpuHero;
-    if (st.planMemo && st.planMemo.key === key) return st.planMemo.p;
-    const p = planNow(st, cpuHero);
-    st.planMemo = { key, p };
-    return p;
-  }
-  function planNow(st, cpuHero) {
-    const c = st.car, out = { hero: { target: null, dial: 0, clap: false, why: 'hold' }, drv: { lane: c.lane, x: S.carX, hop: false, why: 'cruise' }, flats: [] };
-    if (st.state !== 'go') return out;
-    const now = st.roll ? st.roll.to : st.scene, rollLeft = st.roll ? S.rollT - st.roll.t : 0, a = avail(st);
-    const flats = st.items.filter(it => (it.k === 'flat' || it.k === 'end') && it.shown && !it.done).map(it => ({ it, ta: eta(st, it), sc: it.sc, full: it.lanes.length === 3 })).filter(f => f.ta > -0.05).sort((p, q) => p.ta - q.ta);
-    out.flats = flats;
-    // ---- the scene hero
-    const F1 = flats[0];
-    let target = null, why = 'hold';
-    if (F1 && F1.sc !== now) {
-      target = F1.sc; why = 'flat';
-      // no NIGHT with a REAL hazard close ahead in the car's lane, unless the flat leaves no way round
-      if (target === 3 && !F1.full && st.items.some(it => !it.done && (it.k === 'stand' || it.k === 'gen' || it.k === 'hole') && it.lanes.includes(c.lane) && eta(st, it) < 1.5 && eta(st, it) > -0.2)) { target = null; why = 'dark'; }
-      // hold the desert while the car is about to use a dune ramp, unless the flat is close
-      if (target !== null && now === 1 && F1.ta > 1.7 && st.items.some(it => !it.done && it.k === 'dune' && it.lanes.includes(c.lane) && eta(st, it) < 1 && eta(st, it) > -0.4)) { target = null; why = 'ramp'; }
-    }
-    if (target !== null) {
-      const di = a.indexOf(target), n = a.length;
-      if (di >= 0) {
-        const fwd = (di - st.dial + n) % n, back = (st.dial - di + n) % n;
-        out.hero.dial = fwd === 0 ? 0 : fwd <= back ? 1 : -1;
-        // clap when ready and lined up (no use clapping later than needed: the props of the next scene stay away)
-        out.hero.clap = fwd === 0 && st.cdT <= 0 && !st.roll && F1.ta - S.rollT < 2.6;
-      }
-      out.hero.target = target;
-    }
-    out.hero.why = why;
-    // when will each scene be on?  (sceneAt(tau): the scene showing tau s from now)
-    const dialSteps = target !== null ? Math.min((a.indexOf(target) - st.dial + a.length) % a.length, (st.dial - a.indexOf(target) + a.length) % a.length) : 0;
-    const tAct = target !== null && cpuHero ? Math.max(st.cdT, dialSteps * 0.3, st.roll ? 9 : 0) + S.rollT + 0.05 : null;
-    const sceneAt = tau => {
-      if (st.roll && tau < rollLeft) return st.roll.from;
-      if (tAct !== null && tau >= tAct) return target;
-      return now;
-    };
-    out.sceneAt = sceneAt;
-    // ---- the driver: the lane with the longest clear run
-    const lanes = [0, 1, 2].map(l => laneRun(st, l, sceneAt, cpuHero));
-    let best = c.lane;
-    const lt = st.scene === 2 ? S.snowLaneT : S.laneT;
-    // a reel counts in a lane the car can reach in time, before that lane's first block
-    const reelOK = l => lanes[l].reel > 0 && lanes[l].reelT < lanes[l].clear - 0.05 && lanes[l].reelT > Math.abs(l - c.lane) * lt + 0.12;
-    const cost = l => -Math.min(lanes[l].clear, 3) + Math.abs(l - c.lane) * 0.3 - (reelOK(l) ? 1.2 * lanes[l].reel : 0) + (lanes[l].ramp ? -0.2 : 0);
-    if (c.air <= 0) {
-      for (const l of [0, 1, 2]) if (cost(l) < cost(best) - 0.05) best = l;
-      const thr = st.scene === 2 ? 1.6 : 1.25;
-      // only move when the lane gets bad within the threshold, or for a reel / ramp worth having
-      if (best !== c.lane && (lanes[c.lane].clear < thr || reelOK(best) && !reelOK(c.lane) && lanes[best].clear > Math.min(1.2, lanes[c.lane].clear))) out.drv.lane = best;
-      // a reel about to be picked up in this lane: stay for it while that's safe
-      if (out.drv.lane !== c.lane && lanes[c.lane].reelT < 0.4 && lanes[c.lane].clear > lanes[c.lane].reelT + 0.25 && lanes[c.lane].clear > 0.5) out.drv.lane = c.lane;
-      // passing through the middle lane: not when something hits there now
-      if (Math.abs(out.drv.lane - c.lane) === 2 && lanes[1].clear < 0.35) out.drv.lane = c.lane;
-      if (out.drv.lane !== c.lane) out.drv.why = 'lane';
-    }
-    // hop: a low thing about to reach the car's middle; long jump: a ramp under the car, if the landing is clear
-    const L = Math.round(c.ly);
-    if (c.air <= 0) {
-      const low = st.items.find(it => !it.done && LOW[it.k] && it.lanes.includes(L) && active(it, st.scene) && eta(st, it) > 0 && eta(st, it) < 0.32);
-      const end = st.items.find(it => !it.done && it.k === 'end' && sceneAt(Math.max(0, eta(st, it))) === 4 && eta(st, it) > 0 && eta(st, it) < 0.45);
-      const ramp = st.items.find(it => (it.k === 'ramp' || it.k === 'dune') && !it.done && active(it, st.scene) && it.lanes.includes(L) && Math.abs(it.x - carW(st)) <= it.w / 2 + 6);
-      if (ramp) {
-        const wantJump = ramp.full || st.items.some(it => !it.done && it.k === 'reel' && it.high && it.lanes.includes(L) && eta(st, it) < S.longT) || lanes[L].clear < 1.7;
-        if (wantJump && jumpClear(st, L, sceneAt)) { out.drv.hop = true; out.drv.why = 'ramp'; }
-      } else if (low) { out.drv.hop = true; out.drv.why = 'hop'; }
-      else if (end) { out.drv.hop = true; out.drv.why = 'end'; }
-    }
-    return out;
-  }
-  // how long the lane stays clear (s), whether a reel waits in it, whether a ramp with a reel is in it
-  function laneRun(st, l, sceneAt, cpuHero) {
-    let clear = 9, reel = 0, ramp = false, reelT = 9;
-    for (const it of st.items) {
-      if (it.done || it.gone || !it.lanes.includes(l)) continue;
-      const ta = eta(st, it);
-      if (ta < -0.05 || ta > 4) continue;
-      const sc = sceneAt(Math.max(0, ta));
-      if (it.k === 'flat' || it.k === 'end') {
-        if (!it.shown) continue;
-        let bad = sc !== it.sc;
-        // a person at the dial: trust them until 0.7 s out
-        if (bad && !cpuHero && ta > 0.75 && it.lanes.length < 3) bad = false;
-        if (it.k === 'end') bad = false;
-        if (bad) clear = Math.min(clear, ta);
-        else if (sc === it.sc && ta > 0.3) { reel += 0.15; reelT = Math.min(reelT, ta); }
-      } else if (BLOCK[it.k]) {
-        if (it.k === 'buses') continue;
-        if (!active(it, sc) || (it.sc !== undefined && it.k !== 'stand' && SC_OF[it.k] !== undefined && it.sc !== st.scene && ta < S.dropT + 0.3 && !active(it, st.scene))) continue;
-        clear = Math.min(clear, ta);
-      } else if (it.k === 'reel') {
-        if (ta < 2.6 && ta > -0.02) { reel += it.high ? 0.8 : 1; reelT = Math.min(reelT, it.high ? Math.max(0.05, ta - 0.75) : ta); if (it.high) ramp = true; }
-      } else if (LOW[it.k] && active(it, sc)) {
-        // a low thing right after another one (or just after a landing) can't be hopped twice: count it from 0.95 s on
-        if (st.items.some(q => q !== it && !q.done && LOW[q.k] && q.lanes.includes(l) && active(q, sc) && eta(st, q) < ta && ta - eta(st, q) < 0.95 && ta - eta(st, q) > 0.12)) clear = Math.min(clear, ta);
-      }
-    }
-    return { clear, reel, ramp, reelT };
-  }
-  // a long jump from here lands clear: no wrong flat while airborne and nothing blocking 0.5 s after landing
-  function jumpClear(st, l, sceneAt) {
-    for (const it of st.items) {
-      if (it.done || it.gone || !it.lanes.includes(l)) continue;
-      const ta = eta(st, it);
-      if (ta < 0 || ta > S.longT + 0.5) continue;
-      if ((it.k === 'flat') && sceneAt(ta) !== it.sc && it.shown) return false;
-      if (ta > S.longT - 0.05 && (BLOCK[it.k] || LOW[it.k]) && active(it, sceneAt(ta))) return false;
-    }
-    return true;
-  }
-
-  /* ---------- drawing ---------- */
-  // a scene's painting in the box x, y, w, h (the rolling backdrop and the flats use the same pictures)
-  function paint(sc, x, y, w, h, t, seed = 0) {
-    const g = ctx.createLinearGradient(0, y, 0, y + h);
-    if (sc === 0) { g.addColorStop(0, '#7ab8e8'); g.addColorStop(1, '#e8eef2'); }
-    else if (sc === 1) { g.addColorStop(0, '#f2a64a'); g.addColorStop(1, '#ffe2a0'); }
-    else if (sc === 2) { g.addColorStop(0, '#9ab4d2'); g.addColorStop(1, '#f2f6fa'); }
-    else if (sc === 3) { g.addColorStop(0, '#0a1030'); g.addColorStop(1, '#2a2a5a'); }
-    else { g.addColorStop(0, '#5a0a18'); g.addColorStop(1, '#a8202e'); }
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    const base = y + h;
-    if (sc === 0 || sc === 3) {
-      // a skyline in two layers (lit windows at night), rooftop tanks and aerials, and a moon at night
-      const night = sc === 3;
-      if (night) { ctx.fillStyle = 'rgba(255,246,200,0.12)'; circle(x + w * 0.78, y + h * 0.22, Math.min(w, h) * 0.16); ctx.fill(); ctx.fillStyle = '#fff6c8'; circle(x + w * 0.78, y + h * 0.22, Math.min(w, h) * 0.1); ctx.fill(); ctx.fillStyle = g; circle(x + w * 0.78 + Math.min(w, h) * 0.05, y + h * 0.2, Math.min(w, h) * 0.09); ctx.fill(); }
-      else { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 3; k++) { const cx = x + (0.15 + k * 0.33) * w, cy = y + h * (0.16 + 0.08 * (k % 2)); circle(cx, cy, 14); ctx.fill(); circle(cx + 16, cy - 6, 18); ctx.fill(); circle(cx + 34, cy, 13); ctx.fill(); } }
-      ctx.fillStyle = night ? '#1e2450' : '#9aaac0';
-      for (let k = 0; k < Math.max(3, w / 34); k++) { const bw = 22 + K.hash(k + seed + 50) * 20, bh = h * (0.45 + K.hash(k * 5 + seed) * 0.35), bx = x + k * 34 + 10; ctx.fillRect(bx, base - bh, bw, bh); if (K.hash(k + 9) > 0.6) ctx.fillRect(bx + bw / 2 - 1, base - bh - 14, 2, 14); }
-      for (let k = 0; k < Math.max(3, w / 40); k++) {
-        const bw = 26 + K.hash(k + seed) * 24, bh = h * (0.3 + K.hash(k * 3 + seed) * 0.5), bx = x + k * 40 - 6, bc = night ? '#14183a' : '#5a6a82';
-        ctx.fillStyle = bc; ctx.fillRect(bx, base - bh, bw, bh);
-        ctx.fillStyle = night ? 'rgba(0,0,0,0.25)' : 'rgba(30,40,60,0.22)'; ctx.fillRect(bx + bw * 0.68, base - bh, bw * 0.32, bh);
-        ctx.fillStyle = night ? 'rgba(120,140,220,0.25)' : 'rgba(255,255,255,0.3)'; ctx.fillRect(bx, base - bh, 2, bh); ctx.fillRect(bx, base - bh, bw, 2);
-        ctx.fillStyle = night ? 'rgba(255,230,140,0.85)' : 'rgba(230,240,255,0.6)';
-        for (let wy = base - bh + 6; wy < base - 8; wy += 10) for (let wx = bx + 4; wx < bx + bw - 6; wx += 9) if (K.hash(wx * 0.3 + wy + seed) > (night ? 0.55 : 0.3)) ctx.fillRect(wx, wy, 4, 5);
-        // a rooftop water tank or an aerial
-        const rk = K.hash(k * 7 + seed);
-        if (rk > 0.6) { ctx.fillStyle = bc; ctx.fillRect(bx + 6, base - bh - 10, 10, 10); ctx.beginPath(); ctx.moveTo(bx + 5, base - bh - 10); ctx.lineTo(bx + 11, base - bh - 15); ctx.lineTo(bx + 17, base - bh - 10); ctx.fill(); }
-        else if (rk > 0.3) { ctx.fillStyle = bc; ctx.fillRect(bx + bw - 8, base - bh - 18, 2, 18); if (night) { ctx.fillStyle = Math.sin(t * 3 + k) > 0 ? '#ff4a4a' : 'rgba(255,74,74,0.3)'; circle(bx + bw - 7, base - bh - 19, 1.8); ctx.fill(); } }
-      }
-    } else if (sc === 1) {
-      ctx.fillStyle = 'rgba(255,242,192,0.45)'; circle(x + w * 0.8, y + h * 0.3, Math.min(w, h) * 0.2); ctx.fill();
-      ctx.fillStyle = '#fff2c0'; circle(x + w * 0.8, y + h * 0.3, Math.min(w, h) * 0.12); ctx.fill();
-      // far mesas with flat tops and banded cliffs
-      for (let k = 0; k < Math.max(2, w / 260); k++) {
-        const mx = x + k * 260 + K.hash(k + seed + 20) * 80, mw = 120 + K.hash(k * 3 + seed) * 80, mh = h * (0.3 + K.hash(k + 4) * 0.12);
-        ctx.fillStyle = '#e8a868'; ctx.beginPath(); ctx.moveTo(mx, base); ctx.lineTo(mx + 18, base - mh); ctx.lineTo(mx + mw - 18, base - mh); ctx.lineTo(mx + mw, base); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#d08a50'; ctx.beginPath(); ctx.moveTo(mx + mw * 0.6, base - mh); ctx.lineTo(mx + mw - 18, base - mh); ctx.lineTo(mx + mw, base); ctx.lineTo(mx + mw * 0.66, base); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(160,90,40,0.35)'; ctx.fillRect(mx + 10, base - mh * 0.62, mw - 20, 3); ctx.fillRect(mx + 6, base - mh * 0.32, mw - 12, 3);
-      }
-      ctx.fillStyle = '#e09a4a'; ctx.beginPath(); ctx.moveTo(x, base); for (let k = 0; k <= 6; k++) ctx.lineTo(x + k * w / 6, base - h * (0.18 + 0.12 * K.hash(k + seed))); ctx.lineTo(x + w, base); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,230,170,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k <= 6; k++) { const yy = base - h * (0.18 + 0.12 * K.hash(k + seed)) + 2; k ? ctx.lineTo(x + k * w / 6, yy) : ctx.moveTo(x, yy); } ctx.stroke();
-      // cacti, each with a lit side, a shaded side and ribs
-      for (let k = 0; k < Math.max(1, w / 120); k++) {
-        const cx = x + 30 + k * 120 + K.hash(k + seed) * 30, ch = h * 0.42;
-        const arm = (ax, ay, aw, ah) => { rr(ax, ay, aw, ah, aw / 2); ctx.fill(); };
-        ctx.fillStyle = '#3a8a4a'; arm(cx - 6, base - ch, 12, ch); arm(cx - 20, base - ch * 0.7, 8, ch * 0.35); ctx.fillRect(cx - 16, base - ch * 0.45, 12, 6); arm(cx + 12, base - ch * 0.8, 8, ch * 0.4); ctx.fillRect(cx + 4, base - ch * 0.5, 12, 6);
-        ctx.fillStyle = '#2a6a38'; ctx.fillRect(cx + 2, base - ch + 6, 4, ch - 6); ctx.fillRect(cx + 16, base - ch * 0.8 + 4, 4, ch * 0.4 - 8);
-        ctx.fillStyle = 'rgba(200,255,200,0.35)'; ctx.fillRect(cx - 4, base - ch + 5, 2, ch - 10); ctx.fillRect(cx - 18, base - ch * 0.7 + 4, 1.5, ch * 0.3);
-        ctx.fillStyle = '#ff7aa0'; circle(cx, base - ch - 1, 3); ctx.fill();
-      }
-    } else if (sc === 2) {
-      // far peaks behind, then the snowy mountains with shaded faces, then pines
-      ctx.fillStyle = '#c8d8ea'; ctx.beginPath(); ctx.moveTo(x, base);
-      for (let k = 0; k <= 6; k++) { ctx.lineTo(x + (k + 0.5) * w / 6, base - h * (0.62 + 0.2 * K.hash(k + seed + 7))); ctx.lineTo(x + (k + 1) * w / 6, base - h * 0.4); }
-      ctx.lineTo(x + w, base); ctx.fill();
-      for (let k = 0; k <= 4; k++) {
-        const px = x + (k + 0.5) * w / 4, py = base - h * (0.5 + 0.3 * K.hash(k + seed)), lx = x + k * w / 4, rx = x + (k + 1) * w / 4, fy = base - h * 0.2;
-        ctx.fillStyle = '#e8f0f8'; ctx.beginPath(); ctx.moveTo(lx, fy); ctx.lineTo(px, py); ctx.lineTo(rx, fy); ctx.lineTo(rx, base); ctx.lineTo(lx, base); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#b8c8dc'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(rx, fy); ctx.lineTo(rx, base); ctx.lineTo(px + (rx - px) * 0.2, base); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - (px - lx) * 0.3, py + (fy - py) * 0.3); ctx.lineTo(px - 6, py + (fy - py) * 0.22); ctx.lineTo(px + 4, py + (fy - py) * 0.34); ctx.lineTo(px + (rx - px) * 0.28, py + (fy - py) * 0.28); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = '#ffffff'; for (let k = 0; k < w * h / 900; k++) { circle(x + K.hash(k + seed) * w, y + ((K.hash(k * 7) * h + t * 30) % h), 1.8); ctx.fill(); }
-      for (let k = 0; k < Math.max(1, w / 90); k++) {
-        const tx = x + 20 + k * 90, th = h * 0.42;
-        ctx.fillStyle = '#3a6a5a'; for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.moveTo(tx, base - th + q * th * 0.22); ctx.lineTo(tx + 10 + q * 3, base - th * 0.45 + q * th * 0.2); ctx.lineTo(tx - 10 - q * 3, base - th * 0.45 + q * th * 0.2); ctx.closePath(); ctx.fill(); }
-        ctx.fillStyle = '#2a5040'; ctx.beginPath(); ctx.moveTo(tx, base - th); ctx.lineTo(tx + 16, base - 4); ctx.lineTo(tx, base - 4); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffffff'; for (let q = 0; q < 3; q++) ctx.fillRect(tx - 6 - q * 2, base - th * 0.45 + q * th * 0.2 - 2, 10 + q * 3, 2);
-        ctx.fillStyle = '#4a3a2a'; ctx.fillRect(tx - 2, base - 6, 4, 6);
-      }
-    } else {
-      // PREMIERE: red curtains, spotlights and a star
-      ctx.fillStyle = 'rgba(255,240,180,0.25)'; for (const d of [0.25, 0.75]) { ctx.beginPath(); ctx.moveTo(x + w * d, base); ctx.lineTo(x + w * d - w * 0.15 + Math.sin(t + d * 9) * w * 0.08, y); ctx.lineTo(x + w * d + w * 0.15 + Math.sin(t + d * 9) * w * 0.08, y); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = '#8a0a18'; for (let k = 0; k < w / 16; k++) ctx.fillRect(x + k * 16, y, 7, h);
-      ctx.fillStyle = C.gold; K.star(x + w / 2, y + h * 0.42, Math.min(w, h) * 0.22, Math.min(w, h) * 0.09, 0); ctx.fill();
-    }
-  }
-  // the scene's little picture (over flats, on the dial)
-  function icon(sc, x, y, s, t) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(16,16,24,0.88)'; circle(0, 0, 15); ctx.fill();
-    ctx.strokeStyle = sc === 4 ? C.gold : '#ffffff'; ctx.lineWidth = 2; circle(0, 0, 15); ctx.stroke();
-    if (sc === 0) { ctx.fillStyle = '#9fc8ff'; ctx.fillRect(-9, -2, 5, 10); ctx.fillRect(-3, -8, 6, 16); ctx.fillRect(4, -4, 5, 12); }
-    else if (sc === 1) { ctx.fillStyle = '#6ad06a'; rr(-2.5, -9, 5, 17, 2.5); ctx.fill(); rr(-8, -4, 4, 7, 2); ctx.fill(); rr(4, -6, 4, 7, 2); ctx.fill(); ctx.fillRect(-5, 0, 4, 2.5); ctx.fillRect(1, -2, 4, 2.5); }
-    else if (sc === 2) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(Math.cos(a) * -9, Math.sin(a) * -9); ctx.lineTo(Math.cos(a) * 9, Math.sin(a) * 9); ctx.stroke(); } }
-    else if (sc === 3) { ctx.fillStyle = '#fff6c8'; circle(0, 0, 9); ctx.fill(); ctx.fillStyle = 'rgba(16,16,24,1)'; circle(4, -3, 8); ctx.fill(); }
-    else { ctx.fillStyle = C.gold; K.star(0, 0, 10, 4.2, t || 0); ctx.fill(); }
-    ctx.restore();
-  }
-  function draw(st) {
-    const t = st.clock, night = st.scene === 3, dist = st.dist;
-    K.backlot(dist, t, { night: night || st.scene === 4, base: 300 });
-    // the rolling backdrop on its frame
-    {
-      const bx = -20, by = 54, bw = W + 40, bh = 244;
-      paint(st.scene, bx, by, bw, bh, t, Math.floor(dist / 400));
-      if (st.roll) {
-        const u = K.smooth(st.roll.t / S.rollT);
-        ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh * u); ctx.clip(); paint(st.roll.to, bx, by, bw, bh, t, Math.floor(dist / 400) + 3); ctx.restore();
-        ctx.fillStyle = '#3a3a44'; rr(bx, by + bh * u - 7, bw, 14, 7); ctx.fill(); ctx.fillStyle = '#8a8a96'; ctx.fillRect(bx, by + bh * u - 2, bw, 3);
-      }
-      ctx.fillStyle = '#2a2a34'; ctx.fillRect(bx, by - 12, bw, 12);
-      ctx.fillStyle = '#5a5a66'; for (let x = ((-dist * 0.3) % 80 + 80) % 80 - 80; x < W; x += 80) ctx.fillRect(x, by - 10, 30, 8);
-    }
-    // the road
-    const roadTop = 300, roadBot = 460;
-    // the road surface (art pass, Nov 2026): asphalt with grit, tar patches, cracks and oil stains in the city and at
-    // night, packed sand with ripples, tyre ruts and pebbles in the desert, trodden snow with ice glints on the
-    // mountain; a concrete kerb with joints along the top. Painted in 240 px chunks once and copied (RICH.strip).
-    {
-      const sc = st.scene, kind = sc === 1 ? 's' : sc === 2 ? 'n' : 'a', rcol = sc === 1 ? '#c49656' : sc === 2 ? '#dfe8f0' : '#4a4a56';
-      ctx.save(); ctx.translate(-Math.round(dist), 0);
-      RICH.strip('w36road' + kind, dist, dist + W, roadTop, roadBot - roadTop, 240, (c, gx, w, h) => {
-        if (kind === 's') {
-          RICH.dirt(c, 0, 0, w, h, { col: rcol, gx, seed: 3, roots: false, pebble: '#e8d0a0' });
-          // wind ripples and tyre ruts
-          c.strokeStyle = 'rgba(120,80,30,0.25)'; c.lineWidth = 1.2; c.beginPath();
-          for (let k = 0; k < 14; k++) { const ry = 12 + RICH.r(gx, k) * (h - 24), rx = RICH.r(gx + 1, k) * (w - 40); c.moveTo(rx, ry); c.quadraticCurveTo(rx + 16, ry - 3, rx + 34, ry); } c.stroke();
-          c.fillStyle = 'rgba(110,70,30,0.16)'; for (const ry of [44, 52, 92, 100]) c.fillRect(0, ry, w, 3);
-        } else if (kind === 'n') {
-          c.fillStyle = rcol; c.fillRect(0, 0, w, h);
-          c.fillStyle = 'rgba(150,170,200,0.3)'; for (const ry of [42, 51, 88, 97, 132, 141]) { c.beginPath(); c.moveTo(0, ry); for (let x = 0; x <= w; x += 12) c.lineTo(x, ry + Math.sin((gx + x) / 37) * 1.5); c.lineTo(w, ry + 4); c.lineTo(0, ry + 4); c.closePath(); c.fill(); }
-          c.fillStyle = 'rgba(120,140,170,0.35)'; for (let k = 0; k < 18; k++) { const ex = RICH.r(gx, k + 30) * w, ey = 10 + RICH.r(gx, k + 40) * (h - 20); c.beginPath(); c.ellipse(ex, ey, 4 + RICH.r(gx, k) * 6, 1.5, 0, 0, Math.PI * 2); c.fill(); }
-          c.fillStyle = '#ffffff'; for (let k = 0; k < 40; k++) { const ex = RICH.r(gx, k + 60) * w, ey = 8 + RICH.r(gx, k + 70) * (h - 12); c.fillRect(ex, ey, 1.5, 1.5); if (k % 5 === 0) { c.fillRect(ex - 2, ey + 0.5, 5.5, 0.6); c.fillRect(ex + 0.5, ey - 2, 0.6, 5.5); } }
-        } else RICH.road(c, 0, 0, w, h, { col: rcol, gx, seed: 5 });
-        // far is lighter, near darker (the depth of the road)
-        const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.12)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(10,10,30,0.28)');
-        c.fillStyle = g; c.fillRect(0, 0, w, h);
-        // the kerb: a concrete lip with expansion joints, a lit top and a shadow on the road below it
-        const kc = kind === 's' ? '#a87a3a' : kind === 'n' ? '#a8b8c8' : '#76767f';
-        c.fillStyle = kc; c.fillRect(0, 0, w, 7);
-        c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 0, w, 1.5);
-        c.fillStyle = RICH.dk(kc, 0.35); c.fillRect(0, 5.5, w, 1.5);
-        c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 7, w, 3);
-        for (let x = 0; x < w; x += 40) { c.fillStyle = RICH.dk(kc, 0.4); c.fillRect(x, 1, 1.5, 5); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x + 1.5, 1, 1, 5); }
-        c.fillStyle = RICH.rgba(RICH.dk(kc, 0.4), 0.5); for (let k = 0; k < 10; k++) c.fillRect(RICH.r(gx, k + 90) * w, 2 + RICH.r(gx, k + 91) * 3, 2, 1);
-        c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, h - 6, w, 6);
-      });
-      ctx.restore();
-    }
-    // lane lines: worn paint with chipped ends and scuffs where tyres cross
-    {
-      const lc = st.scene === 2 ? '#ffffff' : '#ffe27a', i0 = Math.floor(dist / 60);
-      for (const yy of [353, 399]) for (let i = i0; i * 60 - dist < W; i++) {
-        const x = i * 60 - dist, hh = hash(i, yy);
-        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x + 1, yy + 2, 28, 1.5);
-        ctx.fillStyle = lc; ctx.fillRect(x, yy, 28, 3);
-        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 1, yy, 26, 1);
-        ctx.fillStyle = st.scene === 2 ? 'rgba(160,180,200,0.6)' : 'rgba(60,50,40,0.45)';
-        ctx.fillRect(x + 4 + (hh % 14), yy + 1, 3, 2); if (hh % 3 === 0) ctx.fillRect(x + 22 - (hh >> 4) % 6, yy, 2, 3); if (hh % 4 === 1) ctx.fillRect(x, yy + 1.5, 3, 1.5);
-      }
-    }
-    ctx.fillStyle = '#20202a'; ctx.fillRect(0, roadBot, W, H - roadBot);
-    // depth layers: far lane first, the car in its own lane
-    const carLayer = Math.round(st.car.ly);
-    for (let l = 0; l < 3; l++) {
-      for (const it of st.items) if (it.lanes[0] === l) drawItem(st, it, t);
-      if (l === carLayer) drawCar(st, t);
-    }
-    // night: dark except the headlight cone; glowing things show through
-    if (night) {
-      const g = geom(st), hx = g.x + 50 * g.sc, hy = g.y - g.z - 12;
-      ctx.save(); ctx.fillStyle = 'rgba(4,6,20,0.84)'; ctx.beginPath(); ctx.rect(0, 0, W, H);
-      ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 210, hy - 60); ctx.lineTo(hx + 230, hy + 50); ctx.lineTo(hx, hy + 12); ctx.closePath();
-      ctx.moveTo(g.x + 70, g.y + 30); ctx.arc(g.x, g.y - 20, 70, 0, TAU, true);
-      ctx.fill('evenodd'); ctx.restore();
-      for (const it of st.items) {
-        if (it.done || it.gone) continue;
-        const sx = it.x - dist;
-        if (sx < -60 || sx > W + 60) continue;
-        if (it.k === 'reel' && !it.high) K.reel(sx, laneY(it.lanes[0]) - 22, 10, t);
-        else if (it.k === 'reel') K.reel(sx, laneY(it.lanes[0]) - 150, 10, t);
-        else if ((it.k === 'flat' || it.k === 'end') && it.shown && it.sc === 3) { ctx.globalAlpha = 0.8; drawFlat(st, it, t); ctx.globalAlpha = 1; }
-        else if (it.k === 'stand' || it.k === 'gen' || it.k === 'hole') { ctx.fillStyle = Math.sin(t * 8 + it.i) > 0 ? '#ff3a3a' : 'rgba(255,58,58,0.3)'; circle(sx, laneY(it.lanes[0]) - 40, 4); ctx.fill(); }
-        if ((it.k === 'flat' || it.k === 'end') && it.shown) icon(it.sc, sx, laneY(it.lanes[0]) - 132 - (it.lanes.length - 1) * 20, 1, t);
-      }
-    }
-    // the camera truck pacing the car along the bottom edge (low, under the road), Bellow riding on the back with the megaphone
-    {
-      const g = geom(st), tx = clamp(g.x + 150, 140, W - 140), ty = 476;
-      // the truck (cached: flatbed with a hazard-striped deck edge, riveted panels, a cab with a lit window, a camera
-      // on a tripod head with a lens hood and a red tally light), then the wheels live so their spokes turn with the road
-      RICH.pic('w36camtruck', 164, 62, c => {
-        const ox = 82, oy = 24;   // tx, ty in the picture
-        RICH.shadow(c, ox, oy + 36, 74, 4, 0.22);
-        // flatbed body
-        RICH.metal(c, ox - 70, oy, 140, 30, { col: '#2e3440', r: 7, rivets: 14, seams: 46, seed: 36, lw: 2 });
-        c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(ox - 66, oy + 18, 132, 2);
-        // hazard stripe along the deck edge
-        c.save(); RICH.rr(c, ox - 68, oy + 2, 136, 5, 2); c.clip(); c.fillStyle = '#f2c230'; c.fillRect(ox - 68, oy + 2, 136, 5);
-        c.fillStyle = '#1e2028'; for (let k = -4; k < 140; k += 10) { c.beginPath(); c.moveTo(ox - 68 + k, oy + 7); c.lineTo(ox - 63 + k, oy + 2); c.lineTo(ox - 58 + k, oy + 2); c.lineTo(ox - 63 + k, oy + 7); c.closePath(); c.fill(); }
-        c.restore();
-        // wheel arches
-        c.fillStyle = '#16181e'; for (const d of [-46, 46]) { c.beginPath(); c.arc(ox + d, oy + 30, 13, Math.PI, 0); c.fill(); }
-        // cab
-        RICH.metal(c, ox + 30, oy - 14, 40, 18, { col: '#3e4656', r: 4, rivets: 0, seed: 3, lw: 1.5 });
-        const gw = c.createLinearGradient(ox + 46, oy - 11, ox + 66, oy - 1); gw.addColorStop(0, '#bfe0f0'); gw.addColorStop(1, '#5a7a96');
-        c.fillStyle = gw; RICH.rr(c, ox + 46, oy - 11, 20, 10, 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.moveTo(ox + 50, oy - 10); c.lineTo(ox + 54, oy - 10); c.lineTo(ox + 49, oy - 2); c.lineTo(ox + 47, oy - 2); c.closePath(); c.fill();
-        c.strokeStyle = '#1e222c'; c.lineWidth = 1.2; RICH.rr(c, ox + 46, oy - 11, 20, 10, 2); c.stroke();
-        c.fillStyle = '#ffd36a'; RICH.rr(c, ox + 66, oy + 6, 4, 6, 1.5); c.fill();
-        c.fillStyle = '#d23a3a'; RICH.rr(c, ox - 70, oy + 6, 3, 6, 1); c.fill();
-        // camera head: a tripod collar, the body, a film magazine and a lens hood
-        c.fillStyle = '#4a505c'; RICH.rr(c, ox - 4, oy - 4, 14, 5, 1.5); c.fill(); c.strokeStyle = '#1c1f26'; c.lineWidth = 1; c.stroke();
-        RICH.metal(c, ox - 10, oy - 16, 26, 14, { col: '#22252e', r: 3, rivets: 0, seed: 9, lw: 1.5 });
-        c.fillStyle = '#2c303a'; c.beginPath(); c.arc(ox + 2, oy - 19, 5, 0, Math.PI * 2); c.arc(ox + 11, oy - 19, 5, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#121418'; c.lineWidth = 1; c.beginPath(); c.arc(ox + 2, oy - 19, 5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(ox + 11, oy - 19, 5, 0, Math.PI * 2); c.stroke();
-        c.fillStyle = '#6a7080'; for (const mx of [2, 11]) { c.beginPath(); c.arc(ox + mx, oy - 19, 1.4, 0, Math.PI * 2); c.fill(); }
-        c.fillStyle = '#1a1c22'; c.beginPath(); c.moveTo(ox - 10, oy - 13); c.lineTo(ox - 22, oy - 15); c.lineTo(ox - 22, oy - 1); c.lineTo(ox - 10, oy - 4); c.closePath(); c.fill();
-        const gl = c.createRadialGradient(ox - 15, oy - 10, 1, ox - 14, oy - 8, 6); gl.addColorStop(0, '#a8c0e8'); gl.addColorStop(0.5, '#5a6a8a'); gl.addColorStop(1, '#2a3248');
-        c.fillStyle = gl; c.beginPath(); c.arc(ox - 14, oy - 8, 6, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#11131a'; c.lineWidth = 1.2; c.stroke();
-        c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.arc(ox - 16, oy - 10, 1.6, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ff3a3a'; c.beginPath(); c.arc(ox + 12, oy - 13, 1.6, 0, Math.PI * 2); c.fill();
-      }, tx - 82, ty - 24);
-      for (const d of [-46, 46]) {
-        const wx = tx + d, wy = ty + 32, a = (st.dist || 0) / 10;
-        ctx.fillStyle = '#14161c'; circle(wx, wy, 10); ctx.fill();
-        ctx.strokeStyle = '#2a2e36'; ctx.lineWidth = 2; circle(wx, wy, 7.5); ctx.stroke();
-        ctx.fillStyle = '#8a909c'; circle(wx, wy, 5); ctx.fill();
-        ctx.strokeStyle = '#4a505c'; ctx.lineWidth = 1.2; ctx.beginPath();
-        for (let k = 0; k < 5; k++) { const q = a + k * Math.PI * 2 / 5; ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(q) * 5, wy + Math.sin(q) * 5); }
-        ctx.stroke();
-        ctx.fillStyle = '#c8ccd4'; circle(wx, wy, 1.6); ctx.fill();
-      }
-      const shout = st.cut || st.intro > 0.6 ? 1 : st.clapAnim > 0 ? 0.6 : 0;
-      K.bellow(tx - 44, ty + 2, 0.62, { shout, face: -1 });
-    }
-    K.drawParts(st, 0);
-  }
-  function drawFlat(st, it, t) {
-    const l0 = it.lanes[0], l1 = it.lanes[it.lanes.length - 1], sx = it.x - st.dist, y = laneY(l1) + 8, top = laneY(l0) - 96 * laneSc(l0);
-    const u = it.rise === undefined ? 1 : K.smooth(it.rise), h = (y - top) * u;
-    if (it.torn) {
-      // the torn frame left standing, scraps on the road
-      ctx.strokeStyle = '#8a6a40'; ctx.lineWidth = 4; ctx.strokeRect(sx - 14, y - (y - top), 28, y - top);
-      return;
-    }
-    if (it.smashed) { ctx.save(); ctx.translate(sx, y); ctx.rotate(0.9); K.flat(-14, 0, 28, y - top, { back: true }); ctx.restore(); return; }
-    const isEnd = it.k === 'end';
-    // a flat is seen from the side as a tall thin board with its picture facing the car (and a wide sign over it)
-    const fw = 34;
-    K.flat(sx - fw / 2, y, fw, h, { paper: st.scene === it.sc, t, paint: (x, yy, w, hh) => paint(it.sc, x, yy, w, hh, t, it.i) });
-    if (u >= 1) {
-      // the scene sign: a board over the flat with the picture and the word
-      const signW = isEnd ? 120 : 84;
-      ctx.fillStyle = 'rgba(16,16,24,0.9)'; rr(sx - signW / 2, top - 46, signW, 30, 6); ctx.fill();
-      ctx.strokeStyle = st.scene === it.sc ? '#8fe3b0' : '#ffffff'; ctx.lineWidth = 2; rr(sx - signW / 2, top - 46, signW, 30, 6); ctx.stroke();
-      icon(it.sc, sx - signW / 2 + 15, top - 31, 0.75, t);
-      text(isEnd ? 'THE END' : SCN[it.sc].name, sx + 10, top - 30.5, isEnd ? 14 : 11, '#ffffff', 'center', 'body');
-      // the lanes it covers: a bracket down the side
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(sx + fw / 2 + 6, top); ctx.lineTo(sx + fw / 2 + 6, y); ctx.stroke(); ctx.setLineDash([]);
-    }
-  }
-  function drawItem(st, it, t) {
-    if (it.gone) return;
-    const sx = it.x - st.dist, l = it.lanes[0], y = laneY(l) + 6, s = laneSc(l);
-    if (sx < -340 || sx > W + 340) return;
-    if (it.k === 'flat' || it.k === 'end') { if (it.shown) drawFlat(st, it, t); return; }
-    if (it.done && it.k !== 'ramp' && it.k !== 'dune' && it.k !== 'buses' && !it.smashed) return;
-    const on = active(it, st.scene) || it.done;
-    if (!on) return;
-    const drop = it.drop > 0 ? -it.drop * 200 : 0;
-    ctx.save(); ctx.translate(0, drop);
-    const wob = K.wobble(it.i, t, 0.05);
-    if (it.k === 'reel') { if (!it.done) K.reel(sx, it.high ? y - 150 : y - 26, 11 * s, t); }
-    else if (it.k === 'taxi') {
-      ctx.save(); ctx.translate(sx, y); ctx.rotate(wob * 0.3); ctx.scale(s, s);
-      // a cardboard taxi (art pass): corrugated card with a shaded lower body, a lit roof line, a chequer band, glazed
-      // windows with a glare, hubcaps, a torn corner showing the flutes, and a wooden strut propping it from behind
-      RICH.pic('w36taxi', 104, 66, c => {
-        c.translate(52, 58);
-        RICH.shadow(c, 0, 0, 50, 5, 0.22);
-        c.strokeStyle = '#8a6a40'; c.lineWidth = 3; c.beginPath(); c.moveTo(-30, -2); c.lineTo(-14, -44); c.moveTo(30, -2); c.lineTo(12, -44); c.stroke();
-        c.beginPath(); c.moveTo(-48, -8); c.lineTo(-44, -30); c.lineTo(-20, -32); c.lineTo(-12, -50); c.lineTo(22, -50); c.lineTo(32, -32); c.lineTo(48, -30); c.lineTo(48, -8); c.closePath();
-        c.fillStyle = '#ffd23a'; c.fill();
-        c.save(); c.clip();
-        c.fillStyle = '#e8b420'; c.fillRect(-50, -20, 100, 14);
-        c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-50, -32, 100, 2); c.fillRect(-14, -50, 36, 2);
-        c.fillStyle = 'rgba(140,100,0,0.18)'; for (let k = -46; k < 48; k += 4) c.fillRect(k, -50, 1, 44);
-        c.fillStyle = '#c89a10'; c.beginPath(); c.moveTo(48, -30); c.lineTo(40, -30); c.lineTo(44, -24); c.lineTo(48, -26); c.closePath(); c.fill();
-        c.restore();
-        c.strokeStyle = '#8a6a00'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-48, -8); c.lineTo(-44, -30); c.lineTo(-20, -32); c.lineTo(-12, -50); c.lineTo(22, -50); c.lineTo(32, -32); c.lineTo(48, -30); c.lineTo(48, -8); c.closePath(); c.stroke();
-        for (const wx of [-9, 7]) { c.fillStyle = '#7fb8e8'; c.fillRect(wx, -46, 13, 12); c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.moveTo(wx + 2, -34); c.lineTo(wx + 7, -46); c.lineTo(wx + 10, -46); c.lineTo(wx + 5, -34); c.closePath(); c.fill(); c.strokeStyle = '#6a5000'; c.lineWidth = 1; c.strokeRect(wx, -46, 13, 12); }
-        for (let k = 0; k < 12; k++) { c.fillStyle = k % 2 ? '#1a1a22' : '#fff4c8'; c.fillRect(-42 + k * 7, -26, 7, 3.5); c.fillStyle = k % 2 ? '#fff4c8' : '#1a1a22'; c.fillRect(-42 + k * 7, -22.5, 7, 3.5); }
-        c.strokeStyle = '#8a6a00'; c.lineWidth = 1; c.beginPath(); c.moveTo(-6, -30); c.lineTo(-6, -10); c.moveTo(14, -30); c.lineTo(14, -10); c.stroke();
-        c.fillStyle = '#fff6c8'; c.fillRect(44, -28, 4, 5); c.fillStyle = '#ff6a4a'; c.fillRect(-48, -28, 3, 5);
-        for (const wx of [-28, 28]) { c.fillStyle = '#1e1e26'; c.beginPath(); c.arc(wx, -8, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#9a9aa4'; c.beginPath(); c.arc(wx, -8, 4.5, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(wx - 1.5, -9.5, 1.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#3a3a44'; c.lineWidth = 1; c.beginPath(); c.arc(wx, -8, 7, 0, Math.PI * 2); c.stroke(); }
-        c.fillStyle = '#ffffff'; RICH.rr(c, -10, -60, 22, 9, 2); c.fill(); c.strokeStyle = '#8a8a96'; c.lineWidth = 1; c.stroke();
-        c.fillStyle = '#1a1a22'; c.font = '700 7px "Atkinson Hyperlegible", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', 1, -55.3);
-      }, -52, -58);
-      ctx.restore();
-      K.propTag(sx + 30 * s, y - 40 * s, 0.9);
-    } else if (it.k === 'steam') {
-      ctx.fillStyle = '#3a3a44'; ctx.beginPath(); ctx.ellipse(sx, y - 2, 18 * s, 5 * s, 0, 0, TAU); ctx.fill();
-      for (let k = 0; k < 5; k++) { const ph = (t * 1.6 + k / 5) % 1; ctx.fillStyle = 'rgba(240,240,250,' + (0.7 - ph * 0.6) + ')'; circle(sx + Math.sin(ph * 8 + k) * 6, y - 8 - ph * 50, 7 + ph * 10); ctx.fill(); }
-      K.propTag(sx + 22, y - 30, 0.8);
-    } else if (it.k === 'weed') {
-      const r = 16 * s;
-      ctx.save(); ctx.translate(sx, y - r - 2 - Math.abs(Math.sin(t * 6 + it.i)) * 10); ctx.rotate(-t * 6);
-      ctx.strokeStyle = '#a8804a'; ctx.lineWidth = 2; for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.arc(0, 0, r - k * 2, k, k + 4); ctx.stroke(); }
-      ctx.restore();
-      K.propTag(sx + 18, y - 44, 0.75);
-    } else if (it.k === 'cone' || it.k === 'cable') {
-      if (it.k === 'cone') { ctx.save(); ctx.translate(sx, y); ctx.scale(s, s); drawCone(); ctx.restore(); }
-      else { K.cable(sx - 20, y - 6, sx + 20, y - 6, 4); ctx.fillStyle = '#ffd23a'; ctx.fillRect(sx - 3, y - 12, 6, 8); }
-      K.propTag(sx + 16, y - 26, 0.7);
-    } else if (it.k === 'stand') { K.light(sx, y, s * 1.1, { on: true, beam: 0, dir: -1, real: true }); }
-    else if (it.k === 'gen') {
-      ctx.save(); ctx.translate(sx, y); ctx.scale(s, s);
-      K.steel(-60, -56, 120, 46, {});
-      ctx.fillStyle = '#20262e'; ctx.fillRect(-58, -40, 30, 18); ctx.fillStyle = '#ffd23a'; text('GEN', 20, -36, 10, '#20262e', 'center', 'body');
-      ctx.fillStyle = '#14161c'; circle(-36, -8, 11); ctx.fill(); circle(36, -8, 11); ctx.fill();
-      ctx.restore();
-      K.realTag(sx, y - 62 * s, 60, 1);
-    } else if (it.k === 'hole') {
-      // a real roadworks hole: a broken tarmac rim with chunks, the dark pit with a glimpse of pipe, sawhorse legs
-      ctx.fillStyle = '#5a5a66'; ctx.beginPath(); ctx.ellipse(sx, y - 1, 38 * s, 10 * s, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#0a0a10'; ctx.beginPath(); ctx.ellipse(sx, y - 2, 34 * s, 8 * s, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#2a2a34'; ctx.beginPath(); ctx.ellipse(sx, y - 4.5, 30 * s, 4.5 * s, 0, Math.PI, TAU); ctx.fill();
-      ctx.fillStyle = '#4a5a6a'; ctx.fillRect(sx - 22 * s, y - 1, 44 * s, 3 * s);
-      ctx.fillStyle = '#7a7a86'; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.3, px = sx + Math.cos(a) * 36 * s, py = y - 1 + Math.sin(a) * 9 * s; ctx.beginPath(); ctx.moveTo(px - 3, py); ctx.lineTo(px, py - 3); ctx.lineTo(px + 3.5, py - 0.5); ctx.lineTo(px + 1, py + 2); ctx.closePath(); ctx.fill(); }
-      ctx.strokeStyle = '#3a3a44'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 34 * s, y - 2); ctx.lineTo(sx - 30 * s, y - 34 * s); ctx.moveTo(sx + 34 * s, y - 2); ctx.lineTo(sx + 30 * s, y - 34 * s); ctx.stroke();
-      K.realTag(sx, y - 34 * s, 70 * s, 1.1);
-    } else if (it.k === 'ramp' || it.k === 'dune') {
-      for (const ln of it.lanes) {
-        const yy = laneY(ln) + 6, ss = laneSc(ln);
-        ctx.save(); ctx.translate(sx, yy); ctx.scale(ss, ss);
-        if (it.k === 'dune') drawDune(); else drawRamp();
-        ctx.restore();
-      }
-      if (!it.done) text('JUMP', sx + 8, laneY(it.lanes[0]) - 30, 10, '#ffe7a8', 'center', 'body');
-    } else if (it.k === 'buses') {
-      // a row of cardboard buses across all three lanes
-      for (let k = 0; k < 3; k++) {
-        const bx = sx - 120 + k * 120, by = laneY(1) + 6;
-        ctx.save(); ctx.translate(bx, by); ctx.rotate(K.wobble(k, t, 0.02));
-        drawBus(!!it.smashed);
-        ctx.restore();
-        K.propTag(bx + 36, by - 54, 0.9);
-      }
-    }
-    ctx.restore();
-  }
-  // a traffic cone (feet at 0, 0): a square rubber base, a shaded cone with two reflective bands and a lit edge
-  function drawCone() {
-    RICH.pic('w36cone', 28, 32, c => {
-      c.translate(14, 30);
-      RICH.shadow(c, 0, 0, 13, 2.5, 0.25);
-      c.fillStyle = '#3a3a44'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(-11, -4); c.lineTo(11, -4); c.lineTo(13, 0); c.closePath(); c.fill();
-      c.fillStyle = '#5a5a66'; c.fillRect(-11, -4, 22, 1.5);
-      c.beginPath(); c.moveTo(-9, -4); c.lineTo(-1.5, -27); c.lineTo(1.5, -27); c.lineTo(9, -4); c.closePath();
-      const g = c.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, '#ff9a4a'); g.addColorStop(0.45, '#ff7a2a'); g.addColorStop(1, '#c84a10');
-      c.fillStyle = g; c.fill();
-      c.save(); c.clip();
-      c.fillStyle = '#f4f4f8'; c.fillRect(-10, -18, 20, 4); c.fillRect(-10, -11, 20, 3);
-      c.fillStyle = 'rgba(160,170,190,0.6)'; c.fillRect(2, -18, 8, 4); c.fillRect(3, -11, 8, 3);
-      c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.moveTo(-6, -5); c.lineTo(-1, -26); c.lineTo(0.5, -26); c.lineTo(-3.5, -5); c.closePath(); c.fill();
-      c.restore();
-      c.strokeStyle = '#8a3008'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-9, -4); c.lineTo(-1.5, -27); c.lineTo(1.5, -27); c.lineTo(9, -4); c.stroke();
-    }, -14, -30);
-  }
-  // the stunt ramp (side view, foot at -37, top of the lip at 37, -26; same wedge as its jump): a plywood side panel
-  // with grain, a braced frame of battens with bolts, a steel lip and yellow-black chevrons on the deck edge
-  function drawRamp() {
-    RICH.pic('w36ramp', 80, 34, c => {
-      c.translate(40, 30);
-      RICH.shadow(c, 2, 0, 40, 3, 0.25);
-      const wedge = () => { c.beginPath(); c.moveTo(-37, 0); c.lineTo(37, -26); c.lineTo(37, 0); c.closePath(); };
-      c.save(); wedge(); c.clip();
-      RICH.wood(c, -37, -26, 74, 26, { col: '#9a7448', vert: true, bw: 12, seed: 8, knots: 0.8, edge: false });
-      c.strokeStyle = '#5a3e20'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(35, -24); c.lineTo(35, -1); c.moveTo(12, -17); c.lineTo(12, -1); c.moveTo(-12, -8); c.lineTo(-12, -1); c.moveTo(12, -2); c.lineTo(35, -22); c.stroke();
-      c.strokeStyle = 'rgba(255,230,190,0.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(33.5, -23); c.lineTo(33.5, -1); c.moveTo(10.5, -16); c.lineTo(10.5, -1); c.stroke();
-      for (const [bx, by] of [[35, -20], [35, -4], [12, -14], [12, -4], [-12, -4]]) RICH.nail(c, bx, by, 1.3);
-      c.fillStyle = 'rgba(30,20,10,0.25)'; c.fillRect(-37, -4, 74, 4);
-      c.restore();
-      // the deck: a thick board along the slope with chevrons, the steel lip at the top
-      c.save(); c.translate(-37, 0); c.rotate(Math.atan2(-26, 74));
-      const L = Math.hypot(74, 26);
-      c.fillStyle = '#6a4a26'; c.fillRect(0, -1, L, 5);
-      c.save(); c.beginPath(); c.rect(0, -3.5, L, 3.5); c.clip(); c.fillStyle = '#f2c230'; c.fillRect(0, -3.5, L, 3.5); c.fillStyle = '#2a2a30'; for (let k = 0; k < L; k += 9) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 4, 0); c.lineTo(k + 7.5, -3.5); c.lineTo(k + 3.5, -3.5); c.closePath(); c.fill(); } c.restore();
-      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, -3.5, L, 0.8);
-      c.fillStyle = '#9aa4b0'; c.fillRect(L - 9, -4.5, 9, 6); c.fillStyle = '#ffffff'; c.fillRect(L - 9, -4.5, 9, 1.2);
-      c.restore();
-      c.strokeStyle = '#3a2810'; c.lineWidth = 1.5; wedge(); c.stroke();
-    }, -40, -30);
-  }
-  // a sand dune (same wedge): a lit windward slope, a shaded lee, wind ripples, a few pebbles and a tuft of grass
-  function drawDune() {
-    RICH.pic('w36dune', 80, 34, c => {
-      c.translate(40, 30);
-      RICH.shadow(c, 4, 0, 40, 3, 0.18);
-      c.beginPath(); c.moveTo(-37, 0); c.quadraticCurveTo(10, -12, 37, -26); c.lineTo(37, 0); c.closePath();
-      c.fillStyle = '#e8b46a'; c.fill();
-      c.save(); c.clip();
-      c.fillStyle = '#c8904a'; c.beginPath(); c.moveTo(37, -26); c.lineTo(37, 0); c.lineTo(18, 0); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(150,100,40,0.45)'; c.lineWidth = 1; c.beginPath(); for (let k = 0; k < 6; k++) { const yy = -3 - k * 3.6; c.moveTo(-30 + k * 9, yy + 2); c.quadraticCurveTo(-18 + k * 9, yy - 2, -6 + k * 10, yy); } c.stroke();
-      c.fillStyle = 'rgba(255,240,200,0.5)'; c.beginPath(); c.moveTo(-37, 0); c.quadraticCurveTo(10, -12, 37, -26); c.lineTo(37, -24); c.quadraticCurveTo(10, -9.5, -37, 1); c.closePath(); c.fill();
-      c.restore();
-      RICH.pebble(c, -14, -3, 2, '#b89a70', 4); RICH.pebble(c, 22, -5, 1.6, '#a88a60', 7);
-      c.strokeStyle = '#6a8a3a'; c.lineWidth = 1.2; c.beginPath(); for (const d of [-3, 0, 3]) { c.moveTo(-24, -4); c.lineTo(-24 + d * 1.5, -11 + Math.abs(d)); } c.stroke();
-      c.strokeStyle = '#b8843a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-37, 0); c.quadraticCurveTo(10, -12, 37, -26); c.lineTo(37, 0); c.stroke();
-    }, -40, -30);
-  }
-  // a cardboard bus prop (feet at 0, 0): orange card with a shaded skirt, corrugated flutes showing at a torn top
-  // corner, glazed windows with glare, a door, a route sign, hubcaps, and a strut behind. smashed: grey-brown, bent
-  function drawBus(smashed) {
-    RICH.pic('w36bus' + (smashed ? 'x' : ''), 124, 84, c => {
-      c.translate(62, 74);
-      RICH.shadow(c, 0, 0, 58, 5, 0.22);
-      c.strokeStyle = '#8a6a40'; c.lineWidth = 3; c.beginPath(); c.moveTo(-30, -2); c.lineTo(-10, -60); c.moveTo(30, -2); c.lineTo(10, -60); c.stroke();
-      const body = smashed ? '#a8a080' : '#e8622a';
-      RICH.rr(c, -56, -64, 112, 56, 8); c.fillStyle = body; c.fill();
-      c.save(); RICH.rr(c, -56, -64, 112, 56, 8); c.clip();
-      c.fillStyle = RICH.dk(body, 0.2); c.fillRect(-56, -26, 112, 18);
-      c.fillStyle = smashed ? '#d8d0b0' : '#fff0d8'; c.fillRect(-56, -30, 112, 4);
-      c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(-56, -64, 112, 2.5);
-      c.fillStyle = RICH.rgba(RICH.dk(body, 0.5), 0.18); for (let k = -54; k < 56; k += 4) c.fillRect(k, -62, 1, 54);
-      for (let w = 0; w < 5; w++) {
-        const wx = -48 + w * 20;
-        c.fillStyle = smashed ? '#8a9aa4' : '#9fd0f4'; c.fillRect(wx, -56, 14, 16);
-        c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.moveTo(wx + 2, -40); c.lineTo(wx + 8, -56); c.lineTo(wx + 11, -56); c.lineTo(wx + 5, -40); c.closePath(); c.fill();
-        c.strokeStyle = RICH.dk(body, 0.55); c.lineWidth = 1.2; c.strokeRect(wx, -56, 14, 16);
-      }
-      c.fillStyle = RICH.dk(body, 0.35); c.fillRect(38, -38, 12, 26); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(39, -37, 4, 24);
-      // torn top-right corner with the corrugated flutes showing
-      c.fillStyle = '#c8a070'; c.beginPath(); c.moveTo(56, -64); c.lineTo(36, -64); c.lineTo(42, -58); c.lineTo(46, -60); c.lineTo(50, -52); c.lineTo(56, -54); c.closePath(); c.fill();
-      c.strokeStyle = '#8a6a40'; c.lineWidth = 1; c.beginPath(); for (let k = 38; k < 56; k += 3) { c.moveTo(k, -64); c.lineTo(k + 2, -56); } c.stroke();
-      c.restore();
-      if (smashed) { c.strokeStyle = '#6a6040'; c.lineWidth = 2; c.beginPath(); c.moveTo(-20, -64); c.lineTo(-12, -40); c.lineTo(-22, -20); c.stroke(); }
-      c.strokeStyle = RICH.dk(body, 0.6); c.lineWidth = 2; RICH.rr(c, -56, -64, 112, 56, 8); c.stroke();
-      c.fillStyle = '#20202a'; RICH.rr(c, -46, -72, 30, 9, 2); c.fill(); c.fillStyle = '#ffd23a'; c.font = '700 6.5px "Atkinson Hyperlegible", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ROUTE 36', -31, -67.3);
-      for (const wx of [-34, 34]) { c.fillStyle = '#1a1a22'; c.beginPath(); c.arc(wx, -8, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#9a9aa4'; c.beginPath(); c.arc(wx, -8, 4.5, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(wx - 1.5, -9.5, 1.5, 0, Math.PI * 2); c.fill(); }
-      c.fillStyle = '#fff6c8'; c.fillRect(52, -22, 4, 6);
-    }, -62, -74);
-  }
-  function drawCar(st, t) {
-    const c = st.car, g = geom(st), s = g.sc, x = g.x, y = g.y - g.z, tilt = c.air > 0 ? (c.big ? -0.12 + (1 - c.air / c.airMax) * 0.2 : -0.06) : Math.sin(t * 9) * 0.004;
-    // shadow on the road
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, g.y + 4, 58 * s * (1 - g.z / 260), 7 * s, 0, 0, TAU); ctx.fill();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(s, s);
-    if (c.hitT > 0 && Math.sin(t * 40) > 0) ctx.globalAlpha = 0.6;
-    // smoke from the bonnet after a couple of dents
-    if (c.dents >= 2) for (let k = 0; k < 3; k++) { const ph = (t * 1.2 + k / 3) % 1; ctx.fillStyle = 'rgba(60,60,70,' + (0.5 - ph * 0.45) + ')'; circle(40 - ph * 30, -34 - ph * 40, 6 + ph * 10); ctx.fill(); }
-    // the body: a long stunt car with a roll bar, open at the back where the scene hero stands
-    const bodyCol = '#f2f2f6';
-    ctx.fillStyle = bodyCol; ctx.strokeStyle = '#2a2a34'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-58, -10); ctx.lineTo(-58, -28); ctx.lineTo(-20, -30); ctx.lineTo(4, -44); ctx.lineTo(28, -44); ctx.lineTo(42, -30); ctx.lineTo(60, -26); ctx.lineTo(62, -10); ctx.closePath(); ctx.fill();
-    // body shading: a shaded sill, a lit shoulder line, the door seam and handle, a sponsor roundel
-    ctx.save(); ctx.clip();
-    ctx.fillStyle = '#c8ccd8'; ctx.fillRect(-60, -16, 124, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(-60, -29, 124, 2);
-    ctx.fillStyle = 'rgba(40,40,60,0.18)'; ctx.fillRect(-60, -11, 124, 3);
-    ctx.restore(); ctx.stroke();
-    ctx.fillStyle = '#e8322a'; ctx.fillRect(-58, -22, 120, 5); ctx.fillStyle = '#2a6ae8'; ctx.fillRect(-58, -17, 120, 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-58, -22, 120, 1);
-    ctx.strokeStyle = 'rgba(42,42,52,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -11); ctx.moveTo(30, -30); ctx.lineTo(32, -11); ctx.stroke();
-    ctx.fillStyle = '#5a5a66'; ctx.fillRect(18, -27, 7, 2);
-    ctx.fillStyle = '#ffffff'; circle(-40, -38, 8); ctx.fill(); ctx.strokeStyle = '#2a2a34'; ctx.lineWidth = 1.2; circle(-40, -38, 8); ctx.stroke(); ctx.strokeStyle = '#2a2a34'; ctx.lineWidth = 2;
-    ctx.fillStyle = '#9fd8ff'; ctx.beginPath(); ctx.moveTo(8, -41); ctx.lineTo(26, -41); ctx.lineTo(36, -31); ctx.lineTo(8, -31); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#3a3a44'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-34, -30); ctx.lineTo(-30, -50); ctx.lineTo(-14, -50); ctx.lineTo(-12, -30); ctx.stroke();
-    text('36', -40, -37.5, 8.5, '#2a2a34', 'center', 'display');
-    // dents: a hanging bumper, a flapping door
-    if (c.dents >= 1) { ctx.save(); ctx.translate(60, -12); ctx.rotate(0.5 + Math.sin(t * 12) * 0.1); ctx.fillStyle = '#9a9aa4'; ctx.fillRect(-2, 0, 4, 16); ctx.restore(); }
-    if (c.dents >= 3) { ctx.save(); ctx.translate(-4, -30); ctx.rotate(-0.4 + Math.sin(t * 9) * 0.25); ctx.fillStyle = bodyCol; ctx.strokeStyle = '#2a2a34'; ctx.lineWidth = 1.5; ctx.fillRect(-22, 0, 22, 18); ctx.strokeRect(-22, 0, 22, 18); ctx.restore(); }
-    // tyres with a tread rim, five-spoke hubs that turn with the road, a glint
-    for (const wx of [-38, 40]) {
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(wx, 2, 12, 2.5, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#1a1a22'; circle(wx, -8, 11); ctx.fill();
-      ctx.strokeStyle = '#3a3a46'; ctx.lineWidth = 1.5; circle(wx, -8, 9.5); ctx.stroke();
-      ctx.fillStyle = '#b8bcc8'; circle(wx, -8, 6); ctx.fill();
-      ctx.strokeStyle = '#6a6e7a'; ctx.lineWidth = 1.4; ctx.beginPath(); const sp = st.dist * 0.06; for (let q = 0; q < 5; q++) { const a = sp + q * TAU / 5; ctx.moveTo(wx, -8); ctx.lineTo(wx + Math.cos(a) * 5.5, -8 + Math.sin(a) * 5.5); } ctx.stroke();
-      ctx.fillStyle = '#e8eaf0'; circle(wx, -8, 1.8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(wx - 3, -11, 1.4); ctx.fill();
-    }
-    ctx.fillStyle = '#fff6c8'; ctx.fillRect(58, -26, 4, 6);
-    ctx.restore();
-    // the heroes: the driver behind the wheel, the scene hero standing in the back with the clapper
-    const look = 'stunt';
-    K.stunt(st.drv, x + 18 * s, y - 26 * s, { s: 0.85 * s, face: 1, look });
-    const hx = x - 30 * s, hy = y - 32 * s;
-    K.stunt(st.hero, hx, hy, { s: 0.9 * s, face: 1, look, arms: st.clapAnim > 0 ? 'up' : 'fwd' });
-    const open = st.clapAnim > 0 ? Math.max(0, (st.clapAnim - 0.2) / 0.15) : st.cdT > 0 ? 0 : 0.8;
-    K.clapper(hx + 4 * s, hy - 44 * s, 0.45 * s, open, st.k + 1, { gold: st.gold, scene: SCN[st.roll ? st.roll.to : st.scene].name });
-  }
-  function drawTop(st) {
-    K.drawPops(st, 0, 0);
-    K.frame(st.clock, st.state === 'go' && G.introT <= 0);
-    if (st.cut) K.drawCut(st, st.k + 1);
-    if (st.intro > 0.8 && G.introT <= 0) { const u = (st.intro - 0.8) / 0.8; K.clapper(W / 2, H / 2 - 30, 2.2, u > 0.5 ? 1 : u * 2, st.k + 1, { scene: st.title.toUpperCase().slice(0, 14) }); }
-    if (st.lastRoom && st.state === 'end') {
-      // the red carpet unrolls under the car
-      const u = K.smooth(st.endT / 1.2), g = geom(st);
-      ctx.fillStyle = K.COL.carpet; ctx.fillRect(g.x - 60, g.y + 6, (W - g.x + 60) * u, 14);
-    }
-  }
-
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '◎ ' + st.reels + ' / 20';
-      ctx.font = K.FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, C.gold, 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play || !st.car) return;
-    K.takeMeter(W / 2 - 120 * z, H - 34 * z, 240 * z, 14 * z, st.meter / 100, z);
-    const pl = plan(st, { cpuHero: K.quiet(st.hero) || cpuOn(st.hero) }), c = st.car, D = st.drv, Hn = st.hero;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(D, 'driver', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(D, 'up') + kk(D, 'down') + 'LANE ' + (c.lane + 1), pl.drv.lane !== c.lane, c.ly !== c.lane, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(D, 'act') + 'STUNT!', pl.drv.hop, c.air > 0, z);
-    }
-    {
-      const a = avail(st), next = a[Math.min(st.dial, a.length - 1)];
-      const bx = K.panel(Hn, 'scene', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(Hn, 'lr') + '▸ ' + SCN[next].name, pl.hero.dial !== 0, false, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, st.cdT > 0 ? 'clap ' + st.cdT.toFixed(1) : kk(Hn, 'act') + 'CLAP!', pl.hero.clap, !!st.roll, z);
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), g = geom(st);
-    {
-      let s = null, col = C.gold, pulse = false;
-      if (pl.drv.hop) { s = (pl.drv.why === 'ramp' ? 'Ramp! STUNT! ' : 'STUNT! ') + K.key(D, 'act'); pulse = true; }
-      else if (pl.drv.lane < c.lane) { s = 'Lane up! ' + K.key(D, 'up'); pulse = true; }
-      else if (pl.drv.lane > c.lane) { s = 'Lane down! ' + K.key(D, 'down'); pulse = true; }
-      P.say(D, s, clamp(g.x + 60, 70, W - 70), g.top - 70, col, pulse);
-    }
-    {
-      let s = null, col = C.gold, pulse = false;
-      if (pl.hero.target !== null && pl.hero.target !== undefined) {
-        if (pl.hero.dial !== 0) { s = 'Dial to ' + SCN[pl.hero.target].name + ' ' + K.key(Hn, pl.hero.dial > 0 ? 'right' : 'left'); pulse = true; }
-        else if (pl.hero.clap) { s = 'CLAP! ' + K.key(Hn, 'act'); pulse = true; }
-        else if (st.cdT > 0) { s = 'Clapper resetting...'; col = '#ffffff'; }
-      }
-      P.say(Hn, s, clamp(g.x - 40, 70, W - 70), g.top - 104, col, pulse);
-    }
-  }
-
-  MODES.takeone = {
-    S, SCN, TAKES, plan, geom, layout, eta, active,
-    medals: { bronze: 'Wrap the car chase', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }] },
-    medalValues() { return {}; },
-    setup(st, L) {
-      st.stats = { crashes: 0, bursts: 0, claps: 0, reels: 0, retakes: 0, hops: 0, jumps: 0, cleared: 0, helps: 0, roomT: [] };
-      st.reels = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
-      st.seed = Math.floor(Math.random() * 1e9);
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.car) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.car) drawTop(st); },
-    hud() { const st = G.mst; if (st.car) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Crashes', value: String(s.crashes) },
-        { label: 'Bursts', value: String(s.bursts) },
-        { label: 'Reels', value: st.reels + ' of 20' },
-      ];
-      out.push('Scene changes: ' + s.claps + '. Retakes: ' + s.retakes + '. That\'s a wrap!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
-    },
-  };
-
-  /* ---------- the level ---------- */
-  const acts = d => ({ label: 'clap', labels: d === 0 ? ['stunt', 'clap'] : ['clap', 'stunt'] });
-  STUDIO.defs.takeone = {
-    name: 'Car Chase, Take One', world: 35, kind: 'team', mode: 'takeone', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Take', outfit: 'none',
-    jobs: {
-      driver: { title: 'Driver', act: 'stunt', legend: '<kbd>W</kbd><kbd>S</kbd> change lane <kbd>A</kbd><kbd>D</kbd> slower, faster',
-        howTo: ['Stunt! is a hop over low things.'] },
-      scene: { title: 'Scene hero', act: 'clap', legend: '<kbd>A</kbd><kbd>D</kbd> turn the scene dial',
-        howTo: ['Clap rolls the backdrop to the scene on the dial.'] },
-    },
-    jobOf: 'drv', jobSwap: 'You swap jobs every take.',
-    tip: 'Film the chase! The driver changes lanes and hops low things; the scene hero dials the movie and claps so the paper flats match.',
-    act: acts(0),
-    map: K.stubMap(),
-    rooms: [
-      { title: 'Downtown', drv: 0, act: acts(0), tip: 'Pip drives (▲ ▼ lanes, action = Stunt! hop). Bo turns the scene dial (◀ ▶) and Claps: a flat is paper only in its own scene!' },
-      { title: 'Location Shoot', drv: 1, act: acts(1), tip: 'Swap jobs! Snow covers the cones but makes lane changes slow and slippy. Stunt! on a ramp for a big jump.' },
-      { title: 'Night Shoot', drv: 0, act: acts(0), tip: 'Night is dark except the headlights: watch for the red lights on REAL things. Some flats are full width now!' },
-      { title: 'The Big Finish', drv: 1, act: acts(1), tip: 'Rows of three flats: Clap on the cooldown! Jump the buses, then Clap to PREMIERE and Stunt! through THE END.' },
-    ],
-  };
-
-  /* ---------- sounds ---------- */
-  Sfx.extra.takeoneTick = function () { this.tone(1400, 0.03, 'square', 0.015, 1100); };
-  Sfx.extra.takeoneRoll = function () { this.tone(200, 0.5, 'sawtooth', 0.012, 120); };
-  Sfx.extra.takeoneLane = function (p) { p = p || 1; this.tone(300 * p, 0.08, 'triangle', 0.03, 380 * p); };
-  Sfx.extra.takeoneHop = function () { this.tone(260, 0.14, 'square', 0.03, 520); };
-  Sfx.extra.takeoneJump = function () { this.tone(180, 0.4, 'sawtooth', 0.03, 700); this.tone(900, 0.2, 'triangle', 0.02, 1400, 0.1); };
-  Sfx.extra.takeoneLand = function () { this.tone(120, 0.1, 'triangle', 0.05, 70); };
-  Sfx.extra.takeoneFlat = function () { this.tone(500, 0.06, 'triangle', 0.02, 700); };
-  Sfx.extra.takeoneFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.055, null, i * 0.12)); };
 })();
+
+defineOutfit('w36chase', {
+  pip: [['scarf', { col: '#fff2d0' }], ['vest', { col: '#8a5a34', trim: '#ffd447' }], ['pilotcap', { col: '#a8683a', lens: '#ffe9a0' }]],
+  bo: [['overalls', { col: '#3f8f6a' }], ['cap', { col: '#fffaf0', brim: '#3f8f6a' }], ['goggles', { up: true, frame: '#2b2840', lens: '#ffe27a', strap: '#2b2840' }]],
+});
+
+Object.assign(Sfx.extra, {
+  chEngine(k = 1) { this.tone(74 * k, 0.3, 'sawtooth', 0.017, 82 * k); this.noise(0.24, { f: 300, to: 420, vol: 0.02 }); },
+  chHop() { this.tone(190, 0.18, 'triangle', 0.08, 520); this.noise(0.12, { f: 500, to: 1800, vol: 0.07 }); this.tone(90, 0.1, 'square', 0.03, 140); },
+  chLand(k = 1) { this.noise(0.14, { f: 500, to: 130, vol: 0.13 * k }); this.tone(88, 0.12, 'sine', 0.1 * k, 56); this.tone(420, 0.06, 'square', 0.015 * k, 300, 0.03); },
+  chTilt() { this.noise(0.3, { f: 2100, to: 2900, vol: 0.07 }); this.tone(620, 0.25, 'sawtooth', 0.012, 760); },
+  chSkid() { this.noise(0.5, { f: 2400, to: 1500, vol: 0.12 }); this.tone(900, 0.4, 'sawtooth', 0.02, 560); },
+  chCrash() { this.noise(0.4, { f: 1700, to: 160, vol: 0.32 }); this.tone(130, 0.3, 'square', 0.08, 60); for (let i = 0; i < 5; i++) this.tone(500 + Math.random() * 900, 0.08, 'square', 0.025, 300, 0.05 + i * 0.06); this.tone(1400, 0.5, 'sine', 0.02, 1300, 0.12); },
+  chCard() { this.noise(0.18, { f: 1200, to: 300, vol: 0.24 }); this.tone(150, 0.1, 'triangle', 0.09, 80); this.noise(0.2, { f: 3000, to: 1200, vol: 0.06 }, 0.05); },
+  chRip() { for (let i = 0; i < 5; i++) this.noise(0.09, { f: 2600 + i * 500, to: 900, vol: 0.17 }, i * 0.03); this.tone(110, 0.2, 'sine', 0.13, 60); },
+  chChina() { this.noise(0.34, { f: 5200, to: 1700, vol: 0.18 }); for (let i = 0; i < 12; i++) this.tone(1200 + Math.random() * 2200, 0.08 + Math.random() * 0.1, 'triangle', 0.035, null, i * 0.035); },
+  chFruit() { this.noise(0.24, { f: 800, to: 200, vol: 0.24 }); for (let i = 0; i < 6; i++) this.tone(200 + i * 34, 0.07, 'sine', 0.05, 110, i * 0.045); },
+  chMoo() { this.tone(170, 0.6, 'sawtooth', 0.05, 120); this.tone(255, 0.6, 'triangle', 0.04, 180); },
+  chCluck() { for (let i = 0; i < 6; i++) this.tone(700 + Math.random() * 500, 0.07, 'square', 0.03, 1200, i * 0.07); this.noise(0.4, { f: 2600, to: 4200, vol: 0.05 }); },
+  chSqueak() { this.tone(900, 0.13, 'sine', 0.08, 1500); this.tone(1300, 0.12, 'sine', 0.06, 800, 0.12); },
+  chCoo() { for (let i = 0; i < 9; i++) this.noise(0.05, { f: 900, to: 2600, vol: 0.09 }, i * 0.05); this.tone(420, 0.2, 'sine', 0.04, 500, 0.05); },
+  chScrape() { this.noise(0.16, { f: 3200, to: 2400, vol: 0.08 }); this.tone(1100, 0.1, 'sawtooth', 0.014, 900); },
+  chCrunch() { this.noise(0.6, { f: 1500, to: 90, vol: 0.4 }); this.tone(92, 0.5, 'square', 0.11, 40); for (let i = 0; i < 8; i++) this.tone(300 + Math.random() * 1300, 0.12, 'square', 0.026, 200, i * 0.05); this.tone(1760, 0.6, 'triangle', 0.05, 1740, 0.08); },
+  chCaw() { this.tone(760, 0.12, 'sawtooth', 0.05, 520); this.tone(700, 0.18, 'sawtooth', 0.05, 420, 0.15); this.noise(0.24, { f: 2400, to: 1200, vol: 0.05 }); },
+  chHorn() { for (const f of [392, 494]) { this.tone(f, 0.13, 'square', 0.03); this.tone(f, 0.24, 'square', 0.03, null, 0.18); } },
+  chHeli() { for (let i = 0; i < 4; i++) this.noise(0.05, { f: 260, to: 120, vol: 0.14 }, i * 0.075); },
+  chClank() { this.tone(240, 0.5, 'triangle', 0.14, 220); this.tone(620, 0.4, 'square', 0.03, 600); this.noise(0.1, { f: 2200, to: 500, vol: 0.2 }); },
+});
+
+/* ---------- the rules ---------- */
+MODES.takeone = {
+  medals: { bronze: 'Win back the Golden Reel', goals: [{ key: 'stars', gold: 260, silver: 180, more: true, word: 'stars' }, { key: 'crashes', gold: 6, silver: 14, word: 'crash', plural: 'crashes' }] },
+  medalValues() { const s = G.mst; return { stars: s.got, crashes: s.crashes }; },
+  stats() { const s = G.mst; return [['Stars', s.got + ' of ' + s.all], ['Van squeezed', s.sqs + ' of 3'], ['Crashes', '' + s.crashes], ['Takes', '' + (G.falls + 1)]]; },
+
+  setup(st) {
+    FILM.scenes(); FILM.chaseScenes(); const car = (id, z) => ({ id, x: CH.START, z, y: CH.road(CH.START), vy: 0, vz: 0, rel: 0, on: true, buf: 0, tilt: 0, held: false, stun: 0, spin: 0, safe: 0, out: 0, chute: 0, land: 0, slope: 0, wh: 0, pals: [], leap: 0, push: 0, smash: 0, in: { x: 0, z: 0, act: false } });
+    Object.assign(st, {
+      t: 0, X: CH.START, v: 0, flow: 'drive', part: -1, look: '', got: 0, crashes: 0, sqs: 0, streak: 0, stT: 0, far: 0.1, told: {}, cp: 0, tries: 0, cut: 0, veil: 0, veilCol: '#120e18', slowT: 0, cam: null, P: [car(0, 0.27), car(1, 0.73)],
+      ob: CH.O.map((o, i) => Object.assign({}, o, { i, x0: o.x, hit: 0, by: [0, 0], k: 0, holes: [], down: o.t === 'wall' && o.n < 8 || o.t === 'gate' ? 0 : 1 })), so: this.strew(), bits: [], van: { x: CH.START + 560, z: 0.5, y: 0, k: 0, tz: 0.5, thr: 0, lead: 560, up: 0, hop: 0 }, sq: null, sqDone: [0, 0, 0], mag: 0, act: 0, burst: 0, end: 0, fl: [], eng: 0,
+    });
+    st.all = st.so.length + st.ob.reduce((a, o) => a + (o.f || 0) * (o.t === 'wall' ? 2 : 1), 0) + 30; this.seat(st);
+  },
+  // stars where a jump goes: over the tops of the hills, along the ramps, over the gaps
+  strew() {
+    if (!this._so) {
+      const S = [], arc = (x, z, n, dx, h, up = 0) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; S.push({ x: x + i * dx, z, h: up + h * 4 * u * (1 - u) + 40 }); } };
+      for (const x of [8560, 10560, 12560, 17660, 23060]) for (const z of [0.27, 0.73]) arc(x + 30, z, 5, 74, 96, 34); for (const z of [0.27, 0.73]) { arc(14620, z, 4, 70, 70, 20); arc(15520, z, 5, 74, 100, 34); arc(27700, z === 0.27 ? 0.4 : 0.6, 5, 90, 0, 0); arc(28060, z === 0.27 ? 0.4 : 0.6, 6, 130, 0, 0); arc(28950, z === 0.27 ? 0.4 : 0.6, 4, 80, 30, 70); arc(40080, z, 6, 88, 120, 60); arc(51880, z, 5, 80, 150, 90); arc(65040, z, 6, 80, 120, 90); arc(46300, z, 7, 110, 0, 0); arc(50700, z, 7, 110, 0, 0); arc(72700, z, 7, 110, 0, 0); }
+      for (const [a, b] of CH.GAPS.slice(1)) if (a !== 65000) for (const z of [0.27, 0.73]) arc(a - 10, z, 4, (b - a + 20) / 3, 60, 70);
+      for (const q of S) { q.up = q.x < 73500 ? CH.up(q.x, q.z) : 0; } this._so = S;
+    }
+    return this._so.map(q => Object.assign({ got: 0 }, q));
+  },
+
+  seat(st) { for (const h of st.P) { const p = G.players[h.id], [X, Y] = CH.at(h.x, h.z, h.y); Object.assign(p, { x: X - PW / 2, y: Y - PH - 40, vx: st.v, vy: h.vy, grounded: true, alive: true, hide: true, stun: 0, face: 1 }); } st.hideMarks = true; },
+  say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
+  slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
+  bits(st, list, x, y, vx = 0, vy = -300, w = 50) { for (const [k, n] of list) for (let i = 0; i < n; i++) st.bits.push({ k, x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * w, vx: vx + (Math.random() - 0.3) * 460, vy: vy * (0.5 + Math.random() * 0.9), r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, s: 0.75 + Math.random() * 0.5, t: 0, i: (Math.random() * 99) | 0, end: 1.5 + Math.random() * 0.5, fl: y + 90 }); if (st.bits.length > 110) st.bits.splice(0, st.bits.length - 110); },
+  ground(x, z) { return CH.gap(x) ? 1e5 : CH.road(x) - CH.up(x, z); },
+  input(st, h) { const i = G.players[h.id].input, live = !st.cut && h.stun <= 0 && !h.out; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, z: live ? (i.down ? 1 : 0) - (i.up ? 1 : 0) : 0, act: live && i.act }; },
+
+  /* ---------- the cars ---------- */
+  car(st, h, dt) {
+    const p = G.players[h.id]; h.in = this.input(st, h); if (p.pendingAct && !st.cut && h.stun <= 0 && !h.out) h.buf = 0.14; p.pendingAct = false; h.buf = Math.max(0, h.buf - dt); h.safe = Math.max(0, h.safe - dt); h.stun = Math.max(0, h.stun - dt); h.spin = Math.max(0, h.spin - dt * 1.5); h.land = Math.max(0, h.land - dt * 4.5); h.smash = Math.max(0, h.smash - dt * 3); h.wh += (st.v + h.rel) * dt / 19;
+    if (h.out) return this.comeback(st, h, dt);
+    const was = h.x, want = h.stun > 0 ? -330 : h.in.x ? h.in.x * 210 : clamp((st.X + (h.z < st.P[1 - h.id].z ? 52 : -72) - h.x) * 0.6, -70, 70); h.rel += (want - h.rel) * Math.min(1, dt * (h.stun > 0 ? 7 : 5)); h.x += (st.v + h.rel) * dt; if (h.x < st.X - 390) { h.x = st.X - 390; h.rel = Math.max(0, h.rel); } if (h.x > st.X + 300) { h.x = st.X + 300; h.rel = Math.min(0, h.rel); }
+    h.vz += (h.in.z * (h.tilt > 0.5 ? 0.8 : 1.35) - h.vz) * Math.min(1, dt * (h.on ? 11 : 5)); const z0 = h.z; h.z = clamp(h.z + h.vz * dt, 0.07, 0.93);
+    // the ground: it follows the road until the road falls away faster than it does
+    const g = this.ground(h.x, h.z), g0 = this.ground(was, z0);
+    if (g < h.y - 30 && CH.up(h.x, h.z) > 0 && h.y < CH.road(h.x) + 4 && !CH.gap(was)) { h.z = z0; if (this.ground(h.x, h.z) < h.y - 30) { h.y = this.ground(h.x, h.z); } }
+    const G1 = this.ground(h.x, h.z);
+    // close to a narrow gate the button tips the car at once, without the hop
+    const gate = st.ob.some(o => o.t === 'gate' && !o.by[h.id] && o.x0 - h.x > -190 && o.x0 - h.x < 560); if (gate) h.buf = 0;
+    if (h.on) {
+      if (h.buf > 0) { h.buf = 0; h.on = false; h.vy = Math.min(h.vy, 40) * 0.5 - CH.hop; h.tilt = 0; Sfx.play('chHop'); FX.dust(...CH.at(h.x - 50, h.z, h.y), -1, 5, 'rgba(255,244,220,0.8)'); }
+      else { const by = h.y + h.vy * dt + CH.g * dt * dt; if (G1 > by + 0.6) { h.on = false; h.vy += CH.g * dt; } else { h.vy = g0 < 9e4 ? clamp((G1 - h.y) / dt, -420, 420) : h.vy; h.y = G1; } }
+    }
+    if (!h.on) {
+      h.vy += CH.g * dt; h.y += h.vy * dt; if (!gate) h.tilt = Math.max(0, h.tilt - dt * 7);
+      if (h.y >= G1 && (h.y - G1 < 46 || h.vy * dt + 46 > h.y - G1)) { const v = h.vy; h.y = G1; h.on = true; h.vy = 0; h.land = clamp(v / 700, 0.25, 1); Sfx.play('chLand', h.land); const [X, Y] = CH.at(h.x, h.z, h.y); FX.dust(X, Y, 1, 4 + (v / 160 | 0), 'rgba(255,240,214,0.8)'); if (v > 640) { FX.sparks(X - 40, Y - 6, 7, '#ffd890', Math.PI, 0.5, 320); Cam.kick(0, 5); } }
+      else if (h.y > CH.road(h.x) + 330) this.lost(st, h);
+      else if (h.y > CH.road(h.x) + 50 && !CH.gap(h.x)) { h.rel = -st.v * 0.7; h.safe = 1; }
+    }
+    // on two wheels
+    const up = (h.on || gate) && h.in.act && h.stun <= 0; if (up && h.tilt < 0.05) Sfx.play('chTilt'); if (h.on || gate) h.tilt = clamp(h.tilt + (up ? 7 : -6) * dt, 0, 1); if (h.tilt > 0.6 && Math.random() < dt * 22) FX.sparks(...CH.at(h.x - 60, h.z - 0.1, h.y - 3), 1, '#ffe0a0', Math.PI, 0.4, 260);
+    h.slope += ((h.on ? Math.atan2(CH.road(h.x + 60) - CH.up(Math.min(h.x + 60, CH.LEAP), h.z) - CH.road(h.x - 60) + CH.up(h.x - 60, h.z), 120) : clamp(h.vy / 1500, -0.42, 0.42)) - h.slope) * Math.min(1, dt * (h.on ? 14 : 6)); if (Math.abs(h.slope) > 0.6) h.slope = Math.sign(h.slope) * 0.6;
+    if (h.on && h.stun <= 0 && Math.random() < dt * 9) FX.smoke(...CH.at(h.x - 112, h.z, h.y - 16), 1, 'rgba(255,255,255,0.35)', 7);
+  },
+  // it missed the roof: it comes back on a parachute, a little later
+  lost(st, h) { if (h.out) return; h.out = 0.01; h.chute = 0; h.on = false; st.crashes++; st.streak = 0; st.far += 0.16; Sfx.play('sfCloth'); FX.word('Whoops!', ...CH.at(h.x, h.z, CH.road(st.X) - 60), '#ffffff', 28); if (st.P[1 - h.id].out) this.cutTake(st, 'Cut! Both of you?'); },
+  comeback(st, h, dt) {
+    h.out += dt; h.tilt = 0; h.slope = 0; if (h.out < 1.15) { h.y += 700 * dt; h.x = Math.min(h.x + st.v * dt * 0.4, st.X); return; } const gx = [0, 150, 300].some(q => CH.gap(st.X + q)); if (!h.chute) { if (gx) return; h.chute = 1; h.x = st.X - 40; h.z = h.id ? 0.73 : 0.27; h.y = CH.road(h.x) - 520; h.rel = 0; }
+    h.x += st.v * dt; h.y += 440 * dt; const r = CH.road(h.x); if (h.y < r - 110 || !CH.gap(h.x) && ![60, 160, 260].some(q => CH.gap(h.x + q))) { if (h.y >= r - 4) { h.y = r; h.out = 0; h.chute = 0; h.on = true; h.vy = 0; h.land = 0.8; h.safe = 1; Sfx.play('chLand'); } } else h.y = Math.min(h.y, r - 110);
+  },
+  crash(st, h, o, word) {
+    if (h.safe > 0) return false; const [X, Y] = CH.at(h.x + 60, h.z, h.y - 40); st.crashes++; st.streak = 0; st.far += st.tries > 1 ? 0.1 : 0.15; h.stun = 0.62; h.spin = 1; h.safe = 1.35; h.tilt = 0; Sfx.play('chCrash'); Sfx.play('chSkid'); FX.hit(X, Y, { k: 1, col: '#ffe08a' }); FX.word(word || ['That one’s real!', 'Bonk!', 'Clang!', 'Ouch!'][st.crashes % 4], X, Y - 70, '#ffffff', 26); this.bits(st, [['bolt', 5], ['cap', 1]], X, Y, st.v * 0.5); Cam.kick(-10, 6); fxShake(0.2); hitStop(0.05); return true;
+  },
+  tick(st, X, Y) { st.streak = st.t - st.stT < 2.4 ? st.streak + 1 : 1; st.stT = st.t; Sfx.play('sfClear', (st.streak - 1) % 8); if (st.streak % 6 === 0) FX.word(['What a mess!', 'Beautiful!', 'Keep rolling!', 'Insurance!'][(st.streak / 6 | 0) % 4], X, Y - 130, '#ffe27a', 28); },
+  smash(st, h, o) {
+    const [X, Y] = CH.at(o.x, o.t === 'wall' || o.t === 'wash' || o.t === 'glass' ? h.z : o.z, h.y), t = o.t, vx = st.v * 0.75, S = this.bits.bind(this, st); st.got += o.f; h.smash = 1; for (let i = 0; i < o.f + 1; i++) st.bits.push({ k: 'star', x: X, y: Y - 60, vx: vx + (i - o.f / 2) * 160, vy: -460 - i * 60, r: 0, vr: 3, s: 1, t: 0, i, end: 0.8, fl: 1e6 }); this.tick(st, X, Y); st.far = Math.max(0, st.far - 0.008); hitStop(0.025); Cam.kick(5, 3);
+    if (t === 'wall') { o.holes.push(h.z); if (o.n === 8) { Sfx.play('sfSmash'); FX.shards(X, Y - 60, 26, ['#e8fbff', '#bfeaf6', '#ffffff'], 520); S([['glass', 12]], X, Y - 40, vx); if (this.say(st, 'g8' + o.i, 3)) { FX.word('CRASH!', X + 80, Y - 190, '#ffffff', 44); this.slow(st, 0.34, 0.4); Cam.punch(0.06); } } else { Sfx.play('chRip'); S([['paper', 12], ['plank', 3]], X, Y - 40, vx); if (o.n === 9) { Sfx.play('sfCrash'); fxShake(0.6); this.slow(st, 0.34, 0.5); Cam.punch(0.08); if (this.say(st, 'n9')) FX.word('KA-BLAM!', X + 90, Y - 210, '#ffe27a', 54); S([['brick', 12]], X, Y - 40, vx); } } return; }
+    if (t === 'glass') { o.hit = 0.01; Sfx.play('sfSmash'); FX.shards(X, Y - 60, 24, ['#e8fbff', '#bfeaf6', '#ffffff'], 500); S([['glass', 12]], X, Y - 40, vx); FX.word('Sorry!', X, Y - 150, '#ffffff', 28); this.slow(st, 0.34, 0.36); return; }
+    o.hit = 0.01; FX.smoke(X, Y - 20, 4, 'rgba(255,248,230,0.7)', 14);
+    const D = { cow: ['chMoo', [['card', 7]], 'Moo?'], cop: ['chCard', [['card', 7]], 'Stop! In the name of...'], boxes: ['chCard', [['box', 6], ['card', 4]], ''], stall: ['chFruit', [['orange', 14], ['plank', 5], ['cloth', 2]], 'My melons!'], coop: ['chCluck', [['chick', 4], ['quill', 12], ['plank', 3]], 'Bawk!'], pumpkins: ['chFruit', [['pump', 4], ['orange', 5]], ''], china0: ['chChina', [['plate', 14]], ''], china1: ['chChina', [['plate', 16]], 'Oops.'], hats: ['chCard', [['hat', 7]], ''], teddy: ['chSqueak', [['bear', 4]], 'Squeak!'], gnomes: ['chChina', [['gnome', 3], ['brick', 4]], ''], scent: ['chChina', [['bottle', 9]], 'Lovely smell!'], dummy: ['chCard', [['hat', 1], ['card', 3], ['arm', 3]], 'Pardon me!'], wash: ['sfCloth', [['cloth', 7]], ''], pigeons: ['chCoo', [['quill', 8]], ''], wtank: ['sfSplash', [['plank', 9]], 'SPLASH!'] }[t];
+    if (D) { Sfx.play(D[0]); if (t !== 'cow') Sfx.play('chCard'); S(D[1], X, Y - 40, vx); if (D[2] && this.say(st, 'w' + t, 9)) FX.word(D[2], X + 40, Y - 150, '#ffffff', 26); } if (t === 'wtank') FX.splash(X, Y - 60, 3.4, '#cfeeff'); if (t === 'scent') for (const q of ['#e88aa8', '#8ac8d8', '#c8a0e0']) FX.smoke(X, Y - 50, 5, q, 22); if (t === 'pigeons') for (let i = 0; i < 7; i++) st.bits.push({ k: 'pigeon', x: X + (i - 3) * 30, y: Y - 10, vx: vx * 0.8 + (i - 3) * 70, vy: -330 - (i * 53) % 160, r: 0, vr: 0, s: 1, t: 0, i, end: 1.7, fl: 1e6, g: 0 });
+    const pal = { teddy: 'bear', gnomes: 'gnome', coop: 'chick', hats: 'hat' }[t]; if (pal && h.pals.length < 3 && !h.pals.includes(pal)) h.pals.push(pal);
+  },
+  hits(st, h, dt) {
+    if (h.out) return; const hw = h.tilt > 0.5 ? 0.045 : 0.115, hgt = CH.road(h.x) - h.y;
+    for (const o of st.ob) {
+      const d = o.x - h.x; if (d > 700) { if (o.x0 - h.x > 1500) break; continue; } if (d < -500 || o.hit || o.by[h.id] || o.down < 0.9 || d > o.l / 2 + 84 || d < -o.l / 2 - (o.r ? 26 : 84)) continue; if (hgt > o.h || h.y > CH.road(h.x) + 20) continue;
+      if (o.t === 'gate') { const m = Math.min(...o.g.map(g => Math.abs(h.z - g))); if (m + hw < 0.115) continue; if (hgt > 150) continue; if (m < 0.17) { h.z += (o.g.reduce((a, g) => (Math.abs(g - h.z) < Math.abs(a - h.z) ? g : a)) - h.z) * 0.6; if (h.tilt > 0.5) continue; } if (this.crash(st, h, o, 'Too wide! Two wheels!')) o.by[h.id] = 1; continue; }
+      if (Math.abs(o.z - h.z) > o.w + hw) continue;
+      if (o.t === 'bed') { if (h.vy >= 0 && Math.abs(d) < 110) { o.by[h.id] = 1; o.sq = 0.01; h.on = false; h.vy = -960; Sfx.play('sfBoing'); FX.word('Boing!', ...CH.at(h.x, h.z, h.y - 90), '#ffe27a', 30); } continue; }
+      if (o.f) { if (o.t === 'wall' || o.t === 'wash' || o.t === 'glass') { o.by[h.id] = 1; if (o.t === 'glass' && o.hit) continue; } this.smash(st, h, o); continue; }
+      if (o.t === 'oil') { if (h.safe > 0) continue; o.by[h.id] = 1; h.spin = 1; h.stun = 0.45; h.safe = 0.9; st.far += 0.06; Sfx.play('chSkid'); FX.word('Slippery!', ...CH.at(h.x, h.z, h.y - 110), '#c8b8ff', 26); continue; }
+      if (this.crash(st, h, o, '')) { o.by[h.id] = 1; if (o.t === 'barrel') { o.fly = 0.01; } }
+    }
+    for (const s of st.so) { if (s.got || Math.abs(s.x - h.x) > 74 || Math.abs(s.z - h.z) > 0.24) continue; if (Math.abs(h.y - 40 - (CH.road(s.x) - s.up - s.h)) < 74) { s.got = 0.01; st.got++; Sfx.play('sfStar', (st.got | 0) % 6); FX.glint(...CH.at(s.x, s.z, CH.road(s.x) - s.up - s.h)); } } void dt;
+  },
+  // two cars can't be in one place
+  apart(st) { const [a, b] = st.P; if (a.out || b.out || Math.abs(a.y - b.y) > 70) return; const dx = Math.abs(a.x - b.x), dz = b.z - a.z; if (dx < 176 && Math.abs(dz) < 0.23) { const s = dz >= 0 ? 1 : -1, f = (0.23 - Math.abs(dz)) * 0.24; a.z = clamp(a.z - s * f, 0.07, 0.93); b.z = clamp(b.z + s * f, 0.07, 0.93); if (this.say(st, 'bump', 0.5)) { Sfx.play('chScrape'); FX.sparks(...CH.at((a.x + b.x) / 2, (a.z + b.z) / 2, a.y - 30), 3, '#ffe0a0'); } } },
+
+  /* ---------- the van ---------- */
+  drive(st, dt) {
+    const v = st.van, q = CH.SQ.findIndex(([a, b]) => st.X > a && st.X < b), sq = q >= 0 && !st.sqDone[q] ? q : -1; if (sq >= 0 && (!st.sq || st.sq.i !== sq)) { st.sq = { i: sq, t: 0, k: 0 }; Sfx.play('chCaw'); FX.word('Squeeze the van!', ...CH.at(v.x, 0.2, CH.road(v.x) - 220), '#ffe27a', 34); } if (sq < 0) st.sq = null;
+    const want = st.mag > 1.2 ? 520 : sq >= 0 ? 40 : 430 + clamp(st.far, 0, 1.05) * 560; v.lead += clamp(want - v.lead, -260 * (sq >= 0 ? 1.6 : 1), 330) * Math.min(1, dt * 1.5); v.x = st.X + v.lead; v.thr = Math.max(0, v.thr - dt * 2.4);
+    // it steers round what is real, and the things thrown out of the back come down behind it
+    if (sq >= 0) v.tz = 0.5 + Math.sin(st.t * 1.7) * 0.05; else { const free = z => !st.ob.some(o => o.r && o.t !== 'gate' && o.t !== 'posts' && !o.th && o.x0 > v.x - 260 && o.x0 < v.x + 520 && Math.abs(o.z - z) < o.w + 0.22); if (!free(v.tz) || Math.random() < dt * 0.5) { const L = [0.2, 0.35, 0.5, 0.65, 0.8].filter(free); if (L.length) v.tz = L.reduce((a, z) => (Math.abs(z - v.z) < Math.abs(a - v.z) ? z : a)); } }
+    v.z += (v.tz - v.z) * Math.min(1, dt * 3.2); const gp = CH.GAPS.find(([a, b]) => v.x > a - 90 && v.x < b + 90), low = st.ob.some(o => o.t === 'posts' && Math.abs(o.x - v.x) < 200); let r = CH.road(v.x) - CH.up(v.x, v.z); if (gp) { const u = (v.x - gp[0] + 90) / (gp[1] - gp[0] + 180), a = CH.road(gp[0] - 95), b = CH.road(gp[1] + 95); r = a + (b - a) * u - 4 * u * (1 - u) * 150; } v.hop += ((low ? 90 : 0) - v.hop) * Math.min(1, dt * 12); v.y = r - v.hop;
+    for (const o of st.ob) { if (o.x0 < v.x - 1600) continue; if (o.x0 > v.x + 900) break; if (o.th && !o.air && v.x > o.x0 + 40) { o.air = 0.01; o.a0 = [v.x - 130, v.z, v.y - 90]; v.thr = 1; Sfx.play('chCaw'); } }
+    if (sq >= 0) this.squeeze(st, dt); else for (const h of st.P) if (!h.out && !st.mag && Math.abs(h.x - v.x) < 200 && Math.abs(h.z - v.z) < 0.3) h.z = clamp(v.z + (h.z < v.z ? -0.3 : 0.3), 0.07, 0.93);
+    // the helicopter: after the third time, or when they have had their chance
+    if (st.X > CH.MAG && st.flow === 'drive') { if (!st.mag) { st.mag = 0.01; Sfx.play('chHeli'); FX.word('A helicopter?!', ...CH.at(st.X + 200, 0.3, CH.road(st.X) - 300), '#ffffff', 32); } st.mag += dt; if (st.mag > 1.2 && !st.clank) { st.clank = 1; Sfx.play('chClank'); FX.sparks(...CH.at(v.x, v.z, v.y - 170), 12, '#ffe27a'); } v.up += ((st.mag > 1.3 ? 330 : 0) - v.up) * Math.min(1, dt * 1.1); if ((st.hs = (st.hs || 0) - dt) < 0) { st.hs = 0.3; Sfx.play('chHeli'); } }
+  },
+  squeeze(st, dt) {
+    const v = st.van, S = st.sq; S.t += dt; let n = 0; const ok = []; for (const h of st.P) { const d = h.z - v.z, near = Math.abs(h.x - v.x) < 190 && !h.out; h.push = 0; if (near && Math.abs(d) < 0.33) { const s = d < 0 ? -1 : 1; h.z = clamp(v.z + s * 0.33, 0.07, 0.93); if (h.in.z === -s) { h.push = s; ok.push(s); n++; } } }
+    if (n === 1) { v.tz = clamp(v.tz + ok[0] * -dt * 0.5, 0.42, 0.58); if (this.say(st, 'scr', 0.24)) { Sfx.play('chScrape'); FX.sparks(...CH.at(v.x - 40, v.z + ok[0] * 0.2, v.y - 40), 4, '#ffe0a0'); } }
+    if (n === 2 && ok[0] !== ok[1]) { S.k += dt; fxShake(0.06); if (Math.random() < dt * 40) FX.sparks(...CH.at(v.x - 60 + Math.random() * 120, v.z + (Math.random() < 0.5 ? 0.2 : -0.2), v.y - 40), 3, '#ffe0a0'); if (S.k > 0.42) this.crunch(st); } else S.k = Math.max(0, S.k - dt);
+  },
+  crunch(st) {
+    const v = st.van, i = st.sq.i, [X, Y] = CH.at(v.x, v.z, v.y - 90); st.sqDone[i] = 1; st.sqs++; v.k = Math.min(3, v.k + 1); st.got += 10; st.far = 0; st.sq = null; Sfx.play('chCrunch'); Sfx.play('chCaw'); FX.boom(X, Y, 1.2); FX.word('CRUNCH!', X, Y - 130, '#ffe27a', 60); this.bits(st, v.k === 1 ? [['door', 2], ['cloth', 6], ['star', 10]] : v.k === 2 ? [['roof', 1], ['cloth', 9], ['star', 10], ['bolt', 6]] : [['door', 3], ['card', 6], ['bolt', 9], ['star', 10], ['cap', 2]], X, Y, st.v * 0.7, -520, 90); this.slow(st, 0.3, 0.55); Cam.punch(0.09); hitStop(0.09); fxShake(0.4); for (const h of st.P) { h.vz = (h.z < v.z ? -1 : 1) * 0.9; h.safe = Math.max(h.safe, 0.8); }
+  },
+
+  /* ---------- cut! ---------- */
+  cutTake(st, word) { if (st.cut || st.flow !== 'drive') return; st.cut = 0.01; G.falls++; st.tries++; Sfx.play('sfCut'); if (word) FX.word(word, ...CH.at(st.X, 0.2, CH.road(st.X) - 200), '#ffffff', 34); fxShake(0.3); G.slow = 1; st.slowT = 0; },
+  rewind(st) {
+    const X = CH.CPS[st.cp]; st.X = X; st.cut = 0; st.far = 0.1; st.streak = 0; st.bits = []; st.sq = null; if (X < CH.MAG) { st.mag = 0; st.clank = 0; st.van.up = 0; } Object.assign(st.van, { lead: 560, z: 0.5, tz: 0.5 }); for (const h of st.P) Object.assign(h, { x: X, z: h.id ? 0.73 : 0.27, y: CH.road(X), vy: 0, vz: 0, rel: 0, on: true, tilt: 0, stun: 0, spin: 0, safe: 1.4, out: 0, chute: 0, leap: 0, slope: 0 });
+    for (const o of st.ob) if (o.x0 > X + 300) Object.assign(o, { x: o.x0, hit: 0, by: [0, 0], holes: [], air: 0, fly: 0, down: o.t === 'wall' && o.n < 8 || o.t === 'gate' ? 0 : 1 }); CH.SQ.forEach(([a], i) => { if (a > X && st.sqDone[i]) { st.sqDone[i] = 0; st.sqs--; st.van.k--; st.got -= 10; } }); for (const s of st.so) if (s.x > X + 300 && s.got) { s.got = 0; } st.got = this.count(st); st.cam = null; st.veil = 1; this.seat(st);
+  },
+  count(st) { return st.so.filter(s => s.got).length + st.ob.reduce((a, o) => a + (o.f || 0) * (o.t === 'wall' || o.t === 'wash' ? o.t === 'wall' ? o.holes.length : Math.min(1, o.by[0] + o.by[1]) : o.hit ? 1 : 0), 0) + st.sqs * 10; },
+
+  /* ---------- the leap, and the cinema ---------- */
+  leap(st, dt) {
+    const v = st.van; st.end += dt; const e = st.end; st.X += 520 * dt; v.x = st.X + 330 - Math.min(1, e / 1.25) * 230; v.y = CH.road(CH.LEAP) - 260 - v.up * 0.5; for (const h of st.P) { const u = Math.min(1, e / 1.25), s = u * u * (3 - 2 * u); h.on = false; h.x = st.X - 40 + (h.id ? 60 : -60) * (1 - s) + s * (h.id ? 60 : -40); h.y = CH.road(CH.LEAP) - 260 - s * 330 - Math.sin(u * 3.14) * 60; h.z += ((h.id ? 0.72 : 0.28) - h.z) * Math.min(1, dt * 4); h.slope += (-0.34 + s * 0.4 - h.slope) * Math.min(1, dt * 5); h.wh += dt * 30; h.vy = -200; h.tilt = 0; }
+    if (e > 1.2 && !st.boom) { st.boom = 0.01; v.k = 3; const [X, Y] = CH.at(v.x, 0.5, v.y - 60); Sfx.play('chCrunch'); Sfx.play('sfCrash'); FX.boom(X, Y, 2.4); FX.boom(X + 90, Y + 40, 1.6); FX.word('GOT YOU!', X, Y - 170, '#ffe27a', 70); this.bits(st, [['door', 3], ['bolt', 14], ['cloth', 9], ['card', 8], ['star', 14], ['cap', 3]], X, Y, 300, -560, 120); this.slow(st, 0.28, 0.8); hitStop(0.12); Cam.punch(0.12); fxShake(0.8); Lumen.flash('#fff2c8', 0.5); }
+    if (st.boom) { st.boom += dt; if (st.boom > 0.75) { st.veilCol = '#fff6dc'; st.veil = Math.min(1, st.veil + dt * 5); } if (st.boom > 1.05) { st.flow = 'show'; st.end = 0; st.bits = []; st.veil = 1; st.cam = null; G.slow = 1; st.slowT = 0; for (const h of st.P) Object.assign(h, { slope: 0, on: true, vy: 0, land: 0 }); FX.clear && FX.clear(); } }
+  },
+  show(st, dt) {
+    const e = st.end += dt, X = CH.SHOW, Y = 2400; for (const h of st.P) { const s = h.id ? 1 : -1, u = clamp((e - 1.5) / 0.75, 0, 1); h.sc = 0.42 + 0.98 * u; h.px = X + s * (60 + u * 190) + (1 - u) * 20; h.py = Y - 330 + u * u * 330 - Math.sin(u * 3.14) * 150; h.slope = u < 1 ? s * 0.12 - 0.2 + u * 0.3 : 0; if (e > 1.5) h.wh += dt * 26 * (1 - clamp((e - 2.25) / 0.7, 0, 1)); if (u >= 1 && !h.down) { h.down = 1; h.land = 1; Sfx.play('chLand'); Sfx.play('chSkid'); FX.smoke(h.px, h.py - 10, 9, 'rgba(255,244,224,0.8)', 26); fxShake(0.3); } h.land = Math.max(0, h.land - dt * 3); }
+    if (e > 1.5 && !st.rip) { st.rip = 0.01; Sfx.play('chRip'); Sfx.play('sfCrash'); Lumen.flash('#fff6dc', 0.5); FX.shards(X, Y - 330, 40, ['#fffaf0', '#e8dcc8', '#cfc0b0'], 700); this.bits(st, [['paper', 26]], X, Y - 320, 0, -300, 200); FX.word('WHAAAM!', X, Y - 560, '#ffe27a', 74); fxShake(0.7); this.slow(st, 0.45, 0.4); } if (st.rip) st.rip += dt;
+    if (e > 2.9 && this.say(st, 'caught')) { Sfx.play('sfWrap'); Sfx.play('vikingCheer'); FX.glint(X, Y - 190); confetti(X - 300, Y - 420, 70); confetti(X + 300, Y - 420, 70); FX.word('Best picture!', X, Y - 330, '#ffe27a', 54); } if (Math.random() < dt * 9 && e > 1.6) st.fl.push({ x: X + (Math.random() - 0.5) * 1300, y: Y + 60 + Math.random() * 120, t: 0 }); for (const f of st.fl) f.t += dt; st.fl = st.fl.filter(f => f.t < 0.3); if (e > 6.4) { G.players.forEach(p => { p.pendingAct = p.pendingJump = false; }); levelClear(); }
+  },
+
+  /* ---------- one tick ---------- */
+  step(dt) {
+    const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; if (st.veil > 0 && !st.cut && !(st.boom && st.flow === 'leap')) st.veil = Math.max(0, st.veil - dt * 2.6); for (const q of st.bits) { q.t += dt; q.vy += (q.g === undefined ? 1250 : q.g) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; if (q.y > q.fl && q.vy > 0) { q.y = q.fl; q.vy *= -0.4; q.vx *= 0.8; } } st.bits = st.bits.filter(q => q.t < q.end);
+    if (st.cut) { st.cut += dt; st.veilCol = '#120e18'; if (st.cut > 0.5) st.veil = Math.min(1, st.veil + dt * 5); if (st.cut > 0.95) this.rewind(st); this.film(st, dt); this.seat(st); return; }
+    if (st.flow === 'leap') this.leap(st, dt); else if (st.flow === 'show') { this.show(st, dt); if (G.mode !== 'play') return; } else {
+      st.v += (CH.v(st.X) * (st.X < CH.BURST ? 1 : 1) - st.v) * Math.min(1, dt * 1.6); st.X += st.v * dt; st.far = clamp(st.far - dt * 0.03, 0, 1.2); if ((st.eng -= dt) < 0) { st.eng = 0.22; Sfx.play('chEngine', 0.9 + st.v / 2400 + (st.P[0].on ? 0 : 0.25)); }
+      for (const h of st.P) this.car(st, h, dt); this.apart(st); this.drive(st, dt); this.sets(st, dt); for (const h of st.P) this.hits(st, h, dt); CH.CPS.forEach((x, i) => { if (i > st.cp && st.X > x) { st.cp = i; st.tries = 0; } }); if (st.far >= 1) this.cutTake(st, 'They got away!'); this.last(st);
+    }
+    this.places(st); this.film(st, dt); this.seat(st); for (const p of G.players) p.pendingAct = p.pendingJump = false;
+  },
+  // what moves by itself: cable cars, barrels, hooks; walls and lorries that the crew lets down behind the van
+  sets(st, dt) {
+    const X = st.X; for (const o of st.ob) {
+      if (o.x0 < X - 1300) continue; if (o.x0 > X + 2600) break; o.k += dt; if (o.hit) o.hit += dt; if (o.sq) o.sq += dt; if (o.fly) o.fly += dt; if (o.t === 'cable') o.x = o.x0 + (X - o.x0) * 0.4; if (o.t === 'barrel') o.x = o.x0 - (X - o.x0 + 200) * 0.3; if (o.t === 'hook') o.z = 0.5 + Math.sin(st.t * 1.5 + o.ph) * 0.36; if (o.air && o.air < 1) o.air = Math.min(1, o.air + dt * 2.2); if (o.down < 1 && (st.van.x > o.x0 + 170 || X > o.x0 - 760)) { if (!o.dn) { o.dn = 1; Sfx.play('sfSwing'); } o.down = Math.min(1, o.down + dt * 2.6); if (o.down === 1) { Sfx.play('chLand', 0.8); FX.dust(...CH.at(o.x, 0.9, CH.road(o.x)), 1, 6, 'rgba(255,240,214,0.7)'); } }
+    }
+    if (X > CH.BURST - 1300 && this.say(st, 'faster')) { Sfx.play('chHorn'); FX.word('FASTER!', X + 420, 1500 - 330, '#ffe27a', 54); } if (X > CH.BURST && !st.burst) { st.burst = 0.01; Sfx.play('sfSnap'); fxShake(0.4); FX.word('SNAP!', X, 1500 - 190, '#ffffff', 40); for (const x of [-60, 60]) FX.smoke(...CH.at(X + x, 0.5, 1500), 9, 'rgba(230,230,240,0.8)', 26); } if (st.burst) st.burst += dt;
+  },
+  // the last ramp: both of them have to jump
+  last(st) {
+    const on = st.X > 72640; if (!on) return; for (const h of st.P) if (!h.on && h.vy < -200 && h.x > 72500) h.leap = 1; if (st.X > 72950 && this.say(st, 'last' + G.falls)) this.slow(st, 0.5, 0.9);
+    if (st.X > CH.LEAP - 60) { if (st.P[0].leap && st.P[1].leap && !st.P[0].out && !st.P[1].out) { st.flow = 'leap'; st.end = 0; st.boom = 0; Sfx.play('sfSwing'); FX.word('TOGETHER!', ...CH.at(st.X, 0.3, CH.road(CH.LEAP) - 520), '#ffffff', 48); this.slow(st, 0.6, 0.5); } else this.cutTake(st, 'Jump together!'); }
+  },
+  places(st) {
+    const k = st.flow === 'show' ? 5 : CH.part(st.X + 180), L = ['stage', 'hill', 'dock', 'shop', 'roof', 'show'][k]; if (st.look !== L) { st.look = L; st.part = k; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0, sunOff: k === 0 || k === 3 || k === 5 }, FILM.LIGHT[L])); }
+  },
+  film(st, dt) {
+    const f = Cam.cfg; let z, cx, cy; if (st.flow === 'show') { const e = clamp((st.end - 1.3) / 1.4, 0, 1), s = e * e * (3 - 2 * e); z = 0.68 - s * 0.02; cx = CH.SHOW; cy = 2400 - 270; } else if (st.flow === 'leap') { z = 0.8; cx = st.X + 130; cy = CH.road(CH.LEAP) - 430 - Math.min(1, st.end) * 130; } else { const hi = Math.min(st.P[0].out ? 9e9 : st.P[0].y - CH.road(st.P[0].x), st.P[1].out ? 9e9 : st.P[1].y - CH.road(st.P[1].x), 0); z = st.sq ? 0.86 : 0.78; cx = st.X + (st.sq ? 110 : 205); cy = (CH.road(st.X + 60) + CH.road(st.X + 420)) / 2 - 62 + clamp(hi + 60, -260, 0) * 0.42 - (st.mag > 1 ? 70 : 0); }
+    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z, X: st.X }; else { const dX = st.flow === 'show' ? 0 : st.X - C.X; C.x += dX + (cx - C.x - dX) * Math.min(1, dt * 3); C.y += (cy - C.y) * Math.min(1, dt * 4.4); C.z += (z - C.z) * Math.min(1, dt * 1.7); C.X = st.X; } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place();
+  },
+
+  // what one of them should do now: the prompts and the computer read it
+  plan(st, id) {
+    const h = st.P[id], q = st.P[1 - id], out = { z: h.z, hop: false, tilt: false, x: 0, press: 0, near: null }; if (st.flow !== 'drive' || h.out) return out; const v = st.v + h.rel, first = h.z < q.z || h.z === q.z && id === 0;
+    if (st.sq) { const s = first ? -1 : 1, on = Math.abs(h.z - st.van.z) < 0.35; out.z = st.van.z + s * 0.34; out.x = clamp((st.van.x - h.x) / 60, -1, 1); if (on && Math.abs(st.van.x - h.x) < 180) out.press = -s; return out; }
+    if (st.X > 72640) { out.hop = h.x > 72990; out.z = first ? 0.27 : 0.73; return out; }
+    for (const [a] of CH.GAPS) if (h.x < a && a - h.x < 78 && h.on) { out.hop = true; return out; }
+    // every place on the road gets marks: bad for what is real there, good for what may be broken
+    let best = -1e9; const L = st.ob.filter(o => !o.hit && !o.by[id] && o.x > h.x - 60 - o.l / 2 && o.x < h.x + 1150 && o.x0 < h.x + 1500);
+    for (let i = 0; i <= 14; i++) {
+      const z = 0.08 + i * 0.06; let m = -Math.abs(z - h.z) * 1.4; if (Math.abs(q.x - h.x) < 330 && !q.out) { const d = Math.abs(z - q.z); if (d < 0.32) m -= (0.32 - d) * 9; if ((z < q.z) !== first) m -= 1.2; }
+      for (const o of L) { const d = o.x - h.x - 88 - o.l / 2, w = Math.abs(o.z - z), t = Math.max(0, d / v), k = 1 / (0.5 + t); if (o.t === 'gate') { const g = o.g[first ? 0 : 1] === undefined ? o.g[0] : o.g[first ? 0 : 1]; if (d < 900) m -= Math.abs(z - g) * 40 * k; } else if (o.r) { const oz = o.t === 'hook' ? 0.5 + Math.sin((st.t + t) * 1.5 + o.ph) * 0.36 : o.z, e = Math.abs(oz - z); if (o.t !== 'posts' && e < o.w + 0.17) m -= (o.h < 70 ? 3 : 14) * k * (1 - 0.3 * e / (o.w + 0.17)); } else if (o.f && w < o.w + 0.06 && o.w < 0.5) m += 1.1 * o.f * k * (Math.abs(q.z - o.z) < Math.abs(h.z - o.z) && Math.abs(q.x - h.x) < 300 ? 0.4 : 1); else if (o.t === 'bed' && w < 0.12) m += 1.4 * k; }
+      if (m > best) { best = m; out.z = z; }
+    }
+    for (const o of L) { const d = o.x - h.x - 88 - o.l / 2; if (!o.r) continue; if (o.t === 'gate') { if (d < 470 && d > -o.l - 200) out.tilt = true; if (!out.near && d < 700) out.near = o; continue; } if (Math.abs(o.z - h.z) < o.w + 0.13 && d > -20 && d < v * 0.2 && o.h < 80) { out.hop = true; } if (!out.near && d < 640 && d > 0 && (o.t === 'posts' || Math.abs(o.z - h.z) < o.w + 0.12)) out.near = o; }
+    return out;
+  },
+};
+
+/* ---------- the drawing ---------- */
+Object.assign(MODES.takeone, {
+  backdrop() {
+    const st = G.mst; if (st.flow === 'show') { ctx.fillStyle = '#1a0c1c'; ctx.fillRect(Cam.x - 40, Cam.y - 40, W / Cam.z + 80, H / Cam.z + 80); return true; }
+    const was = Cam.y, X = st.X, k = X < 24500 ? 'w36hill' : X < 48000 ? 'w36dock' : 'w36roof', y = CH.road(X); Cam.y = Cam.mapH() - H / Cam.z - (k === 'w36hill' ? clamp((2400 - y) * 0.16 + 26, 0, 240) : k === 'w36dock' ? 40 : 110 + (st.flow === 'leap' ? 60 : 0)); Backdrop.draw(k); Cam.y = was; return true;
+  },
+  draw() {
+    const st = G.mst, t = G.clock, V = Cam.view(); ctx.lineCap = ctx.lineJoin = 'round'; if (st.flow === 'show') return this.paintShow(st, t, V);
+    this.behind(st, t, V); this.paintRoad(st, t, V); Lumen.mark(); this.things(st, t, V); this.front(st, t, V); for (const q of st.bits) this.bit(q);
+  },
+  see: (V, a, b) => b > V.x && a < V.x + V.w,
+
+  /* ----- what stands along the far side ----- */
+  behind(st, t, V) {
+    const c = ctx, L = V.x - 40, R = V.x + V.w + 40, rd = CH.road, see = (a, b) => b > L && a < R, S0 = Math.min(st.X, CH.BURST);
+    if (L < 24400 && R > CH.WALL) {   // the hill town: a row of painted houses, here and there a gap with the props holding them up
+      for (let i = Math.max(0, Math.floor((L - 7400) / 262) - 1); i < 63; i++) { const x = 7420 + i * 262; if (x > R + 200) break; const y = rd(x) - 8, m = (i * 5 + 2) % 9; if (m === 4 || m === 8) { FILM.put('tree' + (i & 1), x - 40, y + 8, { s: 1.15 }); if (m === 4) { FILM.put('op', x + 60, y + 12, { s: 1.2, flip: true }); FILM.put('boom', x + 20, y + 12, { s: 1.2 }); } else { FILM.put('tree' + (1 - (i & 1)), x + 66, y + 6, { s: 0.95 }); FILM.put('fan' + i % 8 + (Math.sin(t * 8 + i) > 0 ? 'a' : 'b'), x + 6, y - 6, { s: 1.5 }); } } else FILM.put('lady' + (i * 7 + 1) % 6, x, y); }
+      c.strokeStyle = 'rgba(40,40,60,0.55)'; c.lineWidth = 2.6; for (const h of [310, 326]) { c.beginPath(); for (let x = Math.max(CH.WALL + 60, L); x < Math.min(R, 23600); x += 60) c.lineTo(x, rd(x) - h + Math.abs(Math.sin(x / 1100 * 3.14)) * 26); c.stroke(); }
+      for (let x = Math.ceil((L - 100) / 1100) * 1100; x < R; x += 1100) if (x > 7400 && x < 23400) FILM.put('lampp', x + 131, rd(x + 131) + 2, { s: 1.25 });
+    }
+    if (R > 24600 && L < 42600) {   // the harbour: water behind the quay, a liner, sheds, cranes, towers of boxes
+      const y = 2400; c.fillStyle = TAG.lg(c, 0, y - 150, 0, y + 20, '#e8a884', '#5a7a9c'); c.fillRect(Math.max(L, 24600), y - 128, Math.min(R, 42400) - Math.max(L, 24600), 160); c.strokeStyle = 'rgba(255,236,200,0.55)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 40; i++) { const x = Math.floor(L / 90) * 90 + i * 47, Y = y - 112 + (i * 37) % 96; if (x < 24600) continue; c.moveTo(x, Y); c.lineTo(x + 26 + (i * 13) % 30, Y); } c.stroke();
+      const Q = [['shed0', 25620], ['dcrane', 26330], ['shed1', 26990], ['liner', 28560], ['dcrane', 29980], ['stack', 30560], ['dcrane', 31040], ['tug', 31560], ['shed0', 32230], ['stack', 32860], ['liner', 34130], ['shed1', 35260], ['dcrane', 35900], ['stack', 36420], ['tug', 37040], ['shed0', 37780], ['stack', 38480], ['shed1', 41720]];
+      for (const [k, x] of Q) { if (!see(x - 660, x + 660)) continue; if (k === 'stack') { for (let j = 0; j < 7; j++) FILM.box(x - 190 + (j % 3) * 134 + (j > 2 ? 40 : 0), y - 16 - (j / 3 | 0) * 84, 128, 0.26, 82, { col: ['#c8644a', '#3f8f86', '#d8923a', '#6a78a8', '#b85a78'][(j * 3 + x) % 5], rib: 16, stripe: false, word: j % 3 === 1 ? 'GIGANTIC' : '' }); } else FILM.put(k, x, y + (k === 'liner' ? -36 : k === 'tug' ? -30 + Math.sin(t * 1.6) * 4 : -8), { s: k === 'dcrane' ? 1.1 : k === 'liner' ? 1 : 1.12 }); }
+      // the bridge: towers, the river, a ship that goes under it at the wrong moment
+      if (see(39500, 41300)) { c.fillStyle = TAG.lg(c, 0, y - 60, 0, y + 420, '#7a9ab4', '#24406a'); c.fillRect(39780, y - 60, 1060, 700); c.strokeStyle = 'rgba(255,240,214,0.5)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 26; i++) { const X = 39790 + (i * 173) % 1000, Y = y - 40 + (i * 61) % 420; c.moveTo(X, Y); c.lineTo(X + 44, Y); } c.stroke(); const s = clamp((st.X - 39300) / 1400, 0, 1); FILM.put('tug', 40100 + s * 330, y + 90 + Math.sin(t * 2) * 5, { s: 1.5 }); for (let i = 0; i < 6; i++) { const u = (t * 0.7 + i / 6) % 1; c.globalAlpha = 0.6 * (1 - u); c.drawImage(softPuff('rgba(240,232,240,0.9)'), 40090 + s * 330 - 60 - u * 90, y - 260 - u * 190, 120 + u * 90, 120 + u * 90); } c.globalAlpha = 1; for (const x of [39760, 40860]) { TAG.B(c, x - 70, y - 430, 140, 900, TAG.lg(c, x - 70, 0, x + 70, 0, '#c8a08a', '#f0d0b0', '#9a7068'), '#3a2030', 6, 4); for (let q = 0; q < 6; q++) TAG.B(c, x - 22, y - 390 + q * 70, 44, 40, '#ffe2a0', '#3a2030', 22, 3); TAG.P(c, [x - 84, y - 430, x, y - 520, x + 84, y - 430], '#5a7a8a', '#3a2030', 4); for (const s of [-1, 1]) { const on = Math.sin(t * 7) * s > 0; c.fillStyle = on ? '#ff5a3a' : '#6a2a2a'; circle(x + s * 40, y - 452, 11); c.fill(); if (on) Lumen.lamp(x + s * 40, y - 452, 110, '#ff6a4a', 0.8); } } }
+    }
+    if (R > 54700) {   // the roofs: what stands on their far edge
+      const Q = [['neon0', 55120], ['stairhut', 56320], ['wtank', 56840], ['neon1', 57820], ['pigeonry', 58300], ['neon2', 59060], ['wtank', 59640], ['stairhut', 60520], ['neon3', 61180], ['pigeonry', 62020], ['neon0', 62420], ['neon2', 63520], ['wtank', 64180], ['neon1', 65780], ['stairhut', 66460], ['neon3', 67200], ['neon2', 68080], ['wtank', 68780], ['neon0', 69900], ['pigeonry', 70560], ['neon1', 71020], ['stairhut', 71900], ['neon3', 72500]];
+      for (const [k, x] of Q) if (see(x - 220, x + 220)) { FILM.put(k, x, rd(x) - 6, { s: 1.1 }); if (k.startsWith('neon')) Lumen.lamp(x, rd(x) - 210, 300, ['#ff8a6a', '#6ae0d0', '#ffd46a', '#ff9ac8'][+k[4]], 0.6 + (Math.sin(t * 17 + x) > 0.93 ? -0.4 : 0)); else if (k === 'stairhut') Lumen.lamp(x + 52, rd(x) - 70, 130, '#ffcf7a', 0.7); }
+      if (see(CH.LEAP - 100, CH.LEAP + 1400)) { const x = CH.LEAP + 760, y = rd(CH.LEAP) + 260; TAG.B(c, x - 420, y - 250, 840, 1100, '#5a2c4a', '#1c1430', 6, 5); c.fillStyle = '#7a3c5a'; c.beginPath(); c.ellipse(x, y - 240, 420, 190, 0, Math.PI, 6.284); c.fill(); c.strokeStyle = '#1c1430'; c.lineWidth = 5; c.stroke(); FILM.word(c, 'THE GRAND', x, y - 130, 78, '#fff2c8', '#ff7a5a', 12); for (let i = 0; i < 22; i++) { const q = -400 + i * 38, on = (i + (t * 6 | 0)) % 3; c.fillStyle = on ? '#ffd98a' : '#8a5a3a'; circle(x + q, y - 60, 8); c.fill(); } Lumen.lamp(x, y - 150, 480, '#ff9a7a', 0.7); }
+    }
+    this.inside(st, t, V, S0);
+  },
+  // rooms along the way: the studio, the tunnel, the store
+  inside(st, t, V, S0) {
+    const c = ctx, L = V.x - 40, R = V.x + V.w + 40, T = V.y - 40, rd = CH.road;
+    if (L < CH.WALL) {
+      const y = 1500, x1 = Math.min(R, CH.WALL); c.fillStyle = TAG.lg(c, 0, y - 700, 0, y, '#2c2236', '#4a3a4e'); c.fillRect(L, T, x1 - L, y - T); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 4; c.beginPath(); for (let x = Math.floor(L / 120) * 120; x < x1; x += 120) { const X = st.burst ? x : x + S0 % 120; c.moveTo(X, T); c.lineTo(X, y); } c.stroke();
+      // the painted street rolls by between two drums; the crew stays where it is
+      const a = S0 - 640, b = S0 + 1040; if (b > L) { c.save(); c.beginPath(); c.moveTo(a, y - 566); c.lineTo(b, y - 566); c.lineTo(b, y - 8); c.lineTo(a, y - 8); c.clip(); const sp = this.cloth(), off = (st.burst ? CH.BURST : st.X) * 0.8 % 1600; for (let i = -1; i < 3; i++) blitSprite(sp, a - off + i * 1600, y - 566); c.restore(); for (const x of [a, b]) { FILM.put('drum', x, y - 2); c.strokeStyle = 'rgba(40,20,10,0.5)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 4; i++) { const q = -20 + ((st.X * 0.8 * (st.burst ? 0 : 1) / 12 + i * 12) % 40); c.moveTo(x + q, y - 560); c.lineTo(x + q, y - 20); } c.stroke(); } for (let i = -1; i < 3; i++) FILM.put('rig', a + 260 + i * 640, y - 716, {}); for (const [x, f] of [[a + 160, 1], [a + 820, 0], [a + 1430, 1]]) Lumen.lamp(x, y - 560, 420, '#fff0cc', 0.75); for (const s of [0, 1, 2]) FILM.beam(a + 300 + s * 520, y - 600, 1.25 + s * 0.3, 760, '#fff2d0', 0.16, 0.1); }
+      if (R > CH.WALL - 60) { c.fillStyle = TAG.lg(c, CH.WALL - 26, 0, CH.WALL + 26, 0, '#6a4a3a', '#c89a70'); c.strokeStyle = '#2a1a18'; c.lineWidth = 4; c.beginPath(); c.rect(CH.WALL - 66, T, 26, y - T); c.fill(); c.stroke(); }
+    }
+    const [t0, t1] = CH.TUN; if (R > t0 && L < t1) { const x0 = Math.max(L, t0), x1 = Math.min(R, t1), y = 2400; c.fillStyle = TAG.lg(c, 0, y - 600, 0, y, '#3a2a3a', '#7a5048'); c.fillRect(x0, T, x1 - x0, y - T + 6); c.save(); c.beginPath(); c.rect(x0, T, x1 - x0, y - T + 6); c.clip(); for (let r = 0; r < 30; r++) for (let k = Math.floor(x0 / 64) - 1; k * 64 < x1; k++) { if ((k * 7 + r * 5) % 4) continue; c.fillStyle = (k + r) & 1 ? 'rgba(255,210,170,0.1)' : 'rgba(20,6,20,0.16)'; c.fillRect(k * 64 + (r & 1) * 32, y - 26 - r * 24, 60, 20); } for (let x = Math.floor(x0 / 320) * 320; x < x1; x += 320) { TAG.B(c, x - 24, T - 9, 48, y - T + 9, '#8a5c50', '#2c1822', 0, 4); c.strokeStyle = '#2c1822'; c.lineWidth = 5; TAG.E(c, x + 160, y - 330, 22, 14, '#fff2c8', '#2c1822', 4); Lumen.lamp(x + 160, y - 320, 320, '#ffd08a', 0.95); FILM.beam(x + 160, y - 318, 1.571, 340, '#ffd08a', 0.5, 0.16); } FILM.word(c, 'HARBOUR  ▶', (t0 + t1) / 2, y - 190, 64, 'rgba(255,240,214,0.75)'); c.restore(); for (const x of [t0, t1]) TAG.B(c, x - 34, T - 9, 68, y - T + 9, TAG.lg(c, x - 34, 0, x + 34, 0, '#b8806a', '#e8b898', '#8a5a50'), '#2c1822', 0, 5); }
+    const [s0, s1] = CH.SHOP; if (R > s0 && L < s1) {
+      c.save(); c.beginPath(); c.rect(Math.max(L, s0), T, Math.min(R, s1) - Math.max(L, s0), 4000); c.clip(); c.fillStyle = '#e8d4c0'; c.fillRect(L, T, R - L, 3000 - T); const O = [[42300, 0], [43200, 1], [44100, 2], [45000, 4], [45900, 2], [46900, 3], [47800, 4], [48700, 3], [49600, 4], [51350, 5], [52250, 0], [53150, 2], [54050, 1]];
+      for (const [x, k] of O) if (x + 900 > L && x < R) { const y = rd(clamp(x + 450, 42300, 54690)); FILM.put('dept' + k, x, y - 6); for (const q of [160, 740]) Lumen.lamp(x + q, y - 412, 230, '#ffe9b0', 0.6); if (y - 540 > T) { TAG.B(c, x, y - 590, 900, 52, '#c8a890', '#4a2c34', 0, 3); FILM.put('dept' + (k + 3) % 6, x, y - 590); } }
+      for (const [a, b] of [[46200, 47100], [50600, 51500]]) if (b > L && a < R) { c.beginPath(); c.moveTo(a, rd(a) - 4); c.lineTo(b, rd(b) - 4); c.lineTo(b, rd(b) - 640); c.lineTo(a, rd(a) - 560); c.closePath(); c.fillStyle = TAG.lg(c, a, 0, b, 0, '#f0dcc8', '#fff4e4', '#e8d0bc'); c.fill(); for (let i = 0; i < 6; i++) { const X = a + 90 + i * 145, Y = rd(X) - 250; TAG.B(c, X - 44, Y - 62, 88, 124, ['#e88aa8', '#8ac0b0', '#e8b06a'][i % 3], '#4a2c34', 6, 4); FILM.word(c, ['SALE', '−50%', 'WOW'][i % 3], X, Y + 12, 34, '#fffaf0'); } c.strokeStyle = '#4a2c34'; for (const [w, q] of [[26, '#4a2c34'], [18, '#3a3644'], [5, '#8a92a4']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.moveTo(a - 20, rd(a) - 84); c.lineTo(b + 20, rd(b) - 84); c.stroke(); } c.fillStyle = 'rgba(200,236,246,0.5)'; c.beginPath(); c.moveTo(a, rd(a) - 72); c.lineTo(b, rd(b) - 72); c.lineTo(b, rd(b) - 6); c.lineTo(a, rd(a) - 6); c.fill(); for (let i = 0; i < 5; i++) { const X = a + ((t * 60 + i * 190) % 900), q = 'ab'[(t * 6 + i | 0) & 1]; FILM.put('fan' + (i * 3) % 8 + q, X, rd(X) - 46, { s: 1.4 }); } }
+      c.restore(); for (const x of [s0, s1]) if (x > L && x < R) TAG.B(c, x - 70, T, 30, rd(x) - T, TAG.lg(c, x - 70, 0, x - 40, 0, '#c8a890', '#fff0dc'), '#4a2c34', 0, 4);
+    }
+  },
+  // the rolling street of act one: a good painter with a big brush
+  cloth() {
+    return artSprite('fi-chcloth', 1600, 560, 0, 0, c => {
+      const S = TAG, R = Brush.rng(8); c.fillStyle = S.lg(c, 0, 0, 0, 560, '#5ab4e4', '#bfe6ee', '#fff0c8'); c.fillRect(0, 0, 1600, 560); for (let i = 0; i < 60; i++) { c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = R(8, 22); c.beginPath(); const y = R(0, 300), x = R(-100, 1500); c.moveTo(x, y); c.quadraticCurveTo(x + 90, y + R(-12, 12), x + R(140, 300), y); c.stroke(); } S.E(c, 330, 96, 46, 46, '#fff2a0', '#f0b83a', 5); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; S.L(c, [330 + Math.cos(a) * 60, 96 + Math.sin(a) * 60, 330 + Math.cos(a) * 82, 96 + Math.sin(a) * 82], '#f0b83a', 6); }
+      for (const [x, y, s] of [[700, 90, 1], [1190, 140, 1.3], [120, 170, 0.8], [1500, 70, 0.7]]) for (const [a, b, r] of [[0, 0, 34], [38, -12, 42], [80, 0, 32], [40, 12, 40]]) S.E(c, x + a * s, y + b * s, r * s, r * s * 0.7, '#fffdf6'); S.pt(c, 'M0 400 Q200 270 420 380 Q640 240 860 370 Q1100 260 1300 380 Q1480 320 1600 400 L1600 560 L0 560Z', '#8ac08a', '#5a9a6a', 4);
+      for (let i = 0; i < 10; i++) { const x = i * 160 + 10, h = 170 + (i * 67) % 120, col = ['#f0907a', '#f4d07a', '#8ac8c0', '#e8a8c0', '#a8a0d8'][i % 5], e = '#5a3a44'; S.B(c, x, 560 - h, 132, h, col, e, 0, 5); S.P(c, [x - 8, 560 - h, x + 66, 506 - h, x + 140, 560 - h], ['#a8483a', '#4a7a84', '#7a4a6a'][i % 3], e, 5); for (let q = 0; q < 2; q++) for (let k = 0; k < Math.floor((h - 70) / 56); k++) { S.B(c, x + 22 + q * 54, 584 - h + k * 56, 34, 34, '#fff2b8', e, 0, 4); S.L(c, [x + 39 + q * 54, 584 - h + k * 56, x + 39 + q * 54, 618 - h + k * 56], e, 3); } S.B(c, x + 50, 504, 34, 56, '#7a4a34', e, 0, 4); } S.L(c, [2, 0, 2, 560], 'rgba(90,60,40,0.4)', 4);
+    }, 0.9);
+  },
+
+  /* ----- the road ----- */
+  paintRoad(st, t, V) {
+    const c = ctx, L = Math.floor((V.x - 60) / 40) * 40, R = V.x + V.w + 60, B = V.y + V.h + 30, rd = CH.road, P = CH.part;
+    const seg = (a, b, fill, edge, kind) => {
+      a = Math.max(a, L); b = Math.min(b, R); if (b <= a) return; const xs = [a]; for (let x = Math.ceil((a + 1) / 40) * 40; x < b; x += 40) xs.push(x); xs.push(b); const band = (o0, o1, sk) => { c.beginPath(); for (const x of xs) c.lineTo(x + sk[0], rd(x) + o0); for (let i = xs.length - 1; i >= 0; i--) c.lineTo(xs[i] + sk[1], rd(xs[i]) + o1); c.closePath(); };
+      if (kind === 'roof') { const y = rd((a + b) / 2), X0 = a, X1 = b; c.fillStyle = TAG.lg(c, 0, y + 170, 0, B, '#6a3a52', '#2c1c40'); c.beginPath(); c.rect(X0 + 40, y + 160, X1 - X0, B - y); c.fill(); return; }
+      if (kind !== 'quay') { band(160, 320, [46, 46]); c.fillStyle = edge[0]; c.fill(); band(320, 700, [46, 46]); c.fillStyle = edge[1]; c.fill(); }
+      band(-12, 172, [-46, 46]); const y = rd((a + b) / 2), g = c.createLinearGradient(0, y - 40, 0, y + 200); g.addColorStop(0, fill[0]); g.addColorStop(1, fill[1]); c.fillStyle = g; c.fill(); for (const [o, sk, w, q] of [[-12, -46, 7, edge[2]], [172, 46, 9, edge[2]]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); for (const x of xs) c.lineTo(x + sk, rd(x) + o); c.stroke(); }
+    };
+    const dash = (z, a, b, len, gap, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let x = Math.floor(L / (len + gap)) * (len + gap); x < R; x += len + gap) if (x > a && x + len < b && !CH.gap(x) && !CH.gap(x + len)) { c.moveTo(...CH.at(x, z, rd(x))); c.lineTo(...CH.at(x + len, z, rd(x + len))); } c.stroke(); };
+    // the studio: a road on rollers
+    if (L < CH.WALL) { const y = 1500; c.fillStyle = TAG.lg(c, 0, y + 150, 0, B, '#6a4a3e', '#2c1c24'); c.fillRect(L, y - 14, Math.min(R, CH.WALL - 40) - L + 90, B - y + 20); const S0 = Math.min(st.X, CH.BURST); c.strokeStyle = 'rgba(20,8,14,0.4)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(L, y + 200 + i * 44); c.lineTo(Math.min(R, CH.WALL), y + 200 + i * 44); } c.stroke(); seg(L, CH.WALL - 40, ['#7a7480', '#5c5666'], ['rgba(0,0,0,0)', 'rgba(0,0,0,0)', '#3a3240']); for (let x = S0 - 700 + ((st.X * -1) % 60 + 60) % 60; x < S0 + 1080; x += 60) { const X = x; if (X < L || X > R || X > CH.WALL - 80) continue; TAG.E(c, X + 46, y + 184, 13, 13, '#c8ced8', '#2a2632', 3); const a = st.burst ? 0 : st.X / 13; TAG.L(c, [X + 46 - Math.cos(a) * 9, y + 184 - Math.sin(a) * 9, X + 46 + Math.cos(a) * 9, y + 184 + Math.sin(a) * 9], '#5a6278', 3); } FILM.stripes(c, S0 - 700, y + 198, 1780, 12, '#2a2632', '#ffd447', 14); }
+    seg(CH.WALL - 60, 24500, ['#7c7a8e', '#625e76'], ['#d8c8c0', '#8a9a6a', '#f4ead8']); seg(24480, 40080, ['#a89a94', '#8a7a80'], ['#7a6470', '#5a4a60', '#e8d8b8']); seg(40540, 42300, ['#a89a94', '#8a7a80'], ['#7a6470', '#5a4a60', '#e8d8b8']); seg(42290, 54700, ['#fff2e0', '#ecd4c0'], ['#c8987c', '#8a5a5a', '#c8644a']);
+    // hopscotch of tiles in the store, planks on the quay
+    if (R > 42300 && L < 54700) { for (let x = Math.floor(L / 100) * 100; x < R; x += 100) { if (x < 42300 || x > 54620) continue; for (let k = 0; k < 3; k++) if (((x / 100) + k) & 1) { c.beginPath(); for (const [a, z] of [[0, k / 3], [100, k / 3], [100, (k + 1) / 3], [0, (k + 1) / 3]]) c.lineTo(...CH.at(x + a, z, rd(x + a))); c.closePath(); c.fillStyle = x > 51500 ? 'rgba(74,90,152,0.24)' : x > 47100 ? 'rgba(90,138,58,0.24)' : 'rgba(200,100,74,0.26)'; c.fill(); } } }
+    if (R > 24600 && L < 42300) { c.strokeStyle = 'rgba(70,40,60,0.2)'; c.lineWidth = 3; c.beginPath(); for (let x = Math.floor(L / 80) * 80; x < Math.min(R, 42300); x += 80) if (x > 24600 && !CH.gap(x)) { c.moveTo(...CH.at(x, -0.06, rd(x))); c.lineTo(...CH.at(x, 1.1, rd(x))); } c.stroke(); for (const z of [0.44, 0.56]) { c.strokeStyle = 'rgba(80,60,80,0.55)'; c.lineWidth = 5; c.beginPath(); for (let x = Math.max(L, 24600); x < Math.min(R, 39200); x += 40) c.lineTo(...CH.at(x, z, rd(x))); c.stroke(); } }
+    dash(0.5, 1, CH.WALL - 60, 70, 60, 'rgba(255,240,200,0.8)', 8); dash(0.5, CH.WALL, 23600, 90, 80, 'rgba(255,236,190,0.75)', 8); dash(0.34, CH.WALL, 23600, 4000, 0, '#0000', 1); for (const z of [0.455, 0.545]) { c.strokeStyle = 'rgba(40,36,56,0.55)'; c.lineWidth = 4; c.beginPath(); for (let x = Math.max(L, 9200); x < Math.min(R, 19000); x += 40) c.lineTo(...CH.at(x, z, rd(x))); c.stroke(); }
+    // the two halves of the bridge, up in the air
+    if (R > 39200 && L < 41400) for (const [a, b, s] of [[39300, 40080, 1], [40540, 41300, -1]]) { const E = s > 0 ? b : a; c.beginPath(); c.moveTo(a + 46, rd(a) + 170); c.lineTo(b + 46, rd(b) + 170); c.lineTo(b + 46, rd(b) + 206); c.lineTo(a + 46, rd(a) + 226); c.closePath(); c.fillStyle = '#b8503c'; c.fill(); c.strokeStyle = '#3a1820'; c.lineWidth = 5; c.stroke(); for (let i = 0; i < 9; i++) { const x = a + i * 86; TAG.L(c, [x + 46, rd(x) + 172, x + 89, rd(x + 43) + 212], '#8a3428', 5); } c.save(); c.translate(E - 46, rd(E) - 12); c.transform(92 / 100, 184 / 100, 0, 1, 0, 0); FILM.stripes(c, s > 0 ? -5 : -5, -5, 110, 22, '#e0402c', '#fff6e8', 14); c.restore(); }
+    // the roofs
+    for (let i = 0; i < CH.ROOFS.length; i++) this.roof(st, t, V, i, B); for (const r of CH.RAMPS) if (r[2] > L && r[0] < R) this.ramp(st, r);
+  },
+  roof(st, t, V, i, B) {
+    const [a, b, y] = CH.ROOFS[i], c = ctx; if (b < V.x - 100 || a > V.x + V.w + 100) return; const col = ['#8a4a52', '#5a5484', '#7a5a4a', '#6a4470', '#8a5048', '#4a5a7c', '#84505a'][i], e = '#1c1430', x0 = a + 46, w = b - a, y1 = y + 172; c.fillStyle = TAG.lg(c, 0, y1, 0, y1 + 520, col, tMix(col, '#1a1238', 0.72)); c.fillRect(x0, y1, w, B - y1 + 20); c.strokeStyle = e; c.lineWidth = 5; c.strokeRect(x0, y1, w, B - y1 + 40);
+    // its left wall, on the slant
+    c.beginPath(); c.moveTo(a - 46, y - 12); c.lineTo(x0, y1); c.lineTo(x0, B + 20); c.lineTo(a - 46, B + 20); c.closePath(); c.fillStyle = tMix(col, '#140c2c', 0.62); c.fill(); c.stroke();
+    c.save(); c.beginPath(); c.rect(x0, y1, w, B - y1 + 20); c.clip(); for (let r = 0; r < 14; r++) for (let k = Math.floor((V.x - x0) / 58) - 1; k * 58 + x0 < V.x + V.w; k++) if ((k * 7 + r * 5 + i) % 5 === 0) { c.fillStyle = (k + r) & 1 ? 'rgba(255,210,180,0.1)' : 'rgba(10,0,20,0.16)'; c.fillRect(x0 + k * 58 + (r & 1) * 28, y1 + 34 + r * 20, 52, 16); }
+    for (let k = Math.max(0, Math.floor((V.x - x0) / 120) - 1); k * 120 + 60 < w; k++) { const X = x0 + 36 + k * 120; if (X > V.x + V.w) break; for (let r = 0; r < 2; r++) { const Y = y1 + 58 + r * 130, lit = (k * 5 + r * 3 + i) % 4 === 0; TAG.B(c, X - 6, Y - 6, 62, 92, '#d8b8b0', e, 3, 3); TAG.B(c, X, Y, 50, 80, lit ? TAG.lg(c, 0, Y, 0, Y + 80, '#ffe9a6', '#ffa850') : '#2c2850', e, 1, 3); if (lit && (k + r) % 3 === 0) { c.save(); c.beginPath(); c.rect(X, Y, 50, 80); c.clip(); c.translate(X + 25, Y + 72); c.scale(1.3, 1.3); FILM.bust(c, TAG, (k * 3 + i) % 8, { mood: 'wow' }); c.restore(); } TAG.L(c, [X + 25, Y, X + 25, Y + 80], e, 3); } } c.restore();
+    // the top of it, and a ledge
+    c.beginPath(); c.moveTo(a - 46, y - 12); c.lineTo(b - 46, y - 12); c.lineTo(b + 46, y1); c.lineTo(x0, y1); c.closePath(); c.fillStyle = TAG.lg(c, 0, y - 12, 0, y1, '#6a6088', '#524a72'); c.fill(); c.strokeStyle = 'rgba(20,12,44,0.35)'; c.lineWidth = 3; c.beginPath(); for (let x = Math.max(a + 150, Math.floor(V.x / 150) * 150); x < Math.min(b, V.x + V.w + 100); x += 150) { c.moveTo(x - 46, y - 10); c.lineTo(x + 46, y1); } c.stroke();
+    for (const [X0, Y0, X1, Y1, h] of [[a - 46, y - 12, b - 46, y - 12, 14], [x0, y1, b + 46, y1, 24]]) TAG.B(c, X0 - 6, Y0 - h / 2, X1 - X0 + 12, h, TAG.lg(c, 0, Y0 - h, 0, Y0 + h, '#f0d0c0', '#a8788a'), e, 3, 4); FILM.stripes(c, x0 + 4, y1 - 9, 70, 18); FILM.stripes(c, b - 28, y1 - 9, 70, 18); void t;
+  },
+  ramp(st, [a, b, d, h, z0, z1, k]) {
+    const c = ctx, rd = CH.road, q0 = Math.max(0, z0), q1 = Math.min(1, z1), A = CH.at(a, q0, rd(a)), A1 = CH.at(a, q1, rd(a)), T0 = CH.at(b, q0, rd(b) - h), T1 = CH.at(b, q1, rd(b) - h), D0 = CH.at(d, q0, rd(d) - h), D1 = CH.at(d, q1, rd(d) - h), poly = (p, f) => { c.beginPath(); for (const q of p) c.lineTo(q[0], q[1]); c.closePath(); c.fillStyle = f; c.fill(); c.strokeStyle = '#2a1c1c'; c.lineWidth = 4; c.stroke(); }; const G1 = CH.at(b, q1, rd(b)), GD = CH.at(d, q1, rd(d));
+    if (k === 'trans') { for (const x of [a + 330, a + 470, d - 380, d - 240, d - 110]) FILM.put('trans', x + (q1 - 0.5) * 80, rd(x) + q1 * 150 - 4, { s: 1.15 }); poly([T1, D1, [D1[0], D1[1] + 34], [T1[0], T1[1] + 34]], '#e0a03a'); poly([[T1[0] + 20, G1[1] - 66], [D1[0], GD[1] - 66], [D1[0], GD[1] - 34], [T1[0] + 20, G1[1] - 34]], '#c8803a'); for (let x = b + 40; x < d; x += 120) TAG.L(c, [x + (q1 - 0.5) * 80, T1[1] + 32, x + (q1 - 0.5) * 80, G1[1] - 60], '#8a5a2c', 10); FILM.word(c, 'GIGANTIC MOTORS', (T1[0] + D1[0]) / 2, G1[1] - 76, 38, '#fff2d8', '#5a3410', 7); poly([A1, T1, [T1[0], T1[1] + 26], [A1[0] + 40, A1[1]]], '#a8703a'); }
+    else { poly([A1, T1, G1], '#a8703e'); c.save(); c.beginPath(); c.moveTo(...A1); c.lineTo(...T1); c.lineTo(...G1); c.clip(); for (let i = 1; i < 12; i++) { const x = A1[0] + (T1[0] - A1[0]) * i / 12; TAG.L(c, [x, T1[1], x, G1[1]], '#5a3420', 8); TAG.L(c, [x, G1[1], x + (T1[0] - A1[0]) / 12, T1[1]], '#7a4a2a', 5); } c.restore(); }
+    const n = Math.max(6, Math.round((b - a) / 60)); for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, L = (p, q, w) => [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w]; poly([L(A, T0, u), L(A, T0, v), L(A1, T1, v), L(A1, T1, u)], k === 'trans' ? (i & 1 ? '#c8ced8' : '#a8b2c4') : i & 1 ? '#e0523a' : '#fff0d8'); } if (d > b) { poly([T0, D0, D1, T1], '#b8c2d0'); for (let x = b + 60; x < d; x += 90) TAG.L(c, [...CH.at(x, q0, rd(x) - h), ...CH.at(x, q1, rd(x) - h)], 'rgba(60,64,90,0.4)', 4); }
+  },
+
+  /* ----- everything that stands or drives on it, far things first ----- */
+  things(st, t, V) {
+    const L = V.x - 360, R = V.x + V.w + 360, D = []; for (const o of st.ob) { if (o.x < L - 400 || o.x > R + 400) continue; if (o.hit && o.f && o.t !== 'glass') continue; if (o.th && !o.air) continue; this.item(st, o, t, D); }
+    for (const s of st.so) if (s.x > L && s.x < R && !(s.got > 0.24)) D.push([s.z, () => this.star(st, s, t)]); if (st.van.x < R + 100 && st.flow !== 'show') D.push([st.mag > 1.3 || st.flow === 'leap' ? 1.05 : st.van.z, () => this.van(st, t)]); for (const h of st.P) if (!(h.out && h.out < 1.15 && h.y > CH.road(h.x) + 400)) D.push([h.z + 0.001, () => this.paintCar(st, h, t)]);
+    D.sort((a, b) => a[0] - b[0]); for (const [, f] of D) f();
+  },
+  star(st, s, t) { const c = ctx, [x, y] = CH.at(s.x, s.z, CH.road(s.x) - s.up - s.h), q = s.got ? (s.got += 0.016) / 0.24 : 0; c.save(); c.translate(x, y - q * 26 + Math.sin(t * 3 + s.x) * 4); c.scale((1 + q * 0.5) * (0.6 + 0.4 * Math.abs(Math.cos(t * 2.4 + s.x * 0.01))), 1 + q * 0.5); c.globalAlpha = Math.max(0, 1 - q); FILM.star(c, '#7a4410', null, 25); FILM.star(c, '#ffd447', null, 20.5); c.fillStyle = '#fff6c4'; c.beginPath(); c.ellipse(-4, -5.6, 5, 3.4, -0.6, 0, 6.3); c.fill(); c.restore(); void st; },
+  shadow(x, y, w, h, a = 0.34) { ctx.fillStyle = `rgba(20,10,34,${a})`; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0.06, 0, 6.3); ctx.fill(); },
+  item(st, o, t, D) {
+    const c = ctx, rd = CH.road, y = rd(o.x), k = o.t, at = z => CH.at(o.x, z, y), fall = (1 - o.down) ** 2 * 900, near = (z, f) => D.push([z, f]);
+    if (k === 'wall') {   // down it comes on two ropes; every car leaves a hole of its own shape
+      near(o.n === 9 || o.n === 8 ? 0 : -0.05, () => { const sp = o.n < 8 ? FILM.wall(o.n) : null, X = o.x - 46, Y = y - 12 - fall; c.save(); c.transform(92 / 240, 184 / 240, 0, 1, X, Y); if (o.holes.length) { c.beginPath(); c.rect(-20, -900, 280, 960); for (const z of o.holes) { const u = clamp((z * 150 + 12) / 184, 0.12, 0.88) * 240, m = [-64, 4, -60, -40, -76, -46, -54, -66, -30, -70, -34, -110, -10, -128, 14, -112, 24, -76, 44, -90, 40, -60, 66, -50, 58, -26, 70, 0]; for (let i = m.length - 2; i >= 0; i -= 2) c[i === m.length - 2 ? 'moveTo' : 'lineTo'](u + m[i], m[i + 1]); c.closePath(); } c.clip('evenodd'); }
+        if (sp) { blitSprite(sp, 0, 0); if (o.down < 1) for (const q of [40, 200]) { c.strokeStyle = '#c8a878'; c.lineWidth = 5; c.beginPath(); c.moveTo(q, -300); c.lineTo(q, -1200); c.stroke(); } }
+        else if (o.n === 9) { c.fillStyle = '#b8644a'; c.fillRect(0, -900, 240, 900); for (let r = 0; r < 45; r++) for (let q = 0; q < 6; q++) { c.fillStyle = (r * 3 + q * 5) % 4 ? 'rgba(60,14,14,0.16)' : 'rgba(255,220,190,0.2)'; c.fillRect(q * 42 - (r & 1) * 21, -20 - r * 20, 38, 16); } FILM.word(c, 'STAGE', 120, -220, 62, '#fff2d8', '#4a1c14', 9); FILM.word(c, '7', 120, -96, 124, '#ffd447', '#4a1c14', 11); FILM.propTag(c, 200, -20); }
+        else { const g = c.createLinearGradient(0, -560, 240, 0); g.addColorStop(0, 'rgba(210,244,252,0.62)'); g.addColorStop(0.5, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(150,206,226,0.62)'); c.fillStyle = g; c.fillRect(0, -560, 240, 560); c.strokeStyle = '#fffaf0'; c.lineWidth = 9; for (const q of [0, 80, 160, 240]) { c.beginPath(); c.moveTo(q, 0); c.lineTo(q, -560); c.stroke(); } for (const q of [-4, -240, -556]) { c.beginPath(); c.moveTo(0, q); c.lineTo(240, q); c.stroke(); } if (o.x < 50000) FILM.word(c, 'SALE', 120, -330, 74, '#e0402c', '#fffaf0', 10); FILM.propTag(c, 120, -40); } c.restore(); }); return;
+    }
+    if (k === 'glass') { const men = o.hit ? 1 : 0, a = at(-0.02), b = at(1.02), w = Math.sin(t * 9) * 3; near(-0.02, () => { FILM.man(c, a[0], a[1] - (men ? 14 : 0), 1.5, 1, { arms: men ? 'up' : 'point', flip: false }); if (!men) { c.save(); c.transform(76 / 100, 150 / 100, 0, 1, a[0] + 2, a[1] - 24 + w); c.fillStyle = 'rgba(206,242,252,0.55)'; c.strokeStyle = '#eafcff'; c.lineWidth = 5; c.fillRect(0, -170, 100, 164); c.strokeRect(0, -170, 100, 164); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 8; c.beginPath(); c.moveTo(14, -60); c.lineTo(56, -150); c.moveTo(40, -30); c.lineTo(86, -130); c.stroke(); FILM.propTag(c, 72, -22); c.restore(); } }); near(1.03, () => FILM.man(c, b[0], b[1] + 6 - (men ? 14 : 0), 1.6, 4, { arms: men ? 'up' : 'point', flip: true })); return; }
+    if (k === 'wash') { near(-0.05, () => { for (const z of [-0.06, 1.06]) { const q = at(z); TAG.L(c, [q[0], q[1], q[0], q[1] - 236], '#241a34', 11); TAG.L(c, [q[0], q[1], q[0], q[1] - 236], '#c8a07a', 6); } const a = at(-0.06), b = at(1.06); c.save(); c.transform((b[0] - a[0]) / 200, (b[1] - a[1]) / 200, 0, 1, a[0], a[1] - 230); c.strokeStyle = '#f4ead8'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(100, 26, 200, 0); c.stroke(); for (let i = 0; i < 4; i++) { const X = 12 + i * 46, Y = 7 + Math.sin(i + 0.8) * 5, s = Math.sin(t * 4 + i) * 7, q = ['#fff4e4', '#e0523a', '#5fb0c8', '#ffd447'][(i + o.i) % 4]; TAG.pt(c, i & 1 ? `M${X} ${Y} L${X + 36} ${Y} L${X + 46} ${Y + 26} L${X + 35} ${Y + 34} L${X + 34 + s} ${Y + 118} L${X + 2 + s} ${Y + 118} L${X + 1} ${Y + 34} L${X - 9} ${Y + 26}Z` : `M${X} ${Y} L${X + 38} ${Y} L${X + 38 + s} ${Y + 140} L${X + s} ${Y + 140}Z`, q, '#3a2a44', 3); } c.restore(); }); return; }
+    if (k === 'posts' || k === 'post') { const zs = k === 'post' ? [o.z] : [0.02, 0.18, 0.34, 0.5, 0.66, 0.82, 0.98]; zs.forEach((z, i) => near(z, () => { const q = at(z); if (o.rope) { TAG.L(c, [q[0], q[1], q[0], q[1] - 62], '#4a2c10', 9); TAG.L(c, [q[0], q[1], q[0], q[1] - 62], '#ffd447', 5); TAG.E(c, q[0], q[1] - 66, 8, 8, '#ffe89a', '#4a2c10', 2.6); TAG.E(c, q[0], q[1], 15, 5, '#d8a03a', '#4a2c10', 2.6); if (i < 6) { const n = at(zs[i + 1]); for (const [w, l] of [['#4a1018', 12], ['#e0403a', 8]]) { c.strokeStyle = w; c.lineWidth = l; c.beginPath(); c.moveTo(q[0], q[1] - 54); c.quadraticCurveTo((q[0] + n[0]) / 2, (q[1] + n[1]) / 2 - 26, n[0], n[1] - 54); c.stroke(); } } } else FILM.put('post', q[0], q[1]); })); return; }
+    if (k === 'gate') { const z = [0, ...o.g.flatMap(g => [g - 0.1, g + 0.1]), 1], N = z.length / 2; for (let i = 0; i < N; i++) { const a = z[i * 2] - (i ? 0 : 0.04), b = z[i * 2 + 1] + (i === N - 1 ? 0.04 : 0), h = { truck: 170, cont: 150, shelf: 180, chim: 160 }[o.n]; near(b, () => { const [X, Y] = CH.at(o.x - o.l / 2, b, y); this.shadow(X + o.l / 2, Y, o.l * 0.54, 13); if (o.down < 1) for (const q of [40, o.l - 40]) TAG.L(c, [X + q, Y - fall - h, X + q, Y - fall - h - 900], '#c8a878', 4); const col = o.n === 'chim' ? '#a84a34' : ['#c8644a', '#3f8f86', '#d8923a'][i]; FILM.box(X, Y - fall, o.l, b - a, h, { col, rib: o.n === 'cont' ? 22 : 0, word: o.n === 'truck' ? ['EGGS', 'MILK', 'PIES'][i] : o.n === 'cont' ? ['CARGO', '', 'FRAGILE'][i] : '', face: o.n === 'shelf' ? (q, x, Y1, l, H1) => { for (let r = 0; r < 3; r++) { TAG.B(q, x + 8, Y1 - H1 + 10 + r * 56, l - 16, 48, '#4a2814', null, 2); for (let j = 0; j < 9; j++) TAG.B(q, x + 14 + j * 23, Y1 - H1 + 26 + r * 56 - (j * 7 + r) % 12, 18, 32 + (j * 7 + r) % 12, ['#e88aa8', '#ffd08a', '#8ac8d8', '#a8d88a'][(j + r) % 4], '#2c1620', 2, 2); } } : o.n === 'chim' ? (q, x, Y1, l, H1) => { for (let r = 0; r < 8; r++) for (let j = 0; j < 6; j++) if ((r + j) % 3) TAG.B(q, x + 4 + j * 38 - (r & 1) * 12, Y1 - H1 + 6 + r * 20, 34, 16, 'rgba(255,214,190,0.16)', null, 1); } : null }); if (o.n === 'truck') for (const q of [44, o.l - 44]) FILM.put('trans', X + q, Y - fall + 4, { s: 0.95 }); }); } o.g.forEach(g => near(g, () => { const [X, Y] = CH.at(o.x - o.l / 2 - 120, g, y), u = (t * 1.6) % 1; c.strokeStyle = `rgba(150,255,200,${0.9 - u * 0.7})`; c.lineWidth = 7; for (const q of [0, 34, 68]) { c.beginPath(); c.moveTo(X - 40 + q + u * 26, Y - 12); c.lineTo(X - 22 + q + u * 26, Y); c.lineTo(X - 40 + q + u * 26, Y + 12); c.stroke(); } })); return; }
+    if (k === 'cont') { near(o.z + o.w, () => { const b = Math.min(1.1, o.z + o.w), a = Math.max(-0.1, o.z - o.w), [X, Y] = CH.at(o.x - o.l / 2, b, y); this.shadow(X + o.l / 2, Y, o.l * 0.54, 14); FILM.box(X, Y, o.l, b - a, o.h, { col: ['#c8644a', '#3f8f86', '#d8923a', '#6a78a8'][o.i % 4], rib: 24, word: ['HEAVY', 'CARGO', 'REAL!'][o.i % 3] }); }); return; }
+    if (k === 'hook') { near(o.z + o.w, () => { const [X, Y] = CH.at(o.x - 75, o.z + o.w, y), a = Math.cos(st.t * 1.5 + o.ph) * 0.06; this.shadow(X + 75, Y, 90, 14, 0.45); c.save(); c.translate(X + 75, Y - 900); c.rotate(a); c.translate(-X - 75, -Y + 900); for (const q of [14, 136]) TAG.L(c, [X + 75, Y - 330, X + q, Y - 150], '#3a3444', 5); TAG.L(c, [X + 75, Y - 330, X + 75, Y - 1300], '#3a3444', 7); TAG.E(c, X + 75, Y - 330, 15, 15, '#ffd447', '#3a2410', 4); FILM.box(X, Y - 28, 150, 0.24, 112, { col: '#b85a78', rib: 20 }); c.restore(); }); return; }
+    if (k === 'pillar') { near(o.z, () => { const [X, Y] = at(o.z), e = '#4a2c34'; this.shadow(X + 14, Y, 62, 12); TAG.B(c, X - 34, Y - 620, 68, 620, TAG.lg(c, X - 34, 0, X + 34, 0, '#d8b8a0', '#fff4e4', '#b8948a'), e, 0, 4); TAG.B(c, X - 44, Y - 34, 88, 36, '#f4dcc8', e, 5, 4); FILM.stripes(c, X - 32, Y - 150, 64, 84); TAG.L(c, [X - 33, Y - 150, X + 33, Y - 150], e, 3); TAG.L(c, [X - 33, Y - 66, X + 33, Y - 66], e, 3); }); return; }
+    if (k === 'works') { near(o.z, () => { const p = [[-65, -o.w], [65, -o.w], [65, o.w], [-65, o.w]].map(([a, z]) => CH.at(o.x + a, o.z + z, rd(o.x + a))); c.beginPath(); p.forEach(q => c.lineTo(...q)); c.closePath(); c.fillStyle = '#2a1c24'; c.fill(); c.strokeStyle = '#8a6a5a'; c.lineWidth = 7; c.stroke(); const [X, Y] = at(o.z); c.save(); c.translate(X, Y + 12); c.scale(1.5, 1.5); FILM.bust(c, TAG, 2, { hat: 2, wear: '#ffb02c', mood: 'wow' }); c.restore(); for (const z of [-o.w, o.w]) { const a = CH.at(o.x - 70, o.z + z, rd(o.x - 70)), b = CH.at(o.x + 66, o.z + z, rd(o.x + 66)); for (const q of [a, b]) TAG.L(c, [q[0], q[1], q[0], q[1] - 58], '#2a1c24', 8); c.save(); c.transform((b[0] - a[0]) / 100, (b[1] - a[1]) / 100, 0, 1, a[0], a[1] - 56); FILM.stripes(c, 0, 0, 100, 22, '#e0402c', '#fff6e8', 12); c.strokeStyle = '#2a1c24'; c.lineWidth = 3; c.strokeRect(0, 0, 100, 22); c.restore(); } const [lx, ly] = CH.at(o.x - 70, o.z + o.w, rd(o.x)); if (Math.sin(t * 9) > 0) { TAG.E(c, lx, ly - 66, 9, 9, '#ffb02c', '#3a2010', 3); Lumen.lamp(lx, ly - 66, 90, '#ffb03a', 0.8); } }); return; }
+    if (k === 'bed') { near(o.z, () => { const [X, Y] = at(o.z), s = o.sq ? Math.exp(-o.sq * 4) * Math.cos(o.sq * 20) : 0; this.shadow(X, Y + 20, 130, 26); FILM.box(X - 110, Y + 30, 220, 0.36, 26, { col: '#8a5a34', stripe: false }); FILM.box(X - 104, Y + 6 + s * 10, 208, 0.34, 26 - s * 12, { col: o.z < 0.5 ? '#e88aa8' : '#8ac0b0', stripe: false, top: '#fff4f0' }); }); return; }
+    if (k === 'barrel') { near(o.z, () => { const u = o.air || 0, [X, Y] = at(o.z), h = Math.abs(Math.sin(o.k * 5)) * 60; if (o.fly) { const q = o.fly; if (q < 1.2) FILM.put('barrel', X + q * 700, Y - 34 - q * 560 + q * q * 700, { rot: q * 14, s: 1.05 }); return; } const a = o.a0 || [0, 0, 0], A = CH.at(...a), x = u < 1 ? A[0] + (X - A[0]) * u : X, yy = u < 1 ? A[1] + (Y - 34 - A[1]) * u - Math.sin(u * 3.14) * 120 : Y - 34 - h; this.shadow(X, Y, 40, 9); FILM.put('barrel', x, yy, { rot: -o.x / 34, s: 1.05 }); }); return; }
+    if (k === 'oil') { near(-0.5, () => { const [X, Y] = at(o.z), u = o.air || 0; if (u < 1) { const A = CH.at(...(o.a0 || [0, 0, 0])); TAG.E(c, A[0] + (X - A[0]) * u, A[1] + (Y - A[1]) * u - Math.sin(u * 3.14) * 120, 20, 16, '#1c1826', '#5a4a78', 3); } else FILM.put('oil', X, Y, { s: 1.1 }); }); return; }
+    if (k === 'pigeons') { near(o.z, () => { for (let i = 0; i < 7; i++) { const [X, Y] = CH.at(o.x + (i * 53) % 130 - 60, o.z + ((i * 37) % 30 - 15) / 100, rd(o.x)); FILM.put('pigeon0', X, Y - 12 - Math.abs(Math.sin(t * 7 + i * 2)) * 5, { s: 1, flip: i & 1 }); } }); return; }
+    const [X, Y] = at(o.z), S = { cable: 1.02, mixer: 1, chims: 1.05, wtank: 1.02, hut: 1.1 }[k] || 1.12; near(o.z, () => { this.shadow(X + 8, Y, o.l * 0.56, 13); if (st.X < CH.WALL && o.x < CH.WALL) { TAG.L(c, [X, Y - o.h * 0.8, X, Y - 900], 'rgba(230,214,190,0.8)', 2.4); } FILM.put(k === 'hut' ? 'stairhut' : k, X, Y + (k === 'cable' ? 2 : 0) + (o.x < CH.WALL && o.f ? -Math.abs(Math.sin(t * 7 + o.i)) * 6 : 0), { s: S, rot: k === 'cable' ? Math.atan2(rd(o.x + 90) - rd(o.x - 90), 180) : 0 }); if (k === 'hut') FILM.stripes(c, X - 98, Y - 26, 196, 26); });
+  },
+
+  /* ----- the cars ----- */
+  paintCar(st, h, t) {
+    const c = ctx, show = st.flow === 'show', [x0, y0] = show ? [h.px, h.py] : CH.at(h.x, h.z, h.y), s = show ? h.sc : 0.94 + h.z * 0.16, g = show || st.flow === 'leap' ? 0 : CH.gap(h.x) ? 0 : CH.road(h.x) - CH.up(h.x, h.z) - h.y; if (!show && st.flow === 'drive' && !CH.gap(h.x) && !h.out) this.shadow(x0 + 6, y0 + g, 112 * s * (1 - clamp(g / 700, 0, 0.5)), 15 * s, 0.4 - clamp(g / 900, 0, 0.24));
+    if (h.safe > 0 && h.stun <= 0 && !h.out && Math.sin(t * 34) > 0.5) c.globalAlpha = 0.72; c.save(); c.translate(x0, y0); if (h.chute) { const w = Math.sin(t * 2.4) * 0.09; c.rotate(w); for (const q of [-150, -60, 60, 150]) TAG.L(c, [q * 0.5, -60, q, -330], 'rgba(255,250,236,0.85)', 3); TAG.pt(c, 'M-200 -320 Q-190 -470 0 -476 Q190 -470 200 -320 Q160 -350 120 -322 Q80 -350 40 -322 Q0 -350 -40 -322 Q-80 -350 -120 -322 Q-160 -350 -200 -320Z', h.id ? '#5fd0b0' : '#ffd447', '#2a1c2a', 5); for (const q of [-1, 1]) TAG.pt(c, `M${q * 40} -322 Q${q * 70} -440 0 -476`, null, 'rgba(255,255,255,0.6)', 7); }
+    c.scale(s, s); const sq = h.land * 0.12, sp = h.spin > 0 ? Math.cos(h.spin * 6.283) : 1; c.rotate(h.slope + (h.stun > 0 ? Math.sin(t * 30) * 0.05 : 0)); c.scale((sp >= 0 ? Math.max(0.24, sp) : Math.min(-0.24, sp)) * (show && h.id ? -1 : 1), 1); const T = h.tilt, lift = T * 30, bob = h.on ? Math.sin(t * 31 + h.id * 2) * 1.1 : -5, W2 = (x, y, q) => FILM.put('cwheel', x, y, { rot: h.wh % 6.283, s: q });
+    // the far wheels stay down; the near ones come up when it leans
+    if (T > 0.05) { for (const x of [-52, 64]) W2(x, -20, 0.92); c.save(); c.translate(0, -lift * 0.5); FILM.put('belly', 2, 0, { sy: 0.4 + T * 0.7 }); c.restore(); } else for (const x of [-50, 66]) TAG.E(c, x, -22, 17, 17, '#17131f');
+    c.save(); c.translate(0, -lift + bob + sq * 40); c.scale(1 + sq, (1 - sq) * (1 - T * 0.1)); FILM.put('carB' + h.id, 0, 0); h.pals.forEach((k, i) => this.pal(k, -82 + i * 15, -64 - (i & 1) * 9 + Math.sin(t * 17 + i * 2) * 2, t));
+    { const p = G.players[h.id], w = Math.sin(t * 19 + h.id) * 1.4, won = show && st.end > 2.7, air = !h.on, y = won ? -78 - Math.abs(Math.sin(st.end * 5 + h.id)) * 14 : -41; p.hide = false; Lens.hero(h.id, won ? 0 : -8, y, { s: 2, face: 1, vx: 0, vy: 0, air: won, hands: won ? [[-13, -30], [14, -31]] : h.stun > 0 ? [[-13, -28], [14, -28]] : [[13, -14 + w], [21, -17 - w]], mood: won ? 'happy' : h.chute ? 'scared' : h.stun > 0 ? '' : air ? 'wow' : h.smash > 0.3 ? 'happy' : T > 0.3 ? 'scared' : 'fierce', stun: h.stun > 0.05, rot: won ? 0 : clamp(-h.vz * 0.05, -0.1, 0.1) }); p.hide = true; }
+    if (T > 0.5) c.translate(0, 0); FILM.put('carF' + h.id, 0, 0); if (h.stun > 0) for (const q of [0, 1]) TAG.L(c, [50 + q * 20, -54, 40 + q * 26, -70 - q * 8], '#c8ced8', 4); c.restore(); for (const x of [-58, 58]) W2(x, -19 - lift * 1.15, 1);
+    if (h.on && !show && st.v > 300) { c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 4; c.beginPath(); for (let i = 0; i < 3; i++) { const q = (t * 4 + i * 0.33) % 1; c.moveTo(-122 - q * 90, -18 - i * 17); c.lineTo(-150 - q * 90, -18 - i * 17); } c.stroke(); } c.restore(); c.globalAlpha = 1; if (st.part === 4 || st.part === 1 && st.X > CH.TUN[0] - 300 || st.part === 2 && st.X < CH.TUN[1]) { FILM.beam(x0 + 104 * s, y0 - 40 * s, h.slope + 0.05, 420, '#fff0b8', 0.2, 0.26); Lumen.lamp(x0 + 170, y0 - 20, 210, '#ffe9b0', 0.55); }
+  },
+  // who came along for the ride
+  pal(k, x, y, t) { const c = ctx, e = '#2c1620', S = TAG; c.save(); c.translate(x, y); c.rotate(Math.sin(t * 9 + x) * 0.08); if (k === 'bear') { for (const q of [-9, 9]) S.E(c, q, -30, 6, 6, '#c8905a', e, 2.2); S.E(c, 0, -20, 14, 13, '#c8905a', e, 2.4); S.E(c, 2, -16, 7, 5, '#f0d0a0', e, 1.4); for (const q of [-5, 6]) S.E(c, q, -23, 1.8, 2.2, e); S.E(c, 2, -18, 2.4, 1.8, e); } else if (k === 'gnome') { S.E(c, 0, -14, 11, 11, '#f6c79c', e, 2.2); S.pt(c, 'M-12 -12 Q0 14 12 -12 Q0 -4 -12 -12Z', '#fffaf0', e, 2); S.pt(c, 'M-14 -18 L3 -50 L14 -18Z', '#e0402c', e, 2.4); for (const q of [-4, 5]) S.E(c, q, -16, 1.6, 2, e); } else if (k === 'chick') { S.E(c, 0, -12, 13, 14, '#fffaf0', e, 2.4); S.pt(c, 'M-4 -26 q2 -9 5 -2 q4 -7 6 3', '#e0402c', e, 1.8); S.pt(c, 'M10 -16 l11 4 l-11 4Z', '#ffb02c', e, 1.8); S.E(c, 5, -17, 2, 2.6, e); } else { S.E(c, 0, -8, 22, 6, '#8a3a5a', e, 2.2); S.pt(c, 'M-13 -9 L-12 -30 Q0 -36 12 -30 L13 -9Z', '#a84a6e', e, 2.2); S.L(c, [-12, -14, 12, -14], '#ffd447', 4); } c.restore(); },
+  van(st, t) {
+    const c = ctx, v = st.van, [x, y0] = CH.at(v.x, v.z, v.y), up = st.flow === 'leap' ? 0 : v.up, y = y0 - up, s = 0.96 + v.z * 0.14, gp = CH.gap(v.x), hang = up > 30 || st.flow === 'leap', sway = hang ? Math.sin(t * 2.1) * 0.08 : 0; if (st.boom) return; if (!gp && !hang) this.shadow(x + 8, y0 + v.hop, 150 * s, 17);
+    const slope = hang ? sway : Math.atan2(CH.road(v.x + 80) - CH.road(v.x - 80), 160), k = v.k, W2 = (q, r) => FILM.put('cwheel', q, -22, { rot: st.X / 23 % 6.283, s: r }); c.save(); c.translate(x, y); c.scale(s, s); c.rotate(gp ? -0.08 : slope); for (const q of [-74, 94]) TAG.E(c, q, -24, 20, 20, '#17131f'); const b = Math.sin(t * 27) * 1.3; c.save(); c.translate(0, b); FILM.put('vanS', 0, 0); if (k < 3) FILM.put('vanB', 0, 0, k === 2 ? { sy: 0.72 } : {}); FILM.put('idol', -34, -36, { s: k < 3 ? 1 : 1.1 }); FILM.put('mag0', 86, -78 + Math.sin(t * 13) * 2, { s: 1 }); FILM.put('vanF' + k, 0, 0); const thr = v.thr > 0.4; FILM.put(thr || st.sq && Math.sin(t * 14) > 0 ? 'mag1a' : 'mag1b', k === 0 ? -150 : -122, -96 + Math.sin(t * 11) * 3, { flip: true, s: 1.02 }); if (k >= 2) for (let i = 0; i < 3; i++) { const u = (t * 1.3 + i / 3) % 1; c.globalAlpha = 0.5 * (1 - u); c.drawImage(softPuff('rgba(70,60,80,0.9)'), 60 - u * 170, -150 - u * 90, 60 + u * 60, 60 + u * 60); } c.globalAlpha = 1; c.restore(); for (const q of [-82, 86]) W2(q, 1.2); c.restore();
+    // the helicopter
+    if (st.mag) { const e = Math.min(1, st.mag / 1.3), mx = x, my = (k < 3 ? y - 196 * s : y - 150 * s) - (1 - e) * 520, hx = mx + 40 - (1 - e) * 500 + Math.sin(t * 1.3) * 14, hy = my - 330; for (const q of [0]) { TAG.L(c, [hx + 20, hy + 60, mx + q, my - 54], '#1c1624', 7); TAG.L(c, [hx + 20, hy + 60, mx + q, my - 54], '#8a92a4', 3); } FILM.put('magnet', mx, my, { rot: sway }); FILM.put('heli', hx, hy, { rot: 0.07 + Math.sin(t * 1.7) * 0.03 }); const w = Math.cos(t * 46) * 300; c.strokeStyle = 'rgba(30,24,44,0.75)'; c.lineWidth = 9; c.beginPath(); c.moveTo(hx + 20 - w, hy - 132); c.lineTo(hx + 20 + w, hy - 120); c.stroke(); c.fillStyle = 'rgba(200,210,240,0.16)'; c.beginPath(); c.ellipse(hx + 20, hy - 126, 310, 26, 0.02, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(30,24,44,0.8)'; c.lineWidth = 5; c.beginPath(); const q = t * 40; c.moveTo(hx - 240 - Math.cos(q) * 46, hy - 88 - Math.sin(q) * 46); c.lineTo(hx - 240 + Math.cos(q) * 46, hy - 88 + Math.sin(q) * 46); c.stroke(); FILM.beam(hx + 120, hy + 30, 1.25 + Math.sin(t) * 0.12, 700, '#eaf2ff', 0.2, 0.2); if (Math.sin(t * 8) > 0) Lumen.lamp(hx - 236, hy - 130, 120, '#ff5a4a', 0.9); }
+  },
+  bit(q) {
+    const c = ctx, S = TAG, e = '#2c1620', k = q.k, i = q.i; c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.scale(q.s, q.s); c.globalAlpha = clamp((q.end - q.t) / 0.3, 0, 1);
+    if (k === 'star') { FILM.star(c, '#7a4410', null, 22); FILM.star(c, '#ffd447', null, 18); } else if (k === 'glass') S.P(c, [[-15, 8, 4, -17, 17, 9], [-20, -6, 12, -12, 16, 10, -8, 13], [-8, -16, 12, 3, -4, 16]][i % 3], 'rgba(226,250,255,0.86)', '#4a92ac', 2.4); else if (k === 'card') S.P(c, [-18, -12, 14, -16, 20, 10, -12, 15], ['#d8a468', '#c8905a', '#f0d0a0'][i % 3], '#5a3418', 2.6); else if (k === 'box') { S.B(c, -17, -14, 34, 28, '#d8a468', '#5a3418', 2, 2.8); S.B(c, -4, -14, 8, 28, 'rgba(255,236,196,0.6)'); } else if (k === 'plank') S.P(c, [-32, -7, 28, -9, 34, 6, -28, 8], ['#e0a862', '#c88a4a', '#e8b878'][i % 3], '#5a3418', 2.6); else if (k === 'brick') S.P(c, [-15, -8, 15, -8, 15, 8, -15, 8], ['#c85a40', '#e0b48a', '#a84a34'][i % 3], '#3a1814', 2.6); else if (k === 'paper') S.P(c, [-22, -15, 9, -20, 22, 4, 3, 18, -16, 12], ['#fff4dc', '#5ab0dc', '#ffb04a', '#8ac04a', '#c8644a'][i % 5], '#4a3040', 2.4);
+    else if (k === 'orange') { const f = ['#ff9a2c', '#e0403a', '#8ac04a', '#ffd447', '#5a9a4a'][i % 5], r = i % 5 === 4 ? 17 : 10; S.E(c, 0, 0, r, r * 0.92, f, e, 2.4); S.E(c, -3, -4, 3, 2, 'rgba(255,255,255,0.6)'); } else if (k === 'pump') { for (const x of [-9, 9, 0]) S.E(c, x, 0, 11, 15, '#f0862c', '#6a2c08', 2.4); S.pt(c, 'M-2 -14 q0 -9 7 -10', null, '#4a7a3a', 5); } else if (k === 'chick' || k === 'bear' || k === 'gnome' || k === 'hat') { c.scale(1.15, 1.15); this.pal(k, 0, 14, q.t * 3); } else if (k === 'quill') { S.pt(c, 'M-14 0 Q0 -9 15 0 Q0 8 -14 0Z', '#ffffff', '#8a8090', 1.6); } else if (k === 'plate') { S.E(c, 0, 0, 15, 15 * Math.abs(Math.cos(q.r * 1.7)) + 2, '#fffaf0', '#4a5a8a', 2.4); S.E(c, 0, 0, 8, 8 * Math.abs(Math.cos(q.r * 1.7)) + 1, null, '#6a8ac8', 2); } else if (k === 'bottle') { S.B(c, -9, -8, 18, 22, ['#e88aa8', '#8ac8d8', '#c8a0e0', '#a8d88a'][i % 4], e, 4, 2.2); S.B(c, -4, -17, 8, 10, '#ffd447', e, 1, 2); } else if (k === 'arm') { S.L(c, [-18, 4, 0, -4, 18, 3], '#4a2c34', 11); S.L(c, [-18, 4, 0, -4, 18, 3], '#f4e4d4', 7); } else if (k === 'cloth') S.P(c, [-24, -10, 6, -20, 26, 2, 2, 19, -18, 12], ['#fff4e4', '#e0523a', '#5fb0c8', '#ffd447'][i % 4], '#4a3040', 2.6);
+    else if (k === 'bolt') { S.E(c, 0, 0, 8, 8, '#c8ced8', e, 2.4); S.E(c, 0, 0, 3, 3, '#5a6278'); } else if (k === 'cap') { S.E(c, 0, 0, 14, 14, '#e8eef4', e, 2.6); S.E(c, 0, 0, 5, 5, '#ffd447', e, 2); } else if (k === 'door') { S.B(c, -28, -60, 56, 120, '#ece4e0', e, 4, 4); S.B(c, -18, -48, 36, 36, '#8ac0d4', e, 3, 3); } else if (k === 'roof') { S.B(c, -110, -14, 220, 28, '#26243a', e, 6, 4); S.L(c, [-100, 14, 100, 14], '#fffdf6', 6); } else if (k === 'pigeon') { c.rotate(-q.r); FILM.put('pigeon' + (Math.sin(q.t * 40 + i) > 0 ? 0 : 1), 0, 0, { s: 1.1 }); } c.restore();
+  },
+
+  /* ----- in front of it all ----- */
+  front(st, t, V) {
+    const c = ctx, L = V.x - 60, R = V.x + V.w + 60, rd = CH.road;
+    if (L < CH.WALL) { const S0 = Math.min(st.X, CH.BURST), y = 1500 + 268; for (const [k, x, s, f] of [['op', -420, 1.9, true], ['boss', -210, 1.9, false], ['slate', 60, 1.8, false], ['sparky', 560, 1.8, true], ['lamp', 760, 1.7, true], ['fan3' + 'ab'[(t * 5 | 0) & 1], 330, 1.8, false], ['op', 930, 1.8, false]]) if (S0 + x > L - 100 && S0 + x < R + 100) FILM.put(k, S0 + x, y + (k === 'boss' && st.X > CH.BURST - 1300 ? -Math.abs(Math.sin(t * 12)) * 12 : 0), { s, flip: f }); }
+    if (R > CH.WALL && L < CH.TUN[0]) for (let i = Math.floor((L - 7600) / 520); i * 520 + 7600 < R; i++) { const x = 7760 + i * 520; if (i < 0 || x > 23300) continue; const y = rd(x) + 196; const m = (i * 5) % 4; if (m === 0) { FILM.put('palm', x, y + 130, { s: 1.1 }); } else if (m === 1) { FILM.put('op', x, y + 98, { s: 1.6, flip: i & 1 }); } else for (let q = 0; q < 3; q++) FILM.put('fan' + (i * 3 + q) % 8 + (Math.sin(t * 9 + q * 2 + i) > 0 ? 'a' : 'b'), x - 70 + q * 64, y + 58 - Math.abs(Math.sin(t * 9 + q)) * 10, { s: 1.7 }); }
+    if (R > 24600 && L < 42000) { for (let x = Math.ceil(L / 260) * 260; x < R; x += 260) if (x > 25300 && x < 42000 && !(x > 39400 && x < 41200)) { const y = 2400 + 206; TAG.pt(c, `M${x - 20} ${y + 6} L${x - 15} ${y - 28} Q${x} ${y - 44} ${x + 15} ${y - 28} L${x + 20} ${y + 6}Z`, '#4a3a54', '#1c1430', 4); TAG.L(c, [x - 24, y - 26, x + 24, y - 26], '#6a5a78', 8); } }
+    if (R > 42300 && L < 54700) for (let i = Math.floor((L - 42500) / 640); i * 640 + 42500 < R; i++) { const x = 42700 + i * 640; if (i < 0 || x > 54300 || x > 46000 && x < 47200 || x > 50400 && x < 51600) continue; const y = rd(x) + 190; TAG.B(c, x - 120, y + 20, 240, 110, '#a85a4a', '#3a1c24', 8, 5); for (let q = 0; q < 4; q++) FILM.put('fan' + (i * 3 + q) % 8 + (Math.sin(t * 9 + q * 2 + i) > 0.3 ? 'a' : 'b'), x - 96 + q * 62, y + 26 - Math.abs(Math.sin(t * 8 + q)) * 9, { s: 1.6 }); }
+  },
+
+  /* ----- the cinema ----- */
+  film2() { return artSprite('fi-chfilm', 1400, 470, 0, 0, c => { const S = TAG; c.fillStyle = S.lg(c, 0, 0, 0, 470, '#8a8078', '#e8dcc4'); c.fillRect(0, 0, 1400, 470); S.E(c, 1080, 96, 40, 40, '#fff8e4'); const R = Brush.rng(11); for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) { const x = i * 66 + R(-14, 14), h = R(90, 240) - r * 34, w = R(44, 74), col = ['#b8ac9c', '#8a8074', '#544c48'][r]; c.fillStyle = col; c.fillRect(x, 470 - h, w, h); c.fillStyle = r === 2 ? '#fff0c8' : 'rgba(255,248,230,0.45)'; for (let q = 0; q < 3; q++) for (let k = 0; k < h / 22; k++) if (R() < 0.3) c.fillRect(x + 7 + q * w / 3.4, 480 - h + k * 22, 8, 11); } }, 0.8); },
+  paintShow(st, t, V) {
+    const c = ctx, X = CH.SHOW, Y = 2400, e = st.end, S = TAG, sy = Y - 640, sw = 560, sh = 470, rip = st.rip || 0; void V;
+    // walls, boxes with people, a ceiling full of lamps
+    c.fillStyle = S.lg(c, X - 900, 0, X + 900, 0, '#4a1c34', '#7a2c42', '#4a1c34'); c.fillRect(X - 1100, Y - 1000, 2200, 1100); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const x = X + s * 830, y = Y - 330 - i * 260; S.B(c, x - 110, y - 130, 220, 190, '#2c0f22', '#1a0814', 90, 4); for (let k = 0; k < 3; k++) FILM.put('fan' + (k * 3 + i + (s > 0 ? 4 : 0)) % 8 + (rip && Math.sin(t * 9 + k * 2) > 0 ? 'a' : 'b'), x - 60 + k * 60, y + 20, { s: 1.4 }); S.B(c, x - 126, y + 20, 252, 52, S.lg(c, 0, y + 20, 0, y + 72, '#ffd98a', '#c8862c'), '#3a1410', 14, 5); for (let k = 0; k < 5; k++) S.E(c, x - 96 + k * 48, y + 46, 11, 11, '#a8301f', '#3a1410', 3); Lumen.lamp(x, y - 40, 220, '#ffb87a', 0.6); }
+    // the screen, the film on it, and the hole in it
+    S.B(c, X - sw - 36, sy - 36, sw * 2 + 72, sh + 72, S.lg(c, 0, sy, 0, sy + sh, '#ffe29a', '#d8962c', '#8a4a1c'), '#2a0f14', 16, 6); for (let i = 0; i < 30; i++) for (const y of [sy - 18, sy + sh + 18]) { const on = (i + (t * 7 | 0)) % 3; S.E(c, X - sw + i * 38.6, y, 7, 7, on ? '#fffbe4' : '#a8601c', '#5a2a10', 2); } c.save(); c.beginPath(); c.rect(X - sw, sy, sw * 2, sh); c.clip(); const sp = this.film2(), off = (e * 130) % 1400; blitSprite(sp, X - sw - off, sy); blitSprite(sp, X - sw + 1400 - off, sy); if (e < 1.5) { const u = e / 1.5; for (const id of [1, 0]) { c.save(); c.translate(X - 330 + u * (id ? 390 : 270), sy + 300 - Math.sin(u * 2.2) * 190 + id * 46); c.rotate(-0.24 + u * 0.3); c.scale(0.5 + u * 0.3, 0.5 + u * 0.3); FILM.put('carB' + id, 0, 0); const p = G.players[id]; p.hide = false; Lens.hero(id, -8, -41, { s: 2, face: 1, vx: 0, vy: 0, air: false, hands: [[13, -14], [21, -17]], mood: 'wow' }); p.hide = true; FILM.put('carF' + id, 0, 0); for (const x of [-58, 58]) FILM.put('cwheel', x, -19); c.restore(); } c.globalCompositeOperation = 'color'; c.fillStyle = '#b8a080'; c.fillRect(X - sw, sy, sw * 2, sh); c.globalCompositeOperation = 'source-over'; } c.fillStyle = 'rgba(40,24,20,0.5)'; for (let i = 0; i < 5; i++) { const q = hash(i, (t * 14) | 0); c.fillRect(X - sw + q % 1120, sy, 1.6, sh); circle(X - sw + (q * 7) % 1120, sy + (q * 3) % sh, 2 + q % 3); c.fill(); }
+    if (rip) { const u = Math.min(1, rip * 5), pts = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, r = (i & 1 ? 0.72 : 1.1) * (0.85 + (hash(i, 2) % 30) / 100) * u; pts.push(X + Math.cos(a) * r * 330, sy + sh - 160 + Math.sin(a) * r * 200); } S.P(c, pts, '#1a0c1c', '#fff4e0', 7); c.save(); c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.clip(); c.fillStyle = S.lg(c, 0, sy, 0, sy + sh, '#1a1c4a', '#6a3a7c'); c.fillRect(X - 400, sy, 800, sh); S.E(c, X + 120, sy + 190, 30, 30, '#fffbe4'); for (let i = 0; i < 18; i++) S.E(c, X - 280 + (i * 97) % 560, sy + 120 + (i * 61) % 170, 2, 2, '#fff'); for (let i = 0; i < 9; i++) S.B(c, X - 300 + i * 70, sy + sh - 130 + (i * 37) % 60, 60, 200, '#2c2458', '#140c30', 0, 3); c.restore(); for (let i = 0; i < 13; i++) { const j = i * 4; S.P(c, [pts[j], pts[j + 1], (pts[j] - X) * 0.8 + X + 10, (pts[j + 1] - sy - 310) * 0.8 + sy + 310 + Math.sin(t * 5 + i) * 6, pts[(j + 4) % 52], pts[(j + 5) % 52]], '#e8dcc4', '#8a7a68', 3); } if (e > 3.1) { const a = clamp((e - 3.1) * 3, 0, 1); c.globalAlpha = a; for (const s of [-1, 1]) FILM.word(c, s < 0 ? 'THE' : 'END', X + s * 440, sy + 130, 84, '#fffaf0', '#3a2a24', 12); c.globalAlpha = 1; } } c.restore(); Lumen.lamp(X, sy + 220, 760, rip ? '#ffd8b8' : '#fff0d0', 0.8);
+    // curtains and the stage
+    for (const s of [-1, 1]) { const x = X + s * (sw + 40), w = s * 190; S.pt(c, `M${x + s * 10} ${sy - 90} L${x + w} ${sy - 90} L${x + w} ${Y - 20} L${x + s * 40} ${Y - 20} Q${x + s * 70} ${Y - 170} ${x + s * 110} ${Y - 260} Q${x - s * 20} ${sy + 160} ${x - s * 60} ${sy - 90}Z`, S.lg(c, x, 0, x + w, 0, '#d8402c', '#8a1c28', '#c8342c', '#7a1622'), '#3a0a14', 5); S.E(c, x + s * 96, Y - 250, 26, 13, '#ffd447', '#5a3410', 4); } S.B(c, X - 800, sy - 170, 1600, 96, S.lg(c, 0, sy - 170, 0, sy - 74, '#a82432', '#6a1220'), '#3a0a14', 0, 5); for (let i = 0; i < 20; i++) S.pt(c, `M${X - 800 + i * 80} ${sy - 78} q40 50 80 0Z`, i & 1 ? '#ffd447' : '#f0b83a', '#5a3410', 4); S.pt(c, `M${X - 760} ${Y - 60} L${X + 760} ${Y - 60} L${X + 900} ${Y + 34} L${X - 900} ${Y + 34}Z`, S.lg(c, 0, Y - 60, 0, Y + 34, '#e8b07a', '#a8623e'), '#3a1814', 5); for (let i = 0; i < 17; i++) S.L(c, [X - 720 + i * 90, Y - 58, X - 850 + i * 106, Y + 32], 'rgba(70,24,16,0.3)', 3); S.B(c, X - 900, Y + 34, 1800, 34, '#6a2c24', '#3a1814', 0, 5); for (let i = 0; i < 17; i++) { const x = X - 800 + i * 100; S.pt(c, `M${x - 22} ${Y + 40} Q${x} ${Y + 4} ${x + 22} ${Y + 40}Z`, '#ffe29a', '#5a3410', 3); Lumen.lamp(x, Y + 20, 90, '#ffe2a0', 0.5); }
+    for (const a of [-1, 1]) FILM.beam(X + a * 740, Y - 900, 1.571 + a * (0.56 + Math.sin(t * 0.9 + a) * 0.1), 1250, '#fff2d0', 0.13, 0.22); Lumen.mark(); if (e > 1.45) { for (const h of [...st.P].sort((a, b) => b.id - a.id)) this.paintCar(st, h, t); }
+    // the reel comes down between them, and the magpies hang from a curtain
+    if (e > 2) { const u = clamp((e - 2) / 0.9, 0, 1), y = Y - 780 + u * u * 640 - (u >= 1 ? Math.abs(Math.sin((e - 2.9) * 5)) * 26 * Math.exp(-(e - 2.9)) : 0); for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * 0.7; c.strokeStyle = 'rgba(255,240,170,0.35)'; c.lineWidth = 10; c.beginPath(); c.moveTo(X + Math.cos(a) * 80, y - 80 + Math.sin(a) * 80); c.lineTo(X + Math.cos(a) * 130, y - 80 + Math.sin(a) * 130); c.stroke(); } FILM.put('idol', X, y + 20, { s: 1.75, rot: (1 - u) * 5 }); Lumen.lamp(X, y - 90, 330, '#ffe27a', 0.9); for (const [k, x, q] of [['mag0', -560, 0.1], ['mag1b', 575, -0.1]]) { S.L(c, [X + x, sy - 60, X + x, sy + 60], '#ffd447', 6); FILM.put(k, X + x, sy + 130 + Math.sin(t * 2 + x) * 5, { rot: 3.14 + q + Math.sin(t * 2 + x) * 0.1, s: 1.3 }); } }
+    for (const q of st.bits) this.bit(q); // the audience, from behind
+    for (let r = 0; r < 3; r++) for (let i = -9 + (r & 1) * 0.5; i < 10; i++) { const x = X + i * 104 + (r * 31) % 40, y = Y + 118 + r * 62, up = rip > 0.2 ? Math.abs(Math.sin(t * 8 + i * 2.1 + r)) * 20 : 0, col = ['#2c1230', '#210c26', '#170819'][r], h0 = hash(i + 20, r); c.fillStyle = col; c.beginPath(); c.arc(x, y - 44 - up, 25, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(x - 46, y + 60); c.quadraticCurveTo(x - 44, y - 22 - up, x, y - 24 - up); c.quadraticCurveTo(x + 44, y - 22 - up, x + 46, y + 60); c.fill(); if (h0 % 5 === 0) { c.fillRect(x - 24, y - 96 - up, 48, 34); c.fillRect(x - 36, y - 66 - up, 72, 8); } if (h0 % 5 === 1) { for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * 20, y - 66 - up, 12, 0, 6.3); c.fill(); } } if (rip > 0.2 && (h0 >> 3) % 2) { c.strokeStyle = col; c.lineWidth = 15; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 34, y - 6 - up); c.lineTo(x + s * 50, y - 86 - up * 1.6); c.stroke(); } } c.strokeStyle = 'rgba(255,190,150,0.35)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - 44 - up, 25, -2.6, -0.5); c.stroke(); }
+    for (const f of st.fl) { const k = 1 - f.t / 0.3; c.fillStyle = `rgba(255,255,255,${k})`; for (let i = 0; i < 4; i++) { c.save(); c.translate(f.x, f.y); c.rotate(i * 0.785); c.fillRect(-46 * k, -3 * k, 92 * k, 6 * k); c.restore(); } circle(f.x, f.y, 15 * k); c.fill(); Lumen.lamp(f.x, f.y, 180, '#ffffff', k); }
+  },
+
+  drawTop() {
+    const st = G.mst, t = G.clock, V = Cam.view(), c = ctx; if (st.flow === 'drive' && !st.cut || st.flow === 'leap') { c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 18; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.9, x = V.x + (((i * 0.7549 % 1 * V.w - t * 1500 * v) % V.w) + V.w) % V.w, y = V.y + (i * 0.5698 % 1) * V.h; c.moveTo(x, y); c.lineTo(x + 80 * v, y); } c.stroke(); }
+    if (st.veil > 0) { c.globalAlpha = st.veil; c.fillStyle = st.veilCol; c.fillRect(V.x - 900, V.y - 900, V.w + 1800, V.h + 1800); c.globalAlpha = 1; } if (st.cut) MODES.stuntfall.clap(st, V);
+  },
+  hud() {
+    const st = G.mst; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.all); if (G.mode !== 'play' || st.cut || st.flow !== 'drive') return; const at = h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }, P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1;
+    for (const h of st.P) {
+      if (h.out) continue; const p = this.plan(st, h.id); if (st.sq) { const s = h.z < st.van.z ? 1 : -1; P(h, s > 0 ? 'down' : 'up', h.push ? 'Push!' : 'Squeeze!'); continue; } if (st.X > 72640) { if (h.x > 72900) P(h, 'act', 'Jump together!'); continue; }
+      if (st.X > 800 && st.X < 1500) { P(h, h.id ? 'up' : 'down', 'Steer'); continue; } const o = p.near; if (o && o.t === 'gate' && (st.X < 34000 || help) && h.tilt < 0.5) { P(h, 'act', 'Hold: two wheels!'); continue; } if (o && o.h < 80 && o.t !== 'oil' && (st.X < 20000 || help) && o.x - h.x < 420 && h.on) { P(h, 'act', 'Hop!'); continue; } if (h.on) for (const [a] of CH.GAPS) if (a - h.x > 0 && a - h.x < 330 && (st.X < 61000 || help)) P(h, 'act', 'Hop!');
+    }
+    if (st.far > 0.72 && !st.sq) HUD.point(...(([x, y]) => [Math.min(x, Cam.view().x + Cam.view().w - 60), y - 230])(CH.at(st.van.x, st.van.z, st.van.y)), { text: 'Getting away!' });
+  },
+});
+
+STUDIO.defs.takeone = {
+  name: 'Car Chase, Take One', recordName: 'Car Chase, Take One 2', world: 35, kind: 'team', mode: 'takeone', big: true, ownStep: true, noFalls: true, outfit: 'w36chase',
+  scenes: ['w36hill', 'w36dock', 'w36roof'],
+  cam: { zoom: 0.72, min: 0.72, look: 0, pad: [60, 60], y: 0.5, leash: false },
+  act: { label: 'hop' },
+  legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer <kbd>A</kbd><kbd>D</kbd> speed', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer <kbd>←</kbd><kbd>→</kbd> speed', pad: 'stick steers,' },
+  tip: 'Smash everything with a PROP tag, steer round the red and white stripes. Hold the hop to drive on two wheels.',
+  medals: MODES.takeone.medals, switches: {}, signs: [],
+  map: [...Array(47).fill('.'.repeat(2640)), '.'.repeat(22) + '12' + '.'.repeat(2616), ...Array(56).fill('.'.repeat(2640))],
+};

@@ -304,7 +304,7 @@ _cbRoofs('w16roofs', { sky: [[0, '#4a62c0'], [0.3, '#b878c0'], [0.55, '#ff9f8a']
 _cbRoofs('w16fair', { fair: 1, sky: [[0, '#10143f'], [0.4, '#35307e'], [0.7, '#8a4a9c'], [1, '#ff9a90']], o: { moon: [724, 116, 52, '#fff3cf'], stars: 170, seed: 15 }, clouds: { n: 6, y: [210, 320], w: [140, 300], speed: 6, par: 0.04, pal: { lite: '#d8b4e4', mid: '#8a68b8', dark: '#3f3680' } }, mt: ['#5a4a98', '#6a529c', '#4c4490'], snow: '#e0d0f4', wall: ['#7a4a6a', '#8a5262', '#6a4270'], near: ['#7a4458', '#66385a', '#84504e'], roof: ['#ecdcf6', '#d6c4ee', '#f6e4ee'], lol: ['#ff6a9a', '#ffb04a', '#6ad0e0'], white: '#fff0f4', hill: ['#5a4490', '#463680', '#34286a'], below: ['#4a3a80', '#34286a', '#241c52'] });
 
 SONGS.sweetshop = {
-  bpm: 138, vol: 0.27, root: 60, scale: 'major', swing: 0.16, form: ['A', 'A2', 'B', 'A2'],
+  bpm: 138, vol: 0.33, root: 60, scale: 'major', swing: 0.16, form: ['A', 'A2', 'B', 'A2'],
   inst: { lead: 'vibes', bass: 'upright', arp: 'musicbox', comp: 'pizz' }, oct: { lead: 1 },
   bass: '0 . 2 . 0 . 2 3', comp: '. x . x . x . x', arp: '0 . 2 . 3 . 2 .',
   drums: { k: 'x.......x.......', w: '..x...x...x..x..', z: 'x.x.x.x.x.x.x.x.', s: '....o.......o...' },

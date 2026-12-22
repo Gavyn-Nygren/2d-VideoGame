@@ -353,7 +353,7 @@ MODES.spacewalk = {
 {
   const TUNE = { A: ['4 - 6 8 - 6 4 -', '5 - 8 10 - 8 5 -', '7 - 9 11 - 9 7 -', '8 - 6 5 4 - - .'], B: ['11 - 10 9 - 7 - -', '10 - 8 7 - 5 - -', '9 - 7 6 - 4 - 6', '8 - 9 - 11 - - .'] };
   SONGS.spacewalk = {
-    bpm: 112, vol: 0.27, root: 62, scale: 'lydian', form: ['A', 'A', 'B', 'A'],
+    bpm: 112, vol: 0.26, root: 62, scale: 'lydian', form: ['A', 'A', 'B', 'A'],
     inst: { lead: 'vibes', bass: 'bass', arp: 'pluck', pad: 'softpad', comp: 'pizz' }, oct: { arp: 1 },
     bass: '0 . . 0 . 0 2 .', arp: '0 2 1 2 3 2 1 2', comp: '. . x . . . x .',
     drums: { k: 'x.....x...x.....', h: '..x...x...x...x.', w: '....x.......x..o' },
