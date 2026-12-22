@@ -99,155 +99,25 @@ definePreview('San Francisco 1906 Quake', {
 });
 
 /* ---------- 9-3 Ice Age Glacier ---------- */
-// the ice floe: bottom middle at the origin, w wide and h thick
-function pw9Floe(v, w, h) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#7cc4ec'; v.rr(-w / 2, -h, w, h, 5); ctx.fill();
-  ctx.fillStyle = '#bfeaff'; v.rr(-w / 2, -h, w, h - 4, 5); ctx.fill();
-  ctx.fillStyle = '#fff'; v.rr(-w / 2 + 2, -h - 2, w - 4, 6, 3); ctx.fill();
-  ctx.strokeStyle = '#4f9fd6'; ctx.lineWidth = 2; v.rr(-w / 2, -h, w, h, 5); ctx.stroke();
-}
-// a friendly woolly mammoth (after the level's own): feet at (x, y), s = size, dir 1 faces right
-function pw9Mammoth(v, x, y, s, dir, t, toot) {
-  const ctx = v.ctx, fur = '#8b5a3c', dark = '#5e3a24';
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = dark; for (const lx of [-38, -18, 14, 32]) { v.rr(lx - 8 + Math.sin(t * 6 + lx) * 3, -34, 16, 34, 6); ctx.fill(); }
-  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-4, -54, 54, 36, 0, 0, Math.PI * 2); ctx.fill();
-  v.circle(40, -74, 28); ctx.fill(); v.circle(30, -96, 16); ctx.fill();
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(22, -74, 10, 15, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = fur; ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(60, -68);
-  if (toot) ctx.bezierCurveTo(78, -78, 84, -104, 76, -122); else ctx.bezierCurveTo(72, -50, 70, -26, 82, -20);
-  ctx.stroke();
-  ctx.strokeStyle = '#fffbe9'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(56, -60); ctx.quadraticCurveTo(76, -38, 92, -54); ctx.stroke();
-  v.fillCircle(48, -82, 6, '#fff'); v.fillCircle(50, -82, 3.4, v.c.ink);
-  ctx.restore();
-  if (toot) for (let i = 0; i < 2; i++) {
-    const u = v.phase(t, 1.2, i * 0.6);
-    ctx.save(); ctx.globalAlpha *= 1 - u; v.text('♪', x + dir * (78 + u * 30) * s, y - 124 * s - u * 16, 12, '#fff'); ctx.restore();
-  }
-}
-// Pip steers with the pole and Bo hops and ducks; the floe cracks, they swap seats in mid-air, Bo steers on, and a
-// happy hop at the end puts them back in their first seats for the next loop
+// down the ice on one rope, over the backs of the herd, and the jump of the whale
 definePreview('Ice Age Glacier', {
-  blurb: 'Slide down the glacier on one ice floe: one steers, one hops and ducks!',
-  loop: 7, still: 3.3,
-  draw(v, t) { pw9Loop(v, t / 7, k => this.scene(v, k, k * 7), 0.955); },
-  scene(v, k, t) {
-    const ctx = v.ctx, W = v.W, FX = 112, sl = 0.2, ang = Math.atan(sl), gyAt = x => 122 + (x - FX) * sl;
-    const Sk = q => 92 * q * 7 + 70 * v.ease.inOut(v.seg(q, 0.3, 0.44)), S = Sk(k);
-    const scr = wx => wx - S;   // world x -> screen x
-    const archW = Sk(0.215) + FX, gapW = Sk(0.475) + FX, crackW = Sk(0.6) + FX;
-    // sky, pale sun, far snowy peaks, near hills with pines (each scrolls slower than the ice)
-    ctx.fillStyle = pw9Grad(v, 0, v.H, ['#7ec8f7', '#c9ecff', '#eef9ff']); ctx.fillRect(0, 0, W, v.H);
-    v.fillCircle(270, 28, 20, 'rgba(255,253,235,0.35)'); v.fillCircle(270, 28, 13, 'rgba(255,253,235,0.95)');
-    for (let i = 0; i < 5; i++) {
-      const x = ((i * 92 - S * 0.07) % 460 + 460) % 460 - 70, h = 44 + (i * 17) % 26, w = 56 + (i * 13) % 20, y = 82;
-      ctx.fillStyle = '#b9d6ef'; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y - h); ctx.lineTo(x + w, y); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - w * 0.3, y - h * 0.7); ctx.lineTo(x, y - h); ctx.lineTo(x + w * 0.3, y - h * 0.7); ctx.lineTo(x + w * 0.1, y - h * 0.62); ctx.lineTo(x - w * 0.1, y - h * 0.72); ctx.fill();
+  blurb: 'One rope, two friends, and a glacier that breaks up behind you. All the way down!',
+  loop: 9, still: 7.6,
+  draw(v, t) {
+    const n = Math.min(2, Math.floor(t / 3)), u = t - n * 3, name = 'Ice Age Glacier', K = ICE.track, F = ICE.fall, base = { T: t, off: 9, row: 0, rowT: -9, end: 0, dive: 0, cave: 0, kid: null, taut: 0 };
+    const put = (st, P) => st.h.forEach((h, i) => { const p = P[i]; Object.assign(h, { out: 1, x: p.x, y: p.y, g: p.g, rot: p.rot || 0, belly: 0, tum: 0, hang: 0, vx: 300, vy: p.vy || 0, stun: 0 }); });
+    const gems = (st, f) => st.gems.forEach(q => { if (q.m === undefined) { q.X = q.x; q.Y = q.y; } q.t = f(q) ? 1 : 0; }), hero = (id, p, o) => v.hero(id, p.x, p.y - (o.lift || 0), Object.assign({ s: ICE.S, face: 1 }, o));
+    if (n === 0) { // one jumps the crack, the other waits its turn: the rope sweeps up the crystals
+      const g = K.gaps[1], at = (x, x0) => { const k = (x - x0) / 330, y = ICE.y(x); if (k > 0 && k < 1) { const a = ICE.y(x0), b = ICE.y(x0 + 330); return { x, y: a + (b - a) * k - Math.sin(k * 3.1416) * 118, g: null, rot: -0.3 + k * 0.7 }; } return { x, y, g: 'ice', rot: Math.atan((ICE.y(x + 9) - ICE.y(x - 9)) / 18) }; }, X = g[0] - 260 + u * 330, P = [at(X, g[0] - 70), at(X - 150, g[0] - 90)];
+      pw9Stage(v, name, { x: X + 60, y: ICE.y(X) - 24, z: 1.18 }, st => { Object.assign(st, base, { part: 'slide', crack: 9, look: 0, back: X - 330, run: 0, kid: { x: X + 270, y: ICE.y(X + 270), go: 1, air: 0 } }); if (MODES.glacier.gapAt(st.kid.x)) st.kid.y = ICE.y(g[0]) - 40; put(st, P); gems(st, q => q.x < X - 20); }, () => { for (const id of [1, 0]) hero(id, P[id], { lift: 5, rot: P[id].rot, air: !P[id].g, mood: 'joy' }); });
+    } else if (n === 1) {
+      const x0 = K.herd + 2600 + u * 340, H = ICE.herd, L = i => x0 + (i - 2) * H.gap, top = x => ICE.y(x) - H.h, k0 = clamp((u - 0.9) / 0.75, 0, 1), k1 = clamp((u - 1.7) / 0.75, 0, 1), P = [k0, k1].map((k, i) => { const x = L(2) + (i ? -40 : 34) + k * (H.gap - (i ? 0 : 20)); return { x, y: top(x) - Math.sin(k * 3.1416) * 96, g: k > 0 && k < 1 ? null : 'back' }; });
+      pw9Stage(v, name, { x: x0 + 110 + u * 40, y: ICE.y(x0) - 140, z: 0.98 }, st => { Object.assign(st, base, { part: 'herd', crack: 9, look: 1, run: 6 + u, back: x0 - 520, home: 0, kid: { x: 0, y: 0 } }); st.ms.forEach((m, i) => { m.x = L(i); m.gait = t * 8 + i; m.top = H.h; m.y = ICE.y(m.x) + Math.abs(Math.sin(m.gait)) * -6; m.tired = i === 1 ? 1 : 0; }); put(st, P); st.gems.forEach(q => { if (q.m === undefined) return; const m = st.ms[q.m]; q.t = !m || q.m === 3 && u > 1.3 ? 1 : 0; if (m) { q.X = m.x + q.dx; q.Y = ICE.y(q.X) + q.y; } }); }, () => { for (const id of [1, 0]) hero(id, P[id], { vx: 300, air: !P[id].g, mood: 'happy' }); });
+    } else {
+      const S = ICE.sea, b = ICE.whale.bergs[1], X = F.x + b - 420 + u * 300, k = clamp((u - 0.75) / 1.5, 0, 1), up = Math.sin(k * 3.1416) * 226, a = k > 0 && k < 1 ? (k - 0.5) * 0.9 : 0;
+      pw9Stage(v, name, { x: X + 90, y: S - 126 - up * 0.45, z: 0.9 }, st => { Object.assign(st, base, { part: 'whale', crack: 9, look: 4, next: 0, broke: null, kid: { x: 0, y: 0 } }); Object.assign(st.whale, { x: X, y: S + 34 - up, a, vx: 330, leap: k > 0 && k < 1 ? k : 0, arm: 0, go: 3 }); const M = MODES.glacier, P = [58, -52].map(d => ({ x: X + d, y: M.whaleTop(st.whale, X + d), g: 'whale' })); put(st, P); this.P = P; gems(st, q => !q.big || q.x < X + 40); }, () => { for (const id of [1, 0]) hero(id, this.P[id], { rot: a, hands: k > 0 && k < 1 ? [[-13, -34], [13, -36]] : null, mood: 'joy' }); });
     }
-    const hy = x => 84 + Math.sin((x + S * 0.28) * 0.02) * 6 + Math.sin((x + S * 0.28) * 0.047 + 2) * 3;
-    ctx.fillStyle = '#e3f3fc'; ctx.beginPath(); ctx.moveTo(0, v.H); for (let x = 0; x <= W; x += 10) ctx.lineTo(x, hy(x)); ctx.lineTo(W, v.H); ctx.fill();
-    for (let i = 0; i < 4; i++) {
-      const x = ((i * 97 - S * 0.28) % 388 + 388) % 388 - 30, y = hy(x) + 4;
-      ctx.fillStyle = '#6f4a32'; ctx.fillRect(x - 1.5, y - 5, 3, 6);
-      for (let j = 0; j < 2; j++) { ctx.fillStyle = j ? '#4f9a7c' : '#3f8a6e'; ctx.beginPath(); ctx.moveTo(x - 9 + j * 2, y - 4 - j * 7); ctx.lineTo(x, y - 18 - j * 7); ctx.lineTo(x + 9 - j * 2, y - 4 - j * 7); ctx.fill(); }
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 3, y - 20); ctx.lineTo(x, y - 25); ctx.lineTo(x + 3, y - 20); ctx.fill();
-    }
-    // Mammo trots along the hills beside them and toots at the end
-    const mx = 284;
-    pw9Mammoth(v, mx, hy(mx) + 3, 0.2, -1, t, k > 0.8);
-    // the glacier: ice with a snowy top, broken by one crevasse
-    const g0 = scr(gapW) - 22, g1 = scr(gapW) + 22;
-    const iceRun = (a, b) => {
-      ctx.fillStyle = '#93d3f3'; ctx.beginPath(); ctx.moveTo(a, v.H); ctx.lineTo(a, gyAt(a)); ctx.lineTo(b, gyAt(b)); ctx.lineTo(b, v.H); ctx.fill();
-      for (const [d, col, lw] of [[14, 'rgba(255,255,255,0.35)', 3], [32, 'rgba(110,185,230,0.55)', 4]]) v.line(a, gyAt(a) + d, b, gyAt(b) + d, col, lw);
-      v.line(a, gyAt(a) + 3, b, gyAt(b) + 3, '#d6eefb', 8); v.line(a, gyAt(a) + 1, b, gyAt(b) + 1, '#fff', 5);
-    };
-    if (g1 < -10 || g0 > W + 10) iceRun(-10, W + 10);
-    else {
-      iceRun(-10, g0); iceRun(g1, W + 10);
-      ctx.fillStyle = pw9Grad(v, gyAt(g0), v.H, ['#3d80c4', '#1b3d6c']);
-      ctx.beginPath(); ctx.moveTo(g0, gyAt(g0) + 2); ctx.lineTo(g0 + 7, gyAt(g0) + 22); ctx.lineTo(g0 + 3, v.H); ctx.lineTo(g1 - 3, v.H); ctx.lineTo(g1 - 6, gyAt(g1) + 20); ctx.lineTo(g1, gyAt(g1) + 2); ctx.fill();
-      v.fillCircle(g0 - 1, gyAt(g0) + 2, 5, '#fff'); v.fillCircle(g1 + 1, gyAt(g1) + 2, 5, '#fff');
-    }
-    // the crack: a zigzag that runs down through the ice where the floe splits
-    const cx = scr(crackW), grow = v.seg(k, 0.56, 0.62);
-    if (grow > 0 && cx > -20 && cx < W + 20) {
-      const cy = gyAt(cx), pts = [[0, 0], [5, 10], [-4, 20], [6, 32], [-3, 46], [4, 60]];
-      ctx.strokeStyle = '#1f4f86'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
-      for (let i = 0; i < Math.max(2, Math.ceil(pts.length * grow)); i++) { const [dx, dy] = pts[i]; if (i) ctx.lineTo(cx + dx, cy + dy); else ctx.moveTo(cx + dx, cy + dy); }
-      ctx.stroke(); ctx.lineJoin = 'miter';
-    }
-    // the icicle arch: back legs first, its top and icicles in front of the riders
-    const ax = scr(archW), aOn = ax > -60 && ax < W + 60;
-    if (aOn) {
-      ctx.fillStyle = '#a9dcf5';
-      for (const [x, d] of [[ax - 30, -1], [ax + 30, 1]]) { ctx.beginPath(); ctx.moveTo(x + d * 8, gyAt(x) + 2); ctx.lineTo(x + d * 2, gyAt(x) - 52); ctx.lineTo(x - d * 6, gyAt(x) - 52); ctx.lineTo(x - d * 2, gyAt(x) + 2); ctx.fill(); }
-    }
-    // the ride: speed by the pole, a duck under the arch, a hop over the crevasse
-    const duck = v.seg(k, 0.15, 0.18) * (1 - v.seg(k, 0.26, 0.29));
-    const hopK = v.seg(k, 0.42, 0.53), split = k > 0.6 && k < 0.72, swapped = k >= 0.66 && k < 0.88;
-    const back = v.seg(k, 0.88, 0.955), hopBack = back > 0 && back < 1;   // the happy hop back to the first seats
-    const fy = gyAt(FX) + v.hop(hopK, 24), push = k > 0.3 && k < 0.42;
-    const floeA = v.seg(k, 0.66, 0.7);
-    ctx.save(); ctx.translate(FX, fy); ctx.rotate(ang);
-    if (split) {   // the two halves slide apart and sink into the crack
-      const s = v.seg(k, 0.6, 0.7);
-      for (const d of [-1, 1]) {
-        ctx.save(); ctx.globalAlpha *= 1 - s; ctx.translate(d * (17 + s * 26), s * s * 30); ctx.rotate(d * s * 0.8); pw9Floe(v, 32, 11); ctx.restore();
-      }
-    }
-    if (!split || floeA > 0) {
-      ctx.save(); if (split) { ctx.scale(0.5 + 0.5 * floeA, floeA); }
-      // the steerer's pole: pushing strokes, or held up
-      // (laid back low while ducking, so it clears the icicles)
-      const ph = v.phase(t, 0.35), tipX = push ? -40 - ph * 26 : v.lerp(-44, -60, duck), tipY = push ? 2 : v.lerp(-46, -18, duck), hy = -26 + duck * 6;
-      if (!split && !hopBack) { v.line(-14, hy, tipX, tipY, '#8a5833', 3.5); v.line(-14, hy, tipX, tipY, '#c98b5a', 1.5); }
-      pw9Floe(v, 70, 12);
-      ctx.restore();
-    }
-    // riders: in mid-air during the split they cross over and swap seats
-    const sp = v.seg(k, 0.6, 0.72), happy = k > 0.8;
-    for (const id of [0, 1]) {
-      const steer = (id === 0) !== swapped, seat0 = id === 0 ? -18 : 18;
-      let x = seat0, y = -11, rot = 0;
-      if (split) { x = v.lerp(seat0, -seat0, v.ease.inOut(sp)); y = -11 + v.hop(sp, id === 0 ? 46 : 30); rot = (id === 0 ? 1 : -1) * Math.sin(sp * Math.PI) * 0.5; }
-      else if (hopBack) { x = v.lerp(-seat0, seat0, v.ease.inOut(back)); y = -11 + v.hop(back, id === 0 ? 36 : 6); }
-      else if (swapped) x = -seat0;
-      const mood = happy ? 'joy' : split ? 'wow' : duck > 0.5 ? 'grit' : !steer && hopK > 0 && hopK < 1 ? 'joy' : push && steer ? 'grit' : 'happy';
-      v.hero(id, x, y, { face: 1, sq: duck * 1.0, rot, mood, shadow: !split && !hopBack });
-    }
-    ctx.restore();
-    if (aOn) {
-      const top = x => gyAt(x) - 52;
-      ctx.fillStyle = '#c8eeff'; ctx.strokeStyle = '#5faedd'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ax - 40, top(ax - 40)); ctx.quadraticCurveTo(ax, top(ax) - 20, ax + 40, top(ax + 40)); ctx.lineTo(ax + 40, top(ax + 40) + 6); ctx.lineTo(ax - 40, top(ax - 40) + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(ax - 42, top(ax - 42) - 1); ctx.quadraticCurveTo(ax, top(ax) - 23, ax + 42, top(ax + 42) - 1); ctx.quadraticCurveTo(ax, top(ax) - 14, ax - 42, top(ax - 42) - 1); ctx.fill();
-      ctx.fillStyle = '#eafaff'; ctx.strokeStyle = '#8acdf0'; ctx.lineWidth = 1.2;
-      for (let x = ax - 32, q = 0; x <= ax + 32; x += 9, q++) {
-        const y0 = top(x) + 5, y1 = gyAt(x) - 34 - (q % 2) * 4;
-        ctx.beginPath(); ctx.moveTo(x - 3.5, y0); ctx.lineTo(x + 3.5, y0); ctx.lineTo(x, y1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-    }
-    // speed streaks while pushing
-    if (k > 0.33 && k < 0.5) {
-      ctx.save(); ctx.globalAlpha *= v.seg(k, 0.33, 0.36) * (1 - v.seg(k, 0.46, 0.5));
-      for (let i = 0; i < 3; i++) { const ph = v.phase(t, 0.3, i * 0.33), lx = FX - 46 - ph * 50, ly = fy - 14 - i * 9; v.line(lx, ly + (lx - FX) * sl, lx - 18, ly + (lx - 18 - FX) * sl, 'rgba(255,255,255,0.85)', 2.5); }
-      ctx.restore();
-    }
-    // snowflakes along the ice after the swap: Pip (now up front) collects them
-    for (const [q, fk] of [[0, 0.76], [1, 0.82]]) {
-      const wx0 = Sk(fk) + FX + 30, x = scr(wx0), y = gyAt(x) - 30 + Math.sin(t * 3 + q) * 2;
-      if (k < fk) { if (x < W + 20) { ctx.save(); ctx.translate(x, y); ctx.rotate(t); ctx.strokeStyle = '#5aa9e6'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(-Math.cos(a) * 6, -Math.sin(a) * 6); ctx.lineTo(Math.cos(a) * 6, Math.sin(a) * 6); } ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore(); } }
-      else { v.sparkle(FX + 18, fy - 36, v.seg(k, fk, fk + 0.06), '#fff', 8); const u = v.seg(k, fk, fk + 0.08); if (u < 1) { ctx.save(); ctx.globalAlpha *= 1 - u; v.label('+1', FX + 26, fy - 44 - u * 10, 12, '#bfeaff'); ctx.restore(); } }
-    }
-    // words
-    const by = fy - 40;
-    if (k > 0.1 && k < 0.18) v.bubble('Duck!', FX + 18, by);
-    if (k > 0.3 && k < 0.4) v.bubble('Push!', FX - 18, by);
-    if (k > 0.42 && k < 0.52) v.label('HOP!', FX + 30, 54, 16, '#fff');
-    if (k > 0.6 && k < 0.74) v.label('SWAP!', FX, 40, 18, v.c.gold);
-    v.confetti(FX, fy - 30, v.seg(k, 0.88, 0.99));
+    pw9Cut(v, u, 3);
   },
 });
 
