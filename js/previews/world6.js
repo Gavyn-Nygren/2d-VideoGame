@@ -27,185 +27,40 @@ const pw6Cyc = (t, loop, w) => t * Math.max(1, Math.round(w * loop / (Math.PI * 
 const pw6Clouds = (v, t, loop) => v.clouds(6 + Math.sin(t / loop * Math.PI * 2) * 2.5);
 
 /* ---- 6-1 Monster Feeding ---- */
-// a food like monDrawFood: 'apple' | 'cake' | 'fish'
-function pw6Food(v, type, x, y, s = 1, rot = 0) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(s, s);
-  ctx.lineWidth = 2; ctx.strokeStyle = v.c.ink; ctx.lineJoin = 'round';
-  if (type === 'apple') {
-    v.fillCircle(0, 1, 9, '#e5413a'); ctx.stroke();
-    v.fillCircle(-3.5, -2, 2.6, 'rgba(255,255,255,0.5)');
-    v.line(0, -7, 1, -12, '#6b4630', 2);
-    ctx.fillStyle = '#5cc27f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(5.5, -11, 4.5, 2.2, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  } else {
-    ctx.fillStyle = '#f6e0b5'; v.rr(-9, -1, 18, 10, 3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff9ccf'; ctx.beginPath(); ctx.arc(0, -1, 9, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    v.fillCircle(0, -11, 3, '#e5413a'); ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  ctx.restore();
-}
-// the catcher's basket, rim centred at (x, y)
-function pw6Basket(v, x, y) {
-  const ctx = v.ctx;
-  ctx.lineWidth = 2; ctx.strokeStyle = v.c.ink; ctx.lineJoin = 'round'; ctx.fillStyle = '#d8a45e';
-  ctx.beginPath(); ctx.moveTo(x - 15, y); ctx.lineTo(x + 15, y); ctx.lineTo(x + 11, y + 11); ctx.lineTo(x - 11, y + 11); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#b07a3a'; ctx.lineWidth = 1.5; ctx.beginPath();
-  ctx.moveTo(x - 13, y + 5); ctx.lineTo(x + 13, y + 5);
-  for (const dx of [-7, 0, 7]) { ctx.moveTo(x + dx, y + 2); ctx.lineTo(x + dx * 0.8, y + 10); }
-  ctx.stroke();
-  ctx.fillStyle = '#e9c48a'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2; v.rr(x - 16, y - 2, 32, 4, 2); ctx.fill(); ctx.stroke();
-}
-// the chef's white toque on a hero whose head top is at (x, y)
-function pw6Toque(v, x, y) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.8;
-  v.rr(x - 8, y - 8, 16, 10, 3); ctx.fill(); ctx.stroke();
-  for (const [dx, dy, r] of [[-5, -11, 5.5], [5, -11, 5.5], [0, -15, 6.5]]) { v.circle(x + dx, y + dy, r); ctx.fill(); ctx.stroke(); }
-  ctx.fillRect(x - 7, y - 11, 14, 6);
-}
-// the cauldron on its little fire, feet at (x, y)
-function pw6Pot(v, x, y, t) {
-  const ctx = v.ctx;
-  for (let i = -1; i <= 1; i++) {
-    const h = 7 + 3 * (0.5 + 0.5 * Math.sin(t * 20 + i * 2));
-    ctx.fillStyle = i ? '#ffb347' : '#ffd75a'; ctx.beginPath(); ctx.moveTo(x + i * 6 - 3, y);
-    ctx.quadraticCurveTo(x + i * 6 - 1.5, y - h * 0.6, x + i * 6, y - h); ctx.quadraticCurveTo(x + i * 6 + 1.5, y - h * 0.6, x + i * 6 + 3, y); ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = '#3c3a52'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2;
-  ctx.fillRect(x - 9, y - 6, 3, 6); ctx.fillRect(x + 6, y - 6, 3, 6);
-  v.circle(x, y - 15, 11); ctx.fill(); ctx.stroke();
-  v.fillCircle(x - 4, y - 18, 2.8, 'rgba(255,255,255,0.18)');
-  ctx.fillStyle = '#9aa0c0'; v.rr(x - 12, y - 27, 24, 5, 2.5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#7be08a'; ctx.beginPath(); ctx.ellipse(x, y - 27, 9, 1.8, 0, 0, Math.PI * 2); ctx.fill();
-}
-// Munch, the purple monster (monDrawBig), feet on y, facing left. o: open (mouth 0..1), g (grumpy 0..100), full, arms (0..1 up), look, t
-function pw6Munch(v, x, y, o) {
-  const ctx = v.ctx, rx = 34, ry = 36, cy = y - ry, f = -1, t = o.t;
-  const body = '#8f7be8', grumpy = !o.full && o.g >= 75, bob = Math.sin(t * 2.6) * 1.5;
-  ctx.save(); ctx.translate(x, cy + bob);
-  ctx.lineWidth = 2.5; ctx.strokeStyle = v.c.ink; ctx.lineJoin = 'round'; ctx.fillStyle = body;
-  const tap = grumpy ? Math.max(0, Math.sin(t * 9)) * 4 : 0;
-  v.rr(-f * 13 - 9, ry - 10 - bob, 18, 10, 5); ctx.fill(); ctx.stroke();
-  v.rr(f * 13 - 9, ry - 10 - tap - bob, 18, 10, 5); ctx.fill(); ctx.stroke();
-  for (const dx of [-1, 1]) {
-    ctx.save(); ctx.translate(dx * (rx - 4), 4); ctx.rotate(-dx * (0.3 + 2.2 * o.arms));
-    ctx.beginPath(); ctx.ellipse(0, 8, 6, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-  }
-  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(-rx * 0.35, -ry * 0.5, rx * 0.3, ry * 0.18, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = v.c.paper; ctx.beginPath(); ctx.moveTo(-f * 6 - 5, -ry + 4); ctx.lineTo(-f * 7, -ry - 11); ctx.lineTo(-f * 6 + 5, -ry + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(-f * 5, 14, 17, 14, 0, 0, Math.PI * 2); ctx.fill();
-  // face: eyes at (ex +- 8, ey), mouth at (mx, my)
-  const ex = f * 7, ey = -15, er = 6, mx = f * 7, my = 2;
-  if (grumpy || o.full) { ctx.fillStyle = grumpy ? 'rgba(255,70,70,0.55)' : 'rgba(255,120,160,0.5)'; for (const d of [-1, 1]) { v.circle(ex + d * 14, ey + 10, 4.5); ctx.fill(); } }
-  ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (const d of [-1, 1]) {
-    const exx = ex + d * 8;
-    if (o.full) { ctx.beginPath(); ctx.arc(exx, ey + 1, 4, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); continue; }
-    ctx.fillStyle = '#fff'; v.circle(exx, ey, er); ctx.fill(); ctx.stroke();
-    v.fillCircle(exx + o.look[0], ey + o.look[1], er * 0.48, v.c.ink);
-    if (o.g >= 45) { // brows: inner ends down
-      const a = o.g >= 75 ? 0.5 : 0.25, L = 5;
-      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(exx - d * L * Math.cos(a), ey - 9 - L * Math.sin(a)); ctx.lineTo(exx + d * L * Math.cos(a), ey - 9 + L * Math.sin(a)); ctx.stroke(); ctx.lineWidth = 2.5;
-    }
-  }
-  if (o.open > 0.1) {
-    const mh = 3 + 9 * o.open, mw = 10;
-    ctx.save(); ctx.fillStyle = '#3a1630'; ctx.beginPath(); ctx.ellipse(mx, my, mw, mh, 0, 0, Math.PI * 2); ctx.fill(); ctx.clip();
-    ctx.fillStyle = '#ff8fb0'; ctx.beginPath(); ctx.ellipse(mx, my + mh * 0.8, mw * 0.6, mh * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; for (const d of [-0.45, 0.45]) { ctx.beginPath(); ctx.moveTo(mx + d * mw - 2.5, my - mh); ctx.lineTo(mx + d * mw + 2.5, my - mh); ctx.lineTo(mx + d * mw, my - mh + 4); ctx.closePath(); ctx.fill(); }
-    ctx.restore(); ctx.beginPath(); ctx.ellipse(mx, my, mw, mh, 0, 0, Math.PI * 2); ctx.stroke();
-  } else if (o.full || o.g < 45) { ctx.beginPath(); ctx.arc(mx, my - 4, 7, 0.18 * Math.PI, 0.82 * Math.PI); ctx.stroke(); }
-  else if (o.g < 75) { ctx.beginPath(); ctx.moveTo(mx - 5, my); ctx.lineTo(mx + 5, my + 1); ctx.stroke(); }
-  else { ctx.beginPath(); ctx.arc(mx, my + 5, 5, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke(); }
-  ctx.restore();
-}
-// the grumpy meter (monDrawMeter): a bar with a mood face at its left end, centred at (x, y)
-function pw6Meter(v, x, y, g) {
-  const ctx = v.ctx, col = g >= 75 ? '#ff5a5a' : g >= 45 ? '#ffc53d' : '#7be08a';
-  ctx.fillStyle = 'rgba(28,26,54,0.7)'; v.rr(x - 30, y - 6, 62, 12, 6); ctx.fill();
-  ctx.fillStyle = col; v.rr(x - 28, y - 4, Math.max(6, 58 * v.clamp(g, 0, 100) / 100), 8, 4); ctx.fill();
-  ctx.fillStyle = col; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 2; v.circle(x - 31, y, 8); ctx.fill(); ctx.stroke();
-  v.fillCircle(x - 34, y - 2, 1.3, v.c.ink); v.fillCircle(x - 28, y - 2, 1.3, v.c.ink);
-  ctx.lineWidth = 1.6; ctx.beginPath();
-  if (g < 45) ctx.arc(x - 31, y + 0.5, 3, 0.15 * Math.PI, 0.85 * Math.PI);
-  else if (g < 75) { ctx.moveTo(x - 34, y + 3.5); ctx.lineTo(x - 28, y + 3.5); }
-  else ctx.arc(x - 31, y + 6, 3, 1.2 * Math.PI, 1.8 * Math.PI);
-  ctx.stroke();
-}
-
-// 6-1: Pip the chef throws an apple, Bo catches it in the basket and feeds grumpy Munch, who cheers up
+// Pip throws three things from the food wagon, Bo stacks them up on the tray, runs under Munch's nose and tosses the lot in
+const PW6F = { k: 0.42, x0: 8, gy: 150, dish: ['apple', 'pie', 'cake'], at: [0.5, 1.35, 2.2], fly: 0.72, toss: 4.02, mouth: [578, 636] };
 definePreview('Monster Feeding', {
-  blurb: 'One throws the food, one catches it and feeds the hungry monster!',
-  loop: 7, still: 1.6,
-  scene(v, t, part = 3) {
-    const ctx = v.ctx, k = t / 7, gy = 150, kTop = 94, mX = 274;
-    pw6Theme(v);
-    if (part & 1) {
-      v.sky(); v.sun(118, 30); pw6Clouds(v, t, 7); v.hills(gy - 30); v.ground(gy);
-      // the kitchen: a stone ledge on the left with the pot
-      v.block(-4, kTop, 70, v.H - kTop + 2);
-      pw6Pot(v, 16, kTop, t);
-    }
-    if (!(part & 2)) return;
-    // timeline: charge 0.02-0.16, flight 0.16-0.3, carry 0.34-0.48, toss 0.5-0.56, chomp 0.56-0.62, cheer, walk back 0.78-0.94
-    const fly = v.seg(k, 0.16, 0.3), toss = v.seg(k, 0.5, 0.56), fed = k >= 0.56;
-    const g = k < 0.56 ? v.lerp(30, 88, v.seg(k, 0, 0.56)) : k < 0.62 ? v.lerp(88, 5, v.seg(k, 0.56, 0.62)) : v.lerp(5, 30, v.seg(k, 0.7, 1));
-    // Bo: to the X, catch, carry to Munch, back again
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.36), 4) : 0);
-    let boX = v.lerp(118, 150, v.ease.inOut(v.seg(k, 0.12, 0.26))), boFace = 1;
-    if (k > 0.34) boX = v.lerp(150, 226, v.ease.inOut(v.seg(k, 0.34, 0.48)));
-    if (k > 0.78) { boX = v.lerp(226, 118, v.ease.inOut(v.seg(k, 0.78, 0.94))); boFace = k < 0.96 ? -1 : 1; }
-    const boY = gy + walk(0.12, 0.26) + walk(0.34, 0.48) + walk(0.78, 0.94) + v.hop(toss, 8);
-    const rimY = boY - 24 - 12;
-    // the aim: a dotted arc and the X where it lands
-    const x0 = 56, y0 = kTop - 30, x1 = 150, y1 = gy - 40;
-    const arc = u => [v.lerp(x0, x1, u), v.lerp(y0, y1, u) - 4 * 50 * u * (1 - u)];
-    if (k > 0.04 && k < 0.3) {
-      ctx.save(); ctx.globalAlpha = k < 0.16 ? v.seg(k, 0.04, 0.08) : 1 - v.seg(fly, 0.6, 1);
-      for (let i = 1; i < 10; i++) { const [px, py] = arc(i / 10); v.fillCircle(px, py, 2.2, v.c.pip); }
-      ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath();
-      ctx.moveTo(x1 - 8, gy - 9); ctx.lineTo(x1 + 8, gy + 1); ctx.moveTo(x1 + 8, gy - 9); ctx.lineTo(x1 - 8, gy + 1); ctx.stroke();
-      ctx.strokeStyle = v.c.pip; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
-    }
-    // Munch, its meter, and where it looks
-    let fx = boX, fy = rimY;
-    if (k > 0.16 && k < 0.3) [fx, fy] = arc(fly);
-    const near = k > 0.42 && k < 0.58, chomp = k > 0.56 && k < 0.62 ? Math.abs(Math.cos(v.seg(k, 0.56, 0.62) * Math.PI * 2)) : 0;
-    const lx = fx - mX, ly = fy - (gy - 50), ld = Math.hypot(lx, ly) || 1;
-    pw6Munch(v, mX, gy, { t: pw6Cyc(t, 7, 2.6), g, full: fed && k < 0.86, open: chomp || (near ? v.seg(k, 0.42, 0.5) : 0), arms: fed && k < 0.8 ? 0.6 + 0.4 * Math.sin(t * 14) : near ? 1 : 0, look: [lx / ld * 2.5, ly / ld * 2.5] });
-    pw6Meter(v, mX + 2, gy - 98, g);
-    // Pip on the ledge in the chef's hat; the next apple pops out of the pot at the end
-    const charge = k < 0.16 ? v.seg(k, 0.02, 0.15) : 0, throwK = v.seg(k, 0.16, 0.2), hasFood = k < 0.16 || k > 0.9;
-    const pipX = 42, happy = fed && k < 0.84;
-    v.hero(0, pipX, kTop, { face: 1, sq: k < 0.16 ? -0.08 * charge : 0.1 * (1 - throwK), mood: happy ? 'joy' : k > 0.02 && k < 0.16 ? 'grit' : 'happy' });
-    pw6Toque(v, pipX, kTop - 24);
-    if (hasFood) {
-      const pk = v.seg(k, 0.9, 0.96);
-      if (k > 0.9 && pk < 1) pw6Food(v, 'apple', v.lerp(16, pipX + 12, pk), v.lerp(kTop - 30, kTop - 26, pk) - Math.sin(pk * Math.PI) * 18, 0.8);
-      else pw6Food(v, 'apple', pipX + 12 - 4 * charge, kTop - 26 - 4 * charge, 0.8);
-    }
-    if (k > 0.03 && k < 0.16) { // the charge ring
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,26,54,0.35)'; v.circle(pipX, kTop - 12, 17); ctx.stroke();
-      ctx.strokeStyle = charge >= 1 ? v.c.gold : v.c.pip; ctx.beginPath(); ctx.arc(pipX, kTop - 12, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge); ctx.stroke();
-    }
-    // Bo with the basket on top; the apple rides in it, then flies into Munch's mouth
-    v.hero(1, boX, boY, { face: boFace, mood: happy ? 'joy' : k > 0.24 && k < 0.34 ? 'wow' : 'happy' });
-    const inBasket = k >= 0.3 && k < 0.5;
-    if (inBasket) pw6Food(v, 'apple', boX, rimY - 3, 0.8);
-    pw6Basket(v, boX, rimY);
-    if (k > 0.16 && k < 0.3) pw6Food(v, 'apple', fx, fy, 0.9, t * 9);
-    if (toss > 0 && toss < 1) pw6Food(v, 'apple', v.lerp(boX, mX - 7, toss), v.lerp(rimY - 3, gy - 34, toss) - Math.sin(toss * Math.PI) * 22, 0.8, t * 9);
-    // words and the happy end
-    if (k > 0.27 && k < 0.36) v.label('Catch!', boX, rimY - 22, 14, '#fff');
-    if (k > 0.56 && k < 0.8) v.label('YUM!', mX - 4, gy - 120 - v.ease.out(v.seg(k, 0.56, 0.64)) * 6, 18, v.c.gold);
-    if (fed && k < 0.84) {
-      v.heart(mX - 40, gy - 82 - v.seg(k, 0.58, 0.84) * 16, 6 * v.seg(k, 0.58, 0.62));
-      v.star(v.W / 2 + 30, 40 - v.ease.back(v.seg(k, 0.6, 0.68)) * 6, 12 * v.ease.back(v.seg(k, 0.6, 0.68)) * (1 - v.seg(k, 0.8, 0.84)));
-    }
-    v.confetti(mX - 20, gy - 70, v.seg(k, 0.57, 0.82));
+  blurb: 'One cooks on the wagon, one runs with the tray. Feed the monsters before they get grumpy!',
+  loop: 7, still: 3.55,
+  draw(v, t) {
+    const c = v.ctx, Q = PW6F, k = Q.k, X = x => (x - Q.x0) * k, Y = y => Q.gy + (y - 720) * k, big = u => v.ease.inOut(u), arc = (a, z, u, h) => [v.lerp(a[0], z[0], u), v.lerp(a[1], z[1], u) - 4 * h * u * (1 - u)];
+    v.scene('feedgarden', 330, { y: Q.gy - 148 }); v.block(-4, Q.gy, v.W + 8, 40);
+    // Bo: a step to each dish, then over to Munch, a jump for joy and back again
+    const spots = [330, 372, 318], stop = i => Q.at[i] + Q.fly, x = t < stop(0) ? v.lerp(300, spots[0], big(v.seg(t, 0.3, stop(0)))) : t < stop(1) ? v.lerp(spots[0], spots[1], big(v.seg(t, stop(0) + 0.1, stop(1) - 0.04))) : t < stop(2) ? v.lerp(spots[1], spots[2], big(v.seg(t, stop(1) + 0.1, stop(2) - 0.04))) : t < 5.7 ? v.lerp(spots[2], 470, big(v.seg(t, stop(2) + 0.12, 3.86))) : v.lerp(470, 300, big(v.seg(t, 5.7, 6.75)));
+    const got = Q.at.filter((q, i) => t >= stop(i)).length, fed = Q.dish.filter((q, i) => t > Q.toss + i * 0.16 + 0.42).length, joy = fed === 3 && t < 5.7, y = 720 - (joy ? Math.abs(Math.sin((t - 4.8) * 7)) * 26 : 0), lean = v.clamp((t < 3.86 && t > stop(2) + 0.12 ? 0.5 : 0) + (got && t < stop(got - 1) + 0.25 ? Math.sin((t - stop(got - 1)) * 26) * 0.4 : 0), -1, 1);
+    // Munch with his eyes on the food, his mouth wide open for it
+    const air = Q.dish.findIndex((q, i) => t > Q.at[i] && t < stop(i)), P = Q.at.map((q, i) => arc([190, 596], [spots[i], 650 - i * 13], v.seg(t, q, q + Q.fly), 74)), look = air >= 0 ? P[air] : [x, 650], d = Math.atan2(look[1] - 570, look[0] - 590), open = Math.min(v.seg(t, 3.3, 3.8), 1 - v.seg(t, 4.85, 4.95));
+    v.game(() => {
+      c.save(); c.translate(X(0), Y(0)); c.scale(k, k);
+      FEEDA.wagon({ wag: { m: { x: -44, y: 720 - FEED.deck }, v: 0, spin: 0.3, sq: 0, lift: 0 }, phase: 'feed', stop: 0, fin: null, clock: t }, t + 9);
+      BEAST.munch({ x: 632, eaten: fed, need: 9, chew: t > 4.44 && t < 5.3 ? 1 : 0, tan: 0, hop: joy ? Math.abs(Math.sin((t - 4.8) * 6)) * 14 : 0, happy: joy ? 1 : 0, yuck: 0, grump: t < 4.4 ? 20 + v.seg(t, 0, 4) * 45 : 20, open, seed: 1, gz: [Math.cos(d), Math.sin(d)] }, { foods: [], hero: [], clock: t }, t + 9);
+      c.restore();
+    });
+    // Pip on the deck winds up and lets go
+    const i = Q.at.findIndex(q => t < q), w = i >= 0 ? v.seg(t, Q.at[i] - 0.45, Q.at[i]) : 0, let0 = Q.at.some(q => t >= q && t < q + 0.2);
+    v.hero(0, X(172), Y(628), { s: 0.78, face: 1, pose: let0 ? 'throw' : undefined, mood: joy ? 'joy' : w > 0.1 ? 'grit' : 'happy', sq: -0.08 * w, tilt: let0 ? 0.24 : -0.2 * w });
+    v.hero(1, X(x), Y(y), { s: 0.78, face: t > 5.7 && t < 6.75 ? -1 : 1, mood: joy ? 'joy' : air >= 0 ? 'wow' : 'happy', hands: [[-13, -27], [13, -27]], air: joy });
+    const food = (type, px, py, r = 0, z = 1) => v.game(() => { c.save(); c.translate(X(px), Y(py)); c.rotate(r); c.scale(k * z, k * z); blitSprite(dishPic(type), 0, 0); c.restore(); });
+    if (i >= 0 && t > Q.at[i] - 0.5) food(Q.dish[i], 168 - w * 9, 600 - w * 5, -w * 0.6);
+    // the aim: dots along the arc while the button is held
+    if (w > 0) { c.fillStyle = v.c.pip; for (let n = 2; n < 11 * w; n++) { const q = arc([190, 596], [spots[i], 650], n / 11, 74); c.globalAlpha = 0.35 + n * 0.05; v.circle(X(q[0]), Y(q[1]), 1.9); c.fill(); } c.globalAlpha = 1; }
+    v.pic('tray', [-27, -7, 27, 9], FEEDA.spr.tray, X(x), Y(y - 66), k, { rot: lean * 0.25 });
+    for (let n = 0; n < got; n++) { const u = v.seg(t, Q.toss + n * 0.16, Q.toss + n * 0.16 + 0.42), y0 = y - 74 - n * 13, a = lean * (0.25 + n * 0.12); if (u >= 1) continue; const q = u > 0 ? arc([x, y0], Q.mouth, u, 40) : [x + Math.sin(a) * n * 13 + lean * n * n * 1.4, y0]; food(Q.dish[n], q[0], q[1], u > 0 ? u * 7 : a + (n % 2 ? 0.08 : -0.08)); }
+    if (air >= 0) food(Q.dish[air], P[air][0], P[air][1], (t - Q.at[air]) * 8);
+    if (got && t < stop(got - 1) + 0.5) v.label('x' + got, X(x) + 22, Y(620) - v.seg(t, stop(got - 1), stop(got - 1) + 0.5) * 8, 13 + got * 2, v.c.gold);
+    if (fed && t < 5.6) { v.label(['Mmm!', 'Nom!', 'YUM!'][fed - 1], X(500), Y(530) - 6 * v.ease.out(v.seg(t, 4.44, 4.9)), 15 + fed * 2, v.c.gold); v.confetti(X(Q.mouth[0]), Y(Q.mouth[1]) - 10, v.seg(t, 4.46, 5.8)); }
+    const dark = Math.max(v.seg(t, 6.78, 7), 1 - v.seg(t, 0, 0.2)); if (dark > 0) { c.fillStyle = `rgba(20,16,30,${dark})`; c.fillRect(0, 0, v.W, v.H); }
   },
-  draw(v, t) { pw6Loop(v, t, 7, 0.25, (tt, part) => this.scene(v, tt, part)); },
 });
 
 /* ---- 6-2 Tug of War ---- */
