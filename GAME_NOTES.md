@@ -215,32 +215,12 @@ Space, friendly and floaty: a deep blue-violet starry sky, a big ringed planet, 
 
 ### World 16: Sugar Rush Factory (mixed)
 Candy land and a candy factory, sweet and silly: a pink and peach sky with cotton candy clouds, chocolate ground with frosting on top, lollipops everywhere. Helpers are friendly (Boss Bonbon the factory boss, gummy bears on inner tubes). Nothing is scary and nobody gets hurt (fails are "Blech!", "Bloop!", "Bonk!", "Boing!"). Three team levels then a versus finale. Gavyn picked 4 of 9 ideas and their order (Nov 2026; he skipped Taffy Stretch Bridge, Cotton Candy Clouds, Gingerbread House Rush, Cake Decorating Duel and Candy Cane Sled Race). The world name is Claude's pick.
-- **16-1 Conveyor Belt Chaos** (team, `ownStep`, `ownHUD`, `noFalls`): one works the levers that change belt speed and direction, the other rides the belts and sorts candy into the right bins (Gavyn's pitch). Side view of a pink candy factory, one screen per room, and the jobs swap every room (Pip sorts rooms 1 and 3).
-  - **Operator:** walks the catwalk along the top (no jumping up there) between lever stations. At a belt lever, the action flips the direction and ▲ ▼ go stop / slow / fast. At the lift lever, ▲ ▼ move it and the action toggles. At the trapdoor lever, the action or ▼ opens it, and holding keeps it open. The operator never touches candy.
-  - **Sorter:** a platformer on the floor. Belts are one-way and carry you. The action grabs a candy in reach (it prefers kinds the order still needs), and the action again tosses it in an aimed arc into the bin in front; ▼ + action just drops it. Candy on a fast belt is "Too fast!".
-  - **Candy:** chutes only drop candy while their belt runs, so an idle operator means no candy. Every kind has a colour and a shape: lollipop, gumdrop, chocolate bar, toffee, and the gift (a wrapped toffee).
-  - **Soft misses:**
-    - Candy off a belt end into a grate or the recycler comes back later ("Recycled!").
-    - A wrong bin is "Blech! Wrong flavour!" and the candy pops back out.
-    - Floor candy poofs back after 20 s.
-    - An unwrapped toffee anywhere but on the wrapper's belt goes "Back to the wrapper!". A toffee in the gift box is a lesson, not a Blech.
-    - Useless candy that fills the screen poofs back so the chutes never stall.
-  - **Rooms:**
-    1. Lollipop Line: one belt, 2 bins.
-    2. Gumdrop Gallery: stacked belts, and a lift up to the high gumdrop shelf.
-    3. Wrap & Ribbon: the wrapper only wraps on slow, and a trapdoor drops candy to the low belt.
-    4. Rush Hour: everything, with two chutes, then Boss Bonbon's confetti finale.
-  - **HUD and prompts:** the order board is at the top centre. Job cards sit in the bottom corners; they and the prompts follow each player's device, and the computer's card says "(computer)". Operator prompts cover walking to the right lever, start, slow, flip (toward the wrapper, or away from a wall pile), get ready at the trapdoor, open it, and lift up/down. Sorter prompts cover grab, toss, which way to the bin, the lift, hopping down, and dropping an unwrapped toffee. The action labels read grab / lever per role.
-  - **Gold help (always announced):**
-    - Gold grabber after 4 useful candies recycled in a room.
-    - Gold labels after 2 Blechs.
-    - Gold candy after 30 s without a sort.
-    - Gold wrapper after 3 unwrapped rush-throughs.
-    - Gold trapdoor (wider, open 1.6 s) after 3 good candies ride past the trapdoor.
-  - **Medal and results:** Gold ≤ 4:00 with ≤ 3 Blechs, Silver ≤ 7:00 with ≤ 8. Results show candy sorted per player, Blechs, Recycled and lever pulls.
-  - **Brain** (`conveyor`): the operator works out the wanted direction and speed for each belt, the lift and the trapdoor, and walks to the most urgent lever. The sorter uses the lift, drops through belts and jump-grabs.
-  - **Bot times:** computer pair about 2:40. Noisy pairs 3:20-4:00. Prompt-following scripted kids with the computer 2:35-3:40.
-  - **Fairness:** idle, solo and lazy (one press per room) partners never get past room 2. A lever-masher with a computer sorter can clear room 1 (the warm-up).
+- **16-1 Conveyor Belt Chaos** (team, `ownStep`, `noFalls`, rebuilt Dec 2026; the lever worker and the sorter are gone): the factory has until tonight to make the biggest sweet in the world. A ball of toffee drops on the belt and rolls through the whole works while Pip and Bo feed it, and at the end they ride it. One course 27600 px long, `cbeltCourse()`; the heroes are the file's own (`st.q`).
+  - **Work:** Pip picks up orange sweets, Bo blue ones (walk into them, up to four on the head). The action throws one at the ball (hold to keep throwing, reach 620), pulls the lever they stand at, or, with empty hands, tosses one of the partner's sweets over. Every layer needs both colours (`CBELT.need` 12, 14, 14); the ring round the ball shows how much. Golden toffees +3. Sour lemons make you drop the stack. In front of the ball for too long: rolled up once round. Under a press: flat for a moment.
+  - **Parts:** Sugar Hall (toffee, then chocolate), the Ovens (three cookie presses, each held up for four seconds by a lever), the Glass Tower (belts that run the wrong way until flipped, two lifts that need both on their own lever), Too Fast! (Boss Bonbon's lever comes off: sweets rain down, flaps to raise before the ball gets there, each with one hero's own lever, candyfloss rolling in behind), out through the sugar window, then on top of the ball over the roofs: both hop together for a big hop over gaps, chimneys and carts, duck under pipes, washing and banners, and lamps, stalls and Boss Bonbon himself stick to it. The last leap lands it on a giant stick at the fair.
+  - **Never stuck:** a missed flap bounces the ball back up off marshmallows; a hero far behind or caught by the candyfloss is carried to the ball. One player alone cannot start the belt.
+  - **Medals:** Gold 240 sweets, 4:00, 12 bumps; Silver 150, 5:40, 24 (`recordName` 'Conveyor Belt Chaos 2'). Bots: pair 2:33-2:39 (350+ sweets, 6-10 bumps), noisy and clumsy 2:27-3:45, all clear. Song `candyline`, faster once the line runs away.
+  - Art: six backdrops in `candy-kit.js` (`w16sugar`, `w16ovens`, `w16tower`, `w16rush`, `w16roofs`, `w16fair`), painters in `CBART`, the ball's skin is one canvas painted afresh only when something sticks to it (`cbeltSkin`). Outfit `sweetworks` with the part `paperhat`. Test from a part: `MODES.conveyor.testX` = 2800, 5300, 6990, 13500 or 22000.
 - **16-2 Gumball Machine Puzzle** (team, mode `gumball`, `ownStep`, `noFalls`; rebuilt Dec 2026 as one roll through the inside of the machine): Pip and Bo are shrunk and shut in clear candy shells. They roll (◀ ▶ speed up, ▲ hop) and slam (the action in the air or on the ground: drop hard, press what is under you, knock loose gumballs away). World 9100 x 3840 px, a shell has radius 24; the course is made of lines in `gmachCourse()` (rails, decks, walls, goo) and `gmachHit` rolls anything round along them.
   - **The way down:** the globe drains under them (a coin, the crank), a glass tube, the seesaw (one on the low end, a slam on the high end throws the partner up to a big button that lifts it for both), a chute, the sorter (each rocks in a bowl to flip a flap, eight gumballs to their own bins), three cogs over gum goo, a hamster wheel that drives the partner's lift past steam jets (the runner then goes up the tube), a slam button that drops the jawbreaker, the marble run with the jawbreaker behind them (gumdrop springs, arrows, a loop), the bubble vat (slam the high bellows, in turns, 7 pumps), a bubble ride past rock candy (both lean), the crank wheel they run in together (3 turns), and a flood of gumballs out of the flap.
   - Nobody dies: goo sends you round through a tube, the jawbreaker flattens you for a moment, steam and rock candy cost a few golden gumballs ("ouch"). Medals: golden gumballs 120 / 80, time 190 / 310 s, ouches 5 / 14 (bots: 98 s, 150 gumballs). Looks: `GMACH_LOOKS`, scenes `w16pipes`, `w16brass`, `w16run`, `w16gum` in candy-kit.js. Song `gumworks`.
@@ -853,7 +833,7 @@ Gavyn (2026-11-16) asked for a review of Worlds 6-40 for unintuitive controls, l
 - **Rows**: a row whose label starts with the action word gets the action button too ("A or F brake"). The check in `tools/controls/check.js` ("every control row is short and plain, no key twice") covers every level.
 - **Control changes**: 13-2 jack stool (above; his neck only grows while someone stands on him, so a lever pulled too early can't lift the empty stool out of reach); 39-2 holding on is ▼ on a ledge (the action held with nothing to pull or ring lets you keep walking); 27-4 ▼ on the floor puts a part down; 24-1 ◀ brakes too. Gavyn may veto the 39-2 change and the second buttons.
 - **Phone**: on a short screen (under 520 px tall) the ready card hides its footer line and the "After the swap" strip, shrinks the medal icons so the goals sit on one line, and on boss levels leaves the first part's how-to lines to its room card. 22 levels still scroll a little on a landscape phone (32 did before).
-- Left for later (in the PR): 35-1's exam keeps its own per-gate lines instead of jobs; "let go" on both buttons in 6-2, 14-3, 17-4, 26-1, 32-3 and 36-3 needs play checks; 16-1 plain ▼ to put a candy down; 39-2 on a climb still uses the action to hold on.
+- Left for later (in the PR): 35-1's exam keeps its own per-gate lines instead of jobs; "let go" on both buttons in 6-2, 14-3, 17-4, 26-1, 32-3 and 36-3 needs play checks; 39-2 on a climb still uses the action to hold on.
 
 ### Music and sound (Nov 2026)
 Gavyn (2026-11-14): the game needs a base background music, themed music where it fits, and richer sound effects, with each level having its own sounds where it makes sense. Everything is made live with WebAudio, so the game stays self-contained: no sound files.
@@ -1068,7 +1048,6 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - World 14 is called "Dino Valley" (Claude's pick). Keep it or rename it?
 - World 15 is called "Orbit Outpost" (Claude's pick). Keep it or rename it?
 - World 16 is called "Sugar Rush Factory" (Claude's pick). Keep it or rename it?
-- 16-1 Conveyor Belt Chaos: room 1 needs only one lever press from the operator (a warm-up). Give the lever worker more to do there?
 - 16-4 Sprinkle Catch: a bump is a nudge (the bumped player gets 1 s to scoop the spilled candy back and can't be bumped again for 2.5 s), and Jelly Floor bounces settle. Is that the right feel?
 - 15-4 Planet Hop Race: running round a planet is relative to your own up, but in the air ◀ ▶ and the jet puff follow the screen (changed in review because it saved far more jumps). Check it feels right with kids.
 - 14-2 Pterodactyl Express runs about 4.5 minutes for a good pair (longest in World 14) and 14-3 Tar Pit Pull about 1-3 minutes. Shorten or lengthen after playtests?

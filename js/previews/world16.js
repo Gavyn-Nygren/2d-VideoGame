@@ -8,121 +8,35 @@ if (typeof definePreview === 'function') {
   function pw16Pic(key, w, h, paint) { let cv = pw16Pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pw16Pics.set(key, cv); } return cv; }
   function pw16Scene(name, wide = 1) { return pw16Pic('scene' + name + wide, 320 * wide, 180, c => { const S = SCENES[name]; c.scale(1 / 3, 1 / 3); for (let i = 0; i < wide; i++) { c.save(); c.translate(i * 960, 0); S.sky(c, 960, 540, Brush.rng(11)); c.restore(); } S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); }); }
   // ----- BEGIN 16-1 Conveyor Belt Chaos preview -----
-  // Pip slows the belt from the catwalk lever, Bo hops up, grabs the lollipop and tosses it into the right bin.
-  // belt travel (px) at time t: fast (60 px/s) until Pip slows it at 1.0 s, then slow (20 px/s); 160 px a loop,
-  // a whole number of chevrons, so the belt loops without a jump
-  const pw16cBeltD = t => (t < 1 ? 60 * t : 60 + 20 * (t - 1));
-  const pw16cLolly = (v, x, y, s = 1) => {
-    const ctx = v.ctx;
-    v.line(x, y + 4 * s, x, y + 13 * s, '#f4efe6', 2.2 * s);
-    v.fillCircle(x, y, 6.5 * s, '#ff5c9a');
-    ctx.strokeStyle = '#fff3f8'; ctx.lineWidth = 1.6 * s; ctx.beginPath();
-    for (let a = 0; a < 9; a += 0.4) { const r = a * 0.62 * s; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    ctx.stroke();
-  };
-  const pw16cGum = (v, x, y, s = 1) => {
-    const ctx = v.ctx;
-    ctx.fillStyle = '#3fcf6f'; ctx.beginPath(); ctx.moveTo(x - 7 * s, y + 6 * s);
-    ctx.quadraticCurveTo(x - 7 * s, y - 8 * s, x, y - 8 * s); ctx.quadraticCurveTo(x + 7 * s, y - 8 * s, x + 7 * s, y + 6 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#dfffe8'; for (const [dx, dy] of [[-3, -2], [2, -4], [3, 1], [-1, 3]]) { v.circle(x + dx * s, y + dy * s, 0.9 * s); ctx.fill(); }
-  };
-  const pw16cBin = (v, x, y, col, dark, kind, n) => {
-    const ctx = v.ctx;
-    ctx.fillStyle = dark; v.rr(x - 17, y - 34, 34, 7, 3); ctx.fill();
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 15, y - 28); ctx.lineTo(x + 15, y - 28); ctx.lineTo(x + 12, y); ctx.lineTo(x - 12, y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; v.rr(x - 9, y - 24, 18, 17, 4); ctx.fill();
-    if (kind === 'lolly') pw16cLolly(v, x, y - 18, 0.62); else pw16cGum(v, x, y - 15, 0.7);
-    if (n != null) v.pill(n, x + 14, y - 38, { size: 8, bg: '#ffffff', col: dark });
-  };
+  // The real level, moved by hand: sweets fly at the ball and it rolls into the chocolate; out through the window with the
+  // candyfloss behind; the last leap onto the stick at the fair.
+  let pw16c = null;
+  function pw16cRoll(v, t) {
+    if (!pw16c) { pw16c = [cbeltFresh(2300), cbeltFresh(12400), cbeltFresh(24000)]; for (const s of pw16c) { s.pw = 1; s.t = 0; s.skin = s.b.skin; } ['stall', 'lamp', 'vane', 'bear', 'cone', 'sign', 'lamp'].forEach((k, i) => pw16c[2].skin.push({ k, c: 3, a: 0.8 + i * 0.86, z: (i * 0.37) % 1, l: 3, big: 1 })); }
+    const part = t < 3 ? 0 : t < 5.9 ? 1 : 2, u = t - [0, 3, 5.9][part], st = pw16c[part], b = st.b, Q = st.q, C0 = st.C, A = v.t + 20, E = v.ease.inOut; let cam;
+    const scene = (name, fl, x0, y0, x1) => { const a = Math.max(0, (x0 - Cam.x) * Cam.z), z = Math.min(960, (x1 - Cam.x) * Cam.z), up = clamp((fl + 120 - Cam.y - 540 / Cam.z) * 0.08, 0, 60); if (z <= a) return; ctx.save(); ctx.beginPath(); ctx.rect(a, 0, z - a, 540); ctx.clip(); ctx.drawImage(pw16Scene(name), 0, up - 60, 960, 660); ctx.restore(); };
+    for (const q of Q) Object.assign(q, { joy: 0, sq: 0, stun: 0, safe: 0, sour: 0, fluff: 0, choc: 0, thr: 0, t: 9, face: 1, duck: false, h: 0, lvr: null }); b.sq = 0; b.air = false; st.fly = []; st.gi = 0;
+    if (part === 0) { // feed it, and into the chocolate
+      const x = 2342 + Math.min(u, 1.05) * 40 + Math.max(0, u - 1.05) * 178, on = x > CBELT.gate[0] + CBELT_COAT[0], n = Math.min(12, Math.floor(u * 7) + 1), k = on ? 1 : 0; if (b.layer !== k || b.shown !== n) { b.layer = b.coat = k; b.shown = n; b.dirty = 1; b.skin = on ? [] : st.skin.concat(Array.from({ length: n }, (_, i) => ({ k: CBELT_KIND[0][i & 1], c: i & 1, a: -1.1 - i * 0.42, z: (i * 0.61) % 1, l: 0 }))); } b.R = on ? 60 : 46 + n * 0.4; b.s = 'roll'; b.on = 0; b.x = x; b.y = 1340 - b.R; b.a = (x - 2342) / 50; st.full = u > 1.05; const p = (x - CBELT.gate[0] - 20) / 178; b.pour = !on && p > 0 ? A - p : 0; b.sq = on ? Math.sin((x - 2565) * 0.13) * 0.24 * Math.exp((2565 - x) * 0.02) : 0;
+      Q.forEach((q, i) => { const at = [2215, 2262][i], left = [0, 1, 2, 3].filter(j => u < 0.2 + j * 0.3 + i * 0.15).length; Object.assign(q, { s: 'run', on: 4, x: at + Math.max(0, u - 1.4) * 120, y: 1340, vx: u > 1.4 ? 150 : 0, vy: 0, stack: Array(left).fill(CBELT_KIND[0][i]), joy: on ? 1 : 0 }); for (let j = 0; j < 4; j++) { const t0 = 0.2 + j * 0.3 + i * 0.15, w = (u - t0) / 0.28; if (w < 0 || w > 1) continue; if (w < 0.6) q.thr = 0.1; const X = q.x + (b.x - 40 - q.x) * w, Y = q.y - 60 + (b.y - q.y + 40) * w - 110 * w * (1 - w); st.fly.push({ k: CBELT_KIND[0][i], c: i, x0: q.x, y0: q.y - 60, x: X, y: Y, t: w, T: 1, a: w * 7 }); } });
+      cam = { x: v.lerp(2370, 2500, E(v.seg(u, 0.8, 2.6))), y: 1218, z: 1.02 }; }
+    else if (part === 1) { // through the window
+      const s = C0.S.find(s => s.x0 === 12320 && s.x1 === 12980), x = 12520 + u * 400, fly = v.seg(u, 1.1, 2.3); b.s = fly > 0 ? 'fly' : 'roll'; b.R = 114; b.layer = 3; st.tv = 1; b.vx = 400; b.a = u * 3.6; b.on = fly > 0 ? null : s.id; const y0 = cbeltY(st, s, 12960) - b.R; b.x = fly > 0 ? v.lerp(12960, 13640, fly) : x; b.y = fly > 0 ? v.lerp(y0, 1006 - b.R, fly) - 90 * 4 * fly * (1 - fly) : cbeltY(st, s, x) - b.R; if (u > 2.3) { b.x = 13640 + (u - 2.3) * 390; b.y = 1006 - b.R; b.on = C0.S.find(s => s.k === 'roof').id; b.s = 'ride'; b.sq = Math.sin((u - 2.3) * 22) * 0.2 * Math.exp((2.3 - u) * 6); } st.ev = { turbo: 1, snap: 1, out: fly > 0 ? 1 : 0 }; st.floss = { x: Math.min(b.x, 13000) - 330 + Math.sin(u * 3) * 20, t: 9 };
+      Q.forEach((q, i) => Object.assign(q, { s: 'ball', u: i ? 0.24 : -0.24, h: fly > 0 && fly < 1 ? Math.sin(fly * Math.PI) * 30 : 0, joy: fly > 0 ? 1 : 0, stack: [] })); for (const q of Q) { q.x = b.x + Math.sin(q.u) * (b.R + q.h); q.y = b.y - Math.cos(q.u) * (b.R + q.h); q.vy = -20; } cam = { x: b.x + v.lerp(110, 190, v.seg(u, 0.8, 1.8)), y: b.y + 20, z: 0.82 }; }
+    else { // the biggest sweet in the world
+      const S = C0.stick, k = v.seg(u, 0.1, 1.5), hit = u - 1.5; b.R = 148; b.layer = 3; b.on = null; b.s = hit > 0 ? 'done' : 'leap'; b.vx = 500; b.x = v.lerp(C0.end - 60, S.x, k); b.y = v.lerp(C0.endY - 190, S.y - b.R * 0.4, k) - 250 * 4 * k * (1 - k); b.a = 3.2 * k; b.sq = hit > 0 ? Math.sin(hit * 20) * 0.3 * Math.exp(-hit * 5) : 0; st.done = hit > 0 ? hit : 0; st.ev = { turbo: 1, out: 1 };
+      Q.forEach((q, i) => { Object.assign(q, { s: 'ball', u: i ? 0.2 : -0.2, h: hit > 0 ? 0 : 12 + 10 * Math.sin(u * 6 + i), joy: 3, stack: [] }); q.x = b.x + Math.sin(q.u) * (b.R + q.h); q.y = b.y - Math.cos(q.u) * (b.R + q.h); }); cam = { x: v.lerp(b.x + 150, S.x, E(v.seg(u, 0.5, 1.7))), y: v.lerp(b.y + 40, S.y + 6, E(v.seg(u, 0.7, 1.7))), z: 0.7 }; }
+    cbeltShow(st, cam, A, scene); return [part, u];
+  }
   definePreview('Conveyor Belt Chaos', {
-    blurb: 'One works the belt levers, one sorts the candy into the right bins!',
-    loop: 6,
-    still: 2.25,
+    blurb: 'Feed a rolling ball of toffee until it is the biggest sweet in the world, then ride it out of the window and over the roofs.',
+    loop: 9.1, still: 1.5,
     draw(v, t) {
-      const ctx = v.ctx, W = v.W, H = v.H;
-      // the factory wall: candy stripes and a round window
-      ctx.fillStyle = '#ffe3ef'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ffd0e3'; for (let x = 0; x < W; x += 28) ctx.fillRect(x, 0, 14, H);
-      v.fillCircle(216, 98, 19, '#f08cb4'); v.fillCircle(216, 98, 15, '#ffeef6');
-      v.fillCircle(210, 104, 3, '#ff5c9a'); v.fillCircle(222, 102, 3, '#7fc8ff');
-      // the floor
-      ctx.fillStyle = '#a8724e'; ctx.fillRect(0, 162, W, H - 162);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 160, W, 3);
-      ctx.fillStyle = '#ff7aa8'; for (let x = 0; x < W; x += 16) ctx.fillRect(x, 160, 8, 3);
-      // the catwalk with its railing
-      ctx.fillStyle = '#3fae9a'; ctx.fillRect(0, 48, W, 9);
-      ctx.fillStyle = '#7fe0c8'; ctx.fillRect(0, 48, W, 2);
-      ctx.strokeStyle = '#3fae9a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(W, 30);
-      for (let x = 6; x < W; x += 18) { ctx.moveTo(x, 30); ctx.lineTo(x, 48); }
-      ctx.stroke();
-      // the chute
-      ctx.fillStyle = '#ff9cc4'; ctx.fillRect(78, 57, 12, 10);
-      ctx.fillStyle = '#e0568e'; ctx.beginPath(); ctx.moveTo(73, 66); ctx.lineTo(95, 66); ctx.lineTo(90, 74); ctx.lineTo(78, 74); ctx.closePath(); ctx.fill();
-      // the bins
-      pw16cBin(v, 28, 160, '#4fd07f', '#238a4c', 'gum', '0/3');
-      pw16cBin(v, 292, 160, '#ff7aaa', '#c23a72', 'lolly', t >= 3.9 ? '2/3' : '1/3');
-      // the belt
-      const D = pw16cBeltD(t), x0 = 64, x1 = 252, by = 112;
-      ctx.fillStyle = '#4a3d5c'; v.rr(x0 - 3, by + 2, x1 - x0 + 6, 11, 5); ctx.fill();
-      ctx.fillStyle = '#2c2438'; ctx.fillRect(x0, by, x1 - x0, 5);
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, by - 1, x1 - x0, 7); ctx.clip();
-      ctx.fillStyle = '#5ee0b0';
-      for (let x = x0 - 16 + (D % 16); x < x1 + 16; x += 16) { ctx.beginPath(); ctx.moveTo(x + 4, by + 2.5); ctx.lineTo(x, by); ctx.lineTo(x, by + 5); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-      ctx.fillStyle = '#9aa0b4'; for (let x = x0 + 6; x < x1; x += 14) { v.circle(x, by + 8, 2.6); ctx.fill(); }
-      ctx.fillStyle = '#5ee0b0'; ctx.fillRect(x0, by + 12, x1 - x0, 2);
-      // Pip at the lever (fast at 0, slow from 1.0; back to fast at the end of the loop)
-      const toSlow = v.seg(t, 0.75, 1.0), toFast = v.seg(t, 5.7, 6.0);
-      const lever = 0.6 - 1.2 * v.ease.inOut(toSlow) + 1.2 * v.ease.inOut(toFast);
-      const sx = 168;
-      ctx.fillStyle = '#2b9a73'; v.rr(sx - 11, 28, 22, 20, 4); ctx.fill();
-      ctx.fillStyle = '#2a2140'; v.rr(sx - 8, 31, 16, 8, 2); ctx.fill();
-      const slow = t >= 1.0 && t < 5.85;
-      ctx.fillStyle = slow ? '#ffe680' : '#9fffd0';
-      for (let k = 0; k < (slow ? 1 : 2); k++) { const ax = sx - (slow ? 0 : 3) + k * 6; ctx.beginPath(); ctx.moveTo(ax + 3, 35); ctx.lineTo(ax - 1.5, 32.5); ctx.lineTo(ax - 1.5, 37.5); ctx.closePath(); ctx.fill(); }
-      ctx.save(); ctx.translate(sx, 45); ctx.rotate(lever);
-      v.line(0, 0, 0, -13, '#5a4a6a', 2.5); v.fillCircle(0, -14, 3.4, '#ff5c8a');
-      ctx.restore();
-      v.line(sx, 57, sx, by - 2, 'rgba(63,174,154,0.55)', 1.2);
-      const pulling = (t > 0.6 && t < 1.15) || t > 5.55;
-      v.hero(0, sx - 24, 48, { face: 1, mood: pulling ? 'grit' : 'happy', sq: pulling ? 0.08 * Math.sin(t * 30) : 0 });
-      // the lollipop: rides the belt, then Bo grabs it at 2.2 s and tosses it at 3.3 s
-      const grabT = 2.2, tossT = 3.3, landT = 3.9;
-      // Bo: walk under it, hop, carry it right, toss, walk back
-      let bx, face = 1, hop = 0;
-      if (t < 1.6) bx = v.lerp(140, 175, v.ease.inOut(v.seg(t, 0.2, 1.6)));
-      else if (t < 2.5) bx = 175;
-      else if (t < 4.3) bx = v.lerp(175, 236, v.ease.inOut(v.seg(t, 2.5, 3.2)));
-      else { bx = v.lerp(236, 140, v.ease.inOut(v.seg(t, 4.3, 5.6))); face = t < 5.6 ? -1 : 1; }
-      hop = v.hop(v.seg(t, 1.95, 2.45), 30);
-      const bfy = 160 + hop;
-      if (t < grabT) pw16cLolly(v, 91 + pw16cBeltD(t), by - 7);
-      else if (t < tossT) pw16cLolly(v, bx, bfy - 31);
-      else if (t < landT) {
-        const k = v.seg(t, tossT, landT);
-        pw16cLolly(v, v.lerp(236, 292, k), v.lerp(129, 116, k) + v.hop(k, 34), 1 - 0.3 * k);
-      }
-      // the next candy: a gumdrop drops from the chute and is on the belt when the loop starts again
-      if (t > 5.3) {
-        const k = v.seg(t, 5.3, 5.65);
-        const gx = t < 5.65 ? 84 : 84 + 20 * (t - 5.65);
-        pw16cGum(v, gx, v.lerp(76, by - 7, v.ease.in(k)));
-      }
-      v.hero(1, bx, bfy, { face, mood: t > 3.85 && t < 4.6 ? 'joy' : t > 1.9 && t < 2.5 ? 'wow' : 'happy', sq: hop < -2 ? -0.12 : 0 });
-      if (t >= 3.15 && t < 3.45) v.sparkle(bx + 9, bfy - 28, v.seg(t, 3.15, 3.45), '#ffffff', 6);
-      // words
-      const pop = (s, x, y, a, b, col) => { if (t < a || t > b) return; const k = v.seg(t, a, b); ctx.save(); ctx.globalAlpha = 1 - k * k; v.label(s, x, y - k * 10, 13, col); ctx.restore(); };
-      pop('Slow', 158, 96, 0.95, 1.8, '#9fffd0');
-      pop('FAST!', 150, 96, 5.8, 6.0, '#9fffd0');
-      if (t < 0.5) { ctx.save(); ctx.globalAlpha = 1 - t * 2; v.label('FAST!', 150, 94 - t * 6, 13, '#9fffd0'); ctx.restore(); }
-      pop('Yum!', 292, 104, landT, 4.7, '#ffe680');
-      if (t > landT && t < 4.5) { v.confetti(292, 124, v.seg(t, landT, 4.5)); }
-      // the order board
-      v.pill('ORDER', 128, 12, { size: 8, bg: 'rgba(255,255,255,0.92)', col: '#c23a72' });
-      pw16cLolly(v, 162, 10, 0.55);
-      v.text(t >= 3.9 ? '2/3' : '1/3', 170, 12, 9, '#5a2a44', 'left');
-      pw16cGum(v, 199, 12, 0.55);
-      v.text('0/3', 207, 12, 9, '#5a2a44', 'left');
+      const c = v.ctx; c.save(); c.scale(v.W / 960, v.W / 960); const [part, u] = v.game(() => pw16cRoll(v, t)); c.restore();
+      if (part === 0 && u > 1.6 && u < 2.7) v.label('Chocolate!', 196, 46, 18 * v.ease.out(v.seg(u, 1.6, 1.8)), '#fff2f8');
+      if (part === 1 && u > 1.05 && u < 2) { const k = v.ease.out(v.seg(u, 1.05, 1.25)); v.star(196, 58, 44 * k * (1 - v.seg(u, 1.5, 1.8)), '#ffd447'); v.label('Smash!', 196, 64, 24 * k, '#fff2f8'); }
+      if (part === 2 && u > 1.5) for (let i = 0; i < 6; i++) { const w = (u - 1.5 - i * 0.22) / 0.7; if (w > 0 && w < 1) v.sparkle([60, 262, 110, 236, 34, 292][i], [40, 34, 22, 66, 78, 88][i], w, ['#ff6a9a', '#ffd447', '#7fd0ff'][i % 3]); }
+      const w = Math.max(1 - (9.1 - t) / 0.16, 1 - Math.abs(t - 3) / 0.14, 1 - Math.abs(t - 5.9) / 0.14, 0); if (w > 0) { c.fillStyle = `rgba(255,242,232,${Math.min(1, w)})`; c.fillRect(0, 0, v.W, v.H); }
     },
   });
   // ----- END 16-1 Conveyor Belt Chaos preview -----
