@@ -327,7 +327,7 @@ function wizFFRunMake(x) {
 function wizFFRunY(r, x) { const u = clamp((x - r.x0) / 10, 0, r.H.length - 1.001), i = Math.floor(u); return r.H[i] + (r.H[i + 1] - r.H[i]) * (u - i); }
 const wizFFRunNext = r => r.obs.find(o => !o.done) || null;
 // how far off the next thing is, from the sled's nose; null when nothing is near enough to cast at
-function wizFFRunNear(r) { const o = wizFFRunNext(r); if (!o) return null; const d = o.x - r.x - WIZFF.run.front; return d < WIZFF.run.see * (o.k === 'fish' ? 1.5 : 1) ? { o, d } : null; }
+function wizFFRunNear(r) { const o = wizFFRunNext(r); if (!o) return null; const d = o.x - r.x - WIZFF.run.front; return d < WIZFF.run.see * (o.k === 'fish' ? 2 : 1) ? { o, d } : null; }
 function wizFFRunStep(st, dt) {
   const ph = st.ph, r = ph.run, K = WIZFF.run, ps = G.players, fr = ps[ph.frost], fl = ps[ph.flame];
   if (!r) return;
@@ -340,7 +340,7 @@ function wizFFRunStep(st, dt) {
   if (near) {
     const o = near.o, fA = !!fr.input.act, bA = !!fl.input.act;
     if (o.k === 'gap') { if (fA) o.ice += K.ice * dt; if (bA) o.ice -= K.undo * dt; o.ice = clamp(o.ice, 0, 1); }
-    else { if (bA) o.burn += K.burn * dt; if (fA) o.burn -= K.undo * dt; o.burn = clamp(o.burn, 0, 1); }
+    else { if (bA) o.burn += K.burn * (o.k === 'fish' ? 0.5 : 1) * dt; if (fA) o.burn -= K.undo * dt; o.burn = clamp(o.burn, 0, 1); }
     if (fA && Math.floor(r.t * 7) !== Math.floor((r.t - dt) * 7)) Sfx.play('wizFFIce');
     const ok = o.k === 'gap' ? o.ice >= 0.6 : o.burn >= 1;
     if (ok && o.k !== 'gap') { o.done = true; o.gone = 0.001; wizStats(st).burns++; Sfx.play(o.look === 'thorn' ? 'wizFFBurn' : o.k === 'fish' ? 'wizFFYelp' : 'wizFFMelt'); wizPop(st, o.x, wizFFRunY(r, o.x) - 90, o.k === 'fish' ? 'YOWCH!' : o.look === 'snowman' ? 'Drip... plop!' : o.look === 'thorn' ? 'Crackle!' : 'Whoosh!', '#ffb070', 20); if (o.k === 'fish') Cam.punch(0.08); }
