@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 30-1 The Time Thief, era 'vikings' (Viking Voyage, 1000 AD). */
 'use strict';
 
-/* The era gives each player a job (S.ph.rower rows, the other is the lookout) and swaps them at the two buoys, so
+/* The era gives each player a job (S.ph.rower rows, the other is the lookout), so
    the computer plays whichever job its player has right now, at full skill but like a person:
      ROWER    one press per drum beat, aimed at the beat with a small human error (most strokes "Perfect!", some
               "Good!"); never a second press on the same beat. It does not row a swamped ship (it waits for the
@@ -51,10 +51,9 @@ function tthVikBrainLane(ph) {
 }
 function tthVikBrainRow(bst, p, o, dt, info, S, out) {
   const ph = S.ph, K = TTHVIK, B = TTHVIKB, L = ph.L, solo = !info.partnerCpu;
-  const hopping = ph.seat && ph.seat.id === p.id;
   // the beat: one press for the next beat nobody has used yet
   bst.gap = Math.max(0, (bst.gap || 0) - dt);
-  if (!hopping && !ph.swamped) {
+  if (!ph.swamped) {
     const m = Math.max(ph.claim + 1, Math.ceil((ph.beatT - 0.14) / ph.P));
     if (bst.m !== m) { bst.m = m; bst.err = (Math.random() + Math.random() - 1) * B.err; }
     if (ph.beatT >= m * ph.P + bst.err && bst.gap <= 0) { out.act = 'tap'; bst.gap = 0.3; }
@@ -62,7 +61,7 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
   // steering: what it saw 0.16 s ago; one lane per tap
   const want = tthBrainLate(bst, 'lane', ph.state === 'finale' ? ph.lane : tthVikBrainLane(ph), B.react);
   bst.tapT = (bst.tapT || 0) - dt;
-  if (want !== ph.lane && !hopping) {
+  if (want !== ph.lane) {
     if (bst.tapT <= -B.rest) bst.tapT = B.tap;
     if (bst.tapT > 0) { if (want < ph.lane) out.jump = true; else out.down = true; }
   } else if (bst.tapT <= 0) bst.tapT = -B.rest;
@@ -80,7 +79,6 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
 }
 function tthVikBrainLook(bst, p, o, dt, info, S, out) {
   const ph = S.ph, K = TTHVIK, B = TTHVIKB, L = ph.L, F = ph.fin, w = ph.water, solo = !info.partnerCpu, bow = tthVikBow();
-  if (ph.seat && ph.seat.id !== p.id && ph.state === 'swap' && ph.stT < 0.5) return out;   // just stood up: a breath
   // where to be: at the bucket ('bail') or up the mast ('watch')
   let mode = bst.mode || 'bail';
   if (F) {
@@ -111,7 +109,7 @@ function tthVikBrainLook(bst, p, o, dt, info, S, out) {
     if (bst.reachT >= B.grabReact && bst.grabCd <= 0) { out.act = 'tap'; bst.grabCd = 0.45; }
   }
   if (solo) {
-    const idleRow = !ph.swamped && ph.t - ph.lastStrokeT > 3 && ph.v < 40 && ph.state !== 'swap';
+    const idleRow = !ph.swamped && ph.t - ph.lastStrokeT > 3 && ph.v < 40 && ph.state !== 'gust';
     if (ph.t < 6) tthBrainSay(bst, p, 'hi', ph.k === 0 ? 'I bail. You row on the beat!' : 'I bail and keep watch!', 60);
     else if (idleRow) tthBrainSay(bst, p, 'row', 'Row on the drum beat!', 8);
     else if (F && F.wave && F.wave.broke) tthBrainSay(bst, p, 'fast', 'Faster! Row up the wave!', 8);
