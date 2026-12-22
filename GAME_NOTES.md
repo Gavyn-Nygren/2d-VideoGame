@@ -257,38 +257,11 @@ A sunny, leafy jungle: a gold-green sky through the canopy, mossy brown earth, v
 - **17-1 Temple Doors** (team, mode `temple`; rebuilt Dec 2026, js/levels/world17/temple-doors.js + js/cpu/levels/world17/temple-doors.js): one 240 x 48 map with the moving camera, always "one holds a stone, the other goes". Shared World 17 painters, backdrops, light and song: js/levels/world17/jungle-kit.js (JK).
   - **Parts:** The Jaguar Gate (lily pads, then plates each side of the jaws); The Hall of Eyes (idols look every 3.6 s: moving while seen = "ACHOO!", a shove and a short stun, no fall; the bird door needs both plates and opens from the far side with its own); The Sinking Hall (slabs sink after 0.5 s, one blade per pit; a plate on each shore freezes both); The Flooding Well (Mango takes the golden face, the floor drops, two hatches with a plate below and above, the water rises faster the further it is behind: drowning goes back to the last hatch); The Stone Serpent (rubber-band speed 96-176 px/s; doors that need both, slam behind them and hold for three knocks; caught = both restart that stretch, one fall); The Sun Door (both plates 2.4 s in all turn it to gold).
   - **Bot times:** pair 77 s; noisy pairs 113-125 s. Gold <= 2:30, 34 bananas, 3 falls.
-- **17-2 River Rapids Canoe** (team, mode 'canoe', `ownStep`, `ownHUD`, `noFalls`, `roomWord: 'Stretch'`; `js/levels/world17/river-rapids-canoe.js`, brain `js/cpu/levels/world17/river-rapids-canoe.js`). Gavyn's pick: one paddles left and right, the other bails water and pushes rocks away with an oar. Both ride one canoe down a jungle river seen from above. The stretch's def says who paddles (`paddler`), and the jobs swap at the calm pool after every stretch. Courses are token lists (fN advance, b/p rocks, l logs, j jams, i islands, m fruit, R/RR rapids, F flags, S signs, W waterfall lip, P/E pools), compiled in canoeCompile. A sign written 'text||text' uses the second words when that job is the computer's in 1-player mode, so it never shows keys for the computer.
-  - **Moving and controls:**
-    - The paddler (at the back) strokes with ◀ ▶. Strokes on alternate sides 0.25-1.1 s apart are Swish strokes, the fastest and straightest. The beat bar is in their corner panel.
-    - Mash strokes (under 0.2 s apart) only splash: the canoe slows, a little water comes in, and they neither steer nor push off a bank.
-    - Holding ◀ or ▶ steers hard, and ▼ back-paddles (less splash in white water).
-    - The bailer (at the front) scoops with the action button ("bail") when the bucket glows gold. A bit early is a small scoop; long before it is full bails nothing.
-    - ◀ ▶ aim the oar one notch at a time, and jump/▲ pokes along the dotted line. A poke that hits nothing brings the oar back slowly (0.8 s).
-    - The act label follows the job (`act.labels` and `[data-actlabel]`). Pad and touch key names come from canoeKey.
-  - **Stretches:**
-    - **Lazy Bend** (Pip paddles).
-    - **Rocky Rapids** (Bo): boulders, wobbly rocks, rapids that splash water in.
-    - **Log Jam** (Pip): drifting logs, and branch and log jams that take 1-2 pokes.
-    - **Big Waterfall Drop** (Bo): a gold gap in a line of rocks, the lip, a drop with a rainbow and a splash, then the party pool with jungle animals.
-    - Each stretch has an early sandbar, so an idle paddler beaches. A jam stops the canoe until it is poked open; at a jam the oar's job is always the branch right in front of the canoe. A slow leak plus rapid splashes swamp a canoe nobody bails.
-  - **Soft fails:**
-    - Running aground ("Bump! The bank!" / "A sandbar!") just stops the canoe until a real stroke away from it, or a 0.35 s hold away from it.
-    - Bonking a rock adds water.
-    - Swamping ("Glug! Swamped!"): Cappy the capybara swims over, tips the water out and takes the canoe back to the last flag.
-  - **Gold help** (announced with a message and a gold panel border; swamps and beachings only count while both players pressed something recently):
-    - Gold bucket after 2 swamps in a stretch (big scoops come sooner and bail more), then Calm water after 3 (half the splashes).
-    - Gold paddle after 3 beachings (stronger steering, any stroke pushes off).
-    - Gold oar after 3 missed pokes at a jam, or 14 s stopped at one while the bailer is trying (longer reach and a gold arrow).
-  - **Scoring and medal:** results tiles are Time, Record, Fruit "x of 26", Swamped, Swish strokes per player and Medal, plus a line with big scoops, pokes and a "Gold help" count when help was used. Gold is ≤ 3:50 with ≥ 60% of the fruit and ≤ 1 swamp. Silver is ≤ 5:00 with ≥ 35% and ≤ 4 swamps. Otherwise Bronze.
-  - **Brain:** reads MODES.canoe.needs (the planned lane, the jam ahead, the next poke target with its notch and whether it can be reached, rapids ahead).
-    - As paddler it strokes on a beat toward the lane. It keeps still at a closed jam, and slows in splashy rapids, when the canoe is full, and before things a person bailer still has to poke.
-    - As bailer it scoops on gold, aims one notch per press and pokes when the target can be reached.
-    - With a person it says what it needs in short bubbles ("Poke the branches! W", "Paddle away from the sandbar!"), with rate limits. It never does the person's job.
-  - **Bot times:**
-    - Computer pair about 3:30 (Gold); noisy pairs 3:35-3:50.
-    - Scripted kid + computer 3:25-3:50 (Gold/Silver); two scripted kids 4:00-4:15 (Silver); a slow sloppy kid + computer about 4:05-4:35 (Silver).
-    - A person who stops for 25 s of every minute takes about 4:50.
-  - **Fairness:** one player alone, an idle partner, one-key holders and act/jump or left/right mashers never get past stretch 1 or 2. A random button-masher with the computer takes 5:00-5:45 (Bronze). Two random mashers take 7:20-7:40 (Bronze).
+- **17-2 River Rapids Canoe** (rebuilt Dec 2026; mode `canoe`, team, `ownStep`; js/levels/world17/river-rapids-canoe.js, brain js/cpu/levels/world17/river-rapids-canoe.js): a ride into the screen, both paddle the whole way with the same job on their own side (Pip left, Bo right).
+  - **Moves:** ◀ ▶ steer (your paddle works on your own side: one key pulls it forward, the other holds it back, so the two together turn fast), jump / ▲ is a straight strong stroke (both at once is a sprint, which carries you over reefs, ledges and waves), ▼ ducks and scoops water out, the action key swings the paddle on your own side (croc, log, leaping fish, bats).
+  - **The river** (`canoeCourse()`, a small go / drop / low / zone language; `CANOE_ZONES`): Jungle stream, Swamp (hippos, whirlpools), Red canyon, Crystal cave (dark, lantern in the canoe), Temple with **King Croc**, the run to the edge, the Great Fall, the lagoon. King Croc's lake is a loop of 120 m that repeats until he has had enough (`CANOE_KING` is his list; the big bite needs both paddles at once). Animal friends hop in on the way.
+  - **Pseudo-3D:** `canoePx(st, x, y, z)` turns river metres into the picture (`CANOE.F / d`), `canoeWorld` draws strips of water from far to near with everything that stands in them, `canoeCrew` the canoe. Bends are `C.cur`, summed ahead of the eye. The preview sails the same painters by hand (`canoeFresh()`, `st.demo`).
+  - **Soft fails:** bumps and water; a full canoe tips over, Cappy the capybara rights it (2 s, 5 fruit). **Numbers:** computer pair 2:42, 392 fruit, 3 ouches, Gold; noisy pairs about 2:50, Silver; an idle partner never gets past King Croc. Test with `MODES.canoe.testZ = metres`.
 - **17-3 Waterfall Climb** (rebuilt Dec 2026; mode `waterfall`, team, `ownStep`, `ownHUD`, `noFalls`; js/levels/world17/waterfall-climb.js, brain js/cpu/levels/world17/waterfall-climb.js)
   - **Idea:** two climbers on one rope (260 px). Creepers are climbed in all four directions (up 134, sideways 132 px/s); keep pushing at an edge and the climber leaps to the next one. Miss, and you hang from the partner: swing with left / right, climb up the rope with up, or the partner hauls. The action holds tight. Nobody has a fixed job, both do everything.
   - **The way up** (`vfallCourse()`, heights h over the pool, y = 8900 - h): plunge pool and a falling tree; Monkey Balcony (three monkeys throw coconuts, holding tight bats them back); a swing over the falls (`swing: 1`: only the far side and the partner's own creeper can be caught); tumbling logs with surges (roar and foam first, hold tight); the cave with a water wheel and the sleeping toad; a second swing; the chimney: the water rises with Old Croak in it (he stays about 190 px behind, his tongue pulls down whoever does not hold tight); his spout blows both over the clouds; glide on leaves to the fruit; bounce on his belly and hit the sun gong, both of them.
@@ -1187,7 +1160,6 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - 19-3 Gold Mine Cart: a wrong turn sends the cart back to a safe run-up spot, costing a few seconds. About 3.5 minutes for a good pair. Right length?
 - 19-4 Quick-Draw Showdown: rounds take about 12 s because the shared Round card and 3-2-1 come before the paces. (Easy was slowed to about 0.55 s for young kids, Gavyn, Nov 2026.)
 - World 17 is called "Jungle Jamboree" (Claude's pick). Keep it or rename it?
-- 17-2 River Rapids Canoe runs about 3.5 minutes for a good pair, the longest in World 17. A random button-masher with the computer can still clear it slowly (Bronze); making that impossible would also punish small kids.
 - 17-4 Vine Swing: you can only let go on the forward swing, and Hard is close to perfect. Check that Easy feels fair for kids. With no swing clock, check the bigger swing (about 7 s of pumping to the top, about 80 m at best) doesn't make rounds drag.
 - World 13 is called "Spooky Hollow" (Claude's pick). Keep it or rename it?
 - World 14 is called "Dino Valley" (Claude's pick). Keep it or rename it?
