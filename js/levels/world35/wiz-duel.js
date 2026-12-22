@@ -36,7 +36,7 @@ function wizDuSetup(st, L) {
   const ph = st.ph;
   ph.round = 0; ph.wins = [0, 0]; ph.mode = 'ready'; ph.modeT = 0; ph.t = 0; ph.champ = -1; ph.extra = [0, 0];
   const s = wizStats(st); Object.assign(s, { wins: [0, 0], hits: [0, 0] }); delete s.champ;
-  Object.assign(st.hm, { x: 480, y: 120, s: 0.7, face: 1, pose: 'talk' });
+  Object.assign(st.hm, { x: 480, y: 262, s: 0.62, face: 1, pose: 'talk' });
   st.cam = { x: 0, y: 0 };
   wizDuRound(st);
   wizSay(st, 'Graduation! A friendly duel for Top of the Class. Best of three!', 3);
@@ -198,101 +198,6 @@ function wizDuPlan(st) {
   return out;
 }
 
-/* ---------- drawing ---------- */
-function wizDuDrawBack(st) {
-  const ph = st.ph, K = WIZDUEL, F = K.floor, t = G.clock;
-  wizScreen(st, () => wizDusk(t, 0, 0, { skyY: F }));
-  // the courtyard: flagstones, the arches, the low wall, the fountain
-  // flagstones: a lit coping row, then staggered stones getting darker towards the front
-  // (art pass) one cached picture: a coping row of dressed stones, then big flags with chips, cracks and specks,
-  // darker towards the front, moss in the joints
-  RICH.pic('wizdufloor|' + F, W, H - F, (c, w, h) => {
-    c.fillStyle = '#2e2a40'; c.fillRect(0, 0, w, h);
-    RICH.flags(c, 0, 2, w, 14, { col: '#6e6888', course: 14, len: 60, seed: 4 });
-    RICH.flags(c, 0, 17, w, h - 17, { col: '#5a5470', course: 27, len: 96, seed: 12, fade: 0.3 });
-    c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 16, w, 2);
-    c.fillStyle = 'rgba(110,160,110,0.45)'; for (let k = 0; k < 26; k++) { const x = RICH.r(77, k) * w, y = 20 + RICH.r(78, k) * (h - 24); c.beginPath(); c.ellipse(x, y, 3 + RICH.r(79, k) * 3, 1.2, 0, 0, Math.PI * 2); c.fill(); }
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(20,16,40,0)'); g.addColorStop(1, 'rgba(20,16,40,0.35)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  }, 0, F);
-  // the cloister arches, with a lit rim and a dark inside
-  for (let x = 40; x < W; x += 180) {
-    ctx.fillStyle = '#3e3858'; ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(x, F - 170); ctx.arc(x + 50, F - 170, 50, Math.PI, 0); ctx.lineTo(x + 100, F); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(x + 12, F); ctx.lineTo(x + 12, F - 170); ctx.arc(x + 50, F - 170, 38, Math.PI, 0); ctx.lineTo(x + 88, F); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,220,0.14)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(x, F - 170); ctx.arc(x + 50, F - 170, 50, Math.PI, Math.PI * 1.5); ctx.stroke();
-  }
-  // the low wall: stone courses, a coping and a shadow on the flagstones
-  const wx = K.mid - K.wallW / 2, wy = F - K.wallH;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(K.mid, F + 4, K.wallW / 2 + 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-  // (art pass) the low wall: dressed stone courses with moss along the top, a lit left and shaded right side (cached)
-  RICH.pic('wizduwall|' + K.wallW + '|' + K.wallH, K.wallW, K.wallH, (c, w, h) => {
-    RICH.stone(c, 0, 0, w, h, { col: WIZC.stone, course: 22, len: 40, seed: 31, edge: false, moss: '#4f7a5a' });
-    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(2, 2, 6, h - 4); c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(w - 8, 2, 6, h - 4);
-  }, wx, wy);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.strokeRect(wx, wy, K.wallW, K.wallH);
-  // (art pass, 2nd look) the fountain basin: a carved stone bowl with a lit lip, a band of carving, water inside
-  // catching the moon, and a spout nozzle
-  RICH.pic('wizdubasin', 60, 16, (c, w, h) => {
-    RICH.rr(c, 0, 0, w, h, 6); c.save(); c.clip();
-    RICH.stone(c, 0, 0, w, h, { col: WIZC.stoneLt, course: 16, len: 20, seed: 51, edge: false, cracks: 0 });
-    c.fillStyle = '#5a8ac8'; RICH.rr(c, 4, 1.5, w - 8, 5, 2.5); c.fill(); c.fillStyle = 'rgba(220,240,255,0.8)'; c.fillRect(10, 2.5, 16, 1); c.fillRect(34, 3, 10, 1);
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 0, w, 1.5); c.fillStyle = 'rgba(30,20,50,0.35)'; c.fillRect(0, 8, w, 1.2); c.fillRect(0, h - 3, w, 3);
-    c.fillStyle = 'rgba(30,20,50,0.3)'; for (let x = 6; x < w - 4; x += 8) { c.beginPath(); c.arc(x, 11.5, 2, 0, Math.PI); c.fill(); }
-    c.restore();
-  }, K.mid - 30, F - K.wallH - 14);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(K.mid - 30, F - K.wallH - 14, 60, 16, 6); ctx.stroke();
-  ctx.fillStyle = '#c9a24a'; ctx.fillRect(K.mid - 3, F - K.wallH - 18, 6, 5); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(K.mid - 3, F - K.wallH - 18, 2, 5);
-  if (ph.fount) { const g = ctx.createLinearGradient(0, K.fountain.y0 - 40, 0, F - K.wallH); g.addColorStop(0, 'rgba(200,230,255,0.4)'); g.addColorStop(1, 'rgba(120,170,240,0.85)'); ctx.fillStyle = g; ctx.fillRect(K.mid - 18, K.fountain.y0 - 40 + Math.sin(t * 9) * 4, 36, F - K.wallH - K.fountain.y0 + 40); }
-  else if (ph.round === 1) { ctx.fillStyle = 'rgba(160,200,255,0.7)'; circle(K.mid, F - K.wallH - 18 + Math.sin(t * 9) * 3, 8); ctx.fill(); }
-}
-function wizDuDraw(st) {
-  const ph = st.ph, K = WIZDUEL, F = K.floor, t = G.clock;
-  // (art pass) the floating slabs: dressed stone with a glowing rune, roots and moss hanging under (cached per width)
-  for (const s of ph.stones) { RICH.pic('wizduslab|' + (s.x1 - s.x0), s.x1 - s.x0, 16, (c, w, h) => {
-      c.strokeStyle = 'rgba(90,120,80,0.8)'; c.lineWidth = 1.2; c.beginPath(); for (let k = 0; k < w / 14; k++) { const x = 8 + RICH.r(w + 5, k) * (w - 16), l = 3 + RICH.r(w + 6, k) * 7; c.moveTo(x, h - 2); c.quadraticCurveTo(x + 2, h + l * 0.5, x - 1, h + l); } c.stroke();
-      RICH.stone(c, 0, 0, w, h, { col: WIZC.stone, course: 16, len: 34, seed: w, r: 6, edge: false, moss: '#5a8a62' });
-      c.strokeStyle = 'rgba(150,200,255,0.55)'; c.lineWidth = 1.2; const m = w / 2; c.beginPath(); c.moveTo(m - 6, 11); c.lineTo(m - 2, 5); c.lineTo(m + 2, 11); c.lineTo(m + 6, 5); c.stroke();
-    }, s.x0, s.y0, 10);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(s.x0, s.y0, s.x1 - s.x0, 16, 6); ctx.stroke(); ctx.fillStyle = 'rgba(200,220,255,0.25)'; ctx.beginPath(); ctx.ellipse((s.x0 + s.x1) / 2, s.y0 + 30, (s.x1 - s.x0) / 3, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-  for (const tk of ph.tokens) { const sp = WIZ_SPELLS[tk.kind === 'size' ? 'size' : tk.kind], bob = Math.sin(t * 4 + tk.x) * 4; ctx.save(); ctx.globalAlpha = tk.life < 2 ? 0.5 + 0.5 * Math.sin(t * 14) : 1; ctx.fillStyle = sp.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(tk.x, tk.y + bob, 12); ctx.fill(); ctx.stroke(); text(sp.name[0], tk.x, tk.y + bob + 5, 13, C.ink, 'center'); ctx.restore(); }
-  // the thunderpuff in the background (round 3) and its sneeze line
-  if (ph.round >= 2) {
-    const x = 480 + Math.sin(ph.t * 0.4) * 300, y = 120;
-    wizBeastDrawPuff(x, y, 0.45, Math.cos(ph.t * 0.4) > 0 ? 1 : -1, { run: true });
-    if (ph.sneeze && ph.sneeze.t > 0) { ctx.save(); ctx.strokeStyle = '#ffe14a'; ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 20); ctx.setLineDash([12, 10]); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, K.sneeze.y); ctx.lineTo(W, K.sneeze.y); ctx.stroke(); ctx.restore(); bigText('!', x, y - 50, 26, '#ff5f6d', 1); }
-    else if (ph.sneeze) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, K.sneeze.y); for (let xx = 0; xx <= W; xx += 40) ctx.lineTo(xx, K.sneeze.y + Math.sin(xx * 0.7 + t * 40) * 10); ctx.stroke(); }
-  }
-}
-function wizDuDrawTop(st) {
-  const ph = st.ph, K = WIZDUEL, t = G.clock;
-  for (const b of ph.bolts) {
-    if (b.door > 0) { ctx.fillStyle = '#c8b8ff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(b.x - 12, b.y - 22, 24, 40, 10); ctx.fill(); ctx.stroke(); continue; }
-    if (b.kind === 'big') { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(b.x, b.y, K.big.r); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,210,63,0.35)'; circle(b.x - b.vx * 0.04, b.y - b.vy * 0.04, K.big.r * 0.8); ctx.fill(); }
-    else { ctx.fillStyle = b.fizz ? '#c8c8d8' : b.from === 0 ? '#ff9a8a' : '#8ac9ff'; circle(b.x, b.y, K.spark.r); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04, b.y); ctx.stroke(); }
-  }
-  for (const p of G.players) {   // (players are in screen coords here; the camera doesn't move in the duel)
-    const q = ph.p[p.id], cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-    if (q.shield) { ctx.save(); ctx.globalAlpha = q.up < K.shield.bounce ? 0.65 : 0.4; ctx.fillStyle = WIZ_SPELLS.shield.col; circle(cx, cy, K.shield.r); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
-    if (q.icy > 0) { ctx.fillStyle = 'rgba(190,232,255,0.6)'; ctx.fillRect(cx - 18, p.y + p.h - 3, 36, 4); }
-    if (q.frog > 0) { ctx.fillStyle = 'rgba(110,200,90,0.75)'; ctx.beginPath(); ctx.ellipse(cx, p.y + p.h - 10, 16, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(cx - 6, p.y + p.h - 20, 4); ctx.fill(); circle(cx + 6, p.y + p.h - 20, 4); ctx.fill(); }
-    if (q.trick) { const sp = WIZ_SPELLS[q.trick === 'size' ? 'size' : q.trick]; ctx.fillStyle = sp.col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(cx, p.y - 46, 9); ctx.fill(); ctx.stroke(); }
-    if (q.hold > 0.15 && !q.shield) { const k = clamp(q.hold / K.big.hold, 0, 1); ctx.strokeStyle = k >= 1 ? '#ffd23f' : '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 20, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); }
-    if (q.spin > 0) { ctx.save(); ctx.translate(cx, p.y - 30 - (0.6 - q.spin) * 40); ctx.rotate(q.spin * 20); ctx.fillStyle = '#ffe14a'; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8); ctx.lineTo(Math.cos(a + 0.6) * 3.5, Math.sin(a + 0.6) * 3.5); } ctx.fill(); ctx.restore(); }
-  }
-}
-function wizDuHud(st) {
-  const ph = st.ph, K = WIZDUEL, big = wizBig(), z = big ? 1.3 : 1;
-  const star = (x, y, on, gold) => { ctx.fillStyle = on ? (gold ? '#ffd23f' : '#fff3c4') : 'rgba(255,255,255,0.18)'; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; ctx.lineTo(x + Math.cos(a) * 9 * z, y + Math.sin(a) * 9 * z); ctx.lineTo(x + Math.cos(a + 0.63) * 4 * z, y + Math.sin(a + 0.63) * 4 * z); } ctx.fill(); };
-  for (const id of [0, 1]) {
-    const n = K.stars + ph.extra[id], x0 = id ? W - 30 - (n - 1) * 22 * z : 30, y = 110;
-    for (let i = 0; i < n; i++) star(x0 + i * 22 * z, y, i < ph.stars[id], i >= K.stars);
-    const q = ph.p[id], bx = id ? W - 30 - 100 * z : 22;
-    ctx.fillStyle = 'rgba(30,20,66,0.8)'; rr(bx, y + 16, 100 * z, 7 * z, 3); ctx.fill(); ctx.fillStyle = WIZ_SPELLS.shield.col; rr(bx, y + 16, 100 * z * q.bar, 7 * z, 3); ctx.fill();
-    text(NAMES[id] + '  ' + '●'.repeat(ph.wins[id]) + '○'.repeat(Math.max(0, K.wins - ph.wins[id])), id ? W - 24 : 24, y + 44, 14 * z, '#ffffff', id ? 'right' : 'left', 'body');
-  }
-  const tm = Math.max(0, Math.ceil(ph.time));
-  text(ph.sd ? 'Next hit wins!' : tm + 's', W / 2, 200, (ph.sd ? 18 : 22) * z, ph.sd || tm <= 10 ? '#ff9a8a' : '#ffffff', 'center');
-}
-
 WIZ_PHASES.duel = {
   setup(st, L) { wizDuSetup(st, L); },
   step(st, dt) { wizDuStep(st, dt); },
@@ -303,10 +208,13 @@ WIZ_PHASES.duel = {
   legend: () => ({ pip: '<kbd>S</kbd> shield, tap / hold to cast', bo: '<kbd>↓</kbd> shield, tap / hold to cast', pad: 'down shields, tap or hold the action to cast,' }),
   hudText(st) { const ph = st.ph; return 'Round ' + (ph.round + 1) + ' (best of 3)'; },
   progress: () => null,
-  drawBack(st) { wizDuDrawBack(st); },
-  draw(st) { wizDuDraw(st); },
-  drawTop(st) { wizDuDrawTop(st); },
-  hud(st) { wizDuHud(st); },
+  // the pictures: art-duel.js
+  backdrop(st) { return WZDUEL.backdrop(st); },
+  drawBack(st) { WZDUEL.back(st); },
+  draw(st) { WZDUEL.things(st); },
+  hide(st) { return WZDUEL.hide(st); },
+  drawTop(st) { WZDUEL.top(st); },
+  hud(st) { WZDUEL.hud(st); },
   statLine(st) { const s = st.stats.duel; return s && s.champ != null && s.champ >= 0 ? 'Top of the Class: ' + NAMES[s.champ] + ' (' + s.wins[s.champ] + '-' + s.wins[1 - s.champ] + ')' : ''; },
 };
 
@@ -329,5 +237,5 @@ wizRoom('duel', {
   act: { label: 'cast', labels: ['cast', 'cast'] },
   tip: 'The graduation duel, best of three! Tap to cast a spark, hold and let go for a big bolt, hold down to shield.',
   legend: { pip: '<kbd>S</kbd> shield, tap / hold to cast', bo: '<kbd>↓</kbd> shield, tap / hold to cast', pad: 'down shields, tap or hold the action to cast,' },
-  map: WIZ_EMPTY_MAP,
+  map: WIZ_EMPTY_MAP, noTiles: true, cam: { zoom: 1.12, min: 1, look: 0, pad: [120, 90], leash: false },
 });
