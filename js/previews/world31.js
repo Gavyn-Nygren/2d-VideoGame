@@ -154,51 +154,40 @@ const pw31Lawn = (v, t, gy, o = {}) => {
 // ----- END 31-2 Ant Hill Heist -----
 
 // ----- BEGIN 31-3 Bird Attack Dash -----
-// Pip lies under a flowerpot watching the sky; the robin stares down at Bo, Pip warns "LOOK OUT!", Bo dashes into a
-// curled leaf, and the robin dives and pecks the leaf: THUNK! It flaps away and Bo cheers.
+// Three shots of the level's own art: the robin dives among the cabbages and Bo's leaf saves them (THUNK!); she hops after
+// them through the flowers; then they ride her home over the garden, through a ring of cherries.
 {
-  const pw31bdRobin = (v, x, y, s, t, tuck, f = 1) => {
-    const c = v.ctx, flap = tuck ? -0.9 : Math.sin(t * 10) * 0.7;
-    c.save(); c.translate(x, y); c.scale(s * f, s);
-    c.fillStyle = '#5a3a28'; c.save(); c.rotate(-0.4 - flap * 0.6); c.beginPath(); c.ellipse(-10, -30, 26, 60, -0.6, 0, pw31TAU); c.fill(); c.restore();
-    c.fillStyle = '#4a3020'; c.beginPath(); c.moveTo(-50, 0); c.lineTo(-110, -20); c.lineTo(-110, 20); c.closePath(); c.fill();
-    c.fillStyle = '#6a4a34'; c.beginPath(); c.ellipse(0, 0, 66, 46, 0, 0, pw31TAU); c.fill();
-    c.fillStyle = '#e8702a'; c.beginPath(); c.ellipse(18, 14, 46, 34, 0.2, 0, pw31TAU); c.fill();
-    v.fillCircle(62, -30, 34, '#5a3a28'); v.fillCircle(74, -38, 9, '#fff'); v.fillCircle(76, -38, 6, '#100808');
-    c.fillStyle = '#f2c03a'; c.beginPath(); c.moveTo(90, -34); c.lineTo(132, -26); c.lineTo(92, -20); c.closePath(); c.fill();
-    c.fillStyle = '#7a5038'; c.save(); c.rotate(0.2 + flap); c.beginPath(); c.ellipse(-16, -26, 24, 62, -0.5, 0, pw31TAU); c.fill(); c.restore();
-    c.restore();
-  };
+  const land = (v, off, gy, look = 'meadow') => v.pic('land' + look, [0, 0, 1800, 260], c => v.game(() => { Slope.paint(c, { f: x => 22 + Math.sin(x / 1800 * Math.PI * 4) * 7, x0: -99, x1: 1999, from: -99, to: 1999, depth: 300, t: Terra.look(look), id: 'pv3' + look }, 0, 1800, 0, 260); }), -off, gy - 11, 0.5);
+  const put = (v, sp, x, y, k) => { const c = v.ctx; c.save(); c.translate(x, y); c.scale(k, k); v.game(() => blitSprite(sp, 0, 0)); c.restore(); };
+  const bird = (v, o) => v.game(() => { ctx.save(); BIRD.robin(Object.assign({ f: 1, mood: 'hunt' }, o)); ctx.restore(); }), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   definePreview('Bird Attack Dash', {
-    blurb: 'A hungry robin hunts you! Watch the sky, warn, and dash between hiding spots.',
-    loop: 6, still: 3.0,
+    blurb: 'A robin as big as a house is hungry! Hide, feed her, hold up a leaf, and win a ride home.',
+    loop: 9, still: 1.62,
     draw(v, t) {
-      const c = v.ctx, gy = 150, e = v.ease;
-      pw31Lawn(v, t, gy);
-      // Pip under a flowerpot, looking up with a spyglass
-      v.hero(0, 60, gy, { s: 0.6, face: 1, rot: -1.2, mood: t > 1.2 && t < 2.2 ? 'wow' : 'happy' });
-      c.fillStyle = '#c8643a'; c.beginPath(); c.moveTo(34, gy + 1); c.lineTo(40, gy - 34); c.lineTo(80, gy - 34); c.lineTo(86, gy + 1); c.closePath(); c.globalAlpha = 0.8; c.fill(); c.globalAlpha = 1;
-      // the leaf Bo hides under
-      c.fillStyle = '#c8a040'; c.strokeStyle = '#8a6420'; c.lineWidth = 1.5;
-      const pk = t > 2.85 && t < 3.2 ? Math.sin(t * 60) * 2 : 0;
-      // Bo runs from the middle to the leaf (1.6-2.4)
-      const boX = v.lerp(150, 238, e.inOut(v.seg(t, 1.55, 2.4))), hid = t > 2.4 && t < 4.5;
-      if (t <= 4.5) v.hero(1, boX, gy, { s: 0.6, face: 1, mood: t > 4.5 ? 'joy' : t > 1.5 ? 'wow' : 'happy', alpha: hid ? 0.5 : 1 });
-      c.beginPath(); c.moveTo(214 + pk, gy + 1); c.quadraticCurveTo(222 + pk, gy - 40, 240 + pk, gy - 34); c.quadraticCurveTo(268 + pk, gy - 24, 264 + pk, gy + 1); c.closePath(); c.fill(); c.stroke();
-      if (t > 4.5) v.hero(1, 238, gy - 30 + v.hop(v.seg(t, 4.5, 4.9), 10), { s: 0.6, face: 1, mood: 'joy' });
-      // the robin: circling high (0-1.2), staring (1.2-2.2), tuck (2.2-2.5), dive (2.5-2.9), flap away (3.2-4.5)
-      let rx = 160 + Math.cos(t * 1.4) * 60, ry = 26, tuck = false, s = 0.14;
-      if (t > 1.2) { rx = 200; ry = 26; s = 0.18; }
-      if (t > 2.2) { tuck = true; }
-      if (t > 2.5) { const u = v.seg(t, 2.5, 2.9); rx = v.lerp(200, 238, u); ry = v.lerp(26, gy - 40, u * u); s = v.lerp(0.18, 0.32, u); }
-      if (t > 2.9) { rx = 238; ry = gy - 40; s = 0.32; }
-      if (t > 3.2) { const u = v.seg(t, 3.2, 4.6); rx = v.lerp(238, 340, u); ry = v.lerp(gy - 40, -40, u); tuck = false; }
-      if (t > 1.2 && t < 2.5) { c.strokeStyle = 'rgba(255,60,40,0.8)'; c.lineWidth = 2; c.beginPath(); c.ellipse(238, gy + 1, 18, 3, 0, 0, pw31TAU); c.stroke(); }
-      pw31bdRobin(v, rx, ry, s, t, tuck, 1);
-      if (t > 1.25 && t < 2.2) v.label('!', 215, 18, 16, '#ff4a3a');
-      if (t > 1.4 && t < 2.3) v.label('LOOK OUT!', 70, gy - 52, 12, v.c.gold);
-      if (t > 2.9 && t < 3.6) v.label('THUNK!', 238, gy - 66, 13, '#fff');
-      if (t > 4.6) { v.label('Missed me!', 238, gy - 40, 12, v.c.gold); v.confetti(238, gy - 30, t - 4.6); }
+      const c = v.ctx;
+      if (t < 3.1) { // the dive
+        const gy = 150, x = 96 + ease(t / 1.05) * 96, dive = clamp((t - 0.95) / 0.5, 0, 1), up = clamp((t - 2.25) / 0.7, 0, 1), jolt = t > 1.45 && t < 1.75 ? Math.sin(t * 70) * (1.75 - t) * 9 : 0;
+        c.save(); c.translate(0, jolt); v.scene('gdnVeg', 60 + t * 5, { y: 2 }); put(v, BIRD.pic.cabbage(0), 44, gy + 2, 0.42); land(v, 60, gy);
+        const k = dive * dive, bx = v.lerp(-60, 98, k) - up * 210, by = v.lerp(26, 152, k) - ease(up) * 170; if (t < 1.45) { c.fillStyle = 'rgba(30,12,30,' + (0.18 + 0.22 * dive) + ')'; c.beginPath(); c.ellipse(x + 4, gy + 3, 62 - dive * 18, 5, 0, 0, 6.3); c.fill(); }
+        for (const id of [0, 1]) v.hero(id, x + (id ? 13 : -13), gy, { s: 0.6, face: t > 1.15 ? -1 : 1, mood: t > 0.7 && t < 2.2 ? 'scared' : t >= 2.2 ? 'joy' : 'happy', hands: id && t > 0.95 ? [[-10, -30], [10, -30]] : undefined, sq: t > 1.45 && t < 1.7 ? 0.2 : 0 });
+        if (t > 0.95) put(v, BIRD.pic.leaf(0), x + 1, gy - 25 + (t > 1.45 && t < 1.8 ? 5 : 0), 0.5);
+        if (t > 0.9) { const flying = t < 1.45 || up > 0; bird(v, flying ? { x: bx, y: by - 40, s: 0.36, wing: t < 1.45 ? -0.5 + Math.sin(t * 24) * 0.3 : Math.sin(t * 20), sweep: t < 1.45 ? 0.6 : 0, legs: 'tuck', lean: t < 1.45 ? 0.3 : -0.2, beak: t < 1.45 ? 0.75 : 0.1, mood: up ? 'dizzy' : 'hunt', head: 0.2 } : { x: 92, y: gy + 3, s: 0.36, wing: null, head: 0.5, hx: 70, hy: 96, beak: 0.12, sq: 0.16 * Math.max(0, 1 - (t - 1.45) * 4), legs: 'stand', mood: t > 1.9 ? 'dizzy' : 'hunt' }); }
+        c.restore(); if (t > 0.35 && t < 1.2) v.label('LOOK OUT!', x, gy - 50, 13, '#ffcf5a'); if (t > 1.47 && t < 2.3) v.label('THUNK!', x + 34, gy - 66 - (t - 1.47) * 8, 18, '#ffffff');
+      } else if (t < 6) { // the chase
+        const q = t - 3.1, gy = 152, off = 20 + q * 168, st = q * 2.6, hopY = Math.abs(Math.sin(st * Math.PI)) * 17, hero = 214 + Math.sin(q * 2) * 8, jit = Math.max(0, 1 - ((st % 1) * 4)) * 2.4;
+        c.save(); c.translate(0, jit); v.scene('gdnMorning', 120 + off * 0.6, { y: 2 }); land(v, off, gy);
+        for (const [id, X] of [[0, 1], [1, -1]]) { const x = hero + X * 17, j = q > 1.15 + (id ? 0.14 : 0) && q < 1.85 + (id ? 0.14 : 0) ? Math.sin((q - 1.15 - (id ? 0.14 : 0)) / 0.7 * Math.PI) * 28 : 0; v.hero(id, x, gy - j, { s: 0.62, face: 1, vx: 260, air: j > 0, mood: id ? 'scared' : 'grit' }); }
+        { const x = 214 + (1.55 - q) * 168; if (x > -30 && x < 350) put(v, BIRD.pic.root(0), x, gy + 1, 0.56); }
+        bird(v, { x: 74 + Math.sin(q * 1.6) * 10, y: gy + 4 - hopY, s: 0.4, legs: [[-26 + Math.sin(st * 6.28) * 22, 0], [26 - Math.sin(st * 6.28) * 22, 0]], lean: 0.14, head: 0.14, hx: 18, hy: 26, wing: -0.35 + Math.sin(t * 13) * 0.4, beak: 0.3 + 0.3 * Math.sin(t * 9), eye: [0.8, 0.6] });
+        c.restore(); for (let i = 0; i < 6; i++) { const u = (q * 1.7 + i / 6) % 1; v.fillCircle(66 - u * 60, gy - 2 - u * 12, 3 + u * 6, 'rgba(196,150,110,' + 0.5 * (1 - u) + ')'); } if (q < 1.1) v.label('RUN!', v.W / 2 + 50, 40, 22, '#ffcf5a');
+      } else { // the ride home
+        const q = t - 6, y = 98 + Math.sin(q * 2.3) * 12, rx = 380 - q * 128; v.scene('gdnSky', 100 + q * 60, { y: 0 });
+        const ring = front => { c.strokeStyle = '#4d8a3a'; c.lineWidth = 4; c.beginPath(); c.ellipse(rx, 90, 22, 66, 0, front ? -1.57 : 1.57, front ? 1.57 : 4.71); c.stroke(); for (let i = 0; i < 6; i++) { const a = (front ? -1.35 : 1.8) + i * 0.54; v.fillCircle(rx + Math.cos(a) * 22, 90 + Math.sin(a) * 66, 4.8, '#d8202c'); v.fillCircle(rx + Math.cos(a) * 22 - 1.4, 90 + Math.sin(a) * 66 - 1.6, 1.3, '#ffd8d4'); } };
+        ring(false); bird(v, { x: 150, y: y + 6, s: 0.34, wing: Math.sin(t * 10.5) * 0.9, lean: 0.12, legs: 'tuck', mood: 'happy', head: 0.02, hx: 14, hy: 16, beak: 0.1 });
+        for (const id of [0, 1]) v.hero(id, 150 + (id ? -22 : 2), y - 33 + (id ? 5 : 0), { s: 0.6, face: 1, pose: 'cheer', mood: 'joy', shadow: false }); ring(true);
+        const u = q - 1.62; if (u > 0) { v.confetti(178, 80, u); if (u < 1) v.label('WHEEE!', 176, 30 - u * 8, 18, '#ffe07a'); }
+      }
+      const f = Math.max(1 - Math.min(Math.abs(t - 3.1), Math.abs(t - 6)) / 0.16, 1 - t / 0.2, (t - 8.8) / 0.2); if (f > 0) { c.fillStyle = 'rgba(255,236,200,' + Math.min(1, f) + ')'; c.fillRect(0, 0, v.W, v.H); }
     },
   });
 }

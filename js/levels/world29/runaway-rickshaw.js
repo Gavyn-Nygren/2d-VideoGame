@@ -28,7 +28,7 @@
     warn: 0.95, fly: 1.05, gap: 0.62, win: 0.27, perfect: 0.115, late: 0.09, winGold: 0.42, cutCd: 0.14, missCd: 0.26, meter: 6, whirl: 3,
     baskets: 5, inv: 1.3, stopT: 0.3, goldT: 25, idleWait: 12, tGold: 200, tSilver: 260, baoGold: 0.7, baoSilver: 0.45, spGold: 6, spSilver: 16,
   };
-  const ZONE = { L: [-116, 92], R: [116, 92], T: [0, 212] }, DIRS = ['L', 'T', 'R'], KEYS = { L: 'left', T: 'up', R: 'right' };
+  const ZONE = { L: [-116, 92], R: [116, 92], T: [0, 212] }, DIRS = ['L', 'T', 'R'], KEYS = { L: 'left', T: 'jump', R: 'right' };
 
   /* ---------- the way down ---------- */
   // bends: [length, how hard (+ = right), how much it drops]. things: [z, what, x, ...]
@@ -380,8 +380,8 @@
     if (st.boss && st.boss.mode !== 'in' && st.boss.mode !== 'out') { const w = 250, x = W / 2 - w / 2; pill(x - 14, 62, w + 28, 30); text('Big Crow', x + 4, 77.5, 14, C.paper, 'left', 'body'); for (let i = 0; i < 3; i++) { ctx.fillStyle = i < st.boss.hp ? '#ff6a4a' : 'rgba(255,255,255,0.18)'; rr(x + 90 + i * 54, 71, 46, 12, 5); ctx.fill(); } }
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150); if (G.introT > 0 || st.waiting || !'go duel'.includes(st.state)) return;
     const p = spot(st.z, st.x, st.y), a = plan(st, 0), b = plan(st, 1), ask = (id, what, str) => HUD.prompt(id, what, str, { at: id ? [p.X, p.Y - 268] : [clamp(p.X + (p.X > W / 2 ? -190 : 190), 110, W - 110), p.Y - 34] }), last = END - st.z < st.v * 1.4;
-    if (a.act === 'bump') ask(0, a.x > st.x ? 'right' : 'left', 'BUMP HIM!'); else if (last || (a.lip && a.lipIn < 0.75 && a.lipIn > -0.05)) ask(0, 'up', last ? 'Leap, both!' : 'Hop at the edge!'); else if (a.low && a.low.t < 0.62 && !st.air && Math.abs(a.x - st.x) < 60) ask(0, 'up', 'Hop!'); else if (a.bell && st.bell <= 0) ask(0, 'act', 'Ring!'); else if (a.bad && a.bad.t < 1.05 && Math.abs(a.x - st.x) > 30) ask(0, a.x > st.x ? 'right' : 'left', 'Steer!'); else if (st.place === 0 && st.z < 2600 && Math.abs(a.x - st.x) > 70) ask(0, a.x > st.x ? 'right' : 'left', 'Steer');
-    if (last) ask(1, 'up', 'Leap!'); else if (st.meter >= S.meter && st.whirl <= 0 && (st.throwers.length || st.boss)) ask(1, 'act', 'WHIRLWIND!'); else if (st.whirl <= 0 && b.act === 'bar' && b.t < 0.8) ask(1, b.t < 0.34 ? 'up' : 'down', b.t < 0.34 ? 'Cut it!' : 'Duck!'); else if (st.whirl <= 0 && b.act === 'cut' && b.t < 0.62) ask(1, KEYS[b.d], b.nice ? (b.q.k === 'gong' ? 'Gong!' : 'Cut it!') : 'Cut!');
+    if (a.act === 'bump') ask(0, a.x > st.x ? 'right' : 'left', 'BUMP HIM!'); else if (last || (a.lip && a.lipIn < 0.75 && a.lipIn > -0.05)) ask(0, 'jump', last ? 'Leap, both!' : 'Hop at the edge!'); else if (a.low && a.low.t < 0.62 && !st.air && Math.abs(a.x - st.x) < 60) ask(0, 'jump', 'Hop!'); else if (a.bell && st.bell <= 0) ask(0, 'act', 'Ring!'); else if (a.bad && a.bad.t < 1.05 && Math.abs(a.x - st.x) > 30) ask(0, a.x > st.x ? 'right' : 'left', 'Steer!'); else if (st.place === 0 && st.z < 2600 && Math.abs(a.x - st.x) > 70) ask(0, a.x > st.x ? 'right' : 'left', 'Steer');
+    if (last) ask(1, 'jump', 'Leap!'); else if (st.meter >= S.meter && st.whirl <= 0 && (st.throwers.length || st.boss)) ask(1, 'act', 'WHIRLWIND!'); else if (st.whirl <= 0 && b.act === 'bar' && b.t < 0.8) ask(1, b.t < 0.34 ? 'up' : 'down', b.t < 0.34 ? 'Cut it!' : 'Duck!'); else if (st.whirl <= 0 && b.act === 'cut' && b.t < 0.62) ask(1, KEYS[b.d], b.nice ? (b.q.k === 'gong' ? 'Gong!' : 'Cut it!') : 'Cut!');
   }
 
   MODES.rickshaw = {

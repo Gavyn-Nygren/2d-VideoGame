@@ -518,7 +518,7 @@
       else if (st.round === 1 && st.run < 4 && P.tapT > 0.5) HUD.prompt(id, 'act', 'Tap, tap, tap');
       else if (st.round === 1 && P.nerve > 0.35) HUD.prompt(id, 'act', 'Easy...');
       else if (P.boat && st.boatHint !== P.boat && P.boat.p < 0.3 && P.x < P.boat.z.x0 + 500) HUD.prompt(id, 'act', 'Paddle!');
-      else if (st.round <= 2 && pl.near[P.row] && pl.near[P.row].d < 230 && P.hide <= 0 && !P.air) { const r = [0, 1, 2].filter(r => !pl.near[r] || pl.near[r].d > 260).sort((a, b) => Math.abs(a - P.row) - Math.abs(b - P.row))[0]; if (r !== undefined && r !== P.row) HUD.prompt(id, r < P.row ? 'up' : 'down', 'Steer'); }
+      else if (st.round <= 2 && pl.near[P.row] && pl.near[P.row].d < 230 && P.hide <= 0 && !P.air) { const r = [0, 1, 2].filter(r => !pl.near[r] || pl.near[r].d > 260).sort((a, b) => Math.abs(a - P.row) - Math.abs(b - P.row))[0]; if (r !== undefined && r !== P.row) HUD.prompt(id, r < P.row ? 'jump' : 'down', 'Steer'); }
     }
     if (st.photo && live) { ctx.fillStyle = 'rgba(10,10,16,0.55)'; ctx.fillRect(0, 0, W, 26); ctx.fillRect(0, H - 26, W, 26); }
   }

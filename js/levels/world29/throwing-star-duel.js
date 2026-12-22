@@ -389,7 +389,7 @@
     if (st.msg) { const m = st.msg, s = '★ ' + m.text, fs = 17; ctx.save(); ctx.globalAlpha = clamp(Math.min(m.t * 6, (m.life - m.t) * 3), 0, 1); ctx.font = K.FONT(fs); const w = ctx.measureText(s).width + 34; pill(W / 2 - w / 2, 94, w, 30, 'left'); text(s, W / 2, 109.5, fs, C.gold, 'center', 'body'); ctx.restore(); }
     if (!live) return;
     for (const P of st.pl) { const pl = plan(st, P.k), at = { at: [P.x, feet(st, P) - 78] }; if (P.dizzy > 0) continue; const learn = st.round <= 2 || P.gold;
-      if (learn && pl.star && pl.tti < 0.95) { if (pl.inWin && pl.grounded && pl.canAct && (pl.lane === 1) === pl.lowStance) HUD.prompt(P.k, 'act', 'Swing!', at); else HUD.prompt(P.k, pl.lane ? 'up' : 'down', pl.lane ? 'Hop!' : 'Duck!', at); }
+      if (learn && pl.star && pl.tti < 0.95) { if (pl.inWin && pl.grounded && pl.canAct && (pl.lane === 1) === pl.lowStance) HUD.prompt(P.k, 'act', 'Swing!', at); else HUD.prompt(P.k, pl.lane ? 'jump' : 'down', pl.lane ? 'Hop!' : 'Duck!', at); }
       else if (pl.post && pl.post.sink > 0.3 && !pl.post.leap) HUD.prompt(P.k, ['left', 'right'], 'Move!', at);
       else if (st.round === 1 && st.rt > 4 && st.stat.throws[P.k] === 0) HUD.prompt(P.k, 'act', 'Throw!', at);
       else if (st.round <= 2 && st.rt > 10 && st.stat.throws[P.k] > 2 && !st.stat.blazes[P.k] && P.pouch >= 2 && !pl.star) HUD.prompt(P.k, 'act', P.charge >= 1 ? 'Let go!' : 'Hold for a fire star', at); }

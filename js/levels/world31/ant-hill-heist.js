@@ -372,10 +372,10 @@
     const pl = plan(st), cr = st.cr, z = zoneAt(cr.x), ask = (id, what, str) => HUD.prompt(id, what, str, { at: [cr.x + (id ? 76 : -76), cr.y - (cr.frozen[id] ? 96 : 124)] }); // (over the crumb, so it never covers it)
     for (const id of [0, 1]) {
       if (pl.act === 'freeze') { if (!cr.frozen[id]) ask(id, 'down', 'Hide!'); }
-      else if (pl.act === 'hop' || (z !== 'slide' && z !== 'lake' && pl.next && 'RG'.includes(pl.next.k) && st.clock - (st.block || -9) < 0.6)) ask(id, 'up', 'Hop together!');
+      else if (pl.act === 'hop' || (z !== 'slide' && z !== 'lake' && pl.next && 'RG'.includes(pl.next.k) && st.clock - (st.block || -9) < 0.6)) ask(id, 'jump', 'Hop together!');
       else if (pl.act === 'wait') { if (cr.push[id] > 0) ask(id, 'down', 'Wait...'); }
       else if (pl.duck[id] && !cr.frozen[id]) ask(id, 'down', 'Duck!');
-      else if (pl.hop && cr.x < 10800) ask(id, 'up', 'Hop!');
+      else if (pl.hop && cr.x < 10800) ask(id, 'jump', 'Hop!');
       else if (z === 'lake' && cr.push[id] <= 0) ask(id, 'right', 'Paddle');
       else if (st.up && !st.up.out && st.up.t < 1.6) ask(id, ['left', 'right'], 'Steer');
       else if (z !== 'slide' && z !== 'lake' && !st.up && cr.push[id] <= 0 && (cr.push[1 - id] > 0 || st.clock < 9 || z === 'parade')) ask(id, 'right', z === 'parade' ? 'Keep walking!' : 'Carry together');
