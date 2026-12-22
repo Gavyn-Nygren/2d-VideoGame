@@ -3,31 +3,40 @@
 
 /* ===== 35-1 class 11: Final Exam, The Big Mistake (WIZ_PHASES.exam) ==============================================
    "Just a little one of each, dears." The spells tangle, hit her bottomless ink pot and wake THE BLOT: a huge glossy
-   ink monster with two white eyes and a mouth like a spill. It swallows her armchair (she floats inside, teacup and
-   all, still giving advice) and floods the school. The scary part: big, fast and loud (the bell clangs, ink drips from
-   the ceilings, its arms reach for the rear wizard).
+   ink monster with two white eyes and a mouth like a spill (the big shadow of the Light Spell class, fully grown). It
+   swallows her armchair (she floats inside, teacup and all, still giving advice) and floods the school. The scary part:
+   big, fast and loud. Everything drawn here is in art-exam.js (WZEXAM); this file holds the rules only.
 
-   PART 1, THE FLOOD (scrolling right). The Blot rolls after them from the left with a gap meter like 31-1's mower: it
-   hurries when far behind, eases when close, and creeps when right behind (WIZEXAM.blot). 8 GATES, each a small
-   version of its class, played with that class's own spell code (the class's functions run on a small state shaped like
-   that class's own: wizExWith), in its spell's colour and announced ("LIFT, dears!"). Who gets which job alternates:
-     1 Frost and Flame  FROST holds the action to lay an ice bridge over an ink pool (wizFFFrost); FLAME holds the
+   ONE JOB EACH, FROM START TO END. Player 1 (A, wizExRoles.a) is the WAND: ice, lift, light, shapes, sizes, shield, doors, the
+   broom's steering. Player 2 (B) is the RUNNER: flame, ride, climb, shrink, shift, zap, jump, the broom's kick. No swaps at
+   the gates or in the hall.
+
+   PART 1, THE FLOOD (scrolling right). The Blot rolls after them from the left with a gap meter: it hurries when far
+   behind, eases when close, and creeps when right behind (WIZEXAM.blot). GATES, each a small version of its class, played
+   with that class's own spell code (the class's functions run on a small state shaped like that class's own: wizExWith), in
+   its spell's colour and announced ("LIFT, dears!"):
+     1 Frost and Flame  the WAND holds the action to lay an ice bridge over an ink pool (wizFFFrost); the RUNNER holds the
                         action to burn the thorn door (wizFFFlame). The flame melts ice too: aim it.
-     2 Levitation       the LIFTER holds the action to float the slab up beside a wall (focus meter as in Class 2);
-                        the RIDER rides it, steps onto the wall, drops down the far side and pulls the lever.
-     3 Light Spell      the LIGHT holds the action to glow (up raises the light); the CLIMBER creeps and can't jump
+     2 Levitation       the WAND holds the action to float the slab up beside a wall (focus meter as in Class 2);
+                        the RUNNER rides it, steps onto the wall, drops down the far side and pulls the lever.
+     3 Light Spell      the WAND holds the action to glow (up raises the light); the RUNNER creeps and can't jump
                         in the dark, jumps up two shelves in the light and pulls the gate lever. Ink shadows creep in.
-     4 Shrink and Grow  the ZAPPER arms Shrink (down) and zaps (wizSizeZap); the tiny one hops into the keyhole, walks
+     4 Shrink and Grow  the WAND arms Shrink (down) and zaps (wizSizeZap); the tiny RUNNER hops into the keyhole, walks
                         through and pulls the little lever behind the door.
-     5 Shape Shifting   a FROG for the tall hedge (the frog pulls the rope that opens the hedge gate), then the jobs swap
-                        and a FISH swims the moat (and pulls the drawbridge rope). The caster's dial: up / down.
-     6 Shield Charm     ink bolts rain from the ceiling: the SHIELDER holds the bubble (up tilts the thick patch up, so
-                        drops bounce off for free); the ZAPPER aims (up / down, 5 steps) and zaps the door's 3 seals
+     5 Shape Shifting   the WAND turns the RUNNER into a FROG for the tall hedge (then the rope that opens the hedge gate)
+                        and into a FISH for the moat (then the drawbridge rope). The dial: up / down.
+     6 Shield Charm     ink bolts rain from the ceiling: the WAND holds the bubble (up tilts the thick patch up, so
+                        drops bounce off for free); the RUNNER aims (up / down, 5 steps) and zaps the door's 3 seals
                         from inside the bubble. Hit outside it: back to the gate's start (both inside 5 s: an Oops).
-     7 Portal Class     a broken stair: the DRAWER stamps an IN door down here and an OUT door up on the landing; the
-                        JUMPER walks through and drops the ladder for the DRAWER.
-     8 Broom Flying     out of the window onto one broom (wizBroomKick, WZBROOM.ride): the STEERER climbs and dives
-                        under ink curtains, over ink geysers and through the Great Hall's window; the KICKER kicks.
+     7 Portal Class     a broken stair: the WAND stamps an IN door down here and an OUT door up on the landing; the
+                        RUNNER walks through and drops the ladder for the WAND.
+     THE BRIDGE (WIZEX_DASH, gate index 7, no number of its own) both run: the stone bridge between two towers falls down
+                        behind them, deck by deck, with the Blot on their heels. Jump the holes and the slapping hands, step out
+                        from under the falling gargoyles; every zap (the action) in its face pushes it back. Whoever
+                        falls in is carried on to the next deck by a bubble of ink.
+     8 Broom Flying     off the last tower onto one broom (wizBroomKick, WZBROOM.ride) over the school's roofs: the WAND
+                        climbs and dives under ink falls, over ink geysers and through the Great Hall's window; the RUNNER
+                        kicks.
    Fails: falling into ink (or the moat as the wrong animal three times) is that player's Oops, back to the gate's start.
    Caught by the Blot: "GLOOP!", both swallowed and spat out at the gate's start looking inky, the Blot backs off, a
    team Oops. GOLD HELP after WIZEXAM.goldAt (2) Oops at one gate: a gold tea splash slows the Blot for 20 s, and that
@@ -42,25 +51,28 @@
      ink waves along the floor   FROST it solid (it stops as an ice lump) or jump it
      ink bolts                   hold the action: SHIELD (a bolt bounced back makes it flinch: the set ends 1 s sooner)
      grabbing arms (a red ring)  FLAME it (it shrivels) or step out of the ring
-     falling candelabra          a shadow grows on the floor first: step out
-     LIGHTS OUT (rounds 2, 3)    it covers the windows: the round's LIFTER holds the action to GLOW; ink shadows creep
-                                 at anyone outside the light
+     falling chandeliers         a shadow grows on the floor first: step out
+     LIGHTS OUT (rounds 2, 3)    it covers the windows and blows out the candles: the WAND holds the action to GLOW; ink
+                                 shadows creep at anyone outside the light
    A hit knocks that player down for 1.5 s; both down at once is an Oops and the attack set starts again (each round's
-   start is a safe spot). Then it rears up and an eye glows: the LIFTER holds the action in the lift circle (the Lift on
-   the swallowed armchair stretches the Blot and holds the eye open, a focus meter as in Class 2) and the STRIKER gets to
-   the eye with the round's own trick and casts the finishing spell:
+   start is a safe spot). Then it rears up and an eye glows: the WAND holds the action in the lift circle (the Lift on
+   the swallowed armchair stretches the Blot and holds the eye open, a focus meter as in Class 2) while ink PIES are lobbed
+   at it (wizExPies: a shadow first; step out, or shield), and the RUNNER gets to the eye with the round's own trick and
+   casts the finishing spell:
      round 1  FROST its ink falls into steps (they melt after 9 s), climb, and FLAME the open eye (hold 0.8 s)
-     round 2  its arms hold up chalk plates: the STRIKER stamps an IN door down low and an OUT door up above the eye
+     round 2  its arms hold up chalk plates: the RUNNER stamps an IN door down low and an OUT door up above the eye
               (only they can help themselves now), walks through, and casts DOOR at the eye
      round 3  the thunderpuff gallops in: ride it, feed it a pepper pod at the gate of arms (it charges through), and
               toss the leftover Brew into the eye at the top of its leap
-   EYE GOLD: after WIZEXAM.eyeGoldT (35) s at one eye, round 1's steps stop melting and round 2's doors last 1.8x.
-   The jobs swap each round. After round 3 the Blot shrinks to a small embarrassed puddle with big eyes, burps out the
-   armchair, and she pops it in a jar: "It can be the school pet."
+   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps stop melting and round 2's doors last 1.8x.
+   ALL TEN SPELLS (mode 'clash', ph.cl): the Blot swells up for one last wave. Side by side they take turns, one spell each,
+   all ten from the school day; each pushes it back and makes it smaller, then both hold the action together. It shrinks to a
+   small embarrassed puddle with big eyes, burps out the armchair, and she pops it in a jar: "It can be the school pet."
    NEVER ALONE. Every gate and every round needs both jobs: nothing in a gate moves on for one player, the eye only opens
-   for the lifter and only the striker can reach it.
+   for the wand and only the runner can reach it.
    Stats (st.stats.exam): gates, gloops, hits, plus the class functions' own counters.   Names: wizEx* / WIZEXAM*
-   (Sfx.extra.wizEx*). Test hook: MODES.wizschool.test.examAt('g3' | 'r1') skips to a gate or a round. */
+   (Sfx.extra.wizEx*). Test hook: MODES.wizschool.test.examAt('g0'..'g8' | 'r0'..'r3') skips to a gate (7: the bridge, 8: the
+   broom) or a round (3: the ten spells). */
 const WIZEXAM = {
   floor: 430, ceil: 44, gate0: 600,
   intro: 4.4,
@@ -69,13 +81,13 @@ const WIZEXAM = {
   bellEvery: 6.5,
   hall: { w: 1100, front: 800, camMax: 140, circle: 200, circleR: 46 },
   eye: { x: 840, y: 330, r: 34 },
-  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 35,
+  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20,
   wave: { v: 300, h: 34, w: 46, ice: 4, frost: 170 },
   bolt: { v: 330, r: 12, flinch: 1 },
   arm: { warn: 1.1, w: 96, slam: 0.4, reach: 150 },
   candle: { warn: 1.3, r: 44 },
   dark: { t: 6.5, r: 130, every: 1.1, v: 85, at: [null, 3.5, 3] },
-  steps: [[470, 600, 90], [550, 680, 180], [630, 760, 270]],
+  steps: [[460, 610, 90], [545, 690, 180], [630, 770, 270]],
   plates: { reach: 640, life: 10, sway: 20, period: 5 },
   pie: { first: 2, every: 2.6, warn: 1.25, r: 30 },
   clash: { at: [180, 262], cool: 0.62, creep: 0.05, back: 0.17, both: 1.2 },
@@ -103,8 +115,8 @@ function wizExGoOn(g) { return [{ why: 'go', x: g.x + g.w + 20 }, { why: 'go', x
 /* A gate kind: { key, spell, w, say, jobs [A, B] (badges), words [A, B] (action words), legend [A, B], goldText,
    build(g), solids(g), reset(g) (after a gloop), finish(g) (done: left safe to walk back over), open(g),
    step(st, g, dt, A, B) (moves both players), plan(st, g, A, B) -> [plan A, plan B], hide(g) -> [A, B],
-   draw(st, g) (world coords; players are in screen coords there), drawTop(st, g) }.
-   A is the player with the gate's first job: (room first + gate number) alternates it. g.prev: the solids of the gates
+   goldText }. How each one looks is in art-exam.js (DRAW[key]).
+   A is the wand, B the runner. g.prev: the solids of the gates
    behind (open now), so nobody falls through the floor walking back. */
 const WIZEX_FF = {
   key: 'frostflame', spell: 'frost', w: 820, say: 'FROST and FLAME, dears! A bridge, then the thorns!',
@@ -465,7 +477,7 @@ const WIZEX_MORPH = {
       if (sx > g.hedge.x1) PS = sub.shape !== 'plain' ? { why: 'pad', x: padC } : { why: 'rope', x: g.rope0, tap: Math.abs(sx - g.rope0) < 20 && sh.grounded ? 'act' : null, say: 'Pull the rope: ' + wizExKey(sh.id, 'act') };
       else if (sub.shape === 'frog') {
         if (!sh.grounded) PS = { why: 'leap', x: padC };
-        else if (Math.abs(sx - jx) < 10) PS = { why: 'leap', x: padC, jump: 'tap', right: true };
+        else if (sx > jx - 10) PS = { why: 'leap', x: padC, jump: 'tap', right: true };   // (right at the hedge it still gets over, holding on)
         else PS = { why: 'frog', x: jx, dead: 3, say: 'Froggy! A run-up, then jump the hedge: ' + wizExKey(sh.id, 'jump') };
       } else PS = { why: 'wait', x: hx - 120 };
       PC = sx > g.hedge.x1 ? { why: 'wait', x: hx - 60 } : Object.assign({ why: 'morph', x: hx - 190, say: say('frog') }, cast('frog', sx < hx && near));
