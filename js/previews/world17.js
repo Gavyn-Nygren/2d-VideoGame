@@ -5,7 +5,7 @@
 if (typeof definePreview === 'function') {
   // ----- BEGIN 17-1 Temple Doors preview -----
   // Bo holds the stone and Pip runs in through the jaws; then the serpent comes, and both of them run for it.
-  const pw17Pics = new Map();
+  const pw17Pics = wipeable(new Map());
   function pw17Pic(key, w, h, paint) { let cv = pw17Pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pw17Pics.set(key, cv); } return cv; }
   definePreview('Temple Doors', {
     blurb: 'Hold the stones for each other, freeze when the idols look, and outrun a giant stone serpent.',

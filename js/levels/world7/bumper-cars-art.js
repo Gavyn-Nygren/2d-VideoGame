@@ -19,7 +19,7 @@ function bumperOutline(st) {
   return { P, loops };
 }
 function bumperFloorPic(st) {
-  const key = st.place + '|' + st.roundVer + '|' + st.floorVer + '|' + canvas.width; if (st._fl && st._fl.key === key) return st._fl;
+  const key = st.place + '|' + st.roundVer + '|' + st.floorVer + '|' + canvas.width + '|' + lostN; if (st._fl && st._fl.key === key) return st._fl;
   const old = st._fl, top = BUMP.pic(st.place, 'top'), res = top.width / 940, cv = old && old.cv.width === top.width ? old.cv : document.createElement('canvas'), h = 420 + 24; if (cv.width !== top.width) { cv.width = top.width; cv.height = Math.ceil(h * res); }
   const c = cv.getContext('2d'), O = bumperOutline(st), [face, dark, rim] = BUMP.face[st.place]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.scale(res, res); c.translate(-250, -210);
   for (let d = 16; d >= 1; d -= 1) { c.save(); c.translate(0, d); c.fillStyle = tMix(face, dark, d < 4 ? 0.1 : d > 12 ? 0.95 : 0.35 + (d % 5 === 0 ? 0.35 : 0)); c.fill(O.P, 'evenodd'); c.restore(); }

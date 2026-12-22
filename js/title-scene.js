@@ -203,8 +203,9 @@ const TitleScene = {
     const L = this.build(), T = this.now(), s = canvas.width / W, oc = L.off.getContext('2d'), sway = still ? 0 : Math.sin(this.t * 0.11) * 9 + this._mx * 12, lift = this.up * 26 + (still ? 0 : this._my * 5);
     const shift = (w, par) => -(this.pan * (w - W)) - sway * par, X1 = shift(this.W1, 0.25), X2 = shift(this.W2, 0.5), X3 = shift(this.W3, 0.9), sunny = this.sunAt(T);
     this.light = { day: 1, dayCol: '#ffffff', sun: sunny.at, sunCol: sunny.col, sunOff: sunny.k < 0.05, rays: 0.42 * sunny.k, shadow: 0.2, rim: 0.3, bevel: 0.3, deep: 0.15, soft: 0.1, haze: 0.02, hazeCol: '#ffffff', mist: 0.05 + T.n * 0.07, mistCol: T.n > 0.6 ? '#8f9fe0' : '#ffffff', mistY: 430, bloom: 0.3, bloomAt: 0.86, sat: 1.12, contrast: 1.05, vignette: 0.2, lift: '#000000', split: 0.12 };
-    // the sky straight on the screen, the land on a canvas of its own (so that the hour colours only the land)
-    ctx.save(); ctx.setTransform(s, 0, 0, s, 0, 0); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; ctx.drawImage(L.sky[T.a], 0, 0, W, H); if (T.k > 0 && T.a !== T.b) { ctx.globalAlpha = T.k; ctx.drawImage(L.sky[T.b], 0, 0, W, H); ctx.globalAlpha = 1; }
+    // the sky straight on the screen, the land on a canvas of its own (so that the hour colours only the land). Wiped first: with
+    // no sky to cover it, the last lit picture would be lit again, and again, until the whole screen was one bright yellow
+    ctx.save(); ctx.setTransform(s, 0, 0, s, 0, 0); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.drawImage(L.sky[T.a], 0, 0, W, H); if (T.k > 0 && T.a !== T.b) { ctx.globalAlpha = T.k; ctx.drawImage(L.sky[T.b], 0, 0, W, H); ctx.globalAlpha = 1; }
     this.heavens(T, sunny);
     oc.setTransform(s, 0, 0, s, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.globalAlpha = 1; oc.clearRect(0, 0, W, H); oc.imageSmoothingEnabled = true;
     for (const q of L.clouds) { const span = this.W1 + 460, x = (((q.x + (still ? 0 : this.t * (2.2 + q.w * 0.006)) + X1 * 0.6) % span) + span) % span - 400; oc.drawImage(q.cv, x, q.y - q.w * 0.6 + lift * 0.2, q.w * 1.3, q.w * 0.64); }
@@ -330,4 +331,5 @@ const TitleScene = {
     const k = Math.max(cw / canvas.width, ch / canvas.height), sw = cw / k, sh = ch / k, mid = w < h ? 0.17 : 0.5; cv.getContext('2d').drawImage(canvas, clamp(canvas.width * mid - sw / 2, 0, canvas.width - sw), canvas.height - sh, sw, sh, 0, 0, cw, ch);
   },
 };
+LOST.push(() => { TitleScene.L = null; });
 window.addEventListener('pointermove', e => { TitleScene.mx = (e.clientX / innerWidth - 0.5) * 2; TitleScene.my = (e.clientY / innerHeight - 0.5) * 2; }, { passive: true });

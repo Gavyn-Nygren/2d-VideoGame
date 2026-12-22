@@ -5,7 +5,7 @@
 
 if (typeof definePreview === 'function') {
   // a corner of a place (x, y, w, h in the level's px) with its own paint, that replays a list of [time, what] up to time t
-  const pw4pAll = [];
+  const pw4pAll = wipeable({});
   function pw4pPlace(i, fi, X, Y, W2, H2) {
     if (pw4pAll[i]) return pw4pAll[i]; const f = PTF_PLACES[fi], P = f.paint, m = f.map, w = m[0].length * T, h = m.length * T, on = ch => ch === '%' || ch === '=', cells = [];
     m.forEach((r, ty) => { for (let tx = 1; ty && tx < r.length - 1; tx++) if (on(r[tx]) && !on(m[ty - 1][tx]) && !'JOQUV'.includes(m[ty - 1][tx])) for (let q = 0; q < 3; q++) { const k = hash(tx * 3 + q, ty); cells.push({ tx, ty, i: q, x0: tx * T + q * 10, top: ty * T, plank: r[tx] === '=', h: k, drip: k % 3 ? 3 + (k >>> 4) % 4 : 7 + (k >>> 6) % 11 }); } });

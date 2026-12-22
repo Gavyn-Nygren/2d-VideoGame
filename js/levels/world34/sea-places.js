@@ -153,6 +153,7 @@
 
   /* ---------- inside the serpent ---------- */
   let flesh = null, rib = null, near = null;
+  LOST.push(() => { flesh = null; });
   const cv = (w, h, f) => { const q = document.createElement('canvas'); q.width = w; q.height = h; f(q.getContext('2d')); return q; };
   N.belly = (t, scroll) => {
     if (!flesh) {

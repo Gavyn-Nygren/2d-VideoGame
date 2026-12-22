@@ -6,7 +6,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 15-1 Tethered Spacewalk preview -----
   // Bo holds a live socket and swings Pip over to a dead one: ZAP, a sleeping satellite wakes and unfolds, the sun comes
   // up over the planet; then the light goes out again and it all starts over. Paintings from the level (SPACE).
-  const pw15Pics = {};
+  const pw15Pics = wipeable({});
   function pw15Pic(key, w, h, ox, oy, fn, k = 2) { let cv = pw15Pics[key]; if (!cv) { cv = pw15Pics[key] = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); c.translate(ox, oy); fn(c); } return cv; }
   definePreview('Tethered Spacewalk', {
     blurb: 'Your tether is a power cable. Wake two stations, dodge meteors and ride a comet home!',

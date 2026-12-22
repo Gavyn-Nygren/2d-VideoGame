@@ -48,7 +48,7 @@ const TTHRC = (() => {
   /* ---------- the ground: painted in pieces 256 px wide, kept ---------- */
   const GR = { grass: ['#9ae070', '#4a9a48', '#8a5a3a', '#4a2c24'], track: ['#ffb088', '#d8704a', '#b85a3c', '#6a3028'], blocks: ['#e8dcf4', '#8a7ab0', '#5f5288', '#33284e'], ice: ['#ffffff', '#a8e0f8', '#5fa8d8', '#2a5a98'], tiles: ['#ff9a6a', '#d8643e', '#f4dcb0', '#c8a070'], sand: ['#fff0c0', '#f0c880', '#d09a5c', '#8a5a40'], moon: ['#fff0dc', '#c0a8b0', '#8a7490', '#4a3a5c'], brass: ['#fff4b8', '#e0a83c', '#8a5a1c', '#2a1c54'] };
   const HGR = ['#b8e88a', '#5fa85a', '#8a6a4a', '#4a3430'];
-  const kept = new Map();
+  const kept = wipeable(new Map());
   function groundPic(th, r0, r1, i) {
     const key = th.name + r0 + '|' + r1 + '|' + i; let cv = kept.get(key); if (cv) return cv; const CH = 256, s = Math.min(2, Math.max(1, canvas.width / W)); cv = document.createElement('canvas'); cv.width = Math.ceil(CH * s); cv.height = Math.ceil(64 * s); const c = cv.getContext('2d'); c.scale(s, s); c.translate(-i * CH, -(GY - 16)); c.lineJoin = c.lineCap = 'round'; const x0 = Math.max(r0, i * CH - 30), x1 = Math.min(r1, (i + 1) * CH + 30), w = x1 - x0, y = GY, D = th.deco, P = th.name === 'Stonehenge' ? HGR : GR[D], R = (n, m) => hash(n, m);
     c.beginPath(); c.rect(x0, y - 16, w, 64); c.clip(); c.fillStyle = lin(c, 0, y, 0, LH, P[1], P[2], P[3]); c.fillRect(x0, y, w, LH - y); const grid = (sp, fn) => { for (let n = Math.floor((x0 - 40) / sp); n * sp < x1 + 40; n++) fn(n * sp, n); };

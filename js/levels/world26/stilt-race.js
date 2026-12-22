@@ -490,3 +490,4 @@ const SR_DEF = Object.assign({
   legend: { pip: '<kbd>W</kbd> grow <kbd>S</kbd> shrink <kbd>A</kbd><kbd>D</kbd> lean', bo: '<kbd>↑</kbd> grow <kbd>↓</kbd> shrink <kbd>←</kbd><kbd>→</kbd> lean', pad: '▲ grows, ▼ shrinks, ◀ ▶ lean,' },
   tip: 'Tall stilts are fast, short ones fit under things. Lean ▶ for speed, and lean the other way to save a fall!', switches: {}, signs: [],
 }, Land.make(SR.cols, SR.rows, m => { m.put(13, 68, '1'); m.put(16, 68, '2'); }));
+LOST.push(() => { MODES.stiltrace.fore = {}; });

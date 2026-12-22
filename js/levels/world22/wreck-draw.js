@@ -211,3 +211,4 @@ const WRECKdraw = {
     if (st.stage === 'gun' && st.gun.done && st.h[0].x > 2000) HUD.point(...K.at(st, 1950, 1700), {});
   },
 };
+LOST.push(() => { WRECKdraw._big = WRECKdraw._out = null; });

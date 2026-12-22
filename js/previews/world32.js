@@ -4,7 +4,7 @@
    are kept here at the preview's own size, so the levels' big ones are not painted (or thrown out) for a preview. */
 'use strict';
 
-const pw32Pics = new Map();
+const pw32Pics = wipeable(new Map());
 let pw32Res = 1;
 const pw32Get = function (key, box, paint) {
   const k = key + '|' + pw32Res.toFixed(2); let q = pw32Pics.get(k); if (q) { pw32Pics.delete(k); pw32Pics.set(k, q); return q; }

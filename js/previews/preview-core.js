@@ -45,7 +45,7 @@ const previewFor = i => (LEVELS[i] && PREVIEWS[LEVELS[i].name]) || null;
 const levelBlurb = i => { const p = previewFor(i); return (p && p.blurb) || LEVELS[i].blurb || LEVELS[i].tip || ''; };
 
 /* ---------- the drawing kit ---------- */
-const pvPics = new Map(); // v.pic's paintings
+const pvPics = wipeable(new Map()); // v.pic's paintings
 // the game's drawing functions use ctx, the clock and the world's colours: lend them the preview's for a moment
 function pvGame(v, fn, theme) {
   const g = ctx, t = G.clock, w = THEME_W, c = theme && Object.assign({}, C);
@@ -54,7 +54,7 @@ function pvGame(v, fn, theme) {
 }
 // a level's backdrop, painted small and kept (the eight used last). On the menus it is painted a step at a time (PV.busy:
 // not all there yet), everywhere else at once
-const pvBacks = new Map();
+const pvBacks = wipeable(new Map());
 function pvBack(v, name) {
   const k = name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
   let q = pvBacks.get(k); if (q) pvBacks.delete(k);
@@ -348,6 +348,7 @@ const pvStill = i => { const s = previewFor(i); return s && s.still != null ? s.
 // another shape than the game's (js/title-scene.js). Level previews always move; a world tile plays its levels'
 // previews in turn only while it is focused or under the mouse, and otherwise shows its first level's still frame.
 const PV = { list: [], raf: 0, last: 0 };
+LOST.push(() => { for (const p of PV.list) p.still = ''; });
 function mountPreviews(root) {
   PV.list = Array.from(root.querySelectorAll('canvas[data-pv]')).map(cv => {
     const [kind, n] = cv.dataset.pv.split(':');

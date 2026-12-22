@@ -226,7 +226,7 @@ const TOURNEY = (() => {
      K.layer(key, draw): when the same key comes up two frames running (a camera that holds still, say), draw() is
      captured once into a picture the size of the canvas and copied from then on; a key that changes every frame
      (scrolling) just draws live. The key must hold everything the drawing depends on. */
-  const LAYERS = new Map();
+  const LAYERS = wipeable(new Map());
   let layerTmp = null;
   K.layer = (key, draw) => {
     const cv = ctx.canvas, m = ctx.getTransform(), full = key + '|' + [m.a, m.b, m.c, m.d, m.e, m.f, cv.width, cv.height].join(',');
@@ -243,7 +243,7 @@ const TOURNEY = (() => {
     LAYERS.set(key.split('|')[0], { full, cv: out });
   };
   // a white cloud as a picture (the soft shadow, the puffs and a bright top), made once per size
-  const CLOUDS = new Map();
+  const CLOUDS = wipeable(new Map());
   const cloudSprite = s => {
     const k = Math.round(s * 100); let cv = CLOUDS.get(k);
     if (!cv) {
@@ -422,7 +422,7 @@ const TOURNEY = (() => {
     }
   };
   const SKIN = ['#f2c8a0', '#d89a6a', '#a86a42', '#f8dcc0', '#7a4a2a'], HATS = ['#d8323a', '#2e6ad8', '#2e8a4a', '#ffd23a', '#7a3aa8', '#f6ecd0', null, null];
-  const crowdCache = new Map();
+  const crowdCache = wipeable(new Map());
   const crowdSprite = (key, w, h, draw) => {
     let cv = crowdCache.get(key);
     if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); draw(c); crowdCache.set(key, cv); }

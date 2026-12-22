@@ -2,7 +2,7 @@
 'use strict';
 
 // a still picture behind a preview, painted once with the game's own painters: pvScene(v, 'key', c => ...). Worlds 6 to 8 use it.
-const pvScenes = new Map();
+const pvScenes = wipeable(new Map());
 function pvScene(v, key, paint) {
   let cv = pvScenes.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = v.W * 3; cv.height = v.H * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pvScenes.set(key, cv); }
   v.ctx.drawImage(cv, 0, 0, v.W, v.H);
