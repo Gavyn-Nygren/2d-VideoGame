@@ -10,10 +10,12 @@
     const H = []; for (let x = a; x <= b; x++) { let y = 2; while (y < 27 && !M().solid(x, y)) y++; if (extra) for (const [ex, ey] of extra) if (ex === x) y = Math.min(y, ey); H.push(pitAt(x) && y >= BY.g + 2 ? 99 : y); } return H;
   }
   const pitAt = x => BY.pits.some(([a, b]) => x >= a && x <= b);
-  // every column that can be reached on foot from column s: { x: how it is reached }
+  // every column that can be reached on foot from column s, by the easiest jumps: { x: how it is reached }
   function reach(H, a, s) {
-    const n = H.length, from = new Array(n).fill(-1), seen = new Array(n).fill(false), q = [s - a]; if (H[s - a] === 99 || H[s - a] === undefined) return { seen, from }; seen[s - a] = true;
-    while (q.length) { const i = q.shift(), h = H[i]; for (let d = -5; d <= 5; d++) { const j = i + d; if (!d || j < 0 || j >= n || seen[j] || H[j] === 99) continue; const up = h - H[j]; if (up > 3 || Math.abs(d) > (up > 2 ? 3 : up > 0 ? 4 : 5)) continue; let ok = true; const top = Math.min(h, H[j]) - (up > 0 ? 1 : 3); for (let k = Math.min(i, j) + 1; k < Math.max(i, j); k++) if (H[k] < top) ok = false; if (!ok) continue; seen[j] = true; from[j] = i; q.push(j); } }
+    const n = H.length, from = new Array(n).fill(-1), seen = new Array(n).fill(false), done = new Array(n).fill(false), cost = new Array(n).fill(1e9); if (H[s - a] === 99 || H[s - a] === undefined) return { seen, from }; seen[s - a] = true; cost[s - a] = 0;
+    while (true) { let i = -1; for (let k = 0; k < n; k++) if (seen[k] && !done[k] && (i < 0 || cost[k] < cost[i])) i = k; if (i < 0) break; done[i] = true; const h = H[i];
+      for (let d = -5; d <= 5; d++) { const j = i + d; if (!d || j < 0 || j >= n || done[j] || H[j] === 99) continue; const up = h - H[j]; if (up > 3 || Math.abs(d) > (up > 2 ? 3 : up > 0 ? 4 : 5)) continue; let ok = true; const top = Math.max(h - 3, Math.min(h, H[j]) - (up > 0 ? 1 : 3)); for (let k = Math.min(i, j) + 1; k < Math.max(i, j); k++) if (H[k] < top) ok = false; if (!ok) continue;
+        const D = Math.abs(d), c = cost[i] + 1 + Math.max(0, D - 3) * 1.6 + (D === 1 && up < 0 && H[j + d] === 99 ? 1.5 : 0); if (c >= cost[j]) continue; seen[j] = true; from[j] = i; cost[j] = c; } }
     return { seen, from };
   }
   const sec = () => { const M0 = G.mst, x = N(M().run); if (M0.part === 5) { const p = BY.pits.slice(2).find(q => x < q[1] + 1.2); return p ? [Math.max(190, Math.min(p[0] - 9, Math.floor(x) - 3)), p[1] + 4, p[1] + 1] : null; } if (x < 36.4) return [16, 40, 36]; if (x < 61.4) return [36, 65, 61]; if (x < 80) return [61, 84, 80]; return null; };
@@ -67,19 +69,29 @@
   // ---------- the builder
   function walk(st, p, x, tol = 8) { const out = {}; cpuSteer(out, p, x, tol); if (!p.grounded) out.jump = p.vy < 0; return out; }
   // step to the next column of the way
-  function hopTo(st, p, a, H, i, j) {
+  // the longest jump: a few steps back, then off the very edge at full speed
+  function leap(st, p, dt) {
+    const L = st.leap, cx = cpuCx(p), room = (L.edge - cx) * L.d, v = p.vx * L.d, out = {}; if ((L.t -= dt) < 0 || p.grounded && Math.abs(cpuFeet(p) - L.y) > 8) { st.leap = null; return out; }
+    if (!p.grounded) { st.aim = L.tx; st.leap = null; return { jump: p.vy < 0, [L.d > 0 ? 'right' : 'left']: true }; }
+    if (!L.run) { if ((cx - L.back) * L.d <= 4) L.run = true; else { out[L.d > 0 ? 'left' : 'right'] = true; return out; } }
+    out[L.d > 0 ? 'right' : 'left'] = true; if (room < (v > 185 ? 3 : -5)) out.jump = !CPU.last[p.id].jump; return out;
+  }
+  function hopTo(st, p, a, H, i, j, dt) {
     const out = {}, cx = cpuCx(p), tx = (a + j + 0.5) * T, up = H[i] - H[j], d = Math.sign(j - i), far = Math.abs(j - i); if (!p.grounded) { out.jump = p.vy < 0; const close = up > 0 && cpuFeet(p) > H[j] * T - 2 && Math.abs(tx - cx) < T; cpuSteer(out, p, close ? cx - d * 3 : tx, 4); return out; }
     if (far === 1 && up <= 0) { cpuSteer(out, p, tx, 4); return out; }
     // run up to the edge of this stone, then jump
-    let e = i; while (H[e + d] === H[i]) e += d; const edge = (a + e + (d > 0 ? 1 : 0)) * T, room = (edge - cx) * d; if (up > 0 && far === 1 ? room < 26 : room < 16 || far <= 2 && room < 22) { out.jump = !CPU.last[p.id].jump; } if (d > 0) out.right = true; else out.left = true; return out;
+    let e = i; while (H[e + d] === H[i]) e += d; const edge = (a + e + (d > 0 ? 1 : 0)) * T, room = (edge - cx) * d;
+    if (far > 4 && H[e + d] > H[i] && Math.abs(e - i) < 2) { let k = i; while (H[k - d] === H[i] && Math.abs(e - k) < 2) k -= d; st.leap = { edge, d, tx, y: H[i] * T, back: edge - d * Math.max(6, (edge - (a + k + (d > 0 ? 0 : 1)) * T) * d - 14), t: 2.4 }; return leap(st, p, dt); }
+    if (up > 0 && far === 1 ? room < 26 : room < 16 || far <= 2 && room < 22) { out.jump = !CPU.last[p.id].jump; } if (d > 0) out.right = true; else out.left = true; return out;
   }
   function builder(st, p, o, dt) {
     const M0 = G.mst, x = N(p), S = sec(), c = M0.cab; if (M0.zone === 'bucket') return rider(st, p); if (M0.zone === 'roof') { const m = M0.roof.m; if (M0.roof.done) return {}; if (m.on[0]) return walk(st, p, m.x + 80, 16); if (cpuFeet(p) < BY.gy - 60) return walk(st, p, m.x + 80); if (Math.abs(cpuCx(p) - m.x + 26) > 10 && p.grounded) return walk(st, p, m.x - 26, 7); const out = walk(st, p, m.x + 60, 4); if (p.grounded) out.jump = !CPU.last[p.id].jump; return out; }
     // under a falling piece, or where one is about to come down
     const over = M0.fall.some(f => f.cells.some(([a]) => Math.abs((f.x + a + 0.5) * T - cpuCx(p)) < 30)); if (over && p.grounded) st.dodge = 0.3; if (st.dodge > 0) { st.dodge -= dt; const f = M0.fall[0]; const d = f ? Math.sign(cpuCx(p) - (f.x + 1) * T) || -1 : -1, out = {}; if (!pitAt(Math.floor(x + d * 1.4))) out[d > 0 ? 'right' : 'left'] = true; return out; }
-    const gq = M0.piece; if (gq && gq.fit && p.grounded && cpuFor(st, 'under', gq.cells.some(([a, b]) => Math.abs((gq.x + a + 0.5) * T - cpuCx(p)) < 34 && gq.row + b < cpuFeet(p) / T + 1), dt) > 0.35 && S && S[2] === 80) st.off = 0.9; if (st.off > 0) { st.off -= dt; const out = { left: true }; if (!p.grounded) out.jump = p.vy < 0; return out; }
+    const gq = M0.piece; if (gq && gq.fit && p.grounded && cpuFor(st, 'under', gq.cells.some(([a, b]) => Math.abs((gq.x + a + 0.5) * T - cpuCx(p)) < 34 && gq.row + b < cpuFeet(p) / T + 1), dt) > 0.35 && S && S[2] === 80) st.off = 0.9; if (st.off > 0) { st.off -= dt; if (pitAt(Math.floor(x - 1.6))) st.off = 0; const out = st.off ? { left: true } : { right: true }; if (!p.grounded) out.jump = p.vy < 0; return out; }
     const nib = M0.nibs.find(n => Math.abs(n.x - cpuCx(p)) < 200 && cpuFeet(p) > BY.gy - 4); if (nib) { const d = nib.x - cpuCx(p), out = {}; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, nib.x + 14, 4); return out; } if (Math.abs(d) < 86 && Math.abs(d) > 30) out.jump = !CPU.last[p.id].jump; if (d > 0) out.right = true; else out.left = true; if (Math.abs(d) < 34) out.down = true; return out; }
     if (M0.part === 3 || (x > 96 && x < 142)) return balls(st, p, o, dt);
+    if (st.leap) return leap(st, p, dt);
     if (!S) { const out = {}; out.right = true; if (!p.grounded) out.jump = p.vy < 0; else { const q = Math.floor(x + 0.9), row = Math.floor(cpuFeet(p) / T) - 1; if (M().solid(q, row)) out.jump = !CPU.last[p.id].jump; } return out; }
     const [a, b, goal] = S, H = tops(a, b); let s = clamp(Math.floor(x), a, b); for (const e of [-9, 9]) { const q = Math.floor((cpuCx(p) + e) / T); if (p.grounded && Math.abs(H[s - a] * T - cpuFeet(p)) > 8 && Math.abs((H[q - a] || 0) * T - cpuFeet(p)) < 8) s = q; } if (p.grounded && cpuFeet(p) > H[s - a] * T + 8) { st.cave = 0.6; } if (st.cave > 0) { st.cave -= dt; const out = {}; out.left = true; if (!p.grounded) out.jump = p.vy < 0; else if (M().solid(Math.floor(x - 0.8), Math.floor(cpuFeet(p) / T) - 1)) { out.down = true; if (cpuFor(st, 'cv', true, dt) > 1.5) out.jump = !CPU.last[p.id].jump; } return out; } let s0 = s; if (H[s - a] === 99) s0 = H[s - 1 - a] !== 99 ? s - 1 : s + 1; const R = reach(H, a, s0);
     // the best place it can get to
@@ -87,8 +99,11 @@
     if (best < 0) return walk(st, p, (s0 + 0.5) * T); let j = best; while (R.from[j] !== -1 && R.from[j] !== s0 - a) j = R.from[j];
     if (!p.grounded) { const out = { jump: p.vy < 0 }; cpuSteer(out, p, st.aim === undefined ? cpuCx(p) : st.aim, 4); return out; }
     if (j === s0 - a) { // nowhere better: stand clear of the next drop
+      // walled in by bricks on both sides: knock a way out with the hammer, towards the lower side
+      const inn = R.seen.filter(Boolean).length < 4, row = Math.floor(cpuFeet(p) / T) - 1, brick = d => { let k = s0 + d; while (R.seen[k - a]) k += d; return M0.cell[M().key(k, row)] || M0.cell[M().key(k, row - 1)] ? { d, k, y: H[k - a] } : null; };
+      if (cpuFor(st, 'boxed', inn, dt) > 2.5) { const w = [brick(1), brick(-1)].filter(Boolean).sort((u, v) => v.y - u.y)[0]; if (w) { const ex = (w.k + (w.d > 0 ? 0 : 1)) * T, out = {}; if (Math.abs(ex - cpuCx(p)) > 20 || p.face !== w.d) out[w.d > 0 ? 'right' : 'left'] = true; else out.down = !CPU.last[p.id].down; return out; } }
       const wantX = goal === 80 && cpuFeet(p) > BY.gy - 4 ? 68.5 * T : pitAt(s0) ? (s0 + 0.5) * T : Math.min((BY.pits.find(q => q[0] > s0) || [1e4])[0] - 1.1, x + 3) * T; return walk(st, p, wantX, 8); }
-    st.aim = (a + j + 0.5) * T; return hopTo(st, p, a, H, s0 - a, j);
+    st.aim = (a + j + 0.5) * T; return hopTo(st, p, a, H, s0 - a, j, dt);
   }
   function balls(st, p, o, dt) {
     const M0 = G.mst, cx = cpuCx(p), b = M0.balls.find(b => cx < b.x0 + 5.8 * T), out = {}; if (p.stun > 0) return out; if (!b) { out.right = true; if (!p.grounded) out.jump = p.vy < 0; return out; }
@@ -109,5 +124,5 @@
     if (x > 166 && x < 171) { if (!M0.pressed) { cpuSteer(out, p, 168.5 * T, 6); return out; } if (M0.gate >= 1 && Math.abs(m.y - BY.plinth[2] * T) < 26 && Math.abs(mid - 164.9 * T) < 20) return jumpTo(mid, cx < 167.7 * T); cpuSteer(out, p, 167.6 * T, 6); return out; }
     if (x > 190) out.right = true; return out;
   }
-  cpuBrain('brickyard', { think(st, p, o, dt) { if (!p.alive) return {}; return p.id ? crane(st, p, dt) : builder(st, p, o, dt); } });
+  cpuBrain('brickyard', { think(st, p, o, dt) { if (!p.alive) { st.leap = null; return {}; } return p.id ? crane(st, p, dt) : builder(st, p, o, dt); } });
 })();
