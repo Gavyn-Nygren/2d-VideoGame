@@ -1,1565 +1,530 @@
-/* Pip & Bo - Level 9-2 San Francisco 1906 Quake (team). */
+/* Pip & Bo - 9-2 San Francisco 1906 Quake (rebuilt Dec 2026, team): five in the morning on Nob Hill, and the ground wakes up.
+     1 Nob Hill       a quiet street; then it breaks into slabs that tip under your feet, and falls away behind the pair
+     2 The Plank      a crack too wide to jump: hold the rope (action) and the plank stays up while the other one crosses
+     3 Hotel Grand    six floors that sway: everything on wheels rolls about. Push the wardrobe out together, hold the
+                      second plank for each other, up to the roof
+     4 Timber!        the hotel tips over with both of them on it: run against the turn, from the roof onto its side. It
+                      falls right across the valley and is the bridge to the next hill
+     5 The Blanket    a runaway cable car. The pair stands on its roof with a blanket between them and catches whoever
+                      jumps; too far apart and it slips out of their hands
+     6 The Ferry      off the end of the rails, onto the boat
+   Nobody gets hurt: who misses the blanket lands in the hay cart that follows. Medals: rescued (people and pets), falls.
+   Own step on js/levels/world11/games-kit.js. All ground is made of segments (left end, right end) that may move and turn;
+   a hero stands at a place s on one (h.g, h.s) and goes wherever it goes. The hotel is a frame: its floors are kept in its
+   own coordinates (0, 0 the left foot, y up is negative) and sfqAt turns them into the level's. */
 'use strict';
 
-/* ===== San Francisco 1906 Quake (mode 'quake', World 9 "Great Escapes", team) =====
-   Gavyn's idea: "The ground cracks and shifts, and you hold up a wobbly bridge for each other to cross."
-   Every room has two streets, one per player. Over each crack lies a plank bridge balanced on its middle, and it is
-   worked from the OTHER street: a rope comes down to a lower bridge from a winch above it, a prop pole goes up to an
-   upper bridge from a foot plate below it. So the two leapfrog: I hold yours, you cross and hold mine, and so on.
-   The holder stands on the crank and HOLDS the action; then ◀ ▶ balance the bridge (keep the ball in the green)
-   against the rumble waves and the crosser's weight. A slip only slides the crosser back to the start ("Whoa!"), a
-   crossed bridge is bolted down for good, and a fall into a crack pops you back on your last safe spot ("Oops!").
-   Room 2 and 4 have a cable car (the holder pulls it across with ◀ ▶), rooms 3 and 4 have crates on the planks.
-   Map markers (replaced in G.level.grid; the def is never changed): ~ crack with a plank, _ crack with a cable car
-   (both on a street band: rows 8-9 upper, 16-17 lower), h crank (row 7 / 15, holds the crack in the other street
-   whose columns it sits in), x crate (on a plank), D drop gate (solid until every crossing is done).
-   Room def: { title, tip, deco: 'nob'|'cable'|'market'|'ferry', quake: { amp, calm: [min, max], len: [min, max] }, map }
-   All state lives in G.mst; every global here starts with quake / QUAKE (Sfx.extra.quake* too). */
-const QUAKE = {
-  upY: 240, loY: 480, bandBot: 300,          // street tops (upper, lower) and the underside of the upper street
-  over: 8, plankTh: 9, maxEnd: 16,           // plank overhang onto each street, thickness, end lift at full tilt (px)
-  raiseT: 0.45, droopT: 0.5, letGo: 0.25,    // swing up when held, droop when let go (after a short grace)
-  crankR: 15, stepUp: 18, tiptoe: 0.4,       // stand this close to a crank's centre to grab it; step up onto a tilted plank end; speed on a wobbly plank
-  // the ball (balance): accel = load*Kload + crates*Kcrate + quake + input*Kin - Ks*ball - D*velocity
-  // (on its own it settles back to the middle; a partner's weight or a rumble pushes it out, the holder pushes it back)
-  Kin: 5.5, Kload: 3.6, Kcrate: 1.0, Ks: 0.4, D: 2.2, green: 0.35, red: 0.7, redHold: 0.7,   // in the red this long (or at the end) = a slip
-  slideAt: 0.4, slideV: 70,                  // past 0.4 tilt the crosser slides downhill (px/s at full tilt)
-  thump: 0.4,                                // a hop landing at the very end of a plank kicks the ball this hard
-  whoaT: 0.55, settleT: 1.0, settleQ: 0.3,   // the slide back; after a whoa the rumble is weaker on that bridge for a moment
-  // rumble waves
-  warnT: 1.5, firstUp: 1.5, firstMax: 12, calmQ: 0.3, shakeK: 1.6, joltEvery: [0.5, 0.9], joltK: 0.3,
-  // cable car
-  carW: 90, carV: 85, carAcc: 420, carBack: 45, carJolt: 30, goldCar: 1.5,
-  // crates
-  crateW: 26, crateH: 24, crateAcc: 900, crateFric: 1.4, crateStick: 0.22, pushV: 70, bonkV: 70, boingV: 520,
-  // help (gold, announced)
-  goldAfter: 2, goldQ: 0.45, goldLoad: 0.6, goldD: 1.8,   // gold braces: weaker rumble, lighter crossers, steadier ball
-  settleD: 4, settleK: 6,                    // for a moment after a whoa (nobody on) the ball swings back to the middle
-  // soft failure
-  fallDepth: 45, rescueT: 0.6, edgeSafe: 16,
-  // hints (s)
-  roleT: 6, crankHint: 4, gripHint: 1.0, goHint: 2.5, pushHint: 2, hintLife: 2.6,
+const SFQ = {
+  S: 1.2, G: 1900, run: 240, jump: 640, gap: [3200, 3524], y: 900,
+  hotel: { x: 3660, w: 580, h: 112, n: 6 }, plank2: [300, 490], hill: 4912, blanket: 118, car: 300, v: 318, end: 14000,
+  parts: [['Nob Hill', '5:12 in the morning'], ['Hold the plank!', 'One holds, the other crosses'], ['Hotel Grand', 'Up, quick, it sways'], ['TIMBER!', 'Stay on top'], ['Runaway cable car', 'Keep the blanket between you'], ['The last ferry', '']],
+  // who jumps, when the car is at x: [x, how far along the roof (-1..1), kind]
+  drops: [[5800, 0], [6200, -0.5], [6580, 0.5], [6960, 0.1], [7320, -0.7], [7700, 0.6], [8040, 0], [8360, -0.4], [8700, 0.75], [9100, 0.2], [9340, -0.2], [9800, -0.75], [10140, -0.1], [10460, 0.65], [10780, 0.1], [11060, -0.55], [11320, -0.8], [11660, 0.3], [11960, 0.8], [12260, 0.2], [12520, -0.35], [12780, 0]],
 };
-// painted-lady colours: facade, trim shade, roof
-const QUAKE_HOUSES = [['#f7b8c8', '#d97f98', '#8f5a8c'], ['#bfe6cf', '#7fbf9c', '#4f7f8f'], ['#ffe39a', '#e0b453', '#b06a4a'],
-  ['#c9d8ff', '#8ea6e6', '#5d5a9a'], ['#e5c6f2', '#b48fcc', '#7a4f8f'], ['#ffd0a8', '#e09a68', '#9a5a46']];
-const QUAKE_SHOPS = [['#f3c7a6', 'TEA ROOM', '#e8344e'], ['#cfe7f5', 'BAKERY', '#f2a33a'], ['#f8e1a1', 'TOYS', '#5b95ff'],
-  ['#d9f0c6', 'HATS', '#2f9b6a'], ['#f5cde0', 'CANDY', '#ff6b9a'], ['#e3dcf6', 'BOOKS', '#7a5ac8']];
-// one look per room: sky, far hills, and the historic touch on a street sign
-const QUAKE_LOOK = {
-  nob: { skyTop: '#86cdf0', skyBot: '#ffe6c8', hill: '#b8c9e8', hill2: '#9fb7dd', sign: 'San Francisco, 1906' },
-  cable: { skyTop: '#90d4f2', skyBot: '#fff0d6', hill: '#c3d6c0', hill2: '#a6c4a8', sign: 'Powell St · 1906' },
-  market: { skyTop: '#a0d8f4', skyBot: '#fff3dc', hill: '#d4c6e2', hill2: '#bba9d2', sign: 'Market St' },
-  ferry: { skyTop: '#7cc0ea', skyBot: '#ffd7b0', hill: '#b7c3e0', hill2: '#9aaad0', sign: 'Ferry Building · 1906' },
-};
-let quakeBg = null, quakeRoomN = 0;   // the painted backdrop (sky, houses, streets, cracks), cached per room and canvas size
-const quakeR = () => MODES.quake.rand();
-const quakeEase = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const quakeLaneY = ln => (ln ? QUAKE.loY : QUAKE.upY);
-const quakeLaneOf = p => (p.y + p.h <= QUAKE.bandBot ? 0 : 1);
-// particles only while frames can age them (bots step thousands of ticks without a frame)
-const quakePuff = (x, y, n, col) => { if (G.particles.length < 480) puff(x, y, n, col); };
-const quakeBurst = (x, y, col, n) => { if (G.particles.length < 480) burst(x, y, col, n); };
+SFQ.roof = -SFQ.hotel.h * SFQ.hotel.n; SFQ.foot = [SFQ.hotel.x + SFQ.hotel.w, SFQ.y];
+// the first hill, down to the crack; the second one, in blocks: a crossing, a steep piece, a crossing
+const sfqHill = x => { const u = clamp((x - 420) / 2560, 0, 1); return 610 + (SFQ.y - 610) * u * u * (3 - 2 * u); };
+const sfqHill2 = x => { const n = clamp((x - 5320) / 900, 0, 9), i = Math.floor(n), u = clamp((n - i) / 0.62, 0, 1); return SFQ.y - SFQ.hotel.w + (i + u * u * (3 - 2 * u)) * 118 + Math.sin(n * 12.566) * 4; };
+(() => {
+  const LV = LEVELS.find(l => l.name === 'San Francisco 1906 Quake'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches']) delete LV[k];
+  Object.assign(LV, {
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(440, 60), recordName: 'San Francisco 1906 Quake 2', act: { label: 'hold: rope' },
+    theme: { look: { day: 0.98, dayCol: '#ffe9dc', rays: 0.12, bloom: 0.36, vignette: 0.26, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
+    tip: 'The ground is waking up. Hold on to each other’s planks, and catch everyone you can!',
+    howTo: ['A crack too wide? One holds the rope, the other crosses.', 'On the cable car you carry a blanket between you. Stay close.'],
+  });
+})();
+Object.assign(Sfx.extra, {
+  sfqQuake() { this.noise(2.2, { f: 190, to: 60, vol: 0.3 }); this.tone(48, 2, 'sawtooth', 0.1, 32); }, sfqCrack() { this.noise(0.22, { f: 1700, to: 260, vol: 0.16 }); this.tone(120, 0.14, 'square', 0.05, 50); }, sfqSlam() { this.noise(1.1, { f: 900, to: 60, vol: 0.34 }); this.tone(70, 0.9, 'sawtooth', 0.14, 26); }, sfqCreak() { this.tone(170, 0.4, 'sawtooth', 0.03, 120); this.tone(260, 0.3, 'triangle', 0.03, 190); },
+  sfqBell() { for (const d of [0, 0.16]) { this.tone(1180, 0.5, 'triangle', 0.07, 1150, d); this.tone(2360, 0.3, 'sine', 0.035, 2300, d); } }, sfqCatch(n) { const k = Math.pow(2, Math.min(12, n || 0) / 12); this.tone(300 * k, 0.16, 'triangle', 0.1, 620 * k); this.noise(0.08, { f: 700, to: 1500, vol: 0.05 }); }, sfqMiss() { this.tone(330, 0.3, 'triangle', 0.06, 180); this.noise(0.18, { f: 900, to: 400, vol: 0.06 }); }, sfqMew() { this.tone(760, 0.26, 'triangle', 0.07, 980); this.tone(980, 0.2, 'triangle', 0.05, 640, 0.18); },
+  sfqPiano() { [262, 311, 370, 440].forEach((f, i) => this.tone(f * (0.97 + Math.random() * 0.06), 0.5, 'triangle', 0.045, f, i * 0.03)); }, sfqHorn() { this.tone(131, 1.3, 'sawtooth', 0.07, 131); this.tone(196, 1.3, 'triangle', 0.08, 196); }, sfqHeave() { this.noise(0.24, { f: 320, to: 180, vol: 0.09 }); }, sfqRail() { this.noise(0.05, { f: 2400, to: 900, vol: 0.03 }); },
+});
 
-/* ---------- the room ---------- */
-function quakeNewBridge(lane, c0, c1, kind) {
-  const x0 = c0 * T, x1 = (c1 + 1) * T, cy = quakeLaneY(lane), hw = (x1 - x0) / 2;
-  const br = { lane, kind, c0, c1, x0, x1, cx: (x0 + x1) / 2, cy, hw, hl: hw + QUAKE.over, crank: null, crates: [],
-    up: 0, b: 0, v: 0, th: 0, prevTh: 0, held: -1, lastHolder: -1, letGo: 0, done: false, gold: false, whoas: 0,
-    settle: 0, saveArm: false, redT: 0, flash: 0, boltT: 0, upT: 0, ph: quakeR() * 6, droopDir: 1, crossT0: null, clean: true,
-    // cable car: position 0..1 along the crack, speed (px/s), parked at the far side for good once a rider docks
-    s: 0, vel: 0, parked: false, rollbacks: 0, peakS: 0, travel: (x1 - x0) - 30, carX: 0, prevCarX: 0, bellT: 0 };
-  br.thMax = Math.atan(QUAKE.maxEnd / br.hl);
-  br.droopDir = lane ? -1 : 1;
-  if (kind === 'car') { br.up = 1; br.carX = br.prevCarX = x0 - 30; }
-  br.th = br.prevTh = kind === 'car' ? 0 : quakePose(br).th;
-  return br;
-}
-function quakeRoom(st, L) {
-  const def = L.def, grid = L.grid;
-  st.cfg = Object.assign({ amp: 1.4, calm: [6, 8], len: [2.4, 3.0] }, def.quake || {});
-  st.deco = def.deco || 'nob'; st.look = QUAKE_LOOK[st.deco] || QUAKE_LOOK.nob;
-  st.bridges = []; st.gate = []; st.gateOpen = false; st.gateT = 0; st.gateSay = 0; st.roomN = ++quakeRoomN;
-  for (const [row, ln] of [[8, 0], [16, 1]]) {
-    for (let c = 0; c < COLS; c++) {
-      const ch = grid[row][c];
-      if (ch !== '~' && ch !== '_') continue;
-      let c1 = c; while (c1 + 1 < COLS && grid[row][c1 + 1] === ch) c1++;
-      st.bridges.push(quakeNewBridge(ln, c, c1, ch === '_' ? 'car' : 'plank'));
-      c = c1;
-    }
-  }
-  for (const r of [8, 9, 16, 17]) for (let c = 0; c < COLS; c++) {
-    const ch = grid[r][c];
-    if (ch === '~' || ch === '_') grid[r][c] = '.';
-    else if (ch === 'D') { st.gate.push({ c, r }); grid[r][c] = '#'; }
-  }
-  for (const [row, ln] of [[7, 0], [15, 1]]) for (let c = 0; c < COLS; c++) {
-    const ch = grid[row][c];
-    if (ch === 'h') {
-      const br = st.bridges.find(b => b.lane !== ln && c >= b.c0 && c <= b.c1);
-      if (br) br.crank = { x: c * T + T / 2, lane: ln, y: quakeLaneY(ln) };
-      grid[row][c] = '.';
-    } else if (ch === 'x') {
-      const br = st.bridges.find(b => b.lane === ln && c >= b.c0 && c <= b.c1);
-      if (br) br.crates.push({ u: c * T + T / 2 - br.cx, vu: 0, gone: false, fall: null, boing: 0, wob: quakeR() * 6 });
-      grid[row][c] = '.';
-    }
-  }
-  for (const br of st.bridges) if (!br.crank) console.warn('quake: crack at columns ' + br.c0 + '-' + br.c1 + ' has no crank');
-  st.bridges.sort((a, b) => a.x0 - b.x0);
-  st.bridges.forEach((b, i) => { b.i = i; });
-  // who is on which street (spawns): lanePl[0] upper, lanePl[1] lower
-  st.lanePl = [0, 1].map(ln => G.players.find(p => quakeLaneOf(p) === ln) ? G.players.find(p => quakeLaneOf(p) === ln).id : ln);
-  st.pl = G.players.map(p => ({ on: null, prevFeet: p.y + p.h, prevX: p.x, prevCx: p.x + p.w / 2, prevVy: 0, wasGround: true,
-    safe: { x: p.x, y: p.y }, whoa: null, grip: null, gripT: 0, enter: 0, aboard: null, boingCD: 0, bonkCD: 0,
-    still: 0, offCrank: 0, notGrip: 0, idle: 0, hint: null, said: {} }));
-  // rumble waves: 'wait' (until a bridge has been up a moment) -> 'warn' -> 'shake' -> 'calm' -> 'warn' ...
-  st.wave = { phase: 'wait', t: 0, dur: 0, I: 0, q: 0, n: 0, ph1: quakeR() * 6, ph2: quakeR() * 6, jolt: 0.7, tick: 0, rumbleT: 0, teaT: 0 };
-  st.seis = new Float32Array(96); st.seisK = 0; st.seisT = 0;
-  st.pops = []; st.dust = []; st.roomT = 0; st.crackFx = 0.9; st.banner = null;
-  st.gulls = [0, 1, 2].map(k => ({ x: 160 + k * 330 + quakeR() * 80, y: 60 + quakeR() * 40, fly: 0, ph: quakeR() * 6 }));
-  st.liveT = 0; st.roomIdx = def.roomIndex || 0;
-  quakeLayout(st, grid);
-}
-function quakePose(br) {   // the plank's angle and the height of its middle (drooped when nobody holds it)
-  if (br.kind === 'car') return { th: 0, py: br.cy };
-  const e = quakeEase(br.up), droopTh = (br.lane ? 0.38 : 0.26) * br.droopDir, droopY = br.lane ? 45 : 28;
-  return { th: droopTh + (br.b * br.thMax - droopTh) * e, py: br.cy + droopY * (1 - e) };
-}
-const quakeWalkable = br => br.kind === 'car' || br.done || br.up >= 1;
-function quakeSpan(br) { return br.kind === 'car' ? [br.carX + 3, br.carX + QUAKE.carW - 3] : [br.cx - br.hl, br.cx + br.hl]; }
-function quakeSurf(br, x, prev) { return br.kind === 'car' ? br.cy : br.cy + Math.tan(prev ? br.prevTh : br.th) * (x - br.cx); }
-const quakeOverCrack = (br, p) => { const cx = p.x + p.w / 2; return cx > br.x0 && cx < br.x1; };
-// catch-up help is announced in a gold banner under the seismograph
-function quakeBanner(st, s) { st.banner = { s, t: 0 }; }
-function quakePop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || C.gold, size: size || 18, t: 0 }); }
-// a hint bubble over a player; key: only once per room
-function quakeSay(st, id, s, key, life) {
-  if (cpuSolo() && cpuOn(id)) return;   // (1-player mode: no key hints over the computer's head)
-  const P = st.pl[id];
-  if (key) { if (P.said[key]) return; P.said[key] = true; }
-  P.hint = { s, t: 0, life: life || QUAKE.hintLife };
-}
-// each player's own keys for hints (keyboard, controller or touch)
-function quakeKey(id, what) {
-  const how = actKey(id);
-  if (what === 'act') return how === 'pad' ? glyph('act') : how === 'touch' ? 'hold' : id === 0 ? 'F' : '/';
-  return how === 'kb' ? (id === 0 ? 'D' : '→') : how === 'pad' ? 'stick ▶' : '▶';
-}
-function quakeHoldWords(id, keep) { const k = quakeKey(id, 'act'); return (keep ? 'Keep holding ' : 'Hold ') + (k === 'hold' ? 'the round button' : k) + '!'; }
-// the next crossing still to do (they go left to right) and who does what for it
-function quakeActive(st) {
-  const br = st.bridges.find(b => !b.done) || null;
-  if (!br) return null;
-  return { br, X: st.lanePl[br.lane], H: st.lanePl[1 - br.lane] };
-}
-
-/* ---------- rumble waves ---------- */
-function quakeWaveStep(st, dt) {
-  const w = st.wave, cfg = st.cfg, R = quakeR;
-  w.t += dt; w.tick += dt;
-  const live = G.introT <= 0;
-  if (w.phase === 'wait') {
-    // the very first crossing of the level is calm, so you can learn; later rooms rumble once a bridge is up a moment
-    const ready = st.roomIdx === 0 ? st.bridges.some(b => b.done) : st.bridges.some(b => b.kind === 'plank' && b.up >= 1 && b.upT >= QUAKE.firstUp && !b.done);
-    if (live && (ready || st.roomT >= QUAKE.firstMax * (st.roomIdx === 0 ? 2 : 1))) quakeWavePhase(st, 'warn');
-  } else if (w.t >= w.dur) {
-    if (w.phase === 'warn') quakeWavePhase(st, 'shake');
-    else if (w.phase === 'shake') quakeWavePhase(st, 'calm');
-    else quakeWavePhase(st, 'warn');
-  }
-  // intensity 0..1 and the shared push signal (each bridge adds its own phase)
-  const f = w.dur > 0 ? w.t / w.dur : 0;
-  w.I = w.phase === 'warn' ? 0.18 * f : w.phase === 'shake' ? Math.min(1, w.t / 0.35, (w.dur - w.t) / 0.5 + 0.1) : 0;
-  w.I = Math.max(0, w.I);
-  if (w.phase === 'shake') {
-    w.jolt -= dt;
-    if (w.jolt <= 0) {
-      w.jolt = QUAKE.joltEvery[0] + R() * (QUAKE.joltEvery[1] - QUAKE.joltEvery[0]);
-      for (const br of st.bridges) if (!br.done && br.up >= 1) br.v += (R() < 0.5 ? -1 : 1) * QUAKE.joltK * cfg.amp * w.I * (br.gold ? QUAKE.goldQ : 1) * (br.settle > 0 ? QUAKE.settleQ : 1);
-    }
-    // feel it: a gentle shake, controller pulses, dust from under the upper street, teacups
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.03 + 0.05 * w.I);
-    w.rumbleT -= dt;
-    if (w.rumbleT <= 0) { w.rumbleT = 0.45; rumble(0, 0.12 * w.I, 0.35 * w.I, 220); rumble(1, 0.12 * w.I, 0.35 * w.I, 220); }
-    w.teaT -= dt;
-    if (w.teaT <= 0) { w.teaT = 0.35 + R() * 0.4; Sfx.play('quakeTeacup'); }
-    if (st.dust.length < 40 && R() < dt * 30 * w.I) st.dust.push({ x: R() * W, y: QUAKE.bandBot + 2, vy: 30 + R() * 40, life: 1.4, size: 1.5 + R() * 2.5 });
-  } else if (w.phase === 'warn') {
-    w.teaT -= dt;
-    if (w.teaT <= 0) { w.teaT = 0.5 + R() * 0.3; Sfx.play('quakeTeacup'); }
-  }
-  w.q = cfg.amp * (w.I * QUAKE.shakeK + (w.phase === 'calm' || w.phase === 'wait' ? QUAKE.calmQ : 0));
-  // seismograph trace (30 samples a second)
-  st.seisT += dt;
-  while (st.seisT >= 1 / 30) {
-    st.seisT -= 1 / 30;
-    const v = (w.phase === 'warn' ? 0.25 * (0.4 + f) * Math.sin(G.time * 70) : 0) + w.I * (0.75 * Math.sin(G.time * 23 + w.ph1) + 0.35 * Math.sin(G.time * 51)) + 0.06 * Math.sin(G.time * 9);
-    st.seis[st.seisK] = clamp(v, -1, 1); st.seisK = (st.seisK + 1) % st.seis.length;
-  }
-}
-function quakeWavePhase(st, ph) {
-  const w = st.wave, cfg = st.cfg, R = quakeR;
-  w.phase = ph; w.t = 0;
-  if (ph === 'warn') { w.dur = QUAKE.warnT; w.teaT = 0; Sfx.play('quakeWarn'); rumble(0, 0, 0.25, 150); rumble(1, 0, 0.25, 150); }
-  else if (ph === 'shake') {
-    w.dur = cfg.len[0] + R() * (cfg.len[1] - cfg.len[0]); w.n++; w.ph1 = R() * 6; w.ph2 = R() * 6; w.jolt = 0.3; w.rumbleT = 0;
-    Sfx.play('quakeShake');
-    for (const g of st.gulls) g.fly = 1;
-  } else if (ph === 'calm') w.dur = cfg.calm[0] + R() * (cfg.calm[1] - cfg.calm[0]);
-}
-// the push on one bridge's ball this tick (bridges sway a little out of step with each other)
-function quakeForce(st, br) {
-  const w = st.wave, t = G.time;
-  const s = 0.65 * Math.sin(2 * Math.PI * 0.55 * t + w.ph1 + br.ph) + 0.45 * Math.sin(2 * Math.PI * 1.35 * t + w.ph2 + br.ph * 1.7);
-  return w.q * s;
-}
-
-/* ---------- holding: grab the crank you stand on (hold the action) ---------- */
-function quakeGrips(st, dt) {
-  for (const br of st.bridges) br.held = -1;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    let g = null;
-    if (p.alive && !P.whoa && p.input.act && p.grounded && !P.on) {
-      const cx = p.x + p.w / 2;
-      for (const br of st.bridges) {
-        if (br.done || !br.crank || br.crank.lane !== quakeLaneOf(p)) continue;
-        if (Math.abs(cx - br.crank.x) <= (P.grip === br ? 24 : QUAKE.crankR) && Math.abs(p.y + p.h - br.crank.y) < 3) { g = br; break; }
-      }
-    }
-    if (g !== P.grip) {
-      if (g) { Sfx.play('quakeGrip', p.id); rumble(p.id, 0.1, 0.3, 70); P.gripT = 0; }
-      else if (P.grip && !P.grip.done) Sfx.play('quakeRelease', p.id);
-      P.grip = g;
-    }
-    if (g) {
-      g.held = p.id; g.lastHolder = p.id; P.gripT += dt;
-      // the holder stays put: ◀ ▶ balance the bridge instead of walking
-      p.x = g.crank.x - p.w / 2; p.vx = 0; p.carryVx = 0;
-    }
-  }
-}
-
-/* ---------- planks ---------- */
-function quakePlankStep(st, br, dt) {
-  br.prevTh = br.th; br.flash = Math.max(0, br.flash - dt); br.settle = Math.max(0, br.settle - dt);
-  if (br.done) { br.boltT += dt; br.up = 1; br.b = approach(br.b, 0, dt * 2.5); br.v = 0; br.th = br.b * br.thMax; return; }
-  const H = br.held >= 0 ? G.players[br.held] : null;
-  if (H) {
-    br.letGo = QUAKE.letGo;
-    if (br.up < 1) {
-      br.up = Math.min(1, br.up + dt / QUAKE.raiseT); br.b = 0; br.v = 0;
-      if (br.up >= 1) { br.upT = 0; Sfx.play('quakeUp'); quakePuff(br.cx, br.cy, 6, 'rgba(255,255,255,0.8)'); }
-    }
-  } else if (br.letGo > 0) br.letGo -= dt;
-  else if (br.up > 0) {
-    if (br.up >= 1) {
-      // let go with someone on the plank: they slide back to the start, never into the crack
-      for (const p of G.players) if (quakeRiding(st, p, br)) quakeWhoa(st, p, br, 'letgo');
-      Sfx.play('quakeDroop');
-    }
-    br.up = Math.max(0, br.up - dt / QUAKE.droopT); br.v = 0;
-    br.b = approach(br.b, 0, dt * 2);
-  }
-  if (br.up >= 1) {
-    br.upT += dt;
-    let load = 0, crates = 0, riders = 0;
-    for (const p of G.players) if (quakeRiding(st, p, br)) { load += clamp((p.x + p.w / 2 - br.cx) / br.hw, -1, 1); riders++; }
-    for (const c of br.crates) if (!c.gone) crates += clamp(c.u / br.hw, -1, 1);
-    const lw = br.gold ? QUAKE.goldLoad : 1, qk = (br.gold ? QUAKE.goldQ : 1) * (br.settle > 0 ? QUAKE.settleQ : 1);
-    const inp = H ? (H.input.right ? 1 : 0) - (H.input.left ? 1 : 0) : 0;
-    // gold braces also steady it (more damping); just after a whoa, with nobody on, it settles back to the middle
-    const damp = QUAKE.D * (br.gold ? QUAKE.goldD : 1) + (br.settle > 0 && !riders ? QUAKE.settleD : 0);
-    const a = (load * QUAKE.Kload + crates * QUAKE.Kcrate) * lw + quakeForce(st, br) * qk + inp * QUAKE.Kin - br.b * (QUAKE.Ks + (br.settle > 0 && !riders ? QUAKE.settleK : 0)) - br.v * damp;
-    br.v += a * dt; br.b += br.v * dt;
-    if (Math.abs(br.b) > 1) {
-      if (Math.abs(br.v) > 0.6) Sfx.play('quakeClonk');
-      br.b = Math.sign(br.b); if (br.v * br.b > 0) br.v = -br.v * 0.25;
-    }
-    br.th = br.b * br.thMax;
-  } else br.th = quakePose(br).th;
-}
-// the ball's state for feedback: red with a crosser on (warning blip), back to green = a wobble saved
-function quakeBallWatch(st, br, dt) {
-  if (br.kind !== 'plank' || br.done || br.up < 1) { br.saveArm = false; br.redT = 0; return; }
-  const crosser = G.players.find(p => quakeRiding(st, p, br));
-  const ab = Math.abs(br.b);
-  if (crosser && ab >= QUAKE.red) {
-    if (!br.saveArm) { br.saveArm = true; Sfx.play('quakeWobble'); if (br.held >= 0) rumble(br.held, 0.25, 0.4, 120); }
-    br.redT += dt;
-  } else br.redT = 0;
-  if (br.saveArm && ab < QUAKE.green && crosser) quakeSaved(st, br);
-  if (!crosser && ab < QUAKE.green) br.saveArm = false;
-  // a slip: the ball hits the end, or stays in the red too long, with someone over the crack
-  if (crosser && (ab >= 1 || br.redT >= QUAKE.redHold)) quakeWhoa(st, crosser, br, 'slip');
-}
-function quakeSaved(st, br) {
-  br.saveArm = false;
-  const h = br.held >= 0 ? br.held : br.lastHolder;
-  if (h >= 0) {
-    st.stats.saved[h]++;
-    const p = G.players[h];
-    quakePop(st, p.x + p.w / 2, p.y - 82, 'Saved!', C.gold, 18);
-  }
-  Sfx.play('quakeSaved');
-}
-function quakeWhoa(st, p, br, why) {
-  const P = st.pl[p.id];
-  if (P.whoa) return;
-  const side = P.enter > 0 ? 1 : -1;   // back to the street they came from
-  const tx = side < 0 ? br.x0 - 12 - p.w : br.x1 + 12;
-  P.whoa = { t: 0, x0: p.x, y0: p.y, x1: tx, y1: br.cy - p.h };
-  P.on = null; p.vx = 0; p.vy = 0; p.carryVx = 0; p.jumping = false;
-  br.whoas++; br.clean = false; st.stats.whoas++; st.streak = 0;
-  const h = br.held >= 0 ? br.held : br.lastHolder;
-  br.saveArm = false; br.b = clamp(br.b, -1, 1) * 0.4; br.v = 0; br.settle = QUAKE.settleT;
-  quakePop(st, p.x + p.w / 2, p.y - 18, 'Whoa!', '#ffffff', 22);
-  Sfx.play('quakeWhoa', p.id); rumble(p.id, 0.3, 0.5, 160);
-  if (h >= 0 && h !== p.id) {
-    if (why === 'letgo') quakeSay(st, h, quakeHoldWords(h, true), null, 2.2);
-    else quakeSay(st, h, 'Keep the ball in the green!', 'green');
-  }
-  if (why === 'slip' && st.wave.phase === 'shake') quakeSay(st, p.id, 'Wait for the calm, then go!', 'calm');
-  // gold braces after 2 whoas on a bridge, or after 1 for a holder whose last bridge needed them too
-  if (br.whoas >= (h >= 0 && st.help[h] ? 1 : QUAKE.goldAfter) && !br.gold) {
-    br.gold = true; st.stats.golds++;
-    if (h >= 0) st.help[h] = true;
-    quakeBanner(st, 'Gold braces: less wobble!');
-    Sfx.play('quakeGold'); quakeBurst(br.cx, br.cy, C.gold, 14);
-  }
-}
-function quakeWhoaStep(st, p, dt) {
-  const P = st.pl[p.id], w = P.whoa;
-  w.t += dt;
-  const f = Math.min(1, w.t / QUAKE.whoaT), e = quakeEase(f);
-  p.x = w.x0 + (w.x1 - w.x0) * e;
-  p.y = w.y0 + (w.y1 - w.y0) * e - Math.sin(Math.PI * f) * 26;
-  p.vx = 0; p.vy = 0; p.pendingJump = false; p.jumpBuf = 0;   // (no dizzy stun: it's only a gentle slide back)
-  if (f >= 1) { P.whoa = null; p.y = w.y1; p.grounded = true; P.prevFeet = p.y + p.h; }
-}
-
-/* ---------- the cable car ---------- */
-function quakeCarStep(st, br, dt) {
-  br.prevCarX = br.carX; br.bellT = Math.max(0, br.bellT - dt); br.flash = Math.max(0, br.flash - dt);
-  const riders = G.players.filter(p => p.alive && st.pl[p.id].on === br);
-  if (br.done || br.parked) { br.vel = 0; br.s = 1; }
-  else {
-    const H = br.held >= 0 ? G.players[br.held] : null, w = st.wave;
-    if (H) {
-      const inp = (H.input.right ? 1 : 0) - (H.input.left ? 1 : 0);
-      // an empty car the holder isn't pulling rolls back down to the rider (so it can't be left out over the crack)
-      const want = !riders.length && inp <= 0 && br.s > 0 ? -QUAKE.carBack : inp * QUAKE.carV * (br.gold ? QUAKE.goldCar : 1);
-      br.vel = approach(br.vel, want, QUAKE.carAcc * dt);
-      if (!br.gold) br.vel += quakeForce(st, br) * QUAKE.carJolt * dt * 2;
-    } else if (br.s > 0) br.vel = approach(br.vel, br.gold ? 0 : -QUAKE.carBack, 200 * dt);
-    else br.vel = Math.max(0, br.vel);
-    if (w.phase === 'shake' && !br.gold && H) br.vel -= w.I * 18 * dt;   // a rumble nudges it back down the hill
-    const s0 = br.s;
-    br.s = clamp(br.s + br.vel * dt / br.travel, 0, 1);
-    if (br.s <= 0) { br.vel = Math.max(0, br.vel); if (s0 > 0) Sfx.play('quakeThunk'); }
-    if (br.s >= 1) br.vel = Math.min(0, br.vel);
-    br.peakS = Math.max(br.peakS, br.s);
-    if (!H && br.s < s0 && riders.length && s0 > 0.05 && Math.floor(s0 * 6) !== Math.floor(br.s * 6)) Sfx.play('quakeRoll');
-    // rolled all the way back with a rider: count it; twice = gold cable
-    if (br.s <= 0 && br.peakS >= 0.3) {
-      if (riders.length) {
-        br.rollbacks++;
-        if (br.rollbacks >= QUAKE.goldAfter && !br.gold) {
-          br.gold = true; st.stats.golds++;
-          quakeBanner(st, 'Gold cable: no rolling back!');
-          Sfx.play('quakeGold'); quakeBurst(br.cx, br.cy - 30, C.gold, 14);
-        }
-      }
-      br.peakS = 0;
-    }
-    // (a rider in mid-hop as it docks counts too: the far wall opens at the dock, and the crossing needs a parked car)
-    const docked = riders.length ? riders : G.players.filter(p => p.alive && st.pl[p.id].aboard === br);
-    if (br.s >= 1 && docked.length) {   // docked with a rider aboard: parked for good
-      br.parked = true; br.vel = 0; br.bellT = 0.8; br.flash = 0.5;
-      Sfx.play('quakeBell'); quakePop(st, br.x1 - 20, br.cy - 104, 'Ding ding!', C.gold, 18);
-      rumble(docked[0].id, 0.2, 0.4, 120);
-    }
-  }
-  br.carX = br.x0 - 30 + br.s * br.travel;
-  const dx = br.carX - br.prevCarX;
-  if (dx) for (const p of riders) moveX(p, dx, true);
-}
-// riders stay inside the car while it is out over the crack (the open sides are the ends that touch a street)
-function quakeCarWalls(st, br) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.whoa) { P.aboard = null; continue; }
-    const cx = p.x + p.w / 2, inside = cx > br.carX && cx < br.carX + QUAKE.carW && p.y + p.h <= br.cy + 1 && p.y + p.h > br.cy - 120;
-    if (P.on === br) P.aboard = br;
-    else if (P.aboard === br && (!inside || (p.grounded && !P.on))) P.aboard = null;
-    if (P.aboard !== br) continue;
-    const lo = br.s > 0.02 ? br.carX + 3 : -1e9, hi = br.parked || br.s >= 0.98 ? 1e9 : br.carX + QUAKE.carW - 3 - p.w;
-    if (p.x < lo) { p.x = lo; p.vx = Math.max(0, p.vx); }
-    if (p.x > hi) { p.x = hi; p.vx = Math.min(0, p.vx); }
-  }
-}
-
-/* ---------- landing on planks and cars (mode-owned platforms: land from above, never block from below) ---------- */
-function quakeResolve(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.whoa) { P.on = null; continue; }
-    const feet = p.y + p.h, cx = p.x + p.w / 2;
-    let best = null, bestY = Infinity;
-    if (p.vy >= -1) for (const br of st.bridges) {
-      if (!quakeWalkable(br)) continue;
-      const [xa, xb] = quakeSpan(br);
-      if (!(p.x + 4 < xb && p.x + p.w - 4 > xa)) continue;
-      const sNow = quakeSurf(br, clamp(cx, xa, xb)), sWas = quakeSurf(br, clamp(P.prevCx, xa, xb), true), sticky = P.on === br;
-      const tol = sticky ? 8 : P.wasGround ? QUAKE.stepUp : 2;
-      if (P.prevFeet > sWas + tol) continue;
-      if (feet < sNow - (sticky ? 8 : 0.5)) continue;
-      if (sNow < bestY) { bestY = sNow; best = br; }
-    }
-    if (!best) { P.on = null; continue; }
-    const landed = P.on !== best;
-    moveY(p, bestY - p.h - p.y, true);
-    if (Math.abs(p.y + p.h - bestY) > 1) { P.on = null; continue; }   // a street edge under the feet holds them up instead
-    p.vy = 0; p.grounded = true; p.onOneWay = false; p.onPartner = false; p.jumping = false; p.coyote = PHYS.coyote;
-    P.on = best;
-    if (landed && P.prevVy > 260) { p.sx = 1.2; p.sy = 0.82; quakePuff(cx, bestY, 4, 'rgba(255,255,255,0.75)'); Sfx.play('land'); }
-  }
-}
-// the wobbly plank over the crack in this player's street that they are on, or in the air just over (while it is held up)
-function quakeOverPlank(st, p) {
-  const P = st.pl[p.id];
-  if (P.on) return P.on.kind === 'plank' && quakeOverCrack(P.on, p) ? P.on : null;
-  const ln = quakeLaneOf(p), feet = p.y + p.h;
-  for (const br of st.bridges) {
-    if (br.kind !== 'plank' || br.done || br.up < 1 || br.lane !== ln || !quakeOverCrack(br, p)) continue;
-    if (feet <= quakeSurf(br, p.x + p.w / 2) + 2) return br;
-  }
-  return null;
-}
-// on this plank over its crack, or hopping just above it: their weight counts (so a hop doesn't make you weightless)
-const quakeRiding = (st, p, br) => p.alive && !st.pl[p.id].whoa && quakeOverPlank(st, p) === br;
-// over a wobbly plank: tiptoe (in a hop too, so hopping or bouncing off a crate is no faster than walking),
-// a hard landing near an end gives the ball a bump, and the crosser slides downhill when it tips
-function quakeWobbleWalk(st, dt) {
-  for (const p of G.players) {
-    const P = st.pl[p.id], br = p.alive && !P.whoa ? quakeOverPlank(st, p) : null;
-    if (P.floaty && (p.grounded || !p.alive || P.whoa)) P.floaty = false;
-    if (!br) {
-      if (P.floaty) { const dx = p.x - P.prevX; if (dx) p.x -= dx * (1 - QUAKE.tiptoe); }
-      P.wasOn = P.on; continue;
-    }
-    if (P.enter === 0) P.enter = P.prevCx < br.cx ? -1 : 1;
-    if (br.crossT0 == null && P.on === br) br.crossT0 = G.time;
-    if (br.done) { P.wasOn = P.on; continue; }
-    const dx = p.x - P.prevX;
-    if (dx) p.x -= dx * (1 - QUAKE.tiptoe);
-    if (P.on === br && P.wasOn !== br && P.prevVy > 200) {
-      const off = clamp((p.x + p.w / 2 - br.cx) / br.hw, -1, 1);
-      br.v += off * QUAKE.thump * clamp(P.prevVy / 650, 0, 1) * (br.gold ? QUAKE.goldQ : 1);
-      if (Math.abs(off) > 0.3) Sfx.play('quakeClonk');
-    }
-    P.wasOn = P.on;
-    if (P.on !== br) continue;
-    const ab = Math.abs(br.b);
-    if (ab > QUAKE.slideAt) moveX(p, Math.sign(br.b) * QUAKE.slideV * (ab - QUAKE.slideAt) / (1 - QUAKE.slideAt) * dt, true);
-  }
-}
-
-// a plank end tipped below the street: walking (or sliding) into the street's edge steps you up onto it
-function quakeStepUp(st, p, P) {
-  const br = P.on;
-  if (!br || br.kind !== 'plank' || !p.alive || P.whoa) return;
-  const feet = p.y + p.h, lift = feet - br.cy;
-  if (lift <= 0.01 || lift > QUAKE.stepUp) return;
-  const dir = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), slide = Math.abs(br.b) > QUAKE.slideAt ? Math.sign(br.b) : 0;
-  if (((dir > 0 || slide > 0) && p.x + p.w >= br.x1 - 3) || ((dir < 0 || slide < 0) && p.x <= br.x0 + 3)) moveY(p, -lift, true);
-}
-
-/* ---------- crates ---------- */
-function quakeCrates(st, br, dt) {
-  const w = st.wave;
-  for (const c of br.crates) {
-    c.boing = Math.max(0, c.boing - dt);
-    if (c.gone) {
-      if (c.fall) { const f = c.fall; f.t += dt; f.vy += 1400 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.t > 0.7) c.fall = null; }
-      continue;
-    }
-    if (br.up >= 1 && !br.done) {
-      const acc = QUAKE.crateAcc * Math.sin(br.th) + (w.I > 0 ? Math.sin(G.time * 31 + c.wob) * 60 * w.I : 0);
-      if (Math.abs(br.b) < QUAKE.crateStick && Math.abs(c.vu) < 10 && w.I < 0.3) c.vu = approach(c.vu, 0, 300 * dt);
-      else c.vu += acc * dt;
-      c.vu *= Math.max(0, 1 - QUAKE.crateFric * dt);
-    } else c.vu = 0;
-    c.u += c.vu * dt;
-    // slid (or pushed) past the crack's edge: down it goes
-    if (Math.abs(c.u) > br.hw - 6) {
-      c.gone = true; st.stats.crates++;
-      const x = br.cx + c.u, y = quakeSurf(br, x);
-      c.fall = { x, y, vx: c.vu * 0.3, vy: -60, rot: br.th, vr: Math.sign(c.u) * 5, t: 0 };
-      quakePop(st, x, y - 40, 'Plonk!', '#ffffff', 18);
-      Sfx.play('quakePlonk'); quakePuff(x, y + 20, 8, 'rgba(200,180,160,0.9)');
-      const h = br.held >= 0 ? br.held : -1;
-      if (h >= 0) { const p = G.players[h]; quakePop(st, p.x + p.w / 2, p.y - 82, 'Nice tip!', C.gold, 16); }
-      continue;
-    }
-    quakeCrateHits(st, br, c);
-  }
-}
-function quakeCrateHits(st, br, c) {
-  if (!quakeWalkable(br)) return;   // a drooped plank's crates are down in the crack with it
-  const bx = br.cx + c.u, bottom = quakeSurf(br, bx), top = bottom - QUAKE.crateH, hw = QUAKE.crateW / 2;
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.whoa || quakeLaneOf(p) !== br.lane) continue;
-    if (!(p.x < bx + hw && p.x + p.w > bx - hw && p.y < bottom - 1 && p.y + p.h > top)) continue;
-    if (P.prevFeet <= top + 5 && p.vy >= -1) {
-      // on top: boing!
-      p.y = top - p.h; p.vy = -QUAKE.boingV; p.grounded = false; p.jumping = false; p.coyote = 0; p.jumpBuf = 0;
-      p.sx = 0.8; p.sy = 1.25; P.on = null; P.floaty = true; c.boing = 0.25; st.stats.boings++;   // (a boing is straight up: it never flings you off over the street)
-      Sfx.play('quakeBoing', p.id); quakePuff(bx, top, 5, 'rgba(255,255,255,0.8)');
-      if (P.boingCD <= 0) { quakePop(st, bx, top - 30, 'Boing!', C.gold, 16); P.boingCD = 1.2; }
-      continue;
-    }
-    if (p.vy < -1 && p.y + p.h <= top + 3) continue;   // just boinged off the crate next to this one: no sideways snap
-    const side = p.x + p.w / 2 < bx ? -1 : 1;   // the player is on this side of the crate
-    if (c.vu * side > QUAKE.bonkV) {
-      // a crate sliding into you: bonk, back you go a little
-      moveX(p, (side < 0 ? bx - hw - p.w : bx + hw) - p.x, true);
-      knock(p, side * 170, -170, 0.2, 0.3);
-      c.vu *= -0.3; st.stats.bonks++;
-      Sfx.play('quakeBonk', p.id); rumble(p.id, 0.2, 0.3, 90);
-      if (P.bonkCD <= 0) { quakePop(st, p.x + p.w / 2, p.y - 24, 'Bonk!', '#ffffff', 18); P.bonkCD = 1; }
-      continue;
-    }
-    // walking into it: push it along (slowly)
-    const intr = side < 0 ? p.x + p.w - (bx - hw) : bx + hw - p.x;
-    if (intr > 0) {
-      const mv = Math.min(intr, QUAKE.pushV * DT * 1.2);
-      c.u -= side * mv; c.vu = -side * Math.max(Math.abs(c.vu), QUAKE.pushV * 0.4);
-      const nbx = br.cx + c.u;
-      moveX(p, (side < 0 ? nbx - hw - p.w : nbx + hw) - p.x, true);
-      P.pushT = 0.15;
-    }
-  }
-}
-
-/* ---------- crossing done, falls, safe spots ---------- */
-function quakeDone(st, br, p) {
-  br.done = true; br.boltT = 0; br.settle = 0; br.flash = 0.6;
-  const h = br.held >= 0 ? br.held : br.lastHolder, S = st.stats;
-  if (h >= 0 && h !== p.id) S.held[h]++;
-  if (br.saveArm) quakeSaved(st, br);
-  if (br.clean) { st.streak++; S.bestStreak = Math.max(S.bestStreak, st.streak); }
-  if (br.kind === 'plank' && h >= 0 && br.clean && !br.gold) st.help[h] = false;   // steady on your own: back to the usual 2
-  if (br.crossT0 != null) { const t = G.time - br.crossT0; if (!S.fast || t < S.fast.t) S.fast = { t, id: p.id }; }
-  if (br.kind === 'car') S.rides[p.id]++;
-  // over the plank just crossed (the far end is where the crosser often picks up the next crank, gauge and badge)
-  quakePop(st, br.kind === 'car' ? br.x1 + 10 : br.cx, br.cy - 40, br.kind === 'car' ? 'Off we hop!' : 'Across!', PCOL[p.id], 20);
-  if (h >= 0 && h !== p.id) { const q = G.players[h]; quakePop(st, q.x + q.w / 2, q.y - 82, 'Nice holding!', C.gold, 16); }
-  Sfx.play('quakeAcross');
-  for (let k = 0; k < 16; k++) confetti(br.kind === 'car' ? br.x1 : br.cx, br.cy - 20);
-  rumble(p.id, 0.2, 0.5, 140); if (h >= 0) rumble(h, 0.15, 0.4, 120);
-  for (const q of G.players) { st.pl[q.id].enter = 0; st.pl[q.id].hint = null; }   // new roles: old hints go
-  if (st.bridges.every(b => b.done)) quakeOpenGate(st);
-}
-function quakeOpenGate(st) {
-  if (st.gateOpen) return;
-  st.gateOpen = true; st.gateT = 0;
-  for (const g of st.gate) G.level.grid[g.r][g.c] = '.';
-  if (st.gate.length) {
-    const gx = st.gate[0].c * T + T;
-    quakeBurst(gx, QUAKE.upY + 20, '#c98b5a', 12);
-    st.gateSay = 1.0;   // the hint waits until the "Across!" pop has floated away
-  }
-  Sfx.play('quakeGate');
-}
-function quakeRescue(st, p, br) {
-  const P = st.pl[p.id];
-  G.falls++; st.stats.oops[p.id]++;
-  p.alive = false; p.respawnT = QUAKE.rescueT; p.pendingJump = false;
-  G.spawnPts[p.id] = { x: P.safe.x, y: P.safe.y };
-  P.on = null; P.whoa = null; P.aboard = null; P.enter = 0;
-  quakePop(st, clamp(p.x + p.w / 2, br.x0 + 30, br.x1 - 30), br.cy - 22, 'Oops!', '#ffffff', 22);
-  Sfx.play('quakeOops', p.id); rumble(p.id, 0.3, 0.4, 150);
-  quakePuff(p.x + p.w / 2, br.cy + 30, 8, 'rgba(210,190,170,0.9)');
-}
-function quakeFallsAndSafe(st) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.whoa) continue;
-    const cx = p.x + p.w / 2, feet = p.y + p.h, ln = quakeLaneOf(p);
-    let fell = null, nearEdge = false;
-    for (const br of st.bridges) {
-      if (br.lane !== ln && !(br.lane === 0 && feet < QUAKE.bandBot + 20)) continue;
-      if (cx > br.x0 && cx < br.x1 && feet > br.cy + QUAKE.fallDepth && !P.on) fell = br;
-      if (br.lane === ln && cx > br.x0 - QUAKE.edgeSafe && cx < br.x1 + QUAKE.edgeSafe) nearEdge = true;
-    }
-    if (fell) { quakeRescue(st, p, fell); continue; }
-    // a safe spot: standing on a real street (not a plank or car), away from the crack edges
-    if (p.grounded && !P.on) {
-      P.enter = 0;
-      if (!nearEdge && solidFor(tile(Math.floor(cx / T), Math.floor((feet + 1) / T)), p)) P.safe = { x: p.x, y: p.y };
-    }
-  }
-}
-
-/* ---------- hints for stuck players ---------- */
-function quakeHints(st, dt) {
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (P.hint && (P.hint.t += dt) >= P.hint.life) P.hint = null;
-    P.boingCD -= dt; P.bonkCD -= dt;
-    P.idle = p.input.left || p.input.right || p.input.jump ? 0 : P.idle + dt;
-  }
-  if (G.introT > 0) return;
-  const A = quakeActive(st);
-  if (!A) return;
-  const br = A.br, H = G.players[A.H], X = G.players[A.X], PH = st.pl[H.id], PX = st.pl[X.id], cr = br.crank;
-  if (!cr) return;
-  // the holder: get to your crank, then hold the action
-  const hcx = H.x + H.w / 2;
-  const atCrank = H.alive && H.grounded && quakeLaneOf(H) === cr.lane && Math.abs(hcx - cr.x) <= QUAKE.crankR;
-  PH.offCrank = H.alive && !atCrank && quakeLaneOf(H) === cr.lane ? PH.offCrank + dt : 0;
-  PH.notGrip = atCrank && br.held !== H.id ? PH.notGrip + dt : 0;
-  if (PH.offCrank > QUAKE.crankHint && !PH.hint) { quakeSay(st, H.id, cr.x < hcx ? '◀ To your crank!' : 'To your crank! ▶'); PH.offCrank = -3; }
-  if (PH.notGrip > QUAKE.gripHint && !PH.hint) { quakeSay(st, H.id, quakeHoldWords(H.id)); PH.notGrip = -3; }
-  // the crosser: go when it's up (cable car: hop in, ride, hop out)
-  if (!X.alive || PX.whoa) return;
-  const xcx = X.x + X.w / 2, near = quakeLaneOf(X) === br.lane && xcx < br.x0 + 10 && xcx > br.x0 - 5 * T;
-  if (br.kind === 'plank') {
-    const ready = br.up >= 1 && br.held >= 0;
-    if (near && !PX.on && ready && st.wave.phase !== 'shake' && PX.idle > QUAKE.goHint && !PX.hint) { quakeSay(st, X.id, 'Walk across! ▶'); PX.idle = -3; }
-    if (near && !ready && PX.idle > 3 && !PX.hint) quakeSay(st, X.id, 'Wait for ' + NAMES[H.id] + ' to hold it up!', 'wait');
-    if (ready && br.crates.some(c => !c.gone)) {
-      if (br.upT > 1.2) quakeSay(st, H.id, 'Tip it ◀ ▶ to slide the crate off!', 'tip', 3);
-      if (near && br.upT > 2.5) quakeSay(st, X.id, 'Hop over the crate!', 'hop');
-    }
-  } else {
-    const aboard = PX.on === br;
-    if (!aboard && near && br.s < 0.05 && PX.idle > QUAKE.goHint && !PX.hint) { quakeSay(st, X.id, 'Hop in the cable car! ▶'); PX.idle = -3; }
-    if (aboard && !br.parked && br.held === H.id) {
-      PH.push = H.input.right ? 0 : (PH.push || 0) + dt;
-      if (PH.push > QUAKE.pushHint && !PH.hint) { quakeSay(st, H.id, 'Push ' + quakeKey(H.id, 'right') + ' to pull the car!'); PH.push = -3; }
-    } else PH.push = 0;
-    if (!aboard && br.s > 0.3 && !br.parked && br.held === H.id) quakeSay(st, H.id, 'Wait for ' + NAMES[X.id] + ' to hop in!', 'carwait');
-    if (aboard && br.parked && PX.idle > 1.5 && !PX.hint) { quakeSay(st, X.id, 'Hop out! ▶'); PX.idle = -3; }
-  }
-}
-function quakeFx(st, dt) {
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.1);
-  if (st.banner && (st.banner.t += dt) > 3.2) st.banner = null;
-  for (const d of st.dust) { d.y += d.vy * dt; d.life -= dt; }
-  st.dust = st.dust.filter(d => d.life > 0 && d.y < QUAKE.loY);
-  for (const g of st.gulls) if (g.fly > 0) g.fly = Math.max(0, g.fly - dt / 3.5);
-}
-
-/* ---------- the mode ---------- */
 MODES.quake = {
-  // medal goals (js/medals.js): time and slips (Whoas plus falls)
-  medals: { bronze: 'Cross the shaking city', goals: [
-    { key: 'time', gold: 200, silver: 330 },
-    { key: 'slips', gold: 3, silver: 9, word: 'slip', text: n => `${n} or fewer slips (Whoas and falls)` },
-  ] },
-  medalValues() { const S = G.mst.stats; return S ? { slips: S.whoas + G.falls } : {}; },
-  rand: Math.random,   // wave timing and cosmetic randomness; tests swap in a seeded one
-  setup(st, L) {
-    st.stats = { held: [0, 0], saved: [0, 0], whoas: 0, oops: [0, 0], bestStreak: 0, fast: null, crates: 0, boings: 0, bonks: 0, golds: 0, rides: [0, 0], roomT: [] };
-    st.streak = 0; st.help = [false, false];
-    quakeRoom(st, L);
+  medals: { bronze: 'Both on the ferry', goals: [{ key: 'saved', gold: 22, silver: 14, more: true, word: 'rescue' }, { key: 'falls', gold: 3, silver: 7, word: 'fall' }] },
+  medalValues() { return { saved: G.mst.saved }; }, stats() { return [['Rescued', G.mst.saved + ' of ' + G.mst.total]]; },
+  setup(st) {
+    GAMES.hide(); const H = SFQ.hotel, F = [], seg = (x0, y0, x1, y1, o) => Object.assign({ x0, y0, x1, y1, a: Math.atan2(y1 - y0, x1 - x0), vx: 0, vy: 0, w: 0 }, o);
+    Object.assign(st, { T: 0, part: -1, quake: 0, tear: -900, shake: 0, sway: 0, amp: 0, fall: 0, down: 0, saved: 0, falls: 0, pets: [], drops: [], sat: [], blanket: 0, sag: 0, end: 0, look: null, rubble: [] });
+    // the street, in slabs
+    st.slabs = []; for (let x = -200, i = 0; x < SFQ.gap[0] - 10; i++) { const c0 = i > 4 && i % 3 === 1 && x < SFQ.gap[0] - 520 ? 84 : 0, w = (i < 3 ? 260 : [190, 220, 180, 205][i % 4]) + c0 * 1.3, x1 = SFQ.gap[0] - x - w < 120 ? SFQ.gap[0] : x + w, crack = x1 < SFQ.gap[0] ? c0 : 0; st.slabs.push(Object.assign(seg(x, 0, x1 - crack, 0, { kind: 'slab', i }), { cx: (x + x1 - crack) / 2, hw: (x1 - crack - x) / 2, dy: 0, da: 0, wv: 0, ty: 0, ta: 0, ph: 'firm', t: 0, vy2: 0 })); x = x1; }
+    st.ledge = seg(SFQ.gap[1], SFQ.y, H.x, SFQ.y, { kind: 'slab', ph: 'firm' });
+    // the hotel: floors, stairs, the roof, its left side (that is up when it lies down)
+    st.floors = []; st.stairs = []; for (let k = 0; k <= H.n; k++) { const left = k % 2 === 1, y = -k * H.h; st.floors.push(k === 0 || k === H.n ? { k, x0: 0, x1: H.w, y } : { k, x0: left ? 0 : 230, x1: left ? 350 : H.w, y }); if (k < H.n) st.stairs.push(left ? { k, a: 40, b: 230 } : { k, a: 540, b: 350 }); }
+    st.fseg = []; for (const f of st.floors) if (f.k === 2) { for (const [a, b] of [[f.x0, SFQ.plank2[0]], [SFQ.plank2[1], f.x1]]) st.fseg.push({ kind: 'floor', k: 2, L: [a, f.y, b, f.y] }); } else st.fseg.push({ kind: f.k === H.n ? 'roof' : 'floor', k: f.k, L: [f.x0, f.y, f.x1, f.y] });
+    for (const s of st.stairs) { const up = s.b > s.a, y0 = -s.k * H.h, y1 = y0 - H.h; st.fseg.push({ kind: 'stair', k: s.k, up, L: up ? [s.a, y0, s.b, y1] : [s.b, y1, s.a, y0] }); } st.side = { kind: 'side', L: [0, 0, 0, SFQ.roof], off: true }; for (const f of [...st.fseg, st.side]) Object.assign(f, { x0: 0, y0: 0, x1: 1, y1: 0, a: 0, vx: 0, vy: 0, w: 0 });
+    st.planks = [{ x0: SFQ.gap[0], x1: SFQ.gap[1], y: SFQ.y, ropes: [SFQ.gap[0] - 50, SFQ.gap[1] + 46], up: 0, wob: 0, wv: 0, hold: -1 }, { hotel: true, x0: SFQ.plank2[0], x1: SFQ.plank2[1], y: -2 * H.h, ropes: [262, 514], up: 0, wob: 0, wv: 0, hold: -1 }]; for (const q of st.planks) q.seg = Object.assign(seg(q.x0, q.y, q.x1, q.y), { kind: 'plank', q });
+    // what rolls about: [floor, x, half its width, height, kind]
+    st.stuff = [[0, 300, 40, 44, 'piano'], [3, 150, 34, 34, 'tub'], [3, 270, 24, 40, 'cart'], [4, 430, 40, 44, 'piano'], [5, 200, 44, 30, 'bed']].map(([k, x, hw, h, kind], i) => ({ k, x, hw, h, kind, v: 0, i, t: 0 })); st.robe = { x: 176, v: 0, gone: 0, y: 0, vy: 0, push: 0 };
+    st.car = { x: SFQ.hill + 306, v: 0, go: 0, ph: 0, a: 0, seg: seg(0, 0, 1, 0, { kind: 'car' }), jump: 0, vy: 0, y: 0 }; st.hill = seg(SFQ.hill, sfqHill2(SFQ.hill), SFQ.hill + 404, sfqHill2(SFQ.hill), { kind: 'hill' });
+    for (const [x, y, f, k] of [[1010, -70, -1, 'cat'], [1790, -80, -1, 'dog'], [2660, -74, -1, 'cat'], [470, -44, 0, 'cat'], [60, -40, 1, 'parrot'], [380, -42, 4, 'cat'], [60, -44, 3, 'dog'], [310, -46, 5, 'parrot'], [480, -44, 6, 'cat']]) st.pets.push({ x, y, f, k, by: -1, t: 0 });
+    st.drops = SFQ.drops.map(([x, u], i) => ({ x, u, i, t: -1, k: ['lady', 'cook', 'cop', 'kid', 'goat', 'granny', 'cat', 'baker'][(i * 3 + (i >> 2)) % 8], done: 0, bx: x + u * 128 + SFQ.v * 1.35 * 0.96 + 26, by: sfqHill2(x) - 330 - (i % 3) * 26 })); st.total = st.pets.length + st.drops.length;
+    st.h = [0, 1].map(i => ({ id: i, x: 150 - i * 60, y: 610, vx: 0, vy: 0, g: null, s: 0, run: 0, face: 1, co: 0, buf: 0, out: 0, stun: 0, hold: 0, push: 0, ph: 0, spin: 0, dropT: 0, safe: null, hot: 0 })); this.place(st, 0); for (const h of st.h) { h.g = st.slabs[1]; h.s = h.x - h.g.x0; } this.cam(st, Infinity);
   },
-  room(k, L) { const st = G.mst; st.stats.roomT.push(G.time); quakeRoom(st, L); },
-  pre(dt) {
-    const st = G.mst;
-    if (!st.pl) return;
-    for (const p of G.players) {
-      const P = st.pl[p.id];
-      if ((P.grip && p.input.act) || P.whoa) { p.pendingJump = false; p.jumpBuf = 0; }   // no hopping off a crank you hold
-      P.prevVy = p.vy;
-      quakeStepUp(st, p, P);
-    }
+
+  // ----- the ground
+  // a place in the hotel (its own coordinates) in the level's
+  at(st, x, y) { const H = SFQ.hotel; if (st.fall > 0) { const c = Math.cos(st.ang), s = Math.sin(st.ang), X = x - H.w; return [SFQ.foot[0] + X * c - y * s, SFQ.foot[1] + X * s + y * c]; } const c = Math.cos(st.sway), s = Math.sin(st.sway), X = x - H.w / 2; return [H.x + H.w / 2 + X * c - y * s, SFQ.y + X * s + y * c]; },
+  local(st, x, y) { const H = SFQ.hotel, a = -st.sway, X = x - H.x - H.w / 2, Y = y - SFQ.y; return [X * Math.cos(a) - Y * Math.sin(a) + H.w / 2, X * Math.sin(a) + Y * Math.cos(a)]; },
+  set(q, x0, y0, x1, y1, dt) { if (dt) { q.vx = ((x0 + x1) - (q.x0 + q.x1)) / 2 / dt; q.vy = ((y0 + y1) - (q.y0 + q.y1)) / 2 / dt; } q.x0 = x0; q.y0 = y0; q.x1 = x1; q.y1 = y1; q.a = Math.atan2(y1 - y0, x1 - x0); },
+  place(st, dt) {
+    const load = q => st.h.reduce((a, h) => a + (h.g === q && !h.out ? h.s / Math.max(1, q.x1 - q.x0) - 0.5 : 0), 0), any = q => st.h.some(h => h.g === q && !h.out);
+    for (const q of st.slabs) { if (dt) { const broke = q.ph !== 'firm'; const ta = broke ? q.ta + load(q) * 0.22 : 0; q.wv += ((ta - q.da) * 60 - q.wv * 5) * dt; q.da += q.wv * dt; q.dy += ((broke ? q.ty + (any(q) ? 5 : 0) : 0) - q.dy) * Math.min(1, dt * 7); if (q.ph === 'sink') { q.t += dt; q.vy2 += (q.t < 0.55 ? 40 : 700) * dt; q.ty += q.vy2 * dt; q.dy = q.ty; q.ta += (q.i & 1 ? 0.25 : -0.3) * dt; } } const a = Math.atan2(sfqHill(q.cx + 40) - sfqHill(q.cx - 40), 80) + q.da, y = sfqHill(q.cx) + q.dy + (st.shake > 0 && q.ph !== 'firm' ? Math.sin(st.T * 40 + q.i) * st.shake * 2 : 0); this.set(q, q.cx - q.hw * Math.cos(a), y - q.hw * Math.sin(a), q.cx + q.hw * Math.cos(a), y + q.hw * Math.sin(a), dt); }
+    st.ang = st.fall > 0 ? st.turn : 0; for (const f of [...st.fseg, st.side]) { const p = this.at(st, f.L[0], f.L[1]), r = this.at(st, f.L[2], f.L[3]); this.set(f, p[0], p[1], r[0], r[1], dt); }
+    for (const q of st.planks) { const n = st.h.find(h => h.g === q.seg && !h.out), u = n ? n.s / (q.x1 - q.x0) : 0; if (dt) { q.up += ((q.hold >= 0 ? 1 : 0) - q.up) * Math.min(1, dt * (q.hold >= 0 ? 7 : 5)); q.wv += ((n ? Math.sin(Math.min(1, u) * Math.PI) * 0.11 + 0.012 : 0) - q.wob) * 90 * dt - q.wv * 3 * dt + (n && Math.abs(n.run) > 60 ? Math.sin(st.T * 17) * 1.6 * dt : 0); q.wob += q.wv * dt; } const a = (1 - q.up) * 1.25 + q.wob + Math.sin(st.T * 3) * 0.012, l = q.x1 - q.x0, x1 = q.x0 + Math.cos(a) * l, y1 = q.y + Math.sin(a) * l; if (q.hotel) { const p = this.at(st, q.x0, q.y), r = this.at(st, x1, y1); this.set(q.seg, p[0], p[1], r[0], r[1], dt); } else this.set(q.seg, q.x0, q.y, x1, y1, dt); q.seg.off = q.up < 0.55; }
+    const c = st.car, X = c.x, a = Math.atan2(sfqHill2(X + 90) - sfqHill2(X - 90), 180); c.a += (a - c.a) * (dt ? Math.min(1, dt * 10) : 1); c.y = (sfqHill2(X - 80) + sfqHill2(X + 80)) / 2 + (c.fly || 0); const l = SFQ.car / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), tx = X + sa * 82, ty = c.y - ca * 82; this.set(c.seg, tx - ca * l, ty - sa * l, tx + ca * l, ty + sa * l, dt);
   },
-  step(dt) {
-    const st = G.mst;
-    if (!st.bridges) return;
-    st.roomT += dt; st.crackFx = Math.max(0, st.crackFx - dt); st.gateT += dt;
-    if (st.gateSay > 0 && (st.gateSay -= dt) <= 0) {
-      const up = G.players[st.lanePl[0]];
-      if (up && up.alive && quakeLaneOf(up) === 0) quakeSay(st, up.id, 'All across! Hop down the gap ▶', null, 3);
-    }
-    if (G.introT <= 0) st.liveT += dt;
-    quakeWaveStep(st, dt);
-    quakeGrips(st, dt);
-    for (const br of st.bridges) { if (br.kind === 'car') quakeCarStep(st, br, dt); else quakePlankStep(st, br, dt); }
-    quakeResolve(st);
-    quakeWobbleWalk(st, dt);
-    for (const br of st.bridges) if (br.kind === 'car') quakeCarWalls(st, br);
-    for (const br of st.bridges) if (br.crates.length) quakeCrates(st, br, dt);
-    for (const br of st.bridges) quakeBallWatch(st, br, dt);
-    for (const p of G.players) if (st.pl[p.id].whoa) quakeWhoaStep(st, p, dt);
-    // a crossing is done when the crosser stands past the far edge (on the street, or hopped straight into the cable car);
-    // the cable car's: parked, and they step out at the far end
-    for (const br of st.bridges) {
-      if (br.done) continue;
-      for (const p of G.players) {
-        const P = st.pl[p.id];
-        if (!p.alive || P.whoa || quakeLaneOf(p) !== br.lane || p.x + p.w / 2 <= br.x1 + 12) continue;
-        if (br.kind === 'car' ? br.parked : p.grounded && P.on !== br) { quakeDone(st, br, p); break; }
-      }
-    }
-    quakeFallsAndSafe(st);
-    quakeHints(st, dt);
-    quakeFx(st, dt);
-    for (const p of G.players) { const P = st.pl[p.id]; P.prevFeet = p.y + p.h; P.prevX = p.x; P.prevCx = p.x + p.w / 2; P.wasGround = p.grounded; }
-  },
-  onRespawn(p) {
-    const st = G.mst, P = st.pl[p.id];
-    P.on = null; P.whoa = null; P.prevFeet = p.y + p.h; P.prevX = p.x; P.prevCx = p.x + p.w / 2; P.wasGround = false;
-    p.vy = -240;
-    Sfx.play('quakeBack', p.id);
-    const A = quakeActive(st);
-    if (A && A.X === p.id) quakeSay(st, p.id, A.br.kind === 'car' ? 'Ride the cable car across!' : 'Wait for the bridge to come up!', 'oops');
-  },
-  draw() { quakeDraw(G.mst); },
-  drawTop() { quakeDrawTop(G.mst); },
-  hud() { quakeHud(G.mst); },
-  stats() {
-    const st = G.mst, S = st.stats, slips = S.whoas + G.falls;
-    const words = slips === 0 ? 'Steady as a rock!' : slips <= 4 ? 'Wobbly, but wonderful!' : 'Shaky streets, brave hearts!';
-    const out = [
-      { label: 'Bridges held', values: S.held.slice() },
-      { label: 'Wobbles saved', values: S.saved.slice() },
-      { label: 'Whoas', value: S.whoas },
-      { label: 'Steady in a row', value: S.bestStreak },
-      words,
-    ];
-    if (S.fast) out.push('Fastest crossing: ' + NAMES[S.fast.id] + ' in ' + S.fast.t.toFixed(1) + ' s');
-    return out;
-  },
+  // everything there is to stand on now
+  ground(st) { const L = []; for (const q of st.slabs) if (q.ph !== 'sink' || q.t < 0.7) L.push(q); L.push(st.ledge, st.hill, st.car.seg); for (const q of st.planks) if (!q.seg.off && !(q.hotel && st.fall)) L.push(q.seg); if (st.fall) L.push(st.side, st.fseg.find(f => f.kind === 'roof')); else L.push(...st.fseg); return L; },
 };
-MODES.quake.test = { QUAKE, quakeActive, quakeSurf, quakeSpan, quakeWalkable, quakeLaneOf, quakeOverCrack, quakeForce, quakeKey };
 
-/* ---------- the look of a room (the same every time: a little seeded random of its own) ---------- */
-function quakeSeed(n) {
-  let s = (Math.imul(n + 7, 2654435761) >>> 0) || 1;
-  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-}
-const QUAKE_ITEMS = { 'TEA ROOM': 'cup', BAKERY: 'cake', TOYS: 'top', HATS: 'hat', CANDY: 'jar', BOOKS: 'book' };
-function quakeLayout(st, grid) {
-  const R = quakeSeed(st.roomIdx * 31 + 3), up = QUAKE.upY, lo = QUAKE.loY;
-  // painted ladies along the upper street
-  st.houses = [];
-  let x = -18 - Math.floor(R() * 16), k = Math.floor(R() * 6);
-  while (x < W + 4) {
-    const w = 98 + Math.floor(R() * 24), h = 104 + Math.floor(R() * 24), top = up - h, fl = top + Math.round(h * 0.48), left = R() < 0.5;
-    const hs = { x, w, h, top, fl, pal: QUAKE_HOUSES[k % QUAKE_HOUSES.length], type: ['gable', 'tower', 'flat'][Math.floor(R() * 3)],
-      wins: [0.28, 0.72].map(f => ({ x: x + w * f - 9, y: top + 12, w: 18, h: Math.min(34, fl - top - 20) })),
-      door: { x: left ? x + 12 : x + w - 34, y: fl + 14, w: 22, h: up - 8 - (fl + 14) },
-      bay: { x: left ? x + w - 56 : x + 12, y: fl + 12, w: 44, h: 30 } };
-    hs.pic = R() < 0.5; hs.picCol = ['#ff8f6b', '#7fc8ff', '#9fe3b0', '#ffd36b'][Math.floor(R() * 4)];
-    st.houses.push(hs);
-    k += 1 + Math.floor(R() * 2); x += w + 2 + Math.floor(R() * 4);
-  }
-  // one friendly cat on a bay window sill
-  const ch = st.houses[1 + Math.floor(R() * Math.max(1, st.houses.length - 2))];
-  st.cat = ch ? { x: ch.bay.x + ch.bay.w * (0.3 + R() * 0.4), y: ch.bay.y + ch.bay.h, col: ['#f2a65a', '#5a5370', '#f6efdf'][Math.floor(R() * 3)], ph: R() * 6 } : null;
-  // little shops along the lower street, each with its window display (it rattles in a rumble)
-  st.shops = []; st.items = [];
-  x = -10 - Math.floor(R() * 20); k = Math.floor(R() * QUAKE_SHOPS.length);
-  while (x < W + 4) {
-    const w = 128 + Math.floor(R() * 30), h = 92 + Math.floor(R() * 12), top = lo - h, sp = QUAKE_SHOPS[k % QUAKE_SHOPS.length];
-    const win = { x: x + 10, y: top + 46, w: w - 54, h: lo - 10 - (top + 46) };
-    const sh = { x, w, h, top, col: sp[0], name: sp[1], acc: sp[2], win, door: { x: x + w - 36, y: top + 42, w: 24, h: lo - top - 42 } };
-    st.shops.push(sh);
-    const kind = QUAKE_ITEMS[sp[1]] || 'cup', n = Math.max(2, Math.floor(win.w / 26)), shelf = win.y + Math.round(win.h * 0.62);
-    for (let i = 0; i < n; i++) st.items.push({ x: win.x + (i + 0.5) * win.w / n, y: shelf, kind, col: sp[2], ph: R() * 6 });
-    k += 1; x += w;
-  }
-  // (polish) each shop's name slides along its board so no rope or prop pole (in front of it) runs through the word
-  const poles = []; for (const br of st.bridges) { poles.push(br.cx); if (br.crank) poles.push(br.crank.x); }
-  for (const sh of st.shops) {
-    const tw = sh.name.length * 9 + 8, lo2 = sh.x + 14 + tw / 2, hi2 = sh.x + sh.w - 14 - tw / 2, mid = sh.x + sh.w / 2;
-    let best = mid, bd = 1e9;
-    for (let c = lo2; c <= hi2; c += 2) { if (poles.some(px => Math.abs(px - c) < tw / 2 + 5)) continue; if (Math.abs(c - mid) < bd) { bd = Math.abs(c - mid); best = c; } }
-    sh.signX = best;
-  }
-  // lamp posts on the streets, clear of the cracks, cranks, the gate and the door
-  st.lamps = [];
-  const busy = [];
-  for (const br of st.bridges) { busy.push([br.lane, br.x0 - 40, br.x1 + 40]); if (br.crank) busy.push([br.crank.lane, br.crank.x - 46, br.crank.x + 46]); }
-  for (const g of st.gate) busy.push([0, g.c * T - 50, g.c * T + T + 50]);
-  if (G.level.door) busy.push([1, G.level.door.x - 30, G.level.door.x + G.level.door.w + 30]);
-  for (const p of G.players) busy.push([quakeLaneOf(p), p.x - 40, p.x + p.w + 40]);
-  busy.push([0, 20, 196]);   // the street sign (its board reaches x 170 on Nob Hill)
-  for (const sh of st.shops) { const tw = sh.name.length * 9; busy.push([1, sh.signX - tw / 2 - 16, sh.signX + tw / 2 + 16]); }   // (polish) never a lamp over a shop's name
-  for (const ln of [0, 1]) {
-    let last = -1e9, n = 0;
-    for (let lx = 60; lx < W - 40 && n < 2; lx += 10) {
-      if (lx - last < 260 || busy.some(b => b[0] === ln && lx > b[1] && lx < b[2])) continue;
-      st.lamps.push({ x: lx, y: quakeLaneY(ln), ph: R() * 6 }); last = lx; n++;
+Object.assign(MODES.quake, {
+  hero(st, h, dt, L) {
+    const p = G.players[h.id], n = p.input; if (h.out > 0) { h.out -= dt; p.pendingJump = false; if (h.out <= 0 && !(st.fall && st.ang < 1.56)) this.again(st, h); else if (h.out <= 0) h.out = 0.1; return; }
+    h.stun = Math.max(0, h.stun - dt); h.hot = Math.max(0, h.hot - dt); h.dropT -= dt; h.push = 0; if (p.pendingJump) { h.buf = 0.13; p.pendingJump = false; } else h.buf -= dt;
+    const mv = h.stun > 0 || h.hold ? 0 : (n.right ? 1 : 0) - (n.left ? 1 : 0); if (mv) h.face = mv; h.co = h.g ? 0.09 : h.co - dt;
+    if (h.g) {
+      const g = h.g, len = Math.hypot(g.x1 - g.x0, g.y1 - g.y0), loose = g.kind === 'roof' || g.kind === 'side' || g.kind === 'floor', want = mv * SFQ.run + Math.sin(g.a) * (loose ? (st.fall ? 290 : 420) : mv || Math.abs(g.a) > 0.5 ? 90 : 0); h.run += clamp(want - h.run, -SFQ.run * 7 * dt, SFQ.run * 7 * dt); const s0 = h.s; h.s += h.run * dt; h.ph += Math.abs(h.run) * dt;
+      if (g.kind === 'floor' && !st.fall) this.floorMove(st, h, g, s0, mv, n); if (h.g === g && (h.s < 0 || h.s > len)) this.edge(st, h, g, len, L);
+      if (h.g) { const q = h.g, l = Math.max(1, Math.hypot(q.x1 - q.x0, q.y1 - q.y0)), u = h.s / l; h.x = q.x0 + (q.x1 - q.x0) * u; h.y = q.y0 + (q.y1 - q.y0) * u; h.vx = h.run * Math.cos(q.a) + q.vx; h.vy = h.run * Math.sin(q.a) + q.vy; if (q.off || q.ph === 'sink' && q.t > 0.7) h.g = null; else if (q.kind !== 'plank' && q.ph !== 'sink' && h.s > 16 && h.s < l - 16) h.safe = [q, h.s]; if (n.down && h.dropT <= 0 && (q.kind === 'floor' || q.kind === 'stair' || q.kind === 'roof' && !st.fall) && q.k > 0) { h.g = null; h.dropT = 0.25; } }
     }
-  }
-}
-function quakeRRg(g, x, y, w, h, r) {
-  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-}
-const quakeFont = (size, body) => (body ? '700 ' + size + 'px "Atkinson Hyperlegible", system-ui, sans-serif' : size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif');
+    if (h.buf > 0 && h.co > 0 && h.stun <= 0 && !h.hold) { h.buf = 0; h.co = 0; if (h.g) h.vy = Math.min(h.vy, h.g.vy); h.vy = Math.min(0, h.vy * 0.5) - SFQ.jump; h.g = null; h.up = true; Sfx.play('jump'); FX.dust(h.x, h.y, 0, 3); }
+    if (!h.g) {
+      h.vx += clamp((mv || h.stun > 0 ? mv * SFQ.run : 0) + (st.car.go && h.x > SFQ.hill ? st.car.v : 0) - h.vx, -1100 * dt, 1100 * dt); if (h.up && !n.jump && h.vy < -120) h.vy *= 0.86; if (h.vy >= 0) h.up = false; const x0 = h.x, y0 = h.y; h.vy = Math.min(900, h.vy + SFQ.G * dt); h.x += h.vx * dt; h.y += h.vy * dt; this.walls(st, h, x0, y0);
+      let best = null, by = 1e9; for (const q of L) { if (h.x < q.x0 || h.x > q.x1 || Math.abs(q.a) > 1.15 || q === h.off && h.dropT > 0 || h.dropT > 0 && q.k !== undefined && y0 > this.top(q, h.x) - 6) continue; const y = this.top(q, h.x), was = y - q.vy * dt; if (y0 <= was + 6 && h.y >= y && h.vy >= q.vy - 40 && y < by) { by = y; best = q; } }
+      if (best) { const v = h.vy; h.g = best; h.s = (h.x - best.x0) / Math.max(1, best.x1 - best.x0) * Math.hypot(best.x1 - best.x0, best.y1 - best.y0); h.run = clamp(h.vx - best.vx, -330, 330); h.y = by; if (v > 260) { FX.dust(h.x, h.y, 0, v > 620 ? 8 : 4, '#e8d8cc'); Sfx.play('land'); } if (best.kind === 'slab') best.wv += (h.s / Math.max(1, best.x1 - best.x0) - 0.5) * Math.min(1.6, v / 380); }
+      const low = h.x < SFQ.gap[1] + 200 ? sfqHill(h.x) + 300 : h.x < SFQ.hill - 20 ? SFQ.y + 330 : sfqHill2(h.x) + 40; if (h.y > low) this.lost(st, h, st.car.go ? 'Whoops!' : 'Whoa!');
+    }
+  },
+  top: (q, x) => q.y0 + (q.y1 - q.y0) * (x - q.x0) / Math.max(1, q.x1 - q.x0),
+  // off the end of a piece of ground: onto the next one if it is about level, against it if it is higher, else down
+  edge(st, h, g, len, L) {
+    const R = h.s > len, X = R ? g.x1 : g.x0, Y = R ? g.y1 : g.y0;
+    if (g.kind === 'stair') { const up = g.up === R, k = g.k + (up ? 1 : 0), x = up ? st.stairs[g.k].b : st.stairs[g.k].a, f = st.fseg.find(q => q.kind !== 'stair' && q.k === k && x >= q.L[0] - 1 && x <= q.L[2] + 1); h.g = f; h.s = clamp(x - f.L[0] + (R ? 2 : -2), 1, f.L[2] - f.L[0] - 1); return; }
+    if (g.kind === 'floor') { const a = g.L[0] <= 0 && !R, b = g.L[2] >= SFQ.hotel.w && R; if (g.k === 0 && a) { h.g = st.ledge; h.s = SFQ.hotel.x - SFQ.gap[1] - 2; return; } if (a || b) { h.s = clamp(h.s, 9, len - 9); h.run = 0; return; } }
+    if (g === st.ledge && R) { h.g = st.fseg[0]; h.s = 2; return; } if (g === st.hill && R) { h.s = len - 1; h.run = 0; return; }
+    if (g.kind === 'roof' && !R) { if (st.fall && st.ang > 0.45) { h.g = st.side; h.s = -SFQ.roof + h.s; return; } h.s = 6; h.run = Math.max(0, h.run); return; }
+    if (g.kind === 'roof' && R && st.ang < 0.2) { h.s = len - 6; h.run = Math.min(0, h.run); return; }
+    if (g.kind === 'side' && R && st.ang < 1.45) { h.g = st.fseg.find(f => f.kind === 'roof'); h.s = h.s - len; return; }
+    const q = L.find(q => q !== g && Math.abs((R ? q.x0 : q.x1) - X) < 15 && Math.abs((R ? q.y0 : q.y1) - Y) < (g.kind === 'plank' ? 44 : 21)); if (q) { const l = Math.hypot(q.x1 - q.x0, q.y1 - q.y0); h.g = q; h.s = R ? Math.min(l, h.s - len + 1) : Math.max(0, l + h.s - 1); return; }
+    if (g.kind !== 'car' && L.some(q => q !== g && Math.abs((R ? q.x0 : q.x1) - X) < 15 && (R ? q.y0 : q.y1) < Y && (R ? q.y0 : q.y1) > Y - 170)) { h.s = R ? len : 0; h.run = 0; return; }
+    h.x = X + (R ? 2 : -2); h.y = Y; h.vx = h.run * Math.cos(g.a) + g.vx; h.vy = h.run * Math.sin(g.a) + Math.max(0, g.vy); h.g = null; h.off = g;
+  },
+  // a hotel floor: the foot of the stairs, things on wheels, the wardrobe
+  floorMove(st, h, g, s0, mv, n) {
+    const x0 = s0 + g.L[0]; let x = h.s + g.L[0]; const s = st.stairs[g.k];
+    if (g.k === 1 && !st.robe.gone) { const e = st.robe.x + 36; if (x0 >= e - 2 && x < e + (mv < 0 ? 7 : 0)) { x = e; h.s = x - g.L[0]; h.run = st.robe.push === 2 ? -112 : 0; if (mv < 0) h.push = -1; } }
+    for (const q of st.stuff) if (q.k === g.k && !q.off) { const d = x - q.x, r = q.hw + 13; if (Math.abs(d) >= r) continue; const e = d < 0 ? -1 : 1; if (q.v * e > 75 && h.hot <= 0) { h.stun = 0.35; h.hot = 1.1; h.run = q.v * 1.3; h.g = null; h.vy = -260; h.vx = q.v * 1.2 + g.vx; h.x = g.x0 + (x - g.L[0]); FX.word(q.kind === 'piano' ? 'Plonk!' : 'Oof!', h.x, h.y - 50, '#ffffff', 22); Sfx.play(q.kind === 'piano' ? 'sfqPiano' : 'bonk'); rumble(h.id, 0.5, 0.5, 150); q.v *= 0.5; return; } x = q.x + e * r; h.s = clamp(x - g.L[0], 2, g.L[2] - g.L[0] - 2); if (mv === -e) { q.v += mv * 260 * DT; h.push = mv; } }
+    if (s && !n.down && mv === (s.b > s.a ? 1 : -1) && (x0 - s.a) * mv <= 3 && (x - s.a) * mv >= -3) { const q = st.fseg.find(f => f.kind === 'stair' && f.k === g.k); h.g = q; h.s = q.up ? 2 : Math.hypot(q.L[2] - q.L[0], q.L[3] - q.L[1]) - 2; }
+  },
+  // the hotel's outer walls, from inside and from outside (the door is on the left of the ground floor); tops of rolling things
+  walls(st, h, x0, y0) {
+    if (st.fall || h.x < SFQ.hotel.x - 120 || h.x > SFQ.foot[0] + 160) return; const H = SFQ.hotel, [a, b] = this.local(st, x0, y0), [x, y] = this.local(st, h.x, h.y); if (b < SFQ.roof - 2 || b > 6) return; const door = b > -84; let nx = x;
+    if (a > 0 && a < H.w) { nx = clamp(x, door ? -30 : 11, H.w - 11); for (const q of st.stuff) if (!q.off && Math.abs(nx - q.x) < q.hw + 9 && h.vy > 0) { const t = -q.k * H.h - q.h; if (b <= t + 8 && y >= t) { h.vy = -430; h.up = false; h.y = y0 - 1; q.t = 1; Sfx.play(q.kind === 'piano' ? 'sfqPiano' : 'pmpBounce'); FX.dust(h.x, h.y, 0, 4); } } } else if (a <= 0 && !door) nx = Math.min(x, -11); else if (a >= H.w) nx = Math.max(x, H.w + 11);
+    if (nx !== x) { h.x += (nx - x); h.vx = 0; }
+  },
+  lost(st, h, word) { if (h.out) return; h.out = 0.8; h.g = null; h.hold = 0; G.falls++; st.falls++; Sfx.play('die'); rumble(h.id, 0.8, 0.5, 220); FX.word(word, h.x, h.y - 60, PCOL[h.id], 26); FX.smoke(h.x, h.y - 10, 8, 'rgba(210,190,190,0.8)', 14); },
+  again(st, h) {
+    const o = st.h[1 - h.id]; let q = h.safe && h.safe[0], s = h.safe && h.safe[1]; const bad = q => !q || q.off || q.ph === 'sink' || q.kind === 'slab' && q.x1 < st.tear + 160 || (st.fall && (q.kind === 'floor' || q.kind === 'stair' || q.kind === 'roof')) || st.car.go && q.kind !== 'car';
+    if (bad(q)) { if (!o.out && o.safe && !bad(o.safe[0])) [q, s] = o.safe; else if (st.car.go) { q = st.car.seg; s = 150; } else if (st.fall) { q = st.side; s = 520; } else { q = st.slabs.find(z => z.ph !== 'sink' && z.x0 > st.tear + 120) || (st.tear < SFQ.gap[0] - 100 ? st.slabs[st.slabs.length - 1] : st.ledge); s = 40; } }
+    if (st.fall && q.kind === 'side') s = clamp(s, 420, 640); Object.assign(h, { out: 0, g: q, s, run: 0, vx: 0, vy: 0, stun: 0, hold: 0, hot: 1, x: q.x0, y: q.y0 }); const u = s / Math.max(1, Math.hypot(q.x1 - q.x0, q.y1 - q.y0)); h.x = q.x0 + (q.x1 - q.x0) * u; h.y = q.y0 + (q.y1 - q.y0) * u; FX.glint(h.x, h.y - 20); burst(h.x, h.y - 16, 'rgba(255,255,255,0.9)', 10);
+  },
 
-/* ---------- the painted backdrop: sky, hills, houses, shops, streets and cracks (cached per room and canvas size) ---------- */
-function quakeBackdrop(st) {
-  const fonts = document.fonts && document.fonts.status === 'loaded' ? 1 : 0;
-  const key = st.roomN + ':' + canvas.width + 'x' + canvas.height + ':' + fonts;
-  if (!quakeBg || quakeBg.key !== key) {
-    const cv = (quakeBg && quakeBg.cv) || document.createElement('canvas');
-    cv.width = canvas.width; cv.height = canvas.height;
-    const g = cv.getContext('2d');
-    g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    g.clearRect(0, 0, W, H);
-    quakePaint(g, st);
-    quakeBg = { key, cv };
-  }
-  ctx.drawImage(quakeBg.cv, 0, 0, W, H);
-}
-function quakePaint(g, st) {
-  const L = st.look, R = quakeSeed(st.roomIdx * 17 + 11), up = QUAKE.upY, lo = QUAKE.loY, bb = QUAKE.bandBot;
-  // sky and sun
-  let gr = g.createLinearGradient(0, 0, 0, up);
-  gr.addColorStop(0, L.skyTop); gr.addColorStop(1, L.skyBot);
-  g.fillStyle = gr; g.fillRect(0, 0, W, up + 2);
-  g.fillStyle = C.sunGlow; g.beginPath(); g.arc(760, 96, 46, 0, Math.PI * 2); g.fill();
-  g.fillStyle = C.sun; g.beginPath(); g.arc(760, 96, 30, 0, Math.PI * 2); g.fill();
-  // the city climbing the far hills
-  const ridge = (x, base, amp, f, ph) => base - amp * Math.sin(x * f + ph) - 8 * Math.sin(x * f * 3.1 + ph);
-  for (const [col, base, amp, f, ph] of [[L.hill, 118, 30, 0.006, st.roomIdx + 1], [L.hill2, 146, 20, 0.011, st.roomIdx * 2 + 3]]) {
-    g.fillStyle = col; g.beginPath(); g.moveTo(0, up);
-    for (let x = 0; x <= W; x += 12) g.lineTo(x, ridge(x, base, amp, f, ph));
-    g.lineTo(W, up); g.closePath(); g.fill();
-    for (let x = 6 + R() * 20; x < W; x += 18 + R() * 26) {
-      const y = ridge(x + 5, base, amp, f, ph) + 3;
-      g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x, y - 7, 10, 9);
-      g.fillStyle = 'rgba(60,50,90,0.25)'; g.beginPath(); g.moveTo(x - 1, y - 7); g.lineTo(x + 5, y - 12); g.lineTo(x + 11, y - 7); g.closePath(); g.fill();
+  step(dt) {
+    const st = G.mst, H = SFQ.hotel, c = st.car, on = st.h.filter(h => !h.out), last = Math.min(...(on.length ? on : st.h).map(h => h.x)), far = Math.max(...st.h.map(h => h.x)); st.T += dt; st.shake = Math.max(0, st.shake - dt * 0.7);
+    if (!st.quake && (far > 640 || st.T > 6)) { st.quake = 0.001; Sfx.play('sfqQuake'); fxShake(0.8); st.shake = 2; Lumen.flash('#ffe0c8', 0.25); HUD.chapter('EARTHQUAKE!', 'Run down the hill'); for (const h of st.h) if (h.g) { h.vy = -300; h.g = null; } } if (st.quake) st.quake += dt;
+    // aftershocks, and how the hotel sways
+    if (st.quake > 4 && st.T % 7.5 < dt && !c.go) { st.shake = 1; Sfx.play('sfqQuake'); fxShake(0.35); } const deep = clamp(Math.max(...st.h.map(h => (h.x > H.x - 40 && !st.fall ? (SFQ.y - h.y) / -SFQ.roof : 0))), 0, 1); st.amp += ((far > H.x - 60 ? 0.026 + deep * 0.06 : 0.006) - st.amp) * dt * 0.8; st.sway = st.quake ? Math.sin(st.T * 1.25) * st.amp : 0;
+    for (const q of st.slabs) { if (q.ph === 'firm' && st.quake && Math.abs(q.cx - 620) < st.quake * 1500 && q.x1 < SFQ.gap[0] - 6) { q.ph = 'broken'; q.ty = ((q.i * 7) % 5 - 2) * 11; q.ta = ((q.i * 5) % 7 - 3) * 0.026; q.wv = 1.2; FX.dust(q.x0, q.y0, 0, 5, '#d8c4b8'); if (q.i % 2) Sfx.play('sfqCrack'); } if (q.ph !== 'sink' && q.x1 < st.tear) { q.ph = 'sink'; q.t = 0; Sfx.play('sfqCrack'); FX.dust((q.x0 + q.x1) / 2, q.y0, 0, 10, '#d8c4b8'); fxShake(0.14); } }
+    if (st.quake > 1.4) { const gap = last - st.tear, stop = last < SFQ.gap[1] - 4 ? SFQ.gap[0] - 260 : SFQ.gap[0] + 20, v = gap > 900 ? 420 : gap > 560 ? 235 : gap > 330 ? 140 : 70; st.tear = Math.min(stop, st.tear + v * dt); }
+    this.planks(st, dt); this.stuffStep(st, dt); this.fallStep(st, dt); this.carStep(st, dt); this.place(st, dt); if (st.pop) { st.pop = 0; for (const h of st.h) if (h.g) { h.x = h.g.x0 + (h.g.x1 - h.g.x0) * clamp(h.s / 672, 0, 0.99); h.y = Math.min(h.y, this.top(h.g, h.x)) - 2; h.vy = -330; h.vx = h.run; h.g = null; } }
+    const L = this.ground(st); for (const h of st.h) this.hero(st, h, dt, L);
+    // pets
+    for (const q of st.pets) { if (q.by >= 0) { q.t += dt; continue; } const w = q.f < 0 ? [q.x, sfqHill(q.x) + q.y] : st.fall ? null : this.at(st, q.x, -q.f * H.h + q.y); if (!w) continue; for (const h of st.h) if (!h.out && q.by < 0 && Math.hypot(h.x - w[0], h.y - 16 - w[1]) < 36) { q.by = h.id; q.w = w; this.saved(st, w[0], w[1] - 20, { cat: 'Mew!', dog: 'Woof!', parrot: 'Squawk!' }[q.k]); Sfx.play('sfqMew'); } }
+    const at = c.go ? 4 : st.fall ? 3 : far > H.x + 20 ? 2 : far > SFQ.gap[0] - 260 ? 1 : 0; if (at > st.part) { st.part = at; HUD.chapter(...SFQ.parts[at]); }
+    st.h.forEach((h, i) => { const p = G.players[i]; GAMES.at(i, h.x, h.y); p.vx = h.vx; p.vy = h.vy; p.grounded = !!h.g; p.alive = !h.out; }); const inn = !st.fall && st.h.some(h => { const [x, y] = this.local(st, h.x, h.y); return !h.out && x > -46 && x < H.w + 10 && y > SFQ.roof - 10; }); st.face = clamp((st.face === undefined ? 1 : st.face) + (inn ? -2.4 : 3) * dt, 0, 1); this.cam(st, 5);
+  },
+  saved(st, x, y, word) { st.saved++; FX.word(word, x, y - 20, '#ffe08a', 24); FX.sparks(x, y, 10, '#ffe08a', null, 0, 220); FX.glint(x, y); },
+  planks(st, dt) {
+    st.h.forEach(h => { h.hold = 0; }); for (const q of st.planks) { q.hold = -1; if (q.hotel && st.fall) continue; st.h.forEach((h, i) => { if (h.out || !h.g || h.g === q.seg || !G.players[i].input.act || q.hold >= 0) return; const [x, y] = q.hotel ? this.local(st, h.x, h.y) : [h.x, h.y]; if (Math.abs(y - q.y) > 40) return; const r = q.ropes.findIndex(r => Math.abs(x - r) < 32); if (r >= 0) { q.hold = i; q.side = r; h.hold = 1; h.face = r ? -1 : 1; } }); if ((q.hold >= 0) !== !!q.was) { q.was = q.hold >= 0; Sfx.play('sfqCreak'); } }
+  },
+  stuffStep(st, dt) {
+    if (st.fall) return; const H = SFQ.hotel; for (const q of st.stuff) { const f = st.floors[q.k], a = q.k === 4 && q.x > 230 ? 230 : f.x0, b = f.x1; q.v += Math.sin(st.sway) * SFQ.G * 0.95 * dt; q.v *= Math.exp(-dt * 0.5); q.x += q.v * dt; q.t = Math.max(0, q.t - dt * 3); if (q.x - q.hw < a + 4) { q.x = a + 4 + q.hw; if (q.v < -60) this.bump(st, q); q.v *= -0.35; } if (q.x + q.hw > b - 4) { q.x = b - 4 - q.hw; if (q.v > 60) this.bump(st, q); q.v *= -0.35; } }
+    const r = st.robe; if (!r.gone) { const n = st.h.filter(h => h.push < 0 && h.g && h.g.k === 1 && h.g.kind === 'floor' && Math.abs(this.local(st, h.x, h.y)[0] - r.x - 36) < 10).length; r.push = n; if (n === 2) { r.x -= 110 * dt; if (st.T % 0.3 < dt) { Sfx.play('sfqHeave'); fxShake(0.06); } } if (r.x < 14) { r.gone = 0.001; const w = this.at(st, r.x, -H.h - 40); r.wx = w[0]; r.wy = w[1]; Sfx.play('sfqCrack'); FX.shards(w[0], w[1], 18, ['#bfe6f0', '#8a5a3c', '#ffffff'], 380); FX.word('CRASH!', w[0] + 30, w[1] - 50, '#ffe08a', 30); fxShake(0.25); } } else if (r.gone < 3) { r.gone += dt; r.wx -= 130 * dt; r.vy += SFQ.G * 0.6 * dt; r.wy += r.vy * dt; if (r.wy > SFQ.y - 20 && !r.done) { r.done = 1; r.vy = 0; Sfx.play('sfqSlam'); FX.shards(r.wx, SFQ.y - 10, 22, ['#8a5a3c', '#b5794a', '#5a3428'], 420); FX.dust(r.wx, SFQ.y, 0, 14); } }
+  },
+  bump(st, q) { const w = this.at(st, q.x, -q.k * SFQ.hotel.h); if (!Cam.see(w[0], w[1], 60)) return; Sfx.play(q.kind === 'piano' ? 'sfqPiano' : 'sfqCrack'); FX.dust(w[0], w[1], 0, 4); fxShake(0.06); },
+  // timber: it leans, stops, and then goes over to the right in about four seconds
+  fallStep(st, dt) {
+    const up = st.h.every(h => !h.out && h.g && h.g.kind === 'roof'); if (!st.fall) { st.ready = up ? (st.ready || 0) + dt : 0; if (st.ready > 0.35) { st.fall = 0.001; st.turn = st.sway; Sfx.play('sfqQuake'); fxShake(0.6); } return; }
+    if (st.down) { st.down += dt; return; } st.fall += dt; const u = clamp((st.fall - 0.9) / 3.7, 0, 1); st.turn = u ? Math.PI / 2 * (0.1 * u + 0.9 * Math.pow(u, 2.3)) + 0.02 : 0.02 * Math.sin(st.fall * 9); if (st.fall % 0.55 < dt) Sfx.play('sfqCreak'); if (st.fall % 0.12 < dt) { const w = this.at(st, SFQ.hotel.w, -Math.random() * 300); FX.dust(w[0], w[1], 0, 3, '#e0cfc4'); }
+    if (u >= 1) { st.turn = Math.PI / 2; st.down = 0.001; Sfx.play('sfqSlam'); fxShake(1); Cam.kick(0, 14); Lumen.flash('#ffe8d0', 0.4); for (let i = 0; i < 16; i++) FX.dust(SFQ.foot[0] + i * 44, SFQ.y - 30, i & 1 ? 1 : -1, 9, '#e0cfc4'); FX.shards(SFQ.foot[0] + 600, SFQ.y - 300, 30, ['#b8674a', '#e0b090', '#bfe6f0'], 520); HUD.chapter('A bridge!', 'Over to the cable car'); st.pop = 1; }
+  },
+  // the cable car: off when both stand on its roof
+  carStep(st, dt) {
+    const c = st.car, on = st.h.map(h => !h.out && h.g === c.seg); if (!c.go) { if (on[0] && on[1]) { c.go = 0.001; Sfx.play('sfqBell'); FX.word('Ding ding!', c.x, c.y - 170, '#ffe08a', 30); } return; }
+    c.go += dt; if (!st.end) { const sl = Math.sin(c.a); c.v += (SFQ.v + sl * 260 - c.v) * dt * 0.9; const x0 = c.x; c.x += c.v * dt; c.ph += c.v * dt / 15; if (Math.floor(c.x / 120) !== Math.floor(x0 / 120)) Sfx.play('sfqRail'); const k = Math.floor((c.x - 5320) / 900); if (k !== c.k && k > 0 && c.x < 13000) { c.k = k; c.vf = -210; c.fly = -1; FX.word('Wheee!', c.x, c.y - 190, '#fff0b0', 26); } if (c.k === undefined) c.k = k; }
+    if (c.fly < 0) { c.vf += 700 * dt; c.fly += c.vf * dt; if (c.fly >= 0) { c.fly = 0; Sfx.play('sfqCrack'); fxShake(0.14); FX.sparks(c.x - 80, c.y, 10, '#ffd76a'); FX.sparks(c.x + 80, c.y, 10, '#ffd76a'); } }
+    // the blanket is up while they are close enough
+    const [a, b] = st.h, d = Math.abs(a.s - b.s), can = on[0] && on[1] && a.stun <= 0 && b.stun <= 0; if (can && d < (st.blanket ? SFQ.blanket + 14 : SFQ.blanket - 6)) { if (!st.blanket) Sfx.play('sfqHeave'); st.blanket = Math.min(1, st.blanket + dt * 5); } else { if (st.blanket > 0.9 && can) FX.word('Too far!', (a.x + b.x) / 2, a.y - 60, '#ffffff', 20); st.blanket = 0; } st.sag = Math.max(0, st.sag - dt * 2.4);
+    for (const q of st.drops) this.drop(st, q, dt); this.ending(st, dt);
+  },
+  // someone jumps from a window ahead: 1.35 s in the air, down to a place on the roof of the car
+  drop(st, q, dt) {
+    const c = st.car, T0 = 1.35; if (q.t < 0) { if (c.x >= q.x) { q.t = 0; q.x0 = q.bx; q.y0 = q.by; Sfx.play(q.k === 'cat' ? 'sfqMew' : 'sfqMiss'); } return; } q.t += dt; if (q.done) return; const S = c.seg, u = 0.5 + q.u * 128 / SFQ.car, X = S.x0 + (S.x1 - S.x0) * u, Y = S.y0 + (S.y1 - S.y0) * u - 27, k = Math.min(1, q.t / T0); q.px = q.x0 + (X - q.x0) * k; q.py = q.y0 + (Y - q.y0) * k * k - Math.sin(k * Math.PI) * 34;
+    if (k < 1) return; const s = u * SFQ.car, a = Math.min(st.h[0].s, st.h[1].s), b = Math.max(st.h[0].s, st.h[1].s); if (st.blanket > 0.5 && s > a - 17 && s < b + 17) { q.done = 1; q.t = 0; st.sag = 1; st.row = (st.row || 0) + 1; st.sat.push(q.k); this.saved(st, X, Y - 40, st.row % 5 === 0 ? st.row + ' in a row!' : ['Got you!', 'Nice!', 'Caught!', 'Safe!'][q.i % 4]); Sfx.play('sfqCatch', st.row); Cam.punch(0.02); for (const i of [0, 1]) rumble(i, 0.3, 0.3, 90); } else { q.done = 2; q.t = 0; st.row = 0; Sfx.play('sfqMiss'); FX.word('Into the hay!', X, Y - 40, '#dfe8ff', 20); }
+  },
+  // off the end of the rails, over the water, onto the ferry
+  ending(st, dt) {
+    const c = st.car; if (!st.end) { if (c.x > SFQ.end - 160) { st.end = 0.001; c.ey = 0; HUD.chapter(...SFQ.parts[5]); FX.word('HOLD ON!', c.x + 60, c.y - 200, '#ffe08a', 36); Sfx.play('sfqHorn'); } return; }
+    st.end += dt; const k = Math.min(1, st.end / 1.5), x1 = SFQ.end + 560; if (k < 1) { c.x = SFQ.end - 160 + (x1 - SFQ.end + 160) * k; c.fly = -Math.sin(k * Math.PI) * 190; } else if (!st.sail) { st.sail = 0.001; c.fly = 0; Sfx.play('sfqSlam'); Sfx.play('sfqHorn'); fxShake(0.5); FX.splash(x1 - 300, SFQ.sea, 3); FX.splash(x1 + 330, SFQ.sea, 3); for (let i = 0; i < 4; i++) confetti(x1 - 200 + i * 130, SFQ.sea - 300); } else { st.sail += dt; c.x = x1 + Math.max(0, st.sail - 0.6) ** 1.6 * 34; if (st.sail % 0.8 < dt) confetti(c.x - 200 + Math.random() * 400, SFQ.sea - 340); if (st.sail > 4.2 && G.mode === 'play') levelClear(); }
+  },
+  cam(st, k) {
+    const c = st.car, L = st.h.filter(h => !h.out || st.car.go), a = (L.length ? L : st.h), x = a.reduce((s, h) => s + h.x, 0) / a.length, y = a.reduce((s, h) => s + (h.g || k === Infinity ? h.y : Math.min(h.y, (h.cy || h.y) + 40)), 0) / a.length, d = Math.abs(st.h[0].x - st.h[1].x), e = Math.abs(st.h[0].y - st.h[1].y); for (const h of st.h) if (h.g) h.cy = h.y; Cam.box = { x: 0, y: -900, w: 16200, h: 3300 };
+    if (st.end) return GAMES.look(c.x + 60, c.y - 150, 0.88, 3); if (c.go) { const u = clamp((c.x - 12700) / 700, 0, 1); return GAMES.look(c.x + 130 + u * 40, c.y - 176 - u * 110, 1.02 - u * 0.24, 7); } if (st.fall && st.down < 1.4) return GAMES.look(SFQ.foot[0] + 60 + st.turn * 90, Math.min(y + 250, SFQ.y - 330), 0.63, 2.6);
+    const inn = x > SFQ.hotel.x - 60 && !st.fall; GAMES.look(x + (inn ? 0 : 110), y - (inn ? 66 : 74), clamp(Math.min(W / (d + 520), H / (e + 330)), 0.62, inn ? 1.24 : 1.12), k);
+  },
+  idle(dt) { const st = G.mst; if (!st.h) return; st.T += dt; if (st.sail) { st.sail += dt; st.car.x += 60 * dt; this.place(st, dt); for (const h of st.h) if (h.g) { h.x = h.g.x0 + (h.g.x1 - h.g.x0) * h.s / SFQ.car; h.y = this.top(h.g, h.x); GAMES.at(h.id, h.x, h.y); } this.cam(st, 4); } else if (G.mode !== 'play') this.cam(st, 5); },
+});
+SFQ.sea = sfqHill2(SFQ.end) + 64;
+// ----- the painters: houses, the street, the hotel, the car, the people. 0, 0 is the foot (or the left end) of each
+const SFQPart = {
+  PAL: [['#6fa7ac', '#fff2dc', '#c9553f'], ['#e39a7c', '#fff1de', '#3f7f86'], ['#8fae84', '#fdf0d6', '#a8483c'], ['#dcbd72', '#fff4dc', '#4f6f94'], ['#b287a4', '#fdeee4', '#d9a045'], ['#6d8db8', '#fff2dc', '#e0a04c'], ['#c9685a', '#ffe9d2', '#2f6b70'], ['#ecdcc0', '#ffffff', '#8a5a6c']],
+  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
+  poly(c, p, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); },
+  box(c, x, y, w, h, col, r = 0) { c.fillStyle = col; if (r) { rrOn(c, x, y, w, h, r); c.fill(); } else c.fillRect(x, y, w, h); },
+  dot(c, x, y, r, col) { c.fillStyle = col; circleOn(c, x, y, r); c.fill(); },
+  line(c, col, w, ...p) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); },
+  text(c, s, x, y, size, col, sp = 0) { c.fillStyle = col; c.font = `700 ${size}px Fredoka, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; if (c.letterSpacing !== undefined) c.letterSpacing = sp + 'px'; c.fillText(s, x, y); if (c.letterSpacing !== undefined) c.letterSpacing = '0px'; },
+  // a sash window: kind 0 plain, 1 round top, 2 with a flower box; what is behind the glass comes from the seed
+  sash(c, x, y, w, h, tr, seed, o = {}) {
+    const R = Brush.rng(seed + 3), k = o.kind === undefined ? R.int(0, 2) : o.kind, lit = o.lit === undefined ? R() < 0.22 : o.lit, D = Brush.dark(tr, 0.3); c.fillStyle = tr; if (k === 1) { c.beginPath(); c.moveTo(x - 4, y + h + 3); c.lineTo(x - 4, y); c.arc(x + w / 2, y, w / 2 + 4, 3.1416, 0); c.lineTo(x + w + 4, y + h + 3); c.fill(); } else { this.box(c, x - 4, y - 5, w + 8, h + 9, tr, 1); this.poly(c, [x - 7, y - 5, x + w / 2, y - 12, x + w + 7, y - 5], tr); }
+    const gl = lit ? this.g(c, 0, y, 0, y + h, '#ffca78', '#ffe9b0') : this.g(c, x, y, x + w, y + h, '#5d8a9c', '#33506e', '#7aa9b0'); c.fillStyle = gl; if (k === 1) { c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y); c.arc(x + w / 2, y, w / 2, 3.1416, 0); c.lineTo(x + w, y + h); c.fill(); } else c.fillRect(x, y, w, h);
+    const q = R(); if (q < 0.5) for (const s of [0, 1]) { c.fillStyle = lit ? 'rgba(255,246,222,0.85)' : 'rgba(255,240,224,0.62)'; c.beginPath(); c.moveTo(x + s * w, y); c.quadraticCurveTo(x + w / 2, y + h * 0.3, x + (s ? w - 2 : 2), y + h); c.lineTo(x + s * w, y + h); c.fill(); } else if (q < 0.68) this.box(c, x, y, w, h * R(0.25, 0.6), lit ? '#f0d9a0' : '#c9b894'); else if (q < 0.76) { this.dot(c, x + w * 0.5, y + h * 0.78, w * 0.2, '#3a2c3c'); this.poly(c, [x + w * 0.32, y + h * 0.72, x + w * 0.36, y + h * 0.5, x + w * 0.48, y + h * 0.64], '#3a2c3c'); this.poly(c, [x + w * 0.52, y + h * 0.64, x + w * 0.64, y + h * 0.5, x + w * 0.68, y + h * 0.72], '#3a2c3c'); }
+    this.box(c, x, y + h * 0.48, w, 2.4, tr); this.box(c, x + w / 2 - 0.9, y - (k === 1 ? w / 2 : 0), 1.8, h + (k === 1 ? w / 2 : 0), tr); c.fillStyle = 'rgba(255,255,255,0.22)'; this.poly(c, [x + 2, y + h * 0.4, x + w * 0.45, y + 2, x + w * 0.62, y + 2, x + 2, y + h * 0.62], 'rgba(255,255,255,0.2)'); this.box(c, x - 6, y + h + 2, w + 12, 4, Brush.lite(tr, 0.3), 1); this.box(c, x - 5, y + h + 6, w + 10, 2, Brush.a(D, 0.6));
+    if (k === 2) { this.box(c, x - 4, y + h - 2, w + 8, 8, '#8a5a44', 2); for (let i = 0; i < 9; i++) this.dot(c, x - 2 + i * (w + 4) / 8, y + h - 3 - R(0, 5), R(2, 3.6), i % 3 ? '#6b9a55' : R.pick(['#ff8f8f', '#ffd76a', '#ffffff'])); }
+  },
+  door(c, x, h, col, tr, seed) { // a front door with steps, its middle at x
+    for (let i = 0; i < 4; i++) this.box(c, x - 22 - i * 3, -24 + i * 6, 44 + i * 6, 6.5, Brush.mix('#d9cbb8', '#8a7c84', i * 0.16)); this.box(c, x - 19, -24 - h, 38, h, tr, 1); this.box(c, x - 14, -20 - h, 28, h - 4, Brush.dark(col, 0.25)); this.box(c, x - 12, -4 - h, 24, h - 20, col, 2); for (const [a, b] of [[-9, 0], [2, 0]]) { this.box(c, x + a, 2 - h, 7, h * 0.36, this.g(c, 0, 2 - h, 0, h * -0.6, '#ffdf9c', '#e0a04c'), 1); this.box(c, x + a, 6 - h * 0.62, 7, h * 0.24, Brush.dark(col, 0.2), 1); } this.dot(c, x + 9, -h * 0.55 - 10, 1.8, '#ffe08a'); this.box(c, x - 11, -18 - h, 22, 11, '#8fc4c8', 1); this.poly(c, [x - 26, -24 - h, x, -38 - h, x + 26, -24 - h], tr); for (const s of [-1, 1]) { this.box(c, x + s * 21 - 2.5, -24 - h, 5, h, Brush.lite(tr, 0.4), 1); this.box(c, x + s * 26 - 1, -34, 2, 24, '#4a3a4a'); }
+  },
+  shingles(c, x, y, w, h, col, seed) { const R = Brush.rng(seed); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let r = 0; r * 7 < h; r++) for (let X = x - (r & 1) * 5; X < x + w; X += 10) { c.fillStyle = Brush.mix(col, R() < 0.5 ? '#ffffff' : '#3a2440', R(0, 0.13)); c.beginPath(); c.arc(X + 5, y + r * 7 + 2, 5, 0, 3.1416); c.lineTo(X, y + r * 7); c.lineTo(X + 10, y + r * 7); c.fill(); } c.restore(); },
+  siding(c, x, y, w, h, col) { this.box(c, x, y, w, h, this.g(c, x, 0, x + w, 0, Brush.dark(col, 0.24), col, Brush.lite(col, 0.1), Brush.lite(col, 0.16))); for (let Y = y + 6; Y < y + h; Y += 6) { this.box(c, x, Y, w, 1.1, Brush.a(Brush.dark(col, 0.5), 0.34)); this.box(c, x, Y + 1.1, w, 0.8, 'rgba(255,255,255,0.14)'); } },
+  bricks(c, x, y, w, h, col, seed) { const R = Brush.rng(seed); this.box(c, x, y, w, h, this.g(c, x, 0, x + w, 0, Brush.dark(col, 0.3), Brush.dark(col, 0.04), Brush.lite(col, 0.1))); for (let r = 0; r * 6 < h; r++) for (let X = x - (r & 1) * 6; X < x + w; X += 12) if (R() < 0.42) { const a = Math.max(x, X + 0.5), b = Math.min(x + w, X + 11.5); if (b > a) this.box(c, a, y + r * 6 + 0.5, b - a, Math.min(5, y + h - y - r * 6), Brush.a(R() < 0.5 ? '#ffd9b8' : '#4a2030', R(0.07, 0.2))); } c.fillStyle = 'rgba(60,24,40,0.2)'; for (let r = 1; r * 6 < h; r++) c.fillRect(x, y + r * 6, w, 0.7); },
+  // a painted lady: bay windows, a porch, a gable, a turret or a mansard
+  lady(c, w, h, seed, P = this.PAL[seed % 8]) {
+    const R = Brush.rng(seed * 7 + 1), [m, tr, ac] = P, L = -w / 2, n = Math.max(2, Math.round((h - 58) / 82)), fh = (h - 62) / n, bay = R() < 0.5 ? -1 : 1, bw = w * 0.46, bx = bay * w * 0.23, roof = R.int(0, 3), dx = -bay * w * 0.25; this.siding(c, L, -h + 58, w, h - 58, m); this.box(c, L, -22, w, 22, Brush.dark(ac, 0.45)); for (let i = 0; i < w / 14; i++) this.box(c, L + 3 + i * 14, -17, 9, 12, 'rgba(30,18,40,0.4)', 1);
+    // the bay
+    this.poly(c, [bx - bw / 2, -10, bx - bw / 2 + 12, -h + 64, bx + bw / 2 - 12, -h + 64, bx + bw / 2, -10], 'rgba(40,20,40,0.2)'); const z = -20, top = -h + 58; this.siding(c, bx - bw / 2, top, bw * 0.24, z - top, Brush.dark(m, 0.2)); this.siding(c, bx - bw * 0.26, top, bw * 0.52, z - top, Brush.lite(m, 0.1)); this.siding(c, bx + bw * 0.26, top, bw * 0.24, z - top, Brush.dark(m, 0.05));
+    for (let f = 0; f < n; f++) { const y = -22 - (f + 1) * fh; this.sash(c, bx - bw * 0.15, y + fh * 0.26, bw * 0.3, fh * 0.46, tr, seed * 11 + f); for (const s of [-1, 1]) this.box(c, bx + s * bw * 0.38 - 5, y + fh * 0.26, 10, fh * 0.46, tr), this.box(c, bx + s * bw * 0.38 - 3, y + fh * 0.29, 6, fh * 0.4, s < 0 ? '#2f4f68' : '#87b2b8'); this.box(c, bx - bw / 2 - 5, y - 1, bw + 10, 7, tr, 1); for (let i = 0; i < bw / 8; i++) this.box(c, bx - bw / 2 + i * 8, y + 6, 4, 4, Brush.dark(tr, 0.14)); this.shingles(c, bx - bw * 0.26, y + fh * 0.84, bw * 0.52, fh * 0.14, ac, f + seed); if (f) { this.sash(c, dx - 11, y + fh * 0.26, 22, fh * 0.46, tr, seed * 13 + f * 3); this.box(c, L, y + 2, w * 0.5 + (bay < 0 ? 0 : 0), 0, tr); } }
+    this.door(c, dx, Math.min(58, fh * 0.76), ac, tr, seed); this.box(c, L - 1, -22 - fh, w + 2, 5, tr); this.box(c, L - 1, -17 - fh, w + 2, 2, 'rgba(50,24,44,0.3)'); for (const X of [L, -L - 6]) this.box(c, X, -h + 58, 6, h - 80, Brush.lite(tr, 0.1));
+    // the cornice and the roof
+    this.box(c, L - 8, top - 8, w + 16, 11, tr, 2); this.box(c, L - 8, top + 3, w + 16, 3, 'rgba(50,24,44,0.36)'); for (let i = 0; i < w / 16; i++) this.poly(c, [L + 2 + i * 16, top + 3, L + 9 + i * 16, top + 3, L + 6 + i * 16, top + 13], Brush.dark(tr, 0.2)); const y = top - 8, rc = Brush.mix(ac, '#5a3a4a', 0.55);
+    if (roof === 0) { this.poly(c, [L - 10, y, 0, y - 54, -L + 10, y], rc); this.poly(c, [L + 8, y, 0, y - 43, -L - 8, y], Brush.lite(m, 0.1)); for (let i = 0; i < 9; i++) this.line(c, Brush.a(tr, 0.75), 2, 0, y, Math.cos(-i * 0.3927) * w * 0.3, y + Math.sin(-i * 0.3927) * 34); this.dot(c, 0, y - 2, 9, ac); this.line(c, tr, 5, L - 9, y - 1, 0, y - 53, -L + 9, y - 1); }
+    else if (roof === 1) { this.poly(c, [L - 4, y, L + 12, y - 44, -L - 12, y - 44, -L + 4, y], this.g(c, 0, y - 44, 0, y, Brush.lite(rc, 0.12), Brush.dark(rc, 0.2))); this.shingles(c, L + 12, y - 40, w - 24, 38, rc, seed); this.box(c, L + 6, y - 49, w - 12, 6, tr, 1); for (const s of [-0.24, 0.24]) { this.sash(c, s * w - 8, y - 31, 16, 24, tr, seed + 9, { kind: 1 }); } for (let i = 0; i < w / 12; i++) this.box(c, L + 12 + i * (w - 26) / (w / 12), y - 57, 1.6, 9, '#4a3a4a'); }
+    else if (roof === 2) { const X = bx; this.poly(c, [L - 6, y, L + 14, y - 26, -L - 14, y - 26, -L + 6, y], rc); this.siding(c, X - bw * 0.36, y - 40, bw * 0.72, 42, Brush.lite(m, 0.06)); for (const s of [-1, 0, 1]) this.box(c, X + s * bw * 0.22 - 5, y - 32, 10, 22, '#ffdf9c', 2); this.poly(c, [X - bw * 0.46, y - 38, X, y - 104, X + bw * 0.46, y - 38], this.g(c, X - bw * 0.4, 0, X + bw * 0.4, 0, Brush.dark(rc, 0.3), rc, Brush.lite(rc, 0.24))); for (let i = 1; i < 6; i++) this.line(c, 'rgba(40,20,40,0.25)', 1.2, X - bw * 0.46 * i / 6, y - 104 + i * 11, X + bw * 0.46 * i / 6, y - 104 + i * 11); this.line(c, '#e8b84c', 2.4, X, y - 102, X, y - 120); this.dot(c, X, y - 121, 3, '#e8b84c'); }
+    else { this.box(c, L - 2, y - 26, w + 4, 28, Brush.lite(m, 0.06)); this.box(c, L - 8, y - 31, w + 16, 7, tr, 2); this.poly(c, [-34, y - 30, -26, y - 48, 26, y - 48, 34, y - 30], tr); this.text(c, String(1868 + seed % 30), 0, y - 38, 12, ac); for (const X of [L + 4, -L - 4]) { this.box(c, X - 2, y - 40, 4, 10, tr); this.dot(c, X, y - 42, 4, tr); } for (let i = 0; i < w / 22; i++) { this.box(c, L + 6 + i * 22, y - 20, 14, 14, Brush.dark(m, 0.16), 2); } }
+    const ch = -bay * w * 0.3; this.bricks(c, ch - 9, y - (roof === 0 ? 62 : 72), 18, 44, '#b0604a', seed); this.box(c, ch - 12, y - (roof === 0 ? 64 : 75), 24, 5, '#d9c2ac', 1);
+    if (R() < 0.6) this.crack(c, R(-w * 0.3, w * 0.3), -h * R(0.5, 0.8), R(50, 110), seed);
+  },
+  crack(c, x, y, l, seed) { const R = Brush.rng(seed + 71); let a = R(1.1, 2); c.strokeStyle = 'rgba(46,22,42,0.72)'; c.lineCap = 'round'; for (let i = 0; i < l / 12; i++) { c.lineWidth = 2.8 * (1 - i / (l / 12)) + 0.6; c.beginPath(); c.moveTo(x, y); x += Math.cos(a) * 12; y += Math.sin(a) * 12; c.lineTo(x, y); if (R() < 0.3) { c.moveTo(x, y); c.lineTo(x + R(-14, 14), y + R(2, 12)); } c.stroke(); a = clamp(a + R(-0.8, 0.8), 0.6, 2.5); } },
+  // shops and big buildings of stone, brick and iron
+  WORDS: ['BAKERY', 'TAILOR', 'HATS', 'OYSTERS', 'BOOKS', 'CANDY', 'PIANOS', 'BARBER', 'THEATRE', 'TEA & SPICE'],
+  shop(c, w, h, seed) {
+    const R = Brush.rng(seed * 5 + 2), L = -w / 2, brick = seed % 3 !== 1, col = brick ? R.pick(['#b8644c', '#a8584a', '#c9835c', '#8f5a5a']) : R.pick(['#d9c8ae', '#cbb7a4', '#b9b4b0']), tr = '#f4e4c8', n = Math.max(1, Math.round((h - 104) / 74)), fh = (h - 104) / n, sc = R.pick(['#2f6b70', '#8a3a3c', '#3f5a86', '#4f6a44', '#7a4a6a']); if (brick) this.bricks(c, L, -h, w, h, col, seed); else Brush.stones(c, L, -h, w, h, col, seed, { row: 20, moss: 0 });
+    const N = Math.max(2, Math.floor((w - 20) / 44)), kind = seed % 3; for (let f = 0; f < n; f++) for (let i = 0; i < N; i++) this.sash(c, L + 10 + (i + 0.5) * (w - 20) / N - 11, -98 - (f + 1) * fh + fh * 0.2, 22, fh * 0.56, tr, seed * 17 + f * 5 + i, { kind }); for (let f = 1; f < n; f++) this.box(c, L - 2, -98 - f * fh - 1, w + 4, 5, Brush.lite(col, 0.35), 1); for (const X of [L, -L - 9]) for (let y = -h + 10; y < -100; y += 18) this.box(c, X, y, 9 + (((y / 18) | 0) & 1) * 4 * (X < 0 ? 1 : 0), 10, Brush.lite(col, 0.42), 1);
+    // the shop window, its sign and its cloth
+    this.box(c, L, -98, w, 98, sc); this.box(c, L + 6, -66, w * 0.58, 54, this.g(c, 0, -66, 0, -12, '#ffe0a0', '#c98a5c'), 2); for (let i = 0; i < 4; i++) { const x = L + 18 + i * w * 0.14; this.box(c, x, -26, 14, 14, R.pick(['#e2574c', '#5f8fc4', '#e8b84c', '#f4ead8']), 3); this.dot(c, x + 7, -30, 6, R.pick(['#e2574c', '#7fb06a', '#e8b84c', '#f4ead8'])); } this.box(c, L + 6, -14, w * 0.58, 14, Brush.dark(sc, 0.3)); this.box(c, L + 6 + w * 0.29, -66, 3, 54, Brush.lite(sc, 0.2)); this.box(c, -L - w * 0.32, -70, w * 0.22, 70, Brush.dark(sc, 0.35), 1); this.box(c, -L - w * 0.32 + 4, -64, w * 0.22 - 8, 34, '#ffd894', 1); this.dot(c, -L - w * 0.14, -32, 2, '#ffe08a');
+    this.box(c, L - 3, -100, w + 6, 22, Brush.dark(sc, 0.2), 2); this.box(c, L + 1, -97, w - 2, 16, sc, 2); this.text(c, this.WORDS[seed % 10], 0, -88.5, 14, '#ffe7b0', 2); const m = Math.round(w / 15); for (let i = 0; i < m; i++) { c.fillStyle = i & 1 ? '#fff1da' : R.int(0, 0) + 1 ? ['#c9503f', '#3f7f86', '#d9a045'][seed % 3] : ''; const a = L - 2 + i * (w + 4) / m, b = a + (w + 4) / m; c.beginPath(); c.moveTo(a, -78); c.lineTo(b, -78); c.lineTo(b + (b < 0 ? -4 : 4), -60); c.quadraticCurveTo((a + b) / 2, -53, a + (a < 0 ? -4 : 4), -60); c.fill(); } this.box(c, L - 4, -62, w + 8, 1.5, 'rgba(50,20,40,0.2)');
+    // the top
+    this.box(c, L - 7, -h - 8, w + 14, 12, tr, 2); this.box(c, L - 7, -h + 4, w + 14, 3, 'rgba(50,24,44,0.4)'); for (let i = 0; i < w / 13; i++) this.box(c, L + i * 13, -h + 6, 6, 7, Brush.dark(tr, 0.16), 1); const q = seed % 4; if (q === 0) { for (const s of [-1, 1]) this.box(c, s * 13 - 2, -h - 34, 4, 28, '#5a4048'); c.save(); c.translate(0, -h - 34); Brush.boards(c, -20, -34, 40, 36, '#9a6a48', seed, { up: true, row: 8 }); this.poly(c, [-24, -34, 0, -52, 24, -34], '#6a4a50'); this.box(c, -21, -24, 42, 3, '#4a3a4a'); this.box(c, -21, -8, 42, 3, '#4a3a4a'); c.restore(); } else if (q === 1) { this.box(c, L + 12, -h - 40, w - 24, 34, '#f6ead0', 2); this.box(c, L + 15, -h - 37, w - 30, 28, ['#2f6b70', '#a8483c'][seed & 1], 2); this.text(c, ['SODA 5c', 'GOOD SOAP'][seed & 1], 0, -h - 23, 15, '#ffe7b0', 1); for (const s of [-1, 1]) this.box(c, s * w * 0.3, -h - 12, 3, 8, '#4a3a4a'); } else if (q === 2) { this.poly(c, [L * 0.5, -h - 6, L * 0.36, -h - 26, -L * 0.36, -h - 26, -L * 0.5, -h - 6], tr); this.dot(c, 0, -h - 18, 10, '#fffaf0'); this.line(c, '#3a2c3c', 1.6, 0, -h - 24, 0, -h - 18, 5, -h - 16); } else for (const s of [-0.3, 0.3]) { this.bricks(c, s * w - 8, -h - 40, 16, 34, '#a8584a', seed); this.box(c, s * w - 11, -h - 43, 22, 5, '#d9c2ac', 1); }
+    if (R() < 0.5) this.crack(c, R(-w * 0.3, w * 0.3), -h * 0.86, 90, seed);
+  },
+  lampPost(c) { this.box(c, -6, -8, 12, 8, '#3a3446', 2); this.box(c, -2.2, -92, 4.4, 86, this.g(c, -2, 0, 2, 0, '#2a2436', '#6a6280')); this.box(c, -9, -94, 18, 3, '#3a3446', 1); this.poly(c, [-6, -95, -9, -112, 9, -112, 6, -95], '#ffe7a6'); this.poly(c, [-11, -112, 0, -122, 11, -112], '#3a3446'); this.dot(c, 0, -123, 2.4, '#3a3446'); this.line(c, '#3a3446', 2, -8, -94, -9, -112); this.line(c, '#3a3446', 2, 8, -94, 9, -112); },
+  hydrant(c) { this.box(c, -7, -22, 14, 22, this.g(c, -7, 0, 7, 0, '#8a2a2c', '#e2574c', '#b03c38'), 3); this.box(c, -9, -24, 18, 5, '#e8705c', 2); this.dot(c, 0, -26, 5, '#e2574c'); this.dot(c, -8, -14, 4, '#c9443c'); this.dot(c, 8, -14, 4, '#c9443c'); },
+};
+// a slab of the street: a row of stone, the cable slot, what hangs below. w px, 0, 0 is its left top corner
+SFQPart.slab = function (c, w, seed) {
+  const R = Brush.rng(seed + 90), H2 = 250; c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); let y = 0; const e = []; while (y < H2) { y += R(18, 34); e.push(y, R(4, 22) * (y / H2 + 0.3)); } for (let i = 0; i < e.length; i += 2) c.lineTo(w - e[i + 1], e[i]); for (let i = e.length - 2; i >= 0; i -= 2) c.lineTo(e[i + 1] * 0.8 + ((i >> 1) & 1) * 5, e[i] - 6); c.closePath(); c.fillStyle = this.g(c, 0, 0, 0, H2, '#a07c6c', '#7a5458', '#4a3048', '#2c2038'); c.fill(); c.clip();
+  for (let i = 0; i < w / 5; i++) { const X = R(0, w), Y = R(34, H2); c.fillStyle = Brush.a(R.pick(['#e8c0a0', '#3a2238', '#c08a70', '#6a7f86']), R(0.12, 0.4)); c.beginPath(); c.ellipse(X, Y, R(3, 11), R(2, 7), R(0, 3), 0, 6.3); c.fill(); } for (const [Y, q] of [[72, '#c98f74'], [128, '#5a3a4c'], [190, '#8a5f60']]) { c.strokeStyle = Brush.a(q, 0.5); c.lineWidth = 9; c.beginPath(); for (let X = -10; X < w + 20; X += 20) c.lineTo(X, Y + Math.sin(X * 0.03 + seed) * 7); c.stroke(); }
+  const py = 96 + (seed % 3) * 18; this.box(c, -4, py, w + 8, 17, this.g(c, 0, py, 0, py + 17, '#5f8f94', '#a9cdc6', '#3f6a78', '#2c4658')); for (let X = 30; X < w; X += 84) this.box(c, X, py - 3, 10, 23, '#7fb0ae', 2); c.fillStyle = this.g(c, 0, 0, 0, 60, 'rgba(50,22,40,0.65)', 'rgba(50,22,40,0)'); c.fillRect(0, 30, w, 40); for (const s of [0, 1]) { c.fillStyle = this.g(c, s ? w : 0, 0, s ? w - 26 : 26, 0, 'rgba(30,14,34,0.6)', 'rgba(30,14,34,0)'); c.fillRect(s ? w - 26 : 0, 0, 26, H2); } c.restore();
+  Brush.stones(c, 0, 8, w, 24, '#8f8790', seed, { row: 12, moss: 0 }); this.street(c, w, seed);
+};
+// the top of the road: light stones worn by wheels, the kerb, the slot of the cable
+SFQPart.street = function (c, w, seed) { const R = Brush.rng(seed + 14); this.box(c, 0, 0, w, 10, '#b8aca4'); for (let X = 0, i = 0; X < w; i++) { const l = R(9, 15); this.box(c, X, 0.5, Math.min(l - 1, w - X), 8, Brush.mix('#c4b8ae', R() < 0.5 ? '#efdcc4' : '#8a8290', R(0, 0.5)), 2); X += l; } this.box(c, 0, -0.6, w, 2.2, '#f2e2cc'); this.box(c, 0, 9, w, 2.4, 'rgba(50,30,50,0.5)'); };
+Object.assign(SFQPart, {
+  // the hotel from inside, in its own coordinates (0, 0 the left foot, up is negative): walls, floors, stairs
+  inside(c) {
+    const { w, h, n } = SFQ.hotel, WALL = [['#2f5a52', '#3d7065', '#e0bd72'], ['#8a3440', '#a3444c', '#e8b06a'], ['#2f6a78', '#3c7f8a', '#e8d0a0'], ['#cfe2e0', '#e6f1ec', '#6fa0b0'], ['#c9964a', '#dcae60', '#fff0c8'], ['#8a6a94', '#a07fa8', '#f0d8c0']]; this.box(c, -8, -h * n - 4, w + 16, h * n + 6, '#4a2a34');
+    for (let k = 0; k < n; k++) {
+      const y = -k * h, t = y - h, [a, b, d] = WALL[k], R = Brush.rng(k + 5); this.box(c, 8, t, w - 16, h, this.g(c, 0, t, 0, y, Brush.dark(a, 0.3), a, Brush.lite(a, 0.06)));
+      if (k === 3) { for (let j = 0; j < 6; j++) for (let i = 0; i < 36; i++) this.box(c, 9 + i * 15.7, y - 14 - (j + 1) * 15, 14.4, 13.8, Brush.mix(b, R() < 0.16 ? '#7fb4c4' : '#ffffff', R(0, 0.5)), 1); this.box(c, 8, y - 108, w - 16, 5, d); }
+      else { for (let i = 0; i < 28; i++) { this.box(c, 10 + i * 20.3, t + 8, 10, h - 40, Brush.a(b, 0.75)); for (let j = 0; j < 4; j++) { const X = 15 + i * 20.3, Y = t + 18 + j * 18 + (i & 1) * 9; c.fillStyle = Brush.a(d, 0.34); c.beginPath(); c.moveTo(X, Y - 5); c.lineTo(X + 3, Y); c.lineTo(X, Y + 5); c.lineTo(X - 3, Y); c.fill(); } } const wood = Brush.mix(a, '#5a3028', 0.62); this.box(c, 8, y - 34, w - 16, 34, wood); this.box(c, 8, y - 36, w - 16, 4, Brush.lite(wood, 0.3)); for (let i = 0; i < 19; i++) { this.box(c, 13 + i * 30, y - 28, 22, 20, Brush.dark(wood, 0.2), 1); this.box(c, 14 + i * 30, y - 27, 20, 18, Brush.lite(wood, 0.1), 1); } }
+      this.box(c, 8, t, w - 16, 7, Brush.lite(d, 0.3)); this.box(c, 8, t + 7, w - 16, 3, 'rgba(30,14,30,0.3)');
     }
-  }
-  if (st.deco === 'ferry') quakePaintTower(g, 712);
-  if (st.deco === 'nob') {   // a big old mansion high on the hill
-    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(560, 92, 70, 26); g.fillRect(586, 74, 18, 20);
-    g.fillStyle = 'rgba(70,60,110,0.3)'; g.beginPath(); g.moveTo(556, 93); g.lineTo(595, 78); g.lineTo(634, 93); g.closePath(); g.fill();
-  }
-  for (const hs of st.houses) quakePaintHouse(g, hs);
-  // the stone wall under the upper street, with ivy
-  // (rich props) dressed sandstone blocks: each one bevelled, speckled, now and then chipped or cracked, in a dark mortar
-  g.fillStyle = '#b39a74'; g.fillRect(0, bb, W, lo - bb);
-  for (let y = bb, row = 0; y < lo; y += 20, row++) {
-    for (let x = (row % 2) * 24 - 48; x < W; x += 48) {
-      const hh = hash(x + 97, y + st.roomIdx * 31), col = ['#dcc7a2', '#d6bf98', '#e2cfab', '#d9c29c'][hh % 4];
-      paStone(g, x + 1, y + 1, 46, 18, col, hh, { r: 1.5, lw: 1, edge: 0.32 });
+    const W0 = (x, y, w2, h2) => { this.box(c, x - 5, y - 5, w2 + 10, h2 + 10, '#f4e4c8', 1); this.box(c, x, y, w2, h2, this.g(c, 0, y, 0, y + h2, '#6fb4bc', '#ffd9a8')); this.poly(c, [x, y + h2, x, y + h2 * 0.72, x + w2 * 0.3, y + h2 * 0.6, x + w2 * 0.6, y + h2 * 0.75, x + w2, y + h2 * 0.62, x + w2, y + h2], '#c98a86'); this.box(c, x + w2 / 2 - 1, y, 2, h2, '#f4e4c8'); this.box(c, x, y + h2 * 0.45, w2, 2, '#f4e4c8'); this.box(c, x - 8, y + h2 + 4, w2 + 16, 5, '#fff4de', 1); };
+    const curt = (x, y, w2, h2, col) => { for (const s of [0, 1]) { c.fillStyle = this.g(c, x + s * w2, 0, x + w2 / 2, 0, Brush.dark(col, 0.2), col); c.beginPath(); c.moveTo(x + s * w2, y); c.quadraticCurveTo(x + w2 / 2, y + h2 * 0.2, x + (s ? w2 * 0.86 : w2 * 0.14), y + h2 * 0.7); c.lineTo(x + (s ? w2 * 0.92 : w2 * 0.08), y + h2); c.lineTo(x + s * w2 + (s ? 5 : -5), y + h2); c.lineTo(x + s * w2 + (s ? 5 : -5), y); c.fill(); } this.box(c, x - 8, y - 5, w2 + 16, 8, '#e0b25c', 3); };
+    const frame = (x, y, w2, h2, col, q) => { this.box(c, x - 4, y - 4, w2 + 8, h2 + 8, '#e0b25c', 2); this.box(c, x, y, w2, h2, col); if (q === 0) { this.dot(c, x + w2 / 2, y + h2 * 0.42, w2 * 0.2, '#f0c8a0'); this.poly(c, [x + w2 * 0.1, y + h2, x + w2 * 0.5, y + h2 * 0.55, x + w2 * 0.9, y + h2], '#3a2c40'); this.box(c, x + w2 * 0.3, y + h2 * 0.18, w2 * 0.4, h2 * 0.12, '#3a2c40', 1); } else { this.poly(c, [x, y + h2, x + w2 * 0.35, y + h2 * 0.4, x + w2 * 0.6, y + h2 * 0.7, x + w2, y + h2 * 0.35, x + w2, y + h2], '#4f7a6a'); this.dot(c, x + w2 * 0.72, y + h2 * 0.28, w2 * 0.09, '#ffe7a6'); } };
+    const door = (x, y, num, col) => { this.box(c, x - 5, y - 82, 44, 82, '#e8cfa4', 1); this.box(c, x, y - 77, 34, 77, Brush.dark(col, 0.24)); this.box(c, x + 2, y - 75, 30, 74, col, 1); for (const [a, b] of [[-70, 24], [-40, 30]]) for (const s of [0, 1]) this.box(c, x + 5 + s * 13, y + a, 10, b, Brush.dark(col, 0.18), 1); this.dot(c, x + 28, y - 36, 2.2, '#ffe08a'); this.box(c, x + 10, y - 62, 14, 9, '#ffe7b0', 1); this.text(c, num, x + 17, y - 57, 8, '#4a2a34'); };
+    const palm = (x, y, s = 1) => { this.poly(c, [x - 12 * s, y - 22 * s, x + 12 * s, y - 22 * s, x + 8 * s, y, x - 8 * s, y], '#c9703f'); this.box(c, x - 14 * s, y - 25 * s, 28 * s, 6 * s, '#e08c54', 2); for (let i = 0; i < 9; i++) Brush.frond(c, x, y - 24 * s, 44 * s, -2.7 + i * 0.29, i & 1 ? '#4f8a54' : '#6fa860', i); };
+    // 0: the lobby
+    let y = 0; for (const x of [22, 196, 372, 550]) { this.box(c, x - 9, y - 104, 18, 104, this.g(c, x - 9, 0, x + 9, 0, '#c9b49c', '#fff6e4', '#d9c4ac')); this.box(c, x - 13, y - 106, 26, 7, '#e0b25c', 1); this.box(c, x - 12, y - 8, 24, 8, '#d9c4ac', 1); } this.box(c, 226, y - 46, 118, 46, '#6b3a34', 2); this.box(c, 220, y - 50, 130, 7, '#e8cfa4', 2); for (let i = 0; i < 5; i++) this.box(c, 232 + i * 22, y - 38, 18, 32, '#854a40', 1); this.box(c, 236, y - 100, 98, 40, '#5a3230', 1); for (let i = 0; i < 24; i++) { const X = 240 + (i % 8) * 11.6, Y = y - 97 + Math.floor(i / 8) * 12; this.box(c, X, Y, 10, 10, '#3a2028'); if (i % 3) this.dot(c, X + 5, Y + 5, 1.8, '#ffd76a'); } this.dot(c, 256, y - 54, 5, '#ffd76a'); this.box(c, 300, y - 62, 22, 12, '#f4ead8', 1); palm(410, y); frame(52, y - 88, 30, 38, '#c9a088', 0); frame(96, y - 84, 44, 28, '#9cc4c0', 1); this.dot(c, 470, y - 74, 17, '#e0b25c'); this.dot(c, 470, y - 74, 14, '#fffaf0'); this.line(c, '#3a2438', 2, 470, y - 74, 472, y - 85); this.line(c, '#3a2438', 1.6, 470, y - 74, 479, y - 71); this.box(c, 10, y - 5, w - 20, 5, '#e6d6c0');
+    // 1: rooms
+    y = -h; door(98, y, '11', '#5a3a4c'); door(222, y, '12', '#5a3a4c'); door(290, y, '13', '#5a3a4c'); frame(150, y - 84, 28, 36, '#8fb4b0', 0); W0(400, y - 92, 46, 58); W0(500, y - 92, 46, 58); frame(48, y - 80, 30, 24, '#c9b088', 1);
+    // 2: the broken landing
+    y = -2 * h; W0(28, y - 96, 60, 66); curt(26, y - 100, 64, 74, '#c9503f'); W0(130, y - 96, 60, 66); curt(128, y - 100, 64, 74, '#c9503f'); frame(318, y - 88, 36, 46, '#c9a088', 0); frame(372, y - 82, 46, 30, '#e8c08a', 1); frame(434, y - 88, 34, 44, '#8fa4b4', 0); this.box(c, 240, y - 92, 24, 92, '#6b3a34', 2); this.dot(c, 252, y - 76, 9, '#fffaf0'); this.box(c, 245, y - 60, 14, 44, '#3a2028', 2); this.dot(c, 252, y - 28, 5, '#ffd76a'); palm(548, y, 0.9);
+    // 3: the baths
+    y = -3 * h; for (const x of [40, 110]) { this.box(c, x, y - 98, 40, 46, '#7fb4c4', 4); this.box(c, x + 3, y - 95, 34, 40, this.g(c, x, y - 95, x + 34, y - 55, '#eafaf8', '#9ccdd4', '#d9f0ec'), 3); this.box(c, x - 4, y - 44, 48, 12, '#ffffff', 4); this.box(c, x + 14, y - 32, 12, 32, '#e4eeea'); this.line(c, '#c9a05c', 3, x + 20, y - 44, x + 20, y - 52, x + 26, y - 52); } for (let i = 0; i < 4; i++) { this.box(c, 184 + i * 17, y - 76, 14, 34, ['#e88a7c', '#ffffff', '#7fb4c4', '#ffd98a'][i], 2); } this.box(c, 180, y - 79, 72, 4, '#c9a05c', 2); this.line(c, '#c9a05c', 4, 300, y, 300, y - 92, 330, y - 92); W0(400, y - 92, 46, 58); W0(500, y - 92, 46, 58);
+    // 4: the music room
+    y = -4 * h; for (const x of [300, 420, 520]) { this.box(c, x, y - 100, 44, 70, '#fff0c8', 18); this.box(c, x + 4, y - 96, 36, 62, this.g(c, x, y - 96, x + 36, y - 34, '#fff6dc', '#dcae7c', '#ffe9c0'), 15); } curt(366, y - 102, 38, 84, '#a8483c'); curt(474, y - 102, 38, 84, '#a8483c'); W0(30, y - 96, 56, 66); W0(130, y - 96, 56, 66); curt(26, y - 100, 64, 74, '#a8483c'); curt(126, y - 100, 64, 74, '#a8483c');
+    // 5: under the roof
+    y = -5 * h; frame(40, y - 88, 34, 44, '#e8c0a0', 0); door(94, y, '51', '#6a4a72'); W0(150, y - 90, 50, 56); curt(146, y - 94, 58, 64, '#e8b0a0'); frame(230, y - 80, 48, 30, '#9cc4c0', 1); door(300, y, '52', '#6a4a72'); W0(400, y - 92, 46, 58); W0(500, y - 92, 46, 58);
+    for (const [x, y2, l, s] of [[330, -70, 60, 1], [90, -h - 60, 50, 2], [210, -3 * h - 60, 60, 3], [440, -4 * h - 80, 60, 4], [60, -5 * h - 70, 70, 5]]) this.crack(c, x, y2 - 30, l, s);
+  },
+  // floors and stairs (in front of the walls)
+  floorsArt(c) {
+    const { w, h, n } = SFQ.hotel, COL = ['#d9c2a4', '#b8804c', '#a8703f', '#c9dcd8', '#c98f54', '#a8703f'];
+    for (let k = 0; k < n; k++) { // the stairs, with a red runner
+      const s = k % 2 ? [40, 230] : [540, 350], y = -k * h, N = 11, R = k === 3 ? '#4f86a8' : '#a83440'; c.fillStyle = Brush.dark(COL[k], 0.35); c.beginPath(); c.moveTo(s[0], y + 1); c.lineTo(s[1], y - h + 1); c.lineTo(s[1], y - h + 16); c.lineTo(s[0] + (s[1] - s[0]) * 0.1, y + 1); c.fill();
+      for (let i = 0; i < N; i++) { const x0 = s[0] + (s[1] - s[0]) * i / N, x1 = s[0] + (s[1] - s[0]) * (i + 1) / N, Y = y - h * (i + 0.9) / N; const a = Math.min(x0, x1); this.box(c, a, Y, Math.abs(x1 - x0) + 1, h / N + 3, Brush.dark(COL[k], 0.12)); this.box(c, a - 1, Y - 1, Math.abs(x1 - x0) + 3, 4, R, 1); this.box(c, a - 1, Y - 1, Math.abs(x1 - x0) + 3, 1.4, Brush.lite(R, 0.4)); }
+      const dx = s[1] > s[0] ? 1 : -1; for (let i = 0; i <= N; i += 1) { const x = s[0] + (s[1] - s[0]) * (i + 0.3) / N, Y = y - h * (i + 0.5) / N; if (i < N) this.box(c, x - 1, Y - 32, 2, 32, 'rgba(244,228,200,0.6)'); } c.strokeStyle = '#6b3a34'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(s[0] - dx * 2, y - 38); c.lineTo(s[1], y - h - 34); c.stroke(); this.box(c, s[0] - dx * 4 - 4, y - 44, 8, 44, '#6b3a34', 2); this.dot(c, s[0] - dx * 4, y - 47, 6, '#e0b25c');
     }
-  }
-  gr = g.createLinearGradient(0, bb, 0, bb + 28);
-  gr.addColorStop(0, 'rgba(40,30,60,0.35)'); gr.addColorStop(1, 'rgba(40,30,60,0)');
-  g.fillStyle = gr; g.fillRect(0, bb, W, 28);
-  for (let i = 0; i < 5; i++) {
-    const ix = 60 + i * 190 + R() * 60;
-    // (rich props) ivy: each clump a dark under-leaf, the leaf, a lit top-left and a vein, with a trailing stem
-    const ivy = [], base = i % 2 ? '#6fbf73' : '#5aa862';
-    for (let j = 0; j < 6; j++) ivy.push([ix + (R() - 0.5) * 26, bb + 6 + j * 7 + R() * 4, 6 + R() * 3]);
-    g.strokeStyle = '#3f7a45'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(ivy[0][0], bb); for (const [lx, ly] of ivy) g.lineTo(lx, ly); g.stroke();
-    for (const [lx, ly, lr] of ivy) {
-      g.fillStyle = paDk(base, 0.3); g.beginPath(); g.arc(lx + 1, ly + 1.2, lr, 0, Math.PI * 2); g.fill();
-      g.fillStyle = base; g.beginPath(); g.arc(lx, ly, lr, 0, Math.PI * 2); g.fill();
-      g.fillStyle = paLt(base, 0.3); g.beginPath(); g.arc(lx - lr * 0.3, ly - lr * 0.35, lr * 0.45, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = paDk(base, 0.25); g.lineWidth = 0.8; g.beginPath(); g.moveTo(lx - lr * 0.5, ly + lr * 0.4); g.lineTo(lx + lr * 0.4, ly - lr * 0.4); g.stroke();
-      g.strokeStyle = paDk(base, 0.45); g.lineWidth = 0.9; g.beginPath(); g.arc(lx, ly, lr, 0.2, Math.PI * 0.9); g.stroke();
+    const slab = (x0, x1, k, l, r) => { const y = -k * h, R = Brush.rng(k + 3); this.box(c, x0, y, x1 - x0, 13, Brush.dark(COL[k], 0.45)); if (k === 3) for (let x = x0, i = 0; x < x1; x += 14, i++) this.box(c, x, y, Math.min(13, x1 - x), 6, i & 1 ? '#f4fbf8' : '#7fb0c0'); else Brush.boards(c, x0, y - 0.5, x1 - x0, 6, COL[k], k + 2, { row: 6 }); this.box(c, x0, y - 1, x1 - x0, 2, Brush.lite(COL[k], 0.45)); this.box(c, x0, y + 6, x1 - x0, 1.5, 'rgba(30,14,30,0.4)'); if (k && k !== 3) { this.box(c, x0 + (l ? 8 : 20), y - 3, x1 - x0 - (l ? 8 : 20) - (r ? 8 : 20), 3, k === 1 ? '#c9404a' : k === 2 ? '#c9503f' : '#4f7aa0', 1); }
+      for (const [on, x, s] of [[l, x0, -1], [r, x1, 1]]) if (on) for (let i = 0; i < 5; i++) { const Y = y + 1 + i * 2.6, q = R(5, 20); this.poly(c, [x, Y, x + s * q, Y + 1, x, Y + 3], i & 1 ? '#8a5638' : '#c98f5c'); } };
+    slab(8, w - 8, 0); slab(8, 350, 1, 0, 1); slab(230, 300, 2, 1, 1); slab(490, w - 8, 2, 1, 0); slab(8, 350, 3, 0, 1); slab(230, w - 8, 4, 1, 0); slab(8, 350, 5, 0, 1); this.box(c, 8, 10, w - 16, 16, '#6a5a64');
+    for (const x of [-10, w - 2]) { this.bricks(c, x, -h * n, 12, h * n - (x < 0 ? 88 : 0), '#b8644c', 4); } this.box(c, -14, -92, 30, 8, '#f4e4c8', 1);
+  },
+  // the hotel's front
+  front(c) {
+    const { w, h, n } = SFQ.hotel, B = '#bb6a50', tr = '#f6e6cc'; this.bricks(c, -10, -h * n, w + 20, h * n, B, 12); for (const x of [-12, w - 6]) for (let y = -h * n + 4, i = 0; y < -100; y += 20, i++) this.box(c, x + (x > 0 && i & 1 ? -5 : 0), y, 18 + (i & 1) * 5, 15, Brush.mix(tr, '#c9b098', (i % 3) * 0.2), 1);
+    for (let k = 1; k < n; k++) { const y = -k * h; this.box(c, -12, y - 6, w + 24, 8, tr, 1); this.box(c, -12, y + 2, w + 24, 3, 'rgba(60,24,40,0.4)'); for (let i = 0; i < 7; i++) { const x = 28 + i * 79; this.sash(c, x, y - 82, 34, 56, tr, 60 + k * 9 + i, { kind: k === 5 ? 1 : 0 }); if (k === 2 || k === 4) { c.save(); c.translate(x - 6, y - 92); for (let j = 0; j < 5; j++) { c.fillStyle = j & 1 ? '#fff1da' : '#2f6b70'; c.beginPath(); c.moveTo(j * 9.2, 0); c.lineTo(j * 9.2 + 9.2, 0); c.lineTo(j * 9.2 + 9.2, 16); c.quadraticCurveTo(j * 9.2 + 4.6, 22, j * 9.2, 16); c.fill(); } c.restore(); } if (k === 3) { this.box(c, x - 9, y - 26, 52, 4, '#4a3a4a'); for (let j = 0; j < 9; j++) this.box(c, x - 8 + j * 6, y - 44, 1.8, 20, '#4a3a4a'); this.box(c, x - 9, y - 46, 52, 3, '#4a3a4a'); } } }
+    this.box(c, -12, -104, w + 24, 104, '#cdb79e'); Brush.stones(c, -12, -104, w + 24, 104, '#d9c4aa', 8, { row: 20, moss: 0 }); this.box(c, -16, -112, w + 32, 11, tr, 2); this.box(c, 2, -86, 52, 86, '#3a2230', 2); this.poly(c, [-8, -86, 28, -104, 64, -86], '#2f6b70'); for (let i = 0; i < 5; i++) { const x = 100 + i * 94; this.box(c, x, -84, 62, 62, tr, 2); this.box(c, x + 4, -80, 54, 54, this.g(c, 0, -80, 0, -26, '#ffe0a0', '#d9935c')); this.box(c, x + 30, -80, 2, 54, tr); this.poly(c, [x + 8, -26, x + 20, -48, x + 32, -26], '#6b9a55'); this.dot(c, x + 44, -38, 8, '#c9503f'); this.box(c, x, -22, 62, 5, '#c9b098'); }
+    this.box(c, w - 84, -h * 5.1, 44, h * 2.8, '#2f4f58', 5); this.box(c, w - 80, -h * 5.1 + 4, 36, h * 2.8 - 8, '#3f6f78', 4); 'GRAND'.split('').forEach((q, i) => this.text(c, q, w - 62, -h * 5.1 + 34 + i * 60, 38, '#ffe7b0')); this.crack(c, 130, -h * 5.4, 260, 3); this.crack(c, 420, -h * 3.2, 220, 8); this.crack(c, 240, -h * 2, 160, 5);
+  },
+  // on top: the edge, a water tank, letters, chimneys (y 0 is the roof)
+  roofArt(c) {
+    const w = SFQ.hotel.w, tr = '#f6e6cc'; for (let i = 0; i < 5; i++) { const x = 196 + i * 46; this.box(c, x - 1, -58, 2, 58, '#4a3a4a'); this.box(c, x + 18, -58, 2, 58, '#4a3a4a'); this.line(c, '#4a3a4a', 1.6, x, -40, x + 18, -4); } this.box(c, 188, -62, 240, 4, '#4a3a4a'); 'HOTEL'.split('').forEach((q, i) => { this.text(c, q, 208 + i * 46, -84, 46, '#7a2a34'); this.text(c, q, 206 + i * 46, -86, 46, '#ffd98a'); });
+    for (const s of [0, 34]) this.box(c, 470 + s, -40, 5, 40, '#5a4048'); this.line(c, '#5a4048', 3, 472, -4, 506, -38); Brush.boards(c, 462, -96, 54, 58, '#9a6a48', 4, { up: true, row: 8 }); this.poly(c, [456, -96, 489, -122, 522, -96], '#6a4a50'); for (const y of [-84, -54]) this.box(c, 460, y, 58, 4, '#4a3a4a'); for (const x of [46, 100]) { this.bricks(c, x, -62, 26, 62, '#a8584a', x); this.box(c, x - 4, -67, 34, 7, tr, 1); this.box(c, x + 4, -76, 8, 10, '#c9703f', 1); this.box(c, x + 15, -76, 8, 10, '#c9703f', 1); }
+    Brush.boards(c, 0, -1, w, 8, '#8f7f78', 6, { row: 8 }); this.box(c, -16, 4, w + 32, 14, tr, 2); this.box(c, -16, 18, w + 32, 4, 'rgba(60,24,40,0.45)'); for (let i = 0; i < 30; i++) this.box(c, -10 + i * 20.3, 18, 8, 11, '#e0c8a8', 1); this.box(c, 0, -2, w, 2.4, '#e8dccb');
+  },
+  piano(c) { this.box(c, -40, -44, 80, 37, this.g(c, 0, -44, 0, -7, '#5a2f2c', '#3a1c22'), 4); this.box(c, -42, -46, 84, 6, '#7a4238', 2); this.box(c, -36, -25, 72, 7, '#fffaf0', 1); for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) this.box(c, -34 + i * 4.2, -25, 2, 4, '#1c1420'); this.box(c, -40, -18, 80, 4, '#6a3630', 1); this.box(c, -22, -40, 44, 12, '#f4e8d0', 1); for (let i = 0; i < 3; i++) this.line(c, '#6a5a64', 0.8, -20, -37 + i * 3, 20, -37 + i * 3); for (const x of [-32, 32]) { this.box(c, x - 4, -15, 8, 9, '#3a1c22'); this.dot(c, x, -4, 4.4, '#c9a05c'); this.dot(c, x, -4, 1.8, '#5a3a3c'); } for (const x of [-34, 28]) { this.box(c, x, -52, 3, 7, '#f4ead8'); this.dot(c, x + 1.5, -54, 2, '#ffd76a'); } },
+  tub(c) { this.poly(c, [-32, -30, 32, -30, 26, -9, -24, -9], '#f6fbf8'); c.fillStyle = this.g(c, 0, -30, 0, -8, '#ffffff', '#b9d4d4'); c.beginPath(); c.moveTo(-34, -30); c.quadraticCurveTo(-32, -7, -12, -7); c.lineTo(14, -7); c.quadraticCurveTo(32, -7, 34, -30); c.fill(); this.box(c, -37, -33, 74, 6, '#ffffff', 3); for (let i = 0; i < 11; i++) this.dot(c, -27 + i * 5.4, -35 - (i * 7) % 5, 5 + (i * 3) % 3, i & 1 ? '#ffffff' : '#dff2f4'); this.box(c, 26, -44, 4, 14, '#c9a05c'); this.box(c, 18, -46, 12, 4, '#c9a05c', 2); this.dot(c, -8, -44, 6, '#ffd34c'); this.dot(c, -3, -49, 4, '#ffd34c'); this.poly(c, [0, -49, 5, -48, 0, -47], '#f08a3c'); for (const x of [-20, 20]) this.dot(c, x, -4, 4.2, '#c9a05c'); },
+  cart(c) { this.box(c, -23, -38, 46, 4, '#e0b25c', 2); this.box(c, -23, -18, 46, 4, '#e0b25c', 2); for (const x of [-22, 19]) this.box(c, x, -42, 3, 36, '#c9954c'); this.box(c, -18, -30, 36, 12, '#fffaf0', 2); this.box(c, -14, -36, 14, 6, '#e88a7c', 1); this.dot(c, 10, -23, 5, '#c9d4d4'); c.fillStyle = '#dfe8ea'; c.beginPath(); c.arc(8, -39, 11, 3.1416, 0); c.fill(); this.dot(c, 8, -51, 2, '#c9a05c'); this.box(c, -17, -48, 6, 10, '#8fb4a8', 2); for (const x of [-16, 16]) { this.dot(c, x, -5, 5, '#4a3a4a'); this.dot(c, x, -5, 2, '#e0b25c'); } },
+  bed(c) { this.box(c, -44, -52, 6, 48, '#c9954c', 2); this.box(c, 38, -40, 6, 36, '#c9954c', 2); this.dot(c, -41, -54, 5, '#ffd98a'); this.dot(c, 41, -42, 4.4, '#ffd98a'); for (let i = 1; i < 4; i++) this.box(c, -41, -48 + i * 9, 9, 2.4, '#e0b25c'); this.box(c, -40, -26, 80, 15, '#f4e8dc', 4); this.box(c, -22, -29, 62, 18, this.g(c, 0, -29, 0, -11, '#7fa4c4', '#4f6f98'), 4); for (let i = 0; i < 4; i++) this.poly(c, [-16 + i * 15, -20, -10 + i * 15, -27, -4 + i * 15, -20, -10 + i * 15, -13], ['#ffe08a', '#f4b0a0'][i & 1]); this.box(c, -38, -35, 20, 11, '#ffffff', 5); this.box(c, -40, -11, 80, 4, '#a8743c'); for (const x of [-36, 36]) this.dot(c, x, -4, 4.2, '#5a4048'); },
+  robe(c) { this.box(c, -25, -92, 50, 90, this.g(c, -25, 0, 25, 0, '#5a2c28', '#8f4f38', '#a8633f'), 3); this.box(c, -29, -96, 58, 7, '#b87848', 2); this.poly(c, [-22, -96, 0, -108, 22, -96], '#9a5a3c'); for (const s of [0, 1]) { this.box(c, -21 + s * 21.5, -85, 19.5, 72, '#7a4032', 2); this.box(c, -18 + s * 21.5, -81, 13.5, 40, s ? this.g(c, 4, -81, 18, -41, '#e0f0ee', '#8fb8bc') : '#935242', 5); this.box(c, -18 + s * 21.5, -36, 13.5, 19, '#935242', 2); } this.dot(c, -3, -46, 1.8, '#ffe08a'); this.dot(c, 3, -46, 1.8, '#ffe08a'); this.box(c, -25, -10, 50, 6, '#5a2c28', 1); for (const x of [-20, 20]) this.dot(c, x, -2, 3.4, '#3a1c22'); },
+  chand(c) { this.line(c, '#c9954c', 2, 0, 0, 0, 22); this.dot(c, 0, 24, 5, '#e0b25c'); for (const s of [-1, 1]) for (const [x, y] of [[10, 30], [21, 27]]) { c.strokeStyle = '#e0b25c'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 26); c.quadraticCurveTo(s * x * 0.6, 40, s * x, y); c.stroke(); this.box(c, s * x - 2, y - 7, 4, 7, '#fffaf0', 1); this.dot(c, s * x, y - 10, 3, '#fff0b0'); } for (let i = -4; i < 5; i++) { this.dot(c, i * 5, 36 - Math.abs(i) * 1.3, 1.7, '#dff4f4'); } this.dot(c, 0, 42, 2.6, '#dff4f4'); },
+});
+Object.assign(SFQPart, {
+  // the cable car, wheels on y 0, its roof at -82; windows are open so that people can sit in them
+  car(c) {
+    const m = '#8f2f38', cr = '#f6e6c8', gd = '#e8b84c'; this.box(c, -128, -16, 256, 10, '#3a2c3c', 3); for (const x of [-140, 128]) this.box(c, x, -20, 13, 5, gd, 2); this.box(c, -134, -36, 268, 21, this.g(c, 0, -36, 0, -15, '#b8424a', m, '#6a1f2c'), 4); this.box(c, -134, -34, 268, 2, gd); this.box(c, -134, -19, 268, 2, gd); this.text(c, 'POWELL & BAY ST.', 0, -26, 11.5, '#ffe7a6', 2.4);
+    this.box(c, -76, -72, 152, 37, '#5a3a40', 2); for (let i = 0; i < 4; i++) { this.box(c, -73 + i * 37, -70, 34, 33, this.g(c, 0, -70, 0, -37, '#6a4a4c', '#8f6050'), 3); this.box(c, -73 + i * 37, -48, 34, 11, '#a8703f'); } this.box(c, -78, -74, 4, 40, cr); for (let i = 0; i < 5; i++) this.box(c, -76 + i * 37, -72, 4, 37, cr, 1); for (const s of [-1, 1]) { for (const x of [90, 126]) this.box(c, s * x - 2, -72, 4, 38, gd, 1); this.box(c, s * 108 - 18, -47, 36, 5, '#a8703f', 2); this.box(c, s * 108 - 18, -58, 36, 3, '#a8703f', 1); this.box(c, s * 108 - 22, -20, 44, 5, '#5a3a40'); }
+    this.box(c, -148, -80, 296, 8, m, 4); this.poly(c, [-146, -80, -130, -82, 130, -82, 146, -80], '#c9505a'); this.box(c, -150, -82.5, 300, 5, this.g(c, 0, -83, 0, -77, '#fff4dc', '#d9bfa0'), 2.5); for (let i = 0; i < 24; i++) this.box(c, -142 + i * 12.2, -74, 6, 4, gd, 1); for (const s of [-1, 1]) { this.box(c, s * 146 - 6, -72, 12, 12, gd, 3); this.dot(c, s * 146, -66, 4.4, '#fff6cf'); } this.box(c, -26, -76.5, 52, 11, '#2f4f58', 2); this.text(c, 'FERRY', 0, -70.6, 9, '#ffe7a6', 1);
+  },
+  wheel(c) { this.dot(c, 0, 0, 13, '#3a2c3c'); this.dot(c, 0, 0, 10.5, '#8a7c8a'); this.dot(c, 0, 0, 8.6, '#4a3a4a'); for (let i = 0; i < 6; i++) this.line(c, '#a89aa0', 2, 0, 0, Math.cos(i * 1.047) * 9, Math.sin(i * 1.047) * 9); this.dot(c, 0, 0, 3.4, '#e8b84c'); },
+  hay(c) { Brush.boards(c, -58, -30, 116, 20, '#a8703f', 4, { row: 7 }); for (const x of [-60, 56]) this.box(c, x, -36, 5, 28, '#7a4a30', 1); const R = Brush.rng(5); for (let i = 0; i < 170; i++) { const u = R(-1, 1), x = u * 54, y = -30 - (1 - u * u) * R(0, 26); this.line(c, R.pick(['#e8bf58', '#f6d987', '#c9983c', '#fff0b0']), 1.8, x, y, x + R(-11, 11), y + R(-7, 5)); } this.box(c, -66, -14, 9, 4, '#5a3a40', 1); this.box(c, 58, -14, 40, 3, '#5a3a40', 1); },
+  // people, about 40 px tall; pose 0 falling (arms up), 1 sitting in a window (head and shoulders), 2 standing and waving
+  folk(c, kind, pose) {
+    const K = { lady: ['#5f8fb0', '#f0c8a4', '#6b4426', '#e2574c'], cook: ['#fffaf0', '#d9a07c', '#3a2c3c', '#ffffff'], cop: ['#34507a', '#f0c8a4', '#8a5a30', '#34507a'], kid: ['#e8a23c', '#c98a62', '#2c2230', '#5f9a68'], granny: ['#9a6a9c', '#f6d8bc', '#e4e0ea', '#5a3a6a'], baker: ['#c9604c', '#8f5c3d', '#2c2230', '#fff1da'], goat: ['#f4eee4', '#e4d8c8', '#c9b8a8', '#8a7a6a'], cat: ['#e89a4c', '#f4b46c', '#c9743c', '#fff1da'] }[kind], [cl, sk, hair, ex] = K, small = kind === 'kid' ? 0.82 : 1; c.save(); c.scale(small, small); c.lineCap = 'round'; const eye = (x, y) => { this.dot(c, x, y, 1.5, '#2a2030'); };
+    if (kind === 'goat' || kind === 'cat') {
+      const g = kind === 'goat'; if (pose === 1) c.translate(0, 10); if (pose !== 1) { for (const [x, a] of [[-10, -0.5], [-5, -0.15], [6, 0.15], [11, 0.5]]) this.line(c, Brush.dark(cl, 0.2), g ? 4 : 5, x, -12, x + a * 16, g ? 2 : 0); if (!g) { c.strokeStyle = hair; c.lineWidth = 5; c.beginPath(); c.moveTo(-13, -16); c.quadraticCurveTo(-26, -20, -22, -34); c.stroke(); } c.fillStyle = this.g(c, 0, -30, 0, -6, Brush.lite(cl, 0.3), Brush.dark(cl, 0.14)); c.beginPath(); c.ellipse(0, -17, 16, 9.5, 0, 0, 6.3); c.fill(); if (!g) for (let i = -1; i < 2; i++) this.line(c, hair, 2.6, i * 7 - 3, -25, i * 7 - 2, -19); }
+      const hx = pose === 1 ? 0 : 13, hy = pose === 1 ? -22 : -29; if (g) { for (const s of [-1, 1]) { c.strokeStyle = '#b8a48c'; c.lineWidth = 3; c.beginPath(); c.moveTo(hx + s * 3, hy - 6); c.quadraticCurveTo(hx + s * 9, hy - 14, hx + s * 5, hy - 18); c.stroke(); this.poly(c, [hx + s * 6, hy - 4, hx + s * 15, hy - 1, hx + s * 6, hy + 2], sk); } this.dot(c, hx, hy, 8, cl); c.fillStyle = sk; c.beginPath(); c.ellipse(hx + 2, hy + 4, 6, 5, 0, 0, 6.3); c.fill(); this.poly(c, [hx - 1, hy + 8, hx + 2, hy + 16, hx + 5, hy + 8], cl); } else { for (const s of [-1, 1]) this.poly(c, [hx + s * 2, hy - 6, hx + s * 8, hy - 15, hx + s * 9, hy - 3], cl); this.dot(c, hx, hy, 9, cl); c.fillStyle = ex; c.beginPath(); c.ellipse(hx, hy + 4, 5, 3.6, 0, 0, 6.3); c.fill(); this.dot(c, hx, hy + 2, 1.4, '#c9554c'); for (const s of [-1, 1]) this.line(c, 'rgba(255,255,255,0.8)', 0.8, hx + s * 4, hy + 3, hx + s * 13, hy + 2); } eye(hx - 3, hy - 1); eye(hx + 4, hy - 1); c.restore(); return;
     }
-  }
-  for (const sh of st.shops) quakePaintShop(g, sh);
-  // the streets: cobbles on top, earth below; the cable car rails on cable streets
-  const rails = st.bridges.some(b => b.kind === 'car');
-  for (const [y0, y1, ln] of [[up, bb, 0], [lo, H, 1]]) {
-    // (rich props) earth under the street: strata, buried shaded stones, root threads and specks, darker toward the foot
-    paDirt(g, 0, y0 + 12, W, y1 - y0 - 12, ln ? '#9c6e48' : '#b0825a', 900 + ln * 50 + st.roomIdx * 7, { pebbles: ['#a49fb9', '#8e88a8', '#c2b6a1', '#b58a64'], rootCol: '#5e3d28' });
-    gr = g.createLinearGradient(0, y0 + 12, 0, y1);
-    gr.addColorStop(0, 'rgba(60,30,20,0)'); gr.addColorStop(1, 'rgba(60,30,20,0.3)');
-    g.fillStyle = gr; g.fillRect(0, y0 + 12, W, y1 - y0 - 12);
-    for (let i = 0; i < 26; i++) { R(); R(); R(); R(); }   // (keeps the seeded sequence, so the cracks keep their shapes)
-    // cobbles: a dark bed, then each stone shaded (lit top, darker foot), with an outline in its own dark
-    g.fillStyle = '#6d6789'; g.fillRect(0, y0, W, 12.5);
-    for (let x = (ln ? 6 : 0) - 13; x < W; x += 13) {
-      const hh = hash(x + 211, y0), cy = y0 + 1.5 + ((x / 13) % 2 ? 2 : 0) + (hh % 2) * 0.5, col = ['#a49fb9', '#9a95b2', '#aea9c2', '#9690ad'][hh % 4];
-      g.fillStyle = col; quakeRRg(g, x + 1, cy, 11.5, 7, 3); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.35)'; quakeRRg(g, x + 2.5, cy + 0.6, 8, 2, 1); g.fill();
-      g.fillStyle = paDk(col, 0.2); g.fillRect(x + 2.5, cy + 5, 8.5, 1.5);
-      g.strokeStyle = paDk(col, 0.45); g.lineWidth = 0.9; quakeRRg(g, x + 1, cy, 11.5, 7, 3); g.stroke();
-    }
-    g.fillStyle = '#5a5474'; g.fillRect(0, y0 + 10, W, 2.5);
-    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, y0, W, 1);
-    if (!ln) { g.fillStyle = '#5e3d28'; g.fillRect(0, y1 - 3, W, 3); }
-    if (ln && rails) { g.fillStyle = '#5d5872'; g.fillRect(0, y0 + 3, W, 2); g.fillRect(0, y0 + 7, W, 2); }
-  }
-  for (const br of st.bridges) quakePaintCrack(g, br, R);
-  // the street sign (with the year)
-  g.font = quakeFont(13, true);
-  const pw = g.measureText(L.sign).width + 20, sx = 100, px = Math.max(6, sx - pw / 2);
-  g.fillStyle = '#2f5d50'; g.fillRect(sx - 2, 150, 4, up - 150);
-  quakeRRg(g, px, 140, pw, 22, 5); g.fill();
-  g.strokeStyle = '#f6efdf'; g.lineWidth = 1.5; quakeRRg(g, px + 2.5, 142.5, pw - 5, 17, 4); g.stroke();
-  g.fillStyle = '#f6efdf'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L.sign, px + pw / 2, 151.5);
-}
-function quakePaintTower(g, x) {   // the Ferry Building's clock tower, far behind the houses
-  g.fillStyle = '#efe2c8'; g.fillRect(x - 17, 66, 34, 180);
-  g.fillStyle = '#d9c7a4'; g.fillRect(x - 21, 102, 42, 6); g.fillRect(x - 21, 140, 42, 5);
-  g.fillStyle = '#efe2c8'; g.fillRect(x - 11, 44, 22, 24);
-  g.fillStyle = '#b8876a'; g.beginPath(); g.moveTo(x - 13, 46); g.lineTo(x, 22); g.lineTo(x + 13, 46); g.closePath(); g.fill();
-  g.fillStyle = '#ff6b4a'; g.fillRect(x - 0.5, 10, 1.5, 13); g.beginPath(); g.moveTo(x + 1, 10); g.lineTo(x + 10, 13); g.lineTo(x + 1, 16); g.fill();
-  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, 84, 10, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#3b2f4a'; g.lineWidth = 1.5; g.stroke();
-  g.beginPath(); g.moveTo(x, 84); g.lineTo(x, 77); g.moveTo(x, 84); g.lineTo(x + 5, 86); g.stroke();
-  g.fillStyle = '#c9b38c'; for (let i = 0; i < 3; i++) { quakeRRg(g, x - 12 + i * 9, 114, 6, 20, 3); g.fill(); }
-}
-function quakePaintHouse(g, hs) {
-  const [fa, sh, rf] = hs.pal, x = hs.x, w = hs.w, top = hs.top, base = QUAKE.upY;
-  g.fillStyle = rf;
-  if (hs.type === 'gable') {
-    g.beginPath(); g.moveTo(x - 5, top + 2); g.lineTo(x + w / 2, top - 30); g.lineTo(x + w + 5, top + 2); g.closePath(); g.fill();
-    g.strokeStyle = '#fff6e6'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x + 2, top + 1); g.lineTo(x + w / 2, top - 24); g.lineTo(x + w - 2, top + 1); g.stroke();
-    g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(x + w / 2, top - 7, 7, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#9fd3ef'; g.beginPath(); g.arc(x + w / 2, top - 7, 4.5, 0, Math.PI * 2); g.fill();
-  } else {
-    g.fillStyle = sh; g.fillRect(x - 5, top - 10, w + 10, 12);
-    g.fillStyle = '#fff6e6'; for (let dx = x - 2; dx < x + w + 3; dx += 8) g.fillRect(dx, top - 4, 4, 4);
-    if (hs.type === 'tower') {
-      const tx = x + w - 22;
-      g.fillStyle = fa; g.fillRect(tx - 15, top - 26, 30, 28);
-      g.fillStyle = '#9fd3ef'; quakeRRg(g, tx - 5, top - 20, 10, 14, 5); g.fill();
-      g.fillStyle = rf; g.beginPath(); g.moveTo(tx - 19, top - 24); g.lineTo(tx, top - 58); g.lineTo(tx + 19, top - 24); g.closePath(); g.fill();
-      g.fillStyle = C.gold; g.beginPath(); g.arc(tx, top - 59, 3, 0, Math.PI * 2); g.fill();
-    }
-  }
-  g.fillStyle = fa; g.fillRect(x, top, w, base - top);
-  g.strokeStyle = 'rgba(60,40,80,0.08)'; g.lineWidth = 1;
-  for (let y = top + 6; y < base; y += 6) { g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x + w - 4, y); g.stroke(); }
-  g.fillStyle = sh; g.fillRect(x, top, 4, base - top); g.fillRect(x + w - 4, top, 4, base - top); g.fillRect(x, hs.fl, w, 5);
-  for (const wn of hs.wins) quakePaintWindow(g, wn.x, wn.y, wn.w, wn.h, sh);
-  const b = hs.bay;
-  g.fillStyle = sh; g.fillRect(b.x - 4, b.y - 6, b.w + 8, b.h + 10);
-  quakePaintWindow(g, b.x, b.y, b.w, b.h, sh);
-  g.fillStyle = '#fff6e6'; g.fillRect(b.x + b.w / 3 - 1, b.y, 2, b.h); g.fillRect(b.x + 2 * b.w / 3 - 1, b.y, 2, b.h);
-  const d = hs.door;
-  g.fillStyle = '#fff6e6'; quakeRRg(g, d.x - 3, d.y - 3, d.w + 6, d.h + 3, 4); g.fill();
-  g.fillStyle = sh; quakeRRg(g, d.x, d.y, d.w, d.h, 3); g.fill();
-  g.fillStyle = C.gold; g.beginPath(); g.arc(d.x + d.w - 5, d.y + d.h * 0.55, 1.8, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#cfc6dc'; g.fillRect(d.x - 4, base - 8, d.w + 8, 4); g.fillRect(d.x - 7, base - 4, d.w + 14, 4);
-}
-function quakePaintWindow(g, x, y, w, h, sh) {
-  g.fillStyle = '#fff6e6'; quakeRRg(g, x - 2.5, y - 2.5, w + 5, h + 5, 3); g.fill();
-  const gr = g.createLinearGradient(0, y, 0, y + h);
-  gr.addColorStop(0, '#bfe6f7'); gr.addColorStop(1, '#8fc6e6');
-  g.fillStyle = gr; g.fillRect(x, y, w, h);
-  g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.moveTo(x + 2, y + h * 0.6); g.lineTo(x + w * 0.5, y + 2); g.lineTo(x + w * 0.7, y + 2); g.lineTo(x + 2, y + h * 0.85); g.closePath(); g.fill();
-  g.fillStyle = sh; g.fillRect(x - 3, y + h + 2, w + 6, 3);
-}
-function quakePaintShop(g, sh) {
-  const x = sh.x, w = sh.w, top = sh.top, lo = QUAKE.loY;
-  g.fillStyle = sh.col; g.fillRect(x, top, w, lo - top);
-  g.fillStyle = 'rgba(60,40,80,0.12)'; g.fillRect(x, top, 3, lo - top); g.fillRect(x + w - 3, top, 3, lo - top);
-  g.fillStyle = '#5a4a6a'; g.fillRect(x - 2, top - 5, w + 4, 6);
-  // the sign board
-  g.fillStyle = 'rgba(40,30,60,0.3)'; quakeRRg(g, x + 11, top + 7, w - 20, 19, 4); g.fill();
-  g.fillStyle = '#3b2f4a'; quakeRRg(g, x + 10, top + 5, w - 20, 19, 4); g.fill();
-  g.strokeStyle = '#c9a85a'; g.lineWidth = 1.2; quakeRRg(g, x + 12, top + 7, w - 24, 15, 3); g.stroke();
-  g.font = quakeFont(13); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe9b8';
-  g.fillText(sh.name, sh.signX || x + w / 2, top + 15);
-  // a striped awning with a scalloped edge
-  const ay = top + 27, ah = 12;
-  for (let sx = x + 4, i = 0; sx < x + w - 4; sx += 12, i++) {
-    g.fillStyle = i % 2 ? '#ffffff' : sh.acc;
-    g.beginPath(); g.moveTo(sx, ay); g.lineTo(Math.min(sx + 12, x + w - 4), ay); g.lineTo(Math.min(sx + 12, x + w - 4), ay + ah);
-    g.arc(sx + 6, ay + ah, 6, 0, Math.PI); g.closePath(); g.fill();
-  }
-  const wn = sh.win;
-  g.fillStyle = '#fff6e6'; g.fillRect(wn.x - 3, wn.y - 3, wn.w + 6, wn.h + 6);
-  const gr = g.createLinearGradient(0, wn.y, 0, wn.y + wn.h);
-  gr.addColorStop(0, '#d6f0fb'); gr.addColorStop(1, '#a5d4ec');
-  g.fillStyle = gr; g.fillRect(wn.x, wn.y, wn.w, wn.h);
-  g.fillStyle = '#b58a64'; g.fillRect(wn.x, wn.y + Math.round(wn.h * 0.62), wn.w, 3);
-  g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.moveTo(wn.x + 4, wn.y + wn.h * 0.5); g.lineTo(wn.x + wn.w * 0.35, wn.y + 3); g.lineTo(wn.x + wn.w * 0.45, wn.y + 3); g.lineTo(wn.x + 4, wn.y + wn.h * 0.75); g.closePath(); g.fill();
-  const d = sh.door;
-  g.fillStyle = '#fff6e6'; quakeRRg(g, d.x - 3, d.y - 3, d.w + 6, d.h + 3, 4); g.fill();
-  g.fillStyle = sh.acc; quakeRRg(g, d.x, d.y, d.w, d.h, 3); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(d.x + 5, d.y + 5, d.w - 10, 12);
-  g.fillStyle = C.gold; g.beginPath(); g.arc(d.x + d.w - 5, d.y + d.h * 0.6, 1.8, 0, Math.PI * 2); g.fill();
-}
-function quakePaintCrack(g, br, R) {
-  const top = br.cy - 0.5, up = br.lane === 0, bot = up ? QUAKE.bandBot - 4 : H + 2, x0 = br.x0, x1 = br.x1, n = 5;
-  const left = [], right = [];
-  for (let i = 0; i <= n; i++) {
-    const y = top + (bot - top) * i / n;
-    left.push([x0 + (i ? 2 + R() * 9 : 0), y]); right.push([x1 - (i ? 2 + R() * 9 : 0), y]);
-  }
-  const tip = up ? [br.cx + (R() - 0.5) * 30, QUAKE.bandBot + 22] : null;
-  const path = () => {
-    g.beginPath(); g.moveTo(left[0][0], left[0][1]);
-    for (const q of left) g.lineTo(q[0], q[1]);
-    if (tip) { g.lineTo(left[n][0] + 18, bot + 8); g.lineTo(tip[0], tip[1]); g.lineTo(right[n][0] - 18, bot + 8); }
-    for (let i = n; i >= 0; i--) g.lineTo(right[i][0], right[i][1]);
-    g.closePath();
-  };
-  const gr = g.createLinearGradient(0, top, 0, up ? QUAKE.bandBot + 20 : H);
-  gr.addColorStop(0, '#4a3550'); gr.addColorStop(1, '#1c1a36');
-  path(); g.fillStyle = gr; g.fill();
-  // inside the crack: the torn earth walls going down into the dark (layered soil with lit ledges and buried stones),
-  // roots hanging from the street, a few falling crumbs and rubble deep down
-  g.save(); path(); g.clip();
-  const sd = Math.round(br.x0 * 3 + br.cy);
-  for (const [side, d] of [[left, 1], [right, -1]]) {
-    g.beginPath(); g.moveTo(side[0][0], side[0][1]);
-    for (const q of side) g.lineTo(q[0], q[1]);
-    for (let i = n; i >= 0; i--) g.lineTo(side[i][0] + d * (10 + (hash(sd + i, 7) % 6)), side[i][1] + 4);
-    g.closePath();
-    const wg = g.createLinearGradient(0, top, 0, bot); wg.addColorStop(0, '#8e6040'); wg.addColorStop(0.5, '#5e3e44'); wg.addColorStop(1, 'rgba(40,30,60,0)');
-    g.fillStyle = wg; g.fill();
-    g.strokeStyle = 'rgba(255,214,160,0.3)'; g.lineWidth = 1; g.beginPath();
-    for (let i = 0; i < n; i++) { const y = side[i][1] + 5, x = side[i][0] + d * 2; g.moveTo(x, y); g.lineTo(x + d * (6 + hash(sd + i, 9) % 6), y + 1.5); }
-    g.stroke();
-    g.strokeStyle = 'rgba(30,16,26,0.45)'; g.beginPath();
-    for (let i = 0; i < n; i++) { const y = side[i][1] + 9, x = side[i][0] + d * 1.5; g.moveTo(x, y); g.lineTo(x + d * (5 + hash(sd + i, 11) % 7), y + 2); }
-    g.stroke();
-    for (let i = 0; i < 3; i++) { const hk = hash(sd + i, 13 + d), q = side[1 + i % (n - 1)]; paPebble(g, q[0] + d * (4 + hk % 5), q[1] + 2 + (hk >>> 5) % 8, 2 + (hk >>> 9) % 2, 1.6, i % 2 ? '#8f8273' : '#a99e8e', 0.3 * d); }
-  }
-  g.strokeStyle = '#6b4a30'; g.lineWidth = 1.3; g.lineCap = 'round'; g.beginPath();
-  for (let i = 0; i < 4; i++) { const hk = hash(sd + i, 17), rx = x0 + 10 + hk % Math.max(1, x1 - x0 - 20), len = 10 + (hk >>> 6) % 18; g.moveTo(rx, top + 2); g.quadraticCurveTo(rx + ((hk >>> 11) % 9) - 4, top + len * 0.6, rx + ((hk >>> 15) % 11) - 5, top + len); g.moveTo(rx + 1, top + len * 0.5); g.lineTo(rx + 4, top + len * 0.5 + 4); }
-  g.stroke();
-  g.fillStyle = 'rgba(255,230,190,0.35)';
-  for (let i = 0; i < 6; i++) { const hk = hash(sd + i, 19); g.fillRect(x0 + 8 + hk % Math.max(1, x1 - x0 - 16), top + 10 + (hk >>> 8) % Math.max(1, Math.min(60, bot - top - 12)), 1.2, 1.2); }
-  if (!up) for (let i = 0; i < 5; i++) { const hk = hash(sd + i, 23); paPebble(g, x0 + 12 + hk % Math.max(1, x1 - x0 - 24), Math.min(H - 6, top + 46 + (hk >>> 7) % 20), 3 + (hk >>> 12) % 3, 2.2, '#4e4258', ((hk >>> 4) % 5 - 2) * 0.2); }
-  g.restore();
-  g.strokeStyle = '#5e3d28'; g.lineWidth = 2.5; path(); g.stroke();
-  // the broken earth at the crack's walls: a ragged lit lip and a few torn strata lines
-  g.strokeStyle = 'rgba(255,220,170,0.35)'; g.lineWidth = 1.2; g.beginPath();
-  for (const side of [left, right]) { g.moveTo(side[0][0], side[0][1] + 2); for (let i = 1; i <= 2; i++) g.lineTo(side[i][0], side[i][1]); }
-  g.stroke();
-  g.strokeStyle = 'rgba(40,20,30,0.45)'; g.lineWidth = 1; g.beginPath();
-  for (const [side, d] of [[left, 1], [right, -1]]) for (let i = 1; i < n; i++) { g.moveTo(side[i][0], side[i][1]); g.lineTo(side[i][0] + d * 7, side[i][1] + 3); }
-  g.stroke();
-  // broken cobbles at the edges
-  g.fillStyle = '#8e88a8';
-  for (const [ex, dir] of [[x0, 1], [x1, -1]]) {
-    for (let i = 0; i < 2; i++) {
-      const cx = ex + dir * (4 + i * 9), cy = top + 4 + i * 6;
-      g.save(); g.translate(cx, cy); g.rotate(dir * (0.3 + i * 0.3)); quakeRRg(g, -5, -3, 10, 6, 2.5); g.fill(); g.restore();
-    }
-  }
-}
+    const up = pose === 0, dress = kind === 'lady' || kind === 'granny'; if (pose === 1) c.translate(0, 15);
+    if (pose !== 1) { for (const s of [-1, 1]) { this.line(c, dress ? '#f4ead8' : Brush.dark(cl, 0.4), 5, s * 4, -14, s * (up ? 9 : 4), -2); this.box(c, s * (up ? 10 : 5) - 4, -4, 8, 4.5, '#3a2630', 2); } if (dress) { c.fillStyle = this.g(c, 0, -26, 0, -4, cl, Brush.dark(cl, 0.24)); c.beginPath(); c.moveTo(-7, -26); c.lineTo(-15, -5); c.quadraticCurveTo(0, up ? 2 : -1, 15, -5); c.lineTo(7, -26); c.fill(); this.line(c, 'rgba(255,255,255,0.6)', 2, -13, -9, 0, -5, 13, -9); } }
+    for (const s of [-1, 1]) { const ax = up ? s * 15 : pose === 2 && s > 0 ? 13 : s * 11, ay = up ? -44 : pose === 2 && s > 0 ? -46 : pose === 1 ? -20 : -18; this.line(c, Brush.dark(cl, 0.12), 5, s * 7, -29, (s * 7 + ax) / 2 + s * 2, (ay - 29) / 2, ax, ay); this.dot(c, ax, ay, 3, sk); }
+    c.fillStyle = this.g(c, -9, 0, 9, 0, Brush.dark(cl, 0.2), cl, Brush.lite(cl, 0.2)); c.beginPath(); c.moveTo(-9, -14); c.quadraticCurveTo(-10, -33, 0, -33.5); c.quadraticCurveTo(10, -33, 9, -14); c.closePath(); c.fill(); if (kind === 'cop') { for (let i = 0; i < 3; i++) this.dot(c, 0, -28 + i * 5, 1.3, '#ffe08a'); this.box(c, -9, -17, 18, 3, '#2a2030'); } if (kind === 'baker' || kind === 'cook') { this.box(c, -6, -28, 12, 16, '#ffffff', 2); if (kind === 'cook') for (let i = 0; i < 2; i++) for (const x of [-2.5, 2.5]) this.dot(c, x, -25 + i * 6, 1.1, '#8a7a8a'); } if (kind === 'kid') { this.box(c, -9, -24, 18, 3.4, ex); this.box(c, -9, -17, 18, 3.4, ex); }
+    const y = -41; if (dress || kind === 'lady') { this.dot(c, 0, y - 2, 9, hair); this.dot(c, 0, y - 11, 5, hair); } this.dot(c, 0, y, 8, sk); c.fillStyle = hair; c.beginPath(); c.arc(0, y - 1, 8.2, 3.05, 6.4); c.quadraticCurveTo(2, y - 6, -8, y - 1); c.fill(); eye(-3, y + 0.5); eye(3, y + 0.5); this.dot(c, -5, y + 3.4, 1.7, 'rgba(240,120,110,0.5)'); this.dot(c, 5, y + 3.4, 1.7, 'rgba(240,120,110,0.5)'); if (up) { c.fillStyle = '#7a2a34'; c.beginPath(); c.ellipse(0, y + 4.4, 2.2, 2.6, 0, 0, 6.3); c.fill(); } else { c.strokeStyle = '#7a3a34'; c.lineWidth = 1.3; c.beginPath(); c.arc(0, y + 2, 3, 0.4, 2.7); c.stroke(); }
+    if (kind === 'cook') { this.box(c, -7, y - 13, 14, 8, '#ffffff', 2); for (const x of [-5, 0, 5]) this.dot(c, x, y - 14, 5, '#ffffff'); } if (kind === 'cop') { c.fillStyle = cl; c.beginPath(); c.arc(0, y - 4, 8.4, 3.1416, 0); c.fill(); this.box(c, -10, y - 5, 20, 3, Brush.dark(cl, 0.3), 1.5); this.dot(c, 0, y - 9, 2, '#ffe08a'); c.strokeStyle = hair; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-4, y + 3); c.quadraticCurveTo(0, y + 0.6, 4, y + 3); c.stroke(); } if (kind === 'lady') { c.fillStyle = ex; c.beginPath(); c.ellipse(0, y - 7, 13, 3.4, -0.1, 0, 6.3); c.fill(); this.dot(c, 1, y - 9, 6, ex); this.dot(c, 7, y - 11, 3.4, '#ffe08a'); } if (kind === 'granny') { c.strokeStyle = '#c9a05c'; c.lineWidth = 1; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 3, y + 0.5, 2.8, 0, 6.3); c.stroke(); } } if (kind === 'kid') { c.fillStyle = '#5a6f8a'; c.beginPath(); c.arc(0, y - 3, 8.4, 3.1416, 0); c.fill(); this.box(c, 0, y - 5, 12, 2.6, '#4a5c74', 1); } if (kind === 'baker') { c.fillStyle = '#fff6e4'; c.beginPath(); c.ellipse(-1, y - 7, 10, 4, -0.1, 0, 6.3); c.fill(); } c.restore();
+  },
+  pet(c, k) { if (k === 'cat') { c.save(); c.scale(0.86, 0.86); this.folk(c, 'cat', 2); c.restore(); } else if (k === 'dog') { const a = '#f6ead8', b = '#9a6444'; for (const x of [-9, -4, 6, 10]) this.line(c, x > 0 ? a : Brush.dark(a, 0.15), 4.4, x, -10, x, -1); c.strokeStyle = b; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, -16); c.quadraticCurveTo(-20, -18, -19, -27); c.stroke(); c.fillStyle = a; c.beginPath(); c.ellipse(0, -15, 14, 8, 0, 0, 6.3); c.fill(); c.fillStyle = b; c.beginPath(); c.ellipse(-4, -18, 7, 5, 0, 0, 6.3); c.fill(); this.dot(c, 11, -25, 8, a); c.fillStyle = b; c.beginPath(); c.ellipse(5, -25, 3.6, 7, 0.3, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(18, -23, 5, 4, 0, 0, 6.3); c.fillStyle = a; c.fill(); this.dot(c, 22, -24.6, 2.2, '#2a2030'); this.dot(c, 12, -27, 1.6, '#2a2030'); this.box(c, 5, -19, 11, 3, '#c9443c', 1.5); this.dot(c, 17, -18.6, 2.2, '#f08a8a'); } else { const g = '#5fae5c'; this.poly(c, [-9, -10, -20, 0, -14, 2, -4, -6], '#3f7fb0'); c.fillStyle = this.g(c, 0, -30, 0, 0, '#8fd06a', g, '#3f8f58'); c.beginPath(); c.ellipse(0, -14, 9, 13, 0.25, 0, 6.3); c.fill(); c.fillStyle = '#e2574c'; c.beginPath(); c.ellipse(-4, -13, 5, 10, 0.5, 0, 6.3); c.fill(); c.fillStyle = '#ffd34c'; c.beginPath(); c.ellipse(-6, -9, 3.4, 7, 0.6, 0, 6.3); c.fill(); this.dot(c, 4, -28, 7.4, '#8fd06a'); c.fillStyle = '#f0a03c'; c.beginPath(); c.moveTo(9, -31); c.quadraticCurveTo(18, -29, 12, -21); c.lineTo(8, -25); c.fill(); this.dot(c, 6, -30, 2.6, '#ffffff'); this.dot(c, 6.6, -30, 1.4, '#2a2030'); this.line(c, '#e2574c', 2.4, 2, -35, 0, -40); this.line(c, '#e2574c', 2.4, 4, -35, 5, -41); } },
+  // the frame with a wheel that the plank's rope runs over
+  gib(c) { Brush.beam(c, -7, 0, 0, -150, 8, '#8a5638', 3); Brush.beam(c, 9, 0, 0, -150, 8, '#a8703f', 4); Brush.beam(c, -4, -60, 5, -60, 6, '#7c4a30', 5); this.dot(c, 0, -152, 11, '#3a2c3c'); this.dot(c, 0, -152, 8.4, '#e0b25c'); this.dot(c, 0, -152, 3, '#5a3a40'); },
+  plank(c, l) { Brush.boards(c, 0, 0, l, 9, '#c08a52', 9, { row: 9 }); this.box(c, 0, -1, l, 2.4, '#ecc48c'); this.box(c, 0, 9, l, 3, '#6b4434'); for (let x = 16; x < l; x += 46) this.box(c, x, -1, 5, 12, '#8a5638', 1); for (const x of [2, l - 12]) this.box(c, x, -2, 10, 15, '#4a4256', 2); },
+  // the ferry: its car deck at y 0, water at +64, from x -330 (stern) to 400 (bow)
+  ferry(c) {
+    const wt = '#fbf3e4'; c.fillStyle = this.g(c, 0, 0, 0, 130, wt, '#e4d2bc', '#5a3a4c'); c.beginPath(); c.moveTo(-340, -10); c.lineTo(400, -10); c.quadraticCurveTo(388, 60, 330, 130); c.lineTo(-300, 130); c.quadraticCurveTo(-336, 70, -340, -10); c.fill(); c.save(); c.clip(); this.box(c, -350, 26, 800, 12, '#c9503f'); this.box(c, -350, 48, 800, 90, '#8a2f38'); for (let i = 0; i < 26; i++) this.box(c, -330 + i * 30, 4, 18, 11, '#5a7f8c', 5); c.restore(); this.box(c, -346, -14, 754, 9, '#c9a05c', 3); Brush.boards(c, -340, -5, 740, 7, '#b8804c', 5, { row: 7 });
+    for (let i = 0; i < 13; i++) { this.box(c, -326 + i * 58, -150, 5, 140, wt); if (i < 12) { c.strokeStyle = wt; c.lineWidth = 4; c.beginPath(); c.arc(-326 + i * 58 + 31, -124, 27, 3.1416, 0); c.stroke(); } } this.box(c, -346, -160, 754, 14, wt, 2); this.box(c, -346, -147, 754, 3, 'rgba(60,30,50,0.3)'); this.box(c, -346, -162, 754, 3, '#c9503f');
+    this.box(c, -270, -222, 560, 62, this.g(c, 0, -222, 0, -160, wt, '#e9dcc8')); for (let i = 0; i < 17; i++) { this.box(c, -258 + i * 32.4, -210, 20, 30, i % 5 === 2 ? '#ffdf9c' : '#6f9fac', 3); } this.box(c, -284, -232, 590, 12, '#c9503f', 3); for (let i = 0; i < 50; i++) this.box(c, -340 + i * 15, -182, 1.8, 20, wt); this.box(c, -344, -184, 750, 3, wt);
+    this.box(c, 190, -286, 88, 56, wt, 3); for (let i = 0; i < 3; i++) this.box(c, 198 + i * 26, -276, 20, 24, '#6f9fac', 2); this.box(c, 182, -294, 104, 10, '#c9503f', 3); for (const x of [-80, 40]) { this.box(c, x - 17, -346, 34, 116, this.g(c, x - 17, 0, x + 17, 0, '#2a2030', '#5a4a5a', '#3a2c3c')); this.box(c, x - 17, -320, 34, 16, '#e8b84c'); this.box(c, x - 21, -350, 42, 7, '#3a2c3c', 2); } this.box(c, 330, -330, 4, 180, '#8a5638'); this.box(c, -300, -330, 4, 180, '#8a5638');
+    c.save(); c.beginPath(); c.arc(-190, 10, 92, 3.1416, 0); c.closePath(); c.fillStyle = wt; c.fill(); c.strokeStyle = '#e8b84c'; c.lineWidth = 5; c.stroke(); c.clip(); for (let i = 0; i < 15; i++) { c.save(); c.translate(-190, 10); c.rotate(-3.05 + i * 0.212); this.poly(c, [18, -2, 84, -8, 84, 8, 18, 2], i & 1 ? '#e8b84c' : '#c9503f'); c.restore(); } this.dot(c, -190, 10, 30, wt); c.restore(); this.dot(c, -190, 6, 22, '#2f6b70'); this.text(c, 'G B', -190, -2, 16, '#ffe7a6', 1);
+  },
+  ferryHouse(c) { // the Ferry Building: long, arched, with a clock tower; the clock stands still at 5:12
+    const b = '#d9c4a4', l = '#f2e4ca'; this.box(c, -420, -150, 840, 150, this.g(c, 0, -150, 0, 0, b, '#b89a84')); for (let i = 0; i < 17; i++) { const x = -400 + i * 48; if (Math.abs(x + 16) < 60) continue; c.fillStyle = l; c.beginPath(); c.moveTo(x - 3, 0); c.lineTo(x - 3, -84); c.arc(x + 16, -84, 19, 3.1416, 0); c.lineTo(x + 35, 0); c.fill(); c.fillStyle = i % 4 === 1 ? '#ffd894' : '#5a6f7c'; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, -84); c.arc(x + 16, -84, 16, 3.1416, 0); c.lineTo(x + 32, 0); c.fill(); this.box(c, x - 9, -134, 5, 134, l); } this.box(c, -428, -160, 856, 13, l, 2); this.box(c, -428, -147, 856, 4, 'rgba(60,30,50,0.3)'); this.poly(c, [-420, -160, -404, -178, 404, -178, 420, -160], '#8a5a54');
+    this.box(c, -52, -400, 104, 400, this.g(c, -52, 0, 52, 0, '#b89c84', b, '#f4e6cc')); for (let k = 0; k < 4; k++) { this.box(c, -56, -200 - k * 34, 112, 5, l); for (let i = 0; i < 3; i++) this.box(c, -34 + i * 27, -194 - k * 34, 12, 20, '#6a5a64', 2); } this.box(c, -62, -404, 124, 11, l, 2); this.box(c, -46, -492, 92, 90, b); this.dot(c, 0, -446, 37, l); this.dot(c, 0, -446, 32, '#fffaf0'); for (let i = 0; i < 12; i++) { const a = i * 0.5236; this.line(c, '#5a3a4c', i % 3 ? 1.6 : 3.4, Math.cos(a) * 26, -446 + Math.sin(a) * 26, Math.cos(a) * 30, -446 + Math.sin(a) * 30); } const ha = (5.2 / 12) * 6.283 - 1.5708, ma = (12 / 60) * 6.283 - 1.5708; this.line(c, '#3a2438', 5, 0, -446, Math.cos(ha) * 15, -446 + Math.sin(ha) * 15); this.line(c, '#3a2438', 3.4, 0, -446, Math.cos(ma) * 25, -446 + Math.sin(ma) * 25); this.dot(c, 0, -446, 3.6, '#c9503f'); this.box(c, -54, -500, 108, 10, l, 2);
+    for (const [y, w, h] of [[-500, 74, 46], [-552, 54, 38], [-596, 36, 30]]) { this.box(c, -w / 2, y - h, w, h, b); for (let i = 0; i < 3; i++) this.box(c, -w / 2 + 6 + i * (w - 12) / 3, y - h + 7, (w - 12) / 3 - 4, h - 8, '#6a5a64', 4); this.box(c, -w / 2 - 5, y - h - 6, w + 10, 7, l, 2); } this.poly(c, [-15, -632, 0, -668, 15, -632], '#8a5a54'); this.line(c, '#5a4a5a', 3, 0, -664, 0, -716); this.crack(c, 10, -390, 180, 5); this.crack(c, -200, -150, 90, 6);
+  },
+  tree(c, s, seed) { Brush.tree(c, 0, 0, s, { leaf: '#6f9a5c' }, seed, 'round'); },
+  fire(c) { // a steam fire engine behind the houses' line, pulled by a galloping horse
+    const m = '#c9443c', gd = '#e8b84c'; this.box(c, -60, -30, 74, 12, m, 3); this.box(c, -46, -84, 30, 56, this.g(c, -46, 0, -16, 0, '#8a6a3c', '#ffe08a', '#c9954c'), 6); this.box(c, -38, -108, 14, 26, '#8a6a3c', 2); this.box(c, -43, -112, 24, 6, gd, 3); this.box(c, -48, -64, 34, 4, '#fff1c0'); this.box(c, -48, -44, 34, 4, '#fff1c0'); this.box(c, -8, -46, 22, 18, m, 3); for (const x of [-48, 4]) { c.strokeStyle = m; c.lineWidth = 4; c.beginPath(); c.arc(x, -14, 14, 0, 6.3); c.stroke(); for (let i = 0; i < 6; i++) this.line(c, gd, 2, x, -14, x + Math.cos(i * 1.05) * 13, -14 + Math.sin(i * 1.05) * 13); } this.box(c, 12, -26, 60, 3, '#7a4a30'); c.save(); c.translate(3, -46); c.scale(0.8, 0.8); this.folk(c, 'cop', 2); c.restore();
+    const h = '#8a5a44'; c.fillStyle = h; c.beginPath(); c.ellipse(74, -40, 27, 13, 0, 0, 6.3); c.fill(); for (const [x, a, b] of [[54, -14, -4], [60, 8, 2], [90, 12, -6], [94, -6, 2]]) this.line(c, Brush.dark(h, 0.14), 6, x, -34, x + a * 0.6, -18, x + a, b); this.poly(c, [90, -46, 108, -72, 118, -66, 102, -34], h); c.beginPath(); c.ellipse(118, -68, 13, 6.6, 0.5, 0, 6.3); c.fill(); this.poly(c, [106, -72, 108, -84, 113, -74], h); this.line(c, '#3a2430', 5, 92, -50, 104, -74); this.dot(c, 117, -71, 1.8, '#2a2030'); c.strokeStyle = '#3a2430'; c.lineWidth = 6; c.beginPath(); c.moveTo(48, -44); c.quadraticCurveTo(34, -46, 30, -30); c.stroke(); this.box(c, 84, -54, 5, 26, gd, 2);
+  },
+  // a piece of the second hill's road, one block long (900 px); y is what sfqHill2 gives
+  block(c, w, k) {
+    const R = Brush.rng(k + 40), Y = x => { const u = clamp(x / 900 / 0.62, 0, 1); return u * u * (3 - 2 * u) * 118 + Math.sin(x / 900 * 12.566) * 4; }, D = 470, path = (a, b) => { c.beginPath(); for (let x = -2; x <= w + 2; x += 6) c.lineTo(x, Y(x) + a); for (let x = w + 2; x >= -2; x -= 6) c.lineTo(x, Y(x) + b); c.closePath(); }; path(0, D); c.fillStyle = this.g(c, 0, 0, 0, 560, '#a89a98', '#8f7478', '#6a4a5c', '#33233c', '#241a30'); c.fill(); c.save(); c.clip();
+    // a wall of stone under the road, arches, pipes
+    for (let r = 0; r < 16; r++) for (let x = -20 - (r & 1) * 16; x < w + 20; x += 34) { const y = Y(clamp(x + 16, 0, w)) + 46 + r * 21; c.fillStyle = Brush.a(R.pick(['#c9a892', '#8a6a74', '#a88a80', '#5a4058']), R(0.12, 0.42) * (1 - r / 20)); rrOn(c, x + 1, y, 32, 19, 3); c.fill(); }
+    for (let i = 0; i < 4; i++) { const x = 110 + i * 224, y = Y(x) + 108; c.fillStyle = '#4a2f46'; c.beginPath(); c.moveTo(x - 46, y + 330); c.lineTo(x - 46, y + 40); c.arc(x, y + 40, 46, 3.1416, 0); c.lineTo(x + 46, y + 330); c.fill(); c.strokeStyle = 'rgba(214,178,152,0.6)'; c.lineWidth = 9; c.beginPath(); c.arc(x, y + 40, 50, 3.1416, 0); c.stroke(); if ((i + k) % 2) { this.box(c, x - 13, y + 32, 26, 40, '#ffcf86', 3); this.box(c, x - 1, y + 32, 2, 40, '#6a4a3c'); this.box(c, x - 13, y + 50, 26, 2, '#6a4a3c'); } else for (let j = 0; j < 5; j++) this.box(c, x - 34 + j * 16, y + 8, 3, 320, '#2c1f34'); }
+    c.restore(); path(0, 46); c.fillStyle = this.g(c, 0, 0, 0, 160, '#c9beb4', '#a89ca0'); c.fill(); c.save(); c.clip(); // the road: rows of stones, the rails, a crossing
+    for (let r = 0; r < 6; r++) for (let x = -10 + (r & 1) * 9; x < w; x += 18) { const u = R(); c.fillStyle = u < 0.5 ? Brush.a('#efdccb', u * 0.9) : Brush.a('#7a6c7c', (u - 0.5) * 0.8); c.beginPath(); c.ellipse(x, Y(clamp(x, 0, w)) + 5 + r * 8, 8, 3.4, Math.atan2(Y(x + 5) - Y(x - 5), 10), 0, 6.3); c.fill(); } if (k % 2 === 0) for (let i = 0; i < 6; i++) this.poly(c, [640 + i * 38, Y(640 + i * 38) + 4, 662 + i * 38, Y(662 + i * 38) + 4, 654 + i * 38, Y(654 + i * 38) + 44, 632 + i * 38, Y(632 + i * 38) + 44], 'rgba(255,244,224,0.6)');
+    const ln = (d, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let x = -2; x <= w + 2; x += 6) c.lineTo(x, Y(x) + d); c.stroke(); }; ln(14, '#5a4a5c', 4); ln(12.6, '#e4dcd8', 1.6); ln(26, '#4a3c50', 3); ln(36, '#5a4a5c', 4.6); ln(34.2, '#f0e8e2', 1.8); c.restore(); ln(1, '#fbeedd', 2.6); ln(46, '#d9c6b4', 5); ln(50, 'rgba(50,28,48,0.6)', 3);
+    if (k % 3 === 1) { c.save(); c.translate(300, Y(300) + 24); c.scale(1, 0.4); this.dot(c, 0, 0, 17, '#5a4a5c'); this.dot(c, 0, 0, 13, '#8a7c88'); c.restore(); }
+  },
+});
+Object.assign(MODES.quake, {
+  sp: (k, b, f) => artSprite('sfqx' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f, Math.max(1.01, Cam.art())),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  folk(k, pose) { return this.sp('f' + k + pose, [-28, -62, 28, 8], c => SFQPart.folk(c, k, pose)); },
+  // the houses along the second hill: one under every jumper's balcony, others wherever there is room
+  row() {
+    if (this._row) return this._row; const L = []; let x = 5010; const add = (x, w, h, k, seed, drop) => L.push({ x, w, h, k, seed, drop, y: sfqHill2(x - w / 2) + 3 }), fill = (a, b) => { let i = 0; while (b - a > 118) { const w = Math.min(b - a > 330 ? 150 + (L.length * 37) % 40 : b - a, 196); add(a + w / 2, w - 6, 214 + (L.length * 83) % 130, (L.length * 5) % 3 ? 'lady' : 'shop', 11 + L.length * 3 + i++); a += w; } if (b - a > 34) L.push({ x: (a + b) / 2, k: 'tree', y: sfqHill2((a + b) / 2) + 6, seed: L.length, w: 60, h: 110 }); };
+    for (const q of G.mst.drops) { const w = 172; fill(x, q.bx - w / 2); const foot = sfqHill2(q.bx - w / 2) + 3; add(q.bx, w, foot - q.by + 62, q.i % 3 ? 'lady' : 'shop', 40 + q.i * 7, q); x = q.bx + w / 2; } fill(x, 13380); return (this._row = L);
+  },
+  houseAt(q) {
+    if (q.k === 'tree') return this.put(this.sp('tree' + q.seed % 3, [-60, -130, 60, 8], c => SFQPart.tree(c, 108, q.seed % 3)), q.x, q.y); const up = q.k === 'lady' ? 130 : 60, s = this.sp(q.k + q.seed + '-' + Math.round(q.w) + 'x' + Math.round(q.h), [-q.w / 2 - 16, -q.h - up, q.w / 2 + 16, 92], c => { SFQPart.bricks(c, -q.w / 2 + 2, -2, q.w - 4, 94, '#8a6a70', q.seed); SFQPart[q.k](c, q.w, q.h, q.seed); }); this.put(s, q.x, q.y);
+  },
+  // the hotel's own coordinates
+  frame(st) { const H = SFQ.hotel; if (st.fall > 0) { ctx.translate(SFQ.foot[0], SFQ.foot[1]); ctx.rotate(st.ang); ctx.translate(-H.w, 0); } else { ctx.translate(H.x + H.w / 2, SFQ.y); ctx.rotate(st.sway); ctx.translate(-H.w / 2, 0); } },
 
-/* ---------- drawing, every frame (after the tiles, before the players) ---------- */
-function quakeDraw(st) {
-  if (!st.bridges) return;
-  quakeBackdrop(st);
-  const I = st.wave.I, t = G.clock;
-  for (let i = 0; i < 4; i++) drawCloud(((i * 263 + t * (5 + i * 2)) % (W + 220)) - 110, 34 + ((i * 37) % 48), 0.55 + (i % 2) * 0.25);
-  for (const gl of st.gulls) quakeDrawGull(gl, t);
-  // the rattling bits: shop window displays, pictures, the cat, the lamp posts
-  const jig = (ph, a) => (reduceMotion ? 0 : Math.sin(t * 38 + ph) * a * I);
-  for (const it of st.items) quakeDrawItem(it, jig(it.ph, 1.6), jig(it.ph + 2, 0.14));
-  for (const hs of st.houses) if (hs.pic) quakeDrawPicture(hs, I, t);
-  if (st.cat) quakeDrawCat(st.cat, I, t);
-  for (const lp of st.lamps) quakeDrawLamp(lp, I, t);
-  quakeDrawGate(st);
-  for (const br of st.bridges) quakeDrawCrank(st, br);
-  for (const br of st.bridges) { if (br.kind === 'car') quakeDrawCarBack(st, br); else quakeDrawPlank(st, br); }
-  for (const br of st.bridges) for (const c of br.crates) quakeDrawCrate(br, c);
-  if (G.level.door) drawDoor(G.level.door);
-  for (const d of st.dust) { ctx.fillStyle = 'rgba(214,190,150,' + (clamp(d.life / 1.4, 0, 1) * 0.8).toFixed(3) + ')'; circle(d.x, d.y, d.size); ctx.fill(); }
-  if (st.crackFx > 0) for (const br of st.bridges) quakeDrawCrackFx(br, st.crackFx / 0.9);
-}
-function quakeDrawGull(gl, t) {
-  const fly = gl.fly, x = gl.x + Math.sin(t * 0.25 + gl.ph) * 50, y = gl.y + Math.sin(t * 0.6 + gl.ph) * 5 - Math.sin(fly * Math.PI) * 18;
-  const flap = Math.sin(t * (fly > 0 ? 16 : 4) + gl.ph) * (fly > 0 ? 5 : 2.5);
-  ctx.lineCap = 'round';
-  for (const [col, lw] of [['#6d6789', 4], ['#ffffff', 2]]) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - 9, y - flap);
-    ctx.quadraticCurveTo(x - 4, y - 4 - flap * 0.3, x, y); ctx.quadraticCurveTo(x + 4, y - 4 - flap * 0.3, x + 9, y - flap); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-}
-function quakeDrawItem(it, dx, rot) {
-  ctx.save(); ctx.translate(it.x + dx, it.y); ctx.rotate(rot);
-  if (it.kind === 'cup') {
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, -1, 8, 2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(6, -10); ctx.lineTo(4, -2); ctx.lineTo(-4, -2); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(6.5, -6.5, 2.6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-    ctx.fillStyle = it.col; ctx.fillRect(-5.2, -8, 10.4, 1.8);
-  } else if (it.kind === 'cake') {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-1, -4, 2, 4); ctx.beginPath(); ctx.ellipse(0, -4, 9, 2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff0f5'; rr(-7, -14, 14, 10, 3); ctx.fill();
-    ctx.fillStyle = '#ff8fb1'; rr(-7, -14, 14, 4, 2); ctx.fill();
-    ctx.fillStyle = '#e8344e'; circle(0, -16, 2.4); ctx.fill();
-  } else if (it.kind === 'top') {
-    ctx.fillStyle = it.col; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(7, -9); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffd36b'; ctx.fillRect(-7, -10, 14, 2.5); ctx.fillStyle = '#5a4a6a'; ctx.fillRect(-1, -14, 2, 4);
-  } else if (it.kind === 'hat') {
-    ctx.fillStyle = it.col; ctx.beginPath(); ctx.ellipse(0, -1.5, 10, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-    rr(-6, -12, 12, 11, 3); ctx.fill(); ctx.fillStyle = '#3b2f4a'; ctx.fillRect(-6, -5, 12, 2.5);
-  } else if (it.kind === 'jar') {
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; rr(-6, -15, 12, 15, 4); ctx.fill();
-    for (const [cx, cy, c] of [[-2.5, -4, '#ff6b9a'], [2.5, -4, '#ffd36b'], [0, -9, '#7fc8ff']]) { ctx.fillStyle = c; circle(cx, cy, 2.3); ctx.fill(); }
-    ctx.fillStyle = it.col; ctx.fillRect(-5, -17, 10, 3);
-  } else {
-    for (const [y, w, c] of [[-4, 16, it.col], [-8, 14, '#ffd36b'], [-12, 15, '#7fc8ff']]) { ctx.fillStyle = c; ctx.fillRect(-w / 2 + (y % 8 ? 1 : -1), y, w, 4); }
-  }
-  ctx.restore();
-}
-function quakeDrawPicture(hs, I, t) {   // a picture on the wall, seen through the bay window: it swings in a rumble
-  const b = hs.bay, a = reduceMotion ? 0 : (Math.sin(t * 9 + hs.x) * 0.35 + 0.08) * I;
-  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + 4); ctx.rotate(a);
-  ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(0, 0); ctx.lineTo(4, 5); ctx.stroke();
-  ctx.fillStyle = '#b8873a'; ctx.fillRect(-7, 5, 14, 11);
-  ctx.fillStyle = hs.picCol; ctx.fillRect(-5, 7, 10, 7);
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(-2, 9.5, 1.6); ctx.fill();
-  ctx.restore();
-}
-function quakeDrawCat(c, I, t) {   // a cat on a window sill: it puffs up and hops a little in a rumble
-  const puff = 1 + 0.18 * I, hop = reduceMotion ? 0 : Math.abs(Math.sin(t * 12)) * 3 * I, wide = I > 0.2;
-  ctx.save(); ctx.translate(c.x, c.y - hop); ctx.scale(puff, puff);
-  ctx.strokeStyle = c.col; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  const tw = Math.sin(t * 2 + c.ph) * 2;
-  ctx.beginPath(); ctx.moveTo(5, -2); ctx.quadraticCurveTo(12, -4, 10 + tw, -12); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = c.col; ctx.beginPath(); ctx.ellipse(0, -5, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
-  circle(0, -12, 4.5); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-4.5, -13); ctx.lineTo(-3.5, -19); ctx.lineTo(-0.8, -15.5); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(4.5, -13); ctx.lineTo(3.5, -19); ctx.lineTo(0.8, -15.5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2a2440'; ctx.strokeStyle = '#2a2440'; ctx.lineWidth = 1;
-  if (wide) { circle(-1.7, -12.5, 1.1); ctx.fill(); circle(1.7, -12.5, 1.1); ctx.fill(); }
-  else { ctx.beginPath(); ctx.arc(-1.7, -12.8, 1.1, 0.2, Math.PI - 0.2); ctx.moveTo(2.8, -12.6); ctx.arc(1.7, -12.8, 1.1, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  ctx.restore();
-}
-function quakeDrawLamp(lp, I, t) {
-  const a = reduceMotion ? 0 : Math.sin(t * 7 + lp.ph) * 0.06 * I;
-  ctx.save(); ctx.translate(lp.x, lp.y); ctx.rotate(a);
-  // (cached) a cast-iron lamp: a fluted post with a lit edge, a stepped foot, collars, a glowing glass box with bars, a cap
-  paStamp('quakelamp', -10, -92, 20, 92, 6, g => {
-    g.fillStyle = 'rgba(40,30,60,0.25)'; g.beginPath(); g.ellipse(10, 92, 12, 2.5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,240,170,0.25)'; paCirc(g, 10, 18, 14); g.fill();
-    g.fillStyle = '#3b3550'; g.fillRect(8, 26, 4, 62);
-    g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(8, 26, 1.2, 62);
-    g.fillStyle = '#2a2540'; g.fillRect(11, 26, 1, 62);
-    for (const cy of [30, 56, 80]) { g.fillStyle = '#4c4566'; g.fillRect(7, cy, 6, 2.5); }
-    paMetal(g, 4, 84, 12, 8, '#3b3550', { r: 2, lw: 1, rivets: false });
-    paMetal(g, 6, 81, 8, 4, '#4c4566', { r: 1.5, lw: 0.8, rivets: false });
-    g.fillStyle = '#3b3550'; paRR(g, 2, 10, 16, 17, 3); g.fill();
-    const lg = g.createLinearGradient(0, 12.5, 0, 24.5); lg.addColorStop(0, '#fffbe0'); lg.addColorStop(1, '#ffd77a');
-    g.fillStyle = lg; paRR(g, 4.5, 12.5, 11, 12, 2); g.fill();
-    g.fillStyle = '#3b3550'; g.fillRect(9.4, 12.5, 1.2, 12);
-    g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(5.5, 13.5, 2, 6);
-    g.strokeStyle = '#1e1a2e'; g.lineWidth = 1; paRR(g, 2, 10, 16, 17, 3); g.stroke();
-    g.fillStyle = '#3b3550'; g.beginPath(); g.moveTo(1, 10); g.lineTo(10, 2); g.lineTo(19, 10); g.closePath(); g.fill();
-    g.strokeStyle = '#1e1a2e'; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.moveTo(3, 9.5); g.lineTo(10, 3.2); g.lineTo(10, 5); g.lineTo(5, 9.5); g.closePath(); g.fill();
-    paStud(g, 10, 1.5, 1.6, '#c9a85a', { collar: false });
-  });
-  ctx.restore();
-}
-// the drop gate at the end of the upper street: a bolted trapdoor until every crossing is done, then it swings open
-function quakeDrawGate(st) {
-  if (!st.gate.length) return;
-  const x0 = Math.min(...st.gate.map(g => g.c)) * T, x1 = (Math.max(...st.gate.map(g => g.c)) + 1) * T, y0 = QUAKE.upY, y1 = QUAKE.bandBot, gw = x1 - x0;
-  if (!st.gateOpen) {
-    // (cached) a bolted trapdoor: a deck of short boards on top, stacked shoring boards under it, iron straps and bolts
-    paStamp('quakegate', x0, y0, gw, y1 - y0, 2, g => {
-      const gh = y1 - y0;
-      g.fillStyle = '#5e3d28'; g.fillRect(0, 0, gw, gh);
-      for (let y = 11, i = 0; y < gh; y += 13, i++) paPlank(g, 0, y, gw, Math.min(13, gh - y), '#9a6640', 700 + i, { r: 1, lw: 1, nails: true });
-      for (let x = 0, i = 0; x < gw; x += 15, i++) paPlank(g, x, 0, Math.min(15, gw - x), 11, '#c98b5a', 720 + i, { r: 1, lw: 1, vert: true });
-      for (const sx of [3, gw - 12]) { paMetal(g, sx, 3, 9, 4, '#5d5872', { r: 1, lw: 0.8, rivets: false }); paNail(g, sx + 2, 5, '#8e88a8', 1); paNail(g, sx + 7, 5, '#8e88a8', 1); }
-      for (const sy of [gh * 0.45, gh * 0.8]) { paMetal(g, 2, sy, gw - 4, 4, '#5d5872', { r: 1, lw: 0.8, step: 10, ins: 2 }); }
-      g.strokeStyle = '#4a2e1c'; g.lineWidth = 1.4; g.strokeRect(0.7, 0.7, gw - 1.4, gh - 1.4);
-    });
-    const lx = x0 + gw / 2, ly = y0 + 32;   // a little padlock
-    ctx.strokeStyle = C.goldDark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly - 4, 4.5, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = C.gold; rr(lx - 7, ly - 4, 14, 11, 2); ctx.fill();
-    ctx.fillStyle = C.goldDark; circle(lx, ly + 1, 1.8); ctx.fill();
-  } else {
-    const f = quakeEase(st.gateT / 0.4);
-    ctx.fillStyle = '#2a2140'; ctx.fillRect(x0, y0, gw, y1 - y0);
-    for (const [hx, dir] of [[x0, 1], [x1, -1]]) {
-      ctx.save(); ctx.translate(hx, y0); ctx.rotate(dir * f * 1.35);
-      paPlank(ctx, dir > 0 ? 0 : -gw / 2, 0, gw / 2, 9, '#c98b5a', dir > 0 ? 741 : 742, { r: 1.5, lw: 1, nails: true });
-      ctx.fillStyle = '#8a5833'; ctx.fillRect(dir > 0 ? gw / 4 : -gw / 4, 0, 2, 9);
-      ctx.restore();
-    }
-  }
-}
-function quakeDrawCrank(st, br) {
-  const cr = br.crank;
-  if (!cr) return;
-  const A = quakeActive(st), active = A && A.br === br, hid = st.lanePl[cr.lane], held = br.held >= 0, x = cr.x, y = cr.y, bb = QUAKE.bandBot;
-  const pose = quakePose(br);
-  // the spot to stand on, in the holder's colour (it glows when it's their turn)
-  ctx.fillStyle = br.done ? 'rgba(90,80,120,0.45)' : PCOL[hid];
-  ctx.beginPath(); ctx.ellipse(x, y + 1.5, 17, 4, 0, 0, Math.PI * 2); ctx.fill();
-  if (active && !held) {
-    const pu = 0.5 + 0.5 * Math.sin(G.clock * 6);
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.4 + 0.5 * pu).toFixed(3) + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y + 1.5, 21 + pu * 3, 5.5 + pu, 0, 0, Math.PI * 2); ctx.stroke();
-  }
-  if (cr.lane === 0) {
-    // the upper street: a winch; its rope runs down through a pulley under the street to the plank's middle
-    if (br.kind === 'plank') {
-      for (const [c, lw] of [[C.ropeDark, 4], [br.done ? '#d8c9a8' : C.rope, 2]]) {
-        ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, bb + 9); ctx.lineTo(br.cx, pose.py - 2); ctx.stroke();
-      }
-    }
-    // (cached) the pulley under the street and the winch: braced timber legs, a drum wrapped in rope, iron caps
-    paStamp('quakepulley', x - 7, bb - 1, 14, 16, 2, g => {
-      paMetal(g, 4, 0, 6, 8, '#5d5872', { r: 1, lw: 0.8, rivets: false });
-      paStud(g, 7, 10, 5.5, '#8e88a8', { collar: false });
-      g.strokeStyle = '#5d5872'; g.lineWidth = 0.8; paCirc(g, 7, 10, 3.6); g.stroke();
-      g.fillStyle = '#3b3550'; paCirc(g, 7, 10, 2); g.fill();
-    });
-    paStamp('quakewinch', x - 16, y - 32, 32, 32, 3, g => {
-      g.fillStyle = 'rgba(40,30,60,0.22)'; g.beginPath(); g.ellipse(16, 32, 17, 2.5, 0, 0, Math.PI * 2); g.fill();
-      g.lineCap = 'round';
-      for (const [ax, bx2] of [[3, 11], [29, 21]]) {
-        g.strokeStyle = '#4a2e1c'; g.lineWidth = 5.4; g.beginPath(); g.moveTo(ax, 32); g.lineTo(bx2, 8); g.stroke();
-        g.strokeStyle = '#6b4630'; g.lineWidth = 3.6; g.stroke();
-        g.strokeStyle = 'rgba(255,220,170,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax - 0.8, 31); g.lineTo(bx2 - 0.8, 9); g.stroke();
-      }
-      g.strokeStyle = '#4a2e1c'; g.lineWidth = 3; g.beginPath(); g.moveTo(7, 22); g.lineTo(25, 22); g.stroke();
-      g.strokeStyle = '#8a5833'; g.lineWidth = 1.8; g.stroke();
-      paNail(g, 8, 22, '#8a5833', 1); paNail(g, 24, 22, '#8a5833', 1);
-      paPlank(g, 6, 1, 20, 11, '#8a5833', 751, { r: 4, lw: 1.2 });
-      g.fillStyle = C.rope; for (let k = -6; k <= 6; k += 4) g.fillRect(16 + k - 1, 2, 2, 9);
-      g.fillStyle = C.ropeDark; for (let k = -6; k <= 6; k += 4) g.fillRect(16 + k + 0.6, 2, 0.6, 9);
-      for (const cx of [6, 26]) { paMetal(g, cx - 2, 0, 4, 13, '#5d5872', { r: 1.5, lw: 0.8, rivets: false }); }
-    });
-    const a = br.up * Math.PI * 3 + (br.kind === 'car' ? br.s * 14 : br.b * 0.8);
-    ctx.strokeStyle = '#3b3550'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y - 25.5); ctx.lineTo(x + Math.cos(a) * 11, y - 25.5 + Math.sin(a) * 11); ctx.stroke();
-    ctx.fillStyle = C.gold; circle(x + Math.cos(a) * 11, y - 25.5 + Math.sin(a) * 11, 3); ctx.fill();
-  } else {
-    // the lower street: a jack with a prop pole up to the plank's middle
-    const top = pose.py + QUAKE.plankTh + 1, px = br.cx;
-    // a timber prop pole with grain and iron bands, a cap plate, and a screw jack with a lit gold handle bar
-    const ph = y - 5 - top;
-    if (ph > 0) paPlank(ctx, px - 4.5, top, 9, ph, '#a06a40', 760 + Math.round(px), { r: 1.5, lw: 1.2, vert: true });
-    for (let yy = top + 30; yy < y - 30; yy += 46) { paMetal(ctx, px - 5.5, yy, 11, 4, '#5d5872', { r: 1, lw: 0.8, rivets: false }); paNail(ctx, px, yy + 2, '#8e88a8', 0.9); }
-    paMetal(ctx, px - 9, top - 1, 18, 4, '#5d5872', { r: 1, lw: 0.8, rivets: false });
-    paStamp('quakejack', x - 13, y - 20, 26, 20, 3, g => {
-      g.fillStyle = 'rgba(40,30,60,0.22)'; g.beginPath(); g.ellipse(13, 20, 15, 2.5, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#4c4566'; g.fillRect(10, 5, 6, 9);
-      g.strokeStyle = '#8e88a8'; g.lineWidth = 0.8; g.beginPath(); for (let yy = 6; yy < 14; yy += 2) { g.moveTo(10, yy); g.lineTo(16, yy + 1); } g.stroke();
-      paMetal(g, 0, 13, 26, 7, '#5d5872', { r: 2, lw: 1, step: 9, ins: 3.5 });
-      paRod(g, 2, 1, 22, 4, '#e0b453');
-    });
-  }
-}
-function quakeDrawPlank(st, br) {
-  const pose = quakePose(br), hl = br.hl, tk = QUAKE.plankTh;
-  ctx.save(); ctx.translate(br.cx, pose.py); ctx.rotate(br.th);
-  // (cached per length) butted boards with grain and knots, a lit top, a darker edge face, nails at each joint, outline
-  const ps = paSprite('quakeplank|' + C.plank, 2 * hl, tk, 3, g => {
-    g.fillStyle = C.plankDark; paRR(g, 0, 0, 2 * hl, tk, 3); g.fill();
-    for (let x = 0, i = 0; x < 2 * hl; x += 38, i++) {
-      const w = Math.min(38, 2 * hl - x);
-      g.save(); paRR(g, 0, 0, 2 * hl, tk - 3, 3); g.clip();
-      g.fillStyle = i % 2 ? paDk(C.plank, 0.05) : C.plank; g.fillRect(x, 0, w, tk - 3);
-      paGrain(g, x, 0, w, tk - 3, C.plank, 780 + i * 7);
-      g.restore();
-      if (x > 0) { g.fillStyle = C.plankDark; g.fillRect(x, 0, 1.5, tk - 3); }
-      paNail(g, x + 6, tk / 2 - 1, C.plank, 1.1);
-    }
-    g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(3, 0.8, 2 * hl - 6, 1.4);
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(2, tk - 3, 2 * hl - 4, 1);
-    g.strokeStyle = paDk(C.plankDark, 0.35); g.lineWidth = 1.2; paRR(g, 0, 0, 2 * hl, tk, 3); g.stroke();
-  });
-  ctx.drawImage(ps.c, -hl - ps.pad, -ps.pad, ps.c.width / ps.sc, ps.c.height / ps.sc);
-  // the fitting in the middle: a ring for the rope (lower streets), a bracket on the pole (upper streets)
-  ctx.fillStyle = '#5d5872';
-  if (br.lane === 1) { ctx.strokeStyle = '#5d5872'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -2, 3, 0, Math.PI * 2); ctx.stroke(); }
-  else ctx.fillRect(-9, tk - 1, 18, 3);
-  if (br.gold) {
-    for (const bx of [-hl * 0.5, hl * 0.5]) {
-      ctx.fillStyle = C.goldDark; ctx.fillRect(bx - 4, -1.5, 8, tk + 3);
-      ctx.fillStyle = C.gold; ctx.fillRect(bx - 3, -1, 6, tk + 2);
-    }
-    const sx = ((G.clock * 160) % (2 * hl + 80)) - hl - 40;
-    ctx.fillStyle = 'rgba(255,240,170,0.55)'; ctx.fillRect(clamp(sx, -hl, hl), 0, Math.max(0, Math.min(18, hl - sx)), tk - 3);
-  }
-  if (br.done) {
-    for (const bx of [-br.hw - 3, br.hw + 3]) {
-      ctx.fillStyle = '#5d5872'; circle(bx, tk / 2 - 1, 3.3); ctx.fill();
-      ctx.fillStyle = '#c9c4dc'; circle(bx - 0.8, tk / 2 - 1.8, 1.2); ctx.fill();
-    }
-  }
-  if (br.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (br.flash / 0.6 * 0.7).toFixed(3) + ')'; rr(-hl, 0, 2 * hl, tk, 3); ctx.fill(); }
-  ctx.restore();
-}
-function quakeCrateShape(c) {   // origin at the bottom middle
-  const w = QUAKE.crateW, h = QUAKE.crateH;
-  const fruit = ['#ff9f1c', '#e8344e', '#7cc576'][Math.floor(c.wob) % 3];
-  ctx.fillStyle = fruit;
-  for (const fx of [-7, 0, 7]) { circle(fx, -h - 1 + (fx ? 1 : -1), 4.2); ctx.fill(); }
-  // (cached) a slatted fruit crate: frame boards, slats with grain, a cross brace, corner nails, outline; fruit with a glint
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (const fx of [-7, 0, 7]) { circle(fx - 1.4, -h - 2.4 + (fx ? 1 : -1), 1.3); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(40,20,20,0.35)'; ctx.lineWidth = 0.8; for (const fx of [-7, 0, 7]) { circle(fx, -h - 1 + (fx ? 1 : -1), 4.2); ctx.stroke(); }
-  paStamp('quakecrate', -w / 2, -h, w, h, 2, g => {
-    paCrate(g, 0, 0, w, h, '#d9a066', 771, { noBrace: true, lw: 1.6 });
-    g.save(); g.beginPath(); g.rect(3, 3, w - 6, h - 6); g.clip();
-    g.strokeStyle = '#8a5833'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(3, 3); g.lineTo(w - 3, h - 3); g.moveTo(w - 3, 3); g.lineTo(3, h - 3); g.stroke();
-    g.strokeStyle = '#e8b47c'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(3, 2.4); g.lineTo(w - 3, h - 3.6); g.moveTo(w - 3, 2.4); g.lineTo(3, h - 3.6); g.stroke();
-    g.restore();
-  });
-}
-function quakeDrawCrate(br, c) {
-  if (c.gone) {
-    if (!c.fall) return;
-    const f = c.fall;
-    ctx.save(); ctx.globalAlpha = clamp(1 - f.t / 0.7, 0, 1); ctx.translate(f.x, f.y); ctx.rotate(f.rot); quakeCrateShape(c); ctx.restore();
-    return;
-  }
-  const pose = quakePose(br), x = br.cx + c.u, y = pose.py + Math.tan(br.th) * c.u;
-  const sq = c.boing > 0 ? 1 - 0.2 * Math.sin(c.boing / 0.25 * Math.PI) : 1;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(br.th); ctx.scale(2 - sq, sq); quakeCrateShape(c); ctx.restore();
-}
-// the cable car: the rails still span the crack (only the car can roll on them); a cable runs from the winch's pulley
-// down to a wheel at the far end, then back along the rails to the car's grip
-function quakeDrawCarBack(st, br) {
-  const X = br.carX, F = br.cy, cw = QUAKE.carW, cr = br.crank;
-  ctx.fillStyle = '#4a4560'; for (let x = br.x0 + 6; x < br.x1 - 4; x += 22) { ctx.fillRect(x, F + 2, 4, 10); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x, F + 2, 1, 10); ctx.fillStyle = '#4a4560'; }
-  for (const ry2 of [F + 3, F + 8]) paRod(ctx, br.x0 - 8, ry2, br.x1 - br.x0 + 16, 2.8, '#8e88a8');
-  if (cr) {
-    const fx = br.x1 + 16, fy = F + 6, gx = X + cw / 2;
-    ctx.strokeStyle = '#3b3550'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cr.x, QUAKE.bandBot + 9); ctx.lineTo(fx, fy - 5); ctx.moveTo(fx, fy + 5); ctx.lineTo(gx, F + 9); ctx.stroke();
-    ctx.fillStyle = '#8e88a8'; circle(fx, fy, 6); ctx.fill(); ctx.fillStyle = '#3b3550'; circle(fx, fy, 2.2); ctx.fill();
-  }
-  // the far wall of the car, the floor and the wheels
-  ctx.fillStyle = '#f6e7c1'; ctx.fillRect(X + 3, F - 70, cw - 6, 44);
-  ctx.fillStyle = '#9fd3ef'; for (let i = 0; i < 3; i++) { rr(X + 10 + i * 25, F - 64, 20, 24, 4); ctx.fill(); }
-  ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { rr(X + 10 + i * 25, F - 64, 20, 24, 4); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let i = 0; i < 3; i++) ctx.fillRect(X + 13 + i * 25, F - 61, 2.5, 12);
-  ctx.fillStyle = '#c23a50'; ctx.fillRect(X + 3, F - 26, cw - 6, 26);
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(X + 3, F - 26, cw - 6, 2);
-  ctx.strokeStyle = '#7d1b2e'; ctx.lineWidth = 1; for (let px2 = X + 3 + (cw - 6) / 4; px2 < X + cw - 4; px2 += (cw - 6) / 4) { ctx.beginPath(); ctx.moveTo(px2, F - 24); ctx.lineTo(px2, F - 15); ctx.stroke(); }
-  ctx.fillStyle = '#8a5833'; ctx.fillRect(X + 10, F - 13, cw - 20, 4);
-  ctx.fillStyle = '#6b3b2a'; ctx.fillRect(X, F, cw, 5);
-  ctx.fillStyle = '#3a2a3a'; ctx.fillRect(X + 8, F + 5, cw - 16, 4);
-  for (const wx of [X + 20, X + cw - 20]) { ctx.fillStyle = '#2a2440'; circle(wx, F + 9, 5.5); ctx.fill(); ctx.fillStyle = '#8e88a8'; circle(wx, F + 9, 2); ctx.fill(); }
-}
-function quakeDrawCarFront(st, br) {
-  const X = br.carX, F = br.cy, cw = QUAKE.carW, red = '#b0283f', redD = '#7d1b2e';
-  ctx.fillStyle = red; ctx.fillRect(X + 1, F - 72, 4, 60); ctx.fillRect(X + cw - 5, F - 72, 4, 60);
-  ctx.fillStyle = redD; rr(X - 5, F - 80, cw + 10, 10, 5); ctx.fill();
-  ctx.fillStyle = '#f6e7c1'; rr(X + 14, F - 91, cw - 28, 12, 3); ctx.fill();
-  text(st.deco === 'ferry' ? 'FERRY' : 'POWELL ST', X + cw / 2, F - 84.5, 9, redD, 'center', 'body');
-  if (br.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; rr(X - 5, F - 80, cw + 10, 10, 5); ctx.stroke(); }
-  ctx.fillStyle = red; rr(X + 6, F - 13, cw - 12, 14, 3); ctx.fill();
-  ctx.strokeStyle = br.gold ? '#fff2b0' : C.gold; ctx.lineWidth = 1; rr(X + 9, F - 10.5, cw - 18, 9, 2); ctx.stroke();
-  text('6', X + cw / 2, F - 5.5, 9, C.gold, 'center', 'body');
-  const sw = br.bellT > 0 && !reduceMotion ? Math.sin(br.bellT * 30) * 0.5 : 0;
-  ctx.save(); ctx.translate(X + 13, F - 70); ctx.rotate(sw);
-  ctx.fillStyle = C.goldDark; ctx.fillRect(-0.75, 0, 1.5, 4);
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(0, 9, 5, Math.PI, 0); ctx.lineTo(6, 10.5); ctx.lineTo(-6, 10.5); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-function quakeDrawCrackFx(br, f) {   // as a room starts, the cracks flash open
-  ctx.strokeStyle = 'rgba(255,240,200,' + f.toFixed(3) + ')'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(br.x0, br.cy + 2);
-  for (let x = br.x0, k = 0; x <= br.x1; x += 15, k++) ctx.lineTo(x, br.cy + 2 + (k % 2 ? 6 : -2) * f);
-  ctx.stroke();
-}
+  draw() {
+    const st = G.mst; if (!st.h) return; const t = reduceMotion ? 0 : G.clock, V = Cam.view(), a = V.x - 40, b = V.x + V.w + 40, on = (x0, x1) => x1 > a && x0 < b;
+    for (const f of [0, 1]) { if (on(-300, SFQ.gap[1] + 160)) this.hill1(st, t, V, f); if (on(SFQ.gap[1] - 40, 5000)) this.valley(st, t, V, f); if (on(4800, 14100)) this.hill2(st, t, V, f); if (on(13000, 17000)) this.port(st, t, V, f); if (!f) Lumen.mark(); }
+    if (on(SFQ.gap[0] - 120, SFQ.gap[1] + 120)) this.plankDraw(st, st.planks[0], t); if (st.car && on(st.car.x - 420, st.car.x + 420)) this.carDraw(st, t);
+    for (const q of st.pets) if (q.by < 0) { const w = q.f < 0 ? [q.x, sfqHill(q.x) + q.y] : st.fall ? null : this.at(st, q.x, -q.f * SFQ.hotel.h + q.y); if (w && Cam.see(w[0], w[1], 40)) this.petDraw(q, w[0], w[1], t); } else if (q.t < 0.7) { const h = st.h[q.by], u = q.t / 0.7, X = q.w[0] + (h.x - q.w[0]) * u, Y = q.w[1] + (h.y - 50 - q.w[1]) * u - Math.sin(u * 3.14) * 40; this.put(this.sp('p' + q.k, [-26, -50, 26, 6], c => SFQPart.pet(c, q.k)), X, Y + 16, u * 6.28, 1 - u * 0.6, 1 - u * 0.6); }
+    for (const q of st.drops) if (q.t >= 0 && !q.done) { const u = Math.min(1, q.t / 1.35); this.put(this.folk(q.k, 0), q.px, q.py + 24, Math.sin(q.t * 9 + q.i) * 0.22); if (u > 0.2) { const S = st.car.seg, k = 0.5 + q.u * 128 / SFQ.car, X = S.x0 + (S.x1 - S.x0) * k, Y = S.y0 + (S.y1 - S.y0) * k; ctx.strokeStyle = `rgba(255,244,200,${0.4 + u * 0.5})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(X, Y - 2, 30 - u * 10, 7 - u * 2, st.car.a, 0, 6.3); ctx.stroke(); } }
+    this.robeOut(st, t); if (st.blanket) this.quilt(st, t); this.heroes(st, t);
+  },
+  petDraw(q, x, y, t) { const j = Math.abs(Math.sin(t * 5 + q.x)) * 5, s = this.sp('halo', [-40, -40, 40, 40], c => { const g = c.createRadialGradient(0, 0, 4, 0, 0, 38); g.addColorStop(0, 'rgba(255,238,170,0.75)'); g.addColorStop(1, 'rgba(255,238,170,0)'); c.fillStyle = g; c.fillRect(-40, -40, 80, 80); }); this.put(s, x, y - 2, 0, 1 + Math.sin(t * 4) * 0.08, 1 + Math.sin(t * 4) * 0.08); this.put(this.sp('p' + q.k, [-26, -50, 26, 6], c => SFQPart.pet(c, q.k)), x, y + 18 - j, 0, Math.sin(q.x) > 0 ? -1 : 1, 1); if (q.f < 0) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + 22, 16, 4, 0, 0, 6.3); ctx.stroke(); } },
+  heroes(st, t) {
+    const up = st.blanket > 0; st.h.forEach((h, i) => { if (h.out) return; const o = st.h[1 - i], d = o.x > h.x ? 1 : -1, g = h.g, sw = st.quake && !st.car.go && st.shake > 0.3 && g; let pose = '', hands = null, face = h.face, mood = null, rot = 0;
+      if (h.hold) { hands = [[8, -17 + Math.sin(t * 14) * 0.8], [12, -12]]; mood = 'fierce'; } else if (h.push) pose = 'push'; else if (up) { face = d; hands = [[9, -22 - st.sag * -5], [13, -20 + st.sag * 5]]; mood = st.sag > 0.2 ? 'happy' : null; } else if (st.fall && !st.down) mood = 'scared'; else if (g && g.kind === 'plank') { hands = [[-14, -20 + Math.sin(t * 7) * 4], [14, -20 - Math.sin(t * 7) * 4]]; mood = 'scared'; } else if (!g && h.vy > 420) mood = 'wow';
+      if (st.sail) { pose = 'cheer'; hands = null; mood = 'happy'; } if (g && (g.kind === 'floor' || g.kind === 'roof') && !st.fall) rot = g.a * 0.7; if (g && g.kind === 'car') rot = g.a * 0.6;
+      GAMES.hero(i, h.x, h.y + (sw ? Math.sin(t * 50 + i) * 1.2 : 0), { s: SFQ.S, face, vx: st.car.go && !st.end ? (h.run || 0) : h.run, vy: h.vy, air: !g, stun: h.stun > 0, pose, hands, mood, rot }); });
+  },
+  // a patchwork quilt held between the two
+  quilt(st, t) {
+    const [p, q] = st.h[0].x < st.h[1].x ? st.h : [st.h[1], st.h[0]], x0 = p.x + 15, x1 = q.x - 15, y0 = p.y - 25, y1 = q.y - 25, d = Math.max(6, x1 - x0), dip = 5 + (1 - d / 110) * 16 + st.sag * 17 + Math.sin(t * 11) * 1.6, n = 8, Y = u => y0 + (y1 - y0) * u + Math.sin(u * 3.1416) * dip, X = u => x0 + (x1 - x0) * u, C2 = ['#c9443c', '#fff1da', '#2f7f86', '#e8b84c', '#7a4a86', '#fff1da', '#4f8a54', '#e88a6c'];
+    for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, a = r * 7, b2 = a + 7.4; ctx.fillStyle = C2[(i + r * 3) % 8]; ctx.beginPath(); ctx.moveTo(X(u), Y(u) + a); ctx.lineTo(X(v), Y(v) + a); ctx.lineTo(X(v), Y(v) + b2 + (r ? Math.sin(v * 9 + t * 8) * 1.6 : 0)); ctx.lineTo(X(u), Y(u) + b2 + (r ? Math.sin(u * 9 + t * 8) * 1.6 : 0)); ctx.closePath(); ctx.fill(); }
+    ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 2.6; ctx.beginPath(); for (let i = 0; i <= 12; i++) ctx.lineTo(X(i / 12), Y(i / 12)); ctx.stroke();
+  },
 
-/* ---------- drawing over the players: the car's front, gauges, arrows, badges, hints, pops ---------- */
-function quakeDrawTop(st) {
-  if (!st.bridges) return;
-  const k = hudBig() ? 1.35 : 1, A = quakeActive(st), t = G.clock;
-  for (const br of st.bridges) if (br.kind === 'car') quakeDrawCarFront(st, br);
-  const lift = G.players.map(() => 6 * k);   // how far over each head the next thing goes
-  // the balance gauge over each holder
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (P.grip && p.alive) { quakeDrawGauge(st, P.grip, p, k); lift[p.id] = 44 * k; }
-  }
-  if (A && G.introT <= 0) {
-    // where to go: a bouncing ▼ over the crank to hold, a ▶ for the crosser once the way is ready
-    const br = A.br, cr = br.crank, X = G.players[A.X], PX = st.pl[A.X];
-    if (cr && br.held < 0) quakeArrow(cr.x, cr.y - 66 - Math.abs(Math.sin(t * 4)) * 6 * (reduceMotion ? 0 : 1), PCOL[A.H], 'down', k);
-    const ready = br.held >= 0 && (br.kind === 'car' ? br.s < 0.05 : br.up >= 1);
-    const bob = reduceMotion ? 0 : Math.abs(Math.sin(t * 5)) * 6;
-    if (X.alive && !PX.whoa && quakeLaneOf(X) === br.lane && st.wave.phase !== 'shake') {
-      if (ready && !PX.on && X.x + X.w / 2 < br.x0 + 4) quakeArrow(br.x0 - 12 + bob + (br.kind === 'car' ? 36 : 0), br.cy - 44, PCOL[A.X], 'right', k);
-      if (br.kind === 'car' && br.parked && PX.on === br) quakeArrow(br.x1 + 14 + bob, br.cy - 44, PCOL[A.X], 'right', k);
-    }
-    // who does what, as a room starts
-    if (st.liveT < QUAKE.roleT) {
-      const a = clamp((QUAKE.roleT - st.liveT) / 0.6, 0, 1);
-      for (const [id, s, col] of [[A.H, br.kind === 'car' ? 'Pull the car' : 'Hold the bridge', C.gold], [A.X, br.kind === 'car' ? 'Ride across' : 'Cross', '#ffffff']]) {
-        const p = G.players[id];
-        if (!p.alive) continue;
-        quakeBadge(p, s, col, a, k, p.y - lift[id] - 10 * k);
-        lift[id] += 24 * k;
-      }
-    }
-  }
-  for (const p of G.players) { const P = st.pl[p.id]; if (P.hint && p.alive) quakeBubble(p, P.hint, k, p.y - lift[p.id]); }
-  for (const q of st.pops) {
-    const sc = q.t < 0.12 ? 0.5 + q.t / 0.12 * 0.7 : q.t < 0.2 ? 1.2 - (q.t - 0.12) / 0.08 * 0.2 : 1, size = q.size * k;
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const hw = ctx.measureText(q.s).width / 2 + 10, x = clamp(q.x, hw, W - hw), y = Math.max(86 + size / 2, q.y - q.t * 26);
-    ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.35, 0, 1); bigText(q.s, x, y, size, q.col, sc); ctx.restore();
-  }
-}
-function quakeArrow(x, y, col, dir, k) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); if (dir === 'right') ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(0, 7); ctx.closePath(); ctx.stroke(); ctx.fill();
-  ctx.restore();
-}
-// the level gauge: keep the ball in the green (the cable car: a little track with the car on it)
-function quakeDrawGauge(st, br, p, k) {
-  const w = 100 * k, h = 14 * k, x = clamp(p.x + p.w / 2, w / 2 + 30 * k, W - w / 2 - 30 * k), y = p.y - 24 * k, hw = w / 2;
-  ctx.fillStyle = 'rgba(28,26,54,0.85)'; rr(x - hw - 6 * k, y - h / 2 - 5 * k, w + 12 * k, h + 10 * k, (h + 10 * k) / 2); ctx.fill();
-  if (br.kind === 'car') {
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(x - hw, y - 2 * k, w, 4 * k, 2 * k); ctx.fill();
-    ctx.fillStyle = C.grass; circle(x + hw - 2 * k, y, 4 * k); ctx.fill();
-    const cx = x - hw + 10 * k + clamp(br.s, 0, 1) * (w - 22 * k);
-    ctx.fillStyle = '#b0283f'; rr(cx - 9 * k, y - 6 * k, 18 * k, 10 * k, 3 * k); ctx.fill();
-    ctx.fillStyle = '#f6e7c1'; ctx.fillRect(cx - 6 * k, y - 4 * k, 12 * k, 3.5 * k);
-    ctx.fillStyle = '#2a2440'; circle(cx - 5 * k, y + 5 * k, 2 * k); ctx.fill(); circle(cx + 5 * k, y + 5 * k, 2 * k); ctx.fill();
-    const rider = G.players.some(q => st.pl[q.id].on === br);
-    if (rider && !br.parked && Math.sin(G.clock * 8) > -0.3) quakeArrow(x + hw + 18 * k, y, PCOL[p.id], 'right', k * 0.8);
-    return;
-  }
-  const gz = hw * QUAKE.green, yz = hw * QUAKE.red, b = clamp(br.b, -1, 1);
-  ctx.save(); rr(x - hw, y - h / 2, w, h, h / 2); ctx.clip();
-  ctx.fillStyle = '#ff7a6b'; ctx.fillRect(x - hw, y - h / 2, w, h);
-  ctx.fillStyle = '#ffd36b'; ctx.fillRect(x - yz, y - h / 2, 2 * yz, h);
-  ctx.fillStyle = '#7ee0a0'; ctx.fillRect(x - gz, y - h / 2, 2 * gz, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x - 0.75 * k, y - h / 2, 1.5 * k, h);
-  ctx.restore();
-  const bx = x + b * (hw - h / 2), red = Math.abs(b) >= QUAKE.red;
-  if (red && Math.sin(G.clock * 18) > 0) { ctx.strokeStyle = '#ff7a6b'; ctx.lineWidth = 2.5 * k; circle(bx, y, h / 2 + 5 * k); ctx.stroke(); }
-  ctx.fillStyle = '#ffffff'; circle(bx, y, h / 2 + 1.5 * k); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
-  // which way to lean it back (it blinks when the ball leaves the green)
-  if (Math.abs(b) > QUAKE.green && Math.sin(G.clock * 10) > -0.4) {
-    const dir = b > 0 ? -1 : 1;
-    ctx.save(); ctx.translate(x + dir * (hw + 18 * k), y); ctx.scale(k * 0.8, k * 0.8); ctx.rotate(dir > 0 ? -Math.PI / 2 : Math.PI / 2);
-    ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(0, 7); ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.restore();
-  }
-}
-function quakeBadge(p, s, col, a, k, y) {
-  const fs = 12 * k;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(s).width + 16 * k, h = 19 * k, x = clamp(p.x + p.w / 2, w / 2 + 4, W - w / 2 - 4);
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(28,26,54,0.85)'; rr(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 1.5; ctx.stroke();
-  text(s, x, y + 0.5, fs, col, 'center', 'body');
-  ctx.restore();
-}
-function quakeBubble(p, hint, k, bottom) {
-  const fs = 13 * k, a = clamp(Math.min(hint.t / 0.15, (hint.life - hint.t) / 0.3), 0, 1);
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(hint.s).width + 18 * k, h = 24 * k, cx = p.x + p.w / 2, x = clamp(cx, w / 2 + 4, W - w / 2 - 4), y = Math.max(h / 2 + 78, bottom - 6 * k - h / 2);
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  rr(x - w / 2, y - h / 2, w, h, 8 * k); ctx.fill(); ctx.stroke();
-  const tx = clamp(cx, x - w / 2 + 12, x + w / 2 - 12);
-  ctx.beginPath(); ctx.moveTo(tx - 6 * k, y + h / 2 - 1); ctx.lineTo(tx, y + h / 2 + 6 * k); ctx.lineTo(tx + 6 * k, y + h / 2 - 1); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(tx - 6 * k, y + h / 2); ctx.lineTo(tx, y + h / 2 + 6 * k); ctx.lineTo(tx + 6 * k, y + h / 2); ctx.stroke();
-  text(hint.s, x, y + 0.5, fs, C.ink, 'center', 'body');
-  ctx.restore();
-}
+  // ----- Nob Hill
+  hill1(st, t, V, front) {
+    const A = SFQPart, end = SFQ.gap[0], near = x => x > V.x - 80 && x < V.x + V.w + 80; // each slab carries its house, that leans with it
+    if (!front) for (const q of st.slabs) { const w = q.x1 - q.x0; if (q.dy > 900 || q.x1 < V.x - 160 || q.x0 > V.x + V.w + 160) continue; const x = (q.x0 + q.x1) / 2, y = (q.y0 + q.y1) / 2, hw = Math.min(166, q.hw * 2 - 12), k = q.i % 4 === 3 ? 'shop' : 'lady', h = 232 + (q.i * 67) % 96; ctx.save(); ctx.translate(x, y); ctx.rotate(q.a * 0.45 + (q.da || 0) * 0.55); if (q.i < 3) ctx.translate(-34, 0); this.houseAt({ k, seed: q.i * 5 + 2, w: hw, h, x: 0, y: 6 }); ctx.restore(); }
+    if (!front) return;
+    // what is under the street: earth, and nothing at all where it has gone
+    const x0 = Math.max(-260, V.x - 20), x1 = Math.min(end, V.x + V.w + 20), bot = V.y + V.h + 30; if (x1 > x0) { ctx.fillStyle = A.g(ctx, 0, V.y + V.h * 0.4, 0, bot, '#5a3448', '#33203c', '#1a1228'); ctx.beginPath(); ctx.moveTo(x0, bot); for (let x = Math.floor(x0 / 22) * 22; x <= x1 + 22; x += 22) { const X = Math.min(x, x1), g = clamp((st.tear + 70 - X) / 150, 0, 1); ctx.lineTo(X, sfqHill(X) + 44 + g * 250 + (hash(x, 5) % 26)); } ctx.lineTo(x1, bot); ctx.fill(); }
+    for (const q of st.slabs) { const w = Math.round(q.hw * 2); if (q.dy > 900 || q.x1 < V.x - 60 || q.x0 > V.x + V.w + 60) continue; const s = this.sp('slab' + q.i, [-4, -4, w + 4, 256], c => A.slab(c, w, q.i)); ctx.save(); ctx.translate(q.x0, q.y0); ctx.rotate(q.a); blitSprite(s, 0, 0); const lx = q.i & 1 ? w - 22 : 20; blitSprite(this.sp('lamp', [-14, -130, 14, 4], c => A.lampPost(c)), lx, 0); if (q.i % 3 === 0) blitSprite(this.sp('hyd', [-14, -34, 14, 2], c => A.hydrant(c)), w * 0.55, 0); if (Cam.see(q.x0 + lx, q.y0 - 104, 120)) Lumen.lamp(lx, -104, 130, '#ffd894', 0.5 * (st.quake && (q.i * 7 + Math.floor(t * 9)) % 5 === 0 ? 0.2 : 1)); if (q.ph !== 'firm') { this.jet(q, w, t); } ctx.restore(); }
+    // light and dust out of the cracks
+    if (st.quake) for (const q of st.slabs) if (q.ph !== 'firm' && near(q.x1)) { Lumen.lamp(q.x1 + 4, q.y1 + 90, 120, '#ff9a5c', 0.35); const u = (t * 0.4 + q.i * 0.37) % 1; ctx.globalAlpha = (1 - u) * 0.34; const r = 14 + u * 34; ctx.drawImage(softPuff('#e8cdb8'), q.x1 - r + Math.sin(q.i) * 10, q.y1 + 30 - u * 90 - r, r * 2, r * 2); ctx.globalAlpha = 1; }
+    // the crack: mist far down
+    if (V.x + V.w > end - 40) { const X0 = end, X1 = SFQ.gap[1], y = SFQ.y + 70; ctx.fillStyle = A.g(ctx, 0, y, 0, y + 330, 'rgba(46,28,58,0)', 'rgba(40,24,52,0.75)', '#1c1430'); ctx.fillRect(X0 - 4, y, X1 - X0 + 8, V.y + V.h - y + 40); for (let i = 0; i < 7; i++) { const u = (t * 0.07 + i / 7) % 1, r = 46 + (i % 3) * 16; ctx.globalAlpha = 0.24 * Math.sin(u * 3.14); ctx.drawImage(softPuff('#ffc79a'), X0 + 20 + ((i * 97) % 270) - r + Math.sin(t + i) * 12, SFQ.y + 300 - u * 210 - r, r * 2, r * 2); } ctx.globalAlpha = 1; Lumen.lamp((X0 + X1) / 2, SFQ.y + 260, 240, '#ff9a5c', 0.5); }
+  },
+  // water from the broken pipe at a slab's end
+  jet(q, w, t) { if (q.i % 3 !== 1 && q.i % 5) return; const y = 104 + (q.i % 3) * 18; ctx.strokeStyle = 'rgba(214,244,246,0.75)'; ctx.lineCap = 'round'; for (let k = 0; k < 3; k++) { ctx.lineWidth = 7 - k * 2; ctx.beginPath(); for (let i = 0; i <= 8; i++) { const u = i / 8 * 0.8; ctx.lineTo(w - 4 + u * (52 + k * 12), y + u * u * 190 + Math.sin(t * 22 + i + k * 2) * 1.6); } ctx.stroke(); } for (let i = 0; i < 9; i++) { const u = (t * 1.5 + i / 9) % 1, x = w + 6 + u * 60 + Math.sin(i * 4) * 8, Y = y + u * u * 170, r = 7 + u * 15; ctx.globalAlpha = (1 - u) * 0.8; ctx.drawImage(softPuff('#f0ffff'), x - r, Y - r, r * 2, r * 2); } ctx.globalAlpha = 1; },
+  // the frames, the ropes and the plank
+  plankDraw(st, q, t) {
+    const A = SFQPart, l = q.x1 - q.x0, s = q.seg, k = q.hotel ? 0.55 : 1, gib = this.sp('gib', [-16, -166, 20, 4], c => A.gib(c)), top = 152 * k, on = q.hold >= 0; let P; if (q.hotel) { ctx.save(); this.frame(st); P = [q.x0, q.y, q.x0 + Math.cos(s.a - st.sway) * l, q.y + Math.sin(s.a - st.sway) * l, s.a - st.sway]; } else P = [s.x0, s.y0, s.x1, s.y1, s.a];
+    const gx = [q.x0 - 12, q.x1 + 12]; for (const x of gx) this.put(gib, x, q.y, 0, x < (q.x0 + q.x1) / 2 ? k : -k, k); ctx.strokeStyle = '#f0d9a8'; ctx.lineWidth = 3 * (k + 0.2) / 1.2; ctx.lineCap = 'round'; for (const i of [0, 1]) { const gX = gx[i], rx = q.ropes[i], held = on && q.side === i, hx = held ? rx + (i ? -10 : 10) : rx, hy = held ? q.y - 20 + Math.sin(t * 16) : q.y - 34 * k - 18 + Math.sin(t * 2 + i) * 3; ctx.beginPath(); ctx.moveTo(P[2], P[3]); ctx.lineTo(gX, q.y - top); if (held) ctx.lineTo(hx, hy); else ctx.quadraticCurveTo(rx, q.y - top * 0.8, hx, hy); ctx.stroke(); ctx.fillStyle = on ? (held ? '#ffe08a' : '#d9a868') : '#ffe08a'; ctx.strokeStyle = '#8a5638'; if (!held) { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(hx, hy + 8, 7, 0, 6.3); ctx.strokeStyle = on ? '#c98f5c' : '#ffe08a'; ctx.stroke(); ctx.strokeStyle = '#f0d9a8'; ctx.lineWidth = 3 * (k + 0.2) / 1.2; } }
+    ctx.save(); ctx.translate(P[0], P[1]); ctx.rotate(P[4]); blitSprite(this.sp('plank' + l, [-4, -4, l + 4, 16], c => A.plank(c, l)), 0, 0); ctx.restore(); if (q.hotel) ctx.restore();
+  },
 
-/* ---------- HUD: time and crossings (top right), the seismograph (top centre) ---------- */
-const QUAKE_SEIS = { wait: ['All calm', '#9fe3b0'], calm: ['All calm', '#9fe3b0'], warn: ['Rumble coming!', '#ffc53d'], shake: ['RUMBLE! Hold on!', '#ff9a8a'] };
-function quakeHud(st) {
-  if (!st.bridges) return;
-  const big = hudBig(), k = big ? 1.3 : 1, fs = 14 * k, h = 28 * k;
-  // right: the time and one little plank (or car) per crossing in this room, filled in once crossed
-  const tm = fmtTime(G.time);
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const tw = ctx.measureText(tm).width, n = st.bridges.length, iw = 17 * k, gap = 5 * k;
-  const w = 15 * k + tw + 12 * k + n * (iw + gap) - gap + 15 * k, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  text(tm, x0 + 15 * k, cy, fs, C.paper, 'left', 'body');
-  st.bridges.forEach((br, i) => {
-    const bx = x0 + 15 * k + tw + 12 * k + i * (iw + gap);
-    ctx.fillStyle = br.done ? (br.kind === 'car' ? '#e0475e' : C.plank) : 'rgba(255,255,255,0.22)';
-    if (br.kind === 'car') { rr(bx + 1 * k, cy - 6 * k, iw - 2 * k, 9 * k, 2.5 * k); ctx.fill(); circle(bx + 5 * k, cy + 4.5 * k, 2 * k); ctx.fill(); circle(bx + iw - 5 * k, cy + 4.5 * k, 2 * k); ctx.fill(); }
-    else { rr(bx, cy - 3 * k, iw, 6 * k, 2 * k); ctx.fill(); }
-    if (br.done) { ctx.fillStyle = C.gold; circle(bx + iw / 2, cy - (br.kind === 'car' ? 10 : 8) * k, 2 * k); ctx.fill(); }
-  });
-  // centre: the seismograph (the trace jitters before a rumble, so you can get ready)
-  const w8 = st.wave, lab = QUAKE_SEIS[w8.phase] || QUAKE_SEIS.calm, lfs = 13;
-  ctx.font = '700 ' + lfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const lw = Math.max(...Object.values(QUAKE_SEIS).map(v => ctx.measureText(v[0]).width));
-  const sw = 34 + 118 + 12 + lw + 16, sh = 32;
-  ctx.save(); ctx.translate(W / 2, 10); ctx.scale(k, k);
-  const L0 = pill(0, 0, sw, sh, 'center');
-  if (w8.phase === 'shake') { ctx.strokeStyle = 'rgba(255,154,138,' + (0.5 + 0.5 * Math.sin(G.clock * 12)).toFixed(3) + ')'; ctx.lineWidth = 2; rr(L0, 0, sw, sh, sh / 2); ctx.stroke(); }
-  // a teacup that rattles
-  const tj = reduceMotion ? 0 : Math.sin(G.clock * 40) * 1.5 * w8.I;
-  ctx.save(); ctx.translate(L0 + 20 + tj, 21); ctx.rotate(tj * 0.08);
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-7, -11); ctx.lineTo(7, -11); ctx.lineTo(5, -1.5); ctx.lineTo(-5, -1.5); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(7.5, -7, 3, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-  ctx.fillStyle = C.pip; ctx.fillRect(-6, -9, 12, 2);
-  ctx.restore();
-  // the paper strip with the trace and the pen
-  const px = L0 + 36, pw = 118, pmid = sh / 2;
-  ctx.fillStyle = '#f6efdf'; rr(px, 5, pw, sh - 10, 5); ctx.fill();
-  ctx.strokeStyle = 'rgba(28,26,54,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px + 3, pmid); ctx.lineTo(px + pw - 3, pmid); ctx.stroke();
-  ctx.strokeStyle = w8.phase === 'shake' ? '#d0354c' : '#3b3550'; ctx.lineWidth = 1.5; ctx.beginPath();
-  const N = st.seis.length;
-  for (let i = 0; i < N; i++) {
-    const v = st.seis[(st.seisK + i) % N], xx = px + 4 + i * (pw - 12) / (N - 1), yy = pmid - v * 9;
-    if (i) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy);
-  }
-  ctx.stroke();
-  const last = st.seis[(st.seisK + N - 1) % N];
-  ctx.fillStyle = '#d0354c'; circle(px + pw - 8, pmid - last * 9, 2.6); ctx.fill();
-  const blink = w8.phase !== 'warn' || Math.sin(G.clock * 12) > -0.3;
-  if (blink) text(lab[0], px + pw + 12, pmid + 0.5, lfs, lab[1], 'left', 'body');
-  // the gold help banner
-  if (st.banner) {
-    const bt = st.banner.t, a = clamp(Math.min(bt / 0.2, (3.2 - bt) / 0.4), 0, 1), sc = bt < 0.15 ? 0.8 + bt / 0.15 * 0.2 : 1;
-    ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const bw = ctx.measureText(st.banner.s).width + 40;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, sh + 20); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(-bw / 2, -14, bw, 28, 14); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = C.gold; circle(-bw / 2 + 15, 0, 4); ctx.fill();
-    text(st.banner.s, 8, 0.5, 14, C.gold, 'center', 'body');
-    ctx.restore();
-  }
-  ctx.restore();
-}
+  // ----- the hotel, what is around its foot, the drop behind it
+  valley(st, t, V, front) {
+    const A = SFQPart, H = SFQ.hotel, gy = SFQ.y, bot = V.y + V.h + 40, X1 = SFQ.hill, sc = 1.25, roof = () => ctx.drawImage(GAMES.pic('sfqRoof', 640, 170, sc, c => { c.translate(20, 130); A.roofArt(c); }), -20, SFQ.roof - 130, 640, 170);
+    if (front) return this.valleyFront(st, t, V, roof); // the lower town between the two hills
+    const town = this.sp('town', [0, -260, 1000, 260], c => { const R = Brush.rng(8); for (let r = 0; r < 3; r++) { for (let i = 0; i < 9; i++) { c.save(); c.translate(56 + i * 112 + r * 30, -60 + r * 92); c.scale(0.58, 0.58); A[(i + r) % 4 === 2 ? 'shop' : 'lady'](c, 170, 190 + R(0, 100), 90 + i * 3 + r * 7); c.restore(); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = ['rgba(226,160,140,0.62)', 'rgba(170,110,122,0.55)', 'rgba(96,58,90,0.5)'][r]; c.fillRect(0, -260, 1000, 520); c.globalCompositeOperation = 'source-over'; } }); if (V.x + V.w > 4180) { ctx.save(); ctx.beginPath(); ctx.rect(4180, V.y - 20, X1 - 4180 + 30, V.h + 60); ctx.clip(); blitSprite(town, 4080 + (V.x - 4000) * 0.12, gy + 190); ctx.fillStyle = A.g(ctx, 0, gy + 160, 0, gy + 460, 'rgba(60,34,62,0)', 'rgba(44,26,54,0.96)'); ctx.fillRect(4180, gy + 160, X1, bot - gy); ctx.restore(); }
+    // the hotel
+    const fa = st.fall ? 1 : st.face; if (fa === 1) return;
+    ctx.save(); this.frame(st); ctx.drawImage(GAMES.pic('sfqIn', 640, 720, sc, c => { c.translate(20, 690); A.inside(c); A.floorsArt(c); }), -20, -690, 640, 720); roof(); ctx.restore();
+  },
+  valleyFront(st, t, V, roof) {
+    const A = SFQPart, gy = SFQ.y, bot = V.y + V.h + 40, fa = st.fall ? 1 : st.face, sc = 1.25; if (fa < 1) { ctx.save(); this.frame(st); this.rooms(st, t); ctx.restore(); this.plankDraw(st, st.planks[1], t); }
+    if (fa > 0) { ctx.save(); this.frame(st); if (fa === 1) roof(); ctx.globalAlpha = fa; ctx.drawImage(GAMES.pic('sfqFr', 640, 720, sc, c => { c.translate(20, 690); A.front(c); }), -20, -690, 640, 720); ctx.globalAlpha = 1; if (st.fall) this.sideArt(st); ctx.restore(); }
+    // the ground it stands on
+    const gr = this.sp('ledge', [-6, -6, 800, 262], c => { A.slab(c, 716 + 40, 77); }); this.put(gr, SFQ.gap[1], gy); if (bot > gy + 240) { ctx.fillStyle = '#2c2038'; ctx.beginPath(); ctx.moveTo(SFQ.gap[1] + 14, gy + 236); ctx.lineTo(4262, gy + 236); ctx.lineTo(4240, bot); ctx.lineTo(SFQ.gap[1] + 30, bot); ctx.fill(); } this.put(this.sp('lamp', [-14, -130, 14, 4], c => A.lampPost(c)), SFQ.gap[1] + 96, gy); Lumen.lamp(SFQ.gap[1] + 96, gy - 104, 130, '#ffd894', 0.5);
+    if (st.fall) { const u = clamp(st.ang / 1.57, 0, 1); for (let i = 0; i < 12; i++) { const k = (t * 0.6 + i / 12) % 1, r = 26 + k * 60; ctx.globalAlpha = (1 - k) * 0.5 * (st.down ? Math.max(0, 1 - st.down / 3) : 0.4 + u * 0.6); ctx.drawImage(softPuff('#ecd2bc'), 4190 + (i * 47) % 160 + k * 60 - r, gy - 10 - k * 80 - r, r * 2, r * 2); } ctx.globalAlpha = 1; }
+  },
+  sideArt(st) { const A = SFQPart; ctx.drawImage(GAMES.pic('sfqSide', 40, 700, 1.25, c => { c.translate(20, 690); for (let y = -SFQ.hotel.h * 6; y < 0; y += 28) { A.box(c, -4, y, 10, 26, Brush.mix('#c9795c', '#7a3f44', (y / 28 & 3) * 0.2), 1); } A.box(c, -6, -672, 4, 672, '#f6e6cc'); }), -20, -690, 40, 700); },
+  // everything that moves inside
+  rooms(st, t) {
+    const A = SFQPart, H = SFQ.hotel, h = H.h; for (const [x, k] of [[120, 1], [300, 1], [80, 2], [440, 2], [250, 3], [160, 5], [80, 5], [470, 5], [280, 6]]) { const s = this.sp('chand', [-30, -2, 30, 48], c => A.chand(c)), y = -k * h + 13; this.put(s, x, y, -st.sway * 2.6 + Math.sin(t * 2.1 + x) * 0.03, 0.92, 0.92); if (Cam.see(...this.at(st, x, y), 60)) Lumen.lamp(x, y + 26, 118, '#ffd08a', 0.42); }
+    for (const q of st.stuff) { const y = -q.k * h, b = { piano: [-46, -60, 46, 4], tub: [-42, -60, 42, 4], cart: [-28, -56, 28, 4], bed: [-50, -62, 50, 4] }[q.kind]; const dip = q.t > 0 ? Math.sin(q.t * 9) * q.t * 0.1 : 0; this.put(this.sp('s' + q.kind, b, c => A[q.kind](c)), q.x, y, clamp(q.v / 900, -0.08, 0.08), 1 + dip, 1 - dip); if (Math.abs(q.v) > 120) { ctx.strokeStyle = 'rgba(255,244,220,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 3; i++) { const X = q.x - Math.sign(q.v) * (q.hw + 8), Y = y - 10 - i * 12; ctx.moveTo(X, Y); ctx.lineTo(X - Math.sign(q.v) * (12 + i * 5), Y); } ctx.stroke(); } }
+    const r = st.robe; if (!r.gone) this.put(this.sp('robe', [-34, -112, 34, 4], c => A.robe(c)), r.x + (r.push === 2 ? Math.sin(t * 40) * 1.2 : 0), -h, r.push === 2 ? -0.05 : r.push ? Math.sin(t * 30) * 0.012 : 0);
+    for (let i = 0; i < 16; i++) { const u = (t * (0.35 + (i % 4) * 0.1) + i * 0.37) % 1, k = i % 6, x = 30 + (i * 137) % 520; ctx.fillStyle = `rgba(255,240,220,${0.5 * (1 - u)})`; ctx.fillRect(x, -(k + 1) * h + 14 + u * 84, 2, 2 + (i % 3)); }
+  },
+  robeOut(st, t) { const r = st.robe; if (r.gone && r.gone < 1.4 && !r.done) this.put(this.sp('robe', [-34, -112, 34, 4], c => SFQPart.robe(c)), r.wx, r.wy + 40, -r.gone * 4); },
+});
+Object.assign(MODES.quake, {
+  // ----- the second hill: houses with people on their balconies, the road, folk running down to the boat
+  hill2(st, t, V, front) {
+    const A = SFQPart, x0 = V.x - 130, x1 = V.x + V.w + 130, c = st.car, seen = (x, m = 0) => x > x0 - m && x < x1 + m, X0 = SFQ.hill;
+    if (!front) {
+      for (const q of this.row()) if (seen(q.x, q.w / 2)) this.houseAt(q);
+      for (const q of st.drops) if (seen(q.bx, 60)) { const s = this.sp('balc', [-44, -78, 44, 14], c => { A.box(c, -25, -74, 50, 74, '#f6e6cc', 2); A.box(c, -20, -69, 40, 69, A.g(c, 0, -69, 0, 0, '#ffdf9c', '#d98f5c')); for (const d of [-1, 1]) { c.fillStyle = '#fff1da'; c.beginPath(); c.moveTo(d * 20, -69); c.quadraticCurveTo(d * 5, -50, d * 16, 0); c.lineTo(d * 20, 0); c.fill(); } A.box(c, -40, 0, 80, 7, '#f6e6cc', 1); A.poly(c, [-32, 7, -24, 7, -30, 14, -34, 14], '#c9b098'); A.poly(c, [32, 7, 24, 7, 30, 14, 34, 14], '#c9b098'); }); blitSprite(s, q.bx, q.by + 26); const wait = q.t < 0, hop = wait ? Math.abs(Math.sin(t * 6 + q.i * 2)) * (q.x - c.x < 500 ? 7 : 2) : 0; if (wait) this.put(this.folk(q.k, q.x - c.x < 420 ? 0 : 2), q.bx, q.by + 25 - hop); blitSprite(this.sp('rail', [-42, -26, 42, 4], c => { for (let i = 0; i < 13; i++) A.box(c, -39 + i * 6.3, -20, 1.8, 20, '#4a3a4a'); A.box(c, -41, -23, 82, 4, '#4a3a4a', 2); }), q.bx, q.by + 27); if (wait && q.x - c.x < 420 && c.go) { ctx.fillStyle = '#fffaf0'; ctx.font = '700 17px Fredoka, sans-serif'; ctx.textAlign = 'center'; const y = q.by - 34 - hop; rr(q.bx - 27, y - 15, 54, 21, 10); ctx.fill(); ctx.fillStyle = '#8a2f38'; ctx.fillText('Help!', q.bx, y + 1); } }
+      return;
+    }
+    // the road, piece by piece
+    const flat = GAMES.pic('sfqFlat', 412, 1100, 1.1, c => { const w = 412; Brush.stones(c, 0, 40, w, 620, '#8f7478', 31, { row: 24, moss: 0.3 }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = A.g(c, 0, 60, 0, 560, 'rgba(60,34,62,0.15)', 'rgba(40,24,50,0.9)', '#241a30'); c.fillRect(0, 0, w, 1100); c.globalCompositeOperation = 'source-over'; A.box(c, 0, 650, w, 450, '#241a30'); for (let i = 0; i < 2; i++) { const x = 104 + i * 206, y = 150; c.fillStyle = '#4a2f46'; c.beginPath(); c.moveTo(x - 50, 500); c.lineTo(x - 50, y); c.arc(x, y, 50, 3.1416, 0); c.lineTo(x + 50, 500); c.fill(); c.strokeStyle = 'rgba(214,178,152,0.6)'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, 54, 3.1416, 0); c.stroke(); } A.box(c, 0, 0, w, 46, A.g(c, 0, 0, 0, 46, '#c9beb4', '#a89ca0')); const R = Brush.rng(6); for (let r = 0; r < 6; r++) for (let x = -4 + (r & 1) * 9; x < w; x += 18) { const u = R(); c.fillStyle = u < 0.5 ? Brush.a('#efdccb', u * 0.9) : Brush.a('#7a6c7c', (u - 0.5) * 0.8); c.beginPath(); c.ellipse(x, 5 + r * 8, 8, 3.4, 0, 0, 6.3); c.fill(); } for (const [y, col, h] of [[12, '#5a4a5c', 4], [11, '#e4dcd8', 1.6], [25, '#4a3c50', 3], [34, '#5a4a5c', 4.6], [32.6, '#f0e8e2', 1.8], [0, '#fbeedd', 2.6], [44, '#d9c6b4', 5], [49, 'rgba(50,28,48,0.6)', 3]]) A.box(c, 0, y, w, h, col); });
+    const E0 = sfqHill2(SFQ.end), dark = (a, b, y) => { if (b > V.x && a < V.x + V.w && y < V.y + V.h) { ctx.fillStyle = '#241a30'; ctx.fillRect(a, y, b - a, V.y + V.h - y + 20); } }; if (seen(5116, 210)) ctx.drawImage(flat, X0, 320, 409, 1100); for (let x = 13420; x < SFQ.end; x += 290) if (seen(x + 145, 160)) ctx.drawImage(flat, 0, 0, flat.width * 290 / 412, flat.height * 0.62, x, E0, 290.6, 682);
+    for (let k = 0; k < 9; k++) { const x = 5320 + k * 900; if (!seen(x + 450, 450)) continue; const y = 320 + k * 118; dark(x, x + 900, y + 520); ctx.drawImage(GAMES.pic('sfqBlock' + k % 3, 902, 610, 1.1, c => A.block(c, 902, k % 3)), x, y, 902, 610); }
+    // posts, trees, the ones who run
+    for (let x = 5090; x < 13900; x += 298) if (seen(x)) { const y = sfqHill2(x) + 3; blitSprite(this.sp('lamp', [-14, -130, 14, 4], c => A.lampPost(c)), x, y); Lumen.lamp(x, y - 104, 120, '#ffd894', 0.45); }
+    for (let i = 0; i < 17; i++) { const k = ['cook', 'lady', 'kid', 'cop', 'granny', 'baker', 'goat', 'kid', 'cat'][i % 9], x = 5250 + i * 505 + ((t * (42 + (i % 4) * 13)) % 460); if (!seen(x)) continue; const y = sfqHill2(x) + 5, b = Math.abs(Math.sin(t * 11 + i)) * 6; this.put(this.folk(k, c.go && Math.abs(c.x - x) < 260 ? 2 : 0), x, y - b, Math.sin(t * 11 + i) * 0.1, 0.92, 0.92); }
+    const fx = 6000 + ((t * 210) % 6800); if (seen(fx, 60)) { const y = sfqHill2(fx) + 4, a = Math.atan2(sfqHill2(fx + 50) - sfqHill2(fx - 50), 100); this.put(this.sp('fire', [-76, -120, 142, 8], c => A.fire(c)), fx, y - Math.abs(Math.sin(t * 9)) * 5, a + Math.sin(t * 9) * 0.03); for (let i = 0; i < 5; i++) { const u = (t * 0.9 + i / 5) % 1, r = 8 + u * 26; ctx.globalAlpha = (1 - u) * 0.6; ctx.drawImage(softPuff('#f4e6da'), fx - 34 - u * 60 - r, y - 116 - u * 40 - r, r * 2, r * 2); } ctx.globalAlpha = 1; }
+  },
 
-/* ---------- sounds ---------- */
-Sfx.extra.quakeTeacup = function () { const f = 2300 + Math.random() * 900; this.tone(f, 0.03, 'triangle', 0.016); this.tone(f * 1.26, 0.025, 'triangle', 0.012, null, 0.04); };
-Sfx.extra.quakeWarn = function () { this.tone(70, 0.7, 'sawtooth', 0.022, 48); this.tone(110, 0.5, 'triangle', 0.03, 80, 0.12); };
-Sfx.extra.quakeShake = function () { this.tone(56, 1.3, 'sawtooth', 0.035, 40); this.tone(92, 0.9, 'square', 0.014, 60, 0.05); this.tone(140, 0.4, 'triangle', 0.03, 70, 0.3); };
-Sfx.extra.quakeGrip = function (p) { this.tone(520 * p, 0.06, 'square', 0.035); this.tone(780 * p, 0.05, 'triangle', 0.03, null, 0.04); };
-Sfx.extra.quakeRelease = function (p) { this.tone(420 * p, 0.09, 'triangle', 0.03, 300 * p); };
-Sfx.extra.quakeUp = function () { this.tone(240, 0.24, 'sawtooth', 0.018, 480); this.tone(880, 0.06, 'triangle', 0.045, null, 0.22); };
-Sfx.extra.quakeDroop = function () { this.tone(420, 0.3, 'sawtooth', 0.018, 170); };
-Sfx.extra.quakeClonk = function () { this.tone(170, 0.08, 'square', 0.035, 110); };
-Sfx.extra.quakeWobble = function () { this.tone(760, 0.07, 'square', 0.03); this.tone(640, 0.07, 'square', 0.028, null, 0.09); };
-Sfx.extra.quakeSaved = function () { [784, 1047, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.055, null, i * 0.05)); };
-Sfx.extra.quakeWhoa = function (p) { this.tone(900 * p, 0.38, 'sine', 0.06, 320 * p); };
-Sfx.extra.quakeGold = function () { [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.quakeThunk = function () { this.tone(120, 0.1, 'triangle', 0.06, 80); };
-Sfx.extra.quakeRoll = function () { this.tone(300, 0.05, 'triangle', 0.022, 250); };
-Sfx.extra.quakeBell = function () { [0, 0.2].forEach(d => { this.tone(1568, 0.3, 'triangle', 0.055, null, d); this.tone(2349, 0.22, 'sine', 0.025, null, d); }); };
-Sfx.extra.quakePlonk = function () { this.tone(300, 0.12, 'triangle', 0.06, 120); this.tone(90, 0.22, 'sine', 0.07, 60, 0.16); };
-Sfx.extra.quakeBoing = function (p) { this.tone(220 * p, 0.24, 'sine', 0.08, 700 * p); };
-Sfx.extra.quakeBonk = function () { this.tone(260, 0.08, 'triangle', 0.06, 160); };
-Sfx.extra.quakeAcross = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'square', 0.035, null, i * 0.08)); };
-Sfx.extra.quakeGate = function () { this.tone(200, 0.2, 'sawtooth', 0.03, 120); this.tone(600, 0.1, 'triangle', 0.04, null, 0.18); };
-Sfx.extra.quakeOops = function (p) { this.tone(520 * p, 0.3, 'sine', 0.05, 190 * p); };
-Sfx.extra.quakeBack = function (p) { this.tone(400 * p, 0.15, 'triangle', 0.05, 800 * p); };
+  // ----- the end of the line: the wharf, the clock tower, the bay and the ferry
+  port(st, t, V, front) {
+    const A = SFQPart, E = SFQ.end, y0 = sfqHill2(E), sea = SFQ.sea, c = st.car, fx = (st.sail ? c.x : E + 560) - 0, bob = Math.sin(t * 1.3) * 2;
+    if (!front) { const b = GAMES.pic('sfqTower', 900, 740, 1.1, q => { q.translate(450, 730); A.ferryHouse(q); }); ctx.drawImage(b, 13130, y0 - 724, 900, 740); if (V.x + V.w > E - 200) { ctx.fillStyle = A.g(ctx, 0, sea - 40, 0, sea + 260, '#f4bf8c', '#7fa6a4', '#2f6376'); ctx.fillRect(Math.max(E - 30, V.x), sea - 34, V.w + 60, V.h); for (let i = 0; i < 26; i++) { const h = hash(i, 3), x = E + ((h % 2600) + t * 14) % 2600, y = sea - 28 + (h >> 7) % 60; ctx.fillStyle = `rgba(255,236,196,${0.25 + (h >> 3) % 5 * 0.1})`; ctx.fillRect(x, y, 30 + h % 50, 2); } } return; }
+    if (V.x + V.w < E - 300) return; // piles and the last planks
+    ctx.drawImage(GAMES.pic('sfqWharf', 260, 330, 1.2, q => { for (let i = 0; i < 6; i++) { Brush.beam(q, 14 + i * 44, 20, 14 + i * 44, 320, 15, '#7a5a54', i); } Brush.beam(q, 4, 90, 250, 200, 8, '#6a4a48', 3); Brush.beam(q, 250, 90, 4, 200, 8, '#6a4a48', 4); Brush.boards(q, 0, 0, 256, 18, '#a8805c', 5, { row: 9 }); A.box(q, 0, 18, 256, 5, '#5a3f44'); for (const x of [6, 236]) A.box(q, x, 8, 12, 60, '#3a2c3c', 3); }), E - 20, y0 - 1, 260, 330);
+    ctx.save(); ctx.translate(fx, y0 + bob); for (const [x, s] of [[-83, 0], [37, 3]]) for (let i = 0; i < 8; i++) { const u = (t * 0.35 + i / 8 + s) % 1, r = 14 + u * 60; ctx.globalAlpha = (1 - u) * 0.7; ctx.drawImage(softPuff('#fff0e0'), x - u * 170 - r, -352 - u * 120 - r, r * 2, r * 2); } ctx.globalAlpha = 1; ctx.drawImage(GAMES.pic('sfqFerry', 780, 500, 1.2, q => { q.translate(360, 360); A.ferry(q); }), -360, -360, 780, 500);
+    for (const [x, k] of [[330, 0], [-300, 1]]) { ctx.fillStyle = k ? '#c9503f' : '#e8b84c'; ctx.beginPath(); ctx.moveTo(x + 4, -330); for (let i = 0; i <= 6; i++) ctx.lineTo(x + 4 - i * 11, -330 + Math.sin(t * 7 - i * 0.9) * 3 * (i / 3)); for (let i = 6; i >= 0; i--) ctx.lineTo(x + 4 - i * 11, -306 + Math.sin(t * 7 - i * 0.9) * 3 * (i / 3)); ctx.fill(); } for (let i = 0; i < 9; i++) { const k = ['lady', 'cop', 'kid', 'granny', 'cook', 'goat', 'baker', 'cat', 'lady'][i], j = st.end ? Math.abs(Math.sin(t * 8 + i * 1.3)) * 7 : 0; this.put(this.folk(k, st.end ? 0 : 2), -250 + i * 68, -164 - j, 0, 0.84, 0.84); } ctx.restore();
+    const w = (d, col, s, h) => { ctx.fillStyle = col; ctx.beginPath(); const a = Math.max(E - 40, V.x - 20), b = V.x + V.w + 30; for (let x = a; x <= b; x += 12) ctx.lineTo(x, sea + d + Math.sin(x * 0.021 - t * s) * h + Math.sin(x * 0.057 + t * s * 1.4) * h * 0.4); ctx.lineTo(b, V.y + V.h + 30); ctx.lineTo(a, V.y + V.h + 30); ctx.fill(); }; w(12, 'rgba(94,150,156,0.9)', 1.6, 4); w(28, 'rgba(58,116,134,0.95)', 1.2, 5); w(58, '#2f6376', 0.9, 6); w(104, '#244c62', 0.7, 6);
+    for (let i = 0; i < 40; i++) { const h = hash(i, 9), x = E + (h % 2500), y = sea + 16 + (h >> 6) % 110; if (x < V.x || x > V.x + V.w) continue; ctx.fillStyle = `rgba(255,226,176,${0.35 + 0.35 * Math.sin(t * 3 + i)})`; ctx.fillRect(x, y + Math.sin(t * 1.3 + i) * 3, 14 + h % 26, 2.4); } if (st.sail > 0.6) for (let i = 0; i < 10; i++) { const u = (t * 1.2 + i / 10) % 1, r = 10 + u * 24; ctx.globalAlpha = (1 - u) * 0.8; ctx.drawImage(softPuff('#ffffff'), fx - 320 - u * 220 - r, sea + 14 - Math.sin(u * 3.14) * 14 - r, r * 2, r * 2); } ctx.globalAlpha = 1;
+  },
+
+  carDraw(st, t) {
+    const A = SFQPart, c = st.car, fly = c.fly || 0, sh = c.go && !st.end ? Math.sin(t * 46) * 0.7 : 0; if (st.end && !st.sail) { ctx.fillStyle = 'rgba(255,255,255,0.0)'; } // the hay cart on its rope
+    const hx = c.x - 262, hy = st.end ? c.y + 14 : sfqHill2(hx) + 3, ha = st.end ? c.a : Math.atan2(sfqHill2(hx + 40) - sfqHill2(hx - 40), 80); const wheel = this.sp('wheel', [-14, -14, 14, 14], c => A.wheel(c)), k = c.ph;
+    ctx.strokeStyle = '#d9b884'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx + 96, hy - 14); ctx.lineTo(c.x - 138, c.y - 14); ctx.stroke(); const lost = st.drops.filter(q => q.done === 2); lost.slice(-4).forEach((q, i) => this.put(this.folk(q.k, 1), hx - 34 + i * 23, hy - 40, ha + Math.sin(t * 5 + i) * 0.08)); this.put(this.sp('hay', [-70, -64, 102, 4], c => A.hay(c)), hx, hy - 2 + sh, ha); for (const x of [-40, 38]) this.put(wheel, hx + x * Math.cos(ha), hy - 10 + x * Math.sin(ha), k, 1, 1);
+    ctx.save(); ctx.translate(c.x, c.y + sh); ctx.rotate(c.a); if (st.end && st.sail) ctx.translate(0, Math.sin(t * 1.3) * 2); ctx.save(); // who was caught sits inside
+    const sat = st.sat.slice(-10); A.box(ctx, -76, -72, 152, 37, '#5a3a40', 2); ctx.restore(); blitSprite(this.sp('car', [-156, -92, 156, 4], c => A.car(c)), 0, 0); const P = [-56, -19, 18, 55, -108, 108, -38, 37, -72, 72]; sat.forEach((q, i) => { const b = i < 4 || i > 5 ? -22 : -26; ctx.save(); ctx.beginPath(); ctx.rect(-126, -72, 252, 36); ctx.clip(); this.put(this.folk(q, 1), P[i], b - 5 + Math.sin(t * 9 + i * 2) * 1.2, 0, 0.74, 0.74); ctx.restore(); });
+    for (const x of [-96, -66, 66, 96]) this.put(wheel, x, -10, k); if (c.go && !c.fly && !st.end) for (const x of [-96, 96]) for (let i = 0; i < 3; i++) { const u = (t * 5 + i / 3) % 1; ctx.strokeStyle = `rgba(255,${200 - i * 30},90,${1 - u})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - u * 26, 2 - u * (4 + i * 7)); ctx.lineTo(x - u * 26 - 9, -1 - u * (6 + i * 9)); ctx.stroke(); } this.put(this.sp('bell', [-10, -18, 10, 4], c => { A.box(c, -1.5, -4, 3, 5, '#5a3a40'); A.dot(c, 0, -8, 6.6, '#e8b84c'); A.box(c, -8, -8, 16, 3.4, '#ffe08a', 1.5); A.dot(c, -2, -10, 1.6, '#fff6cf'); }), 138, -83, c.go ? Math.sin(t * 20) * 0.4 : 0); ctx.restore(); if (Cam.see(c.x + 150, c.y - 60, 200)) Lumen.lamp(c.x + 160 * Math.cos(c.a), c.y - 60 + 160 * Math.sin(c.a), 170, '#ffe7a8', 0.7);
+    if (!c.go && st.down) { const u = (t * 0.8) % 1; ctx.strokeStyle = `rgba(255,232,150,${1 - u})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(c.x, c.y - 84, 60 + u * 90, 6 + u * 6, 0, 0, 6.3); ctx.stroke(); }
+  },
+
+  // ----- the sky, the bay, the city
+  town(c, w, base, R, p, tint, k) { // the old city far away: many kinds, domes, spires, towers, chimneys
+    const N = Math.round(w / 46); for (let i = 0; i < N; i++) { const kind = R.int(0, 9), bw = R(30, 62), h = R(40, 116) * (kind > 6 ? 1.5 : 1), x = (i + R(0, 1)) * w / N, col = Brush.mix(tint, R.pick(['#c9786a', '#6a8f94', '#d9a878', '#8a6a8a', '#efd8b8', '#7a8fb0']), R(0.1, 0.36)), s = R.int(1, 9999); p(x, bw, X => { const Q = Brush.rng(s), l = X - bw / 2, y = base - h, A = SFQPart; A.box(c, l, y, bw, h + 60, A.g(c, l, 0, l + bw, 0, Brush.dark(col, 0.16), col, Brush.lite(col, 0.16)));
+      if (kind < 2) A.poly(c, [l - 3, y, X, y - 20, l + bw + 3, y], Brush.dark(col, 0.24)); else if (kind === 2) { A.poly(c, [l, y, l + 6, y - 15, l + bw - 6, y - 15, l + bw, y], Brush.dark(col, 0.24)); A.box(c, l + bw * 0.7, y - 28, 6, 15, Brush.dark(col, 0.1)); } else if (kind === 3) { A.box(c, l - 3, y - 4, bw + 6, 6, Brush.lite(col, 0.2)); for (const d of [0.3, 0.7]) A.box(c, l + bw * d - 1, y - 14, 2, 10, Brush.dark(col, 0.3)); A.box(c, l + bw * 0.25, y - 26, bw * 0.5, 14, Brush.dark(col, 0.2)); } else if (kind === 4) { A.box(c, l + 4, y - 26, 9, 30, Brush.dark(col, 0.12)); A.box(c, l + bw - 13, y - 18, 9, 20, Brush.dark(col, 0.12)); } else if (kind === 5) { A.poly(c, [X - 8, y, X, y - 54, X + 8, y], Brush.dark(col, 0.2)); A.box(c, X - 9, y - 4, 18, 6, Brush.lite(col, 0.2)); } else if (kind === 6) { for (let j = 0; j < 3; j++) A.poly(c, [l + j * bw / 3, y, l + j * bw / 3, y - 14, l + (j + 1) * bw / 3, y], Brush.dark(col, 0.22)); } else if (kind === 7) { c.fillStyle = Brush.lite(col, 0.1); c.beginPath(); c.arc(X, y, bw * 0.4, 3.1416, 0); c.fill(); A.box(c, X - 4, y - bw * 0.4 - 13, 8, 14, Brush.lite(col, 0.2)); A.poly(c, [X - 5, y - bw * 0.4 - 13, X, y - bw * 0.4 - 28, X + 5, y - bw * 0.4 - 13], Brush.dark(col, 0.1)); } else if (kind === 8) { for (let j = 1; j < 4; j++) A.box(c, l + j * 4, y - j * 13, bw - j * 8, 14, Brush.lite(col, j * 0.05)); A.box(c, X - 1, y - 62, 2, 24, Brush.dark(col, 0.2)); }
+      for (let a = y + 9; a < base + 40; a += 12) for (let b = l + 5; b < l + bw - 6; b += 9) { const q = Q(); A.box(c, b, a, 4, 6.4, q < 0.2 ? '#ffe2a4' : Brush.a(Brush.dark(col, 0.45), 0.55)); } }); }
+  },
+  backdrop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, A = SFQPart; if (!st.car) return true; const go = clamp((Cam.cx - 3000) / 9500, 0, 1), cy = 700;
+    GAMES.sky('sfq0', [[0, '#235a72'], [0.26, '#4f929e'], [0.48, '#a4c6b4'], [0.64, '#f2cfa4'], [0.8, '#ffb98a']], { streaks: 14, seed: 4 }); if (go > 0.01) { ctx.globalAlpha = go; GAMES.sky('sfq1', [[0, '#4288aa'], [0.28, '#8cc0c4'], [0.5, '#f6e2b4'], [0.66, '#ffcb86'], [0.82, '#ffab6e']], { streaks: 14, seed: 9 }); ctx.globalAlpha = 1; }
+    const vy = (Cam.cy - cy) * 0.03, sx = 742, sy = 292 - go * 86 - vy, s = 210; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + go * 0.22; ctx.drawImage(softPuff('#ffb060'), sx - s * 1.5, sy - s * 1.5, s * 3, s * 3); ctx.restore(); ctx.fillStyle = '#fff0c4'; circle(sx, sy, 32 + go * 5); ctx.fill();
+    if (!this._pal) this._pal = { id: 'sfq', lite: '#ffe6c8', mid: '#e9b49c', dark: '#a98494' }; GAMES.clouds(this._pal, 6, 60, 210, 0.05, 210, 0.8, t, { cy, vy: 0.04, v: 4 });
+    // the bay, hills on the other side, sails
+    GAMES.strip('sfqBay', { par: 0.05, vy: 0.05, cy, w: 1500, h: 300, y: 262, below: '#8fb0ac' }, (c, w, h, R, p) => { for (const [b, am, col, n] of [[62, 34, '#c99a98', 1], [86, 26, '#a5858f', 2]]) { const f = Brush.ridge(n + 4, w, b, am, 3); c.fillStyle = A.g(c, 0, b - am, 0, 130, col, Brush.mix(col, '#f0c09c', 0.5)); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, f(x)); c.lineTo(w, h); c.fill(); } A.box(c, 0, 108, w, h, A.g(c, 0, 108, 0, h, '#f0c8a0', '#a9bfb4', '#7fa6a8')); for (let i = 0; i < 60; i++) A.box(c, R(0, w), 110 + R(0, 90), R(14, 60), 1.4, 'rgba(255,244,216,0.5)'); for (let i = 0; i < 9; i++) { const x = R(20, w - 20), y = 122 + R(0, 46), s = 0.5 + (y - 116) / 60; p(x, 40, X => { c.save(); c.translate(X, y); c.scale(s, s); A.poly(c, [-22, 0, 24, 0, 16, 9, -16, 9], '#6a4a5a'); for (const [m, mh] of [[-10, 34], [4, 42], [15, 28]]) { A.box(c, m, -mh, 1.6, mh, '#6a4a5a'); if (i % 3) A.poly(c, [m + 2, -mh + 2, m + 13, -8, m + 2, -6], '#fff1dc'); } c.restore(); }); } });
+    const out = 1 - clamp((Cam.cx - 13500) / 420, 0, 1); ctx.globalAlpha = 0.12 + out * 0.88;
+    GAMES.strip('sfqFar', { par: 0.12, vy: 0.1, cy, w: 1700, h: 420, y: 250, seed: 12, below: '#a98a8c' }, (c, w, h, R, p) => { const f = Brush.ridge(9, w, 168, 34, 2); for (let k = 0; k < 2; k++) { this.town(c, w, 176 + k * 40, R, p, ['#d9a89a', '#b98c8e'][k], k); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = A.g(c, 0, 60, 0, 330, 'rgba(246,196,160,0.12)', 'rgba(236,186,160,0.75)'); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+    ctx.globalAlpha = 1; // smoke, thin and slow, from three far roofs
+    for (let j = 0; j < 3; j++) { const x0 = ((j * 420 + 160 - Cam.cx * 0.12) % 1300 + 1300) % 1300 - 160, y0 = 392 - (Cam.cy - cy) * 0.1; for (let i = 0; i < 11; i++) { const u = (t * 0.045 + i / 11 + j * 0.3) % 1, r = 10 + u * 48; ctx.globalAlpha = Math.min(1, u * 6) * (1 - u) * 0.5; ctx.drawImage(softPuff(u < 0.16 ? '#ff9a5c' : j === 1 ? '#8a6f7c' : '#a5838a'), x0 + u * 130 + Math.sin(u * 7 + j) * 12 - r, y0 - u * 230 - r, r * 2, r * 2); } } ctx.globalAlpha = 1;
+    ctx.globalAlpha = out; if (out > 0) GAMES.strip('sfqMid', { par: 0.32, vy: 0.22, cy, w: 1760, h: 620, y: 268, seed: 5, below: '#6f5468', res: 0.9 }, (c, w, h, R, p) => { const Y = x => 210 + Math.sin(x / w * 6.283) * 46 + Math.sin(x / w * 12.566 + 1) * 14; for (let r = 0; r < 2; r++) { for (let i = 0; i < 15; i++) { const x = (i + 0.5) * w / 15 + r * 50, sd = i * 3 + r * 11 + 2, hh = 190 + R(0, 100); p(x, 90, X => { c.save(); c.translate(X, Y(x) + r * 96 + 40); c.scale(0.62, 0.62); A[(i + r) % 4 === 1 ? 'shop' : 'lady'](c, 172, hh, sd); A.box(c, -86, 0, 172, 400, '#7a5a68'); c.restore(); }); } c.globalCompositeOperation = 'source-atop'; c.fillStyle = r ? 'rgba(170,112,122,0.42)' : 'rgba(222,158,140,0.56)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; } c.globalCompositeOperation = 'source-atop'; c.fillStyle = A.g(c, 0, 250, 0, 520, 'rgba(111,84,104,0)', '#6f5468'); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+    ctx.globalAlpha = 1; for (let i = 0; i < 9; i++) { const u = (t * 0.03 + i * 0.021 + 0.2) % 1, x = -60 + u * (W + 160), y = 150 + Math.sin(i * 2.4) * 34 + Math.sin(t * 0.7 + i) * 8 - go * 30, f = Math.sin(t * 9 + i) * 5; ctx.strokeStyle = 'rgba(70,46,66,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y - f); ctx.quadraticCurveTo(x - 3, y - 3, x, y); ctx.quadraticCurveTo(x + 3, y - 3, x + 8, y - f); ctx.stroke(); }
+    return true;
+  },
+  // things that rush past close to the eye while the car runs
+  drawTop() {
+    const st = G.mst; if (!st.car || !st.car.go || st.end || reduceMotion) return; GAMES.front(); const x = -Cam.cx * 1.7; for (let i = 0; i < 2; i++) { const X = ((x + i * 2300) % 4600 + 4600) % 4600 - 300; if (X < W + 200) { const s = this.sp('near' + i, [-120, -20, 120, 560], c => { const A = SFQPart; A.box(c, -4, 0, 8, 560, 'rgba(42,26,46,0.7)', 3); if (i) { A.box(c, -90, 60, 180, 9, 'rgba(42,26,46,0.7)', 3); for (const d of [-80, -40, 40, 80]) A.box(c, d - 3, 46, 6, 16, 'rgba(42,26,46,0.7)', 2); } else { A.box(c, 6, 90, 92, 52, 'rgba(42,26,46,0.7)', 5); A.box(c, 6, 78, 100, 5, 'rgba(42,26,46,0.7)', 2); } }); blitSprite(s, X, 0); } }
+  },
+  hud() {
+    const st = G.mst; if (!st.h) return; HUD.count(0, c => { c.save(); c.translate(0, 13); c.scale(0.52, 0.52); SFQPart.folk(c, 'kid', 0); c.restore(); }, st.saved, st.total); if (G.mode !== 'play') return; const H = SFQ.hotel, live = st.h.every(h => !h.out);
+    for (const q of st.planks) { if (q.hotel && st.fall) continue; const P = st.h.map(h => (q.hotel ? this.local(st, h.x, h.y) : [h.x, h.y])), lvl = P.map(p => Math.abs(p[1] - q.y) < 50), past = P.map((p, i) => lvl[i] && p[0] > q.x1 + 4); st.h.forEach((h, i) => { if (h.out || !lvl[i] || h.g === q.seg || q.hold >= 0) return; const r = q.ropes.findIndex(r => Math.abs(P[i][0] - r) < 34); if (r < 0 || past[1 - i] === (r === 1)) return; HUD.prompt(i, 'act', 'Hold: rope'); }); const some = lvl.some((l, i) => l && P[i][0] > q.x0 - 260 && P[i][0] < q.x1 + 120); if (some && q.hold < 0 && !past.every(z => z)) { const side = past.some(z => z) ? 1 : 0, x = q.ropes[side]; if (!P.some((p, i) => lvl[i] && Math.abs(p[0] - x) < 34)) { const w = q.hotel ? this.at(st, x, q.y - 40) : [x, q.y - 62]; HUD.point(w[0], w[1], {}); } } else if (some && q.hold >= 0 && !st.h.some(h => h.g === q.seg)) { const w = q.hotel ? this.at(st, (q.x0 + q.x1) / 2, q.y - 22) : [(q.x0 + q.x1) / 2, q.y - 30]; HUD.point(w[0], w[1], { text: 'Cross' }); } }
+    const r = st.robe; if (!r.gone && live && !st.fall && st.h.some(h => h.g && h.g.k === 1)) { const w = this.at(st, r.x, -H.h - 116); HUD.point(w[0], w[1], { text: r.push === 1 ? 'Both push!' : 'Push it out' }); }
+    if (!st.fall && st.h.some(h => h.g && h.g.kind === 'roof') && !st.h.every(h => h.g && h.g.kind === 'roof')) { const w = this.at(st, 300, SFQ.roof - 30); HUD.point(w[0], w[1], { text: 'Both up here' }); } if (st.fall && !st.down) { const p = this.at(st, 0, SFQ.roof), u = st.ang; HUD.point(p[0] + (u < 0.4 ? 50 : 0) - Math.sin(u) * 30, p[1] - 58, { text: 'Stay on top!' }); }
+    const c = st.car; if (st.down && !c.go) HUD.point(c.x, c.y - 134, { text: 'Both on the roof' });
+  },
+});

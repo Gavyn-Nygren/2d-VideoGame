@@ -1,199 +1,41 @@
-/* Pip & Bo - Computer partner: ice age glacier. */
+/* Pip & Bo - Computer partner: 9-3 Ice Age Glacier (js/levels/world9/ice-age-glacier.js). It jumps the cracks, slides under
+   the ice, takes the road you leave (you low, it high), pulls you out, and jumps when you jump on the whale. */
 'use strict';
 
-/* 9-3 Ice Age Glacier. Both ride one floe; the room def says who steers (m.steer) and who hops (m.hop), and the jobs
-   swap at every crack, so the brain just plays the seat it sits in this room.
-   - Steerer: pushes off at the top, then plans speed from the hazards ahead on the roads it will take (the same ones
-     the signs and the prompts over the heads show): it brakes (◀) early enough to be SLOW at the first bump crest and
-     through the whole bump field, pushes (▶) when a wide crevasse is the next thing that needs a speed, and brakes for
-     a gentle stop at the finish snowbank. At a fork it picks the road with more snowflakes (▲ high / ▼ low).
-   - Hopper: hops (jump) when a crevasse's near rim is inside the hop zone (the gold HOP! prompt), at a wide one as
-     late as it safely can while the floe is still too slow (so a slow steerer gets every moment to push), and ducks
-     (▼) through icicle arches, letting go for a moment if its legs would get tired under a very slow floe.
-   - Both: the hopper also hops for snowflakes up in a hop arc (and gold ones) where nothing else is near. Skill only
-     shifts timing a little (easy brakes earlier, hops less evenly in the zone, lets a few flake arcs go by).
-   It never presses the other seat's keys (the level would nudge it). With a person, it talks only when it helps:
-   a steerer who is too slow for a big gap or too fast for bumps, a hopper who just missed a hop or an arch.
-   The level's own idle rule (10 s with no press from anyone): when the person's own prompts have gone unanswered for
-   10 s, the computer stops too, so the floe gets chilly and waits as it would for two people.
-   Reads only what is on screen (hazards, signs, prompts, the speed meter). */
 (() => {
-  const Gc = () => GLACIER;
-  // a short bubble for the person, at most one every few seconds (less and less often for the same words, and
-  // for many bubbles in one room)
-  function say(st, p, text, gap = 5) {
-    if (G.mst && G.mst.afk) return; // (the floe is stopped, waiting for someone to press: 'Hop now!' would contradict it)
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0, all = st.sayAll || 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3) + Math.floor(all / 6))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; st.sayAll = all + 1; cpuSay(p, text, 1.8);
-  }
-  // the distance the floe needs to brake from v down to `to` (plus a reaction margin)
-  const brakeDist = (v, to, margin) => Math.max(0, (v * v - to * to) / (2 * Gc().brake)) + v * 0.06 + margin;
-  // the snowflakes a road of a fork is worth (gold counts 5)
-  function roadValue(m, fk, path) {
-    let n = 0;
-    for (const fl of m.c.flakes) if (fl.path === path && fl.x >= fk.x0 && fl.x <= fk.x1) n += fl.gold ? Gc().goldVal : 1;
-    return n;
+  const tap = p => !CPU.last[p.id].jump;
+  const to = (out, d, tol) => { if (Math.abs(d) > tol) out[d < 0 ? 'left' : 'right'] = true; return Math.abs(d) <= tol; };
+
+  function slide(M, p, h, oh, st, info, dt) {
+    const out = {}, K = ICE.track, up = info.partnerCpu ? p.id === 0 : oh.g !== null && oh.g !== 'high'; if (!M.crack) { out.right = p.id === 0 || !info.partnerCpu; return out; }
+    if (!h.g) { out.jump = h.vy < 0; const r = K.ici.find(q => h.x > q[0] - 90 && h.x < q[1]); if (r && h.vy > 0) out.down = true; return out; }
+    const ahead = (x, a, b) => x - h.x > a && x - h.x < b, v = h.run / 330; if (K.ici.some(q => h.x > q[0] - 90 && h.x < q[1] + 12)) { out.down = true; return out; }
+    if (K.gaps.some(g => ahead(g[0], -4, 34 * v + 12))) { out.jump = tap(p); return out; } if (M.rocks.some(r => !r.hit && ahead(r.x, 20, 105 * v))) { out.jump = tap(p); return out; }
+    if (M.drops.some(d => !d.done && ahead(d.x, -10, 330))) { out.left = true; return out; }
+    const road = K.high.find(q => ahead(q.x0, -60, 60)); if (up && road && h.g === 'ice') { out.jump = tap(p); return out; } if (h.g === 'high' || road) { to(out, oh.x - h.x + (p.id ? -8 : 8), 14); return out; }
+    if (up && !K.gaps.some(g => ahead(g[0], 60, 330)) && !M.rocks.some(r => !r.hit && ahead(r.x, 60, 330)) && M.gems.some(q => !q.t && q.m === undefined && ICE.y(q.x) - q.y > 110 && ahead(q.x, 95 * v, 150 * v))) { out.jump = tap(p); return out; }
+    const d = h.x - oh.x, first = info.partnerCpu ? p.id === 0 : d > 0; if (first ? d > 190 : d > -70) out.left = true; else if (first ? d < 90 : d < -200) out.right = true; return out;
   }
 
-  /* ---------- the steerer ---------- */
-  function steer(st, p, o, m, dt, info) {
-    const G0 = Gc(), f = m.f, out = {};
-    if (f.state === 'wait') {
-      // push off once the card is gone (a moment later on easy)
-      if (G.introT > 0) { st.pushT = 0; return out; }
-      st.pushT = (st.pushT || 0) + dt;
-      out.right = st.pushT > 0.25 + (1 - info.skill) * 0.6;
-      return out;
-    }
-    if (f.state !== 'slide') return out;
-    // a fork ahead: pick the road with more snowflakes (ties: the low road), after a short look
-    const fk = glacierForkNear(m);
-    if (fk) {
-      if (st.road == null || st.roadFk !== fk.i) {
-        st.roadFk = fk.i; st.roadT = 0;
-        const hi = roadValue(m, fk, 1), lo = roadValue(m, fk, 0);
-        st.road = hi > lo ? 1 : 0;
-      }
-      st.roadT += dt;
-      const last = CPU.last[p.id];
-      if (st.roadT > 0.3 + (1 - info.skill) * 0.5 && m.forkChoice[fk.i] !== st.road && !last.up && !last.down) {
-        if (st.road) out.up = true; else out.down = true;
-      }
-    }
-    // speed: the nearest hazard that needs a speed decides
-    const v = f.v, ahead = glacierAhead(m, 1000);
-    let want = 0;
-    for (const h of ahead) {
-      if (h.kind === 'mog') {
-        if (f.x > h.x1 + 4) continue;
-        const crest = h.crests.find(cx => cx > f.x - 2);
-        if (crest == null) continue;
-        const d = crest - f.x;
-        if (f.x > h.x0 - 12 || d <= brakeDist(v, G0.brakeTo, 30 + (1 - info.skill) * 30)) want = -1;
-        // (no push straight into a bump field: coast until it is time to brake)
-        else if (v > G0.slowMax + 30 && d < brakeDist(v, G0.brakeTo, 140)) want = -1;
-        break;
-      }
-      if (h.kind === 'gap' && h.wide && h.help < 2) {
-        if (h.x0 - f.x < -G0.coyote) continue;
-        // FAST, but not flat out: a little over the FAST mark leaves the hopper more time to react
-        st.pushing = v < (st.pushing ? G0.fastMin + 35 : G0.fastMin + 20);
-        want = st.pushing ? 1 : 0;
-        break;
-      }
-    }
-    // the finish: a gentle stop in the snowbank
-    const fin = m.c.finish;
-    if (fin && want === 0) {
-      const d = fin.x - 70 - G0.FL / 2 - f.x;
-      if (d < brakeDist(v, G0.brakeTo, 60)) want = -1;
-    }
-    out.left = want < 0; out.right = want > 0;
-    // a person hopper who just missed: say what to do
-    if (!info.partnerCpu) {
-      const nd = glacierNeeds(m);
-      const gp = ahead.find(h => h.kind === 'gap' && h.help < 2 && h.x0 - f.x > -G0.coyote);
-      if (nd.hopNow && gp && gp.fails > 0 && !f.air && st.toldGap !== gp.fails + ':' + gp.x0) { st.toldGap = gp.fails + ':' + gp.x0; say(st, p, 'Hop now!', 2); }
-      else if (nd.duckNow && m.c.arches[0].concat(m.c.arches[1]).some(a => a.hit)) say(st, p, 'Duck!');
-    }
-    return out;
+  function herd(M, p, h, oh, st, info, dt) {
+    const out = {}, L = M.ms; if (!h.g) { out.jump = h.vy < 0; const m = L.find(m => Math.abs(m.x - h.x) < 150 && m.x > h.x - 60) || L[0]; if (st.goal !== undefined) to(out, L[st.goal].x - h.x + (p.id ? -34 : 24), 10); else to(out, m.x - h.x, 20); return out; }
+    if (!M.run) { if (h.g === 'back') { st.goal = h.m.i; to(out, h.m.x + (p.id ? -40 : 40) - h.x, 14); if (oh.g !== 'back' && cpuFor(st, 'c', true, dt) > 2) cpuSay(p, 'Climb on!', 3); return out; } st.goal = undefined; out.right = h.x < L[0].x; out.left = !out.right; if (Math.abs(L[0].x - h.x) < 130 && cpuFor(st, 'j', true, dt) > (p.id ? 0.5 : 0.1)) out.jump = tap(p); return out; }
+    if (h.g !== 'back') { out.right = true; return out; } const m = h.m, i = m.i, last = M.home ? 5 : 0, tire = ICE.herd.tire[i], soon = tire !== undefined && M.run > tire - (p.id ? 1.3 : 1.9), behind = oh.m && oh.m.i > i; st.goal = i;
+    if (i < ICE.herd.n - 1 && (soon || m.tired || i < last || behind && cpuFor(st, 'b', true, dt) > 0.4)) { const q = L[i + 1], gap = (q.x - ICE.herd.w / 2) - h.x; out.right = true; if (h.x > m.x + 52 && gap < 150) { out.jump = tap(p); st.goal = i + 1; st.b = 0; cpuFor(st, 'b', false, dt); } return out; }
+    to(out, m.x + (p.id ? -44 : 30) - h.x, 12); return out;
   }
 
-  // the high snowflakes ahead on our road: the group (flakes in a row) whose hop point the floe is at now, or null
-  function flakeHop(st, m, v, info) {
-    const f = m.f, fls = m.c.flakes;
-    for (let i = 0; i < fls.length; i++) {
-      const fl = fls[i];
-      if (fl.got || fl.h < 60 || fl.x < f.x - 20 || fl.x > f.x + 420 || fl.path !== glacierPathAt(m, fl.x)) continue;
-      let j = i;
-      while (j + 1 < fls.length && fls[j + 1].path === fl.path && fls[j + 1].x - fls[j].x < 44 && fls[j + 1].h >= 60) j++;
-      const mid = (fl.x + fls[j].x) / 2, at = mid - v * 0.27;
-      if (f.x < at - 4) return null;
-      if (f.x > at + 30) { i = j; continue; }
-      // easy now and then lets a group go by
-      const key = m.k + ':' + i;
-      if (st.flakeKey !== key) { st.flakeKey = key; st.flakeSkip = Math.random() < (1 - info.skill) * 0.45; }
-      return st.flakeSkip ? null : fl;
-    }
-    return null;
-  }
-
-  /* ---------- the hopper ---------- */
-  function hop(st, p, o, m, dt, info) {
-    const G0 = Gc(), f = m.f, out = {};
-    if (f.state !== 'slide') { st.hopAt = null; return out; }
-    const v = f.v, ahead = glacierAhead(m, 900);
-    // duck: from just before the icicles reach the floe until they are past it
-    const arch = ahead.find(h => h.kind === 'arch' && !h.broken);
-    let duck = false;
-    if (arch) {
-      const lo = arch.x0 - G0.FL / 2 + 14, hi = arch.x1 + G0.FL / 2 - 14;
-      if (f.x >= lo - (v * 0.16 + 10) && f.x <= hi + 4) duck = true;
-    }
-    // legs getting tired under a crawling floe: let go for one step (the duck barely drops) so the timer starts again
-    if (duck && f.duckHold > G0.duckMax - 0.25) duck = false;
-    out.down = duck;
-    // hop: the next crevasse on our road
-    const gp = ahead.find(h => h.kind === 'gap' && h.help < 2 && h.x0 - f.x > -G0.coyote);
-    if (gp && !f.air && f.lock <= 0 && !duck) {
-      const d = gp.x0 - f.x, zone = Math.max(G0.zone, v * G0.zoneT);
-      // where in the zone to hop: a little random, wider on easy (always inside the zone)
-      if (st.hopGap !== gp || st.hopFails !== gp.fails) {
-        st.hopGap = gp; st.hopFails = gp.fails;
-        const spread = 0.25 + (1 - info.skill) * 0.25;
-        st.hopAt = zone * (0.55 + (Math.random() - 0.5) * spread);
-      }
-      let at = Math.min(st.hopAt, zone - 6);
-      // a big gap and still too slow: wait for the steerer until the last safe moment
-      if (gp.wide && v < G0.fastMin - G0.tol) at = 16;
-      if (d <= at) out.jump = 'tap';
-    }
-    // snowflakes up in a hop arc (and gold ones): hop so the top of the hop meets them, where nothing else is near
-    if (!out.jump && !duck && !f.air && f.lock <= 0) {
-      const fl = flakeHop(st, m, v, info);
-      if (fl && ahead.every(h => h.x0 - f.x > v * 0.6 + 200 || h.x1 + G0.FL / 2 < f.x - 4)) out.jump = 'tap';
-    }
-    // a person steerer who isn't at the speed the next hazard needs: say so
-    if (!info.partnerCpu) {
-      const nd = glacierNeeds(m), sp = nd.speed;
-      if (sp && sp.need === 'fast' && v < G0.fastMin - G0.tol && sp.d < v * 1.1) say(st, p, 'Go FAST!');
-      else if (sp && sp.need === 'slow' && v > G0.slowMax + 10 && sp.d > 0 && sp.d < brakeDist(v, G0.brakeTo, v * 0.3) && f.leanIn >= 0 && f.lock <= 0) say(st, p, 'Slow down!');
-    }
-    return out;
-  }
-
-  // does the partner's seat have something to do right now (a prompt over their head)? miss: a press is needed now
-  // (a hop or duck in its zone, or the floe off the speed the next hazard needs; a fork is a free choice)
-  function partnerJob(m, o) {
-    const nd = glacierNeeds(m), f = m.f, G0 = GLACIER;
-    if (o.id === m.steer) {
-      const sp = nd.speed, near = sp && sp.d < f.v * G0.sayFast;
-      const off = near && sp.d < f.v * 1.2 && (sp.need === 'slow' ? f.v > G0.slowMax + G0.tol : f.v < G0.fastMin - G0.tol);
-      return { job: !!(nd.fork || near), miss: !!off };
-    }
-    return { job: !!(nd.hop || nd.duck), miss: !!(nd.hopNow || nd.duckNow) };
+  function fall(M, p, h, oh, info) {
+    const out = {}, F = ICE.fall, x = h.x - F.x, y = h.y - F.y, r = F.rows.find(r => r[0] > y - 20), left = info.partnerCpu ? p.id === 0 : h.x < oh.x; let X = r ? (left ? r[1] + 6 : r[2] - 6) : 0; if (r && r[2] - r[1] > 280) X = left ? r[1] + 14 : r[2] - 14;
+    const t = F.iced.find(q => y > q[1] - 420 && y < q[1] + q[3] && Math.abs((Math.abs(X - x) > 60 ? x : X) - q[0]) < q[2] + 36); if (t) X = x < t[0] ? t[0] - t[2] - 44 : t[0] + t[2] + 44; if (Math.abs(X) > F.w - 20) X = t ? (t[0] > 0 ? t[0] - t[2] - 44 : t[0] + t[2] + 44) : clamp(X, 20 - F.w, F.w - 20); to(out, X - x, 12); return out;
   }
 
   cpuBrain('glacier', {
-    reset(st) { st.slideIdle = 0; st.pIdlePrev = 0; st.missed = false; },
     think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.f || info.intro && m.f.state !== 'wait') return {};
-      // the person walked away: once they have pressed nothing for the level's 10 s although a press of theirs was
-      // needed (time with nothing for them to do doesn't count), or after 10 s of their prompts showing unanswered,
-      // stop too, so the floe gets chilly and waits as it would for two people
-      if (!info.partnerCpu) {
-        if (info.partnerIdle < st.pIdlePrev || info.partnerIdle === 0) { st.slideIdle = 0; st.missed = false; }
-        else if (m.f.state === 'slide') {
-          const pj = partnerJob(m, o);
-          if (pj.job) st.slideIdle += dt;
-          if (pj.miss) st.missed = true;
-        }
-        st.pIdlePrev = info.partnerIdle;
-        if (st.slideIdle > GLACIER.afkT || (st.missed && info.partnerIdle > GLACIER.afkT + 1)) return {};
-      }
-      return p.id === m.steer ? steer(st, p, o, m, dt, info) : hop(st, p, o, m, dt, info);
+      const M = G.mst, h = M.h && M.h[p.id], oh = M.h && M.h[1 - p.id]; if (!h || h.hang) return {}; if (oh.hang) { cpuSay(p, 'I’ve got you!', 3); return { act: true }; }
+      if (M.part === 'fall') return fall(M, p, h, oh, info); if (M.part === 'herd') return herd(M, p, h, oh, st, info, dt); if (M.part === 'slide') return slide(M, p, h, oh, st, info, dt);
+      const out = {}, w = M.whale, X = w.x - ICE.fall.x; if (M.dive || M.end) return out; if (!h.g) { out.jump = h.vy < 0; to(out, w.x + (p.id ? -52 : 52) - h.x, 10); return out; }
+      if (M.next && !w.leap && w.did !== M.next) { const d = M.next - X, now = !info.partnerCpu && w.press[1 - p.id] < 0.3; if (now || d < (info.partnerCpu ? 400 : 330)) out.jump = tap(p); else if (d < 560) cpuSay(p, 'Jump with me!', 3); if (out.jump) return out; } to(out, w.x + (p.id ? -52 : 52) - h.x, 10); return out;
     },
   });
 })();

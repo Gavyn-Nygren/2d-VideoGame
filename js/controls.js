@@ -69,7 +69,7 @@ function btnLabel(id, what) {
   const d = playerDevice(id);
   if (what === 'move') return d.kind === 'pad' ? 'stick' : btnLabel(id, 'left') + ' ' + btnLabel(id, 'right');
   if (what === 'hop') return d.kind === 'kb' ? HOP_CAPS[keysetFor(id)] : d.kind === 'touch' ? '▲' : glyph('a', id);
-  if (d.kind === 'kb') return KEYCAPS[keysetFor(id)][what] || '';
+  if (d.kind === 'kb') return KEYCAPS[keysetFor(id)][what === 'up' ? 'jump' : what] || ''; // (up and jump are one key)
   if (d.kind === 'touch') return TOUCH_ACT[what] || ARROWS[what] || '';
   if (what === 'jump') return glyph('a', id);
   if (what === 'act') return glyph(padActGlyph(), id);
