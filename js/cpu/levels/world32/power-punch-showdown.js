@@ -11,6 +11,8 @@
        swings at the air now and then. Normal and Hard wait out the moment after a hit when the other hero can't be hit
        (they flicker). It keeps away from the roof's ends unless it's chasing someone there.
      BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 12%, Normal 35%, Hard 60% of punches).
+     WHAT SWEEPS THROUGH: it ducks under the wrecking ball (plan.duck: Easy 55%, Normal 85%, Hard always) and gets down from
+       the ledges when a low signal comes (plan.lane; Easy only half the time).
      POWER-UPS: it goes for a power-up that has landed when it is closer than the other hero (Hard also races for it
        from further away, Easy only notices half of them).
      Versus brains use the Opponent setting (info.skill). */
@@ -38,6 +40,11 @@
         }
       }
       S.airT = 0;
+      // what sweeps through the arena: decided once per sweep
+      if (pl.hz !== S.hz) { S.hz = pl.hz; S.hzOk = Math.random() < (easy ? 0.55 : hard ? 1 : 0.85); }
+      if (pl.duck && S.hzOk && A.grounded) { out.down = true; return out; }
+      const low = pl.lane && S.hzOk;
+      if (low && A.grounded && A.y < PO.GY - 20) { const q = pl.plats.find(k => Math.abs(k.y - A.y) < 3 && A.x >= k.x0 - 6 && A.x <= k.x1 + 6); go(q ? (A.x - q.x0 < q.x1 - A.x ? -1 : 1) : (A.x < 480 ? 1 : -1)); return out; }
       // 2. blocking a punch that's coming
       if (S.blockT > 0) { S.blockT -= dt; if (A.grounded) { out.down = true; return out; } }
       if (pl.theyWind && A.grounded) {
@@ -49,7 +56,8 @@
       const orb = pl.orb;
       if (orb !== S.orbSeen) { S.orbSeen = orb; S.orbWant = !!orb && (!easy || Math.random() < 0.5); }
       const forOrb = orb && orb.landed && S.orbWant && (pl.orbMine || (hard && Math.abs(orb.x - A.x) < 260));
-      if (forOrb) { tx = orb.x; wantY = orb.y + 16; }
+      if (low) wantY = PO.GY;
+      if (forOrb && !(low && orb.y < PO.GY - 40)) { tx = orb.x; wantY = orb.y + 16; }
       else if (!B.out) { const side = Math.sign(A.x - B.x) || -B.face; tx = B.x + side * pl.reach * 0.55; }
       // keep off the very ends (unless that's where the other hero or the power is)
       const lo = PO.L + 26, hi = PO.R - 26;
@@ -60,11 +68,11 @@
       if (S.wander > 0) { S.wander -= dt; tx = S.wx; }
       let d = dirTo(tx);
       // up onto a catwalk: get under its end and jump; down: walk off its nearer end
-      const above = wantY < A.y - 40, below = wantY > A.y + 40;
+      const above = !low && wantY < A.y - 40, below = wantY > A.y + 40;
       if (above && A.grounded && Math.abs(tx - A.x) < 70) out.jump = 'tap';
       if (above && !A.grounded && A.vy > 0 && A.jumps > 0 && A.y > wantY - 10 && Math.abs(tx - A.x) < 80) out.jump = 'tap';
       if (below && A.grounded && Math.abs(tx - A.x) < 40) {
-        const q = pl.plats.find(k => Math.abs(k.y - A.y) < 1 && A.x >= k.x0 - 4 && A.x <= k.x1 + 4);
+        const q = pl.plats.find(k => Math.abs(k.y - A.y) < 3 && A.x >= k.x0 - 4 && A.x <= k.x1 + 4);
         if (q) d = A.x - q.x0 < q.x1 - A.x ? -1 : 1;
       }
       // 4. punching: in reach and facing them

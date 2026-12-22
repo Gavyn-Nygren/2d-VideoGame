@@ -1,39 +1,45 @@
 /* Pip & Bo - Level 32-2 Bridge Collapse (team, World 32 Superhero City). */
 'use strict';
 
-/* ===== 32-2 Bridge Collapse (mode 'bridge', team, scrolls right, Gavyn's pick) =====
+/* ===== 32-2 Bridge Collapse (mode 'bridge', team, scrolls right, Gavyn's pick; rebuilt Dec 2026) =====
    Gavyn's pick: "one hero stretches like rubber to hold the gaps closed while the other carries buses across."
-   Side view of a big suspension bridge in a storm at sunset, breaking apart over the river. A bus full of people is
-   stuck on it; the camera follows Pip and Bo to the right. The mode owns the tick, the camera and the picture
-   (def.ownStep + ownHUD + noFalls); the engine grid is only spawns. World px, the deck is at S.deck.
-   THE STRONG HERO (power: super strength) walks to the bus and taps the action ('lift') to lift it overhead, and taps
-     again to set it down. With the bus up they walk slowly and can't jump. Without it they run and jump like anyone.
-   THE STRETCHY HERO (power: rubber body) stands at the edge of a gap and HOLDS the action ('stretch'): their body
-     stretches across and grabs the far side, making a rubbery bridge the strong hero can walk over (it sags under the
-     bus). Let go when nobody is on it and they snap across to the side the strong hero is on ("Boing!"). A stretch
-     STRAINS (a meter fills, faster for wide gaps and much faster with the bus on it): full = "SNAP!", the stretchy hero
-     springs back and anyone on it falls. Letting go with someone on it gives half a second to grab again before it snaps.
-   FALLING: the stretchy hero's arm shoots down and catches them ("Gotcha!"), back to the last safe deck (a Slip).
-   CRACKED SLABS crumble 2.2 s after someone steps on them: keep moving (they leave a gap the stretchy hero can hold).
-   LIVE WIRES: snapped power cables lash down on the deck every few seconds (they crackle and a red mark glows first).
-     A zap stuns you, and the strong hero drops the bus.
-   HERO BADGES hang over the gaps and up high (catch them as you cross or with a jump).
-   A stretch ends when the bus is set down (or carried) past the tower at its end, with both heroes there.
-   STRETCHES (jobs swap each stretch): Rush Hour (Pip stretches), The Middle Span (Bo), Live Wires (Pip), The Last
-     Tower (Bo; storm, everything).
-   GOLD HELP (only while both are playing, announced, counted): 3 slips or zaps in a stretch = a gold steel cable: the
-     stretch never strains or snaps for the rest of the stretch.
+   One giant bridge in four panels of a comic page (K.book): the traffic jam at noon, the shipping lane at sunset, a storm at
+   night and the morning after, each with a bus of its own to carry (city bus, zoo bus, double-decker, brass band). The
+   pictures are in bridge-art.js (HEROCITY.bridgeArt). The mode owns the tick, the camera and the picture (def.ownStep +
+   ownHUD + noFalls); the engine grid is only spawns. World px, the road is at S.deck. A Lens leans in on the heroes (paint only).
+   PIP, THE STRETCHY HERO, all level long: stands at the edge of a gap and HOLDS the action ('stretch'): the body stretches
+     across and grabs the far side, a rubbery bridge the strong hero can walk over (it sags under the bus). Let go when
+     nobody is on it to snap across to the side the strong hero is on ("Boing!"). A stretch STRAINS (a meter fills, faster for
+     wide gaps and much faster with the bus on it): full = "SNAP!" and anyone on it falls. Letting go with someone on it
+     gives half a second to grab again.
+   BO, THE STRONG HERO, all level long: walks to the bus and taps the action ('lift') to lift it overhead, taps again to set
+     it down. With the bus up Bo walks slowly and can't jump.
+   LIVE WIRES (part 3 on): snapped cables lash down on the road every few seconds (a red mark glows first). A zap stuns Bo and
+     drops the bus. Rubber doesn't mind electricity: Pip stands under a wire and HOLDS the action to grab it and keep it
+     aside while Bo walks past.
+   CRACKED SLABS crumble 2.2 s after someone steps on them (they leave a gap Pip can hold).
+   FALLING: a rubber arm shoots down and catches them ("Gotcha!"), back to the last safe road (a Slip).
+   THE COLLAPSE (part 4, st.front): the bridge falls down behind them from the left. It creeps up when they are slow and never
+     runs away with them; caught = "Gotcha!" (a Slip), thrown ahead of it.
+   THE SLINGSHOT (st.state 'sling', end of part 4): the last gap is too wide even for rubber. Pip wraps round the two last
+     posts and HOLDS; Bo walks back (◀) with the bus in the rubber until it is tight; Pip lets go, and everybody flies. In
+     the air ▲ ▼ steer the bus to the badges. It can't go wrong: a slack rubber only springs back.
+   HERO BADGES hang over the gaps and up high (catch them as you cross or with a jump), and S.flyStars in the air.
+   A part ends when the bus is set down (or carried) past the gate at its end, with both heroes there.
+   GOLD HELP (only while both are playing, announced, counted): 3 slips or zaps in a part = a gold steel cable: the
+     stretch never strains or snaps for the rest of the part.
    IDLE: no person presses anything for 12 s: "Taking a break", the bridge waits and the clock stops.
    MEDAL goals (MODES.bridge.medals, js/medals.js): Gold <= S.goldT with <= 2 slips+zaps and >= 70% of the badges;
    Silver <= S.silverT with <= 8.
-   MODES.bridge.plan(st) says what each job should do now (the prompts, the HUD chips and the computer brain read it).
+   MODES.bridge.plan(st) says what each job should do now (the prompts and the computer brain read it).
    Everything lives inside this block; sounds are Sfx.extra.bridge*. */
 (() => {
-  const K = HEROCITY, TAU = Math.PI * 2, FONT = K.FONT;
+  const K = HEROCITY, B = K.bridgeArt, TAU = Math.PI * 2, INK = K.INK, HS = 1.5; // (HS: how much bigger the heroes are drawn than they are)
   const S = {
-    deck: 400, runV: 235, carryV: 145, acc: 2300, jumpV: 520, g: 1800, maxFall: 1000, bw: 22, bh: 26,
+    deck: 400, runV: 265, carryV: 180, acc: 2300, jumpV: 520, g: 1800, maxFall: 1000, bw: 22, bh: 26,
     edgeR: 32, maxSpan: 300, strainT: 7, liftR: 56, busW: 124, busH: 54, crumbleT: 2.2, wireIdle: 2.3, wireWarn: 1.05,
-    wireHit: 0.4, wireW: 46, zapT: 0.9, graceT: 0.5, rescueT: 1.0, leash: 560, badgeR: 22, idleWait: 12, goldT: 180, silverT: 320,
+    wireHit: 0.4, wireW: 46, zapT: 0.9, graceT: 0.5, rescueT: 1.0, leash: 560, badgeR: 24, idleWait: 12, wireR: 44, wirePatience: 5,
+    frontV: 125, frontGap: 190, slBack: 210, slMin: 0.6, flyT: 3.6, flyH: 190, flyGap: 1500, flyStars: 12, goldT: 145, silverT: 240,
   };
   const GY = S.deck;
 
@@ -58,8 +64,8 @@
     c.endX = x - 160;
     return c;
   }
-  const solidSegs = st => st.c.segs.filter(s => !s.gone);
-  const segAt = (st, x) => st.c.segs.find(s => !s.gone && x >= s.x0 - 6 && x <= s.x1 + 6) || null;
+  const solidSegs = st => st.c.segs.filter(s => !s.gone && s.x1 > st.front + 30);
+  const segAt = (st, x) => st.c.segs.find(s => !s.gone && x >= Math.max(s.x0 - 6, st.front) && x <= s.x1 + 6) || null;
   // the gaps between solid deck, as { a, b } (a = right end of the deck before it)
   function gaps(st) {
     const s = solidSegs(st), out = [];
@@ -71,41 +77,70 @@
   const newRunner = (id, job, x) => ({ id, job, x, y: GY, vx: 0, vy: 0, face: 1, grounded: true, st: 'run', t: 0, stun: 0, sq: 0, safeX: x, onSpan: false, rx0: 0, ry0: 0, rt: 0 });
   function room(st, L, k) {
     const def = L.def;
-    st.k = k; st.str = def.stretchy || 0; st.lift = 1 - st.str; st.title = def.title || '';
-    st.c = compile(def);
+    st.k = k; st.str = 0; st.lift = 1; st.title = def.title || '';
+    st.c = compile(def); st.front = -1e6; st.frontHold = 0; st.lumps = []; st.edge = def.fall ? st.c.endX + 160 : 0; st.wwait = 0; st.sl = null;
     st.run = [0, 1].map(id => newRunner(id, id === st.str ? 'str' : 'lift', id === st.str ? 230 : 120));
     st.bus = { x: st.c.busX, y: GY, held: false, sq: 0, wob: 0 };
     st.span = null; st.strain = 0; st.gold = false;
     st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false;
-    st.rc = { bad: 0 }; st.segStart = G.time; st.clock = st.clock || 0;
-    st.cam = { x: 0 };
-    K.fx(st); labels(st); mirror(st);
+    st.rc = { bad: 0 }; st.segStart = G.time; st.clock = st.clock || 0; st.lift0 = st.stats.lifts;
+    st.cam = { x: 0 }; st.narrT = 0; st.joy = 0;
+    if (def.fall) for (let q = 0; q < S.flyStars; q++) { const u = 0.1 + 0.8 * q / (S.flyStars - 1); st.c.badges.push({ fly: u, oy: Math.sin(q * 1.15 + 0.4) * 46, x: 0, y: -999, got: false }); }
+    K.fx(st); labels(st); cam(st, 9); const v = view(st); Lens.cut(v.z, v.x, v.y); mirror(st);
   }
   function labels(st) { const w = []; w[st.str] = 'stretch'; w[st.lift] = 'lift'; K.actLabels(w, 'lift'); }
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
     if (!st.c) return;
+    if (K.book.turning(st, dt)) { G.time -= dt; for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } return; }
     K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    if (live) { wires(st, dt); crumble(st, dt); }
-    for (const r of st.run) runner(st, r, dt, live);
+    st.waiting = (st.state === 'go' || st.state === 'sling' && st.sl.ph === 'aim') && K.idle(st, dt, S.idleWait);
+    const live = !st.waiting && st.state === 'go';
+    st.clock += dt; st.narrT += dt;
+    if (live) { wires(st, dt); crumble(st, dt); frontStep(st, dt); }
+    if (st.state === 'sling' && !st.waiting) slingStep(st, dt);
+    else if (st.state !== 'end' || !st.sl) for (const r of st.run) runner(st, r, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     if (live) { spanStep(st, dt); badges(st); leash(st); goal(st); }
     else if (st.span && st.state !== 'go') st.span = null;
     busStep(st, dt);
     if (st.state === 'end') endStep(st, dt);
-    cam(st, dt);
-    // low thunder in the last stretch, just after each lightning bolt in the sky (K.sky: rate 0.3 + storm * 0.4)
-    const storm = G.level.def.storm || 0;
-    if (storm > 0.6) { const rate = 0.3 + storm * 0.4; if (Math.floor(st.clock * rate - 0.18) !== Math.floor((st.clock - dt) * rate - 0.18)) K.sound(st, st.cam.x + W * 0.7, 130, 'RRRUMBLE', { size: 22, c1: '#ffffff', c2: '#6fd0ff', rot: 0.05, life: 1 }); }
+    for (const q of st.lumps) { q.t += dt; q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; if (q.y > GY + 200 && !q.wet) { q.wet = true; for (let n = 0; n < 4; n++) K.part(st, q.x, GY + 90, (Math.random() - 0.5) * 120, -140 - Math.random() * 160, 0.7, '#ffffff', 4, 700, 'dust'); } }
+    if (st.lumps.length) st.lumps = st.lumps.filter(q => q.y < H + 160);
+    cam(st, dt); { const v = view(st); Lens.to(dt, v.z, v.x, v.y, st.state === 'sling' ? 3 : 2.2); }
+    // low thunder in the storm
+    if (st.k === 2 && Math.floor(st.clock * 0.45 - 0.18) !== Math.floor((st.clock - dt) * 0.45 - 0.18)) { Sfx.play('bridgeThunder'); K.sound(st, st.cam.x + W * 0.7, 150, 'RRRUMBLE', { size: 22, c1: '#ffffff', c2: '#6fd0ff', rot: 0.05, life: 1 }); }
     K.tickFx(st, dt);
     mirror(st);
   }
+  // part 4: the bridge comes down behind them. Fast when it is far behind, a creep when it is close
+  function frontStep(st, dt) {
+    if (!G.level.def.fall) return;
+    if (st.front < -1e5) { if (st.stats.lifts > st.lift0) { st.front = -260; Sfx.play('bridgeCollapse'); K.sound(st, st.cam.x + 160, GY - 130, 'CRRRASH!', { size: 40 }); K.msg(st, 'The bridge is falling down behind you! Keep moving!', '#ffe08a', 3.4); } return; }
+    if (st.frontHold > 0) { st.frontHold -= dt; return; }
+    const back = Math.min(st.bus.x - 60, st.run[0].x, st.run[1].x), v = clamp((back - st.front - S.frontGap) * 0.7, 14, S.frontV), was = st.front;
+    st.front = Math.min(st.front + v * dt, st.span ? st.span.a - 40 : 1e9, st.edge - 330);
+    if (Math.floor(st.front / 30) !== Math.floor(was / 30) && st.front > st.cam.x - 60) {
+      const s = st.c.segs.find(q => !q.gone && st.front >= q.x0 && st.front <= q.x1);
+      if (s) { st.lumps.push({ x: st.front, y: GY, vx: -20 - Math.random() * 40, vy: -40 - Math.random() * 90, r: 0, vr: (Math.random() - 0.7) * 5, t: 0, q: Math.random() }); if (Math.random() < 0.4) Sfx.play('bridgeCrack'); G.shake = Math.max(G.shake || 0, 0.12); }
+    }
+    for (const r of st.run) if (r.st === 'run' && r.x < st.front + 12) { r.safeX = safeAhead(st, st.front + 130); st.frontHold = 2.2; if (r.job === 'lift' && st.bus.held) { r.y = GY + 1; } fell(st, r); }
+    if (!st.bus.held && st.bus.x - 50 < st.front) { st.bus.x = safeAhead(st, st.front + 170); st.frontHold = 2.2; st.stats.slips++; st.rc.bad++; K.pop(st, st.bus.x, GY - 120, 'Saved the bus!', PCOL[st.str], 24); }
+  }
+  // solid, uncracked road at x or a bit further on
+  function safeAhead(st, x) { for (let d = 0; d < 700; d += 10) { const a = segAt(st, x + d - 40), b = segAt(st, x + d + 40); if (a && a === b && !a.crack) return x + d; } return x; }
+  // the wire in the strong hero's way before the next gap, if the stretchy hero can walk to it
+  const wc = w => w.x + S.wireW / 2;
+  function wireFor(st, gs, Gp) {
+    const T = st.run[st.lift], Y = st.run[st.str]; if (!st.bus.held) return null;
+    const w = st.c.wires.find(q => wc(q) > T.x - 50 && wc(q) > st.front + 60 && (!Gp || wc(q) < Gp.a)); if (!w) return null;
+    const a = Math.min(Y.x, wc(w)), b = Math.max(Y.x, wc(w)); return gs.some(g => g.a > a && g.b < b) || Y.st === 'span' || Y.st === 'boing' ? null : w;
+  }
   function wires(st, dt) {
+    { const T = st.run[st.lift], n = st.c.wires.find(q => wc(q) > T.x); if (n !== st.wnext) { st.wnext = n; st.wwait = 0; } if (n && n.ph !== 'held' && st.bus.held && wc(n) - T.x < 110) st.wwait += dt; }
     for (const w of st.c.wires) {
+      if (w.ph === 'held') continue;
       w.t += dt;
       if (w.ph === 'idle' && w.t >= S.wireIdle) { w.ph = 'warn'; w.t = 0; Sfx.play('bridgeCrackle'); }
       else if (w.ph === 'warn' && w.t >= S.wireWarn) { w.ph = 'hit'; w.t = 0; Sfx.play('cityZap'); K.sound(st, w.x + 140, GY - 120, 'ZZZAP!', { size: 24, c1: '#ffffff', c2: '#6fd0ff' }); }
@@ -113,6 +148,7 @@
       if (w.ph === 'hit') {
         for (const r of st.run) {
           if (r.stun > 0 || r.st === 'rescue' || r.st === 'span' || Math.abs(r.x - (w.x + S.wireW / 2)) > S.wireW / 2 + S.bw / 2 || r.y < GY - 70) continue;
+          if (r.job === 'str') { if (!(w.tick > st.clock)) { w.tick = st.clock + 2; r.sq = 0.6; Sfx.play('cityBoing', 1.3); K.pop(st, r.x, GY - 96, 'Ha! Rubber!', '#bff6ff', 24); K.hintOnce(st, 'rubber', r.id, 'Electricity can\'t hurt rubber! Hold ' + K.key(r.id, 'act') + ' under a wire to grab it'); } continue; }
           zap(st, r, w);
         }
       }
@@ -122,7 +158,7 @@
     r.stun = S.zapT; r.vx = 0; r.sq = 1; st.stats.zaps++; st.rc.bad++;
     r.x += r.x < w.x + S.wireW / 2 ? -26 : 26;
     Sfx.play('cityZap'); Sfx.play('cityThud');
-    K.pop(st, r.x, GY - 80, 'ZAP!', '#bff6ff', 26);
+    K.pop(st, r.x, GY - 90, 'ZAP!', '#bff6ff', 30); Lens.kick(-10, 0); G.shake = Math.max(G.shake || 0, 0.25);
     K.spark(st, r.x, GY - 16, 10, ['#bff6ff', '#ffffff', '#ffe08a']);
     if (r.job === 'lift' && st.bus.held) dropBus(st, r, 'The bus thumps down! Lift it again.');
     goldCheck(st);
@@ -150,6 +186,11 @@
     if (r.stun > 0) { r.stun -= dt; r.vx = approach(r.vx, 0, 900 * dt); }
     if (r.st === 'rescue') { rescueStep(st, r, dt); return; }
     if (r.st === 'span' || r.st === 'boing') { if (r.st === 'boing') boingStep(st, r, dt); return; }
+    if (r.st === 'wire') { // the rubber hand round a live wire: hold to keep it there
+      r.x = approach(r.x, wc(r.wire) - 4, 200 * dt); r.vx = 0; r.wireT += dt;
+      if (!live || !G.players[r.id].input.act) { r.st = 'run'; r.wire.ph = 'idle'; r.wire.t = 0; r.wire = null; Sfx.play('cityBoing', 0.8); }
+      return;
+    }
     const p = G.players[r.id], ok = live && r.stun <= 0, i = ok ? p.input : NO_INPUT, jump = ok && p.pendingJump, act = ok && p.pendingAct;
     const carrying = r.job === 'lift' && st.bus.held;
     // the strong hero lifts or sets down the bus
@@ -163,8 +204,12 @@
     }
     // the stretchy hero starts a stretch at a gap edge
     if (r.job === 'str' && ok && i.act && r.grounded && !r.onSpan && !st.span) startSpan(st, r);
+    if (r.job === 'str' && ok && i.act && r.grounded && !r.onSpan && !st.span && r.st === 'run') {
+      const w = st.c.wires.find(q => Math.abs(wc(q) - r.x) < S.wireR);
+      if (w) { r.st = 'wire'; r.wire = w; r.wireT = 0; r.vx = 0; w.ph = 'held'; w.t = 0; st.stats.wires++; Sfx.play('bridgeCrackle'); Sfx.play('bridgeStretch'); K.pop(st, r.x, GY - 130, 'Got the wire!', '#bff6ff', 26); return; }
+    }
     if (r.job === 'str' && act && !st.span && r.grounded) {
-      if (!edgeFor(st, r)) K.hintOnce(st, 'strWhere' + st.k, r.id, 'Stand at the edge of a gap and hold ' + K.key(r.id, 'act'));
+      if (!edgeFor(st, r)) K.hintOnce(st, 'strWhere' + st.k, r.id, st.k > 1 ? 'Hold ' + K.key(r.id, 'act') + ' at the edge of a gap or under a wire' : 'Stand at the edge of a gap and hold ' + K.key(r.id, 'act'));
     }
     if (st.span && r.st === 'span') return;
     const want = (i.right ? 1 : 0) - (i.left ? 1 : 0), top = carrying ? S.carryV : S.runV;
@@ -211,7 +256,7 @@
     if (e.tooWide) { K.hintOnce(st, 'tooWide' + st.k, r.id, 'Too wide even for rubber!'); return; }
     st.span = { a: e.a, b: e.b, feet: e.feet, t: 0, grace: 0, sagNow: 6, w: e.b - e.a };
     r.st = 'span'; r.vx = 0; r.x = e.feet === 'a' ? e.a - 4 : e.b + 4; r.face = e.feet === 'a' ? 1 : -1;
-    Sfx.play('bridgeStretch'); K.pop(st, (e.a + e.b) / 2, GY - 70, 'Stretch!', PCOL[r.id], 22);
+    Sfx.play('bridgeStretch'); K.sound(st, (e.a + e.b) / 2, GY - 120, 'STRRRETCH!', { size: 28, c1: '#ffffff', c2: '#ff7ac0', rot: -0.08 });
   }
   function spanStep(st, dt) {
     const sp = st.span;
@@ -275,12 +320,12 @@
   }
   function liftBus(st, r) {
     st.bus.held = true; st.bus.sq = 1; r.sq = 1; r.x = st.bus.x; st.stats.lifts++;
-    Sfx.play('bridgeLift'); K.pop(st, r.x, GY - 130, 'Up it goes!', '#ffffff', 22);
+    Sfx.play('bridgeLift'); K.sound(st, r.x + 40, GY - 170, 'HUP!', { size: 34 }); st.joy = 1; Lens.kick(0, -8);
     st.bus.cheer = 1.2;
   }
   function setBusDown(st, r) {
     st.bus.held = false; st.bus.x = r.x; st.bus.y = GY; st.bus.sq = 1;
-    Sfx.play('cityThud');
+    Sfx.play('cityThud'); Lens.kick(0, 8); K.dust && K.dust(st, r.x, GY);
   }
   function dropBus(st, r, why) {
     st.bus.held = false; st.bus.y = GY;
@@ -292,10 +337,10 @@
     Sfx.play('cityThud'); K.msg(st, why, '#ffffff', 2.6);
   }
   function busStep(st, dt) {
-    const b = st.bus, T = st.run[st.lift];
+    const b = st.bus, T = st.run[st.lift]; if (st.sl) { if (b.sq > 0) b.sq = Math.max(0, b.sq - dt * 3); return; }
     if (b.sq > 0) b.sq = Math.max(0, b.sq - dt * 3);
     if (b.cheer > 0) b.cheer -= dt;
-    if (b.held) { b.x = T.x; b.y = T.y - S.bh - 6 + (T.st === 'rescue' ? 0 : Math.sin(G.clock * 7) * 1.2); }
+    if (b.held) { b.x = T.x; b.y = T.y - S.bh * HS - 2 + (T.st === 'rescue' ? 0 : Math.sin(G.clock * 7) * 1.2); }
     else {
       // a bus left on a slab that crumbles falls: the rubber arm drags it back
       if (!segAt(st, b.x)) { b.x = T.safeX; st.stats.slips++; K.pop(st, b.x, GY - 90, 'Saved the bus!', PCOL[st.str], 22); }
@@ -305,12 +350,12 @@
     for (const r of st.run) {
       for (const q of st.c.badges) {
         // (crossing the rubber bridge collects the badge over the gap, however far it sags under the bus)
-        if (q.got || Math.abs(q.x - r.x) > S.badgeR || Math.abs(q.y - (r.y - 13)) > S.badgeR + (r.onSpan ? 42 : 8)) continue;
-        q.got = true; st.badge++;
-        Sfx.play('cityPop', 1 + (st.badge % 5) * 0.06); K.spark(st, q.x, q.y, 6, ['#ffe08a', '#ffffff']);
+        if (q.got || q.fly || Math.abs(q.x - r.x) > S.badgeR || Math.abs(q.y - (r.y - 13)) > S.badgeR + (r.onSpan ? 42 : 8)) continue;
+        got(st, q);
       }
     }
   }
+  function got(st, q) { q.got = true; st.badge++; Sfx.play('cityPop', 1 + (st.badge % 5) * 0.06); K.spark(st, q.x, q.y, 8, ['#ffe08a', '#ffffff']); }
   function leash(st) {
     const [a, b] = st.run;
     if (a.st !== 'run' || b.st !== 'run') return;
@@ -321,28 +366,74 @@
     const c = st.c, b = st.bus;
     if (b.x < c.endX + 20 || !st.run.every(r => r.grounded && r.st === 'run' && r.x >= c.endX - 40)) return;
     if (b.held) setBusDown(st, st.run[st.lift]);
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.state = 'end'; st.endT = 0; st.lastRoom = last; st.span = null;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('cityCheer');
-    K.pop(st, c.endX + 60, GY - 200, last ? 'Everyone is off the bridge! Heroes!' : 'Bus safe at the tower! Swap powers!', '#ffffff', 26);
-    for (const r of st.run) r.vx = 0;
+    st.span = null; for (const r of st.run) r.vx = 0;
+    if (G.level.def.fall) { startSling(st); return; }
+    st.state = 'end'; st.endT = 0; st.stats.roomT[st.k] = G.time - st.segStart; st.joy = 99;
+    Sfx.play('cityCheer'); Sfx.play('bridgeFanfare');
+    K.sound(st, c.endX + 60, GY - 150, 'SAFE!', { size: 46, life: 1.3 }); K.confetti(st, c.endX + 150, GY - 150, 40);
   }
   function endStep(st, dt) {
     st.endT += dt;
-    if (st.lastRoom) {
-      if (st.endT > 0.7 && !st.party) { st.party = true; Sfx.play('bridgeFanfare'); K.confetti(st, st.c.endX + 60, GY - 200, 50); }
-      if (st.endT > 2.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: st.c.endX + 60 - st.cam.x, y: GY - 80 }; levelClear(); }
-    } else if (st.endT > 2.0) nextRoom();
+    if (!st.sl) { if (st.endT > 1.7 && !st.cleared) { st.cleared = true; K.book.next(st); } return; }
+    for (const r of st.run) { r.sq = Math.max(0, r.sq - dt * 4); if (r.y < GY) { r.vy += S.g * dt; r.y = Math.min(GY, r.y + r.vy * dt); r.x += (r.job === 'str' ? 150 : -150) * dt; if (r.y >= GY) { r.sq = 0.8; r.vy = 0; r.grounded = true; } } }
+    if (Math.floor(st.endT * 2.2) !== Math.floor((st.endT - dt) * 2.2)) Sfx.play('cityPop', 0.7 + (Math.floor(st.endT * 2.2) % 4) * 0.12);
+    if (st.endT > 0.5 && !st.party) { st.party = true; Sfx.play('bridgeFanfare'); K.confetti(st, st.bus.x, GY - 220, 80); }
+    if (st.endT > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: GY - 80 }; K.book.end(st); levelClear(); }
+  }
+
+  /* ---------- the slingshot ---------- */
+  function startSling(st) {
+    const px = st.edge - 56, Y = st.run[st.str], T = st.run[st.lift];
+    st.state = 'sling'; st.sl = { ph: 'set', t: 0, pull: 0, tight: false, px, tx0: T.x, yx0: Y.x, bx0: st.bus.x, oy: 0, vy: 0 };
+    T.grounded = Y.grounded = true; T.y = Y.y = GY; Sfx.play('cityAlarm'); K.sound(st, px + 60, GY - 190, 'TOO WIDE!', { size: 38, life: 1.3 });
+  }
+  const flyX = (st, u) => K.lerp(st.sl.x0, st.sl.x1, u), flyY = (st, u) => K.lerp(GY - 20, GY, u) - 4 * S.flyH * u * (1 - u);
+  function slingStep(st, dt) {
+    const q = st.sl, Y = st.run[st.str], T = st.run[st.lift], b = st.bus, iy = G.players[Y.id].input, it = G.players[T.id].input; q.t += dt;
+    if (q.ph === 'set') {
+      const u = K.smooth(clamp(q.t / 0.9, 0, 1)); T.x = K.lerp(q.tx0, q.px - 100, u); T.face = 1; T.vx = u < 1 ? 160 : 0; b.x = K.lerp(q.bx0, T.x, clamp(q.t / 0.5, 0, 1)); b.y = K.lerp(GY, GY - S.bh * HS - 2, clamp(q.t / 0.5, 0, 1)); b.held = q.t > 0.25;
+      Y.x = K.lerp(q.yx0, q.px, u); Y.y = GY - Math.sin(u * Math.PI) * 90; Y.st = 'post'; Y.face = -1;
+      if (q.t >= 1) { q.ph = 'aim'; q.t = 0; T.vx = 0; K.msg(st, 'Too wide even for rubber! Make a slingshot!', '#ffe08a', 3.5); }
+      return;
+    }
+    if (q.ph === 'aim') {
+      const tight = !!iy.act; if (tight && !q.tight) Sfx.play('bridgeStretch');
+      if (!tight && q.tight) { if (q.pull >= S.slMin) { launch(st); return; } if (q.pull > 0.12) { Sfx.play('cityBoing'); K.pop(st, T.x, GY - 190, 'Boing! Not tight enough', '#ffffff', 22); } }
+      q.tight = tight; const was = q.pull;
+      q.pull = clamp(q.pull + (tight ? (it.left ? 0.5 * (1.15 - q.pull * 0.5) : it.right ? -0.8 : -0.12) : -2.4) * dt, 0, 1);
+      if (Math.floor(q.pull * 7) > Math.floor(was * 7)) { Sfx.play('bridgeCreak', 0.8 + q.pull * 0.6); st.run[st.lift].sq = 0.5; }
+      if (q.pull >= S.slMin && was < S.slMin) K.sound(st, q.px - 40, GY - 170, 'STRRRRETCH!', { size: 34, c1: '#ffffff', c2: '#ff7ac0' });
+      T.vx = it.left && tight ? -60 : 0; T.sq = Math.max(0, T.sq - dt * 4); T.x = q.px - 100 - q.pull * S.slBack + (q.pull > 0.9 ? Math.sin(st.clock * 50) * 1.2 : 0); T.y = GY; Y.x = q.px; Y.y = GY; b.x = T.x; b.y = GY - S.bh * HS - 2;
+      return;
+    }
+    // flying: both steer the bus up and down
+    const u = clamp(q.t / S.flyT, 0, 1), want = [iy, it].reduce((n, i) => n + (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0), 0);
+    q.vy = approach(q.vy, clamp(want, -1, 1) * 230, 1500 * dt); if (!want) q.oy = approach(q.oy, 0, 26 * dt); q.oy = clamp(q.oy + q.vy * dt, -64, 64);
+    b.x = flyX(st, u); b.y = flyY(st, u) + q.oy * Math.sin(u * Math.PI); b.rot = clamp((u - 0.5) * 0.9, -0.4, 0.34);
+    const top = b.y - B.BUS[st.k].h + 4; T.x = b.x + 24; T.y = top; Y.x = b.x - 34; Y.y = top;
+    for (const s of st.c.badges) if (s.fly && !s.got) { s.x = flyX(st, s.fly); s.y = flyY(st, s.fly) - 46 + s.oy; if (Math.abs(s.x - b.x) < 95 && Math.abs(s.y - (b.y - 46)) < 52) got(st, s); }
+    if (Math.random() < 0.7) K.part(st, b.x - 90, b.y - 20 - Math.random() * 40, -40, 20, 0.7, ['#ff4a4a', '#ffe14a', '#3fd06a', '#3a9af0', '#ff7ac0'][Math.floor(Math.random() * 5)], 5, 60, 'star');
+    if (u >= 1) { st.state = 'end'; st.endT = 0; st.joy = 99; st.stats.roomT[st.k] = G.time - st.segStart; b.held = false; b.rot = 0; b.y = GY; b.sq = 1; for (const r of st.run) { r.st = 'run'; r.vy = -420; r.grounded = false; r.face = r.job === 'str' ? 1 : -1; } G.shake = 0.6; Lens.punch(0.08); Sfx.play('cityThud'); Sfx.play('cityCheer'); K.sound(st, b.x, GY - 210, 'TOUCHDOWN!', { size: 44, life: 1.4 }); }
+  }
+  function launch(st) {
+    const q = st.sl; q.ph = 'fly'; q.t = 0; q.x0 = q.px - 60; q.x1 = st.edge + S.flyGap + 330; q.land = st.edge + S.flyGap; st.bus.held = false; st.run[st.str].st = 'run'; st.joy = 99; st.stats.sling = Math.round(q.pull * 100);
+    Sfx.play('bridgeSnap'); Sfx.play('bridgeWhoosh'); Lens.punch(0.1); G.shake = 0.6; K.focusAt(st, q.px, GY - 60); K.sound(st, q.px + 80, GY - 150, 'WHOOOOSH!', { size: 50, life: 1.4 });
   }
 
   /* ---------- the camera ---------- */
   function cam(st, dt) {
-    const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs);
-    let want = Math.max(mid - W * 0.42, lead - W + 160);
-    want = Math.min(want, back - 120);
-    want = clamp(want, 0, st.c.endX + 360 - W);
-    st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * 5));
+    const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs), q = st.sl;
+    let want = Math.max(mid - W * 0.42, lead - W + 160); want = Math.min(want, back - 120); want = clamp(want, 0, st.c.endX + 360 - W);
+    if (q) want = q.ph === 'fly' ? st.bus.x - W * 0.42 : q.px - W * 0.56;
+    st.cam.x = q && q.ph === 'fly' && dt < 1 ? K.lerp(st.cam.x, want, Math.min(1, dt * 9)) : K.lerp(st.cam.x, want, Math.min(1, dt * 5));
+  }
+  // where the lens looks: close on the two of them with some road ahead; wide for the flight
+  function view(st) {
+    const c = st.cam.x, xs = st.run.map(r => r.x - c), q = st.sl, up = st.bus.held || st.k === 2 ? 0 : 10;
+    if (q && q.ph === 'fly') return st.state === 'end' ? { z: 1.12, x: W * 0.46, y: 262 } : { z: 1, x: W / 2, y: H / 2 };
+    if (q) return { z: 1.22, x: W * 0.5, y: 268 };
+    const v = Lens.fit([[Math.min(...xs) - 60, 220], [Math.max(...xs) + 190, 220]], 1, st.k === 2 ? 1.24 : 1.32, 60, 30);
+    return { z: v.z, x: v.x, y: 270 + up };
   }
   function mirror(st) {
     for (const r of st.run) K.place(r.id, r.x - st.cam.x, Math.min(r.y, GY + 60));
@@ -353,7 +444,7 @@
        'end'), lift: { x, act ('tap'), why }, str: { x, act (true = hold), why }, wireWait: a wire x both should wait
        before, or null } */
   // seconds until a wire next lashes down (0 while it is lashing)
-  const wireIn = w => (w.ph === 'hit' ? 0 : w.ph === 'warn' ? S.wireWarn - w.t : S.wireIdle - w.t + S.wireWarn);
+  const wireIn = w => (w.ph === 'held' ? 99 : w.ph === 'hit' ? 0 : w.ph === 'warn' ? S.wireWarn - w.t : S.wireIdle - w.t + S.wireWarn);
   function wireBlock(st, r, tx, v) {
     // the first wire between r and tx that would catch r crossing it now
     const dir = tx > r.x ? 1 : -1;
@@ -367,8 +458,16 @@
     }
     return null;
   }
+  // the slingshot: Pip holds, Bo walks back, Pip lets go when it is tight; then steer to the next badge
+  function slPlan(st) {
+    const q = st.sl, b = st.bus, out = { G: null, stage: q.ph, lift: { x: 0, why: q.ph }, str: { x: 0, why: q.ph }, wireWait: null };
+    if (q.ph === 'aim') { out.go = q.pull >= 0.97; out.str.act = !(q.tight && out.go); out.lift.back = q.tight && !out.go; }
+    if (q.ph === 'fly') { const n = st.c.badges.find(s => s.fly && !s.got && flyX(st, s.fly) > b.x - 60); if (n) { const dd = n.oy - q.oy; out.steer = Math.abs(dd) < 9 ? 0 : Math.sign(dd); } }
+    return out;
+  }
   function plan(st) {
     const c = st.c, T = st.run[st.lift], Y = st.run[st.str], b = st.bus, sp = st.span;
+    if (st.sl) return slPlan(st);
     const out = { G: null, stage: 'end', lift: { x: c.endX + 60 }, str: { x: c.endX + 20 }, wireWait: null };
     const gs = gaps(st);
     const ref = b.held ? T.x : b.x;
@@ -400,6 +499,12 @@
         out.str = { x: anchor, act: out.stage === 'span' && near, why: 'edge' };
       }
     }
+    // a live wire in the strong hero's way: rubber doesn't mind electricity, so the stretchy hero holds it aside first
+    const wire = sp ? null : wireFor(st, gs, Gp); out.wire = wire;
+    if (wire) {
+      out.str = { x: wc(wire), act: Math.abs(Y.x - wc(wire)) < S.wireR - 10 && Y.grounded, why: 'wire' };
+      if (wire.ph !== 'held' && st.wwait < S.wirePatience) out.lift = { x: Math.min(out.lift.x, wc(wire) - 74), why: 'wirewait' };
+    }
     // the stretchy hero left behind a slab that crumbled: stretch over it and let go at once to boing across
     const behind = gs.find(g => Y.x < g.a + 2 && T.x > g.b + 2 && g.b - g.a <= S.maxSpan);
     if (behind && Y.st === 'run') {
@@ -408,309 +513,152 @@
     }
     // a cracked slab ahead: the stretchy hero waits for the strong hero so they cross it together (it starts to crumble
     // at the first step, and the bus is slow)
-    if (!out.str.act && Y.st === 'run' && out.str.why !== 'over') {
+    if (!out.str.act && Y.st === 'run' && out.str.why !== 'over' && out.str.why !== 'wire') {
       const cr = c.segs.find(s => s.crack && !s.gone && s.t === 0 && s.x0 > Y.x - 4 && s.x0 < out.str.x);
       if (cr && T.x < cr.x0 - 60) { out.str.x = Math.min(out.str.x, cr.x0 - 26); out.str.why = 'crack'; }
     }
     // live wires: wait before one that is about to lash down
-    for (const [job, r, v] of [['lift', T, b.held ? S.carryV : S.runV], ['str', Y, S.runV]]) {
-      if (out[job].act && job === 'str') continue;
+    for (const [job, r, v] of [['lift', T, b.held ? S.carryV : S.runV]]) {
       const wx = wireBlock(st, r, out[job].x, v);
       if (wx !== null) { out[job].x = wx; out[job].why = 'wire'; out.wireWait = wx; }
     }
     return out;
   }
 
-  /* ---------- drawing (comic-book look: ink, flat colour, printed dots) ---------- */
-  const TOWER = 900, INK = K.INK;
-  // the river under the bridge: reflected city lights, inked wave crests, boats, a buoy and gulls (screen px)
-  function river(st, cx, t, y0, storm) {
-    ctx.fillStyle = '#1f56c0'; ctx.fillRect(0, y0, W, H - y0);
-    K.dotFade(0, W, y0 + 40, H, '#0f2a7a', 10, 0.72, cx * 0.2);
-    // city lights reflected in wobbly streaks
-    for (let k = 0; k < 46; k++) {
-      const x = ((k * 53 + K.hash(k) * 30 - cx * 0.14) % (W + 60) + W + 60) % (W + 60) - 30, col = ['#ffe14a', '#ff7ac0', '#ff8a2a', '#7af0ff'][k % 4], n = 3 + Math.floor(K.hash(k + 4) * 4);
-      ctx.fillStyle = col; for (let q = 0; q < n; q++) { const w = 12 - q * 1.6; ctx.fillRect(x - w / 2 + Math.sin(t * 2 + k + q) * 3, y0 + 6 + q * 9, w, 4); }
-    }
-    // a far ferry with lit windows, a buoy with a blinking light, a sailboat, a red tugboat puffing inked smoke
-    const fx = ((t * 12 - cx * 0.16 + 300) % 1500 + 1500) % 1500 - 200, fy = y0 + 22;
-    ctx.beginPath(); ctx.moveTo(fx - 70, fy - 16); ctx.lineTo(fx + 70, fy - 16); ctx.lineTo(fx + 58, fy); ctx.lineTo(fx - 58, fy); ctx.closePath(); ctx.rect(fx - 48, fy - 34, 96, 18); ctx.rect(fx - 10, fy - 48, 20, 14); K.inkFill('#fff8e0', 2);
-    ctx.fillStyle = '#e8222e'; ctx.fillRect(fx - 64, fy - 8, 128, 4); ctx.fillStyle = '#ffe14a'; for (let k = 0; k < 8; k++) ctx.fillRect(fx - 43 + k * 11, fy - 30, 7, 8);
-    const bx = ((620 - cx * 0.24) % 1400 + 1400) % 1400 - 100, by = y0 + 64 + Math.sin(t * 2.2) * 3;
-    ctx.beginPath(); ctx.moveTo(bx - 12, by); ctx.lineTo(bx - 7, by - 26); ctx.lineTo(bx + 7, by - 26); ctx.lineTo(bx + 12, by); ctx.closePath(); K.inkFill('#e8222e', 1.5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - 9, by - 16, 18, 5);
-    circle(bx, by - 31, 4.5); K.inkFill(Math.sin(t * 4) > 0 ? '#ffe14a' : '#7a5a10', 1);
-    const sx = ((t * 8 - cx * 0.22 + 980) % 1500 + 1500) % 1500 - 150, sy = y0 + 52 + Math.sin(t * 1.6 + 2) * 2;
-    ctx.beginPath(); ctx.moveTo(sx, sy - 58); ctx.lineTo(sx + 30, sy - 8); ctx.lineTo(sx, sy - 8); ctx.closePath(); K.inkFill('#ffffff', 2);
-    ctx.beginPath(); ctx.moveTo(sx - 3, sy - 48); ctx.lineTo(sx - 22, sy - 8); ctx.lineTo(sx - 3, sy - 8); ctx.closePath(); K.inkFill('#ffe14a', 2);
-    ctx.beginPath(); ctx.moveTo(sx - 28, sy - 6); ctx.lineTo(sx + 34, sy - 6); ctx.lineTo(sx + 24, sy + 6); ctx.lineTo(sx - 20, sy + 6); ctx.closePath(); K.inkFill('#19a89a', 2);
-    const tx = ((900 - t * 20 - cx * 0.3) % 1600 + 1600) % 1600 - 200, ty = y0 + 92 + Math.sin(t * 2) * 2;
-    for (let k = 0; k < 4; k++) { const u = ((t * 0.5 + k * 0.25) % 1); ctx.globalAlpha = 1 - u * 0.6; circle(tx + 8 + u * 46, ty - 54 - u * 40, 7 + u * 12); K.inkFill('#f2f2f2', 1.5); } ctx.globalAlpha = 1;
-    ctx.beginPath(); ctx.rect(tx + 2, ty - 50, 12, 26); K.inkFill(INK, 1); ctx.fillStyle = '#e8222e'; ctx.fillRect(tx + 2, ty - 46, 12, 5);
-    ctx.beginPath(); ctx.rect(tx - 22, ty - 30, 34, 20); K.inkFill('#fff3a0', 2); ctx.fillStyle = '#7af0ff'; ctx.fillRect(tx - 17, ty - 26, 9, 8); ctx.fillRect(tx - 4, ty - 26, 9, 8);
-    ctx.beginPath(); ctx.moveTo(tx - 46, ty - 12); ctx.lineTo(tx + 44, ty - 12); ctx.lineTo(tx + 32, ty + 6); ctx.lineTo(tx - 36, ty + 6); ctx.closePath(); K.inkFill('#e8222e', 2.5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(tx - 40, ty - 7, 78, 3);
-    // rows of inked white wave crests, bigger toward the front
-    for (let r = 0; r < 7; r++) {
-      const y = y0 + 50 + r * 34, sc = 0.7 + r * 0.16, step = 96 * sc, off = ((t * (14 + r * 7) + cx * (0.2 + r * 0.06) + r * 37) % step + step) % step;
-      ctx.beginPath();
-      for (let x = -step - off; x < W + step; x += step) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 14 * sc, y - 12 * sc, x + 30 * sc, y - 9 * sc); ctx.quadraticCurveTo(x + 40 * sc, y - 15 * sc, x + 50 * sc, y - 4 * sc); ctx.quadraticCurveTo(x + 36 * sc, y - 6 * sc, x + 30 * sc, y); ctx.closePath(); }
-      K.inkFill('#ffffff', 1.3);
-      ctx.strokeStyle = '#0e3a8a'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = -step - off; x < W + step; x += step) { ctx.moveTo(x - 30 * sc, y + 5); ctx.quadraticCurveTo(x - 10 * sc, y - 2, x, y + 1); } ctx.stroke();
-    }
-    // gulls over the water
-    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-    for (let k = 0; k < 4; k++) { const x = ((t * 40 + k * 150 - cx * 0.3) % (W + 200) + W + 200) % (W + 200) - 100, y = y0 - 20 + (k % 2) * 30 + Math.sin(t * 2 + k) * 6, f = 4 + Math.sin(t * 10 + k) * 3; ctx.moveTo(x - 9, y - f); ctx.quadraticCurveTo(x - 4, y - f - 3, x, y); ctx.quadraticCurveTo(x + 4, y - f - 3, x + 9, y - f); }
-    ctx.stroke(); ctx.lineCap = 'butt';
-  }
+  /* ---------- drawing (the pictures are HEROCITY.bridgeArt's) ---------- */
+  const seen = (st, x, pad = 90) => { const V = Lens.view(), c = st.cam.x; return x > V.x + c - pad && x < V.x + V.w + c + pad; };
   function draw(st) {
-    const cx = st.cam.x, t = st.clock, storm = G.level.def.storm || 0.3;
-    K.sky(cx, t, { mode: 'dusk', moonX: 700, moonY: 100, storm });
-    // the far shore: the city across the river, in dusk colours
-    K.skyline(cx, t, { mode: 'dusk', base: 330, n: 2 });
-    river(st, cx, t, 330, storm);
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    // towers and main cables (behind the deck): red with highlights and ink edges
-    const i0 = Math.floor((cx - 200) / TOWER), i1 = Math.ceil((cx + W + 200) / TOWER);
-    for (let i = i0; i <= i1; i++) {
-      const tx = i * TOWER + 300;
-      // hangers (some snapped and dangling)
-      for (let k = 1; k < 15; k++) {
-        const hx = tx + k * TOWER / 15, u = k / 15;
-        const cyy = (1 - u) * (1 - u) * 60 + 2 * u * (1 - u) * (GY + 60) + u * u * 60;
-        const snapped = K.hash(i * 31 + k) < 0.3;
-        K.edge(() => { ctx.beginPath(); ctx.moveTo(hx, cyy); ctx.lineTo(hx + (snapped ? Math.sin(t * 2 + k) * 8 : 0), snapped ? cyy + (GY - cyy) * 0.5 : GY - 4); }, '#ff5a4a', 1.5);
-      }
-      // main cable from this tower to the next, sagging to the deck
-      K.edge(() => { ctx.beginPath(); ctx.moveTo(tx, 60); ctx.quadraticCurveTo(tx + TOWER / 2, GY + 60, tx + TOWER, 60); }, '#e8222e', 7);
-      ctx.strokeStyle = '#ff9a8a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tx, 57); ctx.quadraticCurveTo(tx + TOWER / 2, GY + 57, tx + TOWER, 57); ctx.stroke();
-      // the tower: two red legs with cross braces
-      for (const lx of [tx - 22, tx + 22]) { K.inkRect(lx - 9, 40, 18, GY + 160, '#e8222e', 2); ctx.fillStyle = '#ff9a8a'; ctx.fillRect(lx - 9, 40, 5, GY + 160); ctx.fillStyle = '#a81420'; ctx.fillRect(lx + 4, 40, 5, GY + 160); }
-      for (const y of [70, 170, 280]) K.inkRect(tx - 31, y, 62, 12, '#a81420', 1.5);
-      ctx.beginPath(); ctx.moveTo(tx - 31, 40); ctx.lineTo(tx, 22); ctx.lineTo(tx + 31, 40); ctx.closePath(); K.inkFill('#e8222e', 1.5);
-      circle(tx, 18, 5); K.inkFill(Math.sin(t * 3 + i) > 0 ? '#ff3b30' : '#7a1a1a', 1.2);
+    const cx = st.cam.x, t = st.clock, F = st.front;
+    ctx.save(); Lens.apply();
+    B.back(st, st.k, cx, t);
+    ctx.translate(-Math.round(cx * 10) / 10, 0);
+    B.towers(st, cx, t);
+    if (st.sl && st.sl.land) B.plaza(st.sl.land, t, st.state === 'end');
+    const L = st.c.segs;
+    for (let i = 0; i < L.length; i++) {
+      const s = L[i]; if (!seen(st, (s.x0 + s.x1) / 2, (s.x1 - s.x0) / 2 + 60) || s.x1 < F) continue;
+      const a = i > 0 && s.x0 - L[i - 1].x1 > 1 || i > 0 && L[i - 1].gone, b = i < L.length - 1 && (L[i + 1].x0 - s.x1 > 1 || L[i + 1].gone) || i === L.length - 1 && st.edge > 0;
+      if (s.gone) { if (s.fall < 1) { ctx.globalAlpha = 1 - s.fall; B.slab(st, s, st.k, s.fall * 260, s.fall * 0.3, t, false, false); ctx.globalAlpha = 1; } continue; }
+      if (F > s.x0) { ctx.save(); ctx.beginPath(); ctx.moveTo(F, -60); for (let q = 0; q < 9; q++) ctx.lineTo(F + (q % 2 ? 13 : -9), GY - 60 + q * 20); ctx.lineTo(F, H + 200); ctx.lineTo(s.x1 + 60, H + 200); ctx.lineTo(s.x1 + 60, -60); ctx.clip(); B.slab(st, s, st.k, 0, 0, t, a, b); ctx.restore(); }
+      else B.slab(st, s, st.k, 0, 0, t, a, b);
     }
-    // the deck: teal girders under the road, the road on top
-    for (const s of st.c.segs) {
-      if (s.x1 < cx - 60 || s.x0 > cx + W + 60) continue;
-      if (s.gone) { if (s.fall < 1) { ctx.globalAlpha = 1 - s.fall; drawSlab(st, s, s.fall * 220, s.fall * 0.3, t); ctx.globalAlpha = 1; } continue; }
-      drawSlab(st, s, 0, 0, t);
-    }
-    // the safe tower base at the end
-    const ex = st.c.endX;
-    K.inkRect(ex + 30, GY - 160, 200, 160, '#2e7bff', 2);
-    K.dotFade(ex + 30, ex + 230, GY - 80, GY, '#1c3fa8', 8, 0.66);
-    K.inkRect(ex + 30, GY - 160, 200, 12, '#fff3a8', 2);
-    ctx.fillStyle = INK; ctx.fillRect(ex + 64, GY - 136, 140, 40);
-    K.inkRect(ex + 60, GY - 140, 140, 40, '#2fc45a', 1.5);
-    K.word(G.level.def.safe || 'SAFE', ex + 130, GY - 120, 22, '#ffffff', { lw: 4 });
+    B.cars(st, cx, t);
+    if (!G.level.def.fall && seen(st, st.c.endX + 180, 260)) B.gate(st, st.c.endX - 6, G.level.def.safe || 'Safe', t, st.state === 'end');
+    if (st.sl && st.sl.ph !== 'fly' || G.level.def.fall && st.edge && seen(st, st.edge)) post(st, st.edge - 44, 0);
+    for (const q of st.lumps) B.lump(q.x, q.y, q.r, q.q);
     ctx.restore();
   }
-  function drawSlab(st, s, dy, rot, t) {
-    const w = s.x1 - s.x0;
-    ctx.save(); ctx.translate((s.x0 + s.x1) / 2, GY + dy); ctx.rotate(rot);
-    const x = -w / 2;
-    // the teal truss under the road, with cross-bracing
-    K.inkRect(x, 10, w, 46, '#18a892', 2);
-    ctx.save(); ctx.beginPath(); ctx.rect(x, 10, w, 46); ctx.clip(); K.dotFade(x, x + w, 26, 56, '#0b5a4e', 7, 0.6);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); for (let k = 0; k < w; k += 40) { ctx.moveTo(x + k, 12); ctx.lineTo(x + Math.min(w, k + 40), 54); ctx.moveTo(x + Math.min(w, k + 40), 12); ctx.lineTo(x + k, 54); } ctx.stroke();
-    ctx.strokeStyle = '#5fe0c0'; ctx.lineWidth = 3; ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.restore();
-    K.inkRect(x, 50, w, 8, '#5fe0c0', 1.25);
-    // the road: pale, a bright top edge (the surface you run on), yellow dashes
-    K.inkRect(x, 0, w, 12, '#4c4a9a', 2);
-    ctx.fillStyle = '#fff3a8'; ctx.fillRect(x, -2, w, 4); ctx.fillStyle = INK; ctx.fillRect(x, 2, w, 1.5);
-    ctx.fillStyle = '#ffe14a'; for (let k = 10; k < w - 20; k += 50) ctx.fillRect(x + k, 5, 24, 3);
-    // white railing at the back, black-edged
-    K.edge(() => { ctx.beginPath(); ctx.moveTo(x + 1, -24); ctx.lineTo(x + w - 1, -24); for (let k = 0; k <= w; k += 24) { ctx.moveTo(x + k, -24); ctx.lineTo(x + k, -2); } }, '#ffffff', 2);
-    // broken ends: jagged rebar sticking out
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    for (const [ex, d] of [[x, -1], [x + w, 1]]) { for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(ex, 4 + k * 12); ctx.lineTo(ex + d * (6 + K.hash(s.x0 + k + d) * 12), 2 + k * 12 + 4); ctx.stroke(); } }
-    if (s.crack) {
-      // a cracked slab: inked zig-zag cracks, worse as it goes
-      const u = clamp(s.t / S.crumbleT, 0, 1), shake = u > 0 ? Math.sin(t * 50) * u * 2 : 0;
-      ctx.translate(shake, 0);
-      ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-      for (let k = 0; k < 3 + Math.floor(u * 4); k++) { const cx = x + (k + 0.5) * w / (3 + Math.floor(u * 4)); ctx.beginPath(); ctx.moveTo(cx, -1); ctx.lineTo(cx + 8, 10); ctx.lineTo(cx - 4, 22); ctx.lineTo(cx + 6, 40); ctx.stroke(); }
-      ctx.fillStyle = Math.sin(t * 10) > 0 ? '#e8222e' : '#ff8a2a'; ctx.fillRect(x, -3, w, 3);
-    }
-    ctx.restore();
-  }
-  function bolt(x0, y0, x1, y1, seed, t) {
-    // a jagged yellow lightning bolt with an ink outline
-    ctx.beginPath(); ctx.moveTo(x0, y0);
-    const n = 5;
-    for (let k = 1; k < n; k++) { const u = k / n; ctx.lineTo(K.lerp(x0, x1, u) + (K.hash(seed + k + Math.floor(t * 20)) - 0.5) * 22, K.lerp(y0, y1, u)); }
-    ctx.lineTo(x1, y1);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#fff36a'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-  }
-  function drawWire(st, w, t) {
-    const x = w.x + S.wireW / 2;
-    // the snapped cable hangs from above, coiling; it lashes down when it hits
-    const hit = w.ph === 'hit', warn = w.ph === 'warn', u = hit ? 1 : warn ? w.t / S.wireWarn : 0;
-    const endY = hit ? GY - 6 : K.lerp(GY - 180, GY - 140, u) + Math.sin(t * 4 + x) * 8;
-    K.edge(() => { ctx.beginPath(); ctx.moveTo(x - 30, 40); ctx.quadraticCurveTo(x + 40 * Math.sin(t * 2 + x), (endY + 40) / 2, x, endY); }, '#2a3a8a', 5);
-    if (warn || hit) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 22);
-      ctx.save(); ctx.beginPath(); ctx.ellipse(x, GY + 1, S.wireW / 2 + 8, 6, 0, 0, TAU); ctx.clip(); K.dotScreen(x - 40, GY - 8, x + 40, GY + 8, '#e8222e', 5, 1 + 1.2 * u); ctx.restore();
-      for (let k = 0; k < 4; k++) { const a = t * 30 + k * 1.6; bolt(x, endY, x + Math.cos(a + 0.5) * 30, endY + Math.sin(a + 0.5) * 26, k * 7 + x, t); }
-      circle(x, endY, 6 + pulse * 4); K.inkFill('#ffffff', 1.5);
-    }
-    if (hit) { bolt(x, endY - 60, x - 6, GY - 2, x, t); bolt(x + 8, endY - 50, x + 14, GY - 2, x + 3, t); }
-  }
-  function drawBus(st, t) {
-    const b = st.bus, held = b.held, x = b.x, y = b.y, w = S.busW, h = S.busH, sq = 1 - b.sq * 0.1;
-    ctx.save(); ctx.translate(x, y); ctx.scale(1 + b.sq * 0.06, sq);
-    if (held) ctx.rotate(Math.sin(t * 3) * 0.03);
-    if (!held) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.55, 6, 0, 0, TAU); ctx.fill(); }
-    const bot = held ? -6 : -10;
-    ctx.fillStyle = INK; rr(-w / 2 + 4, bot - h + 4, w, h, 10); ctx.fill();
-    ctx.beginPath(); rr(-w / 2, bot - h, w, h, 10); K.inkFill('#ffd02a', 2);
-    ctx.save(); ctx.beginPath(); rr(-w / 2, bot - h, w, h, 10); ctx.clip(); K.dotFade(-w / 2, w / 2, bot - h * 0.4, bot, '#ff9a1e', 6, 0.6); ctx.fillStyle = '#e8222e'; ctx.fillRect(-w / 2, bot - 18, w, 8); ctx.fillStyle = INK; ctx.fillRect(-w / 2, bot - 19, w, 1.5); ctx.fillRect(-w / 2, bot - 10, w, 1.5); ctx.restore();
-    // windows and passengers (faces readable: no outline on eyes)
-    for (let k = 0; k < 5; k++) {
-      const wx = -w / 2 + 8 + k * 22, wy = bot - h + 8;
-      ctx.beginPath(); rr(wx, wy, 18, 20, 3); K.inkFill('#bff0ff', 1);
-      const scared = held || st.span;
-      ctx.fillStyle = ['#f2c8a0', '#c89070', '#f2d8b0', '#a87050', '#f2c8a0'][k];
-      circle(wx + 9, wy + 14, 5.5); ctx.fill();
-      ctx.fillStyle = '#1c1a1a'; circle(wx + 7, wy + 13, 1); ctx.fill(); circle(wx + 11, wy + 13, 1); ctx.fill();
-      if (scared) { ctx.beginPath(); ctx.ellipse(wx + 9, wy + 17, 1.6, 2, 0, 0, TAU); ctx.fill(); }
-      if (b.cheer > 0 && k % 2 === 0) { ctx.strokeStyle = '#f2c8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(wx + 14, wy + 16); ctx.lineTo(wx + 16, wy + 4 + Math.sin(t * 14 + k) * 2); ctx.stroke(); }
-    }
-    K.inkRect(w / 2 - 8, bot - h + 8, 6, 24, '#16307a', 0.75);
-    K.word('CITY BUS', -10, bot - 14, 9, '#ffffff', { lw: 2.5 });
-    circle(w / 2 - 4, bot - 8, 3); K.inkFill('#fff6c0', 0.75);
-    // wheels (dangling when lifted)
-    for (const wx of [-w / 2 + 24, w / 2 - 24]) { circle(wx, bot + (held ? 2 : 0), 9); K.inkFill('#2a3a8a', 1); circle(wx, bot + (held ? 2 : 0), 3.5); K.inkFill('#ffffff', 0.6); }
-    ctx.restore();
-    if (held && Math.sin(t * 2.2) > 0.6) K.word(['Wheee!', 'Aaah!', 'Hold tight!', 'Go hero!'][Math.floor(t / 2.85) % 4], x - 30, y - h - 34, 15, '#ffffff', { lw: 4, rot: -0.06 });
-  }
-  function drawSpan(st, t) {
-    const sp = st.span, Y = st.run[st.str];
-    if (!sp) return;
-    const id = Y.id, a = sp.a - 4, b = sp.b + 4, n = 20;
-    const pts = [];
-    for (let k = 0; k <= n; k++) { const x = K.lerp(a, b, k / n); pts.push([x, GY - 10 + sag(st, x) + Math.sin(t * 8 + k * 0.6) * (st.strain > 0.7 ? 1.5 : 0)]); }
-    // a rubber band in the hero's colour: ink outline, stripes of the stretchy suit, stretch marks
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const line = () => { ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
-    line(); ctx.strokeStyle = INK; ctx.lineWidth = 21; ctx.stroke();
-    ctx.strokeStyle = st.gold ? C.gold : PCOL[id]; ctx.lineWidth = 15; ctx.stroke();
-    ctx.strokeStyle = id === 0 ? '#ffe14a' : '#ffffff'; ctx.lineWidth = 4; ctx.setLineDash([8, 14]); line(); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2.5; ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y - 5) : ctx.moveTo(x, y - 5))); ctx.stroke();
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-    for (let k = 2; k < n - 1; k += 3) { const [x, y] = pts[k]; ctx.beginPath(); ctx.moveTo(x - 3, y + 1); ctx.lineTo(x + 3, y + 6); ctx.stroke(); }
-    // boots at the near end, the head and hands at the far end
-    const feetA = sp.feet === 'a', fx = feetA ? a : b, hx = feetA ? b : a, d = feetA ? 1 : -1;
-    ctx.beginPath(); rr(fx - 8 - d * 4, GY - 12, 16, 10, 4); K.inkFill('#2a2040', 1);
-    circle(hx - d * 6, GY - 16, 14); K.inkFill(PCOL[id], 1.25);
-    ctx.fillStyle = id === 0 ? '#2a1a3a' : '#1a2a4a'; ctx.fillRect(hx - d * 6 - 12, GY - 22, 24, 6);
-    for (const ex of [-4, 4]) { ctx.fillStyle = '#ffffff'; circle(hx - d * 6 + ex + d * 2, GY - 19, 3); ctx.fill(); ctx.fillStyle = C.ink; circle(hx - d * 6 + ex + d * 3, GY - 19, 1.5); ctx.fill(); }
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - d * 6 - 4, GY - 10); ctx.lineTo(hx - d * 6 + 4, GY - 10); ctx.stroke();
-    circle(hx + d * 4, GY - 4, 5); K.inkFill(PCOL[id], 0.75); circle(hx + d * 2, GY - 2, 5); K.inkFill(PCOL[id], 0.75);
-    // the cape flutters from the middle
-    const [mx, my] = pts[Math.floor(n / 2)];
-    ctx.beginPath(); ctx.moveTo(mx - 10, my - 6); ctx.quadraticCurveTo(mx - 20, my - 30 + Math.sin(t * 9) * 6, mx - 40, my - 26 + Math.sin(t * 9) * 8); ctx.lineTo(mx + 8, my - 6); ctx.closePath(); K.inkFill(id === 0 ? '#e8222e' : '#ffd23a', 0.9);
-    // strain shown on the span itself: red printed dots
-    if (st.strain > 0.6 && !st.gold) { ctx.globalAlpha = clamp((st.strain - 0.6) * 2.5 * (0.6 + 0.4 * Math.sin(t * 20)), 0, 1); ctx.fillStyle = '#e8222e'; for (const [x, y] of pts) { circle(x, y, 4); ctx.fill(); } ctx.globalAlpha = 1; }
-  }
+  // the two last posts, one behind the road and one in front: the slingshot
+  function post(st, x, front) { const y = GY + (front ? 10 : -10), q = front ? 122 : 116; K.inkRect(x - 9, y - q, 18, q, '#e8322a', 2.4); ctx.fillStyle = '#ff8a72'; ctx.fillRect(x - 8, y - q, 5, q); K.inkRect(x - 14, y - 8, 28, 9, '#ffe14a', 2); circle(x, y - q - 4, 9); K.inkFill('#ffe14a', 2); }
+  const sagLine = (x0, y0, x1, y1, n, sg) => { const p = []; for (let k = 0; k <= n; k++) { const u = k / n; p.push([K.lerp(x0, x1, u), K.lerp(y0, y1, u) + sg(u)]); } return p; };
   function drawTop(st) {
-    const cx = st.cam.x, t = st.clock;
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    for (const w of st.c.wires) if (w.x > cx - 120 && w.x < cx + W + 120) drawWire(st, w, t);
-    for (const q of st.c.badges) {
-      // hero badges: flat gold stars, ink outline, a white glint, no soft halo
-      if (q.got || q.x < cx - 40 || q.x > cx + W + 40) continue;
-      const yy = q.y + Math.sin(t * 3 + q.x) * 4;
-      K.star(q.x, yy, 12.5, 5.8, Math.sin(t * 2 + q.x) * 0.2); K.inkFill('#ffe14a', 1.25);
-      ctx.fillStyle = '#ffb02e'; K.star(q.x + 1, yy + 2, 6, 2.8, Math.sin(t * 2 + q.x) * 0.2); ctx.fill();
-      ctx.fillStyle = '#ffffff'; circle(q.x - 3, yy - 4, 1.8); ctx.fill();
+    const cx = st.cam.x, t = st.clock, q = st.sl, Y = st.run[st.str], T = st.run[st.lift], k = st.k, b = st.bus;
+    ctx.save(); Lens.apply(); ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
+    for (const s of st.c.badges) if (!s.got && (!s.fly || q && q.ph === 'fly') && seen(st, s.x, 40)) B.badge(s.x, s.y, t);
+    // the rubber bridge
+    const sp = st.span;
+    if (sp) { const A = sp.feet === 'a', x0 = (A ? sp.a - 6 : sp.b + 6), x1 = (A ? sp.b + 6 : sp.a - 6), grow = K.smooth(clamp(sp.t / 0.14, 0, 1)); B.rubber(Y.id, sagLine(x0, GY + 4, K.lerp(x0, x1, grow), GY + 4, 20, u => Math.sin(u * Math.PI) * sp.sagNow + Math.sin(t * 8 + u * 12) * (st.strain > 0.7 ? 1.6 : 0)), t, { gold: st.gold, strain: st.strain }); }
+    const mood = st.joy > 0 || st.state === 'end' ? 'joy' : b.held || st.k === 2 ? 'scared' : 'calm';
+    if (q && q.ph === 'fly' && st.state !== 'end') { // the rubber streams behind, a rainbow in its wake
+      ['#ff4a4a', '#ffe14a', '#3fd06a', '#3a9af0', '#ff7ac0'].forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 9; ctx.beginPath(); for (let n = 0; n <= 14; n++) { const u = clamp(q.t / S.flyT - n * 0.017, 0, 1), x = flyX(st, u) - 70, y = flyY(st, u) + q.oy * Math.sin(u * Math.PI) * (1 - n / 14) - 60 + i * 9; n ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); });
+      K.speedLines(b.x - 90, b.y - 10, 1, t, { n: 7, len: 150 });
     }
-    drawSpan(st, t);
-    if (!st.bus.held) drawBus(st, t);
-    for (const r of st.run) drawRunner(st, r, t);
-    if (st.bus.held) drawBus(st, t);
+    if (q && q.ph !== 'fly') { // the slingshot: round the far post, round the bus, back to the near post
+      const bx = T.x - (B.BUS[k].w / 2 + 10), by = GY - 74, p = q.ph === 'aim' ? 1 : clamp((q.t - 0.5) * 2, 0, 1);
+      if (p > 0) B.rubber(Y.id, sagLine(q.px, GY - 108, K.lerp(q.px, bx, p), K.lerp(GY - 108, by, p), 12, () => 0).concat([[K.lerp(q.px, bx, p), K.lerp(GY - 108, by + 14, p)]]), t, { w: 17, strain: q.pull, cape: false, feet: false });
+    }
+    const flying = q && q.ph === 'fly' && st.state !== 'end';
+    if (!b.held) B.bus(k, b.x, b.y, { t, mood, drop: b.sq, held: false, fly: flying, rot: flying ? b.rot : 0 });
+    if (q && q.ph === 'aim') { drawRunner(st, T, t); B.bus(k, b.x, b.y, { t, mood, held: true }); near(st, q, t); }
+    else { for (const r of [T, Y]) if (!(q && r.st === 'post')) drawRunner(st, r, t); if (b.held) B.bus(k, b.x, b.y, { t, mood, held: true, drop: b.sq }); if (q && q.ph === 'set') drawRunner(st, Y, t); }
+    for (const w of st.c.wires) if (wc(w) > st.front && seen(st, wc(w), 130)) B.wire(w, wc(w), t, w.ph === 'hit' ? 1 : w.ph === 'warn' ? w.t / S.wireWarn : 0, Y.x - 58, GY - 176 + Math.sin(t * 6) * 3);
+    if (Y.st === 'wire') { const u = K.smooth(clamp(Y.wireT / 0.15, 0, 1)), arm = () => { ctx.beginPath(); ctx.moveTo(Y.x - 6, GY - 26); ctx.quadraticCurveTo(Y.x + 8, GY - 110, K.lerp(Y.x, Y.x - 58, u), K.lerp(GY - 40, GY - 172, u)); }; ctx.lineCap = 'round'; K.edge(arm, PCOL[Y.id], 11); ctx.lineCap = 'butt'; circle(K.lerp(Y.x, Y.x - 58, u), K.lerp(GY - 40, GY - 172, u), 9); K.inkFill('#ffffff', 2); }
     K.drawParts(st, cx);
     ctx.restore();
-    // storm rain: slanted white and ink strokes, thicker as the storm grows
-    const storm = G.level.def.storm || 0.3;
-    ctx.lineCap = 'round'; ctx.lineWidth = 1.6;
-    for (const [ink, a] of [[false, 0.75], [true, 0.55]]) {
-      ctx.strokeStyle = ink ? 'rgba(20,18,28,' + a + ')' : 'rgba(255,255,255,' + a + ')'; ctx.beginPath();
-      for (let k = ink ? 1 : 0; k < 90 * storm; k += 2) { const u = (t * (1.4 + K.hash(k) * 0.8) + K.hash(k + 3)) % 1, x = K.hash(k + 7) * (W + 200) - u * 120, y = u * H; ctx.moveTo(x, y); ctx.lineTo(x - 9, y + 26); }
-      ctx.stroke();
+    if (k === 2) { // rain: slanted white and ink strokes
+      const V = Lens.view(); ctx.lineCap = 'round'; ctx.lineWidth = 1.7;
+      for (const n0 of [0, 1]) { ctx.strokeStyle = n0 ? 'rgba(20,18,28,0.5)' : 'rgba(255,255,255,0.7)'; ctx.beginPath(); for (let n = n0; n < 90; n += 2) { const u = (t * (1.5 + K.hash(n) * 0.8) + K.hash(n + 3)) % 1, x = V.x + K.hash(n + 7) * (V.w + 160) - u * 130, y = V.y + u * V.h; ctx.moveTo(x, y); ctx.lineTo(x - 11, y + 29); } ctx.stroke(); }
+      ctx.lineCap = 'butt';
     }
-    ctx.lineCap = 'butt';
+    if (st.state === 'end' && q) for (let i = 0; i < 6; i++) { const u = (st.endT * 0.62 + i * 0.27) % 1.3; if (u < 1) B.firework(W * (0.16 + K.hash(i + Math.floor(st.endT * 0.62 + i * 0.27) * 7) * 0.68), 90 + K.hash(i * 3 + 1) * 90, u, ['#ff4a4a', '#ffe14a', '#3fd06a', '#3a9af0', '#ff7ac0', '#ff9a2a'][i], i); }
+    ctx.restore();
     K.drawPops(st, cx, 0);
     K.drawWords(st, cx, 0, st.run);
   }
+  // the near half of the slingshot: over the bus, round the near post, and Pip's face holding on
+  function near(st, q, t) {
+    const Y = st.run[st.str], T = st.run[st.lift], bx = T.x - (B.BUS[st.k].w / 2 + 10);
+    B.rubber(Y.id, sagLine(bx, GY - 58, q.px + 12, GY - 98, 14, u => Math.sin(u * Math.PI) * 6 * (1 - q.pull)), t, { w: 20, strain: q.pull, cape: false, feet: false });
+    post(st, q.px + 16, 1);
+  }
   function drawRunner(st, r, t) {
     if (r.st === 'span') return;
+    const fly = st.sl && st.sl.ph === 'fly' && st.state !== 'end', carrying = r.job === 'lift' && st.bus.held;
     let sy = 1 - r.sq * 0.18, rot = 0;
     if (r.st === 'rescue') rot = Math.sin(r.rt * 20) * 0.4;
     else if (r.st === 'boing') rot = (r.rx1 > r.rx0 ? 1 : -1) * r.rt * 14;
+    else if (fly) rot = (st.bus.rot || 0) * 0.8;
     else if (!r.grounded) rot = r.face * clamp(r.vy / 2000, -0.15, 0.15);
     else if (Math.abs(r.vx) > 20) rot = r.face * 0.08;
-    if (r.grounded) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y, 13, 4, 0, 0, TAU); ctx.fill(); }
-    const carrying = r.job === 'lift' && st.bus.held;
-    if (r.st === 'rescue') {
-      // the rubber arm reaching down to catch them
-      const Y = st.run[st.str];
-      const arm = () => { ctx.beginPath(); ctx.moveTo(r.rx1, GY - 6); ctx.quadraticCurveTo((r.x + r.rx1) / 2, r.y + 40, r.x, r.y - 20); };
-      K.edge(arm, PCOL[Y.id], 6);
-    }
-    K.suit(r.id, r.x, r.y, { face: r.face, rot, sy: carrying ? 0.86 : sy, sx: carrying ? 1.12 : 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0, capeV: clamp(Math.abs(r.vx) / 300 + 0.25, 0, 1), arms: carrying ? 'up' : null, glow: carrying ? '#ffd25a' : null, kit: r.job === 'lift' ? 'strong' : 'stretch' });
+    if (r.grounded && !fly) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 1, 20, 5, 0, 0, TAU); ctx.fill(); }
+    if (r.st === 'rescue') { const Y = st.run[st.str]; ctx.lineCap = 'round'; K.edge(() => { ctx.beginPath(); ctx.moveTo(r.rx1, GY - 6); ctx.quadraticCurveTo((r.x + r.rx1) / 2, r.y + 40, r.x, r.y - 20); }, PCOL[Y.id], 9); ctx.lineCap = 'butt'; }
+    const pull = st.sl && st.sl.ph === 'aim' && r.job === 'lift' ? st.sl.pull : 0; if (pull) rot = -0.16 * pull;
+    const strain = carrying ? 0.9 + Math.sin(t * 14) * 0.012 : sy;
+    K.big(r.id, r.x, r.y, HS, { face: r.face, rot, sy: strain, sx: carrying ? 1.08 : 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0, capeV: fly ? 1 : clamp(Math.abs(r.vx) / 300 + 0.25 + (st.k === 2 ? 0.4 : 0), 0, 1), arms: carrying || fly || st.state === 'end' ? 'up' : null, hands: carrying || fly, glow: carrying ? '#ffd25a' : r.st === 'wire' && Math.sin(t * 40) > 0 ? '#bff6ff' : null, kit: r.job === 'lift' ? 'strong' : 'stretch' });
+    if (r.st === 'wire') for (let k = 0; k < 2; k++) { const a = t * 25 + k * 3; B.bolt(r.x + Math.cos(a) * 14, r.y - 24 + Math.sin(a) * 16, r.x + Math.cos(a + 1) * 32, r.y - 24 + Math.sin(a + 1) * 32, k + 5, t, 2); }
+    if (r.stun > 0) for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; K.star(r.x + Math.cos(a) * 22, r.y - 52 + Math.sin(a) * 6, 6, 2.6, a); K.inkFill('#ffe14a', 1); }
   }
 
   /* ---------- HUD ---------- */
   function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
+    const z = hudBig() ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
+    if (!play) { K.book.draw(st); return; }
     K.pills(st);
     const timeX0 = K.counter(st, fmtTime(G.time), '★ ' + st.badge + ' / ' + st.totalBadge);
     K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), Tn = st.lift, Yn = st.str, T = st.run[Tn], Y = st.run[Yn];
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(Yn, 'stretchy', 236, 58, z), cy = bx.y + 29 * z, chh = 23 * z, cw = bx.w - 24 * z, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(Yn, 'act') + 'STRETCH', !!pl.str.act && Y.st !== 'span', Y.st === 'span', z);
+    const pl = plan(st), Tn = st.lift, Yn = st.str, q = st.sl;
+    K.badge(Yn, 'stretchy'); K.badge(Tn, 'strong hero');
+    if (q && q.ph === 'aim') { // how tight the slingshot is
+      const w = 300 * z, x = W / 2 - w / 2, y = H - 50 * z, u = q.pull; K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, u, u >= S.slMin ? '#2fc45a' : '#ffb02e'); const mx = x + 10 * z + (w - 20 * z) * S.slMin; ctx.fillStyle = INK; ctx.fillRect(mx - 1.5, y + 4 * z, 3, 22 * z); K.word(u >= S.slMin ? 'Tight!' : 'Pull it tight!', W / 2, y - 12 * z, 22 * z, u >= S.slMin ? '#9af0b8' : '#ffe14a', { lw: 5 });
+    } else if (!q && st.span && !st.gold) { // how much the rubber can still take
+      const w = 240 * z, x = W / 2 - w / 2, y = H - 48 * z, u = st.strain, hot = u > 0.75; K.box(x, y, w, 28 * z, hot && Math.sin(st.clock * 24) > 0 ? '#ffd0c8' : K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 8 * z, w - 20 * z, 12 * z, u, hot ? '#e8222e' : u > 0.45 ? '#ffb02e' : '#2fc45a'); K.word(hot ? 'It will snap!' : 'Strain', W / 2, y - 11 * z, 19 * z, hot ? '#ffb0a0' : '#ffffff', { lw: 5 });
+    } else if (!q) { // a little bridge: how far the bus is
+      const w = 220 * z, x = W / 2 - w / 2, y = H - 24 * z, u = clamp((st.bus.x - st.c.busX) / (st.c.endX - st.c.busX), 0, 1), f = clamp((st.front - st.c.busX) / (st.c.endX - st.c.busX), 0, 1);
+      K.card(x - 16 * z, y - 25 * z, w + 32 * z, 36 * z); ctx.strokeStyle = '#e8322a'; ctx.lineWidth = 2.4 * z; ctx.beginPath(); for (let n = 0; n < 3; n++) { const a = x + n * w / 3, b = a + w / 3; ctx.moveTo(a, y - 18 * z); ctx.quadraticCurveTo((a + b) / 2, y + 6 * z, b, y - 18 * z); } for (let n = 0; n < 4; n++) { ctx.moveTo(x + n * w / 3, y - 20 * z); ctx.lineTo(x + n * w / 3, y + 4 * z); } ctx.stroke();
+      ctx.fillStyle = INK; ctx.fillRect(x - 6 * z, y, w + 12 * z, 5 * z); if (f > 0) { ctx.fillStyle = '#ff3a2a'; ctx.fillRect(x - 6 * z, y, w * f + 6 * z, 5 * z); }
+      const bx = x + w * u, col = ['#ffd02a', '#3fcf6a', '#ff4438', '#3a8bff'][st.k]; ctx.beginPath(); rr(bx - 12 * z, y - 14 * z, 24 * z, 12 * z, 3 * z); K.inkFill(col, 2); ctx.fillStyle = '#ffffff'; for (let n = 0; n < 3; n++) ctx.fillRect(bx - 9 * z + n * 6.5 * z, y - 11.5 * z, 4.6 * z, 4.6 * z); for (const n of [-6, 6]) { circle(bx + n * z, y - 1 * z, 2.8 * z); ctx.fillStyle = INK; ctx.fill(); }
+      if (st.gold) K.word('Gold cable!', W / 2, y - 36 * z, 18 * z, '#ffe14a', { lw: 5 });
     }
-    {
-      const bx = K.panel(Tn, 'strong hero', 236, 58, z), cy = bx.y + 29 * z, chh = 23 * z, cw = bx.w - 24 * z, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(Tn, 'act') + (st.bus.held ? 'SET DOWN' : 'LIFT BUS'), !!pl.lift.act, st.bus.held, z);
+    if (!K.book.busy() && !st.waiting) prompts(st, pl);
+    K.book.draw(st);
+  }
+  function prompts(st, pl) {
+    const P = K.prompter(st), cx = st.cam.x, Tn = st.lift, Yn = st.str, T = st.run[Tn], Y = st.run[Yn], q = st.sl, first = st.k === 0;
+    const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, GY) - (r.job === 'lift' && st.bus.held ? 52 + B.BUS[st.k].h : 62));
+    if (st.state === 'sling') {
+      if (q.ph === 'aim') { P.say(Yn, q.tight ? (q.pull >= 0.9 ? 'Let go!' : null) : 'Hold ' + K.key(Yn, 'act') + ': be the slingshot!', clamp(Lens.sx(q.px - cx), 90, W - 90), Lens.sy(GY - 150), C.gold, true); P.say(Tn, q.pull >= 0.97 ? 'Tight!' : q.tight ? 'Walk back! Hold ' + K.key(Tn, 'left') : 'Wait for ' + NAMES[Yn], sx(T), Lens.sy(GY - 150), C.gold, q.tight && q.pull < 0.97); }
+      else if (q.ph === 'fly' && q.t < 1.7) { P.say(Yn, 'Steer! ' + K.key(Yn, 'up') + ' ' + K.key(Yn, 'down'), sx(Y) - 60, Lens.sy(Y.y - 62), C.gold, true); P.say(Tn, 'Steer! ' + K.key(Tn, 'up') + ' ' + K.key(Tn, 'down'), sx(T) + 70, Lens.sy(T.y - 62), C.gold, true); }
+      return;
     }
-    // the strain meter, on a cream card
-    {
-      const w = 160 * z, h = 10 * z, x = W / 2 - w / 2 + 30 * z, y = H - 30 * z, word = st.gold ? 'GOLD CABLE' : 'STRAIN';
-      K.card(x - 84 * z, y - 10 * z, w + 96 * z, h + 20 * z, st.gold ? '#ffe14a' : K.PAPER);
-      ctx.font = K.body(12 * z); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = K.INK; ctx.fillText(word, x - 8, y + h / 2 + 1);
-      K.meter(x, y, w, h, st.gold ? 0 : st.strain, st.strain > 0.75 ? '#e8222e' : st.strain > 0.45 ? '#ffb02e' : '#2fc45a');
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), cx = st.cam.x;
-    const sx = r => clamp(r.x - cx, 70, W - 70), sy = r => Math.min(r.y, GY) - (r.job === 'lift' && st.bus.held ? 112 : 46);
+    if (st.state !== 'go') return;
     {
       let s = null, col = C.gold, pulse = false;
       if (pl.stage === 'get') { s = pl.lift.act ? 'Lift the bus! ' + K.key(Tn, 'act') : 'To the bus ' + K.key(Tn, st.bus.x > T.x ? 'right' : 'left'); pulse = !!pl.lift.act; }
-      else if (pl.lift.why === 'wire') { s = 'Wait for the wire!'; col = '#bff6ff'; }
-      else if (pl.stage === 'cross') { s = 'Walk across ' + NAMES[Yn] + '! ' + K.key(Tn, 'right'); pulse = true; }
-      else if (pl.stage === 'walk' || pl.stage === 'span') { s = Y.st === 'span' ? 'Cross now ' + K.key(Tn, 'right') : 'Wait for ' + NAMES[Yn] + ' to stretch'; col = Y.st === 'span' ? C.gold : '#ffe7a8'; }
-      else if (pl.stage === 'end') { s = 'To the tower ' + K.key(Tn, 'right'); col = '#ffe7a8'; }
+      else if (pl.lift.why === 'wire' || pl.lift.why === 'wirewait') { if (Math.abs(T.x - pl.lift.x) < 90) { s = pl.wire ? 'Wait for ' + NAMES[Yn] + ' to grab it' : 'Wait for the wire!'; col = '#bff6ff'; } }
+      else if (pl.stage === 'cross') { s = first ? 'Walk across ' + NAMES[Yn] + '! ' + K.key(Tn, 'right') : 'Go! ' + K.key(Tn, 'right'); pulse = true; }
+      else if (pl.stage === 'walk' || pl.stage === 'span') { if (T.x > pl.lift.x - 70) { s = Y.st === 'span' ? 'Cross now ' + K.key(Tn, 'right') : 'Wait for ' + NAMES[Yn] + ' to stretch'; col = Y.st === 'span' ? C.gold : '#ffe7a8'; } }
+      else if (pl.stage === 'end' && first) { s = 'To the gate ' + K.key(Tn, 'right'); col = '#ffe7a8'; }
       if (T.st === 'run') P.say(Tn, s, sx(T), sy(T), col, pulse);
     }
     {
       let s = null, col = C.gold, pulse = false;
-      if (Y.st === 'span') { s = pl.str.act ? 'Hold on! ' + K.key(Yn, 'act') : 'Let go to boing over!'; col = pl.str.act ? '#d9ffd0' : C.gold; pulse = !pl.str.act; }
-      else if (pl.str.why === 'wire') { s = 'Wait for the wire!'; col = '#bff6ff'; }
+      if (Y.st === 'span') { s = pl.str.act ? 'Hold on!' : 'Let go to boing over!'; col = pl.str.act ? '#d9ffd0' : C.gold; pulse = !pl.str.act; }
+      else if (Y.st === 'wire') { s = pl.str.why === 'wire' ? 'Hold it aside!' : 'Let go!'; col = '#bff6ff'; }
+      else if (pl.str.why === 'wire') { s = pl.str.act ? 'Grab the wire! Hold ' + K.key(Yn, 'act') : 'Under the wire ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); pulse = !!pl.str.act; }
       else if (pl.str.why === 'over') { s = pl.str.act ? 'Tap ' + K.key(Yn, 'act') + ' to boing over!' : 'To the edge ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); pulse = !!pl.str.act; }
       else if (pl.stage === 'span') { s = 'Hold ' + K.key(Yn, 'act') + ' to stretch!'; pulse = true; }
-      else if (pl.G && pl.stage !== 'end') { s = 'To the gap\'s edge ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); col = '#ffe7a8'; }
-      if (Y.st === 'run' || Y.st === 'span') P.say(Yn, s, Y.st === 'span' ? clamp((st.span.a + st.span.b) / 2 - cx, 70, W - 70) : sx(Y), Y.st === 'span' ? GY - 50 : sy(Y), col, pulse);
+      else if (pl.G && pl.stage !== 'end' && Math.abs(pl.str.x - Y.x) > 30 && (first || Y.x < pl.G.a - 400)) { s = 'To the gap\'s edge ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); col = '#ffe7a8'; }
+      if (Y.st === 'run' || Y.st === 'span' || Y.st === 'wire') P.say(Yn, s, Y.st === 'span' ? clamp(Lens.sx((st.span.feet === 'a' ? st.span.b : st.span.a) - cx), 80, W - 80) : sx(Y) + (Y.st === 'wire' ? 70 : 0), Y.st === 'span' ? Lens.sy(GY - 56) : sy(Y), col, pulse);
     }
   }
 
@@ -723,19 +671,19 @@
     ] },
     medalValues() { const st = G.mst, s = st.stats; return s ? { bad: s.slips + s.zaps, badges: st.badge / (st.totalBadge || 1) } : {}; },
     setup(st, L) {
-      st.stats = { lifts: 0, spans: 0, slips: 0, zaps: 0, helps: 0, roomT: [] };
+      st.stats = { lifts: 0, spans: 0, slips: 0, zaps: 0, wires: 0, helps: 0, roomT: [] };
       st.badge = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
       const def = LEVELS[G.levelIndex];
-      st.totalBadge = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).badges.length, 0);
+      st.totalBadge = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).badges.length, 0) + S.flyStars;
       for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
+      room(st, L, 0); K.book.open(st);
     },
     room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; st.goldUsed = false; for (const row of L.grid) row.fill('.'); room(st, L, k); },
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
     hud() { const st = G.mst; if (st.c) hud(st); },
-    printPage() { if (G.mst.c) K.page(); },
+    printPage() { if (G.mst.c) { K.page(); K.book.grab(); } },
     stats() {
       const st = G.mst, s = st.stats;
       if (!s) return [];
@@ -743,41 +691,37 @@
       const out = [
         { label: 'Hero badges', value: st.badge + ' of ' + st.totalBadge },
         { label: 'Stretches', value: String(s.spans) },
+        ...(s.sling ? [{ label: 'Slingshot', value: s.sling + '%' }] : []),
         { label: 'Slips and zaps', value: String(bad) },
       ];
-      out.push('Bus lifts: ' + s.lifts + '. Every passenger made it off the bridge!');
+      out.push('Bus lifts: ' + s.lifts + '. Live wires held: ' + s.wires + '. Every passenger made it off the bridge!');
       const hl = K.helpLine(s.helps); if (hl) out.push(hl);
       return out;
     },
   };
 
   /* ---------- the level ---------- */
-  const acts = y => ({ label: 'lift', labels: y === 0 ? ['stretch', 'lift'] : ['lift', 'stretch'] });
   HEROCITY.defs.bridge = {
-    name: 'Bridge Collapse', world: 31, kind: 'team', mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Stretch',
+    name: 'Bridge Collapse', world: 31, kind: 'team', mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Bridge Collapse 2',
     jobs: {
       stretchy: { title: 'Stretchy hero', act: 'stretch', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
-        howTo: ['Hold stretch at a gap to become a bridge.'] },
+        howTo: ['Hold stretch at a gap to become a bridge.', 'Hold stretch under a live wire to keep it aside.'] },
       strong: { title: 'Strong hero', act: 'lift', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
-        howTo: ['Lift picks up the bus; lift again sets it down.'] },
+        howTo: ['Lift picks up the bus; lift again sets it down.', 'Walk over the rubber bridge.'] },
     },
-    jobOf: 'stretchy', jobSwap: 'You swap powers every stretch.',
-    tip: 'Save the bus! The stretchy hero holds the action at a gap to become a bridge; the strong hero lifts the bus and walks it over.',
-    act: acts(0),
+    jobOf: 'stretchy',
+    tip: 'Save the buses! Pip stretches over the gaps to become a bridge, Bo lifts the bus and carries it across.',
+    act: { label: 'lift', labels: ['stretch', 'lift'] },
     map: K.stubMap(),
     rooms: [
-      { title: 'Rush Hour', narr: 'THE BRIDGE IS BREAKING!', stretchy: 0, storm: 0.2, safe: 'TOWER 1', act: acts(0),
-        tip: 'Pip stretches: hold the action at the edge of a gap. Bo taps the action at the bus to lift it, then walks over Pip!',
-        course: ['r520', 'b', 'd', 'r200', 'd120', 'r120', 'G', 'g170', 'r260', 'd', 'r200', 'G', 'g200', 'r300', 'd140', 'r180', 'G', 'g150', 'r420'] },
-      { title: 'The Middle Span', narr: 'HOLD IT TOGETHER!', stretchy: 1, storm: 0.35, safe: 'TOWER 2', act: acts(1),
-        tip: 'Swap powers! Bo stretches, Pip carries. Cracked slabs fall soon after you step on them: keep moving!',
-        course: ['r520', 'b', 'd', 'r180', 'G', 'g210', 'r220', 'c170', 'r200', 'd130', 'r140', 'G', 'g240', 'r260', 'd', 'r160', 'c160', 'r220', 'G', 'g190', 'r180', 'd140', 'r420'] },
-      { title: 'Live Wires', narr: 'LOOK OUT, LIVE WIRES!', stretchy: 0, storm: 0.5, safe: 'TOWER 3', act: acts(0),
-        tip: 'Snapped power wires lash down! Wait for the zap, then go. Pip stretches, Bo carries.',
-        course: ['r520', 'b', 'd', 'r160', 'w', 'r200', 'G', 'g220', 'r260', 'w', 'r180', 'd140', 'r120', 'G', 'g260', 'r200', 'c170', 'r180', 'w', 'r200', 'G', 'g200', 'r160', 'w', 'r200', 'r420'] },
-      { title: 'The Last Tower', narr: 'THE STORM HITS!', stretchy: 1, storm: 0.8, safe: 'SAFE!', act: acts(1),
-        tip: 'The storm is here! Everything at once: gaps, cracks and wires. Bo stretches, Pip carries the bus home!',
-        course: ['r520', 'b', 'd', 'r160', 'G', 'g230', 'r200', 'w', 'r160', 'c170', 'r200', 'd140', 'r120', 'G', 'g280', 'r220', 'w', 'r180', 'G', 'g210', 'r180', 'c160', 'r200', 'd', 'r140', 'w', 'r200', 'G', 'g250', 'r440'] },
+      { title: 'Rush Hour', narr: 'THE BRIDGE IS BREAKING!', stretchy: 0, safe: 'Tower 1',
+        course: ['r520', 'b', 'd', 'r200', 'd120', 'r120', 'G', 'g170', 'r260', 'd', 'r200', 'G', 'g200', 'r300', 'd140', 'r180', 'G', 'g170', 'r480'] },
+      { title: 'The Shipping Lane', narr: 'THE ZOO BUS NEXT! MIND THE CRACKS!', stretchy: 0, safe: 'Tower 2',
+        course: ['r520', 'b', 'd', 'r180', 'G', 'g210', 'r220', 'c170', 'r200', 'd130', 'r140', 'G', 'g240', 'r260', 'd', 'r160', 'c160', 'r220', 'G', 'g190', 'r180', 'd140', 'r480'] },
+      { title: 'Live Wires', narr: 'A STORM! LUCKILY, RUBBER LOVES ELECTRICITY...', stretchy: 0, safe: 'Tower 3',
+        course: ['r520', 'b', 'd', 'r180', 'w', 'r230', 'G', 'g220', 'r280', 'w', 'r200', 'd140', 'r140', 'G', 'g260', 'r200', 'c170', 'r240', 'w', 'r220', 'G', 'g200', 'r260', 'w', 'r220', 'r300'] },
+      { title: 'The Last Tower', narr: 'IT\'S ALL COMING DOWN! RUN!', stretchy: 0, safe: 'The end', fall: true,
+        course: ['r520', 'b', 'd', 'r200', 'G', 'g220', 'r260', 'w', 'r180', 'c170', 'r220', 'd140', 'r140', 'G', 'g260', 'r260', 'w', 'r220', 'G', 'g210', 'r200', 'c160', 'r220', 'd', 'r500'] },
     ],
   };
 
@@ -789,5 +733,8 @@
   Sfx.extra.bridgeCrack = function () { this.tone(300, 0.05, 'square', 0.025, 120); this.tone(200, 0.06, 'square', 0.02, 90, 0.08); };
   Sfx.extra.bridgeCollapse = function () { this.tone(120, 0.6, 'sawtooth', 0.04, 40); this.tone(80, 0.5, 'square', 0.02, 40, 0.1); };
   Sfx.extra.bridgeCrackle = function () { for (let k = 0; k < 4; k++) this.tone(1400 + k * 300, 0.03, 'square', 0.012, 900, k * 0.07); };
+  Sfx.extra.bridgeThunder = function () { this.tone(70, 1.2, 'sawtooth', 0.03, 36); this.tone(48, 1.4, 'sine', 0.05, 30, 0.1); };
+  Sfx.extra.bridgeCreak = function (p) { p = p || 1; this.tone(150 * p, 0.12, 'sawtooth', 0.025, 210 * p); };
+  Sfx.extra.bridgeWhoosh = function () { this.tone(200, 1.2, 'sawtooth', 0.025, 1200); this.tone(420, 1.1, 'triangle', 0.04, 1600, 0.06); };
   Sfx.extra.bridgeFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
 })();

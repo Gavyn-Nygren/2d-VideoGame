@@ -67,7 +67,7 @@ const LUMEN_LOOKS = {
 const Lumen = {
   want: (() => { try { return store.get('light') || 'auto'; } catch (e) { return 'auto'; } })(),      // Settings > Lighting: auto | on | off
   gl: null, cv: null, dead: false, soft: false,
-  marked: false, lamps: [], warps: [], _flash: 0, _flashCol: [1, 1, 1], _run: null, _runFor: null,
+  marked: false, lamps: [], warps: [], _flash: 0, _flashT: 0, _flashCol: [1, 1, 1], _run: null, _runFor: null,
   force: (() => { try { const m = /[?&]lumen=([01])/.exec(location.search); return m ? +m[1] : null; } catch (e) { return null; } })(),
 
   // is the light pass switched on and able to run here (whatever level is up)?
@@ -78,11 +78,19 @@ const Lumen = {
     if (!this.gl && !this.start()) return false;
     return this.force === 1 || this.want === 'on' || !this.soft;
   },
+  tell(k, why) { const n = (G.level ? G.level.def.name : '') + ' ' + k; if (this.told.has(n)) return; this.told.add(n); console.warn('Light of ' + n + ': ' + why); },
+  told: new Set(),
   look(o) { this._run = Object.assign(this._runFor === G.level && this._run || {}, o); this._runFor = G.level; },
   now() {
     const def = G.level && G.level.def, w = def ? def.world : 0;
     const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], C.look, G.mode === 'title' ? TitleScene.light : this._runFor === G.level ? this._run : null);
     if (!L.hazeCol) L.hazeCol = C.skyBot;
+    // a field of the wrong kind (sun: 0.5) would turn the whole picture black: take the usual one, and say so once
+    for (const k in LUMEN_BASE) {
+      const b = LUMEN_BASE[k], v = L[k], good = Array.isArray(b) ? Array.isArray(v) && v.length === b.length && v.every(Number.isFinite) : typeof b === 'number' ? Number.isFinite(v) : typeof v === 'string';
+      if (!good) { L[k] = b || C.skyBot; this.tell(k, 'cannot be ' + JSON.stringify(v)); }
+    }
+    for (const k in L) if (!(k in LUMEN_BASE) && k !== 'sunOff') this.tell(k, 'is no field of LUMEN_BASE');
     // no sun in the sky (a room, a cave): no shafts, light from above
     if (L.sunOff === undefined && /,\s*0\)\s*$/.test(C.sun || '')) L.sunOff = true;
     return L;
@@ -119,14 +127,15 @@ const Lumen = {
     const m = ctx.getTransform(), s = canvas.width / W;
     this.warps.push([(m.a * x + m.e) / s, (m.d * y + m.f) / s, w * m.a / s, h * m.d / s, amp, kind === 'water' ? 1 : 0]);
   },
-  flash(col, k = 0.5) { if (reduceMotion) k *= 0.35; const c = hexRgb(col); this._flashCol = c.map(v => v / 255); this._flash = Math.min(0.85, Math.max(this._flash, k)); },
+  flash(col, k = 0.5) { if (reduceMotion) k *= 0.35; const c = hexRgb(col); this._flashCol = c.map(v => v / 255); this._flash = Math.min(0.85, Math.max(this._flash, k)); if (this._flash === Math.min(0.85, k)) this._flashT = G.clock; },
 
   // ----- the frame (render() calls these)
   begin() { this._live = this.on(); this.marked = false; this.lamps.length = 0; this.warps.length = 0; },
   finish(dt) {
     if (!this._live) return false;
     this._live = false;
-    const f = this._flash; this._flash = Math.max(0, f - (dt || 0) * 3.2);
+    // (by the game's clock when more of it went by than one picture: a run in the tools draws only now and then)
+    const gone = G.clock - this._flashT, f = Math.max(0, this._flash - (gone > (dt || 0) * 1.5 ? (gone - (dt || 0)) * 3.2 : 0)); this._flash = Math.max(0, f - (dt || 0) * 3.2); this._flashT = G.clock;
     let ok = true;
     try { this.pass(this.now(), f); } catch (e) { this.dead = true; ok = false; console.warn('Lighting is off:', e); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
