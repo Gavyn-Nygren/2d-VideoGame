@@ -4,11 +4,11 @@
 'use strict';
 
 const COIN_LOOK = {
-  palace: { sign: 'LUCKY SHELF', wood: '#8f2436', trim: '#d9a441', panel: '#6a1c2c', light: { sun: 0.5, day: 0.9, tint: '#fff0d8', mist: 0, dapple: 0, bloom: 0.42 } },
-  ship: { sign: 'ROCKING SHIP', wood: '#2f7a80', trim: '#d8a452', panel: '#7a4a2a', light: { sun: 0.6, day: 0.92, tint: '#ffeedc', mist: 0, dapple: 0, bloom: 0.42 } },
-  city: { sign: 'COIN CITY', wood: '#30303c', trim: '#dcb56a', panel: '#23242e', light: { sun: 0.5, day: 0.84, tint: '#eef0ff', mist: 0, dapple: 0, bloom: 0.42 } },
-  toys: { sign: 'PRIZE GROTTO', wood: '#e08a5c', trim: '#fff0d0', panel: '#c9604a', light: { sun: 0.6, day: 0.94, tint: '#fff4e4', mist: 0, dapple: 0, bloom: 0.4 } },
-  mountain: { sign: 'JACKPOT MOUNTAIN', wood: '#5a3a30', trim: '#f0a63a', panel: '#3c2622', light: { sun: 0.5, day: 0.84, tint: '#ffe8d0', mist: 0, dapple: 0, bloom: 0.45 } },
+  palace: { sign: 'LUCKY SHELF', wood: '#8f2436', trim: '#d9a441', panel: '#6a1c2c', light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#fff0d8', mist: 0, bloom: 0.42, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  ship: { sign: 'ROCKING SHIP', wood: '#2f7a80', trim: '#d8a452', panel: '#7a4a2a', light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#ffeedc', mist: 0, bloom: 0.42, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  city: { sign: 'COIN CITY', wood: '#30303c', trim: '#dcb56a', panel: '#23242e', light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#eef0ff', mist: 0, bloom: 0.42, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  toys: { sign: 'PRIZE GROTTO', wood: '#e08a5c', trim: '#fff0d0', panel: '#c9604a', light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#fff4e4', mist: 0, bloom: 0.4, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  mountain: { sign: 'JACKPOT MOUNTAIN', wood: '#5a3a30', trim: '#f0a63a', panel: '#3c2622', light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#ffe8d0', mist: 0, bloom: 0.45, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
 };
 
 const COINA = {

@@ -13,7 +13,7 @@ const SLOTA = {
   backdrop(st) {
     if (!Cam.on) return false; const V = Cam.view(), Z = SLOT.zones, N = ['slothall', 'slotalley', 'slotworks', 'slotworks', 'slotchute', 'slothall'], sx = X => (X * T - V.x) * W / V.w;
     for (let i = 0; i < 6; i++) { const a = i ? sx(Z[i]) : -10, b = i < 5 ? sx(Z[i + 1]) : W + 10; if (b <= 0 || a >= W) continue; ctx.save(); if (a > 0 || b < W) { ctx.beginPath(); ctx.rect(a, 0, b - a, H); ctx.clip(); } Backdrop.draw(N[i]); ctx.restore(); }
-    const far = V.x + V.w / 2, Look = far < 27 * T || far > 384 * T ? { day: 0.92, tint: '#ffeed8', haze: 0.02 } : far < 97 * T ? { day: 0.86, tint: '#ffe8d4', haze: 0.05 } : far < 171 * T ? { day: 0.74, tint: '#e8f0ff', haze: 0.05 } : far < 200 * T ? { day: 0.84, tint: '#ffe4d0', haze: 0.02 } : { day: 0.86, tint: '#fff0cc', haze: 0.05 }; Lumen.look(Look); return true;
+    const far = V.x + V.w / 2, Look = far < 27 * T || far > 384 * T ? { day: 0.92, dayCol: '#ffeed8', haze: 0.02 } : far < 97 * T ? { day: 0.86, dayCol: '#ffe8d4', haze: 0.05 } : far < 171 * T ? { day: 0.74, dayCol: '#e8f0ff', haze: 0.05 } : far < 200 * T ? { day: 0.84, dayCol: '#ffe4d0', haze: 0.02 } : { day: 0.86, dayCol: '#fff0cc', haze: 0.05 }; Lumen.look(Look); return true;
   },
 
   // ---------- still pictures

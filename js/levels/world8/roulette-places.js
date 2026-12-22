@@ -4,11 +4,11 @@
 'use strict';
 
 const ROUL_LOOK = {
-  grand: { wood: '#7a4326', trim: '#d9a441', seam: '#ffd98a', pit: ['#2c1a2e', '#7a3a34'], croup: ['fox', '#c23a48'], crowd: ['pig', 'bear', 'cat', 'sheep', 'duck', 'bunny'], light: { sun: 0.5, day: 0.86, tint: '#fff0d8', mist: 0.02, dapple: 0, bloom: 0.42 } },
-  carousel: { wood: '#a8495a', trim: '#f0d8a0', seam: '#fff0c8', pit: ['#1c2a44', '#4a5a7a'], croup: ['bear', '#3f8a6a'], crowd: ['bunny', 'sheep', 'frog', 'duck', 'pig', 'cat'], light: { sun: 0.6, day: 0.8, tint: '#ffe2d0', mist: 0.05, dapple: 0.05, bloom: 0.45 } },
-  pinball: { wood: '#2c3558', trim: '#c9d2e2', seam: '#e8eef8', pit: ['#141a34', '#2f4a7a'], croup: ['frog', '#e0a030'], crowd: ['fox', 'cat', 'bear', 'frog', 'bunny', 'pig'], light: { sun: 0.4, day: 0.8, tint: '#e8ecff', mist: 0, dapple: 0, bloom: 0.45 } },
-  clock: { wood: '#5a4636', trim: '#c98f4a', seam: '#f0c888', pit: ['#1a1a26', '#5a4030'], croup: ['cat', '#4a5a8a'], crowd: ['duck', 'frog', 'sheep', 'bear', 'fox', 'bunny'], light: { sun: 0.55, day: 0.8, tint: '#fff0dc', mist: 0.07, dapple: 0, bloom: 0.42 } },
-  gold: { wood: '#b07a26', trim: '#ffe29a', seam: '#fff3c4', pit: ['#101a3c', '#33508a'], croup: ['pig', '#8a2f4a'], crowd: ['cat', 'bunny', 'pig', 'duck', 'bear', 'fox'], light: { sun: 0.5, day: 0.78, tint: '#fff0dc', mist: 0.04, dapple: 0, bloom: 0.5 } },
+  grand: { wood: '#7a4326', trim: '#d9a441', seam: '#ffd98a', pit: ['#2c1a2e', '#7a3a34'], croup: ['fox', '#c23a48'], crowd: ['pig', 'bear', 'cat', 'sheep', 'duck', 'bunny'], light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#fff0d8', mist: 0, bloom: 0.42, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  carousel: { wood: '#a8495a', trim: '#f0d8a0', seam: '#fff0c8', pit: ['#1c2a44', '#4a5a7a'], croup: ['bear', '#3f8a6a'], crowd: ['bunny', 'sheep', 'frog', 'duck', 'pig', 'cat'], light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#ffe2d0', mist: 0, bloom: 0.45, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  pinball: { wood: '#2c3558', trim: '#c9d2e2', seam: '#e8eef8', pit: ['#141a34', '#2f4a7a'], croup: ['frog', '#e0a030'], crowd: ['fox', 'cat', 'bear', 'frog', 'bunny', 'pig'], light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#e8ecff', mist: 0, bloom: 0.45, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  clock: { wood: '#5a4636', trim: '#c98f4a', seam: '#f0c888', pit: ['#1a1a26', '#5a4030'], croup: ['cat', '#4a5a8a'], crowd: ['duck', 'frog', 'sheep', 'bear', 'fox', 'bunny'], light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#fff0dc', mist: 0, bloom: 0.42, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
+  gold: { wood: '#b07a26', trim: '#ffe29a', seam: '#fff3c4', pit: ['#101a3c', '#33508a'], croup: ['pig', '#8a2f4a'], crowd: ['cat', 'bunny', 'pig', 'duck', 'bear', 'fox'], light: { sunOff: true, rays: 0, day: 1.12, dayCol: '#fff0dc', mist: 0, bloom: 0.5, deep: 0.08, bevel: 0.25, shadow: 0.2, soft: 0, haze: 0, vignette: 0.2 } },
 };
 const roulLook = () => ROUL_LOOK[G.mst.place];
 

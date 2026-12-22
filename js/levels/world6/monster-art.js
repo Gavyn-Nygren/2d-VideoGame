@@ -49,7 +49,7 @@ const FEEDA = {
   // on the road from one place to the next the new sky grows over the old one
   backdrop(st) {
     const N = ['feedgarden', 'feedpond', 'feedpass', 'feednight', 'feeddawn'], F = st.fin, w = st.wag && st.wag.m; let i = st.stop || 0, u = 0; if (st.phase === 'ride' && w) { const a = FEED_STOPS[i].x, b = FEED_STOPS[i + 1].x; u = clamp(((w.x - a) / (b - a) - 0.42) / 0.36, 0, 1); } if (F && F.dawn) i = 4;
-    Backdrop.draw(N[i]); if (u > 0) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[i + 1]); ctx.restore(); } const L = [{ day: 1, tint: '#ffffff' }, { day: 0.96, tint: '#ffe9c8' }, { day: 0.78, tint: '#d4e2ff' }, { day: 0.72, tint: '#cfdcff' }, { day: 1, tint: '#ffe6cc' }], q = L[u > 0.5 ? i + 1 : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
+    Backdrop.draw(N[i]); if (u > 0) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[i + 1]); ctx.restore(); } const L = [{ day: 1, sun: [700, 130], soft: 0.3 }, { day: 0.98, dayCol: '#fff0dc', sun: [470, 270], sunCol: '#ffce8a', lightTint: '#ffe8c4' }, { day: 0.84, dayCol: '#dfe8ff', sun: [480, -160], rays: 0, lightTint: '#e6eeff', shadowTint: '#1c2a66' }, { day: 0.8, dayCol: '#dbe4ff', sun: [220, 110], sunCol: '#cfe0ff', rays: 0, soft: 0.08, deep: 0.15, lightTint: '#e6ecff', shadowTint: '#141c4a' }, { day: 1, dayCol: '#fff0e0', sun: [190, 370], sunCol: '#ffd08a', lightTint: '#ffe8c8', soft: 0.08, deep: 0.2 }], q = L[u > 0.5 ? i + 1 : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
   },
   /* ---------- behind the play space ---------- */
   back(st) {
