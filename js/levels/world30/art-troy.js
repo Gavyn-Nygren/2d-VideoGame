@@ -81,7 +81,7 @@ const TTHY = (() => {
   function backdrop(st) {
     const ph = st.ph, c = ph.c, x = st.cam.x; if (!c) return false; const a = cl((x - (c.gateX - 700)) / 420, 0, 1), m = cl((x - (c.goal - 1500)) / 1000, 0, 1), L = ph.light; S0.moon = m;
     TTX.back([['ttxShore', a < 1 ? 1 : 0], ['ttxTown', a]], x, 0);
-    Lumen.look({ day: 0.42 + (0.72 - 0.14 * a - 0.42) * L + (ph.done && ph.done.step ? 0.1 : 0), dayCol: B.mix('#ffd8cc', '#b8c4ff', a), sun: [206 + 430 * m, 146], sunCol: B.mix('#ff9a6a', '#c8d8ff', a), rays: 0.16, mist: (0.16 - 0.06 * a) * L, mistY: 420, mistCol: B.mix('#d88a90', '#7a8ad0', a), haze: 0.04, bloom: 0.38, sat: 1.18, shadowTint: '#141a4c', lightTint: '#ffe8c0', vignette: 0.36 });
+    Lumen.look({ deep: 0.2, day: 0.42 + (0.72 - 0.14 * a - 0.42) * L + (ph.done && ph.done.step ? 0.1 : 0), dayCol: B.mix('#ffd8cc', '#b8c4ff', a), sun: [206 + 430 * m, 146], sunCol: B.mix('#ff9a6a', '#c8d8ff', a), rays: 0.16, mist: (0.16 - 0.06 * a) * L, mistY: 420, mistCol: B.mix('#d88a90', '#7a8ad0', a), haze: 0.04, bloom: 0.38, sat: 1.18, shadowTint: '#141a4c', lightTint: '#ffe8c0', vignette: 0.36 });
     return true;
   }
 

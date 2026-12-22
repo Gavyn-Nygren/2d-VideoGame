@@ -34,7 +34,7 @@ const TTHO = (() => {
   function backdrop(st) {
     const ph = st.ph; if (!ph.obs) return false; const t = G.clock, want = ph.lap >= 2 || ph.mode === 'won' || ph.mode === 'done' ? 1 : 0; ph._eve = ph._eve == null ? want : approach(ph._eve, want, cl(t - (ph._evT || t), 0, 5) / 5); ph._evT = t; const e = ph._eve;
     TTX.back([['ttxOlympia', e < 1 ? 1 : 0], ['ttxOlyGold', e]], st.cam.x, 0);
-    Lumen.look({ day: 1, dayCol: B.mix('#ffffff', '#ffe2b8', e), sun: [170 + 390 * e, 60 + 70 * e], sunCol: B.mix('#fff4c8', '#ffc878', e), rays: 0.3 + 0.14 * e, mist: 0, haze: 0.02, bloom: 0.3, sat: 1.18, shadowTint: B.mix('#2a3a6a', '#4a2050', e), lightTint: B.mix('#fff6dc', '#ffe0a8', e), vignette: 0.24 }); return true;
+    Lumen.look({ day: 1, deep: 0.12, dayCol: B.mix('#ffffff', '#ffe2b8', e), sun: [170 + 390 * e, 60 + 70 * e], sunCol: B.mix('#fff4c8', '#ffc878', e), rays: 0.3 + 0.14 * e, mist: 0, haze: 0.02, bloom: 0.3, sat: 1.18, shadowTint: B.mix('#2a3a6a', '#4a2050', e), lightTint: B.mix('#fff6dc', '#ffe0a8', e), vignette: 0.24 }); return true;
   }
 
   /* ---------- the stadium: the bank of people, the wall and its bronze heroes, the sand ---------- */
