@@ -53,9 +53,7 @@
       }, { k: 1.15, top: lo - 40 });
     });
   }
-  const shroomPic = (key, s, pal, seed, squash, k) => { let q = shroomPic.m.get(key); if (!q) { const cv = document.createElement('canvas'); cv.width = cv.height = 4; q = A.shroom(cv.getContext('2d'), 0, 0, s, pal, seed); shroomPic.m.set(key, q); } ctx.save(); ctx.translate(-q.x, 0); ctx.scale(1 + squash * 0.12, 1 - squash * 0.3); ctx.translate(0, -q.top); pic(key, [q.x - q.w * 0.6 - 20, q.top - 20, q.x + q.w * 0.6 + 20, 20], c => A.shroom(c, 0, 0, s, pal, seed), k); ctx.restore(); return q; };
-  shroomPic.m = new Map();
-  const spring = (t0, now) => { const u = now - (t0 || -9); return u > 0 && u < 1.2 ? Math.exp(-u * 4.5) * Math.cos(u * 22) : 0; };
+  const shroomPic = A.springShroom, spring = A.spring;
   function pits(st) { for (const p of st.c.pits) { if (!Lens.see((p.x0 + p.x1) / 2, 500)) continue; const w = p.x1 - p.x0, n = Math.max(1, Math.round(w / 130)), sq = spring(p.boing, st.clock); for (let i = 0; i < n; i++) { const x = p.x0 + (i + 0.5) / n * w; at(x, p.bed - 20 + (i & 1) * 16, () => shroomPic('bed' + (i % 3), 150, { cap: ['#17a394', '#d9567a', '#e39a30'][i % 3], kind: 1 }, 12 + i % 3, sq, 1.3)); Lumen.lamp(x, p.bed - 30, 190, '#8affda', 0.8); } } }
   // a low beam between two posts, a hanging stone, or a fallen crystal
   function low(q, area) {

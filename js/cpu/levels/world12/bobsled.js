@@ -1,124 +1,27 @@
-/* Pip & Bo - Computer partner: 12-2 Bobsled. */
+/* Pip & Bo - Computer partner: 12-2 Bobsled (rebuilt Dec 2026).
+   Both seats look at the same strip of ice: a line for every angle of the pipe, marked for what lies on it in the next
+   second and a half (crystals and pads good, snowmen and ice bad), and lean to the best one, against the pull of the bend.
+   A few degrees on the way there are left out, so they do not twitch. Jumps and ducks by the distance to the thing. Pip
+   throws at whatever can break, Bo holds the drift through bends and lets go where they end. */
 'use strict';
 
-/* Both ride one sled; each run (room) names the pilot (front, st.pilot) and the brakeman (back, st.brake), and the
-   jobs swap every run, so the brain plays whichever seat its character has in this run. Like a person it reads the
-   course from what is on screen: the boards, chevrons and the badge cues (MODES.bobsled.api.needs / ahead), the beat
-   dot, and the speed in the HUD.
-   - Push start: it pushes (action) on every beat (a little off the beat on easy, never outside the beat window), so a
-     person who pushes on the beat gets TOGETHER! bonuses, and hops in (▲) late in the gold zone, after the last push.
-   - Both seats, in the run: it leans (◀▶) the way the next curve goes once the lean cue shows (about 1 s before the
-     curve, after a short reaction: 0.12 s hard, 0.2 normal, 0.28 easy), holds it steady through the curve, flips on
-     S-bends when the "Flip" cue shows, and lets go on the straight after. It tucks (▼) in tuck zones and hops (▲)
-     once, about 0.4 s before each jump bump, so a person hopping on their own cue still gets Big air.
-   - Pilot: on the straights it steers to the next snow ring, and taps the action once per curve to CALL it (the call
-     shows the curve in the person's brakeman badge early).
-   - Brakeman: it holds the brake from the first BRAKE board (a little later on hard, never later than the second
-     board) until the speed is down to hairpin speed, and never brakes anywhere else.
-   - Helping a slow person: it can't do the person's job (the level counts the person's own keys), so it says what to do
-     in short bubbles, only in 1-player mode and at most one every few seconds: "Push with me!", "Hop in!", "Lean ▶
-     with me!" (the person isn't leaning in a curve), "Brake now!" (the person brakes and is too fast for a hairpin),
-     "Tuck!", "Hop!". The sled itself waits: a curve nobody leaned in together can't be left, and 10 s with no press
-     from the person pauses it ("Brrr!"); the computer taps ▼ on long empty straights so it never counts as away itself.
-   It reads only what a person sees: the badges' cues, the course ahead, the speed, the sled's place on the track,
-   the beat dot and whether the partner is in, pushing, leaning or hopping.
-   It never finishes a run alone: every curve needs both riders' leans, so with an idle person the sled stops on the lip
-   of the first curve (and after the core's idle stop the computer waits too). */
-(() => {
-  const API = () => MODES.bobsled.api, K = () => MODES.bobsled.BOB;
-  const ARROW = d => (d > 0 ? '▶' : '◀');
-
-  // a short bubble for the person, at most one every few seconds (rarer each time the same words come back)
-  function say(S, p, text, gap = 3.5) {
-    if (G.mst && G.mst.afk) return; // (the sled waits for someone to press: no chatter over "Brrr!")
-    const n = (S.sayN && S.sayN[text]) || 0;
-    if (G.time - (S.saidT == null ? -99 : S.saidT) < gap * (1 + Math.floor(n / 3))) return;
-    S.saidT = G.time; S.sayN = S.sayN || {}; S.sayN[text] = n + 1;
-    cpuSay(p, text, 1.8);
-  }
-  const react = info => 0.12 + (1 - info.skill) * 0.25;
-
-  /* ---------- the push start ---------- */
-  function push(S, p, o, st, info, out) {
-    const k = K(), s = st.s, me = st.r[p.id];
-    if (me.in) return out;
-    // the beat: one push per beat, aimed a hair after it (jitter by skill, always inside the window)
-    const nb = Math.round(st.pt / k.beat);
-    if (S.beatAim == null || S.beatAimFor !== nb) { S.beatAimFor = nb; S.beatAim = (Math.random() - 0.3) * (0.02 + (1 - info.skill) * 0.06); }
-    const off = st.pt - nb * k.beat;
-    if (S.pushed !== nb && off >= S.beatAim && off <= k.beatWin * 0.8) { out.act = 'tap'; S.pushed = nb; }
-    // hop in late in the gold zone (the last pushes count the most)
-    if (s.z >= -k.hopLen * 0.45) out.jump = 'tap';
-    // a person who isn't pushing yet / isn't in yet
-    if (!info.partnerCpu) {
-      if (st.pt > 1.2 && st.stats.pushes[o.id] === 0) say(S, p, 'Push with me!');
-      if (s.z >= -k.hopLen * 0.55 && !st.r[o.id].in) say(S, p, 'Hop in!', 2);
-    }
+cpuBrain('bobsled', {
+  reset(b) { b.next = 0; b.to = 0; b.beat = -1; b.late = 0; b.gate = 0; b.cd = 0; },
+  think(b, p, o, dt, info) {
+    const st = G.mst, s = st.b, out = {}, T = st.tr, i = p.id; if (!s) return out; const sk = info.skill < 0.55 ? 0.12 : info.skill < 0.9 ? 0.05 : 0.02;
+    if (st.ph === 'push') { const B = SLD.beat, n = Math.round((st.T + dt * 2) / B), u = st.T + dt * 2 - n * B; if (b.beat !== n) { b.beat = n; b.late = (Math.random() - 0.4) * sk * 1.6; b.done = 0; } if (!s.in[i] && !b.done && u >= b.late) { b.done = 1; out.act = 'tap'; } if (!s.in[i] && s.z > 52 + i * 3) out.jump = 'tap'; return out; }
+    if (st.ph === 'end') { out.down = s.z > SLD.fin + 8; return out; } if (s.crash > 0) return out;
+    const tube = sldTube(s.z), wrap = d => (tube ? sldWrap(d) : d); b.next -= dt;
+    if (b.next <= 0) { // the best line
+      b.next = 0.1; let best = -1e9, to = 0; const lim = SLD.lip * 0.8; for (let k = -9; k <= 9; k++) { const a = tube ? s.a + k * 0.14 : k / 9 * lim; let v = -Math.abs(a - b.to) * 1.6 - (tube ? 0 : a * a * 2.2) - Math.abs(a - s.a) * 1.2; for (const q of st.items) { if (q.z > s.z + 62) break; if (q.hit || q.z < s.z + 1) continue; const dz = q.z - s.z, t = dz / Math.max(18, s.v), d = Math.abs(wrap(a - q.a)) * SLD.R, near = 1.25 - Math.min(1, t / 2); if (Math.abs(a - s.a) * SLD.R > 1.6 + t * 6.2) continue; if (q.k === 'gem') v += d < 1.7 ? 2.6 * near : 0; else if (q.k === 'pad') v += d < 1.7 ? 3 * near : 0; else if (q.k === 'ice') v -= d < 2.6 ? 24 * near : 0; else if (q.k === 'man' || q.k === 'roll' || q.k === 'pen') v -= d < 2.5 ? 12 * near : 0; } if (v > best) { best = v; to = a; } } b.to = to; }
+    // lean: where the sled would be in a moment, against the pull of the bend
+    const c = s.v * s.v * sldK(T, s.z + s.v * 0.12) * (s.drift > 0 ? SLD.drift : 1), G0 = tube ? 6 : SLD.G, pull = (-G0 * Math.sin(s.a) - c * Math.cos(s.a)) / SLD.R * 1.25, need = (wrap(b.to - s.a) * 7 - s.w * 3.4 - pull) / (SLD.lean / SLD.R * 1.25); // in leans: 2 is both of them
+    if (s.air <= 0) { if (need > 0.55) out.right = true; else if (need < -0.55) out.left = true; } else if (Math.abs(s.a) > 0.1) out[s.a > 0 ? 'left' : 'right'] = true;
+    let duck = false; for (const q of st.items) { if (q.z > s.z + 40) break; const dz = q.z - s.z, t = dz / Math.max(12, s.v); if (q.hit || dz < -2) continue; if (q.k === 'log' || q.k === 'gap') { if (b.gate !== q.z) { b.gate = q.z; b.off = (Math.random() - 0.5) * sk * 2; } if (t < (q.k === 'gap' ? 0.3 : 0.31) + b.off && t > 0 && s.hop[i] > SLD.hop + 0.1) out.jump = 'tap'; } if (q.k === 'beam' && t < 0.7) duck = true; }
+    if (duck) out.down = true; else if (Math.abs(need) < 0.6 && !sldBend(T, s.z) && s.boost <= 0 && s.air <= 0) out.down = true;
+    b.cd -= dt; if (i === 0) { if (b.cd <= 0 && s.cd <= 0) { const y = st.yeti, can = st.items.some(q => !q.hit && (q.k === 'man' || q.k === 'ice' || q.k === 'goal' || q.k === 'roll') && q.z > s.z + 5 && q.z < s.z + 52 && Math.abs(wrap(q.a - s.a)) * SLD.R < 4 && !st.balls.some(x => x.to === q)) || (y && y.on && y.hp > 0 && y.safe < 0.3 && !st.balls.length); if (can) { out.act = 'tap'; b.cd = 0.25 + Math.random() * sk * 6; } } }
+    else { const bend = sldBend(T, s.z); if (bend && s.z < bend.z1 - 16 && s.z > bend.z0 + 6 && s.air <= 0) out.act = true; }
     return out;
-  }
-
-  /* ---------- the run ---------- */
-  function run(S, p, o, st, dt, info, out) {
-    const k = K(), api = API(), s = st.s, nd = api.needs(st), pilot = p.id === st.pilot;
-    // lean: the cue the badge shows, after a short reaction
-    const lean = cpuLag(S, 'lean', nd.lean || 0, react(info));
-    if (lean) { out.right = lean > 0; out.left = lean < 0; }
-    // tuck zones (a moment before them too, harmless on a straight)
-    if (nd.tuck) out.down = true;
-    // jump bumps: one hop about 0.4 s before the crest
-    if (nd.bump && nd.bump.t < 0.42) {
-      const bz = Math.round(s.z + nd.bump.t * s.v);
-      if (S.hopFor == null || Math.abs(S.hopFor - bz) > 30) { S.hopFor = bz; out.jump = 'tap'; }
-    }
-    if (pilot) {
-      // steer to the next ring on the straights (a curve's lean comes first)
-      if (!lean && !nd.lean) {
-        const rg = api.ahead(st, 80).find(f => f.kind === 'ring');
-        if (rg && Math.abs(s.u) <= k.steerMax + 0.01) {
-          const err = rg.u - s.u;
-          if (err > 0.05) out.right = true; else if (err < -0.05) out.left = true;
-        }
-      }
-      // call each curve once, as its cue comes up
-      if (nd.early && nd.early.t < 2.6 && nd.early.t > 0.3 && S.called !== nd.early.i) { S.called = nd.early.i; out.act = 'tap'; }
-    } else if (nd.hair) {
-      // brake from the first BRAKE board (hard: as late as still safe, never past the second board) to hairpin speed
-      const need = (s.v * s.v - k.hpMax * k.hpMax) / (2 * k.brakeDec) + 3 + (1 - info.skill) * 25;
-      const from = Math.min(k.brakeSign - 2, Math.max(k.hpZone, need));
-      if (nd.hair.d <= from && s.v > k.hpMax + 0.25) out.act = true;
-    }
-    // the level's "Brrr!" pause counts any rider's 10 s without a press, the computer's too: on a long straight with
-    // nothing to do, it taps ▼ (no effect outside tuck zones) while the person is playing, so only a person who has
-    // walked away pauses the sled, and a person coming back unpauses it at once
-    if (G.time - st.lastIn[p.id] > k.afkT * 0.6 && info.partnerIdle < 1) out.down = true;
-    if (!info.partnerCpu) talk(S, p, o, st, dt, nd, info);
-    return out;
-  }
-
-  // bubbles for a person who is late with their part
-  function talk(S, p, o, st, dt, nd, info) {
-    const k = K(), api = API(), s = st.s, oi = o.input;
-    if (info.partnerIdle > 3) return; // (looking away: the level's own "Brrr!" speaks for itself)
-    // a curve: the person isn't leaning its way and the sled wobbles up the wall (a flip a moment late is fine)
-    const cv = api.curveAt(st, s.z), want = nd.lean || (cv ? cv.dir : 0);
-    const off = cpuFor(S, 'leanOff', want && cv && api.leanOf(st, o.id) !== want && Math.abs(s.u) > 1.3, dt);
-    if (off > 0.3) say(S, p, 'Lean ' + ARROW(want) + ' with me!', 2.5);
-    // the person brakes: too fast for the hairpin ahead
-    if (o.id === st.brake && nd.hair && nd.hair.d < k.brakeSign - 12 && s.v > k.hpMax + k.hpTol && !oi.act) say(S, p, 'Brake now!', 3);
-    // tuck zones and bumps
-    if (cpuFor(S, 'noTuck', nd.tuck && nd.tuck.inside && !oi.down, dt) > 0.6) say(S, p, 'Tuck!', 5);
-    if (nd.bump && nd.bump.t < 0.35 && G.time - (st.hopP[o.id] || -99) > 0.8) say(S, p, 'Hop!', 4);
-  }
-
-  cpuBrain('bobsled', {
-    reset(S) { S.called = -1; S.pushed = null; S.hopFor = null; },
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.s || info.intro) return out;
-      if (st.phase === 'push') return push(S, p, o, st, info, out);
-      if (st.phase === 'run') return run(S, p, o, st, dt, info, out);
-      if (st.phase === 'finish' && !info.partnerCpu && !S.cheered) { S.cheered = true; say(S, p, st.lastRunT && st.k < 3 ? 'Great run!' : 'We did it!', 0); }
-      return out;
-    },
-  });
-})();
+  },
+  bubblePos(p) { return { x: p.x + 11, y: p.y - 26 }; },
+});

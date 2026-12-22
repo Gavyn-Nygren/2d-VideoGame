@@ -11,6 +11,8 @@
      NORMAL: values the star gem properly, avoids boulder lines and gas, and about half the time drops a boulder on the
        other digger when one is cheaply available (they are in its shadow line and its support is near).
      HARD: also counts the gems around each target, contests the star gem, always takes a cheap cave-in, re-plans faster.
+     DYNAMITE: Normal and Hard light a crate when the gems it frees (or the other digger beside it) are worth it, and
+       everyone runs from a lit one until it has gone off.
      LIGHTS LOW: every skill plans only with what its own lamp and the pillar flashes have shown (st.known).
      MOTHERLODE: Normal and Hard go and stand on their plate early; the vault door needs both.
      Fairness: it reads the other digger's position as it was 0.2 s ago (cpuSeen), never its inputs. */
@@ -26,11 +28,20 @@
       const here = M().cellOf(P), key = here.r + ':' + here.c;
       if (key === S.lastCell) S.stuck += dt; else { S.stuck = 0; S.lastCell = key; }
       S.planT -= dt; S.pause -= dt;
+      // a lit crate close by: away from it, digging if need be, and wait for the bang
+      const lit = st.tnt.find(q => Math.abs(q.r - here.r) <= 3 && Math.abs(q.c - here.c) <= 3 && Math.hypot(q.r - here.r, q.c - here.c) < 3.6 && q.t > (easy ? 0.45 : 0.12));
+      if (lit) {
+        S.plan = null; let d = here.c === lit.c ? S.runD || (here.c > GR.cols / 2 ? -1 : 1) : Math.sign(here.c - lit.c); const near = c => M().cellAt(st, here.r, c);
+        const shut = dd => { const k = near(here.c + dd); return M().solid(k) && !M().diggable(k); }; if (shut(d) && !shut(-d) && Math.abs(here.c - lit.c) < 2) d = -d; S.runD = d;
+        if (shut(d)) { if (M().diggable(M().cellAt(st, here.r + 1, here.c)) && here.r >= lit.r) { out.act = true; out.down = true; } return out; }
+        out[d > 0 ? 'right' : 'left'] = true; if (M().solid(near(here.c + d))) out.act = true; return out;
+      }
+      S.runD = 0;
       // re-plan
       if (!S.plan || S.planT <= 0 || !S.plan.path.length || S.plan.goal.got || S.stuck > 2.5) {
         const ex = extras(st, id, easy, hard, S);
         S.plan = M().plan(st, id, {
-          star: easy ? (st.t > 35 ? 1 : 0.2) : hard ? 1.25 : 1, avoid: !easy, near: easy, look: hard, route: hard, seen: st.k === 3,
+          star: easy ? (st.t > 26 ? 1 : 0.2) : hard ? 1.25 : 1, avoid: !easy, near: easy, look: hard, route: hard, seen: st.k === 3,
           pause: easy ? 0.3 : 0, extra: ex, shaft: easy ? 0 : 0.5, fall: easy ? 0 : 0.25,
         });
         S.planT = (easy ? 0.65 : hard ? 0.35 : 0.5) * (0.8 + Math.random() * 0.4);
@@ -95,6 +106,12 @@
       ex.push({ r: r - 1, c, v: hard ? 7 : 5, plate: true, got: false, x: 0, y: 0 });
     }
     if (easy) return ex;
+    // a crate of dynamite: stand beside it and dig at it, when the gems it frees are worth the run
+    for (const q of st.crates || []) {
+      if (M_.cellAt(st, q.r, q.c) !== k.TNT || st.tnt.some(z => z.r === q.r && z.c === q.c)) continue;
+      let v = 1; for (const z of st.gems) if (!z.got && Math.hypot(z.r - q.r, z.c - q.c) < 2.4) v += z.v * 0.7; if (Math.hypot(O.y / M_.GR.cell - 0.5 - q.r, O.x / M_.GR.cell - 0.5 - q.c) < 2.6) v += hard ? 4 : 2;
+      for (const dc of [-1, 1]) { const w = M_.cellAt(st, q.r, q.c + dc); if ((w === k.E || M_.diggable(w)) && M_.solid(M_.cellAt(st, q.r + 1, q.c + dc))) ex.push({ r: q.r, c: q.c + dc, v, sab: -dc, got: false, x: 0, y: 0 }); }
+    }
     // where the other digger was 0.2 s ago
     const seen = S.seenO || { x: O.x, y: O.y };
     const oc = { r: Math.floor((seen.y - 4) / M_.GR.cell), c: Math.floor(seen.x / M_.GR.cell) };
