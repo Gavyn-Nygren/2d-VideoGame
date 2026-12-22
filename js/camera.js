@@ -91,9 +91,9 @@ const Cam = {
       if (this.auto && p.x < l) {
         moveX(p, l - p.x, true); p.vx = Math.max(p.vx, this.auto);
         if (p.x < l - 14) { if (f.onLeft) f.onLeft(p); else kill(p); }
-      } else if (f.leash) {
-        if (p.x < l && p.x > l - 60) { moveX(p, l - p.x, true); p.vx = Math.max(0, p.vx); }
-        else if (p.x > r && p.x < r + 60) { moveX(p, r - p.x, true); p.vx = Math.min(0, p.vx); }
+      } else if (f.leash) { // (small steps: a big one would jump into a wall)
+        if (p.x < l && p.x > l - 60) { moveX(p, Math.min(9, l - p.x), true); p.vx = Math.max(0, p.vx); }
+        else if (p.x > r && p.x < r + 60) { moveX(p, Math.max(-9, r - p.x), true); p.vx = Math.min(0, p.vx); }
       }
     }
   },
