@@ -21,7 +21,7 @@ const game = path.resolve((flags.find(f => f.startsWith('--game=')) || '').slice
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: flags.includes('--x2') ? 2 : 1 })).newPage();
   page.on('pageerror', e => console.log('page error:', e.message));
-  page.on('console', m => { if (m.type() === 'error') console.log('page error:', m.text().slice(0, 300)); });
+  page.on('console', m => { if (m.type() === 'error' || /^Light of/.test(m.text())) console.log('page error:', m.text().slice(0, 300)); });
   await page.addInitScript(() => { window.__k3dKeep = true; }); // (a 3D canvas keeps its picture for the screenshot)
   await page.goto('file://' + path.join(game, 'index.html') + (flags.includes('--no-light') ? '?lumen=0' : '?lumen=1'));
   await page.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
