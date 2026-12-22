@@ -273,6 +273,14 @@ defineOutfit('aviators', {
   pip: [['pilotcap', { col: '#8a5a32', lens: '#9fe0ff' }], ['scarf', { col: '#fff' }]],
   bo: [['pilotcap', { col: '#5a3a24', lens: '#ffd88a' }], ['scarf', { col: '#ffd23f' }]],
 });
+defineOutfit('kitefliers', { // Kite Tandem: helmets, and the tail of their kite tied on behind
+  pip: [['kitetail', { cols: ['#ffd23f', '#ff8fc7', '#7dd89f', '#ffd23f'] }], ['helmet', { col: '#ffd23f', stripe: '#fff', vents: true }], ['vest', { col: '#7dd89f' }], ['belt', { col: '#fff', buckle: '#ff8fc7' }]],
+  bo: [['kitetail', { cols: ['#9ff0ff', '#ffd23f', '#fff', '#b28dff'] }], ['helmet', { col: '#fff', stripe: '#9ff0ff', vents: true }], ['vest', { col: '#ffd23f' }], ['belt', { col: '#fff', buckle: '#9ff0ff' }]],
+});
+defineOutfit('cloudbuilders', { // Cloud Bridge Builder: winged caps and tool belts
+  pip: [['wingcap', { col: '#ffd23f', trim: '#c8862a' }], ['tunic', { col: '#fff', belt: '#ffd23f' }]],
+  bo: [['wingcap', { col: '#dff3ff', trim: '#ffd23f', wing: '#ffe9a8' }], ['wings', { col: '#ffffff' }], ['belt', { col: '#ffd23f', buckle: '#fff', pouch: '#8a5a32' }]],
+});
 
 /* ---------- World 22 Coral Deep: divers ---------- */
 defineOutfit('scuba', {
@@ -281,11 +289,19 @@ defineOutfit('scuba', {
 });
 
 defineOutfit('scuba-nohat', { from: 'scuba', noHats: true }); // Treasure Diver Rope: the diver wears the level's brass helmet
+defineOutfit('submariners', { // Submarine Duo: the captain and the deckhand
+  pip: [['captain', { col: '#fff', band: '#2b2840', peak: '#1c1a36', badge: '#ffd23f' }], ['shirt', { col: '#fff', top: -8, stripes: '#e8483a' }], ['mustache', { col: '#6a3a20' }]],
+  bo: [['sailorhat', { ribbon: '#2f5fc4' }], ['shirt', { col: '#fff', top: -8, stripes: '#2f5fc4' }], ['neckerchief', { col: '#ffd23f' }]],
+});
 
 /* ---------- World 23 Barnyard Fair ---------- */
 defineOutfit('farmers', {
   pip: [['sunhat', { col: '#f2d07a', band: '#e8483a' }], ['overalls', { col: '#3f8a56', patch: '#ffd23f' }]],
   bo: [['cap', { col: '#3fbf6a', peak: '#3fbf6a', trim: '#fff' }], ['overalls', { col: '#c9a066', button: '#fff', patch: '#e8483a' }], ['neckerchief', { col: '#ffd23f' }]],
+});
+defineOutfit('pigherds', { // Runaway Pigs: herders with a lasso
+  pip: [['cowboy', { col: '#e8c98a', band: '#e8483a' }], ['vest', { col: '#8a5a32' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }], ['lasso', {}]],
+  bo: [['flatcap', { col: '#7a9a4a' }], ['vest', { col: '#6a4a2a' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }], ['belt', { col: '#5a3418', pouch: '#8a5a32' }]],
 });
 defineOutfit('hotdogs', { // Hot Dog Stand Rush
   pip: [['cap', { col: '#e8483a', peak: '#ffd23f', letter: '★', letterCol: '#ffd23f' }], ['apron', { col: '#fff', trim: '#e8483a', stain: '#e8483a' }]],
@@ -325,9 +341,13 @@ defineOutfit('acrobats', { // Trapeze Catch: spangled leotards in their own colo
   pip: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
   bo: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
 });
-defineOutfit('clowns', { // Clown Car Getaway, Stilt Race
+defineOutfit('clowns', { // Clown Car Getaway
   pip: [['clownwig', { col: '#7dd89f', hat: '#2b2840' }], ['clownnose', {}], ['ruff', { cols: ['#ffd23f', '#7dd89f'] }]],
   bo: [['clownwig', { col: '#ff8fc7', hat: false }], ['clownnose', {}], ['ruff', { cols: ['#ffd23f', '#ff8fc7'] }]],
+});
+defineOutfit('harlequins', { // Stilt Race: fools with bells
+  pip: [['jester', { cols: ['#e8483a', '#ffd23f'] }], ['diamonds', { cols: ['own', '#ffe9a8'] }], ['ruff', { cols: ['#fff', '#ffd23f'] }]],
+  bo: [['jester', { cols: ['#3fbf9f', '#b28dff'], two: true }], ['diamonds', { cols: ['own', '#dff3ff'] }], ['ruff', { cols: ['#fff', '#3fbf9f'] }]],
 });
 defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier a helmet, so capes and belts
   pip: [['cape', { col: '#c8202a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#c8202a' }]],
@@ -340,10 +360,31 @@ defineOutfit('factory', {
   bo: [['antenna', { col: '#7dffb0' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a6a7a', buckle: '#c9d0da', pouch: '#5a6a7a' }]],
 });
 
+defineOutfit('mechpilots', { // Mech Suit Duo
+  pip: [['helmet', { col: '#f4f7fb', stripe: 'own', visor: '#ffc53d' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#ffc53d', emblem: '#ffc53d' }]],
+  bo: [['headset', { col: '#39405a', cup: '#ffd23f' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#7dffb0', emblem: '#7dffb0' }]],
+});
+defineOutfit('scrappers', { // Magnet Crane Crew: the crane driver and the loader
+  pip: [['cap', { col: '#ffc53d', peak: '#2b2840', letter: '★', letterCol: '#2b2840' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a4a3a', buckle: '#c9d0da', pouch: '#8a5a32' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
+  bo: [['hardhat', { col: '#fff', lamp: true }], ['goggles', { up: true, frame: '#2b2840', lens: '#7dffb0' }], ['apron', { col: '#8a6a4a', pocket: '#5a3a24', trim: '#5a3a24' }]],
+});
+defineOutfit('boxrobots', { // Robot Rumble: home-made robot suits
+  pip: [['botbox', { col: '#f0b070', bolt: '#b8763c' }], ['botpanel', { col: '#f0b070' }]],
+  bo: [['botbox', { col: '#c9d6e6', bolt: '#8a94a4' }], ['botpanel', { col: '#c9d6e6' }]],
+});
+
 /* ---------- World 28 Pyramid Sands ---------- */
 defineOutfit('pyramid', {
   pip: [['pith', {}], ['vest', { col: '#c8b080' }], ['backpack', { col: '#8a5a32', roll: '#e8483a' }]],
-  bo: [['nemes', { col: '#ffc53d', stripe: '#2f5fc4' }], ['belt', { col: '#ffc53d', buckle: '#2fbf9f' }]],
+  bo: [['sunhat', { col: '#e8d6a8', band: '#2fbf9f' }], ['neckerchief', { col: '#fff4dc' }], ['belt', { col: '#8a5a32', buckle: '#2fbf9f', pouch: '#c8b080' }]],
+});
+defineOutfit('tombexplorers', { // Tomb Torch Explorers: felt hat and lamp helmet
+  pip: [['fedora', { col: '#9a6a3a' }], ['scarf', { col: '#ffe9c0', stripe: '#e8483a' }], ['belt', { col: '#5a3418', buckle: '#ffd23f', pouch: '#8a5a32' }]],
+  bo: [['pith', { col: '#f4ead0', band: '#2fbf9f' }], ['neckerchief', { col: '#2fbf9f' }], ['backpack', { col: '#7a6a4a', roll: '#ffd23f' }]],
+});
+defineOutfit('pharaohs', { // Sliding Stone Puzzle: the double crown and the striped headcloth
+  pip: [['pschent', {}], ['collar', { cols: ['#ffd23f', '#2fbf9f', '#ffd23f', '#e8483a'] }]],
+  bo: [['nemes', { col: '#ffc53d', stripe: '#1f8f8a', gem: '#e8483a' }], ['collar', { cols: ['#ffd23f', '#fff4dc', '#2fbf9f', '#ffd23f'] }]],
 });
 defineOutfit('camelriders', { // Camel Race
   pip: [['turban', { col: '#fff', gem: '#e8483a' }], ['sash', { col: '#e8483a' }]],
@@ -357,6 +398,18 @@ defineOutfit('ninjas', {
 });
 
 defineOutfit('ninjas-nohat', { from: 'ninjas', noHats: true }); // World 29's levels tie their own headbands on
+defineOutfit('shadowninjas', { // Shadow Sneak: wrapped up to the eyes
+  pip: [['ninjahood', { col: '#4a2c3c' }], ['belt', { col: '#c8202a', buckle: '#c8202a', y: -4 }]],
+  bo: [['ninjahood', { col: '#24304e' }], ['belt', { col: '#ffd23f', buckle: '#ffd23f', y: -4 }]],
+});
+defineOutfit('dumplingcrew', { // Runaway Rickshaw: the runner's festival coat, the guard's laced armour
+  pip: [['happi', { col: '#c8202a', trim: '#fff4e2', belt: '#2b2840' }]],
+  bo: [['lamellar', { col: '#2a3350', cord: '#ffd23f' }]],
+});
+defineOutfit('duellists', { // Throwing Star Duel: fencing jackets and wide trousers
+  pip: [['kimono', { col: '#fff6e8', trim: '#e8483a', legs: '#7a2c30' }]],
+  bo: [['kimono', { col: '#eef4ff', trim: '#2f5fc4', legs: '#2a3a78' }]],
+});
 
 /* ---------- World 30 Time Chase (boss): a lab-coat look, and clothes for each era (time-thief.js calls setOutfit) ---------- */
 defineOutfit('timetravellers', {
@@ -382,6 +435,14 @@ const TTH_OUTFITS = { dino: 'iceage', henge: 'stoneage', troy: 'greeks', olympic
 defineOutfit('shrunk', {
   pip: [['acorn', {}], ['backpack', { col: '#7a9a3a' }]],
   bo: [['thimble', {}], ['belt', { col: '#5a3418', pouch: '#8a5a32' }]],
+});
+defineOutfit('antscouts', { // Ant Hill Heist: a leaf hat, a lemonade cap and a match
+  pip: [['leafhat', {}], ['sash', { col: '#8a5a32', knot: true }], ['matchstick', {}]],
+  bo: [['bottlecap', { col: '#ffd23f', star: '#fff' }], ['belt', { col: '#5a3418', pouch: '#8a5a32' }], ['backpack', { col: '#7a9a3a', roll: '#fff4dc' }]],
+});
+defineOutfit('flowerheads', { // Bird Attack Dash: hiding under flowers
+  pip: [['daisyhat', {}], ['cape', { col: '#6fbf4a', lining: '#a8dc7a', clasp: '#ffd23f' }]],
+  bo: [['bellflower', {}], ['cape', { col: '#4f9a4a', lining: '#8fd07a', clasp: '#fff' }]],
 });
 defineOutfit('jockeys', { // Snail Race
   pip: [['helmet', { col: '#fff', stripe: 'own', visor: 'own' }], ['shirt', { col: '#ffd23f', top: -9, stripes: 'own' }]],
@@ -419,17 +480,17 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
   'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'goldminers',
   'Volcano Dragon': 'dragonknights',
-  'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
-  'Submarine Duo': 'scuba', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',
-  'Tractor & Trailer': 'farmers', 'Runaway Pigs': 'farmers', 'Hot Dog Stand Rush': 'hotdogs', 'Pie-Eating Contest': 'pieeaters',
+  'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'kitefliers', 'Cloud Bridge Builder': 'cloudbuilders',
+  'Submarine Duo': 'submariners', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',
+  'Tractor & Trailer': 'farmers', 'Runaway Pigs': 'pigherds', 'Hot Dog Stand Rush': 'hotdogs', 'Pie-Eating Contest': 'pieeaters',
   'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'slinky', 'Pillow Fort Battle': 'pyjamas',
   'Defend the Heart': 'zombiefort',
-  'Trapeze Catch': 'acrobats', 'Clown Car Getaway': 'clowns', 'Human Cannonball Tour': 'cannonball', 'Stilt Race': 'clowns',
-  'Mech Suit Duo': 'factory', 'Runaway Assembly Line': 'factory', 'Magnet Crane Crew': 'factory', 'Robot Rumble': 'factory',
-  'Rolling Boulder Run': 'pyramid', 'Tomb Torch Explorers': 'pyramid', 'Sliding Stone Puzzle': 'pyramid', 'Camel Race': 'camelriders',
-  'Rooftop Moonlight Run': 'ninjas-nohat', 'Shadow Sneak': 'ninjas-nohat', 'Runaway Rickshaw': 'ninjas-nohat', 'Throwing Star Duel': 'ninjas-nohat',
+  'Trapeze Catch': 'acrobats', 'Clown Car Getaway': 'clowns', 'Human Cannonball Tour': 'cannonball', 'Stilt Race': 'harlequins',
+  'Mech Suit Duo': 'mechpilots', 'Runaway Assembly Line': 'factory', 'Magnet Crane Crew': 'scrappers', 'Robot Rumble': 'boxrobots',
+  'Rolling Boulder Run': 'pyramid', 'Tomb Torch Explorers': 'tombexplorers', 'Sliding Stone Puzzle': 'pharaohs', 'Camel Race': 'camelriders',
+  'Rooftop Moonlight Run': 'ninjas-nohat', 'Shadow Sneak': 'shadowninjas', 'Runaway Rickshaw': 'dumplingcrew', 'Throwing Star Duel': 'duellists',
   'The Time Thief': 'iceage', // (its first era; in the level each era sets its own, TTH_OUTFITS)
-  'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'shrunk', 'Bird Attack Dash': 'shrunk', 'Snail Race': 'jockeys',
+  'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'antscouts', 'Bird Attack Dash': 'flowerheads', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'none', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
   'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Quick-Draw Showdown': 'none',
