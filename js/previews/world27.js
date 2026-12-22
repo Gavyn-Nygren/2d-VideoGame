@@ -95,39 +95,38 @@ if (typeof definePreview === 'function') {
   //
   //
   // ----- BEGIN 27-2 Runaway Assembly Line preview -----
-  // The belt scrolls left fast with toy robots riding it. Pip rides the belt and hops a stamper; ahead a belt piece is
-  // missing. Bo on the catwalk above runs to the switch box and slaps it: the missing piece slides in, Pip rolls over.
+  // The press hall: the line falls apart behind them. Pip smacks the button, the press above lifts for Bo, and both dash on
+  // with No. 27 between them. Then the finished robot lifts them out through the roof.
   definePreview('Runaway Assembly Line', {
-    blurb: 'The belt keeps speeding up! One jumps the gaps and stampers, the other fixes the broken belt ahead.',
-    loop: 5, still: 2.3,
+    blurb: 'Two lines, one way out! Hit the buttons for each other and build No. 27 on the run.',
+    loop: 7, still: 1.75,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw27Hall(v, t, t * 80);
-      // the catwalk
-      c.fillStyle = '#4a5270'; c.fillRect(0, 70, 320, 5);
-      for (let x = -((t * 40) % 20); x < 320; x += 20) c.fillRect(x, 75, 2, 10);
-      // the belt with a gap that gets fixed
-      const fixed = e.back(v.seg(t, 2.0, 2.4)), gapX = 214;
-      c.fillStyle = '#2a2f4f'; v.rr(0, 140, gapX, 14, 6); c.fill(); v.rr(gapX + 40, 140, 80, 14, 6); c.fill();
-      c.fillStyle = '#ffc53d';
-      for (let x = -((t * 90) % 24); x < 320; x += 24) if (x < gapX - 4 || x > gapX + 40) c.fillRect(x, 142, 10, 3);
-      if (fixed > 0) { c.fillStyle = '#5a7a4a'; v.rr(gapX, 140 + (1 - fixed) * 30, 40, 14, 4); c.fill(); }
-      else { v.arrow(gapX + 20, 120, gapX + 20, 136, '#ff5f6d'); }
-      pw27Floor(v, 0, 164, 320);
-      // the stamper
-      const sp = v.phase(t, 1.6), down = sp > 0.55 && sp < 0.75 ? 1 : 0;
-      c.fillStyle = '#6a7296'; c.fillRect(126, 84, 8, 20 + down * 24); c.fillStyle = '#8a96b4'; v.rr(114, 102 + down * 24, 32, 12, 3); c.fill();
-      pw27Stripes(v, 114, 110 + down * 24, 32, 4);
-      // Bo runs along the catwalk to the switch box and hits it
-      c.fillStyle = '#3c4468'; v.rr(250, 44, 22, 22, 4); c.fill(); v.fillCircle(261, 55, 6, fixed > 0 ? '#7aff9a' : '#ff6b6b');
-      const bx = v.lerp(150, 246, e.inOut(v.seg(t, 0.3, 1.8)));
-      v.hero(1, bx, 70, { s: 0.85, face: 1, mood: t > 1.9 && t < 2.6 ? 'joy' : 'grit', sq: t > 1.8 && t < 2.0 ? 0.2 : 0 });
-      if (t > 1.9 && t < 2.6) v.label('Fixed!', 261, 34, 12, '#7aff9a');
-      // Pip on the belt: hops over the stamper zone
-      const hop = v.hop(v.seg(t, 0.6, 1.2), 26) + v.hop(v.seg(t, 2.8, 3.4), 18);
-      v.hero(0, 90 + Math.sin(t * 2) * 6, 140 + hop, { s: 0.9, face: 1, mood: 'wow' });
-      // toy robots riding the belt
-      for (let k = 0; k < 4; k++) { const rx = 320 - ((t * 90 + k * 85) % 360); if (rx > gapX - 10 && rx < gapX + 40 && fixed <= 0) continue; c.fillStyle = '#c4cee6'; v.rr(rx - 7, 126, 14, 14, 3); c.fill(); v.fillCircle(rx - 2, 132, 1.5, '#2a2f4f'); v.fillCircle(rx + 3, 132, 1.5, '#2a2f4f'); }
+      const c = v.ctx, e = v.ease, two = t > 4.2, u = two ? t - 4.2 : t, K = 0.52;
+      if (!two) {
+        const hit = 1.35, X = u * 62, top = 66, low = 136, S = x => x - X, open = e.out(v.seg(u, hit + 0.15, hit + 0.45));
+        v.scene('w27press', X * 1.6, { y: 0 }); const edge = 34 + X * 0.98, belt = (x0, x1, y) => { for (let k = Math.floor(x0 / 31.2); k * 31.2 < x1 - 1; k++) { const x = k * 31.2; if (S(x) > 330 || S(x) < -40) continue; const f = Math.max(0, (edge - x) / 62); c.save(); c.translate(S(x) + 15.6, y + 6 + f * f * 200); c.rotate(f * (k % 2 ? 1.4 : -1.1)); v.pic('belt' + ((k % 4) + 4) % 4, [-1, -3, 61, 29], q => P27.beltTile(q, 'press', ((k % 4) + 4) % 4), -15.6, -6, K); c.restore(); } for (const [x, d] of [[x0, -1], [x1, 1]]) if (x > edge + 8 && S(x) > -30 && S(x) < 350) v.pic('lip' + d, [-35, -5, 35, 29], q => P27.lip(q, 'press', d), S(x), y, K); };
+        // the big toothed rollers below, the posts and the hangers
+        for (let k = 0; k < 11; k++) v.pic('mill', [-66, -66, 66, 66], q => { P27.cog(q, 62, 12, '#5a6a8a', { solid: true, spokes: 6 }); }, S(k * 54), 184 + (k % 2) * 4, K, { rot: (k % 2 ? -1 : 1) * t * 1.5 + k }); for (let k = 0; k < 6; k++) { const x = 40 + k * 110; if (x > edge + 10) { v.pic('leg', [-30, -4, 30, 150], q => P27.leg(q, 'press', 140), S(x), low, K); v.pic('hang', [-22, -150, 22, 28], q => P27.hanger(q, 'press', 150), S(x + 40), top, K); } }
+        // the cable, and the press it works
+        const bx = S(196), px = S(262); c.lineCap = 'round'; for (const [w, col] of [[3.4, 'rgba(12,16,34,0.7)'], [1.6, u > hit ? '#7ae06a' : '#ff8a4c']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(bx, low - 6); c.quadraticCurveTo(bx + 34, 96, px, top - 70); c.stroke(); } if (u > hit && u < hit + 0.3) { const k = v.seg(u, hit, hit + 0.25), n = 1 - k; v.glow(n * n * bx + 2 * n * k * (bx + 34) + k * k * px, n * n * (low - 6) + 2 * n * k * 96 + k * k * (top - 70), 12, '#d8ffb0', 1); }
+        const bang = open > 0 ? 0 : Math.max(0, Math.sin(u * 7)), gap = 6 + open * 52 + bang * 26; c.fillStyle = '#26324a'; c.fillRect(px - 6, 0, 12, top - gap - 20); c.fillStyle = '#9ab0c8'; c.fillRect(px - 4, 0, 2.4, top - gap - 20); v.pic('press', [-70, -50, 70, 6], q => P27.pressHead(q, 116, true), px, top - gap, K);
+        belt(-60, 150, low); belt(178, 700, low); belt(-60, 700, top);
+        // No. 27 on its cart, with a worried face, and a happy one once the way is open
+        const rx = S(146 + u * 66), ry = low - 4, glad = u > hit; v.pic('cart', [-60, -36, 60, 6], q => { P27.sheet(q, -56, -30, 112, 16, '#5d6a84', 5); P27.stripes(q, -53, -27, 106, 8, 9); for (const d of [-36, 36]) P27.tyre(q, d, -7, 10.5); }, rx, ry, K * 0.8); v.pic('head', [-70, -100, 70, 10], q => P27.robotHead(q, 0), rx, ry - 13, K * 0.8, { rot: Math.sin(t * 9) * 0.03 }); for (const d of [-1, 1]) { const x = rx + d * 7.4 + 2, y = ry - 31.4; if (glad) { c.strokeStyle = '#8af4ff'; c.lineWidth = 2.2; c.beginPath(); c.arc(x, y + 2, 3.4, 3.6, 5.8); c.stroke(); } else { v.fillCircle(x, y, 4, '#8af4ff'); v.fillCircle(x + 1, y + 0.6, 1.9, '#0c2438'); } }
+        // the button, the gears on the way, and the two of them
+        v.pic('post', [-20, -28, 20, 6], q => P27.post27(q, 0), bx, low, K); v.pic(u > hit ? 'btn1' : 'btn0', [-20, -44, 20, 6], q => P27.mushroom(q, u > hit), bx, low, K); if (u < hit) v.arrow(bx, low - 40, bx, low - 29, '#ff8a4c');
+        const hx = 96 + u * 66, jump = v.hop(v.seg(u, 0.72, 1.22), 24); for (let k = 0; k < 5; k++) { const gx = 236 + k * 22; if (gx > hx + 6) v.pic('gear', [-13, -13, 13, 13], q => MODES.runbelt.icon(q), S(gx), low - 14, 0.42, { rot: t + k }); if (300 + k * 20 > 150 + u * 66) v.pic('gear', [-13, -13, 13, 13], q => MODES.runbelt.icon(q), S(300 + k * 20), top - 14, 0.42, { rot: t + k }); }
+        v.hero(1, S(138 + u * 66 - 46 * e.inOut(v.seg(u, 0.3, 1.2)) + 46 * e.inOut(v.seg(u, 1.6, 2.4))), top, { s: 0.86, face: 1, vx: 262, mood: u > hit ? 'joy' : 'wow' }); v.hero(0, S(hx), low + jump, { s: 0.86, face: 1, vx: 262, mood: u > hit - 0.2 && u < hit + 0.3 ? 'grit' : 'joy' });
+        if (u > hit - 0.06 && u < hit + 0.4) { v.sparkle(bx, low - 16, v.seg(u, hit - 0.06, hit + 0.4)); v.label('BONK!', bx + 4, low - 44 - e.out(v.seg(u, hit, hit + 0.3)) * 6, 17, v.c.gold); }
+        for (let i = 0; i < 6; i++) { const k = (t * 0.9 + i / 6) % 1; v.puff(S(edge) - 6 - i * 5, 150 - i * 16, k); }
+      } else {
+        // the flight home
+        const lift = e.in(v.seg(u, 0.35, 1.5)), sky = v.seg(u, 0.9, 1.5); v.scene('w27dock', 300, { y: 0 }); if (sky > 0) { c.save(); c.globalAlpha = sky; v.scene('w27high', 200, { y: 0 }); c.restore(); }
+        const y = v.lerp(150, 112, lift) + Math.sin(t * 3) * 1.6, x = 160 + Math.sin(t * 1.4) * 5, k0 = 0.46; if (u < 1.3) { const d = lift * 190; v.pic('dockfloor', [-330, -4, 330, 66], q => { for (let i = -5; i < 6; i++) { q.save(); q.translate(i * 60, 0); MODES.runbelt.floorTile(q, 'station', (i + 8) % 4); q.restore(); } }, 160, 152 + d, 0.52); for (let i = 0; i < 12; i++) { const k = v.seg(u, 0.2, 1.1) * (0.6 + (i % 4) * 0.13), dd = i % 2 ? 1 : -1; if (k > 0) { c.globalAlpha = (1 - k) * 0.9; v.fillCircle(160 + dd * (14 + k * (60 + i * 9)), 148 + d - Math.sin(k * 3) * 14, 9 + k * 16, i % 3 ? '#ffe2d2' : '#f2b8a8'); c.globalAlpha = 1; } } }
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.4) * 0.06); if (u > 0.2) for (const d of [-1, 1]) for (const [w, h, col] of [[10, 62, 'rgba(255,110,50,0.8)'], [7, 46, 'rgba(255,190,80,0.95)'], [3.4, 28, '#fffbe0']]) { const h1 = h * (0.85 + 0.2 * Math.sin(t * 40 + w)); c.fillStyle = col; c.beginPath(); c.moveTo(d * 17 - w * 0.5, -22); c.quadraticCurveTo(d * 17 - w, h1 * 0.3 - 22, d * 17, h1 - 22); c.quadraticCurveTo(d * 17 + w, h1 * 0.3 - 22, d * 17 + w * 0.5, -22); c.fill(); }
+        v.pic('rocket', [-95, -72, 95, 88], q => P27.rocket(q, 1), 0, -66, k0); for (const d of [-1, 1]) { const up = e.out(v.seg(u, 0, 0.5)), hx = d * 52, hy = v.lerp(-8, -54, up); c.lineCap = 'round'; for (const [w, col] of [[7, '#1d5a70'], [5, '#3cc0d8']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(d * 27, -60); c.lineTo(d * 45, (hy - 50) / 2 + 2); c.lineTo(hx, hy + 8); c.stroke(); } for (const [w, col] of [[8, '#1d5a70'], [6, '#3cc0d8']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(d * 10, -30); c.lineTo(d * 9, -12); c.stroke(); } v.pic('boot' + d, [-30, -38, 40, 8], q => P27.robotBoot(q, 1), d * 9, 0, k0 * 0.9); v.pic('palm', [-55, -16, 55, 34], q => P27.robotPalm(q, 92, 1), hx, hy, k0); v.hero(d > 0 ? 1 : 0, hx, hy, { s: 0.72, face: -d, mood: 'joy' }); }
+        v.pic('body1', [-70, -12, 70, 98], q => P27.robotBody(q, 1), 0, -68, k0); v.pic('head1', [-70, -100, 70, 10], q => P27.robotHead(q, 1), 0, -65, k0); for (const d of [-1, 1]) { c.strokeStyle = '#8af4ff'; c.lineWidth = 2.4; c.beginPath(); c.arc(d * 8, -83, 3.8, 3.6, 5.8); c.stroke(); } c.restore(); if (u > 0.35 && u < 1.5) v.label('LIFT-OFF!', 160, 26, 22, v.c.gold); if (u > 1.4) v.confetti(160, 60, (u - 1.4) / 1.4);
+      }
     },
   });
   // ----- END 27-2 Runaway Assembly Line preview -----
