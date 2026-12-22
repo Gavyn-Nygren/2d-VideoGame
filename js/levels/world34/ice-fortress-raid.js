@@ -172,6 +172,10 @@ MODES.icefort = {
   movers(st, dt) {
     // the scaffold flies up when the block of ice on its other end drops
     const l = st.lift, y1 = IFR.y(IFR.lift.h1); if (st.liftGo) { st.liftGo += dt; const u = clamp((st.liftGo - 0.25) / 1.5, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; Movers.to(l, l.x, IFR.y(10) + (y1 - IFR.y(10)) * e); if (u >= 1 && !l.on[0] && !l.on[1] && G.players.some(p => p.alive && this.hOf(p) < 13 && p.x > 60 * T) && st.part <= 3) { l.wait = (l.wait || 0) + dt; if (l.wait > 0.8) { l.wait = 0; st.liftGo = 0; st.liftDown = 1; Sfx.play('ifClang'); } } if (u >= 1 && !st.liftDone) { st.liftDone = true; Sfx.play('ifClang'); fxShake(0.25); FX.dust(l.x + l.w / 2, l.y, 0, 9, '#ffffff'); } }
+    { // one of them is already far up: the lift takes the other one up by itself, nobody has to climb down for the knot
+      const up = q => q.alive && !l.on[q.id] && (st.face.t || this.hOf(q) > 20), ps = G.players, alone = !st.liftGo && !(st.liftDown > 0) && ps.some(p => p.alive && l.on[p.id] && up(ps[1 - p.id]));
+      l.alone = alone ? (l.alone || 0) + dt : 0; if (l.alone > 1) { l.alone = 0; st.liftGo = 0.01; Sfx.play('ifTwang'); }
+    }
     if (!st.liftGo && st.liftDown > 0) { st.liftDown = Math.max(0, st.liftDown - dt); Movers.to(l, l.x, IFR.y(10) + (y1 - IFR.y(10)) * st.liftDown); st.liftDone = false; } const g = st.gi, h = st.hand; if (!h.off) { let y = IFR.y(13.6), x = h.x; if (g.mode === 'lift' || g.mode === 'up') { const u = g.mode === 'up' ? 1 : clamp(g.t / 0.75, 0, 1), e = u * u * (3 - 2 * u), X = (IFR.knots[g.k][0] + 2.2) * T - h.w / 2; y = IFR.y(13.6 + 10.8 * e) + (g.mode === 'up' ? Math.sin(g.t * 5) * 3 : 0); x = g.sx + (X - g.sx) * e; } Movers.to(h, x, y); if (g.poke > 0) g.poke -= dt; }
   },
 
@@ -224,7 +228,7 @@ MODES.icefort = {
     // ah ... ah ... choo
     const f = st.face; if (f.tickle && !f.done) { const was = f.tickle; f.tickle += dt; if (was < 0.7 && f.tickle >= 0.7) { Sfx.play('ifSniff', 1.2); FX.word('Ah...', 74 * T, IFR.y(36), '#dff6ff', 26); } if (was < 1.45 && f.tickle >= 1.45) { Sfx.play('ifSniff', 1.6); FX.word('AAH...', 75 * T, IFR.y(37), '#dff6ff', 34); } if (f.tickle > 2.15) { f.done = true; f.t = 0.01; Sfx.play('ifChoo'); fxShake(1); Cam.punch(0.1); FX.word('CHOO!!', 70 * T, IFR.y(35), '#ffffff', 54); Lumen.flash('#e8fbff', 0.35); for (let i = 0; i < 26; i++) { FX.dust(70 * T + (Math.random() - 0.5) * 200, IFR.y(31), 0, 2, '#ffffff'); } FX.shards(70 * T, IFR.y(31), 40, ['#ffffff', '#dff8ff', '#8fd8f0'], 700); G.players.forEach((p, k) => { if (p.alive) this.fly(st, k, IFR.top[0] + k * 1.6 - 0.8, IFR.top[1], 9.5, 1.5 + k * 0.06); }); if (!G.manual) st.slowT = 0.9; } }
     // whoever tumbled back down: the lift goes up again by itself and the nose is still ticklish
-    if (f.t) { f.t += dt; const low = live.find(p => !st.air[p.id] && f.t > 3 && this.hOf(p) > 29 && this.hOf(p) < 31.4 && p.x > 64 * T && p.x < 77 * T), l = st.lift; f.again = low ? (f.again || 0) + dt : 0; if (low && f.again > 1) { f.again = 0; Sfx.play('ifChoo'); fxShake(0.5); FX.word('CHOO!', 70 * T, IFR.y(34), '#ffffff', 40); FX.dust(70 * T, IFR.y(31), 0, 20, '#ffffff'); this.fly(st, low.id, IFR.top[0], IFR.top[1], 9.5, 1.5); } if (!st.liftGo && l.y > IFR.y(IFR.lift.h1) + 1 && (l.on[0] || l.on[1])) { l.alone = (l.alone || 0) + dt; if (l.alone > 1) { l.alone = 0; st.liftGo = 0.01; } } }
+    if (f.t) { f.t += dt; const low = live.find(p => !st.air[p.id] && f.t > 3 && this.hOf(p) > 29 && this.hOf(p) < 31.4 && p.x > 64 * T && p.x < 77 * T), l = st.lift; f.again = low ? (f.again || 0) + dt : 0; if (low && f.again > 1) { f.again = 0; Sfx.play('ifChoo'); fxShake(0.5); FX.word('CHOO!', 70 * T, IFR.y(34), '#ffffff', 40); FX.dust(70 * T, IFR.y(31), 0, 20, '#ffffff'); this.fly(st, low.id, IFR.top[0], IFR.top[1], 9.5, 1.5); } }
     this.arrowsStep(st, dt);
   },
 

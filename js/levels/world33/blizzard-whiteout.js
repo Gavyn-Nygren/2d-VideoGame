@@ -605,7 +605,7 @@ Object.assign(MODES.whiteout, {
 });
 
 STORMCHASE.defs.whiteout = Object.assign({
-  name: 'Blizzard Whiteout', world: 32, kind: 'team', mode: 'whiteout', recordName: 'Blizzard Whiteout 2', big: true, respawn: 'safe', outfit: 'w33snow',
+  name: 'Blizzard Whiteout', world: 32, kind: 'team', mode: 'whiteout', recordName: 'Blizzard Whiteout 2', big: true, respawn: 'safe', outfit: 'w33snow', scenes: ['w33peaks', 'w33night'],
   cam: { zoom: 1.42, min: 0.8, look: 90, pad: [170, 110], y: 0.7 },
   theme: { terrain: 'snow', look: { dayCol: '#d3def4', sun: [716, 330], sunCol: '#ffcf9f', rays: 0.05, haze: 0.05, mist: 0.12, mistCol: '#a9bcdc', bloom: 0.34, shadowTint: '#141f46', lightTint: '#ffe9cf', sat: 1.16, vignette: 0.34, shadow: 0.36 } },
   act: { label: 'flare', labels: ['flare', 'pick'] },
