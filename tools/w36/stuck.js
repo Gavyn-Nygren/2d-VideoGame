@@ -36,6 +36,13 @@ const maxT = +opt('max', 600), expr = opt('expr', ''), logA = opt('log', '').spl
       P.CPU.filter = (p, out, dt) => {
         if (p.id !== hid) return out;
         if (hum === 'lag') {
+          // on foot (not in a level that moves its heroes itself): a jump is thought about for 0.35 s standing still, then
+          // pressed and held as one jump, and in the air one steers for the place one has seen
+          if (!P.LEVELS[i].ownStep) {
+            h.jw = out.jump ? (h.jw || 0) + dt : Math.max(0, (h.jw || 0) - dt * 0.5);
+            if (!p.grounded) { h.jw = 0; h.q.length = 0; return p.vy < 0 && h.up ? Object.assign({}, out, { jump: true }) : (h.up = false, out); }
+            if (h.jw > 0) { h.q.length = 0; h.up = h.jw > 0.35; return h.up ? Object.assign({}, out, { jump: true }) : {}; }
+          }
           // starts things 0.35 s late, but lets go of a direction as soon as it's no longer wanted (people stop well)
           // a person reacts with one press, not a press every other step: a run of 'tap' asks becomes one press
           // (and another after 0.6 s if the computer's plan still asks for it)

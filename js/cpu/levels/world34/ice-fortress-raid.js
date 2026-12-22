@@ -14,11 +14,14 @@
   const tap = (out = {}) => { out.act = 'tap'; return out; }, face = (p, d) => (p.face === d ? {} : { [d > 0 ? 'right' : 'left']: true }), hold = out => { out.act = 'hold'; return out; };
   const press = p => !CPU.last[p.id].jump;
   // from where it stands up onto a platform (centre x, top y): along to the edge, a jump, steering over it in the air
-  function hop(p, edge, to, y) {
+  // (reach: how far from the middle of it a jump gets there; a small step is left from where one stands, not from its very edge)
+  function hop(p, edge, to, y, reach = 76) {
     const out = {}; if (!p.grounded) { cpuSteer(out, p, to, 6); out.jump = p.vy < 0 && cpuFeet(p) > y - 34; return out; }
-    const d = Math.sign(to - edge); if (Math.abs(to - cpuCx(p)) < 76 && cpuFeet(p) > y + 8) { out[to > cpuCx(p) ? 'right' : 'left'] = Math.abs(to - cpuCx(p)) > 8; out.jump = press(p); return out; }
+    const d = Math.sign(to - edge); if (Math.abs(to - cpuCx(p)) < reach && cpuFeet(p) > y + 8) { out[to > cpuCx(p) ? 'right' : 'left'] = Math.abs(to - cpuCx(p)) > 8; out.jump = press(p); return out; }
     out[d > 0 ? 'right' : 'left'] = true; if ((cpuCx(p) - edge) * d > -9) out.jump = press(p); return out;
   }
+  // on the lift, the catapult and the ram: whoever is on it first goes to the far end and makes room; with both on it anywhere will do
+  const room = (m, k, a, b) => m.x + (m.on[1 - k] ? (k ? b : a) : b), there = (m, cx, to) => (m.on[0] && m.on[1]) || Math.abs(cx - to) < 11;
   const throwAt = (M, p, k) => { const q = MF().aim(M, p); return q && k.includes(q.k) && M.axeT <= 0 && !M.axes.some(a => a.q && !a.back) ? q : null; };
 
   cpuBrain('icefort', {
@@ -42,13 +45,13 @@
         return go(st, p, 272 - (k ? 0 : 1.6), 14);
       }
       // ----- the hill
-      if (x > 152 && h > 38) { const d = M.deck, to = d.x + (k ? 130 : 56); if (p.onMover === d) { if (Math.abs(cx - to) > 12) { cpuSteer(out, p, to, 8); return out; } if (k === 1 && d.on[0] && M.bashT <= 0) return tap(face(p, 1)); if (cpuFor(st, 'ram', true, dt) > 2.4) cpuSay(p, k ? 'All aboard!' : 'Bash the brake!', 2); return out; } return hop(p, d.x - 14, d.x + 40, d.y); }
+      if (x > 152 && h > 38) { const d = M.deck, to = room(d, k, 56, 136); if (p.onMover === d) { if (k === 1 && d.on[0] && M.bashT <= 0) return tap(face(p, 1)); if (!there(d, cx, to)) { cpuSteer(out, p, to, 8); return out; } if (cpuFor(st, 'ram', true, dt) > 2.4) cpuSay(p, k ? 'All aboard!' : 'Bash the brake!', 2); return out; } return hop(p, d.x - 14, d.x + 40, d.y); }
       // ----- the courtyard
       if (x > 120 && M.part >= 4) {
         const stone = M.blocks.find(b => b.kind === 'stone' && b.hp > 0), s = M.spoon; if (!p.grounded && h > 22.4) { cpuSteer(out, p, (124 + k) * T, 8); return out; }
         if (danger && !(stone && k === 1 && v.on <= 0 && v.horn < 0.7 && Math.abs(cx - 129.4 * T) < 12)) { if (p.onMover === s) { if (k === 1) return hold(out); if (throwAt(M, p, ['tie'])) return tap(); return out; } return underFire(128.4, true); }
         if (stone) { if (k === 1) { if (Math.abs(cx - 129.4 * T) < 10) return M.bashT <= 0 ? tap(face(p, 1)) : {}; cpuSteer(out, p, 129.4 * T, 5); return out; } return go(st, p, Math.min(126.6, N(o) - 1.3), 8); }
-        const to = s.x + (k ? 84 : 36); if (p.onMover === s) { if (Math.abs(cx - to) > 8) { cpuSteer(out, p, to, 6); return out; } if (k === 0 && throwAt(M, p, ['tie'])) { cpuSay(p, 'Hold on to your hat!', 2); return tap(); } if (cpuFor(st, 'sp', true, dt) > 2.2) cpuSay(p, k ? 'Cut the rope!' : 'Hop in!', 2); return out; } return hop(p, s.x - 6, to, s.y);
+        const to = room(s, k, 36, 88); if (p.onMover === s) { if (!there(s, cx, to)) { cpuSteer(out, p, to, 6); return out; } if (k === 0 && throwAt(M, p, ['tie'])) { cpuSay(p, 'Hold on to your hat!', 2); return tap(); } if (cpuFor(st, 'sp', true, dt) > 2.2) cpuSay(p, k ? 'Cut the rope!' : 'Hop in!', 2); return out; } return hop(p, s.x - 6, to, s.y);
       }
       // ----- the ramparts
       if (h > 42.5 || (M.part === 3 && x > 85)) {
@@ -60,25 +63,25 @@
       // ----- the wall
       if (x > 54.4 && M.part >= 2) {
         const S = M.steps, on = S.indexOf(p.onMover), lift = M.lift, drop = X => M.drops.some(d => Math.abs(d.x - X) < 30 && (d.fall || d.t < 0.95)), wantStep = i => { const s = S[i]; if (!s.off || k) return null; const q = throwAt(M, p, ['step']); return q ? tap() : null; };
-        const busy = i => o.alive && Math.abs(cpuCx(o) - S[i].x - 25) < 48 && Math.abs(cpuFeet(o) - S[i].y) < 96;
-        const to = i => { const s = S[i], X = s.x + 25, c = p.onMover, edge = c ? (X > cx ? c.x + c.w - 4 : c.x + 4) : X; if (s.off) { const t = wantStep(i); if (t) return t; if (k && cpuFor(st, 's' + i, true, dt) > 2.2) cpuSay(p, 'Axe, please!', 2); return {}; } if (busy(i) && p.grounded) return {}; if (i > 2 && drop(X) && p.grounded) return {}; return hop(p, edge, X, s.y); };
+        const busy = i => o.alive && Math.abs(cpuCx(o) - S[i].x - 36) < 58 && Math.abs(cpuFeet(o) - S[i].y) < 96;
+        const to = i => { const s = S[i], X = s.x + 36, c = p.onMover, edge = c ? (X > cx ? c.x + c.w - 4 : c.x + 4) : X; if (s.off) { const t = wantStep(i); if (t) return t; if (k && cpuFor(st, 's' + i, true, dt) > 2.2) cpuSay(p, 'Axe, please!', 2); return {}; } if (busy(i) && p.grounded) return {}; if (i > 2 && drop(X) && p.grounded) return {}; return hop(p, edge, X, s.y, c ? 140 : 76); };
         if (h > 29.4 && x > 64 && x < 78) { const X = k ? 71.6 : 68.6; if (!p.grounded) { cpuSteer(out, p, X * T, 8); return out; } if (Math.abs(x - X) > 0.4) { cpuSteer(out, p, X * T, 8); return out; } if (throwAt(M, p, ['nose'])) { cpuSay(p, 'Coochie coo!', 2); return tap(); } if (k && cpuFor(st, 'n', true, dt) > 2.6) cpuSay(p, 'Tickle its nose!', 2); return {}; }
         if (!k && throwAt(M, p, ['step'])) return tap();
         // which way up from here: steps 3 to 5 from the second ledge, 0 to 2 from the snow
         if (h > 20.6) {
           if (on >= 0) st.last = on;
-          if (on >= 3) return on === 5 ? hop(p, S[5].x + 46, 66 * T, L.y(30)) : to(on + 1);
-          if (!p.grounded && st.last >= 3) { const n = Math.min(5, st.last + 1), s = st.last === 5 ? { x: 66 * T - 25, y: L.y(30) } : S[n]; if (cpuFeet(p) > s.y + 60 && p.vy > 0) { st.last = 2; return {}; } return hop(p, 0, s.x + 25, s.y); }
+          if (on >= 3) return on === 5 ? hop(p, S[5].x + 68, 66 * T, L.y(30), 140) : to(on + 1);
+          if (!p.grounded && st.last >= 3) { const n = Math.min(5, st.last + 1), s = st.last === 5 ? { x: 66 * T - 36, y: L.y(30) } : S[n]; if (cpuFeet(p) > s.y + 60 && p.vy > 0) { st.last = 2; return {}; } return hop(p, 0, s.x + 36, s.y); }
           if (p.onMover === lift || x > 66.9) { const d = M.drops[2]; if (d && x > 68.6 && x < 70 && (d.fall || d.t < 0.8)) return {}; if (!p.grounded) { cpuSteer(out, p, 67.5 * T, 6); return out; } st.last = 2; cpuSteer(out, p, 66.7 * T, 6); return out; }
-          if (S[3].off) { const t = wantStep(3); return t || {}; } if (p.grounded && (busy(3) || (o.alive && H_(o) > 20.6 && H_(o) < 25 && o.x < p.x))) { if (x < 66.4) cpuSteer(out, p, 67.6 * T, 6); return out; } if (drop(S[3].x + 25) && p.grounded) return {}; st.last = p.grounded ? 2 : st.last; return hop(p, 66 * T + 6, S[3].x + 25, S[3].y);
+          if (S[3].off) { const t = wantStep(3); return t || {}; } if (p.grounded && (busy(3) || (o.alive && H_(o) > 20.6 && H_(o) < 25 && o.x < p.x))) { if (x < 66.4) cpuSteer(out, p, 67.6 * T, 6); return out; } if (drop(S[3].x + 36) && p.grounded) return {}; st.last = p.grounded ? 2 : st.last; return hop(p, 66 * T + 6, S[3].x + 36, S[3].y);
         }
         if (h > 9.4 && x > 62 && on < 0) {
           const ball = M.balls.find(b => !b.big && b.x > cx - 20 && b.x - cx < 210 && Math.abs(b.y - cpuFeet(p)) < 90); if (ball) { if (k === 1) return hold(face(p, 1)); if (Math.abs(bo.x - p.x) < 90 && bo.alive && Math.abs(bo.y - p.y) < 40) { cpuSteer(out, p, cpuCx(bo) - 22, 6); return out; } out.jump = ball.x - cx < 78 && ball.x > cx ? (p.grounded ? press(p) : true) : false; return out; }
-          const X = lift.x + (k ? 112 : 46); if (p.onMover === lift && Math.abs(cx - X) < 10) { if (throwAt(M, p, ['knot'])) { cpuSay(p, 'Hold tight!', 1.6); return tap(); } if (cpuFor(st, 'li', true, dt) > 2.4) cpuSay(p, k ? 'Cut that rope!' : 'Get on!', 2); return {}; } if (!p.grounded) { cpuSteer(out, p, Math.max(cx, 65 * T), 6); out.jump = p.vy < 0; return out; } cpuSteer(out, p, X, 6); return out;
+          const X = room(lift, k, 46, 116); if (p.onMover === lift && there(lift, cx, X)) { if (throwAt(M, p, ['knot'])) { cpuSay(p, 'Hold tight!', 1.6); return tap(); } if (cpuFor(st, 'li', true, dt) > 2.4) cpuSay(p, k ? 'Cut that rope!' : 'Get on!', 2); return {}; } if (!p.grounded) { cpuSteer(out, p, Math.max(cx, 65 * T), 6); out.jump = p.vy < 0; return out; } cpuSteer(out, p, X, 6); return out;
         }
-        if (on >= 0) { st.last = on; if (on === 2) return hop(p, S[2].x + 46, 64.6 * T, L.y(10)); return to(on + 1); }
-        if (!p.grounded && st.last >= 0 && h > 1) { const s = st.last === 2 ? { x: 64.6 * T - 25, y: L.y(10) } : S[Math.min(2, st.last + 1)]; if (!(cpuFeet(p) > s.y + 60 && p.vy > 0)) return hop(p, 0, s.x + 25, s.y); }
-        st.last = -1; if (h < 2 && Math.abs(x - 59.6) > 1.4 && p.grounded) return go(st, p, 59.4 - (k ? 1 : 0), 8); return to(0);
+        if (on >= 0) { st.last = on; if (on === 2) return hop(p, S[2].x + 68, 64.6 * T, L.y(10), 150); return to(on + 1); }
+        if (!p.grounded && st.last >= 0 && h > 1) { const s = st.last === 2 ? { x: 64.6 * T - 36, y: L.y(10) } : S[Math.min(2, st.last + 1)]; if (!(cpuFeet(p) > s.y + 60 && p.vy > 0)) return hop(p, 0, s.x + 36, s.y); }
+        st.last = -1; if (h < 2 && Math.abs(x - 59.6) > 1.9 && p.grounded) return go(st, p, 59.4 - (k ? 1 : 0), 8); return to(0);
       }
       // ----- the beach
       const f = M.blocks.find(b => b.kind === 'stakes' && b.hp > 0); if (danger && M.part === 1 && x > 13.4) { if (k === 1 && f && x > 24 && v.on <= 0 && v.horn < 0.75) { /* one more */ } else return underFire(f ? Math.min(57, 25.5) : 57); }

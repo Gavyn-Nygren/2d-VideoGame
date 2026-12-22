@@ -89,7 +89,7 @@ MODES.icefort = {
     });
     const block = (kind, x, h, w, hh, hp) => { const b = { kind, x, h, w, hh, hp, max: hp, hit: 0, n: st.blocks.length }; st.blocks.push(b); this.block(b, '%'); return b; };
     block('stakes', 26, 0, 2, 4, 3); block('stone', 130, 21, 2, 2, 3); for (const f of st.foes) if (f.k === 'brute') f.b = block('brute', Math.floor(f.x / T) - 1, f.h, 2, 5, 2);
-    st.steps = IFR.steps.map(([x, h], i) => Movers.add({ kind: 'step', x: x * T - 25, y: IFR.y(h), w: 50, h: 9, i, sh: h, off: true, t: 0 }));
+    st.steps = IFR.steps.map(([x, h], i) => Movers.add({ kind: 'step', x: x * T - 36, y: IFR.y(h), w: 72, h: 9, i, sh: h, off: true, t: 0 }));
     st.lift = Movers.add({ kind: 'lift', x: IFR.lift.x, y: IFR.y(10), w: IFR.lift.w, h: 12 });
     st.spoon = Movers.add({ kind: 'spoon', x: IFR.spoon.x, y: IFR.y(IFR.spoon.h), w: IFR.spoon.w, h: 12 });
     st.deck = Movers.add({ kind: 'ram', x: IFR.x0 + 24, y: IFR.y(42) - 42, w: IFR.ram, h: 14 });
@@ -117,7 +117,7 @@ MODES.icefort = {
   // ---------- Pip's axes
   targets(st) {
     const out = [], pip = G.players[0], h = this.hOf(pip), x = pip.x / T, A = (k, X, Y, r, o) => out.push(Object.assign({ k, x: X, y: Y, r }, o)), L = IFR.lift, both = m => m.on[0] && m.on[1];
-    for (const s of st.steps) if (s.off && s.sh > h - 0.4 && s.sh < h + 5.4) A('step', s.x + 25, s.y - 2, 300, { s, w: (s.sh - h) * 26 });
+    for (const s of st.steps) if (s.off && s.sh > h - 0.4 && s.sh < h + 5.4) A('step', s.x + 36, s.y - 2, 300, { s, w: (s.sh - h) * 26 });
     if (st.lift.y > IFR.y(L.h1) + 1 && !st.liftGo && G.players.every((p, i) => !p.alive || st.lift.on[i] || this.hOf(p) > 20) && (st.lift.on[0] || st.lift.on[1])) A('knot', L.knot[0] * T, IFR.y(L.knot[1]), 330);
     if (!st.face.done && !st.face.tickle && h > 29 && G.players.every(p => p.alive && Math.abs(this.hOf(p) - 30) < 1.2 && p.x > 64 * T && p.x < 76.6 * T)) A('nose', IFR.nose[0] * T, IFR.y(IFR.nose[1]), 330);
     for (const f of st.foes) if (!f.dead && f.k === 'bow' && Math.abs(h - f.h) < 6) A('bow', f.x, f.y - 24, 400, { f });
@@ -348,7 +348,7 @@ Object.assign(MODES.icefort, {
     this.drawFace(st, see, t); Props.draw('mid');
     // the ship's end of things: arrows standing in the snow
     for (const s of st.stuck) if (see(s.x, s.y, 40)) { ctx.globalAlpha = clamp(9 - s.t, 0, 1); this.put(this.sp('stuck', [-8, -30, 8, 8], c => A.stuck(c, 0, 4, 0)), s.x, s.y + 2, -0.36 + s.r + Math.sin(Math.max(0, 0.4 - s.t) * 60) * 0.12); ctx.globalAlpha = 1; }
-    for (const s of st.steps) if (see(s.x, s.y, 80)) this.put(this.sp('step' + (s.off ? 0 : 1), [-46, -26, 62, 46], c => A.step(c, s.off ? 0 : 1)), s.x + 25, s.y, 0, s.i & 1 ? -1 : 1);
+    for (const s of st.steps) if (see(s.x, s.y, 80)) this.put(this.sp('step' + (s.off ? 0 : 1), [-54, -30, 74, 52], c => { c.scale(1.22, 1.1); A.step(c, s.off ? 0 : 1); }), s.x + 36, s.y, 0, s.i & 1 ? -1 : 1);
     this.drawLift(st, see, t); this.drawCat(st, see, t); this.drawGates(st, see, t); this.drawRam(st, see, t);
     for (const b of st.blocks) { if (b.hp <= 0 || b.kind === 'brute') continue; const x = (b.x + b.w / 2) * T + (b.hit > 0 ? Math.sin(b.hit * 90) * 4 : 0), y = IFR.y(b.h); if (!see(x, y, 200)) continue; if (b.kind === 'stakes') this.put(this.sp('stakes', [-56, -140, 56, 14], A.stakes), x, y); else this.put(this.sp('stone', [-44, -76, 44, 8], A.stone), x, y); const n = Math.round((1 - b.hp / b.max) * 7); if (n) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; const R = Brush.rng(b.x + 2); for (let i = 0; i < n; i++) { let X = x + R(-20, 20), Y = y - R(14, b.hh * T - 14); ctx.beginPath(); ctx.moveTo(X, Y); for (let j = 0; j < 4; j++) ctx.lineTo(X += R(-10, 10), Y += R(-12, 12)); ctx.stroke(); } } }
     for (const f of st.foes) { if (f.dead > 2.6 || !see(f.x, f.y, 200)) continue; if (f.k === 'bow') FORT.frostling(f.x, f.y, { dir: f.dir || -1, a: f.a, rot: f.dead ? f.rot : 0, t, eek: !!f.dead }); else FORT.brute(f.x, f.y, { dir: f.dir || -1, a: f.a, sw: f.swing || 0, hit: f.hit, rot: f.dead ? f.rot : 0, t }); }
