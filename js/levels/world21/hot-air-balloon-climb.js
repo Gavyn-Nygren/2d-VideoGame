@@ -202,7 +202,9 @@ MODES.balloon = {
     // heroes stay on the deck
     const v = -st.vy * dt; Movers.to(d, st.x - BL.half, BL.gy - st.alt); if (!free) for (const p of ps) if (p.alive) { p.x = clamp(p.x, d.x + 3, d.x + d.w - p.w - 3); if (p.y + p.h > d.y + 3) { p.y = d.y - p.h; p.vy = 0; } else if (st.phase === 'rip' && !p.onMover) p.y = Math.max(p.y, d.y - 130); }
     st.swv += (-st.sway * 9 - st.swv * 1.8 + (st.lean * 0.5 - st.vx * 0.0011) * 9) * dt; st.sway += st.swv * dt;
-    Cam.lead = st.phase === 'moored' ? null : { x: st.x, y: d.y - (st.phase === 'ground' ? 330 : 360) };
+    // (torn, she drops faster than the camera follows: it looks down ahead of her)
+    const drop = st.phase === 'rip' ? Math.max(0, -st.vy) * 0.4 : 0;
+    Cam.lead = st.phase === 'moored' ? null : { x: st.x, y: d.y - (st.phase === 'ground' ? 330 : 360) + drop * 2 };
   },
   fly(st, dt) {
     const d = st.deck, dock = BL.dock, lim = BL.half + 14;
