@@ -538,7 +538,7 @@
     name: 'Shadow Sneak', recordName: 'Shadow Sneak 2', world: 28, kind: 'team', mode: 'shadowsneak', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['pebble', 'basket'] },
     cam: { zoom: 1.3, min: 0.84, look: 70, pad: [210, 150], y: 0.66, leash: false },
     legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> sneak <kbd>W</kbd> hop <kbd>S</kbd> duck, dive <kbd>F</kbd> pebble (hold: farther)',
+      pip: '<kbd>A</kbd><kbd>D</kbd> sneak <kbd>W</kbd> hop <kbd>S</kbd> duck, dive <kbd>F</kbd> pebble, hold to go far',
       bo: '<kbd>←</kbd><kbd>→</kbd> sneak <kbd>↑</kbd> hop <kbd>↓</kbd> duck, dive <kbd>/</kbd> basket, meow',
       pad: 'stick sneaks, ducks and dives, <span data-glyph="a"></span> hops,',
     },
