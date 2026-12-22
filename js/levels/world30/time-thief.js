@@ -252,7 +252,7 @@ const TTH_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(2
 const TTH_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 30-1 The Time Thief (mode 'timethief', js/levels/world30/time-thief.js + tth-<era>.js) -----
-  { name: 'The Time Thief', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true,
+  { name: 'The Time Thief', recordName: 'The Time Thief 2', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true,
     tip: 'Chase the Time Thief through history! Every era has two jobs, so work together.',
     act: { label: 'go' },
     map: TTH_FLOOR_MAP,

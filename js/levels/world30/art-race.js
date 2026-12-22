@@ -192,6 +192,8 @@ const TTHRC = (() => {
     blitSprite(spr('rcHour', 60, 70, 30, 35, c => { c.beginPath(); c.moveTo(-14, -21); c.lineTo(14, -21); c.quadraticCurveTo(13, -7, 2.6, 0); c.quadraticCurveTo(13, 7, 14, 21); c.lineTo(-14, 21); c.quadraticCurveTo(-13, 7, -2.6, 0); c.quadraticCurveTo(-13, -7, -14, -21); c.closePath(); c.fillStyle = 'rgba(224,248,255,0.9)'; c.fill(); ink(c, 3); c.fillStyle = '#ffb02a'; poly(c, [[-9, -14], [9, -14], [0, -2]]); c.fill(); poly(c, [[-12, 20], [12, 20], [0, 8]]); c.fill(); c.fillRect(-1, -3, 2, 14); for (const y of [-29, 20]) { rrOn(c, -19, y, 38, 9, 4); c.fillStyle = lin(c, 0, y, 0, y + 9, '#fff4b8', '#ffc53d', '#b8781c'); c.fill(); ink(c, 3); } for (const x of [-16, 16]) { c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(x, -20); c.lineTo(x, 20); c.stroke(); c.strokeStyle = '#ffc53d'; c.lineWidth = 2.2; c.stroke(); } }, 2.4), 0, 0); ctx.restore();
     if (t > 2.2) { const k = cl((t - 2.2) / 0.3, 0, 1), big = tthBig(); ctx.save(); ctx.globalAlpha = k; bigText('Race champ: ' + NAMES[ph.champ] + '!', W / 2, big ? 196 : 186, big ? 54 : 48, C.gold, 0.8 + 0.2 * k); ctx.restore(); }
   }
-  return { backdrop, back, desk, crown, hud };
+  // a strip of the same painted ground for other pictures (the menu preview): x is how far it has scrolled
+  const strip = (deco, x, y, k, w) => { for (let i = Math.floor(x / 256); (i * 256 - x) * k < w; i++) ctx.drawImage(groundPic({ name: 'strip-' + deco, deco }, -1e9, 1e9, i), (i * 256 - x) * k, y - 16 * k, 256.5 * k, 64 * k); };
+  return { backdrop, back, desk, crown, hud, strip };
 })();
 const tthRaceBackdrop = st => TTHRC.backdrop(st), tthRaceDrawBack = st => TTHRC.back(st), tthRaceDrawDesk = st => TTHRC.desk(st), tthRaceDrawCrown = st => TTHRC.crown(st), tthRaceHud = st => TTHRC.hud(st);
