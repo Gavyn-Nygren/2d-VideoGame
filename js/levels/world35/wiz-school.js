@@ -783,13 +783,16 @@ function wizGroundY(x, y) {
 }
 // the tick runs in world coords: players (and particles made meanwhile) shift by the camera and back
 function wizInWorld(st, fn) {
-  const ps = G.players, c0 = st.cam;
+  const ps = G.players, c0 = st.cam, x0 = c0.x, y0 = c0.y;
   for (const p of ps) { p.x += c0.x; p.y += c0.y; }
   const n0 = G.particles.length;
   try { fn(); } finally {
     const c = st.cam;   // (fn may move the camera, or start a new phase)
     for (const p of ps) { p.x -= c.x; p.y -= c.y; }
     if (c.x || c.y) for (let i = n0; i < G.particles.length; i++) { G.particles[i].x -= c.x; G.particles[i].y -= c.y; }
+    // the older sparks, snow and dust stay where they are in the class while the picture scrolls (a new class: a jump, leave them)
+    const mx = c.x - x0, my = c.y - y0;
+    if ((mx || my) && Math.abs(mx) < 90 && Math.abs(my) < 90) for (let i = 0; i < n0 && i < G.particles.length; i++) { G.particles[i].x -= mx; G.particles[i].y -= my; }
   }
 }
 // draw in screen coords from inside a world-coords draw hook
