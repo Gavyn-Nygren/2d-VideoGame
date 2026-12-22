@@ -14,7 +14,8 @@
 //                end, and nothing may move on by itself (a team class never clears alone).
 //   --skills     a skill per player for the duel (Pip,Bo), e.g. --skills=easy,hard
 //   --max        simulated seconds before giving up (default 600)        --trace=S  print both players every S s
-//   --at=g3|r1   exam only: start at flood gate 3 (0-7) or Great Hall round 1 (0-2) (MODES.wizschool.test.examAt)
+//   --at=g3|r1   exam only: start at flood gate 3 (0-8; 7 the bridge, 8 the broom) or Great Hall round 1 (0-3; 3 the ten
+//                spells) (MODES.wizschool.test.examAt)
 //   --expr="js"  with --trace: also print this (st = the level state, ph = the class's state) on each trace line
 // One line per run: phase, seed, how it ended, the class's time, oops [pip, bo] + team, gold help, page errors.
 'use strict';
