@@ -332,7 +332,7 @@ function wizPoFall1(st, dt) {
   const cx = wizPoCx(j), o = ph.d.length === 2 && wizPoOpen(ph, F);
   if (o && Math.abs(cx - F.x) < K.half * (ph.gold ? 1.4 : 1)) {
     L.v = Math.min(K.cap, L.v + (L.boost ? K.boost : K.add)); L.n++; L.boost = false; ph.loopWas = L; ph.loop = null; wizPoIn(st, o, L.v); ph.trans.t = 0.05; Sfx.play('wizPoLoop', L.v / 700);
-    const need = K.need[Math.min(2, ph.strikes)]; if (L.v >= need && !L.hot) { L.hot = true; Sfx.play('wizPoReady'); wizPop(st, F.x + 90, F.y - 210, 'Fast enough! Wall door!', '#ffd23f', 20); }
+    const need = K.need[Math.min(2, ph.strikes)]; if (L.v >= need && !L.hot) { L.hot = true; Sfx.play('wizPoReady'); wizPop(st, F.x + 90, F.y - 210, 'Fast enough!', '#ffd23f', 20); }
   } else { // missed the door: flat as a pancake
     ph.loop = null; j.y = F.y - j.h; j.vy = 0; j.vx = 0; j.grounded = true; j.stun = 0.7; j.sx = 1.7; j.sy = 0.4; wizPop(st, cx, F.y - 50, 'Splat!', '#ffffff', 22); Sfx.play('wizPoThud'); FX.dust(cx, F.y, 0, 16); Cam.kick(0, 12); rumble(j.id, 0.7, 0.4, 180);
   }
@@ -357,7 +357,7 @@ function wizPoBelfry(st, dt) {
       if (ph.strikes === 3) { ph.mode = 'done'; ph.doneT = 0; ph.d.forEach(q => wizPoShut(ph, q)); ph.d = []; ph.pigeons.forEach(q => (q.hit = 1)); }
     } else { ph.stuck = { t: 0.35 }; B.v += 0.7; Sfx.play('wizPoDink'); wizPop(st, bx - 60, by - 130, 'Dink. Fall faster!', '#ffffff', 18); }
   }
-  if (ph.stuck) { ph.stuck.t -= dt; j.x = bx - WIZPO_BELL.r * 0.86 - j.w / 2; j.y = by - 4; j.vx = j.vy = 0; if (ph.stuck.t <= 0) { ph.stuck = null; j.vx = -120; j.vy = -120; j.grounded = false; ph.fling = true; j.stun = 0.2; } }
+  if (ph.stuck) { ph.stuck.t -= dt; const ca = Math.cos(B.a), sa = Math.sin(B.a), ox = -WIZPO_BELL.r * 0.86; j.x = bx + ox * ca - 146 * sa - j.w / 2; j.y = by - 150 + ox * sa + 146 * ca; j.vx = j.vy = 0; if (ph.stuck.t <= 0) { ph.stuck = null; j.vx = -120; j.vy = -120; j.grounded = false; ph.fling = true; j.stun = 0.2; } }
 }
 
 /* --- the tick --- */
@@ -366,7 +366,9 @@ function wizPoStep(st, dt) {
   if (st.idle) { wizPoCoast(st, dt); return; }
   wizPoTime(st, dt);
   if (ph.mode === 'leave') { wizPoLeaving(st, dt); wizPoCam(st, dt); return; }
-  if (ph.mode === 'done') { ph.doneT += dt; wizPoBelfry(st, dt); if (!ph.stuck) wizBody(j, dt, ph.solids, { still: true }); wizPoFly(st, dt); if (ph.doneT > 1.1 && !ph.told) { ph.told = true; wizPhaseDone(st, { say: 'Midnight! The clock is ticking again. Door is yours!' }); } wizPoCam(st, dt); return; }
+  if (ph.mode === 'done') { // midnight: two more strokes, fireworks, the whole school on brooms at the arches
+    const n0 = Math.floor(ph.doneT / 1.05); ph.doneT += dt; const n = Math.floor(ph.doneT / 1.05); if (n > n0 && n < 3) { const B = ph.bell; B.ring = 1; B.v = (B.v < 0 ? -1 : 1) * 5.2; Sfx.play('wizPoDong', 3); Cam.punch(0.04); rumble(0, 0.6, 0.5, 220); rumble(1, 0.6, 0.5, 220); }
+    wizPoBelfry(st, dt); if (!ph.stuck) wizBody(j, dt, ph.solids, { still: true }); wizPoFly(st, dt); if (ph.doneT > 2.7 && !ph.told) { ph.told = true; wizPhaseDone(st, { say: 'Midnight! The clock is ticking again. Door is yours!' }); } wizPoCam(st, dt); return; }
   if (ph.place === 1) for (const s of ph.plats) if (s.g != null) wizPoGondola(ph, s, dt);
   for (const f of ph.frames) if (f.g != null) wizPoMove(ph, f); for (const c of ph.chimes) if (c.g != null && !c.got) wizPoMove(ph, c);
   ph.landT = (ph.landT || 0) - dt; if (ph.landT <= 0 || !ph.land) { ph.landT = 0.07; ph.land = wizPoLand(ph); }
@@ -420,9 +422,9 @@ function wizPoCam(st, dt) {
   ph.camX += (x - ph.camX) * k; ph.camY += (y - ph.camY) * k;
   if (!g && !bel) { const m = h / 2 - 60; ph.camY = clamp(ph.camY, wizPoCy(j) - 270 - m, wizPoCy(j) - 270 + m); }
   st.cam.x = Math.round(ph.camX); st.cam.y = Math.round(ph.camY);
-  if (Cam.on) Cam.shot = { x: 480 - w / 2, y: 270 - h / 2, w, h, t: 0.3, min: 0.7 };
+  if (Cam.on) Cam.shot = { x: 480 - w / 2, y: 270 - h / 2, w, h, t: 0.3, min: 0.7, wide: true };
   ph.view = { x: st.cam.x + 480 - w / 2, y: st.cam.y + 270 - h / 2, w, h };
-  const c = st.hm, q = Math.min(1, (dt || 0) * 3); c.x += (ph.view.x + w - 66 - c.x) * (dt > 1 ? 1 : q); c.y += (ph.view.y + (bel ? 300 : 178) + Math.sin(ph.t) * 6 - c.y) * (dt > 1 ? 1 : q); c.face = -1;
+  const c = st.hm, q = Math.min(1, (dt || 0) * 3); c.x += (ph.view.x + w - 66 - c.x) * (dt > 1 ? 1 : q); c.y += (ph.view.y + (bel ? 300 : ph.place === 2 ? h - 116 : 178) + Math.sin(ph.t) * 6 - c.y) * (dt > 1 ? 1 : q); c.face = -1;
   if (c.pose === 'talk' && !st.say) c.pose = 'idle';
 }
 function wizPoCoast(st, dt) {

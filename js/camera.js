@@ -22,7 +22,8 @@
      Cam.punch(k)                    a quick push in (0.04 light .. 0.12 heavy)
      Cam.kick(x, y)                  a jolt that way in px (a landing, a cannon)
      Cam.shot = { x, y, w, h, t, min }  a director's camera, set every step: this box, for t more seconds (min: how far out it
-                                     may go, default zoom 0.5)
+                                     may go, default zoom 0.5). wide: true lets it pull back past the map's edges, for a level
+                                     that paints its world well beyond them (35-1's clock tower)
      Cam.roll = 0.2                  the whole picture leans, in radians (a ship heeling over). HUD.prompt's `at` spots don't lean
    For drawing:
      Cam.on, Cam.x, Cam.y, Cam.z     the picture's top-left corner in the level, and the zoom (0, 0, 1 with no camera)
@@ -42,7 +43,7 @@ const Cam = {
     const L = G.level, d = L.def;
     this.on = !!d.cam; this.cfg = Object.assign({}, CAM_BASE, typeof d.cam === 'object' ? d.cam : null);
     this._art = this.cfg.zoom; this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
-    this.lead = null; this.auto = 0; this.shot = null; this.box = null; this.roll = 0; G.camX = 0;
+    this.lead = null; this.auto = 0; this.shot = null; this.wide = false; this.box = null; this.roll = 0; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
     const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place();
@@ -55,7 +56,7 @@ const Cam = {
   // where the picture would like to be: its middle and zoom
   want() {
     const f = this.cfg, W0 = this.mapW(), H0 = this.mapH();
-    if (this.shot) { const s = this.shot; return { cx: s.x + s.w / 2, cy: s.y + s.h / 2, z: clamp(Math.min(W / s.w, H / s.h), Math.max(s.min || 0.5, W / W0, H / H0), 1.8) }; }
+    if (this.shot) { const s = this.shot; return { cx: s.x + s.w / 2, cy: s.y + s.h / 2, z: clamp(Math.min(W / s.w, H / s.h), s.wide ? s.min || 0.5 : Math.max(s.min || 0.5, W / W0, H / H0), 1.8) }; }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
     for (const p of G.players) {
       if (!p.alive && !(p.respawnT > 0 && p.respawnT < 0.45)) continue;   // (just before someone comes back, make room for them)
@@ -79,6 +80,7 @@ const Cam = {
       if (p.grounded || y > was) this.foot[p.id] = y; else if (y < was - 100) this.foot[p.id] = y + 100;
     }
     if (this.shot && (this.shot.t -= dt) <= 0) this.shot = null;
+    if (this.shot) this.wide = !!this.shot.wide; else if (this._z >= 0.995) this.wide = false;
     const t = this.want();
     this._z += (t.z - this._z) * Math.min(1, dt * (t.z < this._z ? 4.2 : 1.7));
     if (this.auto) this.cx += this.auto * dt; else this.cx += (t.cx - this.cx) * Math.min(1, dt * 5);
@@ -99,7 +101,7 @@ const Cam = {
   },
   // the picture's corner from its middle and zoom, kept inside the map (or the locked box)
   place() {
-    const B = this.box || { x: 0, y: 0, w: this.mapW(), h: this.mapH() };
+    const M = this.wide ? 600 : 0, B = this.box || { x: -M, y: -M, w: this.mapW() + M * 2, h: this.mapH() + M * 2 };
     this.z = Math.max(this._z * (1 + this._p), W / B.w, H / B.h);
     const vw = W / this.z, vh = H / this.z;
     // (the middle itself is kept inside too, so it leaves an edge the moment the heroes turn back)
