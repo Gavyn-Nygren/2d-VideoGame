@@ -884,7 +884,7 @@ const HEROCITY = (() => {
     const left = 14 + K.pillW() + 10, right = rightX - 10;
     ctx.font = CK.body(fs);
     let w = ctx.measureText(str).width + 30, cx = W / 2 + 40, y = 10;
-    if (isVersus()) { cx = W / 2; y = big ? 92 : 66; while (w > 420 * (big ? 1.4 : 1) && fs > 12) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; } } // (under the score and the clock)
+    if (isVersus()) { cx = W / 2; y = big ? 122 : 88; while (w > 420 * (big ? 1.4 : 1) && fs > 12) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; } } // (under the score and the clock)
     else if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
     else {
       cx = W / 2; y = G.level.def.rooms ? (big ? 104 : 86) : (big ? 56 : 48);
