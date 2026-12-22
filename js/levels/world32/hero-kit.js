@@ -3,8 +3,9 @@
 
 /* The only global here is HEROCITY. Pip and Bo are superheroes for a day in a big city: in every level each of them has
    a different power, and the two powers only work together (a speedster pulls the brakes while a strong hero holds up
-   the falling beams, a stretchy hero becomes a bridge while a strong hero carries a bus over it...). Powers swap between
-   stretches, so both players try both.
+   the falling beams, a stretchy hero becomes a bridge while a strong hero carries a bus over it...). Each player keeps one power
+   for the whole level (Gavyn, Nov 2026: no swaps half way). Every level is a comic page of four panels (comic-book.js, K.book),
+   and its pictures sit in a file of their own (subway-art.js, bridge-art.js, rooftop-art.js, punch-art.js).
    THE LOOK (Nov 2026, Gavyn: "straight out of a comic book"): everything in World 32 is drawn like a printed comic: black
    ink outlines, flat saturated colours (no greys, no soft gradients or glows), colour fades printed as dots, yellow
    caption boxes, white speech balloons, hand-lettered sound words, a white paper gutter and a printed finish. The ink,

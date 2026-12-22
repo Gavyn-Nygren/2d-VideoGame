@@ -6,7 +6,8 @@
 //   node tools/lumen/film.js 1-1 7,20,46,62 /tmp/film
 //
 // --x2 makes pictures twice as sharp (for people to look at). --game takes the pictures from another copy, such as a
-// worktree of main, for a "before" of the same moment. The run stops at the finish: later times show the last picture.
+// worktree of main, for a "before" of the same moment. --do="G.lmode.resetRound(4, { wins: [0, 0] })" runs a line of code
+// first (P = window.__pipbo, G), here to look at a later round. The run stops at the finish: later times show the last picture.
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -34,6 +35,7 @@ const game = path.resolve((flags.find(f => f.startsWith('--game=')) || '').slice
     window.__toastEnd = () => { if (G.clock - said > 2.6) document.getElementById('toast').hidden = true; };
     G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0;
   }, code);
+  const first = (flags.find(f => f.startsWith('--do=')) || '').slice(5); if (first) await page.evaluate(js => { new Function('P', 'G', js)(__pipbo, __pipbo.G); }, first);
   let was = 0;
   for (const s of list.split(',').map(Number)) {
     await page.evaluate(n => {

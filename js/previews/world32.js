@@ -1,297 +1,105 @@
-/* Pip & Bo - Level previews for World 32 Superhero City. Helpers are prefixed pw32. Each level's preview sits between
-   its own BEGIN/END lines. The look matches the levels: a comic-book page (ink outlines, flat bold colours, halftone dot
-   fades, Bangers lettering, jagged bursts, an inked panel border). */
+/* Pip & Bo - Level previews for World 32 Superhero City (new Dec 2026). Each one is a little comic trailer painted with the
+   levels' own art (HEROCITY.subwayArt, bridgeArt, roofArt, punchArt): one shot for every part of the level, with an inked
+   wipe between them. pw32Shot runs the game's painters small: the lens is borrowed for the moment, and the pictures it keeps
+   are kept here at the preview's own size, so the levels' big ones are not painted (or thrown out) for a preview. */
 'use strict';
 
-const pw32TAU = Math.PI * 2, pw32INK = '#14121c';
-const pw32Disp = n => n + 'px "Bangers", "Lilita One", sans-serif';
-// fill the current path with an ink outline under it
-const pw32Ink = (v, fill, lw = 1.6) => { const c = v.ctx; c.lineJoin = 'round'; c.strokeStyle = pw32INK; c.lineWidth = lw * 2; c.stroke(); c.fillStyle = fill; c.fill(); };
-const pw32Box = (v, x, y, w, h, fill, lw = 1.5) => { v.ctx.beginPath(); v.ctx.rect(x, y, w, h); pw32Ink(v, fill, lw); };
-// a halftone fade: dots of `col` that grow from nothing at y0 to touching at y1 (or the other way round when y1 < y0)
-const pw32Dots = (v, x0, x1, y0, y1, col, cell = 6) => {
-  const c = v.ctx; c.fillStyle = col; c.beginPath();
-  const n = Math.abs(y1 - y0) / cell;
-  for (let r = 0; r <= n; r++) {
-    const y = y0 + Math.sign(y1 - y0) * r * cell, rad = cell * 0.72 * (r / Math.max(1, n));
-    if (rad < 0.3) continue;
-    for (let x = x0 + (r % 2) * cell / 2; x <= x1; x += cell) { c.moveTo(x + rad, y); c.arc(x, y, rad, 0, pw32TAU); }
-  }
-  c.fill();
+const pw32Pics = new Map();
+let pw32Res = 1;
+const pw32Get = function (key, box, paint) {
+  const k = key + '|' + pw32Res.toFixed(2); let q = pw32Pics.get(k); if (q) { pw32Pics.delete(k); pw32Pics.set(k, q); return q; }
+  const r = pw32Res, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * r)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * r));
+  const c = cv.getContext('2d'); c.scale(r, r); c.translate(-box[0], -box[1]); c.lineJoin = 'round'; paint(c);
+  q = { cv, n: 0 }; pw32Pics.set(k, q); if (pw32Pics.size > 240) pw32Pics.delete(pw32Pics.keys().next().value); return q;
 };
-// the night (or dusk) sky in flat bands with dot fades, stars, an inked moon and an inked colourful skyline
-const pw32Sky = (v, t, o = {}) => {
-  const c = v.ctx, dusk = o.dusk;
-  const bands = dusk ? [['#1d2a7a', 0], ['#e8307a', 46], ['#ff7a2a', 92], ['#fff3a0', 132]] : [['#0f1650', 0], ['#2647b8', 44], ['#ff4f9a', 92], ['#ffb03a', 136]];
-  for (const [col, y] of bands) { c.fillStyle = col; c.fillRect(0, y, v.W, v.H - y); if (y) pw32Dots(v, 0, v.W, y, y - 22, col, 6); }
-  for (let i = 0; i < (dusk ? 6 : 16); i++) { const x = v.rand(i) * v.W, y = 6 + v.rand(i + 40) * 40, s = 1.2 + v.rand(i + 80) * 1.8 * (0.7 + 0.3 * Math.sin(t * 2 + i)); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.35, y); c.lineTo(x, y + s); c.lineTo(x - s * 0.35, y); c.closePath(); c.fill(); c.beginPath(); c.moveTo(x - s, y); c.lineTo(x, y + s * 0.35); c.lineTo(x + s, y); c.lineTo(x, y - s * 0.35); c.closePath(); c.fill(); }
-  const mx = o.moonX || 270;
-  if (dusk) { v.circle(mx, 128, 30); pw32Ink(v, '#fff3a0', 1.4); }
-  else {
-    v.circle(mx, 32, 17); pw32Ink(v, '#fff6b8', 1.3);
-    for (const [dx, dy, r] of [[-6, -4, 3.5], [5, 5, 2.6], [6, -7, 1.8]]) { v.circle(mx + dx, 32 + dy, r); c.fillStyle = '#f0d27a'; c.fill(); c.strokeStyle = pw32INK; c.lineWidth = 1; c.stroke(); }
-  }
-  // two rows of inked towers with yellow windows
-  const far = dusk ? ['#ffc24a', '#ff9a5a', '#e8307a'] : ['#7aa4ff', '#ff8ac8', '#8a7aff'];
-  const near = dusk ? ['#8e1f4a', '#1f3f9a', '#a8401a', '#0e7a72'] : ['#a01f6a', '#0e7f8a', '#c84a1e', '#3a3fb8', '#1a5fc0'];
-  for (const [base, pal, k0, sc] of [[o.base1 || 150, far, 0, 0.3], [o.base2 || 170, near, 30, 0.6]]) {
-    for (let i = 0; i < 12; i++) {
-      const w = 24 + v.rand(i + k0) * 22, x = ((i * 34 + v.rand(i + k0 + 5) * 12 - (o.scroll || 0) * sc) % (v.W + 60) + v.W + 60) % (v.W + 60) - 40;
-      const h = 50 + v.rand(i + k0 + 9) * 70, col = pal[(i + k0) % pal.length];
-      pw32Box(v, x, base - h, w, h + 60, col, 1.2);
-      c.fillStyle = '#ffe14a';
-      for (let wy = base - h + 6; wy < base; wy += 9) for (let wx = x + 4; wx < x + w - 5; wx += 7) if (v.rand(wx * 3 + wy) > 0.55) c.fillRect(wx, wy, 3.5, 4.5);
-    }
-  }
+// one shot: fn draws in the game's 960 x 540 with the lens at x, y, zoomed in z times
+const pw32Shot = (v, z, x, y, fn) => v.game(() => {
+  const L = Lens, keep = {}, get = L._get; for (const k of ['z', 'x', 'y', '_p', 'kx', 'ky', '_was', '_v', '_did']) keep[k] = L[k];
+  Object.assign(L, { z, x, y, _p: 0, kx: 0, ky: 0, _v: null, _get: pw32Get, _did: G.clock });
+  const m = ctx.getTransform(); pw32Res = Math.max(0.5, Math.round(Math.hypot(m.a, m.b) * v.W / W * z * 4.6) / 4);
+  ctx.save(); ctx.scale(v.W / W, v.W / W); Lens.apply(); try { fn(HEROCITY, HEROCITY.INK); } finally { ctx.restore(); Object.assign(L, keep); L._get = get; }
+});
+// the trailer: shots of `dur` seconds, a slanted inked wipe into the next one, the panel's border on top
+const pw32Trailer = (v, t, dur, shots) => {
+  const c = v.ctx, n = shots.length, k = Math.floor(t / dur) % n, u = t % dur, wipe = v.seg(u, dur - 0.22, dur), one = (i, s) => { c.save(); shots[i % n](s); c.restore(); };
+  one(k, u);
+  if (wipe > 0) { const x = v.W + 40 - (v.W + 90) * wipe; c.save(); c.beginPath(); c.moveTo(x, -4); c.lineTo(v.W + 9, -4); c.lineTo(v.W + 9, v.H + 4); c.lineTo(x - 40, v.H + 4); c.closePath(); c.clip(); one(k + 1, 0); c.restore(); v.line(x, -4, x - 40, v.H + 4, '#14121c', 9); v.line(x, -4, x - 40, v.H + 4, '#fffdf4', 4); }
+  c.strokeStyle = '#fffdf4'; c.lineWidth = 7; c.strokeRect(0, 0, v.W, v.H); c.strokeStyle = '#14121c'; c.lineWidth = 2.6; c.strokeRect(4, 4, v.W - 8, v.H - 8);
 };
-const pw32Cape = (v, id, x, y, s, face, t, fly) => {
-  const c = v.ctx, col = id === 0 ? '#e8222e' : '#ffd23a', back = -face, f = v.clamp(fly || 0, 0, 1), sh = y - 18 * s;
-  const tipX = x + back * (5 + f * 18) * s, tipY = sh + 18 * s - f * 10 * s, w = Math.sin(t * (8 + f * 10) + id) * (1.5 + f * 2) * s;
-  c.beginPath(); c.moveTo(x - 7 * s, sh); c.lineTo(x + 7 * s, sh);
-  c.quadraticCurveTo(tipX + back * 6 * s, (sh + tipY) / 2 + w, tipX + back * 8 * s, tipY + 3 * s); c.lineTo(tipX - back * 3 * s, tipY + 5 * s + w);
-  c.quadraticCurveTo(x - back * 3 * s, sh + 10 * s, x - 7 * s, sh); c.closePath(); pw32Ink(v, col, 0.8);
-};
-// a hero in costume: inked cape and body, a star on the chest. o: as v.hero, plus fly (how hard the cape flies)
-const pw32Hero = (v, id, x, y, o = {}) => {
-  const s = o.s || 0.6, face = o.face == null ? (id === 0 ? 1 : -1) : o.face, c = v.ctx;
-  if (o.alpha != null) { c.save(); c.globalAlpha *= o.alpha; }
-  pw32Cape(v, id, x, y, s, face, v.t, o.fly);
-  const d0 = v.c.pipDark, d1 = v.c.boDark;
-  v.c.pipDark = v.c.boDark = pw32INK; // inked outline, like the level
-  try { v.hero(id, x, y, Object.assign({ s, face }, o, { alpha: undefined })); } finally { v.c.pipDark = d0; v.c.boDark = d1; }
-  if (!o.rot) { v.star(x + face * 1.5 * s, y - 6 * s, 3.6 * s, id === 0 ? '#ffe14a' : '#ffffff'); c.strokeStyle = pw32INK; c.lineWidth = 0.8; c.stroke(); }
-  if (o.alpha != null) c.restore();
-};
-// a jagged comic burst with a red Bangers word
-const pw32Comic = (v, x, y, str, s, col = '#ffe14a') => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.scale(s, s);
-  const star = () => { c.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * pw32TAU, r = i % 2 ? 11 + v.rand(i) * 3 : 19 + v.rand(i + 9) * 4; c.lineTo(Math.cos(a) * r * 1.45, Math.sin(a) * r); } c.closePath(); };
-  c.translate(2, 2); star(); c.fillStyle = pw32INK; c.fill(); c.translate(-2, -2);
-  star(); pw32Ink(v, col, 1.3);
-  c.restore();
-  pw32Word(v, str, x, y + 1, 13 * s, '#ff2e3e', -0.08);
-};
-// a lettered word: Bangers in capitals with an ink outline (and a little tilt)
-const pw32Word = (v, str, x, y, size, col = '#ffffff', rot = -0.05) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.rotate(rot);
-  c.font = pw32Disp(size); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  c.strokeStyle = pw32INK; c.lineWidth = Math.max(3, size * 0.3); c.strokeText(str.toUpperCase(), 0, 0);
-  c.fillStyle = col; c.fillText(str.toUpperCase(), 0, 0);
-  c.restore();
-};
-// the panel border over the whole preview
-const pw32Frame = v => { const c = v.ctx; c.strokeStyle = pw32INK; c.lineWidth = 4; c.strokeRect(2, 2, v.W - 4, v.H - 4); };
+const pw32Hop = (u, a, len, h) => { const q = (u - a) / len; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * h : 0; };
+const pw32Shadow = (x, y) => { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 18, 5, 0, 0, 7); ctx.fill(); };
 
 // ----- BEGIN 32-1 Runaway Subway -----
-// A runaway train races through the tunnel. Pip (the speedster) zips to a lever and pulls; a steel girder drops from the
-// roof and Bo (the strong hero) catches it overhead; the lever clunks home, sparks fly from the wheels and it slows.
+// Pip races along the walkway to a brake lever, Bo catches what falls on the roof: the tunnel, under the river, the high line,
+// the harbour.
 {
+  const RF = 228, GY = 412, shot = (v, k) => u => pw32Shot(v, 1.2, 500, 268, K => {
+    const A = K.subwayArt, t = v.t, wx = 3000 + k * 900 + u * 430, st = { k, n: 9, levers: Array(9).fill({ done: false }), joy: 0, state: 'run', cam: { x: 0 }, dist: wx, v: 430, lift: 1, run: [{ x: 440, y: 228 }, { x: 440, y: 228 }], slice: 0 }, lx = 640, px = v.lerp(250, lx - 26, v.ease.out(v.seg(u, 0, 0.85))), at = v.seg(u, 0.85, 1.6), fall = v.seg(u, 0.25, 0.62), bx = 440, hop = pw32Hop(u, 0.18, 0.42, 70);
+    A.back(st, k, wx, t, {}); A.car(st, k, 60, RF, GY - 20, 420, false, t); A.joint(480, RF, GY - 20, 34); A.car(st, k + 1, 514, RF, GY - 20, 420, false, t); A.lever(lx, GY - 22, at, at < 1, at >= 1, 0, t);
+    const by = v.lerp(40, RF - 26 * 1.45 - 10, fall * fall); K.big(1, bx, RF, 1.45, { face: 1, sy: fall >= 1 ? 0.92 : 1, kit: 'strong', arms: fall >= 1 ? 'up' : 'ready', hands: true, capeV: 0.8 }); A.load(k, bx, by + (fall >= 1 ? Math.sin(t * 22) * 1.4 : 0), Math.sin(t * 9) * 0.04);
+    A.ground(st, k, wx, GY, null); const jx = 360 + (1 - v.seg(u, 0, 0.85)) * 60; A.junk(k, 1, jx - u * 90, GY, 46, 34, t);
+    if (at <= 0) K.speedLines(px - 8, GY - 4 - hop, 1, t, { n: 6, len: 110 }); pw32Shadow(px, GY); K.big(0, px, GY - hop, 1.45, { face: 1, rot: at > 0 ? -0.22 * Math.min(1, at * 4) : 0.14, kit: 'speed', capeV: 1 });
+    if (fall >= 1 && u < 1.05) K.comic(bx + 118, by - 6, 'CLANG!', 0.72, -0.1); if (at >= 1) K.word('Screeeech!', lx + 10, GY - 116, 44, '#ffffff', { rot: -0.06, lw: 9, shadow: 4 });
+  });
   definePreview('Runaway Subway', {
-    blurb: 'Stop the runaway train! The speedster pulls the brakes, the strong hero catches falling girders.',
-    loop: 6, still: 3.2,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, floor = 140, roof = 46;
-      const slow = v.seg(t, 4.2, 5.6), speed = 1 - slow * 0.7;
-      // the tunnel wall: orange brick with inked courses, yellow lamps streaming past
-      c.fillStyle = '#e0682e'; c.fillRect(0, 0, v.W, v.H);
-      c.strokeStyle = pw32INK; c.lineWidth = 1.2; c.beginPath();
-      const off = (t * 420 * speed) % 24;
-      for (let y = 4; y < 36; y += 8) for (let x = -off + (y % 16 ? 12 : 0); x < v.W; x += 24) { c.moveTo(x, y); c.lineTo(x + 18, y); }
-      c.stroke();
-      pw32Dots(v, 0, v.W, 36, 22, '#8e2a14', 5);
-      for (let k = 0; k < 6; k++) { const x = ((k * 70 - t * 420 * speed) % 420 + 420) % 420 - 50; v.circle(x, 20, 4.5); pw32Ink(v, '#ffe14a', 1.2); }
-      // the car: blue body, cream skirt, yellow windows, all inked
-      v.rr(6, roof - 8, v.W - 12, floor - roof + 26, 8); pw32Ink(v, '#2f6fe8', 1.6);
-      pw32Box(v, 6, floor, v.W - 12, 8, '#ffe9a0', 1.2);
-      for (let x = 26; x < v.W - 30; x += 58) { v.rr(x, roof + 6, 40, 26, 4); pw32Ink(v, '#ffe14a', 1.3); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x + 4, roof + 18); c.lineTo(x + 14, roof + 8); c.lineTo(x + 19, roof + 8); c.lineTo(x + 4, roof + 23); c.fill(); }
-      c.fillStyle = '#ffe14a'; c.fillRect(6, floor - 14, v.W - 12, 4); c.fillStyle = pw32INK; c.fillRect(6, floor - 10, v.W - 12, 1.5);
-      c.fillStyle = pw32INK; c.fillRect(6, floor + 8, v.W - 12, 10);
-      // wheels (sparks when braking)
-      for (const x of [50, 110, 210, 270]) { v.circle(x, floor + 22, 9); pw32Ink(v, '#3a3fb8', 1.2); v.fillCircle(x, floor + 22, 3, '#ffe14a'); }
-      if (slow > 0 && slow < 1) for (let k = 0; k < 8; k++) { const u = (t * 5 + k * 0.13) % 1; v.fillCircle(270 - u * 40, floor + 28 - Math.sin(u * 3) * 8, 1.6, k % 2 ? '#ffe14a' : '#ffffff'); }
-      // the lever (Pip pulls it 2.0-4.2)
-      const pull = e.inOut(v.seg(t, 2.0, 4.2)), lx = 236;
-      pw32Box(v, lx - 8, floor - 8, 16, 8, '#19a89a', 1.2);
-      c.save(); c.translate(lx, floor - 6); c.rotate(-0.7 + pull * 1.3);
-      v.line(0, 0, 0, -28, pw32INK, 6); v.line(0, 0, 0, -28, '#ffffff', 3);
-      v.circle(0, -28, 5); pw32Ink(v, t > 1.6 && t < 4.2 ? '#ffe14a' : '#e8222e', 1.2); c.restore();
-      // the girder: warning flash, drops 2.4-2.7, held up by Bo until 4.4, then set down
-      const gx = 150, drop = v.seg(t, 2.4, 2.7), held = t >= 2.7 && t < 4.6;
-      if (t > 1.8 && t < 2.4 && Math.sin(t * 30) > 0) pw32Box(v, gx - 34, roof - 4, 68, 4, '#e8222e', 1);
-      const gy = t < 2.4 ? roof : held ? v.lerp(roof, floor - 34, drop) : t >= 4.6 ? v.lerp(floor - 34, floor - 6, v.seg(t, 4.6, 4.9)) : roof;
-      pw32Box(v, gx - 34, gy, 68, 7, '#19a89a', 1.3);
-      c.fillStyle = pw32INK; for (let x = gx - 30; x < gx + 30; x += 10) c.fillRect(x, gy + 2, 5, 3);
-      // Bo stands under the girder, arms up while holding it
-      const boY = floor;
-      pw32Hero(v, 1, gx, boY, { s: 0.65, face: 1, sq: held ? 0.25 : 0, mood: held ? 'grit' : t > 4.6 ? 'joy' : 'happy' });
-      if (held) for (const d of [-1, 1]) { v.line(gx + d * 6, boY - 14, gx + d * 8, gy + 7, pw32INK, 4.5); v.line(gx + d * 6, boY - 14, gx + d * 8, gy + 7, v.c.bo, 2.2); }
-      // Pip zooms from the left to the lever, with ink speed lines (every third one white)
-      const px = v.lerp(30, lx - 18, e.out(v.seg(t, 0.4, 1.6)));
-      if (t > 0.4 && t < 1.6) for (let k = 0; k < 4; k++) v.line(px - 12 - k * 4, floor - 6 - k * 4, px - 30 - k * 8, floor - 6 - k * 4, k === 2 ? '#ffffff' : pw32INK, 1.6);
-      pw32Hero(v, 0, px, floor, { s: 0.65, face: 1, fly: t < 1.6 ? 1 : 0, mood: t > 2 && t < 4.2 ? 'grit' : t > 4.6 ? 'joy' : 'happy' });
-      if (t > 2.6 && t < 3.3) pw32Word(v, 'Clang!', gx, roof - 8, 15, '#ffe14a');
-      if (t > 4.1 && t < 4.8) pw32Comic(v, lx, floor - 52, 'SCREEECH!', 1.1);
-      if (t > 4.9) { pw32Word(v, 'Brakes on!', 160, 30, 17, '#ffe14a'); v.confetti(160, 40, t - 4.9); }
-      pw32Frame(v);
-    },
+    blurb: 'Stop the runaway train! Pip races along and pulls the brakes, Bo catches everything that falls on the roof.',
+    loop: 7.2, still: 4.6, draw(v, t) { v.t = t; pw32Trailer(v, t, 1.8, [0, 1, 2, 3].map(k => shot(v, k))); },
   });
 }
 // ----- END 32-1 Runaway Subway -----
 
 // ----- BEGIN 32-2 Bridge Collapse -----
-// A storm over a broken bridge. Bo (the stretchy hero) stretches across the gap like a rubber bridge; Pip (the strong
-// hero) carries a bus over Bo's back, Bo sags under the weight, then boings back to the other side and they cheer.
+// Pip stretches across the gap and Bo carries a full bus over: noon, sunset, the storm, the morning after.
 {
+  const GY = 400, shot = (v, k) => u => pw32Shot(v, 1.3, 480, 308, K => {
+    const B = K.bridgeArt, t = v.t, cx = 900 + k * 640, st = { k, front: -1e9, edge: 0, cam: { x: cx }, c: { cars: [], segs: [], endX: 1e9 }, clock: t }, a = cx + 370, b = cx + 590, x = v.lerp(cx + 230, cx + 690, v.seg(u, 0, 1.8)), on = x > a - 20 && x < b + 20, grow = v.ease.out(v.seg(u, 0.05, 0.3)), sag = on ? Math.sin(v.clamp((x - a) / (b - a), 0, 1) * Math.PI) * 26 : 6;
+    B.back(st, k, cx, t); ctx.translate(-cx, 0); B.towers(st, cx, t);
+    B.slab(st, { x0: cx - 150, x1: a }, k, 0, 0, t, false, true); B.slab(st, { x0: b, x1: cx + 1110 }, k, 0, 0, t, true, false);
+    const pts = []; for (let i = 0; i <= 20; i++) { const q = i / 20, w = (x - a) / (b - a), s = on ? (q < w ? q / Math.max(0.05, w) : (1 - q) / Math.max(0.05, 1 - w)) * sag : Math.sin(q * Math.PI) * sag; pts.push([K.lerp(a - 6, K.lerp(a - 6, b + 6, grow), q), GY + 4 + s]); }
+    B.rubber(0, pts, t, { strain: on ? 0.4 : 0 }); const y = GY + (on ? sag - 8 : 0); pw32Shadow(x, y); K.big(1, x, y, 1.5, { face: 1, rot: 0.06, sy: 0.96 + Math.sin(t * 16) * 0.03, kit: 'strong', arms: 'up', hands: true, capeV: 0.7 }); B.bus(k, x, y - 58 + Math.sin(t * 16) * 2, { t, mood: k === 2 ? 'scared' : 'joy', held: true, drop: 0 });
+    if (k === 2) { ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let n = 0; n < 40; n++) { const q = (t * (1.5 + K.hash(n) * 0.8) + K.hash(n + 3)) % 1, rx = cx + 60 + K.hash(n + 7) * 960 - q * 130, ry = 60 + q * 460; ctx.moveTo(rx, ry); ctx.lineTo(rx - 11, ry + 29); } ctx.stroke(); }
+    if (on && u < 0.95) K.word('Creeeak!', (a + b) / 2, GY + 84, 42, '#ffe14a', { rot: 0.05, lw: 9, shadow: 4 });
+  });
   definePreview('Bridge Collapse', {
-    blurb: 'Save the bridge in a storm! The stretchy hero spans the gaps, the strong hero carries the bus across.',
-    loop: 6, still: 2.6,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, deck = 128, a = 120, b = 200;
-      pw32Sky(v, t, { dusk: true, base1: 120, base2: 128 });
-      // a jagged lightning bolt now and then
-      if (v.phase(t, 6) > 0.6 && v.phase(t, 6) < 0.66) { c.beginPath(); c.moveTo(250, 0); c.lineTo(236, 34); c.lineTo(246, 34); c.lineTo(228, 70); c.lineTo(258, 28); c.lineTo(248, 28); c.lineTo(262, 0); c.closePath(); pw32Ink(v, '#fff36a', 1.3); }
-      // rain: slanted white and ink strokes
-      for (let i = 0; i < 30; i++) { const x = (v.rand(i) * v.W + t * 60) % v.W, y = (v.rand(i + 9) * v.H + t * 260) % v.H; v.line(x, y, x - 3, y + 9, i % 3 ? '#ffffff' : pw32INK, 1); }
-      // the river far below, deep blue with white wave crests
-      c.fillStyle = '#1f56c0'; c.fillRect(0, 150, v.W, 30); pw32Dots(v, 0, v.W, 180, 158, '#123a8e', 5);
-      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k < 8; k++) { const x = (k * 46 + t * 20) % (v.W + 20) - 10; c.moveTo(x, 160 + (k % 2) * 8); c.quadraticCurveTo(x + 5, 156 + (k % 2) * 8, x + 10, 160 + (k % 2) * 8); } c.stroke();
-      // red cables and the teal deck with a gap
-      for (const [x1, y1, x2, y2] of [[0, 60, a, deck - 4], [b, deck - 4, v.W, 60]]) { v.line(x1, y1, x2, y2, pw32INK, 4.5); v.line(x1, y1, x2, y2, '#e8222e', 2.2); }
-      for (const [x0, x1] of [[0, a], [b, v.W]]) {
-        pw32Box(v, x0, deck, x1 - x0, 10, '#ffe9a0', 1.3);
-        pw32Box(v, x0, deck + 10, x1 - x0, 12, '#19a89a', 1.3);
-        c.strokeStyle = pw32INK; c.lineWidth = 1.2; c.beginPath(); for (let x = x0; x < x1; x += 12) { c.moveTo(x, deck + 10); c.lineTo(x + 6, deck + 22); c.lineTo(x + 12, deck + 10); } c.stroke();
-      }
-      // Bo stretches across (0.6-1.2), holds while Pip crosses (1.6-3.8), boings back (4.0-4.4)
-      const st = e.out(v.seg(t, 0.6, 1.2)), back = e.inOut(v.seg(t, 4.0, 4.4)), span = st * (1 - back);
-      const busX = t < 1.6 ? 70 : t < 3.8 ? v.lerp(70, 250, e.inOut(v.seg(t, 1.6, 3.8))) : 250;
-      const on = busX > a - 10 && busX < b + 10, sag = on ? Math.sin(v.clamp((busX - a) / (b - a), 0, 1) * Math.PI) * 9 : 2;
-      if (span > 0.02) {
-        const x1 = v.lerp(a, b, span);
-        c.lineCap = 'round';
-        c.beginPath(); c.moveTo(a - 4, deck + 2); c.quadraticCurveTo((a + x1) / 2, deck + 2 + sag * 2 * span, x1, deck + 2);
-        c.strokeStyle = pw32INK; c.lineWidth = 12; c.stroke(); c.strokeStyle = v.c.bo; c.lineWidth = 8; c.stroke();
-        c.setLineDash([4, 7]); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
-        v.circle(x1, deck + 2, 6); pw32Ink(v, v.c.bo, 1.2);
-        pw32Hero(v, 1, a - 6, deck + 8, { s: 0.55, face: 1, rot: -1.2, mood: on ? 'grit' : 'happy', shadow: false });
-      } else {
-        const bx = back > 0 ? v.lerp(a - 6, b + 20, back) : a - 14;
-        pw32Hero(v, 1, bx, deck + (back > 0 && back < 1 ? v.hop(back, 30) : 0), { s: 0.6, face: 1, mood: t > 4.4 ? 'joy' : 'happy' });
-      }
-      // the yellow bus over Pip's head
-      const px = busX, py = deck + (on ? sag * 0.9 : 0);
-      pw32Hero(v, 0, px, py, { s: 0.6, face: 1, sq: 0.15, mood: 'grit' });
-      for (const d of [-1, 1]) { v.line(px + d * 5, py - 11, px + d * 8, py - 24, pw32INK, 4); v.line(px + d * 5, py - 11, px + d * 8, py - 24, v.c.pip, 2); }
-      v.rr(px - 30, py - 46, 60, 22, 4); pw32Ink(v, '#ffe14a', 1.4);
-      for (let x = px - 26; x < px + 22; x += 12) pw32Box(v, x, py - 42, 9, 7, '#7af0ff', 0.8);
-      for (const d of [-18, 18]) { v.circle(px + d, py - 23, 4); pw32Ink(v, '#3a3fb8', 1); }
-      if (t > 1.0 && t < 1.7) pw32Word(v, 'Stretch!', 160, deck - 30, 15, '#7af0ff');
-      if (t > 4.0 && t < 4.5) pw32Comic(v, 200, deck - 40, 'BOING!', 1);
-      if (t > 4.6) { pw32Word(v, 'Across!', 230, 40, 17, '#ffe14a'); v.confetti(230, 50, t - 4.6); }
-      pw32Frame(v);
-    },
+    blurb: 'The bridge is falling down! Pip stretches across the gaps, Bo carries whole buses full of people over.',
+    loop: 7.2, still: 0.95, draw(v, t) { v.t = t; pw32Trailer(v, t, 1.8, [0, 1, 2, 3].map(k => shot(v, k))); },
   });
 }
 // ----- END 32-2 Bridge Collapse -----
 
 // ----- BEGIN 32-3 Rooftop Chase -----
-// Moonlit rooftops and a jewel thief running away. Pip shoots a web line to a hook over the gap, Bo holds on, and they
-// swing across together ("Thwip!"), then Bo turns them both see-through to sneak under a guard drone's beam.
+// After the Magpie: a swing by moonlight, past a guard drone in the neon, over the rolling pipes, and up to the airship.
 {
+  const roofs = (K, k, list, cx, t) => { const st = { k, c: { b: list, props: [], fans: [], piles: [] } }; K.roofArt.back(st, k, cx, t); ctx.translate(-cx, 0); for (const b of list) K.roofArt.house(b, k); K.roofArt.stuff(st, cx, t); return st; };
+  const run = (K, id, x, y, kit, o = {}) => { if (!o.air) pw32Shadow(x, y); K.big(id, x, y - (o.up || 0), 1.45, Object.assign({ face: 1, rot: 0.1, kit, capeV: 1 }, o)); };
+  const SHOTS = v => [
+    u => pw32Shot(v, 1.2, 480, 262, K => { const R = K.roofArt, t = v.t, cx = 700, st = roofs(K, 0, [{ x0: cx - 200, x1: cx + 330, top: 380, seed: 3 }, { x0: cx + 650, x1: cx + 1200, top: 370, seed: 4 }], cx, t), th = v.lerp(-0.86, 0.86, v.ease.inOut(v.seg(u, 0, 1.6))), g = { ax: cx + 490, ay: 128, a: cx + 330, b: cx + 650 }, x = g.ax + Math.sin(th) * 206, y = g.ay + Math.cos(th) * 206; R.hook(st, g, t, true); R.bird(cx + 720 + u * 40, 364, 1.5, 1, 1, t, {}); R.web(g.ax, g.ay, x, y - 26, t, 0); run(K, 1, x - 4, y + 48, 'ghost', { air: true, rot: -th * 0.8 }); run(K, 0, x, y + 8, 'web', { air: true, rot: -th * 0.8, arms: 'up', hands: true }); if (u > 0.55 && u < 1.2) K.word('Whoosh!', g.ax, 448, 50, '#ffffff', { rot: -0.05, lw: 10, shadow: 4 }); }),
+    u => pw32Shot(v, 1.2, 480, 262, K => { const R = K.roofArt, t = v.t, cx = 1500, x = cx + v.lerp(240, 640, v.seg(u, 0, 1.8)); roofs(K, 1, [{ x0: cx - 200, x1: cx + 1200, top: 380, seed: 5 }], cx, t); ctx.beginPath(); ctx.ellipse(x - 14, 352, 52, 40, 0, 0, 7); ctx.setLineDash([9, 7]); ctx.strokeStyle = K.INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d6f4ff'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); for (const [id, dx, kit] of [[1, 0, 'ghost'], [0, -30, 'web']]) K.big(id, x + dx, 374, 1.45, { face: 1, kit, alpha: 0.4, vanish: true, capeV: 0.6 }); R.drone({ x: cx + 500, y: 130, ph: 0, dir: 1, alarm: 0 }, Math.sin(u * 2 - 1.6) * 0.32, 0.22, t, false); K.word('Shhh...', x - 10, 268, 40, '#bff6ff', { rot: -0.05, lw: 8 }); }),
+    u => pw32Shot(v, 1.3, 480, 292, K => { const R = K.roofArt, t = v.t, cx = 2300; roofs(K, 2, [{ x0: cx - 200, x1: cx + 1200, top: 390, seed: 8 }], cx, t); const x = cx + v.lerp(250, 560, v.seg(u, 0, 1.8)); R.bird(cx + 770, 384, 1.5, 0, -1, t, { laugh: true }); for (let i = 0; i < 2; i++) R.pipe(cx + 560 + i * 250 - u * 190, 384 - 17, -u * 11, i); run(K, 1, x - 74, 384, 'ghost', { up: pw32Hop(u, 0.66, 0.6, 96) }); run(K, 0, x, 384, 'web', { up: pw32Hop(u, 0.42, 0.6, 96) }); if (u > 0.5 && u < 1.2) K.word('Hop!', x + 6, 240, 42, '#ffe14a', { rot: -0.06, lw: 9, shadow: 4 }); }),
+    u => pw32Shot(v, 1.12, 480, 262, K => { const R = K.roofArt, t = v.t, cx = 3000 + u * 330; R.back({ k: 3 }, 3, cx, t); const x = 540, y = 190 + Math.sin(t * 1.4) * 6, L = v.lerp(190, 110, v.seg(u, 0, 1.8)), th = -0.42 + Math.sin(t * 2) * 0.1, hx = x + Math.sin(th) * L, hy = y + 26 + Math.cos(th) * L; R.bird(x - 6, y + 14, 1.35, 0, -1, t, { laugh: Math.sin(t * 9) > 0 }); R.web(x, y + 26, hx, hy, t, 0); R.airship(x, y, t, {}); run(K, 1, hx - 6, hy + 66, 'ghost', { air: true, rot: -th * 0.8 }); run(K, 0, hx, hy + 34, 'web', { air: true, rot: -th * 0.8, arms: 'up', hands: true }); }),
+  ];
   definePreview('Rooftop Chase', {
-    blurb: 'Chase the jewel thief over the rooftops! Web-swing across gaps and turn invisible past guard drones.',
-    loop: 6.4, still: 2.2,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, r1 = 128, r2 = 120, ga = 110, gb = 190, hookX = 150, hookY = 26;
-      pw32Sky(v, t, { moonX: 60 });
-      // the two roofs: brick red and steel blue, inked, with yellow windows and a light cornice
-      for (const [x0, x1, top, col, hi] of [[0, ga, r1, '#d8472c', '#ff8a5a'], [gb, v.W, r2, '#3e7fb0', '#8cc4e8']]) {
-        pw32Box(v, x0, top, x1 - x0, v.H - top + 4, col, 1.5);
-        for (let y = top + 12; y < v.H; y += 16) for (let x = x0 + 8; x < x1 - 8; x += 16) pw32Box(v, x, y, 7, 9, v.rand(x + y) > 0.5 ? '#ffe14a' : '#16307a', 0.7);
-        pw32Box(v, x0 - 2, top - 3, x1 - x0 + 4, 5, hi, 1.3);
-      }
-      // the hook: a flagpole with a ring
-      v.line(ga - 6, hookY + 30, hookX, hookY, pw32INK, 4); v.line(ga - 6, hookY + 30, hookX, hookY, '#d8dcf0', 2);
-      v.circle(hookX, hookY + 2, 3.5); c.strokeStyle = pw32INK; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#ffe14a'; c.lineWidth = 1.5; c.stroke();
-      // the thief runs off to the right: striped shirt, mask, loot sack
-      const tx = v.lerp(250, 340, v.seg(t, 0, 6.4));
-      v.circle(tx - 9, r2 - 15, 5); pw32Ink(v, '#e08a2e', 0.9);
-      v.rr(tx - 6, r2 - 16, 12, 12, 3); pw32Ink(v, '#ffffff', 0.9); c.fillStyle = pw32INK; for (let k = 0; k < 3; k++) c.fillRect(tx - 5, r2 - 14 + k * 3.5, 10, 1.6);
-      v.circle(tx, r2 - 20, 5); pw32Ink(v, '#f2c8a0', 0.9); c.fillStyle = pw32INK; c.fillRect(tx - 5, r2 - 22, 10, 2.5);
-      // the swing: web 0.6, swing 1.2-2.6, land; drone sneak 3.6-5.6
-      const sw = v.seg(t, 1.2, 2.6), th = v.lerp(-0.85, 0.8, e.inOut(sw)), len = 98;
-      let pX = 92, pY = r1, bX = 72, bY = r1, inv = 0;
-      if (t >= 1.2 && t < 2.6) { pX = hookX + Math.sin(th) * len; pY = hookY + Math.cos(th) * len + 12; bX = pX - 4; bY = pY + 14; }
-      else if (t >= 2.6) {
-        const w = v.seg(t, 3.6, 5.6); pX = v.lerp(214, 290, w); bX = pX - 22; pY = bY = r2;
-        inv = t > 3.4 && t < 5.8 ? 1 : 0;
-      }
-      if (t > 0.6 && t < 2.6) { const x0 = t < 1.2 ? 96 : pX, y0 = t < 1.2 ? r1 - 18 : pY - 18; v.line(x0, y0, hookX, hookY + 2, pw32INK, 3.5); v.line(x0, y0, hookX, hookY + 2, '#ffffff', 1.6); }
-      // the drone and its dotted beam
-      const dx = 250 + Math.sin(t * 1.5) * 20;
-      c.save(); c.beginPath(); c.moveTo(dx, 52); c.lineTo(dx - 24, r2); c.lineTo(dx + 24, r2); c.closePath(); c.globalAlpha = 0.3; c.fillStyle = '#d6f4ff'; c.fill(); c.clip(); c.globalAlpha = 0.7; pw32Dots(v, dx - 30, dx + 30, 52, r2, '#d6f4ff', 6); c.restore();
-      v.line(dx - 16, 42, dx - 6, 42, pw32INK, 3); v.line(dx + 6, 42, dx + 16, 42, pw32INK, 3);
-      v.rr(dx - 12, 44, 24, 9, 4); pw32Ink(v, '#3a4478', 1.2); v.circle(dx, 50, 2.5); pw32Ink(v, inv ? '#5ff07a' : '#ff3b30', 0.7);
-      pw32Hero(v, 1, bX, bY, { s: 0.6, face: 1, alpha: inv ? 0.35 : 1, mood: inv ? 'blink' : 'happy' });
-      pw32Hero(v, 0, pX, pY, { s: 0.6, face: 1, fly: t > 1.2 && t < 2.6 ? 1 : 0, alpha: inv ? 0.35 : 1, mood: t > 1.2 && t < 2.6 ? 'joy' : 'happy' });
-      if (inv) { c.setLineDash([3, 3]); v.line(bX + 6, bY - 9, pX - 6, pY - 9, '#d6f4ff', 1.6); c.setLineDash([]); }
-      if (t > 0.6 && t < 1.2) pw32Word(v, 'Thwip!', 120, r1 - 42, 17, '#ffffff');
-      if (t > 2.6 && t < 3.3) pw32Word(v, 'Made it!', 214, r2 - 42, 15, '#ffe14a');
-      if (inv) pw32Word(v, 'Shh...', pX - 10, r2 - 42, 14, '#7af0ff');
-      pw32Frame(v);
-    },
+    blurb: 'Catch the Magpie, the jewel thief! Pip swings you both over the gaps, Bo makes you both vanish past the guard drones.',
+    loop: 7.2, still: 0.9, draw(v, t) { v.t = t; pw32Trailer(v, t, 1.8, SHOTS(v)); },
   });
 }
 // ----- END 32-3 Rooftop Chase -----
 
 // ----- BEGIN 32-4 Power Punch Showdown -----
-// A rooftop brawl at night. A power-up floats down on a parachute; Bo grabs it and gets giant fists, Pip lands a quick
-// "POW!", then Bo's giant punch sends Pip flying ("KA-POW!") and Bo cheers. The neon sign blinks behind them.
+// A punch in each of the five arenas; on the train they keep under the low signal, in the yard they duck the wrecking ball.
 {
+  const arenas = {}, shot = (v, k) => u => pw32Shot(v, 1.42, 480, k === 4 ? 300 : 330, K => {
+    const A = K.punchArt, M = MODES.punchout, t = v.t, ar = arenas[k] || (arenas[k] = M.arena(k)), hit = v.seg(u, 0.55, 0.62), who = k % 2, d = who ? -1 : 1, st = { res: false, win: -1 };
+    A.back(k, t); A.crowd(ar, t, hit > 0); for (const q of ar.plats) if (q.kind === 'sign') A.plat(q, ar, t); A.floor(ar, t); for (const q of ar.plats) if (q.kind !== 'sign') A.plat(q, ar, t);
+    const fx = 480 + d * 40, a = { id: who, x: 480 - d * v.lerp(110, 22, v.seg(u, 0, 0.5)), y: 440, vx: 200, vy: 0, face: d, grounded: true, punch: u > 0.5 && u < 0.8 ? 0.1 : -1, hurt: 0, sq: 0, flash: 0, safe: 0, shield: 0, pow: k === 4 ? 'giant' : null };
+    const f = v.seg(u, 0.6, 1.4), b = { id: 1 - who, x: fx + d * f * 230, y: 440 - Math.sin(f * Math.PI * 0.7) * (k === 4 ? 170 : 110), vx: 0, vy: 0, face: -d, grounded: f <= 0, punch: -1, hurt: f > 0 ? 0.3 : 0, sq: 0, flash: 0, safe: 0, shield: 0, pow: null };
+    if (k === 3) { b.x = 560; b.y = a.y = 440; b.hurt = 0; b.grounded = true; a.x = 440; a.punch = -1; a.block = b.block = u > 0.35 && u < 1.15; } if (hit > 0 && u < 1.2 && k !== 3) K.comic(fx + d * 10, 352, ['POW!', 'BAM!', 'WHAM!', '', 'KA-POW!'][k], k === 4 ? 0.95 : 0.8, -0.08);
+    M.fighter(st, b, t); M.fighter(st, a, t);
+    if (k === 3) { const w = -1.12 * Math.cos(Math.PI * v.seg(u, 0.2, 1.5)); A.ball({ a: w, x: 480 + Math.sin(w) * 548, y: -164 + Math.cos(w) * 548, px: 480, py: -164 }, t); } A.front(k, t);
+  });
   definePreview('Power Punch Showdown', {
-    blurb: 'Rooftop brawl! Punch, block and grab power-ups. Knock your rival off the roof to win the round.',
-    loop: 6, still: 3.4,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, roof = 140, GLOVE = ['#2fc45a', '#ffe14a'];
-      pw32Sky(v, t, { moonX: 280, base1: 140, base2: 150 });
-      // the roof: a steel-blue building with yellow windows, a cream roof edge
-      pw32Box(v, 30, roof, 260, v.H - roof + 4, '#3e7fb0', 1.5);
-      for (let y = roof + 12; y < v.H; y += 16) for (let x = 40; x < 280; x += 18) pw32Box(v, x, y, 8, 9, v.rand(x * 2 + y) > 0.5 ? '#ffe14a' : '#16307a', 0.7);
-      pw32Box(v, 26, roof - 3, 268, 6, '#fff3a8', 1.4);
-      for (const x of [26, 286]) { v.circle(x + 4, roof - 10, 3); pw32Ink(v, Math.sin(t * 5 + x) > 0 ? '#ff3b30' : '#6a1410', 1); }
-      // the HERO CITY sign: an inked neon billboard on two poles
-      const on = Math.sin(t * 3) > -0.7;
-      for (const x of [140, 180]) { v.line(x, 82, x, roof, pw32INK, 5); v.line(x, 82, x, roof, '#19a89a', 2.5); }
-      pw32Box(v, 126, 48, 68, 34, '#1c2470', 1.6);
-      if (on) { c.strokeStyle = '#ff5ab4'; c.lineWidth = 2; c.strokeRect(130, 52, 60, 26); }
-      pw32Word(v, 'HERO', 160, 59, 12, on ? '#ffd0f4' : '#5a3a6a', 0); pw32Word(v, 'CITY', 160, 72, 11, on ? '#7af0ff' : '#2a4a6a', 0);
-      // the power-up drops (0.3-1.5) on an inked parachute and Bo takes it (1.8)
-      const oy = v.lerp(-10, roof - 10, v.seg(t, 0.3, 1.5)), ox = 200;
-      if (t < 1.8) {
-        if (t < 1.5) { v.line(ox - 10, oy - 16, ox - 3, oy - 5, '#fff', 1); v.line(ox + 10, oy - 16, ox + 3, oy - 5, '#fff', 1); c.beginPath(); c.arc(ox, oy - 16, 10, Math.PI, 0); c.closePath(); pw32Ink(v, '#ff6a5a', 1.1); }
-        v.circle(ox, oy, 7); pw32Ink(v, '#1c2470', 1.2); v.circle(ox, oy, 3.5); pw32Ink(v, '#ff6a5a', 0.6);
-      }
-      if (t > 1.8 && t < 2.4) pw32Word(v, 'Giant fists!', 214, roof - 50, 14, '#ff6a5a');
-      // Pip: punches at 2.6 ("POW!"), gets KA-POWed at 3.6 and flies off left, comes back for the next loop
-      const hit = v.seg(t, 3.6, 4.6);
-      let pipX = v.lerp(90, 150, e.out(v.seg(t, 0.2, 2.4))), pipY = roof, rot = 0;
-      if (t > 3.6) { pipX = v.lerp(150, 10, e.out(hit)); pipY = roof + v.hop(hit, 60); rot = -hit * 4; }
-      if (t > 5.2) { pipX = v.lerp(-10, 90, v.seg(t, 5.2, 6)); pipY = roof; rot = 0; }
-      const boX = t < 1.8 ? v.lerp(250, ox, v.seg(t, 1.0, 1.8)) : v.lerp(ox, 176, v.seg(t, 2.0, 2.4));
-      const boHurt = t > 2.6 && t < 3.0;
-      pw32Hero(v, 1, boX + (boHurt ? 6 : 0), roof, { s: 0.7, face: -1, mood: boHurt ? 'dizzy' : t > 4.2 ? 'joy' : 'grit', rot: boHurt ? 0.25 : 0 });
-      pw32Hero(v, 0, pipX, pipY, { s: 0.7, face: 1, rot, mood: t > 3.6 && t < 5.2 ? 'dizzy' : 'grit' });
-      // boxing gloves in each hero's glove colour, inked
-      const pPunch = t > 2.5 && t < 2.8, bPunch = t > 3.4 && t < 3.8, giant = t > 1.8 && t < 5.2;
-      if (t < 3.6 || t > 5.2) { v.circle(pipX + (pPunch ? 22 : 9), roof - 10, 4); pw32Ink(v, GLOVE[0], 0.9); }
-      v.circle(boX - (bPunch ? 30 : 10), roof - 11, giant ? 8 : 4); pw32Ink(v, GLOVE[1], giant ? 1.3 : 0.9);
-      if (t > 2.6 && t < 3.1) pw32Comic(v, 176, roof - 40, 'POW!', 0.9);
-      if (t > 3.6 && t < 4.3) pw32Comic(v, 140, roof - 46, 'KA-POW!', 1.2, '#ffd23a');
-      if (t > 4.4 && t < 5.2) { pw32Word(v, 'Bo wins the round!', 160, 30, 16, v.c.bo); v.confetti(boX, roof - 40, t - 4.4); }
-      pw32Frame(v);
-    },
+    blurb: 'Knock your rival over the edge! A new arena every round: the roof, a blimp, a speeding train, a wrecking yard and the moon.',
+    loop: 7.5, still: 0.8, draw(v, t) { v.t = t; pw32Trailer(v, t, 1.5, [0, 1, 2, 3, 4].map(k => shot(v, k))); },
   });
 }
 // ----- END 32-4 Power Punch Showdown -----
