@@ -172,8 +172,10 @@ function wizCaulSeat(st) {
 const wizCaulPat = ph => WIZCAUL.beats[ph.mode === 'drop' ? 3 : ph.slope];
 const wizCaulIv = (ph, k) => { const P = wizCaulPat(ph); return P[(k + P.length - 1) % P.length]; };
 function wizCaulMarkT(ph, k) { const P = wizCaulPat(ph), n = P.length; let t = 0.95; for (let i = 0; i < n; i++) t += P[i] * (Math.floor(k / n) + (i < k % n ? 1 : 0)); return t; }
-const wizCaulEarly = (ph, k) => Math.min(0.17, wizCaulIv(ph, k) * 0.3) * (ph.gold > 0 ? 1.5 : 1);
-const wizCaulLateT = (ph, k) => Math.min(0.32, wizCaulIv(ph, k) * 0.42) * (ph.gold > 0 ? 1.5 : 1);
+// (with help, a gold ladle or a third go at a gap, nearly any press while a bubble is there will do)
+const wizCaulHelped = ph => ph.gold > 0 || (ph.mode === 'drop' && ph.short >= 2);
+const wizCaulEarly = (ph, k) => Math.min(wizCaulHelped(ph) ? 0.25 : 0.17, wizCaulIv(ph, k) * 0.3);
+const wizCaulLateT = (ph, k) => (wizCaulHelped(ph) ? Math.min(0.68, wizCaulIv(ph, k) * 0.65) : Math.min(0.32, wizCaulIv(ph, k) * 0.42));
 function wizCaulNearK(ph) { let k = Math.max(0, ph.next - 1); while (wizCaulMarkT(ph, k) + wizCaulMarkT(ph, k + 1) < ph.bt * 2) k++; return k; }
 const wizCaulStirred = ph => ph.lastGood >= wizCaulNearK(ph);
 // the bubble a stir now would count for (or -1)
@@ -188,7 +190,7 @@ const wizCaulZone = ph => WIZCAUL.zone * (ph.short >= 2 ? 1.6 : 1);
 const wizCaulInZone = ph => { const j = wizCaulJump(ph), d = ph.cx - wizCaulD0(); return !!j && !ph.fly && d > j.at - wizCaulZone(ph) && d <= j.at; };
 
 function wizCaulPlan(st) {
-  const ph = st.ph, out = [null, null], K = WIZCAUL, rolling = ph.mode === 'roll' || (ph.mode === 'drop' && !ph.fly);
+  const ph = st.ph, out = [null, null], K = WIZCAUL, rolling = ph.mode === 'roll' || ph.mode === 'park' || (ph.mode === 'drop' && !ph.fly);
   // the stirrer: stir the ripe bubble; throw the switch before a fork; brake if the runner is about to be left behind
   const k = wizCaulNearK(ph), stirNow = rolling && !wizCaulStirred(ph) && Math.abs(ph.bt - wizCaulMarkT(ph, k)) < wizCaulEarly(ph, k) * 0.6;
   let hold = null, why = 'stir';
@@ -212,7 +214,7 @@ function wizCaulGood(st, k) {
   const ph = st.ph, r = wizCaulRim(ph);
   ph.lastGood = k; ph.stirAnim = 0.4; wizStats(st).stirs++; ph.streak++;
   Sfx.play('wizCaulStir', Math.min(7, ph.streak));
-  if (ph.mode === 'drop') { ph.charge = Math.min(3, ph.charge + 1); wizPop(st, ph.cx, r - 46, ph.charge > 1 ? 'More glow!' : 'It glows!', '#fff2a8', 17); wizSparks(ph.cx, r - 6, 'brew', 8); return; }
+  if (ph.mode === 'drop') { ph.charge = Math.min(3, ph.charge + 1); if (ph.charge === 1) wizPop(st, ph.cx, r - 46, 'It glows!', '#fff2a8', 17); wizSparks(ph.cx, r - 6, 'brew', 8); return; }
   ph.foam = Math.max(0, ph.foam - WIZCAUL.good * Math.max(0.8, wizCaulIv(ph, k)));
   if (ph.streak % 6 === 0) { ph.foam = Math.max(0, ph.foam - 0.1); wizPop(st, ph.cx, r - 46, ['Silky!', 'Velvety!', 'Perfect swirl!'][(ph.streak / 6 - 1) % 3], '#fff2a8', 18); wizSparks(ph.cx, r - 8, 'brew', 12); }
 }
@@ -227,7 +229,7 @@ function wizCaulFoomp(st) {
   else if (n > WIZ.goldAfter) { ph.gold = WIZCAUL.goldT; wizNews(st, 'Gold ladle again for 20 s.', true); }
 }
 function wizCaulStir(st, dt, pressed) {
-  const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop';
+  const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop' || ph.mode === 'park';   // (no foam in the Great Drop, nor while it waits at a door)
   ph.bt += dt;
   // a bubble nobody stirred raises the foam
   while (ph.bt > wizCaulMarkT(ph, ph.next) + wizCaulLateT(ph, ph.next)) {
@@ -333,7 +335,7 @@ function wizCaulBurst(st) {
   const rn = G.players[ph.run], on = ph.scoop > 0;
   ph.hopX = on ? 0 : rn.x + rn.w / 2 - ph.cx - 30; ph.hopY = on ? 0 : rn.y + rn.h - 4 - wizCaulRim(ph); ph.hopOn = 0.5; ph.scoop = 0;
   ph.mode = 'drop'; ph.modeT = 0; ph.foam = 0.15; ph.v = Math.max(ph.v, 200); ph.jump = 0; ph.charge = 0; ph.salted = false; ph.short = 0;
-  st.hm.hidden = true; wizNews(st, WIZCAUL_PLACES[3]); wizHint(st, ph.run, 'Star salt on the gold rail!', { cpu: 'I\'ve got the star salt!', life: 3 }); wizHint(st, ph.stir, 'Make it glow before the gap!', { cpu: 'I\'ll make it glow!', life: 3 });
+  st.hm.hidden = true; wizNews(st, WIZCAUL_PLACES[3]); wizHint(st, ph.run, 'Star salt on the gold rail!', { cpu: 'I\'ve got the star salt!', life: 2.4 });
 }
 
 /* --- the Great Drop --- */
@@ -376,7 +378,7 @@ function wizCaulDropStep(st, dt, stirP, saltP) {
       ph.short++; wizTeamOops(st, { word: ph.salted ? 'No glow!' : 'No salt!', x: ph.cx + 40, y: wizCaulRim(ph) - 40, kind: 'short' });
       wizCaulFlyTo(ph, d0 + (j.at + Math.min(j.to, j.at + 340)) / 2, wizCaulTrack(d0 + j.at) + 200, 0.62, 34, 'short');
       if (ph.short === 2) wizHelp(st, 'A slower run-up and a longer gold rail!');
-      else if (ph.salted) wizHint(st, ph.stir, 'Stir on the way there!', { cpu: 'I\'ll stir sooner!' }); else wizHint(st, ph.run, 'Salt on the gold rail! ' + wizKey(ph.run, 'act'), { cpu: 'Salt, right!' });
+      else if (ph.salted) wizHint(st, ph.stir, 'Stir on the way there!', { cpu: 'I\'ll stir sooner!', life: 1.3 }); else wizHint(st, ph.run, 'Salt on the gold rail! ' + wizKey(ph.run, 'act'), { cpu: 'Salt, right!', life: 1.6 });
     }
   }
 }
@@ -405,6 +407,7 @@ function wizCaulStep(st, dt) {
 function wizCaulRoll(st, dt, sp, stirP) {
   const ph = st.ph, K = WIZCAUL, rn = G.players[ph.run], D = ph.doors[ph.slope], done = ph.got >= K.n, end = D.x - 330, f = ph.forks[ph.slope];
   if (ph.mode === 'ready' && ph.modeT > 1.5) { ph.mode = 'roll'; ph.modeT = 0; if (ph.cx < 310) { ph.loose = true; Sfx.play('wizCaulChain'); fxShake(0.2); FX.sparks(ph.cx - 50, wizCaulY(ph) - 40, 12, '#ffd76a'); wizNews(st, WIZCAUL_PLACES[0]); } }
+  if (ph.mode === 'park') wizCaulStir(st, dt, stirP);
   if (ph.mode === 'roll') {
     wizCaulStir(st, dt, stirP);
     if (sp.input.left && ph.brakeT <= 0 && ph.brakeCool <= 0) { ph.brakeT = K.brake.t; ph.braking = true; wizStats(st).brakes++; Sfx.play('wizCaulBrake'); }
@@ -508,7 +511,6 @@ function wizCaulHints(st) {
   if (!st.hints[ph.stir]) {
     const f = ph.forks[ph.slope];
     if (f && !f.rail && ph.cx > f.x - 420 && ph.cx < f.x - 40 && ph.lean !== f.good) wizHint(st, ph.stir, (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail! ' + wizKey(ph.stir, f.good === 'hi' ? 'up' : 'down'), { cpu: (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail!', life: 1.6 });
-    else if (ph.foam > 0.55) wizHint(st, ph.stir, 'Stir when the bubble fills the ring! ' + wizKey(ph.stir, 'act'), { cpu: 'Stirring!', life: 1.6 });
   }
   if (st.hints[ph.run]) return;
   if (!ph.carry && ph.got === 0 && ph.slope === 0 && ph.t < 8) wizHint(st, ph.run, 'Grab the ' + WIZCAUL_NAMES[ph.recipes[0][0]] + '!', { cpu: 'Fetching!' });
@@ -517,7 +519,7 @@ function wizCaulHints(st) {
 function wizCaulCam(st, dt) {
   const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop' || ph.mode === 'done', d0 = wizCaulD0(), k = Math.min(1, (dt || 0) * (drop ? 4 : 3));
   st.cam.x = Math.max(0, ph.cx - 300);
-  const want = drop ? (ph.fly ? ph.fly.y + 40 : wizCaulTrack(Math.min(ph.cx + 160, d0 + K.stove))) - 400 : wizCaulFloor(ph.cx + 220) - 430;
+  const want = drop ? (ph.fly ? ph.fly.y + 40 : wizCaulTrack(Math.min(ph.cx + 160, d0 + K.stove))) - 400 : wizCaulFloor(ph.cx + 220) - 430 - (ph.fork && ph.fork.rail === 'hi' ? wizCaulHiK(ph.fork, ph.cx) * 64 : 0);
   ph.camY += (want - ph.camY) * k; st.cam.y = Math.round(ph.camY);
   // the picture: close up on the ride, wider for the Great Drop, widest on the last leap
   const far = ph.fly && ph.fly.kind === 'out' ? 960 : drop && !ph.last && ph.mode !== 'done' ? 890 : 800;

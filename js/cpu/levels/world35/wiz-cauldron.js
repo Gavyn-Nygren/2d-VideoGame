@@ -13,7 +13,7 @@
    no gap in the Great Drop is crossed without both. */
 function wizCaulBrainStir(bst, p, out, S, P) {
   const ph = S.ph, drop = ph.mode === 'drop';
-  if (ph.mode !== 'roll' && !drop) { bst.aim = null; return out; }
+  if (ph.mode !== 'roll' && ph.mode !== 'park' && !drop) { bst.aim = null; return out; }
   if (ph.fly) return out;
   // a fresh aim for each bubble, a little off the best moment (one press for each, as a person would)
   const k = wizCaulNearK(ph), key = ph.slope + '|' + drop + '|' + ph.jump + '|' + k + '|' + (ph.bt < 0.1 ? 0 : 1);
