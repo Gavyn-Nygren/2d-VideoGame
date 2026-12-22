@@ -192,163 +192,48 @@ definePreview('Pizza Delivery', {
 });
 
 /* ---------- 5-3 Ice Slide ---------- */
-const pw5IceTheme = { skyTop: '#a9dcff', skyBot: '#eef8ff', hillFar: '#cfe2f3', hillNear: '#e9f4fc', stone: '#5a7db3', stoneLight: '#7094c8',
-  stoneEdge: '#3b5788', grass: '#c9f0ff', grassDark: '#7cc7ec', plank: '#bfe9ff', plankDark: '#5fa9d6',
-  sun: 'rgba(255, 251, 230, 0.95)', sunGlow: 'rgba(255, 255, 245, 0.4)' };
-// the level's penguin (iceDrawPenguin), feet at (x, y); flap 0..1 raises the flippers
-function pw5Penguin(v, x, y, s, look, flap) {
-  const ctx = v.ctx, body = '#2d3157';
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(28,26,54,0.16)'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.ellipse(-4.5, -1, 4.2, 2, 0, 0, Math.PI * 2); ctx.ellipse(4.5, -1, 4.2, 2, 0, 0, Math.PI * 2); ctx.fill();
-  for (const sd of [-1, 1]) {
-    ctx.save(); ctx.translate(sd * 8.5, -15); ctx.rotate(sd * (0.35 + flap * 1.1));
-    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, 6, 3.2, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, -14, 10, 14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0.8 * look, -11, 6.6, 10, 0, 0, Math.PI * 2); ctx.fill();
-  const ex = look * 2.2;
-  v.fillCircle(ex - 3.8, -20, 2.8, '#fff'); v.fillCircle(ex + 3.8, -20, 2.8, '#fff');
-  v.fillCircle(ex - 3.8 + look, -19.6, 1.5, v.c.ink); v.fillCircle(ex + 3.8 + look, -19.6, 1.5, v.c.ink);
-  ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(ex - 2.6, -16.5); ctx.lineTo(ex + 2.6, -16.5); ctx.lineTo(ex + look * 1.5, -12.8); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-// white speed lines behind a slider at feet (x, y) moving dir (-1 / 1)
-function pw5Trail(v, x, y, dir, a) {
-  if (a <= 0) return;
-  const ctx = v.ctx;
-  ctx.save(); ctx.globalAlpha *= a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (const [dy, len] of [[-6, 22], [-13, 14], [-19, 18]]) { ctx.beginPath(); ctx.moveTo(x - dir * 14, y + dy); ctx.lineTo(x - dir * (14 + len), y + dy); ctx.stroke(); }
-  ctx.restore();
-}
-
-// packed ice blocks (the level's rock): staggered blocks with seams, a glassy streak here and there, a frosty rim
-function pw5IceBlocks(v, x, y, w, h) {
-  const ctx = v.ctx, S = 15;
-  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-  const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#7eaee0'); gr.addColorStop(1, '#4e78b6');
-  ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
-  for (let r = 0, yy = y; yy < y + h; r++, yy += S) {
-    ctx.fillStyle = 'rgba(32,58,120,0.35)'; ctx.fillRect(x, yy, w, 1);
-    ctx.fillStyle = 'rgba(225,244,255,0.22)'; ctx.fillRect(x, yy + 1, w, 1);
-    for (let xx = x - (r % 2) * S, k = 0; xx < x + w; xx += S * 2, k++) {
-      ctx.fillStyle = 'rgba(32,58,120,0.35)'; ctx.fillRect(xx, yy, 1, S);
-      if ((k * 7 + r * 3) % 4 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.moveTo(xx + 6, yy + S - 3); ctx.lineTo(xx + 12, yy + 3); ctx.lineTo(xx + 15, yy + 3); ctx.lineTo(xx + 9, yy + S - 3); ctx.closePath(); ctx.fill(); }
-    }
-  }
-  ctx.fillStyle = 'rgba(214,240,255,0.75)'; ctx.fillRect(x, y, 1.5, h); ctx.fillRect(x + w - 1.5, y, 1.5, h);
-  ctx.restore();
-}
-// far snowy mountains, base line y
-function pw5Mountains(v, y) {
-  const ctx = v.ctx;
-  for (const [base, amp, step, body] of [[y - 10, 60, 70, 'rgba(196,224,248,0.8)'], [y, 44, 52, 'rgba(170,206,240,0.7)']]) {
-    const pts = [];
-    for (let x = -step, i = 0; x <= v.W + step; x += step / 2, i++) pts.push([x + ((i * 37) % 13) - 6, i % 2 ? base - amp * 0.15 : base - amp * (0.55 + ((i * 53) % 40) / 100)]);
-    ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-10, v.H);
-    for (const [px, py] of pts) ctx.lineTo(px, py);
-    ctx.lineTo(v.W + 10, v.H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath();
-    for (let k = 2; k < pts.length - 1; k += 2) {
-      const [px, py] = pts[k], [lx, ly] = pts[k - 1], [rx, ry] = pts[k + 1], f = 0.3;
-      ctx.moveTo(px, py); ctx.lineTo(px + (rx - px) * f, py + (ry - py) * f); ctx.lineTo(px, py + (ry - py) * f * 0.7); ctx.lineTo(px + (lx - px) * f, py + (ly - py) * f); ctx.closePath();
-    }
-    ctx.fill();
-  }
-}
-// the level's first room: Pip slides to the gate, Bo bumps into Pip and lands on the gate's button; the gate opens,
-// Pip slides through onto the door's own button (it keeps the gate open), and Bo slides after and bumps to a stop in the door
-definePreview('Ice Slide', {
-  blurb: 'On ice you slide until you bump into something, like your partner!',
-  loop: 7, still: 2.45,
-  draw(v, t) {
-    pw5Themed(v, pw5IceTheme, () => {
-      const ctx = v.ctx, k = t / 7, gy = 140, snowW = 76, gx = 208, gw = 18, gh = 50, wallX = 306, doorX = 273, btnA = 175, btnB = 295;
-      const gold = '#ffc53d';
-      v.sky();
-      v.sun(150, 28, 12);
-      v.cloud(40 + Math.sin(k * Math.PI * 2) * 6, 30, 0.8);
-      pw5Mountains(v, gy - 10);
-      // a far ice palace
-      ctx.save(); ctx.translate(118, gy); ctx.globalAlpha = 0.85;
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      for (const [x, w, h] of [[-46, 18, 64], [46, 18, 64], [-22, 16, 76], [22, 16, 76], [0, 22, 96]]) {
-        ctx.fillRect(x - w / 2, -h, w, h);
-        ctx.beginPath(); ctx.moveTo(x - w / 2 - 3, -h); ctx.lineTo(x + w / 2 + 3, -h); ctx.lineTo(x, -h - w * 1.2); ctx.closePath();
-        ctx.fillStyle = 'rgba(150,205,246,0.75)'; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      }
-      ctx.fillRect(-56, -44, 112, 44);
-      ctx.restore();
-      v.hills(gy - 16);
-      // floor: grippy snow on the left, shiny ice to the right
-      pw5IceBlocks(v, 0, gy, v.W, v.H - gy);
-      ctx.fillStyle = '#7cc7ec'; ctx.fillRect(snowW, gy, v.W - snowW, 10);
-      ctx.fillStyle = '#c9f0ff'; ctx.fillRect(snowW, gy, v.W - snowW, 6);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = snowW + 8; x < v.W; x += 30) ctx.fillRect(x + (x % 7), gy + 1.5, 10, 2);
-      ctx.fillStyle = '#dfe9f3'; ctx.fillRect(0, gy, snowW, 10);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, gy, snowW, 6);
-      for (let x = 5; x < snowW; x += 10) { v.circle(x, gy + 4, 4.5); ctx.fill(); }
-      // the wall down the middle with the gate at its foot, and the room's outer wall
-      pw5IceBlocks(v, gx, -2, gw, gy - gh + 2);
-      pw5IceBlocks(v, wallX, -2, v.W - wallX, gy + 2);
-      // who is where: a push slides you all the way, and you stop dead at what you hit
-      const slide = (a, b, x0, x1) => v.lerp(x0, x1, Math.min(1, Math.pow(v.seg(k, a, b), 0.85)));
-      const pA = gx - 11, bA = pA - 22, pB = wallX - 11, bB = pB - 22;
-      let px = 58, bx = 36;
-      if (k > 0.06) px = slide(0.06, 0.16, 58, pA);
-      if (k > 0.22) bx = slide(0.22, 0.33, 36, bA);
-      if (k > 0.45) px = slide(0.45, 0.53, pA, pB);
-      if (k > 0.58) bx = slide(0.58, 0.68, bA, bB);
-      const pSlide = (k > 0.06 && k < 0.16) || (k > 0.45 && k < 0.53), bSlide = (k > 0.22 && k < 0.33) || (k > 0.58 && k < 0.68);
-      // the gate opens while someone stands on a button (Bo on the near one, then Pip on the door's)
-      const gate = v.seg(k, 0.33, 0.38) * (1 - v.seg(k, 0.93, 0.98));
-      if (gate < 0.99) {
-        const hh = gh * (1 - gate);
-        ctx.save(); ctx.globalAlpha = 1 - gate * 0.85;
-        ctx.fillStyle = 'rgba(28,26,54,0.35)'; ctx.fillRect(gx + 1, gy - gh, gw - 2, hh);
-        ctx.fillStyle = gold;
-        for (let i = 0; i < 3; i++) { v.rr(gx + 2 + i * 5.5, gy - gh, 3.5, hh, 1.5); ctx.fill(); }
-        ctx.fillRect(gx + 1, gy - gh + 10 * (1 - gate), gw - 2, 4);
-        ctx.restore();
-      }
-      ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = gold; ctx.lineWidth = 2; ctx.strokeRect(gx + 1, gy - gh + 1, gw - 2, gh - 2); ctx.restore();
-      const doorOn = v.seg(k, 0.68, 0.72) * (1 - v.seg(k, 0.93, 0.99));
-      v.door(doorX, gy, doorOn);
-      v.button(btnA, gy, gold, k > 0.33 && k < 0.58 ? 1 : 0);
-      v.button(btnB, gy, gold, k > 0.53 && k < 0.95 ? 1 : 0);
-      v.sparkle(gx + gw / 2, gy - gh - 6, v.seg(k, 0.33, 0.45), '#ffffff', 12);
-      pw5Trail(v, bx, gy, 1, bSlide ? 1 : 0);
-      pw5Trail(v, px, gy, 1, pSlide ? 1 : 0);
-      const thunk = k < 0.3 ? v.seg(k, 0.16, 0.22) : v.seg(k, 0.53, 0.59), bump = k < 0.5 ? v.seg(k, 0.33, 0.39) : v.seg(k, 0.68, 0.74);
-      const joy = k > 0.74 && k < 0.95, hit = f => f > 0 && f < 1;
-      const fade = k < 0.04 ? v.seg(k, 0, 0.04) : 1 - v.seg(k, 0.92, 0.97);
-      const jh = id => (joy ? v.hop(v.phase(t, 0.5, id * 0.25), 8) : 0);
-      v.hero(1, bx, gy + jh(1), { face: 1, alpha: fade, sq: hit(bump) ? 0.18 * (1 - bump) : 0,
-        mood: joy ? 'joy' : bSlide ? 'grit' : hit(bump) && bump < 0.8 ? 'wow' : 'happy' });
-      v.hero(0, px, gy + jh(0), { face: joy ? -1 : 1, alpha: fade, sq: hit(thunk) ? 0.2 * (1 - thunk) : hit(bump) ? 0.12 * (1 - bump) : 0,
-        mood: joy ? 'joy' : pSlide ? 'grit' : (hit(thunk) && thunk < 0.8) || (hit(bump) && bump < 0.8) ? 'wow' : 'happy' });
-      if (hit(thunk)) {
-        const wx = k < 0.3 ? gx : wallX;
-        v.puff(wx - 2, gy - 12, thunk);
-        if (thunk < 0.9) v.label('THUNK', wx - 30, gy - 44, 12, '#ffffff');
-      }
-      if (hit(bump)) {
-        const mx = (px + bx) / 2;
-        v.label('BUMP!', bx - 4, gy - 46 - bump * 6, 16, gold); v.sparkle(mx, gy - 14, bump, '#ffffff', 10);
-      }
-      if (k > 0.39 && k < 0.47) v.bubble('Open!', bA, gy - 30);
-      // a penguin on the snow watches, and cheers at the end
-      const cheer = joy ? Math.abs(Math.sin(t * 9)) : 0;
-      pw5Penguin(v, 13, gy - cheer * 3, 0.8, 1, cheer);
-      if (joy) v.star(doorX, gy - 52 - Math.sin(t * 5) * 3, 8);
-      v.confetti(doorX + 10, gy - 34, v.seg(k, 0.75, 0.93));
-      // falling snow (wraps once per loop)
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      for (let i = 0; i < 18; i++) {
-        const x = (i * 151 + Math.sin(k * Math.PI * 2 + i) * 10 + 400) % v.W, y = (i * 83 + k * 400) % 200 - 10;
-        v.circle(x, y, 1.2 + (i % 3) * 0.6); ctx.fill();
-      }
+// a piece of the level's own mountain: the camera at cx, cy (level coordinates), k = how big; under(X, Y) and over(X, Y) add the heroes
+function pw5Ice(v, scene, cx, cy, k, o, over) {
+  const c = v.ctx, X = x => 160 + (x - cx) * k, Y = y => 90 + (y - cy) * k, t = v.t, m = G.mst, gp = G.players, lamp = Lumen.lamp, cv = Cam.view, cz = Cam.z, camx = Cam.x, inG = fn => v.game(() => { c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); fn(); c.restore(); });
+  v.scene(scene, cx * k * 0.6, { y: o.sky || 0 });
+  try {
+    G.mst = { mode: 'ride', k: o.k, waves: [], balls: [], endT: 0, cheerT: 0 }; G.players = [0, 1].map(id => ({ id, x: o.at ? o.at[id] : cx, y: cy, alive: true })); Lumen.lamp = () => {}; Cam.view = () => ({ x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k }); Cam.z = 1; Cam.x = cx - 160 / k;
+    inG(() => {
+      if (o.cave) { const D = ICE_ROOMS[o.k], q = iceCavePic(o.k); c.drawImage(q.cv, q.x, q.y, q.w, q.h); for (let b = 0; b < D.h; b++) for (let a = 0; a < D.w; a++) { const ch = D.map[b][a], x = (D.x + a) * T, y = (D.y + b) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') icePostDraw(x, y, ch === 'u' ? 1 : 0, t); } }
+      else { const R = ICE_RIDES[o.k], q = iceLand(o.k); q.bank.draw(); q.land.draw(); for (const a of R.land) if (a.x1 > cx - 400 && a.x0 < cx + 400) iceTrack(a, cx - 400, cx + 400); G.mst.ride = R; const mode = G.mst.mode; G.mst.mode = 'room'; iceThings(G.mst, o.k); G.mst.mode = mode; }
     });
+    over(X, Y, inG);
+  } finally { G.mst = m; G.players = gp; Lumen.lamp = lamp; Cam.view = cv; Cam.z = cz; Cam.x = camx; }
+}
+// one of them on a sledge at x on ride R, `up` px in the air
+function pw5Sled(v, inG, X, Y, k, id, R, x, up, o = {}) {
+  const e = 14, y0 = rideY(R, x - e, -1), y1 = rideY(R, x + e, -1), y = o.y !== undefined ? o.y : (y0 + y1) / 2 - up, rot = o.rot !== undefined ? o.rot : Math.atan2(y1 - y0, 2 * e); inG(() => iceSled({ id }, { x, y, rot, tum: 0 }));
+  v.hero(id, X(x + Math.sin(rot) * 5), Y(y - 5), { s: k * 1.16, face: 1, pose: o.duck ? 'crouch' : 'sit', rot, air: up > 4, vx: 0, mood: o.mood, shadow: false });
+}
+// over a crevasse on a sledge; in the blue cave Pip is the wall Bo needs; and the yeti is awake
+definePreview('Ice Slide', {
+  blurb: 'Slide until you bump into each other, then race down the mountain. Do not wake the yeti!',
+  loop: 8.6, still: 1.45,
+  draw(v, t) {
+    const c = v.ctx, E = v.ease, k = 0.62, n = t < 2.7 ? 0 : t < 5.8 ? 1 : 2, u = n === 0 ? t : n === 1 ? t - 2.7 : t - 5.8;
+    if (n === 0) {
+      const R = ICE_RIDES[0], g = R.things.find(q => q.t === 'gap' && q.w > 250) || R.things.find(q => q.t === 'gap'), a = g.x - g.w / 2 - 14, b = g.x + g.w / 2 + 60, ya = rideY(R, a, -1), yb = rideY(R, b, -1), at = id => a - 330 + (id ? 0 : 46) + 330 * u, lead = at(0);
+      pw5Ice(v, 'ice1', lead + 60, v.lerp(ya, yb, v.clamp((lead - a) / (b - a), 0, 1)) - 26, k, { k: 0 }, (X, Y, inG) => { for (const id of [1, 0]) { const x = at(id), f = v.seg(x, a, b), fly = x > a && x < b, y = v.lerp(ya, yb, f) - 4 * 92 * f * (1 - f); pw5Sled(v, inG, X, Y, k, id, R, x, fly ? 30 : 0, fly ? { y, rot: v.lerp(-0.3, 0.35, f), mood: 'joy' } : { mood: x < a ? 'grit' : 'happy' }); } });
+    } else if (n === 1) {
+      const D = ICE_ROOMS[1], fx = i => (D.x + i) * T + 15, fy = j => (D.y + j) * T, F = fy(14), s1 = v.seg(u, 0.1, 0.8), s2 = v.seg(u, 0.75, 1.5), h = v.seg(u, 1.95, 2.4), up = fy(11), px = v.lerp(fx(4), fx(18), s1), bx = v.lerp(fx(3), fx(17), s2), by = u < 1.95 ? F : h < 1 ? v.lerp(F, up, E.out(h)) - 18 * Math.sin(h * 3.14) : up, away = v.seg(u, 2.45, 3.1) * 190;
+      pw5Ice(v, 'ice2', v.lerp(fx(13), fx(15), s1), fy(11.4), k, { k: 1, cave: 1, at: [px, bx] }, (X, Y) => {
+        for (const [q, x, y] of [[s1, px, F], [s2, bx, F]]) if (q > 0.02 && q < 1) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.6; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(X(x) - 11, Y(y) - 3 - i * 5); c.lineTo(X(x) - 30 - i * 5, Y(y) - 3 - i * 5); c.stroke(); } }
+        v.hero(0, X(px), Y(F), { s: k * 1.16, face: 1, pose: s1 > 0 && s1 < 1 ? 'crouch' : u > 1.6 ? 'cheer' : '', vx: 0, mood: u > 1.45 ? 'happy' : 'grit' }); v.hero(1, X(bx - away), Y(by), { s: k * 1.16, face: away ? -1 : 1, pose: s2 > 0 && s2 < 1 || away ? 'crouch' : '', vx: 0, air: h > 0 && h < 1, mood: h > 0 ? 'joy' : 'happy' });
+        if (u > 1.5 && u < 1.95) v.label('BUMP!', X(fx(17.5)), Y(F) - 34, 13, v.c.gold);
+      });
+    } else {
+      const R = ICE_RIDES[3], L = R.things.find(q => q.t === 'log' && q.x > R.x0 + 3000), B = R.things.find(q => q.t === 'bar' && q.x > L.x), lead = L.x - 250 + u * 300, yy = rideY(R, lead - 60, -1), hop = (x, p) => { const f = v.seg(x, p - 95, p + 95); return 4 * 62 * f * (1 - f); };
+      pw5Ice(v, 'ice6', lead - 50, yy - 26, k, { k: 3 }, (X, Y, inG) => {
+        const yx = lead - 235, s = Math.atan2(rideY(R, yx + 30, -1) - rideY(R, yx - 30, -1), 60); inG(() => { c.save(); c.translate(yx, rideY(R, yx, -1)); c.rotate(s * 0.8); iceYetiDraw(c, { t, pose: 'run', u: 0 }); c.restore(); });
+        for (const id of [1, 0]) { const x = lead - id * 48, duck = Math.abs(x - B.x) < 70; pw5Sled(v, inG, X, Y, k, id, R, x, hop(x, L.x), { duck, mood: 'scared' }); }
+      });
+    }
+    const cut = (a, b) => v.seg(t, a - 0.14, a) * (t < a ? 1 : 0) + (t >= a ? 1 - v.seg(t, a, a + 0.16) : 0); pw5Veil(v, cut(2.7) + cut(5.8) + cut(8.6) + (t < 0.16 ? 1 - t / 0.16 : 0), '#eaf6ff');
   },
 });
 

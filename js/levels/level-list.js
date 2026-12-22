@@ -564,156 +564,17 @@ const LEVELS = [
       },
     ],
   },
-  {
-    name: 'Ice Slide', world: 4, kind: 'team', mode: 'ice', ownStep: true, // no act button: "go back" is hold ▼ for 1 s
-    legend: { down: 'drop, hold to go back', padDown: 'down drops, hold to go back' },
+  // 5-3: sliding puzzles in ice caves with fast rides between them. The map is made in world5/ice-slide-map.js, the rules are in ice-slide.js.
+  { name: 'Ice Slide', world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
+    cam: { zoom: 1.1, min: 0.78, look: 0, pad: [190, 130], leash: false, y: 0.56 },
+    legend: { down: 'duck, drop, hold to go back', padDown: 'down ducks, drops, hold to go back' }, // no act button: "go back" is hold ▼ for 1 s
     howTo: [
-      'Push left or right once and you slide until you bump into something: a wall, a gate, a post or your partner.',
-      'On ice you only hop straight up (through a hole above you) or drop down through the ice shelf you stand on.',
-      'Orange posts stop only Pip, blue posts only Bo. Snow is grippy: walk on it.',
-      'Stuck? Hold down for a second to go back to your start.',
+      'In the caves: push left or right once and you slide until you bump into something: a wall, a gate, a post or your friend.',
+      'Stand under a hole and hop up through it. Thin ice breaks behind you, and a bump sends the ice cube sliding.',
+      'On the rides: lean in to go faster, jump over logs and gaps, duck under low ice.',
     ],
-    tip: 'Ice is slippery: you slide until you bump into something. Park so your partner stops in just the right spot! Crash into each other head-on and you both bounce back. Stuck? Hold ▼ for a second to go back to your start.',
-    theme: { skyTop: '#a9dcff', skyBot: '#eef8ff', hillFar: '#cfe2f3', hillNear: '#e9f4fc', stone: '#5a7db3', stoneLight: '#7094c8', stoneEdge: '#3b5788', grass: '#c9f0ff', grassDark: '#7cc7ec', plank: '#bfe9ff', plankDark: '#5fa9d6', rope: '#7fd3ff', sun: 'rgba(255, 251, 230, 0.95)', sunGlow: 'rgba(255, 255, 245, 0.4)' },
-    switches: {},
-    // per room, ice: { par (moves for a "neat" room), hints (park-here cells), hintAfter (s, default 45), arrowAfter (s before the
-    // who-moves-next arrows, default 60; the arrows come from the computer partner's own solver, so maps can change freely),
-    // signs (drawn by the mode over its backdrop), palace: [x, baseY, scale], penguins: [[x, feetY, scale]], floes: [[x, y]] }
-    // Nov 2026 (Gavyn): the rooms got a step harder (fewest moves 6, 12, 7, 11; they were 4, 7, 7, 6). Check every map with
-    // node tools/w5/ice-solve.js (fewest moves and one solution per room).
-    rooms: [
-      {
-        title: 'Slip and Stop',
-        tip: 'Push once and you slide all the way. Bump into your partner to stop! A button opens its gate only while someone stands on it.',
-        switches: { A: { plate: 'a', type: 'gate' }, B: { plate: 'b', type: 'gate' } },
-        ice: { par: 6, hintAfter: 20, hints: [[10, 14], [9, 14], [19, 14], [18, 14]], palace: [800, 420, 0.6], penguins: [[48, 450, 0.85]],
-          signs: [
-            { x: 180, y: 300, text: 'Slide until you bump' },
-            { x: 180, y: 326, text: 'into something' },
-            { x: 480, y: 300, text: 'Bump your partner' },
-            { x: 480, y: 326, text: 'onto the button!' },
-            { x: 780, y: 300, text: 'The door has' },
-            { x: 780, y: 326, text: 'a button too' },
-          ] },
-        signs: [],
-        map: [
-          '################################', //  0
-          '#..........#........#..........#', //  1
-          '#..........#........#..........#', //  2
-          '#..........#........#..........#', //  3
-          '#..........#........#..........#', //  4
-          '#..........#........#..........#', //  5
-          '#..........#........#..........#', //  6
-          '#..........#........#..........#', //  7
-          '#..........#........#..........#', //  8
-          '#..........#........#..........#', //  9
-          '#..........#........#..........#', // 10
-          '#..........#........#..........#', // 11
-          '#..........A........B..........#', // 12
-          '#..........A........B..........#', // 13
-          '#.21.....a.A......baB........Eb#', // 14
-          '#nnn############################', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-      {
-        title: 'Hop Up',
-        tip: 'On ice you can only hop straight up. Stop under a hole to hop through it! Orange posts stop only Pip, blue posts only Bo.',
-        switches: { A: { plate: 'a', type: 'gate' } },
-        ice: { par: 12, hints: [[15, 14], [14, 14], [1, 11]], palace: [690, 270, 0.6],
-          signs: [
-            { x: 480, y: 96, text: 'Stop right under a hole, then hop up!' },
-            { x: 480, y: 126, text: 'Orange posts stop Pip. Blue posts stop Bo.' },
-            { x: 480, y: 156, text: 'The button up here opens the gate down below' },
-          ] },
-        signs: [],
-        map: [
-          '################################', //  0
-          '#..............................#', //  1
-          '#..............................#', //  2
-          '#..............................#', //  3
-          '#..............................#', //  4
-          '#..............................#', //  5
-          '#..............................#', //  6
-          '#..............................#', //  7
-          '#............................E.#', //  8
-          '#######=############=###########', //  9
-          '#..............................#', // 10
-          '#a....u..............o.........#', // 11
-          '##############=###############=#', // 12
-          '#...............A..............#', // 13
-          '#.12............A..............#', // 14
-          '#nnn############################', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-      {
-        title: 'Ice Bridge',
-        tip: 'Press down on an ice shelf to drop through it. Snow stops a slide. Splash! The water sends you back.',
-        switches: { A: { plate: 'a', type: 'gate' } },
-        ice: { par: 7, hintAfter: 40, hints: [[8, 11], [18, 11], [16, 14]], palace: [470, 360, 0.62], penguins: [[75, 453, 0.8], [860, 453, 0.8]],
-          floes: [[75, 456], [140, 456], [760, 456], [850, 456], [910, 456]],
-          signs: [
-            { x: 480, y: 150, text: 'Press down on an ice shelf to drop through it' },
-            { x: 480, y: 180, text: 'Snow stops a slide. Splash! Water sends you back.' },
-          ] },
-        signs: [],
-        map: [
-          '################################', //  0
-          '#..............................#', //  1
-          '#..............................#', //  2
-          '#..............................#', //  3
-          '#..............................#', //  4
-          '#..............................#', //  5
-          '#..............................#', //  6
-          '#..............................#', //  7
-          '#..............................#', //  8
-          '#..............................#', //  9
-          '#..............................#', // 10
-          '#......o.........ua..........12#', // 11
-          '########=#########=##########nn#', // 12
-          '#...........A..................#', // 13
-          '#...........A.......E.u........#', // 14
-          '#wwwww##########n######wwwwwwww#', // 15
-          '#wwwww#################wwwwwwww#', // 16
-          '################################', // 17
-        ],
-      },
-      {
-        title: 'Long Way Down',
-        tip: 'Shelves, posts, a button and a gate: all of it at once. Who goes first?',
-        switches: { A: { plate: 'a', type: 'gate' } },
-        ice: { par: 11, hints: [[12, 8], [8, 11], [1, 14]], palace: [760, 270, 0.6], penguins: [[870, 450, 0.85]],
-          signs: [
-            { x: 480, y: 96, text: 'Find the way down to the door together' },
-            { x: 480, y: 126, text: 'The button at the bottom opens the gate' },
-          ] },
-        signs: [],
-        map: [
-          '################################', //  0
-          '#..............................#', //  1
-          '#..............................#', //  2
-          '#..............................#', //  3
-          '#..............................#', //  4
-          '#..............................#', //  5
-          '#..............................#', //  6
-          '#..............................#', //  7
-          '#.21.........u.................#', //  8
-          '#nnn########=#################=#', //  9
-          '#......#...........A...........#', // 10
-          '#......#...........A...........#', // 11
-          '########=###############=#######', // 12
-          '#..............................#', // 13
-          '#a.............E.o.............#', // 14
-          '################################', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-    ],
-  },
+    tip: 'Ice is slippery: you slide until you bump into something. Park so your friend stops in just the right spot! Stuck? Hold ▼ to go back.',
+    theme: { scene: 'ice1', terrain: { base: 'ice', under: '' }, grass: '#ffffff', grassDark: '#c5e6fa' }, switches: {}, signs: [], map: ['12'] },
   { name: 'Rising Lava', world: 4, kind: 'team', mode: 'lava',
     // 5-4's four tall towers, its rules and tips are filled in by js/levels/world5/rising-lava-map.js (made by tools/w5/lava-towers.js)
   },

@@ -88,7 +88,7 @@ defineOutfit('pizza', { // Pizza Delivery
 });
 defineOutfit('icetrip', { // Ice Slide
   pip: [['beanie', { col: '#3fbf6a', trim: '#fff', pom: '#fff', stripe: '#fff' }], ['scarf', { col: '#ffd23f', stripe: '#e8483a' }]],
-  bo: [['earmuffs', { col: '#ff8fc7', band: '#2b2840' }], ['scarf', { col: '#6a3fc8', stripe: '#fff' }]],
+  bo: [['earmuffs', { col: '#ff8fc7', band: '#2b2840' }], ['scarf', { col: '#3fc8b0', stripe: '#fff' }]],
 });
 defineOutfit('firefighters', { // Rising Lava
   pip: [['helmet', { col: '#e8202a', stripe: '#ffd23f', visor: '#ffd23f' }], ['shirt', { col: '#3a3a4a', top: -7, stripes: null, belt: '#ffd23f' }]],
