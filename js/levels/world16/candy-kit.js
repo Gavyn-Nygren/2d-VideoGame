@@ -9,7 +9,8 @@
      SW.lampshade(c, x, y, s, col)        a hanging glass lamp      SW.pipe(c, pts, w, col)  brass pipe with collars
      SW.gear(c, r, n, col)  SW.oven(c, x, y, s, seed)  SW.shelf(c, x, y, w, seed, h)  shelves with jars
    Backdrops: w16shop (a sweet shop in the evening), w16kitchen (ovens, copper, steam), w16town (candy town by night),
-   w16canyon (a canyon of cake and chocolate falls), w16works (the great hall of the factory). */
+   w16canyon (a canyon of cake and chocolate falls), w16works (the great hall of the factory); inside a machine: w16pipes (teal), w16brass
+   (red and brass), w16run (night blue), w16gum (pink). */
 'use strict';
 
 const SW = {
@@ -254,3 +255,36 @@ Backdrop.scene('w16storm', {
   ],
   live(t, k) { if (k !== 1) return; ctx.lineCap = 'round'; for (let i = 0; i < 46; i++) { const u = (t * (0.5 + (i % 5) * 0.09) + i * 0.0791) % 1, x = 1040 - u * 1160 + (i % 7) * 20, y = (i * 83) % 560 + u * 120 - 60; ctx.strokeStyle = ['rgba(255,255,255,0.6)', 'rgba(255,200,215,0.6)', 'rgba(255,235,190,0.6)'][i % 3]; ctx.lineWidth = 1.4 + (i % 3) * 0.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 11, y - 2.4); ctx.stroke(); } },
 });
+
+/* The inside of a sweet machine: a painted iron wall, cogs far off, glass tubes full of gumballs, copper, gauges, striped
+   pistons. P: wall [top, bottom], far, gear, tube (the metal of the collars), post [a, b], glow. */
+const _swMachine = (name, P) => Backdrop.scene(name, {
+  sky(c, w, h, R) {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, P.wall[0]); g.addColorStop(1, P.wall[1]); c.fillStyle = g; c.fillRect(0, 0, w, h); const q = c.createRadialGradient(w * 0.6, h * 0.42, 20, w * 0.6, h * 0.42, 560); q.addColorStop(0, Brush.a(P.glow, 0.5)); q.addColorStop(1, Brush.a(P.glow, 0)); c.fillStyle = q; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 160) for (let y = -40; y < h; y += 135) { const s = R(-0.1, 0.1); c.fillStyle = s > 0 ? `rgba(255,255,255,${s * 0.8})` : `rgba(0,0,0,${-s})`; c.fillRect(x + 2, y + 2, 156, 131); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x, y, 160, 2.5); c.fillRect(x, y, 2.5, 135); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + 3, y + 3, 154, 2); for (const [i, j] of [[10, 10], [150, 10], [10, 124], [150, 124]]) { c.fillStyle = 'rgba(0,0,0,0.28)'; circleOn(c, x + i, y + j + 1, 3.4); c.fill(); c.fillStyle = 'rgba(255,255,255,0.22)'; circleOn(c, x + i, y + j, 2.4); c.fill(); } }
+  },
+  layers: [
+    { par: 0.07, w: 1.5, blur: 1, paint(c, w, h, R, p) {
+      for (let i = 0; i < 9; i++) { const x = (i + R(0.2, 0.8)) / 9 * w, y = R(20, 500), r = R(60, 150), n = R.int(10, 18), a = R(0, 1); p(x, r, X => { c.save(); c.translate(X, y); c.rotate(a); c.globalAlpha = 0.75; SW.gear(c, r, n, i & 1 ? P.far : Brush.mix(P.far, P.gear, 0.4)); c.restore(); }); }
+      for (const y of [120, 392]) { c.fillStyle = Brush.dark(P.far, 0.45); c.fillRect(0, y, w, 26); c.fillStyle = Brush.a(P.glow, 0.35); c.fillRect(0, y, w, 3); for (let x = 20; x < w; x += 48) { c.fillStyle = Brush.dark(P.far, 0.65); circleOn(c, x, y + 14, 7); c.fill(); } }
+    } },
+    { par: 0.17, w: 1.6, blur: 0.4, paint(c, w, h, R, p) {
+      for (let i = 0; i < 6; i++) { // glass tubes, full
+        const x = (i + 0.5) / 6 * w + R(-30, 30), tw = R(38, 62), bend = i % 3 === 1, y0 = bend ? R(60, 180) : -10, y1 = i % 3 === 2 ? R(330, 420) : h + 10; p(x, 120, X => {
+          c.fillStyle = 'rgba(8,14,26,0.4)'; c.fillRect(X - tw / 2, y0, tw, y1 - y0); c.save(); c.beginPath(); c.rect(X - tw / 2, y0, tw, y1 - y0); c.clip(); const Q = Brush.rng(i * 9 + 3), r = tw * 0.17; for (let y = y0 + Q(20, 90); y < y1 + 8; y += r * 1.5) for (let k = 0; k < 3; k++) SW.ball(c, X - tw / 2 + r + (k + Q(-0.12, 0.12)) * r * 1.95, y + Q(-3, 3), r, Brush.mix(Q.pick(SW.GUM), P.wall[1], 0.22)); c.restore();
+          const g = c.createLinearGradient(X - tw / 2, 0, X + tw / 2, 0); g.addColorStop(0, 'rgba(255,255,255,0.45)'); g.addColorStop(0.16, 'rgba(255,255,255,0.05)'); g.addColorStop(0.7, 'rgba(255,255,255,0.02)'); g.addColorStop(0.8, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0.12)'); c.fillStyle = g; c.fillRect(X - tw / 2, y0, tw, y1 - y0);
+          for (let y = y0 + 4; y < y1; y += 170) { c.fillStyle = Brush.dark(P.tube, 0.5); rrOn(c, X - tw / 2 - 6, y - 2, tw + 12, 20, 5); c.fill(); c.fillStyle = P.tube; rrOn(c, X - tw / 2 - 5, y, tw + 10, 14, 4); c.fill(); c.fillStyle = Brush.lite(P.tube, 0.5); c.fillRect(X - tw / 2 - 2, y + 2, tw + 4, 2.4); }
+          if (bend) SW.pipe(c, [[X, y0 + 6], [X, y0 - 40], [X + 110, y0 - 40], [X + 110, -20]], 26, P.tube);
+        }); }
+      for (let i = 0; i < 7; i++) { const x = (i + R(0.1, 0.9)) / 7 * w, y = R(70, 440); if (i % 3 === 0) p(x, 90, X => SW.pipe(c, [[X - 80, y], [X, y], [X, y + 90], [X + 70, y + 90]], 14, P.tube)); else p(x, 40, X => { const r = 24; c.fillStyle = Brush.dark(P.tube, 0.5); circleOn(c, X, y, r + 4); c.fill(); c.fillStyle = P.tube; circleOn(c, X, y, r + 1); c.fill(); c.fillStyle = '#fff6e6'; circleOn(c, X, y, r - 4); c.fill(); c.strokeStyle = '#5a3a3a'; c.lineWidth = 2; for (let k = 0; k < 7; k++) { const a = 2.4 + k * 0.75; c.beginPath(); c.moveTo(X + Math.cos(a) * 15, y + Math.sin(a) * 15); c.lineTo(X + Math.cos(a) * 19, y + Math.sin(a) * 19); c.stroke(); } c.strokeStyle = '#e8304f'; c.lineWidth = 3; c.beginPath(); c.moveTo(X, y); const a = 2.4 + i * 0.7; c.lineTo(X + Math.cos(a) * 15, y + Math.sin(a) * 15); c.stroke(); }); }
+    } },
+    { par: 0.34, w: 1.8, paint(c, w, h, R, p) {
+      for (let i = 0; i < 5; i++) { const x = (i + 0.5) / 5 * w + R(-60, 60), y = R(120, 330); p(x, 90, X => { if (i % 2) { SW.cane(c, X, -10, h + 10, 34, P.post[0], P.post[1]); for (const yy of [y - 90, y + 130]) { c.fillStyle = Brush.dark(P.tube, 0.5); rrOn(c, X - 30, yy, 60, 24, 7); c.fill(); c.fillStyle = P.tube; rrOn(c, X - 28, yy + 1, 56, 18, 6); c.fill(); c.fillStyle = Brush.lite(P.tube, 0.5); c.fillRect(X - 22, yy + 3, 44, 3); } } else { SW.lampshade(c, X, y - 40, 30, P.glow); SW.pipe(c, [[X + 66, -20], [X + 66, h - 120], [X + 170, h - 120], [X + 170, h + 20]], 18, P.tube); } }); }
+    } },
+  ],
+  live(t, k, at) { if (k !== 1) return; for (let i = 0; i < 4; i++) { const q = at((i + 0.5) / 4 * 1536, 470 - (i % 3) * 120); if (q.on) SW.steam(q.x, q.y, t + i * 1.9, 0.7); } },
+});
+_swMachine('w16pipes', { wall: ['#2f7f86', '#1f5a6a'], far: '#3f8f94', gear: '#e0a24a', tube: '#e0a24a', post: ['#ff5f86', '#fff8f4'], glow: '#ffe6b0' });
+_swMachine('w16brass', { wall: ['#a8543f', '#6b2f3a'], far: '#a86044', gear: '#ffc45a', tube: '#f0b04a', post: ['#3fae8a', '#fff6e6'], glow: '#ffd890' });
+_swMachine('w16run', { wall: ['#2c4a8a', '#1f2f5f'], far: '#3f62a0', gear: '#6f9fd8', tube: '#8fa4cc', post: ['#e0a03a', '#e6e2ea'], glow: '#9fd8ff' });
+_swMachine('w16gum', { wall: ['#d8688f', '#8f3a68'], far: '#c25a88', gear: '#ff9fc0', tube: '#ffd6a0', post: ['#ff4f8a', '#fff0f4'], glow: '#ffe0ea' });
