@@ -349,6 +349,8 @@ MODES.seesaw = {
     for (const b of [st.p1, st.p2, st.b5, st.p3]) if (!b.dead && st.front > b.x) { b.dead = true; b.fy = 0; b.fv = 0; b.fa = 0; b.fr = -0.8; Sfx.play('seesawCrack'); FX.shards(b.x, b.y, 14, ['#c98b4e', '#8a5a35'], 320); }
     if (st.front > 42 * T && !st.sky.off) { st.sky.off = true; FX.shards(43 * T, 12 * T, 12, ['#4a3a52'], 300); }
     if (st.front > 101 * T && !st.stackDown) { st.stackDown = true; this.stack(false); FX.shards(3060, 430, 20, ['#b3786a', '#d39a86'], 340); }
+    // one is down in the square, the other still up on the roofs: the picture goes with the one who is running (and pulls nobody along)
+    for (const p of ps) { const o = ps[1 - p.id]; if (p.alive && o.alive && o.x > 139 * T && o.x - p.x > 900) { const v = 34 * T; Cam.show(p.x - v * 0.42, seesawFeet(p) - 11.5 * T, v, v * H / W, 0.25); } }
     // too deep to come back up
     for (const p of ps) if (p.alive && p.x > 25 * T && p.x < 139 * T - 4 && seesawFeet(p) > (p.x > 64 * T ? 29 : 22) * T) kill(p);
     // the gargoyle who hates being looked at
@@ -364,6 +366,8 @@ MODES.seesaw = {
     const st = G.mst; if (!st.chase || st.leap[p.id]) return;
     // back to the last roof they stood on, and the crumbling edge steps back with them
     const far = Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x : 0); let s = SEESAW.spots[0]; for (const q of SEESAW.spots) if (q[0] * T <= Math.max(G.safe[p.id] ? G.safe[p.id].x + 30 : 0, s[0] * T)) s = q;
+    // (a partner who is ahead waits on a later roof: come back there, not two roofs behind)
+    const o = G.players[1 - p.id]; if (o && o.alive) for (const q of SEESAW.spots) if (q[0] * T <= o.x && q[0] > s[0]) s = q;
     G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; this.rebuild(st, s[0] * T - 420); void far;
   },
   rebuild(st, x) {

@@ -187,7 +187,7 @@ MODES.tug = {
   resetRound(n, info) {
     const st = G.mst;
     st.twist = this.testTwist || (info.suddenDeath ? 'sudden' : TUG.twists[(n - 1) % TUG.twists.length]); this.enter(st);
-    G.level.def.scenes = TUG.twists.map(q => 'tug' + q);   // (the next place's painting is made ahead of time)
+    G.level.def.scenes = null;   // (step() turns on the painting of the next place once the round is under way, so the start stays smooth)
     const K = st.K = Object.assign({}, TUG, TUG.tw[st.twist] || {});
     K.P0 = Math.max(TUG.P1 + 0.1, TUG.P0 - TUG.roundStep * (Math.min(n, 6) - 1));   // every round's beat starts a bit faster
     st.help = this.testHelp ? this.testHelp.slice() : [0, 1].map(k => clamp(info.wins[1 - k] - info.wins[k], 0, K.helpMax));
@@ -355,6 +355,7 @@ MODES.tug = {
   },
   // ---- after the players moved: rope, mud, crates, the loss check ----
   step(dt) {
+    if (!G.level.def.scenes && G.mst.t > 2) G.level.def.scenes = TUG.twists.map(q => 'tug' + q);
     const st = G.mst, K = st.K;
     st.ro += st.rv * dt; st.rv *= Math.exp(-dt / K.tau);
     if (st.t > K.spreadAt) {

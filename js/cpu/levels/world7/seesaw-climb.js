@@ -76,8 +76,17 @@
     const flying = !!M.fly[o.id] || (o.alive && !o.grounded && Math.abs(seesawCx(o) - b.x) < b.half + 60 && feet(o) < b.fl - 40);
     if (b.slam && b.on[p.id]) { out.jump = tap(p); return out; }
     const right = info.partnerCpu ? p.id === 0 : cpuFor(st, 'rt', onB(b, o, 1) || (N(o) > 49 && !M.fly[o.id]), dt) > 0.15 ? false : N(o) < 40.2 || st.right !== false; st.right = right;
+    // the partner's weight has swung this end up: hop onto it from below, then hop on it to throw them
+    if (right && b.t < -0.5 && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
+      cpuSteer(out, p, col(1), 5); const hop = b.on[p.id] ? cpuFor(st, 'hop', onB(b, o, -1), dt) > 0.3 : p.grounded; out.jump = p.grounded ? hop && tap(p) : p.vy < 0; return out;
+    }
     if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, col(1), 5); if (cpuFor(st, 'sit', true, dt) > 2) cpuSay(p, 'Jump on the high end!', 2.4); return out; } cpuFor(st, 'sit', false, dt); return go(st, p, col(1) / T, 39, 6); }
     if (b.on[p.id] && flying) { cpuSteer(out, p, col(st.side), 5); return out; }
+    // fell off the ledge onto the hall floor: no way back up on this side, so hop on the high end instead
+    if (x > 40 * T + 8 && feet(p) > 37 * T) {
+      const c = col(-1), ready = onB(b, o, 1) && b.t > 0.6 && Math.abs(x - c) < 12; cpuSteer(out, p, c, 5);
+      if (!p.grounded) out.jump = p.vy < 0; else if (b.on[p.id] ? cpuFor(st, 'hop', ready, dt) > 0.3 : Math.abs(x - c) < 30) out.jump = tap(p); return out;
+    }
     if (!p.grounded && x > 39.6 * T) return drop(st, p, b, -1, 40 * T, true);
     if (Math.abs(feet(p) - 36 * T) < 3) { if (onB(b, o, 1) && b.t > 0.9) return drop(st, p, b, -1, 40 * T, true); return go(st, p, 38.4, 35, 6); }
     return go(st, p, 38.4, 35, 6);
