@@ -6,7 +6,8 @@
      - Where to stand: every so often it scores the spots it could stand on (floor, hill, planks, fort tops) by how quickly
        it gets there, whether it would have a throw that reaches you from there (it flies the snowball with the game's own
        numbers, the same line the game draws while you aim), not too close, and a little better behind its own fort wall
-       (until the sun melts it). cpuNav walks it there.
+       (until the sun melts it). cpuNav walks it there. In the street with the snowplough it leaves the road when the
+       bells ring (easy often hears them late).
      - Throwing: with a snowball in hand it checks the throws it would have facing you from where it stands: the quick
        tap first, then aimed throws from -5° to 75°. When one reaches you it stops, turns to you if needed, and taps, or
        holds throw, tilts the aim with ▲ / ▼ to that angle and lets go when the dotted line reaches you. Tap throws fly
@@ -35,13 +36,16 @@
     pack: by(s, 0.5, 0.8, 1),       // chance it ducks to pack snow when its hands are empty
     wait: by(s, 0.45, 0.28, 0.1),   // pause before throwing once it has a shot (on top of seeing late)
     mega: 0.4 + 0.6 * s,            // chance it goes for the MEGA snowball
+    deaf: by(s, 2.6, 1.6, 0.6),     // how late it may hear the snowplough's bells (s)
     aimErr: by(s, 45, 28, 12),      // how far off (px) it may judge where you stand, new for every throw
     spotEvery: by(s, 1.4, 0.7, 0.7),// how often it thinks again about where to stand (s, plus up to half more)
     dawdle: by(s, 0.5, 0.2, 0),     // a short stop (no walking, no new throw) this often per second
     fumble: by(s, 0.5, 0.15, 0.05), // chance a throw goes wrong: let go at whatever angle it has after a moment
   });
   const SN = () => MODES.snow.K;
-  const radius = (mst, k, mega) => (mega ? SN().rMega : (SN().r + SN().cbR * mst.b[k]) * (mst.twist === 'giant' ? SN().giantR : 1));
+  const radius = (mst, k, mega) => (mega ? SN().rMega : (SN().r + SN().cbR * mst.b[k]) * (mst.F.giant ? SN().giantR : 1));
+  // does a snowball of k's stop at (x, y)? (a MEGA smashes through bricks)
+  const stops = (x, y, mega, k) => { const tx = Math.floor(x / T), ty = Math.floor(y / T), ch = MODES.snow.tile(tx, ty); return ch === '%' || (ch === 'P' && !mega && MODES.snow.owner(tx, ty) !== k); };
   // what it sees of a player: the box snowballs test against (ducking makes it shorter) and how it is moving
   function look(q) {
     const b = MODES.snow.box(q);
@@ -55,9 +59,7 @@
     const dt = DT * stride, n = Math.ceil(2.2 / dt);
     for (let i = 1; i <= n; i++) {
       vy += K.ballG * dt; vx += wind * dt; x += vx * dt; y += vy * dt;
-      if (y > H + 20 || x < -20 || x > W + 20) break;
-      const ch = tile(Math.floor(x / T), Math.floor(y / T));
-      if (ch === '#' || (ch === 'P' && !mega && Math.floor(x / T) < COLS / 2 !== (from.id === 0))) break;
+      if (MODES.snow.gone(x, y) || stops(x, y, mega, from.id)) break;
       const t = i * dt, dx = lead ? clamp(tg.vx * Math.min(t, 0.7), -160, 160) : 0;
       const box = { x: tg.x + dx - pad, y: tg.y - pad, w: tg.w + 2 * pad, h: tg.h + pad };
       if (MODES.snow.circRect(x, y, r, box)) return { hit: true, t };
@@ -88,13 +90,13 @@
   }
   // every tile a player can stand in (floor, hill steps, planks, fort tops), rebuilt when a brick breaks
   function spots(st) {
-    let key = '';
+    let key = G.mst.field;
     for (const f of G.mst.forts) key += tile(f.tx, f.ty) === 'P' ? '1' : '0';
     if (st.spots && st.spotsKey === key) return st.spots;
     const list = [];
-    for (let ty = 1; ty < ROWS - 1; ty++) for (let tx = 1; tx < COLS - 1; tx++) {
+    for (let ty = 8; ty < 23; ty++) for (let tx = 8; tx < 38; tx++) {
       const ch = tile(tx, ty), below = tile(tx, ty + 1);
-      if (ch !== '#' && ch !== 'P' && (below === '#' || below === 'P' || below === '=')) list.push({ cx: tx * T + T / 2, feet: (ty + 1) * T, tx, ty });
+      if (ch !== '%' && ch !== 'P' && ch !== '=' && (below === '%' || below === 'P' || below === '=')) list.push({ cx: tx * T + T / 2, feet: (ty + 1) * T, tx, ty });
     }
     st.spotsKey = key;
     return (st.spots = list);
@@ -107,7 +109,7 @@
     return k === 0 ? cx < near && cx > near - 70 : cx > near && cx < near + 70;
   }
   // pick where to stand: quick to reach, a throw that reaches you from there, not too close, a little better behind its fort wall
-  function pickSpot(st, p, ov, mst) {
+  function pickSpot(st, p, ov, mst, road) {
     const pcx = cpuCx(p), pf = cpuFeet(p), list = spots(st);
     const mega = mst.pl[p.id].mega;
     let best = null;
@@ -115,7 +117,8 @@
       const dx = ov.cx - sp.cx, dist = Math.abs(dx);
       if (dist < 40) continue;
       let sc = Math.abs(sp.cx - pcx) / 220 + Math.max(0, pf - sp.feet) / 200 + Math.max(0, sp.feet - pf) / 400;
-      if (!mst.melt && sp.feet === SN().floorY && behindWall(mst, p.id, sp.cx)) sc -= 0.4;
+      if (sp.feet > mst.floorY && mst.plough) { if (road) continue; sc += 0.8; } // (the road: only to cross, or for the MEGA)
+      if (!mst.melt && sp.feet === mst.floorY && behindWall(mst, p.id, sp.cx)) sc -= 0.4;
       if (dist < 110) sc += 1.2; else if (dist > 330) sc += (dist - 330) / 200;
       if (sc > (best ? best.sc : 1e9)) continue;
       if (st.bad && G.time < st.bad.until && Math.abs(st.bad.cx - sp.cx) < 20 && st.bad.feet === sp.feet) continue;
@@ -132,9 +135,7 @@
     for (const w of ways) res[w.k] = Infinity;
     for (let i = 1; i <= 50; i++) {
       vy += SN().ballG * dt; if (b.k >= 0) vx += wind * dt; x += vx * dt; y += vy * dt;
-      if (y > H + 20 || x < -20 || x > W + 20) break;
-      const ch = tile(Math.floor(x / T), Math.floor(y / T));
-      if (ch === '#' || (ch === 'P' && !b.mega && Math.floor(x / T) < COLS / 2 !== (b.k === 0))) break;
+      if (MODES.snow.gone(x, y) || stops(x, y, b.mega, b.k)) break;
       const t = i * dt;
       for (const w of ways) {
         if (res[w.k] < Infinity) continue;
@@ -204,28 +205,34 @@
 
       /* ---- where to stand ---- */
       st.spotT -= dt;
+      // the snowplough: off the road while its bells ring (each time it may hear them late)
+      const Q = mst.plough; if (Q && Q.n !== st.roadN) { st.roadN = Q.n; st.ear = 3.2 - Math.random() * sk.deaf; }
+      const road = !!Q && MODES.snow.roadBad(mst, st.ear), onRoad = Q && cpuFeet(p) > mst.floorY + 20, flee = road && onRoad;
+      if (road && st.spot && st.spot.feet > mst.floorY) { st.spot = null; st.spotT = 0; }
       const m = mst.mega;
       let goal = null;
       if (m && !s.mega && !mst.pl[o.id].mega) {
         if (st.megaFor !== m) { st.megaFor = m; st.megaGo = Math.random() < sk.mega; }
         const dMe = Math.hypot(pcx - m.x, cpuFeet(p) - m.y), dO = Math.hypot(ov.cx - m.x, ov.feet - m.y);
-        if (st.megaGo && dMe < dO + 60) {
+        if (st.megaGo && dMe < dO + 60 && !(road && m.y > mst.floorY)) {
           let ty = Math.floor(m.y / T);
-          while (ty < ROWS - 1 && !'#P='.includes(tile(Math.floor(m.x / T), ty + 1))) ty++;
+          while (ty < 22 && !'%P='.includes(tile(Math.floor(m.x / T), ty + 1))) ty++;
           goal = { cx: m.x, feet: (ty + 1) * T };
         }
       }
       // empty hands and its snowball pile is close: grab one there
       const pile = mst.piles && mst.piles[p.id];
       if (!goal && !hasBall && pile && Math.abs(pile.x - pcx) < 130) goal = { cx: pile.x, feet: pile.y, pile: true };
+      if (flee) { const l = 16.4 * T, r = 29.6 * T; goal = pcx < 23 * T ? { cx: l, feet: mst.floorY } : { cx: r, feet: mst.floorY }; }
       if (!goal) {
-        if (!st.spot || st.spotT <= 0) { st.spot = pickSpot(st, p, ov, mst) || st.spot; st.spotT = sk.spotEvery * (1 + Math.random() * 0.5); }
+        if (!st.spot || st.spotT <= 0) { st.spot = pickSpot(st, p, ov, mst, road) || st.spot; st.spotT = sk.spotEvery * (1 + Math.random() * 0.5); }
         goal = st.spot;
       }
 
       /* ---- throwing ---- */
       let act = false, stand = false;
-      if (st.hold) {
+      if (flee && !st.hold) st.plan = null;
+      else if (st.hold) {
         const h = st.hold;
         h.t += dt;
         if (h.tap) { act = s.hold < 0 && h.t < 0.05; if (!act) st.hold = null; } // pressed until the throw starts, then let go
@@ -280,7 +287,7 @@
       } else { st.plan = null; st.waitT = 0; }
 
       /* ---- moving ---- */
-      const d = st.dodge;
+      const d = flee ? null : st.dodge;
       if (st.hold && !st.hold.tap) { /* aiming: its ▲ ▼ are the tilt, set above; it stands still */ }
       else if (d && d.k !== 'stay') {
         if (d.k === 'duck') out.down = true;

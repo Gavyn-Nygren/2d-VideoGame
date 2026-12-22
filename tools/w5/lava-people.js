@@ -5,7 +5,7 @@
 //   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.35 s before each jump
 //   eager  plays its role, but every 4-12 s often runs off to one side for 1-3 s, jumping now and then (an excited kid)
 //   slow   plays its role, but holds still for 2-5 s every 8-15 s and walks at about half speed (a younger player)
-// Prints per run: cleared or not, the time, the ouches, each tower's time, the closest the lava came, how many
+// Prints per run: cleared or not, the time, the ouches, each part's time, the closest the lava came, how many
 // "stuck" spots (8 s or more where the computer's character moves less than 24 px), and the computer's busiest second
 // of key changes (left/right/jump/down flips; a person can't read more than about 10 a second).
 'use strict';
@@ -62,8 +62,8 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       delete G.results[i];
       P.loadLevel(i);
       const cpu = G.players[1 - hid];
-      const pos = () => ({ x: cpu.x, y: cpu.y + (G.mst.camY || 0) + G.room * 1e5 });
-      let anchor = Object.assign(pos(), { t: 0 }), n = 0, flagged = false, stuck = 0, flips = 0, win = [], last = null, close = 1e9;
+      const pos = () => ({ x: cpu.x, y: cpu.y });
+      let anchor = Object.assign(pos(), { t: 0 }), n = 0, flagged = false, stuck = 0, flips = 0, at = '', win = [], last = null, close = 1e9;
       const steps = Math.round(maxT / P.DT);
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 240 && G.mode === 'play'; k++, n++) {
@@ -74,9 +74,9 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
           else if (t - anchor.t > 8 && !flagged) { flagged = true; stuck++; }
           const key = cpu.input ? ['left', 'right', 'jump', 'down'].map(k2 => (cpu.input[k2] ? 1 : 0)).join('') : '';
           if (last != null && key !== last) win.push(t);
-          last = key; while (win.length && win[0] < t - 1) win.shift(); flips = Math.max(flips, win.length);
-          if (st.started && st.wait <= 0 && G.mode === 'play') {
-            const lf = Math.max(...G.players.map(p => (p.alive ? p.y + st.camY + p.h : -1e9)));
+          last = key; while (win.length && win[0] < t - 1) win.shift(); if (win.length > flips) { flips = win.length; at = `part ${st.sec + 1} ${st.phase} at ${Math.round(t)} s`; }
+          if (st.started && st.wait <= 0 && st.phase === 'climb' && G.mode === 'play') {
+            const lf = Math.max(...G.players.map(p => (p.alive ? p.y + p.h : -1e9)));
             close = Math.min(close, st.lavaY - lf);
           }
         }
@@ -84,9 +84,9 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       }
       P.CPU.filter = null; B.think = think0;
       const res = G.results[i], st = G.mst;
-      return { done: !!res, time: res ? Math.round(res.time) : null, room: G.room, ouches: st.ouches, towers: (st.floorT || []).map(x => Math.round(x)), stuck, flips, close: Math.round(close) };
+      return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, towers: (st.partT || []).map(x => Math.round(x)), stuck, flips, at, close: Math.round(close) };
     }, { hum, hid, seed, maxT });
-    console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, tower ' + (r.room + 1)}  ouches ${r.ouches}  towers ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s${errs.length ? '  ERR ' + errs[0] : ''}`);
+    console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, part ' + (r.room + 1)}  ouches ${r.ouches}  parts ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s (${r.at})${errs.length ? '  ERR ' + errs[0] : ''}`);
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
