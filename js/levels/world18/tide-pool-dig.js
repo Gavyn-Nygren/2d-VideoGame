@@ -256,6 +256,11 @@ MODES.tidedig = {
     this.blobs(st, dt); this.kingStep(st, dt); this.waters(st, dt); this.crabStep(st, dt);
     // where the story is
     const far = Math.max(...ps.map(p => (p.alive ? N(p) : 0))), back = Math.min(...ps.map(p => N(p))), low = ps.every(p => p.alive && p.y > 33 * T);
+    // Pip dug through higher up and Bo can't follow: the rest of the sand slides down
+    for (const [x0, x1, y0, y1] of [[26, 28, 13, 19], [61, 62, 14, 19]]) if (far > x1 + 3 && back < x0 && back > x0 - 9 && [...'01'].some(k => tile(x0 + +k, y1) === '%')) {
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (tile(x, y) === '%') { L.grid[y][x] = '.'; FX.shards((x + 0.5) * T, (y + 0.5) * T, 5, ['#f6d592', '#e0b06a', '#fff0c0'], 210); }
+      FX.dust((x0 + x1 + 1) / 2 * T, (y1 + 1) * T, 0, 12, 'rgba(240,210,150,0.8)'); Sfx.play('tpSlam'); fxShake(0.2);
+    }
     if (st.at === 1 && far > 31) { st.at = 2; HUD.chapter('The Rock Pools', 'Fill the basin, float the raft'); } if (st.at === 2 && far > 60) { st.at = 3; HUD.chapter('The Tide Flats', 'Big waves! Hide behind a rock'); } if (st.at === 3 && back > 93) { st.at = 4; HUD.chapter('The Wreck', 'Pip: board up the leaks. Bo: bail!'); } if (st.at === 4 && low) { st.at = 5; const k = st.k; k.s = 'sleep'; k.x = 125 * T; k.y = 42 * T; k.sink = 0; k.t = 0; HUD.chapter('The Grotto', 'Shhh... he’s asleep'); }
     if (st.at === 4 && !st.whoosh && [103, 104, 105].some(x => [27, 28, 29].every(y => tile(x, y) !== '%'))) { st.whoosh = 1; for (let x = 103; x < 106; x++) for (let y = 27; y < 30; y++) if (tile(x, y) === '%') L.grid[y][x] = '.'; Sfx.play('tpWave'); fxShake(0.35); FX.word('WHOOOSH!', 104.5 * T, 25 * T, '#bff0ff', 30); }
     if (st.at === 5) this.tiptoe(st, dt); if (st.at === 8) { const k = st.k; if (k.s === 'wait' && k.t > 0.9 || (k.s === 'wait' && (k.t += dt) > 0.9)) { k.s = 'rise'; k.t = 0; k.x = 176 * T; k.y = gy; k.sink = 1; HUD.chapter('King Pinch', 'Bo: splash his face! Pip: dig under him!'); } }

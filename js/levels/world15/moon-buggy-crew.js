@@ -202,8 +202,11 @@ MODES.buggy = {
     }
     return { b, t, dead, hook, roof, air, gain: b.x - x0 };
   },
+  // flown over the mouth of the caves, onto the mountain: there is no way on up there
+  onTop(st, b) { const C = st.C; return b.x > C.at.mouth.x + 130 && b.x < C.gey.x - 130 && b.y < C.wy(b.x) - 500; },
   lost(st, b) {
-    const C = st.C, L = C.lake, S = C.sea, V = C.gey; if (b.x > L.x0 && b.x < L.x1) return b.y > L.y - 6; if (b.x > S.x0 + 10 && b.x < S.x1 - 10) return b.y > S.y + 34; if (b.x > V.x - 160 && b.x < V.x + 420) return b.y > V.y + 200; if (b.x > C.at.lip.x + 10) return b.y > C.at.lip.y + 330; return b.y > C.wy(b.x) + 270;
+    const C = st.C, L = C.lake, S = C.sea, V = C.gey; if (b.on && this.onTop(st, b)) return true;
+    if (b.x > L.x0 && b.x < L.x1) return b.y > L.y - 6; if (b.x > S.x0 + 10 && b.x < S.x1 - 10) return b.y > S.y + 34; if (b.x > V.x - 160 && b.x < V.x + 420) return b.y > V.y + 200; if (b.x > C.at.lip.x + 10) return b.y > C.at.lip.y + 330; return b.y > C.wy(b.x) + 270;
   },
 
   // ---------- Bo's claw
@@ -272,7 +275,7 @@ MODES.buggy = {
     else if (b.on && v > 120 && Math.random() < v / 5200) { const p = this.pt(b, -44, 32); FX.dust(p.x, p.y, -Math.sign(b.vx), 2, MBUGart.dust(st)); }
   },
   shatter(st, w) { w.on = false; st.near.t = 0; Sfx.play('mbSmash'); fxShake(0.4); hitStop(0.06); rumble && rumble(0, 0.8, 200); for (let i = 0; i < 7; i++) FX.shards(w.x, w.y - 30 - i * 42, 7, ['#ffd0f0', '#ff8ad0', '#ffffff', '#c86ae0'], 420); FX.ring(w.x, st.b.y, 150, '#ffd6f4', 6, 0.45); Lumen.flash('#ff9ae0', 0.4); },
-  oops(st) { if (st.wipe) return; st.oops++; st.wipe = 0.001; Sfx.play('mbOops'); if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; st.zip.on = false; const b = st.b, L = st.C.lake; if (b.x > L.x0 && b.x < L.x1) { FX.splash(b.x, L.y, 2, '#9ff5ff'); Sfx.play('splash'); } },
+  oops(st) { if (st.wipe) return; st.oops++; st.wipe = 0.001; Sfx.play('mbOops'); if (this.onTop(st, st.b)) FX.word('No way on up here!', st.b.x, st.b.y - 90, '#bff4ff', 26); if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; st.zip.on = false; const b = st.b, L = st.C.lake; if (b.x > L.x0 && b.x < L.x1) { FX.splash(b.x, L.y, 2, '#9ff5ff'); Sfx.play('splash'); } },
   restore(st) {
     const C = st.C, f = st.ck, tank = st.b.tank, R = st.ride; let x = f.x, y = f.y - 44; const b = st.b = this.fresh(x, C.wy(x) - 44); b.tank = Math.max(1, tank); b.vy = 60; if (R && R.go && !R.end) { b.x = R.x - R.len * 0.45; b.y = this.spine(R, b.x, st.T) - 60; b.vx = R.v; b.vy = 0; } st.k = this.arm(b); st.zip.x = C.zip.x0; st.zip.v = 0; st.zip.on = false; st.stars = []; st.eaten = 0; b.ev = null;
     for (const q of st.rocks) if (q.x0 > b.x - 200) { Object.assign(q, { x: q.x0, y: q.y0, vx: 0, vy: 0, on: true, held: false, live: false }); } for (const q of st.cheese) if (q.x0 > b.x - 40 && !q.eaten) Object.assign(q, { x: q.x0, y: q.y0, vx: 0, vy: 0, on: true, held: false, live: false, fly: null }); st.barrels = []; st.barT = 1.4;
