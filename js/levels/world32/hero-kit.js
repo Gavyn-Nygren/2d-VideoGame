@@ -899,21 +899,27 @@ const HEROCITY = (() => {
       placed.push({ x, y, w });
       return { x, y };
     };
-    const balloon = (str, x, y, edge, sc) => {
-      ctx.font = CK.body(fs);
-      str = K.caps(str);
-      const w = ctx.measureText(str).width + 26 * z, h = fs + 14 * z, o = place(w, h, x, y);
+    // a printed key: white, inked, with a hard shadow
+    const btn = (lab, x, y, w, S) => {
+      ctx.save(); ctx.translate(x + 1, y - S / 2); w -= 2;
+      ctx.fillStyle = INK; rr(1.6, 2.4, w, S, S * 0.24); ctx.fill();
+      ctx.fillStyle = '#ffe14a'; rr(0, 0, w, S, S * 0.24); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = `700 ${Math.round(S * 0.66)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(lab, w / 2, S / 2 + 1);
+      ctx.restore();
+    };
+    const balloon = (id, str, x, y, edge, sc) => {
+      const l = btnLine(id, str, fs, { font: CK.body(fs), caps: true, cap: 1.42, btn }), w = l.w + 26 * z, h = fs + 16 * z, o = place(w, h, x, y);
       ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc); ctx.translate(-(o.x + w / 2), -(o.y + h / 2));
       K.balloon(o.x, o.y, w, h, x, { edge, lw: 4.5 });
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, o.x + w / 2, o.y + h / 2 + 1);
+      l.draw(o.x + 13 * z, o.y + h / 2 + 1, INK);
       ctx.restore();
     };
     return {
       say(id, str, x, y, col, pulse) {
         const hn = st.hints[id];
-        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
+        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
         if (K.quiet(id) || !str) return;
-        balloon(str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
+        balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
       },
     };
   };

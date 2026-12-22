@@ -210,11 +210,10 @@ function ironHumanIds() {
 }
 function ironDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
 function ironKey(id, what) {
-  const d = ironDev(id), solo = typeof cpuSolo === 'function' && cpuSolo(), pip = solo || id === 0;
-  const kb = { act: pip ? 'F' : '/', jump: pip ? 'W' : '↑', up: pip ? 'W' : '↑', down: pip ? 'S' : '↓', left: pip ? 'A' : '←', right: pip ? 'D' : '→', move: pip ? 'A D' : '← →' };
+  const d = ironDev(id);
   if (d === 'pad') return { act: glyph('act'), jump: glyph('a'), up: 'up', down: 'down', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
   if (d === 'touch') return { act: 'the round button', jump: '▲', up: '▲', down: '▼', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
-  return kb[what] || '';
+  return btnLabel(id, what);   // (their own keys: Settings can change them)
 }
 
 /* --- soft fails: the Clang --- */
@@ -1034,6 +1033,14 @@ function ironDrawSay(st, y, z) {
   ctx.restore();
   ctx.restore();
 }
+// a key drawn with the pen, for the hints
+function ironBtn(lab, x, y, w, S) {
+  ctx.save(); ctx.translate(x + 1, y - S / 2 - 1); w -= 2;
+  ctx.fillStyle = 'rgba(42,28,20,0.35)'; rr(1, 2, w, S, S * 0.25); ctx.fill();
+  ctx.fillStyle = '#fffaf0'; rr(0, 0, w, S, S * 0.25); ctx.fill(); ctx.strokeStyle = SKETCH.INK; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = `700 ${Math.round(S * 0.64)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = SKETCH.INK; ctx.fillText(lab, w / 2, S / 2 + 1);
+  ctx.restore();
+}
 // hints and job badges over the heroes' heads
 function ironDrawHeads(st, z) {
   if (G.introT > 0) return;
@@ -1054,15 +1061,14 @@ function ironDrawHeads(st, z) {
     const h = st.hints[p.id];
     if (!h || cpuBubble) continue;
     const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = Math.round(12 * z);
-    ctx.font = ironFont(fs);
-    const tw = ctx.measureText(h.text).width + 22, th = fs + 12;
+    const line = btnLine(p.id, h.text, fs, { font: ironFont(fs), cap: 1.5, btn: ironBtn }), tw = line.w + 22, th = fs + 13;
     let x = clamp(p.x + p.w / 2 - tw / 2, 4, W - tw - 4), yy = top - th - 6;
     if (yy < 74 * z) yy = p.y + p.h + 10;
     // the two heroes close together: stack the second hint above the first rather than over it
     for (const b of placed) if (x < b.x + b.w + 4 && b.x < x + tw + 4 && yy < b.y + b.h + 4 && b.y < yy + th + 4) yy = b.y - th - 6;
     placed.push({ x, y: yy, w: tw, h: th });
     ironPillBg(ctx, x, yy, tw, th, { gold: h.gold, ring: h.gold ? '#a77812' : PCOL[p.id], alpha: a });
-    ctx.save(); ctx.globalAlpha *= a; text_(ctx, h.text, x + tw / 2, yy + th / 2 + 1, fs, h.gold ? '#7a520a' : SKETCH.INK); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= a; line.draw(x + 11, yy + th / 2 + 1, h.gold ? '#7a520a' : SKETCH.INK); ctx.restore();
   }
 }
 // the page turn: a fresh sheet of paper slides in from the right with a curled edge, lettered "PART N", then the next

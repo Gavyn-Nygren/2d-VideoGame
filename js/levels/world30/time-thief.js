@@ -296,11 +296,10 @@ function tthHumanIds() {
 // each player's own keys, for hint texts (keyboard, controller or touch)
 function tthDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
 function tthKey(id, what) {
-  const d = tthDev(id), solo = typeof cpuSolo === 'function' && cpuSolo(), pip = solo || id === 0;
-  const kb = { act: pip ? 'F' : '/', jump: pip ? 'W' : '↑', up: pip ? 'W' : '↑', down: pip ? 'S' : '↓', left: pip ? 'A' : '←', right: pip ? 'D' : '→', move: pip ? 'A D' : '← →' };
+  const d = tthDev(id);
   if (d === 'pad') return { act: glyph('act'), jump: glyph('a'), up: 'stick up', down: 'stick down', left: 'stick ◀', right: 'stick ▶', move: 'the stick' }[what] || '';
   if (d === 'touch') return { act: 'the round button', jump: '▲', up: '▲', down: '▼', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
-  return kb[what] || '';
+  return btnLabel(id, what);   // (their own keys: Settings can change them)
 }
 
 /* --- the Thief: state --- */
@@ -1070,10 +1069,9 @@ function tthDrawHeads(st, rightBox, newsBox) {
   for (const k of heads) {
     const h = st.hints[k.p.id];
     if (!h || cpuBox[k.p.id]) continue;
-    // dark glass like HUD.prompt: the words, and the key at the end ("Jump up: W") on a key cap of its own
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, m = /^(.*?\S):? ((?:[^\sa-z!.]{1,2} ?[\/+] ?)?[^\sa-z!.]{1,2})([!.]?)$/.exec(h.text), said = m ? m[1].replace(/:$/, '') : h.text;
-    ctx.font = tthFont(fs);
-    const cap = m ? Math.max(fs + 8, ctx.measureText(m[2]).width + 12) : 0, tw = ctx.measureText(said).width + (big ? 26 : 20) + (cap ? cap + 6 : 0), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
+    // dark glass like HUD.prompt, with the key names in the sentence as buttons
+    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
+    const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
     const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
@@ -1082,9 +1080,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
     else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
-    let x = cx - tw / 2 + (big ? 13 : 10);
-    text(said, x, my + 0.5, fs, h.gold ? '#ffe9a8' : '#ffffff', 'left', 'body');
-    if (cap) { x = cx + tw / 2 - cap - 5; ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(x, my - fs / 2 - 2, cap, fs + 6, 5); ctx.fill(); ctx.fillStyle = '#fbf6ea'; rr(x, my - fs / 2 - 4, cap, fs + 6, 5); ctx.fill(); text(m[2], x + cap / 2, my - 0.5, fs, C.ink, 'center', 'body'); }
+    line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
 }
@@ -1102,9 +1098,9 @@ function tthHud(st) {
   const s = fmtTime(G.time) + (extra ? '   ' + extra : ''), SB = tthStripBox();
   let fs = big ? 20 : 14;
   ctx.font = tthFont(fs);
-  while (fs > 11 && W - 14 - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
-  const rw = ctx.measureText(s).width + 28, rx = pill(W - 14, 12, rw, h, 'right');
-  text(s, W - 28, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
+  while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
+  const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
+  text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
   const rightBox = [rx, 12 + h];
   const n = st.news, newsBox = tthNewsBox(st);
   if (newsBox) {
