@@ -59,7 +59,7 @@
 
   /* ---------- the maelstrom ---------- */
   N.bowl = { SQ: 0.42, R: 470, deep: r => 168 * Math.exp(-((r / 128) ** 1.15)), at(cx, cy, r, a) { return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * this.SQ + this.deep(r)]; } };
-  let swirl = null, eye = null;
+  let swirl = null, eye = null; KEPT.push(() => { swirl = eye = null; });
   const paintSwirl = () => {
     const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), R = Brush.rng(77); c.translate(S / 2, S / 2); const g = c.createRadialGradient(0, 0, 20, 0, 0, S / 2); for (const [k, q] of [[0, '#0a1c34'], [0.25, '#123c5c'], [0.55, '#23708a'], [0.85, '#3f9aa4'], [1, '#4aa4a8']]) g.addColorStop(k, q); c.fillStyle = g; c.fillRect(-S / 2, -S / 2, S, S);
     const arm = (a0, r0, len, w, col) => { c.strokeStyle = col; c.lineCap = 'round'; let r = r0, a = a0; c.beginPath(); for (let i = 0; i < 26; i++) { c.lineTo(Math.cos(a) * r, Math.sin(a) * r); a += len / 26; r *= 1 - 0.011 * (len / 1.4); } c.lineWidth = w; c.stroke(); };

@@ -106,7 +106,7 @@ function startMatchRound(first) {
   m.replay = replay;
   if (!first) matchResetPlayers();
   m.phase = first && G.introT > 0 ? 'intro' : 'ready';
-  m.t = 0; m.roundT = 0; m.lastBeat = 0; m.goT = 0; m.end = null;
+  m.t = 0; m.roundT = 0; m.lastBeat = 0; m.goT = 0; m.end = null; m.place = null;
   m.timeLeft = m.roundTime; m.lastSec = Math.ceil(m.roundTime);
   for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; p.jumpBuf = 0; p.kickQueued = false; }
   hook('resetRound', m.round, { first: !!first, replay, suddenDeath: m.suddenDeath, wins: m.wins.slice() });
@@ -207,9 +207,9 @@ function matchTick(dt) {
 
 // A mode with a new place or rule every round says so in one hook, roundLines(), and draws no card of its own:
 //   [name of the place, what is new, the catch-up gift ('' if none), whose gift (0 or 1)]
-// The round card shows the name as its title, and what is new stays up through 3-2-1.
+// The round card shows the name as its title, and what is new stays up through 3-2-1. (HUD.chapter in resetRound does the same.)
 function matchPlace() {
-  const r = G.lmode && G.lmode.roundLines ? hook('roundLines') : null;
+  const r = G.lmode && G.lmode.roundLines ? hook('roundLines') : G.match.place;
   return r ? { name: r[0], what: r[1] || '', gift: r[2] || '', who: r[3] === undefined ? -1 : r[3] } : null;
 }
 // the round-banner lines under "Round N" (under the place's name, where a round has one)

@@ -323,7 +323,7 @@ function ironChaseChain(st, dt) {
     for (const p of ps) {
       if (!p.alive || !(p.input.act || p.pendingAct)) continue;
       if (Math.abs(p.x + p.w / 2 - c.x) < K.chain.grab && p.y + p.h > gy - 40) {
-        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++;
+        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++; st.hints[p.id] = null;
         Sfx.play('ironchaseChainGrab'); ironPop(st, c.x, gy - 50, 'GOT IT!', { size: 14 });
         ironHint(st, 1 - p.id, 'Take ' + NAMES[p.id] + '\'s hand! (' + ironKey(1 - p.id, 'act') + ')', { life: 4, cpu: '' });
         break;
@@ -348,7 +348,7 @@ function ironChaseChain(st, dt) {
 function ironChaseTowStart(st) {
   const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), c = ph.chain;
   ph.towLead = c.who >= 0 ? c.who : 0;
-  c.state = 'tow'; c.who = -1;
+  c.state = 'tow'; c.who = -1; st.hints = [null, null];
   ph.tow = { t: 0, x0: c.x, whipT: K.stride, whips: 0, stuff: K.towStuff.map(([kind, t], i) => ({ kind, x: c.x - 30 + K.tow.v * t, i, hit: [false, false] })) };
   // the three whip rivets: at the top of each of the first three whips (a hero is at ring - 30 / - 64)
   const R = ph.rivets.filter(r => r.x < -9000);

@@ -28,7 +28,7 @@ const NORSE = (() => {
     moon: { glow: '#a8f0ff', top: '#3f8fc0', mid: '#23548e', deep: '#10214e', line: '#d8f6ff', foam: '#f2fbff' },
     ice: { glow: '#d8fff6', top: '#6fc4d0', mid: '#3483a8', deep: '#174472', line: '#ffffff', foam: '#ffffff' },
   };
-  const TW = 1024, TH = 480, seas = {};
+  const TW = 1024, TH = 480, seas = {}; KEPT.push(() => { for (const k in seas) delete seas[k]; });
   A.sea = name => {
     if (seas[name]) return seas[name]; const q = A.PAL[name], out = seas[name] = {}, R = Brush.rng(name.length * 7 + 3);
     const make = (front) => {

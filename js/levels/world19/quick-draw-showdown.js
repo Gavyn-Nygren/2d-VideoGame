@@ -129,7 +129,8 @@ MODES.quickdraw = {
     if (def.kind !== 'duel') for (const P of st.pl) { P.x = QD.CX + (P.k ? 1 : -1) * (def.kind === 'hats' ? 290 : def.kind === 'bandits' ? 350 : 264); P.face = P.k ? -1 : 1; }
     this.light(st); this.camera(st, 0, true); this.mirror(st);
   },
-  go() { const st = G.mst; st.ph = st.def.kind === 'duel' ? 'pace' : 'play'; st.T = 0; if (G.match) G.match.goT = st.def.kind === 'duel' ? 0 : 0.4; HUD.chapter(st.def.name, st.def.sub); if (st.def.kind === 'duel') Sfx.play('qdTheme'); },
+  roundLines() { const d = G.mst.def; return d ? [d.name, d.sub] : null; },
+  go() { const st = G.mst; st.ph = st.def.kind === 'duel' ? 'pace' : 'play'; st.T = 0; if (G.match) G.match.goT = st.def.kind === 'duel' ? 0 : 0.4; if (st.def.kind === 'duel') Sfx.play('qdTheme'); },
   light(st) { const l = st.P.light(st); if (st.look !== st.P.key) { st.look = st.P.key; Lumen.look(l); } },
   mirror(st) { for (const p of G.players) { const P = st.pl[p.id]; p.x = P.x - p.w / 2; p.y = QD.GY - P.y - p.h * QD.S; p.vx = P.vx; p.vy = 0; p.alive = false; p.respawnT = Infinity; } },
   mood(P, m, secs) { P.mood = m; P.moodT = secs; },

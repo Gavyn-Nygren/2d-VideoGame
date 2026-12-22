@@ -132,7 +132,8 @@ MODES.stiltrace = {
     const st = G.mst, i = this.testStage !== undefined ? this.testStage : (n - 1) % SR_STAGES.length; st.c = srStage(i); st.n = n; st.rt = 0; st.over = 0; st.winner = -1; st.front = (n - 1) % 2; st.told = {}; st.w = { t: 0, gust: 0, next: st.c.S.gust ? st.c.S.gust[0] : 1e9 }; st.bolt = 0; st.go = 0; st.chain = [0, 0]; G.particles.length = 0;
     st.R = [0, 1].map(k => { const D = srRacer(k); D.gold = !info.suddenDeath && !st.noHelp && info.wins[1 - k] > info.wins[k]; D.y = srG(st.c, D.x) - D.h; D.up = SR.base - D.y; return D; }); this.feet(st, 0); this.seat(st, 0); Cam.lead = null; Cam.reset(); this.lens(st, 0, true); Cam.reset();
   },
-  go() { const st = G.mst; st.go = 0.001; Sfx.play('srGo'); Sfx.play('srCheer'); HUD.chapter(st.c.S.name, st.c.S.hint); },
+  roundLines() { const c = G.mst.c; return c ? [c.S.name, c.S.hint] : null; },
+  go() { const st = G.mst; st.go = 0.001; Sfx.play('srGo'); Sfx.play('srCheer'); },
   idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; st.t += dt; if (m && (m.phase === 'end' || m.phase === 'over')) { this.run(st, dt, false); return; } for (const D of st.R) { D.a = Math.sin(st.t * 1.7 + D.k * 2) * 0.05; D.h = 150 + Math.sin(st.t * 1.3 + D.k) * 14; D.y = srG(st.c, D.x) - D.h; D.up = SR.base - D.y; } this.feet(st, dt); this.seat(st, dt); this.lens(st, dt); for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; } },
   step(dt) { const st = G.mst; st.t += dt; st.rt += dt; this.run(st, dt, true); },
   timeUp() { const [A, B] = G.mst.R, d = A.x - B.x; if (Math.abs(d) < 20) return { winner: -1, reason: 'Time! Toe to toe!' }; const w = d > 0 ? 0 : 1; this.won(G.mst, w); return { winner: w, reason: 'Time! Strode the farthest!' }; },
