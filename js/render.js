@@ -1687,7 +1687,8 @@ function drawMatchHUD() {
   ctx.font = big ? S.mid + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif' : '700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
   const mw = ctx.measureText(mid).width + 28, side = 16 + Math.max(nameW[0], nameW[1]) + S.toDot + (m.need - 1) * S.gap + S.r + 2.5;
   const w = Math.round(mw + 2 * side), x0 = pill(W / 2, 10, w, S.h, 'center'), y = 10 + S.h / 2;
-  G.matchHudBox = { x0, x1: x0 + w, y1: 10 + S.h }; // where the match pill sits this frame (modes keep their pills clear of it)
+  // where the match pill sits this frame, and the clock under it (modes keep their pills clear of it, words both)
+  G.matchHudBox = { x0, x1: x0 + w, y1: 10 + S.h, clock: m.roundTime > 0 ? { x0: W / 2 - (big ? 45 : 33), x1: W / 2 + (big ? 45 : 33), y0: 0, y1: big ? 90 : 72 } : null };
   // the dot a player just won pulses during the round-end banner
   const popFor = k => (m.end && m.end.winner === k && (m.phase === 'end' || m.phase === 'over') ? Math.max(0, Math.sin(Math.min(1, m.t / 0.5) * Math.PI)) : 0);
   text(NAMES[0], x0 + 16, y + 0.5, S.name, PCOL[0], 'left');

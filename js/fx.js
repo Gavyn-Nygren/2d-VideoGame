@@ -109,16 +109,16 @@ function softPuff(col) {
 // a word whose place is in the picture, or just outside it, stays in the picture as a whole (ctx.font is set); once its place is
 // more than half a word outside, it slides out
 function fxInside(q, V) {
-  const w = ctx.measureText(q.str).width / 2 + 6; if (Cam.roll || w * 2 > V.w) return q.x;
+  const w = ctx.measureText(q.str).width / 2 + 6; if (Math.abs(Cam.roll) > 0.2 || w * 2 > V.w) return q.x;
   const l = Math.max(0, V.x - q.x - w) * 2, r = Math.max(0, q.x - V.x - V.w - w) * 2; return clamp(q.x, V.x + w - l, V.x + V.w - w + r);
 }
 // ... below the picture's top edge (also a word made just above it), the match pill (js/render.js), a part's title and the
 // counters (js/hud.js), and above the heroes' button tags, which are all drawn over it
 function fxBelow(q, V, x) {
-  const z = V.w / W; if (Cam.roll || q.y < V.y - 150 * z || q.y > V.y + V.h) return q.y;
+  const z = V.w / W; if (Math.abs(Cam.roll) > 0.2 || q.y < V.y - 150 * z || q.y > V.y + V.h) return q.y;
   const w = ctx.measureText(q.str).width / 2, half = q.size * 0.62, top = V.y + half + 4 * z, meets = (b, y) => x + w > V.x + (b.x0 - 6) * z && x - w < V.x + (b.x1 + 6) * z && y - half < V.y + (b.y1 + 4) * z && y + half > V.y + b.y0 * z;
   let y = Math.max(q.y, top); const box = G.match && G.matchHudBox;
-  for (const b of [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }]) if (b && meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
+  for (const b of [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, box && box.clock, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }]) if (b && meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
   for (const b of HUD.tags) if (meets(b, y)) { const up = V.y + (b.y0 - 3) * z - half; if (up > top) y = up; }
   // (words of this picture that were placed before it, in picture px)
   const plus = q.str[0] === '+';
