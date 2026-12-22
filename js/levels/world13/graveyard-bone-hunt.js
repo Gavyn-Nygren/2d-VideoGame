@@ -52,15 +52,15 @@ const GBH_LAND = Land.make(440, 48, m => {
   m.ground(141, 148, 24); m.ground(149, 157, 18); m.ground(171, 177, 18); m.ground(178, 179, 20); m.ground(180, 181, 22); m.ground(182, 253, 24); for (const c of [189, 197, 205]) m.fill(c, 23, 1, 1, '%');
   m.fill(214, 24, 8, 5, '%'); m.fill(222, 12, 2, 12, '%');
   // the catacombs under it, and the shaft
-  m.clear(206, 29, 48, 10); m.clear(228, 39, 21, 9); m.fill(252, 29, 2, 6); m.fill(252, 20, 1, 4, '%'); m.ground(254, 261, 39); m.fill(254, 34, 3, 2); m.fill(259, 29, 3, 2); m.ground(262, 330, 24); m.wall(206, 28, 56, 20, 'b'); m.wall(253, 24, 9, 15, 'b');
+  m.clear(206, 29, 48, 10); m.clear(228, 39, 21, 9); m.fill(252, 29, 2, 6); m.fill(252, 20, 1, 4, '%'); m.ground(254, 261, 39); m.fill(254, 34, 3, 2); m.fill(259, 29, 3, 2); m.ground(262, 330, 24); m.wall(253, 24, 9, 15, 'b'); m.wall(214, 24, 8, 5, 'b');
 });
 
 (() => {
   const LV = LEVELS.find(l => l.name === 'Graveyard Bone Hunt'); for (const k of ['rooms', 'ownHUD', 'noFalls', 'signs', 'switches', 'legend', 'tip', 'medals', 'act']) delete LV[k];
   Object.assign(LV, GBH_LAND, {
-    big: true, respawn: 'safe', recordName: 'Graveyard Bone Hunt 2', passPartners: true, act: { label: 'dig, play' }, switches: {}, signs: [],
+    big: true, respawn: 'safe', recordName: 'Graveyard Bone Hunt 2', passPartners: true, outfit: 'gbband', act: { label: 'dig, play' }, switches: {}, signs: [],
     scenes: ['gbgate', 'gblane', 'gbmarsh', 'gbgarden', 'gbcrypt', 'gbvalley', 'gbsky'],
-    cam: { zoom: 1.4, min: 0.8, look: 90, pad: [160, 105], y: 0.6 },
+    cam: { zoom: 1.4, min: 0.8, look: 90, pad: [160, 105], y: 0.7 },
     theme: { scene: 'gbgate', terrain: { base: 'forest', col: '#5f5148', col2: '#463a39', deep: '#17121e', stone: '#8d8a92', grass: '#6f9a4a', grass2: '#345a3c', flowers: ['#ffb35c', '#f4ead0', '#ff8a4a'],
       by: [[112, { grass: '#5f9a6a', grass2: '#26584a', flowers: ['#d8f0e0', '#9fe8d0'] }], [176, { grass: '#7fa08c', grass2: '#3c6660', col: '#565a66', col2: '#3e424f', flowers: ['#ffffff', '#ffd0dc'] }], [208, { body: 'rock', col: '#6f5e52', col2: '#54443e', deep: '#140e14', stone: '#a8917a', top: 'slab', grass: '#a08d78', grass2: '#6a5a50', flowers: [], under: 'roots' }], [256, { grass: '#5d8f86', grass2: '#28525a', col: '#4d5568', col2: '#38405a', flowers: ['#c8e8ff'] }]] },
       skyTop: '#10243a', skyBot: '#e08a4a', look: { day: 0.94, sun: [730, 190], sunCol: '#ffc98a', rays: 0.2, haze: 0.05, hazeCol: '#d98a5a', shadowTint: '#1a1c38', lightTint: '#ffe4c0', mist: 0.1, mistCol: '#c8b0a0', bloom: 0.3, rim: 0.6, soft: 0.4, vignette: 0.3 } },
