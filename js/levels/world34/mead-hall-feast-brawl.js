@@ -1,1245 +1,541 @@
-/* Pip & Bo - Level 34-3 Mead Hall Feast Brawl (team, World 34 Viking Voyage). */
+/* Pip & Bo - Level 34-3 Mead Hall Feast Brawl (team, World 34 Viking Voyage, mode 'meadhall'). Rebuilt December 2026.
+
+   When Vikings are hungry, they fight. The hall is full of them, and Pip and Bo are the two cooks. Whoever gets food in the
+   mouth chews, goes all happy, sits down at the wall and joins in the song, which grows with every one of them.
+   The floor has a depth: both walk left, right, up (to the back) and down (to the front). At a heap of food they pile it on
+   their heads (4 at most). Action = throw the top one, it finds the next hungry mouth ahead by itself; hold = all of it, one
+   after the other; nobody hungry ahead = pass it to the partner. With empty hands action is a bonk with the pan: it knocks a
+   Viking on his bottom, bats mugs and barrels away, lets a net of hams down, and pops the partner out of a barrel.
+   A charging Viking, a flying mug, a barrel or a ram knocks them over and the food flies off. The third knock in a short time
+   and they are put in a barrel; both in barrels = the fight begins again.
+     1 the first table: a brawl, a dust cloud with three in it, mugs; at last a giant cloud, and a whole boar to throw in,
+       which takes both of them   2 the barrel stairs: barrels of stew roll down; bat them along a row of Vikings
+     the longest table: on silver trays over it, food in the middle, open mouths at both edges, jellies, cheese ramps, fire
+     3 the great fire: rams, two huge ones, hams in nets   4 the lights go out: a troll. He is only hungry too.
+   Places: x along the hall, z the depth (0 the back edge .. 1 the front), h over the floor; MH.Y(z), MH.S(z) = the size there.
+   Tables: MH.A (the fights and their waves), MH.OB, MH.FD, MH.MT (the long table). Paintings: hall-art.js (HALL).
+   Computer: js/cpu/levels/world34/mead-hall-feast-brawl.js asks MODES.meadhall.plan(st, id), as the prompts do. */
 'use strict';
 
-/* ===== 34-3 Mead Hall Feast Brawl (mode 'meadhall', team, one screen, Gavyn's pick) =====
-   The crew is home and starving. Fling food and barrels down the long tables to feed the right Vikings before they
-   lose patience and start smashing the hall.
-   THE HALL (side view, one screen): the kitchen hatch and its food rack on the left (on the floor), three long tables
-   at three heights (A low, B middle, C top; each S.tx0-S.tx1, about 570 px), each with 4 seats. At both ends of every
-   table there's a serving step (one-way platforms stacked over each other: left S.LL, right S.RL). Jump straight up
-   to go up a step; walk off the outer side of a step (or hold ▼ and jump) to go down. Fire pit in the middle, hanging
-   shields, the chieftain's chair top right. The mode owns the tick, the picture and the HUD (ownStep + ownHUD + noFalls).
-   ACTION (one button, it does the obvious thing):
-     - at the rack with empty hands: pick up the nearest food (roast, fish, bread, cheese); a mead barrel sits on the
-       floor by the rack when a SKOL is coming. Carrying a barrel is slow and it can't be thrown.
-     - on a serving step with food: HOLD to charge, LET GO to slide it down the table. A marker on the table shows where
-       it will stop; it stops at the Viking it reaches. Too hard: it flies off the far end (a MESS). The nearest Viking to
-       where it stops grabs it whether he wanted it or not.
-     - anywhere else with food: tap to TOSS it in an arc to the partner (it homes in; they catch it if their hands are
-       free and they're within S.tossMax). With the partner too far it lands on the floor.
-     - on a food lying on the floor: pick it up. At the rack with food: put it back (a full rack: swap it with
-       the nearest food on the rack).
-   ORDERS: each Viking with an order shows a bubble with the food he wants and a patience ring (S.pat per feast). Right
-     food: he cheers, +1 FED, and his seat is quiet for a while. Wrong food: he eats it anyway and grumbles (no score,
-     patience half back). Patience out: a TANTRUM (he bangs the table and throws his plate): the ROWDY meter goes up.
-   ROWDY (shared bar): +S.rowdyTantrum a tantrum, +S.rowdyMess a mess, -S.rowdyFed a right order. Full: "BRAWL!", a 4 s
-     dust-cloud brawl wipes the tables, and the feast goes back to two thirds of its Fed (counted). No game over.
-   BARRELS and SKOL: from feast 2, a table announces "SKOL!" (S.skolAnn s warning, a barrel appears by the rack), then
-     raises its mugs for S.skolUp s. A barrel rolled down that table while the mugs are up fills every one: +1 Fed each.
-     Rolled any other time it just knocks plates off (a Mess).
-   TEAMWORK BEATS: the CHIEFTAIN'S PLATTER (feast 4, twice): a huge platter on the floor that needs both heroes, one at
-     each handle (action to grab); it only moves when both carry it, and only jumps when both press ▲ together (within
-     S.pairJump s). Get it up to the top step within S.platterT s: +3 Fed. THE FOOD FIGHT (feast 3 on): a rowdy Viking
-     winds up (a red "!") and throws a roast at a hero; hold ▼ to duck, or it knocks the carried food out of your hands.
-     THE HALL DOG (feast 3 on): steals any food left on the floor. THE ARM-WRESTLE (feast 3 on): the two middle Vikings
-     of a table lock arms and block it; they both want the same food, and each needs it from his own end (the left one
-     from the left step, the right one from the right step) within S.wrestleWin s of each other: +2 Fed.
-   FEASTS (rooms, roomWord 'Feast'): First Course (tables A and B, three foods), Second Helpings (three tables, all
-     foods, barrels and SKOL), The Rowdy Bench (food fight, hall dog, arm-wrestles), The Chieftain's Feast (everything,
-     two chieftain platters). A feast ends when its Fed target is met (12, 16, 20, 24).
-   GOLD HELP (announced, counted): 3 tantrums in a feast: a gold serving horn, patience drains 40% slower for the rest
-     of the feast.
-   IDLE: no person presses anything for 12 s: "Taking a break", the hall waits and the clock stops.
-   MEDAL (MODES.meadhall.medals, js/medals.js): by time: Gold <= 190 s, Silver <= 330 s.
-   MODES.meadhall.plan(st) lists the open orders (most urgent first, with the charge needed from each end), what to
-   pick at the rack, where to stand, and the SKOL / wrestle / platter jobs (the prompts, the HUD chips and the computer
-   brain read it). Everything lives inside this block; sounds are Sfx.extra.meadhall*. */
-(() => {
-  const K = VIKING, TAU = Math.PI * 2;
-  const S = {
-    floor: 462, tables: [{ y: 370, ly: 396 }, { y: 280, ly: 306 }, { y: 190, ly: 216 }],
-    LL: [150, 250], RL: [830, 915], tx0: 255, tx1: 825, seats: [345, 475, 605, 735],
-    rack: [30, 64, 98], rackY: 432, barrelX: 128, rackEnd: 146,
-    acc: 2600, fric: 3000, vmax: 225, barrelV: 135, g: 1900, jumpV: 620, pairV: 150,
-    chargeT: 1.1, slideBase: 40, slidePer: 680, seatWin: 65, slideV: 900,
-    tossMax: 480, catchR: 70, restock: 0.6,
-    rowdyMax: 10, rowdyTantrum: 2, rowdyMess: 1.5, rowdyFed: 0.8, brawlT: 4,
-    quietLo: 3.5, quietHi: 6.5, eatT: 1.6, madT: 1.4, goldSlow: 0.6, watchSlow: 0.3, settlePat: 7,
-    skolAnn: 4, skolUp: 7, barrelRoll: 520,
-    platterT: 12, handle: 28, pairJump: 0.4,
-    throwTell: 0.9, throwFly: 0.75, dogV: 300, dogWait: 1.2, sweepT: 8,
-    wrestleT: 18, wrestleWin: 2.5,
-    idleWait: 12, goldT: 190, silverT: 330,
-  };
-  const FOODS = {
-    roast: { name: 'roast', col: '#b5562a' }, fish: { name: 'fish', col: '#7fb4cc' }, bread: { name: 'bread', col: '#e0a64a' },
-    cheese: { name: 'cheese', col: '#ffd84a' }, barrel: { name: 'barrel', col: '#8a5a32' },
-  };
-  const LEDGES = [];
-  for (const side of ['L', 'R']) for (let k = 0; k < 3; k++) LEDGES.push({ id: side + k, side, k, x0: side === 'L' ? S.LL[0] : S.RL[0], x1: side === 'L' ? S.LL[1] : S.RL[1], y: S.tables[k].ly });
-  const ledge = id => LEDGES.find(l => l.id === id);
-  const endX = side => (side === 'L' ? S.tx0 : S.tx1);
-  const sideDir = side => (side === 'L' ? 1 : -1);
-  // charge needed for a seat from an end
-  const chargeFor = (side, x) => clamp((Math.abs(x - endX(side)) - S.slideBase) / S.slidePer, 0, 1);
-  const stopAt = (side, c) => endX(side) + sideDir(side) * (S.slideBase + S.slidePer * c);
+const MH = (() => {
+  const FY = 1500, DZ = 210;
+  // waves: [how many may be left when it comes, who]: n a brawler, m one who throws mugs, c a cloud of 3, C the giant cloud,
+  // b a huge one, r two with a ram, l five in a row
+  const A = [
+    { k: 'first', x0: 420, x1: 1660, cp: 520, atk: 1, heaps: [[820, 0], [1330, 2]], waves: [[0, 'nnn'], [1, 'nnnn'], [1, 'cnn'], [1, 'mmnnn'], [1, 'C']] },
+    { k: 'stairs', x0: 2060, x1: 3320, cp: 2160, atk: 2, heaps: [[2260, 1], [3120, 3]], stairs: 2690, waves: [[0, 'nnnn'], [2, 'l'], [2, 'cmn'], [2, 'bnnn'], [1, 'll']] },
+    { k: 'ride', x0: 3700, x1: 12500, cp: 3900 },
+    { k: 'fire', x0: 12940, x1: 14220, cp: 13040, atk: 3, heaps: [[13080, 0], [14080, 1]], hearth: 13580, nets: [13260, 13580, 13900], waves: [[0, 'nnnnn'], [2, 'rnn'], [2, 'bb'], [2, 'cmmn'], [3, 'rnnnnn']] },
+    { k: 'troll', x0: 14600, x1: 15900, cp: 14700, heaps: [[14740, 2], [15120, 3]], tx: 15610 },
+  ];
+  const COUNT = { n: 1, m: 1, c: 3, C: 8, b: 1, r: 2, l: 5 }, TOTAL = A.reduce((s, a) => s + (a.waves || []).reduce((q, [, w]) => q + [...w].reduce((v, k) => v + COUNT[k], 0), 0), 0);
+  // the longest table: the gaps with fire in them, what stands on it, the food, the mouths (0 at the back edge, 1 at the front)
+  const GAP = [[6120, 6420], [8260, 8600], [10640, 11040]], END = 12200, GONG = 12440;
+  const OB = [
+    [4560, 'candle', 0.3], [4800, 'candle', 0.72], [5080, 'jelly', 0.5], [5560, 'wrest', 0.5], [6030, 'wedge', 0.5], [6760, 'candle', 0.5], [6980, 'jelly', 0.25], [7000, 'jelly', 0.78], [7480, 'wrest', 0.5], [7780, 'candle', 0.24], [7800, 'candle', 0.76], [8160, 'wedge', 0.5],
+    [8900, 'jelly', 0.5], [9280, 'candle', 0.3], [9300, 'candle', 0.55], [9660, 'wrest', 0.5], [9900, 'wrest', 0.5], [10260, 'jelly', 0.3], [10300, 'candle', 0.72], [10540, 'wedge', 0.5], [11340, 'candle', 0.24], [11360, 'candle', 0.76], [11640, 'jelly', 0.5], [12120, 'wedge', 0.5]].map(([x, k, z]) => ({ x, k, z }));
+  const FD = []; for (const [x, z, n, h] of [[4180, 0.5, 4], [4900, 0.3, 3], [5090, 0.5, 3, 150], [5700, 0.6, 4], [6270, 0.5, 3, 150], [6560, 0.4, 3], [6990, 0.5, 3], [7240, 0.5, 4], [7900, 0.5, 3], [8420, 0.5, 3, 160], [8720, 0.5, 3], [8910, 0.5, 3, 150], [9420, 0.7, 4], [10060, 0.5, 4], [10840, 0.5, 4, 165], [11160, 0.5, 4], [11480, 0.5, 3], [11650, 0.5, 3, 150]]) for (let i = 0; i < n; i++) FD.push({ x: x + (i - (n - 1) / 2) * 62, z, h: h ? h - (i - (n - 1) / 2) ** 2 * 14 : 0, k: (FD.length * 5 + (x >> 4)) % 8 });
+  const MT = [4430, 4690, 5260, 5400, 5830, 5960, 6640, 6860, 7130, 7330, 7640, 7940, 8060, 8820, 9080, 9180, 9500, 9780, 10160, 10420, 11260, 11440, 11560, 11800, 11900, 12000].map((x, i) => ({ x, s: [0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1][i], i: (i * 5 + 1) % 8 }));
+  return { FY, DZ, A, TOTAL, GAP, END, GONG, OB, FD, MT, COUNT, Y: z => FY + z * DZ, S: z => 0.86 + 0.24 * z, HS: 2.1, FULL: 4, Z: 0.9, SEAT: 62, RIDE: 640, lerp: (a, b, u) => a + (b - a) * u, ease: u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); },
+    gap: x => GAP.find(g => x > g[0] && x < g[1]), rnd: (a, b) => a + Math.random() * (b - a) };
+})();
 
-  /* ---------- a seeded random (repeatable bot tests) ---------- */
-  function rnd(st) { let s = st.seed >>> 0 || 1; s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; st.seed = s; return s / 4294967296; }
-  const pick = (st, a) => a[Math.floor(rnd(st) * a.length) % a.length];
-  const rr2 = (st, a, b) => a + (b - a) * rnd(st);
+defineOutfit('w34feast', {
+  pip: [['apron', { col: '#fff6e4', trim: '#3f8f6a' }], ['neckerchief', { col: '#3f8f6a' }], ['chef', { col: '#fffdf4', band: '#3f8f6a' }]],
+  bo: [['shirt', { col: '#f4e4c4', stripe: '#8a2c3c' }], ['apron', { col: '#a83448', trim: '#ffd98a' }], ['saucepan', { col: '#c4ccd8' }]],
+});
 
-  /* ---------- a feast (one room) ---------- */
-  function room(st, L, k) {
-    const d = L.def;
-    st.k = k; st.title = d.title || ''; st.d = d;
-    st.target = d.target; st.fed = 0; st.ft = 0; st.foods = d.foods; st.nTables = d.tables;
-    st.seats = [];
-    for (let t = 0; t < 3; t++) for (let i = 0; i < 4; i++) {
-      const n = t * 4 + i;
-      st.seats.push({ t, i, x: S.seats[i], state: 'quiet', qt: 0.8 + n * 0.37 % 2.2 + (t >= d.tables ? 99 : 0), food: null, pat: 0, patMax: 1, look: n + k * 5, skol: false, filled: false, mood: 0, react: '', reactT: 0, plate: true });
+Object.assign(Sfx.extra, {
+  mhPick(n = 0) { this.tone(420 + n * 90, 0.07, 'triangle', 0.05, 560 + n * 110); this.noise(0.03, { f: 1800, to: 900, vol: 0.05 }); },
+  mhThrow() { this.noise(0.16, { f: 900, to: 2800, vol: 0.09 }); this.tone(320, 0.14, 'triangle', 0.04, 760); },
+  mhYum(n = 0) { const s = [0, 2, 4, 5, 7, 9, 11, 12][n % 8], f = 392 * 2 ** (s / 12); this.noise(0.07, { f: 1500, to: 500, vol: 0.12 }); this.tone(f, 0.16, 'triangle', 0.07, f); this.tone(f * 1.5, 0.12, 'sine', 0.035, null, 0.05); },
+  mhBonk() { this.tone(620, 0.3, 'triangle', 0.09, 590); this.tone(1240, 0.2, 'sine', 0.04, 1180); this.noise(0.05, { f: 3000, to: 900, vol: 0.18 }); },
+  mhSwish() { this.noise(0.12, { f: 700, to: 2200, vol: 0.06 }); },
+  mhGrr(k = 1) { for (let i = 0; i < 4; i++) this.tone((130 + i * 18) * k, 0.12, 'sawtooth', 0.035, (100 + i * 12) * k, i * 0.09); },
+  mhCharge() { this.noise(0.4, { f: 300, to: 900, vol: 0.13 }); this.tone(150, 0.4, 'sawtooth', 0.04, 320); },
+  mhOof() { this.tone(260, 0.2, 'square', 0.05, 90); this.noise(0.14, { f: 900, to: 200, vol: 0.2 }); },
+  mhClank() { this.tone(1500, 0.12, 'square', 0.03, 1380); this.tone(2210, 0.16, 'triangle', 0.04, 2100, 0.02); this.noise(0.05, { f: 4200, to: 2000, vol: 0.13 }); },
+  mhRoll() { this.noise(0.14, { f: 220, to: 160, vol: 0.13 }); this.tone(82, 0.1, 'triangle', 0.05, 70); },
+  mhStrike() { this.noise(0.4, { f: 1600, to: 300, vol: 0.3 }); for (let i = 0; i < 7; i++) this.tone(300 + Math.random() * 500, 0.08, 'square', 0.035, 180, 0.03 + i * 0.05); },
+  mhPop() { this.tone(300, 0.12, 'sine', 0.12, 900); this.noise(0.08, { f: 1200, to: 2800, vol: 0.12 }); },
+  mhBarrel() { this.tone(150, 0.16, 'triangle', 0.13, 90); this.noise(0.1, { f: 700, to: 300, vol: 0.2 }); },
+  mhHeave() { this.noise(0.4, { f: 400, to: 1800, vol: 0.14 }); this.tone(200, 0.4, 'triangle', 0.08, 640); },
+  mhBoing() { this.tone(180, 0.4, 'sine', 0.13, 620); this.tone(90, 0.3, 'triangle', 0.08, 300); },
+  mhGong() { for (const [f, v] of [[98, 0.2], [147, 0.12], [233, 0.08], [311, 0.06], [466, 0.05]]) this.tone(f, 2.6, 'sine', v, f * 0.985); this.noise(1.4, { f: 2400, to: 300, vol: 0.2 }); },
+  mhSkol() { for (const [f, d] of [[262, 0], [330, 0], [392, 0], [523, 0.16], [659, 0.16]]) for (const o of [1, 1.007]) this.tone(f * o, 0.42, 'sawtooth', 0.018, f * o * 0.98, d); this.noise(0.3, { f: 800, to: 1200, vol: 0.1 }); Sfx.extra.mhClank.call(this); },
+  mhStomp(k = 1) { this.tone(70, 0.4, 'sine', 0.24 * k, 34); this.noise(0.3, { f: 300, to: 70, vol: 0.34 * k }); },
+  mhRoar() { this.noise(1.1, { f: 420, to: 130, vol: 0.34 }); this.tone(96, 1.1, 'sawtooth', 0.1, 52); this.tone(143, 0.9, 'square', 0.045, 70); },
+  mhGulp() { this.tone(300, 0.12, 'sine', 0.14, 120); this.tone(180, 0.18, 'sine', 0.16, 70, 0.12); },
+  mhBurp() { for (let i = 0; i < 16; i++) this.tone(92 - i * 2 + Math.random() * 22, 0.13, 'sawtooth', 0.09, 60, i * 0.085); this.noise(1.5, { f: 260, to: 90, vol: 0.3 }); },
+  mhWind() { this.noise(1.3, { f: 300, to: 1500, vol: 0.22 }); },
+  mhRumble() { for (let i = 0; i < 5; i++) this.tone(64 + (i & 1) * 16, 0.2, 'triangle', 0.12, 48, i * 0.13); },
+});
+// what the hall sings: a drinking song; the second voice is the Vikings themselves, as loud as there are happy ones
+Object.assign(MUSIC_INST, { mhchoir: { w: 'sawtooth', w2: 'sawtooth', det: 17, mix: 1, lp: 1050, q: 1.6, a: 0.05, d: 0.1, s: 0.9, r: 0.12, vol: 0, vib: [5, 16] }, mhbass: { w: 'sawtooth', w2: 'square', det: 9, mix: 0.6, lp: 420, q: 2, a: 0.04, d: 0.1, s: 0.9, r: 0.12, vol: 0 } });
+SONGS.feast = {
+  bpm: 138, vol: 0.5, beats: 4, root: 62, scale: 'mixo', swing: 0.12, form: ['A', 'A', 'B', 'C', 'A', 'B', 'C', 'C'],
+  inst: { lead: 'fiddle', lead2: 'mhchoir', bass: 'tuba', arp: 'mhbass', comp: 'accordion' }, oct: { lead: 1, arp: -2 },
+  bass: '0 . 2 . 0 . 2 .', arp: '0 - - - 2 - - -', comp: '. x . x . x . x', drums: { k: 'X...x...', t: '..x...xx', j: '.x.x.x.x' },
+  sec: {
+    A: { ch: [0, 0, 3, 4], lead: ['0 2 4 4 5 4 2 0', '4 4 6 5 4 - 2 .', '3 5 7 7 8 7 5 3', '4 6 8 7 6 5 4 .'], lead2: ['0 - 4 - 4 - 2 -', '4 - 4 - 4 - - .', '3 - 5 - 7 - 5 -', '4 - 6 - 4 - - .'] },
+    B: { ch: [0, 6, 3, 4], lead: ['7 6 7 9 7 5 4 2', '6 5 6 8 6 4 3 1', '5 4 5 7 5 3 2 0', '4 5 6 7 8 6 4 .'], lead2: ['7 - 7 7 4 - 4 -', '6 - 6 6 3 - 3 -', '5 - 5 5 3 - 3 -', '4 - 5 - 6 - 4 .'] },
+    C: { ch: [0, 3, [0, 4], 0], lead: ['7 - 7 5 4 - 2 4', '5 - 5 7 5 - 3 -', '4 5 4 2 1 2 1 -1', '0 - 0 2 0 - . .'], lead2: ['7 - - - 4 - - -', '5 - - - 7 - - -', '4 - 2 - 1 - 4 -', '0 - 0 . 0 - . .'] },
+  },
+};
+
+/* ---------- the rules ---------- */
+MODES.meadhall = {
+  medals: { bronze: 'Feed the whole hall', goals: [{ key: 'fed', gold: MH.TOTAL + 12, silver: MH.TOTAL + 6, more: true, word: 'Viking fed', plural: 'Vikings fed' }, { key: 'knocks', gold: 10, silver: 18, word: 'knock', plural: 'knocks' }] },
+  medalValues() { const s = G.mst; return { fed: s.fed, knocks: s.knocks }; },
+  stats() { const s = G.mst; return [['Vikings fed', '' + s.fed], ['Best row in one go', '' + s.best], ['Knocked over', '' + s.knocks], ['Barrels', '' + s.barrels], ['Tries', '' + (G.falls + 1)]]; },
+  music() { const s = G.mst, n = s && s.vk ? Math.min(1, s.fed / 60) : 0, cold = s && s.cold ? 1 - s.cold * 0.85 : 1; MUSIC_INST.mhchoir.vol = (s && s.fed ? 0.012 + 0.05 * n : 0) * cold * (s && s.win ? 1.4 : 1); MUSIC_INST.mhbass.vol = s && s.win > 3 ? 0.2 : 0; return { song: 'feast', rate: s && s.cold > 0.5 ? 0.9 : 1 }; },
+
+  setup(st) {
+    HALL.scenes(); const P = () => ({ x: 0, z: 0.5, h: 0, vx: 0, vz: 0, vh: 0, face: 1, inv: [], pick: 0, cool: 0, bonk: 0, thr: 0, held: 0, kd: 0, ko: 0, koT: 0, bar: 0, safe: 0, run: 0, sway: 0, grab: 0, buf: 0, lift: 0 });
+    Object.assign(st, { t: 0, flow: 'walk', a: 0, wave: 0, pl: [P(), P()], vk: [], sh: [], mg: [], fl: [], br: [], nets: [], dish: null, dishes: [], fed: 0, fed0: 0, knocks: 0, barrels: 0, best: 0, row: 0, rowT: 0, told: {}, cut: 0, veil: 0, slowT: 0, cam: null, cold: 0, win: 0, seats: [], bits: [], tries: 0, rx: 0, mt: MH.MT.map(m => Object.assign({ fed: 0 }, m)), fd: MH.FD.map(f => Object.assign({ got: 0 }, f)), ob: MH.OB.map(o => Object.assign({ hit: 0 }, o)), gong: 0, tr: null, go: 0, look: '' });
+    st.pl[0].x = 200; st.pl[1].x = 130; st.pl[0].z = 0.42; st.pl[1].z = 0.68; this.seat(st);
+  },
+  seat(st) { G.players.forEach((p, i) => { const q = st.pl[i]; Object.assign(p, { x: q.x - PW / 2, y: MH.Y(q.z) - q.h - 86, vx: q.vx, vy: 0, grounded: true, alive: true, hide: true, stun: 0, face: q.face }); }); st.hideMarks = true; },
+  say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
+  slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
+  inp(st, id) { const i = G.players[id].input, q = st.pl[id], live = !st.cut && !st.win && q.kd <= 0 && !q.grab; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, z: live ? (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0) : 0, act: live && i.act }; },
+  area(st) { return MH.A[Math.min(st.a, 4)]; },
+  word(s, x, z, h, col = '#ffe27a', sz = 30) { FX.word(s, x, MH.Y(z) - h, col, sz); },
+  bit(st, k, x, y, o) { st.bits.push(Object.assign({ k, x, y, vx: MH.rnd(-160, 160), vy: MH.rnd(-420, -200), r: 0, vr: MH.rnd(-8, 8), s: 0.7, t: 0, end: 0.9 }, o)); },
+
+  /* ---------- who comes ---------- */
+  spawn(st, code) {
+    const A = this.area(st), V = Cam.view(), R = MH.rnd; [...code].forEach((k, i) => {
+      const right = (i + st.wave) % 2 === 0 || k === 'l' || k === 'r', v = { k, i: hash(st.wave * 7 + i, st.a + 3) % 8, x: right ? Math.min(A.x1 + 60, V.x + V.w + 60) : Math.max(A.x0 - 60, V.x - 60), z: R(0.15, 0.9), h: 0, vh: 0, vx: 0, face: right ? -1 : 1, t: R(0, 3), m: 'in', T: 0.8, s: 1, hp: 1, cool: R(0.8, 2.6), tg: i % 2, side: right ? 1 : -1, ring: R(150, 230), oz: R(-0.3, 0.3), n: 0, dl: i * 0.14 };
+      v.x1 = clamp(v.x + (right ? -1 : 1) * R(180, 420), A.x0 + 60, A.x1 - 60); if (st.wave === 0 && k === 'n') { v.x1 = A.x0 + 560 + i * 150; v.z = [0.3, 0.7, 0.45, 0.15, 0.85][i % 5]; }
+      if (k === 'n' && i % 3 === 2) { v.over = 1; v.x = v.x1 + R(-40, 40); v.z1 = v.z; v.z = -0.3; v.T = 0.7; }
+      if (k === 'c' || k === 'C') Object.assign(v, { hp: MH.COUNT[k], s: k === 'C' ? 1.7 : 1, z: 0.5, ks: Array.from({ length: MH.COUNT[k] }, (_, j) => (v.i + j * 3) % 8) });
+      if (k === 'b') Object.assign(v, { hp: 4, s: 1.62, i: [0, 4][i % 2], z: 0.3 + i * 0.4 });
+      if (k === 'r') Object.assign(v, { hp: 2, z: 0.5, m: 'rin', T: 1.4, i2: (v.i + 3) % 8, x1: A.x1 - 90 });
+      if (k === 'l') { for (let j = 0; j < 5; j++) st.vk.push(Object.assign({}, v, { k: 'n', m: 'march', i: (v.i + j) % 8, x: A.x1 + 80 + j * 72, z: [0.62, 0.3][i % 2], dl: 0, t: j * 0.1, row: i, vx: -86, sh: 1 + (i + j) % 4 })); return; }
+      if (k === 'C') { v.x = A.x1 + 160; v.x1 = A.x1 - 330; v.T = 1.6; }
+      v.x0 = v.x; v.z0 = v.z; st.vk.push(v);
+    });
+    if (this.say(st, 'grr', 2)) Sfx.play('mhGrr');
+  },
+  hungry(st) { return st.vk.filter(v => !v.ok); },
+  left(st) { return st.vk.reduce((s, v) => s + (v.ok ? 0 : v.k === 'b' || v.k === 'n' || v.k === 'm' ? 1 : v.hp), 0); },
+  waves(st, dt) {
+    const A = this.area(st), n = this.left(st); if (!A.waves) return; const w = A.waves[st.wave]; st.gapT = Math.max(0, (st.gapT || 0) - dt);
+    if (w && n <= w[0] && st.gapT <= 0) { this.spawn(st, w[1]); st.wave++; st.gapT = 1.2; if (w[1] === 'C') { st.dish = { k: 'boar', x: A.x0 - 80, x1: A.x0 + 330, z: 0.6, on: [0, 0], T: 0, t: 0 }; Sfx.play('mhRumble'); } if (w[1] === 'll') this.word('Two rows!', Cam.sx(0.5) || A.x1 - 300, 0, 200, '#ffffff', 34); }
+    else if (!w && !n && !st.dish) { st.go += dt; if (st.go > 0.5) this.done(st); }
+  },
+  // everybody here is fed: mugs up, and on
+  done(st) {
+    st.go = 0; const A = this.area(st); Sfx.play('mhSkol'); Sfx.play('vikingCheer'); FX.word('SKOL!', (st.pl[0].x + st.pl[1].x) / 2, MH.FY - 90, '#ffe27a', 76); Cam.punch(0.05); fxShake(0.2); st.cheer = 1.6; st.flow = 'walk'; st.a++; st.wave = 0; st.br = []; st.mg = []; st.tries = 0;
+    for (const p of st.pl) { p.ko = 0; if (p.bar) this.free(st, p); } confetti(A.x0 + 300, MH.FY - 60, 26); confetti(A.x1 - 300, MH.FY - 60, 26);
+    // a few of them come along
+    const nx = MH.A[st.a]; if (nx && nx.heaps) st.vk.filter(v => v.ok && v.m === 'sit').slice(-11).forEach((v, i) => { v.m = 'home'; v.came = st.a; v.dl = 0.8 + i * 0.12; v.sx = this.chair(st, nx.x0 + 160 + (i * 137) % (nx.tx ? 640 : 900), 1); v.sz = -0.14; });
+  },
+  enter(st) {
+    const A = this.area(st); st.flow = 'fight'; st.fed0 = st.fed; st.wave = 0; st.gapT = 0.2; st.go = 0; st.barT = 1.4; st.nets = (A.nets || []).map(x => ({ x, z: 0.5, m: 'up', T: 0 })); if (A.k === 'troll') this.troll(st);
+    if (A.k === 'ride') { st.flow = 'ride'; st.rx = st.pl.reduce((s, p) => s + p.x, 0) / 2; st.rv = 260; for (const p of st.pl) { p.ko = 0; p.rx = p.x - st.rx; p.hop = 0; p.h = 40; p.vh = 260; } Sfx.play('mhClank'); Sfx.play('mhBoing'); FX.word('Trays!', st.rx, MH.FY - 60, '#ffffff', 40); st.vk = st.vk.filter(v => v.ok); }
+    else if (st.a) FX.word(['', 'The barrel stairs', '', 'The great fire', ''][st.a], A.x0 + 520, MH.FY - 110, '#ffffff', 34);
+  },
+  cp(st) {   // both in barrels: this fight once more
+    const A = this.area(st); st.vk = st.vk.filter(v => v.ok && (v.x < A.x0 - 100 && v.m === 'sit' || v.came === st.a)); Object.assign(st, { sh: [], mg: [], fl: [], br: [], dish: null, bits: [], cut: 0, veil: 1, fed: st.fed0, cam: null, tries: st.tries + 1, row: 0 }); st.seats = st.seats.filter(s => s.x < A.x0 - 100);
+    st.pl.forEach((p, i) => Object.assign(p, { x: A.cp + i * 70, z: 0.4 + i * 0.25, h: 0, vx: 0, vh: 0, inv: [], kd: 0, ko: 0, bar: 0, safe: 1.6, grab: 0, face: 1 })); const ph = st.tr && st.tr.ph; this.enter(st); if (st.tr) { st.tr.ph = ph || 0; st.tr.m = 'roar'; st.tr.T = 1.6; st.tr.in = 1; st.tr.x = A.tx; st.cold = 1 - (ph || 0) * 0.3; }
+  },
+
+  /* ---------- food ---------- */
+  // a Viking gets n bites; w = where it comes from (for the way he hops)
+  feed(st, v, n = 1, dir = 1) {
+    if (v.ok) return; if (v.sh) { this.bit(st, 'shd', v.x, MH.Y(v.z) - 50, { n: v.sh, vx: dir * 300, vy: -460, s: 0.8, end: 1 }); v.sh = 0; } if (v.k === 'c' || v.k === 'C') { for (let j = 0; j < n && v.hp > 0; j++) { v.hp--; const u = { k: 'n', i: v.ks[v.hp], x: v.x + MH.rnd(-30, 30), z: clamp(v.z + MH.rnd(-0.1, 0.1), 0.05, 0.95), h: 60, vh: 260, vx: (j % 2 ? 1 : -1) * MH.rnd(60, 200), face: 1, t: 0, s: 1, side: 1, dl: 0, cool: 1 }; st.vk.push(u); this.happy(st, u); } v.pop = 1; if (v.hp <= 0) { v.gone = 1; FX.smoke(v.x, MH.Y(v.z) - 50, 12, 'rgba(255,240,214,0.85)', 30); Sfx.play('mhPop'); } return; }
+    if (v.k === 'r') { v.gone = 1; for (const [i, d] of [[v.i, -1], [v.i2, 1]]) { const u = { k: 'n', i, x: v.x + d * 70, z: v.z, h: 10, vh: 260, vx: d * 60, face: d, t: 0, s: 1, side: 1, dl: 0, cool: 1 }; st.vk.push(u); this.happy(st, u); } this.bit(st, 'ram', v.x, MH.Y(v.z) - 60, { vx: v.vx * 0.6 || 80, vy: -300, s: 0.8, end: 1.1 }); Sfx.play('mhBarrel'); return; }
+    v.hp -= n; v.sq = 1; if (v.hp <= 0) { if (v.k === 'b') { this.word('Mmmh!', v.x, v.z, 230, '#ffffff', 40); hitStop(0.05); } this.happy(st, v, dir); } else { Sfx.play('mhYum', 0); v.m = 'chew'; v.T = 0.32; v.more = 1; }
+  },
+  happy(st, v) {
+    v.ok = 1; v.m = 'chew'; v.T = 0.55; v.sq = 1; v.more = 0; st.fed++; st.row = st.t - st.rowT < 1.6 ? st.row + 1 : 1; st.rowT = st.t; st.best = Math.max(st.best, st.row); Sfx.play('mhYum', st.row - 1); const X = v.x, Y = MH.Y(v.z) - 100 * (v.s || 1); FX.glint(X + 8, Y); for (let i = 0; i < 4; i++) this.bit(st, 'crumb', X, Y + 10, { s: 0.6, end: 0.6, i });
+    if (st.row === 3 || st.row % 5 === 0) FX.word(st.row < 5 ? 'x' + st.row : ['Yum! x', 'Feast! x', 'Bring more! x'][st.row / 5 % 3] + st.row, X, Y - 40, '#ffe27a', Math.min(54, 26 + st.row * 2)); if (st.row === 5 || st.row === 9) { Cam.punch(0.03); Sfx.play('vikingCheer'); }
+  },
+  // a free place near x along the wall (two rows)
+  chair(st, x, keep) { const n = Math.round(x / MH.SEAT); for (let d = 0; d < 60; d++) for (const s of d ? [-1, 1] : [1]) for (const r of [0, 1]) { const q = n + s * d; if (!st.seats.some(k => k.q === q && k.r === r)) { st.seats.push({ q, r, x: q * MH.SEAT }); void keep; return q * MH.SEAT + r * 31; } } return x; },
+  // those who march in a row hold their shields up: food from the front bounces off
+  blocked(v, x) { return v.sh && v.m === 'march' && (x - v.x) * v.vx > 0; },
+  // whom a throw from p would reach: the nearest hungry one ahead, attackers first
+  mark(st, p, dir = p.face, all) {
+    let b = null, bd = 1e9; for (const v of st.vk) { if (v.ok || v.m === 'in' && v.T > 0.4 || v.claim >= v.hp || !all && this.blocked(v, p.x)) continue; const dx = (v.x - p.x) * dir, dz = Math.abs(v.z - p.z); if (dx < -24 || dx > 620 || dz > 0.62) continue; const c = dx + dz * 260 - (v.m === 'aim' || v.m === 'dash' ? 170 : 0) - (v.k === 'C' ? 100 : 0); if (c < bd) { bd = c; b = v; } }
+    const T = st.tr; if (T && T.in && !st.win && dir > 0) { const c = T.x - 200 - p.x; if (c < bd && (T.jaw || !b)) return { troll: 1, x: T.x - 150, z: 0.3 }; } return b;
+  },
+  toss(st, id) {
+    const p = st.pl[id], o = st.pl[1 - id]; if (!p.inv.length || p.cool > 0) return; let v = this.mark(st, p); if (!v && !(st.tr && st.tr.in)) { v = this.mark(st, p, -p.face); if (v && Math.abs(v.x - p.x) < 330) p.face *= -1; else v = null; } if (!v) v = this.mark(st, p, p.face, true); const k = p.inv.pop(), s = { k, x: p.x + p.face * 20, z: p.z, h: 78, t: 0, x0: p.x + p.face * 20, z0: p.z, h0: 78, by: id, v, r: 0 };
+    if (!v && !o.bar && o.inv.length < MH.FULL && (o.x - p.x) * p.face > 40 && Math.abs(o.x - p.x) < 640) { s.to = 1 - id; if (this.say(st, 'pass', 8)) FX.word('Here!', p.x, MH.Y(p.z) - 110, '#ffffff', 24); } if (v) v.claim = (v.claim || 0) + 1;
+    s.T = v ? clamp(Math.abs(v.x - p.x) / 1050, 0.16, 0.5) : s.to !== undefined ? 0.42 : 0.4; st.sh.push(s); p.cool = p.inp && p.held > 0.3 ? 0.17 : 0.27; p.thr = 0.22; Sfx.play('mhThrow');
+  },
+  shots(st, dt) {
+    for (const s of st.sh) {
+      s.t += dt; s.r += dt * 14; const u = clamp(s.t / s.T, 0, 1), T = st.tr; let X, Z, Hh; if (s.v && s.v.troll) { [X, Hh] = this.mouth(st); Z = 0.3; Hh = MH.Y(0.3) - Hh; } else if (s.v) { X = s.v.x; Z = s.v.z; Hh = (s.v.h || 0) + 84 * s.v.s; } else if (s.to !== undefined) { const o = st.pl[s.to]; X = o.x; Z = o.z; Hh = 90; } else { X = s.x0 + st.pl[s.by].face * 300; Z = s.z0; Hh = 0; }
+      s.x = MH.lerp(s.x0, X, u); s.z = MH.lerp(s.z0, Z, u); s.h = MH.lerp(s.h0, Hh, u) + Math.sin(u * Math.PI) * (s.v ? 26 + 40 * s.T : 90); if (u < 1) continue; s.done = 1;
+      if (s.v && s.v.troll) { if (T.jaw) this.bite(st, s); else { Sfx.play('mhClank'); if (this.say(st, 'shut', 3)) this.word('His mouth is shut!', X - 190, 0.1, 330, '#ffffff', 26); st.fl.push({ k: s.k, x: X - 40, z: MH.rnd(0.3, 0.8), h: Hh, vh: 100, vx: -260, t: 0 }); } }
+      else if (s.v) { s.v.claim = Math.max(0, (s.v.claim || 1) - 1); if (this.blocked(s.v, s.x0)) { Sfx.play('mhClank'); s.v.sq = 0.6; FX.sparks(X - 20 * Math.sign(X - s.x0), MH.Y(Z) - 60, 6, '#ffe9b0', Math.PI, 0.8, 260); if (this.say(st, 'shd', 5)) this.word(['Shields!', 'Bat a barrel at them!', 'Or get behind them!'][(st.shN = (st.shN || 0) + 1) % 3], X, 0, 170, '#ffffff', 28); st.fl.push({ k: s.k, x: X - 30 * Math.sign(X - s.x0), z: Z, h: 70, vh: 260, vx: -140 * Math.sign(X - s.x0), t: 0 }); } else if (!s.v.ok) this.feed(st, s.v, 1, Math.sign(X - s.x0) || 1); else st.fl.push({ k: s.k, x: X, z: Z, h: 80, vh: 200, vx: MH.rnd(-60, 60), t: 0 }); }
+      else if (s.to !== undefined) { const o = st.pl[s.to]; if (o.inv.length < MH.FULL) { o.inv.push(s.k); Sfx.play('mhPick', o.inv.length); } } else st.fl.push({ k: s.k, x: X, z: Z, h: 0, vh: 160, vx: 60 * st.pl[s.by].face, t: 0 });
     }
-    st.rack = [null, null, null]; st.barrel = null; st.restockT = 0.3;
-    st.fly = []; st.floorItems = []; st.slides = [];
-    st.h = [0, 1].map(id => ({ id, x: id === 0 ? 70 : 190, y: S.floor, vx: 0, vy: 0, ground: 'floor', face: 1, carry: null, charge: 0, charging: false, duck: false, stun: 0, dropT: 0, handle: null, jreq: 0, sq: 0, catchT: 0 }));
-    st.rowdy = 0; st.brawl = 0; st.tantrums = 0; st.gold = false;
-    st.skol = null; st.skolAt = (d.skol || []).slice(); st.wrestle = null; st.wrestleAt = (d.wrestle || []).slice();
-    st.platter = null; st.platterAt = (d.platter || []).slice(); st.fight = null; st.fightT = 6 + rnd(st) * 3;
-    st.dog = d.dog ? { x: 600, state: 'nap', item: null, t: 0, face: -1 } : null;
-    st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = k === 3;
-    st.rc = { tantrums: 0 }; st.itemN = st.itemN || 0;
-    K.fx(st); labels(st); mirror(st);
-  }
-  function labels(st) { K.actLabels(['serve', 'serve'], 'serve'); }
-  const item = (st, k) => ({ k, n: ++st.itemN });
+    st.sh = st.sh.filter(s => !s.done);
+    for (const f of st.fl) { f.t += dt; if (f.h > 0 || f.vh > 0) { f.vh -= 1500 * dt; f.h += f.vh * dt; f.x += f.vx * dt; if (f.h <= 0) { f.h = 0; if (Math.abs(f.vh) > 200) { f.vh *= -0.35; f.vx *= 0.5; } else { f.vh = 0; f.vx = 0; } } } } st.fl = st.fl.filter(f => f.t < 16 && !f.got);
+  },
 
-  /* ---------- the tick ---------- */
-  function tick(st, dt) {
-    if (!st.h) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    if (live) {
-      st.ft += dt;
-      if (st.brawl > 0) brawlStep(st, dt);
-      else {
-        for (const h of st.h) hero(st, h, dt);
-        platterStep(st, dt);
-        seatsStep(st, dt);
-        rackStep(st, dt);
-        events(st, dt);
-      }
-      flyStep(st, dt); slideStep(st, dt); floorStep(st, dt); dogStep(st, dt);
-      if (st.fed >= st.target && st.state === 'go') finish(st);
-    } else if (st.state === 'done') doneStep(st, dt);
-    for (const h of st.h) { if (h.sq > 0) h.sq = Math.max(0, h.sq - dt * 3); if (h.catchT > 0) h.catchT -= dt; }
-    for (const s of st.seats) if (s.reactT > 0) s.reactT -= dt;
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    K.tickFx(st, dt);
-    mirror(st);
-  }
-  function mirror(st) {
-    for (const h of st.h) K.place(h.id, h.x, h.y);
-    st.run = st.h.map(h => ({ x: h.x + st.fed * 40, y: h.y }));
-  }
-
-  /* ---------- the heroes ---------- */
-  const onLedge = h => (h.ground && h.ground !== 'floor' ? ledge(h.ground) : null);
-  const atRack = h => h.ground === 'floor' && h.x <= S.rackEnd;
-  // the serving step a hero stands on, if its table is open
-  const servingAt = (st, h) => { const l = onLedge(h); return l && l.k < st.nTables ? l : null; };
-  function hero(st, h, dt) {
-    const p = G.players[h.id], i = p.input;
-    if (h.handle !== null) { if (p.pendingJump) h.jreq = S.pairJump; if (h.jreq > 0) h.jreq -= dt; if (p.pendingAct) letGo(st, h); return; }
-    if (h.stun > 0) { h.stun -= dt; h.charging = false; physics(st, h, 0, dt); return; }
-    if (h.dropT > 0) h.dropT -= dt;
-    const grounded = !!h.ground;
-    h.duck = !!i.down && grounded && !h.charging;
-    let lr = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (h.duck || h.charging) lr = 0;
-    if (lr) h.face = lr;
-    if (p.pendingJump && grounded && !h.charging) {
-      if (i.down && h.ground !== 'floor') { h.dropT = 0.22; h.ground = null; h.y += 2; h.vy = 60; }
-      else { h.vy = -S.jumpV; h.ground = null; h.sq = 0.6; if (Math.random() < 0.5) Sfx.play('meadhallHop'); }
-      h.duck = false;
+  /* ---------- the two cooks ---------- */
+  cook(st, id, dt) {
+    const p = st.pl[id], P = G.players[id], o = st.pl[1 - id], A = this.area(st), i = this.inp(st, id), tap = P.pendingAct && p.kd <= 0 && !p.grab && !st.cut && !st.win; p.inp = i;
+    for (const k of ['pick', 'cool', 'bonk', 'thr', 'safe', 'buf']) p[k] = Math.max(0, p[k] - dt); p.sway += (-p.vx * 0.0011 - p.sway) * Math.min(1, dt * 7); if (tap) p.buf = 0.14; if ((p.koT -= dt) < 0 && p.ko > 0) { p.ko--; p.koT = 9; }
+    if (p.grab) return; if (p.h > 0 || p.vh > 0) { p.vh -= 1500 * dt; p.h = Math.max(0, p.h + p.vh * dt); if (p.h <= 0) { p.vh = 0; if (p.kd > 0) { FX.dust(p.x, MH.Y(p.z), 1, 7, 'rgba(255,230,190,0.7)'); Sfx.play('mhBarrel'); if (p.ko >= 3 && !p.bar) this.barrel(st, id); } } }
+    if (p.kd > 0) { p.kd -= dt; p.vx *= Math.exp(-dt * (p.h > 0 ? 0.6 : 6)); } else { const v = p.bar ? 215 : 335, w = p.bar ? 0.8 : 1.35; p.vx += (i.x * v - p.vx) * Math.min(1, dt * 13); p.vz += (i.z * w - p.vz) * Math.min(1, dt * 13); if (i.x) p.face = i.x; } if (p.kd > 0) p.vz *= Math.exp(-dt * 5);
+    const V = Cam.view(), L = Math.max(st.flow === 'walk' ? 60 : A.x0 + 20, V.x + 34), R = Math.min(st.flow === 'fight' ? (A.tx ? A.tx - 330 : A.x1 - 20) : 1e9, V.x + V.w - 34); p.x += p.vx * dt; if (p.x < L) p.x = Math.min(L, p.x + 500 * dt); if (p.x > R) p.x = Math.max(R, p.x - 500 * dt); p.z = clamp(p.z + p.vz * dt, 0.03, 1); p.run += (Math.abs(p.vx) + Math.abs(p.vz) * 200) * dt;
+    if (p.bar) { p.bar -= dt; p.spin = (p.spin || 0) + p.vx * dt / 40; for (const v of st.vk) if (!v.ok && v.k === 'n' && v.h < 5 && Math.abs(v.x - p.x) < 50 && Math.abs(v.z - p.z) < 0.16 && Math.abs(p.vx) > 120 && v.m !== 'dz') this.knock(st, v, Math.sign(p.vx)); if (p.bar <= 0) this.free(st, p); return; }
+    if (p.kd > 0) return;
+    // food goes on the head by itself
+    if (p.pick <= 0 && p.inv.length < MH.FULL && !p.lift) {
+      const h = (A.heaps || []).find(h => st.flow === 'fight' && Math.abs(h[0] - p.x) < 92 && p.z < 0.24); if (h) { p.inv.push([[0, 2, 3, 4], [2, 5, 4, 0], [7, 6, 1, 7], [1, 3, 0, 1]][h[1]][(Math.random() * 4) | 0]); p.pick = 0.15; h.pop = st.t; Sfx.play('mhPick', p.inv.length); }
+      else { const f = st.fl.find(f => !f.got && f.t > 0.35 && f.h < 40 && Math.abs(f.x - p.x) < 46 && Math.abs(f.z - p.z) < 0.17); if (f) { f.got = 1; p.inv.push(f.k); p.pick = 0.08; Sfx.play('mhPick', p.inv.length); } }
     }
     // the action
-    if (p.pendingAct) action(st, h);
-    if (h.charging) {
-      if (!h.carry || !servingAt(st, h)) h.charging = false;
-      else if (i.act) h.charge = Math.min(1, h.charge + dt / S.chargeT);
-      else { slide(st, h); h.charging = false; }
-    }
-    const vmax = h.carry && h.carry.k === 'barrel' ? S.barrelV : S.vmax;
-    physics(st, h, lr * vmax, dt);
-  }
-  function physics(st, h, want, dt) {
-    const a = want ? S.acc : S.fric;
-    h.vx = approach(h.vx, want, a * dt);
-    const l = onLedge(h);
-    let x = h.x + h.vx * dt;
-    // the table end is a wall for someone on a serving step (the table runs on from there)
-    if (l) { if (l.side === 'L' && x > l.x1 - 4) { x = l.x1 - 4; h.vx = 0; } if (l.side === 'R' && x < l.x0 + 4) { x = l.x0 + 4; h.vx = 0; } }
-    h.x = clamp(x, 14, W - 14);
-    if (h.ground) {
-      if (l && (h.x < l.x0 - 2 || h.x > l.x1 + 2)) { h.ground = null; h.vy = 0; }
-      else { h.vy = 0; return; }
-    }
-    const y0 = h.y;
-    h.vy += S.g * dt; h.y += h.vy * dt;
-    if (h.vy >= 0) {
-      if (h.y >= S.floor) { h.y = S.floor; h.vy = 0; h.ground = 'floor'; h.sq = 0.5; return; }
-      if (h.dropT <= 0) for (const L2 of LEDGES) if (h.x >= L2.x0 - 2 && h.x <= L2.x1 + 2 && y0 <= L2.y + 0.5 && h.y >= L2.y) { h.y = L2.y; h.vy = 0; h.ground = L2.id; h.sq = 0.5; return; }
-    }
-  }
-  function action(st, h) {
-    // the chieftain's platter: grab a free handle
-    const pt = st.platter;
-    if (pt && pt.state === 'floor' && h.ground === pt.ground) {
-      for (const k of [0, 1]) if (pt.held[k] === null && Math.abs(h.x - (pt.x + (k ? S.handle : -S.handle))) < 24) {
-        if (h.carry) { drop(st, h.carry, h.x - h.face * 20, h.y - 30); h.carry = null; } // put down what you carry
-        grab(st, h, k); return;
-      }
-    }
-    const serve = servingAt(st, h);
-    if (h.carry && serve) { h.charging = true; h.charge = 0; Sfx.play('meadhallCharge'); return; }
-    if (h.carry && onLedge(h) && !serve) { K.pop(st, h.x, h.y - 60, 'Nobody sits here yet!', '#ffe7a8', 15); return; }
-    if (h.carry && atRack(h)) { putBack(st, h); return; }
-    if (h.carry) { toss(st, h); return; }
-    // empty hands: food on the floor, then the rack
-    const fl = st.floorItems.filter(f => f.land && Math.abs(f.x - h.x) < 34 && h.ground === 'floor').sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
-    if (fl) { st.floorItems.splice(st.floorItems.indexOf(fl), 1); h.carry = fl.item; Sfx.play('meadhallPick'); return; }
-    if (atRack(h)) {
-      let best = -1, bd = 1e9;
-      for (let k = 0; k < 3; k++) if (st.rack[k] && Math.abs(S.rack[k] - h.x) < bd) { bd = Math.abs(S.rack[k] - h.x); best = k; }
-      if (st.barrel && Math.abs(S.barrelX - h.x) < bd) { h.carry = st.barrel; st.barrel = null; Sfx.play('meadhallBarrel'); return; }
-      if (best >= 0) { h.carry = st.rack[best]; st.rack[best] = null; Sfx.play('meadhallPick'); return; }
-      K.pop(st, h.x, h.y - 60, 'Wait for the cook!', '#ffe7a8', 15);
-    }
-  }
-  function putBack(st, h) {
-    if (h.carry.k === 'barrel') { if (!st.barrel) { st.barrel = h.carry; h.carry = null; Sfx.play('meadhallBarrel'); } return; }
-    const k = st.rack.findIndex(q => !q);
-    if (k >= 0) { st.rack[k] = h.carry; h.carry = null; Sfx.play('meadhallPick'); return; }
-    // a full rack: swap with the nearest food on it (review: with "The rack is full!" a hero holding a food nobody
-    // wanted any more had no way to take the one the cook had just put out; two computers stood there for 15-30 s)
-    let best = 0;
-    for (let q = 1; q < 3; q++) if (Math.abs(S.rack[q] - h.x) < Math.abs(S.rack[best] - h.x)) best = q;
-    const mine = h.carry; h.carry = st.rack[best]; st.rack[best] = mine;
-    Sfx.play('meadhallPick'); K.pop(st, h.x, h.y - 60, 'Swapped!', '#ffe7a8', 15);
-  }
-  function toss(st, h) {
-    const it = h.carry;
-    if (it.k === 'barrel') { K.pop(st, h.x, h.y - 60, 'Too heavy to throw! Carry it', '#ffe7a8', 15); return; }
-    const o = st.h[1 - h.id], d = Math.hypot(o.x - h.x, o.y - h.y);
-    h.carry = null; st.stats.tosses++;
-    const to = !o.carry && o.handle === null && d < S.tossMax ? o.id : null;
-    const tx = to !== null ? o.x : clamp(h.x + h.face * 180, 20, W - 20), ty = to !== null ? o.y - 40 : S.floor;
-    st.fly.push({ item: it, to, x0: h.x, y0: h.y - 40, x: h.x, y: h.y - 40, tx, ty, t: 0, T: 0.42 + Math.hypot(tx - h.x, ty - h.y) / 1500, from: h.id });
-    Sfx.play('meadhallToss');
-  }
-  function flyStep(st, dt) {
-    for (let i = st.fly.length - 1; i >= 0; i--) {
-      const f = st.fly[i];
-      f.t += dt;
-      if (f.to !== null && f.t < f.T * 0.8) { const o = st.h[f.to]; f.tx = o.x; f.ty = o.y - 40; }
-      const u = Math.min(1, f.t / f.T);
-      f.x = K.lerp(f.x0, f.tx, u); f.y = K.lerp(f.y0, f.ty, u) - Math.sin(u * Math.PI) * 70;
-      if (u < 1) continue;
-      st.fly.splice(i, 1);
-      const o = f.to !== null ? st.h[f.to] : null;
-      if (o && !o.carry && o.handle === null && Math.hypot(o.x - f.x, o.y - 40 - f.y) < S.catchR && o.stun <= 0) { o.carry = f.item; o.catchT = 0.4; st.stats.catches++; Sfx.play('meadhallCatch'); K.pop(st, o.x, o.y - 66, 'Caught!', '#d9ffd0', 15); }
-      else drop(st, f.item, f.x, f.y);
-    }
-  }
-  // food falls to the floor (where the hall dog finds it)
-  function drop(st, it, x, y) { st.floorItems.push({ item: it, x: clamp(x, 20, W - 20), y, vy: 0, land: false, t: 0 }); }
-  function floorStep(st, dt) {
-    for (let i = st.floorItems.length - 1; i >= 0; i--) {
-      const f = st.floorItems[i];
-      if (!f.land) { f.vy += S.g * dt; f.y += f.vy * dt; if (f.y >= S.floor - 6) { f.y = S.floor - 6; f.land = true; Sfx.play('meadhallThud'); } continue; }
-      f.t += dt;
-      if (!st.dog && f.t > S.sweepT) { st.floorItems.splice(i, 1); K.poof(st, f.x, f.y, 6); }
-    }
-  }
+    const D = st.dish, near = D && !D.fly && D.x === D.x1 && Math.abs(p.x - D.x) < 175 && Math.abs(p.z - D.z) < 0.42; p.lift = near && i.act ? Math.min(1, p.lift + dt * 5) : 0; if (D) D.on[id] = p.lift > 0.5 ? 1 : 0; if (near) { p.buf = 0; p.act = 'lift'; return; }
+    const act = p.act = this.what(st, id); p.held = i.act ? p.held + dt : 0; if (act === 'throw') { if (p.buf > 0 && p.cool <= 0) { p.buf = 0; this.toss(st, id); } else if (p.held > 0.34 && this.mark(st, p)) this.toss(st, id); } else if (p.buf > 0 && p.bonk <= 0.06) { p.buf = 0; this.bonk(st, id); } void o;
+  },
+  // what the action would do right now
+  what(st, id) {
+    const p = st.pl[id], o = st.pl[1 - id]; if (o.bar && Math.abs(o.x - p.x) < 105 && Math.abs(o.z - p.z) < 0.34) return 'free'; if (st.nets.some(n => n.m === 'up' && Math.abs(n.x - p.x) < 60 && p.z < 0.3) && (!p.inv.length || this.under(st, st.nets.find(n => Math.abs(n.x - p.x) < 60)) > 1)) return 'net';
+    if (st.br.some(b => !b.bat && b.z > -0.05 && Math.abs(b.x - p.x) < 100 && Math.abs(b.z - p.z) < 0.34)) return 'bat'; if (st.mg.some(m => !m.back && m.t > m.T * 0.45 && Math.abs(m.x - p.x) < 90 && Math.abs(m.z - p.z) < 0.4)) return 'bat'; return p.inv.length ? 'throw' : 'bonk';
+  },
+  under(st, n) { return n ? st.vk.reduce((s, v) => s + (!v.ok && Math.abs(v.x - n.x) < 200 ? Math.min(3, v.hp) : 0), 0) : 0; },
+  bonk(st, id) {
+    const p = st.pl[id], o = st.pl[1 - id]; p.bonk = 0.3; Sfx.play('mhSwish'); const hit = (x, z, h = 50) => { const X = x, Y = MH.Y(z) - h; FX.hit(X, Y, { k: 0.8, col: '#fff0b0' }); Sfx.play('mhBonk'); hitStop(0.03); };
+    if (p.act === 'free') { p.face = Math.sign(o.x - p.x) || p.face; hit(o.x, o.z, 80); this.free(st, o); return; } if (p.act === 'net') { const n = st.nets.find(n => n.m === 'up' && Math.abs(n.x - p.x) < 60); hit(n.x, 0, 70); n.m = 'fall'; n.T = 0; Sfx.play('mhHeave'); return; }
+    const b = st.br.find(b => !b.bat && b.z > -0.05 && Math.abs(b.x - p.x) < 118 && Math.abs(b.z - p.z) < 0.4); if (b) { const n = d => st.vk.filter(v => !v.ok && (v.x - b.x) * d > 0 && Math.abs(v.z - b.z) < 0.24).length, d = p.inp.x || (n(1) === n(-1) ? p.face : n(1) > n(-1) ? 1 : -1); p.face = d; b.bat = d; b.vx = d * 820; b.n = 0; b.h = Math.max(b.h, 8); hit(b.x, b.z, 40); fxShake(0.15); this.word(['BAM!', 'Off you go!', 'Bowling!'][(st.t * 7 | 0) % 3], b.x, b.z, 130, '#ffe27a', 34); return; }
+    const m = st.mg.find(m => !m.back && Math.abs(m.x - p.x) < 110 && Math.abs(m.z - p.z) < 0.45); if (m) { m.back = 1; m.x0 = m.x; m.z0 = m.z; m.h0 = m.h; m.t = 0; m.T = 0.4; hit(m.x, m.z, m.h); return; }
+    let v = null; for (const q of st.vk) if (!q.ok && q.k !== 'r' && Math.abs(q.x - p.x) < 86 * Math.max(1, q.s * 0.9) && Math.abs(q.z - p.z) < 0.26 && (!v || Math.abs(q.x - p.x) < Math.abs(v.x - p.x))) v = q; if (!v) return; p.face = Math.sign(v.x - p.x) || p.face; hit(v.x - p.face * 14, v.z, 90 * v.s);
+    if (v.k === 'c') { v.pop = 1; if (v.hp > 1) { v.hp--; const u = { k: 'n', i: v.ks[v.hp], x: v.x, z: v.z, h: 50, vh: 300, vx: 0, face: -p.face, t: 0, s: 1, hp: 1, side: p.face, dl: 0, cool: 2, tg: id, ring: 180, oz: 0.1 }; st.vk.push(u); this.knock(st, u, p.face); } } else if (v.s > 1.1) { v.sq = 1; if (this.say(st, 'big', 6)) this.word('That won’t do! Feed it!', v.x, v.z, 240, '#ffffff', 26); } else this.knock(st, v, p.face);
+  },
+  knock(st, v, d) { v.m = 'fly'; if (v.sh) { this.bit(st, 'shd', v.x, MH.Y(v.z) - 50, { n: v.sh, vx: d * 260, vy: -420, s: 0.8, end: 1 }); v.sh = 0; } v.vh = 300; v.h = Math.max(v.h, 1); v.vx = d * 300; v.T = 1.7; v.row = undefined; FX.dust(v.x, MH.Y(v.z), d, 6, 'rgba(255,230,190,0.7)'); },
+  hurt(st, id, d, w) {
+    const p = st.pl[id]; if (p.safe > 0 || p.kd > 0 || p.grab || st.win || st.cut) return false; if (p.bar) { p.vx = d * 420; p.safe = 0.6; Sfx.play('mhBarrel'); return true; } st.knocks++; p.ko++; p.koT = 9; p.kd = 0.85; p.h = 2; p.vh = 330; p.vx = d * 330; p.safe = 2.1; p.face = -d; p.lift = 0; Sfx.play('mhOof'); hitStop(0.05); fxShake(0.3); FX.hit(p.x, MH.Y(p.z) - 40, { k: 1.1, col: '#ffe08a' }); Cam.kick(d * 8, -4);
+    p.inv.splice(0).forEach((k, j) => st.fl.push({ k, x: p.x, z: clamp(p.z + MH.rnd(-0.2, 0.2), 0.05, 0.95), h: 80 + j * 16, vh: MH.rnd(180, 360), vx: MH.rnd(-190, 190), t: 0 })); if (w && this.say(st, 'ow' + w, 5)) this.word(w, p.x, p.z, 120, '#ffffff', 28); return true;
+  },
+  barrel(st, id) { const p = st.pl[id]; st.barrels++; p.bar = 8; p.kd = 0; p.ko = 0; p.safe = 1.2; Sfx.play('mhBarrel'); Sfx.play('mhPop'); this.word('Into the barrel!', p.x, p.z, 150, '#ffffff', 30); if (st.pl[1 - id].bar && !st.cut) { st.cut = 0.01; G.falls++; Sfx.play('mhRumble'); this.word('Oh dear!', p.x, p.z, 200, '#ffffff', 40); } },
+  free(st, p) { p.bar = 0; p.safe = 1.4; p.h = 4; p.vh = 340; p.ko = 0; Sfx.play('mhPop'); this.word('POP!', p.x, p.z, 120, '#ffe27a', 36); for (let i = 0; i < 6; i++) this.bit(st, 'stave', p.x, MH.Y(p.z) - 40, { s: 1, end: 0.8 }); },
 
-  /* ---------- sliding down a table ---------- */
-  function slide(st, h) {
-    const l = servingAt(st, h), it = h.carry, c = h.charge;
-    h.carry = null; h.charge = 0;
-    const x0 = endX(l.side), dir = sideDir(l.side), t = l.k;
-    if (it.k === 'barrel') {
-      const sk = st.skol && st.skol.state === 'up' && st.skol.table === t;
-      if (!sk) { mess(st, x0 + dir * 120, S.tables[t].y, 'Plates everywhere!'); st.seats.filter(s => s.t === t).forEach(s => { s.plate = false; }); }
-      st.slides.push({ item: it, t, dir, x: x0, x0, stop: endX(l.side === 'L' ? 'R' : 'L') + dir * 60, barrel: true, from: h.id, done: false });
-      Sfx.play('meadhallRoll');
-      return;
+  /* ---------- the Vikings ---------- */
+  brawl(st, dt) {
+    const A = this.area(st), H = st.pl, busy = st.vk.filter(v => v.m === 'aim' || v.m === 'dash' || v.m === 'wind').length; let free = (A.atk || 2) - busy;
+    for (const v of st.vk) {
+      if (v.dl > 0) { v.dl -= dt; continue; } v.t += dt; v.T -= dt; v.sq = Math.max(0, (v.sq || 0) - dt * 4); v.pop = Math.max(0, (v.pop || 0) - dt * 4); v.cool -= dt; if (v.m === 'sit') { if (st.flow !== 'ride' || v.x > st.rx - 900) v.face = H[0].x > v.x ? 1 : -1; continue; }
+      const p = H[v.tg] && !H[v.tg].bar && !H[v.tg].grab ? H[v.tg] : H[1 - (v.tg || 0)], dx = p.x - v.x, dz = p.z - v.z; if (v.vh || v.h > 0) { v.vh -= 1300 * dt; v.h = Math.max(0, v.h + v.vh * dt); if (v.m !== 'in') v.x += (v.vx || 0) * dt; if (v.h <= 0) { v.vh = 0; if (v.m === 'slam') this.quake(st, v); } }
+      const touch = (rx, rz, d, w, hh = 50) => { for (const id of [0, 1]) if (H[id].h < hh && Math.abs(H[id].x - v.x) < rx && Math.abs(H[id].z - v.z) < rz && this.hurt(st, id, d || Math.sign(H[id].x - v.x) || 1, w)) return true; return false; };
+      if (v.m === 'party') { const e = v.px - v.x, f = v.pz - v.z; v.x += clamp(e, -520 * dt, 520 * dt); v.z += clamp(f, -1.2 * dt, 1.2 * dt); v.go = Math.abs(e) > 4; if (v.go) v.face = e > 0 ? 1 : -1; else v.face = 1; continue; }
+      if (v.m === 'chew') { if (v.T <= 0) { if (v.more) { v.m = 'roam'; v.cool = 0.6; } else { v.m = 'home'; v.sx = this.chair(st, v.x); v.sz = -0.1; } } }
+      else if (v.m === 'home') { const ex = v.sx - v.x, far = Math.abs(ex) > 40, s = far ? 400 : 200; v.x += clamp(ex, -s * dt, s * dt); v.z += clamp((far ? Math.min(v.z, 0.08) : v.sz) - v.z, -1.1 * dt, 1.1 * dt); if (ex) v.face = ex > 0 ? 1 : -1; if (!v.h && !v.vh && v.z > -0.02 && !far) { v.vh = 420; v.h = 1; } if (Math.abs(ex) < 2 && Math.abs(v.z - v.sz) < 0.02) { v.m = 'sit'; v.h = 0; v.vh = 0; Sfx.play('mhClank'); } if (Math.random() < dt * 5) FX.dust(v.x, MH.Y(v.z), -v.face, 1, 'rgba(255,230,190,0.5)'); }
+      else if (v.m === 'in') { if (v.over) { const u = clamp(1 - v.T / 0.7, 0, 1); v.z = MH.lerp(-0.3, v.z1, u); v.h = Math.sin(u * Math.PI) * 130; if (u >= 1) { v.m = 'roam'; v.h = 0; FX.dust(v.x, MH.Y(v.z), 1, 6, 'rgba(255,230,190,0.7)'); } } else { const e = v.x1 - v.x, s = v.k === 'C' ? 260 : 330; v.x += clamp(e, -s * dt, s * dt); v.face = e > 0 ? 1 : -1; if (Math.abs(e) < 4) { v.m = 'roam'; if (v.k === 'C') this.word(this.say(st, 'gc') ? 'Too many for one ham!' : 'Again!', v.x - 170, 0, 190, '#ffffff', 30); } } }
+      else if (v.m === 'roam') this.roam(st, v, dt, p, dx, dz, () => free > 0 && free--);
+      else if (v.m === 'aim') { v.face = Math.sign(dx) || 1; if (v.T <= 0) { if (v.k === 'b') { v.m = 'slam'; v.vh = 560; v.h = 1; v.vx = clamp(dx * 1.1, -260, 260); v.z += clamp(dz, -0.25, 0.25); Sfx.play('mhCharge'); } else { v.m = 'dash'; v.T = 0.8; const n = Math.hypot(dx, dz * 260) || 1; v.vx = dx / n * 560; v.vz = clamp(dz * 260 / n * 560 / 210, -0.9, 0.9); Sfx.play('mhCharge'); } } }
+      else if (v.m === 'dash') { v.x += v.vx * dt; v.z = clamp(v.z + v.vz * dt, 0.02, 0.98); if (Math.random() < dt * 30) FX.dust(v.x, MH.Y(v.z), -v.face, 1, 'rgba(255,230,190,0.6)'); if (touch(42, 0.15, v.face)) { v.m = 'roam'; v.cool = 2; v.gloat = 1; } else if (v.T <= 0 || v.x < A.x0 + 30 || v.x > A.x1 - 30) { v.m = 'dz'; v.T = 1.5; v.x = clamp(v.x, A.x0 + 30, A.x1 - 30); Sfx.play('mhBarrel'); FX.dust(v.x, MH.Y(v.z), 1, 6, 'rgba(255,230,190,0.7)'); } }
+      else if (v.m === 'fly') { v.vx *= Math.exp(-dt * 2); v.x = clamp(v.x, A.x0 + 30, A.x1 - 30); if (!v.h && !v.vh) { v.m = 'dz'; Sfx.play('mhBarrel'); } }
+      else if (v.m === 'dz') { if (v.T <= 0) { v.m = 'roam'; v.cool = 1.2; } }
+      else if (v.m === 'wind') { v.face = Math.sign(dx) || 1; if (v.T <= 0) { st.mg.push({ k: Math.random() < 0.6 ? 'mug' : 'plate', x: v.x, z: v.z, h: 120, x0: v.x, z0: v.z, h0: 130, x1: p.x + p.vx * 0.25, z1: clamp(p.z, 0.05, 0.95), t: 0, T: 0.95, v }); v.m = 'roam'; v.cool = 2.4; Sfx.play('mhThrow'); } }
+      else if (v.m === 'march') { v.x += v.vx * dt; v.face = Math.sign(v.vx); if (v.x < A.x0 + 60 && v.vx < 0 || v.x > A.x1 - 60 && v.vx > 0) { for (const q of st.vk) if (q.m === 'march' && q.row === v.row) { q.vx = -v.vx; } } touch(38, 0.13, Math.sign(v.vx), 'Left, right!'); }
+      else if (v.m === 'rin') { v.x += (v.x1 - v.x) * Math.min(1, dt * 4); v.face = -1; if (v.T <= 0) { v.m = 'rwait'; v.T = 1.3; } } else if (v.m === 'rwait') { v.face = v.x > (A.x0 + A.x1) / 2 ? -1 : 1; if (v.T > 0.45) v.z += clamp(dz, -0.7 * dt, 0.7 * dt); if (v.T <= 0) { v.m = 'rrun'; v.vx = v.face * 650; Sfx.play('mhCharge'); Sfx.play('mhGrr'); } }
+      else if (v.m === 'rrun') { v.x += v.vx * dt; if (Math.random() < dt * 40) FX.dust(v.x - v.face * 90, MH.Y(v.z), -v.face, 1, 'rgba(255,230,190,0.6)'); touch(120, 0.16, v.face, 'Rammed!'); if (v.x < A.x0 + 110 && v.vx < 0 || v.x > A.x1 - 110 && v.vx > 0) { v.m = 'rwait'; v.T = 1.7; Sfx.play('mhStomp', 0.7); fxShake(0.3); Cam.kick(v.face * 8, 0); } }
     }
-    let stop = stopAt(l.side, c);
-    const seats = st.seats.filter(s => s.t === t);
-    // an arm-wrestle blocks the middle of its table: food stops at the wrestler on this side
-    const w = st.wrestle && st.wrestle.table === t ? st.wrestle : null;
-    if (w) { const wx = seats[l.side === 'L' ? 1 : 2].x; if (dir > 0 ? stop > wx : stop < wx) stop = wx; }
-    let seat = null, bd = S.seatWin + 0.01;
-    for (const s of seats) { const d = Math.abs(s.x - stop); if (d < bd) { bd = d; seat = s; } }
-    if (!seat) {
-      // short of the first seat: the nearest grabs it; past the last: off the end
-      const near = seats.slice().sort((a, b) => Math.abs(a.x - stop) - Math.abs(b.x - stop))[0];
-      const past = dir > 0 ? stop > near.x : stop < near.x;
-      if (past && Math.abs(stop - near.x) > S.seatWin) seat = null; else seat = near;
-    }
-    st.slides.push({ item: it, t, dir, x: x0, x0, stop: seat ? seat.x - dir * 14 : endX(l.side === 'L' ? 'R' : 'L') + dir * 40, seat, side: l.side, from: h.id, T: 0, done: false });
-    Sfx.play('meadhallSlide');
-  }
-  function slideStep(st, dt) {
-    for (let i = st.slides.length - 1; i >= 0; i--) {
-      const q = st.slides[i];
-      if (q.barrel) {
-        q.x += q.dir * S.barrelRoll * dt;
-        for (const s of st.seats) if (s.t === q.t && s.skol && !s.filled && (q.dir > 0 ? q.x >= s.x : q.x <= s.x)) {
-          s.filled = true; fed(st, s, 1, 'SKOL!'); st.stats.skols++; Sfx.play('meadhallSkol');
-        }
-        if (q.dir > 0 ? q.x >= q.stop : q.x <= q.stop) { st.slides.splice(i, 1); K.poof(st, q.x, S.tables[q.t].y, 8); Sfx.play('meadhallThud'); }
-        continue;
-      }
-      q.T += dt;
-      const D = Math.abs(q.stop - q.x0), T = 0.25 + D / S.slideV, u = Math.min(1, q.T / T);
-      q.x = q.x0 + (q.stop - q.x0) * (1 - (1 - u) * (1 - u));
-      if (u < 1) continue;
-      st.slides.splice(i, 1);
-      if (!q.seat) { mess(st, q.x, S.tables[q.t].y - 10, 'Off the end! A mess!'); drop(st, q.item, q.dir > 0 ? 880 : 200, S.tables[q.t].y); continue; }
-      serveSeat(st, q.seat, q.item, q.side);
-    }
-  }
-  function serveSeat(st, s, it, side) {
-    const x = s.x, y = S.tables[s.t].y;
-    if (s.state === 'wrestle') {
-      const w = st.wrestle, k = side === 'L' ? 0 : 1;
-      if (it.k !== w.food) { wrong(st, s, 'Not ' + FOODS[it.k].name + '!'); return; }
-      w.got[k] = w.gotT = S.wrestleWin;
-      K.pop(st, x, y - 70, k ? 'Mine! Where\'s his?' : 'Mine! Where\'s his?', '#ffe7a8', 15);
-      if (w.got[0] && w.got[1]) wrestleWin(st);
-      return;
-    }
-    if (s.state === 'want' && it.k === s.food) {
-      fed(st, s, 1, pick(st, ['SKOL!', 'Yum!', 'Ha ha!', 'More!', 'Tasty!']));
-      s.state = 'eat'; s.qt = S.eatT; s.food = null; st.streak++; st.stats.best = Math.max(st.stats.best, st.streak);
-      return;
-    }
-    if (s.state === 'want') { s.pat = Math.min(s.patMax, s.pat + s.patMax / 2); wrong(st, s, 'Not ' + FOODS[it.k].name + '! I wanted ' + FOODS[s.food].name); return; }
-    wrong(st, s, 'Thanks? I wasn\'t hungry');
-  }
-  function fed(st, s, n, say) {
-    st.fed += n; st.stats.fed += n; st.rowdy = Math.max(0, st.rowdy - S.rowdyFed * n);
-    s.mood = 1; s.react = say; s.reactT = 1.2;
-    K.spark(st, s.x, S.tables[s.t].y - 40, 6, ['#ffc53d', '#ffffff']);
-    Sfx.play('meadhallYum');
-  }
-  function wrong(st, s, say) {
-    st.stats.wrong++; st.streak = 0; s.mood = -1; s.react = say; s.reactT = 1.6;
-    Sfx.play('meadhallGrumble');
-  }
-  function mess(st, x, y, say) {
-    st.stats.messes++; st.streak = 0; rowdy(st, S.rowdyMess);
-    K.pop(st, x, y - 30, say, '#ffb0a0', 16); K.dust(st, x, y, '#c8a070', 8); Sfx.play('meadhallCrash');
-  }
-  function rowdy(st, n) {
-    st.rowdy = Math.min(S.rowdyMax, st.rowdy + n);
-    if (st.rowdy >= S.rowdyMax && st.brawl <= 0) {
-      st.brawl = S.brawlT; st.stats.brawls++; Sfx.play('meadhallBrawl');
-      K.msg(st, 'BRAWL! The hall goes wild!', '#ffb0a0', 3.6);
-      for (const h of st.h) { if (h.carry) { drop(st, h.carry, h.x, h.y - 40); h.carry = null; } h.charging = false; if (h.handle !== null) letGo(st, h); }
-    }
-  }
-  function brawlStep(st, dt) {
-    st.brawl -= dt;
-    if (Math.random() < dt * 12) K.dust(st, S.tx0 + Math.random() * (S.tx1 - S.tx0), S.tables[Math.floor(Math.random() * st.nTables)].y - 30, '#d8c0a0', 4);
-    if (Math.random() < dt * 3) K.pop(st, 300 + Math.random() * 400, 120 + Math.random() * 250, pick(st, ['BIFF!', 'WHAM!', 'CRASH!', 'OOF!', 'SKOL?!']), '#ffffff', 22);
-    if (st.brawl > 0) return;
-    st.fed = Math.floor(st.fed * 2 / 3); st.rowdy = 3; st.slides = []; st.platter = null;
-    if (st.skol) st.skol = null; if (st.wrestle) endWrestle(st);
-    for (const s of st.seats) if (s.t < st.nTables) { s.state = 'quiet'; s.qt = 1 + rnd(st) * 3; s.food = null; s.skol = false; s.plate = true; }
-    K.msg(st, 'Peace again. The feast goes on from ' + st.fed + ' fed', '#ffffff', 3);
-  }
+    // they do not stand in each other
+    const L = st.vk.filter(v => v.m === 'roam' && v.k !== 'C'); for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) { const a = L[i], b = L[j], ex = a.x - b.x, ez = (a.z - b.z) * 260, d = Math.hypot(ex, ez) || 1, r = 62 * Math.max(a.s, b.s); if (d < r) { const f = (r - d) / d * 0.5 * Math.min(1, dt * 9); a.x += ex * f; b.x -= ex * f; a.z = clamp(a.z + ez * f / 260, 0.02, 0.98); b.z = clamp(b.z - ez * f / 260, 0.02, 0.98); } }
+    st.vk = st.vk.filter(v => !v.gone);
+    // mugs in the air
+    for (const m of st.mg) { m.t += dt; const u = clamp(m.t / m.T, 0, 1); m.r = (m.r || 0) + dt * 13; const X = m.back ? m.v.x : m.x1, Z = m.back ? m.v.z : m.z1; m.x = MH.lerp(m.x0, X, u); m.z = MH.lerp(m.z0, Z, u); m.h = MH.lerp(m.h0, m.back ? 100 : 26, u) + Math.sin(u * Math.PI) * (m.back ? 30 : 150); if (u < 1) continue; m.done = 1; if (m.back) { if (!m.v.ok) { this.knock(st, m.v, Math.sign(m.v.x - m.x0) || 1); Sfx.play('mhBonk'); this.word('Return to sender!', m.x, m.z, 130, '#ffe27a', 26); } } else { for (const id of [0, 1]) if (Math.abs(H[id].x - m.x) < 44 && Math.abs(H[id].z - m.z) < 0.18) this.hurt(st, id, Math.sign(m.x1 - m.x0) || 1, 'Splash!'); FX.splash(m.x, MH.Y(m.z) - 8, 1.2, '#ffd98a'); Sfx.play('mhClank'); } } st.mg = st.mg.filter(m => !m.done);
+  },
+  roam(st, v, dt, p, dx, dz, token) {
+    const A = this.area(st), d = Math.abs(dx), sp = { c: 105, C: 60, b: 78 }[v.k] || 150; if (v.gloat) { v.gloat = v.cool > 0.6 ? 1 : 0; return; } let tx, tz;
+    if (v.k === 'c' || v.k === 'C') { tx = v.k === 'C' ? MH.lerp(v.x1, p.x, 0.25) : p.x; tz = v.k === 'C' ? 0.5 : p.z; const r = v.k === 'C' ? 150 : 62; for (const id of [0, 1]) { const q = st.pl[id]; if (q.h < 60 && Math.hypot(q.x - v.x, (q.z - v.z) * 210) < r) this.hurt(st, id, Math.sign(q.x - v.x) || 1, 'Pow!'); } if (Math.random() < dt * 6) this.bit(st, ['boot', 'fist', 'helm', 'fd2', 'mug'][(Math.random() * 5) | 0], v.x, MH.Y(v.z) - 60 * v.s, { s: 0.7, end: 0.7 }); }
+    else { v.side = d > 60 ? Math.sign(v.x - p.x) || 1 : v.side; const r = v.k === 'm' ? 400 : v.k === 'b' ? 130 : v.ring; tx = clamp(p.x + v.side * r, A.x0 + 40, A.x1 - 40); tz = clamp(p.z + v.oz * (v.k === 'm' ? 1.6 : 1), 0.06, 0.94); if (Math.abs(tx - p.x) < 90) v.side *= -1; }
+    const ex = tx - v.x, ez = (tz - v.z) * 210, n = Math.hypot(ex, ez), go = n > 26 ? 1 : 0; v.go = go; if (go) { v.x += ex / n * sp * dt; v.z = clamp(v.z + ez / n * sp / 210 * dt, 0.02, 0.98); } v.face = Math.sign(dx) || 1;
+    // food that lies about is eaten
+    if (v.k === 'n') { const f = st.fl.find(f => !f.got && f.h <= 0 && f.t > 0.8 && Math.abs(f.x - v.x) < 40 && Math.abs(f.z - v.z) < 0.14); if (f) { f.got = 1; this.feed(st, v); return; } }
+    if (v.cool > 0 || st.flow !== 'fight') return; if (v.k === 'm') { if (d > 190 && d < 640 && token()) { v.m = 'wind'; v.T = 0.7; Sfx.play('mhGrr', 1.3); } } else if ((v.k === 'n' && d < 340 && d > 70 && Math.abs(dz) < 0.42 || v.k === 'b' && d < 260) && token()) { v.m = 'aim'; v.T = v.k === 'b' ? 0.9 : st.a ? 0.62 : 0.8; v.cool = MH.rnd(2, 3.6); Sfx.play('mhGrr', v.k === 'b' ? 0.7 : 1); }
+  },
+  quake(st, v) { v.m = 'roam'; v.cool = 2.6; Sfx.play('mhStomp'); fxShake(0.5); Cam.kick(0, 12); FX.ring(v.x, MH.Y(v.z), 190, '#ffe9b0'); FX.dust(v.x, MH.Y(v.z), 1, 14, 'rgba(255,230,190,0.8)'); for (const id of [0, 1]) { const p = st.pl[id]; if (p.h < 20 && Math.hypot(p.x - v.x, (p.z - v.z) * 260) < 165) this.hurt(st, id, Math.sign(p.x - v.x) || 1, 'Boom!'); } },
 
-  /* ---------- the Vikings at the tables ---------- */
-  function seatsStep(st, dt) {
-    // while an arm-wrestle or the chieftain's platter is on, the hall is watching it: the other orders' patience runs
-    // much slower (review: both heroes are tied up for about 10 s by those jobs, and even a perfect pair came out of
-    // each one with two or three tantrums it could do nothing about, and Gold help in every run)
-    const d = st.d, drain = (st.gold ? S.goldSlow : 1) * (st.wrestle || st.platter ? S.watchSlow : 1);
-    let open = 0;
-    for (const s of st.seats) {
-      if (s.t >= st.nTables) continue;
-      if (s.state === 'want') {
-        if (!s.skol) s.pat -= dt * drain;
-        open++;
-        if (s.pat <= 0) tantrum(st, s);
-      } else if (s.state === 'eat' || s.state === 'mad') { s.qt -= dt; if (s.qt <= 0) { s.state = 'quiet'; s.qt = rr2(st, S.quietLo, S.quietHi); s.plate = true; s.mood = 0; } }
-      else if (s.state === 'quiet') s.qt -= dt;
+  /* ---------- barrels, nets, the big dish ---------- */
+  things(st, dt) {
+    const A = this.area(st); if (A.stairs && st.flow === 'fight' && (st.barT -= dt) < 0 && (st.wave < 5 || this.left(st))) { st.barT = 2.7; const lane = [-120, 40, 130, -40][(st.barN = (st.barN || 0) + 1) % 4]; st.br.push({ x: A.stairs + lane, z: -0.34, h: 235, vh: 60, vx: 0, r: 0, t: 0 }); Sfx.play('mhBarrel'); }
+    for (const b of st.br) {
+      b.t += dt; if (b.bat) { b.x += b.vx * dt; b.r += b.vx * dt / 40; b.vh -= 1500 * dt; b.h = Math.max(0, b.h + b.vh * dt); for (const v of st.vk) if (!v.ok && b.x > v.x - 60 - Math.abs(b.vx) * dt && b.x < v.x + 60 && Math.abs(v.z - b.z) < 0.24 && v.m !== 'in' && !(b.seen || (b.seen = new Set())).has(v)) { b.seen.add(v); const n = v.k === 'c' ? 3 : v.k === 'b' ? 2 : 1; b.n += Math.min(n, v.hp); this.feed(st, v, n, b.bat); v.vh = 420; v.h = Math.max(v.h, 2); v.vx = b.bat * 120; Sfx.play('mhBarrel'); FX.splash(v.x, MH.Y(v.z) - 50, 1.4, '#f0a040'); Cam.kick(b.bat * 5, -3); if (v.k === 'b') b.gone = 1; } if (b.x < A.x0 - 10 || b.x > A.x1 + 10) b.gone = 1; }
+      else { const down = b.z < 0; b.r += dt * 8; if (down) { b.z += dt * 0.3; b.vh -= 1700 * dt; b.h += b.vh * dt; const g = Math.max(0, -b.z / 0.34) * 235; if (b.h < g) { b.h = g; b.vh = 210; if (b.z < -0.02) Sfx.play('mhBarrel'); } } else { b.h = Math.max(0, b.h - 400 * dt); b.z += dt * 0.42; if (this.say(st, 'rl', 0.13)) Sfx.play('mhRoll'); } if (b.z > -0.02) for (const id of [0, 1]) { const p = st.pl[id]; if (p.h < 40 && Math.abs(p.x - b.x) < 42 && Math.abs(p.z - b.z) < 0.13 && p.bonk <= 0) this.hurt(st, id, p.x < b.x ? -1 : 1, 'Rolled over!'); } if (b.z > 1.18) b.gone = 1; }
+      if (b.gone) { Sfx.play('mhStrike'); FX.splash(b.x, MH.Y(b.z) - 30, 2, '#f0a040'); for (let i = 0; i < 7; i++) this.bit(st, 'stave', b.x, MH.Y(b.z) - 40, { s: 1, end: 0.9 }); if (b.n >= 4) { this.word('STRIKE!', clamp(b.x, A.x0 + 260, A.x1 - 260), 0, 160, '#ffe27a', 70); Sfx.play('vikingCheer'); this.slow(st, 0.4, 0.4); Cam.punch(0.05); } }
     }
-    // new orders, up to the feast's count at once
-    if (open < d.orders) {
-      const free = st.seats.filter(s => s.t < st.nTables && s.state === 'quiet' && s.qt <= 0 && !s.skol);
-      if (free.length) {
-        const s = pick(st, free);
-        s.state = 'want'; s.food = pick(st, st.foods); s.patMax = s.pat = rr2(st, d.pat[0], d.pat[1]); s.mood = 0;
-        Sfx.play('meadhallOrder');
-      }
-    }
-    if (st.wrestle) wrestleStep(st, dt);
-  }
-  // after a job that tied both heroes up (an arm-wrestle, the platter, a SKOL), the waiting Vikings get a little of
-  // their patience back, so nobody throws a tantrum the moment the heroes are free again
-  function settle(st) { for (const s of st.seats) if (s.state === 'want') s.pat = Math.max(s.pat, Math.min(s.patMax, S.settlePat)); }
-  function tantrum(st, s) {
-    s.state = 'mad'; s.qt = S.madT; s.food = null; s.mood = -2; s.react = pick(st, ['WHERE\'S MY FOOD?!', 'HUNGRY!', 'GRRR!']); s.reactT = 1.6; s.plate = false;
-    st.stats.tantrums++; st.tantrums++; st.streak = 0;
-    K.part(st, s.x, S.tables[s.t].y - 10, (Math.random() - 0.5) * 200, -260, 1.2, '#e8e0d0', 7, 900, 'dot');
-    Sfx.play('meadhallBang');
-    rowdy(st, S.rowdyTantrum);
-    if (st.tantrums >= 3 && !st.gold && K.both(st)) { st.gold = true; K.goldHelp(st, 'A gold serving horn! The crew waits longer for the rest of this feast'); }
-  }
+    st.br = st.br.filter(b => !b.gone);
+    for (const n of st.nets) { n.T += dt; if (n.m === 'fall') { if (n.T > 0.34) { n.m = 'down'; n.T = 0; Sfx.play('mhStomp'); fxShake(0.4); Cam.kick(0, 10); FX.dust(n.x, MH.Y(n.z), 1, 16, 'rgba(255,230,190,0.8)'); FX.ring(n.x, MH.Y(n.z), 210, '#ffe9b0'); let c = 0; for (const v of [...st.vk]) if (!v.ok && Math.abs(v.x - n.x) < 215) { c++; this.feed(st, v, 3); } for (let i = 0; i < 5; i++) st.fl.push({ k: 0, x: n.x, z: MH.rnd(0.2, 0.9), h: 40, vh: MH.rnd(200, 420), vx: MH.rnd(-240, 240), t: 0 }); if (c > 2) this.word('HAMS FOR ALL!', n.x, 0, 170, '#ffe27a', 56); } } else if (n.m === 'down' && n.T > 11) { n.m = 'up'; n.T = 0; } }
+    const D = st.dish; if (!D) return; D.t += dt; if (!D.fly) { D.x += clamp(D.x1 - D.x, -300 * dt, 300 * dt); if (Math.abs(D.x1 - D.x) < 1) D.x = D.x1; D.T = D.on[0] && D.on[1] ? D.T + dt : 0; if (D.T > 0.45) { D.fly = 0.001; D.x0 = D.x; D.z0 = D.z; Sfx.play('mhHeave'); this.word('HEAVE!', D.x, D.z, 170, '#ffe27a', 54); const V = st.vk.find(v => v.k === 'C'); D.v = V; for (const p of st.pl) { p.lift = 0; p.thr = 0.3; p.buf = 0; } Cam.kick(-6, -6); } return; }
+    D.fly += dt / 0.95; const u = Math.min(1, D.fly), T = st.tr, M = T ? this.mouth(st) : [D.v ? D.v.x : D.x0 + 500, MH.Y(0.5) - 70]; D.px = MH.lerp(D.x0, M[0], u); D.py = MH.lerp(MH.Y(D.z0) - 60, M[1], u) - Math.sin(u * Math.PI) * 210; if (u < 1) return; st.dish = null;
+    if (T) this.swallow(st, D); else if (D.v) { FX.boom(D.px, D.py, 1.2); fxShake(0.6); hitStop(0.1); this.slow(st, 0.35, 0.6); Cam.punch(0.08); Sfx.play('mhStomp'); this.word('DINNER!', D.v.x, 0, 190, '#ffe27a', 80); this.feed(st, D.v, 9); }
+  },
 
-  /* ---------- the kitchen rack ---------- */
-  function covered(st) {
-    // foods already on their way (carried, flying, sliding) cover the most urgent orders for them
-    const have = {};
-    const add = it => { if (it) have[it.k] = (have[it.k] || 0) + 1; };
-    st.h.forEach(h => add(h.carry)); st.fly.forEach(f => add(f.item)); st.slides.forEach(q => add(q.item));
-    return have;
-  }
-  function rackStep(st, dt) {
-    st.restockT -= dt;
-    if (st.restockT > 0) return;
-    // what the hall still needs: an arm-wrestle's food (twice), then the open orders nobody is bringing yet
-    const have = covered(st);
-    const need = [];
-    if (st.wrestle) for (let k = 0; k < 2; k++) if (!st.wrestle.got[k]) need.push(st.wrestle.food);
-    orders(st).forEach(o => need.push(o.food));
-    const left = need.filter(f => { if (have[f] > 0) { have[f]--; return false; } return true; });
-    const onRack = {};
-    st.rack.forEach(it => { if (it) onRack[it.k] = (onRack[it.k] || 0) + 1; });
-    const missing = left.filter(f => { if (onRack[f] > 0) { onRack[f]--; return false; } return true; });
-    let k = st.rack.findIndex(q => !q);
-    if (k < 0) {
-      // a full rack with nothing anybody wants on it: the cook swaps one
-      if (!missing.length || missing.length < left.length) return;
-      const wanted = new Set(left);
-      k = st.rack.findIndex(it => !wanted.has(it.k));
-      if (k < 0) return;
-    }
-    st.restockT = S.restock;
-    const f = missing.length && rnd(st) < 0.85 ? missing[0] : pick(st, st.foods);
-    st.rack[k] = item(st, f);
-    Sfx.play('meadhallRack');
-  }
+  /* ---------- the longest table, on silver trays ---------- */
+  ride(st, dt) {
+    st.rv += (MH.RIDE - st.rv) * Math.min(1, dt * 1.6); if (st.rx < MH.GONG - 40) st.rx += st.rv * dt; if (this.say(st, 'sl', 0.16)) this.scrape(); const H = st.pl;
+    H.forEach((p, id) => {
+      const P = G.players[id], i = this.inp(st, id); p.inp = i; p.wob = Math.max(0, (p.wob || 0) - dt); p.safe = Math.max(0, p.safe - dt); p.buf = P.pendingAct || P.pendingJump && 0 ? 0.14 : Math.max(0, p.buf - dt); p.sway += (Math.sin(st.t * 9 + id) * 0.05 - i.x * 0.12 - p.sway) * Math.min(1, dt * 6); p.face = 1; if (p.bar) p.bar = 0; p.kd = 0;
+      if (p.on) { p.on += dt; if (p.on < 0.75) return; p.vh -= 700 * dt; p.h = Math.max(0, p.h + p.vh * dt); return; }
+      if (p.fall) { p.fall += dt; p.h -= 520 * dt; p.x += st.rv * dt * 0.5; if (p.fall > 0.62) { p.fall = 0; p.rx = -40 + id * 60; p.z = 0.35 + id * 0.3; p.h = 190; p.vh = 0; p.safe = 1.4; Sfx.play('mhPop'); } return; }
+      p.rx = clamp(p.rx + i.x * 330 * dt, -330, 300); p.z = clamp(p.z + i.z * 1.25 * dt, 0.06, 0.94); const x0 = p.x; p.x = st.rx + p.rx; p.vx = st.rv;
+      if (p.fly) { p.rx += (20 + id * 60 - p.rx) * Math.min(1, dt * 6); p.z += (0.1 - p.z) * Math.min(1, dt * 7); p.x = Math.min(p.x, MH.GONG - 34 + id * 60); p.vh -= 1300 * dt; p.h += p.vh * dt; if (p.x >= MH.GONG - 35 + id * 60) { p.on = 0.01; p.h = clamp(p.h, 120, 190); p.vh = 0; st.gong = 1; Sfx.play('mhGong'); FX.word('BONG!', MH.GONG + (id ? 90 : -90), MH.FY - 300 + id * 70, '#ffe27a', 78); fxShake(0.7); hitStop(0.12); Cam.punch(0.09); this.slow(st, 0.35, 0.5); FX.ring(MH.GONG, MH.FY - 200, 260, '#fff0b0'); } return; }
+      const w = st.ob.find(o => o.k === 'wedge' && Math.abs(o.x - p.x) < 100 && Math.abs(o.z - p.z) < 0.36), last = p.x > MH.END - 20; if (w && p.h < 100) { const u = clamp((p.x - w.x + 96) / 192, 0, 1); p.h = Math.max(p.h, u * 92); p.vh = Math.max(p.vh, 430); if (u > 0.9) { p.vh = 600; Sfx.play('mhBoing'); if (last) p.fly = 1; } } else if (p.h > 0 || p.vh > 0) { p.vh -= 1450 * dt; p.h += p.vh * dt; if (p.h <= 0 && !MH.gap(p.x)) { p.h = 0; p.vh = 0; Sfx.play('mhClank'); FX.sparks(p.x, MH.Y(p.z), 5, '#ffe9b0', Math.PI, 0.6, 260); } }
+      if (last && !p.fly) { p.fly = 1; p.vh = Math.max(p.vh, 560); } if (p.h <= 0 && p.buf > 0 && !MH.gap(p.x)) { p.buf = 0; p.vh = 540; p.h = 1; Sfx.play('mhSwish'); Sfx.play('mhPick', 3); }
+      if (MH.gap(p.x) && p.h <= 0) { p.fall = 0.01; st.knocks++; Sfx.play('mhOof'); this.word(['Hot! Hot!', 'My apron!', 'Aaah!'][(st.t | 0) % 3], p.x, p.z, 120, '#ffffff', 34); p.inv.splice(0).forEach((k, j) => this.bit(st, 'fd' + k, p.x, MH.Y(p.z) - 80 - j * 14, { vx: st.rv, vy: -380 })); FX.sparks(p.x, MH.Y(1), 16, '#ffb050', -Math.PI / 2, 1, 420); fxShake(0.3); return; }
+      for (const o of st.ob) {
+        if (o.hit) continue; const dx = o.x - p.x; if (Math.abs(dx) > 46) continue; const dz = Math.abs(o.z - p.z); if (o.k === 'jelly' && dz < 0.19 && p.h < 56) { o.hit = 0.01; p.vh = 700; p.h = Math.max(p.h, 40); Sfx.play('mhBoing'); this.word('Boing!', p.x + 40, p.z, 120, '#ffb8d8', 34); for (let j = 0; j < 7; j++) this.bit(st, 'blob', o.x, MH.Y(o.z) - 40, { vx: st.rv * 0.6 + MH.rnd(-200, 200), s: 1 }); }
+        else if (p.safe <= 0 && (o.k === 'candle' && dz < 0.13 && p.h < 62 && Math.abs(dx) < 28 || o.k === 'wrest' && p.h < 46 && Math.abs(dx) < 26)) { o.hit = 0.01; o.vx = st.rv; p.wob = 0.7; p.safe = 0.9; st.knocks++; p.vh = 240; p.h = Math.max(1, p.h); Sfx.play(o.k === 'candle' ? 'mhClank' : 'mhOof'); hitStop(0.04); fxShake(0.25); FX.hit(o.x, MH.Y(o.z) - 40, { k: 1, col: '#ffe08a' }); if (o.k === 'wrest') this.word('Hey! We were busy!', o.x, 0.1, 130, '#ffffff', 26); p.inv.splice(-2).forEach((k, j) => this.bit(st, 'fd' + k, p.x, MH.Y(p.z) - 90 - j * 14, { vx: st.rv * 0.7 + MH.rnd(-80, 80), vy: -340 })); }
+      }
+      for (const f of st.fd) if (!f.got && Math.abs(f.x - p.x) < 36 + Math.abs(p.x - x0) && Math.abs(f.z - p.z) < 0.17 && Math.abs(f.h - p.h) < 74 && p.inv.length < 7) { f.got = 1; p.inv.push(f.k); Sfx.play('mhPick', p.inv.length); }
+      for (const m of st.mt) if (!m.fed && !m.on && p.inv.length && Math.abs(m.x - p.x - 26) < 40 + Math.abs(p.x - x0) && (m.s ? p.z > 0.68 : p.z < 0.32) && p.h < 110) { m.on = 0.001; m.k = p.inv.pop(); m.x0 = p.x; m.y0 = MH.Y(p.z) - p.h - 80; p.thr = 0.2; Sfx.play('mhThrow'); }
+      p.thr = Math.max(0, p.thr - dt);
+    });
+    for (const m of st.mt) if (m.on && !m.fed) { m.on += dt; if (m.on > 0.16) { m.fed = 0.01; st.fed++; st.row = st.t - st.rowT < 1.7 ? st.row + 1 : 1; st.rowT = st.t; st.best = Math.max(st.best, st.row); Sfx.play('mhYum', st.row); const Y = MH.Y(m.s ? 1 : 0) - 70; FX.glint(m.x, Y); if (st.row > 1) FX.word(['Yum!', 'Mmh!', 'Skol!'][st.row % 3], m.x + 30, Y - 50, '#ffe27a', 24 + Math.min(12, st.row * 2)); } } else if (m.fed) m.fed += dt; for (const o of st.ob) if (o.hit) o.hit += dt;
+    const [a, b] = H; if (Math.abs(a.x - b.x) < 70 && Math.abs(a.z - b.z) < 0.2 && !a.fall && !b.fall && !a.fly && !b.fly && Math.abs(a.h - b.h) < 40) { const s = a.z <= b.z ? 1 : -1; a.z = clamp(a.z - s * dt * 0.9, 0.06, 0.94); b.z = clamp(b.z + s * dt * 0.9, 0.06, 0.94); if (this.say(st, 'tb', 0.5)) Sfx.play('mhClank'); }
+    if (H.every(p => p.on > 1.5 && p.h <= 0)) { st.flow = 'walk'; st.a++; for (const p of H) { p.on = p.fly = p.fall = 0; p.h = 0; p.vx = 0; p.inv.length = Math.min(p.inv.length, MH.FULL); } Sfx.play('mhSkol'); }
+  },
+  scrape() { Sfx.play('mhSwish'); },
 
-  /* ---------- timed events: SKOL, arm-wrestles, the platter, the food fight ---------- */
-  function events(st, dt) {
-    // SKOL
-    if (st.skolAt.length && st.ft >= st.skolAt[0] && !st.skol) {
-      st.skolAt.shift();
-      const t = Math.floor(rnd(st) * st.nTables);
-      st.skol = { table: t, state: 'soon', t: S.skolAnn };
-      st.barrel = st.barrel || item(st, 'barrel');
-      K.msg(st, 'SKOL coming at table ' + 'ABC'[t] + '! Roll the barrel when the mugs go up', '#ffe7a8', 3.6);
-      Sfx.play('vikingHorn');
+  /* ---------- the troll ---------- */
+  NEED: [7, 9, 11],
+  troll(st) { const A = this.area(st); st.tr = { x: A.tx + 640, m: 'come', T: 4, t: 0, ph: 0, food: 0, jaw: 0, in: 0, hx: A.tx - 260, hz: 0.6, hh: 60, hk: 'trF', n: 0, belly: 0, chew: 0, tg: 0, head: 0, walk: 0 }; },
+  mouth(st) { const T = st.tr; return [T.x - 124, MH.FY + 62 - 330]; },
+  bite(st, s) {
+    const T = st.tr; T.food++; T.chew = 0.26; T.sq = 1; st.row = st.t - st.rowT < 1.6 ? st.row + 1 : 1; st.rowT = st.t; st.best = Math.max(st.best, st.row); Sfx.play('mhYum', st.row - 1); const [x, y] = this.mouth(st); for (let i = 0; i < 5; i++) this.bit(st, 'crumb', x, y, { s: 0.8, end: 0.7, i }); if (st.row > 2) FX.word('x' + st.row, x - 60, y - 60, '#ffe27a', Math.min(54, 24 + st.row * 3)); void s;
+    if (T.m === 'hold' && ++T.fd >= 2) this.drop(st, false); if (T.food >= this.NEED[T.ph] && !st.dish && !T.full) { T.full = 1; const A = this.area(st), k = ['boar', 'kettle', 'cake'][T.ph]; st.dish = { k, x: A.x0 - 160, x1: A.x0 + 330, z: 0.56, on: [0, 0], T: 0, t: 0 }; Sfx.play('vikingCheer'); FX.word(['The boar!', 'The whole kettle!', 'And the cake!'][T.ph], A.x0 + 330, MH.FY - 60, '#ffe27a', 44); }
+  },
+  drop(st, spit) { const T = st.tr, id = T.got, p = st.pl[id]; if (!p) return; p.grab = 0; T.got = undefined; p.h = Math.max(60, p.h); p.vh = 120; p.safe = 0; T.m = 'rest'; T.T = 0.9; T.hk = 'trO'; if (spit) { p.x = T.x - 260; Sfx.play('mhPop'); this.word('PTOOEY!', T.x - 200, 0, 330, '#ffffff', 46); this.hurt(st, id, -1); p.vx = -620; } else { p.safe = 2; this.word('Phew!', p.x, 0.3, 300, '#ffe27a', 30); } },
+  swallow(st, D) {
+    const T = st.tr; T.ph++; T.food = 0; T.full = 0; T.m = 'gulp'; T.T = 2; T.chew = 0; T.jaw = 0; if (T.got !== undefined) this.drop(st, false); T.m = 'gulp'; T.T = 2; hitStop(0.12); fxShake(0.6); this.slow(st, 0.35, 0.6); Cam.punch(0.08); Sfx.play('mhGulp'); Sfx.play('mhStomp'); FX.word(['GULP!', 'GLUG GLUG!', 'GULP!'][T.ph - 1], D.px - 90, D.py - 40, '#ffe27a', 80); st.mg = []; for (let i = 0; i < 14; i++) this.bit(st, 'crumb', D.px, D.py, { s: 1.2, end: 1, i, vx: MH.rnd(-420, 200) });
+    if (T.ph >= 3) { st.win = 0.01; st.fl = []; st.sh = []; for (const p of st.pl) { if (p.bar) this.free(st, p); p.kd = 0; } }
+  },
+  trolls(st, dt) {
+    const T = st.tr, A = this.area(st), H = st.pl; T.t += dt; T.T -= dt; T.chew = Math.max(0, T.chew - dt); T.sq = Math.max(0, (T.sq || 0) - dt * 4); const full = clamp((T.ph + Math.min(1, T.food / (this.NEED[T.ph] || 1)) * 0.8) / 3, 0, 1); T.belly += (full - T.belly) * Math.min(1, dt * 3);
+    st.cold += ((st.win > 2.2 ? 0 : T.m === 'come' && T.T > 3.4 ? 0 : 1 - T.ph * 0.3) - st.cold) * Math.min(1, dt * (T.m === 'come' ? 7 : 2)); const hand = (x, z, h, r) => { const k = Math.min(1, dt * r); T.hx += (x - T.hx) * k; T.hz += (z - T.hz) * k; T.hh += (h - T.hh) * k; };
+    if (st.win) { T.jaw = 0; T.head = st.win < 1.6 ? 2 : st.win < 3 ? 4 : 3; hand(T.x - 330, 0.62, 16 + (st.win > 4 ? 235 * MH.ease((st.win - 4) / 1) + Math.sin(this.beat() % 1 * Math.PI) * 8 : 0), st.win > 4 ? 9 : 3); T.hk = 'trO'; return; }
+    if (T.m === 'come') {
+      if (T.T < 3.5 && this.say(st, 'dark')) { Sfx.play('mhWind'); this.word('Who opened the door?', (H[0].x + H[1].x) / 2, 0.2, 230, '#ffffff', 32); for (const v of st.vk) v.scare = 4; } if (T.T < 2.4 && this.say(st, 'wall')) { T.burst = 0.01; Sfx.play('mhStomp', 1.4); Sfx.play('mhStrike'); fxShake(0.9); hitStop(0.08); Cam.kick(-14, 6); for (let i = 0; i < 22; i++) this.bit(st, 'stave', A.x1 - 40, MH.FY - MH.rnd(20, 420), { vx: MH.rnd(-620, -80), s: MH.rnd(1, 2.4), end: 1.4 }); FX.smoke(A.x1 - 60, MH.FY - 160, 16, 'rgba(200,220,255,0.7)', 60); }
+      if (T.T < 2.4) { const w = T.x; T.x = Math.max(A.tx, T.x - 330 * dt); T.walk += w - T.x; if (T.x > A.tx && this.say(st, 'st', 0.5)) { Sfx.play('mhStomp'); fxShake(0.35); } } hand(T.x - 250, 0.6, 80, 8); if (T.T <= 0) { T.m = 'roar'; T.T = 1.3; Sfx.play('mhRoar'); fxShake(0.6); FX.word('HUNGRYYY!', T.x - 330, MH.FY - 330, '#ffffff', 70); T.in = 1; } T.head = 0; return;
     }
-    if (st.skol) {
-      const sk = st.skol;
-      sk.t -= dt;
-      if (sk.state === 'soon' && sk.t <= 0) { sk.state = 'up'; sk.t = S.skolUp; for (const s of st.seats) if (s.t === sk.table) { s.skol = true; s.filled = false; } Sfx.play('meadhallSkol'); }
-      else if (sk.state === 'up' && sk.t <= 0) {
-        for (const s of st.seats) s.skol = false;
-        st.skol = null; st.barrel = null; settle(st);
-      }
+    if (T.burst) T.burst += dt; const next = () => { const L = [['slam', 'sweep'], ['slam', 'grab', 'sweep'], ['slam', 'slam', 'grab', 'sweep']][Math.min(2, T.ph)]; let m = L[T.n++ % L.length]; if (H.some(p => p.bar) && m === 'grab') m = 'slam'; T.tg = H[T.n % 2].bar ? 1 - T.n % 2 : T.n % 2; T.m = m; T.T = { slam: 1.3, sweep: 2, grab: 1.7 }[m]; T.hk = m === 'grab' ? 'trO' : 'trF'; T.z0 = clamp(H[T.tg].z, 0.2, 0.8); T.hit = 0; Sfx.play('mhGrr', 0.6); };
+    const p = H[T.tg]; T.jaw = T.chew > 0 ? 0 : T.m === 'open' || T.m === 'roar' || T.m === 'hold' ? 1 : 0; T.head = T.chew > 0 || T.m === 'gulp' ? 2 : T.jaw ? 1 : 0;
+    if (T.m === 'roar' || T.m === 'open') { hand(T.x - 250, 0.66, 70 + Math.sin(T.t * 4) * 8, 5); if (T.T <= 0) next(); }
+    else if (T.m === 'gulp') { hand(T.x - 200, 0.6, 130, 4); if (T.T < 1 && this.say(st, 'bp' + T.ph)) { Sfx.play('mhBurp'); fxShake(0.4); FX.word('burp', T.x - 260, MH.FY - 300, '#ffffff', 38); FX.smoke(T.x - 200, MH.FY - 270, 8, 'rgba(190,230,150,0.7)', 40); } if (T.T <= 0) { T.m = 'roar'; T.T = 1.8; Sfx.play('mhRoar'); FX.word('MORE!', T.x - 330, MH.FY - 330, '#ffffff', 74); fxShake(0.4); } }
+    else if (T.m === 'slam' || T.m === 'grab') {
+      const lock = T.m === 'grab' ? 0.46 : 0.44; if (T.T > lock) hand(clamp(p.x + p.vx * 0.12, A.x0 + 40, T.x - 330), p.z, 270, 6); else if (T.T > 0.1) T.hh += dt * 160; else if (!T.hit) { T.hh = Math.max(0, T.hh - dt * 3600); if (T.hh <= 0) {
+        T.hit = 1; Sfx.play('mhStomp', 1.2); fxShake(0.7); Cam.kick(0, 14); FX.ring(T.hx, MH.Y(T.hz), 210, '#cfe4ff'); FX.dust(T.hx, MH.Y(T.hz), 1, 16, 'rgba(210,225,255,0.8)'); const g = T.m === 'grab'; for (const id of [0, 1]) { const q = H[id]; if (Math.hypot(q.x - T.hx, (q.z - T.hz) * 240) < (g ? 88 : 118) && q.h < 60) { if (g && !q.bar && q.safe <= 0 && T.got === undefined) { T.got = id; q.grab = 1; q.kd = 0; q.lift = 0; Sfx.play('mhPop'); } else this.hurt(st, id, q.x < T.hx ? -1 : 1, 'Splat!'); } }
+        if (T.got !== undefined) { T.m = 'hold'; T.T = 5; T.fd = 0; this.word('Feed him, quick!', T.hx, 0, 330, '#ffffff', 34); } else { T.m = 'rest'; T.T = 0.5; } } }
     }
-    // arm-wrestle
-    if (st.wrestleAt.length && st.ft >= st.wrestleAt[0] && !st.wrestle) {
-      st.wrestleAt.shift();
-      const t = st.nTables - 1 - Math.floor(rnd(st) * 2);
-      const a = st.seats[t * 4 + 1], b = st.seats[t * 4 + 2], food = pick(st, st.foods);
-      for (const s of [a, b]) { s.state = 'wrestle'; s.food = food; s.mood = 0; }
-      st.wrestle = { table: t, food, t: S.wrestleT, got: [0, 0], gotT: 0 };
-      K.msg(st, 'Arm-wrestle at table ' + 'ABC'[t] + '! Both want ' + FOODS[food].name + ', one from each end, together!', '#ffe7a8', 4);
-      Sfx.play('meadhallBang');
+    else if (T.m === 'hold') { const q = H[T.got]; hand(T.x - 300, 0.4, 235, 4); q.x = T.hx; q.z = T.hz; q.h = T.hh + 6; q.vh = 0; q.vx = 0; if (this.say(st, 'help', 1.2)) Sfx.play('mhGrr', 2); if (T.T <= 0) this.drop(st, true); }
+    else if (T.m === 'sweep') {
+      if (T.T > 1.05) hand(T.x - 270, T.z0, 34, 7); else if (T.T > 0.2) { if (!T.hit) { T.hit = 1; Sfx.play('mhWind'); } const w = T.hx; T.hx = Math.max(A.x0 - 20, T.hx - 1250 * dt); T.hh = 26; if (Math.random() < 0.5) FX.dust(T.hx + 40, MH.Y(T.hz), 1, 1, 'rgba(210,225,255,0.7)'); for (const id of [0, 1]) { const q = H[id]; if (q.x > T.hx - 74 && q.x < w + 74 && Math.abs(q.z - T.hz) < 0.21 && q.h < 60) this.hurt(st, id, -1, 'Whoosh!'); } } else hand(T.x - 250, 0.66, 70, 9); if (T.T <= 0) { T.m = 'open'; T.T = 2.8; Sfx.play('mhRoar'); }
     }
-    // the chieftain's platter
-    if (st.platterAt.length && st.ft >= st.platterAt[0] && !st.platter) {
-      st.platterAt.shift();
-      st.platter = { x: 330, y: S.floor, vx: 0, vy: 0, ground: 'floor', t: S.platterT, held: [null, null], state: 'floor' };
-      K.msg(st, 'The chieftain\'s platter! Both grab a handle and carry it to the top step', '#ffe7a8', 4);
-      Sfx.play('vikingHorn');
-    }
-    // the food fight
-    if (st.d.fight && !st.fight) {
-      st.fightT -= dt;
-      if (st.fightT <= 0) {
-        const targets = st.h.filter(h => h.handle === null);
-        const s = pick(st, st.seats.filter(q => q.t < st.nTables && q.state !== 'wrestle'));
-        if (targets.length && s) { st.fight = { seat: s, to: pick(st, targets).id, state: 'tell', t: 0, x: s.x, y: S.tables[s.t].y - 40 }; Sfx.play('meadhallWindup'); }
-        st.fightT = rr2(st, 7, 10);
-      }
-    }
-    if (st.fight) fightStep(st, dt);
-  }
-  function wrestleStep(st, dt) {
-    const w = st.wrestle;
-    w.t -= dt * (st.gold ? S.goldSlow : 1);
-    if (w.gotT > 0) { w.gotT -= dt; if (w.gotT <= 0) { w.got = [0, 0]; const s = st.seats[w.table * 4 + 1]; wrong(st, s, 'Together! At the same time!'); } }
-    if (w.t <= 0) { const a = st.seats[w.table * 4 + 1], b = st.seats[w.table * 4 + 2]; endWrestle(st); tantrum(st, a); b.state = 'mad'; b.qt = S.madT; }
-  }
-  function wrestleWin(st) {
-    const w = st.wrestle, a = st.seats[w.table * 4 + 1], b = st.seats[w.table * 4 + 2];
-    endWrestle(st);
-    fed(st, a, 1, 'A TIE!'); fed(st, b, 1, 'SKOL!');
-    a.state = b.state = 'eat'; a.qt = b.qt = S.eatT + 1; st.stats.wrestles++; st.streak += 2; st.stats.best = Math.max(st.stats.best, st.streak);
-    K.confetti(st, (a.x + b.x) / 2, S.tables[w.table].y - 60, 20);
-  }
-  function endWrestle(st) {
-    const w = st.wrestle; if (!w) return;
-    for (const s of [st.seats[w.table * 4 + 1], st.seats[w.table * 4 + 2]]) if (s.state === 'wrestle') { s.state = 'quiet'; s.qt = S.quietLo; s.food = null; }
-    st.wrestle = null; settle(st);
-  }
-  function fightStep(st, dt) {
-    const f = st.fight, h = st.h[f.to];
-    f.t += dt;
-    if (f.state === 'tell') { if (f.t >= S.throwTell) { f.state = 'fly'; f.t = 0; f.x0 = f.x; f.y0 = f.y; Sfx.play('meadhallToss'); } return; }
-    const u = Math.min(1, f.t / S.throwFly);
-    f.x = K.lerp(f.x0, h.x, u); f.y = K.lerp(f.y0, h.y - 30, u) - Math.sin(u * Math.PI) * 90;
-    if (u < 1) return;
-    st.fight = null;
-    if (h.handle !== null) return;
-    if (h.duck) { st.stats.ducks++; K.pop(st, h.x, h.y - 50, 'Ducked!', '#d9ffd0', 16); K.part(st, h.x, h.y - 40, 260 * Math.sign(h.x - f.x0 || 1), -120, 0.8, '#b5562a', 7, 900, 'dot'); return; }
-    st.stats.bonks++;
-    h.stun = 0.4; h.charging = false; Sfx.play('meadhallBonk');
-    if (h.carry) { drop(st, h.carry, h.x, h.y - 40); h.carry = null; K.pop(st, h.x, h.y - 60, 'Knocked it out of your hands!', '#ffb0a0', 15); }
-    else K.pop(st, h.x, h.y - 60, 'Bonk!', '#ffb0a0', 16);
-  }
-  function dogStep(st, dt) {
-    const dg = st.dog;
-    if (!dg) return;
-    dg.t += dt;
-    if (dg.state === 'nap') {
-      const f = st.floorItems.find(q => q.land && q.t > S.dogWait && !st.h.some(h => h.ground === 'floor' && Math.abs(h.x - q.x) < 40));
-      if (f) { dg.state = 'run'; dg.item = f; Sfx.play('meadhallWoof'); }
-    } else if (dg.state === 'run') {
-      const f = dg.item;
-      if (!st.floorItems.includes(f)) { dg.state = 'home'; return; }
-      dg.face = Math.sign(f.x - dg.x) || 1; dg.x += dg.face * S.dogV * dt;
-      if (Math.abs(f.x - dg.x) < 10) { st.floorItems.splice(st.floorItems.indexOf(f), 1); dg.carry = f.item; dg.state = 'off'; st.stats.dog++; K.pop(st, dg.x, S.floor - 50, 'Woof! Yum!', '#ffffff', 16); }
-    } else if (dg.state === 'off') { dg.face = 1; dg.x += S.dogV * dt; if (dg.x > W + 40) { dg.carry = null; dg.state = 'home'; dg.x = W + 40; } }
-    else if (dg.state === 'home') { dg.face = Math.sign(600 - dg.x) || -1; dg.x += dg.face * 160 * dt; if (Math.abs(dg.x - 600) < 6) { dg.state = 'nap'; dg.x = 600; } }
-  }
+    else if (T.m === 'rest') { if (T.T <= 0) { T.m = 'open'; T.T = [2.8, 2.6, 2.3][Math.min(2, T.ph)] + (T.full ? 0.8 : 0); T.hk = 'trF'; Sfx.play('mhRoar'); } }
+    // the crew helps: food from the wall
+    if (this.say(st, 'crew', 1.5) && st.fl.length < 6) { const L = st.vk.filter(v => v.m === 'sit' && v.x > A.x0 && v.x < A.x0 + 900); const v = L[(Math.random() * L.length) | 0]; if (v) { v.lob = 0.4; st.fl.push({ k: (Math.random() * 8) | 0, x: v.x, z: 0, h: 90, vh: 420, vx: MH.rnd(-60, 60), vz: MH.rnd(0.5, 1.3), t: 0 }); } } for (const f of st.fl) if (f.vz && f.h > 0) f.z = Math.min(0.94, f.z + f.vz * dt);
+  },
+  // he is full: a burp to put everything out, then the best song this hall ever heard
+  finish(st, dt) {
+    const w = st.win += dt, T = st.tr, H = st.pl, at = (k, s) => w > s && this.say(st, 'w' + k); if (at('r', 0.9)) { Sfx.play('mhRumble'); FX.word('...', T.x - 330, MH.FY - 300, '#ffffff', 70); } if (at('b', 1.7)) { Sfx.play('mhBurp'); fxShake(1); Cam.punch(0.08); FX.word('BUUUUURP!', T.x - 460, MH.FY - 250, '#dff0a8', 92); for (let i = 0; i < 4; i++) FX.smoke(T.x - 260 - i * 130, MH.FY - 220 + i * 40, 7, 'rgba(190,230,150,0.6)', 60); } if (w > 1.7 && w < 2.9) for (const p of H) { p.x = Math.max(this.area(st).x0 + 120, p.x - 260 * dt * (1 - (w - 1.7) / 1.2)); p.sway = -0.3; }
+    if (at('p', 2.7)) { const A = this.area(st); for (let i = 0; i < 16; i++) { const v = { k: 'n', i: i % 8, x: A.x0 - 120 - i * 46, z: 0.1, h: 0, vh: 0, vx: 0, s: 1, ok: 1, t: i, T: 0, dl: 0, face: 1, sq: 0 }; st.vk.push(v); } st.vk.filter(v => v.ok && v.x > A.x0 - 900 && v.m !== 'sit' || v.m === 'sit' && v.x > A.x0 && v.x < T.x - 300 && hash(v.x | 0, 5) % 2).forEach((v, i) => { v.m = 'party'; v.px = A.x0 + 60 + (i * 263) % 860; v.pz = [0.12, 0.3, 0.86, 1, 0.2, 0.94][i % 6]; }); }
+    if (at('q', 3)) { Sfx.play('mhClank'); FX.word('Skol?', T.x - 260, MH.FY - 380, '#ffffff', 44); } if (w > 3 && w < 3.9) H.forEach((p, i) => { const tx = T.hx - 34 + i * 62, e = tx - p.x; p.vx = clamp(e * 5, -420, 420); p.x += p.vx * dt; p.z += (0.62 - p.z) * Math.min(1, dt * 4); p.run += Math.abs(p.vx) * dt; p.face = 1; }); if (w > 3.9) H.forEach((p, i) => { p.x += (T.hx - 34 + i * 62 - p.x) * Math.min(1, dt * 12); p.h = Math.max(0, T.hh + 8); p.vx = 0; p.face = i ? -1 : 1; });
+    if (at('s', 4.7)) { Sfx.play('mhSkol'); Sfx.play('vikingCheer'); st.cheer = 9; FX.word('SKOL!', T.x - 420, MH.FY - 330, '#ffe27a', 120); Cam.punch(0.08); for (const d of [-700, -420, -120]) confetti(T.x + d, MH.FY - 330, 45); } if (at('s2', 6)) { Sfx.play('mhSkol'); for (const d of [-600, -300]) confetti(T.x + d, MH.FY - 330, 40); }
+    if (w > 7.6) { G.players.forEach(p => { p.pendingAct = p.pendingJump = false; }); levelClear(); }
+  },
 
-  /* ---------- the chieftain's platter ---------- */
-  function grab(st, h, k) {
-    const pt = st.platter;
-    pt.held[k] = h.id; h.handle = k; h.charging = false; h.vx = 0; h.jreq = 0;
-    h.x = pt.x + (k ? S.handle : -S.handle); h.y = pt.y; h.face = k ? -1 : 1;
-    Sfx.play('meadhallPick');
-    if (pt.held[0] !== null && pt.held[1] !== null) { pt.state = 'carry'; K.pop(st, pt.x, pt.y - 70, 'Lift! Now jump together!', '#d9ffd0', 16); }
-  }
-  function letGo(st, h) {
-    const pt = st.platter;
-    if (pt && h.handle !== null) { pt.held[h.handle] = null; pt.state = 'floor'; }
-    h.handle = null; h.vx = 0;
-  }
-  function platterStep(st, dt) {
-    const pt = st.platter;
-    if (!pt) return;
-    pt.t -= dt;
-    if (pt.t <= 0) {
-      for (const h of st.h) if (h.handle !== null) letGo(st, h);
-      st.platter = null; st.stats.platterLost++; settle(st);
-      K.msg(st, 'Too slow! The chieftain is cross', '#ffb0a0', 3); rowdy(st, 3); Sfx.play('meadhallBang');
-      return;
-    }
-    const A = pt.held[0] !== null ? st.h[pt.held[0]] : null, B = pt.held[1] !== null ? st.h[pt.held[1]] : null;
-    if (A && B) {
-      const ia = G.players[A.id].input, ib = G.players[B.id].input;
-      const lr = (((ia.right ? 1 : 0) - (ia.left ? 1 : 0)) + ((ib.right ? 1 : 0) - (ib.left ? 1 : 0))) / 2;
-      pt.vx = approach(pt.vx, lr * S.pairV, S.acc * dt);
-      if (pt.ground && A.jreq > 0 && B.jreq > 0) { pt.vy = -S.jumpV; pt.ground = null; A.jreq = B.jreq = 0; Sfx.play('meadhallHop'); }
-    } else pt.vx = 0;
-    pt.x = clamp(pt.x + pt.vx * dt, 14 + S.handle, W - 14 - S.handle);
-    const l = pt.ground && pt.ground !== 'floor' ? ledge(pt.ground) : null;
-    if (l && (pt.x < l.x0 + 8 || pt.x > l.x1 - 8)) pt.ground = null;
-    if (!pt.ground) {
-      const y0 = pt.y;
-      pt.vy += S.g * dt; pt.y += pt.vy * dt;
-      if (pt.vy >= 0) {
-        if (pt.y >= S.floor) { pt.y = S.floor; pt.vy = 0; pt.ground = 'floor'; }
-        else for (const L2 of LEDGES) if (pt.x >= L2.x0 + 8 && pt.x <= L2.x1 - 8 && y0 <= L2.y + 0.5 && pt.y >= L2.y) { pt.y = L2.y; pt.vy = 0; pt.ground = L2.id; break; }
-      }
-    }
-    for (const h of [A, B]) if (h) { h.x = pt.x + (h.handle ? S.handle : -S.handle); h.y = pt.y; h.ground = pt.ground; h.vy = pt.vy; }
-    // up on a top step: the chieftain's
-    if (pt.ground === 'L2' || pt.ground === 'R2') {
-      for (const h of st.h) if (h.handle !== null) { h.handle = null; }
-      st.platter = null; st.stats.platters++; settle(st);
-      st.fed += 3; st.stats.fed += 3; st.rowdy = Math.max(0, st.rowdy - 2);
-      K.msg(st, 'The chieftain\'s platter is served! +3 fed', '#d9ffd0', 3); K.confetti(st, 900, 170, 30); Sfx.play('meadhallCheer');
-    }
-  }
+  /* ---------- one tick ---------- */
+  step(dt) {
+    const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; st.veil = st.cut ? st.veil : Math.max(0, st.veil - dt * 2.6); st.cheer = Math.max(0, (st.cheer || 0) - dt); if (st.gong) st.gong += dt; const A = this.area(st), H = st.pl; for (const q of st.bits) { q.t += dt; q.vy += 1200 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; } st.bits = st.bits.filter(q => q.t < q.end);
+    if (st.cut) { st.cut += dt; if (st.cut > 0.7) st.veil = Math.min(1, st.veil + dt * 5); for (const p of H) if (p.h > 0) p.h = Math.max(0, p.h - 200 * dt); if (st.cut > 1.1) this.cp(st); this.film(st, dt); this.seat(st); return; }
+    if (st.win) { this.finish(st, dt); if (G.mode !== 'play') return; this.trolls(st, dt); this.brawl(st, dt); this.film(st, dt); this.seat(st); return; }
+    if (st.flow === 'ride') { this.ride(st, dt); this.brawl(st, dt); }
+    else { H.forEach((p, i) => this.cook(st, i, dt)); this.shots(st, dt); this.brawl(st, dt); if (st.flow === 'fight') { this.things(st, dt); if (st.tr) this.trolls(st, dt); else this.waves(st, dt); } else { const m = Math.max(H[0].x, H[1].x); if (m > (A.k === 'ride' ? A.x0 + 40 : A.x0 + 270)) this.enter(st); } }
+    const w = id => ({ lift: 'lift', free: 'free', net: 'let go', bat: 'bat', throw: 'throw', bonk: 'bonk' }[H[id].act] || 'bonk'); setActWords(st.flow === 'ride' ? ['hop', 'hop'] : st.flow === 'walk' && !st.a ? ['throw', 'throw'] : [w(0), w(1)]); const L = st.cold > 0.5 ? 'cold' : 'warm'; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0 }, L === 'cold' ? { dayCol: '#a8c4f4', bloom: 0.34, sat: 1.1, vignette: 0.42 } : { dayCol: '#ffe2b8', bloom: 0.3, sat: 1.1, vignette: 0.34 })); }
+    this.film(st, dt); this.seat(st); for (const p of G.players) p.pendingAct = p.pendingJump = false;
+  },
+  film(st, dt) {
+    const f = Cam.cfg, A = this.area(st), Q = st.pl; let z = MH.Z, x = (Q[0].x + Q[1].x) / 2, low = 46; const hw = () => W / z / 2; if (st.flow === 'ride') { x = Math.min(st.rx + 170, MH.GONG - 20); low = 74; } else if (A.k === 'troll' && st.flow === 'fight') { z = 0.73; x = clamp(x + 120, A.x0 + hw() - 40, A.x1 - hw() + 40); if (st.win > 2.9) { z = 0.76; x = A.tx - 330; } } else if (st.flow === 'fight') x = clamp(x, A.x0 + hw() - 20, A.x1 - hw() + 20); else x = clamp(x + 150, hw(), A.k === 'ride' ? 1e9 : A.x1 - hw() + 20);
+    const C = st.cam || (st.cam = { x, z, low }); C.x += (x - C.x) * Math.min(1, dt * (st.flow === 'ride' ? 7 : 3.2)); C.z += (z - C.z) * Math.min(1, dt * 1.8); C.low += (low - C.low) * Math.min(1, dt * 2); const y = MH.FY + MH.DZ + C.low - H / C.z / 2; f.zoom = f.min = C.z; f.leash = false; Cam.cx = C.x; Cam.cy = y; Cam._z = C.z; Cam.lx = 0; Cam.place();
+  },
 
-  /* ---------- feast done ---------- */
-  function finish(st) {
-    st.state = 'done'; st.endT = 0;
-    st.stats.feastT.push(+st.ft.toFixed(1));
-    for (const h of st.h) { h.charging = false; if (h.handle !== null) h.handle = null; }
-    Sfx.play('meadhallCheer');
-    K.msg(st, st.lastRoom ? 'The whole hall cheers! The roof shakes!' : (st.d.done || 'Feast done!'), '#d9ffd0', 3.4);
-  }
-  function doneStep(st, dt) {
-    st.endT += dt;
-    for (const s of st.seats) if (s.t < st.nTables) s.mood = 1;
-    if (st.lastRoom) {
-      if (st.endT > 0.6 && !st.party) { st.party = true; Sfx.play('vikingCheer'); K.confetti(st, W / 2, 140, 60); }
-      if (st.endT > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
-    } else if (st.endT > 2.0) nextRoom();
-  }
+  // what each of them should do now: the prompts and the computer read it. x, z where to go; act 'tap' or 'hold'; k why
+  plan(st, id) {
+    const p = st.pl[id], o = st.pl[1 - id], A = this.area(st), q = { x: p.x, z: p.z, act: '', k: '', face: 0 }; if (st.win || st.cut || p.kd > 0 || p.grab) return q;
+    if (st.flow === 'walk') { q.x = p.x + 300; q.z = id ? 0.66 : 0.4; q.k = 'go'; return q; } if (st.flow === 'ride') return this.planRide(st, id, q);
+    const run = (x, z, k) => { q.x = clamp(x, A.x0 + 40, (A.tx ? A.tx - 340 : A.x1 - 40)); q.z = clamp(z, 0.05, 0.96); q.k = k; return q; }, near = (x, r) => Math.abs(x - p.x) < r, band = (z, w) => run(p.x, p.z < z && z > w + 0.05 || z > 1 - w - 0.05 ? z - w - 0.1 : z + w + 0.1, 'dodge');
+    // out of the way first
+    const T = st.tr; if (T && T.in) { if (T.m === 'sweep' && T.T > 0.2 && p.x < T.hx + 40 && Math.abs(p.z - T.z0) < 0.29) return band(T.z0, 0.27); if ((T.m === 'slam' || T.m === 'grab') && !T.hit && T.T < 0.62 && Math.hypot(T.hx - p.x, (T.hz - p.z) * 240) < 175) { const d = p.x < A.x0 + 170 ? 1 : p.x > A.tx - 480 ? -1 : p.x < T.hx ? -1 : 1; return run(p.x + d * 260, p.z + (p.z > T.hz && p.z < 0.8 || p.z < 0.2 ? 0.3 : -0.3), 'dodge'); } }
+    for (const v of st.vk) { if (v.ok || v.m !== 'aim' && v.m !== 'dash' && v.m !== 'rrun' && v.m !== 'rwait' && v.m !== 'march' && v.m !== 'slam') continue; const dx = Math.abs(v.x - p.x), z = Math.abs(v.z - p.z), to = (p.x - v.x) * v.face > 0; if (v.k === 'r' && z < 0.24 && (v.m === 'rrun' && to || v.T < 0.5) && !(p.inv.length && v.m === 'rwait')) return band(v.z, 0.22); if (v.k === 'b' && dx < 230 && z < 0.8 && (v.m === 'slam' || v.T < 0.55)) return run(p.x + (p.x > v.x ? 220 : -220), p.z, 'dodge'); if (v.m === 'march' && to && dx < 130 && z < 0.2) return p.inv.length && p.cool <= 0 ? Object.assign(q, { act: 'tap', k: 'throw', face: -v.face }) : band(v.z, 0.2); if (v.k === 'n' && v.tg === id && (v.m === 'dash' && to && z < 0.2 && dx < 300 || v.m === 'aim' && v.T < 0.3 && dx < 340)) { if (p.inv.length && dx > 60 && p.cool <= 0) return Object.assign(q, { act: 'tap', k: 'throw', face: Math.sign(v.x - p.x) }); if (dx < 90 && v.m === 'aim') return Object.assign(q, { act: 'tap', k: 'bonk', face: Math.sign(v.x - p.x) }); return band(v.z, 0.2); } }
+    for (const m of st.mg) if (!m.back && Math.abs(m.x1 - p.x) < 60 && Math.abs(m.z1 - p.z) < 0.24) return m.t > m.T * 0.5 && Math.abs(m.x - p.x) < 90 ? Object.assign(q, { act: 'tap', k: 'bat' }) : run(p.x + (p.x > m.x1 ? 90 : -90), p.z, 'dodge');
+    const row = !p.bar && !o.bar && !st.dish && st.vk.find(v => !v.ok && v.sh && v.m === 'march'), soft = st.vk.some(v => !v.ok && !v.sh && v.k !== 'r'); if (row && (!soft || id === 0)) { const b = st.br.filter(b => !b.bat && b.z < row.z + 0.12).sort((a, c) => c.z - a.z)[0], d = row.x > (b ? b.x : p.x) ? 1 : -1; if (Math.abs(row.x - p.x) < 88 && Math.abs(row.z - p.z) < 0.24) return Object.assign(q, { act: 'tap', k: 'bonk', face: Math.sign(row.x - p.x) || 1 });
+      if (b) { if (near(b.x, 98) && Math.abs(b.z - p.z) < 0.32 && Math.abs(b.z - row.z) < 0.17) { q.x = p.x + d * 30; q.z = p.z; return Object.assign(q, { act: 'tap', k: 'bat', face: d }); } return run(b.x - d * 78, row.z, 'row'); } if (p.inv.length || !soft) return run(A.stairs - d * 100, row.z, 'row'); }
+    const b = st.br.find(b => !b.bat && near(b.x, 130) && b.z > -0.1 && Math.abs(b.z - p.z) < 0.5); if (b) { if (near(b.x, 96) && Math.abs(b.z - p.z) < 0.32 && b.z > -0.04) { const n = d => st.vk.filter(v => !v.ok && (v.x - b.x) * d > 0 && Math.abs(v.z - b.z) < 0.24).length; return Object.assign(q, { act: 'tap', k: 'bat', face: n(1) >= n(-1) ? 1 : -1 }); } if (near(b.x, 62)) return run(p.x + (p.x > b.x ? 90 : -90), p.z, 'dodge'); }
+    if (p.bar) { const e = st.vk.find(v => !v.ok && v.k === 'n' && v.m === 'roam' && near(v.x, 300)); return e ? run(e.x + Math.sign(e.x - p.x) * 90, e.z, 'roll') : run(o.x, o.z, 'help'); }
+    if (o.bar) { if (this.what(st, id) === 'free') return Object.assign(q, { act: 'tap', k: 'free' }); return run(o.x + (p.x > o.x ? 60 : -60), o.z, 'free'); }
+    const D = st.dish; if (D && !D.fly) { const L = D.x1 + (id ? 90 : -90); if (D.x === D.x1 && Math.abs(D.x - p.x) < 165 && Math.abs(D.z - p.z) < 0.36) return Object.assign(q, { act: 'hold', k: 'lift' }); if (D.x > A.x0 + 60) return run(L, D.z, 'lift'); }
+    const N = st.nets.filter(n => n.m === 'up' && this.under(st, n) > 2).sort((a, c) => this.under(st, c) - this.under(st, a))[0]; if (N && (id === 0 ? p.x < N.x + 500 : Math.abs(p.x - N.x) + 120 < Math.abs(o.x - N.x))) { if (near(N.x, 48) && p.z < 0.26) return Object.assign(q, { act: 'tap', k: 'net' }); return run(N.x, 0.12, 'net'); }
+    // throw, or fetch
+    const H = A.heaps || [], h = H.slice().sort((a, c) => Math.abs(a[0] - p.x) - Math.abs(c[0] - p.x))[0], loose = st.fl.filter(f => f.h < 40 && Math.abs(f.x - p.x) < 260 && f.x < (A.tx ? A.tx - 340 : 1e9)).sort((a, c) => Math.abs(a.x - p.x) - Math.abs(c.x - p.x))[0], full = p.inv.length >= MH.FULL;
+    if (T) { if (p.inv.length && (T.jaw || T.chew > 0) && (full || T.m === 'hold' || !near(h[0], 90) || T.T < 1.6)) return p.x < T.x - 780 ? run(T.x - 700, p.z, 'near') : Object.assign(q, { act: 'tap', k: 'throw', face: 1 }); if (full) return run(T.x - 560 - id * 90, 0.3 + id * 0.4, 'wait'); if (loose) return run(loose.x, loose.z, 'fetch'); const g = H[(id + 0) % 2]; return run(g[0], 0.12, 'fetch'); }
+    if (!full && (near(h[0], 96) && p.z < 0.3 || !p.inv.length)) { if (loose && !p.inv.length && Math.abs(loose.x - p.x) < Math.abs(h[0] - p.x)) return run(loose.x, loose.z, 'fetch'); const g = !p.inv.length && H.length > 1 && o.k === 'fetch' && Math.abs(o.x - h[0]) < Math.abs(p.x - h[0]) && 0 ? H.find(k => k !== h) : h; return run(g[0], 0.12, 'fetch'); }
+    const v = this.mark(st, p), w = !v && this.mark(st, p, -p.face); if (v && Math.abs(v.x - p.x) < 520) return Object.assign(q, { act: 'tap', k: 'throw', face: p.face }); if (w) return Object.assign(q, { act: Math.abs(w.x - p.x) < 320 ? 'tap' : '', k: 'throw', face: -p.face, x: p.x - p.face * 30 });
+    let e = null; for (const u of st.vk) if (!u.ok && (!e || Math.abs(u.x - p.x) < Math.abs(e.x - p.x))) e = u; if (e) return run(e.x + (p.x > e.x ? 260 : -260), clamp(e.z, 0.2, 0.8), 'near'); return run((A.x0 + A.x1) / 2, 0.5, 'wait');
+  },
+  planRide(st, id, q) {
+    const p = st.pl[id], X = p.x, A = o => o.x - X; q.k = 'ride'; if (p.fall || p.on || p.fly) return q; let tz = null; const w = st.ob.find(o => !o.hit && A(o) > -30 && A(o) < 420 && o.k !== 'jelly'); const gap = MH.GAP.find(g => g[0] - X > 0 && g[0] - X < 46); if (gap && p.h <= 0) q.act = 'tap'; if (w && w.k === 'wrest' && A(w) < 150 && A(w) > 60 && p.h <= 0) q.act = 'tap';
+    const mt = p.inv.length ? st.mt.find(m => !m.on && A(m) > 40 && A(m) < 420 && m.s === id) || (p.inv.length > 2 ? st.mt.find(m => !m.on && A(m) > 60 && A(m) < 360) : null) : null, f = st.fd.find(f => !f.got && A(f) > 10 && A(f) < 460 && f.h === 0); if (mt) tz = mt.s ? 0.84 : 0.16; else if (f && p.inv.length < 7) tz = f.z + (id ? 0.05 : -0.05); else tz = 0.4 + id * 0.24; if (w && w.k === 'wedge' && A(w) > 0) tz = 0.42 + id * 0.16; if (w && w.k === 'candle' && A(w) < 260 && Math.abs(tz - w.z) < 0.22) tz = w.z + (p.z > w.z ? 0.26 : -0.26) + (w.z < 0.3 ? 0.3 * (p.z <= w.z) : w.z > 0.7 ? -0.3 * (p.z > w.z) : 0); q.z = clamp(tz, 0.08, 0.92); q.x = X + clamp((id ? 70 : -60) - p.rx, -60, 60); return q;
+  },
+};
 
-  /* ---------- what to do next ----------
-     plan(st): {
-       orders: [{ s, t, food, pat, cL, cR }] the open orders, least patience first, with the charge from each end,
-       pick: { slot (rack index, or 'barrel'), food } what to take from the rack (the most urgent order nobody's
-         bringing yet; the barrel when a SKOL is coming), or null,
-       serve: { t, side } the serving step for the most urgent order,
-       skol, wrestle: { t, food, need: ['L', 'R'] sides still to fill }, platter: { x, ground, t, free: [handles] },
-       best(food, side): the order to slide a held food to from that end (or null), with its charge c }
-     */
-  function orders(st) {
-    return st.seats.filter(s => s.t < st.nTables && s.state === 'want' && !s.skol).sort((a, b) => a.pat - b.pat)
-      .map(s => ({ s, t: s.t, food: s.food, pat: s.pat, cL: chargeFor('L', s.x), cR: chargeFor('R', s.x) }));
-  }
-  function planNow(st) {
-    const out = { orders: [], pick: null, serve: null, skol: st.skol, wrestle: null, platter: null };
-    if (!st.h || st.state !== 'go' || st.brawl > 0) return out;
-    out.orders = orders(st);
-    const have = covered(st);
-    const open = out.orders.filter(o => { if (have[o.food] > 0) { have[o.food]--; return false; } return true; });
-    if (st.wrestle) {
-      const w = st.wrestle, carrying = st.h.filter(h => h.carry && h.carry.k === w.food).length + st.fly.filter(f => f.item.k === w.food).length;
-      out.wrestle = { t: w.table, food: w.food, need: ['L', 'R'].filter((sd, k) => !w.got[k]), carrying };
-    }
-    if (st.barrel && st.skol) out.pick = { slot: 'barrel', food: 'barrel' };
-    else {
-      const want = [];
-      if (out.wrestle && out.wrestle.carrying < out.wrestle.need.length) want.push(out.wrestle.food);
-      open.forEach(o => want.push(o.food));
-      for (const f of want) { const k = st.rack.findIndex(it => it && it.k === f); if (k >= 0) { out.pick = { slot: k, food: f }; break; } }
-    }
-    const top = open[0] || out.orders[0];
-    out.serve = top ? { t: top.t, side: 'L' } : null;
-    if (st.platter) out.platter = { x: st.platter.x, ground: st.platter.ground, t: st.platter.t, held: st.platter.held.slice(), state: st.platter.state };
-    return out;
-  }
-  function plan(st) {
-    if (st.planMemo && st.planMemo.n === G.tickN && st.planMemo.k === st.k) return st.planMemo.p;
-    const p = planNow(st);
-    st.planMemo = { n: G.tickN, k: st.k, p };
-    return p;
-  }
-  // the best order for a held food from one end: the least patient Viking who wants it (a wrestler on his own side)
-  function best(st, food, side) {
-    if (st.wrestle && st.wrestle.food === food) {
-      const w = st.wrestle, k = side === 'L' ? 0 : 1;
-      if (!w.got[k]) { const s = st.seats[w.table * 4 + 1 + k]; return { s, t: w.table, c: chargeFor(side, s.x), wrestle: true }; }
-    }
-    const o = orders(st).find(q => q.food === food);
-    return o ? { s: o.s, t: o.t, c: side === 'L' ? o.cL : o.cR } : null;
-  }
+/* ---------- the pictures ---------- */
+Object.assign(MODES.meadhall, {
+  // where in the beat of the song we are (0..1), and which beat
+  beat() { const T = typeof Music !== 'undefined' && Music.trk, b = 60 / 138; if (T && Sfx.ctx && Sfx.ctx.state === 'running') return ((Sfx.ctx.currentTime - T.next) / (b / T.rate) % 4 + 8) % 4; return G.clock / b % 4; },
+  backdrop() {
+    const st = G.mst, V = Cam.view(), up = 411 - (MH.FY - V.y) * Cam.z; ctx.save(); ctx.translate(0, -up); if (st.cold < 0.99) Backdrop.draw('w34hall'); if (st.cold > 0.01) { ctx.globalAlpha = st.cold; Backdrop.draw('w34cold'); } ctx.restore(); return true;
+  },
+  draw() {
+    const st = G.mst, t = G.clock, V = Cam.view(), c = ctx; c.lineCap = c.lineJoin = 'round'; const on = (x, r) => x > V.x - r && x < V.x + V.w + r; this.behind(st, t, V, on); this.floor(st, t, V); this.marks(st, t); Lumen.mark(); const L = [], add = (z, f) => L.push([z, f]);
+    for (const v of st.vk) if (v.z >= -0.02 && on(v.x, 260)) add(v.z, () => this.vik(st, v, t)); st.pl.forEach((p, id) => add(p.z + 0.001, () => this.cookPic(st, id, t))); for (const f of st.fl) add(f.z, () => { this.shade(f.x, f.z, 15, f.h); HALL.put('fd' + f.k, f.x, MH.Y(f.z) - f.h - 12, { s: 0.8 * MH.S(f.z), a: f.t > 13 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 9)) : 1 }); });
+    for (const b of st.br) add(Math.max(-0.01, b.z), () => { const s = 0.8 * MH.S(b.z), y = MH.Y(Math.max(0, b.z)) - b.h; if (b.z >= 0) this.shade(b.x, b.z, 38, b.h); HALL.put('roll', b.x, y - 40 * s, { s, rot: b.r }); }); for (const m of st.mg) add(m.z, () => HALL.put(m.k, m.x, MH.Y(m.z) - m.h, { rot: m.r, s: 0.95 })); if (st.dish && !st.dish.fly) add(st.dish.z, () => this.dishPic(st, t));
+    if (st.tr) { add(0.24, () => this.trollPic(st, t)); add(st.tr.hz + (st.tr.got !== undefined ? 0.01 : -0.01), () => this.handPic(st, t)); } for (const n of st.nets) if (n.m === 'down' && n.T < 1.4) add(n.z, () => HALL.put('net', n.x, MH.Y(n.z) - 26, { s: 1.5, sy: 0.7, a: clamp((1.4 - n.T) * 3, 0, 1) }));
+    if (st.a === 2 || st.flow === 'ride') for (const o of st.ob) if (on(o.x, 200)) add(o.k === 'wrest' ? 0.6 : o.z, () => this.obPic(st, o, t)); L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
+    for (const s of st.sh) HALL.put('fd' + s.k, s.x, MH.Y(s.z) - s.h, { s: 0.85, rot: s.r }); if (st.dish && st.dish.fly) HALL.put(st.dish.k, st.dish.px, st.dish.py + 40, { s: 1, rot: Math.sin(st.dish.fly * 3) * 0.3 }); for (const n of st.nets) if (n.m !== 'down') this.netPic(st, n, t); for (const q of st.bits) this.bitPic(q); this.front(st, t, V, on); if (st.veil > 0) { c.fillStyle = `rgba(20,8,14,${MH.ease(st.veil)})`; c.fillRect(V.x - 30, V.y - 30, V.w + 60, V.h + 60); }
+  },
+  shade(x, z, r, h = 0) { const k = clamp(1 - h / 420, 0.35, 1); ctx.fillStyle = 'rgba(38,10,20,0.34)'; ctx.beginPath(); ctx.ellipse(x, MH.Y(z), r * k * MH.S(z), r * 0.28 * k, 0, 0, 7); ctx.fill(); },
+  bitPic(q) {
+    const c = ctx, a = clamp((q.end - q.t) / 0.25, 0, 1); if (q.k === 'shd') return NORSE.put('shield' + (q.n - 1), q.x, q.y, { rot: q.r, s: q.s * 1.3, a }); if (HALL.P[q.k]) return HALL.put(q.k, q.x, q.y, { rot: q.r, s: q.s, a }); c.save(); c.globalAlpha *= a; c.translate(q.x, q.y); c.rotate(q.r); c.scale(q.s, q.s);
+    if (q.k === 'stave') TAG.B(c, -26, -6, 52, 12, '#c8803c', '#2a120e', 2, 2.6); else if (q.k === 'blob') TAG.E(c, 0, 0, 10, 9, '#f0608a', '#7a1c3c', 2); else TAG.E(c, 0, 0, 7, 5, ['#ffd98a', '#e8785a', '#c8f08a'][(q.i || 0) % 3], '#5a2a14', 1.6); c.restore();
+  },
 
-  /* ---------- drawing ---------- */
-  const VCOL = ['#7a3a2a', '#3a5a7a', '#5a6a3a', '#6a4a7a', '#8a6a3a', '#3a6a6a'];
-  const BEARD = ['#e8c070', '#a0522d', '#d8d8d8', '#5a3418', '#ff8a2a', '#f2e6c8'];
-  function drawFood(k, x, y, s = 1) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.lineWidth = 1.5;
-    if (k === 'roast') {
-      ctx.fillStyle = '#f2e6c8'; ctx.fillRect(4, -3, 10, 4); circle(15, -3, 3); ctx.fill(); circle(15, 1, 3); ctx.fill();
-      ctx.fillStyle = '#b5562a'; ctx.strokeStyle = '#6a2a10'; ctx.beginPath(); ctx.ellipse(-3, -1, 10, 8, -0.3, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d8783a'; ctx.beginPath(); ctx.ellipse(-6, -4, 4, 2.5, -0.3, 0, TAU); ctx.fill();
-    } else if (k === 'fish') {
-      ctx.fillStyle = '#7fb4cc'; ctx.strokeStyle = '#3a6a80';
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 6, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(18, -6); ctx.lineTo(18, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1a2a3a'; circle(-7, -1.5, 1.6); ctx.fill();
-    } else if (k === 'bread') {
-      ctx.fillStyle = '#e0a64a'; ctx.strokeStyle = '#8a5a1a';
-      ctx.beginPath(); ctx.ellipse(0, 0, 13, 7, 0, Math.PI, TAU); ctx.lineTo(13, 3); ctx.lineTo(-13, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#f6d28a'; for (const d of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(d - 2, -5); ctx.lineTo(d + 2, -2); ctx.stroke(); }
-    } else if (k === 'cheese') {
-      ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#b88a00';
-      ctx.beginPath(); ctx.moveTo(-12, 4); ctx.lineTo(12, 4); ctx.lineTo(12, -4); ctx.lineTo(-6, -9); ctx.lineTo(-12, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e8b830'; circle(4, 0, 2.2); ctx.fill(); circle(-5, -2, 1.6); ctx.fill();
-    } else if (k === 'barrel') {
-      ctx.fillStyle = '#8a5a32'; ctx.strokeStyle = '#4a2a10';
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 14, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#8a8e96'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-11, -6); ctx.lineTo(11, -6); ctx.moveTo(-11, 6); ctx.lineTo(11, 6); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  function npc(s, x, y, t) {
-    // a Viking at the table: body behind the table top at y
-    const c = VCOL[s.look % VCOL.length], bc = BEARD[(s.look * 7) % BEARD.length];
-    const mad = s.state === 'mad', up = s.skol || s.mood > 0 && s.reactT > 0, bob = mad ? Math.sin(t * 30) * 3 : up ? Math.sin(t * 8) * 2 : 0;
-    const by = y - 6 + bob - (mad ? 10 : 0);
-    ctx.fillStyle = c; rr(x - 15, by - 30, 30, 32, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; rr(x + 3, by - 30, 12, 32, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x - 12, by - 26, 3, 20);
-    ctx.fillStyle = '#3a2210'; ctx.fillRect(x - 15, by - 10, 30, 4); ctx.fillStyle = '#d8b04a'; ctx.fillRect(x - 3, by - 10, 6, 4);
-    ctx.fillStyle = '#f2c8a6'; circle(x, by - 38, 11); ctx.fill();
-    ctx.fillStyle = 'rgba(160,90,60,0.25)'; circle(x + 4, by - 36, 8); ctx.fill();
-    ctx.fillStyle = bc; ctx.beginPath(); ctx.moveTo(x - 10, by - 36); ctx.quadraticCurveTo(x, by - 14, x + 10, by - 36); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#1a1a2a'; circle(x - 4, by - 41, 1.6); ctx.fill(); circle(x + 4, by - 41, 1.6); ctx.fill();
-    // helmet
-    ctx.fillStyle = '#9aa0aa'; ctx.beginPath(); ctx.arc(x, by - 44, 11, Math.PI, TAU); ctx.fill();
-    ctx.fillStyle = '#6e737a'; ctx.fillRect(x - 11, by - 45, 22, 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(x - 4, by - 50, 3, 2, -0.5, 0, TAU); ctx.fill();
-    if (s.look % 3 === 0) { ctx.fillStyle = '#f2e6c8'; ctx.beginPath(); ctx.moveTo(x - 10, by - 46); ctx.quadraticCurveTo(x - 20, by - 52, x - 18, by - 62); ctx.quadraticCurveTo(x - 14, by - 52, x - 7, by - 50); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 10, by - 46); ctx.quadraticCurveTo(x + 20, by - 52, x + 18, by - 62); ctx.quadraticCurveTo(x + 14, by - 52, x + 7, by - 50); ctx.fill(); }
-    // arms: mugs up for SKOL, fists for a tantrum, locked for a wrestle
-    ctx.strokeStyle = c; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    if (s.skol) {
-      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 12, by - 24); ctx.lineTo(x + d * 18, by - 52); ctx.stroke(); }
-      ctx.fillStyle = s.filled ? '#ffc53d' : '#c8ccd6'; ctx.fillRect(x + 12, by - 64, 12, 13); ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 12, by - 64, 12, 13);
-      if (s.filled) { ctx.fillStyle = '#ffffff'; circle(x + 18, by - 65, 4); ctx.fill(); }
-    } else if (mad) { for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 12, by - 20); ctx.lineTo(x + d * 16, by - 44 + Math.sin(t * 30 + d) * 6); ctx.stroke(); } }
-    else if (s.state !== 'wrestle') { ctx.beginPath(); ctx.moveTo(x - 12, by - 18); ctx.lineTo(x - 16, y - 4); ctx.moveTo(x + 12, by - 18); ctx.lineTo(x + 16, y - 4); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  function bubble(st, s, x, y, t) {
-    if (s.state === 'want' && !s.skol) {
-      const bx = x + 26, by = y - 66, u = s.pat / s.patMax;
-      ctx.fillStyle = '#ffffff'; circle(bx, by, 17); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(bx - 12, by + 10); ctx.lineTo(bx - 20, by + 18); ctx.lineTo(bx - 4, by + 14); ctx.fill();
-      ctx.strokeStyle = u > 0.5 ? '#5fc46a' : u > 0.25 ? '#ffc53d' : '#e84a3a'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(bx, by, 17, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
-      if (u < 0.25 && Math.sin(t * 16) > 0) { ctx.strokeStyle = '#e84a3a'; ctx.lineWidth = 2; circle(bx, by, 21); ctx.stroke(); }
-      drawFood(s.food, bx - 2, by + 1, 0.9);
-    }
-    if (s.state === 'wrestle' && s.i === 1) {
-      const w = st.wrestle, bx = x + 65, by = y - 70;
-      ctx.fillStyle = '#ffffff'; rr(bx - 34, by - 16, 68, 32, 12); ctx.fill();
-      drawFood(w.food, bx - 15, by, 0.8); drawFood(w.food, bx + 15, by, 0.8);
-      ctx.strokeStyle = '#e84a3a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bx, by, 22, -Math.PI / 2, -Math.PI / 2 + TAU * w.t / S.wrestleT); ctx.stroke();
-      for (const k of [0, 1]) if (w.got[k]) { ctx.fillStyle = '#5fc46a'; circle(bx + (k ? 15 : -15), by + 14, 5); ctx.fill(); }
-    }
-    if (s.reactT > 0 && s.react) {
-      ctx.globalAlpha = Math.min(1, s.reactT * 2);
-      text(s.react, x, y - 92 + s.reactT * 6, 13, s.mood < 0 ? '#ffb0a0' : '#ffffff', 'center', 'body');
-      ctx.globalAlpha = 1;
-    }
-  }
-  // the kitchen hatch, in screen coordinates (frame 4..142 x 296..400, opening 14..132 x 306..390)
-  function paintHatch() {
-    // the kitchen inside: smoky stone blocks, lighter low down where the fire lights them
-    const ig = ctx.createLinearGradient(0, 306, 0, 390); ig.addColorStop(0, '#1a0e08'); ig.addColorStop(1, '#4a2a16');
-    ctx.fillStyle = ig; ctx.fillRect(14, 306, 118, 84);
-    ctx.strokeStyle = 'rgba(10,4,2,0.55)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let r = 0, y = 312; y < 390; r++, y += 13) { ctx.moveTo(14, y); ctx.lineTo(132, y); for (let x = 14 + (r % 2 ? 11 : 0); x < 132; x += 22) { ctx.moveTo(x, y); ctx.lineTo(x, y + 13); } }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,190,120,0.08)'; for (let r = 0, y = 312; y < 390; r++, y += 13) for (let x = 14 + (r % 2 ? 11 : 0); x < 132; x += 22) ctx.fillRect(x + 1, y + 1, 20, 1);
-    // the oven mouth at the back: a stone arch, embers and a warm glow
-    ctx.fillStyle = '#2a1a12'; ctx.beginPath(); ctx.moveTo(76, 386); ctx.lineTo(76, 366); ctx.arc(96, 366, 20, Math.PI, 0); ctx.lineTo(116, 386); ctx.closePath(); ctx.fill();
-    const og = ctx.createRadialGradient(96, 382, 2, 96, 376, 18); og.addColorStop(0, '#ffd27a'); og.addColorStop(0.5, '#e8702a'); og.addColorStop(1, '#3a160a');
-    ctx.fillStyle = og; ctx.beginPath(); ctx.moveTo(81, 386); ctx.lineTo(81, 368); ctx.arc(96, 368, 15, Math.PI, 0); ctx.lineTo(111, 386); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffe08a'; for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.arc(85 + k * 3.6, 384 - (k % 2) * 1.5, 1.4, 0, TAU); ctx.fill(); }
-    ctx.strokeStyle = '#5a4a40'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(77, 386); ctx.lineTo(77, 366); ctx.arc(96, 366, 19, Math.PI, 0); ctx.lineTo(115, 386); ctx.stroke();
-    ctx.strokeStyle = 'rgba(30,20,14,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 7; k++) { const a = Math.PI + k / 6 * Math.PI; ctx.moveTo(96 + Math.cos(a) * 17.5, 366 + Math.sin(a) * 17.5); ctx.lineTo(96 + Math.cos(a) * 21, 366 + Math.sin(a) * 21); } ctx.stroke();
-    // a shelf of crocks and a jug on the left wall
-    ctx.fillStyle = '#5a3a20'; ctx.fillRect(16, 344, 46, 3); ctx.fillStyle = 'rgba(255,200,140,0.25)'; ctx.fillRect(16, 344, 46, 1);
-    for (const [cx, w, h, col] of [[24, 9, 11, '#8a6a4a'], [36, 7, 8, '#a8885a'], [48, 10, 13, '#6a5a50'], [57, 5, 7, '#9a7a5a']]) {
-      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx, 344 - h / 2, w / 2, h / 2, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,220,180,0.3)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.2, 344 - h * 0.65, w * 0.15, h * 0.2, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = shade(col, 0.35); ctx.fillRect(cx - w * 0.3, 344 - h - 1, w * 0.6, 2);
-    }
-    // a pot on a hook over a little fire on the left (its steam is live)
-    ctx.strokeStyle = '#3a3a40'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(42, 352); ctx.lineTo(42, 364); ctx.stroke();
-    ctx.fillStyle = '#2a2a30'; ctx.beginPath(); ctx.ellipse(42, 371, 10, 7, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#4a4a54'; ctx.fillRect(32, 364, 20, 2.5); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(38, 369, 3, 2, -0.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(34, 386); ctx.quadraticCurveTo(38, 378, 42, 382); ctx.quadraticCurveTo(46, 376, 50, 386); ctx.closePath(); ctx.fill();
-    // the rail across the top with a pan, a ladle and a string of onions hanging from it
-    ctx.fillStyle = '#3a3a40'; ctx.fillRect(16, 330, 114, 2.5); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(16, 330, 114, 0.8);
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(104, 332); ctx.lineTo(104, 338); ctx.stroke();
-    ctx.fillStyle = '#2e2e36'; ctx.beginPath(); ctx.ellipse(104, 344, 7, 6, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#5a5a66'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(102, 342, 2.5, Math.PI, Math.PI * 1.6); ctx.fill();
-    ctx.strokeStyle = '#8a8e96'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(120, 332); ctx.lineTo(120, 348); ctx.stroke(); ctx.fillStyle = '#8a8e96'; ctx.beginPath(); ctx.ellipse(120, 350, 3, 2.2, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(70, 332); ctx.lineTo(70, 352); ctx.stroke();
-    for (let k = 0; k < 5; k++) { const ox = 70 + (k % 2 ? 2.5 : -2.5), oy = 337 + k * 3.6; ctx.fillStyle = '#c89a5a'; ctx.beginPath(); ctx.ellipse(ox, oy, 2.8, 2.4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,230,180,0.5)'; ctx.fillRect(ox - 1.5, oy - 1.5, 1, 1); }
-    // soot: the top of the opening darkest
-    const sg = ctx.createLinearGradient(0, 306, 0, 330); sg.addColorStop(0, 'rgba(0,0,0,0.5)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.fillRect(14, 306, 118, 24);
-    // the sill: a thick plank with grain and a lit edge
-    ctx.fillStyle = '#7a4e2a'; ctx.fillRect(10, 386, 126, 8);
-    ctx.strokeStyle = 'rgba(40,20,8,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (const yy of [389, 391.5]) { ctx.moveTo(10, yy); for (let x = 10; x <= 136; x += 6) ctx.lineTo(x, yy + Math.sin(x * 0.11 + yy) * 0.5); } ctx.stroke();
-    ctx.fillStyle = 'rgba(255,210,150,0.35)'; ctx.fillRect(10, 386, 126, 1.5); ctx.fillStyle = 'rgba(20,10,4,0.4)'; ctx.fillRect(10, 392, 126, 2);
-    // the timber frame: four beams with grain, a lit top/left, dark lower/right, pegged corners, an outline
-    const beam = (x, y, w, h, vert) => {
-      ctx.fillStyle = '#6a4424'; ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = 'rgba(30,14,6,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath();
-      const n = 3, L = vert ? h : w, D = vert ? w : h;
-      for (let i = 1; i <= n; i++) { const o = D * i / (n + 1); for (let u = 0; u <= L; u += 6) { const v = o + Math.sin(u * 0.08 + i * 2) * 0.8; if (vert) { if (!u) ctx.moveTo(x + v, y + u); else ctx.lineTo(x + v, y + u); } else { if (!u) ctx.moveTo(x + u, y + v); else ctx.lineTo(x + u, y + v); } } }
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,200,140,0.22)'; if (vert) ctx.fillRect(x, y, 1.5, h); else ctx.fillRect(x, y, w, 1.5);
-      ctx.fillStyle = 'rgba(20,10,4,0.35)'; if (vert) ctx.fillRect(x + w - 2, y, 2, h); else ctx.fillRect(x, y + h - 2, w, 2);
-    };
-    beam(4, 296, 138, 10, false); beam(4, 390, 138, 10, false); beam(4, 306, 10, 84, true); beam(132, 306, 10, 84, true);
-    ctx.strokeStyle = 'rgba(200,150,90,0.4)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = 14; x < 130; x += 12) { ctx.moveTo(x, 301); ctx.quadraticCurveTo(x + 3, 298, x + 6, 301); ctx.quadraticCurveTo(x + 9, 304, x + 12, 301); }
-    ctx.stroke();
-    for (const [px, py] of [[9, 301], [137, 301], [9, 395], [137, 395]]) { ctx.fillStyle = '#4a2c14'; circle(px, py, 2.4); ctx.fill(); ctx.fillStyle = 'rgba(255,210,150,0.4)'; circle(px - 0.7, py - 0.7, 0.9); ctx.fill(); }
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(14, 306, 118, 3); ctx.fillRect(14, 306, 3, 80);
-    ctx.strokeStyle = '#2a180e'; ctx.lineWidth = 2; ctx.strokeRect(5, 297, 136, 102); ctx.lineWidth = 1.5; ctx.strokeRect(14, 306, 118, 84);
-    ctx.strokeStyle = 'rgba(255,200,140,0.25)'; ctx.lineWidth = 1.5; rr(3, 295, 140, 106, 6); ctx.stroke();
-  }
-  // the food rack shelf (screen x 10..134 at y rackY+10..+18), its brackets and its shadow on the wall
-  function paintRack() {
-    ctx.fillStyle = 'rgba(20,10,4,0.3)'; ctx.fillRect(2, 8, 124, 6);
-    for (const bx of [18, 102]) {
-      ctx.fillStyle = '#3a3a40'; ctx.beginPath(); ctx.moveTo(bx, 8); ctx.lineTo(bx + 4, 8); ctx.lineTo(bx + 4, 24); ctx.quadraticCurveTo(bx + 2, 12, bx - 10, 10); ctx.lineTo(bx - 10, 8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(bx, 8, 1, 16);
-      ctx.fillStyle = '#7a7e88'; circle(bx + 2, 20, 1.2); ctx.fill(); circle(bx - 6, 9.5, 1); ctx.fill();
-    }
-    ctx.fillStyle = '#5a3a20'; ctx.fillRect(0, 0, 124, 8);
-    ctx.strokeStyle = 'rgba(30,14,6,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (const yy of [2.5, 5]) { ctx.moveTo(0, yy); for (let x = 0; x <= 124; x += 6) ctx.lineTo(x, yy + Math.sin(x * 0.1 + yy * 3) * 0.5); } ctx.stroke();
-    ctx.fillStyle = 'rgba(30,14,6,0.6)'; ctx.beginPath(); ctx.ellipse(70, 4, 2.4, 1.2, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,210,150,0.35)'; ctx.fillRect(0, 0, 124, 1.5); ctx.fillStyle = 'rgba(20,10,4,0.45)'; ctx.fillRect(0, 6, 124, 2);
-    ctx.fillStyle = 'rgba(255,200,140,0.2)'; ctx.fillRect(0, 0, 1.5, 8);
-    for (const nx of [4, 120]) { ctx.fillStyle = '#7a7e88'; circle(nx, 4, 1.1); ctx.fill(); }
-    ctx.strokeStyle = '#2a180e'; ctx.lineWidth = 1.2; ctx.strokeRect(0.5, 0.5, 123, 7);
-  }
-  function draw(st) {
-    const t = G.clock || 0, shake = st.brawl > 0 ? 3 : st.party ? 4 * Math.sin(t * 40) : 0;
-    ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    // the hall: timber walls, roof beams, a smoke hole with the northern sky
-    ctx.fillStyle = '#3a2416'; ctx.fillRect(-10, -10, W + 20, H + 20);
-    // the still parts of the hall (walls, beams, smoke hole, shields, chair, hearth stones) are one picture
-    K.pic('meadhall', W, H, 0, 0, () => {
-      // the timber wall: upright planks with grain, knots, dark seams and a lit edge
-      for (let x = 0; x < W; x += 48) {
-        const k = x / 48;
-        ctx.fillStyle = k % 2 ? '#4a2e1a' : '#43291a'; ctx.fillRect(x, 0, 48, S.floor);
-        ctx.fillStyle = 'rgba(255,200,140,0.07)'; ctx.fillRect(x + 2, 0, 3, S.floor);
-        ctx.fillStyle = '#25150b'; ctx.fillRect(x + 46, 0, 2, S.floor);
-        ctx.strokeStyle = 'rgba(30,16,8,0.35)'; ctx.lineWidth = 1; ctx.beginPath();
-        for (let g = 0; g < 3; g++) { const gx = x + 10 + g * 12 + K.hash(k * 7 + g) * 4; ctx.moveTo(gx, 0); ctx.bezierCurveTo(gx + 3, S.floor * 0.3, gx - 3, S.floor * 0.6, gx + 1, S.floor); }
-        ctx.stroke();
-        if (K.hash(k + 40) < 0.5) { const ky = 140 + K.hash(k + 41) * 260; ctx.fillStyle = 'rgba(30,16,8,0.3)'; ctx.beginPath(); ctx.ellipse(x + 24, ky, 3, 5, 0, 0, TAU); ctx.fill(); }
-      }
-      // smoke-darkened high up, warm firelight low down around the hearth
-      const sg = ctx.createLinearGradient(0, 0, 0, 200); sg.addColorStop(0, 'rgba(10,6,4,0.55)'); sg.addColorStop(1, 'rgba(10,6,4,0)');
-      ctx.fillStyle = sg; ctx.fillRect(0, 0, W, 200);
-      // roof beams with a lit top and dark underside, and carved knotwork on the lower one
-      for (const y of [60, 110]) {
-        ctx.fillStyle = '#2a180e'; ctx.fillRect(0, y, W, 10);
-        ctx.fillStyle = 'rgba(255,200,140,0.14)'; ctx.fillRect(0, y, W, 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, y + 10, W, 4);
-      }
-      ctx.strokeStyle = 'rgba(200,150,90,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath();
-      for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 115); ctx.quadraticCurveTo(x + 6, 111, x + 12, 115); ctx.quadraticCurveTo(x + 18, 119, x + 24, 115); }
-      ctx.stroke();
-      // two rafters slanting up into the dark
-      ctx.fillStyle = '#24140a';
-      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(W / 2 + d * 70, 0); ctx.lineTo(W / 2 + d * 480, 60); ctx.lineTo(W / 2 + d * 480, 70); ctx.lineTo(W / 2 + d * 70, 12); ctx.closePath(); ctx.fill(); }
-      // the smoke hole: night sky, stars, the aurora, a timber frame
-      ctx.fillStyle = '#1a2a48'; rr(W / 2 - 50, 0, 100, 40, 8); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 7; k++) ctx.fillRect(W / 2 - 44 + K.hash(k + 3) * 88, 4 + K.hash(k + 9) * 30, 1.5, 1.5);
-      ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 4; rr(W / 2 - 50, -4, 100, 44, 8); ctx.stroke();
-      // hanging shields
-      for (let k = 0; k < 7; k++) { const sc = K.SHIELD_COLS[k % K.SHIELD_COLS.length]; ctx.fillStyle = 'rgba(0,0,0,0.3)'; circle(302 + k * 85, 95, 15); ctx.fill(); K.shield(300 + k * 85, 92, 15, { col: sc[0], col2: sc[1], rot: k * 0.5 }); }
-      // the chieftain's chair, top right
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(874, 116, 70, 80, 8); ctx.fill();
-      ctx.fillStyle = '#6a3a1a'; rr(870, 112, 70, 80, 8); ctx.fill();
-      ctx.fillStyle = '#5a2e12'; rr(905, 112, 35, 80, 8); ctx.fill();
-      ctx.fillStyle = 'rgba(255,200,140,0.2)'; ctx.fillRect(873, 116, 3, 72);
-      ctx.fillStyle = '#c8323a'; rr(878, 124, 54, 40, 6); ctx.fill();
-      ctx.fillStyle = '#9a2028'; rr(878, 146, 54, 18, 6); ctx.fill();
-      ctx.strokeStyle = '#ffc53d'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); rr(881, 127, 48, 34, 5); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = '#3a1e0a'; ctx.lineWidth = 2; rr(870, 112, 70, 80, 8); ctx.stroke();
-      // carved dragon heads on the posts
-      for (const d of [-1, 1]) { const px = 905 + d * 35; ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.moveTo(px - 5, 118); ctx.quadraticCurveTo(px - 6, 100, px + d * 4, 98); ctx.quadraticCurveTo(px + d * 12, 98, px + d * 12, 104); ctx.lineTo(px + d * 4, 106); ctx.lineTo(px + 5, 118); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a1e0a'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = '#ffc53d'; circle(px + d * 5, 102, 1.4); ctx.fill(); }
-      ctx.fillStyle = '#ffc53d'; circle(905, 112, 8); ctx.fill(); ctx.strokeStyle = '#a8761a'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(902, 109, 2.2); ctx.fill();
-      const fx = 540, fy = S.floor;
-      // a ring of hearth stones and crossed logs, flames, then sparks drifting up
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(fx, fy + 2, 62, 6, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#5a5a60'; rr(fx - 50, fy - 10, 100, 12, 5); ctx.fill();
-      for (let k = 0; k < 7; k++) { const sx = fx - 48 + k * 16; ctx.fillStyle = k % 2 ? '#6e6e76' : '#64646c'; ctx.beginPath(); ctx.ellipse(sx, fy - 6, 9, 7, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#38383e'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = 'rgba(255,170,90,0.35)'; ctx.beginPath(); ctx.ellipse(sx - 2, fy - 10, 5, 2, 0, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#4a2a14'; ctx.strokeStyle = '#2a160a'; ctx.lineWidth = 1.5;
-      for (const d of [-1, 1]) { ctx.save(); ctx.translate(fx, fy - 12); ctx.rotate(d * 0.35); rr(-32, -4, 64, 8, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c8783a'; circle(d * 31, 0, 3.5); ctx.fill(); ctx.fillStyle = '#4a2a14'; ctx.restore(); }
-    }, 0, 0, true);
-    const fl = 0.85 + 0.15 * Math.sin(t * 7) * Math.sin(t * 3.1);
-    // (glows are pictures too, faded in and out with globalAlpha: a big gradient fill each frame is slow on a phone)
-    ctx.globalAlpha = fl;
-    K.pic('meadfire', 720, S.floor - 100, 0, 0, () => {
-      const fg = ctx.createRadialGradient(360, S.floor - 120, 10, 360, S.floor - 120, 360);
-      fg.addColorStop(0, 'rgba(255,150,60,0.32)'); fg.addColorStop(1, 'rgba(255,150,60,0)');
-      ctx.fillStyle = fg; ctx.fillRect(0, 0, 720, S.floor - 100);
-    }, 180, 100);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(120,255,180,0.35)'; ctx.fillRect(W / 2 - 46, 14 + Math.sin(t) * 3, 92, 6);
-    ctx.fillStyle = 'rgba(200,190,180,0.12)'; for (let k = 0; k < 3; k++) { const u = (t * 0.25 + k / 3) % 1; circle(W / 2 + Math.sin(t + k * 2) * 14, 60 - u * 70, 14 + u * 18); ctx.fill(); }
-    // torches on the walls with flickering halos
-    for (const [tx, ty] of [[56, 200], [W - 26, 268]]) {
-      const f2 = 0.8 + 0.2 * Math.sin(t * 11 + tx);
-      ctx.globalAlpha = f2;
-      K.pic('meadtorch', 140, 140, 70, 70, () => {
-        const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, 70); tg.addColorStop(0, 'rgba(255,170,70,0.4)'); tg.addColorStop(1, 'rgba(255,170,70,0)');
-        ctx.fillStyle = tg; ctx.fillRect(-70, -70, 140, 140);
-      }, tx, ty - 14);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#2a180e'; ctx.fillRect(tx - 3, ty - 6, 6, 26); ctx.fillStyle = '#6a6e76'; ctx.fillRect(tx - 6, ty - 8, 12, 5);
-      ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.moveTo(tx - 6, ty - 8); ctx.quadraticCurveTo(tx - 7, ty - 22 * f2, tx + Math.sin(t * 13) * 2, ty - 30 * f2); ctx.quadraticCurveTo(tx + 7, ty - 18, tx + 6, ty - 8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(tx - 3, ty - 8); ctx.quadraticCurveTo(tx - 3, ty - 16, tx, ty - 20 * f2); ctx.quadraticCurveTo(tx + 3, ty - 14, tx + 3, ty - 8); ctx.closePath(); ctx.fill();
-    }
-    npc({ look: 2, state: st.party || (st.platter && st.platter.state === 'carry') ? 'eat' : 'quiet', mood: st.party ? 1 : 0, reactT: st.party ? 1 : 0, skol: !!st.party }, 905, 186, t);
-    // the fire pit
-    const fx = 540, fy = S.floor;
-    for (let k = 0; k < 5; k++) { const f = Math.sin(t * 9 + k * 1.7) * 6; ctx.fillStyle = k % 2 ? '#ff8a2a' : '#ffc53d'; ctx.beginPath(); ctx.moveTo(fx - 30 + k * 15, fy - 8); ctx.quadraticCurveTo(fx - 34 + k * 15, fy - 40 - f, fx - 24 + k * 15 + f * 0.3, fy - 52 - f); ctx.quadraticCurveTo(fx - 18 + k * 15, fy - 30, fx - 20 + k * 15, fy - 8); ctx.fill(); }
-    for (let k = 0; k < 6; k++) { const u = (t * 0.6 + K.hash(k)) % 1; ctx.fillStyle = 'rgba(255,' + (200 - u * 120 | 0) + ',80,' + (1 - u) + ')'; ctx.fillRect(fx - 20 + K.hash(k + 5) * 40 + Math.sin(t * 3 + k) * 10 * u, fy - 50 - u * 120, 2.5, 2.5); }
-    // the kitchen hatch and rack (sweep): the still parts are one picture (a timber frame with grain, pegs and carved
-    // knotwork round a smoky stone kitchen: an oven mouth, a shelf of crocks, pans and onions hanging from a rail, a
-    // plank sill); live on top: the oven's glow breathing, steam off the pot, the name board, the cook's arms
-    K.pic('meadhatch', 156, 136, 0, 0, () => { ctx.translate(-2, -288); paintHatch(); }, 2, 288);
-    { const fl = 0.75 + 0.15 * Math.sin(t * 4) + 0.08 * Math.sin(t * 11.3);
-      const gl = ctx.createRadialGradient(96, 372, 4, 96, 368, 70); gl.addColorStop(0, 'rgba(255,170,80,' + (0.55 * fl).toFixed(3) + ')'); gl.addColorStop(1, 'rgba(255,150,60,0)');
-      ctx.save(); ctx.beginPath(); ctx.rect(14, 306, 118, 80); ctx.clip(); ctx.fillStyle = gl; ctx.fillRect(14, 306, 118, 80);
-      for (let k = 0; k < 3; k++) { const u = (t * 0.35 + k / 3) % 1; ctx.fillStyle = 'rgba(240,230,220,' + (0.28 * Math.sin(u * Math.PI)).toFixed(3) + ')'; circle(40 + Math.sin(t * 1.3 + k * 2) * 4 + u * 6, 366 - u * 50, 5 + u * 7); ctx.fill(); }
-      ctx.restore(); }
-    // the name board on two little chains (sized to the word)
-    { ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif'; const tw = ctx.measureText('KITCHEN').width, bw = Math.ceil(tw + 18), bx = 73 - bw / 2;
-      ctx.strokeStyle = '#8a8e96'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx + 8, 306); ctx.lineTo(bx + 8, 311); ctx.moveTo(bx + bw - 8, 306); ctx.lineTo(bx + bw - 8, 311); ctx.stroke();
-      ctx.fillStyle = '#7a4e2a'; rr(bx, 310, bw, 17, 3); ctx.fill();
-      ctx.fillStyle = 'rgba(255,210,150,0.25)'; ctx.fillRect(bx + 2, 311, bw - 4, 1.5);
-      ctx.fillStyle = 'rgba(30,14,6,0.3)'; ctx.fillRect(bx + 2, 323, bw - 4, 3);
-      ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 1.5; rr(bx, 310, bw, 17, 3); ctx.stroke();
-      text('KITCHEN', 73, 318.5, 11, '#ffe7c0', 'center', 'body'); }
-    // the cook's arms through the hatch: a rolled linen sleeve, a forearm, a hand with a ladle
-    { const hx = 60 + Math.sin(t * 3) * 16, hy = 392 + (st.restockT < 0.25 ? 10 : 0);
-      ctx.strokeStyle = '#d8a888'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(60, 370); ctx.lineTo(hx, hy); ctx.stroke();
-      ctx.strokeStyle = '#f2c8a6'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(60, 370); ctx.lineTo(hx, hy); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,240,220,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(58.5, 372); ctx.lineTo(hx - 1.5, hy - 1); ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.ellipse(60, 368, 6, 4, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#a8987a'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#f2c8a6'; circle(hx, hy, 3.6); ctx.fill(); ctx.strokeStyle = '#b8806a'; ctx.lineWidth = 1; ctx.stroke(); }
-    // the food rack: a grained shelf with a lit edge on two iron brackets
-    K.pic('meadrack', 132, 30, 4, 2, () => paintRack(), 10, S.rackY + 10);
-    for (let k = 0; k < 3; k++) if (st.rack[k]) drawFood(st.rack[k].k, S.rack[k], S.rackY + 2, 1.05);
-    if (st.barrel) drawFood('barrel', S.barrelX, S.floor - 14, 1.1);
-    // the floor never changes: one picture (its own space starts at the floor line)
-    K.pic('meadfloor', W, H - S.floor, 0, 0, () => {
-      ctx.translate(0, -S.floor);
-      // the floor
-      ctx.fillStyle = '#6a4424'; ctx.fillRect(0, S.floor, W, H - S.floor);
-      // floorboards: rows of planks, staggered joints, grain, nail heads, a worn lit edge and the wall's shadow
-      for (let r2 = 0; r2 < 4; r2++) {
-        const y0 = S.floor + r2 * 20;
-        ctx.fillStyle = r2 % 2 ? '#64401f' : '#6e4726'; ctx.fillRect(0, y0, W, 20);
-        ctx.fillStyle = 'rgba(255,210,150,0.12)'; ctx.fillRect(0, y0, W, 1.5);
-        ctx.fillStyle = '#4a2c14'; ctx.fillRect(0, y0 + 19, W, 1);
-        for (let x = (r2 % 2) * 60; x < W; x += 120) { ctx.fillStyle = '#4a2c14'; ctx.fillRect(x, y0, 2, 20); ctx.fillStyle = '#c8ccd6'; ctx.fillRect(x + 5, y0 + 4, 1.6, 1.6); ctx.fillRect(x + 5, y0 + 14, 1.6, 1.6); }
-        ctx.fillStyle = 'rgba(40,20,8,0.3)'; for (let k = 0; k < 10; k++) ctx.fillRect(K.hash(r2 * 19 + k) * W, y0 + 6 + (k % 3) * 4, 18 + K.hash(k + r2) * 26, 1);
-      }
-      const shg = ctx.createLinearGradient(0, S.floor, 0, S.floor + 16); shg.addColorStop(0, 'rgba(0,0,0,0.35)'); shg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = shg; ctx.fillRect(0, S.floor, W, 16);
-    }, 0, S.floor, true);
-    // the serving steps
-    for (const l of LEDGES) {
-      const lw = Math.round(l.x1 - l.x0), lh = Math.round((l.k === 0 ? S.floor : S.tables[l.k - 1].ly) - l.y);
-      K.pic('meadstep|' + lw + '|' + lh, lw + 4, lh + 4, 0, 2, () => paintStep(lw, lh), l.x0, l.y);
-    }
-    // the tables and their Vikings
-    for (let tt = 2; tt >= 0; tt--) {
-      const ty = S.tables[tt].y, open = tt < st.nTables;
-      K.pic('meadbench', S.tx1 - S.tx0, 12, 0, 9, paintBench, S.tx0, ty); // the bench behind
-      if (open) for (const s of st.seats) if (s.t === tt) npc(s, s.x, ty, t);
-      K.pic('meadtable|' + (open ? 1 : 0) + '|' + tt, S.tx1 - S.tx0 + 8, 34, 4, 2, () => paintTable(open, tt), S.tx0, ty);
-      if (open) for (const s of st.seats) if (s.t === tt && s.plate) { ctx.fillStyle = '#e8e0d0'; ctx.beginPath(); ctx.ellipse(s.x, ty - 1, 12, 3, 0, 0, TAU); ctx.fill(); }
-      if (!open) text('(not open yet)', (S.tx0 + S.tx1) / 2, ty - 16, 12, 'rgba(255,255,255,0.4)', 'center', 'body');
-      // arm-wrestle
-      if (st.wrestle && st.wrestle.table === tt) {
-        const a = S.seats[1], b = S.seats[2], m = (a + b) / 2 + Math.sin(t * 6) * 8;
-        ctx.strokeStyle = VCOL[1]; ctx.lineWidth = 7; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(a + 12, ty - 22); ctx.lineTo(m, ty - 10); ctx.lineTo(b - 12, ty - 22); ctx.stroke(); ctx.lineCap = 'butt';
-        ctx.fillStyle = '#f2c8a6'; circle(m, ty - 10, 6); ctx.fill();
-      }
-      // the SKOL table glows
-      if (st.skol && st.skol.table === tt) { ctx.strokeStyle = st.skol.state === 'up' ? C.gold : 'rgba(255,197,61,0.5)'; ctx.lineWidth = 3; rr(S.tx0 - 3, ty - 3, S.tx1 - S.tx0 + 6, 18, 5); ctx.stroke(); }
-    }
-    // what they want (over everything at the tables)
-    for (const s of st.seats) if (s.t < st.nTables) bubble(st, s, s.x, S.tables[s.t].y, t);
-    // food on the tables
-    for (const q of st.slides) drawFood(q.item.k, q.x, S.tables[q.t].y - (q.barrel ? 14 : 7), 1);
-    // the charge marker: where it would stop
-    for (const h of st.h) if (h.charging && h.carry) {
-      const l = servingAt(st, h); if (!l) continue;
-      const ty = S.tables[l.k].y, sx = stopAt(l.side, h.charge), dir = sideDir(l.side);
-      let col = '#ffffff';
-      if (h.carry.k !== 'barrel') {
-        const b = best(st, h.carry.k, l.side);
-        if (b && Math.abs(b.s.x - sx) < S.seatWin) col = '#5fc46a';
-        else if (dir > 0 ? sx > S.seats[3] + S.seatWin : sx < S.seats[0] - S.seatWin) col = '#e84a3a';
-        if (b) { ctx.strokeStyle = 'rgba(95,196,106,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(b.s.x, ty - 4); ctx.lineTo(b.s.x, ty + 14); ctx.stroke(); ctx.setLineDash([]); }
-      }
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(endX(l.side), ty + 6); ctx.lineTo(sx, ty + 6); ctx.stroke();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx, ty - 2); ctx.lineTo(sx - 7, ty - 14); ctx.lineTo(sx + 7, ty - 14); ctx.closePath(); ctx.fill();
-    }
-    // the platter
-    if (st.platter) {
-      const pt = st.platter, py = pt.y - 22;
-      ctx.fillStyle = '#c8ccd6'; ctx.beginPath(); ctx.ellipse(pt.x, py, S.handle + 6, 7, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#b5562a'; ctx.beginPath(); ctx.ellipse(pt.x, py - 10, 22, 12, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#5fc46a'; circle(pt.x - 14, py - 6, 4); ctx.fill(); circle(pt.x + 15, py - 5, 4); ctx.fill();
-      ctx.fillStyle = '#ffd84a'; circle(pt.x, py - 22, 3); ctx.fill();
-      ctx.strokeStyle = pt.t < 4 ? '#e84a3a' : C.gold; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(pt.x, py - 44, 12, -Math.PI / 2, -Math.PI / 2 + TAU * pt.t / S.platterT); ctx.stroke();
-      text(String(Math.ceil(pt.t)), pt.x, py - 43, 12, '#ffffff', 'center', 'body');
-      for (const k of [0, 1]) if (pt.held[k] === null) { ctx.fillStyle = 'rgba(255,197,61,' + (0.5 + 0.4 * Math.sin(t * 8)) + ')'; circle(pt.x + (k ? S.handle : -S.handle), py, 5); ctx.fill(); }
-    }
-    // floor food, the dog
-    for (const f of st.floorItems) drawFood(f.item.k, f.x, f.y, 0.9);
-    if (st.dog) drawDog(st.dog, t);
-    // the heroes
-    for (const h of st.h) drawHero(st, h, t);
-    // things in the air
-    for (const f of st.fly) drawFood(f.item.k, f.x, f.y, 1);
-    if (st.fight) {
-      const f = st.fight;
-      if (f.state === 'tell') { text('!', f.x, f.y - 60, 26, '#e84a3a', 'center', 'display'); drawFood('roast', f.x + 14, f.y - 30, 0.9); const h = st.h[f.to]; ctx.strokeStyle = 'rgba(232,74,58,0.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y - 30); ctx.lineTo(h.x, h.y - 30); ctx.stroke(); ctx.setLineDash([]); }
-      else drawFood('roast', f.x, f.y, 1);
-    }
-    K.drawParts(st);
-    if (st.brawl > 0) {
-      ctx.fillStyle = 'rgba(216,192,160,0.55)';
-      for (let k = 0; k < 14; k++) { circle(S.tx0 + 40 + K.hash(k) * (S.tx1 - S.tx0 - 80) + Math.sin(t * 7 + k) * 20, 150 + K.hash(k + 9) * 260 + Math.cos(t * 6 + k) * 16, 40 + 10 * Math.sin(t * 5 + k)); ctx.fill(); }
-      text('BRAWL!', W / 2, 250, 54, '#ffffff', 'center', 'display');
-    }
-    ctx.restore();
-  }
-  const COLW = K.COL;
-  // a long feast table (origin: the top left of its top): two oak boards with grain, knots and nail heads, mead rings
-  // and crumbs, a carved lip, and trestle legs with a cross bar. A closed table is darker and bare.
-  function paintTable(open, tt) {
-    const w = S.tx1 - S.tx0, R = n => K.hash(n * 1.91 + tt * 13.7);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(6, 12, w - 12, 5);
-    // trestle legs and the stretcher between them
-    ctx.fillStyle = COLW.woodDark; ctx.fillRect(26, 18, w - 52, 4);
-    for (const lx of [20, w - 26]) {
-      ctx.fillStyle = COLW.woodDark; ctx.fillRect(lx, 12, 6, 16);
-      ctx.fillStyle = 'rgba(255,200,140,0.18)'; ctx.fillRect(lx, 12, 1.5, 16);
-      ctx.fillStyle = '#3a2010'; ctx.fillRect(lx - 3, 26, 12, 3);
-      ctx.fillStyle = '#c8a050'; circle(lx + 3, 20, 1.2); ctx.fill();
-    }
-    const base = open ? COLW.wood : '#5a3a22';
-    const g = ctx.createLinearGradient(0, 0, 0, 12); g.addColorStop(0, mixCol(base, '#ffffff', 0.12)); g.addColorStop(1, mixCol(base, '#2a1408', 0.3));
-    ctx.fillStyle = g; rr(0, 0, w, 12, 3); ctx.fill();
-    // the two boards: a seam along the middle, staggered butt joints, grain and knots
-    ctx.fillStyle = 'rgba(40,20,8,0.4)'; ctx.fillRect(2, 5.5, w - 4, 1);
-    ctx.fillStyle = 'rgba(40,20,8,0.35)'; for (let k = 1; k < 6; k++) { const jx = k * w / 6; ctx.fillRect(jx, k % 2 ? 1 : 6.5, 1.5, 5); }
-    ctx.strokeStyle = 'rgba(40,20,8,0.3)'; ctx.lineWidth = 0.7; ctx.beginPath();
-    for (let k = 0; k < 14; k++) { const gx = R(k) * w, gy = 2 + (k % 2) * 5 + R(k + 30) * 3, gl = 30 + R(k + 60) * 70; ctx.moveTo(gx, gy); ctx.bezierCurveTo(gx + gl * 0.3, gy - 1, gx + gl * 0.7, gy + 1, gx + gl, gy); }
-    ctx.stroke();
-    for (let k = 0; k < 4; k++) { const kx = 30 + R(k + 90) * (w - 60), ky = 3 + (k % 2) * 5; ctx.fillStyle = 'rgba(50,24,8,0.5)'; ctx.beginPath(); ctx.ellipse(kx, ky, 3, 1.4, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(50,24,8,0.3)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(kx, ky, 5, 2.2, 0, 0, TAU); ctx.stroke(); }
-    ctx.fillStyle = '#c8ccd6'; for (let k = 0; k < 7; k++) { const nx = 8 + k * (w - 16) / 6; ctx.fillRect(nx, 2.5, 1.4, 1.4); ctx.fillRect(nx + 3, 8, 1.4, 1.4); }
-    if (open) {
-      // mead rings and crumbs where the cups and plates have been
-      ctx.strokeStyle = 'rgba(120,70,20,0.35)'; ctx.lineWidth = 0.9;
-      for (let k = 0; k < 5; k++) { const rx = 20 + R(k + 120) * (w - 40); ctx.beginPath(); ctx.ellipse(rx, 6, 5, 1.8, 0, 0, TAU); ctx.stroke(); }
-      ctx.fillStyle = 'rgba(230,200,140,0.35)'; for (let k = 0; k < 18; k++) ctx.fillRect(10 + R(k + 150) * (w - 20), 2 + R(k + 170) * 8, 1.2, 1);
-    }
-    ctx.fillStyle = COLW.woodHi; ctx.fillRect(4, 1, w - 8, 2);
-    ctx.fillStyle = 'rgba(255,230,190,0.25)'; ctx.fillRect(6, 1, w - 12, 0.8);
-    // a carved lip of little notches along the front edge
-    ctx.fillStyle = 'rgba(40,20,8,0.4)'; for (let x = 8; x < w - 6; x += 10) { ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x + 3, 9.5); ctx.lineTo(x + 6, 12); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 1.2; rr(0, 0, w, 12, 3); ctx.stroke();
-  }
-  // the bench behind a table (origin: the table's top left; the bench sits 8 px above)
-  function paintBench() {
-    const w = S.tx1 - S.tx0 - 20;
-    ctx.translate(10, 0);
-    ctx.fillStyle = '#4a2a14'; ctx.fillRect(0, -8, w, 6);
-    ctx.fillStyle = 'rgba(255,200,140,0.18)'; ctx.fillRect(0, -8, w, 1.2);
-    ctx.fillStyle = '#2e1808'; ctx.fillRect(0, -3, w, 1);
-    ctx.strokeStyle = 'rgba(20,10,4,0.4)'; ctx.lineWidth = 0.6; ctx.beginPath(); for (let k = 0; k < 6; k++) { const gx = K.hash(k + 3) * w; ctx.moveTo(gx, -6); ctx.lineTo(gx + 40, -5.5); } ctx.stroke();
-    ctx.fillStyle = '#c8ccd6'; for (let k = 0; k < 6; k++) ctx.fillRect(6 + k * (w - 12) / 5, -6, 1.2, 1.2);
-  }
-  // a serving step on its two posts (origin: its top left; lh down to whatever it stands on)
-  function paintStep(lw, lh) {
-    for (const px of [6, lw - 12]) {
-      ctx.fillStyle = COLW.woodDark; ctx.fillRect(px, 10, 6, lh - 10);
-      ctx.fillStyle = 'rgba(255,200,140,0.15)'; ctx.fillRect(px, 10, 1.4, lh - 10);
-      ctx.fillStyle = 'rgba(20,10,4,0.4)'; for (let y = 18; y < lh - 4; y += 14) ctx.fillRect(px + 2, y, 1, 6);
-      ctx.fillStyle = '#d8c090'; ctx.fillRect(px - 1, 12, 8, 1.4); ctx.fillRect(px - 1, 15, 8, 1.4);
-    }
-    if (lh > 40) { ctx.strokeStyle = COLW.woodDark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(9, lh - 6); ctx.lineTo(lw - 9, 16); ctx.stroke(); }
-    const g = ctx.createLinearGradient(0, 0, 0, 10); g.addColorStop(0, COLW.woodHi); g.addColorStop(0.3, COLW.wood); g.addColorStop(1, mixCol(COLW.wood, '#2a1408', 0.3));
-    ctx.fillStyle = g; rr(0, 0, lw, 10, 3); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,20,8,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(4, 4); ctx.bezierCurveTo(lw * 0.3, 3, lw * 0.6, 6, lw - 4, 5); ctx.moveTo(6, 7); ctx.bezierCurveTo(lw * 0.4, 8, lw * 0.7, 6, lw - 6, 7.5); ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(3, 10, lw - 6, 3);
-    ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 1.2; rr(0, 0, lw, 10, 3); ctx.stroke();
-    ctx.fillStyle = '#c8ccd6'; ctx.fillRect(8, 4, 1.6, 1.6); ctx.fillRect(lw - 10, 4, 1.6, 1.6);
-  }
-  function drawDog(dg, t) {
-    const x = dg.x, y = S.floor, run = dg.state === 'run' || dg.state === 'off' || dg.state === 'home', b = run ? Math.abs(Math.sin(t * 16)) * 4 : 0;
-    ctx.save(); ctx.translate(x, y - b); ctx.scale(dg.face, 1);
-    ctx.fillStyle = '#8a6a4a'; rr(-18, -20, 34, 14, 7); ctx.fill();
-    ctx.fillStyle = '#7a5a3a'; circle(18, dg.state === 'nap' ? -10 : -22, 9); ctx.fill();
-    ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.ellipse(14, dg.state === 'nap' ? -12 : -26, 4, 7, -0.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#1a1a1a'; circle(26, dg.state === 'nap' ? -10 : -22, 2); ctx.fill();
-    ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-16, -16); ctx.lineTo(-24, -24 + Math.sin(t * 12) * 3); ctx.stroke();
-    for (const lx of [-12, 10]) ctx.fillRect(lx, -8, 4, run ? 8 - b : 8);
-    ctx.restore();
-    if (dg.carry) drawFood(dg.carry.k, x + dg.face * 24, y - 22, 0.7);
-    if (dg.state === 'nap') text('z', x - 6, y - 34 - (t * 10 % 10), 12, 'rgba(255,255,255,0.6)', 'center', 'body');
-  }
-  function drawHero(st, h, t) {
-    const sy = h.duck ? 0.62 : 1 - h.sq * 0.12, arms = h.carry || h.handle !== null ? 'up' : null;
-    K.viking(h.id, h.x, h.y, { face: h.face, sy, stun: h.stun > 0, arms: h.handle !== null ? 'fwd' : arms, cloakV: h.vx / 400 });
-    if (h.carry) {
-      const top = h.y - PH * sy - 14;
-      drawFood(h.carry.k, h.x, top - (h.catchT > 0 ? h.catchT * 20 : 0), 1.15);
-    }
-    if (h.charging) {
-      const bx = h.x - 22, by = h.y - PH * sy - 50;
-      ctx.fillStyle = 'rgba(20,22,52,0.85)'; rr(bx - 2, by - 2, 48, 10, 5); ctx.fill();
-      ctx.fillStyle = h.charge > 0.8 ? '#e84a3a' : '#ffc53d'; rr(bx, by, 44 * h.charge, 6, 3); ctx.fill();
-    }
-  }
-  function drawTop(st) { K.drawPops(st); }
+  /* ----- the hall ----- */
+  behind(st, t, V, on) {
+    const Y = MH.FY, c = ctx, k = 1 - st.cold * 0.7, lamp = (x, y, r, col = '#ffb050') => { if (on(x, 200) && k > 0.4) Lumen.lamp(x, y, r * k, col); }, sit = r => { for (const v of st.vk) if (v.z < -0.02 && on(v.x, 90) && (v.z < -0.13) === r) this.vik(st, v, t); };
+    for (let i = Math.floor((V.x - 100) / 520); i * 520 < V.x + V.w + 200; i++) { const x = i * 520 + 420; if (x > 2300 && x < 3000 || x > 3640 && x < MH.GONG + 300 || x > 15300) continue; HALL.put('pil', x, Y - 12); if (i & 1 && Math.abs(x + 260 - 2690) > 330 && x < 14900) HALL.put('tap' + ((i >> 1) % 4 + 4) % 4, x + 260, Y - 356, { s: 1.05 }); }
+    if (on(70, 260)) HALL.put('kitch', 70, Y + 6); if (on(2690, 300)) { HALL.put('stairs', 2690, Y + 6, { s: 0.98 }); for (const [x, y, s] of [[2400, 2, 1], [2470, 6, 1], [2436, -84, 0.94], [2924, 4, 1], [2996, 2, 1], [2960, -82, 0.94], [3040, 8, 0.9]]) HALL.put('barrel', x, Y + y, { s }); }
+    if (on(15080, 200)) HALL.put('seat', 15160 - 520, Y + 2, { s: 0.94 }); sit(true); sit(false);
+    // the tables at the wall: with food where there is a heap, else mugs
+    for (const A of MH.A) { if (!A.heaps || !on((A.x0 + A.x1) / 2, 1100)) continue; for (let x = A.x0 + 150; x < A.x1 - 60; x += 316) { if (A.stairs && Math.abs(x - A.stairs) < 330 || A.hearth && Math.abs(x - A.hearth) < 230 || A.heaps.some(h => Math.abs(h[0] - x) < 300) || A.tx && x > A.x0 + 700) continue; HALL.put('tab', x, Y + 10); for (const d of [-86, 10, 92]) HALL.put(hash(x + d, 3) % 2 ? 'mug' : 'plate', x + d, Y - 74 + (hash(x + d, 3) % 2 ? 0 : 4), { s: 0.8 }); } for (const h of A.heaps) { HALL.put('tab', h[0], Y + 14); const q = clamp(1 - (st.t - (h.pop || -9)) * 5, 0, 1); for (const d of [-74, 74]) HALL.put('sp' + ((h[1] + (d > 0 ? 1 : 0)) % 4), h[0] + d, Y - 76, { s: 0.82, sy: 1 - q * 0.12, sx: 1 + q * 0.08 }); } }
+    if (on(13580, 300)) { HALL.put('hearth', 13580, Y + 4, { s: 0.96 }); HALL.fire(13580, Y + 2, 1.7, t, 0); lamp(13580, Y - 60, 320, '#ff9a40'); }
+    for (const n of st.nets) if (on(n.x, 100)) { c.lineWidth = 6; c.strokeStyle = '#2a120e'; c.beginPath(); c.moveTo(n.x, Y - 60); c.lineTo(n.x, V.y - 10); c.stroke(); c.lineWidth = 3; c.strokeStyle = '#e8c890'; c.stroke(); HALL.put('post', n.x, Y + 14, { s: 1.15 }); }
+    if (st.a >= 2 && on(MH.GONG, 300) || on(MH.GONG, 300)) { const q = st.gong ? Math.exp(-st.gong * 1.6) * Math.sin(st.gong * 34) * 9 : 0; c.save(); c.translate(q, 0); HALL.put('gong', MH.GONG, Y + 10); c.restore(); lamp(MH.GONG, Y - 200, 160, '#ffd070'); }
+    for (let i = Math.floor(V.x / 700); i * 700 < V.x + V.w + 300; i++) { const x = i * 700 + 330; if (x > 15200) continue; const y = V.y + 92; HALL.put('chand', x, y, { s: 0.8 }); if (k > 0.4) for (const [d, u] of [[-122, -14], [-70, -26], [66, -28], [122, -16], [-50, 14], [48, 12]]) { const f = 0.85 + 0.15 * Math.sin(t * 11 + d); TAG.E(c, x + d * 0.92, y + u * 0.8 - 14, 4 * f, 7.6 * f, '#ffe9a0', '#ff9a30', 2); } lamp(x, y - 6, 190); }
+    if (V.x + V.w > 15840) this.endWall(st, t, V); if (st.a === 2) this.guests(st, t, on);
+  },
+  // the far side of the longest table: those who sing, those who arm-wrestle, those who still wait
+  guests(st, t, on) {
+    const B = this.beat(), Y = MH.FY + 10, taken = x => st.mt.some(m => !m.s && Math.abs(m.x - x) < 76) || st.ob.some(o => o.k === 'wrest' && Math.abs(o.x - x) < 70); for (let i = 0; i * 74 + 3690 < MH.END; i++) { const h = hash(i, 17), x = i * 74 + 3690 + h % 16; if (!on(x, 90) || MH.gap(x - 36) || MH.gap(x + 36) || taken(x) || h % 7 === 0) continue; const k = (B + h % 5 * 0.06) % 2; HALL.put(`v${h % 8}-${h % 9 === 1 ? 'nm' : k < 1 ? 's0' : 's1'}`, x, Y - Math.sin(k * Math.PI) ** 2 * 8, { s: 0.88, flip: h & 8 }); if (h % 5 === 0) { const u = (t * 0.6 + i * 0.3) % 1; this.note(x + 20 + Math.sin(u * 7) * 8, Y - 118 - u * 44, 1 - u, i); } }
+    for (const o of st.ob) if (o.k === 'wrest' && on(o.x, 100)) HALL.put(`v0-${o.hit ? 'ow' : 'st'}`, o.x + 8, Y + Math.sin(t * 9) * 2, { s: 0.96 }); for (const m of st.mt) if (!m.s && on(m.x, 100)) this.mouthPic(st, m, t, B);
+  },
+  endWall(st, t, V) {
+    const c = ctx, S = TAG, x = 15890, Y = MH.FY, T = st.tr, open = T && T.burst; c.fillStyle = S.lg(c, x, 0, x + 260, 0, '#7a4424', '#4a2418'); c.fillRect(x, V.y - 20, 700, Y - V.y + 30); for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(40,14,10,0.5)'; c.fillRect(x + i * 66, V.y - 20, 5, Y - V.y + 30); }
+    if (open) { const d = 'M' + [[-60, 14], [-84, -90], [-40, -150], [-70, -270], [-10, -330], [30, -430], [110, -400], [170, -470], [260, -420], [330, -300], [380, -120], [400, 14]].map(([a, b]) => `${x + a} ${Y + b}`).join(' L') + 'Z'; S.pt(c, d, S.lg(c, 0, Y - 460, 0, Y, '#0c1c48', '#2a5a9a', '#cfe4f8'), '#2a120e', 8); c.save(); c.clip(new Path2D(d)); for (let i = 0; i < 40; i++) { const h = hash(i, 5), u = (t * (0.5 + h % 5 * 0.12) + h % 97 / 97) % 1; S.E(c, x + 400 - u * 520, Y - 440 + (h >> 4) % 440 + u * 60, 3 + h % 4, 3 + h % 4, '#ffffff'); } c.restore(); }
+    else { S.B(c, x + 30, Y - 330, 230, 340, S.lg(c, x + 30, 0, x + 260, 0, '#a8602c', '#6a3418'), '#2a120e', 6, 6); for (const y of [-260, -90]) S.B(c, x + 30, Y + y, 230, 20, '#8a94a8', '#2a120e', 3, 3); }
+  },
+  floor(st, t, V) {
+    const c = ctx, Y = MH.FY, B = V.y + V.h + 20, k = (MH.DZ + 90) / 300, cols = [3640, MH.END]; for (const [a, b] of [[-1e4, cols[0]], [cols[1], 1e5]]) { const l = Math.max(a, V.x - 10), e = Math.min(b, V.x + V.w + 10); if (l >= e) continue; c.save(); c.beginPath(); c.rect(l, Y - 2, e - l, B - Y + 40); c.clip(); for (let x = Math.floor(l / 640) * 640; x < e; x += 640) HALL.put('floor', x, Y, { sy: k }); c.restore(); }
+    const near = (x, w) => x + w > V.x && x - w < V.x + V.w; [[980, 0, 0.62], [2700, 1, 0.66], [3420, 0, 0.5], [12720, 1, 0.5], [13580, 0, 0.62], [15000, 1, 0.6]].forEach(([x, r, z]) => { if (near(x, 300)) HALL.put('rug' + r, x, MH.Y(z), { s: 1.12, sy: 0.92 }); });
+    if (V.x + V.w > cols[0] - 40 && V.x < cols[1] + 60) this.table(st, t, V, cols, B);
+    // warm light on the boards, or the cold from the hole
+    if (st.cold > 0.02) { c.fillStyle = `rgba(18,40,120,${0.5 * st.cold})`; c.fillRect(V.x - 20, V.y - 20, V.w + 40, V.h + 60); } const g = c.createLinearGradient(0, Y, 0, Y + 46); g.addColorStop(0, 'rgba(30,8,14,0.5)'); g.addColorStop(1, 'rgba(30,8,14,0)'); c.fillStyle = g; for (const [a, b] of [[V.x - 20, Math.min(V.x + V.w + 20, cols[0])], [Math.max(V.x - 20, cols[1]), V.x + V.w + 20]]) if (a < b) c.fillRect(a, Y, b - a, 46);
+  },
+  table(st, t, V, [X0, X1], B) {
+    const c = ctx, S = TAG, Y = MH.FY, a = Math.max(V.x - 20, X0), b = Math.min(V.x + V.w + 20, X1), sy = (MH.DZ + 26) / 270; c.save(); c.beginPath(); c.rect(a, Y - 40, b - a, B - Y + 60); c.clip(); c.fillStyle = S.lg(c, 0, Y, 0, B, '#5a1c18', '#3a1014'); c.fillRect(a, Y - 12, b - a, B - Y + 40);
+    for (const [g0, g1] of MH.GAP) if (g1 > a && g0 < b) { c.fillStyle = S.lg(c, 0, Y - 10, 0, B, '#2a0a14', '#6a1a18', '#c8441c'); c.fillRect(g0, Y - 12, g1 - g0, B - Y + 40); for (let r = 0; r < 5; r++) { const y = Y + 46 + r * 58, n = 5 - (r >> 1), k = 0.5 + r * 0.17; c.save(); c.globalAlpha = 0.62 + r * 0.09; for (let i = 0; i < n; i++) HALL.fire(g0 + (g1 - g0) * (i + 0.5 + (r & 1) * 0.24) / n, y, k * (0.86 + 0.2 * Math.sin(t * 3 + i * 2 + r)), t + i * 1.7 + r, 0); c.restore(); S.L(c, [g0 - 10, y + 5, g1 + 10, y + 2], '#2a0a10', 20 + r * 3); for (let i = 0; i < 9; i++) { const h = hash(i + r * 11, g0), x = g0 + h % (g1 - g0); S.E(c, x, y + 3 + h % 5, 13 + h % 10 + r * 2, 8 + h % 5 + r, i & 1 ? '#5a2018' : '#3a1418', '#1c060c', 2.4); S.E(c, x - 3, y + h % 4, 6 + r, 3, h % 3 ? '#ff7a2a' : '#ffc040'); } } Lumen.lamp((g0 + g1) / 2, Y + 130, 210, '#ff8a30'); }
+    let e = X0; for (const [g0, g1] of [...MH.GAP, [X1, X1]]) { const s = e, w = g0; if (w > a && s < b) { c.save(); c.beginPath(); c.rect(s, Y - 30, w - s, B - Y + 60); c.clip(); for (let x = s + Math.floor((Math.max(a, s) - s) / 480) * 480; x < Math.min(b, w); x += 480) HALL.put('ttop', x, Y - 13, { sy }); c.restore(); for (const x of [s, w]) { c.strokeStyle = '#2a120e'; c.lineWidth = 7; c.beginPath(); c.moveTo(x, Y - 13); c.lineTo(x, Y + MH.DZ + 50); c.stroke(); } } e = g1; }
+    for (let i = Math.floor(a / 150); i * 150 < b; i++) { const h = hash(i, 11), x = i * 150 + h % 80, z = i & 1 ? 0.02 : 0.97; if (!MH.gap(x) && !MH.gap(x + 40) && !MH.gap(x - 40)) HALL.put(['mug', 'plate', 'plate'][h % 3], x, MH.Y(z), { s: 0.8 }); } c.restore();
+  },
+  // what is about to happen, on the floor
+  marks(st, t) {
+    const c = ctx, band = (z, h, x0, x1, d, k) => { c.save(); c.globalAlpha = 0.25 + 0.2 * Math.sin(t * 16) + k * 0.2; c.fillStyle = '#ff5a3a'; c.beginPath(); c.moveTo(x0, MH.Y(z - h)); c.lineTo(x1, MH.Y(z - h)); c.lineTo(x1, MH.Y(z + h)); c.lineTo(x0, MH.Y(z + h)); c.fill(); c.globalAlpha = 0.8; c.strokeStyle = '#fff0c8'; c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 9; i++) { const u = (i + t * 2.4) % 9 / 9, x = d > 0 ? MH.lerp(x0, x1, u) : MH.lerp(x1, x0, u); c.moveTo(x - d * 14, MH.Y(z) - 13); c.lineTo(x, MH.Y(z)); c.lineTo(x - d * 14, MH.Y(z) + 13); } c.stroke(); c.restore(); }, A = this.area(st);
+    for (const v of st.vk) { if (v.m === 'rwait') band(v.z, 0.13, A.x0, A.x1, v.face, clamp(1 - v.T, 0, 1)); if (v.m === 'aim' && v.k === 'b') this.ring(v.x, v.z, 165, clamp(1 - v.T / 0.9, 0, 1), t); }
+    for (const m of st.mg) if (!m.back) this.ring(m.x1, m.z1, 46, m.t / m.T, t); for (const n of st.nets) if (n.m === 'up') { c.save(); c.setLineDash([16, 13]); c.lineDashOffset = -t * 18; c.globalAlpha = 0.5; c.strokeStyle = '#ffe9b0'; c.lineWidth = 4; c.beginPath(); c.ellipse(n.x, MH.Y(n.z), 195, 74, 0, 0, 7); c.stroke(); c.restore(); }
+    const T = st.tr; if (T && T.in && !st.win) { if (T.m === 'sweep' && T.T > 0.9) band(T.z0, 0.2, A.x0, T.x - 250, -1, 1); if ((T.m === 'slam' || T.m === 'grab') && !T.hit) this.ring(T.hx, T.hz, T.m === 'grab' ? 88 : 118, clamp(1 - T.T / 1.3, 0, 1), t); else this.shade(T.hx, T.hz, 62, T.hh); }
+  },
+  ring(x, z, r, k, t) { const c = ctx, y = MH.Y(z); c.save(); c.fillStyle = `rgba(60,8,20,${0.18 + 0.3 * k})`; c.beginPath(); c.ellipse(x, y, r * (0.4 + 0.6 * k), r * 0.4 * (0.4 + 0.6 * k), 0, 0, 7); c.fill(); c.strokeStyle = k > 0.6 && Math.sin(t * 40) > 0 ? '#fff0c8' : '#ff6a4a'; c.lineWidth = 5; c.beginPath(); c.ellipse(x, y, r, r * 0.4, 0, 0, 7); c.stroke(); c.restore(); },
 
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = 'Fed ' + st.fed + ' / ' + st.target;
-      ctx.font = K.FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffd8a0', 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play || !st.h) return;
-    const pl = plan(st);
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    for (const id of [0, 1]) {
-      const h = st.h[id], j = advice(st, pl, h);
-      const bx = K.panel(id, j.job, 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(id, 'act') + (h.carry ? (servingAt(st, h) ? 'HOLD: SLIDE' : 'TOSS') : 'PICK UP'), j.act, h.charging, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(id, 'up') + 'STEP UP', j.up, !h.ground, z);
-    }
-    // the rowdy meter
-    {
-      const x = W / 2, y = H - 34 * z, w = 200 * z;
-      ctx.fillStyle = 'rgba(16,26,40,0.85)'; rr(x - w / 2 - 10 * z, y - 22 * z, w + 20 * z, 46 * z, 12 * z); ctx.fill();
-      text(st.title + (st.gold ? '  ★ gold horn' : ''), x, y - 10 * z, 12 * z, st.gold ? C.gold : '#ffffff', 'center', 'body');
-      const f = st.rowdy / S.rowdyMax;
-      K.meter(x - w / 2, y + 2 * z, w, 9 * z, f, f > 0.7 ? '#e84a3a' : f > 0.4 ? '#ff8a2a' : '#ffc53d');
-      text('ROWDY', x - w / 2 - 4 * z, y + 7 * z, 10 * z, '#ffb0a0', 'right', 'body');
-      for (let k = 0; k < 4; k++) { ctx.fillStyle = k < st.k ? '#8fe3b0' : k === st.k ? C.gold : 'rgba(255,255,255,0.25)'; circle(x + w / 2 + 8 * z, y - 14 * z + k * 9 * z, 3 * z); ctx.fill(); }
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting || st.brawl > 0) return;
-    const P = K.prompter(st);
-    for (const id of [0, 1]) { const h = st.h[id], j = advice(st, pl, h); P.say(id, j.say, h.x, h.y - 70, j.col, j.pulse); }
-  }
-  // what a person should do now (prompts and chips)
-  function advice(st, pl, h) {
-    const o = st.h[1 - h.id], A = (what) => K.key(h.id, what), out = { job: h.ground === 'floor' && h.x < 300 ? 'kitchen' : 'tables', say: null, col: C.gold, pulse: false, act: false, up: false };
-    const ft = st.fight;
-    if (ft && ft.to === h.id && h.handle === null) { out.say = 'Duck! Hold ' + A('down'); out.pulse = true; return out; }
-    if (h.handle !== null) {
-      const pt = st.platter;
-      if (!pt || pt.state !== 'carry') { out.say = 'Wait for ' + NAMES[o.id] + ' on the other handle'; out.col = '#ffe7a8'; return out; }
-      const under = pt.x >= S.LL[0] + 10 && pt.x <= S.LL[1] - 10;
-      out.say = under ? 'Jump together! ' + A('up') + ' at the same time' : 'Carry it ' + (pt.x > 200 ? '◀' : '▶') + ' under the steps'; out.up = under; out.pulse = under; return out;
-    }
-    if (pl.platter && pl.platter.state === 'floor' && !h.carry) { out.say = 'Grab a handle of the platter! ' + A('act'); out.pulse = true; out.act = true; return out; }
-    if (h.carry) {
-      const l = servingAt(st, h);
-      if (h.carry.k === 'barrel') {
-        const sk = st.skol;
-        if (!sk) { out.say = 'Put it back at the rack'; out.col = '#ffe7a8'; return out; }
-        if (l && l.k === sk.table) { if (sk.state === 'up') { out.say = 'SKOL! Roll it! ' + A('act'); out.pulse = true; out.act = true; } else { out.say = 'Wait for the mugs to go up...'; out.col = '#ffe7a8'; } return out; }
-        out.say = 'Carry it up to table ' + 'ABC'[sk.table]; out.up = true; return out;
-      }
-      if (l) {
-        const b = best(st, h.carry.k, l.side);
-        if (b && b.t === l.k) { out.say = h.charging ? 'Let go when the arrow is under him!' : 'Hold ' + A('act') + ', let go at the right Viking'; out.act = true; return out; }
-        if (b) { out.say = 'Who wants it? Table ' + 'ABC'[b.t]; out.col = '#ffe7a8'; out.up = b.t > l.k; return out; }
-        out.say = 'Nobody wants ' + FOODS[h.carry.k].name + ' right now'; out.col = '#ffe7a8'; return out;
-      }
-      const b = best(st, h.carry.k, 'L');
-      if (o.ground && o.ground !== 'floor' && !o.carry) { out.say = 'Toss it to ' + NAMES[o.id] + '! ' + A('act'); out.act = true; return out; }
-      out.say = b ? 'Up to table ' + 'ABC'[b.t] + ' (jump ' + A('up') + ')' : 'Nobody wants that yet'; out.up = !!b; out.col = b ? C.gold : '#ffe7a8'; return out;
-    }
-    if (pl.wrestle && pl.wrestle.need.length) { /* handled by the general hint below */ }
-    if (atRack(h)) { out.say = pl.pick ? 'Pick up the ' + FOODS[pl.pick.food].name + '! ' + A('act') : 'Wait for the cook...'; out.act = !!pl.pick; out.col = pl.pick ? C.gold : '#ffe7a8'; return out; }
-    if (h.ground === 'floor' && h.x < 300 && o.ground && o.ground !== 'floor') { out.say = 'Food at the rack ◀'; out.col = '#ffe7a8'; return out; }
-    return out;
-  }
+  /* ----- people ----- */
+  vik(st, v, t) {
+    if (v.dl > 0 && v.m === 'in') return; const c = ctx, B = this.beat(), y = MH.Y(Math.min(v.z, 1)) - v.h, s0 = MH.S(v.z) * v.s * 0.98, run = (v.t * 7 + v.i | 0) & 1, sq = (v.sq || 0) * 0.16; let m = 'st', rot = 0, sy = 1 + sq, sx = 1 - sq * 0.7, dx = 0, dy = 0;
+    if (v.k === 'c' || v.k === 'C') return this.cloud(st, v, t); if (v.k === 'r') return this.ramPic(st, v, t); if (v.z >= 0) this.shade(v.x, v.z, 34 * v.s, v.h);
+    if (v.m === 'roam') m = v.gloat ? 's0' : v.go ? 'r' + run : 'st'; else if (v.m === 'in') m = v.over ? 'r0' : 'r' + run; else if (v.m === 'aim') { m = 'am'; dx = Math.sin(t * 70) * 2.4; } else if (v.m === 'dash') { m = 'r' + ((v.t * 15 | 0) & 1); rot = v.face * 0.2; } else if (v.m === 'slam') m = 'r0'; else if (v.m === 'fly') { m = 'dz'; rot = -v.t * 9 * v.face; } else if (v.m === 'dz') m = 'dz'; else if (v.m === 'wind') m = 'th'; else if (v.m === 'march') { const k = (st.t * 4.4 | 0) & 1; m = 'r' + k; dy = -Math.abs(Math.sin(st.t * 13.8)) * 9; }
+    else if (v.m === 'chew') { m = v.more ? 'st' : 'nm'; sy = 1 + Math.sin(t * 22) * 0.05; if (v.more) m = 'nm'; } else if (v.m === 'home') { m = 's' + run; dy = -Math.abs(Math.sin(v.t * 11)) * 10; } else if (v.m === 'party') { const k = (B + v.i * 0.03) % 2; m = v.go ? 's' + run : k < 1 ? 's0' : 's1'; dy = v.go ? -Math.abs(Math.sin(v.t * 11)) * 10 : -(Math.sin(k * Math.PI) ** 2) * (st.cheer > 0 ? 40 : 10); rot = v.go ? 0 : Math.sin(B * Math.PI) * 0.09; } else if (v.m === 'sit') { const k = (B + v.i * 0.02) % 2, u = Math.sin(k * Math.PI) ** 2; m = v.scare > 0 || st.cold > 0.8 && !st.win && hash(v.i, v.x | 0) % 3 === 0 ? 'ow' : k < 1 ? 's0' : 's1'; dy = -u * (st.cheer > 0 ? 34 : 9); rot = Math.sin(B * Math.PI) * 0.05; if (v.scare > 0) v.scare -= 1 / 60; }
+    HALL.put(`v${v.i}-${m}`, v.x + dx, y + dy, { s: s0, sx: sx, sy, rot, flip: v.face < 0 }); if (v.sh && v.m === 'march') NORSE.put('shield' + (v.sh - 1), v.x + v.face * 24, y + dy - 44 * s0, { s: 1.42, rot: Math.sin(st.t * 6.9 + v.i) * 0.08 }); if (v.m === 'dz') for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; mhStar(c, v.x + Math.cos(a) * 26, y - 104 * s0 + Math.sin(a) * 8, 7); }
+    if (v.m === 'sit' || v.m === 'home' || v.m === 'party') { const u = (t * 0.6 + v.i * 0.13) % 1; if (hash(v.i, v.x | 0) % 4 === ((t * 0.6 + v.i * 0.13) | 0) % 4) this.note(v.x + 20 + Math.sin(u * 7) * 8, y - 128 - u * 46, 1 - u, v.i); } else if (v.k === 'b' && !v.ok) { for (let i = 0; i < v.hp; i++) HALL.put('fd0', v.x - (v.hp - 1) * 13 + i * 26, y - 164 * s0, { s: 0.52 }); }
+  },
+  note(x, y, a, i) { const c = ctx; c.save(); c.globalAlpha = Math.min(1, a * 1.6); c.translate(x, y); c.rotate(-0.1); const col = ['#ffe27a', '#ffffff', '#ffc890'][i % 3]; for (const [w, q] of [[6, '#4a1c14'], [2.6, col]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(5, 0); c.lineTo(5, -19); c.quadraticCurveTo(14, -16, 13, -8); c.stroke(); } TAG.E(c, 0, 0, 6.4, 4.8, col, '#4a1c14', 2); c.restore(); },
+  cloud(st, v, t) {
+    const c = ctx, big = v.k === 'C', n = v.hp, R = (big ? 74 + n * 9 : 40 + n * 9) * (1 + (v.pop || 0) * 0.14), y = MH.Y(v.z), X = v.x + Math.sin(t * 31) * 2, Yc = y - R * 0.8; this.shade(v.x, v.z, R * 1.1, 0); const q = (i, r) => { const a = t * (i & 1 ? 2.6 : -2.2) + i * 2.4; return [X + Math.cos(a) * R * r, Yc + Math.sin(a) * R * r * 0.7, a]; };
+    const N = big ? 13 : 8, puff = low => { for (let i = 0; i < N; i++) { const a = i / N * 6.283 + t * 0.9, sn = Math.sin(a); if (sn > 0 !== low) continue; const w = 0.8 + 0.13 * Math.sin(t * 9 + i * 2); HALL.put('puff' + i % 3, X + Math.cos(a) * R * 0.86, Yc + sn * R * 0.56 + 6, { s: w * (big ? 1.25 : 0.86) * (0.8 + R / 380), rot: a }); } };
+    puff(false); HALL.put('puff1', X, Yc, { s: R / 46, rot: t * 0.7 }); for (let i = 0; i < Math.min(big ? 6 : 3, n); i++) { const [x, yy, a] = q(i, big ? 0.62 : 0.5), k = ((t * 3 + i * 0.7) | 0) % 3; HALL.put(`v${v.ks[i]}-${['r0', 'th', 'dz'][k]}`, x, yy + 34, { s: 0.86, rot: Math.sin(a * 1.3) * 0.8, flip: i & 1 }); } puff(true);
+    for (let i = 0; i < (big ? 6 : 3); i++) { const u = (t * 2.3 + i * 0.37) % 1, [x, yy, a] = q(i + 7, 0.5 + u * 0.66); HALL.put(['fist', 'boot', 'helm'][i % 3], x, yy, { s: 1.05, rot: a, a: clamp((1 - u) * 4, 0, 1) }); } if ((t * 5 | 0) % 2) { const [x, yy] = q((t * 5 | 0) % 7, 0.7); mhStar(c, x, yy, big ? 26 : 17); }
+    if (st.fed < 40) for (let i = 0; i < Math.min(n, 8); i++) HALL.put('fd0', v.x - (n - 1) * 13 + i * 26, Yc - R * 0.98 - 16, { s: 0.5 });
+  },
+  ramPic(st, v, t) { const run = v.m === 'rrun', k = ((run ? v.t * 15 : v.t * 6) | 0) & 1, y = MH.Y(v.z), b = run ? -Math.abs(Math.sin(v.t * 40)) * 6 : v.m === 'rwait' ? Math.sin(t * 40) * 1.6 : 0; this.shade(v.x, v.z, 120, 0); for (const [i, d] of [[v.i, -66], [v.i2, 62]]) HALL.put(`v${i}-${run || v.m === 'rin' ? 'r' + (k ^ (d > 0 ? 1 : 0)) : 'am'}`, v.x + d * v.face, y + b, { s: MH.S(v.z), flip: v.face < 0 }); HALL.put('ram', v.x + v.face * 10, y - 42 + b, { s: 1, flip: v.face < 0 }); },
+  cookPic(st, id, t) {
+    const p = st.pl[id], P = G.players[id], y = MH.Y(p.z) - p.h, S = MH.S(p.z), s = MH.HS * S, ride = st.flow === 'ride', inv = p.inv, n = inv.length; if (p.h > -5) this.shade(p.x, p.z, ride ? 44 : 27, p.h); if (p.safe > 0 && p.kd <= 0 && !p.bar && Math.sin(t * 38) > 0.55 && !st.win) return; let o = { s, face: p.face, vx: p.kd > 0 || ride || p.grab ? 0 : p.bar ? 0 : Math.abs(p.vx) + Math.abs(p.vz) * 200 > 40 ? Math.max(120, Math.abs(p.vx)) * p.face : 0, mood: 'happy' }, Yh = y; const rot = p.kd > 0 ? (p.h > 0 ? -p.face * (0.85 - p.kd) * 9 : -p.face * 1.5) : p.sway * 0.5;
+    if (p.act === 'lift' && p.lift > 0.3 || n || p.grab) o.hands = [[-10, -31], [10, -31]]; if (p.thr > 0) { const u = p.thr / 0.22; o.hands = [[-10, -20], [12 + (1 - u) * 8, -30 + (1 - u) * 16]]; o.mood = 'fierce'; } if (p.kd > 0) { o.mood = 'sad'; o.stun = 1; o.air = p.h > 0; } if (p.grab || p.fall) o.mood = 'scared'; if (st.win > 3) { o.mood = 'happy'; o.hands = [[-13, -30 - Math.sin(t * 9) * 4], [13, -30 + Math.sin(t * 9) * 4]]; }
+    const near = st.vk.some(v => !v.ok && Math.abs(v.x - p.x) < 200 && (v.m === 'aim' || v.m === 'dash')); if (near && o.mood === 'happy' && !ride) o.mood = 'fierce'; P.hide = false; const w = p.wob > 0 ? Math.sin(t * 30) * 0.24 : 0;
+    if (p.bar) { const r = Math.sin(p.run / 26) * 0.13; HALL.put('barrel', p.x, y, { s: 0.92 * S, rot: r }); ctx.save(); ctx.beginPath(); ctx.rect(p.x - 90, y - 230, 180, 230 - 74 * S); ctx.clip(); Lens.hero(id, p.x + r * 60, y - 44 * S, Object.assign(o, { hands: [[-15, -24 + Math.sin(t * 14) * 5], [15, -24 - Math.sin(t * 14) * 5]], mood: 'scared', rot: r })); ctx.restore(); if (p.bar < 1.4) for (let i = 0; i < 3; i++) mhStar(ctx, p.x + Math.cos(t * 7 + i * 2) * 40, y - 100, 6); P.hide = true; return; }
+    if (ride) { if (p.on) { const u = clamp(p.on / 0.75, 0, 1); Lens.hero(id, p.x, y, { s, face: 1, sx: p.on < 0.75 ? 1.25 : 1.1, sy: p.on < 0.75 ? 0.86 : 0.96, hands: [[-16, -22], [16, -22]], mood: 'wow', stun: u < 1 }); P.hide = true; return; } HALL.put('tray', p.x, y + 2, { s: 0.94 * S, rot: p.sway * 0.7 + w * 0.4 - clamp(p.vh / 2400, -0.3, 0.3) }); Yh = y - 5; Object.assign(o, { rot: p.sway + w, air: 0, mood: p.h > 60 ? 'wow' : 'happy' }); if (!n && p.thr <= 0) o.hands = [[-15, -17 - Math.sin(t * 8 + id) * 3], [15, -17 + Math.sin(t * 8 + id) * 3]]; }
+    // a pan (Pip) or a ladle (Bo): over the shoulder, or swung
+    const tool = id ? 'ladle' : 'pan', b = p.bonk > 0 ? 1 - p.bonk / 0.3 : -1; if (b >= 0) { const a = -2 + MH.ease(b * 1.5) * 2.7; o.hands = [[-8, -12], [12, -16]]; o.mood = 'fierce'; Lens.hero(id, p.x, Yh, o); ctx.save(); ctx.translate(p.x + p.face * 14, Yh - 32 * S); ctx.scale(p.face, 1); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 12; if (b < 0.7) { ctx.beginPath(); ctx.arc(0, 0, 54, a - 0.9, a); ctx.stroke(); } HALL.put(tool, 0, 0, { rot: a, s: 1.15 * S }); ctx.restore(); }
+    else { if (p.kd <= 0 && !ride) HALL.put(tool, p.x - p.face * 9 * S, Yh - 20 * S, { rot: p.face > 0 ? -2.3 : -0.84, s: 0.82 * S }); if (rot && p.kd > 0) o.rot = rot; else if (!ride) o.rot = p.sway * 0.4; Lens.hero(id, p.x, Yh, o); }
+    P.hide = true; if (n) { let x = p.x + (ride ? p.sway * 40 : 0), Y = Yh - 88 * S; inv.forEach((k, i) => { x += p.sway * (16 + i * 7) + Math.sin(t * 5 + i * 0.8 + id) * (0.8 + i * 0.5) * (Math.abs(p.vx) > 40 ? 2 : 1); HALL.put('fd' + k, x, Y - i * 22 * S, { s: 0.74 * S, rot: p.sway * (1 + i * 0.3) + (i % 2 ? 0.1 : -0.08) }); }); }
+    if (p.ko && p.safe > 0 || p.ko > 1) for (let i = 0; i < 3; i++) this.heart(p.x - 18 + i * 18, y + 16, i < 3 - p.ko);
+  },
+  heart(x, y, on) { TAG.pt(ctx, `M${x} ${y + 7} Q${x - 13} ${y - 3} ${x - 6} ${y - 7} Q${x} ${y - 9} ${x} ${y - 3} Q${x} ${y - 9} ${x + 6} ${y - 7} Q${x + 13} ${y - 3} ${x} ${y + 7}Z`, on ? '#ff5a5a' : 'rgba(30,16,24,0.7)', '#3a0c18', 2.2); },
+  dishPic(st, t) { const D = st.dish, y = MH.Y(D.z), up = (D.on[0] + D.on[1]) * 13 + (D.T > 0 ? Math.sin(t * 60) * 2 : 0), tilt = (D.on[0] - D.on[1]) * 0.07 * (st.pl[0].x < st.pl[1].x ? 1 : -1); this.shade(D.x, D.z, 118, up); if (D.x !== D.x1) for (const d of [-60, 60]) HALL.put(`v${d < 0 ? 0 : 4}-r${(t * 8 | 0) & 1}`, D.x + d, y - 4, { s: 0.98 }); HALL.put(D.k, D.x, y - up - (D.x === D.x1 ? 0 : 60 + Math.abs(Math.sin(t * 9)) * 6), { rot: tilt }); },
+  netPic(st, n, t) { const y0 = MH.Y(n.z) - 26, up = n.m === 'up' ? 292 - (n.T < 0.8 && st.t > 3 ? (1 - MH.ease(n.T / 0.8)) * -160 : 0) : 292 * (1 - Math.min(1, n.T / 0.34) ** 2); HALL.put('net', n.x + Math.sin(t * 1.4 + n.x) * 4, y0 - up, { s: 1.4, rot: Math.sin(t * 1.4 + n.x) * 0.03 }); },
+  obPic(st, o, t) {
+    const y = MH.Y(o.z), s = MH.S(o.z); if (o.k === 'candle') { if (o.hit) { const u = o.hit; if (u < 1) HALL.put('candle', o.x + (o.vx || 500) * u, y - 340 * u + 700 * u * u, { s, rot: u * 9 }); return; } this.shade(o.x, o.z, 26, 0); HALL.put('candle', o.x, y, { s: 0.92 * s }); for (const d of [-37, 0, 37]) { const f = 0.85 + 0.15 * Math.sin(t * 13 + d); TAG.E(ctx, o.x + d * s, y - (d ? 132 : 138) * s, 4.4 * f, 8.6 * f, '#ffe9a0', '#ff9a30', 2.2); } Lumen.lamp(o.x, y - 130 * s, 110, '#ffb050'); }
+    else if (o.k === 'jelly') { const q = o.hit ? Math.exp(-o.hit * 3) * Math.sin(o.hit * 22) * 0.3 : Math.sin(t * 5 + o.x) * 0.04; this.shade(o.x, o.z, 50, 0); HALL.put('jelly', o.x, y, { s: 1.12 * s, sx: 1 + q, sy: 1 - q }); } else if (o.k === 'wedge') { this.shade(o.x, o.z, 110, 0); HALL.put('wedge', o.x, y + 10, { s: 1.02, sy: 1.02 }); }
+    else { const g = o.hit ? Math.min(1, o.hit * 3) : 0; ctx.save(); ctx.globalAlpha = 1 - g; HALL.put('wrest', o.x + Math.sin(t * 9) * 4, MH.Y(0.5) + 26, { s: 0.98, rot: Math.sin(t * 3.1) * 0.06 }); ctx.restore(); }
+  },
 
-  MODES.meadhall = {
-    S, plan, best, chargeFor, stopAt, servingAt, atRack, LEDGES,
-    medals: { bronze: 'Feed the whole mead hall', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }] },
-    medalValues() { return {}; },
-    setup(st, L) {
-      st.stats = { fed: 0, wrong: 0, messes: 0, brawls: 0, tantrums: 0, best: 0, tosses: 0, catches: 0, skols: 0, wrestles: 0, platters: 0, platterLost: 0, ducks: 0, bonks: 0, dog: 0, helps: 0, feastT: [] };
-      st.streak = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.seed = (Math.random() * 4294967296) >>> 0 || 7;
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.h) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.h) drawTop(st); },
-    hud() { const st = G.mst; if (st.h) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Vikings fed', value: String(s.fed) },
-        { label: 'Wrong orders', value: String(s.wrong) },
-        { label: 'Messes', value: String(s.messes) },
-      ];
-      out.push('Brawls: ' + s.brawls + '. Best streak of right orders: ' + s.best + '. SKOL mugs filled: ' + s.skols + '. The hall is full and happy!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
-    },
-  };
+  /* ----- the troll ----- */
+  trollPic(st, t) {
+    const T = st.tr, Y = MH.FY + 62, w = T.m === 'come' && T.x > MH.A[4].tx ? Math.sin(T.t * 6.3) : 0, br = Math.sin(t * 2.2) * 0.012, x = T.x, b = -Math.abs(w) * 12, B = this.beat(), sing = st.win > 4.7, hop = sing ? -Math.sin(B % 1 * Math.PI) * 9 : 0, big = 0.8 + 0.5 * T.belly + (T.sq || 0) * 0.04; ctx.fillStyle = 'rgba(12,8,40,0.4)'; ctx.beginPath(); ctx.ellipse(x, Y + 4, 250, 40, 0, 0, 7); ctx.fill();
+    HALL.limb(x + 150, Y - 320 + b, x + 250, Y - 110 + b, -1); HALL.put('trO', x + 250, Y - 96 + b, { s: 0.9 }); HALL.put('trB', x, Y, { s: 0.95, rot: w * 0.03, sy: 1 + br, sx: 1 - br }); HALL.put('trG', x - 40, Y - 196 + b, { s: 0.95 * big, sy: 1 - br * 2 }); const roar = T.jaw && T.m !== 'open' ? Math.sin(t * 60) * 3 : 0, chew = T.chew > 0 || T.m === 'gulp' && T.T > 1 ? Math.sin(t * 24) * 0.04 : 0; HALL.put('trH' + T.head, x - 80 + roar, Y - 384 + b + hop + Math.sin(t * 2.2) * 4, { s: 0.95, rot: w * 0.04 + (sing ? Math.sin(B * Math.PI) * 0.09 : 0) - (T.jaw ? 0.05 : 0), sy: 1 + chew, sx: 1 - chew });
+    if (T.m === 'come') return; if (!st.win && T.ph < 3) { ctx.save(); ctx.translate(x - 26, Y - 128); ctx.scale(1.9, 1.9); HUD.meter(0, 0, 92, T.full ? 1 : T.food / this.NEED[T.ph], '#ff9a3c'); ctx.restore(); HALL.put('fd0', x - 26, Y - 160, { s: 1 }); } if (T.jaw && st.fed) { const c = ctx, [mx, my] = this.mouth(st); c.save(); c.globalAlpha = 0.5 + 0.4 * Math.sin(t * 9); c.strokeStyle = '#ffe27a'; c.lineWidth = 5; c.setLineDash([18, 12]); c.lineDashOffset = -t * 40; c.beginPath(); c.ellipse(mx - 26, my + 14, 104, 84, 0, 0, 7); c.stroke(); c.restore(); }
+  },
+  handPic(st, t) { const T = st.tr, x = T.hx, y = MH.Y(T.hz) - T.hh, X = T.x, Y = MH.FY + 62; HALL.limb(X - 158, Y - 236, x + 20, y - 26, T.hh > 200 ? -1 : 1); const p = T.got !== undefined && st.pl[T.got]; if (st.win > 2.4) HALL.put('trO', x, y + 4, { s: 1.3, sy: 0.42 }); else HALL.put(p ? 'trF' : T.hk, x, y - 18 + (p ? 26 : 0), { s: 1.02 }); void t; },
 
-  /* ---------- the level ---------- */
-  VIKING.defs.meadhall = {
-    name: 'Mead Hall Feast Brawl', world: 33, kind: 'team', mode: 'meadhall', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Feast',
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> step up <kbd>S</kbd> duck, drop off a table',
-      bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> step up <kbd>↓</kbd> duck, drop off a table',
-      pad: 'stick walks, jump steps up,',
-    },
-    tip: 'Feed the crew! Pick food at the kitchen rack, toss it to your partner, and on a serving step hold the action and let go to slide it to the Viking who wants it.',
-    act: { label: 'serve' },
-    map: K.stubMap(),
-    rooms: [
-      { title: 'First Course', target: 12, tables: 2, foods: ['roast', 'fish', 'bread'], orders: 3, pat: [14, 18], done: 'First course served!',
-        tip: 'One at the rack tossing, one on the steps sliding: hold the action, let go when the arrow is under the hungry Viking.' },
-      { title: 'Second Helpings', target: 16, tables: 3, foods: ['roast', 'fish', 'bread', 'cheese'], orders: 4, pat: [12, 16], skol: [9, 30], done: 'Second helpings done!',
-        tip: 'SKOL! When a table raises its mugs, roll the barrel down it to fill every mug.' },
-      { title: 'The Rowdy Bench', target: 20, tables: 3, foods: ['roast', 'fish', 'bread', 'cheese'], orders: 4, pat: [12, 16], skol: [24], wrestle: [8, 38], fight: true, dog: true, done: 'The rowdy bench is happy!',
-        tip: 'Duck (▼) when a Viking throws a roast! Arm-wrestlers need the same food from both ends at once. The dog eats dropped food.' },
-      { title: 'The Chieftain\'s Feast', target: 24, tables: 3, foods: ['roast', 'fish', 'bread', 'cheese'], orders: 5, pat: [12, 16], skol: [18, 48], wrestle: [24], platter: [6, 38], fight: true, dog: true,
-        tip: 'The chieftain\'s platter needs both of you: one at each handle, then jump together!' },
-    ],
-  };
+  /* ----- close to us ----- */
+  front(st, t, V, on) {
+    const B = this.beat(), y = V.y + V.h, f = (x, k, s, up = 0) => HALL.put('bk' + (((k % 4) + 4) % 4), x, y + 34 - up - Math.sin((B + k * 0.5) % 1 * Math.PI) * 5, { s, rot: Math.sin(B * Math.PI + k) * 0.04 });
+    if (st.flow === 'ride' || st.a === 2) { for (let i = 0; i * 118 + 3660 < MH.END; i++) { const x = i * 118 + 3660; if (!on(x, 80) || MH.gap(x - 40) || MH.gap(x + 40) || st.mt.some(m => m.s && Math.abs(m.x - x) < 74)) continue; HALL.put('bk' + i % 4, x, MH.Y(1) + 78 - Math.sin((B + i * 0.4) % 1 * Math.PI) * 6, { s: 0.86, rot: Math.sin(B * Math.PI + i) * 0.05 }); } for (const m of st.mt) if (m.s && on(m.x, 100)) this.mouthPic(st, m, t, B); }
+    else if (!st.win) for (let i = Math.floor(V.x * 1.14 / 330) - 1; i * 330 < V.x * 1.14 + V.w + 200; i++) { const x = i * 330 + hash(i, 9) % 170 - V.x * 0.14; if (hash(i, 9) % 3 && x > 0) f(x, i, 1.04, -4); }
+    // what flies to a mouth at the table
+    for (const m of st.mt) if (m.on && !m.fed) { const u = m.on / 0.16; HALL.put('fd' + m.k, MH.lerp(m.x0, m.x, u), MH.lerp(m.y0, MH.Y(m.s) - 60, u), { s: 0.8, rot: u * 6 }); }
+  },
+  // someone hungry at the longest table; at the far side we see his face
+  mouthPic(st, m, t, B) {
+    const y = m.s ? MH.Y(1) + 70 : MH.FY + 8, s = m.s ? 1 : 0.96, wave = Math.sin(t * 10 + m.i); if (m.s) HALL.put('bk' + m.i % 4, m.x, y - (m.fed ? Math.abs(Math.sin(B * Math.PI)) * 14 : Math.abs(wave) * 5), { s }); else HALL.put(`v${m.i}-${m.fed ? (m.fed < 0.6 ? 'nm' : 's' + ((B | 0) & 1)) : wave > 0 ? 'r0' : 'th'}`, m.x, y - (m.fed ? Math.abs(Math.sin(B * Math.PI)) * 14 : 0), { s });
+    const Y = y - (m.s ? 96 : 136); if (m.fed) { this.note(m.x + Math.sin(m.fed * 5) * 10, Y - (m.fed * 40) % 40, 1, m.i); return; } const c = ctx, b = 1 + 0.07 * Math.sin(t * 9 + m.x); c.save(); c.translate(m.x, Y - 6); c.scale(b, b); TAG.pt(c, 'M-26 -20 Q-26 -36 -10 -36 L10 -36 Q26 -36 26 -20 L26 -8 Q26 6 10 6 L6 6 L0 17 L-6 6 L-10 6 Q-26 6 -26 -8Z', '#fffaf0', '#3a1810', 3); HALL.put('fd0', 0, -15, { s: 0.62 }); c.restore();
+  },
 
-  /* ---------- sounds ---------- */
-  Sfx.extra.meadhallHop = function () { this.tone(420, 0.06, 'triangle', 0.02, 640); };
-  Sfx.extra.meadhallPick = function () { this.tone(660, 0.05, 'triangle', 0.03, 880); };
-  Sfx.extra.meadhallBarrel = function () { this.tone(140, 0.12, 'triangle', 0.05, 110); };
-  Sfx.extra.meadhallCharge = function () { this.tone(300, 0.3, 'triangle', 0.015, 700); };
-  Sfx.extra.meadhallSlide = function () { this.tone(200, 0.35, 'sawtooth', 0.01, 120); };
-  Sfx.extra.meadhallRoll = function () { for (let i = 0; i < 6; i++) this.tone(90 + (i % 2) * 20, 0.1, 'triangle', 0.04, null, i * 0.12); };
-  Sfx.extra.meadhallToss = function () { this.tone(500, 0.18, 'triangle', 0.025, 900); };
-  Sfx.extra.meadhallCatch = function () { this.tone(780, 0.08, 'triangle', 0.035, 1040); };
-  Sfx.extra.meadhallThud = function () { this.tone(120, 0.1, 'square', 0.03, 70); };
-  Sfx.extra.meadhallYum = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.035, null, i * 0.06)); };
-  Sfx.extra.meadhallGrumble = function () { this.tone(160, 0.3, 'sawtooth', 0.02, 110); };
-  Sfx.extra.meadhallCrash = function () { [900, 1300, 700].forEach((f, i) => this.tone(f, 0.08, 'square', 0.015, f * 0.5, i * 0.04)); };
-  Sfx.extra.meadhallBang = function () { this.tone(90, 0.12, 'square', 0.05, 60); this.tone(90, 0.12, 'square', 0.05, 60, 0.15); };
-  Sfx.extra.meadhallOrder = function () { this.tone(880, 0.05, 'triangle', 0.015); };
-  Sfx.extra.meadhallRack = function () { this.tone(1200, 0.03, 'triangle', 0.01); };
-  Sfx.extra.meadhallSkol = function () { [392, 523, 392, 659].forEach((f, i) => this.tone(f, 0.12, 'square', 0.025, null, i * 0.1)); };
-  Sfx.extra.meadhallBrawl = function () { for (let i = 0; i < 8; i++) this.tone(100 + Math.random() * 300, 0.08, 'square', 0.04, 60, i * 0.08); };
-  Sfx.extra.meadhallWindup = function () { this.tone(300, 0.5, 'triangle', 0.02, 600); };
-  Sfx.extra.meadhallBonk = function () { this.tone(220, 0.12, 'square', 0.05, 90); };
-  Sfx.extra.meadhallWoof = function () { this.tone(330, 0.08, 'square', 0.04, 220); this.tone(330, 0.08, 'square', 0.04, 220, 0.14); };
-  Sfx.extra.meadhallCheer = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.05, null, i * 0.1)); };
-})();
+  hud() {
+    const st = G.mst, A = this.area(st), H = st.pl, T = st.tr; HUD.count(0, () => HALL.put('mug', -1, 5, { s: 0.52 }), st.fed); if (st.flow === 'fight' && !T) HUD.count(1, () => HALL.put('helm', 0, 9, { s: 0.42 }), this.left(st) + (A.waves || []).slice(st.wave).reduce((s, w) => s + [...w[1]].reduce((q, k) => q + MH.COUNT[k], 0), 0)); if (G.mode !== 'play' || st.cut || st.win) return;
+    const say = (id, what, str) => { const p = H[id], n = p.inv.length; HUD.prompt(id, what, str, { at: [p.x, MH.Y(p.z) - p.h - (p.bar ? 118 : 84 + (n ? 14 + n * 24 : 0))] }); }, help = st.tries > 0;
+    if (st.flow === 'walk') { if (st.a && !st.cut) HUD.point(Math.min(Cam.view().x + Cam.view().w - 60, A.x0 + 300), MH.Y(0.5) - 60, { text: 'On to the next!' }); return; }
+    if (st.flow === 'ride') { for (const id of [0, 1]) { const p = H[id], m = st.mt.find(m => !m.on && m.x - p.x > 40 && m.x - p.x < 420), o = st.ob.find(o => o.k === 'wrest' && !o.hit && o.x - p.x > 60 && o.x - p.x < 230), g = MH.GAP.find(g => g[0] - p.x > 0 && g[0] - p.x < 190); if (p.fall || p.fly) continue; if ((o || g) && p.h <= 0) say(id, 'act', 'Hop!'); else if (m && p.inv.length && st.rx < 5600 && (m.s ? p.z < 0.62 : p.z > 0.38) && m.s === id) say(id, m.s ? 'down' : 'up', 'Feed them!'); } return; }
+    if (st.dish && !st.dish.fly && st.dish.x === st.dish.x1) { for (const id of [0, 1]) { if (H[id].bar) continue; if (H[id].act === 'lift') { if (!st.dish.on[id]) say(id, 'act', 'Hold: lift!'); } else HUD.point(st.dish.x + (id ? 60 : -60), MH.Y(st.dish.z) - (st.dish.k === 'cake' ? 200 : 120), { id, text: 'Lift it together!' }); } }
+    for (const id of [0, 1]) { const p = H[id], k = p.act, o = H[1 - id]; if (p.kd > 0 || p.grab || k === 'lift') continue; if (p.bar) { HUD.point(p.x, MH.Y(p.z) - 130, { id: 1 - id, text: 'Pop me out!' }); continue; } if (k === 'free') say(id, 'act', 'Pop!'); else if (k === 'net' && (st.told.nets || 0) < 4) say(id, 'act', 'Hams away!'); else if (k === 'bat' && st.br.some(b => !b.bat && Math.abs(b.x - p.x) < 100) && (st.a === 1 && st.wave < 4 || help)) say(id, 'act', 'Bat it!'); else if (T && T.m === 'hold' && T.got !== id) { if (p.inv.length) say(id, 'act', 'Feed him!'); } else if (k === 'throw' && (st.fed < 6 || help || T && T.jaw && T.ph < 1) && (T ? T.jaw : this.mark(st, p) || this.mark(st, p, -p.face))) say(id, 'act', p.inv.length > 2 ? 'Throw (hold: all)' : 'Throw'); else if (!p.inv.length && (st.fed < 8 || help) && A.heaps) { const h = A.heaps.slice().sort((a, b) => Math.abs(a[0] - p.x) - Math.abs(b[0] - p.x))[0]; if (Math.abs(h[0] - p.x) > 70 || p.z > 0.3) HUD.point(h[0] + (id ? 40 : -40), MH.FY - 110, { id, text: 'Food!' }); } void o; }
+    for (const n of st.nets) if (n.m === 'up' && this.under(st, n) > 2) HUD.point(n.x, MH.FY - 118, { text: 'Hit the post!' });
+  },
+});
+function mhStar(c, x, y, r) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#7a4410'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - 1.57, q = i & 1 ? r * 0.46 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.stroke(); c.fill(); }
+
+VIKING.defs.meadhall = {
+  name: 'Mead Hall Feast Brawl', recordName: 'Mead Hall Feast Brawl 2', world: 33, kind: 'team', mode: 'meadhall', big: true, ownStep: true, noFalls: true, outfit: 'w34feast',
+  scenes: ['w34hall', 'w34cold'],
+  cam: { zoom: MH.Z, min: 0.7, look: 0, pad: [60, 60], y: 0.5, leash: false },
+  act: { label: 'throw', labels: ['throw', 'throw'] },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> walk about', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> walk about', pad: 'stick walks,' },
+  tip: 'They only fight because they are hungry! Take food at the tables and throw it into their mouths. No food in your hands: bonk.',
+  medals: MODES.meadhall.medals, switches: {}, signs: [],
+  map: [...Array(56).fill('.'.repeat(540)), '...12' + '.'.repeat(535), ...Array(12).fill('.'.repeat(540))],
+};

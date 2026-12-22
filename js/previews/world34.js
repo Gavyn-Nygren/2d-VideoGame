@@ -1,69 +1,6 @@
-/* Pip & Bo - Level previews for World 34 Viking Voyage. Helpers are prefixed pw34. Each level's preview sits between
-   its own BEGIN/END lines. */
+/* Pip & Bo - Level previews for World 34 Viking Voyage. Every one is drawn with its own level's pictures (NORSE, FORT, HALL)
+   and sits between its own BEGIN/END lines. */
 'use strict';
-
-// shared: a grey northern sea, a longship, and Viking helmets on Pip and Bo
-const pw34TAU = Math.PI * 2;
-const pw34Sky = (v, o = {}) => {
-  const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H);
-  if (o.night) { g.addColorStop(0, '#081428'); g.addColorStop(1, '#2e4a62'); } else { g.addColorStop(0, '#8aa4b8'); g.addColorStop(1, '#d8e2ea'); }
-  c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-  if (o.night) for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(120,255,180,' + (0.12 + 0.06 * Math.sin(v.t * 1.3 + k)) + ')'; c.beginPath(); c.moveTo(0, 30 + k * 12); for (let x = 0; x <= v.W; x += 20) c.lineTo(x, 24 + k * 12 + Math.sin(x * 0.03 + v.t + k) * 8); c.lineTo(v.W, 60 + k * 12); c.lineTo(0, 60 + k * 12); c.fill(); }
-  // fjord cliffs
-  c.fillStyle = o.night ? '#24344a' : '#5a6a7a';
-  c.beginPath(); c.moveTo(0, o.base || 96); for (let k = 0; k <= 8; k++) c.lineTo(k * 42 - ((o.scroll || 0) * 0.2 % 42), (o.base || 96) - 20 - v.rand(k + Math.floor((o.scroll || 0) * 0.2 / 42)) * 30); c.lineTo(v.W, o.base || 96); c.fill();
-};
-const pw34Sea = (v, y0, scroll, t) => {
-  const c = v.ctx;
-  c.fillStyle = '#2e5a72'; c.fillRect(0, y0, v.W, v.H - y0);
-  for (let k = 0; k < 3; k++) {
-    const y = y0 + 6 + k * 20;
-    c.strokeStyle = 'rgba(232,244,246,' + (0.35 + k * 0.15) + ')'; c.lineWidth = 1.5 + k * 0.5; c.beginPath();
-    for (let x = 0; x <= v.W; x += 8) c.lineTo(x, y + Math.sin((x + scroll * (1 + k * 0.4)) * 0.06 + t * 2 + k) * (2 + k));
-    c.stroke();
-  }
-};
-const pw34Ship = (v, x, y, s, o = {}) => {
-  const c = v.ctx, t = v.t;
-  c.save(); c.translate(x, y); c.scale(s, s); c.rotate(-(o.tilt || 0));
-  // hull
-  c.fillStyle = '#8a5a32'; c.beginPath(); c.moveTo(-60, -10); c.quadraticCurveTo(-50, 12, 0, 12); c.quadraticCurveTo(50, 12, 60, -10); c.closePath(); c.fill();
-  c.fillStyle = '#5a3418'; c.fillRect(-56, -10, 112, 4);
-  c.strokeStyle = '#8a5a32'; c.lineWidth = 4; c.beginPath(); c.moveTo(56, -10); c.quadraticCurveTo(70, -26, 62, -36); c.stroke(); c.beginPath(); c.moveTo(-56, -10); c.quadraticCurveTo(-68, -24, -60, -32); c.stroke();
-  c.fillStyle = '#8a5a32'; v.circle(62, -38, 5); c.fill(); c.fillStyle = '#ffc53d'; v.circle(64, -39, 1.5); c.fill();
-  // shields on the rail
-  const cols = o.cols || ['#c8323a', '#ffc53d', '#3a7ad8', '#5fb84a'];
-  for (let k = 0; k < 6; k++) { c.fillStyle = cols[k % cols.length]; v.circle(-40 + k * 16, -10, 5); c.fill(); c.fillStyle = '#c8ccd6'; v.circle(-40 + k * 16, -10, 1.5); c.fill(); }
-  // mast and sail
-  c.fillStyle = '#5a3418'; c.fillRect(-2, -64, 4, 54);
-  const sail = o.sail === undefined ? 1 : o.sail, sc = o.sailCols || ['#c8323a', '#f2e6c8'];
-  for (let k = 0; k < 5; k++) { c.fillStyle = o.gold ? (k % 2 ? '#ffd86a' : '#e8a82a') : sc[k % 2]; c.beginPath(); c.moveTo(-22 + k * 9, -60); c.lineTo(-13 + k * 9, -60); c.lineTo(-13 + k * 9 + sail * 4, -22); c.lineTo(-22 + k * 9 + sail * 4, -22); c.fill(); }
-  // oars
-  if (o.oars !== null) for (let k = 0; k < 5; k++) { const a = Math.sin((o.oars || t * 2) * pw34TAU + k * 0.3) * 0.4; c.strokeStyle = '#c89a6a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-30 + k * 14, -4); c.lineTo(-30 + k * 14 - 14 + a * 10, 16); c.stroke(); }
-  c.restore();
-};
-const pw34Helmet = (v, id, x, y, s = 0.6) => {
-  const c = v.ctx;
-  c.fillStyle = '#9aa0aa'; c.beginPath(); c.arc(x, y, 10 * s, Math.PI, pw34TAU); c.fill();
-  if (id === 0) { c.fillStyle = '#f2e6c8'; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(x + d * 9 * s, y - 2 * s); c.quadraticCurveTo(x + d * 20 * s, y - 6 * s, x + d * 17 * s, y - 18 * s); c.quadraticCurveTo(x + d * 13 * s, y - 8 * s, x + d * 6 * s, y - 6 * s); c.fill(); } }
-  else { c.fillStyle = '#ffffff'; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(x + d * 8 * s, y - 4 * s); c.quadraticCurveTo(x + d * 18 * s, y - 16 * s, x + d * 20 * s, y - 8 * s); c.quadraticCurveTo(x + d * 14 * s, y - 6 * s, x + d * 8 * s, y); c.fill(); } }
-};
-// Pip or Bo in a Viking helmet (and Pip's orange beard)
-const pw34Viking = (v, id, x, y, o = {}) => {
-  const s = o.s || 0.6;
-  v.hero(id, x, y, o);
-  const top = y - 30 * s * (1 - (o.sq || 0) * 0.3);
-  if (id === 0) { const c = v.ctx; c.fillStyle = '#ff8a2a'; c.beginPath(); c.ellipse(x + (o.face || 1) * 2 * s, y - 13 * s, 7 * s, 4 * s, 0, 0, pw34TAU); c.fill(); }
-  pw34Helmet(v, id, x, top, s);
-};
-const pw34Food = (v, k, x, y, s = 1) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.scale(s, s);
-  if (k === 'roast') { c.fillStyle = '#f2e6c8'; c.fillRect(3, -2, 7, 3); c.fillStyle = '#b5562a'; c.beginPath(); c.ellipse(-2, 0, 7, 5, -0.3, 0, pw34TAU); c.fill(); }
-  else if (k === 'fish') { c.fillStyle = '#7fb4cc'; c.beginPath(); c.ellipse(0, 0, 8, 4, 0, 0, pw34TAU); c.fill(); c.beginPath(); c.moveTo(7, 0); c.lineTo(12, -4); c.lineTo(12, 4); c.fill(); }
-  else if (k === 'barrel') { c.fillStyle = '#8a5a32'; c.beginPath(); c.ellipse(0, 0, 8, 9, 0, 0, pw34TAU); c.fill(); c.strokeStyle = '#8a8e96'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-7, -4); c.lineTo(7, -4); c.moveTo(-7, 4); c.lineTo(7, 4); c.stroke(); }
-  c.restore();
-};
 
 // ----- BEGIN 34-1 Sea Serpent Chase -----
 // Down a wave and off the top of the next; the serpent comes up behind, gets an arrow in the gob, is hopped over - and then
@@ -138,53 +75,43 @@ const pw34Food = (v, k, x, y, s = 1) => {
 // ----- END 34-2 Ice Fortress Raid -----
 
 // ----- BEGIN 34-3 Mead Hall Feast Brawl -----
-// A roaring mead hall. Pip slides a roast down the long table and it stops right at a hungry Viking, who cheers; Bo
-// catches a fish tossed from the kitchen; then a barrel rolls along the top table past raised mugs: SKOL!
+// Food finds three hungry mouths, a barrel bowls over a row of shields, two trays fly over a fire between the tables, and
+// a boar goes into the troll in the dark: the lights come back and everybody sings.
 {
+  const Z = 0.4, FY = 270, DZ = 118;   // 800 x 450 units; the floor's back edge, its depth
+  const vik = (v, i, m, x, y, o = {}) => HALL.put(`v${i}-${m}`, x, y - (o.up || 0), Object.assign({ s: 0.98 }, o)), cook = (v, id, x, y, food, o = {}) => { v.hero(id, x, y, Object.assign({ s: 2.15, face: 1, shadow: false, hands: food.length ? [[-10, -31], [10, -31]] : [[-9, -14], [13, -20]], mood: 'happy' }, o)); food.forEach((k, i) => HALL.put('fd' + k, x + Math.sin(v.t * 6 + i * 0.8 + id) * (1 + i), y - 92 - i * 23, { s: 0.78, rot: i % 2 ? 0.1 : -0.08 })); };
+  const shade = (c, x, y, r) => { c.fillStyle = 'rgba(38,10,20,0.32)'; c.beginPath(); c.ellipse(x, y, r, r * 0.27, 0, 0, 7); c.fill(); }, sing = (v, i, x, y, k = 0, s = 0.9) => vik(v, i, (v.t * 2.3 + k) % 2 < 1 ? 's0' : 's1', x, y, { s, up: Math.abs(Math.sin((v.t * 2.3 + k) * Math.PI)) * 11 });
+  const floor = off => { for (let x = -(off % 640); x < 830; x += 640) HALL.put('floor', x, FY, { sy: 0.66 }); };
   definePreview('Mead Hall Feast Brawl', {
-    blurb: 'Feed the starving crew! Toss food to your partner, slide it down the tables and roll barrels for SKOL!',
-    loop: 6, still: 2.2,
+    blurb: 'Hungry Vikings fight! Throw food into their mouths until the whole hall sings. The last guest is very, very big.',
+    loop: 10.4, still: 1.1,
     draw(v, t) {
-      const c = v.ctx;
-      c.fillStyle = '#3a2416'; c.fillRect(0, 0, v.W, v.H);
-      for (let x = 0; x < v.W; x += 26) { c.fillStyle = (x / 26) % 2 ? '#4a2e1a' : '#43291a'; c.fillRect(x, 0, 26, 160); }
-      c.fillStyle = '#6a4424'; c.fillRect(0, 160, v.W, 20);
-      // fire pit
-      for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#ff8a2a' : '#ffc53d'; c.beginPath(); c.moveTo(150 + k * 8, 160); c.quadraticCurveTo(148 + k * 8, 140 - Math.sin(t * 9 + k) * 4, 154 + k * 8, 134 - Math.sin(t * 9 + k) * 4); c.quadraticCurveTo(158 + k * 8, 146, 156 + k * 8, 160); c.fill(); }
-      // two tables with Vikings
-      const tables = [{ y: 120 }, { y: 70 }];
-      const vik = (x, y, k, up, cheer) => {
-        const b = cheer ? Math.sin(t * 12) * 2 : 0;
-        c.fillStyle = ['#7a3a2a', '#3a5a7a', '#5a6a3a', '#6a4a7a'][k % 4]; v.rr(x - 8, y - 20 + b, 16, 18, 4); c.fill();
-        c.fillStyle = '#f2c8a6'; v.circle(x, y - 25 + b, 6); c.fill();
-        c.fillStyle = ['#e8c070', '#a0522d', '#d8d8d8', '#ff8a2a'][k % 4]; c.beginPath(); c.moveTo(x - 6, y - 24 + b); c.quadraticCurveTo(x, y - 12 + b, x + 6, y - 24 + b); c.fill();
-        c.fillStyle = '#9aa0aa'; c.beginPath(); c.arc(x, y - 28 + b, 6, Math.PI, pw34TAU); c.fill();
-        if (up) { c.fillStyle = up > 1 ? '#ffc53d' : '#c8ccd6'; c.fillRect(x + 6, y - 44, 6, 7); }
-      };
-      // the top table raises mugs from 3.4; the barrel rolls 3.8-5.2 and fills them
-      const roll = v.seg(t, 3.8, 5.2), bx = v.lerp(90, 300, roll);
-      for (let k = 0; k < 4; k++) vik(120 + k * 46, tables[1].y, k + 1, t > 3.4 ? (t > 3.8 && bx > 120 + k * 46 ? 2 : 1) : 0, t > 3.8 && bx > 120 + k * 46);
-      const roastStop = 166, slide = v.ease.out(v.seg(t, 0.6, 1.4)), rx = v.lerp(84, roastStop, slide);
-      for (let k = 0; k < 4; k++) vik(120 + k * 46, tables[0].y, k, 0, k === 1 && t > 1.4 && t < 3.0);
-      for (const tb of tables) { c.fillStyle = '#8a5a32'; c.fillRect(80, tb.y, 220, 6); c.fillStyle = '#5a3418'; c.fillRect(88, tb.y + 6, 4, 10); c.fillRect(288, tb.y + 6, 4, 10); }
-      // the steps on the left
-      for (const tb of tables) { c.fillStyle = '#8a5a32'; c.fillRect(44, tb.y + 14, 36, 4); }
-      // Pip on the low step slides a roast (charging 0.1-0.6)
-      if (t < 1.4) pw34Food(v, 'roast', t < 0.6 ? 70 : rx, tables[0].y - 4, 1);
-      else if (t < 2.6) pw34Food(v, 'roast', roastStop, tables[0].y - 4, 1);
-      if (t > 1.4 && t < 2.6) v.label('YUM!', 166, tables[0].y - 46, 10, '#ffd23a');
-      pw34Viking(v, 0, 62, tables[0].y + 14, { s: 0.45, face: 1, mood: t > 1.4 && t < 2.6 ? 'joy' : 'grit' });
-      if (t < 0.6) { c.fillStyle = '#ffc53d'; c.fillRect(52, tables[0].y - 30, 22 * v.seg(t, 0.05, 0.6), 3); }
-      // a fish tossed from the kitchen to Bo on the upper step (2.0-2.8)
-      const toss = v.seg(t, 2.0, 2.8);
-      c.fillStyle = '#2a180e'; v.rr(4, 110, 30, 40, 4); c.fill(); c.fillStyle = 'rgba(255,176,96,0.5)'; v.rr(7, 113, 24, 34, 3); c.fill();
-      if (toss > 0 && toss < 1) pw34Food(v, 'fish', v.lerp(20, 62, toss), v.lerp(120, 50, toss) - Math.sin(toss * Math.PI) * 26, 1);
-      const caught = t >= 2.8 && t < 3.8;
-      pw34Viking(v, 1, 62, tables[1].y + 14, { s: 0.45, face: 1, mood: caught ? 'joy' : 'grit' });
-      if (caught) { pw34Food(v, 'fish', 62, tables[1].y - 14, 1); v.label('Caught!', 62, tables[1].y - 30, 9, '#d9ffd0'); }
-      // the barrel
-      if (roll > 0 && roll < 1) { c.save(); c.translate(bx, tables[1].y - 8); c.rotate(roll * 18); pw34Food(v, 'barrel', 0, 0, 0.9); c.restore(); }
-      if (t > 4.2 && t < 5.6) v.label('SKOL!', 200, 18, 16, '#ffd23a');
+      HALL.scenes(); const c = v.ctx, seg = v.seg, lerp = v.lerp, k = t < 2.9 ? 0 : t < 5.1 ? 1 : t < 7.5 ? 2 : 3, q3 = t - 7.5, cold = k === 3 ? 1 - seg(q3, 1.35, 1.75) : 0;
+      v.scene(cold > 0.5 ? 'w34cold' : 'w34hall', k === 2 ? (t - 5.1) * 60 : k * 90, { y: k === 2 ? -52 : -46 }); v.game(() => {
+        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
+        if (k === 0) {   // three mouths, one after the other
+          floor(0); for (const [x, h] of [[130, 0], [430, 2], [700, 3]]) { if (x === 430) { sing(v, 3, 330, FY + 2, 0.3); sing(v, 6, 545, FY + 2, 0.7); } HALL.put('tab', x, FY + 12); for (const d of [-74, 74]) HALL.put('sp' + (h + (d > 0 ? 1 : 0)) % 4, x + d, FY - 78, { s: 0.82 }); } HALL.put('rug0', 400, FY + 92, { s: 1.1 });
+          const X = 190, Y = FY + 96, G = [[0.45, 470, FY + 60, 0], [0.95, 610, FY + 112, 1], [1.45, 690, FY + 44, 4]], n = G.filter(g => t > g[0]).length; const all = [...G.map((g, i) => [g[2], () => { const hit = g[0] + 0.32, u = t - hit, x = g[1] - (u < 0 ? seg(t, 0, hit) * 60 : 60); shade(c, x, g[2], 34); if (u < 0) vik(v, g[3], 'r' + ((t * 7 + i | 0) & 1), x, g[2], { flip: true }); else if (u < 0.6) vik(v, g[3], 'nm', x, g[2], { flip: true, sy: 1 + Math.sin(t * 22) * 0.05 }); else sing(v, g[3], x, g[2], i * 0.3, 0.98); }]),
+            [Y, () => { shade(c, X, Y, 28); cook(v, 0, X, Y, [0, 2, 1, 4].slice(0, 4 - n), n && t - G[n - 1][0] < 0.22 ? { hands: [[-10, -20], [19, -26]], mood: 'grit' } : {}); }], [Y - 50, () => { const x = 70 + seg(t, 0.2, 1.2) * 40; shade(c, x, Y - 50, 28); cook(v, 1, x, Y - 50, [7, 6, 3], { vx: t < 1.2 ? 160 : 0 }); }]]; all.sort((a, b) => a[0] - b[0]).forEach(q => q[1]()); for (const [i, g] of G.entries()) { const u = seg(t, g[0], g[0] + 0.32); if (u > 0 && u < 1) HALL.put('fd' + [4, 1, 2][i], lerp(X + 20, g[1] - 50, u), lerp(Y - 90, g[2] - 88, u) - Math.sin(u * 3.14) * 46, { s: 0.95, rot: t * 14 }); }
+          if (t > 1.9) { const u = seg(t, 1.9, 2.8); HALL.put('boar', lerp(-160, 360, u), 210 - Math.sin(u * 3.1) * 120, { rot: u * 0.4 - 0.2 }); }
+        } else if (k === 1) {   // bowling
+          const q = t - 2.9; HALL.put('stairs', 330, FY + 6, { s: 0.94 }); for (const [x, y] of [[70, 2], [130, 6], [100, -84], [600, 4], [664, 2], [632, -82]]) HALL.put('barrel', x, FY + y); floor(120); HALL.put('rug1', 420, FY + 92, { s: 1.1 }); const hit = 0.85, dn = seg(q, 0, hit), go = q - hit, Y = FY + 78, bx = 330 + Math.max(0, go) * 700, by = go < 0 ? lerp(FY - 210, Y, dn) - Math.abs(Math.sin(dn * 9.4)) * 26 * (1 - dn) : Y;
+          for (let i = 0; i < 5; i++) { const x0 = 560 + i * 66 - q * 40, at = (x0 - 330 - 50) / 740, u = go - at; if (u < 0) { shade(c, x0, Y + 20, 32); vik(v, [0, 3, 4, 5, 1][i], 'r' + ((t * 4.4 | 0) & 1), x0, Y + 20, { flip: true, up: Math.abs(Math.sin(t * 13.8)) * 8 }); NORSE.put('shield' + i % 5, x0 - 24, Y - 24, { s: 1.42 }); } else { shade(c, x0 + u * 90, Y + 20, 30); vik(v, [0, 3, 4, 5, 1][i], 'nm', x0 + u * 90, Y + 20, { up: Math.max(0, 420 * u - 900 * u * u), rot: u < 0.46 ? u * 4 - 0.4 : 0 }); NORSE.put('shield' + i % 5, x0 - 24 + u * 240, Y - 24 - 520 * u + 900 * u * u, { s: 1.3, rot: u * 9 }); } }
+          HALL.put('roll', bx, by - 36, { rot: go < 0 ? t * 8 : go * 18, s: 0.9 }); shade(c, 250, Y + 18, 28); const sw = q > hit - 0.12 && q < hit + 0.2; cook(v, 1, 250, Y + 18, [], sw ? { mood: 'grit', hands: [[-8, -12], [16, -18]] } : {}); HALL.put('ladle', 264, Y - 22, { rot: sw ? -1.6 + seg(q, hit - 0.12, hit + 0.06) * 2.4 : -2.3, s: 1.2 }); shade(c, 120, Y - 14, 28); cook(v, 0, 120, Y - 14, q > 1.1 ? [] : [5, 0], q > 1.1 ? { hands: [[-14, -30], [14, -30]], mood: 'joy' } : {});
+        } else if (k === 2) {   // down the longest table
+          const q = t - 5.1, off = q * 520, g0 = 1010 - off, g1 = 1330 - off; for (let i = 0; i < 24; i++) { const x = i * 84 + 20 - off; if (x > -80 && x < 880 && !(x > g0 - 30 && x < g1 + 30)) sing(v, (i * 5) % 8, x, FY + 6, i * 0.21, 0.88); } c.save(); c.beginPath(); c.rect(-10, FY - 20, g0 + 10, 260); c.rect(g1, FY - 20, 900, 260); c.clip(); for (let x = -(off % 480); x < 830; x += 480) HALL.put('ttop', x, FY - 12, { sy: 0.56 }); c.restore();
+          if (g0 < 820 && g1 > 0) { c.fillStyle = TAG.lg(c, 0, FY, 0, 450, '#2a0a14', '#7a2018', '#e8602c'); c.fillRect(g0, FY - 12, g1 - g0, 200); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) HALL.fire(g0 + 44 + i * 76 + (r & 1) * 14, FY + 56 + r * 56, 0.62 + r * 0.2, t + i * 1.7 + r, 0); HALL.put('wedge', g0 - 98, FY + 74); } HALL.put('candle', 560 - off, FY + 30, { s: 0.86 }); HALL.put('jelly', 1640 - off, FY + 60, { s: 1.1 });
+          [[0, 250, FY + 34, [2, 0, 1, 7], 0], [1, 360, FY + 92, [4, 3, 6, 0, 5], 0.1]].forEach(([id, x, y, f, d]) => { const u = seg(q, (g0 + off - x) / 520 - 0.36 + d * 0, (g1 + off - x) / 520 + 0.12), h = Math.sin(u * 3.14) * 120, w = Math.sin(t * 7 + id) * 0.06; if (!h || x < g0) shade(c, x, y, 46); HALL.put('tray', x, y - h, { rot: w - (u > 0 && u < 0.5 ? 0.2 : u > 0.5 && u < 1 ? -0.16 : 0) }); cook(v, id, x, y - h - 6, f, { mood: h > 30 ? 'wow' : 'happy', rot: w }); });
+          for (let i = 0; i < 20; i++) { const x = i * 116 + 60 - off * 1.06; if (x > -80 && x < 880) HALL.put('bk' + i % 4, x, 452 - Math.abs(Math.sin(t * 7 + i)) * 7, { s: 0.92 }); }
+        } else {   // the last guest
+          const q = q3, eat = 0.95, u = seg(q, 0.25, eat), done = q > eat, X = 640, Y = 420; floor(300); HALL.put('tab', 130, FY + 12); HALL.put('sp0', 60, FY - 78, { s: 0.82 }); HALL.put('sp3', 200, FY - 78, { s: 0.82 }); for (let i = 0; i < 4; i++) if (cold > 0.5) vik(v, [0, 6, 3, 1][i], 'ow', 40 + i * 92, FY + 6, { s: 0.88 }); else sing(v, [0, 6, 3, 1][i], 40 + i * 92, FY + 6, i * 0.3, 0.9); if (cold > 0) { c.fillStyle = `rgba(18,40,120,${0.5 * cold})`; c.fillRect(-10, -10, 830, 480); }
+          const joy = q > 1.7, b = joy ? Math.abs(Math.sin(t * 7.2)) * 10 : 0, s = 0.82; HALL.put('trB', X, Y, { s, sy: 1 + Math.sin(t * 2.4) * 0.012 }); HALL.put('trG', X - 36, Y - 170, { s: s * (done ? 1.14 : 0.94) }); HALL.put('trH' + (joy ? 3 : done ? 2 : 1), X - 70, Y - 332 - b, { s, rot: joy ? Math.sin(t * 3.6) * 0.08 : -0.05, sy: done && !joy ? 1 + Math.sin(t * 24) * 0.04 : 1 });
+          const hx = joy ? X - 330 : X - 210, hy = joy ? lerp(410, 250, v.ease.out(seg(q, 1.7, 2.2))) : 392; HALL.limb(X - 136, Y - 206, hx + 20, hy - 20, 1, 0.86); if (joy) { HALL.put('trO', hx, hy + 6, { s: 1.2, sy: 0.42 }); [0, 1].forEach(id => cook(v, id, hx - 32 + id * 62, hy - 4, [], { mood: 'joy', face: id ? -1 : 1, hands: [[-14, -30 - Math.sin(t * 9) * 4], [14, -30 + Math.sin(t * 9) * 4]] })); } else { HALL.put('trF', hx, hy, { s: 0.9 }); [0, 1].forEach(id => { const x = 120 + id * 150; shade(c, x, Y - 10, 28); cook(v, id, x, Y - 10, [], { mood: 'grit', hands: [[-10, -31], [10, -31]] }); }); }
+          if (!done) HALL.put('boar', lerp(200, X - 130, u), lerp(Y - 60, Y - 270, u) - Math.sin(u * 3.14) * 90, { rot: Math.sin(u * 3) * 0.3 }); if (joy) for (let i = 0; i < 6; i++) sing(v, [4, 2, 7, 5, 0, 3][i], 40 + i * 92, 446, i * 0.27, 1);
+        }
+        c.restore();
+      });
+      if (t > 1.1 && t < 1.8) v.label('Yum!', 236, 66, 15, '#ffe27a'); if (t > 4.1 && t < 5) v.label('STRIKE!', 200, 38, 21, '#ffe27a'); if (k === 2 && t > 6.1 && t < 7) v.label('Wheee!', 90, 40, 16, '#ffffff'); if (t > 7.55 && t < 8.3) v.label('HUNGRYYY!', 130, 40, 17, '#ffffff'); if (t > 8.45 && t < 9.1) v.label('GULP!', 120, 46, 20, '#ffe27a'); if (t > 9.3) v.label('SKOL!', 92, 40, 27, '#ffe27a');
     },
   });
 }

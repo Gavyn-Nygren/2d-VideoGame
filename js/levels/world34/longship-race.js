@@ -21,7 +21,7 @@
    st: { t, clock, sea (LR.SEAS), P: [ship, ship], ob, rolls, shots, ... }; MODES.longshiprace.plan(st, id) is what the
    prompts and the computer read. */
 (() => {
-  const K = VIKING, N = NORSE, TAU = Math.PI * 2, B = N.bowl;
+  const N = NORSE, TAU = Math.PI * 2, B = N.bowl;
   const LR = { LY: [700, 776, 860], SC: [0.62, 0.71, 0.82], BOT: 915, X0: 420, cap: 45, CX: 7000, CY: 720, hole: 66, RIM: 432, gapMax: 660, win: 0.15, goldWin: 0.21 };
   const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, u) => a + (b - a) * u, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, NOIN = { left: false, right: false, up: false, down: false, act: false, jump: false };
   const G3 = x => [[x, 'g', 0], [x, 'g', 1], [x, 'g', 2]];
@@ -106,7 +106,7 @@
       o.done[P.id] = true;
       if (hard) {
         const X = P.x + 120 * s, Y = P.y - 16; if (P.horn > 0 || o.k === 'f' && P.v > 360) { o.gone = true; P.v *= 0.96; Sfx.play(o.k === 'f' || o.k === 'b' ? 'lrIce' : 'lrCrash', 1.2); FX.shards(X, Y, 16, o.k === 'f' || o.k === 'b' ? ['#ffffff', '#c8f2fa', '#7fcbe0'] : ['#5a6472', '#a9683a', '#8a96a4'], 420); FX.splash(X, Y, 2, '#ffffff'); FX.word('Smash!', X, Y - 60, '#ffffff', 26); Cam.punch(0.03); continue; }
-        P.v *= 0.36; P.cb = 0; P.u = 0; P.hit = 0.6; st.stat.crashes[P.id]++; hop(st, P, 0.62, 60); Sfx.play('ssCrack'); FX.hit(X, Y, { k: 1, col: '#ffe2b0' }); FX.shards(X, Y, 10, ['#a9683a', '#74401f', '#d99a58']); FX.word(['Crunch!', 'Ouch!', 'Who put that there?'][o.i % 3], P.x, P.y - 120 * s, '#ffffff', 22); fxShake(0.2); if (!K.quiet(P.id)) rumble(P.id, 0.5, 0.6, 200);
+        P.v *= 0.36; P.cb = 0; P.u = 0; P.hit = 0.6; st.stat.crashes[P.id]++; hop(st, P, 0.62, 60); Sfx.play('ssCrack'); FX.hit(X, Y, { k: 1, col: '#ffe2b0' }); FX.shards(X, Y, 10, ['#a9683a', '#74401f', '#d99a58']); FX.word(['Crunch!', 'Ouch!', 'Who put that there?'][o.i % 3], P.x, P.y - 120 * s, '#ffffff', 22); fxShake(0.2); if (!VIKING.quiet(P.id)) rumble(P.id, 0.5, 0.6, 200);
       } else if (P.v > 290) { hop(st, P, o.k === 'W' ? 1.25 : 1.05, o.k === 'W' ? 190 : 160); P.v += 120; Sfx.play(o.k === 'W' ? 'lrWhale' : 'ssFly'); FX.splash(o.x, P.y, 2.4, '#ffffff'); FX.word(['Wheee!', 'Up we go!', 'Hoppla!'][o.i % 3], P.x + 40, P.y - 170, '#ffe27a', 28); o.happy = G.time; } else { P.v *= 0.6; P.cb = 0; hop(st, P, 0.6, 50); Sfx.play('lrShove'); FX.word('Bump!', P.x, P.y - 120 * s, '#ffffff', 22); }
     }
   }
@@ -291,7 +291,7 @@
       if (!S.whirl && (on || st.end)) { const w = 300 * z, x0 = W / 2 - w / 2, y = 86 * z, at = x => x0 + clamp((x - LR.X0) / S.len, 0, 1) * w; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(20,22,28,0.6)'; ctx.lineWidth = 9 * z; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.6 * z; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); ctx.fillStyle = '#fff6dc'; ctx.fillRect(x0 + w - 1, y - 17 * z, 2.4 * z, 17 * z); ctx.fillStyle = '#e8583c'; ctx.beginPath(); ctx.moveTo(x0 + w + 1, y - 17 * z); ctx.lineTo(x0 + w + 14 * z, y - 12 * z); ctx.lineTo(x0 + w + 1, y - 7 * z); ctx.fill(); for (const P of [...st.P].sort((a, b) => a.x - b.x)) { ctx.fillStyle = PCOL[P.id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(at(P.x), y, 6.4 * z); ctx.fill(); ctx.stroke(); } }
       if (!on) return; for (const o of st.ob) if (!S.whirl && !o.gone && o.k !== 'g' && o.x > R && o.x < R + 460) MODES.tornadorun.warn(o.k === 'W' || o.k === 's' ? 'hop' : 'gap', Cam.sy(LR.LY[o.lane] - 26), (o.x - R) / 460);
       for (const P of st.P) {
-        if (K.quiet(P.id) || P.sink) continue; const q = plan(st, P.id), at = shipAt(st, P, -140, N.deck(-140) - 84), say = (w, s) => HUD.prompt(P.id, w, s, { at });
+        if (VIKING.quiet(P.id) || P.sink) continue; const q = plan(st, P.id), at = shipAt(st, P, -140, N.deck(-140) - 84), say = (w, s) => HUD.prompt(P.id, w, s, { at });
         if (q.inc && q.inc.t > 0.05 && !q.whirl && q.inc.lane === P.lane) say(P.lane > 0 ? 'up' : 'down', 'Dodge!'); else if (P.item && (st.round < 4 || G.time - P.itemT > 2.5)) say(['left', 'right'], P.item === 'horn' ? 'Blow it!' : 'Throw!'); else if (q.whirl && P.r < LR.hole + 100) say('up', 'Out!');
         else if (!q.whirl && st.round < 3) { const o = st.ob.find(b => !b.gone && !b.done[P.id] && b.lane === P.lane && 'rbw'.includes(b.k) && b.x > P.x && b.x - P.x < 640); if (o) { const free = l => l >= 0 && l < 3 && !st.ob.some(b => !b.gone && b.lane === l && 'rbw'.includes(b.k) && Math.abs(b.x - o.x) < 200); say(free(P.lane - 1) ? 'up' : 'down', ''); } }
         if (st.round === 1 && st.t < 11 && Math.abs(q.e - 1) < 0.2 && q.ready) say('act', 'Now!');
