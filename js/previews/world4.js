@@ -118,169 +118,75 @@ definePreview('King of the Hill', {
 });
 
 /* ----- 4-2 Snowball Fight ----- */
-// a white snowball with a shade and an outline in the thrower's dark colour (snowBallShape)
-function pw4Snowball(v, x, y, r, edge) {
-  const ctx = v.ctx;
-  v.fillCircle(x + 1.2, y + 1.6, r + 1, 'rgba(40,60,100,0.3)');
-  v.fillCircle(x, y, r, '#d6e4f2');
-  v.fillCircle(x - r * 0.2, y - r * 0.2, r * 0.8, '#ffffff');
-  ctx.strokeStyle = edge; ctx.lineWidth = 1.8; v.circle(x, y, r); ctx.stroke();
+// one of the level's own fields (js/levels/world4/snowball-fight-fields.js and -view.js), k = its size, the spot (cx, cy) of
+// the map in the middle. o: who [Pip, Bo] as { x, y (feet), face, plus anything of the level's player state (hold, ang,
+// thrown, duck, mega, hits, frozen, frozenT, hand ...), hero (options for v.hero) }, balls, mega, plough, seal, gone (bricks)
+const PW4_SNOW = {}, PW4_SNOWS = { green: 1, lake: 2, pass: 3, plough: 4, castle: 5 };
+function pw4Snow(v, name, cx, cy, k, o, over) {
+  const c = v.ctx, X = x => 160 + (x - cx) * k, Y = y => 90 + (y - cy) * k, vw = 320 / k, vh = 180 / k, m = G.mst, gm = G.match, gp = G.players, gl = G.level, lamp = Lumen.lamp, cv = Cam.view, see = Cam.see;
+  v.scene('snow' + PW4_SNOWS[name], cx * k * 0.5 + 40, { y: (560 - cy) * 0.14 - 4 });
+  const inG = fn => v.game(() => { c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); fn(); c.restore(); });
+  try {
+    let st = PW4_SNOW[name]; if (!st) { const def = LEVELS.find(l => l.name === 'Snowball Fight'); G.level = { w: 46, h: 24, def, grid: def.map.map(r => r.split('')) }; st = { pv: true, wind: { dir: 1, k: 1, t: 9, bounce: 0 }, windX: 0, marks: [], chip: {}, look: [0, 0], b: [0, 0] }; snowField(st, name); st.level = G.level; st.lay = st.deep.map(S => S.d.slice()); PW4_SNOW[name] = st; }
+    G.level = st.level; G.mst = st; G.match = { phase: 'live', roundT: 30 }; Lumen.lamp = () => {}; Cam.view = () => ({ x: cx - vw / 2, y: cy - vh / 2, w: vw, h: vh }); Cam.see = (x, y, r) => Math.abs(x - cx) < vw / 2 + r && Math.abs(y - cy) < vh / 2 + r;
+    for (const f of st.forts) st.level.grid[f.ty][f.tx] = (o.gone || []).includes(f.tx * 100 + f.ty) ? '.' : 'P'; st.deep.forEach((S, i) => S.d.set(st.lay[i])); for (const [x, y, r, to] of o.press || []) snowPress(x, y, r, to);
+    st.vt = v.t; st.windX = v.t; st.t = 20; st.mega = o.mega || null; st.look = o.look || [0, 0]; if (st.plough) Object.assign(st.plough, { on: false, warn: 0, x: 0, dir: 1 }, o.plough); if (st.seal) st.seal = Object.assign({ up: 0, t: 9, k: 0 }, o.seal);
+    st.pl = o.who.map(q => Object.assign({ hand: 1, refill: 0, pack: 0, pile: 0, safe: 0, catchT: 0, caughtT: 0, emptyT: 0, hold: -1, autoT: 0, ang: 0, mega: false, duck: false, hits: 0, ls: 0, hats: 0, hitPop: 0, hatPop: 0, frozen: false, frozenT: 0, thrown: 0, thrownMega: false }, q));
+    const ps = G.players = o.who.map((q, id) => Object.assign(makePlayer(id), { id, x: q.x - PW / 2, y: q.y - PH, w: PW, h: PH, face: q.face, alive: true, grounded: true, sx: q.duck ? 1.15 : 1, sy: q.duck ? 0.62 : 1, vx: q.vx || 0 }));
+    inG(() => { blitSprite(snowGroundArt(name), 0, SNOW_GY); snowDrawFans(st, SNOW_LOOK[name]); if (st.seal) snowDrawLake(st); if (st.plough) snowDrawPlough(st); snowDrawForts(st, SNOW_LOOK[name]); snowDrawDeep(st, SNOW_LOOK[name]); if (st.mega) snowDrawMega(st.mega.x, st.mega.y, SNOW.rMega, v.t); });
+    for (const p of ps) { const q = o.who[p.id]; if (q.off || q.frozen || Math.abs(X(q.x) - 160) > 185) continue; snowPose(p, st.pl[p.id], st); v.hero(p.id, X(q.x), Y(q.y), Object.assign({ s: k / 0.9, face: q.face, sq: q.duck ? 0.9 : 0, hands: p.hands, mood: p.mood || 'happy', gaze: p.gaze, tilt: p.tilt }, q.hero)); }
+    inG(() => { for (const p of ps) if (!o.who[p.id].off && !(o.who[p.id].hero && o.who[p.id].hero.pose)) snowDrawPlayer(p, st); snowDrawDeep(st, SNOW_LOOK[name], true); for (const b of o.balls || []) snowDrawBall(b); if (o.top) o.top(); snowDrawAir(st); });
+  } finally { G.mst = m; G.match = gm; G.players = gp; G.level = gl; Lumen.lamp = lamp; Cam.view = cv; Cam.see = see; }
+  if (over) over(X, Y);
 }
-// a round mitten in the player's colour with a white cuff (snowMitten)
-function pw4Mitten(v, x, y, id, r = 3.6) {
-  const ctx = v.ctx;
-  ctx.fillStyle = pw4Col(v, id); ctx.strokeStyle = pw4Dark(v, id); ctx.lineWidth = 1.6;
-  v.circle(x, y, r); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; v.rr(x - r * 0.85, y + r * 0.35, r * 1.7, r * 0.7, r * 0.3); ctx.fill();
+// a snowball on its way from a to b (map places), u 0..1 of the flight, h how high it goes: it brings its own tail
+function pw4Ball(v, id, a, b, u, h, mega) {
+  const at = q => ({ x: v.lerp(a[0], b[0], q), y: v.lerp(a[1], b[1], q) - 4 * h * q * (1 - q) }), p = at(u), trail = []; for (let i = 9; i > 0; i--) if (u - i * 0.022 > 0) trail.push(at(u - i * 0.022));
+  return { x: p.x, y: p.y, vx: b[0] - a[0], r: mega ? SNOW.rMega : 8, k: id, mega: !!mega, age: v.t, spin: 0, trail, spark: false };
 }
-// snow packed on a hero standing at (x, y): lay px up from the feet, a lump on the head when nearly full
-function pw4SnowOn(v, x, y, lay) {
-  if (lay <= 0) return;
-  const ctx = v.ctx;
-  ctx.save(); v.rr(x - 10, y - 24, 20, 24, 7); ctx.clip();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x - 12, y + 2);
-  for (let i = 0; i <= 6; i++) ctx.lineTo(x - 12 + 24 * i / 6, y - lay + Math.sin(i * 2.1 + lay) * 1.5);
-  ctx.lineTo(x + 12, y + 2); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#c4d8ec'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.restore();
-  if (lay >= 18) {
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#c4d8ec'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(x + 2, y - 24, 7, 4, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+// where a snowball bursts (inside the field's drawing), q 0..1
+function pw4Splat(x, y, q, k = 1) {
+  if (q <= 0 || q >= 1) return; ctx.strokeStyle = 'rgba(255,255,255,' + (1 - q) + ')'; ctx.lineWidth = 5 * (1 - q) * k; circle(x, y, (10 + 34 * Math.sqrt(q)) * k); ctx.stroke();
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, r = (14 + 40 * ((i * 7) % 5) / 4) * k * Math.sqrt(q), s = (i % 3 ? 4 : 6.4) * k * (1 - q); ctx.fillStyle = i % 3 ? '#ffffff' : '#c4d8f0'; circle(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8 + 46 * q * q * k, s); ctx.fill(); }
+}
+// 4-2: Bo's snowball flies over ducking Pip, Pip's answer lands; the seal brings Bo the MEGA snowball; Pip gets off the
+// road just before the snowplough; and by night Pip's MEGA goes through the ice wall and makes Bo a snowman
+const PW4_SNOWCUT = [0, 2.75, 4.35, 5.75], PW4_SNOWEND = 8.6;
+function pw4SnowScene(v, i, t) {
+  const E = v.ease, c = v.ctx, pop = (str, x, y, a, size, col, end = 9) => { if (t < a || t > a + end) return; const q = E.back(v.seg(t, a, a + 0.12)); c.save(); c.translate(x, y); c.rotate(-0.07); c.scale(q, q); v.label(str, 0, 0, size, col); c.restore(); };
+  const u = t - PW4_SNOWCUT[i], throwing = (a, b) => u < a ? { hold: v.clamp(u - a + 0.45, -1, 1) > 0 ? u - a + 0.45 : -1, ang: 24 } : u < b ? { thrown: Math.max(0.001, 0.26 - (u - a)), hand: 0 } : { hand: 0, refill: 0.4 };
+  if (i === 0) {
+    const go = 0.42, land = 1.2, go2 = 1.62, hit = 2.3, B = [962, 540], P = [398, 546], b1 = v.seg(u, go, land), b2 = v.seg(u, go2, hit), balls = []; if (u > go && u < land) balls.push(pw4Ball(v, 1, B, [330, 566], b1, 120)); if (u > go2 && u < hit) balls.push(pw4Ball(v, 0, [396, 540], [986, 552], b2, 118));
+    const cx = v.lerp(v.lerp(880, 470, E.inOut(v.seg(u, go + 0.05, land - 0.08))), 895, E.inOut(v.seg(u, go2 + 0.04, hit)));
+    pw4Snow(v, 'green', cx, 512, 0.62, { balls, press: [[330, 570, 16, u > land ? 0 : 20], [384, 570, 12, 3], [988, 570, 13, 3]], look: [u > hit ? 1 : 0, 0], who: [Object.assign({ x: 384, y: 570, face: 1 }, u < land + 0.12 && u > 0.7 ? { duck: true } : u > 1.2 ? throwing(go2, go2 + 0.26) : {}), Object.assign({ x: 988, y: 570, face: -1 }, u < hit ? throwing(go, go + 0.26) : { hits: 2, hand: 0, hitPop: 1 - v.seg(u, hit, hit + 0.3), hero: { mood: 'dizzy' } }, u > 1.1 && u < hit ? { hand: 1 } : {})], top: () => { pw4Splat(330, 564, v.seg(u, land, land + 0.4), 0.8); pw4Splat(984, 548, v.seg(u, hit, hit + 0.42), 1.1); } }, (X, Y) => {
+      pop('DUCK!', X(384), Y(486), 0.78, 15, '#ffffff', 0.62); pop('SPLAT!', X(970), Y(474), hit, 20, '#ffffff');
+    });
+  } else if (i === 1) {
+    const got = 0.92, j = v.seg(u, 0.12, 0.5), j2 = v.seg(u, 0.54, got), x = u < 0.5 ? v.lerp(872, 795, j) : v.lerp(795, 716, j2), y = u < 0.5 ? v.lerp(570, 510, j) - 26 * Math.sin(j * 3.14) : u < got ? v.lerp(510, 546, j2) - 30 * Math.sin(j2 * 3.14) : Math.min(570, 546 + 300 * (u - got)), k = v.seg(u, 0, 0.25);
+    pw4Snow(v, 'lake', 716, 528, 0.84, { mega: u < got ? { x: 690, y: 566 - 33 * E.back(k) + Math.sin(u * 5) * 1.4, t: 1 } : null, seal: { k: u < got ? E.out(k) : 1 - 0.14 * v.seg(u, got, got + 0.2), up: 1, t: u < got ? 1 : u - got }, who: [{ x: 300, y: 570, face: 1, off: true }, { x, y, face: -1, hand: 0, mega: u >= got, refill: 0, pack: 0, hits: 2, hero: { mood: u > got ? 'joy' : 'fierce', pose: '' } }], top: () => { if (u < 0.5) for (let n = 0; n < 9; n++) { const a = -1.57 + (n - 4) * 0.24, w = v.seg(u, 0.02, 0.5); ctx.fillStyle = n & 1 ? '#e8f8ff' : '#8fd4f4'; circle(690 + Math.cos(a) * 78 * w, 566 + Math.sin(a) * 74 * w + 90 * w * w, 4.4 * (1 - w)); ctx.fill(); } } }, (X, Y) => {
+      if (u < got) for (let n = 0; n < 3; n++) v.star(X(690) + Math.cos(u * 3 + n * 2.1) * 22, Y(531) + Math.sin(u * 3 + n * 2.1) * 16, 3, v.c.gold); pop('MEGA!', X(712), Y(446), PW4_SNOWCUT[1] + got, 22, v.c.gold);
+    });
+  } else if (i === 2) {
+    const leap = 0.5, up = 0.95, px = v.lerp(v.lerp(690, 720, v.seg(u, 0, leap)), 762, v.seg(u, leap, up)), q = v.seg(u, leap, up), py = v.lerp(660, 570, q) - 60 * 4 * q * (1 - q) * 0.6, X0 = 430 + 620 * v.seg(u, 0.28, 1.4), on = u > 0.28;
+    pw4Snow(v, 'plough', 690, 574, 0.72, { plough: { on, warn: 1, x: X0, dir: 1 }, who: [{ x: px, y: py, face: 1, safe: 0, hero: { mood: u < up ? 'wow' : 'joy', hands: null } }, { x: 990, y: 570, face: -1, off: true }], top: () => { if (on) for (let n = 0; n < 10; n++) { const w = ((u * 2.6 + n / 10) % 1); ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - w)})`; circle(X0 - 70 - w * 60, 652 - 16 * w - n % 3 * 5, 4 + 9 * w); ctx.fill(); } } }, (X, Y) => {
+      if (u < 0.6 && Math.floor(u * 9) % 2 === 0) v.label('!', X(px), Y(py) - 34, 22, v.c.gold); pop('WHOOSH!', 160, 40, PW4_SNOWCUT[2] + 0.62, 19, '#ffffff');
+    });
+  } else {
+    const go = 0.62, hit = 1.12, win = 1.3, f = v.seg(u, go, hit), gone = u > hit - 0.1 ? [2818, 2817, 2918, 2917] : [], balls = f > 0 && f < 1 ? [pw4Ball(v, 0, [746, 446], [984, 546], f, 16, true)] : [], shake = u > hit && u < hit + 0.25 ? Math.sin(t * 90) * 4 : 0;
+    pw4Snow(v, 'castle', v.lerp(830, 872, E.inOut(v.seg(u, go, win))) + shake, 484, 0.74, { balls, gone, look: [u > hit ? 1 : 0, 0], who: [Object.assign({ x: 728, y: 480, face: 1 }, u < go ? { mega: true, hold: u, ang: -10 } : u < go + 0.26 ? { thrownMega: true, thrown: 0.26 - (u - go), hand: 0 } : { hand: 0, refill: 0.4 }, u > win ? { y: 480 - v.hop(v.phase(u - win, 0.42), 14), hero: { mood: 'joy', pose: 'cheer', hands: null } } : {}), { x: 988, y: 570, face: -1, hits: 3, frozen: u > hit, frozenT: Math.max(0, u - hit), hero: { mood: 'wow' } }], top: () => {
+      if (u > hit - 0.1) { const w = u - hit + 0.1; if (w < 0.8) for (let n = 0; n < 12; n++) { const a = -0.3 - n * 0.2, s = 0.5 + (n % 4) * 0.24; ctx.save(); ctx.translate(870 + n * 5 + Math.cos(a) * 150 * w * s + 90 * w, 545 + Math.sin(a) * 190 * w * s + 420 * w * w); ctx.rotate(w * (6 + n)); ctx.fillStyle = n & 1 ? '#cfe4ff' : '#8fb8f0'; rr(-6, -5, 12, 10, 2); ctx.fill(); ctx.restore(); } pw4Splat(984, 540, v.seg(u, hit, hit + 0.5), 1.8); } } }, (X, Y) => {
+      pop('SNOWMAN!', X(960), Y(424), PW4_SNOWCUT[3] + hit + 0.12, 21, '#ffffff'); if (u > win) v.confetti(X(728), Y(446), v.seg(u, win, win + 1.1));
+    });
   }
 }
-// a player turned snowman (snowDrawSnowman), feet at (x, y): Bo's ears or Pip's sprout poke out, scarf in their colour
-function pw4Snowman(v, id, x, y, f, s, sq = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * sq, s * (2 - sq));
-  ctx.fillStyle = 'rgba(40,60,100,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  const ball = (yy, r) => {
-    v.fillCircle(0, yy, r, '#dbe7f4'); v.fillCircle(-r * 0.15, yy - r * 0.15, r * 0.84, '#ffffff');
-    ctx.strokeStyle = '#97adca'; ctx.lineWidth = 2; v.circle(0, yy, r); ctx.stroke();
-  };
-  if (id === 1) { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#97adca'; ctx.lineWidth = 2; for (const ex of [-8, 8]) { v.circle(ex, -48, 5.5); ctx.fill(); ctx.stroke(); } }
-  ball(-16, 16); ball(-39, 11.5);
-  if (id === 0) { v.line(0, -50, 1, -56, '#3f8f5c', 2); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5, -58, 6, 3, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = pw4Col(v, id); v.rr(-11, -31, 22, 6, 3); ctx.fill();
-  ctx.fillStyle = pw4Dark(v, id); v.rr(-f * 7 - 3, -28, 6, 13, 2.5); ctx.fill();
-  ctx.fillStyle = v.c.ink; v.circle(0, -17, 1.8); ctx.fill(); v.circle(0, -10, 1.8); ctx.fill();
-  for (const ex of [-4, 4]) { v.circle(ex + f * 1.5, -42, 2.1); ctx.fill(); }
-  ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(f * 1.5, -37, 3, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.moveTo(f * 2, -40); ctx.lineTo(f * 14, -37.5); ctx.lineTo(f * 2, -35.5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; v.circle(-7 + f, -36, 2.2); ctx.fill(); v.circle(7 + f, -36, 2.2); ctx.fill();
-  ctx.restore();
-}
-// a snow fort (snowDrawForts): a low wall of bricks from (x, top) down to y with snow-capped battlements, a flag in
-// the owner's colour (id) at its back end (back: -1 left, 1 right); chip 0..1 shows a crack
-function pw4Fort(v, x, top, w, y, chip, id, back) {
-  const ctx = v.ctx, h = y - top;
-  ctx.fillStyle = '#f4f9ff'; ctx.fillRect(x, top, w, h);
-  ctx.fillStyle = 'rgba(120,150,190,0.22)'; ctx.fillRect(x + w - 3, top, 3, h);
-  ctx.fillStyle = '#c3d3e7'; ctx.fillRect(x, top + h / 2, w, 1.6); ctx.fillRect(x + w / 2, top, 1.6, h / 2); ctx.fillRect(x + w / 4, top + h / 2, 1.6, h / 2); ctx.fillRect(x + w * 3 / 4, top + h / 2, 1.6, h / 2);
-  ctx.strokeStyle = '#9fb6d3'; ctx.lineWidth = 1.4; ctx.strokeRect(x + 0.7, top + 0.7, w - 1.4, h - 1.4);
-  if (chip > 0) { ctx.strokeStyle = '#7f97ba'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6, top + 1); ctx.lineTo(x + 10, top + 6); ctx.lineTo(x + 7, top + 10); ctx.stroke(); }
-  for (const bx of [x, x + w / 2 - 3, x + w - 6]) { // battlements
-    ctx.fillStyle = '#f4f9ff'; ctx.fillRect(bx, top - 5, 6, 6); ctx.strokeStyle = '#9fb6d3'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, top - 4.5, 5, 5);
-    ctx.fillStyle = '#ffffff'; v.rr(bx - 1, top - 7, 8, 3.5, 1.7); ctx.fill();
-  }
-  const px = back > 0 ? x + w - 3 : x + 3, d = -back; // the flag
-  ctx.strokeStyle = '#6b4a35'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(px, top - 6); ctx.lineTo(px, top - 26); ctx.stroke();
-  ctx.fillStyle = pw4Col(v, id); ctx.beginPath(); ctx.moveTo(px, top - 26); ctx.lineTo(px + d * 13, top - 22); ctx.lineTo(px, top - 18); ctx.closePath(); ctx.fill();
-}
-// a snowy pine (snowDrawDecor), feet at (x, y)
-function pw4Pine(v, x, y, s) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#6b4a35'; ctx.fillRect(x - 3 * s, y - 12 * s, 6 * s, 12 * s);
-  for (let i = 0; i < 3; i++) {
-    const ty = y - 10 * s - i * 15 * s, hw = (22 - i * 5) * s;
-    ctx.fillStyle = '#2f7a68'; ctx.beginPath(); ctx.moveTo(x - hw, ty); ctx.lineTo(x, ty - 24 * s); ctx.lineTo(x + hw, ty); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f8fcff'; ctx.beginPath(); ctx.moveTo(x - hw * 0.55, ty - 10 * s); ctx.lineTo(x, ty - 24 * s); ctx.lineTo(x + hw * 0.55, ty - 10 * s);
-    ctx.quadraticCurveTo(x, ty - 6 * s, x - hw * 0.55, ty - 10 * s); ctx.fill();
-  }
-}
-
-// 4-2: Bo throws and Pip ducks, then Pip lands four hits and Bo turns into a (smiling) snowman
 definePreview('Snowball Fight', {
-  blurb: 'Aim your snowballs, catch theirs, hide behind your fort! Four hits turn your rival into a snowman.',
-  loop: 7.5, still: 6.6,
+  blurb: 'Aim, duck, catch and throw across five snowy places! Four hits turn your rival into a snowman.',
+  loop: PW4_SNOWEND, still: 7.3,
   draw(v, t) {
-    pw4Theme(v, 'snow');
-    const ctx = v.ctx, gy = 150, k = t / 7.5, pipX = 60, boX = 260;
-    v.sky(); v.sun(); v.clouds(t); v.hills(gy - 30);
-    pw4Pine(v, 20, gy, 0.8); pw4Pine(v, 302, gy, 0.8);
-    v.ground(gy);
-    // the snowy mound in the middle
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(160, gy, 34, 12, 0, Math.PI, 0); ctx.fill();
-    ctx.strokeStyle = '#c4d8ec'; ctx.lineWidth = 1.5; ctx.stroke();
-    const reset = k >= 0.96, alpha = k < 0.92 ? 1 : reset ? v.seg(k, 0.96, 1) : 1 - v.seg(k, 0.92, 0.96);
-    // throws: [who, wind-up start, release, landing, target x, target y, arc height, hits Bo?]
-    const throws = [
-      [1, 0.04, 0.08, 0.2, 10, gy - 2, 28, false],        // Bo's throw comes in at head height and flies over ducking Pip
-      [0, 0.21, 0.25, 0.34, boX, gy - 13, 40, true],       // Pip: hit 1
-      [1, 0.35, 0.39, 0.48, 100, gy - 12, 30, false],      // Bo: thud into Pip's fort
-      [0, 0.47, 0.51, 0.6, boX, gy - 13, 40, true],        // hit 2
-      [0, 0.6, 0.63, 0.71, boX, gy - 13, 38, true],        // hit 3
-      [0, 0.71, 0.74, 0.82, boX, gy - 13, 38, true],       // hit 4: snowman!
-    ];
-    let hits = 0, chip = 0;
-    const hand = [{ s: 'hold', u: 0 }, { s: 'hold', u: 0 }];
-    for (const [id, a, r, e, , , , hit] of throws) {
-      if (k >= a && k < r) hand[id] = { s: 'wind', u: v.seg(k, a, r) };
-      else if (k >= r && k < r + 0.04) hand[id] = { s: 'throw', u: v.seg(k, r, r + 0.04) };
-      if (k >= e) { if (hit) hits++; else if (id === 1 && a > 0.3) chip = 1; }
-    }
-    if (reset) { hits = 0; chip = 0; }
-    const frozen = hits >= 4, popK = v.seg(k, 0.82, 0.86);
-    pw4Fort(v, 84, gy - 13, 34, gy, chip, 0, -1);
-    pw4Fort(v, 202, gy - 13, 34, gy, 0, 1, 1);
-    // Pip: ducks under Bo's first throw, cheers at the end
-    const duck = v.ease.inOut(Math.min(v.seg(k, 0.09, 0.12), 1 - v.seg(k, 0.19, 0.22)));
-    const pipWin = k > 0.84 && !reset;
-    const pipY = gy + (pipWin ? v.hop(v.phase(t, 0.5), 9) : 0);
-    const pipMood = pipWin ? 'joy' : duck > 0.3 ? 'wow' : hand[0].s !== 'hold' ? 'grit' : 'happy';
-    const heroes = [[0, pipX, pipY, 1, duck, pipMood], [1, boX, gy, -1, 0, hits >= 3 ? 'wow' : hand[1].s !== 'hold' ? 'grit' : 'happy']];
-    for (const [id, x, y, f, dk, mood] of heroes) {
-      ctx.save(); ctx.globalAlpha *= alpha;
-      if (id === 1 && frozen) { pw4Snowman(v, 1, x, y, f, 0.8, 1.3 - 0.3 * v.ease.out(popK)); ctx.restore(); continue; }
-      v.hero(id, x, y, { face: f, mood, sq: dk * 0.9 });
-      if (id === 1) pw4SnowOn(v, x, y, [0, 6, 11, 18][hits]);
-      const hd = hand[id], top = y - 24 * (1 - dk * 0.27);
-      pw4Mitten(v, x - f * 11, y - 10, id);
-      let hx = x + f * 11, hy = y - 10, ball = true;
-      if (dk > 0) { hx = x + f * 9; hy = y - 4; }
-      if (hd.s === 'wind') { hx = x - f * (11 + 3 * hd.u); hy = top + 2 - 6 * hd.u; }
-      if (hd.s === 'throw') { hx = x + f * (12 + 4 * hd.u); hy = top + 2; ball = false; }
-      pw4Mitten(v, hx, hy, id);
-      if (ball && !(id === 0 && pipWin) && dk === 0) pw4Snowball(v, hx + f * 1.5, hy - 6.5, 3.6, pw4Dark(v, id));
-      ctx.restore();
-    }
-    // the snowballs in the air, and a puff where they land
-    for (const [id, a, r, e, tx, ty, h, hit] of throws) {
-      const f = id ? -1 : 1, x0 = (id ? boX : pipX) + f * 12, y0 = gy - 30;
-      if (k >= r && k < e) { const s = v.seg(k, r, e); pw4Snowball(v, v.lerp(x0, tx, s), v.lerp(y0, ty, s) + v.hop(s, h), 5, pw4Dark(v, id)); }
-      v.puff(tx - f * 4, ty + 4, v.seg(k, e, e + 0.06), '#ffffff');
-      if (hit && e < 0.8 && k > e && k < e + 0.07) v.label('SPLAT!', tx, ty - 32 - v.seg(k, e, e + 0.07) * 8, 13, '#fff');
-    }
-    if (k > 0.1 && k < 0.22) v.label('DUCK!', pipX + 2, gy - 44, 14, '#fff');
-    // the hit counters: four snowballs each, filled as hits land on that player
-    const hitAt = throws.filter(q => q[7]).map(q => q[3]);
-    for (const id of [0, 1]) {
-      const n = id ? hits : 0, x0 = id ? v.W - 18 : 18;
-      ctx.fillStyle = 'rgba(28,26,54,0.55)'; v.rr(id ? x0 - 72 : x0 - 2, 7, 74, 18, 9); ctx.fill();
-      v.fillCircle(x0, 16, 9, pw4Col(v, id)); ctx.strokeStyle = pw4Dark(v, id); ctx.lineWidth = 2; v.circle(x0, 16, 9); ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const cx = x0 + (id ? -1 : 1) * (20 + i * 13);
-        if (i < n) { const pop = i === n - 1 ? 1 + 0.5 * Math.sin(Math.PI * v.seg(k, hitAt[i], hitAt[i] + 0.04)) : 1; pw4Snowball(v, cx, 16, 5 * pop, '#97adca'); }
-        else { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.6; v.circle(cx, 16, 4.5); ctx.stroke(); }
-      }
-    }
-    if (frozen && !reset) {
-      const s = v.ease.back(v.seg(k, 0.82, 0.86));
-      ctx.save(); ctx.globalAlpha *= alpha;
-      ctx.save(); ctx.translate(boX - 10, 56); ctx.scale(s, s); v.label('SNOWMAN!', 0, 0, 17, '#fff'); ctx.restore();
-      v.confetti(pipX, gy - 30, v.seg(k, 0.84, 1));
-      v.star(pipX, pipY - 44, 8 * v.ease.back(v.seg(k, 0.84, 0.88)));
-      ctx.restore();
-    }
+    let i = 3; while (t < PW4_SNOWCUT[i]) i--; const k = v.seg(t, PW4_SNOWCUT[i], PW4_SNOWCUT[i] + 0.24), c = v.ctx;
+    // the next place opens like a hole in the snow
+    if (k < 1 && (i || t > 0)) { pw4SnowScene(v, i ? i - 1 : 3, i ? PW4_SNOWCUT[i] - 0.001 : PW4_SNOWEND - 0.001); const blob = r => { c.beginPath(); for (let n = 0; n <= 120; n++) { const a = n * 0.05236, q = r * (1 + 0.05 * Math.abs(Math.sin(a * 6.5 + 0.4)) + 0.03 * Math.sin(a * 5)); c.lineTo(160 + Math.cos(a) * q, 90 + Math.sin(a) * q); } c.closePath(); }; c.fillStyle = '#ffffff'; blob(20 + 215 * k); c.fill(); c.save(); blob(2 + 205 * k); c.clip(); pw4SnowScene(v, i, t); c.restore(); }
+    else pw4SnowScene(v, i, t);
   },
 });
 
