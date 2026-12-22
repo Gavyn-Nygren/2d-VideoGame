@@ -12,6 +12,8 @@
        rocks: [[[x, y], ...], ...]      closed lumps, any direction
        wob: 7,                          how uneven the edge is, px             step: 16  px between edge points
        zoom: 1.2                        how sharp to paint it (default: the level's cam.zoom). Set it when a level changes its zoom as it goes
+       dark: 0.93                       how dark it is deep inside, 0..1
+       under(c, X, Y, S)                paint what lies deep in the rock (layers, bones, an old mine) for the piece at X, Y, S px wide
        pal(x, y)                        its colours there: { col, deep, stone, rim, top, top2, cover: 9 } (top: '' = bare)
        grow: [{ every: 60, up: 0.5, from: 0, to: 9e9, y0, y1, box: 60, paint(c, s, R), s: [20, 40] }]
                                         things growing on it, one about every `every` px of edge that faces up by at least
@@ -112,9 +114,10 @@ const CragLand = {
       if (h < 0.2) { c.strokeStyle = rgbaOf(p.deep, 0.55); c.lineWidth = 1.1; c.beginPath(); c.moveTo(x - s * 0.4, y - s * 0.3); c.lineTo(x + s * 0.05, y); c.lineTo(x + s * 0.1, y + s * 0.4); c.stroke(); }
     }
     // the dark inside: everything but a band along the edge
-    const d = 5, m = Math.ceil((S + 80) / d), T0 = Crag.tmp(0, m, m), e = T0.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, -(X - 40) / d, -(Y - 40) / d); g = e.createLinearGradient(X, 0, X + S, 0); g.addColorStop(0, rgbaOf(a.deep, 0.93)); g.addColorStop(1, rgbaOf(b.deep, 0.93)); e.fillStyle = g; e.fillRect(X - 40, Y - 40, S + 80, S + 80); e.globalCompositeOperation = 'destination-out'; e.lineCap = 'round'; e.lineJoin = 'round';
+    const d = 5, m = Math.ceil((S + 80) / d), T0 = Crag.tmp(0, m, m), e = T0.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, -(X - 40) / d, -(Y - 40) / d); g = e.createLinearGradient(X, 0, X + S, 0); const dk = this.o.dark === undefined ? 0.93 : this.o.dark; g.addColorStop(0, rgbaOf(a.deep, dk)); g.addColorStop(1, rgbaOf(b.deep, dk)); e.fillStyle = g; e.fillRect(X - 40, Y - 40, S + 80, S + 80); e.globalCompositeOperation = 'destination-out'; e.lineCap = 'round'; e.lineJoin = 'round';
     if (any) for (const [w, al] of [[250, 0.2], [205, 0.22], [160, 0.26], [120, 0.32], [84, 0.4], [50, 0.5], [24, 0.5]]) { e.strokeStyle = `rgba(0,0,0,${al})`; e.lineWidth = w; for (const l of lines) { e.beginPath(); let px, py; for (const s of l) { if (s.x0 !== px || s.y0 !== py) e.moveTo(s.x0, s.y0); e.lineTo(s.x1, s.y1); px = s.x1; py = s.y1; } e.stroke(); } }
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(T0, X - 40, Y - 40, m * d, m * d);
+    if (this.o.under) { c.save(); this.o.under(c, X, Y, S); c.restore(); }
     // the rim: lit where it faces the light, dark underneath
     for (const l of lines) for (const s of l) { const lit = s.nx * 0.34 - s.ny * 0.94, x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2, p = this.pal(x, y); if (lit > 0) for (const [w, al] of [[15, 0.1], [8, 0.2], [3.4, 0.5]]) { c.strokeStyle = rgbaOf(p.rim, al * lit); c.lineWidth = w; c.beginPath(); c.moveTo(s.x0, s.y0); c.lineTo(s.x1, s.y1); c.stroke(); } else for (const [w, al] of [[18, 0.22], [8, 0.3]]) { c.strokeStyle = rgbaOf(p.deep, -al * lit + 0.05); c.lineWidth = w; c.beginPath(); c.moveTo(s.x0, s.y0); c.lineTo(s.x1, s.y1); c.stroke(); } }
     c.restore();
