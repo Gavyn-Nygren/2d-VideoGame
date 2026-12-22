@@ -5,7 +5,7 @@
      FUNNEL.draw(x, y, h, t, o)     a funnel standing on (x, y), h px tall. o: foot, top (widths in px), lean (px the top is
                                     ahead of the foot), snake (px it wriggles), pal ('pip' 'bo' 'water' 'fire' 'storm' 'night'),
                                     spin (turns per second), a (alpha), veil (0..1 the thin outer skin), mouth (true: you look
-                                    down into the open top), sag
+                                    down into the open top), fine (true: thinner slices, for a giant one)
      FUNNEL.at(v, x, y, h, t, o)    { x, y, r } of the tube at height v (0 the ground .. 1 the top), to hang things round it
      FUNNEL.skirt(x, y, r, t, o)    the dust boiling round its foot: o.col, o.front (true: the near half), o.n, o.k
      FUNNEL.bits(x, y, h, t, o)     small stuff going round: o.n, o.cols, o.front, o.seed
@@ -53,7 +53,7 @@ const FUNNEL = {
     const w = Math.ceil(half * 2 * q), hh = Math.ceil((h + 4) * q), cv = this._cv || (this._cv = document.createElement('canvas'));
     if (cv.width < w || cv.height < hh) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, hh); }
     const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, hh); c.imageSmoothingEnabled = true;
-    const n = clamp(Math.round(hh / 7), 18, 54), spin = o.spin || 1.2, layer = (k, alpha, sp, off) => {
+    const n = clamp(Math.round(hh / 7), 18, o.fine ? 150 : 54), spin = o.spin || 1.2, layer = (k, alpha, sp, off) => {
       c.globalAlpha = alpha; let y0 = hh;
       for (let i = 0; i < n; i++) {
         const y1 = Math.round(hh * (1 - (i + 1) / n)), v = (i + 0.5) / n, p = this.at(v, 0, 0, h, t, o), r = p.r * k * q, f = ((Math.floor((t * sp + off) * N) % N) + N) % N;

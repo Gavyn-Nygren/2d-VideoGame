@@ -91,50 +91,50 @@ const pw33Cow = (v, x, y, s, rot) => {
 };
 
 // ----- BEGIN 33-1 Tornado Alley Run -----
-// The van races down a country road with a tornado chasing behind. Bo drives, swerving into the other lane past a
-// wreck; Pip rides on the roof and bats a flying hay bale away with a big swing, then the van pulls ahead.
+// The storm bus with the tornado right behind it: over the broken bridge, a car batted away, a cow caught in passing.
+// Then the turbo is not enough: up they go, and out over the clouds.
 {
+  const Z = 0.42, land = x => 356 + Math.sin(x / 210) * 9;   // (in the game's own pixels, like all of this)
   definePreview('Tornado Alley Run', {
-    blurb: 'Outrun the tornado! One drives the van, the other swats the flying junk away from the roof.',
-    loop: 6, still: 3.1,
+    blurb: 'Drive the storm bus, bat the wreckage away and rescue everyone who falls from the sky, with a tornado on your bumper.',
+    loop: 7, still: 1.5,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw33Sky(v, t, { mood: 'storm', flash: 6, boltX: 60 });
-      // far fields and the road
-      c.fillStyle = '#5e7448'; c.fillRect(0, 112, v.W, 70);
-      c.fillStyle = '#7a9256'; c.fillRect(0, 118, v.W, 64);
-      for (let k = 0; k < 6; k++) { const x = ((k * 70 - t * 30) % 420 + 420) % 420 - 50; c.fillStyle = '#8a3a2a'; c.fillRect(x, 102, 20, 12); c.beginPath(); c.moveTo(x - 3, 102); c.lineTo(x + 10, 94); c.lineTo(x + 23, 102); c.fill(); }
-      c.fillStyle = '#4a4a52'; c.fillRect(0, 128, v.W, 46);
-      // (art pass) the road: gravel shoulder lines, worn wheel tracks, tar-sealed cracks and patches that scroll with it
-      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(0, 136, v.W, 6); c.fillRect(0, 160, v.W, 6);
-      c.fillStyle = '#e8e8e0'; c.fillRect(0, 130, v.W, 1.5); c.fillRect(0, 171, v.W, 1.5);
-      c.fillStyle = '#8a8a7a'; c.fillRect(0, 126, v.W, 2.5);
-      for (let k = 0; k < 6; k++) {
-        const x = ((k * 76 - t * 260) % 456 + 456) % 456 - 60, y = 134 + v.rand(k + 30) * 34;
-        c.fillStyle = 'rgba(30,30,36,0.5)'; c.fillRect(x, y, 26 + v.rand(k + 31) * 20, 7);
-        c.strokeStyle = 'rgba(20,20,24,0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 40, y - 4); c.lineTo(x + 46, y + 2); c.lineTo(x + 44, y + 8); c.lineTo(x + 52, y + 12); c.stroke();
-      }
-      c.fillStyle = 'rgba(200,200,190,0.35)'; for (let k = 0; k < 40; k++) c.fillRect(((k * 23 - t * 260) % 920 + 920) % 920 / 2.3, 130 + v.rand(k + 80) * 42, 1.2, 1.2);
-      c.fillStyle = '#f2e2a0'; for (let k = 0; k < 9; k++) { const x = ((k * 44 - t * 260) % 396 + 396) % 396 - 40; c.fillRect(x, 150, 22, 2.5); }
-      // the tornado behind, on the left
-      pw33Funnel(v, 26, 160, 150, 120, t, { foot: 14, lean: 20 });
-      // a wreck in the near lane: the van swerves up a lane around it (1.0-2.4)
-      const wx = v.lerp(380, -60, v.seg(t, 0.8, 2.8));
-      c.fillStyle = '#6a6a74'; v.rr(wx - 16, 154, 32, 14, 3); c.fill(); c.fillStyle = '#ff8a3a'; v.circle(wx, 150, 4); c.fill();
-      const lane = e.inOut(v.seg(t, 0.9, 1.3)) - e.inOut(v.seg(t, 2.4, 2.8)), vy = v.lerp(170, 146, lane), vx = 170 + Math.sin(t * 3) * 4 + e.out(v.seg(t, 4.5, 6)) * 20;
-      pw33Van(v, vx, vy, 0.95, t, { dents: 1 });
-      // Pip on the roof: a hay bale flies in from the tornado (2.6-3.3) and gets batted away (3.3-4.4)
-      const swing = v.seg(t, 3.1, 3.35), roofY = vy - 36;
-      const hit = t >= 3.3, hu = v.seg(t, 2.4, 3.3), bu = v.seg(t, 3.3, 4.4);
-      const hx = hit ? v.lerp(vx + 14, 340, bu) : v.lerp(30, vx + 14, hu), hy = hit ? roofY - 18 - bu * 50 : v.lerp(60, roofY - 18, hu) - Math.sin(hu * Math.PI) * 30;
-      if (t > 2.4 && t < 4.4) pw33Hay(v, hx, hy, 1, t * 6);
-      pw33Chaser(v, 0, vx - 4, roofY, { s: 0.6, face: -1, mood: t > 2.6 && t < 3.4 ? 'grit' : hit && t < 4.6 ? 'joy' : 'happy' });
-      const a = -2.4 + v.ease.back(swing) * 2.8;
-      v.line(vx - 8, roofY - 10, vx - 8 + Math.cos(a) * -16, roofY - 10 + Math.sin(a) * 16, '#8a5a2a', 3);
-      if (t > 3.3 && t < 3.9) v.label('WHACK!', vx - 10, roofY - 34, 13, v.c.gold);
-      // Bo at the wheel (in the window)
-      v.hero(1, vx + 26, vy - 13, { s: 0.38, face: 1, mood: lane > 0.1 && lane < 0.9 ? 'wow' : 'happy', shadow: false });
-      pw33Rain(v, t, 40, 6);
+      const c = v.ctx, up = t > 4.7; ALLEY.scenes(); v.scene(up ? 'w33above' : 'w33farm', t * (up ? 20 : 60), { y: up ? 0 : -8 });
+      v.game(() => {
+        c.save(); c.scale(Z, Z); const bat = (at, len = 0.3) => { const u = v.seg(t, at, at + len); return u > 0 && u < 1 ? -2.5 + (1 - (1 - u) ** 3) * 4.5 : null; };
+        const bus = (x, y, rot, o = {}) => { c.save(); c.translate(x, y); c.rotate(rot); ALLEY.bus(0, 0, { t, spin: t * 14, wind: 16, up: o.up || 0, drop: o.air ? 5 : 0, turbo: o.turbo || 0, ready: true, saved: ['pig', 'hen', 'sheep', 'dog'].concat(t > 3.15 ? ['cow'] : []), hero: v.hero, pip: { s: 1.42, mood: up ? 'joy' : o.air ? 'wow' : 'fierce', hands: [[12, -14], [14, -19]], vx: 0, air: false, shadow: false } });
+          const A = o.sw == null ? -0.5 : o.sw, on = o.sw != null; v.hero(1, -34, -111 + (o.up || 0) - (o.bo || 0), { s: 1.42, face: 1, vx: 0, air: !!o.bo, shadow: false, mood: up ? 'joy' : on ? 'fierce' : 'happy', pose: up ? 'cheer' : '', hands: up ? null : on ? [[Math.sin(A) * 9, -14 - Math.cos(A) * 6], [Math.sin(A) * 13, -15 - Math.cos(A) * 9]] : [[8, -10], [11, -14]] });
+          if (!up) { c.save(); c.translate(-34 + (on ? Math.sin(A) * 12 : 13), -130 + (o.up || 0) - (o.bo || 0)); c.rotate(A); ALLEY.put('bat', 0, 0, { s: 1.24 }); c.restore(); } c.restore(); };
+        if (!up) {
+          const X = t * 420, sx = 420, gap = [1000, 1230], g0 = X + sx, G2 = x => x > gap[0] && x < gap[1];
+          // the road, broken off over a stream
+          for (const [a, b] of [[X - 20, gap[0]], [gap[1], X + 790]]) { const x0 = Math.max(a, X - 20), x1 = Math.min(b, X + 790); if (x1 <= x0) continue; const line = (d) => { for (let x = x0; x <= x1; x += 15) c.lineTo(x - X, land(x) + d); c.lineTo(x1 - X, land(x1) + d); };
+            c.fillStyle = '#5a3a2c'; c.beginPath(); c.moveTo(x0 - X, 440); line(0); c.lineTo(x1 - X, 440); c.fill(); c.lineJoin = 'round'; for (const [d, w, col] of [[8, 26, '#2c2832'], [6, 22, '#5a5664'], [-3, 3, '#8f8a98']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.moveTo(x0 - X, land(x0) + d); line(d); c.stroke(); }
+            c.strokeStyle = '#ffd86a'; c.lineWidth = 3; for (let k = Math.floor(x0 / 70); k * 70 < x1; k++) if (k * 70 > x0 && k * 70 + 34 < x1) { c.beginPath(); c.moveTo(k * 70 - X, land(k * 70) + 7); c.lineTo(k * 70 + 34 - X, land(k * 70 + 34) + 7); c.stroke(); } }
+          if (gap[1] > X && gap[0] < X + 790) { c.fillStyle = '#4a9aa8'; c.fillRect(gap[0] - X, 400, 230, 40); c.strokeStyle = '#e8faff'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= 230; x += 10) c.lineTo(gap[0] + x - X, 400 + Math.sin(x * 0.09 + t * 8) * 3); c.stroke(); ALLEY.put('sign-hop', gap[0] - 130 - X, land(gap[0] - 130) - 4); }
+          for (const [k, x, s, w] of [['tree', 640, 1, 0], ['mailbox', 830, 1.1, 0], ['fence', 1390, 1, 0], ['tree', 1560, 1, 2], ['pumpkin', 1720, 1, 0], ['tree', 2160, 1, 1], ['fence', 2330, 1, 0]]) if (TAG.K[k] && x - X > -120 && x - X < 900) TAG.draw(k, x - X, land(x) - 6, { s, v: w });
+          // the tornado leans in behind them
+          const T = 96 + 16 * Math.sin(t * 1.4) + v.seg(t, 3.9, 4.7) ** 2 * 330, F = { foot: 58, top: 300, lean: 60, snake: 20, pal: 'storm', spin: 1.35, fine: true, seed: 3 }; FUNNEL.bits(T, 366, 470, t, Object.assign({}, F, { n: 14, s: 1.5 })); FUNNEL.draw(T, 366, 470, t, F); for (const [k, i] of [['tree', 0], ['crate', 1], ['chair', 2], ['hay', 3]]) { const a = t * 3.6 + i * 1.7, f = FUNNEL.at(0.25 + i * 0.16, T, 366, 470, t, F); TAG.draw(k, f.x + Math.cos(a) * (f.r + 26), f.y + Math.sin(a) * 16 + 20, { s: 0.62, rot: a, v: 0, a: Math.sin(a) > 0 ? 1 : 0.5 }); } FUNNEL.skirt(T, 372, 80, t, { col: 'rgba(196,164,112,0.95)', n: 10, k: 1.2 });
+          // the bus: the hop, the turbo at the end, then off the ground
+          const h = v.seg(g0, gap[0] - 90, gap[1] + 90), hop = -Math.sin(h * Math.PI) * 74, air = h > 0 && h < 1, lift = v.seg(t, 4.2, 4.7) ** 2, y = land(g0) + (air ? hop : 0) - lift * 300, rot = air ? -0.2 + h * 0.36 : Math.atan2(land(g0 + 90) - land(g0 - 90), 180) - lift * 0.5, sw = bat(0.75) ?? bat(3.55), jump = Math.sin(v.seg(t, 2.7, 3.3) * Math.PI) * 62;
+          bus(sx - 40, y, rot, { air: air || lift > 0, sw, bo: jump, turbo: v.seg(t, 3.7, 3.9) * (1 - lift), up: v.hop(v.seg(g0, gap[1] + 90, gap[1] + 220), -5) });
+          // a car comes at them and goes back faster; so does a barn door later on; the cow floats down with a brolly
+          const thrown = (k, at, w, s) => { const a = v.seg(t, at - 0.75, at), b = v.seg(t, at, at + 0.8); if (a <= 0 || b >= 1) return; const HX = sx - 10, HY = y - 170; TAG.draw(k, b > 0 ? HX + b * 520 : v.lerp(-60, HX, a), b > 0 ? HY - b * 260 + b * b * 90 : v.lerp(20, HY, a) - Math.sin(a * 3.14) * 40, { s, rot: b > 0 ? b * 14 : -a * 4, v: w }); if (b > 0 && b < 0.3) { c.fillStyle = `rgba(255,248,214,${1 - b * 3.3})`; c.beginPath(); for (let i = 0; i < 18; i++) { const a = i * 0.349, r = (i & 1 ? 0.45 : 1) * (46 + b * 80); c.lineTo(HX + 10 + Math.cos(a) * r, HY + 16 + Math.sin(a) * r); } c.fill(); } };
+          thrown('car', 0.88, 1, 0.8); thrown('crate', 3.68, 0, 1.2);
+          const f = v.seg(t, 1.7, 3); if (f > 0 && f < 1) { const x = v.lerp(560, sx - 80, f) + Math.sin(t * 4) * 14, Y = v.lerp(-60, y - 172, f); c.save(); c.translate(x, Y); c.rotate(Math.sin(t * 4) * 0.16); ALLEY.put('brolly', 0, -46, { s: 1.5 }); TAG.draw('cow', 0, 26, { s: 0.62, v: 0 }); c.restore(); }
+        } else {
+          const u = v.seg(t, 4.7, 7), at = k => [v.lerp(-160, 940, k), 410 - Math.sin(k * 2.9) * 195], [x, y] = at(u), [x2, y2] = at(u + 0.02);
+          c.save(); c.translate(150, 372); c.scale(1, 0.24); c.rotate(t * 1.6); c.drawImage(FUNNEL.swirl('pip'), -190, -190, 380, 380); c.restore();
+          for (const [k, X, Y, s, w] of [['house', 610, 92, 0.7, 0], ['cow', 130, 120, 0.8, 0], ['bath', 330, 60, 0.8, 0], ['car', 700, 250, 0.7, 0], ['sheep', 505, 330, 0.8, 0]]) if (TAG.K[k]) TAG.draw(k, X - (t - 4.7) * 16, Y + Math.sin(t * 2 + X) * 6, { s, rot: Math.sin(t * 0.9 + X) * 0.5, v: w });
+          for (let i = 0; i < 9; i++) { const k = 0.2 + i * 0.085, [X, Y] = at(k); if (k > u + 0.1) { c.save(); c.translate(X, Y - 60 + Math.sin(t * 3 + i) * 3); c.scale(1.4, 1.4); PICKUP_ART.sonde(c, t + i); c.restore(); } }
+          bus(x, y, Math.atan2(y2 - y, x2 - x) * 0.7, { air: true });
+        }
+        c.restore();
+      });
+      // the dust that hides the cut
+      const w = Math.max(v.seg(t, 4.35, 4.7) * (1 - v.seg(t, 4.7, 5.05)), v.seg(t, 6.75, 7), 1 - v.seg(t, 0, 0.25)); if (w > 0) { c.fillStyle = `rgba(240,222,190,${w})`; c.fillRect(0, 0, v.W, v.H); }
+      if (!up) for (let i = 0; i < 30; i++) { const x = ((v.rand(i) * 380 - t * 320) % 380 + 380) % 380 - 30, y = (v.rand(i + 7) * 200 + t * 260) % 200 - 10; v.line(x, y, x - 3, y + 8, 'rgba(226,240,232,0.4)', 0.8); }
+      if (t > 0.88 && t < 1.7) v.label('Home run!', 214, 44 - v.seg(t, 0.88, 1.7) * 10, 13, '#ffd86a'); if (t > 3.0 && t < 3.7) v.heart(168, 62 - v.seg(t, 3, 3.7) * 14, 6, '#ff7a9a');
     },
   });
 }

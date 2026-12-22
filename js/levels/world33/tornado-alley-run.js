@@ -1,1244 +1,460 @@
-/* Pip & Bo - Level 33-1 Tornado Alley Run (team, World 33 Storm Chasers). */
+/* Pip & Bo - 33-1 Tornado Alley Run (rebuilt Dec 2026): the storm bus races home with the biggest tornado of the year on its
+   tail, and what it needs is INSIDE that tornado.
+   One long chase, fixed jobs: Pip drives (left / right = slower / faster, jump = the bus hops, action = turbo: it goes through
+   anything made of planks), Bo is on the roof (runs about, jumps over what hangs across the road, action = swings a stop
+   sign: junk flies off, a log pile bursts) and stands under the animals that fall out of the sky, to catch them.
+
+   The road is a height line (AL.road(x), px); everything on it stands in AL.EV by its x. Places: the Farm, the Corn, the
+   Trestle, Main Street, (the tornado gets them) Inside, Over the clouds, Home. The barn, the tunnel and the covered bridge
+   hide the change from one place to the next.
+   st.flow: 'road' | 'up' (sucked in) | 'eye' (inside: Bo bats six probes to the wall while Pip steers round the wrecks) |
+   'sky' (over the clouds) | 'road' again | 'end'. The tornado is their health: st.gap px behind them; every knock costs some
+   of it, and at 120 it has them: they are dropped at the last checkpoint.
+   Paintings: alley-art.js (the bus, things), alley-places.js (backdrops, the inside), TAG (twister-art.js), FUNNEL.
+   Computer partner: js/cpu/levels/world33/tornado-alley-run.js. Sounds: tr... below. */
 'use strict';
 
-/* ===== 33-1 Tornado Alley Run (mode 'tornadorun', team, scrolls right, Gavyn's pick) =====
-   The storm van races right along a farm road with a huge tornado filling the left edge of the screen. One hero
-   drives, the other stands in the roof hatch and bats away what the tornado throws.
-   Side view. The road has three lanes drawn as depth bands (0 far, 1 middle, 2 near). The world scrolls under the van
-   (st.dist); the van sits near the middle of the screen (st.vx, the driver can ease it 110 px either way). The mode owns
-   the tick, the camera and the picture (def.ownStep + ownHUD + noFalls); the engine grid is only spawns.
-   THE DRIVER (G.mst.drv): ▲ / ▼ change lane (0.18 s), ◀ ▶ ease off or speed up a little inside the window. Tap the
-     action for the HORN BOOST: 1.2 s of extra speed, ready again 6 s later. Needed to jump a broken bridge (a ramp).
-   THE SPOTTER (G.mst.spt, in the roof hatch): ◀ ▶ aim the big bat over the van (7 aims, from back-low to front-high).
-     Tap the action to SWING (wind-up 0.12 s, hits until 0.32 s, ready at 0.4 s). Keep holding after the swing to
-     BRACE: a braced spotter knocks small junk away in the aimed direction, and a cow bounces off the roof with a moo
-     (a cow must never be batted). Hold ▼ to DUCK under a low bridge.
-   ROAD (the driver's job; a red marker at the right edge 1.6 s ahead, 1.0 s in the corn): wrecked cars (1 lane), fallen
-   power poles (2 lanes), stray cows (they wander between lanes), puddles (a slide: no lane change for 0.6 s), broken
-   bridges (every lane: horn boost to jump them), and low bridges (only the middle lane fits, and the spotter ducks).
-   FLYING JUNK (the spotter's job): thrown by the tornado on an arc that ends at the hatch, a red ring on the roof 0.9 s
-   before it lands. Small (mailbox, fence post, road sign): any swing or a brace in the right direction. Large (hay bale,
-   tyre, shed roof): only a timed swing. Later stretches throw two at once.
-   THE DISH: a gust knocks the satellite dish loose. The spotter has 2 s to aim straight up and swing it back on; the
-   driver must hold the lane (a lane change takes 0.6 s off).
-   THE GAP (the tornado meter): every hit costs gap and a dent (the van dents, loses a hubcap, a door flaps). Clean
-   driving wins it back slowly (the horn and riding near the front of the window help). At zero the van is lifted, spun
-   round and dropped back at the start of the stretch (a spin-out, counted). No game over.
-   STRETCHES (about 35 s each, roles swap): Farm Road, Cornfield Shortcut, Trailer Park, Storm Cellar Dash (darker; the
-   van skids down a ramp into a storm cellar as the doors slam).
-   GOLD HELP (3 hits in a stretch, only while both are playing): a gold bull-bar, the next 3 road hits are shrugged off.
-   MEDAL (MODES.tornadorun.medals, js/medals.js): by time. Gold <= 175 s, Silver <= 300 s.
-   MODES.tornadorun.plan(st) says what each job should do now (the prompts, the HUD chips and the computer brain read
-   it). Sounds are Sfx.extra.tornadorun*. */
-(() => {
-  const K = STORMCHASE, TAU = Math.PI * 2, FONT = K.FONT;
-  const S = {
-    lanes: [404, 446, 488], laneT: 0.18, vx0: 430, vxMin: 320, vxMax: 540, ease: 170, speed: 320, boost: 1.55, boostT: 1.2,
-    hornCd: 6, vanBack: 86, vanFront: 88, swingWind: 0.12, swingHit: 0.32, swingReady: 0.4, hitWin: 0.25, aims: 7,
-    flyT: 1.5, ringT: 0.9, dishT: 2.0, slideT: 0.6, gap0: 0.62, roadCost: 0.15, junkCost: 0.11, spinT: 2.8,
-    goldT: 175, silverT: 300, idleWait: 12, warnT: 1.6, cornWarnT: 1.0, aimRep: 0.1,
-  };
-  const LY = S.lanes;
-  // the angle each aim points along (screen radians: 0 right, -PI/2 up): back-low ... straight up (3) ... front-high
-  const AIMDEG = [190, 166, 142, 117, 93, 69, 45];
-  const aimA = k => -AIMDEG[clamp(k, 0, 6)] * Math.PI / 180;
-  const vanScale = laneF => 0.86 + laneF * 0.07;
-  const vanY = laneF => K.lerp(LY[0], LY[2], laneF / 2);
+const AL = {
+  R: 880, cols: 1680, rows: 40, eye: { x: 38000, y: 620 }, G: 1750, hop: 760, roof: 111,
+  // how high the land is (px over R), eased from one to the next
+  H: [[0, 0], [1500, 0], [2600, 70], [3600, 14], [5200, 96], [6400, 24], [7300, 24], [8600, 60], [10300, 60], [11100, 0], [12500, 104], [13500, 34], [15000, 84], [16500, 40], [17700, 40], [27600, 40], [28600, 0], [36800, 0], [39000, 60], [40500, 60], [41700, 140], [42700, 44], [44600, 128], [46000, 34], [46900, 60], [48200, 24], [51000, 24]],
+  PARTS: [[0, 'farm', 455], [9500, 'corn', 480], [18800, 'rail', 495], [28300, 'main', 505], [39000, 'home', 525]],
+  IN: [[8700, 10300, 'barn'], [17900, 19700, 'rock'], [27500, 29100, 'bridge']],
+  gaps: [[6900, 7130], [15200, 15440], [20500, 20700], [22900, 23130], [25300, 25520], [26704, 27060], [33300, 33520], [42900, 43130], [47304, 47890]],
+  deck: [19700, 26704],
+  cps: [420, 2700, 5650, 7500, 10500, 13000, 15700, 19780, 21400, 23350, 25650, 29150, 31500, 33750, 40300, 43300, 45000, 46250],
+  EV: [
+    // the farm
+    [1050, 'sign', 'hop'], [1700, 'o', 'hay', 1.45], [2350, 'j', 'mailbox'], [3100, 'o', 'hay', 1.5], [3650, 'j', 'hay'], [3750, 'sign', 'jump'], [4250, 's', 'wash'], [4600, 'sign', 'turbo'], [4800, 'a', 'pig'], [5250, 'g', 'gate'], [5800, 'j', 'tyre'], [6250, 'o', 'tractor', 0.86], [6500, 'sign', 'gap'], [7550, 'a', 'hen'], [7900, 'j', 'fence', 2], [8300, 's', 'branch'],
+    [8700, 'g', 'barn'], [9200, 'o', 'hay', 1.5], [9650, 'j', 'pumpkin'], [10000, 'a', 'horse'],
+    // the corn
+    [10950, 'o', 'cow', 1], [11450, 'j', 'scarecrow'], [11900, 'a', 'sheep'], [12350, 'o', 'tractor', 0.9], [12950, 'p', 'pile'], [13700, 'w', 'twin'], [14900, 'sign', 'gap'], [15950, 'g', 'gate'], [16350, 'j', 'crate', 2], [16850, 's', 'banner'], [17250, 'a', 'dog'], [17650, 'o', 'cow', 1],
+    [18350, 'o', 'crate', 1.3], [18850, 'j', 'barrel'], [19350, 'o', 'handcar', 1],
+    // the trestle
+    [20220, 'sign', 'gap'], [21050, 'j', 'barrel'], [21450, 's', 'light'], [21800, 'a', 'cat'], [22250, 'g', 'boxcar'], [22680, 'sign', 'gap'], [23450, 'j', 'luggage'], [24000, 'p', 'pile'], [24550, 'o', 'handcar', 1], [24900, 'a', 'cow'], [25900, 'j', 'plank', 2], [26540, 'r', 0],
+    [27900, 'o', 'barrel', 1.4], [28350, 'j', 'crate'], [28750, 'o', 'crate', 1.3],
+    // main street
+    [29700, 's', 'light'], [30150, 'o', 'car', 0.92], [30600, 'j', 'chair', 2], [30950, 'a', 'duck'], [31450, 'g', 'gate'], [31900, 'o', 'pickup', 0.92], [32350, 'j', 'bath'], [32750, 's', 'banner'], [33080, 'sign', 'gap'], [33950, 'a', 'granny'], [34350, 'j', 'phone'], [35100, 'g', 'house'], [35900, 'o', 'postbox', 1.3],
+    // home
+    [40950, 'j', 'cow', 1], [41450, 'o', 'hay', 1.5], [41900, 'j', 'boxcar'], [42350, 's', 'branch'], [42650, 'sign', 'gap'], [43700, 'p', 'pile'], [44300, 'g', 'gate'], [44750, 'j', 'rowboat', 2], [45300, 'o', 'tractor', 0.86], [45800, 's', 'wash'], [46250, 'j', 'house'], [46700, 'sign', 'turbo'], [47136, 'r', 1],
+  ],
+  // weather balloons: from x to x, how high over the road they hang, how much higher in the middle, how many
+  SO: [[2850, 3350, 60, 110, 5], [3950, 4500, 150, 74, 5], [6780, 7250, 60, 120, 5], [9050, 9350, 90, 90, 3], [10700, 11200, 60, 110, 4], [13750, 14350, 260, 170, 7], [15080, 15560, 60, 120, 5], [16620, 17060, 150, 74, 4], [18200, 18500, 90, 90, 3], [20370, 20830, 60, 120, 5], [21250, 21650, 150, 74, 4], [22780, 23250, 60, 120, 5], [25180, 25640, 60, 120, 4], [26640, 27120, 150, 80, 5], [29500, 29900, 150, 74, 4], [31720, 32080, 60, 120, 4], [32550, 32950, 150, 74, 4], [33180, 33640, 60, 120, 4], [41250, 41650, 60, 120, 4], [42780, 43250, 60, 120, 5], [45600, 46000, 150, 74, 4], [47300, 47900, 190, 150, 9]],
+  part(x) { let p = 0; for (let i = 0; i < this.PARTS.length; i++) if (x >= this.PARTS[i][0]) p = i; return p; },
+  land(x) { const H = this.H; let i = 1; while (i < H.length - 1 && x > H[i][0]) i++; const [a, p] = H[i - 1], [b, q] = H[i], u = clamp((x - a) / (b - a), 0, 1), flat = x > 17600 && x < 36900 ? 0.12 : 1; return this.R - (p + (q - p) * (u * u * (3 - 2 * u))) + (Math.sin(x / 410) * 15 + Math.sin(x / 173 + 1) * 6) * flat; },
+  ramp(x) { return x >= 26540 && x < 26704 ? (x - 26540) * 0.42 : x >= 47136 && x < 47304 ? (x - 47136) * 0.42 : 0; },
+  road(x) { return this.land(x) + 14 - this.ramp(x); },
+  gap(x) { return this.gaps.find(g => x > g[0] && x < g[1]) || null; },
+};
+const AL_LAND = { map: [...Array(26).fill('.'.repeat(AL.cols)), '.'.repeat(13) + '12' + '.'.repeat(AL.cols - 15), ...Array(AL.rows - 27).fill('.'.repeat(AL.cols))] };
 
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.drv = def.drv || 0; st.spt = 1 - st.drv; st.title = def.title || '';
-    st.kinds = def.kinds; st.junk = def.junk; st.pairs = def.pairs || 0; st.junkGap = def.junkGap; st.corn = !!def.corn; st.dark = def.dark || 0;
-    st.len = def.len; st.ramps = def.ramps || 0; st.bridges = def.bridges || 0; st.dishes = (def.dishes || []).slice();
-    st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false;
-    st.rc = { bad: 0 }; st.segStart = G.time; st.goldUsed = false; st.bar = 0;
-    restart(st);
-    K.fx(st); labels(st); mirror(st);
-  }
-  // (also after a spin-out: back to the start of the stretch with a fresh road)
-  function restart(st) {
-    st.dist = 0; st.vx = S.vx0; st.lane = 1; st.laneF = 1; st.lockT = 0; st.boostT = 0; st.hornCd = 0; st.gap = S.gap0;
-    st.air = 0; st.bump = 0; st.cleanT = 0; st.shake = 0; st.junkT = 3.2; st.flying = []; st.dish = null; st.dishList = st.dishes.slice();
-    st.drvIn = { up: false, down: false, rep: 0 }; st.spot = { aim: 3, sw: -1, brace: false, duck: false, rep: 0, stun: 0, armA: aimA(3) };
-    st.junkN = 0; st.windT = 0; st.spinT = 0;
-    st.obs = build(st);
-  }
-  function labels(st) { const w = []; w[st.drv] = 'boost'; w[st.spt] = 'swing'; K.actLabels(w, 'boost'); }
+defineOutfit('w33chase', {
+  pip: [['rainhat', { col: '#3fae8c' }], ['neckerchief', { col: '#fff2d0', dots: '#d8402c' }]],
+  bo: [['vest', { col: '#c8f03c', buttons: '#5a6a1a' }], ['hardhat', { col: '#fff6e4', lamp: true }]],
+});
 
-  // the road for one stretch: things spaced in time along the distance, at least one free lane every time
-  function build(st) {
-    const out = [], sp = S.speed, len = st.len, gapT = st.k < 2 ? [1.5, 2.3] : [1.2, 1.9];
-    let d = 1200, last = 1, n = 0;
-    // fixed places for the broken bridges (ramps) and the low bridges
-    const fixed = [];
-    for (let i = 0; i < st.ramps; i++) fixed.push({ d: len * (st.ramps === 1 ? 0.5 : 0.3 + 0.42 * i), kind: 'ramp' });
-    for (let i = 0; i < st.bridges; i++) fixed.push({ d: len * (st.bridges === 1 ? 0.72 : 0.42 + 0.36 * i) + 300, kind: 'low' });
-    fixed.sort((a, b) => a.d - b.d);
-    for (const f of fixed) {
-      if (f.kind === 'ramp') out.push({ kind: 'ramp', d: f.d, w: 150, lanes: [0, 1, 2], hit: false });
-      else out.push({ kind: 'low', d: f.d, w: 70, lanes: [0, 2], hit: false, deck: true });
-    }
-    while (d < len - 900) {
-      const nearFixed = fixed.some(f => Math.abs(f.d - d) < sp * 1.6);
-      if (!nearFixed) {
-        n++;
-        const kind = st.kinds[Math.floor(Math.random() * st.kinds.length)];
-        if (kind === 'pole') {
-          // a pole across two lanes: leave the lane next to the last free one open
-          const free = Math.random() < 0.5 ? 0 : 2, lanes = [0, 1, 2].filter(l => l !== free);
-          out.push({ kind: 'pole', d, w: 54, lanes, hit: false, free });
-          last = free;
-        } else if (kind === 'cow') {
-          const l = Math.floor(Math.random() * 3);
-          out.push({ kind: 'cow', d, w: 56, lanes: [l], lf: l, to: l, cowT: 0.6 + Math.random() * 0.6, hit: false, seed: n });
-        } else if (kind === 'puddle') {
-          const l = Math.floor(Math.random() * 3);
-          out.push({ kind: 'puddle', d, w: 120, lanes: [l], hit: false, soft: true });
-        } else {
-          let l = Math.floor(Math.random() * 3);
-          if (l === last && Math.random() < 0.6) l = (l + 1 + Math.floor(Math.random() * 2)) % 3;
-          out.push({ kind: 'wreck', d, w: 96, lanes: [l], hit: false, look: n % 3 });
-        }
-      }
-      d += sp * (gapT[0] + Math.random() * (gapT[1] - gapT[0]));
-    }
-    return out.sort((a, b) => a.d - b.d);
-  }
+Object.assign(Sfx.extra, {
+  trHop() { this.tone(170, 0.16, 'square', 0.045, 420); this.noise(0.12, { f: 900, to: 2200, vol: 0.06 }); },
+  trLand(k) { this.noise(0.16, { f: 420, to: 120, vol: 0.09 * (k || 1) }); this.tone(92, 0.14, 'sine', 0.08 * (k || 1), 50); for (let i = 0; i < 3; i++) this.tone(600 + i * 170, 0.04, 'square', 0.012, 300, 0.03 + i * 0.03); },
+  trTurbo() { this.noise(0.9, { f: 300, to: 2600, vol: 0.2 }); this.tone(80, 0.8, 'sawtooth', 0.07, 240); this.tone(160, 0.6, 'square', 0.02, 520); },
+  trReady() { this.tone(660, 0.06, 'triangle', 0.035, 990); this.tone(990, 0.09, 'triangle', 0.03, 1320, 0.06); },
+  trSmash() { this.noise(0.32, { f: 2200, to: 220, vol: 0.24 }); for (let i = 0; i < 5; i++) this.tone(200 + Math.random() * 380, 0.06, 'square', 0.034, 120, i * 0.03); this.tone(70, 0.3, 'sine', 0.1, 36); },
+  trDent() { this.tone(180, 0.16, 'square', 0.06, 70); this.tone(1250, 0.1, 'triangle', 0.035, 420); this.noise(0.18, { f: 1400, to: 200, vol: 0.18 }); },
+  trSwing() { this.noise(0.13, { f: 700, to: 3000, vol: 0.07 }); },
+  trBat(p) { const k = p || 1; this.tone(1180 * k, 0.22, 'triangle', 0.09, 880 * k); this.tone(2360 * k, 0.1, 'sine', 0.04); this.noise(0.07, { f: 3600, to: 900, vol: 0.16 }); },
+  trCatch() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.05)); },
+  trWhirl() { this.tone(240, 0.9, 'sine', 0.06, 1100); this.noise(0.9, { f: 500, to: 3000, vol: 0.12 }); },
+  trRoar(k) { const q = k || 0.5; this.noise(1.7, { f: 150 + q * 130, to: 90, vol: 0.06 + q * 0.1 }); this.tone(46 + q * 14, 1.5, 'sawtooth', 0.012 + q * 0.02, 40); },
+  trSuck() { this.noise(2.1, { f: 200, to: 3400, vol: 0.24 }); this.tone(60, 1.9, 'sawtooth', 0.08, 460); },
+  trProbe(n) { const f = 392 * Math.pow(2, [0, 2, 4, 7, 9, 12][n || 0] / 12); this.tone(f, 0.5, 'triangle', 0.08); this.tone(f * 2, 0.7, 'sine', 0.05, null, 0.04); this.tone(f * 3, 0.5, 'sine', 0.02, null, 0.1); },
+  trOut() { [392, 494, 587, 784, 988, 1175].forEach((f, i) => this.tone(f, 1.1 - i * 0.1, 'triangle', 0.05, null, i * 0.08)); this.noise(1.2, { f: 600, to: 4600, vol: 0.12 }); },
+  trBarn() { this.tone(96, 0.8, 'sawtooth', 0.07, 40); this.noise(1, { f: 700, to: 130, vol: 0.24 }); for (let i = 0; i < 7; i++) this.tone(240 - i * 16, 0.06, 'square', 0.035, 110, i * 0.09); },
+  trTrain() { for (const d of [0, 0.42]) for (const f of [311, 392, 466]) this.tone(f, d ? 0.7 : 0.3, 'square', 0.026, f * 0.985, d); },
+  trSkid() { this.noise(0.9, { f: 2600, to: 1100, vol: 0.12 }); this.tone(900, 0.8, 'sawtooth', 0.02, 420); },
+  trHonk() { for (const d of [0, 0.2]) { this.tone(349, 0.14, 'square', 0.035, null, d); this.tone(440, 0.14, 'square', 0.03, null, d); } },
+  trPop() { this.tone(300, 0.6, 'sine', 0.07, 60); this.noise(1.6, { f: 1400, to: 120, vol: 0.16 }); },
+});
 
-  /* ---------- the tick ---------- */
-  function tick(st, dt) {
-    if (!st.obs) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 2);
-    if (!st.waiting && G.introT <= 0) K.bolts(st, dt, st.k === 3 ? [3, 6] : [5, 9]);
-    if (live) {
-      driver(st, dt); spotter(st, dt);
-      const sp = speed(st);
-      st.dist += sp * dt;
-      cows(st, dt);
-      road(st);
-      junk(st, dt);
-      dish(st, dt);
-      gapStep(st, dt);
-      st.windT -= dt;
-      if (st.windT <= 0) { st.windT = 0.9; Sfx.play('stormWind', 1.2 - st.gap); }
-      if (st.dist >= st.len) finish(st);
-    } else if (st.state === 'spin') spinStep(st, dt);
-    else if (st.state === 'end') endStep(st, dt);
-    if (st.air > 0) st.air = Math.max(0, st.air - dt);
-    if (st.bump > 0) st.bump = Math.max(0, st.bump - dt * 3);
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    K.tickFx(st, dt);
-    mirror(st);
-  }
-  const speed = st => S.speed * (st.boostT > 0 ? S.boost : 1) * (st.state === 'end' ? 0.6 : 1);
-  function driver(st, dt) {
-    const p = G.players[st.drv], i = p.input, D = st.drvIn;
-    const up = i.jump || i.up || p.pendingJump, down = i.down;
-    D.rep -= dt;
-    const press = d => {
-      if (st.lockT > 0) { K.hintOnce(st, 'slide' + st.k, st.drv, 'Sliding! Wait a moment'); return; }
-      const to = clamp(st.lane + d, 0, 2);
-      if (to !== st.lane) { st.lane = to; Sfx.play('tornadorunSwerve'); if (st.dish) { st.dish.t += 0.6; K.hintOnce(st, 'dishLane', st.drv, 'Hold the lane while the dish is loose!'); } }
-    };
-    if (up && (!D.up || D.rep <= 0)) { press(-1); D.rep = D.up ? 0.3 : 0.35; }
-    else if (down && (!D.down || D.rep <= 0)) { press(1); D.rep = D.down ? 0.3 : 0.35; }
-    D.up = up; D.down = down;
-    st.laneF = approach(st.laneF, st.lane, dt / S.laneT);
-    if (st.lockT > 0) st.lockT -= dt;
-    const want = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    st.vx = clamp(st.vx + want * S.ease * dt, S.vxMin, S.vxMax);
-    if (st.hornCd > 0) st.hornCd -= dt;
-    if (st.boostT > 0) st.boostT -= dt;
-    if (p.pendingAct) {
-      if (st.hornCd <= 0) {
-        st.boostT = S.boostT; st.hornCd = S.hornCd; Sfx.play('tornadorunHorn');
-        K.pop(st, st.vx + 60, vanY(st.laneF) - 120, 'HONK!', '#ffe08a', 22);
-        for (let k = 0; k < 10; k++) K.part(st, st.vx - 90, vanY(st.laneF) - 12, -200 - Math.random() * 200, -30 - Math.random() * 60, 0.6, 'rgba(160,160,170,0.8)', 6, -20, 'smoke');
-      } else K.hintOnce(st, 'hornCd' + Math.floor(G.time / 8), st.drv, 'The horn needs ' + Math.ceil(st.hornCd) + ' s to recharge');
-    }
-  }
-  function spotter(st, dt) {
-    const p = G.players[st.spt], i = p.input, O = st.spot;
-    if (O.stun > 0) { O.stun -= dt; O.brace = false; O.duck = false; O.sw = -1; return; }
-    O.duck = i.down && O.sw < 0;
-    O.rep -= dt;
-    const want = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (want && !O.duck && (O.want !== want || O.rep <= 0)) { O.aim = clamp(O.aim + want, 0, 6); O.rep = O.want === want ? S.aimRep : 0.16; }
-    O.want = want;
-    if (O.sw >= 0) { O.sw += dt; if (O.sw >= S.swingReady && !i.act) O.sw = -1; }
-    if (p.pendingAct && !O.duck && O.sw < 0) { O.sw = 0; Sfx.play('tornadorunSwing'); }
-    O.brace = O.sw >= S.swingHit && i.act && !O.duck;
-    if (O.brace) O.sw = Math.max(O.sw, S.swingHit);
-    // the bat's angle: aim, plus the swing's wind-up and follow-through
-    let a = aimA(O.aim);
-    if (O.sw >= 0 && O.sw < S.swingWind) a += 0.8 * (O.sw / S.swingWind);
-    else if (O.sw >= S.swingWind && O.sw < S.swingHit && !O.brace) a += 0.8 - 1.6 * ((O.sw - S.swingWind) / (S.swingHit - S.swingWind));
-    O.armA = K.lerp(O.armA, a, Math.min(1, dt * 30));
-  }
-  const swingLive = O => O.sw >= S.swingWind && O.sw < S.swingHit && !O.brace;
-  // where the roof hatch is now (screen px)
-  function hatch(st) { const s = vanScale(st.laneF), y = vanY(st.laneF) - st.air * 0; return { x: st.vx - 12 * s, y: y - 96 * s - airY(st), s }; }
-  const airY = st => (st.airT > 0 ? Math.sin(Math.PI * (1 - st.air / st.airT)) * 70 : 0);
+MODES.tornadorun = {
+  medals: { bronze: 'Get the storm bus home', goals: [{ key: 'sondes', gold: 72, silver: 45, more: true, word: 'weather balloons' }, { key: 'saved', gold: 8, silver: 5, more: true, word: 'rescues' }, { key: 'dents', gold: 5, silver: 14, word: 'dent' }] },
+  medalValues() { const s = G.mst; return { sondes: s.got, saved: s.saved.length, dents: s.dents + G.falls * 3 }; },
+  stats() { const s = G.mst; return [['Weather balloons', s.got + ' of ' + this.total()], ['Rescued', s.saved.length + ' of 9'], ['Dents', s.dents + (G.falls ? ', and ' + G.falls + ' drops' : '')]]; },
 
-  function cows(st, dt) {
-    for (const h of st.obs) {
-      if (h.kind !== 'cow' || h.hit) continue;
-      const sx = h.d - st.dist;
-      if (sx > W + 300 || sx < -200) continue;
-      h.cowT -= dt;
-      // (a cow only picks a new way to wander while it is well ahead of the van: close up it is easy to read)
-      if (h.cowT <= 0 && sx > st.vx + S.vanFront + 300) {
-        h.cowT = 1.1 + Math.random() * 0.6;
-        const opts = [h.to - 1, h.to + 1].filter(l => l >= 0 && l <= 2);
-        h.to = opts[Math.floor(Math.random() * opts.length)];
-        if (Math.random() < 0.3) Sfx.play('stormMoo');
-      }
-      h.lf = approach(h.lf, h.to, dt / 0.7);
-      h.lanes = [Math.round(h.lf)];
-    }
-  }
-  function overlap(st, h) {
-    const sx = h.d - st.dist, s = vanScale(st.laneF);
-    return sx < st.vx + S.vanFront * s && sx + h.w > st.vx - S.vanBack * s;
-  }
-  const inLane = (st, h) => (h.kind === 'cow' ? Math.abs(st.laneF - h.lf) < 0.6 : h.lanes.some(l => Math.abs(st.laneF - l) < 0.55));
-  function road(st) {
-    for (const h of st.obs) {
-      if (h.hit || !overlap(st, h)) continue;
-      if (h.kind === 'ramp') {
-        h.hit = true;
-        if (st.boostT > 0) { st.airT = 0.7; st.air = 0.7; st.stats.jumps++; Sfx.play('tornadorunJump'); K.pop(st, st.vx, vanY(st.laneF) - 150, 'Airborne!', '#ffffff', 26); }
-        else roadHit(st, h, 'Ka-thunk! Horn for the bridges!');
-        continue;
-      }
-      if (h.kind === 'low') {
-        // the deck passes over the van: the spotter must be ducking; the van must be in the middle lane
-        if (inLane(st, h)) { h.hit = true; roadHit(st, h, 'Middle lane under the bridge!'); continue; }
-        if (!st.spot.duck && st.spot.stun <= 0) {
-          h.hit = true; st.spot.stun = 0.8; st.stats.bonks++; bad(st, S.junkCost * 0.7);
-          Sfx.play('stormThud'); K.pop(st, st.vx, vanY(st.laneF) - 140, 'Bonk!', '#ffffff', 24);
-          K.hintOnce(st, 'duck' + st.k, st.spt, 'Duck under bridges: hold ' + K.key(st.spt, 'down'));
-        } else if (st.spot.duck) { h.hit = true; K.pop(st, st.vx, vanY(st.laneF) - 130, 'Whoosh!', '#d9ffd0', 18); }
-        continue;
-      }
-      if (!inLane(st, h) || st.air > 0) continue;
-      if (h.kind === 'puddle') { h.hit = true; st.lockT = S.slideT; Sfx.play('stormSplash'); for (let k = 0; k < 14; k++) K.part(st, st.vx + (Math.random() - 0.5) * 140, vanY(st.laneF) - 4, (Math.random() - 0.5) * 300, -100 - Math.random() * 160, 0.6, 'rgba(160,140,110,0.85)', 4, 700, 'dot'); continue; }
-      h.hit = true;
-      if (st.bar > 0) {
-        st.bar--; Sfx.play('cityClang'); K.pop(st, st.vx + 90, vanY(st.laneF) - 90, 'Bull-bar!', C.gold, 22);
-        h.fly = { vx: 260, vy: -380, r: 0 };
-        continue;
-      }
-      h.fly = { vx: 200 + Math.random() * 120, vy: -320, r: 0 };
-      roadHit(st, h, h.kind === 'cow' ? 'Moo! Steer round the cows!' : 'Crunch! Change lanes earlier.');
-    }
-    for (const h of st.obs) if (h.fly) { h.fly.vy += 900 * DT; h.d += h.fly.vx * DT; h.fy = (h.fy || 0) + h.fly.vy * DT; h.fly.r += DT * 6; }
-  }
-  function roadHit(st, h, why) {
-    st.stats.hits++; bad(st, S.roadCost);
-    st.bump = 1; st.shake = 1; G.shake = Math.max(G.shake || 0, 0.4);
-    Sfx.play('tornadorunCrunch'); Sfx.play('stormThud');
-    K.pop(st, st.vx + 40, vanY(st.laneF) - 120, h.kind === 'cow' ? 'MOO!' : 'CRUNCH!', '#ffb0a0', 28);
-    for (let k = 0; k < 14; k++) K.part(st, st.vx + 80, vanY(st.laneF) - 40, -100 + Math.random() * 300, -100 - Math.random() * 200, 0.8, k % 2 ? '#c8ccd6' : '#ffd27a', 3, 700, 'star');
-    K.msg(st, why, '#ffd0c8', 2.6);
-    rumble(st.drv, 0.5, 0.7, 200);
-  }
-  // a hit of any kind: a dent, gap lost, maybe gold help
-  function bad(st, cost) {
-    st.stats.dents++; st.rc.bad++; st.gap = Math.max(0, st.gap - cost); st.cleanT = 0;
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.bar = 3;
-      K.goldHelp(st, 'Gold bull-bar! The next 3 road hits just bounce off');
-    }
-  }
+  setup(st) {
+    ALLEY.scenes(); const R = AL.road.bind(AL);
+    Object.assign(st, {
+      flow: 'road', t: 0, part: -1, cp: 0, tries: 0, got: 0, saved: [], dents: 0, bats: 0, gap: 390, tx: 0, told: {}, win: 0, lost: null, veil: 0, slowT: 0, wide: 0, roarT: 0, boltT: 3, bolts: [], air: [], eye: null, sky: null, ripN: 0, look: '',
+      b: { x: AL.cps[0], y: R(AL.cps[0]), vx: 40, vy: 0, on: true, rot: 0, rv: 0, sq: 0, sv: 0, spin: 0, turbo: 0, cd: 0, twirl: 0, air: 0 },
+      o: { rx: -60, y: 0, vy: 0, on: true, run: 0, sw: 0, cd: 0, stun: 0, hurtT: 0 },
+      ev: AL.EV.map(([x, t, k, n], i) => ({ i, x, t, k, n, w: 0, h: 0, done: false, y: 0, fall: 0, v: null })), so: [], land: [], train: null, die: 0, fans: [],
+    });
+    for (const e of st.ev) if (e.t === 'o') { const q = TAG.K[e.k]; e.w = q.w * e.n; e.h = q.h * e.n; }
+    for (const [a, b, h, up, n] of AL.SO) for (let i = 0; i < n; i++) { const u = i / (n - 1), x = a + (b - a) * u; st.so.push({ x, y: AL.land(x) + 14 - h - Math.sin(u * Math.PI) * up, by: 0 }); }
+    st.land = this.dress(); st.o.y = st.b.y - AL.roof; this.seat(st, 0);
+  },
+  // what stands beside the road, and gets torn out: fences, trees, barns, a whole street
+  dress() {
+    const out = [], R = Brush.rng(77), inside = x => AL.IN.some(q => x > q[0] - 90 && x < q[1] + 90), over = x => AL.gaps.some(g => x > g[0] - 50 && x < g[1] + 50) || inside(x), put = (x, k, s = 1, o = {}) => { if (!over(x)) out.push(Object.assign({ x, k, s, dy: -4, rip: 0, v: 0, a: R(0, 6.28) }, o)); };
+    put(760, 'barn', 1.15, { dy: -12 }); put(1010, 'silo', 1.05, { dy: -12 }); put(250, 'house', 1.1, { dy: -12 });
+    for (let x = 1240; x < 8600; x += R(150, 250)) { const k = R.pick(['fence', 'fence', 'mailbox', 'hay', 'bush', 'tree', 'windmill', 'outhouse', 'tree', 'pumpkin', 'cow', 'fence', 'shed', 'sheep']); put(x, k, ['tree', 'windmill', 'shed'].includes(k) ? 1.15 : 1, { dy: ['tree', 'windmill', 'shed'].includes(k) ? -12 : -6, v: R.int(0, 3) }); }
+    for (const [x, k] of [[3400, 'barn'], [3640, 'silo'], [5950, 'house'], [7720, 'barn']]) put(x, k, 1.1, { dy: -14 });
+    for (let x = 10560; x < 17800; x += 64) put(x + R(-14, 14), 'corn', R(0.95, 1.2), { dy: -8, v: 0 }); for (const x of [11700, 14500, 16100]) put(x, 'windmill', 1.2, { dy: -16 }); for (const x of [12700, 15800, 17300]) put(x, 'scarecrow', 1.2, { dy: -4 });
+    for (let x = 29260, i = 0; x < 36500; i++) { const k = ['shop', 'lamp', 'house', 'cinema', 'lamp', 'shop', 'tree', 'lamp', 'house', 'watertower'][i % 10], w = TAG.K[k].w * 1.16; put(x + w / 2, k, 1.16, { dy: -15, v: i % 4 }); x += w + 26; if (i % 2 === 0) put(x - 10, R.pick(['hydrant', 'postbox', 'bin', 'bench', 'phone', 'bike']), 1.05, { dy: -5 }); }
+    for (let x = 40420; x < 48300; x += R(140, 230)) { const k = R.pick(['fence', 'bush', 'tree', 'fence', 'mailbox', 'sheep', 'tree', 'windmill', 'hay', 'cow']); put(x, k, 1.12, { dy: ['tree', 'windmill'].includes(k) ? -12 : -6, v: R.int(0, 3), keep: true }); } for (const [x, k] of [[41100, 'house'], [43900, 'barn'], [44120, 'silo'], [46480, 'house']]) put(x, k, 1.1, { dy: -14, keep: true });
+    return out.sort((a, b) => a.x - b.x);
+  },
 
-  /* ---------- flying junk ---------- */
-  const SMALL = ['mailbox', 'post', 'sign'], LARGE = ['hay', 'tyre', 'roof'];
-  function junk(st, dt) {
-    st.junkT -= dt;
-    const busy = st.dish || st.obs.some(h => h.kind === 'low' && !h.hit && (h.d - st.dist - st.vx) / speed(st) < 2.0 && h.d - st.dist + h.w > st.vx - 100);
-    if (st.junkT <= 0 && !busy) {
-      st.junkT = st.junkGap[0] + Math.random() * (st.junkGap[1] - st.junkGap[0]);
-      const pair = Math.random() < st.pairs;
-      const pick = () => { const r = Math.random(); const m = st.junk; return r < m.cow ? 'cow' : r < m.cow + m.large ? 'large' : 'small'; };
-      const d0 = Math.floor(Math.random() * 5);
-      launch(st, pick(), d0, S.flyT);
-      if (pair) { let d1 = d0 + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2)); if (d1 < 0 || d1 > 5) d1 = d0 + (d0 < 3 ? 2 : -2); launch(st, Math.random() < 0.5 ? 'small' : 'large', d1, S.flyT + 0.55); st.junkT += 0.6; }
-    } else if (busy && st.junkT < 1) st.junkT = 1;
-    const O = st.spot, hc = hatch(st);
-    for (const f of st.flying) {
-      f.t += dt;
-      if (f.done) { f.ft += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 700 * dt; f.r += dt * 8; continue; }
-      const left = f.T - f.t;
-      // the swing hits it (not a cow)
-      if (f.size !== 'cow' && swingLive(O) && left <= S.hitWin && Math.abs(O.aim - f.dir) <= 1) { batted(st, f, hc, 'Batted!'); continue; }
-      if (left <= 0) {
-        if (f.size === 'cow') {
-          if (O.brace) { away(f, hc, -0.6); f.cowSafe = true; st.stats.cows++; Sfx.play('stormMoo'); Sfx.play('stormBoing'); K.pop(st, hc.x, hc.y - 50, 'Moo! Boing!', '#ffffff', 22); }
-          else { away(f, hc, -0.3); st.stats.junkHits++; bad(st, S.junkCost); Sfx.play('stormMoo'); Sfx.play('stormThud'); K.pop(st, hc.x, hc.y - 50, 'Cow on the roof!', '#ffb0a0', 22); K.hintOnce(st, 'cow' + st.k, st.spt, 'Cows: HOLD ' + K.key(st.spt, 'act') + ' to brace, never swing!'); st.bump = 0.6; }
-        } else if (f.size === 'small' && O.brace && Math.abs(O.aim - f.dir) <= 1) batted(st, f, hc, 'Blocked!');
-        else {
-          away(f, hc, 0.4); st.stats.junkHits++; bad(st, S.junkCost);
-          Sfx.play('stormThud'); st.bump = 0.6; st.shake = Math.max(st.shake, 0.6);
-          K.pop(st, hc.x, hc.y - 40, 'Clang!', '#ffb0a0', 22);
-          if (f.size === 'large' && O.brace) K.hintOnce(st, 'big' + st.k, st.spt, 'Big junk needs a swing, not a brace!');
-        }
+  total: () => AL.SO.reduce((n, q) => n + q[4], 12),   // (and twelve over the clouds)
+  // ---------- small helpers
+  say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
+  // a spot of the bus (its own px, up is negative) -> the level
+  at(st, lx, ly) { const b = st.b, c = Math.cos(b.rot), s = Math.sin(b.rot); return [b.x + lx * c - ly * s, b.y + lx * s + ly * c]; },
+  deckY(st) { return this.at(st, st.o.rx, -AL.roof)[1]; },
+  boAt(st) { const [x] = this.at(st, st.o.rx, -AL.roof); return [x, st.o.y - 22]; },
+  hurt(st, cost, x, y, k = 1) { st.gap -= cost * (st.tries > 1 ? 0.55 : 1); st.dents++; Sfx.play('trDent'); FX.hit(x, y, { k, col: '#ffe2a0' }); Cam.kick(-9 * k, 5); hitStop(0.05); },
+  stunBo(st, s = 0.8, vx = -170) { const o = st.o; o.stun = s; o.run = vx; o.vy = st.b.vy - 260; o.on = false; Sfx.play('bonk'); },
+
+  // ---------- the bus
+  drive(st, dt) {
+    const b = st.b, p = G.players[0], inp = st.lost || st.win ? {} : p.input, end = b.x > 48250, top = AL.PARTS[AL.part(b.x)][2] + (inp.right ? 62 : inp.left ? -120 : 0) + (b.turbo > 0 ? 265 : 0), want = end ? Math.max(0, (49010 - b.x) * 0.72) : top;
+    b.vx += clamp(want - b.vx, -520 * dt * (end ? 2 : 1), (b.turbo > 0 ? 1500 : 300) * dt); const x0 = b.x; b.x += b.vx * dt;
+    if (p.pendingAct) { p.pendingAct = false; if (b.cd <= 0 && !end) { b.turbo = 1.15; b.cd = 3.6; Sfx.play('trTurbo'); Cam.punch(0.05); FX.smoke(b.x - 170, b.y - 44, 10, 'rgba(255,220,180,0.8)', 14); } }
+    if (b.turbo > 0) { b.turbo -= dt; if (Math.random() < dt * 60) FX.sparks(b.x - 180, b.y - 44, 1, '#ffb84a', 3.14, 0.5, 300); } if (b.cd > 0 && (b.cd -= dt) <= 0) Sfx.play('trReady');
+    if (p.pendingJump) { p.pendingJump = false; b.want = 0.14; } if (b.want > 0) { b.want -= dt; if ((b.on || b.air < 0.09) && !end && !b.hopped) { b.vy = -AL.hop; b.on = false; b.hopped = true; b.want = 0; b.sv = -9; Sfx.play('trHop'); FX.dust(b.x - 90, b.y, -1, 8); FX.dust(b.x + 80, b.y, 0, 6); } }
+    // on the road or in the air
+    const g = AL.gap(b.x), r = AL.road(b.x), rampEnd = AL.ramp(x0) > 40 && !AL.ramp(b.x);
+    if (p.input.left || p.input.right || b.want > 0) st.busy = 5; else st.busy = Math.max(0, (st.busy || 0) - dt);
+    if (b.on && g && b.x > g[0] + 20 && st.tries > 2 && st.busy > 0 && !rampEnd) b.want = 0.1;   // (the third time over, it hops by itself, but not for someone who isn't there)
+    if (b.on) {
+      if (rampEnd) { const big = b.x > 40000; b.on = false; b.vy = big ? -850 : -640; b.hopped = true; Sfx.play('stormBoing'); FX.word(big ? 'Hold on!' : 'Whoa!', b.x, b.y - 190, '#ffe08a', big ? 34 : 26); if (big) st.slowT = 1; }
+      else if (g && b.x > g[0] + 26 && b.x < g[1] - 60) { b.on = false; b.vy = 60; }
+      else { const vy = (r - b.y) / dt; b.vy = clamp(vy, -420, 420); b.y = r; b.air = 0; b.hopped = false; }
+    }
+    if (!b.on) {
+      b.air += dt; b.vy += AL.G * dt; const y0 = b.y; b.y += b.vy * dt; void y0;
+      const hole = g && b.x < g[1] - 62 && b.x > g[0] + 10; if (!hole && b.vy > 0 && b.y >= r && b.y < r + (g ? 60 : 150)) { const k = clamp(b.vy / 760, 0.4, 1.6); b.y = r; b.on = true; b.hopped = false; b.sv = 10 * k; b.air = 0; b.twirl = 0; Sfx.play('trLand', k); FX.dust(b.x - 90, r, -1, 7); FX.dust(b.x + 80, r, 1, 7); Cam.kick(0, 7 * k); if (k > 1.1) fxShake(0.3); }
+      else if (b.y > r + 60) { // (its nose against the far bank: down between the two sides)
+        const q = g || AL.gap(b.x - 120) || AL.gap(b.x + 60); if (q) { const m = (q[0] + q[1]) / 2 + 14; if (!b.hit) { b.hit = 1; Sfx.play('stormThud'); Cam.kick(8, 0); FX.dust(q[1], b.y - 40, -1, 8); } b.vx *= Math.exp(-dt * 9); b.x += (Math.min(b.x, m) - b.x) * Math.min(1, dt * 14); }
+        if (b.y > r + 170 && !st.lost) { FX.splash ? FX.splash(b.x, r + 118, 1.6) : 0; this.lose(st, true); }
       }
     }
-    st.flying = st.flying.filter(f => !f.done || f.ft < 1.2);
-  }
-  function launch(st, size, dir, T) {
-    st.junkN++;
-    const kind = size === 'cow' ? 'cow' : size === 'large' ? LARGE[st.junkN % 3] : SMALL[st.junkN % 3];
-    st.flying.push({ kind, size, dir: clamp(dir, 0, 6), T, t: 0, sx: tornadoX(st) + 60, sy: 140 + Math.random() * 100, r: 0, done: false, ft: 0 });
-    Sfx.play('stormWhoosh', 0.7);
-  }
-  function batted(st, f, hc, word) {
-    st.stats.batted++;
-    away(f, hc, 1); f.batted = true;
-    Sfx.play('tornadorunBat'); K.spark(st, f.x, f.y, 8, ['#ffe08a', '#ffffff']);
-    K.pop(st, f.x, f.y - 30, word, '#d9ffd0', 18);
-  }
-  // it bounces off the van (or off the bat) and away
-  function away(f, hc, hard) {
-    const p = junkPos(f, hc);
-    f.done = true; f.ft = 0; f.x = p.x; f.y = p.y;
-    const a = aimA(f.dir);
-    f.vx = hard > 0.5 ? Math.cos(a) * 520 + 80 : -180 + Math.random() * 60;
-    f.vy = hard > 0.5 ? Math.sin(a) * 520 - 120 : -340 - hard * 100;
-  }
-  // a flying piece: a curve from the tornado that comes in along its aim direction to the hatch
-  function junkPos(f, hc) {
-    const u = clamp(f.t / f.T, 0, 1), a = aimA(f.dir);
-    const ex = hc.x + Math.cos(a) * 10, ey = hc.y + Math.sin(a) * 10;
-    const cx = hc.x + Math.cos(a) * 300, cy = hc.y + Math.sin(a) * 300;
-    const k = 1 - u;
-    return { x: k * k * f.sx + 2 * k * u * cx + u * u * ex, y: k * k * f.sy + 2 * k * u * cy + u * u * ey };
-  }
+    // it leans with the road, noses down in the air, and rocks on its springs
+    const a = b.on ? Math.atan2(AL.road(b.x + 70) - AL.road(b.x - 80), 150) : b.hit ? 0.5 : clamp(b.vy / 2600, -0.2, 0.26); b.rot += (clamp(a, -0.42, 0.5) - b.rot) * Math.min(1, dt * (b.on ? 16 : 4)); if (b.twirl > 0) b.twirl = Math.max(0, b.twirl - dt / 1.15);
+    b.sv += (-b.sq * 260 - b.sv * 11) * dt; b.sq = clamp(b.sq + b.sv * dt, -0.7, 1); b.spin += b.vx * dt / 20;
+    if (b.on && b.vx > 250 && Math.random() < dt * 22) FX.dust(b.x - 110, b.y + 2, -1, 1);
+  },
+  lose(st, fell) { if (st.lost || st.win) return; st.lost = { t: fell ? 0.12 : 0, y: st.b.y, x: fell ? st.b.x : 0 }; G.falls++; st.tries++; Sfx.play(fell ? 'stormSplash' : 'trSuck'); if (!fell) fxShake(0.5); G.players.forEach(p => { p.pendingJump = p.pendingAct = false; }); },
+  // the tornado has them: up, round and round, and dropped where the road was still good
+  losing(st, dt) {
+    const L = st.lost, b = st.b, o = st.o; L.t += dt; b.vx = L.x ? 0 : b.vx * Math.exp(-dt * 2); b.x += b.vx * dt; b.vy = 0; b.on = false; b.y -= (L.t < 0.2 ? -120 : L.x ? 860 : 560) * dt; b.rot += dt * (L.x && b.y > AL.road(L.x) - 60 ? 1.5 : 9); o.on = true; o.y = this.at(st, o.rx, -AL.roof)[1]; st.gap = Math.max(20, st.gap - 500 * dt); st.veil = clamp((L.t - 0.55) / 0.35, 0, 1);
+    if (L.t > 1.05) this.restart(st, st.cp);
+  },
+  restart(st, i) {
+    const b = st.b, x = AL.cps[i]; Object.assign(b, { x, y: AL.road(x) - 330, vx: 380, vy: 320, on: false, rot: -0.1, rv: 0, turbo: 0, cd: 0, twirl: 0, air: 1, want: 0, hopped: true }); Object.assign(st.o, { stun: 0, sw: 0, on: true, vy: 0, run: 0 }); b.hit = 0; st.o.y = this.deckY(st); st.gap = 390; st.tx = x - 390; st.lost = null; st.air = []; st.veil = 1;
+    for (const e of st.ev) if (e.x > x - 60) { e.done = false; e.v = null; e.fall = 0; e.thrown = false; e.sure = false; } for (const q of st.land) if (q.x > x - 300) q.rip = 0; if (st.train && x < 20800) st.train = null;
+    Cam.cx = x + 120; Cam.cy = AL.road(x) - 150; Cam.lx = 200; Cam.place(); G.players.forEach((p, k) => { Cam.foot[k] = AL.road(x); });
+  },
 
-  /* ---------- the dish ---------- */
-  function dish(st, dt) {
-    const el = st.len > 0 ? st.dist / S.speed : 0;
-    if (!st.dish && st.dishList.length && el >= st.dishList[0] && !st.flying.some(f => !f.done)) {
-      st.dishList.shift();
-      st.dish = { t: 0, T: S.dishT };
-      Sfx.play('tornadorunGust'); Sfx.play('stormCrack');
-      K.pop(st, st.vx - 60, vanY(st.laneF) - 170, 'The dish!', '#ffe08a', 24);
-      K.hintOnce(st, 'dish' + st.k, st.spt, 'Aim straight up and swing it back on!');
-    }
-    const D = st.dish;
-    if (!D) return;
-    D.t += dt;
-    const O = st.spot;
-    if (swingLive(O) && O.aim === 3) {
-      st.dish = null; st.stats.dishes++;
-      Sfx.play('cityClang'); Sfx.play('tornadorunBat');
-      K.pop(st, st.vx - 60, vanY(st.laneF) - 160, 'Dish fixed!', '#d9ffd0', 22);
-      return;
-    }
-    if (D.t >= D.T) {
-      st.dish = null; bad(st, S.junkCost * 0.7);
-      Sfx.play('cityClang'); K.pop(st, st.vx - 60, vanY(st.laneF) - 150, 'Clatter! It dangles back on its cable', '#ffd0c8', 18);
-    }
-  }
-
-  /* ---------- the gap ---------- */
-  const tornadoX = st => st.vx - 200 - st.gap * 200;
-  function gapStep(st, dt) {
-    st.cleanT += dt;
-    let g = 0;
-    if (st.cleanT > 3) g += 0.012;
-    if (st.boostT > 0) g += 0.05;
-    g += 0.008 * (st.vx - S.vx0) / 110;
-    st.gap = clamp(st.gap + g * dt, 0, 1);
-    if (st.gap <= 0) spinOut(st);
-  }
-  function spinOut(st) {
-    st.state = 'spin'; st.spinT = 0; st.stats.spins++;
-    Sfx.play('tornadorunSpin'); Sfx.play('stormSiren');
-    K.msg(st, 'SPIN-OUT! The tornado caught the van. Back to the start of the stretch!', '#ffd0c8', 3.2);
-    st.shake = 1.5; G.shake = Math.max(G.shake || 0, 0.6);
-  }
-  function spinStep(st, dt) {
-    st.spinT += dt;
-    if (st.spinT >= S.spinT) {
-      const k = st.stats; restart(st); st.stats = k; st.state = 'go'; st.rc.bad = 0;
-      K.pop(st, W / 2, 200, 'Back on the road!', '#ffffff', 24);
-    }
-  }
-  function finish(st) {
-    st.state = 'end'; st.endT = 0;
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.lastRoom = last; st.stats.roomT[st.k] = G.time - st.segStart;
-    st.flying = st.flying.filter(f => f.done); st.dish = null;
-    Sfx.play('stormCheer');
-    K.pop(st, W / 2, 180, last ? 'Into the storm cellar!' : (G.level.def.done || 'The twister veers off!') + ' Swap jobs!', '#ffffff', 26);
-  }
-  function endStep(st, dt) {
-    st.endT += dt;
-    st.dist += speed(st) * dt * (st.lastRoom ? Math.max(0, 1 - st.endT / 2) : 1);
-    st.gap = Math.min(1.3, st.gap + dt * 0.5);
-    if (st.lastRoom) {
-      if (st.endT > 1.8 && !st.slam) { st.slam = true; Sfx.play('tornadorunSlam'); st.shake = 1; }
-      if (st.endT > 2.0 && !st.party) { st.party = true; Sfx.play('tornadorunFanfare'); K.confetti(st, W / 2, 200, 50); }
-      if (st.endT > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
-    } else if (st.endT > 2.2) nextRoom();
-  }
-  function mirror(st) {
-    const s = vanScale(st.laneF), y = vanY(st.laneF) - airY(st);
-    K.place(st.drv, clamp(st.vx + 30 * s, 40, W - 40), y - 40 * s);
-    K.place(st.spt, clamp(st.vx - 12 * s, 40, W - 40), y - 112 * s);
-  }
-
-  /* ---------- what to do next ----------
-     plan(st): { drv: { lane (where to be), horn, x, why, clear: [s of free road per lane] }, spt: { aim, act ('tap' |
-       'hold' | false), down, why, f (the junk it is watching) }, ramp (s until the next broken bridge, 99 if none),
-       low (s until the next low bridge) } */
-  function arrival(st, h) {
-    const sx = h.d - st.dist, s = vanScale(st.laneF), front = st.vx + S.vanFront * s, back = st.vx - S.vanBack * s;
-    if (sx + h.w < back) return -1;
-    if (sx < front) return 0;
-    return (sx - front) / speed(st);
-  }
-  function plan(st) {
-    const out = { drv: { lane: st.lane, horn: false, x: S.vx0, why: 'cruise', clear: [99, 99, 99] }, spt: { aim: 3, act: false, down: false, why: 'watch' }, ramp: 99, low: 99 };
-    if (!st.obs || st.state !== 'go') return out;
-    const clear = [99, 99, 99];
-    for (const h of st.obs) {
-      if (h.hit && !h.fly) continue;
-      if (h.fly) continue;
-      const t = arrival(st, h);
-      if (t < 0 || t > 4) continue;
-      if (h.kind === 'ramp') { out.ramp = Math.min(out.ramp, t); continue; }
-      if (h.kind === 'low') out.low = Math.min(out.low, t);
-      const ls = h.kind === 'cow' ? [Math.floor(h.lf), Math.ceil(h.lf), h.to] : h.lanes;
-      const w = h.soft ? 0.8 : 0; // a puddle only matters a little
-      for (const l of ls) clear[l] = Math.min(clear[l], t + w);
-    }
-    out.drv.clear = clear;
-    // lane: stay unless the lane ahead is blocked soon and a neighbour is clearly better (one lane at a time)
-    const cur = st.lane;
-    let best = cur;
-    if (clear[cur] < 1.7) {
-      for (const l of [cur - 1, cur + 1]) if (l >= 0 && l <= 2 && clear[l] > clear[best] + 0.25) best = l;
-      // two lanes away is better and the middle is passable for the moment
-      if (best === cur) for (const l of [cur - 2, cur + 2]) { const mid = (cur + l) / 2; if (l >= 0 && l <= 2 && clear[l] > clear[cur] + 0.4 && clear[mid] > 0.45) best = mid; }
-    }
-    out.drv.lane = best; out.drv.why = best === cur ? 'cruise' : 'dodge';
-    // the horn: for a broken bridge (boosting as it arrives), or to win ground back when it's close
-    if (st.hornCd <= 0 && st.boostT <= 0) {
-      if (out.ramp <= 0.8) { out.drv.horn = true; out.drv.why = 'ramp'; }
-      else if (st.gap < 0.35 && out.ramp > 7) { out.drv.horn = true; out.drv.why = 'gap'; }
-    }
-    if (st.dish) out.drv.lane = st.lane;
-    // ease forward when things are calm (wins gap), back to the middle when the road is busy
-    out.drv.x = Math.min(...clear) > 2 ? S.vx0 + 70 : S.vx0;
-    // the spotter: the dish, a low bridge, then the junk that lands soonest
-    const O = st.spot;
-    if (out.low < 0.55 || st.obs.some(h => h.kind === 'low' && !h.hit && overlap(st, h))) { out.spt.down = true; out.spt.why = 'duck'; return out; }
-    if (st.dish) { out.spt.aim = 3; out.spt.act = O.aim === 3 && O.sw < 0 ? 'tap' : false; out.spt.why = 'dish'; return out; }
-    let f = null;
-    for (const q of st.flying) if (!q.done && (!f || q.T - q.t < f.T - f.t)) f = q;
-    if (f) {
-      const left = f.T - f.t;
-      out.spt.f = f;
-      if (f.size === 'cow') { out.spt.act = left < 0.62 ? 'hold' : false; out.spt.why = 'cow'; }
-      else {
-        out.spt.aim = f.dir; out.spt.why = 'bat';
-        if (O.aim === f.dir && O.sw < 0 && left <= 0.34 && left > 0.05) out.spt.act = 'tap';
-        else if (O.sw >= 0 && O.sw < S.swingReady) out.spt.act = false;
-      }
-    }
-    return out;
-  }
-
-  /* ---------- drawing ---------- */
-  function draw(st) {
-    const t = st.clock, cx = st.dist, fl = K.flashA(st), dark = st.dark + (st.state === 'end' && st.lastRoom ? 0 : 0);
-    const sh = st.shake * 3 * Math.sin(t * 60);
-    K.sky(cx, t, { mood: 'storm', flash: fl, bolt: st.bolt, dark: dark * 0.8 });
-    K.farm(cx, t, { horizon: 330, dark: dark });
-    ctx.save(); ctx.translate(0, sh);
-    drawRoad(st, t);
-    ctx.restore();
-  }
-  // the road repeats every ROAD_P px (a multiple of the 80 px lane dash): one picture, copied along as it scrolls
-  const ROAD_P = 1040;
-  const R33 = n => K.hash(n * 1.37 + 0.21);
-  function drawRoad(st, t) {
-    const off = st.dist;
-    const x0 = -(((off % ROAD_P) + ROAD_P) % ROAD_P);
-    for (let i = 0; x0 + i * ROAD_P < W; i++) K.pic('road33', ROAD_P + 4, H - 356, 0, 10, paintRoad, x0 + i * ROAD_P, 366);
-    // the near verge: grass flattened by the wind (live, it streams)
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#3e5028'; ctx.beginPath();
-    for (let x = -(off * 1.1 % 14); x < W; x += 14) { ctx.moveTo(x, 540); ctx.quadraticCurveTo(x + 6, 528, x + 16, 522 + Math.sin(t * 6 + x) * 2); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,190,110,0.45)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = -(off * 1.1 % 14) + 7; x < W; x += 14) { ctx.moveTo(x, 540); ctx.quadraticCurveTo(x + 5, 530, x + 13, 526 + Math.sin(t * 6 + x * 1.3) * 2); }
-    ctx.stroke();
-    // road signs and mile posts on the far shoulder
-    for (let x = -(off % 520); x < W + 60; x += 520) {
-      const k = Math.round((x + off) / 520);
-      // a galvanised post, its shadow on the gravel and a concrete foot
-      ctx.fillStyle = 'rgba(20,20,24,0.3)'; ctx.beginPath(); ctx.ellipse(x + 24, 384, 9, 2.5, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#8a8a82'; ctx.fillRect(x + 17, 380, 10, 5);
-      ctx.fillStyle = '#5a5e66'; ctx.fillRect(x + 20, 334, 4, 50);
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x + 20, 334, 1.5, 50);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 23, 334, 1, 50);
-      ctx.fillStyle = '#3a3e46'; for (let j = 0; j < 7; j++) ctx.fillRect(x + 21.5, 350 + j * 4.5, 1, 1.5);
-      if (k % 3 === 0) {
-        // a green highway sign sized to its words, with a white inner border and two bolts
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(x - 18, 322, 84, 26, 4); ctx.fill();
-        ctx.fillStyle = '#1e5a2a'; rr(x - 20, 319, 84, 26, 4); ctx.fill();
-        ctx.fillStyle = '#2a7a3a'; rr(x - 20, 319, 84, 24, 4); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(x - 19, 320, 82, 7, 3); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2; rr(x - 17, 322, 78, 20, 3); ctx.stroke();
-        ctx.fillStyle = '#c8d0c8'; circle(x - 14, 332, 1); ctx.fill(); circle(x + 58, 332, 1); ctx.fill();
-        text('SHELTER ' + (3 + (k % 5)) + ' mi', x + 22, 332, 10, '#ffffff', 'center', 'body');
+  // ---------- Bo, on the roof
+  roof(st, dt) {
+    const o = st.o, b = st.b, p = G.players[1], inp = o.stun > 0 || st.lost ? {} : p.input, float = st.sky ? 0.32 : 1; if (o.stun > 0) o.stun -= dt; if (o.sw > 0) o.sw -= dt; if (o.cd > 0) o.cd -= dt;
+    const v = ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 205; o.run += (v - o.run) * Math.min(1, dt * (o.stun > 0 ? 3 : 16)); if (v) p.face = Math.sign(v); o.rx = clamp(o.rx + o.run * dt, -128, 14); const was = o.deck === undefined ? this.deckY(st) : o.deck, dy = this.deckY(st), dv = clamp((dy - was) / dt, -1200, 1200); o.deck = dy;
+    if (p.pendingJump) { p.pendingJump = false; o.want = 0.12; } if (o.want > 0) { o.want -= dt; if (o.on && o.stun <= 0) { o.on = false; o.vy = st.sky ? dv * 0.6 - 190 : Math.min(dv, 0) * 0.75 - 620; o.want = 0; Sfx.play('jump', 1); } }
+    if (o.on) { o.y = dy; o.vy = dv; } else { if (o.vy < -200 && !inp.jump && o.stun <= 0 && !st.sky) o.vy += 1500 * dt; o.vy += 1700 * float * dt; o.y += o.vy * dt; if (o.y >= dy && o.vy >= dv - 60) { o.y = dy; if (!o.on) Sfx.play('land'); o.on = true; } }
+    if (p.pendingAct) { p.pendingAct = false; if (o.cd <= 0 && o.stun <= 0) { o.sw = 0.24; o.cd = 0.36; Sfx.play('trSwing'); } }
+  },
+  // throw something at the roof
+  toss(st, k, kind, o = {}) { const pet = kind === 'pet', big = k === 'house' || k === 'boxcar' || k === 'cow'; const q = Object.assign({ k, kind, t: 0, T: pet ? 2.5 : 1.75, x0: -330 - Math.random() * 90, y0: -560, rx: clamp(pet ? (st.o.rx > -56 ? -112 : 0) + Math.random() * 20 - 10 : st.o.rx + (Math.random() - 0.5) * 60, -120, 6), rot: 0, vr: pet ? 1.2 : 5 + Math.random() * 3, s: pet ? 1.15 : big ? 0.72 : 1.25, x: 0, y: 0, bat: 0 }, o); st.air.push(q); return q; },
+  junk(st, dt) {
+    const o = st.o, b = st.b, [bx, by] = this.boAt(st), R = -AL.roof - 16;
+    for (const q of st.air) {
+      q.t += dt; q.rot += q.vr * dt;
+      if (q.bat) { q.bat += dt; if (q.pile) { const u = Math.min(1, q.bat / 0.42), X = q.pile.x - 10, Y = AL.road(X) - 60; q.x = q.sx + (X - q.sx) * u; q.y = q.sy + (Y - q.sy) * u - Math.sin(u * 3.14) * 70; if (u >= 1) { this.burst(st, q.pile); q.gone = true; } } else { q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.bat > 1.6) q.gone = true; } continue; }
+      const u = Math.min(1, q.t / q.T), w = q.kind === 'pet' ? u : u * u * 0.45 + u * 0.55; [q.x, q.y] = this.at(st, 0, 0); q.x += q.x0 + (q.rx - q.x0) * w + (q.kind === 'pet' ? Math.sin(q.t * 3) * 30 * (1 - u) : 0); q.y += q.y0 + (R - q.y0) * u * (q.kind === 'pet' ? 1 : u * 0.6 + 0.4) - (q.kind === 'pet' ? 0 : Math.sin(u * 3.14) * 70);
+      const d = Math.hypot(q.x - bx, q.y - by);
+      if (q.kind === 'pet') {
+        if (o.sw > 0.05 && d < 70 && u > 0.7) { Object.assign(q, { t: 0, T: 1.4, x0: q.x - b.x, y0: q.y - b.y, rx: clamp(o.rx + 40, -118, 4) }); o.sw = 0; FX.word('Oops!', q.x, q.y - 40, '#ffffff', 18); Sfx.play('stormBoing'); continue; }
+        if (u > 0.82 && Math.abs(q.x - bx) < 38 && Math.abs(q.y - by) < 52 && o.stun <= 0) { q.gone = true; q.ev.sure = true; if (!q.ev.in) { q.ev.in = true; st.saved.push(q.k); } FX.word(q.k === 'granny' ? 'Why, thank you!' : 'Got you!', bx, by - 60, '#ffe08a', 24); FX.ring(bx, by, 60, '#fff2b0', 5, 0.4); FX.sparks(bx, by - 10, 14, '#ffe08a'); Sfx.play('trCatch'); const v = TAG.K[q.k] && TAG.K[q.k].say; if (v) Sfx.play(v); Cam.punch(0.03); continue; }
+        if (u >= 1) { if (!q.again) { Object.assign(q, { again: true, t: 0, T: 1.15, x0: q.x - b.x, y0: R - 20, up: 1, rx: clamp(q.rx + (q.rx > -56 ? -74 : 74), -118, 4) }); q.y0 = R - 200; q.t = 0; Sfx.play('stormBoing'); FX.dust(q.x, q.y, 0, 5, 'rgba(255,255,255,0.7)'); } else { q.kind = 'gone'; Object.assign(q, { bat: 0.01, vx: b.vx * 0.5, vy: -430, brolly: true }); FX.word('Whoops!', q.x, q.y - 40, '#ffffff', 18); } }
       } else {
-        // a diamond warning sign: a dark rim, a lit upper edge, a scuffed face
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.moveTo(x + 24, 318); ctx.lineTo(x + 38, 332); ctx.lineTo(x + 24, 346); ctx.lineTo(x + 10, 332); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1c1a20'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(x + 22, 316); ctx.lineTo(x + 36, 330); ctx.lineTo(x + 22, 344); ctx.lineTo(x + 8, 330); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#d8a820'; ctx.beginPath(); ctx.moveTo(x + 36, 330); ctx.lineTo(x + 22, 344); ctx.lineTo(x + 8, 330); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(x + 22, 318.5); ctx.lineTo(x + 33.5, 330); ctx.lineTo(x + 22, 341.5); ctx.lineTo(x + 10.5, 330); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(x + 22, 316); ctx.lineTo(x + 36, 330); ctx.lineTo(x + 22, 344); ctx.lineTo(x + 8, 330); ctx.closePath(); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 10, 329); ctx.lineTo(x + 22, 317.5); ctx.lineTo(x + 30, 325.5); ctx.stroke();
-        ctx.fillStyle = 'rgba(120,90,30,0.35)'; circle(x + 28 - (k % 4) * 3, 336, 1.6); ctx.fill(); circle(x + 15, 333 + (k % 3), 1.1); ctx.fill();
-        ctx.fillStyle = '#1c1a20'; ctx.fillRect(x + 21, 324, 2, 8); ctx.fillRect(x + 21, 334, 2, 2);
-      }
-    }
-    // telephone poles along the far side: grained wood, a crossarm with glass insulators, sagging wires
-    for (let x = -(off * 0.9 % 240); x < W + 240; x += 240) {
-      const k = Math.round((x + off * 0.9) / 240);
-      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x, 270, 5, 100); ctx.fillRect(x - 12, 278, 29, 4);
-      ctx.fillStyle = '#33281c'; ctx.fillRect(x + 3.5, 270, 1.5, 100); ctx.fillRect(x - 12, 281, 29, 1.2);
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, 270, 1.5, 100); ctx.fillRect(x - 12, 278, 29, 1);
-      ctx.fillStyle = 'rgba(30,20,12,0.5)'; for (let j = 0; j < 6; j++) ctx.fillRect(x + 1 + (j % 3), 290 + j * 12, 1, 6 + (j % 2) * 4);
-      ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 1, 300, 7, 2); ctx.fillRect(x + 1, 346, 3, 3);
-      ctx.fillStyle = '#7ab8a0'; for (const ix of [-10, 13]) { ctx.fillRect(x + ix, 274, 3, 4); }
-      ctx.fillStyle = '#d8f0e4'; for (const ix of [-10, 13]) ctx.fillRect(x + ix, 274, 1.2, 2);
-      if (k % 3 === 1) { ctx.fillStyle = '#6a6e74'; rr(x + 5, 292, 9, 13, 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x + 6, 293, 2, 11); ctx.fillStyle = '#3a3e44'; ctx.fillRect(x + 5, 291, 9, 2); }
-    }
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = -(off * 0.9 % 240); x < W + 240; x += 240) { ctx.moveTo(x - 10, 280); ctx.quadraticCurveTo(x + 110, 296 + Math.sin(t * 4 + x) * 4, x + 230, 280); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(42,42,48,0.6)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = -(off * 0.9 % 240); x < W + 240; x += 240) { ctx.moveTo(x + 14, 277); ctx.quadraticCurveTo(x + 134, 291 + Math.sin(t * 4 + x + 1) * 4, x + 253, 277); }
-    ctx.stroke();
-  }
-  // the still road: far grass and gravel, the asphalt (grain, wheel polish, patches, cracks sealed with tar,
-  // worn paint), the crumbling near edge and the near verge. Drawn in screen y, from y 356; x from 0 to ROAD_P + 4.
-  function paintRoad() {
-    const P = ROAD_P, R = R33;
-    ctx.translate(0, -366);
-    const wrap = (x, r, f) => { f(x); if (x - r < 4) f(x + P); if (x + r > P) f(x - P); };
-    // far grass bank with tufts against the sky line
-    const gg = ctx.createLinearGradient(0, 356, 0, 382); gg.addColorStop(0, '#76884e'); gg.addColorStop(1, '#5a6a3a');
-    ctx.fillStyle = gg; ctx.fillRect(0, 366, P + 8, 16);
-    ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-    for (const [col, n0] of [['#4e602e', 0], ['#86985a', 1]]) {
-      ctx.strokeStyle = col; ctx.beginPath();
-      for (let k = 0; k < 260; k++) { const x = R(k * 2 + n0 + 10) * P, h = 4 + R(k + 900 + n0) * 7, lean = -2 - R(k + 400) * 3; wrap(x, 6, X => { ctx.moveTo(X, 381); ctx.quadraticCurveTo(X + lean * 0.3, 381 - h * 0.6, X + lean, 381 - h); }); }
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(30,40,20,0.3)'; ctx.fillRect(0, 378, P + 8, 3);
-    // the gravel shoulder: a bed of grey and tan stones, each lit on top
-    ctx.fillStyle = '#5a5244'; ctx.fillRect(0, 380, P + 8, 8);
-    const gravel = ['#7a7266', '#8a8478', '#6a6258', '#9a8a70', '#5e5a54'];
-    for (let c = 0; c < gravel.length; c++) {
-      ctx.fillStyle = gravel[c]; ctx.beginPath();
-      for (let k = c; k < 330; k += gravel.length) { const x = R(k + 30) * P, y = 381 + R(k + 31) * 6, r = 0.8 + R(k + 32) * 1.6; wrap(x, r, X => { ctx.moveTo(X + r, y); ctx.ellipse(X, y, r, r * 0.7, 0, 0, TAU); }); }
-      ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath();
-    for (let k = 0; k < 330; k += 2) { const x = R(k + 30) * P, y = 381 + R(k + 31) * 6, r = 0.8 + R(k + 32) * 1.6; wrap(x, r, X => { ctx.moveTo(X + r * 0.6, y - r * 0.3); ctx.arc(X, y - r * 0.3, r * 0.5, 0, TAU); }); }
-    ctx.fill();
-    // the asphalt body
-    const g = ctx.createLinearGradient(0, 386, 0, 512);
-    g.addColorStop(0, '#42424a'); g.addColorStop(0.5, '#4c4c54'); g.addColorStop(1, '#5a5a62');
-    ctx.fillStyle = g; ctx.fillRect(0, 386, P + 8, 126);
-    // broad tone blotches so it is never one flat grey
-    for (let k = 0; k < 26; k++) { const x = R(k + 60) * P, y = 392 + R(k + 61) * 112, rx = 40 + R(k + 62) * 90, ry = 6 + R(k + 63) * 12; ctx.fillStyle = R(k + 64) < 0.5 ? 'rgba(30,30,38,0.12)' : 'rgba(120,120,128,0.08)'; wrap(x, rx, X => { ctx.beginPath(); ctx.ellipse(X, y, rx, ry, 0, 0, TAU); ctx.fill(); }); }
-    // polished wheel tracks along each lane, a faint oil drip line between them
-    for (const ly of LY) {
-      ctx.fillStyle = 'rgba(22,22,28,0.16)'; ctx.fillRect(0, ly - 8, P + 8, 5); ctx.fillRect(0, ly + 6, P + 8, 4);
-      ctx.fillStyle = 'rgba(200,210,224,0.06)'; ctx.fillRect(0, ly - 8, P + 8, 1.5);
-    }
-    ctx.fillStyle = 'rgba(16,14,20,0.25)';
-    for (let k = 0; k < 60; k++) { const x = R(k + 80) * P, y = LY[k % 3] - 1 + R(k + 81) * 3, rx = 3 + R(k + 82) * 8; wrap(x, rx, X => { ctx.beginPath(); ctx.ellipse(X, y, rx, 1.6, 0, 0, TAU); ctx.fill(); }); }
-    // patches of newer, darker tarmac with crisp seams
-    for (let k = 0; k < 5; k++) {
-      const x = 40 + k * 205 + R(k + 100) * 80, y = 394 + R(k + 101) * 84, w = 50 + R(k + 102) * 70, h = 12 + R(k + 103) * 18;
-      ctx.fillStyle = 'rgba(28,28,34,0.2)'; rr(x, y, w, h, 3); ctx.fill();
-      ctx.strokeStyle = 'rgba(14,14,18,0.3)'; ctx.lineWidth = 1.2; rr(x, y, w, h, 3); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,150,158,0.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 1, y + h + 1); ctx.lineTo(x + w + 1, y + h + 1); ctx.lineTo(x + w + 1, y + 1); ctx.stroke();
-    }
-    // the grain: thousands of light and dark chips of stone in the tar
-    for (const [col, n0, nn, rs] of [['rgba(18,18,24,0.5)', 0, 1500, 1.2], ['rgba(170,170,176,0.32)', 1, 1300, 0.9], ['rgba(220,216,200,0.35)', 2, 260, 0.8]]) {
-      ctx.fillStyle = col; ctx.beginPath();
-      for (let k = 0; k < nn; k++) { const x = R(k * 3 + n0 + 2000) * P, y = 387 + R(k * 3 + n0 + 7000) * 124, r = 0.4 + R(k + n0 * 3000 + 11000) * rs; ctx.rect(x, y, r * 1.6, r); if (x < 4) ctx.rect(x + P, y, r * 1.6, r); }
-      ctx.fill();
-    }
-    // cracks: a jagged line with branches, some sealed with a glossy tar snake
-    const crack = (sx, sy, n, seed, sealed) => {
-      const pts = [[sx, sy]]; let x = sx, y = sy;
-      for (let j = 0; j < n; j++) { x += 6 + R(seed + j) * 12; y += (R(seed + j + 50) - 0.5) * 14; y = clamp(y, 390, 506); pts.push([x, y]); }
-      const path = (dx) => { ctx.beginPath(); ctx.moveTo(pts[0][0] + dx, pts[0][1]); for (const p of pts) ctx.lineTo(p[0] + dx, p[1]); };
-      for (const dx of [0, -P]) {
-        if (dx && x < P - 4) continue;
-        if (sealed) { ctx.strokeStyle = 'rgba(28,28,34,0.8)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; path(dx); ctx.stroke(); ctx.strokeStyle = 'rgba(160,170,190,0.25)'; ctx.lineWidth = 1; ctx.save(); ctx.translate(0, -1.5); path(dx); ctx.stroke(); ctx.restore(); }
-        ctx.strokeStyle = 'rgba(14,14,18,0.55)'; ctx.lineWidth = 1.1; path(dx); ctx.stroke();
-        ctx.strokeStyle = 'rgba(160,160,168,0.2)'; ctx.lineWidth = 1; ctx.save(); ctx.translate(0.8, 1); path(dx); ctx.stroke(); ctx.restore();
-        ctx.strokeStyle = 'rgba(14,14,18,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath();
-        for (let j = 2; j < pts.length; j += 3) { const p = pts[j], a = (R(seed + j + 90) - 0.5) * 2.4 + (j % 2 ? 1 : -1); ctx.moveTo(p[0] + dx, p[1]); ctx.lineTo(p[0] + dx + Math.cos(a) * 10, p[1] + Math.sin(a) * 10); ctx.lineTo(p[0] + dx + Math.cos(a + 0.4) * 16, p[1] + Math.sin(a + 0.4) * 16); }
-        ctx.stroke();
-      }
-      ctx.lineJoin = 'miter';
-    };
-    for (let k = 0; k < 9; k++) crack(R(k + 150) * P, 392 + R(k + 151) * 110, 5 + Math.floor(R(k + 152) * 9), k * 97 + 3, k % 3 === 0);
-    // the lane dashes: a creamy paint, worn through in places, lit on top
-    for (const y of [425, 467]) {
-      for (let x = 0; x < P + 4; x += 80) {
-        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + 1.5, 40, 2.5);
-        ctx.fillStyle = K.COL.roadLine; ctx.fillRect(x, y, 40, 3);
-        ctx.fillStyle = 'rgba(255,255,250,0.55)'; ctx.fillRect(x, y, 40, 1);
-        const kk = Math.round(x / 80) + y;
-        ctx.fillStyle = 'rgba(70,70,78,0.85)'; for (let j = 0; j < 6; j++) ctx.fillRect(x + R(kk * 7 + j) * 37, y + R(kk * 7 + j + 3) * 2.5, 1.5 + R(kk + j) * 3, 1.2);
-      }
-    }
-    // the edge lines, worn, and the road's own crumbling lip on the near side
-    ctx.fillStyle = '#e8e8e0'; ctx.fillRect(0, 388, P + 8, 2); ctx.fillRect(0, 508, P + 8, 2);
-    ctx.fillStyle = 'rgba(70,70,76,0.8)'; for (let k = 0; k < 80; k++) { const x = R(k + 1200) * P; ctx.fillRect(x, k % 2 ? 388 : 508, 2 + R(k + 1201) * 5, 2); }
-    ctx.fillStyle = '#4a4a50'; ctx.fillRect(0, 510, P + 8, 4);
-    ctx.fillStyle = '#3a3a40'; ctx.beginPath(); ctx.moveTo(0, 514);
-    for (let x = 0; x <= P + 8; x += 8) ctx.lineTo(x, 514 + (Math.round(x / 8) % 3 === 1 ? 3 : 0.5) + R(x + 1300) * 2);
-    ctx.lineTo(P + 8, 510); ctx.lineTo(0, 510); ctx.closePath(); ctx.fill();
-    // a wet sheen across the lanes
-    ctx.fillStyle = 'rgba(200,210,220,0.07)'; for (let k = 0; k < 4; k++) ctx.fillRect(0, 400 + k * 28, P + 8, 6);
-    ctx.fillStyle = 'rgba(200,214,230,0.08)'; for (let k = 0; k < 14; k++) { const x = R(k + 1400) * P, y = 395 + R(k + 1401) * 110, rx = 20 + R(k + 1402) * 40; wrap(x, rx, X => { ctx.beginPath(); ctx.ellipse(X, y, rx, 2.5, 0, 0, TAU); ctx.fill(); }); }
-    // the near verge: earth, then grass with darker clumps, clover and a few stones
-    const vg = ctx.createLinearGradient(0, 512, 0, 540); vg.addColorStop(0, '#4e5e34'); vg.addColorStop(0.3, '#5e7040'); vg.addColorStop(1, '#526436');
-    ctx.fillStyle = vg; ctx.fillRect(0, 514, P + 8, H - 514);
-    ctx.fillStyle = '#5a4a34'; ctx.beginPath(); for (let k = 0; k < 40; k++) { const x = R(k + 1500) * P, w = 10 + R(k + 1501) * 30; wrap(x, w, X => { ctx.moveTo(X, 515); ctx.ellipse(X, 515, w, 2.5, 0, 0, Math.PI); }); } ctx.fill();
-    for (const [col, n0] of [['#3e5028', 0], ['#6e8448', 1], ['#7e9450', 2]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.beginPath();
-      for (let k = 0; k < 220; k++) { const x = R(k * 3 + n0 + 1600) * P, y = 520 + R(k * 3 + n0 + 1700) * 20, h = 4 + R(k + n0 * 300 + 1800) * 7; wrap(x, 6, X => { ctx.moveTo(X, y); ctx.lineTo(X - 2 - h * 0.4, y - h); }); }
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#4a7a3a'; for (let k = 0; k < 18; k++) { const x = R(k + 1900) * P, y = 524 + R(k + 1901) * 12; wrap(x, 6, X => { for (let j = 0; j < 3; j++) { const a = j / 3 * TAU - 1.57; ctx.beginPath(); ctx.arc(X + Math.cos(a) * 2.2, y + Math.sin(a) * 2.2, 2, 0, TAU); ctx.fill(); } }); }
-    for (let k = 0; k < 16; k++) { const x = R(k + 2000) * P, y = 520 + R(k + 2001) * 16, r = 2 + R(k + 2002) * 3; wrap(x, r, X => { ctx.fillStyle = '#7a7468'; ctx.beginPath(); ctx.ellipse(X, y, r, r * 0.7, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(X - r * 0.3, y - r * 0.3, r * 0.45, r * 0.28, 0, 0, TAU); ctx.fill(); }); }
-    ctx.lineCap = 'butt';
-  }
-  function drawObs(st, t, lane) {
-    for (const h of st.obs) {
-      const sx = h.d - st.dist;
-      if (sx > W + 40 || sx + h.w < -80) continue;
-      if (h.kind === 'cow') { if (Math.round(h.lf) !== lane) continue; }
-      else if (h.kind === 'pole') { if (Math.min(...h.lanes) !== lane) continue; }
-      else if (h.kind === 'ramp' || h.kind === 'low') { if (lane !== 0) continue; }
-      else if (h.lanes[0] !== lane) continue;
-      const y = h.kind === 'cow' ? vanY(h.lf) : LY[lane], s = vanScale(h.kind === 'cow' ? h.lf : lane);
-      ctx.save(); ctx.translate(0, h.fy || 0);
-      if (h.kind === 'wreck') drawWreck(sx, y, h.w, s, h, t);
-      else if (h.kind === 'pole') drawPole(sx, h, t);
-      else if (h.kind === 'cow') { ctx.save(); ctx.translate(sx + h.w / 2, y - 22 * s); if (h.fly) ctx.rotate(h.fly.r); ctx.scale(-1, 1); K.debris('cow', 0, 0, 0, s); ctx.restore(); }
-      else if (h.kind === 'puddle') drawPuddle(sx, y, h, s, t);
-      else if (h.kind === 'ramp') drawRamp(sx, h, t);
-      else if (h.kind === 'low') drawLowSupports(sx, h);
-      ctx.restore();
-    }
-  }
-  // a puddle: a muddy rim, dark water reflecting the grey sky, a pale streak of light and rain rings
-  function drawPuddle(sx, y, h, s, t) {
-    const cx = sx + h.w / 2, rx = h.w / 2, ry = 9 * s;
-    ctx.fillStyle = 'rgba(70,58,44,0.7)'; ctx.beginPath(); ctx.ellipse(cx, y - 3, rx + 5, ry + 3, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(90,80,64,0.85)'; ctx.beginPath(); ctx.ellipse(cx, y - 4, rx, ry, 0, 0, TAU); ctx.fill();
-    const g = ctx.createLinearGradient(0, y - 4 - ry, 0, y - 4 + ry); g.addColorStop(0, 'rgba(40,46,56,0.85)'); g.addColorStop(0.6, 'rgba(96,110,124,0.75)'); g.addColorStop(1, 'rgba(150,164,176,0.7)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, y - 4, rx - 3, ry - 2, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(30,34,40,0.5)'; ctx.beginPath(); ctx.ellipse(cx - rx * 0.3, y - 4 - ry * 0.3, rx * 0.35, ry * 0.25, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(230,236,244,0.55)'; rr(cx - rx * 0.5, y - 4 + ry * 0.25, rx * 0.6, 1.6, 0.8); ctx.fill(); rr(cx + rx * 0.2, y - 4 + ry * 0.45, rx * 0.25, 1.2, 0.6); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,30,20,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, y - 4, rx, ry, 0, 0.1, Math.PI - 0.1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(200,210,220,0.5)'; ctx.lineWidth = 1.5; for (let k = 0; k < 3; k++) { const u = (t * 1.5 + k / 3) % 1; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(cx + (k - 1) * 30, y - 4, 4 + u * 14, 1 + u * 4, 0, 0, TAU); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-  }
-  // a wrecked car: two-tone paint lit from above, dents, rust, a cracked windscreen, a hanging bumper, rims and tread
-  function drawWreck(x, y, w, s, h, t) {
-    ctx.save(); ctx.translate(x + w / 2, y); if (h.fly) ctx.rotate(h.fly.r * 0.3); ctx.scale(s, s);
-    const cols = ['#8a3a3a', '#3a5a8a', '#6a7a3a'][h.look], dk = mixCol(cols, '#141418', 0.45), lt = mixCol(cols, '#ffffff', 0.3);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 2, 52, 6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(20,20,26,0.35)'; ctx.beginPath(); ctx.ellipse(-8, 0, 30, 3.5, 0, 0, TAU); ctx.fill();
-    ctx.rotate(0.08 * (h.look - 1));
-    const body = () => { ctx.beginPath(); ctx.moveTo(-48, -10); ctx.lineTo(-44, -30); ctx.lineTo(-20, -32); ctx.lineTo(-8, -50); ctx.lineTo(24, -50); ctx.lineTo(36, -30); ctx.lineTo(48, -28); ctx.lineTo(48, -10); ctx.closePath(); };
-    const g = ctx.createLinearGradient(0, -50, 0, -10); g.addColorStop(0, lt); g.addColorStop(0.45, cols); g.addColorStop(1, dk);
-    ctx.fillStyle = g; body(); ctx.fill();
-    ctx.save(); body(); ctx.clip();
-    // lower sill and the door seams, a handle, a crease of a dent with its own light and shade
-    ctx.fillStyle = dk; ctx.fillRect(-50, -16, 100, 7);
-    ctx.strokeStyle = 'rgba(20,20,26,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-16, -31); ctx.lineTo(-16, -12); ctx.moveTo(14, -31); ctx.lineTo(16, -12); ctx.moveTo(-46, -24); ctx.lineTo(48, -22); ctx.stroke();
-    ctx.fillStyle = '#c8ccd2'; ctx.fillRect(-12, -26, 6, 1.6); ctx.fillRect(18, -26, 6, 1.6);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(10, -22, 12, 6, 0.3, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(10, -22, 12, 6, 0.3, Math.PI * 0.9, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(-32, -26, 7, 3, -0.2, 0, TAU); ctx.fill();
-    // rust blooms and scratches
-    ctx.fillStyle = '#8a4a1e'; for (const [rx, ry, r] of [[-40, -14, 3.5], [-36, -12, 2], [40, -15, 3], [44, -18, 1.8], [-22, -14, 1.6]]) { ctx.beginPath(); ctx.ellipse(rx, ry, r * 1.4, r, 0, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#b8682a'; for (const [rx, ry] of [[-40, -15], [40, -16]]) { circle(rx, ry, 1.2); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(230,230,236,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(20, -20); ctx.lineTo(34, -17); ctx.moveTo(22, -18); ctx.lineTo(30, -16); ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 2; body(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-43, -29); ctx.lineTo(-20, -31); ctx.lineTo(-8, -48.5); ctx.lineTo(23, -48.5); ctx.stroke();
-    // windows: the windscreen glass, a dark back window, a crazed crack
-    ctx.fillStyle = '#a8c0d0'; ctx.beginPath(); ctx.moveTo(-4, -46); ctx.lineTo(10, -46); ctx.lineTo(10, -32); ctx.lineTo(-14, -32); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(-2, -45); ctx.lineTo(3, -45); ctx.lineTo(-6, -33); ctx.lineTo(-10, -33); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#4a5a68'; ctx.beginPath(); ctx.moveTo(14, -46); ctx.lineTo(22, -46); ctx.lineTo(31, -32); ctx.lineTo(14, -32); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(200,220,236,0.35)'; ctx.beginPath(); ctx.moveTo(16, -45); ctx.lineTo(19, -45); ctx.lineTo(24, -36); ctx.lineTo(21, -36); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-2, -44); ctx.lineTo(6, -36); ctx.lineTo(0, -34); ctx.moveTo(6, -36); ctx.lineTo(9, -40); ctx.moveTo(2, -40); ctx.lineTo(-4, -38); ctx.stroke();
-    // lamps (one smashed), a hanging bumper
-    ctx.fillStyle = '#fff4c8'; rr(42, -27, 6, 5, 1.5); ctx.fill(); ctx.fillStyle = '#8a2a2a'; rr(-48, -25, 4, 6, 1); ctx.fill();
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(43, -26); ctx.lineTo(46, -23); ctx.lineTo(44, -22); ctx.stroke();
-    ctx.fillStyle = '#9aa0a8'; ctx.save(); ctx.translate(48, -12); ctx.rotate(0.35); rr(-3, -2, 9, 4, 1.5); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#9aa0a8'; rr(-51, -14, 6, 4, 1.5); ctx.fill();
-    // wheels: tread blocks, a rim with spokes, a lit edge
-    for (const wx of [-28, 30]) {
-      ctx.fillStyle = '#1a1a20'; circle(wx, -8, 10); ctx.fill();
-      ctx.fillStyle = '#2c2c34'; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; ctx.fillRect(wx + Math.cos(a) * 8.5 - 1, -8 + Math.sin(a) * 8.5 - 1, 2, 2); }
-      ctx.fillStyle = '#7a7e86'; circle(wx, -8, 5); ctx.fill();
-      ctx.strokeStyle = '#4a4e56'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + wx; ctx.moveTo(wx, -8); ctx.lineTo(wx + Math.cos(a) * 4.5, -8 + Math.sin(a) * 4.5); } ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(wx, -8, 4.5, Math.PI * 1.1, Math.PI * 1.6); ctx.lineTo(wx, -8); ctx.fill();
-      ctx.fillStyle = '#2a2a30'; circle(wx, -8, 1.5); ctx.fill();
-    }
-    // hazard lights blinking
-    if (Math.sin(t * 8) > 0) { ctx.fillStyle = 'rgba(255,180,58,0.35)'; circle(46, -24, 6); ctx.fill(); circle(-46, -20, 6); ctx.fill(); ctx.fillStyle = '#ffb43a'; circle(46, -24, 3); ctx.fill(); circle(-46, -20, 3); ctx.fill(); }
-    ctx.restore();
-  }
-  function drawPole(x, h, t) {
-    // a fallen power pole across two lanes: grained creosoted wood, a snapped butt, a crossarm with glass insulators,
-    // sparking wires and traffic cones
-    const y0 = LY[Math.min(...h.lanes)], y1 = LY[Math.max(...h.lanes)];
-    const ax = x + 10, ay = y0 - 34, bx = x + h.w - 6, by = y1 - 6, a = Math.atan2(by - ay, bx - ax), L = Math.hypot(bx - ax, by - ay);
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(ax + 4, y0 - 2); ctx.lineTo(bx + 6, y1 + 1); ctx.lineTo(bx - 6, y1 + 3); ctx.lineTo(ax - 6, y0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#5a3a24'; ctx.lineWidth = 12; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    // along the pole: shade underneath, grain lines, splits and the lit top
-    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
-    ctx.fillStyle = '#3e2816'; ctx.fillRect(0, 1.5, L, 4.5);
-    ctx.strokeStyle = 'rgba(30,18,8,0.6)'; ctx.lineWidth = 0.8; ctx.lineCap = 'butt'; ctx.beginPath();
-    for (let k = 0; k < 7; k++) { const yy = -4 + k * 1.3, s0 = K.hash(h.d + k) * L * 0.3; ctx.moveTo(s0, yy); ctx.lineTo(s0 + L * (0.4 + K.hash(h.d + k + 9) * 0.5), yy + 0.3); }
-    ctx.stroke();
-    ctx.fillStyle = '#2a1a0c'; for (let k = 0; k < 3; k++) { const s0 = 14 + k * L * 0.3; rr(s0, -1.5, 9 + k * 3, 1.4, 0.7); ctx.fill(); }
-    ctx.fillStyle = '#c8b070'; ctx.fillRect(L * 0.55, -5, 6, 3); ctx.fillStyle = '#2a1a0c'; ctx.fillRect(L * 0.55 + 1, -4.4, 4, 1.6);
-    ctx.fillStyle = '#7a5434'; ctx.fillRect(0, -6, L, 2.5);
-    ctx.fillStyle = 'rgba(255,230,190,0.3)'; ctx.fillRect(0, -6, L, 1);
-    ctx.restore();
-    // the snapped butt: pale splintered wood
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(a);
-    ctx.fillStyle = '#d8b880'; ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(5, -5); ctx.lineTo(2, -2); ctx.lineTo(8, 0); ctx.lineTo(3, 2); ctx.lineTo(6, 5); ctx.lineTo(-2, 6); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-1, -3); ctx.lineTo(5, -3); ctx.moveTo(-1, 1); ctx.lineTo(6, 1); ctx.stroke();
-    ctx.restore();
-    // the crossarm with its insulators
-    ctx.save(); ctx.translate(x + 18, y0 - 30); ctx.rotate(1.1);
-    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(-18, -3, 36, 5);
-    ctx.fillStyle = 'rgba(255,230,190,0.25)'; ctx.fillRect(-18, -3, 36, 1);
-    ctx.fillStyle = '#26180c'; ctx.fillRect(-18, 1, 36, 1);
-    for (const ix of [-14, 12]) { ctx.fillStyle = '#5aa890'; rr(ix - 2.5, -9, 5, 6, 1.5); ctx.fill(); ctx.fillStyle = '#c8f0e0'; ctx.fillRect(ix - 1.5, -8.5, 1.2, 4); ctx.fillStyle = '#3a7a64'; ctx.fillRect(ix - 2.5, -6, 5, 1); }
-    ctx.restore();
-    ctx.strokeStyle = '#1a1a20'; ctx.lineWidth = 1.5; ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(x + 12, y0 - 34); ctx.quadraticCurveTo(x - 30, y0 - 10, x - 20, y1 + 6); ctx.stroke();
-    ctx.strokeStyle = 'rgba(26,26,32,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 20, y0 - 40); ctx.quadraticCurveTo(x - 14, y0 - 4, x - 26, y1 + 2); ctx.stroke();
-    if (Math.sin(t * 23 + h.d) > 0.3) { ctx.fillStyle = '#bfe6ff'; for (let k = 0; k < 4; k++) circle(x - 20 + Math.random() * 8, y1 + 4 - Math.random() * 10, 1.6); ctx.fill(); }
-    // cones: a square rubber base, a lit side, a reflective collar
-    for (const l of h.lanes) {
-      const cy = LY[l];
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x - 9, cy - 1, 9, 2.2, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 18, cy - 3, 18, 3);
-      ctx.fillStyle = '#ff7a2a'; ctx.beginPath(); ctx.moveTo(x - 16, cy - 2); ctx.lineTo(x - 10, cy - 20); ctx.lineTo(x - 4, cy - 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#c84a14'; ctx.beginPath(); ctx.moveTo(x - 10, cy - 20); ctx.lineTo(x - 4, cy - 2); ctx.lineTo(x - 8.5, cy - 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,220,180,0.6)'; ctx.beginPath(); ctx.moveTo(x - 10.5, cy - 19); ctx.lineTo(x - 14.5, cy - 3); ctx.lineTo(x - 13, cy - 3); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 13, cy - 12, 6, 3); ctx.fillStyle = '#c8ccd2'; ctx.fillRect(x - 9.5, cy - 12, 2.5, 3);
-    }
-    ctx.restore();
-  }
-  function drawRamp(x, h, t) {
-    // a broken bridge: the road snaps off over a ditch of swirling water, a lip of tarmac to jump from
-    const wg = ctx.createLinearGradient(0, 386, 0, 512); wg.addColorStop(0, '#2a3a44'); wg.addColorStop(0.5, '#3a4a54'); wg.addColorStop(1, '#4a5e6a');
-    ctx.fillStyle = wg; ctx.fillRect(x + 20, 386, h.w - 20, 126);
-    ctx.fillStyle = 'rgba(20,30,36,0.5)'; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(x + h.w / 2 + (k - 2) * 22, 400 + k * 24, 26, 3, 0, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#5a7a8a'; for (let k = 0; k < 6; k++) { const yy = 400 + k * 20, u = (t * 0.8 + k * 0.2) % 1; ctx.globalAlpha = 0.6; ctx.fillRect(x + 20 + u * (h.w - 40), yy, 22, 3); }
-    ctx.fillStyle = '#c8dce6'; for (let k = 0; k < 6; k++) { const yy = 401 + k * 20, u = (t * 0.8 + k * 0.2 + 0.5) % 1; ctx.globalAlpha = 0.35; ctx.fillRect(x + 24 + u * (h.w - 48), yy, 10, 1.5); }
-    ctx.globalAlpha = 1;
-    // the snapped ends: tarmac on a concrete slab, rebar poking out, crumbs on the edge
-    const edge = (pts, dir) => {
-      ctx.fillStyle = '#7a766c'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2a2a30'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0] - dir * 5, p[1]); ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#9a9488'; ctx.beginPath(); for (let k = 0; k < 14; k++) { const p = pts[1 + (k % (pts.length - 3))], yy = 392 + k * 8.5; ctx.moveTo(p[0] + 1, yy); ctx.arc(p[0] - dir * 1.5, yy, 1.2 + (k % 3) * 0.5, 0, TAU); } ctx.fill();
-      ctx.strokeStyle = '#8a4a24'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
-      for (let k = 0; k < 4; k++) { const p = pts[1 + k], yy = 398 + k * 30; ctx.moveTo(p[0] - dir * 3, yy); ctx.lineTo(p[0] + dir * (9 + k % 2 * 5), yy + (k % 2 ? 4 : -3)); }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1] + 1); for (const p of pts.slice(1, -1)) ctx.lineTo(p[0] - dir * 0.5, p[1]); ctx.stroke();
-    };
-    edge([[x, 386], [x + 26, 386], [x + 16, 400], [x + 28, 430], [x + 14, 470], [x + 24, 512], [x, 512]], 1);
-    edge([[x + h.w, 386], [x + h.w - 18, 386], [x + h.w - 8, 420], [x + h.w - 20, 456], [x + h.w - 6, 512], [x + h.w, 512]], -1);
-    // broken railings: posts, a bent rail with a lit top
-    ctx.fillStyle = '#8a8e94'; for (const px of [x - 54, x - 24, x + h.w + 24, x + h.w + 54]) { ctx.fillRect(px, 376, 3, 10); }
-    ctx.strokeStyle = '#6a6e74'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(x - 60, 377); ctx.lineTo(x + 6, 377); ctx.lineTo(x + 20, 395); ctx.moveTo(x + h.w + 60, 377); ctx.lineTo(x + h.w - 4, 377); ctx.lineTo(x + h.w - 14, 361); ctx.stroke();
-    ctx.strokeStyle = '#c8c8c0'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x - 60, 376); ctx.lineTo(x + 6, 376); ctx.lineTo(x + 20, 394); ctx.moveTo(x + h.w + 60, 376); ctx.lineTo(x + h.w - 4, 376); ctx.lineTo(x + h.w - 14, 360); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 60, 375); ctx.lineTo(x + 6, 375); ctx.moveTo(x + h.w + 60, 375); ctx.lineTo(x + h.w - 4, 375); ctx.stroke();
-    ctx.lineJoin = 'miter';
-    // a ramp of planks someone propped up on a cinder block: grain, nails, a lit edge
-    ctx.fillStyle = '#6a6a66'; ctx.fillRect(x - 6, 494, 14, 18); ctx.fillStyle = '#4a4a46'; ctx.fillRect(x - 3, 498, 3, 10); ctx.fillRect(x + 2, 498, 3, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - 6, 494, 14, 1.5);
-    ctx.fillStyle = '#9a6a3a'; ctx.beginPath(); ctx.moveTo(x - 50, 512); ctx.lineTo(x + 4, 470); ctx.lineTo(x + 8, 512); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.moveTo(x - 50, 512); ctx.lineTo(x + 4, 470); ctx.lineTo(x + 8, 512); ctx.closePath(); ctx.clip();
-    ctx.fillStyle = '#7a4e26'; ctx.beginPath(); ctx.moveTo(x - 50, 512); ctx.lineTo(x + 4, 470); ctx.lineTo(x + 4, 478); ctx.lineTo(x - 40, 512); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(60,34,14,0.55)'; ctx.lineWidth = 0.8; ctx.beginPath();
-    for (let k = 1; k < 7; k++) { ctx.moveTo(x - 50 + k * 4, 512 - k * 0.5); ctx.lineTo(x + 4, 470 + k * 3.5); }
-    ctx.stroke();
-    ctx.fillStyle = '#5a3418'; ctx.beginPath(); ctx.ellipse(x - 18, 496, 3, 1.4, -0.65, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#c8ccd2'; for (const [nx, ny] of [[x - 30, 500], [x - 10, 486], [x - 28, 506], [x - 6, 494]]) { circle(nx, ny, 1.1); ctx.fill(); }
-    ctx.restore();
-    ctx.strokeStyle = '#d8a870'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - 49, 511); ctx.lineTo(x + 4, 470.5); ctx.stroke();
-    ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 4, 470); ctx.lineTo(x + 8, 512); ctx.stroke();
-  }
-  function drawLowSupports(x, h) {
-    // the low bridge: stone piers in lanes 0 and 2 (dressed blocks, moss at the foot, wet streaks, a hazard band),
-    // the deck drawn over the van later
-    for (const l of [0, 2]) {
-      const y = LY[l], w = h.w;
-      K.pic('pier33|' + w, w + 12, 106, 2, 100, () => paintPier(w), x, y);
-    }
-  }
-  function paintPier(w) {
-    const R = n => K.hash(n * 2.11 + 0.7);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(w / 2 + 4, 1, w / 2 + 6, 3.5, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#6a6458'; ctx.fillRect(0, -96, w, 96);
-    const rows = 5;
-    for (let r = 0; r < rows; r++) {
-      const y0 = -96 + r * 20, offx = r % 2 ? -w / 4 : 0;
-      for (let c = -1; c < 3; c++) {
-        const bx = offx + c * w / 2 + 1, bw = w / 2 - 2, cx0 = Math.max(bx, 0), cx1 = Math.min(bx + bw, w);
-        if (cx1 - cx0 < 2) continue;
-        const k = r * 7 + c + 3, col = mixCol('#9a9488', '#7a7468', R(k));
-        const g = ctx.createLinearGradient(0, y0, 0, y0 + 18); g.addColorStop(0, mixCol(col, '#ffffff', 0.12)); g.addColorStop(1, mixCol(col, '#3a3630', 0.18));
-        ctx.fillStyle = g; rr(cx0, y0 + 1, cx1 - cx0, 18, 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(cx0 + 1, y0 + 1, cx1 - cx0 - 2, 1.5);
-        ctx.fillStyle = 'rgba(40,36,30,0.25)'; ctx.fillRect(cx1 - 2, y0 + 2, 1.5, 16);
-        ctx.fillStyle = 'rgba(60,56,48,0.45)'; for (let j = 0; j < 5; j++) { ctx.fillRect(cx0 + R(k * 5 + j) * (cx1 - cx0 - 2), y0 + 3 + R(k * 5 + j + 40) * 14, 1.5, 1.2); }
-        if (R(k + 90) < 0.3) { ctx.strokeStyle = 'rgba(40,36,30,0.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); const sx = cx0 + 4 + R(k + 91) * (cx1 - cx0 - 8); ctx.moveTo(sx, y0 + 2); ctx.lineTo(sx + 3, y0 + 9); ctx.lineTo(sx - 1, y0 + 17); ctx.stroke(); }
-      }
-    }
-    // wet streaks running down from the deck
-    ctx.fillStyle = 'rgba(40,46,52,0.22)'; for (let k = 0; k < 4; k++) { const sx = 6 + R(k + 200) * (w - 12); ctx.fillRect(sx, -96, 3 + R(k + 201) * 3, 30 + R(k + 202) * 40); }
-    // the hazard band: yellow and black chevrons, worn
-    ctx.save(); ctx.beginPath(); ctx.rect(0, -12, w, 5); ctx.clip();
-    ctx.fillStyle = '#ffd23a'; ctx.fillRect(0, -12, w, 5);
-    ctx.fillStyle = '#1c1a20'; for (let sx = -8; sx < w + 8; sx += 12) { ctx.beginPath(); ctx.moveTo(sx, -7); ctx.lineTo(sx + 5, -12); ctx.lineTo(sx + 10, -12); ctx.lineTo(sx + 5, -7); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, -12, w, 1);
-    // moss and grass at the foot
-    ctx.fillStyle = '#4a6a2e'; ctx.beginPath(); for (let k = 0; k < 9; k++) { const mx = k / 8 * w, r = 3 + R(k + 300) * 4; ctx.moveTo(mx + r, -1); ctx.ellipse(mx, -1, r, r * 0.7, 0, Math.PI, 0); } ctx.fill();
-    ctx.fillStyle = '#6a8a3e'; ctx.beginPath(); for (let k = 0; k < 9; k++) { const mx = k / 8 * w + 1, r = 1.5 + R(k + 300) * 2; ctx.moveTo(mx + r, -2); ctx.ellipse(mx, -2, r, r * 0.6, 0, Math.PI, 0); } ctx.fill();
-    ctx.strokeStyle = '#4a6a2e'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 6; k++) { const mx = 3 + R(k + 320) * (w - 6); ctx.moveTo(mx, 0); ctx.lineTo(mx - 2, -6 - R(k + 321) * 4); } ctx.stroke();
-    // a dark outline in the stone's own colour
-    ctx.strokeStyle = '#4a463e'; ctx.lineWidth = 1.5; ctx.strokeRect(0.75, -95.25, w - 1.5, 95.5);
-  }
-  function drawDeck(st, h) {
-    const x = h.d - st.dist;
-    if (x > W + 40 || x + h.w < -40) return;
-    K.pic('deck33|' + h.w, h.w + 64, 80, 32, 2, () => paintDeck(h.w), x, 232);
-  }
-  // the low bridge deck: a concrete beam with a steel rail on top, panel joints, bolts, rain stains, a chevron band
-  // and a clearance plate that says LOW (origin: the beam's top left, at y 232)
-  function paintDeck(w) {
-    const R = n => K.hash(n * 3.3 + 0.9);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-30, 74, w + 60, 4);
-    const g = ctx.createLinearGradient(0, 8, 0, 74); g.addColorStop(0, '#aaa498'); g.addColorStop(0.7, '#9a9488'); g.addColorStop(1, '#86807a');
-    ctx.fillStyle = g; ctx.fillRect(-30, 8, w + 60, 66);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-30, 8, w + 60, 2);
-    // panel joints and their shadows
-    ctx.fillStyle = 'rgba(60,56,50,0.5)'; for (let k = 1; k < 4; k++) { const jx = -30 + k * (w + 60) / 4; ctx.fillRect(jx, 10, 1.5, 54); }
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; for (let k = 1; k < 4; k++) { const jx = -30 + k * (w + 60) / 4; ctx.fillRect(jx + 1.5, 10, 1, 54); }
-    // concrete pores and rain stains
-    ctx.fillStyle = 'rgba(70,66,58,0.4)'; for (let k = 0; k < 90; k++) ctx.fillRect(-28 + R(k) * (w + 56), 11 + R(k + 300) * 52, 1.2, 1);
-    ctx.fillStyle = 'rgba(60,64,70,0.18)'; for (let k = 0; k < 6; k++) { const sx = -26 + R(k + 600) * (w + 50); ctx.fillRect(sx, 10, 4 + R(k + 601) * 6, 14 + R(k + 602) * 24); }
-    // a row of bolts along the top and bottom
-    for (let bx = -24; bx < w + 30; bx += 14) for (const by of [14, 58]) { ctx.fillStyle = '#6a665e'; circle(bx, by, 1.8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(bx - 0.5, by - 0.6, 0.7); ctx.fill(); }
-    // the lower lip and its chevron band (yellow and black)
-    ctx.fillStyle = '#7a7468'; ctx.fillRect(-30, 64, w + 60, 10);
-    ctx.save(); ctx.beginPath(); ctx.rect(-30, 67, w + 60, 6); ctx.clip();
-    ctx.fillStyle = '#ffd23a'; ctx.fillRect(-30, 67, w + 60, 6);
-    ctx.fillStyle = '#1c1a20'; for (let sx = -40; sx < w + 40; sx += 14) { ctx.beginPath(); ctx.moveTo(sx, 73); ctx.lineTo(sx + 6, 67); ctx.lineTo(sx + 12, 67); ctx.lineTo(sx + 6, 73); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-30, 64, w + 60, 1);
-    // the clearance plate
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(w / 2 - 25, 28, 52, 22, 3); ctx.fill();
-    ctx.fillStyle = '#ffd23a'; rr(w / 2 - 27, 26, 54, 22, 3); ctx.fill();
-    ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1.5; rr(w / 2 - 25, 28, 50, 18, 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(w / 2 - 25, 27, 50, 1.5);
-    text('LOW', w / 2, 40, 14, '#2a2a30', 'center');
-    // the steel rail on top: posts and a lit bar
-    ctx.fillStyle = '#5a5e66'; ctx.fillRect(-30, 0, w + 60, 8);
-    ctx.fillStyle = '#3a3e46'; ctx.fillRect(-30, 6, w + 60, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-30, 0, w + 60, 1.5);
-    ctx.fillStyle = '#4a4e56'; for (let px = -26; px < w + 30; px += 20) ctx.fillRect(px, 1, 2, 6);
-    ctx.strokeStyle = '#5a564e'; ctx.lineWidth = 1.5; ctx.strokeRect(-29.25, 0.75, w + 58.5, 72.5);
-  }
-  function drawJunk(st, t) {
-    const hc = hatch(st);
-    for (const f of st.flying) {
-      let p;
-      if (f.done) { p = { x: f.x, y: f.y }; ctx.globalAlpha = clamp(1.2 - f.ft, 0, 1); }
-      else {
-        p = junkPos(f, hc); f.x = p.x; f.y = p.y;
-        const left = f.T - f.t;
-        // the red ring where it will land, and a dashed line of its last approach
-        if (left < S.ringT) {
-          const a = aimA(f.dir), pul = 0.6 + 0.4 * Math.sin(t * 20);
-          ctx.strokeStyle = f.size === 'cow' ? 'rgba(120,200,255,' + pul + ')' : 'rgba(255,60,50,' + pul + ')'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.ellipse(hc.x + Math.cos(a) * 26, hc.y + 14, 22 * (1 - left / S.ringT * 0.4), 6, 0, 0, TAU); ctx.stroke();
-          ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hc.x + Math.cos(a) * 40, hc.y + Math.sin(a) * 40); ctx.lineTo(hc.x + Math.cos(a) * 120, hc.y + Math.sin(a) * 120); ctx.stroke(); ctx.setLineDash([]);
-          if (f.size === 'cow') text('BRACE!', hc.x + Math.cos(a) * 60, hc.y + Math.sin(a) * 60 - 16, 12, '#bfe6ff', 'center', 'body');
+        if (o.sw > 0.02 && u > 0.6 && d < (q.s < 1 ? 104 : 86)) {
+          st.bats++; Object.assign(q, { bat: 0.01, sx: q.x, sy: q.y, vx: b.vx + 520 + Math.random() * 260, vy: -560 - Math.random() * 180, vr: 14, pile: st.ev.find(e => e.t === 'p' && !e.done && e.x > b.x && e.x - b.x < 900) || null }); if (q.k === 'cow') { q.vy = -760; Sfx.play('stormMoo'); }
+          FX.hit(q.x, q.y, { k: 0.75, col: '#fff2b0', dir: -0.6 }); FX.word(q.pile ? 'At the logs!' : ['Smack!', 'Home run!', 'Bonk!', 'Out of here!'][st.bats % 4], q.x, q.y - 46, '#ffe08a', 23); Sfx.play('trBat', 0.9 + (st.bats % 5) * 0.06); hitStop(0.06); Cam.punch(0.035); continue;
         }
-      }
-      f.r += 0.08;
-      K.debris(f.kind, p.x, p.y, f.size === 'cow' ? Math.sin(f.r) * 0.6 : f.r, f.size === 'large' ? 0.9 : f.size === 'cow' ? 0.85 : 0.75);
-      ctx.globalAlpha = 1;
-    }
-  }
-  function drawVan(st, t) {
-    const s = vanScale(st.laneF), y = vanY(st.laneF) - airY(st) + Math.sin(t * 26) * 1.2 + st.bump * Math.sin(t * 50) * 3;
-    const lean = (st.lane - st.laneF) * 0.06 + (st.air > 0 ? -0.08 : 0);
-    if (st.lockT > 0) for (let k = 0; k < 2; k++) K.part(st, st.vx - 60 * s + Math.random() * 120, vanY(st.laneF) - 2, -150 - Math.random() * 100, -60 - Math.random() * 80, 0.4, 'rgba(160,140,110,0.8)', 3, 600, 'dot');
-    if (st.boostT > 0) { for (let k = 0; k < 6; k++) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; const yy = y - 20 - k * 12; ctx.beginPath(); ctx.moveTo(st.vx - 100 * s - 20 - (k * 13 % 40), yy); ctx.lineTo(st.vx - 100 * s - 90 - (k * 29 % 60), yy); ctx.stroke(); } }
-    const dents = st.stats.dents;
-    K.van(st.vx, y, { s, dents, t, hatch: true, lean, bar: st.bar > 0, dish: st.dish ? 'off' : 'on' });
-    // the driver in the cab window
-    ctx.save(); ctx.translate(st.vx, y); ctx.rotate(lean); ctx.scale(s, s);
-    ctx.beginPath(); ctx.moveTo(44, -80); ctx.lineTo(56, -80); ctx.lineTo(70, -50); ctx.lineTo(44, -50); ctx.closePath(); ctx.clip();
-    K.chaser(st.drv, 54, -34, { face: 1, s: 1 });
-    ctx.restore();
-    // the spotter in the hatch, with the bat
-    const O = st.spot, hx = st.vx - 12 * s, hy = y - 92 * s;
-    const duck = O.duck ? 16 : 0;
-    ctx.save(); ctx.translate(hx, hy); ctx.rotate(lean); ctx.scale(s, s);
-    ctx.save(); ctx.beginPath(); ctx.rect(-40, -80, 80, 80); ctx.clip();
-    K.chaser(st.spt, 0, 10 + duck, { face: Math.cos(O.armA) >= 0 ? 1 : -1, stun: O.stun > 0, arms: O.duck ? null : 'bat', armA: O.armA });
-    ctx.restore();
-    if (!O.duck) {
-      // the bat (a big padded paddle)
-      const face = Math.cos(O.armA) >= 0 ? 1 : -1, sx0 = face * 9, sy0 = -2 + duck;
-      const ex = sx0 + Math.cos(O.armA) * 18, ey = sy0 + Math.sin(O.armA) * 18;
-      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(O.armA) * 26, ey + Math.sin(O.armA) * 26); ctx.stroke();
-      ctx.save(); ctx.translate(ex + Math.cos(O.armA) * 38, ey + Math.sin(O.armA) * 38); ctx.rotate(O.armA);
-      ctx.fillStyle = O.brace ? '#8fe3b0' : '#e8322a'; ctx.strokeStyle = '#5a1a12'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(0, 0, 16, 11, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(10, -4); ctx.moveTo(-10, 3); ctx.lineTo(10, 3); ctx.stroke();
-      ctx.restore();
-      if (swingLive(O)) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx0, sy0, 60, O.armA - 0.6, O.armA + 0.2); ctx.stroke(); }
-      ctx.lineCap = 'butt';
-    }
-    // the hatch rim in front
-    ctx.fillStyle = '#3a3c42'; rr(-22, 0, 44, 8, 3); ctx.fill();
-    ctx.restore();
-    // the aim guide: seven dots over the van, the chosen one bright
-    if (st.state === 'go' && G.introT <= 0) {
-      for (let k = 0; k < 7; k++) {
-        const a = aimA(k), on = k === O.aim;
-        ctx.fillStyle = on ? (O.brace ? '#8fe3b0' : '#ffe08a') : 'rgba(255,255,255,0.28)';
-        circle(hx + Math.cos(a) * 78 * s, hy + Math.sin(a) * 78 * s, on ? 5 : 3); ctx.fill();
+        if (u >= 1) { this.hurt(st, 62, q.x, q.y, 0.8); if (Math.abs(q.rx - o.rx) < 44 && o.y > this.deckY(st) - 40) this.stunBo(st); b.sv += 5; Object.assign(q, { bat: 0.01, vx: b.vx * 0.4, vy: -300, pile: null }); }
       }
     }
-    // the loose dish, flapping on its cable
-    if (st.dish) {
-      const dx = st.vx - 58 * s, dy = y - 150 * s - Math.sin(st.dish.t * 7) * 10, u = st.dish.t / st.dish.T;
-      ctx.strokeStyle = '#2a2a30'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(st.vx - 58 * s, y - 92 * s); ctx.quadraticCurveTo(dx - 30, dy + 20, dx, dy); ctx.stroke();
-      ctx.save(); ctx.translate(dx, dy); ctx.rotate(st.dish.t * 6);
-      ctx.fillStyle = '#e8eaee'; ctx.strokeStyle = '#6a6c72'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 16, 7, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      ctx.strokeStyle = u > 0.6 ? '#ff5a4a' : C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(dx, dy, 24, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - u)); ctx.stroke();
-    }
-  }
-  function drawTornado(st, t) {
-    let x = tornadoX(st);
-    if (st.state === 'end') x -= st.endT * 260;
-    const near = clamp(1 - st.gap, 0, 1);
-    // the wall cloud it hangs from, then the funnel itself (wide at the top, filling the left of the screen)
-    ctx.fillStyle = st.k === 3 ? 'rgba(40,46,42,0.95)' : 'rgba(62,70,64,0.95)';
-    for (let k = 0; k < 7; k++) { circle(x - 200 + k * 90 + Math.sin(t + k) * 10, 20 + (k % 2) * 16, 80); ctx.fill(); }
-    K.funnel(x, 500, 560, t, { w: 520, foot: 70, alpha: 1, lean: 50 + Math.sin(t * 0.7) * 40, col: st.k === 3 ? '#262c28' : '#343c37', s: 1 });
-    // dust and rain pulled into it; darker the nearer it gets
-    const dg = ctx.createLinearGradient(Math.max(0, x - 100), 0, x + 360, 0);
-    dg.addColorStop(0, 'rgba(30,34,30,' + (0.15 + near * 0.35) + ')'); dg.addColorStop(1, 'rgba(30,34,30,0)');
-    ctx.fillStyle = dg; ctx.fillRect(0, 0, x + 360, H);
-  }
-  function drawSpin(st, t) {
-    // the van is lifted into the funnel, spun and dropped back
-    const u = st.spinT / S.spinT, x = K.lerp(st.vx, tornadoX(st) + 40, K.smooth(Math.min(1, u * 2))), y = 470 - Math.sin(Math.min(1, u) * Math.PI) * 260;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(u * 14); ctx.translate(-x, -y);
-    K.van(x, y, { s: 0.8, t, dents: st.stats.dents });
-    ctx.restore();
-    if (u > 0.8) { ctx.fillStyle = 'rgba(255,255,255,' + (u - 0.8) * 4 + ')'; ctx.fillRect(0, 0, W, H); }
-  }
-  function drawCellar(st) {
-    // the storm cellar: a grassy mound in a stone collar with two plank doors on iron straps, the van skids down into it
-    const x = W / 2 + 260 - st.endT * 120;
-    K.pic('cellar33', 480, 110, 160, 100, paintCellarMound, x, 420);
-    const shut = clamp((st.endT - 1.6) / 0.3, 0, 1);
-    const door = (sgn) => {
-      ctx.save(); ctx.translate(x + (sgn < 0 ? 0 : 160), 380); ctx.rotate(1.4 * sgn * (1 - shut));
-      const x0 = sgn < 0 ? 0 : -80;
-      ctx.fillStyle = '#8a5a30'; ctx.fillRect(x0, 0, 80, 12);
-      ctx.fillStyle = '#6e4622'; for (let k = 1; k < 5; k++) ctx.fillRect(x0 + k * 16 - 0.6, 0, 1.2, 12);
-      ctx.fillStyle = 'rgba(255,220,170,0.3)'; ctx.fillRect(x0, 0, 80, 2);
-      ctx.fillStyle = 'rgba(40,20,8,0.3)'; ctx.fillRect(x0, 9, 80, 3);
-      ctx.fillStyle = '#3a3a40'; ctx.fillRect(x0 + 8, 3, 64, 3);
-      ctx.fillStyle = '#c8ccd2'; for (let k = 0; k < 4; k++) { circle(x0 + 12 + k * 18, 4.5, 0.9); ctx.fill(); }
-      ctx.fillStyle = '#2a2a30'; ctx.fillRect(sgn < 0 ? x0 + 72 : x0 + 2, 6, 6, 4);
-      ctx.strokeStyle = '#4a2e14'; ctx.lineWidth = 3; ctx.strokeRect(x0, 0, 80, 12);
-      ctx.restore();
-    };
-    door(-1); door(1);
-    if (shut >= 1) text('SAFE!', x + 80, 360, 22, '#ffffff', 'center');
-  }
-  // the mound behind the cellar doors (origin: the doorway's left edge at y 420)
-  function paintCellarMound() {
-    const R = n => K.hash(n * 1.9 + 0.3);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(80, 1, 228, 7, 0, 0, TAU); ctx.fill();
-    const g = ctx.createLinearGradient(0, -90, 0, 0); g.addColorStop(0, '#6e8448'); g.addColorStop(1, '#4e6030');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(80, 0, 220, 90, 0, Math.PI, 0); ctx.fill();
-    ctx.strokeStyle = '#3e5028'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(80, 0, 220, 90, 0, Math.PI, 0); ctx.stroke();
-    // grass tufts over the crown, lit on the left
-    ctx.lineCap = 'round';
-    for (const [col, n0] of [['#3e5028', 0], ['#86a05a', 1]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
-      for (let k = 0; k < 90; k++) { const a = Math.PI + R(k * 2 + n0) * Math.PI, rx = 220 * Math.cos(a), ry = 90 * Math.sin(a), d = 0.82 + R(k + 300 + n0) * 0.18; const px = 80 + rx * d, py = ry * d; ctx.moveTo(px, py); ctx.lineTo(px - 3 + R(k + 500) * 2, py - 5 - R(k + 600) * 5); }
-      ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
-    // a few field stones half sunk in the turf, and a patch of clover
-    for (let k = 0; k < 7; k++) { const sx = -100 + R(k + 700) * 360, sy = -10 - R(k + 701) * 30, r = 4 + R(k + 702) * 5; if (sx > -10 && sx < 170) continue; ctx.fillStyle = '#8a8478'; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(sx - r * 0.3, sy - r * 0.25, r * 0.45, r * 0.22, 0, 0, TAU); ctx.fill(); }
-    // the stone collar round the hole and the dark way down, with steps
-    ctx.fillStyle = '#7a766c'; rr(-8, -44, 176, 48, 4); ctx.fill();
-    for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#8a8478' : '#9a9488'; rr(-8 + k * 22, -44, 21, 7, 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-8, -44, 176, 1.5);
-    const dg = ctx.createLinearGradient(0, -40, 0, 10); dg.addColorStop(0, '#2a2018'); dg.addColorStop(1, '#120c08');
-    ctx.fillStyle = dg; ctx.fillRect(0, -40, 160, 50);
-    ctx.fillStyle = '#3a2e22'; for (let k = 0; k < 3; k++) ctx.fillRect(10 + k * 6, -24 + k * 10, 140 - k * 12, 3);
-    ctx.fillStyle = 'rgba(255,220,150,0.08)'; ctx.fillRect(10, -24, 140, 1);
-  }
-  function drawTop(st) {
-    const t = st.clock, sh = st.shake * 3 * Math.sin(t * 60), fl = K.flashA(st);
-    ctx.save(); ctx.translate(0, sh);
-    drawTornado(st, t);
-    for (let l = 0; l < 3; l++) {
-      drawObs(st, t, l);
-      if (st.state !== 'spin' && Math.round(st.laneF) === l && !(st.lastRoom && st.endT > 1.7)) drawVan(st, t);
-    }
-    if (st.state === 'spin') drawSpin(st, t);
-    if (st.state === 'end' && st.lastRoom) drawCellar(st);
-    for (const h of st.obs) if (h.kind === 'low') drawDeck(st, h);
-    if (st.corn) drawCorn(st, t);
-    drawJunk(st, t);
-    K.drawParts(st, 0);
-    ctx.restore();
-    // rain, wind and the edge markers for what's coming
-    K.rain(t, { wind: -260 - (1 - st.gap) * 200, n: st.k === 3 ? 200 : 140, a: 0.4 });
-    K.windStreaks(t, { dir: -1, n: 8, a: 0.25 });
-    markers(st, t);
-    if (st.dark) { const v = ctx.createRadialGradient(st.vx, 420, 120, st.vx, 420, 640); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,' + st.dark * 0.6 + ')'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
-    K.flashTop(fl);
-    K.drawPops(st, 0, 0);
-  }
-  function drawCorn(st, t) {
-    // tall corn on the right hides what's coming until late: jointed stalks, ribbed leaves, husked ears, tassels
-    const off = st.dist;
-    for (let x = W - 280 - (off % 22); x < W + 22; x += 22) {
-      const k = Math.round((x + off) / 22), sway = Math.sin(t * 3 + k) * 6, topY = 330 + (k % 4) * 10;
-      ctx.strokeStyle = '#5e6c2a'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(x, 512); ctx.quadraticCurveTo(x + sway * 0.5, 450, x + sway - 6, topY); ctx.stroke();
-      ctx.strokeStyle = '#7a8a3a'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x - 0.8, 512); ctx.quadraticCurveTo(x + sway * 0.5 - 0.8, 450, x + sway - 6.8, topY); ctx.stroke();
-      ctx.strokeStyle = 'rgba(220,230,160,0.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x - 1.5, 510); ctx.quadraticCurveTo(x + sway * 0.5 - 1.5, 450, x + sway - 7.5, topY + 4); ctx.stroke();
-      // nodes on the stalk
-      ctx.fillStyle = '#4e5a20'; for (let j = 0; j < 4; j++) { const u = 0.15 + j * 0.2, px = (1 - u) * (1 - u) * x + 2 * u * (1 - u) * (x + sway * 0.5) + u * u * (x + sway - 6), py = (1 - u) * (1 - u) * 512 + 2 * u * (1 - u) * 450 + u * u * topY; ctx.fillRect(px - 2.5, py, 5, 1.6); }
-      // leaves: a long curved blade with a pale midrib, darker underside
-      for (let j = 0; j < 4; j++) {
-        const lx = x + sway * 0.6, ly = 470 - j * 34, d = j % 2 ? 1 : -1, tip = lx + d * 24, ty = ly + 4 + sway * 0.2;
-        ctx.fillStyle = j % 2 ? '#8a9a40' : '#9aa84a';
-        ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo(lx + d * 12, ly - 8, tip, ty); ctx.quadraticCurveTo(lx + d * 12, ly + 1, lx, ly + 3); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(60,70,20,0.35)'; ctx.beginPath(); ctx.moveTo(lx, ly + 3); ctx.quadraticCurveTo(lx + d * 12, ly + 1, tip, ty); ctx.quadraticCurveTo(lx + d * 12, ly - 2, lx, ly + 1); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(230,236,170,0.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(lx + d * 2, ly); ctx.quadraticCurveTo(lx + d * 12, ly - 4, tip - d * 2, ty - 0.5); ctx.stroke();
-      }
-      // the ear: green husk wrapped round a golden cob, pale silk at its tip
-      const ex = x + sway * 0.7 + 4;
-      ctx.fillStyle = '#e8c45a'; ctx.beginPath(); ctx.ellipse(ex, 400, 4, 10, 0.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#c89a2a'; for (let j = 0; j < 4; j++) { circle(ex - 1 + (j % 2) * 2, 394 + j * 3.5, 0.9); ctx.fill(); }
-      ctx.fillStyle = '#7a9a3a'; ctx.beginPath(); ctx.moveTo(ex - 5, 410); ctx.quadraticCurveTo(ex - 6, 398, ex - 1, 390); ctx.quadraticCurveTo(ex - 2, 400, ex + 1, 410); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(ex + 5, 410); ctx.quadraticCurveTo(ex + 7, 400, ex + 3, 392); ctx.quadraticCurveTo(ex + 3, 402, ex, 410); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#d8b880'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(ex - 1, 391); ctx.lineTo(ex - 4, 385); ctx.moveTo(ex, 391); ctx.lineTo(ex + 1, 384); ctx.moveTo(ex + 1, 391); ctx.lineTo(ex + 4, 386); ctx.stroke();
-      // the tassel
-      const tx = x + sway - 6;
-      ctx.strokeStyle = '#c8a84a'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let j = -2; j <= 2; j++) { ctx.moveTo(tx, topY); ctx.quadraticCurveTo(tx + j * 3, topY - 8, tx + j * 5 + sway * 0.3, topY - 4 + Math.abs(j) * 2); }
-      ctx.moveTo(tx, topY); ctx.lineTo(tx + sway * 0.2, topY - 12); ctx.stroke();
-    }
-  }
-  function markers(st, t) {
-    if (st.state !== 'go') return;
-    const warn = st.corn ? S.cornWarnT : S.warnT;
-    for (const h of st.obs) {
-      if (h.hit) continue;
-      const sx = h.d - st.dist, at = arrival(st, h);
-      if (at < 0 || at > warn || (sx < W - 30 && !(st.corn && sx > W - 280))) continue;
-      const pul = 0.7 + 0.3 * Math.sin(t * 16);
-      const ls = h.kind === 'cow' ? [Math.round(h.lf)] : h.kind === 'low' ? [0, 2] : h.lanes;
-      for (const l of ls) {
-        ctx.fillStyle = h.kind === 'ramp' ? 'rgba(255,197,61,' + pul + ')' : 'rgba(255,70,60,' + pul + ')';
-        ctx.beginPath(); ctx.moveTo(W - 6, LY[l] - 22); ctx.lineTo(W - 30, LY[l] - 34); ctx.lineTo(W - 30, LY[l] - 10); ctx.closePath(); ctx.fill();
-        text('!', W - 22, LY[l] - 22, 14, '#ffffff', 'center');
-      }
-      if (h.kind === 'ramp') text('BRIDGE OUT: HORN!', W - 100, 372, 13, C.gold, 'center', 'body');
-      if (h.kind === 'low') text('LOW BRIDGE', W - 80, 372, 13, '#ffd0c8', 'center', 'body');
-    }
-  }
+    st.air = st.air.filter(q => !q.gone);
+  },
+  burst(st, e) { e.done = true; const y = AL.road(e.x); Sfx.play('trSmash'); FX.boom(e.x, y - 50, 1.1); FX.shards(e.x, y - 50, 26, ['#e8c48c', '#8a5a30', '#b88450'], 460); fxShake(0.35); hitStop(0.06); FX.word('Road clear!', e.x, y - 150, '#9affb0', 24); },
 
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '💥 ' + st.stats.batted;
-      ctx.font = FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffe08a', 'right', 'body');
-      timeX0 = x0;
+  // ---------- what stands on the road
+  road(st, dt) {
+    const b = st.b, o = st.o, bx = this.boAt(st)[0], F = b.x + 122;
+    for (const e of st.ev) {
+      if (e.v) { e.v.vy += 1300 * dt; e.v.x += e.v.vx * dt; e.v.y += e.v.vy * dt; e.v.r += e.v.vr * dt; e.v.t += dt; if (e.v.t > 2.4) e.v = null; }
+      if (e.done || e.x < b.x - 700 || e.x > b.x + 2300) continue; const d = e.x - b.x, ry = AL.road(e.x);
+      if (e.t === 'j' || e.t === 'a') { const T = e.t === 'a' ? 2.5 : 1.75; if (d < b.vx * T && d > -200) { e.done = true; if (e.t === 'a') { if (!e.sure) { const q = this.toss(st, e.k, 'pet'); q.ev = e; if (TAG.K[e.k] && TAG.K[e.k].say) Sfx.play(TAG.K[e.k].say); } } else { this.toss(st, e.k, 'junk'); if (e.n === 2) this.toss(st, e.k, 'junk', { T: 2.35, rx: st.o.rx > -56 ? -100 : -10 }); } } }
+      else if (e.t === 'o') { if (Math.abs(d) < 88 + e.w * 0.42 && b.y > ry - e.h * 0.74) { e.done = true; this.hurt(st, 92, e.x, ry - e.h * 0.5, 1.1); b.vx *= 0.52; b.sv += 6; e.v = { x: e.x, y: ry, vx: 330 + Math.random() * 160, vy: -620, r: 0, vr: 6, t: 0 }; if (e.k === 'cow') Sfx.play('stormMoo'); else FX.shards(e.x, ry - 30, 12, ['#e8c06a', '#8a5a30', '#c8c8d0'], 320); } else if (d < -120 && !e.over) { e.over = true; } }
+      else if (e.t === 'g') {
+        if ((e.k === 'boxcar' || e.k === 'house') && !e.fall && d < 1150) { e.fall = 0.01; Sfx.play('stormWhoosh'); if (e.k === 'house') st.wide = 1.8; } if (e.fall > 0 && e.fall < 1) { e.fall = Math.min(1, e.fall + dt / 0.8); if (e.fall >= 1) { Sfx.play('trBarn'); fxShake(0.6); Cam.kick(0, 14); for (const s of [-1, 1]) FX.dust(e.x + s * 120 + (e.k === 'house' ? 235 : 0), ry, s, 14); } }
+        if (F > e.x - 6 && d > -60) { e.done = true; const t = b.turbo > 0; Sfx.play('trSmash'); FX.shards(e.x + 10, ry - 70, t ? 30 : 16, e.k === 'gate' ? ['#d8402c', '#fff2d8', '#c08a50'] : e.k === 'boxcar' ? ['#a8483a', '#7a5434', '#d88a6a'] : ['#c8402c', '#fff2dc', '#8a5630'], t ? 640 : 380); FX.smoke(e.x, ry - 60, 9, 'rgba(230,214,190,0.8)', 16); if (t) { hitStop(0.05); Cam.punch(0.06); st.gap += 34; FX.word('Crash!', e.x, ry - 180, '#ffe08a', 28); } else { b.vx *= 0.34; this.hurt(st, 96, e.x, ry - 60, 1.2); } }
+      } else if (e.t === 'p') { if (!e.thrown && d < b.vx * 1.75 + 400) { e.thrown = true; this.toss(st, 'tyre', 'junk', { s: 1.5, rx: clamp(st.o.rx, -100, -10) }); } if (F > e.x - 40 && d > -60) { e.done = true; b.vx *= 0.3; this.hurt(st, 120, e.x - 20, ry - 60, 1.4); FX.shards(e.x, ry - 50, 22, ['#e8c48c', '#8a5a30', '#b88450'], 380); } }
+      else if (e.t === 's') { const w = e.k === 'light' ? [-124, -34] : e.k === 'wash' ? [-62, 62] : e.k === 'branch' ? [-140, -30] : [-64, 64]; if (bx > e.x + w[0] && bx < e.x + w[1] && !e.hit) { const over = ry - o.y; if (over < 148 && over > 90 && o.stun <= 0) { e.hit = true; e.done = true; this.hurt(st, 40, bx, o.y - 20, 0.7); this.stunBo(st, 0.7, -260); if (e.k === 'wash') FX.word('My laundry!', bx, o.y - 80, '#ffffff', 20); } } else if (bx > e.x + w[1] + 10) e.done = true; }
+      else if (e.t === 'w') { if (d < 14) { e.done = true; b.on = false; b.vy = -1060; b.hopped = true; b.twirl = 1; b.air = 0; Sfx.play('trWhirl'); FX.word('Wheeee!', b.x, b.y - 200, '#ffffff', 32); if (o.on) o.vy = -900; } }
+      else if (e.t === 'r') { if (d < -200) e.done = true; }
+      else if (e.t === 'sign' && d < -700) e.done = true;
     }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), D = st.drv, P_ = st.spt, O = st.spot;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(D, 'driver', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, (K.quiet(D) ? '' : K.key(D, 'up') + K.key(D, 'down') + ' ') + 'LANE', pl.drv.lane !== st.lane, st.lane !== st.laneF, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, st.hornCd > 0 ? 'BOOST ' + Math.ceil(st.hornCd) + 's' : kk(D, 'act') + 'BOOST', pl.drv.horn || (pl.ramp < 1.2 && st.hornCd <= 0), st.boostT > 0, z);
-    }
-    {
-      const bx = K.panel(P_, 'spotter', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      K.chip(x0, cy, cw, chh, kk(P_, 'act') + (pl.spt.why === 'cow' ? 'BRACE' : 'SWING'), !!pl.spt.act, O.sw >= 0, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(P_, 'down') + 'DUCK', pl.spt.down, O.duck, z);
-    }
-    // the tornado gap and the stretch so far
-    {
-      const w = 220 * z, x = W / 2 - w / 2, y = (big ? 118 : 94);
-      ctx.fillStyle = 'rgba(20,22,52,0.88)'; rr(x - 12, y - 18 * z, w + 24, 56 * z, 14 * z); ctx.fill();
-      text('🌪', x - 2, y + 2, 14 * z, '#ffffff', 'left', 'body');
-      const gc = st.gap < 0.25 ? '#ff5a4a' : st.gap < 0.45 ? '#ffb04a' : '#8fe3b0';
-      K.meter(x + 22 * z, y - 4, w - 50 * z, 10 * z, clamp(st.gap, 0, 1), gc);
-      text('🚐', x + w - 22 * z, y + 2, 14 * z, '#ffffff', 'left', 'body');
-      text(st.gap < 0.25 ? 'TOO CLOSE!' : 'Tornado gap', W / 2, y - 10 * z, 10 * z, st.gap < 0.25 ? '#ff8a7a' : '#aab', 'center', 'body');
-      K.meter(x + 22 * z, y + 16 * z, w - 50 * z, 6 * z, clamp(st.dist / st.len, 0, 1), '#ffe08a');
-      if (st.bar > 0) text('gold bull-bar x' + st.bar, W / 2, y + 30 * z, 11 * z, C.gold, 'center', 'body');
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), s = vanScale(st.laneF), y = vanY(st.laneF);
-    {
-      let str = null, col = C.gold, pulse = false;
-      if (pl.drv.horn || (pl.ramp < 1.0 && st.hornCd <= 0 && st.boostT <= 0)) { str = 'BOOST! ' + K.key(D, 'act'); pulse = true; }
-      else if (pl.drv.lane !== st.lane) { str = (pl.drv.lane < st.lane ? 'Up a lane ' + K.key(D, 'up') : 'Down a lane ' + K.key(D, 'down')); pulse = pl.drv.clear[st.lane] < 0.9; }
-      else if (pl.low < 1.5) { str = 'Middle lane!'; col = '#ffe7a8'; }
-      else if (st.dish) { str = 'Hold steady!'; col = '#ffe7a8'; }
-      P.say(D, str, st.vx + 60 * s, y - 70 * s, col, pulse);
-    }
-    {
-      let str = null, col = C.gold, pulse = false;
-      if (pl.spt.down) { str = 'Duck! ' + K.key(P_, 'down'); pulse = true; }
-      else if (pl.spt.why === 'dish') { str = O.aim === 3 ? 'Swing! ' + K.key(P_, 'act') : 'Aim straight up ' + K.key(P_, O.aim > 3 ? 'left' : 'right'); pulse = true; }
-      else if (pl.spt.why === 'cow') { str = 'A cow! HOLD ' + K.key(P_, 'act') + ' to brace'; col = '#bfe6ff'; pulse = !!pl.spt.act; }
-      else if (pl.spt.why === 'bat') {
-        if (O.aim !== pl.spt.aim) str = 'Aim ' + K.key(P_, pl.spt.aim > O.aim ? 'right' : 'left');
-        else if (pl.spt.act) { str = 'SWING! ' + K.key(P_, 'act'); pulse = true; }
-        else { str = 'Ready...'; col = '#ffe7a8'; }
+    // balloons pop when the bus or Bo gets there
+    const [hx, hy] = this.boAt(st); for (const q of st.so) if (!q.by && q.x < b.x + 180 && q.x > b.x - 210) { if ((q.x > b.x - 156 && q.x < b.x + 132 && q.y > b.y - 128 && q.y < b.y + 8) || Math.hypot(q.x - hx, q.y - hy) < 42) this.pop(st, q); }
+    // weather
+    if ((st.boltT -= dt) < 0) { st.boltT = 3.4 + Math.random() * 4; if (st.part < 4) { st.bolts.push({ x: b.x + 200 + Math.random() * 700, t: 0, s: Math.floor(Math.random() * 9) }); Lumen.flash('#dfeaff', 0.3); Sfx.play('stormThunder'); } } for (const q of st.bolts) q.t += dt; st.bolts = st.bolts.filter(q => q.t < 0.5);
+  },
+  pop(st, q) { q.by = 1; st.got++; st.combo = G.time - (st.popT || -9) < 0.8 ? Math.min(8, (st.combo || 0) + 1) : 0; st.popT = G.time; Pickups._c = st.combo; Sfx.play('coin'); FX.glint(q.x, q.y); FX.shards(q.x, q.y, 4, ['#ff7a64', '#fff2e4'], 150); FX.word('+1', q.x, q.y - 14, C.gold, 15); },
+
+  // the tornado keeps its distance: that is how they are doing
+  chase(st, dt) {
+    const b = st.b; st.gap = Math.min(st.gap + (b.x > 47300 ? 160 : b.turbo > 0 ? 70 : 24) * dt, b.x > 47300 ? 900 : 400); const want = b.x - Math.max(60, st.gap); st.tx += clamp(want - st.tx, -300 * dt, 760 * dt); if (b.x - st.tx > 900) st.tx = b.x - 900; if (st.gap < 122 && !st.die) this.lose(st);
+    for (const q of st.land) if (!q.rip && !q.keep && q.x < st.tx + 175 && q.x > st.tx - 500) { q.rip = 0.001; const big = TAG.K[q.k] && TAG.K[q.k].m > 9; if (big) { Sfx.play('trBarn'); fxShake(0.25); FX.dust(q.x, AL.road(q.x), 0, 10); FX.shards(q.x, AL.road(q.x) - 60, 14, ['#c8402c', '#fff2dc', '#8a5630'], 420); } } else if (q.rip) q.rip += dt;
+    if ((st.roarT -= dt) < 0 && !st.die) { st.roarT = 1.5; Sfx.play('trRoar', clamp(1.25 - st.gap / 400, 0.2, 1)); } if (st.gap < 210 && Math.random() < dt * 4) fxShake(0.12);
+    // the freight train on the other line, picked up one wagon after the other
+    if (b.x > 20650 && b.x < 27600 && !st.train) { st.train = { x: b.x + 520, t: 0, up: [] }; Sfx.play('trTrain'); } const n = st.train; if (n) { n.t += dt; n.x += (b.vx - 34) * dt; for (let i = 0; i < 9; i++) { const X = n.x - 205 - i * 118; if (!n.up[i] && X < st.tx + 210) { n.up[i] = 0.001; Sfx.play('ttSnap'); } if (n.up[i]) n.up[i] += dt; } }
+  },
+
+  // ---------- up into it
+  sucked(st, dt) {
+    const b = st.b, L = st.flowT; b.vx *= Math.exp(-dt * 0.5); b.x += b.vx * dt * 0.7; st.gap = Math.max(-20, st.gap - 330 * dt); st.tx = b.x - st.gap; b.on = false; if (L > 1) { b.vy = -120 - (L - 1) * 420; b.y += b.vy * dt; b.rot += dt * (0.8 + (L - 1) * 2.4); } else { b.y = AL.road(b.x) - Math.max(0, L - 0.4) * 60; b.rot = Math.sin(L * 30) * 0.05; }
+    b.spin += 9 * dt; for (const q of st.land) if (!q.rip && Math.abs(q.x - b.x) < 700) q.rip = 0.001; else if (q.rip) q.rip += dt; st.veil = clamp((L - 2.2) / 0.5, 0, 1);
+    if (L > 2.75) { const E = AL.eye; st.flow = 'eye'; st.flowT = 0; st.air = []; Object.assign(b, { x: E.x, y: E.y + 190, vx: 0, vy: -260, rot: -0.5, twirl: 0, turbo: 0, cd: 0 }); st.o.y = this.deckY(st); st.o.deck = undefined; st.o.on = true; st.o.stun = 0; st.eye = { n: 0, orb: null, orbT: 1.2, lit: [], rise: 0, out: 0, k: 0, zap: 0, w: [['car', -150, 0, 1.05], ['rowboat', 10, 2.1, 1.12], ['cow', 128, 4.2, 0.98], ['boxcar', -40, 5.4, 1.2]].map(([k, y, a, sp]) => ({ k, y, a, sp, cd: 0, r: a })) }; Cam.cx = E.x; Cam.cy = E.y; Cam.place(); HUD.chapter('Inside!', 'Bo: bat the probes to the wall'); Sfx.play('trWhirl'); }
+  },
+  NODES: [[-330, -150], [318, -96], [-392, 20], [380, 72], [-236, -214], [236, -205]],
+  inside(st, dt) {
+    const b = st.b, E = AL.eye, y = st.eye, p = G.players[0], inp = b.twirl > 0 ? {} : p.input, ax = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), ay = (inp.down ? 1 : 0) - (inp.up || inp.jump ? 1 : 0); y.rise += (y.out ? 900 : 60) * dt; p.pendingJump = false;
+    b.vx += (ax * 330 - b.vx * 1) * Math.min(1, dt * 4.2); b.vy += (ay * 300 + Math.sin(st.t * 2.1) * 26 - b.vy) * Math.min(1, dt * 4.2); b.x += b.vx * dt; b.y += b.vy * dt; const X = E.x + 250, Y0 = E.y - 14, Y1 = E.y + 215; if (Math.abs(b.x - E.x) > 250) { b.x = clamp(b.x, E.x - 250, X); b.vx = 0; } if (!y.out) { if (b.y < Y0) { b.y = Y0; b.vy = Math.max(0, b.vy); } if (b.y > Y1) { b.y = Y1; b.vy = Math.min(0, b.vy); } }
+    b.rot += (clamp(b.vx / 1500, -0.2, 0.2) + Math.sin(st.t * 1.7) * 0.06 - b.rot) * Math.min(1, dt * 5); if (b.twirl > 0) b.twirl = Math.max(0, b.twirl - dt / 0.7); b.spin += dt * 7; b.on = false; b.sq = 0; if (b.cd > 0) b.cd -= dt; if (b.turbo > 0) b.turbo -= dt; if (y.zap > 0) y.zap -= dt;
+    // wrecks go round: behind them first, small and grey, then right past their noses
+    for (const w of y.w) { w.a += w.sp * dt; w.r += dt * 1.6; if (w.cd > 0) w.cd -= dt; const z = Math.sin(w.a); w.x = E.x - Math.cos(w.a) * 545; w.z = z; w.Y = E.y + w.y + z * 30; if (z > 0.62 && w.cd <= 0 && !y.out && Math.abs(w.x - b.x) < 128 && w.Y > b.y - 122 && w.Y - 40 < b.y) { w.cd = 1.5; b.twirl = 1; b.vy = w.y > b.y - E.y - 60 ? -300 : 300; st.dents++; Sfx.play('trDent'); FX.hit(w.x, w.Y - 30, { k: 1 }); Cam.kick(10, 6); this.stunBo(st, 0.45, 80); if (y.orb) { y.orb = null; y.orbT = 1; } } }
+    // a probe pops out of the hatch, Bo sends it to the wall
+    const o = st.o; if (!y.orb && !y.out && y.n < 6 && (y.orbT -= dt) < 0) { y.orb = { rx: -115 + Math.random() * 110, h: 0, v: -330, t: 0 }; Sfx.play('ifPop', 1.4); }
+    const q = y.orb; if (q) { q.t += dt; q.v += 400 * dt; q.h += q.v * dt; const [ox, oy] = this.at(st, q.rx, -AL.roof - 14 + q.h); q.x = ox; q.y = oy; const [bx, by] = this.boAt(st); if (o.sw > 0.02 && Math.hypot(ox - bx, oy - by) < 84) { const N = this.NODES[y.n]; y.lit.push({ x: N[0], y: N[1], sx: ox - E.x, sy: oy - E.y, t: 0 }); y.n++; y.orb = null; y.orbT = 0.55; FX.hit(ox, oy, { k: 0.7, col: '#b8f4ff' }); FX.word(6 - y.n ? String(6 - y.n) + ' to go' : 'All six!', bx, by - 60, '#c8f8ff', 24); Sfx.play('trBat', 1.2); hitStop(0.05); } else if (q.h > 4 && q.v > 0) { y.orb = null; y.orbT = 0.5; Sfx.play('stormBoing'); } }
+    for (const l of y.lit) { const was = l.t; l.t += dt; if (was < 0.5 && l.t >= 0.5) { Sfx.play('trProbe', y.lit.indexOf(l)); Lumen.flash('#c8f4ff', 0.22); y.zap = 0.45; FX.ring(E.x + l.x, E.y + l.y, 90, '#aef4ff', 6, 0.5); FX.sparks(E.x + l.x, E.y + l.y, 18, '#c8f8ff'); fxShake(0.15); } }
+    // all six sing: turbo, and out at the top
+    if (y.n >= 6 && !y.out && y.lit[5].t > 0.8 && p.pendingAct) { y.out = 0.01; b.turbo = 2; Sfx.play('trTurbo'); Sfx.play('trOut'); Cam.punch(0.1); fxShake(0.4); } p.pendingAct = false;
+    if (y.out) { y.out += dt; y.k = Math.min(1, y.k + dt / 1.5); b.vy = -140 - y.out * 330; b.x += (E.x - b.x) * Math.min(1, dt * 3); st.veil = clamp((y.out - 1.05) / 0.45, 0, 1); if (y.out > 1.55) this.above(st); }
+  },
+  above(st) { const E = AL.eye, b = st.b; st.flow = 'sky'; st.flowT = 0; st.sky = { t: 0, so: [] }; st.eye = null; Object.assign(b, { x: E.x - 150, y: E.y + 400, vx: 60, vy: 0, rot: -0.35, twirl: 0, turbo: 0.6, cd: 0 }); for (let i = 0; i < 12; i++) { const a = Math.PI * (0.06 + 0.88 * i / 11), q = { x: E.x - Math.cos(a) * 245 + 20, y: E.y + 118 - Math.sin(a) * 260, by: 0, sky: true }; st.sky.so.push(q); } st.so.push(...st.sky.so); st.o.y = this.deckY(st); st.o.deck = undefined; Cam.cx = E.x; Cam.cy = E.y; Cam.place(); Sfx.play('trOut'); },
+  aloft(st, dt) {
+    const b = st.b, E = AL.eye, s = st.sky, p = G.players[0], inp = p.input; s.t += dt; const u = s.t, y0 = b.y, x0 = b.x; b.y = E.y + 400 - 420 * u + 97 * u * u; b.x = clamp(b.x + (62 + ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 130) * dt, E.x - 300, E.x + 300); b.vx = (b.x - x0) / dt; b.vy = (b.y - y0) / dt; b.rot += (clamp(b.vy / 1500, -0.3, 0.42) - b.rot) * Math.min(1, dt * 3); b.spin += dt * 3; if (b.turbo > 0) b.turbo -= dt; G.players.forEach(q => { q.pendingAct = false; }); p.pendingJump = false;
+    const [hx, hy] = this.boAt(st); for (const q of s.so) if (!q.by && ((Math.abs(q.x - b.x) < 150 && q.y > b.y - 140 && q.y < b.y + 20) || Math.hypot(q.x - hx, q.y - hy) < 46)) this.pop(st, q);
+    st.veil = u > 4 ? clamp((u - 4) / 0.5, 0, 1) : clamp(1 - u / 0.4, 0, 1);
+    if (u > 4.6) { st.flow = 'road'; st.sky = null; for (const q of s.so) if (!q.by) q.by = 2; st.cp = AL.cps.indexOf(40300); this.restart(st, st.cp); b.y = AL.road(b.x) - 620; b.vy = 260; st.gap = 400; st.tries = 0; HUD.chapter('Home!', 'It is raining everything'); Sfx.play('trHonk'); }
+  },
+
+  // ---------- the tick
+  step(dt) {
+    const st = G.mst, b = st.b; st.t += dt; if (st.veil > 0 && !st.lost && (st.flow === 'road' || (st.flow === 'eye' && !st.eye.out))) st.veil = Math.max(0, st.veil - dt * 2.6); if (st.wide > 0) st.wide -= dt; st.flowT = (st.flowT || 0) + dt;
+    if (st.flow === 'road') {
+      if (st.lost) this.losing(st, dt);
+      else {
+        this.drive(st, dt); this.roof(st, dt); this.junk(st, dt); this.road(st, dt); this.chase(st, dt);
+        const n = AL.cps[st.cp + 1]; if (n && b.x > n && !(n > 39000 && b.x < 39000)) { st.cp++; st.tries = 0; }
+        if (b.x > 36450 && b.x < 39000) { st.flow = 'up'; st.flowT = 0; Sfx.play('trSuck'); fxShake(0.5); st.wide = 2.6; FX.word('It’s got us!', b.x, b.y - 210, '#ffffff', 32); G.players.forEach(p => { p.pendingJump = p.pendingAct = false; }); }
+        if (b.x > 47900 && !st.die) { st.die = 0.01; Sfx.play('trPop'); st.wide = 3.4; } if (st.die) st.die += dt; if (b.x > 48300 && this.say(st, 'skid')) Sfx.play('trSkid');
+        if (b.x > 48985 || (b.x > 48800 && b.vx < 40)) { if (!st.win) { st.win = 0.01; Sfx.play('stormCheer'); Sfx.play('trHonk'); confetti(b.x, b.y - 150, 60); } } if (st.win && (st.win += dt) > 1.5) { G.players.forEach(p => { p.pendingAct = p.pendingJump = false; }); levelClear(); return; }
       }
-      P.say(P_, str, st.vx - 12 * s, y - 170 * s, col, pulse);
+    } else { if (st.flow === 'up') this.sucked(st, dt); else if (st.flow === 'eye') { this.inside(st, dt); this.roof(st, dt); } else if (st.flow === 'sky') { this.aloft(st, dt); this.roof(st, dt); } if (st.flow === 'up') { st.o.on = true; st.o.y = this.deckY(st); st.o.deck = undefined; } }
+    this.events(st, dt); this.seat(st, dt); if (!G.manual) G.slow = st.slowT > 0 ? 0.45 : st.sky && st.sky.t > 1.4 && st.sky.t < 2.6 ? 0.6 : 1; if (st.slowT > 0) st.slowT -= dt * 1.4;
+  },
+  idle(dt) { const st = G.mst; if (st.b) this.seat(st, dt); },
+  // chapters, light, the camera
+  events(st) {
+    const x = st.b.x, k = st.flow === 'road' || st.flow === 'up' ? AL.part(x) : -1; if (k >= 0 && k !== st.part) { st.part = k; const N = [['Tornado Alley', 'Keep ahead of it!'], ['Into the corn', 'The road is gone'], ['The long trestle', 'Mind the holes'], ['Main Street', 'Nobody is home'], null][k]; if (N) HUD.chapter(...N); }
+    const L = st.flow === 'eye' ? 'eye' : st.flow === 'sky' ? 'above' : AL.PARTS[Math.max(0, k)][1]; if (st.look !== L) { st.look = L; Lumen.look(ALLEY.LOOK[L].light); }
+    const f = Cam.cfg; f.leash = false; if (st.flow === 'eye' || st.flow === 'sky') { const E = AL.eye; f.zoom = f.min = 1; Cam.lock({ x: E.x - W / 2, y: E.y - H / 2, w: W, h: H }); } else { Cam.lock(null); const z = st.b.x > 48200 ? 0.98 : st.wide > 0 ? 0.62 : 0.85; f.zoom += (z - f.zoom) * 0.02; f.min = f.zoom; f.look = st.b.x > 48200 ? 30 : 142; Cam.lead = st.b.x > 48500 ? { x: Math.min(49430, st.b.x + 700), y: AL.R - 60 } : null; f.y = 0.66; }
+  },
+  // the engine's two heroes sit where the drawing puts them (the camera, the HUD and the arrows go by them)
+  seat(st) {
+    const b = st.b, o = st.o, [p, q] = G.players, a = this.at(st, 57, -46), c = this.at(st, o.rx, -AL.roof); Object.assign(p, { x: a[0] - 11, y: a[1] - 26, vx: b.vx, vy: b.vy, grounded: b.on, alive: true, hide: true, jumping: false, stun: 0, face: 1 }); st.hideMarks = true; Object.assign(q, { x: c[0] - 11, y: o.y - 26, vx: b.vx, vy: o.vy, grounded: o.on && b.on, alive: true, hide: true, jumping: false, stun: 0 });
+  },
+};
+
+/* ---------- drawing ---------- */
+Object.assign(MODES.tornadorun, {
+  // the tornado in each place
+  TOR: { farm: { pal: 'storm', foot: 104, top: 760, lean: 230, dust: 'rgba(150,130,92,0.9)' }, corn: { pal: 'pip', foot: 112, top: 780, lean: 240, dust: 'rgba(196,140,84,0.9)' }, rail: { pal: 'bo', foot: 96, top: 760, lean: 230, dust: 'rgba(186,204,214,0.85)' }, main: { pal: 'night', foot: 124, top: 860, lean: 250, dust: 'rgba(120,112,140,0.9)' }, home: { pal: 'pip', foot: 70, top: 420, lean: 200, dust: 'rgba(220,180,130,0.85)' } },
+  H: 780,
+  place(st) { return AL.PARTS[Math.max(0, st.part)][1]; },
+  backdrop() {
+    const st = G.mst, t = G.clock; if (st.flow === 'eye') { ALLEY.eye(t, st.eye.k, st.eye.rise); return true; }
+    if (st.flow === 'sky') { Backdrop.draw('w33above'); this.hole(st, t); return true; }
+    const V = Cam.view(), was = Cam.y; Cam.y = Cam.mapH() - H / Cam.z - (26 + (AL.R - 60 - (V.y + V.h * 0.7)) * 0.3); Backdrop.draw(ALLEY.LOOK[this.place(st)].scene); Cam.y = was;
+    for (const q of st.bolts) { const X = Cam.sx(q.x) * 0.9; if (q.t < 0.34 && (q.t * 20 | 0) % 3 !== 1) this.bolt(X, -10, 330 + q.s * 4, q.s, 1 - q.t * 2); }
+    return true;
+  },
+  // a bolt on the screen, from the cloud down to the far fields
+  bolt(x, y, h, seed, a) { const R = Brush.rng(seed + 5), line = (X, Y, len, w, dir) => { const pts = [[X, Y]]; for (let i = 0; i < 10; i++) { X += (R(-1, 1) * 15 + dir * 9) * (len / 330 + 0.2); Y += len / 10; pts.push([X, Y]); if (w > 2 && i > 2 && R() < 0.28) line(X, Y, len * 0.35, 1.3, R.sign()); } for (const [lw, col] of [[w * 5, `rgba(170,200,255,${0.2 * a})`], [w * 2.2, `rgba(214,230,255,${0.5 * a})`], [w, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(q => ctx.lineTo(q[0], q[1])); ctx.stroke(); } }; ctx.save(); ctx.lineJoin = 'round'; line(x, y, h, 3, 0); ctx.restore(); },
+  // the mouth of the tornado from above, in the sea of clouds
+  hole(st, t) { const u = st.sky.t, k = clamp(1.15 - u * 0.12, 0.4, 1), s = FUNNEL.swirl('bo'); ctx.save(); ctx.translate(W / 2 - 60 - u * 24, 474 + u * 12); ctx.scale(1, 0.27); const g = ctx.createRadialGradient(0, 0, 40, 0, 0, 400 * k); g.addColorStop(0, 'rgba(60,44,96,0.9)'); g.addColorStop(0.6, 'rgba(150,110,150,0.6)'); g.addColorStop(1, 'rgba(240,190,170,0)'); ctx.fillStyle = g; circle(0, 0, 400 * k); ctx.fill(); ctx.rotate(t * 2.2); ctx.globalAlpha = 0.95; ctx.drawImage(s, -330 * k, -330 * k, 660 * k, 660 * k); ctx.restore(); },
+
+  back() {
+    const st = G.mst; if (st.flow === 'eye' || st.flow === 'sky') return; const V = Cam.view();
+    if (st.train && V.x + V.w > 20000 && V.x < 27000) this.freight(st);
+    for (const [a, b, kind] of AL.IN) if (V.x < b + 60 && V.x + V.w > a - 60) { const y = AL.land((a + b) / 2) + 34, x0 = kind === 'barn' ? Math.max(a, st.tx + 70) : a; if (x0 < b) ALLEY.tile(kind, x0, b, y); }
+  },
+  freight(st) {
+    const n = st.train, y = x => AL.land(x) - 92, V = Cam.view(); ctx.save(); for (let x = Math.floor(V.x / 260) * 260; x < V.x + V.w + 200; x += 260) if (x > 20000 && x < 26500 && x > st.tx - 60) ALLEY.put('pier', x, y(x) + 16, { s: 0.62 }); ctx.fillStyle = '#3a2620'; const a = Math.max(19700, V.x - 20, st.tx - 40), b = Math.min(26900, V.x + V.w + 20); if (b > a) { ctx.fillRect(a, y(a) - 1, b - a, 15); ctx.fillStyle = '#9a7a5c'; ctx.fillRect(a, y(a) - 1, b - a, 4); }
+    for (let i = 8; i >= 0; i--) { const X = n.x - 205 - i * 118, u = n.up[i] || 0; if (u > 3) continue; if (!u) TAG.draw('boxcar', X, y(X), { s: 0.8, v: i % 3 }); else { const p = this.orbit(st, { x: X, a: i * 0.7, dy: -90 }, u); TAG.draw('boxcar', p.x, p.y, { s: 0.8 * p.s, rot: p.rot * 0.6, v: i % 3 }); } } if (n.x < 27100) { TAG.draw('engine', n.x - 70, y(n.x), { s: 0.8 }); for (let i = 0; i < 7; i++) { const u = (n.t * 0.9 + i / 7) % 1; ctx.globalAlpha = 0.5 * (1 - u); ctx.drawImage(softPuff('rgba(226,232,238,0.9)'), n.x - 20 - u * 240 - 24, y(n.x) - 104 - u * 50 - 24, 30 + u * 60, 30 + u * 60); } } ctx.restore();
+  },
+  // where something that was torn off is, u seconds later: round and round and up
+  orbit(st, q, u) { const o = this.TOR[this.place(st)], y0 = AL.road(st.tx), v = clamp(u * 0.3, 0, 1), P = FUNNEL.at(v * 0.86, st.tx, y0, this.H, G.clock, o), a = (q.a || 0) + 2.2 - u * (5.4 - v * 2), R = P.r * 1.16 + 40 * (1 - v), k = clamp(u / 0.55, 0, 1), e = k * k * (3 - 2 * k), X = P.x + Math.cos(a) * R, Y = P.y + Math.sin(a) * R * 0.24 - 20; return { x: q.x + (X - q.x) * e, y: AL.land(q.x) + (q.dy || 0) + (Y - AL.land(q.x)) * e, s: 1 - v * 0.42, rot: u * 3.4 * (q.a > 3 ? 1 : -1) * e, front: Math.sin(a) > 0, a: clamp((1 - v) * 5, 0, 1) }; },
+
+  /* the land: the road is a band along the top of it, seen a little from above */
+  lands(st) {
+    if (st.slopes) return st.slopes; const out = [], cuts = [...AL.gaps, AL.deck].sort((a, b) => a[0] - b[0]), segs = []; let x = -Infinity; for (const [a, b] of cuts) { if (a > x) segs.push([x, a]); x = Math.max(x, b); } segs.push([x, Infinity]);
+    AL.PARTS.forEach(([a, name], i) => { const b = i < AL.PARTS.length - 1 ? AL.PARTS[i + 1][0] : Infinity, L = ALLEY.LOOK[name], [c1, c2, line] = L.road, dirt = name === 'corn' || name === 'rail';
+      const deco = (c, X, y, h) => { const k = Math.floor(X / 30), x0 = k * 30, x1 = x0 + 31, f = q => AL.land(q), ya = f(x0), yb = f(x1), g = c.createLinearGradient(0, ya - 3, 0, ya + 31); g.addColorStop(0, c2); g.addColorStop(0.25, c1); g.addColorStop(0.8, c1); g.addColorStop(1, c2); c.fillStyle = 'rgba(20,14,30,0.4)'; c.beginPath(); c.moveTo(x0, ya + 30); c.lineTo(x1, yb + 30); c.lineTo(x1, yb + 38); c.lineTo(x0, ya + 38); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(x0, ya - 4); c.lineTo(x1, yb - 4); c.lineTo(x1, yb + 32); c.lineTo(x0, ya + 32); c.fill();
+        const L2 = (d, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, ya + d); c.lineTo(x1, yb + d); c.stroke(); }; L2(-3.4, 2, rgbaOf(hexOf(line), dirt ? 0.4 : 0.85)); L2(30.6, 2.4, rgbaOf(hexOf(line), dirt ? 0.45 : 0.9));
+        if (dirt) { for (const d of [7, 22]) L2(d, 5, rgbaOf(hexOf(c2), 0.75)); for (let i = 0; i < 4; i++) { const q = hash(k * 4 + i, 37); c.fillStyle = q & 1 ? 'rgba(255,230,190,0.35)' : 'rgba(40,20,24,0.35)'; c.beginPath(); c.ellipse(x0 + q % 30, ya + 2 + q % 27, 2 + q % 3, 1.2, 0, 0, 6.3); c.fill(); } if (h % 3 === 0) { c.fillStyle = 'rgba(150,180,200,0.45)'; c.beginPath(); c.ellipse(x0 + 16, (ya + yb) / 2 + 14, 13, 3, 0, 0, 6.3); c.fill(); } }
+        else { if (((k % 4) + 4) % 4 < 2) L2(13, 3, rgbaOf(hexOf(line), 0.95)); for (let i = 0; i < 5; i++) { const q = hash(k * 5 + i, 91); c.fillStyle = q & 1 ? 'rgba(255,255,255,0.1)' : 'rgba(16,12,26,0.2)'; c.fillRect(x0 + q % 30, ya + q % 29, 3 + q % 4, 1.4); } if (h % 5 === 0) { c.strokeStyle = 'rgba(20,16,30,0.5)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x0 + 3, ya); c.lineTo(x0 + 10, ya + 9); c.lineTo(x0 + 7, ya + 17); c.lineTo(x0 + 17, ya + 28); c.stroke(); } if (h % 7 === 1) { c.fillStyle = 'rgba(16,12,26,0.22)'; c.fillRect(x0 + 2, ya + 5, 24, 8); } } };
+      for (const [p, q] of segs) if (q > a && p < b) out.push(Slope.make({ f: X => AL.land(X), x0: p, x1: q, from: a - (i ? 0 : 9e5), to: b, look: L.land, depth: 330, deco, id: 'al' + out.length })); });
+    return (st.slopes = out);
+  },
+  deckDraw(st) {
+    const V = Cam.view(), [a, b] = AL.deck; if (V.x > b || V.x + V.w < a) return; const x0 = Math.max(a, V.x - 60), x1 = Math.min(b, V.x + V.w + 60);
+    for (let x = Math.ceil((x0 - 100) / 240) * 240; x < x1 + 100; x += 240) if (x > a - 20 && x < b && !AL.gap(x)) { const u = st.tx - 20 - x, fall = u > 0 ? u * u * 0.004 : 0; if (fall < 700) ALLEY.put('pier', x, AL.land(x) + 30 + fall, { rot: fall ? -fall * 0.0006 : 0 }); }
+    for (let k = Math.floor(x0 / 30); k * 30 < x1; k++) { const x = k * 30; if (x < a || x > b - 20 || AL.gap(x + 15)) continue; const u = st.tx + 110 - x - (hash(k, 3) % 60), y = AL.land(x); if (u <= 0) ALLEY.put('deck', x, y); else { const T2 = u / 500; if (T2 < 1) ALLEY.put('deck', x - T2 * 40, y + T2 * T2 * 620 - T2 * (hash(k, 9) % 130), { rot: T2 * ((hash(k, 5) % 7) - 3) }); } }
+    for (const g of AL.gaps) if (g[0] > a && g[0] < b) for (const [x, s] of [[g[0], 1], [g[1], -1]]) if (x > V.x - 60 && x < V.x + V.w + 60 && x < b - 20) { const y = AL.land(x); ctx.strokeStyle = '#8a6444'; ctx.lineWidth = 7; ctx.lineCap = 'round'; for (const [dx, dy, l] of [[0, 0, 30], [2, 12, 42], [0, 24, 24]]) { ctx.beginPath(); ctx.moveTo(x, y + dy); ctx.lineTo(x + s * l * 0.8, y + dy + 7 + dx * 3); ctx.stroke(); } ctx.strokeStyle = '#b8c0ca'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.quadraticCurveTo(x + s * 26, y - 6, x + s * 40, y + 16); ctx.stroke(); }
+  },
+  water(st) {
+    const V = Cam.view(), t = G.clock; for (const g of AL.gaps) if (!(g[0] > 19000 && g[0] < 26000) && g[1] > V.x && g[0] < V.x + V.w) {
+      const y = AL.land(g[0]) + 118, a = g[0] - 40, b = g[1] + 40, town = g[0] === 33300, gr = ctx.createLinearGradient(0, y, 0, y + 200); gr.addColorStop(0, town ? '#7ad0e0' : '#8fd4da'); gr.addColorStop(0.2, town ? '#3f8aa8' : '#4a9aa8'); gr.addColorStop(1, '#17364e'); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(a, V.y + V.h + 20); for (let x = a; x <= b; x += 12) ctx.lineTo(x, y + Math.sin(x * 0.05 + t * 3) * 4 + Math.sin(x * 0.11 - t * 4) * 2); ctx.lineTo(b, V.y + V.h + 20); ctx.fill();
+      ctx.strokeStyle = 'rgba(240,252,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = a; x <= b; x += 12) ctx.lineTo(x, y + Math.sin(x * 0.05 + t * 3) * 4 + Math.sin(x * 0.11 - t * 4) * 2); ctx.stroke(); ctx.strokeStyle = 'rgba(210,240,246,0.4)'; ctx.setLineDash([30, 44]); for (let i = 1; i < 4; i++) { ctx.lineDashOffset = -t * 90 * (i & 1 ? 1 : -0.6); ctx.beginPath(); ctx.moveTo(a, y + i * 18); ctx.lineTo(b, y + i * 18); ctx.stroke(); } ctx.setLineDash([]);
+      if (town) for (let i = 0; i < 26; i++) { const u = (t * 0.9 + i * 0.0618 * 6.2) % 1, X = (g[0] + g[1]) / 2 + (hash(i, 7) % 60 - 30) * (0.3 + u), Y = y - Math.sin(u * 3.14) * (190 + hash(i, 4) % 90); ctx.fillStyle = `rgba(214,246,255,${0.8 - u * 0.5})`; circle(X, Y, 5 - u * 2.4); ctx.fill(); }   // (a water pipe that burst)
     }
-  }
+  },
+  // the whole tornado: cloud over it, the turning tube, what flies round it
+  tornado(st, t) {
+    const V = Cam.view(), name = this.place(st), o = this.TOR[name], d = st.die, x = st.tx, y = AL.road(x); if (x + 900 < V.x || d > 4.5) return; ctx.save();
+    for (const [a, b, kind] of AL.IN) if (kind !== 'barn' && x > a - 700 && x < b + 100 && V.x < b + 30 && V.x + V.w > a) { ctx.beginPath(); ctx.rect(V.x - 50, V.y - 50, Math.max(0, a - V.x + 40), V.h + 100); ctx.rect(b, V.y - 50, Math.max(0, V.x + V.w + 50 - b), V.h + 100); ctx.clip(); }
+    const k = d ? clamp(1 - d / 3.6, 0, 1) : 1, grow = st.part === 0 && st.b.x < 2000 ? clamp((st.t - 0.4) / 2.2, 0, 1) : 1, foot = o.foot * (0.3 + 0.7 * k) * (0.25 + 0.75 * grow), top = o.top * (0.35 + 0.65 * k), lift = grow < 1 ? (1 - grow) * (1 - grow) * this.H * 0.9 : d ? (1 - k) * 260 : 0, F = Object.assign({}, o, { foot, top, snake: d ? 60 + d * 20 : 22, spin: 1.35, fine: true });
+    // the lid of cloud it hangs from
+    if (V.y < y - this.H + 260) { const s = FUNNEL.swirl(o.pal), cx = x + o.lean, cy = y - this.H + 26; ctx.save(); ctx.globalAlpha = 0.92 * k; ctx.translate(cx, cy); ctx.scale(1, 0.17); ctx.rotate(t * 0.9); ctx.drawImage(s, -760, -760, 1520, 1520); ctx.restore(); }
+    for (const q of st.land) if (q.rip) { const p = this.orbit(st, q, q.rip); if (p.a > 0 && !p.front) this.thing(q, p); }
+    ctx.save(); if (lift) { ctx.beginPath(); ctx.rect(V.x - 60, V.y - 60, V.w + 120, y - lift - V.y + 60); ctx.clip(); } ctx.globalAlpha = k; FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 1.7 })); FUNNEL.draw(x, y, this.H, t, F); FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 2, front: true })); ctx.restore();
+    if (grow > 0.7 && k > 0.2) { ctx.globalAlpha = k; FUNNEL.skirt(x, y + 14, foot * 1.5, t, { col: o.dust, n: 15, k: 1.5 }); }
+    ctx.restore();
+  },
+  thing(q, p) { if (q.k === 'corn') { if (Math.floor(q.x / 64) % 3 === 0) ALLEY.put('corn', p.x, p.y, { s: q.s * p.s * 0.62, rot: p.rot, a: p.a }); } else TAG.draw(q.k, p.x, p.y, { s: q.s * p.s, rot: p.rot, v: q.v % (TAG.K[q.k].v || 1), a: p.a }); },
 
-  MODES.tornadorun = {
-    S, plan, aimA,
-    medals: { bronze: 'Reach the storm cellar', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }] },
-    medalValues() { return {}; },
-    setup(st, L) {
-      st.stats = { dents: 0, hits: 0, junkHits: 0, batted: 0, cows: 0, bonks: 0, dishes: 0, spins: 0, jumps: 0, helps: 0, roomT: [] };
-      st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.obs) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.obs) drawTop(st); },
-    hud() { const st = G.mst; if (st.obs) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Dents', value: String(s.dents) },
-        { label: 'Junk batted', value: String(s.batted) },
-        { label: 'Spin-outs', value: String(s.spins) },
-      ];
-      out.push('Road hits: ' + s.hits + '. Junk on the roof: ' + s.junkHits + '. Cows bounced home: ' + s.cows + '. Dish saves: ' + s.dishes + '. Everyone made the cellar!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
-    },
-  };
+  draw() {
+    const st = G.mst, t = G.clock, V = Cam.view(), b = st.b, see = (x, m = 260) => x > V.x - m && x < V.x + V.w + m;
+    if (st.flow === 'eye') return this.drawEye(st, t); if (st.flow === 'sky') return this.drawSky(st, t);
+    this.water(st); for (const s of this.lands(st)) if (s.x1 > V.x - 60 && s.x0 < V.x + V.w + 60 && s.to > V.x - 20 && s.from < V.x + V.w + 20) s.draw(); this.deckDraw(st);
+    for (const [a, c] of AL.IN) if (V.x < c && V.x + V.w > a) { ctx.save(); ctx.beginPath(); ctx.rect(a, V.y - 9, c - a, V.h + 40); ctx.clip(); const y = AL.land((a + c) / 2) + 54; for (let x = a + Math.max(0, Math.floor((V.x - a) / 419)) * 419; x < Math.min(c, V.x + V.w); x += 419) ALLEY.put('under', x, y); ctx.restore(); }
+    for (const [a, c, kind] of AL.IN) for (const x of [a, c]) if (see(x, 100) && !(kind === 'barn' && x < st.tx + 70)) ALLEY.put('mouth-' + kind, x, AL.land(x) + 8);
+    for (const q of st.land) if (!q.rip && see(q.x)) { const near = q.x - st.tx < 420 ? clamp(1 - (q.x - st.tx - 175) / 245, 0, 1) : 0, y = AL.land(q.x) + q.dy, sh = near ? Math.sin(t * 34 + q.x) * 0.06 * near - near * 0.08 : q.k === 'corn' || q.k === 'tree' || q.k === 'bush' ? Math.sin(t * 5 + q.x * 0.01) * 0.035 - 0.03 : 0; ctx.save(); ctx.translate(q.x, y); if (sh) ctx.rotate(sh); if (q.k === 'corn') ALLEY.put('corn', 0, 0, { s: q.s }); else TAG.draw(q.k, 0, 0, { s: q.s, v: q.v % (TAG.K[q.k].v || 1) }); ctx.restore(); const Q = TAG.K[q.k]; if (Q && Q.lamp && st.part === 3) Lumen.lamp(q.x, y + (Q.lampY || -50) * q.s, 110, Q.lamp, 0.55); }
+    this.tornado(st, t);
+    for (const e of st.ev) if (see(e.x, 520)) this.stand(st, e, t);
+    // lanterns in the barn, the tunnel and the bridge
+    for (const [a, c, kind] of AL.IN) if (V.x < c && V.x + V.w > a) { const L = kind === 'barn' ? [150, 390] : kind === 'rock' ? [40, 250] : [105, 315], y = AL.land((a + c) / 2) + 34 - 192; for (let x = a + Math.max(0, Math.floor((V.x - a) / 420)) * 420; x < Math.min(c, V.x + V.w); x += 419) for (const d of L) if (x + d < c && x + d > st.tx + 70) Lumen.lamp(x + d, y, 210, '#ffcf80', 0.95); }
+    for (const q of st.so) if (!q.by && see(q.x, 30)) { ctx.save(); ctx.translate(q.x, q.y + Math.sin(t * 2.6 + q.x) * 4); ctx.scale(1.35, 1.35); ctx.rotate(Math.sin(t * 2 + q.x) * 0.12 - 0.1); PICKUP_ART.sonde(ctx, t + q.x); ctx.restore(); }
+    if (st.b.x > 47000) this.finish(st, t);
+    this.bus(st, t); for (const q of st.air) this.flying(st, q, t);
+  },
+  // everything of AL.EV that stands on the road or over it
+  stand(st, e, t) {
+    const y = AL.road(e.x), put = (k, o) => ALLEY.put(k, e.x, y - 8, o);
+    if (e.v) { const v = e.v; TAG.draw(e.k, v.x, v.y, { s: e.n, rot: v.r }); return; } if (e.t === 'sign') { if (e.x > st.tx + 100) ALLEY.put('sign-' + e.k, e.x, AL.land(e.x) - 3, { s: 1.12, rot: Math.sin(t * 6 + e.x) * 0.03 }); return; }
+    if (e.t === 'r') { ALLEY.put('ramp', e.x, AL.land(e.x) + 12); return; } if (e.t === 's') { if (e.x > st.tx + 140) put(e.k, { rot: 0 }); return; }
+    if (e.t === 'w' && !e.done) { const o = { pal: 'bo', foot: 30, top: 210, lean: 30, snake: 34, spin: 1.9 }; ctx.save(); ctx.globalAlpha = 0.8; FUNNEL.draw(e.x, y, 640, t, o); ctx.globalAlpha = 1; FUNNEL.skirt(e.x, y + 4, 54, t, { col: 'rgba(230,214,190,0.85)', n: 10, k: 1 }); FUNNEL.bits(e.x, y, 640, t, Object.assign({ n: 14, front: true, s: 1.4 }, o)); ctx.restore(); return; }
+    if (e.k === 'house' && e.fall > 0) { const f = e.fall < 1 ? (1 - e.fall) * (1 - e.fall) * 900 : 0, X = e.x + 235; if (f) { ctx.fillStyle = 'rgba(20,14,34,0.4)'; ctx.beginPath(); ctx.ellipse(X, y, 240 * (1 - f / 1100), 14, 0, 0, 6.3); ctx.fill(); } if (X > st.tx + 180) { ALLEY.put('house', X, y + 4 - f, { rot: f ? Math.sin(f * 0.01) * 0.1 : 0 }); if (!e.done) ALLEY.put('housewall', e.x, y + 4 - f); if (st.b.x < X + 118) ALLEY.put('housewall', X + 235, y + 4 - f); if (!f) { Lumen.lamp(X + 90, y - 98, 170, '#ffdf9a', 0.8); Lumen.lamp(X - 60, y - 186, 140, '#ffdf9a', 0.6); } } return; }
+    if (e.done) return;
+    if (e.t === 'o') { ctx.fillStyle = 'rgba(20,14,34,0.32)'; ctx.beginPath(); ctx.ellipse(e.x, y + 1, e.w * 0.5, 7, 0, 0, 6.3); ctx.fill(); const cow = e.k === 'cow', r = e.k === 'hay' || e.k === 'barrel' ? Math.sin(t * 2 + e.x) * 0.05 : 0; TAG.draw(e.k, e.x, y - (cow ? Math.abs(Math.sin(t * 6)) * 3 : 0) + 3, { s: e.n, rot: r, flip: cow }); }
+    else if (e.t === 'g') { if (e.k === 'gate') put('gate', { s: 1.08 }); else if (e.k === 'boxcar' && e.fall) TAG.draw('boxcar', e.x + 70, y + 3 - (e.fall < 1 ? (1 - e.fall) ** 2 * 900 : 0), { s: 1.35, rot: e.fall < 1 ? (1 - e.fall) * 2 : 0.02 }); else if (e.k === 'barn') { ctx.save(); ctx.translate(e.x, y + 8); for (const s of [-1, 1]) { ctx.save(); ctx.scale(1, 1); ctx.fillStyle = '#4a120c'; ctx.beginPath(); ctx.moveTo(-26, -4 + s * 4); ctx.lineTo(24, -16 + s * 4); ctx.lineTo(24, -196); ctx.lineTo(-26, -186); ctx.fill(); ctx.restore(); } ctx.fillStyle = '#c8402c'; ctx.beginPath(); ctx.moveTo(-23, -5); ctx.lineTo(21, -17); ctx.lineTo(21, -192); ctx.lineTo(-23, -182); ctx.fill(); ctx.strokeStyle = '#fff2dc'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-21, -8); ctx.lineTo(19, -188); ctx.moveTo(-21, -180); ctx.lineTo(19, -20); ctx.moveTo(-21, -96); ctx.lineTo(19, -105); ctx.stroke(); ctx.restore(); } }
+    else if (e.t === 'p') { put('pile', { s: 1.1 }); const q = 0.5 + 0.5 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,226,122,${0.5 + q * 0.5})`; ctx.lineWidth = 4; circle(e.x + 8, y - 60, 28 + q * 7); ctx.stroke(); }
+  },
+  // a thing on its way to the roof, and the mark where it comes down
+  flying(st, q, t) {
+    const b = st.b, pet = q.kind === 'pet', u = q.t / q.T; ctx.save(); if (q.brolly) ALLEY.put('brolly', q.x, q.y - 40, { s: 1.3 });
+    if (!q.bat && u > (pet ? 0.2 : 0.36)) { const [x, y] = this.at(st, q.rx, -AL.roof - 2), k = clamp((u - 0.3) * 3, 0, 1), r = 30 - 13 * u, p = 0.5 + 0.5 * Math.sin(t * 16); ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot); ctx.globalAlpha = k; for (const [w, col] of [[7, 'rgba(20,14,34,0.6)'], [4, pet ? '#8affa0' : p > 0.4 ? '#ff5a44' : '#ffd23a']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.3, 0, 0, 6.3); ctx.stroke(); } if (pet) { ctx.fillStyle = '#ff6a7a'; ctx.strokeStyle = '#fff6ee'; ctx.lineWidth = 3; const h = -46 - p * 6; ctx.beginPath(); ctx.moveTo(0, h + 10); ctx.bezierCurveTo(-18, h - 4, -9, h - 15, 0, h - 5); ctx.bezierCurveTo(9, h - 15, 18, h - 4, 0, h + 10); ctx.stroke(); ctx.fill(); } ctx.restore(); }
+    if (!q.bat && !pet) for (let i = 1; i < 4; i++) { ctx.globalAlpha = 0.16; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7 - i; ctx.beginPath(); ctx.moveTo(q.x - i * 16 - 10, q.y - i * 18 + i * 6); ctx.lineTo(q.x - i * 30 - 14, q.y - i * 30); ctx.stroke(); } ctx.globalAlpha = 1;
+    const own = ALLEY.P[q.k] && !TAG.K[q.k], rot = pet ? Math.sin(q.t * 5) * 0.5 : q.brolly ? 0.1 : q.rot, h = own ? 18 : TAG.K[q.k].h * q.s / 2; if (own) ALLEY.put(q.k, q.x, q.y + 14, { s: q.s, rot }); else TAG.draw(q.k, q.x, q.y + h, { s: q.s, rot }); ctx.restore();
+  },
+  bus(st, t) { for (const p of G.players) p.hide = false; this.busDraw(st, t); for (const p of G.players) p.hide = true; },
+  busDraw(st, t) {
+    const b = st.b, o = st.o, L = st.lost, tw = b.twirl > 0 ? (1 - b.twirl) * 6.283 : 0, rot = b.rot + (tw ? tw * (1 - (1 - b.twirl) * 0) : 0), fear = st.gap < 230 || st.flow === 'up' || L, calm = st.flow === 'sky', [p] = G.players;
+    if (st.flow === 'road' && !L) { const y = AL.gap(b.x) ? null : AL.road(b.x); if (y !== null) { const h = clamp(1 - (y - b.y) / 260, 0.15, 1); ctx.fillStyle = `rgba(18,12,30,${0.42 * h})`; ctx.beginPath(); ctx.ellipse(b.x - 5, y + 3, 142 * (0.7 + 0.3 * h), 10 * h, b.on ? b.rot : 0, 0, 6.3); ctx.fill(); } }
+    // the light of the headlamp
+    if (!calm) { const [x, y] = this.at(st, 124, -41); ctx.save(); ctx.translate(x, y); ctx.rotate(rot + 0.04); const g = ctx.createLinearGradient(0, 0, 330, 0), a = st.part === 0 || st.part === 4 ? 0.2 : 0.36; g.addColorStop(0, `rgba(255,246,204,${a})`); g.addColorStop(1, 'rgba(255,246,204,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(330, -52); ctx.lineTo(330, 62); ctx.lineTo(0, 6); ctx.fill(); ctx.restore(); Lumen.lamp(x + 46, y + 4, 180, '#fff0c0', 0.6); } if (b.turbo > 0) { const [x, y] = this.at(st, -178, -43); Lumen.lamp(x, y, 190, '#ff9a4a', 1.1); }
+    const spin = rot - b.rot, hurt = st.dents > 11 ? 3 : st.dents > 6 ? 2 : st.dents > 2 ? 1 : 0; ctx.save(); if (spin) { ctx.translate(b.x, b.y - 60); ctx.rotate(spin); ctx.translate(-b.x, -(b.y - 60)); }
+    ALLEY.bus(b.x, b.y, { rot: b.rot, squash: b.sq, up: b.sq * 7, drop: b.on ? Math.sin(b.x * 0.07) * 0.8 : 5, spin: b.spin, hurt, turbo: b.turbo > 0 ? clamp(b.turbo * 3, 0, 1) : 0, ready: b.cd <= 0, t, wind: 16, saved: st.saved, steer: Math.sin(t * 3) * 0.1, shake: fear ? 1 : 0, pip: { mood: st.win ? 'happy' : calm ? 'wow' : L ? 'scared' : b.turbo > 0 ? 'fierce' : fear ? 'scared' : !b.on ? 'wow' : 'fierce', gaze: calm ? [0.2, -0.8] : fear && Math.sin(t * 2.2) > 0.4 ? [-1, 0] : [1, 0], hands: st.win ? null : [[12, -14], [14, -19]], pose: 'sit', vx: 0 } });
+    // Bo, with a stop sign for a bat
+    const [x] = this.at(st, o.rx, -AL.roof), y = o.y + (o.on ? b.sq * 7 : 0), f = G.players[1].face || 1, sw = o.sw > 0 ? 1 - o.sw / 0.24 : -1, e = sw < 0 ? 0 : 1 - (1 - sw) ** 3, A = sw < 0 ? (o.on ? -0.55 : -0.2) : -2.5 + e * 4.5; const stun = o.stun > 0 || L;
+    Lens.hero(1, x, y, { s: 1.42, face: f, vx: Math.abs(o.run) > 20 ? o.run : 0, vy: o.on ? 0 : o.vy - b.vy, air: !o.on, stun: o.stun > 0, rot: b.rot * 0.7, mood: st.win ? 'happy' : calm ? 'wow' : fear ? 'scared' : sw >= 0 ? 'fierce' : '', hands: st.win || stun ? null : sw >= 0 ? [[Math.sin(A) * 9 * f, -14 - Math.cos(A) * 6], [Math.sin(A) * 13 * f, -15 - Math.cos(A) * 9]] : [[8 * f, -10], [11 * f, -14]], pose: st.win ? 'cheer' : stun && L ? 'hang' : '' });
+    if (!st.win) { ctx.save(); ctx.translate(x + (sw >= 0 ? Math.sin(A) * 12 * f : 13 * f), y - 19); ctx.rotate((sw >= 0 ? A : A + Math.sin(t * 4) * 0.05) * f + b.rot); if (sw >= 0) { ctx.globalAlpha = 0.5 * (1 - sw); ctx.fillStyle = '#fff2c8'; ctx.beginPath(); ctx.arc(0, 0, 74, -1.57 - 1.9 * f, -1.57 + 0.16 * f, f < 0); ctx.arc(0, 0, 44, -1.57 + 0.16 * f, -1.57 - 1.5 * f, f > 0); ctx.fill(); ctx.globalAlpha = 1; } ALLEY.put('bat', 0, 0, { s: 1.24 }); ctx.restore(); }
+    ctx.restore();
+  },
+  // Twister Diner, where the road ends
+  finish(st, t) {
+    const x = 49240, y = AL.land(x) - 6; ALLEY.put('diner', x + 250, y - 6); Lumen.lamp(x + 250, y - 180, 260, '#ffd890', 0.6); for (const [k, d, v] of [['pickup', -470, 0], ['car', -350, 1]]) TAG.draw(k, x + d, y + 2, { s: 0.9, v }); for (let i = 0; i < 11; i++) ALLEY.fan(x - 60 + i * 42 + (i % 2) * 12, y + 6 + (i % 3) * 3, i, t); ctx.save(); ctx.translate(x + 40, y - 246); ctx.fillStyle = '#fff6de'; ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = 3; for (const d of [-150, 90]) { ctx.beginPath(); ctx.moveTo(d, 246); ctx.lineTo(d, -12); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-150, -10); ctx.quadraticCurveTo(-30, 14, 90, -10); ctx.lineTo(90, 28); ctx.quadraticCurveTo(-30, 52, -150, 28); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d8402c'; ctx.font = '700 27px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('WELCOME HOME', -30, 20); ctx.restore();
+  },
+  drawEye(st, t) {
+    const y = st.eye, E = AL.eye, wreck = front => { for (const w of [...y.w].sort((a, b) => a.z - b.z)) { if (w.z > 0.35 !== front || w.x === undefined) continue; const s = (0.42 + (w.z + 1) * 0.42) * (w.k === 'cow' ? 1.5 : 1.12); TAG.draw(w.k, w.x, w.Y + 10, { s, rot: Math.sin(w.r) * 0.5 + w.r * 0.25, a: w.z < 0 ? 0.6 + 0.4 * (w.z + 1) : 1 }); } };
+    // small stuff goes round too
+    const bits = front => { for (let i = 0; i < 44; i++) { const h = hash(i, 13), a = t * (1.2 + h % 7 * 0.13) + h, z = Math.sin(a); if (z > 0 !== front) continue; const X = E.x - Math.cos(a) * (430 + h % 170), Y = E.y - 270 + ((h * 7 + y.rise * (0.8 + h % 3 * 0.2) + t * 20) % 600) + z * 20, k = ['plank', 'tin', 'tyre', 'hen', 'crate', 'chair', 'sheep', 'mailbox', 'pumpkin', 'duck', 'bike'][h % 11]; TAG.draw(k, X, Y, { s: 0.5 + (z + 1) * 0.42, rot: t * (1 + h % 3) + h, a: z < 0 ? 0.55 : 0.95 }); } };
+    bits(false); wreck(false);
+    // the probes on the wall, and the sparks between them
+    y.lit.forEach((l, i) => { const u = Math.min(1, l.t / 0.5), X = E.x + l.sx + (l.x - l.sx) * u, Y = E.y + l.sy + (l.y - l.sy) * u - Math.sin(u * 3.14) * 60, s = 1.5 - u * 0.4, q = 0.5 + 0.5 * Math.sin(t * 6 + i); if (u >= 1) { ctx.globalAlpha = 0.35 + q * 0.25; ctx.drawImage(softPuff('rgba(150,240,255,0.9)'), X - 46, Y - 46, 92, 92); ctx.globalAlpha = 1; } ALLEY.put('probe', X, Y, { s, rot: t * 2 }); Lumen.lamp(X, Y, 200, '#8aeaff', 0.7 + q * 0.3); });
+    const on = y.lit.filter(l => l.t > 0.5); if (on.length > 1 && (y.zap > 0 || y.n >= 6)) for (let i = 0; i < on.length; i++) { if ((t * 9 + i | 0) % 3 === 0 && y.zap <= 0) continue; const a = on[i], b = on[(i + 1) % on.length]; for (const [w, col] of [[8, 'rgba(120,220,255,0.3)'], [3, '#e8fbff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let k = 0; k <= 9; k++) { const u = k / 9, j = k % 9 ? 16 : 0; ctx.lineTo(E.x + a.x + (b.x - a.x) * u + Math.sin(k * 7 + (t * 20 | 0) * 3) * j, E.y + a.y + (b.y - a.y) * u + Math.cos(k * 5 + (t * 20 | 0) * 2) * j); } ctx.stroke(); } }
+    // where the next one goes
+    if (y.n < 6) { const N = this.NODES[y.n], q = 0.5 + 0.5 * Math.sin(t * 7); ctx.strokeStyle = `rgba(200,250,255,${0.4 + q * 0.4})`; ctx.lineWidth = 3; ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 30; circle(E.x + N[0], E.y + N[1], 26 + q * 4); ctx.stroke(); ctx.setLineDash([]); }
+    this.bus(st, t); const q = y.orb; if (q && q.x) { ctx.drawImage(softPuff('rgba(170,244,255,0.9)'), q.x - 34, q.y - 34, 68, 68); ALLEY.put('probe', q.x, q.y, { s: 1.25, rot: t * 5 }); Lumen.lamp(q.x, q.y, 150, '#8aeaff', 0.9); }
+    wreck(true); bits(true);
+  },
+  drawSky(st, t) {
+    const s = st.sky, E = AL.eye, u = s.t; [['cow', -330, 40, 1.1], ['house', 330, -110, 0.8], ['boxcar', -240, -170, 0.72], ['hay', 210, 110, 1.3], ['bath', -90, -205, 1.2], ['sheep', 300, 60, 1.2], ['car', -400, -90, 0.7], ['bike', 90, -210, 1.1], ['tree', 410, 20, 0.66], ['hen', -160, 90, 1.2]].forEach(([k, x, y, z], i) => TAG.draw(k, E.x + x * (0.8 + u * 0.06), E.y + y + 200 * (1 - Math.min(1, u * 1.2)) ** 2 - 30 * Math.sin(u * 0.8 + i) + Math.max(0, u - 2.8) ** 2 * 90, { s: z, rot: Math.sin(t * 0.7 + i * 2) * 0.4 + i }));
+    for (const q of s.so) if (!q.by) { ctx.save(); ctx.translate(q.x, q.y + Math.sin(t * 2 + q.x) * 4); ctx.scale(1.4, 1.4); PICKUP_ART.sonde(ctx, t + q.x); ctx.restore(); }
+    this.bus(st, t);
+  },
 
-  /* ---------- the level ---------- */
-  const acts = d => ({ label: 'boost', labels: d === 0 ? ['boost', 'swing'] : ['swing', 'boost'] });
-  const J = (small, large, cow) => ({ small, large, cow });
-  STORMCHASE.defs.tornadorun = {
-    name: 'Tornado Alley Run', world: 32, kind: 'team', mode: 'tornadorun', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    jobs: {
-      driver: { title: 'Driver', act: 'boost', legend: '<kbd>W</kbd><kbd>S</kbd> change lane <kbd>A</kbd><kbd>D</kbd> slower, faster',
-        howTo: ['Boost (the horn) jumps a broken bridge.'] },
-      spotter: { title: 'Spotter', act: 'swing', legend: '<kbd>A</kbd><kbd>D</kbd> aim the bat <kbd>S</kbd> hold to duck',
-        howTo: ['Swing at the junk. Keep holding after a swing to brace for a cow.'] },
-    },
-    jobOf: 'drv', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Outrun the tornado! The driver dodges and boosts over broken bridges; the spotter aims and swings at the junk.',
-    act: acts(0),
-    map: K.stubMap(),
-    rooms: [
-      { title: 'Farm Road', drv: 0, len: 11000, kinds: ['wreck', 'wreck', 'pole', 'puddle'], junk: J(1, 0, 0), pairs: 0, junkGap: [3.2, 4.2], ramps: 1, bridges: 0, dishes: [], done: 'Farm Road done!', act: acts(0),
-        tip: 'Pip drives: ▲ ▼ to change lane, the action honks to jump the broken bridge. Bo swings at the junk!' },
-      { title: 'Cornfield Shortcut', drv: 1, len: 11000, corn: true, kinds: ['wreck', 'cow', 'cow', 'pole', 'puddle'], junk: J(0.75, 0, 0.25), pairs: 0, junkGap: [2.9, 3.8], ramps: 1, bridges: 0, dishes: [18], done: 'Through the corn!', act: acts(1),
-        tip: 'Swap jobs! The corn hides things until late. A cow flying at the van? HOLD the action to brace, never swing!' },
-      { title: 'Trailer Park', drv: 0, len: 11400, kinds: ['wreck', 'pole', 'pole', 'puddle'], junk: J(0.45, 0.45, 0.1), pairs: 0.45, junkGap: [2.7, 3.5], ramps: 1, bridges: 2, dishes: [24], done: 'Out of the trailer park!', act: acts(0),
-        tip: 'Hay bales and roofs need a real swing. Low bridges: the van takes the middle lane and the spotter ducks ▼.' },
-      { title: 'Storm Cellar Dash', drv: 1, len: 11800, dark: 0.45, kinds: ['wreck', 'pole', 'cow', 'puddle'], junk: J(0.4, 0.4, 0.2), pairs: 0.5, junkGap: [2.4, 3.1], ramps: 2, bridges: 1, dishes: [12, 27], act: acts(1),
-        tip: 'Everything at once, and it\'s getting dark! Make it to the storm cellar!' },
-    ],
-  };
+  drawTop() {
+    const st = G.mst, t = G.clock, V = Cam.view(), road = st.flow === 'road' || st.flow === 'up', inn = AL.IN.some(q => V.x + V.w * 0.4 > q[0] && V.x + V.w * 0.4 < q[1]);
+    if (road) {
+      // the near half of what goes round the tornado, its dust, and the corn on this side of the road
+      const o = this.TOR[this.place(st)]; if (st.tx + 700 > V.x && !st.die && !(inn && st.part)) { for (const q of st.land) if (q.rip) { const p = this.orbit(st, q, q.rip); if (p.a > 0 && p.front) this.thing(q, p); } if (st.t > 1.8 || st.part) FUNNEL.skirt(st.tx - 16, AL.road(st.tx) + 14, o.foot * 1.3, t, { col: o.dust, n: 13, k: 1.15, front: true }); }
+      for (let k = Math.floor((V.x - 80) / 74); k * 74 < V.x + V.w + 80; k++) { const x = k * 74 + hash(k, 8) % 26; if (x > 10480 && x < 17780 && !AL.gap(x) && x > st.tx + 60) ALLEY.put('corn', x, AL.land(x) + 162, { s: 0.86 + (hash(k, 2) % 20) / 100, rot: Math.sin(t * 5 + x * 0.01) * 0.04 }); }
+    }
+    if (road && !inn) {
+      const f = st.part < 4 ? 1 : 0, wild = f * (0.6 + 0.4 * clamp((460 - st.gap) / 300, 0, 1));
+      // rain, straw on the wind, and now and then something big close to the lens
+      if (f) { ctx.save(); ctx.strokeStyle = st.part === 2 ? 'rgba(220,238,248,0.42)' : 'rgba(224,236,240,0.26)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < (st.part === 2 ? 150 : 90); i++) { const v = 0.8 + (i * 0.618 % 1) * 0.8, x = V.x + (((i * 0.7549 % 1 * V.w - t * 640 * v) % V.w) + V.w) % V.w, y = V.y + ((i * 0.5698 % 1 * V.h + t * 1150 * v) % V.h); ctx.moveTo(x, y); ctx.lineTo(x + 15 * v, y - 27 * v); } ctx.stroke(); ctx.restore(); }
+      const cols = [['#e2c85a', '#8fae48', '#a8743e'], ['#f2cf70', '#a89a3c', '#7a5a30'], ['#8a9aa2', '#5a7a68', '#c8d4d8'], ['#e8e2d0', '#d8584a', '#8a86a0'], ['#a8dc60', '#fff6cf', '#ff9fb8']][Math.max(0, st.part)]; for (let i = 0; i < 30; i++) { const v = 0.6 + (i % 7) * 0.12, x = V.x + (((i * 211 - t * (st.part === 4 ? 160 : 520) * v) % (V.w + 80)) + V.w + 80) % (V.w + 80) - 40, y = V.y + ((i * 149 + Math.sin(t * 1.6 + i) * 46) % V.h + V.h) % V.h; ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = cols[i % 3]; ctx.translate(x, y); ctx.rotate(t * 6 * v + i); ctx.fillRect(-6, -1.7, 12, 3.4); ctx.restore(); }
+      if (wild) for (let i = 0; i < 3; i++) { const T0 = 3.4 + i * 1.3, u = ((t + i * 1.7) % T0) / 0.62, n = Math.floor((t + i * 1.7) / T0), k = ['plank', 'tin', 'fence', 'tyre', 'crate', 'chair'][hash(n, i) % 6]; if (u < 1) { const y = V.y + V.h * (hash(n, i + 4) % 2 ? 0.13 : 0.93) - u * 60; TAG.draw(k, V.x - 160 + u * (V.w + 320), y, { s: 3.1, rot: u * 9, a: 0.5 }); } }
+    }
+    if (st.flow === 'sky' || st.part === 4 && road) for (let i = 0; i < 14; i++) { const h = hash(i, 9), x = V.x + ((h * 13 + t * 20) % V.w), y = V.y + ((h * 7 - t * 30 * (0.5 + h % 5 * 0.1)) % V.h + V.h) % V.h; ctx.globalAlpha = 0.3 + 0.3 * Math.sin(t * 3 + i); ctx.fillStyle = '#fff6d0'; circle(x, y, 1.6 + h % 3 * 0.6); ctx.fill(); ctx.globalAlpha = 1; }
+    if (st.veil > 0) { ctx.globalAlpha = st.veil; ctx.fillStyle = st.flow === 'sky' || st.eye && st.eye.out || (st.part === 4 && !st.lost) ? '#fff4dc' : { farm: '#6a6a52', corn: '#8a5a48', rail: '#7a8c96', main: '#4a4668', home: '#e8cfa8' }[this.place(st)]; ctx.fillRect(V.x - 20, V.y - 20, V.w + 40, V.h + 40); ctx.globalAlpha = 1; }
+  },
 
-  /* ---------- sounds ---------- */
-  Sfx.extra.tornadorunSwerve = function () { this.tone(320, 0.12, 'sawtooth', 0.012, 240); };
-  Sfx.extra.tornadorunHorn = function () { this.tone(330, 0.35, 'square', 0.04, 330); this.tone(415, 0.35, 'square', 0.03, 415); };
-  Sfx.extra.tornadorunSwing = function () { this.tone(500, 0.12, 'sawtooth', 0.014, 1400); };
-  Sfx.extra.tornadorunBat = function () { this.tone(200, 0.08, 'square', 0.05, 90); this.tone(1100, 0.06, 'triangle', 0.03, 700); };
-  Sfx.extra.tornadorunCrunch = function () { this.tone(300, 0.15, 'square', 0.05, 80); this.tone(800, 0.08, 'sawtooth', 0.02, 200, 0.03); };
-  Sfx.extra.tornadorunJump = function () { this.tone(200, 0.4, 'sine', 0.05, 600); };
-  Sfx.extra.tornadorunGust = function () { this.tone(300, 0.6, 'sawtooth', 0.02, 900); };
-  Sfx.extra.tornadorunSpin = function () { this.tone(900, 1.4, 'sawtooth', 0.03, 120); this.tone(600, 1.2, 'sine', 0.03, 200, 0.2); };
-  Sfx.extra.tornadorunSlam = function () { this.tone(90, 0.3, 'square', 0.07, 50); this.tone(70, 0.4, 'sine', 0.06, 40, 0.1); };
-  Sfx.extra.tornadorunFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
-})();
+  hud() {
+    const st = G.mst, b = st.b; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); PICKUP_ART.sonde(c, 0); c.restore(); }, st.got, this.total()); HUD.count(1, c => { c.save(); c.translate(0, 9); c.scale(0.9, 0.9); ALLEY.HEAD.pig(c, TAG); c.restore(); }, st.saved.length, 9); if (G.mode !== 'play' || st.win || st.lost) return;
+    const pip = [Cam.sx(this.at(st, 57, -46)[0]), Cam.sy(this.at(st, 57, -112)[1])], P = (id, w, s) => HUD.prompt(id, w, s, id ? {} : { at: pip }), slow = st.tries > 1;
+    if (st.flow === 'eye') { const y = st.eye; if (y.n >= 6 && !y.out && y.lit[5].t > 0.8) P(0, 'act', 'Turbo!'); else if (st.flowT < 6) P(0, ['left', 'right', 'up', 'down'], 'Steer'); if (y.orb && y.orb.t > 0.5 && y.n < 3) P(1, 'act', 'Bat it!'); return; } if (st.flow !== 'road') return;
+    const next = (k, d) => st.ev.find(e => e.t === k && !e.done && e.x > b.x + 40 && e.x - b.x < d), seen = k => (st.told['n' + k] || 0) < 2 || slow, o = next('o', 360), g = next('g', 520), s = next('s', 420), gp = AL.gaps.find(q => q[0] > b.x && q[0] - b.x < 300 && !(q[0] === 26704 || q[0] === 47304)), pile = next('p', 700);
+    if (g && b.cd <= 0 && b.turbo <= 0) P(0, 'act', 'Turbo!'); else if ((o || gp) && b.on && (b.x < 13000 || slow)) P(0, 'jump', gp ? 'Hop over!' : 'Hop'); else if (b.x > 46750 && b.x < 47250 && b.turbo <= 0) P(0, 'act', 'Turbo!');
+    const q = st.air.find(a => !a.bat); if (q && q.kind === 'pet') { if (st.saved.length < 3) { const [x, y] = this.at(st, q.rx, -AL.roof - 56); HUD.point(x, y, { id: 1, text: 'Catch!' }); } } else if (q && q.t / q.T > 0.62 && (b.x < 9000 || slow || pile)) P(1, 'act', pile ? 'Hit the logs!' : 'Swing!'); else if (s && (b.x < 17500 || slow)) P(1, 'jump', 'Jump!'); void seen;
+    // what is coming, at the edge of the picture
+    const V = Cam.view(), R = V.x + V.w; for (const e of st.ev) if (!e.done && 'ogpsw'.includes(e.t) && e.x > R + 10 && e.x < R + 460) { this.warn(e.t === 'g' ? 'turbo' : e.t === 's' ? 'jump' : e.t === 'p' ? 'bat' : 'hop', Cam.sy(AL.road(e.x) - (e.t === 's' ? 140 : 40)), (e.x - R) / 460); } for (const p of AL.gaps) if (p[0] > R + 10 && p[0] < R + 460) this.warn('gap', Cam.sy(AL.road(p[0] - 10) - 30), (p[0] - R) / 460);
+  },
+  warn(k, y, u) { const s = 1 + 0.1 * Math.sin(G.clock * 14); ctx.save(); ctx.translate(W - 34, clamp(y, 90, H - 60)); ctx.scale(s, s); ctx.globalAlpha = clamp((1 - u) * 4, 0, 1); ctx.save(); ctx.rotate(0.785); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#26242c'; ctx.lineWidth = 3; rr(-16, -16, 32, 32, 5); ctx.fill(); ctx.stroke(); ctx.restore(); ctx.fillStyle = ctx.strokeStyle = '#26242c'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); if (k === 'turbo') { ctx.fillStyle = '#d8302a'; ctx.moveTo(0, -13); ctx.quadraticCurveTo(10, -1, 7, 6); ctx.quadraticCurveTo(0, 15, -7, 6); ctx.quadraticCurveTo(-9, 0, -4, -4); ctx.quadraticCurveTo(-3, 0, 0, -1); ctx.quadraticCurveTo(-3, -8, 0, -13); ctx.fill(); } else if (k === 'jump') { ctx.moveTo(-10, -7); ctx.lineTo(10, -7); ctx.moveTo(0, 10); ctx.lineTo(0, 0); ctx.moveTo(-5, 4); ctx.lineTo(0, -1); ctx.lineTo(5, 4); ctx.stroke(); } else if (k === 'bat') { circle(0, 0, 8); ctx.stroke(); circle(0, 0, 2.4); ctx.fill(); } else if (k === 'gap') { ctx.moveTo(-13, 5); ctx.lineTo(-5, 5); ctx.lineTo(-4, 10); ctx.moveTo(13, 5); ctx.lineTo(5, 5); ctx.lineTo(4, 10); ctx.moveTo(-8, -1); ctx.quadraticCurveTo(0, -13, 7, -2); ctx.stroke(); } else { ctx.moveTo(-10, 6); ctx.quadraticCurveTo(0, -15, 9, 1); ctx.moveTo(9, -6); ctx.lineTo(9, 2); ctx.lineTo(2, 1); ctx.stroke(); } ctx.restore(); },
+});
+
+STORMCHASE.defs.tornadorun = Object.assign({
+  name: 'Tornado Alley Run', world: 32, kind: 'team', mode: 'tornadorun', recordName: 'Tornado Alley Run 2', big: true, ownStep: true, noFalls: true, outfit: 'w33chase',
+  scenes: ['w33farm', 'w33corn', 'w33rail', 'w33main', 'w33above', 'w33home'],
+  cam: { zoom: 0.85, min: 0.85, look: 142, pad: [60, 60], y: 0.66, leash: false },
+  theme: { look: { dayCol: '#fff4d8', sun: [860, 250], sunCol: '#ffe08a', haze: 0.03, shadowTint: '#1a2434', lightTint: '#fff0c8', sat: 1.12, vignette: 0.28, shadow: 0.36 } },
+  act: { label: 'turbo', labels: ['turbo', 'bat'] },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>W</kbd> hop <kbd>F</kbd> turbo, through anything made of wood', bo: '<kbd>←</kbd><kbd>→</kbd> run on the roof <kbd>↑</kbd> jump <kbd>/</kbd> swing the stop sign' },
+  tip: 'Pip drives and Bo keeps the roof clear. Bat the junk, catch the animals, and stay ahead of the tornado!',
+  medals: MODES.tornadorun.medals, switches: {}, signs: [],
+}, AL_LAND);
