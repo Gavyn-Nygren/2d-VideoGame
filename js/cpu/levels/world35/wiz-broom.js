@@ -2,7 +2,7 @@
 'use strict';
 
 /* The plan (rules: js/levels/world35/wiz-broom.js). The jobs are fixed per stretch (S.ph.steer at the front, S.ph.kick
-   at the back) and swap at the landing platforms, so the computer plays whichever seat its player sits in, reading the
+   at the back) for the whole class, so the computer plays whichever seat its player sits in, reading the
    class's own plan(st) (the same plan the hint bubbles use).
    - STEERER: climbs or dives toward the plan's height (the next lantern ring, over hedges and chimney smoke, under
      washing lines and the waterfall, through the bell tower's gap), seen 0.12 s late, and swats a vane or a sheet when
@@ -27,7 +27,7 @@ function wizBroomBrainSteer(bst, p, out, S) {
 }
 function wizBroomBrainKick(bst, p, out, S, info) {
   const ph = S.ph;
-  if (ph.mode === 'swap' || ph.mode === 'land' || ph.mode === 'done' || ph.spin > 0 || ph.hot > 0) return out;
+  if (ph.mode === 'rest' || ph.mode === 'land' || ph.mode === 'done' || ph.spin > 0 || ph.hot > 0) return out;
   if (ph.mode === 'wait') { if ((bst.wait = (bst.wait || 0) + DT) > 0.6) { out.act = 'tap'; bst.wait = 0; } return out; }
   let beat = 0.5;
   if (!info.partnerCpu) {
