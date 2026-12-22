@@ -38,132 +38,43 @@ function pw9Clump(v, x, y, r) {
   v.fillCircle(x - r * 0.3, y - r * 0.3, r * 0.5, '#b9b1c2');
 }
 
+// a piece of the real level: its own rules set it up once (movers, scenery, coins), after that each frame puts everything
+// where it should be for the picture and the level draws itself. go(st, on) does that; heroes(st) draws the pair
+const pw9Stages = {};
+function pw9Stage(v, name, cam, go, heroes) {
+  const M = MODES[LEVELS.find(l => l.name === name).mode], kits = [Movers, Pools, Props, Pickups], old = kits.map(k => k.list), keep = [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total], cam0 = [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg], c = v.ctx;
+  c.save(); c.scale(v.W / W, v.W / W);
+  v.game(() => { try {
+    G.mode = 'preview'; Lumen.lamp = Lumen.look = Lumen.flash = HUD.meter = () => {};
+    let q = pw9Stages[name]; if (!q) { const def = LEVELS.find(l => l.name === name); G.level = { def, grid: def.map.map(r => r.split('')), cols: def.map[0].length, rows: def.map.length, sw: {}, plates: [] }; for (const k of kits) k.list = []; G.mst = {}; M.setup(G.mst, G.level); q = pw9Stages[name] = { L: G.level, st: G.mst, lists: kits.map(k => k.list) }; }
+    G.level = q.L; G.mst = q.st; kits.forEach((k, i) => { k.list = q.lists[i]; }); go(q.st);
+    Object.assign(Cam, { on: true, z: cam.z, x: cam.x - W / cam.z / 2, y: cam.y - H / cam.z / 2, cx: cam.x, cy: cam.y, _art: 1, cfg: Object.assign({}, q.L.def.cam) });
+    c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); M.back(); M.draw(); heroes(q.st); c.save(); M.drawTop(); c.restore(); c.restore();
+  } finally { kits.forEach((k, i) => { k.list = old[i]; }); [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total] = keep; [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg] = cam0; } });
+  c.restore();
+}
+// a short cut to dark between two pieces
+const pw9Cut = (v, u, len) => { const k = Math.max(0, 1 - u / 0.25, 1 - (len - u) / 0.12); if (k > 0) { v.ctx.fillStyle = `rgba(30,16,26,${k * 0.92})`; v.ctx.fillRect(0, 0, v.W, v.H); } };
+
 /* ---------- 9-1 Pompeii Escape ---------- */
-// Pip rides the crane lift up the wall while Bo pulls its lever, Pip drops the rope ladder and Bo climbs it, and both hop
-// onto the boat ahead of the lava
+// three pieces of the run: over the roofs with the cloud behind them, down the flooded street, away on the ship
 definePreview('Pompeii Escape', {
-  blurb: 'Ride the crane lift up the walls, drop a rope ladder, and run to the boat before the lava!',
-  loop: 6.5, still: 1.58,
-  draw(v, t) { pw9Loop(v, t / 6.5, k => this.scene(v, k, k * 6.5)); },
-  scene(v, k, t) {
-    const ctx = v.ctx, gy = 150, wx = 150, roof = 94, hx1 = 238, deckX = 246, bob = Math.sin(t * 2.2) * 1.5, deck = 114 + bob;
-    const sail = 64 * v.ease.in(v.seg(k, 0.84, 1));   // with both on deck, the ship sails off
-    // sky, hazy sun, Vesuvius puffing away on the left, the bay on the right
-    ctx.fillStyle = pw9Grad(v, 0, v.H, ['#d98d88', '#f5b88c', '#ffd9ab', '#ffe8c4']); ctx.fillRect(0, 0, v.W, v.H);
-    v.fillCircle(262, 30, 20, 'rgba(255,236,190,0.35)'); v.fillCircle(262, 30, 12, 'rgba(255,242,205,0.9)');
-    pw9Volcano(v, 50, gy, 0.8, t, '#a4808a', '#b8949a');
-    ctx.fillStyle = '#c2a3a2'; ctx.beginPath(); ctx.moveTo(228, 128); ctx.quadraticCurveTo(270, 116, 320, 124); ctx.lineTo(320, 130); ctx.lineTo(228, 130); ctx.fill();
-    ctx.fillStyle = pw9Grad(v, 128, v.H, ['#8cc3d0', '#3f7fa3']); ctx.fillRect(228, 128, 92, 52);
-    // far houses of the town
-    for (const [x, w, h] of [[96, 22, 18], [118, 26, 26]]) {
-      ctx.fillStyle = '#efc3a4'; ctx.fillRect(x, gy - h, w, h);
-      ctx.fillStyle = '#d0806a'; ctx.beginPath(); ctx.moveTo(x - 3, gy - h + 1); ctx.lineTo(x + w / 2, gy - h - 7); ctx.lineTo(x + w + 3, gy - h + 1); ctx.fill();
+  blurb: 'The mountain is awake! Over the roofs, down the flooded street and away on the last ship.',
+  loop: 8.1, still: 1.35,
+  draw(v, t) {
+    const n = Math.min(2, Math.floor(t / 2.7)), u = t - n * 2.7;
+    if (n === 0) {
+      // along the roofs: columns 78 to 96, a jump over the street at 85
+      const at = d => { const x = (77.5 + (u - d) * 7.3) * T, a = 84.6 * T, b = 88.8 * T; let y = x < a ? 16 * T : 19 * T, vy = 0; if (x > a && x < b) { const k = (x - a) / (b - a); y = 16 * T - 330 * k * (1 - k) + 90 * k * k; vy = k < 0.4 ? -300 : 300; } return { x, y, air: x > a && x < b, vy }; };
+      const P = at(0), B = at(0.36); pw9Stage(v, 'Pompeii Escape', { x: P.x - 10, y: 15.6 * T, z: 1.6 }, st => { Object.assign(st, { T: t, sky: 1.15, boom: 60, cloud: B.x - 170, rocks: [{ x: 93 * T, y: 19 * T, t: Math.min(1.1, u * 0.62), r: 15, s: 1 }], blast: 0.2, decal: [] }); }, () => { for (const [id, q] of [[1, B], [0, P]]) v.hero(id, q.x, q.y, { face: 1, vx: 220, air: q.air, vy: q.vy, mood: 'scared', outfit: 'now' }); });
+    } else if (n === 1) {
+      // the raft goes over the second fall
+      const X = (331.5 + u * 8.6) * T, m0 = X + PMP.flood.w / 2, sl = PMP.deckY(m0 + 20) - PMP.deckY(m0 - 20), y = PMP.deckY(m0), hop = (id, d) => { const q = X + PMP.flood.w * (id ? 0.38 : 0.66), k = clamp((q - 334.4 * T - d) / (5.6 * T), 0, 1); return Math.sin(k * Math.PI) * 74; };
+      pw9Stage(v, 'Pompeii Escape', { x: m0 + 40, y: y - 50, z: 1.55 }, st => { Object.assign(st, { T: t, sky: 2, boom: 60, cloud: X - 420, rocks: [], blast: 0 }); Object.assign(st.raft, { x: X, y, go: 5, tilt: clamp(sl * 0.012, 0, 0.17), wait: false }); }, () => { for (const id of [1, 0]) { const h = hop(id, 0); v.hero(id, X + PMP.flood.w * (id ? 0.38 : 0.66), y - h + (id ? -1 : 1) * clamp(sl, 0, 14) * 0.6, { face: 1, air: h > 2, vy: -100, mood: sl > 8 ? 'wow' : 'happy', pose: sl > 8 ? 'cheer' : '', outfit: 'now' }); } });
+    } else {
+      const X = (418 + u * 5) * T; pw9Stage(v, 'Pompeii Escape', { x: X + 250, y: 21.6 * T, z: 1 }, st => { Object.assign(st, { T: t, sky: 3, boom: 60, cloud: -900, rocks: [], blast: 0, cut: [1, 1], away: 2 }); Object.assign(st.ship, { x: X, y: 26 * T + Math.sin(t * 2.4) * 3 }); }, () => { for (const id of [0, 1]) { const h = Math.abs(Math.sin(t * 5 + id * 1.4)) * 16; v.hero(id, X + 330 + id * 46, 26 * T - h, { face: 1, air: h > 5, mood: 'happy', pose: 'cheer', outfit: 'now' }); } });
     }
-    // the street: warm paving stones
-    ctx.fillStyle = '#ad9a86'; ctx.fillRect(0, gy, wx + 2, v.H - gy);
-    ctx.fillStyle = '#c5b29c'; for (let x = 0; x < wx; x += 16) { ctx.fillRect(x + 1, gy + 6, 13, 7); ctx.fillRect(x + 9, gy + 17, 13, 7); }
-    ctx.fillStyle = '#d8c7b0'; ctx.fillRect(0, gy, wx + 2, 3);
-    // the house: plaster wall, a shuttered window, terracotta roof tiles on top
-    ctx.fillStyle = '#f2c784'; ctx.fillRect(wx, roof, hx1 - wx, gy - roof + 30);
-    ctx.fillStyle = '#c98b4c'; ctx.fillRect(wx, roof, 3, gy - roof + 30); ctx.fillRect(hx1 - 3, roof, 3, gy - roof + 30);
-    ctx.fillStyle = '#6f9e86'; ctx.fillRect(184, 106, 6, 16); ctx.fillRect(208, 106, 6, 16);
-    ctx.fillStyle = '#5a3426'; v.rr(191, 105, 16, 18, 7); ctx.fill();
-    ctx.fillStyle = '#c98b4c'; ctx.fillRect(186, 122, 26, 3);
-    ctx.fillStyle = '#5fa65a'; v.circle(194, 120, 2.6); ctx.fill(); v.circle(203, 120, 2.6); ctx.fill();
-    ctx.fillStyle = '#ff6f61'; v.circle(193, 118, 2); ctx.fill(); v.circle(198, 117, 2); ctx.fill(); v.circle(204, 118, 2); ctx.fill();
-    ctx.save(); ctx.globalAlpha *= 0.82; v.text('POMPEII', 199, 140, 12, '#a3342a'); ctx.restore();
-    ctx.fillStyle = '#b8463a'; ctx.fillRect(wx, 168, hx1 - wx, 12);
-    ctx.fillStyle = '#9e3f2c'; ctx.fillRect(wx - 3, roof, hx1 - wx + 6, 9);
-    ctx.fillStyle = '#d65f3f'; for (let x = wx - 2; x < hx1 + 2; x += 9) { v.rr(x + 0.5, roof + 1, 8, 6, 3); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,220,190,0.5)'; ctx.fillRect(wx - 3, roof + 1, hx1 - wx + 6, 1.5);
-    // the boat at the quay: hull, mast, a striped sail and the ship's dog
-    ctx.save(); ctx.translate(sail, bob);
-    v.line(288, 30, 288, 114, '#6b4630', 4);
-    ctx.fillStyle = '#f5ead2'; ctx.beginPath(); ctx.moveTo(290, 36); ctx.quadraticCurveTo(326, 64, 290, 100); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9473a'; ctx.beginPath(); ctx.moveTo(290, 56); ctx.quadraticCurveTo(312, 68, 290, 80); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9473a'; ctx.beginPath(); ctx.moveTo(289, 30); ctx.lineTo(304, 33 + Math.sin(t * 6) * 1.5); ctx.lineTo(289, 37); ctx.fill();
-    ctx.fillStyle = '#8b5a3c'; ctx.beginPath(); ctx.moveTo(deckX, 114); ctx.lineTo(324, 114); ctx.lineTo(324, 150); ctx.lineTo(258, 150); ctx.quadraticCurveTo(248, 140, deckX, 114); ctx.fill();
-    ctx.fillStyle = '#6e4429'; ctx.fillRect(deckX + 4, 124, 80, 4);
-    ctx.fillStyle = '#4a2c1b'; for (const ox of [268, 290, 312]) { v.circle(ox, 136, 3); ctx.fill(); }
-    ctx.fillStyle = '#c4935f'; ctx.fillRect(deckX, 114, 80, 3);
-    const dx = 312, dy = 114, wag = Math.sin(t * 12) * 3;
-    ctx.fillStyle = '#a0683f'; ctx.beginPath(); ctx.ellipse(dx, dy - 7, 9, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-    v.circle(dx - 8, dy - 14, 5.5); ctx.fill();
-    v.line(dx + 8, dy - 9, dx + 13, dy - 15 + wag, '#a0683f', 2.5);
-    ctx.fillStyle = '#6d4126'; ctx.beginPath(); ctx.ellipse(dx - 6, dy - 18, 2.2, 4, 0.4, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(dx - 10, dy - 15, 1.2, v.c.ink); v.fillCircle(dx - 13.5, dy - 13, 1.4, v.c.ink);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) { const x = 240 + ((i * 23 + t * 9) % 80), y = 156 + i * 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 5, y - 3, x + 10, y); ctx.stroke(); }
-    // the lava creeps in along the street, always a good way behind the last one
-    const front = v.lerp(-12, 92, v.ease.inOut(v.seg(k, 0.02, 0.58))) + 22 * v.seg(k, 0.58, 0.92), ly = gy - 3;
-    if (front > -8) {
-      ctx.fillStyle = 'rgba(255,140,60,0.28)'; v.rr(-20, ly - 16, front + 30, 24, 10); ctx.fill();
-      const wave = x => ly + Math.sin(x / 9 + t * 2.4) * 1.2;
-      ctx.beginPath(); ctx.moveTo(-10, v.H); ctx.lineTo(-10, wave(-10));
-      for (let x = 0; x <= front - 8; x += 6) ctx.lineTo(x, wave(x));
-      ctx.quadraticCurveTo(front + 4, ly - 1, front + 6, ly + 10); ctx.lineTo(front + 8, v.H); ctx.closePath();
-      ctx.fillStyle = pw9Grad(v, ly, v.H, ['#ffb347', '#ff6a2a', '#c8391c']); ctx.fill();
-      ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 2.5; ctx.beginPath();
-      for (let x = 0; x <= front - 8; x += 6) { if (x) ctx.lineTo(x, wave(x) + 1); else ctx.moveTo(x, wave(x) + 1); }
-      ctx.stroke();
-      for (let q = 0; q < 3; q++) { const bx = (q * 37 + t * 14) % Math.max(10, front - 10); if (bx < front - 12) v.fillCircle(bx, ly + 9 + q * 6, 2 + (q % 2), '#ffd27a'); }
-    }
-    // falling ash: soft clumps with a shadow where they will land, then a puff
-    for (const [x, t0, land] of [[60, 0.2, gy], [214, 2.1, roof], [116, 4.4, gy]]) {
-      const u = (t - t0) / 0.9;
-      if (u > 0 && u < 1) { v.shadow(x, land, 8 + u * 8); pw9Clump(v, x, v.lerp(-12, land - 6, u * u), 6); }
-      v.puff(x, land, (t - t0 - 0.9) / 0.5, 'rgba(200,192,206,0.9)');
-    }
-    // Pip walks onto the crane lift's deck by the wall, Bo to its lever; Bo pulls, the deck hoists Pip up to the roof
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.3), 4) : 0);
-    const lvX = 102, dk0 = 128, dk1 = 150, up = v.ease.inOut(v.seg(k, 0.18, 0.32)) * (1 - v.ease.inOut(v.seg(k, 0.4, 0.5)));
-    const deckY = v.lerp(gy, roof, up), pull = k > 0.14 && k < 0.36 ? 1 : 0;
-    let boX = v.lerp(70, lvX + 8, v.ease.inOut(v.seg(k, 0.02, 0.12))), boY = gy + walk(0.02, 0.12), boFace = -1;
-    let pipX = v.lerp(84, 139, v.ease.inOut(v.seg(k, 0, 0.12))), pipY = gy + walk(0, 0.12), pipFace = 1;
-    if (k > 0.18) pipY = Math.min(pipY, deckY);
-    if (k > 0.32) { const s = v.seg(k, 0.33, 0.37); pipX = v.lerp(139, 160, s); pipY = roof + v.hop(s, 6); }
-    // then Pip drops the rope ladder from the edge and Bo climbs it
-    const ladder = v.ease.out(v.seg(k, 0.38, 0.43)), lx = wx - 4;
-    if (k > 0.37) pipFace = -1;
-    if (k > 0.42) { boX = v.lerp(lvX + 8, lx - 2, v.ease.inOut(v.seg(k, 0.42, 0.46))); boFace = 1; boY = gy + walk(0.42, 0.46); }
-    const climb = v.ease.inOut(v.seg(k, 0.46, 0.55));
-    if (k > 0.46) { boX = lx - 2; boY = v.lerp(gy, roof, climb); }
-    if (k > 0.55) { const s = v.seg(k, 0.55, 0.62); boX = v.lerp(lx - 2, 182, s); boY = roof + v.hop(s, 12); }
-    if (k > 0.56) { pipX = v.lerp(160, 210, v.ease.inOut(v.seg(k, 0.56, 0.62))); pipFace = 1; pipY = roof + walk(0.56, 0.62); }
-    // the crane: a timber post and arm, the deck on its rope, the lever on the street
-    v.line(dk0 - 4, gy, dk0 - 4, roof - 26, '#6b4630', 4); v.line(dk0 - 6, roof - 26, dk1 - 2, roof - 26, '#6b4630', 4);
-    v.line(dk1 - 8, roof - 24, dk1 - 8, deckY - 4, '#3a2a20', 1.5);
-    ctx.fillStyle = '#8b5a3c'; ctx.fillRect(dk0, deckY - 3, dk1 - dk0, 5); ctx.fillStyle = '#c4935f'; ctx.fillRect(dk0, deckY - 3, dk1 - dk0, 1.5);
-    v.line(lvX, gy, lvX, gy - 10, '#5a4a40', 4);
-    const la = pull ? 0.7 : -0.5; v.line(lvX, gy - 8, lvX + Math.sin(la) * 16, gy - 8 - Math.cos(la) * 16, '#6b4630', 3); v.fillCircle(lvX + Math.sin(la) * 16, gy - 8 - Math.cos(la) * 16, 3.5, '#c9473a');
-    if (ladder > 0 && k < 0.6) {
-      const len = ladder * (gy - roof);
-      v.line(lx - 5, roof, lx - 5, roof + len, '#a87c4a', 2); v.line(lx + 3, roof, lx + 3, roof + len, '#a87c4a', 2);
-      for (let y = roof + 6; y < roof + len; y += 8) v.line(lx - 5, y, lx + 3, y, '#c89a5a', 2);
-    }
-    // and both run along the roof and hop down onto the boat
-    if (k > 0.63) {
-      pipX = v.lerp(210, 232, v.seg(k, 0.63, 0.66)); pipY = roof;
-      if (k > 0.66) { const s = v.seg(k, 0.66, 0.74); pipX = v.lerp(232, 284, s); pipY = v.lerp(roof, deck, s) + v.hop(s, 22); }
-    }
-    if (k > 0.63) {
-      boX = v.lerp(182, 232, v.seg(k, 0.63, 0.7)); boY = roof + walk(0.63, 0.7);
-      if (k > 0.7) { const s = v.seg(k, 0.7, 0.78); boX = v.lerp(232, 259, s); boY = v.lerp(roof, deck, s) + v.hop(s, 18); }
-    }
-    if (k > 0.74) pipX += sail;
-    if (k > 0.78) boX += sail;
-    const happy = k > 0.79, riding = k > 0.18 && k < 0.33, climbing = k > 0.46 && k < 0.55;
-    const boMood = happy ? 'joy' : climbing || (k > 0.14 && k < 0.33) ? 'grit' : 'happy';
-    const pipMood = happy ? 'joy' : riding ? 'wow' : 'happy';
-    v.hero(1, boX, boY, { face: boFace, mood: boMood, shadow: boY >= gy - 1 || happy || (k > 0.56 && k < 0.78) });
-    v.hero(0, pipX, pipY, { face: pipFace, mood: pipMood, shadow: !(k > 0.66 && k < 0.74) });
-    if (k > 0.04 && k < 0.14) v.bubble('Pull it!', pipX, gy - 30);
-    if (k > 0.2 && k < 0.33) v.label('CLUNK!', lvX, gy - 36, 14, v.c.gold);
-    if (k > 0.38 && k < 0.47) v.bubble('Climb up!', pipX, roof - 30);
-    if (k > 0.8 && k < 0.93) v.bubble('Woof!', 304 + sail, deck - 24);
-    v.confetti(272, 70, v.seg(k, 0.79, 0.99));
-    v.star(272, 52 - 6 * v.seg(k, 0.8, 0.95), 9 * v.ease.back(v.seg(k, 0.79, 0.86)) * (k < 0.99 ? 1 : 0));
+    pw9Cut(v, u, 2.7);
   },
 });
 
