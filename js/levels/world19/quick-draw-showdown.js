@@ -1,1303 +1,333 @@
-/* Pip & Bo - Level 19-4 Quick-Draw Showdown (versus, World 19 Tumbleweed Gulch). */
+/* Pip & Bo - Level 19-4 Quick-Draw Showdown (versus, World 19 Tumbleweed Gulch). Rebuilt Dec 2026. */
 'use strict';
 
-/* ===== 19-4 Quick-Draw Showdown (mode 'quickdraw', versus, best of 7) =====
-   Gavyn's pick: "Stand back to back, then wait for 'DRAW!' and fire your cork popgun first. Fakeouts like a crow cawing
-   or 'DRAWER!' make you shoot too early, and that's a foul. In later rounds, cardboard bandits pop up and you have to
-   hit the right one."
-   A dusty main street at high noon: the General Store, the Root Beer Saloon (Mayor Mosey calls the duel from its
-   balcony, with the big brass DRAW bell beside him) and the Hats & Boots shop (a crow on its sign, a cowbell on its
-   porch post), a water trough, barrels and cactus, red mesas behind. def.ownStep: the mode runs the whole live tick,
-   the camera and the picture; the platformer bodies are hidden (alive false) and the mode draws Pip and Bo itself, in
-   little cowboy hats with toy cork popguns (a cork on a springy string and a POP! flag: clearly toys).
-   A round (after the framework's Round N card and 3-2-1, where they stand back to back):
-     pace   the Mayor counts "1... 2... 3..." and they pace apart by themselves (1.5 s), then turn to face each other.
-            A press here is only "Not yet!" (no foul).
-     wait   a random 1.5-5 s with little ambient things (tumbleweeds, dust, a blinking crow). From round 2 there are
-            fakeouts: the Mayor says "DRAWER!", "DRAGON!", "DRUMSTICK!"..., the crow caws "CAW!", a tumbleweed
-            CLONKs the cowbell, the saloon doors go WHAP!, the Mayor sneezes "ACHOO!". A press in the wait is a FOUL:
-            the popgun goes fzzt and the other player wins the round ("Too early, Pip!"). Both in the same moment:
-            "Both too early!", replayed.
-     DRAW!  always the huge gold DRAW! banner, a white flash and the big brass bell (its own ding-ding sound), never a
-            speech bubble alone. The first fresh action press wins: the cork pops the other's hat off. Presses within
-            15 ms of each other (effective times) are a tie and the framework replays the round. Each reaction time
-            shows in ms on the panels, over the heads and on the round banner.
-     target (rounds 4, 6 and 7): at DRAW! three cardboard cutouts pop up across the street: one silly bandit (the
-            target, at a random spot) and two friends (Granny with a pie, the Sheriff, Daisy the cow). ◀ ▶ move your
-            aim marker (it always starts in the middle) one spot per press (holding repeats), then fire. Hitting the
-            bandit first wins; hitting a friend is a foul ("Oops! Sorry, Granny!").
-     guard  nobody fires within 6 s of DRAW!: a tie, replayed.
-   Rounds: 1 First Draw (no fakeouts), 2 Tricky Words (Mayor's words), 3 Noisy Noon (1-2 of anything), 4 Bandit Pop-up,
-   5 Fakeout Frenzy (2-3), 6 Bandit Shuffle, 7 Final Showdown; a tied round replays with fresh fakeouts; sudden death
-   (2nd tie in a row with no tiebreak) is a Sudden Draw. tiebreak(): the fastest best reaction this match.
-   Catch-up help, gold and announced (round card, panel border, "Gold" line on the readout): 1 round behind = a 40 ms
-   gold head start (your reaction counts 40 ms faster); 2+ behind = 70 ms and gold patience (your first early press in
-   the round is forgiven: "Phew! Gold patience!"). Off in sudden death.
-   Soft fails only: a foul is a fizzle and a puff of smoke, a popped hat is a giggle. Nobody gets hurt.
-   Every top-level name is prefixed qd / QD, every sound Sfx.extra.quickdraw*. Rule randomness only from
-   MODES.quickdraw.rand; looks use their own qdVR. */
+/* Best of 7, and every round is another duel in another part of town, from high noon to midnight.
+   Hats are lives: a cork that hits you, or a shot of your own before DRAW!, costs a hat. No hat left = the round is lost.
+
+     High Noon        Main Street. Three paces, turn, wait for the gold DRAW!, fire first. 2 hats
+     Bottles Up       the saloon. The barkeep tosses bottles through a ring: fire while one is in it. Not at the pies! First to 5
+     Tricky Words     the railway station, late sun. DRAWER! DRAGON! A whistle, a crow... only the gold DRAW! counts. 2 hats
+     Three Hats       the corral at sunset. Corks fly at a speed you can see: high ones to duck, low ones to hop. 3 hats
+     Bandit Alley     dusk. Cardboard bandits pop up everywhere: move your sights and fire. Not at Granny! First to 7
+     Night Express    on the roof of a moving train: duck under the low bridges, and still be first at the DRAW!. 2 hats
+     Twelve Strokes   midnight. The town clock strikes, and DRAW! comes with the twelfth. 1 hat
+   A tied match point goes to the clock square again for one quick draw.
+
+   `def.ownStep`: the mode runs the whole tick. A round's state is in G.mst (st): st.def (the round), st.ph (phase), st.T
+   (seconds in it), st.pl[k] (a duelist). Draw rounds go set, pace, wait, draw, shot, hit / foul, again, over; the others set,
+   play, fin, over. `qdPress`: within QD.tie seconds of each other the corks meet in the air ("Clash!") and they draw again.
+   Behind by two rounds or more: a golden lucky hat (one more hat), or a point ahead where points count.
+   Rule randomness only from MODES.quickdraw.rand. The places and painters are in quick-draw-places.js. */
 const QD = {
-  feetY: 468, cx: 480,
-  backX: [459, 501], paceX: [232, 728],      // back to back, and where the three paces end
-  paceT: 0.5, paces: 3, turnT: 0.45,         // seconds per pace, and the turn to face each other
-  waitMin: 1.5, waitMax: 5,                  // the tense wait before DRAW!
-  tie: 0.015, guard: 6, showT: 1.0,          // tie window (s), no-fire guard after DRAW (s), the pop before the banner
-  cutX: [362, 480, 598], cutY: 432, cutW: 62, cutH: 104, popT: 0.16,
-  rep0: 0.32, rep: 0.17,                     // holding ◀ ▶ repeats the aim after rep0, then every rep
-  gold1: 0.04, gold2: 0.07,                  // gold head starts (s)
-  refX: 480, refY: 262, bellX: 548, bellY: 214, crowX: 822, crowY: 152, cowbellX: 772, cowbellY: 318,
-  s: 1.8,                                    // heroes' drawing scale
-  corkT: 0.17,
+  W: 1620, H: 900, GY: 620, CX: 810, S: 2.1, gap: 250,
+  paceT: 0.5, paces: 3, turnT: 0.4, tie: 0.018, guard: 6, corkV: 1500,
+  // Three Hats
+  hop: 0.62, hopH: 74, hi: 56, lo: 14, fly: 540, flyUp: 11, flyMax: 840, reload: 0.72,
+  // Bottles Up
+  ring: [810, 424], ringR: 37, g: 700, bottles: 5, lock: 0.6,
+  // Bandit Alley
+  aimV: 640, aimA: 5200, bandits: 7, shot: 0.34,
+  // Night Express
+  beamV: 440, beam: 44,
 };
-const QD_TWISTS = {
-  plain: { name: 'First Draw', hint: 'Wait for the gold DRAW! and the bell, then fire!', fakes: [0, 0], kinds: [], target: false },
-  words: { name: 'Tricky Words', hint: 'Mayor Mosey may say DRAWER! or DRAGON! Only the gold DRAW! counts.', fakes: [1, 1], kinds: ['word'], target: false },
-  noisy: { name: 'Noisy Noon', hint: 'Crows, doors and sneezes! Wait for the gold DRAW!', fakes: [1, 2], kinds: ['word', 'caw', 'clonk', 'doors', 'achoo'], target: false },
-  bandit: { name: 'Bandit Pop-up', hint: 'After DRAW!, aim ◀ ▶ at the bandit cutout, then fire!', fakes: [0, 1], kinds: ['word', 'caw', 'doors'], target: true },
-  frenzy: { name: 'Fakeout Frenzy', hint: 'Lots of tricks this time! Keep your cool.', fakes: [2, 3], kinds: ['word', 'caw', 'clonk', 'doors', 'achoo'], target: false },
-  shuffle: { name: 'Bandit Shuffle', hint: 'Bandit cutouts again! Aim ◀ ▶, then fire. Not at Granny!', fakes: [1, 2], kinds: ['word', 'caw', 'clonk', 'doors', 'achoo'], target: true },
-  final: { name: 'Final Showdown', hint: 'Tricks AND bandits. Steady now!', fakes: [1, 2], kinds: ['word', 'caw', 'clonk', 'doors', 'achoo'], target: true },
-  sudden: { name: 'Sudden Draw', hint: 'Tied again! One draw decides it.', fakes: [1, 1], kinds: ['word', 'caw', 'achoo'], target: false },
-};
-const QD_ORDER = ['plain', 'words', 'noisy', 'bandit', 'frenzy', 'shuffle', 'final'];
-const QD_WORDS = ['DRAWER!', 'DRAGON!', 'DRUMSTICK!', 'DRAWBRIDGE!', 'DRAMA!', 'DRIZZLE!', 'DRAWING!'];
-const QD_FRIENDS = ['granny', 'sheriff', 'cow'];
-const QD_FRIEND_SORRY = { granny: 'Oops! Sorry, Granny!', sheriff: 'Oops! Sorry, Sheriff!', cow: 'Oops! Sorry, Daisy!' };
-const QD_FRIEND_NAME = { granny: 'Granny', sheriff: 'the Sheriff', cow: 'Daisy the cow' };
-const QD_FAKE_POP = { caw: 'CAW!', clonk: 'CLONK!', doors: 'WHAP!', achoo: 'ACHOO!' };
-// looks-only randomness (dust, sparkles, ambient tumbleweeds): never MODES.quickdraw.rand
-let qdVS = 20261119;
-const qdVR = () => { qdVS = (Math.imul(qdVS, 1664525) + 1013904223) >>> 0; return qdVS / 4294967296; };
-// 1-player mode: the computer plays this duelist (no key reminders or hints for it)
-const qdCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-const qdBig = () => (typeof stageScale === 'number' ? stageScale < 0.72 : hudBig());
-const qdMs = s => Math.round(s * 1000) + ' ms';
+const QD_ROUNDS = [
+  { k: 'noon', kind: 'duel', place: 'main', name: 'High Noon', sub: 'Wait for the gold DRAW!', hats: 2, fakes: [[0, 0], [1, 1], [1, 2]], kinds: ['caw', 'clonk', 'doors'] },
+  { k: 'toss', kind: 'toss', place: 'saloon', name: 'Bottles Up', sub: 'Fire while a bottle is in the ring. Not at the pies!', hats: 1 },
+  { k: 'words', kind: 'duel', place: 'station', name: 'Tricky Words', sub: 'Only the gold DRAW! counts', hats: 2, fakes: [[2, 2], [2, 3], [2, 4]], kinds: ['word', 'word', 'word', 'toot', 'steam', 'achoo', 'caw'] },
+  { k: 'hats', kind: 'hats', place: 'corral', name: 'Three Hats', sub: 'Duck the high ones, hop the low ones', hats: 3 },
+  { k: 'bandits', kind: 'bandits', place: 'alley', name: 'Bandit Alley', sub: 'Hit the bandits. Not Granny!', hats: 1 },
+  { k: 'train', kind: 'duel', place: 'train', name: 'Night Express', sub: 'Duck under the bridges, and still draw first', hats: 2, fakes: [[0, 1], [1, 1], [1, 2]], kinds: ['word', 'hoot', 'toot'] },
+  { k: 'midnight', kind: 'duel', place: 'square', name: 'Twelve Strokes', sub: 'DRAW! comes with the twelfth. Count!', hats: 1, fakes: [[1, 2]], kinds: ['hoot', 'achoo', 'caw'] },
+];
+const QD_SUDDEN = { k: 'sudden', kind: 'duel', place: 'square', name: 'One Last Draw', sub: 'Wait for the gold DRAW!', hats: 1, fakes: [[1, 1]], kinds: ['word', 'hoot', 'achoo'] };
+const QD_WORDS = ['DRAWER!', 'DRAGON!', 'DRUMSTICK!', 'DRAWBRIDGE!', 'DRAMA!', 'DRIZZLE!', 'DRAPES!', 'DRAFTY!'];
+const QD_SOUND = { caw: ['CAW!', 'qdCaw'], clonk: ['CLONK!', 'qdClonk'], doors: ['WHAP!', 'qdDoors'], achoo: ['ACHOO!', 'qdAchoo'], toot: ['TOOT!', 'qdToot'], steam: ['PSSSH!', 'qdSteam'], hoot: ['HOO-HOO!', 'qdHoot'] };
+const QD_FRIENDS = { granny: 'Sorry, Granny!', sheriff: 'Sorry, Sheriff!', cow: 'Sorry, Daisy!' };
+// where cardboard can pop up in the alley: [x, bottom, kind of opening] from the middle and the ground
+const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [168, -210, 'win'], [336, -210, 'win'], [-206, -70, 'win'], [0, -36, 'door'], [206, -70, 'win'], [-252, -344, 'roof'], [84, -344, 'roof'], [-104, -4, 'barrel'], [106, -4, 'barrel']];
+
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Quick-Draw Showdown');
+  for (const k of ['map', 'rooms', 'signs', 'howTo', 'legend', 'switches', 'tip']) delete LV[k];
+  Object.assign(LV, {
+    mode: 'quickdraw', ownStep: true, noTiles: true, big: true, noFalls: true, outfit: 'qd1', recordName: 'Quick-Draw Showdown 2', tagLift: 34,
+    cam: { zoom: 1.5, min: 0.56, leash: false }, match: { bestOf: 7 }, act: { label: 'fire' },
+    map: Array.from({ length: 30 }, (_, y) => (y === 19 ? '.'.repeat(25) + '1..2' + '.'.repeat(25) : '.'.repeat(54))),
+    legend: { pip: '<kbd>W</kbd><kbd>S</kbd> hop, duck, aim <kbd>A</kbd><kbd>D</kbd> aim', bo: '<kbd>↑</kbd><kbd>↓</kbd> hop, duck, aim <kbd>←</kbd><kbd>→</kbd> aim', pad: 'stick hop, duck, aim,' },
+    howTo: ['Wait for the gold DRAW!, then fire first.', 'Too early costs you a hat. No hats left: you lose the round.', 'Seven rounds, seven different duels.'],
+    tip: 'Only the gold DRAW! counts. DRAWER! is a trick.', signs: [], switches: {},
+  });
+})();
+// a duelist's hat: brim, dented crown, band. (0, 0) = where it sits on the head. col '#ffd23f' = the lucky one
+function qdHat(g, col, band) {
+  const d = Brush.dark(col, 0.32), l = Brush.lite(col, 0.32); g.lineJoin = 'round'; g.strokeStyle = '#2a1830'; g.lineWidth = 1.2;
+  g.fillStyle = d; g.beginPath(); g.moveTo(-17, -3.4); g.quadraticCurveTo(-13, 2.4, 0, 1.6); g.quadraticCurveTo(13, 2.4, 17, -3.4); g.quadraticCurveTo(12, -0.6, 0, -1.2); g.quadraticCurveTo(-12, -0.6, -17, -3.4); g.closePath(); g.fill(); g.stroke();
+  const q = g.createLinearGradient(-8, 0, 9, 0); q.addColorStop(0, d); q.addColorStop(0.5, col); q.addColorStop(1, l); g.fillStyle = q; g.beginPath(); g.moveTo(-8.6, -0.4); g.bezierCurveTo(-9, -6, -7.6, -10.4, -5, -10.6); g.quadraticCurveTo(-2.4, -10.6, 0, -8.6); g.quadraticCurveTo(2.4, -10.6, 5, -10.6); g.bezierCurveTo(7.6, -10.4, 9, -6, 8.6, -0.4); g.quadraticCurveTo(0, 1.8, -8.6, -0.4); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = band; g.beginPath(); g.moveTo(-8.7, -0.8); g.lineTo(-8.6, -3.4); g.quadraticCurveTo(0, -1.2, 8.6, -3.4); g.lineTo(8.7, -0.8); g.quadraticCurveTo(0, 1.4, -8.7, -0.8); g.fill(); g.strokeStyle = Brush.a('#fff6dc', 0.5); g.lineWidth = 0.8; g.beginPath(); g.moveTo(-15.6, -2.8); g.quadraticCurveTo(-11, 0.4, -9, 0.2); g.stroke();
+}
+const QD_HATS = [[['#b07a44', '#5a2e16'], ['#e8dcc0', '#c8503f'], ['#8a4f34', '#ffd98a'], ['#ffd23f', '#c8503f']], [['#4a3f52', '#ffd23f'], ['#dfe6f0', '#3a6fe0'], ['#3f7f8a', '#ffffff'], ['#ffd23f', '#3a6fe0']]];
+defineOutfitPart('duelhat', { layer: 'head', lift: 9, draw(c, o) { const g = c.g; g.translate(0, -25.4 - 8.4 * o.i); g.rotate((o.i ? (o.i % 2 ? 0.05 : -0.05) : 0) + Math.sin(c.t * 2 + o.i) * 0.008 * o.i); qdHat(g, ...QD_HATS[c.id][o.i]); } });
+// a striped blanket with a hole for the head
+defineOutfitPart('poncho', { draw(c, o) {
+  const g = c.g, sw = Math.sin(c.t * 2.4) * 0.5; g.beginPath(); g.moveTo(-8, -9.4); g.quadraticCurveTo(0, -6.6, 8, -9.4); g.lineTo(13.4, -2.6 + sw); g.quadraticCurveTo(7, -0.4, 0, 0.6 - sw); g.quadraticCurveTo(-7, -0.4, -13.4, -2.6 - sw); g.closePath(); g.fillStyle = o.col; g.fill(); g.save(); g.clip(); g.lineWidth = 1.3;
+  for (const [y, col] of [[-6.4, o.a], [-4.2, o.b], [-2.4, o.a]]) { g.strokeStyle = col; g.beginPath(); g.moveTo(-14, y + 1.4); g.quadraticCurveTo(0, y + 3.4, 14, y + 1.4); g.stroke(); } g.restore(); g.strokeStyle = '#2a1830'; g.lineWidth = 1.1; g.stroke();
+} });
+// nobody's hats are part of the clothes: they stack up and fly off, so each number of them is an outfit
+for (let n = 0; n <= 4; n++) { const hats = Array.from({ length: n }, (_, i) => ['duelhat', { i, lift: 1 + 8.4 * (i + 1) }]); defineOutfit('qd' + n, { pip: [['poncho', { col: '#c8503f', a: '#ffd98a', b: '#5fb8a8' }], ...hats], bo: [['vest', { col: '#4a4458', star: true }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#6b4432', buckle: '#ffd23f' }], ...hats] }); }
+
+Object.assign(Sfx.extra, {
+  qdStep() { this.noise(0.05, { f: 420, to: 180, vol: 0.05 }); this.tone(2300, 0.05, 'sine', 0.012, 2700); this.tone(2900, 0.06, 'sine', 0.01, null, 0.05); },
+  qdTheme() { [[440, 0], [587, 0.16], [440, 0.32], [587, 0.48], [440, 0.64], [349, 0.98], [392, 1.3], [294, 1.62]].forEach(([f, at]) => { this.tone(f * 2, at > 0.6 ? 0.34 : 0.15, 'sine', 0.04, null, at); this.tone(f * 2.01, at > 0.6 ? 0.34 : 0.15, 'triangle', 0.012, null, at); }); },
+  qdHeart(v = 1) { this.tone(62, 0.1, 'sine', 0.16 * v, 44); this.tone(54, 0.12, 'sine', 0.12 * v, 38, 0.15); },
+  qdWind() { this.noise(1.6, { f: 380, to: 760, vol: 0.02 }); },
+  qdDraw() { for (const [f, at] of [[1175, 0], [1568, 0], [1175, 0.11], [1568, 0.11]]) this.tone(f, 0.5, 'triangle', 0.075, null, at); this.noise(0.05, { f: 5200, vol: 0.06 }); this.tone(110, 0.3, 'triangle', 0.12, 80); },
+  qdPop(k) { this.tone(k ? 520 : 440, 0.06, 'square', 0.05, 130); this.noise(0.07, { f: 1500, to: 500, vol: 0.14 }); this.tone(900, 0.05, 'triangle', 0.06, 300, 0.01); },
+  qdHat() { this.tone(300, 0.26, 'triangle', 0.08, 1100); this.noise(0.09, { f: 900, to: 260, vol: 0.12 }); this.tone(140, 0.14, 'triangle', 0.1, 70); },
+  qdFoul() { this.tone(230, 0.42, 'sawtooth', 0.04, 90); this.noise(0.4, { f: 1400, to: 300, vol: 0.05 }); this.tone(160, 0.3, 'triangle', 0.06, 100, 0.18); },
+  qdClash() { this.tone(1760, 0.3, 'triangle', 0.07); this.tone(2637, 0.4, 'triangle', 0.05, null, 0.03); this.noise(0.1, { f: 3200, vol: 0.09 }); },
+  qdWord() { for (const [f, at] of [[330, 0], [294, 0.1], [262, 0.2]]) this.tone(f, 0.1, 'sawtooth', 0.028, f * 0.94, at); },
+  qdCaw() { for (const at of [0, 0.22]) { this.tone(720, 0.17, 'sawtooth', 0.045, 480, at); this.noise(0.15, { f: 1500, vol: 0.03, at }); } },
+  qdClonk() { this.tone(640, 0.2, 'square', 0.035, 600); this.tone(415, 0.28, 'triangle', 0.07, 400); },
+  qdDoors() { for (const [at, v] of [[0, 0.13], [0.16, 0.08], [0.3, 0.05]]) { this.noise(0.06, { f: 460, to: 160, vol: v, at }); this.tone(120, 0.06, 'triangle', v * 0.6, 80, at); } },
+  qdAchoo() { this.tone(420, 0.24, 'triangle', 0.045, 640); this.noise(0.28, { f: 2400, to: 700, vol: 0.1, at: 0.24 }); },
+  qdToot() { for (const f of [392, 494, 587]) this.tone(f, 0.5, 'square', 0.017, f * 0.98); this.noise(0.5, { f: 1500, vol: 0.03 }); },
+  qdSteam() { this.noise(0.7, { f: 4200, to: 2600, vol: 0.07 }); },
+  qdHoot() { this.tone(392, 0.2, 'sine', 0.08, 370); this.tone(392, 0.34, 'sine', 0.08, 350, 0.28); },
+  qdDing() { this.tone(1568, 0.5, 'triangle', 0.05); this.tone(2350, 0.4, 'sine', 0.02); },
+  qdGlass() { this.noise(0.24, { f: 5200, to: 3000, vol: 0.1 }); for (let i = 0; i < 4; i++) this.tone(2100 + i * 460, 0.12, 'sine', 0.022, null, 0.02 + i * 0.035); },
+  qdMiss() { this.noise(0.18, { f: 2600, to: 800, vol: 0.04 }); this.tone(330, 0.12, 'triangle', 0.03, 220); },
+  qdPie() { this.noise(0.24, { f: 700, to: 160, vol: 0.16 }); this.tone(200, 0.22, 'triangle', 0.06, 70); },
+  qdToss() { this.tone(300, 0.2, 'triangle', 0.028, 620); this.noise(0.14, { f: 800, to: 1600, vol: 0.025 }); },
+  qdUp() { this.tone(260, 0.07, 'triangle', 0.035, 420); this.noise(0.04, { f: 1200, vol: 0.03 }); },
+  qdBoard() { this.noise(0.08, { f: 1100, to: 300, vol: 0.13 }); this.tone(330, 0.12, 'triangle', 0.06, 170); this.tone(880, 0.14, 'triangle', 0.035, 1320, 0.05); },
+  qdSorry() { this.tone(330, 0.16, 'triangle', 0.06, 262); this.tone(247, 0.3, 'triangle', 0.06, 196, 0.17); },
+  qdBong(n) { const f = n >= 12 ? 98 : 110; this.tone(f, 1.6, 'triangle', 0.16); this.tone(f * 2.76, 1.1, 'sine', 0.05); this.tone(f * 5.4, 0.5, 'sine', 0.02); this.noise(0.04, { f: 900, vol: 0.05 }); },
+  qdWhoosh() { this.noise(0.3, { f: 300, to: 1500, vol: 0.08 }); },
+  qdWarn() { for (const at of [0, 0.13]) this.tone(988, 0.1, 'square', 0.022, null, at); },
+  qdBonk() { this.tone(170, 0.14, 'triangle', 0.12, 70); this.noise(0.1, { f: 700, to: 200, vol: 0.09 }); },
+  qdCrate() { this.noise(0.18, { f: 700, to: 180, vol: 0.14 }); for (const at of [0.02, 0.07, 0.13]) this.noise(0.04, { f: 1300, to: 400, vol: 0.06, at }); },
+  qdTwirl() { for (let i = 0; i < 5; i++) this.noise(0.05, { f: 1200 + i * 200, vol: 0.02, at: i * 0.07 }); },
+});
+
 const qdEase = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const qdMs = s => Math.round(s * 1000) + ' ms';
 
-/* ---------- the duelists ---------- */
-function qdMakeDuelist(k) {
-  return { k, gold: 0, bonus: 0, patience: false, raw: null, eff: null, foul: '', aim: 1, prevL: false, prevR: false, holdT: 0, holdD: 0,
-    nopeT: 0, drawn: false,
-    // looks only
-    pop: '', popT: 9, popCol: '#fff', popBig: false, gunT: -1, fzztT: -1, cork: null, hat: null, mood: 'happy', cheer: 0 };
-}
-function qdPop(P, text, col, big) { P.pop = text; P.popCol = col || '#ffffff'; P.popT = 0; P.popBig = !!big; }
-// where a duelist stands (world x) and which way they face, from the round's clock
-function qdStance(st, k) {
-  const q = QD, sgn = k ? 1 : -1;
-  if (st.ph === 'set') return { x: q.backX[k], face: sgn, walk: 0 };
-  const rt = st.rt, paceEnd = q.paces * q.paceT;
-  if (rt < paceEnd) {
-    const i = Math.floor(rt / q.paceT), f = (rt - i * q.paceT) / q.paceT;
-    const u = (i + qdEase(f * 1.25)) / q.paces;
-    return { x: q.backX[k] + (q.paceX[k] - q.backX[k]) * u, face: sgn, walk: f < 0.8 ? Math.sin(f / 0.8 * Math.PI) : 0 };
-  }
-  // the turn: the facing flips through 0 (a quick spin)
-  const tf = clamp((rt - paceEnd) / q.turnT, 0, 1);
-  return { x: q.paceX[k], face: tf >= 1 ? -sgn : sgn * Math.cos(tf * Math.PI), walk: 0 };
-}
-
-/* ---------- the round ---------- */
-function qdNewRound(st, n, info, R) {
-  const key = info.suddenDeath ? 'sudden' : (st.forceTwist || QD_ORDER[Math.min(n, QD_ORDER.length) - 1]);
-  const tw = QD_TWISTS[key];
-  st.twist = key; st.round = n;
-  const nf = tw.fakes[0] + Math.floor(R() * (tw.fakes[1] - tw.fakes[0] + 1));
-  let wait = QD.waitMin + R() * (QD.waitMax - QD.waitMin);
-  wait = Math.max(wait, Math.min(QD.waitMax + 0.6, 1.25 + nf * 1.05));
-  const turnEnd = QD.paces * QD.paceT + QD.turnT;
-  st.turnEnd = turnEnd; st.drawAt = turnEnd + wait; st.wait = wait;
-  // fakeouts: spread over the wait, at least 0.8 s apart, never in the last 0.5 s before DRAW!
-  st.fakes = [];
-  const lo = 0.6, hi = wait - 0.5;
-  for (let i = 0; i < nf; i++) {
-    const a = lo + (hi - lo) * i / nf, b = lo + (hi - lo) * (i + 1) / nf - 0.25;
-    const t = turnEnd + a + R() * Math.max(0.05, b - a);
-    const kind = tw.kinds[Math.floor(R() * tw.kinds.length)];
-    st.fakes.push({ id: i, t, kind, word: QD_WORDS[Math.floor(R() * QD_WORDS.length)], done: false });
-  }
-  // target rounds: where the bandit stands and which friends stand by it
-  st.target = tw.target;
-  const fr = QD_FRIENDS.slice();
-  for (let i = fr.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [fr[i], fr[j]] = [fr[j], fr[i]]; }
-  st.bandit = Math.floor(R() * 3);
-  st.cuts = [0, 1, 2].map(i => ({ kind: i === st.bandit ? 'bandit' : fr.pop(), hitBy: -1, hitT: 0 }));
-  st.pl = [0, 1].map(qdMakeDuelist);
-  for (const P of st.pl) {
-    P.gold = info.suddenDeath ? 0 : Math.max(0, info.wins[1 - P.k] - info.wins[P.k]);
-    P.bonus = P.gold >= 2 ? QD.gold2 : P.gold >= 1 ? QD.gold1 : 0;
-    P.patience = P.gold >= 2;
-  }
-  st.ph = 'set'; st.rt = 0; st.res = null; st.resT = 0; st.count = 0; st.drawSeen = false; st.fakeN = 0;
-  st.ref = { say: '', sayT: 9, sayGold: false, arm: 0, sneeze: -9 };
-  st.vis.doorsT = -9; st.vis.crowT = -9; st.vis.cowbellT = -9; st.vis.bellT = -9; st.vis.flash = 0; st.vis.drawT = -9;
-  st.vis.fakeTw = null; st.vis.pops = [];
-}
-function qdRefSay(st, text, gold) { st.ref.say = text; st.ref.sayT = 0; st.ref.sayGold = !!gold; }
-function qdWorldPop(st, text, x, y, col) { st.vis.pops.push({ text, x, y, t: 0, col: col || '#ffffff' }); }
-// a fakeout happens (rules: it only tempts; the presses are what count)
-function qdFake(st, f) {
-  f.done = true; st.fakeN++;
-  st.lastFake = { id: f.id, kind: f.kind, t: st.rt };
-  const v = st.vis;
-  if (f.kind === 'word') { qdRefSay(st, f.word, false); st.ref.arm = 1; Sfx.play('quickdrawWord'); }
-  else if (f.kind === 'caw') { v.crowT = 0; qdWorldPop(st, 'CAW!', QD.crowX - 4, QD.crowY - 44, '#f0eadf'); Sfx.play('quickdrawCaw'); }
-  else if (f.kind === 'clonk') { v.cowbellT = 0; qdWorldPop(st, 'CLONK!', QD.cowbellX, QD.cowbellY - 40, '#ffe6a8'); Sfx.play('quickdrawClonk'); }
-  else if (f.kind === 'doors') { v.doorsT = 0; qdWorldPop(st, 'WHAP!', QD.cx, 300, '#ffe6a8'); Sfx.play('quickdrawDoors'); }
-  else if (f.kind === 'achoo') { st.ref.sneeze = 0; qdRefSay(st, 'ACHOO!', false); Sfx.play('quickdrawAchoo'); }
-}
-function qdDraw(st) {
-  st.ph = 'draw'; st.drawSeen = true; st.drawT0 = st.rt;
-  const v = st.vis;
-  v.bellT = 0; v.flash = 1; v.drawT = 0;
-  qdRefSay(st, 'DRAW!', true); st.ref.arm = 1;
-  Sfx.play('quickdrawBell');
-  rumble(0, 0.2, 0.4, 90); rumble(1, 0.2, 0.4, 90);
-  if (st.target) Sfx.play('quickdrawPopup');
-  for (const P of st.pl) P.aim = 1;
-}
-// a round is decided: the pop plays for QD.showT, then the framework's banner
-function qdResolve(st, winner, reason, how) {
-  if (st.res) return;
-  st.res = { winner, reason, how }; st.resT = 0; st.ph = 'done';
-  const s = st.stat;
-  if (winner >= 0) {
-    const W0 = st.pl[winner], L0 = st.pl[1 - winner];
-    if (how === 'fast' || how === 'bandit') {
-      W0.cheer = 1;
-      // the winner's cork flies: at the bandit, or at the other's hat
-      if (how === 'bandit') {
-        W0.cork = { t: 0, tx: QD.cutX[st.bandit], ty: QD.cutY - QD.cutH * 0.78, hit: 'cut', i: st.bandit };
-      } else {
-        W0.cork = { t: 0, tx: qdStance(st, L0.k).x, ty: QD.feetY - 58 * QD.s / 1.8, hit: 'hat', who: L0.k };
-      }
-      W0.gunT = 0;
-      Sfx.play('quickdrawPop', winner);
-      qdPop(W0, how === 'bandit' ? 'Got the bandit!' : 'POP!', how === 'bandit' ? C.gold : '#ffffff', true);
-    }
-  }
-}
-function qdKeyEdges(P, p, dt) {
-  const L = !!p.input.left && !p.input.right, Rr = !!p.input.right && !p.input.left;
-  let move = 0;
-  if (L && !P.prevL) { move = -1; P.holdT = 0; }
-  else if (Rr && !P.prevR) { move = 1; P.holdT = 0; }
-  else if (L || Rr) {
-    P.holdT += dt;
-    if (P.holdT >= QD.rep0) { P.holdT -= QD.rep; move = L ? -1 : 1; }
-  } else P.holdT = 0;
-  P.prevL = L; P.prevR = Rr;
-  return move;
-}
-function qdTick(dt, live) {
-  const st = G.mst;
-  st.t += dt;
-  if (live) {
-    st.rt += dt;
-    const q = QD;
-    // phases from the round clock
-    if (st.ph === 'set') st.ph = 'pace';
-    if (st.ph === 'pace') {
-      const n = Math.min(q.paces, Math.floor(st.rt / q.paceT) + 1);
-      if (n > st.count) { st.count = n; qdRefSay(st, n + '...', false); Sfx.play('quickdrawStep', 0); Sfx.play('quickdrawStep', 1); for (const k of [0, 1]) qdDust(st, qdStance(st, k).x, q.feetY, 5); }
-      if (st.rt >= q.paces * q.paceT) { st.ph = 'turn'; qdRefSay(st, 'Turn!', false); Sfx.play('quickdrawTurn'); }
-    }
-    if (st.ph === 'turn' && st.rt >= st.turnEnd) { st.ph = 'wait'; qdRefSay(st, 'Steady...', false); }
-    if (st.ph === 'wait') {
-      for (const f of st.fakes) if (!f.done && st.rt >= f.t) qdFake(st, f);
-    }
-    // presses
-    const presses = [false, false];
-    for (const P of st.pl) {
-      const p = G.players[P.k];
-      presses[P.k] = !!p.pendingAct;
-      P.nopeT -= dt;
-      const mv = qdKeyEdges(P, p, dt);
-      if (st.ph === 'draw' && st.target && P.raw == null && !P.foul && mv) {
-        const a = clamp(P.aim + mv, 0, 2);
-        if (a !== P.aim) { P.aim = a; Sfx.play('quickdrawAim', P.k); }
-      }
-    }
-    if (st.ph === 'pace' || st.ph === 'turn') {
-      for (const P of st.pl) if (presses[P.k] && P.nopeT <= 0) { P.nopeT = 0.7; qdPop(P, 'Not yet! Wait for DRAW!', '#d9d3ef'); Sfx.play('quickdrawNope', P.k); }
-    } else if (st.ph === 'wait') {
-      const fouls = [];
-      for (const P of st.pl) {
-        if (!presses[P.k]) continue;
-        if (P.patience) { P.patience = false; P.usedPatience = true; qdPop(P, 'Phew! Gold patience!', C.gold, true); Sfx.play('quickdrawGold'); continue; }
-        fouls.push(P);
-      }
-      for (const P of fouls) { P.foul = 'early'; P.fzztT = 0; P.gunT = 0; st.stat.fouls[P.k]++; Sfx.play('quickdrawFzzt', P.k); qdPop(P, 'Too early!', '#ffd2c4', true); qdSmoke(st, P.k); }
-      if (fouls.length === 2) qdResolve(st, -1, 'Both too early!', 'foul2');
-      else if (fouls.length === 1) {
-        const o = st.pl[1 - fouls[0].k]; o.cheer = 1;
-        const why = st.lastFake && st.rt - st.lastFake.t < 1.2 ? qdFakeName(st.lastFake.kind) : '';
-        qdResolve(st, o.k, 'Too early, ' + NAMES[fouls[0].k] + '!' + why, 'foul');
-      }
-    } else if (st.ph === 'draw') {
-      const tNow = st.rt - st.drawAt;
-      for (const P of st.pl) {
-        if (!presses[P.k] || P.raw != null || P.foul) continue;
-        P.raw = tNow; P.eff = tNow - P.bonus; P.gunT = 0; P.drawn = true;
-        if (st.target && P.aim !== st.bandit) {
-          // a friend! a foul (unless the round is already decided)
-          P.foul = 'wrong'; st.stat.fouls[P.k]++;
-          const cut = st.cuts[P.aim];
-          P.cork = { t: 0, tx: QD.cutX[P.aim], ty: QD.cutY - QD.cutH * 0.78, hit: 'cut', i: P.aim };
-          Sfx.play('quickdrawPop', P.k); Sfx.play('quickdrawOops', P.k);
-          qdPop(P, QD_FRIEND_SORRY[cut.kind] || 'Oops!', '#ffd2c4', true);
-        } else { Sfx.play('quickdrawCock', P.k); st.stat.react[P.k].push(tNow); st.stat.best[P.k] = Math.min(st.stat.best[P.k], tNow); }
-      }
-      // a wrong cutout: the other player takes the round (if it isn't decided yet)
-      const wrong = st.pl.filter(P => P.foul === 'wrong');
-      if (wrong.length && !st.res) {
-        const good = st.pl.find(P => P.raw != null && !P.foul);
-        if (wrong.length === 2 && !good) qdResolve(st, -1, 'Both hit a friend!', 'foul2');
-        else {
-          const W0 = st.pl[1 - wrong[0].k];
-          if (good && good.k === W0.k) { st.stat.bandits[W0.k]++; qdResolve(st, W0.k, 'Got the bandit: ' + qdMs(W0.raw) + '!', 'bandit'); }
-          else { W0.cheer = 1; qdResolve(st, W0.k, 'Oops! ' + NAMES[wrong[0].k] + ' popped ' + (QD_FRIEND_NAME[st.cuts[wrong[0].aim].kind] || 'a friend') + '!', 'wrongcut'); }
-        }
-      }
-      // who drew first (effective times, gold head start counted); waits until the other can't beat or tie it
-      if (!st.res) {
-        const [A, B] = st.pl;
-        const ready = P => P.eff != null && !P.foul;
-        const cutoff = P => tNow - P.bonus; // the best the other could still do if they pressed now
-        let w = -2;
-        if (ready(A) && ready(B)) w = Math.abs(A.eff - B.eff) <= QD.tie ? -1 : A.eff < B.eff ? 0 : 1;
-        else if (ready(A) && cutoff(B) > A.eff + QD.tie) w = 0;
-        else if (ready(B) && cutoff(A) > B.eff + QD.tie) w = 1;
-        if (w === -1) qdResolve(st, -1, A.bonus !== B.bonus ? 'Neck and neck, with the gold head start!' : 'Neck and neck: ' + Math.round(A.raw * 1000) + ' and ' + qdMs(B.raw) + '!', 'tie');
-        else if (w >= 0) {
-          const P = st.pl[w], o = st.pl[1 - w], goldWin = P.bonus > 0 && o.raw != null && o.raw <= P.raw;
-          if (st.target) { st.stat.bandits[w]++; qdResolve(st, w, (goldWin ? 'Gold head start! ' : '') + 'Got the bandit: ' + qdMs(P.raw) + '!', 'bandit'); }
-          else qdResolve(st, w, goldWin ? 'The gold head start wins it: ' + qdMs(P.raw) + '!' : (o.raw != null && o.raw - P.raw < 0.06 ? 'By a whisker: ' : 'Quickest draw: ') + qdMs(P.raw) + '!', 'fast');
-        }
-      }
-      if (!st.res && tNow > QD.guard) qdResolve(st, -1, 'Nobody drew!', 'guard');
-    }
-    // DRAW! (after this tick's presses: a press made before DRAW! could be seen is still early)
-    if (st.ph === 'wait' && !st.res && st.rt >= st.drawAt) qdDraw(st);
-    else if (st.ph === 'done') {
-      // late presses after the round is decided: the slower one still gets a time on the board
-      const tNow = st.rt - (st.drawAt || 0);
-      for (const P of st.pl) if (presses[P.k] && st.drawSeen && !st.target && P.raw == null && !P.foul && st.res && st.res.how !== 'foul' && tNow < 2) {
-        P.raw = tNow; P.gunT = 0; P.late = true; Sfx.play('quickdrawCock', P.k);
-        st.stat.react[P.k].push(tNow); st.stat.best[P.k] = Math.min(st.stat.best[P.k], tNow);
-      }
-    }
-    if (st.res) {
-      st.resT += dt;
-      if (st.resT >= QD.showT) { const r = st.res; qdEndRound(st, r); }
-    }
-  }
-  for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-  qdVisTick(st, dt);
-  qdCamera(st, dt, false);
-  qdMirror(st);
-}
-function qdFakeName(kind) {
-  return { word: ' (only DRAW! counts)', caw: ' (that was the crow)', clonk: ' (that was the cowbell)', doors: ' (that was the door)', achoo: ' (that was a sneeze)' }[kind] || '';
-}
-function qdEndRound(st, r) {
-  if (st.ended) return;
-  st.ended = true;
-  if (r.winner >= 0) st.stat.wins[r.winner]++;
-  if (st.target && r.how !== 'foul' && r.how !== 'foul2') st.stat.seenTarget = true;
-  matchRoundEnd(r.winner, r.reason);
-}
-// the platformer bodies stay hidden, but p.x / p.y follow the picture (name tags, bubbles, confetti fall-backs)
-function qdMirror(st) {
-  if (!st.pl || !st.cam) return;
-  for (const p of G.players) {
-    const s = qdToScreen(st.cam, qdStance(st, p.id).x, QD.feetY);
-    p.x = s.x - p.w / 2; p.y = s.y - p.h;
-  }
-}
-
-/* ---------- camera ---------- */
-function qdCamera(st, dt, snap) {
-  const cam = st.cam, m = G.match;
-  let z = 1, x = QD.cx, y = 270;
-  const frozenStart = !m || m.phase === 'intro' || m.phase === 'ready' || m.phase === 'count' || st.ph === 'set';
-  if (frozenStart) { z = 1.25; x = QD.cx; y = 340; }
-  else if (st.ph === 'pace') { const k = qdEase(st.rt / (QD.paces * QD.paceT)); z = 1.25 - 0.25 * k; y = 340 - 70 * k; }
-  else if (st.ph === 'turn' || st.ph === 'wait') { const k = clamp((st.rt - QD.paces * QD.paceT) / 4, 0, 1); z = 1 + 0.07 * k; y = 270 + 40 * k; }
-  else if (st.ph === 'done' && st.res && st.res.how === 'fast') { z = 1.03; y = 285; }
-  const rate = st.ph === 'draw' ? 14 : 2.6, a = snap ? 1 : 1 - Math.exp(-rate * dt);
-  cam.z += (z - cam.z) * a; cam.x += (x - cam.x) * a; cam.y += (y - cam.y) * a;
-  // never show past the edges of the street picture
-  const hw = W / 2 / cam.z, hh = H / 2 / cam.z;
-  cam.x = clamp(cam.x, hw, W - hw); cam.y = clamp(cam.y, hh, H - hh);
-}
-const qdToScreen = (cam, x, y) => ({ x: (x - cam.x) * cam.z + W / 2, y: (y - cam.y) * cam.z + H / 2 });
-function qdCamXform(cam) { ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); }
-
-/* ---------- looks: effects that never touch the rules ---------- */
-function qdFx(st, x, y, vx, vy, life, col, size, grav, kind) {
-  const v = st.vis; if (!v) return;
-  v.fx.push({ x, y, vx, vy, life, max: life, col, size, grav, kind: kind || 'dot', rot: qdVR() * 6.28 });
-  if (v.fx.length > 300) v.fx.splice(0, v.fx.length - 300);
-}
-function qdDust(st, x, y, n) { for (let i = 0; i < n; i++) qdFx(st, x + (qdVR() - 0.5) * 20, y - 2, (qdVR() - 0.5) * 70, -20 - qdVR() * 40, 0.6, i % 2 ? 'rgba(222,190,140,0.8)' : 'rgba(240,214,170,0.8)', 4 + qdVR() * 4, 60, 'dust'); }
-function qdSmoke(st, k) {
-  const x = qdStance(st, k).x + (k ? -1 : 1) * 30, y = QD.feetY - 40;
-  for (let i = 0; i < 9; i++) qdFx(st, x, y, (qdVR() - 0.5) * 40, -30 - qdVR() * 40, 1.1, i % 2 ? 'rgba(170,170,180,0.75)' : 'rgba(210,210,215,0.7)', 6 + qdVR() * 5, -10, 'dust');
-}
-function qdVisNew() {
-  const tw = [];
-  return { fx: [], t: 0, tws: tw, nextTw: 2 + qdVR() * 3, doorsT: -9, crowT: -9, cowbellT: -9, bellT: -9, flash: 0, drawT: -9, pops: [], blink: 0 };
-}
-function qdVisTick(st, dt) {
-  const v = st.vis; if (!v) return;
-  v.t += dt;
-  let n = 0;
-  for (const q of v.fx) { q.life -= dt; q.vx *= Math.exp(-1.5 * dt); q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += dt * 4; if (q.life > 0) v.fx[n++] = q; }
-  v.fx.length = n;
-  v.doorsT += dt; v.crowT += dt; v.cowbellT += dt; v.bellT += dt; v.drawT += dt; v.flash = Math.max(0, v.flash - dt * 3.2);
-  v.pops = v.pops.filter(p => (p.t += dt) < 1.3);
-  // ambient tumbleweeds rolling down the street now and then (looks only)
-  v.nextTw -= dt;
-  if (v.nextTw <= 0) { v.nextTw = 5 + qdVR() * 6; const dir = qdVR() < 0.5 ? 1 : -1; v.tws.push({ x: dir > 0 ? -40 : W + 40, y: 500 + qdVR() * 26, dir, r: 11 + qdVR() * 6, sp: 70 + qdVR() * 50, a: 0, hop: qdVR() * 6 }); }
-  v.tws = v.tws.filter(w => { w.x += w.dir * w.sp * dt; w.a += w.dir * w.sp / w.r * dt; w.hop += dt * 5; return w.x > -60 && w.x < W + 60; });
-  v.blink = (v.t % 3.7) < 0.12 ? 1 : 0;
-  const ref = st.ref;
-  if (ref) { ref.sayT += dt; ref.arm = Math.max(0, ref.arm - dt * 1.2); ref.sneeze += dt; }
-  for (const P of st.pl || []) {
-    P.popT += dt; P.cheer = Math.max(0, P.cheer - dt * 0.5);
-    if (P.gunT >= 0) P.gunT += dt;
-    if (P.fzztT >= 0) { P.fzztT += dt; if (P.fzztT < 0.6 && qdVR() < dt * 20) qdFx(st, qdStance(st, P.k).x + (P.k ? -34 : 34), QD.feetY - 44, (qdVR() - 0.5) * 30, -40, 0.6, 'rgba(200,200,205,0.7)', 4, -10, 'dust'); }
-    const c = P.cork;
-    if (c) {
-      c.t += dt;
-      if (c.t >= QD.corkT && !c.landed) {
-        c.landed = true;
-        if (c.hit === 'hat') {
-          const L0 = st.pl[c.who];
-          if (!L0.hat) {
-            L0.hat = { x: c.tx, y: c.ty, vx: (c.who ? 1 : -1) * 160, vy: -360, rot: 0, w: (c.who ? 1 : -1) * 9, t: 0 };
-            Sfx.play('quickdrawHat', c.who); qdPop(L0, 'Hat popped!', '#ffe6a8', false); L0.mood = 'wow';
-            for (let i = 0; i < 8; i++) qdFx(st, c.tx, c.ty, (qdVR() - 0.5) * 220, -qdVR() * 160, 0.6, i % 2 ? '#fff3a0' : '#ffffff', 3, 200, 'spark');
-          }
-        } else {
-          const cut = st.cuts[c.i];
-          if (cut.hitBy < 0) cut.hitBy = P.k;
-          cut.hitT = 0;
-          Sfx.play('quickdrawBonk', P.k);
-          for (let i = 0; i < 10; i++) qdFx(st, c.tx, c.ty, (qdVR() - 0.5) * 220, -qdVR() * 160, 0.6, cut.kind === 'bandit' ? (i % 2 ? C.gold : '#ffffff') : (i % 2 ? '#ffd2c4' : '#ffffff'), 3, 200, 'spark');
-        }
-      }
-    }
-    const h = P.hat;
-    if (h) {
-      h.t += dt;
-      if (!h.rest) {
-        h.vy += 900 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.w * dt;
-        if (h.y > QD.feetY - 4 && h.vy > 0) { h.y = QD.feetY - 4; h.rest = true; h.rot = 0.18 * Math.sign(h.w); qdDust(st, h.x, QD.feetY, 4); }
-      }
-      if (h.t > 0.6 && P.mood === 'wow') P.mood = 'joy';
-    }
-  }
-  if (st.cuts) for (const c of st.cuts) c.hitT += dt;
-}
-
-/* ---------- the mode ---------- */
 MODES.quickdraw = {
-  rand: Math.random,
+  rand() { return Math.random(); },
+  D: () => QD,
+  // the band goes quiet while they stare at each other
+  music() { const st = G.mst; return st && G.mode === 'play' && st.def && st.def.kind === 'duel' && ['wait', 'draw', 'shot'].includes(st.ph) ? { duck: 0.14 } : {}; },
   setup(st, L) {
-    for (const row of L.grid) row.fill('.');
-    st.stat = { best: [Infinity, Infinity], react: [[], []], fouls: [0, 0], bandits: [0, 0], wins: [0, 0] };
-    st.forceTwist = this.testTwist || null;
     let rec = null; try { rec = store.get('quickdrawbest:' + L.def.name); } catch (e) { rec = null; }
-    st.record = rec && typeof rec.ms === 'number' ? rec : null; st.newRecord = null;
-    st.vis = qdVisNew();
-    st.cam = { x: QD.cx, y: 340, z: 1.25 };
-    st.t = 0;
+    Object.assign(st, { t: 0, T: 0, ph: 'set', force: this.testRound || '', stat: { react: [[], []], best: [Infinity, Infinity], fouls: [0, 0], hats: [0, 0], hits: [0, 0] }, record: rec && typeof rec.ms === 'number' ? rec : null, newRecord: null, look: '' });
   },
   resetRound(n, info) {
-    const st = G.mst;
-    st.vis = st.vis || qdVisNew();
-    const keepTw = st.vis.tws;
-    st.vis = qdVisNew(); st.vis.tws = keepTw;
-    qdNewRound(st, n, info, () => this.rand());
-    st.ended = false; st.goldSaid = false; st.lastFake = null;
-    qdCamera(st, 0, true);
-    // the duelists are the players: hide the platformer bodies every round (matchResetPlayers revives them)
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
-    G.particles.length = 0;
-    qdMirror(st);
+    const st = G.mst, def = st.force ? QD_ROUNDS.find(r => r.k === st.force) : info.suddenDeath ? QD_SUDDEN : QD_ROUNDS[(n - 1) % QD_ROUNDS.length];
+    G.slow = 1; G.particles.length = 0;
+    Object.assign(st, { def, P: QDP[def.place], ph: 'set', T: 0, rt: 0, n: 0, first: -1, corks: [], hats: [], say: null, sounds: [], fakes: [], drawT: 99, drawN: 0, flash: 0, banner: 9, eyes: 9, eyeKind: 'eyes', clash: 0, guards: 0, winner: -1, reason: '', beams: [], strokes: [], struck: 0, items: [], cuts: [], weeds: [], mid: { hi: 1, lo: 2, shake: 0 }, next: 0.9, made: 0, beat: 0, vis: {}, duck: 0, speed: 0, shotAt: -1, scroll: st.scroll || 0, tunnel: 0 });
+    st.pl = [0, 1].map(k => { const behind = info.suddenDeath ? 0 : info.wins[1 - k] - info.wins[k], lucky = behind >= 2; return { k, hats: def.hats + (lucky && def.kind !== 'toss' && def.kind !== 'bandits' ? 1 : 0), lucky, pts: lucky && (def.kind === 'toss' || def.kind === 'bandits') ? 1 : 0, x: QD.CX + (k ? 24 : -24), y: 0, face: k ? 1 : -1, vx: 0, gun: 0, aim: 0, kick: 0, twirl: 0, mood: '', moodT: 0, stun: 0, hop: 0, duck: 0, inv: 0, cool: 0, raw: null, late: false, foul: false, sit: 0, cx: QD.CX + (k ? 90 : -90), cy: QD.GY - 190, cvx: 0, cvy: 0, msT: 9, ms: '' }; });
+    if (def.kind !== 'duel') for (const P of st.pl) { P.x = QD.CX + (P.k ? 1 : -1) * (def.kind === 'hats' ? 290 : def.kind === 'bandits' ? 350 : 264); P.face = P.k ? -1 : 1; }
+    this.light(st); this.camera(st, 0, true); this.mirror(st);
   },
-  go() {
-    const st = G.mst;
-    // (no big GO!: the Mayor's count starts the pacing, and the only big word in this level is DRAW!)
-    if (G.match) G.match.goT = 0;
-    st.ph = 'pace'; st.rt = 0;
-    qdRefSay(st, 'Back to back...', false);
-    for (const P of st.pl) if (P.gold) qdPop(P, P.gold >= 2 ? 'Gold head start + patience!' : 'Gold head start!', C.gold, true);
+  go() { const st = G.mst; st.ph = st.def.kind === 'duel' ? 'pace' : 'play'; st.T = 0; if (G.match) G.match.goT = st.def.kind === 'duel' ? 0 : 0.4; HUD.chapter(st.def.name, st.def.sub); if (st.def.kind === 'duel') Sfx.play('qdTheme'); },
+  light(st) { const l = st.P.light(st); if (st.look !== st.P.key) { st.look = st.P.key; Lumen.look(l); } },
+  mirror(st) { for (const p of G.players) { const P = st.pl[p.id]; p.x = P.x - p.w / 2; p.y = QD.GY - P.y - p.h * QD.S; p.vx = P.vx; p.vy = 0; p.alive = false; p.respawnT = Infinity; } },
+  mood(P, m, secs) { P.mood = m; P.moodT = secs; },
+
+  idle(dt) {
+    const st = G.mst; if (!st.pl) return; st.t += dt; st.T += dt; if (st.ph === 'set') { st.scroll += dt * 620; for (const P of st.pl) P.mood = 'fierce'; } else if (G.match && G.match.phase === 'end') { this.live(st, dt); const e = G.match.end; if (e && e.final && !st.party) { st.party = true; const P = st.pl[Math.max(0, e.matchWinner)]; for (let i = 0; i < 90; i++) confetti(P.x + _fxR(-120, 120), QD.GY - _fxR(60, 260)); } }
+    this.camera(st, dt, false); this.mirror(st);
   },
   step(dt) {
-    qdTick(dt, true);
-    // the fastest draw ever here (kept in the browser by level name)
-    // (any fair draw counts: a plain DRAW! round, no foul)
-    const st = G.mst;
+    const st = G.mst, press = [0, 1].map(k => { const p = G.players[k], a = p.pendingAct, j = p.pendingJump; p.pendingAct = p.pendingJump = false; return { act: a, jump: j, inp: p.input }; });
+    st.t += dt; st.T += dt; st.rt += dt;
+    if (st.def.kind === 'duel') this.duel(st, dt, press); else if (st.ph === 'play') this[st.def.kind](st, dt, press); else this.fin(st, dt);
+    this.live(st, dt); this.camera(st, dt, false); this.mirror(st);
+  },
+  // everything that only moves: hats and corks in the air, moods, guns going up and down
+  live(st, dt) {
+    st.scroll += dt * 620; st.banner += dt; st.eyes += dt; st.flash = Math.max(0, st.flash - dt * 2.4); st.mid.shake = Math.max(0, st.mid.shake - dt * 4); if (st.say && (st.say.t += dt) > 1.15) st.say = null; for (const s of st.sounds) s.t += dt; st.sounds = st.sounds.filter(s => s.t < 1.4);
     for (const P of st.pl) {
-      if (P.raw == null || P.foul || st.target || P.recDone) continue;
-      P.recDone = true;
-      const ms = Math.round(P.raw * 1000);
-      if (!st.record || ms < st.record.ms) {
-        st.record = { ms, who: P.k }; st.newRecord = { k: P.k, ms };
-        try { store.set('quickdrawbest:' + LEVELS[G.levelIndex].name, st.record); } catch (e) { /* storage off */ }
+      P.moodT -= dt; if (P.moodT <= 0) P.mood = ''; P.stun = Math.max(0, P.stun - dt); P.inv = Math.max(0, P.inv - dt); P.cool = Math.max(0, P.cool - dt); P.kick = Math.max(0, P.kick - dt * 7); P.twirl = Math.max(0, P.twirl - dt); P.msT += dt;
+      P.gun = approach(P.gun, P.out || P.twirl > 0 ? 1 : 0, dt * (P.out ? 26 : 5));
+    }
+    for (const h of st.hats) { if (h.rest) continue; h.t += dt; h.vy += 640 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.w * dt; if (h.y > QD.GY + h.dy) { h.y = QD.GY + h.dy; if (h.vy > 160) { h.vy *= -0.34; h.vx *= 0.5; h.w *= 0.4; FX.dust(h.x, h.y, 0, 2); } else { h.rest = true; h.rot = Math.round(h.rot / 6.2832) * 6.2832 + (h.vx > 0 ? 0.12 : -0.12); } } }
+    for (const c of st.corks) { c.t += dt; if (c.loose) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.y > QD.GY + 6) { c.y = QD.GY + 6; c.vy *= -0.4; c.vx *= 0.5; } } } st.corks = st.corks.filter(c => c.t < (c.life || 3));
+  },
+  hatOff(st, k, dir, up = 0) {
+    const P = st.pl[k], n = P.hats, top = QD.GY - P.y - (PH + 4 + 8.4 * (n - 1)) * QD.S * (1 - P.duck * 0.36); if (n <= 0) return; P.hats--;
+    st.hats.push({ k, i: n - 1, x: P.x, y: top, vx: dir * _fxR(90, 150), vy: -_fxR(330, 400) - up, w: dir * _fxR(6, 11), rot: 0, t: 0, dy: _fxR(10, 42), rest: false });
+    FX.hit(P.x, top, { k: 0.9, col: '#ffe08a', dir: dir > 0 ? 0 : 3.14 }); Sfx.play('qdHat', k); rumble(k, 0.8, 0.8, 220);
+  },
+  muzzle(P) { const s = QD.S, f = P.face, a = P.aim, x = P.x + f * 19 * s, y = QD.GY - P.y - (21.5 - P.duck * 9) * s; return { x: x + Math.cos(a) * f * 24 * s, y: y - Math.sin(a) * 24 * s }; },
+  fire(st, P, o = {}) {
+    P.out = true; P.gun = Math.max(P.gun, 0.9); P.kick = 1; const m = this.muzzle(P); FX.smoke(m.x, m.y, 5, 'rgba(255,255,255,0.85)', 9); FX.flash(m.x, m.y, 26, '#fff2c0', 0.1); FX.sparks(m.x, m.y, 5, '#ffe08a', P.face > 0 ? -P.aim : 3.14 + P.aim, 0.4, 260); Sfx.play('qdPop', P.k); rumble(P.k, 0.4, 0.3, 90); if (!o.quiet) fxShake(0.05); return m;
+  },
+  sound(st, kind, x, y) { const q = QD_SOUND[kind]; st.sounds.push({ kind, str: q[0], x, y, t: 0 }); Sfx.play(q[1]); st.vis[kind] = st.t; },
+
+  /* ----- the draw ----- */
+  duel(st, dt, press) {
+    const D = QD, R = () => this.rand();
+    if (st.ph === 'pace') {
+      const T = st.T, all = D.paces * D.paceT; for (const P of st.pl) { const s = P.k ? 1 : -1, i = Math.floor(T / D.paceT), f = (T % D.paceT) / D.paceT; if (T < all) { const x = D.CX + s * (24 + (D.gap - 24) * (i + qdEase(f * 1.3)) / D.paces); P.vx = (x - P.x) / Math.max(dt, 1e-4); P.x = x; P.face = s; } else { P.vx = 0; P.x = D.CX + s * D.gap; P.face = T > all + D.turnT * 0.5 ? -s : s; } P.mood = 'fierce'; P.moodT = 1; }
+      const n = Math.floor(T / D.paceT); if (n !== st.beat && n > 0 && n <= D.paces) { Sfx.play('qdStep'); for (const P of st.pl) FX.dust(P.x, D.GY, P.k ? 1 : -1, 3); } st.beat = n;
+      if (T > all + D.turnT) this.wait(st, true); return;
+    }
+    if (st.ph === 'wait') { this.waiting(st, dt, press); return; }
+    if (st.ph === 'draw') {
+      this.ducks(st, dt, press); const hit = [0, 1].filter(k => press[k].act && this.canDraw(st, k));
+      if (hit.length === 2) { for (const k of hit) this.quick(st, k); this.clashing(st); } else if (hit.length) { this.quick(st, hit[0]); st.ph = 'shot'; st.first = hit[0]; st.T = 0; }
+      else if (st.T > D.guard) { st.guards++; if (st.guards > 2) { matchRoundEnd(-1, 'Nobody fired!'); return; } FX.word('Too polite!', D.CX, D.GY - 200, '#ffffff', 30); this.again(st, 1.1); } return;
+    }
+    if (st.ph === 'shot') {
+      const w = st.first, A = st.pl[w], B = st.pl[1 - w], c = st.corks.find(q => q.main);
+      if (press[1 - w].act && B.raw === null && this.canDraw(st, 1 - w)) { this.quick(st, 1 - w, st.T >= D.tie); if (st.T < D.tie) { this.clashing(st); return; } }
+      if (st.T > D.tie && !G.manual) G.slow = Math.abs(c.x - B.x) > 60 ? 0.3 : 0.55;
+      c.x += c.vx * dt; if (Math.random() < dt * 90) FX.ring(c.x, c.y, 10, 'rgba(255,255,255,0.5)', 1.4, 0.3);
+      if ((c.x - B.x) * A.face >= -8) { st.corks.splice(st.corks.indexOf(c), 1); this.struckHat(st, 1 - w, A.face, B.raw === null ? 'Drew in ' + qdMs(A.raw) + '!' : 'Quicker by ' + qdMs(B.raw - A.raw) + '!'); st.stat.hits[w]++; }
+      return;
+    }
+    if (st.ph === 'clash') { const [a, b] = st.corks.filter(q => q.main); if (a && b) { a.x += a.vx * dt; b.x += b.vx * dt; if (!G.manual) G.slow = 0.35; if (a.x >= b.x) { FX.hit((a.x + b.x) / 2, a.y, { k: 1.3, col: '#ffe08a' }); FX.word('CLASH!', D.CX, a.y - 60, C.gold, 44); Sfx.play('qdClash'); for (const [q, s] of [[a, -1], [b, 1]]) Object.assign(q, { main: false, loose: true, vx: s * 180, vy: -330, t: 0, life: 2 }); st.T = 0; } } else { G.slow = 1; if (st.T > 0.7) this.again(st, 0.9); } return; }
+    if (st.ph === 'hit' || st.ph === 'foul') { if (!G.manual) G.slow = st.T < 0.22 ? 0.4 : 1; if (st.T > 1.15) { G.slow = 1; const lost = st.pl.findIndex(P => P.hats <= 0); if (lost >= 0) this.over(st, 1 - lost); else this.again(st, 0.75); } return; }
+    if (st.ph === 'again') { for (const P of st.pl) { P.out = false; P.raw = null; } if (st.T > st.pause) this.wait(st, false); return; }
+    if (st.ph === 'over' && st.T > 0.9) matchRoundEnd(st.winner, st.reason);
+  },
+  canDraw(st, k) { const P = st.pl[k]; return P.stun <= 0 && P.duck < 0.35; },
+  again(st, pause) { st.ph = 'again'; st.T = 0; st.pause = pause; st.n++; G.slow = 1; },
+  over(st, w, reason) { st.ph = 'over'; st.T = 0; st.winner = w; if (reason) st.reason = reason; const A = st.pl[w], B = st.pl[1 - w]; A.twirl = 1.3; A.out = false; this.mood(A, 'happy', 9); this.mood(B, 'sad', 9); B.sit = 1; Sfx.play('qdTwirl'); },
+  struckHat(st, k, dir, why) { const P = st.pl[k]; this.hatOff(st, k, dir); st.stat.hats[1 - k]++; P.stun = 0.9; P.kickBack = dir; st.ph = 'hit'; st.T = 0; st.reason = why; this.mood(st.pl[1 - k], 'happy', 1.4); hitStop(0.07); },
+  // a shot in time: note how quick it was
+  quick(st, k, late) {
+    const P = st.pl[k], D = QD; P.raw = st.T + (late ? st.shotAt : 0); P.aim = late ? 0.5 : 0; const m = this.fire(st, P); P.ms = qdMs(P.raw); P.msT = 0; st.stat.react[k].push(P.raw); st.stat.best[k] = Math.min(st.stat.best[k], P.raw);
+    const ms = Math.round(P.raw * 1000); if (st.def.k !== 'midnight' && !(G.cpuOn && G.cpuOn[k]) && ms > 60 && (!st.record || ms < st.record.ms)) { st.record = { ms, who: k }; st.newRecord = { k, ms }; try { store.set('quickdrawbest:' + LEVELS[G.levelIndex].name, st.record); } catch (e) { /* storage off */ } }
+    if (!late) { st.shotAt = P.raw; st.corks.push({ k, x: m.x, y: m.y, vx: P.face * D.corkV, vy: 0, t: 0, main: true }); this.mood(P, 'fierce', 1); } else { st.corks.push({ k, x: m.x, y: m.y, vx: P.face * 760, vy: -420, t: 0, loose: true, life: 2 }); st.vis.ding = st.t; Sfx.play('qdDing'); }
+  },
+  clashing(st) { st.ph = 'clash'; st.T = 0; st.clash++; if (st.clash > 2) { const w = Math.abs(st.pl[0].raw - st.pl[1].raw) < 1e-6 ? -1 : st.pl[0].raw < st.pl[1].raw ? 0 : 1; if (w >= 0) { st.corks = st.corks.filter(c => !c.main || c.k === w); st.ph = 'shot'; st.first = w; st.T = QD.tie; } } },
+
+  // set up the next wait: when DRAW! comes, and everything that happens before it
+  wait(st, first) {
+    const D = QD, R = (a, b) => a + (b - a) * this.rand(), def = st.def, f = def.fakes[Math.min(st.n, def.fakes.length - 1)], lone = st.pl.some(P => P.hats === 1); let nf = f[0] + Math.floor(R(0, f[1] - f[0] + 0.999));
+    Object.assign(st, { ph: 'wait', T: 0, fakes: [], beams: [], strokes: [], struck: 0, first: -1, tunnel: 0, heart: 0.4 }); for (const P of st.pl) { P.raw = null; P.out = false; P.foul = false; P.vx = 0; P.aim = 0; }
+    st.eyes = first || lone ? -0.25 : 9; st.eyeKind = first ? 'eyes' : 'hands'; let t0 = st.eyes < 0 ? 1.75 : 0.7, end = t0 + R(0.5, 2.6);
+    if (def.k === 'midnight') { let t = first ? 1.5 : 0.8; for (let i = 0; i < 12; i++) { st.strokes.push(t); t += i > 8 ? R(0.6, 1.5) : R(0.5, 0.82); } end = st.strokes[11]; t0 = st.strokes[6]; }
+    else if (def.k === 'train') {
+      const inn = st.n % 2 === 1; if (inn) { st.tunnel = t0 + 0.1; end = t0 + 1.1 + R(0.7, 2.6); t0 += 1; }
+      else { let t = t0 + 0.5; const n = 2 + Math.floor(R(0, 2.99)); for (let i = 0; i < n; i++) { st.beams.push({ t, hit: [0, 0], warn: false, v: Math.floor(R(0, 3)) }); t += R(1.25, 2.3); } end = t - 0.35 + R(0, 1); }
+    } else end = Math.max(end, t0 + 0.35 + nf * 0.85);
+    st.drawT = end; const a = t0, b = end - 0.42; let last = ''; for (let i = 0; i < nf && b > a; i++) { const u0 = a + (b - a) * i / nf, u1 = a + (b - a) * (i + 1) / nf - 0.22; let kind = def.kinds[Math.floor(R(0, def.kinds.length - 0.001))]; if (kind === last && kind !== 'word') kind = def.kinds[0]; last = kind; st.fakes.push({ id: i, t: R(u0, Math.max(u0, u1)), kind, word: QD_WORDS[Math.floor(R(0, QD_WORDS.length - 0.001))], done: false }); }
+  },
+  waiting(st, dt, press) {
+    const D = QD, P0 = st.P; for (const P of st.pl) { P.mood = P.stun > 0 ? 'dizzy' : 'fierce'; P.moodT = 0.2; }
+    st.heart -= dt; if (st.heart <= 0) { st.heart = Math.max(0.42, 0.95 - st.T * 0.1); Sfx.play('qdHeart', Math.min(1, 0.5 + st.T * 0.14)); } if (Math.random() < dt * 0.35) Sfx.play('qdWind');
+    this.ducks(st, dt, press);
+    for (const f of st.fakes) if (!f.done && st.T >= f.t) { f.done = true; if (f.kind === 'word') { const c = P0.caller; st.say = { str: f.word, t: 0, x: c[0], y: c[1] }; Sfx.play('qdWord'); st.vis.word = st.t; } else { const n = (P0.noise && P0.noise[f.kind]) || P0.caller; this.sound(st, f.kind, n[0], n[1]); } }
+    while (st.struck < st.strokes.length && st.T >= st.strokes[st.struck]) { st.struck++; st.vis.bong = st.t; Sfx.play('qdBong', st.struck); const [x, y] = P0.clock; FX.ring(x, y, 120, 'rgba(255,226,150,0.8)', 4, 0.6); fxShake(0.04 + 0.01 * st.struck); if (st.struck === 9) HUD.say('Keep counting!', 1.6); }
+    // too early?
+    const early = [0, 1].filter(k => press[k].act && st.pl[k].stun <= 0);
+    if (early.length === 2) { FX.word('Both too early!', D.CX, D.GY - 210, '#ffffff', 32); for (const k of early) this.fizz(st, k); this.again(st, 1.3); return; }
+    if (early.length) { const k = early[0], P = st.pl[k]; this.fizz(st, k); P.foul = true; st.stat.fouls[k]++; this.hatOff(st, k, k ? 1 : -1, 90); this.mood(P, 'wow', 1.2); this.mood(st.pl[1 - k], 'happy', 1.2); st.ph = 'foul'; st.T = 0; st.first = 1 - k; st.reason = 'Too early, ' + NAMES[k] + '!'; FX.word('Too early!', P.x, D.GY - 170, '#ff9a7a', 32); return; }
+    if (st.T >= st.drawT) { st.ph = 'draw'; st.T = 0; st.banner = 0; st.flash = 1; st.drawN++; st.vis.bell = st.t; st.eyes = 9; HUD.title = null; Sfx.play('qdDraw'); Lumen.flash('#fff2c4', 0.5); Cam.punch(0.07); fxShake(0.12); rumble(0, 0.3, 0.6, 110); rumble(1, 0.3, 0.6, 110); }
+  },
+  fizz(st, k) { const P = st.pl[k]; P.out = true; P.gun = 1; P.aim = -0.5; P.stun = 0; const m = this.muzzle(P); FX.smoke(m.x, m.y, 9, 'rgba(120,110,120,0.8)', 11); st.corks.push({ k, x: m.x, y: m.y, vx: P.face * 60, vy: -120, t: 0, loose: true, life: 1.4 }); Sfx.play('qdFoul'); },
+  // the train's low bridges: down, or bonk
+  ducks(st, dt, press) {
+    const D = QD, on = st.def.k === 'train'; for (const P of st.pl) P.duck = approach(P.duck, on && press[P.k].inp.down && P.stun <= 0 ? 1 : 0, dt * 11);
+    for (const b of st.beams) {
+      if (!b.warn && b.t - st.T < 1.15) { b.warn = true; Sfx.play('qdWarn'); } for (const P of st.pl) { const x = this.beamX(st, b); if (b.hit[P.k] || Math.abs(x - P.x) > 15) continue; if (!b.woosh) { b.woosh = true; Sfx.play('qdWhoosh'); fxShake(0.06); } if (P.duck > 0.55) { continue; } b.hit[P.k] = 1; P.stun = 1.5; this.mood(P, 'dizzy', 1.5); FX.hit(P.x, D.GY - 62, { k: 0.8, col: '#ffffff', dir: 3.14 }); FX.word('Bonk!', P.x, D.GY - 130, '#ffffff', 28); Sfx.play('qdBonk', P.k); rumble(P.k, 0.7, 0.7, 200); }
+    }
+  },
+  beamX(st, b) { const D = QD; return D.CX + D.gap + (b.t - (st.ph === 'wait' ? st.T : st.drawT + (st.ph === 'draw' ? st.T : 1))) * D.beamV; },
+
+  /* ----- Bottles Up ----- */
+  toss(st, dt, press) {
+    const D = QD, R = (a, b) => a + (b - a) * this.rand(), [rx, ry] = D.ring; for (const P of st.pl) { P.aim = 0.6; P.out = true; }
+    st.next -= dt;
+    if (st.next <= 0) { // (the first two are easy ones, later they come faster, and two at a time)
+      const n = st.made++, u = this.rand(), kind = n < 2 ? 'bottle' : n % 5 === 4 ? 'gold' : u < 0.27 ? 'pie' : u < 0.4 ? 'mug' : 'bottle', up = kind === 'gold' ? R(130, 170) : n < 2 ? 46 : R(34, 120), x0 = rx + (n < 2 ? 0 : R(-130, 130)), y0 = D.GY - 118, v = Math.sqrt(2 * D.g * (y0 - ry + up));
+      st.items.push({ id: n, kind, x0, y0, v, tc: (v + Math.sqrt(2 * D.g * up)) / D.g, t: 0, col: Math.floor(R(0, 3.99)), w: R(3, 8) * (this.rand() < 0.5 ? -1 : 1), gone: 0, x: x0, y: y0 }); st.vis.toss = st.t; st.vis.tossX = x0; Sfx.play('qdToss'); st.next = n > 3 && this.rand() < 0.28 ? 0.42 : Math.max(0.95, R(1.35, 1.95) - n * 0.035);
+    }
+    let inn = null; for (const q of st.items) { if (q.gone) { q.gone += dt; continue; } q.t += dt; q.x = q.x0 + (rx - q.x0) * q.t / q.tc; q.y = q.y0 - q.v * q.t + D.g * q.t * q.t / 2; q.in = Math.hypot(q.x - rx, q.y - ry) < D.ringR; if (q.in && (!inn || q.kind !== 'pie')) inn = q; if (q.y > D.GY - 90 && q.t > 0.5) { q.gone = 0.01; q.low = true; } } st.items = st.items.filter(q => q.gone < 1);
+    const act = [0, 1].filter(k => press[k].act && st.pl[k].cool <= 0 && st.pl[k].stun <= 0); if (act.length === 2 && this.rand() < 0.5) act.reverse();
+    for (const k of act) {
+      const P = st.pl[k], m = this.fire(st, P, { quiet: true }); st.corks.push({ k, x: m.x, y: m.y, x1: rx, y1: ry, line: true, t: 0, life: 0.16 }); if (!inn || inn.gone) { P.cool = D.lock; Sfx.play('qdMiss'); FX.word('Miss', P.x, D.GY - 140, '#ffffff', 20); this.mood(P, 'wow', 0.5); continue; }
+      const q = inn; inn.gone = 0.01; inn.by = k;
+      if (q.kind === 'pie') { P.pts = Math.max(0, P.pts - 1); P.stun = 1.3; P.pie = st.t; this.mood(P, 'dizzy', 1.3); Sfx.play('qdPie'); FX.splash(P.x, D.GY - 46, 1.3, '#fff2d8'); FX.word('PIE!', P.x, D.GY - 150, '#ffb0c0', 34); FX.shards(q.x, q.y, 8, ['#e8b878', '#c8503f', '#fff2d8'], 200); fxShake(0.12); }
+      else { const v = q.kind === 'gold' ? 2 : 1; P.pts += v; st.stat.hits[k]++; FX.hit(q.x, q.y, { k: v * 0.5, col: q.kind === 'gold' ? '#ffd447' : '#e8fbff' }); FX.shards(q.x, q.y, 14 * v, q.kind === 'gold' ? ['#ffd447', '#fff2b0', '#e8a030'] : q.kind === 'mug' ? ['#a8642c', '#fff2d8', '#8a4a20'] : ['#bfeee0', '#5fae7c', '#ffffff'], 300); if (q.kind === 'mug') FX.splash(q.x, q.y, 1, '#a8642c'); Sfx.play('qdGlass'); FX.word('+' + v, q.x, q.y - 50, PCOL[k], 30 + v * 6); this.mood(P, 'happy', 0.8); P.cool = 0.3; if (q.kind === 'gold') Lumen.flash('#ffe08a', 0.3); }
+    }
+    const [a, b] = st.pl, w = a.pts >= D.bottles || b.pts >= D.bottles ? (a.pts > b.pts ? 0 : 1) : st.rt > 38 && a.pts !== b.pts ? (a.pts > b.pts ? 0 : 1) : -1; if (w >= 0) this.finish(st, w, `${st.pl[w].pts} bottles to ${st.pl[1 - w].pts}!`); else if (st.rt > 60) matchRoundEnd(-1, 'Nobody could win that one!');
+  },
+  // a round on points ends with the winner popping the other's hat
+  finish(st, w, reason) { st.ph = 'fin'; st.T = 0; st.winner = w; st.reason = reason; st.shot = false; const A = st.pl[w]; A.aim = 0; A.out = true; A.cool = 0; A.stun = 0; A.hop = 0; A.duck = 0; this.mood(A, 'fierce', 1); this.mood(st.pl[1 - w], 'scared', 1.5); },
+  fin(st, dt) {
+    if (st.ph === 'fin') { const w = st.winner, A = st.pl[w], B = st.pl[1 - w]; A.face = w ? -1 : 1; B.face = -A.face; A.aim = 0.04; A.duck = approach(A.duck, 0, dt * 8); B.duck = approach(B.duck, 0, dt * 8); B.y = approach(B.y, 0, dt * 400); A.y = approach(A.y, 0, dt * 400); if (st.T > 0.75 && !st.shot) { st.shot = true; const m = this.fire(st, A); st.corks.push({ k: w, x: m.x, y: m.y, vx: A.face * QD.corkV, vy: 0, t: 0, main: true }); } const c = st.corks.find(q => q.main); if (c) { if (!G.manual) G.slow = 0.35; c.x += c.vx * dt; if ((c.x - B.x) * A.face >= -8) { st.corks.splice(st.corks.indexOf(c), 1); G.slow = 1; this.hatOff(st, 1 - w, A.face); B.stun = 0.8; this.over(st, w); } } return; }
+    if (st.ph === 'over' && st.T > 1.1) matchRoundEnd(st.winner, st.reason);
+  },
+
+  /* ----- Three Hats ----- */
+  hats(st, dt, press) {
+    const D = QD, V = Math.min(D.flyMax, D.fly + st.rt * D.flyUp); if (st.rt < 0.75) return; if (!st.drawN) { st.drawN = 1; st.banner = 0; st.flash = 0.8; Sfx.play('qdDraw'); Lumen.flash('#fff2c4', 0.4); }
+    for (const P of st.pl) {
+      const q = press[P.k], ok = P.stun <= 0; if (P.hop > 0) { P.hop -= dt; const u = 1 - Math.max(0, P.hop) / D.hop; P.y = Math.sin(u * Math.PI) * D.hopH; if (P.hop <= 0) { P.y = 0; P.hop = 0; FX.dust(P.x, D.GY, 0, 3); } } else if (q.jump && ok) { P.hop = D.hop; P.duck = 0; Sfx.play('jump', P.k); }
+      P.duck = approach(P.duck, ok && q.inp.down && P.hop <= 0 ? 1 : 0, dt * 12); P.aim = 0; P.out = true;
+      if (q.act && ok && P.cool <= 0) { P.cool = D.reload; const low = P.duck > 0.5, m = this.fire(st, P, { quiet: true }); st.corks.push({ k: P.k, x: m.x, y: D.GY - (low ? D.lo : D.hi), low, vx: P.face * V, vy: 0, t: 0, live: true, life: 9 }); }
+    }
+    st.next -= dt; if (st.rt > 11 && st.next < 0) { const s = this.rand() < 0.5 ? 1 : -1; st.weeds.push({ x: D.CX - s * 640, v: s * (230 + this.rand() * 60), hit: [0, 0], i: st.made++ }); st.next = 5 + this.rand() * 3; }
+    for (const w of st.weeds) { w.x += w.v * dt; for (const P of st.pl) if (!w.hit[P.k] && Math.abs(w.x - P.x) < 20) { w.hit[P.k] = 1; if (P.y > 16) continue; P.stun = 0.55; P.duck = 0; this.mood(P, 'dizzy', 0.6); FX.leaves(P.x, D.GY - 26, 14, ['#c8a058', '#a87c3c', '#e8c884']); FX.word('Oof!', P.x, D.GY - 130, '#ffffff', 24); Sfx.play('qdBonk', P.k); } } st.weeds = st.weeds.filter(w => Math.abs(w.x - D.CX) < 700);
+    const live = st.corks.filter(c => c.live); for (const c of live) {
+      if (!c.live) continue; const x0 = c.x; c.x += c.vx * dt; const lane = c.low ? 'lo' : 'hi';
+      if ((x0 - D.CX) * (c.x - D.CX) <= 0 && st.mid[lane] > 0) { st.mid[lane]--; st.mid.shake = 1; this.dead(c); Sfx.play('qdCrate'); FX.shards(D.CX, c.y, 14, ['#c88a50', '#8a5a35', '#e8c08a'], 300); FX.dust(D.CX, D.GY, 0, 6); fxShake(0.1); if (!st.mid[lane]) FX.word('CRASH!', D.CX, c.y - 50, C.gold, 28); continue; }
+      const o = live.find(q => q !== c && q.live && q.k !== c.k && q.low === c.low && (c.vx > 0 ? c.x >= q.x && x0 <= q.x + 20 : c.x <= q.x && x0 >= q.x - 20)); if (o) { FX.hit(c.x, c.y, { k: 0.6, col: '#ffe08a' }); FX.word('Clash!', c.x, c.y - 40, C.gold, 26); Sfx.play('qdClash'); this.dead(c); this.dead(o); continue; }
+      if (c.low && st.weeds.some(w => Math.abs(w.x - c.x) < 16)) { this.dead(c); FX.leaves(c.x, c.y, 8, ['#c8a058', '#e8c884']); continue; }
+      const B = st.pl[1 - c.k]; if ((c.x - B.x) * c.vx >= 0 && (x0 - B.x) * c.vx < 0 && B.inv <= 0) {
+        if (c.low ? B.y > 14 : B.duck > 0.5) { FX.word(c.low ? 'Hop!' : 'Whew!', B.x, D.GY - 150, '#ffffff', 20); this.mood(B, 'happy', 0.4); continue; }
+        this.dead(c); this.hatOff(st, B.k, Math.sign(c.vx)); st.stat.hats[c.k]++; st.stat.hits[c.k]++; B.stun = 0.5; B.inv = 1.2; B.hop = 0; B.y = 0; this.mood(B, 'wow', 0.8); this.mood(st.pl[c.k], 'happy', 0.8); FX.word(B.hats ? B.hats === 1 ? 'Last hat!' : 'Hat off!' : 'No hats!', B.x, D.GY - 190, C.gold, 30);
+        if (B.hats <= 0) { this.over(st, c.k, `With ${st.pl[c.k].hats} hat${st.pl[c.k].hats === 1 ? '' : 's'} to spare!`); return; }
       }
+      if (Math.abs(c.x - D.CX) > 640) c.t = 99;
     }
+    const [a, b] = st.pl; if (st.rt > 45 && a.hats !== b.hats) { this.over(st, a.hats > b.hats ? 0 : 1, 'More hats!'); } else if (st.rt > 75) matchRoundEnd(-1, 'Too good for each other!');
   },
-  idle(dt) {
-    const st = G.mst, m = G.match; if (!st.pl) return;
-    for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; }
-    if (m && (m.phase === 'end' || m.phase === 'over')) { qdTick(dt, false); return; }
-    st.t += dt;
-    qdVisTick(st, dt);
-    qdCamera(st, dt, false);
-    qdMirror(st);
-    if (m && m.phase === 'count' && !st.goldSaid) { st.goldSaid = true; if (st.pl.some(P => P.gold)) Sfx.play('quickdrawGold'); }
-  },
-  tiebreak() {
-    const b = G.mst.stat.best;
-    if (isFinite(b[0]) || isFinite(b[1])) {
-      if (Math.abs(b[0] - b[1]) > 0.0005) return { winner: b[0] < b[1] ? 0 : 1, reason: 'Fastest draw this match!' };
+  dead(c) { c.live = false; c.loose = true; c.vx *= -0.18; c.vy = -220; c.t = 0; c.life = 1; },
+
+  /* ----- Bandit Alley ----- */
+  bandits(st, dt, press) {
+    const D = QD, R = (a, b) => a + (b - a) * this.rand(); st.next -= dt; const up = st.cuts.filter(c => !c.gone);
+    if (st.next <= 0 && up.length < 5) {
+      const free = QD_SLOTS.map((_, i) => i).filter(i => i !== st.lastSlot && !st.cuts.some(c => c.slot === i)), slot = free[Math.floor(R(0, free.length - 0.001))], n = st.made++, u = this.rand(), kind = n < 2 ? 'bandit' : n % 6 === 5 ? 'gold' : u < 0.3 ? ['granny', 'sheriff', 'cow'][Math.floor(R(0, 2.99))] : 'bandit';
+      st.cuts.push({ id: n, slot, kind, t: 0, life: kind === 'gold' ? 1.25 : R(1.8, 2.5) - Math.min(0.5, st.rt * 0.018), gone: 0 }); st.lastSlot = slot; st.next = Math.max(0.42, R(0.7, 1.05) - st.rt * 0.012); Sfx.play('qdUp');
     }
-    return -1;
+    for (const c of st.cuts) { c.t += dt; if (c.gone) c.gone += dt; else if (c.t > c.life) { c.gone = 0.01; c.away = true; } } st.cuts = st.cuts.filter(c => c.gone < (c.away ? 0.2 : 0.7));
+    const act = []; for (const P of st.pl) {
+      const q = press[P.k].inp, ok = P.stun <= 0, wx = ok ? (q.right ? 1 : 0) - (q.left ? 1 : 0) : 0, wy = ok ? (q.down ? 1 : 0) - (q.up || q.jump ? 1 : 0) : 0, n = wx && wy ? 0.75 : 1; P.cvx = approach(P.cvx, wx * D.aimV * n, D.aimA * dt * (wx ? 1 : 1.6)); P.cvy = approach(P.cvy, wy * D.aimV * n * 0.86, D.aimA * dt * (wy ? 1 : 1.6)); P.cx = clamp(P.cx + P.cvx * dt, D.CX - 392, D.CX + 392); P.cy = clamp(P.cy + P.cvy * dt, D.GY - 424, D.GY - 26);
+      P.face = P.cx > P.x ? 1 : -1; const dx = Math.abs(P.cx - P.x), dy = D.GY - 34 - P.cy; P.aim = clamp(Math.atan2(dy, Math.max(30, dx)), -0.3, 1.35); P.out = true; if (press[P.k].act && ok && P.cool <= 0) act.push(P.k);
+    }
+    if (act.length === 2 && this.rand() < 0.5) act.reverse();
+    for (const k of act) {
+      const P = st.pl[k], m = this.fire(st, P, { quiet: true }); P.cool = D.shot; st.corks.push({ k, x: m.x, y: m.y, x1: P.cx, y1: P.cy, line: true, t: 0, life: 0.14 });
+      let c = null, bd = 1e9; for (const q of st.cuts) { if (q.gone || q.t < 0.1) continue; const [x, y] = this.slotAt(q.slot), dx = Math.abs(P.cx - x), dy = Math.abs(P.cy - (y - 44)); if (dx < 38 && dy < 54 && dx + dy < bd) { bd = dx + dy; c = q; } }
+      if (!c) { FX.sparks(P.cx, P.cy, 5, '#ffe0a8', null, 0, 170); FX.smoke(P.cx, P.cy, 1, 'rgba(230,200,160,0.7)', 6); Sfx.play('qdMiss'); continue; } c.gone = 0.01; c.by = k; c.dir = P.face; const [x, y] = this.slotAt(c.slot);
+      if (QD_FRIENDS[c.kind]) { P.pts = Math.max(0, P.pts - 1); P.stun = 0.8; st.stat.fouls[k]++; this.mood(P, 'sad', 1); Sfx.play('qdSorry'); FX.word(QD_FRIENDS[c.kind], x, y - 110, '#ffb0c0', 28); }
+      else { const v = c.kind === 'gold' ? 2 : 1; P.pts += v; st.stat.hits[k]++; Sfx.play('qdBoard'); FX.hit(P.cx, P.cy, { k: 0.4 * v, col: PCOL[k] }); FX.shards(x, y - 40, 8 * v, v > 1 ? ['#ffd447', '#fff2b0'] : ['#e8d0a0', '#c8503f', '#a87c4c'], 240); FX.word('+' + v, x, y - 104, PCOL[k], 28 + v * 6); this.mood(P, 'happy', 0.6); }
+    }
+    const [a, b] = st.pl, w = a.pts >= D.bandits || b.pts >= D.bandits ? (a.pts > b.pts ? 0 : 1) : st.rt > 36 && a.pts !== b.pts ? (a.pts > b.pts ? 0 : 1) : -1; if (w >= 0) { st.cuts.forEach(c => { if (!c.gone) { c.gone = 0.01; c.away = true; } }); this.finish(st, w, `${st.pl[w].pts} bandits to ${st.pl[1 - w].pts}!`); } else if (st.rt > 60) matchRoundEnd(-1, 'The bandits got away!');
   },
-  timeUp() { return -1; },
-  draw() { qdDrawWorld(); },
-  drawTop() { qdDrawTop(); },
-  hud() { qdHud(); },
+  slotAt(i) { const s = QD_SLOTS[i]; return [QD.CX + s[0], QD.GY + s[1]]; },
+
+  tiebreak() { const b = G.mst.stat.best; return Math.abs(b[0] - b[1]) > 1e-4 && (isFinite(b[0]) || isFinite(b[1])) ? { winner: b[0] < b[1] ? 0 : 1, reason: 'The fastest draw so far wins it!' } : -1; },
   stats() {
-    const st = G.mst, s = st.stat, ms = v => (isFinite(v) ? String(Math.round(v * 1000)) : '–');
-    const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : Infinity);
-    const out = [
-      { label: 'Best draw (ms)', values: s.best.map(ms) },
-      { label: 'Average draw (ms)', values: s.react.map(a => ms(avg(a))) },
-      { label: 'Fouls', values: s.fouls.slice() },
-      { label: 'Bandits hit', values: s.bandits.slice() },
-    ];
-    const b = s.best, w = !isFinite(b[0]) && !isFinite(b[1]) ? -1 : Math.round(b[0] * 1000) === Math.round(b[1] * 1000) ? 2 : b[0] < b[1] ? 0 : 1;
-    if (w === 2) out.push('Fastest draw of the match: Pip and Bo, both ' + qdMs(b[0]) + '!');
-    else if (w >= 0) out.push('Fastest draw of the match: ' + NAMES[w] + ', ' + qdMs(b[w]) + '!');
-    if (st.newRecord) out.push('New Gulch record: ' + st.newRecord.ms + ' ms by ' + NAMES[st.newRecord.k] + '!');
-    else if (st.record) out.push('Gulch record: ' + st.record.ms + ' ms.');
-    return out;
+    const st = G.mst, s = st.stat, ms = v => (isFinite(v) ? String(Math.round(v * 1000)) : '–'), avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : Infinity), b = s.best;
+    const out = [{ label: 'Best draw (ms)', values: b.map(ms) }, { label: 'Average draw (ms)', values: s.react.map(a => ms(avg(a))) }, { label: 'Hits', values: s.hits.slice() }, { label: 'Too early, or at friends', values: s.fouls.slice() }];
+    if (isFinite(b[0]) || isFinite(b[1])) out.push(Math.round(b[0] * 1000) === Math.round(b[1] * 1000) ? 'Fastest draw of the match: both, ' + qdMs(b[0]) + '!' : 'Fastest draw of the match: ' + NAMES[b[0] < b[1] ? 0 : 1] + ', ' + qdMs(Math.min(b[0], b[1])) + '!');
+    if (st.newRecord) out.push('New Gulch record: ' + st.newRecord.ms + ' ms by ' + NAMES[st.newRecord.k] + '!'); else if (st.record) out.push('Gulch record: ' + st.record.ms + ' ms.'); return out;
   },
-  // test access for the bot harness and the computer brain (read-only)
-  test: { QD, QD_TWISTS, stance: qdStance, toScreen: qdToScreen },
+  camera(st, dt, snap) {
+    const D = QD, k = st.def.kind, ph = st.ph, main = st.corks.find(c => c.main); let x = D.CX, y = D.GY - 138, z = 1.28, r = 2.6;
+    if (ph === 'set') { const m = G.match, u = m && m.phase === 'count' ? 0.3 + m.t / (MATCH.beat * 3) * 0.7 : m && m.phase === 'ready' ? m.t / MATCH.ready * 0.3 : 0, e = qdEase(u); z = 0.66 + (k === 'duel' ? 0.94 : 0.5) * e; y = D.GY - 180 + 70 * e; if (k === 'toss' || k === 'bandits') y -= 60 * e; x += Math.sin(st.t * 0.5) * 30 * (1 - e); r = 5; }
+    else if (ph === 'pace') { z = 1.34; } else if (ph === 'wait') { z = 1.24 + Math.min(0.2, st.T * 0.032); if (st.def.k === 'midnight') { z = 1.04 + Math.min(0.14, st.T * 0.014); y = D.GY - 170; } if (st.def.k === 'train') { z = 1.18; x += 40; } }
+    else if (ph === 'draw') { z = 1.4; r = 6; } else if (main) { x = clamp(main.x, D.CX - 230, D.CX + 230); y = D.GY - 80; z = 1.95; r = 13; } else if (ph === 'clash') { z = 1.8; y = D.GY - 90; r = 9; }
+    else if ((ph === 'hit' || ph === 'foul') && st.T < 0.75) { x = st.pl[1 - st.first].x; y = D.GY - 104; z = 1.8; r = 10; } else if (ph === 'over') { x = st.pl[st.winner].x + (st.winner ? -90 : 90); y = D.GY - 96; z = 1.62; r = 4; }
+    else if (k === 'toss') { z = 1.2; y = D.GY - 172; } else if (k === 'bandits') { z = 1.01; y = D.GY - 226; } else if (k === 'hats') { z = 1.2; y = D.GY - 140; }
+    if (snap) { Cam.cx = x; Cam.cy = y; Cam._z = z; } else { Cam.cx += (x - Cam.cx) * Math.min(1, dt * r); Cam.cy += (y - Cam.cy) * Math.min(1, dt * r); Cam._z += (z - Cam._z) * Math.min(1, dt * r); }
+    Cam.box = { x: 0, y: 0, w: D.W, h: D.H }; Cam.place();
+  },
 };
-
-/* ---------- drawing: the street ---------- */
-const QD_COL = {
-  sky: ['#f7a85a', '#ffcf7e', '#fff0c9'], mesaFar: '#e3936a', mesaFarTop: '#eba57c', mesa: '#c3653f', mesaDk: '#9c4a2e', mesaTop: '#d9824f',
-  wood: '#b77a45', woodDk: '#7a4a24', woodLt: '#d39a5e', board: '#c48a52', boardDk: '#8a5a30', street: '#e6c486', streetDk: '#cfa766', streetLt: '#f2d9a3',
-  saloon: '#c9744a', saloonDk: '#8f4a2a', store: '#8fae9a', storeDk: '#5e7c69', hats: '#d9a85a', hatsDk: '#9a7030', glass: '#3b3552', cactus: '#5fa556', cactusDk: '#3e7c3c',
-};
-function qdSky() {
-  const g = ctx.createLinearGradient(0, 0, 0, 300);
-  g.addColorStop(0, QD_COL.sky[0]); g.addColorStop(0.5, QD_COL.sky[1]); g.addColorStop(1, QD_COL.sky[2]);
-  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, 360);
-  // the noon sun, high and bright
-  ctx.fillStyle = 'rgba(255,244,196,0.35)'; circle(706, 64, 62); ctx.fill();
-  ctx.fillStyle = 'rgba(255,246,206,0.6)'; circle(706, 64, 44); ctx.fill();
-  const t = G.clock;
-  ctx.save(); ctx.translate(706, 64); ctx.rotate(t * 0.05); ctx.fillStyle = 'rgba(255,246,206,0.25)';
-  ctx.beginPath(); for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.moveTo(-5, 36); ctx.lineTo(0, 74 + (i % 2) * 12); ctx.lineTo(5, 36); ctx.closePath(); } ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#fff7d6'; circle(706, 64, 30); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(700, 58, 16); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,214,140,0.7)'; ctx.lineWidth = 2; circle(706, 64, 30); ctx.stroke();
-  // lazy clouds: a warm shaded underside, the puffs, a bright top
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 271 + t * (5 + i * 2)) % (W + 240)) - 120, y = 40 + ((i * 53) % 70);
-    ctx.fillStyle = 'rgba(220,150,110,0.25)'; ctx.beginPath(); ctx.arc(x + 2, y + 3, 14, 0, Math.PI * 2); ctx.arc(x + 18, y - 3, 17, 0, Math.PI * 2); ctx.arc(x + 36, y + 3, 13, 0, Math.PI * 2); ctx.rect(x + 2, y + 3, 34, 12); ctx.fill();
-    ctx.fillStyle = 'rgba(255,250,236,0.85)';
-    ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.arc(x + 16, y - 6, 17, 0, Math.PI * 2); ctx.arc(x + 34, y, 13, 0, Math.PI * 2); ctx.rect(x, y, 34, 12); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; circle(x + 12, y - 12, 7); ctx.fill(); circle(x - 3, y - 4, 5); ctx.fill();
-  }
-}
-function qdMesa(x0, x1, top, base, col, topCol) {
-  // a flat-topped mesa with sloped sides and a lighter rim
-  const w = x1 - x0;
-  ctx.fillStyle = col; ctx.beginPath();
-  ctx.moveTo(x0 - w * 0.16, base); ctx.lineTo(x0, top + 8); ctx.lineTo(x0 + w * 0.06, top); ctx.lineTo(x1 - w * 0.05, top); ctx.lineTo(x1, top + 10); ctx.lineTo(x1 + w * 0.18, base); ctx.closePath(); ctx.fill();
-  // a shaded right cliff, gullies, then the sunlit rim and a soft outline
-  ctx.fillStyle = 'rgba(110,40,25,0.18)'; ctx.beginPath(); ctx.moveTo(x1 - w * 0.12, top); ctx.lineTo(x1 - w * 0.05, top); ctx.lineTo(x1, top + 10); ctx.lineTo(x1 + w * 0.18, base); ctx.lineTo(x1 + w * 0.02, base); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(110,40,25,0.16)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let g = 1; g < 5; g++) { const gx = x0 + w * g / 5; ctx.moveTo(gx, top + 6); ctx.lineTo(gx + 3, top + (base - top) * 0.6); } ctx.stroke();
-  ctx.fillStyle = topCol; ctx.fillRect(x0 + w * 0.06, top, w * 0.89, 5);
-  ctx.fillStyle = 'rgba(255,240,210,0.45)'; ctx.fillRect(x0 + w * 0.06, top, w * 0.89, 1.5);
-  ctx.strokeStyle = 'rgba(110,40,25,0.22)'; ctx.lineWidth = 1.5; ctx.beginPath();
-  ctx.moveTo(x0 - w * 0.16, base); ctx.lineTo(x0, top + 8); ctx.lineTo(x0 + w * 0.06, top); ctx.lineTo(x1 - w * 0.05, top); ctx.lineTo(x1, top + 10); ctx.lineTo(x1 + w * 0.18, base); ctx.stroke();
-  // rock stripes
-  ctx.strokeStyle = 'rgba(120,50,30,0.25)'; ctx.lineWidth = 2;
-  ctx.beginPath(); for (let k = 1; k <= 3; k++) { const y = top + (base - top) * k / 4.5; ctx.moveTo(x0 - w * 0.03 * k, y); ctx.lineTo(x1 + w * 0.04 * k, y); } ctx.stroke();
-}
-function qdCactus(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = QD_COL.cactus; ctx.strokeStyle = QD_COL.cactusDk; ctx.lineWidth = 2;
-  rr(-6, -46, 12, 46, 6); ctx.fill(); ctx.stroke();
-  rr(-18, -32, 8, 18, 4); ctx.fill(); ctx.stroke(); rr(-18, -18, 14, 7, 3.5); ctx.fill();
-  rr(10, -38, 8, 20, 4); ctx.fill(); ctx.stroke(); rr(4, -24, 14, 7, 3.5); ctx.fill();
-  ctx.fillStyle = '#ff9ec4'; circle(0, -47, 3.5); ctx.fill(); // a little flower
-  ctx.restore();
-}
-function qdBoards(x, y, w, h, col, dk, vertical) {
-  // (cached) grained boards with knots and nail pairs, weather streaks, darker at the foot, outlined in the wall's dark
-  dkPicHi('qdB|' + [x, y, w, h, col, vertical ? 1 : 0].join(','), w + 2, h + 2, 1, 1, c => {
-    c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    dkBoards(c, 0, 0, w, h, col, (x * 7 + y * 3) | 0, { vert: !!vertical, bw: vertical ? 14 : 10, r: 0, outline: dk, lw: 1.2 });
-    for (let i = 0; i < w / 40; i++) { const hh = hash(i, (x * 3 + y) | 0); c.fillStyle = 'rgba(60,30,10,0.12)'; c.fillRect(hh % w, 0, 2 + hh % 4, h * (0.3 + (hh >>> 8) % 50 / 100)); }
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,210,0.08)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,30,10,0.22)');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.restore();
-  }, x, y);
-}
-// a shop door (cached): a frame, planks with two inset panels, a brass knob and kick plate
-function qdDoor(x, y, col, knob) {
-  dkPicHi('qdDoor|' + col, 60, 118, 1, 1, c => {
-    c.fillStyle = QD_COL.woodDk; c.fillRect(0, 0, 58, 116);
-    c.fillStyle = 'rgba(255,230,190,0.25)'; c.fillRect(0, 0, 58, 1.5);
-    c.save(); c.beginPath(); c.rect(5, 5, 48, 111); c.clip();
-    dkBoards(c, 5, 5, 48, 111, col, 7, { vert: true, bw: 12, r: 0, outline: dkS(col, 0.4), lw: 0.8 });
-    c.restore();
-    for (const [py, ph] of [[14, 38], [62, 40]]) { c.strokeStyle = 'rgba(40,20,5,0.4)'; c.lineWidth = 1.5; c.strokeRect(11, py, 36, ph); c.strokeStyle = 'rgba(255,230,190,0.3)'; c.lineWidth = 1; c.strokeRect(12.5, py + 1.5, 36, ph); }
-    c.fillStyle = '#b8902a'; c.fillRect(7, 104, 44, 6); c.fillStyle = '#f2d68a'; c.fillRect(7, 104, 44, 1.2);
-    const kx = knob ? 44 : 14; c.fillStyle = '#ffd36b'; c.beginPath(); c.arc(kx, 62, 3, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff4c0'; c.beginPath(); c.arc(kx - 1, 61, 1.1, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#8a6a1a'; c.lineWidth = 0.8; c.beginPath(); c.arc(kx, 62, 3, 0, Math.PI * 2); c.stroke();
-  }, x, y);
-}
-// a porch roof beam on turned posts with capitals, bases and corner brackets (cached per side)
-function qdPorch(x0, posts, porchY) {
-  dkPicHi('qdPorch|' + x0, 316, porchY - 240, -x0 + 2, -240, c => {
-    dkPlank(c, x0, 244, 312, 8, QD_COL.woodDk, x0 + 1, { r: 1, lit: 0.3, nails: true, lw: 0.8 });
-    c.fillStyle = 'rgba(255,230,190,0.35)'; c.fillRect(x0, 251, 312, 1);
-    for (const px of posts) {
-      dkPlank(c, px, 252, 8, porchY - 252, QD_COL.wood, px, { vert: true, r: 0.5, lw: 0.8 });
-      dkPlank(c, px - 2, 252, 12, 5, QD_COL.woodDk, px + 1, { r: 1, lw: 0.6 }); dkPlank(c, px - 2, porchY - 6, 12, 6, QD_COL.woodDk, px + 2, { r: 1, lw: 0.6 });
-      c.fillStyle = 'rgba(40,20,5,0.3)'; c.fillRect(px + 1, 270, 6, 1.5); c.fillRect(px + 1, porchY - 22, 6, 1.5);
-      for (const s of [-1, 1]) { c.fillStyle = QD_COL.woodDk; c.beginPath(); c.moveTo(px + 4 + s * 4, 257); c.lineTo(px + 4 + s * 16, 257); c.quadraticCurveTo(px + 4 + s * 7, 259, px + 4 + s * 4, 270); c.closePath(); c.fill(); }
-    }
-  }, 0, 0);
-}
-function qdSign(str, x, y, w, h, bg, fg, fs) {
-  ctx.fillStyle = 'rgba(60,30,10,0.35)'; rr(x - w / 2 + 3, y - h / 2 + 3, w, h, 4); ctx.fill();
-  ctx.fillStyle = bg; rr(x - w / 2, y - h / 2, w, h, 4); ctx.fill();
-  ctx.strokeStyle = QD_COL.woodDk; ctx.lineWidth = 2.5; rr(x - w / 2, y - h / 2, w, h, 4); ctx.stroke();
-  text(str, x, y + 1, fs, fg, 'center');
-}
-function qdWindow(x, y, w, h) {
-  ctx.fillStyle = QD_COL.woodDk; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
-  ctx.fillStyle = QD_COL.glass; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,240,200,0.25)'; ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * 0.4, y); ctx.lineTo(x + w * 0.6, y); ctx.lineTo(x + w * 0.2, y + h); ctx.fill();
-  ctx.strokeStyle = QD_COL.woodDk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
-}
-function qdDrawBuildings(st) {
-  const v = st.vis, porchY = 372;
-  // ---- General Store (left)
-  qdBoards(-10, 196, 312, porchY - 196, QD_COL.store, QD_COL.storeDk, true);
-  ctx.fillStyle = QD_COL.store; ctx.fillRect(-10, 170, 300, 30); // the false front
-  ctx.fillStyle = QD_COL.storeDk; ctx.fillRect(-10, 166, 304, 6);
-  qdSign('GENERAL STORE', 142, 214, 220, 30, '#f3e2b8', '#7a3a26', 19);
-  qdWindow(28, 262, 60, 54); qdWindow(196, 262, 60, 54);
-  qdDoor(112, 256, '#a86a3a', 1);
-  // the porch roof and posts
-  qdPorch(-10, [6, 100, 182, 284], porchY);
-  // ---- Root Beer Saloon (middle) with the balcony
-  qdBoards(318, 150, 324, porchY - 150, QD_COL.saloon, QD_COL.saloonDk, true);
-  ctx.fillStyle = QD_COL.saloon; ctx.beginPath(); ctx.moveTo(318, 150); ctx.lineTo(318, 128); ctx.lineTo(400, 128); ctx.lineTo(420, 108); ctx.lineTo(540, 108); ctx.lineTo(560, 128); ctx.lineTo(642, 128); ctx.lineTo(642, 150); ctx.fill();
-  ctx.fillStyle = QD_COL.saloonDk; ctx.fillRect(316, 146, 328, 5);
-  qdSign('ROOT BEER SALOON', 480, 132, 236, 32, '#ffe9b8', '#8f2f1a', 21);
-  // the root beer mug on the sign
-  ctx.fillStyle = '#7a3a1a'; rr(588, 120, 16, 20, 3); ctx.fill(); ctx.fillStyle = '#fff6e0'; rr(586, 116, 20, 7, 3.5); ctx.fill();
-  qdWindow(344, 168, 44, 40); qdWindow(572, 168, 44, 40);
-  // the balcony (Mayor Mosey stands on it)
-  // (cached) the balcony: a planked floor with a lit edge and brackets, turned balusters, a capped hand rail, the bell frame
-  dkPicHi('qdBalcony', 316, 112, -322, -(QD.bellY - 34), c => {
-    const R0 = QD.refY;
-    for (const bx of [QD.bellX - 22, QD.bellX + 17]) dkPlank(c, bx, QD.bellY - 30, 5, R0 - QD.bellY + 30, QD_COL.woodDk, bx, { vert: true, r: 0.5, lit: 0.25, lw: 0.7 });
-    dkPlank(c, QD.bellX - 24, QD.bellY - 32, 48, 6, QD_COL.woodDk, 3, { r: 1.5, lit: 0.3, nails: true, lw: 0.8 });
-    for (let x = 340; x <= 620; x += 16) {
-      c.fillStyle = QD_COL.woodDk; c.fillRect(x - 1.5, R0 - 26, 3, 26);
-      c.fillStyle = QD_COL.wood; c.beginPath(); c.ellipse(x, R0 - 13, 2.6, 4, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,230,190,0.45)'; c.fillRect(x - 1.5, R0 - 25, 0.9, 24);
-    }
-    dkPlank(c, 328, R0 - 29, 304, 5, QD_COL.wood, 4, { r: 2, lit: 0.35, outline: QD_COL.woodDk, lw: 1 });
-    dkPlank(c, 330, R0, 300, 10, QD_COL.woodDk, 5, { r: 1, lit: 0.25, nails: true, lw: 1 });
-    for (const bx of [350, 480, 610]) { c.fillStyle = QD_COL.woodDk; c.beginPath(); c.moveTo(bx - 6, R0 + 10); c.lineTo(bx + 6, R0 + 10); c.lineTo(bx, R0 + 22); c.closePath(); c.fill(); }
-  }, 0, 0);
-  // downstairs: windows and the swinging doors
-  qdWindow(344, 296, 52, 44); qdWindow(564, 296, 52, 44);
-  ctx.fillStyle = '#3a2232'; ctx.fillRect(446, 286, 68, porchY - 286);
-  const dk = v.doorsT >= 0 && v.doorsT < 1.2 ? Math.sin(v.doorsT * 26) * Math.exp(-v.doorsT * 3.5) : 0;
-  for (const side of [-1, 1]) {
-    ctx.save(); ctx.translate(480 + side * 33, 300);
-    ctx.scale(1 - Math.abs(dk) * 0.75, 1);
-    ctx.fillStyle = QD_COL.woodLt; ctx.strokeStyle = QD_COL.woodDk; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-side * 31, 4); ctx.lineTo(-side * 31, 50); ctx.lineTo(0, 50); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); for (let y = 12; y < 48; y += 8) { ctx.moveTo(-side * 4, y); ctx.lineTo(-side * 27, y); } ctx.stroke();
-    ctx.restore();
-  }
-  // ---- Hats & Boots (right)
-  qdBoards(658, 196, 312, porchY - 196, QD_COL.hats, QD_COL.hatsDk, true);
-  ctx.fillStyle = QD_COL.hats; ctx.fillRect(670, 178, 290, 22);
-  ctx.fillStyle = QD_COL.hatsDk; ctx.fillRect(668, 174, 300, 6);
-  qdSign('HATS & BOOTS', 812, 188, 200, 30, '#fff1cc', '#3f4a8a', 19);
-  // a big hat on the sign
-  ctx.fillStyle = '#7a4a24'; ctx.beginPath(); ctx.ellipse(724, 186, 14, 4, 0, 0, Math.PI * 2); ctx.fill(); rr(716, 172, 16, 14, 5); ctx.fill();
-  qdWindow(686, 262, 64, 54); qdWindow(872, 262, 64, 54);
-  // hats in the window
-  for (const [x, c] of [[700, '#d08a4a'], [722, '#5a6ab8'], [886, '#a0522d'], [910, '#e0b85a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x + 8, 300, 10, 3, 0, 0, Math.PI * 2); ctx.fill(); rr(x + 2, 290, 12, 10, 4); ctx.fill(); }
-  qdDoor(780, 256, '#8a5a30', 0);
-  qdPorch(658, [664, 756, 856, 952], porchY);
-  // the cowbell on the porch post
-  const cb = v.cowbellT >= 0 && v.cowbellT < 1.4 ? Math.sin(v.cowbellT * 18) * Math.exp(-v.cowbellT * 2.5) * 0.7 : 0;
-  ctx.save(); ctx.translate(QD.cowbellX, QD.cowbellY - 22); ctx.rotate(cb);
-  ctx.strokeStyle = QD_COL.woodDk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 4); ctx.stroke();
-  ctx.fillStyle = '#9a8a6a'; ctx.beginPath(); ctx.moveTo(-7, 4); ctx.lineTo(7, 4); ctx.lineTo(10, 22); ctx.lineTo(-10, 22); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#6a5a40'; circle(0, 23, 3); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = QD_COL.wood; ctx.fillRect(QD.cowbellX - 14, QD.cowbellY - 30, 18, 5);
-  // soft shade under the porch roofs
-  ctx.fillStyle = 'rgba(60,30,10,0.14)'; ctx.fillRect(-10, 252, 312, 14); ctx.fillRect(658, 252, 312, 14); ctx.fillRect(318, QD.refY + 10, 324, 10);
-  // the boardwalk in front of every shop
-  qdBoards(-10, porchY, W + 20, 18, QD_COL.board, QD_COL.boardDk, true);
-  dkPicHi('qdWalkEdge', W + 22, 10, 11, 0, c => {
-    c.fillStyle = 'rgba(255,240,210,0.45)'; c.fillRect(-10, 0, W + 20, 1.5);
-    dkPlank(c, -10, 18, W + 20, 6, QD_COL.boardDk, 9, { r: 0, lit: 0.2, lw: 0.8 });
-    for (let x = 4; x < W; x += 56) dkNail(c, x, 21, 1);
-  }, 0, porchY);
-}
-// the crow on the Hats & Boots sign (it caws in fakeouts and just blinks the rest of the time)
-function qdDrawCrow(st) {
-  const v = st.vis, caw = v.crowT >= 0 && v.crowT < 0.8, fl = caw ? Math.sin(v.crowT * 40) : 0;
-  ctx.save(); ctx.translate(QD.crowX, QD.crowY + 22);
-  ctx.fillStyle = '#2d2a3e';
-  ctx.beginPath(); ctx.ellipse(0, -10, 12, 9, -0.2, 0, Math.PI * 2); ctx.fill();
-  circle(-10, -20, 7); ctx.fill();
-  // wings
-  ctx.save(); ctx.translate(2, -14); ctx.rotate(caw ? -0.6 - fl * 0.5 : 0.1); ctx.beginPath(); ctx.ellipse(6, 0, 12, 5, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.beginPath(); ctx.moveTo(10, -10); ctx.lineTo(22, -6); ctx.lineTo(10, -4); ctx.fill(); // tail
-  // beak, open on a caw
-  ctx.fillStyle = '#f2b23a';
-  ctx.beginPath(); ctx.moveTo(-16, -22); ctx.lineTo(-24, caw ? -26 : -21); ctx.lineTo(-16, -19); ctx.fill();
-  if (caw) { ctx.beginPath(); ctx.moveTo(-16, -19); ctx.lineTo(-23, -15); ctx.lineTo(-16, -17); ctx.fill(); }
-  ctx.fillStyle = '#fff'; circle(-11, -22, 2.4); ctx.fill(); ctx.fillStyle = C.ink;
-  if (v.blink && !caw) ctx.fillRect(-13, -22.5, 4, 1.2); else { circle(-11.5, -22, 1.2); ctx.fill(); }
-  ctx.strokeStyle = '#f2b23a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(-3, 3); ctx.moveTo(3, -2); ctx.lineTo(3, 3); ctx.stroke();
-  ctx.restore();
-}
-// Mayor Mosey: a friendly old mayor with a big white mustache and a tall hat, on the saloon balcony
-function qdDrawMayor(st) {
-  const r = st.ref || { arm: 0, sneeze: -9 }, x = QD.refX, y = QD.refY;
-  const sn = r.sneeze >= 0 && r.sneeze < 0.9 ? r.sneeze : -1;
-  const lean = sn >= 0 ? Math.sin(sn * 9) * Math.exp(-sn * 3) * 0.15 : 0;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(lean);
-  // legs and boots
-  ctx.fillStyle = '#4a3a5a'; ctx.fillRect(-9, -22, 7, 20); ctx.fillRect(2, -22, 7, 20);
-  ctx.fillStyle = '#5a3418'; rr(-12, -4, 11, 5, 2); ctx.fill(); rr(1, -4, 11, 5, 2); ctx.fill();
-  // coat
-  ctx.fillStyle = '#5a4a8a'; rr(-15, -56, 30, 38, 8); ctx.fill();
-  ctx.fillStyle = '#f6efdf'; ctx.beginPath(); ctx.moveTo(-5, -56); ctx.lineTo(0, -40); ctx.lineTo(5, -56); ctx.fill();
-  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(-5, -54); ctx.lineTo(0, -50); ctx.lineTo(5, -54); ctx.lineTo(0, -48); ctx.fill();
-  // the mayor's gold sash
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-13, -54); ctx.lineTo(12, -22); ctx.stroke();
-  // arms: one waves the little flag up when he calls (arm), the other holds the bell rope
-  const up = r.arm;
-  ctx.strokeStyle = '#5a4a8a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-13, -50); ctx.lineTo(-24, -40 - up * 26); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(13, -50); ctx.lineTo(26, -44); ctx.stroke();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = '#f2c9a0'; circle(-24, -40 - up * 26, 4); ctx.fill(); circle(26, -44, 4); ctx.fill();
-  // his little red flag
-  ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-24, -40 - up * 26); ctx.lineTo(-24, -62 - up * 26); ctx.stroke();
-  ctx.fillStyle = '#e8483a'; ctx.beginPath(); ctx.moveTo(-24, -62 - up * 26); ctx.lineTo(-40, -57 - up * 26); ctx.lineTo(-24, -52 - up * 26); ctx.fill();
-  // head
-  ctx.fillStyle = '#f2c9a0'; circle(0, -70, 14); ctx.fill();
-  ctx.fillStyle = '#ff9a8a'; circle(1, -66, 3.5); ctx.fill(); // nose
-  ctx.fillStyle = '#ffffff'; // the big mustache and sideburns
-  ctx.beginPath(); ctx.ellipse(-7, -61, 9, 4, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(8, -61, 9, 4, -0.25, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(-15, -76, 4, 12); ctx.fillRect(11, -76, 4, 12);
-  const said = r.sayT < 0.5;
-  if (said) { ctx.fillStyle = '#7a2a2a'; ctx.beginPath(); ctx.ellipse(0.5, -56, 3.5, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = C.ink;
-  if (sn >= 0 && sn < 0.4) { ctx.fillRect(-7, -73, 5, 1.5); ctx.fillRect(3, -73, 5, 1.5); }
-  else { circle(-4.5, -72, 1.8); ctx.fill(); circle(5.5, -72, 1.8); ctx.fill(); }
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8, -77); ctx.lineTo(-2, -76); ctx.moveTo(3, -76); ctx.lineTo(9, -77); ctx.stroke();
-  // tall hat (it hops on a sneeze)
-  const hop = sn >= 0 && sn < 0.6 ? -Math.sin(sn / 0.6 * Math.PI) * 16 : 0;
-  ctx.fillStyle = '#2d2a3e'; ctx.fillRect(-16, -86 + hop, 32, 5); rr(-11, -110 + hop, 22, 26, 3); ctx.fill();
-  ctx.fillStyle = C.gold; ctx.fillRect(-11, -91 + hop, 22, 4);
-  ctx.restore();
-}
-// the big brass DRAW bell (it only rings for the real DRAW!)
-function qdDrawBell(st) {
-  const v = st.vis, k = v.bellT >= 0 && v.bellT < 1.6 ? v.bellT : -1;
-  const sw = k >= 0 ? Math.sin(k * 16) * Math.exp(-k * 2.2) * 0.6 : 0;
-  ctx.save(); ctx.translate(QD.bellX, QD.bellY - 25); ctx.rotate(sw);
-  ctx.fillStyle = '#b9850f'; ctx.fillRect(-2, 0, 4, 6);
-  ctx.fillStyle = C.gold; ctx.strokeStyle = '#b9850f'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-8, 6); ctx.quadraticCurveTo(-10, 22, -16, 30); ctx.lineTo(16, 30); ctx.quadraticCurveTo(10, 22, 8, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-5, 10, 3, 14);
-  ctx.fillStyle = '#b9850f'; circle(0, 32, 4); ctx.fill();
-  ctx.restore();
-  // the rope down to the Mayor's hand
-  ctx.strokeStyle = '#e9d29a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(QD.bellX - 6, QD.bellY + 6); ctx.quadraticCurveTo(QD.bellX - 12, QD.bellY + 22, QD.refX + 26, QD.refY - 44); ctx.stroke();
-  if (k >= 0 && k < 0.8) {
-    // ring waves
-    ctx.strokeStyle = 'rgba(255,197,61,' + (0.8 - k).toFixed(2) + ')'; ctx.lineWidth = 3;
-    for (const r of [26, 42]) { ctx.beginPath(); ctx.arc(QD.bellX, QD.bellY - 6, r + k * 50, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(QD.bellX, QD.bellY - 6, r + k * 50, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke(); }
-  }
-}
-function qdDrawStreet(st) {
-  // (cached) packed dirt: a shaded strip under the boardwalk, grains, ruts with lit and shaded banks, shaded stones,
-  // hoof prints, boot prints, a few dry tufts
-  dkPicHi('qdStreet', W + 40, 170, 20, -396, c => {
-    const g = c.createLinearGradient(0, 390, 0, 560);
-    g.addColorStop(0, QD_COL.streetDk); g.addColorStop(0.35, QD_COL.street); g.addColorStop(1, QD_COL.streetLt);
-    c.fillStyle = g; c.fillRect(-20, 396, W + 40, 170);
-    c.fillStyle = 'rgba(110,70,30,0.22)'; c.fillRect(-20, 396, W + 40, 6);
-    for (let i = 0; i < 1500; i++) { const hh = hash(i, 1919), x = -20 + hh % (W + 40), y = 398 + (hh >>> 11) % 166; c.fillStyle = hh % 3 ? 'rgba(160,110,60,0.28)' : 'rgba(255,248,225,0.5)'; c.fillRect(x, y, 1, 1); }
-    for (const y of [446, 452, 508, 514]) {
-      const path = dy => { c.beginPath(); c.moveTo(-20, y + dy); for (let x = 0; x <= W + 20; x += 20) c.lineTo(x, y + dy + Math.sin(x * 0.02 + y) * 1.5); };
-      c.strokeStyle = 'rgba(160,110,60,0.3)'; c.lineWidth = 3; path(0); c.stroke();
-      c.strokeStyle = 'rgba(120,80,40,0.25)'; c.lineWidth = 1; path(-1.6); c.stroke();
-      c.strokeStyle = 'rgba(255,245,215,0.5)'; c.lineWidth = 1; path(1.8); c.stroke();
-    }
-    for (let i = 0; i < 26; i++) { const x = (i * 137) % W, y = 404 + ((i * 59) % 130), r = 1.5 + (i % 3); dkPebble(c, x, y, r * 1.6, r, ['#c9a070', '#b89878', '#d8b88a', '#a89c90'][i % 4], i * 31); }
-    for (let i = 0; i < 9; i++) {
-      const x = 60 + i * 104, y = 488 + (i % 2) * 12;
-      c.fillStyle = 'rgba(150,100,55,0.3)'; c.beginPath(); c.arc(x, y, 4, Math.PI * 0.1, Math.PI * 1.9); c.fill();
-      c.fillStyle = 'rgba(255,245,215,0.45)'; c.beginPath(); c.arc(x, y + 0.8, 4.2, Math.PI * 0.25, Math.PI * 0.75); c.lineTo(x, y); c.fill();
-    }
-    for (let i = 0; i < 6; i++) { const x = 210 + i * 26, y = 470 + (i % 2) * 9; c.fillStyle = 'rgba(150,100,55,0.18)'; c.beginPath(); c.ellipse(x, y, 4.5, 2.2, 0.2, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(x + 6, y + 0.5, 2, 1.8, 0, 0, Math.PI * 2); c.fill(); }
-    for (const [x, y] of [[120, 412], [420, 538], [700, 416], [880, 470]]) {
-      c.strokeStyle = '#b89a50'; c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath();
-      for (let j = -2; j <= 2; j++) { c.moveTo(x + j, y); c.quadraticCurveTo(x + j * 2, y - 4, x + j * 3.5, y - 8 + Math.abs(j)); }
-      c.stroke(); c.lineCap = 'butt';
-    }
-  }, 0, 0);
-}
-function qdDrawProps(st) {
-  // the water trough (left, by the store) and a hitching post
-  // (cached) the trough: two grained side planks with iron corner straps, end boards, legs, a shadow, then live ripples
-  dkPicHi('qdTrough', 150, 52, -24, -378, c => {
-    c.fillStyle = 'rgba(120,70,30,0.25)'; c.beginPath(); c.ellipse(100, 427, 74, 5, 0, 0, Math.PI * 2); c.fill();
-    for (const lx of [40, 148]) dkPlank(c, lx, 404, 8, 22, QD_COL.woodDk, lx, { vert: true, r: 1, lw: 0.8 });
-    c.fillStyle = '#4a7a8a'; c.fillRect(34, 383, 128, 9);
-    c.fillStyle = '#6fc6e0'; c.fillRect(36, 384, 124, 7);
-    c.fillStyle = 'rgba(30,80,110,0.35)'; c.fillRect(36, 389, 124, 2);
-    dkPlank(c, 30, 382, 136, 14, QD_COL.wood, 21, { r: 3, lit: 0.0, outline: QD_COL.woodDk, lw: 1.5 });
-    c.fillStyle = '#6fc6e0'; c.fillRect(36, 384, 124, 7); c.fillStyle = 'rgba(30,80,110,0.3)'; c.fillRect(36, 389, 124, 2);
-    c.fillStyle = 'rgba(255,240,210,0.5)'; c.fillRect(31, 382, 134, 1.5);
-    dkPlank(c, 30, 396, 136, 14, dkS(QD_COL.wood, 0.06), 22, { r: 3, outline: QD_COL.woodDk, lw: 1.5 });
-    for (const sx of [30, 158]) { c.fillStyle = '#5a5560'; c.fillRect(sx, 382, 8, 28); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(sx, 382, 1.2, 28); dkRivet(c, sx + 4, 388, 1, '#9a94a4'); dkRivet(c, sx + 4, 404, 1, '#9a94a4'); }
-    c.strokeStyle = QD_COL.woodDk; c.lineWidth = 2; rrOn(c, 30, 382, 136, 28, 4); c.stroke();
-  }, 0, 0);
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(56 + Math.sin(G.clock * 2) * 6, 386, 18, 2); ctx.fillRect(110 + Math.sin(G.clock * 2 + 1) * 6, 386, 12, 2);
-  // barrels (right)
-  for (const [x, y] of [[858, 398], [892, 404]]) {
-    dkPicHi('qdBarrel|' + (x & 1), 44, 48, 20, 42, c => {
-      c.fillStyle = 'rgba(120,70,30,0.25)'; c.beginPath(); c.ellipse(3, 2, 19, 4, 0, 0, Math.PI * 2); c.fill();
-      dkBarrel(c, -15, -34, 30, 36, '#a0622e', 61 + (x & 1), { noShadow: true, noLid: true, hoop: '#5a5560', outline: '#5a3418', lw: 1.5 });
-      c.fillStyle = '#c47a3a'; c.beginPath(); c.ellipse(0, -34, 13.5, 4, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(90,50,20,0.5)'; c.lineWidth = 0.8; c.beginPath(); for (const dx of [-6, 0, 6]) { c.moveTo(dx, -37.5); c.lineTo(dx, -30.5); } c.stroke();
-      c.fillStyle = 'rgba(255,240,210,0.4)'; c.beginPath(); c.ellipse(-3, -35, 7, 1.6, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#5a3418'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -34, 14, 4, 0, 0, Math.PI * 2); c.stroke();
-    }, x, y);
-  }
-  // cactus pots and a desert cactus at the street ends
-  qdCactus(296, 386, 0.62); qdCactus(664, 386, 0.62);
-  qdCactus(20, 520, 1.05); qdCactus(938, 528, 1.1);
-  // the gold sign in the middle of the street: where they stand back to back
-  ctx.fillStyle = 'rgba(160,110,60,0.32)'; ctx.beginPath(); ctx.ellipse(QD.cx, QD.feetY + 2, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,248,224,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-  ctx.beginPath(); ctx.moveTo(QD.paceX[0], QD.feetY + 4); ctx.lineTo(QD.paceX[1], QD.feetY + 4); ctx.stroke(); ctx.setLineDash([]);
-  for (const x of QD.paceX) { ctx.fillStyle = 'rgba(255,248,224,0.6)'; ctx.fillRect(x - 10, QD.feetY + 2, 20, 4); }
-}
-function qdDrawTumbleweed(x, y, r, a) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.strokeStyle = '#b08848'; ctx.lineWidth = 2;
-  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.55, i * 0.45, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.strokeStyle = '#d4ad66'; ctx.lineWidth = 1.2;
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(0, 0, r * 0.7, r * 0.35, i * 0.7 + 0.3, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
-}
-// the fakeout tumbleweed: it rolls in along the boardwalk and bonks the cowbell at the fakeout moment
-function qdFakeTumbleweed(st) {
-  const f = st.fakes && st.fakes.find(q => q.kind === 'clonk' && st.rt > q.t - 1.0 && st.rt < q.t + 1.6);
-  if (!f) return;
-  const k = st.rt - f.t, bx = QD.cowbellX + 24;
-  let x, y;
-  if (k < 0) { x = bx + (-k) * 210; y = 364 - Math.abs(Math.sin(k * 7)) * 10; }
-  else { x = bx - k * 60; y = 364 - Math.max(0, Math.sin(Math.min(1, k * 2) * Math.PI)) * 46; }
-  qdDrawTumbleweed(x, y, 12, -st.rt * 7);
-}
-function qdDrawCutout(st, i) {
-  const c = st.cuts[i], x = QD.cutX[i], by = QD.cutY, v = st.vis;
-  // pop up after DRAW! (flat before), flop back after a hit
-  let up = st.target && st.drawSeen ? clamp(v.drawT / QD.popT, 0, 1) : 0;
-  if (!st.drawSeen) up = 0;
-  if (c.hitBy >= 0) up = clamp(1 - Math.max(0, c.hitT - 0.12) / 0.3, 0.12, 1);
-  ctx.fillStyle = 'rgba(150,100,55,0.3)'; ctx.beginPath(); ctx.ellipse(x, by, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
-  if (up <= 0) { ctx.fillStyle = QD_COL.wood; ctx.fillRect(x - 28, by - 4, 56, 5); return; }
-  ctx.save(); ctx.translate(x, by); ctx.scale(1, up);
-  // the stake, with the cutout's name on a little plank
-  ctx.fillStyle = QD_COL.woodDk; ctx.fillRect(-3, -24, 6, 24);
-  const nm = { bandit: 'BANDIT', granny: 'GRANNY', sheriff: 'SHERIFF', cow: 'DAISY' }[c.kind];
-  ctx.fillStyle = c.kind === 'bandit' ? '#3a3552' : '#f3e2b8'; rr(-27, -17, 54, 14, 3); ctx.fill();
-  text(nm, 0, -9.5, 10, c.kind === 'bandit' ? '#ffd36b' : '#7a4a24', 'center');
-  // cardboard with a darker edge
-  const w = QD.cutW, h = QD.cutH, wob = c.hitBy >= 0 ? Math.sin(c.hitT * 30) * Math.exp(-c.hitT * 5) * 0.2 : 0;
-  ctx.rotate(wob);
-  ctx.fillStyle = '#a07a4a'; rr(-w / 2 - 3, -h - 3, w + 6, h - 18, 10); ctx.fill();
-  ctx.fillStyle = '#e8cfa0'; rr(-w / 2, -h, w, h - 24, 8); ctx.fill();
-  const hy = -h + 32;
-  if (c.kind === 'bandit') {
-    // a silly bandit: a striped shirt, a black eye mask, a huge curly mustache and a little hat
-    ctx.fillStyle = '#e8e2d0'; rr(-20, hy + 16, 40, 34, 8); ctx.fill();
-    ctx.fillStyle = '#3a3552'; for (let k = 0; k < 4; k++) ctx.fillRect(-20, hy + 20 + k * 8, 40, 4);
-    ctx.fillStyle = '#f2c9a0'; circle(0, hy, 15); ctx.fill();
-    ctx.fillStyle = '#1c1a36'; rr(-15, hy - 7, 30, 9, 4); ctx.fill();
-    ctx.fillStyle = '#fff'; circle(-6, hy - 3, 2.6); ctx.fill(); circle(6, hy - 3, 2.6); ctx.fill();
-    ctx.fillStyle = '#5a3418'; ctx.beginPath(); ctx.ellipse(-6, hy + 7, 8, 3, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(6, hy + 7, 8, 3, -0.4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3a3552'; ctx.fillRect(-16, hy - 16, 32, 4); rr(-10, hy - 26, 20, 12, 4); ctx.fill();
-    ctx.fillStyle = '#c0392b'; ctx.fillRect(-20, hy + 14, 40, 5); // red bandana
-  } else if (c.kind === 'granny') {
-    ctx.fillStyle = '#c38ad8'; rr(-18, hy + 15, 36, 36, 9); ctx.fill();
-    ctx.fillStyle = '#f2c9a0'; circle(0, hy, 14); ctx.fill();
-    ctx.fillStyle = '#ece8f2'; circle(0, hy - 13, 9); ctx.fill(); circle(-12, hy - 4, 6); ctx.fill(); circle(12, hy - 4, 6); ctx.fill();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; circle(-5, hy, 4); ctx.stroke(); circle(5, hy, 4); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, hy + 6, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-    // the pie
-    ctx.fillStyle = '#d99a4e'; ctx.beginPath(); ctx.ellipse(0, hy + 32, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f2d08a'; ctx.beginPath(); ctx.ellipse(0, hy + 29, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c0392b'; circle(-5, hy + 29, 2); ctx.fill(); circle(5, hy + 28, 2); ctx.fill();
-  } else if (c.kind === 'sheriff') {
-    ctx.fillStyle = '#6a8ab8'; rr(-18, hy + 15, 36, 36, 9); ctx.fill();
-    ctx.fillStyle = C.gold; qdStar(8, hy + 26, 6);
-    ctx.fillStyle = '#f2c9a0'; circle(0, hy, 14); ctx.fill();
-    ctx.fillStyle = C.ink; circle(-5, hy - 1, 2); ctx.fill(); circle(5, hy - 1, 2); ctx.fill();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, hy + 5, 5, 0.2, Math.PI - 0.2); ctx.stroke();
-    ctx.fillStyle = '#e9d29a'; ctx.beginPath(); ctx.ellipse(0, hy - 12, 22, 5, 0, 0, Math.PI * 2); ctx.fill(); rr(-11, hy - 26, 22, 15, 6); ctx.fill();
-  } else {
-    // Daisy the cow
-    ctx.fillStyle = '#ffffff'; rr(-22, hy - 6, 44, 40, 14); ctx.fill();
-    ctx.fillStyle = '#3a3552'; circle(-10, hy + 4, 6); ctx.fill(); circle(11, hy + 18, 7); ctx.fill();
-    ctx.fillStyle = '#ffb3c8'; rr(-14, hy + 20, 28, 14, 7); ctx.fill();
-    ctx.fillStyle = C.ink; circle(-6, hy + 26, 1.6); ctx.fill(); circle(6, hy + 26, 1.6); ctx.fill();
-    circle(-9, hy + 6, 2); ctx.fill(); circle(9, hy + 6, 2); ctx.fill();
-    ctx.fillStyle = '#e9d29a'; ctx.beginPath(); ctx.moveTo(-18, hy - 4); ctx.lineTo(-26, hy - 14); ctx.lineTo(-14, hy - 8); ctx.fill(); ctx.beginPath(); ctx.moveTo(18, hy - 4); ctx.lineTo(26, hy - 14); ctx.lineTo(14, hy - 8); ctx.fill();
-    ctx.fillStyle = '#ffd36b'; circle(16, hy - 8, 3); ctx.fill(); // a flower
-  }
-  ctx.restore();
-}
-// a small 5-point star (named for this file: draws only with ctx)
-function qdStar(x, y, r) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr0 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr0, y + Math.sin(a) * rr0); }
-  ctx.closePath(); ctx.fill();
-}
-function qdDrawWorld() {
-  const st = G.mst; if (!st.cam || !st.vis) return;
-  ctx.save(); qdCamXform(st.cam);
-  qdSky();
-  // far mesas, then the near red ones
-  qdMesa(70, 250, 128, 330, QD_COL.mesaFar, QD_COL.mesaFarTop);
-  qdMesa(560, 700, 118, 330, QD_COL.mesaFar, QD_COL.mesaFarTop);
-  qdMesa(250, 340, 92, 330, QD_COL.mesa, QD_COL.mesaTop);
-  qdMesa(820, 960, 84, 330, QD_COL.mesa, QD_COL.mesaTop);
-  qdMesa(-60, 70, 100, 330, QD_COL.mesaDk, QD_COL.mesaTop);
-  qdDrawBuildings(st);
-  qdDrawMayor(st);
-  qdDrawBell(st);
-  qdDrawCrow(st);
-  qdDrawStreet(st);
-  qdDrawProps(st);
-  qdFakeTumbleweed(st);
-  for (const w of st.vis.tws) qdDrawTumbleweed(w.x, w.y - Math.abs(Math.sin(w.hop)) * 8, w.r, w.a);
-  if (st.cuts && st.target) for (let i = 0; i < 3; i++) qdDrawCutout(st, i);
-  else if (st.cuts) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(150,100,55,0.18)'; ctx.fillRect(QD.cutX[i] - 22, QD.cutY - 3, 44, 4); }
-  ctx.restore();
-}
-
-/* ---------- drawing: Pip and Bo ---------- */
-// Pip and Bo in their own look (as in render.js drawPlayer) with a little cowboy hat and a toy cork popgun.
-// o: x, y (feet), face (1 right / -1 left, may be between while turning), s, pose ('stand' 'walk' 'ready' 'aim' 'fire'
-// 'cheer' 'fzzt'), walk (0..1), mood, hat (true = on the head), gold
-function qdDrawHero(k, o) {
-  const col = PCOL[k], dk = PDARK[k], s = o.s || QD.s, face = o.face || 1, fs = Math.sign(face) || 1;
-  ctx.save(); ctx.translate(o.x, o.y);
-  ctx.fillStyle = 'rgba(120,80,40,0.28)'; ctx.beginPath(); ctx.ellipse(0, 0, 16 * s, 3.5 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.scale(s * Math.max(0.15, Math.abs(face)) * fs, s);
-  const bob = o.pose === 'walk' ? -Math.sin(o.walk * Math.PI) * 3 : o.pose === 'cheer' ? -Math.abs(Math.sin(G.clock * 9)) * 4 : 0;
-  ctx.translate(0, -13 + bob);
-  ctx.lineCap = 'round';
-  // feet (cowboy boots)
-  const st = o.pose === 'walk' ? Math.sin(o.walk * Math.PI * 2) * 4 : 0;
-  ctx.fillStyle = '#6a3a1a';
-  rr(-9 + st, 8, 9, 6, 2); ctx.fill(); rr(1 - st, 8, 9, 6, 2); ctx.fill();
-  // the holster on the hip (the gun sits in it until drawn)
-  const drawn = o.pose === 'aim' || o.pose === 'fire' || o.pose === 'fzzt' || (o.pose === 'cheer' && o.drawn);
-  ctx.fillStyle = '#7a4a24'; rr(6, 0, 7, 10, 2); ctx.fill();
-  if (!drawn) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 1.2; rr(7, -4, 5, 6, 1.5); ctx.fill(); ctx.stroke(); }
-  // ears (Bo)
-  if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2; for (const ex of [-8, 8]) { circle(ex, -12, 4.6); ctx.fill(); ctx.stroke(); } }
-  // body
-  ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2.4;
-  rr(-11, -13, 22, 26, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-8, -10, 8, 9, 4); ctx.fill();
-  // a little neckerchief
-  ctx.fillStyle = k ? '#ffd36b' : '#e8483a'; ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(8, 4); ctx.lineTo(0, 11); ctx.closePath(); ctx.fill();
-  // face
-  const ey = -3, mood = o.mood || 'happy';
-  if (mood === 'joy') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
-    for (const ex of [-4, 5]) { ctx.beginPath(); ctx.arc(ex, ey + 1, 2.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(90,30,40,0.85)'; ctx.beginPath(); ctx.arc(0.5, ey + 5, 3.8, 0, Math.PI); ctx.fill();
-  } else {
-    const squint = mood === 'focus';
-    for (const ex of [-4, 5]) {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3, squint ? 1.8 : 3.6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; circle(ex + 1, ey + 0.4, squint ? 1.3 : 1.6); ctx.fill();
-    }
-    if (squint) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-7, ey - 4); ctx.lineTo(-1, ey - 3); ctx.moveTo(2, ey - 3); ctx.lineTo(8, ey - 4); ctx.stroke(); }
-    if (mood === 'wow') { ctx.fillStyle = 'rgba(90,30,40,0.85)'; ctx.beginPath(); ctx.ellipse(0.5, ey + 6, 2.4, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-    else if (mood === 'oops') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, ey + 6); ctx.quadraticCurveTo(0.5, ey + 4, 3, ey + 7); ctx.stroke(); }
-    else if (mood === 'focus') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, ey + 6); ctx.lineTo(3, ey + 6); ctx.stroke(); }
-    else { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0.5, ey + 4, 2.8, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  }
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-7, ey + 5, 1.9); ctx.fill(); circle(9, ey + 5, 1.9); ctx.fill();
-  // the cowboy hat (unless it was popped off)
-  if (o.hat !== false) {
-    // Bo's ears peek out beside the hat's crown
-    if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2; for (const ex of [-11, 11]) { circle(ex, -21, 4.4); ctx.fill(); ctx.stroke(); } }
-    qdHat(k, 0, -13, 0);
-  }
-  else if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(1, -18); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5, -19, 5, 2.5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  // arms and the popgun
-  ctx.strokeStyle = dk; ctx.lineWidth = 3.5;
-  if (drawn) {
-    // the arm out front holding the popgun level
-    ctx.beginPath(); ctx.moveTo(8, -2); ctx.lineTo(17, -3); ctx.stroke();
-    qdGun(k, 17, -3, o);
-    ctx.strokeStyle = dk; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(-13, 6); ctx.stroke();
-  } else if (o.pose === 'ready') {
-    // the hand hovers over the holster, fingers wiggling
-    const wg = Math.sin(G.clock * 12 + k) * 1.2;
-    ctx.beginPath(); ctx.moveTo(8, -3); ctx.lineTo(13, 2 + wg); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-13, 5); ctx.stroke();
-  } else if (o.pose === 'cheer') {
-    const wv = Math.sin(G.clock * 14) * 3;
-    ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-14, -20 + wv); ctx.moveTo(8, -6); ctx.lineTo(14, -20 - wv); ctx.stroke();
-  } else {
-    const sw = o.pose === 'walk' ? Math.sin(o.walk * Math.PI * 2) * 4 : 0;
-    ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(-13 - sw, 6); ctx.moveTo(9, -4); ctx.lineTo(13 + sw, 6); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-  ctx.restore();
-}
-// a cowboy hat centred at (x, y) on the head top; Pip's is tan with an orange band and her sprout pokes out of it,
-// Bo's is brown with a blue band
-function qdHat(k, x, y, rot) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  const crown = k ? '#8a5a30' : '#d6a35e', brim = k ? '#6e4422' : '#b98545', band = PCOL[k];
-  ctx.fillStyle = brim; ctx.beginPath(); ctx.ellipse(0, 1, 17, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-17, 0); ctx.quadraticCurveTo(-19, -5, -20, -7); ctx.quadraticCurveTo(-15, -1, -12, 0); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(17, 0); ctx.quadraticCurveTo(19, -5, 20, -7); ctx.quadraticCurveTo(15, -1, 12, 0); ctx.fill();
-  ctx.fillStyle = crown; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.quadraticCurveTo(-11, -13, -5, -14); ctx.quadraticCurveTo(0, -11, 5, -14); ctx.quadraticCurveTo(11, -13, 10, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = band; ctx.fillRect(-10, -4, 20, 3.5);
-  if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1, -12); ctx.lineTo(2, -18); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(6, -19, 5, 2.5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-// the toy cork popgun: a chunky stripy barrel in the player's colour; a cork on a string; POP! flag or a fzzt
-function qdGun(k, x, y, o) {
-  ctx.save(); ctx.translate(x, y);
-  const droop = o.pose === 'fzzt' ? 0.5 : 0;
-  ctx.rotate(droop);
-  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PDARK[k]; ctx.lineWidth = 1.4;
-  rr(-2, -4, 20, 8, 3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = PCOL[k]; ctx.fillRect(3, -4, 3, 8); ctx.fillRect(10, -4, 3, 8);
-  ctx.fillStyle = PDARK[k]; rr(-3, 0, 6, 9, 2); ctx.fill(); // the handle
-  // the cork in the muzzle (unless it is out on its string)
-  if (!o.corkOut) { ctx.fillStyle = '#c9925a'; rr(18, -3, 6, 6, 2); ctx.fill(); ctx.fillStyle = '#e2b07a'; ctx.fillRect(19, -2, 2, 4); }
-  // the POP! flag pops out of the barrel when it fires
-  if (o.pose === 'fire' && o.flag > 0) {
-    const f = Math.min(1, o.flag * 6);
-    ctx.strokeStyle = '#6a3a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(14, -4); ctx.lineTo(14, -4 - 14 * f); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(14, -18 * f - 4, 18 * f, 9 * f);
-    ctx.strokeStyle = '#e8483a'; ctx.lineWidth = 1; ctx.strokeRect(14, -18 * f - 4, 18 * f, 9 * f);
-    if (f >= 1) { ctx.save(); ctx.translate(23, -17.5); ctx.scale(o.face < 0 ? -1 : 1, 1); text('POP!', 0, 0, 6.5, '#e8483a', 'center'); ctx.restore(); }
-  }
-  ctx.restore();
-}
-// where a duelist's popgun muzzle is (world), for the cork and its string
-function qdMuzzle(st, k) {
-  const s = qdStance(st, k), sc = QD.s, f = Math.sign(s.face) || 1;
-  return { x: s.x + f * 41 * sc, y: QD.feetY - 16 * sc };
-}
-function qdHeroPose(st, P) {
-  const m = G.match, k = P.k, s = qdStance(st, k);
-  const live = m && m.phase === 'live', ended = m && (m.phase === 'end' || m.phase === 'over');
-  let pose = 'stand', mood = 'happy';
-  if (st.ph === 'pace' && live) pose = 'walk';
-  else if (st.ph === 'turn' || st.ph === 'wait') { pose = 'ready'; mood = 'focus'; }
-  else if (st.ph === 'draw') { pose = P.raw != null ? 'fire' : 'ready'; mood = P.raw != null ? 'happy' : 'focus'; }
-  if (st.ph === 'done' || ended) {
-    const r = st.res;
-    if (P.foul) { pose = P.foul === 'wrong' ? 'fire' : 'fzzt'; mood = 'oops'; }
-    else if (r && r.winner === k) { pose = P.cheer > 0.4 || ended ? 'cheer' : (P.raw != null ? 'fire' : 'stand'); mood = 'joy'; }
-    else if (r && r.winner === 1 - k) { pose = P.raw != null ? 'fire' : 'stand'; mood = P.hat ? P.mood : 'wow'; }
-    else { pose = P.raw != null ? 'fire' : 'stand'; mood = 'oops'; }
-  }
-  if (st.ph === 'wait' && P.foul) { pose = 'fzzt'; mood = 'oops'; }
-  return { x: s.x, y: QD.feetY, face: s.face, walk: s.walk, pose, mood, drawn: P.raw != null || !!P.foul };
-}
-function qdDrawDuelist(st, P) {
-  const o = qdHeroPose(st, P);
-  o.hat = !P.hat; o.flag = P.gunT >= 0 ? P.gunT : 0; o.corkOut = !!P.cork && P.cork.t < QD.corkT + 0.35;
-  if (P.gold) {
-    // a gold glow under a duelist with catch-up help
-    ctx.fillStyle = 'rgba(255,197,61,0.32)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  qdDrawHero(P.k, o);
-  // the cork on its springy string
-  const c = P.cork;
-  if (c) {
-    const mz = qdMuzzle(st, P.k);
-    let k = clamp(c.t / QD.corkT, 0, 1);
-    if (c.t > QD.corkT + 0.25) k = clamp(1 - (c.t - QD.corkT - 0.25) / 0.25, 0, 1);
-    if (k > 0) {
-      const ex = mz.x + (c.tx - mz.x) * k, ey = mz.y + (c.ty - mz.y) * k - Math.sin(k * Math.PI) * 14;
-      ctx.strokeStyle = 'rgba(250,245,230,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mz.x, mz.y);
-      const n = 14;
-      for (let i = 1; i <= n; i++) { const u = i / n; ctx.lineTo(mz.x + (ex - mz.x) * u, mz.y + (ey - mz.y) * u + Math.sin(u * 20 + G.clock * 30) * 3 * (1 - k * 0.5)); }
-      ctx.stroke();
-      ctx.fillStyle = '#c9925a'; rr(ex - 5, ey - 4, 10, 8, 3); ctx.fill(); ctx.fillStyle = '#e2b07a'; ctx.fillRect(ex - 3, ey - 3, 2, 6);
-    }
-  }
-  // a popped hat, tumbling and then lying in the dust
-  if (P.hat) { ctx.save(); ctx.translate(P.hat.x, P.hat.y); ctx.scale(QD.s, QD.s); qdHat(P.k, 0, 0, P.hat.rot); ctx.restore(); }
-}
-function qdDrawTop() {
-  const st = G.mst, m = G.match; if (!st.cam || !st.pl) return;
-  const cam = st.cam, big = qdBig();
-  ctx.save(); qdCamXform(cam);
-  // the aim markers over the cutouts (each player's own colour; Pip's on the left half, Bo's on the right)
-  if (st.target && (st.ph === 'draw' || st.ph === 'done')) {
-    for (const P of st.pl) {
-      if (P.foul === 'early') continue;
-      const x = QD.cutX[P.aim] + (P.k ? 12 : -12), y = QD.cutY - QD.cutH - 16, bob = Math.sin(G.clock * 8 + P.k) * 2;
-      ctx.fillStyle = PCOL[P.k]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x - 9, y - 12 + bob); ctx.lineTo(x + 9, y - 12 + bob); ctx.lineTo(x, y + 2 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
-      text(NAMES[P.k][0], x, y - 18 + bob, 12, PCOL[P.k], 'center');
-      ctx.strokeStyle = PCOL[P.k]; ctx.lineWidth = 3; ctx.setLineDash([5, 4]);
-      circle(QD.cutX[P.aim], QD.cutY - QD.cutH * 0.72, 30 + P.k * 4); ctx.stroke(); ctx.setLineDash([]);
-    }
-  }
-  for (const P of st.pl) qdDrawDuelist(st, P);
-  for (const q of st.vis.fx) {
-    const a = clamp(q.life / q.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') qdStar(q.x, q.y, q.size * (0.8 + 0.6 * a));
-    else { circle(q.x, q.y, q.size * (0.6 + 0.6 * (1 - a))); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-  // the Mayor's speech bubble (screen space so it reads at any zoom); the real DRAW! is never only a bubble
-  const r = st.ref;
-  if (r && r.say && r.sayT < (r.sayGold ? 0.9 : 1.15)) {
-    const s = qdToScreen(cam, QD.refX - 54, QD.refY - 98), fs = big ? 24 : 18;
-    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(r.say).width + 26, h = fs + 16, x = clamp(s.x - w, 8, W - w - 8), y = clamp(s.y - h / 2, (G.matchHudBox ? G.matchHudBox.y1 : 44) + (big ? 40 : 32), H - h);
-    const a = clamp(Math.min(r.sayT / 0.08, ((r.sayGold ? 0.9 : 1.15) - r.sayT) / 0.2), 0, 1), pop = 1 + 0.15 * Math.max(0, 1 - r.sayT * 8);
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x + w / 2, y + h / 2); ctx.scale(pop, pop);
-    ctx.fillStyle = r.sayGold ? '#fff3c4' : '#fffaf0'; ctx.strokeStyle = '#5a4a8a'; ctx.lineWidth = 2.5;
-    rr(-w / 2, -h / 2, w, h, 12); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(w / 2 - 18, h / 2 - 1); ctx.lineTo(w / 2 - 4, h / 2 + 12); ctx.lineTo(w / 2 - 6, h / 2 - 1); ctx.fill();
-    text(r.say, 0, 1, fs, C.ink, 'center');
-    ctx.restore();
-  }
-  // fakeout pops (CAW!, CLONK!, WHAP!): plain white words, never gold
-  for (const p of st.vis.pops) {
-    const s = qdToScreen(cam, p.x, p.y), k = p.t / 1.3, fs = big ? 30 : 24;
-    ctx.globalAlpha = 1 - k * k;
-    bigText(p.text, clamp(s.x, 60, W - 60), Math.max(64, s.y - 20 * k), fs, p.col, 1 + 0.3 * Math.max(0, 1 - p.t * 6));
-    ctx.globalAlpha = 1;
-  }
-  // pops over each duelist's head (Bo's first, then Pip's; nudged apart if they would overlap)
-  for (const P of [st.pl[1], st.pl[0]]) if (P.popT < 1.3 && P.pop) {
-    const sp = qdToScreen(cam, qdStance(st, P.k).x, QD.feetY - 92), k = P.popT / 1.3;
-    const fs = P.popBig ? (big ? 26 : 21) : (big ? 21 : 16);
-    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(P.pop).width * 1.1 + 8;
-    let x = clamp(sp.x, w / 2 + 8, W - w / 2 - 8);
-    if (st.ph === 'set' || st.ph === 'pace') x = clamp(x + (P.k ? 60 : -60), w / 2 + 8, W - w / 2 - 8);
-    ctx.globalAlpha = 1 - k * k;
-    bigText(P.pop, x, Math.max(70, sp.y - 18 * k - (P.k ? 0 : 0)), fs, P.popCol, 1 + 0.25 * Math.max(0, 1 - k * 5));
-    ctx.globalAlpha = 1;
-  }
-  // reaction times over the heads once the round is decided
-  if (st.res && st.drawSeen) for (const P of st.pl) {
-    if (P.raw == null) continue;
-    const sp = qdToScreen(cam, qdStance(st, P.k).x, QD.feetY - 128), fs = big ? 20 : 16, lab = qdMs(P.raw);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(lab).width + 20, x = clamp(sp.x, w / 2 + 6, W - w / 2 - 6), y = Math.max(62, sp.y);
-    ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(x - w / 2, y - fs / 2 - 5, w, fs + 10, 10); ctx.fill();
-    ctx.strokeStyle = st.res.winner === P.k ? C.gold : PCOL[P.k]; ctx.lineWidth = 2; rr(x - w / 2, y - fs / 2 - 5, w, fs + 10, 10); ctx.stroke();
-    text(lab, x, y + 0.5, fs, st.res.winner === P.k ? C.gold : '#fff', 'center', 'body');
-  }
-  // name tags beside the duelists through the intro card, "Round N" and 3-2-1
-  const tagA = G.introT > 0 ? 1 - clamp(G.introT / 0.5, 0, 1) : m && (m.phase === 'ready' || m.phase === 'count') ? 1 : 0;
-  if (tagA > 0) for (const P of st.pl) {
-    const sp = qdToScreen(cam, qdStance(st, P.k).x, QD.feetY - 34), cpu = qdCpu(P.k), hw = cpu ? 32 : 20;
-    const x = sp.x + (P.k ? 78 : -78), y = sp.y;
-    ctx.globalAlpha = tagA; ctx.fillStyle = PCOL[P.k]; rr(x - hw, y - 11, hw * 2, 20, 10); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x + (P.k ? -hw + 2 : hw - 2), y - 5); ctx.lineTo(x + (P.k ? -hw - 8 : hw + 8), y); ctx.lineTo(x + (P.k ? -hw + 2 : hw - 2), y + 5); ctx.fill();
-    text(cpu ? NAMES[P.k] + ' · CPU' : NAMES[P.k], x, y - 0.5, 13, '#fff', 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  // the real DRAW!: a white flash, then the huge gold word with a sunburst (the only big gold word in this level)
-  const v = st.vis;
-  if (v.flash > 0) { ctx.fillStyle = 'rgba(255,250,230,' + (v.flash * 0.45).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
-  if (v.drawT >= 0 && v.drawT < 0.95 && st.drawSeen) {
-    const k = v.drawT, a = clamp((0.95 - k) / 0.3, 0, 1), sc = k < 0.12 ? 0.6 + k / 0.12 * 0.6 : 1.2 - Math.min(0.2, (k - 0.12) * 0.6);
-    const cy = big ? 150 : 136;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, cy);
-    ctx.rotate(G.clock * 0.6);
-    ctx.fillStyle = 'rgba(255,197,61,0.35)';
-    ctx.beginPath(); for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.moveTo(0, 0); ctx.lineTo(-18, -150); ctx.lineTo(18, -150); ctx.closePath(); } ctx.fill();
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha = a;
-    bigText('DRAW!', W / 2, cy, big ? 120 : 104, C.gold, sc);
-    ctx.restore();
-  }
-}
-
-/* ---------- HUD ---------- */
-// each player's own keys (none for the computer)
-function qdKeys(id) {
-  let k = 'kb'; try { k = actKey(id); } catch (e) { k = 'kb'; }
-  if (k === 'pad') return { fire: glyph('act'), aim: 'stick ◀ ▶' };
-  if (k === 'touch') return { fire: 'tap', aim: '◀ ▶' };
-  if (typeof cpuSolo === 'function' && cpuSolo()) return { fire: 'F or /', aim: 'A D or ← →' };
-  return id === 0 ? { fire: 'F', aim: 'A D' } : { fire: '/', aim: '← →' };
-}
-function qdChip(label, x, y, big, col, gold) {
-  const fs = big ? 18 : 13, h = big ? 30 : 22;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(label).width + (big ? 26 : 20), cx = clamp(x, w / 2 + 6, W - w / 2 - 6), cy = clamp(y, h / 2 + 4, H - h / 2 - 4);
-  ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.stroke();
-  text(label, cx, cy + 0.5, fs, gold ? C.gold : C.paper, 'center', 'body');
-  return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
-}
-// the little popgun icon on a panel
-function qdGunIcon(x, y, s, k, out) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s * (k ? -1 : 1), s);
-  ctx.fillStyle = '#fff'; rr(-10, -4, 20, 8, 3); ctx.fill();
-  ctx.fillStyle = PCOL[k]; ctx.fillRect(-5, -4, 3, 8); ctx.fillRect(2, -4, 3, 8);
-  ctx.fillStyle = PDARK[k]; rr(-11, 0, 6, 9, 2); ctx.fill();
-  if (!out) { ctx.fillStyle = '#c9925a'; rr(10, -3, 6, 6, 2); ctx.fill(); }
-  ctx.restore();
-}
-function qdHud() {
-  const st = G.mst, m = G.match; if (!st.pl || !st.cam || !m) return;
-  const big = qdBig(), sz = big ? 1.4 : 1, tw = QD_TWISTS[st.twist] || QD_TWISTS.plain;
-  // bottom corners: each duelist's panel: name, what is happening, the reaction time, the best this match
-  for (const P of st.pl) {
-    const left = P.k === 0, pw = 214 * sz, ph = 44 * sz, y = H - 8 - ph, x = left ? 10 : W - 10 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x, y, pw, ph, ph / 2); ctx.fill();
-    if (P.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; rr(x, y, pw, ph, ph / 2); ctx.stroke(); }
-    const nx = left ? x + 16 * sz : x + pw - 16 * sz;
-    text(NAMES[P.k], nx, y + ph / 2 + 0.5, 18 * sz, PCOL[P.k], left ? 'left' : 'right');
-    const mid = left ? x + 118 * sz : x + pw - 118 * sz;
-    let lab, col = C.paper;
-    if (P.foul === 'early') { lab = 'Too early!'; col = '#ffd2c4'; }
-    else if (P.foul === 'wrong') { lab = 'Oops! A friend'; col = '#ffd2c4'; }
-    else if (P.raw != null) { lab = qdMs(P.raw); col = st.res && st.res.winner === P.k ? C.gold : C.paper; }
-    else if (st.ph === 'draw') { lab = st.target ? 'Aim & fire!' : 'FIRE!'; col = C.gold; }
-    else if (st.ph === 'done' || m.phase === 'end') lab = '–';
-    else if (st.ph === 'wait' || st.ph === 'turn') lab = 'Wait for it...';
-    else lab = 'Ready';
-    text(lab, mid, y + ph / 2 - (P.gold || isFinite(st.stat.best[P.k]) ? 6 * sz : 0) + 0.5, 15 * sz, col, 'center', 'body');
-    const sub = [];
-    if (isFinite(st.stat.best[P.k]) && !P.gold) sub.push('best ' + Math.round(st.stat.best[P.k] * 1000));
-    if (P.gold) sub.push('gold −' + Math.round(P.bonus * 1000) + ' ms' + (P.patience ? ' · patience' : ''));
-    if (sub.length) text(sub.join('  ·  '), mid, y + ph / 2 + 9 * sz, 10.5 * sz, P.gold ? C.gold : 'rgba(246,239,223,0.7)', 'center', 'body');
-    qdGunIcon(left ? x + pw - 22 * sz : x + 22 * sz, y + ph / 2 - 1, 1.1 * sz, P.k, P.raw != null || !!P.foul);
-  }
-  // the round's twist, top left under the level pill
-  {
-    const fs = big ? 18 : 13, h = big ? 34 : 26, y0 = 46;
-    const lab = tw.name + (st.target ? ':  bandit cutouts' : '');
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(lab).width + (big ? 34 : 28); pill(14, y0, w, h); text(lab, 14 + (big ? 17 : 14), y0 + h / 2 + 0.5, fs, C.gold, 'left', 'body');
-  }
-  const box = G.matchHudBox, below = (box ? box.y1 : 44) + (big ? 20 : 16);
-  if (m.phase === 'live') {
-    // the reminder under the match pill until DRAW!
-    if (st.ph === 'pace' || st.ph === 'turn' || st.ph === 'wait') qdChip(st.ph === 'pace' ? 'Three paces... then wait for the gold DRAW!' : 'Wait for the gold DRAW!', W / 2, below, big, 'rgba(255,197,61,0.7)', true);
-    // each person's keys over their panel (rounds 1-2, the first bandit round, and with gold help); never the computer's
-    const firstTarget = st.target && !st.stat.seenTarget;
-    for (const P of st.pl) {
-      if (qdCpu(P.k)) continue;
-      if (!(st.round <= 2 || firstTarget || P.gold || st.twist === 'sudden')) continue;
-      if (P.raw != null || P.foul || st.ph === 'done') continue;
-      const kk = qdKeys(P.k), left = P.k === 0, ph = 44 * sz;
-      const lab = st.ph === 'draw' ? (st.target ? kk.aim + ' aim · ' + kk.fire + ' fire!' : kk.fire + ' fire!') : (st.target ? kk.fire + ' fire (after DRAW!)' : kk.fire + ' fire, after DRAW!');
-      if (big) { const hp = qdToScreen(st.cam, qdStance(st, P.k).x, QD.feetY - 150); qdChip(lab, hp.x, hp.y, big, PCOL[P.k], st.ph === 'draw'); }
-      else qdChip(lab, left ? 10 + 214 * sz / 2 : W - 10 - 214 * sz / 2, H - 8 - ph - 18, big, PCOL[P.k], st.ph === 'draw');
-    }
-  }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the round card, between the match pill and the framework's Round banner and 3-2-1 pill (y 113): the twist
-    const nf = big ? 23 : 22, hf = big ? 15 : 14;
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = Math.min(W - 20, Math.max(big ? 380 : 320, ctx.measureText(tw.hint).width + 44));
-    const cy = (box ? box.y1 : 44) + 5, ch = Math.min(big ? 52 : 50, 108 - cy), gold = st.pl.some(P => P.gold);
-    const a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1, cx = W / 2;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(cx - w / 2, cy, w, ch, 14); ctx.fill();
-    ctx.strokeStyle = gold ? C.gold : 'rgba(246,239,223,0.25)'; ctx.lineWidth = 2; rr(cx - w / 2, cy, w, ch, 14); ctx.stroke();
-    text(tw.name, cx, cy + ch * 0.33, nf, C.gold, 'center'); text(tw.hint, cx, cy + ch * 0.74, hf, C.paper, 'center', 'body');
-    ctx.globalAlpha = 1;
-    // over the bottom corners: any gold help (announced to everyone), then each person's keys before rounds 1-2 and
-    // the first bandit round (their own device; never the computer's)
-    const keysToo = m.round <= 2 || (st.target && !st.stat.seenTarget);
-    ctx.globalAlpha = a;
-    for (const P of st.pl) {
-      const left = P.k === 0, ph = 44 * sz, cxp = left ? 10 + 214 * sz / 2 : W - 10 - 214 * sz / 2;
-      let y = H - 8 - ph - (big ? 24 : 18);
-      if (keysToo && !qdCpu(P.k)) {
-        const kk = qdKeys(P.k);
-        qdChip(NAMES[P.k] + ': ' + (st.target ? kk.aim + ' aim · ' : '') + kk.fire + ' fire', cxp, y, big, PCOL[P.k], false);
-        y -= big ? 38 : 28;
-      }
-      if (P.gold) qdChip(P.gold >= 2 ? 'Gold for ' + NAMES[P.k] + ': 70 ms head start + one early press forgiven!' : 'Gold for ' + NAMES[P.k] + ': a 40 ms head start!', cxp, y, big, C.gold, true);
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
-/* ---------- sounds ---------- */
-// the real DRAW bell: a bright brass ding-ding (no fakeout sounds like it)
-Sfx.extra.quickdrawBell = function () { [1568, 1568].forEach((f, i) => { this.tone(f, 0.5, 'sine', 0.07, null, i * 0.16); this.tone(f * 2.01, 0.3, 'triangle', 0.025, null, i * 0.16); this.tone(f * 0.5, 0.6, 'sine', 0.03, null, i * 0.16); }); };
-Sfx.extra.quickdrawPop = function (p) { this.tone(900 * p, 0.05, 'square', 0.05, 300 * p); this.tone(1400 * p, 0.08, 'triangle', 0.04, 2200 * p, 0.02); };
-Sfx.extra.quickdrawCock = function (p) { this.tone(600 * p, 0.04, 'square', 0.03, 400 * p); };
-Sfx.extra.quickdrawFzzt = function (p) { this.tone(220 * p, 0.35, 'sawtooth', 0.03, 90 * p); this.tone(2600 * p, 0.25, 'square', 0.008, 1800 * p, 0.03); };
-Sfx.extra.quickdrawNope = function (p) { this.tone(300 * p, 0.08, 'triangle', 0.03, 240 * p); };
-Sfx.extra.quickdrawStep = function (p) { this.tone(120 * (p === 1 ? 0.9 : 1), 0.07, 'triangle', 0.05, 80); };
-Sfx.extra.quickdrawTurn = function () { this.tone(330, 0.12, 'triangle', 0.03, 440); this.tone(110, 0.9, 'sine', 0.025, 104, 0.1); };
-Sfx.extra.quickdrawWord = function () { this.tone(520, 0.08, 'sawtooth', 0.025, 640); this.tone(700, 0.12, 'sawtooth', 0.022, 380, 0.09); };
-Sfx.extra.quickdrawCaw = function () { this.tone(820, 0.16, 'square', 0.03, 520); this.tone(760, 0.18, 'square', 0.025, 460, 0.2); };
-Sfx.extra.quickdrawClonk = function () { this.tone(330, 0.18, 'square', 0.035, 300); this.tone(250, 0.22, 'triangle', 0.04, 220, 0.01); };
-Sfx.extra.quickdrawDoors = function () { this.tone(160, 0.08, 'square', 0.05, 90); this.tone(140, 0.08, 'square', 0.04, 80, 0.12); };
-Sfx.extra.quickdrawAchoo = function () { this.tone(500, 0.18, 'sawtooth', 0.02, 900); this.tone(1000, 0.25, 'sawtooth', 0.03, 200, 0.2); };
-Sfx.extra.quickdrawHat = function (p) { this.tone(500 * p, 0.25, 'sine', 0.035, 1200 * p); };
-Sfx.extra.quickdrawBonk = function (p) { this.tone(260 * p, 0.12, 'triangle', 0.05, 150 * p); };
-Sfx.extra.quickdrawOops = function (p) { this.tone(400 * p, 0.12, 'triangle', 0.035, 300 * p, 0.1); this.tone(300 * p, 0.2, 'triangle', 0.035, 200 * p, 0.22); };
-Sfx.extra.quickdrawAim = function (p) { this.tone(700 * p, 0.04, 'triangle', 0.03); };
-Sfx.extra.quickdrawPopup = function () { [392, 523, 659].forEach((f, i) => this.tone(f, 0.06, 'square', 0.02, null, 0.05 + i * 0.03)); };
-Sfx.extra.quickdrawGold = function () { this.tone(784, 0.1, 'triangle', 0.05); this.tone(1046, 0.12, 'triangle', 0.045, null, 0.08); this.tone(1318, 0.16, 'triangle', 0.04, null, 0.16); };
