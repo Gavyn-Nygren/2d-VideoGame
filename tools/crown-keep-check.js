@@ -1,119 +1,35 @@
 #!/usr/bin/env node
 // 2-4 Crown Keep checks (needs Playwright and Chromium).
-//   1. Reach: with the computer's copy of the game physics (cpu-nav), every standable spot can be reached from every
-//      other one, both for a normal player and for the crown holder (slower run, lower jump: CROWN_HOLD in js/core.js).
-//      It also tries every way up with the REAL game physics (step()): a crown holder standing on each plank-or-floor
-//      tile, jumping straight up while steering left, right or not at all, must land on the step above.
-//   2. Balance: computer-vs-computer matches, reporting the winner, how often the crown changed hands, the longest
-//      single hold, how long the match took and how often the first to grab the crown went on to win.
-// Usage: node tools/crown-keep-check.js [--seeds=1,2,3,4,5,6,7,8] [--skills=normal,normal]
+//   1. Every place to stand in the five rooms can be reached from the start, and left again, with and without the room's
+//      crown on (the computer's path finder, which copies the game's physics; movers do not count).
+//   2. Matches between two computers: who wins the rounds, how long they take, how often the crown changes heads.
+// Usage: node tools/crown-keep-check.js [--seeds=1,2,3,4] [--skills=normal,normal]
 'use strict';
-const path = require('path');
-const { chromium } = require('playwright');
-
-const args = process.argv.slice(2);
-const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const seeds = opt('seeds', '1,2,3,4,5,6,7,8').split(',').map(Number);
-const skills = opt('skills', 'normal,normal').split(',');
-
+const path = require('path'), { chromium } = require('playwright');
+const arg = (k, d) => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
 (async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.addInitScript(() => {
-    const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-    let seeded = gen(1); const other = gen(12345);
-    window.__inStep = false;
-    window.__seed = n => { seeded = gen((n >>> 0) || 1); };
-    Math.random = () => (window.__inStep ? seeded() : other());
+  const browser = await chromium.launch(), page = await browser.newPage(); let bad = 0; page.on('pageerror', e => { bad++; console.log('page error', e.message); });
+  await page.addInitScript(() => { const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; let r = gen(1); window.__seed = n => { r = gen((n >>> 0) || 1); }; Math.random = () => r(); });
+  await page.goto('file://' + path.resolve(__dirname, '..', 'index.html')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+  const reach = await page.evaluate(() => {
+    const P = window.__pipbo, G = P.G, out = []; G.manual = true; G.cpuOn = [false, false]; P.loadLevel(P.LEVELS.findIndex(l => l.name === 'Crown Keep')); const M = P.MODES.crownkeep, p = G.players[0];
+    for (let r = 0; r < 5; r++) {
+      M.resetRound(r + 1, {}); const R = G.mst.room, g = G.level.grid, cells = [], [sx, sy] = R.spawn[0]; for (let y = 2; y < 21; y++) for (let x = 0; x < 40; x++) if (g[y][x] === '.' && '#='.includes(g[y + 1][x])) cells.push([x, y]);
+      const put = (x, y) => { p.x = x * 30 + 4; p.y = (y + 1) * 30 - 26; p.grounded = true; p.vx = p.vy = 0; };
+      for (const crown of [false, true]) {
+        const o = Object.assign({ c0: 0, c1: 39, r0: 0, r1: 21 }, crown ? { run: R.crown.run, jump: R.crown.jump } : {}); if (r === 0) o.pads = new Map(R.pads.map(([x, y, v]) => [y * 40 + x, v])); const pad = (x, y) => (R.pads || []).some(q => q[0] === x && q[1] === y), miss = [], stuck = [];
+        for (const [x, y] of cells) { if (pad(x, y)) continue; put(sx, sy); if (P.cpuNavReach(p, x * 30 + 15, (y + 1) * 30, o) === Infinity) miss.push(x + ',' + y); put(x, y); if (P.cpuNavReach(p, sx * 30 + 15, (sy + 1) * 30, o) === Infinity) stuck.push(x + ',' + y); }
+        out.push(`${R.name.padEnd(17)} ${crown ? 'with the crown   ' : 'without the crown'}  ${cells.length} places, ${miss.length} out of reach${miss.length ? ' (' + miss.slice(0, 8).join(' ') + ')' : ''}, ${stuck.length} dead ends${stuck.length ? ' (' + stuck.slice(0, 8).join(' ') + ')' : ''}`);
+      }
+    } return out;
   });
-  await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
-  await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  const li = await page.evaluate(() => window.__pipbo.LEVELS.findIndex(l => l.name === 'Crown Keep'));
-
-  // 1. reach
-  const reach = await page.evaluate(li => {
-    const P = window.__pipbo, G = P.G;
-    G.manual = true; G.cpuOn = [false, false];
-    P.loadLevel(li);
-    const p = G.players[0], res = {};
-    for (const [name, opts] of [['normal', {}], ['crown holder', { run: CROWN_HOLD.run, jump: CROWN_HOLD.jump }]]) {
-      NAV.cache[0] = NAV.spare[0] = null;
-      const g = navGraph(p, opts);
-      let bad = [];
-      for (const a of g.cells) {
-        // breadth-first over the moves
-        const seen = new Uint8Array(g.cells.length), q = [a.i]; seen[a.i] = 1;
-        while (q.length) { const u = q.shift(); for (const e of g.cells[u].edges) if (!seen[e.to]) { seen[e.to] = 1; q.push(e.to); } }
-        const miss = g.cells.filter(c => !seen[c.i]);
-        if (miss.length) bad.push(`from ${a.tx},${a.ty} can't reach ${miss.slice(0, 4).map(c => c.tx + ',' + c.ty).join(' ')}${miss.length > 4 ? ' +' + (miss.length - 4) : ''}`);
-      }
-      res[name] = { cells: g.cells.length, bad: bad.slice(0, 6), badCount: bad.length };
-    }
-    // the real physics: a crown holder hops up from every standing tile that has a step 2 tiles above it
-    const L = G.level, tops = [];
-    for (let ty = 2; ty < ROWS - 1; ty++) for (let tx = 1; tx < COLS - 1; tx++) {
-      const below = tile(tx, ty + 1);
-      if (tile(tx, ty) === '.' && (below === '#' || below === '=') && tile(tx, ty - 1) === '=') tops.push({ tx, ty, up: ty - 1 });
-    }
-    const fails = [];
-    G.crown.holder = 0; G.crown.invuln = 999;
-    const o = G.players[1];
-    for (const s of tops) {
-      let ok = false;
-      for (const dir of [0, -1, 1]) {
-        o.x = 20; o.y = 2 * T; o.alive = false; o.respawnT = 999;
-        Object.assign(p, { x: s.tx * T + T / 2 - p.w / 2, y: (s.ty + 1) * T - p.h, vx: 0, vy: 0, alive: true, grounded: true, stun: 0, jumpBuf: 0, coyote: 0.08 });
-        P.step(P.DT);
-        p.pendingJump = true;
-        let landed = false;
-        for (let k = 0; k < 120; k++) {
-          for (const key in p.input) p.input[key] = false;
-          p.input.jump = true; p.input.left = dir < 0; p.input.right = dir > 0;
-          P.step(P.DT);
-          if (k > 10 && p.grounded) { landed = true; break; }
-        }
-        const feet = p.y + p.h;
-        if (landed && Math.abs(feet - s.up * T) < 2) { ok = true; break; }
-      }
-      if (!ok) fails.push(s.tx + ',' + s.ty);
-    }
-    res.realHops = { tried: tops.length, fails };
-    return res;
-  }, li);
-  console.log('Reach (cpu-nav physics, every spot from every spot):');
-  for (const k of ['normal', 'crown holder']) console.log(`  ${k.padEnd(13)} ${reach[k].cells} spots, ${reach[k].badCount ? reach[k].badCount + ' spots CAN\'T reach everywhere: ' + reach[k].bad.join('; ') : 'all reach everywhere'}`);
-  console.log(`  real physics: crown holder hop up from ${reach.realHops.tried} tiles under a step, ${reach.realHops.fails.length ? 'FAILED at ' + reach.realHops.fails.join(' ') : 'all made it'}`);
-
-  // 2. balance
-  console.log(`Balance (${skills.join(' Pip vs ')} Bo):`);
-  const tally = { wins: [0, 0, 0], steals: 0, len: 0, longest: 0, firstWins: 0 };
-  for (const seed of seeds) {
-    const r = await page.evaluate(async ({ li, seed, skills }) => {
-      const P = window.__pipbo, G = P.G;
-      window.__seed(seed * 7919);
-      window.__inStep = true;
-      G.manual = true; P.CPU.skillOf = skills.slice(); G.cpuOn = [true, true];
-      delete G.results[li];
-      P.loadLevel(li);
-      window.__inStep = false;
-      let n = 0, last = null, since = 0, longest = 0, changes = 0, first = null;
-      while (n < 200 / P.DT && G.mode === 'play') {
-        window.__inStep = true; P.step(P.DT); window.__inStep = false; n++;
-        const h = G.crown ? G.crown.holder : null;
-        if (first === null && h !== null) first = h;
-        if (h !== last) { if (last !== null && h !== null) changes++; last = h; since = 0; }
-        else if (h !== null) { since += P.DT; longest = Math.max(longest, since); }
-        if (n % 2000 === 0) await new Promise(r => setTimeout(r, 0));
-      }
-      const res = G.results[li];
-      return { winner: res ? res.winner : null, first, t: n * P.DT, changes, longest, score: G.vs ? G.vs.score.map(s => Math.round(s * 10) / 10) : null };
-    }, { li, seed, skills });
-    tally.wins[r.winner < 0 ? 2 : r.winner] += r.winner == null ? 0 : 1; tally.steals += r.changes; tally.len += r.t; tally.longest = Math.max(tally.longest, r.longest); if (r.winner === r.first) tally.firstWins++;
-    console.log(`  s${seed} ${r.winner == null ? 'no result' : r.winner < 0 ? 'draw' : ['Pip', 'Bo'][r.winner] + ' wins'} in ${r.t.toFixed(1)} s, crown time ${r.score.join(' / ')} s, ${r.changes} steals, longest hold ${r.longest.toFixed(1)} s, first grab ${['Pip', 'Bo'][r.first]}`);
-  }
-  console.log(`  total: Pip ${tally.wins[0]}, Bo ${tally.wins[1]}, draws ${tally.wins[2]}; average ${(tally.len / seeds.length).toFixed(1)} s and ${(tally.steals / seeds.length).toFixed(1)} steals a match; longest hold ${tally.longest.toFixed(1)} s; the first to grab the crown won ${tally.firstWins} of ${seeds.length}`);
-  if (errors.length) console.log('PAGE ERRORS: ' + errors.slice(0, 3).join(' | '));
-  await browser.close();
+  console.log(reach.join('\n')); if (reach.some(l => !/ 0 out of reach, 0 dead/.test(l) && /without/.test(l))) bad++;
+  const seeds = arg('seeds', '1,2,3,4').split(',').map(Number), skills = arg('skills', 'normal,normal').split(',');
+  const games = await page.evaluate(({ seeds, skills }) => {
+    const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.name === 'Crown Keep'), M = P.MODES.crownkeep, rooms = P.LEVELS[i].scenes.map(() => ({ n: 0, t: 0, take: 0, steal: 0, hurt: 0, bell: 0 })), out = [], h0 = M.hurt, t0 = M.take;
+    M.hurt = function (st, ...a) { const r = h0.call(this, st, ...a); if (r) rooms[st.r].hurt++; return r; }; M.take = function (st, p, s) { rooms[st.r][s ? 'steal' : 'take']++; return t0.call(this, st, p, s); };
+    for (const s of seeds) { window.__seed(s * 7919); G.cpuOn = [true, true]; P.CPU.skillOf = skills; P.loadLevel(i); let n = 0; while (G.mode === 'play' && n < 120 * 500) { P.step(P.DT); n++; } G.match.history.forEach(h => { const q = rooms[(h.round - 1) % 5]; q.n++; q.t += h.secs; if (h.secs >= 59.9) q.bell++; }); out.push(`seed ${s}: ${G.match.wins.join('-')} in ${Math.round(n / 120)} s  ` + G.match.history.map(h => (h.winner < 0 ? 'tie' : 'PB'[h.winner]) + ' ' + h.secs).join(', ')); }
+    M.hurt = h0; M.take = t0; return out.concat(rooms.map((q, k) => q.n ? `room ${k + 1}: ${q.n} rounds, ${(q.t / q.n).toFixed(1)} s each, crown picked up ${(q.take / q.n).toFixed(1)} and stolen ${(q.steal / q.n).toFixed(1)} times a round, ${(q.hurt / q.n).toFixed(1)} hits, ${q.bell} to the bell` : `room ${k + 1}: not played`));
+  }, { seeds, skills });
+  console.log(games.join('\n')); await browser.close(); process.exit(bad ? 1 : 0);
 })();

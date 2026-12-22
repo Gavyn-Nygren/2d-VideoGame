@@ -11,13 +11,14 @@
        roof: [[x, y], ...]              left to right: solid above it          (or roofs)
        rocks: [[[x, y], ...], ...]      closed lumps, any direction
        wob: 7,                          how uneven the edge is, px             step: 16  px between edge points
+       sides: 0,                        how rough the walls below a floor's two ends are, px (holes between two floors)
        zoom: 1.2                        how sharp to paint it (default: the level's cam.zoom). Set it when a level changes its zoom as it goes
        pal(x, y)                        its colours there: { col, deep, stone, rim, top, top2, cover: 9 } (top: '' = bare)
        grow: [{ every: 60, up: 0.5, from: 0, to: 9e9, y0, y1, box: 60, paint(c, s, R), s: [20, 40] }]
                                         things growing on it, one about every `every` px of edge that faces up by at least
                                         `up` (-1 = ceilings only: up: -0.5). paint at 0, 0, growing towards negative y
      })
-     land.draw()                        in the draw hook (level coordinates)
+     land.draw({ view })                in the draw hook (level coordinates). view: { x, y, w, h } if the level has a camera of its own
      land.hit(x, y, r)                  a ball there: null, or { nx, ny, d } the way out and how far
      land.push(o, r)                    move o = { x, y } out of the rock; returns the last contact (nx, ny) or null
      land.y(x)                          the first floor's height at x        land.top(x)  the first roof's
@@ -40,8 +41,8 @@ const Crag = {
   },
   make(o) {
     const R = Brush.rng(o.seed || 5), step = o.step || 16, wob = o.wob === undefined ? 6 : o.wob, L = Object.assign(Object.create(CragLand), { o, key: o.key, lines: [], segs: [], bins: new Map(), edge: [], grown: null });
-    const far = 1400;
-    for (const f of o.floors || (o.floor ? [o.floor] : [])) { const p = this.smooth(f, step, wob, R); (L.floor = L.floor || p); const low = Math.max(...p.map(v => v[1])) + far; L.lines.push({ p, tail: [[p[p.length - 1][0], low], [p[0][0], low]] }); }
+    const far = 1400, sides = (a, b, ya, yb, far) => { const j = o.sides, t = []; if (!j) return [[b, far], [a, far]]; const k = Math.sign(far - ya), n = 14, hgt = 34; for (let i = 1; i <= n; i++) t.push([b - R(0, 1) * j * Math.min(1, i / 2), yb + k * i * hgt]); t.push([b - j, far], [a + j, far]); for (let i = n; i >= 1; i--) t.push([a + R(0, 1) * j * Math.min(1, i / 2), ya + k * i * hgt]); return t; };
+    for (const f of o.floors || (o.floor ? [o.floor] : [])) { const p = this.smooth(f, step, wob, R); (L.floor = L.floor || p); const low = Math.max(...p.map(v => v[1])) + far; L.lines.push({ p, tail: sides(p[0][0], p[p.length - 1][0], p[0][1], p[p.length - 1][1], low) }); }
     for (const f of o.roofs || (o.roof ? [o.roof] : [])) { const p = this.smooth(f.slice().reverse(), step, wob, R); (L.roof = L.roof || p.slice().reverse()); const high = Math.min(...p.map(v => v[1])) - far; L.lines.push({ p, tail: [[p[p.length - 1][0], high], [p[0][0], high]] }); }
     for (const q of o.rocks || []) { let a = 0; q.forEach((p, i) => { const b = q[(i + 1) % q.length]; a += p[0] * b[1] - b[0] * p[1]; }); const p = this.smooth(a < 0 ? q.slice().reverse() : q, step, wob * 0.7, R, true); L.lines.push({ p, closed: true, tail: [] }); }
     for (const l of L.lines) {
@@ -78,7 +79,7 @@ const CragLand = {
     return (this.grown = out);
   },
   draw(o = {}) {
-    const V = Cam.view(), CH = Crag.CH, want = Math.min(2.6, Math.max(1, canvas.width / W * (this.o.zoom || (Cam.on ? Math.max(1, Cam.art()) : 1)))), sharp = Math.ceil(want * 4) / 4;
+    const V = o.view || Cam.view(), CH = Crag.CH, want = Math.min(2.6, Math.max(1, canvas.width / W * (this.o.zoom || (Cam.on ? Math.max(1, Cam.art()) : 1)))), sharp = Math.ceil(want * 4) / 4;
     const x0 = Math.floor(V.x / CH), x1 = Math.floor((V.x + V.w) / CH), y0 = Math.floor(V.y / CH), y1 = Math.floor((V.y + V.h) / CH); let made = 0;
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const q = this.piece(x, y, sharp); if (q.fresh) { q.fresh = false; made++; } if (!q.empty) ctx.drawImage(q.cv, x * CH - 1, y * CH - 1, CH + 2, CH + 2); }
@@ -96,7 +97,7 @@ const CragLand = {
   paint(c, X, Y, S, sharp) {
     const near = (x, y, m) => x > X - m && x < X + S + m && y > Y - m && y < Y + S + m, P = this.path(), t = c.getTransform(), mid = [X + S / 2, Y + S / 2];
     const lines = this.lines.map(l => l.e.filter(s => near((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, 130))), any = lines.some(l => l.length), things = this.grow().filter(g => near(g.x, g.y, g.b));
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); let full = false; if (!any) { const pt = (x, y) => c.isPointInPath(P, x, y); full = pt(mid[0], mid[1]); } c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); let full = false; if (!any) { const pt = (x, y) => c.isPointInPath(P, x, y); full = pt(mid[0], mid[1]); for (let i = 0; i < 25 && !full; i++) full = pt(X + S * (0.02 + 0.24 * (i % 5)), Y + S * (0.02 + 0.24 * Math.floor(i / 5))); } c.restore();
     if (!any && !full && !things.length) return false;
     const a = this.pal(X, mid[1]), b = this.pal(X + S, mid[1]), A = this.pal(mid[0], Y), B = this.pal(mid[0], Y + S), hash2 = (i, j, k) => (hash(i * 7 + k, j * 13 + k * 3) % 10007) / 10007;
     c.save(); c.clip(P);
@@ -114,7 +115,9 @@ const CragLand = {
     // the dark inside: everything but a band along the edge
     const d = 5, m = Math.ceil((S + 80) / d), T0 = Crag.tmp(0, m, m), e = T0.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, -(X - 40) / d, -(Y - 40) / d); g = e.createLinearGradient(X, 0, X + S, 0); g.addColorStop(0, rgbaOf(a.deep, 0.93)); g.addColorStop(1, rgbaOf(b.deep, 0.93)); e.fillStyle = g; e.fillRect(X - 40, Y - 40, S + 80, S + 80); e.globalCompositeOperation = 'destination-out'; e.lineCap = 'round'; e.lineJoin = 'round';
     if (any) for (const [w, al] of [[250, 0.2], [205, 0.22], [160, 0.26], [120, 0.32], [84, 0.4], [50, 0.5], [24, 0.5]]) { e.strokeStyle = `rgba(0,0,0,${al})`; e.lineWidth = w; for (const l of lines) { e.beginPath(); let px, py; for (const s of l) { if (s.x0 !== px || s.y0 !== py) e.moveTo(s.x0, s.y0); e.lineTo(s.x1, s.y1); px = s.x1; py = s.y1; } e.stroke(); } }
+    if (this.o.sides) for (const [w, al] of [[150, 0.22], [90, 0.3], [40, 0.4]]) { e.strokeStyle = `rgba(0,0,0,${al})`; e.lineWidth = w; e.stroke(P); }
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(T0, X - 40, Y - 40, m * d, m * d);
+    if (this.o.sides) for (const [w, al] of [[12, 0.09], [4, 0.24]]) { c.strokeStyle = rgbaOf(A.rim, al); c.lineWidth = w; c.stroke(P); }
     // the rim: lit where it faces the light, dark underneath
     for (const l of lines) for (const s of l) { const lit = s.nx * 0.34 - s.ny * 0.94, x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2, p = this.pal(x, y); if (lit > 0) for (const [w, al] of [[15, 0.1], [8, 0.2], [3.4, 0.5]]) { c.strokeStyle = rgbaOf(p.rim, al * lit); c.lineWidth = w; c.beginPath(); c.moveTo(s.x0, s.y0); c.lineTo(s.x1, s.y1); c.stroke(); } else for (const [w, al] of [[18, 0.22], [8, 0.3]]) { c.strokeStyle = rgbaOf(p.deep, -al * lit + 0.05); c.lineWidth = w; c.beginPath(); c.moveTo(s.x0, s.y0); c.lineTo(s.x1, s.y1); c.stroke(); } }
     c.restore();
