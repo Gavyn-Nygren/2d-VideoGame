@@ -20,6 +20,7 @@
        grow: [{ every: 60, up: 0.5, from: 0, to: 9e9, y0, y1, box: 60, paint(c, s, R), s: [20, 40] }]
                                         things growing on it, one about every `every` px of edge that faces up by at least
                                         `up` (-1 = ceilings only: up: -0.5). paint at 0, 0, growing towards negative y
+                                        side: true = on steep walls instead (up is not used); stand: true = upright, not turned with the rock
      })
      land.draw({ view })                in the draw hook (level coordinates). view: { x, y, w, h } if the level has a camera of its own
      land.hit(x, y, r)                  a ball there: null, or { nx, ny, d } the way out and how far
