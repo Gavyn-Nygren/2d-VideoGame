@@ -102,114 +102,39 @@ if (typeof definePreview === 'function') {
   // ----- END 24-3 Slinky Stairs preview -----
 
   // ----- BEGIN 24-4 Pillow Fort Battle preview -----
-  // A bedroom with two pillow forts, a teddy flag on each. Pip aims (dotted arc) and lobs a bunny plushie that knocks
-  // the top pillow off Bo's front wall; Bo tosses one back that plops short. Pip aims again, right at Bo's teddy:
-  // it wobbles and topples off the fort. "Pip wins!" with confetti while Bo is dizzy.
-  const pw24pFY = 150, pw24pB = 12, pw24pH = [2, 3, 3, 5, 3];
-  const pw24pX = (side, i) => (side ? 298 - i * 13 : 22 + i * 13);
-  const pw24pCol = [['#ffb08f', '#ffd6c4'], ['#8fb6ff', '#cfe0ff']];
-  const pw24pArc = (a, b, h, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - 4 * h * u * (1 - u) });
-  const pw24pBlock = (v, x, y, side, k, rot) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); if (rot) c.rotate(rot);
-    c.fillStyle = pw24pCol[side][k % 2]; c.strokeStyle = v.c.ink; c.lineWidth = 1.3;
-    v.rr(-6, -6, 12, 12, 3.5); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.ellipse(-1.5, -2.5, 3.5, 1.6, 0, 0, Math.PI * 2); c.fill();
-    c.restore();
-  };
-  // the teddy with its flag, feet at (x, y), tipped by rot about its feet
-  const pw24pTeddy = (v, x, y, side, rot) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(rot || 0);
-    c.strokeStyle = v.c.ink; c.lineWidth = 1.3;
-    c.beginPath(); c.moveTo(6, -6); c.lineTo(6, -30); c.stroke();
-    c.fillStyle = side ? v.c.bo : v.c.pip; c.beginPath(); c.moveTo(6, -30); c.lineTo(17, -26.5); c.lineTo(6, -23); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#b07a4a';
-    c.beginPath(); c.ellipse(0, -6, 6, 6.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-    for (const ex of [-4.5, 4.5]) { c.beginPath(); c.arc(ex, -18.5, 2.6, 0, Math.PI * 2); c.fill(); c.stroke(); }
-    c.beginPath(); c.arc(0, -14.5, 5, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#e9c9a0'; c.beginPath(); c.ellipse(0, -13, 2.4, 1.8, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = v.c.ink; c.fillRect(-2.4, -16.4, 1.4, 1.4); c.fillRect(1, -16.4, 1.4, 1.4);
-    c.restore();
-  };
-  const pw24pBunny = (v, x, y, rot) => {
-    const c = v.ctx;
-    c.save(); c.translate(x, y); c.rotate(rot || 0);
-    c.fillStyle = '#ff9fcf'; c.strokeStyle = v.c.ink; c.lineWidth = 1.2;
-    for (const ex of [-2.5, 2.5]) { c.beginPath(); c.ellipse(ex, -7, 1.8, 4, ex * 0.08, 0, Math.PI * 2); c.fill(); c.stroke(); }
-    c.beginPath(); c.arc(0, 0, 5.5, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = v.c.ink; c.fillRect(-2.2, -1.5, 1.2, 1.2); c.fillRect(1, -1.5, 1.2, 1.2);
-    c.restore();
-  };
-  const pw24pDots = (v, a, b, h, k, col) => {
-    const c = v.ctx, n = 12;
-    c.fillStyle = col;
-    for (let i = 1; i <= Math.round(n * k); i++) { const p = pw24pArc(a, b, h, i / n); c.globalAlpha = 0.85; c.beginPath(); c.arc(p.x, p.y, 1.7, 0, Math.PI * 2); c.fill(); }
-    c.globalAlpha = 1;
-    if (k >= 1) { c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 7, 0, Math.PI * 2); c.stroke(); }
-  };
+  // A quilt goes up: the last soft thing drops off a balloon, the teddy kings sit down on top. A pillow each way, both
+  // forts wobble, then Pip throws the plush whale: Bo's fort goes over and Pip gets the crown. The quilt comes down again.
+  const pw24fK = 0.36, pw24fX = 298, pw24fTower = ['bed', 'cushion', 'keep', 'brick', 'roll'];
+  const pw24fArc = (a, b, h, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * h * u * (1 - u)];
+  const pw24fFluff = (D, x, y, n, u, seed) => { if (u <= 0 || u >= 1) return; const R = Brush.rng(seed); for (let i = 0; i < n; i++) { const a = R(-3.1, 0), q = R(0.4, 1) * 150, w = 1 - (1 - u) * (1 - u); D.feather({ x: x + Math.cos(a) * q * w + Math.sin(u * 9 + i) * 8, y: y + Math.sin(a) * q * w * 0.8 + u * u * 150, a: i + u * 6, s: R(0.9, 1.5), col: i % 5 ? 0 : 1 + i % 2 }, Math.min(1, (1 - u) * 3)); } };
   definePreview('Pillow Fort Battle', {
-    blurb: 'Build your pillow fort and toss plushies to topple the other teddy!',
-    loop: 6.4, still: 3.75,
+    blurb: 'Stack a soft fort for your teddy king, then throw pillows, socks and one plush whale until the other king falls off his.',
+    loop: 6.4, still: 4.78,
     draw(v, t) {
-      const c = v.ctx, e = v.ease, FY = pw24pFY, B = pw24pB;
-      // the bedroom: striped wallpaper, a window with the moon, the rug
-      c.fillStyle = '#f6e2c6'; c.fillRect(0, 0, 320, 180);
-      c.fillStyle = 'rgba(255,170,140,0.18)'; for (let x = 0; x < 320; x += 24) c.fillRect(x, 0, 10, FY);
-      c.fillStyle = '#2b3566'; c.strokeStyle = '#a8794a'; c.lineWidth = 4; v.rr(132, 18, 56, 44, 4); c.fill(); c.stroke();
-      c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(170, 34, 7, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#2b3566'; c.beginPath(); c.arc(173, 32, 6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#a8794a'; c.fillRect(158, 18, 4, 44);
-      c.fillStyle = '#c99567'; c.fillRect(0, FY, 320, 30);
-      c.fillStyle = '#ffc9b0'; v.rr(8, FY + 4, 146, 16, 6); c.fill();
-      c.fillStyle = '#bcd3ff'; v.rr(166, FY + 4, 146, 16, 6); c.fill();
-      c.strokeStyle = '#fffaf0'; c.setLineDash([3, 3]); c.lineWidth = 1.2; c.beginPath(); c.moveTo(160, FY + 2); c.lineTo(160, FY + 22); c.stroke(); c.setLineDash([]);
-      // the timeline: aim 0.2-1.0, toss 1.0-1.6 knocks Bo's shield pillow, Bo tosses back 1.8-2.4,
-      // aim 2.4-3.0, toss 3.0-3.6 hits the teddy, wobble 3.6-3.95, topple 3.95-4.5, win 4.5+
-      const hit1 = t >= 1.6, topT = v.seg(t, 3.95, 4.5);
-      // the forts
-      for (let side = 0; side < 2; side++) for (let i = 0; i < 5; i++) {
-        const h = pw24pH[i] - (side && i === 3 && hit1 ? 1 : 0);
-        for (let k = 0; k < h; k++) pw24pBlock(v, pw24pX(side, i), FY - k * B - 6, side, k + i, 0);
-      }
-      // Pip's teddy stays put; Bo's wobbles then topples off the back
-      pw24pTeddy(v, pw24pX(0, 2), FY - 3 * B, 0, Math.sin(t * 2) * 0.04);
-      const wob = t >= 3.6 && t < 3.95 ? Math.sin((t - 3.6) * 40) * 0.25 * (1 - v.seg(t, 3.6, 3.95) * 0.3) : 0;
-      if (t < 3.95) pw24pTeddy(v, pw24pX(1, 2), FY - 3 * B, 1, wob);
-      else {
-        const tx = pw24pX(1, 2) + e.out(topT) * 6, ty = FY - 3 * B + e.in(topT) * B;
-        pw24pTeddy(v, tx, ty, 1, e.out(topT) * 1.45);
-        if (t > 4.5 && t < 4.9) v.puff(tx + 12, FY - 2 * B, v.seg(t, 4.5, 4.9));
-      }
-      // the knocked-off pillow bounces away behind Bo's fort
-      if (hit1) {
-        const u = v.seg(t, 1.6, 2.3), bx = pw24pX(1, 3) + 26 * u, by = FY - 4 * B - 6 - Math.sin(u * Math.PI) * 18 + u * (4 * B);
-        pw24pBlock(v, bx, Math.min(by, FY - 6), 1, 4, u * 3);
-        if (u < 1) v.puff(pw24pX(1, 3), FY - 4.5 * B, v.seg(t, 1.6, 2.0));
-        if (t < 2.3) v.label('Bonk!', pw24pX(1, 3) - 4, FY - 6 * B - 6 - u * 8, 13, v.c.gold);
-      }
-      // Pip and Bo
-      const win = t >= 4.5;
-      const pa = { x: 120, y: 120 }, t1 = { x: pw24pX(1, 3), y: FY - 4.5 * B }, t2 = { x: pw24pX(1, 2) + 1, y: FY - 3 * B - 12 };
-      const aiming = (t > 0.2 && t < 1.0) || (t > 2.4 && t < 3.0);
-      const pipY = win ? FY + v.hop(v.phase(t, 0.5), 10) : FY;
-      v.hero(0, 110, pipY, { s: 0.85, face: 1, mood: win ? 'joy' : aiming ? 'grit' : 'happy', sq: aiming ? 0.12 : 0 });
-      const boHit = t > 1.6 && t < 2.0, boDizzy = t > 4.2;
-      v.hero(1, 212, FY - (t > 1.8 && t < 2.1 ? 4 : 0), { s: 0.85, face: -1, mood: boDizzy ? 'dizzy' : boHit ? 'wow' : 'happy' });
-      // Pip's plushies: aim arc, then the toss
-      if (t > 0.2 && t < 1.0) { pw24pDots(v, pa, t1, 46, e.out(v.seg(t, 0.2, 0.8)), v.c.pip); pw24pBunny(v, pa.x - 2, pa.y + 2, 0); }
-      if (t >= 1.0 && t < 1.6) { const p = pw24pArc(pa, t1, 46, v.seg(t, 1.0, 1.6)); pw24pBunny(v, p.x, p.y, t * 9); }
-      if (t >= 1.6 && t < 2.5) { const u = v.seg(t, 1.6, 2.2); pw24pBunny(v, t1.x - 18 * u, Math.min(t1.y + 60 * u * u - 16 * u, FY - 6), 0); }
-      if (t > 2.4 && t < 3.0) { pw24pDots(v, pa, t2, 40, e.out(v.seg(t, 2.4, 2.85)), v.c.pip); pw24pBunny(v, pa.x - 2, pa.y + 2, 0); if (t > 2.75) v.label('Teddy!', t2.x, t2.y - 22, 11, v.c.pip); }
-      if (t >= 3.0 && t < 3.6) { const p = pw24pArc(pa, t2, 40, v.seg(t, 3.0, 3.6)); pw24pBunny(v, p.x, p.y, t * 9); }
-      if (t >= 3.6 && t < 4.4) { const u = v.seg(t, 3.6, 4.2); pw24pBunny(v, t2.x - 20 * u, Math.min(t2.y + 70 * u * u - 14 * u, FY - 6), 0); }
-      if (t >= 3.6 && t < 3.9) v.sparkle(t2.x, t2.y, v.seg(t, 3.6, 3.9));
-      // Bo's toss back, short: it plops on the rug
-      const ba = { x: 202, y: 120 }, bb = { x: 96, y: FY - 6 };
-      if (t >= 1.9 && t < 2.5) { const p = pw24pArc(ba, bb, 34, v.seg(t, 1.9, 2.5)); pw24pBunny(v, p.x, p.y, -t * 9); }
-      if (t >= 2.5 && !win) { pw24pBunny(v, bb.x, bb.y, 0); if (t < 2.9) v.label('Plop', bb.x, bb.y - 16, 10, v.c.bo); }
-      if (t >= 3.95 && t < 4.6) v.label('Topple!', 262, 70 - topT * 6, 15, v.c.gold);
-      if (win) { v.confetti(110, 110, v.seg(t, 4.5, 6.2)); v.label('Pip wins!', 160, 92, 20, v.c.gold); }
+      const c = v.ctx, D = FORTDraw, S = v.seg, FY = FORT.FY, CX = FORT.CX, st = { R: { k: 'castle' }, midJ: 0 };
+      v.scene('fort-castle', 0, { y: -3 });
+      v.game(() => {
+        c.save(); c.translate(160, 180); c.scale(pw24fK, pw24fK); c.translate(-CX, -(FY + 62));
+        const g = c.createLinearGradient(0, FY - 60, 0, FY + 80); g.addColorStop(0, '#d08a5a'); g.addColorStop(1, '#8a4a3a'); c.fillStyle = g; c.fillRect(CX - 460, FY - 58, 920, 140); D.pic('rug', 1330, 130, 665, 40, CX, FY, z => D.rug(z)); D.box0(st);
+        const drop = u => 1 - v.ease.out(u) + Math.sin(Math.min(1, u) * 3.14) * 0.03, fall = S(t, 4.5, 5.4), top = FORT.top();
+        for (const k of [0, 1]) {
+          const s = k ? 1 : -1, bx = CX + s * pw24fX; c.save(); c.translate(bx - FORT.bx(k), 0); D.bed(st, k); c.restore();
+          const h0 = k ? 2.85 : 3.15, wob = t > h0 && t < 4.5 ? Math.sin((t - h0) * 13) * 0.1 * Math.exp(-(t - h0) * 2) * s : 0, th = k ? fall * fall * 1.5 : 0; let h = 0; // how far the fort leans
+          const put = (H, i, fn) => { const a = (wob + th * (0.45 + i * 0.14)) * (i ? 1 : 0.1), y = top - Math.cos(a) * H + (i ? th * th * 40 * i : 0), x = bx + Math.sin(a) * H; c.save(); c.translate(x, y); c.rotate(a * 1.1); fn(); c.restore(); };
+          pw24fTower.forEach((kind, i) => { const [hw, hh] = FORT.KIND[kind]; h += hh; const late = i === 4 ? S(t, 0.62 + k * 0.12, 0.85 + k * 0.12) : 1; if (late > 0) put(h + (1 - late * late) * 90, i, () => D.pic('b' + kind + k + i % 4, hw * 2 + 16, hh * 2 + 16, hw + 8, hh + 8, 0, 0, z => D.box(z, kind, k, i % 4))); else { const y = top - h - 90, sw = Math.sin(t * 5 + k) * 0.05; c.save(); c.translate(bx, y - 96); c.rotate(sw); c.strokeStyle = '#fff6e6'; c.lineWidth = 2.4; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(0, 36); c.lineTo(q * hw * 0.7, 96 - hh); c.stroke(); } D.pic('bal' + k, 90, 100, 45, 48, 0, 0, z => D.balArt(z, k)); D.pic('b' + kind + k + i % 4, hw * 2 + 16, hh * 2 + 16, hw + 8, hh + 8, 0, 96, z => D.box(z, kind, k, i % 4)); c.restore(); } h += hh; });
+          const sit = S(t, 1.05 + k * 0.12, 1.35 + k * 0.12), K = FORT.KIND.king; if (sit > 0) { const scared = k ? t > 2.85 && t < 4.5 : t > 3.15 && t < 3.9, H = h + K[1] + (1 - sit * sit) * 130, face = m => D.pic('king' + k + m, 80, 80, 40, 46, 0, 0, z => D.king(z, k, m), { s: 1.16 }); if (!k || fall <= 0) put(H, 5, () => { face(scared ? 1 : 0); D.crown(0, -26, 0, 0.95); }); else { const u = S(t, 4.5, 5.25), [x, y] = pw24fArc([bx, top - H], [CX + 118, FY - 4], 70, u); c.save(); c.translate(x, y); c.rotate(-u * 6.28); face(2); c.restore(); } }
+        }
+        // the heroes: Pip throws twice, Bo once
+        const px = CX - 178, bxx = CX + 196, h1 = [px, FY - 108], h2 = [bxx, FY - 108], T1 = [CX + pw24fX - 44, top - 236], T0 = [CX - pw24fX + 44, top - 236], win = t > 5.05, aim = t < 2.2 ? S(t, 1.5, 2.15) : t > 3.3 && t < 3.9 ? S(t, 3.3, 3.85) : 0, back = t < 2.5 ? S(t, 1.85, 2.45) : 0, hop = win ? Math.abs(Math.sin((t - 5.05) * 6)) * 34 : 0;
+        for (const [k, x, a, y] of [[0, px, aim, hop], [1, bxx, back, 0]]) { const d = k ? -1 : 1, wh = !k && t > 3.2 && t < 3.9; v.hero(k, x, FY - y, { s: 2.1, face: d, mood: win ? (k ? 'sad' : 'joy') : a > 0 ? 'grit' : k && t > 4.5 ? 'wow' : 'happy', hands: a > 0 || (k ? t < 2.5 : t < 2.2) || wh ? [[-10 - a * 5, -31], [4 - a * 5, -33]] : win && !k ? [[-12, -33], [12, -33]] : [[-8, -16], [10, -16]] }); if ((k ? t < 2.5 : t < 2.2) || wh) D.shot(wh ? 'whale' : 'pillow', x - d * a * 16, FY - (wh ? 128 : 112), -d * a * 0.7, k, t); }
+        if (aim > 0.1) { c.fillStyle = '#ffe0c0'; for (let i = 1; i < 11; i++) { const [x, y] = pw24fArc(h1, T1, 130, i / 18); c.globalAlpha = aim * (1 - i / 12); v.fillCircle(x, y, 7 - i * 0.35, '#ffe9cc'); } c.globalAlpha = 1; }
+        const fly = (a, b, t0, t1, type, k) => { const u = S(t, t0, t1); if (u <= 0 || u >= 1) return; const [x, y] = pw24fArc(a, b, 130, u); D.shot(type, x, y, type === 'whale' ? (u - 0.5) * 1.3 : u * 9 * (k ? -1 : 1), k, t); }; fly(h1, T1, 2.2, 2.85, 'pillow', 0); fly(h2, T0, 2.5, 3.15, 'pillow', 1); fly(h1, T1, 3.9, 4.5, 'whale', 0);
+        pw24fFluff(D, T1[0], T1[1], 14, S(t, 2.85, 4.1), 3); pw24fFluff(D, T0[0], T0[1], 14, S(t, 3.15, 4.4), 5); pw24fFluff(D, T1[0] + 40, T1[1] + 30, 46, S(t, 4.5, 6.3), 8);
+        if (t > 4.5) { const u = v.ease.inOut(S(t, 4.55, 5.05)), [x, y] = pw24fArc([CX + pw24fX, top - 290], [px, FY - 106 - hop], 110, u); D.crown(x, y, u * 6.28 * (u < 1 ? 1 : 0), 1 + u * 0.4); }
+        c.restore();
+      });
+      if (t > 4.5 && t < 5.2) v.label('WHUMP!', 262, 28 - S(t, 4.5, 5.2) * 6, 19, '#ffffff');
+      const q = t < 0.5 ? v.ease.inOut(S(t, 0, 0.5)) : 1 - v.ease.inOut(S(t, 5.95, 6.38)); if (q < 1) v.game(() => { c.save(); c.scale(1 / 3, 1 / 3); c.translate(0, -q * 630); blitSprite(artSprite('pf-quilt', W, H + 80, 0, 0, z => D.quilt(z), 1), 0, 0); c.restore(); });
     },
   });
   // ----- END 24-4 Pillow Fort Battle preview -----

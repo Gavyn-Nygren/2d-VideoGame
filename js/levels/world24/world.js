@@ -68,23 +68,17 @@ LEVELS.push(
   //
   //
   // ----- BEGIN 24-4 Pillow Fort Battle (mode 'pillowfort', js/levels/world24/pillow-fort-battle.js) -----
-  // 24-4 Pillow Fort Battle (mode 'pillowfort', versus, best of 5, Gavyn's pick: "build up your fort and toss plushies
-  // to knock the other one down"). Pip's pillow fort is on the left, Bo's on the right, a teddy bear flag on each. The
-  // toy box in the middle pops out the same toy to both sides: hold the action to aim a plushie (let go to toss),
-  // press it at your fort to build with a pillow, ▼ drops. 5 wobbles or no blocks under him and your teddy topples:
-  // you lose the round; at the bell the bigger fort wins. The map is the room's walls, floor and spawns; the mode puts
-  // the fort blocks in as 'P' tiles every round (MODES.pillowfort).
-  { name: 'Pillow Fort Battle', world: 23, kind: 'versus', mode: 'pillowfort', match: { bestOf: 5, roundTime: 75 },
-    act: { label: 'toss' }, stomp: false,
-    legend: { down: 'drop', padDown: 'down drops' },
-    tip: 'Hold the action to aim a plushie, let go to toss! Press it at your fort to build with a pillow. Topple their teddy!',
-    switches: {}, signs: [],
-    map: [
-      ...Array(15).fill('#' + '.'.repeat(30) + '#'),
-      '#........1............2........#',
-      '#'.repeat(32),
-      '#'.repeat(32),
-    ],
-  },
+  // 24-4 Pillow Fort Battle (mode 'pillowfort', versus, best of 5, Gavyn's pick: "build up your fort and toss plushies to
+  // knock the other one down"; rebuilt December 2026): stack your own fort from a balloon, a teddy king sits down on top,
+  // then the pillow fight. The towers are real (a small physics engine). Five rounds in five make-believes: castles, ships
+  // on a blanket sea, lights out, the floor is lava, the moon. The map is only the two starts.
+  Object.assign({ name: 'Pillow Fort Battle', world: 23, kind: 'versus', mode: 'pillowfort',
+    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fort-castle', 'fort-sea', 'fort-dark', 'fort-lava', 'fort-moon'],
+    match: { bestOf: 5, roundTime: 60 },
+    cam: { zoom: 0.8, min: 0.55, look: 0, pad: [100, 80], y: 0.6, leash: false },
+    act: { label: 'throw' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run, <kbd>W</kbd> jump, <kbd>S</kbd> hold the fort steady', bo: '<kbd>←</kbd><kbd>→</kbd> run, <kbd>↑</kbd> jump, <kbd>↓</kbd> hold the fort steady', pad: 'stick ◀ ▶ run, A jump, ▼ hold the fort steady,' },
+    tip: 'Stack your fort, then knock the other king off his! Hold to throw far. Press just as a pillow comes to catch it.' },
+    Land.make(FORT.COLS, FORT.ROWS, m => { m.put(13, 22, '1'); m.put(30, 22, '2'); })),
   // ----- END 24-4 Pillow Fort Battle -----
 );
