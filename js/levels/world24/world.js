@@ -79,6 +79,6 @@ LEVELS.push(
     act: { label: 'throw' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run, <kbd>W</kbd> jump, <kbd>S</kbd> hold the fort steady', bo: '<kbd>←</kbd><kbd>→</kbd> run, <kbd>↑</kbd> jump, <kbd>↓</kbd> hold the fort steady', pad: 'stick ◀ ▶ run, A jump, ▼ hold the fort steady,' },
     tip: 'Stack your fort, then knock the other king off his! Hold to throw far. Press just as a pillow comes to catch it.' },
-    Land.make(FORT.COLS, FORT.ROWS, m => { m.put(13, 22, '1'); m.put(30, 22, '2'); })),
+    Land.make(PFORT.COLS, PFORT.ROWS, m => { m.put(13, 22, '1'); m.put(30, 22, '2'); })),
   // ----- END 24-4 Pillow Fort Battle -----
 );

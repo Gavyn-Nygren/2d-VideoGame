@@ -5425,7 +5425,7 @@ const LEVELS = [
   // One ride to the fair: Pip drives, Bo keeps a real, wobbling load on the wagon. RIDE.course() lays it all out.
   { name: 'Tractor & Trailer', world: 22, kind: 'team', mode: 'haytractor', recordName: 'Tractor & Trailer 2',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['ride-gold', 'ride-pump', 'ride-corn', 'ride-storm', 'ride-night'],
-    cam: { zoom: 0.8, min: 0.5, look: 0, pad: [200, 100], y: 0.7, leash: false },
+    cam: { zoom: 0.8, min: 0.5, look: 0, pad: [200, 100], y: 0.7, leash: false }, theme: { motes: '', life: '' },
     jobs: {
       driver: { title: 'Driver', act: 'horn', legend: '<kbd>D</kbd> gas <kbd>A</kbd> brake <kbd>W</kbd> hop',
         howTo: ['Hop over logs and mud, honk at sheep.'] },

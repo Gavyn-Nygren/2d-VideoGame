@@ -18,7 +18,7 @@
     noIdleStop: true,
     reset(S) { S.R = null; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, F = FORT; if (!st || !st.q) return out; const k = p.id, me = st.q[k], sk = skOf(info.skill), m = G.match, d = k ? -1 : 1, W1 = st.w[k];
+      const out = {}, st = info.mst, F = PFORT; if (!st || !st.q) return out; const k = p.id, me = st.q[k], sk = skOf(info.skill), m = G.match, d = k ? -1 : 1, W1 = st.w[k];
       if (S.R !== me) { S.R = me; S.i = -1; S.tx = 0; S.plan = Math.random() < 0.45 ? 'wide' : 'tall'; S.goal = -1; S.rest = 0.2 + Math.random() * 0.3; S.x = null; S.seen = new Set(); S.gs = new Set(); S.gd = null; S.hug = 0; S.said = 0; S.hold = 0; S.gift = null; }
       if (info.frozen) { if (m && m.phase === 'end' && m.end && !S.said) { S.said = 1; if (m.end.winner === k) cpuSay(p, 'Long live the king!'); else if (m.end.winner === 1 - k) cpuSay(p, 'My poor king!'); } return out; }
       const go = (x, tol = 8) => { const e = x - me.x; if (Math.abs(e) < tol) return true; if (e > 0) out.right = true; else out.left = true; if (st.R.k === 'lava' && me.gr) { const s = Math.sign(e), n = F.ground(st, { k, x: me.x + s * 26 }); if (n > 9000) out.jump = true; } else if (st.R.k === 'lava' && me.vy < 0) out.jump = true; return false; };
