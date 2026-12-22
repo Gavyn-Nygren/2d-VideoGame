@@ -77,177 +77,26 @@ definePreview('Curling', {
 });
 
 /* ---------- 12-2 Bobsled ---------- */
-// one rider seen from behind, seated (hips at (x, y), in the sled's units like the game's bobDrawRider): lean tips the
-// body toward the curve
-function pw12Rider(v, id, x, y, sc, lean) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark, bh = 46, hy = -bh - 22;
-  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(lean * 0.3);
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5;
-  v.rr(-30, -bh, 60, bh + 20, 18); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = dark; ctx.fillRect(-4, -bh + 4, 8, bh - 4);
-  if (id === 1) { ctx.fillStyle = col; ctx.lineWidth = 3; for (const ex of [-18, 18]) { v.circle(ex, hy - 16, 9); ctx.fill(); ctx.stroke(); } }
-  ctx.fillStyle = col; ctx.lineWidth = 3.5; v.circle(0, hy, 25); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.fillRect(-4, hy - 24, 8, 40);
-  if (id === 0) { v.line(0, hy - 25, 2, hy - 36, '#3f8f5c', 3); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(9, hy - 39, 10, 5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-// a rider running beside the sled at the push start, seen from behind (feet at (x, y)); ph swings the legs, push leans in
-function pw12Runner(v, id, x, y, s, ph, push) {
-  const ctx = v.ctx, col = id ? v.c.bo : v.c.pip, dark = id ? v.c.boDark : v.c.pipDark;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(40,60,100,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = dark;
-  for (const sd of [-1, 1]) { const lift = Math.max(0, Math.sin(ph + (sd > 0 ? Math.PI : 0))) * 22; v.rr(sd * 14 - 8, -60, 16, 60 - lift, 7); ctx.fill(); }
-  ctx.translate(0, -56); ctx.rotate(push * -0.12 * (id ? -1 : 1)); ctx.scale(1, 1 - 0.2 * push);
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5;
-  v.rr(-28, -80, 56, 86, 18); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = dark; ctx.fillRect(-4, -76, 8, 78);
-  if (id === 1) { ctx.fillStyle = col; ctx.lineWidth = 3; for (const ex of [-18, 18]) { v.circle(ex, -118, 9); ctx.fill(); ctx.stroke(); } }
-  ctx.fillStyle = col; ctx.lineWidth = 3.5; v.circle(0, -102, 25); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.fillRect(-4, -126, 8, 40);
-  if (id === 0) { v.line(0, -127, 2, -138, '#3f8f5c', 3); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(9, -141, 10, 5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-// chase cam down the ice run: push on the beat, hop in, both lean right, both lean left, finish, gold!
+// four short pieces of the real run, drawn by the level itself (js/levels/world12/bobsled.js) from a made-up moment
+const pw12Sled = {
+  shots: [[652, 33], [1518, 34], [2392, 31], [4056, 38]], deco: null,
+  // the line through the crystals: the angle on the wall at z
+  line(T, z) { let a = 0, p = null; for (const q of T.items) { if (q.k !== 'gem') continue; if (q.z >= z) { if (!p || q.z - p.z > 60) return clamp(1 - (q.z - z) / 40, 0, 1) * q.a; const u = (z - p.z) / (q.z - p.z); return p.a + (q.a - p.a) * u; } p = q; a = q.a; } return a; },
+  moment(v, n, u) {
+    const T = SLD_ALL.get(), [z0, sp] = this.shots[n], z = z0 + sp * u, a = this.line(T, z) * (n === 1 ? 1 : 0.8), da = this.line(T, z + 5) - this.line(T, z - 5), air = n === 3 && z > 4096 ? 1.66 - (z - 4096) / sp : 0, hop = n === 0 && z > 716 ? (z - 716) / sp : 9, ln = clamp(da * 2, -1, 1);
+    const st = { T: u + 5, tr: T, deco: this.deco || (this.deco = sldDeco(T)), items: T.items.map(q => (q.k === 'gem' && q.z < z + 1 ? Object.assign({}, q, { hit: 1 }) : q)), gems: 0, balls: [], loose: [], fails: {}, push: [[0, 0], [0, 0]], ph: 'ride', shake: 0, yeti: null,
+      b: { z, v: sp, a, w: da, hop: [hop, hop - 0.05], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: n === 3 ? 0.4 : 0, ch: 0, drift: n === 1 ? 1 : 0, air: Math.max(0, air), air0: 1.66, crash: 0, in: [1, 1], lean: [ln, ln], tilt: ln * 0.12, kick: 0 } };
+    if (n === 2) { const w = (u % 0.9) / 0.9; st.yeti = { z: z + 13.5, a: Math.sin(u * 1.4) * 0.45, hp: 8 - Math.floor(u / 0.9) * 2, t: 9, on: 1, wind: w > 0.5 ? 1 : 0, hurt: w < 0.3 && u > 0.9 ? 0.3 : 0 }; if (w > 0.6) { const k = (w - 0.6) / 0.4; st.balls.push({ z: z + 1.5 + k * 12, a: a + (st.yeti.a - a) * k, h: 1.6 + Math.sin(k * 3) * 0.7 }); st.b.thr = st.T - (w - 0.55) * 0.9; } }
+    return st;
+  },
+};
 definePreview('Bobsled', {
-  blurb: 'Push off together, hop in, then BOTH lean into every curve!',
-  loop: 7.5, still: 2.75,
-  draw(v, t) { pw12Loop(v, t / 7.5, (k, part) => this.scene(v, k * 7.5, part)); },
-  // how fast the sled goes (m/s) and how far it has gone at time t
-  speed: t => (t < 1.5 ? 1 + t * 1.6 : t < 2.2 ? 3.4 + (t - 1.5) * 15 : t < 6.1 ? 14 : Math.max(0, 14 - (t - 6.1) * 18)),
-  travel(t) {
-    if (t < 1.5) return t + 0.8 * t * t;
-    if (t < 2.2) { const d = t - 1.5; return 3.3 + 3.4 * d + 7.5 * d * d; }
-    if (t < 6.1) return 9.355 + 14 * (t - 2.2);
-    const d = Math.min(t - 6.1, 14 / 18); return 63.955 + 14 * d - 9 * d * d;
-  },
-  // the curve under the sled: +1 right, -1 left
-  finS: 9.355 + 14 * 3.8 + 1.4,   // the finish line passes under the sled at t = 6.0
-  curve(v, t) {
-    const sm = k => k * k * (3 - 2 * k);
-    return sm(v.seg(t, 1.9, 2.3)) - sm(v.seg(t, 2.9, 3.3)) - sm(v.seg(t, 3.7, 4.1)) + sm(v.seg(t, 4.6, 5.0));
-  },
-  scene(v, t, part) {
-    const ctx = v.ctx, hor = 72, D = 120, camH = 1, zs = 1.4, fw = 0.7, seg = 1.5;
-    const c = this.curve(v, t), cAhead = this.curve(v, t + 0.35), tr = this.travel(t);
-    const fog = [234, 244, 251];
-    const mix = (col, f) => 'rgb(' + col.map((q, i) => Math.round(q + (fog[i] - q) * f)).join(',') + ')';
-    const P = (lat, h, z) => ({ X: 160 + (lat + cAhead * 0.03 * z * z) * D / z, Y: hor + (camH - h) * D / z });
-    if (part & 1) { // the background: sky, peaks, the ice channel, speed streaks
-      // sky and snowy peaks (they slide the other way as the run bends)
-      v.sky(); v.sun(270, 30, 13);
-      const sh = -cAhead * 40;
-      for (const [layer, col] of [[0, v.c.hillFar], [1, v.c.hillNear]]) for (let i = 0; i < 6; i++) {
-        const x = ((i * 80 + layer * 40 + sh) % 480 + 480) % 480 - 80, h = 26 + v.rand(i + layer * 7) * 26 - layer * 8, w = 50 - layer * 6;
-        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w, hor + 2); ctx.lineTo(x, hor - h); ctx.lineTo(x + w, hor + 2); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - w * 0.3, hor - h * 0.7); ctx.lineTo(x, hor - h); ctx.lineTo(x + w * 0.3, hor - h * 0.7); ctx.lineTo(x, hor - h * 0.6); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = '#f7fcff'; ctx.fillRect(0, hor, v.W, v.H - hor);
-      // the ice channel, far to near: floor, two wall bands and the striped lip on each side
-      const quad = (a, b, cc, d, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a.X, a.Y); ctx.lineTo(b.X, b.Y); ctx.lineTo(cc.X, cc.Y); ctx.lineTo(d.X, d.Y); ctx.closePath(); ctx.fill(); };
-      const prof = [[fw, 0], [1.3, 0.7], [1.42, 0.78]];
-      const walls = [[196, 225, 247], null], wallsR = [[178, 212, 240], null];
-      // the stripes move a whole number of stripe patterns (6 m) over the loop, so the last frame matches the first
-      const off = (tr * 72 / 69.4) % (4 * seg), finZ = this.finS - tr;
-      const drawFinish = () => {
-        if (finZ < 0.7 || finZ > 40) return;
-        const f = Math.min(0.85, finZ / 40), pl = P(-1.6, 0.78, finZ), pr = P(1.6, 0.78, finZ), tl = P(-1.6, 4.2, finZ), trr = P(1.6, 4.2, finZ);
-        const pw = Math.max(1.5, 0.12 * D / finZ);
-        ctx.fillStyle = mix([232, 67, 79], f); ctx.fillRect(pl.X - pw / 2, tl.Y, pw, pl.Y - tl.Y); ctx.fillRect(pr.X - pw / 2, trr.Y, pw, pr.Y - trr.Y);
-        const bh = 0.6 * D / finZ;
-        ctx.fillStyle = mix([42, 39, 64], f); v.rr(tl.X - pw, tl.Y - bh * 0.6, trr.X - tl.X + pw * 2, bh, bh * 0.25); ctx.fill();
-        if (bh > 4) v.text('FINISH', (tl.X + trr.X) / 2, tl.Y - bh * 0.1, Math.min(22, bh * 0.75), '#fff');
-      };
-      for (let i = 24; i >= 0; i--) {
-        let za = 0.6 + i * seg - off, zb = za + seg;
-        if (zb <= 0.6 || za > 31) continue;
-        za = Math.max(0.6, za);
-        const f = Math.pow(Math.min(1, za / 31), 1.2) * 0.9;
-        const A = (l, h) => P(l, h, za), B = (l, h) => P(l, h, zb);
-        quad(A(-fw, 0), A(fw, 0), B(fw, 0), B(-fw, 0), mix(i % 2 ? [232, 245, 255] : [214, 234, 251], f));
-        for (const sd of [-1, 1]) {
-          for (let b = 0; b < 2; b++) {
-            const [l0, h0] = prof[b], [l1, h1] = prof[b + 1];
-            const col = b === 1 ? ((i >> 1) % 2 ? [232, 67, 79] : [79, 143, 224]) : (sd < 0 ? walls : wallsR)[b];
-            quad(A(sd * l0, h0), A(sd * l1, h1), B(sd * l1, h1), B(sd * l0, h0), mix(col, f));
-          }
-        }
-        // the checkered finish line on the floor, and the arch over it
-        if (finZ >= za && finZ < zb) {
-          for (let q = 0; q < 6; q++) quad(P(-fw + q * fw / 3, 0, finZ), P(-fw + (q + 1) * fw / 3, 0, finZ), P(-fw + (q + 1) * fw / 3, 0, finZ + 0.4), P(-fw + q * fw / 3, 0, finZ + 0.4), q % 2 ? '#fff' : '#2a2740');
-        }
-        if (finZ >= za && finZ < zb && finZ > zs) drawFinish();
-      }
-      // speed streaks in the snow beside the run
-      const fast = v.clamp((this.speed(t) - 4) / 10, 0, 1);
-      if (fast > 0) for (let q = 0; q < 6; q++) {
-        const f = v.phase(t, 0.35, q / 6), sd = q % 2 ? 1 : -1, x = 160 + sd * (90 + f * 90 + v.rand(q) * 20), y = 120 + f * 60 + v.rand(q + 9) * 10;
-        ctx.save(); ctx.globalAlpha *= fast * (1 - f) * 0.9; v.line(x, y, x + sd * 10 * (0.5 + f), y + 6 * (0.5 + f), '#fff', 2); ctx.restore();
-      }
-    }
-    if (!(part & 2)) return;
-    // the sled: rides a little up the outer wall in a curve, banked
-    const u = -c * 0.32, sp = P(u, 0.06 * c * c, zs), sc = 0.72, rot = c * 0.2, X = sp.X, Y = sp.Y;
-    const hopA = id => v.seg(t, 1.15 + id * 0.12, 1.5 + id * 0.12);
-    const beat = t < 1.15 ? Math.max(0, Math.sin(Math.PI * v.seg(v.phase(t, 0.5, 0.35), 0, 0.4))) : 0;
-    const joy = v.seg(t, 6.15, 6.35);
-    // seated riders: Pip pilots in front (higher, smaller), Bo brakes at the back; both lean the curve's way
-    const lean = c, hipY = [-112, -40];
-    ctx.fillStyle = 'rgba(40,60,100,0.18)'; ctx.beginPath(); ctx.ellipse(X, Y + 3, 40, 6, rot, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(X, Y); ctx.rotate(rot); ctx.scale(sc, sc);
-    if (joy <= 0) {
-      if (hopA(0) >= 1) pw12Rider(v, 0, lean * 12, hipY[0], 0.62, lean);
-      if (hopA(1) >= 1) pw12Rider(v, 1, lean * 8, hipY[1], 0.78, lean);
-    }
-    ctx.restore();
-    // at the finish they stand up and turn round to cheer
-    if (joy > 0) {
-      const hp = id => v.hop(v.phase(t, 0.5, id * 0.25), 7) * joy;
-      v.hero(0, X - 15, Y - 40 + hp(0) - 6 * joy, { s: 1.05, face: 1, mood: 'joy', shadow: false });
-      v.hero(1, X + 15, Y - 36 + hp(1) - 6 * joy, { s: 1.1, face: -1, mood: 'joy', shadow: false });
-    }
-    ctx.save(); ctx.translate(X, Y); ctx.rotate(rot); ctx.scale(sc, sc);
-    ctx.fillStyle = '#3a3654'; v.rr(-38, -12, 10, 12, 3); ctx.fill(); v.rr(28, -12, 10, 12, 3); ctx.fill();
-    ctx.fillStyle = '#e8434f'; ctx.strokeStyle = '#8a1f2c'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-46, -10); ctx.lineTo(46, -10); ctx.quadraticCurveTo(52, -40, 40, -62); ctx.quadraticCurveTo(0, -74, -40, -62); ctx.quadraticCurveTo(-52, -40, -46, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = v.c.gold; ctx.beginPath(); ctx.moveTo(-48, -32); ctx.lineTo(48, -32); ctx.lineTo(47, -24); ctx.lineTo(-47, -24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(-22, -52, 16, 6, -0.2, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(0, -46, 10, '#fff'); v.star(0, -46, 7, '#e8434f');
-    if (t < 1.6) { ctx.fillStyle = '#5a5a78'; ctx.fillRect(-40, -78, 6, 18); ctx.fillRect(34, -78, 6, 18); ctx.fillRect(-40, -80, 18, 5); ctx.fillRect(22, -80, 18, 5); }
-    ctx.restore();
-    // runners pushing at the start, then hopping up into their seats
-    for (const id of [0, 1]) {
-      const a = hopA(id);
-      if (a >= 1) continue;
-      const rx = X + (id ? 44 : -44), ry = Y + 10, seatY = Y + hipY[id] * sc, e = a * a * (3 - 2 * a);
-      const px = v.lerp(rx, X, e), py = v.lerp(ry, seatY + 20 * sc, e) - Math.sin(Math.PI * a) * 26;
-      pw12Runner(v, id, px, py, v.lerp(0.36, 0.26, e), t * 13 + id * 2, a > 0 ? 0 : beat);
-    }
-    // arrow badges above both riders while they lean into a curve
-    if (Math.abs(c) > 0.35 && joy <= 0) {
-      const dir = Math.sign(c), al = v.clamp((Math.abs(c) - 0.35) / 0.3, 0, 1);
-      ctx.save(); ctx.globalAlpha *= al;
-      for (const id of [0, 1]) {
-        // beside each rider's helmet: hips, then up the leaning body, then the sled's bank
-        const hx0 = lean * (id ? 8 : 12), hy0 = hipY[id], rs = id ? 0.78 : 0.62, la = lean * 0.3 + rot;
-        const lx = hx0 * Math.cos(rot) - hy0 * Math.sin(rot), ly = hx0 * Math.sin(rot) + hy0 * Math.cos(rot);
-        const hxS = X + lx * sc + Math.sin(la) * 68 * rs * sc, hyS = Y + ly * sc - Math.cos(la) * 68 * rs * sc;
-        const bx = hxS + (id ? 27 : -25), by = hyS + (id ? 4 : -2);
-        v.fillCircle(bx, by, 10, id ? v.c.bo : v.c.pip); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; v.circle(bx, by, 10); ctx.stroke();
-        v.arrow(bx - dir * 5, by, bx + dir * 5, by, '#fff', 2.5);
-      }
-      ctx.restore();
-    }
-    // words
-    if (t > 0.2 && t < 1.15) v.label('PUSH!', 160, 30, 18 + beat * 3, '#fff');
-    if (t > 1.15 && t < 1.75) v.label('HOP IN!', 160, 30, 18, v.c.gold);
-    if ((t > 1.95 && t < 2.9) || (t > 3.75 && t < 4.6)) v.label('LEAN!', 160, 20, 18, '#fff');
-    if ((t > 3.0 && t < 3.6) || (t > 4.75 && t < 5.4)) v.label('SMOOTH!', 160, 20, 18, '#8fe3b0');
-    if (joy > 0) {
-      pw12Medal(v, 160, 26, v.ease.back(v.seg(t, 6.2, 6.45)) * 1.3);
-      v.label('GOLD!', 214, 36, 18 * joy, v.c.gold);
-      v.confetti(X, Y - 70, v.seg(t, 6.15, 7.3), 22);
-    }
+  blurb: 'One long ice run down the mountain. Lean the same way, leap together, and mind the Yeti!',
+  loop: 8.8, still: 5.4,
+  draw(v, t) {
+    const c = v.ctx, n = Math.min(3, Math.floor(t / 2.2)), u = t - n * 2.2, M = MODES.bobsled, keep = [G.mst, G.mode, Lumen.lamp, Lumen.look, SV.sp, SLD.N];
+    c.save(); c.scale(v.W / W, v.W / W); v.game(() => { try { G.mst = pw12Sled.moment(v, n, u); G.mode = 'preview'; SLD.N = 56; Lumen.lamp = Lumen.look = () => {}; SV.st = null; SV.sp = []; SV.yaw = n * 2; M.backdrop(); M.draw(); M.drawTop(); } finally { [G.mst, G.mode, Lumen.lamp, Lumen.look, SV.sp, SLD.N] = keep; SV.st = null; } }); c.restore();
+    const k = Math.max(0, 1 - u / 0.28, 1 - (2.2 - u) / 0.14); if (k > 0) { c.fillStyle = `rgba(240,248,255,${k * 0.9})`; c.fillRect(0, 0, v.W, v.H); }
   },
 });
 

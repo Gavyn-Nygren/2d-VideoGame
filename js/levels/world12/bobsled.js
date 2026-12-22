@@ -1,1218 +1,429 @@
-/* Pip & Bo - Level 12-2 Bobsled (team). */
+/* Pip & Bo - 12-2 Bobsled (rebuilt Dec 2026, team): one ride from the summit to the stadium, seen from behind the sled.
+   Push off together on the beat, jump in, then lean the same way into every bend: each lean is half the steering, so two
+   against each other cancel out. The run is a pipe (radius R, an angle a on its wall): bends carry the sled up the wall,
+   leaning brings it down, over the lip it tips out. Pip in front throws snowballs, Bo at the back drifts through the red
+   bends (more grip, and letting go gives a shot of speed). ▲ lifts your own end of the sled over a log, both together leap
+   a gap; ▼ ducks under beams and makes the sled quicker.
+   Summit at sunset > Lantern Woods > Crystal Tunnel (a whole tube: ride over the ceiling) > the Yeti, on his own slab of
+   ice > the village > the stadium. Medals: crystals. A crash costs five and a moment; logs and gaps need both, so nobody
+   finishes alone. The track is made once (sldTrack: a bend k and a slope s every 4 m, and the items), the same every time.
+   The picture is real perspective: sldView works out where every 4 m of the pipe are on the screen, at(z, a, h) turns a
+   place on the track (metres along, angle, height off the ice) into [x, y, pixels in a metre]. Paint: SLDart, WINTER. */
 'use strict';
 
-/* ===== 12-2 Bobsled (mode 'bobsled', World 12 "Winter Games", teamwork) ======================================
-   Pip and Bo ride ONE two-person bobsled down a twisting ice run, seen from just behind the sled (a "chase cam": the
-   track is drawn in pseudo-3D by the mode itself; def.ownStep + def.ownHUD; the engine grid only holds the spawns).
-   START: both push the sled down the start ramp with the action button (push) on the beat of a ticking beat marker.
-     A push on the beat is strong, off the beat is weak, one push per beat each, and both on the same beat is a
-     TOGETHER! bonus. In the gold hop zone each rider hops in with ▲. Anyone still out at the start line scrambles in
-     ("Hop in!") and the sled loses speed. The run clock starts at GO.
-   RUN: every curve needs BOTH riders to lean its way (◀ or ▶), held steady (taps and ◀▶ flip-flops don't count).
-     Both = a smooth banked line, and a smooth curve gives a short speed boost. One = a wobble: the sled slows and
-     climbs the outer wall. Nobody, or a wrong-way lean = it climbs fast. At the lip it stops ("Whoa!") until both lean
-     the right way and it slides back down. A curve nobody leaned together in can't be left (the sled waits on the lip
-     at its end), so one rider alone (or with an idle or button-mashing partner) can never finish a run. S-bends show
-     "Flip" just before the switch, and a lean either way is fine for a moment around it. Nothing ever crashes.
-   Jobs (swap every run): the PILOT (front seat) steers on the straights to fly through snow-gate rings (a 3 s speed
-     boost, worth about half a second each) and sees the next curve early in their badge; their action CALLs it out
-     ("RIGHT!"), which also shows it in the brakeman's badge. The BRAKEMAN (back seat) holds the action from the first
-     red BRAKE board to slow to hairpin speed. From the second board the sled can't speed up, so braking at the first
-     board is the quickest safe way in; a bit fast = a wobble up the wall, too fast = up on the lip, nearly stopped,
-     then a slow climb back to speed in the flat hairpin (about 3-4 s lost).
-   Both: hold ▼ in TUCK zones (both tucked = fastest), and press ▲ together just before a jump bump (Big air!).
-   Gold help (announced): after 4 wobbly curves in a run (or 4 s stuck on the lip), LUCKY RAILS: a lean held for a
-     moment counts for 0.9 s after you let go, the sled climbs slower, and the hop window is wider. It still needs both
-     riders, and taps never count as a lean.
-   10 s with no press from one rider pauses the sled ("Brrr!") until they press something.
-   4 runs (rooms); the official time is the sum of the four run times; medal by that total (MODES.bobsled.medals).
-   Room def: { title, tip, pilot: 0|1, par (s, a clean run), course: [tokens], act }. Course tokens (lengths in m):
-     sN straight · lN / rN curve · LN / RN big curve · hl / hr hairpin (75 m, BRAKE boards before it)
-     zlr / zrl S-bend (two quick curves, the lean flips) · tN tuck zone · j jump bump · o<u> a snow-gate ring at
-     lateral u (-0.8..0.8, 0 = middle) · F the finish line
-   Medal (MODES.bobsled.medals): the summed run times against the summed room pars (a perfect pair), and the Whoas
-   (K.goldX and friends).
-   Only MODES.bobsled and Sfx.extra.bobsled* are visible outside this block; MODES.bobsled.api has helpers for the
-   computer brain and bot tests. All state lives in G.mst. */
-{
-  const BOB = {
-    SEG: 3, drawN: 92, near: 0.35,              // track segment length (m), segments drawn, near clip (m)
-    floorW: 1.2, wallR: 1.0, wallA: 1.38,        // floor half-width, wall radius, wall angle at the lip (rad)
-    camH: 1.5, camBack: 7.5, D: 1100, hor: 158,  // the chase camera
-    sledRear: 1.25, runS: 0.62,                  // the sled's back end, behind its centre (m); runners' size (cartoon)
-    curv: 0.065,                                 // how hard a curve of strength 1 bends on screen
-    // speeds (m/s; 27 m/s = 97 km/h)
-    cruise: 27, tuckBoth: 33, tuckOne: 29.5, gAcc: 3.6, drag: 2.2,
-    // the push start
-    rampLen: 54, hopLen: 15, beat: 0.5, beatWin: 0.12, pushK: 1.7, pushMax: 12.5, pushOff: 0.4, together: 0.7,
-    rampAcc: 0.45, lateKeep: 0.7, readyT: 1.0,
-    // curves
-    latch: 0.22, latchLucky: 0.9, settle: 0.12, smoothBad: 0.3, smoothBadLucky: 0.6,
-    uSettle: 2.4, uRiseOne: 1.05, uRiseNone: 1.8, luckyRise: 0.55,
-    decOne: 7.5, decNone: 11, lipU: 1.9, lipDec: 16, needGood: 0.15, whoaU: 1.62, smoothBoost: 3.5, smoothT: 1.5,
-    steer: 1.35, steerMax: 0.88,
-    // hairpins, bumps, rings, tuck
-    // hairpins: BRAKE boards at brakeSign and hpZone m before. From the 2nd board the sled can't speed up past hpMax
-    // (and slows a little by itself), so braking from the 1st board is the quickest safe way in. A bit fast = a wobble
-    // up the wall; too fast = up on the lip, nearly stopped (it waits for both leans), then a slow climb back to speed.
-    hpMax: 16.5, hpTol: 1.5, hpBit: 2.5, hpZoneDec: 5, brakeDec: 14, brakeMin: 8, brakeSign: 55, hpZone: 26, hpPre: 30, hpPreDec: 4, vMax: 38, hpAcc: 2.2, tooFastV: 2.5, bitFastKeep: 0.7,
-    hopWin: 0.75, hopWinLucky: 1.15, bumpOne: 0.84, bumpNone: 0.72, bumpLen: 18,
-    // boosts (a higher top speed for a while): snow rings and smooth curves
-    ringR: 0.3, ringBoost: 9, ringT: 3, boostAcc: 9,
-    // S-bends: the flip has a little grace either side of the switch
-    flipCue: 0.45, flipEarly: 0.35, flipGrace: 0.35, luckyHold: 0.25,
-    // flow
-    goldX: 1.07, silverX: 1.35, goldWhoas: 3, silverWhoas: 10,   // medals (x the summed room pars)
-    afkT: 10, luckyAfter: 4, stallLucky: 4, finT: 2.6, callEarly: 3.6, callLate: 1.15, hintLife: 2.6,
-  };
-  const K = BOB;
-  const FOG = [234, 244, 251];
-
-  /* ---------- the course: tokens -> features and drawing segments ---------- */
-  function bobCompile(def) {
-    const c = { curves: [], tucks: [], bumps: [], rings: [], boards: [], deco: {}, finish: 0, zMin: -K.rampLen - 40 };
-    let z = 0;
-    const curve = (dir, len, k, kind) => { c.curves.push({ i: c.curves.length, z0: z, z1: z + len, dir, k, kind, bad: 0, good: 0, tIn: 0, whoa: false, done: false, entered: false }); z += len; };
-    for (const tk of def.course || []) {
-      const t = String(tk), ch = t[0], n = parseFloat(t.slice(1)) || 0;
-      if (ch === 's') z += n;
-      else if (ch === 'l' || ch === 'r') curve(ch === 'r' ? 1 : -1, n, 1, 'curve');
-      else if (ch === 'L' || ch === 'R') curve(ch === 'R' ? 1 : -1, n, 1.45, 'big');
-      else if (ch === 'h') { c.boards.push({ z: z - K.brakeSign, kind: 'brake' }, { z: z - K.hpZone, kind: 'brake' }); curve(t[1] === 'r' ? 1 : -1, 75, 2.1, 'hair'); }
-      else if (ch === 'z') { const d = t[1] === 'r' ? 1 : -1; curve(d, 38, 1.1, 's'); curve(-d, 38, 1.1, 's'); }
-      else if (ch === 't') { c.tucks.push({ z0: z, z1: z + n, both: 0, t: 0, done: false }); c.boards.push({ z: z - 30, kind: 'tuck' }); z += n; }
-      else if (ch === 'j') { c.bumps.push({ z: z + 22, done: false }); c.boards.push({ z: z - 50, kind: 'hop' }); z += 44; }
-      else if (ch === 'o') c.rings.push({ z, u: clamp(n, -0.85, 0.85), got: false, t: 0 });
-      else if (ch === 'F') c.finish = z;
-    }
-    if (!c.finish) c.finish = z;
-    // back-to-back curves (S-bends): each knows its neighbour, for the flip's grace
-    for (const cv of c.curves) { const nx = c.curves[cv.i + 1]; if (nx && nx.z0 === cv.z1 && nx.dir !== cv.dir) { cv.next = nx; nx.prev = cv; } }
-    c.zMax = c.finish + 420;
-    // call boards before each curve that starts after a straight (on the outer wall), chevrons inside it
-    for (const cv of c.curves) {
-      const prev = c.curves[cv.i - 1];
-      if (!prev || cv.z0 - prev.z1 > 20) c.boards.push({ z: cv.z0 - 42, kind: 'call', dir: cv.dir, side: -cv.dir, hair: cv.kind === 'hair' });
-      for (let zz = cv.z0 + 6; zz < cv.z1 - 4; zz += 12) c.boards.push({ z: zz, kind: 'chev', dir: cv.dir, side: -cv.dir });
-    }
-    // drawing segments: curvature (eased in and out) and the hills
-    const n = Math.ceil((c.zMax - c.zMin) / K.SEG) + K.drawN + 4;
-    c.segC = new Float32Array(n);
-    for (const cv of c.curves) {
-      const len = cv.z1 - cv.z0, ramp = Math.min(18, len * 0.3);
-      for (let i = Math.floor((cv.z0 - c.zMin) / K.SEG); i <= Math.ceil((cv.z1 - c.zMin) / K.SEG); i++) {
-        const zz = c.zMin + (i + 0.5) * K.SEG;
-        if (zz < cv.z0 || zz > cv.z1 || i < 0 || i >= n) continue;
-        const e = Math.min(1, (zz - cv.z0) / ramp, (cv.z1 - zz) / ramp);
-        c.segC[i] += cv.dir * cv.k * K.curv * (e * e * (3 - 2 * e));
-      }
-    }
-    // scenery (seeded by the room, so every play looks the same)
-    const seed = (def.pilot || 0) * 97 + (def.course || []).length * 13;
-    for (let i = 0; i < n; i++) {
-      const zz = c.zMin + i * K.SEG, h = hash(i, seed);
-      const out = [];
-      if (h % 5 < 2) out.push({ kind: 'pine', lat: (h & 1 ? 1 : -1) * (4.2 + ((h >> 3) % 90) / 10), s: 0.8 + ((h >> 9) % 60) / 100 });
-      if ((h >> 5) % 11 === 0) out.push({ kind: 'pine', lat: (h & 2 ? 1 : -1) * (12 + ((h >> 12) % 120) / 10), s: 1.2 });
-      if ((zz > -K.rampLen - 6 && zz < 12) || (zz > c.finish - 40 && zz < c.finish + 30)) {
-        if (h % 3 === 0) out.push({ kind: 'fan', lat: (h & 4 ? 1 : -1) * (3.8 + ((h >> 4) % 20) / 10), col: (h >> 7) % 4, ph: (h % 100) / 16 });
-        if (h % 4 === 1) out.push({ kind: 'flag', lat: (h & 8 ? 1 : -1) * 2.7, col: (h >> 6) % 4 });
-      } else if ((h >> 8) % 23 === 0) out.push({ kind: 'fan', lat: (h & 4 ? 1 : -1) * (3.8 + ((h >> 4) % 15) / 10), col: (h >> 7) % 4, ph: (h % 100) / 16 });
-      if (out.length) c.deco[i] = out;
-    }
-    c.curveN = c.curves.length;
-    c.ringN = c.rings.length;
-    return c;
-  }
-  const bobHill = z => 1.1 * Math.sin(z / 97) + 0.5 * Math.sin(z / 43 + 1.3);
-  function bobTrackY(st, z) {
-    let y = bobHill(z);
-    for (const b of st.c.bumps) { const d = z - b.z; if (Math.abs(d) < K.bumpLen / 2) { const u = Math.cos(Math.PI * d / K.bumpLen); y += 0.85 * u * u; } }
-    return y;
-  }
-  const bobCurveAt = (st, z) => st.c.curves.find(cv => z >= cv.z0 && z < cv.z1) || null;
-  const bobTuckAt = (st, z) => st.c.tucks.find(t => z >= t.z0 && z < t.z1) || null;
-  // the features ahead of the sled within d metres, nearest first ({ kind, z, dist, ... })
-  function bobAhead(st, d) {
-    const z = st.s.z, out = [];
-    for (const cv of st.c.curves) if (cv.z1 > z && cv.z0 < z + d) out.push({ kind: cv.kind === 'hair' ? 'hairpin' : 'curve', z: cv.z0, dist: cv.z0 - z, dir: cv.dir, k: cv.k, cv, inside: z >= cv.z0 });
-    for (const t of st.c.tucks) if (t.z1 > z && t.z0 < z + d) out.push({ kind: 'tuck', z: t.z0, dist: t.z0 - z, z1: t.z1, inside: z >= t.z0 });
-    for (const b of st.c.bumps) if (b.z > z && b.z < z + d) out.push({ kind: 'bump', z: b.z, dist: b.z - z });
-    for (const r of st.c.rings) if (!r.got && r.z > z && r.z < z + d) out.push({ kind: 'ring', z: r.z, dist: r.z - z, u: r.u });
-    return out.sort((a, b) => a.dist - b.dist);
-  }
-  // the wall profile: lateral position u (|u| <= 1 the floor, 1..2 up the wall) -> lateral metres, height, tilt
-  function bobPose(u) {
-    const a = Math.abs(u), s = Math.sign(u) || 1;
-    if (a <= 1) return { x: u * K.floorW, y: 0, tilt: 0 };
-    const th = Math.min(1, a - 1) * K.wallA;
-    return { x: s * (K.floorW + K.wallR * Math.sin(th)), y: K.wallR * (1 - Math.cos(th)), tilt: s * th };
-  }
-
-  /* ---------- keys, hints, labels ---------- */
-  const bobQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-  function bobKey(id, what) {
-    const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-    if (what === 'hop') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-    if (what === 'tuck') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-    if (what === 'left') return pad ? '◀' : touch ? '◀' : id === 0 ? 'A' : '←';
-    if (what === 'right') return pad ? '▶' : touch ? '▶' : id === 0 ? 'D' : '→';
-    if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-    return '';
-  }
-  const bobDirKey = (id, dir) => bobKey(id, dir > 0 ? 'right' : 'left');
-  const bobArrow = dir => (dir > 0 ? '▶' : '◀');
-  function bobHint(st, id, text, life) { if (bobQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || K.hintLife }; }
-  function bobHintOnce(st, key, id, text, life) { if (st.hinted[key]) return; st.hinted[key] = true; bobHint(st, id, text, life); }
-  function bobMsg(st, text, col, life) { st.msg = { text, col: col || C.paper, t: 0, life: life || 2.6 }; }
-  // pops: screen text rising from the middle of the sled ('mid'), or over a rider's head (who = 0 / 1)
-  function bobPop(st, s, col, size, who) {
-    const same = st.pops.find(q => q.s === s && q.who === (who == null ? -1 : who));
-    if (same) { same.t = 0; return; }
-    st.popSide = -(st.popSide || 1);
-    st.pops.push({ s, col: col || '#ffffff', size: size || 22, t: 0, who: who == null ? -1 : who, side: st.popSide, dx: (Math.random() - 0.5) * 30 }); if (st.pops.length > 8) st.pops.shift(); }
-  function bobPart(st, z, x, y, vz, vx, vy, life, col, size, kind) {
-    if (st.parts.length > 260) st.parts.shift();
-    st.parts.push({ z, x, y, vz, vx, vy, life, max: life, col, size, kind: kind || 'dot' });
-  }
-  // the touch buttons and the top-bar legend name each player's own action: both push at the start; in the run the
-  // pilot calls the curves and the brakeman brakes (the framework has one act label set per level)
-  let bobLabelEls = null;
-  function bobActLabels(st) {
-    const start = st.phase === 'ready' || st.phase === 'push';
-    const want = id => (id < 0 ? (start ? 'push' : 'job') : start ? 'push' : id === st.pilot ? 'call' : 'brake');
-    const labs = [want(0), want(1)];
-    if (st.labKey === labs.join()) return;
-    st.labKey = labs.join();
-    try { if (G.level && G.level.def) G.level.def.act = { label: start ? 'push' : 'act', labels: labs }; } catch (e) { /* ignore */ }
-    try {
-      if (!bobLabelEls || !bobLabelEls.every(o => document.contains(o.el))) bobLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-        const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-        const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-        return { el, id };
-      });
-      let changed = false;
-      for (const o of bobLabelEls) { const w = want(o.id); if (o.el.textContent !== w) { o.el.textContent = w; changed = true; } }
-      if (changed && typeof fitActLabels === 'function') fitActLabels();
-    } catch (e) { /* labels stay as the framework set them */ }
-  }
-
-  /* ---------- a run (room) ---------- */
-  function bobRoom(st, L, k) {
-    const def = L.def;
-    st.k = k; st.title = def.title || ''; st.pilot = def.pilot || 0; st.brake = 1 - st.pilot;
-    st.c = bobCompile(def);
-    st.s = { z: -K.rampLen, v: 0, u: 0, air: 0, airDur: 0, airH: 0, stall: 0, brake: false, tilt: 0, shake: 0, boostT: 0, ringT: 0 };
-    st.r = [0, 1].map(id => ({ in: false, hopA: 0, lean: 0, tuck: 0, hopT: 0, runPh: id * 1.7, pushT: 0, call: 0 }));
-    st.phase = 'ready'; st.readyT = 0; st.goT = 0; st.pt = 0; st.lastBeat = -99; st.runStart = 0; st.finT = 0;
-    st.pushBeat = [-99, -99]; st.pushOn = [false, false];
-    st.lean = [0, 0]; st.leanT = [-99, -99]; st.leanSince = [-99, -99]; st.rawPrev = [0, 0]; st.holdLen = [0, 0]; st.hopP = [-99, -99]; st.prevUp = [true, true];
-    st.lastIn = [G.time, G.time]; st.afk = false; st.lucky = false; st.wobbly = 0;
-    st.called = -1; st.callSaid = -1;
-    st.hints = [null, null]; st.hinted = {}; st.msg = null; st.pops = []; st.parts = [];
-    st.camX = 0; st.skyX = st.skyX || 0; st.labKey = '';
-    st.stats.runT[k] = null;
-    st.stats.curves += st.c.curveN; st.stats.ringN += st.c.ringN;
-    bobActLabels(st);
-  }
-
-  /* ---------- the tick (def.ownStep: this is all of it) ---------- */
-  function bobStep(st, dt) {
-    if (!st.s) return;
-    const ps = G.players, s = st.s;
-    // presses: hops (▲ / controller A / stick up), action, any input (for "Brrr!")
-    const hop = [0, 1].map(k => { const p = ps[k], up = !!p.input.up, e = p.pendingJump || (up && !st.prevUp[k]); st.prevUp[k] = up; p.pendingJump = false; return e; });
-    const act = [0, 1].map(k => { const a = ps[k].pendingAct; ps[k].pendingAct = false; return a; });
-    for (const k of [0, 1]) {
-      const i = ps[k].input;
-      if (G.introT > 0) { st.lastIn[k] = G.time; continue; }
-      if (hop[k] || act[k] || i.left || i.right || i.down || i.jump || i.act || i.up) st.lastIn[k] = G.time;
-      const raw = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      if (raw !== st.rawPrev[k]) st.leanSince[k] = G.time;   // a new hold starts (or a release)
-      st.rawPrev[k] = raw;
-      if (raw) { st.lean[k] = raw; st.leanT[k] = G.time; st.holdLen[k] = G.time - st.leanSince[k]; }
-      if (hop[k]) st.hopP[k] = G.time;
-    }
-    if (st.phase === 'ready') bobReady(st, dt);
-    else if (st.phase === 'push') bobPush(st, dt, hop, act);
-    else if (st.phase === 'run') bobRun(st, dt, hop, act);
-    else if (st.phase === 'finish') { if (bobFinStep(st, dt)) return; }
-    bobRiders(st, dt, hop);
-    bobFx(st, dt);
-    bobActLabels(st);
-  }
-  // each rider's effective lean: it counts once held steady for a moment (taps and flip-flopping ◀▶ count as no lean),
-  // and for a moment after you let go of a steady hold (longer with Lucky rails, after a real hold)
-  function bobLeanOf(st, k) {
-    const i = G.players[k].input, raw = (i.right ? 1 : 0) - (i.left ? 1 : 0), settle = st.lucky ? K.settle / 2 : K.settle;
-    if (raw) return G.time - st.leanSince[k] >= settle ? raw : 0;
-    const latch = st.lucky && st.holdLen[k] >= K.luckyHold ? K.latchLucky : K.latch;
-    return st.holdLen[k] >= settle && G.time - st.leanT[k] <= latch ? st.lean[k] : 0;
-  }
-  function bobReady(st, dt) {
-    if (G.introT > 0) { st.readyT = 0; return; }
-    const t0 = st.readyT;
-    st.readyT += dt;
-    // two ready beats, then GO on the third
-    for (let b = 0; b < 2; b++) if (t0 < b * K.beat + 0.001 && st.readyT >= b * K.beat + 0.001) { Sfx.play('bobsledBeat'); bobPop(st, b ? 'Set...' : 'Ready...', '#ffffff', 30); }
-    if (st.readyT >= K.readyT) {
-      st.phase = 'push'; st.goT = G.time; st.pt = 0; st.lastBeat = 0; st.runStart = G.time;
-      Sfx.play('bobsledGo'); bobPop(st, 'GO! Push!', C.gold, 38);
-      rumble(0, 0.15, 0.35, 90); rumble(1, 0.15, 0.35, 90);
-      for (const k of [0, 1]) bobHint(st, k, 'Push ' + bobKey(k, 'act') + ' on the beat!', 2.4);
-    }
-  }
-  function bobPush(st, dt, hop, act) {
-    const s = st.s, ps = G.players;
-    st.pt += dt;
-    const bi = Math.floor(st.pt / K.beat + 1e-6);
-    if (bi > st.lastBeat) { st.lastBeat = bi; Sfx.play('bobsledBeat'); }
-    const hopZone = s.z >= -K.hopLen;
-    for (const k of [0, 1]) {
-      const R = st.r[k];
-      if (R.in) continue;
-      const nb = Math.round(st.pt / K.beat), off = Math.abs(st.pt - nb * K.beat);
-      if (act[k] && st.pushBeat[k] !== nb) {           // one push per beat each
-        const on = off <= K.beatWin * (st.lucky ? 1.5 : 1);
-        st.pushBeat[k] = nb; st.pushOn[k] = on; R.pushT = 0.25;
-        let imp = on ? 1 : K.pushOff;
-        const o = 1 - k, together = on && !st.r[o].in && st.pushBeat[o] === nb && st.pushOn[o];
-        if (together) { imp += K.together; st.stats.together++; bobPop(st, 'TOGETHER!', C.gold, 26); Sfx.play('bobsledTogether'); rumble(0, 0, 0.3, 60); rumble(1, 0, 0.3, 60); }
-        else if (on) Sfx.play('bobsledPush', k);
-        else { Sfx.play('bobsledPushOff', k); bobHintOnce(st, 'offbeat' + k, k, 'Push on the beat: ' + bobKey(k, 'act') + ' when the dot flashes!', 2.2); }
-        s.v += imp * K.pushK * Math.max(0, 1 - s.v / K.pushMax);
-        st.stats.pushes[k]++;
-        if (on) st.stats.onBeat[k]++;
-      }
-      if (hop[k]) {
-        if (hopZone) bobHopIn(st, k, false);
-        else bobHintOnce(st, 'early' + k, k, 'Push first! Hop in ' + bobKey(k, 'hop') + ' on the gold line', 2.2);
-      }
-    }
-    if (s.v > 0.3) s.v += K.rampAcc * dt;
-    s.z += s.v * dt;
-    if (hopZone && !st.hinted.hopzone) { st.hinted.hopzone = true; for (const k of [0, 1]) if (!st.r[k].in) bobHint(st, k, 'Hop in! ' + bobKey(k, 'hop'), 2.2); Sfx.play('bobsledCall'); }
-    // Brrr: somebody isn't pushing
-    const idle = [0, 1].filter(k => G.time - st.lastIn[k] > K.afkT && !st.r[k].in);
-    if (idle.length && !st.msg) {
-      const solo = typeof cpuSolo === 'function' && cpuSolo(), me = solo ? cpuHuman() : -1;
-      if (solo) { if (idle.includes(me)) bobMsg(st, 'Brrr! Push ' + bobKey(me, 'act') + ' on the beat!', '#c8f1ff', 3); }
-      else bobMsg(st, idle.length === 2 ? 'Brrr! Both push ' + bobKey(0, 'act') + ' and ' + bobKey(1, 'act') + ' on the beat!' : 'Brrr! ' + NAMES[idle[0]] + ', help push!', '#c8f1ff', 3);
-    }
-    // the start line: anyone still out scrambles in
-    if (s.z >= 0) {
-      for (const k of [0, 1]) if (!st.r[k].in) bobHopIn(st, k, true);
-      st.phase = 'run';
-      st.stats.startV = Math.max(st.stats.startV, s.v);
-      bobPop(st, Math.round(s.v * 3.6) + ' km/h start!', '#ffffff', 22);
-    }
-  }
-  function bobHopIn(st, k, late) {
-    const R = st.r[k], s = st.s;
-    R.in = true; R.hopA = 0.001;
-    if (late) {
-      s.v *= K.lateKeep; st.stats.late++;
-      bobPop(st, 'Hop in, ' + NAMES[k] + '!', PCOL[k], 22, k);
-      Sfx.play('bobsledScramble');
-      bobHint(st, k, 'Hop in sooner: ' + bobKey(k, 'hop') + ' in the gold zone', 2.6);
-    } else { Sfx.play('bobsledHop', k); bobPop(st, 'In!', PCOL[k], 20, k); }
-  }
-  function bobRun(st, dt, hop, act) {
-    const s = st.s, ps = G.players, P = st.pilot, B = st.brake;
-    const zPrev = s.z, cv = bobCurveAt(st, s.z), tk = bobTuckAt(st, s.z);
-    // Brrr: one rider pressed nothing for 10 s
-    const idle = [0, 1].filter(k => G.time - st.lastIn[k] > K.afkT);
-    if (idle.length && !st.afk) { st.afk = true; Sfx.play('bobsledBrrr'); }
-    if (st.afk && !idle.length) { st.afk = false; if (st.msg && st.msg.brrr) st.msg = null; }
-    if (st.afk) {
-      const solo = typeof cpuSolo === 'function' && cpuSolo();
-      bobMsg(st, 'Brrr! ' + (idle.length === 2 || solo ? 'Press any button to slide on!' : NAMES[idle[0]] + ', press any button to slide on!'), '#c8f1ff', 0.5); st.msg.brrr = true;
-    }
-    // the pilot's call
-    if (act[P]) {
-      const nx = bobAhead(st, 260).find(f => f.kind === 'curve' || f.kind === 'hairpin');
-      st.r[P].call = 0.9;
-      Sfx.play('bobsledCall', P);
-      if (nx) { st.called = nx.cv.i; bobPop(st, nx.kind === 'hairpin' ? 'HAIRPIN ' + (nx.dir > 0 ? 'RIGHT!' : 'LEFT!') : nx.dir > 0 ? 'RIGHT!' : 'LEFT!', PCOL[P], 22, P); st.stats.calls++; }
-      else bobPop(st, 'Wheee!', PCOL[P], 20, P);
-    }
-    if (act[B] && !bobAhead(st, K.brakeSign + K.hpPre).some(f => f.kind === 'hairpin')) bobHintOnce(st, 'savebrake', B, 'Save the brake for the hairpins (BRAKE boards)!', 2.6);
-    // speed target
-    let target = K.cruise, up = K.gAcc, down = K.drag;
-    if (tk) {
-      const n = [0, 1].filter(k => ps[k].input.down).length;
-      target = n === 2 ? K.tuckBoth : n === 1 ? K.tuckOne : K.cruise;
-      tk.t += dt; if (n === 2) tk.both += dt;
-    }
-    // boosts (rings, smooth curves): a higher top speed for a moment (they end as the BRAKE boards come up)
-    const hpA = st.c.curves.find(q => q.kind === 'hair' && q.z0 > s.z && q.z0 - s.z <= K.brakeSign + K.hpPre);
-    if (s.boostT > 0) { s.boostT -= dt; target += K.smoothBoost; up = K.boostAcc; }
-    if (s.ringT > 0) { s.ringT -= dt; target += K.ringBoost; up = K.boostAcc; }
-    target = Math.min(target, K.vMax);
-    // (just before a hairpin's BRAKE boards the track flattens: boosts end and the sled eases back to cruise speed)
-    if (hpA) { s.boostT = s.ringT = 0; target = Math.min(target, K.cruise); down = Math.max(down, K.hpPreDec); }
-    let sync = 2;
-    if (cv) {
-      const dir = cv.dir, outer = -dir, sq = Math.sqrt(cv.k);
-      if (!cv.entered) bobEnterCurve(st, cv);
-      cv.tIn += dt;
-      // S-bends: just before the switch a lean the next way is fine, and just after it a lean the old way is too
-      const flip = (cv.next && (cv.z1 - s.z) / Math.max(4, s.v) <= K.flipEarly) ? cv.next.dir : cv.prev && cv.tIn <= K.flipGrace ? cv.prev.dir : 0;
-      const le = [bobLeanOf(st, 0), bobLeanOf(st, 1)], ok = l => l === dir || (flip && l === flip);
-      const nR = le.filter(ok).length, nW = le.filter(l => l && !ok(l)).length;
-      sync = nR === 2 ? 2 : nR === 1 && nW === 0 ? 1 : 0;
-      // (in the grace just after the switch, nobody leaning yet is no worse than one)
-      if (cv.prev && cv.tIn <= K.flipGrace && sync === 0 && nW === 0) sync = 1;
-      if (sync === 2) cv.good += dt;
-      if (sync === 2) s.u = approach(s.u, outer * (1.08 + 0.12 * cv.k), K.uSettle * dt);
-      else {
-        const rise = (sync === 1 ? K.uRiseOne : K.uRiseNone) * sq * (st.lucky ? K.luckyRise : 1);
-        s.u = approach(s.u, outer * 2, rise * dt);
-        target = 0; down = (sync === 1 ? K.decOne : K.decNone) * sq * (st.lucky ? 0.7 : 1);
-        cv.bad += dt;
-      }
-      if (cv.kind === 'hair') { target = Math.min(target, K.hpMax); up = Math.min(up, K.hpAcc); }   // (flat: slow to pick up speed)
-      if (Math.abs(s.u) > K.whoaU && !cv.whoa) { cv.whoa = true; st.stats.whoas++; bobPop(st, 'Whoa!', '#ffffff', 30); Sfx.play('bobsledWhoa'); rumble(0, 0.4, 0.4, 160); rumble(1, 0.4, 0.4, 160); if (!reduceMotion) G.shake = Math.max(G.shake, 0.12); }
-      if (Math.abs(s.u) >= K.lipU) { target = 0; down = Math.max(down, K.lipDec); s.stall += dt; } else s.stall = 0;
-      if (s.stall > 0.9 && !st.msg) bobMsg(st, 'Stuck on the lip! Both lean ' + bobArrow(dir) + ' to slide down', '#c8f1ff', 2);
-      if (s.stall > K.stallLucky) bobLucky(st);
-      if (sync < 2) for (const k of [0, 1]) if (!ok(le[k]) && cv.bad > 0.2) bobHintOnce(st, 'lean' + k + '_' + cv.i, k, 'Lean ' + bobDirKey(k, dir) + ' too!', 1.6);
-    } else {
-      // straights: the sled slides back down to the floor, and the pilot steers between the lanes (rings)
-      if (Math.abs(s.u) > K.steerMax) s.u = approach(s.u, Math.sign(s.u) * K.steerMax, K.uSettle * dt);
-      else {
-        const pi = ps[P].input, d = (pi.right ? 1 : 0) - (pi.left ? 1 : 0);
-        s.u = clamp(s.u + d * K.steer * dt, -K.steerMax, K.steerMax);
-      }
-      const bi = ps[B].input;
-      if ((bi.left || bi.right) && !bobAhead(st, 40).some(f => f.kind === 'curve' || f.kind === 'hairpin')) {
-        st.wrongT = (st.wrongT || 0) + dt;
-        if (st.wrongT > 1.3 && bobAhead(st, 90).some(f => f.kind === 'ring')) bobHintOnce(st, 'steer' + B, B, NAMES[P] + ' steers to the rings. You lean in curves!', 2.6);
-      } else st.wrongT = 0;
-    }
-    // the hairpin approach (from the 2nd BRAKE board): the sled can't speed up past hairpin speed
-    if (hpA && hpA.z0 - s.z <= K.hpZone) { target = Math.min(target, K.hpMax); up = Math.min(up, K.gAcc); down = Math.max(down, K.hpZoneDec); }
-    // the brakeman's brake: from the 1st BRAKE board through the hairpin it slows to hairpin speed, elsewhere to a crawl
-    s.brake = !!ps[B].input.act && !st.afk;
-    if (s.brake) { target = Math.min(target, hpA || (cv && cv.kind === 'hair') ? K.hpMax : K.brakeMin); down = Math.max(down, K.brakeDec); }
-    if (st.afk) { target = 0; down = Math.max(down, 9); }
-    s.v = s.v < target ? Math.min(target, s.v + up * dt) : Math.max(target, s.v - down * dt);
-    s.z += s.v * dt;
-    // leaving a curve: smooth or wobbly. A curve nobody leaned together in can't be left: the sled rides up the wall
-    // at its end and waits on the lip (so one rider alone never gets through)
-    if (cv && s.z >= cv.z1 && !cv.done && cv.good < K.needGood) { s.z = cv.z1 - 0.01; s.u = approach(s.u, -cv.dir * 2, 3 * dt); }
-    if (cv && s.z >= cv.z1 && !cv.done) bobExitCurve(st, cv);
-    // tuck zone done
-    for (const t of st.c.tucks) if (!t.done && zPrev < t.z1 && s.z >= t.z1) {
-      t.done = true;
-      if (t.both > t.t * 0.7) { st.stats.tucks++; bobPop(st, 'Super tuck!', '#8fd3ff', 24); Sfx.play('bobsledGood'); }
-    }
-    // jump bumps: both hop just before the crest
-    for (const b of st.c.bumps) if (!b.done && zPrev < b.z && s.z >= b.z) {
-      b.done = true;
-      const win = st.lucky ? K.hopWinLucky : K.hopWin, n = [0, 1].filter(k => G.time - st.hopP[k] <= win).length;
-      if (n === 2) { s.air = 0.0001; s.airDur = 0.75; s.airH = 0.6; s.v += 1; st.stats.airs++; bobPop(st, 'BIG AIR! Together!', C.gold, 30); Sfx.play('bobsledAir'); }
-      else {
-        s.air = 0.0001; s.airDur = 0.32; s.airH = 0.2; s.v *= n ? K.bumpOne : K.bumpNone;
-        bobPop(st, n ? 'Bump! Hop together!' : 'Bonk! Hop on the bump!', '#ffffff', 24); Sfx.play('bobsledBump');
-        rumble(0, 0.5, 0.4, 150); rumble(1, 0.5, 0.4, 150); if (!reduceMotion) G.shake = Math.max(G.shake, 0.15);
-        for (const k of [0, 1]) if (G.time - st.hopP[k] > win) bobHintOnce(st, 'hop' + k, k, 'Press ' + bobKey(k, 'hop') + ' just before the bump!', 2.4);
-      }
-    }
-    if (s.air > 0) { s.air += dt; if (s.air >= s.airDur) { s.air = 0; Sfx.play('bobsledLand'); for (let i = 0; i < 12; i++) bobSpray(st, 1.6); } }
-    // snow-gate rings
-    for (const r of st.c.rings) if (!r.got && !r.miss && zPrev < r.z && s.z >= r.z) {
-      if (Math.abs(s.u - r.u) < K.ringR && Math.abs(s.u) <= 1.05) {
-        r.got = true; st.stats.rings++; st.s.ringT = K.ringT; st.s.v += 0.8;
-        bobPop(st, 'Ring!', '#ffe28a', 24, P); Sfx.play('bobsledRing');
-        for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; bobPart(st, r.z, r.u * K.floorW + Math.cos(a) * 0.45, 0.55 + Math.sin(a) * 0.45, s.v * 0.9, Math.cos(a) * 1.5, Math.sin(a) * 1.5, 0.6, i % 2 ? C.gold : '#ffffff', 0.06, 'spark'); }
-      } else { r.miss = true; if (!st.hinted.ringmiss) bobHintOnce(st, 'ringmiss', P, 'Steer ' + bobKey(P, 'left') + ' ' + bobKey(P, 'right') + ' through the rings!', 2.4); }
-    }
-    // the finish line
-    if (s.z >= st.c.finish) bobFinish(st);
-  }
-  function bobEnterCurve(st, cv) {
-    cv.entered = true;
-    const s = st.s;
-    if (cv.kind === 'hair') {
-      if (s.v > K.hpMax + K.hpTol) {
-        // too fast: up the wall. Much too fast: right up on the lip, nearly stopped, until both lean
-        const much = s.v > K.hpMax + K.hpTol + K.hpBit;
-        st.stats.tooFast++; cv.bad += 0.6;
-        if (much) { cv.whoa = true; st.stats.whoas++; s.v = K.tooFastV; s.u = -cv.dir * K.lipU; }
-        else { s.v = K.hpMax * K.bitFastKeep; s.u = -cv.dir * 1.5; }
-        bobPop(st, much ? 'Too fast! Whoa!' : 'A bit fast!', '#ffffff', 30); Sfx.play('bobsledWhoa');
-        rumble(0, 0.6, 0.5, 220); rumble(1, 0.6, 0.5, 220); if (!reduceMotion) G.shake = Math.max(G.shake, much ? 0.2 : 0.1);
-        bobHint(st, st.brake, 'Brake sooner! Hold ' + bobKey(st.brake, 'act') + ' from the first BRAKE board', 2.8);
-      } else { st.stats.brakes++; bobPop(st, 'Nice braking!', '#8fe3b0', 22, st.brake); Sfx.play('bobsledGood'); }
-    }
-  }
-  function bobExitCurve(st, cv) {
-    cv.done = true;
-    const next = st.c.curves[cv.i + 1], sPart = cv.kind === 's' && next && next.kind === 's' && next.z0 === cv.z1;
-    const smooth = cv.bad < (st.lucky ? K.smoothBadLucky : K.smoothBad) && !cv.whoa;
-    if (smooth) {
-      st.stats.smooth++; st.s.boostT = K.smoothT; st.s.v += 0.8;
-      if (!sPart) { bobPop(st, cv.kind === 's' ? 'Smooth S-bend!' : cv.kind === 'hair' ? 'Smooth hairpin!' : 'Smooth!', '#8fe3b0', 26); Sfx.play('bobsledSmooth'); }
-    } else {
-      st.wobbly++;
-      if (!cv.whoa) { bobPop(st, 'Wobble!', '#ffffff', 24); Sfx.play('bobsledWobble'); }
-      if (st.wobbly >= K.luckyAfter) bobLucky(st);
-    }
-  }
-  // gold help (announced): leans count longer and the sled climbs slower; both riders still have to lean
-  function bobLucky(st) {
-    if (st.lucky) return;
-    st.lucky = true; st.stats.lucky++;
-    bobMsg(st, 'Lucky rails! Your leans count longer (you both still lean)', C.gold, 4);
-    Sfx.play('bobsledLucky');
-  }
-  function bobFinish(st) {
-    const s = st.s;
-    st.phase = 'finish'; st.finT = 0;
-    const t = G.time - st.runStart;
-    st.stats.runT[st.k] = t;
-    st.lastRunT = t;
-    bobPop(st, 'FINISH! ' + fmtTime(t), C.gold, 40);
-    Sfx.play('bobsledFinish'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-    for (let i = 0; i < 40; i++) bobPart(st, s.z + 3 + Math.random() * 4, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, s.v * 0.7, (Math.random() - 0.5) * 3, Math.random() * 3, 1.4, ['#ff5f6d', C.gold, '#4f8fe0', '#8fe3b0', '#ffffff'][i % 5], 0.07, 'conf');
-  }
-  function bobFinStep(st, dt) {
-    const s = st.s;
-    st.finT += dt;
-    s.v = approach(s.v, 0, 9 * dt); s.z += s.v * dt;
-    s.u = approach(s.u, 0, 1.5 * dt);
-    if (st.finT >= K.finT) {
-      const L = G.level;
-      if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return true; }
-      // the official time: the four run times added up
-      const tot = st.stats.runT.reduce((a, b) => a + (b || 0), 0);
-      G.time = tot;
-      G.level.goal = { x: W / 2, y: 200 };
-      levelClear();
-      return true;
-    }
-    return false;
-  }
-  // the riders' bodies: leaning, tucking, hopping, running and the hop into the sled
-  function bobRiders(st, dt, hop) {
-    const ps = G.players, s = st.s, run = st.phase === 'run' || st.phase === 'finish';
-    for (const k of [0, 1]) {
-      const R = st.r[k], i = ps[k].input;
-      const raw = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-      R.lean = approach(R.lean, R.in ? raw : 0, dt * 7);
-      R.tuck = approach(R.tuck, R.in && i.down ? 1 : 0, dt * 8);
-      if (R.hopA > 0 && R.hopA < 1) R.hopA = Math.min(1, R.hopA + dt / 0.38);
-      if (hop[k] && R.in && R.hopA >= 1 && run) R.hopT = 0.32;
-      if (R.hopT > 0) R.hopT = Math.max(0, R.hopT - dt);
-      if (R.pushT > 0) R.pushT = Math.max(0, R.pushT - dt);
-      if (R.call > 0) R.call = Math.max(0, R.call - dt);
-      if (!R.in) R.runPh += dt * (2 + s.v * 0.9);
-    }
-  }
-  function bobSpray(st, k) {
-    const s = st.s, p = bobPose(s.u), side = Math.random() < 0.5 ? -1 : 1;
-    bobPart(st, s.z - K.sledRear, p.x + side * 0.32, p.y + 0.05, s.v * (0.55 + Math.random() * 0.3), side * (0.6 + Math.random()) * k, (1 + Math.random() * 1.5) * k, 0.45, 'rgba(255,255,255,0.95)', 0.05 + Math.random() * 0.05);
-  }
-  function bobFx(st, dt) {
-    const s = st.s;
-    for (let i = st.parts.length - 1; i >= 0; i--) {
-      const q = st.parts[i];
-      if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-      q.z += q.vz * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy -= (q.kind === 'conf' ? 1.5 : 6) * dt;
-    }
-    for (const q of st.pops) q.t += dt;
-    st.pops = st.pops.filter(q => q.t < 1.2);
-    for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-    if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-    // runner spray (more when braking or riding the wall), and the sky turning with the curves
-    if ((st.phase === 'run' || st.phase === 'finish') && s.v > 4 && s.air <= 0) {
-      const n = s.brake ? 3 : Math.abs(s.u) > 1.2 ? 2 : Math.random() < 0.45 ? 1 : 0;
-      for (let i = 0; i < n; i++) bobSpray(st, s.brake ? 1.6 : 1);
-    }
-    const cv = bobCurveAt(st, s.z);
-    if (cv) st.skyX += cv.dir * cv.k * s.v * dt * 0.9;
-    st.camX = st.camX + (bobPose(s.u).x * 0.85 - st.camX) * Math.min(1, dt * 6);
-  }
-
-  /* ---------- drawing ---------- */
-  let bobSkyG = null, bobPeaks = null, bobFlakes = null;
-  const mix = (c, k) => 'rgb(' + Math.round(c[0] + (FOG[0] - c[0]) * k) + ',' + Math.round(c[1] + (FOG[1] - c[1]) * k) + ',' + Math.round(c[2] + (FOG[2] - c[2]) * k) + ')';
-  const COL = {
-    snow: [247, 252, 255], floorA: [232, 245, 255], floorB: [218, 237, 252], wall: [[205, 230, 249], [184, 218, 244], [160, 203, 238]],
-    wallR: [[190, 220, 244], [168, 205, 236], [146, 190, 229]], lipA: [232, 67, 79], lipB: [79, 143, 224], lipTop: [255, 255, 255],
-    gold: [255, 213, 92], tuck: [91, 169, 230], hop: [255, 197, 61],
-  };
-  // the view for this frame: the track's centre (x, y) at each segment boundary, measured from the camera
-  function bobView(st) {
-    const s = st.s, c = st.c, camZ = s.z - K.camBack, f = (camZ - c.zMin) / K.SEG, i0 = Math.floor(f), pct = f - i0, n = K.drawN;
-    const xs = new Float32Array(n + 2), ys = new Float32Array(n + 2), dz = new Float32Array(n + 2);
-    let x = 0, dx = -(c.segC[i0] || 0) * pct;
-    for (let j = 0; j <= n + 1; j++) {
-      const zb = c.zMin + (i0 + j) * K.SEG;
-      dz[j] = zb - camZ; xs[j] = x; ys[j] = bobTrackY(st, zb);
-      x += dx; dx += c.segC[i0 + j] || 0;
-    }
-    const v = { xs, ys, dz, i0, n, camZ };
-    const at = d => { const jf = (d - dz[0]) / K.SEG, j = clamp(Math.floor(jf), 0, n), u = clamp(jf - j, 0, 1); return { x: xs[j] + (xs[j + 1] - xs[j]) * u, y: ys[j] + (ys[j + 1] - ys[j]) * u }; };
-    v.at = at;
-    const sp = at(K.camBack - K.sledRear), pose = bobPose(s.u);
-    const air = s.air > 0 ? s.airH * Math.sin(Math.PI * clamp(s.air / s.airDur, 0, 1)) : 0;
-    v.cam = { x: sp.x + st.camX, y: bobTrackY(st, s.z) + K.camH + pose.y * 0.6 + air * 0.7 };
-    v.P = (d, x2, y2) => { const sc = K.D / Math.max(K.near, d); return { X: W / 2 + (x2 - v.cam.x) * sc, Y: K.hor + (v.cam.y - y2) * sc, s: sc }; };
-    v.T = (d, lat, h) => { const a = at(d); return v.P(d, a.x + lat, a.y + h); };
-    return v;
-  }
-  function bobDrawSky(st) {
-    if (!bobSkyG) { bobSkyG = ctx.createLinearGradient(0, 0, 0, K.hor + 40); bobSkyG.addColorStop(0, '#7fbfee'); bobSkyG.addColorStop(1, '#e6f4fd'); }
-    ctx.fillStyle = bobSkyG; ctx.fillRect(0, 0, W, K.hor + 40);
-    ctx.fillStyle = 'rgba(255,252,232,0.95)'; circle(790, 52, 26); ctx.fill();
-    ctx.fillStyle = 'rgba(255,252,232,0.3)'; circle(790, 52, 42); ctx.fill();
-    const off = st.skyX * 2.2;
-    for (let i = 0; i < 4; i++) { const x = ((i * 290 - off * 0.3 + G.clock * 6) % (W + 300) + W + 300) % (W + 300) - 150; drawCloud(x, 28 + (i * 37) % 50, 0.6 + (i % 2) * 0.3); }
-    if (!bobPeaks) { bobPeaks = []; for (let i = 0; i < 10; i++) bobPeaks.push({ x: i * 190 + hash(i, 5) % 80, h: 50 + hash(i, 9) % 60, w: 110 + hash(i, 13) % 70 }); }
-    const RW = 1900;
-    for (const layer of [0, 1]) for (const pk of bobPeaks) for (const rep of [-1, 0, 1]) {
-      const x = ((pk.x - off * (layer ? 0.9 : 0.6)) % RW + RW) % RW - 200 + rep * RW + layer * 95, h = pk.h * (layer ? 0.65 : 1), w = pk.w * (layer ? 0.8 : 1), y = K.hor + 6;
-      if (x + w < 0 || x - w > W) continue;
-      ctx.fillStyle = layer ? '#a9cbe8' : '#c1daf0';
-      ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y - h); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = layer ? 'rgba(60,100,150,0.16)' : 'rgba(60,100,150,0.1)';
-      ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + w, y); ctx.lineTo(x + w * 0.1, y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.moveTo(x - w * 0.3, y - h * 0.7); ctx.lineTo(x, y - h); ctx.lineTo(x + w * 0.3, y - h * 0.7); ctx.lineTo(x + w * 0.12, y - h * 0.62); ctx.lineTo(x, y - h * 0.72); ctx.lineTo(x - w * 0.14, y - h * 0.6); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle = mix(COL.snow, 0.6); ctx.fillRect(0, K.hor + 4, W, H - K.hor);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, K.hor - 4, W, 10);   // a little haze where the snow meets the sky
-  }
-  function quad(a, b, c2, d, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a.X, a.Y); ctx.lineTo(b.X, b.Y); ctx.lineTo(c2.X, c2.Y); ctx.lineTo(d.X, d.Y); ctx.closePath(); ctx.fill(); }
-  function bobDrawTrack(st, v) {
-    const c = st.c, ths = [0, 0.42, 0.85, 1].map(u => u * K.wallA), sledDz = K.camBack - K.sledRear;
-    const prof = th => ({ l: K.floorW + K.wallR * Math.sin(th), h: K.wallR * (1 - Math.cos(th)) });
-    const P = v.P, lipH = prof(K.wallA).h, lipL = prof(K.wallA).l;
-    const near = [];
-    for (let j = v.n - 1; j >= 0; j--) {
-      let da = v.dz[j], db = v.dz[j + 1];
-      if (db <= K.near) continue;
-      let xa = v.xs[j], ya = v.ys[j];
-      const xb = v.xs[j + 1], yb = v.ys[j + 1];
-      if (da < K.near) { const u = (K.near - da) / (db - da); xa += (xb - xa) * u; ya += (yb - ya) * u; da = K.near; }
-      const gi = v.i0 + j, fog = Math.pow(j / v.n, 1.4) * 0.9, zz = c.zMin + gi * K.SEG;
-      const A = (lat, h) => P(da, xa + lat, ya + h), B = (lat, h) => P(db, xb + lat, yb + h);
-      // the snow outside the channel
-      for (const sd of [-1, 1]) quad(A(sd * (lipL + 0.3), lipH + 0.14), A(sd * 60, lipH + 0.14), B(sd * 60, lipH + 0.14), B(sd * (lipL + 0.3), lipH + 0.14), mix(COL.snow, fog * 0.8));
-      // walls (3 bands near, 1 far), the painted lip, the floor
-      const bands = j < 40 ? 3 : 1;
-      for (const sd of [-1, 1]) {
-        for (let b = 0; b < bands; b++) {
-          const t0 = bands === 1 ? ths[0] : ths[b], t1 = bands === 1 ? ths[3] : ths[b + 1], p0 = prof(t0), p1 = prof(t1);
-          quad(A(sd * p0.l, p0.h), A(sd * p1.l, p1.h), B(sd * p1.l, p1.h), B(sd * p0.l, p0.h), mix((sd < 0 ? COL.wall : COL.wallR)[bands === 1 ? 1 : b], fog));
-        }
-        if (j < 24) {
-          // the wall's ice: a glazed sheen band high up, the lip's shadow just under it, frost streaks at the foot and
-          // a panel joint at every other segment (thin strips in depth, so they scroll with the track)
-          const sh = (ta, tb, col) => { const p0 = prof(ta * K.wallA), p1 = prof(tb * K.wallA); quad(A(sd * p0.l, p0.h + 0.002), A(sd * p1.l, p1.h + 0.002), B(sd * p1.l, p1.h + 0.002), B(sd * p0.l, p0.h + 0.002), mix(col, fog)); };
-          sh(0.6, 0.68, sd < 0 ? [236, 247, 255] : [210, 230, 248]);
-          sh(0.93, 1, sd < 0 ? [170, 202, 232] : [140, 180, 222]);
-          if (gi % 2 === 0) {
-            const e = Math.min(0.12, (db - da) * 0.06);
-            for (let q = 0; q < 3; q++) {
-              const p0 = prof(ths[q]), p1 = prof(ths[q + 1]);
-              const a0 = P(da, xa + sd * p0.l, ya + p0.h), a1 = P(da, xa + sd * p1.l, ya + p1.h), b1 = P(da + e, xa + sd * p1.l, ya + p1.h), b0 = P(da + e, xa + sd * p0.l, ya + p0.h);
-              quad(a0, a1, b1, b0, mix(sd < 0 ? [176, 206, 234] : [150, 186, 224], fog));
-            }
-          }
-        }
-        const lc = (gi >> 1) % 2 ? COL.lipA : COL.lipB;
-        quad(A(sd * lipL, lipH), A(sd * (lipL + 0.05), lipH + 0.14), B(sd * (lipL + 0.05), lipH + 0.14), B(sd * lipL, lipH), mix(lc, fog));
-        quad(A(sd * (lipL + 0.05), lipH + 0.14), A(sd * (lipL + 0.35), lipH + 0.14), B(sd * (lipL + 0.35), lipH + 0.14), B(sd * (lipL + 0.05), lipH + 0.14), mix(COL.lipTop, fog));
-        if (j < 24) {
-          // the padded lip: a lit roll along its top edge and a darker seam where each coloured pad meets the next
-          quad(A(sd * (lipL + 0.012), lipH + 0.11), A(sd * (lipL + 0.03), lipH + 0.14), B(sd * (lipL + 0.03), lipH + 0.14), B(sd * (lipL + 0.012), lipH + 0.11), mix(lc.map(v => Math.min(255, v + 70)), fog));
-          quad(A(sd * (lipL + 0.05), lipH + 0.141), A(sd * (lipL + 0.09), lipH + 0.141), B(sd * (lipL + 0.09), lipH + 0.141), B(sd * (lipL + 0.05), lipH + 0.141), mix([206, 226, 244], fog));
-          if (gi % 2 === 0) { const e = Math.min(0.15, (db - da) * 0.06); quad(A(sd * lipL, lipH), A(sd * (lipL + 0.05), lipH + 0.14), P(da + e, xa + sd * (lipL + 0.05), ya + lipH + 0.14), P(da + e, xa + sd * lipL, ya + lipH), mix(lc.map(v => v * 0.6), fog)); }
-        }
-      }
-      let fc = gi % 2 ? COL.floorA : COL.floorB;
-      const inTuck = c.tucks.some(t => zz >= t.z0 && zz < t.z1), inHop = zz >= -K.hopLen && zz < 0 && st.phase !== 'run';
-      if (inHop) fc = COL.gold;
-      quad(A(-K.floorW, 0), A(K.floorW, 0), B(K.floorW, 0), B(-K.floorW, 0), mix(fc, fog));
-      // near the sled: polished runner grooves in the ice, frost along the foot of each wall and the odd scratch
-      if (j < 34 && !inHop) {
-        for (const g of [-0.42, 0.42]) quad(A(g - 0.05, 0.001), A(g + 0.05, 0.001), B(g + 0.05, 0.001), B(g - 0.05, 0.001), mix([214, 233, 248], fog));
-        for (const g of [-0.36, 0.48]) quad(A(g - 0.015, 0.002), A(g + 0.015, 0.002), B(g + 0.015, 0.002), B(g - 0.015, 0.002), mix([255, 255, 255], fog));
-        for (const sd of [-1, 1]) quad(A(sd * (K.floorW - 0.12), 0.001), A(sd * K.floorW, 0.001), B(sd * K.floorW, 0.001), B(sd * (K.floorW - 0.12), 0.001), mix([196, 216, 236], fog));
-        if (gi % 5 === 2) { const l = ((gi * 37) % 9) / 10 - 0.45; quad(A(l, 0.002), A(l + 0.25, 0.002), P(da + (db - da) * 0.5, xa + (xb - xa) * 0.5 + l + 0.3, ya + 0.002), P(da + (db - da) * 0.5, xa + (xb - xa) * 0.5 + l + 0.27, ya + 0.002), mix([240, 248, 255], fog)); }
-      }
-      // floor marks: tuck chevrons, the start line, the finish checkers
-      if (inTuck && gi % 3 === 0 && j < 60 && da > 8) {
-        ctx.fillStyle = mix(COL.tuck, fog);
-        const m0 = A(0, 0.001), l0 = A(-0.55, 0), r0 = A(0.55, 0), mB = P(da + (db - da) * 0.7, xa + (xb - xa) * 0.7, ya + 0.001);
-        ctx.beginPath(); ctx.moveTo(l0.X, l0.Y); ctx.lineTo(mB.X, mB.Y); ctx.lineTo(r0.X, r0.Y); ctx.lineTo(m0.X, m0.Y); ctx.closePath(); ctx.fill();
-        // painted into the ice: a darker inner edge, a lit outer edge and a few frost scuffs over the paint
-        ctx.strokeStyle = mix(COL.tuck.map(v => v * 0.62), fog); ctx.lineWidth = Math.max(1, (l0.Y - mB.Y) * 0.08);
-        ctx.beginPath(); ctx.moveTo(l0.X, l0.Y); ctx.lineTo(m0.X, m0.Y); ctx.lineTo(r0.X, r0.Y); ctx.stroke();
-        ctx.strokeStyle = mix([235, 245, 255], fog); ctx.lineWidth = Math.max(0.8, (l0.Y - mB.Y) * 0.05);
-        ctx.beginPath(); ctx.moveTo(l0.X, l0.Y); ctx.lineTo(mB.X, mB.Y); ctx.lineTo(r0.X, r0.Y); ctx.stroke();
-        ctx.fillStyle = mix([240, 248, 255], fog);
-        for (let q = 0; q < 4; q++) { const fq = A(-0.4 + q * 0.27 + ((gi * 7 + q * 3) % 5) * 0.02, 0.002); ctx.fillRect(fq.X, fq.Y - 1, Math.max(1, (r0.X - l0.X) * 0.03), Math.max(1, (l0.Y - mB.Y) * 0.04)); }
-      }
-      if (zz <= 0 && zz + K.SEG > 0) quad(A(-K.floorW, 0), A(K.floorW, 0), P(da + 0.6, xa + K.floorW, ya), P(da + 0.6, xa - K.floorW, ya), mix([232, 67, 79], fog));
-      if (zz <= c.finish && zz + K.SEG > c.finish) {
-        for (let q = 0; q < 8; q++) for (let r = 0; r < 2; r++) {
-          if ((q + r) % 2) continue;
-          const l0 = -K.floorW + q * K.floorW / 4, d0 = da + r * 0.5;
-          quad(P(d0, xa + l0, ya), P(d0, xa + l0 + K.floorW / 4, ya), P(d0 + 0.5, xa + l0 + K.floorW / 4, ya), P(d0 + 0.5, xa + l0, ya), mix([40, 38, 70], fog));
-        }
-      }
-      // sprites of segments nearer than the sled wait until the sled is drawn (rings you fly through)
-      if (da > sledDz + 0.5) bobDrawSprites(st, v, gi, da, xa, ya, fog);
-      else near.push([gi, da, xa, ya, fog]);
-    }
-    bobDrawSled(st, v);
-    for (let q = near.length - 1; q >= 0; q--) bobDrawSprites(st, v, ...near[q]);
-  }
-  // scenery, boards and rings on one segment
-  function bobDrawSprites(st, v, gi, d, x, y, fog) {
-    const c = st.c, z0 = c.zMin + gi * K.SEG, z1 = z0 + K.SEG, P = v.P;
-    const lip = K.floorW + K.wallR * Math.sin(K.wallA), lipH = K.wallR * (1 - Math.cos(K.wallA)) + 0.14;
-    ctx.globalAlpha = 1 - fog * 0.6;
-    for (const o of d < 6 ? [] : c.deco[gi] || []) {
-      const p = P(d, x + o.lat, y + lipH);
-      if (p.X < -200 || p.X > W + 200) continue;
-      if (o.kind === 'pine') bobPine(p.X, p.Y, p.s * o.s / 100);
-      else if (o.kind === 'fan') bobFan(p.X, p.Y, p.s / 100, o.col, o.ph);
-      else if (o.kind === 'flag') bobFlag(p.X, p.Y, p.s / 100, o.col);
-    }
-    for (const b of c.boards) {
-      if (b.z < z0 || b.z >= z1 || d < 9) continue;
-      ctx.globalAlpha = (1 - fog * 0.6) * clamp((d - 9) / 5, 0, 1);
-      const side = b.side || (gi % 2 ? 1 : -1), p = P(d, x + side * (lip + 0.25), y + lipH);
-      bobBoard(p.X, p.Y, p.s / 100, b, side);
-      if (b.kind !== 'chev' && b.kind !== 'call') { const q = P(d, x - side * (lip + 0.25), y + lipH); bobBoard(q.X, q.Y, q.s / 100, b, -side); }
-    }
-    ctx.globalAlpha = 1 - fog * 0.6;
-    for (const r of c.rings) {
-      if (r.got || r.z < z0 || r.z >= z1) continue;
-      const p = P(d + (r.z - z0), x + r.u * K.floorW, y + 0.55), rad = 0.46 * p.s;
-      ctx.lineWidth = Math.max(1.5, 0.09 * p.s);
-      ctx.strokeStyle = '#7a5a12'; ctx.beginPath(); ctx.ellipse(p.X, p.Y, rad + ctx.lineWidth * 0.5, rad * 1.02 + ctx.lineWidth * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = r.miss ? '#c9d6e3' : C.gold; ctx.beginPath(); ctx.ellipse(p.X, p.Y, rad, rad * 1.02, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth *= 0.35; ctx.beginPath(); ctx.ellipse(p.X, p.Y, rad, rad * 1.02, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
-      // snow-gate posts
-      ctx.fillStyle = '#ffffff'; for (const sd of [-1, 1]) { ctx.fillRect(p.X + sd * rad - 0.03 * p.s, p.Y + rad * 0.8, 0.06 * p.s, 0.18 * p.s); }
-    }
-    if (c.finish >= z0 && c.finish < z1) bobArch(P(d, x, y), P(d, x - lip - 0.2, y + lipH), P(d, x + lip + 0.2, y + lipH));
-    ctx.globalAlpha = 1;
-  }
-  function bobPine(x, y, s) {
-    ctx.fillStyle = '#6f4a32'; ctx.fillRect(x - 12 * s, y - 40 * s, 24 * s, 42 * s);
-    if (s > 0.08) { ctx.fillStyle = 'rgba(60,90,140,0.18)'; ctx.beginPath(); ctx.ellipse(x + 20 * s, y, 100 * s, 16 * s, 0, 0, Math.PI * 2); ctx.fill(); }
-    for (let i = 0; i < 3; i++) {
-      const w = (110 - i * 26) * s, ty = y - 30 * s - i * 62 * s;
-      ctx.fillStyle = '#3f8a6e'; ctx.beginPath(); ctx.moveTo(x - w, ty); ctx.lineTo(x, ty - 110 * s); ctx.lineTo(x + w, ty); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#33745c'; ctx.beginPath(); ctx.moveTo(x, ty - 110 * s); ctx.lineTo(x + w, ty); ctx.lineTo(x, ty); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x - w * 0.5, ty - 52 * s); ctx.lineTo(x, ty - 110 * s); ctx.lineTo(x + w * 0.5, ty - 52 * s); ctx.quadraticCurveTo(x, ty - 36 * s, x - w * 0.5, ty - 52 * s); ctx.fill();
-    }
-  }
-  const FAN_COLS = ['#ff5f6d', '#4f8fe0', '#8fe3b0', '#ffc53d'];
-  function bobFan(x, y, s, col, ph) {
-    const hop = Math.max(0, Math.sin(G.clock * 7 + ph)) * 12 * s, c = FAN_COLS[col % 4];
-    if (s > 0.08) { ctx.fillStyle = 'rgba(60,90,140,0.2)'; ctx.beginPath(); ctx.ellipse(x, y - 16 * s, 26 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = c; rr(x - 20 * s, y - 70 * s - hop, 40 * s, 52 * s, 14 * s); ctx.fill();
-    ctx.fillStyle = '#ffe0c8'; circle(x, y - 84 * s - hop, 16 * s); ctx.fill();
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y - 88 * s - hop, 16 * s, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(x, y - 104 * s - hop, 6 * s); ctx.fill();
-    ctx.strokeStyle = c; ctx.lineWidth = 7 * s; ctx.lineCap = 'round';
-    const wave = Math.sin(G.clock * 9 + ph) * 0.5;
-    ctx.beginPath(); ctx.moveTo(x - 16 * s, y - 62 * s - hop); ctx.lineTo(x - 32 * s, y - 100 * s - hop + wave * 10 * s); ctx.moveTo(x + 16 * s, y - 62 * s - hop); ctx.lineTo(x + 32 * s, y - 100 * s - hop - wave * 10 * s); ctx.stroke();
-    ctx.lineCap = 'butt';
-  }
-  function bobFlag(x, y, s, col) {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3 * s, y - 170 * s, 6 * s, 170 * s);
-    ctx.fillStyle = FAN_COLS[col % 4];
-    const w = Math.sin(G.clock * 5 + col) * 8 * s;
-    ctx.beginPath(); ctx.moveTo(x + 3 * s, y - 170 * s); ctx.quadraticCurveTo(x + 40 * s, y - 160 * s + w, x + 70 * s, y - 150 * s); ctx.lineTo(x + 3 * s, y - 128 * s); ctx.closePath(); ctx.fill();
-  }
-  // the boards on the wall lip: curve calls, chevrons, BRAKE, TUCK, HOP
-  function bobBoard(x, y, s, b, side) {
-    if (s < 0.02) return;
-    const w = (b.kind === 'chev' ? 60 : 120) * s, h = (b.kind === 'chev' ? 50 : 66) * s, top = y - h - 22 * s;
-    ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x - 3 * s, top + h, 6 * s, 22 * s);
-    const col = b.kind === 'brake' ? '#e8434f' : b.kind === 'tuck' ? '#4f8fe0' : b.kind === 'hop' ? '#ff9a3d' : b.hair ? '#e8434f' : '#ffc53d';
-    if (s > 0.08) {
-      // the post: lit left, a snow cap where it meets the board, a soft shadow on the snow
-      ctx.fillStyle = '#7a6650'; ctx.fillRect(x - 3 * s, top + h, 2 * s, 22 * s);
-      ctx.fillStyle = 'rgba(60,90,130,0.18)'; ctx.beginPath(); ctx.ellipse(x + 6 * s, top + h + 22 * s, 16 * s, 3.5 * s, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.fillStyle = col; rr(x - w / 2, top, w, h, 8 * s); ctx.fill();
-    if (s > 0.1) {
-      ctx.save(); rr(x - w / 2, top, w, h, 8 * s); ctx.clip();
-      ctx.fillStyle = 'rgba(40,20,40,0.18)'; ctx.fillRect(x - w / 2, top + h * 0.72, w, h); ctx.fillRect(x + w / 2 - 6 * s, top, 6 * s, h);
-      ctx.restore();
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; rr(x - w / 2 + 5 * s, top + 4 * s, w - 10 * s, 8 * s, 4 * s); ctx.fill();
-      for (const bx of [x - w / 2 + 7 * s, x + w / 2 - 7 * s]) { ctx.fillStyle = 'rgba(42,39,64,0.6)'; circle(bx, top + h - 7 * s, 2.4 * s); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(bx - 0.6 * s, top + h - 7.6 * s, 1 * s); ctx.fill(); }
-      ctx.fillStyle = '#ffffff'; rr(x - w / 2 + 6 * s, top - 4 * s, w * 0.55, 7 * s, 3.5 * s); ctx.fill();
-    }
-    ctx.strokeStyle = '#2a2740'; ctx.lineWidth = Math.max(1, 4 * s); rr(x - w / 2, top, w, h, 8 * s); ctx.stroke();
-    if (b.kind === 'chev' || b.kind === 'call') {
-      ctx.fillStyle = '#2a2740';
-      const n = b.kind === 'chev' ? 1 : 2;
-      for (let i = 0; i < n; i++) {
-        const cx = x + (n === 2 ? (i - 0.5) * 34 * s : 0), d = b.dir;
-        ctx.beginPath(); ctx.moveTo(cx - d * 12 * s, top + h * 0.2); ctx.lineTo(cx + d * 14 * s, top + h * 0.5); ctx.lineTo(cx - d * 12 * s, top + h * 0.8); ctx.lineTo(cx - d * 3 * s, top + h * 0.5); ctx.closePath(); ctx.fill();
-      }
-    } else if (s > 0.06) {
-      const word = b.kind === 'brake' ? 'BRAKE' : b.kind === 'tuck' ? 'TUCK ▼' : 'HOP ▲';
-      text(word, x, top + h / 2 + 1, Math.max(6, 30 * s), '#ffffff', 'center');
-    }
-  }
-  function bobArch(base, l, r) {
-    const s = base.s / 100, top = l.Y - 150 * s;
-    ctx.fillStyle = '#e8434f'; ctx.fillRect(l.X - 10 * s, top, 20 * s, l.Y - top); ctx.fillRect(r.X - 10 * s, top, 20 * s, r.Y - top);
-    ctx.fillStyle = '#2a2740'; rr(l.X - 14 * s, top - 40 * s, r.X - l.X + 28 * s, 50 * s, 10 * s); ctx.fill();
-    if (s > 0.04) text('FINISH', (l.X + r.X) / 2, top - 15 * s, Math.max(7, 34 * s), C.gold, 'center');
-  }
-  // the sled and riders (from behind). Local units are centimetres; the origin is the middle of the back runners.
-  function bobSledPose(st, v) {
-    const s = st.s, pose = bobPose(s.u), d = K.camBack - K.sledRear;
-    const air = s.air > 0 ? s.airH * Math.sin(Math.PI * clamp(s.air / s.airDur, 0, 1)) : 0;
-    const p = v.T(d, pose.x, pose.y + air);
-    const wob = st.phase === 'run' && bobCurveAt(st, s.z) && Math.abs(s.u) > 1.3 ? Math.sin(G.clock * 30) * 0.03 : 0;
-    return { X: p.X, Y: p.Y, sc: p.s / 100, rot: pose.tilt * 0.62 + wob, air };
-  }
-  // seated riders in sled-local units: the brakeman's hips at (0, -48), the pilot's higher (they sit in front, farther away)
-  const bobHip = (st, k) => ({ x: st.r[k].lean * (k === st.pilot ? 12 : 8), y: k === st.pilot ? -118 : -48, sc: k === st.pilot ? 0.62 : 0.78 });
-  function bobDrawSled(st, v) {
-    const sp = bobSledPose(st, v), s = st.s, ps = G.players;
-    const c = Math.cos(sp.rot), sn = Math.sin(sp.rot);
-    const loc = (lx, ly) => ({ X: sp.X + (lx * c - ly * sn) * sp.sc, Y: sp.Y + (lx * sn + ly * c) * sp.sc });
-    // riders still running beside (pilot) or behind (brakeman) the sled at the push start
-    const runPos = k => {
-      const q = k === st.pilot ? v.T(K.camBack - 0.2, bobPose(s.u).x - 0.8, 0) : v.T(K.camBack - K.sledRear - 0.55, bobPose(s.u).x, 0);
-      return { X: q.X, Y: q.Y, sc: q.s / 100 };
-    };
-    const seatFeet = k => { const h = bobHip(st, k); return loc(h.x, h.y + 20); };
-    ctx.save(); ctx.fillStyle = 'rgba(40,60,100,0.18)'; ctx.beginPath(); ctx.ellipse(sp.X, sp.Y + 4 * sp.sc + sp.air * 60 * sp.sc, 58 * sp.sc, 9 * sp.sc, sp.rot, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    const out = k => !st.r[k].in || st.r[k].hopA < 1;
-    // the pilot running at the side is farther than the sled's back: drawn first
-    if (out(st.pilot)) bobDrawRunner(st, st.pilot, runPos(st.pilot), seatFeet(st.pilot), sp);
-    ctx.save(); ctx.translate(sp.X, sp.Y); ctx.rotate(sp.rot); ctx.scale(sp.sc, sp.sc);
-    // riders in the sled: the pilot (front), then the brakeman (back)
-    for (const k of [st.pilot, st.brake]) { if (out(k)) continue; const h = bobHip(st, k); bobDrawRider(k, h.x, h.y, h.sc, st.r[k]); }
-    // the cowling (back view): runners, body, stripe, push handles
-    // runner housings with steel blades (lit edge, a glint)
-    for (const rx of [-38, 28]) {
-      ctx.fillStyle = '#3a3654'; rr(rx, -12, 10, 12, 3); ctx.fill();
-      ctx.fillStyle = '#56527a'; ctx.fillRect(rx + 1.5, -11, 2.5, 8);
-      ctx.fillStyle = '#c9d6e3'; ctx.fillRect(rx, -3, 10, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(rx + 1, -3, 4, 1);
-      ctx.fillStyle = '#8a97ad'; ctx.fillRect(rx, -1, 10, 1);
-    }
-    const body = () => { ctx.beginPath(); ctx.moveTo(-46, -10); ctx.lineTo(46, -10); ctx.quadraticCurveTo(52, -40, 40, -62); ctx.quadraticCurveTo(0, -74, -40, -62); ctx.quadraticCurveTo(-52, -40, -46, -10); ctx.closePath(); };
-    body(); ctx.fillStyle = '#e8434f'; ctx.fill();
-    ctx.save(); body(); ctx.clip();
-    // shading: a darker right flank and lower skirt, a lit left flank; panel seams, a vent grille and rivets
-    ctx.fillStyle = '#c93441'; ctx.beginPath(); ctx.ellipse(40, -30, 22, 50, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#b52c3a'; ctx.fillRect(-60, -18, 120, 10);
-    ctx.fillStyle = '#ff6b72'; ctx.beginPath(); ctx.ellipse(-44, -36, 10, 34, 0.1, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(110,20,35,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    ctx.moveTo(-30, -66); ctx.quadraticCurveTo(-36, -40, -32, -10); ctx.moveTo(30, -66); ctx.quadraticCurveTo(36, -40, 32, -10); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,200,200,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath();
-    ctx.moveTo(-29, -66); ctx.quadraticCurveTo(-35, -40, -31, -10); ctx.moveTo(31, -66); ctx.quadraticCurveTo(37, -40, 33, -10); ctx.stroke();
-    ctx.fillStyle = '#7a1826'; for (let k = 0; k < 4; k++) rr(-20 + k * 11, -19, 7, 4, 2), ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = 0; k < 4; k++) ctx.fillRect(-19 + k * 11, -19, 5, 0.8);
-    for (let k = 0; k < 7; k++) { const rx = -36 + k * 12; ctx.fillStyle = '#8a1f2c'; circle(rx + 0.4, -13, 1.3); ctx.fill(); ctx.fillStyle = '#ffd0d4'; circle(rx, -13.4, 0.7); ctx.fill(); }
-    ctx.restore();
-    ctx.strokeStyle = '#8a1f2c'; ctx.lineWidth = 3; body(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,220,220,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-38, -63); ctx.quadraticCurveTo(-8, -71.5, 20, -68); ctx.stroke();
-    // the gold stripe with a lit edge and a shaded edge
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(-48, -32); ctx.lineTo(48, -32); ctx.lineTo(47, -24); ctx.lineTo(-47, -24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff1b0'; ctx.fillRect(-47, -32, 94, 1.4); ctx.fillStyle = '#c9961e'; ctx.fillRect(-47, -25.5, 94, 1.5);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(-22, -52, 16, 6, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-27, -54, 6, 2, -0.2, 0, Math.PI * 2); ctx.fill();
-    // the roundel: a white disc with a grey rim and the star
-    ctx.fillStyle = '#c9d0de'; circle(0, -45.5, 11); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(0, -46, 10); ctx.fill();
-    ctx.fillStyle = '#e8434f'; bobStarPath(0, -46, 7, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; bobStarPath(-0.8, -46.8, 3, 1.3); ctx.fill();
-    if (st.phase === 'ready' || st.phase === 'push') {
-      // chrome push handles with a lit stripe and rubber grips
-      for (const [hx, gx] of [[-40, -40], [34, 22]]) {
-        ctx.fillStyle = '#4a4a66'; ctx.fillRect(hx, -78, 6, 18); ctx.fillRect(gx, -80, 18, 5);
-        ctx.fillStyle = '#9a9ab8'; ctx.fillRect(hx + 1, -78, 1.6, 18); ctx.fillRect(gx, -80, 18, 1.4);
-        ctx.fillStyle = '#26243f'; ctx.fillRect(gx + (gx < 0 ? 1 : 9), -80.5, 8, 6);
-      }
-    }
-    if (s.brake && st.phase === 'run') { ctx.fillStyle = '#c9d6e3'; ctx.fillRect(-6, -4, 12, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(-6, -4, 12, 1.5); ctx.fillStyle = '#8a97ad'; ctx.fillRect(-6, 2, 12, 2); }
-    ctx.restore();
-    // the brakeman running behind the sled is nearer: drawn last
-    if (out(st.brake)) bobDrawRunner(st, st.brake, runPos(st.brake), seatFeet(st.brake), sp);
-    // where each helmet top is on screen (name tags, prompts, the computer's speech bubbles)
-    st.scr = st.scr || [{}, {}];
-    for (const k of [0, 1]) {
-      const R = st.r[k];
-      let hx, hy, sc, cx, cy, hr;
-      if (!out(k)) {
-        // the helmet top (name tags) and the helmet's centre and radius (prompts beside it), leaning with the rider
-        const h = bobHip(st, k), bh = 78 * (1 - R.tuck * 0.55), lift = bobHopLift(R), q = loc(h.x, h.y - lift + (R.tuck * 14 - bh - 22 - 25) * h.sc);
-        const a = R.lean * 0.3, arm = (bh + 22 - R.tuck * 14) * h.sc, c2 = loc(h.x + Math.sin(a) * arm, h.y - lift - Math.cos(a) * arm);
-        hx = q.X; hy = q.Y; sc = sp.sc * h.sc; cx = c2.X; cy = c2.Y; hr = 25 * sc;
-      } else {
-        const q = st.runDraw && st.runDraw[k] ? st.runDraw[k] : runPos(k);
-        hx = q.X; hy = q.Y - 183 * K.runS * q.sc; sc = q.sc; hr = 25 * K.runS * q.sc; cx = hx; cy = hy + hr;
-      }
-      st.scr[k] = { x: hx, y: hy, sc, cx, cy, hr };
-      const p = ps[k];
-      p.x = hx - PW / 2; p.y = hy - 4; p.alive = true; p.face = 1; p.vx = 0; p.vy = 0;
-    }
-  }
-  const bobHopLift = R => (R.hopT > 0 ? Math.sin(Math.PI * R.hopT / 0.32) * 26 : 0);
-  function bobStarPath(x, y, ro, ri) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); }
-  // one seated rider from behind, in sled-local units (hips at (x, y))
-  function bobDrawRider(k, x, y, sc, R) {
-    const col = PCOL[k], dark = PDARK[k], tuck = R.tuck, hop = bobHopLift(R);
-    ctx.save(); ctx.translate(x, y - hop); ctx.scale(sc, sc);
-    ctx.rotate(R.lean * 0.3);
-    const bh = 78 * (1 - tuck * 0.55), hy = -bh - 22;
-    ctx.translate(0, tuck * 14);
-    // body (suit), arms, helmet
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5;
-    rr(-30, -bh, 60, bh + 20, 18); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-24, -bh + 6, 16, bh * 0.5, 8); ctx.fill();
-    ctx.fillStyle = dark; ctx.fillRect(-4, -bh + 4, 8, bh - 4);
-    // helmet: Bo has round ears, Pip a little sprout
-    if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3; circle(-18, hy - 16, 9); ctx.fill(); ctx.stroke(); circle(18, hy - 16, 9); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5; circle(0, hy, 25); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-4, hy - 24, 8, 40);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-10, hy - 10, 8, 5, -0.5, 0, Math.PI * 2); ctx.fill();
-    if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, hy - 25); ctx.lineTo(2, hy - 36); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(9, hy - 39, 10, 5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
-  // a rider running and pushing (or hopping in: from the running spot up into the seat)
-  function bobDrawRunner(st, k, rp, seatP, sp) {
-    const R = st.r[k];
-    let X = rp.X, Y = rp.Y, sc = rp.sc;
-    const a = R.in ? R.hopA : 0;
-    if (a > 0) {
-      const e = a * a * (3 - 2 * a);
-      X = rp.X + (seatP.X - rp.X) * e; Y = rp.Y + (seatP.Y - rp.Y) * e - Math.sin(Math.PI * a) * 40 * sc;
-      sc = rp.sc + (sp.sc * 0.8 - rp.sc) * e;
-    }
-    st.runDraw = st.runDraw || [null, null]; st.runDraw[k] = { X, Y, sc };
-    ctx.save(); ctx.translate(X, Y); ctx.scale(sc * K.runS, sc * K.runS);
-    const ph = R.runPh, lunge = R.pushT > 0 ? Math.sin(Math.PI * R.pushT / 0.25) : 0;
-    const col = PCOL[k], dark = PDARK[k];
-    ctx.fillStyle = 'rgba(40,60,100,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 6, 0, 0, Math.PI * 2); ctx.fill();
-    // legs
-    ctx.fillStyle = dark;
-    const moving = st.s.v > 0.3 && a === 0;
-    for (const sd of [-1, 1]) { const lift = moving ? Math.max(0, Math.sin(ph + (sd > 0 ? Math.PI : 0))) * 22 : 0; rr(sd * 14 - 8, -60 + (a > 0 ? -20 : 0), 16, 60 - lift, 7); ctx.fill(); }
-    // body leaning forward when pushing
-    ctx.save(); ctx.translate(0, -56); ctx.scale(1, 1 - 0.18 * lunge - (moving ? 0.1 : 0));
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5;
-    rr(-28, -80, 56, 86, 18); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = dark; ctx.fillRect(-4, -76, 8, 78);
-    if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3; circle(-18, -118, 9); ctx.fill(); ctx.stroke(); circle(18, -118, 9); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 3.5; circle(0, -102, 25); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-4, -126, 8, 40);
-    if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -127); ctx.lineTo(2, -138); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(9, -141, 10, 5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-    ctx.restore();
-  }
-  function bobDrawParts(st, v) {
-    for (const q of st.parts) {
-      const d = q.z - v.camZ;
-      if (d < 3 || d > 200) continue;
-      const p = v.T(d, q.x, q.y), r = clamp(q.size * p.s * 0.45, 1, q.kind === 'dot' ? 4.5 : 8);
-      if (p.X < -20 || p.X > W + 20 || p.Y < -20 || p.Y > H + 20) continue;
-      ctx.globalAlpha = clamp(q.life / q.max * 1.5, 0, 1); ctx.fillStyle = q.col;
-      if (q.kind === 'conf') { ctx.fillRect(p.X - r, p.Y - r / 2, r * 2, r); }
-      else if (q.kind === 'spark') { bobStarPath(p.X, p.Y, r * 1.6, r * 0.6); ctx.fill(); }
-      else { circle(p.X, p.Y, r); ctx.fill(); }
-    }
-    ctx.globalAlpha = 1;
-  }
-  // gentle falling snow in front of everything (screen space)
-  function bobDrawSnow(st) {
-    if (!bobFlakes) { bobFlakes = []; for (let i = 0; i < 40; i++) bobFlakes.push({ x: hash(i, 41) % W, y: hash(i, 43) % H, r: 1.2 + (hash(i, 47) % 20) / 10, sp: 30 + hash(i, 53) % 50 }); }
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    const drift = st.skyX * 6;
-    for (const f of bobFlakes) {
-      const x = ((f.x - drift * f.r * 0.3 + Math.sin(G.clock + f.y) * 10) % W + W) % W, y = ((f.y + G.clock * f.sp) % H + H) % H;
-      circle(x, y, f.r); ctx.fill();
-    }
-  }
-  function bobDrawPops(st) {
-    const big = hudBig();
-    // pops go beside the sled, never over the riders: the push start's on the right, the run's left and right in turn
-    // (the "Ready... Set... GO!" count stays in the middle, above the riders' heads)
-    const push = st.phase === 'ready' || st.phase === 'push';
-    let mid = st.pops.filter(q => q.who < 0).length;
-    const sx = st.scr && st.scr[0] && st.scr[0].x != null ? (st.scr[0].x + st.scr[1].x) / 2 : W / 2;
-    for (const q of st.pops) {
-      const count = st.phase === 'ready' || /^GO!/.test(q.s);
-      let x = count ? W / 2 : push ? W / 2 + 290 : sx + q.side * 250 * (big ? 1.15 : 1), y = count ? 100 : push ? 330 : 250;
-      if (q.who < 0) y -= --mid * 42 * (big ? 1.25 : 1);
-      if (q.who >= 0 && st.scr && st.scr[q.who] && st.scr[q.who].x != null) { x = st.scr[q.who].x + (q.who === 0 ? -110 : 110) * (big ? 1.2 : 1); y = st.scr[q.who].y - 40; }
-      y -= q.t * 36;
-      ctx.globalAlpha = clamp((1.2 - q.t) / 0.3, 0, 1);
-      bigText(q.s, clamp(x, 150, W - 150), clamp(y, 60, H - 120), q.size * (big ? 1.25 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  /* ---------- HUD ---------- */
-  const FONT = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  // what each rider should do right now (the badges and the prompts over the heads)
-  function bobNeeds(st) {
-    const s = st.s, out = { lean: 0, leanNow: false, hair: null, tuck: null, bump: null, early: null, late: null };
-    if (st.phase !== 'run') return out;
-    const v = Math.max(8, s.v), ah = bobAhead(st, v * K.callEarly + 10);
-    const cv = ah.find(f => f.kind === 'curve' || f.kind === 'hairpin');
-    if (cv) {
-      const tIn = cv.inside ? 0 : cv.dist / v;
-      out.early = { dir: cv.dir, t: tIn, hair: cv.kind === 'hairpin', k: cv.k, i: cv.cv.i };
-      if (tIn <= K.callLate || st.called === cv.cv.i) out.late = out.early;
-      if (tIn <= 1.0) { out.lean = cv.dir; out.leanNow = cv.inside; }
-      // S-bends: the flip shows a moment before the switch
-      const nx = cv.cv.next;
-      if (cv.inside && nx && (nx.z0 - s.z) / v <= K.flipCue) { out.lean = nx.dir; out.flip = true; out.early = { dir: nx.dir, t: 0, hair: false, k: nx.k, i: nx.i }; out.late = out.early; }
-    }
-    const hp = bobAhead(st, K.brakeSign + 10).find(f => f.kind === 'hairpin' && !f.inside);
-    if (hp) out.hair = { t: hp.dist / v, d: hp.dist };
-    const tk = ah.find(f => f.kind === 'tuck');
-    if (tk && (tk.inside || tk.dist / v < 1.2)) out.tuck = tk;
-    const bp = ah.find(f => f.kind === 'bump');
-    if (bp && bp.dist / v < 1.6) out.bump = { t: bp.dist / v };
-    return out;
-  }
-  function bobHud(st) {
-    const big = hudBig(), z = big ? 1.4 : 1, ps = G.players, s = st.s, t = G.clock, play = G.mode === 'play' || G.mode === 'paused';
-    // top right: this run's clock and the speed
-    let timeX0 = W - 14;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28;
-      const tm = st.phase === 'ready' ? '0:00.0' : st.phase === 'finish' ? fmtTime(st.lastRunT || 0) : fmtTime(G.time - st.runStart);
-      const sp = Math.round(s.v * 3.6) + ' km/h';
-      ctx.font = FONT(fs);
-      const tw = ctx.measureText(tm).width, sw = ctx.measureText(sp).width, w = tw + sw + fs * 1.6 + 30;
-      const x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-      text(sp, x0 + w - 15, cy, fs, s.v >= K.tuckOne ? '#8fd3ff' : '#c8f1ff', 'right', 'body');
-      timeX0 = x0;
-      // gold help in force
-      if (st.lucky) {
-        const lh = big ? 30 : 24, lw = (big ? 170 : 124);
-        pill(W - 14, 12 + h + 6, lw, lh, 'right');
-        text('Lucky rails', W - 14 - lw / 2, 12 + h + 6 + lh / 2 + 0.5, big ? 17 : 13, C.gold, 'center', 'body');
-      }
-    }
-    if (!play) return;
-    const nd = bobNeeds(st);
-    // the badges, bottom corners (Pip left, Bo right)
-    // (at the push start only the push chip matters: narrower badges with no lean arrows leave room for the beat bar)
-    const start = st.phase === 'ready' || st.phase === 'push';
-    const pw = Math.round((start ? 200 : 250) * z), ph = Math.round(58 * z), py = H - ph - 10;
-    for (const id of [0, 1]) {
-      const pilot = id === st.pilot, px = id === 0 ? 12 : W - 12 - pw, cpuSeat = bobQuiet(id), R = st.r[id], inp = ps[id].input;
-      ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-      ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-      text(NAMES[id] + (pilot ? ' · Pilot (front)' : ' · Brakeman (back)') + (cpuSeat ? ' · CPU' : ''), px + 12 * z, py + 14 * z, 13 * z, PCOL[id], 'left', 'body');
-      // lean arrows
-      const ay = py + 26 * z, ah = 24 * z, aw = 30 * z;
-      for (const d of start ? [] : [-1, 1]) {
-        const ax = px + 12 * z + (d > 0 ? aw + 5 * z : 0), held = (d > 0 ? inp.right : inp.left), want = nd.lean === d;
-        ctx.fillStyle = held ? PCOL[id] : want ? (Math.sin(t * 14) > -0.3 ? C.gold : 'rgba(255,197,61,0.5)') : 'rgba(255,255,255,0.12)';
-        rr(ax, ay, aw, ah, 8 * z); ctx.fill();
-        text(cpuSeat ? bobArrow(d) : bobDirKey(id, d), ax + aw / 2, ay + ah / 2 + 0.5, 13 * z, held || want ? C.ink : '#d9d3ef', 'center', 'body');
-      }
-      // the job chip (and tuck / hop when they matter)
-      const cx0 = start ? px + 12 * z : px + 12 * z + 2 * aw + 14 * z, cw = px + pw - 12 * z - cx0;
-      const chip = (label, on, now) => {
-        ctx.fillStyle = on ? (now && Math.sin(t * 14) > -0.3 ? C.gold : 'rgba(255,197,61,0.6)') : 'rgba(255,255,255,0.12)';
-        rr(cx0, ay, cw, ah, ah / 2); ctx.fill();
-        ctx.font = FONT(12 * z);
-        let fs = 12 * z; while (fs > 8 && ctx.measureText(label).width > cw - 10) { fs -= 0.5; ctx.font = FONT(fs); }
-        text(label, cx0 + cw / 2, ay + ah / 2 + 0.5, fs, on ? C.ink : '#d9d3ef', 'center', 'body');
-      };
-      const key = w => (cpuSeat ? '' : bobKey(id, w) + ' ');
-      if (st.phase === 'ready' || st.phase === 'push') {
-        if (R.in) chip('In the sled!', false, false);
-        else if (st.phase === 'push' && s.z >= -K.hopLen) chip(key('hop') + 'HOP IN!', true, true);
-        else chip(key('act') + 'push on the beat', st.phase === 'push', st.phase === 'push' && bobBeatGlow(st) > 0.5);
-      } else if (st.phase === 'finish') chip('Finish!', false, false);
-      else if (!pilot && nd.hair) chip(key('act') + 'BRAKE!', true, !s.brake && nd.hair.d < K.brakeSign);
-      else if (nd.tuck) chip(key('tuck') + 'TUCK', true, nd.tuck.inside && !inp.down);
-      else if (nd.bump) chip(key('hop') + 'HOP together', true, nd.bump.t < 0.8);
-      else if (pilot) {
-        const e = nd.early;
-        if (e) chip((e.hair ? 'Hairpin ' : 'Next ') + bobArrow(e.dir) + (e.t > 0.05 ? ' ' + e.t.toFixed(1) + 's' : ' now!') + (cpuSeat ? '' : ' · ' + bobKey(id, 'act') + ' call'), true, e.t < 1);
-        else chip(key('left') .trim() + ' ' + key('right') + 'steer to rings', false, false);
-      } else {
-        if (nd.hair) chip(key('act') + 'BRAKE!', true, !s.brake);
-        else if (nd.late) chip('Lean ' + bobArrow(nd.late.dir) + (nd.late.t > 0.05 ? ' soon' : ' now!'), true, nd.late.t < 0.6);
-        else chip(key('act') + 'brake at hairpins', s.brake, false);
-      }
-    }
-    // the beat bar (push start), above the badges in the middle
-    if (start) bobBeatBar(st, z, pw + 12);
-    // the message line: in the top row when it fits, otherwise under the room pill
-    if (st.msg) {
-      let fs = big ? 19 : 14;
-      const h = big ? 32 : 26;
-      ctx.font = FONT(14);
-      const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-      ctx.font = FONT(fs);
-      let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2, y = 12;
-      if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-      else { y = big ? 84 : 80; while (w > W - 40 && fs > 11) { fs--; ctx.font = FONT(fs); w = ctx.measureText(st.msg.text).width + 30; } }
-      ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-      pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-    }
-    if (G.introT > 0) return;
-    // prompts beside the heads, in each rider's colour: Pip's open to the left and Bo's to the right (the same sides
-    // as their badges, whichever seat they're in), each at its own rider's helmet
-    const fs = 14 * z, yMax = py - 8;
-    const say = (id, str, col, pulse) => {
-      if (bobQuiet(id) || !st.scr || !st.scr[id] || st.scr[id].x == null) return;
-      ctx.font = FONT(fs);
-      const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, left = id === 0;
-      const o = st.scr[id], hx = o.cx, y = clamp(o.cy - h / 2, 92, yMax - h), gap = o.hr + 8 * z;
-      const x = clamp(left ? hx - gap - w : hx + gap, 4, W - w - 4);
-      const sc = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-      ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc);
-      ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-      ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 3; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-      text(str, 0, 0.5, fs, col, 'center', 'body');
-      ctx.restore();
-    };
-    const tint = id => (id === 0 ? '#ffd2a8' : '#cfe6ff');
-    // on a controller or touch both riders' keys look the same, so the prompt names the rider
-    const who = id => (actKey(id) === 'kb' ? '' : NAMES[id] + ': ');
-    for (const id of [0, 1]) {
-      const h = st.hints[id], inp = ps[id].input;
-      const needLean = st.phase === 'run' && !st.afk && nd.lean && bobLeanOf(st, id) !== nd.lean;
-      // (a lean prompt wins over other tips: it's the one that matters right now)
-      if (h && !(needLean && !/^Lean/.test(h.text))) { say(id, h.text, tint(id), false); continue; }
-      if (st.phase !== 'run' || st.afk) continue;
-      if (needLean) say(id, who(id) + (nd.flip ? 'Flip ' : 'Lean ') + bobDirKey(id, nd.lean) + '!', C.gold, nd.leanNow || nd.flip);
-      else if (nd.tuck && nd.tuck.inside && !inp.down) say(id, 'Tuck ' + bobKey(id, 'tuck') + '!', '#8fd3ff', true);
-      else if (nd.bump && nd.bump.t < 0.9 && G.time - st.hopP[id] > 0.6) say(id, 'Hop ' + bobKey(id, 'hop') + '!', C.gold, true);
-      else if (id === st.brake && nd.hair && nd.hair.d < K.brakeSign && s.v > K.hpMax + K.hpTol && !s.brake) say(id, 'Brake! ' + bobKey(id, 'act'), '#ff8a8a', true);
-    }
-  }
-  const bobBeatGlow = st => { if (st.phase !== 'push') return 0; const f = (st.pt / K.beat) % 1; return Math.max(0, 1 - Math.min(f, 1 - f) * 2 / (K.beatWin * 2 / K.beat)); };
-  function bobBeatBar(st, z, pw) {
-    const w = Math.round(Math.min(300 * z, W - 2 * pw - 40)), h = Math.round(30 * z), x0 = W / 2 - w / 2, y0 = H - 10 - h - 4 * z;
-    ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(x0, y0, w, h, h / 2); ctx.fill();
-    const live = st.phase === 'push', ph = live ? st.pt / K.beat : st.readyT / K.beat - 2;
-    // beat marks every 1/4 of the bar; the dot sweeps one beat per mark, flashing on each beat
-    const n = 4, span = w - 84 * z, mx = k => x0 + 42 * z + span * k / n;
-    for (let k = 0; k <= n; k++) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; circle(mx(k), y0 + h / 2, 4 * z); ctx.fill(); }
-    const fr = ((ph % n) + n) % n, dx = mx(0) + span * fr / n, glow = live ? bobBeatGlow(st) : 0;
-    ctx.fillStyle = glow > 0.3 ? C.gold : '#ffffff'; circle(dx, y0 + h / 2, (7 + 5 * glow) * z); ctx.fill();
-    text(live ? 'PUSH on the beat!' : 'Get ready...', W / 2, y0 - 10 * z, 13 * z, C.gold, 'center', 'body');
-    // each pusher's last push: a tick in their colour (gold ring when on the beat)
-    for (const k of [0, 1]) {
-      if (st.r[k].in || st.pushBeat[k] < 0 || !live) continue;
-      const age = st.pt - st.pushBeat[k] * K.beat;
-      if (age > K.beat * 1.2) continue;
-      ctx.globalAlpha = clamp(1 - age / (K.beat * 1.2), 0, 1);
-      ctx.strokeStyle = st.pushOn[k] ? C.gold : 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3 * z;
-      circle(x0 + (k === 0 ? 17 * z : w - 17 * z), y0 + h / 2, 8 * z); ctx.stroke();
-      ctx.fillStyle = PCOL[k]; circle(x0 + (k === 0 ? 17 * z : w - 17 * z), y0 + h / 2, 5 * z); ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  // the medal: by the total time against the course par (a clean, perfect pair) and the number of Whoas
-  function bobMedal(tot, whoas) {
-    const def = LEVELS[G.levelIndex], par = (def.rooms || []).reduce((a, r) => a + (r.par || 50), 0);
-    const g = tot <= par * K.goldX, sv = tot <= par * K.silverX;
-    if (g && whoas <= K.goldWhoas) return { medal: 'Gold' };
-    if (sv && whoas <= K.silverWhoas) return { medal: 'Silver', whoaCut: g };
-    return { medal: 'Bronze', whoaCut: sv };
-  }
-
-  /* ---------- the mode ---------- */
-  // the course par: the room pars summed (a clean, perfect pair), for the medal times
-  const bobPar = () => ((LEVELS.find(l => l.mode === 'bobsled') || {}).rooms || []).reduce((a, r) => a + (r.par || 50), 0);
-  MODES.bobsled = {
-    // medal goals (js/medals.js): the summed run times against the course par (K.goldX and friends), and the Whoas
-    medals: { bronze: 'Slide down all four runs', goals: [
-      { key: 'time', gold: bobPar() * K.goldX, silver: bobPar() * K.silverX },
-      { key: 'whoas', gold: K.goldWhoas, silver: K.silverWhoas, word: 'Whoa' },
-    ] },
-    medalValues() {
-      const s = G.mst.stats;
-      if (!s) return {};
-      return { time: s.runT.filter(x => x != null).reduce((a, b) => a + b, 0), whoas: s.whoas };
+const SLD = {
+  R: 5, lip: 1.02, DS: 4, D: 640, back: 7.6, up: 3.3, hor: 196, N: 74, // pipe radius (m), angle of the lip, length of a piece, focal length (px), camera behind and above, horizon, pieces drawn
+  G: 11, lean: 6.4, damp: 1.7, v: 31, tuck: 2.2, boost: 13, drift: 0.55, hop: 0.62, jump: 1.3, beat: 0.52, win: 0.13,
+  parts: [
+    { id: 'summit', z: 0, title: 'The Summit', sub: 'Push on the beat, then jump in' }, { id: 'woods', z: 470, title: 'Lantern Woods', sub: 'Lean together' }, { id: 'cave', z: 1390, title: 'The Crystal Tunnel', sub: 'Ride all the way round' },
+    { id: 'gorge', z: 2230, title: 'Yeti Gorge', sub: 'He was asleep' }, { id: 'village', z: 3180, title: 'Snowdrop Village', sub: 'Mind the washing' }, { id: 'arena', z: 3830, title: 'The Ice Stadium', sub: 'One last jump' }, { id: 'end', z: 1e9 } ], fin: 4200, stop: 4330,
+};
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Bobsled');
+  Object.assign(LV, {
+    big: true, noTiles: true, cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(40, 20), recordName: 'Bobsled 2', job: ['pilot', 'brake'], act: { label: 'push', labels: ['throw', 'drift'] },
+    theme: { look: { rays: 0.1, bloom: 0.36, vignette: 0.26, soft: 0, shadow: 0, rim: 0, bevel: 0, deep: 0, mist: 0, haze: 0 } },
+    tip: 'One long ride down the mountain. Lean the same way, or the sled goes nowhere!',
+    howTo: ['Logs and gaps: you both jump. Beams: you both duck.', 'Collect the crystals. A crash costs five.'],
+    jobs: {
+      pilot: { title: 'Front seat', act: 'throw', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>W</kbd> lift the front <kbd>S</kbd> duck <kbd>F</kbd> snowball', howTo: ['Your snowballs break snowmen, ice and a certain somebody.'] },
+      brake: { title: 'Back seat', act: 'drift', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>W</kbd> lift the back <kbd>S</kbd> duck <kbd>F</kbd> hold to drift', howTo: ['Hold the drift through a red bend, let go for speed.'] },
     },
-    BOB,
-    api: { medal: bobMedal, compile: bobCompile, ahead: bobAhead, curveAt: bobCurveAt, tuckAt: bobTuckAt, leanOf: bobLeanOf, pose: bobPose, key: bobKey, needs: bobNeeds },
-    setup(st, L) {
-      st.stats = { runT: [], curves: 0, smooth: 0, whoas: 0, rings: 0, ringN: 0, together: 0, pushes: [0, 0], onBeat: [0, 0], late: 0, startV: 0,
-        tucks: 0, airs: 0, brakes: 0, tooFast: 0, calls: 0, lucky: 0 };
-      bobRoom(st, L, 0);
-    },
-    room(k, L) { bobRoom(G.mst, L, k); },
-    step(dt) { for (const p of G.players) p.alive = true; bobStep(G.mst, dt); },
-    // the engine draws the players between draw() and drawTop(): they are hidden then (the mode draws the riders)
-    draw() {
-      const st = G.mst;
-      if (!st.s) return;
-      const v = bobView(st);
-      bobDrawSky(st);
-      bobDrawTrack(st, v);
-      bobDrawParts(st, v);
-      bobDrawSnow(st);
-      st.hid = true;
-      for (const p of G.players) p.alive = false;
-    },
-    drawTop() {
-      const st = G.mst;
-      // (while the start card is up the engine's name tags would sit on the card: the badges name the riders)
-      if (st.hid) { for (const p of G.players) p.alive = !(G.introT > 0); st.hid = false; }
-      if (!st.s) return;
-      bobDrawPops(st);
-    },
-    hud() { const st = G.mst; if (st.s) bobHud(st); },
-    stats() {
-      const s = G.mst.stats;
-      if (!s) return [];
-      const runs = s.runT.filter(x => x != null), tot = runs.reduce((a, b) => a + b, 0);
-      const out = [
-        { label: 'Smooth curves', value: s.smooth + ' of ' + s.curves },
-        { label: 'Snow rings', value: s.rings + ' of ' + s.ringN },
-        { label: 'Best push start', value: Math.round(s.startV * 3.6) + ' km/h' },
-        { label: 'Whoas', value: s.whoas },
-      ];
-      const m = bobMedal(tot, s.whoas);
-      const words = m.medal === 'Gold' ? 'Fastest sled on the mountain!' : m.whoaCut ? 'Fewer Whoas for ' + (m.medal === 'Silver' ? 'gold!' : 'silver!') : m.medal === 'Silver' ? 'Lean together for gold!' : 'You made it down together!';
-      out.push(words + (runs.length ? ' · Runs ' + runs.map(fmtTime).join(' · ') : ''));
-      return out;
-    },
-  };
+  }); for (const k of ['rooms', 'jobSwap', 'jobOf', 'ownHUD', 'legend', 'roomWord']) delete LV[k];
+})();
+Object.assign(Sfx.extra, {
+  sldPush(k) { this.noise(0.12, { f: 500, to: 1400, vol: 0.1 }); this.tone(k > 1 ? 392 : k ? 330 : 160, 0.12, 'triangle', 0.08, k > 1 ? 587 : 240); }, sldBeat() { this.tone(180, 0.07, 'sine', 0.1, 110); }, sldGem(n) { const k = Math.pow(2, ((n || 0) % 13) / 12); this.tone(880 * k, 0.07, 'triangle', 0.05); this.tone(1320 * k, 0.16, 'sine', 0.045, null, 0.04); },
+  sldThrow() { this.noise(0.13, { f: 900, to: 2600, vol: 0.09 }); }, sldPuff() { this.noise(0.24, { f: 1700, to: 380, vol: 0.14 }); this.tone(190, 0.1, 'sine', 0.08, 90); }, sldIce() { this.noise(0.3, { f: 4200, to: 1500, vol: 0.12 }); this.tone(1800, 0.2, 'triangle', 0.05, 900); }, sldHop() { this.tone(230, 0.16, 'triangle', 0.07, 420); }, sldLand() { this.noise(0.16, { f: 800, to: 200, vol: 0.13 }); },
+  sldBoost() { this.noise(0.6, { f: 500, to: 4200, vol: 0.14 }); this.tone(200, 0.4, 'sawtooth', 0.04, 760); }, sldCrash() { this.noise(0.6, { f: 1400, to: 130, vol: 0.2 }); this.tone(150, 0.3, 'square', 0.06, 50); }, sldBonk() { this.tone(300, 0.14, 'square', 0.06, 130); this.noise(0.08, { f: 900, to: 400, vol: 0.1 }); }, sldDrift() { this.noise(0.12, { f: 2600, to: 1800, vol: 0.045 }); },
+  sldRoar() { this.tone(120, 0.8, 'sawtooth', 0.11, 60); this.tone(127, 0.8, 'square', 0.06, 56); this.noise(0.8, { f: 700, to: 200, vol: 0.12 }); }, sldYelp() { this.tone(420, 0.24, 'sawtooth', 0.06, 180); }, sldBig() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.07, null, i * 0.08)); this.noise(0.5, { f: 1000, to: 5000, vol: 0.08 }); },
+});
 
-  /* ---------- sounds ---------- */
-  Sfx.extra.bobsledBeat = function () { this.tone(1046, 0.05, 'square', 0.025); this.tone(130, 0.08, 'triangle', 0.06, 90); };
-  Sfx.extra.bobsledGo = function () { this.tone(523, 0.12, 'square', 0.045); this.tone(784, 0.35, 'square', 0.045, null, 0.1); this.tone(1046, 0.4, 'triangle', 0.04, null, 0.1); };
-  Sfx.extra.bobsledPush = function (p) { this.tone(220 * p, 0.09, 'triangle', 0.07, 330 * p); this.tone(880 * p, 0.05, 'square', 0.02); };
-  Sfx.extra.bobsledPushOff = function (p) { this.tone(180 * p, 0.08, 'triangle', 0.05, 150 * p); };
-  Sfx.extra.bobsledTogether = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.04)); this.tone(196, 0.12, 'triangle', 0.08, 300); };
-  Sfx.extra.bobsledHop = function (p) { this.tone(300 * p, 0.14, 'sine', 0.07, 700 * p); };
-  Sfx.extra.bobsledScramble = function () { [0, 0.06, 0.12].forEach((d, i) => this.tone(420 - i * 60, 0.06, 'square', 0.03, 300, d)); this.tone(300, 0.2, 'sine', 0.05, 600, 0.18); };
-  Sfx.extra.bobsledCall = function (p) { this.tone(660 * p, 0.06, 'square', 0.035); this.tone(990 * p, 0.08, 'triangle', 0.035, null, 0.05); };
-  Sfx.extra.bobsledSmooth = function () { this.tone(700, 0.18, 'sine', 0.04, 1400); this.tone(1175, 0.1, 'triangle', 0.035, null, 0.1); };
-  Sfx.extra.bobsledWobble = function () { for (let i = 0; i < 4; i++) this.tone(i % 2 ? 300 : 360, 0.06, 'triangle', 0.04, null, i * 0.06); };
-  Sfx.extra.bobsledWhoa = function () { this.tone(500, 0.35, 'sawtooth', 0.025, 900); this.tone(900, 0.3, 'sine', 0.04, 300, 0.25); };
-  Sfx.extra.bobsledGood = function () { this.tone(880, 0.08, 'triangle', 0.045); this.tone(1175, 0.1, 'triangle', 0.04, null, 0.06); };
-  Sfx.extra.bobsledRing = function () { [1319, 1760, 2093].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.045, null, i * 0.04)); };
-  Sfx.extra.bobsledAir = function () { this.tone(330, 0.4, 'sine', 0.05, 990); [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.045, null, 0.15 + i * 0.06)); };
-  Sfx.extra.bobsledBump = function () { this.tone(160, 0.16, 'square', 0.05, 80); this.tone(300, 0.06, 'triangle', 0.05, 200, 0.04); };
-  Sfx.extra.bobsledLand = function () { this.tone(140, 0.1, 'triangle', 0.07, 80); };
-  Sfx.extra.bobsledFinish = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'square', 0.04, null, i * 0.08)); };
-  Sfx.extra.bobsledLucky = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-  Sfx.extra.bobsledBrrr = function () { for (let i = 0; i < 7; i++) this.tone(i % 2 ? 470 : 540, 0.045, 'square', 0.022, null, 0.05 + i * 0.045); };
+// ----- the track: what bends where, and what lies on it. a is the angle on the pipe's wall (0 the bottom, + right)
+const sldTrack = () => {
+  const k = [], s = [], bends = [], items = [], DS = SLD.DS, add = (kind, z, a, o) => { const q = Object.assign({ k: kind, z, a: a || 0, hit: 0 }, o); items.push(q); return q; };
+  let z = 0; const go = (len, bend = 0, slope = 0, red = 0) => { const n = Math.round(len / DS), z0 = z; for (let i = 0; i < n; i++) { const e = Math.min(1, (i + 0.5) / 6, (n - i - 0.5) / 6); k.push(bend * e); s.push(slope * Math.sin((i + 0.5) / n * 3.14159)); } z += n * DS; if (bend) bends.push({ z0, z1: z, d: Math.sign(bend), red, c: 0 }); return z0; };
+  const gems = (z0, n, a0, a1 = a0, gap = 9) => { for (let i = 0; i < n; i++) add('gem', z0 + i * gap, a0 + (a1 - a0) * (n > 1 ? i / (n - 1) : 0)); }, arc = (z0, len, d, top = 0.62) => { const n = Math.round(len / 9); for (let i = 0; i < n; i++) add('gem', z0 + i * 9, d * top * Math.sin((i + 0.5) / n * 3.14159)); };
+  const log = z => add('log', z), beam = z => add('beam', z), man = (z, a) => add('man', z, a), ice = (z, a) => add('ice', z, a), pad = (z, a) => add('pad', z, a), goal = (z, a) => add('goal', z, a, { h: 2.6 }), pen = (z, a, w) => add('pen', z, a, { a0: a, w }), gap = (z, len) => add('gap', z, 0, { len });
+  // the summit: the ramp, a first look at everything
+  go(130, 0, 0.1); let q = go(70, 0, 0.06); gems(q, 6, 0); q = go(110, -1 / 95); arc(q + 14, 84, 1, 0.45); q = go(80, 0, 0.12); gems(q + 6, 6, 0.4, -0.4); go(80, 1 / 80); arc(z - 72, 60, -1, 0.5);
+  // the woods: snowmen, logs, beams, the first red bend
+  q = go(110, 0, 0.05); man(q + 34, -0.3); man(q + 40, 0.3); gems(q + 26, 3, 0); pad(q + 78, 0); q = go(100, -1 / 62); arc(q + 10, 80, 1); q = go(90, 0, -0.06); log(q + 40); gems(q + 56, 3, 0); q = go(110, 1 / 46, 0, 1); arc(q + 14, 84, -1, 0.7); q = go(100, 0, 0.1); beam(q + 38); gems(q + 48, 5, -0.4, 0.4); q = go(90, 1 / 70); man(q + 40, -0.62); man(q + 46, 0.12); arc(q + 10, 27, -1, 0.3); goal(q + 74, -0.2);
+  q = go(80, -1 / 60); arc(q + 8, 63, 1); q = go(110, 0, -0.05); log(q + 22); pen(q + 66, 0, 1.6); pen(q + 72, 0, -1.6); gems(q + 84, 3, 0.5); q = go(130, -1 / 42, 0.04, 1); arc(q + 14, 100, 1, 0.75);
+  // the tunnel: crystals run round the wall and over the ceiling, spikes of ice, light pads
+  while (z < 1390) go(20); q = go(110); gems(q + 24, 9, 0, 1.57); q = go(190, 1 / 130); gems(q, 19, 1.8, 6.283); q = go(120, 0, 0.06); for (const [d, a] of [[10, 0.7], [16, -0.7], [52, 0], [58, 1.4], [58, -1.4]]) ice(q + d, a); gems(q + 10, 3, 0); gems(q + 48, 3, 0.7); pad(q + 92, 0); q = go(140, -1 / 90); gems(q + 6, 14, -0.4, -3.14); q = go(130, 0, -0.05); gems(q, 6, -3.14, -3.14); for (const [d, a] of [[30, -2.4], [40, 2.2], [70, -0.8], [74, 0.2]]) ice(q + d, a); goal(q + 90, -0.4); pad(q + 104, -0.4); go(80, 1 / 70); arc(z - 74, 60, -1, 0.6);
+  while (z < 2200) go(20);
+  // the gorge: gaps, and the Yeti who throws whatever he finds
+  q = go(120, 0, 0.1); gap(q + 78, 16); gems(q + 78, 3, 0, 0, 6); q = go(120, -1 / 60); arc(q + 12, 90, 1, 0.55); q = go(120, 0, 0.05); pad(q + 20, 0.2); gems(q + 40, 6, 0.3, -0.3); q = go(120, 1 / 50, 0, 1); arc(q + 14, 90, -1, 0.7); q = go(110, 0, 0.12); gap(q + 60, 20); gems(q + 60, 4, 0, 0, 6); q = go(110, -1 / 66); arc(q + 10, 81, 1, 0.5); q = go(100, 0, -0.04); gems(q + 10, 8, -0.5, 0.5); q = go(110, 1 / 54); arc(q + 10, 90, -1, 0.6);
+  while (z < 3090) go(20); q = go(90, 0, 0.16); gap(q + 40, 26); gems(q + 40, 5, 0, 0, 6);
+  // the village: washing lines, snowmen on every corner, over the market
+  q = go(90, 0, 0.04); beam(q + 34); gems(q + 44, 4, 0); q = go(90, -1 / 52); arc(q + 8, 72, 1); q = go(80, 0); man(q + 26, 0); man(q + 32, 0.62); man(q + 32, -0.62); goal(q + 60, 0.3); q = go(100, 1 / 42, 0, 1); arc(q + 12, 81, -1, 0.7); q = go(90, 0, 0.1); beam(q + 22); log(q + 56); gems(q + 66, 3, 0); q = go(80, -1 / 58); arc(q + 8, 63, 1); q = go(100, 0, 0.08); pen(q + 20, 0, 2); man(q + 50, -0.4); man(q + 54, 0.35); pad(q + 80, 0);
+  while (z < 3830) go(20);
+  // the stadium
+  q = go(110, 1 / 80); arc(q + 6, 90, -1, 0.5); q = go(110, 0, 0.05); gems(q + 6, 7, -0.4, 0.4); pad(q + 84, 0); q = go(70, 0, 0.2); gap(q + 38, 30); gems(q + 38, 5, 0, 0, 7); add('hoop', q + 54, 0, { h: 3.4 }); go(600, 0, 0);
+  items.sort((p, r) => p.z - r.z); return { k, s, bends, items, len: z };
+};
+const SLD_ALL = { t: null, get() { return this.t || (this.t = sldTrack()); } }, sldPart = z => { let i = 0; while (SLD.parts[i + 1].z <= z) i++; return i; }, sldTube = z => z > SLD.parts[2].z && z < SLD.parts[3].z - 30;
+const sldK = (T, z) => T.k[clamp(Math.floor(z / SLD.DS), 0, T.k.length - 1)] || 0, sldBend = (T, z) => T.bends.find(b => z >= b.z0 && z < b.z1), sldWrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
+const sldHopH = t => { const u = t / SLD.hop; return u > 0 && u < 1 ? 1.15 * 4 * u * (1 - u) : 0; };
+// how the sled moves on the wall of the pipe. The same numbers for the game and the computer
+const sldSlide = (b, lean, drift, T, dt) => { const tube = sldTube(b.z), G = tube ? (b.z > 2080 ? 13 : 6) : SLD.G, c = b.v * b.v * sldK(T, b.z) * (drift ? SLD.drift : 1); b.w += ((-G * Math.sin(b.a) - c * Math.cos(b.a) + lean * SLD.lean) / SLD.R * 1.25 - SLD.damp * b.w) * dt; b.a += b.w * dt; };
+
+MODES.bobsled = {
+  medals: { bronze: 'Reach the stadium', goals: [{ key: 'gems', gold: 205, silver: 128, more: true, word: 'crystal' }] },
+  medalValues() { return { gems: G.mst.gems }; },
+  stats() { const st = G.mst; return [{ label: 'Crystals', values: [st.gems] }, { label: 'Your time', values: [st.time.toFixed(2) + ' s'] }, { label: 'Crashes', values: [st.crashes] }, { label: 'Snowball hits', values: [st.bops] }]; },
+  setup(st) { const T = SLD_ALL.get(); GAMES.hide(); Object.assign(st, { T: 0, tr: T, items: T.items.map(q => Object.assign({}, q)), gems: 0, crashes: 0, bops: 0, time: 0, ph: 'push', part: -1, balls: [], loose: [], fails: {}, chain: 0, chT: 0, end: 0, push: [[-9, 0], [-9, 0]], yeti: null, roll: 0, cam: 0, shake: 0 }); st.b = { z: 8, v: 2.6, a: 0, w: 0, hop: [9, 9], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: 0, ch: 0, drift: 0, air: 0, crash: 0, in: [0, 0], lean: [0, 0], safe: 0, tilt: 0, kick: 0 }; for (const b of T.bends) b.c = 0; GAMES.look(W / 2, H / 2, 1, Infinity); },
+  lean(st) { const b = st.b; return b.lean[0] * (b.dizzy[0] > 0 ? 0 : 1) + b.lean[1] * (b.dizzy[1] > 0 ? 0 : 1); },
+  step(dt) {
+    const st = G.mst, b = st.b, T = st.tr, P = G.players; st.T += dt; Cam.box = { x: 0, y: 0, w: W, h: H }; GAMES.look(W / 2, H / 2, 1, 5); st.chT -= dt; if (st.chT < 0) st.chain = 0; b.cd = Math.max(0, b.cd - dt); b.kick = Math.max(0, b.kick - dt * 3); st.shake = Math.max(0, st.shake - dt * 2.4);
+    P.forEach((p, i) => { b.lean[i] = approach(b.lean[i], (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), dt * 9); b.duck[i] = approach(b.duck[i], p.input.down ? 1 : 0, dt * 9); b.hop[i] += dt; b.dizzy[i] = Math.max(0, b.dizzy[i] - dt); b.look[i] = Math.max(0, b.look[i] - dt); p.vx = p.vy = 0; });
+    const k = sldPart(b.z); if (k !== st.part) { st.part = k; const Q = SLD.parts[k]; HUD.chapter(Q.title, Q.sub); }
+    if (!st.woke && b.z > SLD.parts[3].z + 106) { st.woke = 1; this.wake(st); }
+    if (st.ph === 'push') this.push(st, dt); else if (st.ph === 'end') this.finish(st, dt); else if (b.crash > 0) this.crashed(st, dt); else this.ride(st, dt);
+    for (const p of P) p.pendingJump = p.pendingAct = false; this.loose(st, dt); if (!st.end) st.time += dt; sldView(st); P.forEach((p, i) => { const [x, y] = SV.at(b.z - 0.7 + (i ? 0 : 1.2), b.a, 1.4 + sldHopH(b.hop[i])); GAMES.at(i, x, y); });
+  },
+  idle() { const st = G.mst; Cam.box = { x: 0, y: 0, w: W, h: H }; GAMES.look(W / 2, H / 2, 1, Infinity); sldView(st); },
+
+  // ----- the start: push on the beat, jump in
+  push(st, dt) {
+    const b = st.b, B = SLD.beat, was = Math.floor(st.T / B); if (Math.floor((st.T - dt) / B) !== was) Sfx.play('sldBeat'); const u = ((st.T + B / 2) % B) - B / 2, n = Math.round(st.T / B); b.v = Math.max(2.6, b.v - 1.1 * dt); b.z += b.v * dt; b.a += (0 - b.a) * dt * 4;
+    G.players.forEach((p, i) => {
+      if (b.in[i]) { b.in[i] += dt; return; } const [lx, ly] = SV.at ? SV.at(b.z - 2.2, 0, 1.6) : [480, 300], x = lx + (i ? 200 : -200);
+      if (p.pendingAct && st.push[i][0] !== n) { const good = Math.abs(u) < SLD.win, both = good && st.push[1 - i][0] === n && st.push[1 - i][1]; st.push[i] = [n, good, st.T]; b.v = Math.min(21, b.v + (good ? (both ? 3 : 2) : 0.7)); FX.word(both ? 'Together!' : good ? 'Push!' : 'Off the beat', x, ly - 30, both ? '#ffe08a' : good ? '#ffffff' : '#b8c4e0', both ? 26 : 19); Sfx.play('sldPush', both ? 2 : good ? 1 : 0); rumble(i, good ? 0.4 : 0.15, 0.3, 90); if (both) Cam.punch(0.02); }
+      if (b.z > 46 && p.pendingJump || b.z > 84) { b.in[i] = 0.001; const late = b.z > 84; if (late) b.v *= 0.8; FX.word(late ? 'Wait for me!' : 'In!', x, ly - 50, PCOL[i], 22); Sfx.play('sldHop'); }
+    });
+    if (b.in[0] > 0.45 && b.in[1] > 0.45) { st.ph = 'ride'; b.boost = 0.9; Sfx.play('sldBoost'); Cam.punch(-0.03); }
+  },
+
+  // ----- the ride
+  ride(st, dt) {
+    const b = st.b, T = st.tr, P = G.players, z0 = b.z, bend = sldBend(T, b.z), tube = sldTube(b.z); b.safe = Math.max(0, b.safe - dt); b.boost = Math.max(0, b.boost - dt);
+    // Bo drifts: grip now, speed when letting go
+    const hold = P[1].input.act && b.air <= 0 && b.dizzy[1] <= 0; if (hold) { b.drift += dt; if (bend && Math.abs(b.a) > 0.1) b.ch = Math.min(1, b.ch + dt * (bend.red ? 0.62 : 0.4)); if (st.T % 0.1 < dt) Sfx.play('sldDrift'); } else if (b.drift > 0) { if (b.ch > 0.3) { b.boost = 0.5 + b.ch * 1.3; Sfx.play('sldBoost'); const [x, y] = SV.at(b.z, b.a, 2.4); FX.word(b.ch > 0.85 ? 'SUPER DRIFT!' : 'Drift!', x, y - 60, b.ch > 0.85 ? '#ffd447' : '#8fdcff', b.ch > 0.85 ? 32 : 24); Cam.punch(-0.03); rumble(1, 0.5, 0.6, 200); if (b.ch > 0.85) this.gain(st, 3); } b.drift = 0; b.ch = 0; }
+    let want = SLD.v + (b.duck[0] + b.duck[1]) * SLD.tuck - (hold ? 3 : 0); if (b.boost > 0) want += SLD.boost; b.v = approach(b.v, want, dt * (b.v < want ? 13 : 9));
+    if (b.air > 0) { b.air -= dt; b.w *= 1 - 2 * dt; b.a += (0 - b.a) * dt * (b.fall ? 5 : 1.2) + this.lean(st) * 0.5 * dt; if (b.air <= 0) { b.air = b.fall = 0; b.w *= 0.4; b.kick = 1; st.shake = 1; Sfx.play('sldLand'); const [x, y] = SV.at(b.z, b.a, 0); for (const d of [-1, 1]) FX.dust(x + d * 40, y, d, 12, '#ffffff'); fxShake(0.3); rumble(0, 0.6, 0.7, 180); rumble(1, 0.6, 0.7, 180); } } else sldSlide(b, this.lean(st), hold, T, dt);
+    if (!tube) b.a = sldWrap(b.a); b.z += b.v * dt; b.tilt += (clamp(b.w * 0.24 + this.lean(st) * 0.07, -0.5, 0.5) - b.tilt) * (1 - Math.exp(-dt * 9));
+    if (b.tub && !tube && Math.abs(b.a) > 0.8) { b.air = b.air0 = 1; b.fall = 1; const [x, y] = SV.at(b.z, b.a, 1); FX.word('Wheee!', x, y, '#ffe08a', 34); Sfx.play('sldBig'); } // out of the tunnel upside down: a somersault back onto the ice
+    b.tub = tube;    if (!tube && Math.abs(b.a) > SLD.lip + 0.14 && b.air <= 0) { this.crash(st, 'Over the top!'); return; }
+    // hops, each their own end
+    P.forEach((p, i) => { if (p.pendingJump && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } }); const h = b.air > 0 ? this.airH(b) : 0;
+    if (P[0].pendingAct && b.cd <= 0 && b.dizzy[0] <= 0) this.throwBall(st);
+    for (const q of st.items) {
+      if (q.z > b.z + 60) break; if (q.z < b.z - 40 || q.hit) continue; if (q.k === 'pen') q.a = q.a0 + Math.sin(st.T * q.w + q.z) * 0.72; const d = Math.abs(tube ? sldWrap(b.a - q.a) : b.a - q.a) * SLD.R, on = q.z > z0 && q.z <= b.z;
+      if (q.k === 'gem') { if (Math.abs(q.z - b.z) < 1.4 && (d < 1.75 || b.air > 0 && d < 3)) { q.hit = st.T; this.gain(st, 1, q); } }
+      else if (q.k === 'pad') { if (on && d < 1.9 && h < 0.5) { b.boost = 1.4; b.kick = 1; Sfx.play('sldBoost'); Cam.punch(-0.035); } }
+      else if (q.k === 'log') { const [f, r] = [q.z > z0 + 1 && q.z <= b.z + 1, q.z > z0 - 1 && q.z <= b.z - 1], tol = 0.22 / (1 + (st.fails[q.z] || 0) * 0.5); if (b.safe > 0 || b.air > 0) continue; if (f && sldHopH(b.hop[0]) < tol) { this.crash(st, 'The front hit it!', q); return; } if (r && sldHopH(b.hop[1]) < tol) { this.crash(st, 'The back hit it!', q); return; } if (r) { q.hit = st.T; const [x, y] = SV.at(b.z, b.a, 2); FX.word('Hop!', x, y - 60, '#ffe08a', 26); this.gain(st, 2); } }
+      else if (q.k === 'gap') { if (on) { const late = SLD.hop * (1 + (st.fails[q.z] || 0) * 0.3), ok = [0, 1].map(i => b.hop[i] < late); if (ok[0] && ok[1]) { b.air = SLD.jump + q.len * 0.012; b.air0 = b.air; b.boost = Math.max(b.boost, 0.7); q.ok = 1; const [x, y] = SV.at(b.z, b.a, 2); FX.word('BIG JUMP!', x, y - 90, '#ffe08a', 36); Sfx.play('sldBig'); Cam.punch(0.05); this.gain(st, 3); b.look = [0.9, 0.9]; } else { q.no = 1; this.crash(st, ok[0] ? 'Bo did not jump!' : ok[1] ? 'Pip did not jump!' : 'Jump together!', q); return; } } }
+      else if (q.k === 'beam') { if (on && b.air <= 0) { q.hit = st.T; let ok = 0; P.forEach((p, i) => { if (b.duck[i] > 0.4) ok++; else { b.dizzy[i] = 1.3; const [x, y] = SV.at(b.z + (i ? -0.6 : 0.6), b.a, 2.2); FX.word('Bonk!', x + (i ? 30 : -30), y - 20, '#ffffff', 24); FX.hit(x, y, { k: 0.6, col: '#ffffff' }); Sfx.play('sldBonk'); rumble(i, 0.5, 0.6, 180); } }); if (ok === 2) { const [x, y] = SV.at(b.z, b.a, 2); FX.word('Smooth!', x, y - 50, '#8fe0ff', 24); this.gain(st, 2); } } }
+      else if (q.k === 'hoop') { if (on) { q.hit = st.T; this.gain(st, 12); Sfx.play('sldBig'); Lumen.flash('#ffe9a8', 0.35); FX.word('THROUGH THE RING!', W / 2, 150, '#ffe08a', 34); for (let i = 0; i < 4; i++) confetti(200 + i * 190, 140); } }
+      else if (q.k === 'goal') { if (q.z < b.z) q.hit = -1; }
+      else if (Math.abs(q.z - b.z) < 1.5 && d < (q.k === 'ice' ? 1.55 : 1.6) && b.air <= 0 && b.safe <= 0) { // something in the way
+        q.hit = st.T; const [x, y] = SV.at(q.z, q.a, 1); if (q.k === 'ice') { this.crash(st, 'Crack!'); FX.shards(x, y, 18, ['#dff6ff', '#8fd8f4', '#ffffff'], 420); Sfx.play('sldIce'); return; } if (q.k === 'pen') { FX.word('Squeak!', x, y - 50, '#ffffff', 22); q.fly = st.T; b.v *= 0.85; Sfx.play('sldYelp'); continue; }
+        this.burst(x, y, 1.4); b.v *= 0.5; b.boost = 0; b.dizzy[0] = Math.max(b.dizzy[0], 0.5); FX.word(q.k === 'roll' ? 'Splat!' : 'Flump!', x, y - 70, '#ffffff', 28); this.lose(st, 2); Sfx.play('sldPuff'); fxShake(0.25); b.snow = st.T; for (const i of [0, 1]) rumble(i, 0.5, 0.5, 160); }
+    }
+    for (const q of st.items) if (q.k === 'roll' && !q.hit) { q.z += b.v * 0.55 * dt; q.a += Math.sin(st.T * 2 + q.s) * 0.1 * dt; if (q.z < b.z - 12) q.hit = -1; } this.balls(st, dt); if (st.yeti) this.yeti(st, dt);
+    if (b.z >= SLD.fin) { st.ph = 'end'; st.end = 0.001; st.stopV = b.v; Sfx.play('sldBig'); FX.word('FINISH!', W / 2, 170, '#ffe08a', 48); for (let i = 0; i < 5; i++) confetti(120 + i * 180, 120); Lumen.flash('#ffffff', 0.25); }
+  },
+  airH(b) { const u = 1 - b.air / (b.air0 || 1.3); return 4 * 3.1 * u * (1 - u); },
+  gain(st, n, q) { st.gems += n; st.chain++; st.chT = 1.2; Sfx.play('sldGem', st.chain); if (q) { const [x, y, s] = SV.at(q.z, q.a, 0.8); FX.glint(x, y); } st.pop = 1; },
+  lose(st, n) { const k = Math.min(st.gems, n); st.gems -= k; const b = st.b, [x, y] = SV.at(b.z, b.a, 1.2); for (let i = 0; i < k; i++) st.loose.push({ x, y, vx: (Math.random() - 0.5) * 500, vy: -260 - Math.random() * 240, t: 0 }); },
+  loose(st, dt) { for (const g of st.loose) { g.t += dt; g.vy += 900 * dt; g.x += g.vx * dt; g.y += g.vy * dt; } if (st.loose.length && st.loose[0].t > 1.2) st.loose.shift(); },
+  burst(x, y, k) { FX.dust(x, y, -1, 10 * k, '#ffffff'); FX.dust(x, y, 1, 10 * k, '#eaf4ff'); FX.shards(x, y - 10, 10 * k, ['#ffffff', '#d4e8ff', '#b4d4f4'], 340); },
+  crash(st, why, gate) {
+    const b = st.b, [x, y] = SV.at(b.z, b.a, 1); st.crashes++; b.crash = gate && gate.k === 'gap' ? 1.7 : 1.45; b.cT = b.crash; b.gate = gate || null; b.side = b.a > 0 ? 1 : -1; b.boost = b.ch = b.drift = 0; b.back = gate ? gate.z - (gate.k === 'gap' ? 52 : 46) : b.z; if (gate) st.fails[gate.z] = (st.fails[gate.z] || 0) + 1; this.lose(st, 5); this.burst(x, y, 2.2); Sfx.play('sldCrash'); fxShake(0.6); FX.word(why, W / 2, 190, '#ffffff', 34); for (const i of [0, 1]) rumble(i, 0.8, 0.8, 320);
+  },
+  crashed(st, dt) { const b = st.b; b.v = Math.max(0, b.v - (b.gate && b.gate.k === 'gap' ? 14 : 50) * dt); b.z += b.v * dt; if (st.yeti) this.yeti(st, dt, true); b.crash -= dt; if (b.crash <= 0) { b.crash = 0; b.z = Math.min(b.z, b.back); Object.assign(b, { v: 20, a: 0, w: 0, safe: 1.1, tilt: 0, hop: [9, 9], air: 0 }); for (const q of st.items) if (q.k === 'pad' && q.z > b.z) q.hit = 0; Sfx.play('sldLand'); FX.dust(480, 440, 1, 10, '#ffffff'); } },
+
+  // ----- Pip's snowballs find what they are thrown at
+  throwBall(st) { const b = st.b; b.cd = 0.34; b.thr = st.T; let best = null, bs = 1e9; const see = (q, z, a) => { const dz = z - b.z, d = Math.abs(sldWrap(b.a - a)) * SLD.R; if (dz < 4 || dz > 62 || d > 4.4) return; const s = dz * 0.5 + d * 9; if (s < bs) { bs = s; best = q; } }; for (const q of st.items) { if (q.z > b.z + 62) break; if (!q.hit && (q.k === 'man' || q.k === 'ice' || q.k === 'goal' || q.k === 'roll')) see(q, q.z, q.a); } if (st.yeti && st.yeti.hp > 0 && st.yeti.on) see(st.yeti, st.yeti.z, st.yeti.a); st.balls.push({ z: b.z + 1.5, a: b.a, t: 0, to: best, h: 1.6 }); Sfx.play('sldThrow'); },
+  balls(st, dt) {
+    const b = st.b; for (const o of st.balls) { o.t += dt; o.z += (b.v + 62) * dt; const q = o.to; if (q && (!q.hit || q === st.yeti)) { const k = clamp(dt * 9, 0, 1); o.a += sldWrap(q.a - o.a) * k; o.h += ((q.k === 'goal' ? 2.6 : q === st.yeti ? 2 : 0.9) - o.h) * k; if (o.z >= q.z) { o.dead = 1; const [x, y] = SV.at(q.z, q.a, o.h); this.burst(x, y, 0.6); Sfx.play('sldPuff'); st.bops++;
+      if (q === st.yeti) this.bop(st, x, y); else { q.hit = st.T; if (q.k === 'goal') { FX.word('Bullseye!', x, y - 40, '#ffe08a', 28); this.gain(st, 6); Sfx.play('sldBig'); } else { FX.shards(x, y, 12, q.k === 'ice' ? ['#dff6ff', '#8fd8f4'] : ['#ffffff', '#ff9a3a', '#3a3f58'], 300); this.gain(st, q.k === 'roll' ? 1 : 2); if (q.k === 'ice') Sfx.play('sldIce'); } } } } if (o.t > 1.1) o.dead = 1; } st.balls = st.balls.filter(o => !o.dead);
+  },
+  // ----- the Yeti: rides ahead on a slab of ice and throws. Ten hits and he has had enough
+  wake(st) { st.yeti = { z: st.b.z + 70, a: 0, hp: 10, t: 0, thr: 2.6, on: 0, wind: 0, hurt: 0, safe: 0 }; Sfx.play('sldRoar'); fxShake(0.5); },
+  yeti(st, dt, quiet) {
+    const y = st.yeti, b = st.b; y.t += dt; y.hurt = Math.max(0, y.hurt - dt); y.safe = Math.max(0, y.safe - dt); if (y.hp <= 0) { y.gone = (y.gone || 0) + dt; y.z += 46 * dt; if (y.gone > 2.6) st.yeti = null; return; } if (y.t > 1.2 && !y.on) { y.on = 1; FX.word('ROAAAR!', W / 2, 116, '#bfe9ff', 44); Sfx.play('sldRoar'); fxShake(0.4); }
+    const far = b.z > SLD.parts[4].z - 150; if (far) { y.on = 0; y.z += (b.v + 26) * dt; if (y.z > b.z + 120) st.yeti = null; return; } y.z += (b.v + (b.z + 17.5 + Math.sin(y.t * 0.9) * 3 - y.z) * 1.6) * dt; y.z = Math.max(y.z, b.z + 11); y.a = Math.sin(y.t * 0.8) * 0.5;
+    if (!quiet && y.on) { y.thr -= dt; y.wind = clamp(1 - y.thr / 0.65, 0, 1); if (y.thr <= 0) { const near = st.items.some(q => (q.k === 'gap') && q.z > b.z - 5 && q.z < b.z + 75); y.thr = 1.5 + (y.t * 7 % 1) * 0.5; y.wind = 0; if (!near) { const q = { k: 'roll', s: y.t, z: y.z - 1.5, a: clamp(b.a * 0.7 + Math.sin(y.t * 3) * 0.2, -0.75, 0.75), hit: 0 }; const i = st.items.findIndex(p => p.z > q.z); st.items.splice(i < 0 ? st.items.length : i, 0, q); Sfx.play('sldThrow'); } } }
+  },
+  bop(st, x, y) { const Y = st.yeti; if (Y.hp <= 0) return; if (Y.safe > 0) { FX.word('Blocked', x, y - 40, '#b8d4f0', 18); return; } Y.hp--; Y.hurt = 0.45; Y.safe = 1.35; this.gain(st, 2); FX.word(['Bop!', 'Hey!', 'Ow!', 'Bonk!'][Y.hp & 3], x, y - 50, '#ffffff', 26); if (Y.hp <= 0) { this.gain(st, 15); Sfx.play('sldYelp'); Sfx.play('sldBig'); FX.word('YETI DOWN!', W / 2, 160, '#ffe08a', 44); Lumen.flash('#dff4ff', 0.3); fxShake(0.5); st.b.look = [1.4, 1.4]; for (let i = 0; i < 3; i++) confetti(300 + i * 180, 160); } },
+
+  // ----- home: feet out, the sled slides sideways and stops, everybody cheers
+  finish(st, dt) {
+    const b = st.b; st.end += dt; b.a += (0 - b.a) * dt * 3; b.w = 0; b.tilt *= 1 - 3 * dt; b.brake = (G.players[0].input.down ? 1 : 0) + (G.players[1].input.down ? 1 : 0); const left = SLD.stop - b.z; b.v = left > 0 ? Math.max(3.5, Math.min(b.v, Math.sqrt(Math.max(0, left) * 2 * 5.2)) - b.brake * 3 * dt) : 0; if (b.v < 4 && b.brake) b.v = 0; b.z += b.v * dt; if (b.v > 6 && st.end % 0.04 < dt) { const [x, y] = SV.at(b.z, b.a, 0); FX.dust(x + (Math.random() - 0.5) * 130, y, Math.random() < 0.5 ? -1 : 1, 2, '#ffffff'); }
+    if (b.v <= 0 && !st.home) { st.home = st.T; Sfx.play('sldBig'); this.burst(480, 420, 1.6); for (let i = 0; i < 5; i++) confetti(120 + i * 180, 130); } if (st.home) { b.spin = Math.min(1, (b.spin || 0) + dt * 2.6); if (st.T - st.home > 3.4 && G.mode === 'play') levelClear(); }
+  },
+};
+
+/* ---------- the view: where every piece of the pipe is on the screen ---------- */
+const SV = { n: 0, i0: 0, z: 0, x: [], y: [], d: [], at: null, yaw: 0, roll: 0, a: 0 };
+function sldView(st) {
+  const b = st.b, T = st.tr, S = SLD, first = !SV.st || SV.st !== st; SV.st = st; if (first) { SV.a = b.a; SV.roll = 0; SV.h = 0; if (G.mode !== 'preview') SV.yaw = 0; SV.back = S.back; }
+  const k = first ? 1 : 1 - Math.exp(-DT * 5.5), tube = sldTube(b.z) && b.z > SLD.parts[2].z + 6; if (first) SV.tu = 0; const wr = Math.round((b.a - SV.a) / 6.283185) * 6.283185; if (wr) { SV.a += wr; SV.roll -= wr * SV.tu; } // (the way out of the tunnel counts its angle from 0 again)
+  SV.tu = first ? (tube ? 1 : 0) : approach(SV.tu, tube ? 1 : 0, DT * 2.2); SV.a += (b.a - SV.a) * (first ? 1 : 1 - Math.exp(-DT * (5.5 + SV.tu * 6))); const air = b.air > 0 ? MODES.bobsled.airH(b) : 0; SV.h += (air * 0.5 - SV.h) * (first ? 1 : 1 - Math.exp(-DT * 6)); SV.back += (S.back + (b.boost > 0 ? 1.7 : 0) + (st.home ? 1.4 : 0) - SV.back) * k * 0.6;
+  const flat = clamp(-SV.a * 0.42, -0.42, 0.42); SV.roll += (flat + (-SV.a - flat) * SV.tu - SV.roll) * (first ? 1 : 1 - Math.exp(-DT * (5.5 + SV.tu * 24))); const zc = b.z - SV.back, r = S.R - S.up; SV.z = zc; SV.i0 = Math.floor(zc / S.DS); SV.yaw += sldK(T, b.z) * b.v * DT * (G.mode === 'play' ? 1 : 0);
+  // the middle line of the pipe, seen along the direction of the track under the sled
+  const A = SV.a * (0.8 + 0.2 * SV.tu); let cx = -Math.sin(A) * r, cy = S.R - Math.cos(A) * r + SV.h, dx = 0, dy = 0; SV.cx = cx; SV.cy = cy; const u0 = zc / S.DS - SV.i0; let X = 0, Y = 0; // X, Y: the pipe's bottom, from the camera's piece on
+  const look = 3; for (let i = 0; i < look; i++) { dx -= (T.k[SV.i0 + i] || 0) * S.DS * 0.5; } dy = 0; SV.x.length = SV.y.length = SV.d.length = 0;
+  for (let i = 0; i <= S.N; i++) { const j = SV.i0 + i; SV.x.push(X); SV.y.push(Y); SV.d.push((i - u0) * S.DS); const kk = T.k[clamp(j, 0, T.k.length - 1)] || 0, sl = T.s[clamp(j, 0, T.s.length - 1)] || 0; dx += kk * S.DS; X += dx * S.DS; Y -= dy * S.DS; dy += (sl - (T.s[Math.max(0, SV.i0)] || 0)) * 0.12; }
+  const ox = SV.x[0] + (SV.x[1] - SV.x[0]) * u0; SV.ox = ox; const cs = Math.cos(SV.roll), sn = Math.sin(SV.roll), shx = st.shake ? Math.sin(st.T * 70) * st.shake * 5 : 0; SV.cs = cs; SV.sn = sn; SV.sh = shx; const HX = W / 2, HY = S.hor;
+  SV.pt = (X3, Y3, d) => { const q = S.D / Math.max(0.6, d), px = (X3 - SV.ox + cx) * q, py = (cy - Y3) * q; return [HX + px * cs + py * sn + shx, HY - px * sn + py * cs, q]; };
+  SV.at = (z, a, h = 0) => { const f = (z - zc) / S.DS + u0, i = clamp(Math.floor(f), 0, S.N - 1), u = f - i, mx = SV.x[i] + (SV.x[i + 1] - SV.x[i]) * u, my = SV.y[i] + (SV.y[i + 1] - SV.y[i]) * u, R = S.R - h; return SV.pt(mx + Math.sin(a) * R, my + S.R - Math.cos(a) * R, z - zc); };
+  // the same for something beside the track: x metres to the right of the middle, y above the bottom of the pipe
+  SV.by = (z, x, y) => { const f = (z - zc) / S.DS + u0, i = clamp(Math.floor(f), 0, S.N - 1), u = f - i; return SV.pt(SV.x[i] + (SV.x[i + 1] - SV.x[i]) * u + x, SV.y[i] + (SV.y[i + 1] - SV.y[i]) * u + y, z - zc); };
 }
-/* ===== end of MODES.bobsled ===== */
+
+/* ---------- colours of each part, and what stands beside the run ---------- */
+// ice: the pipe from the middle out to the lip (4 tones), snow: beside it (3 tones, near to far), fog: what the distance fades to, warm: the light of its lamps
+const SLD_PAL = [
+  { sky: [[0, '#2f5a9c'], [0.2, '#86a8d0'], [0.31, '#ffd6a6'], [0.38, '#ff9e6e'], [1, '#c86a6a']], fog: '#f4b896', ice: ['#cfe6fb', '#b4d2f2', '#9cbfea', '#d6e4f8'], snow: ['#f6ecec', '#e2d4e4', '#c4b4d8'], warm: '#ffc27a', day: { day: 1, dayCol: '#fff0e4' } },
+  { sky: [[0, '#0a1538'], [0.22, '#1e3a78'], [0.38, '#3f6cb0'], [1, '#22406e']], fog: '#33589a', ice: ['#8fbdf0', '#6a9fe0', '#4d7fca', '#9cc4f4'], snow: ['#86a8e4', '#6486c8', '#4668a8'], warm: '#ffb75e', day: { day: 0.96, dayCol: '#e6ecff' } },
+  { sky: [[0, '#0b2440'], [1, '#0b2440']], fog: '#0d3350', ice: ['#4aa6c8', '#3a8ab4', '#2b6c9c', '#25588a'], snow: ['#2f6c94', '#245880', '#1a4468'], warm: '#9ff4ff', day: { day: 0.98, dayCol: '#e4f6ff' } },
+  { sky: [[0, '#1b3354'], [0.2, '#4a6e94'], [0.38, '#a4c0d4'], [1, '#5a7c9c']], fog: '#8fb0c8', ice: ['#c4e0f4', '#a4c8e6', '#86b0d8', '#cfe6f6'], snow: ['#c8dcec', '#a8c4dc', '#88a8c8'], warm: '#ffd08a', day: { day: 1, dayCol: '#f0f6ff' } },
+  { sky: [[0, '#0c1a42'], [0.22, '#26447c'], [0.38, '#5a78b0'], [1, '#2c4678']], fog: '#46639c', ice: ['#a4c8f0', '#80abe2', '#6490d2', '#b4d0f4'], snow: ['#9cb8e8', '#7c9ad2', '#5c7ab4'], warm: '#ffbe6a', day: { day: 1, dayCol: '#eef0ff' } },
+  { sky: [[0, '#061230'], [0.22, '#123c6c'], [0.38, '#2c7a9c'], [1, '#143a5c']], fog: '#2a6488', ice: ['#c8ecff', '#a0d4f4', '#7cb8e6', '#d4f0ff'], snow: ['#a4c8ec', '#7ca4d0', '#5a84b4'], warm: '#fff0c4', day: { day: 1, dayCol: '#eef8ff' } },
+];
+// i: 0..3 the ice, 4..6 the snow, 7..9 between two tones of ice; s: 1 for every other piece, a shade darker, so that the speed shows
+const sldTone = { m: new Map(), get(k, f, i, l, g, s = 0) { const key = (((((k * 5 + f) * 12 + i) * 17 + l) * 16 + g) * 2 + s); let v = this.m.get(key); if (v) return v; const A = SLD_PAL[k], B = SLD_PAL[Math.min(5, k + 1)], pick = P => (i < 4 ? P.ice[i] : i < 7 ? P.snow[i - 4] : Brush.mix(P.ice[i - 7], P.ice[Math.min(2, i - 6)], 0.5)), mx = (a, b) => (f ? Brush.mix(a, b, f / 4) : a); let c = mx(pick(A), pick(B)); if (l) { const w = hexRgb(mx(A.warm, B.warm)), q = hexRgb(c); c = '#' + q.map((v, n) => Math.round(255 - (255 - v) * (1 - w[n] / 255 * l / 16 * 0.62)).toString(16).padStart(2, '0')).join(''); } if (s) c = Brush.mix(c, i > 3 && i < 7 ? A.snow[2] : '#1c4488', 0.05); c = Brush.mix(c, mx(A.fog, B.fog), g / 15); this.m.set(key, c); return c; } };
+// where the look of a part goes over into the next (never inside the tunnel): part, and 0..4 of the way
+const sldLook = z => { const k = sldPart(z), n = SLD.parts[k + 1]; if (k === 1 || k === 2 || k === 5) return [k, 0]; const u = (z - n.z + 110) / 110; return [k, u > 0 ? Math.min(4, Math.floor(u * 5)) : 0]; };
+
+const sldDeco = T => { // built once: lists of what stands at every 4 m, and how much lamp light falls left and right
+  const N = Math.ceil(T.len / SLD.DS) + 90, D = Array.from({ length: N }, () => []), L = new Float32Array(N), Q = new Float32Array(N), R = Brush.rng(77), add = (z, k, x, y, s, v, o) => { const j = Math.floor(z / SLD.DS); if (j >= 0 && j < N) D[j].push(Object.assign({ k, z, x, y, s, v }, o)); };
+  const lamp = (z, x, a = 1, r = 15) => { for (let j = Math.floor((z - r * 2) / SLD.DS); j <= (z + r * 2) / SLD.DS; j++) { if (j < 0 || j >= N) continue; const d = j * SLD.DS - z, w = a / (1 + d * d / (r * r) * 2.2) - 0.1; if (w <= 0) continue; (x < 0 ? L : Q)[j] = Math.min(1, (x < 0 ? L : Q)[j] + w); (x < 0 ? Q : L)[j] = Math.min(1, (x < 0 ? Q : L)[j] + w * 0.35); } };
+  for (let z = -40; z < T.len + 200; z += 4) {
+    const k = z < 0 ? 0 : sldPart(z), sd = (z / 4) & 1 ? -1 : 1, free = !T.items.some(q => q.k === 'gap' && z > q.z - 10 && z < q.z + q.len + 6);
+    if (k === 0) { if (R() < 0.3) add(z, 'rock', sd * R(9, 26), 2, R(2.4, 6), R.int(0, 3)); if (z % 16 === 0 && z > 0) for (const s of [-1, 1]) add(z, 'flag', s * 6.4, 2.4, 3.4, (z / 16 + (s > 0 ? 1 : 0)) & 3); if (z > -20 && z < 100) for (const s of [-1, 1]) add(z + 1, 'pen', s * (6.6 + (z / 4 & 1) * 1.5), 2.4, 1.5, R.int(0, 5), { up: 1 }); if (z % 52 === 0) { add(z, 'lamp', sd * 6.2, 2.4, 3.8, 0); lamp(z, sd, 0.8); } if (z > 300 && R() < 0.5) add(z, 'pine', sd * R(9, 34), 1.8, R(6, 11), R.int(0, 3)); }
+    else if (k === 1) { for (const s of [-1, 1]) if (R() < 0.8) add(z + R(0, 3), 'pine', s * (7.6 + R() * R() * 34), 1.9, R(7, 14), R.int(0, 3)); if (z % 32 === 0) { add(z, 'lamp', sd * 6.1, 2.4, 3.8, 0); lamp(z, sd, 1); } if (R() < 0.05) add(z, 'deer', sd * R(8, 13), 2.1, 2.6, R.int(0, 1)); if (R() < 0.06) add(z, 'man', sd * R(7, 9), 2.2, 2.4, R.int(0, 3)); if (z % 200 === 40) { add(z, 'arch', 0, 2.2, 1, 0); lamp(z, -1, 0.7); lamp(z, 1, 0.7); } }
+    else if (k === 2 && z < SLD.parts[3].z - 24) { if (R() < 0.75) add(z + R(0, 3), 'cry', 0, 0, R(1.1, 2.6), R.int(0, 3), { a: R(-3.1, 3.1) }); if (z % 28 === 0) { const s = z % 56 ? 1 : -1; lamp(z, s, 1, 10); add(z, 'cry', 0, 0, 3.4, z / 28 & 3, { a: s * R(1.5, 2.4) }); } }
+    else if (k === 3 && free) { if (R() < 0.28) add(z, 'rock', sd * R(7.4, 9.6), 2, R(1.6, 3.4), R.int(0, 3)); if (R() < 0.2) add(z, 'pine', sd * R(8, 10), 2, R(4, 7), R.int(0, 3)); if (z % 44 === 0) { add(z, 'torch', sd * 6, 2.4, 3, 0); lamp(z, sd, 0.9); } }
+    else if (k === 4) { if (z % 12 === 0) for (const s of [-1, 1]) { add(z + (s > 0 ? 5 : 0), 'house', s * R(12.5, 15), 2, R(9, 12), R.int(0, 7)); if (R() < 0.6) add(z + 3, 'house', s * R(24, 34), 2.4, R(9, 13), R.int(0, 7)); lamp(z, s, 0.34); } if (z % 24 === 0) { add(z, 'lamp', sd * 6.1, 2.4, 3.8, 0); lamp(z, sd, 0.9); } for (const s of [-1, 1]) if (R() < 0.62) add(z + R(0, 3), R() < 0.4 ? 'pen' : 'fan', s * R(6.2, 7.6), 2.3, 1.7, R.int(0, 11), { up: R() < 0.6 }); if (z % 48 === 8) add(z, 'wire', 0, 2.3, 1, 0); if (z === 3532) add(z, 'church', -20, 2, 24, 0); }
+    else if (k === 5) { if (z < SLD.stop + 120) { if (z % 28 === 0) { add(z, 'flood', sd * 19, 3, 15, 0); lamp(z, sd, 0.8); } if (z % 40 === 0) add(z, 'wire', 0, 3, 1, 1); for (const s of [-1, 1]) add(z + 2, 'stand', s * 15.6, 2.3, 11.4, R.int(0, 3)); } else if (R() < 0.6) add(z, 'pine', sd * R(8, 30), 2, R(7, 12), R.int(0, 3)); }
+  }
+  for (const q of T.items) if (q.k === 'gap') { const k = sldPart(q.z); for (let z = q.z + 2; z < q.z + q.len; z += 5) { for (const x of [-2.9, 0.2, 3]) add(z, k === 3 ? 'mist' : 'stall', x + R(-0.5, 0.5), -10.6, k === 3 ? 6 : 4.2, R.int(0, 3)); lamp(z, 0, 0.1); } }
+  for (const b of T.bends) if (!sldTube(b.z0 + 10) && sldPart(b.z0) !== 2) for (let z = b.z0 + 10; z < b.z1 - 8; z += 20) add(z, 'sign', -b.d * 6.3, 2.5, 2, b.d < 0 ? 0 : 1, { red: b.red });
+  for (const l of D) l.sort((a, b) => b.z - a.z || Math.abs(b.x) - Math.abs(a.x)); return { D, L, R: Q };
+};
+
+/* ---------- small pictures, each also in four steps of haze ---------- */
+const SLDpics = new Map();
+const sldPic = (key, w, h, paint, fog, fc) => { // w, h in px of the painting; origin: middle of its foot
+  const K = key + (fog ? '|' + fog + fc : ''); let cv = SLDpics.get(K); if (cv) return cv; if (fog) { const b = sldPic(key, w, h, paint), c2 = document.createElement('canvas'); c2.width = b.width; c2.height = b.height; const c = c2.getContext('2d'); c.drawImage(b, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = fog * 0.2; c.fillStyle = fc; c.fillRect(0, 0, c2.width, c2.height); cv = c2; }
+  else { cv = document.createElement('canvas'); cv.width = Math.ceil(w * 1.5); cv.height = Math.ceil(h * 1.5); const c = cv.getContext('2d'); c.scale(1.5, 1.5); c.translate(w / 2, h); paint(c); } if (SLDpics.size > 420) SLDpics.clear(); SLDpics.set(K, cv); return cv;
+};
+const SLDart = {
+  rock(c, v) { Brush.rock(c, 0, 0, 170, { mid: ['#6a7896', '#7a86a4', '#5f7090', '#74809c'][v] }, v + 2); c.fillStyle = '#f4f8ff'; c.beginPath(); c.moveTo(-52, -70); c.quadraticCurveTo(-30, -124, 6, -122); c.quadraticCurveTo(46, -120, 58, -76); c.quadraticCurveTo(34, -88, 18, -72); c.quadraticCurveTo(-4, -92, -20, -70); c.quadraticCurveTo(-38, -84, -52, -70); c.fill(); },
+  flag(c, v) { c.fillStyle = '#c8d0e4'; c.fillRect(-3, -200, 6, 200); const g = c.createLinearGradient(0, 0, 90, 0), col = ['#ff7a3c', '#3f8fe8', '#ffc93d', '#4fb86a'][v]; g.addColorStop(0, Brush.lite(col, 0.2)); g.addColorStop(0.5, Brush.dark(col, 0.15)); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.moveTo(3, -198); c.quadraticCurveTo(34, -212, 58, -194); c.quadraticCurveTo(78, -184, 92, -192); c.lineTo(88, -136); c.quadraticCurveTo(66, -128, 46, -142); c.quadraticCurveTo(26, -154, 3, -142); c.fill(); },
+  lamp(c) { WINTER.lantern(c, 0, 0, 220); },
+  torch(c) { Brush.beam(c, 0, 0, 0, -130, 14, '#7a5238', 3); c.fillStyle = '#3a3040'; rrOn(c, -18, -152, 36, 26, 6); c.fill(); for (const [k, col] of [[1, '#ff7a2a'], [0.7, '#ffb43a'], [0.4, '#fff0b0']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-17 * k, -150); c.quadraticCurveTo(-24 * k, -150 - 34 * k, 4 * k, -150 - 62 * k); c.quadraticCurveTo(26 * k, -150 - 30 * k, 17 * k, -150); c.fill(); } },
+  deer(c, v) { if (v) c.scale(-1, 1); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#5a3a34'; c.lineWidth = 7; for (const [x, k] of [[-34, -3], [-22, 3], [24, -2], [34, 4]]) { c.beginPath(); c.moveTo(x, -56); c.lineTo(x + k, -28); c.lineTo(x, 0); c.stroke(); } const g = c.createLinearGradient(0, -100, 0, -50); g.addColorStop(0, '#c08a5c'); g.addColorStop(1, '#7a4e3c'); c.fillStyle = g; c.beginPath(); c.ellipse(0, -70, 46, 22, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(28, -84); c.quadraticCurveTo(44, -104, 44, -128); c.lineTo(62, -126); c.quadraticCurveTo(62, -92, 46, -62); c.fill(); c.beginPath(); c.ellipse(62, -132, 20, 11, 0.2, 0, 6.3); c.fill(); c.fillStyle = '#f0dcc0'; c.beginPath(); c.ellipse(-46, -78, 7, 10, 0.4, 0, 6.3); c.fill(); c.strokeStyle = '#e8d0ac'; c.lineWidth = 5; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(50, -142); c.quadraticCurveTo(48 + s * 10, -164, 46 + s * 22, -176); c.moveTo(48 + s * 8, -160); c.lineTo(50 + s * 22, -160); c.stroke(); } c.fillStyle = '#1c1428'; circleOn(c, 64, -136, 3); c.fill(); c.fillStyle = '#e8403a'; circleOn(c, 82, -130, 5); c.fill(); },
+  crystal(c, v) { WINTER.crystal(c, 0, 0, 200, ['#6fe8ff', '#8fb4ff', '#7affc8', '#ffa8e0'][v], v + 1); },
+  house(c, v) { WINTER.chalet(c, 0, 0, 300, v, {}); },
+  church(c) { Brush.tower(c, 60, 0, 330, { wall: '#d8cfc4', roof: '#4f7a9a' }, 4); WINTER.chalet(c, -60, 0, 210, 6, { wood: '#d8cfc4' }); c.fillStyle = '#ffe6a8'; circleOn(c, 60, -196, 17); c.fill(); c.strokeStyle = '#3a3048'; c.lineWidth = 3; c.stroke(); c.beginPath(); c.moveTo(60, -196); c.lineTo(60, -208); c.moveTo(60, -196); c.lineTo(68, -192); c.stroke(); },
+  sign(c, d, red) { for (const x of [-40, 40]) Brush.beam(c, x, 0, x, -100, 9, '#7a5238', x + 50); const g = c.createLinearGradient(0, -130, 0, -60); g.addColorStop(0, red ? '#ff6a4a' : '#ffd86a'); g.addColorStop(1, red ? '#c42c34' : '#f0a030'); c.fillStyle = g; c.strokeStyle = '#2c2440'; c.lineWidth = 6; rrOn(c, -66, -134, 132, 76, 10); c.fill(); c.stroke(); c.fillStyle = red ? '#ffffff' : '#2c2440'; for (const x of [-34, 4]) { c.save(); c.translate(x + 14, -96); if (!d) c.scale(-1, 1); c.beginPath(); c.moveTo(-16, -26); c.lineTo(0, -26); c.lineTo(20, 0); c.lineTo(0, 26); c.lineTo(-16, 26); c.lineTo(4, 0); c.closePath(); c.fill(); c.restore(); } c.fillStyle = '#f8fbff'; c.beginPath(); c.moveTo(-70, -130); c.quadraticCurveTo(0, -150, 70, -130); c.quadraticCurveTo(60, -118, 40, -126); c.quadraticCurveTo(10, -118, -20, -126); c.quadraticCurveTo(-50, -116, -70, -130); c.fill(); },
+  flood(c) { GAMES.flood(c, 0, 0, 240); },
+  // a slice across the stand: a step up for every person, painted for the right-hand side
+  stand(c, v, up) { const R = Brush.rng(v * 13 + 5); c.fillStyle = '#24406c'; c.beginPath(); c.moveTo(-250, 0); for (let i = 0; i < 9; i++) { c.lineTo(-250 + i * 56, -26 - i * 34); c.lineTo(-194 + i * 56, -26 - i * 34); } c.lineTo(254, 0); c.fill(); for (let i = 8; i >= 0; i--) { const x = -222 + i * 56, y = -24 - i * 34; c.fillStyle = '#4f7ab0'; c.fillRect(x - 28, y, 56, 5); GAMES.fan(c, x - 13, y, 2, R, up && R() < 0.75, 0.24); GAMES.fan(c, x + 14, y + 2, 2, R, up && R() < 0.6, 0.24); if (R() < 0.2) { c.fillStyle = R.pick(['#ff7a4a', '#5a9cff', '#ffd447']); c.fillRect(x + 6, y - 74, 30, 20); c.fillStyle = '#e8eef8'; c.fillRect(x + 4, y - 76, 3, 40); } } },
+  stall(c, v) { const col = ['#ff6a4a', '#4f8fe8', '#4fb87a', '#ffb93d'][v]; c.fillStyle = '#8a5a3a'; c.fillRect(-84, -92, 168, 92); c.fillStyle = '#ffdf96'; c.fillRect(-74, -92, 148, 46); for (let i = 0; i < 8; i++) { c.fillStyle = i & 1 ? '#fff6e6' : col; c.beginPath(); c.moveTo(-104 + i * 26, -86); c.lineTo(-78 + i * 26, -86); c.lineTo(-60 + i * 17, -150); c.lineTo(-77 + i * 17, -150); c.fill(); c.beginPath(); c.arc(-91 + i * 26, -86, 13, 0, 3.15); c.fill(); } c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(-4, -150, 80, 15, 0, 0, 6.3); c.fill(); const R = Brush.rng(v + 3); for (let i = 0; i < 4; i++) GAMES.fan(c, -66 + i * 44, 4, 2.2, R, false); },
+  gem(c) { const P = [[0, -46], [26, -14], [0, 40], [-26, -14]]; c.lineJoin = 'round'; c.fillStyle = '#4fc4f4'; c.strokeStyle = '#0f4a7a'; c.lineWidth = 5; c.beginPath(); P.forEach(p => c.lineTo(...p)); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#bff2ff'; c.beginPath(); c.moveTo(0, -46); c.lineTo(9, -14); c.lineTo(-26, -14); c.fill(); c.fillStyle = '#8ae0ff'; c.beginPath(); c.moveTo(0, -46); c.lineTo(26, -14); c.lineTo(9, -14); c.fill(); c.fillStyle = '#e6fbff'; c.beginPath(); c.moveTo(-26, -14); c.lineTo(9, -14); c.lineTo(0, 40); c.fill(); c.fillStyle = 'rgba(79,196,244,0.75)'; c.beginPath(); c.moveTo(-13, -14); c.lineTo(9, -14); c.lineTo(0, 40); c.fill(); },
+  ice(c) { c.lineJoin = 'round'; c.strokeStyle = '#1f5a8c'; c.lineWidth = 5; const g = c.createLinearGradient(-80, -150, 80, 0); g.addColorStop(0, '#f0fcff'); g.addColorStop(0.5, '#8fd4f4'); g.addColorStop(1, '#3f8cc4'); c.fillStyle = g; c.beginPath(); [[-78, 0], [-86, -56], [-52, -118], [-14, -100], [16, -168], [58, -112], [84, -50], [74, 0]].forEach(p => c.lineTo(...p)); c.closePath(); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(-52, -118); c.lineTo(-36, -50); c.lineTo(-78, 0); c.lineTo(-86, -56); c.fill(); c.beginPath(); c.moveTo(16, -168); c.lineTo(22, -90); c.lineTo(-14, -100); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.moveTo(22, -90); c.lineTo(30, -10); c.moveTo(22, -90); c.lineTo(58, -112); c.stroke(); },
+  target(c) { c.strokeStyle = '#2c2440'; c.lineWidth = 6; for (const [r, col] of [[60, '#e8483e'], [44, '#ffffff'], [29, '#e8483e'], [14, '#ffd447']]) { c.fillStyle = col; circleOn(c, 0, -70, r); c.fill(); if (r === 60) c.stroke(); } c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-20, -96, 20, 11, -0.6, 0, 6.3); c.fill(); },
+  ball(c) { const g = c.createRadialGradient(-24, -94, 6, 0, -66, 70); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#d4e6fa'); g.addColorStop(1, '#7ea4d4'); c.fillStyle = g; c.strokeStyle = '#4a6ea4'; c.lineWidth = 4; circleOn(c, 0, -66, 62); c.fill(); c.stroke(); c.fillStyle = 'rgba(90,130,190,0.4)'; for (const [x, y, r] of [[18, -40, 11], [-22, -52, 7], [30, -84, 6], [-4, -96, 5]]) { circleOn(c, x, y, r); c.fill(); } },
+  // the Yeti sits backwards on a slab of ice: arms down, up with a snowball, or hurt
+  yeti(c, pose) {
+    c.lineJoin = c.lineCap = 'round'; const ink = '#24406c', fur = (path, a, b) => { const g = c.createLinearGradient(0, -250, 0, -40); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.beginPath(); path(); c.closePath(); c.fill(); c.stroke(); }; c.strokeStyle = ink; c.lineWidth = 6;
+    const ice = c.createLinearGradient(0, -50, 0, 0); ice.addColorStop(0, '#e4faff'); ice.addColorStop(1, '#5fb0dc'); c.fillStyle = ice; c.beginPath(); [[-130, -36], [-96, -58], [90, -60], [134, -38], [110, 0], [-106, 0]].forEach(p => c.lineTo(...p)); c.closePath(); c.fill(); c.stroke();
+    const arm = (s, up) => { c.strokeStyle = ink; c.lineWidth = 52; c.beginPath(); c.moveTo(s * 66, -160); if (up) c.quadraticCurveTo(s * 130, -190, s * 84, -268); else c.quadraticCurveTo(s * 124, -120, s * 100, -66); c.stroke(); c.strokeStyle = '#e6f2ff'; c.lineWidth = 42; c.stroke(); const [hx, hy] = up ? [s * 82, -274] : [s * 100, -60]; c.fillStyle = '#7fb4e4'; c.strokeStyle = ink; c.lineWidth = 5; circleOn(c, hx, hy, 22); c.fill(); c.stroke(); }; if (pose === 1) arm(-1, 1);
+    fur(() => { c.moveTo(-86, -40); for (let i = 0; i < 6; i++) c.quadraticCurveTo(-104 + i * 2, -58 - i * 24, -88 + i * 4, -66 - i * 24); c.quadraticCurveTo(-40, -262, 0, -262); c.quadraticCurveTo(40, -262, 68, -186); for (let i = 5; i >= 0; i--) c.quadraticCurveTo(104 - i * 2, -74 - i * 24 + 16, 88 - i * 2, -44 - i * 24 + 4); }, '#ffffff', '#b4d0f0');
+    c.fillStyle = 'rgba(130,170,220,0.5)'; for (const [x, y] of [[-40, -80], [-10, -66], [26, -84], [50, -70], [-56, -108], [8, -100]]) { c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x, y + 15); c.lineTo(x + 9, y); c.fill(); } for (const s of [-1, 1]) { c.fillStyle = '#ffe0a0'; c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(s * 34, -248); c.quadraticCurveTo(s * 70, -262, s * 74, -298); c.quadraticCurveTo(s * 44, -290, s * 18, -262); c.fill(); c.stroke(); }
+    c.fillStyle = '#6fa8e0'; c.beginPath(); c.ellipse(0, -196, 47, 40, 0, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; for (const s of [-1, 1]) { circleOn(c, s * 18, -208, 14); c.fill(); c.lineWidth = 3; c.stroke(); if (pose === 2) { c.lineWidth = 4; c.beginPath(); c.moveTo(s * 18 - 7, -215); c.lineTo(s * 18 + 7, -201); c.moveTo(s * 18 + 7, -215); c.lineTo(s * 18 - 7, -201); c.stroke(); } else { c.fillStyle = '#1c1838'; circleOn(c, s * 15, -204, 6); c.fill(); c.fillStyle = '#ffffff'; } } if (pose !== 2) { c.lineWidth = 7; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 34, -228); c.lineTo(s * 8, -218); c.stroke(); } }
+    c.fillStyle = '#23305c'; c.lineWidth = 4; c.beginPath(); if (pose === 2) c.ellipse(0, -176, 12, 14, 0, 0, 6.3); else { c.moveTo(-26, -184); c.quadraticCurveTo(0, -196, 26, -184); c.quadraticCurveTo(22, -160, 0, -160); c.quadraticCurveTo(-22, -160, -26, -184); } c.fill(); c.stroke(); if (pose !== 2) { c.fillStyle = '#ffffff'; for (const x of [-15, 15]) { c.beginPath(); c.moveTo(x - 6, -166); c.lineTo(x, -180); c.lineTo(x + 6, -166); c.fill(); } }
+    if (pose !== 1) arm(-1, pose === 2); arm(1, pose === 2); if (pose === 1) { c.save(); c.translate(-80, -262); c.scale(0.95, 0.95); SLDart.ball(c); c.restore(); }
+  },
+  // the sled from behind, 200 px = 2 m wide. half 0: the nose with its cowl, 1: the back with the runners
+  sled(c, half) {
+    c.lineJoin = 'round'; c.strokeStyle = '#5a1020'; c.lineWidth = 5; const g = c.createLinearGradient(-100, 0, 100, 0); g.addColorStop(0, '#a81c30'); g.addColorStop(0.45, '#f0483e'); g.addColorStop(0.8, '#ff8a6a'); g.addColorStop(1, '#d8343a'); c.fillStyle = g;
+    if (!half) { c.beginPath(); c.moveTo(-70, 0); c.quadraticCurveTo(-82, -66, -44, -88); c.quadraticCurveTo(0, -104, 44, -88); c.quadraticCurveTo(82, -66, 70, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffd447'; c.beginPath(); c.moveTo(-14, -98); c.lineTo(14, -98); c.lineTo(18, 0); c.lineTo(-18, 0); c.fill(); return; }
+    for (const s of [-1, 1]) { c.fillStyle = '#3a4058'; c.fillRect(s * 70 - 7, -30, 14, 28); c.fillStyle = '#e4ecf8'; rrOn(c, s * 72 - 20, -9, 40, 11, 5); c.fill(); c.strokeStyle = '#2a3050'; c.lineWidth = 3; c.stroke(); } c.strokeStyle = '#5a1020'; c.lineWidth = 5; c.fillStyle = g; c.beginPath(); c.moveTo(-98, -26); c.quadraticCurveTo(-108, -78, -76, -98); c.lineTo(76, -98); c.quadraticCurveTo(108, -78, 98, -26); c.quadraticCurveTo(0, -8, -98, -26); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#4a1024'; c.beginPath(); c.ellipse(0, -96, 74, 15, 0, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#ffd447'; c.beginPath(); c.moveTo(-101, -58); c.quadraticCurveTo(0, -38, 101, -58); c.lineTo(100, -44); c.quadraticCurveTo(0, -24, -100, -44); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 0, -62, 21); c.fill(); c.lineWidth = 3; c.stroke(); GAMES.star5(c, 0, -62, 14, '#f0483e'); for (const s of [-1, 1]) { c.fillStyle = '#ffe9a8'; circleOn(c, s * 76, -76, 8); c.fill(); c.stroke(); } c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.ellipse(-58, -84, 26, 6, -0.25, 0, 6.3); c.fill();
+  },
+  // Pip or Bo from behind, feet at 0, 0, in the game's own px (a body is 22 x 26)
+  back(id, o) {
+    const s = HERO_SKIN[id], w = 23, h = 26 * (o.sy || 1), col = '#ffffff', t = o.t; ctx.lineJoin = 'round'; if (o.run !== undefined) for (const k of [0, 1]) { const u = Math.sin(o.run + k * 3.14); heroLimb((k ? 5 : -5), -4, (k ? 5.5 : -5.5), 4 - Math.max(0, u) * 7, s, 4, 3.6); }
+    if (id) for (const d of [-1, 1]) { ctx.fillStyle = s.mid; ctx.strokeStyle = s.edge; ctx.lineWidth = 1.7; circle(d * (w / 2 - 3), -h + 0.5 + Math.sin(t * 9 + d) * 0.4, 5.2); ctx.fill(); ctx.stroke(); }
+    ctx.save(); heroBodyPath(w, h); const g = ctx.createRadialGradient(w * 0.2, -h * 0.82, 1, 0, -h * 0.5, h * 0.85); g.addColorStop(0, s.hi); g.addColorStop(0.42, s.mid); g.addColorStop(1, s.lo); ctx.fillStyle = g; ctx.fill(); ctx.clip(); ctx.fillStyle = id ? '#24478f' : '#a83a22'; ctx.fillRect(-20, -h * 0.4, 40, h); ctx.fillStyle = col; ctx.fillRect(-20, -h * 0.42, 40, 2.4); ctx.fillStyle = 'rgba(255,255,255,0.9)'; circle(0, -h * 0.2, 4.6); ctx.fill(); ctx.fillStyle = id ? '#24478f' : '#a83a22'; ctx.fillRect(id ? -2.4 : -1, -h * 0.2 - 2.8, id ? 4.8 : 2, 5.6); ctx.restore(); heroBodyPath(w, h); ctx.strokeStyle = s.edge; ctx.lineWidth = 1.9; ctx.stroke();
+    // the helmet, with the strap of the goggles
+    ctx.fillStyle = id ? '#2b3a8a' : '#c8202a'; ctx.strokeStyle = s.edge; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(-w / 2 - 1, -h * 0.56); ctx.quadraticCurveTo(-w / 2 - 1.4, -h - 3.4, 0, -h - 3.6); ctx.quadraticCurveTo(w / 2 + 1.4, -h - 3.4, w / 2 + 1, -h * 0.56); ctx.quadraticCurveTo(0, -h * 0.5, -w / 2 - 1, -h * 0.56); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-3, -h - 3.4); ctx.lineTo(3, -h - 3.4); ctx.lineTo(3.4, -h * 0.53); ctx.lineTo(-3.4, -h * 0.53); ctx.fill(); ctx.strokeStyle = '#23263c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-w / 2 - 0.6, -h * 0.72); ctx.quadraticCurveTo(0, -h * 0.66, w / 2 + 0.6, -h * 0.72); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(6, -h * 0.98, 3.4, 1.6, 0.5, 0, 6.3); ctx.fill();
+    if (o.snow) { ctx.fillStyle = '#ffffff'; for (const [x, y, r] of [[-6, -h - 1, 5], [2, -h - 3, 6], [8, -h * 0.9, 4]]) { circle(x, y, r); ctx.fill(); } }
+    if (!id) { ctx.save(); ctx.translate(0, -h - 3); ctx.rotate(Math.sin(t * 13) * 0.16 - (o.lean || 0) * 0.3); ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0.6, -6); ctx.stroke(); ctx.fillStyle = '#66cf87'; ctx.lineWidth = 1.2; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0.6, -6); ctx.quadraticCurveTo(d * 5, -13, d * 11, -8 + d); ctx.quadraticCurveTo(d * 5, -3, 0.6, -6); ctx.fill(); ctx.stroke(); } ctx.restore(); }
+    for (const [k, p] of (o.hands || []).entries()) heroLimb((k ? 1 : -1) * (w / 2 - 1), -h * 0.4, p[0], p[1], s, 3, 3.2);
+  },
+};
+
+/* ---------- the far picture of each part: a ring all the way round, W px of it to the screen, the horizon at y = 380 ---------- */
+const SLDfar = {
+  0(c, w, R, p) { // a sea of clouds with peaks standing out of it, the sun going down
+    Brush.range(c, w, 520, { base: 400, amp: 150, n: 5, col: '#a07aa8', lite: '#ffc4a0', dark: '#74609c', snow: '#ffe4d0', seed: 5 }); const pal = { lite: '#fff0dc', mid: '#ffc4a4', dark: '#c884a4' }; for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) { const x = (i + R()) * w / 9, b = R(190, 360), y = 404 + r * 34, q = r * 9 + i; p(x, b * 0.7, X => Brush.cloud(c, X, y, b, pal, q)); if (r === 1 && i % 3 === 0) p(x + 60, 150, X => WINTER.berg(c, X + 60, y + 30, 130, 120, q, { lite: '#ffe6d6', mid: '#c89ab8', dark: '#80639c' })); }
+  },
+  1(c, w, R, p) { Brush.range(c, w, 520, { base: 392, amp: 150, n: 4, col: '#3a5f9e', lite: '#7fa8e0', dark: '#2a4680', snow: '#a8c8f4', seed: 8 }); for (let r = 0; r < 3; r++) { const f = Brush.ridge(12 + r, w, 392 + r * 26, 24, 3); for (let i = 0; i < 70; i++) { const x = R(0, w), s = R(26, 54) * (1 + r * 0.4), q = i; p(x, 30, X => WINTER.pine(c, X, f(x) + 6, s, q, { leaf: ['#27507e', '#1f4470', '#183860'][r], snow: '#86a8dc' })); } } for (let i = 0; i < 16; i++) { const x = R(0, w), y = R(380, 420), a = R(8, 16); p(x, 40, X => { c.drawImage(softPuff('#ffc46a'), X - a * 2, y - a * 2, a * 4, a * 4); c.fillStyle = '#ffe9b0'; c.fillRect(X - 2, y - 2, 4, 5); }); } },
+  3(c, w, R, p) { Brush.range(c, w, 520, { base: 400, amp: 250, n: 6, col: '#7f9cba', lite: '#d4e4f0', dark: '#5c7898', snow: '#f4fbff', seed: 21 }); for (let i = 0; i < 6; i++) { const x = (i + 0.5) * w / 6, s = R(150, 260), q = i; p(x, 160, X => { WINTER.berg(c, X, 420, s, s * 1.15, q, { lite: '#dcecf6', mid: '#8fb0cc', dark: '#56799c' }); if (q % 2) WINTER.falls(c, X + s * 0.42, 260, 44, 160, q); }); } },
+  4(c, w, R, p) { Brush.range(c, w, 520, { base: 396, amp: 190, n: 4, col: '#46649c', lite: '#90b0e0', dark: '#334c80', snow: '#c0d6fa', seed: 33 }); const f = Brush.ridge(3, w, 396, 26, 3), L = []; for (let i = 0; i < 60; i++) L.push([R(0, w), R(-20, 24), R(30, 50), i]); L.sort((a, b) => a[1] - b[1]); for (const [x, d, s, i] of L) p(x, 50, X => { if (i % 3) WINTER.chalet(c, X, f(x) + d + 10, s, i); else WINTER.pine(c, X, f(x) + d + 8, s * 1.4, i, { leaf: '#24466e', snow: '#9cbcec' }); }); },
+  5(c, w, R, p) { Brush.range(c, w, 520, { base: 390, amp: 190, n: 4, col: '#28507c', lite: '#6fb0d4', dark: '#1c3a60', snow: '#a8dcf4', seed: 41 }); for (let i = 0; i < 40; i++) { const x = R(0, w), h = R(30, 80), b = R(20, 44), q = R.pick(['#1f3f68', '#28507c', '#1a3358']), lit = []; for (let y = 8; y < h - 6; y += 9) for (let u = 5; u < b - 6; u += 8) if (R() < 0.28) lit.push([u, y]); p(x, 60, X => { c.fillStyle = q; c.fillRect(X, 396 - h, b, h + 6); c.fillStyle = '#cfe6fa'; c.fillRect(X - 1, 394 - h, b + 2, 4); c.fillStyle = '#ffdc90'; for (const [u, y] of lit) c.fillRect(X + u, 396 - h + y, 4, 5); }); } },
+};
+// the ground beside the pipe, from the lip outwards: [x, y, tone] (x mirrored). 4 is the snow next to the ice
+const SLD_SIDE = [
+  [[5.3, 2.78, 4], [7.2, 2.3, 4], [15, -1, 5], [46, -16, 6]], [[5.3, 2.78, 4], [7.4, 2.2, 4], [18, 1.6, 5], [70, 5, 6]], [[5.3, 2.78, 4], [7.4, 2.2, 4], [18, 1.6, 5], [70, 5, 6]],
+  [[5.3, 2.78, 4], [8.6, 2.1, 4], [11.5, 11, 6], [19, 34, 6]], [[5.3, 2.78, 4], [7.2, 2.2, 4], [18, 2.1, 5], [70, 4, 6]], [[5.3, 2.78, 4], [7.6, 2.4, 4], [24, 13, 6], [40, 14, 6]],
+];
+const sldQ = (p, q, r, s) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.lineTo(r[0], r[1]); ctx.lineTo(s[0], s[1]); ctx.fill(); }, SLD_ARC = [], SLD_TUB = []; for (let i = 0; i <= 10; i++) SLD_ARC.push(-SLD.lip + SLD.lip * i / 5); for (let i = 0; i <= 18; i++) SLD_TUB.push(-Math.PI + Math.PI * i / 9);
+const SLD_GAPS = z => SLD_ALL.get().items.find(q => q.k === 'gap' && z > q.z - 1 && z < q.z + q.len);
+
+Object.assign(MODES.bobsled, {
+  backdrop() {
+    const st = G.mst; if (!st || !st.b) return false; if (SV.st !== st || G.mode !== 'play' && !st.T) sldView(st); const z = st.b.z, t = reduceMotion ? 4 : G.clock, k0 = sldPart(z), k = k0 === 2 ? 3 : k0, n = SLD.parts[k + 1].z, u = k0 === 2 ? 0 : clamp((z - n + 110) / 110, 0, 1), k2 = k === 1 ? 1 : Math.min(5, k + 1);
+    Lumen.look(SLD_PAL[k0 === 2 ? 2 : k].day); ctx.save(); ctx.translate(480, SLD.hor); ctx.rotate(-SV.roll); ctx.translate(-480, -SLD.hor); const yaw = SV.yaw * 640 * 0.8;
+    const paint = (q, a) => {
+      if (a <= 0) return; ctx.globalAlpha = a; const P = SLD_PAL[q], sky = GAMES.pic('sldSky' + q, 40, 1300, 0.5, c => { const g = c.createLinearGradient(0, 300, 0, 1300); for (const [s, col] of P.sky) g.addColorStop(s, col); c.fillStyle = g; c.fillRect(0, 0, 40, 1300); }); ctx.drawImage(sky, -300, SLD.hor - 680, 1560, 1300);
+      const far = (x, w) => { let X = 480 + x - yaw; X = ((X % 1800) + 1800 + 420) % 1800 - 420; return X > 960 + w + 300 ? null : X; };
+      if (q === 0) { const X = far(120, 200); if (X !== null) { for (const [r, al] of [[260, 0.5], [120, 0.7]]) { ctx.globalAlpha = a * al; ctx.drawImage(softPuff('#fff0b8'), X - r, 150 - r, r * 2, r * 2); } ctx.globalAlpha = a; ctx.fillStyle = '#fff6d8'; circle(X, 150, 34); ctx.fill(); Lumen.lamp(X, 150, 420, '#ffc88a', 0.5 * a); } }
+      if (q === 1 || q === 4 || q === 5) { const s = GAMES.pic('sldStars', 960, 460, 1, c => { const R = Brush.rng(4); for (let i = 0; i < 240; i++) { const y = R(0, 440); c.fillStyle = `rgba(255,255,${R.int(215, 255)},${R(0.3, 0.95) * (1 - y / 520)})`; circleOn(c, R(0, 960), y, R() < 0.1 ? R(1.1, 1.8) : R(0.4, 1)); c.fill(); } }), x = -((yaw % 960) + 960) % 960; for (let i = -1; i < 3; i++) ctx.drawImage(s, x + i * 960, SLD.hor - 560, 960.5, 460); ctx.drawImage(s, x, SLD.hor - 300, 960, 300); ctx.drawImage(s, x + 960, SLD.hor - 300, 960, 300); if (q !== 4) { WINTER.aurora(t, q === 5 ? 40 : 20, q === 5 ? 190 : 150, { a: (q === 5 ? 0.62 : 0.4) * a, x: yaw * 0.5 }); } if (q !== 5) { const X = far(q === 1 ? -170 : 260, 80); if (X !== null) { const m = GAMES.pic('sldMoon', 260, 260, 1, c => Brush.sky(c, 260, 260, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0)']], { moon: [130, 130, 30, '#f4ecd0'], streaks: 0 })); ctx.drawImage(m, X - 130, -66, 260, 260); } } }
+      if (q === 5) GAMES.fireworks(t, z > SLD.fin - 40 ? 5 : 2, [80, 20, 800, 110]);
+      const cv = GAMES.pic('sldFar' + q, 1800, 520, 0.8, c => { const R = Brush.rng(q * 7 + 3); SLDfar[q](c, 1800, R, (x, h, fn) => Brush.wrap(1800, x, h, fn)); const g = c.createLinearGradient(0, 330, 0, 470); g.addColorStop(0, Brush.a(P.fog, 0)); g.addColorStop(1, P.fog); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, 330, 1800, 190); }), x0 = ((-yaw % 1800) + 1800) % 1800 - 1800; for (let i = 0; i < 3; i++) { const X = x0 + i * 1800 - 300; if (X < 1300 && X > -2160) ctx.drawImage(cv, X, SLD.hor - 372, 1800.7, 520); } ctx.fillStyle = P.fog; ctx.fillRect(-400, SLD.hor + 130, 1800, 700); ctx.globalAlpha = 1;
+    }; paint(k, 1); if (k2 !== k) paint(k2, u); ctx.restore(); return true;
+  },
+
+  // ----- the run, far to near, with everything that stands on it
+  draw() {
+    const st = G.mst, b = st.b; if (!st.tr) return; if (!st.deco) st.deco = sldDeco(st.tr); if (SV.st !== st) sldView(st); const N = SLD.N, i0 = SV.i0, rings = this._rings || (this._rings = []), t = reduceMotion ? 0 : G.clock, bi = Math.floor(b.z / SLD.DS) - i0, D = st.deco; let done = 0, cave0 = SLD.parts[2].z / 4 | 0;
+    const items = st.items, by = []; for (const q of items) { const i = Math.floor(q.z / SLD.DS) - i0; if (i > N) { if (q.k !== 'roll') break; continue; } if (i >= 0) (by[i] || (by[i] = [])).push(q); } const yi = st.yeti ? Math.floor(st.yeti.z / SLD.DS) - i0 : -9;
+    for (let i = 0; i <= N; i++) { // the cross-section at every piece
+      const r = rings[i] || (rings[i] = { a: [], l: [], r: [] }), z = (i0 + i) * SLD.DS, x = SV.x[i], y = SV.y[i], d = SV.d[i], tube = sldTube(z + 3); r.tube = tube; const ring = (L, out) => { for (let j = 0; j < L.length; j++) out[j] = SV.pt(x + Math.sin(L[j]) * SLD.R, y + SLD.R - Math.cos(L[j]) * SLD.R, d); }; if (tube) ring(SLD_TUB, r.a);
+      if (!tube || !sldTube(z - 1) || !sldTube(z + 7)) { ring(SLD_ARC, r.o || (r.o = [])); const k = sldPart(z), n = SLD.parts[k + 1].z, u = k === 1 || k === 5 ? 0 : clamp((z - n + 110) / 110, 0, 1), P = SLD_SIDE[k], Q = SLD_SIDE[Math.min(5, k + 1)], wob = Math.sin((i0 + i) * 1.7) * 0.5 + Math.sin((i0 + i) * 0.61); for (let j = 0; j < 4; j++) { const X = P[j][0] + (Q[j][0] - P[j][0]) * u, Y = P[j][1] + (Q[j][1] - P[j][1]) * u, w = j < 2 ? 0 : wob * (k === 3 ? 1.3 : 0.4) * (k === 5 ? 0 : 1); r.l[j] = SV.pt(x - X - w, y + Y + w * 0.4, d); r.r[j] = SV.pt(x + X + w * 0.8, y + Y - w * 0.3, d); } r.tone = u > 0.5 ? Q : P; }
+    }
+    for (let i = N - 1; i >= 0; i--) {
+      const A = rings[i], B = rings[i + 1], z = (i0 + i) * SLD.DS, J = i0 + i, [k, f] = sldLook(z), fog = clamp(Math.round(SV.d[i] / 262 * 17 - 1), 0, 15), alt = (J >> 1) & 1; if (SV.d[i + 1] < 0.7) continue; const L = J >= 0 ? D.L[J] || 0 : 0, Q = J >= 0 ? D.R[J] || 0 : 0;
+      if (A.tube && B.tube) {
+        for (let j = 0; j < 18; j++) { const s = Math.sin((j - 8.5) / 9 * 3.1416), h = hash(j * 7 + (J >> 1), 5) % 4, l = (s < 0 ? L * -s : Q * s) + 0.12 * (L + Q); ctx.fillStyle = sldTone.get(2, 0, j > 6 && j < 11 ? (j === 8 || j === 9 ? 0 : 7) : h, clamp(Math.round(l * 16), 0, 16), fog, alt); sldQ(A.a[j], A.a[j + 1], B.a[j + 1], B.a[j]); }
+        if (i < 40) { ctx.strokeStyle = 'rgba(190,245,255,' + 0.3 * (1 - i / 40) + ')'; ctx.lineWidth = Math.max(0.6, A.a[9][2] * 0.02); for (let h = 0; h < 3; h++) { const j = hash(J * 3 + h, 9) % 18; ctx.beginPath(); ctx.moveTo(A.a[j][0], A.a[j][1]); ctx.lineTo(B.a[(j + 1 + h % 2) % 19][0], B.a[(j + 1 + h % 2) % 19][1]); ctx.stroke(); } }
+      } else {
+        const gap = SLD_GAPS(z + 2), S = A.tone, E = B;
+        for (const [P, q, lt] of [[A.l, E.l, L], [A.r, E.r, Q]]) for (let j = 2; j >= 0; j--) { const l = clamp(Math.round(lt * (j ? 10 - j * 3.2 : 16)), 0, 16); ctx.fillStyle = k === 3 && j > 0 ? sldTone.get(3, f, 6, l, clamp(fog + (alt ? 0 : 1) + (j === 2 ? 1 : 0), 0, 15)) : sldTone.get(k, f, S[j + 1][2], l, fog); sldQ(P[j], P[j + 1], q[j + 1], q[j]); }
+        if (gap) { const c0 = clamp((z - gap.z) / gap.len, 0, 1), dep = [SV.pt(SV.x[i] - 4.6, SV.y[i] - 11, SV.d[i]), SV.pt(SV.x[i] + 4.6, SV.y[i] - 11, SV.d[i])], de2 = [SV.pt(SV.x[i + 1] - 4.6, SV.y[i + 1] - 11, SV.d[i + 1]), SV.pt(SV.x[i + 1] + 4.6, SV.y[i + 1] - 11, SV.d[i + 1])]; ctx.fillStyle = Brush.mix('#1a3560', SLD_PAL[k].fog, fog / 18); sldQ(A.o[0], E.o[0], de2[0], dep[0]); sldQ(A.o[10], E.o[10], de2[1], dep[1]); ctx.fillStyle = Brush.mix(k === 3 ? '#20406c' : '#3a3f74', SLD_PAL[k].fog, fog / 18); sldQ(dep[0], dep[1], de2[1], de2[0]); if (c0 > 0.7) { ctx.fillStyle = Brush.mix('#dff2ff', SLD_PAL[k].fog, fog / 18); ctx.beginPath(); for (const p of E.o) ctx.lineTo(p[0], p[1]); for (let j = 10; j >= 0; j--) ctx.lineTo(E.o[j][0], E.o[j][1] + E.o[j][2] * (0.8 + (j & 1) * 0.9)); ctx.fill(); } }
+        else { ctx.fillStyle = sldTone.get(k, f, 1, 0, fog); ctx.beginPath(); for (const p of A.o) ctx.lineTo(p[0], p[1]); for (let j = 10; j >= 0; j--) ctx.lineTo(E.o[j][0], E.o[j][1]); ctx.fill(); for (let j = 0; j < 10; j++) { const m = Math.min(4, Math.abs(j - 4.5) | 0), e = j < 5 ? L : Q, w = Math.abs(j - 4.5) / 4.5; ctx.fillStyle = sldTone.get(k, f, [0, 7, 1, 8, 2][m], clamp(Math.round((e * (0.2 + w * 0.7) + (j > 6 ? 0.07 : 0)) * 16), 0, 16), fog, alt); sldQ(A.o[j], A.o[j + 1], E.o[j + 1], E.o[j]); }
+          if (J % 16 === 0 && fog < 14 && i > 0) for (let j = 0; j < 10; j++) { const c1 = SV.at(z, SLD_ARC[j], 0), c2 = SV.at(z, SLD_ARC[j + 1], 0), c3 = SV.at(z + 0.9, SLD_ARC[j + 1], 0), c4 = SV.at(z + 0.9, SLD_ARC[j], 0); ctx.fillStyle = Brush.mix(k === 3 ? '#ff8f4a' : j & 1 ? '#ff6a4a' : '#f8fbff', SLD_PAL[k].fog, fog / 16); sldQ(c1, c2, c3, c4); }
+          // the rounded lip, bright, with a painted edge
+          for (const [P, q, e] of [[A.l, E.l, 0], [A.r, E.r, 10]]) { ctx.fillStyle = sldTone.get(k, f, 4, 3, fog); sldQ(A.o[e], P[0], q[0], E.o[e]); if (k >= 4 && fog < 14) { const h = 0.72, a1 = P[0], b1 = q[0], fc = SLD_PAL[k].fog, up = (v, o) => [v[0] - SV.sn * v[2] * o, v[1] - SV.cs * v[2] * o]; ctx.fillStyle = Brush.mix(['#f8fbff', '#ff6a4a', '#f8fbff', '#3f7fe0'][J & 3], fc, fog / 16); sldQ(a1, b1, up(b1, h), up(a1, h)); ctx.fillStyle = Brush.mix('#ffffff', fc, fog / 16); sldQ(up(a1, h), up(b1, h), up(b1, h + 0.14), up(a1, h + 0.14)); } }
+          if (i < 34) { ctx.strokeStyle = 'rgba(255,255,255,' + 0.42 * (1 - i / 34) + ')'; ctx.lineWidth = Math.max(0.5, A.o[5][2] * 0.018); ctx.beginPath(); for (let h = 0; h < 4; h++) { const j = 1 + hash(J * 5 + h, 3) % 9, p = A.o[j], q = E.o[j + (h === 3 && j < 9 ? 1 : 0)]; ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); } ctx.stroke(); }
+        } }
+      if (J === cave0) this.mouth(A, i, fog);
+      if (i === bi - 1 && !done) { done = 1; this.sledDraw(st, t); } if (J >= 0 && D.D[J]) for (const q of D.D[J]) this.deco(q, z, k, fog, t); if (by[i]) for (const q of by[i]) if (q.k !== 'gem' || !q.hit) this.item(st, q, k, fog, t); if (i === yi) this.yetiDraw(st, t);
+    } if (!done) this.sledDraw(st, t);
+    for (const o of st.balls) { const [x, y, q] = SV.at(o.z, o.a, o.h), r = q * 0.24; ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(x, y + r * 0.8, r * 0.8); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7ea4d4'; ctx.lineWidth = Math.max(1, r * 0.16); circle(x, y, r); ctx.fill(); ctx.stroke(); }
+    this.spray(st);
+  },
+  // the mountain with the way into the tunnel
+  mouth(A, i, fog) { const x = SV.x[i], y = SV.y[i], d = Math.max(2, SV.d[i]), P = (a, b) => SV.pt(x + a, y + b, d), fc = SLD_PAL[1].fog, hole = c => { for (let j = 0; j <= 24; j++) { const a = j / 24 * 6.2832, p = P(Math.sin(a) * (5 + c), 5 - Math.cos(a) * (5 + c)); ctx.lineTo(p[0], p[1]); } }, face = (L, col) => { ctx.fillStyle = Brush.mix(col, fc, fog / 20); ctx.beginPath(); L.forEach((p, n) => { const q = P(...p); n ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); const h0 = P(0, 0); ctx.moveTo(h0[0], h0[1]); hole(0); ctx.closePath(); ctx.fill('evenodd'); };
+    face([[-60, 0], [-44, 22], [-30, 17], [-17, 36], [-8, 27], [4, 44], [16, 26], [27, 33], [40, 15], [60, 0], [60, -8], [-60, -8]], '#2f5f94'); face([[-34, 0], [-22, 17], [-12, 13], [-3, 24], [8, 17], [17, 20], [32, 0], [32, -8], [-34, -8]], '#4d8cc4'); face([[-16, 0], [-11, 12], [-4, 13.5], [3, 17], [9, 12], [15, 0], [15, -6], [-16, -6]], '#86c4ec'); ctx.strokeStyle = Brush.mix('#d8f8ff', fc, fog / 20); ctx.lineWidth = Math.max(1.5, SLD.D / d * 0.35); ctx.beginPath(); hole(0.1); ctx.stroke(); const c = P(0, 5); Lumen.lamp(c[0], c[1], clamp(c[2] * 9, 40, 460), '#7fe8ff', 0.6);
+    for (const [a, l] of [[2.5, 2], [2.8, 3.2], [3.14, 2.2], [3.5, 3.4], [3.8, 1.8]]) { const p = P(Math.sin(a - 0.09) * 5, 5 - Math.cos(a - 0.09) * 5), q = P(Math.sin(a + 0.09) * 5, 5 - Math.cos(a + 0.09) * 5), r = P(Math.sin(a) * 5, 5 - Math.cos(a) * 5 - l); ctx.fillStyle = Brush.mix('#c8f2ff', fc, fog / 20); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(r[0], r[1]); ctx.lineTo(q[0], q[1]); ctx.fill(); } },
+
+  // a picture standing at a spot: s metres high, its foot at (x, y); flip and turn by hand
+  put(key, w, h, paint, p, s, fog, fc, o = {}) { const q = p[2] * s / h * (o.k || 1), dw = w * q, dh = h * q; if (dw < 1.5 || p[0] < -dw || p[0] > W + dw || p[1] < -40) return; const cv = sldPic(key, w, h, paint, Math.min(4, Math.round(fog / 3.6)), fc); ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate((o.rot || 0) - (o.free ? 0 : SV.roll)); if (o.flip) ctx.scale(-1, 1); if (o.sx !== undefined) ctx.scale(o.sx, o.sy || 1); ctx.drawImage(cv, -dw / 2, -dh, dw, dh); ctx.restore(); },
+  deco(q, z0, k, fog, t) {
+    const fc = SLD_PAL[k].fog; if (q.k === 'cry') { const [x, y] = SV.at(q.z, q.a, 0), up = SV.at(q.z, q.a, 1), rot = Math.atan2(up[0] - x, y - up[1]); if (Math.abs(sldWrap(q.a)) < 0.5) return; this.put('cry' + q.v, 220, 230, c => SLDart.crystal(c, q.v), [x, y, up[2]], q.s, fog, fc, { rot, free: 1 }); if (q.s > 3 && fog < 9) { const m = SV.at(q.z, q.a, 1.2); Lumen.lamp(m[0], m[1], clamp(m[2] * 6, 20, 300), ['#6fe8ff', '#8fb4ff', '#7affc8', '#ffa8e0'][q.v], 0.7); } return; }
+    if (q.k === 'wire' || q.k === 'arch') { this.wire(q, k, fog, t); return; } const p = SV.by(q.z, q.x, q.y); if (p[2] < 1.6 || p[0] < -700 || p[0] > W + 700) return;
+    if (q.k === 'pine') this.put('pine' + q.v + (k === 0 ? 's' : k === 3 ? 'g' : ''), 190, 250, c => WINTER.pine(c, 0, 0, 240, q.v, { leaf: k === 0 ? ['#6f6a96', '#62608e', '#7a6e98', '#5c5a88'][q.v] : k === 3 ? ['#4f7f8c', '#457484', '#5a8a92', '#3f6c80'][q.v] : ['#2a5a78', '#234e6e', '#2f6478', '#1f4664'][q.v], snow: k === 0 ? '#ffe9de' : k === 3 ? '#f2faff' : '#b8d4fa' }), p, q.s, fog, fc);
+    else if (q.k === 'lamp') { this.put('lamp', 120, 230, SLDart.lamp, p, q.s, fog, fc); const u = SV.by(q.z, q.x, q.y + q.s * 0.84), r = u[2] * 1.5; if (fog < 13) { ctx.globalAlpha = 0.55 * (1 - fog / 15); ctx.drawImage(softPuff('#ffcf80'), u[0] - r, u[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; } if (fog < 5) Lumen.lamp(u[0], u[1], clamp(u[2] * 6, 30, 380), '#ffbe6a', 0.85); }
+    else if (q.k === 'torch') { this.put('torch' + (Math.floor(t * 9 + q.z) & 1), 80, 230, SLDart.torch, p, q.s, fog, fc, { flip: Math.floor(t * 9 + q.z) & 1 }); if (fog < 5) { const u = SV.by(q.z, q.x, q.y + 2.4); Lumen.lamp(u[0], u[1], clamp(u[2] * 6, 30, 340), '#ff9a4a', 0.9); } }
+    else if (q.k === 'house') this.put('house' + q.v, 420, 330, c => SLDart.house(c, q.v), p, q.s, fog, fc, { k: 1 });
+    else if (q.k === 'pen') { const hop = Math.abs(Math.sin(t * 7 + q.z)) * 0.3; this.put('pen' + (q.up && Math.sin(t * 7 + q.z) > 0 ? 'f' : 's') + q.v % 6, 100, 110, c => { c.scale(2.6, 2.6); c.translate(0, 0); WINTER._peng(c, q.v % 6, q.up ? 'flap' : 'stand'); }, [p[0], p[1] - hop * p[2], p[2]], q.s, fog, fc, { flip: q.x > 0 }); }
+    else if (q.k === 'fan') { const hop = Math.max(0, Math.sin(t * 8 + q.z * 1.7)) * 0.25; this.put('fan' + q.v, 70, 90, c => { const R = Brush.rng(q.v * 5 + 2); GAMES.fan(c, 0, -4, 2.4, R, q.v % 3 > 0); }, [p[0], p[1] - hop * p[2], p[2]], 1.9, fog, fc); }
+    else if (q.k === 'mist') { const r = p[2] * 4; ctx.globalAlpha = 0.4; ctx.drawImage(softPuff('#b8d4ea'), p[0] - r, p[1] - r, r * 2, r * 1.4); ctx.globalAlpha = 1; }
+    else if (q.k === 'stand') { if (p[2] < 6 && (q.z / 4 | 0) & 1) return; const up = Math.sin(t * 2.6 - q.z * 0.14 + (q.x > 0 ? 1.2 : 0)) > 0.45 || Math.sin(t * 9 + q.z * 2.1) > 0.7; this.put('stand' + q.v + (up ? 'u' : ''), 520, 380, c => SLDart.stand(c, q.v, up), p, q.s, fog, fc, { flip: q.x < 0 }); }
+    else if (q.k === 'flood') { this.put('flood', 200, 260, SLDart.flood, p, q.s, fog, fc); }
+    else { const A = { rock: [230, 150], flag: [210, 220], deer: [200, 190], man: [150, 200], church: [420, 480], sign: [160, 160], stall: [220, 220] }[q.k]; if (A) this.put(q.k + q.v + (q.red ? 'r' : ''), A[0], A[1], c => (q.k === 'man' ? WINTER.snowman(c, 0, 0, 180, q.v & 3) : SLDart[q.k](c, q.v, q.red)), p, q.s * (q.k === 'church' ? 1 : 1), fog, fc, { flip: q.k === 'flag' && q.x < 0 }); }
+  },
+  // strings of bulbs over the run, and the gate of lanterns in the woods
+  wire(q, k, fog, t) { const a = SV.by(q.z, -6.2, 6.4), b = SV.by(q.z, 6.2, 6.4), m = SV.by(q.z, 0, 4.7), s = a[2]; if (s > 420) return; ctx.strokeStyle = '#2c2a48'; ctx.lineWidth = Math.max(0.7, s * 0.05); for (const d of [-1, 1]) { const f = SV.by(q.z, d * 6.2, 2.3), u = d < 0 ? a : b; ctx.lineWidth = Math.max(1, s * 0.16); ctx.strokeStyle = Brush.mix(q.k === 'arch' ? '#7a5238' : '#4a4468', SLD_PAL[k].fog, fog / 18); ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(u[0], u[1]); ctx.stroke(); } if (q.k === 'arch') { ctx.lineWidth = s * 0.3; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = '#eef6ff'; ctx.lineWidth = s * 0.14; ctx.beginPath(); ctx.moveTo(a[0], a[1] - s * 0.18); ctx.lineTo(b[0], b[1] - s * 0.18); ctx.stroke(); }
+    ctx.strokeStyle = '#2c2a48'; ctx.lineWidth = Math.max(0.7, s * 0.04); ctx.beginPath(); ctx.moveTo(a[0], a[1]); const cx = m[0] * 2 - (a[0] + b[0]) / 2, cy = m[1] * 2 - (a[1] + b[1]) / 2; ctx.quadraticCurveTo(cx, cy, b[0], b[1]); ctx.stroke(); for (let i = 1; i < 10; i++) { const u = i / 10, w = 1 - u, x = w * w * a[0] + 2 * w * u * cx + u * u * b[0], y = w * w * a[1] + 2 * w * u * cy + u * u * b[1], col = ['#ffd76a', '#ff8fa0', '#8fd8ff', '#a5f0b4'][i & 3], r = s * 0.16; ctx.globalAlpha = 0.4; ctx.drawImage(softPuff(col), x - r * 3, y - r * 2, r * 6, r * 6); ctx.globalAlpha = 1; ctx.fillStyle = q.v ? col : '#ffe2a0'; circle(x, y + r, r); ctx.fill(); } },
+
+  // ----- what lies on the ice
+  item(st, q, k, fog, t) {
+    const fc = SLD_PAL[k].fog, z = q.z, P = h => SV.at(z, q.a, h), g = P(0); if (g[2] < 2) return; const up = P(1), rot = Math.atan2(up[0] - g[0], g[1] - up[1]), put = (key, w, h, paint, s, o = {}) => this.put(key, w, h, paint, o.at || g, s, fog, fc, Object.assign({ rot: rot, free: 1 }, o));
+    const shade = (r, a = 0.25) => { ctx.save(); ctx.translate(g[0], g[1]); ctx.rotate(rot); ctx.fillStyle = `rgba(16,30,70,${a})`; ctx.beginPath(); ctx.ellipse(0, 0, r * g[2], r * g[2] * 0.26, 0, 0, 6.3); ctx.fill(); ctx.restore(); };
+    if (q.k === 'gem') { const s = Math.cos(t * 4 + z * 0.3), h = P(0.35 + Math.sin(t * 3 + z) * 0.1), r = g[2] * 1.1; shade(0.4, 0.2); const m = P(0.95); if (fog < 11) { ctx.globalAlpha = 0.5 * (1 - fog / 12); ctx.drawImage(softPuff('#7fe0ff'), m[0] - r, m[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; } put('gem', 70, 100, c => { c.translate(0, -50); SLDart.gem(c); }, 1.25, { at: h, sx: 0.35 + Math.abs(s) * 0.65 }); }
+    else if (q.k === 'pad') { const glow = 0.7 + 0.3 * Math.sin(t * 12); for (let i = 2; i >= 0; i--) { const z1 = z + i * 1.7 - 1.7, c = [[-0.32, 0], [0, 1.5], [0.32, 0], [0.32, 0.8], [0, 2.3], [-0.32, 0.8]]; ctx.fillStyle = rgbaOf(['#ffe27a', '#ffb93d', '#ff8a3a'][i], 0.75 + 0.25 * glow); ctx.beginPath(); for (const [a, dz] of c) { const p = SV.at(z1 + dz, q.a + a, 0.02); ctx.lineTo(p[0], p[1]); } ctx.fill(); } if (fog < 7) Lumen.lamp(g[0], g[1], clamp(g[2] * 4, 20, 260), '#ffc04a', 0.6); }
+    else if (q.k === 'log') { for (let j = -2; j <= 2; j++) { const a = j * 0.44, p = SV.at(z, a, -0.05), u = SV.at(z, a, 1), r2 = Math.atan2(u[0] - p[0], p[1] - u[1]); this.put('logA' + (j & 1), 250, 100, c => { const e = ['#8a5a3a', '#7a4e34'][j & 1]; Brush.beam(c, -112, -34, 112, -34, 56, e, 5 + j); for (const s of [-1, 1]) { c.fillStyle = '#e8c08a'; c.beginPath(); c.ellipse(s * 112, -34, 12, 28, 0, 0, 6.3); c.fill(); c.strokeStyle = '#5a3624'; c.lineWidth = 4; c.stroke(); c.lineWidth = 2; c.beginPath(); c.ellipse(s * 112, -34, 6, 14, 0, 0, 6.3); c.stroke(); } c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-108, -56); c.quadraticCurveTo(-70, -84, -20, -70); c.quadraticCurveTo(40, -88, 106, -56); c.quadraticCurveTo(60, -46, 30, -54); c.quadraticCurveTo(-20, -42, -60, -54); c.closePath(); c.fill(); }, p, 0.98, fog, fc, { rot: r2, free: 1 }); } }
+    else if (q.k === 'beam') this.beam(q, k, fog, t);
+    else if (q.k === 'man' || q.k === 'ice') { if (q.hit) return; shade(1); if (q.k === 'man') put('manI' + (z & 3), 150, 200, c => WINTER.snowman(c, 0, 0, 180, z & 3), 2.5); else put('iceI', 190, 180, SLDart.ice, 2.3); if (z - st.b.z < 46 && z > st.b.z && st.b.z > 0) this.aim(st, q, P(1.3), t); }
+    else if (q.k === 'goal') { if (q.hit) return; const h = P(1.7); ctx.strokeStyle = '#6a5a7a'; ctx.lineWidth = Math.max(1, g[2] * 0.09); ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(h[0], h[1]); ctx.stroke(); put('goal', 140, 150, SLDart.target, 1.7 * (1 + Math.sin(t * 6) * 0.04), { at: h }); this.aim(st, q, P(2.5), t); }
+    else if (q.k === 'pen') { if (q.hit > 0) { const u = st.T - q.hit; if (u > 1.2) return; const p = P(u * 7 - u * u * 3); put('penI', 130, 70, c => { c.scale(3, 3); WINTER._peng(c, 2, 'slide'); }, 1.4, { at: p, rot: u * 14 }); return; } shade(0.7); const d = Math.cos(st.T * q.w + z) * q.w; put('penI', 130, 70, c => { c.scale(3, 3); WINTER._peng(c, 2, 'slide'); }, 1.35, { flip: d < 0 }); }
+    else if (q.k === 'roll') { if (q.hit) return; shade(0.8); const m = P(0); put('ball', 140, 140, SLDart.ball, 1.7, { at: m, rot: 0 }); if (z - st.b.z < 40) this.aim(st, q, P(0.9), t); }
+    else if (q.k === 'gap') { for (let i = 0; i < 4; i++) { const z1 = z - 3 - i * 4, a = 0.62, on = (Math.floor(t * 8) + i) % 4 === 0; ctx.fillStyle = on ? '#fff2a8' : '#ff8a3a'; for (const s of [-1, 1]) { ctx.beginPath(); for (const [u, dz] of [[0, 1.6], [s * a, 0], [s * a, 1.2], [0, 2.8]]) { const p = SV.at(z1 + dz, u, 0.03); ctx.lineTo(p[0], p[1]); } ctx.fill(); } } for (const s of [-1, 1]) { const p = SV.by(z - 1, s * 5.6, 2.6); this.put('flag0', 210, 220, c => SLDart.flag(c, 0), p, 4, fog, fc, { flip: s < 0 }); } }
+    else if (q.k === 'hoop') { const [x, y, s] = P(3.3), r = 3.2 * s; if (fog < 14) for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + t * 0.4, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, f = s * (0.5 + 0.28 * Math.sin(t * 17 + i * 5)); ctx.globalAlpha = 0.85; ctx.drawImage(softPuff(i & 1 ? '#ff9a3a' : '#ffd76a'), X - f, Y - f * 1.5, f * 2, f * 2.2); } ctx.globalAlpha = 1; ctx.strokeStyle = '#8a2a3a'; ctx.lineWidth = s * 0.3; circle(x, y, r); ctx.stroke(); ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = s * 0.14; ctx.stroke(); Lumen.lamp(x, y, clamp(r * 2, 30, 500), '#ffa04a', 0.8); }
+  },
+  aim(st, q, p, t) { const b = st.b, dz = q.z - b.z; if (dz < 5 || dz > 52 || Math.abs(sldWrap(b.a - q.a)) * SLD.R > 4.4 || st.ph !== 'ride') return; const r = clamp(p[2] * 0.95, 9, 60); ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(t * 2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * 1.571, i * 1.571 + 0.8); ctx.stroke(); } ctx.strokeStyle = PCOL[0]; ctx.lineWidth = 2.6; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * 1.571, i * 1.571 + 0.8); ctx.stroke(); } ctx.restore(); },
+  // a beam of ice over the run, or a line of washing in the village
+  beam(q, k, fog, t) {
+    const at = (x, y) => SV.by(q.z, x, y), a = at(-5.4, 3.5), b = at(5.4, 3.5), s = a[2]; if (s < 2) return; const fc = SLD_PAL[k].fog, mx = c => Brush.mix(c, fc, fog / 19); ctx.lineCap = 'round'; for (const d of [-1, 1]) { const f = at(d * 5.4, 2.4), u = at(d * 5.4, 4.2); ctx.strokeStyle = mx('#5a3a2c'); ctx.lineWidth = s * 0.36; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(u[0], u[1]); ctx.stroke(); }
+    if (k === 4) { const n = 9; ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.beginPath(); for (let i = 0; i <= n; i++) { const u = i / n, p = at(-5.4 + u * 10.8, 3.6 - Math.sin(u * 3.14) * 0.75); ctx.lineTo(p[0], p[1]); } ctx.stroke(); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, X = -5.4 + u * 10.8, Y = 3.55 - Math.sin(u * 3.14) * 0.75, w = Math.sin(t * 3 + i) * 0.12, c = mx(['#ff8f6a', '#ffffff', '#6fa8f0', '#ffd76a', '#8fd89a'][i % 5]), kind = i % 3, p = L => { ctx.fillStyle = c; ctx.strokeStyle = mx('#3a3458'); ctx.lineWidth = Math.max(0.8, s * 0.035); ctx.lineJoin = 'round'; ctx.beginPath(); for (const [x, y] of L) { const v = at(X + x + (y < -0.4 ? w : 0), Y + y); ctx.lineTo(v[0], v[1]); } ctx.closePath(); ctx.fill(); ctx.stroke(); }; if (kind === 0) p([[-0.3, 0], [0.3, 0], [0.62, -0.42], [0.42, -0.6], [0.32, -0.46], [0.32, -1.25], [-0.32, -1.25], [-0.32, -0.46], [-0.42, -0.6], [-0.62, -0.42]]); else if (kind === 1) p([[-0.36, 0], [0.36, 0], [0.4, -1.3], [0.08, -1.3], [0, -0.5], [-0.08, -1.3], [-0.4, -1.3]]); else p([[-0.18, 0], [0.2, 0], [0.2, -0.7], [0.55, -0.95], [0.4, -1.15], [-0.1, -1.1], [-0.2, -0.8]]); } return; }
+    ctx.strokeStyle = mx('#6e4632'); ctx.lineWidth = s * 0.62; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = mx('#94623f'); ctx.lineWidth = s * 0.3; ctx.beginPath(); ctx.moveTo(a[0], a[1] - s * 0.05); ctx.lineTo(b[0], b[1] - s * 0.05); ctx.stroke(); ctx.strokeStyle = mx('#ffffff'); ctx.lineWidth = s * 0.26; ctx.beginPath(); ctx.moveTo(a[0], a[1] - s * 0.3); ctx.lineTo(b[0], b[1] - s * 0.3); ctx.stroke();
+    ctx.fillStyle = mx('#d8f4ff'); ctx.strokeStyle = mx('#6fb0dc'); ctx.lineWidth = Math.max(0.6, s * 0.03); for (let i = 0; i < 13; i++) { const X = -4.8 + i * 0.8, l = 0.9 + (hash(i, q.z) % 10) / 10 * 0.9, p = at(X - 0.24, 3.25), r = at(X + 0.24, 3.25), e = at(X, 3.25 - l); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(e[0], e[1]); ctx.lineTo(r[0], r[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  },
+  yetiDraw(st, t) {
+    const y = st.yeti; if (y.on || y.hp <= 0 || y.t < 1.2 || y.z > st.b.z + 30) { const f = y.gone || 0, h = f ? f * 9 - f * f * 2.4 : y.t < 1.2 ? 0 : Math.abs(Math.sin(t * 5)) * 0.12, [x, yy, q] = SV.at(y.z, y.a, h), up = SV.at(y.z, y.a, h + 1), rot = Math.atan2(up[0] - x, yy - up[1]) + (f ? f * 9 : Math.sin(t * 2.3) * 0.06), pose = f || y.hurt > 0 ? 2 : y.wind > 0.05 ? 1 : 0, g = SV.at(y.z, y.a, 0); ctx.fillStyle = 'rgba(20,40,80,0.28)'; ctx.beginPath(); ctx.ellipse(g[0], g[1], q * 1.7, q * 0.4, rot, 0, 6.3); ctx.fill();
+      const s = 4.4, jig = y.hurt > 0 ? Math.sin(t * 60) * q * 0.06 : 0; this.put('yeti' + pose, 300, 370, c => SLDart.yeti(c, pose), [x + jig, yy, q], s, 0, '', { rot, free: 1 }); if (y.hp > 0 && y.on) { this.aim(st, y, SV.at(y.z, y.a, 2), t); const m = SV.at(y.z, y.a, 4.6); for (let i = 0; i < 10; i++) { ctx.fillStyle = i < y.hp ? '#ff7a5a' : 'rgba(20,24,40,0.55)'; circle(m[0] + (i - 4.5) * 9, m[1], 3.6); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke(); } } }
+  },
+
+  // ----- the sled and the two on it
+  sledDraw(st, t) {
+    const b = st.b, air = b.air > 0 ? this.airH(b) : 0, h0 = sldHopH(b.hop[0]) + air, h1 = sldHopH(b.hop[1]) + air, A = b.a, P = (dz, h) => SV.at(b.z + dz, A, h), g = P(0, 0), u = P(0, 1), q = g[2], base = Math.atan2(u[0] - g[0], g[1] - u[1]), rot = base + b.tilt * 0.7, crash = b.crash > 0, sq = 1 - b.kick * 0.12, look = i => b.look[i] > 0 || st.home;
+    ctx.fillStyle = 'rgba(14,24,60,0.34)'; ctx.save(); ctx.translate(...P(0.3, 0).slice(0, 2)); ctx.rotate(base); ctx.beginPath(); ctx.ellipse(0, 0, q * 1.15 * (1 + air * 0.06), q * 0.36, 0, 0, 6.3); ctx.fill(); ctx.restore(); const bump = st.ph === 'ride' && !air && !crash ? Math.sin(t * 47) * 0.012 * q : 0;
+    if (crash) { this.tumble(st, t, g, q, base); return; }
+    const S = (dz, h, fn) => { const p = P(dz, h); ctx.save(); ctx.translate(p[0], p[1] + bump); ctx.rotate(rot); ctx.scale(p[2] / 100, p[2] / 100 * sq); fn(p); ctx.restore(); };
+    // the nose, the deck, the back
+    S(2.1, h0 + 0.02, () => { const cv = sldPic('sledN', 230, 130, c => SLDart.sled(c, 0)); ctx.drawImage(cv, -115, -130, 230, 130); }); const n = P(2.1, h0 + 0.15), e = P(0, h1 + 0.2), c2 = Math.cos(rot), s2 = Math.sin(rot), w0 = n[2] * 0.6, w1 = e[2] * 0.82; ctx.fillStyle = '#7c1c30'; ctx.strokeStyle = '#4a1024'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(n[0] - w0 * c2, n[1] - w0 * s2); ctx.lineTo(n[0] + w0 * c2, n[1] + w0 * s2); ctx.lineTo(e[0] + w1 * c2, e[1] + w1 * s2); ctx.lineTo(e[0] - w1 * c2, e[1] - w1 * s2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (st.ph === 'push') { this.riders(st, t, P, rot, 0); this.tail(S, h1); this.riders(st, t, P, rot, 1); return; }
+    this.rider(st, 0, P(1.3, h0 + 0.66), rot, t, look(0)); const seat = P(-0.1, h1 + 0.62); this.rider(st, 1, seat, rot, t, look(1)); this.tail(S, h1);
+    if (b.ch > 0.03) { const m = P(0, h1 + 2.5); HUD.meter(m[0], m[1], 92, b.ch, b.ch > 0.85 ? '#ffd447' : '#7fe0ff'); }
+  },
+  tail(S, h1) { S(-0.35, h1, () => { const cv = sldPic('sledB', 250, 130, c => SLDart.sled(c, 1)); ctx.drawImage(cv, -125, -130, 250, 130); }); },
+  // one rider in the sled: leaning, ducking, throwing, hands up in the air, or looking round at us
+  rider(st, i, p, rot, t, turned) {
+    const b = st.b, s = p[2] / 24, side = i ? 0.44 : -0.44, lean = b.lean[i] * (b.dizzy[i] > 0 ? 0 : 1), duck = b.duck[i], air = b.air > 0; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(rot); ctx.translate(side * p[2], 0); ctx.rotate(lean * 0.42 + (b.dizzy[i] > 0 ? Math.sin(t * 16) * 0.16 : 0)); ctx.translate(lean * p[2] * 0.1, 0); ctx.scale(s, s); const thr = i === 0 && b.thr && st.T - b.thr < 0.26 ? (st.T - b.thr) / 0.26 : -1, wave = Math.sin(t * 13 + i * 2) * 2;
+    if (turned || b.dizzy[i] > 0.1) GAMES.hero(i, 0, 0, { face: 0, pose: 'sit', shade: false, vx: 0, mood: b.dizzy[i] > 0 ? 'dizzy' : st.home ? 'happy' : air ? 'wow' : 'happy', stun: b.dizzy[i] > 0.1, hands: b.dizzy[i] > 0 ? null : [[-15, -28 + wave], [15, -28 - wave]] });
+    else SLDart.back(i, { t, sy: 1 - duck * 0.42, lean, snow: b.snow && st.T - b.snow < 1.4, hands: air || b.boost > 0.5 && i === 0 && !duck ? [[-16, -29 + wave], [16, -29 - wave]] : thr >= 0 ? [[-13, -8], [15 + thr * 6, -34 + thr * 26]] : i && b.drift > 0 ? [[-18, -2], [18, -2]] : [[-14, -7], [14, -7]] });
+    ctx.restore();
+  },
+  riders(st, t, P, rot, back) { // at the start: running behind, then a leap into the seat
+    const b = st.b; [0, 1].forEach(i => { const u = b.in[i] ? Math.min(1, b.in[i] / 0.45) : 0, s0 = P(-0.55, 0), s1 = P(i ? -0.1 : 1.3, 0.64), x0 = (i ? 1 : -1) * 1.15, x1 = i ? 0.44 : -0.44; if ((u > 0.5 ? 0 : 1) !== back) return; const q = s0[2] + (s1[2] - s0[2]) * u, x = (x0 + (x1 - x0) * u) * q, y = s0[1] + (s1[1] - s0[1]) * u - Math.sin(u * 3.14) * q * 1.3, s = q / 24, last = st.push[i], hit = st.T - (last[2] === undefined ? -9 : last[2]) < 0.2; ctx.save(); ctx.translate(s0[0] + (s1[0] - s0[0]) * u + x, y - (hit ? 3 : 0)); ctx.rotate(rot); ctx.scale(s, s); if (u >= 1) SLDart.back(i, { t, hands: [[-14, -7], [14, -7]] }); else SLDart.back(i, { t, run: u ? 1 : b.z * 2.6 + i * 1.6, sy: hit ? 0.88 : 1, hands: u ? [[-16, -28], [16, -28]] : i ? [[-14, -17], [-6, -19]] : [[6, -19], [14, -17]] }); ctx.restore(); });
+  },
+  // the crash: the sled spins, both roll along as snowballs, and out of the last puff they sit in it again
+  tumble(st, t, g, q, base) {
+    const b = st.b, u = 1 - b.crash / b.cT, s = q / 24, fall = b.gate && b.gate.k === 'gap', dx = fall ? 0 : (b.gate ? 0 : b.side) * u * 2.2 * q, dy = fall ? u * u * 4 * q : -Math.abs(Math.sin(u * 7)) * (1 - u) * q * 1.3; ctx.save(); ctx.translate(g[0] + dx, g[1] + dy - q * 0.5); ctx.rotate(base + u * 13 * b.side); ctx.scale(q / 100, q / 100); ctx.drawImage(sldPic('sledB', 250, 130, c => SLDart.sled(c, 1)), -125, -75, 250, 130); ctx.restore();
+    for (const i of [0, 1]) { const a = u * (15 + i * 3) * (i ? -1 : 1), x = g[0] + dx * (1.1 + i * 0.3) + (i ? 1 : -1) * q * (0.7 + u * 1.5), y = g[1] + (fall ? dy * 0.8 : 0) - q * 0.6 - Math.abs(Math.sin(u * (8 + i * 2))) * q * 1.2 * (1 - u * 0.6), r = q * (0.35 + u * 0.55); ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#f4f9ff'; ctx.strokeStyle = '#8fb0dc'; ctx.lineWidth = 2; circle(0, 0, r); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(130,170,220,0.35)'; circle(r * 0.3, r * 0.35, r * 0.4); ctx.fill(); ctx.translate(0, s * 9 - r * 0.45); GAMES.hero(i, 0, 0, { s: s * 0.92, face: 0, pose: 'crouch', shade: false, vx: 0, mood: 'dizzy', hands: [[-15, -26], [15, -26]] }); ctx.restore(); }
+    if (u > 0.78) { const k = (u - 0.78) / 0.22; ctx.fillStyle = `rgba(244,249,255,${k * 0.96})`; ctx.fillRect(0, 0, W, H); }
+  },
+  // snow thrown up behind the runners, in the space of the track
+  spray(st) {
+    const b = st.b, L = SV.sp || (SV.sp = []); if (SV.spS !== st) { L.length = 0; SV.spS = st; } const n = G.mode !== 'play' || b.air > 0 || b.crash > 0 || b.v < 5 ? 0 : b.drift > 0 ? 5 : b.v > 36 ? 3 : 2; for (let i = 0; i < n && L.length < 150; i++) { const s = i & 1 ? 1 : -1; L.push({ z: b.z - 0.5, a: b.a + s * 0.19, h: 0.05, w: (s * 0.35 - b.w * 0.6 + (Math.random() - 0.5) * 0.4), v: 1.6 + Math.random() * (b.drift > 0 ? 4.4 : 2), f: b.v * (0.86 + Math.random() * 0.08), t: 0, r: 0.1 + Math.random() * 0.16 }); }
+    const dt = 1 / 60; for (const p of L) { p.t += dt; p.z += p.f * dt; p.a += p.w * dt; p.h += p.v * dt; p.v -= 9 * dt; } SV.sp = L.filter(p => p.t < 0.8 && p.h > -0.05 && p.z > SV.z + 1); ctx.fillStyle = '#ffffff'; for (const p of SV.sp) { const [x, y, q] = SV.at(p.z, p.a, p.h); ctx.globalAlpha = 0.85 * (1 - p.t / 0.8); const r = Math.min(p.r * q * (0.5 + p.t * 2.2), 46); if (p.r > 0.19) { ctx.drawImage(softPuff('#ffffff'), x - r * 1.5, y - r * 1.5, r * 3, r * 3); } else { circle(x, y, r * 0.34); ctx.fill(); } } ctx.globalAlpha = 1;
+  },
+  drawTop() {
+    const st = G.mst, b = st.b, t = reduceMotion ? 0 : G.clock; if (!b) return; const tube = sldTube(b.z); // snow comes at the lens, streaks in the rush
+    ctx.lineCap = 'round'; const n = tube ? 26 : 120, fly = clamp(b.v / 30, 0.05, 1.6); for (let i = 0; i < n; i++) { const h = hash(i, 31), X = SV.x[1] + ((h % 1000) / 1000 - 0.5) * (tube ? 8 : 30), Y = tube ? 1 + ((h >>> 10) % 1000) / 1000 * 8 : -1 + (((h >>> 10) % 1000) / 1000 * 16 - t * 1.4 % 16 + 32) % 16, d = 1.4 + ((((h >>> 20) * 7.31 - SV.z * 0.94) % 44) + 44) % 44, p = SV.pt(X, SV.y[1] + Y, d), e = SV.pt(X, SV.y[1] + Y, d + 0.9 * fly); if (p[0] < -40 || p[0] > W + 40 || p[1] < -40 || p[1] > H + 40) continue; ctx.strokeStyle = tube ? `rgba(170,245,255,${0.5 * (1 - d / 46)})` : `rgba(255,255,255,${0.8 * (1 - d / 48)})`; ctx.lineWidth = clamp(p[2] * 0.035, 0.7, 5); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(e[0], e[1] - 0.1); ctx.stroke(); }
+    if (b.boost > 0) { const k = Math.min(1, b.boost * 2); for (let i = 0; i < 26; i++) { const a = i * 0.2417 * 1 + (hash(i, Math.floor(t * 20)) % 100) / 60, r0 = 300 + hash(i, 3) % 160, r1 = r0 + 140 + hash(i, Math.floor(t * 20) + 3) % 200; ctx.strokeStyle = `rgba(255,255,255,${0.34 * k})`; ctx.lineWidth = 2 + (i & 3); ctx.beginPath(); ctx.moveTo(480 + Math.cos(a) * r0 * 1.25, 250 + Math.sin(a) * r0 * 0.8); ctx.lineTo(480 + Math.cos(a) * r1 * 1.25, 250 + Math.sin(a) * r1 * 0.8); ctx.stroke(); } }
+    for (const g of st.loose) { ctx.globalAlpha = 1 - g.t / 1.2; ctx.drawImage(sldPic('gem', 70, 100, c => { c.translate(0, -50); SLDart.gem(c); }), g.x - 11, g.y - 16, 22, 32); } ctx.globalAlpha = 1;
+    if (st.home) { GAMES.front(); for (const [i, x] of [[0, 110], [1, 230], [2, 846]]) GAMES.judge(ctx, i, x, 500 - i % 2 * 8, 1.4, st.T - st.home > 0.5 + i * 0.35 ? { str: st.crashes < 2 ? '10' : st.crashes < 5 ? '9' : '8' } : null, t); }
+  },
+  hud() {
+    const st = G.mst, b = st.b, T = st.tr; if (G.mode !== 'play') return; HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); c.scale(0.24, 0.24); SLDart.gem(c); c.restore(); }, st.gems);
+    // how far down the mountain
+    if (!st.end) { const x0 = 330, w = 300, y = 24, u = clamp(b.z / SLD.fin, 0, 1); ctx.fillStyle = 'rgba(16,18,24,0.62)'; rr(x0 - 16, y - 13, w + 32, 26, 13); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(x0, y - 3, w, 6, 3); ctx.fill(); ctx.fillStyle = '#7fd4ff'; rr(x0, y - 3, Math.max(6, w * u), 6, 3); ctx.fill(); SLD.parts.forEach((q, i) => { if (!i || q.z > 1e8) return; ctx.fillStyle = b.z > q.z ? '#ffffff' : '#8a94ac'; circle(x0 + w * q.z / SLD.fin, y, 4); ctx.fill(); }); ctx.save(); ctx.translate(x0 + w * u, y); ctx.fillStyle = '#ff5a4a'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; rr(-10, -6, 20, 12, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = PCOL[0]; circle(3, -7, 4); ctx.fill(); ctx.fillStyle = PCOL[1]; circle(-4, -7, 4); ctx.fill(); ctx.restore(); }
+    const at = i => { const [x, y] = SV.at(b.z + (i ? -0.1 : 1.25), b.a, 0.4), s = (i ? 0.44 : -0.44) * SLD.D / SV.back; return { at: [x + s + (i ? 58 : -58), y - 100] }; }, both = (w, s) => { HUD.prompt(0, w, s, at(0)); HUD.prompt(1, w, s, at(1)); };
+    if (st.ph === 'push') { const u = ((st.T + SLD.beat / 2) % SLD.beat) / SLD.beat - 0.5, r = 26 + Math.max(0, -u) * 70; for (const i of [0, 1]) { const [x, y] = SV.at(b.z - 0.55, 0, 0.6), X = x + (i ? 1.15 : -1.15) * SLD.D / 8.2, Y = y - 128; if (b.in[i]) continue; if (b.z > 46) { HUD.prompt(i, 'jump', 'Jump in!', { at: [X, Y + 30] }); continue; } HUD.prompt(i, 'act', 'On the beat', { at: [X, Y + 30] }); ctx.strokeStyle = Math.abs(u) < 0.25 ? '#ffe08a' : 'rgba(255,255,255,0.7)'; ctx.lineWidth = 4; circle(X + (i ? 92 : -92), Y + 74, r); ctx.stroke(); ctx.fillStyle = rgbaOf(PCOL[i], 0.85); circle(X + (i ? 92 : -92), Y + 74, 20 + (Math.abs(u) < 0.12 ? 5 : 0)); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke(); } return; }
+    if (st.ph === 'end') { if (b.v > 4) both('down', 'Brake!'); return; } if (b.crash > 0 || b.air > 0) return;
+    const n = T && st.items.find(q => !q.hit && q.z > b.z + 1 && (q.k === 'log' || q.k === 'gap' || q.k === 'beam')); if (n && n.z - b.z < (n.k === 'gap' ? 60 : 44)) { const near = n.z - b.z < b.v * 0.42; if (n.k === 'beam') both('down', 'Duck!'); else both('jump', near ? 'Now!' : 'Jump together'); return; }
+    const c = sldBend(T, b.z + 14); if (c && b.z < 700 && Math.abs(b.a) > 0.34) { const d = b.a > 0 ? 'left' : 'right', s = b.a > 0 ? -1 : 1; for (const i of [0, 1]) if (b.lean[i] * s < 0.5) HUD.prompt(i, d, 'Lean!', at(i)); } else if (c && c.red && !(b.drift > 0) && b.ch <= 0) HUD.prompt(1, 'act', 'Hold to drift', at(1)); if (b.ch > 0.85 && b.drift > 0) HUD.prompt(1, 'act', 'Let go!', at(1)); if (st.yeti && st.yeti.on && st.yeti.hp > 5 && b.cd <= 0) HUD.prompt(0, 'act', 'Snowball!', at(0)); else if (b.z < 640 && st.items.some(q => q.k === 'man' && !q.hit && q.z > b.z + 8 && q.z < b.z + 45)) HUD.prompt(0, 'act', 'Snowball!', at(0));
+  },
+});
