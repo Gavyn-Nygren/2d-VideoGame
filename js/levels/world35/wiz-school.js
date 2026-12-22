@@ -1225,14 +1225,25 @@ function wizDrawTop(st) {
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) wizCall(ph, 'drawTop', st);
   // pop words
+  // (each whole inside the picture, clear of the strip, the class pill, the bubbles over the heroes and the other words)
+  const V2 = { x: st.cam.x + V.x, y: st.cam.y + V.y, w: V.w, h: V.h };
+  if (st.headBoxes && !end) HUD.tags.push(...st.headBoxes);
   for (const q of st.pops) {
     if (q.t < 0) continue;
-    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12);
+    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), size = q.size * z;
+    const [x, y] = wordAt(q, q.text, q.x, wizPopTop(q, q.y - k * 30, size * 1.2, V2), size * 1.2, V2);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, clamp(q.x, st.cam.x + V.x + 60, st.cam.x + V.x + V.w - 60), q.y - k * 30, q.size * z, q.col, s2);
+    bigText(q.text, x, y, size, q.col, s2);
     ctx.restore();
   }
   ctx.restore();
+}
+// a pop word's y, kept under the class strip (top centre) and the level's and class's pills (top left)
+function wizPopTop(q, y, size, V) {
+  if (y < V.y - 60) return y;
+  const k = V.w / W, B = wizStripBox(), x = (q.x - V.x) / k, half = q.text.length * size * 0.26 / k;
+  const low = x + half > B.x0 && x - half < B.x0 + B.w ? B.y0 + B.h : x - half < 210 ? 76 : 0;
+  return low ? Math.max(y, V.y + (low + 4) * k + size * 0.62) : y;
 }
 // on the HUD: the "!" warnings and Thimblewick's speech bubble
 function wizDrawTalk(st) {
@@ -1276,7 +1287,9 @@ function wizSayBox(st) {
   const bx = clamp(hx + side * (gap + tw / 2), tw / 2 + 6, W - tw / 2 - 6);
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = wizTopBox(st);
-  if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
+  // (under the news line, and under a part's big title)
+  for (const b of [nb, HUD.title && HUD.title.box]) if (b && bx + tw / 2 > b.x0 - 4 && bx - tw / 2 < b.x1 + 4 && by - th / 2 < b.y1 + 6 && by + th / 2 > b.y0 - 6) by = Math.min(H - th / 2 - 10, b.y1 + th / 2 + 8);
+  if (G.introT > 0.3 && !(st.cut && st.cut.kind === 'end')) by = Math.min(by, B.y0 + B.h + 8 + th / 2);   // over the spell's name on the class card
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
 function wizNewsBox(st) {
@@ -1397,6 +1410,7 @@ function wizDrawStrip(st) {
 }
 // what draws over (or under) each player's head: role badges, then hint bubbles (from 20-1)
 function wizDrawHeads(st, rightBox, newsBox) {
+  st.headBoxes = null;
   if (G.introT > 0) return;
   const big = wizBig(), B = wizStripBox();
   const clearTop = (x0, x1) => {
@@ -1458,6 +1472,7 @@ function wizDrawHeads(st, rightBox, newsBox) {
     line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
+  st.headBoxes = placed.map(([x, y, w, h]) => ({ x0: x, x1: x + w, y0: y, y1: y + h }));   // (the pop words step over these)
 }
 // the class change: two tall classroom doors swing shut over the screen (k = 0 open .. 1 shut), with a brass ring each
 function wizDrawWipe(k) { WZA.doors(k); }
