@@ -123,7 +123,7 @@ Object.assign(Sfx.extra, {
 });
 
 SONGS.rapids = {
-  bpm: 146, vol: 0.27, root: 48, scale: 'mixo', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  bpm: 146, vol: 0.18, root: 48, scale: 'mixo', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
   inst: { lead: 'whistle', bass: 'bass', arp: 'marimba', pad: 'softpad', comp: 'pizz' }, oct: { lead: 1 },
   bass: '0 . 0 . 4 0 . 6', comp: '. x . x x . x .', arp: '0 4 2 4 7 4 2 4 0 4 2 5 7 5 4 2',
   drums: { k: 'x...x..xx...x...', D: 'x.xx.xx.x.xx.xxx', e: '..x..x....x..x.x', z: 'x.x.xxx.x.x.xxx.' },

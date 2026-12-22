@@ -59,7 +59,7 @@ Object.assign(Sfx, {
   vfallBlast() { this.noise(2.2, { f: 300, to: 2600, vol: 0.26 }); this.tone(60, 1.6, 'sine', 0.2, 190); }, vfallGong(k) { for (const [f, v] of [[110, 0.16], [221, 0.1], [333, 0.06], [496, 0.05]]) this.tone(f * (k ? 1.5 : 1), 2.2, 'sine', v, f * (k ? 1.49 : 0.99)); }, vfallCrash() { this.noise(0.9, { f: 900, to: 80, vol: 0.24 }); this.tone(70, 0.5, 'sine', 0.2, 36); }, vfallFruit(k) { this.tone(620 * k, 0.08, 'triangle', 0.05, 930 * k); },
 });
 SONGS.bigfalls = {
-  bpm: 138, vol: 0.27, root: 52, scale: 'major', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  bpm: 138, vol: 0.16, root: 52, scale: 'major', form: ['A', 'A2', 'B', 'A', 'C', 'B'],
   inst: { lead: 'flute', bass: 'bass', arp: 'marimba', pad: 'softpad', comp: 'pizz' }, oct: { lead: 1 },
   bass: '0 . 0 4 . 0 5 4', comp: '. . x . . x . x', arp: '0 2 4 7 4 2 5 4 0 2 4 7 9 7 4 2',
   drums: { D: 'x..x..x.x.x...x.', e: '..x...x...x.x.x.', z: 'x.xxx.x.x.xxx.x.' },

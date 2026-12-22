@@ -70,7 +70,7 @@ Object.assign(Sfx, {
   gmachPump(n) { this.noise(0.35, { f: 300, to: 1300, vol: 0.12 }); this.tone(160 + n * 26, 0.3, 'sine', 0.09, 260 + n * 40); }, gmachPop() { this.noise(0.1, { f: 3400, to: 500, vol: 0.24 }); this.tone(420, 0.12, 'square', 0.08, 90); }, gmachGold(p = 1) { this.tone(1180 * p, 0.05, 'triangle', 0.045, 1760 * p); }, gmachFizz() { this.noise(0.5, { f: 5200, to: 2600, vol: 0.05 }); },
 });
 SONGS.gumworks = {
-  bpm: 132, vol: 0.27, root: 53, scale: 'major', swing: 0.12, form: ['A', 'A2', 'B', 'A', 'C', 'B'],
+  bpm: 132, vol: 0.20, root: 53, scale: 'major', swing: 0.12, form: ['A', 'A2', 'B', 'A', 'C', 'B'],
   inst: { lead: 'vibes', bass: 'bass', arp: 'musicbox', comp: 'pizz', pad: 'softpad' }, oct: { lead: 1 },
   bass: '0 . 0 . 4 . 2 .', comp: '. x . x . x x .', arp: '0 4 2 4 0 5 2 5 0 4 2 4 1 4 2 4',
   drums: { k: 'x...x...x...x...', w: '..x..x....x..x..', z: 'x.xxx.x.x.xxx.x.', s: '....o.......o..o' },

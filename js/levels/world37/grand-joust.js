@@ -292,7 +292,7 @@
 
   /* ---------- music and sounds ---------- */
   SONGS.jousttilt = {
-    bpm: 160, vol: 0.33, root: 57, scale: 'mixolydian', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 160, vol: 0.21, root: 57, scale: 'mixolydian', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 . 0 . 4 . 2 .', comp: 'x . x x . x x .', drums: { k: 'x..x.x..', t: 'xxx.xxx.', s: '..x...x.', j: 'x.x.x.x.' },
     sec: { A: { ch: [0, 6, 3, 0], lead: ['4 - 4 5 7 - 5 4', '6 - 5 4 2 - . .', '3 - 3 5 7 - 5 3', '4 - 2 1 0 - . .'], lead2: ['7 . . 7 . . 9 .', '8 . . 6 . . 8 .', '7 . . 5 . . 7 .', '7 . 9 . 11 - . .'] }, B: { ch: [5, 3, 6, 4], lead: ['7 7 . 7 9 - 7 .', '5 5 . 5 7 - 5 .', '6 6 . 6 8 - 6 .', '4 . 5 . 6 . 8 .'] } },
   };

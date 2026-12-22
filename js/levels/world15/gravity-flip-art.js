@@ -337,9 +337,9 @@ Backdrop.scene('giant', {
 /* ---------- the music: a bouncing, slightly crooked tune; a chase in the same key for the meltdown ---------- */
 {
   const dr = { k: 'x...x...x..x....', s: '....x.......x..o', h: '..x...x...x.x.x.', c: '............x...' }, d2 = { k: 'x...x...x...x.x.', s: '....x..o....x.oo', h: 'x.xxx.xxx.xxx.xx', m: 'x...............' };
-  SONGS.gravstation = { bpm: 126, vol: 0.172, root: 57, scale: 'dorian', form: ['A', 'A', 'B', 'A'], inst: { lead: 'vibes', bass: 'bass', arp: 'pluck', comp: 'marimba', pad: 'softpad' }, oct: { arp: 1 }, bass: '0 . 0 4 . 0 . 6', arp: '0 2 3 2 1 2 3 1', comp: '. x . . x . x .', drums: dr,
+  SONGS.gravstation = { bpm: 126, vol: 0.21, root: 57, scale: 'dorian', form: ['A', 'A', 'B', 'A'], inst: { lead: 'vibes', bass: 'bass', arp: 'pluck', comp: 'marimba', pad: 'softpad' }, oct: { arp: 1 }, bass: '0 . 0 4 . 0 . 6', arp: '0 2 3 2 1 2 3 1', comp: '. x . . x . x .', drums: dr,
     sec: { A: { ch: [0, 3, 0, 4], lead: ['0 - 4 2 - 7 - 4', '5 - 3 7 - 5 3 .', '4 2 0 4 7 - 9 7', '8 - 6 4 - 1 . .'] }, B: { ch: [5, 6, 0, 3], lead: ['9 - 7 5 - 9 11 -', '10 - 8 6 - 8 . 6', '7 9 11 - 9 7 4 -', '5 - 7 10 - 7 . .'] } } };
-  SONGS.gravmelt = { bpm: 168, vol: 0.2, root: 57, scale: 'dorian', form: ['A', 'B', 'A', 'B2'], inst: { lead: 'brass', bass: 'sawbass', arp: 'chiparp', pad: 'strings', comp: 'pluck' }, oct: { arp: 1 }, bass: '0 0 . 0 0 . 6 4', arp: '0 1 2 3 2 1 0 1 2 3 2 1 0 1 2 3', comp: 'x . x x . x . x', drums: d2,
+  SONGS.gravmelt = { bpm: 168, vol: 0.32, root: 57, scale: 'dorian', form: ['A', 'B', 'A', 'B2'], inst: { lead: 'brass', bass: 'sawbass', arp: 'chiparp', pad: 'strings', comp: 'pluck' }, oct: { arp: 1 }, bass: '0 0 . 0 0 . 6 4', arp: '0 1 2 3 2 1 0 1 2 3 2 1 0 1 2 3', comp: 'x . x x . x . x', drums: d2,
     sec: { A: { ch: [0, 0, 5, 6], lead: ['0 - 4 0 7 - 4 .', '9 7 4 7 - 4 2 0', '5 - 9 7 5 7 9 .', '6 - 8 6 10 - 8 6'] }, B: { ch: [3, 4, 0, 6], lead: ['7 - 10 - 12 10 7 -', '8 - 11 - 8 6 4 .', '7 9 11 14 - 11 9 7', '6 8 10 13 - - . .'] }, B2: { ch: [3, 4, 5, 4], lead: ['10 12 14 12 10 7 5 -', '11 - 8 - 6 8 11 -', '12 - 9 7 9 12 14 -', '13 - 11 - 8 6 4 .'] } } };
   MUSIC_BY_LEVEL['Gravity Flip Station'] = 'gravstation';
   MODES.gravflip.music = () => ({ song: G.mst && G.mst.melt ? 'gravmelt' : 'gravstation' });

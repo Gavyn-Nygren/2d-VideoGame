@@ -314,7 +314,7 @@ JK.near = (name, floorY) => { if (!Cam.on || artPlain()) return; const was = Cam
 JK.light = (st, to) => { const a = st._lk || (st._lk = Object.assign({}, LUMEN_BASE, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level; for (const q in LUMEN_BASE) { const b = to[q] === undefined ? LUMEN_BASE[q] : to[q]; if (typeof b === 'number') a[q] += (b - a[q]) * k; else if (Array.isArray(b)) a[q] = a[q].map((v, i) => v + (b[i] - v) * k); else if (b && a[q]) a[q] = Brush.mix(a[q], b, k); else a[q] = b; } Lumen.look(a); };
 
 SONGS.temple = {
-  bpm: 112, vol: 0.27, root: 50, scale: 'dorian', form: ['A', 'A', 'B', 'A2', 'C', 'B'],
+  bpm: 112, vol: 0.19, root: 50, scale: 'dorian', form: ['A', 'A', 'B', 'A2', 'C', 'B'],
   inst: { lead: 'flute', bass: 'bass', arp: 'marimba', pad: 'softpad' }, oct: { lead: 1 },
   bass: '0 . . 0 . 2 0 .', arp: '0 2 1 2 0 2 3 2 0 2 1 2 3 2 1 2',
   drums: { D: 'x..x..x.x..x..x.', e: '..x...x...x..xx.', z: 'x.x.x.x.x.x.x.x.' },

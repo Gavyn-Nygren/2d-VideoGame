@@ -329,7 +329,7 @@
 
   /* ---------- music ---------- */
   SONGS.tombnight = {
-    bpm: 104, vol: 0.33, root: 45, scale: 'harmonic', form: ['A', 'B', 'A', 'C'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 104, vol: 0.23, root: 45, scale: 'harmonic', form: ['A', 'B', 'A', 'C'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . . 0 . . 4 .', comp: '. . x . . . x .', drums: { k: 'x..x....', t: '..x..x.x', j: '....x...' },
     sec: { A: { ch: [0, 1, 0, 4], lead: ['4 - 5 4 3 - 4 -', '5 - 6 5 4 - . .', '7 - 6 4 5 4 3 -', '4 - - - - - . .'], lead2: ['. 0 . 4 . 0 . 4', '. 1 . 5 . 1 . 5', '. 0 . 4 . 7 . 4', '. 4 . 8 . 6 . 4'] }, B: { ch: [3, 0, 1, 4], lead: ['7 - 8 7 6 - 5 -', '4 - - 3 4 - . .', '8 - 7 6 5 - 6 -', '4 - 6 - 8 - . .'], lead2: ['3 . 7 . 5 . 7 .', '0 . 4 . 2 . 4 .', '1 . 5 . 3 . 5 .', '4 . 8 . 6 . 8 .'] }, C: { ch: [5, 3, 1, 4], lead: ['9 - - 8 7 - 5 -', '7 - - 6 5 - 3 -', '5 6 7 8 5 - . .', '6 - 5 - 4 - . .'], lead2: ['. 5 . 9 . 5 . 9', '. 3 . 7 . 3 . 7', '. 1 . 5 . 1 . 5', '. 4 . 6 . 4 . .'] } },
   };
@@ -339,17 +339,17 @@
     sec: { A: { ch: [0, 0, 1, 0], lead: ['0 . 4 . 3 . . .', '0 . 4 . 5 . 4 .', '1 . 5 . 4 . . .', '0 . . 2 . . . .'], lead2: ['. . . . . . . .', '7 - - - - - 6 -', '. . . . . . . .', '4 - - - - - - .'] }, B: { ch: [3, 1, 4, 0], lead: ['3 . 7 . 5 . . .', '1 . 5 . 3 . . .', '4 . 6 . 8 . 6 .', '4 . . . . . . .'], lead2: ['10 - - - 9 - - -', '8 - - - 7 - - -', '6 - - - 8 - - -', '7 - - - - - . .'] } },
   };
   SONGS.tombking = {
-    bpm: 158, vol: 0.34, root: 45, scale: 'harmonic', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 158, vol: 0.27, root: 45, scale: 'harmonic', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 0 . 0 1 . 0 .', comp: '. x . x . x x .', drums: { k: 'x..x..x.', s: '....x...', t: 'x.xxx.xx' },
     sec: { A: { ch: [0, 1, 0, 4], lead: ['0 - 1 0 . 4 3 -', '1 - 2 1 . 5 4 -', '7 - 6 5 4 - 3 -', '4 - - - . . . .'], lead2: ['7 . 8 7 . 8 7 .', '8 . 9 8 . 9 8 .', '7 . 8 7 . 11 10 .', '11 - 10 - 8 - 6 -'] }, B: { ch: [3, 1, 5, 4], lead: ['7 7 . 6 5 . 7 .', '5 5 . 4 3 . 5 .', '9 9 . 8 7 . 9 .', '8 - 6 - 4 - . .'] } },
   };
   SONGS.tombride = {
-    bpm: 176, vol: 0.33, root: 48, scale: 'harmonic', form: ['A', 'B', 'A', 'C'], inst: { lead: 'flute', lead2: 'pluck', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 2, lead2: 2 },
+    bpm: 176, vol: 0.22, root: 48, scale: 'harmonic', form: ['A', 'B', 'A', 'C'], inst: { lead: 'flute', lead2: 'pluck', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 2, lead2: 2 },
     bass: '0 . 0 4 0 . 4 7', comp: 'x . x . x x . x', drums: { k: 'x...x...', s: '..x...x.', t: 'xxxxxxxx' },
     sec: { A: { ch: [0, 5, 3, 4], lead: ['4 - 5 4 2 - 4 -', '5 - 7 5 4 - . .', '3 - 5 3 2 - 3 -', '4 6 8 6 4 - . .'], lead2: ['0 4 7 4 0 4 7 4', '5 9 12 9 5 9 12 9', '3 7 10 7 3 7 10 7', '4 8 11 8 4 8 11 8'] }, B: { ch: [2, 3, 1, 4], lead: ['9 - 8 7 6 - 7 -', '10 - 9 7 5 - . .', '8 - 7 5 4 - 5 -', '6 - 8 - 11 - . .'] }, C: { ch: [5, 3, 1, 4], lead: ['12 - 11 9 7 - 9 -', '10 - 9 7 5 - 7 -', '8 9 10 8 5 - . .', '8 - 6 - 4 - . .'] } },
   };
   SONGS.tombdawn = {
-    bpm: 100, vol: 0.32, root: 48, scale: 'major', form: ['A', 'B'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bpm: 100, vol: 0.22, root: 48, scale: 'major', form: ['A', 'B'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
     bass: '0 . . 4 . . 7 .', comp: '. . x . . x . .', drums: { k: 'x.......', t: '...x..x.' },
     sec: { A: { ch: [0, 3, 0, 4], lead: ['7 - - 4 5 - 4 -', '5 - 7 - 10 - - .', '9 - 7 - 4 - 2 -', '4 - - - - - . .'], lead2: ['0 4 7 11 7 4 0 .', '3 7 10 12 10 7 3 .', '0 4 7 11 7 4 0 .', '4 8 11 13 11 8 4 .'] }, B: { ch: [5, 3, 4, 0], lead: ['12 - 11 - 9 - . .', '10 - 9 - 7 - . .', '8 - 9 - 11 - 8 -', '7 - - - - - . .'], lead2: ['5 9 12 14 12 9 5 .', '3 7 10 12 10 7 3 .', '4 8 11 13 11 8 4 .', '0 4 7 9 11 14 . .'] } },
   };
