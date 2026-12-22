@@ -473,72 +473,13 @@ const LEVELS = [
      { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ... } — see API.md. */
   // 5-1: one steers, one has the pedals, on one long road trip. The rest of the def (map size, camera, jobs, legend) is in world5/two-seat-car.js.
   { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ownStep: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
-  {
-    // 5-2 (Gavyn's rework, Nov 2026): carry one tray up and down a hilly town. No hold button and no hop: each player
-    // raises (▲) or lowers (▼) their own end to keep it level. Rooms are long scrolling streets (def.course, parsed by
-    // MODES.pizza, see js/levels/world5/pizza-delivery.js); the map is only the spawns.
-    name: 'Pizza Delivery', world: 4, kind: 'team', mode: 'pizza', ownStep: true, ownHUD: true, noFalls: true,
+  // 5-2: carry one tray through a hill town, one evening without a cut. The route is in world5/pizza-delivery-map.js, the rules in pizza-delivery.js.
+  { name: 'Pizza Delivery', world: 4, kind: 'team', mode: 'pizza', noFalls: true,
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> raise your end <kbd>S</kbd> lower it',
       bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> raise your end <kbd>↓</kbd> lower it',
     },
-    tagLift: 28,
-    tip: 'Keep the tray level! Uphill the back one raises and the front one lowers. Tilt it and the pizzas slide off!',
-    howTo: [
-      'The tray only moves when you both walk the same way.',
-      'Hold ▲ to raise your end, ▼ to lower it. It stays where you leave it.',
-      'A tilted tray makes the pizzas slide to the low end. Level it before they slide off!',
-      'Low awning: both lower. A jumping dog: both raise.',
-    ],
-    theme: { skyTop: '#8fd3f0', skyBot: '#fff1d6', hillFar: '#bcd9e6', hillNear: '#a5c4d6',
-      stone: '#5b5873', stoneLight: '#68657f', stoneEdge: '#3f3d55', grass: '#d9d2c3', grassDark: '#a69e8e',
-      plank: '#c98b5a', plankDark: '#8a5833', rope: '#e4572e' },
-    switches: {}, signs: [],
-    map: [...Array(15).fill('.'.repeat(32)), '..1..2' + '.'.repeat(26), '#'.repeat(32), '#'.repeat(32)],
-    rooms: [
-      {
-        title: 'Pizza Street', order: 3, stack: 5, house: { num: '12', col: '#ffd6a5' }, switches: {}, signs: [],
-        tip: 'Walk together and keep the tray level. Uphill: the back one raises, the front one lowers.',
-        course: ['f260', 'S:Walk together: same time, same way!', 'f240', 'b', 'f220',
-          'S:Uphill! The back one RAISES, the front one LOWERS', 'f160', 'u420:50', 'f240',
-          'S:Downhill: swap! The front one raises', 'f80', 'u380:-50', 'f220',
-          'S:Low awning: BOTH lower your ends', 'f140', 'a220:82', 'f380', 'b', 'f160', 'h420:46', 'f200', 'E'],
-      },
-      {
-        title: 'Staircase Lane', order: 4, stack: 6, house: { num: '7', col: '#cdeac0' }, switches: {}, signs: [],
-        tip: 'Stairs are steep! Going up, the back one raises high. A dog? Both raise it out of reach!',
-        theme: { skyTop: '#a3c3d8', skyBot: '#f1f0e4', hillFar: '#b7cfc6', hillNear: '#9fbcb2',
-          sun: 'rgba(255, 246, 214, 0.75)', sunGlow: 'rgba(255, 246, 214, 0.25)',
-          stone: '#555268', stoneLight: '#625f78', stoneEdge: '#3a384e', grass: '#cfcabe', grassDark: '#9c9587',
-          plank: '#c98b5a', plankDark: '#8a5833', rope: '#e4572e' },
-        course: ['f260', 'S:Stairs up! Back one raises, front one lowers', 'f120', 's6:10:26', 'f220', 'b', 'f140',
-          'S:A dip: front first, then back', 'f40', 'v380:50', 'f200',
-          'S:Stairs down: the front one raises', 'f80', 's6:-10:26', 'f200',
-          'S:A dog! BOTH raise the tray high', 'f80', 'dog', 'f320', 'u320:60', 'f160', 'a220:92', 'f340',
-          's4:-12:30', 'f180', 'E'],
-      },
-      {
-        title: 'Market Hill', order: 4, stack: 6, house: { num: '3', col: '#bde0fe' }, switches: {}, signs: [],
-        tip: 'A long hill, a dog, a hump bridge and awnings. Keep talking: who raises, who lowers?',
-        theme: { skyTop: '#9fd8f5', skyBot: '#ffe9c4', hillFar: '#e9cfa0', hillNear: '#d9b783',
-          stone: '#5b5873', stoneLight: '#68657f', stoneEdge: '#3f3d55', grass: '#ddd3bf', grassDark: '#ab9f88',
-          plank: '#c98b5a', plankDark: '#8a5833', rope: '#e4572e' },
-        course: ['f260', 'S:A long hill! Keep it level all the way up', 'f80', 'u600:110', 'f160', 'a200:92', 'f440',
-          'dog', 'f300', 'S:Hump bridge: up and over!', 'f60', 'bridge460:56', 'f160', 's5:-11:28', 'f140', 'a240:90',
-          'f320', 'r300:-50', 'f120', 'dog', 'f280', 'E'],
-      },
-      {
-        title: 'Windy Corner', order: 5, stack: 8, house: { num: '21', col: '#ffc8dd' }, switches: {}, signs: [],
-        tip: 'Wind whistling? Tilt the tray into the wind: the left end up! Tall stack: lower for the awning.',
-        theme: { skyTop: '#78c0e6', skyBot: '#e6f3fb', hillFar: '#b5d6c7', hillNear: '#97c2ad',
-          stone: '#57546e', stoneLight: '#64617b', stoneEdge: '#3c3a52', grass: '#d6d0c4', grassDark: '#a39c8e',
-          plank: '#c98b5a', plankDark: '#8a5833', rope: '#e4572e' },
-        course: ['f260', 'S:Wind! When it whistles, tilt into it: left end UP', 'wind1000', 'f360', 'h400:40', 'f300',
-          'f100', 'S:Big climb!', 'f80', 's6:11:28', 'u300:60', 'f200', 'a220:110', 'f380', 'dog', 'f300',
-          'bridge420:50', 'f140', 'r260:-70', 'f100', 's4:-12:28', 'f200', 'E'],
-      },
-    ],
-  },
+    theme: { scene: 'pizza1', skyTop: '#f6b36c', skyBot: '#ffe3b0', stone: '#b98a63', stoneLight: '#cfa27a', stoneEdge: '#7d5638', grass: '#e2d3b4', grassDark: '#b39c78', rope: '#e4572e' }, switches: {}, signs: [], map: ['12'] },
   // 5-3: sliding puzzles in ice caves with fast rides between them. The map is made in world5/ice-slide-map.js, the rules are in ice-slide.js.
   { name: 'Ice Slide', world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
     cam: { zoom: 1.1, min: 0.78, look: 0, pad: [190, 130], leash: false, y: 0.56 },
