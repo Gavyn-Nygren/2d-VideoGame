@@ -166,7 +166,7 @@ MODES.coin = {
 {
   const rows = Array.from({ length: 23 }, () => '.'.repeat(40)); rows[12] = '.'.repeat(15) + '1' + '.'.repeat(8) + '2' + '.'.repeat(15);
   Object.assign(LEVELS.find(l => l.name === 'Coin Pusher'), {
-    map: rows, big: true, ownStep: true, noFalls: true, noTiles: true, signs: [], switches: {}, recordName: 'Coin Pusher 2', outfit: 'casino', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.2, min: 0.8, look: 0, leash: false }, act: { label: 'charge' },
+    map: rows, big: true, ownStep: true, noFalls: true, noTiles: true, signs: [], switches: {}, recordName: 'Coin Pusher 2', outfit: 'moneybags', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.2, min: 0.8, look: 0, leash: false }, act: { label: 'charge' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', pad: 'stick: run, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span>' },
     tip: 'Shove the coins over your own edge! Pip\'s tank is on the left, Bo\'s on the right.',
     howTo: ['On the ground the button charges: a snow plough for coins, and it knocks the other one over.', 'In the air it stomps: coins fly up, most of them the way you hold.', 'First to fill the tank wins the round. Every round is another machine!'],

@@ -15,6 +15,10 @@ defineOutfit('builders', {
   pip: [['hardhat', { col: '#ffc53d' }], ['overalls', { col: '#8a5a32', pocket: true }]],
   bo: [['hardhat', { col: '#f4f6fa', lamp: true }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#8a5a32', pouch: '#8a5a32' }]],
 });
+defineOutfit('steeplejacks', { // Sky Tower: ropes and warm caps for the high storeys
+  pip: [['flatcap', { col: '#e8c98a' }], ['shirt', { col: '#fff', top: -8, stripes: '#3fbf6a' }], ['belt', { col: '#5a3418', pouch: '#8a5a32' }], ['lasso', {}]],
+  bo: [['beanie', { col: '#ffd23f', trim: '#fff', pom: false }], ['overalls', { col: '#dfe6f0', patch: '#ffd23f' }], ['neckerchief', { col: '#3fbf6a', dots: '#fff' }]],
+});
 defineOutfit('royals', { // Crown Keep: capes to fight over the crown in (no hats: the crown is the prize)
   pip: [['cape', { col: '#c8202a', lining: '#ffc53d' }], ['belt', { col: '#ffc53d', buckle: '#e8483a' }]],
   bo: [['cape', { col: '#6a3fc8', lining: '#ffc53d' }], ['belt', { col: '#ffc53d', buckle: '#5bd0ff' }]],
@@ -118,6 +122,10 @@ defineOutfit('cannoneers', { // Cannon Crew: goggles for the smoke, a cloth agai
   pip: [['goggles', { up: true, frame: '#c8902e', strap: '#5a3418', lens: '#bff0ea' }], ['neckerchief', { col: '#ffd23f', dots: '#8a2430' }]],
   bo: [['bandana', { col: '#ffd23f', dots: '#1f5f52' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
 });
+defineOutfit('crashdrivers', { // Bumper Cars: racing helmets and chequered shirts
+  pip: [['helmet', { col: '#ffd23f', stripe: '#e8483a', visor: '#2b2840' }], ['diamonds', { cols: ['own', '#fff'] }]],
+  bo: [['helmet', { col: '#7dffb0', stripe: '#fff', visor: '#2b2840' }], ['diamonds', { cols: ['own', '#fff'] }]],
+});
 defineOutfit('burglars', { // Laser Vault: cartoon cat burglars sneaking through the vault
   pip: [['beanie', { col: '#2b2840', trim: '#2b2840', pom: false }], ['domino', {}], ['shirt', { col: '#fff', top: -9, stripes: '#2b2840' }]],
   bo: [['flatcap', { col: '#2b2840' }], ['domino', {}], ['shirt', { col: '#fff', top: -9, stripes: '#2b2840' }], ['backpack', { col: '#5a3418' }]],
@@ -127,6 +135,15 @@ defineOutfit('burglars', { // Laser Vault: cartoon cat burglars sneaking through
 defineOutfit('casino', {
   pip: [['visor', { col: '#3fbf6a', band: '#3fbf6a', glass: true }], ['vest', { col: '#c8202a', buttons: '#ffd23f' }], ['bowtie', { col: '#2b2840' }]],
   bo: [['tophat', { col: '#2b2840', band: '#ffd23f', tall: 10 }], ['bowtie', { col: '#3fbf6a', dots: '#fff' }], ['vest', { col: '#2b2840', buttons: '#ffd23f' }]],
+});
+
+defineOutfit('luckycharms', { // Slot Machine Run: a lucky green hat and a die
+  pip: [['tophat', { col: '#2f9f56', band: '#ffd23f', tall: 9, flower: true, lift: 9 }], ['vest', { col: '#2f9f56', buttons: '#ffd23f' }], ['bowtie', { col: '#ffd23f' }]],
+  bo: [['dicehat', {}], ['shirt', { col: '#fff', top: -7, side: 'own', vstripe: '#2b2840' }], ['bowtie', { col: '#ffd23f' }]],
+});
+defineOutfit('moneybags', { // Coin Pusher: a stack of coins against a piggy bank
+  pip: [['coinhat', {}], ['sash', { col: '#ffd23f' }], ['belt', { col: '#8a5a32', buckle: '#ffd23f', pouch: '#c8862a' }]],
+  bo: [['piggyhat', {}], ['neckerchief', { col: '#ff9fb8', dots: '#fff' }], ['belt', { col: '#ffd23f', buckle: '#ff9fb8' }]],
 });
 
 /* ---------- World 9 Great Escapes ---------- */
@@ -167,6 +184,11 @@ defineOutfit('runners', { // Hurdle Dash, Javelin Throw
   bo: [['headband', { col: '#fff', stripe: 'own' }], ['shirt', { col: '#fff', top: -8, number: 2, numCol: '#2b2840', side: 'own' }]],
 });
 
+defineOutfit('javelinriders', { // Javelin Throw: goggles and scarves, for they fly on it
+  pip: [['goggles', { up: true, frame: '#2b2840', lens: '#ffd88a' }], ['shirt', { col: '#fff', top: -8, vstripe: 'own', side: 'own' }], ['scarf', { col: '#ffd23f', stripe: '#fff' }]],
+  bo: [['goggles', { up: true, frame: '#2b2840', lens: '#9ff0ff' }], ['shirt', { col: '#fff', top: -8, vstripe: 'own', side: 'own' }], ['scarf', { col: '#7dffb0', stripe: '#fff' }]],
+});
+
 /* ---------- World 12 Winter Games ---------- */
 defineOutfit('curlers', { // Curling
   pip: [['beanie', { col: '#c8202a', trim: '#fff', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#c8202a', top: -8, stripes: '#fff' }]],
@@ -175,6 +197,10 @@ defineOutfit('curlers', { // Curling
 defineOutfit('sledders', { // Bobsled, Ski Jump
   pip: [['helmet', { col: '#c8202a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }]],
   bo: [['helmet', { col: '#2b3a8a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.6)' }]],
+});
+defineOutfit('skijumpers', { // Ski Jump: Pip on skis, Bo at the fan
+  pip: [['beanie', { col: '#c8202a', trim: '#fff', pom: true }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }], ['shirt', { col: '#fff', top: -7, stripes: '#c8202a' }]],
+  bo: [['earmuffs', { col: '#ffd23f', band: '#fff' }], ['goggles', { up: true, ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.8)' }], ['scarf', { col: '#7dffb0', stripe: '#fff' }]],
 });
 defineOutfit('hockey', { // Ice Hockey
   pip: [['helmet', { col: '#fff', stripe: 'own' }], ['cage', {}], ['shirt', { col: 'own', top: -9, number: 9, numCol: '#fff' }]],
@@ -197,12 +223,25 @@ defineOutfit('dinos', {
   bo: [['dinohood', { col: '#5cc27f' }], ['tail', { col: '#5cc27f', spikes: '#ffc53d' }]],
 });
 
+defineOutfit('pterocrew', { // Pterodactyl Express: an eggshell helmet, and a hood like Petra's
+  pip: [['eggshell', {}], ['neckerchief', { col: '#4fc0b0' }], ['belt', { col: '#8a5a32', pouch: '#c8a060' }]],
+  bo: [['pterohood', {}], ['wings', { col: '#8fe0d8' }]],
+});
+defineOutfit('tarpullers', { // Tar Pit Pull: a hat like Little Horn's, and rain gear against the tar
+  pip: [['tricera', {}], ['belt', { col: '#5a3418', pouch: '#8a5a32' }], ['lasso', { col: '#8fc060' }]],
+  bo: [['rainhat', { col: '#ffd23f' }], ['apron', { col: '#ffd23f', trim: '#c8902a', stain: '#2b2230' }]],
+});
+
 /* ---------- World 15 Orbit Outpost: space suits ---------- */
 defineOutfit('space', {
   pip: [['spacesuit', { stripe: 'own' }], ['spacehelmet', { ring: '#e8eef8', light: '#ff5a5a' }], ['tank', { col: '#e8eef8', jet: true, flame: false }]],
   bo: [['spacesuit', { stripe: 'own' }], ['spacehelmet', { ring: '#e8eef8', light: '#5bd0ff' }], ['tank', { col: '#e8eef8', jet: true, flame: false }]],
 });
 
+defineOutfit('stationcrew', { // Gravity Flip Station: indoors, so a cap and a headset with the suits
+  pip: [['cap', { col: '#fff', peak: '#ffc53d', trim: '#ffc53d' }], ['spacesuit', { stripe: 'own' }]],
+  bo: [['headset', { col: '#e8eef8', cup: '#7dffb0', mic: '#ffd23f' }], ['spacesuit', { stripe: 'own' }]],
+});
 defineOutfit('space-nohat', { from: 'space', noHats: true }); // Moon Buggy Crew draws its own bubble helmets
 
 /* ---------- World 16 Sugar Rush Factory ---------- */
@@ -237,6 +276,15 @@ defineOutfit('canoe', { // River Rapids Canoe
   bo: [['feather', { cols: ['#b28dff', '#ffd23f', '#3fbf6a'] }], ['lifevest', { col: '#ffd23f' }]],
 });
 
+defineOutfit('waterclimbers', { // Waterfall Climb: a helmet and a rain hat for all that water
+  pip: [['helmet', { col: '#3fbf6a', stripe: '#fff', vents: true }], ['ropecoil', { ring: '#ffd23f' }], ['belt', { col: '#5a3418', pouch: '#8a5a32' }]],
+  bo: [['rainhat', { col: '#ffd23f' }], ['backpack', { col: '#6a8a3a', roll: '#ffd23f' }], ['lifevest', { col: '#ffd23f' }]],
+});
+defineOutfit('treetoppers', { // Vine Swing: furs and leaves, wild swingers both
+  pip: [['flowers', { laurel: true }], ['cavefur', { col: '#ffc23a', spots: '#7a3a12' }]],
+  bo: [['feather', { cols: ['#fff', '#7dd89f', '#fff'], band: '#3fbf6a' }], ['cavefur', { col: '#eef3fb', spots: '#5a6a86' }]],
+});
+
 /* ---------- World 18 Pirate Cove ---------- */
 defineOutfit('pirates', {
   pip: [['tricorn', { col: '#2b2840', trim: '#ffc53d', feather: '#e8483a' }], ['sash', { col: '#c8202a', knot: true }], ['belt', { col: '#5a3418' }]],
@@ -244,12 +292,14 @@ defineOutfit('pirates', {
 });
 defineOutfit('pirates-nohat', { from: 'pirates', noHats: true }); // Runaway Ship draws captain and deckhand hats itself
 // Grapple & Zip: riggers, a coil of rope over the shoulder for the hook
-defineOutfitPart('ropecoil', { layer: 'body', draw(c, o) {
-  const g = c.g; g.lineCap = 'round'; for (const [w, q] of [[6, '#5a3230'], [4, '#dcb074']]) { g.lineWidth = w; g.strokeStyle = q; g.beginPath(); g.moveTo(-9.6, -8.8); g.quadraticCurveTo(-1, -7.4, 8.4, -1.6); g.stroke(); } g.lineWidth = 1; g.strokeStyle = '#8a5a35'; g.beginPath(); for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, x = -9.4 + u * 17.8, y = -8.8 + u * u * 5 + u * 2.2; g.moveTo(x - 0.9, y + 1.9); g.lineTo(x + 0.9, y - 1.9); } g.stroke(); g.lineWidth = 2; g.strokeStyle = '#2b2840'; g.beginPath(); g.arc(7.4, -1.8, 2.1, 0, 6.3); g.stroke(); g.lineWidth = 1; g.strokeStyle = o.ring || '#c4cce0'; g.stroke();
-} });
 defineOutfit('riggers', {
   pip: [['headband', { col: '#3fbf6a', tails: true, stripe: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#3fbf6a' }], ['ropecoil', { ring: '#ffd23f' }]],
   bo: [['bandana', { col: '#ffd23f', dots: '#fff' }], ['shirt', { col: '#fff', top: -8, stripes: '#2f5fc4' }], ['ropecoil', {}]],
+});
+
+defineOutfit('beachpirates', { // Tide Pool Dig: pirates with their sleeves rolled up
+  pip: [['sunhat', { col: '#f2d07a', band: '#2b2840' }], ['eyepatch', {}], ['vest', { col: '#1f9f8f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
+  bo: [['beanie', { col: '#3fd0b0', trim: '#fff', pom: false }], ['shirt', { col: '#fff', top: -8, stripes: '#1f9f8f' }], ['belt', { col: '#5a3418', pouch: '#8a5a32' }]],
 });
 
 /* ---------- World 19 Tumbleweed Gulch ---------- */
@@ -461,23 +511,23 @@ defineOutfit('vikings', {
 
 /* ---------- which level wears what ---------- */
 Object.assign(OUTFIT_BY_LEVEL, {
-  'Brick by Brick': 'builders', 'Sky Tower': 'builders', 'Crown Keep': 'royals',
+  'Brick by Brick': 'builders', 'Sky Tower': 'steeplejacks', 'Crown Keep': 'royals',
   'Tee for Two': 'golf', 'Bounce House': 'airfair', 'Windmill Way': 'millers', 'Portal Park': 'doormen',
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
   'Cannon Crew': 'cannoneers', 'Seesaw Climb': 'knights', 'Laser Vault': 'burglars',
-  'Roulette Wheel': 'casino', 'Slot Machine Run': 'casino', 'Coin Pusher': 'casino',
+  'Roulette Wheel': 'casino', 'Slot Machine Run': 'luckycharms', 'Coin Pusher': 'moneybags',
   'Pompeii Escape': 'romans', 'San Francisco 1906 Quake': 'frisco', 'Ice Age Glacier': 'iceage', 'Krakatoa Ash Run': 'explorers1883',
   'The Grand Collector': 'vaultheroes',
-  'Synchro Diving': 'divers', 'Tandem Velodrome': 'cyclists', 'Hurdle Dash': 'runners', 'Javelin Throw': 'runners',
-  'Curling': 'curlers', 'Bobsled': 'sledders', 'Ski Jump': 'sledders', 'Ice Hockey': 'hockey',
+  'Synchro Diving': 'divers', 'Tandem Velodrome': 'cyclists', 'Hurdle Dash': 'runners', 'Javelin Throw': 'javelinriders',
+  'Curling': 'curlers', 'Bobsled': 'sledders', 'Ski Jump': 'skijumpers', 'Ice Hockey': 'hockey',
   'Pumpkin Patch Roll': 'halloween', 'Haunted Mansion': 'ghosthunters',
-  'Egg Rescue': 'dinos', 'Pterodactyl Express': 'dinos', 'Tar Pit Pull': 'dinos',
-  'Tethered Spacewalk': 'space', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
+  'Egg Rescue': 'dinos', 'Pterodactyl Express': 'pterocrew', 'Tar Pit Pull': 'tarpullers',
+  'Tethered Spacewalk': 'space', 'Gravity Flip Station': 'stationcrew', 'Moon Buggy Crew': 'space-nohat',
   'Conveyor Belt Chaos': 'sweetworks', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
-  'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
-  'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
+  'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'waterclimbers', 'Vine Swing': 'treetoppers',
+  'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'beachpirates', 'Plank Duel': 'pirates',
   'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'goldminers',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'kitefliers', 'Cloud Bridge Builder': 'cloudbuilders',
@@ -492,7 +542,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'The Time Thief': 'iceage', // (its first era; in the level each era sets its own, TTH_OUTFITS)
   'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'antscouts', 'Bird Attack Dash': 'flowerheads', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
-  'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'none', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
+  'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'crashdrivers', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
   'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Quick-Draw Showdown': 'none',
   'Paper Plane Race': 'none', 'Dolphin Race': 'none',
 });

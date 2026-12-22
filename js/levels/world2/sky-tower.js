@@ -25,7 +25,7 @@ const SK_LAND = Land.make(64, 90, m => { m.fill(0, 84, 64, 6, '%'); m.put(29, 80
   const LV = LEVELS.find(l => l.name === 'Sky Tower');
   for (const k of ['map', 'signs', 'medals', 'switches', 'build']) delete LV[k];
   Object.assign(LV, SK_LAND, {
-    mode: 'skytower', big: true, respawn: 'safe', recordName: 'Sky Tower 2', outfit: 'builders', passPartners: true, ownArt: '%',
+    mode: 'skytower', big: true, respawn: 'safe', recordName: 'Sky Tower 2', outfit: 'steeplejacks', passPartners: true, ownArt: '%',
     cam: { zoom: 1.1, min: 0.5, look: 0, pad: [200, 200], y: 0.5, leash: false },
     theme: { terrain: { base: 'castle', col: '#8f93a8', col2: '#6f7389', top: 'none' }, look: { day: 1, dayCol: '#fff6e4', sunCol: '#fff0b4', sun: [780, 120], rays: 0.28, mist: 0.03, bloom: 0.3 } },
     music: 'blocks', tip: 'Jump up and grab the cord in your colour. Both on? Down comes the next floor!',

@@ -801,7 +801,7 @@ The code is split into `css/` and `js/` files (the README has the same table). `
 | `css/style.css` | All styles |
 | `js/core.js` | Constants (`T`, `DT`, `PHYS`), colours `C`, themes and `applyTheme`, helpers |
 | `js/outfits.js` | Outfits: `defineOutfit`, `defineOutfitPart`, the parts library (hats, clothes, capes, goggles...), `setOutfit`, `outfitNow`, `drawOutfit` / `outfitLayer` (drawPlayer and the previews' `v.hero` call it) |
-| `js/outfits-costumes.js` | More costume parts (winged cap, jester, robot box, double crown, fedora, festival coat, kite tail...) for the levels of Worlds 21-31 |
+| `js/outfits-costumes.js` | More costume parts (winged cap, jester, robot box, double crown, fedora, festival coat, kite tail...) for the levels of Worlds 2-31 |
 | `js/outfits-worlds.js` | The outfits of Worlds 1-31 and which level wears which (`OUTFIT_BY_LEVEL`, `OUTFIT_BY_WORLD`, `TTH_OUTFITS`) |
 | `js/levels/level-list.js` | `LEVELS` (with a `/* ===== World N (` marker per world from 4 on) and `WORLDS` (`name`, `blurb`, `theme`) |
 | `js/saving.js` | `store`, `levelRecord` |

@@ -1,4 +1,4 @@
-/* Pip & Bo - Outfits, more costume parts: hats and clothes for the levels of Worlds 21 to 31 that used to share one look
+/* Pip & Bo - Outfits, more costume parts: hats and clothes for the levels of Worlds 2 to 31 that used to share one look
    (the system, the frame each part draws in and the first parts are in js/outfits.js; who wears what is in
    js/outfits-worlds.js). See them all with `node tools/outfits/sheet.js`. */
 'use strict';
@@ -98,6 +98,53 @@ defineOutfitPart('bellflower', { layer: 'head', lift: 8, draw(c, o, k) {
   g.beginPath(); g.moveTo(-7, -33.4); g.quadraticCurveTo(0, -39.4, 7, -33.4); g.quadraticCurveTo(3.4, -34.4, 0, -32.6); g.quadraticCurveTo(-3.4, -34.4, -7, -33.4); g.closePath(); ofFillStroke(g, '#6fbf4a', ink, 1.1);
 } });
 
+defineOutfitPart('dicehat', { layer: 'head', lift: 9, draw(c, o, k) {
+  // a big die for a hat: the front shows a five, the top and the side catch the light
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#fff', c), pip = k(o.dots || '#2b2840', c), f = c.face >= 0 ? 1 : -1;
+  g.save(); g.scale(f, 1); g.rotate(-0.06);
+  ofPoly(g, [-9, -34.6, -5, -38, 11.6, -38, 8, -34.6]); ofFillStroke(g, '#fff', ink, 1.2); ofPoly(g, [8, -34.6, 11.6, -38, 11.6, -25.4, 8, -22.4]); ofFillStroke(g, '#c9cfe0', ink, 1.2);
+  ofRR(g, -9.6, -35, 18, 12.8, 2.2); ofFillStroke(g, col, ink, 1.4); g.fillStyle = pip; for (const [x, y] of [[-5.8, -32], [4.6, -32], [-0.6, -28.6], [-5.8, -25.2], [4.6, -25.2]]) { ofCircle(g, x, y, 1.45); g.fill(); }
+  g.beginPath(); g.ellipse(2.6, -36.4, 1.7, 0.8, 0, 0, Math.PI * 2); g.fill(); g.restore();
+} });
+defineOutfitPart('coinhat', { layer: 'head', lift: 11, draw(c, o, k) {
+  // a leaning stack of gold coins that wobbles, a star on the top one
+  const g = c.g, ink = o.ink || OF_INK, w = Math.sin(c.t * 5) * 0.7, n = o.n || 4;
+  for (let i = 0; i < n; i++) { const y = -25 - i * 3.1, x = Math.sin(i * 1.9) * 1.3 + w * i * 0.3; g.beginPath(); g.ellipse(x, y + 1.4, 10 - i * 0.5, 2.9, 0, 0, Math.PI); g.lineTo(x - 10 + i * 0.5, y - 1); g.ellipse(x, y - 1, 10 - i * 0.5, 2.9, 0, Math.PI, 0); g.closePath(); ofFillStroke(g, i & 1 ? '#ffb42e' : '#ffc93f', ink, 1.1); g.strokeStyle = 'rgba(140,80,10,0.55)'; g.lineWidth = 0.7; for (let j = -3; j <= 3; j++) { g.beginPath(); g.moveTo(x + j * 2.7, y + 1.4 + (9 - j * j) * 0.12); g.lineTo(x + j * 2.7, y + 3.2 + (9 - j * j) * 0.1); g.stroke(); } if (i === n - 1) { g.beginPath(); g.ellipse(x, y - 1, 9 - i * 0.5, 2.6, 0, 0, Math.PI * 2); ofFillStroke(g, '#ffe07a', ink, 0.9); g.save(); g.translate(x, y - 1); g.scale(1, 0.4); g.fillStyle = '#d8902a'; ofStar(g, 0, 0, 4.6); g.fill(); g.restore(); } }
+} });
+defineOutfitPart('piggyhat', { layer: 'head', lift: 6, draw(c, o, k) {
+  // half a piggy bank: pink with two ears, a slot on top and a coin that pops in and out
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#ff9fb8', c), f = c.face >= 0 ? 1 : -1, up = Math.max(0, Math.sin(c.t * 2.4 + c.id)) * 4.4;
+  g.save(); g.scale(f, 1); g.beginPath(); g.ellipse(0, -34.6 - up, 3.6, 3.6, 0, 0, Math.PI * 2); ofFillStroke(g, '#ffd23f', ink, 1); g.fillStyle = '#d8902a'; g.fillRect(-0.6, -36.4 - up, 1.2, 3.6);
+  g.beginPath(); g.moveTo(-12, -22.4); g.bezierCurveTo(-13, -36, 13, -36, 12, -22.4); g.quadraticCurveTo(0, -25.4, -12, -22.4); g.closePath(); ofFillStroke(g, col, ink, 1.3);
+  for (const s of [-1, 1]) { ofPoly(g, [s * 5.4, -31, s * 11.6, -36.4, s * 11.8, -27]); ofFillStroke(g, col, ink, 1.2); ofPoly(g, [s * 7.6, -30.6, s * 10.8, -33.6, s * 10.9, -28.4]); g.fillStyle = '#e86a8e'; g.fill(); }
+  g.fillStyle = ink; ofRR(g, -4, -32.6, 8, 1.6, 0.8); g.fill(); g.beginPath(); g.ellipse(1, -26.6, 4, 2.6, 0, 0, Math.PI * 2); ofFillStroke(g, '#ffc2d2', ink, 0.9); g.fillStyle = ink; for (const x of [-0.6, 2.6]) { ofCircle(g, x, -26.6, 0.6); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(-6.6, -29, 2, 1, -0.6, 0, Math.PI * 2); g.fill(); g.restore();
+} });
+defineOutfitPart('eggshell', { layer: 'head', lift: 5, draw(c, o, k) {
+  // half an eggshell from a dinosaur's nest: a zigzag edge and coloured spots
+  const g = c.g, ink = o.ink || OF_INK;
+  const shell = () => { g.beginPath(); g.moveTo(-12, -25); g.bezierCurveTo(-11, -38, 11, -38, 12, -25); for (let i = 0; i < 6; i++) { const x = 12 - (i + 0.5) * 4; g.lineTo(x, i & 1 ? -24.6 : -20.8); } g.closePath(); };
+  shell();
+  g.save(); g.fillStyle = k(o.col || '#fff4dc', c); g.fill(); g.clip(); g.fillStyle = k(o.spots || '#4fc0b0', c); for (const [x, y, r] of [[-6.6, -29, 2.4], [1, -32.4, 2], [7.4, -28.4, 2.6], [-1.4, -26.4, 1.6], [-9.6, -24.4, 1.4], [4, -25, 1.1]]) { ofCircle(g, x, y, r); g.fill(); } g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(-5, -32, 3, 1.1, -0.5, 0, Math.PI * 2); g.fill(); g.restore();
+  shell(); g.strokeStyle = ink; g.lineWidth = 1.3; g.stroke();
+} });
+defineOutfitPart('pterohood', { layer: 'head', lift: 5, earsOver: true, draw(c, o, k) {
+  // a flying dinosaur's hood: a long crest behind, a beak for a peak and two painted eyes
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#5cc8c0', c), f = c.face >= 0 ? 1 : -1, w = Math.sin(c.t * 4) * 0.6;
+  g.save(); g.scale(f, 1); g.beginPath(); g.moveTo(-3, -31); g.quadraticCurveTo(-13, -37, -21, -36 + w); g.quadraticCurveTo(-15, -30, -8, -25.4); g.closePath(); ofFillStroke(g, k(o.crest || '#ff9a4a', c), ink, 1.2);
+  g.beginPath(); g.moveTo(-12, -15); g.lineTo(-12, -24); g.bezierCurveTo(-11.6, -33.4, 9, -34, 11, -26.6); g.quadraticCurveTo(17, -25.6, 21, -21.6); g.quadraticCurveTo(13, -21.2, 8.8, -22.4); g.quadraticCurveTo(0, -25, -8.8, -21.6); g.lineTo(-9, -15); g.closePath(); ofFillStroke(g, col, ink, 1.3);
+  g.strokeStyle = 'rgba(28,26,54,0.5)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(10, -24.4); g.quadraticCurveTo(15, -24, 19, -22); g.stroke(); ofCircle(g, 4.6, -28, 1.9); ofFillStroke(g, '#fff', ink, 0.8); g.fillStyle = ink; ofCircle(g, 5.2, -28, 0.9); g.fill(); g.restore();
+} });
+defineOutfitPart('tricera', { layer: 'head', lift: 5, draw(c, o, k) {
+  // a triceratops hat: a frill with knobs all round, two long horns and a short one
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#7cc46a', c), rim = k(o.rim || '#ffd23f', c);
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (1.08 + i * 0.14); ofPoly(g, [Math.cos(a - 0.12) * 13.4, -23 + Math.sin(a - 0.12) * 12, Math.cos(a) * 17.6, -23 + Math.sin(a) * 15.6, Math.cos(a + 0.12) * 13.4, -23 + Math.sin(a + 0.12) * 12]); ofFillStroke(g, rim, ink, 0.9); }
+  g.beginPath(); g.moveTo(-14.4, -21.6); g.bezierCurveTo(-15, -39.4, 15, -39.4, 14.4, -21.6); g.quadraticCurveTo(0, -26, -14.4, -21.6); g.closePath(); ofFillStroke(g, col, ink, 1.3);
+  g.fillStyle = 'rgba(28,26,54,0.16)'; for (const x of [-7.4, 7.4]) { g.beginPath(); g.ellipse(x, -29.4, 2.8, 3.6, x * 0.05, 0, Math.PI * 2); g.fill(); }
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3.6, -25); g.quadraticCurveTo(s * 7, -31, s * 11.6, -31.6); g.quadraticCurveTo(s * 9.6, -27.4, s * 7.6, -24.2); g.closePath(); ofFillStroke(g, '#fff4dc', ink, 1.1); }
+  ofPoly(g, [-2, -24.4, 0, -29.6, 2, -24.4]); ofFillStroke(g, '#fff4dc', ink, 1);
+} });
+
 /* ---------- clothes ---------- */
 defineOutfitPart('diamonds', { draw(c, o, k) {
   // a harlequin's suit: rows of diamonds in two colours
@@ -147,6 +194,10 @@ defineOutfitPart('botpanel', { draw(c, o, k) {
   g.fillStyle = '#2b3040'; ofRR(g, -5.6, -2.6, 9, 1.5, 0.7); g.fill(); g.restore(); ofHem(c, -8);
 } });
 
+// a coil of rope over the shoulder, a hook ring at its end (`ring`)
+defineOutfitPart('ropecoil', { layer: 'body', draw(c, o) {
+  const g = c.g; g.lineCap = 'round'; for (const [w, q] of [[6, '#5a3230'], [4, '#dcb074']]) { g.lineWidth = w; g.strokeStyle = q; g.beginPath(); g.moveTo(-9.6, -8.8); g.quadraticCurveTo(-1, -7.4, 8.4, -1.6); g.stroke(); } g.lineWidth = 1; g.strokeStyle = '#8a5a35'; g.beginPath(); for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7, x = -9.4 + u * 17.8, y = -8.8 + u * u * 5 + u * 2.2; g.moveTo(x - 0.9, y + 1.9); g.lineTo(x + 0.9, y - 1.9); } g.stroke(); g.lineWidth = 2; g.strokeStyle = '#2b2840'; g.beginPath(); g.arc(7.4, -1.8, 2.1, 0, 6.3); g.stroke(); g.lineWidth = 1; g.strokeStyle = o.ring || '#c4cce0'; g.stroke();
+} });
 defineOutfitPart('lasso', { draw(c, o, k) {
   // a coiled rope hanging at the hip, its loop swinging a little
   const g = c.g, col = k(o.col || '#e8c078', c), f = c.face >= 0 ? 1 : -1, w = Math.sin(c.t * 5) * 0.06;

@@ -689,7 +689,7 @@ MODES.bumper = {
 (() => {
   const rows = []; for (let y = 0; y < 28; y++) rows.push('.'.repeat(48)); rows[13] = '.'.repeat(14) + '1' + '.'.repeat(18) + '2' + '.'.repeat(14);
   Object.assign(LEVELS.find(l => l.name === 'Bumper Cars'), {
-    map: rows, big: true, signs: [], recordName: 'Bumper Cars 2', outfit: 'knights', match: { bestOf: 5, roundTime: 55 }, cam: { zoom: 1.45, min: 0.67, look: 0, leash: false },
+    map: rows, big: true, signs: [], recordName: 'Bumper Cars 2', outfit: 'crashdrivers', match: { bestOf: 5, roundTime: 55 }, cam: { zoom: 1.45, min: 0.67, look: 0, leash: false },
     tip: 'Drive into the other car and bump it into the water! Hit with your nose.', howTo: ['Boost to ram. Wait a moment and the boost turns SUPER.', 'Grab the prizes that float down.'],
   });
 })();

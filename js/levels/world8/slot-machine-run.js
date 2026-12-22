@@ -41,7 +41,7 @@ const SLOT_LAND = Land.make(522, 40, m => {
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Slot Machine Run'), SLOT_LAND, {
-    mode: 'slots', big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'casino',
+    mode: 'slots', big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'luckycharms',
     cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.55 }, act: { label: 'brake' }, scenes: ['slothall', 'slotalley', 'slotworks', 'slotchute', 'slothall'],
     theme: { scene: 'slothall', stoneLook: '', terrain: { base: 'metal', body: 'slotbox', col: '#6a3a34', col2: '#54292b', deep: '#1c0c16', stone: '#c98a5a', top: 'slab', grass: '#f0c268', grass2: '#a86f2c' }, look: { rays: 0.2, bloom: 0.42, lightTint: '#ffeed8' } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
