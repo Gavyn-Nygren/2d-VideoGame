@@ -73,7 +73,7 @@ Object.assign(Sfx.extra, {
 // what the hall sings: a drinking song; the second voice is the Vikings themselves, as loud as there are happy ones
 Object.assign(MUSIC_INST, { mhchoir: { w: 'sawtooth', w2: 'sawtooth', det: 17, mix: 1, lp: 1050, q: 1.6, a: 0.05, d: 0.1, s: 0.9, r: 0.12, vol: 0, vib: [5, 16] }, mhbass: { w: 'sawtooth', w2: 'square', det: 9, mix: 0.6, lp: 420, q: 2, a: 0.04, d: 0.1, s: 0.9, r: 0.12, vol: 0 } });
 SONGS.feast = {
-  bpm: 138, vol: 0.5, beats: 4, root: 62, scale: 'mixo', swing: 0.12, form: ['A', 'A', 'B', 'C', 'A', 'B', 'C', 'C'],
+  bpm: 138, vol: 0.45, beats: 4, root: 62, scale: 'mixo', swing: 0.12, form: ['A', 'A', 'B', 'C', 'A', 'B', 'C', 'C'],
   inst: { lead: 'fiddle', lead2: 'mhchoir', bass: 'tuba', arp: 'mhbass', comp: 'accordion' }, oct: { lead: 1, arp: -2 },
   bass: '0 . 2 . 0 . 2 .', arp: '0 - - - 2 - - -', comp: '. x . x . x . x', drums: { k: 'X...x...', t: '..x...xx', j: '.x.x.x.x' },
   sec: {
