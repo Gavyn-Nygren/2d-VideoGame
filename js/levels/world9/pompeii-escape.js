@@ -81,10 +81,11 @@ MODES.pompeii = {
   crane(st, k, dt) {
     const q = k.q, m = k.m, ps = G.players, near = (p, x, y) => p.alive && p.input.act && Math.abs(p.x + p.w / 2 - x) < 38 && Math.abs(p.y + p.h - y) < 14; 
     k.by = ps.findIndex(p => !m.on[p.id] && (near(p, q.lo, q.y0) || near(p, q.hi, q.y1))); 
-    const wind = k.by >= 0, rider = m.on[0] || m.on[1], top = m.y <= q.y1 + 0.5;
+    const wind = k.by >= 0, rider = m.on[0] || m.on[1], top = m.y <= q.y1 + 1.5;
     const want = wind && rider ? -q.v : rider ? (top ? 0 : 46) : 260;
     k.v = approach(k.v, want, 900 * dt); 
-    const y = clamp(m.y + k.v * dt, q.y1, q.y0); if (y === q.y1 || y === q.y0) k.v = 0;
+    const y = top && rider ? q.y1 : clamp(m.y + k.v * dt, q.y1, q.y0); // (flush with the roof: a hair lower and nobody can walk off)
+    if (y === q.y1 || y === q.y0) k.v = 0;
     if (Math.abs(y - m.y) > 0.2 && wind) { k.wind += dt * 9; if (Math.floor(k.wind) !== k.tick) { k.tick = Math.floor(k.wind); Sfx.play('pmpWind'); } }
     k.a = (y - q.y0) / 14; Movers.to(m, m.x, y);
   },
