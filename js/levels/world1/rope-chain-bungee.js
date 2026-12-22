@@ -125,7 +125,11 @@ MODES.bigclimb = {
   // the last place where both stood safely: that is where you come back
   mark(st, dt) {
     const ok = p => p.alive && p.grounded && !st.hops[p.id] && (p.tileGround || (p.onMover && p.onMover.kind === 'post')), [a, b] = G.players;
-    if (ok(a) && ok(b) && !st.fling && Math.abs(this.feet(a) - this.feet(b)) < 100 && Math.abs(a.x - b.x) < 250) { st.cpT += dt; if (st.cpT > 0.12) st.cp = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }]; } else st.cpT = 0;
+    if (ok(a) && ok(b) && !st.fling && Math.abs(this.feet(a) - this.feet(b)) < 100 && Math.abs(a.x - b.x) < 250) { st.cpT += dt; if (st.cpT > 0.12) {
+      // with a gap between them the bungee would pull both in as soon as they are back: then both come back where the one behind stood
+      const [l, r] = a.x < b.x ? [a, b] : [b, a]; let gap = false; if (G.level.def.cord === 'bungee') for (let x = l.x + 11; x < r.x + 11; x += T / 2) { const c = Math.floor(x / T), y0 = Math.floor((Math.min(this.feet(a), this.feet(b)) - 8) / T); let ok = false; for (let y = y0; y < y0 + 5; y++) if (tile(c, y) && !'. '.includes(tile(c, y))) ok = true; if (!ok) gap = true; }
+      st.cp = gap ? [a, b].map(p => ({ x: l.x - (p === l ? 0 : 12), y: l.y })) : [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+    } } else st.cpT = 0;
   },
   onKill() {
     const st = G.mst; if (st.cp) st.cp.forEach((s, i) => { G.safe[i] = Object.assign({}, s); }); st.fling = null; st.hops = [null, null]; G.held = null; G.stretch = 0;

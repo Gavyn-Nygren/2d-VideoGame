@@ -125,7 +125,7 @@ linksCourse('Bounce House', {
   onFire(b, q, a) { Sfx.play('bhCannon'); const st = lkS(); st.fireT = st.t; st.fired = q.i; Cam.punch(0.09); fxShake(0.12); rumble(0, 0.7, 0.8, 200); rumble(1, 0.5, 0.5, 140); FX.flash(b.x, b.y, 90, '#fff0c0', 0.12); for (let i = 0; i < 18; i++) { const u = a + _fxR(-0.5, 0.5), v = _fxR(80, 420); fxAdd({ kind: 'soft', x: b.x, y: b.y, vx: Math.cos(u) * v, vy: Math.sin(u) * v, life: _fxR(0.3, 0.8), col: i % 3 ? 'rgba(255,255,255,0.85)' : 'rgba(255,214,120,0.9)', size: 7, grow: 26, grav: -40, drag: 3.4 }); } for (let k = 0; k < 14; k++) confetti(b.x, b.y); FX.word('BOOM!', q.x, q.y - 80, '#ffffff', 30); },
   cam(st, x, y, z) {
     const b = st.b; if (b.gun) { const q = BH_GUNS[b.gun - 1]; return [q.x + 250, q.y + 10, 0.82, 3]; } if (st.hole === 3 && b.y < 1100) return [x + 60, y, Math.min(z, 0.86), 5];
-    if (st.hole === 4 && b.x > BHP.x0 && b.x < BHP.x1 + 20) return [BHP.cx, 806, 0.595, 3]; if (st.hole === 5 && b.x > 11600) return [x * 0.6 + 12330 * 0.4, y, Math.min(z, 0.8), 4]; if (st.hole === 2 && b.x < 5900 && b.x > 4300) return [x + 40, y, Math.min(z, 0.88), 6];
+    if (st.hole === 4 && b.x > BHP.x0 && b.x < BHP.x1 + 20) return [BHP.cx, 772, 0.56, 3]; if (st.hole === 5 && b.x > 11600) return [x * 0.6 + 12330 * 0.4, y, Math.min(z, 0.8), 4]; if (st.hole === 2 && b.x < 5900 && b.x > 4300) return [x + 40, y, Math.min(z, 0.88), 6];
   },
   setup(st) { if (typeof bhScenery !== 'undefined') bhScenery(st.C); },
   live(st, dt) { if (typeof bhLive !== 'undefined') bhLive(st, dt); },

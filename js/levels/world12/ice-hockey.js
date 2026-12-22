@@ -60,7 +60,7 @@ const hkY = (y, x) => hkDown + HOCKEY_RINK.cy + (y - HOCKEY_RINK.cy) * HK_SQ + (
 const hkLean = () => (G.mst.tilt || 0) * 0.085; // the picture's slope when the whale lifts one end
 const hockeyP = () => G.mst.P || HOCKEY;
 const hockeyAng = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const hockeyPop = (st, x, y, str, col, size) => { if (!st.live) return; FX.word(str, clamp(x, 90, W - 90), hkY(y, x) - 34, col, size || 19); };
+const hockeyPop = (st, x, y, str, col, size) => { if (!st.live || str === 'BOING!' && st.t - (st.popT || -9) < 0.8) return; st.popT = st.t; FX.word(str, clamp(x, 90, W - 90), hkY(y, x) - 34, col, size || 19); };
 const hockeyFx = (o, z = 0) => [o.x, hkY(o.y, o.x) - z];
 
 /* ---------- input ---------- */
@@ -336,7 +336,7 @@ function hockeyBump(st) {
     s.sq = 1;
   }
   const big = closing > 300; Sfx.play(big ? 'hockeyBigBump' : 'hockeyBump'); rumble(0, 0.3, 0.4, 110); rumble(1, 0.3, 0.4, 110);
-  FX.hit(x, y, { k: big ? 0.95 : 0.55, col: '#dff4ff' }); FX.shards(x, y + 18, big ? 16 : 8, ['#ffffff', '#bfe4ff'], 230); hockeyPop(st, (A.x + B.x) / 2, (A.y + B.y) / 2 - 30, dropped ? 'BUMP!' : 'BOING!', dropped ? C.gold : '#ffffff', 22);
+  FX.hit(x, y, { k: big ? 0.95 : 0.55, col: '#dff4ff' }); FX.shards(x, y + 18, big ? 16 : 8, ['#ffffff', '#bfe4ff'], 230); if (dropped || !st.pucks.some(q => Math.hypot(q.x - (A.x + B.x) / 2, q.y - (A.y + B.y) / 2) < 130)) hockeyPop(st, (A.x + B.x) / 2, (A.y + B.y) / 2 - 30, dropped ? 'BUMP!' : 'BOING!', dropped ? C.gold : '#ffffff', 22);
 }
 const hockeyTumble = (s, v) => { if (v < 230) return; s.vz = Math.min(330, 120 + v * 0.45); s.z = Math.max(s.z, 1); s.spin = (s.vx < 0 ? -1 : 1) * 6.283; };
 
@@ -527,7 +527,7 @@ function hockeyActLabels(st) {
 }
 
 MODES.hockey = {
-  setup(st) { GAMES.hide(); st.stat = { goals: [0, 0], shots: [0, 0], steals: [0, 0], saves: [0, 0], slaps: [0, 0], baths: [0, 0], hardest: [0, 0], bumps: 0 }; st.t = 0; st.over = this.testOver || null; },
+  setup(st) { GAMES.hide(); st.stat = { goals: [0, 0], shots: [0, 0], steals: [0, 0], saves: [0, 0], slaps: [0, 0], baths: [0, 0], hardest: [0, 0], bumps: 0 }; st.t = 0; st.popT = -9; st.over = this.testOver || null; },
   resetRound(n, info) {
     const st = G.mst, m = G.match, k = Math.min(n, 5) - 1; GAMES.hide(); st.arena = HOCKEY_ARENAS[this.testArena === undefined ? k : this.testArena]; st.ai = HOCKEY_ARENAS.indexOf(st.arena); HOCKEY_RINK.cr = st.arena.cr; st.P = Object.assign({}, HOCKEY, st.arena.P, st.over || {}); const P = st.P;
     Object.assign(st, { goals: [0, 0], ot: false, otOn: false, phase: 'play', phaseT: 0, goalFx: null, t: 0, T: 0, live: false, marks: [], obs: [], holes: [], tilt: 0, tiltT: 0, whale: null, seal: null, shake: [0, 0], jolt: [0, 0], hop: 0, hopSide: -1, lineT: 5, lineN: n & 1, holeT: 1.6, holeN: n * 40, seed: n + (info && info.replay ? 7 : 0), partyT: P.party, dropN: 0, cele: false });
@@ -854,7 +854,7 @@ Object.assign(MODES.hockey, {
       for (let i = 0; i < P.goals; i++) { const x = k ? x0 + (big ? 40 : 33) + i * gap : x0 + pw - (big ? 40 : 33) - i * gap; if (i < st.goals[k]) { ctx.fillStyle = PCOL[k]; circle(x, y, r); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.35, r * 0.6, r * 0.3, 0, 0, 6.3); ctx.fill(); } else { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.6; circle(x, y, r - 1); ctx.stroke(); } }
     }
     const at = sk => { const o = st.sk[1 - sk.id], d = Math.abs(o.x - sk.x) < 130 ? (sk.x < o.x || (sk.x === o.x && !sk.id) ? -46 : 46) : 0; return { at: [sk.x + d, hkY(sk.y, sk.x) - 58] }; };
-    if (m.phase === 'live' && st.phase === 'play' && m.round <= 2) for (const sk of st.sk) { if (sk.wet > 0) continue; if (sk.puck >= 0 && sk.charge < 0 && st.stat.shots[sk.id] + st.stat.slaps[sk.id] < 2) HUD.prompt(sk.id, 'act', 'Hold: slapshot', at(sk)); else if (sk.puck < 0 && st.sk[1 - sk.id].puck >= 0 && !st.stat.steals[sk.id] && Math.hypot(st.sk[0].x - st.sk[1].x, st.sk[0].y - st.sk[1].y) < 95) HUD.prompt(sk.id, 'act', 'Steal!', at(sk)); }
+    if (m.phase === 'live' && st.phase === 'play' && m.round <= 2) for (const sk of st.sk) { if (sk.wet > 0) continue; if (sk.puck >= 0 && sk.charge < 0 && st.t - (st.popT || -9) > 0.9 && st.stat.shots[sk.id] + st.stat.slaps[sk.id] < 2) HUD.prompt(sk.id, 'act', 'Hold: slapshot', at(sk)); else if (sk.puck < 0 && st.sk[1 - sk.id].puck >= 0 && !st.stat.steals[sk.id] && Math.hypot(st.sk[0].x - st.sk[1].x, st.sk[0].y - st.sk[1].y) < 95) HUD.prompt(sk.id, 'act', 'Steal!', at(sk)); }
   },
 });
 

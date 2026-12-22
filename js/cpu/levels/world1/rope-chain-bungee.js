@@ -53,7 +53,8 @@
       if (x > 3884 || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
       if (S.posts[S.posts.length - 1].up < 1 && ox < BC.mill.edge + 20) return Math.abs(th + 0.12) < 0.1 ? out : push(out, th, th > -0.12 ? -1 : 1);   // wait in the air for the first post
-      const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (st.under) { if (th > -0.12 && th < 1.2 || th > 1.2) return push(out, th, -1); return out; } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
+      const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (k === 2 && th > 1.2 && x < BC.mill.edge + 60) st.under = true;   // (against the cliff there is no way over: under then)
+      if (st.under) { if (th > -0.12 && th < 1.2 || th > 1.2) return push(out, th, -1); return out; } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
     }
     st.under = undefined; if (!p.grounded) { if (holds) return out; if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } return out; } st.air = 0;
     if (holds) { if (x < BC.mill.edge + 20 && ck.st === 'hook') return stand(p, BC.mill.edge + 2, 3); return stand(p, K(p) >= 1 && x < 3770 ? spot(K(p)) : x, 7); }

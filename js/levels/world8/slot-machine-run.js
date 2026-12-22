@@ -6,8 +6,9 @@
                       then up two reels that roll down
    3 The Works        a big wheel, stampers, belts that run backwards, two wheels that hand you on
    4 The Three Sevens pull the lever together, hold your reel on a 7 at the same time: JACKPOT
-   5 Run!             the coins come. Reels and shutters at full speed, then a ride on a silver tray on top of the flood, out of
-                      the machine's mouth and into the hall
+   5 Run!             the coins come. Reels and shutters at full speed, then a ride on a silver tray on top of the flood: shutters,
+                      up over the lip and down the great coin fall (it goes slow for a moment), dice that tumble across the tray
+                      (each hops on their own), more shutters, out of the machine's mouth and into the hall
    The looks are in slot-machine-art.js. A machine part is one entry of st.parts (slotPart); its ledges are Movers. */
 'use strict';
 
@@ -17,12 +18,14 @@ const SLOT = {
   crush: { P: 1.7, up: 0.62, slam: 0.09, down: 0.36 },
   jack: { x: 187, y: 9.4, pic: 104, v: 4.4, vEnd: 2.2, n: 5, lever: [195.6, 14] },
   flood: { x0: 168, end: 252, v: [120, 238] },
-  tray: { x0: 255, x1: 384, y: 19, w: 190, v: 455 }, out2: 384, hall: 34,
-  zones: [0, 27, 97, 171, 200, 384, 412],            // hall, alley, works, sevens, run, hall
-  gates: [[277, 0], [291, 1], [305, 0], [317, 1], [331, 0], [335, 1], [349, 1], [361, 0], [365, 1]],
+  tray: { x0: 255, x1: 494, y: 19, w: 190, v: 455 }, out2: 494, hall: 34, E: 110,   // E: how far the hall at the end lies past column 384 (js/levels/world8/slot-machine-art.js)
+  lip: 378, fall: [[352, 24.87, 0.277], [362, 26, -0.1], [378, 14.5, 0], [394, 28.6, 0.62], [402, 31, 0], [418, 28.2, -0.05], [440, 29.6, 0.02], [462, 26.8, -0.05], [480, 26.2, -0.05], [494, 23.66, -0.25]],   // the river's way from 352 on: [x, y, slope]
+  dice: [403, 420, 428, 446, 451, 473],
+  zones: [0, 27, 97, 171, 200, 494, 522],            // hall, alley, works, sevens, run, hall
+  gates: [[277, 0], [291, 1], [305, 0], [317, 1], [331, 0], [335, 1], [349, 1], [414, 0], [417, 1], [440, 1], [443, 0], [462, 0], [465, 1], [483, 1]],
 };
 const SLOT_PICS = ['seven', 'cherry', 'bar', 'bell', 'lemon'];
-const SLOT_LAND = Land.make(412, 40, m => {
+const SLOT_LAND = Land.make(522, 40, m => {
   // the hall
   m.ground(0, 27, 30); m.put(2, 29, '1'); m.put(4, 29, '2'); m.fill(12, 28, 3, 2, '%'); m.fill(16, 26, 3, 4, '%'); m.fill(20, 28, 3, 2, '%'); m.fill(20, 23, 6, 1, '='); m.fill(26, 0, 2, 30);
   // 2 reel alley
@@ -32,8 +35,8 @@ const SLOT_LAND = Land.make(412, 40, m => {
   // 4 the sevens
   m.fill(172, 0, 28, 2); m.fill(172, 8, 3, 32); m.fill(175, 11, 3, 29); m.fill(178, 14, 3, 26); m.ground(181, 207, 17); m.fill(200, 0, 1, 13); m.fill(200, 13, 1, 4, '%'); m.fill(171, 0, 1, 1);
   // 5 the run
-  m.fill(201, 0, 183, 1); m.fill(214, 17, 6, 23); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23); m.fill(246, 15, 7, 25);
-  m.ground(384, 411, 34);
+  m.fill(201, 0, 293, 1); m.fill(214, 17, 6, 23); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23); m.fill(246, 15, 7, 25);
+  m.ground(494, 521, 34);
 });
 
 {
@@ -57,7 +60,11 @@ Object.assign(Sfx.extra, {
 });
 
 const slotCx = p => p.x + p.w / 2, slotFeet = p => p.y + p.h;
-const slotTrayY = x => (SLOT.tray.y + 3.4 * Math.sin((x / T - SLOT.tray.x0) * 0.075) * Math.min(1, (x / T - SLOT.tray.x0) / 20) + 5.5 * clamp((x / T - 330) / 40, 0, 1)) * T;
+function slotTrayY(x) { // the coin river's height under the tray
+  const X = x / T, F = SLOT.fall; if (X < F[0][0]) return (SLOT.tray.y + 3.4 * Math.sin((X - SLOT.tray.x0) * 0.075) * Math.min(1, (X - SLOT.tray.x0) / 20) + 5.5 * clamp((X - 330) / 40, 0, 1)) * T;
+  let i = 0; while (i < F.length - 2 && X > F[i + 1][0]) i++; const a = F[i], b = F[i + 1], h = b[0] - a[0], u = Math.min(1, (X - a[0]) / h), v = 1 - u;
+  return (a[1] * v * v * (1 + 2 * u) + b[1] * u * u * (3 - 2 * u) + h * u * v * (a[2] * v - b[2] * u)) * T;
+}
 function slotPart(st, o) {
   const m = Object.assign({ who: 0, k: 1, u: 0, t: 0, h: 0, near: 9 }, o); m.i = st.parts.length; st.parts.push(m);
   if (m.type === 'reel') { m.n = Math.ceil((m.y1 - m.y0) / m.gap) + 1; m.L = m.n * m.gap; m.led = Array.from({ length: m.n }, (_, i) => Movers.add({ kind: 'reel', part: m, pic: m.pics[i % m.pics.length], x: m.x - 60, y: 0, w: 120, h: 10, off: true, rung: 0 })); }
@@ -87,7 +94,7 @@ function slotPartStep(st, m, dt) {
 }
 
 MODES.slots = {
-  medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 145, silver: 235 }, { key: 'tickets', gold: 46, silver: 28, more: true, word: 'ticket' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 145, silver: 235 }, { key: 'tickets', gold: 54, silver: 32, more: true, word: 'ticket' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { tickets: Pickups.got + G.mst.extra }; },
   stats() { const n = G.mst.n; return [['Tickets', String(Pickups.got + G.mst.extra)], ['Seconds braked for each other', String(Math.round(n.brake))], ['Flat as a stamp', String(n.squash)]]; },
   testPart: 0,
@@ -113,12 +120,14 @@ MODES.slots = {
     for (const [x, who] of SLOT.gates) P({ type: 'gate', who, x: X(x), w: 40, y0: X(1), y1: slotTrayY(X(x)) + 6, ride: true });
     for (const m of st.parts) if (m.led) slotPartStep(st, Object.assign(m, { near: 9 }), 0);
     // the lever's ball, the tray, the heap in the hall
-    st.ball = Movers.add({ kind: 'ball', x: X(SLOT.jack.lever[0]) - 36, y: X(SLOT.jack.lever[1]), w: 72, h: 12 }); st.tray = Movers.add({ kind: 'tray', x: X(SLOT.tray.x0), y: X(SLOT.tray.y), w: SLOT.tray.w, h: 12 }); st.heap = Movers.add({ kind: 'heap', x: X(393), y: X(SLOT.hall - 3.4), w: 330, h: 20 });
+    st.ball = Movers.add({ kind: 'ball', x: X(SLOT.jack.lever[0]) - 36, y: X(SLOT.jack.lever[1]), w: 72, h: 12 }); st.tray = Movers.add({ kind: 'tray', x: X(SLOT.tray.x0), y: X(SLOT.tray.y), w: SLOT.tray.w, h: 12 }); st.heap = Movers.add({ kind: 'heap', x: X(393 + SLOT.E), y: X(SLOT.hall - 3.4), w: 330, h: 20 });
+    st.dice = SLOT.dice.map((x, i) => ({ i, x: X(x), v: 0, y: 0, a: i, s: 'wait', hit: [0, 0], t: 0 }));
     const A = (n, x0, y0, x1, y1, up) => Pickups.line('ticket', n, X(x0), X(y0), X(x1), X(y1), up || 0);
     A(3, 13.4, 26.4, 17.4, 23.6, 14); A(2, 31, 20.8, 34, 20.8); A(3, 38, 19.6, 42, 19.6, 26); A(3, 50, 18.6, 54, 16.4, 20); A(4, 62.4, 16.4, 70.8, 16.4, 44); A(5, 75.4, 7.8, 79.4, 7.8); A(3, 84, 16, 84, 9); A(3, 89, 13, 89, 6); A(2, 94, 4.8, 96, 4.8);
     A(5, 104.2, 3.8, 111.8, 3.8, 34); A(3, 118.5, 7.4, 122.3, 7.4); A(3, 129, 7.6, 133, 7.6, 24); A(3, 137, 7.6, 141, 7.6, 24); A(4, 147.4, 3.6, 154.6, 3.6, 26); A(3, 158, 1.9, 164, 1.9, 12); A(3, 174, 6.6, 180, 12.4);
-    A(4, 208.6, 14.4, 213.4, 14.4, 36); A(3, 221.6, 15.6, 226.4, 15.6, 22); A(5, 235.6, 12.6, 245.4, 12, 40); for (const x of [269, 284, 298, 311, 324, 342, 356, 373]) for (let i = 0; i < 3; i++) Pickups.add('ticket', X(x + i * 1.5), slotTrayY(X(x + i * 1.5)) - 74 - (i === 1 ? 14 : 0), { ride: 1 });
-    if (this.testPart) { const s = [0, [32, 22], [100, 6], [184, 17], [203, 17], [250, 15]][this.testPart]; G.players.forEach((p, k) => { p.x = s[0] * T + k * 28; p.y = s[1] * T - PH; }); if (this.testPart >= 4) { this.door(false); st.jack.state = 'won'; st.jack.t = 9; st.flood = { x: (s[0] - 24) * T, t: 0 }; } }
+    A(4, 208.6, 14.4, 213.4, 14.4, 36); A(3, 221.6, 15.6, 226.4, 15.6, 22); A(5, 235.6, 12.6, 245.4, 12, 40); for (const x of [269, 284, 298, 311, 324, 342, 409, 424.5, 432.5, 450.5, 456, 477]) for (let i = 0; i < 3; i++) Pickups.add('ticket', X(x + i * 1.5), slotTrayY(X(x + i * 1.5)) - 74 - (i === 1 ? 14 : 0), { ride: 1 });
+    for (let i = 0; i < 7; i++) { const x = 377 + i * 2.1; Pickups.add('ticket', X(x), X(12 + Math.pow(i / 6, 2) * 9), { ride: 1 }); }
+    if (this.testPart) { const s = [0, [32, 22], [100, 6], [184, 17], [203, 17], [250, 15], [250, 15]][this.testPart]; G.players.forEach((p, k) => { p.x = s[0] * T + k * 28; p.y = s[1] * T - PH; }); if (this.testPart >= 4) { this.door(false); st.jack.state = 'won'; st.jack.t = 9; st.flood = { x: (s[0] - 24) * T, t: 0 }; } }
   },
 
   // ---------- every step, before the heroes move
@@ -164,13 +173,30 @@ MODES.slots = {
     const on = ps.map(p => p.alive && p.onMover === st.tray); st.trayT = on[0] && on[1] ? (st.trayT || 0) + dt : on[0] || on[1] ? (st.trayT || 0) + (f.x > (F.end - 3) * T ? dt * 0.4 : 0) : 0; if (st.trayT > 0.35) { st.ride = { v: 120, t: 0, bonk: 0, lost: 0 }; ps.forEach((p, k) => { if (!on[k]) { p.alive = true; p.respawnT = 0; p.x = st.tray.x + 60 + k * 50; p.y = st.tray.y - p.h; p.vx = p.vy = 0; } }); slotFx('tray'); HUD.chapter('Coin Surf', 'Hold the shutters open'); }
   },
   rideStep(st, dt) {
-    const r = st.ride, m = st.tray, ps = G.players; r.t += dt; r.bonk = Math.max(0, r.bonk - dt); if (r.over) { r.over += dt; return; } const want = r.bonk > 0 ? 30 : SLOT.tray.v; r.v = approach(r.v, want, dt * (want > r.v ? 420 : 4000)); const x = m.x + r.v * dt; Movers.to(m, x, slotTrayY(x + m.w / 2));
+    const r = st.ride, m = st.tray, ps = G.players; r.t += dt; r.bonk = Math.max(0, r.bonk - dt); if (r.over) { r.over += dt; return; } const X = (m.x + m.w / 2) / T, dip = clamp((slotTrayY(m.x + m.w / 2 + 20) - slotTrayY(m.x + m.w / 2 - 20)) / 40, -1, 1.4), want = r.bonk > 0 ? 30 : SLOT.tray.v + Math.max(0, dip) * 130; r.dip = dip;
+    if (!r.lip && X > SLOT.lip - 9) { r.lip = 1; HUD.chapter('The Coin Fall', 'Hop over the dice'); } if (r.lip === 1 && X > SLOT.lip) { r.lip = 2; r.slow = 0.75; ps.forEach((p, k) => { if (p.alive && p.onMover === m) { p.vy = -470 - k * 60; p.onMover = null; p.grounded = false; p.offT = 0.12; } }); slotFx('lip'); }
+    if (r.lip === 2 && X > SLOT.fall[4][0] - 3) { r.lip = 3; slotFx('land'); } if (r.slow > 0) { r.slow -= dt; G.slow = r.slow > 0 ? 0.55 : 1; } r.v = approach(r.v, want, dt * (want > r.v ? 420 : 4000)); const x = m.x + r.v * dt; Movers.to(m, x, slotTrayY(x + m.w / 2));
     // a hop goes along with the tray, and nobody flies past its ends
     for (const p of ps) if (p.alive && p.onMover !== m) { p.x = clamp(p.x + r.v * dt, x + 2, x + m.w - p.w - 2); if (slotFeet(p) > m.y + 6 && p.vy >= 0) { p.y = m.y - p.h - 1; p.vy = 0; } }
     for (const g of st.parts) if (g.ride && !g.broke && x + m.w > g.x - 16 && x < g.x && g.h > 0.42) { g.broke = 1; r.bonk = 0.55; st.n.bonk = (st.n.bonk || 0) + 1; const l = Math.min(3, Pickups.got + st.extra); st.extra -= l; r.lost += l; slotFx('bonk', g); ps.forEach(p => { p.stun = 0.35; p.vy = -330; p.vx = -120; p.onMover = null; p.offT = 0.1; }); }
+    this.diceStep(st, r, m, dt);
     // nobody is left behind: who drops into the coins bobs up on the tray again
     for (const p of ps) if (p.alive && slotFeet(p) > m.y + 120) kill(p);
-    if (x + m.w > (SLOT.out2 - 1) * T) { r.over = 0.001; m.off = true; ps.forEach((p, k) => { p.alive = true; p.respawnT = 0; p.x = Math.max(p.x, m.x + 60 + k * 40); p.y = Math.min(p.y, m.y - 40); p.vy = -760 - k * 60; p.onMover = null; p.grounded = false; p.offT = 0.15; }); slotFx('out'); }
+    if (x + m.w > (SLOT.out2 - 1) * T) { r.over = 0.001; m.off = true; G.slow = 1; ps.forEach((p, k) => { p.alive = true; p.respawnT = 0; p.x = Math.max(p.x, m.x + 60 + k * 40); p.y = Math.min(p.y, m.y - 40); p.vy = -760 - k * 60; p.onMover = null; p.grounded = false; p.offT = 0.15; }); slotFx('out'); }
+  },
+
+  // dice tumble in the river, slower than the tray: they roll right across it, and each of the two hops on their own
+  diceStep(st, r, m, dt) {
+    for (const d of st.dice) {
+      if (d.s === 'wait') { if (m.x + m.w > d.x - 760) { d.s = 'roll'; d.v = 60; } else { d.y = slotTrayY(d.x); continue; } } if (d.s === 'gone') continue;
+      d.t += dt; if (d.s === 'fly') { d.vy += 1500 * dt; d.x += d.v * dt; d.y += d.vy * dt; d.a += dt * 11; if (d.t > 1.4) d.s = 'gone'; continue; }
+      d.x += d.v * dt; d.a += dt * 3.2; d.y = slotTrayY(d.x) - 3; if (d.x < m.x - 260) { d.s = 'gone'; continue; }
+      let n = 0; for (const p of G.players) {
+        const off = slotCx(p) - d.x; if (p.alive && !d.hit[p.id] && Math.abs(off) < 27 && slotFeet(p) > d.y - 33 && !(p.stun > 0.1)) { d.hit[p.id] = 1; p.stun = 0.55; p.vy = -360; p.vx = -150; p.onMover = null; p.grounded = false; p.offT = 0.1; const l = Math.min(2, Pickups.got + st.extra); st.extra -= l; r.lost += l; Object.assign(d, { s: 'fly', t: 0, v: r.v + 170, vy: -520 }); st.n.dice = (st.n.dice || 0) + 1; slotFx('dice', Object.assign(p, {})); break; }
+        if (!d.hit[p.id] && off > 30) n++;
+      }
+      if (n === 2 && !d.ok && d.s === 'roll') { d.ok = 1; st.extra++; slotFx('hop', d); }
+    }
   },
 
   // ---------- after the heroes moved
@@ -185,10 +211,10 @@ MODES.slots = {
     const far = Math.max(...ps.map(p => (p.alive && !p.hide ? slotCx(p) : 0))) / T, z = far < 27 ? 0 : far < 97.5 ? 1 : far < 171.5 ? 2 : far < 200 ? 3 : 4, names = [null, ['Reel Alley', 'Your brake holds your colour'], ['The Works', 'Mind the stampers'], ['The Three Sevens', 'Pull the lever together']];
     if (z > st.part) { st.part = z; if (names[z]) HUD.chapter(...names[z]); if (z === 1) Cam.show(28 * T, 5 * T, 32 * T, 20 * T, 1.4); if (z === 3) Cam.show(171 * T, 1 * T, 29 * T, 17 * T, 2); }
     // the camera: ahead of the tray, and the whole wall while the reels spin
-    if (st.ride && !st.ride.over) { const w = 1010, h = w * 0.5625, x = st.tray.x - 210 + Math.min(120, st.ride.t * 90); Cam.show(x, st.tray.y - h * 0.66, w, h, 0.3); } else if (st.ride) { const w = 860, h = w * 0.5625, cx = clamp(Math.max(ps[0].x, ps[1].x), 384 * T, 398 * T); Cam.show(cx - w / 2, SLOT.hall * T - h + 60, w, h, 0.3); }
+    if (st.ride && !st.ride.over) { const X = st.tray.x / T, k = clamp((X - 356) / 14, 0, 1) * clamp((408 - X) / 12, 0, 1), w = 1010 + 230 * k, h = w * 0.5625, x = st.tray.x - 210 - 20 * k + Math.min(120, st.ride.t * 90); Cam.show(x, st.tray.y - h * (0.66 - 0.2 * k), w, h, 0.3); } else if (st.ride) { const w = 860, h = w * 0.5625, cx = clamp(Math.max(ps[0].x, ps[1].x), (384 + SLOT.E) * T, (398 + SLOT.E) * T); Cam.show(cx - w / 2, SLOT.hall * T - h + 60, w, h, 0.3); }
     if (st.jack.state === 'spin' || (st.jack.state === 'won' && st.jack.t < 1.7)) Cam.show(178.5 * T, 2.4 * T, 22 * T, 15.4 * T, 0.3);
     // out in the hall, on the heap
-    if (st.ride && st.ride.over) { ps.forEach((p, k) => { if (p.x < 392 * T && !p.grounded) p.vx = Math.max(p.vx, 430 + k * 60); }); if (!st.done && ps.every(p => p.alive && p.grounded) && st.ride.over > 0.5) { st.done = 0.001; slotFx('win'); } if (st.ride.over > 6 && !st.done) st.done = 0.001; }
+    if (st.ride && st.ride.over) { ps.forEach((p, k) => { if (p.x < (392 + SLOT.E) * T && !p.grounded) p.vx = Math.max(p.vx, 430 + k * 60); }); if (!st.done && ps.every(p => p.alive && p.grounded) && st.ride.over > 0.5) { st.done = 0.001; slotFx('win'); } if (st.ride.over > 6 && !st.done) st.done = 0.001; }
     if (st.done) { st.done += dt; if (st.done > 1.9) levelClear(); }
   },
   landOn(st, p, m, vy) {

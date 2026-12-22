@@ -248,7 +248,8 @@ MODES.gravflip = {
     if (st.H[1 - h.id].out) { st.wipe = 0.001; }
   },
   restore(st) {
-    const k = st.ck, C = st.C; for (const h of st.H) { const s = h.id ? 26 : -26; let x = k.x + s, y = k.y, g = k.g; if (k.tram) { this.setTram(st, k.tram); st.tram.v = k.tram > C.tram.x0 + 5 ? 170 : 0; g = st.tram.lo.on ? 1 : -1; x = k.tram + s * 1.4; y = g > 0 ? 2786 : 2614; } Object.assign(h, this.fresh(h.id, x, y, g), { cool: 0, inv: 0.8 }); if (k.tram) h.vx = h.fx = st.tram.v; }
+    // (once the core has blown there is no way back before it: the fire would be on them for ever)
+    if (st.melt2 && !st.ck.fire) st.ck = st.C.K.find(k => k.fire); const k = st.ck, C = st.C; for (const h of st.H) { const s = h.id ? 26 : -26; let x = k.x + s, y = k.y, g = k.g; if (k.tram) { this.setTram(st, k.tram); st.tram.v = k.tram > C.tram.x0 + 5 ? 170 : 0; g = st.tram.lo.on ? 1 : -1; x = k.tram + s * 1.4; y = g > 0 ? 2786 : 2614; } Object.assign(h, this.fresh(h.id, x, y, g), { cool: 0, inv: 0.8 }); if (k.tram) h.vx = h.fx = st.tram.v; }
     if (!k.tram && k.x < C.tube.x0) this.setTram(st, C.tram.x0); if (k.fire) { st.fire = { on: true, x: k.x - 560, v: 120, t: 0 }; for (const e of C.E) if (e.k === 'bulk' && e.x > k.x) { e.on = false; e.u = 0; } } for (const e of C.E) { if (e.k === 'chomp') e.tr = -1; if (e.k === 'bot') e.dead = 0; } st.far = 0; this.dynamics(st); this.camera(st, 0, true);
   },
 

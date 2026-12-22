@@ -39,8 +39,9 @@
       // the hall
       if (X < 26) { if (cx(o) < 15 * T && !o.hide && !info.partnerCpu && X > 19.4 && X < 25) { cpuSay(p, 'In at the slot!', 2.4); return out; } return cpuNav(M, p, 23.7 * T, 23 * T, { tol: 5 }); }
       if (st.ride) {
-        if (st.ride.over) { cpuSteer(out, p, (396.5 + k * 3) * T, 10); return out; } if (p.onMover !== st.tray && !p.grounded) { cpuSteer(out, p, st.tray.x + 80 + k * 44 + (p.vy < 0 ? 60 : 24), 6); out.jump = p.vy < 0; return done(out); }
-        cpuSteer(out, p, st.tray.x + 66 + k * 56, 8); const q = Pickups.list.find(q => q.ride && !q.by && q.x - x > 90 && q.x - x < 200 && ((q.x / T | 0) & 1) === k); if (q) out.jump = tap(p); return done(out);
+        if (st.ride.over) { cpuSteer(out, p, (396.5 + S.E + k * 3) * T, 10); return out; } if (p.onMover !== st.tray && !p.grounded) { cpuSteer(out, p, st.tray.x + 80 + k * 44 + (p.vy < 0 ? 60 : 24), 6); out.jump = p.vy < 0; return done(out); }
+        cpuSteer(out, p, st.tray.x + 66 + k * 56, 8); let soon = 9; for (const d of st.dice) if (d.s === 'roll' && d.x > x - 20) soon = Math.min(soon, (d.x - x) / Math.max(60, st.ride.v - d.v)); if (soon < 0.34) { out.jump = tap(p); return done(out); }
+        const q = soon > 1 && Pickups.list.find(q => q.ride && !q.by && q.x - x > 90 && q.x - x < 200 && ((q.x / T | 0) & 1) === k); if (q) out.jump = tap(p); return done(out);
       }
       if (p.onMover === st.tray) { cpuSteer(out, p, st.tray.x + 66 + k * 56, 6); if (o.onMover !== st.tray && cpuFor(M, 'tray', true, dt) > 2.5) cpuSay(p, 'Hop on the tray!', 2.4); return out; }
       // the three sevens

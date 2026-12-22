@@ -285,7 +285,7 @@ const PARKCOASTER_SCENE = (function () {
     { const L0 = A.lake, pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; pts.push([L0.x + Math.cos(a) * (L0.rx + 6), L0.z + Math.sin(a) * (L0.rz + 6)]); } lay.paths.push({ pts, w: 6 }); }
     { const F = A.funhouse; lay.rects.push({ x: F.x - F.w / 2 - 12, z: F.z - F.d / 2 + 20, w: 26, d: 44 }); }
     { let run = []; for (let s = 0; s <= R.len; s += 3) { const q = R.at(s).p; if (q[1] < 6) run.push([q[0], q[2]]); else if (run.length) { if (run.length > 1) lay.paths.push({ pts: run, w: 5, kind: 'gravel' }); run = []; } } if (run.length > 1) lay.paths.push({ pts: run, w: 5, kind: 'gravel' }); }
-    PARK.ground(K, { x: 120, z: 20, size: 1500, layout: lay });
+    PARK.ground(K, { x: 120, z: 20, size: 1500, layout: lay, shore: A.sea.z + 3 });
     park.lay = lay;
     PARK.sea(K, B, { z: A.sea.z, pier: A.pier });
     PARK.lake(K, B, A.lake);

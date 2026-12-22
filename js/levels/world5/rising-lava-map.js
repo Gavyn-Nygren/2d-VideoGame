@@ -8,7 +8,7 @@ const LAVA_PARTS = [
   { // ---------- 1: The Old Stairs (29 rows to climb) ----------
     key: 'stairs', name: 'The Old Stairs', sub: '', top: 29, join: 'lift', holds: '',
     lava: { delay: 7, speed: 14 },
-    masks: [], signs: [[150, 2.2, 'Pip: step on your button!'], [810, 2.2, 'Bo: climb, then press yours']],
+    masks: [], signs: [[196, 2.2, 'Pip: step on your button!'], [748, 2.2, 'Bo: climb, then press yours']],
     gems: [[18.5, 3], [21.5, 5], [12.5, 3], [9.5, 5], [28.5, 9], [25.5, 11], [2.5, 9], [5.5, 11], [15, 20], [16, 20], [12, 21], [19, 21], [4.5, 26], [7.5, 28], [26.5, 26], [23.5, 28]],
     map: [
       '################################', // 33

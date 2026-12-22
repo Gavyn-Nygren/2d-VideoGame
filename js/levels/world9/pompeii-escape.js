@@ -53,7 +53,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.pompeii = {
-  medals: { bronze: 'Both aboard the ship', goals: [{ key: 'coins', gold: 58, silver: 34, more: true, word: 'coin' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medals: { bronze: 'Both aboard the ship', goals: [{ key: 'coins', gold: 58, silver: 34, more: true, word: 'coin' }, { key: 'falls', gold: 4, silver: 10, word: 'fall' }] },
   medalValues() { return { coins: Pickups.got }; }, stats() { return [['Coins', Pickups.got + ' of ' + Pickups.total]]; },
   setup(st) {
     Object.assign(st, { T: 0, part: -1, boom: 0, cloud: -900, sky: 0, fall: 0, rocks: [], decal: [], planks: [], push: 0, pushT: 0, drums: PMP.drums.map((c, i) => ({ x: (c + 0.5) * T, ph: 'up', a: 0, v: 0, y: 0, load: 0, m: null, i })), spans: PMP.spans.map((s, i) => ({ x0: s[0] * T, x1: (s[1] + 1) * T, ph: 'up', y: 0, v: 0, t: 0, i })), run: 0, fly: [0, 0], cut: [0, 0], away: 0, air: [0, 0], blast: 0, dust: 0 });

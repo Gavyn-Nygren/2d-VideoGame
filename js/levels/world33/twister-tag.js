@@ -215,7 +215,7 @@
 
   /* ---------- drawing: the land ---------- */
   // the land of a round is painted in steps; the next round's is painted ahead while this one is played
-  const LAND = [];
+  const LAND = []; KEPT.push(() => { LAND.length = 0; });
   function land(i) { if (LAND[i]) return LAND[i]; const k = Math.min(2, Math.max(1, canvas.width / W)), cv = document.createElement('canvas'); cv.width = W0 * k; cv.height = 790 * k; const c = cv.getContext('2d'); c.scale(k, k); c.translate(0, -290); return (LAND[i] = { cv, job: TAG.places[i].ground(c, Brush.rng(i * 7 + 3)), k, warm: [...new Set([...TAG.places[i].stuff, ...TAG.places[i].mid].map(q => q[0] + '|' + (q[3] || 0)))] }); }
   function paintLand(i, ms) {
     const q = land(i), t0 = performance.now();
