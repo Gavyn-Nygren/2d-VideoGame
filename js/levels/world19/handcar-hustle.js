@@ -69,7 +69,7 @@ const HCW = () => _hcw || (_hcw = hcCourse());
   const LV = LEVELS.find(l => l.name === 'Handcar Hustle');
   for (const k of ['map', 'rooms', 'legend', 'tip', 'roomWord']) delete LV[k];
   Object.assign(LV, {
-    mode: 'handcar', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Handcar Hustle 2', cam: { zoom: 1.12, min: 0.62, leash: false }, act: { label: 'pump' },
+    mode: 'handcar', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Handcar Hustle 2', cam: { zoom: 1.3, min: 0.62, leash: false }, act: { label: 'pump' },
     get map() { const r = '.'.repeat(1660), L = Array(74).fill(r); L[39] = '.12' + '.'.repeat(1657); return L; },
     legend: { pip: '<kbd>F</kbd> pump <kbd>W</kbd> hop <kbd>S</kbd> brake, duck <kbd>A</kbd><kbd>D</kbd> lean in the air', bo: '<kbd>/</kbd> pump <kbd>↑</kbd> hop <kbd>↓</kbd> brake, duck <kbd>←</kbd><kbd>→</kbd> lean in the air' },
     howTo: ['Take turns: push your end down the moment it comes up.', 'Hop for the mail. You both have a brake.', 'Lean in the air to land on your wheels.'],
@@ -219,8 +219,8 @@ MODES.handcar = {
     if (Math.random() < dt * 4) { const x = c.x + _fxR(-520, 520); st.fire.push({ x, y: c.y - _fxR(330, 520), t: 0, col: ['#ff7a5a', '#5fe0c8', '#ffd447', '#ff8fd0', '#8fb8ff'][Math.floor(Math.random() * 5)], s: Math.random() }); } for (const f of st.fire) { f.t += dt; if (f.t - dt < 0.45 && f.t >= 0.45) Sfx.play('ktBang'); } st.fire = st.fire.filter(f => f.t < 2); if (st.won > 4.6) levelClear();
   },
   camera(st, dt, snap) {
-    const c = st.car, d = st.duke, Q = HCW(), sp = Math.abs(c.vx), big = c.air && st.airG === 640; let z = clamp(1.12 - sp / 1500 - (c.air ? clamp(c.airT, 0, 0.8) * 0.12 : 0), 0.74, 1.12), look = 130 + sp * 0.34, y;
-    if (big) { z = 0.62; look = 230; } if (d.on && !d.gone && !d.passed && c.x - d.x < 900) { const n = clamp((900 - (c.x - d.x)) / 300, 0, 1); z = Math.min(z, 1 - 0.24 * n); look -= 330 * n; } if (d.passed && !d.gone) { z = Math.min(z, 0.72); look -= 60; } if (st.phase === 'won') { z = 0.94; look = 60; } if (c.x > Q.end - 1500 && st.phase === 'ride') look += 60;
+    const c = st.car, d = st.duke, Q = HCW(), sp = Math.abs(c.vx), big = c.air && st.airG === 640; let z = clamp(1.32 - sp / 1300 - (c.air ? clamp(c.airT, 0, 0.8) * 0.12 : 0), 0.86, 1.32), look = 120 + sp * 0.3, y;
+    if (big) { z = 0.7; look = 230; } if (d.on && !d.gone && !d.passed && c.x - d.x < 900) { const n = clamp((900 - (c.x - d.x)) / 300, 0, 1); z = Math.min(z, 1.02 - 0.22 * n); look -= 330 * n; } if (d.passed && !d.gone) { z = Math.min(z, 0.72); look -= 60; } if (st.phase === 'won') { z = 0.94; look = 60; } if (c.x > Q.end - 1500 && st.phase === 'ride') look += 60;
     y = c.y - (big ? 0.02 : 0.2) * H / z - 14 + (d.passed && !d.gone ? 60 : 0) - (st.phase === 'won' ? 50 : 0); const x = c.x + look; if (snap) { Cam.cx = x; Cam.cy = y; Cam._z = z; } else { Cam.cx += (x - Cam.cx) * Math.min(1, dt * 3.2) + c.vx * dt * 0.9; Cam.cy += (y - Cam.cy) * Math.min(1, dt * (c.air ? 5 : 6)); Cam._z += (z - Cam._z) * Math.min(1, dt * 1.7); }
     Cam.box = { x: -640, y: 200, w: 50300, h: 2100 }; Cam.place(); const a = Cam.x + 70 / Cam.z; if (st.phase === 'ride' && c.x - HC.half < a) { Cam.cx -= a - (c.x - HC.half); Cam.place(); }
   },
