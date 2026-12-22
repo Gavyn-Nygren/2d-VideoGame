@@ -18,7 +18,8 @@
    Live:
      A.worm(st, ...)     see "the worm" below: A.wormHead(x, y, r, t, o), A.wormBody(path, r, t, o)
      A.glow(x, y, r, col, a)   a soft light painted with lighter (only for small things; lamps are Lumen.lamp)
-     A.gem(x, y, r, t, col)    a turning cut gem to pick up */
+     A.gem(x, y, r, t, col)    a turning cut gem to pick up
+     A.springShroom(key, s, pal, seed, squash, k)   a glow-mushroom to bounce on, its cap's middle at 0, 0; squash = A.spring(t0, now) */
 'use strict';
 
 (() => {
@@ -199,6 +200,12 @@
     const q = (t * 0.7 + x * 0.013) % 2.4; if (q < 0.4) { const z = Math.sin(q / 0.4 * Math.PI) * r * 0.75; ctx.fillStyle = '#ffffff'; ctx.translate(w * 0.5, -r * 0.72); ctx.rotate(q * 2); ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr_ = i & 1 ? z * 0.16 : z; ctx.lineTo(Math.cos(i * TAU / 8) * rr_, Math.sin(i * TAU / 8) * rr_); } ctx.fill(); }
     ctx.restore();
   };
+  // a mushroom to land on: its cap's middle at 0, 0, pressed flat by `squash` (A.spring gives it, t0 = when it was hit)
+  const caps = new Map(); A.spring = (t0, now) => { const u = now - (t0 || -9); return u > 0 && u < 1.2 ? Math.exp(-u * 4.5) * Math.cos(u * 22) : 0; };
+  A.springShroom = (key, s, pal, seed, squash = 0, k = 1.3) => {
+    let q = caps.get(key); if (!q) { const cv = document.createElement('canvas'); cv.width = cv.height = 4; q = A.shroom(cv.getContext('2d'), 0, 0, s, pal, seed); caps.set(key, q); }
+    ctx.save(); ctx.translate(-q.x, 0); ctx.scale(1 + squash * 0.12, 1 - squash * 0.3); ctx.translate(0, -q.top); Lens.pic('cs' + key, 0, 0, [q.x - q.w * 0.6 - 20, q.top - 20, q.x + q.w * 0.6 + 20, 20], c => A.shroom(c, 0, 0, s, pal, seed), k); ctx.restore(); return q;
+  };
   const asCam = (camX, up, z, fn) => { const keep = [Cam.on, Cam.x, Cam.y, Cam.z, G.camX]; G.camX = camX; Cam.on = true; Cam.z = z; Cam.x = camX; Cam.y = Cam.mapH() - H / z - up; fn(); [Cam.on, Cam.x, Cam.y, Cam.z, G.camX] = keep; };
   A.scene = (name, camX, up = 0, z = 1) => asCam(camX, up, z, () => Backdrop.draw(name));
   A.front = (name, camX, up = 0, z = 1) => asCam(camX, up, z, () => { for (const q of Backdrop.get(name).front) Backdrop.strip(q); });
@@ -317,5 +324,32 @@
     ],
     front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, s = R(70, 130), sd = R.int(1, 999); p(x, s * 1.4, X => { B.rock(c, X, h + 44, s * 1.4, { mid: '#2a141c' }, sd); if (i % 2) A.bunch(c, X, h + 16, s * 0.8, G_.amber, sd, { dim: 0.45, n: 5, halo: 0 }); }); } } }],
     live(t, k) { if (k !== 1) return; for (let i = 0; i < 36; i++) { const x = ((i * 149 + Math.sin(t * 0.9 + i) * 26 - G.camX * 0.2) % (W + 40) + W + 40) % (W + 40) - 20, y = 540 - ((i * 83 + t * (34 + i % 6 * 13)) % 520); A.glow(x, y, 3 + i % 3 * 1.6, '#ffb45a', 0.9); } },
+  });
+  // the hall under the shaft: pillars somebody carved, with signs that still glow, over a lake of fire
+  const pillar = (c, x, y0, y1, w, pal, seed, glow) => {
+    const R = B.rng(seed + 81), h = y1 - y0, bh = w * 0.62, n = Math.ceil(h / bh); c.save();
+    for (let i = 0; i < n; i++) { const y = y1 - (i + 1) * bh, k = 1 + R(-0.05, 0.05), ww = w * k, g = c.createLinearGradient(x - ww / 2, 0, x + ww / 2, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.42, pal.mid); g.addColorStop(0.76, pal.lit); g.addColorStop(1, mix(pal.mid, pal.dark, 0.5)); c.fillStyle = g; const o = R(-3, 3); rrOn(c, x - ww / 2 + o, y + 1, ww, bh - 2, w * 0.05); c.fill(); c.strokeStyle = a_(pal.dark, 0.7); c.lineWidth = Math.max(1, w * 0.02); c.stroke(); c.fillStyle = a_(pal.rim, 0.22); c.fillRect(x - ww * 0.44 + o, y + 2, ww * 0.88, Math.max(1, w * 0.02)); if (R() < 0.3) { c.strokeStyle = a_(pal.dark, 0.6); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + R(-0.3, 0.3) * w, y); c.lineTo(x + R(-0.3, 0.3) * w, y + bh * 0.5); c.lineTo(x + R(-0.3, 0.3) * w, y + bh); c.stroke(); } if (glow && i % 3 === 1 && A.rune) { halo(c, x, y + bh / 2, w * 0.6, '#6ff0de', 0.4 * glow); A.rune(c, x, y + bh / 2, w * 0.17, (i + seed) % 4, a_('#b9fff2', glow), 0.15); } }
+    for (const [yy, kk] of [[y1 - w * 0.2, 1.3], [y1 - w * 0.36, 1.16]]) { const ww = w * kk, g = c.createLinearGradient(x - ww / 2, 0, x + ww / 2, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.7, pal.lit); g.addColorStop(1, pal.mid); c.fillStyle = g; rrOn(c, x - ww / 2, yy, ww, w * 0.2, 3); c.fill(); c.strokeStyle = a_(pal.dark, 0.6); c.stroke(); } c.restore();
+  };
+  A.pillar = pillar;
+  const firefall = (c, x, y0, y1, w) => { const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.5, '#ffe28a'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(x - w, y0, w * 2, y1 - y0); halo(c, x, y1, w * 7, '#ffd070', 0.55); };
+  Backdrop.scene('c39hall', {
+    sky(c, w, h) { cave(c, w, h, [[0, '#0a1f2b'], [0.42, '#1b4d58'], [0.7, '#5a7466'], [0.86, '#e08a48'], [1, '#6a2a22']], [[0.5, 0.9, 540, '#ffc070', 0.6], [0.7, 0.18, 380, '#7ff0e0', 0.24]]); shafts(c, w, h, [[0.6, 22, 90, 520, 0.24], [0.76, 10, 46, 430, 0.16], [0.3, 12, 60, 470, 0.16]], '#c9fff4'); },
+    layers: [
+      { par: 0.05, w: 1.5, tall: 520, blur: 1.6, paint(c, w, h, R, p) {
+        const pal = haze(P_.hall, '#6fa79a', 0.55), f = ridge(7, w, 430, 22, 4); for (let i = 0; i < 9; i++) { const x = (i + 0.5 + R(-0.2, 0.2)) / 9 * w, wd = R(44, 72), s = R.int(1, 99); p(x, wd, X => pillar(c, X, -520, f(x) + 10, wd, pal, s, 0.35)); } for (const x of [w * 0.22, w * 0.66]) p(x, 40, X => firefall(c, X, -520, f(x) + 12, 15));
+        // arches between them, and a stair going down into the light
+        for (let i = 0; i < 5; i++) { const x = (i + 0.3) / 5 * w, r = R(60, 90); p(x, r + 20, X => { c.strokeStyle = a_(pal.mid, 0.9); c.lineWidth = 20; c.beginPath(); c.arc(X, f(x) - 90, r, Math.PI, 0); c.lineTo(X + r, f(x) + 20); c.moveTo(X - r, f(x) - 90); c.lineTo(X - r, f(x) + 20); c.stroke(); c.strokeStyle = a_(pal.rim, 0.4); c.lineWidth = 2; c.beginPath(); c.arc(X, f(x) - 90, r + 9, Math.PI, 0); c.stroke(); }); } A.floor(c, w, h, f, pal, 3);
+      } },
+      { par: 0.13, w: 1.7, tall: 900, blur: 0.8, paint(c, w, h, R, p) {
+        const pal = haze(P_.hall, '#3f7a7c', 0.3), f = ridge(17, w, 456, 26, 4); for (let i = 0; i < 5; i++) { const x = (i + R(0.25, 0.75)) / 5 * w, wd = R(86, 124), s = R.int(1, 99), top = i % 3 === 1 ? f(x) - R(150, 260) : -900; p(x, wd, X => pillar(c, X, top, f(x) + 14, wd, pal, s, 0.75)); }
+        for (let i = 0; i < 7; i++) { const x = R(0, w), s = R(50, 120), sd = R.int(1, 999); p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.teal, G_.ice, G_.teal, G_.gold]), sd, { dim: 0.14, n: 6 })); } for (let i = 0; i < 12; i++) { const x = R(0, w), s = R(26, 70), sd = R.int(1, 99); p(x, s, X => B.rock(c, X, f(x) + 10, s, { mid: mix(pal.mid, pal.lit, 0.3) }, sd)); } A.floor(c, w, h, f, pal, 13);
+      } },
+      { par: 0.29, w: 2, paint(c, w, h, R, p) {
+        const pal = haze(P_.hall, '#22424c', 0.16), f = ridge(27, w, 490, 20, 4); for (let i = 0; i < 9; i++) { const x = (i + R(0, 1)) / 9 * w, s = R(60, 150), sd = R.int(1, 999); if (i % 3 === 0) p(x, 90, X => { c.save(); c.translate(X, f(x) + 10); c.rotate(R(-0.16, 0.16)); pillar(c, 0, -R(90, 190), 0, 74, pal, sd % 90, 0.9); c.restore(); }); else p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.teal, G_.ice, G_.gold, G_.teal]), sd, { n: 6, alt: G_.gold })); } A.floor(c, w, h, f, pal, 23); teeth(c, p, R, w, f, 12, [20, 60], [0.3, 0.44], pal, true);
+      } },
+    ],
+    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 5; i++) { const x = (i + R(0.1, 0.9)) / 5 * w, s = R(70, 130), sd = R.int(1, 999); p(x, s * 1.4, X => { B.rock(c, X, h + 44, s * 1.4, { mid: '#1c2c34' }, sd); if (i % 2) A.bunch(c, X, h + 16, s * 0.8, G_.teal, sd, { dim: 0.45, n: 5, halo: 0 }); }); } } }],
+    live(t, k) { if (k !== 1) return; for (let i = 0; i < 34; i++) { const x = ((i * 149 + Math.sin(t * 0.7 + i) * 26 - G.camX * 0.2) % (W + 40) + W + 40) % (W + 40) - 20, y = 540 - ((i * 83 + t * (22 + i % 6 * 9)) % 520); A.glow(x, y, 3 + i % 3 * 1.6, i % 3 ? '#ffb45a' : '#8ff5e8', 0.8); } },
   });
 })();

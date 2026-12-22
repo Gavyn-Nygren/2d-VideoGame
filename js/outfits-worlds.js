@@ -138,9 +138,9 @@ defineOutfit('iceage', { // Ice Age Glacier
   pip: [['headband', { col: '#c8a070', stripe: '#f4ead0' }], ['cavefur', { col: '#c8a070', spots: '#7a4a1a' }]],
   bo: [['hood', { col: '#9a7a5a', fur: '#f4ead0' }], ['cavefur', { col: '#e8d8b0', spots: '#9a7a5a' }]],
 });
-defineOutfit('explorers1883', { // Krakatoa Ash Run: the leader's explorer hat is the level's own
-  pip: [['vest', { col: '#c8b080' }], ['scarf', { col: '#e8483a' }]],
-  bo: [['vest', { col: '#a89060' }], ['scarf', { col: '#2fbf9f' }], ['backpack', { col: '#7a5a3a' }]],
+defineOutfit('explorers1883', { // Krakatoa Ash Run
+  pip: [['pith', {}], ['vest', { col: '#c8b080' }], ['neckerchief', { col: '#e8483a' }]],
+  bo: [['bandana', { col: '#2fbf9f' }], ['vest', { col: '#a89060' }], ['neckerchief', { col: '#2fbf9f' }], ['backpack', { col: '#7a5a3a' }]],
 });
 
 /* ---------- World 10 Collector's Vault (boss): the heroes' capes ---------- */
