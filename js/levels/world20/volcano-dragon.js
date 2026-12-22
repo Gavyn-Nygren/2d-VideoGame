@@ -61,7 +61,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.dragon = {
-  medals: { bronze: 'Bring the cake home', goals: [{ key: 'time', gold: 290, silver: 470 }, { key: 'bonks', gold: 14, silver: 34, word: 'bonk', words: 'bonks' }, { key: 'candles', gold: 0.6, more: true, pct: true, word: 'the candles' }] },
+  medals: { bronze: 'Bring the cake home', goals: [{ key: 'time', gold: 290, silver: 470 }, { key: 'bonks', gold: 14, silver: 34, word: 'bonk', words: 'bonks' }, { key: 'candles', gold: 0.5, more: true, pct: true, word: 'the candles' }] },
   medalValues: () => ({ bonks: G.mst.bonks, candles: G.mst.got / VDW().max }),
 
   setup(st) {

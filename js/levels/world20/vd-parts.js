@@ -74,6 +74,7 @@ Object.assign(MODES.dragon, {
   lift(st, dt) {
     const X = VDX, L = st.lift, c = st.c, [p, b] = st.h, on = h => h.mode === 'walk' && h.plat && h.plat.k === 'lift', both = on(p) && on(b), up = L.y < 3820; L.both = both; L.still += dt; L.hitT = Math.max(0, (L.hitT || 0) - dt);
     if (up && L.y > X.liftTop + 3) for (const h of st.h) { h.x = clamp(h.x, X.lift + 14, X.lift + X.liftW - 14); }
+    if (L.done) { if (st.lim[0] < X.lift + 14 && Math.max(p.y, b.y) < X.liftTop + 60) st.lim[0] = X.lift + 14; } // (the tower's own posts keep them up there)
     if (L.y > X.liftTop + 0.5) { if (up && L.still > 1.3) L.want = Math.min(3868, L.want + 24 * dt); const y0 = L.y; L.y += clamp((L.want - L.y) * Math.min(1, dt * 7), -400 * dt, 200 * dt); L.y = Math.max(X.liftTop, L.y); for (const h of st.h) if (on(h)) h.y += L.y - y0; }
     if (L.want <= X.liftTop && L.y < X.liftTop + 3) { L.y = X.liftTop; if (!L.done) { L.done = 1; Sfx.play('vdThud'); fxShake(0.12); c.clip = null; this.fly(st, 6500, 1700, false, 2); st.br = null; c.face = 1; } }
     // his tricks
