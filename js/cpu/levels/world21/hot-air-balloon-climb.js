@@ -2,74 +2,42 @@
 'use strict';
 
 (() => {
-  /* 21-1 Hot Air Balloon Climb (MODES.balloon): the computer does whichever job the climb gives it (G.mst.burner says
-     who burns; the other one steers) and reads what the crew needs from G.mst.plan, made once a step by
-     MODES.balloon.plan (the same thing the prompts and job panels read): tx, where to steer, and vy, how fast to climb.
-     BURNER: it holds the burner while the heat is below the heat that holds the wanted climb speed (plus a nudge for the
-     difference between the wanted and the real speed), and lets go above it, with a little gap so it pulses like a
-     person. It never lets the heat into the red (no sputter), unless the gold burner is on. The plan makes it wait
-     under an island row, an island, the dock or a storm cloud that is over the balloon (so it waits for the steerer to
-     line up with the gap), wait below a flock of birds that would be over it while it passes their height (then it
-     burns up behind them), and over the dock it eases off to float down gently.
-     STEERER: it pulls ◀ or ▶ toward the plan's x with a speed it can still stop from (bang-bang on the push it needs,
-     with the wind and the gold breeze taken into account), and holds steady (the action) when it is there but still
-     drifting. The plan's x threads the next gap, goes around storm clouds and islands, grabs stars and party balloons
-     on the way when that's cheap, and lines up over the dock once above it.
-     It can never climb alone: as the steerer it can't heat the balloon, and as the burner the plan keeps it waiting
-     under the first island row (whose gap is never above the start). With a person who does nothing it waits too
-     (CPU.idleStop).
-     With a person it says short things ("Steer to the gap!", "Burn! Up we go!", "Little puffs!", "Bzzt!"). Bubbles only
-     show in 1-player mode (cpuSay). Team brains always play at full skill. */
+  /* How the computer plays Hot Air Balloon Climb (MODES.balloon)
+     It does what the other one is not doing. If the friend stands at the burner, it steers; if nobody is there, it burns (two
+     computers: Pip burns, Bo steers).
+       STEER  stand left or right of the middle, further out the more push is needed, toward BL.lane, away from a glowing
+              lightning strip or out of a comet's way. Tears and geese on the way: sew, shoo.
+       BURN   hold the action in the middle; only hover while there is rock over the bag.
+     When she is torn open each takes a side, then the burner is lit. At the harbour each takes an end. */
   const M = () => MODES.balloon;
-
+  const rel = (s, p) => cpuCx(p) - s.x;
+  // is there rock over the bag within `far` px?
+  function roof(s, far) { const top = BL.gy - s.alt - 285; for (const rk of s.rocks) { const r = rk[0], b = rk[1].y + rk[1].h; if (b < top + 200 && b > top - far && s.x + BL.bagR + 26 > r.x && s.x - BL.bagR - 26 < r.x + r.w) return true; const dy = BL.gy - s.alt; if (r.y < dy + 10 && b > dy - 150 - far * 0.6 && b < dy + 10 && s.x + BL.half + 8 > r.x && s.x - BL.half - 8 < r.x + r.w) return true; } return false; }
+  function lean(s) { // -1 .. 1: the weight that is wanted now
+    let tx = M().laneX(s.alt + 70), v = null; const b = s.bolt, k = s.comet;
+    if (b && !b.hit && Math.abs(s.x - b.x) < 175) v = (s.x === b.x ? 1 : Math.sign(s.x - b.x)) * (b.x < 330 ? 1 : b.x > 870 ? -1 : 1) * 190 * (b.x < 330 && s.x < b.x || b.x > 870 && s.x > b.x ? -1 : 1), v = b.x < 330 ? 190 : b.x > 870 ? -190 : v;
+    else if (k && !k.hit && k.t < 2.3) { const by = s.deck.y - BL.bagY, t = clamp((by - k.y) / (k.vy + Math.max(0, s.vy)), 0, 2.4), dx = k.x + k.vx * t - s.x - s.vx * t; if (Math.abs(dx) < 150) v = dx > 0 ? -170 : 170; }
+    if (v === null) v = clamp((tx - s.x) * 0.9, -165, 165) - s.gust * 40; return clamp((v - s.vx) * 0.014, -1, 1);
+  }
   cpuBrain('balloon', {
-    reset(S) { S.hold = false; S.holdT = 0; S.waitT = 0; S.lowT = 0; S.zaps = null; },
-    bubblePos(p) { return M().bubblePos(p); },
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.b || !st.plan || info.intro || st.state !== 'ride') { S.hold = false; return out; }
-      const B = M().BALLOON, b = st.b, pl = st.plan, human = !info.partnerCpu;
-      if (p.id === st.burner) {
-        // the heat that holds the wanted climb, nudged by how far off the real climb is
-        const lim = st.goldBurn ? 0.98 : B.hot - 0.03;
-        const hw = Math.min(lim, M().heatFor(pl.vy) + clamp((pl.vy - b.vy) * 0.004, -0.3, 0.3));
-        S.holdT += dt;
-        if (b.sput > 0) S.hold = false;
-        else if (S.hold && b.heat > hw + 0.02 && S.holdT > 0.1) { S.hold = false; S.holdT = 0; }
-        else if (!S.hold && b.heat < hw - 0.02 && S.holdT > 0.08) { S.hold = true; S.holdT = 0; }
-        if (b.heat > lim) S.hold = false;
-        if (S.hold) out.act = true;
-        if (human) {
-          // waiting under something while the person steers
-          S.waitT = pl.burn === 'wait' || pl.burn === 'hold' ? S.waitT + dt : 0;
-          if (S.waitT > 2.2 && (pl.steer === 'left' || pl.steer === 'right')) cpuSay(p, pl.why === 'dock' ? 'Steer over the dock!' : pl.why === 'storm' ? 'Steer around the cloud!' : 'Steer to the gap!');
-          else if (pl.burn === 'birds') cpuSay(p, 'Wait for the birds!');
-          else if (pl.burn === 'land') cpuSay(p, 'Floating down...');
-        }
-      } else {
-        // steer toward the plan's x, with a speed it can stop from
-        const dx = pl.tx - b.x, wind = M().pushAt(st);
-        const vWant = Math.abs(dx) < 6 ? 0 : clamp(dx * 1.7, -150, 150);
-        const need = (vWant - b.vx) * 3 + b.vx * B.damp - wind;
-        // pull in short bursts that add up to the push it needs (so it can hold still against the wind)
-        S.sd = clamp((S.sd || 0) + need / B.steerA, -1.5, 1.5);
-        if (S.sd > 0.5) { out.right = true; S.sd -= 1; } else if (S.sd < -0.5) { out.left = true; S.sd += 1; }
-        if (Math.abs(dx) < 16 && Math.abs(b.vx) > 28 && Math.abs(wind) < 1) { out.act = true; out.left = out.right = false; }
-        if (human) {
-          // the person burns: ask for heat when nothing is in the way, and puffs over the dock
-          S.lowT = (pl.burn === 'burn') && b.vy < 30 ? S.lowT + dt : 0;
-          if (S.lowT > 2.5) cpuSay(p, b.h < 5 ? 'Burn! Up we go!' : 'Burn! Hold it up!');
-          else if (pl.burn === 'hot' || pl.burn === 'cool') cpuSay(p, 'Too hot! Little puffs!');
-          else if (pl.burn === 'land' && b.vy < -B.soft + 15) cpuSay(p, 'Slow! A little puff!', 1.2);
-          else if (pl.burn === 'wait' && b.vy > 40) cpuSay(p, 'Wait! I\'m lining up!');
-        }
+    think(st, p, o, dt, info) {
+      const s = info.mst, out = {}; if (!s || !p.alive || info.intro) return out; const d = s.deck, ph = s.phase, go = (x, dead = 8) => cpuSeek(out, p, s.x + x, dead), at = (x, m = 26) => Math.abs(rel(s, p) - x) < m, me = p.id ? 1 : -1;
+      if (ph === 'moored') { const E = info.L.door; cpuSeek(out, p, E.x + E.w / 2 + (p.id ? 12 : -12), 8); if (p.grounded && Math.abs(p.vx) < 5 && cpuFor(st, 'stuck', Math.abs(E.x - p.x) > 60, dt) > 0.5) out.jump = 'tap'; return out; }
+      const or = rel(s, o), oBurn = Math.abs(or) < 46, first = info.partnerCpu ? !p.id : !(cpuFor(st, 'ob', oBurn, dt) > 0.25);
+      if (ph === 'ground') { const on = p.onMover === d; if (info.partnerCpu) { go(p.id ? 70 : 0); if (first && on && o.onMover === d && at(0, 40)) out.act = true; } else { const wait = cpuFor(st, 'both', on && o.onMover === d, dt); go(wait > 3.5 && !oBurn ? 0 : oBurn ? -60 : 74); if (wait > 3.5 && at(0, 40) && !oBurn) out.act = true; else if (wait > 1) cpuSay(p, 'Light the burner!'); } return out; }
+      if (ph === 'dock') { const side = info.partnerCpu ? me : or > 10 ? -1 : or < -10 ? 1 : me; go(side * 100); if (at(side * 100, 34)) { out.act = true; if (!s.pull[0] || !s.pull[1]) cpuSay(p, 'Take the other end!'); } return out; }
+      const tears = s.tears, free = t => info.partnerCpu || Math.abs(or - t.side * BL.basket) > 40;
+      if (ph === 'rip' || ph === 'boost') {
+        const t = tears.find(q => q.side === (info.partnerCpu ? me : or > 0 ? -1 : 1)) || tears.find(free); if (t) { go(t.side * BL.basket); if (at(t.side * BL.basket)) out.act = true; } else if (!tears.length && (first || !oBurn)) { go(0); if (at(0, 38)) out.act = true; } else go(70 * me); return out;
       }
-      if (human) {
-        const z = st.stats.zaps + st.stats.birds;
-        if (S.zaps != null && z > S.zaps) cpuSay(p, st.stats.birds > (S.birds || 0) ? 'Boing! Sorry, birdie!' : 'Bzzt! Oops!', 1.6);
-        S.zaps = z; S.birds = st.stats.birds;
-      }
-      return out;
+      // jobs: geese first, then tears, then steering and burning. The burner only leaves his flame for the far side of two jobs
+      const busy = [...s.geese.filter(g => g.st === 'sit' || (g.st === 'in' && g.t > 0.4)).map(g => ({ x: g.s * (g.r > 0.9 ? 112 : 58), goose: 1, side: g.s })), ...tears.map(t => ({ x: t.side * BL.basket, side: t.side }))];
+      const danger = (s.bolt && !s.bolt.hit && Math.abs(s.x - s.bolt.x) < 175); let job = null;
+      if (busy.length && !danger) { const mine = busy.filter(j => info.partnerCpu ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : Math.abs(or - j.x) > 34); job = (first && !info.partnerCpu ? mine.filter(() => tears.length > 1 || s.heat > 0.6 || oBurn) : mine).sort((a, b) => Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
+      if (job) { go(job.x, 6); if (!job.goose && at(job.x, 30)) out.act = true; return out; }
+      const w = lean(s);
+      if (first) { if (danger && Math.abs(w) > 0.5) { go(w * 110); return out; } go(0); if (at(0, 40)) out.act = roof(s, 150) ? s.heat < BL.hover + (s.vy < -12 ? 0.1 : -0.02) : s.heat < 0.96; return out; }
+      go(clamp(w * 1.5, -1, 1) * 108, 9); return out;
     },
   });
 })();

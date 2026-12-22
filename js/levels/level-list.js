@@ -2929,7 +2929,7 @@ const WORLDS = [
       stone: '#a9563a', stoneLight: '#c06a48', stoneEdge: '#7a3a26', grass: '#e8c27a', grassDark: '#b98f45', plank: '#b77a45', plankDark: '#704622', rope: '#e9d29a', ropeDark: '#7a5a2a' } },
   // World 20: the second boss world (Gavyn: a boss world every 10 worlds): a volcanic sunset (dusky red and orange sky,
   // dark basalt stone, glowing orange lava accents on top)
-  { name: 'Dragon Peak', blurb: 'Climb the volcano, dunk a grumpy dragon in his hot tub, ring his gong and race him down!',
+  { name: 'Dragon Peak', blurb: 'A dragon took the birthday cake! Climb his volcano, ring his gong and race home on the lava.',
     theme: { skyTop: '#5b2346', skyBot: '#ff9450', hillFar: '#8a3b3f', hillNear: '#5e2a33', sun: 'rgba(255, 200, 120, 0.95)', sunGlow: 'rgba(255, 120, 60, 0.42)',
       stone: '#3d3542', stoneLight: '#4d4453', stoneEdge: '#25202b', grass: '#ff8a3d', grassDark: '#c4501f', plank: '#8a5a3a', plankDark: '#4e3022', rope: '#e8c27a', ropeDark: '#6b4a22' } },
   // World 21: the sky, bright and breezy (a deep blue sky fading to a pale morning glow; fluffy white cloud ground with a lilac underside)
