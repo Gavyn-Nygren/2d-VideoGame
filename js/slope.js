@@ -23,7 +23,7 @@ const Slope = {
     q.draw = (view, k) => this.draw(q, view, k); return q;
   },
   draw(q, view, k) {
-    const V = view || Cam.view(), z = k || (Cam.on ? Math.max(1, Cam.cfg.zoom * 0.94) : 1), sharp = Math.min(3, Math.max(1, canvas.width / W * z)), a = Math.floor(Math.max(V.x - 20, q.x0 - 30, q.from) / this.CW), b = Math.floor(Math.min(V.x + V.w + 20, q.x1 + 30, q.to) / this.CW);
+    const V = view || Cam.view(), z = k || (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1), sharp = Math.min(3, Math.max(1, canvas.width / W * z)), a = Math.floor(Math.max(V.x - 20, q.x0 - 30, q.from) / this.CW), b = Math.floor(Math.min(V.x + V.w + 20, q.x1 + 30, q.to) / this.CW);
     for (let i = a; i <= b; i++) this.put(this.piece(q, i, sharp));
     if (V.x + V.w > q.x0 - 900 && V.x < q.x1 + 900 && (b + 1) * this.CW < q.x1 && b >= a) this.piece(q, b + 1, sharp);   // (the next one, before it is needed)
   },
