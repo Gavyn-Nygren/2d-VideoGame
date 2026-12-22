@@ -56,7 +56,6 @@
         if (air) L = [{ wait: 0, jump: 0, duck: 0, free: me.cut }, { wait: 0, jump: 0.35, duck: 0 }, { wait: 0, jump: 1.2, duck: 0 }].concat(sk.dive > 0 ? [{ wait: 0, jump: 0, duck: 0, dive: true, once: true, free: me.cut }] : []);
         else { L = [{ wait: 9, jump: 0, duck: 0 }, { wait: 9, jump: 0, duck: 0.35 }, { wait: 9, jump: 0, duck: 0.7 }]; for (const w of [0, 0.1, 0.2, 0.32, 0.46]) for (const j of [0.06, 0.36, 1.1]) L.push({ wait: w, jump: j, duck: 0, cost: 2 + j }); }
         let best = null, bs = -1e9, free = 0; for (const P of L) { const s = follow(S, st, me, sk, P) - (P.cost || 0); if (s > bs) { bs = s; best = P; } if (s >= sk.look * 100 - 2) free++; } S.P = best; S.bad = free === 0 && bs < 45; S.hold = best.jump; S.go = best.wait + (best.jump ? sk.late * Math.random() : 0);
-        if (window.RPT) window.RPT(p.id, me, best, bs, S);
         // downhill with nothing in the way: slide
         if (!air && best.wait > 5 && !best.duck && me.a > 0.12 && Math.random() < sk.dive) { const d = follow(S, st, me, sk, L[2]); if (d > bs - 12) S.P = L[2]; }
       }
