@@ -2,60 +2,44 @@
 'use strict';
 
 (() => {
-  /* 29-2 Shadow Sneak (MODES.shadowsneak): G.mst.sneak says who creeps through the courtyard this stretch; the other
-     tosses pebbles from the wall walk. Both jobs read MODES.shadowsneak.plan(st), the same plan the prompts, the
-     "toss here" ring and the HUD chips read (it looks a few seconds ahead with the level's own guard rules).
-     SNEAKER (plan.sneak): creeps to the next hiding spot only when the look-ahead says nobody will see it on the way,
-     waits hidden otherwise, turns back to the last spot if the way closes, dashes only where nobody can hear, hops
-     crates and creaky boards, pulls the lever in the gatehouse arch, and in a chase sprints for the hiding spot (not one
-     of the red-eyed ones they saw it near) or gatehouse it can reach with the guards farthest behind, hops a guard in
-     the way, slides (▼) when a guard is close behind and the run is long, then stays still until they give up.
-     THROWER (plan.toss): walks and slides the aim ring onto the pebble spot the plan picked (the one that opens the
-     way soonest; two pebbles for two guards), tosses, then waits. In a chase it leads the nearest chasing guard with
-     pebbles ("Bonk!"). When the lever is pulled it walks through the tower door.
-     The level's gold owl (stuck 45 s at a post) only hoots at the plan's pebble spot; the thrower brain does not toss
-     while it is on its way.
-     It can't finish alone: the sneaker can't lure the sentries and the thrower can't pull the levers, and each needs
-     the other to walk through the gate. It waits for a slow person (the plan is worked out again all the time) and
-     after 12 s with no person pressing anything the level takes a break; the shared idle stop (CPU.idleStop) waits too. */
+  /* 29-2 Shadow Sneak (MODES.shadowsneak): Pip throws pebbles, Bo pops baskets on heads, all level long. Both read
+     MODES.shadowsneak.plan(st, id), the same plan the prompts read. It runs the guards' own rules a few seconds ahead, so
+     the computer goes to the next hiding place only when nobody will see it on the way, Pip throws only when that lets
+     the partner get behind the guard, and Bo leaves the bamboo only when the way to a guard's back is clear.
+     With a person it plays the same, waits hidden for as long as they like, and says what it is waiting for.
+     It can't finish alone: sentries need a pebble and a basket, and the gate, the koi, the shadow monster and the scroll
+     all take two. Team brains always play at full skill. */
   const M = () => MODES.shadowsneak;
   cpuBrain('shadowsneak', {
-    reset(S) { S.hold = 0; S.wait = 0; },
+    reset(S) { S.dist = 0; S.wait = 0; S.hopT = 0; S.tapT = 0; S.liftT = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.c || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), human = !info.partnerCpu, sn = st.sn, th = st.th;
-      if (p.id === st.sneak) {
-        const sp = pl.sneak;
-        if (sp.dir > 0) out.right = true; else if (sp.dir < 0) out.left = true;
-        if (sp.jump) out.jump = 'tap';
-        if (sp.slide) out.down = true;
-        if (sp.mode === 'pull') out.act = 'tap';
-        else if (sp.dash && sp.dir && (sp.mode === 'go' || sp.mode === 'gate')) out.act = true;
-        if (human) {
-          S.wait = sp.mode === 'wait' && sp.wait === Infinity ? S.wait + dt : 0;
-          if (st.chase && st.chase.lose != null) cpuSay(p, 'Shh... hiding!', 1.4);
-          else if (st.chase) cpuSay(p, 'Bonk them with pebbles!', 1.4);
-          else if (S.wait > 2.5) cpuSay(p, st.k === 0 || st.waitT > 8 ? 'Toss a pebble at the ring!' : 'Toss a pebble to lure him away!', 1.8);
-          else if (sp.mode === 'partner') cpuSay(p, 'Gate is open! Come through the tower!', 1.6);
-          else if (sp.mode === 'pull') cpuSay(p, 'Pulling the lever!', 1.0);
-        }
-        return out;
+      const out = {}, st = info.mst; S.hopT -= dt; S.tapT -= dt;
+      if (!st || !st.h || info.intro || st.waiting) return out;
+      const id = p.id, h = st.h[id], pl = M().plan(st, id), human = !info.partnerCpu, mate = st.h[o.id];
+      if (pl.act === 'none') return out;
+      const to = (x, slack = 7) => { if (x - h.x > slack) out.right = true; else if (h.x - x > slack) out.left = true; }, tap = (every = 0.3) => { if (S.tapT <= 0) { out.act = 'tap'; S.tapT = every; } }, hop = () => { if (S.hopT <= 0) { out.jump = 'tap'; S.hopT = 0.25; } };
+      if (st.state === 'run') {
+        out.left = true; if (pl.duck) out.down = true; if (pl.m && !pl.m.dizzy && pl.md > 24 && pl.md < (id ? 118 : 360) && !st.peb.some(q => q.hit === pl.m)) { tap(0.45); if (human) cpuSay(p, id ? 'Basket!' : 'Pebble!', 0.8); }
+        if (pl.hop && !pl.duck && !(pl.m && pl.m.dizzy)) hop(); return out;
       }
-      const tp = pl.toss;
-      if (tp.dir > 0) out.right = true; else if (tp.dir < 0) out.left = true;
-      if (tp.aim > 0) out.jump = true; else if (tp.aim < 0) out.down = true;
-      // a short steady moment on the ring before the toss, like a person lining it up
-      S.hold = tp.ready ? S.hold + dt : 0;
-      if (tp.ready && S.hold > (tp.mode === 'bonk' ? 0.04 : 0.12)) out.act = 'tap';
-      if (human) {
-        if (tp.mode === 'bonk') cpuSay(p, 'Run and hide! I\'ll bonk them!', 1.4);
-        else if (tp.mode === 'toss' && tp.ready) cpuSay(p, 'Tik! Watch the guard...', 1.2);
-        else if (tp.mode === 'hold' && pl.sneak.mode === 'go' && pl.sneak.safe && sn.hidden) cpuSay(p, 'Go now! Sneak past!', 1.4);
-        else if (tp.mode === 'hold' && pl.sneak.mode === 'pull') cpuSay(p, 'Pull the lever!', 1.4);
-        else if (tp.mode === 'partner') cpuSay(p, 'Come through the gate!', 1.4);
+      if (st.state !== 'go') return out;
+      if (id === 0 && st.aim >= 0) { if (Math.abs(M().aimX(st, h) - h.x) < S.dist) out.act = true; return out; }           // (let go when it reaches far enough)
+      S.wait = pl.act === 'wait' ? S.wait + dt : 0;
+      const side = id ? 15 : -15;                                     // (two in one hiding place stand side by side)
+      switch (pl.act) {
+        case 'throw': S.dist = pl.dist; if (h.face < 0) { out.right = true; return out; } if (Math.abs(h.vx) < 40) { out.act = true; if (human) cpuSay(p, 'Watch this... now, sneak up!', 1.6); } return out;
+        case 'bop': tap(0.2); return out;
+        case 'save': if (id) { to(pl.x, 30); if (pl.bop) tap(0.2); } else if (pl.hit) { const d = pl.hit.x - h.x; if (d * h.face < 0) to(pl.hit.x, 4); else if (!st.peb.length) tap(0.4); } if (human) cpuSay(p, 'Hang on, I\'ve got him!', 1.2); return out;
+        case 'hide': to(pl.x + side, 10); if (human && M().chasedBy(st, id)) cpuSay(p, 'Aah! Help!', 1); return out;
+        case 'swim': to(pl.x, 12); if (pl.duck) out.down = true; if (human && Math.abs(pl.x - h.x) < 60 && Math.abs(mate.x - pl.x) > 200) cpuSay(p, 'Come to the big koi!', 1.6); return out;
+        case 'pose': if (human && Math.abs(mate.vx) > 40 && S.hush !== Math.floor(st.clock)) { S.hush = Math.floor(st.clock); cpuSay(p, 'Freeze!', 0.9); } return out;
+        case 'lamp': to(pl.x, 10); if (human) cpuSay(p, 'Stand in the light with me!', 1.6); return out;
+        case 'monster': to(pl.x, 10); if (S.hopT <= 0 && !h.air) { out.jump = 'tap'; S.hopT = 0.95; if (human) cpuSay(p, 'Jump with me! Raaawr!', 1.2); } return out;
+        case 'lift': to(pl.x, 12); if (Math.abs(h.x - pl.x) < 34 && !h.air) { out.act = true; if (human && !G.players[o.id].input.act) cpuSay(p, 'Hold it with me, and lift!', 1.6); } return out;
+        case 'push': to(pl.x, 6); if (human && mate.x < h.x - 160) cpuSay(p, 'The gate takes two!', 1.8); return out;
+        case 'wait': to(pl.x + (M().spotAt(h.x) ? side : 0), 12); if (human && S.wait > 3) cpuSay(p, id ? (pl.needPebble ? 'Throw a pebble past him!' : 'Shh... wait for it...') : pl.g && Math.abs(mate.x - pl.g.x) > 390 ? 'Come closer, I\'ll distract him.' : 'Shh...', 2); return out;
       }
-      return out;
+      to(pl.x, pl.act === 'sneak' ? 20 : 8); if (pl.duck) out.down = true; if (pl.hop) hop(); return out;
     },
   });
 })();

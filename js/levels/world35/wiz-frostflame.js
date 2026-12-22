@@ -584,7 +584,7 @@ function wizFFCam(st, dt) {
     const want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 60, 0, r ? r.x0 - 560 : 1e9), feet = Math.max(ps[0].y + ps[0].h, ps[1].y + ps[1].h);
     st.cam.x += (want - st.cam.x) * k(3); st.cam.y += (Math.min(0, (ph.lift && ph.lift.h > 4 || feet < 200 ? feet - 400 : 0)) - st.cam.y) * k(4);
     const s = ph.snap, g = ph.gulp;
-    if (s && !s.off && s.met && ps.every(p => wizFFCx(p) > s.x0)) { lead = at(s.x + 20, 260); hx = 190; }
+    if (s && !s.off && s.met && ps.every(p => wizFFCx(p) > s.x0)) { lead = at(s.x + 20, 260); hx = 300; }
     else if (g && g.mode !== 'sleep' && g.mode !== 'gone') lead = at(Math.max(g.x - 60, Math.min(ps[0].x, ps[1].x) - 330), 380);
   }
   if (Cam.on) Cam.lead = lead;

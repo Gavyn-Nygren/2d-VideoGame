@@ -1,8 +1,8 @@
 /* Pip & Bo - Computer partner: 35-1 Moonwick Academy, class 'glow' (Light Spell). */
 'use strict';
 
-/* The plan (rules: js/levels/world35/wiz-glow.js). The jobs are fixed per part (S.ph.light carries the wand, S.ph.find
-   does the climbing) and swap in the lantern rooms; the computer plays its player's job, reading the class's plan(st).
+/* The plan (rules: js/levels/world35/wiz-glow.js). The jobs are fixed (S.ph.light carries the wand, S.ph.find
+   does the climbing); the computer plays its player's job, reading the class's plan(st).
    It knows only what the light shows and what it has passed (the course ahead is the plan's next gate or pit).
    - LIGHT: walks to the plan's spot (up to a gate, to the edge of a pit, under a high ledge), leading the FINDER by
      half a body and waiting whenever they are out of the light; raises the wand when the FINDER climbs to a high lever;
@@ -33,6 +33,8 @@ function wizGlowBrainLight(bst, p, out, S, P) {
 function wizGlowBrainFind(bst, p, out, S, P) {
   const ph = S.ph, cx = p.x + p.w / 2, feet = p.y + p.h, K = WIZGLOW;
   if ((bst.hold = (bst.hold || 0) - DT) > 0) out.jump = true;
+  // the lever is in reach (also from the top of a jump): pull it
+  if (P.lever && !P.lever.pulled && wizGlowReach(p, P.lever) && !(P.pit && cx < P.pit.x1)) { if ((bst.tapT = (bst.tapT || 0) - DT) <= 0) { out.act = 'tap'; bst.tapT = 0.25; } }
   // in the air: steer to where the jump was meant to land
   if (!p.grounded) { if (bst.airTx != null && Math.abs(bst.airTx - cx) > 5) { if (bst.airTx > cx) out.right = true; else out.left = true; } return out; }
   bst.airTx = null;
