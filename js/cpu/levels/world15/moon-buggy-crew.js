@@ -16,7 +16,7 @@
       if (H.k === 'zip') { out.right = st.zip.x < C.zip.x1 - 90 || !k.held; return out; }
       const v = b.vx - H.vx; out[v > -12 ? 'right' : 'left'] = true; return out;
     }
-    if (!st.plug.done && b.x > st.plug.x - 520) { to(st.plug.x - 60); return out; }
+    if (!st.plug.done && b.x > st.plug.x - 520) { if (Math.abs(Math.atan2(Math.sin(b.a), Math.cos(b.a))) > 0.7 && b.x > st.plug.x - 160) out.left = true; else to(st.plug.x - 60); return out; } // (nose up against the plug: back off first)
     if (b.x > C.zip.x0 - 420 && b.x < C.zip.x0 + 20) { to(C.zip.x0 - 34); return out; }
     if (Math.abs(b.x - C.gey.x) < 220 && b.y > C.gey.top + 60) { to(C.gey.x, 24); return out; }
     if (b.x > C.sea.x0 - 520 && b.x < C.sea.x0 && !(st.ride && st.ride.up >= 1)) { to(C.sea.x0 - (W.fed >= MBUG.FULL ? 130 : 300), 26); return out; }
