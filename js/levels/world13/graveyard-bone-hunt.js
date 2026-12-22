@@ -65,7 +65,7 @@ const GBH_LAND = Land.make(440, 48, m => {
       by: [[112, { grass: '#5f9a6a', grass2: '#26584a', flowers: ['#d8f0e0', '#9fe8d0'] }], [176, { grass: '#7fa08c', grass2: '#3c6660', col: '#565a66', col2: '#3e424f', flowers: ['#ffffff', '#ffd0dc'] }], [208, { body: 'rock', col: '#6f5e52', col2: '#54443e', deep: '#140e14', stone: '#a8917a', top: 'slab', grass: '#a08d78', grass2: '#6a5a50', flowers: [], under: 'roots' }], [256, { grass: '#5d8f86', grass2: '#28525a', col: '#4d5568', col2: '#38405a', flowers: ['#c8e8ff'] }]] },
       skyTop: '#10243a', skyBot: '#e08a4a', look: { day: 0.94, sun: [730, 190], sunCol: '#ffc98a', rays: 0.2, haze: 0.05, hazeCol: '#d98a5a', shadowTint: '#1a1c38', lightTint: '#ffe4c0', mist: 0.1, mistCol: '#c8b0a0', bloom: 0.3, rim: 0.6, soft: 0.4, vignette: 0.3 } },
     tip: 'Dig up the skeleton band before midnight. When Old Hush looks your way, do not move a muscle!',
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> hold to dig and drum, tap to swat and play', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>/</kbd> hold to dig and drum, tap to swat and play' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> dig, drum, swat and play', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>/</kbd> dig, drum, swat and play' },
   });
 })();
 
@@ -77,7 +77,7 @@ const GBHu = {
 };
 
 MODES.bonehunt = {
-  medals: { bronze: 'Get the band to its midnight concert', goals: [{ key: 'time', gold: 270, silver: 420 }, { key: 'bones', gold: 40, silver: 24, more: true, word: 'bone', words: 'bones' }, { key: 'falls', gold: 4, silver: 10, word: 'fall' }] },
+  medals: { bronze: 'Get the band to its midnight concert', goals: [{ key: 'time', gold: 260, silver: 420 }, { key: 'bones', gold: 40, silver: 24, more: true, word: 'bone', words: 'bones' }, { key: 'falls', gold: 5, silver: 12, word: 'fall' }] },
   medalValues() { return { bones: Pickups.got }; },
   stats() { const st = G.mst; return [['Bones', Pickups.got + ' of ' + Pickups.total], ['Caught by Old Hush', st.caught]]; },
 
@@ -96,7 +96,7 @@ MODES.bonehunt = {
     const M = o => Movers.add(o);
     st.stones = D.stones.map((c, i) => M({ kind: 'stone', i, hx: c * T, x: c * T - D.stoneW / 2, y: gy + 95, w: D.stoneW, h: 12, k: 0, off: true }));
     st.lifts = D.lifts.map(([c, r, g], i) => M({ kind: 'lift', i, g, x: c * T - 26, y1: r * T, y0: g ? r * T + 96 : gy + 12, y: g ? r * T + 96 : gy + 12, w: 52, h: 12, k: 0, off: true }));
-    st.drums = D.drums.map(([c, r, g], i) => ({ i, g, x: c * T, y: r * T, hit: 0 })); st.drumK = [0, 0];
+    st.drums = D.drums.map(([c, r, g], i) => ({ i, g, x: c * T, y: r * T, hit: 0 })); st.drumK = [0, 0]; st.kept = [0, 0];
     st.barsM = D.bars.map((b, i) => M({ kind: 'bar', i, x: b.x - D.barW / 2, y: b.y + 60, w: D.barW, h: 10, k: 0, off: true, hit: 0, played: false }));
     const g = st.g; g.head = M({ kind: 'skull', x: g.x - 56, y: g.y, w: 112, h: 12 }); g.sh = [M({ kind: 'sh', x: g.x - 132, y: g.y + D.giant.sh, w: 74, h: 10, off: true }), M({ kind: 'sh', x: g.x + 58, y: g.y + D.giant.sh, w: 74, h: 10, off: true })];
     st.floor = M({ kind: 'floor', x: D.tower.x, y: D.tower.y, w: D.tower.w, h: 14 });
@@ -201,7 +201,9 @@ MODES.bonehunt = {
   drumStep(st, dt) {
     const by = [false, false]; for (const p of G.players) if (p.alive && st.s[p.id].m === 'drum') by[st.s[p.id].q.g] = true;
     for (const q of st.drums) { const n = G.players.some(p => p.alive && st.s[p.id].m === 'drum' && st.s[p.id].q === q); q.hit = Math.max(0, q.hit - dt * 5); q.on = n; if (n) { q.tick = (q.tick || 0) - dt; if (q.tick <= 0) { q.tick = 0.25; q.hit = 1; Sfx.play('gbDrum'); FX.ring(q.x, q.y - 26, 26, '#ffe9b0', 2.4, 0.25); } } }
-    by.forEach((on, g) => { st.drumK[g] = on ? 1.1 : Math.max(0, st.drumK[g] - dt); });
+    // once both are up there the stones stay: whoever slips back down climbs up alone
+    [149, 171].forEach((c, g) => { if (G.players.every(p => p.alive && p.grounded && GBHu.cx(p) > c * T && GBHu.feet(p) < 19 * T)) st.kept[g] = 1; });
+    by.forEach((on, g) => { st.drumK[g] = on || st.kept[g] ? 1.1 : Math.max(0, st.drumK[g] - dt); });
     for (const m of st.lifts) { const n = m.g ? m.i - 2 : m.i, want = st.drumK[m.g] > 0; m.d = want ? Math.min(1, (m.d || 0) + dt) : 0; m.k = want ? (m.d > n * 0.1 ? approach(m.k, 1, dt * 3.4) : m.k) : approach(m.k, 0, dt * 1.7); const e = m.k * m.k * (3 - 2 * m.k); m.off = m.k < 0.06; Movers.to(m, m.x, m.y0 + (m.y1 - m.y0) * e + (m.k > 0.9 ? Math.sin(st.t * 25 + m.i) * 0.6 : 0)); }
   },
 
@@ -267,7 +269,7 @@ MODES.bonehunt = {
       if (g.x >= K.to) { g.x = K.to; st.ph = 'tower'; g.zs.length = 0; g.crows.length = 0; HUD.chapter('The Bell Tower', 'One rope each: pull as the bell swings to you'); Sfx.play('gbStomp'); } return;
     }
     if (st.ph === 'depart' || st.ph === 'train') { g.x -= st.sv * dt; if (g.x < D.giant.to - 1500) { g.gone = true; g.head.off = true; g.sh.forEach(m => { m.off = true; }); return; } }
-    g.y = K.high + Math.sin(st.t * 1.4) * 2; put();
+    g.y = approach(g.y, K.high - 32 + Math.sin(st.t * 1.4) * 2, 70 * dt); put();   // (on tiptoe, so both can step across)
     if (st.ph === 'tower') for (const p of ps) if (p.alive && GBHu.feet(p) > D.gy - 60) kill(p);
   },
   // sleepy stars: they float at his eyes, from the front, over his head, from behind
@@ -311,6 +313,7 @@ MODES.bonehunt = {
       if (c.on && m.i < 6 && !m.fall && c.x > q.x + q.w + 12) { m.fall = 0.001; Sfx.play('gbSnap'); } if (m.fall) { m.fall += dt; m.vy += 500 * dt; if (m.fall > 1.6) { m.off = true; continue; } }
       Movers.to(m, q.x + (m.fall ? -m.fall * 130 : 0), (m.fall ? m.y + m.vy * dt : q.y + m.sag + Math.sin(st.t * 2.1 + m.i * 1.3) * 3 * run));
     }
+    if (st.ph === 'show' || st.ph === 'bow') for (const p of ps) if (p.alive && GBHu.feet(p) < D.stage.y + 4) { const x = clamp(p.x, D.stage.x + 14, D.stage.x + D.stage.w - 14 - p.w); if (x !== p.x) { p.x = x; p.vx = 0; } }   // (the arch's posts)
     for (const p of ps) if (p.alive && GBHu.feet(p) > 520) { FX.word('Poof!', GBHu.cx(p), p.y - 30, '#d6e8ff', 26); kill(p); }
     if (st.ph === 'board') { if (ps.every(p => p.alive && st.cars[0].on[p.id])) { st.ph = 'depart'; Sfx.play('gbWhistle'); HUD.chapter('The Ghost Train', 'Run for the engine, car by car!'); st.dep = 0; } return; }
     if (st.ph === 'depart' || st.ph === 'train' || st.ph === 'show' || st.ph === 'bow') { st.sv = approach(st.sv, 560, dt * 190); st.scroll += st.sv * dt; if (!floor.off) { Movers.to(floor, floor.x - st.sv * dt, floor.y); if (floor.x < D.tower.x - 900) floor.off = true; } st.chug = (st.chug || 0) - dt * st.sv / 560; if (st.chug <= 0) { st.chug = 0.27; if (st.ph !== 'bow') Sfx.play('gbChug'); } }

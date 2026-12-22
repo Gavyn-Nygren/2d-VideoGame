@@ -77,7 +77,7 @@
       if (M.ph === 'stride') return stride(st, p, o, M, info);
       if (M.ph === 'tower' || M.ph === 'midnight') {
         const b = M.bell, k = pair ? p.id : b.at && b.at[0] >= 0 && G.players[b.at[0]] === o ? 1 : b.at && b.at[1] >= 0 && G.players[b.at[1]] === o ? 0 : p.id, to = D.tower.rope[k], g = M.g;
-        if (cpuCx(p) < D.tower.x) { if (!p.grounded) return air(out, p, D.tower.x + 40, 6); if (feet(p) > g.y + 30) { cpuSteer(out, p, g.x, 6); out.jump = tap(p); return out; } out.right = true; if (cpuCx(p) > g.x + 44) out.jump = tap(p); return out; }
+        if (cpuCx(p) < D.tower.x || (feet(p) > D.tower.y + 2 && cpuCx(p) < D.tower.x + 90)) { if (!p.grounded) return air(out, p, D.tower.x + 40, 6); if (p.grounded && g.y > 232) return out; if (feet(p) > g.y + 30) { cpuSteer(out, p, g.x, 6); out.jump = tap(p); return out; } out.right = true; if (cpuCx(p) > g.x + 44) out.jump = tap(p); return out; }
         cpuSteer(out, p, to, 8); if (Math.abs(cpuCx(p) - to) < 24 && M.ph === 'tower' && b.side === k && !b.pulled && Math.abs(b.th) < 0.9 * (0.12 + b.hits * 0.12)) out.act = !CPU.last[p.id].act; return out;
       }
       if (M.ph === 'board') { if (M.cars[0].on[p.id]) { cpuSteer(out, p, M.cars[0].x + 110 + p.id * 40, 8); return out; } if (!p.grounded) return air(out, p, M.cars[0].x + 60, 6); out.right = true; if (cpuCx(p) > D.tower.x + D.tower.w - 18) out.jump = tap(p); return out; }
@@ -86,6 +86,7 @@
       if (M.ph !== 'walk') return out;
 
       // rolling pumpkins: hop over (or onto) them
+      if (p.grounded) for (const c of [74, 92]) if (x > c - 3 && x < c && M.rolls.some(q => !q.out && q.x > (c - 2) * T && q.x < (c + 8.5) * T)) { if (x > c - 1.2) out.left = true; return out; }
       const r = M.rolls.find(q => !q.out && q.x > cpuCx(p) - 8 && q.x - cpuCx(p) < 74 && Math.abs(q.y - feet(p) + 14) < 46); if (r && p.grounded) { out.right = true; out.jump = tap(p); return out; }
       // 1 the old gate
       const dig = k => M.digs.find(d => d.kind === k);
@@ -112,10 +113,10 @@
       }
       // the drums: whoever is over drums for the other
       for (const [g, far, a, b, l0, l1, floor] of [[0, 149.5, D.drums[0][0], D.drums[1][0], 0, 2, 24], [1, 171.7, D.drums[2][0], D.drums[3][0], 2, 6, 18]]) {
-        const over = q => q.alive && (N(q) > 177.5 || (N(q) > far && feet(q) < 19 * T)); if (over(p) && over(o)) continue;
+        const over = q => q.alive && (N(q) > 177.5 || (N(q) > far && feet(q) < 19 * T)); if (over(p) && (over(o) || M.kept[g])) continue;
         if (over(p)) { if (g === 0 || x > far) { const b0 = small(M, p, o, info, far, far + 6); if (!o.alive && b0) return digAt(st, p, b0, 1); if (p.grounded && Math.abs(cpuCx(p) - M.drums[g * 2 + 1].x) < 30) { cpuSay(p, 'Your turn! Up you come', 2.4); return { act: true }; } return go(st, p, b - 0.6, 7); } }
         if (g) { const b1 = small(M, p, o, info, 149, 157); if (b1) return digAt(st, p, b1, -1); }
-        const me = over(o) ? false : pair ? p.id === 1 - g : so.m !== 'drum';
+        const me = over(o) || M.kept[g] ? false : pair ? p.id === 1 - g : so.m !== 'drum';
         if (me) { if (p.grounded && Math.abs(cpuCx(p) - M.drums[g * 2].x) < 30 && Math.abs(feet(p) - M.drums[g * 2].y) < 8) { cpuSay(p, 'I drum, you climb!', 2.4); return { act: true }; } return go(st, p, a - 0.6, 7); }
         const L = M.lifts.slice(l0, l1), S = [{ x: (g ? 154 : 142) * T, w: (g ? 4 : 2.4) * T, y: floor * T, ok: true }, ...L.map(m => ({ x: m.x, w: m.w, y: m.y, ok: m.k > 0.93 })), { x: (g ? 171 : 149) * T, w: 6 * T, y: 18 * T, ok: true }];
         if (p.grounded && !g && x < 142) return go(st, p, 143.6); if (p.grounded && g && x < 153) return go(st, p, 156.6);
