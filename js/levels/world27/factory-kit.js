@@ -66,7 +66,8 @@ const rf27BothPlaying = (st, secs = 6) => !!st.press && st.press[0] < secs && st
 /* ---------- pops and news ---------- */
 function rf27Pop(st, x, y, s, col = '#ffffff', size = 18) {
   if (!st.pops) st.pops = [];
-  st.pops.push({ x, y, s: String(s), col, size, t: 0 });
+  s = String(s); y = wordRoom(st.pops.map(q => ({ s: q.s, x: q.x, y: q.y - q.t * 28, size: q.size, t: q.t })), s, x, y, size);
+  st.pops.push({ x, y, s, col, size, t: 0 });
   if (st.pops.length > 24) st.pops.shift();
 }
 function rf27News(st, s, gold = false, life = 4) { st.news = { s: String(s), gold, life, t: 0 }; }

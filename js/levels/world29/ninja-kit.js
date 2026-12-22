@@ -157,7 +157,7 @@ const NINJA = (() => {
 
   /* ---------- effects ---------- */
   K.fx = st => { st.parts = []; st.pops = []; st.hints = [null, null]; st.msg = null; st.hinted = {}; };
-  K.pop = (st, x, y, s, col, size) => { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); };
+  K.pop = (st, x, y, s, col, size) => { y = wordRoom(st.pops.map(q => ({ s: q.s, x: q.x, y: q.y - q.t * 30, size: q.size, t: q.t })), s, x, y, size || 18); st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); };
   K.part = (st, x, y, vx, vy, life, col, size, grav, kind) => {
     if (st.parts.length > 300) st.parts.shift();
     st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
