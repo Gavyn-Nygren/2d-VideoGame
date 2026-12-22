@@ -562,17 +562,17 @@
 
   /* ---------- music: a gallop for the town and the forest, a storm, a last mad dash ---------- */
   SONGS.royalride = {
-    bpm: 164, vol: 0.33, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'brass', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 0 },
+    bpm: 164, vol: 0.20, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'brass', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 0 },
     bass: '0 . 2 . 0 . 2 .', comp: 'x x . x x . x .', drums: { k: 'x...x...', t: 'x.xxx.xx', j: 'x.x.x.x.', s: '..x...x.' },
     sec: { A: { ch: [0, 3, 4, 0], lead: ['4 . 4 5 4 2 0 2', '3 . 5 . 7 . 5 .', '6 . 6 5 4 3 1 3', '4 2 0 2 0 - - .'], lead2: ['0 - - - 2 - - -', '3 - - - 5 - - -', '4 - - - 1 - - -', '0 - - - 0 - . .'] }, B: { ch: [5, 3, 0, 4], lead: ['7 . 7 6 5 . 5 4', '5 . 5 4 3 . 1 .', '2 . 4 . 7 . 4 .', '6 5 4 3 4 - . .'] } },
   };
   SONGS.royalstorm = {
-    bpm: 164, vol: 0.34, root: 54, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 164, vol: 0.29, root: 54, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 0 . 0 0 0 . 0', comp: 'x . x . x x . x', drums: { k: 'x..xx..x', t: 'xxx.xxx.', s: '....x...', j: 'x...x...' },
     sec: { A: { ch: [0, 5, 3, 4], lead: ['0 . 2 . 4 - 3 2', '5 - 4 - 2 - 0 .', '3 . 5 . 7 - 5 3', '4 - - 3 4 - . .'], lead2: ['. . . . 7 . 4 .', '. . . . 9 . 7 .', '. . . . 7 . 5 .', '8 . 7 . 6 . 4 .'] }, B: { ch: [5, 6, 0, 4], lead: ['7 - 5 - 7 - 9 -', '8 - 6 - 4 - 6 -', '7 . 7 . 4 . 2 .', '4 - 6 - 8 - . .'] } },
   };
   SONGS.royalfinal = {
-    bpm: 178, vol: 0.34, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bpm: 178, vol: 0.27, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
     bass: '0 0 2 0 0 0 2 0', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x.x.x.x.' },
     sec: { A: { ch: [0, 4, 5, 3], lead: ['0 . 2 . 4 - 4 5', '4 . 1 . 6 - 4 .', '5 . 7 . 9 - 7 5', '5 - 3 - 5 - 4 .'], lead2: ['7 . . 7 . . 9 .', '8 . . 6 . . 8 .', '7 . . 9 . . 7 .', '7 . . 5 . . 7 .'] }, B: { ch: [3, 0, 1, 4], lead: ['7 . 5 . 3 . 5 7', '7 . 4 . 2 . 4 .', '8 . 5 . 3 . 5 .', '6 - 8 - 11 - - .'] } },
   };

@@ -513,7 +513,7 @@ Object.assign(MODES.ptero, {
 
 /* ---------- the music: a wide open flying tune, and its stormy sister ---------- */
 SONGS.pteroride = {
-  bpm: 132, vol: 0.19, root: 53, scale: 'major', form: ['A', 'A', 'B', 'A'],
+  bpm: 132, vol: 0.24, root: 53, scale: 'major', form: ['A', 'A', 'B', 'A'],
   inst: { lead: 'flute', bass: 'upright', comp: 'strings', arp: 'marimba' }, oct: { arp: 1, lead: 1 },
   bass: '0 . 0 . 2 . 0 .', comp: 'x . . . x . . .', arp: '0 2 1 2 0 2 1 2',
   drums: { t: 'x.....x.x.......', z: 'x.x.x.x.x.x.x.x.', w: '....o.......o...' },
@@ -523,7 +523,7 @@ SONGS.pteroride = {
   },
 };
 SONGS.pterostorm = {
-  bpm: 152, vol: 0.22, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'C'],
+  bpm: 152, vol: 0.32, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'C'],
   inst: { lead: 'brass', bass: 'tuba', arp: 'marimba', comp: 'strings' }, oct: { arp: 1 },
   bass: '0 0 . 0 0 . 0 2', arp: '0 1 2 1 0 1 2 3', comp: 'x . . x . . x .',
   drums: { T: 'x..x..x...x..x..', t: '......x.......xx', k: 'x...x...x...x...', z: 'x.xxx.xxx.xxx.xx' },

@@ -2,7 +2,8 @@
    use (POPDRAGON_ROUTE in popdragon-route.js), so a thing you can hit is drawn exactly where it stands.
    Uses three.js through K3D.T, but only inside the functions below, which run after the 3D kit has loaded.
 
-   POPDRAGON_ART.build(K) fills the scene once: the attic room (floor, walls, the sloping roof, the night window), the
+   POPDRAGON_ART.build(K) fills the scene once: the attic bedroom (floor, the painted walls and ceiling
+   of POPDRAGON_MURAL in popdragon-mural.js, the night window), the
    writer's desk with the open storybook, the brass lamp, the teacup and its steam rings, the pencil pot's forest, the
    stack of books, the ink bottle and quill, the ruler, the jam jar and the paper cobweb, the desk clutter; then the
    paper stars (one batched family), the bookmark hoops, the gold signs and the runaway page.
@@ -32,7 +33,7 @@ const POPDRAGON_ART = (function () {
     const planks = K3.paint('pdFloor', 1024, 1024, (c, w, h) => {
       const r = P.rng(501);
       for (let i = 0; i < 8; i++) {
-        c.fillStyle = mixHex('#5a3c26', '#6e4a30', r()); c.fillRect(0, i * h / 8, w, h / 8);
+        c.fillStyle = mixHex('#8f633f', '#a97a50', r()); c.fillRect(0, i * h / 8, w, h / 8);
         for (let k = 0; k < 70; k++) { c.strokeStyle = r() < 0.5 ? 'rgba(30,15,5,0.2)' : 'rgba(255,220,170,0.06)'; c.lineWidth = 1 + r() * 2; const y = i * h / 8 + r() * h / 8; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 40) c.lineTo(x, y + Math.sin(x * 0.012 + k) * 2.5); c.stroke(); }
         c.fillStyle = 'rgba(15,8,2,0.6)'; c.fillRect(0, i * h / 8, w, 4);
         for (let k = 0; k < 3; k++) { const x = r() * w; c.fillRect(x, i * h / 8, 3, h / 8); c.fillStyle = 'rgba(200,170,120,0.5)'; c.beginPath(); c.arc(x + 20, i * h / 8 + 10, 3, 0, Math.PI * 2); c.arc(x + 20, i * h / 8 + h / 8 - 10, 3, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(15,8,2,0.6)'; }
@@ -48,13 +49,8 @@ const POPDRAGON_ART = (function () {
     });
     const rug = new T.Mesh(new T.CircleGeometry(40, 64).rotateX(-Math.PI / 2), K3.toon('#ffffff', { map: rugTex }));
     rug.position.set(10, F + 0.05, 52); rug.receiveShadow = true; still.add(rug);
-    // walls: old boards, a skirting board; the roof slopes down over them (an attic)
-    const boards = K3.paint('pdWall', 1024, 1024, (c, w, h) => {
-      const r = P.rng(511);
-      for (let i = 0; i < 10; i++) { c.fillStyle = mixHex('#3e2c22', '#4c382a', r()); c.fillRect(i * w / 10, 0, w / 10, h); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(i * w / 10, 0, 4, h); for (let k = 0; k < 30; k++) { c.strokeStyle = 'rgba(20,10,5,0.22)'; const x = i * w / 10 + r() * w / 10; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + (r() - 0.5) * 8, h); c.stroke(); } }
-    }, { repeat: true });
-    boards.repeat.set(8, 3);
-    const wallM = K3.toon('#ffffff', { map: boards });
+    // walls: painted by hand from the panelling to the roof (POPDRAGON_MURAL); the roof slopes down over them (an attic)
+    const MU = POPDRAGON_MURAL, wallM = K3.toon('#ffffff', { map: MU.wall(0) });
     // the roof is one slope, high over the back wall and low at the front: y = roofY(z)
     const ROOF = { z0: -44, y0: F + 236, z1: 200, y1: F + 61 }, roofY = z => ROOF.y0 + (z - ROOF.z0) * (ROOF.y1 - ROOF.y0) / (ROOF.z1 - ROOF.z0);
     // the back wall, with the round window's hole in it (POPDRAGON_WINDOW draws the window and what is outside)
@@ -66,28 +62,27 @@ const POPDRAGON_ART = (function () {
       const m = new T.Mesh(g, wallM); m.position.z = -44; m.receiveShadow = true; return m;
     })();
     still.add(backWall);
-    const sideBoards = boards.clone(); sideBoards.needsUpdate = true; sideBoards.repeat.set(4, 3);
-    const sideM = K3.toon('#ffffff', { map: sideBoards });
     // a side wall: a plane whose top edge follows the roof
     const sideWall = (x, face) => {
       const g = new T.PlaneGeometry(ROOF.z1 - ROOF.z0, ROOF.y0 - F, 1, 1), a = g.attributes.position;
-      for (let i = 0; i < a.count; i++) { const u = a.getX(i) / (ROOF.z1 - ROOF.z0) + 0.5, z = face > 0 ? ROOF.z0 + u * (ROOF.z1 - ROOF.z0) : ROOF.z1 - u * (ROOF.z1 - ROOF.z0); if (a.getY(i) > 0) a.setY(i, roofY(z) - (ROOF.y0 + F) / 2); }
+      for (let i = 0; i < a.count; i++) { const u = a.getX(i) / (ROOF.z1 - ROOF.z0) + 0.5, z = face > 0 ? ROOF.z0 + u * (ROOF.z1 - ROOF.z0) : ROOF.z1 - u * (ROOF.z1 - ROOF.z0); if (a.getY(i) > 0) a.setY(i, roofY(z) - (ROOF.y0 + F) / 2); g.attributes.uv.setY(i, a.getY(i) / (ROOF.y0 - F) + 0.5); }
       g.computeVertexNormals();
-      const m = new T.Mesh(g, sideM); m.rotation.y = face * Math.PI / 2; m.position.set(x, (ROOF.y0 + F) / 2, (ROOF.z0 + ROOF.z1) / 2); m.receiveShadow = true; return m;
+      const m = new T.Mesh(g, K3.toon('#ffffff', { map: MU.wall(face > 0 ? 1 : 2) })); m.rotation.y = face * Math.PI / 2; m.position.set(x, (ROOF.y0 + F) / 2, (ROOF.z0 + ROOF.z1) / 2); m.receiveShadow = true; return m;
     };
     still.add(sideWall(-150, 1)); still.add(sideWall(370, -1));
-    const front = new T.Mesh(new T.PlaneGeometry(520, ROOF.y1 - F), wallM); front.rotation.y = Math.PI; front.position.set(110, (ROOF.y1 + F) / 2, ROOF.z1); still.add(front);
+    const frontG = new T.PlaneGeometry(520, ROOF.y1 - F); for (let i = 0; i < 4; i++) frontG.attributes.uv.setY(i, frontG.attributes.uv.getY(i) * (ROOF.y1 - F) / (ROOF.y0 - F));
+    const front = new T.Mesh(frontG, K3.toon('#ffffff', { map: MU.wall(3) })); front.rotation.y = Math.PI; front.position.set(110, (ROOF.y1 + F) / 2, ROOF.z1); still.add(front);
     // skirting boards round the floor
-    for (const [x, z, w, ry] of [[110, -43.4, 520, 0], [-149.4, 78, 244, Math.PI / 2], [369.4, 78, 244, -Math.PI / 2], [110, 199.4, 520, Math.PI]]) { const sk = K3.mesh(new T.BoxGeometry(w, 4, 1.2), K3.mat('pdSkirt', () => K3.toon('#2e2018')), { ink: '#120a06', cast: false }); sk.position.set(x, F + 2, z); sk.rotation.y = ry; still.add(sk); }
-    // the sloping roof: boards from the top of the back wall down to the front wall, rafters under them
-    const roofM = K3.toon('#ffffff', { map: boards });
+    for (const [x, z, w, ry] of [[110, -43.4, 520, 0], [-149.4, 78, 244, Math.PI / 2], [369.4, 78, 244, -Math.PI / 2], [110, 199.4, 520, Math.PI]]) { const sk = K3.mesh(new T.BoxGeometry(w, 4, 1.2), K3.mat('pdSkirt', () => K3.toon('#efe4cc')), { ink: '#4a3a34', cast: false }); sk.position.set(x, F + 2, z); sk.rotation.y = ry; still.add(sk); }
+    // the sloping roof (a night sky with stickers that glow in the dark): boards from the top of the back wall down to the front wall, rafters under them
+    const sky = MU.ceiling(), roofM = K3.toon('#ffffff', { map: sky.map, emissive: '#ffffff', emissiveMap: sky.glow, emissiveIntensity: 0.62 });
     const slope = Math.atan2(ROOF.y0 - ROOF.y1, ROOF.z1 - ROOF.z0), roofLen = Math.hypot(ROOF.z1 - ROOF.z0, ROOF.y0 - ROOF.y1);
     const roof = new T.Mesh(new T.PlaneGeometry(520, roofLen), roofM); roof.position.set(110, (ROOF.y0 + ROOF.y1) / 2, (ROOF.z0 + ROOF.z1) / 2); roof.rotation.x = Math.PI / 2 + slope; still.add(roof);
     for (let x = -140; x < 370; x += 26) {
-      const raf = K3.mesh(new T.BoxGeometry(3, 4, roofLen), K3.mat('pdRafter', () => K3.toon('#3a281c')), { ink: '#120a06', cast: false });
+      const raf = K3.mesh(new T.BoxGeometry(3, 4, roofLen), K3.mat('pdRafter', () => K3.toon('#c2a582')), { ink: '#3a2820', cast: false });
       raf.position.set(x, (ROOF.y0 + ROOF.y1) / 2 - 2.6, (ROOF.z0 + ROOF.z1) / 2 - 1.6); raf.rotation.x = slope; still.add(raf);
     }
-    const beam = K3.mesh(new T.BoxGeometry(520, 5, 5), K3.mat('pdRafter', () => K3.toon('#3a281c')), { ink: '#120a06', cast: false }); beam.position.set(110, F + 136, -40); still.add(beam);
+    const beam = K3.mesh(new T.BoxGeometry(520, 5, 5), K3.mat('pdRafter', () => K3.toon('#c2a582')), { ink: '#3a2820', cast: false }); beam.position.set(110, F + 136, -40); still.add(beam);
     // moonlight falling in: a soft see-through shaft
     const shaft = new T.Mesh(new T.CylinderGeometry(36, 23, 110, 40, 1, true).rotateX(Math.PI / 2 + 0.5), POPDRAGON_MOOD.beam('#9ab0ea', 0.16, 1, 0.2));
     shaft.position.set(300, F + 34, 6); live.add(shaft);
@@ -409,8 +404,8 @@ const POPDRAGON_ART = (function () {
         if (glowOn[i] === !!got) { glowOn[i] = !got; glowPos[i * 3 + 1] = got ? -9999 : p[1]; glows.geometry.attributes.position.needsUpdate = true; }
       }
       starsI.instanceMatrix.needsUpdate = true; starsInk.instanceMatrix.needsUpdate = true;
-      // steam rings breathe and drift; wisps rise off the tea
-      rings.forEach((r, i) => { r.m.position.set(r.base[0] + Math.sin(t * 0.8 + i) * 0.25, r.base[1] + Math.sin(t * 1.1 + i * 2) * 0.2, r.base[2]); const k = 1 + Math.sin(t * 1.7 + i) * 0.05; r.m.scale.set(k, k, k); });
+      // steam rings breathe and drift, and thin out as they pass the camera; wisps rise off the tea
+      rings.forEach((r, i) => { r.m.position.set(r.base[0] + Math.sin(t * 0.8 + i) * 0.25, r.base[1] + Math.sin(t * 1.1 + i * 2) * 0.2, r.base[2]); const k = 1 + Math.sin(t * 1.7 + i) * 0.05; r.m.scale.set(k, k, k); r.m.material.opacity = 0.5 * clamp((r.m.position.distanceTo(K.camera.position) - 5) / 9, 0, 1); });
       wisps.forEach((w, i) => { const ph = (t * 0.22 + i / wisps.length) % 1; w.position.set(CU.x + Math.sin(i * 2.3 + t * 0.7) * 1.6 * (0.4 + ph), 5 + ph * 14, CU.z + Math.cos(i * 1.7 + t * 0.6) * 1.6 * (0.4 + ph)); const s2 = 2 + ph * 5; w.scale.set(s2, s2, 1); w.material.opacity = 0.42 * Math.sin(ph * Math.PI); });
       // the web: whole, or burning away (shrivels, browns, drops)
       const bt = st.burnt && st.burnt.web1;

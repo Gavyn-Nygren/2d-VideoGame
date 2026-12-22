@@ -126,7 +126,7 @@ Object.assign(Sfx.extra, {
   gzipFlag() { [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)); }, gzipChest() { this.tone(180, 0.3, 'sawtooth', 0.04, 260); [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.05, null, 0.16 + i * 0.07)); }, gzipFanfare() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.11)); }, gzipFirework() { this.tone(640, 0.3, 'sine', 0.03, 1900); this.noise(0.5, { f: 3400, to: 400, vol: 0.1 }); },
 });
 SONGS.skylines = { // a jig that keeps running
-  bpm: 164, vol: 0.27, root: 52, scale: 'mixo', swing: 0.24, form: ['A', 'B', 'A2', 'C', 'B', 'A2'],
+  bpm: 164, vol: 0.23, root: 52, scale: 'mixo', swing: 0.24, form: ['A', 'B', 'A2', 'C', 'B', 'A2'],
   inst: { lead: 'whistle', bass: 'upright', arp: 'pluck', comp: 'banjo', pad: 'strings' }, oct: { lead: 1 },
   bass: '0 . 4 . 0 . 4 5', comp: 'x . x x . x x .', arp: '0 4 2 4 7 4 2 4 0 4 2 7 9 7 4 2',
   drums: { k: 'x..x..x...x.x...', s: '....x..x....x..x', z: 'xxxxxxxxxxxxxxxx', D: 'x.....x...x...x.' },

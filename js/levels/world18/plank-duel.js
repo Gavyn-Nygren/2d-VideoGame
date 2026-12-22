@@ -35,7 +35,7 @@ Object.assign(Sfx.extra, {
   pduelThunder() { this.noise(0.12, { f: 6000, to: 1200, vol: 0.24 }); this.noise(1.6, { f: 400, to: 60, vol: 0.24 }); this.tone(50, 1.2, 'sine', 0.2, 30); }, pduelCreak() { this.tone(150, 0.3, 'sawtooth', 0.02, 95); this.tone(210, 0.2, 'sawtooth', 0.014, 140, 0.16); }, pduelSquawk() { [900, 1250, 820].forEach((f, i) => this.tone(f, 0.08, 'square', 0.028, f * 1.25, i * 0.08)); }, pduelGold() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.07)); },
 });
 SONGS.boarding = {
-  bpm: 148, vol: 0.28, root: 45, scale: 'minor', swing: 0, form: ['A', 'B', 'A2', 'B', 'C', 'A2'],
+  bpm: 148, vol: 0.20, root: 45, scale: 'minor', swing: 0, form: ['A', 'B', 'A2', 'B', 'C', 'A2'],
   inst: { lead: 'brass', bass: 'bass', arp: 'pizz', comp: 'strings' }, oct: { lead: 1 },
   bass: '0 . 0 4 0 . 4 2', comp: 'x . . x . . x .', arp: '0 2 4 2 5 4 2 4',
   drums: { k: 'x..x..x.x..x..x.', s: '....x.......x.xx', z: 'x.x.x.x.x.x.x.x.', D: 'x.....x...x.....' },

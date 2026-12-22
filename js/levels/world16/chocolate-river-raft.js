@@ -80,7 +80,7 @@ Object.assign(Sfx.extra, {
 });
 
 SONGS.chocriver = {
-  bpm: 150, vol: 0.27, root: 57, scale: 'major', form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
+  bpm: 150, vol: 0.41, root: 57, scale: 'major', form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
   inst: { lead: 'fiddle', bass: 'upright', arp: 'banjo', comp: 'pizz' }, oct: { lead: 0 },
   bass: '0 . 4 . 0 . 4 .', comp: '. x . x . x . x', arp: '0 2 4 2 0 2 4 2',
   drums: { k: 'x.......x.......', s: '....x.......x..x', z: 'x.xxx.xxx.xxx.xx' },

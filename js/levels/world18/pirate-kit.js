@@ -291,7 +291,7 @@ Backdrop.scene('gzWreck', { // the graveyard of ships at nightfall, the lights o
 });
 
 SONGS.shanty = {
-  bpm: 126, vol: 0.27, root: 50, scale: 'dorian', swing: 0.12, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
+  bpm: 126, vol: 0.19, root: 50, scale: 'dorian', swing: 0.12, form: ['A', 'A2', 'B', 'A2', 'C', 'B'],
   inst: { lead: 'flute', bass: 'bass', arp: 'marimba', comp: 'pizz' }, oct: { lead: 1 },
   bass: '0 . 4 . 0 . 4 3', comp: '. x x . x x . x', arp: '0 2 1 . 2 1 3 .',
   drums: { k: 'x.....x.x.....x.', s: '....x.......x..x', z: 'x.xxx.x.x.xxx.x.' },

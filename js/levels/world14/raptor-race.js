@@ -511,9 +511,9 @@ Object.assign(Sfx.extra, {
 });
 {
   const drums = { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', t: '..x...x...x..xx.' }, d2 = { k: 'x.x...x.x.x...x.', s: '....x..x....x.xx', h: 'xxxxxxxxxxxxxxxx', t: 'x..x..x.x..x..x.' };
-  SONGS.raptorrun = { bpm: 164, vol: 0.19, root: 50, scale: 'mixo', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'marimba', bass: 'upright', comp: 'pluck', arp: 'pizz', pad: 'strings' }, bass: '0 . 0 4 0 . 6 4', comp: '. x . x x . x .', arp: '0 2 1 2 3 2 1 2', drums,
+  SONGS.raptorrun = { bpm: 164, vol: 0.26, root: 50, scale: 'mixo', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'marimba', bass: 'upright', comp: 'pluck', arp: 'pizz', pad: 'strings' }, bass: '0 . 0 4 0 . 6 4', comp: '. x . x x . x .', arp: '0 2 1 2 3 2 1 2', drums,
     sec: { A: { ch: [0, 0, 6, 3], lead: ['0 0 2 4 - 2 4 5', '4 - 2 0 - . 0 2', '3 3 5 8 - 5 6 5', '4 - 2 1 0 - . .'] }, A2: { ch: [0, 3, 6, 0], lead: ['7 7 6 4 - 6 7 9', '8 - 7 5 - . 3 5', '6 6 8 10 - 8 6 5', '4 2 4 6 7 - . .'] }, B: { ch: [3, 4, 0, 6], lead: ['10 - 9 7 5 - 7 9', '8 - 6 4 - . 4 6', '7 9 11 9 7 - 4 .', '6 - 5 3 1 3 5 6'], drums: d2 } } };
-  SONGS.raptorrex = { bpm: 176, vol: 0.18, root: 45, scale: 'harmonic', form: ['A', 'B', 'A2', 'B'], inst: { lead: 'brass', bass: 'sawbass', comp: 'pluck', arp: 'marimba', pad: 'strings' }, bass: '0 0 . 0 0 . 0 1', comp: 'x . . x . . x .', arp: '0 1 2 1 0 1 3 2', drums: d2,
+  SONGS.raptorrex = { bpm: 176, vol: 0.26, root: 45, scale: 'harmonic', form: ['A', 'B', 'A2', 'B'], inst: { lead: 'brass', bass: 'sawbass', comp: 'pluck', arp: 'marimba', pad: 'strings' }, bass: '0 0 . 0 0 . 0 1', comp: 'x . . x . . x .', arp: '0 1 2 1 0 1 3 2', drums: d2,
     sec: { A: { ch: [0, 0, 5, 4], lead: ['0 - . 0 2 - 1 0', '4 - . 4 5 - 4 2', '5 - 7 5 4 - 2 .', '4 - 6 8 6 - 4 .'] }, A2: { ch: [0, 3, 5, 4], lead: ['7 - 9 7 6 7 4 .', '3 5 7 5 3 - . .', '5 7 9 12 11 - 9 7', '8 - 6 4 6 - 8 .'] }, B: { ch: [5, 6, 0, 4], lead: ['9 - - 7 9 - 10 -', '11 - 9 - 8 - 6 -', '7 4 7 9 11 9 7 4', '6 - 8 - 11 - - .'] } } };
   MUSIC_BY_LEVEL['Raptor Race'] = 'raptorrun';
 }
