@@ -1,153 +1,40 @@
-/* Pip & Bo - Computer opponent brain for 27-4 Robot Rumble (mode 'robotrumble'). */
+/* Pip & Bo - Computer opponent brain for 27-4 Robot Rumble (mode 'robotrumble').
+   First it looks for danger: st.Z lists every spot that bites and in how many seconds; it leaves that spot (or ducks
+   under the ball), and it stays away from open edges. Then parts: an arm or legs it has not got yet, repair plates when
+   it is hurt, the Mega Core always. Otherwise it fights: it keeps the distance its arm likes, strikes when it reaches,
+   holds the button for a big one when the other is off balance or ducking, and ducks when it sees a strike coming.
+   Easy sees danger late, strikes seldom, hardly ever ducks and stands about; Hard misses little.
+   It reads the arena, the parts and both robots, all on the screen. Never the other player's keys. */
 'use strict';
 
 (() => {
-  /* The computer builds its own robot, then wrestles. It presses the same keys a person does.
-     BUILD: it looks at the parts lying about on its own side and goes for one its robot still needs (a part on the
-       floor: walk to it; a part on the belt: wait under the end of its half of the belt, where the part drops off;
-       Hard and Normal hop up onto the belt to meet a needed part halfway). Carrying a part: walk to its own pad.
-       Carrying a part it already has (one fell on it): ▼ + the action puts it down. Easy grabs whatever comes,
-       wanders now and then and walks a bit slower to decide.
-     RUMBLE: walk at the other robot and hold the action to charge; let go when it is in reach (Hard waits for a full
-       charge, Easy lets go early or too far away). Hard and Normal brace (▼) when the other robot is about to lunge
-       close by, and step back toward the middle when near an edge. Easy forgets to brace and sometimes dithers.
-     What it reads: the parts, the robots and the platform (all on screen). Never the other player's keys. */
-  const SK = {
-    easy: { react: 0.55, picky: false, belt: false, brace: 0.15, early: 0.55, far: 40, lapse: 0.25, lapseT: 1.0, edge: 0 },
-    normal: { react: 0.25, picky: true, belt: true, brace: 0.55, early: 0.85, far: 10, lapse: 0.05, lapseT: 0.6, edge: 60, smart: false },
-    hard: { react: 0.1, picky: true, belt: true, brace: 0.9, early: 1, far: 0, lapse: 0, lapseT: 0, edge: 80, smart: true },
-  };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
-  const RR = () => MODES.robotrumble;
-  const walkTo = (out, cx, x, tol = 6) => { if (x > cx + tol) out.right = true; else if (x < cx - tol) out.left = true; return Math.abs(x - cx) <= tol; };
-
-  function build(S, p, st, sk, dt) {
-    const R = RR().RUMBLE, out = {}, rb = st.robots[p.id], cx = p.x + p.w / 2, pad = R.pads[p.id], padX = (pad[0] + pad[1]) / 2;
-    const need = s => !rb.parts[s];
-    const onBelt = p.grounded && p.y + p.h <= R.beltY + 1;
-    if (rb.carry) {
-      const slot = RR().PART_SLOT[rb.carry];
-      // a spare it already has: put it down (unless the robot is done anyway, then swap it on)
-      const megaArms = slot === 'arms' && rb.parts.arms === 'mega'; // (never swap the gold Mega Fist off)
-      if ((megaArms || (sk.picky && !rb.done && !need(slot))) && rb.carry !== 'mega') { if (S.dropT <= 0) { out.down = true; out.act = 'tap'; S.dropT = 0.5; } return out; }
-      walkTo(out, cx, padX, 20);
-      return out;
-    }
-    if (rb.done && !st.mega[p.id]) { walkTo(out, cx, padX, 30); return out; }
-    if (st.mega[p.id]) { walkTo(out, cx, padX, 20); return out; }
-    // pick a part to go for
-    S.think -= dt;
-    if (S.think <= 0 || !S.goal) {
-      S.think = sk.react;
-      const mine = q => (p.id === 0 ? q.x < 480 : q.x > 480);
-      let best = null;
-      for (const q of st.parts) {
-        if (q.gone || (q.skip === p.id && q.skipT > 0)) continue;
-        if (!mine(q) && q.on !== 'floor') continue;
-        const want = need(RR().PART_SLOT[q.k]);
-        if (!want && sk.picky) continue;
-        let x = q.x, how = 'floor';
-        if (q.on === 'belt' || q.on === 'drop') {
-          how = 'end'; x = p.id === 0 ? R.beltX0 - 24 : R.beltX1 + 24;
-          // meet it on the belt (it rides toward us)
-          if (sk.belt && Math.abs(q.x - x) > 120) { how = 'belt'; }
-        } else if (q.on === 'fall') how = 'fall';
-        const cost = Math.abs(x - cx) + (how === 'end' ? Math.abs(q.x - x) * 0.6 : 0) + (want ? 0 : 400) + (mine(q) ? 0 : 250);
-        if (!best || cost < best.cost) best = { q, x, how, cost };
-      }
-      S.goal = best;
-    }
-    const g = S.goal;
-    if (!g || !st.parts.includes(g.q) || g.q.gone) { S.goal = null; walkTo(out, cx, p.id === 0 ? R.beltX0 - 24 : R.beltX1 + 24, 10); return out; }
-    const q = g.q;
-    if (g.how === 'belt' && (q.on === 'belt' || q.on === 'drop')) {
-      // up onto the belt, then walk at the part
-      if (!onBelt) {
-        const ux = clamp(q.x + (p.id === 0 ? -70 : 70), R.beltX0 + 20, R.beltX1 - 20);
-        walkTo(out, cx, ux, 30);
-        if (Math.abs(ux - cx) < 40 && p.grounded) out.jump = true;
-        if (!p.grounded && p.vy < 0) out.jump = true;
-        return out;
-      }
-      walkTo(out, cx, q.x, 4);
-      return out;
-    }
-    if (q.on === 'belt' || q.on === 'drop') {
-      // wait under the belt end where it will drop off
-      walkTo(out, cx, p.id === 0 ? R.beltX0 - 28 : R.beltX1 + 28, 4);
-      return out;
-    }
-    if (onBelt) { walkTo(out, cx, p.id === 0 ? R.beltX0 - 40 : R.beltX1 + 40, 4); return out; }
-    walkTo(out, cx, q.x, 4);
-    return out;
-  }
-
-  function rumble(S, p, st, sk, dt) {
-    const R = RR().RUMBLE, out = {}, me = st.bots[p.id], o = st.bots[1 - p.id];
-    if (me.fall) return out;
-    const mc = me.x + me.w / 2, oc = o.x + o.w / 2, dir = oc > mc ? 1 : -1;
-    const gap = Math.abs(oc - mc) - me.w;                      // space between the two robots
-    const mid = (st.edge[0] + st.edge[1]) / 2;
-    const behind = dir > 0 ? mc - st.edge[0] : st.edge[1] - mc; // room behind me before the edge
-    // decide every react seconds: release point and whether to brace
-    S.think -= dt;
-    if (S.think <= 0) {
-      S.think = sk.react;
-      S.release = sk.early >= 1 ? 1 : sk.early + Math.random() * (1 - sk.early);
-      S.reachExtra = 40 + Math.random() * sk.far;
-      S.braceNow = o.charging && gap < 110 && Math.random() < sk.brace && behind < 260;
-      if (Math.random() < sk.lapse) S.lapse = sk.lapseT;
-    }
-    if (S.lapse > 0) { S.lapse -= dt; return out; }
-    // the other robot lunging at us right now: brace
-    if ((S.braceNow || (o.lunge > 0 && gap < 60 && Math.random() < sk.brace)) && me.rest <= 0 && !me.charging && me.braceT < R.braceMax - 0.1) {
-      if (o.charging || o.lunge > 0) { out.down = true; return out; }
-    }
-    // near the edge with the other robot in front: get round toward the middle (springs jump over)
-    if (sk.edge && behind < sk.edge && gap < 80 && me.S.jump > 650 && me.grounded) { out.jump = true; if (dir > 0) out.right = true; else out.left = true; return out; }
-    if (me.charging) {
-      const f = me.charge / me.S.charge;
-      // stay facing them; creep closer while charging
-      if (gap > 10) { if (dir > 0 && me.face > 0) out.right = true; else if (dir < 0 && me.face < 0) out.left = true; }
-      const inReach = gap < me.S.reach + S.reachExtra;
-      if (me.face !== dir) return out; // (let go below to turn round)
-      if (f >= S.release && inReach) return out; // let go: shove
-      if (sk.smart) {
-        // they're charging or lunging and we're in reach: shove first once half charged (whoever lands first wins the
-        // exchange), harder the nearer the edge they are
-        const oBehind = dir > 0 ? st.edge[1] - oc : oc - st.edge[0];
-        if (inReach && (o.charging || o.lunge > 0) && f > (oBehind < 120 ? 0.35 : 0.5)) return out;
-        if (inReach && oBehind < 90 && f > 0.4) return out;
-      }
-      out.act = true;
-      return out;
-    }
-    // facing the wrong way: turn
-    if (me.face !== dir) { if (dir > 0) out.right = true; else out.left = true; return out; }
-    // walk in and start charging when getting close
-    if (gap > 160) { if (dir > 0) out.right = true; else out.left = true; }
-    else {
-      if (gap > 20) { if (dir > 0) out.right = true; else out.left = true; }
-      if (me.lunge <= 0 && !me.brace) out.act = true;
-    }
-    // too near the edge behind: Hard and Normal step toward the middle rather than charge in place
-    if (sk.edge && behind < 40 && !o.charging) { out.act = false; if (mid > mc) out.right = true; else out.left = true; }
-    return out;
-  }
-
+  const SK = { easy: { see: 0.34, miss: 0.45, rate: 1.1, lag: 0.34, duck: 0.12, big: 0.25, idle: 0.3, part: 0.55 }, normal: { see: 0.62, miss: 0.14, rate: 2.7, lag: 0.17, duck: 0.4, big: 0.6, idle: 0.07, part: 0.9 }, hard: { see: 0.95, miss: 0.03, rate: 5.5, lag: 0.08, duck: 0.78, big: 1, idle: 0, part: 1 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
+  const LIKE = { '': 84, glove: 130, hammer: 116, saw: 96, flame: 160, magnet: 140 }, FAR = { glove: 270, magnet: 420, saw: 400, flame: 430, hammer: 210, '': 210 };
   cpuBrain('robotrumble', {
-    reset(S) { S.think = 0; S.goal = null; S.dropT = 0; S.lapse = 0; S.release = 1; S.reachExtra = 40; },
     think(S, p, o, dt, info) {
-      const st = info.mst;
-      if (!st || !st.robots || info.frozen || info.intro) return {};
-      const sk = skOf(info.skill);
-      S.dropT = Math.max(0, (S.dropT || 0) - dt);
-      if (st.phase === 'build') { S.wasRumble = false; return build(S, p, st, sk, dt); }
-      if (st.phase === 'rumble' && st.bots) {
-        if (!S.wasRumble) { S.wasRumble = true; S.think = 0; S.goal = null; if (!info.partnerCpu) cpuSay(p, 'Beep boop! Rumble!', 1.4); }
-        return rumble(S, p, st, sk, dt);
-      }
-      return {};
+      const st = G.mst, out = {}, M = MODES.robotrumble; if (!st.R || st.over || !G.match || G.match.phase !== 'live') return out; const { RUM } = M.test, B = st.R[p.id], O = st.R[1 - p.id], sk = skOf(info.skill), a = st.a; if (B.m !== 'go') { S.hold = 0; return out; }
+      if (S.n !== st.n || st.rt < 0.05) { S.n = st.n; S.blind = {}; S.hold = 0; S.idle = 0; S.wait = 0; S.duckT = 0; S.seen = null; S.side = 1; S.sideT = 0; S.jumpT = 0; }
+      const go = x => { if (x > B.x + 7) out.right = true; else if (x < B.x - 7) out.left = true; }, floor = B.on || M.under(st, B.x, B.y - 10, 2000) || a.S.reduce((m, s) => Math.abs(s.cx - B.x) < Math.abs(m.cx - B.x) ? s : m), reach = LIKE[B.arm] * M.size(B), d = Math.abs(O.x - B.x), dir = O.x > B.x ? 1 : -1; S.jumpT -= dt; S.duckT -= dt; S.sideT -= dt;
+      const hop = () => { if (B.on && S.jumpT <= 0) { out.jump = true; S.jumpT = 0.3; S.up = 0.3; } }; S.up = (S.up || 0) - dt; if (S.up > 0) out.jump = true;
+      // ---- danger
+      let run = 0, soon = 9; const w = RUM.hw * M.size(B) + 14; for (const z of st.Z) { const key = z.id; if (S.blind[key] === undefined || S.blind[key].t < st.rt - 2.5) S.blind[key] = { t: st.rt, no: Math.random() < sk.miss }; S.blind[key].t = z.in < 3 ? S.blind[key].t : st.rt; if (S.blind[key].no || z.in > sk.see || z.id === 'sunk' && z.in > sk.see) continue; if (z.kind === 'ball') { if (B.x > z.x0 - 150 && B.x < z.x1 + 150 && z.in < 0.3 && !z.ghost || z.ghost && z.in < 0.16 && B.x > z.x0 - 40 && B.x < z.x1 + 40) S.duckT = 0.12; continue; } if (B.x + w < z.x0 || B.x - w > z.x1 || B.y < z.y0 - 30) continue; if (z.in < soon) { soon = z.in; const l = B.x - (z.x0 - w), r = z.x1 + w - B.x; run = l < r ? -1 : 1; if (z.x0 - w < floor.x0 + 20 && st.A.edge !== 'lava') run = 1; if (z.x1 + w > floor.x1 - 20 && st.A.edge !== 'lava') run = -1; if (z.kind === 'saw' && z.y0 > RUM.F - 60) { hop(); } } }
+      // near an open edge, or on a plate that goes under
+      const edgy = st.A.edge === 'open', L = floor.x0, R = floor.x1, tilt = floor.slope || 0, lim = sk === SK.easy ? 50 : 105; if (edgy && (B.x < L + lim + Math.max(0, -tilt * 500) || B.x + B.vx * 0.2 < L + 40)) { out.right = true; if (B.x < L + 60) S.hold = 0; return this.also(S, B, O, out, dt); } if (edgy && (B.x > R - lim - Math.max(0, tilt * 500) || B.x + B.vx * 0.2 > R - 40)) { out.left = true; return this.also(S, B, O, out, dt); }
+      if (S.duckT > 0) { out.down = true; S.hold = 0; return out; } if (run) { out[run > 0 ? 'right' : 'left'] = true; if (st.A.edge === 'lava' && B.on && (run > 0 ? R - B.x : B.x - L) < 46) hop(); if (!B.on) S.hold = 0; if (soon < 0.3 || sk !== SK.easy) return this.also(S, B, O, out, dt); }
+      if (st.A.edge === 'lava') { const s = B.on; if (s) S.to = null; if (!s) { const n = S.to || a.S.filter(q => !(q.deep > 0.3) && !(q.warn > 0.5)).sort((x, y) => Math.abs(x.cx - B.x - B.vx * 0.3) - Math.abs(y.cx - B.x - B.vx * 0.3))[0]; if (n && (B.x < n.x0 + 46 || B.x > n.x1 - 46)) { if (B.vy > 0 && B.y > n.y - 60 && B.coy > 0) hop(); go(n.cx); return this.also(S, B, O, out, dt); } } else if (s.warn > 0.2 && sk !== SK.easy || s.sink > (sk === SK.easy ? 70 : 52)) { const n = a.S.filter(q => q !== s && !(q.deep > 0.1) && !(q.warn > 0.3) && Math.abs(q.cx - s.cx) < 520).sort((x, y) => (x.sink || 0) - (y.sink || 0))[0]; if (n) { go(n.cx); if ((n.cx > B.x ? R - B.x : B.x - L) < 60) { hop(); S.to = n; } return this.also(S, B, O, out, dt); } } }
+      if (S.idle > 0) { S.idle -= dt; return out; } if (Math.random() < sk.idle * dt) S.idle = 0.35 + Math.random() * 0.6;
+      // ---- parts
+      const want = q => q.slot === 'mega' ? 4 : q.slot === 'plates' ? (B.hp < B.max - 2 ? 2.2 : 0.2) : q.slot === 'arm' ? (!B.arm ? 3 : q.old || q.m === 'loose' ? 0 : 0.35) : !B.leg ? 2.4 : 0.3; let best = null, bv = 0.0012; for (const q of st.items) { if (q.m === 'hook' || q.m === 'fetch' || q.skip === B.k && q.skipT > 0 || q.kind === B.arm || q.kind === B.leg) continue; const D = Math.abs(q.x - B.x), v = want(q) * sk.part / (150 + D + Math.max(0, RUM.F - 160 - q.y) * 0.7) * (Math.abs(O.x - q.x) < D - 120 ? 0.6 : 1); if (v > bv && (q.y > RUM.F - 400 || q.slot === 'mega')) { bv = v; best = q; } }
+      const near = d < reach + 60; if (best && !(near && bv < 0.006 && B.arm)) { this.walk(S, B, st, best.x, out, go, hop, floor); if (Math.abs(best.x - B.x) < 60 && best.y < B.y - 130 && best.y > B.y - 260 && best.slot === 'mega') hop(); return this.also(S, B, O, out, dt, d < reach + 30 && Math.random() < sk.rate * dt); }
+      // ---- the fight
+      if (O.m !== 'go') { go(RUM.mid); return out; } const q = O.atk, coming = q && q.t < q.s.wind + 0.03 && d < (q.s.r || 160) + 90 || O.full && d < FAR[O.arm] * 0.8; const id = q || (O.full ? O : null); if (coming && S.seen !== id) { S.seen = id; if (Math.random() < sk.duck && B.on && !(q && q.big)) { S.duckT = 0.26 + Math.random() * 0.2; } else if ((q && q.big || O.full) && Math.random() < sk.duck) { hop(); S.back = 0.3; } } if (!id) S.seen = null; S.back = (S.back || 0) - dt;
+      S.wait -= dt; if (S.hold > 0) { S.hold -= dt; const ok = d < FAR[B.arm] * 0.92 && Math.abs(O.y - B.y) < 90; if (!B.full) { out.act = true; if (B.atk === null && B.ch === 0 && S.hold < 1.2) S.hold = 0; } else if (ok && (O.stun > 0 || O.ducking || Math.random() < sk.rate * 1.6 * dt) || S.hold < 0.1) { S.hold = 0; S.wait = 0.25 + sk.lag; } else out.act = true; if (!ok) go(O.x); else if (d < reach * 0.8) out[dir > 0 ? 'left' : 'right'] = true; return out; }
+      if (S.sideT <= 0) { S.sideT = 0.5 + Math.random() * 1.1; S.side = Math.random() < 0.25 ? -1 : 1; } const heavy = B.mega > 0 ? 0.5 : 1, foe = O.mega > 0 && B.mega <= 0 ? 1.9 : 1, at = reach * (S.side < 0 ? 1.7 : 0.86) * heavy * foe; if (S.back > 0) out[dir > 0 ? 'left' : 'right'] = true; else if (d > at + 12) this.walk(S, B, st, O.x, out, go, hop, floor); else if (d < at - 40) out[dir > 0 ? 'left' : 'right'] = true;
+      const can = M.inReach(B, O, RUM.ARMS[B.arm].r * 0.96); if (!B.atk && S.wait <= 0) { if ((O.stun > 0.2 || O.ducking || d > reach + 60 && d < FAR[B.arm]) && Math.random() < sk.big * 3.2 * dt) { S.hold = 1.7; out.act = true; } else if (can && Math.random() < sk.rate * dt) { out.act = 'tap'; S.wait = sk.lag * (1 + Math.random()); } }
+      if (B.on && O.y < B.y - 120 && d < 160 && Math.random() < 2 * dt) hop(); if (B.leg === 'spring' && B.on && d < 260 && d > 90 && Math.random() < (sk === SK.easy ? 0.3 : 1.1) * dt) hop(); if (!B.on && B.leg === 'spring') go(O.x); if (B.leg === 'jet' && !B.on && O.y >= B.y && Math.random() < 0.5) out.jump = out.jump || B.vy > 0 && d > 120; return out;
     },
+    // go there, over the gaps
+    walk(S, B, st, x, out, go, hop, floor) { go(x); const r = x > B.x; if (st.A.edge === 'lava' && B.on) { const e = r ? floor.x1 - B.x : B.x - floor.x0; if ((x > floor.x1 || x < floor.x0) && e < 60) { const a = st.a.S.find(q => q !== floor && (r ? q.x0 >= floor.x1 - 10 && q.x0 < floor.x1 + 100 : q.x1 <= floor.x0 + 10 && q.x1 > floor.x0 - 100)); if (a && (a.deep > 0.1 || a.warn > 0.4)) { out.left = out.right = false; } else { hop(); if (a) S.to = a; } } } else if (st.A.edge === 'lava' && !B.on) { /* in the air: on it goes */ } },
+    also(S, B, O, out, dt, hit) { if (hit && !B.atk) out.act = 'tap'; else if (S.hold > 0 && !B.full) { out.act = true; S.hold -= dt; } else S.hold = 0; return out; },
   });
 })();
