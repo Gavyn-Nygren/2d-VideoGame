@@ -2808,47 +2808,20 @@ const LEVELS = [
      Gavyn's picks (Nov 2026): 13-1 Pumpkin Patch Roll (team), 13-2 Graveyard Bone Hunt (team), 13-3 Haunted Mansion (team,
      Gavyn's own idea), 13-4 Broomstick Race (versus). Each level's def sits between its own BEGIN/END lines. world: 12 ===== */
   // ----- BEGIN 13-1 Pumpkin Patch Roll (mode 'pumpkin', js/levels/world13/pumpkin-patch-roll.js) -----
-  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true,
-    // side-on giant-pumpkin roll (MODES.pumpkin): the map is only the two spawns, the mode builds each room from its course
+  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
+    // one long roll seen from the side (MODES.pumpkin): the map is only the two spawns, the mode holds the whole way
     jobs: {
-      pusher: { title: 'Pusher', act: 'push', legend: '<kbd>A</kbd><kbd>D</kbd> walk, push <kbd>W</kbd> hop, leapfrog in front',
-        howTo: ['Walk into the pumpkin to push it.', 'Before a steep drop, leapfrog to the front and hold it back.'] },
-      rider: { title: 'Rider', act: 'hug', legend: '<kbd>A</kbd><kbd>D</kbd> lean back, forward <kbd>S</kbd> hug the stem',
-        howTo: ['Where you stand is your lean. Lean uphill on climbs.'] },
+      pusher: { title: 'Pusher', act: 'spade', legend: '<kbd>A</kbd><kbd>D</kbd> dig in, push <kbd>W</kbd> hop',
+        howTo: ['Run into the pumpkin to push it. A smack with the spade makes it go.', 'Whack whoever grabs the vine.'] },
+      rider: { title: 'Rider', act: 'broom', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>W</kbd> make it leap <kbd>S</kbd> duck',
+        howTo: ['Leap over holes and spikes. Smash through the rest.', 'Shoo crows before they peck.'] },
     },
-    jobOf: 'pusher', jobSwap: 'You swap jobs every room.',
-    tip: 'Roll the giant pumpkin to the hayride! One pushes, one rides on top and leans. Big hills need you both.',
-    act: { label: 'push', labels: ['push', 'hug'] },
-    theme: { skyTop: '#241b4d', skyBot: '#f0915a' },
+    job: ['pusher', 'rider'],
+    tip: 'Roll Great Jack to the Midnight Parade before his candle goes out.',
+    act: { label: 'spade', labels: ['spade', 'broom'] },
+    theme: { skyTop: '#241b4d', skyBot: '#f0915a', look: { day: 0.92, dayCol: '#efe4ff', rays: 0, haze: 0, mist: 0.06, soft: 0.12, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.3, vignette: 0.24, shadowTint: '#241a44', lightTint: '#ffe9cc', sat: 1.12, contrast: 1.06 } },
     map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Patch Hills', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes ▶. Bo rides: walk against the roll, lean ▶ uphill, ◀ downhill. Steep hills need you both!',
-        course: ['f170', 'S:{P}: walk into it to push!', 'f140', 'D:crows', 'f120', 'k', 'f160', 'u240', 'f140', 'b', 'S:Steep! {P} pushes, {R} leans ▶', 'f150',
-          'U340', 'f160', 'D:scarecrow', 'd200', 'f160', 'k', 'f160', 'b', 'U280', 'f100', 'b', 'f60', 'S:Mud! {P}: leapfrog in front', 'f120', 'D340', 'm130',
-          'f200', 'D:ghost', 'f160', 'k', 'f120', 'D:jacks', 'f150', 'X'],
-      },
-      {
-        title: 'Pond Bridge', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Swap! Bo pushes, Pip rides. Bridges only hold a SLOW pumpkin: leapfrog in front, hold ◀ and lean back!',
-        course: ['f170', 'D:frog', 'f130', 'u200', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'S:Pond! Go SLOW over the bridge', 'f120', 'D340', 'p160', 'f200', 'D:cattails',
-          'f60', 'k', 'f160', 'b', 'U320', 'f100', 'b', 'f40', 'D:willow', 'f140', 'D360', 'p170', 'f160', 'D:frog', 'f60', 'k', 'f140', 'D:crows', 'f150', 'X'],
-      },
-      {
-        title: 'Scarecrow Ridge', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes again. Windy ridge! Bo, lean into the gusts. Zoom down one hill and up the next!',
-        course: ['f170', 'D:scarecrow', 'f120', 'b', 'U300', 'f60', 'b', 'f80', 'S:Windy ridge! {R}: lean into the gusts', 'g<', 'f170', 'D:crows', 'g>', 'f120', 'D320', 'p150',
-          'f180', 'b', 'U260', 'f100', 'g<', 'f120', 'D:scarecrow', 'f80', 'S:Zoom down, roll up!', 'f80', 'D240', 'f30', 'U220', 'f150', 'g>', 'f70', 'b',
-          'f160', 'D320', 'm140', 'f180', 'k', 'f140', 'D:ghost', 'f150', 'X'],
-      },
-      {
-        title: 'Hayride Hill', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Bo pushes to the top! One last pond, then the big climb up Hayride Hill and onto the wagon.',
-        course: ['f170', 'D:jacks', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'D:willow', 'f120', 'D340', 'p170', 'f180', 'D:frog', 'f60', 'k', 'f160', 'b', 'U280', 'f120',
-          'D:scarecrow', 'f80', 'U260', 'f150', 'b', 'u200', 'f120', 'k', 'f140', 'S:Hayride! Up the ramp!', 'U300', 'f180', 'D:jacks', 'f100', 'E'],
-      },
-    ],
+    rooms: [{ title: 'The Old Patch', sub: 'Midnight is close' }],
   },
   // ----- END 13-1 Pumpkin Patch Roll -----
   //
@@ -2981,187 +2954,27 @@ const LEVELS = [
   // ----- END 13-2 Graveyard Bone Hunt -----
   //
   // ----- BEGIN 13-3 Haunted Mansion (mode 'mansion', js/levels/world13/haunted-mansion.js) -----
-  // Gavyn's own idea: one holds the flashlight that wakes the ghost platforms, the other hops on them (and freezes in the
-  // light: "Eep!"). Map chars (read by the mode): g sleepy ghost platform, p haunted portrait (swaps Pip and Bo), d candle.
-  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true,
-    act: { label: 'light', labels: ['light', 'swap'] },
+  // Gavyn's own idea: a flashlight that wakes ghost platforms, a partner who freezes in the light, portraits that swap players, a ghost race.
+  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
+    // one night through the whole house (MODES.mansion): the map is only the two spawns, the mode holds the way from the garden to the bell
     jobs: {
-      holder: { title: 'Light holder', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd><kbd>S</kbd> aim the beam (light on) <kbd>F</kbd> light on, off',
-        howTo: ['With the light off, ▲ jumps and ▼ drops.', 'Shine on sleepy ghosts: they wake up as platforms for the mover.'] },
-      mover: { title: 'Mover', act: 'swap', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> drop',
-        howTo: ['Press swap at a haunted painting to trade places.'] },
+      light: { title: 'Light keeper', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> light, hold and aim',
+        howTo: ['Hold the light on, turn it with the arrows. It wakes sleepy ghosts to stand on.', 'It dazes spooks. Keep it off Bo, or Eep!'] },
+      sack: { title: 'Ghost catcher', act: 'sack', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump, hold to float',
+        howTo: ['Swing the sack at dazed spooks.', 'Hold jump and it carries you over wide gaps.'] },
     },
-    jobOf: 'holder', jobSwap: 'You swap jobs every room.',
-    theme: { skyTop: '#2a1f45', skyBot: '#3b2a55', hillFar: '#2e2348', hillNear: '#2a2042', sun: 'rgba(0,0,0,0)', sunGlow: 'rgba(0,0,0,0)',
-      stone: '#4a3352', stoneLight: '#5a4062', stoneEdge: '#1f1630', grass: '#9b6a40', grassDark: '#6b4127' },
-    tip: 'A silly-spooky house! One of you holds the flashlight, the other hops on the ghosts it wakes up.',
-    switches: {}, signs: [],
-    rooms: [
-      {
-        title: 'The Foyer',
-        holder: 0, style: 'foyer',
-        act: { label: 'light', labels: ['light', 'swap'] },
-        tip: 'Pip, shine the light on the sleepy ghosts so Bo can hop up. Keep it off Bo, or Eep!',
-        cat: [27, 14, -1],
-        plan: [{ portrait: 0 }, { lean: [23, 6, 1] }],
-        deco: [
-          { kind: 'window', x: 450, y: 292, moon: true }, { kind: 'window', x: 690, y: 300 },
-          { kind: 'frame', x: 300, y: 104, w: 44, h: 54 }, { kind: 'frame', x: 630, y: 100, art: 'moon', bg: '#2e3f66' },
-          { kind: 'frame', x: 760, y: 110, art: 'cat', bg: '#6a4a7a' },
-          { kind: 'stairs', x: 240, y: 438, n: 7, dx: 30, dy: 30, broken: [2, 3, 5] },
-          { kind: 'carpet', x: 180, y: 210, w: 540 }, { kind: 'rails', x: 540, y: 210, w: 180 },
-          { kind: 'pillar', x: 165, y: 240, h: 210 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##......p....d....E...........##',
-          '##....##################.gg...##',
-          '##............................##',
-          '##ggg.........................##',
-          '##..........................####',
-          '##............................##',
-          '##..gg...................ggg..##',
-          '##............................##',
-          '##.....2.1......d......d......##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Library',
-        holder: 1, style: 'library',
-        act: { label: 'light', labels: ['swap', 'light'] },
-        tip: 'Swap jobs! Bo has the light. Wake the ghost book so Pip rides up. From up top, aim down over the edge.',
-        cat: [21, 14, 1],
-        books: [{ c: 13, w: 3, low: 15, high: 5, period: 7.2, pause: 1.4 }],
-        plan: [{ book: 0 }, { portrait: 0 }, { lean: [16, 4, -1] }],
-        deco: [
-          { kind: 'shelf', x: 66, y: 196, w: 150, h: 254 }, { kind: 'shelf', x: 232, y: 256, w: 124, h: 194 },
-          { kind: 'shelf', x: 530, y: 210, w: 150, h: 240 }, { kind: 'shelf', x: 700, y: 40, w: 110, h: 110 },
-          { kind: 'window', x: 790, y: 250, moon: true }, { kind: 'frame', x: 620, y: 92, art: 'pumpkin', bg: '#3a2a5a' },
-          { kind: 'carpet', x: 480, y: 150, w: 390 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##................p....d...E..##',
-          '##..............################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##..d....1........2......d....##',
-          '#############...################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Portrait Gallery',
-        holder: 0, style: 'gallery',
-        act: { label: 'light', labels: ['light', 'swap'] },
-        tip: 'Two magic paintings! Bo swaps places with Pip to carry the light up, one floor at a time.',
-        cat: [26, 14, -1],
-        plan: [{ portrait: 1 }, { lean: [13, 9, 1] }, { portrait: 0 }, { lean: [17, 4, -1] }],
-        deco: [
-          { kind: 'frame', x: 130, y: 150, art: 'moon', bg: '#2e3f66' }, { kind: 'frame', x: 250, y: 140, w: 46, h: 58 },
-          { kind: 'frame', x: 370, y: 160, art: 'cat', bg: '#6a4a7a' }, { kind: 'frame', x: 150, y: 390, art: 'pumpkin', bg: '#3a2a5a' },
-          { kind: 'frame', x: 300, y: 385, w: 36, h: 46 }, { kind: 'frame', x: 660, y: 80, art: 'moon', bg: '#4a2e5a' },
-          { kind: 'window', x: 790, y: 250, moon: true }, { kind: 'frame', x: 650, y: 330, art: 'pumpkin', bg: '#2e4a4a' },
-          { kind: 'pillar', x: 445, y: 30, h: 420 }, { kind: 'rails', x: 60, y: 300, w: 360 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##.................p...d..E...##',
-          '##...............###############',
-          '##............................##',
-          '##............................##',
-          '##.............gg.............##',
-          '##..p....d....................##',
-          '##############................##',
-          '##............................##',
-          '##.............ggg............##',
-          '##............................##',
-          '##.....2..1...........d.......##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Attic Race',
-        holder: 1, style: 'attic',
-        act: { label: 'light', labels: ['swap', 'light'] },
-        tip: 'Race Bertie the ghost to the attic door! You both have to get there before he does.',
-        cat: [20, 4, -1],
-        race: { route: [[84, 420], [84, 104], [420, 92], [840, 112]], time: 40 },
-        plan: [{ portrait: 0, hold: [27, 8] }, { lean: [22, 4, 1] }],
-        deco: [
-          { kind: 'round', x: 480, y: 84 }, { kind: 'trunk', x: 360, y: 450 }, { kind: 'boxes', x: 520, y: 450 },
-          { kind: 'boxes', x: 560, y: 150 }, { kind: 'trunk', x: 380, y: 150 },
-          { kind: 'stairs', x: 600, y: 440, n: 3, dx: 30, dy: 26 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##.......p.....d...........E..##',
-          '##.....################...######',
-          '##............................##',
-          '##gg....................gg....##',
-          '##............................##',
-          '##...gg.................########',
-          '##............................##',
-          '##............................##',
-          '##ggg...............####......##',
-          '##............................##',
-          '##......1.2....d..............##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-    ],
+    job: ['light', 'sack'],
+    tip: 'Nobody has rung the midnight bell. Go through the house and find out who scares everyone.',
+    act: { label: 'light', labels: ['light', 'sack'] },
+    theme: { skyTop: '#0a0c22', skyBot: '#5a4a80', look: { day: 0.8, dayCol: '#cfd2ff', rays: 0, haze: 0, mist: 0.04, soft: 0.12, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.3, vignette: 0.3, shadowTint: '#150f30', lightTint: '#ffe9cc', sat: 1.1, contrast: 1.06 } },
+    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
+    rooms: [{ title: 'The Garden', sub: 'Nobody has been asked in' }],
   },
   // ----- END 13-3 Haunted Mansion -----
   //
   // ----- BEGIN 13-4 Broomstick Race (mode 'broom', js/levels/world13/broomstick-race.js) -----
-  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', ownStep: true,
-    // side-on broom race (MODES.broom): the map is only the two spawns, the mode builds each round's course
-    match: { bestOf: 5 },
-    act: { label: 'zoom', padGlyph: 'a' },   // padGlyph: on a controller A zooms too (the stick climbs and dives)
-    legend: {
-      pip: '<kbd>W</kbd><kbd>S</kbd> fly up, down <kbd>A</kbd><kbd>D</kbd> slower, faster',
-      bo: '<kbd>↑</kbd><kbd>↓</kbd> fly up, down <kbd>←</kbd><kbd>→</kbd> slower, faster',
-      pad: 'stick: fly, <span data-glyph="a"></span> or',
-    },
-    tip: 'Fly through the glowing rings for speed, grab a star and zoom! Bumping a friendly bat slows you.',
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '.....1..........................', '................................', '................................',
-      '.....2..........................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-    ],
-  },
+  // 13-4 Broomstick Race (versus, best of 5, Gavyn's pick): five broom races with spells. The whole def is in the level's file.
+  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', match: { bestOf: 5 } },
   // ----- END 13-4 Broomstick Race -----
   //
   // ===== END World 13 =====
@@ -3169,249 +2982,21 @@ const LEVELS = [
   /* ===== World 14 (Dino Valley, mixed): the prehistoric dinosaur world, world index 13 (js/levels/world14/), friendly
      dinosaurs, nothing scary. Gavyn's picks (Nov 2026): 14-1 Egg Rescue (team), 14-2 Pterodactyl Express (team),
      14-3 Tar Pit Pull (team), 14-4 Raptor Race (versus). Each level's def sits between its own BEGIN/END lines. world: 13 ===== */
-  // ----- BEGIN 14-1 Egg Rescue (mode 'eggrescue', js/levels/world14/egg-rescue.js) -----
-  // 14-1 Egg Rescue (team): carry Mama Dino's giant wobbly egg home on a leaf stretcher, one at each end. Walk together,
-  // hop together, keep the leaf level. Course tokens and rules: the top of the level file.
-  { name: 'Egg Rescue', world: 13, kind: 'team', mode: 'eggrescue', ownStep: true, ownHUD: true, noFalls: true,
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> hop <kbd>S</kbd> low',
-      bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> hop <kbd>↓</kbd> low',
-      pad: 'stick: walk · down: low, <span data-glyph="a"></span> hop,',
-    },
-    tip: 'Carry the egg home on a leaf! Walk together, hop together and keep the leaf level so the egg stays on.',
-    act: { label: 'lift' },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Fern Path', front: 0,
-        tip: 'Pip leads at the front, Bo follows. Hold ▲ to get ready: you hop when you are BOTH ready!',
-        course: ['f240', 'S:Walk together! The leaf only stretches a little', 'f160', 'D:flowers', 'f120', 'S:A log! Hold hop: you jump when BOTH are ready', 'f90', 'L',
-          'f200', 'D:trike', 'f140', 'S:Uphill! The low end lifts, the high end goes low', 'f60', 'u260', 'f140', 'n', 'f110', 'd220', 'f150', 'D:mush', 'c44', 'f170',
-          'D:palm', 'f90', 'T', 'f190', 'S:Steep! Level the leaf together', 'f50', 'U200', 'f120', 'n', 'f100', 'D220', 'f150', 'L', 'f120', 'L', 'f150', 'D:mush', 'f100', 'X'],
-      },
-      {
-        title: 'River Stepping Stones', front: 1,
-        tip: 'Swap! Bo leads now. Hop stone to stone together. Stones bob and dip, so keep lifting and lowering!',
-        course: ['f240', 'S:Hop stone to stone together!', 'f110', 'R:4,6,3.2,5', 'f150', 'D:stego', 'n', 'f160', 'S:Bobbing stones! Keep the leaf level', 'f90',
-          'R:5,12,2.8,7', 'f140', 'n', 'f110', 'u200', 'f100', 'D:flowers', 'd200', 'f90', 'L', 'f150', 'D:dragonfly', 'R:6,15,2.4,9', 'f160', 'D:flowers', 'f120', 'X'],
-      },
-      {
-        title: 'Geyser Field', front: 0,
-        tip: 'Pip leads again. Warm steam vents bubble, then PUFF! Cross while they rest. If the egg pops up, stop!',
-        course: ['f240', 'S:Steam vents puff! Cross while they rest', 'f90', 'v:0', 'f200', 'D:pool', 'v:2.4', 'f160', 'n', 'f140', 'S:Two in a row: watch them both!', 'f40',
-          'v:0.6', 'f120', 'v:3.0', 'f60', 'D:trike', 'f140', 'L', 'f160', 'n', 'f100', 'u180', 'f60', 'v:1.2', 'f120', 'd180', 'f150', 'S:Old Steamy! The big one', 'f70',
-          'v:0,1', 'f220', 'D:pool', 'f100', 'X'],
-      },
-      {
-        title: "Mama's Nest", front: 1,
-        tip: 'Bo leads up the hill to Mama! Hop up the ledges one at a time and level the leaf on the saggy bridge.',
-        course: ['f220', "S:Up to Mama's nest!", 'f70', 'u240', 'f120', 'S:A ledge! Hop up, then level the leaf', 'f50', 'e28', 'f140', 'U220', 'f100', 'n', 'f110',
-          'S:Wobbly vine bridge! It sags in the middle', 'f50', 'B:300,34', 'f140', 'n', 'f100', 'e26', 'f100', 'e26', 'f90', 'U200', 'f120', 'L', 'f120', 'n', 'f100',
-          'U180', 'f100', 'D:flowers', 'f60', 'E'],
-      },
-    ],
-  },
+  // ----- BEGIN 14-1 Egg Rescue (mode 'eggrescue'; its map, look and rules are in js/levels/world14/egg-rescue.js) -----
+  { name: 'Egg Rescue', world: 13, kind: 'team', mode: 'eggrescue' },
   // ----- END 14-1 Egg Rescue -----
   //
-  // ----- BEGIN 14-2 Pterodactyl Express (mode 'ptero', js/levels/world14/pterodactyl-express.js) -----
-  // 14-2 Pterodactyl Express (team, Gavyn's pick): Petra the pterodactyl carries both. The flyer flaps her wings at the
-  // TOP of each wingbeat; the hanger swings from her feet, grabs fruit for the baby dinos and drops rocks on the
-  // switches that open the log gates. Course tokens: the top of the level file. The map is only the two spawns.
-  { name: 'Pterodactyl Express', world: 13, kind: 'team', mode: 'ptero', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Route',
-    act: { label: 'flap', labels: ['flap', 'grab'] },
-    jobs: {
-      flyer: { title: 'Flyer', act: 'flap', legend: '<kbd>W</kbd> flap at the TOP <kbd>A</kbd><kbd>D</kbd> slow down, speed up <kbd>S</kbd> dive',
-        howTo: ['Flap when the wings reach the gold TOP. Mashing sinks.'] },
-      hanger: { title: 'Hanger', act: 'grab', legend: '<kbd>A</kbd><kbd>D</kbd> swing <kbd>W</kbd> grab, drop',
-        howTo: ['Grab fruit or a rock, then drop it into a nest or onto a switch.'] },
-    },
-    jobOf: 'flyer', jobSwap: 'You swap jobs every route.',
-    tip: 'Petra the pterodactyl gives you a ride! One flaps her wings, one hangs below and grabs fruit and rocks.',
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Morning Delivery', flyer: 0, pal: 'morning', act: { label: 'flap', labels: ['flap', 'grab'] },
-        tip: 'Pip flies: flap at the gold TOP of the wingbeat. Bo hangs: grab fruit and drop it to the babies!',
-        course: ['f360', 'S:{F}: flap at the gold TOP!', 'f100', 'D:ferns', 'f90', 't:mango:330', 'f190', 'S:{H}: grab fruit, feed the babies!', 'f170', 'n:360:1',
-          'f220', 'D:bronto', 'f110', 't:banana:280', 'f170', 't:apple:340', 'f150', 't:mango:300', 'f200', 'n:370:2', 'f240', 'D:trike', 'f150', 'g400',
-          't:berry:290', 'f230', 'n:350:1', 'f200', 'g430', 'f150', 'S:Rocks! {H}: drop one on the switch', 'f170', 'r:310', 'f380', 's', 'f360', 'G',
-          'f220', 't:melon:300', 'f220', 'n:350:1', 'f180', 'D:eggs', 'f220', 'P'],
-      },
-      {
-        title: 'Canyon Gates', flyer: 1, pal: 'canyon', act: { label: 'flap', labels: ['grab', 'flap'] },
-        tip: 'Swap! Bo flies, Pip hangs. Mind the low canyon roofs, and drop rocks on the switches to open the gates.',
-        course: ['f360', 'S:Canyon! Mind the low roofs', 'f200', 't:apple:320', 'f150', 'c180', 'f120', 't:berry:310', 'f190', 'n:370:1', 'f170', 't:apple:330',
-          'f150', 'c70', 'f190', 'n:380:1', 'f220', 'r:300', 'f400', 's', 'f360', 'G',
-          'f200', 'g380', 'f180', 't:mango:260', 'f210', 'n:330:1', 'f150', 'g430', 'f150', 'S:Two switches! Two rocks!', 'f150', 'r:300', 'f380', 's',
-          'f220', 'r:300', 'f380', 's', 'f340', 'G',
-          'f200', 'D:stego', 'f60', 'c170', 'f110', 't:melon:310', 'f150', 't:mango:320', 'f200', 'n:380:2', 'f200', 'c70', 'f80', 'D:ferns', 'f160', 'P'],
-      },
-      {
-        title: 'Windy Cliffs', flyer: 0, pal: 'cliffs', act: { label: 'flap', labels: ['flap', 'grab'] },
-        tip: 'Pip flies again. Ride the updrafts, flap PERFECT flaps through downdrafts, and wait out headwinds!',
-        course: ['f360', 'S:Updraft! Ride it up', 'f160', 't:apple:330', 'f150', 'u:170', 'f230', 't:mango:200', 'f170', 'g340', 'f210', 'n:310:1',
-          'f200', 'S:Downdraft! PERFECT flaps only', 'f100', 'd:320', 'f170', 't:berry:240', 'f260', 'g430', 'f170', 'n:380:2',
-          'f200', 'D:bronto', 'f120', 'S:Headwind! Wait, or push on', 'f60', 'w:440', 'f220', 't:banana:300', 'f270', 'n:360:1',
-          'f240', 'r:300', 'f180', 'u:140', 'f220', 's', 'f340', 'G',
-          'f200', 'g330', 'f150', 't:melon:230', 'f190', 'd:260', 'f170', 'n:300:1', 'f190', 'g430', 'f260', 'P'],
-      },
-      {
-        title: 'Volcano Smoke Run', flyer: 1, pal: 'volcano', act: { label: 'flap', labels: ['grab', 'flap'] },
-        tip: 'Bo flies to the Big Nest! Fly over or under the sleepy smoke puffs, or Petra sneezes. ACHOO!',
-        course: ['f360', 'S:Sleepy smoke puffs! Fly around', 'f140', 'v', 'f220', 't:mango:300', 'f200', 'v', 'f170', 'n:360:1', 'f190', 't:berry:260',
-          'f170', 'v', 'f200', 'n:370:1', 'f220', 'r:300', 'f180', 'v', 'f220', 's', 'f340', 'G',
-          'f200', 't:apple:320', 'f150', 'v', 'f170', 't:banana:250', 'f200', 'n:350:2', 'f190', 'v', 'f170', 'r:310', 'f220', 'v', 'f200', 's', 'f340', 'G',
-          'f220', 't:melon:300', 'f200', 'n:380:1', 'f200', 'D:trike', 'f200', 'E'],
-      },
-    ],
-  },
+  // ----- BEGIN 14-2 Pterodactyl Express (mode 'ptero'; its places, rules and texts are all in js/levels/world14/pterodactyl-express.js) -----
+  { name: 'Pterodactyl Express', world: 13, kind: 'team', mode: 'ptero' },
   // ----- END 14-2 Pterodactyl Express -----
   //
-  // ----- BEGIN 14-3 Tar Pit Pull (mode 'tarpit', js/levels/world14/tar-pit-pull.js) -----
-  { name: 'Tar Pit Pull', world: 13, kind: 'team', mode: 'tarpit', ownStep: true, ownHUD: true, noFalls: true,
-    act: { label: 'pull' },
-    tip: 'Tar is sticky! Swing across on vines, then pull your partner out of the goo. Take turns!',
-    theme: { grass: '#7fbf5a', grassDark: '#5a9a44' },   // the mode paints its own swamp; this is only for core uses
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move, wiggle <kbd>W</kbd> jump, grab, let go', bo: '<kbd>←</kbd><kbd>→</kbd> move, wiggle <kbd>↑</kbd> jump, grab, let go',
-      pad: 'stick move, wiggle, <span data-glyph="a"></span> jump, grab, let go,' },
-    switches: {}, signs: [],
-    rooms: [
-      { // Room 1: plain vines, plain pulling
-        title: 'Sticky Steps', style: 'steps', act: { label: 'pull' },
-        tip: 'Jump to grab the vine, jump again to let go. Then your partner hops in the tar and you pull them out!',
-        cross: [{ kind: 'tied', lead: 0 }, { kind: 'tied', lead: 1 }],
-        deco: [{ k: 'palm', x: 40, y: 360, h: 170, lean: 0.2 }, { k: 'fern', x: 150, y: 360 }, { k: 'sign', x: 120, y: 360, text: 'Sticky!' },
-          { k: 'rock', x: 420, y: 360, w: 20 }, { k: 'reeds', x: 520, y: 360 }, { k: 'bones', x: 820, y: 360 }, { k: 'palm', x: 930, y: 360, h: 150, lean: -0.2 }],
-        switches: {}, signs: [],
-        map: [
-          '................................', //  0
-          '................................', //  1
-          '................................', //  2
-          '................................', //  3
-          '................................', //  4
-          '................................', //  5
-          '................................', //  6
-          '................................', //  7
-          '................................', //  8
-          '................................', //  9
-          '................................', // 10
-          '.1.2........................E...', // 11
-          '######.......##tt##.......######', // 12
-          '######ttttttt######ttttttt######', // 13
-          '######ttttttt######ttttttt######', // 14
-          '######ttttttt######ttttttt######', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-      { // Room 2: vines out of reach; hook one in, swing, throw it back
-        title: 'Vine Swing Gully', style: 'gully', act: { label: 'hook' },
-        tip: 'These vines are out of reach. One hooks the vine with the hook stick, the other swings. Then throw it back!',
-        cross: [{ kind: 'pass', lead: 0 }, { kind: 'push', lead: 1 }],
-        deco: [{ k: 'fern', x: 30, y: 360, s: 0.9 }, { k: 'eggs', x: 480, y: 300 }, { k: 'palm', x: 528, y: 300, h: 130, lean: 0.15 },
-          { k: 'reeds', x: 830, y: 360 }, { k: 'fern', x: 950, y: 360, s: 1.1 }],
-        switches: {}, signs: [],
-        map: [
-          '................................', //  0
-          '................................', //  1
-          '................................', //  2
-          '................................', //  3
-          '................................', //  4
-          '................................', //  5
-          '................................', //  6
-          '................................', //  7
-          '................................', //  8
-          '..............h.................', //  9
-          '.............######.............', // 10
-          '.1.2h........######.........E...', // 11
-          '######.......######.......######', // 12
-          '######ttttttt######ttttttt######', // 13
-          '######ttttttt######ttttttt######', // 14
-          '######ttttttt######ttttttt######', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-      { // Room 3: sinking logs and bubble vents
-        title: 'Sinking Logs', style: 'logs', act: { label: 'pull' },
-        tip: 'Logs sink if you both stand on them too long, so keep moving! Big tar bubbles give stuck friends a pop.',
-        cross: [{ kind: 'tied', lead: 0 }, { kind: 'tied', lead: 1 }, { kind: 'tied', lead: 0 }],
-        logs: [{ c: 12, w: 2 }, { c: 20, w: 2 }],
-        deco: [{ k: 'palm', x: 26, y: 360, h: 160, lean: 0.25 }, { k: 'sign', x: 100, y: 360, text: 'Logs sink!' }, { k: 'fern', x: 900, y: 360 }, { k: 'rock', x: 945, y: 360, w: 16 }],
-        switches: {}, signs: [],
-        map: [
-          '................................', //  0
-          '................................', //  1
-          '................................', //  2
-          '................................', //  3
-          '................................', //  4
-          '................................', //  5
-          '................................', //  6
-          '................................', //  7
-          '................................', //  8
-          '................................', //  9
-          '................................', // 10
-          '.1.2.........................E..', // 11
-          '#####.......................####', // 12
-          '#####ttttttttttttttttttttttt####', // 13
-          '#####ttttttttttttttttttttttt####', // 14
-          '#####tttzttttttttztttttttztt####', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-      { // Room 4: Gerty the brontosaurus is the bridge, then one last pull
-        title: "Gerty's Tail", style: 'gerty', act: { label: 'call' },
-        tip: 'Gerty the brontosaurus makes a bridge while someone blows her leaf horn. Take turns calling!',
-        cross: [{ kind: 'gerty', lead: 1 }, { kind: 'tied', lead: 0 }],
-        deco: [{ k: 'fern', x: 125, y: 360, s: 0.7 }, { k: 'fern', x: 600, y: 360, s: 0.8 }, { k: 'eggs', x: 905, y: 360 }],
-        switches: {}, signs: [],
-        map: [
-          '................................', //  0
-          '................................', //  1
-          '................................', //  2
-          '................................', //  3
-          '................................', //  4
-          '................................', //  5
-          '................................', //  6
-          '................................', //  7
-          '................................', //  8
-          '................................', //  9
-          '................................', // 10
-          '.n12.............n...........E..', // 11
-          '#####..........######.......####', // 12
-          '#####tttttttttt######ttttttt####', // 13
-          '#####tttttttttt######ttttttt####', // 14
-          '#####tttttttttt######ttttttt####', // 15
-          '################################', // 16
-          '################################', // 17
-        ],
-      },
-    ],
-  },
+  // ----- BEGIN 14-3 Tar Pit Pull (mode 'tarpit'; its map, rules and texts are all in js/levels/world14/tar-pit-pull.js) -----
+  { name: 'Tar Pit Pull', world: 13, kind: 'team', mode: 'tarpit' },
   // ----- END 14-3 Tar Pit Pull -----
   //
   // ----- BEGIN 14-4 Raptor Race (mode 'raptor', js/levels/world14/raptor-race.js) -----
-  { name: 'Raptor Race', world: 13, kind: 'versus', mode: 'raptor', ownStep: true,
-    // side-on jungle race (MODES.raptor): the map is only the two spawns, the mode builds each round's course
-    match: { bestOf: 5 },
-    act: { label: 'dash' },
-    legend: {
-      pip: '<kbd>W</kbd> jump <kbd>S</kbd> duck <kbd>A</kbd><kbd>D</kbd> slower, faster',
-      bo: '<kbd>↑</kbd> jump <kbd>↓</kbd> duck <kbd>←</kbd><kbd>→</kbd> slower, faster',
-      pad: 'stick ◀ ▶ slower, faster, ▲ ▼ pick a path, <span data-glyph="a"></span> jump, down ducks,',
-    },
-    tip: 'Raptors run by themselves! Jump logs, duck branches, pick a path at forks, grab a speed egg and dash.',
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '.....1..2.......................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-    ],
-  },
+  // 14-4 Raptor Race (versus, best of 5, Gavyn's pick): five races on raptors that run by themselves. The whole def is in the level's file.
+  { name: 'Raptor Race', world: 13, kind: 'versus', mode: 'raptor', match: { bestOf: 5 } },
   // ----- END 14-4 Raptor Race -----
   //
   // ===== END World 14 =====
@@ -3420,279 +3005,18 @@ const LEVELS = [
      scary. Gavyn's picks (Nov 2026): 15-1 Tethered Spacewalk (team), 15-2 Gravity Flip Station (team), 15-3 Moon Buggy Crew
      (team), 15-4 Planet Hop Race (versus). Each level's def sits between its own BEGIN/END lines. world: 14 ===== */
   // ----- BEGIN 15-1 Tethered Spacewalk (mode 'spacewalk', js/levels/world15/tethered-spacewalk.js) -----
-  // 15-1 Tethered Spacewalk (mode 'spacewalk', team, Gavyn's pick): tied together outside the station, one holds a
-  // handhold and spins the other round to the next one, then they swap; fix the broken solar panels, then the airlock.
-  // Room layout (holds, panels, rocks, satellites, hull, airlock): read by the mode, see the top of its level file.
-  { name: 'Tethered Spacewalk', world: 14, kind: 'team', mode: 'spacewalk', ownStep: true, ownHUD: true, noFalls: true,
-    act: { label: 'grab' },
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> spin, puff <kbd>W</kbd><kbd>S</kbd> reel, puff',
-      bo: '<kbd>←</kbd><kbd>→</kbd> spin, puff <kbd>↑</kbd><kbd>↓</kbd> reel, puff',
-      pad: 'stick: spin, reel, puff,',
-    },
-    tip: 'Tied together in space! One holds a handle and spins the other to the next one. Grab, let go, swap!',
-    map: [...Array(8).fill('.'.repeat(32)), '..1..2' + '.'.repeat(26), ...Array(9).fill('.'.repeat(32))],
-    rooms: [
-      {
-        title: 'Station Hull',
-        tip: 'Hold grab on a rail and spin your partner with ◀ ▶. They grab the next rail, you let go. Fix 2 panels!',
-        hull: [[0, 130, 64, 346, 'module'], [896, 130, 64, 346, 'module'], [0, 476, 960, 30, 'truss']],
-        holds: [['s0', 85, 250, 'r'], ['s1', 85, 350, 'r'], ['h1', 200, 180, 'u'], ['h2', 305, 262, 'u'], ['h3', 430, 215, 'u'],
-          ['h4', 530, 300, 'u'], ['h5', 655, 250, 'u'], ['h6', 760, 330, 'u']],
-        panels: [['p1', 300, 140], ['p2', 620, 395]],
-        lock: [896, 300, -1], start: ['s0', 's1'], dock: [32, 180],
-      },
-      {
-        title: 'Asteroid Belt',
-        tip: 'The rocks drift up and down and carry grips. Wait for a close one, then swing over. Rocks go boing!',
-        hull: [[0, 130, 64, 346, 'module'], [896, 130, 64, 346, 'module'], [0, 476, 960, 30, 'truss']],
-        holds: [['s0', 85, 250, 'r'], ['s1', 85, 350, 'r'], ['h1', 200, 190, 'u'], ['h2', 215, 330, 'u'], ['h3', 760, 200, 'u'], ['h4', 760, 340, 'u']],
-        rocks: [
-          { x: 330, y: 270, r: 28, ay: 105, per: 13, ph: 0, grips: ['l', 'r'] },
-          { x: 480, y: 270, r: 28, ay: 105, per: 13, ph: Math.PI, grips: ['l', 'r'] },
-          { x: 630, y: 270, r: 28, ay: 105, per: 13, ph: 0, grips: ['l', 'r'] },
-        ],
-        panels: [['p1', 405, 115], ['p2', 555, 430], ['p3', 820, 120]],
-        lock: [896, 300, -1], start: ['s0', 's1'], dock: [32, 180],
-      },
-      {
-        title: 'Spinning Satellite',
-        tip: 'The satellite turns! Grab its arms as they come round, and bolt the panels on its wings.',
-        hull: [[0, 130, 64, 346, 'module'], [896, 130, 64, 346, 'module'], [0, 476, 960, 30, 'truss']],
-        holds: [['s0', 85, 250, 'r'], ['s1', 85, 350, 'r'], ['h1', 200, 185, 'u'], ['h2', 205, 370, 'u'], ['hm', 290, 275, 'u'],
-          ['h3', 650, 190, 'u'], ['h4', 655, 370, 'u'], ['h5', 765, 225, 'u'], ['h6', 770, 360, 'u']],
-        sats: [{ x: 470, y: 280, r: 30, w: 0.3, a0: 0.4, arms: [[0, 106], [Math.PI / 2, 104, true], [Math.PI, 106], [Math.PI * 1.5, 104, true]],
-          holds: [['sa', 0, 118], ['sb', Math.PI, 118]], panels: [['p1', Math.PI / 2, 72], ['p2', Math.PI * 1.5, 72]] }],
-        panels: [['p3', 720, 118]],
-        lock: [896, 300, -1], start: ['s0', 's1'], dock: [32, 180],
-      },
-      {
-        title: 'Comet Run Home',
-        tip: 'Last job, the other way round: drifting rocks, a spinner and 4 panels. Then home to the airlock!',
-        hull: [[0, 130, 64, 346, 'module'], [896, 130, 64, 346, 'module'], [0, 476, 960, 30, 'truss']],
-        holds: [['s0', 875, 250, 'l'], ['s1', 875, 350, 'l'], ['h1', 760, 180, 'u'], ['h2', 755, 375, 'u'], ['h3', 330, 200, 'u'],
-          ['h4', 335, 365, 'u'], ['h5', 225, 290, 'u']],
-        rocks: [
-          { x: 470, y: 165, r: 26, ax: 60, per: 11, ph: 0, grips: ['l', 'r', 'd'] },
-          { x: 470, y: 390, r: 26, ay: 40, per: 9, ph: 1, grips: ['l', 'r', 'u'] },
-        ],
-        sats: [{ x: 620, y: 280, r: 20, w: -0.45, a0: 0, arms: [[0, 74], [Math.PI / 2, 66, true], [Math.PI, 74], [Math.PI * 1.5, 66, true]],
-          holds: [['xa', 0, 86], ['xb', Math.PI, 86]], panels: [['p1', Math.PI / 2, 52], ['p2', Math.PI * 1.5, 52]] }],
-        panels: [['p3', 400, 105], ['p4', 300, 440]],
-        lock: [64, 300, 1], start: ['s0', 's1'], dock: [928, 180],
-      },
-    ],
-  },
+  // 15-1 Tethered Spacewalk (mode 'spacewalk', team, Gavyn's pick): the tether is a power cable. The whole def (map, scene,
+  // legend, medals) is in the level's own file.
+  { name: 'Tethered Spacewalk', world: 14, kind: 'team', mode: 'spacewalk' },
   // ----- END 15-1 Tethered Spacewalk -----
   //
-  // ----- BEGIN 15-2 Gravity Flip Station (mode 'gravflip', js/levels/world15/gravity-flip-station.js) -----
-  // 15-2 Gravity Flip Station (mode 'gravflip', team): a low-gravity space station where your switches flip your
-  // PARTNER's gravity (Gavyn's pick). Pip's orange switches flip Bo, Bo's blue ones flip Pip; a flipped player falls up
-  // and walks on the ceiling. Map chars (read by the mode): x Pip's switch, y Bo's switch (on a floor or a ceiling),
-  // m button (floor or ceiling) that opens the f force fields, z fizzy zap goo, K keycard, S star, F beacon
-  // (checkpoint), E the exit (a floor airlock, or a ceiling hatch). Room plans: see the top of the level file.
-  { name: 'Gravity Flip Station', world: 14, kind: 'team', mode: 'gravflip', ownStep: true, ownHUD: true, noFalls: true,
-    act: { label: 'flip' },
-    legend: { down: 'hold to go back', padDown: 'hold down to go back' },
-    tip: 'Your switch flips your PARTNER’s gravity! Pip’s orange switches flip Bo, Bo’s blue ones flip Pip.',
-    switches: { f: { plate: 'm', type: 'gate' } }, signs: [],
-    rooms: [
-      { // ---------- Room 1: Docking Bay (Bo flips Pip over the wall, then Pip flips Bo) ----------
-        title: 'Docking Bay', goer: 0, style: 'dock',
-        tip: 'Bo, flip Pip up to the ceiling! Pip walks over the wall, then flips Bo the same way.',
-        plan: [
-          { A: { g: 1 }, say: { A: 'Wait here: {B} flips you up!', B: 'Press {Bkey} at your {Bcol} switch to flip {A}!' } },
-          { A: { g: 1, zone: [17, 29] }, key: true, say: { A: 'Walk the ceiling over the wall ▶ and grab the keycard!' } },
-          { A: { g: 0, zone: [17, 29] }, key: true, say: { A: 'Wait past the wall: {B} flips you down', B: 'Flip {A} down past the wall ({Bkey} at your switch)!' } },
-          { A: { g: 0, zone: [17, 29] }, B: { g: 1 }, key: true, say: { A: 'Your turn: flip {B} at your {Acol} switch ({Akey})!', B: 'Wait here: {A} flips you up!' } },
-          { A: { g: 0, zone: [17, 29] }, B: { g: 1, zone: [17, 29] }, key: true, say: { B: 'Walk the ceiling over the wall ▶' } },
-          { A: { g: 0, zone: [17, 29] }, B: { g: 0, zone: [17, 29] }, key: true, say: { A: 'Flip {B} back down ({Akey} at your switch)!', B: 'Wait past the wall: {A} flips you down' } },
-        ],
-        doorSay: 'Both into the airlock!',
-        map: [
-          '################################',
-          '################################',
-          '################################',
-          '##......S.....K.....S.........##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............S...............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##...........###..............##',
-          '##1.2..y.x...###.F..y.x...E...##',
-          '################################',
-          '################################',
-        ],
-      },
-      { // ---------- Room 2: Hydro Garden (a gap into space, a ceiling button and a floor button) ----------
-        title: 'Hydro Garden', goer: 1, style: 'garden',
-        tip: 'Cross the gap on the ceiling. Stand on a button to open the force field for your partner.',
-        plan: [
-          { A: { g: 1 }, say: { A: 'Wait here: {B} flips you up!', B: 'Flip {A} up: {Bkey} at your {Bcol} switch!' } },
-          { A: { g: 1, zone: [18, 21] }, key: true, say: { A: 'Walk the ceiling over the gap ▶ and grab the keycard!' } },
-          { A: { g: 1, zone: [18, 21] }, B: { g: 1 }, key: true, say: { A: 'Flip {B} up from your switch up there ({Akey})!', B: 'Wait here: {A} flips you up!' } },
-          { A: { g: 1, zone: [18, 21] }, B: { g: 1, zone: [18, 21] }, key: true, say: { B: 'Walk the ceiling over the gap ▶' } },
-          { A: { g: 0, zone: [18, 21] }, B: { g: 1, zone: [18, 21] }, key: true, say: { A: 'Wait over the floor: {B} flips you down', B: 'Flip {A} down onto the floor ({Bkey})!' } },
-          { A: { g: 0, zone: [18, 23] }, B: { g: 1, hold: 0 }, key: true, say: { B: 'Stand on the ceiling button: it opens the field!' } },
-          { A: { g: 0, zone: [24, 29] }, B: { g: 1, hold: 0 }, key: true, say: { A: 'Go through the open field ▶', B: 'Keep standing on the button!' } },
-          { A: { g: 0, zone: [24, 29] }, key: true },
-          { A: { g: 0, zone: [24, 29] }, B: { g: 1 }, key: true, say: { A: 'Flip {B} up: {Akey} at your {Acol} switch!', B: 'Wait here: {A} flips you up!' } },
-          { A: { g: 0, zone: [24, 29] }, B: { g: 1, zone: [18, 21] }, key: true, say: { B: 'Walk the ceiling over the gap ▶' } },
-          { A: { g: 0, zone: [24, 29] }, B: { g: 0, zone: [18, 21] }, key: true, say: { A: 'Flip {B} down: {Akey} at your {Acol} switch!', B: 'Wait here: {A} flips you down' } },
-          { A: { g: 0, hold: 1 }, B: { g: 0, zone: [18, 23] }, key: true, say: { A: 'Stand on the floor button to open the field!', B: 'Wait for the field to open' } },
-          { A: { g: 0, hold: 1 }, B: { g: 0, zone: [24, 29] }, key: true, say: { A: 'Keep standing on the button!', B: 'Go through the open field ▶' } },
-          { A: { g: 0, zone: [24, 29] }, B: { g: 0, zone: [24, 29] }, key: true },
-        ],
-        doorSay: 'Both into the airlock!',
-        map: [
-          '################################',
-          '################################',
-          '################################',
-          '##..S........K....xym.##...S..##',
-          '##....................##......##',
-          '##....................##......##',
-          '##.............S......##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................ff......##',
-          '##....................ff......##',
-          '##....................ff......##',
-          '##....................ff......##',
-          '##1.2.x.y.........xF.yffmFxyE.##',
-          '#########.........##############',
-          '#########.........##############',
-        ],
-      },
-      { // ---------- Room 3: Star Lab (jump off the ceiling and get flipped mid-air onto the island) ----------
-        title: 'Star Lab', goer: 0, style: 'lab',
-        tip: 'Zap goo on the ceiling! Jump off the ceiling before it, and get flipped in mid-air onto the floating island.',
-        plan: [
-          { A: { g: 1 }, say: { A: 'Wait here: {B} flips you up!', B: 'Flip {A} up: {Bkey} at your {Bcol} switch!' } },
-          { A: { g: 0, zone: [12, 18] }, jump: [{ x: 280, dir: 1 }, { x: 680, dir: -1 }], say: { A: 'Jump off the ceiling before the goo, toward the island', B: 'Flip {A} when the jump is over the island ({Bkey})!' } },
-          { A: { g: 0, zone: [23, 29] }, key: true, say: { A: 'Grab the keycard, then hop over to the right ▶' } },
-          { A: { g: 0, zone: [23, 29] }, B: { g: 1 }, key: true, say: { A: 'Flip {B} up: {Akey} at your {Acol} switch!', B: 'Wait here: {A} flips you up!' } },
-          { A: { g: 0, zone: [23, 29] }, B: { g: 0, zone: [12, 18] }, jump: [{ x: 280, dir: 1 }, { x: 680, dir: -1 }], key: true, say: { A: 'Flip {B} when the jump is over the island ({Akey})!', B: 'Jump off the ceiling before the goo, toward the island' } },
-          { A: { g: 0, zone: [23, 29] }, B: { g: 0, zone: [23, 29] }, key: true, say: { B: 'Hop over to the right ▶' } },
-        ],
-        doorSay: 'Both into the airlock!',
-        map: [
-          '################################',
-          '################################',
-          '################################',
-          '##........zzzzzzzzzzzz.....S..##',
-          '##............................##',
-          '##............................##',
-          '##.........S..................##',
-          '##............................##',
-          '##...........F..K.............##',
-          '##..........#######...........##',
-          '##..........#######...........##',
-          '##............................##',
-          '##..................S.........##',
-          '##............................##',
-          '##............................##',
-          '##1.2.x.y..............F.xy.E.##',
-          '#########..............#########',
-          '#########..............#########',
-        ],
-      },
-      { // ---------- Room 4: Command Deck (flipped up mid-air over the goo, two buttons, the ceiling hatch) ----------
-        title: 'Command Deck', goer: 1, style: 'deck',
-        tip: 'The shuttle hatch is on the ceiling! Run, jump, get flipped up over the goo, then flip each other up to the hatch.',
-        plan: [
-          { A: { g: 1, zone: [18, 29] }, jump: [{ x: 338, dir: 1 }], say: { A: 'Run and jump ▶ over the goo: {B} flips you up!', B: 'Flip {A} at the top of the jump ({Bkey})!' } },
-          { A: { g: 1, zone: [18, 29] }, B: { g: 1, zone: [18, 29] }, jump: [{ x: 338, dir: 1 }], say: { A: 'Flip {B} at the top of the jump ({Akey})!', B: 'Run and jump ▶ over the goo!' } },
-          { A: { g: 1, zone: [18, 23] }, B: { g: 0, zone: [20, 21] }, say: { A: 'Flip {B} down onto the little floor ({Akey})!', B: 'Wait over the clean floor: {A} flips you down' } },
-          { A: { g: 1, zone: [18, 23] }, B: { g: 0, hold: 1 }, say: { B: 'Stand on the floor button: it opens the field!' } },
-          { A: { g: 1, zone: [24, 29] }, B: { g: 0, hold: 1 }, say: { A: 'Walk the ceiling through the field ▶', B: 'Keep standing on the button!' } },
-          { A: { g: 1, zone: [24, 29] }, B: { g: 1, zone: [18, 23] }, say: { A: 'Flip {B} up: {Akey} at your {Acol} switch!', B: 'Wait here: {A} flips you up!' } },
-          { A: { g: 1, hold: 0 }, B: { g: 1, zone: [18, 23] }, say: { A: 'Stand on the ceiling button to open the field!', B: 'Wait for the field to open' } },
-          { A: { g: 1, hold: 0 }, B: { g: 1, zone: [24, 29] }, say: { A: 'Keep standing on the button!', B: 'Walk through the field ▶' } },
-          { A: { g: 1, zone: [24, 29] }, B: { g: 1, zone: [24, 29] } },
-        ],
-        doorSay: 'Both into the ceiling hatch!',
-        map: [
-          '################################',
-          '################################',
-          '################################',
-          '##..S.......zzzzzzxy..ffmx..yS##',
-          '##....................ff..E...##',
-          '##....................ff......##',
-          '##....................ff......##',
-          '##....................ff......##',
-          '##...............S....ff......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##....................##......##',
-          '##1.2..x.y..zzzzzzzz.m##x.F.y.##',
-          '################################',
-          '################################',
-        ],
-      },
-    ],
-  },
+  // ----- BEGIN 15-2 Gravity Flip Station (all of it is in js/levels/world15/gravity-flip-station.js) -----
+  { name: 'Gravity Flip Station', world: 14, kind: 'team', mode: 'gravflip' },
   // ----- END 15-2 Gravity Flip Station -----
   //
   // ----- BEGIN 15-3 Moon Buggy Crew (mode 'buggy', js/levels/world15/moon-buggy-crew.js) -----
-  // 15-3: side-on moon buggy (MODES.buggy): one drives, one works the grabber arm; jobs swap every room. The map is only the
-  // two spawns, the mode builds each room from its course (tokens: see the top of the level file).
-  { name: 'Moon Buggy Crew', world: 14, kind: 'team', mode: 'buggy', ownStep: true, ownHUD: true, noFalls: true,
-    jobs: {
-      driver: { title: 'Driver', act: 'honk', legend: '<kbd>A</kbd><kbd>D</kbd> drive, brake, reverse <kbd>W</kbd> hop <kbd>S</kbd> hold to go back',
-        howTo: ['In the air, ◀ ▶ tilt the buggy to land level.', 'Honk to wake a sleepy critter on the track.'] },
-      arm: { title: 'Claw', act: 'grab', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move the claw',
-        howTo: ['Grab a boulder and toss it away; grab shiny moon rocks.'] },
-    },
-    jobOf: 'driver', jobSwap: 'You swap jobs every room.',
-    tip: 'One drives the moon buggy, one works the grabber arm: toss boulders away and grab shiny moon rocks!',
-    act: { label: 'grab', labels: ['honk', 'grab'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Crater Flats', driver: 0, act: { label: 'grab', labels: ['honk', 'grab'] },
-        tip: 'Pip drives: ◀ ▶ go, ▲ hops craters, honk at critters. Bo moves the claw: grab rocks, toss boulders back!',
-        course: ['f300', 'S:{D} drives  ·  {A} works the claw', 'f140', 'r0+60', 'f200', 'r0+30', 'f150', 'h390', 'f80',
-          'S:Boulder! {A}: grab it, swing it back, let go', 'f220', 'b', 'f280', 'r0+70', 'f160', 's90', 'f120', 'R+50', 'f220',
-          'F', 'f150', 'S:Crater! {D}: hop at the edge', 'f230', 'r105+55', 'c105', 'f220', 'S:A sleepy critter! {D}: honk', 'f160',
-          'k', 'f260', 'r0+40', 'u200', 'f120', 'R+30', 'd200', 'f160', 'F', 'f150', 'b', 'f260', 'r95+50', 'c100', 'f200', 'r0+40',
-          'f160', 'X'],
-      },
-      {
-        title: 'Boulder Alley', driver: 1, act: { label: 'grab', labels: ['grab', 'honk'] },
-        tip: 'Swap! Bo drives, Pip works the claw. A huge crater? Stop at the edge and fill it up with boulders!',
-        course: ['f300', 'S:Swap! {D} drives, {A} works the claw', 'f120', 'r0+80', 'f200', 'u160', 'f80', 'R+30', 'd160', 'f160',
-          'b', 'f150', 'b+95', 'f330', 'r0+40', 'f150', 'R+50', 'f200', 'F', 'f150', 'h260', 'f100', 'r105+60', 'c115', 'f260',
-          'S:Too wide to jump! Fill it with boulders', 'f260', 'w340', 'f240', 'r0+30', 'f150', 'F', 'f150', 'k', 'f260', 'r0+50',
-          'f120', 'b', 'f280', 'R+20', 'f200', 'r0+40', 'f160', 'X'],
-      },
-      {
-        title: 'Dark Side', driver: 0, dark: true, act: { label: 'grab', labels: ['honk', 'grab'] },
-        tip: 'Pip drives in the dark: the headlight shows the way. Bouncy moss goes BOING! Full speed at the ramp!',
-        course: ['f300', 'S:The dark side! Lights on', 'f160', 'r0+40', 'f200', 'S:Bouncy moss! Boing!', 'f150', 'r120+190', 'o140',
-          'f340', 'r125+190', 'o140', 'f300', 'F', 'f150', 'b', 'f280', 'k', 'f280', 'r0+50', 'f180',
-          'S:Ramp! {D}: full speed, hop at the top', 'f460', 'r150+210', 'j230', 'f300', 'r0+40', 'f160', 'F', 'f160', 'h260',
-          'b', 'f280', 'r0+30', 'f120', 'r100+50', 'c105', 'f200', 'R+40', 'f180', 'X'],
-      },
-      {
-        title: 'Rocket Pad', driver: 1, act: { label: 'grab', labels: ['grab', 'honk'] },
-        tip: 'Bo drives to the rocket! Park in the box, honk to open the hatch, and Pip lifts the rock crate in.',
-        course: ['f300', 'S:Last stretch! The rocket is waiting', 'f120', 'r0+60', 'f200', 'h260', 'f60', 'r105+50', 'c110', 'f240',
-          'b', 'f260', 'F', 'f150', 'r120+190', 'o140', 'f560', 'w340', 'f240', 'r0+40', 'f140', 'F', 'f200', 'S:Ramp! Full speed!',
-          'f400', 'r150+210', 'j230', 'f280', 'b', 'f260', 'k', 'f220', 'r0+40', 'f160', 'S:Park in the box under the rocket!', 'E'],
-      },
-    ],
-  },
+  // 15-3: one long drive across a moon: Pip drives, Bo works the claw (course, rules: js/levels/world15/moon-buggy-crew.js)
+  { name: 'Moon Buggy Crew', world: 14, kind: 'team', mode: 'buggy' },
   // ----- END 15-3 Moon Buggy Crew -----
   //
   // ----- BEGIN 15-4 Planet Hop Race (mode 'planethop', js/levels/world15/planet-hop-race.js) -----

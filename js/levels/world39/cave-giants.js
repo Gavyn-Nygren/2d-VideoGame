@@ -116,7 +116,9 @@
     (c, s) => { c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * 1.1, s, 0); c.quadraticCurveTo(0, s * 1.1, -s, 0); c.closePath(); c.stroke(); circleOn(c, 0, 0, s * 0.26); c.stroke(); }];
   A.rune = (c, x, y, s, k = 0, col = '#0d1c28', w = 0.13) => { c.save(); c.translate(x, y); c.lineCap = c.lineJoin = 'round'; for (const [lw, cl, d] of [[w * 1.4, 'rgba(216,255,244,0.3)', 1.4], [w, col, 0]]) { c.save(); c.translate(d, d); c.strokeStyle = cl; c.lineWidth = Math.max(1, s * lw); RUNES[k % 4](c, s); c.restore(); } c.restore(); };
   // light in the seams between two stones: red when it hurts, teal when it is calm
-  A.heart = (x, y, r, calm, t) => { const col = mix('#ff4a3a', '#46f0dc', clamp(calm, 0, 1)), k = 0.8 + 0.2 * Math.sin(t * (4 - calm * 2.4)); A.glow(x, y, r * 2.4, col, 0.55 * k); ctx.fillStyle = a_(lite(col, 0.55), 0.95); circle(x, y, r * 0.42); ctx.fill(); };
+  // its mood as a colour: red when it hurts, gold when it wonders, teal when it is well
+  A.calmCol = c => (c < 0.5 ? mix('#ff4a3a', '#ffbe5a', clamp(c, 0, 1) * 2) : mix('#ffbe5a', '#46f0dc', clamp(c, 0, 1) * 2 - 1));
+  A.heart = (x, y, r, calm, t) => { const col = A.calmCol(calm), k = 0.8 + 0.2 * Math.sin(t * (4 - calm * 2.4)); A.glow(x, y, r * 2.4, col, 0.55 * k); ctx.fillStyle = a_(lite(col, 0.55), 0.95); circle(x, y, r * 0.42); ctx.fill(); };
 
   const fing = (i, v) => pic('fing' + i + v, [-34, -78, 34, 14], c => A.stone(c, i === 0 ? [[-24, 8], [-27, -44], [-16, -62], [15, -64], [26, -46], [24, 8]] : i === 1 ? [[-22, 8], [-24, -40], [-14, -54], [14, -56], [23, -40], [22, 8]] : [[-20, 8], [-21, -30], [-9, -56], [9, -58], [20, -32], [20, 8]], 120 + i * 3 + v * 11, { moss: v & 1 && i === 0 ? 0.3 : 0, rune: i === 0 ? [[0, -26, 8, v]] : null }), 1.5);
   const palm = () => pic('palm', [-110, -112, 118, 104], c => { A.stone(c, [[-88, 74], [-98, -30], [-78, -88], [-22, -100], [44, -98], [88, -70], [94, 10], [72, 84], [-20, 94]], 131, { moss: 0.5, rune: [[-4, -8, 30, 2]] }); A.bunch(c, 64, 78, 34, G_.teal, 4, { n: 4, halo: 0.4 }); });
@@ -129,7 +131,7 @@
     [[-66, -86, -0.2, 1], [-20, -100, -0.05, 1.08], [30, -98, 0.08, 1.04], [74, -72, 0.26, 0.88]].forEach(([fx, fy, a, z], i) => finger(fx, fy, a * (1 - k), k, z, i, calm, t));
   });
   A.golemHead = (x, y, s, t, o = {}) => at(x, y, o.ang || 0, s, () => {
-    const calm = o.calm === undefined ? 1 : o.calm, sl = o.sleep || 0, op = o.open || 0, look = o.look || [0, 0], eye = mix('#ff4a3a', '#46f0dc', calm), blink = Math.max(o.blink || 0, sl * 0.88), mood = o.mood || (calm > 0.6 ? 'kind' : 'cross');
+    const calm = o.calm === undefined ? 1 : o.calm, sl = o.sleep || 0, op = o.open || 0, look = o.look || [0, 0], eye = A.calmCol(calm), blink = Math.max(o.blink || 0, sl * 0.88), mood = o.mood || (calm > 0.6 ? 'kind' : 'cross');
     ctx.save(); ctx.translate(0, 18 + op * 26); pic('jaw', [-110, 20, 110, 130], c => { A.stone(c, [[-84, 34], [-92, 62], [-62, 108], [0, 122], [64, 106], [92, 60], [84, 34]], 161, { moss: 0 }); for (let i = 0; i < 6; i++) A.crystal(c, -55 + i * 22, 44, 17 + (i * 7 % 9), 0, '#c9f4ea', i + 3); }); ctx.restore();
     A.glow(0, 62 + op * 10, 60 + op * 50, eye, 0.2 + op * 0.4);
     pic('skull', [-150, -210, 150, 82], c => {
@@ -141,9 +143,10 @@
       A.stone(c, [[-15, -34], [15, -34], [24, 26], [0, 38], [-24, 26]], 155, { round: 0.3 });
     });
     // the eyes: lamps in the sockets with a lid of stone
-    for (const q of [-1, 1]) { const ex = q * 46 + look[0] * 6, ey = -13 + look[1] * 5; if (blink < 0.95) { A.glow(ex, ey, 46, eye, 0.6 * (1 - blink)); ctx.save(); ctx.beginPath(); ctx.rect(ex - 40, ey - 22 + blink * 38, 80, 60); ctx.clip(); const g = ctx.createRadialGradient(ex, ey, 1, ex, ey, 19); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, lite(eye, 0.45)); g.addColorStop(1, eye); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ex, ey, 20, 17, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(8,24,34,0.8)'; ctx.beginPath(); ctx.ellipse(ex + look[0] * 5, ey + look[1] * 4, 6.5, 9, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+    if (mood === 'happy') { ctx.lineCap = 'round'; for (const q of [-1, 1]) { A.glow(q * 46, -14, 44, eye, 0.5); for (const [w, col] of [[10, eye], [4.5, '#f4fffc']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(q * 46, -2, 18, Math.PI + 0.3, TAU - 0.3); ctx.stroke(); } } for (const [w, col, d] of [[7, '#0d1c28', 0], [2.4, a_(eye, 0.9), 1]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 38 + d, 44, 0.5, Math.PI - 0.5); ctx.stroke(); } }
+    for (const q of [-1, 1]) { const ex = q * 46 + look[0] * 6, ey = -13 + look[1] * 5; if (blink < 0.95 && mood !== 'happy') { A.glow(ex, ey, 46, eye, 0.6 * (1 - blink)); ctx.save(); ctx.beginPath(); ctx.rect(ex - 40, ey - 22 + blink * 38, 80, 60); ctx.clip(); const g = ctx.createRadialGradient(ex, ey, 1, ex, ey, 19); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, lite(eye, 0.45)); g.addColorStop(1, eye); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ex, ey, 20, 17, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(8,24,34,0.8)'; ctx.beginPath(); ctx.ellipse(ex + look[0] * 5, ey + look[1] * 4, 6.5, 9, 0, 0, TAU); ctx.fill(); ctx.restore(); }
       if (sl > 0.3) { ctx.strokeStyle = a_(eye, 0.7 * sl); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(q * 46, -20, 18, 0.35, Math.PI - 0.35); ctx.stroke(); } }
-    const br = mood === 'cross' ? 0.3 : mood === 'sad' ? -0.24 : mood === 'wow' ? -0.1 : -0.06, up = mood === 'wow' ? -14 : mood === 'cross' ? 5 : 0;
-    for (const q of [-1, 1]) at(q * 47, -44 + up + blink * 10, br * q, 1, () => { ctx.scale(q, 1); pic('brow', [-50, -20, 50, 20], c => A.stone(c, [[-42, -10], [-38, 12], [36, 15], [45, 0], [34, -14]], 157, { moss: 0.7, round: 0.3 })); });
+    const br = mood === 'happy' ? -0.16 : mood === 'cross' ? 0.3 : mood === 'sad' ? -0.24 : mood === 'wow' ? 0 : -0.06, up = mood === 'wow' ? -14 : mood === 'happy' ? -10 : mood === 'cross' ? 5 : 0;
+    for (const q of [-1, 1]) at(q * 47, -44 + up + blink * 10, -br * q, 1, () => { ctx.scale(q, 1); pic('brow', [-50, -20, 50, 20], c => A.stone(c, [[-42, -10], [-38, 12], [36, 15], [45, 0], [34, -14]], 157, { moss: 0.7, round: 0.3 })); });
   });
 })();

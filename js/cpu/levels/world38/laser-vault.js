@@ -10,6 +10,9 @@
        runner is through (plus 0.4 s, in the plan), and never lowers it while lowering would zap anybody (safeToLower);
      - as RUNNER it waits at the mark until the way is open, checks the crossing is clear, goes, and presses far-side
        buttons at once; it ducks (or slides) under waist and head beams and jumps the ankle ones;
+     - in the Diamond Room: as MIRROR it stands under the lit lens with the mirror up while the Eye is after it; as RUNNER it
+       holds the lever, steps out of the line when it locks and goes back;
+     - in the run at the end: right, a jump or a slide at each thing in the way;
      - with a person: "Go!" if the person runner hasn't gone 5 s after the way opened, the tilt the lens needs if the
        person mirror holds the wrong one. It never does the person's job. */
   const M = () => MODES.spyvault;
@@ -17,9 +20,14 @@
     reset(s) { s.commit = false; s.chk = 0; s.ok = false; s.tapT = 0; s.openT = 0; s.sayT = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
-      if (!st || !st.ag || info.intro || st.state !== 'go' || st.waiting) return out;
+      if (!st || !st.ag || info.intro || (st.state !== 'go' && st.state !== 'run') || st.waiting) return out;
       const m = M(), S = m.S, pl = m.plan(st), a = st.ag[p.id], b = st.ag[1 - p.id], P = pl.ag[p.id];
       if (!P) return out;
+      if (st.state === 'run') { // (the run: S.runV px a second, so it knows how far ahead to leave the ground)
+        out.right = true; const air = 2 * S.jumpV / S.grav * S.runV; if (!a.ground || a.slideT > 0) return out;
+        if (P.next === 'jump' && P.nextD < air * 0.27) out.jump = 'tap'; else if (P.next === 'slide' && P.nextD < 34 && P.nextD > -30) out.down = true;
+        return out;
+      }
       const isMir = p.id === st.mirId;
       s.tapT -= dt; s.chk -= dt;
       // the mirror
@@ -31,6 +39,8 @@
       // partner talk (a person partner only)
       if (!info.partnerCpu) talk(s, p, a, b, P, pl, st, dt);
       if (P.act) out.act = P.act;
+      if (P.why === 'lever' && P.act) { out.act = true; return out; }
+      if (P.why === 'swap' && P.act) { if (isMir && a.x < st.L.dia.ped && a.face < 0) out.right = true; return out; }
       if (P.to == null) return out;
       const dx = P.to - a.x, dir = Math.sign(dx);
       if (Math.abs(dx) < 3) { s.commit = false; return out; }
@@ -48,6 +58,7 @@
         move(out, dir); return out;
       }
       s.commit = false;
+      if (P.why === 'dodge' && Math.abs(P.to - a.x) > 60 && a.slideCD <= 0 && a.slideT <= 0 && P.dodge) out.down = true; // (a slide is the quickest way out)
       // the runner crossing an opened way: check it's really clear first (a gate held by a person can drop)
       if (!isMir && (P.why === 'under' || P.why === 'button') && !P.crossing) {
         if (s.chk <= 0) { s.chk = 0.08; s.ok = m.pathClear(st, a, Math.min(P.to, a.x + 140), speed, 'stand', 0.05, 1.2); }
