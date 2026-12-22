@@ -131,145 +131,46 @@ definePreview('Roulette Wheel', {
 
 /* ---------- 8-3 Slot Machine Run ---------- */
 
-// a stone ledge with a gold top, like v.block but in a single path (cheaper for three of them every frame)
-function pw8Ledge(v, x, y, w, h) {
-  const ctx = v.ctx;
-  ctx.fillStyle = v.c.stone; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = v.c.stoneLight; ctx.beginPath();
-  for (let ty = 0; ty < h - 2; ty += 12) for (let tx = (ty / 12) % 2 ? -6 : 0; tx < w; tx += 12) {
-    const x0 = Math.max(x, x + tx + 1), x1 = Math.min(x + w, x + tx + 11);
-    if (x1 > x0) ctx.rect(x0, y + ty + 1, x1 - x0, Math.min(10, h - ty - 1));
-  }
-  ctx.fill();
-  ctx.fillStyle = v.c.grassDark; v.rr(x - 1, y - 2, w + 2, 7, 3); ctx.fill();
-  ctx.fillStyle = v.c.grass; v.rr(x - 1, y - 3, w + 2, 5, 2.5); ctx.fill();
-}
-// one reel picture (slotsDrawSym) in a 44 x 28 cell with its top-left at (x, y)
-function pw8SlotSym(v, ch, x, y, a = 1) {
-  const ctx = v.ctx, cx = 45;
-  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.scale(44 / 90, 28 / 60);
-  if (ch === 'B') {
-    ctx.fillStyle = v.c.goldDark; v.rr(cx - 38, 28, 76, 28, 6); ctx.fill();
-    ctx.fillStyle = v.c.gold; v.rr(cx - 38, 28, 76, 23, 6); ctx.fill();
-  } else if (ch === '7') {
-    ctx.fillStyle = pw8Col.red; ctx.strokeStyle = pw8Col.redDk; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(cx - 24, 2); ctx.lineTo(cx + 24, 2); ctx.lineTo(cx + 24, 13); ctx.lineTo(cx + 2, 56); ctx.lineTo(cx - 12, 56); ctx.lineTo(cx + 8, 14); ctx.lineTo(cx - 24, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else if (ch === 'b') {
-    ctx.fillStyle = v.c.gold; ctx.strokeStyle = v.c.goldDark; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(cx - 26, 50); ctx.quadraticCurveTo(cx - 22, 30, cx - 15, 24); ctx.quadraticCurveTo(cx, 6, cx + 15, 24); ctx.quadraticCurveTo(cx + 22, 30, cx + 26, 50); ctx.closePath(); ctx.fill(); ctx.stroke();
-    v.fillCircle(cx, 53, 5, v.c.goldDark);
-  } else if (ch === 'C') {
-    ctx.strokeStyle = '#3f8f3c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 12, 40); ctx.quadraticCurveTo(cx - 4, 14, cx + 6, 8); ctx.moveTo(cx + 13, 42); ctx.quadraticCurveTo(cx + 10, 18, cx + 6, 8); ctx.stroke();
-    v.fillCircle(cx - 13, 45, 12, pw8Col.red); v.fillCircle(cx + 14, 46, 12, pw8Col.red);
-    v.fillCircle(cx - 17, 41, 3.5, 'rgba(255,255,255,0.7)'); v.fillCircle(cx + 10, 42, 3.5, 'rgba(255,255,255,0.7)');
-  } else if (ch === 'L') {
-    ctx.fillStyle = '#ffe36b'; ctx.strokeStyle = '#c9a62a'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(cx, 34, 26, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-  if (ch === 'B') { ctx.save(); ctx.globalAlpha *= a; v.text('BAR', x + 22, y + 19.5, 10, '#7a4a10', 'center', true); ctx.restore(); }
-}
-
-// 8-3: Bo stops the reels from the deck below; Pip hops across on the pictures (a BAR, a tall 7, a cherry trampoline)
-// and pulls the JACKPOT lever
+// 8-3: Bo's brake holds the blue reel for Pip, Pip's holds the orange one for Bo; then the jackpot carries both away
 definePreview('Slot Machine Run', {
-  blurb: 'One stops the spinning reels, the other hops across on the pictures!',
-  loop: 7, still: 3.4,
-  draw(v, t) { pw8Fade(v, t, 7, 0.5, (v2, tt, over) => this.scene(v2, tt, over)); },
-  // over: the fading-in copy at the loop's end. The sky, the cabinet's back and its bulbs, and the left ledge look
-  // the same then, so it skips them and repaints only the sky behind the lever and Pip (the reels, deck and ledges are opaque)
-  scene(v, t, over) {
-    const ctx = v.ctx, yp = 80, cell = 28, wy = yp - cell, rw = 44, deck = 176, panelY = 136;
-    const reels = [
-      { x0: 76, strip: 'B7BbLB', want: 'B', tStop: 0.75, p0: 0.3 },
-      { x0: 132, strip: 'BLBb7B', want: '7', tStop: 1.85, p0: 2.1 },
-      { x0: 188, strip: 'BCLBbB', want: 'C', tStop: 3.35, p0: 4.6 },
-    ];
-    const sp = 4.2, jack = t > 5.0;
-    // the cabinet, its bulbs, the two ledges, the panel and the deck below
-    if (over) pw8Patch(v, 248, 0, v.W - 248, 70, v2 => v2.sky());
-    else {
-      v.sky();
-      ctx.fillStyle = 'rgba(120,20,60,0.55)'; v.rr(62, 26, 186, panelY - 26, 12); ctx.fill();
-      pw8Bulbs(v, 74, 240, 34, 16, t, 2.5);
-      pw8Ledge(v, 0, 94, 66, panelY - 94 + 10);
+  blurb: 'Brake the giant reels for each other, then outrun the jackpot!',
+  loop: 8, still: 2.05,
+  draw(v, t) {
+    const c = v.ctx, k = 0.42, gap = 116 * k, GY = 128, pics = ['bar', 'seven', 'bell', 'bar', 'cherry'], E = v.ease.inOut || (u => u * u * (3 - 2 * u));
+    v.scene('slotalley', 300 + (t > 5 ? (t - 5) * (t - 5) * 40 : 0));
+    const go = t > 5.4 ? Math.pow(t - 5.4, 2) * 34 : 0; // the machine slides by when the tray leaves
+    c.save(); c.translate(-go, 0);
+    const block = (x, w, y) => { v.pic('blk' + w, [-4, -4, w / k + 4, 240], q => { q.fillStyle = '#2e1614'; rrOn(q, 0, 4, w / k, 240, 6); q.fill(); for (let j = 0; j < 3; j++) for (let i = 0; i < Math.ceil(w / k / 78); i++) { const W2 = w / k / Math.ceil(w / k / 78), X = i * W2, Y = 14 + j * 78; q.fillStyle = (i + j) & 1 ? '#6d4032' : '#5b3329'; rrOn(q, X + 3, Y, W2 - 6, 74, 6); q.fill(); q.fillStyle = '#b8762e'; for (const [a, b] of [[10, 8], [W2 - 10, 8], [10, 66], [W2 - 10, 66]]) { circleOn(q, X + a, Y + b, 3); q.fill(); } if ((i + j) % 3 === 1) for (let s = 0; s < 4; s++) { q.fillStyle = '#1d0c10'; rrOn(q, X + W2 / 2 - 22, Y + 18 + s * 11, 44, 6, 3); q.fill(); } } LUCKY.brass(q, -3, 0, w / k + 6, 13, 4); LUCKY.bulbs(q, Array.from({ length: Math.round(w / 9) }, (_, i) => [(i + 0.5) * w / k / Math.round(w / 9), 24]), 5); }, x, y, k); };
+    block(-6, 74, GY); block(216, 120, GY);
+    // the reels: pos = how far their pictures have moved (px); held = by whose brake
+    const HA = v.seg(t, 0.75, 0.95) * (1 - v.seg(t, 3.25, 3.5)), HB = v.seg(t, 1.75, 1.95) * (1 - v.seg(t, 4.1, 4.35));
+    const offA = t < 0.95 ? 128 + (0.95 - t) * 90 : t < 3.3 ? 128 : 128 - (t - 3.3) * 90, offB = t < 1.95 ? 112 - (1.95 - t) * 80 : t < 4.15 ? 112 : 112 + (t - 4.15) * 80;
+    const reel = (x, who, off, held) => {
+      c.save(); c.beginPath(); c.rect(x - 28, 0, 56, 180); c.clip(); c.fillStyle = '#1c0c16'; c.fillRect(x - 28, 0, 56, 180); const o = ((off % gap) + gap) % gap, n0 = Math.round((off - o) / gap);
+      for (let i = -1; i < 5; i++) { const kind = pics[(((i - n0 + who * 2) % 5) + 5) % 5]; v.pic('p' + kind + who, [-68, -4, 68, 122], SLOTA.pic(kind, 116, who), x, o + i * gap, k); }
+      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, 'rgba(24,8,20,0.8)'); g.addColorStop(0.25, 'rgba(24,8,20,0)'); g.addColorStop(0.8, 'rgba(24,8,20,0)'); g.addColorStop(1, 'rgba(24,8,20,0.8)'); c.fillStyle = g; c.fillRect(x - 28, 0, 56, 180); c.restore();
+      for (const s of [-1, 1]) v.pic('rail' + who + (held > 0.5 ? 1 : 0), [-10, 0, 10, 430], SLOTA.rail(430, who, held > 0.5), x + s * 29.5, 0, k); v.pic('gbox', [-92, -4, 92, 66], q => SLOTA.gearbox(q), x, -8, k);
+      if (held > 0.5) { for (const s of [-1, 1]) for (const y of [62, 132]) { c.fillStyle = '#241018'; v.rr(x + s * 25 - 4, y - 9, 8, 18, 2.4); c.fill(); c.fillStyle = SLOT_COL[who]; v.rr(x + s * 25 - 3, y - 8, 6, 16, 2); c.fill(); } v.glow(x, 96, 60, SLOT_COL[who], 0.3); }
+    };
+    const XA = 106, XB = 178; reel(XA, 1, offA, HA); reel(XB, 0, offB, HB);
+    // the heroes: Pip first, Bo after; each holds the brake while the other one hops
+    const path = L => { for (let i = 0; i + 1 < L.length; i++) { const [t0, x0, y0] = L[i], [t1, x1, y1, h] = L[i + 1]; if (t < t1) { if (t <= t0) return [x0, y0, false]; const u = (t - t0) / (t1 - t0); return [v.lerp(x0, x1, u), v.lerp(y0, y1, u) - Math.sin(u * Math.PI) * (h || 0), !!h]; } } const q = L[L.length - 1]; return [q[1], q[2], false]; };
+    const yA = 128, yB = 112, ride = t > 5.05, pip = path([[0.95, 26, GY], [1.2, 52, GY], [1.65, XA - 6, yA, 26], [2.05, XA - 4, yA], [2.5, XB, yB, 26], [2.75, XB + 6, yB], [3.15, 236, GY, 20], [3.6, 262, GY], [4.95, 262, GY], [5.35, 238, 112, 22]]);
+    const bo = path([[2.45, 12, GY], [2.7, 50, GY], [3.1, XA, yA, 26], [3.25, XA + 6, yA], [3.7, XB, yB, 26], [3.85, XB + 6, yB], [4.25, 228, GY, 20], [4.5, 238, GY], [4.9, 238, GY], [5.3, 210, 112, 22]]);
+    c.restore();
+    // the coins: a wave from the left, over everything; the tray rides on it
+    const w = v.seg(t, 4.35, 5.4), out = t > 5.4 ? 1 : 0, wx = -90 + E(w) * 360, bob = Math.sin(t * 9) * 2, tray = [224, 118 + bob];
+    const rideX = out * Math.pow(Math.max(0, t - 6.7), 2) * 260, hero = (id, P, hold) => { const gone = t > 5.35; const x = gone ? P[0] + rideX : P[0], y = gone ? tray[1] - 4 : P[1]; v.hero(id, x, y, { air: P[2], face: 1, mood: ride ? 'joy' : t > 4.4 ? 'scared' : hold ? 'grit' : 'happy', hands: hold ? [[-9, -20], [6, -42]] : gone ? [[-14, -34], [14, -34]] : undefined }); if (hold) { c.strokeStyle = '#2a1420'; c.lineWidth = 4; v.circle(x + 3, y - 27, 5); c.stroke(); c.strokeStyle = SLOT_COL[id]; c.lineWidth = 2.4; v.circle(x + 3, y - 27, 5); c.stroke(); } };
+    const heroes = () => { hero(1, bo, HA > 0.3 && t < 2.4); hero(0, pip, HB > 0.3 && t > 3.1); };
+    if (!ride) heroes();
+    if (w > 0) {
+      const fall = v.seg(t, 7.35, 8) * 150, top = X => { const d = wx - X; return (d < 0 ? 128 + d * -0.9 : 128 - 12 * (1 - Math.exp(-d / 30))) + Math.sin(X * 0.09 + t * 8) * 2.4 + fall; };
+      c.save(); c.beginPath(); c.moveTo(-10, 190); for (let X = -10; X <= 330; X += 8) c.lineTo(X, top(X) + 6); c.lineTo(330, 190); c.closePath(); c.clip(); const sh = (t * 130) % 107; for (let i = -1; i < 4; i++) for (let j = 0; j < 2; j++) v.pic('coins', [0, 0, 256, 256], q => q.drawImage(SLOTA.coinTile(), 0, 0, 256, 256), i * 107 - 107 + sh, 88 + j * 107 + fall * 0.4, k); const g = c.createLinearGradient(0, 112, 0, 180); g.addColorStop(0, 'rgba(255,240,170,0.25)'); g.addColorStop(0.3, 'rgba(255,220,120,0)'); g.addColorStop(1, 'rgba(70,24,10,0.7)'); c.fillStyle = g; c.fillRect(-10, 60, 340, 130); c.restore();
+      if (ride) { v.pic('tray', [-113, -14, 113, 34], q => SLOTA.tray(q), tray[0] + rideX, tray[1] - 3, 0.5, { rot: Math.sin(t * 8) * 0.04 }); heroes(); }
+      for (let i = 0; i < 16; i++) { const u = (t * 0.9 + i * 0.618) % 1, X = v.lerp(wx - 230, wx + 26, u); if (X > -8) v.pic('coin', [-20, -20, 20, 20], q => LUCKY.coin(q, 17), X, top(X) - Math.abs(Math.sin(u * 9 + i)) * 13, 0.3 + (i % 3) * 0.06, { rot: t * 6 + i }); }
     }
-    pw8Ledge(v, 244, 70, 76, panelY - 70 + 10);
-    ctx.fillStyle = v.c.stoneEdge; ctx.fillRect(0, panelY + 10, v.W, deck - panelY - 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)'; for (let x = 8; x < v.W; x += 30) ctx.fillRect(x, panelY + 10, 12, deck - panelY - 10);
-    pw8Ledge(v, 0, deck, v.W, 8);
-    // the reels
-    for (const r of reels) {
-      const n = r.strip.length, sym = q => r.strip[((q % n) + n) % n];
-      const pS = r.p0 + sp * r.tStop;
-      let target = Math.ceil(pS + 0.3); while (sym(target) !== r.want) target++;
-      const stopped = t >= r.tStop, settle = v.seg(t, r.tStop, r.tStop + 0.25);
-      const pos = stopped ? v.lerp(pS, target, v.ease.back(settle)) : r.p0 + sp * t;
-      ctx.fillStyle = '#ffd75e'; v.rr(r.x0 - 3, wy - 3, rw + 6, cell * 3 + 6, 6); ctx.fill();
-      ctx.fillStyle = '#fffaf0'; v.rr(r.x0, wy, rw, cell * 3, 4); ctx.fill();
-      ctx.save(); v.rr(r.x0, wy, rw, cell * 3, 4); ctx.clip();
-      const base = Math.floor(pos);
-      for (let q = base - 2; q <= base + 2; q++) {
-        const y = yp + (pos - q) * cell;
-        if (y < wy - cell || y > wy + cell * 3) continue;
-        pw8SlotSym(v, sym(q), r.x0, y, stopped ? (q === target ? 1 : 0.4) : 0.85);
-      }
-      if (!stopped) { ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(r.x0, wy, rw, cell * 3); }
-      ctx.fillStyle = 'rgba(60,20,60,0.25)'; ctx.fillRect(r.x0, wy, rw, 10); ctx.fillRect(r.x0, wy + cell * 3 - 10, rw, 10);
-      ctx.restore();
-      // the payline frame: red while spinning, gold once a picture is a step (flashing on the jackpot)
-      ctx.strokeStyle = jack && Math.floor(t * 8) % 2 ? '#fff' : stopped ? v.c.gold : 'rgba(232,52,78,0.8)'; ctx.lineWidth = stopped ? 2.5 : 2;
-      v.rr(r.x0 + 0.5, yp, rw - 1, cell, 3); ctx.stroke();
-    }
-    // the panel with a STOP button under each reel, and the spotlight where Bo stands
-    ctx.fillStyle = '#5a2e60'; ctx.fillRect(62, panelY, 186, 10); ctx.fillStyle = v.c.gold; ctx.fillRect(62, panelY, 186, 2);
-    const boX = t < 1.15 ? 98 : t < 2.55 ? v.lerp(98, 154, v.ease.inOut(v.seg(t, 1.15, 1.7))) : v.lerp(154, 210, v.ease.inOut(v.seg(t, 2.55, 3.15)));
-    reels.forEach((r, i) => {
-      const bx = r.x0 + rw / 2, here = Math.abs(boX - bx) < 6, press = here && t > r.tStop - 0.15 && t < r.tStop + 0.2;
-      if (here) {
-        ctx.fillStyle = 'rgba(255,236,150,0.3)'; ctx.beginPath(); ctx.moveTo(bx - 10, panelY + 10); ctx.lineTo(bx + 10, panelY + 10); ctx.lineTo(bx + 24, deck); ctx.lineTo(bx - 24, deck); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = press ? '#ff6b7c' : '#d83a50'; ctx.strokeStyle = press ? '#fff3c4' : '#7a1428'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.ellipse(bx, panelY + 5.5 + (press ? 1 : 0), 11, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (press) v.pill('STOP!', bx + 30, 158, { size: 10, bg: 'rgba(28,26,54,0.85)', col: '#fff' });
-    });
-    // the JACKPOT lever on the right ledge
-    const pull = v.ease.out(v.seg(t, 4.85, 5.05)) * (t < 6.3 ? 1 : 1 - v.seg(t, 6.3, 6.5));
-    ctx.fillStyle = v.c.goldDark; v.rr(294, 62, 12, 8, 3); ctx.fill();
-    ctx.save(); ctx.translate(300, 64); ctx.rotate(-pull * 0.75);
-    v.line(0, 0, 0, -24, '#d9dbe8', 3.5); v.fillCircle(0, -27, 5.5, pw8Col.red); v.fillCircle(-1.8, -29, 1.8, 'rgba(255,255,255,0.55)');
-    ctx.restore();
-    if (!jack) v.text('JACKPOT', 282, 24, 11, v.c.gold);
-    // Pip: hops from the ledge onto each picture as it stops, boings off the cherry, pulls the lever
-    let px = 36, py = 94, sq = 0, mood = 'happy';
-    const hop = (a, b, x0, y0, x1, y1, h) => { const u = v.seg(t, a, b); px = v.lerp(x0, x1, u); py = v.lerp(y0, y1, u) + v.hop(u, h); };
-    if (t > 1.05) hop(1.05, 1.45, 36, 94, 98, 94, 22);
-    if (t > 2.2) hop(2.2, 2.6, 98, 94, 154, 80, 24);
-    if (t > 3.55) hop(3.55, 3.9, 154, 80, 210, 96, 18);
-    if (t > 3.9 && t <= 4.1) { px = 210; py = 96; sq = 0.4 * Math.sin(v.seg(t, 3.9, 4.1) * Math.PI); }
-    if (t > 4.1) hop(4.1, 4.6, 210, 96, 266, 70, 46);
-    if (t > 4.6) { px = v.lerp(266, 261, v.ease.inOut(v.seg(t, 4.6, 4.85))); py = 70; }
-    const flying = (t > 1.05 && t < 1.45) || (t > 2.2 && t < 2.6) || (t > 3.55 && t < 3.9) || (t > 4.1 && t < 4.6);
-    if (flying) mood = t > 4.1 ? 'wow' : 'grit';
-    if (jack) { mood = 'joy'; py = 70 + v.hop(v.phase(t, 0.5), 8); }
-    // the cherry trampoline squash shows under Pip's feet
-    v.hero(0, px, py, { face: 1, sq, mood, shadow: !flying });
-    const boWalk = (t > 1.15 && t < 1.7) || (t > 2.55 && t < 3.15);
-    v.hero(1, boX, deck + (boWalk ? v.hop(v.phase(t, 0.3), 3) : jack ? v.hop(v.phase(t, 0.5, 0.25), 6) : 0), { face: 1, mood: jack ? 'joy' : 'happy' });
-    if (t > 3.92 && t < 4.4) v.label('BOING!', 214, 60 - v.seg(t, 3.92, 4.4) * 6, 14, '#ff8fc7');
-    // the jackpot: tickets burst out of the reels, confetti, a big gold word
-    if (jack && t < 6.5) {
-      const a = v.ease.back(v.seg(t, 5.0, 5.3));
-      ctx.save(); ctx.translate(154, 20); ctx.scale(a, a); v.label('JACKPOT!', 0, 0, 20, v.c.gold); ctx.restore();
-      for (let q = 0; q < 6; q++) {
-        const u = v.seg(t, 5.05 + q * 0.08, 6.1 + q * 0.08);
-        if (u <= 0 || u >= 1) continue;
-        ctx.save(); ctx.globalAlpha = 1 - v.ease.in(u);
-        pw8Ticket(v, 98 + (q % 3) * 56 + (q < 3 ? -10 : 10) * u * 2, yp + 14 - 50 * v.ease.out(u) + 40 * u * u, 1.1, (q - 2.5) * 0.3 + u * 2);
-        ctx.restore();
-      }
-    }
-    v.confetti(250, 44, v.seg(t, 5.0, 6.2));
+    const jk = v.seg(t, 4.3, 4.5) * (1 - v.seg(t, 5.7, 6)); if (jk > 0) { c.save(); c.globalAlpha = jk; c.translate(160, 44); const s = 0.7 + 0.3 * v.ease.out(v.seg(t, 4.3, 4.6)); c.scale(s, s); v.label('JACKPOT!', 0, 0, 27, '#ffd34a'); c.restore(); }
+    const dark = Math.max(v.seg(t, 7.6, 7.95), 1 - v.seg(t, 0, 0.3)); if (dark > 0) { c.fillStyle = `rgba(20,8,16,${dark})`; c.fillRect(0, 0, 320, 180); }
   },
 });
 

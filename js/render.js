@@ -427,7 +427,7 @@ function paintTurf(c, h, L, R) {
    across tile edges; the pattern repeats every SL_PX x SL_PY tiles, so a tile's picture depends only on where it sits
    in that repeat and on its open sides (drawStone caches one picture per such case, drawStoneChunks paints them). */
 const STONE_LOOKS = { 7: 'brick' };
-function stoneLook() { return C.stoneLook || STONE_LOOKS[THEME_W] || ''; }
+function stoneLook() { return C.stoneLook !== undefined ? C.stoneLook : STONE_LOOKS[THEME_W] || ''; } // (theme: { stoneLook: '' } = the land of js/terrain.js)
 const SL_PX = 8, SL_PY = 4, SL_PW = SL_PX * T, _slCourses = {};
 // the courses of a look over one repeat: [{ y, h, blocks: [[x0, x1, id]] }]; each course's blocks fill
 // [off, off + SL_PW), wrapping round, so a block can sit astride the repeat's edge

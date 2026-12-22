@@ -58,3 +58,33 @@ Backdrop.scene('slotchute', { // the way to the mouth: copper and gold light
     { par: 0.4, w: 1.8, tall: 220, paint(c, w, h, R) { for (const y of [-120, 16]) { for (const [k, l] of [['#3a180e', 32], ['#a85a2c', 26], ['#f0b070', 8]]) { c.strokeStyle = k; c.lineWidth = l; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } for (let x = 60; x < w; x += 190) LUCKY.brass(c, x, y - 20, 22, 40, 5); } for (let i = 0; i < 7; i++) { const x = (i + 0.4) / 7 * w; LUCKY.bulb(c, x, 44, 10); c.strokeStyle = '#3a180e'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, 20); c.lineTo(x, 34); c.stroke(); } } },
   ],
 });
+
+// The body of the great slot machine (theme.terrain body 'slotbox'): panels of 3 x 3 tiles with vents, gear windows, gauges,
+// cables and painted suits; every part of the machine has its own wood or steel
+const SLOTBOX = [
+  [27, { a: '#6a2a38', b: '#551f2e', line: '#2c0f1a', trim: '#b8762e', dark: '#1f0a14', art: '#8a3a46' }],   // the hall
+  [98, { a: '#6d4032', b: '#5b3329', line: '#2e1614', trim: '#b8762e', dark: '#1d0c10', art: '#87523c' }],   // reel alley: mahogany
+  [172, { a: '#4b5a6c', b: '#3f4c5e', line: '#1b2230', trim: '#7f8ea8', dark: '#121826', art: '#63748a' }],  // the works: steel
+  [201, { a: '#64283a', b: '#53202f', line: '#2a0d1a', trim: '#b8762e', dark: '#1c0912', art: '#7d3648' }],  // the sevens: red leather
+  [384, { a: '#7a4a2c', b: '#683d25', line: '#331a10', trim: '#c98f3a', dark: '#210f0c', art: '#946038' }],  // the run: copper
+  [999, { a: '#6a2a38', b: '#551f2e', line: '#2c0f1a', trim: '#b8762e', dark: '#1f0a14', art: '#8a3a46' }],
+];
+TERRAIN_BODIES.slotbox = (c, t, each) => {
+  each(3, 3, (x, y, h, tx, ty) => {
+    const z = SLOTBOX.find(q => tx < q[0])[1], i = SLOTBOX.findIndex(q => tx < q[0]), k = (h >>> 4) % 11, s = 90;
+    c.fillStyle = z.line; c.fillRect(x, y, s + 0.5, s + 0.5); const g = c.createLinearGradient(x, y, x + 24, y + s); g.addColorStop(0, h & 1 ? z.a : z.b); g.addColorStop(1, Brush.mix(z.b, z.line, 0.28)); c.fillStyle = g; rrOn(c, x + 2, y + 2, s - 4, s - 4, 6); c.fill(); c.strokeStyle = 'rgba(255,230,200,0.13)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 4, y + s - 8); c.lineTo(x + 4, y + 8); c.quadraticCurveTo(x + 4, y + 4, x + 8, y + 4); c.lineTo(x + s - 8, y + 4); c.stroke();
+    if (i === 1) { c.strokeStyle = 'rgba(30,10,8,0.2)'; c.lineWidth = 1.2; for (let q = 0; q < 6; q++) { const yy = y + 12 + q * 13 + (h >>> q) % 5; c.beginPath(); c.moveTo(x + 5, yy); c.bezierCurveTo(x + 30, yy + 5, x + 60, yy - 5, x + s - 5, yy + 2); c.stroke(); } }
+    if (i === 3) { c.fillStyle = z.trim; for (const [dx, dy] of [[45, 45]]) { c.strokeStyle = 'rgba(20,4,12,0.4)'; c.lineWidth = 2; for (const [ex, ey] of [[0, 0], [s, 0], [0, s], [s, s]]) { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + ex, y + ey); c.stroke(); } circleOn(c, x + dx, y + dy, 4); c.fill(); } return; }
+    for (const [dx, dy] of [[9, 9], [s - 9, 9], [9, s - 9], [s - 9, s - 9]]) { c.fillStyle = z.line; circleOn(c, x + dx, y + dy + 0.8, 3.4); c.fill(); c.fillStyle = z.trim; circleOn(c, x + dx, y + dy, 2.7); c.fill(); c.fillStyle = 'rgba(255,245,220,0.55)'; circleOn(c, x + dx - 0.8, y + dy - 0.9, 0.9); c.fill(); }
+    c.save(); c.translate(x + 45, y + 45);
+    if (k === 0 || k === 7) { for (let q = -2; q <= 2; q++) { c.fillStyle = z.dark; rrOn(c, -26, q * 11 - 3, 52, 6, 3); c.fill(); c.fillStyle = 'rgba(255,240,210,0.12)'; rrOn(c, -25, q * 11 + 2.2, 50, 1.6, 0.8); c.fill(); } }
+    else if (k === 1 || k === 8) { c.fillStyle = Brush.dark(z.trim, 0.3); circleOn(c, 0, 0, 31); c.fill(); c.fillStyle = z.trim; circleOn(c, 0, -0.8, 29.4); c.fill(); c.fillStyle = z.dark; circleOn(c, 0, 0, 25); c.fill(); c.save(); circleOn(c, 0, 0, 25); c.clip(); c.save(); c.translate(-7, 5); c.rotate(h % 7); CASTLE.gear(c, 19, 10, Brush.mix(z.trim, z.dark, 0.3)); c.restore(); c.save(); c.translate(17, -13); CASTLE.gear(c, 13, 8, Brush.mix(z.trim, z.dark, 0.5)); c.restore(); c.fillStyle = 'rgba(255,255,255,0.09)'; c.beginPath(); c.moveTo(-30, 4); c.lineTo(6, -30); c.lineTo(18, -30); c.lineTo(-30, 18); c.fill(); c.restore(); }
+    else if (k === 2) { c.fillStyle = Brush.dark(z.trim, 0.3); circleOn(c, 0, 0, 22); c.fill(); c.fillStyle = z.trim; circleOn(c, 0, -0.8, 20.6); c.fill(); c.fillStyle = '#d8ccb0'; circleOn(c, 0, 0, 16.6); c.fill(); c.strokeStyle = '#4a3040'; c.lineWidth = 1.5; for (let q = 0; q < 7; q++) { const a = 2.5 + q * 0.7; c.beginPath(); c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); c.lineTo(Math.cos(a) * 11.5, Math.sin(a) * 11.5); c.stroke(); } const a = 2.6 + (h >>> 9) % 40 * 0.1; c.strokeStyle = '#b8402f'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); c.stroke(); }
+    else if (k === 3 || k === 9) { c.fillStyle = z.art; LUCKY.suit(c, ['club', 'heart', 'diamond', 'star'][(h >>> 9) % 4], 0, 0, 25); c.strokeStyle = z.art; c.lineWidth = 2; rrOn(c, -34, -34, 68, 68, 8); c.stroke(); }
+    else if (k === 4) { c.lineCap = 'round'; [['#2c1a24', 7], [Brush.mix('#c23a48', z.a, 0.45), 4]].forEach(([col, w]) => { c.strokeStyle = col; c.lineWidth = w; for (const o of [-16, 0, 16]) { c.beginPath(); c.moveTo(o, -43); c.bezierCurveTo(o, -10, o + 14, 0, o * 0.5, 43); c.stroke(); } }); c.fillStyle = z.dark; rrOn(c, -30, -8, 60, 14, 4); c.fill(); c.fillStyle = z.trim; rrOn(c, -29, -8, 58, 10, 4); c.fill(); }
+    else if (k === 5) { c.fillStyle = z.dark; rrOn(c, -32, -14, 64, 28, 6); c.fill(); for (const [q, col] of [[-20, '#ff8a4a'], [0, '#ffdf8a'], [20, '#5b95ff']]) { c.fillStyle = Brush.dark(col, (h >>> (q + 20)) & 1 ? 0.5 : 0.1); circleOn(c, q, 0, 6.4); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; circleOn(c, q - 2, -2, 1.7); c.fill(); } }
+    else { c.strokeStyle = 'rgba(20,8,14,0.22)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-30, -20 + h % 9); c.lineTo(-6 + h % 12, -18 + h % 9); c.moveTo(4, 22); c.lineTo(28, 20); c.stroke(); }
+    c.restore();
+  });
+  // hazard stripes at the mouths of the machine's rooms are the level's own
+};

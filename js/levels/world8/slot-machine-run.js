@@ -40,7 +40,7 @@ const SLOT_LAND = Land.make(412, 40, m => {
   Object.assign(LEVELS.find(l => l.name === 'Slot Machine Run'), SLOT_LAND, {
     mode: 'slots', big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'casino',
     cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.55 }, act: { label: 'brake' }, scenes: ['slothall', 'slotalley', 'slotworks', 'slotchute', 'slothall'],
-    theme: { scene: 'slothall', terrain: { base: 'metal', col: '#8c3f48', col2: '#6b2c3a', deep: '#22101f', stone: '#c98a5a', top: 'slab', grass: '#f0c268', grass2: '#a86f2c' }, look: { rays: 0.2, bloom: 0.42, tint: '#ffeed8' } },
+    theme: { scene: 'slothall', stoneLook: '', terrain: { base: 'metal', body: 'slotbox', col: '#6a3a34', col2: '#54292b', deep: '#1c0c16', stone: '#c98a5a', top: 'slab', grass: '#f0c268', grass2: '#a86f2c' }, look: { rays: 0.2, bloom: 0.42, tint: '#ffeed8' } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
     tip: 'Pip\'s brake stops everything orange, Bo\'s stops everything blue. Hold it for each other!',
     howTo: ['Hold the button to brake. A hot brake has to cool, so take turns.', 'Hop over the giant reels, then hold two sevens and run from the jackpot.'],
@@ -87,7 +87,7 @@ function slotPartStep(st, m, dt) {
 }
 
 MODES.slots = {
-  medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 190, silver: 300 }, { key: 'tickets', gold: 55, silver: 36, more: true, word: 'ticket' }, { key: 'falls', gold: 4, silver: 10, word: 'fall' }] },
+  medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 145, silver: 235 }, { key: 'tickets', gold: 46, silver: 28, more: true, word: 'ticket' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { tickets: Pickups.got + G.mst.extra }; },
   stats() { const n = G.mst.n; return [['Tickets', String(Pickups.got + G.mst.extra)], ['Seconds braked for each other', String(Math.round(n.brake))], ['Flat as a stamp', String(n.squash)]]; },
   testPart: 0,
@@ -165,9 +165,11 @@ MODES.slots = {
   },
   rideStep(st, dt) {
     const r = st.ride, m = st.tray, ps = G.players; r.t += dt; r.bonk = Math.max(0, r.bonk - dt); if (r.over) { r.over += dt; return; } const want = r.bonk > 0 ? 30 : SLOT.tray.v; r.v = approach(r.v, want, dt * (want > r.v ? 420 : 4000)); const x = m.x + r.v * dt; Movers.to(m, x, slotTrayY(x + m.w / 2));
+    // a hop goes along with the tray, and nobody flies past its ends
+    for (const p of ps) if (p.alive && p.onMover !== m) { p.x = clamp(p.x + r.v * dt, x + 2, x + m.w - p.w - 2); if (slotFeet(p) > m.y + 6 && p.vy >= 0) { p.y = m.y - p.h - 1; p.vy = 0; } }
     for (const g of st.parts) if (g.ride && !g.broke && x + m.w > g.x - 16 && x < g.x && g.h > 0.42) { g.broke = 1; r.bonk = 0.55; st.n.bonk = (st.n.bonk || 0) + 1; const l = Math.min(3, Pickups.got + st.extra); st.extra -= l; r.lost += l; slotFx('bonk', g); ps.forEach(p => { p.stun = 0.35; p.vy = -330; p.vx = -120; p.onMover = null; p.offT = 0.1; }); }
     // nobody is left behind: who drops into the coins bobs up on the tray again
-    for (const p of ps) if (p.alive && (slotFeet(p) > m.y + 90 || p.x < x - 80 || p.x > x + m.w + 120)) kill(p);
+    for (const p of ps) if (p.alive && slotFeet(p) > m.y + 120) kill(p);
     if (x + m.w > (SLOT.out2 - 1) * T) { r.over = 0.001; m.off = true; ps.forEach((p, k) => { p.alive = true; p.respawnT = 0; p.x = Math.max(p.x, m.x + 60 + k * 40); p.y = Math.min(p.y, m.y - 40); p.vy = -760 - k * 60; p.onMover = null; p.grounded = false; p.offT = 0.15; }); slotFx('out'); }
   },
 
