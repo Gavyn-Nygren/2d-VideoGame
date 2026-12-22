@@ -25,7 +25,7 @@ LEVELS.push(
     jobs: {
       winder: { title: 'Driver', act: 'wind', legend: '<kbd>A</kbd><kbd>D</kbd> run along the roofs <kbd>W</kbd> jump <kbd>S</kbd> duck',
         howTo: ['Hold wind beside the key. A full spring is fast!'] },
-      layer: { title: 'Track layer', act: 'loop', legend: '<kbd>W</kbd><kbd>S</kbd> bend the track up and down',
+      layer: { title: 'Track layer', act: 'loop', legend: '<kbd>W</kbd><kbd>S</kbd> bend the track',
         howTo: ['The railway goes wherever you go. Fly it along the marbles.'] },
     },
     act: { label: 'wind', labels: ['wind', 'loop'] },
