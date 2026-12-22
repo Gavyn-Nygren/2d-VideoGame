@@ -5,6 +5,7 @@
   /* It plays against you. It sees you a moment late (longer on easy), and thinks in this order:
      - trouble about to land where it stands (G.mst.zones, the same marks the picture shows): step out of the way. Easy often
        notices too late.
+     - fire on its way: hop over it.
      - the crown is loose: run to where it comes down, and jump for it when it is overhead.
      - it wears the crown: keep away. It picks the spot that is far from you and not under you, and uses what the crown can
        do: floats off (Feather), jumps again in the air (Rocket), steers its hops away (Frog).
@@ -35,6 +36,8 @@
         if (z.x1 - z.x0 < 300) { const d = me < (z.x0 + z.x1) / 2 ? -1 : 1, wall = d < 0 ? z.x0 < 60 : z.x1 > 1140; out.left = wall ? d > 0 : d < 0; out.right = !out.left; if (p.grounded && z.t < 0.18) out.jump = press(); return out; }
         if (frog) break; const free = spots(st).filter(q => !inZone(z, q.x, q.feet)), b = free.reduce((a, q) => { const v = Math.abs(q.x - me) + Math.abs(q.feet - mf) * 1.4 + (q.feet > mf ? 0 : 20); return !a || v < a.v ? { q, v } : a; }, null); if (b) { if (!p.grounded && p.vy > 0 && k.kind === 'rocket' && mine && g.boost[p.id]) out.jump = press(); return nav(b.q.x, b.q.feet); }
       }
+      // fire on the way: over it
+      if (!mine && p.grounded && g.fires.length) { const d = Math.sign(p.vx), f = g.fires.find(q => Math.abs(q.y - mf) < 8 && (q.x - me) * d > 0 && Math.abs(q.x - me) < 48); if (f && !st.seen.has(f)) st.seen.set(f, Math.random() < sk.wary); if (f && st.seen.get(f)) { out.left = d < 0; out.right = d > 0; out.jump = press(); return out; } }
       // the crown is loose
       if (c.by === null) {
         const x = c.fly > 0 ? g.room.at[0] : clamp(c.x + c.vx * 0.25, 40, 1160), f = M().under(x, Math.max(c.y, 90)); st.fly = false; if (Math.abs(c.x - me) < 34 && c.y < mf - 40 && c.y > mf - 130 && p.grounded && c.vy > -50) { out.jump = press(); cpuSteer(out, p, c.x, 4); return out; }
