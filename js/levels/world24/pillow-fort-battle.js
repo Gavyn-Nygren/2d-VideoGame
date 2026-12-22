@@ -12,7 +12,7 @@
    After 20 s of fighting it storms pillows and everything hits harder, so a round never drags on. At the bell the king who
    sits higher wins.
 
-   The towers are real: FORT.solve is a small physics engine for boxes (sequential impulses with warm starting), one world
+   The towers are real: BOXES (js/boxes.js) is a small physics engine, one world
    for each side. A body is { x, y, a, vx, vy, w, hw, hh, im, ii, fr, kind }; body 0 of a side is its bed (it can move:
    the ships rock), body 1 the floor.
 
@@ -45,45 +45,15 @@ const FORT = {
   top() { return this.FY - this.BH; },
 
   // ---------- the physics of one tower
-  body(kind, x, y, a = 0) { const [hw, hh, d, fr] = this.KIND[kind], m = hw * hh * 4 * d / 1000; return { kind, x, y, a, vx: 0, vy: 0, w: 0, hw, hh, im: 1 / m, ii: 3 / (m * (hw * hw + hh * hh)), fr, t: 0, sq: 0, c: 0 }; },
-  fixed(x, y, hw, hh) { return { kind: 'fixed', x, y, a: 0, vx: 0, vy: 0, w: 0, hw, hh, im: 0, ii: 0, fr: 0.9 }; },
-  // where two boxes touch: [x, y, how deep] points and the way out of the first box (null: they don't)
-  touch(A, B) {
-    const ca = Math.cos(A.a), sa = Math.sin(A.a), cb = Math.cos(B.a), sb = Math.sin(B.a), dx = B.x - A.x, dy = B.y - A.y, ax = ca * dx + sa * dy, ay = -sa * dx + ca * dy, bx = cb * dx + sb * dy, by = -sb * dx + cb * dy, C = Math.abs(ca * cb + sa * sb), S = Math.abs(sa * cb - ca * sb);
-    const fax = Math.abs(ax) - A.hw - C * B.hw - S * B.hh, fay = Math.abs(ay) - A.hh - S * B.hw - C * B.hh, fbx = Math.abs(bx) - B.hw - C * A.hw - S * A.hh, fby = Math.abs(by) - B.hh - S * A.hw - C * A.hh; if (fax > 0 || fay > 0 || fbx > 0 || fby > 0) return null;
-    let n, s = fax, face = 0; n = ax > 0 ? [ca, sa] : [-ca, -sa]; if (fay > 0.95 * s + 0.01 * A.hh) { s = fay; face = 1; n = ay > 0 ? [-sa, ca] : [sa, -ca]; } if (fbx > 0.95 * s + 0.01 * B.hw) { s = fbx; face = 2; n = bx > 0 ? [cb, sb] : [-cb, -sb]; } if (fby > 0.95 * s + 0.01 * B.hh) { face = 3; n = by > 0 ? [-sb, cb] : [sb, -cb]; }
-    const own = face < 2, P = own ? A : B, Q = own ? B : A, f = own ? n : [-n[0], -n[1]], cp = own ? ca : cb, sp = own ? sa : sb, cq = own ? cb : ca, sq = own ? sb : sa, xs = face % 2 === 0, front = P.x * f[0] + P.y * f[1] + (xs ? P.hw : P.hh), t = xs ? [-sp, cp] : [cp, sp], half = xs ? P.hh : P.hw, mid = P.x * t[0] + P.y * t[1];
-    // the edge of the other box that faces us, cut to our width
-    const u = -(cq * f[0] + sq * f[1]), v = -(-sq * f[0] + cq * f[1]); let e = Math.abs(u) > Math.abs(v) ? (u > 0 ? [[Q.hw, -Q.hh], [Q.hw, Q.hh]] : [[-Q.hw, Q.hh], [-Q.hw, -Q.hh]]) : (v > 0 ? [[Q.hw, Q.hh], [-Q.hw, Q.hh]] : [[-Q.hw, -Q.hh], [Q.hw, -Q.hh]]); e = e.map(([X, Y]) => [Q.x + cq * X - sq * Y, Q.y + sq * X + cq * Y]);
-    const cut = (E, N, off) => { const d0 = N[0] * E[0][0] + N[1] * E[0][1] - off, d1 = N[0] * E[1][0] + N[1] * E[1][1] - off, o = []; if (d0 <= 0) o.push(E[0]); if (d1 <= 0) o.push(E[1]); if (d0 * d1 < 0) { const k = d0 / (d0 - d1); o.push([E[0][0] + k * (E[1][0] - E[0][0]), E[0][1] + k * (E[1][1] - E[0][1])]); } return o; };
-    e = cut(e, [-t[0], -t[1]], half - mid); if (e.length < 2) return null; e = cut(e, t, half + mid); if (e.length < 2) return null;
-    const pts = []; for (const q of e) { const d = f[0] * q[0] + f[1] * q[1] - front; if (d <= 0) pts.push([q[0] - (own ? d * f[0] : 0), q[1] - (own ? d * f[1] : 0), d]); } return pts.length ? { n, pts } : null;
-  },
-  solve(W, dt, g) {
-    const B = W.b, old = W.c, C = W.c = new Map(), idt = 1 / dt; for (const b of B) if (b.im) { b.vy += g * dt; const f = 1 - 0.22 * dt; b.vx *= f; b.vy *= f; b.w *= 1 - 0.6 * dt; }
-    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-      const a = B[i], b = B[j]; if (!a.im && !b.im) continue; const r = a.hw + a.hh + b.hw + b.hh; if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue; const t = this.touch(a, b); if (!t) continue; const id = i * 64 + j, o = old.get(id), [nx, ny] = t.n, fr = Math.sqrt(a.fr * b.fr);
-      const L = t.pts.map(([x, y, d]) => { const q = { x, y, pn: 0, pt: 0 }; if (o) for (const p of o.p) if (Math.abs(p.x - x) < 7 && Math.abs(p.y - y) < 7) { q.pn = p.pn; q.pt = p.pt; break; } const r1x = q.r1x = x - a.x, r1y = q.r1y = y - a.y, r2x = q.r2x = x - b.x, r2y = q.r2y = y - b.y, n1 = r1x * ny - r1y * nx, n2 = r2x * ny - r2y * nx, t1 = r1x * -nx - r1y * ny, t2 = r2x * -nx - r2y * ny, im = a.im + b.im; q.mn = 1 / (im + a.ii * n1 * n1 + b.ii * n2 * n2); q.mt = 1 / (im + a.ii * t1 * t1 + b.ii * t2 * t2); q.bias = -0.18 * idt * Math.min(0, d + 0.5); return q; });
-      C.set(id, { a, b, nx, ny, fr, p: L, fresh: !o });
-    }
-    const push = (a, b, q, X, Y) => { a.vx -= X * a.im; a.vy -= Y * a.im; a.w -= a.ii * (q.r1x * Y - q.r1y * X); b.vx += X * b.im; b.vy += Y * b.im; b.w += b.ii * (q.r2x * Y - q.r2y * X); };
-    for (const c of C.values()) { c.v0 = c.fresh ? Math.hypot(c.b.vx - c.a.vx, c.b.vy - c.a.vy) : 0; for (const q of c.p) push(c.a, c.b, q, c.nx * q.pn - c.ny * q.pt, c.ny * q.pn + c.nx * q.pt); }
-    for (let it = 0; it < 10; it++) for (const { a, b, nx, ny, fr, p } of C.values()) for (const q of p) {
-      let vx = b.vx - b.w * q.r2y - a.vx + a.w * q.r1y, vy = b.vy + b.w * q.r2x - a.vy - a.w * q.r1x; const pn0 = q.pn; q.pn = Math.max(0, pn0 + q.mn * (-(vx * nx + vy * ny) + q.bias)); let d = q.pn - pn0; push(a, b, q, d * nx, d * ny);
-      vx = b.vx - b.w * q.r2y - a.vx + a.w * q.r1y; vy = b.vy + b.w * q.r2x - a.vy - a.w * q.r1x; const m = fr * q.pn, pt0 = q.pt; q.pt = clamp(pt0 - q.mt * (-vx * ny + vy * nx), -m, m); d = q.pt - pt0; push(a, b, q, -d * ny, d * nx);
-    }
-    // what barely moves stands still, so a tower that is left alone never creeps
-    for (const b of B) { if (!b.im) continue; if (!W.live && Math.abs(b.vx) < 2.2 && Math.abs(b.vy) < 2.2 && Math.abs(b.w) < 0.02) b.vx = b.vy = b.w = 0; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; b.t += dt; b.sq = Math.max(0, b.sq - dt * 3.4); }
-    for (const c of C.values()) if (c.v0 > 90) { const k = Math.min(1, c.v0 / 600); for (const b of [c.a, c.b]) b.sq = Math.max(b.sq || 0, k * 0.7); if (k > 0.24 && !(W.th > 0)) { W.th = 0.07; Sfx.play('pfThump', 1.25 - k * 0.5); if (k > 0.4) this.fluff(c.p[0].x, c.p[0].y, 2, 60); } }
-    W.th = Math.max(0, (W.th || 0) - dt);
-  },
+  body(kind, x, y, a = 0) { const [hw, hh, d, fr] = this.KIND[kind]; return Object.assign(BOXES.body(hw, hh, { d, fr }, x, y, a), { kind, c: 0 }); },
   // the bed and the floor of side k
-  world(k, wide) { const W = { k, b: [this.fixed(this.bx(k), this.top() + 40, this.BW, 40), this.fixed(this.CX, this.FY + 60, 900, 60)], c: new Map(), live: 0 }; void wide; return W; },
+  world(k, wide) { const W = { k, b: [BOXES.fixed(this.bx(k), this.top() + 40, this.BW, 40), BOXES.fixed(this.CX, this.FY + 60, 900, 60)], c: new Map(), live: 0 }; void wide; return W; },
   king(W) { return W.b.find(b => b.kind === 'king'); },
+  // the king of side k is put back on top (while they build, and once if his fort falls over by itself as the fight begins)
+  rescue(k) { const F = this, W = G.mst.w[k]; const K = F.king(W); let T = null; for (const b of W.b) if (b.im && b !== K && (!T || b.y - b.hh < T.y - T.hh) && b.y < F.top() - 4) T = b; K.x = T ? T.x : F.bx(k); K.y = (T ? T.y - Math.max(T.hh, Math.abs(Math.sin(T.a)) * T.hw) : F.top()) - 80; K.a = K.vx = K.w = 0; K.vy = 40; F.fluff(K.x, K.y, 8, 90); Sfx.play('pfTada'); },
   // how high the king sits over the bed, in px (0: he is down)
   sits(W) { const K = this.king(W); if (!K) return 0; const c = Math.abs(Math.cos(K.a)), s = Math.abs(Math.sin(K.a)); return this.top() - (K.y + K.hh * c + K.hw * s); },
-  pushAt(b, x, y, jx, jy) { b.vx += jx * b.im; b.vy += jy * b.im; b.w += ((x - b.x) * jy - (y - b.y) * jx) * b.ii; b.sq = 1; },
-  blast(W, x, y, J, r, noKing) { for (const b of W.b) if (b.im && !(noKing && b.kind === 'king')) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1; if (d < r) { const k = J * (1 - d / r * 0.6); this.pushAt(b, b.x - dx * 0.2, b.y + b.hh * 0.3, dx / d * k, dy / d * k - k * 0.35); } } },
+  blast(W, x, y, J, r, noKing) { for (const b of W.b) if (b.im && !(noKing && b.kind === 'king')) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1; if (d < r) { const k = J * (1 - d / r * 0.6); BOXES.push(b, b.x - dx * 0.2, b.y + b.hh * 0.3, dx / d * k, dy / d * k - k * 0.35); } } },
 
   // ---------- feathers
   fluff(x, y, n, v = 160, col) { const F = G.mst.fe; if (!F) return; for (let i = 0; i < n; i++) { if (F.length > 260) F.shift(); const a = Math.random() * 6.3, q = v * (0.3 + Math.random()); F.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - v * 0.4, a: Math.random() * 6.3, s: 0.6 + Math.random() * 0.8, p: Math.random() * 6.3, t: 0, col: col || 0 }); } },
@@ -115,7 +85,7 @@ const FORT = {
       // a hero in the way: caught, or fwump!
       if (o.k >= 0 || o.vy > 0) { let done = 0; for (const q of st.q) { if (q.k === o.k || q.stun > 0 || q.safe > 0 || q.hide) continue; const dx = o.x - q.x, dy = o.y - (q.y - 32); if (Math.abs(dx) < 24 + o.r && Math.abs(dy) < 34 + o.r) { this.fwump(st, q, o); done = 1; break; } } if (done) continue; }
       // the towers
-      for (const k of o.k < 0 ? [0, 1] : [1 - o.k]) { const W = st.w[k]; for (const b of W.b) { if (!b.im || o.hits.includes(b)) continue; const p = this.hits(st, o, b); if (!p) continue; o.hits.push(b); if (o.type === 'bomb') { this.boom(st, o, W); break; } const v = Math.hypot(o.vx, o.vy) || 1, f = this.J * o.j * (0.62 + 0.38 * Math.min(1, v / 900 / (st.R.k === 'moon' ? 0.6 : 1))) * (st.storm ? 1.3 + clamp((st.fight - 24) / 26, 0, 1.4) * 1.5 : 1) * (st.R.k === 'moon' ? 0.85 : 1); this.pushAt(b, p[0], p[1], o.vx / v * f, o.vy / v * f * 0.45 - f * 0.12); this.knock(st, o, b, k); o.n--; if (o.n <= 0) { this.poof(st, o, 8 + o.j * 7); o.vx *= -0.24; o.vy = -120; break; } else { o.vx *= 0.7; this.fluff(o.x, o.y, 10); } } }
+      for (const k of o.k < 0 ? [0, 1] : [1 - o.k]) { const W = st.w[k]; for (const b of W.b) { if (!b.im || o.hits.includes(b)) continue; const p = this.hits(st, o, b); if (!p) continue; o.hits.push(b); if (o.type === 'bomb') { this.boom(st, o, W); break; } const v = Math.hypot(o.vx, o.vy) || 1, f = this.J * o.j * (0.62 + 0.38 * Math.min(1, v / 900 / (st.R.k === 'moon' ? 0.6 : 1))) * (st.storm ? 1.3 + clamp((st.fight - 24) / 26, 0, 1.4) * 1.5 : 1) * (st.R.k === 'moon' ? 0.85 : 1); BOXES.push(b, p[0], p[1], o.vx / v * f, o.vy / v * f * 0.45 - f * 0.12); this.knock(st, o, b, k); o.n--; if (o.n <= 0) { this.poof(st, o, 8 + o.j * 7); o.vx *= -0.24; o.vy = -120; break; } else { o.vx *= 0.7; this.fluff(o.x, o.y, 10); } } }
       if (!o.spent && o.y > this.FY - 10) { if (o.type === 'bomb') this.boom(st, o, null); else { this.poof(st, o, 5); o.vy = -160; o.vx *= 0.3; Sfx.play('pfSoft'); } }
     }
     st.shots = st.shots.filter(o => (o.st || 0) < 1.1 && o.x > -200 && o.x < this.CX * 2 + 200);
@@ -180,7 +150,7 @@ MODES.pillowfort = {
   resetRound(n, info) { const st = G.mst; this.round(st, info.suddenDeath ? FORT.LAST : FORT.ROUNDS[(n - 1) % FORT.ROUNDS.length]); this.pose(st); st.cur = info.first ? 1 : 0; },
   go() { HUD.chapter(G.mst.R.name, 'Stack it up!'); Sfx.play('pfGift'); },
   round(st, R) {
-    const F = FORT; st.R = R; st.rt = 0; st.shots = []; st.gift = []; st.fe = []; st.lie = []; st.lieN++; st.lieReset = 1; st.pouf = [0, 0]; st.ph = 'build'; st.pt = 0; st.fight = 0; st.storm = 0; st.won = -1; st.gag = 0; st.dn = Math.floor(Math.random() * 4); st.dt = 3.4; st.spout = 0; st.spT = 2; st.er = 5; st.wave = 0; st.wvT = 5; st.gr = { t: 6, ph: '' }; st.midJ = 0; st.mid = { x: F.CX, y: 236, r: 52 }; st.first = -1;
+    const F = FORT; st.R = R; st.rt = 0; st.shots = []; st.gift = []; st.fe = []; st.lie = []; st.lieN++; st.lieReset = 1; st.pouf = [0, 0]; st.saved = [0, 0]; st.ph = 'build'; st.pt = 0; st.fight = 0; st.storm = 0; st.won = -1; st.gag = 0; st.dn = Math.floor(Math.random() * 4); st.dt = 3.4; st.spout = 0; st.spT = 2; st.er = 5; st.wave = 0; st.wvT = 5; st.gr = { t: 6, ph: '' }; st.midJ = 0; st.mid = { x: F.CX, y: 236, r: 52 }; st.first = -1;
     st.q = [F.hero(0), F.hero(1)]; st.w = [0, 1].map(k => { const W = F.world(k); W.live = R.k === 'sea' ? 1 : 0; const b = F.body('bed', F.bx(k), F.top() - 15); b.c = k; W.b.push(b); return W; });
     // the balloons: the same four things for both, in another order every time
     const L = R.last ? ['cushion'] : R.set.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } st.crane = [0, 1].map(k => ({ k, list: L.slice(), i: 0, x: F.bx(k) + F.side(k) * -60, v: 0, wait: 0.25, y: 0, king: 0, done: 0, n: L.length }));
@@ -201,7 +171,7 @@ MODES.pillowfort = {
     if (R.k === 'sea') { st.wvT -= free || st.ph === 'build' ? 0 : dt; if (st.wvT <= 0 && !st.wave) { st.wave = 0.001; st.wd = Math.random() < 0.5 ? 1 : -1; FORT.say('BIG WAVE!', F.CX, 250, '#dff4ff', 40); Sfx.play('pfWave'); } if (st.wave) { st.wave += dt; if (st.wave > 3.6) { st.wave = 0; st.wvT = 6.5; } } for (const k of [0, 1]) { const B = st.w[k].b[0], up = st.ph === 'build' ? Math.min(1, st.rt / 3) * 0.4 : clamp(0.4 + st.fight / 14, 0.4, 1), x = (F.bx(k) - F.CX) * (st.wd || 1) / 400, u = st.wave ? (st.wave - 1.7 - x * 0.4) / 1.25 : -9, big = Math.abs(u) < 1 ? Math.sin(u * 3.1416) * (1 + Math.cos(u * 3.1416)) * 0.5 * 0.085 * (st.wd || 1) * -1 : 0, a = Math.sin(st.rt * 1.35 + k * 2.2) * 0.036 * up + big, y = F.top() + 40 + Math.sin(st.rt * 1.1 + k * 1.4) * 7 * Math.min(1, st.rt / 3) - (Math.abs(u) < 1 ? (1 + Math.cos(u * 3.1416)) * 14 : 0); B.w = (a - B.a) / dt; B.vy = (y - B.y) / dt; B.a = a; B.y = y; }
       st.spT -= dt; if (st.spT <= 0) { st.spT = 5.2; st.spOn = 1.5; Sfx.play('pfSpout'); } st.spOn = Math.max(0, (st.spOn || 0) - dt); st.spout += ((st.spOn > 0 ? 1 : 0) - st.spout) * Math.min(1, dt * 9); }
     if (R.k === 'moon') { st.mid.y = 236 + Math.sin(st.rt * 0.8) * 34; st.mid.x = F.CX + Math.sin(st.rt * 0.5) * 24; }
-    for (const W of st.w) { F.solve(W, dt, F.G * F.gk()); for (const b of W.b) if (b.im && (b.x < 44 || b.x > F.CX * 2 - 44)) { b.vx = Math.abs(b.vx) * (b.x < 44 ? 0.3 : -0.3); b.x = clamp(b.x, 44, F.CX * 2 - 44); } } F.shots(st, dt); F.gifts(st, dt); F.feathers(st, dt);
+    for (const W of st.w) { BOXES.solve(W, dt, 0, F.G * F.gk(), (k, x, y) => { Sfx.play('pfThump', 1.25 - k * 0.5); if (k > 0.4) F.fluff(x, y, 2, 60); }); for (const b of W.b) if (b.im && (b.x < 44 || b.x > F.CX * 2 - 44)) { b.vx = Math.abs(b.vx) * (b.x < 44 ? 0.3 : -0.3); b.x = clamp(b.x, 44, F.CX * 2 - 44); } } F.shots(st, dt); F.gifts(st, dt); F.feathers(st, dt);
   },
   // the balloons
   build(st, dt) {
@@ -213,7 +183,7 @@ MODES.pillowfort = {
       } else { q.vx = 0; if (!c.king && c.wait <= 0) { let T = null; for (const b of W.b) if (b.im && (!T || b.y - b.hh < T.y - T.hh)) T = b; const K = F.body('king', T.x, T.y - Math.max(T.hh, Math.abs(Math.sin(T.a)) * T.hw) - 90); K.vy = 60; K.c = c.k; W.b.push(K); c.king = 1; Sfx.play('pfTada', c.k ? 0.9 : 1); if (st.first < 0) { st.first = c.k; st.ft = st.pt; q.load = 'gold'; FORT.say('FIRST! A GOLDEN PILLOW!', q.x, q.y - 120, '#ffe27a', 26); } } }
       c.pop = Math.max(0, (c.pop || 0) - dt); if (Math.abs(q.vx) > 40) q.face = Math.sign(q.vx); else q.face = c.k ? -1 : 1; q.gr = 1; const gy = F.ground(st, q); q.y = gy > 9000 ? F.FY - 12 : gy;
     }
-    for (const c of st.crane) if (c.king) { const W = st.w[c.k]; if (F.sits(W) < 6) { const K = F.king(W); let T = null; for (const b of W.b) if (b.im && b !== K && (!T || b.y - b.hh < T.y - T.hh) && b.y < F.top() - 4) T = b; K.x = T ? T.x : F.bx(c.k); K.y = (T ? T.y - Math.max(T.hh, Math.abs(Math.sin(T.a)) * T.hw) : F.top()) - 80; K.a = K.vx = K.w = 0; K.vy = 40; F.fluff(K.x, K.y, 8, 90); Sfx.play('pfTada'); st.kt = 0; } }
+    for (const c of st.crane) if (c.king && F.sits(st.w[c.k]) < 6) { F.rescue(c.k); st.kt = 0; }
     if (st.crane.every(c => c.king)) { const busy = st.w.some(W => W.b.some(b => b.im && Math.hypot(b.vx - W.b[0].vx, b.vy - W.b[0].vy) + Math.abs(b.w - W.b[0].w) * 60 > 26)); st.wk = (st.wk || 0) + dt; st.kt = busy && st.wk < 4 ? 0 : (st.kt || 0) + dt; if (st.kt > 0.6) { st.kt = st.wk = 0; st.ph = 'fight'; st.dn0 = [0, 0]; st.fight = 0; FORT.say('PILLOW FIGHT!', F.CX, 260, '#ffd23f', 60); Sfx.play('pfHorn'); fxShake(0.1); for (const q of st.q) { q.cd = 0.15; q.block = 1; } } } else st.kt = 0;
   },
   // the special trouble of a round
@@ -231,7 +201,7 @@ MODES.pillowfort = {
   },
   step(dt) {
     const st = G.mst, F = FORT; this.world(st, dt, false); if (st.ph === 'build') this.build(st, dt); else { st.fight += dt; this.trouble(st, dt); for (const q of st.q) F.move(st, q, dt, false);
-      const S = st.w.map(W => F.sits(W)), down = S.map((v, k) => v < 3 && (st.dn0 = st.dn0 || [0, 0], st.dn0[k] += dt, st.dn0[k] > 0.05)); [0, 1].forEach(k => { if (S[k] >= 3 && st.dn0) st.dn0[k] = 0; }); if (down[0] || down[1]) { const w = down[0] && down[1] ? -1 : down[0] ? 1 : 0; this.end(st, w); } }
+      if (st.fight < 5) for (const k of [0, 1]) if (F.sits(st.w[k]) < 6 && !st.saved[k]) { st.saved[k] = 1; F.rescue(k); FORT.say('PHEW!', F.bx(k), F.top() - 150, '#ffffff', 30); } const S = st.w.map(W => F.sits(W)), down = S.map((v, k) => v < 3 && (st.dn0 = st.dn0 || [0, 0], st.dn0[k] += dt, st.dn0[k] > 0.05)); [0, 1].forEach(k => { if (S[k] >= 3 && st.dn0) st.dn0[k] = 0; }); if (down[0] || down[1]) { const w = down[0] && down[1] ? -1 : down[0] ? 1 : 0; this.end(st, w); } }
     this.pose(st); this.frame(st, dt);
   },
   end(st, w) {
