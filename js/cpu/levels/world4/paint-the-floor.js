@@ -174,15 +174,16 @@
     const dir = mv.right ? 1 : mv.left ? -1 : 0;
     if (dir && navPartnerAhead(p, dir)) {
       mv.jump = hopOver(st, p, dir, info);
-      if (!mv.jump && info.partnerCpu && p.id === 1) mv.left = mv.right = false;
+      if (!mv.jump && info.partnerCpu && p.id === yields()) mv.left = mv.right = false;
     }
     return mv;
   }
+  const yields = () => Math.floor(G.time / 1.5) & 1; // which of two computers gives way now (they take turns)
   // the other player stands right in the way: hop over them. Walking into each other head-on, two computers would hop
-  // at the same moment forever, so then Bo waits a moment instead; against a person it hops at a random moment.
+  // at the same moment forever, so then one of them waits a moment instead; against a person it hops at a random moment.
   function hopOver(st, p, dir, info) {
     const o = other(p), headOn = o.vx * dir < -30;
-    if (headOn && info.partnerCpu && p.id === 1) return false;
+    if (headOn && info.partnerCpu && p.id === yields()) return false;
     if (headOn && !cpuChance(4, DT)) return false;
     if (CPU.last[p.id].jump) return false;
     st.jumpHold = 0.35; // a full jump (held in the air)
@@ -381,7 +382,7 @@
         if (Math.abs(feet - run.feet) > 2) { st.run = null; return out; } // knocked off the row
         out.left = run.dir < 0; out.right = run.dir > 0;
         // the other player right in the way: hop over
-        if (navPartnerAhead(p, run.dir)) { out.jump = hopOver(st, p, run.dir, info); if (!out.jump && info.partnerCpu && k === 1) out.left = out.right = false; }
+        if (navPartnerAhead(p, run.dir)) { out.jump = hopOver(st, p, run.dir, info); if (!out.jump && info.partnerCpu && k === yields()) out.left = out.right = false; }
       }
       /* ---- splats from the ground ---- */
       if (canSplat && !out.jump && !st.fin) {
