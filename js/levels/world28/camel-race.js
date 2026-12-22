@@ -302,6 +302,7 @@ const CMA = {
   },
   look: (st, D) => ({ run: D.on === 'swim' ? 0.7 : clamp(D.s / 300, 0.06, 1.15), air: !D.on, dive: D.dive && D.on !== 'swim', swim: D.on === 'swim', neck: D.neck, stun: D.stun > 0, goo: D.goo, spit: D.spitT > 0.12, kick: D.kickT > 0.1, eat: D.eatT > 0, squash: D.squash || 0, leg: D.leg }),
 };
+KEPT.push(CMA.tiles);
 
 Object.assign(MODES.camelrace, {
   sp(key, box, paint) { return artSprite('cmd_' + key, box[0] + box[2], box[1] + box[3], box[0], box[1], paint, 1.02); },

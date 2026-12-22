@@ -408,3 +408,4 @@ Sfx.extra.phPop2 = function () { this.noise(0.35, { f: 1800, to: 500, vol: 0.05 
     sec: { A: { ch: [0, 1, 0, 4], lead: ['7 - 4 7 9 - 11 -', '10 - 8 5 8 - - .', '7 - 4 7 11 - 9 7', '8 - 6 4 - - . .'] }, A2: { ch: [0, 1, 5, 4], lead: ['11 - 9 7 9 - 11 -', '12 - 10 8 5 - 8 -', '9 11 12 11 9 - 7 -', '8 - 11 - - - . .'] }, B: { ch: [5, 2, 1, 4], lead: ['9 - 7 5 7 - 9 -', '11 - 9 6 4 - 6 -', '8 10 8 5 3 - 5 -', '6 - 4 6 8 - 11 -'] }, C: { ch: [2, 5, 1, 4], lead: ['13 - 11 9 11 - 13 -', '12 - 9 7 5 - 7 -', '10 - 12 10 8 - 5 -', '4 6 8 11 - - . .'] } } };
   MUSIC_BY_LEVEL['Planet Hop Race'] = 'phophop'; MODES.planethop.music = () => ({ song: PHOPart.SYS[G.mst && G.mst.k || 1].song });
 }
+KEPT.push(PHOPart.cache);

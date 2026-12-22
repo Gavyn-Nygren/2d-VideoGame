@@ -238,3 +238,4 @@ Backdrop.scene('roofnight', {
   ],
   live(t, k) { if (k !== 0) return; for (let i = 0; i < 3; i++) { const a = -1.57 + Math.sin(t * 0.32 + i * 2.1) * 0.5, x = 160 + i * 320 - (G.camX || 0) * 0.02 % 60; ctx.save(); ctx.translate(x, 500); ctx.rotate(a); const g = ctx.createLinearGradient(0, 0, 640, 0); g.addColorStop(0, 'rgba(255,240,200,0.26)'); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(640, -52); ctx.lineTo(640, 52); ctx.lineTo(0, 5); ctx.fill(); ctx.restore(); } },
 });
+KEPT.push(() => { SkyTowerSky.p = null; });
