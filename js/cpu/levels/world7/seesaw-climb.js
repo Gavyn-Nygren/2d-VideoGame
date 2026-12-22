@@ -94,7 +94,7 @@
   function roofs(st, p, o, dt) {
     const M = G.mst, b = M.b5, out = {}, x = cpuCx(p), H = S.hay;
     if (M.done || p.onMover === M.hay) return {};
-    if (x > 139 * T) {
+    if (x > 278 * T) {
       if (!p.grounded) { cpuSteer(out, p, H.x + 100 + (p.id ? 26 : -26), 8); if (feet(p) > 85 * T) out.jump = p.vy < 0; return out; }
       cpuSteer(out, p, H.x + 100, 8); if (x > H.x - 60 && x < H.x + H.w + 60) out.jump = tap(p); return out;
     }
@@ -104,9 +104,22 @@
       if (b.on[p.id]) { cpuSteer(out, p, b.x - 44 - p.id * 16, 4); return out; }
       if (p.grounded || x < b.x - 90) { if (x < b.x - 62) out.right = true; else if (x > b.x - 30) out.left = true; return out; }
     }
+    if (x > 3700 && x < 8130 && M.sl.state !== 'end') return sled(st, p, o, dt);
     out.right = true; if (!p.grounded) out.jump = p.vy < 0;
     return out;
   }
+  // the sled: the end of the plank that the next thing in the way asks for; between them near the middle
+  function sled(st, p, o, dt) {
+    const M = G.mst, b = M.p3, sl = M.sl, out = {}, w = sl.way.find(w => !w.done), k = p.id;
+    if (sl.state !== 'go') { cpuSteer(out, p, b.x - 70 + k * 34, 6); if (!p.grounded) out.jump = p.vy < 0 && x0(p) < b.x - 110; return out; }
+    const far = w ? w.x - b.x : 9999, s = sl.way.some(w => w.smack) ? 1 : !w || far > 640 ? 0 : w.k === 'pot' ? -1 : 1, oU = (seesawCx(o) - b.x) / b.half;
+    // (somebody on the wrong end: go further out than they are)
+    const u = s ? s * (o.alive && b.on[o.id] && oU * s < -0.1 ? 0.92 : 0.8 - k * 0.2) : k ? 0.22 : -0.22;
+    cpuSteer(out, p, b.x + u * b.half, 5); if (s && o.alive && oU * s < -0.3 && far < 420) cpuSay(p, s < 0 ? 'To the back!' : 'To the front!', 2.2);
+    if (b.on[k] && (b.slam && b.slam.H > 100 || sl.lip > 0 && sl.lip < 0.42)) out.jump = tap(p); else if (!p.grounded) out.jump = p.vy < 0;
+    return out;
+  }
+  const x0 = q => cpuCx(q);
 
   cpuBrain('seesaw', {
     think(st, p, o, dt, info) {

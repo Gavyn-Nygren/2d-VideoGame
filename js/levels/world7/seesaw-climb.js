@@ -6,7 +6,10 @@
    3 The Bell Hall       keep bouncing each other: every landing throws the other one higher, up to six bells. Then the
                          great bell breaks loose, hits the seesaw and shoots both of you out through the roof.
    4 Run!                the tower comes down behind you. Planks tip over chimneys, a grumpy gargoyle throws you over a gap.
-   5 The Leap            off the last tower, down into the hay.
+   5 The Seesaw Sled     the third plank breaks off, chimney and all, and slides down a long, long roof with both of you on it:
+                         both at the back lifts the nose over the chimney pots, both at the front ducks under the footbridges
+                         (and the bridge smacks the tail down behind you: BOING). SEESAW.ride, sledStep() and what draws it.
+   6 The Leap            the sled hits the last tower's wall and throws you off, down into the hay.
    A seesaw is a "beam" here: SEESAW_beam() below, surface = seesawSurf(b, x). Its movers follow the players, one each. */
 'use strict';
 
@@ -14,12 +17,21 @@ const SEESAW = {
   gy: 90 * T, big: 1.16, // (a SUPER launch goes this much higher)
   slabs: [               // what comes down in the chase: roofs in columns two tiles wide. x0, x1 (tiles), top row, rows deep
     { x0: 26, x1: 38, y: 12, h: 2, k: 'hall' }, { x0: 48, x1: 63, y: 12, h: 2, k: 'hall2' }, { x0: 72, x1: 83, y: 14, h: 18, k: 'red' },
-    { x0: 91, x1: 102, y: 16, h: 16, k: 'blue' }, { x0: 112, x1: 123, y: 17, h: 15, k: 'red2' }, { x0: 132, x1: 138, y: 19, h: 13, k: 'last', stay: true },
+    { x0: 91, x1: 102, y: 16, h: 16, k: 'blue' }, { x0: 112, x1: 123, y: 17, h: 15, k: 'red2' }, { x0: 271, x1: 277, y: 42, h: 13, k: 'last', stay: true },
   ],
-  spots: [[50, 12], [73, 14], [92, 16], [113, 17], [133, 19]],   // where a fall in the chase puts you back
-  hay: { x: 143.6 * T, w: 200, top: 90 * T - 62 },
+  spots: [[50, 12], [73, 14], [92, 16], [113, 17], [271.6, 42]],   // where a fall in the chase puts you back
+  E: 139,                // (so many columns the last tower and the square stand further along than the roofs would need)
+  hay: { x: 282.6 * T, w: 200, top: 90 * T - 62 },
+  // the sled's ride: the long roof as [x, y, slope] points, the streets it flies over, and what is in the way.
+  // 'pot': the nose must be up. 'duck': the nose must be down
+  ride: {
+    x0: 3780, x1: 8130, up: 50, wall: 8290,
+    pts: [[3780, 552, 0], [3900, 556, 0.05], [4250, 596, 0.16], [4800, 682, 0.15], [5200, 742, 0.1], [5330, 750, 0], [5430, 764, 0.25], [5570, 816, 0.42], [5720, 862, 0.18], [6300, 930, 0.1], [6800, 975, 0.08], [7100, 990, 0], [7200, 982, -0.12], [7330, 1004, 0.42], [7500, 1100, 0.7], [7700, 1222, 0.45], [7860, 1260, 0.02], [8130, 1260, 0], [8400, 1260, 0]],
+    gaps: [[5330, 5550], [7210, 7390]],
+    way: [['pot', 4460], ['duck', 5060], ['pot', 5880], ['duck', 6420], ['pot', 7010]],
+  },
 };
-const SEESAW_LAND = Land.make(158, 100, m => {
+const SEESAW_LAND = Land.make(297, 100, m => {
   // 1 the courtyard and the wall
   m.ground(0, 20, 90); m.put(1, 89, '1'); m.put(3, 89, '2'); m.fill(6, 88, 4, 2, '%'); m.fill(7, 85, 4, 1, '=');
   m.ground(21, 27, 80);
@@ -33,7 +45,7 @@ const SEESAW_LAND = Land.make(158, 100, m => {
   // 4 the roofs ('%': painted here, and they fall)
   for (const s of SEESAW.slabs) { m.fill(s.x0, s.y, s.x1 - s.x0 + 1, s.h, '%'); if (s.h > 2) m.ground(s.x0, s.x1, s.y + s.h); }
   m.fill(101, 13, 2, 3, '%');
-  m.ground(139, 157, 90);
+  m.ground(278, 296, 90);
 });
 
 (() => {
@@ -43,12 +55,12 @@ const SEESAW_LAND = Land.make(158, 100, m => {
     cam: { zoom: 1.35, min: 0.72, look: 100, pad: [160, 105], y: 0.6 },
     theme: { scene: 'castledusk', terrain: { base: 'castle', col: '#948a9e', col2: '#756b83', deep: '#2b2036', stone: '#b3a8b8' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#3a1f52', rays: 0.3 } },
     tip: 'Jump on the high end to send your partner flying!',
-    howTo: ['One stands on the low end, the other jumps on the high end.', 'Jump at the moment of the BOING to fly even higher.'],
+    howTo: ['One stands on the low end, the other jumps on the high end.', 'Jump at the moment of the BOING to fly even higher.', 'On the sliding plank: both to the back to hop, both to the front to duck.'],
     signs: [
       { x: 18.9 * T, y: 90 * T, text: 'Stand here', post: true, size: 17 },
       { x: 39.6 * T, y: 80 * T, text: 'Hop on for\nthe hammer', post: true, size: 16 },
       { x: 58.6 * T, y: 40 * T, text: 'Ring all six!', post: true, size: 17 },
-      { x: 135.6 * T, y: 19 * T, text: 'Hay below.\nLeap!', post: true, size: 18 },
+      { x: 273.6 * T, y: 42 * T, text: 'Hay below.\nLeap!', post: true, size: 18 },
     ],
   });
 })();
@@ -63,12 +75,16 @@ Object.assign(Sfx.extra, {
   seesawCrack() { this.noise(0.14, { f: 2200, to: 400, vol: 0.12 }); this.tone(220, 0.1, 'square', 0.04, 80); },
   seesawRumble() { this.noise(0.6, { f: 220, to: 70, vol: 0.11 }); },
   seesawGlass() { for (let i = 0; i < 6; i++) this.tone(1500 + Math.random() * 2400, 0.16, 'triangle', 0.035, 900, i * 0.035); this.noise(0.3, { f: 5200, to: 2200, vol: 0.09 }); },
+  seesawSlide(k) { this.noise(0.24, { f: 1500 * (k || 1), to: 700 * (k || 1), vol: 0.045 }); },
   seesawSnort() { this.tone(140, 0.2, 'sawtooth', 0.04, 90); this.noise(0.16, { f: 700, to: 300, vol: 0.05 }); },
 });
 
 const seesawCx = p => p.x + p.w / 2, seesawFeet = p => p.y + p.h;
 // the beam's top at x
-const seesawSurf = (b, x) => b.y + b.t * b.rise * clamp((x - b.x) / b.half, -1, 1);
+const seesawSurf = (b, x) => b.y + (b.t * b.rise + (b.tan || 0) * b.half) * clamp((x - b.x) / b.half, -1, 1);
+// the long roof the sled slides down
+const seesawRoof = x => { const P = SEESAW.ride.pts; if (x <= P[0][0]) return P[0][1]; let i = 1; while (i < P.length - 1 && x > P[i][0]) i++; const [x0, y0, a] = P[i - 1], [x1, y1, b] = P[i], h = x1 - x0, u = Math.min(1, (x - x0) / h); return y0 + u * h * a + u * u * (3 * (y1 - y0) - h * (2 * a + b)) + u * u * u * (2 * (y0 - y1) + h * (a + b)); };
+const seesawGap = x => SEESAW.ride.gaps.some(g => x > g[0] && x < g[1]);
 // o: x, fl (the floor under it), half (half its length), home (-1: its left end rests low), H (px above the floor a launch
 // goes), kick (sideways speed of a launch), chain (every landing throws higher), plank (a bridge: no launches)
 function seesawBeam(st, o) {
@@ -149,6 +165,54 @@ const SEESAWart = {
     for (let x = 85; x < w - 40; x += 156) { c.save(); c.translate(x, 100); CASTLE.banner(c, 34, 92, blue ? '#3f6fc4' : '#c8453c', blue ? 1 : 0); c.restore(); }
     Brush.stones(c, 2, 226, w - 4, 15, '#bdb3c2', 6, { row: 13, moss: 0 }); c.fillStyle = 'rgba(30,14,44,0.4)'; c.fillRect(6, 241, w - 12, 6);
   }; },
+  // a piece of the long roof, 120 wide. 0, 0 = its left edge, at the height of the roof in its middle
+  run(i) { return c => {
+    const R = SEESAW.ride, f = seesawRoof, X = R.x0 + i * 120, Y = f(X + 60), g0 = R.gaps[0], g1 = R.gaps[1], sec = X + 60 < g0[1] ? 0 : X + 60 < g1[1] ? 1 : 2;
+    const from = [R.x0, g0[1], g1[1]][sec], to = [g0[0], g1[0], R.x1 + 4][sec], col = ['#c4553f', '#4b9484', '#4f62ac'][sec], mixA = ['#e8935a', '#a9d3a0', '#8fa4e0'][sec], mixB = ['#6b2c40', '#24505a', '#2e3570'][sec];
+    c.save(); c.beginPath(); c.rect(-0.3, -200, 120.6, 960); c.clip(); c.translate(-X, -Y); const deep = sec === 2 ? 640 : 420; const a = Math.max(from, X), b = Math.min(to, X + 120); if (b <= a) { c.restore(); return; }
+    // what stands on the ridge: windows, flags, a weathercock, washing. A little veiled, so what is in the way stands out
+    const deco = ['dorm', '', 'flags', 'line', '', 'dorm', 'cock', '', 'dorm', 'flags', ''][i % 11], dx = X + 60, dy = f(dx) + 6; if (deco && dx > from + 50 && dx < to - 50 && !R.way.some(w => Math.abs(w[1] - dx) < 150)) {
+      if (deco === 'dorm') { c.fillStyle = '#d9c0ae'; c.fillRect(dx - 24, dy - 50, 48, 60); c.fillStyle = Brush.dark(col, 0.4); c.beginPath(); c.moveTo(dx - 35, dy - 46); c.lineTo(dx, dy - 82); c.lineTo(dx + 35, dy - 46); c.closePath(); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(dx - 5, dy - 46); c.lineTo(dx, dy - 82); c.lineTo(dx + 35, dy - 46); c.closePath(); c.fill(); c.save(); c.translate(dx, dy - 6); CASTLE.window(c, 20, 31); c.restore(); }
+      else if (deco === 'flags') { for (const q of [-50, 50]) { Brush.beam(c, dx + q, f(dx + q) + 8, dx + q, f(dx + q) - 88, 3.6, '#6b4a56', i); c.fillStyle = '#d9a548'; circleOn(c, dx + q, f(dx + q) - 90, 3.6); c.fill(); } const h = x => { const u = (x - dx + 50) / 100; return f(dx - 50) * (1 - u) + f(dx + 50) * u - 84 + Math.sin(u * Math.PI) * 22; }; c.strokeStyle = 'rgba(60,34,50,0.8)'; c.lineWidth = 1.4; c.beginPath(); for (let x = dx - 50; x <= dx + 50; x += 5) c.lineTo(x, h(x)); c.stroke(); for (let k = 0; k < 7; k++) { const x = dx - 42 + k * 14; c.fillStyle = ['#d9705c', '#e8c07a', '#7f9ad0'][k % 3]; c.beginPath(); c.moveTo(x - 6, h(x - 6)); c.lineTo(x + 6, h(x + 6)); c.lineTo(x, h(x) + 15); c.closePath(); c.fill(); } }
+      else if (deco === 'line') { for (const q of [-52, 52]) Brush.beam(c, dx + q, f(dx + q) + 8, dx + q, f(dx + q) - 74, 4, '#6b4a56', i); c.strokeStyle = 'rgba(60,34,50,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(dx - 52, f(dx - 52) - 70); c.quadraticCurveTo(dx, dy - 62, dx + 52, f(dx + 52) - 70); c.stroke(); for (let k = 0; k < 4; k++) { const x = dx - 34 + k * 22, y = dy - 68 - Math.abs(k - 1.5) * 2; c.fillStyle = ['#efe0d6', '#d9907c', '#efe0d6', '#8fa8cc'][k]; if (k & 1) { rrOn(c, x - 7, y, 14, 25, 2); c.fill(); } else { c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.lineTo(x + 7, y + 20); c.lineTo(x + 1.6, y + 20); c.lineTo(x, y + 8); c.lineTo(x - 1.6, y + 20); c.lineTo(x - 7, y + 20); c.closePath(); c.fill(); } } }
+      else { Brush.beam(c, dx, dy, dx, dy - 84, 3.6, '#4a4356', 2); c.fillStyle = '#4a4356'; c.beginPath(); c.moveTo(dx - 24, dy - 87); c.lineTo(dx + 14, dy - 87); c.lineTo(dx + 14, dy - 93); c.lineTo(dx + 27, dy - 85); c.lineTo(dx + 14, dy - 77); c.lineTo(dx + 14, dy - 83); c.lineTo(dx - 24, dy - 83); c.closePath(); c.fill(); c.beginPath(); c.ellipse(dx - 3, dy - 100, 11, 7, 0, 0, 6.3); c.fill(); circleOn(c, dx + 7, dy - 109, 4.6); c.fill(); }
+      c.fillStyle = 'rgba(214,150,170,0.16)'; c.globalCompositeOperation = 'source-atop'; c.fillRect(X, dy - 140, 120, 160); c.globalCompositeOperation = 'source-over';
+    }
+    // the wall under the eaves, softly gone further down
+    const band = (y0, y1, l, r) => { c.beginPath(); c.moveTo(l, f(l) + y0); for (let x = l; x <= r; x += 10) c.lineTo(x, f(x) + y0); c.lineTo(r, f(r) + y0); c.lineTo(r, f(r) + y1); for (let x = r; x >= l; x -= 10) c.lineTo(x, f(x) + y1); c.lineTo(l, f(l) + y1); c.closePath(); };
+    const wa = Math.max(from + 9, X - 1), wb = Math.min(to - 9, X + 121), hang = Math.abs(f(X + 120) - f(X)) + 20;
+    if (wb > wa) {
+      c.save(); band(52, deep, wa, wb); c.clip(); const top = Math.min(f(wa), f(wb)) + 40, h = deep + hang;
+      if (sec === 1) { c.fillStyle = '#e6cfb4'; c.fillRect(wa, top, wb - wa, h); for (let x = Math.floor(X / 60) * 60; x <= X + 120; x += 60) { Brush.beam(c, x, top, x, top + h, 9, '#7d5230', x % 7); Brush.beam(c, x, f(x) + 96, x + 60, f(x + 60) + 172, 7, '#8a5a35', x % 5); } for (const q of [92, 178, 268]) Brush.beam(c, X - 6, f(X - 6) + q, X + 126, f(X + 126) + q, 9, '#7d5230', q); }
+      else Brush.stones(c, wa, top, wb - wa, h, sec ? '#9a94b4' : '#a297ab', 20 + i, { row: 16, moss: 0.7 });
+      if (i % 2 === 0) for (const q of sec === 2 ? [152, 292, 432] : [152, 292]) { c.save(); c.translate(X + 60, f(X + 60) + q); CASTLE.window(c, sec === 1 ? 24 : 28, sec === 1 ? 38 : 56); c.restore(); } else if (sec !== 1) { c.save(); c.translate(X + 60, f(X + 60) + 86); CASTLE.banner(c, 34, 96, sec ? '#3f6fc4' : '#c8453c', sec ? 1 : 0); c.restore(); }
+      c.fillStyle = 'rgba(30,14,44,0.13)'; for (let q = 72; q < 112; q += 8) { band(40, q, wa - 2, wb + 2); c.fill(); } c.restore();
+      c.save(); c.globalCompositeOperation = 'destination-out'; const fd = c.createLinearGradient(0, Y + deep - 150, 0, Y + deep - 10); fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, '#000'); c.fillStyle = fd; c.fillRect(X - 2, Y + deep - 150, 124, 360); c.restore();
+    }
+    // the tiles: rows that follow the roof
+    c.save(); band(0, 68, a, b); c.clip(); c.fillStyle = Brush.dark(col, 0.55); c.fillRect(X - 4, Y - 140, 128, 420);
+    for (let j = 6; j >= 0; j--) for (let k = Math.floor(X / 15) - 1; k <= (X + 120) / 15 + 1; k++) { const x = k * 15 + (j & 1 ? 7.5 : 0), y = f(x + 7) + j * 12, r = hash(k, j * 7 + 3), q = Brush.mix(col, r & 1 ? mixA : mixB, (r >>> 4) % 32 / 100); c.fillStyle = Brush.dark(q, 0.45); rrOn(c, x + 0.4, y - 4, 14.2, 18, 6); c.fill(); c.fillStyle = q; rrOn(c, x + 0.9, y - 5, 13.2, 16.6, 6); c.fill(); c.fillStyle = Brush.a(Brush.lite(q, 0.55), 0.5); c.beginPath(); c.ellipse(x + 9.3, y + 5, 3.6, 1.8, 0, 0, 6.3); c.fill(); if (r % 23 === 0) { c.fillStyle = 'rgba(120,150,80,0.55)'; circleOn(c, x + 7, y + 4, 3); c.fill(); } }
+    for (const [y, al] of [[44, 0.16], [56, 0.2]]) { c.fillStyle = `rgba(40,14,50,${al})`; band(y, 70, a, b); c.fill(); } c.restore();
+    for (let k = Math.floor(X / 21) - 1; k <= (X + 120) / 21 + 1; k++) { const x = k * 21; if (x < from - 6 || x > to - 12) continue; const q = Brush.mix(col, '#ffcf9a', 0.1 + hash(k, 9) % 18 / 100), th = Math.atan2(f(x + 21) - f(x), 21); c.save(); c.translate(x, f(x)); c.rotate(th); c.fillStyle = Brush.dark(q, 0.5); rrOn(c, -1, -6, 25, 12, 6); c.fill(); c.fillStyle = q; rrOn(c, 0, -6.4, 23, 9.6, 5); c.fill(); c.fillStyle = 'rgba(255,245,220,0.5)'; rrOn(c, 3, -5.2, 15, 2, 1); c.fill(); c.restore(); }
+    for (const e of [from, to]) if (e > X - 14 && e < X + 134 && e !== R.x1 + 4) { const x = e + (e === from ? 5 : -5); Brush.beam(c, x, f(x) - 5, x, f(x) + 74, 11, '#7d5230', 3); c.fillStyle = '#d9a548'; circleOn(c, x, f(x) + 74, 6); c.fill(); }
+    c.restore();
+  }; },
+  stump(c) { Brush.stones(c, -16, 0, 32, 34, '#b3786a', 17, { row: 9, moss: 0.3 }); Brush.stones(c, -21, -3, 42, 9, '#d39a86', 18, { row: 9, moss: 0 }); c.fillStyle = '#3b3446'; rrOn(c, -25, 31, 50, 7, 3); c.fill(); c.fillStyle = '#a7a1b5'; rrOn(c, -23, 31.6, 46, 2, 1); c.fill(); circleOn(c, 0, 0, 5); c.fillStyle = '#3b3446'; c.fill(); },
+  // three chimney pots in a row, 66 high: 0, 0 = the roof under the middle one
+  pots(c) {
+    Brush.stones(c, -40, -26, 80, 40, '#b3786a', 31, { row: 10, moss: 0.3 }); Brush.stones(c, -45, -31, 90, 9, '#e0ab92', 32, { row: 9, moss: 0 });
+    for (const [x, h] of [[-26, 33], [0, 38], [26, 31]]) { const g = c.createLinearGradient(x - 10, 0, x + 10, 0); g.addColorStop(0, '#9c4a30'); g.addColorStop(0.35, '#f0905e'); g.addColorStop(1, '#8a3e2a'); c.fillStyle = '#5a2a24'; c.beginPath(); c.moveTo(x - 10.6, -29); c.lineTo(x - 8.6, -29 - h); c.lineTo(x + 8.6, -29 - h); c.lineTo(x + 10.6, -29); c.closePath(); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(x - 9.4, -30); c.lineTo(x - 7.6, -28 - h); c.lineTo(x + 7.6, -28 - h); c.lineTo(x + 9.4, -30); c.closePath(); c.fill(); c.fillStyle = '#fff0d8'; c.fillRect(x - 8.6, -16 - h, 17.2, 6); c.fillStyle = '#5a2a24'; rrOn(c, x - 11.4, -33 - h, 22.8, 7, 3); c.fill(); c.fillStyle = '#f0905e'; rrOn(c, x - 10.4, -32.6 - h, 20.8, 4.6, 2.2); c.fill(); }
+  },
+  // a covered footbridge from roof to roof, seen from its end: its underside at y = 0, 112 wide
+  bridge(c) {
+    Brush.boards(c, -52, -58, 104, 54, '#c08a52', 12, { row: 10 }); for (const x of [-52, 0, 52]) Brush.beam(c, x, -2, x, -62, 8, '#7d5230', x + 60); Brush.beam(c, -60, -3, 60, -3, 11, '#6b4426', 3); Brush.beam(c, -58, -60, 58, -60, 8, '#7d5230', 4);
+    for (const x of [-26, 26]) { c.fillStyle = '#4c2f20'; rrOn(c, x - 14, -47, 28, 30, 4); c.fill(); const g = c.createLinearGradient(0, -46, 0, -18); g.addColorStop(0, '#fff0b8'); g.addColorStop(1, '#ffb45c'); c.fillStyle = g; rrOn(c, x - 11.6, -44.6, 23.2, 25.2, 3); c.fill(); c.strokeStyle = '#4c2f20'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, -45); c.lineTo(x, -19); c.moveTo(x - 12, -32); c.lineTo(x + 12, -32); c.stroke(); }
+    c.save(); c.translate(0, -92); c.fillStyle = '#6b2c40'; c.beginPath(); c.moveTo(-70, 32); c.lineTo(-46, -6); c.lineTo(46, -6); c.lineTo(70, 32); c.closePath(); c.fill(); c.clip(); for (let j = 3; j >= 0; j--) for (let k = -6; k < 6; k++) { const x = k * 14 + (j & 1 ? 7 : 0), y = -5 + j * 10, r = hash(k + 20, j), q = Brush.mix('#c4553f', r & 1 ? '#e8935a' : '#6b2c40', r % 30 / 100); c.fillStyle = Brush.dark(q, 0.4); rrOn(c, x, y - 3, 13.4, 16, 5); c.fill(); c.fillStyle = q; rrOn(c, x + 0.6, y - 4, 12.2, 14, 5); c.fill(); } c.restore();
+    // a red and white edge: mind your head
+    for (let k = 0; k < 10; k++) { c.fillStyle = k & 1 ? '#fff0d8' : '#e2574c'; c.fillRect(-60 + k * 12, 1.4, 12, 6); } c.strokeStyle = '#4c2f20'; c.lineWidth = 1.4; c.strokeRect(-60, 1.4, 120, 6);
+  },
+  bridgeLegs(c) { for (const x of [-46, 46]) { Brush.beam(c, x, -60, x, 70, 9, '#5f3f3a', x + 50); Brush.beam(c, x, 6, x + (x < 0 ? 26 : -26), -20, 6, '#5f3f3a', x + 51); } },
+  parapet(c) { CASTLE.crenel(c, 62, 9, '#bdb3c2'); Brush.stones(c, -3, -3, 66, 9, '#c4bac8', 10, { row: 9, moss: 0 }); },
   chimney(c) { Brush.stones(c, 0, 0, 60, 92, '#b3786a', 21, { row: 11, moss: 0.4 }); Brush.stones(c, -6, -3, 72, 13, '#d39a86', 22, { row: 12, moss: 0 }); c.fillStyle = 'rgba(40,14,34,0.4)'; c.fillRect(-2, 10, 64, 4); },
   cart(c) { // the hay cart's front, 200 wide, its bed's edge at y = 34 below the hay's top. 0, 0 = the hay's top, left end
     for (const x of [38, 162]) { c.save(); c.translate(x, 44); c.strokeStyle = '#4c2f20'; c.lineWidth = 8; circleOn(c, 0, 0, 22); c.stroke(); c.strokeStyle = '#c98b4e'; c.lineWidth = 4; c.stroke(); for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.strokeStyle = '#8a5a35'; c.lineWidth = 4; c.beginPath(); c.moveTo(4, 0); c.lineTo(20, 0); c.stroke(); } c.fillStyle = '#ffc53d'; circleOn(c, 0, 0, 5); c.fill(); c.restore(); }
@@ -159,20 +223,23 @@ const SEESAWart = {
 
 MODES.seesaw = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump' },
-  medals: { bronze: 'Both land in the hay', goals: [{ key: 'time', gold: 105, silver: 165 }, { key: 'gems', gold: 30, silver: 18, more: true, word: 'gem' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
+  medals: { bronze: 'Both land in the hay', goals: [{ key: 'time', gold: 125, silver: 195 }, { key: 'gems', gold: 38, silver: 24, more: true, word: 'gem' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { gems: Pickups.got }; },
-  stats() { const st = G.mst; return [['Gems', Pickups.got + ' of ' + Pickups.total], ['Super launches', String(st.supers)], ['Highest flight', Math.round(st.best / T) + ' m']]; },
+  stats() { const st = G.mst; return [['Gems', Pickups.got + ' of ' + Pickups.total], ['Super launches', String(st.supers)], ['Highest flight', Math.round(st.best / T) + ' m'], ['Bumps on the sled', String(st.bumps)]]; },
 
   setup(st) {
     const gy = SEESAW.gy;
-    Object.assign(st, { part: 0, beams: [], vyWas: [0, 0], jp: [9, 9], late: [null, null], fly: [null, null], kick: [0, 0], supers: 0, best: 0, tick: 0, inn: 0, chase: null, front: 0, leap: [false, false], hayT: 0, done: 0, bells: [], ang: 0 });
+    Object.assign(st, { part: 0, beams: [], vyWas: [0, 0], jp: [9, 9], late: [null, null], fly: [null, null], kick: [0, 0], supers: 0, best: 0, tick: 0, inn: 0, chase: null, front: 0, leap: [false, false], hayT: 0, done: 0, bells: [], ang: 0, bumps: 0, tumble: [0, 0], warm: 0 });
     st.b1 = seesawBeam(st, { x: 15.5 * T, fl: gy, half: 92, home: 1, H: 365 });
     st.b2 = seesawBeam(st, { x: 33 * T, fl: 80 * T, half: 96, home: 1, H: 338 });
     st.b3 = seesawBeam(st, { x: 46.5 * T, fl: 60 * T, half: 106, home: -1, H: 448 });
     st.b4 = seesawBeam(st, { x: 48 * T, fl: 40 * T, half: 140, home: 1, rise: 30, stand: 34, H: 190, chain: true });
     st.p1 = seesawBeam(st, { x: 1920 + 135, y: 346, half: 126, home: -1, rise: 22, plank: true }); st.p2 = seesawBeam(st, { x: 2520 + 105, y: 406, half: 126, home: -1, rise: 22, plank: true });
     st.b5 = seesawBeam(st, { x: 97.5 * T, fl: 16 * T, half: 76, home: -1, rise: 22, stand: 26, H: 305, kick: 535 });
-    st.p3 = seesawBeam(st, { x: 3720 + 135, y: 496, half: 126, home: -1, rise: 22, plank: true });
+    st.p3 = seesawBeam(st, { x: 3720 + 135, y: 496, half: 126, home: -1, rise: 22, plank: true, sled: true });
+    // the sled: 'wait' (still a plank on its chimney), 'crack', 'go', 'end'
+    const R = SEESAW.ride; st.sl = { state: 'wait', t: 0, v: 0, hop: 0, hd: 1, wait: 0, spark: 0, way: R.way.map(([k, x]) => ({ k, x, y: seesawRoof(x), done: 0, t: 0 })), bits: [] };
+    for (let x = R.x0, i = 0; x < R.x1; x += 120, i++) st.sl.bits.push({ i, x, state: 'ok', t: 0, y: 0, v: 0, a: 0, va: 0 });
     // sandbag and clock weight, each let go by a lever up where the first one lands
     const wt = (kind, b, s, y0, lx, ly, bot) => ({ kind, b, s, x: b.x + s * (b.half - 16), y0, y: y0, v: 0, state: 'up', t: 0, bot, lever: { x: lx, y: ly, on: false, a: 0 }, wait: 0 });
     st.wts = [wt('sack', st.b1, -1, 80 * T - 70, 23.2 * T, 80 * T, 64), wt('weight', st.b3, 1, 43.4 * T, 37 * T, 47 * T, 84)];
@@ -187,7 +254,8 @@ MODES.seesaw = {
     // gems: up every flight, and a line to steer down the leap
     const A = (n, x0, y0, x1, y1, up) => Pickups.line('gem', n, x0 * T, y0 * T, x1 * T, y1 * T, up || 0);
     A(1, 8.6, 84.2, 8.6, 84.2); A(3, 18.6, 86, 19.4, 80.6); A(2, 24.6, 79, 25.8, 79); A(3, 36.2, 77.5, 37, 71.5); A(3, 47, 69.6, 51, 69.6, 26); A(2, 59.4, 66.5, 59.4, 57.5); A(3, 43, 56, 41.6, 48.6);
-    A(1, 43.7, 21.4, 43.7, 21.4); A(1, 52.3, 21.4, 52.3, 21.4); A(3, 43.8, 19, 43.8, 13.6); A(3, 66.2, 9.8, 70.6, 10.4, 30); A(3, 85.5, 11.8, 89.8, 12.6, 30); A(4, 99.4, 8.6, 109, 9.4, 80); A(3, 126, 14.6, 130.4, 15.6, 30); A(9, 140.2, 24, 146.8, 80);
+    A(1, 43.7, 21.4, 43.7, 21.4); A(1, 52.3, 21.4, 52.3, 21.4); A(3, 43.8, 19, 43.8, 13.6); A(3, 66.2, 9.8, 70.6, 10.4, 30); A(3, 85.5, 11.8, 89.8, 12.6, 30); A(4, 99.4, 8.6, 109, 9.4, 80); A(3, 126, 14.6, 130.4, 15.6, 30); A(9, 279.8, 48, 286, 80);
+    for (const [x, y] of [[5210, 594], [5250, 526], [5294, 526], [5330, 610], [6570, 818], [6612, 748], [6660, 732], [6704, 806]]) Pickups.add('gem', x, y); A(3, 180, 21.8, 184.6, 23.6, 30); A(4, 241.4, 28.8, 248, 32, 24);
     this.dress(gy);
   },
 
@@ -211,9 +279,9 @@ MODES.seesaw = {
     for (const [x, y, l] of [[45.4, 14, 420], [50.6, 14, 520], [37.6, 14, 330]]) P('back', x * T, y * T, [-8, 0, 8, l + 12], 'rope' + l, c => { c.strokeStyle = '#3a2a30'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, l); c.stroke(); c.strokeStyle = '#b8935c'; c.lineWidth = 3; c.setLineDash([5, 3]); c.stroke(); c.setLineDash([]); c.fillStyle = '#c8453c'; rrOn(c, -5, l - 44, 10, 40, 4); c.fill(); c.fillStyle = '#ffd873'; circleOn(c, 0, l, 5); c.fill(); }, { sway: 2 });
     for (const [x, y, s] of [[34.6, 40, 0.8], [60.8, 40, 1]]) P('mid', x * T, y * T + (x < 40 ? -58 : 2), [-22, -44, 22, 6], 'bl' + s, c => Brush.barrel(c, 0, 0, 34 * s));
     P('back', 48 * T, 14.4 * T, [-200, -110, 200, 20], 'frame', art.frame); ban(36, 24, 54, 160, '#c8453c', 0); ban(55, 24, 54, 160, '#3f6fc4', 1); win(48, 37, 52, 110); win(40.8, 34.6, 34, 70); win(55.2, 34.6, 34, 70);
-    // 5 the square: houses, tents, trees, lanterns
-    P('back', 141.4 * T, gy + 4, [-160, -230, 160, 10], 'house3', c => Brush.house(c, 0, 0, 176, { wall: '#f0d6b4', roof: '#b5586a', glass: '#ffe28a' }, 7)); P('back', 152 * T, gy + 4, [-160, -230, 160, 10], 'house4', c => Brush.house(c, 0, 0, 160, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffe28a' }, 11)); tree(147, 90, 210, 'oak', 8, '#6f8a4a'); tree(156.4, 90, 230, 'oak', 12, '#557a4c');
-    P('mid', 153.6 * T, gy + 4, [-70, -120, 70, 8], 'tent', c => Brush.tent(c, 0, 0, 104, { a: '#e2574c', b: '#fff3dc' })); P('mid', 140.6 * T, gy + 2, [-24, -44, 24, 6], 'bar34', c => Brush.barrel(c, 0, 0, 34));
+    // 6 the square: houses, tents, trees, lanterns
+    P('back', 280.4 * T, gy + 4, [-160, -230, 160, 10], 'house3', c => Brush.house(c, 0, 0, 176, { wall: '#f0d6b4', roof: '#b5586a', glass: '#ffe28a' }, 7)); P('back', 291.0 * T, gy + 4, [-160, -230, 160, 10], 'house4', c => Brush.house(c, 0, 0, 160, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffe28a' }, 11)); tree(286, 90, 210, 'oak', 8, '#6f8a4a'); tree(295.4, 90, 230, 'oak', 12, '#557a4c');
+    P('mid', 292.6 * T, gy + 4, [-70, -120, 70, 8], 'tent', c => Brush.tent(c, 0, 0, 104, { a: '#e2574c', b: '#fff3dc' })); P('mid', 279.6 * T, gy + 2, [-24, -44, 24, 6], 'bar34', c => Brush.barrel(c, 0, 0, 34));
   },
 
   // ---------- launches
@@ -232,7 +300,7 @@ MODES.seesaw = {
       Sfx.play('seesawBoing', clamp(0.7 + q.H / 420, 0.7, 2)); FX.ring(seesawCx(p), seesawFeet(p), 40, '#ffe9b0', 5); FX.dust(seesawCx(p), b.fl, 0, 8);
     }
   },
-  sup(st, p) { st.supers++; FX.word('SUPER!', seesawCx(p), p.y - 24, '#ffd447', 24); FX.sparks(seesawCx(p), seesawFeet(p), 18, '#ffe08a', -1.57, 0.6, 420); Sfx.play('coin'); },
+  sup(st, p) { st.supers++; if (!(G.time - st.supT < 0.2)) FX.word('SUPER!', seesawCx(p), p.y - 24, '#ffd447', 24); st.supT = G.time; FX.sparks(seesawCx(p), seesawFeet(p), 18, '#ffe08a', -1.57, 0.6, 420); Sfx.play('coin'); },
   launch(st, p, apexY, kick) {
     const h = Math.max(24, seesawFeet(p) - apexY); p.vy = -Math.sqrt(2 * PHYS.g * h); p.jumping = false; p.grounded = false; p.onMover = null; p.coyote = 0; p.jumpBuf = 0; p.offT = 0.1; p.sx = 0.7; p.sy = 1.4;
     st.kick[p.id] = kick; if (kick) p.vx = kick; st.fly[p.id] = { t: 0, y0: seesawFeet(p) }; rumble(p.id, 0.5, 0.6, 160);
@@ -262,8 +330,12 @@ MODES.seesaw = {
       const m = b.m[k], cx = seesawCx(p), off = !p.alive || Math.abs(cx - b.x) > b.half + 7; if (off) { m.off = true; return; }
       const y = seesawSurf(b, cx), f = seesawFeet(p); m.off = false; m.x = cx - 15;
       if (p.onMover === m) Movers.to(m, m.x, y);
-      else { m.y = y; const up = f - y; if (p.grounded && !b.on[k] && up > 0 && up <= 12.5 && p.vy >= 0) { p.y = y - p.h; p.onMover = m; b.on[k] = true; } }
+      else {
+        m.y = y; const up = f - y;
+        if (b.sled && !p.grounded) { const was = b.rel ? b.rel[k] : -1; if (was <= 1 && up > 0 && up < 26 && p.vy > (b.vy || 0) - 40) p.y = y - p.h - 0.2; } if (p.grounded && !b.on[k] && up > 0 && up <= 12.5 && p.vy >= 0) { p.y = y - p.h; p.onMover = m; b.on[k] = true; }
+      }
     });
+    if (b.sled) b.rel = ps.map(p => seesawFeet(p) - seesawSurf(b, seesawCx(p)));
   },
   wtStep(st, w, dt) {
     const b = w.b, L = w.lever, ps = G.players; L.a = approach(L.a, L.on ? 1 : 0, dt * 6);
@@ -283,7 +355,7 @@ MODES.seesaw = {
       if (st.kick[k]) { if (p.grounded || !p.alive || p.vy > 650) st.kick[k] = 0; else p.vx = st.kick[k]; }
       const f = st.fly[k]; if (f) { f.t += dt; if (p.vy < -320 && f.t < 0.9 && Math.floor(f.t * 40) !== Math.floor((f.t - dt) * 40)) FX.trail(p); }
     });
-    this.works(st, dt); for (const w of st.wts) this.wtStep(st, w, dt);
+    this.works(st, dt); for (const w of st.wts) this.wtStep(st, w, dt); if (st.sl.state === 'go') this.slide(st, dt);
     for (const b of st.beams) this.beamPre(st, b, dt);
     if (st.chase) this.chaseStep(st, dt);
   },
@@ -306,7 +378,7 @@ MODES.seesaw = {
     if (tops.some(p => Math.abs(p.vy) > 640)) { const w = Cam.want(), dn = Math.max(...tops.map(p => p.vy)) > 700 ? 90 : 0; Cam.cy += (w.cy + dn - Cam.cy) * Math.min(1, dt * 11); }
     // the leap and the hay
     ps.forEach((p, k) => {
-      if (!st.leap[k] && p.alive && p.x > 139 * T - 4 && !p.grounded && p.y < 40 * T) { st.leap[k] = true; Sfx.play('whoosh'); FX.word('Leap!', p.x, p.y - 26, '#ffe9b0', 24); }
+      if (!st.leap[k] && p.alive && p.x > 278 * T - 4 && !p.grounded && p.y < 60 * T) { st.leap[k] = true; Sfx.play('whoosh'); FX.word('Leap!', p.x, p.y - 26, '#ffe9b0', 24); }
       if (st.leap[k] && !p.grounded && p.vy > 500 && Math.random() < dt * 40) FX.trail(p, 'rgba(255,240,210,0.5)');
       if (p.alive && p.onMover === st.hay && !st['hay' + k]) { st['hay' + k] = true; FX.leaves(p.x, SEESAW.hay.top, 34, ['#f7dc82', '#eac25c', '#cf9d3e', '#fbe9a8']); FX.dust(p.x, SEESAW.hay.top, 0, 12, 'rgba(240,210,130,0.8)'); FX.word('FLOMP!', p.x, p.y - 26, '#ffd447', 26); fxShake(0.24); Sfx.play('seesawThud'); Sfx.play('boing'); }
       else if (p.alive && st.leap[k] && p.grounded && p.onMover !== st.hay && !st['oof' + k]) { st['oof' + k] = true; p.stun = 0.5; FX.word('Oof!', p.x, p.y - 26, '#fff', 20); fxShake(0.2); Sfx.play('stomp'); }
@@ -335,9 +407,9 @@ MODES.seesaw = {
 
   // ---------- the chase over the roofs
   chaseStep(st, dt) {
-    const ps = G.players, last = Math.min(...ps.map(p => (p.alive ? p.x : G.spawnPts[p.id].x))), end = 130.6 * T;
+    const ps = G.players, last = Math.min(...ps.map(p => (p.alive ? p.x : G.spawnPts[p.id].x))), sl = st.sl, end = sl.state === 'wait' || sl.state === 'crack' ? 122 * T : SEESAW.ride.x1;
     if (st.chase === 'run') {
-      const gap = last - st.front; st.front = Math.min(end, st.front + clamp(80 + gap * 0.3, 90, 216) * dt); if (st.front >= end && st.chase === 'run' && ps.every(p => p.x > 131 * T)) st.chase = 'over';
+      const gap = last - st.front; st.front = sl.state === 'go' ? Math.max(st.front, approach(st.front, st.p3.x - 430, 560 * dt)) : Math.min(end, st.front + clamp(80 + gap * 0.3, 90, sl.state === 'end' ? 420 : 216) * dt); if (st.front >= SEESAW.ride.x1 && ps.every(p => p.x > 270 * T)) st.chase = 'over';
       st.rum = (st.rum || 0) - dt; if (st.rum <= 0) { st.rum = 0.5; Sfx.play('seesawRumble'); } if (gap < 620) fxShake(0.05);
     }
     for (const c of st.cols) {
@@ -346,13 +418,14 @@ MODES.seesaw = {
       else if (c.state === 'shake') { c.t += dt; if (c.t > 0.3) { c.state = 'fall'; c.v = 40; c.va = (hash(c.x, 5) % 100 - 50) * 0.012; this.tiles(c, false); Sfx.play('seesawCrack'); FX.shards(mid, c.s.y * T + 10, 9, ['#c4553f', '#a297ab', '#756b83', '#e8935a'], 340); FX.smoke(mid, c.s.y * T + 30, 7, 'rgba(190,170,186,0.7)', 16); fxShake(0.16); } }
       else if (c.state === 'fall' && c.y < 1500) { c.v += 1300 * dt; c.y += c.v * dt; c.a += c.va * dt; }
     }
-    for (const b of [st.p1, st.p2, st.b5, st.p3]) if (!b.dead && st.front > b.x) { b.dead = true; b.fy = 0; b.fv = 0; b.fa = 0; b.fr = -0.8; Sfx.play('seesawCrack'); FX.shards(b.x, b.y, 14, ['#c98b4e', '#8a5a35'], 320); }
+    for (const b of [st.p1, st.p2, st.b5]) if (!b.dead && st.front > b.x) { b.dead = true; b.fy = 0; b.fv = 0; b.fa = 0; b.fr = -0.8; Sfx.play('seesawCrack'); FX.shards(b.x, b.y, 14, ['#c98b4e', '#8a5a35'], 320); }
     if (st.front > 42 * T && !st.sky.off) { st.sky.off = true; FX.shards(43 * T, 12 * T, 12, ['#4a3a52'], 300); }
     if (st.front > 101 * T && !st.stackDown) { st.stackDown = true; this.stack(false); FX.shards(3060, 430, 20, ['#b3786a', '#d39a86'], 340); }
     // one is down in the square, the other still up on the roofs: the picture goes with the one who is running (and pulls nobody along)
-    for (const p of ps) { const o = ps[1 - p.id]; if (p.alive && o.alive && o.x > 139 * T && o.x - p.x > 900) { const v = 34 * T; Cam.show(p.x - v * 0.42, seesawFeet(p) - 11.5 * T, v, v * H / W, 0.25); } }
+    for (const p of ps) { const o = ps[1 - p.id]; if (p.alive && o.alive && o.x > 278 * T && o.x - p.x > 900) { const v = 34 * T; Cam.show(p.x - v * 0.42, seesawFeet(p) - 11.5 * T, v, v * H / W, 0.25); } }
     // too deep to come back up
-    for (const p of ps) if (p.alive && p.x > 25 * T && p.x < 139 * T - 4 && seesawFeet(p) > (p.x > 64 * T ? 29 : 22) * T) kill(p);
+    for (const p of ps) if (p.alive && p.x > 25 * T && p.x < 278 * T - 4 && seesawFeet(p) > (p.x > 3860 ? seesawRoof(p.x) + 330 : (p.x > 64 * T ? 29 : 22) * T)) kill(p);
+    this.sledStep(st, dt);
     // the gargoyle who hates being looked at
     const g = st.garg, b = st.b5; g.t += dt;
     if (g.state === 'sit') { const on = ps.filter((p, k) => b.on[k] && seesawCx(p) < b.x + 12), o = ps.filter(p => p.alive && Math.abs(p.x - b.x) < 420); st.gw = on.length ? (st.gw || 0) + dt : 0; if (st.gw > (on.length === 2 ? 0.16 : o.length === 2 ? 1.1 : 0.35)) { g.state = 'jump'; g.t = 0; Sfx.play('seesawSnort'); } }
@@ -360,10 +433,78 @@ MODES.seesaw = {
     else if (g.state === 'down') { g.x = b.x + b.half - 12; g.y = seesawSurf(b, g.x); if (g.t > 0.55) { g.state = 'back'; g.t = 0; } }
     else { const u = Math.min(1, g.t / 0.45); g.x = b.x + b.half - 12 + (3060 - b.x - b.half + 12) * u; g.y = 480 - 90 * u - Math.sin(u * 3.14) * 40; if (u >= 1) { g.state = 'sit'; g.t = 0; st.gw = 0; } }
   },
+  // ---------- the seesaw sled
+  // before the heroes move: the sled goes on along the roof and takes everybody with it, also those in the air
+  slide(st, dt) {
+    const b = st.p3, sl = st.sl, R = SEESAW.ride, x0 = b.x, y0 = b.y; sl.t += dt;
+    const u = clamp((b.x - 3855) / 3300, 0, 1), th = Slope.slope(seesawRoof, b.x, 20), want = 300 + 120 * u + Math.max(0, th) * 330;
+    sl.v = approach(sl.v, want, dt * (sl.v < want ? 420 : 160)); b.x += sl.v * dt;
+    if (sl.hop > 0) { sl.hop = Math.max(0, sl.hop - dt / sl.hd); if (!sl.hop) { FX.dust(b.x, seesawRoof(b.x), 0, 9); FX.shards(b.x, seesawRoof(b.x) - 4, 6, ['#c4553f', '#e8935a'], 260); Sfx.play('seesawThud'); fxShake(0.14); } }
+    b.y = seesawRoof(b.x) - R.up - 84 * Math.sin((1 - sl.hop) * Math.PI) * (sl.hop > 0 ? 1 : 0); b.tan = approach(b.tan || 0, Math.tan(th), dt * 2.4); b.vy = (b.y - y0) / dt; b.fl = b.y + 30;
+    for (const p of G.players) if (p.alive && !st.leap[p.id]) p.x += b.x - x0;
+    // what is in the way: the nose gets there first
+    const nose = b.x + b.half * 0.95;
+    for (const w of sl.way) {
+      if (w.done) { w.t += dt; continue; }
+      if (nose < w.x - (w.k === 'pot' ? 40 : 52)) break;
+      const ok = w.k === 'pot' ? b.t < -0.3 : b.t > 0.3; w.done = ok ? 1 : 2; w.t = 0;
+      if (ok && w.k === 'pot') { sl.hop = 1; sl.hd = (b.half * 2 + 90) / sl.v; Sfx.play('whoosh'); FX.word('Hop!', b.x, b.y - 74, '#ffe9b0', 24); }
+      else if (ok) { FX.word('Duck!', b.x + 60, b.y - 74, '#ffe9b0', 24); w.smack = true; }
+      else this.bump(st, w);
+    }
+    // the footbridge presses the tail down once the middle is past it: up goes the nose, and who stands there
+    for (const w of sl.way) if (w.smack && b.x > w.x + 30) { w.smack = false; if (b.t > 0.1) { b.slam = { s: -1, H: 172, by: null, strong: true }; FX.hit(w.x - 20, b.y - 26, { k: 0.8, col: '#ffe0a0' }); w.t = 0; w.hit = true; Sfx.play('seesawThud'); fxShake(0.2); } }
+    // the end: the last tower's wall
+    if (b.x > R.wall - 30) this.sledEnd(st);
+  },
+  bump(st, w) {
+    const b = st.p3, sl = st.sl; st.bumps++; sl.v *= 0.32; b.wob = 1; hitStop(0.07); fxShake(0.4); Sfx.play('seesawCrack'); Sfx.play('seesawThud');
+    if (w.k === 'pot') { FX.hit(w.x, w.y - 40, { k: 1.1, col: '#ffe0a0' }); FX.shards(w.x, w.y - 40, 24, ['#d9774f', '#b3786a', '#f0a070', '#8a5040'], 460); FX.smoke(w.x, w.y - 30, 6, 'rgba(190,160,170,0.6)', 14); }
+    else { FX.hit(w.x - 40, w.y - 76, { k: 1.1, col: '#ffe0a0' }); FX.shards(w.x - 30, w.y - 90, 22, ['#c98b4e', '#8a5a35', '#efd9bd'], 420); }
+    FX.word(w.k === 'pot' ? 'CRASH!' : 'BONK!', b.x, b.y - 80, '#ff9d6a', 26); for (const p of G.players) if (p.alive && b.on[p.id]) { this.launch(st, p, seesawFeet(p) - 74, 0); p.vx = w.k === 'pot' ? 60 : -120; rumble(p.id, 0.8, 0.8, 220); }
+    if (st.bumps < 3) HUD.say(w.k === 'pot' ? 'At the pots: both to the back, so the nose goes up!' : 'At a footbridge: both to the front, so the nose goes down!', 3);
+  },
+  sledEnd(st) {
+    const b = st.p3, sl = st.sl, R = SEESAW.ride; sl.state = 'end'; sl.t = 0; b.dead = true; b.fy = 0; b.fv = -260; b.fa = 0; b.fr = 2.6; b.on = [false, false]; G.slow = 1;
+    FX.boom(R.wall, b.y + 20, 1.2); FX.shards(R.wall - 20, b.y + 10, 30, ['#c98b4e', '#8a5a35', '#b3786a', '#a297ab'], 560); hitStop(0.12); fxShake(0.6); Sfx.play('seesawCrack'); Sfx.play('seesawThud'); Sfx.play('seesawBoing', 0.7);
+    const H = SEESAW.hay; for (const p of G.players) if (p.alive && p.x > 7600 && seesawFeet(p) < 48 * T) { const k = p.id, x = H.x + H.w / 2 + (k ? 34 : -34); this.launch(st, p, R.pts[R.pts.length - 1][1] - 270 - k * 26, clamp((x - seesawCx(p)) / 0.92, 120, 460)); rumble(k, 1, 1, 320); }
+    for (const p of G.players) if (!p.alive) G.spawnPts[p.id] = { x: 271.8 * T + p.id * 26, y: 42 * T - PH };
+  },
+  sledStep(st, dt) {
+    const ps = G.players, b = st.p3, sl = st.sl, R = SEESAW.ride, near = ps.filter(p => p.alive && p.x > 3700 && p.x < R.x1 + 60);
+    if (sl.state === 'wait') {
+      // both of them on it (or one of them for a long time): it breaks off
+      const n = b.on.filter(Boolean).length; sl.wait = n === 2 ? sl.wait + dt : n ? sl.wait + dt * 0.03 : 0; if (sl.wait > 0.22) { sl.state = 'crack'; sl.t = 0; b.wob = 1; Sfx.play('seesawCrack'); FX.shards(b.x, b.y + 40, 14, ['#b3786a', '#8a5a35'], 260); HUD.chapter('The Seesaw Sled', 'Lean back to hop, lean forward to duck'); }
+    } else if (sl.state === 'crack') {
+      sl.t += dt; fxShake(0.06); if (sl.t > 0.55) { sl.state = 'go'; sl.t = 0; b.rise = 40; b.home = 0; b.fl = b.y + 30; Sfx.play('seesawThud'); Sfx.play('whoosh'); FX.dust(b.x, seesawRoof(b.x), 0, 12); FX.word('CRACK!', b.x, b.y - 70, '#ffd447', 28); fxShake(0.35); hitStop(0.05); }
+    } else if (sl.state === 'go') {
+      const air = sl.hop > 0 || seesawGap(b.x), y = seesawRoof(b.x);
+      // the picture runs ahead of the sled, and opens up for the great drop
+      const wd = (b.x > 6900 ? 42 : 35) * T, hh = wd * H / W; Cam.show(b.x - wd * 0.33 + sl.v * 0.22, b.y - hh * (b.x > 7060 && b.x < 7700 ? 0.42 : 0.56), wd, hh, 0.3);
+      if (!air) { sl.spark += dt * sl.v; if (sl.spark > 26) { sl.spark = 0; FX.sparks(b.x - 14, y - 4, 2, '#ffd06a', 3.5, 0.5, 300); if (Math.random() < 0.4) FX.shards(b.x - 20, y - 4, 1, ['#c4553f', '#5f9a86', '#4f62ac'].slice(b.x < 5400 ? 0 : b.x < 7300 ? 1 : 2, b.x < 5400 ? 1 : b.x < 7300 ? 2 : 3), 240); if (Math.random() < 0.5) FX.dust(b.x - 22, y - 2, -40, 1); } sl.snd = (sl.snd || 0) - dt; if (sl.snd <= 0) { sl.snd = 0.2; Sfx.play('seesawSlide', 0.7 + sl.v / 900); } }
+      // over the edge: a breath of slow motion before the great drop
+      if (!sl.lip && b.x > 7170) { sl.lip = 0.55; HUD.chapter('Hold on!', ''); } if (sl.lip > 0) { sl.lip -= dt; G.slow = sl.lip > 0 ? 0.5 : 1; if (sl.lip <= 0) sl.lip = -1; }
+      for (const g of R.gaps) { const n = 'land' + g[1]; if (b.x > g[1] && !sl[n]) { sl[n] = true; FX.dust(b.x, y, 0, 14); FX.shards(b.x, y - 6, 12, ['#5f9a86', '#4f62ac', '#e8c9a0'], 380); fxShake(0.3); Sfx.play('seesawThud'); b.wob = 1; } }
+      for (const p of ps) if (!p.alive) G.spawnPts[p.id] = { x: b.x - 11 + (p.id ? 30 : -30), y: b.y - 120 };
+    }
+    // off the sled: the tiles are springy, back up you go
+    ps.forEach((p, k) => {
+      st.tumble[k] = Math.max(0, st.tumble[k] - dt); const cx = seesawCx(p), y = seesawRoof(cx); if (!p.alive || cx < R.x0 || cx > R.x1 || !st.chase) return;
+      const bx = sl.state === 'end' ? R.x1 + 60 : b.x, d = bx - cx; if (st.tumble[k]) { if (!p.grounded) p.x += clamp(d * 2.4, -240, 240) * dt; else st.tumble[k] = 0; }
+      if (seesawFeet(p) > y - 1 && seesawFeet(p) < y + 60 && p.vy >= 0 && !seesawGap(cx)) { p.y = y - p.h - 1; p.vy = -Math.sqrt(2 * PHYS.g * (Math.abs(d) > 200 ? 170 : 124)); p.jumping = false; p.grounded = false; p.coyote = 0; p.offT = 0.1; st.tumble[k] = 1.1; p.sx = 1.3; p.sy = 0.7; FX.word('Whoops!', cx, y - 50, PCOL[k], 18); FX.shards(cx, y - 4, 7, ['#e8935a', '#c4553f'], 280); FX.dust(cx, y, 0, 5); Sfx.play('boing'); }
+    });
+    // the long roof comes down behind them too
+    for (const c of sl.bits) {
+      const mid = c.x + 60; if (c.state === 'ok') { if (st.front > c.x + 20 && sl.state !== 'wait') { c.state = 'shake'; c.t = 0; } }
+      else if (c.state === 'shake') { c.t += dt; if (c.t > 0.22) { c.state = 'fall'; c.v = 40; c.va = (hash(c.i, 5) % 100 - 50) * 0.01; const y = seesawRoof(mid); if (!seesawGap(mid)) { if (c.i % 2) Sfx.play('seesawCrack'); FX.shards(mid, y + 10, 8, ['#c4553f', '#a297ab', '#756b83', '#e8935a'], 340); FX.smoke(mid, y + 40, 5, 'rgba(190,170,186,0.7)', 18); fxShake(0.1); } } }
+      else if (c.y < 1300) { c.v += 1300 * dt; c.y += c.v * dt; c.a += c.va * dt; }
+    }
+    void near;
+  },
   tiles(c, on) { const G2 = G.level.grid; for (let y = c.s.y; y < c.s.y + c.s.h; y++) for (let x = c.x; x < c.x + c.w; x++) G2[y][x] = on ? '%' : '.'; },
   stack(on) { const G2 = G.level.grid; for (let y = 13; y < 16; y++) for (let x = 101; x < 103; x++) G2[y][x] = on ? '%' : '.'; },
   onKill(p) {
-    const st = G.mst; if (!st.chase || st.leap[p.id]) return;
+    const st = G.mst; if (!st.chase || st.leap[p.id]) return; if (st.sl.state === 'go' || st.sl.state === 'crack') { G.safe[p.id] = null; return; }
     // back to the last roof they stood on, and the crumbling edge steps back with them
     const far = Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x : 0); let s = SEESAW.spots[0]; for (const q of SEESAW.spots) if (q[0] * T <= Math.max(G.safe[p.id] ? G.safe[p.id].x + 30 : 0, s[0] * T)) s = q;
     // (a partner who is ahead waits on a later roof: come back there, not two roofs behind)
@@ -373,7 +514,7 @@ MODES.seesaw = {
   rebuild(st, x) {
     if (st.front <= x) return; st.front = x;
     for (const c of st.cols) if (c.state !== 'ok' && c.x * T > x + 10) { Object.assign(c, { state: 'ok', t: 0, y: 0, v: 0, a: 0 }); this.tiles(c, true); }
-    for (const b of st.beams) if (b.dead && b.x > x) Object.assign(b, { dead: false, fy: 0, fv: 0, fa: 0, t: b.home, on: [false, false], slam: null }); if (st.stackDown && x < 101 * T) { st.stackDown = false; this.stack(true); } if (x < 42 * T) st.sky.off = false;
+    for (const b of st.beams) if (b.dead && !b.sled && b.x > x) Object.assign(b, { dead: false, fy: 0, fv: 0, fa: 0, t: b.home, on: [false, false], slam: null }); if (st.stackDown && x < 101 * T) { st.stackDown = false; this.stack(true); } if (x < 42 * T) st.sky.off = false;
   },
 
   // ---------- drawing
@@ -397,12 +538,31 @@ MODES.seesaw = {
   },
   beam(b) {
     if (!Cam.see(b.x, b.y, 320)) return; const pl = artSprite('sawp' + b.half, b.half * 2 + 20, 30, b.half + 10, 8, SEESAWart.plank(b.half), 1.35), ang = Math.atan(b.rise * b.t / b.half) + Math.sin(G.clock * 40) * 0.012 * b.wob;
+    if (b.sled) { // on its chimney, then with the piece of it that broke off
+      const sl = G.mst.sl, th = Math.atan(b.tan || 0), sh = sl.state === 'crack' ? Math.sin(G.clock * 60) * 2 : 0, st = artSprite('sawstump', 60, 60, 30, 8, SEESAWart.stump, 1.35); ctx.save(); ctx.translate(b.x + sh, b.y + 12 + b.fy); if (sl.state === 'go') ctx.rotate(th); if (b.dead) ctx.rotate(-b.fa * 0.6); blitSprite(st, 0, 0); ctx.restore();
+      const a = Math.atan(b.rise * b.t / b.half + (b.tan || 0)) + Math.sin(G.clock * 40) * 0.02 * b.wob; ctx.save(); ctx.translate(b.x + sh, b.y + b.fy); ctx.rotate(a + b.fa); blitSprite(pl, 0, 0); ctx.restore(); return;
+    }
     if (b.plank) { ctx.save(); ctx.translate(b.x, b.y + 11 + b.fy); if (b.dead) ctx.rotate(b.fa * 0.4); const s = artSprite('sawpost', 44, 640, 22, 4, c => { Brush.stones(c, -13, 6, 26, 630, '#b3786a', 17, { row: 11, moss: 0.4, round: true }); Brush.stones(c, -19, 2, 38, 10, '#d39a86', 18, { row: 10, moss: 0 }); c.fillStyle = '#3b3446'; circleOn(c, 0, 1, 6); c.fill(); }, 1.35); blitSprite(s, 0, 0); ctx.restore(); }
     else if (!b.dead) blitSprite(artSprite('saws' + b.stand, 60, b.stand + 20, 30, b.stand + 12, SEESAWart.stand(b.stand), 1.35), b.x, b.fl);
     ctx.save(); ctx.translate(b.x, b.y + b.fy); ctx.rotate(ang + b.fa); blitSprite(pl, 0, 0); ctx.restore();
   },
+  // the long roof in pieces, and what is in the way
+  roofRun(st) {
+    const sl = st.sl, art = SEESAWart, R = SEESAW.ride, pic = i => artSprite('sawrun' + i, 122, R.x0 + i * 120 + 60 > R.gaps[1][1] ? 830 : 610, 1, 178, art.run(i), 1.35);
+    // (painted ahead of time, one piece now and then, while they are still in the tower)
+    if (st.part >= 1 && st.warm < sl.bits.length && ++st.tick % 14 === 0) pic(st.warm++);
+    if (!Cam.see((R.x0 + R.x1) / 2, 900, 2900)) return;
+    for (const w of sl.way) if (w.k === 'duck' && Cam.see(w.x, w.y - 60, 200) && st.front < w.x) { ctx.save(); ctx.translate(w.x, w.y - 58); blitSprite(artSprite('sawlegs', 130, 150, 65, 66, art.bridgeLegs, 1.35), 0, 0); ctx.restore(); }
+    for (const c of sl.bits) { if (c.state === 'fall' && c.y > 1000) continue; const y = seesawRoof(c.x + 60); if (!Cam.see(c.x + 60, y + 120 + c.y, 420)) continue; ctx.save(); ctx.translate(c.x + 60 + (c.state === 'shake' ? Math.sin(G.clock * 70 + c.x) * 2 : 0), y + c.y); if (c.a) ctx.rotate(c.a); blitSprite(pic(c.i), -60, 0); ctx.restore(); }
+    for (const w of sl.way) {
+      if (!Cam.see(w.x, w.y - 60, 200)) continue; const fall = Math.max(0, st.front - w.x), y = w.y + fall * fall * 0.02;
+      if (w.k === 'pot') { if (w.done !== 2) { ctx.save(); ctx.translate(w.x, y); ctx.rotate(Slope.slope(seesawRoof, w.x) * 0.8); blitSprite(artSprite('sawpots', 100, 100, 50, 80, art.pots, 1.35), 0, 0); ctx.restore(); } else { ctx.save(); ctx.translate(w.x, y); ctx.beginPath(); ctx.rect(-50, -30, 100, 60); ctx.clip(); blitSprite(artSprite('sawpots', 100, 100, 50, 80, art.pots, 1.35), 0, 0); ctx.restore(); } }
+      else { const k = (w.done === 2 || w.hit) && w.t < 1 ? Math.sin(w.t * 34) * 0.08 * (1 - w.t) : 0; ctx.save(); ctx.translate(w.x, y - 58 - (w.hit && w.t < 0.3 ? Math.sin(w.t / 0.3 * 3.14) * 9 : 0)); ctx.rotate(k + (w.done === 2 ? 0.05 : 0)); blitSprite(artSprite('sawbridge', 150, 124, 75, 108, art.bridge, 1.35), 0, 0); ctx.restore(); if (!fall) Lumen.lamp(w.x, w.y - 92, 130, '#ffcf8a', 0.6); }
+    }
+  },
   draw() {
     const st = G.mst, art = SEESAWart, sp = (k, w, h, ox, oy, f) => artSprite('saw' + k, w, h, ox, oy, f, 1.35), put = (s, x, y, a = 0) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
+    this.roofRun(st);
     // the falling roofs, in columns
     for (const c of st.cols) {
       if (c.state === 'fall' && c.y > 1100) continue; const x = c.x * T, w = c.w * T, y = c.s.y * T, W2 = (c.s.x1 - c.s.x0 + 1) * T, H2 = c.s.h * T; if (!Cam.see(x + w / 2, y + H2 / 2 + c.y, H2 * 1.5 + 200)) continue;
@@ -410,7 +570,8 @@ MODES.seesaw = {
       ctx.save(); ctx.translate(x + w / 2 + sh, y + c.y + (c.state === 'fall' ? H2 / 2 : 0)); if (c.a) ctx.rotate(c.a); if (c.state === 'fall') ctx.translate(0, -H2 / 2); ctx.beginPath(); ctx.rect(-w / 2 - e0, -156, w + e0 + e1, H2 + 162); ctx.clip(); blitSprite(s, c.s.x0 * T - x - w / 2, 0); ctx.restore();
     }
     if (!st.stackDown && Cam.see(3060, 430, 200)) blitSprite(sp('chim', 80, 104, 10, 8, art.chimney), 3030, 390);
-    for (const [x, y, id] of [[52, 12, 0], [59, 12, 1], [137.8, 19, 1], [133, 19, 0]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) { if (y === 19) { ctx.fillStyle = '#6b4a36'; ctx.fillRect(x * T - 2, y * T - 130, 4, 130); ctx.fillStyle = '#ffd873'; circle(x * T, y * T - 132, 5); ctx.fill(); } ctx.save(); ctx.translate(x * T, y * T - 126); HTDart.flag(ctx, G.clock, { x, col: id ? C.bo : C.pip }); ctx.restore(); } }
+    for (const [x, y, id] of [[52, 12, 0], [59, 12, 1], [275.6, 42, 1], [271.7, 42, 0]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) { if (y === 42) { ctx.fillStyle = '#6b4a36'; ctx.fillRect(x * T - 2, y * T - 130, 4, 130); ctx.fillStyle = '#ffd873'; circle(x * T, y * T - 132, 5); ctx.fill(); } ctx.save(); ctx.translate(x * T, y * T - 126); HTDart.flag(ctx, G.clock, { x, col: id ? C.bo : C.pip }); ctx.restore(); } }
+    if (Cam.see(276.6 * T, 42 * T, 160) && st.sl.state !== 'end') blitSprite(sp('parap', 74, 44, 6, 34, art.parapet), 275.9 * T, 42 * T);
     Props.draw('mid');
     // the skylight
     if (Cam.see(43.5 * T, 12 * T, 260)) { ctx.fillStyle = '#4a3a52'; if (!st.sky.off) { ctx.fillRect(39 * T, 12 * T, 270, 9); ctx.fillStyle = '#8b7a96'; ctx.fillRect(39 * T, 12 * T, 270, 2.4); if (st.glass) { ctx.strokeStyle = '#4a3a52'; ctx.lineWidth = 3; for (const [a, b] of [[0, -20], [30, -34], [240, -30], [270, -16]]) { ctx.beginPath(); ctx.moveTo(39 * T + a, 12 * T); ctx.lineTo(39 * T + a + 6, 12 * T + b); ctx.stroke(); } } else blitSprite(sp('glass', 274, 66, 2, 62, art.glass), 39 * T, 12 * T); } }
@@ -443,7 +604,7 @@ MODES.seesaw = {
       ctx.fillStyle = '#2a1a2c'; const ey = up || st.done ? -37 : -34; circle(3, ey, 1.5); ctx.fill(); circle(-2.6, ey, 1.5); ctx.fill(); if (!up && !st.done) { ctx.strokeStyle = '#2a1a2c'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0.4, -31.4, 2.6, 0.3, 2.8); ctx.stroke(); } if (up || st.done) { ctx.beginPath(); ctx.ellipse(0.6, -30.4, 2.4, st.done ? 2.6 : 1.8, 0, 0, 6.3); ctx.fill(); }
       ctx.strokeStyle = Brush.dark(col, 0.15); ctx.lineWidth = 4.4; ctx.lineCap = 'round'; ctx.beginPath(); for (const d of [-1, 1]) { ctx.moveTo(d * 8, -20); if (st.done) ctx.lineTo(d * 15, -38 + Math.sin(t * 9 + i + d) * 3); else ctx.lineTo(d * 11, -9); } ctx.stroke(); ctx.restore();
     }
-    for (let i = 0; i < 9; i++) { const u = i / 8, x = 139.6 * T + u * 15.6 * T, y = gy - 148 + Math.sin(u * 3.14) * 34; if (i) { ctx.strokeStyle = 'rgba(60,34,50,0.8)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 15.6 * T / 8, gy - 148 + Math.sin((i - 1) / 8 * 3.14) * 34); ctx.lineTo(x, y); ctx.stroke(); } ctx.fillStyle = ['#ff9d6a', '#ffd873', '#8fd0ff'][i % 3]; ctx.beginPath(); ctx.ellipse(x, y + 13, 8, 10, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,0.75)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 4, 6, 0, 0, 6.3); ctx.fill(); if (i & 1) Lumen.lamp(x, y + 13, 110, '#ffcf8a', 0.6); }
+    for (let i = 0; i < 9; i++) { const u = i / 8, x = 278.6 * T + u * 15.6 * T, y = gy - 148 + Math.sin(u * 3.14) * 34; if (i) { ctx.strokeStyle = 'rgba(60,34,50,0.8)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 15.6 * T / 8, gy - 148 + Math.sin((i - 1) / 8 * 3.14) * 34); ctx.lineTo(x, y); ctx.stroke(); } ctx.fillStyle = ['#ff9d6a', '#ffd873', '#8fd0ff'][i % 3]; ctx.beginPath(); ctx.ellipse(x, y + 13, 8, 10, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,0.75)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 4, 6, 0, 0, 6.3); ctx.fill(); if (i & 1) Lumen.lamp(x, y + 13, 110, '#ffcf8a', 0.6); }
   },
   drawTop() {
     const st = G.mst; if (Cam.see(SEESAW.hay.x + 100, SEESAW.gy, 400)) { blitSprite(artSprite('sawstraw1', 220, 66, 8, 26, SEESAWart.straw(1), 1.35), SEESAW.hay.x, SEESAW.hay.top + 3); blitSprite(artSprite('sawcart', 230, 90, 12, 8, SEESAWart.cart, 1.35), SEESAW.hay.x, SEESAW.hay.top); }
@@ -460,6 +621,10 @@ MODES.seesaw = {
     for (const w of st.wts) if (!w.lever.on) ps.forEach((p, k) => { if (p.alive && Math.abs(seesawFeet(p) - w.lever.y) < 40 && Math.abs(p.x - w.lever.x) < 260) HUD.point(w.lever.x, w.lever.y - 42, { id: k }); });
     if (st.gb.state === 'sway') { const s = ps.some((p, k) => st.b4.on[k] && seesawCx(p) > st.b4.x) && !ps.some((p, k) => st.b4.on[k] && seesawCx(p) < st.b4.x) ? 1 : -1; HUD.point(st.b4.x + s * (st.b4.half - 24), st.b4.fl - 40, { text: 'Both here!' }); }
     if (st.chase === 'run' && st.garg.state === 'sit') ps.forEach((p, k) => { if (p.alive && p.x > 91 * T && p.x < 100 * T && !st.b5.on[k]) HUD.point(st.b5.x - st.b5.half + 16, 16 * T - 10, { id: k }); });
-    ps.forEach((p, k) => { if (st.leap[k] && !p.grounded && p.y < 84 * T && p.y > 40 * T) HUD.point(SEESAW.hay.x + 100, SEESAW.hay.top - 6, { id: k }); });
+    // the sled: the end where both should be, until they are there
+    const sl = st.sl, sb = st.p3; if (sl.state === 'go') {
+      const i = sl.way.findIndex(w => !w.done), w = sl.way[i]; if (w && w.x - sb.x < 760) { const s = w.k === 'pot' ? -1 : 1, there = sb.t * s > 0.35 && ps.every((p, k) => !sb.on[k] || (seesawCx(p) - sb.x) * s > 0); if (!there) { const x = sb.x + s * (sb.half - 22); HUD.point(x, seesawSurf(sb, x) - 44, { text: i < 2 ? (s < 0 ? 'Both back here!' : 'Both to the front!') : '' }); } }
+    } else if (sl.state === 'wait' && st.chase) ps.forEach((p, k) => { if (p.alive && p.x > 113 * T && p.x < 3800 && !sb.on[k] && sb.on[1 - k]) HUD.point(sb.x - 30, sb.y - 10, { id: k }); });
+    ps.forEach((p, k) => { if (st.leap[k] && !p.grounded && p.y < 84 * T && p.y > 48 * T) HUD.point(SEESAW.hay.x + 100, SEESAW.hay.top - 6, { id: k }); });
   },
 };
