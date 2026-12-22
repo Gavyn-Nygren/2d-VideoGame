@@ -411,7 +411,7 @@
     name: 'Runaway Rickshaw', recordName: 'Runaway Rickshaw 2', world: 28, kind: 'team', mode: 'rickshaw', ownStep: true, ownHUD: true, noFalls: true, act: { labels: ['bell', 'whirl'] },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> steer <kbd>W</kbd> hop <kbd>S</kbd> brake <kbd>F</kbd> ring the bell',
-      bo: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> cut to that side <kbd>↓</kbd> duck <kbd>/</kbd> whirlwind, when it is full',
+      bo: '<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> cut to that side <kbd>↓</kbd> duck <kbd>/</kbd> whirlwind when full',
       pad: 'stick steers and cuts, <span data-glyph="a"></span> hops or cuts up,',
     },
     tip: 'Pip steers, hops and rings the bell. Bo stands on the roof and cuts the stars back as the ring closes. Steer close to the golden lanterns so Bo can cut them down!',
