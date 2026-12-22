@@ -60,6 +60,17 @@ kbd {
 .in-menu .menu-fab { display: none; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
+/* the loading picture: Pip and Bo hop until the first frame of the game is there */
+.boot { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: radial-gradient(circle at 50% 42%, #2a2e36, #0f1115 72%); pointer-events: none; transition: opacity 0.45s; }
+.boot.gone { opacity: 0; }
+.boot-name { font: 400 64px/1 var(--font-display); color: var(--paper); letter-spacing: 0.01em; }
+.boot-name span:first-child { color: var(--pip); } .boot-name span:last-child { color: var(--bo); }
+.boot-duo { display: flex; gap: 26px; height: 100px; align-items: flex-end; }
+.boot-duo svg { overflow: visible; transform-origin: 50% 100%; animation: bootHop 0.72s cubic-bezier(0.3, 0, 0.7, 1) infinite; } .boot-duo svg + svg { animation-delay: -0.36s; }
+@keyframes bootHop { 0%, 100% { transform: scale(1.09, 0.9); } 18% { transform: translateY(-6px) scale(0.95, 1.06); } 50% { transform: translateY(-26px); } 82% { transform: translateY(-6px) scale(0.95, 1.06); } }
+.boot-bar { width: min(300px, 60vw); height: 10px; border-radius: 6px; background: var(--cabinet-2); box-shadow: inset 0 0 0 1.5px var(--line); overflow: hidden; }
+.boot-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; background: linear-gradient(90deg, var(--pip), var(--gold)); transition: width 0.25s; }
+@media (prefers-reduced-motion: reduce) { .boot-duo svg { animation: none; } }
 .stage-wrap { flex: 1; min-height: 0; position: relative; }
 .stage {
   position: absolute; left: 0; top: 0; overflow: hidden; background: var(--cabinet-2);

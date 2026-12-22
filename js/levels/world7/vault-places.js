@@ -110,6 +110,7 @@ const VLTP = {
   flame(x, y, s, t) { const f = 0.86 + 0.14 * Math.sin(t * 11 + x) + 0.07 * Math.sin(t * 23 + x * 2), c = ctx, w = Math.sin(t * 5 + x) * s * 0.12; for (const [k, a, b] of [['rgba(255,140,50,0.75)', 0.42, 1.5], ['#ffc94f', 0.3, 1.1], ['#fff7d0', 0.15, 0.6]]) { c.fillStyle = k; c.beginPath(); c.moveTo(x - a * s, y - s * 0.2); c.quadraticCurveTo(x - a * s, y - b * s * 0.6 * f, x + w, y - b * s * f); c.quadraticCurveTo(x + a * s, y - b * s * 0.6 * f, x + a * s, y - s * 0.2); c.quadraticCurveTo(x, y + s * 0.18, x - a * s, y - s * 0.2); c.fill(); } },
   rooms: {},
 };
+KEPT.push(VLTP.kept);
 
 /* the shaft and the long hall of the Lion Gate: green silk, gold frames, the moon straight down through the skylight */
 VLTP.rooms.hall = { r: [2, 8, 60, 32], walls: [

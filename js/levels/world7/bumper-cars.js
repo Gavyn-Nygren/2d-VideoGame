@@ -603,6 +603,7 @@ MODES.bumper = {
     const mix = ['ice', 'fair', 'garden']; for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
     st.order = ['yard', ...mix, 'dragon']; st.falling = []; st.vis = bumperVisNew(); st.floorVer = 0; st.falling = [];
   },
+  roundLines() { const st = G.mst, w = BUMPER_TWISTS[st.twist], c = st.cars && st.cars.find(q => q.goldCar); return w ? [w.name, w.hint, c ? NAMES[c.id] + ' gets a gold flag and a super boost' : '', c ? c.id : -1] : null; },
   resetRound(n, info) {
     const st = G.mst, m = G.match; G.slow = 1;
     st.twist = info.suddenDeath ? 'sudden' : (this.testTwist || st.order[Math.min(n, st.order.length) - 1]);

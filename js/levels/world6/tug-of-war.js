@@ -176,6 +176,7 @@ const TUGart = {
   lump(c) { c.fillStyle = '#4a2a4c'; c.beginPath(); c.moveTo(-14, -12); c.lineTo(13, -14); c.lineTo(15, 6); c.lineTo(4, 20); c.lineTo(-11, 12); c.fill(); c.fillStyle = '#b86c78'; c.beginPath(); c.moveTo(-12, -9); c.lineTo(11, -11); c.lineTo(13, 5); c.lineTo(3, 17); c.lineTo(-9, 10); c.fill(); c.fillStyle = '#9a5570'; c.beginPath(); c.moveTo(-12, -9); c.lineTo(-2, -3); c.lineTo(3, 17); c.lineTo(-9, 10); c.fill(); c.fillStyle = '#b8b85a'; c.fillRect(-13, -14, 27, 5); },
   pillar(c) { const R = Brush.rng(8); let y = 0, w = 50; while (y < 220) { const h = R(16, 26); c.fillStyle = '#4a2a4c'; rrOn(c, -w - 1.5, y - 1, w * 2 + 3, h + 2, 5); c.fill(); const g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, '#7a4468'); g.addColorStop(0.6, '#c47a7c'); g.addColorStop(1, '#e09a84'); c.fillStyle = g; rrOn(c, -w, y, w * 2, h - 1, 5); c.fill(); c.fillStyle = 'rgba(255,214,170,0.45)'; c.fillRect(-w + 4, y + 1, w * 2 - 8, 2); y += h; w = 30 + R(-5, 5); } Brush.grass(c, -54, 54, () => 2, 7, ['#5a6a3c', '#7f8a44', '#b8b85a'], 3); },
 };
+KEPT.push(TUGart.cache);
 
 MODES.tug = {
   rand: Math.random,
@@ -702,7 +703,8 @@ MODES.tug = {
   },
 
   // ---------------------------------------------------------------- HUD ----
-  hud() { const st = G.mst, m = G.match, c = TUG_CARDS[st.twist]; if (st.beat && m && m.phase === 'live') this.track(st, true); if (c) YARD.card(c[0], c[1]); },
+  hud() { const st = G.mst, m = G.match; if (st.beat && m && m.phase === 'live') this.track(st, true); },
+  roundLines() { return TUG_CARDS[G.mst.twist] || null; },
   // the beat: your notes slide in from your side and meet the drum on the BOOM
   track(st, live) {
     const K = st.K, b = st.beat, t = st.t, s = hudBig() ? 1.35 : 1, cx = W / 2, y = 108 * s, LT = 1.75, half = 176 * s, v = half / LT, dr = 17 * s, pulse = live && b.hitT < 0.16 ? 1 - b.hitT / 0.16 : 0;

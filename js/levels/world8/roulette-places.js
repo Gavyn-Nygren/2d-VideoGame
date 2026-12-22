@@ -243,11 +243,11 @@ const ROULA = {
   hud(st) {
     const big = hudBig() ? 1.4 : 1, m = G.match, n = st.P.chips;
     for (const s of st.pl) { const L = s.id === 0, w = 54 * big, total = w + n * 27 * big + 8 * big, x = L ? 16 : W - 16 - total, y = H - 52 * big; ctx.fillStyle = 'rgba(20,22,28,0.74)'; rr(x, y, total, 38 * big, 15 * big); ctx.fill(); ctx.strokeStyle = Brush.a(PCOL[s.id], 0.8); ctx.lineWidth = 2; ctx.stroke(); text(NAMES[s.id], x + 27 * big, y + 19.5 * big, 15 * big, PCOL[s.id], 'center'); for (let i = 0; i < n; i++) { const have = i < s.chips, drop = i === s.chips && s.lost < 0.9 ? s.lost / 0.9 : 1, cx = x + w + (i * 27 + 13) * big, cy = y + 19 * big; if (have || drop >= 1) { ctx.save(); ctx.translate(cx, cy); ctx.scale(big, big); if (have) blitSprite(artSprite('roulchip' + s.id, 28, 28, 14, 14, c => LUCKY.chip(c, 11, s.id ? '#3f74d8' : '#e8602f', '#fbeed0', { suit: 'star' }), 2), 0, 0); else { ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); circle(0, 0, 10); ctx.stroke(); ctx.setLineDash([]); } ctx.restore(); } else { ctx.save(); ctx.globalAlpha = 1 - drop; ctx.translate(cx, cy - drop * 34); ctx.rotate(drop * 5); ctx.scale(big, big); blitSprite(artSprite('roulchip' + s.id, 28, 28, 14, 14, c => LUCKY.chip(c, 11, s.id ? '#3f74d8' : '#e8602f', '#fbeed0', { suit: 'star' }), 2), 0, 0); ctx.restore(); } } }
-    YARD.card(ROUL_WHEELS[st.twist].name, ROUL_WHEELS[st.twist].hint);
     if (st.call && m.phase === 'live' && st.call.t < 1.5) { const w = ROUL_WEDGES[st.call.w], a = Math.min(1, st.call.t * 8, (1.5 - st.call.t) * 4), k = 1 + 0.5 * Math.max(0, 1 - st.call.t * 6); ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, 98 * big); ctx.scale(k * big, k * big); text(w.name + '!', 2, 3, 46, 'rgba(20,10,28,0.85)', 'center'); LUCKY.sign(ctx, w.name + '!', 44, Brush.lite(w.col, 0.35), { rim: '#3a1420' }); ctx.restore(); }
     if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const [x, y] = roulPt(s.X, s.Y), at = { at: [x, y - 58] }, b = st.balls.find(q => q.st === 'floor'); if (st.stat.leaps[s.id] < 2 && s.st === 'run' && b && Math.hypot(b.X - s.X, b.Y - s.Y) < 210) HUD.prompt(s.id, 'act', 'leap over it', at); else if (st.stat.leaps[s.id] < 3 && s.st === 'run' && st.phase === 'hole') HUD.prompt(s.id, 'act', 'bump', at); }
   },
 };
+KEPT.push(ROULA.kept);
 
 /* ---------- effects and sounds ---------- */
 function roulFx(kind, o) {

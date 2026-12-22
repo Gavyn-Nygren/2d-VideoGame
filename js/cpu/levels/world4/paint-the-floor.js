@@ -20,6 +20,9 @@
        (stepping in takes you to the twin), so its times to every spot, and so its plans, use them (mst.navOpts). Runs
        stop short of a pad or portal, and it never plans a splat standing on one. A paint roller: it goes for it when it
        can get there about as fast as you (like the bucket); while it pushes one, runs over your shiny paint count too.
+     - A big tube of paint: it steps on one close by when the strip it would paint isn't mostly its colour. The church
+       bell: it climbs up and jumps into it when the ring would paint a lot. The elephant's trunk: normal and hard walk
+       out from under it while it breathes in.
      Skill: easy decides slowly, picks a so-so plan, runs off anywhere now and then, stops now and then, rarely splats on
      purpose, often just lands from a jump, sometimes dives too early and hardly uses its Super Paint (so a young kid
      who splats can win); hard decides quickly, picks the best plan, splats a lot, plays the bell
@@ -45,19 +48,19 @@
     bucketT: s > 0.9 ? 1.5 : 0.8,        // goes for the bucket when it is at most this much farther than you
   });
   const PK = () => G.mst.K || MODES.paint.K;
-  const surf = ch => ch === '#' || ch === '=';
+  const surf = ch => ch === '%' || ch === '=';
   // the nav options for this floor (pads and portals); always the same object, so cpuNav's map stays cached
   const NO = () => (G.mst && G.mst.navOpts) || {};
   // a pad or a portal stands in this cell (walking into it throws you or warps you)
-  const busy = (tx, ty) => { const o = NO(), c = ty * COLS + tx; return !!((o.pads && o.pads.has(c)) || (o.portals && o.portals.has(c))); };
+  const busy = (tx, ty) => { const o = NO(), c = ty * navW() + tx; return !!((o.pads && o.pads.has(c)) || (o.portals && o.portals.has(c))); };
 
   // cells of row ty with [x0, x0 + 10) overlapping [xa, xb) that a splash (or walking) would turn its colour
   function gainSpan(mst, k, ty, xa, xb, splat, steal = 1) {
-    if (ty < 0 || ty >= ROWS) return 0;
-    const c0 = Math.max(0, Math.floor(xa / 10)), c1 = Math.min(COLS * 3 - 1, Math.floor((xb - 0.001) / 10));
+    if (ty < 0 || ty >= mst.rows) return 0;
+    const c0 = Math.max(0, Math.floor(xa / 10)), c1 = Math.min(mst.W3 - 1, Math.floor((xb - 0.001) / 10));
     let n = 0;
     for (let c = c0; c <= c1; c++) {
-      const ci = mst.idx[ty * COLS * 3 + c];
+      const ci = mst.idx[ty * mst.W3 + c];
       if (ci < 0) continue;
       const own = mst.own[ci];
       if (own === k) { if (splat === true && mst.cb[k] && !mst.thick[ci]) n += 0.3; continue; } // Super Paint makes its own shiny
@@ -75,11 +78,16 @@
   // the row of the first floor or plank top at or below feet height y under the player's feet
   function groundBelow(p, feetY) {
     const xa = Math.floor((p.x + 3) / T), xb = Math.floor((p.x + p.w - 3) / T);
-    for (let ty = Math.max(0, Math.ceil(feetY / T - 0.001)); ty < ROWS; ty++) {
+    for (let ty = Math.max(0, Math.ceil(feetY / T - 0.001)); ty < G.level.rows; ty++) {
       if (surf(tile(xa, ty)) || surf(tile(xb, ty))) return ty;
     }
     return -1;
   }
+  const far = (p, q) => Math.hypot(cpuCx(p) - q.x, cpuFeet(p) - q.y);
+  // the top of the ledge or roof under the bell (it is hit by jumping from there)
+  function bellFloor(mst, q) { const tx = Math.floor((q.x - 1) / T); for (let ty = Math.floor(q.y / T); ty < mst.rows; ty++) if (surf(tile(tx, ty))) return ty * T; return q.y; }
+  // what the bell's ring would turn its colour
+  function ringGain(mst, k, q, R) { let n = 0; for (let i = 0; i < mst.n; i++) if (mst.own[i] !== k) { const c = mst.cells[i]; if (Math.hypot(c.x0 + 5 - q.x, c.top - q.y) < R) n += mst.own[i] < 0 ? 1 : 1.6; } return n; }
   // splash half-width for a fall of h px
   // (cb: it counts on its Super Paint; easy doesn't think of it)
   function splashHalf(mst, k, h, cb) {
@@ -123,7 +131,7 @@
       for (const dir of [-1, 1]) {
         let gain = 0, best = null;
         for (let n = 0, tx = c.tx; n < 14; n++, tx += dir) {
-          if (n > 0 && (!g.at.get(c.ty * COLS + tx) || busy(tx, c.ty))) break;
+          if (n > 0 && (!g.at.get(c.ty * navW() + tx) || busy(tx, c.ty))) break;
           if (c.ty === oty && tx >= otx0 && tx <= otx1) break;
           gain += gainSpan(mst, k, row, tx * T, tx * T + T, roll ? 'roll' : false, sk.steal);
           const rate = score(gain, d[c.i] + (n + 1) * walkT + 0.35);
@@ -166,15 +174,16 @@
     const dir = mv.right ? 1 : mv.left ? -1 : 0;
     if (dir && navPartnerAhead(p, dir)) {
       mv.jump = hopOver(st, p, dir, info);
-      if (!mv.jump && info.partnerCpu && p.id === 1) mv.left = mv.right = false;
+      if (!mv.jump && info.partnerCpu && p.id === yields()) mv.left = mv.right = false;
     }
     return mv;
   }
+  const yields = () => Math.floor(G.time / 1.5) & 1; // which of two computers gives way now (they take turns)
   // the other player stands right in the way: hop over them. Walking into each other head-on, two computers would hop
-  // at the same moment forever, so then Bo waits a moment instead; against a person it hops at a random moment.
+  // at the same moment forever, so then one of them waits a moment instead; against a person it hops at a random moment.
   function hopOver(st, p, dir, info) {
     const o = other(p), headOn = o.vx * dir < -30;
-    if (headOn && info.partnerCpu && p.id === 1) return false;
+    if (headOn && info.partnerCpu && p.id === yields()) return false;
     if (headOn && !cpuChance(4, DT)) return false;
     if (CPU.last[p.id].jump) return false;
     st.jumpHold = 0.35; // a full jump (held in the air)
@@ -199,7 +208,7 @@
         st.run = null; st.thinkT = 0; st.dawT = 0; st.jumpHold = 0; st.bucketFor = null; st.bucketGo = false;
         st.fin = null; st.finRoll = undefined; st.forceDive = false;
         st.round = M.round; st.own = mst.own;
-        if (M.phase !== 'live') return out;
+        if (M.phase !== 'live') { navGraph(p, NO()); return out; } // (the new place's map is made before GO)
       }
       if (!p.alive || p.stun > 0) return out;
       const cx = cpuCx(p), feet = cpuFeet(p), canSplat = mst.cool[k] <= 0 && mst.dive[k] === 0, cbOn = mst.cb[k], cbK = sk.super && cbOn;
@@ -256,7 +265,7 @@
       }
 
       /* ---- a paint roller ---- */
-      const rl = mst.roll;
+      const rl = mst.rolls.includes(st.rollFor) ? st.rollFor : mst.rolls.slice().sort((a, b) => far(p, a) - far(p, b))[0];
       if (rl && !st.fin) {
         if (st.rollFor !== rl) {
           st.rollFor = rl;
@@ -267,6 +276,35 @@
           const mv = go(st, p, rl.x, rl.y, 5, info);
           return { left: mv.left, right: mv.right, jump: mv.jump, down: mv.down };
         }
+      }
+
+      /* ---- the elephant breathes in: normal and hard walk out from under the trunk ---- */
+      const w = mst.wash;
+      if (w && w.phase !== 'wait' && sk.bell && !st.fin && MODES.paint.openSky(p)) {
+        const m = K.wash.half + 16, a0 = w.xa - m, a1 = w.xa + K.wash.span + m, W0 = mst.cols * T;
+        if (cx > a0 && cx < a1 && (w.phase === 'warn' || (cx - w.x) * w.dir > -80)) {
+          const l = a0 < 60 ? false : a1 > W0 - 60 ? true : cx < (a0 + a1) / 2; return { left: l, right: !l };
+        }
+      }
+
+      /* ---- a tube of paint or the bell: worth a detour when what it would paint is mostly not its colour yet ---- */
+      st.toyT = (st.toyT || 0) - dt;
+      if (st.toy && (st.toy.cool > 0 || (st.toyLeft -= dt) <= 0)) st.toy = null;
+      if (!st.toy && !st.fin && st.toyT <= 0) {
+        st.toyT = 0.8;
+        for (const q of mst.tubes.concat(mst.bell || [])) {
+          if (q.cool > 0 || Math.random() > sk.roller) continue;
+          const tube = q !== mst.bell, y = tube ? q.y : bellFloor(mst, q);
+          const near = cpuNavReach(p, q.x, y, NO()); if (near > (tube ? 2.2 : 4)) continue;
+          const gain = tube ? gainSpan(mst, k, q.ty + 1, Math.min(q.x, q.x + q.dir * K.tubeLen), Math.max(q.x, q.x + q.dir * K.tubeLen), 'roll', sk.steal) : ringGain(mst, k, q, K.bellR);
+          if (gain / (near + 0.6) > 14) { st.toy = q; st.toyY = y; st.toyLeft = near + 2; break; }
+        }
+      }
+      if (st.toy && !st.fin) {
+        const q = st.toy, mv = go(st, p, q.x, st.toyY, 5, info);
+        // under the bell: jump into it
+        if (q === mst.bell && Math.abs(cx - q.x) < 16 && Math.abs(feet - st.toyY) < 2) { st.jumpHold = 0.35; return { jump: !CPU.last[k].jump }; }
+        return { left: mv.left, right: mv.right, jump: mv.jump, down: mv.down };
       }
 
       /* ---- the last splat (hard; normal in some rounds) ----
@@ -310,7 +348,7 @@
           const cs = navGraph(p, NO()).cells, c = cs[Math.floor(Math.random() * cs.length)];
           if (c) nr = { kind: 'wander', x0: navCellX(c.tx), feet: navFeet(c.ty), ty: c.ty, rate: 0, phase: 'go' };
         }
-        if (!nr) nr = choosePlan(st, p, o, mst, sk, M.timeLeft);
+        if (!nr) nr = choosePlan(st, p, o, mst, sk, M.timeLeft) || choosePlan(st, p, o, mst, sk, Infinity); // (nothing lands before the bell: keep running)
         // keep the run under way unless what is left of it is poor next to the new one
         let left = 0;
         if (r0 && r0.kind === 'run' && r0.phase === 'run' && !stuck && !done) {
@@ -344,7 +382,7 @@
         if (Math.abs(feet - run.feet) > 2) { st.run = null; return out; } // knocked off the row
         out.left = run.dir < 0; out.right = run.dir > 0;
         // the other player right in the way: hop over
-        if (navPartnerAhead(p, run.dir)) { out.jump = hopOver(st, p, run.dir, info); if (!out.jump && info.partnerCpu && k === 1) out.left = out.right = false; }
+        if (navPartnerAhead(p, run.dir)) { out.jump = hopOver(st, p, run.dir, info); if (!out.jump && info.partnerCpu && k === yields()) out.left = out.right = false; }
       }
       /* ---- splats from the ground ---- */
       if (canSplat && !out.jump && !st.fin) {

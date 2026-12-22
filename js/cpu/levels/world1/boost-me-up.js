@@ -56,7 +56,7 @@
     }
     // on top
     if (!o.alive) return out;
-    if (N(p) > 62.6 && !onHead(p, o)) return go(st, p, 66, gy, 10);
+    if (N(p) > 61.9 && !onHead(p, o)) return p.grounded ? go(st, p, 66, gy, 10) : { right: true, jump: p.vy < 0 };
     const b = onLow(p);
     if (b) { if (cpuCx(o) > b[1] + 8 && cpuCx(o) < b[1] + 30 && Math.abs(o.vx) < 60) cpuSteer(out, p, cpuCx(o), 3); else cpuSteer(out, p, Math.min(b[1] - 14, Math.max(cpuCx(o), b[0] + 14)), 4); return out; }
     if (onHead(p, o)) { if (N(o) > 63.2) { out.right = true; out.jump = !CPU.last[p.id].jump; return out; } const q = low.find(b => b[0] - (p.x + p.w) > -4 && b[0] - (p.x + p.w) < 26); if (q && o.vx > 20) { st.hop = q; out.jump = true; out.right = true; } else st.hop = null; return out; }
