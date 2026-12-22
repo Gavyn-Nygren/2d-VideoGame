@@ -103,7 +103,7 @@ const SNOW_PLOUGH = { len: 150, tall: 74, vy: 700, vx: 300, stun: 0.5 };
   const put = (y, x, ch) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); }; put(18, SNOW_X + 2, '1'); put(18, SNOW_X + 27, '2');
   Object.assign(LEVELS.find(l => l.name === 'Snowball Fight'), {
     mode: 'snow', match: { bestOf: 5, roundTime: 60 }, outfit: 'snowfight', big: true, noTiles: true, ownArt: ['='], recordName: 'Snowball Fight 2', scenes: ['snow1', 'snow2', 'snow3', 'snow4', 'snow5'],
-    cam: { zoom: 1.36, min: 0.8, look: 20, pad: [170, 118], leash: false, y: 0.6 }, map: rows, signs: [],
+    cam: { zoom: 1.5, min: 0.8, look: 20, pad: [112, 96], leash: false, y: 0.62 }, map: rows, signs: [],
     tip: 'Hit them 4 times to make a snowman! Hold throw to aim, catch their snowballs, and hide behind your fort.',
     howTo: [
       'Tap throw for a quick throw. Hold throw to aim: ▲ ▼ tilt the dotted line, let go to throw. Aim high to lob over a fort.',
