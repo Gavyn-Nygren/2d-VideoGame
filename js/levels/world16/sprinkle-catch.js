@@ -1102,18 +1102,12 @@ function sprinkleHud() {
       ctx.globalAlpha = 1;
     }
   }
-  // the twist's name, top left under the level pill (not in the plain round)
-  if (st.twist !== 'plain') {
-    ctx.font = '700 ' + fsB + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(tw.name).width + (big ? 36 : 28), y0 = 46;
-    pill(14, y0, w, hB); text(tw.name, 14 + (big ? 18 : 14), y0 + hB / 2 + 0.5, fsB, C.gold, 'left', 'body');
-  }
   if (m.phase === 'live' || m.phase === 'end') {
     // top right: the catch-up golden candy, announced
     if (st.cuSay) {
       const lab = 'Golden candy for ' + NAMES[st.cuSay.k] + '!';
       ctx.font = '700 ' + fsB + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(lab).width + (big ? 36 : 28), x1 = W - 14, yy = box && x1 - w < box.x1 + 8 ? box.y1 + (big ? 44 : 36) : 12;
+      const w = ctx.measureText(lab).width + (big ? 36 : 28), x1 = W - 14, yy = Math.max(46, box && x1 - w < box.x1 + 8 ? box.y1 + (big ? 44 : 36) : 0); // (below the Menu button)
       ctx.globalAlpha = clamp((3.5 - st.cuSay.t) / 0.4, 0, 1);
       pill(x1 - w, yy, w, hB); ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x1 - w, yy, w, hB, hB / 2); ctx.stroke();
       text(lab, x1 - (big ? 18 : 14), yy + hB / 2 + 0.5, fsB, C.gold, 'right', 'body');
