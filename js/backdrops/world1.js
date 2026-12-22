@@ -38,7 +38,10 @@ Backdrop.scene('orchard', {
     ctx.globalAlpha = 1;
   },
   live(t, k, at) {
-    if (k === 3) { const u = skyClimb(1750, 2350); if (u > 0) for (let j = 0; j < 4; j++) { const x0 = -(Cam.x * (0.08 + j * 0.05) + t * (3 + j * 2)) % 150, y = H - 128 + j * 40 + (1 - u) * 190; ctx.fillStyle = ['#e59ba0', '#f5b7a2', '#ffd0ae', '#ffe6c6'][j]; ctx.beginPath(); ctx.moveTo(-20, H + 10); for (let i = 0; i < 10; i++) { const x = x0 + i * 150 - 80, r = 52 + ((i + j * 3 + 90 - Math.floor((Cam.x * (0.08 + j * 0.05) + t * (3 + j * 2)) / 150)) % 4) * 9; ctx.lineTo(x - r, y + 30); ctx.arc(x, y + 24, r, Math.PI, 0); } ctx.lineTo(W + 20, H + 10); ctx.closePath(); ctx.fill(); } }
+    if (k === 3) { const u = skyClimb(1750, 2350); if (u > 0) for (let j = 0; j < 4; j++) {
+      const P = [['#f7bdae', '#e59ba0', '#b8748c'], ['#ffd2b4', '#f5b7a2', '#cc8a94'], ['#ffe8c8', '#ffd0ae', '#e0a094'], ['#fffaea', '#ffe6c6', '#f0b89e']][j], go = Cam.x * (0.08 + j * 0.05) + t * (3 + j * 2), n0 = Math.floor(go / 170), y = H - 84 + j * 40 + (1 - u) * 190;
+      ctx.fillStyle = P[1]; ctx.fillRect(0, y + 2, W, H - y); for (let i = -1; i < 8; i++) { const v = ((n0 + i) * 7 + j * 3 + 700) % 5; blitSprite(artSprite('orchSea' + j + v, 470, 230, 235, 190, c => Brush.cloud(c, 0, 0, 300 + v * 26, { lite: P[0], mid: P[1], dark: P[2] }, v * 5 + j * 11 + 2)), i * 170 - (go - n0 * 170) + (v % 3) * 16, y + 10 + (v % 2) * 12); }
+    } }
     if (k === 1) BackLife.birds(t, 8, 130, 12, 'rgba(70,44,70,0.5)');
     if (k === 2) { const w = W * 1.8, f = Brush.ridge(37, w, 420, 22, 3); let q = at(w * 0.64, f(w * 0.64) + 4 - 104 * 0.62); if (q.on) Brush.sails(ctx, q.x, q.y, 48 * q.s, '#ffeccb', t * 0.5); q = at(w * 0.73 + 13, f(w * 0.73) - 40); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s, '255,236,214'); for (let i = 0; i < 4; i++) { const x = w * (0.41 + i * 0.026); q = at(x, f(x) + 30 + (i % 3) * 7); if (q.on) BackLife.sheep(t, q.x, q.y, 0.85 * q.s, i); } }
   },
