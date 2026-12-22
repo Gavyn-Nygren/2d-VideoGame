@@ -55,6 +55,7 @@ function roomDef(def, k) {
 // opts.rematch: a best-of-N rematch skips the level intro card and goes straight to "Round 1"
 // opts.ready: the level waits on its ready card until every person has readied up (startLevel, js/controls.js)
 function loadLevel(i, mode = 'play', opts = {}) {
+  forgetPictures(i);
   G.levelIndex = i;
   G.room = 0;
   Jobs.now = null;

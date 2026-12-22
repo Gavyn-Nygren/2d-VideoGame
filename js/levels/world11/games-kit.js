@@ -191,3 +191,4 @@ const GAMES = {
     c.restore();
   },
 };
+KEPT.push(GAMES._pics);

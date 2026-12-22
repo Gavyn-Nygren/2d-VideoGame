@@ -305,6 +305,7 @@ const RSHIP_LOOKS = {
 RSHIP_LOOKS.cove = RSHIP_LOOKS.sky;
 const _rsE = (x, y, a, b, col, r = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), r, 0, 6.2832); ctx.fill(); };
 const _rshipT = new Map();
+KEPT.push(_rshipT);
 // a strip of painted sea, 1024 x 300, its top edge a lip of foam; far = washed out by the air in between
 function rshipTex(k, far) {
   const id = k + far; let q = _rshipT.get(id); if (q) return q; const L = RSHIP_LOOKS[k], [a, b, d, e] = L.water; q = document.createElement('canvas'); q.width = 1024; q.height = 300; const c = q.getContext('2d'), R = Brush.rng(k.length * 7 + 5), p = (x, half, fn) => Brush.wrap(1024, x, half, fn);

@@ -10,7 +10,7 @@
    The era runs its own collision (tthFinBody): every platform is a one-way top (jump up through it, land on it), the
    decks are solid slabs with one HATCH (a one-way trapdoor) and a lift shaft. Pip and Bo pass through each other (no
    stacking, so nobody can be boosted past a gear). Nobody can fall below the deck they started the climb from.
-   THE TWO JOBS (they swap at every ledge, so each player does both three times; room field `first` = first HOLDER):
+   THE TWO JOBS (one each for the whole climb; room field `first` = the HOLDER):
    - HOLDER ("brake"): stands at the brake lever of the deck (in the holder's colour) and HOLDS the action. While the
      brake is held the huge hand stops, every gear slows to a ridable speed (green lamps) and the folding teeth lock
      OUT. A GRIP meter over the lever drains while holding (TTHFIN.grip.hold s from full) and refills while resting
@@ -19,7 +19,7 @@
      lever.reach px of the lever.
    - CLIMBER ("press"): climbs the clockwork to the hatch of the next deck and presses the action at the button up
      there (in the climber's colour). That stops the clock and lowers the LIFT for the holder (it shuttles until both
-     are up). Both on the new deck = the ledge is reached: a checkpoint, a breather, "Swap jobs!".
+     are up). Both on the new deck = the ledge is reached: a checkpoint and a breather.
    THE CLOCKWORK. Every climb has the same bones (TTHFIN_SECS): a STEP (the new thing of that climb), gear A, the SAFE
    SHELF (a checkpoint), gear B, the hatch.
      gears        a turning cog with little hanging platforms (pegs) on its rim: riding one carries you round and UP.
@@ -582,7 +582,7 @@ function tthFinBubbles(st, dt) {
   for (const P of ph.P) { if (P.frozenT > 0) P.frozenT = Math.max(0, P.frozenT - dt); if (P.flingCD > 0) P.flingCD -= dt; }
 }
 
-/* ---------- a ledge is reached: checkpoint, swap, the next climb (or the top) ---------- */
+/* ---------- a ledge is reached: checkpoint, the next climb (or the top) ---------- */
 function tthFinLedge(st) {
   const ph = st.ph, ps = G.players, K = TTHFIN, L = ph.sec.lift;
   if (ph.stage !== 'lift' || L.state !== 'top' || !ps.every(p => p.grounded && Math.abs(tthFinFeet(p) - L.yTop) < 1)) return;
@@ -597,18 +597,17 @@ function tthFinLedge(st) {
   ph.hand.from = ph.hand.k; ph.hand.spin = K.rewind.t;
   st.hints = [null, null];
   if (ph.k >= TTHFIN_N) { tthFinTopStart(st); return; }
-  ph.sec = ph.c.secs[ph.k]; ph.holder = 1 - ph.holder; ph.stage = 'climb';
+  ph.sec = ph.c.secs[ph.k]; ph.stage = 'climb';
   ph.bubT = K.bub.first; ph.bubI = 0; ph.factT = 5; ph.kickT = ph.sec.S.kick ? ph.sec.S.kick.first : 0;
   tthPop(st, W / 2, L.yTop - 150, 'Ledge ' + ph.k + '!', C.gold, 30);
-  tthSwap(st); tthCelebrate(st, 1.8);
+  tthNext(st); tthCelebrate(st, 1.8);
   tthNews(st, 'Ledge ' + ph.k + ' of ' + TTHFIN_N + '! Next climb: ' + ph.sec.S.name + '.', false, 3.2);
   tthSay(st, TTHFIN_TAUNTS[ph.k], 2.2);
-  ph.jobTipT = 2;
 }
 function tthFinJobTips(st) {
-  const ph = st.ph, hd = ph.holder, cl = 1 - hd, first = ph.k === 0;
-  tthFinTip(st, hd, 'job', (first ? 'Your job: hold ' : 'Your turn: hold ') + tthFinAct(hd) + ' at the lever to brake!', 0, { life: 4.5, cpu: 'I brake the clock!' });
-  tthFinTip(st, cl, 'job', first ? 'Your job: climb to the button up there!' : 'Your turn: climb to the button!', 0, { life: 4.5, cpu: 'I climb!' });
+  const ph = st.ph, hd = ph.holder, cl = 1 - hd;
+  tthFinTip(st, hd, 'job', 'Your job: hold ' + tthFinAct(hd) + ' at the lever to brake!', 0, { life: 4.5, cpu: 'I brake the clock!' });
+  tthFinTip(st, cl, 'job', 'Your job: climb to the button up there!', 0, { life: 4.5, cpu: 'I climb!' });
 }
 
 /* ---------- the top deck: smash the machine together ---------- */
@@ -619,7 +618,7 @@ function tthFinTopStart(st) {
     trickT: 1, trickN: 0, cogN: 0, cogs: [], rise: 0, tricksHit: 0, sleepy: false, flash: 0, push: 0, standT: [0, 0] };
   ph.home = { items: TTH_LOOT.map((kind, i) => ({ kind, i, s: 0, t: 0, go: 0, ft: 0, x: 480, y: 0, fx: 0, fy: 0 })), open: TTH_LOOT.map(() => 0), lit: TTH_LOOT.map(() => 0), flare: 0 };
   tthPop(st, W / 2, tthFinLY(TTHFIN_N) - 190, 'The top!', C.gold, 32);
-  tthCelebrate(st, 1.6); tthShowBadges(st); tthActLabels(st); Sfx.play('tthSwap');
+  tthCelebrate(st, 1.6); tthShowBadges(st); tthActLabels(st); Sfx.play('tthNext');
   tthNews(st, 'The top! Smash the Time Machine TOGETHER!', true, 4);
   tthSay(st, 'You can\'t smash MY time machine!', 2.4);
 }

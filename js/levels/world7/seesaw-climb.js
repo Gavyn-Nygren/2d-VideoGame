@@ -379,7 +379,8 @@ MODES.seesaw = {
   // ---------- drawing
   back() {
     const st = G.mst, t = reduceMotion ? 0 : st.ang, sp = (k, r, n, col, sk) => artSprite('sawg' + k, r * 2 + 8, r * 2 + 8, r + 4, r + 4, c => CASTLE.gear(c, r, n, col, { spokes: sk }), 1.3), put = (s, x, y, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
-    Lumen.look({ day: 1 - st.inn * 0.3, dayCol: st.inn > 0.5 ? '#efdcff' : '#ffffff', rays: 0.3 * (1 - st.inn), haze: 0.06 * (1 - st.inn) });
+    Lumen.look({ day: 1 - st.inn * 0.22, dayCol: st.inn > 0.5 ? '#efdcff' : '#ffffff', rays: 0.3 * (1 - st.inn), haze: 0.06 * (1 - st.inn) });
+    if (st.inn > 0.05) for (const p of G.players) if (p.alive) Lumen.lamp(p.x + PW / 2, p.y + PH / 2, 150, '#ffe0b4', 0.62 * st.inn); // (a little light goes with them, so they are found in the dark tower)
     Props.draw('back');
     if (Cam.see(46 * T, 62 * T, 760)) {
       // the clock's hands, and its wheels behind and beside it

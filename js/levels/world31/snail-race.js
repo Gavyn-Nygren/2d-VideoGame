@@ -289,6 +289,7 @@
 
   /* ---------- painting the ground, a piece of it at a time ---------- */
   const pieces = new Map(), PW2 = 512, BACK = -46, FRONT = 48;
+  KEPT.push(pieces);
   function piece(st, n) {
     const res = Math.min(2.2, Math.max(1, canvas.width / W * 1.12)), key = st.k + '|' + n + '|' + res; let q = pieces.get(key);
     if (q) { pieces.delete(key); pieces.set(key, q); return q; }

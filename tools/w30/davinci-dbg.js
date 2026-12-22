@@ -56,7 +56,7 @@ const out = path.resolve(__dirname, '..', '..', 'build', 'w30', 'davinci');
   r = await play({ fresh: true, until: 'ph.mode === "toPerch"', max: 60, after: 1.0 });
   console.log('landing', JSON.stringify(r)); await shot('landing');
   r = await play({ until: 'ph.mode === "perch" && ph.perch.t > 0.75', max: 60 });
-  console.log('swap   ', JSON.stringify(r)); await shot('swap');
+  console.log('perch  ', JSON.stringify(r)); await shot('perch');
   r = await play({ fresh: true, until: 'ph.chase && ph.chase.phase === "dive"', max: 200, after: 0.9 });
   console.log('dive   ', JSON.stringify(r)); await shot('dive');
   // the era's own drawing, ms per frame, at a few places

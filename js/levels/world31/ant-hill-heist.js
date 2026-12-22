@@ -208,6 +208,7 @@
   /* ---------- painting the hill in pieces ---------- */
   const SKIN = { antHall: { hi: '#8a5a36', lo: '#3a2018', lite: '#f0c890', root: '#a98256', stone: ['#a08c78', '#7d6a5c', '#b59a7c'], path: ['#5a3826', '#a87446', '#d8a468'], deep: '#2c1812' }, antNursery: { hi: '#7d5668', lo: '#2f1e30', lite: '#ffd0d8', root: '#a890a0', stone: ['#a898a8', '#80707f', '#c0aab4'], path: ['#523646', '#9a6c7c', '#d0a0a4'], deep: '#281a2a' }, antQueen: { hi: '#4a6e6c', lo: '#142a32', lite: '#cfeee0', root: '#8fae9c', stone: ['#8aa4a4', '#647e80', '#b8c8bc'], path: ['#24444a', '#5c8a84', '#a8c8ac'], deep: '#10222a' }, antFlood: { hi: '#4a6070', lo: '#141e2c', lite: '#cfe8f8', root: '#8a9aa4', stone: ['#8898a4', '#5f7080', '#a8b8c0'], path: ['#26384a', '#56788c', '#96b8c4'], deep: '#101824' } };
   const pieces = new Map(), PW2 = 480;
+  KEPT.push(pieces);
   const skinAt = x => { let i = 0; for (let k = 0; k < HALLS.length; k++) if (x >= HALLS[k].x) i = k; return SKIN[HALLS[i].scene]; }, seamAt = n => HALLS.find(h => h.x > 0 && Math.floor(h.x / PW2) === n);
   const inHole = x => THINGS.some(q => q[0] === 'G' && x > q[1] && x < q[2]);
   function piece(n) {

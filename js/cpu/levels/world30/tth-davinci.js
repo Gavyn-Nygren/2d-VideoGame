@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 30-1 The Time Thief, era 'davinci' (Leonardo's Flying Machine, the 1490s). */
 'use strict';
 
-/* The flying machine has two jobs and the era hands them out (they swap seats on both towers), so the brain plays
+/* The flying machine has two jobs and the era hands them out, so the brain plays
    whichever job its player has right now (S.ph.flap is the flapper's id) and never has to choose or fight over one.
    It reads only what a person sees on the screen: the machine's height and speed, the wing meter, the trail of
    pages (tthVinciAim), the towers / clouds / banners that are on screen, a flock of pigeons once it flies in, the

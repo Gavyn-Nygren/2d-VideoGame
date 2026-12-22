@@ -1,913 +1,556 @@
-/* Pip & Bo - Level 26-2 Clown Car Getaway (team, World 26 Circus Big Top). */
+/* Pip & Bo - 26-2 Clown Car Getaway (rebuilt Dec 2026): a chase out of the tent, through the town and back into the ring.
+   Pip drives, Bo stands on the roof. Every clown they pick up climbs onto the car, so a wobbling tower of clowns grows
+   under Bo and carries Bo higher and higher.
+   1 Show Time!            the car bursts out through the tent wall
+   2 The Fairground        clowns leap from trampolines: Bo leans under them. Banners: Bo ducks and the tower folds flat.
+                           Letting go after ducking shoots Bo up like a spring: to clowns on balconies and to the bell that
+                           opens a gate. Animals in the way: Pip honks. The elephant throws the car over the stalls.
+   3 The Old Town          the baker, whose pies they drove through, gives chase in a giant bakery van and throws pies. Bo
+                           catches them (lean) and throws them back; some hit the lens: Pip's honk also runs the wiper
+   4 Over the Rooftops     up a ramp, from roof to roof in the evening light
+   5 By the Moon           the road falls towards an opening bridge: a long jump past the full moon
+   6 Back in the Ring      round and round the ring, with the baker on a cake of five floors in the middle: five pies back
+   Everything stands along one curve, the road: ccAt(c, x) is its height (y), slope (m) and bend (c). Gaps in it are pits.
+   Car: x, y where the wheels touch, vx, vy, on. Tower: b[i] = how far clown i leans (each follows the one below), q = how
+   tall they stand (1 .. 0.28 ducked). Whatever the level needs (gates, the ring) needs both: only Pip can drive and honk,
+   only Bo can ring a bell and throw a pie. The baker waits when the car stands still. */
 'use strict';
 
-/* ===== 26-2 Clown Car Getaway (mode 'clowncar', World 26 "Circus Big Top", team, scrolls right, Gavyn's pick) =====
-   Gavyn's pick: "a runaway clown car races through the fairground. One drives, the other pops out of the roof to honk
-   animals out of the way and grab clowns who jump on."
-   Pip and Bo ride one tiny, rattly clown car along the fairground path, seen from the side; the camera follows the car.
-   The mode owns the tick, the camera and the picture (def.ownStep + ownHUD + noFalls); the engine grid is only spawns.
-   All positions are world px: x grows to the right, the road is flat at S.road (y grows down).
-   THE DRIVER (front seat): ▶ is the gas, ◀ brakes (held when stopped it rolls back a little), with nothing pressed the
-     car rolls to a stop. ▲ (or the action, 'hop') bounces the car on its springy wheels: hop over the custard pies and
-     banana peels on the road, or the car skids round ("Wheee!") and slows right down.
-   THE POPPER (out of the roof hatch): ◀ ▶ lean along the roof, ▼ (held) ducks inside, the action ('honk') squeezes the
-     big horn. Honk at animals on the road ahead (ducks, a poodle, a seal, the elephant needs two honks) and they
-     scurry off; if the car reaches one it's a soft "Bonk!" and the car stops for a moment. Duck under the low bunting
-     banners (a "Duck!" sign stands before each) or it's a "Bonk!" and a dizzy popper for a moment.
-   CLOWNS: clowns stand by the road on little trampolines and leap for the car as it passes, aimed for where the car
-     will be at the stretch's pace (the gold mark on the driver's speed meter). A clown that reaches the popper's hands
-     (lean ◀ ▶ under it, not ducked, not dizzy) hops inside ("Honk honk!"). A missed clown bounces down and waits by
-     the road, waving, for 7 s: roll past it slowly (under 100 px/s) with the popper up and leaning over it to scoop it in.
-   THE END OF A STRETCH: the car rolls into a pit-stop tent and stops by itself, the clowns pile out and cheer, and Pip
-     and Bo swap seats. 4 stretches (roomWord 'Stretch'): The Midway, Carousel Corner, Funhouse Lane, The Big Top.
-     Pip drives 1 and 3, Bo drives 2 and 4 (room def `drive`).
-   GOLD HELP (announced, only while both are playing): 3 bonks in one stretch: gold bumpers (animals and banners can't
-     bonk you, pies can't skid you) for the rest of it. 5 clowns missed in a row: gold clowns (they float down slowly
-     right into the popper's hands) for the rest of the stretch.
-   IDLE: 15 s with no person pressing anything: "Taking a break", the car rolls to a stop and the clock stops.
-   Scoring: clowns in the car. Medal (MODES.clowncar.medals, js/medals.js): Gold <= 3:30 with >= 75% of the clowns and <= 4 bonks; Silver <= 5:30 with >= 50%.
-   Room def: { title, drive: 0|1, look, pace, course: [tokens] }. Course tokens (x advances only with fN):
-     fN road for N px   C:n a trampoline with n clowns   A:kind an animal on the road (duck | poodle | seal | elephant)
-     P a custard pie on the road   N a banana peel   B a low banner across the road   S:text a sign ({D} driver, {R} popper)
-     E the pit-stop tent at the end.
-   MODES.clowncar.plan(st) is the one place that says what to do next (prompts, HUD chips and the computer brain). */
-(() => {
-  const K = CIRCUS, FONT = K.FONT;
-  const S = {
-    road: 446, vMax: 300, acc: 260, brake: 460, coast: 120, revMax: 90, revAcc: 200,
-    hopV: 390, hopG: 1350, wheelR: 17, front: 52, back: -66, hatch: -14, roofH: 66, uMax: 34,
-    leapT: 1.15, clownG: 900, clownGold: 380, catchDX: 38, catchY: 40, scoopV: 100, scoopDX: 52, waitT: 7,
-    honkReach: 430, honkCd: 0.35, bonkStop: 0.9, skidT: 0.9, dizzyT: 1.2,
-    camLead: 0.34, idleWait: 15, goldBonks: 3, goldMiss: 5,
+const CC = {
+  base: 1150, cols: 950, rows: 53, g: 1150, gas: 440, top: 760, hop: 470, roofY: 64, seatX: -12, H: 22, duck: 0.28,
+  grab: 50, pieGrab: 54, near: 520, bags: 3, need: 5, show: 9, ring: { rx: 560, ry: 74 },
+};
+
+// the road, drawn with a pen that walks right
+function ccBuild() {
+  const c = { N: [[-600, CC.base], [0, CC.base]], T: [], gaps: [], roofs: [], sec: [], seg: 0, clowns: 0, noses: 0 }; let x = 0, y = CC.base, id = 0;
+  const q = {
+    sec(look) { c.sec.push({ x, look }); }, go(w, dy = 0) { x += w; y += dy; c.N.push([x, y]); return q; }, hill(w, h) { return q.go(w * 0.5, -h).go(w * 0.5, h); }, drop(dy) { return q.go(4, dy); },
+    put(kind, dx = 0, o = {}) { const t = Object.assign({ id: id++, kind, x: x + dx, st: 0, t: 0 }, o); c.T.push(t); c.clowns += kind === 'jump' ? 1 : o.clown || 0; return q; },
+    nose(dx, n, up, w = 34, arch = 0) { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; q.put('nose', dx + i * w, { up: up + Math.sin(u * 3.1416) * arch }); c.noses++; } return q; },
+    gap(w, dy = 0) { c.gaps.push([x, x + w]); return q.go(w, dy); },
+    roof(w, look, dy = 0) { c.roofs.push({ x0: x, x1: x + w, look, i: c.roofs.length }); return q.go(w, dy); }, get x() { return x; }, get y() { return y; },
   };
-  const ANIMAL = {
-    duck: { w: 46, honks: 1, word: 'Quack!' }, poodle: { w: 40, honks: 1, word: 'Yip yip!' },
-    seal: { w: 54, honks: 1, word: 'Ork ork!' }, elephant: { w: 110, honks: 2, word: 'Hrrumph!' },
-  };
+  // 1 in the tent
+  q.sec('top'); q.go(760); q.put('jump', 60, { off: 0 }); q.go(420); q.nose(-150, 4, 40, 40); q.put('jump', 120, { off: 34 }); q.go(380); c.wall = q.x; q.go(240);
+  // 2 the fairground
+  q.sec('fair'); q.go(260).hill(520, 70); q.nose(-420, 6, 60, 60, 40); q.put('jump', 40, { off: -40 }); q.go(420); q.put('duck', 60); q.go(420); q.put('jump', 0, { off: 46 }); q.go(340); q.put('low', 60, { up: 166, look: 'banner' }); q.go(260); q.nose(0, 5, 210, 40, 40); q.put('balcony', 210, { up: 262, clown: 1, look: 'balloon' });
+  q.go(420).hill(460, 60); q.put('crate', -30); q.nose(-90, 3, 120, 60, 24); q.go(360); q.put('jump', 0, { off: -56 }); q.go(300); q.put('elephant', 200); for (let i = 0; i < 9; i++) { const s = 0.2 + i * 0.15; q.put('nose', 50 + 640 * s, { up: 900 * s - 575 * s * s + 30 }); c.noses++; } q.put('balcony', 640, { up: 520, clown: 1, look: 'balloon' }); q.go(1260); q.put('jump', 60, { off: 50 }); q.go(360); q.put('low', 40, { up: 166, look: 'banner' }); q.go(520); q.put('gate', 0, { look: 'fair' }); q.go(330);
+  // 3 the old town
+  q.sec('town'); q.go(300, -30); q.put('smash', 40, { look: 'pies' }); q.nose(90, 3, 50, 40); q.go(520); c.baker = q.x; q.hill(560, 54); q.put('jump', 60, { off: 40 }); q.go(420); q.put('low', 0, { up: 170, look: 'wash' }); q.go(260); q.put('balcony', 40, { up: 330, clown: 2, look: 'window' }); q.nose(0, 3, 240, 40, 20); q.go(420, 40); q.put('cow', 40); q.go(460); q.put('smash', 0, { look: 'fruit' }); q.nose(40, 3, 50, 40);
+  q.go(360, -70); q.put('jump', 80, { off: -60 }); q.go(420); q.put('crate', 60, { look: 'barrel' }); q.go(320); q.put('low', 60, { up: 170, look: 'arch' }); q.go(360, 60); q.put('balcony', 0, { up: 340, clown: 2, look: 'window' }); q.go(300); q.put('smash', 0, { look: 'fruit' }); q.nose(40, 3, 50, 40); q.go(260); q.put('jump', 60, { off: 60 }); q.go(520); q.put('gate', 0, { look: 'town' }); q.go(360);
+  // 4 over the rooftops: up the ramp of a removal van
+  q.go(200); q.put('boost', 20); c.ramp = [q.x + 120, q.x + 420]; c.back = [q.x - 120]; q.go(120).go(300, -190); q.sec('roof'); q.nose(20, 6, 90, 60, 90); q.gap(300, 40);
+  q.roof(560, 0); q.put('crate', -230, { look: 'chimney' }); q.nose(-20, 4, 90, 50, 40); q.gap(170, -20); q.roof(620, 1); q.put('jump', -420, { off: 30, look: 'chimney' }); q.put('low', -190, { up: 166, look: 'wash' }); q.gap(170, 30); q.roof(520, 2, -30); q.put('duck', -200, { who: 'pigeon' }); q.nose(-20, 4, 90, 50, 40); q.gap(180, -30); q.roof(560, 3); q.put('balcony', -260, { up: 330, clown: 1, look: 'vane' }); q.gap(170, 20); q.roof(640, 4); q.put('crate', -420, { look: 'chimney' }); q.put('jump', -150, { off: -60, look: 'chimney' }); q.nose(-10, 4, 90, 50, 40); q.gap(180, 20); q.roof(860, 5); q.put('gate', -170, { look: 'clock' });
+  // 5 down to the river and past the moon
+  c.chute = q.x; q.go(380, 270); q.sec('night'); q.go(300); q.put('jump', 40, { off: 50 }); q.go(420); q.put('low', 60, { up: 170, look: 'branch' }); q.nose(-120, 4, 40, 40); q.go(360); q.put('smash', 0, { look: 'hay' }); q.nose(40, 3, 50, 40); q.go(300); q.put('jump', 60, { off: -64 }); q.go(420); q.put('cow', 40, { who: 'sheep' }); q.go(460, -40); q.put('balcony', 60, { up: 350, clown: 1, look: 'balloon' }); q.go(300); c.back.push(q.x - 130); q.put('boost', 0); q.go(460, 190); q.put('boost', 0); c.river = [q.x + 380, 0]; q.go(380, -170); c.moon = q.x - 40; q.nose(120, 12, 60, 84, 180); q.gap(1050, 80); c.river[1] = q.x; q.go(500); q.put('jump', 60, { off: 30 }); q.go(420); q.put('crate', 0, { look: 'barrel' }); q.go(360); q.put('low', 0, { up: 170, look: 'banner' }); q.go(420); q.nose(-300, 5, 40, 40); c.wall2 = q.x + 300; q.go(380, CC.base - q.y); 
+  // 6 the ring
+  q.sec('ring'); c.stop = q.x + 260; q.go(1900); c.end = q.x; c.T.sort((a, b) => a.x - b.x);
+  for (const t of c.T) { t.g = ccAt(c, t.x).y; if (t.up !== undefined) t.y = t.g - t.up; } return c;
+}
+function ccAt(c, x) {
+  const N = c.N; let i = c.seg; while (i > 0 && x < N[i][0]) i--; while (i < N.length - 2 && x >= N[i + 1][0]) i++; c.seg = i;
+  const [x0, y0] = N[i], [x1, y1] = N[i + 1], w = x1 - x0, u = clamp((x - x0) / w, 0, 1), d = (y1 - y0) / 2, k = Math.PI / w, a = Math.PI * u; if (w < 10) return { y: u < 0.5 ? y0 : y1, m: 0, c: 0 }; return { y: y0 + d * (1 - Math.cos(a)), m: d * k * Math.sin(a), c: d * k * k * Math.cos(a) };
+}
+const ccH = (c, x) => ccAt(c, x).y;
+const ccPit = (c, x) => { for (const g of c.gaps) if (x > g[0] && x < g[1]) return g; return null; };
 
-  /* ---------- the course ---------- */
-  function compile(def) {
-    const drive = def.drive || 0, name = s => s.replace(/\{D\}/g, NAMES[drive]).replace(/\{R\}/g, NAMES[1 - drive]);
-    const c = { x0: -300, pace: def.pace || 175, clowns: [], stands: [], animals: [], pies: [], banners: [], signs: [], end: null, len: 0, total: 0 };
-    let x = 420;
-    for (const tk of def.course || []) {
-      const parts = String(tk).split(':'), k = parts[0];
-      if (k[0] === 'f' && k.length > 1) { x += +k.slice(1); continue; }
-      if (k === 'C') { const n = +parts[1] || 1; c.stands.push({ x, n, left: n, t: 0, next: 0 }); c.total += n; continue; }
-      if (k === 'A') { const kind = parts[1] || 'duck'; c.animals.push({ x, kind, st: 'road', honks: 0, t: 0, y: 0, dir: Math.random() < 0.5 ? -1 : 1 }); continue; }
-      if (k === 'P' || k === 'N') { c.pies.push({ x, kind: k === 'P' ? 'pie' : 'peel', st: 'road' }); continue; }
-      if (k === 'B') { c.banners.push({ x, hit: false, passed: false }); c.signs.push({ x: x - 330, text: 'Duck! ▼', warn: true }); continue; }
-      if (k === 'S') { c.signs.push({ x, text: name(String(tk).slice(2)) }); continue; }
-      if (k === 'E') { c.end = { x: x + 260 }; x += 900; continue; }
-    }
-    c.len = x + 200;
-    return c;
-  }
+Object.assign(Sfx.extra, {
+  ccHonk() { for (const [f, d] of [[311, 0], [233, 0.14]]) { this.tone(f, 0.13, 'sawtooth', 0.06, f * 0.97, d); this.tone(f * 2.01, 0.12, 'square', 0.018, null, d); } },
+  ccBoing(k = 1) { this.tone(150 * k, 0.34, 'sine', 0.1, 430 * k); this.tone(230 * k, 0.24, 'triangle', 0.04, 620 * k, 0.03); },
+  ccHup(n = 0) { const f = 392 * Math.pow(1.0595, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][n % 10]); this.tone(f, 0.09, 'triangle', 0.08); this.tone(f * 1.5, 0.16, 'triangle', 0.06, null, 0.07); this.noise(0.05, { f: 1200, to: 500, vol: 0.05 }); },
+  ccSplat() { this.noise(0.2, { f: 700, to: 160, vol: 0.18 }); this.tone(190, 0.14, 'sine', 0.07, 70); },
+  ccThrow() { this.noise(0.18, { f: 500, to: 1700, vol: 0.07 }); },
+  ccBonk() { this.tone(190, 0.12, 'square', 0.05, 90); this.noise(0.1, { f: 900, to: 260, vol: 0.12 }); this.tone(780, 0.1, 'triangle', 0.03, 500, 0.05); },
+  ccBell() { for (const [f, v] of [[660, 0.1], [1320, 0.05], [1980, 0.03], [990, 0.03]]) this.tone(f, 1.5, 'sine', v); this.noise(0.04, { f: 4000, to: 2500, vol: 0.06 }); },
+  ccGate() { for (let i = 0; i < 6; i++) this.noise(0.06, { f: 420, to: 260, vol: 0.06 }, i * 0.09); },
+  ccWipe() { this.tone(520, 0.2, 'sine', 0.03, 880); this.noise(0.3, { f: 1800, to: 700, vol: 0.05 }); },
+  ccMoo() { this.tone(170, 0.6, 'sawtooth', 0.05, 128); this.tone(172, 0.6, 'triangle', 0.05, 126); },
+  ccQuack() { for (let i = 0; i < 4; i++) this.tone(720 + (i % 2) * 90, 0.07, 'sawtooth', 0.035, 540, i * 0.09); },
+  ccRip() { this.noise(0.5, { f: 3200, to: 500, vol: 0.2 }); this.noise(0.3, { f: 200, to: 90, vol: 0.16 }); },
+  ccMad() { for (let i = 0; i < 3; i++) this.tone(150 - i * 14, 0.16, 'sawtooth', 0.05, 110, i * 0.13); },
+  ccSmash() { this.noise(0.26, { f: 1300, to: 260, vol: 0.16 }); for (let i = 0; i < 4; i++) this.tone(300 + i * 130, 0.05, 'square', 0.02, 200, 0.04 + i * 0.05); },
+  ccGas() { this.noise(0.4, { f: 240, to: 520, vol: 0.09 }); this.tone(90, 0.4, 'sawtooth', 0.04, 170); },
+  ccPop() { this.noise(0.08, { f: 900, to: 160, vol: 0.12 }); },
+  ccFly() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.045, null, i * 0.16)); },
+  ccCheer(k = 1) { for (let i = 0; i < 5; i++) this.noise(0.9 + i * 0.1, { f: 900 + i * 260, to: 700 + i * 200, vol: 0.022 * k }); },
+});
 
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.drive = def.drive || 0; st.pop = 1 - st.drive; st.look = def.look || 'midway'; st.title = def.title || '';
-    st.c = compile(def);
-    st.car = { s: 60, v: 0, hopY: 0, hopV: 0, air: false, spin: 0, spinA: 0, stopT: 0, wheel: 0, gas: 0, brk: 0, puff: 0 };
-    st.pp = { u: 0, duck: false, dizzy: 0, honkT: 0, honkCd: 0, face: 1 };
-    st.flying = []; st.inCar = 0; st.rBonks = 0; st.missRun = 0;
-    st.gold = { bumpers: false, clowns: false };
-    st.state = 'go'; st.endT = 0; st.segStart = G.time;
-    st.cam = { x: st.car.s - W * S.camLead };
-    K.fx(st);
-    actLabels(st);
-    mirror(st);
-  }
-  function actLabels(st) { const w = []; w[st.drive] = 'hop'; w[st.pop] = 'honk'; K.actLabels(w, 'hop/honk'); }
-  const roofX = st => st.car.s + S.hatch;
-  const carY = st => S.road - st.car.hopY;              // the car's wheels' bottom
-  const handsY = st => carY(st) - S.roofH - 34;           // the popper's hands (catch height)
+MODES.clowncar = {
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> brake, gas <kbd>W</kbd> hop', bo: '<kbd>←</kbd><kbd>→</kbd> lean <kbd>↓</kbd> duck, then spring up' },
+  medals: { bronze: 'Bring the clowns back to the ring', goals: [{ key: 'time', gold: 150, silver: 240 }, { key: 'clowns', gold: 15, silver: 8, more: true, word: 'clown' }, { key: 'bonks', gold: 4, silver: 10, word: 'bonk' }] },
+  medalValues() { const s = G.mst; return { clowns: s.L.length, bonks: s.n.bonk }; },
+  stats() { const s = G.mst; return [['Clowns home', s.L.length + ' of ' + s.c.clowns], ['Red noses', s.n.nose + ' of ' + s.c.noses], ['Pies thrown back', s.n.hit], ['Bonks', s.n.bonk]]; },
+  test: { CC, build: ccBuild, H: ccH, at: ccAt },
 
-  /* ---------- the tick ---------- */
-  function tick(st, dt) {
-    if (!st.c) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    if (!live) for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { driver(st, dt); popper(st, dt); }
-    else if (st.state === 'go') { st.car.v = approach(st.car.v, 0, S.brake * dt); st.pp.duck = false; }
-    move(st, dt);
-    if (st.state === 'go') { stands(st, dt); clowns(st, dt); animals(st, dt); hazards(st); if (live) nudges(st); }
-    else endStep(st, dt);
-    if (st.state === 'go' && st.c.end && st.car.s >= st.c.end.x - 200) toEnd(st);
-    cam(st, dt);
-    K.tickFx(st, dt);
-    mirror(st);
-  }
-  function driver(st, dt) {
-    const p = G.players[st.drive], i = p.input, car = st.car;
-    const hop = p.pendingJump || p.pendingAct;
-    p.pendingJump = false; p.pendingAct = false;
-    if (hop && !car.air) { car.air = true; car.hopV = S.hopV; Sfx.play('clowncarHop', st.drive); }
-    if (car.stopT > 0) { car.stopT -= dt; car.v = approach(car.v, 0, S.brake * 2 * dt); return; }
-    const spinK = car.spin > 0 ? 0.35 : 1;
-    if (i.right && !i.left) car.v = Math.min(S.vMax * spinK, car.v + (car.v < 0 ? S.brake : S.acc) * dt);
-    else if (i.left || i.down) {
-      if (car.v > 0) car.v = Math.max(0, car.v - S.brake * dt);
-      else if (i.left) car.v = Math.max(-S.revMax, car.v - S.revAcc * dt);
-    } else car.v = car.v > 0 ? Math.max(0, car.v - S.coast * dt) : Math.min(0, car.v + S.coast * 2 * dt);
-    if (car.spin > 0) car.v = Math.min(car.v, S.vMax * 0.4);
-    car.gas = i.right ? 1 : 0; car.brk = i.left || i.down ? 1 : 0;
-  }
-  function popper(st, dt) {
-    const p = G.players[st.pop], i = p.input, pp = st.pp;
-    p.pendingJump = false;
-    if (pp.dizzy > 0) { pp.dizzy -= dt; p.pendingAct = false; pp.duck = false; return; }
-    pp.duck = !!i.down;
-    const dx = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (dx && !pp.duck) { pp.u = clamp(pp.u + dx * 220 * dt, -S.uMax, S.uMax); pp.face = dx; }
-    if (p.pendingAct) { p.pendingAct = false; if (!pp.duck) honk(st); }
-    if (pp.honkCd > 0) pp.honkCd -= dt;
-    if (pp.honkT > 0) pp.honkT -= dt;
-  }
-  function honk(st) {
-    const pp = st.pp, car = st.car;
-    if (pp.honkCd > 0) return;
-    pp.honkCd = S.honkCd; pp.honkT = 0.4; st.stats.honks++;
-    Sfx.play('clowncarHonk', st.pop);
-    K.pop(st, roofX(st) + 40, handsY(st) - 50, 'HONK!', '#ffffff', 22);
-    for (let n = 0; n < 4; n++) K.part(st, roofX(st) + 20, handsY(st), 80 + Math.random() * 100, -40 + Math.random() * 60, 0.7, '#ffffff', 3, -30, 'note');
-    const front = car.s + S.front;
-    for (const a of st.c.animals) {
-      if ((a.st === 'road' || a.st === 'grumpy') && a.x - front < S.honkReach + (a.kind === 'elephant' ? 120 : 0) && a.x - front > -40) {
-        a.honks++;
-        const need = ANIMAL[a.kind].honks;
-        if (a.honks >= need) { a.st = 'off'; a.t = 0; st.stats.shooed++; Sfx.play('clowncarAnimal', a.kind); K.pop(st, a.x, S.road - 110, ANIMAL[a.kind].word, '#ffffff', 20); }
-        else K.pop(st, a.x, S.road - 150, 'Hrrm? Again!', '#ffe7a8', 18);
-      }
-    }
-  }
-  function move(st, dt) {
-    const car = st.car, s0 = car.s;
-    if (car.air) { car.hopY += car.hopV * dt; car.hopV -= S.hopG * dt; if (car.hopY <= 0) { car.hopY = 0; car.hopV = 0; car.air = false; Sfx.play('clowncarLand'); K.dust(st, car.s - 20, S.road, 'rgba(230,210,170,0.7)', 4); } }
-    car.s += car.v * dt;
-    if (car.s < 60) { car.s = 60; car.v = Math.max(0, car.v); }
-    car.wheel += (car.s - s0) / S.wheelR;
-    if (car.spin > 0) { car.spin -= dt; car.spinA += dt * 14; if (car.spin <= 0) car.spinA = 0; }
-    car.puff -= dt * (1 + Math.abs(car.v) / 100);
-    if (car.puff <= 0) { car.puff = 0.3; K.part(st, car.s + S.back - 6, carY(st) - 16, -30 - car.v * 0.2, -20 - Math.random() * 20, 1.1, ['#ffb3d0', '#b3e0ff', '#fff3b0'][Math.floor(Math.random() * 3)], 5, -20, 'smoke'); }
-  }
+  setup(st) {
+    const c = this.course || (this.course = ccBuild()); for (const t of c.T) { t.st = 0; t.t = 0; t.got = 0; }
+    c.water = ccH(c, c.river[0] - 380) + 62; Object.assign(st, { c, t: 0, part: -1, n: { nose: 0, hit: 0, bonk: 0, smash: 0, lost: 0 }, L: [], cl: [], gone: [], pies: [], splats: [], wipe: 0, slow: 1, flags: {}, told: {}, shot: 0, bow: 0, cheer: 0, fall: null, flags2: 0, kick: 0,
+      D: { x: 420, y: CC.base, vx: 0, vy: 0, on: true, rot: 0, sp: 0, sv: 0, face: 1, dizzy: 0, imm: 0, safe: 420, roll: 0, gas: 0, honk: 0, air: 0 },
+      W: { b: new Array(40).fill(0), q: 1, lean: 0, hold: 0, pop: null, dizzy: 0, bags: 0, ax: 0, throwT: 9, n: 0 },
+      K: { on: false, x: 0, v: 0, t: 2, cream: 0, mad: 0, hits: 0, below: false, th: 0 }, R: null });
+    P26.cheer = 0.3; this.pos(st); this.seat(st);
+  },
+  // the car's frame: where the tower stands
+  frame(st) { const D = st.D; return { x: D.x + CC.seatX * D.face * Math.cos(D.rot) + CC.roofY * Math.sin(D.rot), y: D.y - CC.roofY * Math.cos(D.rot) + CC.seatX * D.face * Math.sin(D.rot) + D.sp }; },
+  // where every clown and Bo stand: st.P[i] = [x, y] (feet) for i = 0 .. n; the last one is Bo
+  pos(st) {
+    const W0 = st.W, F = this.frame(st), n = Math.min(st.L.length, CC.show), P = st.P = [], h = CC.H * W0.q; let x = F.x + W0.lean * 30, y = F.y + (n ? 0 : (1 - W0.q) * 20);
+    for (let i = 0; i <= n; i++) { P.push([x, y, W0.b[i]]); x += Math.sin(W0.b[i]) * h; y -= Math.cos(W0.b[i]) * h; } const top = P[n]; W0.n = n; W0.top = top; W0.at = W0.pop ? [F.x + W0.pop.x, F.y + W0.pop.y] : [top[0], top[1]]; return P;
+  },
+  seat(st) {
+    const D = st.D, W0 = st.W, [a, b] = G.players, bow = st.bow > 1.4; a.alive = b.alive = true; if (!bow) { a.x = D.x + 17 * D.face * Math.cos(D.rot) + 26 * Math.sin(D.rot) - 11; a.y = D.y - 30 * Math.cos(D.rot) + 17 * D.face * Math.sin(D.rot) + D.sp - 26; a.rot = D.rot; }
+    a.vx = b.vx = D.vx; a.vy = b.vy = 0; a.grounded = b.grounded = true; a.face = b.face = D.face; a.pose = 'sit'; a.hands = [[8, -8], [11, -11]]; a.mood = D.dizzy > 0 ? 'dizzy' : !D.on && D.vy < -200 || st.slow < 1 ? 'wow' : D.honk > 0 ? 'fierce' : D.vx > 520 ? 'happy' : null; a.noShade = b.noShade = true;
+    if (bow) return; const [bx, by] = W0.at; b.x = bx - 11; b.y = by - 26; b.rot = W0.pop ? clamp(W0.pop.vx / 900, -0.4, 0.4) : W0.top[2] * 0.8; b.grounded = !W0.pop; const reach = this.reach(st); b.stun = 0;
+    b.pose = W0.pop ? 'cheer' : W0.q < 0.8 ? 'crouch' : W0.dizzy > 0 ? 'sit' : reach ? 'cheer' : 'stand'; b.mood = W0.dizzy > 0 ? 'dizzy' : W0.pop || st.slow < 1 ? 'wow' : W0.bags ? 'happy' : null; b.gaze = reach ? [clamp((reach[0] - bx) / 90, -1, 1), clamp((reach[1] - by) / 90, -1, 1)] : null; b.hands = W0.throwT < 0.24 ? [[14 * Math.sign(this.aim(st)[0] - bx || 1), -22], [-8, -12]] : W0.bags && !W0.pop && W0.q > 0.8 ? [[-13, -22], [13, -22]] : null;
+  },
+  // the clown or pie Bo should be looking at
+  reach(st) { let best = null, d = 260; const [bx, by] = st.W.at; for (const q of st.cl) if (q.s === 'leap') { const r = Math.hypot(q.x - bx, q.y - by); if (r < d) { d = r; best = [q.x, q.y]; } } for (const q of st.pies) if (q.who === 'bo') { const r = Math.hypot(q.x - bx, q.y - by); if (r < d) { d = r; best = [q.x, q.y]; } } return best; },
+  aim(st) { const K = st.K; return st.R ? [st.R.cx + 6, st.R.cy - 250 + st.R.sink] : [K.x + 74, ccH(st.c, K.x) - 176]; },
+  low(st) { const D = st.D; for (const t of st.c.T) { if (t.x > D.x + 700) break; if (t.kind === 'low' && t.x > D.x - 80 && !t.st) return t; } return null; },
+  ahead(st, kinds, dist) { const D = st.D; for (const t of st.c.T) { if (t.x > D.x + dist) break; if (kinds.includes(t.kind) && t.x > D.x - 20 && !t.st) return t; } return null; },
 
-  /* ---------- clowns ---------- */
-  function stands(st, dt) {
-    const rx = roofX(st), pace = st.c.pace;
-    for (const sd of st.c.stands) {
-      if (sd.left <= 0) continue;
-      sd.next -= dt;
-      // leap when a car at the stretch's pace would be under the landing spot (just past the stand) at touchdown
-      const land = rx + pace * S.leapT;
-      if (land > sd.x - 40 && rx < sd.x + 160 && sd.next <= 0) {
-        sd.left--; sd.next = 0.85;
-        const x0 = sd.x - 10, y0 = S.road - 70, g = st.gold.clowns ? S.clownGold : S.clownG;
-        const Tf = st.gold.clowns ? S.leapT * 1.25 : S.leapT;
-        const xL = Math.max(land, sd.x - 30), yL = S.road - S.roofH - 34;
-        st.flying.push({ x: x0, y: y0, vx: (xL - x0) / Tf, vy: (yL - y0 - 0.5 * g * Tf * Tf) / Tf, g, st: 'fly', t: 0, look: Math.floor(Math.random() * 4), rot: 0 });
-        Sfx.play('clowncarBoing');
-        K.pop(st, sd.x, S.road - 130, 'Wait for me!', '#ffffff', 16);
-      }
-    }
-  }
-  function clowns(st, dt) {
-    const rx = roofX(st), pp = st.pp, hy = handsY(st);
-    for (const cl of st.flying) {
-      cl.t += dt;
-      if (cl.st === 'fly' || cl.st === 'drop') {
-        // gold clowns drift toward the popper's hands
-        if (st.gold.clowns && cl.st === 'fly') cl.vx = approach(cl.vx, st.car.v + (rx + pp.u - cl.x) * 2.2, 400 * dt);
-        const yPrev = cl.y;
-        cl.vy += cl.g * dt; cl.x += cl.vx * dt; cl.y += cl.vy * dt; cl.rot += dt * 6;
-        if (cl.st === 'fly' && cl.vy > 0 && yPrev <= hy + 6 && cl.y >= hy - 2 - 0) {
-          const dx = cl.x - (rx + pp.u);
-          if (!pp.duck && pp.dizzy <= 0 && Math.abs(dx) < S.catchDX) { catchClown(st, cl, false); continue; }
-          if (Math.abs(cl.x - (rx + 0)) < 70) { cl.st = 'drop'; cl.vy = -260; cl.vx = -60 - Math.random() * 60; Sfx.play('clowncarBoing'); K.pop(st, cl.x, cl.y - 40, pp.duck ? 'Pop up!' : 'Oops!', '#ffe7a8', 17); }
-        }
-        if (cl.y >= S.road - 18) { cl.y = S.road - 18; cl.st = 'wait'; cl.t = 0; cl.vx = 0; missClown(st); }
-      } else if (cl.st === 'wait') {
-        // roll past slowly with the popper leaning over it to scoop it up
-        if (Math.abs(st.car.v) < S.scoopV && !pp.duck && pp.dizzy <= 0 && Math.abs(cl.x - (rx + pp.u)) < S.scoopDX) { catchClown(st, cl, true); continue; }
-        if (cl.t > S.waitT || cl.x < st.cam.x - 80) { cl.st = 'gone'; cl.t = 0; st.stats.lost++; }
-      } else if (cl.st === 'in') { cl.t += dt; }
-    }
-    st.flying = st.flying.filter(cl => cl.st !== 'in' && !(cl.st === 'gone' && cl.t > 1));
-    for (const cl of st.flying) if (cl.st === 'gone') { cl.x -= 60 * dt; }
-  }
-  function catchClown(st, cl, scoop) {
-    cl.st = 'in';
-    st.inCar++; st.caught++; st.stats.caught++; if (scoop) st.stats.scooped++;
-    st.missRun = 0;
-    Sfx.play('clowncarCatch', st.pop);
-    K.pop(st, roofX(st), handsY(st) - 60, scoop ? 'Hop in!' : st.inCar >= 6 ? 'Honk honk! ' + st.inCar + ' in the car!' : 'Honk honk!', C.gold, 20);
-    K.spark(st, roofX(st), handsY(st), 8);
-  }
-  function missClown(st) {
-    st.stats.missed++; st.missRun++;
-    if (st.missRun >= S.goldMiss && !st.gold.clowns && K.both(st)) {
-      st.gold.clowns = true; st.stats.helps++; Sfx.play('clowncarHelp');
-      K.msg(st, 'Gold clowns! They float right into your hands', C.gold, 4.4);
-    }
-  }
+  idle(dt) { this.pos(G.mst); this.seat(G.mst); },
+  step(dt) {
+    const st = G.mst, [a, b] = G.players, D = st.D, W0 = st.W; if (st.done) return; st.t += dt; st.slow = approach(st.slow, st.moonlit ? 0.42 : 1, dt * 2.4); const d2 = dt * st.slow, live = !st.bow && !st.fall;
+    const jump = a.pendingJump && live, act = a.pendingAct && live, thr = b.pendingAct && live, bj = b.pendingJump && live; a.pendingJump = b.pendingJump = false; a.pendingAct = b.pendingAct = false;
+    const ia = live ? a.input : {}, ib = live ? b.input : {}, v0 = D.vx; for (const q of ['dizzy', 'imm', 'honk']) D[q] = Math.max(0, D[q] - dt); if (act) this.honk(st);
+    if (st.R) this.round(st, ia, jump, d2); else this.drive(st, ia, jump, d2); W0.ax += ((D.vx - v0) / Math.max(1e-4, dt) - W0.ax) * Math.min(1, dt * 6);
+    this.tower(st, ib, bj, d2); if (thr) this.toss(st); this.things(st, d2); this.baker(st, d2); this.fly(st, d2); this.story(st, dt); this.pos(st); this.seat(st); this.look(st, dt); P26.cheer = st.cheer = Math.max(st.R || st.part < 1 ? 0.25 : 0, st.cheer - dt * 0.4);
+  },
 
-  /* ---------- animals, pies and banners ---------- */
-  function animals(st, dt) {
-    const car = st.car, front = car.s + S.front;
-    for (const a of st.c.animals) {
-      a.t += dt;
-      if (a.st === 'off') { a.y = Math.min(80, a.y + 70 * dt); a.x += a.dir * 40 * dt; continue; }
-      if (a.st === 'grumpy') { if (a.t > S.bonkStop + 0.3) { a.st = 'off'; a.t = 0; } continue; }
-      const w = ANIMAL[a.kind].w;
-      if (front > a.x - w / 2 - 4 && car.s < a.x + w / 2) {
-        if (st.gold.bumpers) { a.st = 'off'; a.t = 0; K.pop(st, a.x, S.road - 110, 'Gold bump! ' + ANIMAL[a.kind].word, C.gold, 18); continue; }
-        a.st = 'grumpy'; a.t = 0;
-        car.v = Math.min(car.v, 0); car.s = Math.min(car.s, a.x - w / 2 - S.front - 6); car.stopT = S.bonkStop;
-        bonk(st, a.x, S.road - 120, 'Bonk! ' + ANIMAL[a.kind].word);
-        K.hint(st, st.pop, 'Honk ' + K.key(st.pop, 'act') + ' at animals before you reach them!', 3);
-      }
+  /* ---------- Pip: the car ---------- */
+  drive(st, i, jump, dt) {
+    const c = st.c, D = st.D, x0 = D.x, y0 = D.y; D.gas = i.right ? 1 : 0; if (st.fall) { this.lift(st, dt); return; }
+    if (D.on) {
+      const f = ccAt(c, D.x), k = 1 / Math.sqrt(1 + f.m * f.m); let ax = 760 * f.m * k * k; if (st.auto) ax += (st.auto - D.vx) * 2; else if (i.right) ax += (CC.gas - D.vx) * (D.vx < CC.gas ? 1.9 : 0.5); else if (i.left) ax += D.vx > 0 ? -1000 : (-130 - D.vx) * 3; else ax += -D.vx * 1.1 - Math.sign(D.vx) * 60; if (Math.abs(D.vx) < 14 && !i.right && !i.left && !st.auto) { ax = 0; D.vx = 0; }
+      D.vx = clamp(D.vx + ax * dt, -130, CC.top); D.vy = D.vx * f.m;
+      if (jump) { D.on = false; D.air = 0; D.vy = Math.min(D.vy, 60) - CC.hop; D.sv = -80; Sfx.play('ccBoing', 0.8); FX.dust(D.x - 40, D.y, -1, 6); FX.dust(D.x + 40, D.y, -1, 6); }
+      else { const x1 = D.x + D.vx * dt, y1 = ccPit(c, x1) ? Infinity : ccH(c, x1); if (y1 > D.y + D.vy * dt + 9 || (D.vx * D.vx * f.c > CC.g * 1.05 && D.vx > 200)) { D.on = false; D.air = 0; if (y1 === Infinity) D.vy = Math.min(D.vy, D.vx * ccAt(c, x0 - 8).m); } }
+    } else { D.air += dt; D.vy = Math.min(1000, D.vy + CC.g * (st.moonlit ? 0.62 : 1) * dt); if (i.right && D.vx < CC.gas) D.vx += 300 * dt; if (i.left && D.vx > 60) D.vx -= 420 * dt; }
+    D.x = Math.max(60, D.x + D.vx * dt); const pit = ccPit(c, D.x), g = pit ? Infinity : ccH(c, D.x);
+    if (D.on) D.y = g; else {
+      D.y += D.vy * dt; if (g < Infinity && D.y >= g) {
+        if (D.y - g > 64 && y0 - g > 52) { D.x = x0 - 6; D.vx = -80; if (!D.imm) this.bonk(st, 'Bonk!'); }       // (against the side of a roof)
+        else { const hard = D.vy - D.vx * ccAt(c, D.x).m; D.y = g; D.on = true; D.sv = Math.min(420, hard * 0.6); if (hard > 160) { FX.dust(D.x - 44, g, -1, 5); FX.dust(D.x + 44, g, 1, 5); Sfx.play('land'); if (hard > 520) { fxShake(0.3); Cam.kick(0, 8); rumble(0, 0.4, 0.5, 140); } for (let k = 0; k < 40; k++) st.W.b[k] += (Math.random() - 0.5) * 0.1; } } }
+      if (D.y > ccH(c, clamp(D.x, 0, c.end)) + 330 || (pit && D.y > (pit[0] === c.river[0] ? c.water : Math.max(ccH(c, pit[0]), ccH(c, pit[1])) + 240))) this.pit(st);
     }
-  }
-  function hazards(st) {
-    const car = st.car, front = car.s + S.front, rx = roofX(st), pp = st.pp;
-    for (const pi of st.c.pies) {
-      if (pi.st !== 'road') continue;
-      if (front >= pi.x && car.s + S.back < pi.x) {
-        if (car.hopY > 10) { pi.st = 'over'; st.stats.hopped++; K.pop(st, pi.x, S.road - 90, 'Boing! Over it!', '#d9ffd0', 16); continue; }
-        if (front - pi.x < 30) {
-          pi.st = 'splat';
-          if (st.gold.bumpers) { K.pop(st, pi.x, S.road - 90, 'Gold bumpers!', C.gold, 16); continue; }
-          car.spin = S.skidT; car.v = Math.min(car.v, S.vMax * 0.3);
-          bonk(st, pi.x, S.road - 110, pi.kind === 'pie' ? 'Splat! Wheee!' : 'Slip! Wheee!');
-          for (let n = 0; n < 10; n++) K.part(st, pi.x, S.road - 4, (Math.random() - 0.5) * 220, -80 - Math.random() * 140, 0.7, pi.kind === 'pie' ? '#fff6e0' : '#ffe14a', 4, 500, 'dot');
-          K.hint(st, st.drive, 'Hop ' + K.key(st.drive, 'up') + ' over the ' + (pi.kind === 'pie' ? 'pies!' : 'peels!'), 3);
-        }
-      }
-    }
-    for (const b of st.c.banners) {
-      if (b.passed) continue;
-      if (rx >= b.x - 8) {
-        b.passed = true;
-        if (pp.duck) { st.stats.ducked++; K.pop(st, b.x, S.road - 170, 'Phew!', '#d9ffd0', 16); continue; }
-        if (st.gold.bumpers) continue;
-        b.hit = true; pp.dizzy = S.dizzyT; Sfx.play('clowncarBonkHead', st.pop);
-        bonk(st, b.x, S.road - 170, 'Bonk! Ow, my hat!');
-        K.hint(st, st.pop, 'Duck ' + K.key(st.pop, 'down') + ' under the banners!', 3);
-      }
-    }
-  }
-  function bonk(st, x, y, word) {
-    st.stats.bonks++; st.rBonks++;
-    Sfx.play('clowncarBonk');
-    G.shake = reduceMotion ? 0 : 0.05;
-    rumble(0, 0.2, 0.4, 150); rumble(1, 0.2, 0.4, 150);
-    K.pop(st, x, y, word, '#ffe7a8', 20);
-    if (st.rBonks >= S.goldBonks && !st.gold.bumpers && K.both(st)) {
-      st.gold.bumpers = true; st.stats.helps++; Sfx.play('clowncarHelp');
-      K.msg(st, 'Gold bumpers! No more bonks or skids this stretch', C.gold, 4.4);
-    }
-  }
-  function nudges(st) {
-    const pl = plan(st);
-    if (pl.bannerSoon) K.hintOnce(st, 'duck', st.pop, 'A banner! Hold ' + K.key(st.pop, 'down') + ' to duck!', 2.6);
-  }
+    if (D.on && !pit && !ccPit(c, D.x + 150) && !ccPit(c, D.x - 90)) D.safe = D.x;
+    // shut gates, animals and the elephant: they stop the car softly
+    for (const t of c.T) { if (t.x > D.x + 400) break; const edge = t.kind === 'gate' ? 86 : t.kind === 'elephant' ? 150 : t.kind === 'duck' || t.kind === 'cow' ? 104 : 0; if (edge && !t.st && D.x > t.x - edge && x0 <= t.x - edge + 30) { if (D.vx > 120) { t.bump = 0.4; D.sv = 60; Sfx.play(t.kind === 'cow' || t.kind === 'elephant' ? 'ccMoo' : t.kind === 'duck' ? 'ccQuack' : 'ccBonk'); } D.x = t.x - edge; D.vx = 0; } }
+    // the springs, the lean and the wheels
+    D.sv += (-D.sp * 260 - D.sv * 11) * dt; D.sp = clamp(D.sp + D.sv * dt, -9, 16); const m = D.on ? ccAt(c, D.x).m : clamp(D.vy / Math.max(300, D.vx) * 0.7, -0.5, 0.6); D.rot += (Math.atan(m) - D.rot) * Math.min(1, dt * (D.on ? 13 : 4)); D.roll += D.vx * dt / 15;
+  },
+  pit(st) { const D = st.D; if (st.fall) return; G.falls++; st.n.bonk++; const c = st.c, g = c.gaps, k = D.x > g[g.length - 1][0] - 60 ? 1 : D.x < g[0][1] + 60 ? 0 : -1; if (k >= 0) { D.safe = c.back[k]; for (const t of c.T) if (t.kind === 'boost' && t.x > D.safe) t.st = 0; } st.fall = { t: 0, x: D.x, y: D.y }; this.lose(st, 1); Sfx.play('ccPop'); FX.word('Whoops!', D.x, D.y - 260, '#ffe7a8', 34); },
+  // out of a pit: a bunch of balloons brings the car back to the edge
+  lift(st, dt) { const D = st.D, f = st.fall; f.t += dt; const u = clamp(f.t / 1.5, 0, 1), e = u * u * (3 - 2 * u), y1 = ccH(st.c, D.safe); D.x = f.x + (D.safe - f.x) * e; D.y = f.y + (y1 - f.y) * Math.min(1, e * 1.1) - Math.sin(u * 3.1416) * 130; D.vx = D.vy = 0; D.rot = Math.sin(f.t * 5) * 0.08 * (1 - u); D.on = false; if (u >= 1) { st.fall = null; D.y = y1; D.on = true; D.sv = 200; Sfx.play('ccBoing', 0.7); } },
+  honk(st) {
+    const D = st.D; if (D.honk > 0) return; D.honk = 0.45; Sfx.play('ccHonk'); FX.word('Honk!', D.x + 70 * D.face, D.y - 76, '#ffe27a', 26); if (st.splats.length && !st.wipe) { st.wipe = 0.001; Sfx.play('ccWipe'); }
+    for (const t of st.c.T) { if (t.x > D.x + CC.near) break; if (t.st || t.x < D.x - 60) continue; if (t.kind === 'duck' || t.kind === 'cow') { t.st = 1; t.t = 0; Sfx.play(t.kind === 'cow' ? 'ccMoo' : 'ccQuack'); FX.dust(t.x, t.g, 0, 8); } if (t.kind === 'elephant') { t.st = 1; t.t = 0; Sfx.play('tzPeanut'); } }
+  },
+  bonk(st, word) { const D = st.D; st.n.bonk++; D.imm = 1.1; D.dizzy = 0.5; Sfx.play('ccBonk'); FX.hit(D.x + 50 * D.face, D.y - 26, { k: 0.7, col: '#ffd86e' }); if (word) FX.word(word, D.x + 40, D.y - 90, '#ffd0a0', 28); rumble(0, 0.5, 0.6, 180); hitStop(0.05); for (let k = 0; k < 40; k++) st.W.b[k] += (k & 1 ? 1 : -1) * 0.12; this.lose(st, 1); },
+  // clowns fall off the tower and sail away under umbrellas
+  lose(st, n) { for (let i = 0; i < n && st.L.length; i++) { const v = st.L.pop().v, [x, y] = st.W.at; st.gone.push({ v, x: x + (i - 1) * 16, y: y - 10, vx: st.D.vx * 0.3 - 40 + i * 50, vy: -330 - i * 60, t: 0 }); st.n.lost++; } },
 
-  /* ---------- the pit stop ---------- */
-  function toEnd(st) {
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.state = 'end'; st.endT = 0; st.lastRoom = last;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    st.pp.duck = false; st.pp.dizzy = 0;
-    Sfx.play('clowncarArrive');
-    K.pop(st, st.c.end.x, S.road - 230, last ? 'The Big Top!' : 'Pit stop!', C.gold, 28);
-  }
-  function endStep(st, dt) {
-    const car = st.car, park = st.c.end.x - 40;
-    st.endT += dt;
-    car.v = approach(car.v, clamp((park - car.s) * 2.2, -60, 200), 500 * dt);
-    if (car.s > park) { car.s = park; car.v = 0; }
-    // the clowns pile out one by one
-    if (st.endT > 1 && st.inCar > 0 && st.endT > 1 + st.pile * 0.14) {
-      st.pile++; st.inCar--;
-      st.flying.push({ x: roofX(st), y: handsY(st), vx: 60 + Math.random() * 160, vy: -280 - Math.random() * 120, g: 900, st: 'out', t: 0, look: Math.floor(Math.random() * 4), rot: 0 });
-      Sfx.play('clowncarPop', 0);
-    }
-    for (const cl of st.flying) if (cl.st === 'out') { cl.vy += cl.g * dt; cl.x += cl.vx * dt; cl.y += cl.vy * dt; if (cl.y > S.road - 18) { cl.y = S.road - 18; cl.vy = -Math.abs(cl.vy) * 0.4; cl.vx *= 0.6; } cl.t += dt; }
-    if (st.endT > 1.2 && st.inCar === 0 && !st.saidN) { st.saidN = true; K.pop(st, st.c.end.x, S.road - 260, st.pile + (st.pile === 1 ? ' clown' : ' clowns') + ' made it!', C.gold, 26); Sfx.play('clowncarCheer'); K.confetti(st, st.c.end.x, S.road - 200, 30); }
-    const doneT = Math.max(2.6, 1.6 + st.pile * 0.14);
-    if (st.lastRoom) {
-      if (st.endT > doneT + 1.2 && !st.cleared) { st.cleared = true; G.level.goal = { x: st.c.end.x - st.cam.x, y: S.road - 200 }; levelClear(); }
-    } else if (st.endT > doneT + 0.6) { st.saidN = false; nextRoom(); }
-  }
+  /* ---------- Bo: on top of the tower ---------- */
+  tower(st, i, jump, dt) {
+    const W0 = st.W, D = st.D, F = this.frame(st), want = (i.right ? 1 : 0) - (i.left ? 1 : 0), n = Math.min(st.L.length, CC.show), down = !!i.down && !W0.pop && W0.dizzy <= 0; W0.dizzy = Math.max(0, W0.dizzy - dt); W0.throwT += dt;
+    W0.lean += clamp(want - W0.lean, -dt * 4.2, dt * 4.2); if (down) W0.hold += dt; const q1 = down ? CC.duck : 1; if (!down && W0.hold > 0.06 && !W0.pop) this.spring(st, W0.hold); if (!down) W0.hold = 0; if (jump && !W0.pop && !down) this.spring(st, 0);
+    W0.q += (q1 - W0.q) * Math.min(1, dt * (down ? 17 : 13)); const tgt = W0.lean * 0.3 - clamp(W0.ax * 0.00022, -0.16, 0.16) + D.rot * 0.3; W0.b[0] += (tgt - W0.b[0]) * Math.min(1, dt * 11); for (let k = 1; k < 40; k++) W0.b[k] += (W0.b[k - 1] * 0.96 + Math.sin(st.t * 5.2 + k * 0.7) * 0.012 - W0.b[k]) * Math.min(1, dt * 19);
+    const p = W0.pop; if (p) { p.vx += clamp(want * 210 - p.vx, -900 * dt, 900 * dt); p.x += p.vx * dt; p.vy += 1250 * dt; p.y += p.vy * dt; this.pos(st); const tx = W0.top[0] - F.x, ty = W0.top[1] - F.y; if (p.vy > 0) p.x += (tx - p.x) * Math.min(1, dt * 5); if (p.vy > 0 && p.y >= ty) { W0.pop = null; for (let k = Math.max(0, n - 4); k <= n; k++) W0.b[k] += (p.x - tx) * 0.004; W0.q = 0.7; Sfx.play('ccBoing', 1.3); } }
+  },
+  spring(st, hold) { const W0 = st.W, F = this.frame(st), k = clamp(hold / 0.45, 0, 1); W0.pop = { x: W0.top[0] - F.x, y: W0.top[1] - F.y, vx: 0, vy: -this.speed(W0, k) }; W0.hold = 0; Sfx.play('ccBoing', 1 + 0.3 * k); if (k > 0.4) FX.ring(W0.at[0], W0.at[1], 30, '#fff3c4', 4, 0.25); },
+  // how fast Bo leaves the tower: enough for the jump itself and for the tower that unfolds underneath
+  speed(W0, k) { const up = W0.n * CC.H * (1 - W0.q); return Math.sqrt(Math.pow(300 + 330 * k, 2) + 2500 * up); },
+  toss(st) {
+    const W0 = st.W, K = st.K; if (!W0.bags || W0.dizzy > 0) return; const [x, y] = W0.at, on = st.R || (K.on && !K.below && Math.abs(K.x - st.D.x) < 1000); W0.bags--; W0.throwT = 0; Sfx.play('ccThrow'); st.pies.push({ who: 'back', x, y: y - 26, x0: x, y0: y - 26, t: 0, T: on ? 0.62 : 0.8, on, vx: st.D.vx + 420, vy: -260, r: 0 });
+  },
+  ring3(st, t) { // Bo rings the bell of a gate
+    t.st = 1; t.t = 0; Sfx.play('ccBell'); Sfx.play('ccGate'); FX.hit(t.bx, t.by, { k: 0.7, col: '#ffe27a' }); FX.word('Ding!', t.bx, t.by - 40, '#ffe27a', 40); rumble(1, 0.4, 0.6, 160); st.cheer = 1; confetti(t.bx, t.by); if (st.W.pop) st.W.pop.vy = 60;
+  },
+};
 
-  /* ---------- what to do next ---------- */
-  function plan(st) {
-    const car = st.car, c = st.c, front = car.s + S.front, rx = roofX(st), pp = st.pp;
-    const out = { vWant: c.pace, dWhy: 'pace', hop: false, honk: false, duck: false, uWant: 0, pWhy: 'ready', bannerSoon: false, animal: null, pie: null, clown: null };
-    // the next animal on the road that hasn't been shooed
-    for (const a of c.animals) if ((a.st === 'road' || a.st === 'grumpy') && a.x + 30 > front) { out.animal = a; break; }
-    if (out.animal && !st.gold.bumpers) {
-      const d = out.animal.x - ANIMAL[out.animal.kind].w / 2 - front;
-      if (d < S.honkReach - 20) out.honk = pp.honkCd <= 0;
-      if (d < 260) { out.vWant = Math.min(out.vWant, Math.max(0, (d - 30) * 1.2)); out.dWhy = 'animal'; }
+Object.assign(MODES.clowncar, {
+  /* ---------- what stands along the road ---------- */
+  things(st, dt) {
+    const c = st.c, D = st.D, W0 = st.W, [bx, by] = W0.at, F = this.frame(st), n = W0.n, seat = F.x, was = this.seatWas === undefined ? seat : this.seatWas; this.seatWas = seat; if (st.fall) return;
+    for (const t of c.T) {
+      if (t.x < D.x - 1100) continue; if (t.x > D.x + 1300) break; const dx = t.x - D.x, K = t.kind; if (t.st) t.t += dt; if (t.bump) t.bump = Math.max(0, t.bump - dt); if (st.R) continue;
+      if (K === 'nose') { if (!t.st && Math.abs(dx) < 170) { let hit = Math.abs(dx) < 68 && t.y > D.y - 84 && t.y < D.y + 8 || Math.hypot(t.x - bx, t.y - by + 14) < 42; for (let i = 0; i < n && !hit; i++) hit = Math.abs(t.x - st.P[i][0]) < 28 && Math.abs(t.y - st.P[i][1] + 12) < 20; if (hit) { t.st = 1; st.n.nose++; Sfx.play('coin'); FX.glint(t.x, t.y, '#ffb0a0', 10); } } }
+      else if (K === 'jump') { if (!t.st && dx < Math.max(240, D.vx) && dx > -80) { t.st = 1; Sfx.play('ccBoing', 1.2); st.cl.push({ v: t.id, s: 'leap', t: 0, T: 1.2, x0: t.x, y0: t.g - 44, x: t.x, y: t.g - 44, off: t.off * (1 + n * 0.09) }); } }
+      else if (K === 'balcony') { if (!t.st && Math.hypot(t.x - bx, (t.y - 14 - (by - 14)) * 0.9) < 62) { t.st = 1; for (let i = 0; i < t.clown; i++) this.join(st, t.id + i * 3, t.x + i * 14, t.y); } }
+      else if (K === 'low') { if (!t.st && (was - t.x) * (seat - t.x) <= 0 && seat !== was) this.under(st, t); }
+      else if (K === 'crate') { const h = t.look === 'chimney' ? 48 : 40; if (!t.st && Math.abs(dx) < 66 && D.y > t.g - h + 6) { t.st = 1; FX.shards(t.x, t.g - 20, 12, t.look === 'chimney' ? ['#a8563c', '#d98a6a', '#7a3a30'] : ['#c98a4a', '#8a5a30', '#e8b878']); Sfx.play('ccSmash'); D.vx *= 0.4; if (D.on) { D.on = false; D.vy = -190; D.air = 0; } if (!D.imm) this.bonk(st, 'Bonk!'); } }
+      else if (K === 'smash') { if (!t.st && Math.abs(dx) < 70) { t.st = 1; st.n.smash++; Sfx.play('ccSmash'); const q = { pies: ['#fff3dc', '#e8b26a', '#ffd9e0', '#d8433c'], fruit: ['#e8483a', '#ffb02e', '#8ac24a', '#b56ad0'], hay: ['#f0cb6a', '#d8a93c', '#fff0b0'] }[t.look]; FX.shards(t.x, t.g - 40, 26, q, 420); FX.smoke(t.x, t.g - 30, 6, 'rgba(255,246,226,0.7)', 14); FX.word(t.look === 'pies' ? 'Sorry!' : 'Crash!', t.x, t.g - 140, '#fff0c4', 30); fxShake(0.2); D.sv = 120; if (t.look === 'pies') W0.bags = 1; } }
+      else if (K === 'boost') { if (!t.st && Math.abs(dx) < 60 && D.on) { t.st = 1; D.vx = Math.max(D.vx, 650); Sfx.play('ccGas'); FX.sparks(D.x - 60, D.y - 10, 16, '#ffd86e', 3.14, 0.4, 420); } }
+      else if (K === 'elephant') { if (t.st === 1 && t.t > 0.35 && dx < 154 && !st.fall) { t.st = 2; t.t = 0; D.x = t.x - 150; D.on = false; D.air = 0; D.vy = -900; D.vx = 640; D.sv = -120; Sfx.play('ccBoing', 0.6); Sfx.play('ccFly'); FX.dust(D.x, D.y, 0, 16); FX.word('Up you go!', t.x - 60, t.g - 230, '#fff0c4', 34); st.cheer = 1; rumble(0, 0.4, 0.6, 200); rumble(1, 0.4, 0.6, 200); } }
+      else if (K === 'gate') { t.bx = t.x - 128; if (!t.st && dx < 900) { const w = ccH(c, t.bx) - clamp(CC.roofY + 18 + n * CC.H + 126, 215, 460); t.by = t.by === undefined || t.t === 0 ? (t.t = 0.001, w) : t.by + (w - t.by) * Math.min(1, dt * 4); if (W0.pop && Math.hypot(t.bx - bx, t.by + 6 - (by - 16)) < 46) this.ring3(st, t); } }
     }
-    // the next pie or peel
-    for (const pi of c.pies) if (pi.st === 'road' && pi.x > car.s + S.back) { out.pie = pi; break; }
-    if (out.pie && !st.gold.bumpers) {
-      const d = out.pie.x - front, v = Math.max(40, car.v);
-      // hop just before the front wheels reach it (only the front needs to clear it)
-      if (d < 300 && d > -10) out.dWhy = 'pie';
-      if (d > -4 && d / v < 0.1 && !car.air) out.hop = true;
+  },
+  // under a banner, a washing line, an arch: whoever stands too high is swept off
+  under(st, t) {
+    const W0 = st.W, [bx, by] = W0.at, n = W0.n; t.st = 1; t.t = 0; let k = 0; for (let i = 0; i < n; i++) if (st.P[i][1] - 20 < t.y) k++; const bo = by - 21 < t.y && by > t.y - 330; if (!k && !bo) { if (n > 2) { FX.word('Phew!', bx, t.y - 30, '#d8f0ff', 24); st.cheer = Math.max(st.cheer, 0.6); } return; }
+    t.hit = 1; st.n.bonk++; W0.pop = null; W0.dizzy = 0.9; Sfx.play('ccBonk'); Sfx.play('ccPop'); FX.hit(bx, Math.max(by - 20, t.y - 40), { k: 0.6, col: '#ffe0b0' }); FX.word('Bonk!', bx + 20, t.y - 46, '#ffd0a0', 30); rumble(1, 0.6, 0.5, 200); this.lose(st, Math.min(3, k)); for (let i = 0; i < 40; i++) W0.b[i] -= 0.12;
+  },
+  join(st, v, x, y) { const n = st.L.length; st.L.push({ v, t: 0, pie: 0 }); st.W.q = Math.min(st.W.q, 0.8); st.cheer = Math.max(st.cheer, 0.7); Sfx.play('ccHup', n); FX.ring(x, y - 12, 34, '#ffe27a', 4, 0.3); FX.sparks(x, y - 12, 8, '#ffe08a'); FX.word(['Hup!', 'Hey ho!', 'Whee!', 'Hop on!'][n % 4], x, y - 44, '#fff0c4', 24); },
+
+  /* ---------- everybody in the air ---------- */
+  fly(st, dt) {
+    const F = this.frame(st), W0 = st.W, D = st.D, c = st.c;
+    for (const q of st.cl) {
+      q.t += dt; const u = q.t / q.T, [bx, by] = W0.at; if (q.s === 'leap') { const tx = F.x + q.off, ty = W0.top[1] - 16; q.x = q.x0 + (tx - q.x0) * u; q.y = q.y0 + (ty - q.y0) * u - Math.sin(Math.min(1, u) * 3.1416) * 150; if (u > 0.7 && W0.q > 0.6 && !st.fall && Math.hypot(q.x - bx, (q.y - by + 14) * 0.8) < CC.grab) { q.dead = true; this.join(st, q.v, q.x, q.y); continue; } if (u >= 1) { q.s = 'miss'; q.vx = D.vx * 0.5 - 60; q.vy = 90; Sfx.play('ccPop'); FX.word('Oops!', q.x, q.y - 30, 'rgba(255,255,255,0.9)', 20); } }
+      else { q.vy = Math.min(q.vy + 700 * dt, 150); q.vx *= 1 - dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.y > ccH(c, q.x) + 260 || q.t > 6) q.dead = true; if (!ccPit(c, q.x) && q.y > ccH(c, q.x)) { q.y = ccH(c, q.x); q.vx = 0; } }
     }
-    // the next banner
-    for (const b of c.banners) if (!b.passed) {
-      const d = b.x - rx, v = Math.max(30, car.v);
-      if (d < 420) out.bannerSoon = true;
-      if (d / v < 0.45 || d < 30) { out.duck = true; out.pWhy = 'duck'; }
-      break;
-    }
-    // clowns: the next one in the air, else one waiting by the road ahead
-    let best = null;
-    for (const cl of st.flying) if (cl.st === 'fly') {
-      // where it will be at the hands' height
-      const hy = handsY(st), a = cl.g / 2, b = cl.vy, cc = cl.y - hy;
-      const disc = b * b - 4 * a * cc;
-      if (disc < 0) continue;
-      const t = (-b + Math.sqrt(disc)) / (2 * a);
-      if (t < 0) continue;
-      const lx = cl.x + cl.vx * t, rxT = rx + car.v * t;
-      if (!best || t < best.t) best = { cl, t, rel: lx - rxT };
-    }
-    if (best) { out.clown = best; out.uWant = clamp(best.rel, -S.uMax, S.uMax); out.pWhy = 'catch'; if (best.t < 0.6) out.duck = false; }
+    st.cl = st.cl.filter(q => !q.dead); for (const q of st.gone) { q.t += dt; q.vy += (q.t < 0.45 ? 900 : (70 - q.vy) * 5) * dt; q.vx *= 1 - dt * 0.8; q.x += (q.vx + Math.sin(q.t * 3) * 30) * dt; q.y += q.vy * dt; } st.gone = st.gone.filter(q => q.t < 5); for (const l of st.L) { l.t += dt; l.pie = Math.max(0, l.pie - dt); }
+    for (const q of st.pies) this.pie(st, q, dt, F); st.pies = st.pies.filter(q => !q.dead); if (st.wipe) { st.wipe += dt; if (st.wipe > 0.28 && st.splats.length) { for (const s of st.splats) s.gone = s.gone || 0.001; } if (st.wipe > 0.75) st.wipe = 0; } for (const s of st.splats) { s.t += dt; if (s.gone) s.gone += dt; } st.splats = st.splats.filter(s => s.t < 6.5 && !(s.gone > 0.4));
+  },
+  pie(st, q, dt, F) {
+    const W0 = st.W, [bx, by] = W0.at, c = st.c; q.t += dt; q.r = (q.r || 0) + dt * 7; const u = q.t / q.T;
+    if (q.who === 'bo') {
+      const tx = F.x + q.off, ty = W0.top[1] - 16; q.x = q.x0 + (tx - q.x0) * u; q.y = q.y0 + (ty - q.y0) * u - Math.sin(Math.min(1, u) * 3.1416) * q.h; const d = Math.hypot(q.x - bx, (q.y - by + 14) * 0.85);
+      if (u > 0.72 && d < CC.pieGrab && W0.q > 0.6 && W0.dizzy <= 0) { q.dead = true; if (W0.bags < CC.bags) W0.bags++; Sfx.play('ccHup', 5 + W0.bags); FX.word('Got it!', bx, by - 54, '#fff0c4', 24); FX.ring(q.x, q.y, 28, '#fff3dc', 4, 0.25); return; }
+      if (u >= 1) { if (W0.q < 0.6) { q.who = 'past'; q.vx = st.D.vx + 260; q.vy = 40; return; } q.dead = true; const n = W0.n, k = n ? n - 1 : -1; Sfx.play('ccSplat'); FX.splash(q.x, q.y, 1, '#fff3dc'); FX.word('Splat!', q.x, q.y - 26, '#fff3dc', 28); for (let i = 0; i < 40; i++) W0.b[i] += (q.off > 0 ? 1 : -1) * 0.12; if (k >= 0) st.L[st.L.length - 1].pie = 5; else W0.dizzy = 0.6; }
+    } else if (q.who === 'lens') { if (u >= 1) { q.dead = true; const h = hash(st.shot, 77); if (st.splats.length < 4) st.splats.push({ x: 150 + h % 640, y: 130 + (h >>> 11) % 220, r: 92 + (h >>> 20) % 50, t: 0, s: h & 1023 }); Sfx.play('ccSplat'); fxShake(0.18); } }
+    else if (q.who === 'back' && q.on) { const [ax, ay] = this.aim(st); q.x = q.x0 + (ax - q.x0) * u + (st.D.x - (q.cx === undefined ? (q.cx = st.D.x) : q.cx)) * 0; q.y = q.y0 + (ay - q.y0) * u - Math.sin(Math.min(1, u) * 3.1416) * 110; if (u >= 1) { q.dead = true; this.hitBaker(st, ax, ay); } }
+    else { q.vy = (q.vy || 0) + 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!ccPit(c, q.x) && q.y > ccH(c, q.x)) { q.dead = true; Sfx.play('ccSplat'); FX.splash(q.x, ccH(c, q.x), 0.8, '#fff3dc'); } if (q.t > 4) q.dead = true; }
+  },
+
+  /* ---------- the baker ---------- */
+  baker(st, dt) {
+    const K = st.K, D = st.D, c = st.c; K.cream = Math.max(0, K.cream - dt); K.mad = Math.max(0, K.mad - dt); K.th += dt; if (st.R || !K.on) return;
+    K.below = D.x > c.ramp[1] && D.x < c.chute + 520; if (K.below) { K.x = D.x - 300; K.v = D.vx; } else {
+      if (K.was) K.x = D.x - 1000; const want = K.cream > 0 ? D.vx * 0.5 : clamp(D.vx + (D.x - 420 - K.x) * 2.2, 0, 960), x0 = K.x; K.v += clamp(want - K.v, -900 * dt, 900 * dt); K.x += K.v * dt; if (K.x > D.x - 300) { K.x = Math.max(x0, D.x - 300); K.v = Math.min(K.v, D.vx); } for (const t of c.T) if (t.kind === 'gate' && !t.st && K.x > t.x - 420) K.x = t.x - 420;
+      if (K.x > c.river[0] + 60 && !st.flags.splash) { st.flags.splash = 1; K.on = false; K.sunk = 0.001; K.sx = K.x; Sfx.play('splash'); } }
+    K.was = K.below; K.t -= dt * (D.vx < 40 ? 0.7 : 1); if (K.t > 0 || K.cream > 0 || st.fall || st.moonlit || D.x > c.moon - 700 || !K.below && D.x - K.x > 1000) return; K.t = K.below ? 2.9 : 2.3; this.shoot(st, K.below ? [D.x - 250, ccH(c, D.x) + 330] : [K.x + 74, ccH(c, K.x) - 176], K.below ? 1.35 : 1.2);
+  },
+  shoot(st, [x, y], T0) { const h = hash(++st.shot, 5), lens = st.shot % 4 === 3; st.K.th = 0; Sfx.play('ccThrow'); st.pies.push(lens ? { who: 'lens', x, y, x0: x, y0: y, t: 0, T: 0.85 } : { who: 'bo', x, y, x0: x, y0: y, t: 0, T: T0, off: ((h % 200) / 100 - 1) * (38 + st.W.n * 3), h: st.K.below ? 60 : 130 }); },
+  hitBaker(st, x, y) {
+    const K = st.K; st.n.hit++; K.hits++; K.cream = st.R ? 1.5 : 1.8; K.mad = K.cream + 1; Sfx.play('ccSplat'); Sfx.play('ccMad'); FX.splash(x, y, 2, '#fff3dc'); FX.hit(x, y, { k: 0.8, col: '#fff3dc' }); FX.word(['Splat!', 'Yum!', 'Bullseye!', 'Take that!', 'Pie!'][st.n.hit % 5], x, y - 60, '#fff0c4', 36); st.cheer = 1; hitStop(0.05);
+    if (st.R) { const R = st.R; R.hits++; R.shake = 0.5; fxShake(0.3); if (R.hits >= CC.need && !st.bow) { st.bow = 0.001; Sfx.play('tzTada'); Sfx.play('ccCheer'); FX.boom(R.cx, R.cy - 130, 1.4); st.pies.length = 0; for (let i = 0; i < 60; i++) confetti(R.cx - 500 + Math.random() * 1000, R.cy - 420 + Math.random() * 200); } }
+  },
+
+  /* ---------- round and round in the ring ---------- */
+  enter(st) { const c = st.c, D = st.D, cy = CC.base; st.R = { cx: c.stop + CC.ring.rx, cy, phi: Math.PI, hits: 0, sink: 0, t: 0, shake: 0, hy: 0, hv: 0, laps: 0, pins: [], low: 0, next: 1.6, lowT: 9, walk: 0 }; st.K.on = false; st.K.cream = 0; st.pies.length = 0; st.cl.length = 0; HUD.chapter('Back in the Ring', 'Five pies for the baker'); Sfx.play('ccMad'); Sfx.play('ccCheer'); st.cheer = 1; D.on = true; this.seatWas = undefined; },
+  spot: (R, phi) => [R.cx + Math.cos(phi) * CC.ring.rx, R.cy + Math.sin(phi) * CC.ring.ry],
+  round(st, i, jump, dt) {
+    const R = st.R, D = st.D, phi0 = R.phi; R.t += dt; R.shake = Math.max(0, R.shake - dt); R.sink += (R.hits * 40 - R.sink) * Math.min(1, dt * 6); R.lowT += dt; const v1 = st.bow ? (Math.abs(Math.sin((R.phi - Math.PI / 2) / 2)) > 0.04 ? 460 : 0) : i.right ? CC.gas : i.left ? 0 : D.vx * 0.985; D.gas = i.right ? 1 : 0; D.vx += clamp(v1 - D.vx, -1100 * dt, 520 * dt); if (st.bow && !v1) D.vx = 0; R.phi -= D.vx * 1.45 / CC.ring.rx * dt; if (R.phi < -Math.PI) R.phi += Math.PI * 2;
+    if (jump && !R.hy) { R.hv = CC.hop; R.hy = 0.1; D.sv = -80; Sfx.play('ccBoing', 0.8); } if (R.hy > 0) { R.hy += R.hv * dt; R.hv -= CC.g * dt; if (R.hy <= 0) { R.hy = 0; D.sv = 220; Sfx.play('land'); } }
+    const [x, y] = this.spot(R, R.phi); D.x = x; D.y = y - R.hy; D.on = !R.hy; D.vy = -R.hv * (R.hy > 0); D.face = Math.sin(R.phi) >= 0 ? 1 : -1; D.rot = Math.cos(R.phi) * -0.05 * D.face; D.sv += (-D.sp * 260 - D.sv * 11) * dt; D.sp = clamp(D.sp + D.sv * dt, -9, 16); D.roll += D.vx * dt / 15; if (st.bow) return;
+    // rolling pins come the other way; one more with every second pie
+    const need = Math.min(3, 1 + Math.floor(R.hits / 2)); if (R.pins.length < need && R.t > 3 + R.pins.length * 2) R.pins.push({ a: R.phi + Math.PI * 0.9, imm: 0, t: 0 }); const near = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); for (const q of R.pins) { q.t += dt; q.a += 0.42 * dt; q.imm = Math.max(0, q.imm - dt); if (!q.imm && q.t > 1 && Math.abs(near(q.a, R.phi)) < 0.1 && R.hy < 22) { q.imm = 2; D.vx *= 0.35; this.bonk(st, 'Bonk!'); } }
+    // the paper banner over the track: duck, once a lap
+    const a = near(R.phi, 2.25), b = near(phi0, 2.25); if (a <= 0 && b > 0 && b < 1) { const t = { y: this.spot(R, 2.25)[1] - 166 }; this.under(st, t); R.lowT = t.hit ? 0 : 5; }
+    if (!st.K.cream && (R.next -= dt) <= 0) { R.next = 1.9; this.shoot(st, [R.cx + 6, R.cy - 250 + R.sink], 1.15); }
+  },
+
+  /* ---------- the parts, the walls, the camera, words ---------- */
+  story(st, dt) {
+    const D = st.D, c = st.c, F = st.flags, to = (k, a, b) => { if (st.part < k) { st.part = k; HUD.chapter(a, b); Sfx.play('ccCheer', 0.6); } }; if (st.shotIn === undefined) st.shotIn = 0;
+    to(0, 'Show Time!', 'Pip drives, Bo rides on the roof'); if (D.x > c.sec[1].x + 60) to(1, 'The Fairground', 'Pick up every clown'); if (D.x > c.sec[2].x + 40) to(2, 'The Old Town', 'Mind the pies'); if (D.x > c.sec[3].x - 60) to(3, 'Over the Rooftops', 'Hop from house to house'); if (D.x > c.sec[4].x) to(4, 'By the Moon', 'Faster!');
+    for (const [k, x] of [['wall', c.wall], ['wall2', c.wall2]]) if (!F[k] && D.x > x - 50) { F[k] = 0.001; Sfx.play('ccRip'); st.cheer = 1; FX.shards(x, D.y - 90, 40, ['#d8393c', '#fff0d4', '#b8232f'], 520); FX.smoke(x, D.y - 40, 14, 'rgba(255,236,206,0.8)', 22); fxShake(0.5); Cam.kick(14, 0); hitStop(0.06); FX.word('Rrrip!', x + 40, D.y - 230, '#fff0c4', 44); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); } else if (F[k]) F[k] += dt;
+    if (!st.K.on && !F.baker && D.x > c.baker) { F.baker = 1; Object.assign(st.K, { on: true, x: c.baker - 700, v: 640, t: 2.4 }); Sfx.play('ccMad'); Sfx.play('ccSmash'); HUD.say('The baker wants the pies back!', 2.4); }
+    if (st.K.sunk) st.K.sunk += dt; if (!F.moon && D.x >= c.moon && D.on && D.vx > 330 && !st.R) { F.moon = 1; D.on = false; D.air = 0; D.vy = -790; D.vx = 660; st.moonlit = 1; Sfx.play('ccFly'); D.sv = -100; st.cheer = 1; } if (st.fall) F.moon = F.van = 0; if (!F.van && D.x >= c.ramp[1] - 60 && D.x < c.ramp[1] + 60 && !st.fall) { F.van = 1; D.on = false; D.air = 0; D.vy = -620; D.vx = Math.max(D.vx, 560); D.sv = -100; Sfx.play('ccFly'); st.cheer = 1; } if (st.moonlit && (D.vy > 300 || D.on || st.fall)) st.moonlit = 0;
+    if (!st.R && D.x >= c.stop) this.enter(st); if (st.bow) this.finale(st, dt);
+  },
+  finale(st, dt) {
+    const R = st.R, b0 = st.bow, at = k => b0 < k && st.bow >= k; st.bow += dt; if (st.D.vx > 30 && st.bow > 1.2) st.bow = 1.2; const [a, b] = G.players; if (st.bow < 1.4) return; const u = clamp((st.bow - 1.4) / 0.7, 0, 1), y1 = R.cy + CC.ring.ry + 78;
+    if (at(1.4) || !st.row) { st.row = { P: st.P.map(p => p.slice()), pip: [a.x, a.y], bo: [b.x, b.y] }; Sfx.play('ccCheer'); Sfx.play('ccFly'); }
+    for (const [p, q, X] of [[a, st.row.pip, R.cx - 34], [b, st.row.bo, R.cx + 14]]) { p.x = q[0] + (X - q[0]) * u; p.y = q[1] + (y1 - 26 - q[1]) * u - Math.sin(u * 3.1416) * 90; p.rot = 0; p.face = p === a ? 1 : -1; p.pose = u < 1 ? 'cheer' : st.bow % 1.3 < 0.5 ? 'crouch' : 'cheer'; p.mood = 'joy'; p.hands = null; p.gaze = null; }
+    if (Math.random() < dt * 50) confetti(R.cx - 520 + Math.random() * 1040, R.cy - 430); st.cheer = 1; for (const k of [2.4, 3.2, 4]) if (at(k)) { Sfx.play('ccCheer', 0.7); FX.ring(R.cx, y1 - 60, 90, '#ffe27a', 5, 0.5); } if (st.bow > 5.4 && !st.done) { st.done = true; G.level.goal = { x: R.cx, y: y1 - 60 }; levelClear(); }
+  },
+  look(st, dt) {
+    const D = st.D, R = st.R, W0 = st.W; if (R) { if (!R.cam) { R.cam = 1; Cam.lock({ x: R.cx - 800, y: R.cy - 640, w: 1600, h: 900 }); } Cam.lead = { x: R.cx, y: R.cy + 70 }; Cam.cfg.min = 0.6; Cam.cfg.y = 0.5; Cam.cfg.look = 0; if (st.bow > 1.3 && !R.near) { R.near = 1; Cam.lock(null); Cam.show(R.cx - 440, R.cy - 296, 880, 495, 9); } return; }
+    for (const p of G.players) if (!p.grounded || !D.on) Cam.foot[p.id] = p.y + p.h; const chased = st.K.on && !st.K.below && st.K.x > D.x - 800 && !st.moonlit, x = D.x + (chased ? 170 : 210) + D.vx * 0.42; let y = Math.min(ccH(st.c, Math.min(x, st.c.end)), D.y + 40) + 10; if (!D.on && D.vy < 0) y = Math.min(y, D.y + 40);
+    // at a gate the bell must be in the picture; when the van is behind them, so must the baker
+    const gate = this.ahead(st, ['gate'], 520); if (gate && gate.by) y = Math.min(y, gate.by - 44); Cam.cfg.look = chased && !gate ? -80 : 0; const span = Math.max(60, D.y + 14 - Math.min(W0.at[1] - 26, y)); Cam.cfg.y += (clamp(0.77 - span * Cam.z / H / 2, 0.47, 0.68) - Cam.cfg.y) * Math.min(1, dt * 3); Cam.lead = { x, y };
+  },
+  hud() {
+    const st = G.mst, D = st.D, W0 = st.W, c = st.c, told = st.told, once = (k, id, f, n = 260) => { const q = k + id; if ((told[q] || 0) < n) { told[q] = (told[q] || 0) + 1; f(); } }; this.lens(st); HUD.count(0, g => this.face(g), st.L.length, c.clowns); HUD.count(1, g => { g.fillStyle = '#8a1a24'; circleOn(g, 0, 0.8, 7.6); g.fill(); g.fillStyle = '#e8322e'; circleOn(g, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.8)'; circleOn(g, -2.4, -2.6, 2); g.fill(); }, st.n.nose, c.noses); if (st.R) HUD.count(2, g => this.pieIcon(g, 0.62), st.R.hits, CC.need);
+    if (G.mode !== 'play' || st.bow || st.fall) return; const gate = st.R ? null : this.ahead(st, ['gate'], 420), low = this.low(st), T0 = Math.max(200, D.vx);
+    if (D.vx < 30 && !gate) once('gas', 0, () => HUD.prompt(0, 'right', 'Gas!'), 900); if (st.splats.length > 1) once('wipe', 0, () => HUD.prompt(0, 'act', 'Wipe!'), 400); if (st.R) { for (const q of st.R.pins) { const d = Math.sin(st.R.phi - q.a), k = Math.cos(st.R.phi - q.a); if (k > 0 && d > 0 && d < 0.5) once('pin', 0, () => HUD.prompt(0, 'jump', 'Hop!'), 300); } const a = Math.sin(st.R.phi - 2.25); if (a > 0 && a < 0.6 && Math.cos(st.R.phi - 2.25) > 0 && W0.n > 3) once('low', 1, () => HUD.prompt(1, 'down', 'Duck!'), 600); }
     else {
-      const w = st.flying.find(cl => cl.st === 'wait' && cl.x > rx - 40 && cl.x < rx + 700);
-      if (w) {
-        out.scoop = w;
-        const d = w.x - rx;
-        out.vWant = Math.min(out.vWant, clamp(Math.abs(d) * 0.6, 40, 90) * (d >= 0 ? 1 : -1));
-        if (Math.abs(d) < 90) { out.vWant = clamp(d * 1.5, -60, 60); }
-        out.dWhy = out.dWhy === 'pace' ? 'scoop' : out.dWhy;
-        if (Math.abs(d) < 120) { out.uWant = clamp(d, -S.uMax, S.uMax); out.pWhy = 'scoop'; }
-      }
+      const an = this.ahead(st, ['duck', 'cow', 'elephant'], 480); if (an) HUD.prompt(0, 'act', 'Honk!'); const cr = this.ahead(st, ['crate'], T0 * 0.6); let pit = null; for (const g of c.gaps) if (g[0] > D.x && g[0] < D.x + T0 * 0.5 && g[0] > c.ramp[1] + 60 && g !== c.gaps[c.gaps.length - 1]) pit = g; if (cr || pit) once('hop', 0, () => HUD.prompt(0, 'jump', 'Hop!'), 700);
+      if (low && low.x < D.x + T0 * 0.95 && (W0.n > 3 || W0.pop)) once('low', 1, () => HUD.prompt(1, 'down', 'Duck!'), 900);
+      if (gate) { if (D.x > gate.bx + 70) HUD.prompt(0, 'left', 'Back a bit'); else if (D.x < gate.bx - 90) HUD.prompt(0, 'right', 'Under the bell'); else HUD.prompt(1, 'down', W0.hold > 0.35 ? 'Let go!' : 'Hold it'); }
     }
-    if (out.duck && out.pWhy === 'catch') out.duck = best && best.t > 0.6;
-    return out;
-  }
+    if (st.cl.some(q => q.s === 'leap')) once('lean', 1, () => HUD.prompt(1, ['left', 'right'], 'Catch!'), 420); if (W0.bags && (st.R || st.K.on && !st.K.below && st.K.cream <= 0 && D.x - st.K.x < 640)) once('toss', 1, () => HUD.prompt(1, 'act', 'Throw!'), 700);
+  },
+});
+/* ---------- the pictures ---------- */
+// the light of each part: it glides from one to the next while they drive
+const CC_DAY = {
+  top: { day: 0.86, dayCol: '#ffe2c6', rays: 0.06, sun: [480, -40], sunCol: '#ffe6b0', haze: 0.05, hazeCol: '#5a2438', bloom: 0.3, mist: 0, mistCol: '#ffe0c0', shadowTint: '#2c1238', lightTint: '#fff0d0', vignette: 0.34 },
+  fair: { day: 1, dayCol: '#fff2de', rays: 0.34, sun: [742, 208], sunCol: '#ffdc96', haze: 0.06, hazeCol: '#ffdcae', bloom: 0.28, mist: 0, mistCol: '#ffe8c8', shadowTint: '#3a2a58', lightTint: '#ffeccc', vignette: 0.24 },
+  town: { day: 0.94, dayCol: '#ffe2d6', rays: 0.26, sun: [250, 262], sunCol: '#ffbe88', haze: 0.08, hazeCol: '#e8b0a8', bloom: 0.3, mist: 0, mistCol: '#ffd8c8', shadowTint: '#38285c', lightTint: '#ffe6c8', vignette: 0.28 },
+  roof: { day: 0.88, dayCol: '#ffd2bc', rays: 0.4, sun: [600, 322], sunCol: '#ffae62', haze: 0.1, hazeCol: '#e88a78', bloom: 0.32, mist: 0.1, mistCol: '#ffb89a', shadowTint: '#301e58', lightTint: '#ffdcae', vignette: 0.32 },
+  night: { day: 0.82, dayCol: '#c0ccff', rays: 0.08, sun: [700, 150], sunCol: '#dfe6ff', haze: 0.1, hazeCol: '#41558f', bloom: 0.34, mist: 0.2, mistCol: '#8a9cd8', shadowTint: '#0e1a48', lightTint: '#fff0cc', vignette: 0.38 },
+};
+CC_DAY.ring = Object.assign({}, CC_DAY.top, { day: 0.92 });
+const CC_SCENE = { top: 'w26top', fair: 'w26fair', town: 'w26town', roof: 'w26roofs', night: 'w26night', ring: 'w26top' };
 
-  /* ---------- camera and mirror ---------- */
-  function cam(st, dt) {
-    const car = st.car, c = st.c;
-    let tx = car.s - W * S.camLead + clamp(car.v * 0.4, -40, 110);
-    if (st.state === 'end') tx = c.end.x - W * 0.55;
-    tx = clamp(tx, c.x0, c.len - W);
-    st.cam.x += (tx - st.cam.x) * Math.min(1, dt * 3);
-    if (car.s + S.front + 30 - st.cam.x > W - 10) st.cam.x = car.s + S.front + 30 - (W - 10);
-    if (car.s + S.back - 30 - st.cam.x < 0) st.cam.x = car.s + S.back - 30;
-  }
-  function mirror(st) {
-    const cx = st.cam.x, cy = carY(st);
-    K.place(st.drive, st.car.s + 18 - cx, cy - 26);
-    K.place(st.pop, roofX(st) + st.pp.u - cx, cy - S.roofH - (st.pp.duck ? 0 : 16));
-  }
+Object.assign(MODES.clowncar, {
+  sp(k, w, h, ox, oy, f, q = 1.15) { return artSprite('cc2' + k, w, h, ox, oy, f, q); },
+  // which part of the world is at x: [from, to, how far along]
+  zone(c, x) { const Z = [[c.wall - 40, c.wall + 160, 'top', 'fair'], [7760, 8240, 'fair', 'town'], [c.ramp[0] - 120, c.ramp[1] + 260, 'town', 'roof'], [c.chute + 60, c.chute + 560, 'roof', 'night'], [c.wall2 - 40, c.wall2 + 160, 'night', 'ring']]; for (const [a, b, p, q] of Z) if (x < b) return [p, q, clamp((x - a) / (b - a), 0, 1)]; return ['ring', 'ring', 0]; },
+  light(c, x) { const [a, b, k] = this.zone(c, x), A = CC_DAY[a], B = CC_DAY[b], L = {}; for (const q in A) L[q] = k <= 0 ? A[q] : k >= 1 ? B[q] : typeof A[q] === 'string' ? Brush.mix(A[q], B[q], k) : Array.isArray(A[q]) ? A[q].map((v, i) => v + (B[q][i] - v) * k) : A[q] + (B[q] - A[q]) * k; Lumen.look(L); return k > 0.5 ? b : a; },
+  backdrop() {
+    const st = G.mst, c = st.c; if (!c) return false; const V = Cam.view(), mx = V.x + V.w / 2, D = st.D;
+    // the moon grows while they fly past it
+    { const u = clamp((D.x - (c.moon - 700)) / 1000, 0, 1) * (1 - clamp((D.x - c.river[1] - 100) / 700, 0, 1)), e = u * u * (3 - 2 * u); P26.moon = { x: 700 - e * 190, y: 150 + e * 66, r: 62 + e * 118 }; }
+    const wall = mx < c.wall + 1400 ? c.wall : mx > c.wall2 - 1400 ? c.wall2 : null; if (wall) { const [l, r] = wall === c.wall ? ['w26top', 'w26fair'] : ['w26night', 'w26top'], X = (wall - V.x) / V.w * W; if (X <= 0) Backdrop.draw(r); else if (X >= W) Backdrop.draw(l); else { for (const [n, x0, w] of [[l, 0, X], [r, X, W - X]]) { ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, w, H); ctx.clip(); Backdrop.draw(n); ctx.restore(); } } return true; }
+    const [a, b, k] = this.zone(c, mx); Backdrop.draw(CC_SCENE[k >= 1 ? b : a]); if (k > 0 && k < 1) { ctx.save(); ctx.globalAlpha = k; Backdrop.draw(CC_SCENE[b]); ctx.restore(); } return true;
+  },
 
-  /* ---------- drawing ---------- */
-  const LOOK = {
-    midway: { skyT: '#ff9a7a', skyB: '#ffe0a8', far: '#c9708a', ground: '#d9b47a', path: '#e8c88e', pathD: '#c9a46a' },
-    carousel: { skyT: '#8a7aff', skyB: '#ffc8d8', far: '#a86aa8', ground: '#c9a46a', path: '#e2c28a', pathD: '#bf9a62' },
-    funhouse: { skyT: '#5a4aa8', skyB: '#ff9ac0', far: '#7a4a8a', ground: '#b8946a', path: '#d8b882', pathD: '#b08c5a' },
-    bigtop: { skyT: '#2a2050', skyB: '#ff8a6a', far: '#5a3060', ground: '#b08a5a', path: '#d0ae78', pathD: '#a8844e' },
-  };
-  function draw(st) {
-    const lk = LOOK[st.look] || LOOK.midway, cx = st.cam.x, t = G.clock;
-    const g = ctx.createLinearGradient(0, 0, 0, S.road);
-    g.addColorStop(0, lk.skyT); g.addColorStop(1, lk.skyB);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // a low sun and a hazy line of trees and rooftops far behind the fair
-    ctx.fillStyle = 'rgba(255,250,220,0.25)'; circle(W * 0.78, 170, 70); ctx.fill();
-    ctx.fillStyle = 'rgba(255,250,230,0.55)'; circle(W * 0.78, 170, 42); ctx.fill();
-    { const sk = cx * 0.06; ctx.fillStyle = mixCol(lk.far, lk.skyB, 0.45);
-      ctx.beginPath(); ctx.moveTo(0, 330);
-      for (let x = -40; x <= W + 40; x += 20) { const n = Math.floor((x + sk) / 20), hh = hash(n, 3); ctx.lineTo(x - (sk % 20), 300 - (hh % 3 === 0 ? 30 + hh % 24 : 10 + Math.abs(Math.sin(n * 0.7)) * 16)); }
-      ctx.lineTo(W, 330); ctx.closePath(); ctx.fill(); ctx.fillRect(0, 328, W, S.road - 328); }
-    // far: a ferris wheel and tents (slow parallax)
-    const far = cx * 0.15;
-    for (let i = -1; i < 4; i++) {
-      const n = Math.floor(far / 520) + i, x = n * 520 - far + 160;
-      if (n % 2 === 0) ferris(x, 250, 110, t * 0.3 + n);
-      else K.tent(x, 330, 220, 170, n % 4 === 1 ? ['#e8443a', '#fff4e6'] : ['#5b95ff', '#fff4e6']);
-    }
-    ctx.fillStyle = lk.far; ctx.globalAlpha = 0.35; ctx.fillRect(0, 300, W, S.road - 300); ctx.globalAlpha = 1;
-    // near booths (mid parallax)
-    const mid = cx * 0.5;
-    for (let i = -1; i < 5; i++) {
-      const n = Math.floor(mid / 300) + i, x = n * 300 - mid;
-      booth(x + 40, S.road - 46, n);
-    }
-    K.bunting(-20, 120, W + 20, 140, 18, 30);
-    // the road: packed sawdust with wheel ruts, a kerb of painted boards, then the dirt verge with pebbles, straw,
-    // popcorn, footprints and dropped tickets (one picture per stretch look, repeating every 480 px)
-    { const y0 = S.road - 12, rh = H - y0;
-      K.strip(K.pic('w26road|' + st.look, 480, rh, c => roadTile(c, 480, rh, lk)), 480, rh, cx, y0); }
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    for (const s of st.c.signs) if (s.x > cx - 200 && s.x < cx + W + 200) drawSign(s);
-    for (const sd of st.c.stands) if (sd.x > cx - 120 && sd.x < cx + W + 120) drawStand(st, sd);
-    for (const b of st.c.banners) if (b.x > cx - 120 && b.x < cx + W + 120) drawBanner(b);
-    for (const pi of st.c.pies) if (pi.x > cx - 60 && pi.x < cx + W + 60) drawPie(pi);
-    for (const a of st.c.animals) if (a.x > cx - 160 && a.x < cx + W + 160) drawAnimal(a, t);
-    if (st.c.end) drawTent(st.c.end.x, false);
+  /* ---------- what stands beside the road ---------- */
+  decor(c) {
+    if (c.deco) return c.deco; const L = [], R = Brush.rng(23), S = c.sec.map(q => q.x), add = (kind, x, v = 0, o = {}) => L.push(Object.assign({ kind, x, v, y: ccH(c, x) - 13 }, o)), clear = (x, d, kinds) => !c.T.some(t => kinds.includes(t.kind) && Math.abs(t.x - x) < d);
+    // the tent: seats full of people, drums, poles
+    for (let x = -300; x < c.wall - 60; x += 360) add('seats', x + 180, Math.abs(Math.round(x / 360)) % 3); for (const x of [250, 1010]) add('pole', x); for (const [x, v] of [[620, 0], [690, 1], [1180, 2], [1390, 0]]) add('drum', x, v);
+    // the fair
+    const F = ['tentA', 'popcorn', 'carousel', 'striker', 'balloons', 'tentB', 'floss', 'helter', 'swings', 'ducks', 'tentC', 'popcorn', 'striker', 'carousel', 'floss', 'tentA', 'helter', 'balloons', 'swings', 'ducks'], w = { tentA: 420, tentB: 380, tentC: 440, carousel: 400, swings: 380, striker: 170, helter: 250 }; let x = c.wall + 240, i = 0; while (x < S[2] - 420) { const k = F[i++ % F.length], q = w[k] || 270; add(k, x + q / 2, i); if (R() < 0.8) add('folk', x + q + 6, i, { out: 0 }); x += q * 0.98 + 40; } for (let x = c.wall + 120, n = 0; x < S[2] - 200; x += 300, n++) add('line', x, n % 2, { w: 300 });
+    // the town: one house by the other, with a square now and then
+    x = S[2] - 60; i = 0; while (x < c.ramp[0] - 60) { const bal = c.T.find(t => t.kind === 'balcony' && t.look === 'window' && t.x > x && t.x < x + 520), q = bal && bal.x < x + 270 ? 270 : 215 + (i * 53) % 70; if (bal && bal.x < x + 270) { const X = bal.x; add('house', X, i + 40, { w: 276, h: bal.up + 96, bal: bal.up - 13, z: 1 }); x = X + 138; } else if (i % 4 === 2) { add(i % 8 === 2 ? 'fountain' : 'tree', x + 110, i); x += 220; } else { add('house', x + q / 2, i, { w: q, h: [190, 262, 226, 320][i % 4] }); x += q - 2; } i++; } for (let x = S[2] + 60, n = 0; x < c.ramp[0] - 100; x += 330, n++) { add('lamp', x, 0, { s: 132 }); if (n % 2) add('folk', x + 150, n + 4, { out: 1 }); } for (const x of [8760, 10360, 12080, 13260]) add('flags', x, 0, { w: 380 });
+    // the road by the river
+    const N0 = c.chute + 460, N1 = c.wall2 - 520; for (let x = N0, n = 0; x < N1; x += 128 + (n * 37) % 90, n++) { if (x > c.river[0] - 420 && x < c.river[1] + 120) continue; const k = ['oak', 'bush', 'lantern', 'pine', 'cottage', 'bush', 'lantern', 'poplar', 'hay', 'bush'][n % 10]; if (k === 'cottage' && !clear(x, 150, ['low', 'smash'])) continue; add(k, x, n, k === 'lantern' ? { s: 118 } : {}); }
+    add('bridge', c.river[0] - 330, 0); add('bridge', c.river[1] + 46, 1); add('bigtop', c.wall2 + 330, 0, { y: ccH(c, c.wall2 - 330) - 8 }); for (let x = c.wall2 + 300; x < c.end + 300; x += 360) add('seats', x, Math.round(x / 360) % 3, { y: CC.base - 172 });
+    const Z = { seats: 0, house: 1, bigtop: 0, line: 5, folk: 6, lamp: 6, lantern: 6, flags: 5, bush: 4 }; L.sort((a, b) => (Z[a.kind] === undefined ? 3 : Z[a.kind]) - (Z[b.kind] === undefined ? 3 : Z[b.kind]) || a.x - b.x); return (c.deco = L);
+  },
+  prop(d, st, t) {
+    const k = d.kind, v = d.v, B = Brush, c = ctx, put = (key, w, h, ox, oy, f, q) => blitSprite(this.sp(key, w, h, ox, oy, f, q), d.x, d.y);
+    if (k === 'seats') { put('seats' + v, 380, 250, 190, 230, c => { c.fillStyle = '#4a1c30'; c.fillRect(-184, -150, 368, 160); P26.stands(c, -180, 180, -46, 4, 15, 11 + v * 7); B.boards(c, -188, -34, 376, 44, '#b8303c', v + 3, { row: 15 }); c.fillStyle = '#f2b63c'; c.fillRect(-188, -37, 376, 6); c.fillStyle = 'rgba(255,250,215,0.7)'; c.fillRect(-188, -37, 376, 1.6); for (let i = 0; i < 6; i++) P26.star(c, -155 + i * 62, -12, 10, '#f6e2bd'); }); const ch = P26.cheer; for (let i = 0; i < 6; i++) { const h = hash(i + v * 9, 17), u = Math.max(0, Math.sin(t * (6 + h % 4) + i * 2)) * (0.15 + ch); if (u < 0.05) continue; const X = d.x - 160 + (h >>> 6) % 320, Y = d.y - 66 - (h >>> 16) % 3 * 24 - u * 10, sk = ['#f2c79c', '#a86b45', '#d99f72'][h % 3], tp = ['#e0574a', '#4a90d9', '#f2b63c', '#5fb36a'][(h >>> 3) % 4]; ctx.strokeStyle = sk; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X - 7, Y + 9); ctx.lineTo(X - 11, Y - 9); ctx.moveTo(X + 7, Y + 9); ctx.lineTo(X + 11, Y - 9); ctx.stroke(); ctx.fillStyle = tp; ctx.beginPath(); ctx.ellipse(X, Y + 16, 11, 11, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = sk; circle(X, Y, 7); ctx.fill(); ctx.fillStyle = '#7a2632'; ctx.beginPath(); ctx.arc(X, Y + 2, 2.6, 0, Math.PI); ctx.fill(); } }
+    else if (k === 'pole') { put('pole', 90, 760, 45, 750, c => P26.pole(c, 0, 0, 740, 26)); }
+    else if (k === 'drum') put('drum' + v, 130, 90, 65, 80, c => P26.drum(c, 0, 0, 92 - v * 12, 44 + v * 9, { a: ['#d8393c', '#2f9aa6', '#3f6fc0'][v] }));
+    else if (k.startsWith('tent')) { const q = { tentA: ['#d8393c', '#fff0d4', '#2f9aa6'], tentB: ['#3f78c8', '#fff0d4', '#f2b63c'], tentC: ['#e0852e', '#fff2d8', '#d8393c'] }[k]; put(k, 460, 440, 230, 424, c => P26.tent(c, 0, 0, k === 'tentB' ? 330 : 390, k === 'tentB' ? 330 : 352, { a: q[0], b: q[1], flag: q[2], n: 14 })); Lumen.lamp(d.x, d.y - 40, 90, '#ffb45a', 0.4); }
+    else if (['popcorn', 'balloons', 'floss', 'ducks'].includes(k)) { put('stall' + k, 240, 220, 120, 206, c => P26.stall(c, k, v)); Lumen.lamp(d.x, d.y - 120, 110, '#ffcf80', 0.35); if (k === 'balloons') { ctx.save(); ctx.translate(d.x + 96, d.y - 40); ctx.rotate(Math.sin(t * 1.3 + v) * 0.07); blitSprite(this.sp('bun', 130, 170, 65, 150, c => P26.balloons(c, 11, 14, 5, 0, -96)), 0, 0); ctx.restore(); } if (k === 'popcorn') for (let i = 0; i < 6; i++) { const u = (t * 1.3 + i * 0.37) % 1, h = hash(i, Math.floor(t * 1.3 + i * 0.37)); ctx.fillStyle = '#ffeeb0'; circle(d.x + 53 + (h % 20 - 10) * u, d.y - 84 - Math.sin(u * 3.14) * (10 + h % 9), 2.2); ctx.fill(); } }
+    else if (k === 'carousel') { put('cbase', 360, 210, 180, 184, c => P26.ride(c, 'base')); const n = 8, H2 = []; for (let i = 0; i < n; i++) { const a = -t * 0.7 + i / n * 6.283; H2.push([a, Math.sin(a), i]); } H2.sort((p, q) => p[1] - q[1]); for (const [a, s, i] of H2) { ctx.save(); ctx.translate(d.x + Math.cos(a) * 122, d.y - 52 + s * 12 - Math.sin(t * 2.6 + i * 1.7) * 9); const f = 0.74 + s * 0.1; ctx.scale(f * (s > 0 ? 1 : -1), f); blitSprite(this.sp('horse' + i % 4, 100, 160, 46, 116, c => P26.ride(c, 'horse', ['#fff0d4', '#c98a5a', '#8fb8d0', '#e8b0b8'][i % 4])), 0, 0); ctx.restore(); } put('ctop', 400, 270, 200, 260, c => { c.beginPath(); c.rect(-200, -262, 400, 124); c.clip(); P26.ride(c, 'top'); }); for (let i = 0; i < 16; i++) if ((i + Math.floor(t * 4)) % 2) { const X = d.x - Math.cos(i / 15 * Math.PI) * 176; ctx.fillStyle = '#fff6cc'; circle(X, d.y - 150, 3.4); ctx.fill(); } Lumen.lamp(d.x, d.y - 110, 200, '#ffcf80', 0.45); }
+    else if (k === 'striker') { put('striker', 90, 330, 45, 314, c => P26.striker(c)); const u = (t * 0.42 + v * 0.3) % 1, y = u < 0.2 ? 1 - Math.pow(1 - u / 0.2, 2) : u < 0.5 ? 1 - Math.pow((u - 0.2) / 0.3, 2) : 0; ctx.fillStyle = '#3a2440'; rr(d.x - 8, d.y - 24 - y * 236, 16, 8, 3); ctx.fill(); if (u > 0.18 && u < 0.32) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = -0.3 - i * 0.42, r = 28 + (u - 0.18) * 90; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(a) * r, d.y - 280 + Math.sin(a) * r); ctx.lineTo(d.x + Math.cos(a) * (r + 9), d.y - 280 + Math.sin(a) * (r + 9)); ctx.stroke(); } } }
+    else if (k === 'helter') { put('helter', 200, 400, 100, 384, c => P26.helter(c)); const u = (t * 0.3 + v * 0.21) % 1, n = Math.floor(u * 4), f = u * 4 - n, w = 66 - (3 - n) * 7, y = -36 - (3 - n) * 62, X = -w + 2 * w * f, Y = (y - 32) * (1 - f) * (1 - f) + 2 * f * (1 - f) * (y + 22) + f * f * (y + 2) - 6; ctx.save(); ctx.translate(d.x + X, d.y + Y); ctx.rotate(0.5 - f * 0.7); ctx.scale(0.6, 0.6); blitSprite(this.cl(v, 'leap'), 0, 6); ctx.restore(); }
+    else if (k === 'swings') { put('swmast', 190, 340, 95, 326, c => { c.fillStyle = 'rgba(40,20,30,0.28)'; c.beginPath(); c.ellipse(0, 1, 70, 7, 0, 0, 6.3); c.fill(); P26.drum(c, 0, 0, 120, 30, { a: '#2f9aa6', n: 9 }); P26.pole(c, 0, -24, 214, 22, { a: '#2f9aa6' }); }); P26.swings(t + v, d.x, d.y, (i, X, Y, s, ca) => { ctx.save(); ctx.translate(X, Y); ctx.rotate(-ca * 0.5); ctx.scale(s * 0.72, s * 0.72); blitSprite(this.cl(i, 'leap'), 0, 12); ctx.fillStyle = '#7a3040'; rr(-9, 6, 18, 4, 2); ctx.fill(); ctx.restore(); }); put('swtop', 200, 110, 100, 330, c => { c.beginPath(); c.rect(-100, -330, 200, 110); c.clip(); P26.tent(c, 0, -190, 176, 118, { a: '#d8393c', n: 12, door: false }); }); }
+    else if (k === 'line') { const y1 = ccH(st.c, d.x + 300) - 13, h = 214; put('lpost', 20, 240, 10, 232, c => { c.fillStyle = '#5a3040'; c.fillRect(-3, -218, 6, 218); c.fillStyle = '#a8603a'; c.fillRect(-3, -218, 2.4, 218); P26.star(c, 0, -222, 8, '#f2b63c'); }); const n = 12; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, X = d.x + u * 300, Y = d.y + (y1 - d.y) * u - h + Math.sin(u * 3.14) * 34, w = Math.sin(t * 2.4 + i + d.x) * 0.16; ctx.save(); ctx.translate(X, Y); ctx.rotate(w); ctx.fillStyle = ['#d8393c', '#fff0d4', '#f2b63c', '#2f9aa6'][i % 4]; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.lineTo(0, 17); ctx.fill(); ctx.restore(); } ctx.strokeStyle = '#f0dcb0'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i <= 14; i++) ctx.lineTo(d.x + i / 14 * 300, d.y + (y1 - d.y) * i / 14 - h + Math.sin(i / 14 * 3.14) * 34); ctx.stroke(); }
+    else if (k === 'flags') { const Y = d.y - 318, n = 15; ctx.strokeStyle = 'rgba(240,220,190,0.9)'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i <= 16; i++) ctx.lineTo(d.x + (i / 16 - 0.5) * d.w, Y + Math.sin(i / 16 * 3.14) * 46); ctx.stroke(); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, w = Math.sin(t * 2.2 + i) * 0.18; ctx.save(); ctx.translate(d.x + (u - 0.5) * d.w, Y + Math.sin(u * 3.14) * 46); ctx.rotate(w); ctx.fillStyle = ['#e0574a', '#fff0d4', '#f2b63c', '#4a90a8'][i % 4]; ctx.fillRect(-7, 0, 14, 17); ctx.fillStyle = 'rgba(80,30,60,0.2)'; ctx.fillRect(-7, 0, 14, 3); ctx.restore(); } }
+    else if (k === 'folk') { const near = Math.abs(st.D.x - d.x) < 520, n = 4; for (let i = 0; i < n; i++) { const q = (v + i) % 6, up = near && Math.sin(t * 7 + i * 1.9 + v) > -0.2, y = near ? Math.abs(Math.sin(t * 7 + i * 1.9 + v)) * 9 : Math.sin(t * 1.4 + i * 2) * 1; blitSprite(this.sp('folk' + q + up, 60, 80, 30, 62, c => { const R = Brush.rng(q * 31 + 5); P26.person(c, 0, -26, 21, R, { arms: up }); }), d.x + (i - 1.5) * 31, d.y - y); } put('rail' + d.out, 170, 60, 85, 44, d.out ? c => { B.boards(c, -80, -22, 160, 24, '#8a5a44', 3, { row: 12 }); for (let i = 0; i < 18; i++) { c.fillStyle = ['#4f8a3e', '#6aa84c', '#3f7438'][i % 3]; circleOn(c, -76 + i * 9, -24 - (i % 3) * 2, 6.4); c.fill(); } for (let i = 0; i < 15; i++) { c.fillStyle = ['#ff7f9c', '#ffd447', '#ffffff', '#ff6a4a'][i % 4]; circleOn(c, -74 + i * 10.6, -27 - (i * 5) % 7, 3); c.fill(); } } : c => { c.fillStyle = 'rgba(40,20,30,0.25)'; c.fillRect(-80, -1, 160, 4); for (const x of [-78, 0, 78]) { c.fillStyle = '#b8303c'; rrOn(c, x - 4, -34, 8, 36, 3); c.fill(); c.fillStyle = '#f2b63c'; circleOn(c, x, -36, 5); c.fill(); } for (const [y, col] of [[-28, '#fff0d4'], [-14, '#d8393c']]) { c.fillStyle = col; c.fillRect(-78, y, 156, 8); c.fillStyle = 'rgba(60,20,40,0.25)'; c.fillRect(-78, y + 6, 156, 2); } }); }
+    else if (k === 'house') { const q = P26.TOWN[v % 7]; put('house' + v, d.w + 60, d.h + d.w * 0.7 + 40, d.w / 2 + 30, d.h + d.w * 0.7 + 26, c => P26.house(c, 0, 0, d.w, d.h, { wall: q.wall, roof: q.roof, lit: 0.42, balcony: d.bal }, v + 3)); if (v % 3 === 0) Lumen.lamp(d.x + 20, d.y - 40, 120, '#ffc476', 0.4); }
+    else if (k === 'tree' || ['oak', 'pine', 'poplar'].includes(k)) { const s = k === 'tree' ? 260 : 210 + (v * 17) % 70, night = k !== 'tree'; put(k + v % 4, s * 1.1, s * 1.16, s * 0.55, s * 1.08, c => { B.tree(c, 0, 0, s, { leaf: night ? ['#3f6a4c', '#4a7a50', '#38604c', '#557f4a'][v % 4] : '#9a9a4a' }, v + 2, night ? k : 'oak'); if (!night) { B.boards(c, -52, -13, 104, 14, '#8a5a44', 2, { row: 14 }); } }); }
+    else if (k === 'fountain') { put('fount', 230, 170, 115, 156, c => { c.fillStyle = 'rgba(40,20,50,0.3)'; c.beginPath(); c.ellipse(0, 1, 104, 8, 0, 0, 6.3); c.fill(); c.save(); c.beginPath(); c.moveTo(-96, -34); c.lineTo(96, -34); c.lineTo(84, 0); c.lineTo(-84, 0); c.clip(); B.stones(c, -98, -36, 196, 38, '#b8a8a8', 4, { row: 12, moss: 0.6 }); c.restore(); c.fillStyle = '#d8c8c0'; rrOn(c, -102, -42, 204, 10, 4); c.fill(); c.fillStyle = '#6fa8c0'; c.beginPath(); c.ellipse(0, -40, 92, 5, 0, 0, 6.3); c.fill(); c.fillStyle = '#b8a8a8'; c.fillRect(-9, -112, 18, 74); c.fillStyle = '#d8c8c0'; c.beginPath(); c.ellipse(0, -84, 48, 9, 0, 0, Math.PI); c.fill(); c.beginPath(); c.ellipse(0, -112, 26, 7, 0, 0, Math.PI); c.fill(); circleOn(c, 0, -126, 11); c.fill(); }); ctx.lineCap = 'round'; for (let i = 0; i < 14; i++) { const u = (t * 1.1 + i / 14) % 1, s = i & 1 ? 1 : -1, r = 30 + (i % 4) * 9; ctx.fillStyle = `rgba(214,240,255,${0.8 - u * 0.5})`; circle(d.x + s * r * u, d.y - 134 - Math.sin(u * 2.4) * 22 + u * u * 96, 2.6); ctx.fill(); } }
+    else if (k === 'lamp' || k === 'lantern') { const s = d.s; put(k, s * 0.4, s * 1.2, s * 0.2, s * 1.12, c => P26.post(c, 0, 0, s)); const n = k === 'lantern'; Lumen.lamp(d.x, d.y - s * 0.9, n ? 210 : 130, '#ffc870', n ? 0.95 : 0.55); if (n) { const g = ctx.createRadialGradient(d.x, d.y - s * 0.9, 2, d.x, d.y - s * 0.9, 34); g.addColorStop(0, 'rgba(255,226,150,0.55)'); g.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = g; ctx.fillRect(d.x - 34, d.y - s * 0.9 - 34, 68, 68); } }
+    else if (k === 'bush') put('bush' + v % 3, 150, 90, 75, 78, c => { B.bush(c, -18, 2, 80 + v % 3 * 10, { leaf: '#4a7a4c' }, v + 1); B.bush(c, 30, 2, 62, { leaf: '#3f6a50' }, v + 5); });
+    else if (k === 'hay') put('hayr', 120, 90, 60, 80, c => { P26.hay(c, -14, 0, 30); P26.hay(c, 32, 0, 21); });
+    else if (k === 'cottage') { put('cott' + v % 2, 250, 220, 125, 208, c => { B.house(c, 0, 0, 200, { wall: '#c8b8a8', roof: ['#8a4a48', '#5a5a80'][v % 2], glass: '#ffd27a' }, v + 2); }); Lumen.lamp(d.x - 58, d.y - 80, 90, '#ffc470', 0.8); Lumen.lamp(d.x + 58, d.y - 80, 90, '#ffc470', 0.8); BackLife.smoke(t + v, d.x + 46, d.y - 204, 1.4, '170,180,220'); }
+    else if (k === 'bridge') { put('btower', 150, 420, 75, 330, c => { B.stones(c, -46, -250, 92, 340, '#8f8aa0', 6, { row: 16 }); for (let i = 0; i < 4; i++) { c.fillStyle = '#8f8aa0'; c.fillRect(-56 + i * 31, -282, 19, 24); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-56 + i * 31, -282, 19, 3); } B.stones(c, -56, -262, 112, 22, '#a39db0', 3, { row: 11, moss: 0 }); c.fillStyle = '#241a38'; rrOn(c, -13, -196, 26, 44, 13); c.fill(); c.fillStyle = '#ffd27a'; rrOn(c, -9, -192, 18, 37, 9); c.fill(); }); Lumen.lamp(d.x, d.y - 174, 130, '#ffc870', 0.9); if (!v) { ctx.strokeStyle = '#c8b89a'; ctx.lineWidth = 3; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(d.x + 20, d.y - 236); ctx.lineTo(st.c.river[0] - 14, ccH(st.c, st.c.river[0] - 14) - 6); ctx.stroke(); ctx.setLineDash([]); } }
+    else if (k === 'bigtop') { ctx.save(); ctx.beginPath(); ctx.rect(d.x - 1200, d.y - 900, st.c.wall2 - d.x + 1200, 960); ctx.clip(); put('btop', 1240, 960, 620, 940, c => P26.tent(c, 0, 0, 1080, 780, { n: 26, door: false, flag: '#f2b63c' }), 1.01); ctx.restore(); for (let i = 0; i < 7; i++) Lumen.lamp(st.c.wall2 - 40 - i * 44, d.y - 330, 110, '#ffcf80', 0.45); }
+  },
+  cl(v, pose, pied) { return this.sp('cl' + v % 7 + pose + (pied ? 'p' : ''), 56, 66, 28, 54, c => P26.clown(c, v, pose, pied), 1.7); },
+  // the tent wall across the road, and the hole they leave in it
+  wall(st, x, f, t) {
+    if (!Cam.see(x, CC.base - 300, 700)) return; const y = ccH(st.c, x), w = 58; blitSprite(this.sp('wall', 120, 1120, 60, 1060, c => { for (let i = 0; i < 4; i++) { const X = -w / 2 + i * w / 4, g = c.createLinearGradient(X, 0, X + w / 4, 0), col = i & 1 ? '#f6e2bd' : '#d0333b'; g.addColorStop(0, Brush.dark(col, 0.4)); g.addColorStop(0.45, col); g.addColorStop(1, Brush.dark(col, 0.3)); c.fillStyle = g; c.fillRect(X, -1060, w / 4 + 0.6, 1066); } c.fillStyle = '#e0a83c'; c.fillRect(-w / 2 - 3, -1060, 5, 1066); c.fillRect(w / 2 - 2, -1060, 5, 1066); c.fillStyle = 'rgba(40,8,30,0.35)'; c.fillRect(-w / 2, -30, w, 36); }), x, y);
+    if (!f) return; // the hole: the shape of a car and a tower, with torn edges that flap
+    const h = 330, n = 16, L = [], a = t * 9; for (let i = 0; i <= n; i++) L.push([x - w / 2 - 6, y - h + i * h / n]); const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0), night = x > 20000; g.addColorStop(0, night ? '#23336a' : '#4a2030'); g.addColorStop(1, night ? '#6a2c38' : '#ffe2ae'); ctx.fillStyle = g; ctx.beginPath(); for (let i = 0; i <= n; i++) ctx.lineTo(x - w / 2 + 2 + (i & 1) * 7, y - h + i * h / n + 2); for (let i = n; i >= 0; i--) ctx.lineTo(x + w / 2 - 2 - (i & 1) * 7, y - h + i * h / n + 2); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { const Y = y - h + 18 + i * 46, q = 13 + Math.sin(a + i * 1.3 + s) * 5; ctx.fillStyle = (i & 1) ? '#f6e2bd' : '#d0333b'; ctx.beginPath(); ctx.moveTo(x + s * w / 2, Y - 20); ctx.lineTo(x + s * (w / 2 + q), Y + Math.sin(a + i) * 5); ctx.lineTo(x + s * w / 2, Y + 20); ctx.fill(); }
+  },
+});
+Object.assign(MODES.clowncar, {
+  /* ---------- the road ---------- */
+  lands(c) {
+    if (c.lands) return c.lands; const f = x => ccH(c, x), S = c.sec.map(q => q.x), end = c.ramp[0] + 90, F2 = x => (x > c.ramp[0] ? f(c.ramp[0]) : f(x)), N0 = c.chute + 372, NX = x => (x < N0 ? f(N0) : f(x)), hem = (g, d) => x => g(x) - d;
+    const cob = (c2, x) => { const k = Math.floor(x / 30) * 30; for (let r = 1; r >= 0; r--) for (let i = 0; i < 3; i++) { const X = k + i * 10 + (r ? 5 : 0), Y = F2(X + 5) + r * 7.6, h = hash(k + i, r + 3), col = Brush.mix(['#a89ca6', '#978a9c', '#b8a8a4', '#8f8a9c'][h % 4], '#6a5a78', r * 0.25); c2.fillStyle = '#3f3248'; rrOn(c2, X - 0.4, Y - 1.4, 10.8, 9.6, 4); c2.fill(); c2.fillStyle = col; rrOn(c2, X + 0.4, Y - 0.6, 9.2, 7.6, 3.4); c2.fill(); c2.fillStyle = 'rgba(255,236,220,0.4)'; rrOn(c2, X + 2, Y, 6, 1.8, 0.9); c2.fill(); } };
+    const straw = (c2, x, y, h) => { if (h % 3 === 0) { c2.strokeStyle = ['#ffe9a8', '#e0b060', '#c98d50'][h % 5 % 3]; c2.lineWidth = 1.3; c2.beginPath(); for (let i = 0; i < 4; i++) { const a = -0.5 - i * 0.7; c2.moveTo(x, y - 1); c2.lineTo(x + Math.cos(a) * (6 + i * 2), y - 1 + Math.sin(a) * 7); } c2.stroke(); } if (h % 11 === 4) { c2.fillStyle = ['#d8393c', '#2f9aa6', '#f2b63c'][h % 3]; c2.fillRect(x, y + 1, 5, 2.6); } };
+    const tuft = (c2, x, y, h) => { if (h % 2) { c2.strokeStyle = ['#6aa84c', '#8ab850', '#4f8a40'][h % 3]; c2.lineWidth = 1.6; c2.lineCap = 'round'; c2.beginPath(); for (let i = -2; i < 3; i++) { c2.moveTo(x + i * 1.6, y + 1); c2.quadraticCurveTo(x + i * 2.4, y - 5, x + i * 4, y - 8 - (h >> 3) % 5); } c2.stroke(); } };
+    const mk = (f2, look, a, b, o = {}) => Slope.make(Object.assign({ f: f2, look, from: a, to: b, depth: 360 }, o)); c.lands = [
+      mk(f, 'w26saw', -700, c.wall, { deco: straw }), mk(hem(f, 15), 'w26verge', c.wall, S[2] - 10, { depth: 60, deco: tuft }), mk(f, 'w26fair', c.wall, S[2] - 10, { deco: straw }), mk(hem(F2, 15), 'w26street', S[2] - 10, end + 260, { depth: 60 }), mk(F2, 'w26street', S[2] - 10, Infinity, { x1: end + 250, deco: cob }),
+      mk(hem(NX, 15), 'w26verge', N0 - 130, Infinity, { x1: c.river[0] - 330, depth: 60, deco: tuft }), mk(NX, 'w26lane', N0 - 130, Infinity, { x1: c.river[0] - 318 }), mk(hem(f, 15), 'w26verge', -Infinity, c.wall2, { x0: c.river[1] + 12, depth: 60, deco: tuft }), mk(f, 'w26lane', -Infinity, c.wall2, { x0: c.river[1] }),
+    ]; return c.lands;
+  },
+  // a strip of planks (or canvas) along the road between a and b, on legs
+  strip(c, a, b, o) {
+    if (!Cam.see((a + b) / 2, ccH(c, (a + b) / 2), (b - a) / 2 + 300)) return; const lo = Math.min(ccH(c, a), ccH(c, b)), H2 = Math.abs(ccH(c, a) - ccH(c, b)) + (o.legs || 0) + 80; blitSprite(this.sp('strip' + a, b - a + 40, H2 + 40, 20, 40, q => {
+      const f = x => ccH(c, x + a) - lo, L = b - a, foot = o.foot === undefined ? null : o.foot - lo; for (let x = o.legs0 || 40; x < L - 10; x += 74) { const y1 = foot === null ? f(x) + o.legs : foot; if (y1 < f(x) + 24) continue; q.fillStyle = Brush.dark(o.leg, 0.35); q.fillRect(x - 5, f(x) + 6, 11, y1 - f(x) - 4); q.fillStyle = o.leg; q.fillRect(x - 4, f(x) + 6, 6, y1 - f(x) - 5); if (x + 74 < L) { q.strokeStyle = Brush.dark(o.leg, 0.2); q.lineWidth = 5; q.beginPath(); q.moveTo(x, y1 - 4); q.lineTo(x + 74, f(x + 74) + 14); q.stroke(); } }
+      for (let x = 0; x < L; x += 14) { const y = f(x + 7), a2 = Math.atan2(f(x + 14) - f(x), 14); q.save(); q.translate(x + 7, y); q.rotate(a2); const i = x / 14, col = o.cols[i % o.cols.length]; q.fillStyle = Brush.dark(col, 0.5); q.fillRect(-7.6, -2, 15.4, 17); q.fillStyle = col; q.fillRect(-7, -1.4, 13.6, 13); q.fillStyle = 'rgba(255,255,240,0.4)'; q.fillRect(-7, -1.4, 13.6, 2); q.fillStyle = 'rgba(40,14,50,0.3)'; q.fillRect(-7, 8, 13.6, 4); q.restore(); }
+      if (o.rail) { q.strokeStyle = o.rail; q.lineWidth = 4; q.lineCap = 'round'; for (const d of [-26, -14]) { q.beginPath(); for (let x = 4; x <= L - 4; x += 12) q.lineTo(x, f(x) - 13 + d); q.stroke(); } for (let x = 8; x < L; x += 58) { q.beginPath(); q.moveTo(x, f(x) - 4); q.lineTo(x, f(x) - 42); q.stroke(); } }
+    }), a, lo);
+  },
+  // one house of the rooftops: its ridge is the road
+  roofArt(c, r) {
+    const w = r.x1 - r.x0, lo = Math.min(ccH(c, r.x0 + 1), ccH(c, r.x1 - 1), ccH(c, (r.x0 + r.x1) / 2)), P = [['#c4604a', '#d9a888'], ['#7a6a94', '#c9b0a8'], ['#b8743c', '#e0bc94'], ['#4f8088', '#d89c8c'], ['#a84c58', '#c8a890'], ['#8a6a4c', '#d8b8a0']][r.i]; blitSprite(this.sp('roof' + r.i, w + 60, 700, 30, 60, q => {
+      const f = x => ccH(c, clamp(r.x0 + x, r.x0 + 1, r.x1 - 1)) - lo, R = Brush.rng(r.i * 9 + 4), D = 92, edge = (d, n = 24) => { for (let i = 0; i <= n; i++) q.lineTo(w * i / n, f(w * i / n) + d); };
+      let g = q.createLinearGradient(0, 0, w, 0); g.addColorStop(0, Brush.dark(P[1], 0.42)); g.addColorStop(0.6, Brush.dark(P[1], 0.2)); g.addColorStop(1, Brush.dark(P[1], 0.08)); q.fillStyle = g; q.fillRect(6, D - 20, w - 12, 640); for (let i = 0; i < 40; i++) { q.fillStyle = Brush.a(R() < 0.5 ? '#ffffff' : '#3a1c48', R(0.04, 0.1)); q.beginPath(); q.ellipse(R(0, w), R(D, 620), R(10, 46), R(4, 12), 0, 0, 6.3); q.fill(); }
+      const n = Math.max(3, Math.floor(w / 92)), pw = w / n; for (let j = 0; j < 5; j++) { const y = 176 + j * 104; q.fillStyle = Brush.dark(P[1], 0.5); q.fillRect(6, y + 50, w - 12, 6); q.fillStyle = Brush.lite(P[1], 0.06); q.fillRect(6, y + 50, w - 12, 2); for (let i = 0; i < n; i++) if (R() < 0.92) P26.win(q, (i + 0.5) * pw, y, 34, 56, R, { lit: R() < 0.42, frame: '#d8b8a8', shut: R() < 0.6 ? ['#5a7a78', '#8a4a50', '#4f5f88'][r.i % 3] : null, box: R() < 0.3 ? '#ff8a7a' : null }); }
+      g = q.createLinearGradient(0, 200, 0, 640); g.addColorStop(0, 'rgba(48,24,84,0)'); g.addColorStop(1, 'rgba(38,18,72,0.86)'); q.fillStyle = g; q.fillRect(0, 200, w, 440);
+      // the tiled side
+      q.save(); q.beginPath(); edge(0); q.lineTo(w + 16, f(w) + D); for (let i = 24; i >= 0; i--) q.lineTo(w * i / 24, f(w * i / 24) + D); q.lineTo(-16, f(0) + D); q.closePath(); q.fillStyle = '#2a1430'; q.fill(); q.clip(); P26.tiles(q, -20, w + 20, -40, D + 90, P[0], R, 17); g = q.createLinearGradient(0, 0, 0, D + 20); g.addColorStop(0, 'rgba(255,190,120,0.42)'); g.addColorStop(0.35, 'rgba(255,150,110,0.08)'); g.addColorStop(1, 'rgba(46,18,70,0.44)'); q.fillStyle = g; q.fillRect(-20, -40, w + 40, D + 90); q.restore();
+      q.fillStyle = '#3a2040'; q.beginPath(); edge(D - 1); for (let i = 24; i >= 0; i--) q.lineTo(w * i / 24, f(w * i / 24) + D + 9); q.closePath(); q.fill(); q.strokeStyle = '#d8a088'; q.lineWidth = 2; q.beginPath(); edge(D); q.stroke();
+      // skylights and dormers
+      for (let x = 74 + r.i * 13; x < w - 60; x += 168) { const y = f(x) + 24; q.fillStyle = Brush.dark(P[0], 0.4); q.beginPath(); q.moveTo(x - 27, y + 12); q.lineTo(x, y - 10); q.lineTo(x + 27, y + 12); q.closePath(); q.fill(); q.fillStyle = Brush.lite(P[0], 0.18); q.beginPath(); q.moveTo(x - 27, y + 9); q.lineTo(x, y - 13); q.lineTo(x + 27, y + 9); q.lineTo(x + 20, y + 9); q.lineTo(x, y - 6); q.lineTo(x - 20, y + 9); q.closePath(); q.fill(); q.fillStyle = Brush.dark(P[1], 0.1); q.fillRect(x - 18, y + 8, 36, 46); P26.win(q, x, y + 30, 20, 28, R, { lit: R() < 0.7 }); }
+      // the ridge they drive on
+      for (let x = 0; x < w; x += 20) { const y = f(x + 10), a = Math.atan2(f(x + 20) - f(x), 20); q.save(); q.translate(x + 10, y); q.rotate(a); q.fillStyle = '#3a1a34'; rrOn(q, -11, -2, 22, 13, 5); q.fill(); q.fillStyle = Brush.mix(P[0], (x / 20) & 1 ? '#ffd0a0' : '#ffb088', 0.24); rrOn(q, -10, -1.4, 20, 10.6, 4.4); q.fill(); q.fillStyle = 'rgba(255,236,190,0.65)'; rrOn(q, -8, -1, 16, 2.4, 1.2); q.fill(); q.restore(); }
+    }, 1.02), r.x0, lo);
+  },
+  river(st, t) {
+    const c = st.c, a = c.river[0] - 330, b = c.river[1] + 10, y = c.water; if (!Cam.see((a + b) / 2, y, (b - a) / 2 + 60)) return; const V = Cam.view(), g = ctx.createLinearGradient(0, y, 0, y + 220); g.addColorStop(0, '#5a78b8'); g.addColorStop(0.18, '#2f4a8c'); g.addColorStop(1, '#0c1640'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a, y + 300); for (let x = a; x <= b; x += 24) ctx.lineTo(x, y + Math.sin(x * 0.03 + t * 1.6) * 3); ctx.lineTo(b, y + 300); ctx.fill();
+    const mx = V.x + V.w * P26.moon.x / W; ctx.lineCap = 'round'; for (let i = 0; i < 26; i++) { const q = i / 26, X = mx + Math.sin(i * 2.4 + t * 1.4) * (16 + q * 90), w = 14 + (i * 13) % 40 + q * 40; if (X < a + 20 || X > b - 20) continue; ctx.strokeStyle = `rgba(255,246,214,${0.75 - q * 0.6})`; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(Math.max(a, X - w), y + 8 + q * 170); ctx.lineTo(Math.min(b, X + w), y + 8 + q * 170); ctx.stroke(); } ctx.strokeStyle = 'rgba(200,220,255,0.4)'; ctx.lineWidth = 2; for (let i = 0; i < 16; i++) { const X = a + 40 + (i * 97 + t * 14) % (b - a - 100); ctx.beginPath(); ctx.moveTo(X, y + 14 + (i * 37) % 130); ctx.quadraticCurveTo(X + 16, y + 9 + (i * 37) % 130, X + 34, y + 14 + (i * 37) % 130); ctx.stroke(); }
+    // little boats whose people look up
+    for (let i = 0; i < 2; i++) { const X = c.river[0] + 330 + i * 380 + Math.sin(t * 0.3 + i) * 20, Y = y + 6 + Math.sin(t * 1.3 + i * 2) * 3; ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(t * 1.1 + i) * 0.05); blitSprite(this.sp('boat' + i, 130, 90, 65, 70, q => { P26.person(q, -16, -26, 19, Brush.rng(i * 7 + 2), { arms: true }); P26.person(q, 14, -24, 17, Brush.rng(i * 7 + 5), { arms: true }); q.fillStyle = '#3a1c34'; q.beginPath(); q.moveTo(-54, -16); q.lineTo(54, -16); q.quadraticCurveTo(46, 12, 24, 12); q.lineTo(-24, 12); q.quadraticCurveTo(-46, 12, -54, -16); q.fill(); q.fillStyle = ['#c8584c', '#4a90a8'][i]; q.beginPath(); q.moveTo(-50, -13); q.lineTo(50, -13); q.quadraticCurveTo(42, 9, 24, 9); q.lineTo(-24, 9); q.quadraticCurveTo(-42, 9, -50, -13); q.fill(); q.fillStyle = 'rgba(255,240,210,0.6)'; q.fillRect(-49, -13, 98, 3); q.strokeStyle = '#6a4a3a'; q.lineWidth = 3; q.beginPath(); q.moveTo(44, -14); q.lineTo(44, -44); q.stroke(); q.fillStyle = '#ffd27a'; rrOn(q, 38, -52, 12, 14, 3); q.fill(); }), 0, 0); ctx.restore(); Lumen.lamp(X + 44, Y - 46, 130, '#ffc870', 0.9); }
+  },
+
+  /* ---------- what they meet ---------- */
+  item(st, q, t) {
+    const K = q.kind, x = q.x, g = q.g, L = q.look, put = (k, w, h, ox, oy, f, z) => blitSprite(this.sp(k, w, h, ox, oy, f, z), 0, 0), B = Brush; if (!Cam.see(x, g - 150, 420)) return; ctx.save(); ctx.translate(x, g);
+    if (K === 'nose') { if (!q.st) { ctx.translate(0, q.y - g + Math.sin(t * 3 + q.id) * 3); put('nose', 34, 34, 17, 17, c => { const s = c.createRadialGradient(-3, -4, 1, 0, 0, 10); s.addColorStop(0, '#ffb0a0'); s.addColorStop(0.35, '#f0382e'); s.addColorStop(1, '#a01a26'); c.fillStyle = '#5a1020'; circleOn(c, 0, 0, 11.4); c.fill(); c.fillStyle = s; circleOn(c, 0, 0, 9.8); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(-3.4, -4.4, 2.8, 2, -0.6, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(255,214,120,0.9)'; c.lineWidth = 1.4; circleOn(c, 0, 0, 13.6); c.stroke(); }); } }
+    else if (K === 'jump') {
+      const go = q.st ? q.t : 9, sq = q.st && go < 0.5 ? Math.sin(go * 26) * 0.3 * (1 - go * 2) : 0; if (L === 'chimney') { put('chim' + q.id % 2, 80, 130, 40, 106, c => { B.stones(c, -24, -78, 48, 92, '#a8604c', q.id, { row: 10, moss: 0 }); c.fillStyle = '#5a2c34'; rrOn(c, -29, -86, 58, 11, 3); c.fill(); c.fillStyle = '#d98a6a'; c.fillRect(-28, -85, 56, 3); c.fillStyle = '#c4704c'; rrOn(c, -14, -102, 28, 19, 4); c.fill(); c.fillStyle = 'rgba(255,230,190,0.5)'; c.fillRect(6, -100, 4, 15); }); if (!q.st) { ctx.save(); ctx.beginPath(); ctx.rect(-40, -170, 80, 69); ctx.clip(); blitSprite(this.cl(q.id, 'wave'), 0, -88 - Math.abs(Math.sin(t * 3 + q.id)) * 12); ctx.restore(); } else if (go < 1) for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(60,40,60,${0.4 * (1 - go)})`; circle((i - 1) * 14 * (1 + go), -110 - go * 40, 10 + go * 14); ctx.fill(); } }
+      else { ctx.scale(1, 1 - sq); put('tramp', 110, 60, 55, 50, c => { c.fillStyle = 'rgba(40,16,30,0.3)'; c.beginPath(); c.ellipse(0, 0, 48, 5, 0, 0, 6.3); c.fill(); for (const X of [-38, -14, 14, 38]) { c.fillStyle = '#5a3040'; c.fillRect(X - 3, -28, 6, 29); c.fillStyle = '#c8ccd8'; c.fillRect(X - 2, -28, 2, 28); } c.fillStyle = '#6a1c2c'; c.beginPath(); c.ellipse(0, -30, 48, 12, 0, 0, 6.3); c.fill(); for (let i = 0; i < 12; i++) { c.fillStyle = i & 1 ? '#fff0d4' : '#e0453c'; c.beginPath(); c.ellipse(0, -31.5, 46, 11, 0, i * 0.5236, i * 0.5236 + 0.5236); c.lineTo(0, -31.5); c.fill(); } c.fillStyle = '#2f3a6a'; c.beginPath(); c.ellipse(0, -31.5, 37, 8, 0, 0, 6.3); c.fill(); P26.star(c, 0, -31.5, 6, '#ffd447'); }); ctx.scale(1, 1 / (1 - sq)); if (!q.st) { const u = Math.abs(Math.sin(t * 3.4 + q.id)); blitSprite(this.cl(q.id, 'wave'), 0, -31 - u * 26); } }
+    } else if (K === 'balcony') {
+      if (L === 'window') { if (!q.st) for (let i = 0; i < q.clown; i++) blitSprite(this.cl(q.id + i * 3, 'wave'), (i - 0.5) * 30, q.y - g - Math.abs(Math.sin(t * 4 + i * 2)) * 7); ctx.translate(0, q.y - g); put('rail', 170, 60, 85, 40, c => P26.rail(c, 132)); }
+      else if (L === 'vane') { put('spire', 140, 390, 70, 372, c => { B.stones(c, -30, -190, 60, 210, '#b08a8c', 5, { row: 13 }); c.fillStyle = '#ffcf7a'; rrOn(c, -9, -150, 18, 40, 9); c.fill(); c.fillStyle = '#3a2040'; c.fillRect(-1.4, -150, 2.8, 40); c.fillRect(-9, -132, 18, 2.4); c.fillStyle = '#5a2c40'; rrOn(c, -38, -200, 76, 12, 3); c.fill(); c.save(); c.beginPath(); c.moveTo(-40, -196); c.quadraticCurveTo(-10, -230, 0, -318); c.quadraticCurveTo(10, -230, 40, -196); c.closePath(); c.clip(); P26.tiles(c, -42, 42, -320, 130, '#4f8088', B.rng(3), 10); c.fillStyle = 'rgba(255,190,130,0.35)'; c.fillRect(8, -320, 40, 130); c.restore(); c.strokeStyle = '#3a2040'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -316); c.lineTo(0, -368); c.stroke(); }); ctx.save(); ctx.translate(0, -352); ctx.scale(Math.cos(t * 0.8), 1); ctx.fillStyle = '#f2b63c'; ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(20, -3); ctx.lineTo(20, -10); ctx.lineTo(34, 0); ctx.lineTo(20, 10); ctx.lineTo(20, 3); ctx.fill(); ctx.restore(); if (!q.st) blitSprite(this.cl(q.id, 'wave'), 0, q.y - g + Math.sin(t * 5) * 2); }
+      else if (!q.st) { const a = Math.sin(t * 1.4 + q.id) * 0.08; ctx.translate(0, q.y - g + Math.sin(t * 1.7 + q.id) * 5); ctx.rotate(a); ctx.save(); ctx.translate(14, -33); blitSprite(this.sp('bal', 100, 130, 50, 124, c => P26.balloons(c, 7, 13, 8, 0, -82)), 0, 0); ctx.restore(); blitSprite(this.cl(q.id, 'wave'), 0, 0); } else if (q.t < 4) { ctx.translate(14 + Math.sin(q.t * 2) * 10, q.y - g - 33 - q.t * 120); blitSprite(this.sp('bal', 100, 130, 50, 124, c => P26.balloons(c, 7, 13, 8, 0, -82)), 0, 0); }
+    } else if (K === 'low') this.low2(st, q, t);
+    else if (K === 'crate') { if (q.st) { for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate((i - 2) * 19, -4); ctx.rotate(i * 1.3); ctx.fillStyle = L === 'chimney' ? '#a8563c' : ['#b9844c', '#8a5a35'][i & 1]; ctx.fillRect(-10, -3, L === 'chimney' ? 12 : 20, 6); ctx.restore(); } } else if (L === 'chimney') { put('chimc', 80, 90, 40, 76, c => { B.stones(c, -25, -44, 50, 56, '#a8604c', q.id, { row: 10, moss: 0 }); c.fillStyle = '#5a2c34'; rrOn(c, -31, -52, 62, 11, 3); c.fill(); c.fillStyle = '#e09a78'; c.fillRect(-30, -51, 60, 3); for (const d of [-13, 13]) { c.fillStyle = '#c4704c'; rrOn(c, d - 8, -66, 16, 16, 3); c.fill(); c.fillStyle = '#3a1c2c'; c.beginPath(); c.ellipse(d, -65, 6.4, 2.4, 0, 0, 6.3); c.fill(); } }); BackLife.smoke(t + q.id, 0, -70, 1.4, '230,190,190'); } else if (L === 'barrel') put('barrels', 120, 80, 60, 66, c => { B.barrel(c, -24, 2, 42); B.barrel(c, 22, 3, 44); }); else put('crates', 120, 90, 60, 74, c => { B.crate(c, -20, 2, 40); B.crate(c, 22, 3, 36); c.fillStyle = '#e8a03c'; for (let i = 0; i < 5; i++) { circleOn(c, 11 + i * 5.6, -36 - (i % 2) * 4, 5); c.fill(); } }); }
+    else if (K === 'smash') {
+      const T = { pies: ['#d8393c', '#fff2dc'], fruit: ['#4f9a5a', '#fff2dc'], hay: null }[L]; if (!q.st) { if (L === 'hay') put('haycart', 190, 150, 95, 132, c => { c.fillStyle = 'rgba(30,14,34,0.3)'; c.beginPath(); c.ellipse(0, 1, 76, 6, 0, 0, 6.3); c.fill(); P26.hay(c, -22, -34, 34); P26.hay(c, 26, -34, 30); P26.hay(c, 4, -66, 26); B.boards(c, -72, -44, 144, 24, '#a8703f', 4, { row: 12 }); for (const X of [-44, 44]) { c.fillStyle = '#4a2c30'; circleOn(c, X, -17, 18); c.fill(); c.fillStyle = '#c98f5a'; circleOn(c, X, -17, 13); c.fill(); c.strokeStyle = '#4a2c30'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(X - Math.cos(i * 0.785) * 13, -17 - Math.sin(i * 0.785) * 13); c.lineTo(X + Math.cos(i * 0.785) * 13, -17 + Math.sin(i * 0.785) * 13); c.stroke(); } } }); else { put('stand' + L, 200, 190, 100, 176, c => { c.fillStyle = 'rgba(30,14,34,0.3)'; c.beginPath(); c.ellipse(0, 1, 84, 6, 0, 0, 6.3); c.fill(); for (const X of [-72, 66]) { c.fillStyle = '#6a3c30'; c.fillRect(X, -130, 7, 130); } B.boards(c, -80, -46, 160, 46, '#a8683c', 6, { up: true, row: 16 }); const S = B.rng(5); if (L === 'pies') for (let r = 0; r < 2; r++) for (let i = 0; i < 5 - r; i++) P26.pie(c, -56 + i * 28 + r * 14, -56 - r * 21, 0.96); else for (let b = 0; b < 4; b++) { const col = ['#e8483a', '#ffb02e', '#8ac24a', '#b56ad0'][b], X = -60 + b * 40; for (let i = 0; i < 9; i++) { c.fillStyle = B.dark(col, 0.25); circleOn(c, X + (i % 3 - 1) * 10, -52 - Math.floor(i / 3) * 8, 6.6); c.fill(); c.fillStyle = col; circleOn(c, X + (i % 3 - 1) * 10 + 0.6, -53 - Math.floor(i / 3) * 8, 5.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.45)'; circleOn(c, X + (i % 3 - 1) * 10 + 2, -55 - Math.floor(i / 3) * 8, 1.7); c.fill(); } B.boards(c, X - 19, -48, 38, 12, '#c98f5a', b + 2, { row: 12, nails: 0 }); } P26.awning(c, -92, -164, 184, 42, T); c.fillStyle = B.dark(T[0], 0.2); rrOn(c, -84, -168, 168, 7, 3); c.fill(); }); if (L === 'pies') { ctx.save(); ctx.beginPath(); ctx.rect(-60, -160, 120, 86); ctx.clip(); ctx.translate(0, -76); ctx.scale(0.8, 0.8); P26.baker(ctx, t, { happy: true }); ctx.restore(); } } }
+      else { put('wreck' + L, 200, 90, 100, 70, c => { const S = B.rng(9); for (let i = 0; i < 9; i++) { c.save(); c.translate(S(-80, 80), S(-14, 0)); c.rotate(S(-0.7, 0.7)); c.fillStyle = S.pick(['#a8683c', '#8a5430', '#c98f5a']); c.fillRect(-20, -3, 40, 7); c.restore(); } if (T) { c.save(); c.translate(-10, -6); c.rotate(-0.2); P26.awning(c, -60, -34, 120, 34, T); c.restore(); } for (let i = 0; i < 9; i++) { if (L === 'pies') P26.cream(c, S(-86, 86), S(-8, 2), S(6, 11), i, false); else if (L === 'hay') { c.fillStyle = '#e2b653'; c.beginPath(); c.ellipse(S(-80, 80), -3, S(12, 24), S(4, 10), 0, 0, 6.3); c.fill(); } else { c.fillStyle = S.pick(['#e8483a', '#ffb02e', '#8ac24a', '#b56ad0']); circleOn(c, S(-90, 90), S(-8, -2), 5); c.fill(); } } }); }
+    } else if (K === 'boost') { ctx.rotate(Math.atan(ccAt(st.c, x).m)); put('boost' + (q.st ? 1 : 0), 190, 70, 95, 56, c => { c.fillStyle = '#3a2a48'; rrOn(c, -70, -5, 140, 9, 4); c.fill(); for (let i = 0; i < 4; i++) { c.fillStyle = q.st ? '#8a6a4a' : ['#ffb02e', '#ffd447', '#ffe98a', '#fff6cc'][i]; c.beginPath(); c.moveTo(-58 + i * 32, -5); c.lineTo(-44 + i * 32, -5); c.lineTo(-30 + i * 32, -1); c.lineTo(-44 + i * 32, 3); c.lineTo(-58 + i * 32, 3); c.lineTo(-46 + i * 32, -1); c.fill(); } for (const X of [-82, 82]) for (let i = 0; i < 2; i++) { c.save(); c.translate(X + i * 8 - 4, -2); c.rotate(X > 0 ? 0.12 : -0.12); c.fillStyle = i ? '#e0453c' : '#2f9aa6'; rrOn(c, -4, -34, 8, 30, 2); c.fill(); c.fillStyle = '#fff0d4'; c.fillRect(-4, -24, 8, 4); c.fillStyle = '#ffd447'; c.beginPath(); c.moveTo(-5, -33); c.lineTo(0, -44); c.lineTo(5, -33); c.fill(); c.restore(); } }); Lumen.lamp(x, g - 10, 120, '#ffcf5a', q.st ? 0.2 : 0.7); if (q.st && q.t < 1.1) for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const u = (q.t * 1.6 + i / 12) % 1; ctx.fillStyle = `rgba(255,${200 + i * 4},110,${1 - u})`; circle(s * 82 + Math.sin(i * 5) * 22 * u, -40 - u * 90, 3.4 * (1 - u) + 0.6); ctx.fill(); } }
+    else if (K === 'duck' || K === 'cow') {
+      const who = q.who || K, u = q.st ? clamp(q.t / 0.55, 0, 1) : 0, sh = q.bump ? Math.sin(q.bump * 60) * 3 : 0; if (who === 'cow') { ctx.translate(sh, -u * 15 - Math.sin(u * 3.14) * 26); ctx.scale(1 - u * 0.1, 1 - u * 0.1); P26.cow(ctx, t); } else if (who === 'sheep') for (let i = 0; i < 4; i++) { const v = clamp(u * 1.6 - i * 0.2, 0, 1); ctx.save(); ctx.translate(-20 + i * 36 + sh, -v * 16 - Math.sin(v * 3.14) * 40); P26.sheep(ctx, t, i); ctx.restore(); } else if (who === 'pigeon') for (let i = 0; i < 6; i++) { ctx.save(); if (q.st) { if (q.t > 2.4) { ctx.restore(); continue; } ctx.translate(-40 + i * 17 + q.t * (90 + i * 26) * (i & 1 ? 1 : -0.4), -q.t * (130 + i * 22)); } else ctx.translate(-40 + i * 17, -Math.max(0, Math.sin(t * 5 + i * 2)) * 2); P26.pigeon(ctx, t + i, q.st); ctx.restore(); } else for (let i = 0; i < 5; i++) { const v = clamp(u * 1.5 - i * 0.1, 0, 1); ctx.save(); ctx.translate(-38 + i * 21 + (i ? 14 : 0) + sh, -v * 15 - Math.sin(v * 3.14) * 18); P26.duck(ctx, i ? 0.72 : 1.5, i ? '#ffe27a' : '#fff6e4', t * 5 + i); ctx.restore(); }
+      if (!q.st && who !== 'pigeon') { ctx.font = "15px 'Lilita One', sans-serif"; }
+    } else if (K === 'elephant') { const u = q.st === 2 ? Math.min(1, q.t * 4) : q.st ? 0.1 : 0.35 + Math.sin(t * 1.6) * 0.1; ctx.translate(20, 0); P26.elephant(ctx, t, { trunk: u, sq: q.st === 1 ? 0.35 : 0, ear: q.st === 2 ? 0.2 : 0 }); }
+    else if (K === 'gate') this.gate(st, q, t);
     ctx.restore();
-  }
-  function roadTile(c, w, h, lk) {
-    K.dirtTile(c, w, 0, 28, { base: lk.path, ruts: [8, 20], popcorn: false, pebbleEvery: 2600, seed: 1 });
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, 0, w, 2);
-    c.fillStyle = 'rgba(80,40,20,0.12)'; c.fillRect(0, 24, w, 4);
-    K.kerbTile(c, w, 28, 8, ['#e8443a', '#fff1dc'], 5, 40);
-    K.dirtTile(c, w, 36, h, { base: lk.ground, steps: 34, tickets: true, seed: 2 });
-    const g = c.createLinearGradient(0, 36, 0, 44); g.addColorStop(0, 'rgba(60,24,20,0.28)'); g.addColorStop(1, 'rgba(60,24,20,0)');
-    c.fillStyle = g; c.fillRect(0, 36, w, 8);
-  }
-  function ferris(x, y, R, a) {
-    // legs (behind), rim, spokes, hanging cars (stay upright), the hub
-    ctx.strokeStyle = 'rgba(200,170,170,0.6)'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 50, y + R + 70); ctx.moveTo(x, y); ctx.lineTo(x + 50, y + R + 70); ctx.stroke();
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 30, y + R * 0.7); ctx.lineTo(x + 30, y + R * 0.7); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,240,220,0.6)'; ctx.lineWidth = 3; circle(x, y, R); ctx.stroke();
-    ctx.lineWidth = 1.5; circle(x, y, R - 10); ctx.stroke();
-    ctx.beginPath(); for (let i = 0; i < 16; i++) { const b = a + i * Math.PI / 8; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * R, y + Math.sin(b) * R); } ctx.stroke();
-    for (let i = 0; i < 16; i++) { const b = a + i * Math.PI / 8; ctx.fillStyle = i % 2 ? '#ffe9a8' : '#fff6e0'; circle(x + Math.cos(b) * R, y + Math.sin(b) * R, 2); ctx.fill(); }
-    for (let i = 0; i < 8; i++) {
-      const b = a + i * Math.PI / 4, px = x + Math.cos(b) * R, py = y + Math.sin(b) * R, c = ['#ff6b8a', '#ffc53d', '#5b95ff', '#8fe3b0'][i % 4];
-      ctx.strokeStyle = 'rgba(255,240,220,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + 4); ctx.stroke();
-      ctx.fillStyle = c; rr(px - 9, py + 3, 18, 13, 4); ctx.fill();
-      ctx.fillStyle = shade(c, 0.25); rr(px - 9, py + 11, 18, 5, 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(px - 6, py + 5, 12, 2);
-    }
-    ctx.fillStyle = '#e8d0c0'; circle(x, y, 7); ctx.fill(); ctx.fillStyle = '#b89080'; circle(x, y, 3); ctx.fill();
-  }
-  // a booth's stall and awning never change: one picture per colour and prize, copied onto whole pixels; the bulbs
-  // are drawn live. The picture spans x - 12 .. x + 132 and y - 94 .. y + 10.
-  const boothPics = {};
-  function boothPic(ci, prize, cols) {
-    const sc = Math.max(1, Math.min(3, canvas.width / W)), key = ci + '|' + prize + '|' + sc;
-    if (boothPics[key]) return boothPics[key];
-    const cv = document.createElement('canvas'); cv.width = Math.ceil(144 * sc); cv.height = Math.ceil(104 * sc);
-    const c = cv.getContext('2d'); c.scale(sc, sc); c.translate(12, 94);
-    const x = 0, y = 0, pc = ['#ff9fd0', '#9fe8ff', '#ffd36b'][prize];
-    c.fillStyle = 'rgba(40,20,30,0.18)'; c.beginPath(); c.ellipse(x + 60, y + 2, 72, 7, 0, 0, Math.PI * 2); c.fill();
-    // wooden stall with planks, a dark hatch and a counter
-    c.fillStyle = '#8a5a3a'; c.fillRect(x, y - 70, 120, 70);
-    c.fillStyle = '#7a4c30'; for (let k = 1; k < 5; k++) c.fillRect(x + k * 24, y - 70, 1.5, 70);
-    // wood grain, knots and nail heads on each plank
-    c.strokeStyle = 'rgba(60,30,14,0.35)'; c.lineWidth = 0.7;
-    for (let k = 0; k < 5; k++) for (let g = 0; g < 3; g++) { const gx = x + k * 24 + 5 + g * 6 + hash(k, g + ci) % 3; c.beginPath(); c.moveTo(gx, y - 68); c.bezierCurveTo(gx + 2, y - 50, gx - 2, y - 24, gx + 1, y - 2); c.stroke(); }
-    for (let k = 0; k < 5; k++) { const kh = hash(k + ci * 5, 9); if (kh % 2) continue; c.fillStyle = '#5a3420'; c.beginPath(); c.ellipse(x + k * 24 + 12, y - 12 - kh % 50, 1.8, 3.2, 0, 0, Math.PI * 2); c.fill(); }
-    for (let k = 0; k < 5; k++) for (const ny of [-64, -6]) { c.fillStyle = '#4a3a3a'; circleOn(c, x + k * 24 + 12, y + ny, 1.2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + k * 24 + 11.2, y + ny - 1, 0.8, 0.8); }
-    c.fillStyle = '#6a4026'; c.fillRect(x + 104, y - 70, 16, 70);
-    c.fillStyle = '#5a3a2a'; c.fillRect(x + 10, y - 50, 100, 30);
-    // (art pass 2) inside the hatch: a lit back wall with a painted target, a shelf of little prizes, side shadows
-    { const hg = c.createLinearGradient(0, y - 50, 0, y - 20); hg.addColorStop(0, '#3e2618'); hg.addColorStop(1, '#6a4630'); c.fillStyle = hg; c.fillRect(x + 10, y - 50, 100, 30); }
-    for (const tx of [22, 98]) { c.fillStyle = '#fff4e6'; circleOn(c, x + tx, y - 40, 6); c.fill(); c.fillStyle = cols[0]; circleOn(c, x + tx, y - 40, 4.2); c.fill(); c.fillStyle = '#fff4e6'; circleOn(c, x + tx, y - 40, 2.4); c.fill(); c.fillStyle = cols[0]; circleOn(c, x + tx, y - 40, 0.9); c.fill(); }
-    c.fillStyle = '#7a4c30'; c.fillRect(x + 10, y - 45, 100, 2.5); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x + 10, y - 45, 100, 0.8);
-    for (let k = 0; k < 7; k++) { const q = hash(k + ci * 7, prize + 3), px = x + 36 + k * 7.5, ph = 4 + q % 4; c.fillStyle = ['#ffd36b', '#9fe8ff', '#ff9fd0', '#8fe3b0'][q % 4]; rrOn(c, px - 2.5, y - 45 - ph, 5, ph, 1.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px - 1.5, y - 44 - ph, 1, ph - 2); }
-    c.fillStyle = 'rgba(20,8,4,0.35)'; c.fillRect(x + 10, y - 50, 5, 30); c.fillRect(x + 105, y - 50, 5, 30);
-    c.fillStyle = '#3e2618'; c.fillRect(x + 10, y - 50, 100, 6);
-    c.fillStyle = 'rgba(255,230,160,0.12)'; c.fillRect(x + 10, y - 44, 100, 3);
-    for (const px of [30, 60, 90]) {
-      c.fillStyle = pc; circleOn(c, x + px, y - 34, 8); c.fill();
-      c.fillStyle = shade(pc, 0.22); c.beginPath(); c.arc(x + px, y - 34, 8, -0.4, Math.PI * 0.7); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.75)'; circleOn(c, x + px - 3, y - 37, 2.2); c.fill();
-    }
-    c.fillStyle = '#a8744a'; c.fillRect(x + 4, y - 22, 112, 6);
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x + 4, y - 22, 112, 1.5);
-    c.fillStyle = 'rgba(40,20,10,0.35)'; c.fillRect(x + 4, y - 16, 112, 2);
-    // a painted front panel under the counter: a band of the booth's colour with cream stars, a lit lip
-    c.fillStyle = cols[0]; c.fillRect(x + 8, y - 13, 96, 9);
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x + 8, y - 13, 96, 1.2); c.fillStyle = 'rgba(40,10,20,0.25)'; c.fillRect(x + 8, y - 5.5, 96, 1.5);
-    c.fillStyle = '#fff4e6'; for (let k = 0; k < 6; k++) { const sx = x + 16 + k * 16, sy = y - 8.5; c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr2 = j % 2 ? 1.4 : 3.2; c.lineTo(sx + Math.cos(a) * rr2, sy + Math.sin(a) * rr2); } c.closePath(); c.fill(); }
-    c.strokeStyle = shade(cols[0], 0.45); c.lineWidth = 1; c.strokeRect(x + 8.5, y - 12.5, 95, 8);
-    // corner posts with a lit edge and a shaded side
-    for (const px of [x, x + 115]) { c.fillStyle = '#6a4026'; c.fillRect(px, y - 70, 5, 70); c.fillStyle = 'rgba(255,230,190,0.3)'; c.fillRect(px, y - 70, 1.3, 70); c.fillStyle = 'rgba(30,14,6,0.35)'; c.fillRect(px + 4, y - 70, 1, 70); }
-    c.strokeStyle = '#4a2a18'; c.lineWidth = 1.8; c.strokeRect(x, y - 70, 120, 70);
-    // striped awning with scallops and a shaded underside
-    for (let i = 0; i < 6; i++) { c.fillStyle = cols[i % 2]; c.beginPath(); c.moveTo(x - 6 + i * 22, y - 70); c.lineTo(x + 16 + i * 22, y - 70); c.lineTo(x + 16 + i * 22, y - 92); c.lineTo(x - 6 + i * 22, y - 92); c.fill(); }
-    for (let i = 0; i < 6; i++) { c.fillStyle = cols[i % 2]; c.beginPath(); c.arc(x + 5 + i * 22, y - 70, 11, 0, Math.PI); c.fill(); c.fillStyle = 'rgba(30,20,40,0.15)'; c.beginPath(); c.arc(x + 5 + i * 22, y - 70, 11, 0, Math.PI * 0.5); c.lineTo(x + 5 + i * 22, y - 70); c.fill(); }
-    // folds: each stripe lit on its left and shaded on its right, a dark hem along the scallops, a pole on top
-    for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(30,20,40,0.13)'; c.fillRect(x + 8 + i * 22, y - 92, 8, 22); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x - 5 + i * 22, y - 92, 4, 22); }
-    c.strokeStyle = shade(cols[0], 0.45); c.lineWidth = 1.1; c.beginPath(); for (let i = 0; i < 6; i++) { c.moveTo(x + 16 + i * 22, y - 70); c.arc(x + 5 + i * 22, y - 70, 11, 0, Math.PI); } c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x - 6, y - 92, 132, 2);
-    c.strokeStyle = shade(cols[0], 0.45); c.lineWidth = 1.5; c.strokeRect(x - 6, y - 92, 132, 22);
-    c.fillStyle = '#c9a050'; c.fillRect(x - 8, y - 94, 136, 3); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x - 8, y - 94, 136, 0.8);
-    c.fillStyle = '#e2b04a'; for (const ex of [x - 8, x + 128]) { circleOn(c, ex, y - 92, 2); c.fill(); }
-    boothPics[key] = cv;
-    return cv;
-  }
-  function booth(x, y, n) {
-    const ci = ((n % 4) + 4) % 4, cols = [['#ff5f6d', '#fff4e6'], ['#5b95ff', '#fff4e6'], ['#8fe3b0', '#fff4e6'], ['#ffc53d', '#fff4e6']][ci];
-    K.blit(boothPic(ci, ((n * 7) % 3 + 3) % 3, cols), x - 12, y - 94, 144, 104);
-    // a string of bulbs under the awning
-    for (let k = 0; k < 7; k++) { const on = (k + n + Math.floor(G.clock * 2)) % 3 !== 0; ctx.fillStyle = on ? '#fff2b0' : '#c9a060'; circle(x + 6 + k * 18, y - 56, 2.2); ctx.fill(); }
-  }
-  function drawSign(s) {
-    ctx.fillStyle = 'rgba(40,20,30,0.2)'; ctx.beginPath(); ctx.ellipse(s.x, S.road - 9, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
-    K.post(s.x - 3.5, S.road - 92, 7, 84, '#9a6a42');
-    ctx.fillStyle = 'rgba(60,30,20,0.25)'; ctx.fillRect(s.x - 3.5, S.road - 90, 7, 4);
-    ctx.font = FONT(14);
-    const w = ctx.measureText(s.text).width + 24;
-    ctx.fillStyle = 'rgba(40,20,30,0.22)'; rr(s.x - w / 2 + 3, S.road - 121, w, 34, 8); ctx.fill();
-    ctx.fillStyle = s.warn ? '#ffd23d' : '#fff4e6'; rr(s.x - w / 2, S.road - 124, w, 34, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; rr(s.x - w / 2 + 4, S.road - 122, w - 8, 3, 1.5); ctx.fill();
-    ctx.fillStyle = s.warn ? 'rgba(168,120,26,0.25)' : 'rgba(138,90,58,0.18)'; rr(s.x - w / 2 + 3, S.road - 97, w - 6, 5, 2.5); ctx.fill();
-    ctx.strokeStyle = s.warn ? '#a8781a' : '#8a5a3a'; ctx.lineWidth = 2; rr(s.x - w / 2, S.road - 124, w, 34, 8); ctx.stroke();
-    for (const bx of [s.x - w / 2 + 7, s.x + w / 2 - 7]) { ctx.fillStyle = '#8a7a6a'; circle(bx, S.road - 107, 1.8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(bx - 0.5, S.road - 107.6, 0.7); ctx.fill(); }
-    text(s.text, s.x, S.road - 106.5, 14, C.ink, 'center', 'body');
-  }
-  function drawStand(st, sd) {
-    // a little trampoline (a picture: padded striped frame, springs, a stitched mat, splayed legs) and the clowns
-    // still waiting on it
-    K.blit(standPic(), sd.x - 44, S.road - 44, 88, 44);
-    for (let k = 0; k < sd.left; k++) drawClown(sd.x - 18 + k * 14 - (sd.left - 1) * 2, S.road - 34 - Math.abs(Math.sin(G.clock * 6 + k)) * 10, 0.8, k % 4, 0, true);
-  }
-  // 88 x 44, from (x - 44, road - 44); the frame's top is at road - 35 as before
-  function standPic() {
-    return K.pic('w26stand', 88, 44, c => {
-      c.translate(44, 44);
-      c.fillStyle = 'rgba(40,20,30,0.22)'; c.beginPath(); c.ellipse(0, -1, 42, 5, 0, 0, Math.PI * 2); c.fill();
-      // legs: splayed steel tubes with rubber feet
-      for (const sx of [-1, 1]) {
-        c.strokeStyle = '#4a4a6a'; c.lineWidth = 4.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx * 26, -28); c.lineTo(sx * 33, -5); c.stroke();
-        c.strokeStyle = '#9a9ac0'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(sx * 26 - 1, -28); c.lineTo(sx * 33 - 1.4, -6); c.stroke();
-        c.fillStyle = '#2a2a3a'; c.beginPath(); c.ellipse(sx * 33, -3.5, 5, 2.6, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(sx * 33 - 3, -5.4, 4, 1);
-      }
-      c.strokeStyle = '#5a5a7a'; c.lineWidth = 2; c.beginPath(); c.moveTo(-28, -16); c.lineTo(28, -16); c.stroke();
-      // the mat under tension, with stitching
-      const mg = c.createLinearGradient(0, -34, 0, -26); mg.addColorStop(0, '#4a4a6e'); mg.addColorStop(1, '#262640');
-      c.fillStyle = mg; rrOn(c, -31, -33, 62, 7, 3); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 0.8; c.setLineDash([2, 2]); c.beginPath(); c.moveTo(-27, -29.5); c.lineTo(27, -29.5); c.stroke(); c.setLineDash([]);
-      // springs between the frame and the mat
-      c.strokeStyle = '#c8c8d8'; c.lineWidth = 0.9;
-      for (let k = -28; k <= 28; k += 7) { c.beginPath(); c.moveTo(k, -34.5); for (let z = 0; z < 4; z++) c.lineTo(k + (z % 2 ? 1.6 : -1.6), -33 + z * 1.4); c.stroke(); }
-      // the padded frame: red and cream wrap, a lit top, a darker underside, gold corner caps
-      c.save(); rrOn(c, -36, -35, 72, 10, 5); c.clip();
-      for (let k = -36; k < 36; k += 9) { c.fillStyle = Math.round(k / 9) % 2 ? '#fff1dc' : '#ff5f6d'; c.beginPath(); c.moveTo(k, -35); c.lineTo(k + 9, -35); c.lineTo(k + 5, -25); c.lineTo(k - 4, -25); c.closePath(); c.fill(); }
-      c.fillStyle = 'rgba(60,10,30,0.22)'; c.fillRect(-36, -29, 72, 4);
-      c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(-34, -35, 68, 1.6);
-      c.restore();
-      c.strokeStyle = '#8a2a3a'; c.lineWidth = 1.5; rrOn(c, -36, -35, 72, 10, 5); c.stroke();
-      for (const sx of [-1, 1]) { c.fillStyle = '#d9a03a'; c.beginPath(); c.arc(sx * 33, -30, 3, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffe08a'; c.beginPath(); c.arc(sx * 33 - 0.8, -31, 1.1, 0, Math.PI * 2); c.fill(); }
-    });
-  }
-  function drawClown(x, y, s, look, rot, wave) {
-    const suit = ['#ff5f6d', '#5bb8ff', '#8fe36b', '#c88dff'][look], hair = ['#ff9a3d', '#ff5fc0', '#3dd0ff', '#ffd23d'][look];
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
-    ctx.fillStyle = suit; rr(-11, -22, 22, 22, 7); ctx.fill();
-    ctx.fillStyle = shade(suit, 0.2); rr(1, -21, 10, 21, 6); ctx.fill();
-    ctx.strokeStyle = shade(suit, 0.5); ctx.lineWidth = 1.5; rr(-11, -22, 22, 22, 7); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(0, -16); ctx.lineTo(8, -22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; for (const [dx, dy] of [[-5, -15], [5, -8], [-3, -5]]) { circle(dx, dy, 2.4); ctx.fill(); }
-    ctx.fillStyle = '#c03030'; rr(-13, -3, 11, 6, 3); ctx.fill(); rr(2, -3, 11, 6, 3); ctx.fill();
-    ctx.fillStyle = hair; circle(-10, -32, 7); ctx.fill(); circle(10, -32, 7); ctx.fill();
-    ctx.fillStyle = '#fff6ee'; circle(0, -32, 10); ctx.fill();
-    ctx.strokeStyle = '#d8c8c0'; ctx.lineWidth = 1.2; circle(0, -32, 10); ctx.stroke();
-    ctx.fillStyle = '#ff3a3a'; circle(0, -31, 3.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(-1, -32.2, 1); ctx.fill();
-    ctx.fillStyle = C.ink; circle(-4, -35, 1.6); ctx.fill(); circle(4, -35, 1.6); ctx.fill();
-    ctx.strokeStyle = '#ff3a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -29, 5, 0.3, Math.PI - 0.3); ctx.stroke();
-    if (wave) { ctx.strokeStyle = suit; ctx.lineWidth = 4; ctx.lineCap = 'round'; const a = Math.sin(G.clock * 10) * 0.4; ctx.beginPath(); ctx.moveTo(10, -18); ctx.lineTo(18 + Math.sin(a) * 4, -30); ctx.stroke(); }
+  },
+  // what hangs low over the road: seen a little from above, so it runs from a post behind the road to one in front
+  low2(st, q, t) {
+    const up = q.y - q.g, w = q.hit ? Math.sin(q.t * 9) * Math.exp(-q.t * 2) * 0.5 : Math.sin(t * 1.4 + q.x) * 0.02, L = q.look, B = Brush, put = (k, W2, H2, ox, oy, f) => blitSprite(this.sp(k, W2, H2, ox, oy, f), 0, 0);
+    if (L === 'arch') { put('arch', 300, 420, 150, 400, c => { B.stones(c, 62, up - 60, 60, -up + 62, '#8f8492', 5, { row: 14 }); B.stones(c, -122, up - 60, 60, -up + 62, '#857a8c', 8, { row: 14 }); B.stones(c, -132, up - 116, 264, 104, '#a89aa4', 2, { row: 15 }); c.fillStyle = '#5a4c60'; c.beginPath(); c.moveTo(-64, up - 12); c.quadraticCurveTo(0, up - 26, 64, up - 12); c.lineTo(64, up); c.lineTo(-64, up); c.fill(); for (let i = 0; i < 9; i++) { c.save(); c.translate(-62 + i * 15.5, up - 11 - Math.sin((i + 0.5) / 9 * 3.14) * 6); c.rotate((i - 4) * 0.07); c.fillStyle = i & 1 ? '#c8b8b8' : '#b0a0a8'; rrOn(c, -7, -13, 14, 24, 2); c.fill(); c.restore(); } for (let i = 0; i < 6; i++) { c.fillStyle = '#a89aa4'; c.fillRect(-134 + i * 48, up - 138, 28, 26); c.fillStyle = 'rgba(255,220,200,0.35)'; c.fillRect(-134 + i * 48, up - 138, 28, 4); } for (let i = 0; i < 60; i++) { const h = hash(i, 9); c.fillStyle = ['#5a8a4a', '#4a7440', '#76a254'][h % 3]; circleOn(c, 70 + h % 60, up - 100 + (h >>> 8) % 170, 4 + (h >>> 16) % 4); c.fill(); } c.fillStyle = '#ffd27a'; rrOn(c, -12, up - 92, 24, 36, 12); c.fill(); c.fillStyle = '#4a3048'; c.fillRect(-1.4, up - 92, 2.8, 36); c.fillRect(-12, up - 74, 24, 2.6); }); Lumen.lamp(q.x, q.y - 74, 100, '#ffc470', 0.5); return; }
+    if (L === 'branch') { put('branch', 560, 500, 210, 470, c => { c.save(); B.tree(c, 118, 6, 420, { leaf: '#3f6a4c' }, 8, 'oak'); c.restore(); c.strokeStyle = '#3a2834'; c.lineCap = 'round'; c.lineWidth = 26; c.beginPath(); c.moveTo(118, up - 40); c.quadraticCurveTo(40, up - 50, -60, up - 14); c.stroke(); c.strokeStyle = '#6a4c40'; c.lineWidth = 19; c.stroke(); c.strokeStyle = 'rgba(210,190,200,0.3)'; c.lineWidth = 3; c.beginPath(); c.moveTo(110, up - 48); c.quadraticCurveTo(40, up - 58, -56, up - 21); c.stroke(); for (const [x, y, r] of [[-68, -18, 26], [-40, -34, 24], [-86, -36, 18], [10, -46, 26], [44, -30, 20]]) for (const [q2, col] of [[1, '#26463c'], [0.84, '#3f6a4c'], [0.5, '#5f8a5c']]) { c.fillStyle = col; B.clump(c, x + (1 - q2) * 6, up + y - (1 - q2) * 9, r * q2, 9); c.fill(); } }); return; }
+    const post = (x, y, s) => { ctx.save(); ctx.translate(x, y); blitSprite(this.sp('lowpost' + (L === 'wash'), 30, 300, 15, 280, c => { const h = -up + 60; c.fillStyle = '#4a2434'; rrOn(c, -5, -h, 10, h + 2, 3); c.fill(); c.fillStyle = L === 'wash' ? '#a8703f' : '#d8393c'; rrOn(c, -3.6, -h + 1, 6, h, 2); c.fill(); if (L !== 'wash') for (let i = 0; i < h / 30; i++) { c.fillStyle = '#fff0d4'; c.fillRect(-3.6, -h + 8 + i * 30, 6, 12); } c.fillStyle = '#f2b63c'; circleOn(c, 0, -h - 4, 7); c.fill(); c.fillStyle = '#fff6cc'; circleOn(c, -1.6, -h - 6, 2.4); c.fill(); }), 0, 0); ctx.restore(); }; q.post = post; post(66, -14);
+    ctx.save(); ctx.translate(0, up - 52); ctx.strokeStyle = '#f0dcb0'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-66, 10); ctx.quadraticCurveTo(0, 10, 66, -10); ctx.stroke(); ctx.transform(1, -0.14, w, 1, 0, 0);
+    if (L === 'wash') put('wash', 170, 90, 85, 20, c => { const it = (x, f) => { c.save(); c.translate(x, 0); f(); c.restore(); }, ln = '#4a2c48'; c.lineJoin = 'round'; c.lineWidth = 1.6; c.strokeStyle = ln; it(-48, () => { c.fillStyle = '#f6eee4'; c.beginPath(); c.moveTo(-15, 0); c.lineTo(15, 0); c.lineTo(22, 16); c.lineTo(14, 19); c.lineTo(13, 44); c.lineTo(-13, 44); c.lineTo(-14, 19); c.lineTo(-22, 16); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4a90c8'; for (const y of [22, 30, 38]) c.fillRect(-13, y, 26, 3.4); }); it(-4, () => { c.fillStyle = '#e0574a'; c.beginPath(); c.moveTo(-14, 0); c.lineTo(14, 0); c.lineTo(17, 52); c.lineTo(5, 52); c.lineTo(0, 22); c.lineTo(-5, 52); c.lineTo(-17, 52); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffd447'; for (const [x, y] of [[-8, 12], [6, 10], [-10, 34], [11, 36]]) { circleOn(c, x, y, 2.8); c.fill(); } }); it(28, () => { c.fillStyle = '#58b0a8'; for (const x of [-5, 8]) { c.beginPath(); c.moveTo(x - 5, 0); c.lineTo(x + 4, 0); c.lineTo(x + 4, 24); c.quadraticCurveTo(x + 13, 26, x + 13, 32); c.lineTo(x - 5, 32); c.closePath(); c.fill(); c.stroke(); } }); it(56, () => { c.fillStyle = '#ffe9b0'; c.fillRect(-13, 0, 26, 46); c.strokeRect(-13, 0, 26, 46); c.fillStyle = '#e87fa8'; c.fillRect(-13, 34, 26, 5); }); for (const x of [-60, -36, -16, 8, 20, 38, 44, 68]) { c.fillStyle = '#c98f5a'; c.fillRect(x - 1.6, -5, 3.2, 10); } });
+    else put('banner', 170, 90, 85, 20, c => { c.fillStyle = '#4a1c30'; c.fillRect(-64, -3, 128, 53); const g2 = c.createLinearGradient(0, 0, 0, 48); g2.addColorStop(0, '#e8574a'); g2.addColorStop(1, '#b8242f'); c.fillStyle = g2; c.fillRect(-62, 0, 124, 38); for (let i = 0; i < 8; i++) { c.fillStyle = i & 1 ? '#fff0d4' : '#f2b63c'; c.beginPath(); c.moveTo(-62 + i * 15.5, 36); c.lineTo(-46.5 + i * 15.5, 36); c.lineTo(-54.2 + i * 15.5, 52); c.fill(); } for (const x of [-40, 0, 40]) P26.star(c, x, 19, x ? 9 : 14, '#fff0d4'); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(-62, 0, 124, 4); });
     ctx.restore();
-  }
-  function drawBanner(b) {
-    const y = S.road - S.roofH - 58;
-    // two barber-striped poles with gold knobs, guy ropes and pegs
-    for (const px of [b.x - 4, b.x + 60]) {
-      const h = S.road - y + 40;
-      ctx.fillStyle = 'rgba(40,20,30,0.2)'; ctx.beginPath(); ctx.ellipse(px + 3, S.road, 8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.beginPath(); ctx.rect(px, y - 40, 6, h); ctx.clip();
-      ctx.fillStyle = '#fff1dc'; ctx.fillRect(px, y - 40, 6, h);
-      ctx.fillStyle = '#e8443a'; for (let k = y - 40; k < S.road; k += 14) { ctx.beginPath(); ctx.moveTo(px, k); ctx.lineTo(px + 6, k - 5); ctx.lineTo(px + 6, k + 1); ctx.lineTo(px, k + 6); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = 'rgba(40,10,30,0.25)'; ctx.fillRect(px + 4, y - 40, 2, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(px + 1, y - 40, 1, h);
-      ctx.restore();
-      ctx.strokeStyle = '#8a3a3a'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, y - 40, 5, h);
-      ctx.fillStyle = '#b8801a'; circle(px + 3, y - 41, 4.5); ctx.fill(); ctx.fillStyle = C.gold; circle(px + 2.5, y - 41.5, 3.6); ctx.fill(); ctx.fillStyle = '#fff4c0'; circle(px + 1.5, y - 42.8, 1.3); ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(90,60,50,0.55)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(b.x - 2, y - 36); ctx.lineTo(b.x - 22, S.road - 2); ctx.moveTo(b.x + 64, y - 36); ctx.lineTo(b.x + 84, S.road - 2); ctx.stroke();
-    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(b.x - 24, S.road - 5, 4, 6); ctx.fillRect(b.x + 82, S.road - 5, 4, 6);
-    // the cloth: shadow, red field with soft folds, gold trim top and bottom, a fringe, rope ties to the poles
-    ctx.fillStyle = 'rgba(40,20,30,0.25)'; rr(b.x - 7, y - 15, 86, 26, 6); ctx.fill();
-    const base = b.hit ? '#ffb0a0' : '#ff5f6d';
-    ctx.fillStyle = base; rr(b.x - 10, y - 18, 86, 26, 6); ctx.fill();
-    ctx.save(); rr(b.x - 10, y - 18, 86, 26, 6); ctx.clip();
-    for (let k = 0; k < 4; k++) { ctx.fillStyle = 'rgba(120,10,40,0.16)'; ctx.fillRect(b.x - 4 + k * 22, y - 18, 7, 26); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(b.x + 4 + k * 22, y - 18, 4, 26); }
-    ctx.fillStyle = C.gold; ctx.fillRect(b.x - 10, y - 18, 86, 3.5); ctx.fillRect(b.x - 10, y + 4.5, 86, 3.5);
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(b.x - 10, y - 18, 86, 1.2);
-    ctx.fillStyle = 'rgba(120,70,10,0.4)'; ctx.fillRect(b.x - 10, y + 7, 86, 1);
-    ctx.restore();
-    ctx.strokeStyle = '#a02838'; ctx.lineWidth = 1.8; rr(b.x - 10, y - 18, 86, 26, 6); ctx.stroke();
-    ctx.fillStyle = '#d9a03a'; for (let k = 0; k < 14; k++) { const fx = b.x - 6 + k * 6, sw = reduceMotion ? 0 : Math.sin(G.clock * 4 + k) * 0.8; ctx.beginPath(); ctx.moveTo(fx - 1.4, y + 8); ctx.lineTo(fx + 1.4, y + 8); ctx.lineTo(fx + sw, y + 13); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = '#e8d8b8'; ctx.lineWidth = 1.6; ctx.beginPath();
-    ctx.moveTo(b.x - 9, y - 12); ctx.lineTo(b.x - 4, y - 14); ctx.moveTo(b.x - 9, y + 2); ctx.lineTo(b.x - 4, y);
-    ctx.moveTo(b.x + 75, y - 12); ctx.lineTo(b.x + 66, y - 14); ctx.moveTo(b.x + 75, y + 2); ctx.lineTo(b.x + 66, y);
-    ctx.stroke();
-    text('CIRCUS', b.x + 33, y - 4.5, 14, '#fff4e6', 'center');
-    ctx.save(); ctx.translate(-0, 0); K.bunting(b.x - 4, y + 8, b.x + 66, y + 8, 4, 5); ctx.restore();
-  }
-  function drawPie(pi) {
-    if (pi.st === 'splat') {
-      // a splat: an uneven puddle with blobs, a darker rim and a shine (or a squashed peel)
-      const pie = pi.kind === 'pie', col = pie ? '#fff6e0' : '#ffe14a', dk = pie ? '#d8c8a8' : '#c9a020';
-      ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(pi.x + 1, S.road, 27, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(pi.x, S.road - 1, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
-      for (const [dx, r] of [[-30, 3], [31, 2.4], [-20, 2], [24, 3.2]]) { ctx.fillStyle = dk; circle(pi.x + dx + 0.6, S.road + 0.6, r); ctx.fill(); ctx.fillStyle = col; circle(pi.x + dx, S.road, r); ctx.fill(); }
-      if (pie) { ctx.fillStyle = '#d9a05a'; for (const dx of [-12, 6, 15]) { rr(pi.x + dx, S.road - 3, 6, 2.5, 1); ctx.fill(); } ctx.fillStyle = '#ff3a5a'; circle(pi.x - 4, S.road - 2, 2.2); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(pi.x - 8, S.road - 2.5, 7, 1.2, 0, 0, Math.PI * 2); ctx.fill();
-      return;
-    }
-    K.blit(piePic(pi.kind === 'pie'), pi.x - 26, S.road - 26, 52, 30);
-  }
-  // a custard pie in its fluted tin (crimped crust, a cream dome with swirls and a glossy cherry), or a banana peel
-  // lying open (four petals with brown tips and speckles, pale insides, a stalk); 52 x 30 from (x - 26, road - 26)
-  function piePic(pie) {
-    return K.pic('w26pie' + (pie ? 'P' : 'N'), 52, 30, c => {
-      c.translate(26, 26);
-      if (pie) {
-        c.fillStyle = 'rgba(40,20,30,0.22)'; c.beginPath(); c.ellipse(2, 1.5, 21, 4, 0, 0, Math.PI * 2); c.fill();
-        // tin: silver with flutes
-        c.fillStyle = '#a8a8b8'; c.beginPath(); c.moveTo(-18, -5); c.lineTo(18, -5); c.lineTo(15, 1); c.lineTo(-15, 1); c.closePath(); c.fill();
-        c.fillStyle = '#7a7a8e'; c.beginPath(); c.moveTo(4, -5); c.lineTo(18, -5); c.lineTo(15, 1); c.lineTo(4, 1); c.closePath(); c.fill();
-        c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8; for (let k = -15; k <= 13; k += 4) { c.beginPath(); c.moveTo(k, -4.5); c.lineTo(k + 0.6 * Math.sign(k), 0.5); c.stroke(); }
-        c.strokeStyle = '#5a5a6e'; c.lineWidth = 1; c.beginPath(); c.moveTo(-18, -5); c.lineTo(-15, 1); c.lineTo(15, 1); c.lineTo(18, -5); c.stroke();
-        // crust ring with crimps
-        c.fillStyle = '#b8783a'; c.beginPath(); c.ellipse(0, -5.5, 18.5, 5.2, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#e0a860'; for (let k = 0; k < 14; k++) { const a = Math.PI + k / 13 * Math.PI; c.beginPath(); c.arc(Math.cos(a) * 16.5, -6.5 + Math.sin(a) * 4.4, 2.3, 0, Math.PI * 2); c.fill(); }
-        c.fillStyle = '#d0904a'; for (let k = 0; k < 9; k++) { const a = k / 8 * Math.PI; c.beginPath(); c.arc(Math.cos(a) * 16.5, -5.5 + Math.sin(a) * 4, 2.2, 0, Math.PI * 2); c.fill(); }
-        // the cream: a dome, swirls, a shaded right side and a lit top
-        c.fillStyle = '#f0e2c4'; c.beginPath(); c.ellipse(0, -9, 14.5, 7.5, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#fffaf0'; c.beginPath(); c.ellipse(-1.5, -10.5, 12.5, 6.8, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#fffaf0'; c.beginPath(); c.ellipse(0, -15, 6.5, 4, 0, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#e2d0a8'; c.lineWidth = 1; c.beginPath(); c.arc(-1, -11, 7, 0.2, 2.6); c.stroke(); c.beginPath(); c.arc(1, -14.5, 4, 3.4, 5.9); c.stroke();
-        c.fillStyle = 'rgba(200,170,120,0.35)'; c.beginPath(); c.ellipse(6, -8, 7, 4, 0.3, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-6, -14, 3.5, 1.4, -0.3, 0, Math.PI * 2); c.fill();
-        // cherry
-        c.strokeStyle = '#4a7a2a'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(0.5, -20); c.quadraticCurveTo(3, -24, 6, -24.5); c.stroke();
-        c.fillStyle = '#b81a3a'; c.beginPath(); c.arc(0, -18.5, 3.4, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ff3a5a'; c.beginPath(); c.arc(-0.5, -19, 2.6, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(-1.4, -20, 0.9, 0, Math.PI * 2); c.fill();
-      } else {
-        c.fillStyle = 'rgba(40,20,30,0.2)'; c.beginPath(); c.ellipse(1, 0.5, 20, 3.5, 0, 0, Math.PI * 2); c.fill();
-        const petal = (a, L, flip) => {
-          c.save(); c.translate(0, -4); c.rotate(a);
-          c.fillStyle = '#e8c020'; c.beginPath(); c.moveTo(0, -3); c.quadraticCurveTo(L * 0.55, -6 * flip, L, -0.5); c.quadraticCurveTo(L * 0.55, 3 * flip, 0, 3); c.closePath(); c.fill();
-          c.fillStyle = '#fff3b0'; c.beginPath(); c.moveTo(1, -1.5); c.quadraticCurveTo(L * 0.5, -3 * flip, L - 3, -0.4); c.quadraticCurveTo(L * 0.5, 1 * flip, 1, 1.5); c.closePath(); c.fill();
-          c.fillStyle = '#6a4a1a'; c.beginPath(); c.ellipse(L - 1.5, -0.5, 2.4, 1.6, 0, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#8a6a2a'; c.beginPath(); c.arc(L * 0.45, -2.4 * flip, 0.8, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(L * 0.65, -1.6 * flip, 0.6, 0, Math.PI * 2); c.fill();
-          c.strokeStyle = '#b8901a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, -3); c.quadraticCurveTo(L * 0.55, -6 * flip, L, -0.5); c.stroke();
-          c.restore();
-        };
-        petal(Math.PI + 0.25, 17, 1); petal(-0.2, 18, 1); petal(Math.PI - 0.35, 13, -1); petal(0.4, 12, -1);
-        // the stalk end in the middle
-        c.fillStyle = '#d8b020'; c.beginPath(); c.ellipse(0, -5, 4.5, 3.6, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#8a6a1a'; c.fillRect(-1.5, -12, 3, 6); c.fillStyle = '#4a3a12'; c.fillRect(-1.5, -12.5, 3, 1.8);
-        c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(-2, -6.5, 1.6, 0.8, -0.4, 0, Math.PI * 2); c.fill();
-      }
-    });
-  }
-  function drawAnimal(a, t) {
-    const y = S.road - a.y, x = a.x, bob = a.st === 'off' ? Math.abs(Math.sin(t * 14)) * 4 : Math.abs(Math.sin(t * 3 + x)) * 2;
-    if (a.st !== 'off') { const sw = { duck: 34, poodle: 24, seal: 30 }[a.kind] || 60; ctx.fillStyle = 'rgba(40,20,30,0.2)'; ctx.beginPath(); ctx.ellipse(x + (a.kind === 'elephant' ? 6 : -4), y + 1, sw, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.save(); ctx.translate(x, y - bob); if (a.st === 'off') { ctx.globalAlpha = clamp(1 - a.t / 1.4, 0, 1); ctx.scale(a.dir, 1); }
-    if (a.kind === 'duck') {
-      for (let k = 0; k < 3; k++) {
-        const dx = -18 + k * 18, s = k === 0 ? 1 : 0.7;
-        ctx.fillStyle = k === 0 ? '#ffffff' : '#ffe14a'; ctx.beginPath(); ctx.ellipse(dx, -10 * s, 11 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
-        circle(dx - 7 * s, -20 * s, 6 * s); ctx.fill();
-        ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.moveTo(dx - 12 * s, -20 * s); ctx.lineTo(dx - 19 * s, -18 * s); ctx.lineTo(dx - 12 * s, -16 * s); ctx.fill();
-        ctx.fillStyle = C.ink; circle(dx - 8 * s, -22 * s, 1.3); ctx.fill();
-      }
-    } else if (a.kind === 'poodle') {
-      for (const [dx, dy, r] of [[0, -18, 12], [-14, -30, 9], [14, -22, 6], [-12, -6, 5], [8, -6, 5], [-20, -36, 5]]) {
-        ctx.fillStyle = '#e8a0c0'; circle(dx + 1, dy + 1, r); ctx.fill();
-        ctx.fillStyle = '#ffc8e0'; circle(dx, dy, r - 1); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(dx - r * 0.35, dy - r * 0.35, r * 0.3); ctx.fill();
-      }
-      ctx.fillStyle = C.ink; circle(-17, -32, 1.5); ctx.fill();
-      ctx.fillStyle = '#ff5fa0'; rr(-10, -26, 10, 4, 2); ctx.fill();
-    } else if (a.kind === 'seal') {
-      ctx.fillStyle = '#6a7a9a'; ctx.beginPath(); ctx.ellipse(0, -14, 26, 14, -0.2, 0, Math.PI * 2); ctx.fill();
-      circle(-20, -30, 11); ctx.fill();
-      ctx.fillStyle = '#56647e'; ctx.beginPath(); ctx.ellipse(4, -9, 22, 8, -0.2, 0, Math.PI); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(22, -10); ctx.lineTo(34, -2); ctx.lineTo(30, -14); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-6, -22, 12, 4, -0.3, 0, Math.PI * 2); ctx.fill(); circle(-23, -35, 3.5); ctx.fill();
-      ctx.fillStyle = C.ink; circle(-24, -33, 1.6); ctx.fill(); circle(-29, -28, 2.2); ctx.fill();
-      ctx.fillStyle = ['#ff5f6d', '#ffc53d', '#5b95ff'][Math.floor(t * 2) % 3]; circle(-20, -50 - Math.abs(Math.sin(t * 5)) * 10, 9); ctx.fill();
+  },
+  gate(st, q, t) {
+    const L = q.look, B = Brush, u = q.st ? clamp(q.t / 0.8, 0, 1) : 0, e = u * u * (3 - 2 * u), put = (k, w, h, ox, oy, f) => blitSprite(this.sp(k, w, h, ox, oy, f), 0, 0), sh = q.bump ? Math.sin(q.bump * 60) * 3 : 0;
+    // the post (or tower) behind the road and the arm the bell hangs from
+    put('gateB' + L, 400, 700, 220, 640, c => { if (L === 'fair') { c.save(); c.translate(44, -14); P26.pole(c, 0, 0, 560, 26, { a: '#2f9aa6' }); c.restore(); } else { B.stones(c, 14, -560, 92, 560, L === 'clock' ? '#b08a8c' : '#9a8f9c', 4, { row: 15 }); c.fillStyle = '#3a2440'; for (const y of [-300, -420]) { rrOn(c, 46, y, 22, 46, 11); c.fill(); c.fillStyle = '#ffcf7a'; rrOn(c, 49, y + 3, 16, 40, 8); c.fill(); c.fillStyle = '#3a2440'; } if (L === 'clock') { c.fillStyle = '#5a2c40'; circleOn(c, 60, -500, 41); c.fill(); c.fillStyle = '#fff4d8'; circleOn(c, 60, -500, 35); c.fill(); for (let i = 0; i < 12; i++) { c.fillStyle = '#5a2c40'; circleOn(c, 60 + Math.cos(i * 0.5236) * 28, -500 + Math.sin(i * 0.5236) * 28, i % 3 ? 1.6 : 3); c.fill(); } } else for (let i = 0; i < 3; i++) { c.fillStyle = '#9a8f9c'; c.fillRect(8 + i * 38, -584, 26, 28); } } c.strokeStyle = '#4a2434'; c.lineWidth = 9; c.beginPath(); c.moveTo(44, -470); c.lineTo(-140, -470); c.moveTo(30, -400); c.lineTo(-60, -470); c.stroke(); c.strokeStyle = '#c98f5a'; c.lineWidth = 4; c.beginPath(); c.moveTo(44, -472); c.lineTo(-138, -472); c.moveTo(30, -402); c.lineTo(-58, -471); c.stroke(); });
+    if (L === 'clock') { ctx.strokeStyle = '#3a2440'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(60, -500); ctx.lineTo(60 + Math.sin(t * 0.2) * 16, -500 - Math.cos(t * 0.2) * 16); ctx.moveTo(60, -500); ctx.lineTo(60 + Math.sin(t * 2) * 25, -500 - Math.cos(t * 2) * 25); ctx.stroke(); }
+    // the bars run from behind the road to its front edge and slide up
+    ctx.save(); ctx.beginPath(); ctx.moveTo(44, -286); ctx.lineTo(-24, -254); ctx.lineTo(-24, 30); ctx.lineTo(44, -2); ctx.closePath(); ctx.clip(); ctx.translate(sh, -e * 262); for (let i = 0; i < 6; i++) { const X = 40 - i * 12.4, Y = -14 + i * 6; ctx.fillStyle = '#3a1c34'; ctx.fillRect(X - 5, Y - 262, 10, 264); ctx.fillStyle = L === 'fair' ? (i & 1 ? '#fff0d4' : '#e0453c') : (i & 1 ? '#8f93ac' : '#6a6e8c'); ctx.fillRect(X - 3.4, Y - 260, 6.8, 258); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(X - 1, Y - 260, 1.8, 258); ctx.fillStyle = L === 'fair' ? '#f2b63c' : '#5a5e7c'; ctx.beginPath(); ctx.moveTo(X - 5, Y - 2); ctx.lineTo(X + 5, Y - 2); ctx.lineTo(X, Y + 8); ctx.fill(); } for (const y of [-60, -140, -220]) { ctx.strokeStyle = '#3a1c34'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(46, y - 14); ctx.lineTo(-28, y + 20); ctx.stroke(); ctx.strokeStyle = L === 'fair' ? '#f2b63c' : '#8f93ac'; ctx.lineWidth = 5; ctx.stroke(); } ctx.restore();
+    // the lintel, the bell on its rope
+    put('gateL' + L, 200, 140, 100, 130, c => { c.translate(0, 0); c.save(); c.transform(1, -0.46, 0, 1, 10, -10); if (L === 'fair') { for (const [d, col] of [[0, '#7a1c2c'], [-3, '#e0453c']]) { c.fillStyle = col; rrOn(c, -48, -64 + d, 92, 40, 8); c.fill(); } c.fillStyle = '#fff0d4'; for (const x of [-34, -2, 30]) P26.star(c, x, -47, 10, '#ffe27a'); for (let i = 0; i < 8; i++) { c.fillStyle = '#fff6cc'; circleOn(c, -42 + i * 11.4, -28, 2.6); c.fill(); } } else B.stones(c, -48, -76, 96, 52, '#a89aa4', 3, { row: 13 }); c.restore(); }); 
+    const X = q.bx - q.x, Y = (q.by === undefined ? q.g - 330 : q.by) - q.g, near = !q.st && Math.abs(st.D.x - q.bx) < 260; ctx.strokeStyle = '#f0dcb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, -470); ctx.lineTo(X, Y - 26); ctx.stroke(); if (near) { const k = 0.5 + 0.5 * Math.sin(t * 6); ctx.strokeStyle = `rgba(255,226,122,${0.4 + k * 0.5})`; ctx.lineWidth = 4; circle(X, Y, 40 + k * 8); ctx.stroke(); Lumen.lamp(q.bx, q.g + Y, 120, '#ffe08a', 0.7); }
+    ctx.save(); ctx.translate(X, Y - 26); ctx.rotate(q.st ? Math.sin(q.t * 12) * Math.exp(-q.t * 1.4) * 0.8 : Math.sin(t * 2) * 0.05); put('bell', 70, 76, 35, 10, c => { c.fillStyle = '#5a2c1c'; c.beginPath(); c.moveTo(-8, 0); c.bezierCurveTo(-22, 8, -14, 34, -27, 44); c.lineTo(27, 44); c.bezierCurveTo(14, 34, 22, 8, 8, 0); c.closePath(); c.fill(); circleOn(c, 0, 48, 7.4); c.fill(); const g2 = c.createLinearGradient(-24, 0, 24, 0); g2.addColorStop(0, '#a8701c'); g2.addColorStop(0.35, '#fff0a8'); g2.addColorStop(0.6, '#f2b63c'); g2.addColorStop(1, '#9a6418'); c.fillStyle = g2; c.beginPath(); c.moveTo(-6.4, 2); c.bezierCurveTo(-19, 10, -12, 33, -24, 42); c.lineTo(24, 42); c.bezierCurveTo(12, 33, 19, 10, 6.4, 2); c.closePath(); c.fill(); c.fillStyle = '#c98f2e'; circleOn(c, 0, 48, 5.6); c.fill(); c.fillStyle = 'rgba(120,60,10,0.5)'; c.fillRect(-21, 36, 42, 2.6); }); ctx.restore();
+  },
+  // posts that stand before the road, over the car
+  itemFront(st, q, t) { if (!Cam.see(q.x, q.g - 150, 420)) return; if (q.kind === 'low' && q.post) { ctx.save(); ctx.translate(q.x, q.g); q.post(-66, 20); ctx.restore(); } if (q.kind === 'gate') { ctx.save(); ctx.translate(q.x, q.g); blitSprite(this.sp('gateF' + q.look, 60, 340, 30, 310, c => { if (q.look === 'fair') P26.pole(c, 0, 20, 316, 18, { a: '#2f9aa6' }); else Brush.stones(c, -13, -290, 26, 312, '#a89aa4', 6, { row: 13 }); }), -28, 14); ctx.restore(); } },
+});
+Object.assign(MODES.clowncar, {
+  /* ---------- who drives there ---------- */
+  carArt(st, part, t) {
+    const D = st.D, B = this; ctx.save(); ctx.translate(D.x, D.y); ctx.rotate(D.rot); ctx.scale(D.face, 1);
+    if (part === 'back') {
+      if (D.on || st.R) { ctx.fillStyle = 'rgba(30,10,34,0.32)'; ctx.beginPath(); ctx.ellipse(0, 1 + (st.R ? st.R.hy : 0), 74, 6, 0, 0, 6.3); ctx.fill(); }
+      // tin cans on strings
+      ctx.strokeStyle = 'rgba(90,50,60,0.8)'; ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const v = Math.min(1, Math.abs(D.vx) / 300), X = -84 - 20 * i - v * 16, Y = -6 - Math.abs(Math.sin(t * (9 + i * 2.3) + i)) * 13 * v; ctx.beginPath(); ctx.moveTo(-70, -14); ctx.quadraticCurveTo(-78 - i * 6, -8, X + 6, Y); ctx.stroke(); ctx.save(); ctx.translate(X, Y); ctx.rotate(t * 8 * v + i); ctx.fillStyle = '#5a4a5a'; rr(-6, -5, 12, 10, 2); ctx.fill(); ctx.fillStyle = ['#c8ccd8', '#e8a8a0', '#a8d0c0'][i]; rr(-5, -4, 10, 8, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-4, -3, 8, 1.6); ctx.restore(); }
+      ctx.translate(0, D.sp); blitSprite(B.sp('carB', 190, 110, 95, 86, c => P26.car(c, 'back'), 1.3), 0, 0);
+      const n = st.L.length - CC.show; for (let i = 0; i < Math.min(n, 5); i++) { const X = [-34, -48, -24, -58, 0][i]; blitSprite(B.cl(st.L[i].v, 'sit'), X, -26 - Math.abs(Math.sin(t * 5 + i * 1.7)) * 3); }
     } else {
-      // the elephant (big, grey, with a little hat)
-      ctx.fillStyle = '#9aa0b8'; ctx.beginPath(); ctx.ellipse(10, -48, 50, 36, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(-20, -30, 16, 30); ctx.fillRect(20, -30, 16, 30); ctx.fillRect(40, -30, 14, 30);
-      circle(-38, -62, 26); ctx.fill();
-      ctx.strokeStyle = '#9aa0b8'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-56, -56); ctx.quadraticCurveTo(-72, -30, -62, -14 - Math.sin(t * 3) * 6); ctx.stroke();
-      ctx.fillStyle = '#8a90a8'; ctx.beginPath(); ctx.ellipse(14, -30, 44, 14, 0, 0, Math.PI); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(4, -70, 28, 9, -0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e8e8f0'; for (const lx of [-20, 20, 40]) { ctx.fillRect(lx, -4, lx === 40 ? 14 : 16, 4); }
-      ctx.fillStyle = '#b8bed2'; ctx.beginPath(); ctx.ellipse(-22, -64, 14, 20, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff9fb5'; ctx.beginPath(); ctx.ellipse(-22, -64, 8, 13, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; circle(-44, -68, 2.2); ctx.fill();
-      ctx.fillStyle = '#ff5f6d'; ctx.beginPath(); ctx.moveTo(-50, -84); ctx.lineTo(-30, -84); ctx.lineTo(-40, -106); ctx.fill();
-      ctx.fillStyle = '#c8384a'; ctx.beginPath(); ctx.moveTo(-40, -84); ctx.lineTo(-30, -84); ctx.lineTo(-40, -106); ctx.fill();
-      ctx.fillStyle = C.gold; circle(-40, -107, 3); ctx.fill();
+      ctx.save(); ctx.translate(0, D.sp); if (D.honk > 0) { const k = Math.sin((0.45 - D.honk) * 40); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (let i = -1; i < 2; i++) { ctx.beginPath(); ctx.moveTo(82, -31 + i * 9); ctx.lineTo(96 + k * 4, -31 + i * 15); ctx.stroke(); } } blitSprite(B.sp('carF', 190, 110, 95, 86, c => P26.car(c, 'front'), 1.3), 0, 0); ctx.restore();
+      for (const x of [-38, 40]) { ctx.save(); ctx.translate(x, -17); ctx.rotate(D.roll); blitSprite(B.sp('wheel', 40, 40, 20, 20, c => P26.wheel(c), 1.3), 0, 0); ctx.restore(); }
+      if (D.vx > 40 && !st.R) for (let i = 0; i < 4; i++) { const u = (t * 2.6 + i / 4) % 1; ctx.fillStyle = `rgba(255,244,230,${0.5 * (1 - u)})`; circle(-82 - u * 46, -16 - u * 16, 3 + u * 9); ctx.fill(); }
     }
     ctx.restore();
-    if (a.st === 'road' && a.honks > 0) text('!', x, y - 70, 20, C.gold, 'center');
-  }
-  function drawTent(x, front) {
-    if (front) return;
-    K.tent(x + 40, S.road, 300, 240, ['#e8443a', '#fff4e6']);
-    ctx.font = FONT(22); const pw = ctx.measureText('PIT STOP').width + 28;
-    ctx.fillStyle = 'rgba(40,16,30,0.85)'; rr(x + 40 - pw / 2, S.road - 138, pw, 36, 10); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x + 40 - pw / 2, S.road - 138, pw, 36, 10); ctx.stroke();
-    text('PIT STOP', x + 40, S.road - 120, 22, '#ffffff', 'center');
-  }
-  function drawCar(st) {
-    const car = st.car, x = car.s, y = carY(st), pp = st.pp;
-    if (car.hopY <= 2) { ctx.fillStyle = 'rgba(40,20,30,0.22)'; ctx.beginPath(); ctx.ellipse(x - 6, S.road + 1, 70, 6, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.save(); ctx.translate(x, y);
-    if (car.spin > 0) ctx.rotate(Math.sin(car.spinA) * 0.18);
-    // the popper (behind the car body)
-    {
-      const id = st.pop, up = pp.duck ? 0 : 1;
-      const px = S.hatch + pp.u, py = -S.roofH + 20 - up * 22;
-      ctx.save(); ctx.beginPath(); ctx.rect(-100, -200, 200, 200 - S.roofH + 4); ctx.clip();
-      K.hero(id, px, py + 8, { face: pp.face, stun: pp.dizzy > 0, sy: pp.honkT > 0 ? 1.1 : 1 });
-      if (up && pp.dizzy <= 0) {
-        ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 5; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(px - 8, py - 12); ctx.lineTo(px - 13, py - 30); ctx.moveTo(px + 8, py - 12); ctx.lineTo(px + 13, py - 30); ctx.stroke();
-      }
-      ctx.restore();
-      // the big horn on the roof
-      ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(14, -S.roofH - 2); ctx.lineTo(34, -S.roofH - 14 - (pp.honkT > 0 ? 4 : 0)); ctx.lineTo(34, -S.roofH + 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ff5f6d'; circle(12, -S.roofH - 2, 6); ctx.fill();
-    }
-    // the body: a tiny yellow car with red fenders
-    ctx.fillStyle = '#ffd23d'; ctx.strokeStyle = '#a87a10'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(S.back, -18); ctx.lineTo(S.back + 6, -S.roofH + 10); ctx.quadraticCurveTo(-20, -S.roofH - 4, 26, -S.roofH + 6); ctx.lineTo(S.front - 6, -38); ctx.lineTo(S.front + 6, -34); ctx.lineTo(S.front + 6, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.clip();
-    ctx.fillStyle = '#e8a820'; ctx.fillRect(S.back, -30, S.front - S.back + 10, 14);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-24, -S.roofH + 6, 34, 4, -0.05, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = '#a87a10'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, -S.roofH + 12); ctx.lineTo(-6, -20); ctx.stroke();
-    ctx.fillStyle = '#a87a10'; rr(-16, -36, 7, 3, 1.5); ctx.fill();
-    ctx.fillStyle = '#fff6c0'; circle(S.front + 2, -28, 4); ctx.fill(); ctx.strokeStyle = '#a87a10'; ctx.lineWidth = 1.2; circle(S.front + 2, -28, 4); ctx.stroke();
-    ctx.fillStyle = '#3a3a5a'; rr(-24, -S.roofH + 4, 8, 6, 2); ctx.fill();
-    ctx.fillStyle = '#ff5fa0'; for (const [dx, dy] of [[-40, -30], [-10, -24], [30, -28]]) { circle(dx, dy, 4); ctx.fill(); }
-    // the window and the driver
-    ctx.fillStyle = 'rgba(190,230,255,0.9)'; rr(6, -S.roofH + 10, 28, 24, 6); ctx.fill();
-    ctx.strokeStyle = '#a87a10'; ctx.lineWidth = 2; rr(6, -S.roofH + 10, 28, 24, 6); ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.rect(6, -S.roofH + 10, 28, 24); ctx.clip();
-    K.hero(st.drive, 20, -S.roofH + 44, { face: 1, s: 0.85 });
-    ctx.restore();
-    ctx.fillStyle = '#ff5f6d'; for (const wx of [S.back + 18, S.front - 14]) { ctx.beginPath(); ctx.arc(wx, -16, 22, Math.PI, 0); ctx.fill(); }
-    for (const wx of [S.back + 18, S.front - 14]) {
-      ctx.save(); ctx.translate(wx, -S.wheelR + 1); ctx.rotate(car.wheel);
-      ctx.fillStyle = '#2a2a3a'; circle(0, 0, S.wheelR); ctx.fill();
-      ctx.strokeStyle = '#4a4a5e'; ctx.lineWidth = 2; circle(0, 0, S.wheelR - 4); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; circle(0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffd23d'; circle(0, 0, 2.5); ctx.fill();
-      ctx.fillStyle = '#ff5f6d'; for (let k = 0; k < 4; k++) { ctx.fillRect(-1.5, -S.wheelR + 3, 3, 6); ctx.rotate(Math.PI / 2); }
-      ctx.restore();
-    }
-    // clowns crammed in the back window
-    const n = Math.min(st.inCar, 5);
-    for (let k = 0; k < n; k++) { ctx.fillStyle = ['#ff9a3d', '#ff5fc0', '#3dd0ff', '#ffd23d'][k % 4]; circle(S.back + 18 + k * 9, -S.roofH + 18 - (k % 2) * 4, 5); ctx.fill(); ctx.fillStyle = '#fff6ee'; circle(S.back + 18 + k * 9, -S.roofH + 22 - (k % 2) * 4, 4); ctx.fill(); }
-    if (st.gold.bumpers) { ctx.fillStyle = C.gold; rr(S.front, -30, 10, 18, 4); ctx.fill(); rr(S.back - 8, -30, 10, 18, 4); ctx.fill(); }
-    ctx.restore();
-    // a shadow when hopping
-    if (car.hopY > 2) { ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(x - 6, S.road, 60 - car.hopY * 0.2, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-  }
-  function drawTop(st) {
-    const cx = st.cam.x;
-    ctx.save(); ctx.translate(-Math.round(cx * 10) / 10, 0);
-    drawCar(st);
-    for (const cl of st.flying) {
-      if (cl.st === 'in') continue;
-      ctx.globalAlpha = cl.st === 'gone' ? clamp(1 - cl.t, 0, 1) : cl.st === 'wait' && cl.t > S.waitT - 2 ? (Math.sin(G.clock * 14) > 0 ? 1 : 0.4) : 1;
-      drawClown(cl.x, cl.y + 18, 1, cl.look, cl.st === 'fly' || cl.st === 'drop' ? Math.sin(cl.rot) * 0.4 : 0, cl.st === 'wait' || cl.st === 'out');
-      ctx.globalAlpha = 1;
-    }
-    for (const b of st.c.banners) if (b.x > cx - 120 && b.x < cx + W + 120) { /* the banner cloth in front of the popper */ }
-    K.drawParts(st, cx);
-    ctx.restore();
-    K.drawPops(st, cx, 0);
-  }
+  },
+  // Bo's tower, from the top down: each stands behind the head of the one below
+  stack(st, t) {
+    const W0 = st.W, n = W0.n, P = st.P, L = st.L.slice(-n || st.L.length), q = W0.q, sy = 0.34 + 0.66 * clamp((q - 0.28) / 0.72, 0, 1), sx = 1 + (1 - sy) * 0.55; for (let i = n - 1; i >= 0; i--) { const l = L[i]; if (!l) continue; const [x, y, b] = P[i], pop = Math.max(0, 1 - l.t * 4); ctx.save(); ctx.translate(x, y); ctx.rotate(b); ctx.scale(sx * (1 + pop * 0.3) * (i & 1 ? -1 : 1), sy * (1 - pop * 0.2)); blitSprite(this.cl(l.v, i === n - 1 && W0.pop ? 'wave' : 'up', l.pie > 0), 0, 0); ctx.restore(); }
+  },
+  van(st, t) {
+    const K = st.K, c = st.c, sunk = K.sunk; if (!sunk && (!K.on || K.below || st.R)) return; const x = sunk ? c.river[0] + 40 + Math.min(sunk * 60, 190) : K.x, y = sunk ? c.water + 30 + Math.sin(t * 1.6) * 5 + Math.max(0, 1 - sunk * 2) * -120 : ccH(c, K.x), shake = K.mad > 0 && !sunk ? Math.sin(t * 50) * 1.5 : 0; if (!Cam.see(x, y - 100, 260)) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(sunk ? 0.14 + Math.sin(t * 1.3) * 0.05 : Math.atan(ccAt(c, K.x).m)); const bob = sunk ? 0 : Math.sin(t * 21) * 1.2 * Math.min(1, K.v / 200); ctx.translate(shake, bob); const a = K.th < 0.4 ? clamp(K.th / 0.16, 0, 1) : 1 - clamp((K.th - 0.4) / 0.3, 0, 1); ctx.save(); ctx.translate(74, -126); P26.baker(ctx, t, { mad: K.cream <= 0, cream: K.cream > 0.3, arm: sunk ? 0.4 + Math.sin(t * 9) * 0.4 : a, hold: !sunk && K.th > 0.7 && K.cream <= 0 }); ctx.restore(); blitSprite(this.sp('van', 310, 260, 155, 236, c => P26.van(c)), 0, 0); for (const X of [-92, 88]) { ctx.save(); ctx.translate(X, -24 - bob); ctx.rotate(K.x / 24); blitSprite(this.sp('vwheel', 56, 56, 28, 28, c => P26.wheel(c, 25)), 0, 0); ctx.restore(); }
+    if (!sunk && K.v > 60) for (let i = 0; i < 6; i++) { const u = (t * 2 + i / 6) % 1; ctx.fillStyle = `rgba(230,214,210,${0.5 * (1 - u)})`; circle(-146 - u * 60, -14 - u * 24, 5 + u * 15); ctx.fill(); } ctx.restore();
+    if (!sunk) { const q = this.light1; Lumen.lamp(x + 150, y - 50, 160, '#ffd98a', q === 'night' ? 1 : 0.3); }
+    else if (sunk < 1.2) for (let i = 0; i < 12; i++) { const u = sunk / 1.2, A = (i / 11 - 0.5) * 2.4; ctx.fillStyle = `rgba(220,236,255,${1 - u})`; circle(x + Math.sin(A) * 190 * u, c.water - Math.cos(A) * 190 * u + 260 * u * u, 8 * (1 - u) + 3); ctx.fill(); }
+  },
+  flyers(st, t) {
+    const F = this.frame(st), W0 = st.W, mark = (x, y, u, col) => { const r = 40 - 18 * u; ctx.strokeStyle = 'rgba(40,14,44,0.4)'; ctx.lineWidth = 5; circle(x, y, r); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.lineDashOffset = t * 40; circle(x, y, r); ctx.stroke(); ctx.setLineDash([]); };
+    for (const q of st.cl) { if (q.s === 'leap') mark(F.x + q.off, W0.top[1] - 16, clamp(q.t / q.T, 0, 1), '#ffe27a'); ctx.save(); ctx.translate(q.x, q.y); if (q.s === 'leap') ctx.rotate(Math.sin(q.t * 7 + q.v) * 0.5); else { blitSprite(this.brolly(q.v), 8, -20); } blitSprite(this.cl(q.v, 'leap'), 0, 16); ctx.restore(); }
+    for (const q of st.gone) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.t < 0.45 ? q.t * 9 : Math.sin(q.t * 3) * 0.2); if (q.t > 0.45) blitSprite(this.brolly(q.v), 6, -20); blitSprite(this.cl(q.v, 'leap'), 0, 16); ctx.restore(); }
+    for (const q of st.pies) { if (q.who === 'bo') mark(F.x + q.off, W0.top[1] - 16, clamp(q.t / q.T, 0, 1), '#ffffff'); const lens = q.who === 'lens', u = lens ? q.t / q.T : 0, V = Cam.view(), x = lens ? q.x0 + (V.x + V.w * 0.52 - q.x0) * u : q.x, y = lens ? q.y0 + (V.y + V.h * 0.4 - q.y0) * u - Math.sin(u * 3.14) * 60 : q.y; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin((q.r || 0) * 0.7) * 0.5); const s = 1.25 + u * u * 7; ctx.scale(s, s); blitSprite(this.sp('pie', 44, 44, 22, 26, c => P26.pie(c, 0, 0), 2), 0, 0); ctx.restore(); }
+  },
+  brolly(v) { return this.sp('brolly' + v % 7, 60, 74, 30, 62, c => P26.brolly(c, v), 1.4); },
 
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.caught + ' / ' + st.totalAll;
-      ctx.font = FONT(fs);
-      const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.4;
-      const w = tw + fs + icon + nw + 34, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      drawClown(x0 + 15 + tw + fs + icon / 2, cy + fs * 0.75, fs / 30, 0, 0, false);
-      text(n, x0 + 15 + tw + fs + icon + 4, cy, fs, '#ffffff', 'left', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: 'Taking a break... press anything to drive on', col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play) return;
-    const pl = plan(st), car = st.car, pp = st.pp, D = st.drive, R = st.pop;
-    {
-      const b = K.panel(D, 'driver', 236, 58, z), cy = b.y + 27 * z, chh = 23 * z, qt = K.quiet(D);
-      const gx = b.x + 12 * z, gw = b.w * 0.56, v = Math.max(0, car.v);
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(gx, cy, gw, chh, chh / 2); ctx.fill();
-      ctx.fillStyle = Math.abs(car.v - st.c.pace) < 30 ? '#8fe3b0' : '#9fd0ff';
-      const fw = (gw - 4) * clamp(v / S.vMax, 0, 1);
-      if (fw > 2) { rr(gx + 2, cy + 2, Math.max(chh - 4, fw), chh - 4, (chh - 4) / 2); ctx.fill(); }
-      const pm = gx + 2 + (gw - 4) * st.c.pace / S.vMax; ctx.fillStyle = C.gold; ctx.fillRect(pm - 2, cy - 3, 4, chh + 6);
-      const lab = (qt ? '' : K.key(D, 'right') + ' ') + 'GAS';
-      ctx.font = FONT(Math.round(11 * z)); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(28,26,54,0.95)'; ctx.lineWidth = 3.5 * z; ctx.strokeText(lab, gx + 9 * z, cy + chh / 2 + 0.5); ctx.fillStyle = '#fff'; ctx.fillText(lab, gx + 9 * z, cy + chh / 2 + 0.5);
-      K.chip(gx + gw + 6 * z, cy, b.x + b.w - 12 * z - gx - gw - 6 * z, chh, (qt ? '' : K.key(D, 'up') + ' ') + 'HOP', pl.dWhy === 'pie' && pl.pie && pl.pie.x - car.s - S.front < 180, car.air, z);
-    }
-    {
-      const b = K.panel(R, 'popper', 236, 58, z), cy = b.y + 27 * z, chh = 23 * z, qt = K.quiet(R), cw = (b.w - 24 * z - 12 * z) / 3;
-      K.chip(b.x + 12 * z, cy, cw, chh, (qt ? '' : K.key(R, 'lr') + ' ') + 'LEAN', pl.pWhy === 'catch' && Math.abs(pl.uWant - pp.u) > 12, false, z);
-      K.chip(b.x + 12 * z + cw + 6 * z, cy, cw, chh, (qt ? '' : K.key(R, 'down') + ' ') + 'DUCK', pl.duck && !pp.duck, pp.duck, z);
-      K.chip(b.x + 12 * z + 2 * (cw + 6 * z), cy, cw, chh, (qt ? '' : K.key(R, 'act') + ' ') + 'HONK', pl.honk, pp.honkT > 0, z);
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), cx = st.cam.x;
-    {
-      let s = null, col = C.gold, pulse = false;
-      const dv = pl.vWant - car.v;
-      if (pl.dWhy === 'pie' && pl.pie && pl.pie.x - car.s - S.front < 200 && pl.pie.x - car.s - S.front > 0) { s = 'Hop over it! ' + K.key(D, 'up'); pulse = pl.hop; }
-      else if (pl.dWhy === 'animal' && dv < -20) s = 'Slow down ' + K.key(D, 'left') + ' (honk first!)';
-      else if (pl.dWhy === 'scoop' && Math.abs(car.v) > 100) s = 'Slow down to scoop up the clown ' + K.key(D, 'left');
-      else if (dv > 50) { s = 'Faster! ' + K.key(D, 'right'); col = '#ffe7a8'; }
-      else if (dv < -60) { s = 'A bit slower ' + K.key(D, 'left'); col = '#ffe7a8'; }
-      P.say(D, s, car.s + 40 - cx, carY(st) - 30, col, pulse);
-    }
-    {
-      let s = null, col = C.gold, pulse = false;
-      const du = pl.uWant - pp.u, ar = du < -10 ? K.key(R, 'left') : du > 10 ? K.key(R, 'right') : '';
-      if (pp.dizzy > 0) { s = 'Dizzy...'; col = '#ffe7a8'; }
-      else if (pl.duck && !pp.duck) { s = 'Duck! ' + K.key(R, 'down'); pulse = true; }
-      else if (pp.duck && !pl.duck) { s = 'Pop up! Let go of ' + K.key(R, 'down'); }
-      else if (pl.honk) { s = 'Honk! ' + K.key(R, 'act'); pulse = true; }
-      else if (pl.pWhy === 'catch' && ar) s = 'Catch the clown! ' + ar;
-      else if (pl.pWhy === 'catch') { s = 'Right there!'; col = '#d9ffd0'; }
-      else if (pl.pWhy === 'scoop' && ar) s = 'Lean over it! ' + ar;
-      P.say(R, s, roofX(st) - 40 - cx, handsY(st) - 40, col, pulse);
-    }
-  }
-  const medal = (t, frac, bonks) => (t <= 210 && frac >= 0.75 && bonks <= 4 ? 'Gold' : t <= 330 && frac >= 0.5 ? 'Silver' : 'Bronze');
+  /* ---------- the ring ---------- */
+  floor(st) {
+    const c = st.c, cx = c.stop + CC.ring.rx, cy = CC.base; if (!Cam.see(cx, cy, 1500)) return; blitSprite(this.sp('ring', 2000, 700, 1000, 190, q => {
+      let g = q.createLinearGradient(0, -176, 0, 480); g.addColorStop(0, '#5a2434'); g.addColorStop(0.35, '#8a3f3c'); g.addColorStop(1, '#3a1428'); q.fillStyle = g; q.fillRect(-1000, -174, 2000, 690); for (let i = 0; i < 26; i++) { q.strokeStyle = 'rgba(255,200,150,0.06)'; q.lineWidth = 3; q.beginPath(); q.moveTo((i - 13) * 60, -174); q.lineTo((i - 13) * 150, 510); q.stroke(); }
+      q.fillStyle = 'rgba(20,4,20,0.45)'; q.beginPath(); q.ellipse(0, 34, 730, 160, 0, 0, 6.3); q.fill(); const n = 60; for (const pass of [0, 1]) for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, back = Math.sin((a0 + a1) / 2) < 0; if (back === !!pass) continue; const P = (a, k, d) => [Math.cos(a) * 700 * k, Math.sin(a) * 140 * k + d], col = i & 1 ? '#f6e2bd' : '#d0333b'; q.fillStyle = Brush.dark(col, 0.35); q.beginPath(); for (const p of [P(a0, 1, 0), P(a1, 1, 0), P(a1, 1, 26), P(a0, 1, 26)]) q.lineTo(...p); q.fill(); q.fillStyle = col; q.beginPath(); for (const p of [P(a0, 1, 0), P(a1, 1, 0), P(a1, 0.95, 0), P(a0, 0.95, 0)]) q.lineTo(...p); q.fill(); }
+      g = q.createRadialGradient(0, 0, 20, 0, 0, 660); g.addColorStop(0, '#f6d49a'); g.addColorStop(0.6, '#dfa866'); g.addColorStop(1, '#a86c40'); q.fillStyle = g; q.beginPath(); q.ellipse(0, 0, 665, 133, 0, 0, 6.3); q.fill(); q.strokeStyle = 'rgba(130,70,40,0.3)'; q.lineWidth = 34; q.beginPath(); q.ellipse(0, 4, CC.ring.rx, CC.ring.ry + 8, 0, 0, 6.3); q.stroke(); q.strokeStyle = 'rgba(255,240,200,0.4)'; q.lineWidth = 3; for (const d of [-14, 14]) { q.beginPath(); q.ellipse(0, 4, CC.ring.rx + d * 1.6, CC.ring.ry + 8 + d * 0.5, 0, 0, 6.3); q.stroke(); } const R = Brush.rng(3); for (let i = 0; i < 300; i++) { const a = R(0, 6.28), k = Math.sqrt(R()) * 0.97; q.fillStyle = R.pick(['rgba(255,240,200,0.5)', 'rgba(140,80,40,0.35)', '#d8393c', '#2f9aa6', '#f2b63c', 'rgba(255,240,200,0.5)']); q.fillRect(Math.cos(a) * 655 * k, Math.sin(a) * 130 * k, R(2, 6), 1.8); }
+      q.fillStyle = 'rgba(70,24,30,0.4)'; q.beginPath(); q.ellipse(0, 12, 190, 30, 0, 0, 6.3); q.fill();
+    }, 1.01), cx, cy);
+  },
+  // the cake with the baker on it: every pie makes a floor sink into its cream
+  cake(st, t) {
+    const R = st.R, cx = R ? R.cx : st.c.stop + CC.ring.rx, cy = CC.base + 8, sink = R ? R.sink : 0, sh = R && R.shake > 0 ? Math.sin(t * 60) * 7 * R.shake : 0, K = st.K, hits = R ? R.hits : 0; if (!Cam.see(cx, cy - 120, 340)) return; ctx.save(); ctx.translate(cx, cy);
+    ctx.save(); ctx.beginPath(); ctx.rect(-260, -420, 520, 436); ctx.clip(); for (let i = 0; i < 5; i++) { const y = -i * 40 + sink; if (y > 48) continue; const w = [300, 252, 204, 158, 112][i]; blitSprite(this.sp('cake' + i, w + 30, 80, w / 2 + 15, 54, c => P26.cake(c, i)), sh * (i + 1) * 0.25, y); for (let k = 0; k < 4; k++) { const X = (k - 1.5) * w * 0.27 + sh * (i + 1) * 0.25, Y = y - 44; if (Y > 10 || i === 4) continue; ctx.fillStyle = ['#e0453c', '#2f9aa6', '#f2b63c', '#fff0d4'][(k + i) % 4]; ctx.fillRect(X - 2, Y - 13, 4, 15); ctx.fillStyle = '#ffb84a'; ctx.beginPath(); ctx.ellipse(X, Y - 18 + Math.sin(t * 13 + k + i) * 0.6, 2.4, 4.6, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fff6cc'; circle(X, Y - 16.6, 1.5); ctx.fill(); } } ctx.restore();
+    if (hits) blitSprite(this.sp('goo', 460, 80, 230, 50, c => { const S = Brush.rng(4); for (const [k, col] of [[1.05, '#d9b48e'], [1, '#fff6e6']]) { c.fillStyle = col; for (let i = 0; i < 17; i++) { const u = i / 16 * 2 - 1; Brush.clump(c, u * 176, 12 - Math.cos(u * 1.4) * 4 + (k > 1 ? 2 : 0), (15 + (i * 7) % 11) * k, 8); c.fill(); } } for (let i = 0; i < 9; i++) { c.fillStyle = i & 1 ? '#d8393c' : '#f2a0b4'; circleOn(c, S(-170, 170), S(2, 14), S(3, 6)); c.fill(); } }), 0, -4);
+    const a = K.th < 0.4 ? clamp(K.th / 0.16, 0, 1) : 1 - clamp((K.th - 0.4) / 0.3, 0, 1); ctx.translate(6 + sh * 1.6, -204 + sink - 2); P26.baker(ctx, t, { mad: K.cream <= 0 && !st.bow, cream: K.cream > 0.2, arm: a, hold: R && K.th > 0.6 && K.cream <= 0 && !st.bow, happy: st.bow > 1 }); ctx.restore(); Lumen.lamp(cx, cy - 150 + sink, 260, '#ffd890', st.bow ? 0.3 : 0.7);
+  },
+  ringBits(st, t, back) {
+    const R = st.R; if (!R || st.bow > 1.3) return; for (const q of R.pins) { const [x, y] = this.spot(R, q.a); if (Math.sin(q.a) < 0 !== back) continue; const k = clamp(q.t, 0, 1); ctx.save(); ctx.translate(x, y - (1 - k) * 200); ctx.fillStyle = 'rgba(40,14,30,0.35)'; ctx.beginPath(); ctx.ellipse(0, 2 + (1 - k) * 200, 48, 6, 0, 0, 6.3); ctx.fill(); blitSprite(this.sp('pin', 130, 40, 65, 32, c => { c.fillStyle = '#4a1c30'; rrOn(c, -58, -18, 116, 9, 4.5); c.fill(); c.fillStyle = '#d8393c'; rrOn(c, -56, -16.6, 112, 6.4, 3); c.fill(); c.fillStyle = '#4a1c30'; rrOn(c, -40, -28, 80, 29, 8); c.fill(); const g = c.createLinearGradient(0, -27, 0, 0); g.addColorStop(0, '#f6d49a'); g.addColorStop(0.3, '#ffe9bc'); g.addColorStop(1, '#a8703c'); c.fillStyle = g; rrOn(c, -38, -26.4, 76, 25.8, 7); c.fill(); }), 0, 0); ctx.strokeStyle = 'rgba(140,84,40,0.6)'; ctx.lineWidth = 1.6; for (let i = 0; i < 3; i++) { const u = ((t * 1.6 + i / 3) % 1), Y = -26 + u * 25; ctx.beginPath(); ctx.moveTo(-34 + i * 7, Y); ctx.lineTo(20 + i * 7, Y); ctx.stroke(); } ctx.restore(); }
+    if (!back) { const [x, y] = this.spot(R, 2.25); this.lowRing = this.lowRing || { kind: 'low', look: 'banner', x: 0, g: 0, y: 0, t: 0 }; const q = this.lowRing; q.x = x; q.g = y; q.y = y - 166; q.hit = R.lowT < 3; q.t = R.lowT; ctx.save(); ctx.translate(x, y); this.low2(st, q, t); ctx.restore(); }
+  },
+  // big, blurred things close to the lens, along the bottom of the picture
+  near(st, t) {
+    const V = Cam.view(), z = W / V.w, where = st.R ? 'ring' : this.light1, step = 460, s0 = V.x * 1.42; if (st.bow || where === 'roof') return; ctx.save(); ctx.translate(V.x, V.y + V.h); for (let i = Math.floor(s0 / step) - 1; i * step < s0 + V.w + 300; i++) { const h = hash(i, 63), x = i * step + h % 200 - s0, k = h % 3; if (!this.fore) this.fore = {}; const id = (where === 'fair' || where === 'town' || where === 'night' ? where : 'ring') + k + '|' + _spriteScale, sp = this.fore[id] || (this.fore[id] = this.foreArt(where, k)); ctx.drawImage(sp, x - 150, -sp.up * 0.62 + (where === 'ring' ? Math.abs(Math.sin(t * 5 + i)) * -8 * (0.3 + P26.cheer) : 0), 300, 200); } ctx.restore();
+  },
+  foreArt(where, k) {
+    const cv = document.createElement('canvas'), s = Math.max(1, _spriteScale); cv.width = 300 * s; cv.height = 200 * s; const c = cv.getContext('2d'), R = Brush.rng(k * 5 + 7); c.scale(s, s); let up = 110; if (where === 'fair') { P26.balloons(c, 5 + k, 24, k + 3, 150, 60); up = 120; } else if (where === 'town') { c.fillStyle = '#5a3448'; c.fillRect(10, 128, 280, 80); for (let i = 0; i < 40; i++) { c.fillStyle = R.pick(['#4f7a3e', '#3f6438', '#6a9a4c']); circleOn(c, R(14, 286), R(96, 134), R(9, 18)); c.fill(); } for (let i = 0; i < 24; i++) { c.fillStyle = R.pick(['#ff8fa8', '#ffd447', '#fff6ea', '#ff7a5a']); circleOn(c, R(14, 286), R(84, 128), R(5, 9)); c.fill(); } up = 100; } else if (where === 'night') { for (let i = 0; i < 44; i++) { const x = R(10, 290), l = R(50, 120); c.strokeStyle = R.pick(['#1c3a40', '#254a4a', '#16303a']); c.lineWidth = R(3, 7); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, 200); c.quadraticCurveTo(x + R(-10, 10), 200 - l * 0.6, x + R(-34, 34), 200 - l); c.stroke(); } up = 110; } else { for (let i = 0; i < 4; i++) { const x = 40 + i * 74, y = 110 + (i % 2) * 14; c.fillStyle = R.pick(['#4a2038', '#3a1a34', '#5a2a3c']); circleOn(c, x, y, 25); c.fill(); c.beginPath(); c.ellipse(x, y + 66, 46, 44, 0, 0, 6.3); c.fill(); if (i === k) { c.beginPath(); c.moveTo(x - 24, y - 12); c.lineTo(x, y - 64); c.lineTo(x + 24, y - 12); c.fill(); } } up = 106; }
+    const b = Brush.blur(cv, 5 * s); b.up = up; return b;
+  },
 
-  MODES.clowncar = {
-    medals: { bronze: 'Get the clown car to the big top', goals: [{ key: 'time', gold: 210, silver: 330 }, { key: 'clowns', gold: 0.75, silver: 0.5, more: true, pct: true, word: 'the clowns' }, { key: 'bonks', gold: 4, word: 'bonk' }] },
-    medalValues() { const st = G.mst; return st.stats ? { clowns: st.caught / (st.totalAll || 1), bonks: st.stats.bonks } : {}; },
-    S, compile, plan, medal, roofX, handsY,
-    setup(st, L) {
-      st.stats = { caught: 0, scooped: 0, missed: 0, lost: 0, bonks: 0, honks: 0, shooed: 0, hopped: 0, ducked: 0, helps: 0, roomT: [] };
-      st.caught = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.pile = 0;
-      const def = LEVELS[G.levelIndex];
-      st.totalAll = (def.rooms || [def]).reduce((n, r) => n + compile(Object.assign({}, def, r)).total, 0);
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; st.pile = 0; st.saidN = false; for (const row of L.grid) row.fill('.'); room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
-    hud() { const st = G.mst; if (st.c) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const all = st.totalAll || 1, frac = st.caught / all;
-      const out = [
-        { label: 'Clowns', value: st.caught + ' of ' + all },
-        { label: 'Bonks', value: String(s.bonks) },
-        { label: 'Animals shooed', value: String(s.shooed) },
-      ];
-      out.push((frac >= 0.85 ? 'A car stuffed full of clowns. The show can start!' : frac >= 0.6 ? 'Most of the clowns made it to the show!' : 'You got the clown car to the big top!') + ' Pies hopped: ' + s.hopped + ', banners ducked: ' + s.ducked + '.');
-      if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-      return out;
-    },
-  };
+  /* ---------- the picture, from back to front ---------- */
+  back() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = G.clock; if (!c) return; this.light1 = this.light(c, V.x + V.w / 2); const D = st.D, X = c.wall2;
+    if (V.x + V.w > X) { ctx.save(); ctx.beginPath(); ctx.rect(X, V.y - 20, V.w + 2000, V.h + 40); ctx.clip(); }
+    if (V.x + V.w > X) { for (const d of c.deco || this.decor(c)) if (d.kind === 'seats' && d.x > X && Cam.see(d.x, d.y, 260)) this.prop(d, st, t); this.floor(st); ctx.restore(); }
+    for (const d of this.decor(c)) { if (d.kind === 'seats' && d.x > X) continue; const m = d.kind === 'house' ? 180 : d.kind === 'line' || d.kind === 'flags' ? 330 : d.kind === 'bigtop' ? 1400 : 260; if (d.x > V.x - m && d.x < V.x + V.w + m) this.prop(d, st, t); }
+  },
+  draw() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = G.clock; if (!c) return; const D = st.D, R = st.R;
+    this.river(st, t); if (st.K.sunk) this.van(st, t);
+    if (!R) { for (const r of c.roofs) if (r.x1 > V.x - 60 && r.x0 < V.x + V.w + 60) this.roofArt(c, r); for (const L of this.lands(c)) if (V.x < L.to && V.x + V.w > L.from && V.x < L.x1 + 60 && V.x + V.w > L.x0 - 60) L.draw();
+      this.strip(c, c.ramp[0], c.ramp[1], { cols: ['#c98f5a', '#b87c48', '#d9a066'], leg: '#8a5a35', foot: ccH(c, c.ramp[0]) + 6 }); this.strip(c, c.chute - 6, c.chute + 388, { cols: ['#e0453c', '#e0453c', '#fff0d4', '#fff0d4'], leg: '#7a5a6a', legs: 300, legs0: 30, foot: ccH(c, c.chute + 380) + 10 }); this.strip(c, c.river[0] - 344, c.river[0] - 3, { cols: ['#8a6a5a', '#7a5a50', '#96745f'], leg: '#5a4450', legs: 60, foot: c.water + 40, legs0: 900, rail: '#6a5060' }); this.strip(c, c.wall2 + 4, c.wall2 + 118, { cols: ['#d9a066', '#c98f5a', '#e0b078'], leg: '#8a5a35', foot: CC.base + 84, legs0: 20 }); }
+    this.wall(st, c.wall, st.flags.wall, t); this.wall(st, c.wall2, st.flags.wall2, t);
+    for (const q of c.T) if (q.x > V.x - 420 && q.x < V.x + V.w + 420) this.item(st, q, t); if (!st.K.sunk) this.van(st, t);
+    if (V.x + V.w > c.stop) { this.ringBits(st, t, true); if (!R || Math.sin(R.phi) >= 0) { this.cake(st, t); this.ringBits(st, t, false); } }
+    if (D.vx > 540 && D.on || st.moonlit) { ctx.strokeStyle = st.moonlit ? 'rgba(255,246,214,0.55)' : 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (let i = 0; i < 7; i++) { const y = D.y - 10 - i * 17, x = D.x - 90 - (t * 900 + i * 91) % 170; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 60, y - D.vy * 0.05); ctx.stroke(); } }
+    if (st.fall) { const f = st.fall; ctx.save(); ctx.translate(D.x, D.y - 60 + D.sp); blitSprite(this.sp('lift', 260, 260, 130, 246, q => P26.balloons(q, 17, 21, 12, 0, -170)), 0, 0); ctx.restore(); }
+    if (this.light1 === 'night' || this.light1 === 'roof') { const k = this.light1 === 'night' ? 1 : 0.4; ctx.save(); ctx.translate(D.x, D.y); ctx.rotate(D.rot); const g = ctx.createLinearGradient(70, 0, 330, 0); g.addColorStop(0, `rgba(255,240,190,${0.34 * k})`); g.addColorStop(1, 'rgba(255,240,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(66, -44); ctx.lineTo(330, -100); ctx.lineTo(330, 8); ctx.lineTo(66, -34); ctx.fill(); ctx.restore(); Lumen.lamp(D.x + 190, D.y - 40, 250, '#ffe9b0', 0.9 * k); Lumen.lamp(D.x, D.y - 70, 170, '#ffe2b0', 0.5 * k); }
+    this.carArt(st, 'back', t);
+  },
+  drawTop() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = G.clock; if (!c) return; const R = st.R;
+    if (st.bow > 1.4 && st.row) this.bowRow(st, t); else this.stack(st, t); this.carArt(st, 'front', t); if (R && Math.sin(R.phi) < 0) { this.cake(st, t); this.ringBits(st, t, false); }
+    for (const q of c.T) if (q.x > V.x - 420 && q.x < V.x + V.w + 420) this.itemFront(st, q, t); if (R && !st.bow) { const q = this.lowRing; if (q && q.post) { ctx.save(); ctx.translate(q.x, q.g); q.post(-66, 20); ctx.restore(); } }
+    this.flyers(st, t); this.near(st, t);
+  },
+  // the end: the clowns hop down and bow beside Pip and Bo
+  bowRow(st, t) { const R = st.R, P = st.row.P, L = st.L.slice(-Math.max(1, P.length - 1)), n = st.L.length ? L.length : 0, y1 = R.cy + CC.ring.ry + 78; for (let i = 0; i < n; i++) { const k = Math.ceil((i + 1) / 2) * (i & 1 ? -1 : 1), X = R.cx + (k > 0 ? 76 : -66) + (k > 0 ? k - 1 : k + 1) * 42, u = clamp((st.bow - 1.4 - i * 0.05) / 0.8, 0, 1), [x0, y0] = P[i] || P[0], bow = u >= 1 && st.bow % 1.3 < 0.5; ctx.save(); ctx.translate(x0 + (X - x0) * u, y0 + (y1 - (i % 2) * 7 - y0) * u - Math.sin(u * 3.1416) * 120 - (u >= 1 && !bow ? Math.abs(Math.sin(t * 6 + i)) * 7 : 0)); ctx.scale(1.12, bow ? 0.82 : 1.12); blitSprite(this.cl(L[i].v, u < 1 ? 'leap' : 'bow'), 0, 0); ctx.restore(); } },
 
-  /* ---------- sounds ---------- */
-  Sfx.extra.clowncarHonk = function (p) { this.tone(260 * p, 0.12, 'square', 0.045, 200 * p); this.tone(330 * p, 0.16, 'square', 0.04, 250 * p, 0.12); };
-  Sfx.extra.clowncarHop = function (p) { this.tone(260 * p, 0.18, 'sine', 0.05, 620 * p); };
-  Sfx.extra.clowncarLand = function () { this.tone(140, 0.08, 'triangle', 0.04, 100); };
-  Sfx.extra.clowncarBoing = function () { this.tone(200, 0.25, 'sine', 0.04, 520); };
-  Sfx.extra.clowncarCatch = function (p) { this.tone(520 * p, 0.06, 'triangle', 0.05); this.tone(780 * p, 0.09, 'triangle', 0.045, null, 0.05); this.tone(300, 0.1, 'square', 0.02, 240, 0.1); };
-  Sfx.extra.clowncarBonk = function () { this.tone(120, 0.16, 'sine', 0.08, 70); this.tone(900, 0.06, 'square', 0.015, 600, 0.02); };
-  Sfx.extra.clowncarBonkHead = function () { this.tone(700, 0.1, 'triangle', 0.04, 300); };
-  Sfx.extra.clowncarAnimal = function (k) { const f = { duck: 600, poodle: 900, seal: 300, elephant: 140 }[k] || 400; this.tone(f, 0.12, 'sawtooth', 0.025, f * 0.8); this.tone(f * 1.1, 0.12, 'sawtooth', 0.025, f * 0.8, 0.14); };
-  Sfx.extra.clowncarHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-  Sfx.extra.clowncarArrive = function () { [392, 523, 659].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.08)); };
-  Sfx.extra.clowncarPop = function () { this.tone(600 + Math.random() * 200, 0.06, 'triangle', 0.035, 900); };
-  Sfx.extra.clowncarCheer = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.11, 'triangle', 0.05, null, i * 0.08)); };
-})();
+  /* ---------- on the glass ---------- */
+  lens(st) {
+    for (const s of st.splats) { const a = s.gone ? Math.max(0, 1 - s.gone * 3) : Math.min(1, (6.5 - s.t) * 1.5), k = Math.min(1, 0.4 + s.t * 7), r = s.r; ctx.save(); ctx.globalAlpha = a * 0.96; ctx.translate(s.x + (s.gone ? s.gone * 260 : 0), s.y + s.t * 7); ctx.scale(k * r / 100, k * r / 100); ctx.fillStyle = 'rgba(255,246,226,0.92)'; for (let i = 0; i < 4; i++) { const h = hash(s.s + i, 3), X = -58 + i * 37, l = 60 + h % 50 + s.t * (9 + h % 9); rr(X - 7, 0, 14, l, 7); ctx.fill(); circle(X, l, 9); ctx.fill(); } blitSprite(this.sp('splat' + s.s % 3, 280, 260, 140, 130, c => { const R = Brush.rng(s.s % 3 + 3); for (const [q, col] of [[1.06, 'rgba(206,170,130,0.9)'], [1, '#fff6e2']]) { c.fillStyle = col; Brush.clump(c, 0, q > 1 ? 4 : 0, 84 * q, 12); c.fill(); for (let i = 0; i < 13; i++) { const a2 = i / 13 * 6.283 + R(-0.1, 0.1), d = R(84, 118); circleOn(c, Math.cos(a2) * d, Math.sin(a2) * d * 0.9, R(5, 13) * q); c.fill(); } } for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(222,190,150,0.35)'; c.beginPath(); c.ellipse(R(-50, 50), R(-44, 50), R(12, 30), R(6, 14), R(-0.5, 0.5), 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.ellipse(R(-50, 50), R(-60, 30), R(8, 20), R(3, 8), R(-0.5, 0.5), 0, 6.3); c.fill(); } for (let i = 0; i < 7; i++) { c.fillStyle = '#c98540'; c.save(); c.translate(R(-70, 70), R(-60, 60)); c.rotate(R(0, 3)); rrOn(c, -9, -4, 18, 8, 3); c.fill(); c.restore(); } c.fillStyle = '#b81e2c'; circleOn(c, 22, -18, 14); c.fill(); c.fillStyle = '#ff6a60'; circleOn(c, 18, -23, 5); c.fill(); }, 1.3), 0, 0); ctx.restore(); }
+    if (st.wipe) { const u = clamp(st.wipe / 0.6, 0, 1), a = -1.25 + 2.5 * (u * u * (3 - 2 * u)); ctx.save(); ctx.translate(W / 2, H + 130); ctx.rotate(a); ctx.fillStyle = 'rgba(180,226,250,0.16)'; ctx.beginPath(); ctx.moveTo(0, -120); ctx.arc(0, 0, 640, -1.5708 - 0.34, -1.5708); ctx.fill(); ctx.fillStyle = '#2a2034'; rr(-6, -640, 12, 520, 5); ctx.fill(); ctx.fillStyle = '#c8ccd8'; rr(-3, -640, 6, 520, 3); ctx.fill(); ctx.fillStyle = '#e0453c'; rr(-12, -650, 24, 400, 6); ctx.fill(); ctx.fillStyle = '#1c1628'; rr(8, -650, 8, 400, 3); ctx.fill(); ctx.restore(); }
+  },
+  face(g) { g.save(); g.translate(0, 12.6); g.scale(0.5, 0.5); P26.clown(g, 0, 'sit'); g.restore(); },
+  pieIcon(g, k = 1) { P26.pie(g, 0, 3, k); },
+});
+
+const CC_DEF = Object.assign({
+  name: 'Clown Car Getaway', world: 25, kind: 'team', mode: 'clowncar', ownStep: true, big: true, recordName: 'Clown Car Getaway 2',
+  cam: { zoom: 1.12, min: 0.6, look: 0, pad: [200, 110], y: 0.56, leash: false }, theme: { terrain: 'w26saw', scene: 'w26top', sun: 'rgba(255,240,200,0)' }, scenes: ['w26top', 'w26fair', 'w26town', 'w26roofs', 'w26night'],
+  act: { label: 'honk', labels: ['honk', 'throw'] },
+  jobs: {
+    driver: { title: 'Driver', legend: '<kbd>A</kbd><kbd>D</kbd> brake, gas <kbd>W</kbd> hop', howTo: ['The horn clears the road and wipes the glass.'] },
+    popper: { title: 'On the roof', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>S</kbd> duck, then spring up', howTo: ['Lean under clowns and pies to catch them.'] },
+  },
+  tip: 'Pip drives, Bo rides on the roof. Pick up the clowns: they pile up under Bo!', switches: {}, signs: [],
+}, Land.make(CC.cols, CC.rows, m => { m.put(14, 37, '1'); m.put(13, 34, '2'); }));

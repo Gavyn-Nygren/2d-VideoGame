@@ -66,8 +66,9 @@ const Cam = {
     if (!n) return { cx: this.cx, cy: this.cy, z: this._z };
     if (this.lead) { x0 = Math.min(x0, this.lead.x); x1 = Math.max(x1, this.lead.x); y0 = Math.min(y0, this.lead.y); y1 = Math.max(y1, this.lead.y); }
     const z = clamp(Math.min(W / (x1 - x0 + f.pad[0] * 2), H / (y1 - y0 + f.pad[1] * 2)), Math.max(f.min, W / W0, H / H0), Math.max(f.zoom, W / W0, H / H0));
-    // the pair stands a little below the middle, so there is more to see above them
-    return { cx: (x0 + x1) / 2 + this.lx, cy: (y0 + y1) / 2 - (f.y - 0.5) * H / z, z };
+    // the pair stands a little below the middle, so there is more to see above them (but far apart, the lower one keeps some ground under the feet)
+    const room = Math.max(0, H / z / 2 - (y1 - y0) / 2 - 56);
+    return { cx: (x0 + x1) / 2 + this.lx, cy: (y0 + y1) / 2 - Math.min((f.y - 0.5) * H / z, room), z };
   },
   step(dt) {
     if (!this.on) return;

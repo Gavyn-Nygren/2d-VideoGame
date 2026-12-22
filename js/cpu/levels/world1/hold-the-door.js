@@ -31,7 +31,7 @@
   }
 
   function balloon(st, p, o, dt, info) {
-    const M = G.mst, B = M.basket, out = {}, up = q => feet(q) <= 16 * T + 4 && N(q) > 97.6, mine = up(p), theirs = o.alive && up(o), mx = B.x + B.w / 2;
+    const M = G.mst, B = M.basket, out = {}, up = q => N(q) > 97.6 && (feet(q) <= 16 * T + 4 || N(q) > 119), /* (the lower lane beyond the hay cart counts too) */ mine = up(p), theirs = o.alive && up(o), mx = B.x + B.w / 2;
     if (mine && theirs) return null;
     const pump = i => {
       const m = M.bel[i], c = m.x + m.w / 2, row = i ? 15 : 25;

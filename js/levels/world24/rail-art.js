@@ -141,3 +141,4 @@ const RAILart = {
     if (!made && !front) for (const [x, y] of [...Array(y1 - y0 + 1)].map((_, i) => [x1 + 1, y0 + i]).concat([...Array(x1 - x0 + 1)].map((_, i) => [x0 + i, y1 + 1]), [...Array(x1 - x0 + 1)].map((_, i) => [x0 + i, y0 - 1]))) if (!this.cache.has(x + ',' + y + ',' + K)) { this.piece(x, y, K, false).fresh = false; return; }
   },
 };
+KEPT.push(RAILart.cache);

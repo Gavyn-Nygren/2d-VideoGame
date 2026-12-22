@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Era 'wright' picture book: the computer pair plays and the script takes a screenshot at named moments (a gust
-// blowing, a flock, a falling sandbag, the photographer, a landing, the swap, the catch, the grab ...), plus a few
+// blowing, a flock, a falling sandbag, the photographer, a landing, the next take-off, the catch, the grab ...), plus a few
 // forced ones (a wing scrape, a hot engine, an engine-out). Desktop by default; --phone for 844x390 with touch pads.
 //   node tools/w30/wright-shots.js [--phone] [--seed=1] [--only=gust,catch]      -> build/w30/wright/m-<name>.png
 'use strict';
@@ -16,7 +16,7 @@ const MOMENTS = [
   ['gust', 'ph.flight === 0 && ph.gust && ph.gust.tel <= 0 && ph.gust.t > 0.5', 'ph.tilt = 0.5 * ph.gust.dir', 0],
   ['photo', 'ph.photo && ph.photo.flash > 0.3', '', 0],
   ['land', 'ph.mode === "rest" && ph.modeT > 0.5', '', 0],
-  ['swap', 'ph.mode === "rail" && ph.flight === 1 && ph.swap > 0 && ph.swap < 0.4', '', 0],
+  ['again', 'ph.mode === "rail" && ph.flight === 1', '', 0.3],
   ['dune', 'ph.flight === 1 && ph.dunes.some(d => d.x - ph.x > 60 && d.x - ph.x < 260)', '', 0],
   ['flock', 'ph.obs.some(o => o.kind === "gulls" && !o.scat && o.warn <= 0 && o.x - ph.x < 330)', '', 0],
   ['flockwarn', 'ph.flight >= 2 && ph.obs.some(o => o.kind === "gulls" && o.warn > 0.2 && o.warn < 0.6)', '', 0],

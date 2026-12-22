@@ -6,8 +6,8 @@
    level, the other pedals the engine." Kitty Hawk, North Carolina, 17 December 1903: the Time Thief has stolen the
    Flyer's spare propeller. Pip and Bo both ride the Flyer (the era draws them itself: hide() is true) a few metres
    over the dunes, scrolling right. This era is about BALANCE and POWER (the Leonardo era before it is about rhythm
-   and gaps). Like the real day there are FOUR FLIGHTS, each longer and windier, and the two take turns like Orville
-   and Wilbur did: the jobs swap after every flight (room field `first` is the first balancer).
+   and gaps). Like the real day there are FOUR FLIGHTS, each longer and windier. Everybody keeps one job
+   for all four (room field `first` is the balancer).
 
    THE TWO JOBS
    - WINGS (the balancer, action word "bell"): the Flyer is wobbly. Gusts and its own wobble tip it (the whole plane
@@ -48,7 +48,7 @@
      wings: a ring around the propeller fills (TTHWRIGHT.catch.fill s in all, it drains slowly when they drift off),
      then the engineer's next action press grabs it ("Got it!"). The Flyer lands, he sulks, tthPhaseDone.
    Flags stand every 6-7 s of flying: a wing scrape blows the plane back to the last one (a few seconds lost, never
-   the flight). After each landing: "Swap jobs!" and a breather on the rail.
+   the flight). After each landing: a breather on the rail.
 
    NEVER ALONE. Take-off needs both holding right. With no pedalling the plane sets down and stays. With nobody at
    the wings the tilt runs away (after tilt.lazyT s without a lean the wobble grows quickly), so the plane scrapes
@@ -81,7 +81,7 @@ const TTHWRIGHT = {
     { m: 260, v: 250, secs: 40,   wob: 1.1,  gk: 0.82, gapB: 3.1, patB: 'twtt', gapE: 3.3, patE: 'hDblDdhbDl', flags: 6, photo: 0.4 },
   ],
   rail: { len: 360, acc: 105, drag: 190, h: 7, vMax: 300 },      // the launch rail: px, px/s2 while BOTH hold right, px/s2 otherwise
-  climbT: 1.25, hopT: 0.8, landD: 300, restT: 1.5, swapT: 0.7, graceT: 1.6, slowT: 1.5, slipT: 0.5, backT: 1, grabT: 0.8, wonT: 1,
+  climbT: 1.25, hopT: 0.8, landD: 300, restT: 1.5, graceT: 1.6, slowT: 1.5, slipT: 0.5, backT: 1, grabT: 0.8, wonT: 1,
   seat: { bal: -40, eng: 46, y: 18, s: 1.15 },
   // tilt runs -1..1 (+ = the front end down). ctl: the balancer's lean per s; drift: how fast a tilt grows by itself;
   // noise: the wobble; lazyT / lazyK: after lazyT s without a lean the tilt runs away at lazyK per s (never eased by
@@ -162,10 +162,6 @@ function tthWrightAt(ph, lx, ly) {
 function tthWrightSeat(ph, id) {
   const S = TTHWRIGHT.seat, bal = id === ph.bal;
   let x = bal ? S.bal : S.eng, y = S.y;
-  if (ph.swap > 0) {   // hopping over from the other seat
-    const u = 1 - ph.swap / TTHWRIGHT.swapT, e = u * u * (3 - 2 * u), from = bal ? S.eng : S.bal;
-    x = from + (x - from) * e; y -= Math.sin(u * Math.PI) * (bal ? 16 : 7);
-  }
   if (bal) x += ph.lean * 7; else y -= ph.kick * 3;
   if (id === ph.jumper) y -= ph.jumpY;
   if (ph.cheer > 0) y -= Math.abs(Math.sin(ph.t * 9 + id * 1.4)) * 9;
@@ -446,7 +442,7 @@ function tthWrightSetup(st, L) {
     spin: 0.2, since: 9, early: 0, cough: 0, beat: 0, kick: 0, crank: 0, crankTo: 0, free: 0, heat: 0, hot: 0, propA: 0, steamT: 0, dustT: 0,
     bell: 0, bellMax: 1, ring: 0,
     grace: 0, slow: 0, down: false, overT: 0, lazy: 0, slipDir: 1, warnT: 0,
-    swap: 0, jumper: -1, jumpY: 0, cheer: 0,
+    jumper: -1, jumpY: 0, cheer: 0,
     flats: [{ x0: -4000, x1: K.px + K.rail.len + 220 }], rails: [{ x0: K.px - 70, x1: K.px + K.rail.len + 50 }], dunes: [], flags: [], events: [], obs: [],
     gust: null, photo: null, crowd: null,
     x0: K.px, L: 1, d: 0, goalX: 1e9, flightT: 0, cp: { x: K.px, i: -1 }, cpMiss: 0,
@@ -470,7 +466,7 @@ function tthWrightRail(st, dt) {
   const ph = st.ph, K = TTHWRIGHT, R = K.rail, ps = G.players;
   for (const p of ps) p.pendingAct = false;
   if (!ph.said.start) { ph.said.start = true; tthNews(st, TTHWRIGHT_NEWS[0], false, 5); tthSay(st, 'Your propeller is MINE!', 2.4); }
-  const ready = ph.swap <= 0 && !tthCalm(st), both = ready && ps[0].input.right && ps[1].input.right;
+  const ready = !tthCalm(st), both = ready && ps[0].input.right && ps[1].input.right;
   if (both) { if (ph.v <= 0) Sfx.play('tthWrightRoll'); ph.v = Math.min(R.vMax, ph.v + R.acc * dt); }
   else ph.v = Math.max(0, ph.v - R.drag * dt);
   ph.x += ph.v * dt;
@@ -676,14 +672,13 @@ function tthWrightLand(st, dt) {
   tthPop(st, ph.x, ph.y - 80, F.m + ' m in ' + (s.flightT[ph.flight] || 0).toFixed(1) + ' s!', C.gold, 24);
   Sfx.play('tthCheer');
 }
-// a breather, then the two swap seats (like Orville and Wilbur, who took turns) and the next rail run
+// a breather and the next rail run
 function tthWrightRest(st, dt) {
   const ph = st.ph, K = TTHWRIGHT;
   for (const p of G.players) p.pendingAct = false;
   ph.spin = approach(ph.spin, 0.2, 0.5 * dt);
   if (ph.modeT < K.restT) return;
-  const b = ph.bal; ph.bal = ph.eng; ph.eng = b; ph.swap = K.swapT;
-  tthSwap(st);
+  tthNext(st);
   ph.flight++; ph.railX = ph.x; ph.v = 0; ph.vy = 0; ph.tilt = 0; ph.heat = 0; ph.hot = 0; ph.slow = 0; ph.gust = null; ph.obs = []; ph.events = []; ph.flags = []; ph.photo = null;
   ph.goalX = 1e9; ph.d = 0; ph.cp = { x: ph.x, i: -1 }; ph.cpMiss = 0; ph.tips = {}; ph.since = 9; ph.early = 0; ph.cough = 0; ph.bell = 0;
   tthWrightMode(ph, 'rail');
@@ -745,7 +740,6 @@ function tthWrightAnim(st, dt) {
   ph.propA += (3 + 32 * ph.spin) * dt;
   const lr = fly ? (bal.input.right ? 1 : 0) - (bal.input.left ? 1 : 0) : 0;
   ph.lean += (lr - ph.lean) * Math.min(1, 10 * dt);
-  if (ph.swap > 0) ph.swap = Math.max(0, ph.swap - dt);
   if (ph.cheer > 0) ph.cheer -= dt;
   if (ph.ring > 0) ph.ring -= dt;
   if (ph.bell > 0) ph.bell -= dt;

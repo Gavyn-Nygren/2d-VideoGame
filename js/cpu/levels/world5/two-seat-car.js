@@ -2,285 +2,74 @@
 'use strict';
 
 (() => {
-  /* 5-1 Two-Seat Car: the level says who steers (G.mst.steer); the other does gas and brake. The computer plays the
-     seat it has, and after a seat swap it lets go of everything first (the level locks a seat until its keys are up).
-     The route: each room's def.path (the road a person sees), ending in the middle of the parking box, cut into 10 px
-     steps and nudged away from cones.
-     Steering: follows the route with a look-ahead point (further at speed) and points the nose at it, pressing the one
-     of the 8 directions a person can point that turns the nose the right way.
-     Pedals: picks a speed from what is ahead on the road and goes gas / coast / brake toward it: slow for corners,
-     full gas toward a ramp, a stop in the box, a stop before a hedge, water or closed gate on the car's nose, and a
-     stop for ducks on the road (honking so they hurry, or keep waiting at the side). A car pushing into a hedge backs
-     up (brake held = reverse). When a person steers somewhere else, the pedals just drive where the nose points, slow
-     enough to turn, and stop before anything; rolled past the box, they back into it. With a person on the pedals,
-     the wheel honks at the ducks. With a person who does nothing, the computer waits (at the wheel nothing moves; on
-     the pedals it rolls on only while the road ahead is clear): one seat alone can't drive the car to the box. */
-  const VMAX = 210;
-  const wrap = a => carWrap(a);
-  const DIRS = [];
-  for (let k = 0; k < 8; k++) DIRS.push({ a: wrap(k * Math.PI / 4), x: Math.round(Math.cos(k * Math.PI / 4)), y: Math.round(Math.sin(k * Math.PI / 4)) });
+  /* 5-1 Two-Seat Car (the road trip, js/levels/world5/two-seat-car.js): Pip steers and honks, Bo has the pedals and turbo.
+     Steering: looks at a dozen places across the road (px right of its middle) and picks the one that costs least: near
+       our own lane, away from cars, animals, rocks and bales where they will be when we get there, towards snacks. Then it
+       points the nose at that place a little way ahead, with the one of the 8 directions that turns it the right way.
+     Honks at animals on the road, slow cars and gulls.
+     Pedals: a speed for the bends ahead, for what is in front of the nose, for the stops; pumps the pedal when the brakes
+       are gone; keeps the car in the middle of the tipping deck; turbo at the bridge and on long clear roads.
+     With a person at the wheel the pedals mind where the nose points; with a person who does nothing they stop the car. */
+  const wrap = a => tripWrap(a), S = (t, d) => tripS(t, d);
+  const DIRS = Array.from({ length: 8 }, (_, k) => ({ a: wrap(k * Math.PI / 4), x: Math.round(Math.cos(k * Math.PI / 4)), y: Math.round(Math.sin(k * Math.PI / 4)) }));
+  const say = (Q, p, key, str) => { if (!Q[key]) { Q[key] = 1; cpuSay(p, str); } };
 
-  /* ---------- the route (one per room, shared by both seats) ---------- */
-  const routes = new WeakMap();
-  function route(m) {
-    let R = routes.get(m.path);
-    if (R) return R;
-    const P = m.park, bx = (P.x0 + P.x1) / 2, by = (P.y0 + P.y1) / 2;
-    const v = m.path.map(q => q.slice());
-    if (!v.length) v.push([m.start.x, m.start.y]);
-    // end in the middle of the box (the path's last point is only somewhere inside it)
-    const last = v[v.length - 1];
-    if (last[0] > P.x0 - T && last[0] < P.x1 + T && last[1] > P.y0 - T && last[1] < P.y1 + T) v[v.length - 1] = [bx, by];
-    else v.push([bx, by]);
-    // 10 px steps, each pushed sideways away from cones it passes too close to
-    const pts = [], corners = [];
-    let s = 0;
-    for (let i = 0; i < v.length - 1; i++) {
-      const [ax, ay] = v[i], [qx, qy] = v[i + 1], L = Math.hypot(qx - ax, qy - ay), n = Math.max(1, Math.round(L / 10));
-      const nx = -(qy - ay) / (L || 1), ny = (qx - ax) / (L || 1);
-      for (let j = 0; j < n; j++) {
-        let x = ax + (qx - ax) * j / n, y = ay + (qy - ay) * j / n, off = 0;
-        for (const cn of m.cones) {
-          const lat = (cn.x - x) * nx + (cn.y - y) * ny, along = Math.abs((cn.x - x) * -ny + (cn.y - y) * nx);
-          if (along < 40 && Math.abs(lat) < 30) off += (Math.abs(lat) - 30) * Math.sign(lat || 1) * (1 - along / 40);
-        }
-        pts.push({ x: x + nx * off, y: y + ny * off, s: s + L * j / n });
-      }
-      s += L;
-      if (i + 1 < v.length - 1) {
-        const [cx, cy] = v[i + 2], turn = Math.abs(wrap(Math.atan2(cy - qy, cx - qx) - Math.atan2(qy - ay, qx - ax)));
-        corners.push({ s, turn });
-      }
-    }
-    pts.push({ x: bx, y: by, s });
-    // where the route first runs onto each ramp (full gas from a way back)
-    const ramps = [];
-    let onRamp = false;
-    for (const q of pts) {
-      const r = !!CAR_RAMP[carAt(m, q.x, q.y)];
-      if (r && !onRamp) ramps.push(q.s);
-      onRamp = r;
-    }
-    R = { pts, corners, ramps, end: s };
-    routes.set(m.path, R);
-    return R;
+  // everything ahead that could be hit: { ds: px ahead now, l, w: half its width, vs: how fast it comes towards us }
+  function hazards(m, c) {
+    const L = [], near = 420, fast = Math.max(60, Math.abs(c.v));
+    for (const v of m.cars) if (v.on && !v.gone) { if (v.cross) { const q = tripAt(v.cross.s), ds = v.cross.s - c.s; if (ds > -30 && ds < 260) { const t = ds / fast, y = v.u + v.v * t; if (Math.abs(y) < 150) L.push({ ds, l: 0, w: 200, vs: 0, cross: 1 }); } continue; } const ds = v.s - c.s; if (ds > -50 && ds < near + 200) L.push({ ds, l: v.l, w: 34 + (v.long ? 4 : 0), vs: v.dir < 0 ? v.v : -v.v, len: v.long ? 62 : 32 }); }
+    for (const b of m.mobs) if (b.go && !b.done && Math.abs(b.s - c.s) < near) for (const a of b.list) if (a.x !== undefined && Math.abs(a.l) < 130) { const t = Math.max(0, (b.s + a.ds - c.s) / fast); L.push({ ds: b.s + a.ds - c.s, l: a.l - b.side * b.v * Math.min(t, 1.2) * (b.run > 0 ? 3.4 : 1), w: 28, vs: 0, mob: 1 }); }
+    for (const r of m.rocks) if (r.t >= 0 && !r.gone) { const n = tripAt(r.s), ds = r.s - c.s, t = Math.max(0, ds / fast); if (ds > -30 && ds < near) L.push({ ds, l: (r.y + r.v * t - n.y) * Math.sign(Math.cos(n.a)), w: 48, vs: 0, rock: 1 }); }
+    for (const b of m.bales) if (!b.gone) L.push({ ds: b.s - c.s, l: b.l, w: 32, vs: b.v });
+    return L;
   }
-  // where the car is on the route: the nearest step, kept near the last one (roads run side by side in some rooms)
-  function track(S, m, c) {
-    const R = route(m), pts = R.pts;
-    if (S.cx != null && Math.hypot(c.x - S.cx, c.y - S.cy) > 40) S.i = null; // towed or back at a flag
-    S.cx = c.x; S.cy = c.y;
-    let best = 0, bd = 1e9;
-    for (let i = 0; i < pts.length; i++) {
-      const d = Math.hypot(pts[i].x - c.x, pts[i].y - c.y) + (S.i != null && Math.abs(i - S.i) > 25 ? 70 : 0);
-      if (d < bd) { bd = d; best = i; }
-    }
-    S.i = best;
-    const q = pts[best];
-    return { R, i: best, s: q.s, d: Math.hypot(q.x - c.x, q.y - c.y), toEnd: R.end - q.s };
-  }
-  // the point `ahead` px further along the route
-  function ahead(R, i, ahead) {
-    const pts = R.pts, s = pts[i].s + ahead;
-    let j = i;
-    while (j < pts.length - 1 && pts[j].s < s) j++;
-    return pts[j];
-  }
-  const carSpeed = c => Math.max(0, c.v);
-
-  /* ---------- what is in front of the car ---------- */
-  // px along the nose (or tail, dir -1) to the first hedge, railing, water or closed gate; a ramp that faces the same
-  // way ends the look (the car flies over the water behind it)
-  // (side: the same along the car's sides; a side hit is only a scrape, the hedge pushes the car aside)
-  function castHaz(m, c, dir = 1) {
-    const ux = Math.cos(c.a) * dir, uy = Math.sin(c.a) * dir;
-    let side = 1e9;
-    for (let d = 0; d < 300; d += 5) for (const off of [0, -11, 11]) {
-      const x = c.x + ux * d - uy * off, y = c.y + uy * d + ux * off, ch = carAt(m, x, y), r = CAR_RAMP[ch];
-      if (r && dir > 0 && ux * r[0] + uy * r[1] > 0.5) return { d: 1e9, side, ramp: d };
-      if (carSolid(m, ch) || ch === 'w') {
-        if (!off) return { d, side: Math.min(side, d), ramp: -1 };
-        side = Math.min(side, d);
-      }
-    }
-    return { d: 1e9, side, ramp: -1 };
-  }
-  // the nearest duck in the car's path (px along the nose), and ducks near the route ahead
-  function duckAhead(m, c, R, i) {
-    let best = 1e9;
-    const ux = Math.cos(c.a), uy = Math.sin(c.a), pts = R && R.pts;
-    for (const d of m.ducks) for (let k = 0; k < d.n; k++) {
-      const q = carDuckPos(d, k), rx = q.x - c.x, ry = q.y - c.y, al = rx * ux + ry * uy;
-      if (al > 0 && Math.abs(-rx * uy + ry * ux) < 30) best = Math.min(best, al);
-      // on the route ahead (it may cross the road before the nose points at it)
-      if (R) for (let j = i; j < pts.length && pts[j].s - pts[i].s < 220; j += 2) {
-        if (Math.hypot(pts[j].x - q.x, pts[j].y - q.y) < 42) { best = Math.min(best, pts[j].s - pts[i].s); break; }
-      }
+  const lane = (m, c) => { const w = tripAt(c.s + 80).hw; if (m.brk === 'gone') return clamp(tripAt(c.s + 170).k * 5200, -30, 30); if (c.s > S('bridge', -500) && c.s < S('bridgeEnd', 60)) return 0; return w > 90 ? 30 : w > 56 ? 20 : 23; };
+  function pick(m, c, H) {
+    const e = tripAt(c.s + 60), max = e.hw + (m.brk === 'gone' ? 2 : 10), base = lane(m, c), v = Math.max(80, Math.abs(c.v)); let best = base, bc = 1e9; const stop = m.stops.find(q => !q.done && q.s - c.s < 300 && q.s > c.s - 40); if (stop) return stop.l;
+    for (let l = -max; l <= max; l += 11) {
+      let cost = Math.abs(l - base) * (l < -8 && m.brk !== 'gone' ? 0.03 : 0.012) + Math.abs(l - c.l) * 0.008 + (Math.abs(l) > e.hw - 12 ? 0.6 : 0);
+      for (const h of H) { if (h.ds < -40 || h.cross) continue; const t = Math.max(0, h.ds) / Math.max(40, v + h.vs), reach = Math.abs(l - c.l) / Math.max(50, v * 0.55); if (t > 2.6 || (h.vs < 0 && v + h.vs < 25)) continue; const gap = h.w + 7 - Math.abs(l - h.l); if (gap > 0) cost += (2 + gap * 0.1) * (1.15 - t / 2.8) * 2.2; else if (t < reach && (h.l - l) * (h.l - c.l) < 0) cost += 2.5; }
+      for (const q of m.snacks) if (!q.got && q.z < 20) { const ds = q.s - c.s; if (ds > 26 && ds < 300 && Math.abs(q.l) < e.hw + 34) { const d = Math.abs(q.l - l); if (d < 20) cost -= (0.55 - ds / 900) * (1 - d / 26) * (q.kind === 9 ? 2 : 1); } }
+      if (cost < bc) { bc = cost; best = l; }
     }
     return best;
   }
-  // pointing the nose: the 8 directions a person can press
-  function pointAt(out, c, want, dead) {
-    const err = wrap(want - c.a);
-    if (Math.abs(err) < dead) return;
-    let best = null, bd = 9;
-    for (const D of DIRS) {
-      const rel = wrap(D.a - c.a);
-      if (Math.sign(rel) !== Math.sign(err) || Math.abs(rel) < 0.02) continue;
-      const dd = Math.abs(wrap(D.a - want));
-      if (dd < bd) { bd = dd; best = D; }
-    }
-    if (!best) return;
-    out.right = best.x > 0; out.left = best.x < 0; out.down = best.y > 0; out.up = best.y < 0;
+  function wheel(Q, p, m, c, info, out) {
+    const H = hazards(m, c), F = m.ferry; Q.l = Q.l === undefined ? c.l : Q.l; Q.t = (Q.t || 0) - info.dt; if (Q.t <= 0) { Q.t = 0.1; Q.want = pick(m, c, H); } Q.l += clamp((Q.want || 0) - Q.l, -190 * info.dt, 190 * info.dt);
+    let aim; const look = 58 + Math.abs(c.v) * 0.3; if (c.s > S('camp', -240)) aim = { x: m.park.x, y: m.park.y }; else if (F.state === 'wait' && c.s > S('pier', 40)) aim = { x: 8430, y: c.y + 90 }; else aim = tripPos(c.s + look, Q.l); if (F.state === 'sail') aim = { x: 8430, y: c.y + 120 };
+    if (Math.hypot(aim.x - c.x, aim.y - c.y) < 30) return; const ta = Math.atan2(aim.y - c.y, aim.x - c.x), d = wrap(ta - c.a);
+    if (Math.abs(d) > 0.035) { let b = null, bd = 9; for (const q of DIRS) { const e = wrap(q.a - c.a); if (Math.sign(e) !== Math.sign(d) || Math.abs(e) < 0.02) continue; const k = Math.abs(wrap(q.a - ta)); if (k < bd) { bd = k; b = q; } } if (b) { out.left = b.x < 0; out.right = b.x > 0; out.up = b.y < 0; out.down = b.y > 0; } }
+    // the horn
+    const beasts = m.mobs.some(b => b.go && !b.done && b.run <= 0 && b.s > c.s - 20 && b.s - c.s < 240 && b.list.some(a => Math.abs(a.l || 999) < 110)), slow = m.cars.some(v => v.on && !v.gone && v.dir > 0 && !v.cross && v.pull <= 0 && v.s > c.s && v.s - c.s < 160 && Math.abs(v.l - c.l) < 40), gull = m.gulls.some(g => g.t > 0.8 && !g.off);
+    if ((beasts || slow || gull) && cpuFor(Q, 'honk', true, info.dt) > 0.25 * (1.4 - info.skill)) { if (m.honkT <= 0) out.act = 'tap'; } else if (!(beasts || slow || gull)) cpuFor(Q, 'honk', false, info.dt);
+    if (!info.partnerCpu) { if (m.t > 3 && Math.abs(c.v) < 4 && info.partnerIdle > 4 && F.state !== 'sail' && !m.parked) say(Q, p, 'go' + Math.floor(m.t / 12), 'Hit the gas!'); if (m.brk === 'gone') say(Q, p, 'pump', 'Pump the pedal!'); if (m.bell && !m.landed && m.fuel > 0.3) say(Q, p, 'turbo', 'Turbo! Now!'); if (F.state === 'wait' && c.s > S('pier')) say(Q, p, 'park', 'Stop on the ferry'); }
   }
-  // the direction a person at the wheel is pointing (null = nothing pressed)
-  function steerDir(i) {
-    const sx = (i.right ? 1 : 0) - (i.left ? 1 : 0), sy = (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0);
-    return sx || sy ? Math.atan2(sy, sx) : null;
+  function pedals(Q, p, m, c, info, out) {
+    const F = m.ferry, H = hazards(m, c), nose = wrap(c.a - tripAt(c.s + 30).a), human = !info.partnerCpu; let vT = 236;
+    // the deck: roll back to its middle
+    if (F.state === 'sail') { const dy = c.y - F.y, want = clamp(-dy * 1.6 - F.pitch * 0.25, -70, 70) * Math.sign(Math.sin(c.a) || 1); if (Math.abs(dy) < 16 && Math.abs(c.v) < 9) { out.down = true; if (Math.abs(F.pitch) > 40) out.up = false; } else if (c.v < want - 7) out.up = true; else if (c.v > want + 7) out.down = true; if (c.v < 1 && out.down && want > -8) out.down = Math.abs(c.v) < 1 ? true : out.down; return; }
+    // bends
+    for (let d = 40; d < 60 + Math.abs(c.v) * 1.1; d += 30) { const k = Math.abs(tripAt(c.s + d).k); if (k > 0.0025) vT = Math.min(vT, Math.max(120, 1.5 / k)); }
+    // what is in front of the nose
+    for (const h of H) { const t = h.ds / Math.max(40, Math.abs(c.v) + Math.max(0, h.vs)); if (h.ds < 8 || t > 1.5) continue; if (h.cross) { vT = Math.min(vT, Math.sqrt(Math.max(0, h.ds - 74) * 700)); continue; } if (Math.abs(h.l - (human ? c.l + Math.sin(nose) * h.ds : c.l * 0.5 + (Q.l === undefined ? c.l : c.l) * 0.5)) > h.w - 2) continue; const gap = h.ds - (h.len || 14) - 40; vT = Math.min(vT, Math.max(h.vs < 0 ? -h.vs * 0.95 : 0, Math.sqrt(Math.max(0, gap) * 620)) + (h.vs > 0 ? 40 : 0)); if (h.vs > 0 && gap < 60) vT = Math.min(vT, 60); }
+    for (const L of m.lights) { const d = L.s - c.s; if ((L.red || L.amber) && d > 96 && d < 330) vT = Math.min(vT, Math.sqrt(Math.max(0, d - 104) * 560)); }
+    if (vT < 20 && Math.abs(c.v) < 5 && H.some(h => h.ds > 0 && h.ds < 110 && !h.cross && !h.mob)) { Q.jam = (Q.jam || 0) + info.dt; if (Q.jam > 1) vT = 45; } else if (vT > 60) Q.jam = 0;
+    const st = m.stops.find(q => !q.done); if (st) { const d = st.s - c.s; if (d < 320) vT = Math.min(vT, d > 6 ? Math.max(24, Math.sqrt(d * 420)) : 0); } if (F.state === 'wait' && c.s > S('pier', -200)) { const d = F.y - c.y; vT = Math.min(vT, d > 5 ? Math.max(24, Math.sqrt(d * 380)) : 0); }
+    if (c.s > S('camp', -420)) { const d = Math.hypot(m.park.x - c.x, m.park.y - c.y); vT = Math.min(vT, d > 16 ? Math.max(26, Math.sqrt(d * 330)) : 0); }
+    if (Math.abs(nose) > 0.7) vT = Math.min(vT, Math.abs(nose) > 1.3 ? 55 : 110); else if (human && Math.sign(nose) === Math.sign(c.l) && Math.abs(c.l) > tripAt(c.s).hw - 14 && Math.abs(nose) > 0.12) vT = Math.min(vT, 120);
+    // nobody at the wheel: wait for them
+    if (human && info.partnerIdle > 3 && (Math.abs(wrap(tripAt(c.s + 110).a - c.a)) > 0.22 || Math.abs(c.l) > tripAt(c.s).hw - 10 || c.s > S('zebra'))) { vT = 0; if (m.t > 4 && Math.abs(c.v) < 4) say(Q, p, 'st' + Math.floor(m.t / 14), 'You steer!'); }
+    if (m.brk === 'gone') { Q.pump = (Q.pump || 0) - info.dt; const bend = [90, 150, 210, 270].some(d => Math.abs(tripAt(c.s + d).k) > 0.0036), lim = Math.min(bend ? 215 : 292, vT < 200 ? 170 : 999); if (c.v > lim && Q.pump <= 0) { out.down = 'tap'; Q.pump = 0.2 + 0.12 * (1 - info.skill); Q.hold = 0.07; } else if ((Q.hold = (Q.hold || 0) - info.dt) > 0) out.down = true; return; }
+    const b0 = S('bridge'), toB = b0 - c.s; if (m.bell && !m.landed) { vT = 390; if (toB < 390 && toB > 0 && c.boost <= 0 && m.fuel >= TRIP.turboUse && Math.abs(nose) < 0.35) out.act = 'tap'; }
+    else if (m.fuel > 0.72 && c.boost <= 0 && vT > 230 && c.v > 200 && c.s < S('bridge', -1500) && c.s > 500 && Math.abs(nose) < 0.12 && !H.some(h => h.ds > 0 && h.ds < 560) && [150, 300, 450].every(d => Math.abs(tripAt(c.s + d).k) < 0.0016) && !(st && st.s - c.s < 900) && c.s < S('snap', -900)) out.act = 'tap';
+    if (c.boost > 0 && vT > 200) vT = 400;
+    if (c.v < vT - 8) out.up = true; else if (c.v > vT + 14 || (vT <= 0 && c.v > 1)) out.down = true;
+    // nose against something: back off a little
+    if (cpuFor(Q, 'stuck', vT > 60 && Math.abs(c.v) < 8 && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60), info.dt) > 1.6) Q.back = 0.8; if ((Q.back = (Q.back || 0) - info.dt) > 0) { out.up = false; out.down = true; } if (vT <= 0 && c.v <= 1) out.down = false;
   }
-
-  // a reminder for a person who is waiting: 2 s, then quiet for a while (the level's own nudge stays up meanwhile)
-  function say(S, p, text) {
-    if (G.time - (S.sayAt == null ? -99 : S.sayAt) < 8) return;
-    S.sayAt = G.time; cpuSay(p, text, 2);
-  }
-
-  /* ---------- the wheel ---------- */
-  function steer(S, p, m, c, info, out) {
-    const t = track(S, m, c), R = t.R;
-    const look = 34 + 0.3 * Math.abs(c.v);
-    const q = ahead(R, t.i, look), end = R.pts[R.pts.length - 1];
-    // near the box: just keep the nose straight unless it's well off
-    if (Math.hypot(end.x - c.x, end.y - c.y) < 26) return;
-    let want = Math.atan2(q.y - c.y, q.x - c.x);
-    // backing up toward something behind (the box after rolling past it): point the nose away so the tail goes there
-    if (c.v < -5 && Math.abs(wrap(want - c.a)) > Math.PI / 2) want = wrap(want + Math.PI);
-    // a little slower to react on easy (still a steady driver)
-    want = cpuLag(S, 'want', want, 0.12 * (1 - info.skill));
-    pointAt(out, c, want, 0.03);
-    // a person on the pedals: the wheel honks at the ducks for them
-    if (!info.partnerCpu) honk(S, p, m, c, out, duckAhead(m, c, R, t.i));
-    // a person on the pedals who does nothing: wait (the level's hint tells them which key)
-    if (!info.partnerCpu && Math.abs(c.v) < 3 && info.partnerIdle > 4 && !carWaitReason(m)) say(S, p, 'Hit the gas!');
-  }
-
-  /* ---------- the pedals ---------- */
-  function pedals(S, p, o, m, c, info, out, dt) {
-    const t = track(S, m, c), R = t.R;
-    const oi = o.input, partnerSteers = !info.partnerCpu, sd = partnerSteers ? steerDir(oi) : null;
-    const look = 34 + 0.3 * Math.abs(c.v), q = ahead(R, t.i, look);
-    const want = Math.atan2(q.y - c.y, q.x - c.x), hErr = Math.abs(wrap(want - c.a));
-    // a person at the wheel who left the road (or points well away from it) is driving: follow the nose
-    S.offT = (t.d > 60 || (partnerSteers && sd != null && Math.abs(wrap(sd - want)) > 1.3)) ? (S.offT || 0) + dt : 0;
-    const free = partnerSteers && S.offT > 0.4;
-    const hz = castHaz(m, c), inBox = carInBox(m, c.x, c.y);
-    let vT = VMAX * (0.88 + 0.12 * info.skill);
-    if (!free) {
-      for (const k of R.corners) {
-        const d = k.s - t.s, vc = clamp(215 - 80 * k.turn, 60, VMAX);
-        if (d > -25 && d < 400) vT = Math.min(vT, Math.sqrt(vc * vc + 2 * 380 * Math.max(0, d - 12)));
-      }
-      // stop in the box; rolled past it: back up into it
-      // (beside the box rather than in line with it: roll on slowly so the wheel can turn the car to it)
-      const end = R.pts[R.pts.length - 1], ex = end.x - c.x, ey = end.y - c.y;
-      const along = ex * Math.cos(c.a) + ey * Math.sin(c.a), lat = Math.abs(ey * Math.cos(c.a) - ex * Math.sin(c.a));
-      const dEnd = t.toEnd >= 40 ? t.toEnd : lat < 25 ? along : Math.hypot(ex, ey);
-      vT = Math.min(vT, inBox ? 0 : Math.max(dEnd > 6 ? 30 : 0, Math.sqrt(2 * 300 * Math.max(0, dEnd - 4))));
-      if (!inBox && t.toEnd < 40 && along < -8 && lat < 25) S.back = true;
-      else if (inBox || t.toEnd >= 40 || lat >= 25) S.back = false;
-      if (hErr > 0.45) vT = Math.min(vT, Math.max(50, 110 - 50 * (hErr - 0.45)));
-      // a ramp coming up and the nose lined up: full gas
-      if (hErr < 0.4 && R.ramps.some(s => s - t.s > -20 && s - t.s < 320)) vT = VMAX;
-    } else {
-      vT = 130;
-      if (sd != null && Math.abs(wrap(sd - c.a)) > 0.3) vT = 70;          // turning: slow enough to make it
-      if (sd == null && hz.d < 60) vT = 0;                                // nose at a wall and nobody steering
-      const P = m.park, bx = (P.x0 + P.x1) / 2, by = (P.y0 + P.y1) / 2, rx = bx - c.x, ry = by - c.y;
-      const al = rx * Math.cos(c.a) + ry * Math.sin(c.a);
-      if (Math.hypot(rx, ry) < 90 && al > -10) vT = Math.min(vT, Math.sqrt(2 * 300 * Math.max(0, al - 4)));
-    }
-    if (hz.ramp < 0) vT = Math.min(vT, Math.sqrt(2 * 420 * Math.max(0, hz.d - 30)));
-    // a hedge or railing corner along one side: slow, and scrape past it (stopping there would wait forever for a
-    // person at the wheel who thinks the road is straight)
-    if (hz.ramp < 0 && hz.side < hz.d) vT = Math.min(vT, Math.max(45, Math.sqrt(2 * 420 * Math.max(0, hz.side - 30))));
-    // ducks near the road ahead stop the car. But the car can block a duck line itself (they turn round at the car
-    // and shuttle between it and the end of their walk): stopped a while, it backs up a moment if they are right in
-    // front of the nose (the car can't turn standing still), else only ducks in front of the nose count for a moment
-    let dk = duckAhead(m, c, free ? null : R, t.i);
-    S.duckT = dk < 120 && Math.abs(c.v) < 5 && !(S.duckGo > 0) && !(S.rev > 0) ? (S.duckT || 0) + dt : 0;
-    if (S.duckT > 3) {
-      S.duckT = 0;
-      if (duckAhead(m, c, null, t.i) < 75 && castHaz(m, c, -1).d > 60) S.rev = 1.2; else S.duckGo = 2;
-    }
-    if (S.duckGo > 0) { S.duckGo -= dt; dk = duckAhead(m, c, null, t.i); }
-    if (dk < 1e9) vT = Math.min(vT, Math.sqrt(2 * 380 * Math.max(0, dk - 46)));
-    if (inBox && Math.abs(c.v) < 60) vT = 0;
-    if (c.v < -4 && !S.back && !(S.rev > 0)) vT = 0; // rolling backward after backing up: stop first
-    // stuck on a hedge with the gas down: back up a moment (the steerer turns the nose meanwhile)
-    const pushing = S.gas && c.vReal < 6;
-    S.stuckT = pushing ? (S.stuckT || 0) + dt : 0;
-    const blocked = hz.d < 34 && Math.abs(c.v) < 10 && !inBox && (free ? sd != null && Math.abs(wrap(sd - c.a)) > 0.3 : hErr > 0.3);
-    // nobody at the wheel (a person who presses nothing): roll on only while the road ahead is clear
-    const nobody = partnerSteers && info.partnerIdle > 3;
-    if (nobody) {
-      S.stuckT = 0; S.rev = 0; S.pivot = 0;
-      if (hz.d < 70) { vT = 0; if (Math.abs(c.v) < 3) say(S, p, 'Point the way!'); }
-    } else if ((S.stuckT > 0.7 || blocked) && !(S.rev > 0) && !(S.pivot > 0) && dk > 80) {
-      // a person pointing somewhere open: hold a little gas so the nose swings round to it on the spot (backing up
-      // makes many people steer the other way, and the car ends up shuttling across the road); a couple of tries,
-      // then back up after all
-      if (partnerSteers && sd != null && Math.abs(wrap(sd - c.a)) > 0.3 && (S.pivN || 0) < 3 && castHaz(m, { x: c.x, y: c.y, a: sd }).d > 40) {
-        S.pivot = 0.7; S.pivN = (S.pivN || 0) + 1;
-      } else { S.rev = 1.4; S.pivN = 0; }
-      S.stuckT = 0;
-    }
-    if (Math.abs(c.v) > 40) S.pivN = 0;
-    // standing still with nothing to wait for (the car can't turn standing still): back up a moment
-    S.stallT = !nobody && !inBox && vT < 1 && Math.abs(c.v) < 3 && !(S.rev > 0) && !(S.pivot > 0) && !carWaitReason(m) ? (S.stallT || 0) + dt : 0;
-    if (S.stallT > 2.5) { S.stallT = 0; S.rev = 1.2; }
-    out.up = out.down = false;
-    if (S.back && !free) out.down = true;
-    else if (S.rev > 0) {
-      S.rev -= dt;
-      const back = castHaz(m, c, -1);
-      if (back.d > 30) out.down = true;
-      else { S.rev = 0; S.pivot = 0.5; } // no room behind either (sideways on the bridge): a little gas lets the nose turn
-    } else if (S.pivot > 0) { S.pivot -= dt; out.up = true; }
-    else if (vT < 1) { out.down = c.v > 4; out.up = c.v < -4; }
-    else if (c.v < vT) out.up = true;
-    else if (c.v > vT + 25) out.down = true;
-    S.gas = out.up && c.v >= 0;
-    honk(S, p, m, c, out, dk);
-  }
-
-  // ducks: a honk makes ducks on the road hurry, and ducks waiting at the side wait a bit longer for the car
-  function honk(S, p, m, c, out, dk) {
-    S.honkT = (S.honkT || 0) - DT;
-    if (S.honkT > 0) return;
-    for (const d of m.ducks) {
-      let near = 1e9;
-      for (let k = 0; k < d.n; k++) { const q = carDuckPos(d, k); near = Math.min(near, Math.hypot(q.x - c.x, q.y - c.y)); }
-      if (near > 190) continue;
-      const waiting = d.pause > 0 && d.pause < 2.5 && d.ext < CAR.duckWaitMax - 1;
-      const inWay = dk < 150 && d.pause <= 0 && d.hurry <= 0;
-      if (waiting || inWay) { out.act = 'tap'; S.honkT = 1.2; if (inWay) cpuSay(p, 'Ducks!', 1.4); return; }
-    }
-  }
-
   cpuBrain('car', {
-    reset(S) { S.i = null; S.rev = 0; },
     bubbleHidden: true,
-    bubblePos() { const c = G.mst && G.mst.car; return c ? { x: c.x, y: c.y - 14 } : { x: W / 2, y: H / 2 }; },
-    think(S, p, o, dt, info) {
-      const m = info.mst, out = {};
-      if (!m || !m.car || !m.path) return out;
-      if (S.k !== m.k) { S.k = m.k; S.i = null; S.rev = 0; S.pivot = 0; S.gas = false; }
-      // room card, a seat swap (let go first), parked, or splashing: hands off
-      if (G.introT > CAR.introLock || m.lock[p.id] || m.phase !== 'drive' || m.car.sink > 0) { S.gas = false; S.rev = 0; return out; }
-      const c = m.car;
-      if (m.steer === p.id) steer(S, p, m, c, info, out);
-      else pedals(S, p, o, m, c, info, out, dt);
-      return out;
-    },
+    bubblePos(p) { const c = G.mst && G.mst.car; return c ? { x: c.x + (p.id ? 14 : -14), y: c.y - 44 - (c.z || 0) } : null; },
+    think(Q, p, o, dt, info) { const m = info.mst, out = {}, c = m && m.car; if (!c || m.parked || c.sink > 0) return out; info.dt = dt; if (p.id === 0) wheel(Q, p, m, c, info, out); else pedals(Q, p, m, c, info, out); return out; },
   });
 })();

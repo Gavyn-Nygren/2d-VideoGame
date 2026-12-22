@@ -1,42 +1,26 @@
-/* Pip & Bo - Computer opponent brain for 26-4 Stilt Race (mode 'stiltrace'). */
+/* Pip & Bo - Computer opponent brain for 26-4 Stilt Race (mode 'stiltrace').
+   It asks srNeed() which heights fit through what is ahead, and stays as tall as that allows (tall is fast). A paper hoop
+   that is on the way pulls the height towards it. It leans in for speed, leans the other way when it is about to topple, and
+   swings the pole when the other one is near and about as tall.
+   Easy looks less far, reacts late, overlooks things and often forgets to save itself; Hard hardly ever does.
+   It reads the course and both racers. Never the other player's keys. */
 'use strict';
 
 (() => {
-  /* 26-4 Stilt Race (MODES.stiltrace): balances like a person would, with a lean it aims for and a reaction delay.
-     It reads its own racer (lean, wobble speed) through cpuLag (what it saw a moment ago), pushes ▶ or ◀ to steer the
-     lean toward its target (Easy 0.26, Normal 0.36, Hard 0.44 of a 0.5 green zone), and windmills its arms (the action)
-     when the wobble gets fast or on a slippery spill. It hops (▲) popcorn boxes and ducks and ducks (▼) under bunting,
-     reading the course ahead like a person sees it. Easy reacts slowly, sometimes misses a hop or a duck, and now and
-     then wobbles its push; Hard reacts in about 0.12 s and rarely misses. */
+  const SK = { easy: { see: 430, k: 0.62, lag: 0.3, miss: 0.2, tall: 0.62, save: 0.3, whack: 0.35, hoop: 0.35 }, normal: { see: 680, k: 0.78, lag: 0.16, miss: 0.07, tall: 0.86, save: 0.75, whack: 0.9, hoop: 0.7 }, hard: { see: 980, k: 0.92, lag: 0.07, miss: 0.012, tall: 1, save: 1, whack: 2.2, hoop: 1 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   cpuBrain('stiltrace', {
-    reset(S) { S.miss = {}; S.wob = 0; S.wobT = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.pl || !G.match || G.match.phase !== 'live') return out;
-      const D = st.pl[p.id], sk = info.skill;
-      if (D.st !== 'walk' || D.done) return out;
-      const lag = 0.12 + (1 - sk) * 0.35;
-      const a = cpuLag(S, 'a', D.a, lag), av = cpuLag(S, 'av', D.av, lag);
-      const target = 0.26 + (sk - 0.35) / 0.65 * 0.18 - (D.slip ? 0.1 : 0);
-      // Easy and Normal sometimes push a little wrong for a moment
-      S.wobT -= dt;
-      if (S.wobT <= 0) { S.wobT = 1 + Math.random() * 3; S.wob = Math.random() < (1 - sk) * 0.6 ? (Math.random() < 0.5 ? -1 : 1) : 0; }
-      const u = 3.2 * (target - a) - 0.9 * av + (S.wob && S.wobT > 0.6 + Math.random() * 0 ? S.wob * 0.2 : 0);
-      if (u > 0.05) out.right = true; else if (u < -0.05) out.left = true;
-      if ((Math.abs(av) > 1.1 || D.slip || a > 0.58) && D.cd <= 0 && Math.random() < 0.3 + sk * 0.7) out.act = 'tap';
-      // hop and duck
-      for (const ob of st.course.obs) {
-        if (ob.k === 's' || D.hit[ob.x]) continue;
-        const d = ob.x - D.x;
-        if (d < -10) continue;
-        if (d > 300) break;
-        if (!(ob.x in S.miss)) S.miss[ob.x] = Math.random() < (1 - sk) * 0.4;
-        if (S.miss[ob.x]) break;
-        const v = Math.max(60, D.v);
-        if ((ob.k === 'p' || ob.k === 'd') && d / v < 0.1) out.jump = 'tap';
-        if (ob.k === 'b' && d / v < 0.4) out.down = true;
-        break;
+      const st = G.mst, out = {}, M = MODES.stiltrace.test; if (!st.R || st.over || !G.match || G.match.phase !== 'live') return out; const D = st.R[p.id], O = st.R[1 - p.id], c = st.c, sk = skOf(info.skill); if (D.m !== 'run') return out;
+      if (S.n !== st.n) { S.n = st.n; S.blind = new Set(); S.seen = new Set(); S.wait = 0; S.save = null; S.mood = 1; S.moodT = 0; }
+      for (const t of c.T) if (!S.seen.has(t.id) && t.x < D.x + sk.see) { S.seen.add(t.id); if (Math.random() < (t.type === 'hoop' ? 1 - sk.hoop : sk.miss)) S.blind.add(t.id); }
+      S.moodT -= dt; if (S.moodT <= 0) { S.moodT = 1 + Math.random() * 2; S.mood = 1 - Math.random() * (1 - sk.tall) * 1.2; }
+      S.wait -= dt; if (S.wait <= 0) {
+        S.wait = sk.lag * (0.6 + Math.random() * 0.8); const q = M.need(c, D, sk.see, sk.k, S.blind); let tall = D.max * sk.tall * S.mood; const rope = c.ropes.some(r => D.x > r[0] - 120 && D.x < r[1]); if (rope) tall = Math.min(tall, sk === SK.hard ? 190 : 170); if (st.w.on) tall = Math.min(tall, sk === SK.easy ? 230 : 110);
+        if (q.hoop) tall = Math.max(M.SR.min, q.hoop.at); let h = Math.max(tall, q.lo); h = Math.min(h, Math.max(q.hi, q.lo > q.hi && q.lo - q.hi < 60 ? q.lo : 0)); S.h = h; S.tight = q.lo > q.hi + 30;
       }
+      const band = 9 + D.h * 0.02; if (D.h < S.h - band) out.jump = true; else if (D.h > S.h + band) out.down = true;
+      const a = Math.abs(D.a); if (a > 0.4) { if (S.save === null) S.save = Math.random() < sk.save; if (S.save) { out[D.a > 0 ? 'left' : 'right'] = true; if (D.h > 150 && !S.tight) out.down = true; } } else { S.save = null; if (!(S.tight && D.v > 170)) out.right = true; else out.left = true; if (D.a > 0.3 && c.ropes.length) out.right = false; }
+      const dx = O.x - D.x, dy = O.y - D.y; if (D.cd <= 0 && O.m === 'run' && O.safe <= 0 && Math.abs(dx) < 170 && Math.abs(dy) < 74 && cpuChance(sk.whack, dt)) out.act = 'tap';
       return out;
     },
   });

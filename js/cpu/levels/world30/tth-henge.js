@@ -2,8 +2,7 @@
 'use strict';
 
 /* (The brain thinks between ticks, when p.x / p.y are SCREEN coords: tthHengeBrainX / Feet add the camera.)
-   The plan (a helpful teammate at full skill, either job; the game says who pushes: S.ph.pusher, swapped at each rest
-   post). It reads only what a person can see: the stone, the logs on the ground, the "!" at the nose, sheep, mud, the
+   The plan (a helpful teammate at full skill, either job; the game says who pushes: S.ph.pusher). It reads only what a person can see: the stone, the logs on the ground, the "!" at the nose, sheep, mud, the
    piles, the stream's free places, the Thief's claw and rope, the gold rings.
    - PUSHER. Stands at the back end of the stone and holds toward it, all the time (uphill it never lets go). When the
      stone tips over the crest of the downhill it hops over the stone (a held jump at its end, a run along the top) and

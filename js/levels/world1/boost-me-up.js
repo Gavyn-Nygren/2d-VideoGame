@@ -283,7 +283,7 @@ MODES.boostmeup = {
     if (st.boots === null) for (const p of ps) if (p.alive && Math.abs(this.mid(p) - b.x) < 24 && Math.abs(this.feet(p) - 112 * T) < 30) { st.boots = p.id; FX.glint(b.x, b.y - 10); FX.ring(b.x, b.y - 8, 44, '#eef3fb', 4); st.bootsT = G.time; Sfx.play('key'); break; }
     for (const p of ps) {
       if (!p.alive) continue; const lane = this.inLane(p), low = this.feet(p) > BMU.gy - 9, wear = st.boots === p.id;
-      if (p.tileGround && !(lane && low)) st.dry[p.id] = { x: p.x, y: p.y };
+      const by = this.mid(p) / T; if (p.tileGround && !(low && by > BMU.lane[0] - 0.8 && by < BMU.lane[1] + 1.8)) st.dry[p.id] = { x: p.x, y: p.y }; // (well clear of the thorns, or you come back into them)
       if (lane && wear) { if (Math.abs(p.vx) > 150) p.vx = 150 * Math.sign(p.vx); if (p.grounded && Math.abs(p.vx) > 40) { st.clink = (st.clink || 0) - dt; if (st.clink <= 0) { st.clink = 0.24; FX.sparks(this.mid(p) + p.face * 8, BMU.gy - 6, 2, '#fff3c0', -1.57, 1, 130); FX.leaves(this.mid(p), BMU.gy - 14, 1, ['#7b8a3c', '#93482f']); Sfx.play('bmuRustle'); } } }
       if (lane && low && !wear) { G.safe[p.id] = st.dry[p.id] && Object.assign({}, st.dry[p.id]); FX.word('Ouch!', this.mid(p), p.y - 16, '#ffb3a0', 20); FX.leaves(this.mid(p), BMU.gy - 12, 8, ['#7b8a3c', '#93482f', '#6e4152']); kill(p); continue; }
       // the beehives swing at the height of the one on top

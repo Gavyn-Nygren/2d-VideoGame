@@ -217,6 +217,7 @@ MODES.roulette = {
     st.stat = { falls: [0, 0], knocks: [0, 0], bumps: [0, 0], boots: [0, 0], saves: [0, 0], hops: [0, 0], flats: [0, 0], leaps: [0, 0], prizes: [0, 0], spins: 0 };
     const mix = ['carousel', 'pinball', 'clock']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; } st.order = ['grand', ...mix, 'gold']; st.th = [0, 0]; st.lit = []; st.plates = roulPlates(); st.props = []; st.balls = [];
   },
+  roundLines() { const st = G.mst, w = ROUL_WHEELS[st.twist], s = G.match.phase !== 'live' && st.pl && st.pl.find(q => q.balloon); return w ? [w.name, w.hint, s ? NAMES[s.id] + ' starts with a lucky balloon' : '', s ? s.id : -1] : null; },
   resetRound(n, info) {
     const st = G.mst, m = G.match; G.slow = 1; st.twist = info.suddenDeath ? 'sudden' : (this.testTwist || roulAt(st.order, n - 1)); const tw = ROUL_WHEELS[st.twist]; st.place = tw.place || st.twist; st.next = roulAt(st.order, n);
     const P = st.P = Object.assign({}, ROUL, tw.P, this.testOver || {}); st.plates = roulPlates(); st.th = [0, 0]; st.wt = P.rings ? [-P.w, P.w * 0.8] : [P.w, P.w]; st.w = [0, 0]; st.t = 0; st.spin = 0; st.phase = 'wait'; st.pt = 0; st.lit = []; st.balls = []; st.call = null; st.prize = null; st.prizeT = -99; st.over = 0; st.endT = 0; st.last = -1; st.mark = n & 1; st.beat = 0;

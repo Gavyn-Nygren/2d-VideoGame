@@ -33,7 +33,7 @@ IRON_ART.lampWall = (k = 0) => {
         const xa = rx(th[i]), xb = rx(th[i + 1]), edge = Math.abs(th[i] + th[i + 1]) / 2.6;
         const sag = x => 8 * Math.cos((x - 480) / 520 * 1.3);
         const pts = [[xa, Y(yb) + sag(xa)], [xb, Y(yb) + sag(xb)], [xb, Y(ya) + sag(xb)], [xa, Y(ya) + sag(xa)]];
-        d.wash(pts, (row + i) % 2 ? '#352d2a' : '#3b322e', { alpha: 0.6, off: 1.2, spread: 1.2, blooms: 1 });
+        d.wash(pts, IRON_LIGHT.plate('lamp', row * 3 + i), { alpha: 0.6, off: 1.2, spread: 1.2, blooms: 1 });
         d.hatch(pts, { a: 84 + (i - 2.5) * 5, gap: 3.8 - edge * 1.4, w: 0.5, alpha: 0.14 + edge * 0.28, tone: (x2, y2) => 0.25 + edge * 0.8 + (y2 - Y(yb)) / 360 });
         d.outline(pts, { w: 1, corner: 40, alpha: 0.22 });
         d.rivets(xa + 8, Y(yb) + sag(xa) + 8, xb - 8, Y(yb) + sag(xb) + 8, Math.max(3, Math.round((xb - xa) / 22)), { r: 1.1, rust: 0.15 });

@@ -119,16 +119,7 @@ const SHRUNK = (() => {
   // 1-player mode: the computer plays this character (no key reminders for it)
   K.quiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
   // each player's own key names (a player with a controller sees its buttons, touch shows the arrows)
-  K.key = (id, what) => {
-    const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-    if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-    if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-    if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-    if (what === 'up') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-    if (what === 'down') return pad || touch ? '▼' : id === 0 ? 'S' : '↓';
-    if (what === 'lr') return pad ? 'stick' : touch ? '◀▶' : id === 0 ? 'A D' : '← →';
-    return '';
-  };
+  K.key = (id, what) => btnLabel(id, what === 'lr' ? 'move' : what === 'up' ? 'jump' : what);   // (as Settings has them)
   // who pressed anything this tick (st.inT per seat; st.personT for a person)
   K.track = st => {
     for (const q of [0, 1]) {
@@ -305,24 +296,22 @@ const SHRUNK = (() => {
       say(id, str, x, y, col, pulse) {
         const hn = st.hints[id];
         if (hn) {
-          ctx.font = FONT(fs);
-          const w = ctx.measureText(hn.text).width + 22 * z, h = fs + 14 * z, o = place(w, h, x, y);
+          const l = btnLine(id, hn.text, fs, { font: FONT(fs) }), w = l.w + 22 * z, h = fs + 14 * z, o = place(w, h, x, y);
           ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1);
           ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5;
           rr(o.x, o.y, w, h, h / 2); ctx.fill(); ctx.stroke();
-          text(hn.text, o.x + w / 2, o.y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
+          l.draw(o.x + 11 * z, o.y + h / 2 + 0.5, C.ink);
           ctx.globalAlpha = 1;
           return;
         }
         if (K.quiet(id) || !str) return;
         col = col || C.gold;
-        ctx.font = FONT(fs);
-        const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, o = place(w, h, x, y);
+        const l = btnLine(id, str, fs, { font: FONT(fs) }), w = l.w + 20 * z, h = fs + 14 * z, o = place(w, h, x, y);
         const sc = pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1;
         ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc);
         ctx.fillStyle = 'rgba(20,22,52,0.9)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
         ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-        text(str, 0, 0.5, fs, col, 'center', 'body');
+        l.draw(-l.w / 2, 0.5, col);
         ctx.restore();
       },
     };

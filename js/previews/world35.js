@@ -1,15 +1,16 @@
 /* Pip & Bo - World page previews: World 35 Wizard Academy (35-1 Moonwick Academy). See js/previews/preview-core.js. */
 'use strict';
 
-/* 35-1 Moonwick Academy: a school day in five quick looks, all with the classes' own pictures (js/levels/world35/art-*.js):
+/* 35-1 Moonwick Academy: a school day in six quick looks, all with the classes' own pictures (js/levels/world35/art-*.js):
      Broom Flying       over the roofs at sunset, Bo kicks, Pip steers, a trail of blue stars
      Light Spell        the crypt in the dark, and the big shadow that rolls after them until the wand flashes
      Shrink and Grow    a giant cat, a tiny Bo and a huge Pip who pats it
      Beast Taming       home over the clouds on a thunderpuff, the little lost ones behind
+     The Final Exam     the Blot in the candle-lit Great Hall, and all ten spells in one
      Graduation         lanterns, fireworks, hats in the air
    Every helper starts with pw35. pw35Shot draws in the game's own pixels, (cx, cy) in the middle, zoomed z times (1 = as
    far as the screen shows). */
-const PW35_LOOKS = [['Broom Flying', 2.6], ['Light Spell', 2.8], ['Shrink and Grow', 2.4], ['Beast Taming', 2.4], ['Graduation', 2.8]];
+const PW35_LOOKS = [['Broom Flying', 2.6], ['Light Spell', 2.8], ['Shrink and Grow', 2.4], ['Beast Taming', 2.4], ['The Final Exam', 2.9], ['Graduation', 2.8]];
 function pw35Shot(v, z, cx, cy, fn) { const lamp = Lumen.lamp; v.game(() => { Lumen.lamp = () => {}; ctx.save(); ctx.translate(v.W / 2, v.H / 2); ctx.scale(z / 3, z / 3); ctx.translate(-cx, -cy); try { fn(); } finally { ctx.restore(); Lumen.lamp = lamp; } }); }
 // a hero inside a shot, feet at x, y in the shot's pixels
 const pw35Hero = (v, z, cx, cy, id, x, y, o = {}) => v.hero(id, v.W / 2 + (x - cx) * z / 3, v.H / 2 + (y - cy) * z / 3, Object.assign({ shadow: false }, o, { s: (o.k || 1) * z / 3 / 0.9 }));
@@ -68,6 +69,17 @@ function pw35Beast(v, e, t) {
   { const [x, y] = at(-25, top); pw35Hero(v, z, 0, cy, 0, x, y, { face: 1, pose: 'sit', rot: tilt, air: false, mood: 'joy' }); } { const [x, y] = at(22, top); pw35Hero(v, z, 0, cy, 1, x, y, { face: 1, pose: 'sit', rot: tilt, air: false, mood: hop < 0 ? 'wow' : 'happy', hands: [[14, -12], [17, -11]] }); }
 }
 
+function pw35Exam(v, e, t) {
+  const z = 1.24, F = WIZEXAM.floor, cx = 712, cy = F - 168, on = v.seg(e, 0.7, 2.7), beam = on > 0 && on < 1, hit = v.seg(e, 2.45, 2.9), mx = 560, my = F - 118, k = v.ease.out(v.seg(e, 0.8, 1.9));
+  pw35Shot(v, z, cx, cy, () => {
+    WZEXAM.look({ roar: beam ? 0 : 1 - v.seg(e, 0.3, 0.7), aim: [430, F - 20], cl: { n: 10, both: on * 0.7 }, strikeT: hit > 0 ? 0.01 : 0 });
+    if (beam) { WZEXAM.rope10(mx, my, 790, 196, t, k); WZA.glow(mx, my, 60 + 30 * k, '#ffe8a0', 0.5); ctx.fillStyle = '#fffdf0'; WZA.star(ctx, mx, my, 22 + 22 * k, 0.45, 5, t * 3); ctx.fill(); WZA.glow(790, 196, 60 + 50 * k, '#fff0c8', 0.5); }
+  });
+  for (const id of [0, 1]) { const x = id ? 508 : 448; pw35Hero(v, z, cx, cy, id, x, F, { k: 1.25, face: 1, air: false, mood: beam ? 'grit' : e < 0.7 ? 'scared' : 'joy', hands: beam ? [[15, -24], [17, -18]] : null }); }
+  if (beam) pw35Shot(v, z, cx, cy, () => { for (const id of [0, 1]) WZA.beam((id ? 508 : 448) + 22, F - 32, mx, my, id ? 'door' : 'flame', t, 1); });
+  if (e > 1) v.bubble('Together!', 58, 118, { size: 10.5 });
+}
+
 function pw35Grad(v, e, t) {
   const z = 1.2, F = 0, cy = -130, up = v.seg(e, 0.5, 2.1), top = -30;
   v.scene('mwCourtC', 40, { y: 4 });
@@ -84,7 +96,7 @@ definePreview('Moonwick Academy', {
   draw(v, t) {
     let n = 0, e = t; while (n < PW35_LOOKS.length - 1 && e >= PW35_LOOKS[n][1]) e -= PW35_LOOKS[n++][1];
     const c = v.ctx, [name, len] = PW35_LOOKS[n]; v.t = t; c.save(); c.beginPath(); c.rect(0, 0, v.W, v.H); c.clip();
-    [pw35Broom, pw35Glow, pw35Size, pw35Beast, pw35Grad][n](v, e, t);
+    [pw35Broom, pw35Glow, pw35Size, pw35Beast, pw35Exam, pw35Grad][n](v, e, t);
     v.pill(name, 8, 166, { size: 9.5, align: 'left' });
     // the classroom doors swing between two lessons
     const k = Math.max(1 - v.seg(e, 0, 0.22), v.seg(e, len - 0.2, len)); if (k > 0) v.game(() => { ctx.save(); ctx.scale(1 / 3, 1 / 3); WZA.doors(k); ctx.restore(); });

@@ -537,6 +537,7 @@ MODES.hockey = {
     st.sk = [0, 1].map(hockeyMakeSkater); st.bots = [0, 1].map(hockeyMakeBot);
     st.gold = [0, 1].map(i => (i ? lead : -lead) >= P.goldMin); for (const i of [0, 1]) { st.sk[i].lucky = st.gold[i]; st.bots[i].r = st.gold[i] ? P.gloveR : P.botR; } st.goldSaid = false; hockeyFaceoff(st, true); Lumen.look(this.looks[st.ai]); this.cam(st, Infinity);
   },
+  roundLines() { const st = G.mst, k = st.gold ? st.gold.indexOf(true) : -1; return st.arena ? [st.arena.name, st.arena.hint, k < 0 ? '' : NAMES[k] + ' gets a gold stick and a bigger goalie', k] : null; },
   go() { Sfx.play('hockeyDrop'); },
   step(dt) { G.mst.T += dt; hockeyTick(dt, true); },
   idle(dt) {
@@ -851,9 +852,6 @@ Object.assign(MODES.hockey, {
     for (const k of [0, 1]) { // goals: one puck each, on either side of the clock
       const pw = 14 + P.goals * gap + (big ? 30 : 24), x0 = k ? W / 2 + cw / 2 + 4 : W / 2 - cw / 2 - 4 - pw, y = cy + ch / 2; ctx.fillStyle = 'rgba(16,18,24,0.74)'; rr(x0, cy, pw, ch, ch / 2); ctx.fill(); if (st.gold[k]) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.stroke(); } text(String(st.goals[k]), k ? x0 + (big ? 20 : 16) : x0 + pw - (big ? 20 : 16), y + 1.5, big ? 26 : 21, PCOL[k], 'center');
       for (let i = 0; i < P.goals; i++) { const x = k ? x0 + (big ? 40 : 33) + i * gap : x0 + pw - (big ? 40 : 33) - i * gap; if (i < st.goals[k]) { ctx.fillStyle = PCOL[k]; circle(x, y, r); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.35, r * 0.6, r * 0.3, 0, 0, 6.3); ctx.fill(); } else { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.6; circle(x, y, r - 1); ctx.stroke(); } }
-    }
-    if (m.phase === 'ready' || m.phase === 'count') { // the rink's name and what is new on it
-      const a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : clamp(3 - m.t, 0, 1), y = H - (big ? 96 : 78), help = [0, 1].filter(k => st.gold[k]).map(k => NAMES[k] + ' gets a gold stick and a bigger goalie!')[0]; ctx.save(); ctx.globalAlpha = a; ctx.font = `700 ${big ? 20 : 16}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = Math.max(280, ctx.measureText(st.arena.hint).width + 52, help ? ctx.measureText(help).width + 52 : 0), h = (big ? 76 : 60) + (help ? 24 : 0), y1 = y - (help ? 24 : 0); ctx.fillStyle = 'rgba(16,18,24,0.8)'; rr(W / 2 - w / 2, y1, w, h, 16); ctx.fill(); text(st.arena.name, W / 2, y1 + (big ? 25 : 20), big ? 30 : 25, C.gold, 'center'); text(st.arena.hint, W / 2, y1 + (big ? 56 : 44), big ? 20 : 16, C.paper, 'center', 'body'); if (help) text(help, W / 2, y1 + h - 14, big ? 20 : 16, C.gold, 'center', 'body'); ctx.restore();
     }
     const at = sk => { const o = st.sk[1 - sk.id], d = Math.abs(o.x - sk.x) < 130 ? (sk.x < o.x || (sk.x === o.x && !sk.id) ? -46 : 46) : 0; return { at: [sk.x + d, hkY(sk.y, sk.x) - 58] }; };
     if (m.phase === 'live' && st.phase === 'play' && m.round <= 2) for (const sk of st.sk) { if (sk.wet > 0) continue; if (sk.puck >= 0 && sk.charge < 0 && st.stat.shots[sk.id] + st.stat.slaps[sk.id] < 2) HUD.prompt(sk.id, 'act', 'Hold: slapshot', at(sk)); else if (sk.puck < 0 && st.sk[1 - sk.id].puck >= 0 && !st.stat.steals[sk.id] && Math.hypot(st.sk[0].x - st.sk[1].x, st.sk[0].y - st.sk[1].y) < 95) HUD.prompt(sk.id, 'act', 'Steal!', at(sk)); }

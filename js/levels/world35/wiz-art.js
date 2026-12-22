@@ -44,7 +44,7 @@ const WZA = (() => {
       b.layers.forEach((q, k) => {
         const w = q.w, up = q.L.tall || 0, s = 1.04 + q.L.par * 0.14, dy = cl(fy, -200, 1600) * q.L.par, ox = -(((camX * q.L.par) % w) + w) % w * s, y0 = H - H * s + dy + 10;
         for (let x = ox; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, y0 - up * s, w * s + 0.6, (H + up) * s);
-        if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); ctx.globalAlpha = a; }
+        if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; else if (X < -200) X += w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); ctx.globalAlpha = a; }
       });
       if (o.over && n === L.length - 1) o.over(t);
     });
@@ -305,7 +305,3 @@ const WZA = (() => {
   }
   return { TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, candleArt, torch, torchArt, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch };
 })();
-
-/* (until the last classes have their own pictures: beast, duel, frostflame and morph still ask for these two) */
-function wizDusk(t, scrollX) { WZA.back('mwLawns', scrollX || 0); }
-function wizLawn(x0, y0, x1, y1) { if (x1 <= x0 || y1 <= y0) return; ctx.fillStyle = WZA.lin(ctx, 0, y0, 0, y1, '#7f9a48', '#5a4a40', '#2a2030'); ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }

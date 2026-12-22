@@ -229,8 +229,9 @@ MODES.broom = {
     const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = broomCourse(k); st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 6400 : 0; st.R = [0, 1].map(i => this.rider(i, c)); st.R.forEach((r, i) => { r.x += from; r.y = c.path(r.x) + (i ? 46 : -46); });
     Object.assign(st, { t: 0, t0: 0, bolts: [], swap: null, words: [], over: false, slow: 0, zap: 0, cele: 0 }); G.slow = 1; SPOOK.flash = 0; C.scene = c.scene; Lumen.look({ mist: 0, ...BROOM_COURSES[k].look });
     const L = BROOM_COURSES[k].land; st.land = L ? Slope.make({ f: c.f, look: L, id: 'broom' + k, depth: 300, deco: (q, x, y, h) => this.deco(q, x, y, h, k) }) : null;
-    HUD.chapter(st.sd ? 'Photo Finish' : c.name, st.sd ? 'One last stretch decides it' : c.hint); this.put(st); Cam.reset();
+    this.put(st); Cam.reset();
   },
+  roundLines() { const st = G.mst; return st.c ? st.sd ? ['Photo Finish', 'One last stretch decides it'] : [st.c.name, st.c.hint] : null; },
   deco(c, x, y, h, k) { const A = BROOM_COURSES[k]; if (h % 9 === 0) SPOOK.pumpkin(c, x, y - 5, 7 + h % 5, { face: h % 5, seed: h % 11 }); else if (h % 9 === 1) SPOOK.stone(c, x, y + 1, 22 + h % 12, h % 4, { col: A.stone }); else if (h % 9 === 2) Brush.fern(c, x, y + 1, 15 + h % 9, { leaf: A.land.grass }, h % 7); else if (k === 2 && h % 9 === 3) Brush.mushroom(c, x, y + 1, 15 + h % 10, { cap: '#6ff0d0' }, h % 5); },
   put(st) { st.R.forEach((r, i) => { const p = G.players[i]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 }); }); },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('broomWhoosh'); st.R.forEach(r => { r.burst = 70; for (let i = 0; i < 10; i++) FX.smoke(r.x - 40, r.y + 6, 1, 'rgba(255,255,255,0.7)', 8); }); },
