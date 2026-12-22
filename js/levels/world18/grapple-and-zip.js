@@ -1,2157 +1,654 @@
-/* Pip & Bo - Level 18-2 Grapple & Zip (team, World 18 Pirate Cove). */
+/* Pip & Bo - 18-2 Grapple & Zip (rebuilt Dec 2026, team): Queen Squawk, a gull as big as a rowing boat, steals the treasure
+   chest off the lookout, and Pip and Bo go after her with nothing but a hook on a rope each. One chase without a break: down
+   the long lines of Lookout Cliffs, mast to mast over a fleet, over bridges that fall apart behind them, through the powder
+   caves with a burning fuse at their backs, hanging from the Queen herself, and across a wreck whose masts come down on them.
+
+   Both have the same moves everywhere (no jobs, no swaps):
+     on a rope they hang from their hook and it goes by itself; ◀ ▶ slower, faster; jump = a hop off the line and back on;
+                 down = let go, onto the line below
+     the action  throws the hook: at a gold ring in reach it holds, and they swing for as long as the key is held; anywhere
+                 else it shoos what sits on the rope ahead
+     two rings   (the drawbridge, the bending mast, the Queen) only give when both pull at the same time
+   ownStep: the heroes are this file's own (st.q: x, y = the feet, s = what they are doing). gzipCourse() holds the whole way:
+   S surfaces (decks, ropes, bridges, masts: each a line y = f(x)), R rings, O things in the way, C coins, E events. Whoever
+   falls or stays behind is pulled along by the other ('tail'). To test from a part: MODES.grapple.testX = px.
+   Painters: PSEA / PDART and GZART below, backdrops gz* in pirate-kit.js. Every global is prefixed gzip / GZIP / GZART. */
 'use strict';
 
-/* ===== 18-2 Grapple & Zip (mode 'grapple', World 18 "Pirate Cove", team) =====
-   Gavyn's pick: "You cross a whole fleet of ships. One throws a grappling hook to the next mast, aiming and picking the
-   power. The other zips down the rope grabbing coins, then pulls the thrower across."
-   Side view of a sunny bay: a row of friendly pirate ships at anchor, from the dock to Captain Polly's flagship. The
-   camera scrolls right one ship at a time. The mode owns the tick, the picture and the HUD (def.ownStep + def.ownHUD);
-   the engine grid is empty apart from the two spawns, and the platformer bodies are hidden (mirrored for tags/bubbles).
-   Every ship has one tall mast with a crow's nest on top (the perch: a rope ladder goes up to it) and a brass ring on a
-   little spar lower down the same mast (the target). One HOP = from this ship's crow's nest to the next ship's ring:
-     1. THROW: the thrower stands on the gold X in the crow's nest. ▲ ▼ aim (a dotted guide shows only the first part of
-        the flight), hold the action to charge (the meter rises and falls), let go to throw. The hook must pass through
-        the ring. Ships bob, wind nudges the hook (later gusty), laundry lines and gulls can block, the ring can hang off
-        a swinging boom. A miss ("Clunk!", "Splash!", "Flump! Socks!") reels the hook back and counts a try.
-     2. ZIP: once the hook holds, the zipper (anywhere in the crow's nest; they wait on the ladder side so the thrower
-        stays in view) presses the action to grab the handle and zips down
-        the rope. It speeds up downhill; ▶ tucks (faster), ◀ brakes. Coins float along the line: some in the middle,
-        some high (hold ▲ to pull your legs up) and some low (hold ▼ to dangle). A flag pole from a rowboat below needs
-        ▲, a lantern hanging from above needs ▼, else "Bonk!" (a slow-down, counted). Reaching the stopper knot too fast
-        is "Bonk! The mast!". At the knot you let go (the action) and drop onto the deck (after a moment you drop by
-        yourself). Letting go over the water is a "Splash!": Dolly the dolphin carries you back to the start ship.
-     3. HAUL: the zipper walks to the capstan and cranks it with the action on a steady beat (0.3-1.1 s apart is a full
-        heave; faster slips). The thrower hops into the bosun's chair at the X (the action) and is hauled across: the
-        rope sags under the chair, so the end of the line is uphill and needs more heaves. The rider can grab coins the
-        zipper missed (▲ ▼) and helps pull with ▶ while the capstan turns. At the ring the rider hops onto the deck.
-   Whoever arrived first (the zipper) throws the next hook, so the jobs swap every hop. 4 fleets ("Fleet N of 4") of 2
-   hops each: Dockside Hop, Laundry Day, Windy Boom, Polly's Flagship (gulls, gusts and a tall flagship). Nobody can do
-   a hop alone: only the thrower throws, only the zipper zips and cranks, and the rider must board.
-   Gold help (always announced): Gold hook after 3 misses on one hop (a bigger ring, a 1.3x slower meter and a longer
-   guide), Super gold hook after 6 (a huge ring, a 1.6x slower meter, the whole path shown with a star or a cross where it
-   ends, gold marks on the meter for the powers that catch, Polly by the ring); Gold handle after 2 splashes (it won't
-   let go over water); a tip after every miss says what went wrong (too far, too short, socks, a gull);
-   Gold capstan after 14 s of hauling (every heave pulls 1.6x).
-   Room def: { title, tip, act, fleet: [start ship, ship, ship] }. A ship (the hop INTO it is described on it):
-     { name, pal, nest (crow's nest height above the deck), ring (ring height), gap (mast to mast from the ship before),
-       coins: 'm.h.l' (zip coins spread along the line: m middle, h high, l low, . none), chair: 'h.l' (coins for the
-       rider), obs: ['flag:0.5', 'lant:0.62'] (u along the line), wind, gust (px/s² on the hook), boom (swing px),
-       lines: [[dx0, h0, dx1, h1]] (laundry lines: dx from the middle of the gap, heights above the sea),
-       gulls: [[dx, h, rx, ry, speed]], crew, dock (the start pier), flagship }
-   Every global is prefixed grapple / GRAPPLE (and Sfx.extra.grapple*); all state lives in G.mst. */
-const GRAPPLE = {
-  SEA: 432, free: 44, freeFlag: 62, shipL: 330, flagL: 430,
-  walk: 175, climb: 200, hopV: 330, grav: 1400,
-  aimMin: -12, aimMax: 78, aimRate: 46, aimRate2: 90, powPeriod: 2.4, goldSlow: 1.3, superSlow: 1.6, powMin: 0.08, vMin: 230, vMax: 860, hookG: 900,
-  ringR: 16, hookR: 6, goldRing: 1.9, superRing: 2.6, guideT: 0.26, guideGold: 0.55, goldMiss: 3, superMiss: 6,
-  reelT: 1.05, flyMax: 3.2, spotTol: 16, ladTol: 15,
-  zipSag: 0.05, chairSag: 0.12, zipG: 720, zipDrag: 0.0014, tuckAcc: 90, brakeAcc: 520, crawl: 62, bonkV: 255, stopT: 1.8,
-  offMid: 26, offHi: 12, offLo: 44, offRate: 230, rideMid: 32, rideHi: 14, rideLo: 48,
-  coinR: 13, endBack: 32,
-  heave: 32, heaveSlip: 0.17, heaveGood: 0.3, heaveLate: 1.15, chairV: 230, pullAdd: 8, goldHaul: 1.6, haulHelpT: 14,
-  splashHelp: 2, dolphinT: 2.6, arriveT: 0.9, roomEndT: 1.8, finT: 5.4, hintLife: 2.8, pollyT: 20,
-};
-const GRAPPLE_PAL = {
-  red: { hull: '#d0573f', hullDk: '#8f3524', band: '#f6d58a', trim: '#ffe7a8', sail: '#fff7e6', stripe: '#ef6a55', flag: '#ff7a6b', cabin: '#b4472f' },
-  teal: { hull: '#2fa39a', hullDk: '#1d6d67', band: '#ffe7a8', trim: '#fff3cf', sail: '#fffbf0', stripe: '#3fc0b4', flag: '#5bd8c9', cabin: '#26867f' },
-  purple: { hull: '#8a62d0', hullDk: '#553a8f', band: '#ffd9f0', trim: '#fff0fb', sail: '#fff8f2', stripe: '#b78cff', flag: '#c9a2ff', cabin: '#7350b4' },
-  yellow: { hull: '#e7a93a', hullDk: '#a26e1c', band: '#fff2c4', trim: '#fff8dd', sail: '#fffdf4', stripe: '#ff9a3d', flag: '#ffcf4a', cabin: '#c98d27' },
-  green: { hull: '#58b04f', hullDk: '#357a33', band: '#fff1b8', trim: '#fffae0', sail: '#fffcf2', stripe: '#7fd36a', flag: '#9be36f', cabin: '#47943f' },
-  pink: { hull: '#e36f9a', hullDk: '#a3406a', band: '#fff0c8', trim: '#fff6e0', sail: '#fffaf4', stripe: '#ff9ac1', flag: '#ffa6c9', cabin: '#c45a83' },
-  blue: { hull: '#4f7fd8', hullDk: '#2f4f99', band: '#ffe7a8', trim: '#fff3d0', sail: '#fffbf2', stripe: '#6fa8ff', flag: '#8fc0ff', cabin: '#3f68b8' },
-  flag: { hull: '#2f3f86', hullDk: '#1c2658', band: '#ffc53d', trim: '#ffe08a', sail: '#fffaf0', stripe: '#ffc53d', flag: '#ffc53d', cabin: '#26346f' },
-};
-const grappleLerp = (a, b, u) => a + (b - a) * u;
-const grappleSmooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const grappleQuiet = id => typeof cpuOn === 'function' && cpuOn(id);
-const grappleUpH = p => !!(p.input.jump || p.input.up);
-// each player's own keys for prompts and the job cards (a controller shows its buttons, touch the screen buttons)
-function grappleKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-  if (what === 'up') return pad ? 'stick ▲' : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'down') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-  if (what === 'ud') return pad ? 'stick ▲ ▼' : touch ? '▲ ▼' : id === 0 ? 'W S' : '↑ ↓';
-  return pad ? 'stick ◀ ▶' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-}
+const GZIP = { W: 42600, H: 2400, SEA: 2110, G: 1500, run: 335, jump: 590, hang: 44, reach: 365, pull: 500, r0: 29950, r1: 36950 };
+const GZIP_ZONES = [
+  { k: 'cliffs', x: 0, name: 'After her!' }, { k: 'fleet', x: 9700, name: 'The Fleet' }, { k: 'bridges', x: 18000, name: 'Rattlebone Bridges' },
+  { k: 'caves', x: 23300, name: 'The Powder Caves' }, { k: 'ride', x: 29500, name: '' }, { k: 'wreck', x: 37050, name: 'Timber!' }, { k: 'home', x: 41300, name: '' },
+];
+const gzipZone = x => { let k = 0; for (let i = 0; i < GZIP_ZONES.length; i++) if (x >= GZIP_ZONES[i].x) k = i; return GZIP_ZONES[k]; };
+const gzipE = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
-/* ---------- the fleet: ships laid out along the bay ---------- */
-function grappleShip(spec, x, k) {
-  const P = GRAPPLE, dock = !!spec.dock, flagship = !!spec.flagship;
-  const L = dock ? 300 : flagship ? P.flagL : P.shipL, free = dock ? 38 : flagship ? P.freeFlag : P.free;
-  const mast = x + (dock ? 210 : flagship ? 0.46 * L : 0.52 * L);
-  const sh = {
-    k, spec, dock, flagship, x, L, mast, deck0: P.SEA - free, name: spec.name || '', pal: GRAPPLE_PAL[spec.pal] || GRAPPLE_PAL.red,
-    nest: spec.nest || 200, ring: spec.ring || 110, boom: spec.boom || 0, crew: spec.crew == null ? 2 : spec.crew,
-    bobA: dock ? 0 : flagship ? 3 : 4 + (k % 3), bobW: 1.6 + (k % 4) * 0.17, ph: k * 1.37,
-  };
-  sh.deckX0 = x + (dock ? 8 : 30); sh.deckX1 = x + L - (dock ? 20 : 34);
-  sh.ladX = mast - 22; sh.spotX = mast + 16; sh.waitX = mast - 24; sh.capX = mast - 104;
-  sh.nestX0 = mast - 30; sh.nestX1 = mast + 30;
-  sh.mizzen = dock ? null : x + 0.2 * L; sh.fore = dock ? null : x + 0.82 * L;
-  sh.mizzenH = 104; sh.foreH = 126;
-  return sh;
+/* ---------- the way ---------- */
+let _gzipC = null;
+function gzipCourse() {
+  if (_gzipC) return _gzipC;
+  const S = [], R = [], O = [], C = [], E = [], H = GZIP.hang;
+  const surf = (k, x0, y0, x1, y1, o) => { const s = Object.assign({ k, id: S.length, x0, y0, x1, y1, sag: 0 }, o); S.push(s); return s; };
+  const deck = (x0, x1, y, art, o) => surf('deck', x0, y, x1, y, Object.assign({ art }, o)), ring = (x, y, o) => { const r = Object.assign({ x, y, id: R.length }, o); R.push(r); return r; };
+  const at = (s, x) => { const u = (x - s.x0) / (s.x1 - s.x0); return s.y0 + (s.y1 - s.y0) * u + s.sag * 4 * u * (1 - u); };
+  const coin = (x, y) => C.push({ x, y }), ev = (x, k, o) => E.push(Object.assign({ x, k }, o));
+  // the coins Queen Squawk loses on the way show where to go: along the rope, over what sits on it, through the swings
+  const fill = (s, o = {}) => { const list = O.filter(q => q.s === s.id), up = s.k === 'rope' ? 24 : -26; let n = 0; for (let x = s.x0 + (o.from || 110); x < s.x1 - 70; x += 50) { n++; const near = list.find(q => Math.abs(q.x - x) < 118); if (near) continue; if (n % 10 < 7) coin(x, at(s, x) + up); } if (!o.flat) for (const q of list) if (!q.next) for (let i = 0; i < 5; i++) { const u = i / 4, x = q.x - 86 + u * 172; coin(x, at(s, x) + up - 46 - Math.sin(u * 3.1416) * 36); } };
+  const rope = (x0, y0, x1, y1, sag, obs = [], o = {}) => { const s = surf('rope', x0, y0, x1, y1, Object.assign({ sag }, o)); let was = -999; for (const [x, k] of obs) { O.push({ s: s.id, x, k, i: O.length, next: x - was < 200 }); was = x; } if (!o.bare) fill(s, o); return s; };
+  const swing = (x, y, o) => { const r = ring(x, y, o); for (let i = 0; i < 7; i++) { const a = -0.75 + i * 0.25; coin(x + Math.sin(a) * 236, y + Math.cos(a) * 236 + 18); } return r; };
+  const arc = (x0, y0, x1, y1, top, n) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; coin(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - top * 4 * u * (1 - u)); } };
+
+  // ---- Lookout Cliffs: learn to ride, hop, shoo and swing
+  deck(60, 770, 620, 'crag');
+  rope(720, 578, 2330, 1010, 70, [[1420, 'lamp'], [1880, 'gull']]);
+  deck(2260, 2570, 1072, 'hut');
+  rope(2540, 1026, 4170, 1250, 80, [[3080, 'sock'], [3520, 'gull'], [3880, 'lamp']]);
+  ring(2790, 760); rope(2960, 850, 3920, 960, 40, [[3420, 'lamp']]);
+  deck(4110, 4490, 1312, 'ledge');
+  swing(4750, 1050); swing(5170, 1040);
+  rope(5350, 1190, 6790, 1440, 80, [[5800, 'gull'], [5890, 'gull'], [6260, 'sock'], [6560, 'lamp']]);
+  deck(6730, 6990, 1502, 'hut');
+  rope(6960, 1460, 8560, 1560, 60, [[7500, 'gull'], [7900, 'sock'], [8260, 'lamp']]); rope(7230, 1590, 8500, 1650, 60, [[7760, 'lamp'], [8160, 'gull']]);
+  deck(8430, 9170, 1702, 'fort'); ev(8800, 'gate', { g: 'bridge', at: 9130, rx: 9560, ry: 1376 });
+  surf('deck', 9170, 1702, 9600, 1702, { art: 'draw', off: 1 }); deck(9600, 9930, 1702, 'gate');
+
+  // ---- the Fleet: over the masts of four ships that roll in the swell
+  rope(9900, 1660, 11080, 1716, 70, [[10330, 'gull'], [10700, 'lamp']], { b1: 1 });
+  deck(11020, 11210, 1790, 'nest', { b0: 1, b1: 1, ship: 1 });
+  surf('sail', 11235, 1935, 11640, 1935, { b0: 1, b1: 1, ship: 1 }); arc(11440, 1880, 11640, 1700, 60, 4);
+  swing(11800, 1450);
+  rope(12010, 1590, 13510, 1756, 80, [[12500, 'gull'], [12590, 'gull'], [12680, 'gull'], [12770, 'gull'], [13130, 'sock']], { b1: 2 }); ev(12200, 'squawk');
+  deck(13450, 13650, 1830, 'nest', { b0: 2, b1: 2, ship: 2 });
+  swing(13900, 1570, { sway: 46 }); swing(14330, 1540); swing(14750, 1560, { sway: 40 });
+  deck(14930, 15130, 1780, 'nest', { b0: 3, b1: 3, ship: 3 });
+  rope(15100, 1738, 16520, 1800, 70, [[15540, 'gull'], [15860, 'lamp'], [16200, 'gull']], { b0: 3, b1: 4 }); rope(15230, 1880, 16460, 1880, 40, [[15680, 'sock'], [16060, 'lamp']], { b0: 3, b1: 4 });
+  deck(16430, 17260, 1930, 'ship', { b0: 4, b1: 4, ship: 4 }); ev(16700, 'gate', { g: 'sling', at: 16880, rx: 17120, ry: 1560, b: 4 });
+  arc(16900, 1840, 18440, 1000, 640, 30);
+
+  // ---- Rattlebone Bridges: run
+  deck(18340, 18770, 1060, 'rock');
+  const br = (x0, y0, x1, y1, sag, v, holes) => { const s = surf('bridge', x0, y0, x1, y1, { sag, v, holes }); for (let x = x0 + 90; x < x1 - 60; x += 50) { const h = holes.find(q => x > q[0] - 50 && x < q[1] + 50); if (h) { if (x > h[0] - 50 && x < h[0] + 1) for (let i = 0; i < 4; i++) { const u = i / 3; coin(h[0] - 50 + u * (h[1] - h[0] + 100), at(s, h[0]) - 66 - Math.sin(u * 3.1416) * 44); } continue; } if (Math.floor((x - x0) / 50) % 9 < 5) coin(x, at(s, x) - 26); } return s; };
+  br(18770, 1060, 20090, 1060, 90, 262, [[19180, 19262], [19610, 19700]]); ev(18500, 'peck');
+  deck(20090, 20340, 1060, 'rock');
+  swing(20600, 790);
+  br(20760, 1020, 22020, 910, 100, 285, [[21120, 21210], [21540, 21640]]);
+  swing(22250, 640);
+  deck(22430, 22720, 900, 'rock');
+  rope(22690, 858, 23720, 1300, 50, []);
+
+  // ---- the Powder Caves: somebody lit the rope
+  deck(23640, 24010, 1362, 'cave'); ev(23800, 'fuse');
+  rope(23980, 1320, 25370, 1490, 90, [[24480, 'keg'], [24860, 'keg'], [25150, 'bat']], { fuse: 1 });
+  rope(25400, 1500, 26820, 1598, 60, [[25860, 'bat'], [26200, 'keg'], [26530, 'keg']], { fuse: 1 }); rope(25560, 1640, 26740, 1600, 120, [[25980, 'keg'], [26400, 'bat']], { fuse: 1 });
+  deck(26750, 27000, 1650, 'cave');
+  swing(27240, 1370); swing(27660, 1360);
+  rope(27830, 1490, 29460, 1540, 240, [[28330, 'bat'], [28850, 'keg']], { fuse: 1 }); ev(29380, 'kaboom');
+  arc(29470, 1500, 29950, 960, 60, 9);
+
+  // ---- hanging from the Queen (gzipRide): coins to swing into, needles to pull the feet up for, kites to hang low under
+  const ride = { O: [], H: [31600, 33800, 35950] }; const X0 = GZIP.r0, qy = gzipQueenY;
+  for (const [dx, k] of [[900, 'needle'], [1250, 'kite'], [2150, 'needle'], [2480, 'kite'], [2800, 'needle'], [4050, 'kite'], [4380, 'needle'], [4700, 'needle'], [5000, 'kite'], [6050, 'needle'], [6350, 'kite']]) ride.O.push({ x: X0 + dx, y: qy(X0 + dx) + (k === 'needle' ? 338 : 196), k, i: ride.O.length });
+  for (let i = 0; i < 96; i++) { const x = X0 + 330 + i * 67, o = ride.O.find(q => Math.abs(q.x - x) < 170), g = Math.floor(i / 6); if (i % 6 === 5) continue; coin(x, qy(x) + (o ? (o.k === 'needle' ? 236 : 372) : [250, 330, 280, 360][g % 4] + Math.sin(i * 0.9) * 18)); }
+
+  // ---- Timber!
+  deck(37280, 37870, 1160, 'topsail'); deck(37870, 38350, 1200, 'wreck', { crack: 1 }); surf('mast', 38400, 1190, 39190, 1250, { off: 1, m: 0 });
+  deck(39190, 39570, 1250, 'wreck', { crack: 1 }); surf('mast', 39620, 1270, 40430, 900, { off: 1, m: 1 }); deck(40430, 40770, 900, 'wreck', { crack: 1 });
+  deck(40850, 41040, 840, 'top', { m: 2 }); deck(41640, 42560, 1720, 'home');
+  for (const [m, x] of [[0, 37930], [1, 39240]]) ev(x, 'timber', { m }); O.push({ s: S.find(s => s.m === 0).id, x: 38800, k: 'yard', i: O.length }); O.push({ s: S.find(s => s.m === 1).id, x: 40010, k: 'yard', i: O.length });
+  for (const s of S) if (s.art === 'topsail' || s.art === 'wreck' || s.k === 'mast') fill(s);
+  arc(38360, 1190, 38420, 1190, 60, 2); arc(39570, 1240, 39640, 1240, 60, 2); arc(40740, 880, 40900, 830, 70, 4);
+
+  C.sort((a, b) => a.x - b.x); C.forEach((c, i) => { c.i = i; }); E.sort((a, b) => a.x - b.x); const B = []; for (const s of S) for (let b = Math.floor((s.x0 - 60) / 600); b <= (s.x1 + 60 + (s.m === 2 ? 1200 : 0)) / 600; b++) (B[b] = B[b] || []).push(s.id);
+  return (_gzipC = { S, R, O, C, E, B, ride });
 }
-function grappleCompile(def, startX) {
-  const fleet = def.fleet || [];
-  const ships = [];
-  let x = startX || 0;
-  fleet.forEach((spec, i) => {
-    if (i === 0) { ships.push(grappleShip(spec, x - (spec.dock ? 210 : (spec.flagship ? 0.46 * GRAPPLE.flagL : 0.52 * GRAPPLE.shipL)), i)); return; }
-    const prevMast = ships[i - 1].mast, mast = prevMast + (spec.gap || 440);
-    const off = spec.dock ? 210 : spec.flagship ? 0.46 * GRAPPLE.flagL : 0.52 * GRAPPLE.shipL;
-    ships.push(grappleShip(spec, mast - off, i));
+// how high Queen Squawk flies while they hang from her
+function gzipQueenY(x) { return 790 + Math.sin((x - GZIP.r0) / 520) * 80 + Math.sin((x - GZIP.r0) / 231 + 1) * 34; }
+const gzipBob = (b, t) => (b ? Math.sin(t * 0.85 + b * 1.9) * 13 : 0);
+// the top of surface s at x: where a deck carries feet, and a rope hands
+function gzipY(st, s, x) {
+  const f = st.sf[s.id], x0 = f ? f.x0 : s.x0, x1 = f ? f.x1 : s.x1, y0 = f ? f.y0 : s.y0, y1 = f ? f.y1 : s.y1, u = clamp((x - x0) / (x1 - x0), 0, 1);
+  return y0 + (y1 - y0) * u + s.sag * 4 * u * (1 - u) + (s.b0 || s.b1 ? gzipBob(s.b0, st.t) * (1 - u) + gzipBob(s.b1, st.t) * u : 0) + (s.give ? 0 : 0);
+}
+const gzipX = (st, s) => { const f = st.sf[s.id]; return f ? [f.x0, f.x1] : [s.x0, s.x1]; };
+const gzipOn = (st, s, x) => { const [a, b] = gzipX(st, s); if (x < a || x > b || st.off[s.id]) return false; if (s.k === 'bridge') { if (x < (st.crum[s.id] || -1)) return false; for (const h of s.holes) if (x > h[0] + 6 && x < h[1] - 6) return false; } return true; };
+const gzipRing = (st, r) => [r.x + (r.sway ? Math.sin(st.t * 1.5 + r.id) * r.sway : 0), r.y + gzipBob(r.b, st.t)];
+
+/* ---------- sounds, the song, the level's entry ---------- */
+Object.assign(Sfx.extra, {
+  gzipHop(p) { this.tone(280 * p, 0.15, 'sine', 0.06, 560 * p); }, gzipLand(p) { this.noise(0.1, { f: 500 * p, to: 160, vol: 0.1 }); }, gzipThrow(p) { this.noise(0.16, { f: 900 * p, to: 3200, vol: 0.07 }); this.tone(520 * p, 0.1, 'triangle', 0.04, 980 * p); },
+  gzipCatch(p) { this.tone(1240 * p, 0.12, 'triangle', 0.08, 1180); this.tone(1860 * p, 0.2, 'sine', 0.05, null, 0.03); this.noise(0.05, { f: 5200, to: 2600, vol: 0.09 }); }, gzipTwang(p) { this.tone(190 * p, 0.32, 'triangle', 0.09, 150 * p); this.tone(380 * p, 0.2, 'sawtooth', 0.018, 300 * p); this.noise(0.18, { f: 2600, to: 5200, vol: 0.04 }); },
+  gzipWhee(p = 1) { this.tone(420 * p, 0.5, 'triangle', 0.05, 980 * p); this.noise(0.5, { f: 600, to: 2400, vol: 0.05 }); }, gzipBoing(p) { this.tone(130 * p, 0.42, 'sine', 0.16, 520 * p); this.tone(260 * p, 0.3, 'triangle', 0.05, 900 * p, 0.03); },
+  gzipCoin(p) { this.tone(1046 * p, 0.05, 'triangle', 0.048); this.tone(1568 * p, 0.1, 'triangle', 0.042, null, 0.045); }, gzipOof(p) { this.tone(310 * p, 0.2, 'square', 0.05, 110 * p); this.tone(150 * p, 0.2, 'sine', 0.1, 70, 0.04); }, gzipFall(p) { this.tone(900 * p, 0.7, 'triangle', 0.06, 160 * p); },
+  gzipSquawk() { this.tone(980, 0.09, 'sawtooth', 0.05, 640); this.tone(1240, 0.13, 'sawtooth', 0.045, 520, 0.1); }, gzipScream() { this.tone(740, 0.16, 'sawtooth', 0.09, 1150); this.tone(1180, 0.5, 'sawtooth', 0.08, 430, 0.15); this.tone(590, 0.55, 'square', 0.035, 260, 0.15); this.noise(0.5, { f: 2600, to: 700, vol: 0.09 }); }, gzipLaugh() { for (let i = 0; i < 4; i++) this.tone(880 - i * 70, 0.1, 'sawtooth', 0.045, 640 - i * 50, i * 0.12); }, gzipPant() { for (let i = 0; i < 3; i++) this.noise(0.14, { f: 900, to: 500, vol: 0.07 }); this.tone(330, 0.5, 'triangle', 0.05, 220); },
+  gzipSock() { this.noise(0.2, { f: 700, to: 200, vol: 0.12 }); this.tone(160, 0.24, 'sine', 0.08, 110); }, gzipLamp() { [1320, 1980, 2640].forEach(f => this.tone(f, 0.4, 'sine', 0.035, f * 0.99)); }, gzipCreak(p = 1) { this.tone(140 * p, 0.35, 'sawtooth', 0.026, 90 * p); this.tone(212 * p, 0.24, 'sawtooth', 0.016, 150, 0.16); }, gzipSnap() { this.noise(0.09, { f: 5200, to: 1200, vol: 0.22 }); this.tone(820, 0.12, 'sawtooth', 0.05, 160); },
+  gzipPlank(p) { this.tone(230 * p, 0.09, 'square', 0.03, 120); this.noise(0.07, { f: 1500 * p, to: 500, vol: 0.06 }); }, gzipSlam() { this.tone(66, 0.55, 'sine', 0.28, 28); this.noise(0.4, { f: 900, to: 80, vol: 0.24 }); }, gzipBoom() { this.tone(56, 0.8, 'sine', 0.28, 26); this.noise(0.7, { f: 1500, to: 60, vol: 0.28 }); }, gzipSling() { this.tone(90, 0.5, 'sawtooth', 0.1, 420); this.noise(0.6, { f: 400, to: 3600, vol: 0.18 }); },
+  gzipFuse() { this.noise(0.8, { f: 5200, to: 7000, vol: 0.08 }); }, gzipSizz() { this.noise(0.16, { f: 6000, to: 7400, vol: 0.022 }); }, gzipSizzle() { this.noise(0.5, { f: 3000, to: 7000, vol: 0.12 }); this.tone(500, 0.3, 'square', 0.04, 1200); }, gzipHeave(p) { this.tone(200 * p, 0.22, 'square', 0.07, 330 * p); this.tone(400 * p, 0.2, 'triangle', 0.06, 620 * p); },
+  gzipFlag() { [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)); }, gzipChest() { this.tone(180, 0.3, 'sawtooth', 0.04, 260); [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.05, null, 0.16 + i * 0.07)); }, gzipFanfare() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.11)); }, gzipFirework() { this.tone(640, 0.3, 'sine', 0.03, 1900); this.noise(0.5, { f: 3400, to: 400, vol: 0.1 }); },
+});
+SONGS.skylines = { // a jig that keeps running
+  bpm: 164, vol: 0.27, root: 52, scale: 'mixo', swing: 0.24, form: ['A', 'B', 'A2', 'C', 'B', 'A2'],
+  inst: { lead: 'whistle', bass: 'upright', arp: 'pluck', comp: 'banjo', pad: 'strings' }, oct: { lead: 1 },
+  bass: '0 . 4 . 0 . 4 5', comp: 'x . x x . x x .', arp: '0 4 2 4 7 4 2 4 0 4 2 7 9 7 4 2',
+  drums: { k: 'x..x..x...x.x...', s: '....x..x....x..x', z: 'xxxxxxxxxxxxxxxx', D: 'x.....x...x...x.' },
+  sec: {
+    A: { ch: [0, 6, 0, 4], lead: ['0 2 4 7 4 2 4 .', '6 8 10 8 6 4 6 .', '7 9 11 9 7 4 2 4', '6 4 2 1 0 - . .'] },
+    A2: { ch: [0, 6, 0, [4, 0]], lead: ['7 . 9 11 9 7 4 7', '10 8 6 8 10 13 10 8', '11 9 7 9 11 14 11 9', '8 6 4 1 0 - - .'] },
+    B: { ch: [3, 0, 6, 4], lead: ['10 - 12 10 7 5 7 -', '11 - 9 7 4 2 4 -', '13 10 8 6 8 10 13 -', '11 9 8 6 4 6 8 .'], drums: { k: 'x...x...x...x...', s: '..x...x...x...x.', z: 'x.xxx.xxx.xxx.xx' } },
+    C: { ch: [5, 6, 0, 0], lead: ['12 - 9 7 5 7 9 .', '13 - 10 8 6 8 10 .', '14 11 9 7 9 11 14 11', '7 4 2 4 0 - - .'], drums: { k: 'x.......x.......', D: 'x..x..x.x..x.x.x', s: '............x.xx' } },
+  },
+};
+(() => { // the level's own entry (js/levels/level-list.js keeps only its name)
+  const LV = LEVELS.find(l => l.name === 'Grapple & Zip'); if (!LV) return; const cols = GZIP.W / 30, rows = GZIP.H / 30, row = '.'.repeat(cols);
+  Object.assign(LV, {
+    kind: 'team', mode: 'grapple', ownStep: true, big: true, noFalls: true, recordName: 'Grapple & Zip 2', music: 'skylines', theme: { scene: 'gzCliffs', stoneLook: 'none', life: '', motes: '' },
+    cam: { zoom: 1.1, min: 0.56, look: 0, pad: [100, 100], leash: false }, act: { label: 'hook' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> let go', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>↓</kbd> let go', pad: 'stick ◀ ▶ move, <span data-glyph="a"></span> jump, down lets go,' },
+    howTo: ['Hold the hook on a gold ring to swing, let it go to fly.', 'On a rope the hook shoos gulls away.'],
+    tip: 'Queen Squawk has your treasure! Ride the ropes, swing on your hooks, and catch that gull.',
+    switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === 20 ? '.'.repeat(8) + '1.2'.padEnd(cols - 8, '.') : row)),
   });
-  return ships;
-}
-const grappleDeckY = (sh, t) => sh.deck0 + (reduceMotion ? 0 : sh.bobA) * Math.sin(t * sh.bobW + sh.ph);
-const grappleNestY = (sh, t) => grappleDeckY(sh, t) - sh.nest;
-// the ring on its spar (a boom ring sways until the rope is tied to it)
-function grappleRing(st, sh, t) {
-  const hop = st.hop;
-  let sx = 0;
-  if (sh.boom) { const tie = hop && hop.to === sh.k ? hop.boomTie : 0; sx = sh.boom * Math.sin(t * 1.9 + sh.ph) * (1 - tie); }
-  return { x: sh.mast - 22 + sx, y: grappleDeckY(sh, t) - sh.ring };
-}
-const grappleAnchor = (sh, t) => ({ x: sh.spotX + 8, y: grappleNestY(sh, t) - 22 });
-const grappleHand = (sh, t) => ({ x: sh.spotX + 12, y: grappleNestY(sh, t) - 30 });
-const grappleWind = (hop, t) => (hop ? (hop.wind || 0) + (hop.gust || 0) * Math.sin(t * 0.8 + 1.3) : 0);
-const grappleGull = (g, t) => ({ x: g.x + g.rx * Math.sin(t * g.w + g.ph), y: g.y + g.ry * Math.sin(t * g.w * 2 + g.ph), vx: g.rx * g.w * Math.cos(t * g.w + g.ph) });
+})();
 
-/* ---------- the rope: a quadratic curve from the anchor to the ring, sagging in the middle ---------- */
-function grappleRopeMake(A, B, sagK) {
-  const L0 = Math.hypot(B.x - A.x, B.y - A.y), Cx = (A.x + B.x) / 2, Cy = (A.y + B.y) / 2 + sagK * L0;
-  const N = 48, pts = [], cl = [0];
-  for (let i = 0; i <= N; i++) { const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; pts.push({ x: a * A.x + b * Cx + c * B.x, y: a * A.y + b * Cy + c * B.y }); }
-  for (let i = 1; i <= N; i++) cl.push(cl[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-  const r = { A, B, C: { x: Cx, y: Cy }, pts, cl, N, len: cl[N] };
-  r.sEnd = grappleRopeSAtX(r, B.x - GRAPPLE.endBack);
-  return r;
+/* ---------- the heroes: running, riding a rope, flying, swinging ---------- */
+function gzipFresh(at) {
+  const C0 = gzipCourse(), st = { C: C0, t: at > 100 ? 9 : 0, sf: {}, off: {}, crum: {}, got: {}, coins: 0, pop: 0, bumps: 0, oops: 0, shoos: 0, swings: 0, ob: C0.O.map(() => 0), ei: 0, ci: 0, gates: {}, fires: null, bits: [], masts: [{ s: 'up', t: 0 }, { s: 'up', t: 0 }, { s: 'up', t: 0 }], ride: null, qn: { x: -260, y: 120, vx: 0, vy: 0, a: 0, s: 'come', t: 0, open: 0, chest: false }, chest: { x: 600, y: 620, s: at > 100 ? 'gone' : 'deck' }, zn: gzipZone(at), say: null, best: [0, 0] };
+  for (const s of C0.S) if (s.off) st.off[s.id] = true; let s0 = C0.S[0]; if (at > 100) { s0 = C0.S.filter(s => s.k === 'deck' && !s.off && s.x0 <= at && s.m === undefined).pop() || s0; while (st.ei < C0.E.length && C0.E[st.ei].x < s0.x0) { const e = C0.E[st.ei++]; if (e.k === 'gate') { st.gates[e.g] = Object.assign({ s: 'done', pr: 1, t: 9 }, e); if (e.g === 'bridge') delete st.off[C0.S.find(s => s.art === 'draw').id]; } if (e.k === 'timber') gzipMastDown(st, e.m); } Object.assign(st.qn, { s: 'away', chest: true, x: at + 900, y: 200 }); }
+  st.q = [0, 1].map(k => { const x = Math.max(s0.x0 + 40, at > 100 ? Math.min(at, s0.x1 - 90) : 250) + k * 46; return { k, s: 'run', on: s0.id, x, y: s0.y0, vx: 0, vy: 0, face: 1, t: 0, stun: 0, safe: 0, joy: 0, sq: 0, sw: 0, cd: 0, jb: 0, co: 0, sock: 0, soot: 0, no: -1, noT: 0, L: 240, th: 0, om: 0, a: 0 }; }); st.cp = { id: s0.id, x: st.q[0].x }; st.lead = st.q[1].x; return st;
 }
-// a point on the rope by length along it: x, y, the slope (sin: + is downhill toward the ring) and u (0..1)
-function grappleRopeAt(r, s) {
-  s = clamp(s, 0, r.len);
-  let lo = 0, hi = r.N;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cl[m] <= s) lo = m; else hi = m; }
-  const a = r.pts[lo], b = r.pts[hi], seg = r.cl[hi] - r.cl[lo] || 1, f = (s - r.cl[lo]) / seg;
-  return { x: grappleLerp(a.x, b.x, f), y: grappleLerp(a.y, b.y, f), sin: (b.y - a.y) / seg, cos: (b.x - a.x) / seg, u: (lo + f) / r.N };
+const gzipP = k => (k ? 0.86 : 1.12);
+function gzipTake(st, q, x, y) { st.coins++; st.pop = 1; st.run = st.t - (st.runT || -9) < 0.7 ? Math.min(14, (st.run || 0) + 1) : 0; st.runT = st.t; Sfx.play('gzipCoin', 1 + st.run * 0.05); FX.glint(x, y, '#fff2a8', 11); }
+function gzipBump(st, q, word, o = {}) { // something hard on the way: it costs speed and two coins, never the ride
+  if (q.safe > 0) return; q.stun = o.stun || 0.4; q.safe = 1.1; st.bumps++; q.vx *= 0.42; q.why = word; const n = Math.min(2, st.coins); st.coins -= n; for (let i = 0; i < n * 3; i++) FX.sparks(q.x, q.y - 20, 1, '#ffd447', -1.57, 1.2, 260); FX.hit(q.x + 14, q.y - 20, { k: 0.7, col: '#fff0b0' }); FX.word(word, q.x, q.y - 60, '#fff2c8', 23); Sfx.play('gzipOof', gzipP(q.k)); Cam.kick(-5, 0); rumble(q.k, 0.4, 0.4, 120);
 }
-function grappleRopeU(r, u) {
-  const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-  return { x: a * r.A.x + b * r.C.x + c * r.B.x, y: a * r.A.y + b * r.C.y + c * r.B.y };
+// what the hook would catch from here
+function gzipAim(st, q) {
+  for (const k in st.gates) { const g = st.gates[k]; if (g.s === 'up' && q.s === 'run' && Math.abs(q.x - g.at) < 230 && q.x < g.at + 90) return { gate: g }; }
+  let best = null, bd = 1e9; for (const r of st.C.R) { if (r.x < q.x - 60 || r.x > q.x + 400) continue; const [x, y] = gzipRing(st, r), dx = x - q.x, dy = y - (q.y - 34), d = Math.hypot(dx, dy); if (dy > -46 || d > GZIP.reach || dx < -20) continue; if (q.last === r.id && q.t < 1.2) continue; const v = Math.abs(dx - 170) + d * 0.2; if (v < bd) { bd = v; best = r; } } return best ? { ring: best } : null;
 }
-function grappleRopeSAtX(r, x) {
-  for (let i = 1; i <= r.N; i++) if (r.pts[i].x >= x) { const a = r.pts[i - 1], b = r.pts[i], f = (x - a.x) / ((b.x - a.x) || 1); return r.cl[i - 1] + (r.cl[i] - r.cl[i - 1]) * clamp(f, 0, 1); }
-  return r.len;
+function gzipLand(st, q, y0, y1) { // which surface did the feet (or, on a rope, the hands) cross on the way down?
+  const list = st.C.B[Math.floor(q.x / 600)] || []; let hit = null, hy = 1e9; for (const id of list) { const s = st.C.S[id]; if (!gzipOn(st, s, q.x)) continue; if (id === q.no && q.noT > 0) continue; const y = gzipY(st, s, q.x), up = s.k === 'rope' ? GZIP.hang : 0; if (s.k === 'rope' && (G.players[q.k].input.down || q.vy < -60)) continue; if (y0 - up <= y + (up ? 6 : 12) && y1 - up >= y - 1 && y + up < hy) { hit = s; hy = y + up; } } return hit ? [hit, hy] : null;
 }
-// the rope's height (world y) right below/above x
-function grappleRopeYAtX(r, x) { return grappleRopeAt(r, grappleRopeSAtX(r, x)).y; }
-
-/* ---------- a fleet (a room) ---------- */
-function grappleRoom(st, L, k) {
-  const def = L.def;
-  st.k = k; st.title = def.title || '';
-  st.ships = grappleCompile(def, 0);
-  st.t = st.t || 0;
-  st.hopN = st.ships.length - 1; st.hopI = -1; st.hop = null;
-  st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = st.hinted || {}; st.msg = null; st.sign = null;
-  st.roomT = 0; st.segStart = G.time; st.inT = [-99, -99]; st.prevAct = [false, false];
-  st.endT = 0; st.fin = null; st.polly = { x: -200, y: 120, tx: -200, ty: 120, t: 0, say: null, sayT: 0, face: 1 };
-  st.dolphin = null;
-  st.stats.roomTitles[k] = st.title;
-  st.cam = { x: 0 };
-  // the players: both on the start ship. Fleet 1: on the dock. Later fleets: where the last hop left them (the new
-  // thrower, last hop's zipper, at the capstan; the new zipper by the mast)
-  const s0 = st.ships[0];
-  st.pl = [0, 1].map(id => ({ id, mode: 'walk', ship: 0, x: 0, h: 0, vy: 0, vx: 0, face: 1, walkPh: 0, climbPh: 0, onNest: false,
-    zip: null, chair: false, fall: null, cheerT: 0, sq: 0, mood: 'happy', bonkT: 0, wx: 0, wy: 0 }));
-  if (s0.dock) { st.pl[0].x = s0.ladX - 50; st.pl[1].x = s0.ladX - 86; }
-  else { st.pl[0].x = s0.capX; st.pl[1].x = s0.mast - 46; st.pl[1].face = -1; }
-  grappleStartHop(st, 0);
-  grappleCamera(st, 0, true);
-  grappleActLabels(st);
-  grappleMirror(st);
-}
-function grappleStartHop(st, i) {
-  const from = st.ships[i], to = st.ships[i + 1], spec = to.spec, P = GRAPPLE;
-  const gIdx = st.k * 2 + i; // hops so far in the level: Pip throws the even ones (the arriver throws the next)
-  const T = gIdx % 2 === 0 ? 0 : 1;
-  st.hopI = i;
-  const midX = (from.mast + to.mast) / 2;
-  const hop = {
-    i, from: i, to: i + 1, T, Z: 1 - T, phase: 'aim', ang: 32, pow: 0, charging: false, chargeT: 0, aimHold: 0,
-    hook: null, reelT: 0, missT: 0, tries: 0, misses: 0, gold: 0, boomTie: 0, rope: null, sag: P.zipSag, sagTo: P.zipSag,
-    wind: spec.wind || 0, gust: spec.gust || 0, coins: [], obs: [], chairCoinsSpec: spec.chair || '', chairCoinsOn: false,
-    lines: (spec.lines || []).map(l => ({ x0: midX + l[0], y0: P.SEA - l[1], x1: midX + l[2], y1: P.SEA - l[3], wob: 0, socks: hash(l[0] + 7, l[2] + i) })),
-    gulls: (spec.gulls || []).map((g, j) => ({ x: midX + g[0], y: P.SEA - g[1], rx: g[2], ry: g[3], w: g[4] || 0.9, ph: j * 2.1 + i, hitT: 0 })),
-    splashes: 0, handleGold: false, haulT: 0, capGold: false, lastHeave: -9, heaveA: 0, capRot: 0, pullsLeft: 0,
-    chairS: 0, chairTS: 0, boarded: false, landed: false, doneT: 0, done: false, stuckT: 0, startT: G.time,
-  };
-  // zip coins and obstacles, by where they sit along the line (u) and how far below it (off)
-  const cs = String(spec.coins || '');
-  for (let j = 0; j < cs.length; j++) {
-    const ch = cs[j]; if (ch === '.') continue;
-    const u = cs.length > 1 ? grappleLerp(0.16, 0.8, j / (cs.length - 1)) : 0.5;
-    hop.coins.push({ u, off: ch === 'h' ? P.offHi - 1 : ch === 'l' ? P.offLo + 2 : P.offMid + 2, band: ch, got: false, fly: 0, by: -1, k: j, rider: false });
+function gzipHop(st, q, vy) { q.s = 'air'; q.vy = -vy; q.t = 0; q.jb = 0; q.co = 0; q.held = 1; Sfx.play('gzipHop', gzipP(q.k)); }
+function gzipHero(st, q, dt) {
+  const p = G.players[q.k], inp = p.input, act = p.pendingAct, hop = p.pendingJump, o = st.q[1 - q.k]; p.pendingAct = p.pendingJump = false; q.t += dt; for (const k of ['stun', 'safe', 'joy', 'sock', 'soot', 'noT', 'jb', 'co']) q[k] = Math.max(0, q[k] - dt); q.sq = Math.max(0, q.sq - dt * 4); q.cd -= dt; if (q.sw > 0) { q.sw += dt; if (q.sw > 0.36) q.sw = 0; }
+  const free = q.stun <= 0, dir = free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, lead = q.x - o.x, rb = clamp(1 - lead / 1300, 0.84, 1.24); if (hop && free) q.jb = 0.13; if (dir && q.s !== 'rope') q.face = dir; if (dir || act || hop) q.moved = true; q.dir = dir; q.aim = free && (q.s === 'run' || q.s === 'air' || q.s === 'rope') ? gzipAim(st, q) : null;
+  const throwHook = () => { if (q.aim) { if (q.aim.gate) { q.s = 'pull'; q.g = q.aim.gate; q.t = 0; Sfx.play('gzipThrow', gzipP(q.k)); return true; } q.s = 'hook'; q.r = q.aim.ring; q.t = 0; Sfx.play('gzipThrow', gzipP(q.k)); return true; } if (q.cd <= 0) { q.sw = 0.001; q.cd = 0.5; Sfx.play('gzipThrow', gzipP(q.k) * 1.2); gzipShoo(st, q); } return false; };
+  if (q.s === 'run') {
+    const s = st.C.S[q.on]; q.vx += clamp(dir * GZIP.run * (0.35 + rb * 0.65) - q.vx, -dt * 2300, dt * 2300); q.x += q.vx * dt; if (q.x < 74) { q.x = 74; q.vx = 0; }
+    if (!gzipOn(st, s, q.x)) { q.s = 'air'; q.vy = 0; q.t = 0; q.co = 0.1; q.held = 0; return; } const y = gzipY(st, s, q.x); q.y = y; if (s.k === 'deck' && s.m === undefined && s.x0 + 30 > (st.cp.x0 || 0) && q.x > s.x0 + 20) st.cp = { id: s.id, x0: s.x0, x: Math.min(q.x, s.x1 - 60) };
+    if (q.jb > 0) return gzipHop(st, q, GZIP.jump); if (act && free) throwHook(); gzipThings(st, q, s);
+  } else if (q.s === 'rope') {
+    const s = st.C.S[q.on], [a, b] = gzipX(st, s), sl = (gzipY(st, s, q.x + 12) - gzipY(st, s, q.x - 12)) / 24, want = clamp((400 + sl * 720 + dir * (dir > 0 ? 80 : 130)) * rb, 210, 800); q.vx += (want - q.vx) * Math.min(1, dt * (q.vx < want ? 2.1 : 1.5)); q.x += q.vx * dt; q.a = Math.atan(sl); q.face = 1;
+    if (q.x > b - 4 || !gzipOn(st, s, q.x)) { q.s = 'air'; q.vy = Math.min(120, sl * q.vx); q.t = 0; q.co = 0.12; q.no = s.id; q.noT = 0.3; q.held = 1; q.y += 1; return; } q.y = gzipY(st, s, q.x) + GZIP.hang;
+    { const ds = gzipLand(st, q, q.y - 4, q.y + 3); if (ds && ds[0].k !== 'rope') { q.s = 'run'; q.on = ds[0].id; q.y = ds[1]; q.t = 0; return; } }
+    if (Math.random() < dt * 26 && !G.manual) FX.sparks(q.x - 4, q.y - GZIP.hang, 1, '#ffe08a', 3.4, 0.4, 190);
+    if (q.jb > 0) { q.no = s.id; q.noT = 0.12; return gzipHop(st, q, GZIP.jump * 0.98 - sl * 160); } if (free && inp.down && !q.dn) { q.s = 'air'; q.vy = 60; q.t = 0; q.no = s.id; q.noT = 0.5; q.held = 0; q.dn = true; return; } q.dn = inp.down; if (act && free) throwHook(); gzipThings(st, q, s);
+  } else if (q.s === 'air' || q.s === 'hook') {
+    if (q.held === 1 && !(inp.up || inp.jump)) q.held = 0; const y0 = q.y; q.vy += GZIP.G * dt * (q.vy < 0 && !q.held && q.t > 0.05 ? 1.6 : 1); q.vy = Math.min(q.vy, 900); if (dir) q.vx += clamp(dir * Math.max(GZIP.run, Math.abs(q.vx)) - q.vx, -dt * 1150, dt * 1150); q.x += q.vx * dt; q.y += q.vy * dt;
+    if (q.s === 'hook') { if (q.t > 0.09) { const [rx, ry] = gzipRing(st, q.r); q.s = 'swing'; q.t = 0; q.L = Math.hypot(rx - q.x, ry - (q.y - 34)); q.vx = Math.max(q.vx, 120); Sfx.play('gzipCatch', gzipP(q.k)); FX.ring(rx, ry, 26, '#fff2a8', 4, 0.25); q.last = q.r.id; } return; }
+    if (q.co > 0 && q.jb > 0) return gzipHop(st, q, GZIP.jump);
+    const L = q.vy > 0 || y0 <= q.y ? gzipLand(st, q, y0, q.y) : null; if (L) { const s = L[0], v = q.vy; q.y = L[1]; q.on = s.id; q.t = 0; q.sq = Math.min(1, v / 700);
+      if (s.k === 'sail') { q.s = 'air'; q.vy = -930; q.vx = Math.max(q.vx, 230); q.held = 2; q.joy = 0.8; s.hit = st.t; Sfx.play('gzipBoing', gzipP(q.k)); FX.dust(q.x, q.y, 0, 8, '#fff6e0'); return; }
+      q.vy = 0; if (s.k === 'rope') { q.s = 'rope'; q.vx = Math.max(q.vx, 240); q.dn = inp.down; s.twang = st.t; s.tx = q.x; Sfx.play('gzipTwang', gzipP(q.k)); } else { q.s = 'run'; if (v > 420) { FX.dust(q.x, q.y, 0, 7); Sfx.play('gzipLand', gzipP(q.k)); } } return; }
+    if (act && free) throwHook(); gzipThings(st, q, null); if (q.y > st.cam.y1 + 90 || q.y > GZIP.SEA + 30) gzipLose(st, q);
+  } else if (q.s === 'swing') {
+    const [rx, ry] = gzipRing(st, q.r); let hx = q.x, hy = q.y - 34; q.vy += GZIP.G * dt; if (dir) q.vx += dir * 420 * dt; hx += q.vx * dt; hy += q.vy * dt; const w = clamp(q.L, 180, 250); q.L += clamp(w - q.L, -dt * 420, dt * 420); let dx = hx - rx, dy = hy - ry, d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const vr = q.vx * dx + q.vy * dy; q.vx -= vr * dx; q.vy -= vr * dy; hx = rx + dx * q.L; hy = ry + dy * q.L; const v = Math.hypot(q.vx, q.vy), th = Math.atan2(dx, dy); q.th = th; if (v < 640 && q.vx > 0 && th < 0.5) { const f = 1 + dt * 1.5; q.vx *= f; q.vy *= f; } q.x = hx; q.y = hy + 34; q.a = -th;
+    const out = q.t > 0.14 && (!inp.act || hop) || th > 1.25 && q.vx > 0; gzipThings(st, q, null); if (out) { q.s = 'air'; q.t = 0; q.held = 2; q.no = -1; st.swings++; if (th > 0.12 && q.vx > 0) { q.vx = Math.max(q.vx, 390) * clamp(rb, 0.95, 1.12); q.vy = Math.min(q.vy, -400); q.joy = 0.7; Sfx.play('gzipWhee', gzipP(q.k)); } }
+  } else if (q.s === 'pull') gzipPull(st, q, dt, inp);
+  else if (q.s === 'fly') { const f = q.f, u = Math.min(1, q.t / f.T); q.x = f.x0 + (f.x1 - f.x0) * u; q.y = f.y0 + (f.y1 - f.y0) * u - f.top * 4 * u * (1 - u); q.a = f.spin * 6.2832 * gzipE(u * 1.3); q.joy = 0.4; if (u >= 1) { q.s = 'air'; q.t = 0; q.a = 0; q.vx = (f.x1 - f.x0) / f.T * 0.5; q.vy = 220; q.held = 0; q.safe = 0.8; if (f.end) f.end(q); } }
+  else if (q.s === 'gone') { if (q.t > 0.5) { if (o.s === 'gone') gzipBack(st); else { q.s = 'tail'; q.t = 0; q.x = clamp(o.x - 160, st.cam.x0 + 20, st.cam.x1); q.y = st.cam.y1 + 40; Sfx.play('gzipThrow', gzipP(q.k)); } } }
+  else if (q.s === 'tail') { // pulled along on the other's rope, until there is something to stand on or hang from
+    const hang = o.s === 'run', tx = o.x - (hang ? 52 : 40), ty = o.y + (hang ? -24 : 76), f = 1 - Math.exp(-dt * 7); q.vx = (tx - q.x) * f / dt; q.x += (tx - q.x) * f; q.y += (ty - q.y) * f; if (o.s === 'gone') { q.s = 'air'; q.vy = -300; q.vx = 200; } else if (q.t > 0.75 && (o.s === 'run' || o.s === 'rope')) { const s = st.C.S[o.on]; if (gzipOn(st, s, q.x)) { q.s = o.s; q.on = o.on; q.vx = o.vx * 0.94; q.vy = 0; q.t = 0; q.safe = 0.7; q.sq = 0.5; q.y = gzipY(st, s, q.x) + (o.s === 'rope' ? GZIP.hang : 0); q.dn = true; Sfx.play('gzipTwang', gzipP(q.k)); } }
   }
-  for (const o of spec.obs || []) {
-    const [kind, uu] = String(o).split(':');
-    hop.obs.push({ kind: kind === 'lant' ? 'lant' : 'flag', u: +uu || 0.5, hitT: 0, k: hop.obs.length });
-  }
-  st.hop = hop;
-  // the first hop of each fleet shows its sign
-  if (spec.sign) st.sign = { text: spec.sign, t: 0, life: 5.5 };
-  grappleActLabels(st);
+}
+function gzipLose(st, q) { q.s = 'gone'; q.t = 0; st.oops++; const n = Math.min(3, st.coins); st.coins -= n; Sfx.play('gzipFall', gzipP(q.k)); if (q.y > GZIP.SEA - 40) FX.splash(q.x, GZIP.SEA, 2, '#e8fbff'); FX.word('Whoops!', clamp(q.x, st.cam.x0 + 60, st.cam.x1 - 60), st.cam.y1 - 40, '#fff2c8', 26); }
+function gzipBack(st) { // both down: back to the last deck they stood on
+  const s = st.C.S[st.cp.id]; st.q.forEach((q, i) => { Object.assign(q, { s: 'air', x: clamp(st.cp.x - 20 + i * 40, s.x0 + 20, s.x1 - 20), y: gzipY(st, s, st.cp.x) - 150, vx: 0, vy: 0, t: 0, stun: 0, safe: 1.4, a: 0, last: -1 }); }); for (const o of st.C.O) if (o.x > st.cp.x) st.ob[o.i] = 0; for (const b of st.C.S) if (b.k === 'bridge' && b.x1 > st.cp.x) { delete st.crum[b.id]; delete st.crumOn; } if (st.fires) st.fires.x = Math.min(st.fires.x, st.cp.x - 260); FX.dust(st.cp.x, gzipY(st, s, st.cp.x), 0, 10); Sfx.play('gzipTwang');
+}
+/* ---------- what sits on the way ---------- */
+const GZIP_WORD = { gull: 'Squawk!', bat: 'Eek!', sock: 'Pooh!', lamp: 'Clonk!', yard: 'Bonk!' };
+function gzipThings(st, q, s) {
+  if (q.safe > 0) return; for (const o of st.C.O) { if (o.x < q.x - 40 || st.ob[o.i]) continue; if (o.x > q.x + 60) { if (o.x > q.x + 400) break; continue; } const S = st.C.S[o.s]; if (st.off[S.id]) continue; const y = gzipY(st, S, o.x), hang = S.k === 'rope'; if (Math.abs(o.x - q.x) > 25) continue; if (hang ? q.y - 26 > y + 74 || q.y - 6 < y - 24 : q.y < y - 34 || q.y > y + 30) continue;
+    if (o.k !== 'yard') st.ob[o.i] = st.t; if (o.k === 'keg') { gzipKeg(st, o, q); continue; } gzipBump(st, q, GZIP_WORD[o.k]); if (o.k === 'yard') { q.vy = -330; q.s = 'air'; q.vx = -80; q.t = 0; } if (o.k === 'sock') { q.sock = 1.6; Sfx.play('gzipSock'); } else Sfx.play(o.k === 'lamp' ? 'gzipLamp' : 'gzipSquawk'); return; }
+}
+function gzipKeg(st, o, q) { const y = gzipY(st, st.C.S[o.s], o.x) + 30; st.ob[o.i] = st.t; FX.boom(o.x, y, 1.3); Sfx.play('gzipBoom'); for (const p of st.q) if (Math.hypot(p.x - o.x, p.y - y) < 95 && p.safe <= 0 && ['rope', 'air', 'run', 'swing'].includes(p.s)) { gzipBump(st, p, 'Kaboom!', { stun: 0.5 }); p.soot = 3; p.s = 'air'; p.vy = -620; p.vx = Math.max(p.vx, 330); p.t = 0; p.held = 2; p.no = o.s; p.noT = 0.3; } void q; }
+function gzipShoo(st, q) { // the hook flies out along the rope: what sits there takes off and leaves its coins
+  let n = 0; for (const o of st.C.O) { if (o.x < q.x + 10 || st.ob[o.i] || o.k === 'yard') continue; if (o.x > q.x + 290) break; const y = gzipY(st, st.C.S[o.s], o.x); if (Math.abs(y + 20 - q.y) > 90) continue; st.ob[o.i] = st.t; st.shoos++; n++; st.coins += 1; st.pop = 1; if (o.k === 'keg') { if (o.x - q.x > 100) { FX.boom(o.x, y + 30, 1.2); Sfx.play('gzipBoom'); } else gzipKeg(st, o, q); } else { FX.dust(o.x, y, 0, 5, '#ffffff'); FX.glint(o.x, y, '#fff2a8', 12); Sfx.play(o.k === 'lamp' ? 'gzipLamp' : o.k === 'sock' ? 'gzipSock' : 'gzipSquawk'); } } if (n) { FX.word(n > 2 ? 'Shoo! x' + n : 'Shoo!', q.x + 90, q.y - 70, '#fff2c8', 24); q.joy = 0.6; }
 }
 
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function grappleStep(st, dt) {
-  if (!st.hop) return;
-  const ps = G.players;
-  for (const k of [0, 1]) {
-    const i = ps[k].input;
-    if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[k].pendingJump || ps[k].pendingAct) st.inT[k] = G.time;
-  }
-  st.t += dt; st.roomT += dt;
-  const frozen = G.introT > 0;
-  // fresh presses this tick (cleared on the engine players so they can't fire later)
-  const pend = [0, 1].map(k => ({ act: !frozen && ps[k].pendingAct, jump: !frozen && ps[k].pendingJump, rel: !frozen && st.prevAct[k] && !ps[k].input.act }));
-  for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-  for (const k of [0, 1]) st.prevAct[k] = !frozen && ps[k].input.act;
-  const hop = st.hop;
-  if (st.fin) grappleFinStep(st, dt);
-  else if (!frozen) {
-    grappleHopStep(st, hop, pend, dt);
-    for (const pl of st.pl) grapplePlayer(st, pl, ps[pl.id], pend[pl.id], dt);
-    // a hint about the old job goes away once the job changes
-    st.jobs = st.jobs || [null, null];
-    for (const k of [0, 1]) {
-      const j = grappleNeeds(st, k).job;
-      if (st.jobs[k] && j !== st.jobs[k] && st.hints[k] && st.hints[k].t > 0.3) st.hints[k] = null;
-      st.jobs[k] = j;
-    }
-  }
-  if (hop.boomTie < 1 && hop.rope) hop.boomTie = Math.min(1, hop.boomTie + dt * 1.2);
-  if (hop.rope || hop.phase === 'caught') grappleRopeUpdate(st, hop, dt);
-  grapplePolly(st, dt);
-  grappleCamera(st, dt, false);
-  grappleFx(st, dt);
-  grappleActLabels(st);
-  grappleMirror(st);
+/* ---------- things that only give when both pull ---------- */
+function gzipPull(st, q, dt, inp) {
+  const g = q.g; q.vx = 0; if (!inp.act || g.s !== 'up') { if (q.t > 0.1) { q.s = 'run'; q.t = 0; } return; } const x = g.at - 40 - q.k * 58 - g.pr * 46; q.x += clamp(x - q.x, -dt * 240, dt * 240); q.y = gzipY(st, st.C.S[q.on], q.x); q.face = 1; g.n = (g.n || 0) | (1 << q.k);
 }
-function grappleRopeUpdate(st, hop, dt) {
-  const from = st.ships[hop.from], to = st.ships[hop.to];
-  hop.sag = approach(hop.sag, hop.sagTo, dt * 0.12);
-  hop.rope = grappleRopeMake(grappleAnchor(from, st.t), grappleRing(st, to, st.t), hop.sag);
+function gzipGates(st, dt) {
+  for (const k in st.gates) { const g = st.gates[k]; g.t += dt; if (g.s === 'up') { const n = g.n || 0; g.n = 0; g.both = n === 3; g.one = n === 1 || n === 2; g.pr = clamp(g.pr + dt * (n === 3 ? 0.72 : n && g.pr < 0.3 ? 0.4 : n ? 0 : -1.6), 0, 1); if (n && Math.floor(g.t * 5) !== Math.floor((g.t - dt) * 5)) Sfx.play('gzipCreak', 0.7 + g.pr * 0.8);
+      if (g.pr >= 1) { g.s = 'go'; g.t = 0; for (const q of st.q) { q.joy = 1.4; if (q.s === 'pull') { q.s = 'run'; q.t = 0; } } if (k === 'sling') gzipSling(st); else { Sfx.play('gzipSnap'); } } }
+    else if (g.s === 'go') { if (k === 'bridge') { if (g.t > 0.75) { g.s = 'done'; delete st.off[st.C.S.find(s => s.art === 'draw').id]; FX.dust(9200, 1702, 0, 18); FX.shards(9200, 1690, 16, ['#c98a55', '#8a5230', '#f0c890'], 380); fxShake(0.4); Cam.kick(0, 12); Sfx.play('gzipSlam'); hitStop(0.06); FX.word('Down she comes!', 9380, 1610, '#fff2c8', 26); } } else if (g.t > 2) g.s = 'done'; } }
 }
+function gzipSling(st) { // the bent mast lets go, and both of them with it
+  Sfx.play('gzipSling'); Sfx.play('gzipWhee'); fxShake(0.4); Cam.punch(0.1); G.slow = Math.max(G.slow || 0, 0); st.q.forEach((q, i) => { q.s = 'fly'; q.t = -i * 0.12; q.f = { x0: q.x, y0: q.y, x1: 18470 + i * 70, y1: 1000, top: 640 - i * 40, T: 2.75, spin: 2 }; q.joy = 3; FX.dust(q.x, q.y, 0, 12); });
+}
+/* ---------- the masts that come down ---------- */
+const GZIP_MAST = [{ x: 39190, y: 1250, L: 792, a0: 1.72, dir: -1, end: null }, { x: 40430, y: 900, L: 890, a0: 1.72, dir: -1 }, { x: 40945, y: 1760, L: 925, a0: 1.5708, dir: 1 }];
+function gzipMastSurf(st, m) { return st.C.S.find(s => s.m === m); }
+function gzipMastDown(st, m) { const s = gzipMastSurf(st, m); st.masts[m].s = 'down'; st.masts[m].t = 9; delete st.off[s.id]; }
+function gzipMastA(st, m) { const M = GZIP_MAST[m], q = st.masts[m], s = gzipMastSurf(st, m); if (m === 2) { const a1 = 0.1, u = q.s === 'up' ? 0 : q.s === 'down' ? 1 : clamp(q.t / 2.5, 0, 1); return M.a0 + (a1 - M.a0) * Math.pow(u, 2.3); } const a1 = Math.PI - Math.atan2(M.y - s.y0, M.x - s.x0), u = q.s === 'up' ? 0 : q.s === 'down' ? 1 : clamp(q.t / 1.25, 0, 1); return M.a0 + (a1 - M.a0) * Math.pow(u, 2.2) + (q.s === 'up' ? Math.sin(st.t * 1.3 + m) * 0.012 : 0); }
+function gzipMasts(st, dt) {
+  st.masts.forEach((q, m) => { q.t += dt; const M = GZIP_MAST[m], s = gzipMastSurf(st, m); if (m < 2) { if (q.s === 'fall' && q.t > 1.25) { q.s = 'down'; q.t = 0; delete st.off[s.id]; FX.dust(s.x0, s.y0, 0, 18); FX.shards(s.x0 + 20, s.y0, 20, ['#c98a55', '#7a4a2c', '#f0c890'], 430); fxShake(0.5); Cam.kick(0, 14); Sfx.play('gzipSlam'); hitStop(0.06); for (const h of st.q) if (h.s === 'run' && Math.abs(h.x - s.x0) < 260) { h.s = 'air'; h.vy = -300; h.t = 0; h.held = 1; } } return; }
+    // the last one: they stand in its top while it goes over
+    if (q.s === 'up') { const in2 = st.q.filter(h => h.s === 'run' && h.on === s.id).length; if (in2 === 2) { q.hold = (q.hold || 0) + dt; if (q.hold > 0.35) { q.s = 'fall'; q.t = -0.5; for (const h of st.q) { h.s = 'cling'; h.t = 0; h.off = h.x - 40945; } Sfx.play('gzipSnap'); Sfx.play('gzipCreak', 0.5); fxShake(0.3); FX.word('Timber!', 40945, 740, '#fff2c8', 40); FX.shards(40945, 1740, 20, ['#c98a55', '#7a4a2c'], 380); } } else q.hold = 0; }
+    else if (q.s === 'fall') { const a = gzipMastA(st, 2), x = M.x + Math.cos(a) * M.L, y = M.y - Math.sin(a) * M.L; st.sf[s.id] = { x0: x - 95, x1: x + 95, y0: y, y1: y }; for (const h of st.q) if (h.s === 'cling') { h.x = x + Math.cos(a - 1.5708) * h.off; h.y = y - Math.sin(a - 1.5708) * h.off; h.a = 1.5708 - a; h.joy = 0; if (q.t > 0.6) h.joy = 0.5; }
+      if (q.t >= 2.5) { q.s = 'down'; q.t = 0; fxShake(0.7); Cam.punch(0.12); Cam.kick(0, 18); hitStop(0.1); Sfx.play('gzipSlam'); Sfx.play('gzipBoom'); FX.dust(x, 1716, 0, 34, '#ffe6c8'); FX.shards(x - 60, 1700, 40, ['#c98a55', '#7a4a2c', '#f0c890', '#ffd447'], 620); st.off[s.id] = true; st.q.forEach((h, i) => { h.s = 'fly'; h.t = 0; h.a = 0; h.f = { x0: h.x, y0: h.y, x1: 42060 + i * 96, y1: 1640, top: 190, T: 0.95, spin: 1, end: g => { g.s = 'out'; g.t = 0; g.y = 1662; } }; }); gzipFinish(st); } } });
+}
+function gzipFinish(st) { st.done = 0.001; st.chest.s = 'home'; st.chest.t = 0; st.chest.x0 = st.chest.x; st.chest.y0 = st.chest.y; Sfx.play('gzipFanfare'); }
 
-/* ---------- the hop: throw, zip, haul ---------- */
-function grappleHopStep(st, hop, pend, dt) {
-  const P = GRAPPLE, from = st.ships[hop.from], to = st.ships[hop.to];
-  const Tp = st.pl[hop.T], Zp = st.pl[hop.Z], Tin = G.players[hop.T].input, Zin = G.players[hop.Z].input;
-  hop.stuckT += dt;
-  if (hop.done) {
-    hop.doneT += dt;
-    if (hop.doneT >= P.arriveT) grappleNextHop(st, dt);
-    return;
-  }
-  if (hop.phase === 'aim') {
-    const onSpot = grappleOnSpot(from, Tp);
-    if (onSpot) {
-      // ▲ ▼ aim (a held key speeds up), the action charges, letting go throws
-      const ud = (grappleUpH(G.players[hop.T]) ? 1 : 0) - (Tin.down ? 1 : 0);
-      if (ud) { hop.aimHold += dt; hop.ang = clamp(hop.ang + ud * (hop.aimHold > 0.45 ? P.aimRate2 : P.aimRate) * dt, P.aimMin, P.aimMax); }
-      else hop.aimHold = 0;
-      if (Tin.act && !hop.charging && (pend[hop.T].act || hop.armed)) { hop.charging = true; hop.chargeT = 0; hop.armed = false; hop.period = grapplePeriod(hop); Sfx.play('grappleCharge', hop.T); }
-      if (hop.gold >= 2) grappleSweetSpots(st, hop, from, dt);
-      if (hop.charging) {
-        hop.chargeT += dt;
-        hop.pow = grapplePowAt(hop, hop.chargeT);
-        if (!Tin.act) {
-          hop.charging = false;
-          if (hop.pow < P.powMin) { grappleHint(st, hop.T, 'Hold ' + grappleKey(hop.T, 'act') + ' longer, then let go!'); hop.pow = 0; }
-          else grappleThrow(st, hop, from);
-        }
-      }
-    } else {
-      hop.charging = false; hop.pow = 0; hop.armed = false;
-      // (holding the action as you step onto the X starts the charge)
-      if (Tin.act) hop.armed = true;
-      if (pend[hop.T].act && Tp.onNest) grappleHint(st, hop.T, 'Stand on the gold X to throw!', 2);
-    }
-  } else if (hop.phase === 'fly') {
-    grappleHookTick(st, hop, dt);
-  } else if (hop.phase === 'reel') {
-    hop.reelT += dt;
-    if (hop.reelT >= P.reelT) { hop.phase = 'aim'; hop.hook = null; hop.pow = 0; hop.armed = false; }
-  } else if (hop.phase === 'caught') {
-    // the zipper grabs the handle at the X
-    if (pend[hop.Z].act && Zp.mode === 'walk' && Zp.ship === hop.from && Zp.onNest) { grappleStartZip(st, hop, Zp); pend[hop.Z].act = false; }
-    else if (pend[hop.Z].act && Zp.mode === 'walk' && Zp.ship === hop.from && !Zp.onNest) grappleHint(st, hop.Z, 'Climb up to the crow\'s nest first! ' + grappleKey(hop.Z, 'up'), 2.2);
-    if (pend[hop.T].act && Tp.onNest) grappleHint(st, hop.T, NAMES[hop.Z] + ' zips first! Then you ride.', 2.2);
-  } else if (hop.phase === 'zip') {
-    // (the zipper's own tick moves them; see grappleZipTick)
-  } else if (hop.phase === 'haul') {
-    hop.haulT += hop.boarded ? dt : 0;
-    if (hop.haulT > P.haulHelpT && !hop.capGold) {
-      hop.capGold = true; st.stats.helps++;
-      grappleMsg(st, 'Gold capstan! Every heave pulls ' + NAMES[hop.T] + ' further', C.gold, 3.6); Sfx.play('grappleHelp');
-    }
-    // the rider boards at the X
-    if (!hop.boarded && pend[hop.T].act && Tp.mode === 'walk' && Tp.ship === hop.from && Tp.onNest) {
-      hop.boarded = true; Tp.mode = 'chair'; Tp.hh = 0; Tp.hopV = 0; Tp.zip = { s: 0, off: P.rideMid, pose: 0 }; hop.chairS = 0; hop.chairTS = 0;
-      hop.sagTo = P.chairSag;
-      grapplePop(st, Tp.x, grappleNestY(from, st.t) - 60, 'Hop in!', '#ffffff', 18);
-      Sfx.play('grappleBoard', hop.T);
-      grappleShowChairCoins(st, hop);
-      pend[hop.T].act = false;
-    }
-    // the capstan: a press of the action at it is a heave
-    if (pend[hop.Z].act && Zp.mode === 'walk' && Zp.ship === hop.to && !Zp.onNest && Math.abs(Zp.x - to.capX) < 30) grappleHeave(st, hop);
-    else if (pend[hop.Z].act && Zp.mode === 'walk' && Zp.ship === hop.to) grappleHint(st, hop.Z, 'Go to the capstan ' + (Zp.x > to.capX ? grappleKey(hop.Z, 'left') : grappleKey(hop.Z, 'right')), 2);
-    // the rider helps pull while the capstan turns
-    if (hop.boarded && Tp.mode === 'chair') {
-      const Tpl = G.players[hop.T];
-      if (Tpl.input.right && !hop.riderPrevR && hop.pullsLeft > 0 && st.t - hop.lastHeave < 0.8) {
-        hop.pullsLeft--; hop.chairTS += P.pullAdd; st.stats.pulls[hop.T]++; Sfx.play('grapplePull', hop.T);
-      }
-      hop.riderPrevR = Tpl.input.right;
-      grappleChairTick(st, hop, Tp, dt);
-    }
-  }
+/* ---------- the way things happen ---------- */
+function gzipEvent(st, e) {
+  if (e.k === 'gate') st.gates[e.g] = Object.assign({ s: 'up', pr: 0, t: 0 }, e); else if (e.k === 'squawk') { Sfx.play('gzipScream'); st.qn.s = 'pass'; st.qn.t = 0; st.qn.open = 1; }
+  else if (e.k === 'peck') { st.qn.s = 'peck'; st.qn.t = 0; } else if (e.k === 'fuse') { st.fires = { x: 23600, v: 0, t: 0 }; Sfx.play('gzipFuse'); st.say = { who: 'crab', t: 0 }; } else if (e.k === 'kaboom') gzipKaboom(st); else if (e.k === 'timber') { const q = st.masts[e.m]; if (q.s === 'up') { q.s = 'fall'; q.t = 0; Sfx.play('gzipCreak', 0.5); Sfx.play('gzipSnap'); FX.word('Look out!', GZIP_MAST[e.m].x - 520, GZIP_MAST[e.m].y - 260, '#fff2c8', 28); } }
 }
-// the power meter: up and down, slower with gold help (the period is fixed when the charge starts)
-const grapplePeriod = hop => GRAPPLE.powPeriod * (hop.gold >= 2 ? GRAPPLE.superSlow : hop.gold >= 1 ? GRAPPLE.goldSlow : 1);
-function grapplePowAt(hop, ct) { const ph = (ct / (hop.period || grapplePeriod(hop))) % 1; return ph < 0.5 ? ph * 2 : 2 - ph * 2; }
-// a throw worked out ahead with the level's own hook rules: what it hits and where ({ hit, x, y, pts })
-function grappleSimThrow(st, hop, from, ang, pow, t0, maxT, keep) {
-  const P = GRAPPLE, h = grappleHand(from, t0), a = ang * Math.PI / 180, v = P.vMin + pow * (P.vMax - P.vMin);
-  const hk = { x: h.x, y: h.y, vx: v * Math.cos(a), vy: -v * Math.sin(a), t: 0, near: 1e9 }, dt = 1 / 60, pts = keep ? [] : null;
-  for (let j = 1; hk.t < maxT; j++) {
-    hk.t += dt;
-    let hit = null;
-    for (let i = 0; i < 2 && !hit; i++) hit = grappleHookMove(st, hop, hk, t0 + (j - 1) * dt + dt * (i + 1) / 2, dt / 2);
-    if (pts) pts.push({ x: hk.x, y: hk.y });
-    if (hit) return { hit, x: hk.x, y: hk.y, pts };
-  }
-  return { hit: null, x: hk.x, y: hk.y, pts };
+function gzipKaboom(st) { // the caves blow up and shoot them out into the evening
+  FX.boom(29380, 1520, 3.4); FX.boom(29250, 1600, 2.4); fxShake(0.7); Cam.punch(0.14); Sfx.play('gzipBoom'); Sfx.play('gzipBoom'); Sfx.play('gzipWhee'); st.fires = null; st.q.forEach((q, i) => { q.f = { x0: q.x, y0: q.y, x1: GZIP.r0 - 10 + i * 46, y1: 1010, top: 330, T: 1.75, spin: 2 }; q.s = 'fly'; q.t = -i * 0.08; q.joy = 2; q.soot = 3; q.f.end = () => {}; }); st.ride = { t: -1.75, x: GZIP.r0 - 700, y: 300, s: 'in', heave: null, hi: 0, tug: 0, got: 0, H: st.C.ride.H.slice() }; st.qn.s = 'ride'; st.qn.chest = true; st.qn.t = 0;
 }
-// super gold: which powers on the meter catch the ring at this angle right now (gold marks on the meter)
-function grappleSweetSpots(st, hop, from, dt) {
-  hop.sweetT = (hop.sweetT || 0) - dt;
-  if (hop.sweetT > 0) return;
-  hop.sweetT = 0.15;
-  const bands = [];
-  let on = null;
-  for (let pw = 0.08; pw <= 1.0001; pw += 0.02) {
-    const ok = grappleSimThrow(st, hop, from, hop.ang, pw, st.t + 0.05, GRAPPLE.flyMax).hit === 'ring';
-    if (ok && !on) { on = [pw - 0.01, pw + 0.01]; bands.push(on); } else if (ok) on[1] = pw + 0.01; else on = null;
-  }
-  hop.sweet = bands;
+function gzipTick(st, dt) {
+  st.t += dt; st.pop = Math.max(0, st.pop - dt * 4); if (st.done) st.done += dt; const [a, b] = st.q, lead = st.lead = Math.max(st.lead, a.x, b.x), zn = gzipZone(lead); if (zn !== st.zn) { st.zn = zn; if (zn.name) HUD.chapter(zn.name); }
+  while (st.ei < st.C.E.length && st.C.E[st.ei].x < lead) gzipEvent(st, st.C.E[st.ei++]); if (st.say) { st.say.t += dt; if (st.say.t > 3) st.say = null; }
+  // the bridges fall apart, plank by plank, a little slower than they run
+  for (const s of st.C.S) if (s.k === 'bridge' && !st.off[s.id]) { const mn = Math.min(a.x, b.x), c = st.crum[s.id]; if (c === undefined) { if (Math.max(a.x, b.x) > s.x0 + 160) { st.crum[s.id] = s.x0; Sfx.play('gzipSnap'); fxShake(0.15); } } else if (c < s.x1) { const v = s.v * clamp((mn - c) / 330, 0.55, 1.35), n0 = Math.floor(c / 26); st.crum[s.id] = c + v * dt; if (Math.floor(st.crum[s.id] / 26) !== n0) { const x = n0 * 26 + 13; st.bits.push({ k: 'plank', x, y: gzipY(st, s, x), vx: _fxR(-30, 30), vy: _fxR(-60, 20), a: 0, va: _fxR(-6, 6), t: 0 }); if (n0 % 3 === 0) Sfx.play('gzipPlank', _fxR(0.8, 1.2)); } } }
+  for (let i = st.bits.length - 1; i >= 0; i--) { const q = st.bits[i]; q.t += dt; q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt; if (q.t > 2.4) st.bits.splice(i, 1); }
+  // the fuse: it eats the rope behind them, and the kegs it passes
+  if (st.fires) { const f = st.fires, mn = Math.min(a.x, b.x); f.t += dt; f.v = f.t < 1.1 ? 0 : clamp(330 + (mn - f.x - 240) * 0.7, 200, 640); f.x += f.v * dt; for (const o of st.C.O) if (o.k === 'keg' && !st.ob[o.i] && o.x < f.x) gzipKeg(st, o); for (const q of st.q) if (q.x < f.x + 14 && q.safe <= 0 && (q.s === 'rope' || q.s === 'run')) { gzipBump(st, q, 'Hot hot hot!', { stun: 0.15 }); q.vx = 720; q.soot = 2; f.x -= 190; Sfx.play('gzipSizzle'); if (q.s === 'rope') { q.vy = -420; q.s = 'air'; q.t = 0; } } if (Math.floor(f.t * 6) !== Math.floor((f.t - dt) * 6)) Sfx.play('gzipSizz'); }
+  gzipGates(st, dt); gzipMasts(st, dt); if (st.ride) gzipRide(st, dt); for (const q of st.q) if (!['bird', 'cling', 'out'].includes(q.s)) gzipHero(st, q, dt); else gzipHeld(st, q, dt); gzipQueen(st, dt); gzipChest(st, dt);
+  // nobody is left behind
+  if (!st.ride && !st.done) for (const q of st.q) { const o = st.q[1 - q.k]; if (o.x - q.x > 700 && ['run', 'air', 'rope'].includes(q.s) && ['run', 'rope'].includes(o.s)) { q.s = 'tail'; q.t = 0; q.x = Math.max(q.x, st.cam.x0 - 30); q.y = clamp(q.y, st.cam.y0, st.cam.y1); FX.word('Come on!', o.x, o.y - 70, '#fff2c8', 22); Sfx.play('gzipThrow', gzipP(o.k)); st.oops += 0.5; } }
+  const mn = Math.min(a.x, b.x) - 700; for (let i = st.ci; i < st.C.C.length; i++) { const c = st.C.C[i]; if (c.x < mn) { st.ci = i + 1; continue; } if (c.x > lead + 60) break; if (st.got[c.i]) continue; for (const q of st.q) if (q.s !== 'gone' && Math.abs(c.x - q.x) < 36 && Math.abs(c.y - (q.y - 20)) < 40) { st.got[c.i] = 1; gzipTake(st, q, c.x, c.y); break; } }
+  gzipCam(st, dt);
 }
-function grappleOnSpot(sh, pl) { return pl.mode === 'walk' && pl.ship === sh.k && pl.onNest && Math.abs(pl.x - sh.spotX) < GRAPPLE.spotTol; }
-function grappleThrow(st, hop, from) {
-  const P = GRAPPLE, h = grappleHand(from, st.t), a = hop.ang * Math.PI / 180, v = P.vMin + hop.pow * (P.vMax - P.vMin);
-  hop.hook = { x: h.x, y: h.y, vx: v * Math.cos(a), vy: -v * Math.sin(a), t: 0, trail: [], near: 1e9 };
-  hop.phase = 'fly'; hop.tries++; st.stats.throws[hop.T]++;
-  st.pl[hop.T].throwA = 1;
-  Sfx.play('grappleThrow', hop.T);
-}
-// one tick of hook flight with the level's own rules (the computer's planner runs the same function)
-function grappleHookMove(st, hop, hk, t, dt) {
-  const P = GRAPPLE, to = st.ships[hop.to], from = st.ships[hop.from];
-  const ox = hk.x, oy = hk.y;
-  hk.vy += P.hookG * dt; hk.vx += grappleWind(hop, t) * dt;
-  hk.x += hk.vx * dt; hk.y += hk.vy * dt;
-  // the ring
-  const rg = grappleRing(st, to, t), rr0 = P.ringR * (hop.gold >= 2 ? P.superRing : hop.gold >= 1 ? P.goldRing : 1) + P.hookR;
-  const d = grappleSegPt(ox, oy, hk.x, hk.y, rg.x, rg.y);
-  if (d < hk.near) hk.near = d;
-  if (d < rr0) return 'ring';
-  // laundry lines and gulls
-  for (const ln of hop.lines) for (let j = 0; j < 6; j++) {
-    const u0 = j / 6, u1 = (j + 1) / 6, sg = Math.abs(ln.x1 - ln.x0) * 0.06;
-    const ax = grappleLerp(ln.x0, ln.x1, u0), ay = grappleLerp(ln.y0, ln.y1, u0) + sg * 4 * u0 * (1 - u0), bx = grappleLerp(ln.x0, ln.x1, u1), by = grappleLerp(ln.y0, ln.y1, u1) + sg * 4 * u1 * (1 - u1);
-    if (grappleSegX(ox, oy, hk.x, hk.y, ax, ay, bx, by + 14)) { hk.hitLine = ln; return 'laundry'; }
-  }
-  for (const g of hop.gulls) { const q = grappleGull(g, t); if (Math.hypot(hk.x - q.x, hk.y - q.y) < 20) { hk.hitGull = g; return 'gull'; } }
-  // masts of the next ship (main mast above and below the ring, the short back mast)
-  const dk = grappleDeckY(to, t);
-  if (Math.abs(hk.x - to.mast) < 6 && hk.y > dk - to.nest - 40 && hk.y < dk) return 'mast';
-  if (to.mizzen && Math.abs(hk.x - to.mizzen) < 5 && hk.y > dk - to.mizzenH && hk.y < dk) return 'mast';
-  // decks and hulls
-  for (const sh of [from, to]) if (hk.x > sh.x + 6 && hk.x < sh.x + sh.L - 6 && hk.y > grappleDeckY(sh, t) - 4 && sh !== from) return 'deck';
-  if (hk.y > P.SEA) return 'water';
-  if (hk.x > to.mast + 520 || hk.t > P.flyMax) return 'far';
-  return null;
-}
-function grappleSegPt(x0, y0, x1, y1, px, py) {
-  const ax = x1 - x0, ay = y1 - y0, L2 = ax * ax + ay * ay || 1, u = clamp(((px - x0) * ax + (py - y0) * ay) / L2, 0, 1);
-  return Math.hypot(px - (x0 + ax * u), py - (y0 + ay * u));
-}
-function grappleSegX(ax, ay, bx, by, cx, cy, dx, dy) {
-  // does segment a-b cross the band between segment c-(d) (dy is the low edge of hanging socks: a thin quad test)
-  const cr = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
-  const midY = (cy + dy) / 2;
-  const d1 = cr(cx, cy, dx, midY, ax, ay), d2 = cr(cx, cy, dx, midY, bx, by), d3 = cr(ax, ay, bx, by, cx, cy), d4 = cr(ax, ay, bx, by, dx, midY);
-  return d1 * d2 < 0 && d3 * d4 < 0;
-}
-function grappleHookTick(st, hop, dt) {
-  const P = GRAPPLE, hk = hop.hook, to = st.ships[hop.to];
-  hk.t += dt;
-  const sub = 2;
-  let hit = null;
-  for (let i = 0; i < sub && !hit; i++) hit = grappleHookMove(st, hop, hk, st.t - dt + dt * (i + 1) / sub, dt / sub);
-  hk.trail.push({ x: hk.x, y: hk.y }); if (hk.trail.length > 14) hk.trail.shift();
-  if (!hit) return;
-  if (hit === 'ring') {
-    hop.phase = 'caught'; hop.hook = null; hop.boomTie = 0;
-    hop.sag = P.zipSag; hop.sagTo = P.zipSag;
-    grappleRopeUpdate(st, hop, 0);
-    if (hop.misses === 0) st.stats.first++;
-    st.stats.caught[hop.T]++;
-    const rg = grappleRing(st, to, st.t);
-    grapplePop(st, rg.x, rg.y - 40, hop.misses === 0 ? 'Clink! First try!' : 'Clink! Got it!', C.gold, 22);
-    for (let i = 0; i < 12; i++) grapplePart(st, rg.x, rg.y, (Math.random() - 0.5) * 220, (Math.random() - 0.8) * 200, 0.7, C.gold, 3, 300, 'spark');
-    Sfx.play('grappleClink', hop.T); rumble(hop.T, 0.2, 0.4, 120);
-    st.crewCheer = { ship: hop.to, t: 1.6 }; st.crewCheer2 = { ship: hop.from, t: 1.6 };
-    grappleHint(st, hop.Z, 'Grab the handle at the X! ' + grappleKey(hop.Z, 'act'), 3);
-    hop.stuckT = 0;
-    return;
-  }
-  // a miss: the hook drops, then reels back
-  hop.misses++; st.stats.misses[hop.T]++;
-  hop.phase = 'reel'; hop.reelT = 0; hop.missAt = { x: hk.x, y: hk.y, kind: hit };
-  const words = { mast: 'Clunk! The mast!', deck: 'Clonk! The deck!', water: 'Splash!', far: 'Whoosh! Too far!', laundry: 'Flump! Socks!', gull: 'Squawk! A gull!' }[hit] || 'Clunk!';
-  const near = hk.near < 46 ? ' So close!' : '';
-  grapplePop(st, clamp(hk.x, st.cam.x + 80, st.cam.x + W - 80), Math.min(hk.y, P.SEA) - 30, words + near, '#ffffff', 20);
-  if (hit === 'water') { for (let i = 0; i < 12; i++) grapplePart(st, hk.x, P.SEA, (Math.random() - 0.5) * 160, -80 - Math.random() * 180, 0.7, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 2, 600, 'drop'); Sfx.play('grappleSplash'); }
-  else if (hit === 'laundry') { hk.hitLine.wob = 1; Sfx.play('grappleFlump'); }
-  else if (hit === 'gull') { hk.hitGull.hitT = 1.2; Sfx.play('grappleSquawk'); for (let i = 0; i < 6; i++) grapplePart(st, hk.x, hk.y, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, 0.9, '#ffffff', 3, 60, 'feather'); }
-  else Sfx.play('grappleClunk');
-  // gold help, announced
-  const want = hop.misses >= P.superMiss ? 2 : hop.misses >= P.goldMiss ? 1 : 0;
-  if (want > hop.gold) {
-    hop.gold = want; st.stats.helps++;
-    grappleMsg(st, want === 2 ? 'Super gold hook! The whole throw shows, and gold marks on the meter say when to let go' : 'Gold hook! A bigger ring, a slower meter and a longer aim guide', C.gold, 4.5);
-    Sfx.play('grappleHelp');
-  }
-  // what went wrong, after every miss (short, so it never piles up)
-  grappleHint(st, hop.T, grappleMissTip(st, hop, hk, hit, to), 2.6);
-  if (hk.near < 46 && hit !== 'ring') st.stats.close++;
-}
-function grappleMissTip(st, hop, hk, hit, to) {
-  const rg = grappleRing(st, to, st.t), id = hop.T;
-  if (hit === 'laundry') return 'Socks! Throw over or under them ' + grappleKey(id, 'ud');
-  if (hit === 'gull') return 'A gull! Throw when the way is clear';
-  if (hit === 'far' || hk.x > rg.x + 10) return 'Too far! Let go a bit sooner';
-  if (hk.y > rg.y) return 'Too short! Hold ' + grappleKey(id, 'act') + ' a bit longer';
-  return 'Too high! Aim lower ' + grappleKey(id, 'down');
-}
-function grappleStartZip(st, hop, Zp) {
-  const P = GRAPPLE;
-  hop.phase = 'zip';
-  Zp.mode = 'zip'; Zp.hh = 0; Zp.hopV = 0; Zp.zip = { s: 0, v: 70, off: P.offMid, at: 'go', stopT: 0, bonkT: 0 };
-  Sfx.play('grappleGrab', Zp.id);
-  grapplePop(st, Zp.x, grappleNestY(st.ships[hop.from], st.t) - 64, 'Wheee!', '#ffffff', 18);
-  hop.stuckT = 0;
-}
-// the zipper on the line: gravity downhill, tuck / brake, legs up / dangle, coins and bumps, the stopper knot
-function grappleZipTick(st, hop, pl, p, pnd, dt) {
-  const P = GRAPPLE, z = pl.zip, r = hop.rope, inp = p.input;
-  if (!r) return;
-  const up = grappleUpH(p), down = inp.down && !up;
-  const want = up ? P.offHi : down ? P.offLo : P.offMid;
-  z.off = approach(z.off, want, P.offRate * dt);
-  if (z.bonkT > 0) z.bonkT -= dt;
-  const at = grappleRopeAt(r, z.s);
-  if (z.at === 'go') {
-    let a = P.zipG * at.sin - P.zipDrag * z.v * Math.abs(z.v) * (inp.right ? 0.5 : 1);
-    if (inp.right && !inp.left) a += P.tuckAcc;
-    if (inp.left && !inp.right && z.v > 0) a -= P.brakeAcc;
-    z.v += a * dt;
-    if (inp.right && !inp.left && z.v < P.crawl) z.v = Math.max(z.v, P.crawl * 0.9);   // hand over hand
-    z.s += z.v * dt;
-    if (z.s < 0) { z.s = 0; z.v = Math.max(0, z.v); }
-    if (z.s >= r.sEnd) {
-      if (z.v > P.bonkV) {
-        z.s = r.sEnd - 6; z.v = -70; z.bonkT = 0.6; st.stats.bonks++;
-        const q = grappleRopeAt(r, z.s);
-        grapplePop(st, q.x, q.y - 30, 'Bonk! The mast! Brake ' + (grappleQuiet(pl.id) ? '' : grappleKey(pl.id, 'left')), '#ffe7a8', 18);
-        Sfx.play('grappleBonk'); rumble(pl.id, 0.3, 0.3, 120);
-        pl.sq = 1;
-      } else { z.s = r.sEnd; z.v = 0; z.at = 'stop'; z.stopT = 0; Sfx.play('grappleKnot', pl.id); }
-    }
-  } else {
-    z.stopT += dt;
-    z.s = r.sEnd;
-  }
-  const q = grappleRopeAt(r, z.s);
-  const bx = q.x, by = q.y + z.off;
-  pl.wx = bx; pl.wy = by + 13;
-  // coins and bumps
-  grappleTouch(st, hop, pl, bx, by, 13, dt);
-  // let go: at the knot (or by itself after a moment), or early (over the water: a splash)
-  const letGo = pnd.act || (z.at === 'stop' && z.stopT > P.stopT);
-  if (letGo) {
-    const overTo = grappleOverDeck(st.ships[hop.to], bx), overFrom = grappleOverDeck(st.ships[hop.from], bx);
-    if (!overTo && !overFrom && hop.handleGold) { grappleHint(st, pl.id, 'Gold handle: not over the water! Ride to the end', 2.4); return; }
-    pl.mode = 'fall'; pl.fall = { x: bx, y: by + 13, vx: q.cos * z.v * 0.6, vy: q.sin * z.v * 0.6 - 60 }; pl.zip = null;
-    hop.phase = 'drop';
-    Sfx.play('grappleLetGo', pl.id);
-  }
-}
-function grappleOverDeck(sh, x) { return x > sh.deckX0 - 6 && x < sh.deckX1 + 6; }
-// coins and bumps for whoever is on the line (the zipper or the rider), body centre (bx, by), half height hh
-function grappleTouch(st, hop, pl, bx, by, hh, dt) {
-  const P = GRAPPLE, r = hop.rope;
-  for (const c of hop.coins) {
-    if (c.got || (c.rider && !hop.chairCoinsOn)) continue;
-    const q = grappleRopeU(r, c.u), cy = q.y + c.off;
-    if (Math.abs(q.x - bx) < 14 && Math.abs(cy - by) < P.coinR + 1) {
-      c.got = true; c.fly = 1; c.by = pl.id; c.x = q.x; c.y = cy;
-      st.stats.coins++; st.stats.coinsBy[pl.id]++;
-      grapplePop(st, q.x, cy - 26, c.band === 'm' ? '+1' : 'Nice! +1', '#ffe08a', 15);
-      Sfx.play('grappleCoin', pl.id);
-      for (let i = 0; i < 6; i++) grapplePart(st, q.x, cy, (Math.random() - 0.5) * 140, (Math.random() - 0.6) * 140, 0.5, C.gold, 2.6, 200, 'spark');
-    }
-  }
-  if (pl.bonkT > 0) pl.bonkT -= dt;
-  for (const o of hop.obs) {
-    const q = grappleRopeU(r, o.u);
-    o.by = o.by || [false, false];
-    // (one bonk per pass: someone stopped against a flag or lantern isn't bonked again and again)
-    if (Math.abs(q.x - bx) > 11) { if (Math.abs(q.x - bx) > 24) o.by[pl.id] = false; continue; }
-    if (pl.bonkT > 0 || o.by[pl.id]) continue;
-    const hit = o.kind === 'flag' ? by + hh > q.y + 33 : by - hh < q.y + 22;
-    if (!hit) continue;
-    o.by[pl.id] = true;
-    o.hitT = 1; pl.bonkT = 0.7; pl.sq = 1; st.stats.bonks++;
-    if (pl.zip && pl.mode === 'zip') pl.zip.v = Math.min(pl.zip.v, 40);
-    if (pl.mode === 'chair') hop.chairTS = Math.min(hop.chairTS, hop.chairS);
-    const qk = grappleQuiet(pl.id);
-    grapplePop(st, q.x, q.y - 20, o.kind === 'flag' ? 'Bonk! Lift your legs' + (qk ? '!' : ' ' + grappleKey(pl.id, 'up')) : 'Bonk! Dip under' + (qk ? '!' : ' ' + grappleKey(pl.id, 'down')), '#ffe7a8', 17);
-    Sfx.play('grappleBonk'); rumble(pl.id, 0.25, 0.3, 100);
-  }
-}
-function grappleShowChairCoins(st, hop) {
-  const P = GRAPPLE, cs = String(hop.chairCoinsSpec || '');
-  hop.chairCoinsOn = true;
-  for (let j = 0; j < cs.length; j++) {
-    const ch = cs[j]; if (ch === '.') continue;
-    const u = cs.length > 1 ? grappleLerp(0.3, 0.78, j / (cs.length - 1)) : 0.55;
-    hop.coins.push({ u, off: ch === 'h' ? P.rideHi : ch === 'l' ? P.rideLo : P.rideMid, band: ch, got: false, fly: 0, by: -1, k: 50 + j, rider: true, pop: 0 });
-  }
-}
-function grappleHeave(st, hop) {
-  const P = GRAPPLE, gap = st.t - hop.lastHeave, id = hop.Z;
-  let k;
-  if (gap < P.heaveSlip) k = 0; else if (gap < P.heaveGood) k = 0.4; else if (gap <= P.heaveLate) k = 1; else k = 0.75;
-  hop.lastHeave = st.t; hop.heaveA = 1;
-  st.stats.heaves[id]++;
-  const zp = st.pl[id]; zp.crankA = 1;
-  if (k === 0) { hop.slips = (hop.slips || 0) + 1; if (hop.slips >= 6) { hop.slips = 0; grappleHintOnce(st, 'slip' + st.k + hop.i, id, 'Steady! Heave... ho! Not so fast'); } Sfx.play('grappleSlip', id); return; }
-  hop.slips = 0;
-  hop.capRot += 0.5 * k;
-  if (k === 1) st.stats.goodHeaves[id]++;
-  if (!hop.boarded) { grappleHint(st, id, 'Wait for ' + NAMES[hop.T] + ' to hop in the chair!', 2); Sfx.play('grappleCrank', id); return; }
-  // uphill (the end of a sagging line) a heave pulls less, downhill more
-  const at = grappleRopeAt(hop.rope, hop.chairS);
-  const slopeK = clamp(1 + (at.sin > 0 ? 0.9 : 1.6) * at.sin, 0.42, 1.7);
-  hop.chairTS = Math.min(hop.rope.sEnd + 4, Math.max(hop.chairTS, hop.chairS) + P.heave * k * slopeK * (hop.capGold ? P.goldHaul : 1));
-  hop.pullsLeft = 2;
-  Sfx.play(k === 1 ? 'grappleHeave' : 'grappleCrank', id);
-  if (k === 1) { hop.heaveStreak = (hop.heaveStreak || 0) + 1; if (hop.heaveStreak % 4 === 0) grapplePop(st, st.ships[hop.to].capX, grappleDeckY(st.ships[hop.to], st.t) - 64, 'Heave-ho!', '#ffffff', 16); }
-  else hop.heaveStreak = 0;
-}
-function grappleChairTick(st, hop, pl, dt) {
-  const P = GRAPPLE, r = hop.rope, p = G.players[pl.id];
-  hop.chairS = approach(hop.chairS, hop.chairTS, P.chairV * dt);
-  const up = grappleUpH(p), down = p.input.down && !up;
-  pl.zip.off = approach(pl.zip.off, up ? P.rideHi : down ? P.rideLo : P.rideMid, P.offRate * dt);
-  const q = grappleRopeAt(r, hop.chairS);
-  pl.wx = q.x; pl.wy = q.y + pl.zip.off + 11;
-  pl.zip.s = hop.chairS;
-  grappleTouch(st, hop, pl, q.x, q.y + pl.zip.off, 11, dt);
-  if (hop.chairS >= r.sEnd - 1) {
-    // at the ring: hop out onto the deck
-    pl.mode = 'fall'; pl.zip = null; pl.fall = { x: q.x, y: q.y + P.rideMid + 11, vx: 70, vy: -260 };
-    hop.phase = 'arrive';
-    Sfx.play('grappleHop', pl.id);
-  }
-}
+function gzipHeld(st, q, dt) { const p = G.players[q.k]; q.t += dt; q.joy = Math.max(0, q.joy - dt); q.safe = Math.max(0, q.safe - dt); q.soot = Math.max(0, q.soot - dt); q.stun = Math.max(0, q.stun - dt); if (q.s !== 'bird') p.pendingAct = p.pendingJump = false; }
 
-/* ---------- the players: walking on decks, the rope ladder, falling, swimming ---------- */
-function grapplePlayer(st, pl, p, pnd, dt) {
-  const P = GRAPPLE, hop = st.hop, inp = p.input;
-  if (pl.cheerT > 0) pl.cheerT -= dt;
-  if (pl.sq > 0) pl.sq = Math.max(0, pl.sq - dt * 4);
-  if (pl.throwA > 0) pl.throwA = Math.max(0, pl.throwA - dt * 2.5);
-  if (pl.crankA > 0) pl.crankA = Math.max(0, pl.crankA - dt * 3);
-  if (pl.mode === 'zip') { grappleZipTick(st, hop, pl, p, pnd, dt); return; }
-  if (pl.mode === 'chair') return; // (grappleChairTick, in the hop)
-  if (pl.mode === 'fall') { grappleFallTick(st, pl, dt); return; }
-  if (pl.mode === 'swim') return;  // (Dolly the dolphin carries you; see grappleFx)
-  const sh = st.ships[pl.ship];
-  const L = inp.left && !inp.right, R = inp.right && !inp.left, up = grappleUpH(p), dn = inp.down && !up;
-  // the thrower on the X stands still to aim (▲ ▼ aim there, not climb)
-  const aiming = hop && !hop.done && hop.T === pl.id && (hop.phase === 'aim' || hop.phase === 'fly' || hop.phase === 'reel') && grappleOnSpot(st.ships[hop.from], pl);
-  if (pl.mode === 'climb') {
-    const top = sh.nest;
-    if (up) { pl.h = Math.min(top, pl.h + P.climb * dt); pl.climbPh += dt * 9; }
-    else if (dn) { pl.h = Math.max(0, pl.h - P.climb * 1.15 * dt); pl.climbPh += dt * 9; }
-    pl.x = approach(pl.x, sh.ladX, 120 * dt);
-    if (pl.h >= top) { pl.mode = 'walk'; pl.onNest = true; pl.h = top; pl.x = sh.ladX + 6; Sfx.play('grappleStep', pl.id); }
-    else if (pl.h <= 0) { pl.mode = 'walk'; pl.onNest = false; pl.h = 0; }
-    // (not while ▲ is held: up + sideways at the foot of the ladder used to flip between climbing and walking every tick)
-    else if ((L || R) && !up && pl.h < 20) { pl.mode = 'walk'; pl.onNest = false; pl.h = 0; }
-    return;
-  }
-  // walking (on the deck or in the crow's nest)
-  if (pl.hopV || pl.hh > 0) { pl.hopV -= P.grav * dt; pl.hh = Math.max(0, (pl.hh || 0) + pl.hopV * dt); if (pl.hh <= 0) { pl.hopV = 0; pl.hh = 0; } }
-  let vx = 0;
-  if (!aiming && !(hop && hop.T === pl.id && hop.charging)) { if (L) vx = -P.walk; else if (R) vx = P.walk; }
-  if (vx) { pl.face = Math.sign(vx); pl.walkPh += dt * 11; } else pl.walkPh = 0;
-  pl.x += vx * dt;
-  // the crow's nest is small: the thrower slides onto the middle of the X, and a partner standing still right next
-  // to them shuffles over to the ladder side so both stay in view
-  if (aiming) pl.x = approach(pl.x, sh.spotX, 140 * dt);
-  else if (!vx && pl.onNest && hop && !hop.done && hop.Z === pl.id && hop.from === pl.ship) {
-    const o = st.pl[hop.T];
-    if (o.mode === 'walk' && o.onNest && o.ship === pl.ship && Math.abs(o.x - pl.x) < 30) pl.x = approach(pl.x, sh.waitX, 90 * dt);
-  }
-  const x0 = pl.onNest ? sh.nestX0 + 4 : sh.deckX0, x1 = pl.onNest ? sh.nestX1 - 4 : sh.deckX1;
-  pl.x = clamp(pl.x, x0, x1);
-  if (pl.onNest) pl.h = sh.nest;
-  const nearLad = Math.abs(pl.x - sh.ladX) < P.ladTol;
-  if (!aiming && up && nearLad && !pl.onNest && !(pl.hh > 0)) { pl.mode = 'climb'; pl.h = 4; pl.x = sh.ladX; return; }
-  if (!aiming && dn && nearLad && pl.onNest) { pl.mode = 'climb'; pl.onNest = false; pl.h = sh.nest - 4; pl.x = sh.ladX; pl.hh = 0; pl.hopV = 0; return; }   // (a hop under way ends here: it used to stay frozen for the whole climb)
-  if (pnd.jump && !aiming && !(pl.hh > 0) && !(up && nearLad)) { pl.hopV = P.hopV; pl.hh = 0.01; }
-  if (!aiming && up && !nearLad && !pl.onNest && pnd.jump && Math.abs(pl.x - sh.ladX) < 90) grappleHintOnce(st, 'lad' + pl.id, pl.id, 'Climb the rope ladder: stand by it and hold ' + grappleKey(pl.id, 'up'));
+/* ---------- Queen Squawk ---------- */
+function gzipQueen(st, dt) {
+  const n = st.qn, t = (n.t += dt), lead = st.lead; n.open = Math.max(0, n.open - dt * 0.9); let tx = n.x, ty = n.y, k = 2.2;
+  if (n.s === 'come') { // she drops out of the sky, takes the chest and is gone
+    if (t < 1.1) return void Object.assign(n, { x: -260 + t * 60, y: 60 }); const u = (t - 1.1) / 0.95; if (u < 1) { n.x = -190 + (st.chest.x + 190) * u; n.y = 60 + 430 * Math.pow(u, 1.4); n.vx = 820; n.vy = 300; n.open = 0.6; } else { n.s = 'lead'; n.t = 0; n.vx = 760; n.vy = -120; n.chest = true; st.chest.s = 'gone'; n.open = 1; Sfx.play('gzipScream'); fxShake(0.25); FX.dust(st.chest.x, 620, 0, 14); FX.word('MINE!', st.chest.x + 60, 480, '#fff2c8', 38); for (const q of st.q) { q.joy = 0; q.vx = -120; if (q.s === 'run') { q.s = 'air'; q.vy = -260; q.t = 0; } } HUD.chapter('After her!'); } return; }
+  if (n.s === 'lead') { tx = lead + 400; ty = Math.min(st.q[0].y, st.q[1].y) - 168 + Math.sin(st.t * 1.4) * 26; if (lead > 4300) { n.s = 'away'; n.t = 0; } if (Math.random() < dt * 2.4) FX.sparks(n.x, n.y + 70, 2, '#ffd447', 1.6, 0.5, 120); }
+  else if (n.s === 'away') { tx = lead + 1500; ty = n.y - 300; k = 0.7; }
+  else if (n.s === 'pass') { tx = lead + 470; ty = st.q[0].y - 225; n.open = 0.8; if (t > 3.4) { n.s = 'away'; n.t = 0; } }
+  else if (n.s === 'peck') { tx = Math.max(19000, lead + 430); ty = 860 + Math.sin(st.t * 9) * 20; if (lead > 18760) { ty = st.q[0].y - 190; if (Math.floor(t * 1.4) !== Math.floor((t - dt) * 1.4) && Math.random() < 0.6) { n.open = 1; Sfx.play('gzipLaugh'); } } if (lead > 21900) { n.s = 'away'; n.t = 0; } }
+  else if (n.s === 'ride') { const r = st.ride; if (r) { tx = r.x; ty = r.y; n.x += (tx - n.x) * Math.min(1, dt * 10); n.y += (ty - n.y) * Math.min(1, dt * 10); n.a += ((r.tug > 0 ? 0.35 : Math.cos((n.x - GZIP.r0) / 520) * 0.2) - n.a) * Math.min(1, dt * 4); } return; }
+  else if (n.s === 'drop') { n.vy += 700 * dt; n.vx *= 1 - dt * 0.6; n.x += n.vx * dt; n.y += n.vy * dt; n.a += dt * 7; if (t > 1.6) { n.s = 'sulk'; n.t = 0; n.a = 0; } return; }
+  else if (n.s === 'sulk') { tx = 42330; ty = st.done ? 1560 : 500; if (!st.done) { n.x = 42900; n.y = 700; return; } k = 1.5; n.sad = 1; }
+  n.vx += ((tx - n.x) * k - n.vx) * Math.min(1, dt * 3); n.vy += ((ty - n.y) * k - n.vy) * Math.min(1, dt * 3); n.x += n.vx * dt; n.y += n.vy * dt; n.a += (clamp(n.vy / 900, -0.4, 0.5) - n.a) * Math.min(1, dt * 4);
 }
-function grappleFallTick(st, pl, dt) {
-  const P = GRAPPLE, f = pl.fall, hop = st.hop;
-  f.vy += P.grav * dt; f.x += f.vx * dt; f.y += f.vy * dt;
-  f.vx *= Math.exp(-dt * 1.5);
-  pl.wx = f.x; pl.wy = f.y;
-  for (const sh of [st.ships[hop.to], st.ships[hop.from]]) {
-    if (!grappleOverDeck(sh, f.x)) continue;
-    const dk = grappleDeckY(sh, st.t);
-    if (f.y >= dk && f.vy > 0 && f.y - f.vy * dt <= dk + 6) {   // (only when crossing the deck line: a faller already below it is not snapped up onto the deck)
-      pl.mode = 'walk'; pl.ship = sh.k; pl.onNest = false; pl.h = 0; pl.x = clamp(f.x, sh.deckX0, sh.deckX1); pl.fall = null; pl.sq = 1;
-      Sfx.play('grappleLand', pl.id);
-      grappleLanded(st, pl, sh);
-      return;
-    }
-  }
-  if (f.y >= P.SEA - 4) {
-    // splash! Dolly the dolphin brings you back to the start ship
-    pl.mode = 'swim'; pl.fall = null; pl.wx = f.x; pl.wy = P.SEA;
-    st.stats.splashes++; hop.splashes++;
-    grapplePop(st, f.x, P.SEA - 50, 'Splash!', '#ffffff', 26);
-    for (let i = 0; i < 18; i++) grapplePart(st, f.x, P.SEA, (Math.random() - 0.5) * 200, -100 - Math.random() * 220, 0.8, i % 2 ? '#ffffff' : '#bff0ff', 3 + Math.random() * 3, 700, 'drop');
-    Sfx.play('grappleBigSplash'); rumble(pl.id, 0.3, 0.5, 200);
-    st.dolphin = { id: pl.id, t: 0, x0: f.x, x1: st.ships[hop.from].ladX - 40, ship: hop.from };
-    if (hop.splashes >= P.splashHelp && !hop.handleGold) {
-      hop.handleGold = true; st.stats.helps++;
-      grappleMsg(st, 'Gold handle! It only lets go over a deck', C.gold, 3.8); Sfx.play('grappleHelp');
-    }
-    if (hop.phase === 'drop') hop.phase = 'caught';
-  }
+/* ---------- hanging from her: swing, reel in, let out, and pull together when she gets tired ---------- */
+function gzipRide(st, dt) {
+  const r = st.ride, C0 = st.C.ride; r.t += dt; r.tug = Math.max(0, r.tug - dt);
+  if (r.s === 'in') { r.x = GZIP.r0 - 700 + 720 * gzipE((r.t + 1.75) / 1.75); r.y = 300 + (gzipQueenY(GZIP.r0) - 300) * gzipE((r.t + 1.75) / 1.75); if (r.t > -0.45 && !r.call) { r.call = 1; G.slow = Math.max(G.slow || 0, 0); } for (const q of st.q) { if (q.s === 'fly' && r.t > -0.6 && G.players[q.k].pendingAct) q.early = 1; }
+    if (r.t > 0.05) { let n = 0; for (const q of st.q) { if (q.s === 'bird') { n++; continue; } const p = G.players[q.k]; if (q.early || p.pendingAct || r.t > 1.5) { q.s = 'bird'; q.t = 0; q.L = 250; q.th = -0.5; q.om = 0; q.early = 0; q.a = 0; Sfx.play('gzipCatch', gzipP(q.k)); FX.word('Got her!', q.x, q.y - 60, '#fff2c8', 26); p.pendingAct = false; n++; } else { q.s = 'fly'; q.t = 0; q.f = { x0: q.x, y0: q.y, x1: r.x - 40 + q.k * 80, y1: r.y + 250 + r.t * 60, top: 0, T: 0.2, spin: 0 }; } } if (n === 2) { r.s = 'go'; r.t = 0; st.qn.open = 1; Sfx.play('gzipScream'); fxShake(0.3); HUD.chapter('Hold on tight!'); } }
+    if (r.t > 0) r.x += 60 * dt; return; }
+  if (r.s === 'go') { const fast = 322 * (r.tug > 0 ? 0.6 : 1); r.x += fast * dt; r.y += (gzipQueenY(r.x) + (r.tug > 0 ? 70 * Math.sin(r.tug * 3.1416) : 0) - r.y) * Math.min(1, dt * 7);
+    // tired: both have to pull while the ring is gold
+    if (!r.heave && r.hi < 3 && r.x > r.H[r.hi]) { r.heave = { t: 0, on: 0, T: 2.3 }; HUD.say('Pull together!', 2); Sfx.play('gzipPant'); }
+    if (r.heave) { const h = r.heave; h.t += dt; for (const q of st.q) if (G.players[q.k].pendingAct && h.t > 0.45 && !(h.on & (1 << q.k))) { h.on |= 1 << q.k; q.tug = 0.5; Sfx.play('gzipHeave', gzipP(q.k)); FX.ring(q.x, q.y - 20, 34, '#ffe04a', 5, 0.3); }
+      if (h.on === 3) { HUD.line = null; r.heave = null; r.hi++; r.got++; r.tug = 1; st.qn.open = 1; fxShake(0.35); hitStop(0.07); Cam.punch(0.07); Sfx.play('gzipScream'); Sfx.play('gzipFlag'); for (let i = 0; i < 26; i++) fxAdd({ kind: 'leaf', x: st.qn.x + _fxR(-90, 90), y: st.qn.y + _fxR(-40, 60), vx: _fxR(-220, 120), vy: _fxR(-160, 60), life: _fxR(0.9, 1.8), col: i % 3 ? '#ffffff' : '#c8d4e4', size: _fxR(4, 8), grav: 120, rot: _fxR(0, 6), vr: _fxR(-4, 4), drag: 1.2 }); FX.word(['Heave!', 'Ho!', 'GOT IT!'][r.hi - 1], st.qn.x, st.qn.y + 150, '#fff2c8', 40); for (let i = 0; i < 6; i++) st.coins++; st.pop = 1; if (r.hi >= 3) { r.s = 'off'; r.t = 0; } }
+      else if (h.t > h.T + 0.45) { r.heave = null; r.H[r.hi] = r.x + 700; Sfx.play('gzipLaugh'); st.qn.open = 1; FX.word(h.on ? 'Both together!' : 'Ha-squawk!', st.qn.x, st.qn.y + 150, '#ffd0d0', 28); r.miss = (r.miss || 0) + 1; } }
+    if (r.x > GZIP.r1 && r.hi < 3 && !r.heave) { r.x = GZIP.r1; r.H[r.hi] = Math.min(r.H[r.hi], r.x - 1); } if (r.x > GZIP.r1 && r.heave) r.x = GZIP.r1; }
+  if (r.s === 'off') { // the chest tears loose: all of them fall, onto a sail
+    if (r.t > 0.35) { const n = st.qn; n.s = 'drop'; n.t = 0; n.vx = 420; n.vy = -460; n.chest = false; st.chest = { x: n.x, y: n.y + 90, vx: 330, vy: -120, s: 'fall', a: 0 }; st.q.forEach((q, i) => { q.s = 'fly'; q.t = -i * 0.1; q.f = { x0: q.x, y0: q.y, x1: 37420 + i * 90, y1: 1090, top: 110, T: clamp((37420 - q.x) / 520, 1.2, 4.2), spin: 1 }; q.joy = 2; }); st.chest.f = { x0: st.chest.x, y0: st.chest.y, x1: 37690, y1: 1160, T: clamp((37690 - st.chest.x) / 520, 1.3, 4.2), top: 90 }; st.chest.t = 0; Sfx.play('gzipWhee'); st.ride = null; return; } }
+  for (const q of st.q) if (q.s === 'bird') { const p = G.players[q.k], inp = p.input, dir = q.stun > 0 ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0), v = q.stun > 0 ? 0 : (inp.down ? 1 : 0) - (inp.up || inp.jump ? 1 : 0); p.pendingAct = p.pendingJump = false; if (dir) q.face = dir; q.L = clamp(q.L + v * 190 * dt, 118, 330); if (!v) q.L += ((q.k ? 262 : 226) - q.L) * dt * 0.25; q.tug = Math.max(0, (q.tug || 0) - dt); const L = q.L - q.tug * 50; q.om += (-GZIP.G * 0.62 / L * Math.sin(q.th + 0.2) + dir * 4.6) * dt; q.om *= 1 - dt * 0.75; q.th = clamp(q.th + q.om * dt, -1.25, 1.25); q.x = r.x + (q.k ? 26 : -26) + Math.sin(q.th) * L; q.y = r.y + 92 + Math.cos(q.th) * L + 34; q.a = -q.th; q.vx = 322;
+    if (q.safe <= 0) for (const o of C0.O) if (Math.abs(o.x - q.x) < (o.k === 'needle' ? 34 : 44) && (o.k === 'needle' ? q.y > o.y + 6 : Math.abs(q.y - 20 - o.y) < 46)) { gzipBump(st, q, o.k === 'needle' ? 'Ouch!' : 'Oof!', { stun: 0.35 }); q.om = -3.4; q.L = Math.max(125, q.L + (o.k === 'needle' ? -70 : 60)); break; } }
 }
-function grappleLanded(st, pl, sh) {
-  const hop = st.hop, P = GRAPPLE;
-  if (pl.id === hop.Z && hop.phase === 'drop') {
-    if (sh.k === hop.to) {
-      hop.phase = 'haul'; hop.landed = true; hop.stuckT = 0;
-      grapplePop(st, pl.x, grappleDeckY(sh, st.t) - 60, 'Made it!', '#ffffff', 20);
-      grappleHint(st, hop.Z, 'Crank the capstan! ' + grappleKey(hop.Z, 'act') + ' ... ' + grappleKey(hop.Z, 'act'), 3);
-      grappleHint(st, hop.T, 'Hop in the chair at the X! ' + grappleKey(hop.T, 'act'), 3);
-      pl.cheerT = 0.8;
-    } else hop.phase = 'caught'; // (dropped back onto the start ship: grab the handle again)
-  } else if (pl.id === hop.T && hop.phase === 'arrive') {
-    pl.cheerT = 1.2; st.pl[hop.Z].cheerT = 1.2;
-    hop.done = true; hop.doneT = 0; hop.rope = null; hop.phase = 'done';
-    st.stats.hopT.push(G.time - hop.startT);
-    grapplePop(st, pl.x, grappleDeckY(sh, st.t) - 70, 'All aboard!', C.gold, 22);
-    Sfx.play('grappleArrive');
-    st.crewCheer = { ship: hop.to, t: 1.6 };
-  }
+/* ---------- the chest, once she has let go of it: it slides on ahead of them ---------- */
+function gzipChest(st, dt) {
+  const c = st.chest; if (c.s === 'fall') { c.t += dt; const u = Math.min(1, c.t / c.f.T); c.x = c.f.x0 + (c.f.x1 - c.f.x0) * u; c.y = c.f.y0 + (c.f.y1 - c.f.y0) * u - c.f.top * 4 * u * (1 - u); c.a = Math.sin(u * 9) * 0.6; if (u >= 1) { c.s = 'slide'; c.a = 0; c.vx = 200; c.vy = 0; Sfx.play('gzipLand', 0.6); FX.dust(c.x, c.y, 0, 14); FX.sparks(c.x, c.y - 30, 16, '#ffd447'); } return; }
+  if (c.s === 'slide') { const want = clamp((st.lead + 300 - c.x) * 2.4, 0, 620); c.vx += (want - c.vx) * Math.min(1, dt * 4); c.x += c.vx * dt; let y = null; for (const id of st.C.B[Math.floor(c.x / 600)] || []) { const s = st.C.S[id]; if (s.k === 'rope' || !gzipOn(st, s, c.x)) continue; const Y = gzipY(st, s, c.x); if (Y > c.y - 90 && (y === null || Y < y)) y = Y; } if (c.x > 40945) { c.x = 40945; c.vx = 0; } if (y !== null && c.y >= y - 4) { c.y += (y - c.y) * Math.min(1, dt * 24); c.vy = 0; } else if (y !== null || c.vx > 0) { c.vy += 1300 * dt; c.y += c.vy * dt; if (y === null) { c.y = Math.min(c.y, (c.gy || c.y) + 40); if (c.vy > 60) { c.vy = -380; c.vx = Math.max(c.vx, 420); } } } if (y !== null) c.gy = y; const m = st.masts[2]; if (m.s === 'fall') { const f = st.sf[gzipMastSurf(st, 2).id]; if (f) { c.x = (f.x0 + f.x1) / 2; c.y = f.y0; c.a = 1.5708 - gzipMastA(st, 2); } } return; }
+  if (c.s === 'home') { c.t += dt; const u = Math.min(1, c.t / 1.15); c.x = c.x0 + (42105 - c.x0) * u; c.y = c.y0 + (1700 - c.y0) * u - 260 * 4 * u * (1 - u); c.a = u * 12.566; if (u >= 1 && !c.open) { c.open = 1; c.a = 0; Sfx.play('gzipChest'); FX.sparks(42105, 1660, 60, '#ffd447', -1.57, 0.8, 620); FX.flash(42105, 1650, 90, '#fff2c0'); fxShake(0.2); for (const q of st.q) q.joy = 9; } if (c.open) { if (Math.floor(st.done * 9) !== Math.floor((st.done - dt) * 9)) FX.sparks(42105, 1660, 5, '#ffd447', -1.57, 0.5, 560); if (Math.floor(st.done * 3.4) !== Math.floor((st.done - dt) * 3.4)) { const x = Cam.cx + _fxR(-380, 380), y = Cam.cy - _fxR(40, 230), col = ['#ff6b5a', '#ffd23f', '#5fcf8a', '#5b9fff', '#ff9fd0'][Math.floor(st.done * 3.4) % 5]; FX.ring(x, y, 80, col, 5, 0.5); FX.sparks(x, y, 28, col); FX.flash(x, y, 44, '#fff6d8'); Sfx.play('gzipFirework'); } } if (st.done > 5 && !st.over) { st.over = true; levelClear(); } }
 }
-function grappleNextHop(st, dt) {
-  const P = GRAPPLE;
-  if (st.hopI + 1 < st.hopN) { grappleStartHop(st, st.hopI + 1); return; }
-  // the fleet is done
-  const first = st.endT === 0;
-  st.endT += dt;
-  if (first) {
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    const Lv = G.level;
-    if (Lv.def.rooms && Lv.def.roomIndex < Lv.def.roomCount - 1) { grappleMsg(st, 'Fleet ' + (st.k + 1) + ' crossed! On to the next ships!', '#ffffff', 2.2); Sfx.play('grappleFleet'); }
-    else { st.fin = { t: 0 }; Sfx.play('grappleParty'); }
-  }
-  if (st.fin) return;
-  if (st.endT >= P.roomEndT) { st.endT = 0; nextRoom(); }
+/* ---------- the camera: ahead of them the way they fly, wider when they part or go high ---------- */
+function gzipCam(st, dt, snap) {
+  let use = st.q.filter(q => q.s !== 'gone' && !(q.s === 'tail' && q.t < 0.4)); if (!use.length) use = st.q; const xs = use.map(q => q.x), ys = use.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = st.ride, m2 = st.masts[2]; let w = clamp(930 + (x1 - x0) * 0.62 + (y1 - y0) * 0.8, 930, 1500), vx = use.reduce((a, q) => a + q.vx, 0) / use.length, cx = (x0 + x1) / 2 + clamp(vx * 0.44, -40, 250), cy = (y0 + y1) / 2 - 4;
+  const fly = use.some(q => q.s === 'fly'); if (st.qn.s === 'lead' || st.qn.s === 'peck') { cy -= 46; w = Math.max(w, 1010); } if (fly) { w = Math.max(w, 1180); cx = (x0 + x1) / 2 + 170; } const g = Object.values(st.gates).find(g => g.s === 'up' || (g.s === 'go' && g.t < 0.9)); if (g && Math.abs(g.at - st.lead) < 700) { w = 1130; cx = Math.max(cx, g.at + 110); cy = Math.min(cy, g.ry + 150); }
+  if (st.t < 5.2 && !st.moved) { w = 1000; cx = 500; cy = 500; if (st.lead > 560) st.moved = 1; } if (r && r.s !== 'in') { cx = r.x + 190; cy = r.y + 142; w = 1190; } else if (r) { w = 1240; cx = Math.max(cx, r.x + 260); cy = Math.min(cy, 800); } const f0 = st.masts.find((q, i) => i < 2 && q.s === 'fall'); if (f0) { w = 1240; cy -= 120; cx += 130; } if (m2.s === 'fall') { w = 1500; cx = (x0 + x1) / 2 + 160; cy = (y0 + y1) / 2 + 120; } else if (Math.min(...xs) > 40600 && m2.s === 'up') { w = 1150; cy -= 20; cx = 41000; } if (st.done) { w = st.done < 1.2 ? 1250 : 980; cx = 42090; cy = 1560; }
+  const c = st.cam || (st.cam = { cx, cy, w }); if (snap) Object.assign(c, { cx, cy, w }); const f = k => 1 - Math.exp(-dt * k); c.cx += vx * dt * (fly || (r && r.s === 'go') ? 1 : 0.82); c.cx += (cx - c.cx) * f(3.2); c.cy += (cy - c.cy) * f(fly ? 6 : 4.4); c.w += (w - c.w) * f(2.2); const h = c.w * 0.5625; c.cy = Math.min(c.cy, GZIP.SEA + 90 - h / 2); c.x0 = c.cx - c.w / 2; c.x1 = c.cx + c.w / 2; c.y0 = c.cy - h / 2; c.y1 = c.cy + h / 2;
+  Cam.show(c.x0, c.y0, c.w, h, 0.4); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place();
 }
-function grappleFinStep(st, dt) {
-  const P = GRAPPLE, fn = st.fin, sh = st.ships[st.ships.length - 1];
-  fn.t += dt;
-  for (const pl of st.pl) { if (pl.mode === 'fall') grappleFallTick(st, pl, dt); pl.cheerT = 1; if (pl.mode === 'walk') pl.x = approach(pl.x, sh.mast - 70 + pl.id * 46, 80 * dt); }
-  if (fn.t > 0.6 && !fn.polly) { fn.polly = true; st.polly.say = 'Ahoy, Pip and Bo! Welcome aboard!'; st.polly.sayT = 4; }
-  if (fn.t > 1.2 && !fn.chest) { fn.chest = true; Sfx.play('grappleChest'); for (let i = 0; i < 80; i++) confetti(sh.mast + 70 - st.cam.x, grappleDeckY(sh, st.t) - 90); }
-  if (fn.t >= P.finT && !fn.cleared) { fn.cleared = true; G.level.goal = { x: sh.mast - st.cam.x, y: grappleDeckY(sh, st.t) - 80 }; levelClear(); }
-}
-
-/* ---------- what each player should do now (the prompts, job cards and the computer read this) ---------- */
-// job: 'climb' (go up the ladder), 'spot' (walk to the X), 'aim', 'waitHook', 'grab', 'zip', 'board', 'capstan' (walk
-// there), 'crank', 'ride', 'wait', 'swim', 'done'. Also: ship, nest (true: the job is in the crow's nest), x (where).
-function grappleNeeds(st, id) {
-  const hop = st.hop, pl = st.pl[id];
-  if (!hop || hop.done || st.fin) return { job: 'done' };
-  const from = st.ships[hop.from], to = st.ships[hop.to];
-  if (pl.mode === 'swim') return { job: 'swim' };
-  if (pl.mode === 'fall') return { job: 'wait' };
-  if (id === hop.T) {
-    if (hop.phase === 'aim' || hop.phase === 'fly' || hop.phase === 'reel') {
-      if (pl.ship !== hop.from) return { job: 'wait' };
-      if (!pl.onNest) return { job: 'climb', ship: from.k, x: from.ladX, nest: true };
-      if (!grappleOnSpot(from, pl)) return { job: 'spot', ship: from.k, x: from.spotX, nest: true };
-      return { job: hop.phase === 'aim' ? 'aim' : 'waitHook', ship: from.k, x: from.spotX, nest: true };
-    }
-    if (hop.phase === 'caught' || hop.phase === 'zip' || hop.phase === 'drop') return { job: pl.onNest ? 'wait' : 'climb', ship: from.k, x: pl.onNest ? from.spotX : from.ladX, nest: true };
-    if (hop.phase === 'haul') {
-      if (pl.mode === 'chair') return { job: 'ride' };
-      if (!pl.onNest) return { job: 'climb', ship: from.k, x: from.ladX, nest: true };
-      return { job: 'board', ship: from.k, x: from.spotX, nest: true };
-    }
-    return { job: 'wait' };
-  }
-  // the zipper
-  if (hop.phase === 'aim' || hop.phase === 'fly' || hop.phase === 'reel' || hop.phase === 'caught') {
-    if (pl.ship !== hop.from) return { job: 'wait' };
-    if (!pl.onNest) return { job: 'climb', ship: from.k, x: from.ladX, nest: true };
-    const x = from.waitX;
-    if (hop.phase !== 'caught') return { job: 'waitHook', ship: from.k, x, nest: true };
-    return { job: 'grab', ship: from.k, x, nest: true };
-  }
-  if (hop.phase === 'zip' || hop.phase === 'drop') return { job: 'zip' };
-  if (hop.phase === 'haul' || hop.phase === 'arrive') {
-    if (pl.ship !== hop.to) return { job: 'wait' };
-    if (pl.onNest || pl.mode === 'climb') return { job: 'capstan', ship: to.k, x: to.ladX, nest: false };
-    if (Math.abs(pl.x - to.capX) > 18) return { job: 'capstan', ship: to.k, x: to.capX, nest: false };
-    return { job: hop.phase === 'haul' ? 'crank' : 'wait', ship: to.k, x: to.capX, nest: false };
-  }
-  return { job: 'wait' };
-}
-
-/* ---------- Captain Polly: flies over with a hint when a hop has stalled, and to cheer ---------- */
-function grapplePolly(st, dt) {
-  const P = GRAPPLE, po = st.polly, hop = st.hop;
-  po.t += dt;
-  if (po.sayT > 0) po.sayT -= dt; else po.say = null;
-  let tx = st.cam.x - 160, ty = 110;
-  if (st.fin) { const sh = st.ships[st.ships.length - 1]; tx = sh.mast; ty = grappleNestY(sh, st.t) - 34; }
-  else if (hop && !hop.done && hop.stuckT > P.pollyT && G.introT <= 0) {
-    // who is stuck? point at the job (in 1-player mode, the person's own job first)
-    const order = cpuSolo() ? [cpuHuman(), 1 - cpuHuman()] : [hop.T, hop.Z];
-    let who = null, nd = null;
-    for (const id of order) { const n = grappleNeeds(st, id); if (n.job !== 'wait' && n.job !== 'zip' && n.job !== 'ride' && n.job !== 'swim') { who = id; nd = n; break; } }
-    if (who != null) {
-      const tip = grapplePollyTip(st, who, nd);
-      const pl = st.pl[who];
-      tx = pl.wx + 60; ty = pl.wy - 90;
-      if (tip && (!po.say || po.say !== tip) && po.sayT <= 0) { po.say = tip; po.sayT = 4.5; Sfx.play('grappleSquawk'); }
-      if (hop.stuckT > P.pollyT + 14) hop.stuckT = P.pollyT - 6;
-    }
-  } else if (hop && hop.gold >= 2 && (hop.phase === 'aim' || hop.phase === 'fly' || hop.phase === 'reel')) {
-    const rg = grappleRing(st, st.ships[hop.to], st.t); tx = rg.x + 20; ty = rg.y - 70;
-  }
-  po.tx = tx; po.ty = ty;
-  const dx = po.tx - po.x, dy = po.ty - po.y;
-  po.x += dx * Math.min(1, dt * 1.8); po.y += dy * Math.min(1, dt * 1.8);
-  if (Math.abs(dx) > 4) po.face = dx > 0 ? 1 : -1;
-}
-function grapplePollyTip(st, id, nd) {
-  const n = NAMES[id];
-  switch (nd.job) {
-    case 'climb': return 'Squawk! ' + n + ', climb the rope ladder!';
-    case 'spot': return 'Squawk! ' + n + ', stand on the gold X!';
-    case 'aim': return 'Squawk! ' + n + ', hold to charge, let go to throw!';
-    case 'grab': return 'Squawk! ' + n + ', grab the handle at the X!';
-    case 'board': return 'Squawk! ' + n + ', hop in the chair at the X!';
-    case 'capstan': return 'Squawk! ' + n + ', run to the capstan!';
-    case 'crank': return 'Squawk! ' + n + ', heave... ho! Heave... ho!';
-    default: return null;
-  }
-}
-
-/* ---------- prompts, pops and bits ---------- */
-function grappleHint(st, id, text, life) { if (grappleQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || GRAPPLE.hintLife }; }
-function grappleHintOnce(st, key, id, text) { if (st.hinted[key]) return; st.hinted[key] = true; grappleHint(st, id, text); }
-function grappleMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function grapplePop(st, x, y, s, col, size) {
-  for (let k = 0; k < 4; k++) { const o = st.pops.find(q => q.t < 0.7 && Math.abs(q.x - x) < 120 && Math.abs(q.y - y) < 22); if (!o) break; y = o.y - 24; }
-  st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 12) st.pops.shift();
-}
-function grapplePart(st, x, y, vx, vy, life, col, size, grav, kind) {
-  if (st.parts.length > 300) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-}
-function grappleFx(st, dt) {
-  const P = GRAPPLE, hop = st.hop;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 5;
-    if (q.kind === 'feather') { q.vx *= 1 - dt * 2; q.vy = Math.min(q.vy, 40); }
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.3);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  if (st.sign && (st.sign.t += dt) >= st.sign.life) st.sign = null;
-  if (st.crewCheer && (st.crewCheer.t -= dt) <= 0) st.crewCheer = null;
-  if (st.crewCheer2 && (st.crewCheer2.t -= dt) <= 0) st.crewCheer2 = null;
-  if (hop) {
-    for (const ln of hop.lines) if (ln.wob > 0) ln.wob = Math.max(0, ln.wob - dt * 1.2);
-    for (const g of hop.gulls) if (g.hitT > 0) g.hitT = Math.max(0, g.hitT - dt);
-    for (const o of hop.obs) if (o.hitT > 0) o.hitT = Math.max(0, o.hitT - dt * 1.5);
-    for (const c of hop.coins) if (c.fly > 0) c.fly = Math.max(0, c.fly - dt * 2.2);
-    if (hop.heaveA > 0) hop.heaveA = Math.max(0, hop.heaveA - dt * 3);
-    if (hop.phase === 'reel' && hop.missAt) { /* (drawn as the hook coming home) */ }
-  }
-  // Dolly the dolphin carries a splashed zipper back to the start ship
-  const dl = st.dolphin;
-  if (dl) {
-    dl.t += dt;
-    const pl = st.pl[dl.id], u = grappleSmooth((dl.t - 0.5) / (P.dolphinT - 1.0));
-    pl.wx = grappleLerp(dl.x0, dl.x1, u); pl.wy = P.SEA - 6 - Math.sin(u * Math.PI) * 30;
-    if (dl.t >= P.dolphinT) {
-      const sh = st.ships[dl.ship];
-      pl.mode = 'walk'; pl.ship = sh.k; pl.onNest = false; pl.h = 0; pl.x = clamp(dl.x1, sh.deckX0, sh.deckX1); pl.sq = 1;
-      grapplePop(st, pl.x, grappleDeckY(sh, st.t) - 60, 'Thanks, Dolly!', '#ffffff', 18);
-      Sfx.play('grappleLand', pl.id);
-      st.dolphin = null;
-      grappleHint(st, pl.id, 'Climb up and zip again! Let go at the end', 3);
-    }
-  }
-}
-function grappleCamera(st, dt, snap) {
-  const hop = st.hop;
-  let tx;
-  if (st.fin) { const sh = st.ships[st.ships.length - 1]; tx = sh.mast - W / 2 + 40; }
-  else if (hop) {
-    const from = st.ships[hop.from], to = st.ships[hop.to];
-    tx = (from.mast + to.mast) / 2 - W / 2;
-    // after the hop (and while the fleet ends) look at the ship you just reached
-    if (hop.done) { const nx = st.ships[Math.min(st.ships.length - 1, hop.to + 1)]; tx = st.hopI + 1 < st.hopN ? (to.mast + nx.mast) / 2 - W / 2 : to.mast - W / 2; }
-  } else tx = 0;
-  if (snap) st.cam.x = tx;
-  else st.cam.x += (tx - st.cam.x) * (1 - Math.exp(-dt * 2.4));
-}
-// the touch buttons and the top-bar legend name each player's own action right now
-let grappleLabelEls = null;
-function grappleActLabels(st) {
-  const hop = st.hop;
-  if (!hop) return;
-  if (typeof setJobs === 'function') setJobs(hop.T === 0 ? ['thrower', 'zipper'] : ['zipper', 'thrower']);   // (each card shows the player's own job)
-  const word = id => {
-    if (id === hop.T) return hop.phase === 'haul' || hop.phase === 'caught' || hop.phase === 'zip' || hop.phase === 'drop' || hop.phase === 'arrive' ? 'ride' : 'throw';
-    return hop.phase === 'zip' ? 'drop' : hop.phase === 'haul' || hop.phase === 'arrive' ? 'crank' : 'grab';
-  };
-  const key = word(0) + '/' + word(1);
-  if (typeof setActWords === 'function') setActWords([word(0), word(1)]);   // (the cards follow the live words)
-  if (st.labKey === key && grappleLabelEls && grappleLabelEls.every(o => document.contains(o.el))) return;
-  st.labKey = key;
-  try {
-    if (!grappleLabelEls || !grappleLabelEls.every(o => document.contains(o.el))) grappleLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const ds = box && (box.dataset.p !== undefined ? box.dataset.p : box.dataset.legp);
-      const id = ds !== undefined && ds !== null ? +ds : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of grappleLabelEls) {
-      const want = o.id < 0 ? 'action' : word(o.id);
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-// copy where each player is drawn into the engine players (screen px): name tags and bubbles read p.x / p.y
-function grappleMirror(st) {
-  for (const pl of st.pl) {
-    if (pl.mode === 'walk' || pl.mode === 'climb') {
-      const sh = st.ships[pl.ship];
-      pl.wx = pl.x; pl.wy = grappleDeckY(sh, st.t) - pl.h - (pl.hh || 0);
-    }
-    const p = G.players[pl.id];
-    p.x = pl.wx - st.cam.x - PW / 2; p.y = pl.wy - PH;
-    p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.vx = 0; p.stun = 0; p.face = pl.face || 1;
-  }
-}
-
 MODES.grapple = {
-  // the medal (js/medals.js): Gold by 3:45 with 65% of the coins and at most 8 missed hooks; Silver by 5:30 with 35%
-  medals: { bronze: "Reach Captain Polly's flagship", goals: [{ key: 'time', gold: 225, silver: 330 },
-    { key: 'coins', gold: 0.65, silver: 0.35, more: true, pct: true, word: 'the coins' }, { key: 'misses', gold: 8, word: 'missed hook' }] },
-  medalValues() { const s = G.mst.stats; return s ? { coins: s.coinsAll ? s.coins / s.coinsAll : 1, misses: s.misses[0] + s.misses[1] } : {}; },
-  GRAPPLE,
-  needs: grappleNeeds,
-  setup(st, L) {
-    // how many coins float along all the lines (for the results and the medal)
-    let coinsAll = 0;
-    const rooms = (LEVELS[G.levelIndex] && LEVELS[G.levelIndex].rooms) || [L.def];
-    for (const r of rooms) (r.fleet || []).forEach((s, i) => { if (i === 0) return; coinsAll += String(s.coins || '').replace(/\./g, '').length + String(s.chair || '').replace(/\./g, '').length; });
-    st.stats = { coins: 0, coinsAll, coinsBy: [0, 0], throws: [0, 0], misses: [0, 0], caught: [0, 0], first: 0, close: 0, splashes: 0, bonks: 0,
-      heaves: [0, 0], goodHeaves: [0, 0], pulls: [0, 0], helps: 0, hopT: [], roomT: [], roomTitles: [] };
-    st.t = 0;
-    grappleRoom(st, L, 0);
-  },
-  room(k, L) { grappleRoom(G.mst, L, k); },
-  step(dt) { grappleStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they are hidden then and drawn by the mode instead
-  draw() {
-    const st = G.mst;
-    if (!st.hop) return;
-    grappleDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
-  },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.hop) return;
-    grappleDrawFront(st);
-  },
-  hud() { const st = G.mst; if (st.hop) grappleHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    const thr = s.throws[0] + s.throws[1], miss = s.misses[0] + s.misses[1];
-    const out = [
-      { label: 'Coins', value: s.coins + ' of ' + s.coinsAll },
-      { label: 'Hooks / misses', value: thr + ' / ' + miss },
-      { label: 'Splashes & bonks', value: s.splashes + ' & ' + s.bonks },
-    ];
-    const hops = s.caught[0] + s.caught[1];
-    out.push('Coins: Pip ' + s.coinsBy[0] + ', Bo ' + s.coinsBy[1] + '. First-try catches: ' + s.first + ' of ' + hops + '. Good heaves: Pip ' + s.goodHeaves[0] + ', Bo ' + s.goodHeaves[1] + '.');
-    if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-    return out;
-  },
-  // read-only helpers for the computer brain and the bot tests
-  test: { rope: grappleRopeMake, ropeAt: grappleRopeAt, ropeU: grappleRopeU, hookMove: grappleHookMove, ring: grappleRing, hand: grappleHand,
-    deckY: grappleDeckY, nestY: grappleNestY, onSpot: grappleOnSpot, overDeck: grappleOverDeck, wind: grappleWind, powAt: grapplePowAt },
+  medals: { bronze: 'Get the chest back', goals: [{ key: 'coins', gold: 300, silver: 180, more: true, word: 'coins' }, { key: 'time', gold: 190, silver: 270 }, { key: 'bumps', gold: 12, silver: 22, word: 'bumps' }] },
+  medalValues() { const s = G.mst; return { coins: s.coins, bumps: s.bumps }; },
+  stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Swings', String(s.swings)], ['Shooed away', String(s.shoos)], ['Pulled up by a friend', String(Math.floor(s.oops))]]; },
+  setup(st, L) { for (const row of L.grid) row.fill('.'); Object.assign(st, gzipFresh(+MODES.grapple.testX || 0)); for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); gzipCam(st, 0, true); },
+  step(dt) { gzipTick(G.mst, dt); },
+  test: { on: gzipOn, y: gzipY, x: gzipX, aim: gzipAim, ring: gzipRing, qy: gzipQueenY },
 };
-
-/* ---------- drawing ---------- */
-const GRAPPLE_COL = {
-  seaTop: '#46c9d8', sea: '#2fb3c9', seaDeep: '#1f8fb0', foam: '#f2fffd', far: '#9fe6e3', farDk: '#6fcfd3',
-  wood: '#a8723e', woodDk: '#6e4422', woodLt: '#c99358', rope: '#e8cf98', ropeDk: '#7a5a2a', brass: '#ffc53d', brassDk: '#a8770f',
-  sand: '#f4dc9a', palm: '#4fae4a', palmDk: '#2f7d36', trunk: '#9a6a3a', island: '#5cbf63', islandDk: '#3f9a4f',
+/* ---------- how each part looks ---------- */
+const GZIP_LOOKS = {
+  cliffs: { scene: 'gzCliffs', fl: 1560, haze: '#a9dcea', rock: '#b58d70', leaf: '#6fbb55', wood: '#b9835a', light: { deep: 0.2, soft: 0.12, haze: 0.05, shadow: 0.34, dayCol: '#fffaf0', sun: [190, 104], sunCol: '#fff3b8', rays: 0.42, mist: 0.02, shadowTint: '#1c3a6a', vignette: 0.2 } },
+  fleet: { scene: 'gzFleet', fl: 2080, haze: '#ffe2b0', rock: '#a88a78', leaf: '#6fae5a', wood: '#a8704a', sea: 'gzFleet', light: { deep: 0.2, soft: 0.1, haze: 0.05, shadow: 0.32, dayCol: '#fff4e0', sun: [742, 176], sunCol: '#fff0ae', rays: 0.5, mist: 0.02, shadowTint: '#2c3a6a', vignette: 0.2 } },
+  bridges: { scene: 'gzCanyon', fl: 1240, haze: '#ffcfa4', rock: '#b8705c', leaf: '#9aa64e', wood: '#a8683f', light: { deep: 0.2, soft: 0.12, haze: 0.05, shadow: 0.32, dayCol: '#fff0e0', sun: [330, 268], sunCol: '#fff0b0', rays: 0.5, mist: 0.04, mistCol: '#ffd8b4', shadowTint: '#4a2a5a', vignette: 0.22 } },
+  caves: { scene: 'gzCave', fl: 1760, haze: '#2f3a6a', rock: '#6a5488', leaf: '#4f9a8c', wood: '#8a5a44', light: { day: 0.8, dayCol: '#dcd6ff', deep: 0.26, soft: 0.1, haze: 0.02, shadow: 0.3, rays: 0, mist: 0.05, mistCol: '#6a7fc0', shadowTint: '#0e0a2c', vignette: 0.36 } },
+  ride: { scene: 'gzDusk', fl: 1130, haze: '#ff9a7c', rock: '#8a4c7c', leaf: '#7a6aa0', wood: '#8a5048', light: { day: 0.98, deep: 0.18, soft: 0.1, haze: 0.03, shadow: 0.28, dayCol: '#fff0ea', sun: [600, 318], sunCol: '#ffe6a0', rays: 0.4, mist: 0, shadowTint: '#2c1c5a', vignette: 0.24 } },
+  wreck: { scene: 'gzWreck', fl: 1930, haze: '#7a5296', rock: '#62507c', leaf: '#5a7a86', wood: '#8a6a68', sea: 'gzWreck', light: { day: 0.92, deep: 0.2, soft: 0.1, haze: 0.02, shadow: 0.3, dayCol: '#eee6ff', sun: [236, 112], sunCol: '#ffe9c4', rays: 0.2, mist: 0.02, shadowTint: '#0e0e38', vignette: 0.3 } },
 };
-const grappleVisible = (st, sh) => !(sh.x > st.cam.x + W + 90 || sh.x + sh.L + 70 < st.cam.x - 60);
-function grappleDrawWorld(st) {
-  const cam = st.cam;
-  grappleDrawSky(st);
-  ctx.save(); ctx.translate(-cam.x, 0);
-  grappleDrawBackSea(st);
-  if (st.ships[0].dock) grappleDrawBeach(st, st.ships[0]);
-  for (const sh of st.ships) { if (!grappleVisible(st, sh)) continue; if (sh.dock) grappleDrawDock(st, sh); else grappleDrawShip(st, sh); }
-  const hop = st.hop;
-  if (hop) {
-    grappleDrawLaundry(st, hop);
-    grappleDrawObstacles(st, hop, false);
-    grappleDrawRope(st, hop);
-    grappleDrawCoins(st, hop);
-    grappleDrawGulls(st, hop);
-  }
-  // (the thrower is drawn last so the partner waiting in the crow's nest never hides them)
-  const order = hop && !hop.done && hop.T === 0 ? [1, 0] : [0, 1];
-  for (const k of order) grappleDrawPlayer(st, st.pl[k]);
-  for (const sh of st.ships) { if (!grappleVisible(st, sh)) continue; grappleDrawNestFront(st, sh); }
-  if (hop) { grappleDrawHook(st, hop); grappleDrawObstacles(st, hop, true); }
-  grappleDrawDolphin(st);
-  grappleDrawFrontSea(st);
-  ctx.restore();
+Object.assign(RSHIP_LOOKS, { gzFleet: { water: ['#dcf8e4', '#4cc4c0', '#1f8cb0', '#155a8c'], haze: '#d8e6c0' }, gzWreck: { water: ['#ffc4a0', '#6a5aa4', '#2c3478', '#121844'], haze: '#8a5a94' } });
+const GZIP_FADE = [[9350, 10050, 'cliffs', 'fleet'], [17300, 18150, 'fleet', 'bridges'], [36300, 37250, 'ride', 'wreck']], GZIP_CAVE = [23404, 29446];
+function gzipPal(st) { const x = st.cam.cx; for (const [a, b, A, B] of GZIP_FADE) if (x > a && x < b) return [A, B, (x - a) / (b - a)]; return [x < 9400 ? 'cliffs' : x < 17400 ? 'fleet' : x < GZIP_CAVE[0] ? 'bridges' : x < GZIP_CAVE[1] ? 'caves' : x < 36400 ? 'ride' : 'wreck', null, 0]; }
+const gzipSp = (n, w, h, ox, oy, f, k = 1.2) => artSprite('v18g' + n, w, h, ox, oy, f, k);
+const GZIP_WAY = [[0, 620], [770, 620], [2330, 1040], [4200, 1280], [5300, 1200], [6900, 1480], [8600, 1650], [9900, 1680], [11100, 1760], [13500, 1800], [17200, 1930], [18400, 1060], [20300, 1060], [22700, 900], [23700, 1330], [25400, 1530], [27000, 1630], [28700, 1780], [29460, 1540], [29950, 1080], [37000, 1080], [38400, 1200], [39600, 1260], [40430, 900], [41040, 850], [42060, 1720], [43000, 1720]];
+const gzipWay = x => { for (let i = 1; i < GZIP_WAY.length; i++) if (x < GZIP_WAY[i][0]) { const a = GZIP_WAY[i - 1], b = GZIP_WAY[i]; return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1); } return 1720; };
+const gzipK = x => (x < 9700 ? 'cliffs' : x < 18000 ? 'fleet' : x < GZIP_CAVE[0] ? 'bridges' : x < GZIP_CAVE[1] ? 'caves' : x < 37000 ? 'ride' : 'wreck');
+
+/* ---------- what stands along the way (each painted once, 0, 0 = the middle of its deck) ---------- */
+const GZART = {
+  fade(c, x, y, w, h0, h1) { c.globalCompositeOperation = 'destination-out'; const g = c.createLinearGradient(0, h0, 0, h1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = g; c.fillRect(x, h0, w, h1 - h0 + 60); c.globalCompositeOperation = 'source-over'; void y; },
+  // a stack of rock with a flat top, w wide, that goes down into the haze
+  rock(c, w, h, L, seed, o = {}) {
+    const R = Brush.rng(seed + 11), col = L.rock, n = 9, A = [], B = [], neck = o.neck || 0.74; for (let i = 0; i <= n; i++) { const u = i / n, k = i === 0 ? 0.5 : i === 1 ? 0.53 : 0.5 * neck + (0.5 - 0.5 * neck) * Math.pow(Math.abs(1 - u * 1.4), 1.5) + u * u * 0.16; A.push([-w * k - (i ? R(-0.02, 0.03) * w : 6), h * Math.pow(u, 1.1)]); B.push([w * k + (i ? R(-0.02, 0.03) * w : 6), h * Math.pow(u, 1.1)]); }
+    const P = () => { c.beginPath(); A.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); for (let i = n; i >= 0; i--) c.lineTo(B[i][0], B[i][1]); c.closePath(); };
+    P(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = Brush.dark(col, 0.62); c.stroke(); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, Brush.dark(col, 0.42)); g.addColorStop(0.4, Brush.dark(col, 0.12)); g.addColorStop(0.78, Brush.lite(col, 0.24)); g.addColorStop(1, col); c.fillStyle = g; P(); c.fill(); c.save(); P(); c.clip();
+    // big facets, layers of stone, cracks
+    for (let i = 0; i < 9 + w * h / 9000; i++) { const x = R(-0.52, 0.52) * w, y = R(14, h), s = R(18, 52); c.fillStyle = Brush.a(R() < 0.5 ? Brush.lite(col, 0.32) : Brush.dark(col, 0.36), R(0.16, 0.36)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * R(0.5, 1), y + s * R(-0.2, 0.3)); c.lineTo(x + s * R(0.3, 0.8), y + s * R(0.7, 1.7)); c.lineTo(x - s * 0.2, y + s * R(0.5, 1.2)); c.closePath(); c.fill(); }
+    for (let y = 22; y < h; y += R(17, 30)) { c.strokeStyle = Brush.a(Brush.dark(col, 0.55), R(0.2, 0.46)); c.lineWidth = R(1.4, 3.4); c.beginPath(); c.moveTo(-w * 0.6, y); for (let q = -5; q <= 6; q++) c.lineTo(q * w * 0.11, y + R(-6, 6)); c.stroke(); c.strokeStyle = Brush.a(Brush.lite(col, 0.45), 0.3); c.lineWidth = 1.5; c.beginPath(); const x0 = R(-0.5, 0.2) * w; c.moveTo(x0, y + 4); c.lineTo(x0 + R(30, w * 0.4), y + 4 + R(-4, 4)); c.stroke(); }
+    const sh = c.createLinearGradient(0, 0, 0, 90); sh.addColorStop(0, Brush.a(Brush.dark(col, 0.7), 0.6)); sh.addColorStop(1, Brush.a(Brush.dark(col, 0.7), 0)); c.fillStyle = sh; c.fillRect(-w, 0, w * 2, 90); c.restore();
+    // little ledges with green, shells, a nest
+    for (let i = 0; i < w / 90; i++) { const x = R(-0.4, 0.4) * w, y = R(70, h * 0.55), s = R(20, 44); c.fillStyle = Brush.dark(col, 0.5); rrOn(c, x - s, y, s * 2, 9, 4); c.fill(); c.fillStyle = Brush.lite(col, 0.18); rrOn(c, x - s, y - 3, s * 2, 8, 4); c.fill(); if (L.leaf) for (let j = 0; j < 5; j++) { c.fillStyle = j & 1 ? L.leaf : Brush.dark(L.leaf, 0.24); Brush.clump(c, x - s + j * s * 0.5, y - 5, R(5, 10), 7); c.fill(); } }
+    if (L.leaf) { for (let i = 0; i < w / 26; i++) { const x = R(-0.5, 0.5) * w, l = R(24, 100); c.strokeStyle = Brush.a(Brush.dark(L.leaf, R(0.1, 0.4)), 0.95); c.lineWidth = R(1.6, 3.4); c.beginPath(); c.moveTo(x, 8); c.quadraticCurveTo(x + R(-9, 9), 8 + l * 0.5, x + R(-7, 7), 8 + l); c.stroke(); for (let j = 1; j < l / 9; j++) { c.fillStyle = Brush.a(j & 1 ? Brush.lite(L.leaf, 0.16) : Brush.dark(L.leaf, 0.16), 0.95); c.beginPath(); c.ellipse(x + (j & 1 ? 4 : -4), 8 + j * 9, 4.4, 2.6, j & 1 ? 0.6 : -0.6, 0, 6.3); c.fill(); } }
+      for (let i = 0; i < w / 11; i++) { const x = -w / 2 + i * 11 + R(-3, 3); c.fillStyle = Brush.dark(L.leaf, 0.3); Brush.clump(c, x, 9, R(8, 15), 8); c.fill(); } for (let i = 0; i < w / 11; i++) { const x = -w / 2 + i * 11 + R(-3, 3); c.fillStyle = i % 3 ? L.leaf : Brush.lite(L.leaf, 0.14); Brush.clump(c, x, 5, R(7, 12), 8); c.fill(); } }
+    c.fillStyle = Brush.dark(L.leaf || col, 0.45); rrOn(c, -w / 2 - 9, -1.5, w + 18, 12, 5); c.fill(); c.fillStyle = L.leaf ? Brush.lite(L.leaf, 0.12) : Brush.lite(col, 0.2); rrOn(c, -w / 2 - 8, -2, w + 16, 8, 4); c.fill(); c.fillStyle = Brush.a('#fffbe0', 0.5); c.fillRect(-w / 2 - 6, -2, w + 12, 2);
+    if (L.leaf && !o.bare) Brush.grass(c, -w / 2 - 6, w / 2 + 6, () => 1, 8, [L.leaf, Brush.lite(L.leaf, 0.2), Brush.dark(L.leaf, 0.2)], seed); if (w > 260 && L.leaf && !o.plain) GZART.dress(c, w, L, seed); if (o.fade !== 0) GZART.fade(c, -w, 0, w * 2, h * 0.5, h * 0.98);
+  },
+  // somebody lives in there: a door with a stoop, round windows, a ladder, a hoist
+  dress(c, w, L, seed) {
+    const R = Brush.rng(seed + 60), D = Brush.dark(L.rock, 0.66), hole = (x, y, r) => { c.fillStyle = D; circleOn(c, x, y, r + 6); c.fill(); c.fillStyle = L.wood; circleOn(c, x, y, r + 3.4); c.fill(); const g = c.createRadialGradient(x, y + 3, 1, x, y, r); g.addColorStop(0, '#fff2b8'); g.addColorStop(1, '#ffb04a'); c.fillStyle = g; circleOn(c, x, y, r); c.fill(); c.fillStyle = D; c.fillRect(x - 1.5, y - r, 3, r * 2); c.fillRect(x - r, y - 1.5, r * 2, 3); for (let i = -1; i < 2; i++) { c.fillStyle = i ? L.leaf : Brush.lite(L.leaf, 0.2); Brush.clump(c, x + i * r * 0.7, y + r + 5, r * 0.44, 7); c.fill(); } };
+    const lx = w * (seed & 1 ? 0.06 : -0.1), dx = w * (seed & 1 ? -0.24 : 0.2), dy = 158; c.fillStyle = D; rrOn(c, dx - 27, dy - 66, 54, 70, 26); c.fill(); Brush.boards(c, dx - 20, dy - 58, 40, 60, L.wood, seed, { up: true, row: 10, nails: 0 }); c.strokeStyle = D; c.lineWidth = 7; rrOn(c, dx - 21, dy - 60, 42, 66, 21); c.stroke(); c.fillStyle = '#ffd25a'; circleOn(c, dx + 11, dy - 24, 3); c.fill(); c.fillStyle = D; c.fillRect(dx - 62, dy + 1, 124, 13); Brush.boards(c, dx - 60, dy + 2, 120, 9, L.wood, 3, { row: 9 }); for (const k of [-44, 44]) Brush.beam(c, dx + k, dy + 12, dx + k * 0.5, dy + 44, 7, Brush.dark(L.wood, 0.2), 2); c.save(); c.translate(dx + 42, dy - 62); c.scale(0.62, 0.62); GZART.lamp(c); c.restore();
+    c.lineCap = 'round'; for (const [W2, q] of [[7, D], [4, '#dcb074']]) { c.strokeStyle = q; c.lineWidth = W2; c.beginPath(); for (const k of [-11, 11]) { c.moveTo(dx - 46 + k, 6); c.lineTo(dx - 46 + k, dy); } for (let y = 20; y < dy; y += 17) { c.moveTo(dx - 57, y); c.lineTo(dx - 35, y); } c.stroke(); } hole(lx, 92, 15); if (w > 420) { hole(-w * 0.38, 148, 13); hole(w * 0.38, 96, 14); }
+    const hx = w * (seed & 1 ? 0.27 : -0.3), l = 118 + R(0, 40); Brush.beam(c, hx - 34, 12, hx + 14, 12, 8, L.wood, 4); for (const [W2, q] of [[4.6, D], [2.4, '#f0cf98']]) { c.strokeStyle = q; c.lineWidth = W2; c.beginPath(); c.moveTo(hx, 14); c.lineTo(hx, l); c.moveTo(hx, l - 26); c.lineTo(hx - 19, l + 2); c.moveTo(hx, l - 26); c.lineTo(hx + 19, l + 2); c.stroke(); } Brush.crate(c, hx, l + 40, 40, {}); c.fillStyle = L.leaf; for (let i = 0; i < 4; i++) { Brush.clump(c, hx - 13 + i * 9, l - 2, 7, 7); c.fill(); }
+  },
+  boards(c, w, col, seed, o = {}) { for (let i = 0; i <= w / 84; i++) { const x = -w / 2 + 14 + i * (w - 28) / Math.max(1, Math.round(w / 84)); c.fillStyle = Brush.dark(col, 0.6); c.fillRect(x - 8, 10, 16, o.leg || 60); Brush.boards(c, x - 6, 10, 12, o.leg || 60, Brush.dark(col, 0.18), i + seed, { row: 12, up: true, nails: 0 }); } c.fillStyle = Brush.dark(col, 0.65); rrOn(c, -w / 2 - 6, -2.5, w + 12, 21, 4); c.fill(); for (let x = -w / 2 - 4, i = 0; x < w / 2 + 3; i++) { const l = Math.min(30 + (i * 37 + seed * 13) % 26, w / 2 + 4 - x); Brush.boards(c, x, -1, l - 1.4, 17, i % 3 ? col : Brush.lite(col, 0.1), i + seed, { row: 17 }); x += l; } c.fillStyle = 'rgba(255,246,216,0.6)'; c.fillRect(-w / 2 - 4, -1, w + 8, 2.4); c.fillStyle = 'rgba(40,14,30,0.35)'; c.fillRect(-w / 2 - 4, 12, w + 8, 4); },
+  rail(c, x0, x1, col, h = 30) { c.strokeStyle = Brush.dark(col, 0.6); for (const [d, q] of [[5, Brush.dark(col, 0.6)], [2.6, Brush.lite(col, 0.05)]]) { c.strokeStyle = q; c.lineWidth = d; c.lineCap = 'round'; c.beginPath(); const n = Math.max(1, Math.round((x1 - x0) / 46)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; c.moveTo(x, 0); c.lineTo(x, -h); } c.stroke(); c.lineWidth = d * 0.72; c.beginPath(); for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n; for (const y of [-h + 3, -h * 0.5]) { c.moveTo(a, y); c.quadraticCurveTo((a + b) / 2, y + 8, b, y); } } c.stroke(); } },
+  crag(c, L) { // the lookout, where it all begins
+    Brush.tree(c, -308, 6, 250, { leaf: '#4fa952', trunk: '#a27650' }, 3, 'palm'); Brush.tree(c, -262, 6, 190, { leaf: '#62b85c', trunk: '#a27650' }, 8, 'palm'); Brush.windmill(c, -152, 6, 236, { wall: '#fff2dc', roof: '#d9604a' }, 0.5); _gzShack(c, 26, -14, 176, 3, 4, { roof: '#d9604a' }); _gzShack(c, 146, -8, 128, 1, 2, { roof: '#3f8f96', flag: 0 }); GZART.rail(c, -350, -60, '#b9835a', 34); _gzBunting(c, -120, -196, 30, -236, 24, _GZFLAGS, 10); _gzBunting(c, 40, -238, 300, -120, 34, _GZFLAGS, 10); Brush.beam(c, 300, 2, 300, -124, 9, '#8a5a3a', 3); Brush.crate(c, -40, 1, 40, {}); Brush.crate(c, -34, -39, 30, { wood: '#c9955c' }); Brush.barrel(c, 218, 1, 44, {}); PSEA.cannon(c, 292, 2, 70); for (let i = 0; i < 5; i++) { c.fillStyle = '#12101e'; circleOn(c, 236 + i * 9 - (i > 2 ? 22 : 0), -6 - (i > 2 ? 9 : 0), 5.6); c.fill(); }
+    GZART.rock(c, 720, 640, L, 5); Brush.flowers(c, -350, 350, () => 0, ['#ff8f6a', '#ffe27a', '#ffffff'], 6, 40, 0.8); },
+  hut(c, w, L, seed) { _gzShack(c, -w * 0.18, -10, 150, seed & 1, seed, {}); _gzShack(c, w * 0.26, -8, 96, 2, seed + 3, { flag: 0 }); _gzBunting(c, -w * 0.18, -128, w * 0.4, -90, 22, _GZFLAGS, 9); Brush.barrel(c, w * 0.42, 1, 36, {}); GZART.rail(c, -w / 2, w / 2, L.wood); GZART.rock(c, w * 0.86, 560, L, seed, { bare: 1 }); GZART.boards(c, w, L.wood, seed, { leg: 46 }); },
+  ledge(c, w, L, seed) { Brush.tree(c, -w * 0.34, 4, 200, { leaf: '#57ad56', trunk: '#a27650' }, seed, 'palm'); Brush.crate(c, w * 0.06, 1, 52, {}); Brush.crate(c, w * 0.19, 1, 42, { wood: '#c9955c' }); Brush.crate(c, w * 0.1, -51, 38, { wood: '#a87848' }); for (let i = 0; i < 4; i++) PSEA.coin(c, w * 0.14 + i * 9, -92 + (i & 1) * 3, 7); Brush.barrel(c, -w * 0.1, 1, 46, {}); Brush.barrel(c, -w * 0.02, 1, 40, { wood: '#b8433a' }); Brush.beam(c, w * 0.3, 0, w * 0.3, -128, 8, '#8a5a3a', 2); Brush.beam(c, -w * 0.16, 0, -w * 0.16, -128, 8, '#8a5a3a', 4); _gzBunting(c, -w * 0.16, -122, w * 0.3, -122, 16, null, 9); for (let i = 0; i < 5; i++) { const x = -w * 0.1 + i * w * 0.085, y = -112 + Math.sin(i / 4 * 3.14) * 12; c.fillStyle = ['#ff6b5a', '#fff4dc', '#3fb6b0', '#ffd447', '#f7a6c0'][i]; if (i % 2) { c.beginPath(); c.moveTo(x - 11, y); c.lineTo(x + 11, y); c.lineTo(x + 13, y + 26); c.lineTo(x + 3, y + 26); c.lineTo(x, y + 14); c.lineTo(x - 3, y + 26); c.lineTo(x - 13, y + 26); c.fill(); } else { rrOn(c, x - 12, y, 24, 28, 3); c.fill(); c.fillStyle = 'rgba(40,20,50,0.25)'; for (let j = 0; j < 3; j++) c.fillRect(x - 12, y + 5 + j * 9, 24, 3.4); } } GZART.rock(c, w, 560, L, seed); },
+  skull(c, s, eyes = '#ffd98a') { c.fillStyle = '#4a3040'; c.beginPath(); c.arc(0, -s * 0.18, s * 0.56, 0, 6.3); c.fill(); const g = c.createRadialGradient(s * 0.16, -s * 0.4, s * 0.1, 0, -s * 0.1, s * 0.7); g.addColorStop(0, '#fff6e0'); g.addColorStop(1, '#c4ab90'); c.fillStyle = g; c.beginPath(); c.arc(0, -s * 0.18, s * 0.51, 2.7, 6.72); c.lineTo(s * 0.32, s * 0.34); c.lineTo(-s * 0.32, s * 0.34); c.closePath(); c.fill(); for (const k of [-1, 1]) { c.fillStyle = '#2c1a2c'; c.beginPath(); c.ellipse(k * s * 0.2, -s * 0.14, s * 0.13, s * 0.15, k * 0.2, 0, 6.3); c.fill(); if (eyes) { c.fillStyle = eyes; circleOn(c, k * s * 0.2, -s * 0.12, s * 0.055); c.fill(); } } c.fillStyle = '#2c1a2c'; c.beginPath(); c.moveTo(0, s * 0.02); c.lineTo(s * 0.06, s * 0.12); c.lineTo(-s * 0.06, s * 0.12); c.fill(); c.fillStyle = 'rgba(60,30,50,0.6)'; for (let i = -2; i <= 2; i++) c.fillRect(i * s * 0.11 - s * 0.012, s * 0.2, s * 0.025, s * 0.14); },
+  logs(c, x0, x1, h, col, seed) { const R = Brush.rng(seed); for (let x = x0, i = 0; x < x1; i++) { const w = R(19, 25), hh = h * R(0.92, 1.08); c.fillStyle = Brush.dark(col, 0.62); c.beginPath(); c.moveTo(x, 2); c.lineTo(x, -hh + 14); c.lineTo(x + w / 2, -hh - 6); c.lineTo(x + w, -hh + 14); c.lineTo(x + w, 2); c.fill(); const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, Brush.dark(col, 0.36)); g.addColorStop(0.65, Brush.mix(col, '#d9a566', R(0, 0.3))); g.addColorStop(1, Brush.dark(col, 0.14)); c.fillStyle = g; c.beginPath(); c.moveTo(x + 1.5, 2); c.lineTo(x + 1.5, -hh + 15); c.lineTo(x + w / 2, -hh - 3); c.lineTo(x + w - 1.5, -hh + 15); c.lineTo(x + w - 1.5, 2); c.fill(); c.strokeStyle = Brush.a(Brush.dark(col, 0.5), 0.5); c.lineWidth = 1.2; for (let j = 0; j < 3; j++) { const X = x + R(4, w - 4), Y = -R(10, hh - 20); c.beginPath(); c.moveTo(X, Y); c.lineTo(X + R(-1, 1), Y - R(10, 34)); c.stroke(); } x += w; } for (const u of [0.3, 0.74]) { c.fillStyle = Brush.dark(col, 0.6); c.fillRect(x0, -h * u - 5, x1 - x0, 11); c.fillStyle = '#e0bc88'; for (let x = x0 + 4; x < x1; x += 7) { c.save(); c.translate(x, -h * u); c.rotate(0.5); c.fillRect(-1.6, -5, 3.4, 10); c.restore(); } } },
+  fort(c, w, L) { GZART.logs(c, -w / 2 + 40, w / 2 - 6, 150, '#9a6844', 5); _gzShack(c, -w * 0.3, -96, 150, 3, 4, { roof: '#7f4a5f' }); for (const [x, s] of [[-96, 1], [150, 1]]) { c.fillStyle = '#331a22'; c.fillRect(x - 38, -126, 76, 104); c.fillStyle = s ? '#c8433c' : '#2c2a48'; c.fillRect(x - 34, -124, 68, 98); c.fillStyle = 'rgba(255,220,170,0.24)'; c.fillRect(x + 8, -124, 16, 98); c.save(); c.translate(x, -72); GZART.skull(c, 44, null); c.restore(); } PSEA.cannon(c, w * 0.36, 2, 74); PSEA.cannon(c, -4, 2, 74); for (let i = 0; i < 6; i++) { c.fillStyle = '#12101e'; circleOn(c, 66 + (i % 3) * 12 + (i > 2 ? 6 : 0) - (i > 4 ? 6 : 0), -7 - (i > 2 ? 10 : 0) - (i > 4 ? 10 : 0), 6.4); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; circleOn(c, 64 + (i % 3) * 12 + (i > 2 ? 6 : 0) - (i > 4 ? 6 : 0), -9 - (i > 2 ? 10 : 0) - (i > 4 ? 10 : 0), 1.8); c.fill(); } Brush.barrel(c, -w * 0.42, 1, 50, { wood: '#b8433a' }); for (const x of [-w * 0.18, w * 0.27]) { Brush.beam(c, x, 0, x, -86, 7, '#6a4030', 3); c.save(); c.translate(x, -84); c.scale(0.8, 0.8); GZART.lamp(c); c.restore(); }
+    GZART.rock(c, w * 0.96, 560, L, 17, { bare: 1 }); GZART.boards(c, w, L.wood, 9, { leg: 60 }); },
+  gate(c, w, L) { // the skull gate: they run in through its mouth
+    const R = Brush.rng(4); c.save(); Brush.stones(c, -130, -330, 270, 332, '#a39184', 6, { row: 22, moss: 1.4, round: 1 }); c.strokeStyle = '#3a2634'; c.lineWidth = 5; c.strokeRect(-130, -330, 270, 334); for (let i = 0; i < 6; i++) { Brush.stones(c, -140 + i * 50, -364, 36, 38, '#b5a294', i, { row: 18, moss: 0 }); c.strokeRect(-140 + i * 50, -364, 36, 38); } c.restore();
+    c.save(); c.translate(4, -176); c.scale(1.12, 1.12); GZART.skull(c, 178, '#ffb347'); c.restore(); c.fillStyle = '#1c0f1c'; c.beginPath(); c.moveTo(-58, 2); c.lineTo(-58, -78); c.quadraticCurveTo(4, -136, 66, -78); c.lineTo(66, 2); c.fill(); const g = c.createRadialGradient(4, -40, 6, 4, -40, 80); g.addColorStop(0, 'rgba(255,180,90,0.75)'); g.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(-55, 2); c.lineTo(-55, -76); c.quadraticCurveTo(4, -130, 63, -76); c.lineTo(63, 2); c.fill(); c.fillStyle = '#fff2d8'; for (let i = 0; i < 7; i++) { const x = -50 + i * 18; c.beginPath(); c.moveTo(x - 9, -92 - Math.sin(i / 6 * 3.14) * 20); c.lineTo(x + 9, -92 - Math.sin((i + 0.7) / 6 * 3.14) * 20); c.lineTo(x, -66 - Math.sin(i / 6 * 3.14) * 16); c.fill(); }
+    for (const x of [-104, 112]) { Brush.beam(c, x, -150, x, -186, 6, '#5a3428', 2); c.fillStyle = '#ff9a3a'; Brush.clump(c, x, -196, 11, 7, R); c.fill(); c.fillStyle = '#ffe27a'; Brush.clump(c, x, -194, 6, 7, R); c.fill(); }
+    GZART.rock(c, w * 0.94, 560, L, 23, { bare: 1 }); GZART.boards(c, w, L.wood, 12, { leg: 60 }); },
+  bridgeDeck(c, n) { c.fillStyle = '#331a22'; rrOn(c, -3, -3, n + 6, 24, 3); c.fill(); for (let x = 0, i = 0; x < n; i++, x += 26) Brush.boards(c, x, -1, Math.min(25, n - x), 19, i % 3 ? '#c08a54' : '#ad7845', i + 2, { up: true, row: 25, nails: 0 }); for (const y of [2, 13]) { c.fillStyle = '#3a2a38'; c.fillRect(0, y - 1, n, 5); c.fillStyle = '#8791a8'; c.fillRect(0, y, n, 1.6); for (let x = 13; x < n; x += 26) { c.fillStyle = '#c4cce0'; circleOn(c, x, y + 1.4, 2); c.fill(); } } },
+  // one of the fleet: 0, 0 = the floor of her crow's nest, the sea 320 below
+  ship(c, i) {
+    const S = [['#ff8f78', '#fff2dc', '#8f4a3c'], ['#58c4ba', '#fff2dc', '#7a5244'], ['#ffc94f', '#fff6e0', '#6a4660']][i % 3], R = Brush.rng(i + 3), sail = (x, y, w0, w1, h, k) => { c.save(); c.translate(x, y); PDART.sail(c, w0, w1, h, S[k ? 1 : 0], { seed: i * 3 + k, gull: k === 0 && w0 > 200 ? 'rgba(255,248,230,0.9)' : null }); if (k) { c.save(); c.beginPath(); c.rect(-w1, 0, w1 * 2, h * 0.92); c.clip(); c.fillStyle = Brush.a(S[0], 0.55); for (let q = 1; q < 4; q += 2) c.fillRect(-w1 * 0.45, h * (q / 5), w1 * 0.9, h * 0.16); c.restore(); } c.save(); c.translate(0, -4); c.scale(0.62, 0.62); PDART.yard(c, w0 * 1.72); c.restore(); c.restore(); };
+    // masts and sails, back to front
+    for (const [x, h] of [[-206, 250], [204, 236]]) { c.save(); c.translate(x, 220 - h - 40); c.scale(0.5, 0.5); PDART.mast(c, (h + 60) * 2, 30, i + 4); c.restore(); } c.save(); c.translate(0, -250); c.scale(0.58, 0.58); PDART.mast(c, 830, 34, i + 9); c.restore(); c.save(); c.translate(0, 34); PDART.shrouds(c, 300, 196); c.restore();
+    sail(-206, -6, 128, 150, 150, 1); sail(204, 4, 122, 142, 140, 1); sail(0, -214, 160, 186, 158, 0); sail(0, 44, 214, 236, 128, 1);
+    // the hull
+    const H = () => { c.beginPath(); c.moveTo(-330, 176); c.lineTo(-250, 190); c.quadraticCurveTo(0, 226, 250, 200); c.lineTo(346, 178); c.quadraticCurveTo(312, 270, 262, 370); c.lineTo(-262, 370); c.quadraticCurveTo(-322, 280, -330, 176); c.closePath(); }; H(); c.strokeStyle = '#2c1620'; c.lineWidth = 7; c.lineJoin = 'round'; c.stroke(); c.save(); H(); c.clip(); Brush.boards(c, -350, 160, 720, 220, S[2], i + 5, { row: 15 }); c.fillStyle = S[0]; c.beginPath(); c.moveTo(-350, 190); c.quadraticCurveTo(0, 246, 360, 190); c.lineTo(360, 208); c.quadraticCurveTo(0, 264, -350, 208); c.fill(); c.fillStyle = '#ffd98a'; c.beginPath(); c.moveTo(-350, 208); c.quadraticCurveTo(0, 264, 360, 208); c.lineTo(360, 213); c.quadraticCurveTo(0, 269, -350, 213); c.fill(); for (let q = -4; q <= 4; q++) { const x = q * 60, y = 262 - q * q * 1.4; c.fillStyle = '#2c1620'; rrOn(c, x - 15, y - 13, 30, 27, 4); c.fill(); c.fillStyle = '#ffd98a'; rrOn(c, x - 12, y - 10, 24, 21, 3); c.fill(); c.fillStyle = '#1a0f1c'; c.fillRect(x - 9, y - 7, 18, 15); c.fillStyle = '#5a6076'; circleOn(c, x, y + 1, 6); c.fill(); c.fillStyle = '#10101c'; circleOn(c, x, y + 1, 3.4); c.fill(); } const g = c.createLinearGradient(0, 190, 0, 340); g.addColorStop(0, 'rgba(255,220,160,0.2)'); g.addColorStop(1, 'rgba(10,20,50,0.6)'); c.fillStyle = g; c.fillRect(-350, 160, 720, 220); c.restore();
+    c.fillStyle = '#ffd98a'; c.beginPath(); c.moveTo(-332, 172); c.lineTo(-250, 186); c.quadraticCurveTo(0, 222, 250, 196); c.lineTo(350, 172); c.lineTo(350, 178); c.lineTo(250, 202); c.quadraticCurveTo(0, 228, -250, 192); c.lineTo(-332, 178); c.fill(); Brush.beam(c, 330, 186, 452, 130, 11, '#8a5233', 4); c.strokeStyle = '#4a2c34'; c.lineWidth = 2; for (const [a, b, d, e] of [[448, 131, 204, -30], [448, 131, 0, -240], [-318, 178, -206, -40]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); } for (let q = 0; q < 5; q++) { c.fillStyle = q & 1 ? '#ffe27a' : '#ffb347'; circleOn(c, -300 + q * 14, 150 + R(-1, 1), 0); c.fill(); }
+    // the nest itself
+    c.fillStyle = '#331a22'; c.beginPath(); c.moveTo(-92, 14); c.lineTo(-10, 56); c.lineTo(10, 56); c.lineTo(92, 14); c.fill(); for (const k of [-1, 1]) Brush.beam(c, k * 86, 16, k * 8, 54, 8, '#8a5233', 3); GZART.rail(c, -96, 96, '#c08a54', 32);
+    c.fillStyle = Brush.dark(S[0], 0.4); c.beginPath(); c.moveTo(-96, -26); c.quadraticCurveTo(0, -14, 96, -26); c.lineTo(94, -4); c.lineTo(-94, -4); c.fill(); c.fillStyle = S[0]; c.beginPath(); c.moveTo(-94, -24); c.quadraticCurveTo(0, -12, 94, -24); c.lineTo(92, -5); c.lineTo(-92, -5); c.fill(); for (let q = -4; q < 5; q += 2) { c.fillStyle = 'rgba(255,248,226,0.85)'; c.beginPath(); c.moveTo(q * 21 - 9, -19); c.lineTo(q * 21 + 9, -19); c.lineTo(q * 21 + 9, -5); c.lineTo(q * 21 - 9, -5); c.fill(); } GZART.boards(c, 192, '#c08a54', i + 3, { leg: 8 });
+  },
+  // the last ship of the fleet, whose foremast makes a good catapult: 0, 0 = the middle of her deck, the sea 180 below
+  big(c) {
+    const R = Brush.rng(8); c.save(); c.translate(-250, -430); c.scale(0.7, 0.7); PDART.mast(c, 640, 38, 5); c.restore(); c.save(); c.translate(-250, -400); PDART.sail(c, 250, 290, 250, '#fff0d6', { seed: 4, gull: '#c8433c' }); c.save(); c.translate(0, -5); c.scale(0.8, 0.8); PDART.yard(c, 400); c.restore(); c.restore(); c.save(); c.translate(-250, -300); PDART.shrouds(c, 230, 296); c.restore();
+    Brush.boards(c, -412, -96, 150, 98, '#a8583f', 3, { row: 14 }); c.strokeStyle = '#331a22'; c.lineWidth = 4; c.strokeRect(-412, -96, 150, 98); c.fillStyle = '#ffd98a'; c.fillRect(-420, -104, 166, 9); for (let i = 0; i < 3; i++) { c.fillStyle = '#331a22'; rrOn(c, -400 + i * 46, -78, 34, 46, 14); c.fill(); c.fillStyle = '#ffdf8a'; rrOn(c, -396 + i * 46, -74, 26, 38, 11); c.fill(); c.fillStyle = '#8a4a28'; c.fillRect(-384 + i * 46, -74, 2.4, 38); c.fillRect(-396 + i * 46, -56, 26, 2.4); }
+    GZART.rail(c, -262, 414, '#c08a54', 34); PSEA.cannon(c, -150, 2, 78); PSEA.cannon(c, -20, 2, 78); Brush.barrel(c, 62, 1, 46, {}); Brush.barrel(c, 98, 1, 42, { wood: '#b8433a' }); Brush.crate(c, 140, 1, 44, {});
+    const H = () => { c.beginPath(); c.moveTo(-440, -4); c.lineTo(424, -4); c.lineTo(520, -34); c.quadraticCurveTo(470, 120, 380, 260); c.lineTo(-360, 260); c.quadraticCurveTo(-452, 150, -440, -4); c.closePath(); }; H(); c.strokeStyle = '#2c1620'; c.lineWidth = 8; c.lineJoin = 'round'; c.stroke(); c.save(); H(); c.clip(); Brush.boards(c, -460, -40, 1000, 310, '#99503c', 7, { row: 17 }); for (const [y, h, col] of [[26, 24, '#2f8f96'], [50, 5, '#ffd98a'], [118, 16, '#ffd98a']]) { c.fillStyle = col; c.fillRect(-460, y, 1000, h); c.fillStyle = 'rgba(30,10,30,0.24)'; c.fillRect(-460, y + h * 0.7, 1000, h * 0.3); } for (let x = -390; x < 400; x += 76) { c.fillStyle = '#2c1620'; rrOn(c, x - 21, 64, 42, 40, 5); c.fill(); c.fillStyle = '#ffd98a'; rrOn(c, x - 18, 67, 36, 34, 4); c.fill(); c.fillStyle = '#1a0f1c'; c.fillRect(x - 13, 72, 26, 24); c.fillStyle = '#6a7088'; circleOn(c, x, 85, 10); c.fill(); c.fillStyle = '#10101c'; circleOn(c, x, 85, 6); c.fill(); } for (let i = 0; i < 26; i++) { c.fillStyle = Brush.a(i & 1 ? '#4f8a62' : '#2f5a56', 0.7); Brush.clump(c, R(-430, 430), R(170, 250), R(8, 20), 8, R); c.fill(); } const g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, 'rgba(255,220,160,0.22)'); g.addColorStop(1, 'rgba(10,20,50,0.6)'); c.fillStyle = g; c.fillRect(-460, -40, 1000, 310); c.restore();
+    Brush.beam(c, 490, -20, 650, -96, 15, '#8a5233', 4); c.save(); c.translate(506, 14); c.rotate(-0.16); GZART.skull(c, 62, null); c.fillStyle = '#ffc53d'; c.strokeStyle = '#6a3f12'; c.lineWidth = 3; c.beginPath(); c.moveTo(-26, -34); c.lineTo(-30, -58); c.lineTo(-14, -46); c.lineTo(0, -64); c.lineTo(14, -46); c.lineTo(30, -58); c.lineTo(26, -34); c.closePath(); c.stroke(); c.fill(); c.restore(); GZART.boards(c, 836, '#c08a54', 6, { leg: 6 });
+  },
+  // rock with ruins and pines, where the bridges are tied
+  tor(c, w, L, seed) { Brush.tree(c, -w * 0.33, 4, 190, { leaf: '#8f9a48', trunk: '#7a4a40' }, seed, 'pine'); Brush.tree(c, w * 0.36, 4, 150, { leaf: '#a4ac54', trunk: '#7a4a40' }, seed + 2, 'pine'); Brush.stones(c, -w * 0.18, -92, 58, 94, '#c4907c', seed, { row: 17 }); Brush.stones(c, w * 0.12, -64, 50, 66, '#c4907c', seed + 1, { row: 17 }); c.fillStyle = '#c4907c'; Brush.stones(c, -w * 0.2, -110, w * 0.2 + 30, 20, '#d8a48c', seed + 2, { row: 20 }); c.save(); c.translate(-w * 0.02, -30); GZART.skull(c, 44, null); c.restore(); Brush.barrel(c, w * 0.27, 1, 38, { wood: '#a84f3a' }); GZART.rock(c, w, 620, L, seed); },
+  // a thin needle of rock with a post on its top (0, 0), where a line is tied that has no deck
+  needle(c, L, seed) { const R = Brush.rng(seed), col = L.rock, w = 86; Brush.beam(c, 0, 44, 0, -18, 13, '#8a5a3a', seed); c.fillStyle = '#e0bc88'; for (let i = 0; i < 4; i++) { rrOn(c, -9, -10 + i * 5, 18, 4, 2); c.fill(); } const P = () => { c.beginPath(); c.moveTo(-w * 0.34, 40); c.lineTo(w * 0.32, 38); c.lineTo(w * 0.46, 120); c.lineTo(w * 0.4, 240); c.lineTo(w * 0.62, 400); c.lineTo(w * 0.7, 600); c.lineTo(-w * 0.66, 600); c.lineTo(-w * 0.54, 380); c.lineTo(-w * 0.36, 230); c.lineTo(-w * 0.44, 110); c.closePath(); }; P(); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = Brush.dark(col, 0.6); c.stroke(); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, Brush.dark(col, 0.4)); g.addColorStop(0.7, Brush.lite(col, 0.2)); g.addColorStop(1, col); c.fillStyle = g; c.fill(); c.save(); P(); c.clip(); for (let y = 60; y < 590; y += R(16, 28)) { c.strokeStyle = Brush.a(Brush.dark(col, 0.55), R(0.2, 0.45)); c.lineWidth = R(1.4, 3); c.beginPath(); c.moveTo(-w, y); for (let q = -3; q < 4; q++) c.lineTo(q * 16, y + R(-5, 5)); c.stroke(); } c.restore(); if (L.leaf) for (let i = -3; i <= 3; i++) { c.fillStyle = i & 1 ? L.leaf : Brush.dark(L.leaf, 0.2); Brush.clump(c, i * 9, 42 + Math.abs(i), 12, 8); c.fill(); } GZART.fade(c, -90, 0, 180, 240, 560); },
+  // the arm a ring hangs from (0, 0 = the ring), on a mast of its own
+  arm(c, L, seed) { c.save(); c.translate(64, -128); c.scale(0.5, 0.5); PDART.mast(c, 1240, 34, seed); c.restore(); Brush.beam(c, 70, -92, -34, -104, 11, L.wood, seed); Brush.beam(c, 62, -48, 14, -94, 8, L.wood, seed + 1); c.fillStyle = '#ffd98a'; circleOn(c, 64, -132, 8); c.fill(); c.strokeStyle = '#e0bc88'; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-6 + i * 3, -108); c.lineTo(-4 + i * 3, -90); c.stroke(); } c.save(); c.translate(64, 60); PDART.sail(c, 100, 116, 60, L.wood === '#8a5a44' ? '#8a4a68' : ['#ff8f78', '#58c4ba', '#ffc94f'][seed % 3], { seed }); c.restore(); GZART.fade(c, 0, 0, 160, 220, 470); },
+  ring(c, col = '#ffc53d') { c.lineWidth = 9; c.strokeStyle = '#6a3f12'; c.beginPath(); c.arc(0, 0, 17, 0, 6.3); c.stroke(); c.lineWidth = 5.6; c.strokeStyle = col; c.stroke(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.arc(0, 0, 18, 3.5, 5.2); c.stroke(); c.fillStyle = '#6a3f12'; rrOn(c, -6, -28, 12, 12, 4); c.fill(); c.fillStyle = Brush.lite(col, 0.25); rrOn(c, -4, -26, 8, 9, 3); c.fill(); },
+  hook(c) { c.lineCap = 'round'; c.lineJoin = 'round'; const P = () => { c.beginPath(); c.moveTo(0, 12); c.lineTo(0, 0); c.moveTo(0, 0); c.quadraticCurveTo(-12, 0, -11, -10); c.lineTo(-13.5, -7); c.moveTo(0, 0); c.quadraticCurveTo(12, 0, 11, -10); c.lineTo(13.5, -7); }; P(); c.lineWidth = 7; c.strokeStyle = '#1c1a2c'; c.stroke(); P(); c.lineWidth = 3.8; c.strokeStyle = '#aab4cc'; c.stroke(); c.lineWidth = 1.4; c.strokeStyle = '#ffffff'; c.beginPath(); c.moveTo(-1, 10); c.lineTo(-1, 1); c.moveTo(-9.6, -3); c.lineTo(-10.6, -8); c.stroke(); },
+};
+/* ---------- the powder caves: their roof and their floor, 600 px at a time ---------- */
+const GZIP_TOP = [[23360, 840], [23400, 900], [23540, 1010], [24000, 1020], [24600, 1090], [25400, 1160], [26200, 1240], [26860, 1280], [27120, 1190], [27780, 1170], [28300, 1280], [28800, 1390], [29300, 1290], [29460, 1200], [29500, 1100]];
+const GZIP_BOT = [[23360, 1470], [23620, 1440], [24040, 1440], [24150, 1690], [24800, 1760], [25390, 1700], [25480, 1790], [26200, 1880], [26700, 1880], [27060, 1900], [27760, 1890], [28300, 1990], [28900, 2030], [29300, 1860], [29460, 1700], [29500, 1690]];
+const gzipCut = (T, x, k) => { let y = T[T.length - 1][1]; for (let i = 1; i < T.length; i++) if (x < T[i][0]) { const a = T[i - 1], b = T[i], u = clamp((x - a[0]) / (b[0] - a[0]), 0, 1); y = a[1] + (b[1] - a[1]) * u; break; } return y + Math.sin(x * 0.021 + k) * 11 + Math.sin(x * 0.057 + k * 2) * 6; };
+const GZIP_LAMPS = [[23760, 1240, 1], [24160, 1110, 0], [24760, 1190, 0], [25260, 1240, 0], [25760, 1290, 0], [26340, 1330, 0], [26860, 1400, 0], [27450, 1290, 0], [28060, 1330, 0], [28560, 1440, 0], [29060, 1430, 0]];
+GZART.cave = (c, i, up) => { // chunk i: 600 px of rock, 0, 0 = its left side at y 0 of the level, moved by GZART.caveY
+  const L = GZIP_LOOKS.caves, T = up ? GZIP_TOP : GZIP_BOT, X0 = GZIP_CAVE0 + i * 600, R = Brush.rng(i * 5 + (up ? 2 : 1)), Y = GZART.caveY(i, up), f = x => gzipCut(T, X0 + x, up ? 1 : 4) - Y, far = up ? -900 : 900, col = L.rock, lite = up ? -1 : 1, xa = i ? -8 : 106, xb = i < 10 ? 608 : 24, P = (d = 0) => { c.beginPath(); c.moveTo(xa, far); for (let x = xa; x < xb; x += 8) c.lineTo(x, f(x) + d); c.lineTo(xb, f(xb) + d); c.lineTo(xb, far); c.closePath(); }; if (i === 0 || i === 10) { c.beginPath(); c.rect(xa, -2000, xb - xa, 4000); c.clip(); }
+  if (up) for (let q = 0; q < 9; q++) { const x = R(10, 590), l = R(30, 110), w = R(12, 26), y = f(x) - 10; c.fillStyle = Brush.dark(col, 0.62); c.beginPath(); c.moveTo(x - w - 3, y); c.quadraticCurveTo(x - w * 0.2, y + l * 0.4, x, y + l + 5); c.quadraticCurveTo(x + w * 0.3, y + l * 0.4, x + w + 3, y); c.fill(); const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, Brush.dark(col, 0.4)); g.addColorStop(0.7, Brush.lite(col, 0.12)); g.addColorStop(1, Brush.dark(col, 0.1)); c.fillStyle = g; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.16, y + l * 0.4, x, y + l); c.quadraticCurveTo(x + w * 0.26, y + l * 0.4, x + w, y); c.fill(); }
+  else { for (let q = 0; q < 5; q++) { const x = R(20, 580), k = R(), y = f(x) + 8; if (k < 0.4) PSEA.crystal(c, x, y, R(34, 70), ['#5fe0e8', '#ff9fd0', '#7fd8ff', '#ffd27a'][q % 4], q + i); else if (k < 0.62) { Brush.barrel(c, x, y, 46, { wood: '#b8433a' }); Brush.barrel(c, x + 36, y, 40, { wood: '#a83a34' }); Brush.barrel(c, x + 18, y - 42, 36, { wood: '#c04c40' }); } else if (k < 0.8) { Brush.crate(c, x, y, 46, { wood: '#8a5f44' }); Brush.crate(c, x + 40, y, 32, { wood: '#7a5240' }); } else Brush.mushroom(c, x, y, 44, { cap: '#3fc0b0' }, q); } }
+  P(); c.lineWidth = 6; c.strokeStyle = Brush.dark(col, 0.66); c.lineJoin = 'round'; c.stroke(); c.fillStyle = Brush.lite(col, 0.04); P(); c.fill(); c.save(); P(); c.clip(); for (let j = 1; j < 13; j++) { c.fillStyle = 'rgba(21,15,44,0.17)'; P(lite * j * 17); c.fill(); }
+  for (let q = 0; q < 46; q++) { const x = R(0, 545), y = f(x) + lite * R(6, 210), s = R(16, 50); c.fillStyle = Brush.a(R() < 0.45 ? Brush.lite(col, 0.24) : '#1c1438', R(0.14, 0.34)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + s, y + R(-8, 8)); c.lineTo(x + s * R(0.6, 1.1), y + s * R(0.4, 1)); c.lineTo(x + s * 0.1, y + s * R(0.4, 0.8)); c.closePath(); c.fill(); } for (let j = 1; j < 9; j++) { c.strokeStyle = Brush.a('#120c28', 0.32); c.lineWidth = R(1.6, 3.4); c.beginPath(); for (let x = -8; x <= 608; x += 24) c.lineTo(x, f(x) + lite * (j * 25 + 6) + R(-5, 5)); c.stroke(); } c.strokeStyle = Brush.a(up ? '#ffc890' : '#cfc0ff', up ? 0.3 : 0.5); c.lineWidth = up ? 5 : 7; c.beginPath(); for (let x = -8; x <= 608; x += 8) c.lineTo(x, f(x) + lite * 2); c.stroke();
+  // things half buried: bones, gems, gold
+  for (let q = 0; q < 5; q++) { const x = R(30, 570), y = f(x) + lite * R(44, 130), k = R(); if (k < 0.4) PSEA.gem(c, x, y, R(6, 10), ['#5fe0e8', '#ff8fb0', '#ffd27a'][q % 3]); else if (k < 0.7) { c.strokeStyle = '#cbbcae'; c.lineCap = 'round'; c.lineWidth = 5; const a = R(0, 3); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 24, y + Math.sin(a) * 24); c.stroke(); c.fillStyle = '#cbbcae'; for (const d of [0, 24]) { circleOn(c, x + Math.cos(a) * d - 3, y + Math.sin(a) * d, 4); c.fill(); circleOn(c, x + Math.cos(a) * d + 3, y + Math.sin(a) * d, 4); c.fill(); } } else { c.save(); c.translate(x, y); c.rotate(R(-0.6, 0.6)); GZART.skull(c, 26, null); c.restore(); } }
+  c.restore(); if (!up) for (let x = 0; x < 600; x += R(20, 60)) { c.fillStyle = Brush.a('#5fd0b8', 0.5); Brush.clump(c, x, f(x) + 3, R(4, 9), 7); c.fill(); }
+};
+const GZIP_CAVE0 = 23360; GZART.caveY = (i, up) => { const T = up ? GZIP_TOP : GZIP_BOT, X0 = GZIP_CAVE0 + i * 600; let m = up ? -1e9 : 1e9; for (let x = 0; x <= 600; x += 50) m = up ? Math.max(m, gzipCut(T, X0 + x, 1)) : Math.min(m, gzipCut(T, X0 + x, 4)); return up ? m + 110 : m - 90; };
+// the way in and the way out: the rim of the hill, seen from outside (kx -1 for the way out)
+GZART.mouth = c => { const col = '#9a6260', P = () => { c.beginPath(); c.moveTo(60, -620); c.lineTo(-60, -620); c.lineTo(-96, -420); c.lineTo(-58, -330); c.quadraticCurveTo(96, -210, 92, -10); c.quadraticCurveTo(94, 150, 6, 246); c.lineTo(-40, 380); c.lineTo(-20, 620); c.lineTo(150, 620); c.lineTo(210, 0); c.lineTo(150, -620); c.closePath(); }; P(); c.lineWidth = 7; c.lineJoin = 'round'; c.strokeStyle = '#3a2038'; c.stroke(); const g = c.createLinearGradient(-90, 0, 190, 0); g.addColorStop(0, Brush.lite(col, 0.22)); g.addColorStop(0.45, Brush.dark(col, 0.12)); g.addColorStop(1, '#241a40'); c.fillStyle = g; c.fill(); c.save(); P(); c.clip(); const R = Brush.rng(6); for (let i = 0; i < 70; i++) { const x = R(-100, 190), y = R(-610, 610), s = R(20, 54); c.fillStyle = Brush.a(R() < 0.5 ? Brush.lite(col, 0.3) : '#3a2038', R(0.14, 0.34)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + s, y + R(-9, 9)); c.lineTo(x + s * 0.8, y + s); c.lineTo(x, y + s * 0.7); c.fill(); } const q = c.createLinearGradient(30, 0, 200, 0); q.addColorStop(0, 'rgba(24,16,44,0)'); q.addColorStop(1, 'rgba(24,16,44,1)'); c.fillStyle = q; c.fillRect(-100, -620, 320, 1240); c.restore(); for (let i = 0; i < 22; i++) { const u = i / 21, y = -330 + u * 560, x = 88 - Math.pow((y + 30) / 300, 2) * 120; c.fillStyle = i & 1 ? '#8f9a4c' : '#6f7f44'; if (i % 3 !== 1) { Brush.clump(c, x - 8, y, R(9, 18), 8); c.fill(); } } };
+
+/* ---------- Queen Squawk: a gull as big as a rowing boat ---------- */
+GZART.qbody = c => { // body, neck and tail, looking right; 0, 0 = the middle of her
+  const O = '#28304c', W2 = '#fbfaf2', S = '#b9c6da', D = '#7d8cae'; c.lineJoin = 'round';
+  for (let i = 0; i < 5; i++) { const a = -0.26 + i * 0.15; c.save(); c.translate(-92, -2); c.rotate(a); c.fillStyle = O; c.beginPath(); c.ellipse(-46, 0, 57, 14, 0, 0, 6.3); c.fill(); c.fillStyle = i & 1 ? W2 : S; c.beginPath(); c.ellipse(-46, 0, 53, 10.4, 0, 0, 6.3); c.fill(); c.fillStyle = '#28304c'; c.beginPath(); c.ellipse(-88, 0, 11, 8, 0, 0, 6.3); c.fill(); c.restore(); }
+  const P = () => { c.beginPath(); c.moveTo(-112, -2); c.bezierCurveTo(-82, -50, -20, -58, 40, -46); c.bezierCurveTo(76, -44, 88, -74, 116, -78); c.lineTo(138, -28); c.bezierCurveTo(132, 22, 78, 58, 14, 58); c.bezierCurveTo(-50, 58, -96, 30, -112, -2); c.closePath(); }; P(); c.lineWidth = 8; c.strokeStyle = O; c.stroke(); const g = c.createLinearGradient(0, -60, 0, 60); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, W2); g.addColorStop(1, '#a9b8d4'); c.fillStyle = g; c.fill(); c.save(); P(); c.clip();
+  const R = Brush.rng(3); for (let j = 0; j < 7; j++) for (let i = 0; i < 17; i++) { const x = -104 + i * 14 + (j & 1) * 7, y = -26 + j * 13; c.strokeStyle = `rgba(110,130,170,${0.12 + j * 0.035})`; c.lineWidth = 1.8; c.beginPath(); c.arc(x, y, 7.4, 0.2, 2.9); c.stroke(); } for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(R(-70, 60), R(-44, -26), R(8, 20), 3, 0, 0, 6.3); c.fill(); }
+  c.fillStyle = D; c.beginPath(); c.moveTo(-120, -8); c.bezierCurveTo(-80, -58, -20, -62, 26, -50); c.bezierCurveTo(-14, -34, -64, -18, -120, 2); c.fill(); c.restore();
+  // a royal sash and pearls
+  c.strokeStyle = '#7a1c30'; c.lineWidth = 25; c.lineCap = 'butt'; c.beginPath(); c.moveTo(64, -40); c.quadraticCurveTo(72, 18, 26, 55); c.stroke(); c.strokeStyle = '#d8344a'; c.lineWidth = 19; c.stroke(); c.strokeStyle = '#ffd25a'; c.lineWidth = 3; for (const d of [-7, 7]) { c.beginPath(); c.moveTo(64 + d, -40); c.quadraticCurveTo(72 + d, 18, 26 + d, 55); c.stroke(); } for (let i = 0; i < 9; i++) { const u = i / 8, x = 88 + u * 46, y = -52 + Math.sin(u * 3.14) * 30 + u * 18; c.fillStyle = '#8a8fa8'; circleOn(c, x, y + 1, 6.4); c.fill(); c.fillStyle = '#fff8ee'; circleOn(c, x, y, 5.4); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, x - 1.6, y - 1.8, 1.7); c.fill(); }
+};
+GZART.qhead = (c, sad) => { // 0, 0 = where the neck ends; the upper beak and the crown belong to it
+  const O = '#28304c'; c.lineJoin = 'round'; c.fillStyle = O; c.beginPath(); c.ellipse(16, -28, 47, 43, 0, 0, 6.3); c.fill(); const g = c.createRadialGradient(24, -44, 6, 14, -28, 46); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f4f4f0'); g.addColorStop(1, '#b4c2da'); c.fillStyle = g; c.beginPath(); c.ellipse(16, -28, 43, 39, 0, 0, 6.3); c.fill();
+  // feathers behind the head
+  for (let i = 0; i < 3; i++) { c.fillStyle = O; c.beginPath(); c.moveTo(-20, -44 + i * 13); c.lineTo(-52 - i * 2, -54 + i * 18); c.lineTo(-24, -26 + i * 12); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-18, -41 + i * 13); c.lineTo(-44 - i * 2, -51 + i * 18); c.lineTo(-20, -29 + i * 12); c.fill(); }
+  // the upper beak
+  const B = () => { c.beginPath(); c.moveTo(44, -44); c.quadraticCurveTo(86, -50, 116, -26); c.quadraticCurveTo(124, -12, 112, 0); c.quadraticCurveTo(108, -14, 94, -15); c.quadraticCurveTo(68, -12, 46, -16); c.closePath(); }; B(); c.strokeStyle = O; c.lineWidth = 7; c.stroke(); const b = c.createLinearGradient(0, -48, 0, -8); b.addColorStop(0, '#ffe07a'); b.addColorStop(0.6, '#ffb52e'); b.addColorStop(1, '#e88a1c'); c.fillStyle = b; c.fill(); c.fillStyle = '#ff5a3a'; c.beginPath(); c.moveTo(111, -30); c.quadraticCurveTo(124, -12, 112, 0); c.quadraticCurveTo(108, -13, 98, -15); c.quadraticCurveTo(104, -24, 111, -30); c.fill(); c.fillStyle = O; c.beginPath(); c.ellipse(64, -33, 6, 2.6, 0.1, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(78, -39, 17, 2.6, 0.2, 0, 6.3); c.fill();
+  // eye, lashes, brow
+  c.fillStyle = O; c.beginPath(); c.ellipse(30, -42, 16, 17, 0, 0, 6.3); c.fill(); c.fillStyle = sad ? '#ffffff' : '#fff27a'; c.beginPath(); c.ellipse(30, -41, 13, 14, 0, 0, 6.3); c.fill(); c.fillStyle = '#161226'; circleOn(c, sad ? 32 : 36, sad ? -34 : -40, sad ? 7.4 : 5); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 38, sad ? -37 : -42, 2); c.fill(); if (sad) { c.fillStyle = '#6fc8ff'; c.beginPath(); c.moveTo(24, -26); c.quadraticCurveTo(16, -12, 24, -9); c.quadraticCurveTo(32, -12, 24, -26); c.fill(); } c.strokeStyle = O; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); if (sad) { c.moveTo(12, -52); c.lineTo(42, -66); } else { c.moveTo(10, -66); c.lineTo(50, -50); } c.stroke(); c.fillStyle = 'rgba(255,120,120,0.4)'; c.beginPath(); c.ellipse(22, -16, 11, 6, 0, 0, 6.3); c.fill();
+  // the crown
+  c.save(); c.translate(2, -66); c.rotate(sad ? -0.5 : -0.16); const K = () => { c.beginPath(); c.moveTo(-27, 6); c.lineTo(-33, -28); c.lineTo(-16, -13); c.lineTo(0, -38); c.lineTo(16, -13); c.lineTo(33, -28); c.lineTo(27, 6); c.quadraticCurveTo(0, 13, -27, 6); c.closePath(); }; K(); c.lineWidth = 7; c.strokeStyle = '#5a3410'; c.stroke(); const k = c.createLinearGradient(-30, 0, 30, 0); k.addColorStop(0, '#d9901c'); k.addColorStop(0.55, '#ffd23f'); k.addColorStop(0.8, '#fff0a0'); k.addColorStop(1, '#ffc53d'); c.fillStyle = k; c.fill(); for (const [x, y, q] of [[-33, -28, '#ff5a6a'], [0, -38, '#4fd8e8'], [33, -28, '#ff5a6a']]) { c.fillStyle = '#5a3410'; circleOn(c, x, y, 6.6); c.fill(); c.fillStyle = q; circleOn(c, x, y, 5); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, x - 1.4, y - 1.6, 1.6); c.fill(); } c.fillStyle = '#c8243c'; c.beginPath(); c.ellipse(0, -5, 6, 7.4, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(-2, -8, 1.8, 2.6, 0, 0, 6.3); c.fill(); c.fillStyle = '#4fd8e8'; for (const x of [-16, 16]) { circleOn(c, x, -3, 3.6); c.fill(); } c.restore();
+};
+GZART.qjaw = c => { const O = '#28304c', B = () => { c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(34, 2, 58, 6); c.quadraticCurveTo(40, 22, 6, 18); c.closePath(); }; B(); c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = O; c.stroke(); c.fillStyle = '#f09a24'; c.fill(); c.fillStyle = '#ff7f8f'; c.beginPath(); c.ellipse(20, 3, 17, 4.6, 0.1, 0, 6.3); c.fill(); };
+function gzipWing(S, W2, T, far, k = 1) { // shoulder, wrist, tip; the feathers fan out behind and, near the tip, along the arm
+  const O = '#28304c', n = 10, P = u => { const v = u < 0.5 ? u * 2 : (u - 0.5) * 2; return u < 0.5 ? [S[0] + (W2[0] - S[0]) * v, S[1] + (W2[1] - S[1]) * v] : [W2[0] + (T[0] - W2[0]) * v, W2[1] + (T[1] - W2[1]) * v]; }, dl = Math.hypot(T[0] - W2[0], T[1] - W2[1]) || 1, ox = (T[0] - W2[0]) / dl, oy = (T[1] - W2[1]) / dl;
+  const end = (u, l) => { const [x, y] = P(u), L = (u < 0.35 ? 106 + u * 40 : 120 - (u - 0.35) * 118) * l * k, m = u * u * 0.85, dx = -1 + (ox + 1) * m, dy = 0.14 + (oy - 0.14) * m, d = Math.hypot(dx, dy) || 1; return [x + dx / d * L, y + dy / d * L]; };
+  const shape = l => { ctx.beginPath(); ctx.moveTo(S[0], S[1]); ctx.quadraticCurveTo(W2[0] + 7 * k, W2[1], (W2[0] + T[0]) / 2 + 4 * k, (W2[1] + T[1]) / 2); ctx.lineTo(T[0], T[1]); let p = end(1, l); ctx.lineTo(p[0], p[1]); for (let i = n - 1; i >= 0; i--) { const e = end(i / n, l), q = P((i + 0.5) / n), mx = (p[0] + e[0]) / 2, my = (p[1] + e[1]) / 2, z = 0.2; ctx.quadraticCurveTo(mx + (mx - q[0]) * z, my + (my - q[1]) * z, e[0], e[1]); p = e; } ctx.closePath(); };
+  const ribs = (l, w, q) => { ctx.strokeStyle = q; ctx.lineWidth = w * k; ctx.beginPath(); for (let i = 1; i < n; i++) { const a = P(i / n), e = end(i / n, l); ctx.moveTo(a[0], a[1]); ctx.lineTo(e[0], e[1]); } ctx.stroke(); }; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  shape(1); ctx.strokeStyle = O; ctx.lineWidth = 9 * k; ctx.stroke(); ctx.fillStyle = far ? '#7383a4' : '#a6b5d0'; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = far ? '#2c3452' : '#39425f'; const r = 52 * k, [tx, ty] = end(0.97, 0.8); circle(tx, ty, r); ctx.fill(); ctx.fillStyle = '#ffffff'; for (let i = 7; i <= n; i++) { const e = end((i - 0.5) / n, 0.93); circle(e[0], e[1], 6 * k); ctx.fill(); } ribs(1, 3, far ? 'rgba(30,36,64,0.55)' : 'rgba(40,48,76,0.6)'); ctx.restore();
+  shape(0.6); ctx.strokeStyle = far ? 'rgba(30,36,64,0.6)' : 'rgba(40,48,76,0.7)'; ctx.lineWidth = 4 * k; ctx.stroke(); ctx.fillStyle = far ? '#93a2c0' : '#cdd7e8'; ctx.fill(); ctx.save(); ctx.clip(); ribs(0.6, 2, 'rgba(70,84,120,0.4)'); ctx.restore(); shape(0.3); ctx.strokeStyle = far ? 'rgba(30,36,64,0.4)' : 'rgba(40,48,76,0.45)'; ctx.lineWidth = 3 * k; ctx.stroke(); ctx.fillStyle = far ? '#b4c0d8' : '#f6f8fb'; ctx.fill();
 }
-function grappleDrawFront(st) {
-  const cam = st.cam;
-  ctx.save(); ctx.translate(-cam.x, 0);
-  grappleDrawAim(st, st.hop);
-  for (const q of st.parts) {
-    const a = clamp(q.life / q.max, 0, 1);
-    if (q.x < cam.x - 30 || q.x > cam.x + W + 30) continue;
-    ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') { grappleStar(q.x, q.y, q.size * 1.7, q.size * 0.7, q.r); ctx.fill(); }
-    else if (q.kind === 'feather') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.sin(q.r) * 0.8); ctx.beginPath(); ctx.ellipse(0, 0, q.size * 1.8, q.size * 0.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-    else { circle(q.x, q.y, q.size * (0.6 + 0.4 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  grappleDrawPolly(st);
-  for (const q of st.pops) {
-    // (a quick fade at the end: a half-see-through outline shows through the letters)
-    const a = clamp((1.3 - q.t) / 0.3, 0, 1), x = clamp(q.x, cam.x + 80, cam.x + W - 80), y = q.y - q.t * 30;
-    ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    // (the outline fades faster than the letters, so it never shows through them as they go)
-    ctx.globalAlpha = a * a * a;
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, q.size * 0.2); ctx.strokeStyle = 'rgba(28,26,54,0.85)'; ctx.strokeText(q.s, x, y);
-    ctx.globalAlpha = a; ctx.fillStyle = q.col; ctx.fillText(q.s, x, y);
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-}
-function grappleStar(x, y, ro, ri, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  ctx.closePath();
-}
-// sky, sun, clouds, far islands and sailboats (parallax)
-function grappleDrawSky(st) {
-  const cam = st.cam, t = G.clock;
-  const g = ctx.createLinearGradient(0, 0, 0, 310);
-  g.addColorStop(0, C.skyTop || '#55c3ef'); g.addColorStop(1, C.skyBot || '#fff2cf');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 312);
-  ctx.fillStyle = 'rgba(255,244,190,0.35)'; circle(820, 86, 74); ctx.fill();
-  ctx.save(); ctx.translate(820, 86); ctx.rotate(t * 0.05); ctx.fillStyle = 'rgba(255,248,210,0.3)';
-  ctx.beginPath(); for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.moveTo(-5, 46); ctx.lineTo(0, 86 + (i % 2) * 14); ctx.lineTo(5, 46); ctx.closePath(); } ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = 'rgba(255,246,190,0.98)'; circle(820, 86, 40); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(811, 78, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,214,120,0.75)'; ctx.lineWidth = 2; circle(820, 86, 40); ctx.stroke();
-  for (let k = 0; k < 7; k++) {
-    const cx = ((k * 230 - cam.x * 0.12 + t * 6) % 1610 + 1610) % 1610 - 200, cy = 50 + (hash(k + 40, 3) % 80);
-    const s = 0.8 + (hash(k, 9) % 50) / 100;
-    drawCloud(cx, cy, s * 1.15);
-  }
-  const hy = 300;
-  const sg = ctx.createLinearGradient(0, hy, 0, GRAPPLE.SEA);
-  sg.addColorStop(0, GRAPPLE_COL.far); sg.addColorStop(1, GRAPPLE_COL.seaTop);
-  ctx.fillStyle = sg; ctx.fillRect(0, hy, W, GRAPPLE.SEA - hy + 2);
-  for (let k = 0; k < 5; k++) {
-    const ix = ((k * 520 - cam.x * 0.22) % 2600 + 2600) % 2600 - 300, w = 150 + hash(k, 2) % 120, hgt = 30 + hash(k, 4) % 30;
-    ctx.fillStyle = GRAPPLE_COL.sand; ctx.beginPath(); ctx.ellipse(ix, hy + 2, w * 0.62, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = GRAPPLE_COL.island; ctx.beginPath(); ctx.ellipse(ix, hy, w * 0.5, hgt, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = GRAPPLE_COL.islandDk; ctx.beginPath(); ctx.ellipse(ix + w * 0.12, hy, w * 0.3, hgt * 0.7, 0, Math.PI, 0); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(ix, hy, w * 0.5 - 2, hgt - 2, 0, Math.PI * 1.12, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = GRAPPLE_COL.islandDk; ctx.beginPath(); for (let j = 0; j < 4; j++) { grappleDot(ix - w * 0.4 + (hash(k, j + 30) % Math.max(1, w * 0.8 | 0)), hy - 2, 4 + (j % 2) * 2.5); } ctx.fill();
-    ctx.fillStyle = 'rgba(40,120,110,0.22)'; ctx.beginPath(); ctx.ellipse(ix, hy + 8, w * 0.5, 4, 0, 0, Math.PI * 2); ctx.fill();
-    for (let j = 0; j < 2; j++) grapplePalm(ix - w * 0.2 + j * w * 0.36, hy - hgt * 0.75, 0.55, t + k);
-    if (k % 2 === 0) {
-      const lx = ix + w * 0.28;
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(lx - 5, hy - hgt - 26, 10, 30);
-      ctx.fillStyle = '#ef6a55'; ctx.fillRect(lx - 5, hy - hgt - 18, 10, 6); ctx.fillRect(lx - 5, hy - hgt - 6, 10, 6);
-      ctx.fillStyle = '#ffe08a'; ctx.fillRect(lx - 4, hy - hgt - 32, 8, 6);
-      ctx.fillStyle = '#c94a3a'; ctx.beginPath(); ctx.moveTo(lx - 6, hy - hgt - 32); ctx.lineTo(lx, hy - hgt - 38); ctx.lineTo(lx + 6, hy - hgt - 32); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(lx + 1, hy - hgt - 26, 4, 30);
-      ctx.strokeStyle = 'rgba(90,70,80,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(lx - 5, hy - hgt - 26, 10, 30);
-      ctx.fillStyle = 'rgba(255,240,170,' + (0.25 + 0.2 * Math.sin(t * 3 + k)) + ')'; circle(lx, hy - hgt - 29, 8); ctx.fill();
-    }
-  }
-  for (let k = 0; k < 4; k++) {
-    const bx = ((k * 380 - cam.x * 0.4 + t * 9) % 1520 + 1520) % 1520 - 160, by = hy + 26 + (k % 2) * 18;
-    ctx.fillStyle = '#7a5a3e'; ctx.beginPath(); ctx.moveTo(bx - 14, by); ctx.lineTo(bx + 14, by); ctx.lineTo(bx + 9, by + 5); ctx.lineTo(bx - 9, by + 5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.moveTo(bx, by - 2); ctx.lineTo(bx, by - 24); ctx.lineTo(bx + 12, by - 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = ['#ef6a55', '#5bd8c9', '#ffcf4a', '#b78cff'][k]; ctx.beginPath(); ctx.moveTo(bx - 1, by - 2); ctx.lineTo(bx - 1, by - 18); ctx.lineTo(bx - 10, by - 4); ctx.closePath(); ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); for (let k = 0; k < 18; k++) { const x = ((k * 97 - cam.x * 0.5) % 1000 + 1000) % 1000 - 20, y = hy + 8 + (hash(k, 11) % 110); ctx.moveTo(x, y); ctx.lineTo(x + 16 + (k % 3) * 6, y); } ctx.stroke();
-}
-function grapplePalm(x, y, s, t) {
-  ctx.strokeStyle = GRAPPLE_COL.trunk; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x, y + 40 * s); ctx.quadraticCurveTo(x + 8 * s, y + 18 * s, x + 4 * s, y); ctx.stroke();
-  const sw = Math.sin(t * 1.3) * 0.08;
-  for (let i = 0; i < 5; i++) {
-    const a = (i - 2) * 0.62 + sw;
-    ctx.fillStyle = i % 2 ? GRAPPLE_COL.palm : GRAPPLE_COL.palmDk;
-    ctx.save(); ctx.translate(x + 4 * s, y); ctx.rotate(a);
-    ctx.beginPath(); ctx.ellipse(0, -13 * s, 4.5 * s, 15 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-  ctx.fillStyle = '#8a5a2c'; circle(x + 2 * s, y + 3 * s, 2.6 * s); ctx.fill(); circle(x + 7 * s, y + 4 * s, 2.6 * s); ctx.fill();
-  ctx.lineCap = 'butt';
-}
-function grappleDrawBackSea(st) {
-  const cam = st.cam, S = GRAPPLE.SEA;
-  const g = ctx.createLinearGradient(0, S - 10, 0, H);
-  g.addColorStop(0, GRAPPLE_COL.seaTop); g.addColorStop(1, GRAPPLE_COL.seaDeep);
-  ctx.fillStyle = g; ctx.fillRect(cam.x - 10, S - 6, W + 20, H - S + 10);
-}
-function grappleDrawFrontSea(st) {
-  const cam = st.cam, S = GRAPPLE.SEA, t = G.clock;
-  const wy = x => S + 6 + Math.sin(x * 0.03 + t * 2.2) * 3;
-  ctx.fillStyle = 'rgba(47,179,201,0.8)';
-  ctx.beginPath(); ctx.moveTo(cam.x - 20, H + 2);
-  for (let x = cam.x - 20; x <= cam.x + W + 20; x += 12) ctx.lineTo(x, wy(x));
-  ctx.lineTo(cam.x + W + 20, H + 2); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(242,255,253,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let x = cam.x - 20; x <= cam.x + W + 20; x += 8) { if (x === cam.x - 20) ctx.moveTo(x, wy(x)); else ctx.lineTo(x, wy(x)); }
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-  const k0 = Math.floor((cam.x - 40) / 70), k1 = Math.ceil((cam.x + W + 40) / 70);
-  for (let k = k0; k <= k1; k++) for (let j = 0; j < 2; j++) {
-    const h = hash(k, j + 21), x = k * 70 + (h % 70) + Math.sin(t + h) * 6, y = S + 30 + j * 38 + (h >> 7) % 26;
-    ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x, y - 4, x + 10, y); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
-}
-function grappleDrawBeach(st, dock) {
-  const S = GRAPPLE.SEA, x1 = dock.x + 20;
-  // the beach (cached): dry and wet sand, ripples, shells, pebbles, grass tufts and a driftwood log
-  dkPic('gzBeach', 940, H - S + 50, 910, 50, c => {
-    const edge = () => { c.beginPath(); c.moveTo(-900, H - S + 10); c.lineTo(-900, -30); c.quadraticCurveTo(-200, -40, 30, 14); c.lineTo(30, H - S + 10); c.closePath(); };
-    c.fillStyle = '#d9b66a'; c.save(); c.translate(4, 4); edge(); c.fill(); c.restore();
-    c.fillStyle = GRAPPLE_COL.sand; edge(); c.fill();
-    c.save(); edge(); c.clip();
-    c.fillStyle = '#fff0c4'; c.beginPath(); c.ellipse(-420, -26, 360, 10, -0.01, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(160,110,40,0.22)'; c.beginPath(); c.moveTo(-900, 30); c.quadraticCurveTo(-200, 10, 30, 30); c.lineTo(30, 200); c.lineTo(-900, 200); c.fill();
-    c.strokeStyle = 'rgba(180,130,60,0.4)'; c.lineWidth = 1.2; c.beginPath();
-    for (let k = 0; k < 4; k++) for (let x = -880 + k * 17; x < -40; x += 52) { const yy = -18 + k * 7 + (x + 900) * 0.01; c.moveTo(x, yy); c.quadraticCurveTo(x + 10, yy - 3, x + 20, yy); }
-    c.stroke();
-    c.fillStyle = 'rgba(120,80,30,0.25)'; for (let i = 0; i < 220; i++) { c.beginPath(); c.arc(-890 + dkR(31, i) * 900, -30 + dkR(32, i) * 60, 0.9, 0, Math.PI * 2); c.fill(); }
-    c.restore();
-    for (let i = 0; i < 9; i++) dkPebble(c, -60 - i * 92 + dkR(33, i) * 30, -16 + dkR(34, i) * 16, 3 + dkR(35, i) * 2, 2 + dkR(36, i) * 1.4, ['#a89c90', '#b8aa98', '#9a8a7a'][i % 3], i);
-    for (let i = 0; i < 6; i++) {
-      const sx = -100 - i * 130, sy = -10 + (i % 3) * 6, col = ['#fff1e0', '#ffd0c0', '#ffe6a8'][i % 3];
-      c.fillStyle = col; c.beginPath(); c.arc(sx, sy, 3.6, Math.PI, 0); c.closePath(); c.fill();
-      c.strokeStyle = '#c9907a'; c.lineWidth = 0.7; c.beginPath(); for (let k = -2; k <= 2; k++) { c.moveTo(sx, sy); c.lineTo(sx + k * 1.6, sy - 3.2); } c.stroke();
-    }
-    for (let i = 0; i < 8; i++) {
-      const gx = -300 - i * 70 + dkR(37, i) * 30, gy = -30 + (gx + 900) * 0.002;
-      c.strokeStyle = '#6aa84a'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath();
-      for (let k = -2; k <= 2; k++) { c.moveTo(gx + k * 2, gy); c.quadraticCurveTo(gx + k * 3, gy - 8, gx + k * 5, gy - 13 + Math.abs(k) * 2); } c.stroke();
-      c.strokeStyle = '#9ad06a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(gx, gy); c.quadraticCurveTo(gx - 1, gy - 7, gx - 1, gy - 12); c.stroke(); c.lineCap = 'butt';
-    }
-    c.save(); c.translate(-480, -24); c.rotate(-0.04);
-    dkPlank(c, -40, -7, 80, 9, '#b89a7a', 450, { r: 4.5 });
-    c.fillStyle = '#d8c0a0'; c.beginPath(); c.ellipse(40, -2.5, 3.5, 4.5, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#8a6a4a'; c.lineWidth = 0.8; c.stroke();
-    c.beginPath(); c.ellipse(40, -2.5, 1.8, 2.4, 0, 0, Math.PI * 2); c.stroke();
-    c.restore();
-  }, x1, S);
-  grapplePalm(x1 - 150, S - 104, 1.3, G.clock);
-  grapplePalm(x1 - 270, S - 96, 1.1, G.clock + 1);
-}
-// a friendly pirate ship: hull, stern cabin, bowsprit, three masts (the middle one is the one you use), sails and flags
-function grappleDrawShip(st, sh) {
-  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, pal = sh.pal, S = GRAPPLE.SEA, nestY = dk - sh.nest;
-  const hop = st.hop, windDir = hop && (hop.wind || hop.gust) ? Math.sign(grappleWind(hop, t) || 1) : 1;
-  // the decorative masts and sails first (behind the main sail)
-  for (const [mx, mh, sc] of [[sh.mizzen, sh.mizzenH, 0.62], [sh.fore, sh.foreH, 0.75]]) {
-    grappleMastPole(mx, dk - mh, 6, mh);
-    grappleSail(mx, dk - mh + 10, dk - 34, 70 * sc, pal, t, windDir);
-    grapplePennant(mx, dk - mh, 18, pal.flag, t, windDir);
-  }
-  // the main mast, its sail and the crow's nest (back half)
-  grappleMastPole(sh.mast, nestY - 44, 8, sh.nest + 44);
-  const sy0 = nestY + 22, sy1 = dk - sh.ring - 34;
-  if (sy1 - sy0 > 30) grappleSail(sh.mast, sy0, sy1, 118, pal, t, windDir, true);
-  grapplePennant(sh.mast, nestY - 44, 30, pal.flag, t, windDir, true);
-  ctx.fillStyle = '#6e4422'; rr(sh.nestX0 - 2, nestY - 26, sh.nestX1 - sh.nestX0 + 4, 30, 6); ctx.fill();
-  // the rope ladder up to the nest
-  grappleLadder(sh.ladX, dk - 2, nestY + 2);
-  // the hull: planked, painted bands, brass-rimmed windows, the stern cabin and rails (one cached picture per look)
-  const fr = S - sh.deck0;
-  dkPic('gzHull|' + (sh.spec.pal || 'red') + '|' + L + '|' + fr, L + 36, fr + 82, 12, 46, c => grapplePaintHull(c, L, pal, fr), x, dk);
-  // the bowsprit and a smiling dolphin figurehead
-  ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x + L - 20, dk - 12); ctx.lineTo(x + L + 52, dk - 44); ctx.stroke();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = GRAPPLE_COL.ropeDk;
-  ctx.beginPath(); ctx.moveTo(x + L + 50, dk - 43); ctx.lineTo(sh.fore, dk - sh.foreH + 6); ctx.stroke();
-  ctx.lineCap = 'butt';
-  ctx.fillStyle = pal.trim; ctx.beginPath(); ctx.ellipse(x + L + 2, dk - 6, 9, 6, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; circle(x + L + 5, dk - 9, 1.4); ctx.fill();
-  // name board on the stern cabin roof
-  ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const nw = ctx.measureText(sh.name).width + 14;
-  ctx.fillStyle = '#f4e2b8'; rr(x + 36 - nw / 2, dk - 56, nw, 16, 5); ctx.fill();
-  ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 1.5; rr(x + 36 - nw / 2, dk - 56, nw, 16, 5); ctx.stroke();
-  text(sh.name, x + 36, dk - 47.5, 11, '#4a2a10', 'center', 'body');
-  // the capstan (on ships you arrive at) and the crew
-  grappleCapstan(st, sh, dk);
-  grappleCrew(st, sh, dk);
-  // the ring on its spar (or hanging from a swinging boom)
-  grappleRingDraw(st, sh);
-  if (sh.flagship) grappleChest(st, sh, dk);
-}
-// a friendly ship's hull in ship px (x 0 = the stern, y 0 = the deck, fr = deck to sea): strakes of planks in tones of
-// the ship's colour with grain, seams and treenails, the bright window band with brass-rimmed windows and flower boxes,
-// a darker lower band, round shading, the stern cabin (planked, framed windows with panes and curtains) and the rails
-function grapplePaintHull(c, L, pal, fr) {
-  const S = fr, bowY = -12;
-  const hull = () => {
-    c.beginPath(); c.moveTo(-4, -34); c.lineTo(70, -34); c.lineTo(74, -2); c.lineTo(L - 70, -2); c.quadraticCurveTo(L - 30, -4, L + 6, bowY - 10);
-    c.quadraticCurveTo(L - 6, S + 10, L - 46, S + 26); c.lineTo(40, S + 26); c.quadraticCurveTo(6, S + 18, -4, -34); c.closePath();
-  };
-  const base = dkHex(pal.hull), dark = dkHex(pal.hullDk);
-  c.fillStyle = base; hull(); c.fill();
-  c.save(); hull(); c.clip();
-  for (let k = 0, y = -36; y < S + 30; y += 9, k++) {
-    const tone = k % 3 === 0 ? base : k % 3 === 1 ? dkS(base, 0.06) : dkT(base, 0.05);
-    c.fillStyle = tone; c.fillRect(-12, y, L + 30, 9);
-    const off = (k % 2) * 40;
-    for (let bx = -40 + off; bx < L + 20; bx += 80) {
-      dkGrain(c, bx, y, 80, 9, tone, k * 53 + bx, false);
-      c.fillStyle = dkS(base, 0.45); c.fillRect(bx, y, 1.2, 9);
-      dkNail(c, bx - 3, y + 4.5, 0.8); dkNail(c, bx + 4, y + 4.5, 0.8);
-    }
-    c.fillStyle = dkS(base, 0.4); c.fillRect(-12, y + 8, L + 30, 1.2);
-    c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(-12, y + 9.2, L + 30, 0.8);
-  }
-  // the bright band with round windows (flower boxes, no cannons on these friendly ships)
-  const band = dkHex(pal.band);
-  c.fillStyle = band; c.fillRect(-10, 6, L + 20, 15);
-  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(-10, 6, L + 20, 1.5); c.fillStyle = dkS(band, 0.25); c.fillRect(-10, 19, L + 20, 2);
-  c.strokeStyle = dkS(band, 0.3); c.lineWidth = 1; c.beginPath();
-  for (let px = 30; px < L - 20; px += 40) { c.moveTo(px - 8, 13.5); c.quadraticCurveTo(px - 4, 10.5, px, 13.5); c.quadraticCurveTo(px + 4, 16.5, px + 8, 13.5); }
-  c.stroke();
-  for (let px = 50; px < L - 40; px += 40) {
-    c.fillStyle = 'rgba(40,20,0,0.3)'; c.beginPath(); c.arc(px + 0.8, 14.3, 6.6, 0, Math.PI * 2); c.fill();
-    const g = c.createLinearGradient(px - 6, 8, px + 6, 20); g.addColorStop(0, '#fff0a8'); g.addColorStop(0.5, '#e8b23a'); g.addColorStop(1, '#9a6a12');
-    c.fillStyle = g; c.beginPath(); c.arc(px, 13.5, 6.3, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5a3a1e'; c.beginPath(); c.arc(px, 13.5, 4.3, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(px, 13.5, 3.6, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#c99a50'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(px - 3.6, 13.5); c.lineTo(px + 3.6, 13.5); c.moveTo(px, 9.9); c.lineTo(px, 17.1); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.arc(px - 1.4, 12, 1, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#6a4408'; c.lineWidth = 0.9; c.beginPath(); c.arc(px, 13.5, 6.3, 0, Math.PI * 2); c.stroke();
-  }
-  // the lower band: darker planks with a glossy wet line
-  c.fillStyle = dark; c.fillRect(-10, S + 2, L + 20, 30);
-  c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(-10, S + 2, L + 20, 1.5);
-  c.strokeStyle = dkS(dark, 0.35); c.lineWidth = 1; c.beginPath(); for (let y = S + 10; y < S + 30; y += 8) { c.moveTo(-10, y); c.lineTo(L + 10, y); } c.stroke();
-  // lit edges on the band, a shaded stern and a lit bow, a darker belly
-  c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(-10, -2, L + 20, 2);
-  const hg = c.createLinearGradient(-4, 0, L + 6, 0); hg.addColorStop(0, 'rgba(0,0,0,0.2)'); hg.addColorStop(0.22, 'rgba(0,0,0,0)'); hg.addColorStop(0.85, 'rgba(255,255,255,0)'); hg.addColorStop(1, 'rgba(255,255,255,0.16)');
-  c.fillStyle = hg; c.fillRect(-10, -40, L + 20, S + 80);
-  const vg = c.createLinearGradient(0, -2, 0, S + 26); vg.addColorStop(0, 'rgba(255,255,255,0.1)'); vg.addColorStop(0.4, 'rgba(255,255,255,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)');
-  c.fillStyle = vg; c.fillRect(-10, -40, L + 20, S + 80);
-  c.restore();
-  c.strokeStyle = dkS(dark, 0.45); c.lineWidth = 2.2; hull(); c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(L - 66, 0); c.quadraticCurveTo(L - 28, -2, L + 2, bowY - 7); c.stroke();
-  // stern cabin: upright planks, framed windows with panes and curtains, a trim plank with a lit edge
-  const cab = dkHex(pal.cabin);
-  c.save(); rrOn(c, 4, -34, 64, 34, 4); c.clip();
-  dkBoards(c, 4, -34, 64, 34, cab, 61, { vert: true, bw: 8, r: 0 });
-  c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(56, -33, 12, 33);
-  c.restore();
-  c.strokeStyle = dkS(cab, 0.5); c.lineWidth = 1.5; rrOn(c, 4, -34, 64, 34, 4); c.stroke();
-  for (const wx of [18, 42]) {
-    c.fillStyle = 'rgba(30,15,0,0.3)'; rrOn(c, wx, -26, 15, 15, 3); c.fill();
-    dkPlank(c, wx - 1, -27, 14, 14, '#7a4a28', wx, { r: 3 });
-    c.fillStyle = '#ffe9a8'; rrOn(c, wx + 1.5, -24.5, 9, 9, 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(wx + 2.5, -23.5, 3, 3);
-    c.fillStyle = dkHex(pal.stripe); c.beginPath(); c.moveTo(wx + 1.5, -24.5); c.quadraticCurveTo(wx + 3, -20, wx + 1.5, -15.5); c.lineTo(wx + 1.5, -24.5); c.fill();
-    c.beginPath(); c.moveTo(wx + 10.5, -24.5); c.quadraticCurveTo(wx + 9, -20, wx + 10.5, -15.5); c.lineTo(wx + 10.5, -24.5); c.fill();
-    c.strokeStyle = '#7a4a28'; c.lineWidth = 1; c.beginPath(); c.moveTo(wx + 6, -24.5); c.lineTo(wx + 6, -15.5); c.moveTo(wx + 1.5, -20); c.lineTo(wx + 10.5, -20); c.stroke();
-    // a little flower box under it
-    c.fillStyle = '#8a5a2c'; c.fillRect(wx - 1, -11, 14, 4); c.fillStyle = '#5fb86e'; c.beginPath(); c.arc(wx + 2, -11.5, 2.2, 0, Math.PI * 2); c.arc(wx + 6, -12, 2.4, 0, Math.PI * 2); c.arc(wx + 10, -11.5, 2.2, 0, Math.PI * 2); c.fill();
-    c.fillStyle = ['#ff6b8a', '#ffd84a'][wx % 2]; c.beginPath(); c.arc(wx + 3, -13, 1.3, 0, Math.PI * 2); c.arc(wx + 9, -13.4, 1.3, 0, Math.PI * 2); c.fill();
-  }
-  dkPlank(c, -4, -38, 80, 5, dkHex(pal.trim), 62, { r: 2, lit: 0.5 });
-  // rails along the deck: turned posts and a top rail plank
-  const trim = dkHex(pal.trim);
-  for (let px = 80; px < L - 46; px += 22) {
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(px - 0.2, -15, 3, 13);
-    c.fillStyle = trim; c.fillRect(px - 1.2, -15, 2.6, 13); c.fillStyle = dkS(trim, 0.25); c.fillRect(px + 0.6, -15, 0.8, 13);
-    c.fillStyle = trim; c.beginPath(); c.ellipse(px + 0.1, -8.5, 2.3, 1.8, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = dkS(trim, 0.45); c.lineWidth = 0.7; c.stroke();
-  }
-  dkPlank(c, 74, -18, L - 120, 4, trim, 63, { r: 2, lit: 0.5, outline: dkS(trim, 0.45) });
-}
-// a mast: a round pole with grain (lit left, shaded right) and iron bands, cached per size
-function grappleMastPole(x, y, w, h) {
-  h = Math.round(h);
-  dkPic('gzMast|' + w + '|' + h, w + 6, h + 2, w / 2 + 3, 0, c => {
-    c.fillStyle = GRAPPLE_COL.woodDk; c.fillRect(-w / 2, 0, w, h);
-    dkGrain(c, -w / 2, 0, w, h, '#7a4c26', w * 1000 + h, true);
-    const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, 'rgba(255,220,170,0.12)'); g.addColorStop(0.3, 'rgba(255,220,170,0.3)'); g.addColorStop(0.55, 'rgba(255,220,170,0)'); g.addColorStop(1, 'rgba(30,10,0,0.35)');
-    c.fillStyle = g; c.fillRect(-w / 2, 0, w, h);
-    for (let by = 18; by < h - 10; by += 56) { c.fillStyle = '#4a4e5c'; c.fillRect(-w / 2 - 1, by, w + 2, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-w / 2 - 1, by, w + 2, 0.9); }
-    c.strokeStyle = '#4a2a10'; c.lineWidth = 1.2; c.strokeRect(-w / 2, 0, w, h);
-  }, x, y);
-}
-function grappleSail(mx, y0, y1, w, pal, t, windDir, big) {
-  const bil = (big ? 12 : 7) * windDir + Math.sin(t * 2 + mx) * 2;
-  ctx.fillStyle = GRAPPLE_COL.woodDk; ctx.fillRect(mx - w / 2 - 4, y0 - 3, w + 8, 5);
-  ctx.beginPath();
-  ctx.moveTo(mx - w / 2, y0); ctx.lineTo(mx + w / 2, y0);
-  ctx.quadraticCurveTo(mx + w / 2 + bil, (y0 + y1) / 2, mx + w / 2 - 4, y1);
-  ctx.lineTo(mx - w / 2 + 4, y1);
-  ctx.quadraticCurveTo(mx - w / 2 + bil, (y0 + y1) / 2, mx - w / 2, y0);
-  ctx.closePath();
-  ctx.fillStyle = pal.sail; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = pal.stripe; ctx.globalAlpha = 0.85;
-  const n = big ? 3 : 2, sw = w / (n * 2 + 1);
-  for (let i = 0; i < n; i++) ctx.fillRect(mx - w / 2 + sw * (1 + i * 2) + bil * 0.4, y0, sw, y1 - y0 + 2);
-  ctx.globalAlpha = 1;
-  if (big) {
-    // a smiley sun patch
-    const cy = (y0 + y1) / 2, cx = mx + bil * 0.5, r = Math.min(16, (y1 - y0) * 0.28);
-    ctx.fillStyle = '#ffe08a'; circle(cx, cy, r); ctx.fill();
-    ctx.strokeStyle = '#a8770f'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy + r * 0.1, r * 0.55, 0.3, Math.PI - 0.3); ctx.stroke();
-    ctx.fillStyle = '#a8770f'; circle(cx - r * 0.35, cy - r * 0.25, 1.6); ctx.fill(); circle(cx + r * 0.35, cy - r * 0.25, 1.6); ctx.fill();
-  }
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(80,50,20,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-}
-function grapplePennant(mx, y, len, col, t, dir, big) {
-  const d = dir || 1, wv = Math.sin(t * 6 + mx) * 3;
-  ctx.fillStyle = col;
-  ctx.beginPath(); ctx.moveTo(mx, y); ctx.quadraticCurveTo(mx + d * len * 0.5, y + 3 + wv, mx + d * len, y + 6 + wv * 0.6); ctx.lineTo(mx, y + 12); ctx.closePath(); ctx.fill();
-  if (big) { ctx.fillStyle = '#ffffff'; grappleStar(mx + d * len * 0.38, y + 6 + wv * 0.4, 4, 1.8, 0); ctx.fill(); }
-  ctx.fillStyle = GRAPPLE_COL.brass; circle(mx, y - 2, 3.5); ctx.fill();
-}
-function grappleLadder(lx, y0, y1) {
-  ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(lx - 7, y0); ctx.lineTo(lx - 6, y1); ctx.moveTo(lx + 7, y0); ctx.lineTo(lx + 6, y1); ctx.stroke();
-  ctx.strokeStyle = GRAPPLE_COL.rope; ctx.lineWidth = 2.2;
-  ctx.beginPath(); for (let y = y0 - 8; y > y1 + 2; y -= 14) { ctx.moveTo(lx - 7, y); ctx.lineTo(lx + 7, y); } ctx.stroke();
-}
-// the front of the crow's nest (drawn over the players' feet)
-function grappleDrawNestFront(st, sh) {
-  const t = st.t, dk = grappleDeckY(sh, t), nestY = dk - sh.nest, x0 = sh.nestX0, x1 = sh.nestX1;
-  if (sh.dock) {
-    ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x0 - 2, nestY - 16); ctx.lineTo(x1 + 2, nestY - 16); ctx.stroke();
-    ctx.beginPath(); for (let px = x0; px <= x1; px += 15) { ctx.moveTo(px, nestY - 16); ctx.lineTo(px, nestY); } ctx.stroke();
-  } else {
-    dkPic('gzNest|' + sh.pal.trim + '|' + (x1 - x0), x1 - x0 + 20, 28, 10, 20, c => {
-      c.fillStyle = 'rgba(30,15,0,0.25)'; rrOn(c, -2, -12, x1 - x0 + 8, 20, 5); c.fill();
-      c.save(); rrOn(c, -4, -14, x1 - x0 + 8, 20, 5); c.clip();
-      dkBoards(c, -4, -14, x1 - x0 + 8, 20, GRAPPLE_COL.wood, 440, { vert: true, bw: 7, r: 0 });
-      const g = c.createLinearGradient(-4, 0, x1 - x0 + 4, 0); g.addColorStop(0, 'rgba(255,230,190,0.2)'); g.addColorStop(0.3, 'rgba(255,230,190,0)'); g.addColorStop(1, 'rgba(30,10,0,0.35)');
-      c.fillStyle = g; c.fillRect(-4, -14, x1 - x0 + 8, 20);
-      c.fillStyle = '#4a4e5c'; c.fillRect(-4, -2, x1 - x0 + 8, 3); c.fillStyle = '#9aa0ae'; c.fillRect(-4, -2, x1 - x0 + 8, 0.9);
-      c.restore();
-      c.strokeStyle = GRAPPLE_COL.woodDk; c.lineWidth = 1.6; rrOn(c, -4, -14, x1 - x0 + 8, 20, 5); c.stroke();
-      dkPlank(c, -6, -16, x1 - x0 + 12, 4, dkHex(sh.pal.trim), 441, { r: 2, lit: 0.5 });
-    }, x0, nestY);
-  }
-  // the gold X where the thrower stands (and the zipper grabs the handle)
-  const hop = st.hop;
-  if (hop && !hop.done && hop.from === sh.k) {
-    const pulse = 0.65 + 0.35 * Math.sin(G.clock * 5);
-    ctx.globalAlpha = pulse; ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    const sx = sh.spotX, sy = nestY + 10;
-    ctx.beginPath(); ctx.moveTo(sx - 6, sy - 4); ctx.lineTo(sx + 6, sy + 4); ctx.moveTo(sx + 6, sy - 4); ctx.lineTo(sx - 6, sy + 4); ctx.stroke();
-    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
-  }
-}
-function grappleRingDraw(st, sh) {
-  const t = st.t, rg = grappleRing(st, sh, t), dk = grappleDeckY(sh, t), hop = st.hop;
-  const target = hop && !hop.done && hop.to === sh.k;
-  if (sh.boom) {
-    // a boom from the mast, the ring swinging from its end on a short rope
-    const by = rg.y - 46;
-    ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sh.mast, by + 10); ctx.lineTo(rg.x - 4, by); ctx.stroke();
-    ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(rg.x - 4, by); ctx.lineTo(rg.x, rg.y - 13); ctx.stroke();
-    ctx.lineCap = 'butt';
-  } else {
-    ctx.fillStyle = GRAPPLE_COL.woodDk; ctx.fillRect(rg.x + 6, rg.y - 2, sh.mast - rg.x - 6, 5);
-  }
-  const gold = target ? hop.gold : 0, r = GRAPPLE.ringR * (gold >= 2 ? GRAPPLE.superRing : gold >= 1 ? GRAPPLE.goldRing : 1);
-  if (target && (hop.phase === 'aim' || hop.phase === 'fly' || hop.phase === 'reel')) {
-    // a soft glow so the target is easy to find
-    ctx.fillStyle = gold ? 'rgba(255,214,90,0.4)' : 'rgba(255,255,255,0.35)'; circle(rg.x, rg.y, r + 9 + Math.sin(G.clock * 4) * 2); ctx.fill();
-  }
-  ctx.strokeStyle = GRAPPLE_COL.brassDk; ctx.lineWidth = 6; circle(rg.x, rg.y, r); ctx.stroke();
-  ctx.strokeStyle = gold ? '#ffe27a' : GRAPPLE_COL.brass; ctx.lineWidth = 3.5; circle(rg.x, rg.y, r); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(rg.x, rg.y, r, -2.4, -1.4); ctx.stroke();
-  void dk;
-}
-function grappleCapstan(st, sh, dk) {
-  const hop = st.hop, active = hop && !hop.done && hop.to === sh.k && (hop.phase === 'haul' || hop.phase === 'arrive');
-  const cx = sh.capX, rot = active ? hop.capRot : 0;
-  const gold = active && hop.capGold;
-  dkPic('gzCapstan' + (gold ? 'G' : ''), 36, 36, 18, 33, c => {
-    const wd = gold ? '#ffd75e' : GRAPPLE_COL.wood;
-    c.fillStyle = 'rgba(20,20,40,0.2)'; c.beginPath(); c.ellipse(1, 0, 16, 3.5, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = GRAPPLE_COL.woodDk; rrOn(c, -13, -26, 26, 26, 4); c.fill();
-    c.save(); rrOn(c, -11, -24, 22, 22, 3); c.clip();
-    dkBoards(c, -11, -24, 22, 22, wd, 420, { vert: true, bw: 5.5, r: 0 });
-    for (let y = -20; y < -4; y += 4) { c.fillStyle = GRAPPLE_COL.ropeDk; c.fillRect(-11, y, 22, 1.8); c.fillStyle = '#e8cf98'; c.fillRect(-11, y + 0.3, 22, 0.8); }
-    const g = c.createLinearGradient(-11, 0, 11, 0); g.addColorStop(0, 'rgba(0,0,0,0.16)'); g.addColorStop(0.3, 'rgba(255,240,200,0.3)'); g.addColorStop(0.55, 'rgba(255,240,200,0)'); g.addColorStop(1, 'rgba(0,0,0,0.36)');
-    c.fillStyle = g; c.fillRect(-11, -24, 22, 22);
-    c.restore();
-    c.strokeStyle = '#4a2a10'; c.lineWidth = 1.4; rrOn(c, -13, -26, 26, 26, 4); c.stroke();
-    dkPlank(c, -15, -30, 30, 6, GRAPPLE_COL.woodLt, 421, { r: 3 });
-    for (const bx of [-10, -3.5, 3.5, 10]) dkRivet(c, bx, -27, 0.9, '#c0c4ce');
-  }, cx, dk);
-  // the bars, turning
-  ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const a = rot + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
-    ctx.globalAlpha = s < 0 ? 0.55 : 1;
-    ctx.beginPath(); ctx.moveTo(cx, dk - 28); ctx.lineTo(cx + c * 26, dk - 28 + s * 4); ctx.stroke();
-  }
-  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-  if (active && hop.heaveA > 0) { ctx.strokeStyle = 'rgba(255,255,255,' + hop.heaveA * 0.8 + ')'; ctx.lineWidth = 2; circle(cx, dk - 18, 22 + (1 - hop.heaveA) * 10); ctx.stroke(); }
-}
-// a friendly pirate crew member or two on the foredeck (they cheer a catch)
-function grappleCrew(st, sh, dk) {
-  const n = sh.crew, cheer = (st.crewCheer && st.crewCheer.ship === sh.k) || (st.crewCheer2 && st.crewCheer2.ship === sh.k) || (st.fin && sh.flagship);
-  for (let i = 0; i < n; i++) {
-    const cx = sh.x + sh.L - 64 - i * 34, h = hash(sh.k * 7 + i, 5), bounce = cheer ? Math.abs(Math.sin(G.clock * 9 + i)) * 6 : Math.sin(G.clock * 2 + i) * 1;
-    grapplePirate(cx, dk - bounce, ['#ffd2a8', '#c98a5a', '#f2c08a', '#8a5a3a'][h % 4], ['#ef6a55', '#5b95ff', '#3fc0b4', '#b78cff', '#ffcf4a'][(h >> 3) % 5], cheer, i % 2 ? -1 : 1, h);
-  }
-}
-function grapplePirate(x, y, skin, band, cheer, face, h) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
-  // legs and boots
-  ctx.fillStyle = '#4a3a6a'; ctx.fillRect(-6, -10, 5, 10); ctx.fillRect(1, -10, 5, 10);
-  ctx.fillStyle = '#2a2030'; ctx.fillRect(-7, -3, 7, 3); ctx.fillRect(1, -3, 7, 3);
-  // striped shirt
-  ctx.fillStyle = '#ffffff'; rr(-9, -28, 18, 19, 6); ctx.fill();
-  ctx.fillStyle = band; for (let yy = -25; yy < -10; yy += 5) ctx.fillRect(-9, yy, 18, 2.4);
-  // arms
-  ctx.strokeStyle = skin; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-  const wv = Math.sin(G.clock * 12 + h) * 4;
-  if (cheer) { ctx.beginPath(); ctx.moveTo(-8, -24); ctx.lineTo(-14, -38 + wv); ctx.moveTo(8, -24); ctx.lineTo(14, -38 - wv); ctx.stroke(); }
-  else { ctx.beginPath(); ctx.moveTo(-8, -24); ctx.lineTo(-11, -13); ctx.moveTo(8, -24); ctx.lineTo(11, -13); ctx.stroke(); }
-  ctx.lineCap = 'butt';
-  // head, bandana, smile
-  ctx.fillStyle = skin; circle(0, -36, 9); ctx.fill();
-  ctx.fillStyle = band; ctx.beginPath(); ctx.arc(0, -38, 9.5, Math.PI, 0); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-9, -39); ctx.lineTo(-15, -35); ctx.lineTo(-11, -32); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffffff'; for (const dx of [-4, 3]) { circle(dx, -41.5, 1.3); ctx.fill(); }
-  ctx.fillStyle = C.ink; circle(-3, -35, 1.4); ctx.fill(); circle(3, -35, 1.4); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, -33, 3.2, 0.2, Math.PI - 0.2); ctx.stroke();
-  if (h % 3 === 0) { ctx.fillStyle = '#6e4422'; ctx.beginPath(); ctx.ellipse(0, -29, 5, 2.6, 0, 0, Math.PI); ctx.fill(); } // a beard
-  ctx.restore();
-}
-function grappleChest(st, sh, dk) {
-  const open = st.fin && st.fin.t > 1.2, x = sh.mast + 70, y = dk;
-  dkPic('gzChest', 56, 36, 28, 31, c => {
-    c.fillStyle = 'rgba(20,20,40,0.2)'; c.beginPath(); c.ellipse(1, 0, 26, 3.5, 0, 0, Math.PI * 2); c.fill();
-    c.save(); rrOn(c, -22, -26, 44, 26, 4); c.clip(); dkBoards(c, -22, -26, 44, 26, '#8a5a2c', 430, { bw: 8.7, r: 0 }); c.restore();
-    c.strokeStyle = '#4a2a10'; c.lineWidth = 1.6; rrOn(c, -22, -26, 44, 26, 4); c.stroke();
-    c.fillStyle = '#4a4e5c'; for (const [kx, ky] of [[-22, -26], [17, -26], [-22, -5], [17, -5]]) c.fillRect(kx, ky, 5, 5);
-    c.fillStyle = GRAPPLE_COL.brass; c.fillRect(-22, -16, 44, 4); c.fillStyle = '#fff0a8'; c.fillRect(-22, -16, 44, 1); c.fillStyle = GRAPPLE_COL.brassDk; c.fillRect(-22, -12.8, 44, 0.8);
-    for (const sx of [-17, -9, 9, 17]) dkRivet(c, sx, -14, 0.8, '#ffe08a');
-    c.fillStyle = GRAPPLE_COL.brass; rrOn(c, -3.5, -22, 7, 11, 1.5); c.fill(); c.strokeStyle = GRAPPLE_COL.brassDk; c.lineWidth = 0.9; c.stroke();
-    c.fillStyle = '#5a3a08'; c.beginPath(); c.arc(0, -17.5, 1.2, 0, Math.PI * 2); c.fill();
-  }, x, y);
-  if (open) {
-    ctx.fillStyle = '#ffd75e'; ctx.beginPath(); ctx.ellipse(x, y - 26, 20, 8, 0, Math.PI, 0); ctx.fill();
-    for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#ffe9a0' : '#ffc53d'; circle(x - 14 + i * 7, y - 30 - (i % 2) * 3, 4); ctx.fill(); }
-    ctx.fillStyle = '#7a4a22'; ctx.save(); ctx.translate(x - 22, y - 26); ctx.rotate(-1.9); rr(0, -4, 44, 12, 5); ctx.fill(); ctx.restore();
-    for (let i = 0; i < 3; i++) { const a = G.clock * 3 + i * 2.1; ctx.fillStyle = '#fff6c0'; grappleStar(x + Math.cos(a) * 26, y - 40 + Math.sin(a) * 8, 4, 1.6, a); ctx.fill(); }
-  } else { ctx.fillStyle = '#7a4a22'; rr(x - 23, y - 34, 46, 12, 6); ctx.fill(); ctx.fillStyle = GRAPPLE_COL.brass; ctx.fillRect(x - 3, y - 30, 6, 8); }
-}
-// the dock: a wooden pier with a lookout tower (the first crow's nest), barrels and a crab
-function grappleDrawDock(st, sh) {
-  const t = st.t, dk = grappleDeckY(sh, t), x = sh.x, L = sh.L, S = GRAPPLE.SEA, nestY = dk - sh.nest;
-  // the still dock (piles, the lookout tower, the deck, barrels, a crate, a rope coil, lobster pots) is one cached picture
-  dkPic('gzDock|' + L + '|' + sh.nest + '|' + (S - dk) + '|' + (sh.mast - x), L + 40, sh.nest + S - dk + 130, 20, sh.nest + 80, c => grapplePaintDock(c, sh, S - dk), x, dk);
-  grapplePennant(sh.mast, nestY - 70, 30, '#ef6a55', t, 1, true);
-  grappleLadder(sh.ladX, dk - 2, nestY + 4);
-  // Cove the crab, scuttling about
-  const cx = x + 88 + Math.sin(G.clock * 0.8) * 22;
-  ctx.fillStyle = '#ff6b4a'; ctx.beginPath(); ctx.ellipse(cx, dk - 6, 10, 6, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = '#ff6b4a'; ctx.lineWidth = 2.5;
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + d * 8, dk - 6); ctx.lineTo(cx + d * 14, dk - 13 + Math.sin(G.clock * 8) * 2); ctx.stroke(); circle(cx + d * 15, dk - 14 + Math.sin(G.clock * 8) * 2, 3); ctx.fillStyle = '#ff6b4a'; ctx.fill(); }
-  ctx.fillStyle = '#fff'; circle(cx - 3, dk - 13, 2.4); ctx.fill(); circle(cx + 3, dk - 13, 2.4); ctx.fill();
-  ctx.fillStyle = C.ink; circle(cx - 3, dk - 13, 1.1); ctx.fill(); circle(cx + 3, dk - 13, 1.1); ctx.fill();
-  // the welcome sign: its own cached picture, in front of the ladder (as before the art pass); the grain is washed
-  // back under the words so they stay easy to read
-  dkPic('gzDockSign', 104, 76, 2, 70, c => {
-    dkPlank(c, 42, -48, 5, 48, '#6e4422', 408, { vert: true, r: 1 });
-    c.fillStyle = 'rgba(30,15,0,0.25)'; rrOn(c, 2, -63, 92, 24, 6); c.fill();
-    c.save(); rrOn(c, 0, -66, 92, 24, 6); c.clip(); dkBoards(c, 0, -66, 92, 24, '#f4e2b8', 409, { bw: 8, r: 0 });
-    c.fillStyle = 'rgba(244,226,184,0.72)'; rrOn(c, 9, -63, 74, 18, 5); c.fill(); c.restore();
-    c.strokeStyle = GRAPPLE_COL.woodDk; c.lineWidth = 2; rrOn(c, 0, -66, 92, 24, 6); c.stroke();
-    dkNail(c, 6, -54, 1.2); dkNail(c, 86, -54, 1.2);
-  }, x + 108, dk);
-  text('Pirate Cove', x + 154, dk - 53.5, 13, '#4a2a10', 'center');
-}
-// the dock in dock px (x 0 = its left end, y 0 = the deck top, S = deck to sea)
-function grapplePaintDock(c, sh, S) {
-  const L = sh.L, x0 = sh.nestX0 - sh.x, x1 = sh.nestX1 - sh.x, mx = sh.mast - sh.x, ny = -sh.nest, W0 = GRAPPLE_COL;
-  // piles into the water: round logs with grain, iron bands, weed and barnacles at the sea line
-  for (let px = 6; px < L; px += 46) {
-    dkPlank(c, px, 8, 10, S + 34, '#7a4c26', px, { vert: true, r: 2 });
-    c.fillStyle = 'rgba(20,50,60,0.3)'; c.fillRect(px, S - 4, 10, 40);
-    c.fillStyle = '#3f9a5e'; c.beginPath(); c.moveTo(px - 1, S - 6); c.quadraticCurveTo(px + 3, S + 2, px + 1, S + 8); c.lineTo(px + 5, S - 4); c.quadraticCurveTo(px + 8, S + 4, px + 9, S + 6); c.lineTo(px + 11, S - 6); c.closePath(); c.fill();
-    c.fillStyle = '#d8d2c2'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(px + 2 + k * 3, S - 9 - (k % 2) * 3, 1.2, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#4a4e5c'; c.fillRect(px - 1, 14, 12, 3); c.fillStyle = '#9aa0ae'; c.fillRect(px - 1, 14, 12, 1);
-  }
-  // cross beams under the deck
-  c.save(); c.beginPath(); c.rect(0, 10, L, S); c.clip();
-  c.strokeStyle = '#5a3418'; c.lineWidth = 5; c.beginPath(); for (let px = 6; px < L - 46; px += 46) { c.moveTo(px + 8, 14); c.lineTo(px + 52, S - 4); } c.stroke();
-  c.strokeStyle = '#8a5a2c'; c.lineWidth = 2; c.beginPath(); for (let px = 6; px < L - 46; px += 46) { c.moveTo(px + 7, 13); c.lineTo(px + 51, S - 5); } c.stroke();
-  c.restore();
-  // the tower legs with cross braces, and its platform
-  dkPlank(c, x0 - 2, ny, 7, -ny, '#6e4422', 401, { vert: true, r: 1.5 }); dkPlank(c, x1 - 5, ny, 7, -ny, '#6e4422', 402, { vert: true, r: 1.5 });
-  for (let y = ny + 20; y < -10; y += 46) {
-    for (const [ax, ay, bx, by] of [[x0, y, x1, y + 40], [x1, y, x0, y + 40]]) {
-      c.save(); c.translate(ax, ay); c.rotate(Math.atan2(by - ay, bx - ax)); const len = Math.hypot(bx - ax, by - ay);
-      dkPlank(c, 0, -2, len, 4, W0.wood, ax + y, { r: 1 }); c.restore();
-    }
-    dkNail(c, (x0 + x1) / 2, y + 20, 1.3);
-  }
-  dkPlank(c, x0 - 8, ny - 2, x1 - x0 + 16, 8, W0.wood, 403, { nails: true, r: 3 });
-  // the flag pole
-  c.fillStyle = '#5a3418'; c.fillRect(mx - 2, ny - 70, 4, 70); c.fillStyle = '#9a6a3a'; c.fillRect(mx - 2, ny - 70, 1.3, 70);
-  // the deck: planks across with nails, a lit front edge, a dark fascia board and its shadow
-  c.fillStyle = 'rgba(20,40,60,0.25)'; c.fillRect(0, 13, L, 6);
-  c.save(); c.beginPath(); c.rect(0, 0, L, 12); c.clip();
-  for (let px = 0, i = 0; px < L; px += 24, i++) dkPlank(c, px, 0, 24, 12, i % 3 === 1 ? '#bf8a50' : i % 3 === 2 ? '#cf9a60' : W0.woodLt, 410 + i, { vert: true, nails: true, r: 0 });
-  c.restore();
-  c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 0, L, 1.5);
-  dkPlank(c, 0, 9, L, 5, '#6e4422', 404, { r: 1 });
-  // barrels, a crate, a coil of rope and a lobster pot
-  dkBarrel(c, 19, -28, 22, 28, '#9a5f2e', 405);
-  dkBarrel(c, 46.6, -23.8, 18.7, 23.8, '#a8692f', 406);
-  dkCrate(c, 250, -24, 28, 24, '#c99358', 407, { mark: 'X' });
-  for (let k = 0; k < 3; k++) {
-    c.strokeStyle = '#7a5a2a'; c.lineWidth = 3; c.beginPath(); c.ellipse(222, -3 - k * 2, 11 - k * 2.5, 3.6 - k * 0.6, 0, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = '#e8cf98'; c.lineWidth = 1.8; c.stroke();
-  }
-}
-// the line: a twisted rope from the crow's nest to the ring, the zip handle and the bosun's chair
-function grappleDrawRope(st, hop) {
-  const r = hop.rope;
-  if (!r) return;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const path = () => { ctx.beginPath(); r.pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); };
-  ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 5; path(); ctx.stroke();
-  ctx.strokeStyle = GRAPPLE_COL.rope; ctx.lineWidth = 3; path(); ctx.stroke();
-  ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(122,90,42,0.7)'; ctx.lineWidth = 2; path(); ctx.stroke(); ctx.setLineDash([]);
-  // the knot near the ring (the zip stops here)
-  const kq = grappleRopeAt(r, r.sEnd + 6);
-  ctx.fillStyle = GRAPPLE_COL.ropeDk; circle(kq.x, kq.y, 5); ctx.fill(); ctx.fillStyle = GRAPPLE_COL.rope; circle(kq.x - 1, kq.y - 1, 2.6); ctx.fill();
-  // the hook, hooked through the ring
-  const rg = r.B;
-  grappleHookShape(rg.x + 4, rg.y + 6, 0.6, 1);
-  ctx.lineCap = 'butt';
-  // the bosun's chair, waiting at the nest until the rider hops in
-  if ((hop.phase === 'haul' || hop.phase === 'arrive') && !(hop.boarded && st.pl[hop.T].mode !== 'chair')) {
-    const q = grappleRopeAt(r, hop.boarded ? hop.chairS : 0);
-    grappleChairShape(q.x, q.y, hop.boarded ? st.pl[hop.T].zip.off : GRAPPLE.rideMid, !hop.boarded);
-  }
-}
-function grappleChairShape(x, y, off, empty) {
-  const seatY = y + off + 10;
-  ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x - 13, seatY); ctx.moveTo(x, y + 4); ctx.lineTo(x + 13, seatY); ctx.stroke();
-  ctx.fillStyle = '#5a5a6a'; circle(x, y, 4.5); ctx.fill(); ctx.fillStyle = '#c9c9d6'; circle(x, y, 2); ctx.fill();
-  ctx.fillStyle = GRAPPLE_COL.woodLt; rr(x - 15, seatY - 2, 30, 6, 2); ctx.fill();
-  ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 1.5; rr(x - 15, seatY - 2, 30, 6, 2); ctx.stroke();
-  if (empty) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(G.clock * 5); ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x - 18, seatY - 5, 36, 12, 4); ctx.stroke(); ctx.globalAlpha = 1; }
-}
-function grappleHookShape(x, y, ang, s) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
-  ctx.strokeStyle = '#4a4a5e'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(6, 0); ctx.stroke();
-  for (const a of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(12, a * 8, 7, a * 11 - (a === 0 ? -9 : 0)); ctx.stroke(); }
-  ctx.strokeStyle = '#d9dbe8'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-9, -0.5); ctx.lineTo(5, -0.5); ctx.stroke();
-  for (const a of [-1, 1]) { ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(12, a * 8, 7, a * 11); ctx.stroke(); }
-  ctx.fillStyle = '#4a4a5e'; circle(-11, 0, 3.5); ctx.fill();
-  ctx.restore(); ctx.lineCap = 'butt';
-}
-// the hook in the thrower's hand, flying with its rope trailing, or reeling back after a miss
-function grappleDrawHook(st, hop) {
-  const from = st.ships[hop.from], hand = grappleHand(from, st.t);
-  const trailRope = (pts) => {
-    ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-    ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke();
-    ctx.strokeStyle = GRAPPLE_COL.rope; ctx.lineWidth = 2; ctx.stroke(); ctx.lineCap = 'butt';
-  };
-  if (hop.phase === 'fly' && hop.hook) {
-    const hk = hop.hook, pts = [hand];
-    const n = 10;
-    for (let i = 1; i <= n; i++) { const u = i / n, wob = Math.sin(u * Math.PI) * Math.sin(G.clock * 18 + u * 6) * 6 * (1 - u); pts.push({ x: grappleLerp(hand.x, hk.x, u), y: grappleLerp(hand.y, hk.y, u) + Math.sin(u * Math.PI) * 26 + wob }); }
-    trailRope(pts);
-    grappleHookShape(hk.x, hk.y, Math.atan2(hk.vy, hk.vx), 1);
-  } else if (hop.phase === 'reel' && hop.missAt) {
-    const k = grappleSmooth(hop.reelT / GRAPPLE.reelT), m = hop.missAt;
-    const sx = m.kind === 'water' ? m.x : m.x, sy = Math.min(m.y, GRAPPLE.SEA);
-    const x = grappleLerp(sx, hand.x, k), y = grappleLerp(sy, hand.y, k) - Math.sin(k * Math.PI) * 50;
-    const pts = [];
-    for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push({ x: grappleLerp(hand.x, x, u), y: grappleLerp(hand.y, y, u) + Math.sin(u * Math.PI) * 20 }); }
-    trailRope(pts);
-    grappleHookShape(x, y, -2.4 + k * 2, 1);
-    if (m.kind === 'water' && hop.reelT < 0.35) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(m.x, GRAPPLE.SEA, 10 + hop.reelT * 40); ctx.fill(); }
-  } else if (hop.phase === 'aim' && grappleOnSpot(from, st.pl[hop.T])) {
-    // swinging the hook round over the head (faster while charging)
-    const a = G.clock * (hop.charging ? 14 : 4), r = hop.charging ? 16 : 9;
-    const hx = hand.x - 6 + Math.cos(a) * r, hy = hand.y - 12 + Math.sin(a) * r * 0.45;
-    ctx.strokeStyle = GRAPPLE_COL.ropeDk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hand.x - 6, hand.y - 2); ctx.lineTo(hx, hy); ctx.stroke();
-    grappleHookShape(hx, hy, a + Math.PI / 2, 0.8);
-  }
-}
-// the dotted aim guide (first part of the flight only; longer with gold help, all of it with super gold) and the power meter
-function grappleDrawAim(st, hop) {
-  const P = GRAPPLE;
-  if (!hop || hop.done || hop.phase !== 'aim' || G.introT > 0) return;
-  const from = st.ships[hop.from], Tp = st.pl[hop.T];
-  if (!grappleOnSpot(from, Tp)) return;
-  const hand = grappleHand(from, st.t), pow = hop.charging ? hop.pow : 0.55;
-  // the guide follows the level's own hook rules, so it stops at socks, gulls and masts like the hook would
-  const T = hop.gold >= 2 ? P.flyMax : hop.gold >= 1 ? P.guideGold : P.guideT;
-  const sim = grappleSimThrow(st, hop, from, hop.ang, pow, st.t, T, true);
-  const col = hop.gold ? C.gold : '#ffffff';
-  sim.pts.forEach((q, n) => {
-    if (n % 2 !== 1 || q.y > P.SEA) return;
-    const u = (n + 1) / 60, fade = hop.gold >= 2 ? 0.9 : clamp(1.2 - u / T, 0.15, 1);
-    ctx.globalAlpha = fade; ctx.fillStyle = 'rgba(28,26,54,0.5)'; circle(q.x, q.y, 4.2); ctx.fill();
-    ctx.fillStyle = col; circle(q.x, q.y, 3); ctx.fill();
-  });
-  ctx.globalAlpha = 1;
-  // super gold shows where the whole throw ends: a gold star in the ring, or a little cross where it would miss
-  if (hop.gold >= 2 && sim.hit) {
-    if (sim.hit === 'ring') { ctx.fillStyle = C.gold; grappleStar(sim.x, sim.y, 11, 5, G.clock * 2); ctx.fill(); }
-    else if (sim.y < P.SEA + 4) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sim.x - 6, sim.y - 6); ctx.lineTo(sim.x + 6, sim.y + 6); ctx.moveTo(sim.x + 6, sim.y - 6); ctx.lineTo(sim.x - 6, sim.y + 6); ctx.stroke(); }
-  }
-  // the power meter just behind the thrower (out of the guide's way): it rises and falls while the action is held;
-  // with super gold the powers that catch the ring at this angle are marked in gold
-  const mx = hand.x - 102, my = hand.y - 14, mh = 62, mw = 13;
-  ctx.font = '700 10px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const lw = ctx.measureText('power').width + 10;
-  ctx.fillStyle = 'rgba(28,26,54,0.78)'; rr(mx + mw / 2 - Math.max(mw + 8, lw) / 2, my - 4, Math.max(mw + 8, lw), mh + 24, 7); ctx.fill();
-  const g = ctx.createLinearGradient(0, my + mh, 0, my);
-  g.addColorStop(0, '#7fd36a'); g.addColorStop(0.6, '#ffd75e'); g.addColorStop(1, '#ff7a6b');
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(mx, my, mw, mh, 5); ctx.fill();
-  if (hop.pow > 0.02) { ctx.fillStyle = g; rr(mx, my + mh * (1 - hop.pow), mw, mh * hop.pow, 5); ctx.fill(); }
-  if (hop.gold >= 2 && hop.sweet) for (const [p0, p1] of hop.sweet) {
-    const y0 = my + mh * (1 - clamp(p1, 0, 1)), y1 = my + mh * (1 - clamp(p0, 0, 1));
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 3; rr(mx - 3, y0, mw + 6, Math.max(3, y1 - y0), 2); ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; rr(mx, my, mw, mh, 5); ctx.stroke();
-  text('power', mx + mw / 2, my + mh + 11, 10, '#ffffff', 'center', 'body');
-}
-function grappleDrawCoins(st, hop) {
-  const r = hop.rope || grappleRopeMake(grappleAnchor(st.ships[hop.from], st.t), grappleRing(st, st.ships[hop.to], st.t), GRAPPLE.zipSag);
-  const ghost = !hop.rope;
-  for (const c of hop.coins) {
-    if (c.rider && !hop.chairCoinsOn) continue;
-    let x, y, a = 1;
-    if (c.got) { if (c.fly <= 0) continue; x = c.x; y = c.y - (1 - c.fly) * 40; a = c.fly; }
-    else { const q = grappleRopeU(r, c.u); x = q.x; y = q.y + c.off + Math.sin(G.clock * 3 + c.k) * 1.5; a = ghost ? 0.55 : 1; }
-    ctx.globalAlpha = a;
-    const sp = Math.cos(G.clock * 3.2 + c.k * 0.9), w = 8 * Math.max(0.25, Math.abs(sp));
-    ctx.fillStyle = 'rgba(255,214,90,0.3)'; circle(x, y, 12); ctx.fill();
-    ctx.fillStyle = GRAPPLE_COL.brassDk; ctx.beginPath(); ctx.ellipse(x, y, w + 1.5, 9.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = sp > 0 ? '#ffd75e' : '#ffc53d'; ctx.beginPath(); ctx.ellipse(x, y, w, 8, 0, 0, Math.PI * 2); ctx.fill();
-    if (Math.abs(sp) > 0.4) { ctx.fillStyle = '#fff3b8'; grappleStar(x, y, 4.2 * Math.abs(sp), 1.8 * Math.abs(sp), 0); ctx.fill(); }
-    ctx.globalAlpha = 1;
-  }
-}
-// flag poles on little rowboats (lift your legs) and lanterns held up by friendly gulls (dip under)
-function grappleDrawObstacles(st, hop, front) {
-  const r = hop.rope || grappleRopeMake(grappleAnchor(st.ships[hop.from], st.t), grappleRing(st, st.ships[hop.to], st.t), GRAPPLE.zipSag), S = GRAPPLE.SEA;
-  const gone = hop.done ? clamp(hop.doneT / 0.8, 0, 1) : st.fin ? 1 : 0;
-  if (gone >= 1) return;
-  ctx.globalAlpha = 1 - gone;
-  for (const o of hop.obs) {
-    const q = grappleRopeU(r, o.u), wob = Math.sin(G.clock * 14) * 5 * o.hitT;
-    if (o.kind === 'flag' && !front) {
-      const tip = q.y + 30, bx = q.x, by = S + 2 + Math.sin(G.clock * 2 + o.k) * 2;
-      // the rowboat with a waving sailor
-      grapplePirate(bx + 10, by - 6, '#f2c08a', '#3fc0b4', (st.crewCheer && hop.phase !== 'aim') || o.hitT > 0, -1, 9 + o.k);
-      dkPic('gzRowboat', 68, 22, 34, 11, c => {
-        const hullP = () => { c.beginPath(); c.moveTo(-30, -8); c.lineTo(30, -8); c.quadraticCurveTo(24, 8, 0, 8); c.quadraticCurveTo(-24, 8, -30, -8); c.closePath(); };
-        c.fillStyle = '#b4472f'; hullP(); c.fill();
-        c.save(); hullP(); c.clip();
-        for (let k = 0; k < 4; k++) { const tone = ['#c4523a', '#b4472f', '#a63f29', '#983824'][k]; c.fillStyle = tone; c.fillRect(-32, -8 + k * 4.2, 64, 4.2); dkGrain(c, -32, -8 + k * 4.2, 64, 4.2, tone, 470 + k, false); c.fillStyle = 'rgba(60,15,5,0.45)'; c.fillRect(-32, -4 + k * 4.2, 64, 0.9); }
-        c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(14, -8, 20, 18);
-        c.restore();
-        c.strokeStyle = '#6a2214'; c.lineWidth = 1.4; hullP(); c.stroke();
-        dkPlank(c, -29, -9.5, 58, 3.5, '#ffe7a8', 471, { r: 1.5, lit: 0.5 });
-        for (const ox of [-18, 0, 18]) dkNail(c, ox, -7.8, 0.8);
-      }, bx, by);
-      ctx.strokeStyle = GRAPPLE_COL.woodDk; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx - 4, by - 6); ctx.lineTo(bx - 4 + wob * 0.5, tip); ctx.stroke();
-      const fx = bx - 4 + wob * 0.5;
-      ctx.fillStyle = '#ff7a6b'; ctx.beginPath(); ctx.moveTo(fx, tip + 2); ctx.quadraticCurveTo(fx - 14, tip + 6 + Math.sin(G.clock * 7) * 2, fx - 26, tip + 10); ctx.lineTo(fx, tip + 18); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; grappleStar(fx - 9, tip + 10, 3.5, 1.5, 0); ctx.fill();
-      ctx.fillStyle = GRAPPLE_COL.brass; circle(fx, tip, 3.5); ctx.fill();
-    } else if (o.kind === 'lant' && front) {
-      const gy = q.y - 46 + Math.sin(G.clock * 3 + o.k) * 3, lx = q.x + wob, top = q.y + 4, bot = q.y + 24;
-      grappleGullShape(q.x, gy, 1, G.clock * 9 + o.k, 0.9);
-      ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(q.x + 6, gy + 4); ctx.lineTo(lx, top); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,214,120,0.35)'; circle(lx, (top + bot) / 2, 16); ctx.fill();
-      ctx.fillStyle = '#4a3a5a'; rr(lx - 8, top, 16, 4, 2); ctx.fill(); rr(lx - 8, bot - 3, 16, 4, 2); ctx.fill();
-      ctx.fillStyle = '#ffd75e'; rr(lx - 6.5, top + 3, 13, bot - top - 6, 3); ctx.fill();
-      ctx.strokeStyle = '#4a3a5a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, top + 3); ctx.lineTo(lx, bot - 3); ctx.stroke();
-      ctx.fillStyle = '#fff6d0'; circle(lx, (top + bot) / 2, 3); ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-function grappleGullShape(x, y, face, ph, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face * (s || 1), s || 1);
-  const f = Math.sin(ph);
-  ctx.fillStyle = '#c9ced9';
-  ctx.beginPath(); ctx.moveTo(-2, -2); ctx.quadraticCurveTo(-12, -12 - f * 8, -22, -4 - f * 10); ctx.quadraticCurveTo(-12, -2, -2, 2); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
-  circle(9, -4, 5); ctx.fill();
-  ctx.fillStyle = '#ffb43d'; ctx.beginPath(); ctx.moveTo(13, -4); ctx.lineTo(19, -2.5); ctx.lineTo(13, -1); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.ink; circle(10.5, -5.5, 1.2); ctx.fill();
-  ctx.fillStyle = '#e4e8ef';
-  ctx.beginPath(); ctx.moveTo(2, -2); ctx.quadraticCurveTo(10, -12 - f * 8, 18, -5 - f * 10); ctx.quadraticCurveTo(10, -2, 2, 2); ctx.fill();
-  ctx.fillStyle = '#9aa2b2'; ctx.beginPath(); ctx.moveTo(-10, -1); ctx.lineTo(-16, 2); ctx.lineTo(-10, 3); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-function grappleDrawGulls(st, hop) {
-  for (const g of hop.gulls) {
-    const q = grappleGull(g, st.t);
-    const y = q.y + (g.hitT > 0 ? Math.sin(g.hitT * 20) * 4 : 0);
-    grappleGullShape(q.x, y, q.vx >= 0 ? 1 : -1, G.clock * 10 + g.ph, 1.25);
-    if (g.hitT > 0) text('!', q.x, y - 22, 16, '#ffffff', 'center');
-  }
-}
-function grappleDrawLaundry(st, hop) {
-  const S = GRAPPLE.SEA;
-  for (const ln of hop.lines) {
-    // two posts on floating barrels
-    for (const [px, py] of [[ln.x0, ln.y0], [ln.x1, ln.y1]]) {
-      const ph = S - py + 4;
-      dkPic('gzPost|' + Math.round(ph), 10, ph + 2, 5, 0, c => { dkPlank(c, -3, 0, 6, ph, '#6e4422', 460 + Math.round(ph), { vert: true, r: 1 }); c.fillStyle = '#4a4e5c'; c.fillRect(-3.5, 6, 7, 2.4); }, px, py - 4);
-      const bob = Math.sin(G.clock * 2 + px) * 2;
-      // a barrel floating on its side: staves, hoops, a round lid end
-      dkPic('gzFloatBarrel', 32, 26, 16, 12, c => {
-        c.save(); c.rotate(-Math.PI / 2); dkBarrel(c, -10, -13, 20, 26, '#9a5f2e', 461, { noShadow: true, noLid: true, hoops: [0.2, 0.8] }); c.restore();
-        c.fillStyle = '#7a4a22'; c.beginPath(); c.ellipse(-12, 0, 3, 9, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#4a2a10'; c.lineWidth = 1; c.stroke();
-        c.strokeStyle = 'rgba(255,230,190,0.35)'; c.beginPath(); c.ellipse(-12, 0, 1.6, 5.5, 0, 0, Math.PI * 2); c.stroke();
-        c.fillStyle = 'rgba(20,80,100,0.3)'; c.fillRect(-14, 4, 28, 8);
-      }, px, S + bob);
-    }
-    const sg = Math.abs(ln.x1 - ln.x0) * 0.06, at = u => ({ x: grappleLerp(ln.x0, ln.x1, u), y: grappleLerp(ln.y0, ln.y1, u) + sg * 4 * u * (1 - u) });
-    ctx.strokeStyle = '#f4f0e6'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i <= 12; i++) { const q = at(i / 12); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
-    ctx.stroke();
-    const n = Math.max(3, Math.round(Math.abs(ln.x1 - ln.x0) / 26));
-    for (let i = 1; i < n; i++) {
-      const q = at(i / n), h = hash(ln.socks + i, 3), kind = h % 3, col = ['#ff7a6b', '#5bd8c9', '#ffd75e', '#b78cff', '#ffffff', '#8fc0ff'][(h >> 3) % 6];
-      const sw = Math.sin(G.clock * 5 + i) * (2 + ln.wob * 10);
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(sw * 0.03);
-      ctx.fillStyle = col;
-      if (kind === 0) { rr(-5, 0, 10, 16, 3); ctx.fill(); rr(-5, 12, 14, 6, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-5, 4, 10, 2.5); }       // a sock
-      else if (kind === 1) { ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.lineTo(12, 6); ctx.lineTo(7, 7); ctx.lineTo(7, 18); ctx.lineTo(-7, 18); ctx.lineTo(-7, 7); ctx.lineTo(-12, 6); ctx.closePath(); ctx.fill(); } // a shirt
-      else { ctx.fillRect(-8, 0, 16, 7); ctx.fillRect(-8, 6, 7, 11); ctx.fillRect(1, 6, 7, 11); }  // shorts
-      ctx.fillStyle = '#c9a457'; ctx.fillRect(-2, -2, 4, 4);
-      ctx.restore();
-    }
-  }
-}
-// Pip and Bo in their usual look, posed for ladders, the crow's nest, the zip line and the chair
-function grappleHero(k, x, y, o) {
-  const col = PCOL[k], dk = PDARK[k], s = o.s || 1;
-  ctx.save(); ctx.translate(x, y - 13 * s); ctx.scale(s * (o.face || 1), s);
-  if (o.sq) ctx.scale(1 + o.sq * 0.25, 1 - o.sq * 0.25);
-  const pose = o.pose;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = dk; ctx.lineWidth = 3.5;
-  const arm = (x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
-  if (pose === 'hang' || pose === 'sit') {
-    const rx = (o.reach ? o.reach.x : 0) * (o.face || 1), ry = o.reach ? o.reach.y : -26;
-    arm(-7, -8, rx - 3, ry); arm(7, -8, rx + 3, ry);
-    ctx.fillStyle = col; circle(rx - 3, ry, 3.6); ctx.fill(); circle(rx + 3, ry, 3.6); ctx.fill();
-  } else if (pose === 'climb') {
-    const c = Math.sin(o.ph || 0) * 5;
-    arm(-7, -8, -9, -22 + c); arm(7, -8, 9, -22 - c);
-  } else if (pose === 'aim' || pose === 'charge') {
-    arm(-8, -6, -12, 4); arm(7, -8, 6, -24);
-  } else if (pose === 'throw') {
-    arm(-8, -6, -12, 4); arm(7, -8, 22, -14);
-  } else if (pose === 'crank') {
-    const c = Math.sin(o.ph || 0) * 3;
-    arm(-7, -4, 14, -2 + c); arm(7, -4, 18, 0 - c);
-  } else if (pose === 'cheer' || pose === 'fly') {
-    const wv = Math.sin(G.clock * 14) * 3;
-    arm(-8, -6, -14, -20 + wv); arm(8, -6, 14, -20 - wv);
-  } else {
-    const sw = Math.sin(o.ph || 0) * 4;
-    arm(-9, -4, -12 + sw * 0.5, 6); arm(9, -4, 12 - sw * 0.5, 6);
-  }
-  // feet
-  ctx.fillStyle = dk;
-  if (pose === 'sit') {
-    ctx.beginPath(); ctx.ellipse(10, 11, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(15, 9 + Math.sin(G.clock * 6) * 2, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (pose === 'hang' && o.tuck) {
-    circle(-4, 9, 3.5); ctx.fill(); circle(5, 9, 3.5); ctx.fill();
-  } else {
-    const kick = pose === 'walk' ? Math.sin(o.ph || 0) * 4 : pose === 'hang' ? Math.sin(G.clock * 7) * 2 : pose === 'climb' ? Math.sin(o.ph || 0) * 3 : 0;
-    const lo = pose === 'hang' && o.low ? 5 : 0;
-    ctx.beginPath(); ctx.ellipse(-5 + kick, 13 + lo, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(5 - kick, 13 + lo, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // ears (Bo) / sprout (Pip)
-  if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2; for (const ex of [-7, 7]) { circle(ex, -12, 4.6); ctx.fill(); ctx.stroke(); } }
-  ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2.4;
-  rr(-11, -13, 22, 26, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-8, -10, 8, 9, 4); ctx.fill();
-  if (k === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(1, -18); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5, -19, 5, 2.5, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  // a little pirate bandana knot on the side (Pirate Cove dress-up)
-  ctx.fillStyle = k === 0 ? '#ffd75e' : '#ff7a6b';
-  ctx.beginPath(); ctx.moveTo(-11, -9); ctx.lineTo(-11, -4); ctx.lineTo(-16, -2); ctx.lineTo(-15, -8); ctx.closePath(); ctx.fill();
-  ctx.fillRect(-11, -10, 22, 3);
-  if (o.wet) { ctx.fillStyle = 'rgba(190,240,255,0.85)'; circle(-6, -14, 2); ctx.fill(); circle(8, -12, 1.6); ctx.fill(); }
-  // face
-  const ey = -2, mood = o.mood || 'happy';
-  if (mood === 'joy') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
-    for (const ex of [-4, 5]) { ctx.beginPath(); ctx.arc(ex, ey + 1, 2.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(90,30,40,0.85)'; ctx.beginPath(); ctx.arc(0.5, ey + 5, 3.8, 0, Math.PI); ctx.fill();
-  } else {
-    for (const ex of [-4, 5]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; circle(ex + 1, ey + 0.4, 1.6); ctx.fill(); }
-    if (mood === 'wow') { ctx.fillStyle = 'rgba(90,30,40,0.85)'; ctx.beginPath(); ctx.ellipse(0.5, ey + 6, 2.4, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-    else if (mood === 'grit') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, ey + 6); ctx.lineTo(3, ey + 6); ctx.stroke(); }
-    else { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0.5, ey + 4, 2.8, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  }
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-7, ey + 5, 1.9); ctx.fill(); circle(9, ey + 5, 1.9); ctx.fill();
-  ctx.lineCap = 'butt';
-  ctx.restore();
-}
-function grappleDrawPlayer(st, pl) {
-  const hop = st.hop, s = 1.05;
-  if (pl.mode === 'swim') return; // (riding Dolly: grappleDrawDolphin)
-  if (pl.mode === 'zip' && hop && hop.rope) {
-    const z = pl.zip, q = grappleRopeAt(hop.rope, z.s);
-    const fast = z.v > 230;
-    grappleHero(pl.id, q.x, q.y + z.off + 13 * s, { s, pose: 'hang', reach: { x: 0, y: -(z.off) / s + 0 }, face: 1, tuck: z.off < GRAPPLE.offMid - 6, low: z.off > GRAPPLE.offMid + 6,
-      mood: pl.sq > 0.3 ? 'wow' : fast ? 'joy' : 'happy', sq: pl.sq * 0.5 });
-    // the handle: a little pulley on the rope and a wooden bar
-    ctx.fillStyle = '#5a5a6a'; circle(q.x, q.y, 5); ctx.fill(); ctx.fillStyle = '#c9c9d6'; circle(q.x, q.y, 2.2); ctx.fill();
-    ctx.strokeStyle = '#5a5a6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x, q.y + 3); ctx.lineTo(q.x, q.y + 10); ctx.stroke();
-    ctx.fillStyle = GRAPPLE_COL.woodLt; rr(q.x - 11, q.y + 9, 22, 5, 2.5); ctx.fill();
-    if (fast) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 3; i++) { ctx.moveTo(q.x - 22 - i * 8, q.y + z.off - 6 + i * 7); ctx.lineTo(q.x - 36 - i * 8, q.y + z.off - 6 + i * 7); } ctx.stroke(); }
-    return;
-  }
-  if (pl.mode === 'chair' && hop && hop.rope) {
-    const q = grappleRopeAt(hop.rope, hop.chairS), off = pl.zip.off;
-    grappleChairShape(q.x, q.y, off, false);
-    grappleHero(pl.id, q.x - 3, q.y + off + 11 * s, { s, pose: 'sit', reach: { x: 3, y: -off / s + 6 }, face: 1, mood: pl.sq > 0.3 ? 'wow' : 'happy', sq: pl.sq * 0.4 });
-    return;
-  }
-  if (pl.mode === 'fall') { grappleHero(pl.id, pl.wx, pl.wy, { s, pose: 'fly', face: 1, mood: 'wow' }); return; }
-  let pose = 'stand', ph = 0, face = pl.face || 1, mood = 'happy';
-  if (pl.mode === 'climb') { pose = 'climb'; ph = pl.climbPh; }
-  else {
-    const sh = st.ships[pl.ship];
-    if (hop && !hop.done && hop.T === pl.id && hop.phase === 'aim' && grappleOnSpot(st.ships[hop.from], pl)) { pose = hop.charging ? 'charge' : 'aim'; face = 1; mood = hop.charging ? 'grit' : 'happy'; }
-    else if (pl.throwA > 0) { pose = 'throw'; face = 1; }
-    else if (hop && !hop.done && hop.Z === pl.id && hop.phase === 'haul' && pl.ship === hop.to && Math.abs(pl.x - sh.capX) < 30) { pose = 'crank'; ph = hop.capRot * 2; face = pl.x < sh.capX ? 1 : -1; mood = pl.crankA > 0 ? 'grit' : 'happy'; }
-    else if (pl.cheerT > 0 || st.fin) { pose = 'cheer'; mood = 'joy'; }
-    else if (pl.walkPh) { pose = 'walk'; ph = pl.walkPh; }
-    // (the crank pose stands beside the capstan)
-  }
-  grappleHero(pl.id, pl.wx, pl.wy, { s, pose, ph, face, mood, sq: pl.sq * 0.5, wet: pl.wetT > 0 });
-}
-// Dolly the dolphin brings a splashed zipper back
-function grappleDrawDolphin(st) {
-  const dl = st.dolphin;
-  if (!dl) return;
-  const pl = st.pl[dl.id], x = pl.wx, y = pl.wy, u = clamp(dl.t / 0.5, 0, 1), dir = dl.x1 < dl.x0 ? -1 : 1;
-  ctx.save(); ctx.translate(x, y + 14 - (1 - u) * -20); ctx.scale(dir, 1);
-  ctx.fillStyle = '#6fa8d8'; ctx.beginPath(); ctx.ellipse(0, 0, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d8eefa'; ctx.beginPath(); ctx.ellipse(4, 5, 24, 6, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = '#6fa8d8'; ctx.beginPath(); ctx.moveTo(30, -3); ctx.quadraticCurveTo(46, -2, 44, 4); ctx.quadraticCurveTo(36, 6, 30, 4); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(4, -24); ctx.lineTo(8, -10); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-46, -10 + Math.sin(G.clock * 10) * 4); ctx.lineTo(-44, 8 + Math.sin(G.clock * 10) * 4); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = C.ink; circle(26, -4, 2); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(36, 1, 5, 0.1, 1.4); ctx.stroke();
-  ctx.restore();
-  grappleHero(pl.id, x - dir * 4, y + 2, { s: 1.05, pose: 'cheer', face: dir, mood: 'joy', wet: true });
-  if (dl.t < 0.6) text('Dolly to the rescue!', x, y - 50, 15, '#ffffff', 'center');
-  // splashes behind
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  for (let i = 0; i < 3; i++) { circle(x - dir * (38 + i * 12), GRAPPLE.SEA + 2 - i, 5 - i); ctx.fill(); }
-}
-// Captain Polly the parrot, in her little captain's hat
-function grappleDrawPolly(st) {
-  const po = st.polly;
-  if (po.x < st.cam.x - 100 || po.x > st.cam.x + W + 100) return;
-  const perched = st.fin && Math.abs(po.x - po.tx) < 6 && Math.abs(po.y - po.ty) < 6;
-  const x = po.x, y = po.y + (perched ? 0 : Math.sin(G.clock * 4) * 4), f = perched ? 0 : Math.sin(G.clock * 16);
-  ctx.save(); ctx.translate(x, y); ctx.scale(po.face, 1);
-  // tail
-  ctx.fillStyle = '#3f7fd8'; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-22, 22); ctx.lineTo(-14, 24); ctx.lineTo(-2, 10); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd75e'; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(-16, 26); ctx.lineTo(-10, 26); ctx.closePath(); ctx.fill();
-  // body
-  ctx.fillStyle = '#e8453c'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 15, 0.25, 0, Math.PI * 2); ctx.fill();
-  // wing
-  ctx.fillStyle = '#4fbf4a';
-  ctx.beginPath(); ctx.moveTo(-2, -4); ctx.quadraticCurveTo(-18, -10 - f * 14, -26, -2 - f * 18); ctx.quadraticCurveTo(-12, 8, 2, 6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3f7fd8'; ctx.beginPath(); ctx.moveTo(-14, -2 - f * 6); ctx.quadraticCurveTo(-22, -4 - f * 14, -26, -2 - f * 18); ctx.lineTo(-16, 4); ctx.closePath(); ctx.fill();
-  // head, eye, beak
-  ctx.fillStyle = '#e8453c'; circle(5, -14, 8); ctx.fill();
-  ctx.fillStyle = '#ffffff'; circle(8, -15, 3.4); ctx.fill(); ctx.fillStyle = C.ink; circle(9, -15, 1.7); ctx.fill();
-  ctx.fillStyle = '#f2e6c8'; ctx.beginPath(); ctx.moveTo(11, -12); ctx.quadraticCurveTo(19, -12, 16, -5); ctx.quadraticCurveTo(13, -7, 10, -8); ctx.closePath(); ctx.fill();
-  // the captain's hat (a cosy tricorn with a gold star)
-  ctx.fillStyle = '#2a2448'; ctx.beginPath(); ctx.moveTo(-6, -19); ctx.quadraticCurveTo(5, -32, 16, -19); ctx.quadraticCurveTo(5, -23, -6, -19); ctx.fill();
-  ctx.fillStyle = C.gold; grappleStar(5, -24, 3.4, 1.5, 0); ctx.fill();
-  // feet
-  ctx.strokeStyle = '#9a7a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-2, 14); ctx.lineTo(-3, 19); ctx.moveTo(3, 14); ctx.lineTo(3, 19); ctx.stroke();
-  ctx.restore();
-  if (po.say) {
-    ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(po.say).width + 20, h = 24;
-    let bx = clamp(x - w / 2, st.cam.x + 8, st.cam.x + W - w - 8), by = y - 56;
-    ctx.fillStyle = '#ffffff';
-    if (by < 196) {
-      // too high (it would sit on the HUD pills): beside her, on whichever side has room
-      const right = x + 28 + w < st.cam.x + W - 8;
-      bx = right ? x + 28 : x - 28 - w; by = clamp(y - 22, 196, H - 120);
-      const tx = right ? bx + 1 : bx + w - 1, ty = clamp(y - 6, by + 6, by + h - 6);
-      ctx.beginPath(); ctx.moveTo(tx, ty - 6); ctx.lineTo(tx, ty + 4); ctx.lineTo(right ? x + 16 : x - 16, y - 8); ctx.closePath(); ctx.fill();
-      rr(bx, by, w, h, 12); ctx.fill();
-    } else {
-      rr(bx, by, w, h, 12); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(clamp(x, bx + 12, bx + w - 12) - 6, by + h - 1); ctx.lineTo(clamp(x, bx + 12, bx + w - 12) + 4, by + h - 1); ctx.lineTo(x, by + h + 8); ctx.closePath(); ctx.fill();
-    }
-    ctx.strokeStyle = '#4fbf4a'; ctx.lineWidth = 2; rr(bx, by, w, h, 12); ctx.stroke();
-    text(po.say, bx + w / 2, by + h / 2 + 0.5, 13, C.ink, 'center', 'body');
-  }
+function gzipSquawk(n, t, k = 1, o = {}) { // Queen Squawk as n has her: x, y, a, open 0..1, chest, sad
+  const f = o.sit ? 0 : Math.sin(t * (o.fast ? 13 : 7.4)), f2 = o.sit ? 0 : Math.sin(t * (o.fast ? 13 : 7.4) - 1), dy = o.sit ? 0 : -f * 11, op = Math.max(o.sit ? 0 : 0.08, clamp(n.open, 0, 1)); ctx.save(); ctx.translate(n.x, n.y + dy); ctx.rotate(n.a || 0); ctx.scale(o.flip ? -k : k, k); const wing = d => { if (o.sit) return; const S = [d ? 30 : 6, -34], W2 = [S[0] + 8 - 34 * Math.abs(f), S[1] - f * 112 - 14], T = [W2[0] - 58 - 30 * Math.abs(f2), W2[1] - f2 * 138 - 6]; gzipWing(S, W2, T, d); }; wing(1);
+  // legs, and what they hold
+  if (!o.sit) for (const x of [-20, 22]) { ctx.strokeStyle = '#28304c'; ctx.lineCap = 'round'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(x, 46); ctx.lineTo(x + 6 - clamp(n.a || 0, -0.5, 0.5) * 20, 78); ctx.stroke(); ctx.strokeStyle = '#ff9a3a'; ctx.lineWidth = 7; ctx.stroke(); }
+  if (n.chest) { ctx.save(); ctx.translate(4, 124); ctx.rotate(-(n.a || 0) * 0.8 + Math.sin(t * 5) * 0.06); rshipPut(gzipSp('chest', 120, 100, 60, 84, c => PSEA.chest(c, 0, 0, 84, 0), 1.6), 0, 0); ctx.restore(); } if (!o.sit) for (const x of [-14, 28]) { ctx.fillStyle = '#28304c'; for (let i = -1; i < 2; i++) { ctx.beginPath(); ctx.ellipse(x + i * 8, 82 + Math.abs(i) * 2, 6.4, 11, i * 0.4, 0, 6.3); ctx.fill(); } ctx.fillStyle = '#ff9a3a'; for (let i = -1; i < 2; i++) { ctx.beginPath(); ctx.ellipse(x + i * 8, 82 + Math.abs(i) * 2, 3.8, 8.4, i * 0.4, 0, 6.3); ctx.fill(); } }
+  rshipPut(gzipSp('qbody', 320, 190, 165, 100, GZART.qbody, 1.5), 0, 0); if (o.sit) { ctx.fillStyle = '#28304c'; ctx.beginPath(); ctx.ellipse(-34, 0, 82, 37, 0.16, 0, 6.3); ctx.fill(); for (let i = 0; i < 6; i++) { ctx.fillStyle = i > 3 ? '#39425f' : i & 1 ? '#9dabc8' : '#c3cee2'; ctx.beginPath(); ctx.ellipse(-24 - i * 13, -2 + i * 2.4, 66 - i * 5, 31 - i * 3.4, 0.16, 0, 6.3); ctx.fill(); } for (const x of [-14, 22]) { ctx.strokeStyle = '#28304c'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(x, 52); ctx.lineTo(x, 74); ctx.stroke(); ctx.strokeStyle = '#ff9a3a'; ctx.lineWidth = 7; ctx.stroke(); } }
+  // the head: nods against the beat, the beak opens wide
+  ctx.save(); ctx.translate(118, -52); ctx.rotate((o.sit ? 0.42 : -(n.a || 0) * 0.6 - op * 0.24) + Math.sin(t * (o.sit ? 2 : 7.4) + 0.6) * 0.05); if (op > 0.12) { ctx.fillStyle = '#8a1c3c'; ctx.beginPath(); ctx.moveTo(48, -20); ctx.lineTo(104, -14); ctx.lineTo(52 + 48 * Math.cos(op * 0.8), -6 + 48 * Math.sin(op * 0.8)); ctx.closePath(); ctx.fill(); } ctx.save(); ctx.translate(46, -14); ctx.rotate(op * 0.72); rshipPut(gzipSp('qjaw', 80, 40, 10, 12, GZART.qjaw, 1.6), 0, 0); ctx.restore(); rshipPut(gzipSp('qhead' + (n.sad ? 1 : 0), 210, 170, 62, 124, c => GZART.qhead(c, n.sad), 1.6), 0, 0); ctx.restore();
+  wing(0); if (op > 0.5 && !o.sit) { ctx.strokeStyle = `rgba(255,250,220,${op - 0.3})`; ctx.lineWidth = 5; ctx.lineCap = 'round'; for (let i = -1; i < 2; i++) { const a = i * 0.34 - 0.06, r = 262 + (t * 90) % 26; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r, -70 + Math.sin(a) * r); ctx.lineTo(Math.cos(a) * (r + 32), -70 + Math.sin(a) * (r + 32)); ctx.stroke(); } } ctx.restore();
 }
 
-/* ---------- the HUD: time and coins, the hop chip, wind, job cards, prompts, signs ---------- */
-function grappleHud(st) {
-  const P = GRAPPLE, big = hudBig(), hop = st.hop, t = G.clock, play = G.mode === 'play' || G.mode === 'paused';
-  const font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let timeX0 = W - 14;
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.stats.coins + '/' + st.stats.coinsAll;
-    ctx.font = font(fs);
-    const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.2, gap = fs;
-    const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(tm, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    const cx = x0 + 15 + tw + gap + icon / 2;
-    ctx.fillStyle = GRAPPLE_COL.brassDk; circle(cx, cy, fs * 0.5); ctx.fill(); ctx.fillStyle = '#ffd75e'; circle(cx, cy, fs * 0.4); ctx.fill();
-    ctx.fillStyle = '#fff3b8'; grappleStar(cx, cy, fs * 0.24, fs * 0.1, 0); ctx.fill();
-    text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffe7a8', 'left', 'body');
-    timeX0 = x0;
-    // the hop chip under it: which ship you're heading for and the tries; the wind
-    if (hop && !st.fin) {
-      const to = st.ships[hop.to], hn = st.k * 2 + hop.i + 1;
-      const s1 = 'Ship ' + hn + ' of 8 · ' + to.name + (hop.tries ? ' · tries ' + hop.tries : '');
-      const fs2 = big ? 16 : 12, h2 = big ? 32 : 24;
-      ctx.font = font(fs2);
-      const w2 = ctx.measureText(s1).width + 26, y2 = 12 + h + 6;
-      const px = pill(W - 14, y2, w2, h2, 'right');
-      if (hop.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, y2, w2, h2, h2 / 2); ctx.stroke(); }
-      text(s1, px + 13, y2 + h2 / 2 + 0.5, fs2, hop.gold ? C.gold : C.paper, 'left', 'body');
-      const wv = grappleWind(hop, st.t);
-      if (hop.wind || hop.gust) {
-        const y3 = y2 + h2 + 6, n3 = clamp(Math.round(Math.abs(wv) / 60), 1, 3), arrows = (wv >= 0 ? '▶' : '◀').repeat(n3);
-        const s3 = 'Wind ' + arrows + (hop.gust ? ' gusty' : '');
-        ctx.font = font(fs2);
-        const w3 = ctx.measureText(s3).width + 26, px3 = pill(W - 14, y3, w3, h2, 'right');
-        text(s3, px3 + 13, y3 + h2 / 2 + 0.5, fs2, '#d8f0ff', 'left', 'body');
-      }
-    }
-  }
-  if (!play || !hop) return;
-  const z = big ? 1.4 : 1;
-  // job cards in the bottom corners: Pip's on the left, Bo's on the right
-  for (const id of [0, 1]) {
-    const pw = Math.round(250 * z), ph = Math.round(52 * z), py = H - ph - 8, px = id === 0 ? 10 : W - 10 - pw, quiet = grappleQuiet(id);
-    const card = grappleCard(st, id);
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = card.gold ? C.gold : PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    { const ttl = NAMES[id] + ' ' + card.title, room = pw - 24 * z - (card.meter != null ? 64 * z : 0);
-      let tf = 15 * z; ctx.font = font(tf); while (ctx.measureText(ttl).width > room && tf > 10) { tf -= 0.5; ctx.font = font(tf); }
-      text(ttl, px + 12 * z, py + 14 * z, tf, PCOL[id], 'left'); }
-    if (quiet) text('Computer' + (card.line ? ' · ' + card.line : ''), px + 12 * z, py + 35 * z, 11 * z, '#d9d3ef', 'left', 'body');
-    else if (card.keys) {
-      ctx.font = font(11 * z);
-      let fs = 11 * z; while (ctx.measureText(card.keys).width > pw - 20 * z && fs > 8) { fs -= 0.5; ctx.font = font(fs); }
-      text(card.keys, px + 12 * z, py + 35 * z, fs, '#d9d3ef', 'left', 'body');
-    } else if (card.line) text(card.line, px + 12 * z, py + 35 * z, 11 * z, '#d9d3ef', 'left', 'body');
-    if (card.meter != null) {
-      const bw = 56 * z, bh = 10 * z, bx = px + pw - bw - 12 * z, by = py + 9 * z;
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(bx, by, bw, bh, bh / 2); ctx.fill();
-      if (card.band) { ctx.fillStyle = 'rgba(255,197,61,0.35)'; rr(bx + bw * card.band[0], by, bw * (card.band[1] - card.band[0]), bh, bh / 2); ctx.fill(); }
-      if (card.meter > 0.04) { ctx.fillStyle = card.meterCol || '#ffffff'; rr(bx, by, Math.max(bh, bw * clamp(card.meter, 0, 1)), bh, bh / 2); ctx.fill(); }
-    }
-    ctx.globalAlpha = 1;
-  }
-  // the gold help message: between the level pill and the time when it fits, else low over the water (above the
-  // fleet's sign when that is up), where the prompts over the crow's nests can't cover it
-  const lowY = hh => H - Math.round(52 * z) - 16 - hh;
-  if (st.msg) {
-    let fs = big ? 19 : 14;
-    const h = big ? 32 : 26;
-    ctx.font = font(14);
-    const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-    ctx.font = font(fs);
-    let w = ctx.measureText(st.msg.text).width + 30, cx = W / 2, y = 12;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-    else { cx = W / 2; y = lowY(h) - (st.sign && G.introT <= 0 ? (big ? 33 : 28) + 8 : 0); while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(st.msg.text).width + 30; } }
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(cx, y, w, h, 'center'); text(st.msg.text, cx, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  // the fleet's sign: a wooden board low over the water
-  if (st.sign && G.introT <= 0) {
-    const s = grappleSignText(st, st.sign.text);
-    let fs = big ? 19 : 14;
-    ctx.font = font(fs);
-    let w = ctx.measureText(s).width + 34;
-    while (w > W - 30 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(s).width + 34; }
-    // (low over the water, just above the job cards: the prompts over the crow's nests stay clear of it)
-    const h = fs + 14, a = clamp(Math.min(st.sign.t / 0.25, (st.sign.life - st.sign.t) / 0.4), 0, 1), y = lowY(h);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#c99358'; rr(W / 2 - w / 2, y, w, h, 8); ctx.fill();
-    ctx.strokeStyle = '#6e4422'; ctx.lineWidth = 2.5; rr(W / 2 - w / 2, y, w, h, 8); ctx.stroke();
-    text(s, W / 2, y + h / 2 + 0.5, fs, '#2e1c0c', 'center', 'body');
-    ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0 || st.fin || hop.done) return;
-  // prompts over each person's head (a hint bubble replaces it for a moment); never for the computer
-  const fs = 13 * z, panelTop = H - Math.round(52 * z) - 14;
-  const boxes = [];
-  const box = (id, str, col, pulse, bubble) => {
-    if (grappleQuiet(id) || !str) return;
-    const pl = st.pl[id];
-    ctx.font = font(fs);
-    const w = ctx.measureText(str).width + 22 * z, h = fs + 12 * z;
-    let x = pl.wx - st.cam.x - w / 2, y = pl.wy - 46 * z - h - (pl.mode === 'zip' || pl.mode === 'chair' ? 30 : 0);
-    if (pl.mode === 'zip' || pl.mode === 'chair') y = Math.min(y, pl.wy - 100);
-    x = clamp(x, 6, W - w - 6); y = clamp(y, big ? 100 : 84, panelTop - h);
-    boxes.push({ id, str, col, pulse, bubble, x, y, w, h });
-  };
-  for (const id of [0, 1]) {
-    if (st.hints[id]) { box(id, st.hints[id].text, C.ink, false, true); continue; }
-    const pr = grapplePrompt(st, id);
-    if (pr) box(id, pr.text, pr.col || '#ffe7a8', pr.pulse);
-  }
-  // two prompts in the same spot: the higher one moves up out of the way
-  if (boxes.length === 2) {
-    const [a, b] = boxes, gap = 6;
-    if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap) {
-      const hi = a.y <= b.y ? a : b, lo = hi === a ? b : a;
-      hi.y = lo.y - hi.h - gap;
-      if (hi.y < (big ? 100 : 84)) { hi.y = big ? 100 : 84; lo.y = hi.y + hi.h + gap; }
-    }
-  }
-  for (const bx of boxes) {
-    const { id, str, col, pulse, bubble, x, y, w, h } = bx;
-    const sc = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.font = font(fs);
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc);
-    ctx.fillStyle = bubble ? '#ffffff' : 'rgba(28,26,54,0.86)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = bubble ? PCOL[id] : col; ctx.lineWidth = 2.5; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, bubble ? C.ink : col, 'center', 'body');
-    ctx.restore();
-  }
+/* ---------- what sits on the lines ---------- */
+Object.assign(GZART, {
+  gull(c, up) { const O = '#28304c'; c.lineJoin = 'round'; if (!up) { c.strokeStyle = '#ff8a3a'; c.lineWidth = 3; for (const x of [-4, 4]) { c.beginPath(); c.moveTo(x, -10); c.lineTo(x, 0); c.stroke(); } } c.fillStyle = O; c.beginPath(); c.ellipse(-2, -19, 22, 15, -0.18, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(-18, -20); c.lineTo(-36, -13); c.lineTo(-16, -8); c.fill(); c.fillStyle = '#fbfaf2'; c.beginPath(); c.ellipse(-2, -19, 19.4, 12.4, -0.18, 0, 6.3); c.fill(); c.fillStyle = O; circleOn(c, 13, -34, 12.6); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 13, -34, 10.4); c.fill(); if (!up) { c.fillStyle = O; c.beginPath(); c.ellipse(-8, -20, 17, 9.4, -0.1, 0, 6.3); c.fill(); c.fillStyle = '#93a4c4'; c.beginPath(); c.ellipse(-7, -21, 14.4, 7, -0.1, 0, 6.3); c.fill(); c.fillStyle = '#28304c'; c.beginPath(); c.moveTo(-18, -18); c.lineTo(-33, -14); c.lineTo(-18, -13); c.fill(); } c.fillStyle = O; c.beginPath(); c.moveTo(20, -38); c.lineTo(39, -31); c.lineTo(20, -26); c.fill(); c.fillStyle = '#ffb52e'; c.beginPath(); c.moveTo(21, -35.6); c.lineTo(35, -31); c.lineTo(21, -28.4); c.fill(); c.fillStyle = '#ff5a3a'; circleOn(c, 32, -31, 2); c.fill(); c.fillStyle = '#161226'; circleOn(c, 16, -35, 2.6); c.fill(); c.strokeStyle = O; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(9.6, -42); c.lineTo(20, -38.4); c.stroke(); c.fillStyle = '#d8344a'; c.beginPath(); c.moveTo(3, -40); c.quadraticCurveTo(12, -51, 23, -41); c.quadraticCurveTo(12, -43, 3, -40); c.fill(); c.beginPath(); c.moveTo(4, -41); c.lineTo(-7, -45); c.lineTo(-4, -37); c.fill(); },
+  bat(c) { const O = '#1c1436'; c.fillStyle = O; for (const k of [-1, 1]) { c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(k * 24, 6, k * 21, 40); c.quadraticCurveTo(k * 13, 34, k * 9, 46); c.quadraticCurveTo(k * 4, 38, 0, 42); c.fill(); c.fillStyle = '#7a4a9a'; c.beginPath(); c.moveTo(0, 5); c.quadraticCurveTo(k * 20, 10, k * 17.6, 34); c.quadraticCurveTo(k * 12, 30, k * 8, 40); c.quadraticCurveTo(k * 4, 34, 0, 38); c.fill(); c.fillStyle = O; } circleOn(c, 0, 48, 13); c.fill(); c.fillStyle = '#9a68ba'; circleOn(c, 0, 48, 11); c.fill(); for (const k of [-1, 1]) { c.fillStyle = O; c.beginPath(); c.moveTo(k * 4, 56); c.lineTo(k * 12, 69); c.lineTo(k * 12, 52); c.fill(); c.fillStyle = '#ffd84a'; c.beginPath(); c.ellipse(k * 4.6, 50, 3.6, 3, 0, 0, 6.3); c.fill(); c.fillStyle = O; circleOn(c, k * 4.6 + 0.6, 50, 1.5); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(k * 2 - 1.4, 43); c.lineTo(k * 2 + 1.4, 43); c.lineTo(k * 2, 38.6); c.fill(); } },
+  sock(c) { const O = '#3a2030', P = () => { c.beginPath(); c.moveTo(-11, 0); c.lineTo(12, 0); c.quadraticCurveTo(13, 26, 15, 40); c.quadraticCurveTo(28, 48, 37, 52); c.quadraticCurveTo(43, 66, 28, 68); c.quadraticCurveTo(4, 69, -8, 58); c.quadraticCurveTo(-13, 34, -11, 0); c.closePath(); }; P(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = O; c.stroke(); c.fillStyle = '#f4ecd0'; c.fill(); c.save(); P(); c.clip(); for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#8fbf4a' : '#e8604a'; c.fillRect(-20, 8 + i * 11, 70, 5.4); } c.fillStyle = '#8fbf4a'; circleOn(c, 36, 62, 12); c.fill(); circleOn(c, -9, 60, 11); c.fill(); c.fillStyle = 'rgba(40,20,40,0.2)'; c.fillRect(-14, 0, 9, 70); c.restore(); c.fillStyle = '#ffb28a'; c.strokeStyle = O; c.lineWidth = 2; circleOn(c, 31, 58, 4.4); c.fill(); c.stroke(); for (const x of [-7, 8]) { c.fillStyle = O; c.fillRect(x - 3, -9, 6.4, 17); c.fillStyle = '#e8bc82'; c.fillRect(x - 1.8, -8, 4, 15); } },
+  lamp(c) { const O = '#2a1c2c'; c.strokeStyle = O; c.lineWidth = 3.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 12); c.stroke(); c.fillStyle = O; c.beginPath(); c.moveTo(-17, 24); c.lineTo(-9, 11); c.lineTo(9, 11); c.lineTo(17, 24); c.fill(); rrOn(c, -14, 22, 28, 34, 6); c.fill(); const g = c.createRadialGradient(0, 40, 1, 0, 40, 17); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd25a'); g.addColorStop(1, '#ff8a2a'); c.fillStyle = g; rrOn(c, -11, 25, 22, 28, 4); c.fill(); c.fillStyle = O; c.fillRect(-1.4, 24, 2.8, 30); c.fillRect(-13, 37.6, 26, 2.8); rrOn(c, -17, 54, 34, 8, 3); c.fill(); c.fillStyle = '#d99a3c'; c.beginPath(); c.moveTo(-12, 22); c.lineTo(-7, 14); c.lineTo(7, 14); c.lineTo(12, 22); c.fill(); c.fillRect(-14, 56, 28, 3.4); },
+  keg(c) { c.strokeStyle = '#e0bc88'; c.lineWidth = 4; for (const x of [-14, 14]) { c.beginPath(); c.moveTo(x * 0.5, 0); c.lineTo(x, 16); c.stroke(); } c.save(); c.translate(0, 38); c.scale(0.94, 0.94); PDART.keg(c); c.restore(); c.strokeStyle = '#3a2430'; c.lineWidth = 3; c.beginPath(); c.moveTo(8, 14); c.quadraticCurveTo(18, 4, 10, 0); c.stroke(); },
+  yard(c) { Brush.beam(c, 0, 14, 5, -40, 22, '#a8683f', 3); c.fillStyle = '#e8c08a'; c.beginPath(); c.moveTo(-6, -38); c.lineTo(-2, -52); c.lineTo(3, -42); c.lineTo(8, -55); c.lineTo(11, -42); c.lineTo(17, -48); c.lineTo(16, -34); c.closePath(); c.fill(); c.fillStyle = '#e0bc88'; for (let i = 0; i < 4; i++) c.fillRect(-12, -8 + i * 5, 26, 3.4); },
+  kite(c, i) { const A = ['#ff6b5a', '#3fb6b0', '#ffc53d'][i % 3], B = '#fff2dc'; c.fillStyle = '#2c1c34'; c.beginPath(); c.moveTo(0, -56); c.lineTo(46, -6); c.lineTo(0, 62); c.lineTo(-46, -6); c.closePath(); c.fill(); for (const [q, P] of [[A, [[0, -51], [0, -6], [-41, -6]]], [B, [[0, -51], [41, -6], [0, -6]]], [B, [[-41, -6], [0, -6], [0, 56]]], [A, [[0, -6], [41, -6], [0, 56]]]]) { c.fillStyle = q; c.beginPath(); P.forEach((p, j) => (j ? c.lineTo(...p) : c.moveTo(...p))); c.fill(); } c.save(); c.translate(0, -2); GZART.skull(c, 36, null); c.restore(); },
+});
+const gzipThing = (k, up = 0) => gzipSp('o' + k + up, 110, 130, 50, 58, c => GZART[k](c, up), 1.6);
+/* ---------- the far world: skies, rows of waves, and what drifts by half way ---------- */
+GZART.mid = (c, k, i) => { // 0, 0 = the top of it
+  const L = GZIP_LOOKS[k], M = Object.assign({}, L, { rock: Brush.mix(L.rock, L.haze, 0.36), leaf: L.leaf && Brush.mix(L.leaf, L.haze, 0.3) });
+  if (k === 'fleet') { PSEA.ship(c, 0, 330, 520, { sail: ['#ffb49c', '#fff2d8', '#a6ddd2'][i % 3], wood: '#94685a' }); _gzBunting(c, -120, 20, 10, -80, 14, _GZFLAGS, 8); _gzBunting(c, 10, -80, 130, 30, 14, _GZFLAGS, 8); return; }
+  if (k === 'wreck') { c.save(); c.translate(0, 290); GZART.rock(c, 250, 380, M, i + 3, { plain: 1 }); c.restore(); if (i % 3 === 2) { c.save(); c.translate(0, 296); c.rotate(-0.12); c.lineCap = 'round'; for (const [w, q] of [[15, '#3a2a56'], [8, '#7a5a86']]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(-190, 0); c.lineTo(190, 4); for (let j = -5; j < 6; j++) { const H1 = 170 - Math.abs(j) * 13; c.moveTo(j * 34, 2); c.bezierCurveTo(j * 34 - 34, -H1 * 0.4, j * 34 - 26, -H1 * 0.9, j * 34 + 22, -H1); } c.stroke(); } c.restore(); } else { c.save(); c.translate(0, 120); c.rotate(i % 2 ? 0.2 : -0.17); PSEA.ship(c, 0, 196, 430, { sail: '#75588e', wood: '#5c466f', trim: '#a06a80' }); c.restore(); } c.fillStyle = '#ffce7a'; circleOn(c, 60, 250, 6); c.fill(); const g = c.createRadialGradient(60, 250, 2, 60, 250, 60); g.addColorStop(0, 'rgba(255,196,110,0.5)'); g.addColorStop(1, 'rgba(255,196,110,0)'); c.fillStyle = g; c.fillRect(0, 190, 120, 120); return; }
+  if (k === 'caves') { const C2 = Object.assign({}, M, { rock: '#4f4480', leaf: '#3f7f8c' }), glow = (x, y, r, q = '255,184,96') => { const g = c.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, `rgba(${q},0.55)`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }, lamp = (x, y, s = 1) => { glow(x, y + 36 * s, 110 * s); c.save(); c.translate(x, y); c.scale(s, s); GZART.lamp(c); c.restore(); }; if (i === 1) { GZART.rock(c, 330, 560, C2, 4, { plain: 1 }); c.save(); c.translate(0, -84); c.scale(1.1, 1.1); GZART.skull(c, 210, '#ffb347'); c.restore(); glow(-46, -116, 70); glow(46, -116, 70); for (let j = 0; j < 5; j++) PSEA.crystal(c, -130 + j * 66, 6, 40 + (j % 2) * 18, ['#5fe0e8', '#b77dff'][j % 2], j); } else if (i === 3) { GZART.rock(c, 300, 560, C2, 9, { plain: 1 }); PSEA.hoard(c, 0, 4, 250, 80, 6); PSEA.chest(c, 20, -40, 90, 1); glow(0, -50, 170, '255,214,110'); lamp(-126, -120); Brush.beam(c, -126, 4, -126, -126, 8, '#5a3f50', 2); } else if (i % 2 === 0) { GZART.rock(c, 280, 560, C2, 6 + i, { plain: 1 }); for (const y of [0, -92, -184]) { Brush.boards(c, -128, y - 10, 256, 13, '#7a5450', y + 200, { row: 13 }); for (let j = 0; j < 5; j++) if ((j * 7 - y + i) % 4) Brush.barrel(c, -96 + j * 48, y - 10, 48, { wood: j % 2 ? '#a83f3c' : '#8a5a44' }); } for (const x of [-126, 0, 126]) Brush.beam(c, x, 4, x, -262, 9, '#5a3f48', 3); lamp(-64, -262, 0.9); lamp(66, -170, 0.9); } return; }
+  const w = 250 + (i % 3) * 50; if (k === 'cliffs') { if (i % 3 !== 1) _gzFall(c, w * 0.2, 12, 520, 40, i + 3); _gzShack(c, -w * 0.2, 2, 104, i % 4, i + 1); _gzShack(c, w * 0.26, 2, 84, (i + 1) % 4, i + 4); Brush.tree(c, w * 0.02, 4, 130, { leaf: Brush.mix('#57ad56', L.haze, 0.26), trunk: '#a88a70' }, i, 'palm'); _gzBunting(c, -w * 0.2, -76, w * 0.26, -62, 14, _GZFLAGS, 6); } else if (k === 'bridges') { Brush.tree(c, -w * 0.24, 4, 140, { leaf: Brush.mix('#8f9a48', L.haze, 0.3), trunk: '#9a6a5c' }, i, 'pine'); _gzShack(c, w * 0.16, 2, 100, 3, i * 2 + 1, { roof: '#b8584e' }); } else if (i % 2) { c.fillStyle = Brush.mix('#ffe6c8', L.haze, 0.3); c.fillRect(-15, -110, 30, 114); c.fillStyle = Brush.mix('#c8433c', L.haze, 0.3); c.fillRect(-15, -80, 30, 22); c.beginPath(); c.moveTo(-22, -110); c.lineTo(0, -142); c.lineTo(22, -110); c.fill(); c.fillStyle = '#fff6c0'; c.fillRect(-9, -108, 18, 14); }
+  if (k === 'cliffs' && i % 3 !== 1) { GZART.rock(c, w, 620, M, i + 2); _gzFall(c, w * 0.2, 10, 470, 38, i + 3); GZART.fade(c, -w, 0, w * 2, 340, 610); } else GZART.rock(c, w * (k === 'ride' ? 0.6 : 1), 620, M, i + 2);
+};
+// how far things at x, y seem to be when they stand further off (par 0..1): their place on the screen in level px round the camera's middle
+function gzipMid(st, k, a, par) {
+  const V = Cam.view(), cx = V.x + V.w / 2, cy = V.y + V.h / 2, step = k === 'fleet' ? 760 : k === 'ride' ? 1050 : k === 'caves' ? 560 : 700, z = Cam.z, [x0, x1] = { cliffs: [-400, 9500], fleet: [10100, 17000], bridges: [17900, 23700], ride: [30400, 36300], wreck: [37300, 42700], caves: [24100, 29100] }[k] || [0, 0]; if (!x1) return;
+  ctx.save(); ctx.globalAlpha = a; for (let i = Math.max(0, Math.floor((cx - 520 / par / z * 1.4 - x0) / step)); ; i++) { const h = hash(i, k.length + 3), X = x0 + i * step + h % 240, sx = 480 + (X - cx) * par * z; if (X > x1 || sx > 1240) break; if (sx < -280) continue; const Y = k === 'fleet' ? GZIP.SEA - 30 - 330 : k === 'wreck' ? GZIP.SEA - 560 - h % 160 : gzipWay(X) + 110 + h % 220 + (k === 'ride' ? 90 : k === 'caves' ? 60 : 0), sy = 270 + (Y - cy) * par * z + (k === 'fleet' ? 26 : 0); rshipPut(gzipSp('mid' + k + i % 5, 640, 900, 320, 260, c => GZART.mid(c, k, i % 5), 0.8), sx, sy, par * z * 1.14); } ctx.restore();
 }
-function grappleSignText(st, s) {
-  const hop = st.hop, T = hop ? hop.T : 0, Z = hop ? hop.Z : 1;
-  const two = String(s).split('||');
-  if (two.length > 1) s = grappleQuiet(T) || grappleQuiet(Z) ? two[1] : two[0];
-  return s.replace(/\{T\}/g, NAMES[T]).replace(/\{Z\}/g, NAMES[Z]).replace(/\{Tud\}/g, grappleKey(T, 'ud')).replace(/\{Tact\}/g, grappleKey(T, 'act'))
-    .replace(/\{Zact\}/g, grappleKey(Z, 'act')).replace(/\{Zud\}/g, grappleKey(Z, 'ud')).replace(/\{Zlr\}/g, grappleKey(Z, 'lr'));
+function gzipSea(st, k, a) { // rows of waves between the horizon and the ships
+  const V = Cam.view(), z = Cam.z, t = G.clock, climb = Math.max(0, GZIP.SEA + 118 - (V.y + V.h)) * z; if (climb > 900) return; for (let i = 0; i < 3; i++) { const par = [0.24, 0.42, 0.66][i], sc = [0.42, 0.62, 0.9][i], y0 = [346, 364, 388][i] + climb * par, am = [4, 7, 10][i], off = V.x * par * z + t * [9, 14, 20][i], kx = [0.026, 0.017, 0.0115][i], f = x => { const q = x + off; return y0 - am * (Math.pow(Math.abs(Math.sin(q * kx * 0.5 + i)), 1.5) * 1.5 - 0.6 + 0.35 * Math.sin(q * kx * 0.37 + t * 0.7 + i * 2)); }; if (y0 < 560) rshipLay(rshipTex(k, 2 - i), f, off, sc, a); if (i === 1) gzipMid(st, k === 'gzFleet' ? 'fleet' : 'wreck', a, 0.5); }
 }
-// the job card for one player: title, keys (their own device), and a little meter
-function grappleCard(st, id) {
-  const P = GRAPPLE, hop = st.hop, k = w => grappleKey(id, w), pl = st.pl[id];
-  if (!hop || hop.done) return { title: 'made it!', line: 'All aboard!' };
-  if (id === hop.T) {
-    if (pl.mode === 'chair') return { title: 'rides the chair', keys: k('right') + ' pull along · ' + k('ud') + ' reach for coins', gold: hop.capGold, meter: hop.rope ? hop.chairS / hop.rope.sEnd : 0, meterCol: '#bfefff' };
-    if (hop.phase === 'haul') return { title: 'rides next', keys: k('act') + ' hop in the chair at the X' };
-    if (hop.phase === 'caught' || hop.phase === 'zip' || hop.phase === 'drop') return { title: 'waits to ride', line: NAMES[hop.Z] + ' zips first' };
-    const pw = hop.charging ? hop.pow : 0;
-    return { title: 'throws the hook', keys: k('ud') + ' aim · hold ' + k('act') + ', let go to throw', gold: hop.gold > 0, meter: pw, meterCol: pw > 0.75 ? '#ff9a8a' : pw > 0.4 ? '#ffd75e' : '#9be36f' };
-  }
-  if (pl.mode === 'zip' && pl.zip) {
-    const z = pl.zip;
-    return { title: 'zips!', keys: k('right') + ' faster ' + k('left') + ' brake · ' + k('up') + ' legs up ' + k('down') + ' dip · ' + k('act') + ' let go', gold: hop.handleGold, meter: z.v / 420, meterCol: z.v > P.bonkV ? '#ff9a8a' : '#ffffff' };
-  }
-  if (hop.phase === 'haul' || hop.phase === 'arrive') {
-    const since = st.t - hop.lastHeave;
-    return { title: 'cranks the capstan', keys: k('act') + ' heave on the beat: heave... ho!', gold: hop.capGold, meter: clamp(since / P.heaveLate, 0, 1), band: [P.heaveGood / P.heaveLate, 1], meterCol: since >= P.heaveGood && since <= P.heaveLate ? C.gold : '#ffffff' };
-  }
-  return { title: 'zips next', keys: k('up') + ' climb · ' + k('act') + ' grab the handle at the X' };
+function gzipBackdrop(st) {
+  const [A, B, u] = gzipPal(st), La = GZIP_LOOKS[A], Lb = B && GZIP_LOOKS[B], V = Cam.view(), scene = st.demo || JK.scene, cave = V.x + V.w > GZIP_CAVE[0] && V.x < GZIP_CAVE[1], [c0, c1] = GZIP_CAVE;
+  if (cave) { // the hill is cut open: canyon outside on the left, the evening on the right and over its top
+    if (V.x < c0 + 110) { scene('gzCanyon', GZIP_LOOKS.bridges.fl, -1e5, -1e5, c0 + 110, 1e5); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, Math.max(0, Cam.sx(c0 + 110)), 540); ctx.clip(); gzipMid(st, 'bridges', 1, 0.5); ctx.restore(); } if (V.x + V.w > 28000) scene('gzDusk', GZIP_LOOKS.ride.fl, 28000, -1e5, 1e5, 1e5); scene('gzCave', GZIP_LOOKS.caves.fl, c0 + 98, -1e5, 28010, 1e5); scene('gzCave', GZIP_LOOKS.caves.fl, 28000, 860, c1 - 98, 1e5); ctx.save(); ctx.beginPath(); ctx.rect(Cam.sx(c0 + 98), 0, Math.max(0, Cam.sx(c1 - 98) - Cam.sx(c0 + 98)), 540); ctx.clip(); if (V.x < c1 - 100) gzipMid(st, 'caves', 1, 0.5); ctx.restore(); return true; }
+  scene(La.scene, La.fl); if (La.sea) gzipSea(st, La.sea, 1); else gzipMid(st, A, 1, 0.5); if (Lb) { ctx.save(); ctx.globalAlpha = u; scene(Lb.scene, Lb.fl); ctx.restore(); if (Lb.sea) gzipSea(st, Lb.sea, u); else gzipMid(st, B, u, 0.5); }
+  return true;
 }
-// the prompt over a person's head, worked out from what their job needs right now
-function grapplePrompt(st, id) {
-  const P = GRAPPLE, hop = st.hop, nd = grappleNeeds(st, id), pl = st.pl[id], k = w => grappleKey(id, w);
-  const from = st.ships[hop.from];
-  switch (nd.job) {
-    case 'climb': {
-      if (pl.mode === 'climb') return { text: 'Climb! ' + k('up') };
-      const d = nd.x - pl.x;
-      return Math.abs(d) < P.ladTol ? { text: 'Climb the ladder ' + k('up'), pulse: true } : { text: (d < 0 ? k('left') + ' ' : '') + 'To the rope ladder' + (d > 0 ? ' ' + k('right') : '') };
-    }
-    case 'spot': { const d = nd.x - pl.x; return { text: (d < 0 ? k('left') + ' ' : '') + 'Stand on the gold X' + (d > 0 ? ' ' + k('right') : '') }; }
-    case 'aim':
-      if (hop.charging) return { text: 'Let go to throw!', col: C.gold, pulse: hop.pow > 0.3 };
-      return { text: k('ud') + ' aim, hold ' + k('act') + ' to throw', col: C.gold };
-    case 'waitHook': return null; // (the job card says what's next; a chip here would only crowd the crow's nest)
-    case 'grab': {
-      return { text: 'Grab the handle! ' + k('act'), col: C.gold, pulse: true };
-    }
-    case 'zip': {
-      if (pl.mode !== 'zip' || !pl.zip || !hop.rope) return null;
-      const z = pl.zip, r = hop.rope, q = grappleRopeAt(r, z.s);
-      if (z.at === 'stop') return { text: 'Let go! ' + k('act'), col: C.gold, pulse: true };
-      // what's coming up along the line
-      const look = q.x + Math.max(60, z.v * 0.55);
-      for (const o of hop.obs) { const ox = grappleRopeU(r, o.u).x; if (ox > q.x + 6 && ox < look) return o.kind === 'flag' ? { text: 'Flag! Legs up ' + k('up'), col: '#ffe7a8', pulse: true } : { text: 'Lantern! Dip ' + k('down'), col: '#ffe7a8', pulse: true }; }
-      for (const c of hop.coins) { if (c.got || c.rider || c.band === 'm') continue; const cx = grappleRopeU(r, c.u).x; if (cx > q.x + 6 && cx < look) return c.band === 'h' ? { text: 'High coin! ' + k('up'), col: '#ffe08a' } : { text: 'Low coin! ' + k('down'), col: '#ffe08a' }; }
-      const left = r.sEnd - z.s;
-      if (left < 170 && z.v > P.bonkV * 0.8) return { text: 'Brake! ' + k('left'), col: '#ff9a9a', pulse: true };
-      if (z.v < 40 && left > 60) return { text: 'Pull along ' + k('right'), col: '#ffe7a8' };
-      return null;
-    }
-    case 'board': {
-      return { text: 'Hop in the chair! ' + k('act'), col: C.gold, pulse: true };
-    }
-    case 'ride': {
-      if (!hop.rope || !pl.zip) return null;
-      const q = grappleRopeAt(hop.rope, hop.chairS);
-      for (const o of hop.obs) { const ox = grappleRopeU(hop.rope, o.u).x; if (ox > q.x + 4 && ox < q.x + 90) return o.kind === 'flag' ? { text: 'Legs up! ' + k('up'), pulse: true } : { text: 'Dip! ' + k('down'), pulse: true }; }
-      for (const c of hop.coins) { if (c.got) continue; const cq = grappleRopeU(hop.rope, c.u); if (cq.x > q.x + 4 && cq.x < q.x + 80 && Math.abs(cq.y + c.off - (q.y + pl.zip.off)) > 10) return { text: (cq.y + c.off < q.y + pl.zip.off ? k('up') : k('down')) + ' for the coin!', col: '#ffe08a' }; }
-      if (st.t - hop.lastHeave < 0.8 && hop.pullsLeft > 0) return { text: 'Pull along! ' + k('right'), col: '#bfefff' };
-      return null;
-    }
-    case 'capstan': {
-      const d = nd.x - pl.x;
-      if (pl.onNest || pl.mode === 'climb') return { text: 'Climb down ' + k('down') };
-      return { text: (d < 0 ? k('left') + ' ' : '') + 'To the capstan' + (d > 0 ? ' ' + k('right') : ''), col: '#ffe7a8' };
-    }
-    case 'crank': {
-      if (!hop.boarded) return { text: 'Wait for ' + NAMES[hop.T] + ' to hop in', col: '#d8f0ff' };
-      const since = st.t - hop.lastHeave, ok = since >= P.heaveGood;
-      return { text: ok ? 'Heave! ' + k('act') : '...ho!', col: ok ? C.gold : '#ffffff', pulse: ok };
-    }
-    case 'swim': return null;
-    default: return null;
-  }
-  void from;
+/* ---------- the way itself ---------- */
+const gzipDip = (st, s, x) => { let d = 0; for (const q of st.q) if (q.s === 'rope' && q.on === s.id) d = Math.max(d, 11 * Math.min(1, q.t * 6) * Math.max(0, 1 - Math.abs(x - q.x) / 240)); const w = st.t - (s.twang || -9); if (w < 0.9) { const r = Math.abs(x - s.tx), k = Math.max(0, 1 - r / 420) * Math.exp(-w * 4.5); d += Math.sin(w * 34 - r * 0.03) * 9 * k; } return d; };
+const gzipFlagAt = (st, x, y, w, h, col, sd) => { ctx.fillStyle = '#3a2430'; ctx.fillRect(x - 2, y - 2, 4, h + 34); rshipFlag(x, y + 2, w, h, col, G.clock, sd); };
+function gzipDeck(st, s, V, t) {
+  const L = GZIP_LOOKS[gzipK(s.x0)], w = s.x1 - s.x0, x = (s.x0 + s.x1) / 2, y = gzipY(st, s, x), a = s.art;
+  if (a === 'crag') { rshipPut(gzipSp('crag', 1000, 960, 500, 330, c => GZART.crag(c, L), 1.1), x, y); gzipFlagAt(st, 716, 494, 86, 48, '#2c2a48', 1); if (st.chest.s === 'deck') { _rsE(600, y - 2, 60, 9, 'rgba(255,220,120,0.5)'); rshipPut(gzipSp('chest0', 140, 120, 70, 100, c => PSEA.chest(c, 0, 0, 96, 1), 1.4), 600, y); if (!st.demo) Lumen.lamp(600, y - 40, 120, '#ffd870', 0.3); } }
+  else if (a === 'hut') rshipPut(gzipSp('hut' + s.id, w + 160, 860, w / 2 + 80, 240, c => GZART.hut(c, w, L, s.id), 1.1), x, y); else if (a === 'ledge') rshipPut(gzipSp('ledge', w + 160, 860, w / 2 + 80, 240, c => GZART.ledge(c, w, L, 5), 1.1), x, y);
+  else if (a === 'fort') { rshipPut(gzipSp('fort', w + 180, 860, w / 2 + 90, 280, c => GZART.fort(c, w, L), 1.1), x, y); gzipFlagAt(st, s.x0 + 146, y - 316, 80, 44, '#c8433c', 2); } else if (a === 'gate') { rshipPut(gzipSp('gate', w + 160, 1020, w / 2 + 80, 420, c => GZART.gate(c, w, L), 1.1), x, y); gzipFlagAt(st, x - 116, y - 440, 74, 40, '#2c2a48', 3); gzipFlagAt(st, x + 128, y - 440, 74, 40, '#c8433c', 5); }
+  else if (a === 'nest') { rshipPut(gzipSp('ship' + s.ship, 920, 760, 420, 340, c => GZART.ship(c, s.ship - 1), 1.2), x, y, 1, Math.sin(t * 0.7 + s.ship) * 0.006); gzipFlagAt(st, x, y - 300, 90, 42, ['#c8433c', '#2c2a48', '#d8344a'][s.ship - 1], s.ship); PSEA.crab(x - 150 + s.ship * 20, y + 196, 24, t + s.ship, { up: 1, col: ['#ff6a45', '#ffa03c', '#e8506a'][s.ship - 1] }); }
+  else if (a === 'ship') { rshipPut(gzipSp('big', 1200, 760, 480, 450, c => GZART.big(c), 1.1), x, y); gzipFlagAt(st, x - 250, y - 462, 96, 46, '#c8433c', 4); for (let i = 0; i < 3; i++) PSEA.crab(x - 120 + i * 150, y + 1, 22, t + i, { up: st.gates.sling && st.gates.sling.s !== 'up' ? 1 : i & 1, col: ['#ff6a45', '#ffa03c', '#e8506a'][i] }); }
+  else if (a === 'rock') rshipPut(gzipSp('tor' + s.id, w + 180, 880, w / 2 + 90, 210, c => GZART.tor(c, w, L, s.id), 1.1), x, y); else if (a === 'cave') { rshipPut(gzipSp('cavedeck' + s.id, w + 80, 420, w / 2 + 40, 110, c => { Brush.crate(c, w * 0.32, 1, 46, { wood: '#8a5f44' }); Brush.barrel(c, w * 0.2, 1, 44, { wood: '#b8433a' }); Brush.barrel(c, -w * 0.36, 1, 42, { wood: '#b8433a' }); Brush.crate(c, -w * 0.24, 1, 36, { wood: '#9a6a4a' }); if (s.x0 > 26000) GZART.rock(c, w * 0.8, 260, Object.assign({}, L, { leaf: null }), s.id, { bare: 1, fade: 0 }); GZART.boards(c, w, '#9a6a4c', 4, { leg: s.x0 > 26000 ? 40 : 84 }); }, 1.1), x, y); }
+  else if (a === 'topsail') { rshipPut(gzipSp('topsail', w + 200, 900, w / 2 + 100, 200, c => GZART.heap(c, w, L), 1.1), x, y); } else if (a === 'wreck') rshipPut(gzipSp('wreck' + s.id, w + 200, 980, w / 2 + 100, 260, c => GZART.wreck(c, w, L, s.id), 1.1), x, y); else if (a === 'home') gzipHome(st, s, x, y, t);
 }
-
-/* ---------- sounds ---------- */
-Sfx.extra.grappleCharge = function (p) { this.tone(300 * p, 0.25, 'sine', 0.025, 520 * p); };
-Sfx.extra.grappleThrow = function (p) { this.tone(700 * p, 0.18, 'triangle', 0.04, 260 * p); this.tone(1500, 0.08, 'sine', 0.015, 600, 0.03); };
-Sfx.extra.grappleClink = function (p) { [1320, 1760, 2093].forEach((f, i) => this.tone(f * p, 0.09, 'triangle', 0.04, null, i * 0.05)); this.tone(523, 0.18, 'sine', 0.04, null, 0.15); };
-Sfx.extra.grappleClunk = function () { this.tone(180, 0.12, 'square', 0.035, 110); this.tone(90, 0.18, 'triangle', 0.05, 60, 0.03); };
-Sfx.extra.grappleSplash = function () { this.tone(900, 0.16, 'sine', 0.03, 260); this.tone(400, 0.2, 'triangle', 0.02, 180, 0.05); };
-Sfx.extra.grappleBigSplash = function () { this.tone(700, 0.28, 'sine', 0.05, 160); this.tone(300, 0.3, 'triangle', 0.04, 120, 0.06); this.tone(1200, 0.12, 'sine', 0.02, 500, 0.1); };
-Sfx.extra.grappleFlump = function () { this.tone(220, 0.16, 'sine', 0.05, 140); this.tone(500, 0.08, 'triangle', 0.02, 300, 0.04); };
-Sfx.extra.grappleSquawk = function () { this.tone(1100, 0.08, 'sawtooth', 0.025, 1500); this.tone(1300, 0.1, 'sawtooth', 0.02, 900, 0.09); };
-Sfx.extra.grappleGrab = function (p) { this.tone(420 * p, 0.08, 'triangle', 0.04, 640 * p); };
-Sfx.extra.grappleLetGo = function (p) { this.tone(640 * p, 0.08, 'sine', 0.03, 420 * p); };
-Sfx.extra.grappleLand = function (p) { this.tone(160 * p, 0.1, 'triangle', 0.06, 90 * p); };
-Sfx.extra.grappleKnot = function (p) { this.tone(260 * p, 0.08, 'triangle', 0.04, 200 * p); };
-Sfx.extra.grappleBonk = function () { this.tone(300, 0.1, 'square', 0.03, 150); this.tone(150, 0.12, 'triangle', 0.05, 100, 0.02); };
-Sfx.extra.grappleCoin = function (p) { this.tone(1568 * p, 0.06, 'triangle', 0.035); this.tone(2093 * p, 0.09, 'triangle', 0.03, null, 0.05); };
-Sfx.extra.grappleBoard = function (p) { this.tone(330 * p, 0.1, 'triangle', 0.04, 494 * p); };
-Sfx.extra.grappleHeave = function (p) { this.tone(196 * p, 0.14, 'triangle', 0.05, 262 * p); this.tone(120, 0.08, 'square', 0.015, null, 0.02); };
-Sfx.extra.grappleCrank = function (p) { this.tone(160 * p, 0.08, 'triangle', 0.035, 190 * p); };
-Sfx.extra.grappleSlip = function (p) { this.tone(500 * p, 0.05, 'sine', 0.02, 380 * p); };
-Sfx.extra.grapplePull = function (p) { this.tone(440 * p, 0.06, 'sine', 0.025, 560 * p); };
-Sfx.extra.grappleHop = function (p) { this.tone(400 * p, 0.1, 'sine', 0.04, 700 * p); };
-Sfx.extra.grappleArrive = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.04, null, i * 0.07)); };
-Sfx.extra.grappleFleet = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.045, null, i * 0.09)); };
-Sfx.extra.grappleHelp = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'sine', 0.035, null, i * 0.06)); };
-Sfx.extra.grappleStep = function (p) { this.tone(240 * p, 0.04, 'triangle', 0.025); };
-Sfx.extra.grappleChest = function () { this.tone(200, 0.2, 'triangle', 0.05, 400); [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.035, null, 0.15 + i * 0.06)); };
-Sfx.extra.grappleParty = function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.13, 'triangle', 0.045, null, i * 0.11)); };
-// a dot added to the current path, so many dots fill in one call
-function grappleDot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+Object.assign(GZART, {
+  // an old sail stretched over the bow of a wreck: a soft place to land
+  heap(c, w, L) { c.save(); c.translate(0, 70); c.rotate(-0.05); PSEA.ship(c, 30, 180, 460, { sail: '#7a5a90', wood: '#6a4c62', trim: '#c08a70' }); c.restore(); for (const k of [-1, 1]) Brush.beam(c, k * w * 0.46, 60, k * w * 0.46, -36, 13, L.wood, k + 3); c.save(); c.translate(0, 226); GZART.rock(c, w * 0.5, 440, L, 9, { plain: 1 }); c.restore(); const P = d => { c.beginPath(); c.moveTo(-w / 2 - 6 - d, -5 - d); c.quadraticCurveTo(0, 9 - d, w / 2 + 6 + d, -5 - d); c.quadraticCurveTo(w * 0.42, 40 + d, w * 0.3, 54 + d); for (let i = 4; i >= -5; i--) c.quadraticCurveTo(w * (i * 0.06 + 0.03), (i & 1 ? 34 : 88) + d, w * i * 0.06, 58 + d); c.quadraticCurveTo(-w * 0.44, 46 + d, -w / 2 - 6 - d, -5 - d); }; P(4); c.fillStyle = '#4a2c44'; c.fill(); const g = c.createLinearGradient(0, -5, 0, 80); g.addColorStop(0, '#fff2dc'); g.addColorStop(1, '#c49aa8'); P(0); c.fillStyle = g; c.fill(); c.save(); P(0); c.clip(); for (let i = -6; i < 7; i += 2) { c.fillStyle = 'rgba(232,96,80,0.7)'; c.fillRect(i * w * 0.076, -10, w * 0.076, 110); } c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(-w, -6, w * 2, 6); c.restore(); },
+  // a piece of an old ship on a needle of rock: deck on top, ribs and boards below
+  wreck(c, w, L, seed) {
+    const R = Brush.rng(seed), col = '#8f6466'; if (seed & 1) { c.save(); c.translate(-w * 0.22, -150); c.scale(0.4, 0.4); PDART.mast(c, 380, 40, seed); c.restore(); c.fillStyle = '#4a2c3a'; c.beginPath(); c.moveTo(-w * 0.22 - 8, -146); c.lineTo(-w * 0.22 - 3, -166); c.lineTo(-w * 0.22 + 2, -150); c.lineTo(-w * 0.22 + 8, -160); c.lineTo(-w * 0.22 + 8, -140); c.fill(); } GZART.rail(c, -w / 2 + 6, -w * 0.12, col, 34); GZART.rail(c, w * 0.16, w / 2 - 20, col, 34);
+    if (w > 400) { Brush.barrel(c, -w * 0.33, 1, 40, { wood: '#8a5a5a' }); PSEA.cannon(c, w * 0.3, 2, 66); } Brush.crate(c, w * 0.08, 1, 32, { wood: '#8a6460' }); c.save(); c.translate(0, 330); GZART.rock(c, w * 0.62, 370, L, seed + 4, { plain: 1 }); c.restore();
+    const H = () => { c.beginPath(); c.moveTo(-w / 2 - 8, 0); c.lineTo(w / 2 + 8, 0); c.quadraticCurveTo(w * 0.52, 190, w * 0.34, 350); c.lineTo(-w * 0.3, 380); c.quadraticCurveTo(-w * 0.53, 200, -w / 2 - 8, 0); c.closePath(); }; c.save(); H(); c.clip(); c.fillStyle = '#24183a'; c.fillRect(-w, 0, w * 2, 400); for (let i = -5; i <= 5; i++) { c.strokeStyle = '#4a3250'; c.lineWidth = 13; c.beginPath(); c.moveTo(i * w * 0.1, 0); c.quadraticCurveTo(i * w * 0.112, 200, i * w * 0.066, 380); c.stroke(); c.strokeStyle = '#7a546a'; c.lineWidth = 6; c.stroke(); } for (let y = 16, j = 0; y < 380; y += 23, j++) { let x = -w * 0.56; while (x < w * 0.56) { const l = R(60, 170); if (R() > 0.24 + (j > 9 ? 0.2 : 0)) { Brush.boards(c, x, y, l, 21, j % 4 === 1 ? '#a85a56' : col, j * 7 + (x | 0), { row: 21 }); } x += l + R(0, 14); } } const g = c.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, 'rgba(255,180,140,0.16)'); g.addColorStop(1, 'rgba(18,10,46,0.72)'); c.fillStyle = g; c.fillRect(-w, 0, w * 2, 400); c.restore(); H(); c.strokeStyle = '#23142c'; c.lineWidth = 6; c.stroke();
+    for (let i = 0; i < 4; i++) { const x = R(-0.3, 0.34) * w, y = R(60, 260); if (i % 2) { c.fillStyle = '#23142c'; circleOn(c, x, y, 17); c.fill(); c.fillStyle = '#ffce7a'; circleOn(c, x, y, 12); c.fill(); c.strokeStyle = '#d99a4c'; c.lineWidth = 4; circleOn(c, x, y, 14); c.stroke(); c.fillStyle = '#5a3a2c'; c.fillRect(x - 1.4, y - 12, 2.8, 24); c.fillRect(x - 12, y - 1.4, 24, 2.8); } else for (let q = 0; q < 8; q++) { c.fillStyle = q & 1 ? '#3f7a72' : '#5a9a80'; Brush.clump(c, x + R(-30, 30), y + R(-10, 14), R(5, 13), 7); c.fill(); } }
+    GZART.boards(c, w, '#a87a6c', seed, { leg: 10 });
+  },
+  // a mast lying along +x, its yards and rags on the side `sd`, broken stubs on the other; top: a crow's nest at its end
+  mast(c, l, sd, seed, top) { const m = Brush.rng(seed); for (const [u, h] of [[0.3, 128], [0.62, 104], [0.86, 70]]) { const x = l * u; c.save(); c.translate(x, sd * 4); c.scale(1, sd); c.save(); c.rotate(1.5708); c.translate(h * 0.5, 0); c.save(); c.scale(0.6, 0.6); PDART.yard(c, h * 1.7); c.restore(); c.restore(); c.fillStyle = '#4a2c44'; c.beginPath(); c.moveTo(-8, 8); c.lineTo(-8, h); for (let i = 0; i < 7; i++) c.lineTo(-24 - m(20, 90), h - (i + 0.5) * h / 7 * 0.98); c.closePath(); c.fill(); const g = c.createLinearGradient(-110, 0, 0, 0); g.addColorStop(0, '#b87f94'); g.addColorStop(1, '#ffe6d0'); c.fillStyle = g; c.beginPath(); c.moveTo(-9, 11); c.lineTo(-9, h - 4); for (let i = 0; i < 7; i++) c.lineTo(-20 - m(20, 86), h - (i + 0.6) * h / 7 * 0.96); c.closePath(); c.fill(); c.restore(); }
+    c.save(); c.rotate(-1.5708); c.translate(0, -l * 0); c.scale(1, -1); c.restore(); c.save(); c.translate(l, 0); c.rotate(1.5708); PDART.mast(c, l, 30, seed); c.restore(); c.fillStyle = '#e8c08a'; c.beginPath(); c.moveTo(0, -14); c.lineTo(-14, -7); c.lineTo(-4, -2); c.lineTo(-18, 5); c.lineTo(0, 14); c.fill();
+    if (top) { c.save(); c.translate(l, 0); c.rotate(1.5708); GZART.rail(c, -92, 92, '#c08a70', 32); c.fillStyle = '#331a2c'; c.beginPath(); c.moveTo(-92, 12); c.lineTo(-12, 58); c.lineTo(12, 58); c.lineTo(92, 12); c.fill(); GZART.boards(c, 184, '#a87a6c', 5, { leg: 8 }); c.restore(); } },
+});
+function gzipHome(st, s, x, y, t) { // the quay: a heap of sails to fall into, the town, everybody up late
+  rshipPut(gzipSp('home', 1300, 1000, 560, 420, c => { const w = 920, L = Object.assign({}, GZIP_LOOKS.wreck, { rock: '#7a6288', leaf: '#5f8a78' }), H = { lit: '#ffdf8a' }; for (const [X, S, k, r] of [[360, 230, 3, '#c8553f'], [560, 200, 1, '#3f8f96'], [210, 190, 1, '#8a4a68'], [470, 150, 2, '#d9a04a']]) _gzShack(c, X, -4, S, k, X / 10 | 0, { roof: r, lit: '#ffdf8a', wood: '#a87a62' }); Brush.tree(c, -400, 4, 250, { leaf: '#4a8f72', trunk: '#8a6a68' }, 4, 'palm'); Brush.tree(c, 660, 4, 260, { leaf: '#4a8f72', trunk: '#8a6a68' }, 7, 'palm'); _gzBunting(c, -330, -230, 40, -170, 40, _GZFLAGS, 11); _gzBunting(c, 40, -170, 360, -290, 40, _GZFLAGS, 11); for (const X of [-330, 40]) Brush.beam(c, X, 2, X, X < 0 ? -236 : -176, 10, '#7a5458', 3); c.save(); c.translate(130, 0); c.scale(1.42, 1); GZART.rock(c, w * 0.86, 560, L, 31, { bare: 1 }); c.restore(); GZART.boards(c, w, '#a87a62', 9, { leg: 54 }); void H; }, 1.1), x, y);
+  // the heap of sails
+  const sq = st.done ? Math.max(0, Math.sin(clamp((st.done - 0.9) / 0.5, 0, 1) * 3.14)) * 26 : 0; ctx.save(); ctx.translate(42105, y + 2); ctx.scale(1 + sq * 0.004, 1 - sq * 0.007); rshipPut(gzipSp('pile', 380, 140, 190, 110, c => { for (const [X, w, h, q] of [[-86, 150, 56, '#e8d2c4'], [92, 160, 60, '#f4e4d2'], [0, 230, 70, '#fff2de'], [-20, 160, 88, '#ffe0cc']]) { c.fillStyle = '#5a3a54'; c.beginPath(); c.ellipse(X, -h * 0.4, w * 0.5 + 4, h * 0.6 + 4, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, '#fffaf0'); g.addColorStop(0.4, q); g.addColorStop(1, '#a87f98'); c.fillStyle = g; c.beginPath(); c.ellipse(X, -h * 0.4, w * 0.5, h * 0.6, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(120,70,100,0.35)'; c.lineWidth = 3; for (let i = -2; i < 3; i++) { c.beginPath(); c.moveTo(X + i * w * 0.12, -h * 0.96); c.quadraticCurveTo(X + i * w * 0.2, -h * 0.4, X + i * w * 0.17, h * 0.1); c.stroke(); } } c.clearRect(-190, 4, 380, 40); }, 1.3), 0, 0); ctx.restore();
+  for (let i = 0; i < 9; i++) { const X = 41730 + i * 96 + (i > 2 ? 50 : 0), h = Math.abs(Math.sin(t * 5 + i * 1.3)) * (st.done ? 24 : 4); PSEA.crab(X, y + 1 - h, 24, t + i, { up: st.done || i % 2, col: ['#ff6a45', '#ffa03c', '#e8506a'][i % 3] }); } if (!st.demo) for (const [X, Y] of [[41730, -150], [42100, -120], [42480, -160]]) Lumen.lamp(X, y + Y, 240, '#ffc070', 0.42);
+}
+// where a line is tied: a post on a deck, or a needle of rock (a boat's mast at sea) where there is no deck
+function gzipTies(st) { if (st.C.ties) return st.C.ties; const D = st.C.S.filter(s => s.k === 'deck' && s.m === undefined), T = []; for (const s of st.C.S) if (s.k === 'rope' || s.k === 'bridge') for (const [x, y, b, e] of [[s.x0, s.y0, s.b0, 0], [s.x1, s.y1, s.b1, 1]]) { const d = D.find(q => x > q.x0 - 70 && x < q.x1 + 70 && q.y0 > y - 10 && q.y0 - y < 190); if (s.k === 'bridge' && d) continue; T.push({ x: x + (e ? 8 : -8), y, b, h: d ? d.y0 - y : 0, k: gzipK(x), x0: x }); } return (st.C.ties = T); }
+function gzipRopes(st, V, t) {
+  const f0 = st.fires; for (const s of st.C.S) { if (s.k !== 'rope') continue; let [a, b] = gzipX(st, s); if (a > V.x + V.w + 30 || b < V.x - 30) continue; const burn = s.fuse && f0 && f0.x > a; if (burn) a = Math.min(b, f0.x); if (burn && a >= b) continue; const x0 = Math.max(a, Math.floor(V.x / 24) * 24 - 24), x1 = Math.min(b, V.x + V.w + 24), f = x => gzipY(st, s, x) + gzipDip(st, s, x), P = () => { ctx.beginPath(); ctx.moveTo(x0, f(x0)); for (let x = (Math.floor(x0 / 24) + 1) * 24; x < x1; x += 24) ctx.lineTo(x, f(x)); ctx.lineTo(x1, f(x1)); }; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const dark = s.fuse; P(); ctx.lineWidth = 9.4; ctx.strokeStyle = dark ? '#24142c' : '#4a2a26'; ctx.stroke(); ctx.lineWidth = 6.4; ctx.strokeStyle = dark ? '#c8a068' : '#d3a266'; ctx.stroke(); ctx.save(); ctx.translate(0, -1.5); ctx.lineWidth = 2; ctx.strokeStyle = '#fbe6b8'; ctx.stroke(); ctx.restore(); ctx.beginPath(); for (let x = Math.ceil(x0 / 11) * 11; x < x1; x += 11) { const y = f(x); ctx.moveTo(x - 2.6, y + 2.9); ctx.lineTo(x + 2.6, y - 2.9); } ctx.lineWidth = 1.7; ctx.strokeStyle = 'rgba(96,52,36,0.75)'; ctx.stroke(); if (burn) { gzipFlame(a, f(a), t, 1); if (!st.demo) Lumen.lamp(a, f(a), 260, '#ff9a48', 0.9); } }
+}
+function gzipFlame(x, y, t, k) { for (const [r, q, d] of [[30, 'rgba(255,90,30,0.85)', 0], [21, '#ff9a2a', 3], [12, '#ffe05a', 5], [6, '#fffbe0', 6]]) { ctx.fillStyle = q; ctx.beginPath(); const h = r * (1.5 + 0.24 * Math.sin(t * 23 + d)) * k; ctx.moveTo(x - r * k * 0.7, y + r * 0.2 * k); ctx.bezierCurveTo(x - r * k * 0.8, y - h * 0.6, x - r * k * 0.3 + Math.sin(t * 19 + d) * 5, y - h * 0.8, x - 6 * k + Math.sin(t * 15) * 6, y - h); ctx.bezierCurveTo(x + r * k * 0.3, y - h * 0.7, x + r * k * 0.9, y - h * 0.4, x + r * k * 0.6, y + r * 0.2 * k); ctx.quadraticCurveTo(x, y + r * 0.7 * k, x - r * k * 0.7, y + r * 0.2 * k); ctx.fill(); } for (let i = 0; i < 9; i++) { const q = (t * 2.2 + i / 9) % 1, a = -0.3 - i * 0.62; ctx.fillStyle = i & 1 ? '#fff2a8' : '#ffb347'; circle(x + Math.cos(a) * q * 56 * k, y + Math.sin(a) * q * 44 * k + q * q * 20, 3.4 * (1 - q)); ctx.fill(); } }
+function gzipBridges(st, V, t, front) {
+  for (const s of st.C.S) { if (s.k !== 'bridge' || s.x0 > V.x + V.w + 40 || s.x1 < V.x - 40) continue; const cr = st.crum[s.id] === undefined ? s.x0 : st.crum[s.id], x0 = Math.max(cr, Math.floor(V.x / 26) * 26 - 26), x1 = Math.min(s.x1, V.x + V.w + 26), shake = cr > s.x0 && cr < s.x1 ? 1 : 0, f = x => { let y = gzipY(st, s, x); if (shake) { const d = x - cr; if (d < 260) y += Math.sin(t * 40 + x * 0.4) * 3 * (1 - d / 260) + Math.pow(1 - clamp(d / 170, 0, 1), 2) * 46; } return y; }; ctx.lineCap = 'round'; const line = (dy, w, q) => { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, f(x0) + dy); for (let x = (Math.floor(x0 / 26) + 1) * 26; x < x1; x += 26) ctx.lineTo(x, f(x) + dy); ctx.lineTo(x1, f(x1) + dy); ctx.stroke(); };
+    if (x0 >= x1) { if (!front) gzipFray(s.x1, s.y1 - 36, 1, t); continue; } const posts = (dy, w, q) => { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.beginPath(); for (let x = Math.ceil(x0 / 78) * 78; x < x1; x += 78) { const y = f(x); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + dy); } ctx.stroke(); };
+    if (!front) { posts(-50, 4.6, '#5a3230'); posts(-50, 2.4, '#c99a62'); for (const y of [-48, -26]) { line(y, 5.4, '#5a3230'); line(y, 3, '#d3a266'); } line(7, 7, '#5a3230'); line(7, 4, '#a87848'); for (let x = Math.ceil(x0 / 26) * 26; x < x1 - 8; x += 26) { if (s.holes.some(h => x + 26 > h[0] + 2 && x < h[1] - 2)) continue; const h = hash(x, 5), y = f(x + 13), y2 = f(x + 26); rshipPut(gzipSp('pl' + h % 5, 36, 30, 18, 10, c => { c.fillStyle = '#4a2624'; rrOn(c, -14, -3, 28, 14, 3); c.fill(); Brush.boards(c, -12.5, -2, 25, 11, ['#c98d55', '#b87f4c', '#d69c62', '#a8744a', '#c48a5e'][h % 5], h % 9, { row: 11, nails: 0 }); c.fillStyle = 'rgba(255,246,214,0.6)'; c.fillRect(-12, -2, 24, 2); for (const q of [-8, 8]) { c.fillStyle = '#3a2430'; circleOn(c, q, 3.6, 1.5); c.fill(); } }, 1.6), x + 13, y, 1, Math.atan2(y2 - f(x), 26) + (h % 7 - 3) * 0.02); }
+      for (const h of s.holes) if (h[1] > x0 && h[0] < x1) for (const [x, d] of [[h[0] + 4, 1], [h[1] - 6, -1]]) { const y = f(x); ctx.save(); ctx.translate(x, y); ctx.rotate(d * (1.1 + Math.sin(t * 2 + x) * 0.12)); ctx.fillStyle = '#4a2624'; ctx.fillRect(d > 0 ? 0 : -20, -1, 20, 9); ctx.fillStyle = '#a8744a'; ctx.fillRect(d > 0 ? 1 : -19, 0, 18, 6.6); ctx.restore(); } if (cr > s.x0) { gzipFray(s.x0, s.y0 - 36, -1, t); } }
+    else { posts(-26, 5, '#5a3230'); posts(-26, 2.8, '#dcb074'); line(-25, 5.6, '#5a3230'); line(-25, 3.2, '#e6bb80'); } }
+}
+function gzipFray(x, y, d, t) { ctx.lineCap = 'round'; for (const [w, q] of [[5, '#5a3230'], [2.8, '#d3a266']]) { ctx.strokeStyle = q; ctx.lineWidth = w; for (const k of [0, 1]) { const s = Math.sin(t * 1.7 + k * 2 + x) * 14; ctx.beginPath(); ctx.moveTo(x, y + k * 26); ctx.quadraticCurveTo(x - d * (24 + s * 0.4), y + 90 + k * 20, x - d * (8 + s), y + 190 - k * 40); ctx.stroke(); } } }
+function gzipRingAt(st, x, y, glow, t, k) { if (glow) { for (const [r, a] of [[34 + Math.sin(t * 9) * 4, 0.28], [26, 0.5]]) { ctx.fillStyle = Brush.a(glow, a); circle(x, y, r); ctx.fill(); } ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; circle(x, y, 29 + Math.sin(t * 9) * 4); ctx.stroke(); } rshipPut(gzipSp('ring', 70, 80, 35, 42, c => GZART.ring(c), 1.8), x, y, k || 1.1, Math.sin(t * 1.6 + x) * 0.08); }
+function gzipCave(st, V, t) {
+  const c0 = GZIP_CAVE[0]; if (V.x + V.w < c0 - 200 || V.x > GZIP_CAVE[1] + 260) return; const i0 = Math.max(0, Math.floor((V.x - GZIP_CAVE0) / 600)), i1 = Math.min(10, Math.floor((V.x + V.w - GZIP_CAVE0) / 600));
+  { const g = ctx.createLinearGradient(c0 + 98, 0, c0 + 420, 0); g.addColorStop(0, 'rgba(18,12,40,0.86)'); g.addColorStop(1, 'rgba(18,12,40,0)'); ctx.fillStyle = g; if (V.x < c0 + 420) ctx.fillRect(c0 + 98, V.y, 322, V.h); }
+  if (V.y < 940 && V.x + V.w > 28400) rshipPut(gzipSp('hill', 1240, 260, 1240, 90, c => { const L = Object.assign({}, GZIP_LOOKS.ride, { rock: '#7a4a70', leaf: '#6f7a52' }); for (let i = 0; i < 7; i++) Brush.tree(c, -140 - i * 130, 6, 80 + (i % 3) * 22, { leaf: ['#5a5a58', '#6a6a50'][i & 1], trunk: '#4a3040' }, i, i % 2 ? 'pine' : 'oak'); c.save(); c.translate(-590, 0); GZART.rock(c, 1130, 150, L, 3, { plain: 1, fade: 0, neck: 1 }); c.restore(); }, 1), GZIP_CAVE[1] + 60, 856);
+  rshipPut(gzipSp('mouth', 340, 1260, 110, 630, GZART.mouth, 1), c0 - 6, 1230); if (V.x + V.w > 29200) rshipPut(gzipSp('mouth', 340, 1260, 110, 630, GZART.mouth, 1), GZIP_CAVE[1] + 8, 1470, 1, 0, -1);
+  for (let i = i0; i <= i1; i++) for (const up of [1, 0]) { const y = GZART.caveY(i, up); rshipPut(gzipSp('cv' + i + up, 616, 560, 8, up ? 420 : 140, c => { GZART.cave(c, i, up); }, 1.05), GZIP_CAVE0 + i * 600, y); if (up && y - 420 > V.y) { ctx.fillStyle = '#150f2c'; const Y0 = Math.max(V.y - 10, i > 7 ? 860 : -1e5), X0 = GZIP_CAVE0 + i * 600 + (i ? -1 : 106); if (y - 415 > Y0) ctx.fillRect(X0, Y0, i === 10 ? 25 : i ? 602 : 495, y - 415 - Y0); } if (!up && y + 400 < V.y + V.h) { ctx.fillStyle = '#150f2c'; ctx.fillRect(GZIP_CAVE0 + i * 600 + (i ? -1 : 106), y + 400, i === 10 ? 25 : i ? 602 : 495, V.y + V.h - y - 390); } }
+  for (const [x, y, deck] of GZIP_LAMPS) { if (x < V.x - 260 || x > V.x + V.w + 260) continue; ctx.strokeStyle = '#1c1430'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, gzipCut(GZIP_TOP, x, 1) - 6); ctx.lineTo(x, y); ctx.stroke(); PSEA.lantern(x, y, 1.5); if (!st.demo) Lumen.lamp(x, y + 44, 300, '#ffb868', 0.62); void deck; }
+}
+/* ---------- Pip and Bo, a hook each ---------- */
+const GZIP_K = 1.28; // (a little larger than life, so that they stay the clearest thing)
+function gzipLine(x0, y0, x1, y1, sag = 0, w = 1) { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag; ctx.lineCap = 'round'; for (const [k, q] of [[5 * w, '#3a2028'], [2.8 * w, '#f0cf98']]) { ctx.lineWidth = k; ctx.strokeStyle = q; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); } }
+const gzipHookAt = (x, y, a = 0, k = 1.1) => rshipPut(gzipSp('hook', 40, 40, 20, 20, c => GZART.hook(c), 2), x, y, k, a);
+function gzipGuy(st, q, t) {
+  const p = G.players[q.k], s = q.s, on = st.C.S[q.on], dip = s === 'rope' ? gzipDip(st, on, q.x) : 0, D = { alive: true, noShade: true, stun: 0 }, run = s === 'run' && Math.abs(q.vx) > 40, near = st.fires && q.x - st.fires.x < 330; let mood = 'happy', pose, hands, rot = 0, sx = GZIP_K, sy = GZIP_K, air = false, x = q.x, y = q.y + dip, piv = 0;
+  if (q.stun > 0) { mood = 'dizzy'; } else if (q.joy > 0) mood = 'joy'; else if (q.sock > 0) mood = 'sad'; else if (near || (st.qn.s === 'come' && st.qn.t > 0.7)) mood = 'scared'; else if (s === 'pull' || q.tug > 0) mood = 'grit';
+  if (s === 'rope') { pose = 'hang'; rot = q.a * 0.5 + clamp((q.vx - 420) / 1500, -0.12, 0.26) + Math.sin(t * 6 + q.k * 2) * 0.05 + (q.stun > 0 ? Math.sin(t * 26) * 0.24 : 0); piv = 45; } else if (s === 'swing' || s === 'bird') { pose = 'hang'; rot = q.a; piv = s === 'swing' ? 34 : 34; if (!q.stun) mood = q.joy > 0 ? 'joy' : 'wow'; } else if (s === 'tail') { pose = 'hang'; rot = clamp(q.vx / 1400, -0.4, 0.5); piv = 45; mood = 'wow'; }
+  else if (s === 'air' || s === 'hook') { air = true; if (q.stun > 0) rot = -Math.min(1, (0.5 - q.stun) * 2.4) * 6.28; else if (q.joy > 0.3 && q.held === 2) rot = Math.min(1, q.t * 1.9) * 6.283; if (s === 'hook') hands = [[-9, -20], [11, -38]]; } else if (s === 'fly') { rot = q.a; mood = q.t < 0 ? 'scared' : 'joy'; pose = 'cheer'; } else if (s === 'gone') { rot = q.t * 9; mood = 'scared'; pose = 'cheer'; } else if (s === 'cling') { rot = q.a; mood = st.masts[2].t < 0.9 ? 'scared' : 'joy'; pose = st.masts[2].t > 1.1 ? 'cheer' : 'crouch'; } else if (s === 'pull') { pose = 'pull'; rot = -0.24 - q.g.pr * 0.16; } else if (s === 'out') { mood = 'joy'; pose = 'cheer'; y -= Math.abs(Math.sin(t * 6.4 + q.k)) * 13; }
+  if (s === 'run' && q.joy > 0.5 && !run) pose = 'cheer'; if (q.sq > 0) { sx *= 1 + q.sq * 0.18; sy *= 1 - q.sq * 0.2; } if (q.sw > 0 && !pose) hands = [[-9, -14], [15 * q.face, -26]];
+  const o = Object.assign({}, p, D, { x: -11, y: -26, vx: run ? q.vx : 0, vy: air ? q.vy : 0, grounded: !air, tileGround: !air, face: q.face, mood, pose, hands, rot: 0, sx, sy });
+  if (s === 'run' && on) { ctx.fillStyle = 'rgba(24,12,34,0.26)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 19, 4, 0, 0, 6.3); ctx.fill(); }
+  ctx.save(); if (piv) { ctx.translate(x, y - (s === 'swing' || s === 'bird' ? 34 : 44)); ctx.rotate(rot); ctx.translate(0, 45); } else { ctx.translate(x, y); if (rot) { ctx.translate(0, -18); ctx.rotate(rot); ctx.translate(0, 18); } } drawPlayer(o);
+  if (q.sock > 0) { ctx.save(); ctx.translate(0, -33); ctx.rotate(0.24); ctx.scale(0.92, 0.7); blitSprite(gzipThing('sock'), 0, -8); ctx.restore(); } if (q.soot > 0) { ctx.globalAlpha = Math.min(0.75, q.soot * 0.5); for (const [a, b, r] of [[-7, -26, 4.6], [8, -19, 4], [-4, -13, 3.4], [5, -31, 3]]) _rsE(a, b, r, r * 0.8, '#2a2030'); ctx.globalAlpha = 1; }
+  if (s === 'rope') { gzipHookAt(0, -52, Math.PI, 1.25); } ctx.restore();
+  if (s === 'run' || s === 'air' || s === 'pull') { if (q.sw <= 0 && s !== 'pull') { ctx.save(); ctx.translate(x - q.face * 14, y - 16); ctx.rotate(q.face * -0.5); gzipHookAt(0, -10, 0, 0.9); ctx.restore(); } }
+  if (q.soot > 1) for (let i = 0; i < 3; i++) { const u = (t * 1.3 + i / 3) % 1; _rsE(x - 6 + i * 5, y - 40 - u * 34, 4 + u * 7, 4 + u * 7, `rgba(70,60,80,${0.45 * (1 - u)})`); } if (q.sock > 0) for (let i = 0; i < 3; i++) { const u = (t * 0.9 + i / 3) % 1; ctx.strokeStyle = `rgba(150,220,80,${0.8 * (1 - u)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 14 + i * 14, y - 44 - u * 26); ctx.quadraticCurveTo(x - 6 + i * 14, y - 52 - u * 26, x - 14 + i * 14, y - 60 - u * 26); ctx.stroke(); }
+}
+function gzipLines(st, q, t) { // the line each of them is on: behind the heroes
+  const s = q.s, hy = q.y - 40; if (s === 'swing' || s === 'hook') { const [rx, ry] = gzipRing(st, q.r), u = s === 'hook' ? clamp(q.t / 0.09, 0, 1) : 1, X = s === 'swing' ? q.x : q.x + 8, Y = s === 'swing' ? q.y - 34 : hy; gzipLine(X, Y, X + (rx - X) * u, Y + (ry + 15 - Y) * u, (1 - u) * 20); gzipHookAt(X + (rx - X) * u, Y + (ry + 15 - Y) * u, Math.atan2(rx - X, -(ry - Y)), 1.2); }
+  else if (s === 'pull') { const [rx, ry] = gzipGateRing(st, q.g); gzipLine(q.x + 14, q.y - 20, rx, ry + 12, (1 - Math.min(1, q.g.pr * 3)) * 26, 1.1); gzipHookAt(rx, ry + 14, 0.8, 1.2); } else if (s === 'tail') { const o = st.q[1 - q.k]; gzipLine(q.x + 4, q.y - 44, o.x - 8, o.y - 16, 12); } else if (s === 'bird') gzipLine(st.ride.x + (q.k ? 26 : -26), st.ride.y + 84, q.x, q.y - 34, 0, 1.1);
+  if (q.sw > 0) { const u = Math.sin(clamp(q.sw / 0.36, 0, 1) * 3.1416), X = q.x + 10, Y = q.s === 'rope' ? q.y - 34 : q.y - 26, sl = q.s === 'rope' ? Math.tan(q.a) : 0, X1 = X + 280 * u, Y1 = Y + sl * 280 * u - (q.s === 'rope' ? 14 * u : 20 * u); gzipLine(X, Y, X1, Y1, 12 * (1 - u)); gzipHookAt(X1, Y1, 1.5708, 1.5); if (u > 0.5) { ctx.strokeStyle = `rgba(255,255,255,${u - 0.4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X1 - 60, Y1 - 12); ctx.lineTo(X1 - 16, Y1 - 10); ctx.moveTo(X1 - 60, Y1 + 12); ctx.lineTo(X1 - 16, Y1 + 10); ctx.stroke(); } }
+}
+/* ---------- the two that need them both: the drawbridge and the bending mast ---------- */
+function gzipGateRing(st, g) { if (g.g === 'sling') { const k = g.s === 'up' ? g.pr : g.s === 'go' ? -0.35 * Math.exp(-g.t * 3) * Math.cos(g.t * 16) : 0; return [g.rx - 250 * k, g.ry + gzipBob(4, st.t) + 170 * k * k]; } const a = gzipDraw(st, g); return [9600 + Math.cos(a) * 326, 1702 - Math.sin(a) * 326]; }
+function gzipDraw(st, g) { const up = 1.62; if (!g || g.s === 'up') return up + (g ? g.pr * 0.08 + (g.pr > 0 ? Math.sin(st.t * 40) * 0.006 : 0) : 0); if (g.s === 'done') return Math.PI; const u = clamp(g.t / 0.75, 0, 1); return up + 0.08 + (Math.PI - up - 0.08) * u * u; }
+function gzipGateArt(st, V, t) {
+  if (V.x < 9900 && V.x + V.w > 9000) { const g = st.gates.bridge, a = gzipDraw(st, g), ex = 9600 + Math.cos(a) * 424, ey = 1702 - Math.sin(a) * 424; for (const d of [0, 1]) { ctx.lineCap = 'round'; for (const [w, q] of [[7, '#1c1a2c'], [3.6, '#8791a8']]) { ctx.setLineDash([9, 6]); ctx.lineWidth = w; ctx.strokeStyle = q; ctx.beginPath(); ctx.moveTo(9680 + d * 10, 1430); ctx.quadraticCurveTo((9680 + ex) / 2, (1430 + ey) / 2 + 30 + (a > 3 ? 20 : 60), ex, ey + d * 5); ctx.stroke(); ctx.setLineDash([]); } } ctx.save(); ctx.translate(9600, 1702); ctx.rotate(-a); ctx.scale(1, -1); rshipPut(gzipSp('draw', 460, 50, 14, 16, c => GZART.bridgeDeck(c, 430), 1.4), 0, 0); ctx.restore(); const [x, y] = [9600 + Math.cos(a) * 326, 1702 - Math.sin(a) * 326]; gzipRingAt(st, x - 12 * Math.sin(a), y, g && g.s === 'up' && st.q.some(q => q.aim && q.aim.gate === g || q.s === 'pull') ? '#ffe27a' : null, t, 1.4); }
+  if (V.x < 17700 && V.x + V.w > 16700) { const g = st.gates.sling || { g: 'sling', rx: 17120, ry: 1560, s: 'up', pr: 0, t: 0 }, bob = gzipBob(4, st.t), [rx, ry] = gzipGateRing(st, g), bx = 17176, by = 1932 + bob, tx = rx + 36, ty = ry - 24, k = (17156 - tx) / 250, P = u => { const v = 1 - u, cx = bx + 6, cy = by - 250 - k * 60; return [v * v * bx + 2 * v * u * cx + u * u * tx, v * v * by + 2 * v * u * cy + u * u * ty]; }; ctx.lineCap = 'round'; for (const [w0, q, dx] of [[34, '#331a22', 0], [27, '#a8683f', 0], [9, '#e8b27c', 6]]) for (let i = 0; i < 16; i++) { const [x0, y0] = P(i / 16), [x1, y1] = P((i + 1) / 16); ctx.strokeStyle = q; ctx.lineWidth = w0 * (1 - i / 16 * 0.5); ctx.beginPath(); ctx.moveTo(x0 + dx, y0); ctx.lineTo(x1 + dx, y1); ctx.stroke(); } for (const u of [0.2, 0.5, 0.8]) { const [x, y] = P(u); ctx.fillStyle = '#3a2430'; ctx.fillRect(x - 15 + u * 5, y - 7, 30 - u * 10, 14); ctx.fillStyle = '#e0bc88'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 13 + u * 5 + i * 7, y - 6, 4, 12); } if (g.s === 'up' && g.pr > 0.3) for (let i = 0; i < 3; i++) { const [x, y] = P(0.4 + i * 0.16), z = Math.sin(t * 30 + i * 2) * 4; ctx.strokeStyle = 'rgba(255,250,220,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 24, y - 10 + z); ctx.lineTo(x + 38, y - 16 + z); ctx.stroke(); } rshipFlag(tx + 4, ty - 10, 60, 32, '#c8433c', t, 7); gzipRingAt(st, rx, ry, g.s === 'up' && st.q.some(q => q.aim && q.aim.gate || q.s === 'pull') ? '#ffe27a' : null, t, 1.4); }
+}
+/* ---------- the whole picture ---------- */
+function gzipDraw2(st) {
+  const V = Cam.view(), t = G.clock, see = (x, r) => x > V.x - r && x < V.x + V.w + r, [A, B, u] = gzipPal(st), C0 = st.C; if (!st.demo) { JK.light(st, GZIP_LOOKS[B && u > 0.5 ? B : A].light); Lumen.mark(); }
+  const seaA = A === 'fleet' ? (B ? 1 - u : 1) : B === 'fleet' ? u : 0, seaW = A === 'wreck' ? 1 : B === 'wreck' ? u : 0, lay = (dy, sc) => { const f = x => GZIP.SEA + dy - 9 * Math.pow(Math.abs(Math.sin((x + t * 26) * 0.0075)), 1.4) + 4 * Math.sin(x * 0.021 + t * 1.3); if (V.y + V.h < GZIP.SEA - 60) return; for (const [k, a] of [['gzFleet', seaA], ['gzWreck', seaW]]) if (a > 0.02) rshipLay(rshipTex(k, 0), f, 0, sc, a, V.x, V.x + V.w, V.y + V.h); };
+  gzipCave(st, V, t); lay(-8, 1);
+  // the clouds they are shot through between the fleet and the canyon
+  if (V.x < 18500 && V.x + V.w > 16900) for (let i = 0; i < 9; i++) { const x = 17330 + (i * 0.31 % 1) * 900 + Math.sin(t * 0.3 + i) * 12, y = 690 + i * 118; if (see(x, 420) && y < V.y + V.h + 200) rshipPut(gzipSp('puff' + i % 3, 720, 360, 360, 250, c => Brush.cloud(c, 0, 0, 560, { lite: '#fffaf0', mid: '#ffe4c4', dark: '#dcb0a8' }, 3 + i % 3), 1), x, y, 1.1); }
+  // ties and the arms the rings hang from
+  for (const q of gzipTies(st)) { if (!see(q.x, 120)) continue; const y = q.y + gzipBob(q.b, st.t); if (q.h) rshipPut(gzipSp('post' + Math.round(q.h / 10), 40, 230, 20, 30, c => { Brush.beam(c, 0, q.h + 4, 0, -16, 14, '#8a5a3a', 3); c.fillStyle = '#3a2430'; rrOn(c, -10, -22, 20, 8, 3); c.fill(); c.fillStyle = '#e0bc88'; for (let i = 0; i < 4; i++) { rrOn(c, -9, -9 + i * 5, 18, 4, 2); c.fill(); } }, 1.4), q.x, y); else if (q.k === 'fleet') rshipPut(gzipSp('buoy', 220, 760, 110, 30, c => { c.save(); c.translate(0, -16); c.scale(0.5, 0.5); PDART.mast(c, 1160, 34, 7); c.restore(); c.save(); c.translate(0, 70); PDART.sail(c, 130, 156, 120, '#fff0d6', { seed: 5 }); c.restore(); c.save(); c.translate(0, GZIP.SEA - 1590 - 34); c.scale(0.42, 0.6); PDART.boat(c); c.restore(); }, 1.2), q.x, y); else rshipPut(gzipSp('needle' + q.k, 200, 650, 100, 30, c => GZART.needle(c, GZIP_LOOKS[q.k], 5), 1.2), q.x, y); }
+  for (const r of C0.R) { if (!see(r.x, 260)) continue; const [x, y] = gzipRing(st, r), k = gzipK(r.x); if (k === 'caves') { const y0 = gzipCut(GZIP_TOP, r.x, 1) - 8; ctx.setLineDash([8, 6]); for (const [w, q] of [[7, '#141026'], [3.6, '#9aa4c0']]) { ctx.lineWidth = w; ctx.strokeStyle = q; ctx.beginPath(); ctx.moveTo(r.x, y0); ctx.lineTo(x, y - 22); ctx.stroke(); } ctx.setLineDash([]); } else rshipPut(gzipSp('arm' + k + r.id % 3, 260, 700, 110, 170, c => GZART.arm(c, GZIP_LOOKS[k], r.id % 3), 1.2), x, y); }
+  // decks, masts, bridges, ropes
+  for (const s of C0.S) if (s.k === 'deck' && s.art !== 'top' && see(s.x0 > V.x ? s.x0 : s.x1, 420) || s.k === 'deck' && s.x0 < V.x && s.x1 > V.x) if (s.art !== 'top') gzipDeck(st, s, V, t);
+  gzipGateArt(st, V, t); st.masts.forEach((q, m) => { const M = GZIP_MAST[m]; if (!see(M.x, 1300)) return; const a = gzipMastA(st, m); if (m === 2) rshipPut(gzipSp('stub', 420, 760, 210, 200, c => GZART.wreck(c, 250, GZIP_LOOKS.wreck, 8), 1.1), M.x, M.y - 10); ctx.save(); ctx.translate(M.x, M.y + (m === 2 ? 0 : 14)); ctx.rotate(-a); rshipPut(gzipSp('mast' + m, M.L + 160, 420, 40, 210, c => GZART.mast(c, M.L, M.dir < 0 ? -1 : 1, m + 3, m === 2), 1.2), 0, 0); ctx.restore(); });
+  for (const s of C0.S) if (s.k === 'sail' && see(s.x0 + 200, 420)) { const y0 = gzipY(st, s, s.x0), y1 = gzipY(st, s, s.x1), h = st.t - (s.hit || -9), d = 26 + (h < 1.2 ? Math.cos(h * 22) * 52 * Math.exp(-h * 4) : 0), X = (s.x0 + s.x1) / 2; Brush.beam(ctx, s.x1 + 4, y1 + 190, s.x1 + 4, y1 - 26, 13, '#8a5a3a', 3); gzipLine(s.x1 + 4, y1 - 20, 11800, y1 + 150, 10); ctx.beginPath(); ctx.moveTo(s.x0 - 6, y0 - 2); ctx.quadraticCurveTo(X, y0 + d, s.x1 + 6, y1 - 2); ctx.lineTo(s.x1 + 2, y1 + 20); ctx.quadraticCurveTo(X, y0 + d + 44, s.x0 - 2, y0 + 20); ctx.closePath(); ctx.fillStyle = '#fff2dc'; ctx.strokeStyle = '#4a2c34'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(255,110,90,0.8)'; for (let i = 0; i < 8; i += 2) ctx.fillRect(s.x0 + i * 52, y0 - 40, 52, 180); ctx.fillStyle = 'rgba(90,40,70,0.2)'; ctx.beginPath(); ctx.moveTo(s.x0, y0 + 20); ctx.quadraticCurveTo(X, y0 + d + 24, s.x1, y1 + 20); ctx.lineTo(s.x1, y1 + 120); ctx.lineTo(s.x0, y0 + 120); ctx.fill(); ctx.restore(); for (let i = 0; i < 3; i++) { const v = (t * 1.1 + i / 3) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - v)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X - 16, y0 - 30 - v * 60); ctx.lineTo(X, y0 - 46 - v * 60); ctx.lineTo(X + 16, y0 - 30 - v * 60); ctx.stroke(); } }
+  gzipBridges(st, V, t, 0); gzipRopes(st, V, t); for (const b of st.bits) rshipPut(gzipSp('bit', 36, 30, 18, 10, c => { c.fillStyle = '#4a2624'; rrOn(c, -14, -3, 28, 14, 3); c.fill(); Brush.boards(c, -12.5, -2, 25, 11, '#c08a54', 2, { row: 11 }); }, 1.4), b.x, b.y, 1, b.a);
+  // rings; the one a hook would catch now is lit in its thrower's colour
+  for (const r of C0.R) if (see(r.x, 60)) { const [x, y] = gzipRing(st, r), q = st.q.find(q => q.aim && q.aim.ring === r); gzipRingAt(st, x, y, q ? PCOL[q.k] : null, t); }
+  // needles and kites on the way out over the sea
+  for (const o of C0.ride.O) { if (!see(o.x, 160)) continue; if (o.k === 'needle') rshipPut(gzipSp('spire' + o.i % 3, 260, 940, 130, 30, c => { const R = Brush.rng(o.i % 3 + 4), P = () => { c.beginPath(); c.moveTo(-7, 0); c.lineTo(9, 3); c.lineTo(26, 90); c.lineTo(31, 210); c.lineTo(60, 420); c.lineTo(86, 900); c.lineTo(-88, 900); c.lineTo(-56, 430); c.lineTo(-34, 220); c.lineTo(-22, 80); c.closePath(); }; P(); c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = '#2c1640'; c.stroke(); const g = c.createLinearGradient(-60, 0, 60, 0); g.addColorStop(0, '#4a2a68'); g.addColorStop(0.55, '#a85a80'); g.addColorStop(0.85, '#ffa888'); g.addColorStop(1, '#c86a80'); c.fillStyle = g; c.fill(); c.save(); P(); c.clip(); for (let y = 20; y < 880; y += R(17, 34)) { c.strokeStyle = Brush.a('#2c1640', R(0.2, 0.5)); c.lineWidth = R(1.6, 3.4); c.beginPath(); c.moveTo(-100, y); for (let q = -4; q < 6; q++) c.lineTo(q * 20, y + R(-6, 6)); c.stroke(); } c.restore(); for (let i = 0; i < 4; i++) { c.fillStyle = '#fff6ee'; c.beginPath(); c.ellipse(-3 + i * 5, 2 + i * 7, 6 - i, 4, 0, 0, 6.3); c.fill(); } }, 1.1), o.x, o.y); else { const y = o.y + Math.sin(t * 1.8 + o.i) * 7; ctx.strokeStyle = 'rgba(255,236,210,0.75)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(o.x, y + 60); ctx.quadraticCurveTo(o.x - 30, y + 400, o.x - 170, y + 900); ctx.stroke(); for (let i = 0; i < 7; i++) { const u = i / 7, X = o.x - 10 - u * 96 + Math.sin(t * 4 - i) * 8, Y = y + 60 + u * 76 + Math.cos(t * 4 - i) * 6; ctx.fillStyle = _GZFLAGS[i % 5]; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - 10, Y - 7); ctx.lineTo(X - 10, Y + 7); ctx.moveTo(X, Y); ctx.lineTo(X + 10, Y - 7); ctx.lineTo(X + 10, Y + 7); ctx.fill(); } rshipPut(gzipSp('kite' + o.i % 3, 110, 140, 55, 66, c => GZART.kite(c, o.i), 1.6), o.x, y, 1.15, Math.sin(t * 1.8 + o.i) * 0.14); } }
+  for (let i = st.ci; i < C0.C.length; i++) { const c = C0.C[i]; if (c.x < V.x - 20) continue; if (c.x > V.x + V.w + 20) break; if (st.got[c.i]) continue; ctx.save(); ctx.translate(c.x, c.y + Math.sin(t * 3 + c.x * 0.02) * 3); ctx.scale(1.25, 1.25); PICKUP_ART.doubloon(ctx, t + c.x * 0.004); ctx.restore(); }
+  // what sits on the lines, and what the hook sent packing
+  for (const o of C0.O) { if (!see(o.x, 200)) continue; const S = C0.S[o.s], gone = st.ob[o.i], w = gone ? st.t - gone : 0; if (st.off[S.id] || (S.fuse && st.fires && o.x < st.fires.x && !gone)) continue; const y = gzipY(st, S, o.x) + (S.k === 'rope' ? gzipDip(st, S, o.x) : 0), sw = Math.sin(t * 2.2 + o.i) * 0.09; if (gone && (w > 1.3 || o.k === 'keg')) continue;
+    if (o.k === 'gull') { if (gone) { const X = o.x + w * 250, Y = y - w * 420 - w * w * 200, f = Math.sin(t * 30); ctx.save(); ctx.translate(X, Y); ctx.rotate(-0.4); ctx.scale(1.2, 1.2); gzipWing([-2, -24], [-6, -24 - f * 24], [-22, -26 - f * 46], 0, 0.24); blitSprite(gzipThing('gull', 1), 0, 0); ctx.restore(); } else rshipPut(gzipThing('gull'), o.x, y - 3 - Math.abs(Math.sin(t * 3 + o.i * 2)) * 2, 1.2, Math.sin(t * 2 + o.i) * 0.05, -1); }
+    else if (o.k === 'yard') rshipPut(gzipThing('yard'), o.x, y + 4, 1); else if (gone) rshipPut(gzipThing(o.k), o.x + w * 210, y + (o.k === 'bat' ? -w * 340 + Math.sin(t * 24) * 14 : -w * 260 + w * w * 760), 1, w * (o.k === 'bat' ? 0 : 7)); else { if (o.k === 'lamp' && !st.demo) Lumen.lamp(o.x, y + 40, 110, '#ffc870', 0.24); rshipPut(gzipThing(o.k), o.x, y - (o.k === 'keg' ? 0 : 2), 1.12, sw); if (o.k === 'keg') { const X = o.x + 8 + Math.cos(t * 8) * 1, Y = y; for (let i = 0; i < 5; i++) { const v = (t * 3 + i / 5) % 1; ctx.fillStyle = i & 1 ? '#fff2a8' : '#ff9a3a'; circle(X + Math.cos(i * 2.4) * v * 15, Y - 4 + Math.sin(i * 2.4) * v * 13, 2.8 * (1 - v)); ctx.fill(); } } if (o.k === 'sock') for (let i = 0; i < 2; i++) { const v = (t * 0.7 + i / 2) % 1; ctx.strokeStyle = `rgba(150,210,80,${0.7 * (1 - v)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x + 14 + i * 16, y + 34 - v * 26); ctx.quadraticCurveTo(o.x + 24 + i * 16, y + 26 - v * 26, o.x + 14 + i * 16, y + 18 - v * 26); ctx.stroke(); } }
+  }
+  if (st.fires && st.say) { ctx.save(); PSEA.crab(23700, 1364, 30, t, { up: 1 }); gzipFlame(23736, 1312, t, 0.5); ctx.restore(); }
+  // smoke that rolls after them
+  if (st.fires && !reduceMotion) for (let i = 0; i < 12; i++) { const v = (t * 0.5 + i / 12) % 1, X = st.fires.x - 40 - v * 260 - (i % 3) * 30, Y = gzipWay(st.fires.x) - 40 + ((i * 53) % 150) - v * 90; _rsE(X, Y, 34 + v * 60, 30 + v * 52, `rgba(${i & 1 ? '60,44,70' : '92,58,66'},${0.4 * (1 - v)})`); }
+  // the Queen, the chest, the heroes
+  const n = st.qn, c = st.chest, back = n.s === 'sulk'; if (n.s !== 'come' || n.t > 1.05) if (!back && see(n.x, 420)) gzipSquawk(n, t, 1.06, { fast: n.s === 'ride' && st.ride && st.ride.heave }); if (back && st.done > 0.5) { const s = st.C.S.find(s => s.art === 'home'); gzipSquawk({ x: 42440, y: s.y0 - 74 + Math.sin(t * 5) * 2, a: 0, open: 0, sad: 1 }, t, 0.95, { sit: 1, flip: 1 }); }
+  if (st.done && c.open) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(42105, 1650, 6, 42105, 1650, 210); g.addColorStop(0, 'rgba(255,214,110,0.5)'); g.addColorStop(1, 'rgba(255,190,80,0)'); ctx.fillStyle = g; ctx.fillRect(41895, 1440, 420, 420); ctx.restore(); }
+  if (c.s !== 'deck' && c.s !== 'gone') { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a || 0); rshipPut(gzipSp(c.open ? 'chesto' : 'chest', 120, 110, 60, 94, k => PSEA.chest(k, 0, 0, 84, c.open ? 1 : 0), 1.6), 0, 0); ctx.restore(); }
+  for (const q of st.q) gzipLines(st, q, t); if (st.t > -1) for (const q of [...st.q].reverse()) gzipGuy(st, q, t); gzipBridges(st, V, t, 1);
+}
+function gzipTop(st) {
+  const V = Cam.view(), t = G.clock, [A, B, u] = gzipPal(st), a1 = A === 'fleet' ? (B ? 1 - u : 1) : B === 'fleet' ? u : 0, a2 = A === 'wreck' ? 1 : B === 'wreck' ? u : 0;
+  if (V.y + V.h > GZIP.SEA && (a1 || a2)) { const f = x => GZIP.SEA + 16 - 11 * Math.pow(Math.abs(Math.sin((x + t * 40) * 0.0068 + 1)), 1.4) + 4 * Math.sin(x * 0.019 + t * 1.5); rshipGlass(0.9, () => { if (a1) rshipLay(rshipTex('gzFleet', 0), f, 0, 1.15, a1, V.x, V.x + V.w, V.y + V.h); if (a2) rshipLay(rshipTex('gzWreck', 0), f, 0, 1.15, a2, V.x, V.x + V.w, V.y + V.h); }); if (a1 > 0.5) for (let i = 0; i < 2; i++) { const q = (t * 0.4 + i * 0.16) % 2, x = V.x + V.w * (0.3 + 0.4 * ((Math.floor(t * 0.2) * 0.37) % 1)) + i * 90 + q * 200; if (q < 1) rshipPut(rshipSp('dolphin', 160, 100, 78, 56, RSART.dolphin), x, GZIP.SEA + 30 - Math.sin(q * 3.14) * 88, 0.8, -0.9 + q * 1.8); } }
+  // speed: the wind in their ears
+  const v = Math.max(...st.q.map(q => Math.abs(q.vx || 0))), k = st.q.some(q => q.s === 'fly') ? 1 : st.ride && st.ride.s === 'go' ? 0.6 : clamp((v - 470) / 260, 0, 1); if (k > 0.05 && !reduceMotion) { ctx.lineCap = 'round'; for (let i = 0; i < 14; i++) { const h = hash(i, 8) >>> 0, q = (t * 1.7 + (h % 100) / 100) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.42 * k})`; ctx.lineWidth = 1.4 + h % 3; const x = V.x + V.w * (1.12 - q * 1.34), y = V.y + (h >>> 4) % 1000 / 1000 * V.h; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60 + h % 70, y); ctx.stroke(); } }
+  // close to the lens: leaves, lines with flags, rock
+  if (!st.demo || st.near) { const z = Cam.z, cx = V.x + V.w / 2, cy = V.y + V.h / 2; for (let i = Math.floor((cx - 1200) / 1150); i < (cx + 1200) / 1150; i++) { const h = hash(i, 21) >>> 0, X = i * 1150 + h % 420, kd = gzipK(X), sx = (X - cx) * 1.7 + cx; if (X < 500 || X > 16700 && X < 18500 || Math.abs(X - 29446) < 700 || kd === 'ride' || X > 41000) continue; if (sx < V.x - 330 || sx > V.x + V.w + 330) continue; const up = kd === 'caves' || h % 3 === 0; rshipPut(gzipSp('near' + kd + (up ? 1 : 0), 620, 260, 310, up ? 20 : 240, c => GZART.near(c, kd, up), 0.6), sx, up ? V.y - 4 : V.y + V.h + 26, 1 / z * (kd === 'fleet' || kd === 'wreck' ? 0.8 : 1)); void cy; } }
+}
+GZART.near = (c, k, up) => { const cv = Brush.blur ? null : null, R = Brush.rng(k.length + (up ? 3 : 1)), D = { cliffs: '#2f6a4a', fleet: '#5a3a3c', bridges: '#6a3a3c', caves: '#120c26', wreck: '#1c1438' }[k]; void cv; c.globalAlpha = 0.86; if ('filter' in c) c.filter = 'blur(3px)'; if (up && k !== 'caves') { _gzBunting(c, -300, -6, 300, -6, 74, k === 'wreck' ? null : ['#c84f44', '#d9a83a', '#2f8a88', '#d8c8b0'], 26, '#3a2430'); } else if (k === 'caves') { c.fillStyle = D; for (let i = 0; i < 9; i++) { const x = -260 + i * 64 + R(-14, 14), l = R(50, 200); c.beginPath(); c.moveTo(x - 38, -20); c.quadraticCurveTo(x - 6, l * 0.4, x, l); c.quadraticCurveTo(x + 8, l * 0.4, x + 38, -20); c.fill(); } } else if (k === 'fleet' || k === 'wreck') { for (let i = 0; i < 5; i++) { c.strokeStyle = D; c.lineWidth = 9; c.beginPath(); c.moveTo(-240 + i * 110, 30); c.lineTo(-40 + i * 24, -230); c.stroke(); } c.lineWidth = 6; for (let j = 0; j < 7; j++) { const u = j / 7, y = 20 - u * 250; c.beginPath(); c.moveTo(-240 + u * 200, y); c.quadraticCurveTo(0, y + 14, 200 - u * 144, y); c.stroke(); } } else { for (let i = 0; i < 34; i++) { const x = R(-170, 170), l = R(90, 230) * (1 - Math.abs(x) / 300), b = R(-60, 60) + x * 0.3; c.fillStyle = i % 3 ? D : Brush.lite(D, 0.16); c.beginPath(); c.moveTo(x - 8, 24); c.quadraticCurveTo(x - 6 + b * 0.2, 24 - l * 0.6, x + b, 24 - l); c.quadraticCurveTo(x + 10 + b * 0.3, 24 - l * 0.5, x + 9, 24); c.fill(); } } if ('filter' in c) c.filter = 'none'; c.globalAlpha = 1; };
+function gzipHud(st) {
+  HUD.count(0, c => { c.save(); c.scale(1.1, 1.1); PICKUP_ART.doubloon(c, 0); c.restore(); }, st.coins, 0); if (st.done || G.mode !== 'play') return; const at = q => { const o = st.q[1 - q.k], d = q.x - o.x, near = Math.abs(d) < 150 && Math.abs(q.y - o.y) < 60; return { at: [q.x, q.y - 66 - (near && (d < 0 || d === 0 && q.k) ? 40 : 0)] }; }, early = st.lead < 9900;
+  if (st.qn.s === 'come') return; for (const q of st.q) {
+    if (q.s === 'swing' && st.swings < 3 && q.th > 0.2) { HUD.prompt(q.k, 'act', 'Let go!', at(q)); continue; } const g = Object.values(st.gates).find(g => g.s === 'up'); if (q.s === 'pull') { if (!g.both && g.one) { const o = st.q[1 - q.k]; if (o.s !== 'pull') HUD.point(o.x, o.y - 60); } continue; } if (q.aim && q.aim.gate) { HUD.prompt(q.k, 'act', 'Hold to pull!', at(q)); continue; }
+    if (st.ride && st.ride.heave && st.ride.s === 'go') { if (!(st.ride.heave.on & (1 << q.k)) && st.ride.heave.t > 0.3) HUD.prompt(q.k, 'act', 'Pull together!', at(q)); continue; } if (q.s === 'bird') { if (st.ride.t < 3.4 && st.ride.hi === 0) HUD.prompt(q.k, ['jump', 'down'], 'Up and down the rope', at(q)); continue; } if (st.ride && st.ride.s === 'in' && st.ride.t > -0.55) { HUD.prompt(q.k, 'act', 'Grab her!', at(q)); continue; }
+    if (q.aim && q.aim.ring && q.s !== 'rope' && (st.swings < 5 || q.x > 20000 && q.x < 22600)) { HUD.prompt(q.k, 'act', 'Hold to swing', at(q)); continue; }
+    if (q.s === 'rope' && q.safe <= 0) { const o = st.C.O.find(o => o.s === q.on && !st.ob[o.i] && o.x > q.x + 20 && o.x < q.x + 270); if (o && st.shoos < 4 && early) HUD.prompt(q.k, 'act', 'Shoo!', at(q)); else if (o && o.k === 'keg' && o.x < 24900) HUD.prompt(q.k, 'act', 'Pop it early!', at(q)); else if (o && early && o.x - q.x < 170) HUD.prompt(q.k, 'jump', 'Hop', at(q)); }
+    else if (q.s === 'run' && !q.moved && st.t > 2.4 && st.t < 9) HUD.prompt(q.k, 'right', 'After her!', at(q)); else if (q.s === 'run' && st.C.S[q.on].id === 0 && q.x > 640) HUD.prompt(q.k, 'jump', 'Onto the rope', at(q)); }
+  const g = Object.values(st.gates).find(g => g.s === 'up'); if (g && g.pr > 0) { const [x, y] = gzipGateRing(st, g); HUD.meter(x, y - 46, 110, g.pr, g.both ? '#ffd447' : '#e2574c'); } if (st.ride && st.ride.heave) { const h = st.ride.heave; ctx.save(); ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(30,14,40,0.5)'; circle(st.ride.x, st.ride.y, 150); ctx.stroke(); ctx.strokeStyle = h.t > 0.45 ? '#ffd447' : '#fff6e0'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(st.ride.x, st.ride.y, 150, -1.57, -1.57 + 6.283 * clamp(1 - (h.t - 0.45) / h.T, 0, 1)); ctx.stroke(); ctx.restore(); }
+}
+// the whole picture for the preview: st as it stands, seen by a camera of its own (scene paints the far backdrop)
+function gzipShow(st, cam, t, scene) {
+  const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); st.cam = Object.assign(st.cam || {}, { cx: cam.x, cy: cam.y }); G.clock = t; st.t = t; st.demo = scene;
+  try { gzipBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); gzipDraw2(st); gzipTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
+}
+Object.assign(MODES.grapple, { backdrop() { if (artPlain()) return false; return gzipBackdrop(G.mst); }, draw() { gzipDraw2(G.mst); }, drawTop() { gzipTop(G.mst); }, hud() { gzipHud(G.mst); } });
