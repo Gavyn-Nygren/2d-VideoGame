@@ -1,75 +1,28 @@
-/* Pip & Bo - Computer partner brain for 11-3 Hurdle Dash (mode 'hurdles'). */
+/* Pip & Bo - Computer opponent: 11-3 Hurdle Dash (rebuilt Dec 2026).
+   A few times a second it runs a handful of plans through the game's own rules (dshRun) for the next second: run on, jump
+   now (short or long), jump in a moment, slide now or in a moment. The plan that gets furthest with the fewest bumps wins;
+   a jump off the gold strip counts extra. It dashes when the road ahead is clear, through a hurdle it would trip over, into
+   the other runner, or at the line. Easy looks less far, thinks less often, misjudges its jumps and saves no bolts. */
 'use strict';
 
 (() => {
-  /* The computer races like a person: it holds ▶ and taps jump when its feet reach the gold zone painted before the
-     next hurdle (the zone a person sees; it is worked out from the runner's own speed, MODES.hurdles.win). It never
-     reads anything a person can't see: its own spot and speed, the hurdles, the zone, the finish line.
-       timing     each hurdle it aims for the middle of the gold with a human-like error: a habit this race (a little
-                  early or a little late every time) plus a fresh wobble per hurdle. Easy wobbles most (about half its
-                  jumps are speed bursts, a few clip) and now and then forgets to jump at all; Hard is nearly always on
-                  the gold.
-       start      Normal and Hard already hold ▶ in the 3-2-1 (as a person who knows can); Easy starts a moment after GO.
-       lapses     Easy sometimes lets go of ▶ for a moment (a kid looking at the crowd).
-       dip        near the line it presses dip so the lean peaks as the chest reaches the tape (Easy only sometimes, and
-                  loosely timed).
-     The same code drives Pip and Bo, so there is no side bias. Golden spikes help the computer the same way as a person
-     (a wider gold zone). It keeps racing when the person stops pressing (noIdleStop): a race against nobody ends.
-     Tuning (QA, scripted people): a kid-like player (timing spread 0.09 s, a few forgotten jumps and lapses) beats Easy
-     about 4 times in 5; a steady adult (0.045 s) beats Normal about 3 in 4 and Hard about 1 in 16; a good player
-     (0.035 s) beats Hard about 1 in 3. */
-  const SK = { // timing spread and habit (s), forget chance per hurdle, start delay (s), holds ▶ in the countdown,
-    //            lapses per s, dip chance per race, dip timing spread (s)
-    easy: { sig: 0.1, bias: 0.04, miss: 0.08, react: 0.45, preHold: false, lapse: 0.06, dipP: 0.3, dipSig: 0.1 },
-    normal: { sig: 0.05, bias: 0.015, miss: 0.012, react: 0.2, preHold: true, lapse: 0, dipP: 0.75, dipSig: 0.05 },
-    hard: { sig: 0.034, bias: 0.01, miss: 0, react: 0.14, preHold: true, lapse: 0, dipP: 0.95, dipSig: 0.025 },
-  };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
-  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;   // about N(0, 1), cheap
-
-  function newRace(S, sk) {
-    S.bias = gauss() * sk.bias; S.plan = null; S.lapse = 0; S.dipWant = Math.random() < sk.dipP; S.dipAt = gauss() * sk.dipSig; S.dipped = false;
-    S.goT = null;
-  }
-
+  const PLANS = [[9, 0, 9, 9], [0, 0.06, 9, 9], [0, 0.4, 9, 9], [0.07, 0.4, 9, 9], [0.14, 0.4, 9, 9], [0.21, 0.4, 9, 9], [0.3, 0.4, 9, 9], [9, 0, 0, 0.3], [9, 0, 0.1, 0.45], [9, 0, 0.22, 0.6], [0, 0.06, 0.15, 0.7]];
   cpuBrain('hurdles', {
-    noIdleStop: true,
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, m = G.match, LM = MODES.hurdles;
-      if (!st || !st.run || !m) return out;
-      const k = p.id, r = st.run[k], sk = skOf(info.skill);
-      // a new race (resetRound made fresh runners)
-      if (S.r !== r) { S.r = r; newRace(S, sk); }
-      if (m.phase === 'count' || m.phase === 'ready') { out.right = sk.preHold && m.phase === 'count'; return out; }
-      if (m.phase !== 'live') return out;
-      if (S.goT == null) S.goT = st.t;
-      // run (Easy: a moment late off the blocks, and a short lapse now and then)
-      if (!sk.preHold && st.t - S.goT < sk.react) return out;
-      if (S.lapse > 0) { S.lapse -= dt; return out; }
-      if (sk.lapse && r.fin == null && st.t > 2 && cpuChance(sk.lapse, dt)) { S.lapse = 0.25 + Math.random() * 0.3; return out; }
-      out.right = true;
-      if (r.fin != null) return out;
-      const w = LM.wind(st, r.x), g = r.air ? r.vAir : LM.gsp(r.v, w);
-      // the next hurdle: plan the press once (a habit plus a wobble), then tap when the feet reach that spot
-      const ob = st.obs[r.next];
-      if (ob && !r.air && g > 30) {
-        if (!S.plan || S.plan.i !== r.next) S.plan = { i: r.next, err: S.bias + gauss() * sk.sig, miss: Math.random() < sk.miss, done: false };
-        const z = LM.win(st, ob, g, k), tt = (ob.x - r.x - z.c) / g;   // seconds until the middle of the gold
-        if (!S.plan.miss && !S.plan.done && tt <= S.plan.err && ob.x - r.x > 0) { out.jump = 'tap'; S.plan.done = true; }
+    reset(b) { b.next = 0; b.plan = PLANS[0]; b.pt = 0; b.lag = 0; b.hold = 0; },
+    think(b, p, o, dt, info) {
+      const st = G.mst, out = { right: true }; if (!st.r) return out; const r = st.r[p.id], q = st.r[1 - p.id], sk = info.skill < 0.55 ? 0 : info.skill < 0.9 ? 1 : 2; if (r.done || r.fall > 0) return out;
+      b.pt += dt; b.next -= dt; b.hold -= dt; if (b.next <= 0 && r.stun <= 0.1) {
+        b.next = [0.2, 0.11, 0.05][sk]; const T = [0.75, 0.95, 1.15][sk], D = 1 / 40; let best = -1e9, pick = PLANS[0]; for (const m of PLANS) {
+          if (!r.on && m[0] < 0.05) continue; const s = Object.assign({}, r, { gain: 0, pain: 0, eaten: null }); let jumped = false, bad = 0; for (let t = 0; t < T; t += D) { const p0 = s.pain; const hop = !jumped && t >= m[0]; if (hop) jumped = true; dshRun(s, { right: true, down: t >= m[2] && t < m[3], jump: t < b.hold || (jumped && t < m[0] + m[1]), hop, dash: false }, D, st.C, st.t + t, null); if (s.fall > 0) s.pain += 2.5; bad += (s.pain - p0) * (t < 0.4 ? 1 : 0.4); if (s.fall > 0) break; }
+          const v = s.x + s.vx * 0.35 + s.gain * 14 - bad * 260 - (m[0] < 9 || m[2] < 9 ? 6 : 0) + Math.random() * [70, 26, 0][sk]; if (v > best) { best = v; pick = m; }
+        }
+        if (Math.random() < [0.16, 0.05, 0][sk]) pick = PLANS[Math.floor(Math.random() * PLANS.length)]; b.plan = pick; b.pt = 0; b.lag = Math.random() * [0.05, 0.02, 0][sk];
       }
-      // the dip: after the last hurdle, timed so the lean peaks at the line
-      if (!ob && S.dipWant && !S.dipped && r.dipCD <= 0) {
-        const tl = (st.len - LM.chest(r) - LM.K.dipLean) / Math.max(60, g);
-        if (tl <= LM.K.dipT / 2 + S.dipAt) { out.act = 'tap'; S.dipped = true; }
-      }
-      // a few words in 1-player mode
-      const lg = st.lastGrade[k];
-      if (lg && lg.t !== S.saidT) {
-        S.saidT = lg.t;
-        if (lg.grade === 'P' && r.streak === 3) cpuSay(p, 'Zoom!', 1.2);
-        else if (lg.grade === 'K' && Math.random() < 0.5) cpuSay(p, 'Oopsie!', 1.2);
-      }
+      const m = b.plan, t = b.pt - b.lag; if (b.hold > 0) out.jump = true; else if (m[0] < 9 && t >= m[0]) { out.jump = true; b.hold = Math.max(0.05, m[1]); b.plan = PLANS[0]; }
+      if (t >= m[2] && t < m[3]) out.down = true;
+      if (r.ch >= 1 && r.bt <= 0 && r.stun <= 0) { const dx = q.x - r.x, near = st.C.items.find(i => i.k !== 'star' && !i.hit[p.id] && dshX(i, st.t) > r.x + 5), d = near ? dshX(near, st.t) - r.x : 999, line = st.C.len - r.x; if (line < 370 || (dx > 10 && dx < 230 && Math.abs(q.y - r.y) < 50 && q.safe <= 0) || (r.on && (d > 390 || (near && near.k === 'hur' && d > 60 && d < 260))) && (sk < 2 || r.ch >= 1.9 || dx > 160) && dshG(st.C, r.x + 200) !== null && dshG(st.C, r.x + 380) !== null) out.act = true; }
       return out;
     },
+    bubblePos(p) { const r = G.mst.r && G.mst.r[p.id]; return r ? { x: r.x, y: r.y - 56 } : null; },
   });
 })();

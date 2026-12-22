@@ -78,11 +78,19 @@ const Lumen = {
     if (!this.gl && !this.start()) return false;
     return this.force === 1 || this.want === 'on' || !this.soft;
   },
+  tell(k, why) { const n = (G.level ? G.level.def.name : '') + ' ' + k; if (this.told.has(n)) return; this.told.add(n); console.warn('Light of ' + n + ': ' + why); },
+  told: new Set(),
   look(o) { this._run = Object.assign(this._runFor === G.level && this._run || {}, o); this._runFor = G.level; },
   now() {
     const def = G.level && G.level.def, w = def ? def.world : 0;
     const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], C.look, G.mode === 'title' ? TitleScene.light : this._runFor === G.level ? this._run : null);
     if (!L.hazeCol) L.hazeCol = C.skyBot;
+    // a field of the wrong kind (sun: 0.5) would turn the whole picture black: take the usual one, and say so once
+    for (const k in LUMEN_BASE) {
+      const b = LUMEN_BASE[k], v = L[k], good = Array.isArray(b) ? Array.isArray(v) && v.length === b.length && v.every(Number.isFinite) : typeof b === 'number' ? Number.isFinite(v) : typeof v === 'string';
+      if (!good) { L[k] = b || C.skyBot; this.tell(k, 'cannot be ' + JSON.stringify(v)); }
+    }
+    for (const k in L) if (!(k in LUMEN_BASE) && k !== 'sunOff') this.tell(k, 'is no field of LUMEN_BASE');
     // no sun in the sky (a room, a cave): no shafts, light from above
     if (L.sunOff === undefined && /,\s*0\)\s*$/.test(C.sun || '')) L.sunOff = true;
     return L;

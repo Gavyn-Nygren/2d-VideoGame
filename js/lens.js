@@ -14,6 +14,7 @@
      Lens.sx(x), Lens.sy(y)          a spot on the level's screen -> on the real screen (HUD arrows, FX spots)
      Lens.fx(x, y, (X, Y) => ...)    call FX with a spot of the level's screen:  Lens.fx(x, y, (X, Y) => FX.hit(X, Y))
      Lens.view()                     { x, y, w, h } of the level's screen that shows
+     Lens.see(x, m)                  is x in it, with m px to spare?
      Lens.layer(p, camX, camY, paint, q)   a layer of the land that slides at p times the speed (0.1 far hills .. 1 the play
                                      space .. 1.4 close to the glass; q = the same for up and down) and leans in less the
                                      further it is. paint(v) draws in the land's own coordinates, v = what shows of it;
@@ -25,6 +26,7 @@
                                      in pieces w wide as they come into view, paint(c, xa, xb) in the land's own coordinates
                                      (skip what is outside xa..xb); o.k as above, o.over = px things may reach past a piece
      Lens.forget(prefix)             let pictures go whose key starts with prefix
+   A level can also use it as its whole camera: Lens.free = true after Lens.cut(), and x, y in the level's own coordinates.
    Heroes: Lens.hero(id, x, y, o)    Pip or Bo with the feet at x, y. o: s (size), rot, face, vx (runs the legs), vy, air, pose,
                                      hands, mood, gaze, sx, sy, stun
    Lens.time(paused)                 the clock pill at the top right (levels with ownHUD). HUD.count goes under it
@@ -56,6 +58,7 @@ const Lens = {
     this._v = { x: sx + W / 2 - W / 2 / z - 2, y: sy + H / 2 - H / 2 / z - 2, w: W / z + 4, h: H / z + 4 }; paint(this._v); this._v = null; ctx.restore();
   },
   view() { if (this._v) return this._v; const w = W / this.zz, h = H / this.zz; return { x: this.x - w / 2 - this.kx * 0.6 / this.zz, y: this.y - h / 2 - this.ky * 0.6 / this.zz, w, h }; },
+  see(x, m = 0) { const v = this.view(); return x > v.x - m && x < v.x + v.w + m; },
   flow(cx = 0, cy = 0) {
     const n = { z: this.zz, x: this.x + cx, y: this.y + cy, kx: this.kx * 0.6, ky: this.ky * 0.6 }, o = this._was; this._was = n;
     if (!o || Math.abs(n.x - o.x) > W * 0.7 || Math.abs(n.y - o.y) > H * 0.7) return;

@@ -24,7 +24,7 @@ const parts = [];
 let first = -1;
 html = html.replace(/<script( src="([^"]+)")?>([\s\S]*?)<\/script>(\n?)/g, (m, a, src, inline, nl, offset) => {
   if (src && /^https?:/.test(src)) throw new Error('external script not supported: ' + src);
-  const code = src ? read(path.join(root, src)).replace(/\n$/, '') : inline.replace(/^\n/, '').replace(/\n$/, '');
+  const code = src ? read(path.join(root, src)).replace(/^\n+|\n$/g, '') : inline.replace(/^\n/, '').replace(/\n$/, '');
   if (!STRICT.test(code)) throw new Error((src || 'inline script') + ' must start with \'use strict\';');
   parts.push(src ? code.replace(STRICT, '').replace(/^\n/, '') : code.replace(STRICT, '')); // files have a blank line after it
   if (first < 0) { first = offset; return '\u0000SCRIPT\u0000' + nl; }

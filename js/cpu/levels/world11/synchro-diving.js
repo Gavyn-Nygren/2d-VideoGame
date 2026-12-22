@@ -1,180 +1,67 @@
-/* Pip & Bo - Computer partner brain for 11-1 Synchro Diving (mode 'dive'). */
+/* Pip & Bo - Computer partner brain for 11-1 Synchro Diving (mode 'dive'). It sees what a person sees: what hangs ahead of
+   the divers, how high they are and what the partner does.
+   - Board: ready when the partner is (with a person after a moment), then a press on every beat.
+   - Falling: heads for the next ring of its own colour or the gold heart (a little to its own side), takes stars that lie
+     on the way, keeps clear of gulls, bats, rockets and ledges, flips on the lines of light and goes head first just above
+     the water. It dives for a moment when it fell behind.
+   - Under water: a few pearls, then it waits on the shell for the partner, then up.
+   - Dolphins: it looks 1.5 s ahead at a handful of ways to swim and picks the one that goes through the most. */
 'use strict';
 
-/* 11-1 Synchro Diving. Both divers dive every time; the sync judge (who counts double) compares the two, so the
-   computer's whole plan is to do the dive the card calls AND to do it together with its partner.
-   - Ready: once the card has been up a moment it presses ▲ (ready). Nothing starts until the partner is ready too; with
-     a person it waits as long as it takes (a short "Ready when you are!" bubble after a while).
-   - Count: on the springboard it bounces on the beat, but with a person it bounces only to keep level with them (it
-     presses late in the beat window, after it can see whether the person bounced; a person a bounce ahead is caught up
-     on the next beat), so both fly just as high and land together. It takes off on GO; with a person it takes off right
-     after it sees them jump, or, if they are late, a little later than they usually are (it learns their lateness from
-     earlier dives; at most 0.35 s after GO).
-   - Air: fixed calls: with a person it does each move just after the person starts the same move (like following a
-     lead), and only goes on its own when waiting longer would leave too little time; with a computer partner both go at
-     once, back to back. It tucks (▼) only when the flips would not fit open (or to copy a person who tucks), and lets go
-     of ▼ before the water. A Mirror dive it leads: it picks as many moves as its partner can still copy in time (fewer,
-     with gaps, for a person), and says "Copy me!". A Mirror dive it follows: it copies each move it sees the lead start,
-     after a reaction time, unless that move could not finish before the water (a clean entry beats a copied belly flop).
-   - Skill only changes reaction time a little (easy 0.21 s, hard 0.12 s); it plays well at every skill.
-   It reads only what a person sees: the call card, the count, both divers' poses and moves, the height (when it will
-   reach the water: d.t0 + d.T, which is what the eye judges from the height) and the judges' cards. */
-(() => {
-  const D = () => MODES.dive.DIVE;
-  const lagOf = s => 0.26 - 0.14 * s;
-  const dur = (type, tuck) => MODES.dive.moveDur(type, tuck);
-  // press a button for one step (the next step lets go, so the next press is a fresh one)
-  function tap(out, p, key) { if (!CPU.last[p.id][key]) out[key] = true; }
-  // a short bubble for the person, at most one every few seconds
-  function say(st, p, text, gap = 4) {
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap) return;
-    if (st.saidN && st.saidN[text] >= 2) return;
-    st.saidT = G.time; st.saidN = st.saidN || {}; st.saidN[text] = (st.saidN[text] || 0) + 1;
-    cpuSay(p, text, 1.8);
-  }
-  // the moves the computer leads in a Mirror dive: as many as the follower can still copy before the water
-  function leadPlan(m, me, info) {
-    const cands = [['twist', 'flip', 'flip', 'twist'], ['flip', 'twist', 'flip', 'twist'], ['flip', 'flip', 'twist', 'flip']], T = me.T;
-    const person = !info.partnerCpu, lag = person ? 0.36 : lagOf(1) + 0.04, gap = person ? 0.12 : 0.04;
-    let best = [];
-    // the longest that fits (a twist first when it fits, then a flip first): more moves, up to the max, score more
-    for (let n = 1; n <= m.dv.max; n++) for (const cand of cands) {
-      const seq = cand.slice(0, n);
-      if (best.length >= n) break;
-      // lead timeline (flips tucked), then the follower's (open flips for a person, tucked for a computer)
-      let lt = 0.15, fEnd = 0;
-      for (const ty of seq) {
-        const ls = lt, ld = dur(ty, 1);
-        lt = ls + ld + gap;
-        const fs = Math.max(ls + lag, fEnd), fd = dur(ty, person ? 0 : 1);
-        fEnd = fs + fd;
-      }
-      if (fEnd + 0.16 <= T) best = seq;
+cpuBrain('dive', {
+  reset(b) { b.plan = null; b.next = 0; b.tapped = null; b.wait = 0; b.off = 0; },
+  think(b, p, o, dt, info) {
+    const st = G.mst, h = st.h[p.id], out = {}, sk = info.skill === undefined ? 1 : info.skill, tap = () => { if (!CPU.last[p.id].jump) out.jump = true; };
+    if (st.wipe > 0.5) return out;
+    if (st.ph === 'board') {
+      if (!st.beat) { b.wait += dt; b.bn = 0; if (!h.ready && b.wait > (info.partnerCpu ? 0.8 : 1.3)) tap(); if (h.ready && !st.h[o.id].ready && b.wait > 7) { b.wait = 2; cpuSay(p, 'Ready when you are!', 1.8); } return out; }
+      const B = 0.74, n = Math.floor((st.bt + 0.03) / B); if (n >= (st.D.spring ? 1 : 3) && n <= 3 && b.bn !== n && st.bt >= n * B - 0.02 + (1 - sk) * 0.06) { b.bn = n; tap(); } return out;
     }
-    return best.length ? best : ['flip'];
-  }
-
-  function ready(st, p, o, m, dt, info) {
-    const out = {};
-    if (m.ready[p.id]) {
-      if (!info.partnerCpu && !m.ready[o.id] && m.waitT > 4) say(st, p, 'Ready when you are!', 6);
-      return out;
+    b.wait = 0;
+    if (st.ph === 'ride') return this.ride(b, st, h, p, dt, out);
+    if (st.ph !== 'fall') return out;
+    return h.wet ? this.under(b, st, h, p, o, out) : this.fall(b, st, h, p, dt, out);
+  },
+  fall(b, st, h, p, dt, out) {
+    const id = p.id, mate = st.h[1 - id], side = id ? 1 : -1, vy = Math.max(200, h.vy), hy = h.y - 13; let want = null, star = null, lo = DV.L + 24, hi = DV.R - 24;
+    for (const q of st.items) {
+      const d = q.y - hy; if (d < -40 || d > 1100) continue; const T = d / vy;
+      if (q.k === 'pair' && q.t[id] === null && !want && d > -10) want = [q.xs[id], T];
+      else if (q.k === 'heart' && q.t[id] === null && !want && d > -10) want = [q.x + side * 26, T];
+      else if ((q.k === 'star' || q.k === 'balloon') && !q.by && !star && d > 0 && Math.abs(q.x - h.x) < 330 * T + 30 && Math.abs(q.x - h.x) <= Math.abs(q.x - mate.x) + 20) { if (q.k === 'star' || d < 400) star = [q.x, T]; }
+      else if (q.k === 'flip' && q.ok[id] === null && !h.flip && !h.bonk) { if (Math.abs(h.y + h.vy * 0.06 - q.y) < Math.max(12, h.vy * dt * 2) && !CPU.last[id].jump) out.jump = true; }
+      else if (q.k === 'ledge' && d < 520) { const e = q.s < 0 ? DV.L - 40 + q.w + 34 : DV.R + 40 - q.w - 34; if (q.s < 0) lo = Math.max(lo, e); else hi = Math.min(hi, e); }
     }
-    if (m.t < D().cardT) return out;
-    if (st.readyAt == null) st.readyAt = G.time + 0.25 + (1 - info.skill) * 0.4 + Math.random() * 0.3;
-    if (G.time >= st.readyAt) tap(out, p, 'jump');
+    if (h.vy < 0) { let up = null; for (const q of st.items) if (q.k === 'star' && !q.by && q.y < hy - 10 && (q.x < 600) === (id === 0) && (!up || q.y > up.y)) up = q; const X = up ? up.x : 600 - side * 60, dx = X - h.x - h.vx * 0.1; if (Math.abs(dx) > 7) out[dx > 0 ? 'right' : 'left'] = true; return out; }
+    let x = h.x; if (want && star && star[1] < want[1] && Math.abs(want[0] - star[0]) < 300 * (want[1] - star[1]) + 40) x = star[0]; else if (want) x = want[0]; else if (star) x = star[0];
+    x = clamp(x, lo, hi);
+    // whatever flies: step to the freer side of where it will be
+    for (const q of st.items) if (q.k === 'gull' || q.k === 'bats' || (q.k === 'rocket' && !q.over)) {
+      const d = q.y - hy; if (d < -50 || d > 330) continue; const T = Math.max(0, d) / vy, ox = q.k === 'rocket' ? q.x : q.x0 + Math.sin((st.T + T) * q.w + q.y) * q.a, m = q.k === 'rocket' ? 92 : q.k === 'bats' ? 84 : 66;
+      if (Math.abs(x - ox) < m || (Math.sign(x - ox) !== Math.sign(h.x - ox) && d < 120)) { const s = Math.abs(h.x - ox) < 12 ? side : Math.sign(h.x - ox); x = ox + s * m; if (x < lo) x = ox + m; if (x > hi) x = ox - m; }
+    }
+    const dx = x - h.x - h.vx * 0.1; if (Math.abs(dx) > 7) out[dx > 0 ? 'right' : 'left'] = true;
+    const left = st.water - h.y; if (left < Math.max(240, h.vy * 0.62) && !(st.k === 4 && !st.encore)) out.down = true; else if (mate.y - h.y > 70 && !mate.wet && !want) out.down = true;
     return out;
-  }
-
-  function board(st, p, o, m, me, pd, info) {
-    const out = {}, Dv = D(), now = G.time, B = Dv.beat, go = MODES.dive.go(m);
-    if (m.dv.spring) {
-      for (let k = 0; k <= 2; k++) {
-        const Lk = m.c0 + k * B;
-        if (me.bounced[k] || (me.wob && me.wob[k]) || now > Lk + Dv.bounceWin - 0.012) continue;
-        if (now < Lk - Dv.bounceWin) break;
-        let want, at;
-        if (info.partnerCpu) {
-          want = true;
-          if (st.jit == null || st.jitK !== m.k * 10 + k) { st.jitK = m.k * 10 + k; st.jit = (Math.random() - 0.5) * 0.08 * (1.3 - info.skill); }
-          at = Lk + st.jit;
-        } else {
-          // keep level with the person: bounce when they already did on this beat, or when they are a bounce ahead
-          want = pd.bounced[k] || pd.bounce > me.bounce;
-          at = Lk + 0.085;
-        }
-        if (want && now >= at) { tap(out, p, 'jump'); return out; }
-        break;
+  },
+  under(b, st, h, p, o, out) {
+    const c = st.clam, m = st.h[1 - p.id]; let x, y; if (h.wet < 0.4) { out.down = true; return out; }
+    if (c && !c.open && h.wet < 7.5) { x = c.x + (p.id ? 24 : -24); y = c.y - 30; const q = st.items.find(i => i.k === 'pearl' && !i.by && Math.hypot(i.x - h.x, i.y - h.y) < 95 && i.y > h.y - 20); if (q && h.wet < 2.4) { x = q.x; y = q.y + 13; } }
+    else { const q = st.items.filter(i => i.k === 'pearl' && !i.by && i.y < h.y + 40).sort((a, d) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(d.x - h.x, d.y - h.y))[0]; if (q && h.wet < 7 && Math.hypot(q.x - h.x, q.y - h.y) < 240) { x = q.x; y = q.y + 13; } else { x = p.id ? 690 : 510; y = st.water + 6; } }
+    const dx = x - h.x - h.vx * 0.2, dy = y - h.y - h.vy * 0.2; if (Math.abs(dx) > 10) out[dx > 0 ? 'right' : 'left'] = true; if (dy > 8) out.down = true; else if (dy < -4) out.up = true; return out;
+  },
+  ride(b, st, h, p, dt, out) {
+    if (st.t < 0.9) return out; b.next -= dt; if (b.next > 0 && b.plan) return Object.assign(out, b.plan[Math.max(0, b.plan.length - 1 - Math.floor(b.next / 0.1))] || {});
+    b.next = 0.1; const S = 900, id = p.id, X = h.x + 10, near = st.items.filter(q => q.x > X - 30 && q.x < X + 800 && !q.by && !(q.k === 'hoop' && q.t[id] !== null)); let best = -1e9, act = 0;
+    for (const a1 of [0, 1, -1]) for (const t1 of [0.1, 0.35, 0.65, 1]) for (const a2 of [0, 1, -1]) {
+      if (a1 === a2 && t1 > 0.1) continue; let y = h.y, v = h.vy, x = X, sc = 0, hit = new Set(); const D = 0.03;
+      for (let t = 0; t < 1.7; t += D) {
+        const a = t < t1 ? a1 : a2; if (y > S) { v += a * 1750 * D; v -= (y - S < 60 && a <= 0 ? -60 : 40) * D; v *= Math.exp(-D * 1.7); } else v += 1050 * D; y += v * D; if (y > S + 330) { y = S + 330; v = Math.min(0, v); } x += h.vx * D;
+        for (const q of near) { if (hit.has(q) || q.x > x || (q.x < x - 60 && !hit.has(q))) continue; const cy = y - 10; if (q.k === 'hoop') { hit.add(q); const d = Math.abs(cy - q.ys[id]); sc += d < q.r ? 60 - d * 0.3 : -d * 0.12; } else if (q.k === 'star') { hit.add(q); const d = Math.abs(cy - q.y); if (d < 34) sc += 12; } else { hit.add(q); const d = Math.abs(cy - (q.k === 'jelly' ? q.y0 + Math.sin((st.T + t) * 1.2 + q.x0) * 34 : q.y)); if (d < q.r + 30) sc -= 70; } }
       }
+      sc -= Math.abs(y - (S + 150)) * 0.02 + (a1 ? 0.4 : 0); if (sc > best) { best = sc; act = a1; }
     }
-    if (st.toAt == null) {
-      // with a person: wait a little longer than they usually take (it jumps right after it sees them jump, below),
-      // so a late jumper still gets a takeoff together; never more than 0.35 s after GO
-      st.toAt = info.partnerCpu ? go + (Math.random() - 0.5) * 0.06 * (1.3 - info.skill) : go + clamp((st.late == null ? 0.1 : st.late) + 0.12, 0.12, 0.35);
-    }
-    // a person who jumped first: go right after them
-    if (!info.partnerCpu && pd.state === 'air') st.toAt = Math.min(st.toAt, Math.max(now, pd.t0 + 0.03));
-    if (now >= Math.max(st.toAt, go - Dv.goWin + 0.01)) tap(out, p, 'jump');
-    if (now < go - 0.5 && !st.toldGo && !info.partnerCpu && m.k === 0) { st.toldGo = true; say(st, p, 'Jump on GO!', 3); }
-    return out;
-  }
-
-  function air(st, p, o, m, me, pd, info) {
-    const out = {}, Dv = D(), now = G.time, tE = me.t0 + me.T, left = tE - now, lag = lagOf(info.skill), dv = m.dv;
-    const margin = 0.15, mirror = dv.mirror != null, leadMe = dv.mirror === p.id;
-    let seq;
-    if (!mirror) seq = dv.call;
-    else if (leadMe) { if (!st.plan) st.plan = leadPlan(m, me, info); seq = st.plan; }
-    else seq = pd.moves.map(x => x.type);
-    const i = me.moves.length, c = me.cur;
-    // time still needed for the moves left (the one in progress included), open or tucked
-    const restOf = tuck => (c ? (1 - c.p) * dur(c.type, tuck) : 0) + seq.slice(i).reduce((s, ty) => s + dur(ty, tuck), 0);
-    const needTuck = restOf(0) > left - margin;
-    // the next move: when to start it
-    let go = false, type = null;
-    if (!c && i < seq.length && !st.skip) {
-      type = seq[i];
-      const ownAt = Math.max(me.t0 + 0.12, me.lastEnd + 0.03);
-      if (mirror && !leadMe) {
-        const lm = pd.moves[i];
-        if (now >= lm.s + lag) {
-          if (left - dur(type, 1) - 0.1 < 0) st.skip = true; else go = true;
-        }
-      } else if (info.partnerCpu || leadMe) {
-        go = now >= ownAt + (leadMe && !info.partnerCpu && i > 0 ? 0.12 : 0);
-      } else {
-        // a person partner: follow them when they start the same move; otherwise wait a little, never too long
-        const pm = pd.moves[i], spare = left - restOf(1) - margin;
-        if (pm && pm.type === type) go = now >= Math.min(pm.s + lag, ownAt + Math.max(0, spare));
-        else go = now >= ownAt + clamp(spare - 0.1, 0, 0.3);
-        if (left - restOf(1) - margin < 0.02) go = true;
-      }
-      if (left - dur(type, 1) - 0.06 < 0) { go = false; st.skip = true; }
-    }
-    // tuck: for flips that would not fit open, or to match a person who tucks
-    const flipNow = (c && c.type === 'flip') || (go && type === 'flip') || (!c && seq[i] === 'flip' && i < seq.length && !st.skip);
-    const copyTuck = !info.partnerCpu && pd.state === 'air' && pd.tuck > 0.5 && pd.cur && pd.cur.type === 'flip';
-    out.down = flipNow && (needTuck || copyTuck || (leadMe && mirror)) && left > 0.12;
-    if (go) {
-      if (type === 'flip') tap(out, p, 'jump');
-      else if (p.id === 0) tap(out, p, 'left'); else tap(out, p, 'right');
-    }
-    if (leadMe && !info.partnerCpu && !st.toldLead) { st.toldLead = true; say(st, p, 'Copy me!', 1); }
-    return out;
-  }
-
-  // after a dive: learn how late the person takes off, and a word about what went wrong (1-player mode only)
-  function judged(st, p, o, m, info) {
-    if (st.judgedK === m.k || !m.cards) return;
-    st.judgedK = m.k;
-    if (info.partnerCpu) return;
-    const pd = m.d[o.id], go = MODES.dive.go(m);
-    if (pd.t0 != null && !pd.slip) st.late = st.late == null ? clamp(pd.t0 - go, 0, 0.3) : 0.6 * st.late + 0.4 * clamp(pd.t0 - go, 0, 0.3);
-    const k = m.cards.kinds[o.id];
-    if (pd.slip) say(st, p, 'Jump on GO!', 1);
-    else if (k === 'flop') say(st, p, 'Finish spinning before the water!', 1);
-    else if (k === 'cannon') say(st, p, 'Let go of ' + MODES.dive.key(o.id, 'down') + ' before the water!', 1);
-    else if (m.cards.S >= 8.5) say(st, p, 'We were in sync!', 1);
-    else if (pd.moves.length === 0 && (m.dv.mirror === o.id || (m.dv.call && m.dv.call.length))) say(st, p, 'Flip with ' + MODES.dive.key(o.id, 'jump') + ' in the air!', 1);
-    else if (m.dv.mirror === o.id) say(st, p, 'Nice moves!', 1);
-  }
-
-  cpuBrain('dive', {
-    reset(st) { st.late = null; },
-    think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.d || !m.dv || info.intro) return {};
-      if (st.k !== m.k) { st.k = m.k; st.readyAt = null; st.toAt = null; st.plan = null; st.skip = false; st.toldLead = false; st.jit = null; }
-      const me = m.d[p.id], pd = m.d[o.id];
-      if (m.phase === 'ready') return ready(st, p, o, m, dt, info);
-      if (m.phase === 'count') {
-        if (me.state === 'board') return board(st, p, o, m, me, pd, info);
-        if (me.state === 'air') return air(st, p, o, m, me, pd, info);
-        return {};
-      }
-      if (m.phase === 'judge') judged(st, p, o, m, info);
-      if (m.phase === 'ready' || m.phase === 'climb') return {};
-      return {};
-    },
-  });
-})();
+    b.plan = [act > 0 ? { down: true } : act < 0 ? { up: true } : {}]; return Object.assign(out, b.plan[0]);
+  },
+  bubblePos(p) { const h = G.mst.h && G.mst.h[p.id]; return h ? { x: h.x, y: h.y - 40 } : null; },
+});
