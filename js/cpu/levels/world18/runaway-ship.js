@@ -1,163 +1,41 @@
-/* Pip & Bo - Computer partner brain for 18-1 Runaway Ship (mode 'runship'). */
+/* Pip & Bo - Computer partner: 18-1 Runaway Ship (js/levels/world18/runaway-ship.js). It listens for the next call (all to
+   the back, all to the front, run from the breaking stern), and in between it looks after its own cannon (Pip the back one,
+   Bo the front one), hammers the nearest hole its partner isn't already at, hops what rolls and sweeps along the deck, and
+   steps out from under what falls. */
 'use strict';
 
-/* 18-1 Runaway Ship. The room def says who steers (m.helm) and the jobs swap at every buoy, so the brain plays the job
-   it has this stretch. It reads what the screen, the sea chart and the prompts show (MODES.runship.needs: the lane with
-   the least trouble in sight ahead, whether fog hides it, the next big wave and how soon it hits, and the deckhand's most
-   useful job), plus the ship's speed, water and sail, and presses keys like a person.
-   Not cheating: the helm only counts rocks it could see (needs() leaves out rocks hidden in fog unless the deckhand is in
-   the crow's nest, or the gold spyglass shows them on the chart), and it reads the wave's distance off the screen.
-   - Helm: taps ▲ / ▼ one lane at a time toward the best lane (a short press, then lets go), holds ◀ to ease off when fog
-     hides the way and nobody is looking out, and rings the bell when the wave is about to hit the bow.
-   - Deckhand: does the job needs() names. It walks along the deck and hops up onto the quarterdeck or the forecastle,
-     climbs the rope ladder (to a tangle, or to the crow's nest in fog) and climbs down again, holds the action on a leak
-     or a knot, taps it at the pump and at the glowing cleat, walks over coins, and holds ▼ when a wave is about to hit
-     and the bell hasn't rung.
-   - At the anchor (the end) it runs to the capstan and holds the action until both pull it down.
-   Waiting for a slow person: it never does the person's job. With a person it says what the ship needs in a short bubble
-   ("Steer away from the reef!", "Climb to the crow's nest, please!"), not too often. Skill only changes how quickly it
-   reacts; it plays well at every skill. */
-(() => {
-  function say(st, p, text, gap = 6) {
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0, all = st.sayAll || 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3) + Math.floor(all / 10))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; st.sayAll = all + 1; cpuSay(p, text, 1.8);
-  }
-  const keyOf = (id, what) => (typeof runshipKey === 'function' ? runshipKey(id, what) : '');
-
-  /* ---------- the helm ---------- */
-  function helm(st, p, o, m, nd, dt, info) {
-    const P = MODES.runship.RUNSHIP, sh = m.ship, out = {};
-    const lag = 0.08 + (1 - info.skill) * 0.15;
-    // a lane press: down for a few steps, then up again (each press moves one lane)
-    st.pressT = (st.pressT || 0) - dt;
-    const want = cpuLag(st, 'lane', nd.lane, lag);
-    if (st.pressT > 0.06) { out[st.pressDir < 0 ? 'jump' : 'down'] = true; }
-    else if (st.pressT <= 0 && want !== sh.lane) { st.pressDir = want < sh.lane ? -1 : 1; st.pressT = 0.14; out[st.pressDir < 0 ? 'jump' : 'down'] = true; }
-    if (nd.ease) out.left = true;
-    // the bell: just before the wave reaches the bow
-    if (nd.wave && !nd.wave.rang) {
-      const win = m.bellGold ? P.waveWinGold : P.waveWin;
-      if (nd.wave.tt <= win * 0.45 && nd.wave.tt > -0.1) out.act = 'tap';
+cpuBrain('runship', {
+  think(st, p, o, dt, info) {
+    const M = G.mst, X = MODES.runship.test, q = M.q[p.id], b = M.q[1 - p.id], out = {}; if (M.done || !X.on(q) || q.stun > 0 || q.flat > 0) return out;
+    const lag = 0.03 + (1 - info.skill) * 0.16, last = CPU.last[p.id], s = M.s, cn = M.cn[p.id], kr = M.kr; let want = cn.u, act = false, urgent = false, busy = false;
+    // where to be
+    if (M.sky) want = p.id ? 90 : -60;
+    else if (M.beach) { want = Math.max(M.edge + 150, M.crack ? M.crack.u + 90 : -80) + p.id * 45; urgent = true; }
+    else if (M.call && M.call.k === 'back' && M.call.T < 2.7 - lag * 3) { want = -238 - p.id * 24; urgent = true; }
+    else if (M.gw && M.gw.on) { want = 165 + p.id * 62; urgent = true; }
+    else {
+      const h = M.holes.filter(h => !(Math.abs(b.u - h.u) < 60 && Math.abs(q.u - h.u) > 60)).sort((x, y) => Math.abs(x.u - q.u) - Math.abs(y.u - q.u))[0], gun = M.guns && (kr ? kr.s === 'fight' || kr.s === 'gulp' : M.C.T.some(t => !M.tg[t.seed].hit && X.far(M, t.x) - s.x - cn.u > -40 && X.far(M, t.x) - s.x - cn.u < 150));
+      if (kr && kr.grab && (kr.grab.i === p.id || Math.abs(b.u - M.cn[kr.grab.i].u) > 150)) want = M.cn[kr.grab.i].u - 34 * (q.u < M.cn[kr.grab.i].u ? 1 : -1);
+      else if (h && !(gun && Math.abs(h.u - q.u) > 170) && !(kr && kr.s === 'gulp')) { want = h.u; busy = true; }
+      else if (!M.guns) { const c = M.loot.filter(c => c.t > 0.4).sort((x, y) => Math.abs(x.u - q.u) - Math.abs(y.u - q.u))[0]; want = c && Math.abs(c.u - q.u) < 220 ? c.u : p.id ? 100 : -90; }
     }
-    // a person on deck: say what the ship needs
-    if (!info.partnerCpu) {
-      const j = nd.job, b = m.body[o.id];
-      if (j && j.k === 'nest' && b.mode !== 'nest') say(st, p, 'Climb to the crow\'s nest, please!');
-      else if (j && j.k === 'tangle' && m.tangle) say(st, p, 'Untangle the ropes up the ladder!');
-      else if (j && j.k === 'trim') say(st, p, 'Pull the glowing rope! ' + keyOf(o.id, 'act'));
-      else if (j && j.k === 'leak' && sh.water > 30) say(st, p, 'Patch the leak! Hold ' + keyOf(o.id, 'act'));
-      else if (sh.water > 55) say(st, p, 'Pump the water out!');
-      else if (j && j.k === 'hold') say(st, p, 'Big wave! Hold on!', 3);
-    }
-    return out;
-  }
-
-  /* ---------- the deckhand: walking, hopping, climbing ---------- */
-  // walk to x on whichever deck it's on (hopping up a step on the way); true once there and stopped
-  function walkTo(st, p, b, x, out, dead = 5) {
-    const P = MODES.runship.RUNSHIP;
-    if (b.mode === 'nest') { out.down = true; return false; }
-    if (b.mode === 'climb') { out.down = true; if (Math.abs(b.x - P.mastX) > 26) out[b.x < P.mastX ? 'right' : 'left'] = true; return false; }
-    const dx = x - b.x;
-    const tgtGround = MODES.runship.groundAt(x, 8);
-    // a step up on the way: hop it
-    if (b.ground && b.mode === 'walk') {
-      const upQd = x < P.qdX + 6 && b.x > P.qdX && b.y > P.qdY + 1 && b.x - P.qdX < 56;
-      const upFc = x > P.fcX - 6 && b.x < P.fcX && b.y > P.fcY + 1 && P.fcX - b.x < 56;
-      if ((upQd || upFc) && !(b.x > P.ratX0 - 8 && b.x < P.ratX1 + 8)) { out.jump = 'tap'; st.jumpHold = 0.3; }
-    }
-    if (st.jumpHold > 0) { st.jumpHold -= 1 / 120; out.jump = true; }
-    if (Math.abs(dx) <= dead && Math.abs(b.y - tgtGround) < 2) {
-      if (Math.abs(b.vx) > 50) { out.left = b.vx > 0; out.right = b.vx < 0; }
-      return Math.abs(b.vx) <= 50 && b.ground;
-    }
-    if (Math.abs(dx) <= dead) return false;
-    const stopD = (b.vx * b.vx) / (2 * P.fric);
-    if (Math.sign(b.vx) === Math.sign(dx) && stopD >= Math.abs(dx) - dead * 0.5 && b.ground) { out.left = b.vx > 0; out.right = b.vx < 0; }
-    else { out.left = dx < 0; out.right = dx > 0; }
-    return false;
-  }
-  // climb the rope ladder to a spot (y = body middle) or into the crow's nest; true once there
-  function climbTo(st, p, b, y, out, nest) {
-    const P = MODES.runship.RUNSHIP;
-    if (b.mode === 'nest') { if (nest) return true; out.down = true; return false; }
-    if (b.mode !== 'climb') {
-      if (Math.abs(b.x - P.mastX) > 14 || !b.ground) { walkTo(st, p, b, P.mastX, out, 8); return false; }
-      if (b.y > P.deckY - 0.5 && b.ground) { out.up = true; out.jump = 'tap'; }
-      else walkTo(st, p, b, P.mastX, out, 8);
-      return false;
-    }
-    if (Math.abs(b.x - P.mastX) > 12) out[b.x < P.mastX ? 'right' : 'left'] = true;
-    if (nest) { out.up = true; return false; }
-    const c = b.y - 13;
-    if (c > y + 5) out.up = true; else if (c < y - 5) out.down = true;
-    return Math.abs(c - y) < 14;
-  }
-  function deckhand(st, p, o, m, nd, dt, info) {
-    const P = MODES.runship.RUNSHIP, sh = m.ship, b = m.body[p.id], out = {};
-    if (!b || b.mode === 'splash' || b.hop) return out;
-    const lag = 0.06 + (1 - info.skill) * 0.15;
-    const j = nd.job;
-    if (!j) return out;
-    st.job = cpuFor(st, 'job:' + j.k, true, dt) > lag ? j : (st.job || j);
-    const J = st.job.k === j.k ? j : st.job;
-    switch (J.k) {
-      case 'hold':
-        if (b.ground && b.mode === 'walk') out.down = true;
-        break;
-      case 'tangle':
-        if (climbTo(st, p, b, J.y, out, false) && m.tangle) out.act = true;
-        break;
-      case 'nest':
-        climbTo(st, p, b, P.nestY, out, true);
-        break;
-      case 'trim':
-        if (walkTo(st, p, b, J.x, out, 8)) out.act = 'tap';
-        break;
-      case 'leak':
-        if (walkTo(st, p, b, J.x, out, 7)) out.act = true;
-        else if (Math.abs(b.x - J.x) < 12 && b.ground && Math.abs(b.y - J.y) < 2) out.act = true;
-        break;
-      case 'pump':
-        if (walkTo(st, p, b, J.x, out, 8)) out.act = 'tap';
-        break;
-      case 'coin':
-        walkTo(st, p, b, J.x, out, 4);
-        break;
-      default:
-        if (b.mode === 'climb' || b.mode === 'nest') walkTo(st, p, b, J.x, out, 20);
-        else if (Math.abs(b.x - J.x) > 60) walkTo(st, p, b, J.x, out, 30);
-    }
-    // a person at the helm: say what the ship needs
-    if (!info.partnerCpu) {
-      if (sh.aground) say(st, p, 'Steer away from the reef! ' + keyOf(o.id, 'ud'));
-      else if (nd.wave && !nd.wave.rang && nd.wave.tt < 1.2 && nd.wave.tt > 0) say(st, p, 'Ring the bell as it hits! ' + keyOf(o.id, 'act'), 4);
-      else if (nd.threat && nd.lane !== sh.lane) say(st, p, nd.lane < sh.lane ? 'Rock ahead! Steer up!' : 'Rock ahead! Steer down!', 4);
-    }
-    return out;
-  }
-  // the anchor: both run to the capstan on the forecastle and hold the action
-  function anchor(st, p, o, m, dt) {
-    const P = MODES.runship.RUNSHIP, b = m.body[p.id], out = {};
-    if (!b || m.state !== 'anchor') return out;
-    const spot = p.id === 0 ? P.anchorX - 16 : P.anchorX + 16;
-    const there = b.ground && b.x > P.anchorX0 + 4 && b.x < P.anchorX1 - 4 && b.y < P.deckY - 1;
-    if (there) { out.act = true; if (Math.abs(b.x - spot) > 10) walkTo(st, p, b, spot, out, 8); }
-    else walkTo(st, p, b, spot, out, 8);
-    if (!cpuOn(o.id) && there && cpuFor(st, 'waitAnchor', !m.anchorAt || !m.anchorAt[o.id], dt) > 2) say(st, p, 'Hold the action at the anchor with me!', 5);
-    return out;
-  }
-
-  cpuBrain('runship', {
-    reset(st) { st.pressT = 0; st.jumpHold = 0; st.job = null; },
-    think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.ship || info.intro) return {};
-      if (m.state === 'anchor') return anchor(st, p, o, m, dt);
-      if (m.state !== 'sail') return {};
-      const nd = MODES.runship.needs(m);
-      return p.id === m.helm ? helm(st, p, o, m, nd, dt, info) : deckhand(st, p, o, m, nd, dt, info);
-    },
-  });
-})();
+    // get out from under
+    const fall = M.balls.find(B => B.T - B.t < 1.1 && Math.abs(B.u - q.u) < 62) || M.arms.find(a => a.k === 'slam' && a.s === 'up' && a.t > lag * 2 && Math.abs(a.u - q.u) < 60) || (M.mast && M.mast.s === 'fall' && q.u > -20 ? { u: 130, wide: 1 } : null);
+    if (fall) { want = fall.wide ? -80 - p.id * 40 : fall.u + (q.u < fall.u && fall.u > -200 || fall.u > 200 ? -82 : 82); urgent = true; busy = false; }
+    // tentacles and barrels in reach get the mop
+    const arm = M.arms.find(a => a.s === 'lie' && a.k === 'slam' && Math.abs(a.u - q.u) < 130); if (arm && !fall) { want = arm.u + (q.u < arm.u ? -52 : 52); if (Math.abs(arm.u - q.u) < 70 && (arm.u - q.u) * q.face > -30) act = true; }
+    if (kr && kr.grab) { const g = M.cn[kr.grab.i]; if (Math.abs(g.u - q.u) < 58 && (g.u - q.u) * q.face > -20) act = true; else if (Math.abs(g.u - q.u) < 58) out[g.u > q.u ? 'right' : 'left'] = true; }
+    const d = want - q.u, tol = urgent ? 14 : busy ? 14 : 16; if (Math.abs(d) > tol && !(out.left || out.right)) out[d > 0 ? 'right' : 'left'] = true;
+    // over what rolls and sweeps
+    for (const B of M.barrels) { if (B.off || B.h > 40 || B.t < 0.2) continue; const dx = B.u - q.u, v = q.vu - B.vu, T = Math.abs(v) > 20 ? dx / v : 9; if (Math.abs(dx) < 64 && !B.gun && (dx * q.face > 0) && Math.abs(dx) > 20 && q.h < 4 && p.id === (Math.floor(B.t) % 2 ? 0 : 1)) act = true; if (q.h < 2 && ((T > 0 && T < 0.17 + (B.gun ? 0.05 : 0)) || Math.abs(dx) < 30)) out.up = true; }
+    for (const a of M.arms) if (a.k === 'sweep' && a.s === 'go' && (q.u - a.u) * a.d > 0 && (q.u - a.u) * a.d < 62 + lag * 60 && q.h < 2) { out.up = true; delete out.left; delete out.right; }
+    if (q.h > 0 && last.up && q.vh > 0) out.up = true;
+    if (M.sky && M.loot.some(c => c.fly && Math.abs(c.u - q.u) < 90 && c.h > q.h + 30) && q.h < 2) out.up = true;
+    // hang on when the wave comes over
+    if (M.wash && M.wash.t > 0.55 + lag && M.wash.t < 2.5) return { down: true }; if (kr && kr.s === 'gulp' && Math.abs(d) < 10) out.down = true;
+    // hammer, fire
+    const hole = kr && kr.s === 'gulp' ? null : M.holes.find(h => Math.abs(h.u - q.u) < 28); if (hole && busy && q.cd <= 0) act = true;
+    if (M.guns && !hole && Math.abs(q.u - cn.u) < 32 && cn.hot <= 0 && !cn.fuse) { if (kr) { if (kr.s === 'fight' && Math.abs(kr.x - cn.u) < 78) act = true; if (kr.s === 'gulp' && kr.t > 0.8 && (!cpuOn(1 - p.id) ? M.cn[1 - p.id].fuse || M.cn[1 - p.id].hot > 0.9 || (kr.t % 3 > 2.8) : Math.abs(b.u - M.cn[1 - p.id].u) < 32 && kr.t % 1.6 < 0.06 + lag)) act = true; } else if (M.C.T.some(t => !M.tg[t.seed].hit && Math.abs(X.far(M, t.x) - s.x - cn.u) < 48 - lag * 60)) act = true; }
+    if (act && !last.act) out.act = true; return out;
+  },
+});

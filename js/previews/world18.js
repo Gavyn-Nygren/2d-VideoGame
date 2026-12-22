@@ -9,120 +9,25 @@ if (typeof definePreview === 'function') {
   function pw18Scene(name) { return pw18Pic('scene' + name, 320, 180, c => { const S = SCENES[name]; c.scale(1 / 3, 1 / 3); S.sky(c, 960, 540, Brush.rng(11)); S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); }); }
 
   // ----- BEGIN 18-1 Runaway Ship preview -----
-  // Side view of the little ship: Pip at the wheel steers away from a rock, a leak spouts and Bo hammers it shut,
-  // a big wave rolls in and Pip rings the bell as it hits ("Over the top!"), then at the buoy they swap jobs.
-  const pw18rSeaY = 122, pw18rDeckY = 104;
-  // the ship's lane (0 near .. 1 far) and the wave crest's x at time t
-  const pw18rLane = t => (t < 0.35 ? 0 : t < 0.9 ? (t - 0.35) / 0.55 : t < 2.3 ? 1 : t < 2.8 ? 1 - (t - 2.3) / 0.5 : 0);
-  const pw18rWaveX = t => 360 - (t - 2.9) * 190;
-  const pw18rPitch = t => (t > 3.45 && t < 4.35 ? -0.13 * Math.sin((t - 3.45) / 0.9 * Math.PI * 2) * (1 - (t - 3.45) / 0.9) - 0.06 * Math.sin((t - 3.45) / 0.9 * Math.PI) : 0);
-  function pw18rSea(v, t, y0, alpha) {
-    const ctx = v.ctx;
-    ctx.fillStyle = alpha ? 'rgba(46,160,200,0.92)' : '#3fb3d6'; ctx.beginPath(); ctx.moveTo(0, v.H);
-    for (let x = 0; x <= v.W + 8; x += 8) ctx.lineTo(x, y0 + Math.sin(x / 18 + t * 3 + y0) * 2);
-    ctx.lineTo(v.W, v.H); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
-    for (let k = 0; k < 6; k++) { const x = ((k * 61 - t * 40) % 360 + 360) % 360 - 20, y = y0 + 10 + (k % 3) * 9; ctx.beginPath(); ctx.arc(x, y, 5, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); }
-  }
-  function pw18rShip(v, t) {
-    const ctx = v.ctx, x0 = 70, x1 = 252;
-    // hull
-    ctx.fillStyle = '#9a5a2c'; ctx.beginPath(); ctx.moveTo(x0 - 6, pw18rDeckY - 12); ctx.lineTo(x0 + 34, pw18rDeckY - 12); ctx.lineTo(x0 + 34, pw18rDeckY);
-    ctx.lineTo(x1 - 34, pw18rDeckY); ctx.lineTo(x1 - 34, pw18rDeckY - 9); ctx.lineTo(x1 + 8, pw18rDeckY - 12); ctx.lineTo(x1 - 8, pw18rSeaY + 4);
-    ctx.lineTo(x0 + 10, pw18rSeaY + 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#e4523e'; ctx.fillRect(x0 + 4, pw18rDeckY + 6, x1 - x0 - 8, 3); ctx.fillStyle = '#ffcf4a'; ctx.fillRect(x0 + 6, pw18rDeckY + 9, x1 - x0 - 12, 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.15)'; for (let y = pw18rDeckY + 14; y < pw18rSeaY; y += 5) ctx.fillRect(x0 + 10, y, x1 - x0 - 20, 1);
-    for (const px of [120, 150, 180, 210]) { v.fillCircle(px, pw18rDeckY + 15, 2.6, '#ffcf4a'); v.fillCircle(px, pw18rDeckY + 15, 1.6, '#2a3a5a'); }
-    ctx.fillStyle = '#c98a4e'; ctx.fillRect(x0 + 34, pw18rDeckY - 2, x1 - x0 - 68, 3);
-    // mast, sail, flag
-    ctx.fillStyle = '#7a4a22'; ctx.fillRect(158, 18, 5, pw18rDeckY - 18);
-    ctx.fillStyle = '#8a5a2e'; v.rr(151, 22, 19, 7, 2); ctx.fill();
-    const puff = Math.sin(t * 2) * 2;
-    ctx.fillStyle = '#fff6e2'; ctx.beginPath(); ctx.moveTo(130, 36); ctx.lineTo(192, 36); ctx.quadraticCurveTo(198 + puff, 58, 190, 84); ctx.lineTo(132, 84); ctx.quadraticCurveTo(138 + puff, 58, 130, 36); ctx.fill();
-    ctx.fillStyle = '#e4523e'; ctx.fillRect(146, 36, 7, 48); ctx.fillRect(170, 36, 7, 48);
-    ctx.fillStyle = '#7a4a22'; ctx.fillRect(126, 33, 70, 3);
-    ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.moveTo(163, 18); ctx.lineTo(180 + Math.sin(t * 6) * 2, 21); ctx.lineTo(163, 25); ctx.fill();
-    ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(163, 26); ctx.lineTo(x1 + 6, pw18rDeckY - 12); ctx.stroke();
-    // the wheel and the bell
-    ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 2; v.circle(84, pw18rDeckY - 27, 8); ctx.stroke();
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4 + Math.sin(t * 2) * 0.4; v.line(84 - Math.cos(a) * 11, pw18rDeckY - 27 - Math.sin(a) * 11, 84 + Math.cos(a) * 11, pw18rDeckY - 27 + Math.sin(a) * 11, '#7a4a22', 1.6); }
-    ctx.fillStyle = '#7a4a22'; ctx.fillRect(83, pw18rDeckY - 26, 2, 14);
-    const ring = t > 3.35 && t < 3.9 ? Math.sin((t - 3.35) * 30) * 0.5 * (1 - (t - 3.35) / 0.55) : 0;
-    ctx.fillStyle = '#7a4a22'; ctx.fillRect(101, pw18rDeckY - 36, 2, 24); ctx.fillRect(101, pw18rDeckY - 36, 10, 2);
-    ctx.save(); ctx.translate(110, pw18rDeckY - 34); ctx.rotate(ring); ctx.fillStyle = v.c.gold;
-    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.lineTo(6, 9); ctx.lineTo(-6, 9); ctx.closePath(); ctx.fill(); ctx.restore();
-  }
-  function pw18rRock(v, x, y) {
-    const ctx = v.ctx;
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(x, y, 20, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#7d8094'; ctx.beginPath(); ctx.moveTo(x - 16, y); ctx.lineTo(x - 8, y - 22); ctx.lineTo(x + 6, y - 26); ctx.lineTo(x + 16, y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#a2a6b8'; ctx.beginPath(); ctx.moveTo(x - 8, y - 22); ctx.lineTo(x + 6, y - 26); ctx.lineTo(x + 1, y - 12); ctx.closePath(); ctx.fill();
-  }
-  function pw18rBuoy(v, x, y, t) {
-    const ctx = v.ctx, b = Math.sin(t * 4) * 1.5;
-    ctx.fillStyle = '#ff5a4a'; v.rr(x - 6, y - 16 + b, 12, 16, 4); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(x - 6, y - 10 + b, 12, 4);
-    ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x - 1, y - 26 + b, 2, 10); v.fillCircle(x, y - 27 + b, 2.5, v.c.gold);
+  // The real ship, sailed by hand: leaping over a reef, both cannons down the kraken's throat, and a backflip above the clouds.
+  let pw18r = null;
+  function pw18rSail(v, t) {
+    const S = pw18r || (pw18r = { sea: rshipFresh(8900), kr: Object.assign(rshipFresh(22965), { arms: [], furl: 0 }), sky: Object.assign(rshipFresh(24000), { furl: 0.7 }) }), part = t < 2.7 ? 0 : t < 6.1 ? 1 : 2, u = t - [0, 2.7, 6.1][part], st = [S.sea, S.kr, S.sky][part], s = st.s, Q = st.q, A = v.t, E = v.ease.inOut;
+    const scene = (name, fl) => { const cv = pw18Scene(name), z = Cam.z, up = (RSHIP.SEA - 160 - Cam.y - 270 / z) * z * 0.16; ctx.drawImage(cv, 0, Math.min(0, up - 60), 960, 660); void fl; };
+    for (const q of Q) { q.h = 0; q.vh = 0; q.dir = 0; q.vu = 0; q.joy = 0; q.sq = 0; } st.polly.t = 0; let cam;
+    if (part === 0) { const R0 = st.C.R.find(r => r.k === 'reef' && r.x > 3000) || { x: 6000 }, k = v.seg(u, 0.75, 2.45), up = Math.sin(k * Math.PI); s.x = R0.x - 560 + u * 420; s.y = v.lerp((rshipSea(st, s.x - 150) + rshipSea(st, s.x + 150)) / 2 + 8, RSHIP.SEA + 6, v.seg(k, 0, 0.2)) - up * 235; s.a = u < 0.75 ? -0.16 * v.seg(u, 0.2, 0.75) : k < 1 ? -0.16 - 0.16 * v.seg(k, 0, 0.3) + 0.5 * E(k) : 0.18 * (1 - v.seg(u, 2.45, 2.7)); s.air = k > 0 && k < 1 ? 1 : 0; s.vx = 220; Q.forEach((q, i) => { q.u = v.lerp([-60, 70][i], -236 + i * 36, E(v.seg(u, 0, 0.55 + i * 0.1))); q.face = -1; if (u < 0.55 + i * 0.1) { q.vu = -190; q.dir = -1; } if (k > 0 && k < 1) { q.joy = 2; q.h = 12 * up + 3; q.vh = 60; } }); cam = { x: s.x + 40, y: RSHIP.SEA - 168 - up * 70, z: 0.94 }; }
+    else if (part === 1) { const kr = st.kr || (st.kr = { x: -24, t: 0, hits: 7, bump: 0, hurt: 0, n: 0 }), fire = 1.25, boom = 1.85; s.x = 22965; s.y = rshipSea(st, s.x) + 6; s.a = Math.sin(A * 1.3) * 0.03; s.vx = 0; kr.t = u; kr.s = u < boom ? 'gulp' : 'mad'; kr.bump = u < boom ? 0 : Math.max(0, 1 - (u - boom) * 1.2); kr.hurt = u < boom ? 0 : 1; kr.full = 0; st.guns = true; st.mast = { s: 'broken', t: 9 }; Q.forEach((q, i) => { const c = st.cn[i]; q.u = v.lerp([-40, 40][i], c.u - 6, E(v.seg(u, 0, 0.6))); q.face = i ? 1 : -1; if (u < 0.6) { q.vu = q.face * 150; q.dir = q.face; } if (u > boom + 0.1) { q.joy = 2; q.h = Math.abs(Math.sin(u * 7 + i)) * 22; } c.kick = Math.max(0, 1 - Math.abs(u - fire) * 3) * (u > fire ? 1 : 0); c.hot = u > fire ? 1 : 0; }); st.shots = u > fire && u < fire + 0.5 ? st.cn.map(c => ({ kr: 1, u: c.u, t: u - fire, T: 0.5 })) : []; st.rain = 1; cam = { x: s.x - 6 + (u > boom && u < boom + 0.4 ? Math.sin(u * 90) * 6 : 0), y: RSHIP.SEA - 156, z: 1 }; }
+    else { st.sky = { t: 2.2 + u, x0: 22965, y0: RSHIP.SEA }; st.zn = RSHIP_ZONES.find(z => z.k === 'sky'); st.mast = { s: 'broken', t: 9 }; s.x = 24000 + u * 560; s.y = RSHIP.SEA - 900 - Math.sin(v.seg(u, 0, 2.5) * Math.PI) * 60; s.a = -6.2832 * E(v.seg(u, 0.15, 1.75)); s.air = 1; Q.forEach((q, i) => { q.joy = 2; q.h = 14 + 8 * Math.sin(u * 5 + i * 2); q.vh = 40; q.u = [-60, 70][i]; }); cam = { x: s.x, y: s.y - 60, z: 0.86 }; }
+    rshipShow(st, cam, A, scene); return [part, u];
   }
   definePreview('Runaway Ship', {
-    blurb: 'One steers the ship past rocks and waves, the other patches leaks on deck. Swap at every buoy!',
-    loop: 6.2,
-    still: 3.6,
+    blurb: 'Hang on aboard a ship with a mind of her own: leap the reefs, fire the cannons, and feed the kraken a surprise.',
+    loop: 8.5, still: 4.1,
     draw(v, t) {
-      const ctx = v.ctx, lane = pw18rLane(t), shipDy = -lane * 10, wx = pw18rWaveX(t);
-      v.sky(); v.sun(270, 32, 13); v.clouds(t);
-      // islands on the far sea
-      ctx.fillStyle = '#7fcf8a'; ctx.beginPath(); ctx.ellipse(40, 98, 34, 10, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#6cc07a'; ctx.beginPath(); ctx.ellipse(292, 98, 26, 8, 0, Math.PI, 0); ctx.fill();
-      v.line(292, 92, 289, 76, '#8a5a2e', 2); ctx.fillStyle = '#3e9a4a'; ctx.beginPath(); ctx.ellipse(284, 75, 7, 2.5, 0.4, 0, Math.PI * 2); ctx.ellipse(295, 75, 7, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();
-      pw18rSea(v, t, 98, false);
-      // the far rock (in the lane the ship leaves)
-      const rx = 380 - t * 95;
-      if (rx > -30 && rx < 350) pw18rRock(v, rx, 148);
-      // the ship (bobbing, rocking over the wave)
-      const bob = Math.sin(t * 2.4) * 1.2;
-      ctx.save(); ctx.translate(160, pw18rSeaY + shipDy + bob); ctx.rotate(pw18rPitch(t)); ctx.translate(-160, -pw18rSeaY);
-      pw18rShip(v, t);
-      // the leak: a spout, then Bo hammers a plank over it
-      const lx = 204;
-      if (t > 1.5 && t < 2.85) for (let k = 0; k < 5; k++) { const p = v.phase(t, 0.5, k * 0.1); v.fillCircle(lx + (k - 2) * 2.5 * p * 3, pw18rDeckY - 2 - Math.sin(p * Math.PI) * 18, 2.2, '#7fd4f0'); }
-      if (t > 2.85) { ctx.fillStyle = '#c98a4e'; ctx.fillRect(lx - 7, pw18rDeckY - 3, 14, 3); }
-      // the heroes: Pip at the wheel, Bo on deck; at the buoy they hop past each other
-      const sw = v.seg(t, 5.0, 5.6), swE = v.ease.inOut(sw);
-      const boX = t < 1.6 ? 150 : t < 2.05 ? v.lerp(150, lx - 10, (t - 1.6) / 0.45) : lx - 10;
-      const pipX = v.lerp(84, boX, swE), bX = v.lerp(boX, 84, swE);
-      const hammer = t > 2.05 && t < 2.85;
-      const pipMood = t > 3.5 && t < 4.4 ? 'joy' : t > 0.1 && t < 0.9 ? 'grit' : 'happy';
-      v.hero(0, pipX, pw18rDeckY - 2 + v.hop(sw, 22), { s: 0.8, face: sw > 0 && sw < 1 ? 1 : 1, mood: sw > 0 && sw < 1 ? 'joy' : pipMood });
-      v.hero(1, bX, pw18rDeckY - 2 + v.hop(sw, 14), { s: 0.8, face: sw > 0 && sw < 1 ? -1 : 1, mood: hammer ? 'grit' : t > 2.85 && t < 3.6 ? 'joy' : 'happy', sq: hammer ? Math.abs(Math.sin(t * 14)) * 0.15 : 0 });
-      if (hammer) {
-        const a = -0.9 + Math.abs(Math.sin(t * 14)) * 1.3;
-        ctx.save(); ctx.translate(bX + 7, pw18rDeckY - 14); ctx.rotate(a);
-        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(0, -1, 12, 2.4); ctx.fillStyle = '#9aa0b0'; ctx.fillRect(10, -4, 5, 8); ctx.restore();
-        ctx.strokeStyle = v.c.gold; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(bX, pw18rDeckY - 34, 5, -Math.PI / 2, -Math.PI / 2 + (t - 2.05) / 0.8 * Math.PI * 2); ctx.stroke();
-      }
-      ctx.restore();
-      // the big wave rolling in
-      if (wx > -60 && wx < 380) {
-        const g = ctx.createLinearGradient(0, 88, 0, 150); g.addColorStop(0, 'rgba(70,190,225,0.95)'); g.addColorStop(1, 'rgba(70,190,225,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx - 50, 150); ctx.quadraticCurveTo(wx - 14, 132, wx - 4, 104); ctx.quadraticCurveTo(wx + 8, 88, wx + 24, 98); ctx.quadraticCurveTo(wx + 36, 128, wx + 70, 150); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(wx - 8, 110); ctx.quadraticCurveTo(wx + 6, 86, wx + 24, 98); ctx.stroke();
-        v.fillCircle(wx + 26, 100, 2.5, '#fff'); v.fillCircle(wx + 20, 93, 2, '#fff');
-      }
-      // the buoy that ends the stretch
-      const bx = 400 - (t - 4.2) * 110;
-      if (t > 4.2 && bx > -20) pw18rBuoy(v, bx, 140, t);
-      pw18rSea(v, t, 156, true);
-      // words
-      if (t > 0.15 && t < 1.1) v.bubble('Rock! Steer up!', 96, 46, { size: 9 });
-      if (t > 1.6 && t < 2.1) v.label('Leak!', 226, 70, 13, '#7fd4f0');
-      if (t > 2.85 && t < 3.4) v.label('Patched!', 214, 66 - (t - 2.85) * 10, 13, v.c.gold);
-      if (t > 3.35 && t < 3.8) v.label('Ding!', 120, 54, 13, v.c.gold);
-      if (t > 3.6 && t < 4.6) v.label('Over the top!', 160, 18 + (t - 3.6) * 4, 16, '#fff');
-      if (t > 4.9 && t < 6.0) v.pill('Swap jobs!', 160, 160, { size: 12 });
-      // fade at the seam (the jobs reset)
-      const f = Math.max(v.seg(t, 5.95, 6.2), 1 - v.seg(t, 0, 0.2));
-      if (f > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (f * 0.85) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
+      const ctx = v.ctx; ctx.save(); ctx.scale(v.W / 960, v.W / 960); const [part, u] = v.game(() => pw18rSail(v, t)); ctx.restore();
+      if (part === 1) { if (u > 1.25 && u < 1.5) for (const x of [118, 206]) v.glow(x, 76, 26, '#ffe9a0', 1 - (u - 1.25) / 0.25); if (u > 1.85 && u < 2.9) { const k = v.ease.out(v.seg(u, 1.85, 2.1)); v.star(153, 52, 46 * k * (1 - v.seg(u, 2.2, 2.5)), '#ffd447'); v.label('Kaboom!', 153, 58, 26 * k, '#fff2c0'); } }
+      if (part === 0 && u > 1 && u < 2.1) v.label('Whee!', 92, 40, 17 * v.ease.out(v.seg(u, 1, 1.2)), '#fff2c0');
+      const w = Math.max(1 - (8.5 - t) / 0.16, 1 - Math.abs(t - 2.7) / 0.14, 1 - Math.abs(t - 6.1) / 0.14, 0); if (w > 0) { ctx.fillStyle = `rgba(240,250,255,${Math.min(1, w)})`; ctx.fillRect(0, 0, v.W, v.H); }
     },
   });
   // ----- END 18-1 Runaway Ship preview -----

@@ -278,79 +278,13 @@ A sunny, leafy jungle: a gold-green sky through the canopy, mossy brown earth, v
 
 ### World 18: Pirate Cove (mixed)
 A sunny tropical cove with friendly cartoon pirates: turquoise sea, striped sails, palm islands, foam swords and pretend gold coins. Helpers are friendly animals (Captain Polly the parrot, Dot and Dolly the dolphins, cheeky crabs, gulls). Nothing is scary and nobody gets hurt ("Splash!", "Bonk!", "Whoa!"). Three team levels, then a versus finale. Gavyn picked 4 of 8 ideas on 2026-11-07 (he skipped Deep Sea Dive, Treasure Map Split, Kraken Tickle and Barrel Roll Race) and asked for more scrolling levels: 18-1 and 18-2 scroll. The world name is Claude's pick. Each level was built by one agent and then reviewed by a second agent that tried to break it with scripted people and fixed what it found; per-level test tools are in tools/w18/.
-- **18-1 Runaway Ship** (team, World 18 Pirate Cove, `world: 17`; mode `runship`, `ownStep`, `ownHUD`, `noFalls`, `roomWord: 'Stretch'`; js/levels/world18/runaway-ship.js, brain js/cpu/levels/world18/runaway-ship.js). Gavyn's pick: the little pirate ship broke loose and sails itself out of the harbor, seen from the side. One player steers, the other runs the deck, and they swap jobs at every buoy. At Treasure Cove both drop the anchor together.
-  - **The helm** stands at the wheel on the quarterdeck:
-    - ▲ / ▼ move the ship one lane at a time between three sea lanes (far, middle, near). The far lane is drawn smaller and higher.
-    - ◀ eases off to half speed, for creeping through fog. A rock hit slowly makes no leak.
-    - The action rings the bell. Ring it as a big wave hits the bow (a 0.42 s window, up to 0.28 s late) and the ship rides over: "Over the top!".
-    - Ringing in the 0.45 s just before the window uses up the bell for that wave ("Too early!"), so mashing doesn't work. Ringing earlier than that is only a warning.
-    - **Hazards:**
-      - A rock in your lane is a "Bonk!": the ship slows, takes on water and springs a leak.
-      - A reef runs the ship "Aground!" until the helm steers into another lane.
-      - A wave without the bell is a "Whoa!": +10% water, the coins on deck wash away, and a deckhand who isn't holding on goes overboard.
-  - **The deckhand** runs and jumps around the deck, hops up onto the quarterdeck and the forecastle, and climbs the rope ladder with ▲ at the mast (▼ climbs down, jump with ◀ ▶ hops off). Jobs:
-    - Stand on a leak and hold the action to hammer a plank over it.
-    - Tap the action at the pump to bail. Water slows the ship, down to about a fifth of full speed at 100%. The ship never sinks.
-    - Haul the glowing rope at its cleat when the wind changes. Until then the sail flaps at 55% speed.
-    - Climb to the tangle a seagull makes in every stretch and hold the action on it. Until then the sail is down and the ship drifts to a stop.
-    - Climb into the crow's nest in fog. It's the only way the rocks hidden in the fog show on screen and on the sea chart.
-    - Walk over coins that land on deck from treasure barrels.
-    - Hold ▼ to hold on when a wave is coming. Climbing, sitting in the nest or working a job also counts as holding on.
-  - **Why both are needed:**
-    - Every stretch has a reef in the starting lane and a tangle. An idle helm or an idle deckhand never gets past them.
-    - Fog needs the lookout.
-  - **Controls:**
-    - Pip: W / S steer and climb, A / D run, A eases off, F is the action.
-    - Bo: ↑ / ↓ steer and climb, ← / → run, ← eases off, / is the action.
-    - Controller: the stick (or A for ▲) steers, runs and climbs; ◀ eases off; X is the action.
-    - Touch: arrow buttons plus the action button.
-    - The action word follows the job: "bell" at the helm, "fix" on deck, "anchor" at the end. It shows in the legend, on the touch buttons and on both job cards.
-  - **Stretches** (about 54 s each, then a 2.5 s "Buoy! Swap jobs!" hop):
-    | # | Stretch | Who steers | What's in it |
-    |---|---|---|---|
-    | 1 | Harbor Mouth | Pip | Gentle rocks, first reef, leak, wind change, first wave, tangle, coins |
-    | 2 | Reef Run | Bo | Reefs, wind change, a wave |
-    | 3 | Stormy Patch | Pip | Rain, 3 big waves, a 1,900 px fog bank with hidden rocks placed at random |
-    | 4 | Treasure Cove | Bo | Fog, coin barrels, a wave, then the anchor |
-    Signs and Polly's sign introduce each new thing just before it matters.
-  - **Soft fails** (nothing restarts):
-    - Bonk! and Aground!
-    - Whoa!
-    - "Splash!": Dot the dolphin flips the deckhand back aboard after 2.4 s.
-    - "Glug! So much water!"
-    - Polly squawks a hint after 7 s stopped (aground or sail down).
-  - **Gold help** (announced with a gold message, Polly and a sound; only while both players are pressing things):
-    - Gold rudder: after 3 bonks in a stretch. Quicker steering, and a gold arrow on the chart points to the safe lane.
-    - Gold bell: after the same helm player misses 2 waves. The window doubles to 0.85 s, there's no early lock, and it stays for that player's later stretches.
-    - Gold hammer: after 10 s with the water over 70%. Patches take half the time, and each pump bails twice as much.
-    - Gold knife: after 14 s of trying at a tangle. Untangling takes 0.3 s.
-    - Gold spyglass: after 2 bonks in fog. Hidden rocks show in gold on the chart.
-    - Gold anchor: after 20 s at the cove. The chain never slips back, and a hop at the capstan still counts.
-  - **Finish:** at the cove both run to the capstan on the forecastle and hold the action together for 1.3 s. Then "SPLOOSH! Anchor down!", a 5.5 s party with confetti, and the results.
-  - **Results:**
-    - Tiles: Time, Record, Bonks, Leaks patched (Pip / Bo), Coins "x of 56", Medal.
-    - Lines: a bonk summary, waves met "x of 6", who Dot saved, the quickest stretch, and the gold help count.
-  - **Medal:**
-    - Gold: 4:00 or under with at most 4 bonks.
-    - Silver: 5:30 or under with at most 12 bonks.
-    - Bronze: otherwise.
-  - **Brain:** reads `MODES.runship.needs(m)`: the best lane, judged only from what's in sight (fog rocks only with a lookout or the gold spyglass), whether fog means easing off, the next wave and when it hits, and the deckhand's most useful job (hold on, tangle, nest, trim, leak, pump, coin).
-    - At the helm it taps ▲ / ▼ one lane at a time, holds ◀ in blind fog, and rings 0.2 s before the wave hits.
-    - On deck it walks and hops up steps, climbs the ladder, holds the action on leaks and knots, taps at the pump and cleat, and holds ▼ until a wave lands.
-    - At the end it runs to the capstan and holds.
-    - In 1-player mode it says short, rate-limited bubbles: "Steer away from the reef!", "Ring the bell as it hits!", "Climb to the crow's nest, please!", "Patch the leak! Hold /", "Hold the action at the anchor with me!".
-    - It never does the person's job.
-  - **Bot times:**
-    - Computer pair: 221–222 s (Gold, 0 bonks).
-    - Noisy Pip: 231–234 s. Noisy Bo: 226–229 s.
-    - Scripted person who follows the prompts 0.7 s late: 223–224 s.
-    - Kid-like person: 229–231 s (Gold).
-    - Waits 25 s at the anchor: about 249 s (Silver).
-    - Random masher with the computer: 5:52–7:57 (Bronze, through the gold anchor).
-  - **Fairness:**
-    - These never clear: an idle partner, a person who quits after 60 s, holding jump or ▲ the whole run, a wrong-way player, or one player alone.
-    - A bell masher misses waves until the gold bell.
-  - **Tests:** tools/w18/runship-test.js (stats per run), runship-break.js (scripted 1-player people), runship-io.js (keyboard, controller, touch, labels, R, pause, no leaks between levels), runship-shots.js (screenshots).
+- **18-1 Runaway Ship** (team, `world: 17`, mode `runship`, `ownStep`; js/levels/world18/runaway-ship.js, scenes `rship*` in pirate-kit.js, brain js/cpu/levels/world18/runaway-ship.js; rebuilt December 2026). One wild voyage of about 2:35 seen from the side, no jobs to swap: Pip and Bo both run about the deck of the Wild Mare, a ship with a mind of her own, while she snaps her rope, tears through the harbor, leaps reefs, runs past Cannon Cliffs, through a storm and into the kraken, is thrown over the clouds and lands on the treasure beach in pieces.
+  - **The ship is the level.** `rshipCourse()` holds it all in px along the voyage (31,800 px): `W` waves (some are leaps), `R` reefs, the harbor wall and the chain, `T` cliff targets, `E` events (barrels, crashes, whale, washes, loose cannon, falling mast, Great Wave, kraken), `C` coins. `rshipSea(st, x)` is the water; the ship floats on it, tilts, and flies. Places on deck are `u` (px along her, -300 stern to 350 bow) and `h` above the deck; `rshipPos` turns them into level px.
+  - **Weight matters.** Both at the back as a wave comes lifts the bow, so she leaps the reef ("To the back!"); both at the front makes her surf away from the Great Wave.
+  - **One action, whatever is near**: hammer a hole shut, light a cannon (Pip and Bo have one each; what is in the ring gets hit), or swing the mop at tentacles, barrels and the loose cannon. ▼ hangs on when a wave washes the deck. Overboard is about 2 s with a dolphin.
+  - **The kraken** (peak, about 1:50): 7 hits, then he sucks in the sea and only both cannons within 0.6 s of each other finish it. He throws the ship over the clouds (a backflip), and she skips up the beach while the stern breaks away behind the crew (`RSHIP_CRACK`; run to the bow).
+  - Medal: Gold 150 coins, 210 s, 13 holes; Silver 90 / 280 s / 22. Bots: pair 153 s Gold (about 190 coins, 10 holes), clumsy 158 s Silver, idle never finishes. `MODES.runship.testX = px` starts the voyage there (whale 7900, cliffs 11300, storm 16600, Great Wave 20650, kraken 22500).
+  - The preview sails the real ship: `rshipFresh(x)` makes a state, `rshipShow(st, cam, t, scene)` draws it with a camera of its own.
 - **18-2 Grapple & Zip** (team, mode `grapple`, `ownStep`, `ownHUD`, `noFalls`, `roomWord: 'Fleet'`; js/levels/world18/grapple-and-zip.js, brain js/cpu/levels/world18/grapple-and-zip.js; tools in tools/w18/: grapple-shots, grapple-debug, grapple-people, grapple-controls, grapple-windows). Gavyn's pick: cross a whole fleet of friendly pirate ships in side view. One throws a grappling hook to the next mast, the other zips down the rope for coins, then cranks the thrower across. The camera follows one hop at a time.
   - **Moving and controls:** A/D or ←/→ walk, W/S or ↑/↓ climb the rope ladder, aim and lift legs/dip; the action is F or /, X on a controller, the round touch button. The act word changes live with the job: thrower throw → ride, zipper grab → drop → crank. The legend's controller line says "action".
     - **Thrower:** stands on the gold X in the crow's nest. ▲▼ aim (a short dotted guide shows the start of the flight). Hold the action: the power meter behind the thrower goes up and down (one cycle is 2.4 s). Let go to throw. The hook flies with gravity and wind/gusts and must pass through the ring on the next ship's mast; on Breezy Barnacle and Wobbly Whale the ring swings on a boom.
@@ -1151,8 +1085,6 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - 24-4 Pillow Fort Battle: at the 75 s bell the bigger fort now wins by even one block (same size: the steadier teddy). OK, or should close forts replay? Kids nearly always play to the bell, so a best of 5 takes 6-7 min: shorter rounds (60 s) or teddies with 4 stars instead of 5?
 - 24-4: Hard pairs finish rounds in about 33 s, Normal in about 49 s: right pace for grown-ups? A careful kid script never beats Normal: too strong for older kids? Does the full aim arc with the "Teddy!" label make hitting the teddy too easy? Is the toppled teddy's "x x" dizzy-eyes face in the preview soft enough?
 - World 18 is called "Pirate Cove" (Claude's pick). Keep it or rename it?
-- 18-1 Runaway Ship takes a good pair about 3:40, the longest in World 18. Trim a hazard group per stretch (about 3:00)? Prompt-following kids get Gold; should Gold also need 4 of 6 big waves met? After 20 s at the cove a gold anchor lets a button-masher with the computer finish (Bronze), like 17-2.
-- 18-1: a missed wave throws a deckhand who isn't holding on (▼) overboard; Dot the dolphin brings them back in 2.4 s. Keep it?
 - 18-2 Grapple & Zip: 4 fleets take 2.5-4 minutes. Gold needs time, 65% of the coins and few misses, so most people with the computer get Silver. Is the capstan beat (0.3-1.15 s apart) too forgiving?
 - World 19 is called "Tumbleweed Gulch" (Claude's pick). Keep it or rename it?
 - 19-1 Train Heist Hop: the thrower can't carry their own sack over a wide gap ("Let Bo grab it!"), and a sack left lying for 8 s goes to the partner. Clear enough for kids? Gold is ≤3:45 with ≤4 whoopses: too generous for two people?
