@@ -188,6 +188,7 @@ MODES.vine = {
     const st = G.mst; st.twist = this.testTwist || st.order[Math.min(n, 5) - 1]; st.tw = VINE_TWISTS[st.twist]; st.look = VINE_LOOKS[st.tw.look]; G.level.def.scenes = [st.look.scene, VINE_LOOKS[VINE_TWISTS[st.order[Math.min(n, 4)]].look].scene]; st.C = vineCourse(st.tw, () => this.rand()); st.q = [0, 1].map(k => vineNew(k, st.C, (n + k) % 2)); st.t = 0; st.won = 0; st.drumT = 0; st.wind = 0; st.n = n;
     for (const q of st.q) { q.x = q.v.x + Math.sin(q.a) * q.r; q.y = q.v.y + Math.cos(q.a) * q.r; } for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); C.scene = st.look.scene; C.motes = st.tw.look === 'night' ? '' : 'pollen'; vineCam(st, true); this.dress(st);
   },
+  roundLines() { const w = G.mst.tw; return w ? [w.name, w.sub] : null; },
   go() { const st = G.mst; for (const q of st.q) q.w = 0.4; },
   step(dt) { vineTick(G.mst, dt, true); },
   idle(dt) {
@@ -297,5 +298,4 @@ function vineHud(st) {
   st.q.forEach((q, k) => { const X = k ? W - 118 : 18, Y = H - 30; if (m.phase !== 'live') return; ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(X - 6, Y - 13, 112, 26, 13); ctx.fill(); for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(X + 12 + i * 20, Y); ctx.globalAlpha = q.gold || i < q.nana ? 1 : 0.25; const s = q.gold ? 1 + 0.12 * Math.sin(G.clock * 9 + i) : 0.9; ctx.scale(s, s); PICKUP_ART.banana(ctx, 0); ctx.restore(); } });
   // the first round teaches it
   if (m.phase === 'live' && st.n <= 2) st.q.forEach((q, k) => { const lets = st.stat.lets[k]; if (lets > 4 || q.mode !== 'swing') return; const at = [q.x, q.y - 14]; if (q.amp < 0.75 && lets < 2) HUD.prompt(k, q.w >= 0 ? 'right' : 'left', 'Swing', { at }); else if (q.w > 0.5 && q.a > 0.35) HUD.prompt(k, 'hop', 'Let go!', { at }); });
-  if (m.phase === 'count' || m.phase === 'ready' || m.phase === 'intro') { const s = st.tw, wd = 60 + Math.max(s.name.length * 19, s.sub.length * 10); ctx.fillStyle = 'rgba(16,18,24,0.62)'; rr(W / 2 - wd / 2, H * 0.7 - 32, wd, 80, 18); ctx.fill(); text(s.name, W / 2, H * 0.7, 34, '#fff6e2', 'center'); text(s.sub, W / 2, H * 0.7 + 30, 17, C.gold, 'center'); }
 }

@@ -134,6 +134,7 @@ MODES.coin = {
     const z = () => [0, 0]; st.stat = { coins: z(), best: z(), bumps: z(), knocks: z(), falls: z(), dashes: z(), balls: z(), towers: z(), bells: z() };
     const mix = ['ship', 'city', 'toys']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; } st.order = ['palace', ...mix, 'mountain'];
   },
+  roundLines() { const st = G.mst, w = COIN_ROUNDS[st.twist], k = st.pts ? st.pts.indexOf(6) : -1; return w ? [w.name, w.hint, k < 0 ? '' : NAMES[k] + ' starts with six coins', k] : null; },
   resetRound(n, info) {
     const st = G.mst, m = G.match, R = this.rand; G.slow = 1; st.twist = info.suddenDeath ? 'sudden' : (this.testTwist || st.order[Math.min(4, n - 1)]); const tw = COIN_ROUNDS[st.twist]; st.place = tw.place || st.twist; st.next = st.order[Math.min(4, n)]; const P = st.P = Object.assign({}, COIN, tw.P, this.testOver || {});
     st.t = 0; st.over = 0; st.tilt = 0; st.pts = [0, 0]; st.gain = [{ n: 0, t: 9 }, { n: 0, t: 9 }]; st.towers = []; st.tank = [[], []]; st.dropT = 1; st.prizeT = P.prizeAt; st.eruptT = 4.5; st.rumble = 0; st.spray = 0; st.towerT = 5; st.nBall = undefined; st.bell = P.bell ? { x: COIN.mid, y: 268, cd: 1.5, on: 0, by: 0, t: 9, swing: 0 } : null;

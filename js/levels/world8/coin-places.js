@@ -183,7 +183,6 @@ const COINA = {
   },
   hud(st) {
     const big = hudBig() ? 1.4 : 1, m = G.match, T = st.P.target < 900 ? st.P.target : 0; if (T) for (const k of [0, 1]) { const w = 172 * big, h = 36 * big, x = k ? W - 16 - w : 16, y = H - 50 * big, u = clamp(st.pts[k] / T, 0, 1); ctx.fillStyle = 'rgba(20,22,28,0.78)'; rr(x, y, w, h, 14 * big); ctx.fill(); ctx.save(); rr(x + 3, y + 3, w - 6, h - 6, 11 * big); ctx.clip(); const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.lite(PCOL[k], 0.2)); g.addColorStop(1, Brush.dark(PCOL[k], 0.25)); ctx.fillStyle = g; const fw = (w - 6) * u; ctx.fillRect(k ? x + w - 3 - fw : x + 3, y, fw, h); ctx.restore(); ctx.strokeStyle = Brush.a(PCOL[k], 0.9); ctx.lineWidth = 2; rr(x, y, w, h, 14 * big); ctx.stroke(); text(NAMES[k], k ? x + w - 28 * big : x + 28 * big, y + h / 2 + 1, 15 * big, '#ffffff', 'center'); const pop = 1 + 0.25 * Math.max(0, 1 - st.gain[k].t * 7); text(st.pts[k] + ' / ' + T, k ? x + 58 * big : x + w - 58 * big, y + h / 2 + 1, 17 * big * pop, '#fff6d8', 'center'); }
-    YARD.card(COIN_ROUNDS[st.twist].name, COIN_ROUNDS[st.twist].hint);
     if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const at = { at: coinPt(s.x, s.y - 34) }; if (s.st !== 'run') continue; if (st.stat.dashes[s.k] < 2 && s.sup) HUD.prompt(s.k, 'act', 'charge', at); else if (!s.sup && (s.nStomp || 0) < 2) HUD.prompt(s.k, 'act', 'stomp', at); }
   },
 };

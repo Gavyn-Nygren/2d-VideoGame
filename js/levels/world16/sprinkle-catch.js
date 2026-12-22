@@ -715,6 +715,10 @@ MODES.sprinkle = {
     st.vis = sprinkleVisNew();
     st.pl = [sprinklePlNew(0), sprinklePlNew(1)]; st.surf = sprinkleLayout('plain'); st.candy = []; st.gobs = []; st.warn = []; st.jelly = [];
   },
+  roundLines() {
+    const st = G.mst, tw = SPRINKLE_TWISTS[st.twist], s = st.pl && st.pl.find(q => q.gold); if (!tw) return null;
+    return [tw.name, tw.hint, !s ? '' : s.gold >= 2 ? 'Gold basket and candy magnet for ' + NAMES[s.k] : 'A wide gold basket for ' + NAMES[s.k], s ? s.k : -1];
+  },
   resetRound(n, info) {
     const st = G.mst, m = G.match, P = SPRINKLE, L = G.level;
     st.counted = false; // (each round's candy joins the match total once, at the round-end banner)
@@ -1129,35 +1133,6 @@ function sprinkleHud() {
       if (prevY != null && Math.abs(y - prevY) < gap) y = prevY - gap < (box ? box.y1 + 24 : 20) ? prevY + gap : prevY - gap;
       prevY = y;
       sprinkleChip(lab, p.x + p.w / 2, y, big, PCOL[k], false);
-      ctx.globalAlpha = 1;
-    }
-  }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the round card: this round's twist, and any gold help announced
-    const lines = [];
-    for (const s of st.pl) if (s.gold) lines.push(s.gold >= 2 ? 'Gold basket and candy magnet for ' + NAMES[s.k] + '!' : 'Gold basket for ' + NAMES[s.k] + ': half again as wide!');
-    const nf = big ? 30 : 26, hf = big ? 19 : 14, lh = big ? 26 : 20, ch = (big ? 78 : 60) + lines.length * lh, cy = H - (big ? 72 : 56) - ch - 6;
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    let w = Math.max(big ? 380 : 300, ctx.measureText(tw.hint).width + 48);
-    ctx.font = '700 ' + hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    for (const l of lines) w = Math.max(w, ctx.measureText(l).width + 48);
-    w = Math.min(W - 20, w);
-    const a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1, cx = W / 2;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(cx - w / 2, cy, w, ch, 16); ctx.fill();
-    ctx.strokeStyle = lines.length ? C.gold : 'rgba(255,156,207,0.8)'; ctx.lineWidth = 2; rr(cx - w / 2, cy, w, ch, 16); ctx.stroke();
-    text(tw.name, cx, cy + (big ? 25 : 21), nf, C.gold, 'center'); text(tw.hint, cx, cy + (big ? 57 : 46), hf, C.paper, 'center', 'body');
-    lines.forEach((l, i) => text(l, cx, cy + (big ? 57 : 46) + (i + 1) * lh, hf, C.gold, 'center', 'body'));
-    ctx.globalAlpha = 1;
-    // key reminders just above that card before rounds 1 and 2 (each player's own device; never the computer's)
-    if (m.round <= 2) {
-      ctx.globalAlpha = a;
-      const who = [0, 1].filter(k => !sprinkleCpu(k)), stp = big ? 36 : 28;
-      let yy = cy - 6 - stp / 2 - (who.length - 1) * stp;
-      for (const k of who) {
-        const kk = sprinkleKeys(k);
-        sprinkleChip(NAMES[k] + ': ' + kk.run + ' run · ' + kk.jump + ' jump · ' + kk.drop + ' drop · ' + kk.bumpIs, cx, yy, big, PCOL[k], false);
-        yy += stp;
-      }
       ctx.globalAlpha = 1;
     }
   }

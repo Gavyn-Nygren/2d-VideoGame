@@ -702,7 +702,8 @@ MODES.tug = {
   },
 
   // ---------------------------------------------------------------- HUD ----
-  hud() { const st = G.mst, m = G.match, c = TUG_CARDS[st.twist]; if (st.beat && m && m.phase === 'live') this.track(st, true); if (c) YARD.card(c[0], c[1]); },
+  hud() { const st = G.mst, m = G.match; if (st.beat && m && m.phase === 'live') this.track(st, true); },
+  roundLines() { return TUG_CARDS[G.mst.twist] || null; },
   // the beat: your notes slide in from your side and meet the drum on the BOOM
   track(st, live) {
     const K = st.K, b = st.beat, t = st.t, s = hudBig() ? 1.35 : 1, cx = W / 2, y = 108 * s, LT = 1.75, half = 176 * s, v = half / LT, dr = 17 * s, pulse = live && b.hitT < 0.16 ? 1 - b.hitT / 0.16 : 0;
