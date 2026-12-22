@@ -71,15 +71,19 @@ defineOutfit('tugteam', { // Tug of War
   pip: [['headband', { col: '#fff', badge: '#e8483a' }], ['shirt', { col: '#fff', top: -8, number: 1, numCol: 'own', side: 'own' }]],
   bo: [['headband', { col: '#fff', badge: '#2f5fc4' }], ['shirt', { col: '#fff', top: -8, number: 2, numCol: 'own', side: 'own' }]],
 });
-defineOutfit('railway', { // Train Tracks: its own hats show who builds, so overalls only
-  pip: [['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
-  bo: [['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
+defineOutfit('railway', { // Train Tracks: the driver and the track layer
+  pip: [['captain', { col: '#4a4a5a', band: '#e8483a', peak: '#23222e' }], ['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
+  bo: [['hardhat', { col: '#ffd23f' }], ['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
 });
 
 /* ---------- World 7 Castle Quest ---------- */
 defineOutfit('knights', {
   pip: [['knight', { plume: '#ffd23f' }], ['armor', { emblem: 'own', mail: true }]],
   bo: [['knight', { plume: '#5bd0ff', col: '#e0c070' }], ['armor', { col: '#e0c070', emblem: 'own' }]],
+});
+defineOutfit('cannoneers', { // Cannon Crew: goggles for the smoke, a cloth against the soot
+  pip: [['goggles', { up: true, frame: '#c8902e', strap: '#5a3418', lens: '#bff0ea' }], ['neckerchief', { col: '#ffd23f', dots: '#8a2430' }]],
+  bo: [['bandana', { col: '#ffd23f', dots: '#1f5f52' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
 });
 defineOutfit('burglars', { // Laser Vault: cartoon cat burglars sneaking through the vault
   pip: [['beanie', { col: '#2b2840', trim: '#2b2840', pom: false }], ['domino', {}], ['shirt', { col: '#fff', top: -9, stripes: '#2b2840' }]],
@@ -224,7 +228,6 @@ defineOutfit('railroaders', { // Handcar Hustle
   pip: [['captain', { col: '#3a3a4a', band: '#c8202a', peak: '#1c1a36', badge: '#ffd23f' }], ['overalls', { col: '#6a4a2a' }], ['neckerchief', { col: '#e8483a' }]],
   bo: [['flatcap', { col: '#dfe6f0' }], ['overalls', { col: '#dfe6f0' }], ['neckerchief', { col: '#ffd23f' }]],
 });
-defineOutfit('cowboys-nohat', { from: 'cowboys', noHats: true }); // Gold Mine Cart: its own cowboy hats fly off on a bonk
 
 /* ---------- World 20 Dragon Peak (boss): knights ---------- */
 defineOutfit('dragonknights', {
@@ -264,6 +267,10 @@ defineOutfit('pieeaters', { // Pie-Eating Contest: the level ties its own paper 
 defineOutfit('toys', {
   pip: [['propeller', { cols: ['#e8483a', '#ffd23f', '#3fbf6a', '#b28dff'] }], ['overalls', { col: '#ffd23f', button: '#e8483a' }]],
   bo: [['tophat', { col: '#2b2840', band: '#ffd23f', tall: 9 }], ['shirt', { col: '#2b3a8a', top: -9, belt: '#fff' }], ['buttons', { col: '#ffd23f' }]],
+});
+defineOutfit('slinky', { // Slinky Stairs: the coil sits on their heads, so no hats: rainbow jumpers and scarves
+  pip: [['shirt', { col: '#fff6e2', top: -9, stripes: '#ff8a2c' }], ['neckerchief', { col: '#ffd23f' }]],
+  bo: [['shirt', { col: '#fff6e2', top: -9, stripes: '#7a4fe0' }], ['neckerchief', { col: '#3fd0b0' }]],
 });
 defineOutfit('pyjamas', { // Pillow Fort Battle
   pip: [['nightcap', { col: '#ffc53d', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#ffc53d', top: -9, stripes: '#fff' }]],
@@ -365,24 +372,24 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
-  'Cannon Crew': 'knights', 'Seesaw Climb': 'knights', 'Laser Vault': 'burglars',
+  'Cannon Crew': 'cannoneers', 'Seesaw Climb': 'knights', 'Laser Vault': 'burglars',
   'Roulette Wheel': 'casino', 'Slot Machine Run': 'casino', 'Coin Pusher': 'casino',
   'Pompeii Escape': 'romans', 'San Francisco 1906 Quake': 'frisco', 'Ice Age Glacier': 'iceage', 'Krakatoa Ash Run': 'explorers1883',
   'The Grand Collector': 'vaultheroes',
   'Synchro Diving': 'divers', 'Tandem Velodrome': 'cyclists', 'Hurdle Dash': 'runners', 'Javelin Throw': 'runners',
   'Curling': 'curlers', 'Bobsled': 'sledders', 'Ski Jump': 'sledders', 'Ice Hockey': 'hockey',
-  'Pumpkin Patch Roll': 'halloween', 'Graveyard Bone Hunt': 'halloween', 'Haunted Mansion': 'ghosthunters',
+  'Pumpkin Patch Roll': 'halloween', 'Haunted Mansion': 'ghosthunters',
   'Egg Rescue': 'dinos', 'Pterodactyl Express': 'dinos', 'Tar Pit Pull': 'dinos',
   'Tethered Spacewalk': 'space', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
   'Conveyor Belt Chaos': 'sweetworks', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
   'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
-  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
+  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'goldminers',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
   'Submarine Duo': 'scuba', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',
   'Tractor & Trailer': 'farmers', 'Runaway Pigs': 'farmers', 'Hot Dog Stand Rush': 'hotdogs', 'Pie-Eating Contest': 'pieeaters',
-  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'toys', 'Pillow Fort Battle': 'pyjamas',
+  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'slinky', 'Pillow Fort Battle': 'pyjamas',
   'Defend the Heart': 'zombiefort',
   'Trapeze Catch': 'acrobats', 'Clown Car Getaway': 'clowns', 'Human Cannonball Tour': 'cannonball', 'Stilt Race': 'clowns',
   'Mech Suit Duo': 'factory', 'Runaway Assembly Line': 'factory', 'Magnet Crane Crew': 'factory', 'Robot Rumble': 'factory',

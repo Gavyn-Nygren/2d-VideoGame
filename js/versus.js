@@ -15,6 +15,7 @@
      draw()                after the tiles, before the players          drawTop()  after the players, before particles
      hud()                 with the HUD (after the framework's pills)     stats()    lines for the results card
      timeUp()              def.match.roundTime ran out: return 0 / 1 / -1 or { winner, reason } (default: a tie)
+     bell()                roundTime ran out: seconds the players stand still while the mode counts, before timeUp() (4-4)
      tiebreak()            a second tied round in a row: return 0 / 1 (or { winner, reason }) to award it, -1 to replay
      onKill(p) onRespawn(p) onStomp(p, o)   platformer events (only fire during live play)
      room(k, L)            a level with rooms moved on to room k
@@ -188,9 +189,12 @@ function matchTick(dt) {
         m.timeLeft = Math.max(0, m.timeLeft - dt);
         const sec = Math.ceil(m.timeLeft);
         if (sec !== m.lastSec) { m.lastSec = sec; if (sec > 0 && sec <= MATCH.warn) Sfx.play('tick'); }
-        if (m.timeLeft <= 0) { matchTimeUp(); return false; }
+        if (m.timeLeft <= 0) { m.hold = +hook('bell') || 0; if (m.hold > 0) { m.phase = 'bell'; m.t = 0; m.goT = 0; } else matchTimeUp(); return false; }
       }
       return true;
+    case 'bell': // time is up and the mode counts (bell()): nobody can steer, then the round is decided
+      if (m.t >= m.hold) { m.phase = 'live'; matchTimeUp(); }
+      return false;
     case 'end':
       if (m.t >= (m.end.final ? MATCH.endFinal : MATCH.end)) {
         if (m.end.final) { m.phase = 'over'; versusEnd(m.end.matchWinner); }

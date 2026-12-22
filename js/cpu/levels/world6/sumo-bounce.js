@@ -11,6 +11,10 @@
        defend                 the other ball comes down on top of us from a hop, or boings (or charges) at us up close:
                               squat heavy so it bounces off, or, with our back to the rim, jump over it. Never shove,
                               boing or roll under a ball that is up in the air (its landing throws the one below outward)
+       glove                  a boxing glove in hand: punch as soon as the other ball is in reach and level with us
+       octopus                its arm comes up over us: roll out from under it (toward the middle when there is room)
+       toys                   one lies closer to us than to the other ball: fetch it
+       jets                   bubbles on one side: that side goes up, so be there (the high ground) before the water comes
        squeeze                the mat is shrinking: sit on the middle, squat when the other ball comes, shove it away
                               when it is touching us and further out
        attack                 we are nearer the middle: roll in, charge the boing on the way and let it go at close range;
@@ -29,6 +33,7 @@
   // left / right toward x for the ball (the player object itself stays hidden at its spawn)
   function steer(out, b, x, dead) { const d = x - b.x; out.left = d < -dead; out.right = d > dead; return Math.abs(d) <= dead; }
   const push = (out, dir) => { out.left = dir < 0; out.right = dir > 0; };
+  const oEdge = (oD, hw, dir) => hw - oD * dir;   // how far the other ball is from the rim that way
   const roundKey = m => m.round + ':' + m.history.length;
   function newRound(S, m) { S.round = roundKey(m); S.plan = null; S.planT = 0; S.wander = 0; S.defKey = null; S.slam = false; S.sq = false; S.hopT = 0; S.aimErr = 0; }
 
@@ -84,6 +89,14 @@
         return out;
       }
 
+      // ---- a boxing glove: punch when it is in reach
+      if (me.glove > 0 && !gone && can && me.cool <= 0 && !me.charging && close < P.gloveReach - 20 && Math.abs(oy - me.y) < 24 && (dir === Math.sign(oD || dir) || oEdge(oD, hw, dir) < 200) && cpuChance(2 + sk.defend * 6, dt)) { out.act = 'tap'; push(out, dir); return out; }
+      // ---- the octopus' arm is over us: out from under it
+      const sl = st.slap;
+      if (P.octo && sl.warn && !sl.done && sl.t > 0.35) {
+        if (S.slapKey !== sl.x0) { S.slapKey = sl.x0; S.slapDodge = Math.random() < sk.defend + 0.05; }
+        if (S.slapDodge && Math.abs(me.x - sl.x) < P.slapR + me.r + 12) { const away = Math.sign(me.x - sl.x) || 1, room = away === Math.sign(myD) ? myEdge : hw + Math.abs(myD); push(out, sl.t < P.slapWarn - 0.42 || room < 70 ? -Math.sign(myD) || away : away); if (sl.t > P.slapWarn - 0.2 && me.onMat && me.heavyCD <= 0 && !me.heavyLatch) out.down = true; return out; }
+      }
       // ---- defend: it hops and comes down on top of us (that bump throws the ball underneath outward): squat heavy
       if (oAir && me.onMat && Math.abs(ox - me.x) < me.r + op.r + 16 && oy < me.y - 4 && me.y - oy < 120 && ovy > -150) {
         if (S.dropKey !== S.hopN) { S.dropKey = S.hopN; S.dropDef = Math.random() < sk.defend; }
@@ -100,6 +113,15 @@
         }
       }
       if (me.heavy && me.onMat && close < 40 && (op.dashT > 0 || oCome > 150)) { out.down = true; return out; }
+
+      // ---- a toy lies nearer to us than to the other ball: fetch it (not over the rim, not with the other one at our heels)
+      const toy = st.toy;
+      if (toy && toy.y > st.geo.top - 90 && me.onMat && !(coming && S.def) && Math.abs(toy.x - me.x) < Math.abs(toy.x - ox) + 20 && hw - Math.abs(toy.x - cx) > 40) {
+        if (S.toyKey !== toy.x) { S.toyKey = toy.x; S.toyGo = Math.random() < 0.35 + sk.defend * 0.6; }
+        if (S.toyGo) { steer(out, me, toy.x, 4); if (me.charging) out.act = me.holdT < P.tapT + P.chargeT ? true : undefined; return out; }
+      }
+      // ---- bubbles: that side of the mat goes up in a moment. Wait on the high side of the other ball
+      if (P.jets && st.jet.warn && !st.jet.on && st.jet.t > sk.lag && sk.defend > 0.5 && myD * st.jet.side < 30) { push(out, st.jet.side); if (close < 14 && me.onMat && dir === st.jet.side && !oHigh && S.hopT <= 0) { out.jump = 'tap'; S.hopT = 0.9; } return out; }
 
       // ---- the squeeze: the middle is all that counts
       const squeeze = st.squeeze > 0 || m.roundT > P.squeezeAt - 1.5;

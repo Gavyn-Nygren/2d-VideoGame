@@ -2,78 +2,40 @@
 'use strict';
 
 (() => {
-  /* 22-2 Treasure Diver Rope (MODES.diverope): the computer does whichever job the dive gives it (G.mst.diver says who
-     dives; the other one runs the boat) and reads what the team needs from G.mst.plan, made once a step by
-     MODES.diverope.plan (the same thing the prompts, the job panels and the gold help read).
-     BOAT: it holds ▼ (rope out) while the plan says 'out' (the diver is pulling on the hose and wants to go deeper),
-     ▲ (reel in) while it says 'in' (the chest is hooked, the air is low, or the diver tugged to come up), and pumps
-     air (a press every stroke, about 0.45 s apart, like a steady person) whenever the winch should stand still and the
-     air isn't full. The plan already makes it stop letting out rope to pump when the air is under half, wait above an
-     eel that is about to stretch out or a jellyfish drifting just below (or above, going up), and hold the winch while the diver walks along a ledge. It only lets out rope
-     while the diver pulls on it, so it waits for a slow person; it never reels without a reason.
-     DIVER: it swims toward the plan's x (the way through the next gap, round eels and jellyfish, past gems, then to the
-     chest), with a speed it can stop from. It holds ▼ while the hose is tight and the plan wants rope (a tug, so a
-     person in the boat sees "More rope!"), kicks (▲) when it's stuck against a low rock, and presses the action to
-     hook the chest once it's in reach. Going up with the chest it steers out from under rocks (the plan's x for the
-     way up).
-     It can never clear a dive alone: as the diver it can't let out rope or reel in, and as the boat partner it can't
-     hook the chest. With a person who does nothing it waits too (CPU.idleStop), and the gold help in the level only
-     comes while both are pressing things.
-     With a person it says short things ("More rope please!", "Reel me up!", "Pump some air!", "Eek!"). Bubbles only
-     show in 1-player mode (cpuSay). Team brains always play at full skill. */
-  const M = () => MODES.diverope;
-
+  /* 22-2 Treasure Diver Rope: Pip dives, Bo steers the bell, all the way. Both read ROPD.plan(st), the same plan the
+     prompts read.
+     DIVER: on a job it goes to the job's spot and takes hold as soon as ROPD.can(st) names the thing; between jobs it goes
+     for the nearest gold, jars (a headbutt) and idols the rope still reaches; under falling stones and among the
+     jellyfish it stays tucked under the bell; in the chase it keeps off the line of the next lunge and comes to the bell
+     for air before it runs low.
+     BELL: goes for the plan's spot and waits there; on the way down it waits for a diver who is hanging on the end of the
+     rope, or has gone off for an idol. It yoinks when the plan says so (a ring held, jaws closing, an idol in hand, the
+     eel about to bite), after a moment that a person would need too. */
   cpuBrain('diverope', {
-    reset(S) { S.pumpT = 0; S.waitT = 0; S.eels = null; S.blubs = null; S.grabT = 0; S.stuckT = 0; },
-    bubblePos(p) { return M().bubblePos(p); },
+    reset(S) { S.wait = 0; S.yt = 0; S.stuck = 0; S.jig = 0; S.jd = [0, 0]; S.it = 0; S.idle = 0; S.want = null; S.wt = 0; S.skip = new Set(); },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.d || !st.plan || info.intro || st.state !== 'ride') return out;
-      const D = M().DROPE, d = st.d, pl = st.plan, human = !info.partnerCpu;
-      if (p.id === st.boater) {
-        if (pl.rope === 'out') out.down = true;
-        else if (pl.rope === 'in') out.up = true;
-        else {
-          S.pumpT -= dt;
-          if (st.air < 0.97 && S.pumpT <= 0) { out.act = 'tap'; S.pumpT = D.strokeT + 0.03; }
-        }
-        if (human) {
-          // waiting on the person who dives
-          S.waitT = pl.rope === 'hold' && !d.ground && Math.abs(pl.tx - d.x) > 60 ? S.waitT + dt : 0;
-          if (pl.grab) cpuSay(p, 'Grab the chest!');
-          else if (pl.why === 'eel' && pl.rope === 'hold') cpuSay(p, 'Wait... the eel is awake!');
-          else if (pl.why === 'jelly' && pl.rope === 'hold') cpuSay(p, 'Wait for the jellyfish!');
-          else if (pl.turbo && pl.rope === 'in') cpuSay(p, 'Air low! Reeling you up!');
-          else if (pl.why === 'chest' && pl.rope === 'in') cpuSay(p, 'Got it! Reeling up!');
-          else if (S.waitT > 3) cpuSay(p, pl.tx < d.x ? 'Swim left!' : 'Swim right!');
-        }
-      } else {
-        // swim toward the plan's x with a speed it can stop from
-        const dx = pl.tx - d.x, want = Math.abs(dx) < 5 ? 0 : clamp(dx * 2.6, -D.swimV, D.swimV);
-        if (d.vx < want - 12) out.right = true; else if (d.vx > want + 12) out.left = true;
-        // stuck against a low rock: kick over it
-        if (Math.abs(dx) > 24 && Math.abs(d.vx) < 8 && d.ground) S.stuckT += dt; else S.stuckT = 0;
-        if (S.stuckT > 0.25 && !d.chest) { out.jump = 'tap'; S.stuckT = 0; }
-        // a gem a little above: kick up to it
-        if (pl.gem && pl.gem.y < d.y - 24 - 18 && Math.abs(pl.gem.x - d.x) < 40 && !d.chest && d.kickCd <= 0 && d.ground) out.jump = 'tap';
-        // a tug for more rope
-        if (pl.rope === 'out' && pl.taut && !d.ground && !pl.up) out.down = true;
-        // hook the chest
-        S.grabT -= dt;
-        if (pl.grab && S.grabT <= 0) { out.act = 'tap'; S.grabT = 0.3; }
-        if (human) {
-          if (pl.rope === 'out' && pl.taut && st.rope.mode !== 'out') cpuSay(p, 'More rope please!');
-          else if (pl.rope === 'in' && st.rope.mode !== 'in') cpuSay(p, pl.turbo ? 'Air low! Reel me up!' : 'Reel me up!');
-          else if (st.air < 0.6 && pl.rope === 'hold' && st.pumpAnim <= 0) cpuSay(p, 'Pump some air please!');
-          else if (pl.snag) cpuSay(p, 'Snag! Hang on...');
-        }
+      const out = {}, st = info.mst; if (!st || !st.bell || info.intro || st.phase === 'dock' || st.phase === 'drop' || st.phase === 'home') return out;
+      const D = ROPD, pl = D.plan(st), b = st.bell, d = st.pip, human = !info.partnerCpu, steer = (vx, vy, me, tol = 16) => { const ex = vx - me.vx, ey = vy - me.vy; if (ex > tol) out.right = true; else if (ex < -tol) out.left = true; if (ey > tol) out.down = true; else if (ey < -tol) out.up = true; };
+      const danger = st.rocks.some(r => r.y < d.y && r.y > d.y - 420 && Math.abs(r.x - d.x) < 60), jelly = st.jelly.some(j => Math.hypot(j.x - d.x, j.y - d.y) < 120);
+      if (p.id === 0) {
+        if (d.zap > 0 || d.blub > 0) return out; let tx, ty, hurry = 1; const near = [b.x, b.y + 96];
+        if (pl.why === 'up' || pl.why === 'eel' || pl.why === 'air') { [tx, ty] = pl.pip; if (pl.why === 'up') { if (danger) [tx, ty] = [b.x, b.y + 74]; else for (const q of st.loose) if (Math.hypot(q.x - d.x, q.y - d.y) < 150) { tx = q.x; ty = q.y; break; } } if (human && pl.why === 'eel') cpuSay(p, 'Yoink me!', 1.6); } else if (pl.why === 'down') {
+          [tx, ty] = near; const inJ = b.y > 1440 && b.y < 1960; if (!danger && (!(inJ && jelly) || pl.idol)) {
+            let best = 1e9; const see = (q, x, y, w) => { const e = Math.hypot(x - b.x, y - b.y - 46); if (e > 276 || S.skip.has(q)) return false; const v = Math.hypot(x - d.x, y - d.y) * w + Math.max(0, b.y - y) * 0.3; if (v < best) { best = v; tx = x; ty = y; S.now = q; return true; } return false; };
+            S.now = null; if (pl.idol && S.it < 12) { S.it += dt; if (see(pl.idol, pl.idol.x, pl.idol.y - 16, 0.05) && Math.abs(d.x - pl.idol.x) > 176 && Math.abs(d.y - pl.idol.y + 18) > 12) { tx = pl.idol.x + (pl.idol.x < b.x ? 166 : -166); ty = pl.idol.y - 18; } } if (!(inJ && jelly)) for (const q of st.coins) if (!q.got && !(inJ && st.jelly.some(j => Math.hypot(j.x - q.x, j.y - q.y) < 60))) see(q, q.x, q.y, 1); for (const q of st.loose) see(q, q.x, q.y, 0.8); let jar = null; for (const q of st.jars) if (!q.broken && see(q, q.x, q.y - 26, 0.7)) jar = q; else if (S.now !== q && jar && S.now !== jar) jar = null;
+            if (jar && Math.hypot(jar.x - d.x, jar.y - 26 - d.y) < 92 && d.dc <= 0) out.act = 'tap'; if (S.now !== S.want) { S.want = S.now; S.wt = 0; } S.wt += dt; if (S.wt > 3 && S.now && S.now !== pl.idol) { S.skip.add(S.now); S.wt = 0; }
+          }
+        } else { [tx, ty] = pl.pip; if (pl.grab && Math.abs(tx - b.x) > 330) [tx, ty] = near; if (human && pl.yoink) cpuSay(p, pl.why === 'jaws' ? 'YOINK! YOINK!' : 'Yoink!', 1.3); }
+        const g = D.can(st); if (g && (pl.grab ? g === st.lid || g === st.key || g === st.chest : pl.idol === g)) out.act = 'tap'; if (d.hold && d.hold.need && !(d.hold === st.chest && d.hold.free)) return out;
+        const dx = tx - d.x, dy = ty - d.y, L = Math.hypot(dx, dy) || 1, v = Math.min(300, L * 4) * hurry; let vx = dx / L * v, vy = dy / L * v; if (L > 50 && Math.hypot(d.vx, d.vy) < 24) S.stuck += dt; else S.stuck = Math.max(0, S.stuck - dt * 2); if (S.stuck > 0.9) { S.stuck = 0; S.jig = 0.5; S.jd = [Math.random() * 2 - 1, Math.random() * 2 - 1]; } if (S.jig > 0) { S.jig -= dt; vx = S.jd[0] * 300; vy = S.jd[1] * 300; } if (out.act && dx * dx + dy * dy > 9) { vx *= 3; vy *= 3; } steer(vx, vy, d); return out;
       }
-      if (human) {
-        const e = st.stats.eels, b = st.stats.blubs;
-        if (S.eels != null && e > S.eels) cpuSay(p, p.id === st.diver ? 'Eek! Sorry, eel!' : 'Eek! You okay?', 1.6);
-        if (S.blubs != null && b > S.blubs) cpuSay(p, 'Blub blub!', 1.6);
-        S.eels = e; S.blubs = b;
-      }
+      // ---- the bell
+      let [tx, ty] = pl.bell || [b.x, b.y], cap = 210; const far = Math.hypot(d.x - b.x, d.y - b.y - 46); if (d.hold || pl.yoink) S.idle = 0; S.idle = Math.hypot(d.vx, d.vy) < 12 ? S.idle + dt : 0;
+      if (pl.why === 'down') { const todo = pl.idol && S.it < 12; if (pl.idol) S.it += dt; else S.it = Math.max(0, S.it - dt * 0.25); if (todo) { ty = pl.idol.y - 40; tx = Math.abs(b.y - ty) > 60 ? b.x : pl.idol.x + (pl.idol.x < b.x ? 268 : -268); cap = 170; } else cap = far > 250 && d.y < b.y ? 30 : human ? 135 : 165; let left = 0; for (const q of st.coins) if (!q.got && q.y > b.y - 240 && q.y < b.y + 40 && Math.abs(q.x - b.x) < 300) left++; if (left > 2 && !todo) { S.wait += dt; if (S.wait < 2.6) cap = 45; } else S.wait = Math.max(0, S.wait - dt * 0.8); if (st.rocks.length) tx = d.x + (tx - d.x) * 0.3; }
+      if (pl.why === 'up' || pl.why === 'eel' || pl.why === 'air') { const e = st.eel; cap = 300; ty = b.y - 300; if (pl.why === 'eel' && e.mode === 'lunge' && Math.abs(e.ly - b.y) < 90) ty = b.y - 300; for (const r of st.rocks) if (r.y < b.y && Math.abs(r.x - d.x) < 60) tx = d.x; for (const q of st.coins) if (!q.got && q.y < b.y + 60 && q.y > b.y - 160 && Math.abs(q.x - tx) < 220) { tx = q.x; break; } if (b.y > 3650) ty = tx > b.x + 60 && b.x < 1900 ? 3700 : b.y - 300; }
+      const dx = tx - b.x, dy = ty - b.y, L = Math.hypot(dx, dy) || 1, v = Math.min(cap, L * 2.2); let vx = dx / L * v, vy = dy / L * v; if (L > 80 && Math.hypot(b.vx, b.vy) < 10 && cap > 60) S.stuck += dt; else S.stuck = Math.max(0, S.stuck - dt); if (S.stuck > 1.4) { S.stuck = 0; S.jig = 0.7; S.jd = [Math.random() * 2 - 1, -0.6]; } if (S.jig > 0) { S.jig -= dt; vx = S.jd[0] * 220; vy = S.jd[1] * 160; } steer(vx, vy, b, 12);
+      if (pl.yoink) S.yt += dt; else S.yt = 0; if (pl.yoink && d.yc <= 0 && S.yt > (pl.why === 'eel' ? 0.02 : pl.why === 'jaws' ? 0.35 : 0.55)) { out.act = 'tap'; S.yt = 0; }
+      if (human) { if (pl.why === 'ring' || pl.why === 'chest') { if (far < 400 && Math.hypot(dx, dy) < 80) cpuSay(p, 'Hold on to the ring!', 2.4); } else if (pl.why === 'key') cpuSay(p, 'Get the key!', 3); else if (pl.why === 'air' && d.air < 0.5) cpuSay(p, 'Come and breathe!', 1.6); else if (danger) cpuSay(p, 'Under the bell!', 1.6); }
       return out;
     },
   });
