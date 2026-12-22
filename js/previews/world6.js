@@ -107,216 +107,37 @@ definePreview('Tug of War', {
   },
 });
 
-/* ---- 6-3 Train Tracks (top-down, 20 px cells) ---- */
-// a piece of wooden track along a segment: { x1, y1, x2, y2 } or an arc { cx, cy, r, a0, a1, ccw }
-function pw6TrackPath(ctx, g, off) {
-  if (g.r == null) {
-    const d = Math.hypot(g.x2 - g.x1, g.y2 - g.y1) || 1, nx = -(g.y2 - g.y1) / d * off, ny = (g.x2 - g.x1) / d * off;
-    ctx.moveTo(g.x1 + nx, g.y1 + ny); ctx.lineTo(g.x2 + nx, g.y2 + ny);
-  } else { ctx.moveTo(g.cx + Math.cos(g.a0) * (g.r + off), g.cy + Math.sin(g.a0) * (g.r + off)); ctx.arc(g.cx, g.cy, g.r + off, g.a0, g.a1, g.ccw); }
-}
-function pw6Track(v, g, o = {}) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.lineCap = 'butt';
-  if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  if (o.ghost) { // a dotted square still to build
-    ctx.beginPath(); pw6TrackPath(ctx, g, 0); ctx.lineWidth = 11; ctx.strokeStyle = 'rgba(255,140,40,' + (0.35 + 0.2 * Math.sin(v.t * 8)) + ')'; ctx.stroke();
-    ctx.setLineDash([3, 3]); ctx.beginPath(); pw6TrackPath(ctx, g, -5.5); pw6TrackPath(ctx, g, 5.5);
-    ctx.strokeStyle = 'rgba(150,70,10,0.8)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); return;
-  }
-  ctx.beginPath(); pw6TrackPath(ctx, g, 0);
-  ctx.strokeStyle = '#a8743f'; ctx.lineWidth = 13; ctx.stroke();
-  ctx.strokeStyle = '#d9a066'; ctx.lineWidth = 10; ctx.stroke();
-  ctx.beginPath(); pw6TrackPath(ctx, g, -2.7); pw6TrackPath(ctx, g, 2.7);
-  ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.restore();
-}
-// a station hut (trainDrawHut) in a 20 px cell at (x, y), roof in the station's colour
-function pw6Hut(v, x, y, col) {
-  const ctx = v.ctx;
-  ctx.fillStyle = 'rgba(28,26,54,0.16)'; ctx.fillRect(x + 3, y + 17, 18, 4);
-  ctx.fillStyle = '#fff6e6'; ctx.fillRect(x + 2, y + 8, 16, 12); ctx.strokeStyle = '#d6c3a0'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 2, y + 8, 16, 12);
-  ctx.fillStyle = col; v.rr(x + 7, y + 13, 6, 7, 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - 1, y + 9); ctx.lineTo(x + 21, y + 9); ctx.lineTo(x + 10, y); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(28,26,54,0.45)'; ctx.stroke();
-}
-// the castle icon (trainIcon 'castle'), size s px
-function pw6Castle(v, x, y, s) {
-  const ctx = v.ctx, u = s / 16;
-  ctx.save(); ctx.translate(x, y); ctx.scale(u, u);
-  ctx.fillStyle = '#9a6bff'; ctx.strokeStyle = '#5b3ab8'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(-5.5, 7); ctx.lineTo(-5.5, -4.5); ctx.lineTo(-3.5, -4.5); ctx.lineTo(-3.5, -2.5); ctx.lineTo(-1, -2.5); ctx.lineTo(-1, -4.5); ctx.lineTo(1, -4.5);
-  ctx.lineTo(1, -2.5); ctx.lineTo(3.5, -2.5); ctx.lineTo(3.5, -4.5); ctx.lineTo(5.5, -4.5); ctx.lineTo(5.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#3b2470'; ctx.beginPath(); ctx.moveTo(-1.8, 7); ctx.lineTo(-1.8, 3); ctx.arc(0, 3, 1.8, Math.PI, 0); ctx.lineTo(1.8, 7); ctx.closePath(); ctx.fill();
-  v.line(0, -4.5, 0, -8.5, v.c.ink, 1);
-  ctx.fillStyle = '#ff5a6e'; ctx.beginPath(); ctx.moveTo(0, -8.5); ctx.lineTo(4, -7.3); ctx.lineTo(0, -6); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-// the cow icon (trainIcon 'cow'), size s px
-function pw6Cow(v, x, y, s) {
-  const ctx = v.ctx, u = s / 16;
-  ctx.save(); ctx.translate(x, y); ctx.scale(u, u);
-  ctx.fillStyle = '#f2b8c6'; ctx.beginPath(); ctx.ellipse(-6.5, -3.5, 2.6, 1.7, -0.5, 0, Math.PI * 2); ctx.ellipse(6.5, -3.5, 2.6, 1.7, 0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, -0.5, 5.6, 6.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = v.c.ink; ctx.beginPath(); ctx.ellipse(-2.4, -3.6, 2.4, 2, 0.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff9bb3'; ctx.beginPath(); ctx.ellipse(0, 3.2, 4.2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-  v.fillCircle(-1.5, 3.2, 0.8, v.c.ink); v.fillCircle(1.5, 3.2, 0.8, v.c.ink); v.fillCircle(2.4, -1.6, 0.9, v.c.ink);
-  ctx.restore();
-}
-// a station's badge (trainBadge): a white disc in the station's colour with its icon
-function pw6Badge(v, x, y, r, col, icon) {
-  const ctx = v.ctx;
-  v.fillCircle(x, y, r, '#fff'); ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, r * 0.23); v.circle(x, y, r - 0.5); ctx.stroke();
-  if (icon === 'cow') pw6Cow(v, x, y, r * 1.35); else pw6Castle(v, x, y, r * 1.35);
-}
-// a bunny passenger's head (trainAnimal 'bunny')
-function pw6Bunny(v, x, y, s = 1) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(28,26,54,0.55)'; ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.ellipse(-3, -8, 2.2, 5.5, -0.15, 0, Math.PI * 2); ctx.ellipse(3, -8, 2.2, 5.5, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffb3c7'; ctx.beginPath(); ctx.ellipse(-3, -8, 1, 3.6, -0.15, 0, Math.PI * 2); ctx.ellipse(3, -8, 1, 3.6, 0.15, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff'; v.circle(0, 0, 7); ctx.fill(); ctx.stroke();
-  v.fillCircle(-2.5, -1, 1.1, v.c.ink); v.fillCircle(2.5, -1, 1.1, v.c.ink); v.fillCircle(0, 1.8, 1.2, '#ff8fab');
-  ctx.restore();
-}
-// one train car (trainDrawTrain) centred at (x, y), heading ang; kind 0 engine, 1 coach, 2 track wagon
-function pw6Car(v, kind, x, y, ang) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(0.8, 0.8);
-  if (kind === 0) {
-    ctx.fillStyle = '#d23a3a'; v.rr(-12, -9, 24, 18, 6); ctx.fill();
-    ctx.fillStyle = '#a82d2d'; v.rr(-12, -9, 9, 18, 5); ctx.fill();
-    ctx.fillStyle = '#f2c14e'; ctx.fillRect(-2, -9, 3, 18); v.circle(3.5, 0, 2.5); ctx.fill();
-    v.fillCircle(7.5, 0, 3.8, v.c.ink); v.fillCircle(7.5, 0, 2, '#5a5a6a');
-    ctx.fillStyle = v.c.ink; v.rr(10.5, -7, 2.5, 14, 1); ctx.fill();
-    ctx.strokeStyle = '#8f2424'; ctx.lineWidth = 1.5; v.rr(-12, -9, 24, 18, 6); ctx.stroke();
-  } else if (kind === 1) {
-    ctx.fillStyle = '#f6ecd2'; v.rr(-12, -9, 24, 18, 6); ctx.fill(); ctx.strokeStyle = '#c9b98f'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = '#2fb3a8'; v.rr(-10, -6.5, 20, 13, 4); ctx.fill();
-  } else {
-    ctx.fillStyle = '#b57a45'; v.rr(-12, -9, 24, 18, 5); ctx.fill();
-    ctx.fillStyle = '#7d4f28'; v.rr(-9.5, -6.5, 19, 13, 2.5); ctx.fill();
-    ctx.fillStyle = '#e0b07a'; for (let i = 0; i < 3; i++) { v.rr(-7.5, -5 + i * 3.7, 15, 2.8, 1.3); ctx.fill(); }
-  }
-  ctx.restore();
-}
-
-// 6-3: Pip lays the missing track, Bo flips the lever, and the bunny rides home to the castle
+/* ---- 6-3 Train Tracks ---- */
+// Pip runs ahead with an armful of rails and closes the gap, Bo throws the lever, and the train brings the pig home
+const PW6R = { k: 0.5, x0: 1040, y0: 322, cars: ['loco', 'coach', 'coach', 'crate'], lay: [1.05, 1.27, 1.49, 1.71], home: 5.05 };
 definePreview('Train Tracks', {
-  blurb: 'One lays track for the train, one flips levers to take everyone home.',
-  loop: 7.5, still: 1.12,
-  // the route: along y 130, a curve at the junction (cell centre 210, 130), then up x 210; returns {x, y, ang}
-  pos(s) {
-    if (s < 300) return { x: s - 100, y: 130, ang: 0 };
-    const L = Math.PI * 5;
-    if (s < 300 + L) { const u = (s - 300) / L, a = Math.PI / 2 * (1 - u); return { x: 200 + 10 * Math.cos(a), y: 120 + 10 * Math.sin(a), ang: -u * Math.PI / 2 }; }
-    return { x: 210, y: 120 - (s - 300 - L), ang: -Math.PI / 2 };
+  blurb: 'The little train never waits. Run ahead of it: lay the rails, throw the levers, hold up the bridges!',
+  loop: 8, still: 1.6,
+  draw(v, t) {
+    const c = v.ctx, Q = PW6R, k = Q.k, X = x => (x - Q.x0) * k, Y = y => (y - Q.y0) * k, io = v.ease.inOut, V = { x: Q.x0, y: Q.y0, w: v.W / k, h: v.H / k };
+    if (!MINIS.list) MINIS.build(); if (!this.path) { const P = ['a0', 'a1', 'a2'].flatMap(id => RLYS[id].xy); this.path = P; this.gap = RLYS.a2.missing.slice(0, 4); }
+    pvScene(v, 'rail63', g => { g.scale(k, k); g.translate(-Q.x0, -Q.y0); for (let i = Math.floor(V.x / GROUNDA.w); i * GROUNDA.w < V.x + V.w; i++) { const cv = GROUNDA.strip(i); g.drawImage(cv, i * GROUNDA.w, 0, cv.width / GROUNDA.sc, cv.height / GROUNDA.sc); } });
+    // where the train is: its nose runs along the three lines
+    const d = t < 1.7 ? v.lerp(1030, 1150, v.seg(t, 0, 1.7)) : v.lerp(1150, 1612, v.ease.out(v.seg(t, 1.7, 4.6))), go = t < 4.5, trail = []; for (let q = d - 420; q <= d; q += 2) { const u = q / RLY.step, i = Math.floor(u), a = this.path[i], b = this.path[i + 1]; trail.push({ x: v.lerp(a[0], b[0], u - i), y: v.lerp(a[1], b[1], u - i), h: 0 }); }
+    const set = t > 0.95, rail = {}; for (const id in RLYS) rail[id] = new Uint8Array(RLYS[id].n + 1).fill(1); for (const i of RLYS.a2.missing) rail.a2[i] = 0; this.gap.forEach((i, n) => { if (t > Q.lay[n]) rail.a2[i] = 1; });
+    const tr = { id: 0, cars: Q.cars, trail, rem: 0, state: 'run', t, v: go ? 60 : 0, odo: d, dirt: [], seg: RLYS.a2, s: d - 1160 }, st = { part: 0, phase: 'run', rail, pop: this.gap.map((i, n) => ({ id: 'a2', i, t: (t - Q.lay[n]) * 4 })).filter(q => q.t > 0 && q.t < 1), bridges: [], trains: [tr], home: t > Q.home ? ['pig'] : [], sw: { a1: { set, t: set ? t - 0.95 : t + 1, lever: RLYS.a1.j.lever, past: d > 1160 } }, swap: 0 };
+    const stop = { kind: 'station', line: 'a2', s: 452, name: 'Sunny Farm', who: 'pig', homeT: Math.max(0, t - Q.home) }, joy = t > Q.home && t < 7.6, L = [], put = (y, f) => L.push([y, f]);
+    // Pip along the gap and on to the platform, Bo at the lever
+    const pt = i => rlyPiece(RLYS.a2, this.gap[i]), P = t < 0.95 ? [v.lerp(1130, pt(0).x, io(v.seg(t, 0.1, 0.95))), v.lerp(530, pt(0).y, io(v.seg(t, 0.1, 0.95)))] : t < 1.8 ? [v.lerp(pt(0).x, pt(3).x, v.seg(t, 1, 1.75)), v.lerp(pt(0).y, pt(3).y, v.seg(t, 1, 1.75))] : [v.lerp(pt(3).x, 1610, io(v.seg(t, 1.8, 3.3))), v.lerp(pt(3).y, 646, io(v.seg(t, 1.8, 2.6)))], laid = Q.lay.filter(q => t > q).length, bx = t < 2.6 ? 1072 : v.lerp(1072, 1350, io(v.seg(t, 2.6, 4.4))), by = t < 2.6 ? 528 : v.lerp(528, 640, io(v.seg(t, 2.6, 4)));
+    const run = t < 1.75 || t > 1.8 && t < 3.3, hop = n => (joy ? Math.abs(Math.sin((t - Q.home) * 6 + n)) * 22 : 0);
+    put(P[1] + 2, () => { v.hero(0, P[0], P[1] - hop(0), { s: 1.45, face: t > 3.4 && t < 5 ? -1 : 1, pose: laid < 4 ? 'carry' : undefined, mood: joy ? 'joy' : 'happy', vx: run ? 200 : 0, air: joy }); v.game(() => RAILA.stack(4 - laid, P[0], P[1] - 62, 0.5, t, 0)); });
+    put(by + 2, () => v.hero(1, bx, by - hop(1), { s: 1.45, face: 1, tilt: t > 0.78 && t < 1.1 ? 0.2 : 0, pose: t > 0.75 && t < 1.15 ? 'push' : undefined, mood: joy ? 'joy' : t > 0.9 && t < 1.5 ? 'grit' : 'happy', vx: t > 2.6 && t < 4.3 ? 200 : 0, air: joy }));
+    c.save(); c.scale(k, k); c.translate(-Q.x0, -Q.y0);
+    v.game(() => {
+      for (const q of MINIS.flat) if (q.x > V.x - 200 && q.x < V.x + V.w + 200) MINIS.pic(q); RAILA.rails(st, V, t);
+      for (const q of MINIS.list) if (q.x + q.box[2] > V.x && q.x + q.box[0] < V.x + V.w && q.y > V.y - 20 && q.y + q.box[1] < V.y + V.h && !(q.man === undefined && Math.abs(q.x - 1090) < 70 && q.y > 460 && q.y < 640)) put(q.y, () => v.game(() => { if (q.man !== undefined) MINIS.drawFolk(q, t); else { MINIS.pic(q); if (q.live) q.live(t, q.x, q.y); } }));
+      tr.cars.forEach((_, i) => put(rlyCar(tr, i).y + 8, () => v.game(() => RAILA.car(st, tr, i, t)))); RAILA.halt(st, stop, t, (y, f) => put(y, () => v.game(f))); RAILA.boards(st, 'a1', (y, f) => put(y, () => v.game(f)), t); const l = st.sw.a1; put(l.lever[1] + 3, () => v.game(() => RAILA.lever(l.lever[0], l.lever[1], l.set, l.t, l.past, t)));
+    });
+    L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1](); c.restore();
+    if (t > 0.98 && t < 1.7) v.label('This way!', X(1098), Y(420) - v.seg(t, 0.98, 1.3) * 6, 14, '#a8f09a'); if (laid && t < 2.2) v.label('x' + laid, X(P[0]), Y(P[1] - 116), 12 + laid * 1.5, v.c.gold);
+    if (joy) { v.label('Home!', X(1500), Y(478) - 5 * v.ease.back(v.seg(t, Q.home, Q.home + 0.4)), 18, '#fff3c0'); v.confetti(X(1500), Y(520), v.seg(t, Q.home, Q.home + 1.6)); }
+    const dark = Math.max(v.seg(t, 7.72, 8), 1 - v.seg(t, 0, 0.2)); if (dark > 0) { c.fillStyle = `rgba(20,16,30,${dark})`; c.fillRect(0, 0, v.W, v.H); }
   },
-  scene(v, t, part = 3) {
-    const ctx = v.ctx, k = t / 7.5, ty = 130, jx = 210;
-    if (part & 1) {
-      // the play rug with its soft checker, hedges and trees
-      ctx.fillStyle = '#8fd16f'; ctx.fillRect(0, 0, v.W, v.H);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      for (let y = 0; y < 9; y += 2) for (let x = (y / 2) % 2 ? 2 : 0; x < 16; x += 4) ctx.fillRect(x * 20, y * 20, 40, 40);
-      for (const [x, y, r] of [[30, 30, 12], [92, 58, 10], [150, 22, 11], [290, 76, 12], [40, 168, 10], [130, 170, 9], [300, 20, 9], [20, 100, 9]]) {
-        v.fillCircle(x + 2, y + 4, r, 'rgba(28,26,54,0.16)'); v.fillCircle(x, y, r, '#3f8f5c'); v.fillCircle(x - 3, y - 3, r * 0.55, '#5cb87a');
-      }
-      // the built line and the line up to the castle
-      pw6Track(v, { x1: -10, y1: ty, x2: 160, y2: ty });
-      pw6Track(v, { x1: jx, y1: ty - 10, x2: jx, y2: -10 });
-      // stations with their badges (like the level's): the Farm down the straight line, the Castle up the curve
-      pw6Hut(v, 280, 140, '#c8553d'); pw6Badge(v, 290, 168, 8, '#c8553d', 'cow');
-      pw6Hut(v, 224, 22, '#9a6bff'); pw6Badge(v, 234, 13, 8, '#9a6bff', 'castle');
-      ctx.fillStyle = '#d8d4cc'; ctx.fillRect(222, 44, 18, 5);
-    }
-    if (!(part & 2)) return;
-    // the two dotted squares that Pip lays, the junction and its two ways
-    const lay = [v.seg(k, 0.06, 0.09), v.seg(k, 0.17, 0.2)];
-    for (let i = 0; i < 2; i++) {
-      const g = { x1: 160 + i * 20, y1: ty, x2: 180 + i * 20, y2: ty };
-      if (lay[i] <= 0) pw6Track(v, g, { ghost: true });
-      else { const p = 1 + 0.35 * Math.sin(lay[i] * Math.PI); ctx.save(); ctx.translate(170 + i * 20, ty); ctx.scale(p, p); ctx.translate(-170 - i * 20, -ty); pw6Track(v, g); ctx.restore(); }
-    }
-    const flip = v.ease.inOut(v.seg(k, 0.12, 0.16)), east = { x1: 200, y1: ty, x2: 330, y2: ty };
-    const curve = { cx: 200, cy: 120, r: 10, a0: Math.PI / 2, a1: 0, ccw: true };
-    pw6Track(v, east, { alpha: 1 - 0.45 * flip });
-    pw6Track(v, curve, { alpha: 0.55 + 0.45 * flip });
-    // the chevron on the junction slides from the straight leg to the curve
-    {
-      const a = -flip * Math.PI / 4, cx = 207 + 3 * flip, cy = ty - 4 * flip;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(-2.5, -3.5); ctx.lineTo(1.5, 0); ctx.lineTo(-2.5, 3.5);
-      ctx.strokeStyle = 'rgba(28,26,54,0.35)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
-    }
-    // the lever and its lamp (red cross, then a green check)
-    {
-      const lx = 236, ly = 150, a = (-25 + 50 * flip) * Math.PI / 180 * -1;
-      ctx.save(); ctx.setLineDash([3, 3]); v.line(lx, ly, jx, ty, 'rgba(28,26,54,0.25)', 1.5); ctx.restore();
-      ctx.save(); ctx.translate(lx, ly + 5); ctx.scale(1.35, 1.35); ctx.translate(-lx, -ly - 5); // a bit bigger than life, to read on a card
-      ctx.fillStyle = '#8a5a2b'; v.rr(lx - 6, ly + 3, 12, 6, 2); ctx.fill();
-      const hx = lx + Math.sin(a) * 11, hy = ly + 5 - Math.cos(a) * 11;
-      v.line(lx, ly + 5, hx, hy, v.c.ink, 2.5); v.fillCircle(hx, hy, 3.5, '#e04040');
-      const px = lx - 12, py = ly - 4, green = flip > 0.5, pulse = 1 + 0.5 * Math.sin(v.seg(k, 0.14, 0.2) * Math.PI);
-      v.line(px, ly + 7, px, py, '#4a4a5a', 2);
-      v.fillCircle(px, py, 8 * pulse, green ? 'rgba(60,207,90,0.3)' : 'rgba(255,74,74,0.3)');
-      v.fillCircle(px, py, 5, green ? '#3ccf5a' : '#ff4a4a'); ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.3; v.circle(px, py, 5); ctx.stroke();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
-      if (green) { ctx.moveTo(px - 2.3, py); ctx.lineTo(px - 0.5, py + 2); ctx.lineTo(px + 2.5, py - 2.1); }
-      else { ctx.moveTo(px - 2, py - 2); ctx.lineTo(px + 2, py + 2); ctx.moveTo(px + 2, py - 2); ctx.lineTo(px - 2, py + 2); }
-      ctx.stroke(); ctx.restore();
-    }
-    // the train: rolls up to the gap, goes on once it's built, turns at the junction and stops at the castle
-    const sStop = 300 + Math.PI * 5 + 80 + 21;
-    const s = k < 0.17 ? v.lerp(150, 248, v.ease.out(v.seg(k, 0, 0.17))) : v.lerp(248, sStop, v.ease.inOut(v.seg(k, 0.21, 0.56)));
-    const cars = [0, 1, 2].map(i => this.pos(s - i * 21));
-    for (const p of cars) { ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 3, 11, 9, 0, 0, Math.PI * 2); ctx.fill(); }
-    v.line(cars[0].x, cars[0].y, cars[1].x, cars[1].y, v.c.ink, 2); v.line(cars[1].x, cars[1].y, cars[2].x, cars[2].y, v.c.ink, 2);
-    for (let i = 2; i >= 0; i--) pw6Car(v, i, cars[i].x, cars[i].y, cars[i].ang);
-    if (k < 0.5 && k > 0.03) for (let q = 0; q < 3; q++) { // steam
-      const f = v.phase(t, 0.6, q / 3); ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * (1 - f)) + ')';
-      v.circle(cars[0].x - Math.cos(cars[0].ang) * 10 * f + 3, cars[0].y - Math.sin(cars[0].ang) * 10 * f - 6 * f, 3 + 4 * f); ctx.fill();
-    }
-    // the bunny: rides in the coach with a castle in its bubble, hops off at the castle
-    const hopK = v.seg(k, 0.58, 0.66), c = cars[1];
-    if (hopK <= 0) {
-      pw6Bunny(v, c.x, c.y - 2, 0.9);
-      const sa = Math.abs(Math.sin(c.ang)), bx = c.x - 22 * sa, by = c.y - 22 * (1 - sa) - 8 * sa;
-      ctx.fillStyle = '#fff'; v.rr(bx - 12, by - 10, 24, 20, 7); ctx.fill(); ctx.strokeStyle = '#9a6bff'; ctx.lineWidth = 2; ctx.stroke();
-      pw6Castle(v, bx, by, 14);
-    } else {
-      const bx = v.lerp(c.x, 231, hopK), by = v.lerp(c.y - 2, 54, hopK) - Math.sin(hopK * Math.PI) * 16;
-      pw6Bunny(v, bx, by + (hopK >= 1 ? -Math.abs(Math.sin(t * 9)) * 3 : 0), 0.9 + 0.35 * hopK);
-      if (hopK >= 1 && k < 0.9) v.heart(246, 46 - v.seg(k, 0.66, 0.9) * 10, 5);
-    }
-    // Pip (builder: hard hat, track pieces on the head) and Bo (switcher: conductor's cap)
-    const happy = k > 0.64 && k < 0.92;
-    const walk = (a, b) => (k > a && k < b ? v.hop(v.phase(t, 0.3), 3) : 0);
-    let pipX = v.lerp(150, 170, v.ease.inOut(v.seg(k, 0.0, 0.06))), pipY = ty - 5;
-    if (k > 0.09) pipX = v.lerp(170, 190, v.ease.inOut(v.seg(k, 0.09, 0.14)));
-    if (k > 0.2) { const m = v.ease.inOut(v.seg(k, 0.2, 0.26)); pipX = v.lerp(190, 168, m); pipY = v.lerp(ty - 5, 96, m); }
-    if (k > 0.92) { const m = v.ease.inOut(v.seg(k, 0.92, 1)); pipX = v.lerp(168, 150, m); pipY = v.lerp(96, ty - 5, m); }
-    pipY += walk(0, 0.06) + walk(0.09, 0.14) + walk(0.2, 0.26) + (happy ? v.hop(v.phase(t, 0.5), 8) : 0);
-    const carry = k < 0.075 ? 2 : k < 0.185 ? 1 : k > 0.95 ? 2 : 0;
-    v.hero(0, pipX, pipY, { face: 1, mood: happy ? 'joy' : 'happy' });
-    ctx.fillStyle = '#ffcf33'; ctx.strokeStyle = '#b88a00'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(pipX, pipY - 23, 9, 7, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    v.rr(pipX - 11, pipY - 24, 22, 3, 1.5); ctx.fill(); ctx.stroke();
-    for (let i = 0; i < carry; i++) { ctx.fillStyle = '#e0b07a'; ctx.strokeStyle = '#a8743f'; ctx.lineWidth = 1; v.rr(pipX - 8, pipY - 37 - 5 * i, 16, 4, 2); ctx.fill(); ctx.stroke(); }
-    const press = v.seg(k, 0.11, 0.16), boX = 256, boY = 162 + (happy ? v.hop(v.phase(t, 0.5, 0.25), 8) : 0);
-    v.hero(1, boX - 4 * Math.sin(press * Math.PI), boY, { face: -1, sq: 0.15 * Math.sin(press * Math.PI), mood: happy ? 'joy' : 'happy' });
-    ctx.fillStyle = '#2b3a6b'; v.rr(boX - 8 - 4 * Math.sin(press * Math.PI), boY - 30, 16, 7, 3); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(boX - 6 - 4 * Math.sin(press * Math.PI), boY - 23, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
-    v.fillCircle(boX - 2 - 4 * Math.sin(press * Math.PI), boY - 27, 1.6, '#f2c14e');
-    // words and the happy end
-    if (k > 0.06 && k < 0.24) v.label('+1', 170 + (k > 0.17 ? 20 : 0), ty + 18 - v.seg(k, k > 0.17 ? 0.17 : 0.06, k > 0.17 ? 0.23 : 0.12) * 8, 13, '#fff');
-    if (k > 0.12 && k < 0.24) v.label('Click!', 240, 122, 13, '#fff');
-    if (k > 0.15 && k < 0.21) v.label('Toot!', cars[0].x - 6, ty + 20, 12, '#fff');
-    v.star(270, 26 - v.ease.back(v.seg(k, 0.66, 0.74)) * 4, 11 * v.ease.back(v.seg(k, 0.66, 0.74)) * (1 - v.seg(k, 0.88, 0.92)));
-    v.confetti(230, 40, v.seg(k, 0.65, 0.9));
-  },
-  draw(v, t) { pw6Loop(v, t, 7.5, 0.5, (tt, part) => this.scene(v, tt, part)); },
 });
 
 /* ---- 6-4 Sumo Bounce ---- */

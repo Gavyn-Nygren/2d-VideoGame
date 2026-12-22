@@ -71,9 +71,9 @@ defineOutfit('tugteam', { // Tug of War
   pip: [['headband', { col: '#fff', badge: '#e8483a' }], ['shirt', { col: '#fff', top: -8, number: 1, numCol: 'own', side: 'own' }]],
   bo: [['headband', { col: '#fff', badge: '#2f5fc4' }], ['shirt', { col: '#fff', top: -8, number: 2, numCol: 'own', side: 'own' }]],
 });
-defineOutfit('railway', { // Train Tracks: its own hats show who builds, so overalls only
-  pip: [['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
-  bo: [['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
+defineOutfit('railway', { // Train Tracks: the driver and the track layer
+  pip: [['captain', { col: '#4a4a5a', band: '#e8483a', peak: '#23222e' }], ['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
+  bo: [['hardhat', { col: '#ffd23f' }], ['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
 });
 
 /* ---------- World 7 Castle Quest ---------- */
