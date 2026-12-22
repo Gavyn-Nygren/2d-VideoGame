@@ -66,42 +66,32 @@ if (typeof definePreview === 'function') {
   // ----- END 28-1 Rolling Boulder Run preview -----
 
   // ----- BEGIN 28-2 Tomb Torch Explorers preview -----
-  // A pitch-dark tomb. Pip carries the torch; in its light a switch glows on the wall and spikes peek out of the
-  // floor. Bo hops the trap, presses the switch, and the gate ahead grinds up with a sparkle.
+  // The royal bedroom: Pip's torch finds a sleeping king in the dark, a flame lights the big bowl, the king stands up and roars, and Bo drops the stone on him.
+  // Painted by the level's own painters (TOMB in js/levels/world28/tomb-art.js).
   definePreview('Tomb Torch Explorers', {
-    blurb: 'One carries the torch, the other finds the hidden switches. Watch for traps!',
-    loop: 5.2, still: 3.4,
+    blurb: 'Pip carries the fire, Bo finds the traps. And shhh: a king sleeps down here!',
+    loop: 6, still: 3.25,
     draw(v, t) {
-      const c = v.ctx, e = v.ease;
-      pw28Blocks(v, 0, 0, 320, 180, true);
-      pw28Blocks(v, 0, 150, 320, 30, false);
-      // the switch, the spike trap, the gate
-      const press = t > 2.6, open = e.inOut(v.seg(t, 2.8, 3.6));
-      c.fillStyle = press ? v.c.gold : '#d9b46a'; v.rr(206, 104, 14, 14, 3); c.fill(); c.strokeStyle = '#5a3a1e'; c.lineWidth = 1.5; c.stroke();
-      v.text('☥', 213, 111.5, 10, '#5a3a1e');
-      c.fillStyle = '#d8d8e0'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(134 + i * 8, 150); c.lineTo(138 + i * 8, 141); c.lineTo(142 + i * 8, 150); c.fill(); }
-      c.fillStyle = '#6a4a2a'; c.fillRect(276, 86 - open * 62, 20, 64);
-      c.strokeStyle = '#3a2412'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(276, 96 + k * 14 - open * 62); c.lineTo(296, 96 + k * 14 - open * 62); c.stroke(); }
-      // Pip with the torch walks in; Bo follows, hops the spikes, presses the switch
-      const px = v.lerp(40, 172, e.inOut(v.seg(t, 0, 1.8))), walk = t < 1.8 ? Math.abs(Math.sin(t * 12)) * 2 : 0;
-      const bxk = v.seg(t, 0.4, 2.5), bx = v.lerp(14, 212, e.inOut(bxk)), hop = bx > 120 && bx < 160 ? -Math.sin((bx - 120) / 40 * Math.PI) * 22 : 0;
-      v.hero(1, bx, 150 + hop - (bxk > 0 && bxk < 1 && !hop ? Math.abs(Math.sin(t * 13)) * 2 : 0), { s: 0.8, mood: press ? 'joy' : 'happy' });
-      v.hero(0, px, 150 - walk, { s: 0.8, mood: 'happy' });
-      const fx = px + 12, fy = 112, fl = 1 + Math.sin(t * 22) * 0.12;
-      c.fillStyle = '#6a4424'; c.fillRect(fx - 1.5, fy, 3, 16);
-      c.fillStyle = '#ffb02e'; c.beginPath(); c.ellipse(fx, fy - 4, 4.5 * fl, 8 * fl, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#fff2a8'; c.beginPath(); c.ellipse(fx, fy - 2, 2, 4, 0, 0, Math.PI * 2); c.fill();
-      // darkness with a warm hole around the torch
-      const r = 78 + Math.sin(t * 9) * 3;
-      c.save(); c.beginPath(); c.rect(0, 0, 320, 180); c.arc(fx, fy, r, 0, Math.PI * 2, true); c.fillStyle = 'rgba(8,4,2,0.93)'; c.fill(); c.restore();
-      const g = c.createRadialGradient(fx, fy, r * 0.45, fx, fy, r);
-      g.addColorStop(0, 'rgba(8,4,2,0)'); g.addColorStop(1, 'rgba(8,4,2,0.93)');
-      c.fillStyle = g; c.beginPath(); c.arc(fx, fy, r + 0.5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,170,60,0.08)'; c.beginPath(); c.arc(fx, fy, r * 0.8, 0, Math.PI * 2); c.fill();
-      if (t > 1.2 && t < 2.2) v.bubble('A switch!', 210, 84);
-      if (t > 2.6 && t < 3.4) v.label('Click!', 213, 92, 12, v.c.gold);
-      if (open > 0.3) v.sparkle(286, 70, v.seg(t, 3.0, 4.0));
-      if (t > 3.6) v.label('The gate opened!', 160, 30, 15, v.c.gold);
+      const T = TOMB, A = SPOOK.patch, TAU = Math.PI * 2, u = v.phase(t, 6) * 6, L = q => Math.min(1, Math.max(0, q)), E = q => q * q * (3 - 2 * q), mix = (a, b, q) => a + (b - a) * q, X0 = 4960, FY = 1700;
+      v.game(() => {
+        ctx.save(); ctx.scale(v.W / 1100, v.W / 1100); ctx.beginPath(); ctx.rect(0, 0, 1100, 620); ctx.clip(); const put = (k, x, y, b, fn, q) => A.put('pvt' + k, x, y, b, fn, q || 0.62), sx = x => (x - X0) * W / 1100, sy = y => (y - FY + 540) * W / 1100;
+        const lit = L((u - 1.62) / 0.25), up = E(L((u - 2.1) / 0.7)), roar = u > 2.75 && u < 3.9, drop = L((u - 4.02) / 0.16), flat = u > 4.18, shake = flat ? L(1 - (u - 4.18) / 0.4) * 9 : roar ? 2.4 : 0, night = 1 - L((u - 5.7) / 0.3), bx = 5430;
+        ctx.save(); ctx.translate(-X0 + Math.sin(t * 70) * shake, 540 - FY + Math.cos(t * 83) * shake);
+        put('wall', 0, 0, [X0 - 20, FY - 560, X0 + 1130, FY + 3], c => T.wall(c, X0 - 20, X0 + 1130, T.ZONES[3])); put('col', 5000, FY, [-90, -630, 90, 6], c => T.column(c, 620, 80, 0, 'room')); put('col2', 5700, FY, [-90, -630, 90, 6], c => T.column(c, 620, 80, 2, 'room')); put('gi', 5890, FY, [-190, -500, 190, 8], c => T.colossus(c, 430, 'bird', 'room'));
+        put('bed', bx, FY, [-264, -224, 250, 8], c => T.bed(c)); put('g1', 5170, FY, [-90, -110, 90, 8], c => T.gold(c, 150, 70, 2)); put('g2', 5670, FY, [-160, -150, 160, 8], c => T.gold(c, 270, 100, 3)); put('bowl', 5810, FY, [-42, -140, 42, 6], c => T.bowl(c)); put('fl', 0, 0, [X0 - 20, FY - 14, X0 + 1130, FY + 90], c => T.floor(c, X0 - 40, X0 + 1140, FY, 'room', 200));
+        // the king: asleep, up, roaring, flat
+        const ky = mix(FY - 172, FY, up) - Math.sin(up * Math.PI) * 60, sq = flat ? (u < 5.2 ? 1 : Math.max(0, 1 - (u - 5.2) * 6)) : 0; A.at(mix(bx + 165, bx + 30, up), ky, () => T.pharaoh(0, 0, t, { mood: up <= 0 ? 'sleep' : flat ? 'hurt' : roar ? 'roar' : 'look', arm: roar ? 0.9 : 0.04, arm2: roar ? 0.9 : 0.05, look: 1, squash: sq }), mix(-Math.PI / 2, 0, up));
+        if (up <= 0) for (let i = 0; i < 2; i++) { const q = (t / 1.5 + i / 2) % 1; ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI); T.glyph(ctx, 9, bx - 150 + q * 50, FY - 320 - q * 90, 1.4 + q, '#ffe9b0', 3.4); ctx.restore(); }
+        if (u > 3.4) { const y = mix(FY - 470, FY - 176, drop * drop) - E(L((u - 5.3) / 0.6)) * 330; for (const w of [[12, T.INK], [6, '#a8703c']]) A.line(ctx, [[bx + 30, FY - 700], [bx + 30, y - 200]], w[1], w[0]); A.at(bx + 30, y, () => put('cr', 0, 0, [-66, -196, 66, 18], c => T.crusher(c)), 0, 1.4, 1); }
+        // Pip with the torch, Bo with the pick at the beetle
+        const px = mix(X0 - 90, 5230, E(L(u / 1.3))) , back = roar ? 1 : 0, run = u < 1.3, hop = roar ? Math.abs(Math.sin((u - 2.75) * 9)) * 26 * L((3.5 - u) * 3) : 0, joy = u > 4.4, act = L((u - 1.36) / 0.24), sw = act > 0 && act < 1, tx = px + 40, ty = FY - 86 - hop; const bo = mix(X0 - 200, 5130, E(L((u - 0.15) / 1.35))), hit = u > 3.86 && u < 4.2;
+        const seal = 5098; put('seal', seal, FY - 74, [-34, -34, 34, 34], c => T.seal(c, true), 1); A.at(bo + 34, FY - 84 - hop * 0.8 - (joy ? 0 : 0), () => { put('pk', 0, 0, [-32, -52, 32, 20], c => T.pick(c), 1.4); }, hit ? -1.6 + L((u - 3.86) / 0.2) * 0.8 : 0.4, 1.7);
+        v.hero(1, bo, FY - hop * 0.8 - (joy ? Math.abs(Math.sin(u * 8)) * 20 : 0), { s: 2.6, face: hit || u > 3.6 && !joy ? -1 : 1, vx: run ? 240 : 0, air: hop > 3 || joy, mood: joy ? 'happy' : roar ? 'scared' : hit ? 'fierce' : '', shadow: false }); v.hero(0, px, FY - hop - (joy ? Math.abs(Math.sin(u * 8 + 1)) * 20 : 0), { s: 2.6, face: 1, vx: run ? 240 : 0, air: hop > 3 || joy, mood: joy ? 'happy' : roar ? 'scared' : sw ? 'fierce' : '', hands: [[15, sw ? -44 : -34], [-9, -17]], shadow: false }); put('tor', tx - 8, ty + 6, [-8, -30, 8, 34], c => { A.rod(c, [[0, 30], [0, -14]], '#8a5a34', 7, 2.4); A.box(c, -8, -28, 16, 16, 3, '#c9a070', 2.4); }, 1); const f = u > 1.4 && u < 1.68 ? (u - 1.4) / 0.28 : -1, fx = mix(tx, 5810, f), fy = mix(ty, FY - 130, f) - Math.sin(f * Math.PI) * 130;
+        // the dark over all of it, and what shines
+        const fl = 1 + Math.sin(t * TAU * 2) * 0.03, lamps = [[sx(tx), sy(ty), 330 * fl, '#f0a860', 1], [sx(tx), sy(ty), 180, '#ffe2b4', 0.8], [sx(bo), sy(FY - 50), 120, '#8496e0', 0.7]]; if (lit > 0) lamps.push([sx(5810), sy(FY - 150), 440 * fl, '#f0a058', lit], [sx(5810), sy(FY - 150), 190, '#ffe0a8', 0.7 * lit]); if (f >= 0) lamps.push([sx(fx), sy(fy), 180, '#ffb868', 1]); if (up > 0) lamps.push([sx(bx + 30), sy(FY - 230), 300, '#b8a0d8', 0.5 * up]); T.light('#241c44', lamps); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(T.map(), 0, 0, 1100, 1100 * 9 / 16); ctx.restore();
+        ctx.save(); ctx.translate(-X0, 540 - FY); A.shine(tx, ty - 20, 110, '255,180,90', 0.45); T.flame(tx - 8, ty - 14, 20, t); if (lit > 0) { A.shine(5810, FY - 150, 170, '255,170,80', 0.5 * lit); T.flame(5810, FY - 124, 32 * lit, t, 3); } if (f >= 0) T.flame(fx, fy, 20, t); if (flat) for (let i = 0; i < 5; i++) { const a = t * TAU / 2 + i * TAU / 5; A.el(ctx, bx + 30 + Math.cos(a) * 120, FY - 205 + Math.sin(a) * 20, 9, 9, 0, '#ffe07a', 2.6); } if (u > 4.18 && u < 4.7) for (let i = 0; i < 12; i++) { const q = (u - 4.18) / 0.52, a = i * TAU / 12; ctx.fillStyle = 'rgba(255,226,170,' + (0.6 * (1 - q)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(bx + 30 + Math.cos(a) * 180 * (0.5 + q), FY - 10 - Math.abs(Math.sin(a)) * 60 * q, 22 * (0.4 + q), 0, TAU); ctx.fill(); }
+        ctx.restore(); if (night < 1 || u < 0.25) { ctx.fillStyle = 'rgba(14,8,20,' + Math.max(1 - night, 1 - u / 0.25).toFixed(3) + ')'; ctx.fillRect(0, 0, 1100, 620); } ctx.restore();
+      });
     },
   });
   // ----- END 28-2 Tomb Torch Explorers preview -----

@@ -82,7 +82,7 @@ function mbugCourse() {
     cam: { zoom: 1.15, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
     theme: { scene: 'mooncamp', terrain: 'metal', skyTop: '#081420', skyBot: '#274a5c', sun: 'rgba(0,0,0,0)', look: { day: 0.94, dayCol: '#f2f7ff', sun: [250, 40], sunCol: '#fff2d8', sunOff: false, rays: 0, haze: 0, shadow: 0.34, soft: 0.2, rim: 0.62, bloom: 0.24, vignette: 0.34, shadowTint: '#0c1c34', lightTint: '#fff6e6', sat: 1.12, contrast: 1.1 } },
     tip: 'Crystals fill the rockets, and only the claw can reach most of them. Low gravity: tip the buggy level before it lands.',
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive, tip in the air <kbd>W</kbd> hop <kbd>F</kbd> rocket boost', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move the claw <kbd>/</kbd> hold to grab, let go to throw' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive, tip in the air <kbd>W</kbd> hop <kbd>F</kbd> rocket boost', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move the claw <kbd>/</kbd> grab, let go to throw' },
     signs: [], switches: {},
   });
 })();

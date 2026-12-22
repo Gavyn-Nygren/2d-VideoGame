@@ -20,10 +20,14 @@
      Skill: u = 0 Easy .. 1 Hard sets the lag and how often it parries (Easy 6%, Normal 42%, Hard 72% of the stars it
      reads right); a bent u2 = u^0.45 (Normal about 0.76) sets blunders (Easy 34%, Normal 12%, Hard 5% a star, more in
      long rallies) and throw pace, so Normal is a fair fight for an everyday player who dodges but rarely parries.
+     The five places (December 2026): in the bamboo it throws low while stalks stand in the way (a low star clears both
+     lanes); on the lake it hops to the best free post before its own goes under (Easy leaves it late); it waits while the
+     dragon is up; on the castle roof it keeps inside plan().bounds. Fire stars: when nothing is coming and its pouch is
+     full it sometimes keeps the action held (Hard 30%, Normal 18%, Easy 5% of its throws), and it parries them less often.
      It never touches level state: it only reads st and plan(). Both sides run the same code, mirrored. */
   const lerp = (a, b, u) => a + (b - a) * u;
   cpuBrain('starduel', {
-    reset(S) { S.seen = {}; S.next = 1 + Math.random(); S.pend = null; S.goal = null; S.goalT = 0; S.foeDuck = -9; S.camp = 0; S.said = 0; S.round = 0; },
+    reset(S) { S.seen = {}; S.next = 1 + Math.random(); S.pend = null; S.goal = null; S.goalT = 0; S.foeDuck = -9; S.fire = 0; S.hopAt = 0; S.camp = 0; S.said = 0; S.round = 0; },
     bubblePos(p) { return { x: cpuCx(p), y: p.y - 28 }; },   // the ninjas are drawn at twice the engine size
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst, M = MODES.starduel;
@@ -32,7 +36,7 @@
       if (!S.seen) this.reset(S);
       if (S.round !== st.round || G.match.phase !== 'live') {
         // a new round (or a banner): forget the stars, wait a beat before the first throw
-        S.round = st.round; S.seen = {}; S.pend = null; S.next = 0.5 + Math.random() * 0.9 + (1 - info.skill) * 0.8;
+        S.round = st.round; S.seen = {}; S.pend = null; S.fire = 0; S.hopAt = 0.45 + Math.random() * 0.3; S.next = 0.5 + Math.random() * 0.9 + (1 - info.skill) * 0.8;
         if (G.match.phase === 'end' && st.res && st.res.winner === id) cpuSay(p, 'Good duel!', 1.6);
         if (G.match.phase !== 'live') return out;
       }
@@ -42,7 +46,7 @@
       const pl = M.plan(st, id);
       if (foe.duck) S.foeDuck = G.time;
       S.camp = foe.duck ? (S.camp || 0) + dt : 0;                    // how long the foe has sat in a duck
-      if (me.dizzy > 0) { S.pend = null; return out; }
+      if (me.dizzy > 0) { S.pend = null; S.fire = 0; return out; }
       const lag = lerp(0.42, 0.13, u);
       // notice the stars flying at me and decide, once per star (and again when it has been batted back)
       const coming = [];
@@ -61,7 +65,7 @@
         if (coming.some(q => q !== c && q.s.lane !== c.s.lane && Math.abs(q.t - c.t) < 0.42)) blunder += lerp(0.3, 0.2, u);
         // fooled by a feint: the foe was ducking a moment before a fresh HIGH star
         if (c.s.lane === 0 && c.s.bounces === 0 && G.time - S.foeDuck < c.s.age + 0.3 && c.s.age < 0.6) blunder += lerp(0.32, 0.2, u);
-        const parry = lerp(0.06, 0.72, u), r = Math.random();
+        const parry = lerp(0.06, 0.72, u) * (c.s.blaze ? 0.55 : 1), r = Math.random();
         if (r < blunder) c.m.plan = Math.random() < 0.5 ? 'none' : 'wrong';
         else if (r < blunder + (1 - blunder) * parry) { c.m.plan = 'parry'; c.m.aim = 0.035 + Math.random() * lerp(0.2, 0.085, u); }
         else c.m.plan = 'dodge';
@@ -71,7 +75,7 @@
       // act on the most urgent star I have made up my mind about
       const c = coming.find(q => q.m.plan && q.t < 0.6);
       if (c) {
-        S.pend = null;
+        S.pend = null; S.fire = 0;
         const low = c.s.lane === 1, t = c.t, kind = c.m.plan;
         if (kind === 'dodge') {
           if (low) { if (t <= 0.2 && pl.grounded) out.jump = 'tap'; }
@@ -85,6 +89,16 @@
         }
         return out;
       }
+      // the lake: off this post before it goes under, towards the higher free one (and not into a high star)
+      if (pl.post && !pl.post.leap && pl.post.free.length && pl.post.sink > lerp(0.72, S.hopAt, u2) && !(pl.star && pl.lane === 0 && pl.tti < 0.6)) {
+        const row = st.posts[id], best = pl.post.free.slice().sort((a, b) => row[pl.post.n + a * (id ? -1 : 1)].sink - row[pl.post.n + b * (id ? -1 : 1)].sink)[0];
+        if (!CPU.last[id].left && !CPU.last[id].right) { if (best < 0) out.left = true; else out.right = true; S.hopAt = 0.25 + Math.random() * 0.45; } S.pend = null; S.fire = 0; return out;
+      }
+      // a fire star: keep holding until it burns, stand or duck for the lane, let go
+      if (S.fire) {
+        if (me.pouch < D.blazeCost || (pl.star && pl.tti < 1)) { S.fire = 0; return out; }
+        S.fireT += dt; out.down = S.fire === 2 && me.charge > 0.7; out.act = me.charge < 1 || S.fireT < 1.1; if (!out.act && (pl.blocked[S.fire - 1] && S.fireT < 3)) out.act = true; if (!out.act || S.fireT > 3.4) { S.fire = 0; S.next = 0.5 + Math.random(); } return out;
+      }
       // my own throws
       S.next -= dt;
       if (S.pend) {
@@ -96,7 +110,8 @@
         return out;
       }
       if (S.next <= 0 && pl.canThrow && pl.grounded && G.match.timeLeft > 0.4) {
-        let low = Math.random() < lerp(0.25, 0.5, u);
+        let low = Math.random() < lerp(0.25, 0.5, u) || (pl.cover[1] > 0 && Math.random() < 0.7);
+        if (me.pouch >= 3 && !pl.star && !pl.blocked[0] && Math.random() < lerp(0.05, 0.3, u)) { S.fire = Math.random() < 0.5 ? 1 : 2; S.fireT = 0; out.act = true; return out; }
         if (S.combo) low = S.comboLow;
         else if (Math.random() < 0.25 + 0.6 * u) {
           // aim where the foe is weak: high at a hopper (a hop clears low stars), low at a ducker
@@ -112,12 +127,14 @@
       S.goalT -= dt;
       if (S.goalT <= 0) {
         S.goalT = 1.5 + Math.random() * 3;
-        const [lo, hi] = D.side[id], span = hi - lo, r = Math.random();
+        const [lo, hi] = pl.bounds, span = hi - lo, r = Math.random();
         // the far third is safest; Hard likes the middle third, where its stars arrive sooner
         const back = id ? hi - span * r * 0.6 : lo + span * r * 0.6, mid = (lo + hi) / 2 + (Math.random() - 0.5) * span * 0.5;
         S.goal = Math.random() < 0.35 + 0.3 * u ? mid : back;
         if (Math.random() < 0.3) S.goal = null;
       }
+      if (pl.post) return out;
+      if (S.goal != null) S.goal = clamp(S.goal, pl.bounds[0] + 8, pl.bounds[1] - 8);
       if (S.goal != null && !S.pend) { const dx = S.goal - me.x; if (Math.abs(dx) > 10) { out.left = dx < 0; out.right = dx > 0; } }
       return out;
     },
